@@ -1,0 +1,108 @@
+"""Generator strony index.html: osadza stan w szablonie i zapisuje plik atomowo."""
+
+import base64
+import hashlib
+import json
+import math
+import re
+from pathlib import Path
+
+from .pliki import zapisz_atomowo
+
+NAZWA_SZABLONU = Path("szablon") / "index.html"
+NAZWA_PLIKU = "index.html"
+
+MIEJSCE_NA_STAN = re.compile(r'(<script id="stan-poczatkowy" type="application/json">)(.*?)(</script>)', re.DOTALL)
+WZORZEC_PROGRAMU = re.compile(r'<script id="program">(.*?)</script>', re.DOTALL)
+WZORZEC_STYLU = re.compile(r"<style>(.*?)</style>", re.DOTALL)
+WZORZEC_POLITYKI = re.compile(r'(<meta http-equiv="Content-Security-Policy" id="polityka-tresci" content=")([^"]*)(">)')
+WZORZEC_ADRESU = re.compile(r"^https?://([A-Za-z0-9.\-]+|\[[0-9A-Fa-f:]+\])(:[0-9]{1,5})?$")
+
+ZAMIANY_ZNAKOW = {
+    "<": "\\u003c",
+    ">": "\\u003e",
+    "&": "\\u0026",
+    "\u2028": "\\u2028",
+    "\u2029": "\\u2029",
+}
+
+
+def _bez_liczb_nieskonczonych(wartosc):
+    """Zastępuje NaN i nieskończoność wartością null, bo JSON ich nie zna."""
+    if isinstance(wartosc, float) and not math.isfinite(wartosc):
+        return None
+    if isinstance(wartosc, dict):
+        return {klucz: _bez_liczb_nieskonczonych(v) for klucz, v in wartosc.items()}
+    if isinstance(wartosc, (list, tuple)):
+        return [_bez_liczb_nieskonczonych(v) for v in wartosc]
+    return wartosc
+
+
+def osadz_json(dane):
+    """Serializuje dane do JSON bezpiecznego wewnątrz elementu script."""
+    tekst = json.dumps(_bez_liczb_nieskonczonych(dane), ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    for znak, zamiennik in ZAMIANY_ZNAKOW.items():
+        tekst = tekst.replace(znak, zamiennik)
+    return tekst
+
+
+def _skrot_sha256(tekst):
+    return "'sha256-" + base64.b64encode(hashlib.sha256(tekst.encode("utf-8")).digest()).decode("ascii") + "'"
+
+
+def zbuduj_polityke(adresy, skrot_skryptu, skrot_stylu):
+    """Składa politykę treści strony: skrypt i styl tylko ze skrótem, połączenia tylko z adresami usługi."""
+    zrodla = ["'self'"] + [adres for adres in adresy if isinstance(adres, str) and WZORZEC_ADRESU.match(adres)]
+    return "; ".join([
+        "default-src 'none'",
+        f"script-src {skrot_skryptu}",
+        f"style-src {skrot_stylu}",
+        "img-src data:",
+        "connect-src " + " ".join(dict.fromkeys(zrodla)),
+        "base-uri 'none'",
+        "form-action 'none'",
+    ])
+
+
+def _jedno_dopasowanie(wzorzec, tekst, opis):
+    dopasowania = list(wzorzec.finditer(tekst))
+    if len(dopasowania) != 1:
+        raise ValueError(f"Szablon strony jest uszkodzony: {opis} występuje {len(dopasowania)} razy zamiast raz.")
+    return dopasowania[0]
+
+
+def wygeneruj(stan, sciezka_szablonu):
+    """Zwraca treść index.html: szablon z osadzonym stanem zbiorczym i polityką treści."""
+    tekst = Path(sciezka_szablonu).read_text(encoding="utf-8")
+    miejsce = _jedno_dopasowanie(MIEJSCE_NA_STAN, tekst, "element ze stanem początkowym")
+    program = _jedno_dopasowanie(WZORZEC_PROGRAMU, tekst, "skrypt programu")
+    styl = _jedno_dopasowanie(WZORZEC_STYLU, tekst, "arkusz stylów")
+    polityka = _jedno_dopasowanie(WZORZEC_POLITYKI, tekst, "polityka treści")
+    adresy = stan.get("adresy_strony", []) if isinstance(stan, dict) else []
+    nowa_polityka = zbuduj_polityke(adresy, _skrot_sha256(program.group(1)), _skrot_sha256(styl.group(1)))
+    zamiany = sorted([
+        (miejsce.start(2), miejsce.end(2), osadz_json(stan)),
+        (polityka.start(2), polityka.end(2), nowa_polityka),
+    ], reverse=True)
+    for poczatek, koniec, tresc in zamiany:
+        tekst = tekst[:poczatek] + tresc + tekst[koniec:]
+    return tekst
+
+
+class Strona:
+    """Strona ze stanem obu serwerów: szablon z katalogu aplikacji, plik w katalogu wyjścia."""
+
+    def __init__(self, ustawienia):
+        self.ustawienia = ustawienia
+
+    @property
+    def szablon(self):
+        return self.ustawienia.katalog_aplikacji / NAZWA_SZABLONU
+
+    def renderuj(self, stan):
+        return wygeneruj(stan, self.szablon)
+
+    def zapisz(self, stan):
+        cel = self.ustawienia.wyjscie / NAZWA_PLIKU
+        zapisz_atomowo(cel, self.renderuj(stan))
+        return cel
