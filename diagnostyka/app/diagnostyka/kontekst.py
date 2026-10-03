@@ -1,0 +1,149 @@
+"""Kontekst zbierania stanu: ustawienia, czas, pamięć między próbkami i uruchamianie poleceń bez powłoki."""
+
+import subprocess
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from .dziennik import dziennik
+from .ustawienia import Ustawienia
+
+SRODOWISKO_POLECEN = {
+    "LC_ALL": "C",
+    "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "SYSTEMD_COLORS": "0",
+    "SYSTEMD_PAGER": "",
+}
+
+
+class BladZrodla(Exception):
+    """Źródło danych nie odpowiada; komunikat jest po polsku i nadaje się do pokazania właścicielowi."""
+
+
+class BladPolecenia(BladZrodla):
+    """Polecenie nie dało się uruchomić albo przekroczyło limit czasu."""
+
+
+def polecenie_systemowe(argv: list[str], czas_s: float) -> tuple[int, str]:
+    try:
+        wynik = subprocess.run(
+            argv, capture_output=True, timeout=czas_s, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL, check=False,
+        )
+    except FileNotFoundError as blad:
+        raise BladPolecenia(f"Polecenie {argv[0]} nie jest zainstalowane na tym serwerze.") from blad
+    except subprocess.TimeoutExpired as blad:
+        raise BladPolecenia(f"Polecenie {argv[0]} nie odpowiedziało w ciągu {czas_s:g} s.") from blad
+    except OSError as blad:
+        raise BladPolecenia(f"Nie udało się uruchomić polecenia {argv[0]} ({blad.strerror}).") from blad
+    return wynik.returncode, wynik.stdout.decode("utf-8", errors="replace")
+
+
+def sesja_uznana_za_aktywna(_: Any) -> bool:
+    """Bez informacji o sesjach każdą sesję Claude Code uznajemy za aktywną, czyli chronioną przed zakończeniem."""
+    return True
+
+
+@dataclass
+class Kontekst:
+    """Jedna próbka: zbieracze czytają ustawienia i wyniki wcześniejszych zbieraczy, a pamięć między próbkami
+    (liczniki do różnic, bufory) trzymają w `poprzednia`, którą usługa przekazuje do kolejnych kontekstów."""
+
+    ustawienia: Ustawienia
+    poprzednia: dict[str, Any] = field(default_factory=dict)
+    teraz: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    proc: Path = Path("/proc")
+    sys: Path = Path("/sys")
+    wykonawca: Callable[[list[str], float], tuple[int, str]] = polecenie_systemowe
+    tabela_procesow: list[Any] = field(default_factory=list)
+    nazwy_kontenerow: dict[str, str] = field(default_factory=dict)
+    pamiec_grup: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
+    sasiedzi: dict[str, Any] = field(default_factory=dict)
+    czy_sesja_aktywna: Callable[[Any], bool] = sesja_uznana_za_aktywna
+
+    def pamiec[T](self, klucz: str, fabryka: Callable[[], T]) -> T:
+        if klucz not in self.poprzednia:
+            self.poprzednia[klucz] = fabryka()
+        return self.poprzednia[klucz]
+
+    def uruchom(self, argv: list[str], czas_s: float = 5.0) -> tuple[int, str]:
+        return self.wykonawca(argv, czas_s)
+
+    def teraz_unix(self) -> float:
+        return self.teraz.timestamp()
+
+
+def iso(znacznik_unix: float | None) -> str | None:
+    if znacznik_unix is None:
+        return None
+    return datetime.fromtimestamp(znacznik_unix, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def unix_z_iso(tekst: str | None) -> float | None:
+    """Odwrotność `iso`: sekundy od 1970 z czasu „RRRR-MM-DDTGG:MM:SSZ”; None dla pustej lub niepoprawnej wartości."""
+    if not tekst:
+        return None
+    try:
+        return datetime.strptime(tekst, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+    except ValueError:
+        return None
+
+
+def liczba_z_nazwa(liczba: int, jeden: str, kilka: str, wiele: str) -> str:
+    """Liczba z rzeczownikiem w poprawnej polskiej formie: „1 proces”, „3 procesy”, „5 procesów”, „12 procesów”."""
+    if liczba == 1:
+        forma = jeden
+    elif 2 <= liczba % 10 <= 4 and not 12 <= liczba % 100 <= 14:
+        forma = kilka
+    else:
+        forma = wiele
+    return f"{liczba} {forma}"
+
+
+def czas_trwania(sekundy: float) -> str:
+    """Czas po polsku w skrócie: „3 dni 4 h”, „2 h 15 min”, „5 min”, „40 s”."""
+    sekundy = int(max(sekundy, 0))
+    dni, reszta = divmod(sekundy, 86400)
+    godziny, reszta = divmod(reszta, 3600)
+    minuty, sekundy = divmod(reszta, 60)
+    if dni:
+        return f"{dni} {'dzień' if dni == 1 else 'dni'} {godziny} h"
+    if godziny:
+        return f"{godziny} h {minuty} min"
+    if minuty:
+        return f"{minuty} min"
+    return f"{sekundy} s"
+
+
+def bajty_tekst(bajty: float) -> str:
+    """Rozmiar po polsku: „512 B”, „1,5 GiB” (przecinek dziesiętny)."""
+    for jednostka in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if bajty < 1024 or jednostka == "TiB":
+            return f"{bajty:.0f} B" if jednostka == "B" else f"{bajty:.1f}".replace(".", ",") + f" {jednostka}"
+        bajty /= 1024
+    return f"{bajty:.1f} TiB"
+
+
+def zaokraglij(wartosc: float | None, miejsca: int = 1) -> float | None:
+    return None if wartosc is None else round(wartosc, miejsca)
+
+
+def niedostepne(powod: str, z_lista: bool = False) -> dict[str, Any]:
+    """Sekcja stanu, której źródło zawiodło (kontrakt, rozdz. 4.2); dla list z pustym polem `lista`."""
+    wynik: dict[str, Any] = {"dostepne": False, "powod": powod}
+    if z_lista:
+        wynik["lista"] = []
+    return wynik
+
+
+def bezpiecznie(zrodlo: str, powod: str, funkcja: Callable[[], Any], z_lista: bool = False) -> Any:
+    """Wynik zbieracza albo sekcja `niedostepne`; zbieracz nie przerywa próbki, błąd trafia do dziennika."""
+    try:
+        return funkcja()
+    except BladZrodla as blad:
+        dziennik.blad_zrodla(zrodlo, blad)
+        return niedostepne(str(blad), z_lista)
+    except Exception as blad:  # noqa: BLE001 — każdy inny błąd źródła też kończy się sekcją „niedostępne”
+        dziennik.blad_zrodla(zrodlo, blad)
+        return niedostepne(powod, z_lista)

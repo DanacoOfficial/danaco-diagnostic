@@ -1,0 +1,251 @@
+import importlib.util
+import json
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from diagnostyka.uwierzytelnianie import BladAkcji, Uwierzytelnianie
+
+from .podstawa import (
+    HASLO_PROBNE,
+    FalszywyZegar,
+    PrzypadekZKatalogiem,
+    ustawienia_probne,
+    zapisz_klucz,
+    zapisz_modul_hasla,
+)
+
+PRAWDZIWY_MODUL = Path("/danaco/uslugi/claude/straze/haslo.py")
+
+
+class PodstawaUwierzytelniania(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        self.zegar = FalszywyZegar(10_000.0)
+        self.zegar_unix = FalszywyZegar(1_790_000_000.0)
+        self.modul = zapisz_modul_hasla(self.katalog)
+        zapisz_klucz(self.katalog)
+
+    def uwierzytelnianie(self, **ustawienia) -> Uwierzytelnianie:
+        u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), **ustawienia)
+        wynik = Uwierzytelnianie(u, self.zegar, self.zegar_unix)
+        wynik.zwloka_po_bledzie_s = 0.0
+        return wynik
+
+    def kod(self, funkcja, *argumenty) -> str:
+        with self.assertRaises(BladAkcji) as kontekst:
+            funkcja(*argumenty)
+        return kontekst.exception.kod
+
+
+class TestHasla(PodstawaUwierzytelniania):
+    def test_poprawne_i_bledne_haslo(self) -> None:
+        u = self.uwierzytelnianie()
+        u.sprawdz_haslo(HASLO_PROBNE, "10.0.0.1")
+        self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.0.0.1"), "zle-haslo")
+        self.assertEqual(self.kod(u.sprawdz_haslo, "", "10.0.0.1"), "zle-haslo")
+        self.assertEqual(self.kod(u.sprawdz_haslo, "x" * 300, "10.0.0.1"), "zle-haslo")
+
+    def test_dostepnosc_w_roznych_stanach(self) -> None:
+        self.assertEqual(self.uwierzytelnianie().dostepnosc(), (True, None, None))
+        (self.katalog / "skrot").unlink()
+        mozliwe, powod, kod = self.uwierzytelnianie().dostepnosc()
+        self.assertEqual((mozliwe, kod), (False, "haslo-nieustawione"))
+        self.assertIn("nie jest ustawione", powod)
+        inny = self.uwierzytelnianie(serwer="danaco-server")
+        mozliwe, powod, kod = inny.dostepnosc()
+        self.assertEqual((mozliwe, kod), (False, "akcje-niedostepne"))
+        self.assertIn("danaco-nexus", powod)
+
+    def test_brak_i_uszkodzony_modul_hasla(self) -> None:
+        u = self.uwierzytelnianie()
+        self.modul.write_text("to nie jest python (", encoding="utf-8")
+        self.assertEqual(u.dostepnosc()[2], "akcje-niedostepne")
+        self.assertEqual(self.kod(u.sprawdz_haslo, HASLO_PROBNE, "a"), "akcje-niedostepne")
+        self.modul.unlink()
+        self.assertEqual(u.dostepnosc()[2], "akcje-niedostepne")
+        bez_modulu = Uwierzytelnianie(ustawienia_probne(self.katalog), self.zegar, self.zegar_unix)
+        self.assertEqual(bez_modulu.dostepnosc()[2], "akcje-niedostepne")
+
+    def test_zmiana_modulu_dziala_bez_restartu(self) -> None:
+        u = self.uwierzytelnianie()
+        u.sprawdz_haslo(HASLO_PROBNE, "a")
+        zapisz_modul_hasla(self.katalog, "nowe-haslo-456")
+        self.assertEqual(self.kod(u.sprawdz_haslo, HASLO_PROBNE, "a"), "zle-haslo")
+        u.sprawdz_haslo("nowe-haslo-456", "a")
+
+    def test_haslo_nieustawione(self) -> None:
+        (self.katalog / "skrot").unlink()
+        self.assertEqual(self.kod(self.uwierzytelnianie().sprawdz_haslo, HASLO_PROBNE, "a"), "haslo-nieustawione")
+
+    @unittest.skipUnless(PRAWDZIWY_MODUL.exists(), "brak prawdziwego modułu hasła")
+    def test_zgodnosc_z_prawdziwym_modulem_hasla(self) -> None:
+        kopia = self.katalog / "haslo_kopia.py"
+        zrodlo = PRAWDZIWY_MODUL.read_text(encoding="utf-8")
+        self.assertIn('PLIK_SKROTU = "/etc/danaco/haslo/skrot"', zrodlo)
+        kopia.write_text(zrodlo.replace('PLIK_SKROTU = "/etc/danaco/haslo/skrot"', f'PLIK_SKROTU = "{self.katalog / "haslo" / "skrot"}"'), encoding="utf-8")
+        specyfikacja = importlib.util.spec_from_file_location("kopia_hasla", kopia)
+        modul = importlib.util.module_from_spec(specyfikacja)
+        specyfikacja.loader.exec_module(modul)
+        (self.katalog / "haslo").mkdir()
+        sol = bytes(range(16))
+        wynik = modul.oblicz(HASLO_PROBNE, sol, **modul.SCRYPT)
+        (self.katalog / "haslo" / "skrot").write_text(json.dumps({**modul.SCRYPT, "sol": sol.hex(), "skrot": wynik.hex()}), encoding="utf-8")
+        u = Uwierzytelnianie(ustawienia_probne(self.katalog, haslo_modul=str(kopia)), self.zegar, self.zegar_unix)
+        u.zwloka_po_bledzie_s = 0.0
+        self.assertEqual(u.dostepnosc(), (True, None, None))
+        u.sprawdz_haslo(HASLO_PROBNE, "a")
+        self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", "a"), "zle-haslo")
+
+
+class TestLimituProb(PodstawaUwierzytelniania):
+    def test_blokada_adresu_po_pieciu_bledach(self) -> None:
+        u = self.uwierzytelnianie()
+        for _ in range(5):
+            self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.0.0.1"), "zle-haslo")
+        with self.assertRaises(BladAkcji) as kontekst:
+            u.sprawdz_haslo(HASLO_PROBNE, "10.0.0.1")
+        self.assertEqual(kontekst.exception.kod, "za-duzo-prob")
+        self.assertEqual(kontekst.exception.dodatkowe["odblokowanie"], "2026-09-21T14:28:20Z")
+        u.sprawdz_haslo(HASLO_PROBNE, "10.0.0.2")
+        self.zegar.przesun(901)
+        self.zegar_unix.przesun(901)
+        u.sprawdz_haslo(HASLO_PROBNE, "10.0.0.1")
+
+    def test_bledy_starsze_niz_okno_sie_nie_licza(self) -> None:
+        u = self.uwierzytelnianie()
+        for _ in range(4):
+            self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.0.0.1")
+        self.zegar.przesun(901)
+        for _ in range(4):
+            self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.0.0.1"), "zle-haslo")
+        u.sprawdz_haslo(HASLO_PROBNE, "10.0.0.1")
+
+    def test_poprawne_haslo_zeruje_licznik_adresu(self) -> None:
+        u = self.uwierzytelnianie()
+        for _ in range(4):
+            self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.0.0.1")
+        u.sprawdz_haslo(HASLO_PROBNE, "10.0.0.1")
+        for _ in range(4):
+            self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.0.0.1"), "zle-haslo")
+
+    def test_blokada_wszystkich_akcji_po_dziesieciu_bledach(self) -> None:
+        u = self.uwierzytelnianie()
+        for numer in range(10):
+            self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", f"10.0.0.{numer}"), "zle-haslo")
+        self.assertEqual(self.kod(u.sprawdz_haslo, HASLO_PROBNE, "10.0.1.1"), "za-duzo-prob")
+        mozliwe, powod, kod = u.dostepnosc()
+        self.assertEqual((mozliwe, kod), (False, "za-duzo-prob"))
+        self.assertIn("odblokują się o", powod)
+        self.zegar.przesun(3601)
+        self.zegar_unix.przesun(3601)
+        u.sprawdz_haslo(HASLO_PROBNE, "10.0.1.1")
+        self.assertTrue(u.dostepnosc()[0])
+
+    def test_zwloka_po_bledzie(self) -> None:
+        u = self.uwierzytelnianie()
+        u.zwloka_po_bledzie_s = 2.0
+        with mock.patch("diagnostyka.uwierzytelnianie.time.sleep") as spij:
+            self.kod(u.sprawdz_haslo, "zle-haslo-xx", "a")
+        spij.assert_called_once_with(2.0)
+
+
+class TestTokenow(PodstawaUwierzytelniania):
+    def test_token_jest_jednorazowy_i_zwiazany_ze_zrodlem(self) -> None:
+        u = self.uwierzytelnianie()
+        token = u.wydaj_token("danaco-nexus", "zakoncz-proces", {"pid": 5, "start": "9"}, "10.0.0.1", None)
+        self.assertEqual(self.kod(u.zuzyj_token, token, "10.0.0.2"), "token-niewazny")
+        self.assertEqual(self.kod(u.zuzyj_token, token, "10.0.0.1"), "token-niewazny")
+        token = u.wydaj_token("danaco-nexus", "zakoncz-proces", {"pid": 5, "start": "9"}, "10.0.0.1", "danaco-nexus")
+        wpis = u.zuzyj_token(token, "10.0.0.1")
+        self.assertEqual((wpis.serwer, wpis.akcja, wpis.cel, wpis.potwierdzenie), ("danaco-nexus", "zakoncz-proces", '{"pid":5,"start":"9"}', "danaco-nexus"))
+        self.assertEqual(self.kod(u.zuzyj_token, token, "10.0.0.1"), "token-niewazny")
+
+    def test_token_wygasa_po_120_sekundach(self) -> None:
+        u = self.uwierzytelnianie()
+        token = u.wydaj_token("s", "a", {}, "z", None)
+        self.zegar.przesun(121)
+        self.assertEqual(self.kod(u.zuzyj_token, token, "z"), "token-niewazny")
+
+    def test_najwyzej_dwadziescia_aktywnych_tokenow(self) -> None:
+        u = self.uwierzytelnianie()
+        tokeny = [u.wydaj_token("s", "a", {"n": n}, "z", None) for n in range(25)]
+        self.assertEqual(self.kod(u.zuzyj_token, tokeny[0], "z"), "token-niewazny")
+        self.assertEqual(self.kod(u.zuzyj_token, tokeny[4], "z"), "token-niewazny")
+        self.assertEqual(u.zuzyj_token(tokeny[24], "z").cel, '{"n":24}')
+        self.assertEqual(u.zuzyj_token(tokeny[5], "z").cel, '{"n":5}')
+
+    def test_nieznany_i_niepoprawny_token(self) -> None:
+        u = self.uwierzytelnianie()
+        self.assertEqual(self.kod(u.zuzyj_token, "zmyslony", "z"), "token-niewazny")
+        self.assertEqual(self.kod(u.zuzyj_token, None, "z"), "token-niewazny")
+
+
+class TestPodpisow(PodstawaUwierzytelniania):
+    def ustaw(self) -> tuple[Uwierzytelnianie, Uwierzytelnianie]:
+        wydawca = self.uwierzytelnianie(katalog_stanu=str(self.katalog / "stan-wydawcy"))
+        odbiorca_u = ustawienia_probne(self.katalog, serwer="danaco-server", serwer_akcji="danaco-nexus", katalog_stanu=str(self.katalog / "stan-odbiorcy"))
+        odbiorca = Uwierzytelnianie(odbiorca_u, self.zegar, self.zegar_unix)
+        return wydawca, odbiorca
+
+    def test_poprawny_podpis(self) -> None:
+        wydawca, odbiorca = self.ustaw()
+        tresc, podpis = wydawca.podpisz({"akcja": "zwolnij-pamiec-podreczna", "cel": {}, "tryb": "wykonaj"})
+        dane = odbiorca.zweryfikuj_podpis(tresc, podpis)
+        self.assertEqual((dane["akcja"], dane["zlecil"], dane["tryb"]), ("zwolnij-pamiec-podreczna", "danaco-nexus", "wykonaj"))
+        self.assertEqual(len(dane["nonce"]), 32)
+
+    def test_zmieniona_tresc_zly_podpis_i_brak_klucza(self) -> None:
+        wydawca, odbiorca = self.ustaw()
+        tresc, podpis = wydawca.podpisz({"akcja": "restart-serwera", "cel": {}})
+        self.assertEqual(self.kod(odbiorca.zweryfikuj_podpis, tresc.replace("restart-serwera", "restart-uslugi"), podpis), "zrodlo-niedozwolone")
+        self.assertEqual(self.kod(odbiorca.zweryfikuj_podpis, tresc, "0" * 64), "zrodlo-niedozwolone")
+        self.assertEqual(self.kod(odbiorca.zweryfikuj_podpis, tresc, None), "zrodlo-niedozwolone")
+        (self.katalog / "klucz").unlink()
+        self.assertEqual(self.kod(odbiorca.zweryfikuj_podpis, tresc, podpis), "akcje-niedostepne")
+
+    def test_powtorzenie_tego_samego_polecenia(self) -> None:
+        wydawca, odbiorca = self.ustaw()
+        tresc, podpis = wydawca.podpisz({"akcja": "restart-serwera", "cel": {}})
+        odbiorca.zweryfikuj_podpis(tresc, podpis)
+        self.assertEqual(self.kod(odbiorca.zweryfikuj_podpis, tresc, podpis), "zrodlo-niedozwolone")
+        inny_odbiorca_ten_sam_katalog = Uwierzytelnianie(odbiorca.ustawienia, self.zegar, self.zegar_unix)
+        self.assertEqual(self.kod(inny_odbiorca_ten_sam_katalog.zweryfikuj_podpis, tresc, podpis), "zrodlo-niedozwolone")
+
+    def test_nonce_po_dwoch_minutach_jest_zapominany_a_okno_czasu_i_tak_odrzuca(self) -> None:
+        wydawca, odbiorca = self.ustaw()
+        tresc, podpis = wydawca.podpisz({"akcja": "restart-serwera", "cel": {}})
+        odbiorca.zweryfikuj_podpis(tresc, podpis)
+        self.zegar_unix.przesun(121)
+        self.assertEqual(self.kod(odbiorca.zweryfikuj_podpis, tresc, podpis), "zrodlo-niedozwolone")
+        plik = (self.katalog / "stan-odbiorcy" / "nonce").read_text(encoding="utf-8")
+        self.assertEqual(len(plik.splitlines()), 1)
+
+    def test_okno_czasu_30_sekund(self) -> None:
+        wydawca, odbiorca = self.ustaw()
+        tresc, podpis = wydawca.podpisz({"akcja": "restart-serwera", "cel": {}})
+        self.zegar_unix.przesun(31)
+        self.assertEqual(self.kod(odbiorca.zweryfikuj_podpis, tresc, podpis), "zrodlo-niedozwolone")
+        wydawca2, odbiorca2 = self.ustaw()
+        tresc, podpis = wydawca2.podpisz({"akcja": "restart-serwera", "cel": {}})
+        self.zegar_unix.przesun(-31)
+        self.assertEqual(self.kod(odbiorca2.zweryfikuj_podpis, tresc, podpis), "zrodlo-niedozwolone")
+        self.zegar_unix.przesun(31 - 29)
+        tresc, podpis = wydawca2.podpisz({"akcja": "restart-serwera", "cel": {}})
+        self.zegar_unix.przesun(29)
+        odbiorca2.zweryfikuj_podpis(tresc, podpis)
+
+    def test_polecenia_przyjmuje_tylko_od_serwera_naprawczego(self) -> None:
+        obcy = Uwierzytelnianie(ustawienia_probne(self.katalog, serwer="danaco-obcy", serwer_akcji="danaco-obcy", katalog_stanu=str(self.katalog / "stan-obcego")), self.zegar, self.zegar_unix)
+        _, odbiorca = self.ustaw()
+        tresc, podpis = obcy.podpisz({"akcja": "restart-serwera", "cel": {}})
+        self.assertEqual(self.kod(odbiorca.zweryfikuj_podpis, tresc, podpis), "zrodlo-niedozwolone")
+
+    def test_serwer_naprawczy_nie_przyjmuje_polecen_od_innych(self) -> None:
+        wydawca, _ = self.ustaw()
+        tresc, podpis = wydawca.podpisz({"akcja": "restart-serwera", "cel": {}})
+        self.assertEqual(self.kod(wydawca.zweryfikuj_podpis, tresc, podpis), "zrodlo-niedozwolone")
+
+
+if __name__ == "__main__":
+    unittest.main()

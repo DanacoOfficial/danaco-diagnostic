@@ -1,0 +1,211 @@
+"""Usługa: wątki zbierania stanu, odpytywania drugiego serwera i generowania strony oraz serwery HTTP."""
+
+import json
+import os
+import select
+import signal
+import socket
+import threading
+import time
+from typing import Any
+
+from . import stan as modul_stanu
+from .akcje import Akcje
+from .dziennik import dziennik
+from .kontekst import Kontekst
+from .pliki import zapisz_atomowo
+from .sasiedzi import Sasiedzi
+from .serwer import SerwerHTTP
+from .strona import Strona
+from .trend import Trend
+from .ustawienia import Ustawienia
+from .uwierzytelnianie import Uwierzytelnianie
+
+NAZWA_PLIKU_STANU = "stan.json"
+MAKS_WIEK_PROBKI_DLA_STRAZNIKA_S = 120
+PRZERWA_STRAZNIKA_S = 10
+WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S = 1.0
+ODSTEP_ZAMYKANIA_SERWERA_S = 0.1
+
+
+def powiadom_systemd(tekst: str) -> None:
+    sciezka = os.environ.get("NOTIFY_SOCKET")
+    if not sciezka:
+        return
+    if sciezka.startswith("@"):
+        sciezka = "\0" + sciezka[1:]
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as gniazdo:
+            gniazdo.connect(sciezka)
+            gniazdo.sendall(tekst.encode("utf-8"))
+    except OSError as blad:
+        dziennik.blad_zrodla("systemd-powiadomienie", blad)
+
+
+class Usluga:
+    def __init__(self, ustawienia: Ustawienia) -> None:
+        self.ustawienia = ustawienia
+        self.poprzednia: dict[str, Any] = {}
+        self.trend = Trend(ustawienia.katalog_stanu)
+        self.uwierzytelnianie = Uwierzytelnianie(ustawienia)
+        self.sasiedzi = Sasiedzi(ustawienia, self.uwierzytelnianie)
+        self.akcje = Akcje(ustawienia, self.uwierzytelnianie, self.sasiedzi, self.poprzednia)
+        self.strona = Strona(ustawienia)
+        self._blokada = threading.Lock()
+        self._lokalny: dict[str, Any] | None = None
+        self._lokalny_json: bytes | None = None
+        self._zbiorczy_json: bytes | None = None
+        self._zbiorczy_czas = 0.0
+        self._html: bytes | None = None
+        self._html_czas = 0.0
+        self._ostatnia_probka = 0.0
+        self._zatrzymaj = threading.Event()
+        self._serwery: list[SerwerHTTP] = []
+
+    # --- dane dla warstwy HTTP -----------------------------------------------------------------
+
+    def akcje_dostepne(self) -> tuple[bool, str | None]:
+        mozliwe, powod, _ = self.uwierzytelnianie.dostepnosc()
+        return mozliwe, powod
+
+    def stan_lokalny_json(self) -> bytes | None:
+        with self._blokada:
+            return self._lokalny_json
+
+    def _zbiorczy(self) -> dict[str, Any] | None:
+        with self._blokada:
+            lokalny = self._lokalny
+        if lokalny is None:
+            return None
+        mozliwe, powod = self.akcje_dostepne()
+        sasiedzi = {s.serwer: w for s in self.ustawienia.sasiedzi if (w := self.sasiedzi.stan(s.serwer)) is not None}
+        return modul_stanu.zbiorczy(self.ustawienia, lokalny, sasiedzi, time.time(), mozliwe, powod)
+
+    def stan_zbiorczy_json(self) -> bytes | None:
+        with self._blokada:
+            if self._zbiorczy_json is not None and time.monotonic() - self._zbiorczy_czas < WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S:
+                return self._zbiorczy_json
+        stan = self._zbiorczy()
+        if stan is None:
+            return None
+        tresc = json.dumps(stan, ensure_ascii=False).encode("utf-8")
+        with self._blokada:
+            self._zbiorczy_json, self._zbiorczy_czas = tresc, time.monotonic()
+        return tresc
+
+    def strona_html(self) -> bytes | None:
+        with self._blokada:
+            if self._html is not None and time.monotonic() - self._html_czas < WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S:
+                return self._html
+        stan = self._zbiorczy()
+        if stan is None:
+            return None
+        try:
+            html = self.strona.renderuj(stan).encode("utf-8")
+        except Exception as blad:  # noqa: BLE001 — brak szablonu nie może wyłączyć API
+            dziennik.blad_zrodla("strona", blad)
+            return None
+        with self._blokada:
+            self._html, self._html_czas = html, time.monotonic()
+        return html
+
+    # --- wątki ---------------------------------------------------------------------------------
+
+    def _probka(self) -> None:
+        k = Kontekst(self.ustawienia, self.poprzednia)
+        k.sasiedzi = self.sasiedzi.informacje()
+        stan = modul_stanu.zbierz_serwer(k, self.trend)
+        tresc = json.dumps(stan, ensure_ascii=False, separators=(",", ":"))
+        zapisz_atomowo(self.ustawienia.katalog_stanu / NAZWA_PLIKU_STANU, tresc, 0o644)
+        with self._blokada:
+            self._lokalny, self._lokalny_json = stan, tresc.encode("utf-8")
+            self._ostatnia_probka = time.monotonic()
+
+    def _petla_zbierania(self) -> None:
+        while not self._zatrzymaj.is_set():
+            poczatek = time.monotonic()
+            try:
+                self._probka()
+            except Exception as blad:  # noqa: BLE001 — błąd jednej próbki nie zatrzymuje zbierania
+                dziennik.blad_zrodla("zbieranie", blad)
+            self._zatrzymaj.wait(max(0.5, self.ustawienia.co_ile_s["probka"] - (time.monotonic() - poczatek)))
+
+    def _petla_sasiadow(self) -> None:
+        while not self._zatrzymaj.is_set():
+            poczatek = time.monotonic()
+            self.sasiedzi.odswiez_wszystkich()
+            self._zatrzymaj.wait(max(1.0, self.ustawienia.co_ile_s["sasiedzi"] - (time.monotonic() - poczatek)))
+
+    def _zapisz_strone(self) -> None:
+        stan = self._zbiorczy()
+        if stan is not None:
+            self.strona.zapisz(stan)
+
+    def _petla_strony(self) -> None:
+        while not self._zatrzymaj.is_set():
+            poczatek = time.monotonic()
+            try:
+                self._zapisz_strone()
+            except Exception as blad:  # noqa: BLE001
+                dziennik.blad_zrodla("strona", blad)
+            self._zatrzymaj.wait(max(1.0, self.ustawienia.co_ile_s["strona"] - (time.monotonic() - poczatek)))
+
+    def _uruchom_watek(self, cel: Any, nazwa: str) -> threading.Thread:
+        watek = threading.Thread(target=cel, name=nazwa, daemon=True)
+        watek.start()
+        return watek
+
+    # --- uruchomienie --------------------------------------------------------------------------
+
+    def start(self) -> None:
+        """Otwiera dziennik, wiąże serwery HTTP i uruchamia wątki; wraca po pierwszej próbce stanu (albo po 30 s)."""
+        dziennik.otworz()
+        dziennik.ustaw_katalog_akcji(self.ustawienia.katalog_logow)
+        dziennik.usun_stare_pliki_akcji()
+        for adres in self.ustawienia.nasluch:
+            serwer = SerwerHTTP((adres, self.ustawienia.port), self)
+            self._serwery.append(serwer)
+            self._uruchom_watek(lambda serwer=serwer: serwer.serve_forever(poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S), f"http-{adres}")
+        self._uruchom_watek(self._petla_zbierania, "zbieranie")
+        self._uruchom_watek(self._petla_sasiadow, "sasiedzi")
+        self._czekaj_na_pierwsza_probke()
+        self._uruchom_watek(self._petla_strony, "strona")
+
+    def zatrzymaj(self) -> None:
+        self._zatrzymaj.set()
+        for serwer in self._serwery:
+            serwer.shutdown()
+            serwer.server_close()
+        self._serwery.clear()
+
+    def uruchom(self) -> int:
+        # Sygnał budzi pętlę przez gniazdo (set_wakeup_fd), a nie przez obsługę w Pythonie, która ustawiałaby zdarzenie
+        # `threading.Event`: ta obsługa może wywołać się w chwili, gdy wątek główny trzyma blokadę zdarzenia, i zawiesić usługę.
+        budzik_odczyt, budzik_zapis = socket.socketpair()
+        budzik_odczyt.setblocking(False)
+        budzik_zapis.setblocking(False)
+        signal.set_wakeup_fd(budzik_zapis.fileno(), warn_on_full_buffer=False)
+        for sygnal in (signal.SIGTERM, signal.SIGINT):
+            signal.signal(sygnal, lambda *_: None)
+        self.start()
+        powiadom_systemd(f"READY=1\nSTATUS=Nasłuch: {', '.join(self.ustawienia.nasluch)}:{self.ustawienia.port}")
+        dziennik.info(f"start serwer={self.ustawienia.serwer} nasluch={','.join(self.ustawienia.nasluch)}:{self.ustawienia.port} wyjscie={self.ustawienia.wyjscie}")
+        while not select.select([budzik_odczyt], [], [], PRZERWA_STRAZNIKA_S)[0]:
+            with self._blokada:
+                wiek = time.monotonic() - self._ostatnia_probka
+            if wiek < MAKS_WIEK_PROBKI_DLA_STRAZNIKA_S:
+                powiadom_systemd("WATCHDOG=1")
+            else:
+                dziennik.blad(f"zbieranie nie kończy próbek od {wiek:.0f} s — usługa nie zgłasza się strażnikowi systemd")
+        powiadom_systemd("STOPPING=1")
+        self.zatrzymaj()
+        dziennik.info("zatrzymanie")
+        return 0
+
+    def _czekaj_na_pierwsza_probke(self) -> None:
+        koniec = time.monotonic() + 30
+        while time.monotonic() < koniec and not self._zatrzymaj.is_set():
+            with self._blokada:
+                if self._lokalny is not None:
+                    return
+            time.sleep(0.2)

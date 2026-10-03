@@ -1,0 +1,26 @@
+# diagnostic-config
+
+## Cel
+Konfiguracja programu diagnostycznego serwera: żywe ustawienia tego serwera (`ustawienia.json`) oraz wartości
+startowe obu serwerów, z których instalator tworzy żywy plik przy pierwszej instalacji.
+
+## Kto korzysta
+- Usługa `danaco-diagnostyka.service` — czyta `ustawienia.json` przy starcie (dowiązanie
+  `/etc/danaco/diagnostyka/ustawienia.json` wskazuje ten plik).
+- Instalator `app/danaco-diagnostyka-zainstaluj` — tworzy `ustawienia.json` z wartości startowych i ustawia w nim
+  pola `wyjscie` i `serwer`.
+- Właściciel — edytuje `ustawienia.json` (progi alarmów, listy usług, adresy); zmiana działa po restarcie usługi
+  (`systemctl restart danaco-diagnostyka`). Błąd w pliku wyłącza start usługi, a powód trafia do dziennika
+  (`journalctl -t danaco-diagnostyka`).
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `OPIS.md` | ten opis | admin | tak |
+| `ustawienia.json` | żywe ustawienia tego serwera; ścieżka wyjścia programu jest tylko w polu `wyjscie` | instalator (z pliku startowego), właściciel (edycja) | tak (tylko w katalogu wyjścia, nie w repozytorium) |
+| `ustawienia-danaco-nexus.json` | wartości startowe danaco-nexus (serwer naprawczy: hasło, maszyny wirtualne) | admin | tak |
+| `ustawienia-danaco-server.json` | wartości startowe danaco-server (bez hasła; naprawy zleca danaco-nexus) | admin | tak |
+
+## Sprzątanie
+Nic nie jest czyszczone automatycznie. Instalator nigdy nie nadpisuje `ustawienia.json` (zmienia w nim tylko pola
+`wyjscie` i `serwer`); pliki startowe są nadpisywane wersją z repozytorium.

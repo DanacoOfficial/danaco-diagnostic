@@ -1,0 +1,2 @@
+# Wyłącza katalog wyjścia diagnostyki z czyszczenia /danaco/wymiana (danaco-wymiana.conf: wpisy starsze niż 7 dni).
+x @WYJSCIE@

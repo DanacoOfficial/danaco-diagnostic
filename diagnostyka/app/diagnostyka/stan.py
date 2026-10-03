@@ -1,0 +1,105 @@
+"""Złożenie stanu serwera (kontrakt, rozdz. 4.2) i stanu zbiorczego obu serwerów (rozdz. 4.1)."""
+
+import time
+from datetime import datetime, timezone
+from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from . import WERSJA_KONTRAKTU, alarmy, kontenery, kosz, maszyny, procesy, sesje, siec, system, uslugi, wersja_programu
+from .kontekst import Kontekst, bezpiecznie, iso
+from .sasiedzi import StanSasiada
+from .trend import KROK_S, Trend
+from .ustawienia import Ustawienia
+
+STREFA_WYSWIETLANIA = "Europe/Warsaw"
+
+
+def _czas_lokalny(czas_unix: float) -> str:
+    try:
+        zegar = datetime.fromtimestamp(czas_unix, ZoneInfo(STREFA_WYSWIETLANIA))
+        return f"{zegar:%H:%M}"
+    except ZoneInfoNotFoundError:
+        return f"{datetime.fromtimestamp(czas_unix, timezone.utc):%H:%M} UTC"
+
+
+def zbierz_serwer(k: Kontekst, trend: Trend | None = None) -> dict[str, Any]:
+    """Pełna próbka lokalnego serwera: wszystkie sekcje kontraktu 4.2 z alarmami i trendem."""
+    poczatek = time.monotonic()
+    sesje.podlacz(k)
+    sekcja_kontenerow = kontenery.zbierz(k)
+    wynik_procesow = bezpiecznie("procesy", "Nie udało się odczytać listy procesów (/proc).", lambda: procesy.zbierz(k))
+    sekcja_procesow_niedostepna = wynik_procesow.get("dostepne") is False
+    sekcja_uslug = uslugi.zbierz(k)
+    if sekcja_kontenerow.get("dostepne"):
+        kontenery.uzupelnij_pamiec(k, sekcja_kontenerow)
+    podstawa = system.zbierz(k)
+    procesor, pamiec = podstawa["procesor"], podstawa["pamiec"]
+    if procesor.get("dostepne") is not False:
+        procesor["najwiecej"] = [] if sekcja_procesow_niedostepna else wynik_procesow["najwiecej_cpu"]
+    if pamiec.get("dostepne") is not False:
+        pamiec["grupy"] = [] if sekcja_procesow_niedostepna else wynik_procesow["grupy"]
+        pamiec["najwieksze"] = [] if sekcja_procesow_niedostepna else wynik_procesow["najwieksze"]
+        pamiec["najwieksze_swap"] = [] if sekcja_procesow_niedostepna else wynik_procesow["najwieksze_swap"]
+        pamiec["swap_procesow_b"] = sum(p.swap_b for p in k.tabela_procesow)
+    stan: dict[str, Any] = {
+        "serwer": k.ustawienia.serwer,
+        "osiagalny": True,
+        "zebrano": iso(k.teraz_unix()),
+        "czas_zbierania_ms": None,
+        "rozruch": podstawa["rozruch"],
+        "jadro": podstawa["jadro"],
+        "system": podstawa["system"],
+        "wersja_programu": wersja_programu(),
+        "procesor": procesor,
+        "pamiec": pamiec,
+        "dyski": podstawa["dyski"],
+        "uslugi": sekcja_uslug,
+        "kontenery": sekcja_kontenerow,
+        "procesy": wynik_procesow if sekcja_procesow_niedostepna else wynik_procesow["procesy"],
+        "maszyny": maszyny.zbierz(k),
+        "siec": siec.zbierz(k),
+        "sesje": sesje.zbierz(k),
+        "kosz": kosz.zbierz(k),
+    }
+    stan["alarmy"] = alarmy.zbierz(k, stan)
+    if trend is not None:
+        trend.dodaj_jesli_czas(stan)
+        stan["trend"] = trend.do_slownika()
+    else:
+        stan["trend"] = {"krok_s": KROK_S, "punkty": []}
+    stan["czas_zbierania_ms"] = int((time.monotonic() - poczatek) * 1000)
+    return stan
+
+
+def _stan_nieosiagalnego(serwer: str, wpis: StanSasiada) -> dict[str, Any]:
+    if wpis.pobrano_unix is None:
+        powod = f"Nie udało się jeszcze połączyć z serwerem {serwer} (sieć prywatna i SSH)."
+    else:
+        powod = f"Brak połączenia z serwerem {serwer} od {_czas_lokalny(wpis.pobrano_unix)} (sieć prywatna i SSH)."
+    return {"serwer": serwer, "osiagalny": False, "powod": powod, "ostatni_stan": wpis.stan}
+
+
+def zbiorczy(
+    ustawienia: Ustawienia, lokalny: dict[str, Any], sasiedzi: dict[str, StanSasiada], teraz_unix: float,
+    akcje_mozliwe: bool, akcje_powod: str | None,
+) -> dict[str, Any]:
+    """Stan zbiorczy `GET /api/stan` i osadzony w `index.html`: lokalny serwer i ostatni znany stan sąsiadów."""
+    granica_s = ustawienia.progi["sasiad_brak_s"][1]
+    serwery: dict[str, Any] = {ustawienia.serwer: lokalny}
+    for serwer, wpis in sasiedzi.items():
+        swiezy = wpis.stan is not None and wpis.pobrano_unix is not None and teraz_unix - wpis.pobrano_unix <= granica_s
+        serwery[serwer] = wpis.stan if swiezy else _stan_nieosiagalnego(serwer, wpis)
+    kolejnosc = [ustawienia.serwer_akcji] if ustawienia.serwer_akcji in serwery else []
+    kolejnosc += sorted(s for s in serwery if s not in kolejnosc)
+    return {
+        "wersja_kontraktu": WERSJA_KONTRAKTU,
+        "wygenerowano": iso(teraz_unix),
+        "zrodlo": ustawienia.serwer,
+        "kolejnosc": kolejnosc,
+        "adresy_strony": list(ustawienia.adresy_strony),
+        "serwer_akcji": ustawienia.serwer_akcji,
+        "akcje_mozliwe": akcje_mozliwe,
+        "akcje_powod": akcje_powod,
+        "progi": {nazwa: list(wartosci) for nazwa, wartosci in ustawienia.progi.items()},
+        "serwery": serwery,
+    }

@@ -1,0 +1,290 @@
+import http.client
+import json
+import socket
+import threading
+import unittest
+from typing import Any, ClassVar
+from unittest import mock
+
+from diagnostyka import serwer
+from diagnostyka.akcje import Akcje
+from diagnostyka.dziennik import Dziennik
+from diagnostyka.serwer import SerwerHTTP, adresy_sasiadow, dozwolone_zrodla
+from diagnostyka.uwierzytelnianie import Uwierzytelnianie
+
+from .podstawa import HASLO_PROBNE, ustawienia_probne
+from .test_akcje import FalszywiSasiedzi
+from .test_uwierzytelnianie import PodstawaUwierzytelniania
+
+
+class FalszywaUsluga:
+    def __init__(self, ustawienia: Any, akcje: Akcje, uw: Uwierzytelnianie) -> None:
+        self.ustawienia = ustawienia
+        self.akcje = akcje
+        self.uw = uw
+        self.lokalny: bytes | None = None
+        self.zbiorczy: bytes | None = None
+        self.html: bytes | None = None
+
+    def akcje_dostepne(self) -> tuple[bool, str | None]:
+        return self.uw.dostepnosc()[:2]
+
+    def stan_lokalny_json(self) -> bytes | None:
+        return self.lokalny
+
+    def stan_zbiorczy_json(self) -> bytes | None:
+        return self.zbiorczy
+
+    def strona_html(self) -> bytes | None:
+        return self.html
+
+
+class PodstawaSerwera(PodstawaUwierzytelniania):
+    def setUp(self) -> None:
+        super().setUp()
+        self.wpisy: list[tuple[int, str]] = []
+        dziennik = Dziennik(wyslij=lambda p, t: self.wpisy.append((p, t)))
+        for modul in ("diagnostyka.akcje.dziennik", "diagnostyka.serwer.dziennik"):
+            zalozenie = mock.patch(modul, dziennik)
+            zalozenie.start()
+            self.addCleanup(zalozenie.stop)
+        self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), adresy_strony=["http://127.0.0.1:18999", "http://10.77.0.2:8960"])
+        self.uw = Uwierzytelnianie(self.u, self.zegar, self.zegar_unix)
+        self.uw.zwloka_po_bledzie_s = 0.0
+        self.akcje = Akcje(self.u, self.uw, FalszywiSasiedzi(), sciezka_zrzutu_pamieci=str(self.katalog / "drop_caches"))
+        self.usluga = FalszywaUsluga(self.u, self.akcje, self.uw)
+        self.serwer = SerwerHTTP(("127.0.0.1", 0), self.usluga)
+        self.port = self.serwer.server_address[1]
+        self.watek = threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+        self.watek.start()
+        self.addCleanup(self.zatrzymaj)
+
+    def zatrzymaj(self) -> None:
+        self.serwer.shutdown()
+        self.serwer.server_close()
+
+    def zapytanie(self, metoda: str, sciezka: str, tresc: Any = None, naglowki: dict[str, str] | None = None, surowe: bytes | None = None) -> tuple[int, dict[str, str], bytes]:
+        polaczenie = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            wysylane = dict(naglowki or {})
+            cialo = surowe
+            if tresc is not None:
+                cialo = json.dumps(tresc).encode()
+                wysylane.setdefault("Content-Type", "application/json")
+            polaczenie.request(metoda, sciezka, body=cialo, headers=wysylane)
+            odpowiedz = polaczenie.getresponse()
+            return odpowiedz.status, {k.lower(): v for k, v in odpowiedz.getheaders()}, odpowiedz.read()
+        finally:
+            polaczenie.close()
+
+    def json(self, *argumenty, **nazwane) -> tuple[int, dict[str, str], Any]:
+        status, naglowki, tresc = self.zapytanie(*argumenty, **nazwane)
+        return status, naglowki, json.loads(tresc)
+
+
+class TestTras(PodstawaSerwera):
+    def test_zdrowie_i_naglowki(self) -> None:
+        status, naglowki, dane = self.json("GET", "/api/zdrowie")
+        self.assertEqual(status, 200)
+        self.assertEqual((dane["ok"], dane["serwer"], dane["wersja_kontraktu"], dane["akcje_mozliwe"], dane["akcje_powod"]), (True, "danaco-nexus", 1, True, None))
+        self.assertEqual(naglowki["content-type"], "application/json; charset=utf-8")
+        self.assertEqual(naglowki["cache-control"], "no-store")
+        self.assertEqual(naglowki["x-content-type-options"], "nosniff")
+        self.assertEqual(naglowki["referrer-policy"], "no-referrer")
+
+    def test_stan_gotowy_i_niegotowy(self) -> None:
+        status, _, dane = self.json("GET", "/api/stan")
+        self.assertEqual((status, dane["kod"]), (503, "stan-niegotowy"))
+        self.usluga.zbiorczy = b'{"serwery":{}}'
+        self.usluga.lokalny = b'{"serwer":"danaco-nexus"}'
+        self.assertEqual(self.zapytanie("GET", "/api/stan")[2], b'{"serwery":{}}')
+        self.assertEqual(self.zapytanie("GET", "/api/stan/lokalny")[2], b'{"serwer":"danaco-nexus"}')
+
+    def test_strona(self) -> None:
+        self.assertEqual(self.zapytanie("GET", "/")[0], 503)
+        self.usluga.html = "<!doctype html><p>zażółć</p>".encode()
+        status, naglowki, tresc = self.zapytanie("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertEqual(naglowki["content-type"], "text/html; charset=utf-8")
+        self.assertEqual(naglowki["content-security-policy"], "frame-ancestors 'none'")
+        self.assertEqual(tresc.decode(), "<!doctype html><p>zażółć</p>")
+        self.assertNotIn("access-control-allow-origin", naglowki)
+
+    def test_nieznana_trasa_i_zla_metoda(self) -> None:
+        status, _, dane = self.json("GET", "/nic")
+        self.assertEqual((status, dane["kod"], dane["ok"]), (404, "nie-ma", False))
+        status, _, dane = self.json("GET", "/api/akcje/przygotuj")
+        self.assertEqual((status, dane["kod"]), (405, "zla-metoda"))
+        status, _, dane = self.json("POST", "/api/stan", {})
+        self.assertEqual(status, 405)
+
+    def test_dziennik_akcji(self) -> None:
+        status, _, dane = self.json("GET", "/api/akcje/dziennik")
+        self.assertEqual((status, dane["ok"], dane["wpisy"]), (200, True, []))
+
+
+class TestCors(PodstawaSerwera):
+    def test_get_z_dozwolonych_zrodel(self) -> None:
+        for origin in ("null", "http://127.0.0.1:18999", "http://localhost:18999", "http://10.77.0.2:8960"):
+            with self.subTest(origin=origin):
+                _, naglowki, _ = self.zapytanie("GET", "/api/zdrowie", naglowki={"Origin": origin})
+                self.assertEqual(naglowki["access-control-allow-origin"], origin)
+                self.assertEqual(naglowki["vary"], "Origin")
+                self.assertEqual(naglowki["access-control-allow-private-network"], "true")
+
+    def test_get_z_obcego_zrodla_nie_dostaje_naglowkow_cors(self) -> None:
+        status, naglowki, _ = self.zapytanie("GET", "/api/zdrowie", naglowki={"Origin": "http://zly.example"})
+        self.assertEqual(status, 200)
+        self.assertNotIn("access-control-allow-origin", naglowki)
+
+    def test_preflight(self) -> None:
+        status, naglowki, tresc = self.zapytanie("OPTIONS", "/api/akcje/wykonaj", naglowki={"Origin": "null", "Access-Control-Request-Method": "POST"})
+        self.assertEqual((status, tresc), (204, b""))
+        self.assertEqual(naglowki["access-control-allow-origin"], "null")
+        self.assertEqual(naglowki["access-control-allow-methods"], "GET, POST, OPTIONS")
+        self.assertEqual(naglowki["access-control-allow-headers"], "Content-Type")
+        self.assertEqual(naglowki["access-control-allow-private-network"], "true")
+        self.assertEqual(naglowki["access-control-max-age"], "600")
+        status, naglowki, _ = self.zapytanie("OPTIONS", "/api/akcje/wykonaj", naglowki={"Origin": "http://zly.example"})
+        self.assertEqual(status, 403)
+        self.assertNotIn("access-control-allow-origin", naglowki)
+        self.assertEqual(self.zapytanie("OPTIONS", "/api/akcje/wykonaj")[0], 403)
+
+    def test_dozwolone_zrodla_i_adresy_sasiadow(self) -> None:
+        self.assertEqual(dozwolone_zrodla(("http://127.0.0.1:8960", "http://10.77.0.2:8960")), {"null", "http://127.0.0.1:8960", "http://localhost:8960", "http://10.77.0.2:8960"})
+        u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960", "http://10.10.0.1:8960"]}])
+        self.assertEqual(adresy_sasiadow(u), {"127.0.0.1", "10.77.0.1", "10.10.0.1"})
+
+
+class TestPost(PodstawaSerwera):
+    PRZYGOTUJ: ClassVar[dict[str, Any]] = {"serwer": "danaco-nexus", "akcja": "zwolnij-pamiec-podreczna", "cel": {}}
+
+    def test_wymagania_wobec_zadania(self) -> None:
+        status, _, dane = self.json("POST", "/api/akcje/przygotuj", surowe=b"{}", naglowki={"Content-Type": "text/plain"})
+        self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+        status, _, dane = self.json("POST", "/api/akcje/przygotuj", surowe=b"nie json", naglowki={"Content-Type": "application/json"})
+        self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+        status, _, dane = self.json("POST", "/api/akcje/przygotuj", surowe=b"[1]", naglowki={"Content-Type": "application/json"})
+        self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+        status, _, dane = self.json("POST", "/api/akcje/przygotuj", surowe=b"{" + b" " * 20000 + b"}", naglowki={"Content-Type": "application/json"})
+        self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+        status, _, dane = self.json("POST", "/api/akcje/przygotuj", naglowki={"Content-Type": "application/json"})
+        self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+
+    def test_zrodlo_zadania(self) -> None:
+        status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ, {"Origin": "http://zly.example"})
+        self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
+        status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ, {"Origin": "null"})
+        self.assertEqual((status, dane["ok"]), (200, True))
+        status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)
+        self.assertEqual((status, dane["ok"]), (200, True))
+
+    def test_pelny_przeplyw_z_hasłem(self) -> None:
+        naglowki = {"Origin": "null"}
+        status, odpowiedz_naglowki, przygotowanie = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ, naglowki)
+        self.assertEqual(odpowiedz_naglowki["access-control-allow-origin"], "null")
+        self.assertEqual(przygotowanie["wygasa_s"], 120)
+        status, _, dane = self.json("POST", "/api/akcje/wykonaj", {"token": przygotowanie["token"], "haslo": "zle-haslo-xx"}, naglowki)
+        self.assertEqual((status, dane["kod"], dane["komunikat"]), (403, "zle-haslo", "Nieprawidłowe hasło."))
+        status, _, dane = self.json("POST", "/api/akcje/wykonaj", {"token": przygotowanie["token"], "haslo": HASLO_PROBNE}, naglowki)
+        self.assertEqual((status, dane["kod"]), (403, "token-niewazny"))
+        status, _, przygotowanie = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ, naglowki)
+        status, _, dane = self.json("POST", "/api/akcje/wykonaj", {"token": przygotowanie["token"], "haslo": HASLO_PROBNE}, naglowki)
+        self.assertEqual((status, dane["ok"]), (200, True))
+        self.assertIn("Pamięć podręczna została zwolniona", dane["komunikat"])
+        self.assertEqual((self.katalog / "drop_caches").read_text(encoding="ascii"), "3\n")
+
+    def test_limit_prob_daje_429_z_czasem_odblokowania(self) -> None:
+        for _ in range(5):
+            _, _, przygotowanie = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)
+            self.assertEqual(self.json("POST", "/api/akcje/wykonaj", {"token": przygotowanie["token"], "haslo": "zle-haslo-xx"})[0], 403)
+        _, _, przygotowanie = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)
+        status, _, dane = self.json("POST", "/api/akcje/wykonaj", {"token": przygotowanie["token"], "haslo": HASLO_PROBNE})
+        self.assertEqual((status, dane["kod"]), (429, "za-duzo-prob"))
+        self.assertRegex(dane["odblokowanie"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+
+    def test_blad_wewnetrzny_nie_ujawnia_szczegolow(self) -> None:
+        with mock.patch.object(self.akcje, "przygotuj", side_effect=RuntimeError("TAJNY-SLAD-STOSU")):
+            status, _, tresc = self.zapytanie("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)
+        self.assertEqual(status, 500)
+        self.assertNotIn(b"TAJNY", tresc)
+        self.assertNotIn(b"Traceback", tresc)
+        self.assertEqual(json.loads(tresc)["kod"], "blad-wykonania")
+        self.assertTrue(any("RuntimeError" in t for _, t in self.wpisy))
+
+    def test_haslo_nieustawione_wylacza_akcje_i_zdrowie_to_mowi(self) -> None:
+        (self.katalog / "skrot").unlink()
+        _, _, zdrowie = self.json("GET", "/api/zdrowie")
+        self.assertEqual(zdrowie["akcje_mozliwe"], False)
+        self.assertIn("nie jest ustawione", zdrowie["akcje_powod"])
+        status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)
+        self.assertEqual((status, dane["kod"]), (409, "haslo-nieustawione"))
+
+
+class TestPoleceniaWewnetrznych(PodstawaSerwera):
+    def setUp(self) -> None:
+        super().setUp()
+        self.zatrzymaj()
+        odbiorca = ustawienia_probne(self.katalog, serwer="danaco-server", serwer_akcji="danaco-nexus", katalog_stanu=str(self.katalog / "stan-odbiorcy"),
+                                      sasiedzi=[{"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:8960"]}])
+        uw = Uwierzytelnianie(odbiorca, self.zegar, self.zegar_unix)
+        akcje = Akcje(odbiorca, uw, FalszywiSasiedzi(), sciezka_zrzutu_pamieci=str(self.katalog / "drop_odbiorcy"))
+        self.usluga_odbiorcy = FalszywaUsluga(odbiorca, akcje, uw)
+        self.serwer = SerwerHTTP(("127.0.0.1", 0), self.usluga_odbiorcy)
+        self.port = self.serwer.server_address[1]
+        self.watek = threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+        self.watek.start()
+
+    def polecenie(self, tryb: str = "wykonaj") -> tuple[bytes, str]:
+        tresc, podpis = self.uw.podpisz({"akcja": "zwolnij-pamiec-podreczna", "cel": {}, "tryb": tryb})
+        return tresc.encode(), podpis
+
+    def test_poprawnie_podpisane_polecenie(self) -> None:
+        tresc, podpis = self.polecenie()
+        status, _, dane = self.json("POST", "/api/wewnetrzne/akcja", surowe=tresc, naglowki={"Content-Type": "application/json", "X-Diagnostyka-Podpis": podpis})
+        self.assertEqual((status, dane["ok"]), (200, True))
+        self.assertEqual((self.katalog / "drop_odbiorcy").read_text(encoding="ascii"), "3\n")
+        status, _, dane = self.json("POST", "/api/wewnetrzne/akcja", surowe=tresc, naglowki={"Content-Type": "application/json", "X-Diagnostyka-Podpis": podpis})
+        self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
+
+    def test_odrzuca_przegladarke_brak_podpisu_i_zly_podpis(self) -> None:
+        tresc, podpis = self.polecenie()
+        naglowki = {"Content-Type": "application/json", "X-Diagnostyka-Podpis": podpis}
+        status, _, dane = self.json("POST", "/api/wewnetrzne/akcja", surowe=tresc, naglowki={**naglowki, "Origin": "null"})
+        self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
+        status, _, dane = self.json("POST", "/api/wewnetrzne/akcja", surowe=tresc, naglowki={"Content-Type": "application/json"})
+        self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
+        status, _, dane = self.json("POST", "/api/wewnetrzne/akcja", surowe=tresc, naglowki={**naglowki, "X-Diagnostyka-Podpis": "0" * 64})
+        self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
+        status, _, dane = self.json("POST", "/api/wewnetrzne/akcja", surowe=b"", naglowki=naglowki)
+        self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+
+    def test_serwer_naprawczy_nie_przyjmuje_polecen_wewnetrznych(self) -> None:
+        self.zatrzymaj()
+        self.serwer = SerwerHTTP(("127.0.0.1", 0), self.usluga)
+        self.port = self.serwer.server_address[1]
+        self.watek = threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+        self.watek.start()
+        tresc, podpis = self.polecenie()
+        status, _, dane = self.json("POST", "/api/wewnetrzne/akcja", surowe=tresc, naglowki={"Content-Type": "application/json", "X-Diagnostyka-Podpis": podpis})
+        self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
+        self.assertFalse((self.katalog / "drop_odbiorcy").exists())
+
+
+class TestPolaczen(PodstawaSerwera):
+    def test_ograniczenie_liczby_polaczen(self) -> None:
+        self.assertEqual(serwer.MAKS_POLACZEN, 64)
+        polaczenia = []
+        try:
+            for _ in range(serwer.MAKS_POLACZEN + 5):
+                gniazdo = socket.create_connection(("127.0.0.1", self.port), timeout=5)
+                polaczenia.append(gniazdo)
+        finally:
+            for gniazdo in polaczenia:
+                gniazdo.close()
+        status, _, _ = self.json("GET", "/api/zdrowie")
+        self.assertEqual(status, 200)
+
+
+if __name__ == "__main__":
+    unittest.main()

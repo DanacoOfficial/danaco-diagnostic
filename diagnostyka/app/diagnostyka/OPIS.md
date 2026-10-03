@@ -1,0 +1,44 @@
+# app/diagnostyka
+
+## Cel
+Pakiet Pythona usługi `danaco-diagnostyka`: zbieranie stanu serwera, odpytywanie drugiego serwera, API HTTP, akcje
+naprawcze z hasłem właściciela i generowanie `index.html`. Pola stanu, API i reguły akcji opisuje rozdział „Stan i API”
+w `README.md` katalogu diagnostyki.
+
+## Kto korzysta
+`danaco-diagnostyka.service` (`python3 -m diagnostyka usluga`), polecenie `danaco-diagnostyka` (`stan`, `strona`,
+`wykonaj-podpisane`, `sprawdz`), testy w `../testy/`.
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `OPIS.md` | ten opis | admin | tak |
+| `__init__.py` | stałe programu, wersja programu i kontraktu | admin | tak |
+| `__main__.py` | polecenia: `usluga`, `stan`, `strona`, `wykonaj-podpisane`, `sprawdz` | admin | tak |
+| `ustawienia.py` | wczytanie i walidacja `ustawienia.json` z wartościami domyślnymi | admin | tak |
+| `kontekst.py` | kontekst zbierania, uruchamianie poleceń bez powłoki, pomocnicze formatowanie (czas, rozmiary, liczby po polsku) | admin | tak |
+| `dziennik.py` | wpisy do dziennika systemowego (`danaco-diagnostyka`) i dziennik akcji w `logs/` | admin | tak |
+| `pliki.py` | zapis plików stanu atomowo (plik tymczasowy i podmiana) | admin | tak |
+| `oczyszczanie.py` | maskowanie sekretów w poleceniach procesów | admin | tak |
+| `system.py` | procesor, pamięć, swap, PSI, dyski, rozruch | admin | tak |
+| `procesy.py` | procesy, grupy pamięci, zombie, sieroty, wiszące, zapomniane, zatrzymane, ocena możliwości zakończenia | admin | tak |
+| `uslugi.py` | jednostki systemd | admin | tak |
+| `kontenery.py` | kontenery Docker (API przez gniazdo) | admin | tak |
+| `maszyny.py` | strefy środowisk: stan i zatrzymanie gniazda przez pośrednika | admin | tak |
+| `siec.py` | interfejsy, WireGuard, osiągalność drugiego serwera, monitoring sieci | admin | tak |
+| `wireguard.py` | odczyt interfejsu WireGuard przez generic netlink (bez narzędzia `wg`, bez kluczy) | admin | tak |
+| `sesje.py` | sesje Claude Code i agentów, katalogi sesji, ocena aktywności sesji | admin | tak |
+| `kosz.py` | rozmiar i wiek kosza (pomiar w osobnym wątku) | admin | tak |
+| `alarmy.py` | alarmy z progów, stanu i dziennika powiadomień | admin | tak |
+| `trend.py` | trend z ostatniej godziny (60 punktów co minutę, zapis do `/run`) | admin | tak |
+| `stan.py` | złożenie stanu serwera i stanu zbiorczego | admin | tak |
+| `sasiedzi.py` | stan drugiego serwera (HTTP, zapasowo SSH) i przekazywanie mu podpisanych poleceń | admin | tak |
+| `uwierzytelnianie.py` | hasło właściciela, limit prób, tokeny akcji, podpisy HMAC i nonce | admin | tak |
+| `akcje.py` | zamknięta lista akcji: walidacja, opis dla okna potwierdzenia, wykonanie | admin | tak |
+| `strona.py` | `index.html` z szablonu i stanu, zapis atomowy | admin (obszar strony) | tak |
+| `serwer.py` | serwer HTTP: trasy, CORS, nagłówki, ograniczenie połączeń | admin | tak |
+| `usluga.py` | wątki zbierania, sąsiadów i strony, serwery HTTP, strażnik systemd | admin | tak |
+| `sprawdzenie.py` | samokontrola instalacji (`sprawdz`) | admin | tak |
+
+## Sprzątanie
+Nic nie jest czyszczone automatycznie; `__pycache__` nie powstaje (`PYTHONDONTWRITEBYTECODE=1`).

@@ -1,0 +1,48 @@
+import unittest
+
+from diagnostyka import kosz
+
+from .podstawa import PrzypadekZKatalogiem
+
+
+class TestKosza(PrzypadekZKatalogiem):
+    def przygotuj(self) -> None:
+        kosz_dir = self.katalog / "kosz"
+        (kosz_dir / "etc" / "danaco").mkdir(parents=True)
+        (kosz_dir / "etc" / "danaco" / "2026-10-02T21-07-24-1544421-55_ekran.xauth").write_bytes(b"x" * 10)
+        wpis = kosz_dir / "var" / "backups" / "2026-10-03T01-18-37-2468366-10082_katalog"
+        (wpis / "podkatalog").mkdir(parents=True)
+        (wpis / "a.txt").write_bytes(b"a" * 100)
+        (wpis / "podkatalog" / "b.txt").write_bytes(b"b" * 200)
+        (kosz_dir / "danaco").mkdir()
+        (kosz_dir / "danaco" / "wpis-bez-znacznika").write_bytes(b"z" * 5)
+
+    def test_rozmiar_wpisy_i_najstarszy(self) -> None:
+        self.przygotuj()
+        wynik = kosz.zmierz(self.katalog / "kosz")
+        self.assertEqual(wynik["rozmiar_b"], 315)
+        self.assertEqual(wynik["wpisy"], 3)
+        self.assertEqual(wynik["najstarszy"], "2026-10-02T21:07:24Z")
+
+    def test_pusty_kosz(self) -> None:
+        (self.katalog / "kosz").mkdir()
+        self.assertEqual(kosz.zmierz(self.katalog / "kosz"), {"rozmiar_b": 0, "wpisy": 0, "najstarszy": None})
+
+    def test_brak_kosza(self) -> None:
+        self.assertEqual(kosz.zmierz(self.katalog / "nie-ma"), {"rozmiar_b": 0, "wpisy": 0, "najstarszy": None})
+
+    def test_pomiar_w_tle_i_bufor(self) -> None:
+        self.przygotuj()
+        k = self.kontekst(wykonawca=lambda argv, czas_s: (0, "NextElapseUSecRealtime=@1791072000\n"))
+        pierwszy = kosz.zbierz(k)
+        self.assertIsNone(pierwszy["rozmiar_b"])
+        stan = k.pamiec("kosz", kosz.StanKosza)
+        stan.watek.join(10)
+        drugi = kosz.zbierz(k)
+        self.assertEqual((drugi["rozmiar_b"], drugi["wpisy"]), (315, 3))
+        self.assertEqual(drugi["nastepne_czyszczenie"], "2026-10-04T00:00:00Z")
+        self.assertRegex(drugi["zmierzono"], r"^\d{4}-\d\d-\d\dT")
+
+
+if __name__ == "__main__":
+    unittest.main()

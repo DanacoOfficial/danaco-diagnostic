@@ -1,4 +1,4 @@
-# program/szablon
+# app/szablon
 
 ## Cel
 Szablon strony `index.html`: jeden plik z HTML, CSS i JavaScriptem, bez zasobów zewnętrznych. Generator

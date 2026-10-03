@@ -1,0 +1,148 @@
+"""Usługi systemd: stan, od kiedy, główny proces, pamięć, restarty i to, czy stronie wolno je zrestartować."""
+
+import json
+import re
+from fnmatch import fnmatchcase
+from typing import Any
+
+from .kontekst import BladPolecenia, Kontekst, bezpiecznie, iso
+from .ustawienia import Ustawienia
+
+WLASCIWOSCI = (
+    "Id", "Description", "LoadState", "ActiveState", "SubState", "ActiveEnterTimestamp", "InactiveEnterTimestamp",
+    "MainPID", "NRestarts", "Type", "UnitFileState", "Result", "TriggeredBy", "ConditionResult",
+)
+STANY_AKTYWNE = {"active", "reloading"}
+STANY_PRZEJSCIOWE = {"activating", "deactivating"}
+STANY_DLUGO_DZIALAJACE = {"simple", "exec", "forking", "notify", "notify-reload", "dbus", "idle"}
+STANY_PO_POLSKU = {
+    "active": "dziala", "reloading": "dziala", "failed": "awaria", "activating": "uruchamia",
+    "deactivating": "zatrzymuje", "inactive": "zatrzymana",
+}
+WZOR_NAZWY_JEDNOSTKI = re.compile(r"^[A-Za-z0-9@._-]+\.service$")
+OPISY_WYNIKU = {
+    "exit-code": "zakończyła się kodem błędu",
+    "timeout": "przekroczyła limit czasu",
+    "signal": "została zakończona sygnałem",
+    "core-dump": "uległa awarii (zrzut pamięci)",
+    "watchdog": "przestała odpowiadać strażnikowi systemd",
+    "start-limit-hit": "uruchamiała się zbyt często, więc systemd przestał ją uruchamiać",
+    "oom-kill": "została zabita z braku pamięci",
+    "resources": "nie dostała potrzebnych zasobów",
+}
+
+
+def restart_dozwolony(ustawienia: Ustawienia, jednostka: str) -> bool:
+    return (
+        WZOR_NAZWY_JEDNOSTKI.match(jednostka) is not None
+        and any(fnmatchcase(jednostka, w) for w in ustawienia.uslugi_restart)
+        and not any(fnmatchcase(jednostka, w) for w in ustawienia.uslugi_chronione)
+    )
+
+
+def _rozbierz_show(tekst: str) -> list[dict[str, str]]:
+    bloki: list[dict[str, str]] = []
+    biezacy: dict[str, str] = {}
+    for wiersz in tekst.splitlines():
+        if not wiersz.strip():
+            if biezacy:
+                bloki.append(biezacy)
+                biezacy = {}
+            continue
+        nazwa, _, wartosc = wiersz.partition("=")
+        biezacy[nazwa] = wartosc
+    if biezacy:
+        bloki.append(biezacy)
+    return bloki
+
+
+def czas_systemd(wartosc: str | None) -> str | None:
+    if wartosc and wartosc.startswith("@") and wartosc[1:].isdigit():
+        return iso(int(wartosc[1:]))
+    return None
+
+
+def _pid(wartosc: str | None) -> int | None:
+    return int(wartosc) if wartosc and wartosc.isdigit() and int(wartosc) > 0 else None
+
+
+def _uwaga(stan: str, w: dict[str, str], autostart: bool | None) -> str | None:
+    if stan == "awaria":
+        powod = OPISY_WYNIKU.get(w.get("Result", ""), "zakończyła się błędem")
+        return f"Usługa {powod}; od tego czasu nie działa."
+    if stan == "uruchamia" and w.get("SubState") == "auto-restart":
+        return "Usługa ciągle się restartuje — poprzedni start zakończył się błędem."
+    if stan == "zatrzymana" and autostart:
+        return "Usługa jest włączona do autostartu, ale teraz nie działa."
+    return None
+
+
+def _nasza_usluga(ustawienia: Ustawienia, jednostka: str) -> bool:
+    return jednostka.startswith("danaco-") or any(fnmatchcase(jednostka, w) for w in ustawienia.uslugi_restart)
+
+
+def _do_listy(ustawienia: Ustawienia, w: dict[str, str]) -> bool:
+    """Do listy trafiają usługi działające, w awarii, w przejściu oraz własne usługi włączone, które powinny działać, a stoją."""
+    aktywny = w.get("ActiveState", "")
+    nazwa = w.get("Id", "")
+    if aktywny in ("failed", *STANY_PRZEJSCIOWE):
+        return True
+    if aktywny in STANY_AKTYWNE:
+        return w.get("SubState") != "exited" or _nasza_usluga(ustawienia, nazwa)
+    return (
+        aktywny == "inactive"
+        and _nasza_usluga(ustawienia, nazwa)
+        and w.get("UnitFileState") in ("enabled", "enabled-runtime")
+        and w.get("Type") in STANY_DLUGO_DZIALAJACE
+        and w.get("ConditionResult") == "yes"
+        and not w.get("TriggeredBy")
+    )
+
+
+def _usluga(k: Kontekst, w: dict[str, str]) -> dict[str, Any]:
+    stan = STANY_PO_POLSKU.get(w.get("ActiveState", ""), "zatrzymana")
+    autostart = None if not w.get("UnitFileState") else w["UnitFileState"] in ("enabled", "enabled-runtime")
+    nazwa = w["Id"]
+    grupa = k.pamiec_grup.get(("usluga", nazwa))
+    return {
+        "jednostka": nazwa,
+        "opis": w.get("Description") or None,
+        "stan": stan,
+        "pod_stan": w.get("SubState") or None,
+        "od": czas_systemd(w.get("ActiveEnterTimestamp") if stan == "dziala" else w.get("InactiveEnterTimestamp"))
+        or czas_systemd(w.get("InactiveEnterTimestamp")),
+        "pid": _pid(w.get("MainPID")),
+        "pamiec_b": grupa["pamiec_b"] if grupa and stan != "zatrzymana" else None,
+        "restarty": int(w["NRestarts"]) if w.get("NRestarts", "").isdigit() else None,
+        "restart_dozwolony": restart_dozwolony(k.ustawienia, nazwa),
+        "autostart": autostart,
+        "uwaga": _uwaga(stan, w, autostart),
+    }
+
+
+def odczytaj_jednostki(k: Kontekst, nazwy: list[str], wlasciwosci: tuple[str, ...] = WLASCIWOSCI) -> list[dict[str, str]]:
+    kod, tekst = k.uruchom(["systemctl", "show", "--timestamp=unix", "--no-pager", "-p", ",".join(wlasciwosci), *nazwy], 15.0)
+    if kod != 0:
+        raise BladPolecenia("Polecenie systemctl show zakończyło się błędem.")
+    return _rozbierz_show(tekst)
+
+
+def zbierz(k: Kontekst) -> list[dict[str, Any]] | dict[str, Any]:
+    def odczyt() -> list[dict[str, Any]]:
+        kod, tekst = k.uruchom(["systemctl", "list-units", "--type=service", "--all", "--output=json", "--no-pager"], 15.0)
+        if kod != 0:
+            raise BladPolecenia("Polecenie systemctl list-units zakończyło się błędem.")
+        nazwy = [
+            j["unit"] for j in json.loads(tekst)
+            if j.get("active") in ("active", "reloading", "failed", "activating", "deactivating")
+            or _nasza_usluga(k.ustawienia, j["unit"])
+        ]
+        wlasciwosci = [
+            w for w in odczytaj_jednostki(k, nazwy) if w.get("LoadState") == "loaded" and _do_listy(k.ustawienia, w)
+        ]
+        uslugi = [_usluga(k, w) for w in wlasciwosci]
+        kolejnosc = {"awaria": 0, "uruchamia": 1, "zatrzymuje": 1, "zatrzymana": 2, "dziala": 3}
+        uslugi.sort(key=lambda u: (kolejnosc[u["stan"]], u["jednostka"]))
+        return uslugi
+
+    return bezpiecznie("uslugi", "Nie udało się odczytać usług systemd.", odczyt, z_lista=True)
