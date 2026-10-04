@@ -1,8 +1,11 @@
 import json
+import os
+import time
 import unittest
 from datetime import datetime, timezone
 
 from diagnostyka import procesy, sesje
+from diagnostyka.kontekst import iso
 
 from .podstawa import FalszywyProc, PrzypadekZKatalogiem, ustawienia_probne
 
@@ -49,12 +52,25 @@ class TestSesji(PrzypadekZKatalogiem):
         self.assertEqual(sesje._rekord_procesu(k, po_pid[11])["nazwa"], "Nazwana")
         self.assertEqual(sesje._rekord_procesu(k, po_pid[12])["nazwa"], "Stara")
 
+    def test_dopasowanie_gdy_zapis_sesji_powstal_w_tej_samej_sekundzie(self) -> None:
+        # proces wystartował 1000,5 s po rozruchu, a hook zapisał czas utworzenia obcięty do pełnej sekundy
+        uruchomiony = self.proc.czas_rozruchu + 1000
+        self.sesja("root", "2026-10-04-cccccccc", session_id="cccc", nazwa="Ta sama sekunda", cwd="/w", stan="aktywna",
+                   utworzono=uruchomiony_czas(uruchomiony), ostatnia_aktywnosc=napis_czasu(60))
+        self.sesja("root", "2026-10-04-dddddddd", session_id="dddd", nazwa="Za późno", cwd="/w", stan="aktywna",
+                   utworzono=uruchomiony_czas(uruchomiony + 190), ostatnia_aktywnosc=napis_czasu(60))
+        self.proc.dodaj(20, "2.1.286", argv=CLAUDE, uid=0, cwd="/w", start=100050)
+        k = self.tabela()
+        proces = next(p for p in k.tabela_procesow if p.pid == 20)
+        self.assertEqual(sesje._rekord_procesu(k, proces)["nazwa"], "Ta sama sekunda")
+
     def test_aktywnosc_wedlug_rekordu_i_bez_rekordu(self) -> None:
         self.sesja("admin", "2026-10-03-aaaa", session_id=UUID, nazwa="N", stan="aktywna", utworzono=napis_czasu(9999), ostatnia_aktywnosc=napis_czasu(120))
         self.proc.dodaj(10, "2.1.286", argv=[*CLAUDE, f"--resume={UUID}"], uid=0, start=500)
         self.proc.dodaj(11, "2.1.286", argv=CLAUDE, uid=0, start=500)
         k = self.tabela()
         po_pid = {p.pid: p for p in k.tabela_procesow}
+        po_pid[10].cpu_10min = 0.0
         self.assertTrue(sesje.czy_aktywna(k, po_pid[10]))
         self.sesja("admin", "2026-10-03-bbbb", session_id="bbbb", nazwa="N2", stan="aktywna", utworzono=napis_czasu(9999), ostatnia_aktywnosc=napis_czasu(7200))
         k2 = self.tabela()
@@ -65,11 +81,45 @@ class TestSesji(PrzypadekZKatalogiem):
             if rekord["identyfikator"] == UUID:
                 rekord["ostatnia_aktywnosc"] -= 7200
         po_pid2 = {p.pid: p for p in k2.tabela_procesow}
+        self.assertTrue(sesje.czy_aktywna(k2, po_pid2[10]))
+        po_pid2[10].cpu_10min = 0.0
         self.assertFalse(sesje.czy_aktywna(k2, po_pid2[10]))
         po_pid2[11].cpu_10min = 5.0
         self.assertTrue(sesje.czy_aktywna(k2, po_pid2[11]))
         po_pid2[11].cpu_10min = 0.0
         self.assertFalse(sesje.czy_aktywna(k2, po_pid2[11]))
+
+    def test_aktywnosc_wedlug_transkryptu_i_procesora(self) -> None:
+        self.sesja("admin", "2026-10-04-eeeeeeee", session_id=UUID, nazwa="Długa praca", stan="aktywna",
+                   utworzono=napis_czasu(9999), ostatnia_aktywnosc=napis_czasu(7200))
+        self.proc.dodaj(30, "2.1.286", argv=[*CLAUDE, f"--resume={UUID}"], uid=0, start=500)
+        k = self.tabela()
+        proces = next(p for p in k.tabela_procesow if p.pid == 30)
+        self.assertTrue(sesje.czy_aktywna(k, proces))
+        proces.cpu_10min = 0.1
+        self.assertFalse(sesje.czy_aktywna(k, proces))
+        proces.cpu_10min = 2.0
+        self.assertTrue(sesje.czy_aktywna(k, proces))
+        proces.cpu_10min = 0.1
+        transkrypt = self.sesje / "admin" / "2026-10-04-eeeeeeee" / "transkrypt.jsonl"
+        transkrypt.write_text("{}\n", encoding="utf-8")
+        k.poprzednia.clear()
+        self.assertTrue(sesje.czy_aktywna(k, proces))
+        wpis = next(s for s in sesje.zbierz(k)["claude"] if s["pid"] == 30)
+        self.assertEqual(wpis["ostatnia_aktywnosc"], iso(transkrypt.stat().st_mtime))
+        dawno = time.time() - 7200
+        os.utime(transkrypt, (dawno, dawno))
+        k.poprzednia.clear()
+        self.assertFalse(sesje.czy_aktywna(k, proces))
+
+    def test_zdarzenie_zakonczonej_sesji_nie_swiadczy_o_pracy(self) -> None:
+        self.sesja("admin", "2026-10-04-ffffffff", session_id=UUID, nazwa="Zamknięta", stan="zakończona (other)",
+                   utworzono=napis_czasu(9999), ostatnia_aktywnosc=napis_czasu(60))
+        self.proc.dodaj(31, "2.1.286", argv=[*CLAUDE, f"--resume={UUID}"], uid=0, start=500)
+        k = self.tabela()
+        proces = next(p for p in k.tabela_procesow if p.pid == 31)
+        proces.cpu_10min = 0.0
+        self.assertFalse(sesje.czy_aktywna(k, proces))
 
     def test_lista_claude_rodzaje_i_pamiec(self) -> None:
         self.proc.dodaj(10, "2.1.286", argv=CLAUDE, uid=0, start=500, pss_kb=1000, cwd="/p")

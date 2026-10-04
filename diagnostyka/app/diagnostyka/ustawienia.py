@@ -76,10 +76,10 @@ class Zapomniane:
 class Ustawienia:
     serwer: str
     wyjscie: Path
-    port: int = 8960
+    port: int = 9180
     nasluch: tuple[str, ...] = ("127.0.0.1",)
     serwer_akcji: str = "danaco-nexus"
-    adresy_strony: tuple[str, ...] = ("http://127.0.0.1:8960",)
+    adresy_strony: tuple[str, ...] = ("http://127.0.0.1:9180",)
     sasiedzi: tuple[Sasiad, ...] = ()
     haslo_modul: Path | None = None
     srodowiska_kod: Path | None = None
@@ -294,7 +294,7 @@ def z_slownika(dane: Any) -> Ustawienia:
     serwer_akcji = _tekst(dane, "serwer_akcji", serwer)
     if not NAZWA_SERWERA.match(serwer_akcji):
         raise _blad("serwer_akcji", "musi być nazwą małymi literami, cyframi i myślnikami")
-    port = int(_liczba(dane, "port", 8960, 1, 65535))
+    port = int(_liczba(dane, "port", 9180, 1, 65535))
     nasluch = _lista_tekstow(dane, "nasluch", ("127.0.0.1",))
     adresy_strony = _lista_tekstow(dane, "adresy_strony", (f"http://127.0.0.1:{port}",))
     wyjscie = _sciezka(dane, "wyjscie")
