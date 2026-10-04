@@ -272,12 +272,54 @@ async function scenariuszOdpornosci(przegladarka) {
   await kontekst.close();
 }
 
+function zrodloAxe() {
+  const kandydaci = [process.env.AXE_CORE, path.join(process.env.NODE_PATH || "", "axe-core", "axe.min.js"),
+    path.join(process.env.NODE_PATH || "", "@axe-core", "cli", "node_modules", "axe-core", "axe.min.js")];
+  for (const sciezka of kandydaci) {
+    if (sciezka && fs.existsSync(sciezka)) return fs.readFileSync(sciezka, "utf8");
+  }
+  return null;
+}
+
+async function scenariuszDostepnosc(przegladarka) {
+  const axe = zrodloAxe();
+  if (axe === null) {
+    console.log("POMIN  dostępność: brak biblioteki axe-core (ustaw AXE_CORE na ścieżkę axe.min.js)");
+    return;
+  }
+  const naruszenia = async (strona) => {
+    await strona.evaluate(axe);
+    return await strona.evaluate(async () => {
+      const w = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } });
+      return w.violations.map((v) => `${v.id} (${v.nodes.length})`);
+    });
+  };
+  for (const schemat of ["light", "dark"]) {
+    const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat });
+    await strona.goto(plik("zywa.html"));
+    await naZywo(strona);
+    const v1 = await naruszenia(strona);
+    wynik(`dostępność: strona w motywie ${schemat === "dark" ? "ciemnym" : "jasnym"} bez naruszeń axe-core`, v1.length === 0, v1.join("; "));
+    if (schemat === "light") {
+      const wiersz = strona.locator("#tabela-uslugi tbody tr", { has: strona.locator("button", { hasText: "Uruchom ponownie" }) }).first();
+      await wiersz.scrollIntoViewIfNeeded();
+      await wiersz.getByRole("button", { name: /Uruchom ponownie/ }).click();
+      await strona.locator("#okno-akcji #okno-haslo").waitFor({ timeout: 10000 });
+      const v2 = await naruszenia(strona);
+      wynik("dostępność: okno potwierdzenia naprawy bez naruszeń axe-core", v2.length === 0, v2.join("; "));
+      await strona.keyboard.press("Escape");
+    }
+    wynik(`dostępność: brak błędów skryptu (${schemat})`, bledy.length === 0, JSON.stringify(bledy));
+    await kontekst.close();
+  }
+}
+
 (async () => {
   const serwerProbny = spawn("node", [path.join(__dirname, "stub-api.cjs"), port, path.join(katalog, "stan.json")], { stdio: "inherit" });
   await new Promise((gotowe) => setTimeout(gotowe, 700));
   const przegladarka = await chromium.launch();
   try {
-    for (const scenariusz of [scenariuszOffline, scenariuszNaZywo, scenariuszOkienNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszUkladu, scenariuszOdpornosci]) {
+    for (const scenariusz of [scenariuszOffline, scenariuszNaZywo, scenariuszOkienNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszUkladu, scenariuszOdpornosci, scenariuszDostepnosc]) {
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 });
       await stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
       await scenariusz(przegladarka);

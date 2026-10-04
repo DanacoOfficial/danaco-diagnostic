@@ -37,6 +37,12 @@ class TestStronyWPrzegladarce(unittest.TestCase):
             self.skipTest("Brak programu node albo modułu playwright.")
         srodowisko = dict(os.environ, NODE_PATH=moduly)
         srodowisko.setdefault("PLAYWRIGHT_BROWSERS_PATH", PRZEGLADARKI)
+        if "AXE_CORE" not in srodowisko:
+            for kandydat in (Path(moduly) / "axe-core" / "axe.min.js",
+                             Path(moduly) / "@axe-core" / "cli" / "node_modules" / "axe-core" / "axe.min.js"):
+                if kandydat.is_file():
+                    srodowisko["AXE_CORE"] = str(kandydat)
+                    break
         port = _wolny_port()
         with tempfile.TemporaryDirectory() as tmp:
             katalog = Path(tmp)
