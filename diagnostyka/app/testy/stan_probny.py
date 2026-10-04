@@ -114,7 +114,7 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
 def serwer_drugi(teraz: datetime) -> dict[str, Any]:
     stan = serwer_naprawczy(teraz)
     stan.update({"serwer": "danaco-server", "system": "Ubuntu 26.04.1 LTS", "alarmy": []})
-    stan["maszyny"] = {"dostepne": False, "powod": "Na tym serwerze nie ma stref maszyn wirtualnych.", "strefy": []}
+    stan["maszyny"] = {"dostepne": True, "powod": None, "strefy": []}
     stan["siec"]["wireguard"] = {"jest": False, "port": None, "peery": []}
     stan["siec"]["monitoring_sieci"] = None
     stan["siec"]["sasiedzi"] = [{"serwer": "danaco-nexus", "droga": "ssh", "osiagalny": True, "opoznienie_ms": 2.6, "ostatni_kontakt": _iso(teraz), "powod": None}]

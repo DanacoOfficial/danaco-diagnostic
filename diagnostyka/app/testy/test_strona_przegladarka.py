@@ -1,8 +1,10 @@
 """Strona w prawdziwej przeglądarce: scenariusze Playwright na serwerze próbnym API (wolne, więc tylko na życzenie)."""
 
+import contextlib
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import tempfile
@@ -19,12 +21,30 @@ SCENARIUSZE = Path(__file__).resolve().parent / "przegladarka" / "scenariusze.cj
 MODULY_NODE = "/danaco/programy/kod/node/lib/node_modules"
 PRZEGLADARKI = "/danaco/cache/playwright"
 ZMIENNA_WLACZAJACA = "DANACO_TESTY_PRZEGLADARKA"
+KOD_BRAK_PRZEGLADARKI = 3
+LIMIT_SCENARIUSZY_S = 900
 
 
 def _wolny_port() -> int:
     with socket.socket() as gniazdo:
         gniazdo.bind(("127.0.0.1", 0))
         return gniazdo.getsockname()[1]
+
+
+def _uruchom_scenariusze(polecenie: list[str], srodowisko: dict[str, str], katalog: Path) -> tuple[int, str]:
+    """Scenariusze działają we własnej sesji, a po ich końcu (także po przekroczeniu czasu) cała grupa procesów jest
+    kończona, żeby serwer próbny nie został w systemie; wyjście idzie do pliku, bo potok trzymany przez taki proces
+    zawiesiłby czekanie na wynik."""
+    dziennik = katalog / "scenariusze.log"
+    with dziennik.open("w", encoding="utf-8") as plik:
+        proces = subprocess.Popen(polecenie, env=srodowisko, stdout=plik, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            kod = proces.wait(timeout=LIMIT_SCENARIUSZY_S)
+        finally:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(proces.pid, signal.SIGKILL)
+            proces.wait()
+    return kod, dziennik.read_text(encoding="utf-8")
 
 
 class TestStronyWPrzegladarce(unittest.TestCase):
@@ -51,8 +71,10 @@ class TestStronyWPrzegladarce(unittest.TestCase):
             (katalog / "zywa.html").write_text(wygeneruj(stan, SZABLON), encoding="utf-8")
             martwy = stan_zbiorczy(["http://127.0.0.1:1"])
             (katalog / "offline.html").write_text(wygeneruj(martwy, SZABLON), encoding="utf-8")
-            wynik = subprocess.run([wezel, str(SCENARIUSZE), str(katalog), str(port)], env=srodowisko, capture_output=True, text=True, timeout=900)
-        self.assertEqual(wynik.returncode, 0, wynik.stdout + wynik.stderr)
+            kod, wyjscie = _uruchom_scenariusze([wezel, str(SCENARIUSZE), str(katalog), str(port)], srodowisko, katalog)
+        if kod == KOD_BRAK_PRZEGLADARKI:
+            self.skipTest("Brak przeglądarki Chromium dla Playwright (sprawdź PLAYWRIGHT_BROWSERS_PATH).")
+        self.assertEqual(kod, 0, wyjscie)
 
 
 if __name__ == "__main__":
