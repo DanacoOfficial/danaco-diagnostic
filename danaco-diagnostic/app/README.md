@@ -11,7 +11,7 @@ konto `admin` (instalacja, testy).
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `OPIS.md` | ten opis | admin | tak |
+| `README.md` | ten opis | admin | tak |
 | `danaco-diagnostic-zainstaluj` | instalator: wdrożenie programu, ustawienia, klucz serwerów, jednostka, nakładka, reguła tmpfiles i zapory, wdrożenie zdalne, sprawdzenie, odinstalowanie | admin | tak |
 | `danaco_diagnostic/` | pakiet Pythona usługi (zbieranie stanu, API, akcje, generator strony) | admin | tak |
 | `szablon/` | szablon `index.html` (HTML, CSS i JS w jednym pliku) | admin | tak |

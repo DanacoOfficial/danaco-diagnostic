@@ -16,7 +16,7 @@ startowe obu serwerów, z których instalator tworzy żywy plik przy pierwszej i
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `OPIS.md` | ten opis | admin | tak |
+| `README.md` | ten opis | admin | tak |
 | `ustawienia.json` | żywe ustawienia tego serwera; ścieżka wyjścia programu jest tylko w polu `wyjscie` | instalator (z pliku startowego), właściciel (edycja) | tak (tylko w katalogu wyjścia, nie w repozytorium) |
 | `ustawienia-danaco-nexus.json` | wartości startowe danaco-nexus (serwer naprawczy: hasło, maszyny wirtualne) | admin | tak |
 | `ustawienia-danaco-server.json` | wartości startowe danaco-server (bez hasła; naprawy zleca danaco-nexus) | admin | tak |

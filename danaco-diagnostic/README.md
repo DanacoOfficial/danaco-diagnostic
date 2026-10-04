@@ -18,9 +18,9 @@ pojedynczy proces, zrestartować usługę, zwolnić pamięć podręczną, zatrzy
 |---|---|---|---|
 | `README.md` | ten opis: cel, obsługa, instalacja, rozdział „Stan i API” | admin | tak |
 | `index.html` | strona ze stanem obu serwerów (tylko w katalogu wyjścia, nie w repozytorium); zapisywana co 60 s | `danaco-diagnostic.service` | nie (odtwarzany co minutę) |
-| `app/` | program: pakiet Pythona, szablon strony, szablony plików systemowych, instalator, testy (opis: `app/OPIS.md`) | admin | tak |
-| `diagnostic-config/` | konfiguracja: żywe `ustawienia.json` i wartości startowe obu serwerów (opis: `diagnostic-config/OPIS.md`) | admin, instalator | tak |
-| `logs/` | dziennik akcji naprawczych `akcje-RRRR-MM.jsonl` (opis: `logs/OPIS.md`) | usługa | tak |
+| `app/` | program: pakiet Pythona, szablon strony, szablony plików systemowych, instalator, testy (opis: `app/README.md`) | admin | tak |
+| `diagnostic-config/` | konfiguracja: żywe `ustawienia.json` i wartości startowe obu serwerów (opis: `diagnostic-config/README.md`) | admin, instalator | tak |
+| `logs/` | dziennik akcji naprawczych `akcje-RRRR-MM.jsonl` (opis: `logs/README.md`) | usługa | tak |
 
 ## Sprzątanie
 W repozytorium nic nie jest czyszczone automatycznie. W katalogu wyjścia usługa nadpisuje tylko `index.html` i dopisuje
@@ -78,7 +78,7 @@ app/danaco-diagnostic-zainstaluj --zdalnie danaco-server     # tutaj i na danaco
 app/danaco-diagnostic-zainstaluj --sprawdz                    # samokontrola
 ```
 Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
-1. kopiuje `app/`, `diagnostic-config/`, `logs/OPIS.md` i `README.md` do katalogu wyjścia (domyślnie
+1. kopiuje `app/`, `diagnostic-config/`, `logs/README.md` i `README.md` do katalogu wyjścia (domyślnie
    `/danaco/wymiana/admin/danaco-diagnostic`, docelowo `/danaco-diagnostic`), ustawia właściciela root i prawa 0755/0644,
    a w `app/WERSJA` zapisuje wdrożoną wersję (skrót commita, z dopiskiem `-zmiany` przy niezatwierdzonych zmianach;
    plik powstaje tylko w katalogu wyjścia, nie ma go w repozytorium);

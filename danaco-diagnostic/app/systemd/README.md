@@ -10,7 +10,7 @@ polecenia i reguła tmpfiles.
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `OPIS.md` | ten opis | admin | tak |
+| `README.md` | ten opis | admin | tak |
 | `danaco-diagnostic.service.szablon` | jednostka usługi → `/etc/systemd/system/danaco-diagnostic.service` | admin | tak |
 | `danaco-diagnostic.nakladka.szablon` | polecenie `danaco-diagnostic` → `/usr/local/sbin/danaco-diagnostic` (uruchamia pakiet z `<wyjscie>/app`) | admin | tak |
 | `danaco-diagnostic.tmpfiles.szablon` | reguła wyłączająca katalog wyjścia z czyszczenia `/danaco/wymiana` → `/etc/tmpfiles.d/danaco-diagnostic.conf` (tylko gdy wyjście leży w `/danaco/wymiana`) | admin | tak |

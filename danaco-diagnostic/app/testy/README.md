@@ -13,13 +13,13 @@ Konto `admin` i weryfikacja przed commitem: `cd <danaco-diagnostic>/app && /usr/
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `OPIS.md` | ten opis | admin | tak |
+| `README.md` | ten opis | admin | tak |
 | `__init__.py` | oznacza katalog jako pakiet testów | admin | tak |
 | `podstawa.py` | wspólne pomoce: ustawienia próbne, fałszywy `/proc`, fałszywy zegar, moduł hasła z katalogu testu | admin | tak |
 | `stan_probny.py` | stan zbiorczy w kształcie kontraktu (z przypadkami brzegowymi) dla testów strony, bez zbierania z systemu | admin | tak |
 | `test_*.py` | testy modułów pakietu `danaco_diagnostic` (jeden plik na moduł albo obszar) | admin | tak |
-| `dane/` | dane próbne (szablon strony używany w testach usługi) — opis w `dane/OPIS.md` | admin | tak |
-| `przegladarka/` | scenariusze testu strony w przeglądarce (Playwright) — opis w `przegladarka/OPIS.md` | admin | tak |
+| `dane/` | dane próbne (szablon strony używany w testach usługi) — opis w `dane/README.md` | admin | tak |
+| `przegladarka/` | scenariusze testu strony w przeglądarce (Playwright) — opis w `przegladarka/README.md` | admin | tak |
 
 ## Sprzątanie
 Testy piszą wyłącznie do katalogów tymczasowych (`tempfile`), usuwanych po zakończeniu testu; procesy próbne są

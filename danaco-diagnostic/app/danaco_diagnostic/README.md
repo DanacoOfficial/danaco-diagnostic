@@ -12,7 +12,7 @@ w `README.md` katalogu diagnostyki.
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `OPIS.md` | ten opis | admin | tak |
+| `README.md` | ten opis | admin | tak |
 | `__init__.py` | stałe programu, wersja programu i kontraktu | admin | tak |
 | `__main__.py` | polecenia: `usluga`, `stan`, `strona`, `wykonaj-podpisane`, `sprawdz` | admin | tak |
 | `ustawienia.py` | wczytanie i walidacja `ustawienia.json` z wartościami domyślnymi | admin | tak |

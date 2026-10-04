@@ -12,7 +12,7 @@ wpisów jest w dzienniku systemowym (`journalctl -t danaco-diagnostic`).
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `OPIS.md` | ten opis | admin | tak |
+| `README.md` | ten opis | admin | tak |
 | `akcje-RRRR-MM.jsonl` | wiersze JSON: czas, zdarzenie (`przygotuj`, `haslo`, `wykonanie`), akcja, serwer, cel, źródło, wynik, komunikat; bez haseł i tokenów | usługa | tak (pliki starsze niż 400 dni usuwa usługa przy starcie) |
 
 ## Sprzątanie

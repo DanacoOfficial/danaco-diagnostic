@@ -10,7 +10,7 @@ Szablon strony `index.html`: jeden plik z HTML, CSS i JavaScriptem, bez zasobów
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `OPIS.md` | ten opis | admin | tak |
+| `README.md` | ten opis | admin | tak |
 | `index.html` | szablon strony z miejscem na osadzony stan (`<script id="stan-poczatkowy" type="application/json">`) | admin | tak |
 
 ## Sprzątanie

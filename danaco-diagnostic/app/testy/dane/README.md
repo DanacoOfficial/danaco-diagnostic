@@ -10,7 +10,7 @@ Testy pakietu (`test_usluga.py`, `test_strona*.py`) uruchamiane przez konto `adm
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `OPIS.md` | ten opis | admin | tak |
+| `README.md` | ten opis | admin | tak |
 | `szablon-probny.html` | uproszczony szablon strony z miejscem na osadzony stan (`stan-poczatkowy`) | admin | tak |
 
 ## Sprzątanie

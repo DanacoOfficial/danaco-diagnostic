@@ -13,7 +13,7 @@ Konto `admin` przy weryfikacji strony; test jest pomijany w środowisku bez prze
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `OPIS.md` | ten opis | admin | tak |
+| `README.md` | ten opis | admin | tak |
 | `scenariusze.cjs` | scenariusze Playwright: stany strony, okno akcji, dymki, klawiatura, szerokości, motywy | admin | tak |
 | `stub-api.cjs` | atrapa API usługi (`/api/zdrowie`, `/api/stan`, akcje) dla testu na żywo bez prawdziwej usługi | admin | tak |
 
