@@ -6,9 +6,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .dziennik import dziennik
 from .ustawienia import Ustawienia
+
+STREFA_WYSWIETLANIA = "Europe/Warsaw"
 
 SRODOWISKO_POLECEN = {
     "LC_ALL": "C",
@@ -78,6 +81,16 @@ def iso(znacznik_unix: float | None) -> str | None:
     if znacznik_unix is None:
         return None
     return datetime.fromtimestamp(znacznik_unix, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def czas_lokalny(znacznik_unix: float | None, wzor: str = "%H:%M") -> str | None:
+    """Czas w strefie wyświetlania (Europe/Warsaw); gdy baza stref jest niedostępna — czas UTC z dopiskiem."""
+    if znacznik_unix is None:
+        return None
+    try:
+        return f"{datetime.fromtimestamp(znacznik_unix, ZoneInfo(STREFA_WYSWIETLANIA)):{wzor}}"
+    except ZoneInfoNotFoundError:
+        return f"{datetime.fromtimestamp(znacznik_unix, timezone.utc):{wzor}} UTC"
 
 
 def unix_z_iso(tekst: str | None) -> float | None:

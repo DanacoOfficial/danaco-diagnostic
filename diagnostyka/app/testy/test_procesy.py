@@ -288,6 +288,7 @@ class TestOcenyZakonczenia(PrzypadekZKatalogiem):
         self.assertIn("kontenera", self.ocen(522).skutek)
         self.assertEqual(self.ocen(522).ryzyko, "wysokie")
         self.assertEqual(self.ocen(523).ryzyko, "srednie")
+        self.assertIn(f"Proces działa w kontenerze {ID_KONTENERA[:12]};", self.ocen(523).skutek)
 
     def test_zwykly_proces_sesji(self) -> None:
         self.proc.dodaj(530, "sleep", ppid=1, argv=["sleep", "99"])

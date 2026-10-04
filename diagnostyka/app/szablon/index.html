@@ -1272,6 +1272,7 @@ const OPISY = {
     maszyna: {
       zatrzymana: "Maszyna jest wyłączona: nie zużywa pamięci ani procesora.",
       dziala: "Maszyna działa i zajmuje część pamięci oraz procesora serwera.",
+      uruchamia: "Maszyna właśnie się uruchamia; zwykle zajmuje to kilkanaście sekund.",
       inny: "Maszyna jest w stanie przejściowym albo takim, którego program nie rozpoznaje.",
     },
     proces: {
@@ -2243,7 +2244,7 @@ function sekcjaProcesy(ctx) {
 }
 
 /* Maszyny wirtualne */
-const STANY_MASZYN = { zatrzymana: ["neutralna", "Zatrzymana"], dziala: ["ok", "Działa"] };
+const STANY_MASZYN = { zatrzymana: ["neutralna", "Zatrzymana"], dziala: ["ok", "Działa"], uruchamia: ["info", "Uruchamia się"] };
 function sekcjaMaszyny(ctx) {
   const m = ctx.st.maszyny;
   const niedostepne = dostepnosc(m, "maszyny");
@@ -2279,7 +2280,12 @@ function sekcjaMaszyny(ctx) {
               opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : opisZatrzymaniaMaszyny(strefa, x),
               dziala: () => otworzOknoAkcji(kontekstZatrzymajMaszyne(strefa, x, ctx.nazwa)),
             })
-            : h("span", { klasa: "przyciszone", klucz: "maszyny|" + strefa.strefa + ":" + x.gniazdo + "|brak", opis: "Maszyna jest już zatrzymana, więc nie ma czego zatrzymywać." }, "Nic do zatrzymania"),
+            : h("span", {
+              klasa: "przyciszone", klucz: "maszyny|" + strefa.strefa + ":" + x.gniazdo + "|brak",
+              opis: x.stan === "zatrzymana"
+                ? "Maszyna jest już zatrzymana, więc nie ma czego zatrzymywać."
+                : (x.powod_podejrzenia || "Tej maszyny nie da się zatrzymać z tej strony: nie ma sesji, którą można zakończyć."),
+            }, "Nic do zatrzymania"),
         },
       };
     });

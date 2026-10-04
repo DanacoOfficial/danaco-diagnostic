@@ -468,7 +468,9 @@ def _skutek_i_ryzyko(p: Proces, po_pid: dict[int, Proces], jednostka: str | None
             )
         return f"Proces należy do usługi {jednostka}; usługa może działać dalej z mniejszą liczbą procesów albo przestać działać.", "srednie"
     if p.rodzaj_grupy in ("kontener", "maszyna"):
-        return f"Proces działa w {p.nazwa_grupy}; aplikacja w środku może przestać działać poprawnie.", "srednie"
+        nazwa = p.nazwa_grupy.split(" ", 1)[-1]
+        gdzie = f"kontenerze {nazwa}" if p.rodzaj_grupy == "kontener" else f"maszynie wirtualnej {nazwa}"
+        return f"Proces działa w {gdzie}; aplikacja w środku może przestać działać poprawnie.", "srednie"
     if p.claude:
         return "To sesja Claude Code bez ostatniej aktywności — rozmowę da się później wznowić z zapisu.", "srednie"
     if "sierota" in p.powody or "zapomniany" in p.powody or "zatrzymany" in p.powody:

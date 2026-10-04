@@ -1,26 +1,13 @@
 """Złożenie stanu serwera (kontrakt, rozdz. 4.2) i stanu zbiorczego obu serwerów (rozdz. 4.1)."""
 
 import time
-from datetime import datetime, timezone
 from typing import Any
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import WERSJA_KONTRAKTU, alarmy, kontenery, kosz, maszyny, procesy, sesje, siec, system, uslugi, wersja_programu
-from .kontekst import Kontekst, bezpiecznie, iso
+from .kontekst import Kontekst, bezpiecznie, czas_lokalny, iso
 from .sasiedzi import StanSasiada
 from .trend import KROK_S, Trend
 from .ustawienia import Ustawienia
-
-STREFA_WYSWIETLANIA = "Europe/Warsaw"
-
-
-def _czas_lokalny(czas_unix: float) -> str:
-    try:
-        zegar = datetime.fromtimestamp(czas_unix, ZoneInfo(STREFA_WYSWIETLANIA))
-        return f"{zegar:%H:%M}"
-    except ZoneInfoNotFoundError:
-        return f"{datetime.fromtimestamp(czas_unix, timezone.utc):%H:%M} UTC"
-
 
 def zbierz_serwer(k: Kontekst, trend: Trend | None = None) -> dict[str, Any]:
     """Pełna próbka lokalnego serwera: wszystkie sekcje kontraktu 4.2 z alarmami i trendem."""
@@ -75,7 +62,7 @@ def _stan_nieosiagalnego(serwer: str, wpis: StanSasiada) -> dict[str, Any]:
     if wpis.pobrano_unix is None:
         powod = f"Nie udało się jeszcze połączyć z serwerem {serwer} (sieć prywatna i SSH)."
     else:
-        powod = f"Brak połączenia z serwerem {serwer} od {_czas_lokalny(wpis.pobrano_unix)} (sieć prywatna i SSH)."
+        powod = f"Brak połączenia z serwerem {serwer} od {czas_lokalny(wpis.pobrano_unix)} (sieć prywatna i SSH)."
     return {"serwer": serwer, "osiagalny": False, "powod": powod, "ostatni_stan": wpis.stan}
 
 

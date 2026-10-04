@@ -249,6 +249,13 @@ class TestUslug(PodstawaAkcji):
         self.assertIn("--on-active=2", polecenie)
         self.assertNotIn(["systemctl", "restart", "--no-block", "danaco-diagnostyka.service"], self.polecenia)
 
+    def test_szczegoly_restartu_po_polsku_i_w_czasie_lokalnym(self) -> None:
+        self.stan_uslugi["ActiveEnterTimestamp"] = "@1767225600"
+        przygotowanie = self.przygotuj("restart-uslugi", {"jednostka": "danaco-x.service"})
+        szczegoly = {s["etykieta"]: s["wartosc"] for s in przygotowanie["szczegoly"]}
+        self.assertEqual(szczegoly["Stan"], "działa")
+        self.assertEqual(szczegoly["W tym stanie od"], "2026-01-01 01:00")
+
     def test_usluga_w_awarii_ma_niskie_ryzyko(self) -> None:
         self.stan_uslugi.update({"ActiveState": "failed", "SubState": "failed"})
         przygotowanie = self.przygotuj("restart-uslugi", {"jednostka": "danaco-x.service"})

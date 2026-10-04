@@ -17,7 +17,7 @@ from typing import Any
 
 from . import kontenery, maszyny, procesy, sesje, system, uslugi
 from .dziennik import dziennik
-from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_trwania, polecenie_systemowe
+from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, polecenie_systemowe, unix_z_iso
 from .procesy import Proces
 from .sasiedzi import Sasiedzi
 from .ustawienia import Ustawienia
@@ -35,6 +35,10 @@ LIMIT_RESTARTU_USLUGI_S = 30
 LIMIT_POLECENIA_ZDALNEGO_S = 150.0
 LIMIT_PRZYGOTOWANIA_ZDALNEGO_S = 30.0
 SCIEZKA_ZRZUTU_PAMIECI = "/proc/sys/vm/drop_caches"
+ETYKIETY_STANU = {
+    "dziala": "działa", "awaria": "awaria", "uruchamia": "uruchamia się",
+    "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
+}
 WZOR_JEDNOSTKI = re.compile(r"^[A-Za-z0-9@._-]+\.service$")
 WZOR_STREFY = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 ETYKIETY_RYZYKA = {"niskie": "Niskie ryzyko", "srednie": "Średnie ryzyko", "wysokie": "Wysokie ryzyko"}
@@ -367,13 +371,14 @@ class Akcje:
         if jednostka == JEDNOSTKA_DIAGNOSTYKI:
             ostrzezenia.append("To usługa diagnostyki: ta strona na kilka sekund przestanie odpowiadać i odświeży się sama.")
         if stan != "dziala":
-            ostrzezenia.append(f"Usługa nie działa teraz poprawnie (stan: {stan}) — restart może ją podnieść.")
+            ostrzezenia.append(f"Usługa nie działa teraz poprawnie (stan: {ETYKIETY_STANU.get(stan, stan)}) — restart może ją podnieść.")
         ryzyko, powod = ("niskie", "restart usługi, która i tak nie działa albo jest tylko narzędziem pomocniczym.") if (
             stan != "dziala" or jednostka == JEDNOSTKA_DIAGNOSTYKI
         ) else ("srednie", "usługa na chwilę przestanie odpowiadać, a jej użytkownicy zobaczą krótką przerwę.")
-        szczegoly = [("Stan", stan), ("Opis", w.get("Description") or "brak")]
-        if od:
-            szczegoly.insert(1, ("W tym stanie od", od.replace("T", " ").replace("Z", " UTC")))
+        szczegoly = [("Stan", ETYKIETY_STANU.get(stan, stan)), ("Opis", w.get("Description") or "brak")]
+        lokalny = czas_lokalny(unix_z_iso(od), "%Y-%m-%d %H:%M")
+        if lokalny:
+            szczegoly.insert(1, ("W tym stanie od", lokalny))
         return _opis_przygotowania(
             f"Zrestartować usługę {jednostka} na serwerze {self.ustawienia.serwer}?", ostrzezenia, ryzyko, powod, "czesciowo",
             "Sam restart nie usuwa żadnych danych zapisanych na dysku. Przepadnie tylko to, co usługa trzymała wyłącznie w pamięci.",
@@ -407,7 +412,8 @@ class Akcje:
                 return {"komunikat": f"Usługa {jednostka} została zrestartowana i działa.", "szczegoly": {"jednostka": jednostka, "stan": stan, "pod_stan": pod_stan}}
             if stan == "failed":
                 raise BladAkcji("blad-wykonania", f"Usługa {jednostka} nie uruchomiła się po restarcie (awaria). Sprawdź jej dziennik albo poproś administratora.")
-        raise BladAkcji("blad-wykonania", f"Usługa {jednostka} nie wróciła do działania w ciągu {LIMIT_RESTARTU_USLUGI_S} sekund (stan: {stan}/{pod_stan}).")
+        etykieta = ETYKIETY_STANU.get(uslugi.STANY_PO_POLSKU.get(stan, ""), f"{stan}/{pod_stan}")
+        raise BladAkcji("blad-wykonania", f"Usługa {jednostka} nie wróciła do działania w ciągu {LIMIT_RESTARTU_USLUGI_S} sekund (stan: {etykieta}).")
 
     # --- pamięć podręczna ----------------------------------------------------------------------
 
@@ -485,7 +491,7 @@ class Akcje:
         ]
         if wpis["sesja"] is not None:
             ostrzezenia.append(f"Sesja należy do konta {wpis['wlasciciel']} (zadanie {wpis['sesja']}) i trwa od {czas_trwania(wpis['trwa_s'] or 0)}.")
-        szczegoly = [("Strefa", cel["strefa"]), ("Gniazdo", str(cel["gniazdo"])), ("Stan", wpis["stan"])]
+        szczegoly = [("Strefa", cel["strefa"]), ("Gniazdo", str(cel["gniazdo"])), ("Stan", ETYKIETY_STANU.get(wpis["stan"], wpis["stan"]))]
         if wpis["powod_podejrzenia"]:
             szczegoly.append(("Dlaczego na liście", wpis["powod_podejrzenia"]))
         if wpis["bezczynna_s"] is not None:
