@@ -29,6 +29,7 @@ JEDNOSTKI = [
     jednostka("obca.service", "inactive", "dead"),
     jednostka("danaco-warunek.service", "inactive", "dead", ConditionResult="no"),
     jednostka("brak.service", "inactive", "dead", LoadState="not-found"),
+    jednostka("run-p999-i999.service", "failed", "failed", Result="exit-code", UnitFileState="transient", InactiveEnterTimestamp="@1790004000"),
 ]
 
 
@@ -54,6 +55,7 @@ class TestUslug(PrzypadekZKatalogiem):
             "danaco-job.service", "danaco-petla.service", "danaco-stoi.service", "danaco-api.service",
             "danaco-jednorazowa.service", "ssh.service",
         ])
+        self.assertNotIn("run-p999-i999.service", nazwy)
         po_nazwie = {u["jednostka"]: u for u in wynik}
         api = po_nazwie["danaco-api.service"]
         self.assertEqual((api["stan"], api["pod_stan"], api["pid"], api["restarty"], api["pamiec_b"]), ("dziala", "running", 100, 2, 1234))

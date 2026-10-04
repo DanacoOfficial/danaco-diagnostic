@@ -85,6 +85,8 @@ def _do_listy(ustawienia: Ustawienia, w: dict[str, str]) -> bool:
     """Do listy trafiają usługi działające, w awarii, w przejściu oraz własne usługi włączone, które powinny działać, a stoją."""
     aktywny = w.get("ActiveState", "")
     nazwa = w.get("Id", "")
+    if w.get("UnitFileState") == "transient" and aktywny in ("failed", "inactive"):
+        return False
     if aktywny in ("failed", *STANY_PRZEJSCIOWE):
         return True
     if aktywny in STANY_AKTYWNE:
