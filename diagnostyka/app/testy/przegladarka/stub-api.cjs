@@ -1,0 +1,102 @@
+// Serwer próbny API usługi diagnostyki dla testów strony w przeglądarce: odpowiedzi w formacie kontraktu.
+// Scenariusz kolejnych odpowiedzi ustawia test przez POST /_scenariusz, a zwracany stan przez POST /_stan.
+// Uruchomienie: node stub-api.cjs <port> <plik-stanu.json>
+const http = require("http");
+const fs = require("fs");
+
+const port = Number(process.argv[2]);
+let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+let scenariusz = { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 };
+let licznik = { przygotuj: 0, wykonaj: 0, stan: 0 };
+let numerTokenu = 0;
+
+const naglowki = (zadanie) => ({
+  "Content-Type": "application/json; charset=utf-8",
+  "Cache-Control": "no-store",
+  "Access-Control-Allow-Origin": zadanie.headers.origin || "*",
+  Vary: "Origin",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Private-Network": "true",
+});
+
+function odpowiedz(zadanie, wynik, kod, tresc) {
+  wynik.writeHead(kod, naglowki(zadanie));
+  wynik.end(typeof tresc === "string" ? tresc : JSON.stringify(tresc));
+}
+
+function przygotowanie(cialo) {
+  const restartSerwera = cialo && cialo.akcja === "restart-serwera";
+  return {
+    ok: true,
+    token: "token-" + (++numerTokenu),
+    opis: `Wykonać akcję ${cialo && cialo.akcja} na serwerze ${cialo && cialo.serwer}?`,
+    skutek: "Skutek próbny.",
+    ostrzezenia: ["Czynność zostanie wykonana na serwerze próbnym."],
+    ryzyko: restartSerwera ? "wysokie" : "srednie",
+    ryzyko_opis: restartSerwera ? "Wysokie ryzyko — przerywa pracę całego serwera." : "Średnie ryzyko — usługa na chwilę przestanie odpowiadać.",
+    odwracalne: restartSerwera ? "nie" : "czesciowo",
+    cofniecie: "Opis możliwości cofnięcia z serwera próbnego.",
+    szczegoly: [{ etykieta: "Stan", wartosc: "dziala" }],
+    potwierdzenie_dodatkowe: restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" } : null,
+    wygasa_s: scenariusz.wygasa_s,
+  };
+}
+
+function wykonanie(zadanie, wynik) {
+  licznik.wykonaj += 1;
+  const s = scenariusz.wykonaj;
+  if (s === "ok") {
+    return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Akcja została wykonana.", szczegoly: { jednostka: "danaco-caddy.service", stan: "active", pod_stan: "running" } });
+  }
+  if (s === "zerwij") return zadanie.socket.destroy();
+  if (s === "zle-haslo-raz") {
+    return licznik.wykonaj === 1
+      ? odpowiedz(zadanie, wynik, 403, { ok: false, kod: "zle-haslo", komunikat: "Nieprawidłowe hasło." })
+      : odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Wykonano po ponownej próbie.", szczegoly: {} });
+  }
+  if (s === "blokada") {
+    const odblokowanie = new Date(Date.now() + 900000).toISOString().replace(/\.\d+Z$/, "Z");
+    return odpowiedz(zadanie, wynik, 429, { ok: false, kod: "za-duzo-prob", komunikat: "Zbyt wiele błędnych haseł z tego adresu. Spróbuj później.", odblokowanie });
+  }
+  return odpowiedz(zadanie, wynik, 409, { ok: false, kod: s, komunikat: `Komunikat usługi dla kodu ${s}.` });
+}
+
+http.createServer((zadanie, wynik) => {
+  if (zadanie.method === "OPTIONS") return odpowiedz(zadanie, wynik, 204, "");
+  let tresc = "";
+  zadanie.on("data", (kawalek) => { tresc += kawalek; });
+  zadanie.on("end", () => {
+    let cialo = null;
+    try { cialo = tresc ? JSON.parse(tresc) : null; } catch (blad) { cialo = null; }
+    switch (zadanie.url) {
+      case "/_scenariusz":
+        scenariusz = Object.assign(scenariusz, cialo);
+        licznik = { przygotuj: 0, wykonaj: 0, stan: 0 };
+        return odpowiedz(zadanie, wynik, 200, { ok: true });
+      case "/_stan":
+        stan = cialo;
+        return odpowiedz(zadanie, wynik, 200, { ok: true });
+      case "/_licznik":
+        return odpowiedz(zadanie, wynik, 200, licznik);
+      case "/api/zdrowie":
+        return odpowiedz(zadanie, wynik, 200, { ok: true, serwer: "danaco-nexus", wersja_programu: "stub", wersja_kontraktu: 1, akcje_mozliwe: true, akcje_powod: null });
+      case "/api/stan":
+        licznik.stan += 1;
+        if (scenariusz.stan === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Wewnętrzny błąd." });
+        if (scenariusz.stan === "smieci") return odpowiedz(zadanie, wynik, 200, "<html>to nie jest JSON</html>");
+        if (scenariusz.stan === "zerwij") return zadanie.socket.destroy();
+        return odpowiedz(zadanie, wynik, 200, stan);
+      case "/api/akcje/przygotuj":
+        licznik.przygotuj += 1;
+        if (scenariusz.przygotuj === "ok") return odpowiedz(zadanie, wynik, 200, przygotowanie(cialo));
+        if (scenariusz.przygotuj === "smieci") return odpowiedz(zadanie, wynik, 502, "<html>Bad gateway</html>");
+        if (scenariusz.przygotuj === "zerwij") return zadanie.socket.destroy();
+        return odpowiedz(zadanie, wynik, 409, { ok: false, kod: scenariusz.przygotuj, komunikat: `Komunikat usługi dla kodu ${scenariusz.przygotuj}.` });
+      case "/api/akcje/wykonaj":
+        return wykonanie(zadanie, wynik);
+      default:
+        return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: "Nie ma takiej ścieżki." });
+    }
+  });
+}).listen(port, "127.0.0.1");

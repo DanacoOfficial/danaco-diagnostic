@@ -33,7 +33,7 @@ EOF
 blad() { echo "BŁĄD: $*" >&2; exit 1; }
 info() { echo "-- $*"; }
 
-WYJSCIE="" SERWER="" ZDALNIE="" TRYB=zainstaluj KORZEN="" KLUCZ_ZE_STDIN=0 WERSJA="" USUN_ZRODLO=0 BEZ_ZAPORY=0
+WYJSCIE="" SERWER="" ZDALNIE="" TRYB=zainstaluj KORZEN="" KLUCZ_ZE_STDIN=0 WERSJA="" USUN_ZRODLO=0 BEZ_ZAPORY=0 KONTO_SSH=admin
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--wyjscie) WYJSCIE=${2:?Brak wartości dla --wyjscie}; shift 2 ;;
@@ -261,25 +261,34 @@ krok_sprawdz() {
 	"$NAKLADKA" sprawdz
 }
 
-# Wartości lokalne (ścieżki, alias) celowo trafiają do poleceń zdalnych, każda zacytowana przez printf %q.
+# Połączenie SSH idzie z konta admin (tam jest alias drugiego serwera i klucz), także gdy instalator działa jako root.
+# Polecenie zdalne składa wołający, a wartości lokalne w nim zacytował przez printf %q.
 # shellcheck disable=SC2029
+ssh_zdalnie() {
+	local opcje=(-o BatchMode=yes -o ConnectTimeout=10)
+	if [ "$(id -u)" -eq 0 ]; then
+		runuser -u "$KONTO_SSH" -- ssh "${opcje[@]}" "$@"
+	else
+		ssh "${opcje[@]}" "$@"
+	fi
+}
+
 wdroz_zdalnie() {
 	local alias=$1 wyjscie_zdalne=$WYJSCIE tymczasowy="$WYJSCIE.nowe"
-	local ssh_opcje=(-o BatchMode=yes -o ConnectTimeout=10)
 	local q_wyjscie q_tymczasowy q_alias q_wersja
 	q_wyjscie=$(printf '%q' "$wyjscie_zdalne")
 	q_tymczasowy=$(printf '%q' "$tymczasowy")
 	q_alias=$(printf '%q' "$alias")
 	q_wersja=$(printf '%q' "${WERSJA:-nieznana}")
 	info "Wdrażam na $alias ($wyjscie_zdalne)."
-	ssh "${ssh_opcje[@]}" "$alias" "sudo -n sh -c 'p=\$(dirname \"\$1\"); [ -d \"\$p\" ] || { d=\$(dirname \"\$p\"); [ -d \"\$d\" ] || install -d -m 0755 -o root -g root \"\$d\"; install -d -m 0755 -o admin -g admin \"\$p\"; }; install -d -m 0755 -o root -g root \"\$2\"' sh $q_wyjscie $q_tymczasowy"
+	ssh_zdalnie "$alias" "sudo -n sh -c 'p=\$(dirname \"\$1\"); [ -d \"\$p\" ] || { d=\$(dirname \"\$p\"); [ -d \"\$d\" ] || install -d -m 0755 -o root -g root \"\$d\"; install -d -m 0755 -o admin -g admin \"\$p\"; }; install -d -m 0755 -o root -g root \"\$2\"' sh $q_wyjscie $q_tymczasowy"
 	tar -C "$ZRODLO" --exclude='__pycache__' --exclude='.git' -c app diagnostic-config logs README.md \
-		| ssh "${ssh_opcje[@]}" "$alias" "sudo -n tar -x --no-same-owner -C $q_tymczasowy"
+		| ssh_zdalnie "$alias" "sudo -n tar -x --no-same-owner -C $q_tymczasowy"
 	local zdalna_komenda="sudo -n $q_tymczasowy/app/danaco-diagnostyka-zainstaluj --serwer $q_alias --wyjscie $q_wyjscie --wersja $q_wersja --usun-zrodlo"
 	if [ -r "$KLUCZ" ]; then
-		ssh "${ssh_opcje[@]}" "$alias" "$zdalna_komenda --klucz-ze-stdin" <"$KLUCZ"
+		ssh_zdalnie "$alias" "$zdalna_komenda --klucz-ze-stdin" <"$KLUCZ"
 	else
-		ssh "${ssh_opcje[@]}" "$alias" "$zdalna_komenda"
+		ssh_zdalnie "$alias" "$zdalna_komenda"
 	fi
 }
 

@@ -10,6 +10,7 @@ from typing import Any
 from .kontekst import BladZrodla, Kontekst, bezpiecznie, czas_trwania, iso
 from .ustawienia import Ustawienia
 
+BRAK_STREF = "Ten serwer nie obsługuje maszyn wirtualnych (brak stref środowisk)."
 IDENTYFIKATOR_ZADANIA = "diagnostyka"
 LIMIT_STANU_S = 8.0
 LIMIT_ZATRZYMANIA_S = 120.0
@@ -26,11 +27,14 @@ class BladMaszyn(BladZrodla):
 def _moduly(ustawienia: Ustawienia) -> tuple[Any, Any]:
     kod = ustawienia.srodowiska_kod
     if kod is None:
-        raise BladMaszyn("Ten serwer nie obsługuje maszyn wirtualnych (brak stref środowisk).")
+        raise BladMaszyn(BRAK_STREF)
     if str(kod) not in sys.path:
         sys.path.insert(0, str(kod))
-    from srodowiska.konfiguracja import wczytaj
-    from srodowiska.protokol import Polaczenie
+    try:
+        from srodowiska.konfiguracja import wczytaj
+        from srodowiska.protokol import Polaczenie
+    except ImportError as blad:
+        raise BladMaszyn("Nie udało się wczytać kodu usługi maszyn wirtualnych.") from blad
     return wczytaj(), Polaczenie
 
 
@@ -117,6 +121,9 @@ def opisz_strefe(ustawienia: Ustawienia, teraz: float, opis: dict[str, Any]) -> 
 
 
 def zbierz(k: Kontekst) -> dict[str, Any]:
+    if k.ustawienia.srodowiska_kod is None:
+        return {"dostepne": False, "powod": BRAK_STREF, "strefy": []}
+
     def odczyt() -> dict[str, Any]:
         strefy = zapytaj(k.ustawienia, {"op": "strefy"}, LIMIT_STANU_S)
         teraz = k.teraz_unix()

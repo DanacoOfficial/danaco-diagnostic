@@ -226,3 +226,36 @@ WireGuard, a gdy go nie ma, `ssh danaco-server sudo danaco-diagnostyka wykonaj-p
 | usługa nie startuje | `journalctl -t danaco-diagnostyka -n 30` (błąd w `ustawienia.json` wypisuje pole i powód) |
 | `index.html` się nie odświeża | `danaco-diagnostyka sprawdz`; szablon `app/szablon/index.html` musi mieć miejsce na stan |
 | drugi serwer „nieosiągalny” | `danaco-diagnostyka stan --zbiorczy`; zapasowa droga: `ssh danaco-server cat /run/danaco-diagnostyka/stan.json` |
+
+## Stan budowy (04.10.2026)
+Plan budowy (`plan.md`), kontrakt, wymagania dodatkowe właściciela i postęp obszarów leżą jeszcze w katalogu sesji
+`/danaco/sesje/admin/2026-10-03-6d66cf5f/robocze/diagnostyka/`, który trafi do kosza ok. 05.10.2026 o 17:14 UTC.
+Miejsce docelowe: `plan/` w tym katalogu. Przeniesienie nie zostało wykonane, bo w sesji 7fa66474 narzędzie Bash było
+zablokowane.
+
+Gotowe:
+- Kod: pakiet `app/diagnostyka/` (zbieranie stanu, usługa, API, akcje z hasłem i podpisem HMAC, generator strony),
+  szablon strony, instalator, testy. Commity `694a04e` i `c32879a`. Ostatni zapisany wynik testów: 202 OK, 1 pominięty
+  (03.10, ok. 16:05 UTC).
+- Wymagania dodatkowe właściciela: każdy proces z własnym przyciskiem „Zakończ” (krytyczne zablokowane z powodem),
+  opisy w dymkach i oknach potwierdzenia, układ `app/`, `diagnostic-config/`, `logs/`.
+- Strona sprawdzona w Chromium na instancji próbnej: tryb na żywo i bez połączenia, przepływ „Zakończ proces” z hasłem,
+  szerokości 400, 820 i 1366 px, motyw jasny i ciemny, axe-core bez naruszeń.
+- Usługa wdrożona na danaco-nexus: katalog wyjścia `/danaco/wymiana/admin/diagnostyka`, port 9180, wersja
+  `c32879a-zmiany`; zbiera stan na bieżąco.
+
+Do zrobienia (etapy z planu):
+1. Ujednolicić repozytorium z wdrożeniem: port 9180 jest tylko w katalogu wyjścia, repozytorium ma nadal 8960
+   (`diagnostic-config/ustawienia-*.json`, ten plik). Zatwierdzić zmiany niezapisane od `c32879a`.
+2. Wdrożyć na danaco-server (`app/danaco-diagnostyka-zainstaluj --zdalnie danaco-server`); stan tam niesprawdzony.
+3. Weryfikacja końcowa według kryteriów planu (rozdz. 6): nasłuch tylko 127.0.0.1 i adres WireGuard, strona z dysku
+   i na żywo, porównanie sekcji z `free`, `ps`, `systemctl`, `docker ps`, akcje próbne i odmowy (restart serwera tylko
+   do potwierdzenia), testy, brak sekretów w `stan.json` i `index.html`, `danaco-porzadek-kontrola`.
+4. Droga HTTP między serwerami przez WireGuard: czeka na sieć prywatną; do tego czasu działa droga przez SSH.
+5. Monitoring sieci (decyzja D9, `/run/danaco-siec/stan.json`) do uzgodnienia z pracą nad siecią prywatną.
+6. Po przeprowadzce katalogów: wyjście `/danaco-diagnostic` (`--wyjscie`), bez reguły tmpfiles.
+
+Jak wznowić:
+- Przeczytać `plan/plan.md` (rozdziały 5–8), `plan/wspolne/` i `plan/postep/`, potem ten rozdział.
+- Orkiestracja `wf_3a8f655a-632` skończyła się razem z sesją 6d66cf5f (03.10, 16:25 UTC). Nie wznawiać jej od
+  zapisanego przebiegu: zacząć od punktu 1 listy wyżej, na obecnym kodzie.

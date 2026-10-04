@@ -41,7 +41,17 @@ def _czas_z_nazwy(nazwa: str) -> float | None:
         return None
 
 
-def _rozmiar_drzewa(sciezka: str, termin: float) -> int:
+def _rozmiar_pliku(stat: os.stat_result, widziane: set[tuple[int, int]]) -> int:
+    """Rozmiar pliku; twarde dowiązania do tego samego pliku liczone raz (jak w `du`)."""
+    if stat.st_nlink > 1:
+        klucz = (stat.st_dev, stat.st_ino)
+        if klucz in widziane:
+            return 0
+        widziane.add(klucz)
+    return stat.st_size
+
+
+def _rozmiar_drzewa(sciezka: str, termin: float, widziane: set[tuple[int, int]]) -> int:
     razem = 0
     stos = [sciezka]
     while stos:
@@ -54,7 +64,7 @@ def _rozmiar_drzewa(sciezka: str, termin: float) -> int:
                         stos.append(wpis.path)
                     else:
                         try:
-                            razem += wpis.stat(follow_symlinks=False).st_size
+                            razem += _rozmiar_pliku(wpis.stat(follow_symlinks=False), widziane)
                         except OSError:
                             continue
         except OSError:
@@ -64,6 +74,7 @@ def _rozmiar_drzewa(sciezka: str, termin: float) -> int:
 
 def zmierz(kosz: Path) -> dict[str, Any]:
     termin = time.monotonic() + LIMIT_PRZEJSCIA_S
+    widziane: set[tuple[int, int]] = set()
     rozmiar = 0
     wpisy = 0
     najstarszy: float | None = None
@@ -86,7 +97,7 @@ def zmierz(kosz: Path) -> dict[str, Any]:
                 wpisy += 1
                 czas = czas_wpisu if czas_wpisu is not None else stat.st_ctime
                 najstarszy = czas if najstarszy is None else min(najstarszy, czas)
-                rozmiar += _rozmiar_drzewa(element.path, termin) if jest_katalogiem else stat.st_size
+                rozmiar += _rozmiar_drzewa(element.path, termin, widziane) if jest_katalogiem else _rozmiar_pliku(stat, widziane)
             else:
                 stos.append((element.path, glebokosc + 1))
     return {"rozmiar_b": rozmiar, "wpisy": wpisy, "najstarszy": iso(najstarszy)}

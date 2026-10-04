@@ -69,7 +69,7 @@ class PodstawaAkcji(PodstawaUwierzytelniania):
         self.addCleanup(spij.stop)
         self.sasiedzi = FalszywiSasiedzi()
         self.u = ustawienia_probne(
-            self.katalog, haslo_modul=str(self.modul), uslugi_restart=["danaco-*.service"],
+            self.katalog, haslo_modul=str(self.modul), uslugi_restart=["danaco-*.service"], srodowiska_kod=str(self.katalog),
             sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"]}],
         )
         self.uw = Uwierzytelnianie(self.u, self.zegar, self.zegar_unix)
@@ -138,7 +138,7 @@ class TestProcesow(PodstawaAkcji):
         self.assertTrue({"Polecenie", "Użytkownik", "Działa od", "Pamięć", "Grupa"} <= set(etykiety))
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertTrue(wynik["ok"])
-        self.assertIn("został zakończony po prośbie o zakończenie", wynik["komunikat"])
+        self.assertRegex(wynik["komunikat"], r"^Proces .* \(PID \d+\) został zakończony po prośbie o zakończenie \(po [\d,]+ s\)\.$")
         self.assertEqual(wynik["szczegoly"]["sygnal"], "SIGTERM")
         self.assertEqual(dziecko.wait(5), -signal.SIGTERM)
 
@@ -147,7 +147,7 @@ class TestProcesow(PodstawaAkcji):
         przygotowanie = self.przygotuj("zakoncz-proces", cel)
         with mock.patch("diagnostyka.akcje.CZAS_PROSBY_O_KONIEC_S", 0.4):
             wynik = self.wykonaj(przygotowanie["token"])
-        self.assertIn("zakończony siłą", wynik["komunikat"])
+        self.assertRegex(wynik["komunikat"], r"zakończony siłą \(po [\d,]+ s\)\.$")
         self.assertEqual(wynik["szczegoly"]["sygnal"], "SIGKILL")
         self.assertEqual(dziecko.wait(5), -signal.SIGKILL)
 
@@ -286,6 +286,13 @@ class TestMaszyn(PodstawaAkcji):
         self.assertEqual(self.kod_bledu(self.przygotuj, "zatrzymaj-maszyne", {"strefa": "windows", "gniazdo": 1}), "cel-niedozwolony")
         self.assertEqual(self.kod_bledu(self.przygotuj, "zatrzymaj-maszyne", {"strefa": "Zla Strefa", "gniazdo": 1}), "zle-zadanie")
         self.assertEqual(self.kod_bledu(self.przygotuj, "zatrzymaj-maszyne", {"strefa": "linux", "gniazdo": "1"}), "zle-zadanie")
+
+    def test_serwer_bez_stref_odmawia_zatrzymania_maszyny(self) -> None:
+        self.akcje.ustawienia = ustawienia_probne(self.katalog, haslo_modul=str(self.modul))
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.przygotuj("zatrzymaj-maszyne", {"strefa": "linux", "gniazdo": 1})
+        self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat), ("cel-niedozwolony", maszyny.BRAK_STREF))
+        maszyny.odczytaj_strefy.assert_not_called()
 
     def test_niedostepny_posrednik(self) -> None:
         maszyny.odczytaj_strefy.side_effect = BladMaszyn("Usługa maszyn wirtualnych (danaco-srodowiska) nie działa.")

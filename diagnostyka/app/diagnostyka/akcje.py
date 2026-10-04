@@ -426,6 +426,8 @@ class Akcje:
     # --- maszyny wirtualne ---------------------------------------------------------------------
 
     def _maszyna(self, k: Kontekst, strefa: str, gniazdo: int) -> dict[str, Any]:
+        if self.ustawienia.srodowiska_kod is None:
+            raise BladAkcji("cel-niedozwolony", maszyny.BRAK_STREF)
         strefy = maszyny.odczytaj_strefy(k)
         opis = strefy.get(strefa)
         if opis is None:
@@ -533,6 +535,10 @@ def _wynik_zdalny(odpowiedz: dict[str, Any], pola: tuple[str, ...]) -> dict[str,
     return {p: odpowiedz[p] for p in pola}
 
 
+def _sekundy(czas: float) -> str:
+    return f"{czas:g}".replace(".", ",") + " s"
+
+
 def _czekaj_na_koniec(uchwyt: int, czas_s: float) -> bool:
     odpytywanie = select.poll()
     odpytywanie.register(uchwyt, select.POLLIN)
@@ -551,12 +557,12 @@ def _wyslij_sygnaly(uchwyt: int, proces: Proces) -> dict[str, Any]:
         raise BladAkcji("blad-wykonania", f"System nie pozwolił zakończyć procesu {nazwa}.") from blad
     if _czekaj_na_koniec(uchwyt, CZAS_PROSBY_O_KONIEC_S):
         czas = round(time.monotonic() - poczatek, 1)
-        return {"komunikat": f"Proces {nazwa} został zakończony po prośbie o zakończenie (po {czas:g} s).".replace(".", ","), "szczegoly": {"sygnal": "SIGTERM", "czas_s": czas}}
+        return {"komunikat": f"Proces {nazwa} został zakończony po prośbie o zakończenie (po {_sekundy(czas)}).", "szczegoly": {"sygnal": "SIGTERM", "czas_s": czas}}
     try:
         signal.pidfd_send_signal(uchwyt, signal.SIGKILL)
     except ProcessLookupError:
         return {"komunikat": f"Proces {nazwa} zakończył się sam w ostatniej chwili.", "szczegoly": {"sygnal": "SIGTERM", "czas_s": CZAS_PROSBY_O_KONIEC_S}}
     if _czekaj_na_koniec(uchwyt, CZAS_ZAKONCZENIA_SILA_S):
         czas = round(time.monotonic() - poczatek, 1)
-        return {"komunikat": f"Proces {nazwa} nie reagował na prośbę, więc został zakończony siłą (po {czas:g} s).".replace(".", ","), "szczegoly": {"sygnal": "SIGKILL", "czas_s": czas}}
+        return {"komunikat": f"Proces {nazwa} nie reagował na prośbę, więc został zakończony siłą (po {_sekundy(czas)}).", "szczegoly": {"sygnal": "SIGKILL", "czas_s": czas}}
     raise BladAkcji("blad-wykonania", f"Proces {nazwa} nie odpowiada nawet na zakończenie siłą (czeka na dysk lub urządzenie). Nie udało się go zakończyć.")

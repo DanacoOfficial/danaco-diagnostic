@@ -1,3 +1,4 @@
+import os
 import unittest
 
 from diagnostyka import kosz
@@ -23,6 +24,15 @@ class TestKosza(PrzypadekZKatalogiem):
         self.assertEqual(wynik["rozmiar_b"], 315)
         self.assertEqual(wynik["wpisy"], 3)
         self.assertEqual(wynik["najstarszy"], "2026-10-02T21:07:24Z")
+
+    def test_twarde_dowiazania_liczone_raz(self) -> None:
+        wpis = self.katalog / "kosz" / "var" / "2026-10-03T01-18-37-1-1_dowiazania"
+        wpis.mkdir(parents=True)
+        (wpis / "a.txt").write_bytes(b"a" * 1000)
+        os.link(wpis / "a.txt", wpis / "b.txt")
+        os.link(wpis / "a.txt", self.katalog / "kosz" / "var" / "2026-10-03T01-18-38-1-2_c")
+        wynik = kosz.zmierz(self.katalog / "kosz")
+        self.assertEqual((wynik["rozmiar_b"], wynik["wpisy"]), (1000, 2))
 
     def test_pusty_kosz(self) -> None:
         (self.katalog / "kosz").mkdir()
