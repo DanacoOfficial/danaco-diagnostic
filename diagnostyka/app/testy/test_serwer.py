@@ -171,9 +171,22 @@ class TestPost(PodstawaSerwera):
         status, _, dane = self.json("POST", "/api/akcje/przygotuj", naglowki={"Content-Type": "application/json"})
         self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
 
+    def test_dlugosc_tresci_z_cyfra_spoza_ascii(self) -> None:
+        for dlugosc in (b"\xb2", b"\xb9\xb2"):
+            with self.subTest(dlugosc=dlugosc), socket.create_connection(("127.0.0.1", self.port), timeout=10) as gniazdo:
+                gniazdo.sendall(b"POST /api/akcje/przygotuj HTTP/1.0\r\nContent-Type: application/json\r\nContent-Length: " + dlugosc + b"\r\n\r\n{}")
+                odpowiedz = b""
+                while kawalek := gniazdo.recv(65536):
+                    odpowiedz += kawalek
+                naglowek, _, tresc = odpowiedz.partition(b"\r\n\r\n")
+                self.assertTrue(naglowek.startswith(b"HTTP/1.0 400"), naglowek[:40])
+                self.assertEqual(json.loads(tresc)["kod"], "zle-zadanie")
+        self.assertFalse(any("ValueError" in t for _, t in self.wpisy))
+
     def test_zrodlo_zadania(self) -> None:
         status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ, {"Origin": "http://zly.example"})
         self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
+        self.assertTrue(any("zdarzenie=przygotuj zrodlo=127.0.0.1 wynik=odmowa:zrodlo-niedozwolone" in t for _, t in self.wpisy))
         status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ, {"Origin": "null"})
         self.assertEqual((status, dane["ok"]), (200, True))
         status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)
@@ -195,11 +208,13 @@ class TestPost(PodstawaSerwera):
         self.assertEqual((self.katalog / "drop_caches").read_text(encoding="ascii"), "3\n")
 
     def test_limit_prob_daje_429_z_czasem_odblokowania(self) -> None:
-        for _ in range(5):
-            _, _, przygotowanie = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)
+        przygotowania = [self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)[2] for _ in range(6)]
+        for przygotowanie in przygotowania[:5]:
             self.assertEqual(self.json("POST", "/api/akcje/wykonaj", {"token": przygotowanie["token"], "haslo": "zle-haslo-xx"})[0], 403)
-        _, _, przygotowanie = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)
-        status, _, dane = self.json("POST", "/api/akcje/wykonaj", {"token": przygotowanie["token"], "haslo": HASLO_PROBNE})
+        status, _, dane = self.json("POST", "/api/akcje/wykonaj", {"token": przygotowania[5]["token"], "haslo": HASLO_PROBNE})
+        self.assertEqual((status, dane["kod"]), (429, "za-duzo-prob"))
+        self.assertRegex(dane["odblokowanie"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)
         self.assertEqual((status, dane["kod"]), (429, "za-duzo-prob"))
         self.assertRegex(dane["odblokowanie"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
 
@@ -258,6 +273,9 @@ class TestPoleceniaWewnetrznych(PodstawaSerwera):
         self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
         status, _, dane = self.json("POST", "/api/wewnetrzne/akcja", surowe=b"", naglowki=naglowki)
         self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+        odmowy = [t for _, t in self.wpisy if "zdarzenie=polecenie-podpisane" in t]
+        self.assertEqual(len(odmowy), 4)
+        self.assertTrue(all("zrodlo=127.0.0.1 wynik=odmowa:" in t for t in odmowy))
 
     def test_serwer_naprawczy_nie_przyjmuje_polecen_wewnetrznych(self) -> None:
         self.zatrzymaj()

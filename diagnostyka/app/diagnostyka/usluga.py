@@ -26,6 +26,7 @@ MAKS_WIEK_PROBKI_DLA_STRAZNIKA_S = 120
 PRZERWA_STRAZNIKA_S = 10
 WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S = 1.0
 ODSTEP_ZAMYKANIA_SERWERA_S = 0.1
+LIMIT_KONCZENIA_WATKOW_S = 5.0
 
 
 def powiadom_systemd(tekst: str) -> None:
@@ -48,7 +49,7 @@ class Usluga:
         self.poprzednia: dict[str, Any] = {}
         self.trend = Trend(ustawienia.katalog_stanu)
         self.uwierzytelnianie = Uwierzytelnianie(ustawienia)
-        self.sasiedzi = Sasiedzi(ustawienia, self.uwierzytelnianie)
+        self.sasiedzi = Sasiedzi(ustawienia, self.uwierzytelnianie, polaczenia_trwale=True)
         self.akcje = Akcje(ustawienia, self.uwierzytelnianie, self.sasiedzi, self.poprzednia)
         self.strona = Strona(ustawienia)
         self._blokada = threading.Lock()
@@ -61,6 +62,7 @@ class Usluga:
         self._ostatnia_probka = 0.0
         self._zatrzymaj = threading.Event()
         self._serwery: list[SerwerHTTP] = []
+        self._watki: list[threading.Thread] = []
 
     # --- dane dla warstwy HTTP -----------------------------------------------------------------
 
@@ -153,6 +155,7 @@ class Usluga:
     def _uruchom_watek(self, cel: Any, nazwa: str) -> threading.Thread:
         watek = threading.Thread(target=cel, name=nazwa, daemon=True)
         watek.start()
+        self._watki.append(watek)
         return watek
 
     # --- uruchomienie --------------------------------------------------------------------------
@@ -172,11 +175,19 @@ class Usluga:
         self._uruchom_watek(self._petla_strony, "strona")
 
     def zatrzymaj(self) -> None:
+        """Zatrzymuje serwery, połączenia z sąsiadami i wątki; czeka (do 5 s), aż wątki skończą rozpoczętą pracę,
+        żeby po powrocie nie zapisywały już plików stanu ani strony."""
         self._zatrzymaj.set()
         for serwer in self._serwery:
             serwer.shutdown()
             serwer.server_close()
         self._serwery.clear()
+        self.sasiedzi.zamknij()
+        koniec = time.monotonic() + LIMIT_KONCZENIA_WATKOW_S
+        for watek in self._watki:
+            if watek is not threading.current_thread():
+                watek.join(max(0.0, koniec - time.monotonic()))
+        self._watki.clear()
 
     def uruchom(self) -> int:
         # Sygnał budzi pętlę przez gniazdo (set_wakeup_fd), a nie przez obsługę w Pythonie, która ustawiałaby zdarzenie

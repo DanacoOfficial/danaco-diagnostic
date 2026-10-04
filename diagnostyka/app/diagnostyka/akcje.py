@@ -38,10 +38,24 @@ SCIEZKA_ZRZUTU_PAMIECI = "/proc/sys/vm/drop_caches"
 WZOR_JEDNOSTKI = re.compile(r"^[A-Za-z0-9@._-]+\.service$")
 WZOR_STREFY = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 ETYKIETY_RYZYKA = {"niskie": "Niskie ryzyko", "srednie": "Średnie ryzyko", "wysokie": "Wysokie ryzyko"}
+POWODY_RYZYKA_PROCESU = {
+    "sierota": "to proces osierocony: program, który go uruchomił, już nie działa i nic na niego nie czeka.",
+    "zapomniany": "proces od dawna prawie nie używa procesora i wygląda na zapomniany.",
+    "zatrzymany": "proces jest wstrzymany i teraz nic nie robi.",
+    "wiszacy": "proces czeka na dysk lub urządzenie i może nie dać się zakończyć, dopóki to oczekiwanie trwa.",
+}
+RYZYKO_ZWYKLEGO_PROCESU = "to działający proces, który może być komuś potrzebny; program, do którego należy, może przestać działać poprawnie."
+MAKS_DLUGOSC_WARTOSCI_W_DZIENNIKU = 200
 
 
 def _zle_zadanie(opis: str) -> BladAkcji:
     return BladAkcji("zle-zadanie", opis)
+
+
+def _do_dziennika(wartosc: Any) -> Any:
+    """Wartość z żądania, które nie przeszło walidacji, do wpisu w dzienniku; zbyt długa zostaje skrócona do tekstu."""
+    tekst = wartosc if isinstance(wartosc, str) else json.dumps(wartosc, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return wartosc if len(tekst) <= MAKS_DLUGOSC_WARTOSCI_W_DZIENNIKU else tekst[:MAKS_DLUGOSC_WARTOSCI_W_DZIENNIKU]
 
 
 def _cel_pusty(cel: Any) -> dict[str, Any]:
@@ -56,7 +70,7 @@ def _cel_proces(cel: Any) -> dict[str, Any]:
     pid, start = cel["pid"], cel["start"]
     if isinstance(pid, bool) or not isinstance(pid, int) or not 1 <= pid <= 4194304:
         raise _zle_zadanie("Numer procesu jest niepoprawny.")
-    if not isinstance(start, str) or not start.isdigit() or len(start) > 20:
+    if not isinstance(start, str) or not (start.isascii() and start.isdigit()) or len(start) > 20:
         raise _zle_zadanie("Czas startu procesu jest niepoprawny.")
     return {"pid": pid, "start": start}
 
@@ -65,7 +79,7 @@ def _cel_usluga(cel: Any) -> dict[str, Any]:
     if not isinstance(cel, dict) or set(cel) != {"jednostka"}:
         raise _zle_zadanie("Usługę trzeba wskazać nazwą jednostki (jednostka).")
     jednostka = cel["jednostka"]
-    if not isinstance(jednostka, str) or len(jednostka) > 120 or not WZOR_JEDNOSTKI.match(jednostka):
+    if not isinstance(jednostka, str) or len(jednostka) > 120 or not WZOR_JEDNOSTKI.fullmatch(jednostka):
         raise _zle_zadanie("Nazwa usługi jest niepoprawna.")
     return {"jednostka": jednostka}
 
@@ -74,7 +88,7 @@ def _cel_maszyna(cel: Any) -> dict[str, Any]:
     if not isinstance(cel, dict) or set(cel) != {"strefa", "gniazdo"}:
         raise _zle_zadanie("Maszynę trzeba wskazać strefą i numerem gniazda.")
     strefa, gniazdo = cel["strefa"], cel["gniazdo"]
-    if not isinstance(strefa, str) or not WZOR_STREFY.match(strefa):
+    if not isinstance(strefa, str) or not WZOR_STREFY.fullmatch(strefa):
         raise _zle_zadanie("Nazwa strefy maszyn jest niepoprawna.")
     if isinstance(gniazdo, bool) or not isinstance(gniazdo, int) or not 1 <= gniazdo <= 99:
         raise _zle_zadanie("Numer gniazda maszyny jest niepoprawny.")
@@ -124,8 +138,16 @@ class Akcje:
     # --- punkty wejścia dla warstwy HTTP -------------------------------------------------------
 
     def przygotuj(self, zadanie: dict[str, Any], zrodlo: str) -> dict[str, Any]:
-        serwer, akcja, cel = self._rozbierz_zadanie(zadanie)
         try:
+            serwer, akcja, cel = self._rozbierz_zadanie(zadanie)
+        except BladAkcji as blad:
+            dziennik.akcja(
+                "ostrzezenie", akcja=_do_dziennika(zadanie.get("akcja")), serwer=_do_dziennika(zadanie.get("serwer")),
+                cel=_do_dziennika(zadanie.get("cel")), zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", zdarzenie="przygotuj", komunikat=blad.komunikat,
+            )
+            raise
+        try:
+            self.uwierzytelnianie.sprawdz_blokady(zrodlo)
             dostepne, powod, kod = self.uwierzytelnianie.dostepnosc()
             if not dostepne:
                 raise BladAkcji(kod or "akcje-niedostepne", powod or "Naprawy są wyłączone.")
@@ -142,7 +164,9 @@ class Akcje:
     def wykonaj(self, zadanie: dict[str, Any], zrodlo: str) -> dict[str, Any]:
         token_tekst, haslo, potwierdzenie = zadanie.get("token"), zadanie.get("haslo"), zadanie.get("potwierdzenie")
         if not isinstance(token_tekst, str) or not isinstance(haslo, str) or not (potwierdzenie is None or isinstance(potwierdzenie, str)):
-            raise _zle_zadanie("Żądanie musi zawierać token, hasło i opcjonalnie potwierdzenie.")
+            blad = _zle_zadanie("Żądanie musi zawierać token, hasło i opcjonalnie potwierdzenie.")
+            dziennik.akcja("ostrzezenie", zdarzenie="wykonanie", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            raise blad
         try:
             token = self.uwierzytelnianie.zuzyj_token(token_tekst, zrodlo)
         except BladAkcji as blad:
@@ -170,17 +194,24 @@ class Akcje:
         return {"ok": True, **wynik}
 
     def wykonaj_podpisane(self, tresc: str, podpis: str, zrodlo: str) -> dict[str, Any]:
-        """Polecenie od serwera naprawczego (hasło sprawdził on); walidacja celu i wykonanie odbywają się tu."""
-        dane = self.uwierzytelnianie.zweryfikuj_podpis(tresc, podpis)
-        akcja, tryb = dane.get("akcja"), dane.get("tryb")
-        if akcja not in AKCJE:
-            raise BladAkcji("akcja-nieznana", "Nieznana akcja.")
-        cel = WALIDATORY_CELU[akcja](dane.get("cel"))
+        """Polecenie od serwera naprawczego (hasło sprawdził on); walidacja celu i wykonanie odbywają się tu.
+
+        Odrzucone polecenia (zły podpis, powtórzenie, przeterminowanie, nieznana akcja) też trafiają do dziennika.
+        """
+        try:
+            dane = self.uwierzytelnianie.zweryfikuj_podpis(tresc, podpis)
+            akcja, tryb = dane.get("akcja"), dane.get("tryb")
+            if akcja not in AKCJE:
+                raise BladAkcji("akcja-nieznana", "Nieznana akcja.")
+            cel = WALIDATORY_CELU[akcja](dane.get("cel"))
+            if tryb not in ("przygotuj", "wykonaj"):
+                raise _zle_zadanie("Nieznany tryb polecenia.")
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", zdarzenie="polecenie-podpisane", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            raise
         zlecenie = f"zlecenie:{dane['zlecil']}"
         if tryb == "przygotuj":
             return {"ok": True, **self.przygotuj_lokalnie(akcja, cel)}
-        if tryb != "wykonaj":
-            raise _zle_zadanie("Nieznany tryb polecenia.")
         try:
             wynik = self.wykonaj_lokalnie(akcja, cel)
         except BladAkcji as blad:
@@ -291,10 +322,12 @@ class Akcje:
         ]
         if proces.powody:
             szczegoly.insert(0, ("Dlaczego jest na liście", next(iter(proces.powody.values()))))
+        powod_ryzyka = ocena.skutek or next(
+            (POWODY_RYZYKA_PROCESU[powod] for powod in proces.powody if powod in POWODY_RYZYKA_PROCESU), RYZYKO_ZWYKLEGO_PROCESU,
+        )
         return _opis_przygotowania(
             f"Zakończyć proces {proces.nazwa} (PID {proces.pid}) na serwerze {self.ustawienia.serwer}?",
-            ostrzezenia, ocena.ryzyko, ocena.skutek or "proces nie jest głównym procesem żadnej usługi ani kontenera.",
-            "nie", odwracalnosc, szczegoly,
+            ostrzezenia, ocena.ryzyko, powod_ryzyka, "nie", odwracalnosc, szczegoly,
         )
 
     def _zakoncz_proces(self, cel: dict[str, Any]) -> dict[str, Any]:
@@ -437,6 +470,8 @@ class Akcje:
         wpis = maszyny.opisz_strefe(self.ustawienia, k.teraz_unix(), opis)["maszyny"][gniazdo - 1]
         if wpis["stan"] == "zatrzymana" and wpis["sesja"] is None:
             raise BladAkcji("cel-niedozwolony", "Ta maszyna już jest zatrzymana.")
+        if "zatrzymaj-maszyne" not in wpis.get("akcje", []):
+            raise BladAkcji("cel-niedozwolony", wpis.get("powod_podejrzenia") or "Tej maszyny nie da się zatrzymać z tej strony.")
         return wpis
 
     def _przygotuj_maszyne(self, cel: dict[str, Any]) -> dict[str, Any]:

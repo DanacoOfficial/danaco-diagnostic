@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import importlib.util
 import json
+import math
 import os
 import secrets
 import threading
@@ -71,6 +72,7 @@ class Uwierzytelnianie:
         self._zegar = zegar
         self._zegar_unix = zegar_unix
         self._blokada = threading.Lock()
+        self._kolejka_hasel = threading.Lock()
         self._tokeny: OrderedDict[str, Token] = OrderedDict()
         self._bledy_adresow: dict[str, deque[float]] = {}
         self._blokady_adresow: dict[str, float] = {}
@@ -123,7 +125,8 @@ class Uwierzytelnianie:
                 return self._zegar_unix() + (self._blokada_lacznie - teraz)
             return None
 
-    def _sprawdz_blokady(self, zrodlo: str) -> None:
+    def sprawdz_blokady(self, zrodlo: str) -> None:
+        """Odmowa `za-duzo-prob` (z czasem odblokowania), gdy ten adres albo wszystkie akcje są zablokowane."""
         with self._blokada:
             teraz = self._zegar()
             self._blokady_adresow = {a: do for a, do in self._blokady_adresow.items() if do > teraz}
@@ -161,28 +164,33 @@ class Uwierzytelnianie:
             self._bledy_adresow.pop(zrodlo, None)
 
     def sprawdz_haslo(self, haslo: str, zrodlo: str) -> None:
-        """Przechodzi bez wyjątku tylko przy poprawnym haśle; błędne liczy do limitów i opóźnia odpowiedź."""
-        self._sprawdz_blokady(zrodlo)
-        wczytaj, zgodne = self._funkcje_hasla()
-        try:
-            zapis = wczytaj()
-        except Exception as blad:
-            dziennik.blad_zrodla("haslo-odczyt", blad)
-            raise BladAkcji("akcje-niedostepne", "Nie udało się odczytać hasła właściciela.") from blad
-        if zapis is None:
-            raise BladAkcji("haslo-nieustawione", "Hasło właściciela nie jest ustawione, więc naprawy są wyłączone.")
-        if not haslo or len(haslo) > MAKS_DLUGOSC_HASLA:
-            poprawne = False
-        else:
+        """Przechodzi bez wyjątku tylko przy poprawnym haśle; błędne liczy do limitów i opóźnia odpowiedź.
+
+        Sprawdzenia idą po kolei: równoczesne próby (każda z własnym tokenem) czekają, aż poprzednia zapisze swój
+        wynik, więc limit 5 błędów z adresu i 10 łącznie obowiązuje też wtedy, gdy wiele prób przyjdzie naraz.
+        """
+        with self._kolejka_hasel:
+            self.sprawdz_blokady(zrodlo)
+            wczytaj, zgodne = self._funkcje_hasla()
             try:
-                poprawne = bool(zgodne(haslo, zapis))
+                zapis = wczytaj()
             except Exception as blad:
-                dziennik.blad_zrodla("haslo-sprawdzenie", blad)
-                raise BladAkcji("akcje-niedostepne", "Nie udało się sprawdzić hasła.") from blad
-        if poprawne:
-            self._wyczysc_bledy_adresu(zrodlo)
-            return
-        self._zapisz_blad_hasla(zrodlo)
+                dziennik.blad_zrodla("haslo-odczyt", blad)
+                raise BladAkcji("akcje-niedostepne", "Nie udało się odczytać hasła właściciela.") from blad
+            if zapis is None:
+                raise BladAkcji("haslo-nieustawione", "Hasło właściciela nie jest ustawione, więc naprawy są wyłączone.")
+            if not haslo or len(haslo) > MAKS_DLUGOSC_HASLA:
+                poprawne = False
+            else:
+                try:
+                    poprawne = bool(zgodne(haslo, zapis))
+                except Exception as blad:
+                    dziennik.blad_zrodla("haslo-sprawdzenie", blad)
+                    raise BladAkcji("akcje-niedostepne", "Nie udało się sprawdzić hasła.") from blad
+            if poprawne:
+                self._wyczysc_bledy_adresu(zrodlo)
+                return
+            self._zapisz_blad_hasla(zrodlo)
         time.sleep(self.zwloka_po_bledzie_s)
         raise BladAkcji("zle-haslo", "Nieprawidłowe hasło.")
 
@@ -233,7 +241,7 @@ class Uwierzytelnianie:
             czas, nonce, zlecil = float(dane["czas"]), str(dane["nonce"]), str(dane["zlecil"])
         except (ValueError, KeyError, TypeError) as blad:
             raise BladAkcji("zle-zadanie", "Treść polecenia jest niepoprawna.") from blad
-        if abs(self._zegar_unix() - czas) > TOLERANCJA_CZASU_S:
+        if not math.isfinite(czas) or abs(self._zegar_unix() - czas) > TOLERANCJA_CZASU_S:
             raise BladAkcji("zrodlo-niedozwolone", "Polecenie jest zbyt stare albo zegary serwerów się rozjechały.")
         if zlecil != self.ustawienia.serwer_akcji:
             raise BladAkcji("zrodlo-niedozwolone", "Polecenia przyjmujemy tylko od serwera naprawczego.")

@@ -1,10 +1,16 @@
+import concurrent.futures
+import hashlib
+import hmac
 import importlib.util
 import json
+import threading
+import time
 import unittest
+from collections import Counter
 from pathlib import Path
 from unittest import mock
 
-from diagnostyka.uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from diagnostyka.uwierzytelnianie import BladAkcji, Uwierzytelnianie, kanoniczny_json
 
 from .podstawa import (
     HASLO_PROBNE,
@@ -149,6 +155,33 @@ class TestLimituProb(PodstawaUwierzytelniania):
             self.kod(u.sprawdz_haslo, "zle-haslo-xx", "a")
         spij.assert_called_once_with(2.0)
 
+    def rownoczesne_proby(self, u: Uwierzytelnianie, zrodla: list[str]) -> Counter:
+        """Próby z błędnym hasłem wystartowane naraz (każda ma własny token); sprawdzenie hasła trwa chwilę."""
+        wczytaj, zgodne = u._funkcje_hasla()
+
+        def wolne_zgodne(haslo: str, zapis: dict) -> bool:
+            time.sleep(0.02)
+            return zgodne(haslo, zapis)
+
+        start = threading.Barrier(len(zrodla))
+
+        def proba(zrodlo: str) -> str:
+            start.wait()
+            return self.kod(u.sprawdz_haslo, "zle-haslo-xx", zrodlo)
+
+        with mock.patch.object(u, "_funkcje_hasla", return_value=(wczytaj, wolne_zgodne)):
+            with concurrent.futures.ThreadPoolExecutor(max_workers=len(zrodla)) as pula:
+                return Counter(pula.map(proba, zrodla))
+
+    def test_rownoczesne_proby_z_adresu_nie_omijaja_limitu(self) -> None:
+        wynik = self.rownoczesne_proby(self.uwierzytelnianie(), ["10.0.0.1"] * 12)
+        self.assertEqual(wynik, Counter({"zle-haslo": 5, "za-duzo-prob": 7}))
+
+    def test_rownoczesne_proby_z_wielu_adresow_nie_omijaja_limitu_lacznego(self) -> None:
+        wynik = self.rownoczesne_proby(self.uwierzytelnianie(), [f"10.0.0.{n % 4}" for n in range(16)])
+        self.assertEqual(wynik["zle-haslo"], 10)
+        self.assertEqual(wynik["za-duzo-prob"], 6)
+
 
 class TestTokenow(PodstawaUwierzytelniania):
     def test_token_jest_jednorazowy_i_zwiazany_ze_zrodlem(self) -> None:
@@ -234,6 +267,15 @@ class TestPodpisow(PodstawaUwierzytelniania):
         tresc, podpis = wydawca2.podpisz({"akcja": "restart-serwera", "cel": {}})
         self.zegar_unix.przesun(29)
         odbiorca2.zweryfikuj_podpis(tresc, podpis)
+
+    def test_czas_niebedacy_liczba_skonczona_jest_odrzucany(self) -> None:
+        _, odbiorca = self.ustaw()
+        klucz = bytes.fromhex((self.katalog / "klucz").read_text(encoding="utf-8").strip())
+        for numer, czas in enumerate(("nan", "inf", "-inf")):
+            with self.subTest(czas=czas):
+                tresc = kanoniczny_json({"akcja": "restart-serwera", "cel": {}, "zlecil": "danaco-nexus", "czas": czas, "nonce": f"{numer:032x}"})
+                podpis = hmac.new(klucz, tresc.encode("utf-8"), hashlib.sha256).hexdigest()
+                self.assertEqual(self.kod(odbiorca.zweryfikuj_podpis, tresc, podpis), "zrodlo-niedozwolone")
 
     def test_polecenia_przyjmuje_tylko_od_serwera_naprawczego(self) -> None:
         obcy = Uwierzytelnianie(ustawienia_probne(self.katalog, serwer="danaco-obcy", serwer_akcji="danaco-obcy", katalog_stanu=str(self.katalog / "stan-obcego")), self.zegar, self.zegar_unix)

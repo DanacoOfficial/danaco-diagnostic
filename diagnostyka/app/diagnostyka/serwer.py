@@ -48,6 +48,11 @@ def _blad_json(kod: str, komunikat: str, **dodatkowe: Any) -> tuple[HTTPStatus, 
     return STATUSY_BLEDOW.get(kod, HTTPStatus.INTERNAL_SERVER_ERROR), json.dumps(tresc, ensure_ascii=False).encode("utf-8")
 
 
+def _liczba_ascii(tekst: str) -> bool:
+    """Same cyfry 0–9; `str.isdigit` przepuszcza też cyfry Unicode (np. „²”), których `int()` nie przyjmuje."""
+    return tekst.isascii() and tekst.isdigit()
+
+
 def dozwolone_zrodla(adresy_strony: tuple[str, ...]) -> set[str]:
     """Źródła (nagłówek Origin) przyjmowane przez API: plik otwarty z dysku (`null`) i adresy strony."""
     zrodla = {"null"}
@@ -132,7 +137,7 @@ class Obsluga(BaseHTTPRequestHandler):
         if typ != "application/json":
             raise BladAkcji("zle-zadanie", "Żądanie musi mieć typ application/json.")
         dlugosc = self.headers.get("Content-Length", "")
-        if not dlugosc.isdigit() or int(dlugosc) > MAKS_TRESC_B:
+        if not _liczba_ascii(dlugosc) or int(dlugosc) > MAKS_TRESC_B:
             raise BladAkcji("zle-zadanie", "Żądanie jest puste albo zbyt duże (limit 16 KiB).")
         surowe = self.rfile.read(int(dlugosc))
         try:
@@ -178,21 +183,32 @@ class Obsluga(BaseHTTPRequestHandler):
     def _dziennik_akcji(self) -> None:
         self._json({"ok": True, "wpisy": dziennik.ostatnie_akcje(30)})
 
+    def _zadanie_akcji(self, zdarzenie: str) -> dict[str, Any]:
+        """Treść żądania akcji ze strony; odmowa już tutaj (obce źródło, zły format) też trafia do dziennika akcji."""
+        try:
+            self._sprawdz_zrodlo_post()
+            return self._tresc_json()
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", zdarzenie=zdarzenie, zrodlo=self.zrodlo(), wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            raise
+
     def _przygotuj(self) -> None:
-        self._sprawdz_zrodlo_post()
-        self._json(self.usluga.akcje.przygotuj(self._tresc_json(), self.zrodlo()))
+        self._json(self.usluga.akcje.przygotuj(self._zadanie_akcji("przygotuj"), self.zrodlo()))
 
     def _wykonaj(self) -> None:
-        self._sprawdz_zrodlo_post()
-        self._json(self.usluga.akcje.wykonaj(self._tresc_json(), self.zrodlo()))
+        self._json(self.usluga.akcje.wykonaj(self._zadanie_akcji("wykonanie"), self.zrodlo()))
 
     def _wewnetrzna(self) -> None:
-        if self.headers.get("Origin") is not None or self.zrodlo() not in adresy_sasiadow(self.usluga.ustawienia):
-            raise BladAkcji("zrodlo-niedozwolone", "To polecenie można wysłać tylko z drugiego serwera.")
         typ = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         dlugosc = self.headers.get("Content-Length", "")
-        if typ != "application/json" or not dlugosc.isdigit() or not 0 < int(dlugosc) <= MAKS_TRESC_B:
-            raise BladAkcji("zle-zadanie", "Polecenie musi być JSON o rozmiarze do 16 KiB.")
+        try:
+            if self.headers.get("Origin") is not None or self.zrodlo() not in adresy_sasiadow(self.usluga.ustawienia):
+                raise BladAkcji("zrodlo-niedozwolone", "To polecenie można wysłać tylko z drugiego serwera.")
+            if typ != "application/json" or not _liczba_ascii(dlugosc) or not 0 < int(dlugosc) <= MAKS_TRESC_B:
+                raise BladAkcji("zle-zadanie", "Polecenie musi być JSON o rozmiarze do 16 KiB.")
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", zdarzenie="polecenie-podpisane", zrodlo=self.zrodlo(), wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            raise
         tresc = self.rfile.read(int(dlugosc)).decode("utf-8", errors="replace")
         self._json(self.usluga.akcje.wykonaj_podpisane(tresc, self.headers.get("X-Diagnostyka-Podpis", ""), self.zrodlo()), cors=False)
 
