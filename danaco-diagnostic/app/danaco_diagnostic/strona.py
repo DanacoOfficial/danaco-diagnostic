@@ -17,6 +17,10 @@ WZORZEC_PROGRAMU = re.compile(r'<script id="program">(.*?)</script>', re.DOTALL)
 WZORZEC_STYLU = re.compile(r"<style>(.*?)</style>", re.DOTALL)
 WZORZEC_POLITYKI = re.compile(r'(<meta http-equiv="Content-Security-Policy" id="polityka-tresci" content=")([^"]*)(">)')
 WZORZEC_ADRESU = re.compile(r"^https?://([A-Za-z0-9.\-]+|\[[0-9A-Fa-f:]+\])(:[0-9]{1,5})?$")
+WZORZEC_ZASOBU = re.compile(r"zasob:([a-z0-9-]+\.(woff2|png))")
+KATALOG_ZASOBOW = "zasoby"
+TYPY_ZASOBOW = {"woff2": "font/woff2", "png": "image/png"}
+_pamiec_zasobow: dict[tuple[str, int, int], str] = {}
 
 ZAMIANY_ZNAKOW = {
     "<": "\\u003c",
@@ -50,6 +54,24 @@ def _skrot_sha256(tekst):
     return "'sha256-" + base64.b64encode(hashlib.sha256(tekst.encode("utf-8")).digest()).decode("ascii") + "'"
 
 
+def _adres_zasobu(katalog: Path, nazwa: str, rozszerzenie: str) -> str:
+    """Treść pliku zasobu jako adres data:; odczytana raz na proces (klucz: ścieżka, rozmiar i czas zmiany pliku)."""
+    sciezka = katalog / nazwa
+    try:
+        opis = sciezka.stat()
+    except FileNotFoundError:
+        raise ValueError(f"Szablon strony jest uszkodzony: brak zasobu {nazwa}.") from None
+    klucz = (str(sciezka), opis.st_size, opis.st_mtime_ns)
+    if klucz not in _pamiec_zasobow:
+        _pamiec_zasobow[klucz] = f"data:{TYPY_ZASOBOW[rozszerzenie]};base64," + base64.b64encode(sciezka.read_bytes()).decode("ascii")
+    return _pamiec_zasobow[klucz]
+
+
+def wstaw_zasoby(tekst: str, katalog: Path) -> str:
+    """Zamienia każde odwołanie zasob:<plik> szablonu na adres data: z treścią pliku z katalogu zasobów."""
+    return WZORZEC_ZASOBU.sub(lambda m: _adres_zasobu(katalog, m.group(1), m.group(2)), tekst)
+
+
 def zbuduj_polityke(adresy, skrot_skryptu, skrot_stylu):
     """Składa politykę treści strony: skrypt i styl tylko ze skrótem, połączenia tylko z adresami usługi."""
     zrodla = ["'self'"] + [adres for adres in adresy if isinstance(adres, str) and WZORZEC_ADRESU.match(adres)]
@@ -58,6 +80,7 @@ def zbuduj_polityke(adresy, skrot_skryptu, skrot_stylu):
         f"script-src {skrot_skryptu}",
         f"style-src {skrot_stylu}",
         "img-src data:",
+        "font-src data:",
         "connect-src " + " ".join(dict.fromkeys(zrodla)),
         "base-uri 'none'",
         "form-action 'none'",
@@ -72,8 +95,11 @@ def _jedno_dopasowanie(wzorzec, tekst, opis):
 
 
 def wygeneruj(stan, sciezka_szablonu):
-    """Zwraca treść index.html: szablon z osadzonym stanem zbiorczym i polityką treści."""
-    tekst = Path(sciezka_szablonu).read_text(encoding="utf-8")
+    """Zwraca treść index.html: szablon z zasobami jako data:, osadzonym stanem zbiorczym i polityką treści.
+
+    Zasoby są wstawiane przed liczeniem skrótu stylu, bo kroje leżą w arkuszu stylów."""
+    sciezka = Path(sciezka_szablonu)
+    tekst = wstaw_zasoby(sciezka.read_text(encoding="utf-8"), sciezka.parent / KATALOG_ZASOBOW)
     miejsce = _jedno_dopasowanie(MIEJSCE_NA_STAN, tekst, "element ze stanem początkowym")
     program = _jedno_dopasowanie(WZORZEC_PROGRAMU, tekst, "skrypt programu")
     styl = _jedno_dopasowanie(WZORZEC_STYLU, tekst, "arkusz stylów")

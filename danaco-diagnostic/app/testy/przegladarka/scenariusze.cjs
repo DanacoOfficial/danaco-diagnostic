@@ -10,6 +10,18 @@ const [, , katalog, port] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
 const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR_TIMED/;
 const KOD_BRAK_PRZEGLADARKI = 3;
+const SERWER = "danaco-nexus";
+const TRASY = [
+  "#/", "#/serwer/danaco-nexus", "#/serwer/danaco-server",
+  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
+  "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap",
+  "#/serwer/danaco-nexus/pamiec/grupy/" + encodeURIComponent("sesja:session-12.scope (admin)"),
+  "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/procesy/544015-545015",
+  "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1",
+  "#/serwer/danaco-nexus/maszyny/linux-1", "#/serwer/danaco-nexus/sesje/7101-8101",
+  "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("usluga:danaco-zapis-kontrola.service:ostrzezenie"),
+  "#/pomoc", "#/pomoc/slowniczek", "#/nie/ma/takiej", "#/serwer/nieznany",
+];
 let nieudane = 0;
 
 function wynik(nazwa, ok, szczegoly) {
@@ -18,10 +30,14 @@ function wynik(nazwa, ok, szczegoly) {
 }
 const stub = (sciezka, tresc) => fetch(STUB + sciezka, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tresc) });
 const licznik = () => fetch(STUB + "/_licznik").then((r) => r.json());
-const plik = (nazwa) => "file://" + path.join(katalog, nazwa);
+const plik = (nazwa, trasa) => "file://" + path.join(katalog, nazwa) + (trasa || "");
+const stanBazowy = () => JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
 
 async function otworz(przegladarka, opcje = {}) {
-  const kontekst = await przegladarka.newContext({ viewport: { width: opcje.szerokosc || 1366, height: opcje.wysokosc || 900 }, locale: "pl-PL", timezoneId: "Europe/Warsaw", colorScheme: opcje.schemat || "light" });
+  const kontekst = await przegladarka.newContext({
+    viewport: { width: opcje.szerokosc || 1366, height: opcje.wysokosc || 900 }, locale: "pl-PL", timezoneId: "Europe/Warsaw",
+    colorScheme: opcje.schemat || "light", reducedMotion: opcje.ruch || "no-preference",
+  });
   const strona = await kontekst.newPage();
   const bledy = [];
   strona.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !IGNOROWANE_BLEDY.test(m.text())) bledy.push(m.text()); });
@@ -29,90 +45,292 @@ async function otworz(przegladarka, opcje = {}) {
   return { kontekst, strona, bledy };
 }
 const naZywo = (strona) => strona.waitForFunction(() => /Na żywo/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+const tytul = (strona) => strona.locator("#tytul-widoku").innerText();
+const czekajNaTytul = (strona, wzor) => strona.waitForFunction((w) => new RegExp(w).test((document.querySelector("#tytul-widoku") || {}).textContent || ""), wzor.source, { timeout: 8000 });
+async function przejdz(strona, trasa) {
+  await strona.evaluate((t) => { location.hash = t; }, trasa);
+  await strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
+}
+
+/* ---------- Stan z pliku (file://) bez usługi ---------- */
 
 async function scenariuszOffline(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await strona.goto(plik("offline.html"));
+  await strona.goto(plik("offline.html", "#/serwer/danaco-nexus/uslugi"));
   await strona.waitForFunction(() => /Bez połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   const baner = (await strona.locator("#baner").innerText()).replace(/\s+/g, " ");
   wynik("offline: baner z godziną stanu i informacją o wyłączonych naprawach", /Brak połączenia z usługą diagnostyki/.test(baner) && /stan zapisany o \d\d:\d\d/.test(baner) && /Naprawy są wyłączone/.test(baner), baner);
-  const aktywne = await strona.locator('button.przycisk-maly:not([aria-disabled="true"]):text-matches("Zakończ|Uruchom ponownie|Zatrzymaj")').count();
+  const aktywne = await strona.locator('button.przycisk:not([aria-disabled="true"]):text-matches("Zakończ|Uruchom ponownie|Zatrzymaj")').count();
   wynik("offline: żaden przycisk naprawy nie jest aktywny", aktywne === 0 && (await strona.locator('button[aria-disabled="true"]').count()) > 3, "aktywnych: " + aktywne);
-  wynik("offline: powód wyłączenia widoczny w sekcji", /Brak połączenia z usługą diagnostyki/.test(await strona.locator(".uwaga-naprawy").first().innerText()));
-  await strona.locator('#s-naprawy button[aria-disabled="true"]').first().click({ force: true });
+  wynik("offline: powód wyłączenia widoczny na stronie obszaru", /Brak połączenia z usługą diagnostyki/.test(await strona.locator(".uwaga-naprawy").first().innerText()));
+  await strona.locator('button[aria-disabled="true"]').first().click({ force: true });
   wynik("offline: kliknięcie wyłączonego przycisku tłumaczy powód", /Brak połączenia/.test(await strona.locator("#powiadomienia").innerText()));
+  await przejdz(strona, "#/serwer/danaco-nexus/naprawy");
+  wynik("offline: historia napraw wymaga połączenia", /Historia napraw jest dostępna, gdy strona ma połączenie/.test(await strona.locator("#widok").innerText()));
   wynik("offline: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
-async function scenariuszNaZywo(przegladarka) {
+/* ---------- Każda trasa z pliku i na żywo ---------- */
+
+async function scenariuszTras(przegladarka) {
+  for (const [nazwa, plikStrony] of [["z pliku", "offline.html"], ["na żywo", "zywa.html"]]) {
+    const { kontekst, strona, bledy } = await otworz(przegladarka);
+    const naruszeniaCsp = [];
+    strona.on("console", (m) => { if (/Content Security Policy/i.test(m.text())) naruszeniaCsp.push(m.text().slice(0, 120)); });
+    await strona.goto(plik(plikStrony, "#/"));
+    if (plikStrony === "zywa.html") await naZywo(strona);
+    const puste = [];
+    const zAwaria = [];
+    for (const trasa of TRASY) {
+      await przejdz(strona, trasa);
+      const tekst = await strona.locator("body").innerText();
+      if (!(await tytul(strona)).trim()) puste.push(trasa);
+      if (/awari/i.test(tekst)) zAwaria.push(trasa);
+      if (/undefined|NaN|\[object/.test(tekst)) puste.push(trasa + " (surowe wartości)");
+    }
+    wynik(`trasy ${nazwa}: każda z ${TRASY.length} tras ma tytuł i nie pokazuje surowych wartości`, puste.length === 0, puste.join(", "));
+    wynik(`trasy ${nazwa}: w interfejsie nie ma słowa „awaria”`, zAwaria.length === 0, zAwaria.join(", "));
+    await przejdz(strona, "#/nie/ma/takiej");
+    wynik(`trasy ${nazwa}: nieznana trasa pokazuje „Nie ma takiej strony”`, /Nie ma takiej strony/.test(await tytul(strona)));
+    await przejdz(strona, "#/serwer/nieznany/uslugi");
+    wynik(`trasy ${nazwa}: nieznany serwer jest nazwany w komunikacie`, /Serwera nieznany nie ma w danych/.test(await strona.locator("#widok").innerText()));
+    wynik(`trasy ${nazwa}: brak naruszeń polityki treści`, naruszeniaCsp.length === 0, naruszeniaCsp.join(" | "));
+    wynik(`trasy ${nazwa}: brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+    await kontekst.close();
+  }
+}
+
+/* ---------- Przejścia między podstronami i „wstecz” ---------- */
+
+async function scenariuszPrzejsc(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await strona.goto(plik("zywa.html"));
+  await strona.goto(plik("zywa.html", "#/"));
   await naZywo(strona);
-  wynik("na żywo: 13 sekcji i dwa kafelki serwerów", (await strona.locator("details.sekcja").count()) === 13 && (await strona.locator(".karta").count()) === 2);
+  await strona.locator(`a.kafelek-serwera[href="#/serwer/${SERWER}"]`).click();
+  await czekajNaTytul(strona, /^danaco-nexus$/);
+  wynik("przejścia: kafelek serwera otwiera stronę serwera", (await strona.evaluate(() => location.hash)) === "#/serwer/danaco-nexus");
+  wynik("przejścia: fokus trafia na tytuł nowej strony", await strona.evaluate(() => document.activeElement && document.activeElement.id === "tytul-widoku"));
+  const okruszki = await strona.locator(".okruszki li").allInnerTexts();
+  wynik("przejścia: okruszki prowadzą od pulpitu", okruszki.length === 2 && /pulpit/i.test(okruszki[0]) && /danaco-nexus/i.test(okruszki[1]), okruszki.join(" / "));
+  await strona.locator(".kafelki-obszarow a", { hasText: "Usługi" }).click();
+  await czekajNaTytul(strona, /^Usługi$/);
+  await strona.locator('button[aria-pressed]', { hasText: "Działające" }).click();
+  await strona.locator('[data-wiecej="tabela-uslugi"]').click();
+  const wierszePrzed = await strona.locator("#tabela-uslugi tbody tr").count();
+  const link = strona.locator("#tabela-uslugi a.nazwa-wiersza").nth(12);
+  await link.evaluate((a) => a.scrollIntoView({ block: "center" }));
+  await strona.waitForTimeout(400);
+  const przewinieciePrzed = await strona.evaluate(() => Math.round(window.scrollY));
+  const nazwaUslugi = (await link.innerText()).trim();
+  await link.click();
+  await czekajNaTytul(strona, new RegExp("^" + nazwaUslugi.replace(/\./g, "\\.") + "$"));
+  wynik("przejścia: nazwa w tabeli otwiera szczegóły usługi", /USŁUGA · DANACO-NEXUS/i.test(await strona.locator(".k-kicker").first().innerText()));
+  await strona.goBack();
+  await czekajNaTytul(strona, /^Usługi$/);
+  await strona.waitForTimeout(200);
+  const po = await strona.evaluate(() => ({
+    przewiniecie: Math.round(window.scrollY), wiersze: document.querySelectorAll("#tabela-uslugi tbody tr").length,
+    filtr: (document.querySelector('.filtry button[aria-pressed="true"]') || {}).textContent || "",
+  }));
+  wynik("wstecz: wraca przewinięcie, filtr i liczba pokazanych wierszy", Math.abs(po.przewiniecie - przewinieciePrzed) <= 2 && po.wiersze === wierszePrzed && /Działające/.test(po.filtr), JSON.stringify({ przewinieciePrzed, wierszePrzed, ...po }));
+  await strona.goBack();
+  await czekajNaTytul(strona, /^danaco-nexus$/);
+  await strona.goBack();
+  await czekajNaTytul(strona, /^Stan serwerów$/);
+  wynik("wstecz: trzy kroki wstecz wracają na pulpit", (await strona.evaluate(() => location.hash)) === "#/");
+  await strona.goForward();
+  await czekajNaTytul(strona, /^danaco-nexus$/);
+  wynik("naprzód: przycisk naprzód przeglądarki działa", (await strona.evaluate(() => location.hash)) === "#/serwer/danaco-nexus");
+  wynik("przejścia: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  const wejscie = await otworz(przegladarka);
+  await wejscie.strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/procesy/7002-8002"));
+  await naZywo(wejscie.strona);
+  await wejscie.strona.locator("a.wroc").click();
+  await czekajNaTytul(wejscie.strona, /^Procesy$/);
+  wynik("wróć: link „Wróć” otwiera listę, gdy strona szczegółów była wejściem", (await wejscie.strona.evaluate(() => location.hash)) === "#/serwer/danaco-nexus/procesy");
+  await wejscie.strona.locator("#tabela-procesy a.nazwa-wiersza", { hasText: /^node$/ }).first().click();
+  await czekajNaTytul(wejscie.strona, /^node$/);
+  await wejscie.strona.locator("a.wroc").click();
+  await czekajNaTytul(wejscie.strona, /^Procesy$/);
+  wynik("wróć: po przejściu z listy „Wróć” cofa historię", (await wejscie.strona.evaluate(() => history.length)) >= 3 && (await wejscie.strona.evaluate(() => location.hash)) === "#/serwer/danaco-nexus/procesy");
+  await wejscie.kontekst.close();
+  const ruch = await otworz(przegladarka, { ruch: "reduce" });
+  await ruch.strona.goto(plik("zywa.html", "#/"));
+  await ruch.strona.locator(`a.kafelek-serwera[href="#/serwer/${SERWER}"]`).click();
+  await czekajNaTytul(ruch.strona, /^danaco-nexus$/);
+  const animacja = await ruch.strona.evaluate(() => getComputedStyle(document.querySelector("#widok")).animationName);
+  wynik("przejścia: przy ograniczonym ruchu widok nie jest animowany", animacja === "none", animacja);
+  await ruch.kontekst.close();
+}
+
+/* ---------- Stopniowe „Pokaż więcej” ---------- */
+
+async function scenariuszPokazWiecej(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/pamiec/procesy"));
+  await naZywo(strona);
+  const wiersze = () => strona.locator("#tabela-najwieksze tbody tr").count();
+  const stan = () => strona.locator(".stan-listy").innerText();
+  wynik("pokaż więcej: na start 10 z 45", (await wiersze()) === 10 && /Widoczne 10 z 45 pozycji/.test(await stan()), await stan());
+  await strona.locator('[data-wiecej="tabela-najwieksze"]').click();
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-najwieksze tbody tr").length === 30, null, { timeout: 5000 });
+  const fokus = await strona.evaluate(() => (document.activeElement.closest("tr") || {}).getAttribute ? document.activeElement.closest("tr").getAttribute("data-pozycja") : null);
+  wynik("pokaż więcej: krok 20 i fokus na pierwszym nowym wierszu", /Widoczne 30 z 45 pozycji/.test(await stan()) && fokus === "10", "fokus w wierszu " + fokus);
+  await strona.getByRole("button", { name: /Pokaż wszystkie \(45\)|Pokaż kolejne 15/ }).first().click();
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-najwieksze tbody tr").length === 45, null, { timeout: 5000 });
+  wynik("pokaż więcej: wszystkie 45 pozycji", /Widoczne wszystkie 45 pozycji/.test(await stan()), await stan());
+  await strona.getByRole("button", { name: "Zwiń listę" }).click();
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-najwieksze tbody tr").length === 10, null, { timeout: 5000 });
+  wynik("pokaż więcej: „Zwiń listę” wraca do 10", /Widoczne 10 z 45 pozycji/.test(await stan()));
+  await strona.locator('[data-wiecej="tabela-najwieksze"]').click();
+  await strona.waitForTimeout(5600);
+  wynik("pokaż więcej: odświeżenie co 5 s nie zwija listy", (await wiersze()) === 30);
+  wynik("pokaż więcej: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+/* ---------- Szerokości, motywy, brak przycinania ---------- */
+
+async function scenariuszUkladu(przegladarka) {
+  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/procesy/7002-8002"];
+  for (const szerokosc of [400, 820, 1366, 1920]) {
+    for (const schemat of ["light", "dark"]) {
+      const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc, schemat });
+      await strona.goto(plik("zywa.html", "#/"));
+      await naZywo(strona);
+      const problemy = [];
+      for (const trasa of trasy) {
+        await przejdz(strona, trasa);
+        const p = await strona.evaluate(() => {
+          const wynik0 = [];
+          if (document.documentElement.scrollWidth > window.innerWidth) wynik0.push("strona " + document.documentElement.scrollWidth + " > " + window.innerWidth);
+          for (const op of document.querySelectorAll(".tabela-opakowanie")) {
+            if (op.scrollWidth > op.clientWidth + 1) wynik0.push("tabela " + op.querySelector("table").id + " " + op.scrollWidth + " > " + op.clientWidth);
+            const prawa = op.getBoundingClientRect().right;
+            for (const el of op.querySelectorAll(".kol-akcja button, .kol-akcja .blokada")) {
+              if (el.getClientRects().length && el.getBoundingClientRect().right > prawa + 1) wynik0.push("akcja poza tabelą " + op.querySelector("table").id);
+            }
+            for (const td of op.querySelectorAll("td")) {
+              if (td.getClientRects().length && td.scrollWidth > td.clientWidth + 1) { wynik0.push("przycięta komórka " + td.getAttribute("data-klucz")); break; }
+            }
+          }
+          return wynik0;
+        });
+        for (const x of p) problemy.push(trasa + ": " + x);
+      }
+      wynik(`układ ${szerokosc} px, ${schemat === "dark" ? "ciemny" : "jasny"}: brak poziomego przewijania, przyciętych komórek i ukrytej kolumny działań`, problemy.length === 0, problemy.slice(0, 4).join(" | "));
+      if (szerokosc === 400) {
+        await przejdz(strona, "#/serwer/danaco-nexus/uslugi");
+        const karta = await strona.evaluate(() => getComputedStyle(document.querySelector("#tabela-uslugi tbody tr")).display);
+        wynik(`układ 400 px, ${schemat}: wiersze tabeli są kartami`, karta === "grid", karta);
+      }
+      wynik(`układ ${szerokosc} px, ${schemat}: brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy));
+      await kontekst.close();
+    }
+  }
+}
+
+/* ---------- Kroje osadzone jako data: ---------- */
+
+async function scenariuszKrojow(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("offline.html", "#/pomoc/slowniczek"));
+  await strona.evaluate(() => document.fonts.ready);
+  await strona.waitForTimeout(300);
+  const stan = await strona.evaluate(async () => {
+    const proba = document.createElement("p");
+    proba.textContent = "Zażółć gęślą jaźń ZAŻÓŁĆ GĘŚLĄ JAŹŃ 0123456789";
+    document.body.appendChild(proba);
+    const wynik0 = {};
+    for (const [nazwa, font] of [["Manrope", "600 16px Manrope"], ["Plus Jakarta Sans", '300 40px "Plus Jakarta Sans"'], ["DM Sans", '600 12px "DM Sans"']]) {
+      await document.fonts.load(font, proba.textContent);
+      const twarze = [...document.fonts].filter((f) => f.family.replace(/"/g, "") === nazwa);
+      wynik0[nazwa] = { check: document.fonts.check(font, proba.textContent), zaladowane: twarze.filter((f) => f.status === "loaded").length, wszystkie: twarze.length };
+    }
+    proba.remove();
+    return wynik0;
+  });
+  const ok = Object.values(stan).every((x) => x.check && x.zaladowane === 2 && x.wszystkie === 2);
+  wynik("kroje: Manrope, Plus Jakarta Sans i DM Sans wczytane z obu podzbiorów (łaciński i polskie znaki)", ok, JSON.stringify(stan));
+  wynik("kroje: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+/* ---------- Dymki i klawiatura ---------- */
+
+async function scenariuszDymkowIKlawiatury(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/uslugi"));
+  await naZywo(strona);
   await strona.locator("#tabela-uslugi th").first().hover();
   await strona.waitForFunction(() => document.querySelector("#dymek") && !document.querySelector("#dymek").hidden, null, { timeout: 3000 });
-  wynik("na żywo: dymek po najechaniu na nagłówek kolumny", /usługi/i.test(await strona.locator("#dymek").innerText()));
+  wynik("dymki: dymek po najechaniu na nagłówek kolumny", /usługi/i.test(await strona.locator("#dymek").innerText()));
   await strona.keyboard.press("Escape");
-  wynik("na żywo: Esc chowa dymek", await strona.locator("#dymek").isHidden());
-  wynik("na żywo: siatka ma jeden punkt wejścia", (await strona.locator('#tabela-uslugi [tabindex="0"]').count()) === 1);
+  wynik("dymki: Esc chowa dymek", await strona.locator("#dymek").isHidden());
+  wynik("siatka: jeden punkt wejścia", (await strona.locator('#tabela-uslugi [tabindex="0"]').count()) === 1);
   await strona.keyboard.press("Shift");
   await strona.locator('#tabela-uslugi [tabindex="0"]').focus();
   await strona.keyboard.press("ArrowDown");
   await strona.keyboard.press("ArrowRight");
-  wynik("na żywo: strzałki przesuwają fokus w siatce i pokazują dymek", (await strona.evaluate(() => document.activeElement.closest("td,th").getAttribute("data-klucz"))).endsWith("|stan") && (await strona.locator("#dymek").isVisible()));
-  await strona.locator(".karta-przycisk", { hasText: "danaco-server" }).click();
-  wynik("na żywo: kliknięcie drugiego kafelka przełącza szczegóły", /Szczegóły serwera danaco-server/.test(await strona.locator("#tytul-panelu").innerText()));
-  await strona.locator(".karta-przycisk", { hasText: "danaco-nexus" }).click();
-  const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#panel button, #gora button")].filter((b) => !b.closest("[data-opis]")).map((b) => b.textContent.trim()));
-  wynik("na żywo: każdy przycisk ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
-  wynik("na żywo: każda kolumna ma opis", (await strona.evaluate(() => [...document.querySelectorAll("th")].filter((t) => !t.hasAttribute("data-opis") && !t.hasAttribute("data-opis-ref")).length)) === 0);
-  const refy = await strona.evaluate(() => [...new Map([...document.querySelectorAll("#panel [data-opis-ref]")].map((e) => [e.getAttribute("data-opis-ref"), e.getAttribute("data-klucz")])).entries()]);
-  const bezDymka = [];
-  for (const [ref, klucz] of refy) {
-    const el = strona.locator(`[data-klucz="${klucz}"][data-opis-ref="${ref}"]`).first();
-    await el.scrollIntoViewIfNeeded();
-    await strona.keyboard.press("Shift");
-    await el.focus();
-    if (!(await strona.locator("#dymek").isVisible()) || !(await strona.locator("#dymek").innerText()).trim()) bezDymka.push(ref);
+  wynik("siatka: strzałki przesuwają fokus i pokazują dymek", (await strona.evaluate(() => document.activeElement.closest("td,th").getAttribute("data-klucz"))).endsWith("|stan") && (await strona.locator("#dymek").isVisible()));
+  const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#widok button, #gora button")].filter((b) => !b.closest("[data-opis]") && !b.closest("[data-opis-ref]")).map((b) => b.textContent.trim() || b.getAttribute("aria-label")));
+  wynik("dymki: każdy przycisk ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
+  wynik("dymki: każda kolumna ma opis", (await strona.evaluate(() => [...document.querySelectorAll("th")].filter((t) => !t.hasAttribute("data-opis") && !t.hasAttribute("data-opis-ref")).length)) === 0);
+  for (const trasa of ["#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kontenery", "#/serwer/danaco-nexus/naprawy"]) {
+    await przejdz(strona, trasa);
+    const refy = await strona.evaluate(() => [...document.querySelectorAll("#widok [data-opis-ref]")].filter((e) => e.getClientRects().length).map((e) => e.getAttribute("data-opis-ref")));
+    const brakujace = [];
+    for (const ref of new Set(refy)) {
+      const el = strona.locator(`#widok [data-opis-ref="${ref}"]:visible`).first();
+      await el.scrollIntoViewIfNeeded();
+      await strona.keyboard.press("Shift");
+      await el.focus();
+      if (!(await strona.locator("#dymek").isVisible()) || !(await strona.locator("#dymek").innerText()).trim()) brakujace.push(ref);
+    }
+    wynik(`dymki ${trasa}: wszystkie odwołania do rejestru opisów dają dymek`, brakujace.length === 0, brakujace.join(", "));
   }
-  wynik("na żywo: wszystkie odwołania do rejestru opisów dają dymek", bezDymka.length === 0, `sprawdzono ${refy.length}; bez dymka: ${bezDymka.join(", ")}`);
+  await przejdz(strona, "#/serwer/danaco-nexus/pamiec/procesy");
   const blokada = strona.locator("#tabela-najwieksze td .blokada").first();
-  const komorkaBlokady = blokada.locator("xpath=ancestor::td[1]");
-  await komorkaBlokady.scrollIntoViewIfNeeded();
+  const komorka = blokada.locator("xpath=ancestor::td[1]");
+  await komorka.scrollIntoViewIfNeeded();
   await strona.keyboard.press("Shift");
-  await komorkaBlokady.focus();
-  const powodBlokady = (await blokada.getAttribute("data-opis")).replace(/^Niedostępne: /, "");
-  wynik("na żywo: powód ochrony procesu krytycznego widoczny w dymku po fokusie z klawiatury", (await strona.locator("#dymek").isVisible()) && (await strona.locator("#dymek").innerText()).includes(powodBlokady), powodBlokady);
-  const nieosiagalne = await strona.evaluate(() => [...document.querySelectorAll("#panel table[data-siatka] td [data-opis]")]
-    .filter((el) => !el.closest("button, a[href], input") && !(el.closest("td").getAttribute("data-opis") || "").includes(el.getAttribute("data-opis")))
-    .map((el) => el.getAttribute("data-opis").slice(0, 60)));
-  wynik("na żywo: opisy wskaźników w komórkach tabel są w opisie komórki (dostępne z klawiatury)", nieosiagalne.length === 0, nieosiagalne.slice(0, 3).join(" | "));
-  const wiszacy = strona.locator("#tabela-wiszace tbody tr").first();
-  wynik("na żywo: proces wiszący ma zamiast przycisku etykietę „Czeka na dysk” z powodem", (await wiszacy.locator("button").count()) === 0 && /Czeka na dysk/.test(await wiszacy.locator(".blokada").innerText()));
+  await komorka.focus();
+  const powod = (await blokada.getAttribute("data-opis")).replace(/^Niedostępne: /, "");
+  wynik("klawiatura: powód ochrony procesu w dymku po fokusie komórki", (await strona.locator("#dymek").isVisible()) && (await strona.locator("#dymek").innerText()).includes(powod), powod);
+  await przejdz(strona, "#/serwer/danaco-nexus/procesy");
+  const wiszacy = strona.locator("#tabela-procesy tbody tr", { hasText: "tar" }).first();
+  wynik("procesy: proces czekający na dysk ma etykietę zamiast przycisku", (await wiszacy.locator("button").count()) === 0 && /Czeka na dysk/.test(await wiszacy.locator(".blokada").innerText()));
+  await strona.keyboard.press("Shift+?");
+  await czekajNaTytul(strona, /Jak czytać/);
+  wynik("klawiatura: znak zapytania otwiera pomoc", (await strona.evaluate(() => location.hash)) === "#/pomoc");
+  await strona.setViewportSize({ width: 820, height: 900 });
+  await strona.locator("#przycisk-menu").click();
+  wynik("menu: przycisk menu otwiera listę stron", await strona.locator("#menu").isVisible() && (await strona.locator("#przycisk-menu").getAttribute("aria-expanded")) === "true");
   await strona.keyboard.press("Escape");
-  wynik("na żywo: serwer bez stref maszyn i bez alarmów ma werdykt „Wszystko w porządku”", /Wszystko w porządku/.test(await strona.locator(".karta").nth(1).innerText()));
-  await strona.locator("#przycisk-pomoc").click();
-  await strona.locator("#okno-pomocy h2").waitFor({ timeout: 5000 });
-  const bezOpisuWPomocy = await strona.evaluate(() => [...document.querySelectorAll("#okno-pomocy button")].filter((b) => !b.closest("[data-opis]")).map((b) => b.textContent.trim() || b.getAttribute("aria-label")));
-  wynik("na żywo: każdy przycisk okna pomocy ma opis", bezOpisuWPomocy.length === 0, bezOpisuWPomocy.join(" | "));
-  await strona.keyboard.press("Escape");
-  wynik("na żywo: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  wynik("menu: Esc zamyka menu i oddaje fokus", (await strona.locator("#menu").isHidden()) && (await strona.evaluate(() => document.activeElement.id)) === "przycisk-menu");
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/pamiec"));
+  await naZywo(strona);
+  await strona.setViewportSize({ width: 400, height: 900 });
+  const lista = strona.locator("#lista-obszarow");
+  const ukryta = await lista.isHidden();
+  await strona.locator(".obszary-rozwin").click();
+  wynik("panel obszarów: na telefonie lista obszarów rozwija się przyciskiem", ukryta && (await lista.isVisible()));
+  wynik("dymki i klawiatura: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
+/* ---------- Okno naprawy ---------- */
+
 async function scenariuszOkienNaprawy(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await strona.goto(plik("zywa.html"));
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/uslugi/danaco-nexus-api.service"));
   await naZywo(strona);
   const okno = strona.locator("#okno-akcji");
-  const tytul = async () => (await okno.locator("h2").innerText()).trim();
+  const tytulOkna = async () => (await okno.locator("h2").innerText()).trim();
   const tekst = async () => (await okno.innerText()).replace(/\s+/g, " ");
-  const otworzOkno = async () => {
-    const wiersz = strona.locator("#tabela-uslugi tbody tr", { has: strona.locator("button", { hasText: "Uruchom ponownie" }) }).first();
-    await wiersz.scrollIntoViewIfNeeded();
-    await wiersz.getByRole("button", { name: /Uruchom ponownie/ }).click();
-  };
+  const otworzOkno = async () => { await strona.locator(".panel-akcji button", { hasText: "Uruchom ponownie" }).click(); };
   const zamknij = async () => { await strona.keyboard.press("Escape"); await okno.evaluate((d) => !d.open); };
   const bezOpisu = [];
   const sprawdzOpisyPrzyciskow = async (faza) => {
@@ -123,7 +341,7 @@ async function scenariuszOkienNaprawy(przegladarka) {
   await otworzOkno();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   await sprawdzOpisyPrzyciskow("błąd");
-  wynik("okno: odmowa przygotowania pokazuje komunikat usługi", (await tytul()) === "Naprawa się nie udała" && /Komunikat usługi dla kodu cel-zmienil-sie/.test(await tekst()));
+  wynik("okno: odmowa przygotowania pokazuje komunikat usługi", (await tytulOkna()) === "Naprawa się nie udała" && /Komunikat usługi dla kodu cel-zmienil-sie/.test(await tekst()));
   await zamknij();
 
   await stub("/_scenariusz", { przygotuj: "smieci" });
@@ -148,7 +366,7 @@ async function scenariuszOkienNaprawy(przegladarka) {
   await stub("/_scenariusz", { wygasa_s: 120 });
   await okno.locator("#okno-ponow").click();
   await okno.locator("#okno-haslo").waitFor({ timeout: 10000 });
-  wynik("okno: po wygaśnięciu można przygotować naprawę ponownie", /Potwierdź w ciągu/.test(await tekst()));
+  wynik("okno: po wygaśnięciu można otworzyć potwierdzenie ponownie", /Potwierdź w ciągu/.test(await tekst()));
   await okno.locator("#okno-wykonaj").click();
   wynik("okno: puste hasło jest odrzucane w oknie", /Wpisz hasło/.test(await okno.locator("#okno-blad-tekst").innerText()));
   await zamknij();
@@ -171,8 +389,9 @@ async function scenariuszOkienNaprawy(przegladarka) {
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   await sprawdzOpisyPrzyciskow("sukces");
-  wynik("okno: sukces ze szczegółami po polsku", (await tytul()) === "Naprawa wykonana" && /Stan po restarcie działa/.test(await tekst()) && !/\b(active|running)\b/.test(await tekst()), await tekst());
+  wynik("okno: sukces ze szczegółami po polsku", (await tytulOkna()) === "Naprawa wykonana" && /Stan po ponownym uruchomieniu działa/.test(await tekst()) && !/\b(active|running)\b/.test(await tekst()), await tekst());
   await zamknij();
+  wynik("okno: po zamknięciu fokus wraca do przycisku", /Uruchom ponownie/.test(await strona.evaluate(() => document.activeElement.textContent)));
 
   await stub("/_scenariusz", { wykonaj: "zerwij" });
   await otworzOkno();
@@ -192,7 +411,7 @@ async function scenariuszOkienNaprawy(przegladarka) {
   await zamknij();
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok" });
   await otworzOkno();
-  wynik("okno: blokada jest pamiętana bez nowych żądań", (await tytul()) === "Naprawy są zablokowane" && (await licznik()).przygotuj === 0);
+  wynik("okno: blokada jest pamiętana bez nowych żądań", (await tytulOkna()) === "Naprawy są zablokowane" && (await licznik()).przygotuj === 0);
   await zamknij();
   wynik("okno: każdy przycisk okna naprawy ma opis we wszystkich fazach", bezOpisu.length === 0, bezOpisu.join(" | "));
   wynik("okno: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -201,24 +420,26 @@ async function scenariuszOkienNaprawy(przegladarka) {
 
 async function scenariuszOkienKazdejNaprawy(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await strona.goto(plik("zywa.html"));
+  await strona.goto(plik("zywa.html", "#/"));
   await naZywo(strona);
   const okno = strona.locator("#okno-akcji");
   const przyciski = [
-    ["zakończ proces", strona.locator("#tabela-sieroty button", { hasText: "Zakończ" }).first()],
-    ["zakończ rodzica martwego procesu", strona.locator("#tabela-zombie button", { hasText: "Zakończ rodzica" }).first()],
-    ["restart usługi", strona.locator("#tabela-uslugi button", { hasText: "Uruchom ponownie" }).first()],
-    ["zwolnienie pamięci", strona.locator("#s-naprawy button", { hasText: "Zwolnij pamięć podręczną" })],
-    ["zatrzymanie maszyny", strona.locator("#s-maszyny button", { hasText: "Zatrzymaj maszynę" }).first()],
-    ["restart serwera", strona.locator("#s-naprawy button", { hasText: "Uruchom serwer ponownie" })],
+    ["zakończ proces (szczegóły procesu)", "#/serwer/danaco-nexus/procesy/7001-8001", ".panel-akcji button"],
+    ["zakończ program nadrzędny (lista procesów)", "#/serwer/danaco-nexus/procesy", "#tabela-procesy button:text-is('Zakończ nadrzędny')"],
+    ["uruchom ponownie usługę (lista usług)", "#/serwer/danaco-nexus/uslugi", "#tabela-uslugi button:text-is('Uruchom ponownie')"],
+    ["zwolnienie pamięci (naprawy)", "#/serwer/danaco-nexus/naprawy", ".karta-naprawy button:text-is('Zwolnij pamięć podręczną')"],
+    ["zatrzymanie maszyny (szczegóły maszyny)", "#/serwer/danaco-nexus/maszyny/windows-1", ".panel-akcji button"],
+    ["restart serwera (naprawy)", "#/serwer/danaco-nexus/naprawy", ".karta-naprawy button:text-is('Uruchom serwer ponownie')"],
   ];
-  for (const [nazwa, przycisk] of przyciski) {
+  for (const [nazwa, trasa, selektor] of przyciski) {
+    await przejdz(strona, trasa);
+    const przycisk = strona.locator(selektor).first();
     await przycisk.scrollIntoViewIfNeeded();
     await przycisk.click();
     await okno.locator("#okno-haslo").waitFor({ timeout: 10000 });
     const t = (await okno.innerText()).replace(/\s+/g, " ");
     const tlo = await okno.locator(".ocena-akcji .ryzyko").first().evaluate((e) => getComputedStyle(e).backgroundColor);
-    wynik(`okno „${nazwa}”: co się stanie, ryzyko w kolorze i czy można cofnąć`, /Co się stanie/.test(t) && /Ryzyko (niskie|średnie|wysokie)/.test(t) && /Czy można cofnąć/.test(t) && tlo !== "rgba(0, 0, 0, 0)", tlo);
+    wynik(`okno „${nazwa}”: co się stanie, ryzyko w kolorze i czy można cofnąć`, /Co się stanie/i.test(t) && /Ryzyko (niskie|średnie|wysokie)/.test(t) && /Czy można cofnąć/i.test(t) && tlo !== "rgba(0, 0, 0, 0)", tlo);
     await okno.getByRole("button", { name: "Anuluj" }).click();
   }
   wynik("okna każdej naprawy: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -226,36 +447,37 @@ async function scenariuszOkienKazdejNaprawy(przegladarka) {
 }
 
 async function scenariuszRestartuSerwera(przegladarka) {
-  const stanSerwera = JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
-  await stub("/_stan", stanSerwera);
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", wygasa_s: 120 });
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await strona.goto(plik("zywa.html"));
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/naprawy"));
   await naZywo(strona);
   const okno = strona.locator("#okno-akcji");
-  await strona.locator("#s-naprawy button", { hasText: "Uruchom serwer ponownie" }).click();
+  await strona.locator(".karta-naprawy button", { hasText: "Uruchom serwer ponownie" }).click();
   await okno.locator("#okno-haslo").waitFor({ timeout: 10000 });
   wynik("restart serwera: wymagane wpisanie nazwy serwera i ryzyko wysokie", (await okno.locator("#okno-potwierdzenie").count()) === 1 && /Ryzyko wysokie/.test(await okno.innerText()));
   await strona.mouse.move(0, 0);
-  const haslaNieWidac = await strona.evaluate(() => {
+  const zaslonieta = await strona.evaluate(() => {
     const pole = document.querySelector("#okno-haslo");
     pole.scrollIntoView({ block: "center" });
     const r = pole.getBoundingClientRect();
     return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== pole;
   });
-  wynik("restart serwera: pole hasła nie jest zasłonięte dymkiem, gdy fokus jest w polu potwierdzenia", !haslaNieWidac);
+  wynik("restart serwera: pole hasła nie jest zasłonięte dymkiem", !zaslonieta);
   await okno.locator("#okno-haslo").fill("cokolwiek");
   await okno.locator("#okno-potwierdzenie").fill("zla-nazwa");
   await okno.locator("#okno-wykonaj").click();
   wynik("restart serwera: zła nazwa odrzucona w oknie, bez wysłania żądania", /nie zgadza się/.test(await okno.locator("#okno-blad-tekst").innerText()) && (await licznik()).wykonaj === 0);
   await okno.getByRole("button", { name: "Anuluj" }).click();
   wynik("restart serwera: anulowanie zamyka okno i oddaje fokus przyciskowi", !(await okno.evaluate((d) => d.open)) && /Uruchom serwer ponownie/.test(await strona.evaluate(() => document.activeElement.textContent)));
+  wynik("restart serwera: historia napraw z dziennika usługi", /Zwolnienie pamięci podręcznej/.test(await strona.locator("#tabela-naprawy").innerText()) && /Odmowa: złe hasło/.test(await strona.locator("#tabela-naprawy").innerText()));
   wynik("restart serwera: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
+/* ---------- Dane zatrute, niepełne i znikające ---------- */
+
 function zatruj(wartosc, klucz) {
-  const strukturalne = new Set(["serwer", "stan", "rodzaj", "poziom", "obszar", "droga", "zdrowie", "akcje", "zrodlo", "kolejnosc", "adresy_strony", "strefa", "pod_stan", "system_plikow", "od", "t", "zebrano", "wygenerowano", "rozruch", "najstarszy", "nastepne_czyszczenie", "zmierzono", "ostatni_kontakt", "ostatnia_aktywnosc", "ostatnie_uzgodnienie", "start", "ryzyko", "wersja", "adres", "punkt", "urzadzenie"]);
+  const strukturalne = new Set(["serwer", "stan", "rodzaj", "poziom", "obszar", "droga", "zdrowie", "akcje", "zrodlo", "kolejnosc", "adresy_strony", "strefa", "pod_stan", "system_plikow", "od", "t", "zebrano", "wygenerowano", "rozruch", "najstarszy", "nastepne_czyszczenie", "zmierzono", "ostatni_kontakt", "ostatnia_aktywnosc", "ostatnie_uzgodnienie", "start", "ryzyko", "wersja", "adres", "punkt", "urzadzenie", "uruchomiono", "zakonczono", "utworzono"]);
   if (typeof wartosc === "string") return strukturalne.has(klucz) ? wartosc : '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>' + wartosc;
   if (Array.isArray(wartosc)) return wartosc.map((x) => zatruj(x, klucz));
   if (wartosc && typeof wartosc === "object") return Object.fromEntries(Object.entries(wartosc).map(([k, v]) => [k, zatruj(v, k)]));
@@ -263,15 +485,25 @@ function zatruj(wartosc, klucz) {
 }
 
 async function scenariuszDanychNiepelnychIZatrutych(przegladarka) {
-  const bazowy = JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
+  const bazowy = stanBazowy();
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await strona.goto(plik("zywa.html"));
+  await strona.goto(plik("zywa.html", "#/"));
   await naZywo(strona);
   await stub("/_stan", zatruj(bazowy, ""));
   await strona.click("#przycisk-odswiez");
   await strona.waitForFunction(() => document.body.innerText.includes("<img src=x onerror"), null, { timeout: 5000 });
-  const dane = await strona.evaluate(() => ({ xss: window.__xss, obrazy: document.querySelectorAll('img[src="x"]').length, sekcje: document.querySelectorAll("details.sekcja").length }));
-  wynik("dane zatrute: tekst wyświetlony dosłownie, bez wykonania kodu", dane.xss === undefined && dane.obrazy === 0 && dane.sekcje === 13, JSON.stringify(dane));
+  const problemy = [];
+  for (const trasa of TRASY) {
+    await przejdz(strona, trasa);
+    const d = await strona.evaluate(() => ({ xss: window.__xss, obrazy: document.querySelectorAll('img[src="x"], script:not([id])').length }));
+    if (d.xss !== undefined || d.obrazy) problemy.push(trasa + " " + JSON.stringify(d));
+  }
+  await przejdz(strona, "#/serwer/danaco-nexus/uslugi");
+  const zatrutaNazwa = await strona.locator("#tabela-uslugi a.nazwa-wiersza").first().getAttribute("href");
+  await strona.locator("#tabela-uslugi a.nazwa-wiersza").first().click();
+  await strona.waitForTimeout(200);
+  const d2 = await strona.evaluate(() => ({ xss: window.__xss, hash: location.hash }));
+  wynik("dane zatrute: tekst wyświetlony dosłownie na wszystkich trasach, bez wykonania kodu", problemy.length === 0 && d2.xss === undefined && /%3Cimg/.test(zatrutaNazwa), problemy.join(" | ") + " " + zatrutaNazwa);
 
   const bezSekcji = JSON.parse(JSON.stringify(bazowy));
   const nexus = bezSekcji.serwery["danaco-nexus"];
@@ -282,36 +514,46 @@ async function scenariuszDanychNiepelnychIZatrutych(przegladarka) {
   nexus.trend = { krok_s: 60, punkty: [] };
   bezSekcji.serwery["danaco-server"] = { serwer: "danaco-server", osiagalny: false, powod: "Brak połączenia z danaco-server.", ostatni_stan: null };
   await stub("/_stan", bezSekcji);
+  await przejdz(strona, "#/");
   await strona.click("#przycisk-odswiez");
-  await strona.waitForFunction(() => document.querySelectorAll(".komunikat-sekcji").length >= 6, null, { timeout: 5000 });
-  const tekst = await strona.locator("#panel").innerText();
-  wynik("sekcje bez danych: komunikaty po polsku, bez surowych wartości", !/undefined|NaN|\[object|\bnull\b/.test(tekst), (tekst.match(/undefined|NaN|\[object|\bnull\b/g) || []).join(","));
-  const kafelek = (await strona.locator(".karta").first().innerText()).replace(/\s+/g, " ");
-  wynik("sekcje bez danych: kafelek nie twierdzi, że wszystko jest w porządku", !/Wszystko w porządku/.test(kafelek) && /brak danych/.test(kafelek), kafelek.slice(0, 160));
-  wynik("dane niepełne i zatrute: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await strona.waitForFunction(() => /Brak łączności/.test(document.body.innerText), null, { timeout: 5000 });
+  const kafelek = (await strona.locator(".kafelek-serwera").first().innerText()).replace(/\s+/g, " ");
+  wynik("dane niepełne: kafelek nie twierdzi, że wszystko jest w porządku", !/Wszystko w porządku/.test(kafelek) && /brak danych/.test(kafelek), kafelek.slice(0, 160));
+  const surowe = [];
+  for (const trasa of TRASY) {
+    await przejdz(strona, trasa);
+    const tekst = await strona.locator("#widok").innerText();
+    if (/undefined|NaN|\[object|\bnull\b/.test(tekst)) surowe.push(trasa);
+  }
+  wynik("dane niepełne: komunikaty po polsku, bez surowych wartości", surowe.length === 0, surowe.join(", "));
+  await przejdz(strona, "#/serwer/danaco-nexus/pamiec");
+  wynik("dane niepełne: obszar bez danych pokazuje powód", /Nie udało się odczytać: Źródło danych \(pamiec\) nie odpowiada/.test(await strona.locator("#widok").innerText()));
+  wynik("dane niepełne i zatrute: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+
+  await stub("/_stan", bazowy);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/procesy/7001-8001"));
+  await naZywo(strona);
+  await strona.click("#przycisk-odswiez");
+  await czekajNaTytul(strona, /^node$/);
+  const bezProcesu =JSON.parse(JSON.stringify(bazowy));
+  bezProcesu.serwery["danaco-nexus"].procesy.sieroty = [];
+  await stub("/_stan", bezProcesu);
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /Tej pozycji już nie ma na serwerze/.test(document.body.innerText), null, { timeout: 6000 });
+  const t = await strona.locator("#widok").innerText();
+  wynik("znikający element: komunikat, ostatnio widziane dane i brak przycisku naprawy", /Tej pozycji już nie ma/.test(t) && /Polecenie uruchomienia/.test(t) && (await strona.locator(".panel-akcji").count()) === 0, t.replace(/\s+/g, " ").slice(0, 300));
+  wynik("znikający element: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
   await stub("/_stan", bazowy);
   await kontekst.close();
 }
 
-async function scenariuszUkladu(przegladarka) {
-  for (const [nazwa, szerokosc, schemat] of [["telefon, jasny", 400, "light"], ["telefon, ciemny", 400, "dark"], ["tablet", 820, "light"], ["pulpit, ciemny", 1366, "dark"]]) {
-    const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc, wysokosc: 900, schemat });
-    await strona.goto(plik("zywa.html"));
-    await naZywo(strona);
-    const wymiary = await strona.evaluate(() => ({ okno: document.documentElement.clientWidth, tresc: document.documentElement.scrollWidth }));
-    wynik(`układ ${nazwa}: brak poziomego przewijania strony`, wymiary.tresc <= wymiary.okno, JSON.stringify(wymiary));
-    wynik(`układ ${nazwa}: brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy));
-    await kontekst.close();
-  }
-}
-
 async function scenariuszOdpornosci(przegladarka) {
-  const bazowy = JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
+  const bazowy = stanBazowy();
   const { kontekst, strona } = await otworz(przegladarka);
   const defekty = [];
   strona.on("console", (m) => { if (m.type() === "error" && /Nie udało się zbudować sekcji/.test(m.text())) defekty.push(m.text().slice(0, 160)); });
   strona.on("pageerror", (blad) => defekty.push("wyjątek: " + blad.message));
-  await strona.goto(plik("zywa.html"));
+  await strona.goto(plik("zywa.html", "#/"));
   await naZywo(strona);
   let ziarno = 4242;
   const los = () => { ziarno = (ziarno * 1103515245 + 12345) % 2147483648; return ziarno / 2147483648; };
@@ -321,22 +563,24 @@ async function scenariuszOdpornosci(przegladarka) {
   const kandydaci = sciezki.filter((s) => s.length >= 3);
   const wartosci = [null, "tekst", 0, -5, [], {}, true, 1e99, "2026-13-45T99:99:99Z", [null], [{}], { x: 1 }];
   for (let i = 0; i < 120; i += 1) {
-    const kopia = JSON.parse(JSON.stringify(bazowy));
+    const kopiaStanu = JSON.parse(JSON.stringify(bazowy));
     const sciezka = kandydaci[Math.floor(los() * kandydaci.length)];
-    let cel = kopia;
+    let cel = kopiaStanu;
     for (const k of sciezka.slice(0, -1)) cel = cel && cel[k];
     if (!cel || typeof cel !== "object") continue;
     const rodzaj = Math.floor(los() * (wartosci.length + 1));
     if (rodzaj === wartosci.length) delete cel[sciezka[sciezka.length - 1]]; else cel[sciezka[sciezka.length - 1]] = JSON.parse(JSON.stringify(wartosci[rodzaj]));
-    await stub("/_stan", kopia);
+    await stub("/_stan", kopiaStanu);
+    if (i % 4 === 0) await przejdz(strona, TRASY[(i / 4) % TRASY.length]);
     await strona.click("#przycisk-odswiez");
-    await strona.waitForTimeout(100);
-    if (i % 30 === 0) await strona.locator(".karta-przycisk").nth((i / 30) % 2).click();
+    await strona.waitForTimeout(80);
   }
-  wynik("odporność: 120 uszkodzonych stanów nie wywołuje błędów w sekcjach", defekty.length === 0, defekty.slice(0, 3).join(" | "));
+  wynik("odporność: 120 uszkodzonych stanów na wszystkich trasach nie wywołuje błędów", defekty.length === 0, defekty.slice(0, 3).join(" | "));
   await stub("/_stan", bazowy);
   await kontekst.close();
 }
+
+/* ---------- Dostępność (axe-core) ---------- */
 
 function zrodloAxe() {
   const kandydaci = [process.env.AXE_CORE, path.join(process.env.NODE_PATH || "", "axe-core", "axe.min.js"),
@@ -357,25 +601,30 @@ async function scenariuszDostepnosc(przegladarka) {
     await strona.evaluate(axe);
     return await strona.evaluate(async () => {
       const w = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } });
-      return w.violations.map((v) => `${v.id} (${v.nodes.length})`);
+      return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
     });
   };
-  for (const schemat of ["light", "dark"]) {
-    const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat });
-    await strona.goto(plik("zywa.html"));
+  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/pomoc"];
+  for (const [schemat, szerokosc] of [["light", 1366], ["dark", 1366], ["light", 400]]) {
+    const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat, szerokosc });
+    await strona.goto(plik("zywa.html", "#/"));
     await naZywo(strona);
-    const v1 = await naruszenia(strona);
-    wynik(`dostępność: strona w motywie ${schemat === "dark" ? "ciemnym" : "jasnym"} bez naruszeń axe-core`, v1.length === 0, v1.join("; "));
-    if (schemat === "light") {
-      const wiersz = strona.locator("#tabela-uslugi tbody tr", { has: strona.locator("button", { hasText: "Uruchom ponownie" }) }).first();
-      await wiersz.scrollIntoViewIfNeeded();
-      await wiersz.getByRole("button", { name: /Uruchom ponownie/ }).click();
+    const wszystkie = [];
+    for (const trasa of trasy) {
+      await przejdz(strona, trasa);
+      for (const v of await naruszenia(strona)) wszystkie.push(trasa + " " + v);
+    }
+    const opis = `${schemat === "dark" ? "ciemny" : "jasny"}, ${szerokosc} px`;
+    wynik(`dostępność (${opis}): ${trasy.length} stron bez naruszeń axe-core`, wszystkie.length === 0, wszystkie.slice(0, 6).join("; "));
+    if (szerokosc === 1366) {
+      await przejdz(strona, "#/serwer/danaco-nexus/uslugi/danaco-nexus-api.service");
+      await strona.locator(".panel-akcji button").click();
       await strona.locator("#okno-akcji #okno-haslo").waitFor({ timeout: 10000 });
       const v2 = await naruszenia(strona);
-      wynik("dostępność: okno potwierdzenia naprawy bez naruszeń axe-core", v2.length === 0, v2.join("; "));
+      wynik(`dostępność (${opis}): okno potwierdzenia naprawy bez naruszeń axe-core`, v2.length === 0, v2.join("; "));
       await strona.keyboard.press("Escape");
     }
-    wynik(`dostępność: brak błędów skryptu (${schemat})`, bledy.length === 0, JSON.stringify(bledy));
+    wynik(`dostępność (${opis}): brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy));
     await kontekst.close();
   }
 }
@@ -402,12 +651,19 @@ async function czekajNaSerwerProbny() {
     return;
   }
   const serwerProbny = spawn("node", [path.join(__dirname, "stub-api.cjs"), port, path.join(katalog, "stan.json")], { stdio: "inherit" });
+  const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    for (const scenariusz of [scenariuszOffline, scenariuszNaZywo, scenariuszOkienNaprawy, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszUkladu, scenariuszOdpornosci, scenariuszDostepnosc]) {
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
+      if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 });
-      await stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
-      await scenariusz(przegladarka);
+      await stub("/_stan", stanBazowy());
+      try {
+        await scenariusz(przegladarka);
+      } catch (blad) {
+        wynik(nazwa + ": scenariusz przerwany wyjątkiem", false, String(blad.message).split("\n")[0]);
+      }
     }
   } finally {
     await przegladarka.close();

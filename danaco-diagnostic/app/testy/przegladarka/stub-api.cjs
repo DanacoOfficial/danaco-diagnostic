@@ -7,7 +7,7 @@ const fs = require("fs");
 const port = Number(process.argv[2]);
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 let scenariusz = { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 };
-let licznik = { przygotuj: 0, wykonaj: 0, stan: 0 };
+let licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0 };
 let numerTokenu = 0;
 
 const naglowki = (zadanie) => ({
@@ -43,6 +43,18 @@ function przygotowanie(cialo) {
   };
 }
 
+function wpisyDziennika() {
+  const teraz = Date.now();
+  const czas = (min) => new Date(teraz - min * 60000).toISOString().replace(/\.\d+Z$/, "Z");
+  return [
+    { czas: czas(5), akcja: "restart-uslugi", serwer: "danaco-nexus", cel: { jednostka: "danaco-poczta.service" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Usługa działa ponownie." },
+    { czas: czas(6), akcja: "restart-uslugi", serwer: "danaco-nexus", cel: { jednostka: "danaco-poczta.service" }, zrodlo: "10.77.0.10", wynik: "odmowa:zle-haslo", zdarzenie: "haslo", komunikat: "Nieprawidłowe hasło." },
+    { czas: czas(7), akcja: "restart-uslugi", serwer: "danaco-nexus", cel: { jednostka: "danaco-poczta.service" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "przygotuj" },
+    { czas: czas(90), akcja: "zakoncz-proces", serwer: "danaco-server", cel: { pid: 4242, start: "77" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Proces zakończony." },
+    { czas: czas(600), akcja: "zwolnij-pamiec-podreczna", serwer: "danaco-nexus", cel: {}, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Pamięć podręczna zwolniona." },
+  ];
+}
+
 function wykonanie(zadanie, wynik) {
   licznik.wykonaj += 1;
   const s = scenariusz.wykonaj;
@@ -72,7 +84,7 @@ http.createServer((zadanie, wynik) => {
     switch (zadanie.url) {
       case "/_scenariusz":
         scenariusz = Object.assign(scenariusz, cialo);
-        licznik = { przygotuj: 0, wykonaj: 0, stan: 0 };
+        licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0 };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_stan":
         stan = cialo;
@@ -87,6 +99,10 @@ http.createServer((zadanie, wynik) => {
         if (scenariusz.stan === "smieci") return odpowiedz(zadanie, wynik, 200, "<html>to nie jest JSON</html>");
         if (scenariusz.stan === "zerwij") return zadanie.socket.destroy();
         return odpowiedz(zadanie, wynik, 200, stan);
+      case "/api/akcje/dziennik":
+        licznik.dziennik += 1;
+        if (scenariusz.dziennik === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Wewnętrzny błąd." });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, wpisy: wpisyDziennika() });
       case "/api/akcje/przygotuj":
         licznik.przygotuj += 1;
         if (scenariusz.przygotuj === "ok") return odpowiedz(zadanie, wynik, 200, przygotowanie(cialo));
