@@ -24,12 +24,13 @@ pojedynczy proces, zrestartować usługę, zwolnić pamięć podręczną, zatrzy
 
 ## Sprzątanie
 W repozytorium nic nie jest czyszczone automatycznie. W katalogu wyjścia usługa nadpisuje tylko `index.html` i dopisuje
-do `logs/` (pliki starsze niż 400 dni usuwa przy starcie). Reguła `/etc/tmpfiles.d/danaco-diagnostic.conf` wyłącza katalog
-wyjścia z czyszczenia `/danaco/wymiana` (7 dni) — bez niej zniknąłby program. Odinstalowanie:
+do `logs/` (pliki starsze niż 400 dni usuwa przy starcie). Katalog wyjścia `/danaco-diagnostic` to katalog `diagnostic` dysku
+danych podpięty wpisem w `/etc/fstab` (dziś `/danaco/diagnostic`, po przeprowadzce `/srv/danaco-dysk/diagnostic`); nikt go
+nie czyści. Reguła tmpfiles powstaje tylko dla wyjścia w `/danaco/wymiana` (czyszczonym po 7 dniach). Odinstalowanie:
 `app/danaco-diagnostic-zainstaluj --odinstaluj` (pliki systemowe trafiają do kosza, katalog wyjścia zostaje).
 
 ## Obsługa strony
-1. Otwórz `index.html` z dysku K: (plik zawiera ostatni stan, więc czyta się go bez połączenia z usługą) albo wejdź na
+1. Otwórz `K:\danaco-diagnostic\index.html` (dysk K: to cały `/` danaco-nexus; plik zawiera ostatni stan, więc czyta się go bez połączenia z usługą) albo wejdź na
    adres usługi: `http://10.77.0.2:9180` (danaco-nexus) lub `http://10.77.0.1:9180` (danaco-server) w tunelu danaco-vrack.
 2. Gdy usługa jest osiągalna, strona odświeża stan co 5 s i włącza przyciski napraw; gdy nie — pokazuje, od kiedy jest
    stan z pliku, i wyłącza przyciski z podaniem powodu.
@@ -79,7 +80,7 @@ app/danaco-diagnostic-zainstaluj --sprawdz                    # samokontrola
 ```
 Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
 1. kopiuje `app/`, `diagnostic-config/`, `logs/README.md` i `README.md` do katalogu wyjścia (domyślnie
-   `/danaco/wymiana/admin/danaco-diagnostic`, docelowo `/danaco-diagnostic`), ustawia właściciela root i prawa 0755/0644,
+   `/danaco-diagnostic`), ustawia właściciela root i prawa 0755/0644,
    a w `app/WERSJA` zapisuje wdrożoną wersję (skrót commita, z dopiskiem `-zmiany` przy niezatwierdzonych zmianach;
    plik powstaje tylko w katalogu wyjścia, nie ma go w repozytorium);
 2. tworzy `diagnostic-config/ustawienia.json` z wartości startowych serwera (istniejącego nie nadpisuje) i dowiązanie
@@ -95,8 +96,7 @@ Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
 Pełna lista opcji: `app/danaco-diagnostic-zainstaluj --help`. `--korzen <katalog>` to tryb próbny: pliki systemowe trafiają
 pod wskazany katalog, bez systemd i zapory; nie łączy się z `--zdalnie`, bo instalator na drugim serwerze działałby naprawdę.
 
-Zmiana ścieżki wyjścia (np. na `/danaco-diagnostic` po przebudowie katalogów): `app/danaco-diagnostic-zainstaluj
---wyjscie /danaco-diagnostic` (na obu serwerach albo z `--zdalnie danaco-server`). Instalator wdraża program z repozytorium
+Zmiana ścieżki wyjścia: `app/danaco-diagnostic-zainstaluj --wyjscie <katalog>` (na obu serwerach albo z `--zdalnie danaco-server`). Instalator wdraża program z repozytorium
 w nowe miejsce, przenosi tam bieżące `ustawienia.json` (zmienia w nim tylko pole `wyjscie`), przestawia dowiązanie w `/etc`,
 odtwarza nakładkę i jednostkę, a regułę tmpfiles usuwa, gdy nowy katalog leży poza `/danaco/wymiana`. Poprzedni katalog
 wyjścia zostaje nietknięty (z dziennikiem akcji w `logs/`); po sprawdzeniu nowego miejsca usuń go przez `rm` (kosz).

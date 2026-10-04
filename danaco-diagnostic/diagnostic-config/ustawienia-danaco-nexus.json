@@ -1,6 +1,6 @@
 {
   "serwer": "danaco-nexus",
-  "wyjscie": "/danaco/wymiana/admin/danaco-diagnostic",
+  "wyjscie": "/danaco-diagnostic",
   "port": 9180,
   "nasluch": ["127.0.0.1", "10.77.0.2"],
   "serwer_akcji": "danaco-nexus",
