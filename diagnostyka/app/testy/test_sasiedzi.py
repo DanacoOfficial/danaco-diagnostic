@@ -1,7 +1,6 @@
 import json
 import os
 import pwd
-import socket
 import stat
 import subprocess
 import unittest
@@ -16,6 +15,7 @@ from .podstawa import PrzypadekZKatalogiem, ustawienia_probne, zapisz_klucz
 
 STAN_SASIADA = {"serwer": "danaco-server", "osiagalny": True, "zebrano": "2026-10-04T08:00:00Z"}
 KONTO_TESTU = pwd.getpwuid(os.getuid()).pw_name
+LIMIT_SCIEZKI_GNIAZDA_B = modul.MAKS_DLUGOSC_SCIEZKI_GNIAZDA_B
 
 
 def proces(returncode: int = 0, stdout: bytes = b"") -> subprocess.CompletedProcess:
@@ -28,8 +28,9 @@ def sciezka_gniazda(argv: list[str]) -> Path | None:
 
 
 class FalszywePolaczenie:
-    """Udaje `ssh -N` z gniazdem sterującym: tworzy gniazdo (chyba że `tworzy_gniazdo` = False — połączenie wciąż się
-    zestawia) i działa do terminate(); ustawienie `kod` udaje samoistne zerwanie połączenia."""
+    """Udaje `ssh -N` z gniazdem sterującym: zakłada plik gniazda (chyba że `tworzy_gniazdo` = False — połączenie wciąż
+    się zestawia) i działa do terminate(); ustawienie `kod` udaje samoistne zerwanie połączenia. Zamiast prawdziwego
+    gniazda Unix jest zwykły plik, bo ścieżka katalogu tymczasowego testu może przekraczać limit adresu gniazda."""
 
     uruchomione: list["FalszywePolaczenie"] = []
     tworzy_gniazdo = True
@@ -38,9 +39,9 @@ class FalszywePolaczenie:
         self.argv = argv
         self.kod: int | None = None
         self.zakonczone_sygnalem = False
-        self.gniazdo = socket.socket(socket.AF_UNIX)
+        self.gniazdo_zastane = sciezka_gniazda(argv).exists()
         if self.tworzy_gniazdo:
-            self.gniazdo.bind(str(sciezka_gniazda(argv)))
+            sciezka_gniazda(argv).touch()
         FalszywePolaczenie.uruchomione.append(self)
 
     def poll(self) -> int | None:
@@ -49,7 +50,6 @@ class FalszywePolaczenie:
     def terminate(self) -> None:
         self.zakonczone_sygnalem = True
         self.kod = -15
-        self.gniazdo.close()
         sciezka_gniazda(self.argv).unlink(missing_ok=True)
 
     def wait(self, _: float | None = None) -> int | None:
@@ -196,7 +196,11 @@ class TestPoleceniaPrzezGniazdo(unittest.TestCase):
 
 
 class TestPolaczeniaTrwalego(PrzypadekZKatalogiem):
-    """Bez WireGuard sąsiad jest odpytywany przez SSH co 15 s: polecenia idą kanałami jednego trwałego połączenia."""
+    """Bez WireGuard sąsiad jest odpytywany przez SSH co 15 s: polecenia idą kanałami jednego trwałego połączenia.
+
+    Plik udający gniazdo sterujące i podniesiony limit długości ścieżki uniezależniają testy od długości ścieżki
+    katalogu tymczasowego; sam limit sprawdza osobny test.
+    """
 
     def setUp(self) -> None:
         super().setUp()
@@ -208,10 +212,11 @@ class TestPolaczeniaTrwalego(PrzypadekZKatalogiem):
         self.addCleanup(self.sasiedzi.zamknij)
         self.sasiad = self.u.sasiedzi[0]
         FalszywePolaczenie.uruchomione = []
-        self.addCleanup(lambda: [p.terminate() for p in FalszywePolaczenie.uruchomione if p.kod is None])
         for cel, wartosc in (
             ("diagnostyka.sasiedzi.subprocess.Popen", FalszywePolaczenie),
             ("diagnostyka.sasiedzi.subprocess.run", mock.Mock(return_value=proces(stdout=json.dumps(STAN_SASIADA).encode("utf-8")))),
+            ("diagnostyka.sasiedzi.MAKS_DLUGOSC_SCIEZKI_GNIAZDA_B", 4096),
+            ("pathlib.Path.is_socket", Path.exists),
         ):
             zalozenie = mock.patch(cel, wartosc)
             zalozenie.start()
@@ -249,12 +254,12 @@ class TestPolaczeniaTrwalego(PrzypadekZKatalogiem):
 
     def test_zerwane_polaczenie_jest_zestawiane_od_nowa(self) -> None:
         self.sasiedzi.odswiez(self.sasiad)
-        pierwsze = FalszywePolaczenie.uruchomione[0]
-        pierwsze.kod = 255
-        pierwsze.gniazdo.close()
+        FalszywePolaczenie.uruchomione[0].kod = 255
         self.sasiedzi.odswiez(self.sasiad)
         self.assertEqual(len(FalszywePolaczenie.uruchomione), 2)
-        self.assertIsNone(FalszywePolaczenie.uruchomione[1].kod)
+        drugie = FalszywePolaczenie.uruchomione[1]
+        self.assertIsNone(drugie.kod)
+        self.assertFalse(drugie.gniazdo_zastane, "pozostałość gniazda po zerwanym połączeniu powinna zostać usunięta przed startem")
 
     def test_dzialajace_http_konczy_polaczenie_ssh(self) -> None:
         self.sasiedzi.odswiez(self.sasiad)
@@ -297,7 +302,7 @@ class TestPolaczeniaTrwalego(PrzypadekZKatalogiem):
             sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": KONTO_TESTU}],
         )
         sasiedzi = Sasiedzi(u, Uwierzytelnianie(u), polaczenia_trwale=True)
-        with mock.patch("diagnostyka.sasiedzi.dziennik") as dziennik:
+        with mock.patch("diagnostyka.sasiedzi.dziennik") as dziennik, mock.patch("diagnostyka.sasiedzi.MAKS_DLUGOSC_SCIEZKI_GNIAZDA_B", LIMIT_SCIEZKI_GNIAZDA_B):
             sasiedzi.odswiez(u.sasiedzi[0])
         self.assertEqual(FalszywePolaczenie.uruchomione, [])
         self.assertNotIn("ControlMaster=no", self.run.call_args.args[0])

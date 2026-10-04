@@ -470,6 +470,8 @@ class Akcje:
         wpis = maszyny.opisz_strefe(self.ustawienia, k.teraz_unix(), opis)["maszyny"][gniazdo - 1]
         if wpis["stan"] == "zatrzymana" and wpis["sesja"] is None:
             raise BladAkcji("cel-niedozwolony", "Ta maszyna już jest zatrzymana.")
+        if "zatrzymaj-maszyne" not in wpis.get("akcje", []):
+            raise BladAkcji("cel-niedozwolony", wpis.get("powod_podejrzenia") or "Tej maszyny nie da się zatrzymać z tej strony.")
         return wpis
 
     def _przygotuj_maszyne(self, cel: dict[str, Any]) -> dict[str, Any]:

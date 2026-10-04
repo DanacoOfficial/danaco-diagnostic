@@ -305,6 +305,15 @@ class TestMaszyn(PodstawaAkcji):
         self.assertEqual(self.kod_bledu(self.przygotuj, "zatrzymaj-maszyne", {"strefa": "linux\n", "gniazdo": 1}), "zle-zadanie")
         self.assertEqual(self.kod_bledu(self.przygotuj, "zatrzymaj-maszyne", {"strefa": "linux", "gniazdo": "1"}), "zle-zadanie")
 
+    def test_maszyna_bez_akcji_zatrzymania_jest_odrzucana_juz_przy_przygotowaniu(self) -> None:
+        powod = "Maszyna działa, a nie ma przypisanej sesji — wyłączy ją restart usługi danaco-srodowiska."
+        wpis = {"gniazdo": 1, "stan": "dziala", "sesja": None, "wlasciciel": None, "powod_podejrzenia": powod, "akcje": []}
+        with mock.patch.object(maszyny, "opisz_strefe", return_value={"maszyny": [wpis]}):
+            with self.assertRaises(BladAkcji) as kontekst:
+                self.przygotuj("zatrzymaj-maszyne", {"strefa": "linux", "gniazdo": 1})
+        self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat), ("cel-niedozwolony", powod))
+        self.assertEqual(self.zatrzymane, [])
+
     def test_serwer_bez_stref_odmawia_zatrzymania_maszyny(self) -> None:
         self.akcje.ustawienia = ustawienia_probne(self.katalog, haslo_modul=str(self.modul))
         with self.assertRaises(BladAkcji) as kontekst:

@@ -129,6 +129,14 @@ class TestUslugi(PodstawaUslugi):
         with self.assertRaises(OSError):
             socket.create_connection(("127.0.0.1", port), timeout=1)
 
+    def test_po_zatrzymaniu_watki_nie_pracuja(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        usluga.start()
+        watki = list(usluga._watki)
+        self.assertEqual({w.name for w in watki}, {"http-127.0.0.1", "zbieranie", "sasiedzi", "strona"})
+        usluga.zatrzymaj()
+        self.assertEqual([w.name for w in watki if w.is_alive()], [])
+
     def test_zatrzymanie_zamyka_trwale_polaczenia_z_sasiadem(self) -> None:
         usluga = self.nowa("a", wolny_port(), sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://127.0.0.1:9"], "ssh": "danaco-server"}])
         with mock.patch("diagnostyka.sasiedzi.PolaczenieSsh.zamknij") as zamknij:
