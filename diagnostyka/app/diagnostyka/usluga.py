@@ -48,7 +48,7 @@ class Usluga:
         self.poprzednia: dict[str, Any] = {}
         self.trend = Trend(ustawienia.katalog_stanu)
         self.uwierzytelnianie = Uwierzytelnianie(ustawienia)
-        self.sasiedzi = Sasiedzi(ustawienia, self.uwierzytelnianie)
+        self.sasiedzi = Sasiedzi(ustawienia, self.uwierzytelnianie, polaczenia_trwale=True)
         self.akcje = Akcje(ustawienia, self.uwierzytelnianie, self.sasiedzi, self.poprzednia)
         self.strona = Strona(ustawienia)
         self._blokada = threading.Lock()
@@ -177,6 +177,7 @@ class Usluga:
             serwer.shutdown()
             serwer.server_close()
         self._serwery.clear()
+        self.sasiedzi.zamknij()
 
     def uruchom(self) -> int:
         # Sygnał budzi pętlę przez gniazdo (set_wakeup_fd), a nie przez obsługę w Pythonie, która ustawiałaby zdarzenie

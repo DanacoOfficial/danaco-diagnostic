@@ -1,6 +1,11 @@
 import json
+import os
+import pwd
+import socket
+import stat
 import subprocess
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from diagnostyka import sasiedzi as modul
@@ -10,10 +15,48 @@ from diagnostyka.uwierzytelnianie import BladAkcji, Uwierzytelnianie
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne, zapisz_klucz
 
 STAN_SASIADA = {"serwer": "danaco-server", "osiagalny": True, "zebrano": "2026-10-04T08:00:00Z"}
+KONTO_TESTU = pwd.getpwuid(os.getuid()).pw_name
 
 
 def proces(returncode: int = 0, stdout: bytes = b"") -> subprocess.CompletedProcess:
     return subprocess.CompletedProcess(args=[], returncode=returncode, stdout=stdout, stderr=b"")
+
+
+def sciezka_gniazda(argv: list[str]) -> Path | None:
+    opcja = next((a for a in argv if a.startswith("ControlPath=")), None)
+    return None if opcja is None else Path(opcja.removeprefix("ControlPath=").strip('"').replace("%%", "%"))
+
+
+class FalszywePolaczenie:
+    """Udaje `ssh -N` z gniazdem sterującym: tworzy gniazdo (chyba że `tworzy_gniazdo` = False — połączenie wciąż się
+    zestawia) i działa do terminate(); ustawienie `kod` udaje samoistne zerwanie połączenia."""
+
+    uruchomione: list["FalszywePolaczenie"] = []
+    tworzy_gniazdo = True
+
+    def __init__(self, argv: list[str], **_: object) -> None:
+        self.argv = argv
+        self.kod: int | None = None
+        self.zakonczone_sygnalem = False
+        self.gniazdo = socket.socket(socket.AF_UNIX)
+        if self.tworzy_gniazdo:
+            self.gniazdo.bind(str(sciezka_gniazda(argv)))
+        FalszywePolaczenie.uruchomione.append(self)
+
+    def poll(self) -> int | None:
+        return self.kod
+
+    def terminate(self) -> None:
+        self.zakonczone_sygnalem = True
+        self.kod = -15
+        self.gniazdo.close()
+        sciezka_gniazda(self.argv).unlink(missing_ok=True)
+
+    def wait(self, _: float | None = None) -> int | None:
+        return self.kod
+
+    def kill(self) -> None:
+        self.terminate()
 
 
 class PodstawaSasiadow(PrzypadekZKatalogiem):
@@ -140,6 +183,132 @@ class TestPrzekazaniaPolecenia(PodstawaSasiadow):
         with self.assertRaises(BladAkcji) as kontekst:
             self.sasiedzi.wyslij_polecenie("danaco-system", self.tresc(), 30.0)
         self.assertEqual(kontekst.exception.kod, "serwer-nieznany")
+
+
+class TestPoleceniaPrzezGniazdo(unittest.TestCase):
+    def test_polecenie_idzie_kanalem_trwalego_polaczenia(self) -> None:
+        polecenie = ssh_jako("admin", "danaco-server", "cat x", gniazdo=Path("/run/danaco-diagnostyka/ssh-admin/danaco-server"))
+        self.assertEqual(polecenie[-6:], ["-o", "ControlMaster=no", "-o", 'ControlPath="/run/danaco-diagnostyka/ssh-admin/danaco-server"', "danaco-server", "cat x"])
+
+    def test_procent_w_sciezce_nie_jest_rozwijany_przez_ssh(self) -> None:
+        polecenie = ssh_jako("admin", "alias", gniazdo=Path("/run/a%b/s"))
+        self.assertIn('ControlPath="/run/a%%b/s"', polecenie)
+
+
+class TestPolaczeniaTrwalego(PrzypadekZKatalogiem):
+    """Bez WireGuard sąsiad jest odpytywany przez SSH co 15 s: polecenia idą kanałami jednego trwałego połączenia."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        zapisz_klucz(self.katalog)
+        self.u = ustawienia_probne(
+            self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": KONTO_TESTU}],
+        )
+        self.sasiedzi = Sasiedzi(self.u, Uwierzytelnianie(self.u), polaczenia_trwale=True)
+        self.addCleanup(self.sasiedzi.zamknij)
+        self.sasiad = self.u.sasiedzi[0]
+        FalszywePolaczenie.uruchomione = []
+        self.addCleanup(lambda: [p.terminate() for p in FalszywePolaczenie.uruchomione if p.kod is None])
+        for cel, wartosc in (
+            ("diagnostyka.sasiedzi.subprocess.Popen", FalszywePolaczenie),
+            ("diagnostyka.sasiedzi.subprocess.run", mock.Mock(return_value=proces(stdout=json.dumps(STAN_SASIADA).encode("utf-8")))),
+        ):
+            zalozenie = mock.patch(cel, wartosc)
+            zalozenie.start()
+            self.addCleanup(zalozenie.stop)
+        self.run = modul.subprocess.run
+        self.http = mock.patch.object(Sasiedzi, "_stan_przez_http", return_value=None)
+        self.http.start()
+        self.addCleanup(self.http.stop)
+
+    def test_kolejne_odpytania_ida_jednym_polaczeniem(self) -> None:
+        for _ in range(3):
+            self.sasiedzi.odswiez(self.sasiad)
+        self.assertEqual(len(FalszywePolaczenie.uruchomione), 1)
+        glowne = FalszywePolaczenie.uruchomione[0].argv
+        self.assertEqual(glowne[:7], ["setpriv", "--reuid", KONTO_TESTU, "--regid", KONTO_TESTU, "--init-groups", "ssh"])
+        self.assertIn("ControlMaster=yes", glowne)
+        self.assertEqual(glowne[-2:], ["-N", "danaco-server"])
+        gniazdo = self.u.katalog_stanu / f"ssh-{KONTO_TESTU}" / "danaco-server"
+        for wywolanie in self.run.call_args_list:
+            argv = wywolanie.args[0]
+            self.assertIn("ControlMaster=no", argv)
+            self.assertEqual(sciezka_gniazda(argv), gniazdo)
+        stan = self.sasiedzi.stan("danaco-server")
+        self.assertEqual((stan.osiagalny, stan.droga), (True, "ssh"))
+        katalog = os.stat(gniazdo.parent)
+        self.assertEqual((stat.S_IMODE(katalog.st_mode), katalog.st_uid), (0o700, os.getuid()))
+
+    def test_przekazanie_polecenia_tez_idzie_polaczeniem(self) -> None:
+        self.run.return_value = proces(stdout=json.dumps({"ok": True, "komunikat": "zrobione"}).encode("utf-8"))
+        with mock.patch.object(modul, "_port_otwarty", return_value=False):
+            self.sasiedzi.wyslij_polecenie("danaco-server", {"akcja": "zwolnij-pamiec-podreczna", "cel": {}, "tryb": "wykonaj"}, 30.0)
+        argv = self.run.call_args.args[0]
+        self.assertIn("ControlMaster=no", argv)
+        self.assertEqual(argv[-1], modul.POLECENIE_AKCJI_SSH)
+
+    def test_zerwane_polaczenie_jest_zestawiane_od_nowa(self) -> None:
+        self.sasiedzi.odswiez(self.sasiad)
+        pierwsze = FalszywePolaczenie.uruchomione[0]
+        pierwsze.kod = 255
+        pierwsze.gniazdo.close()
+        self.sasiedzi.odswiez(self.sasiad)
+        self.assertEqual(len(FalszywePolaczenie.uruchomione), 2)
+        self.assertIsNone(FalszywePolaczenie.uruchomione[1].kod)
+
+    def test_dzialajace_http_konczy_polaczenie_ssh(self) -> None:
+        self.sasiedzi.odswiez(self.sasiad)
+        self.http.stop()
+        with mock.patch.object(Sasiedzi, "_stan_przez_http", return_value=(dict(STAN_SASIADA), 1.0)):
+            self.sasiedzi.odswiez(self.sasiad)
+        self.http.start()
+        self.assertTrue(FalszywePolaczenie.uruchomione[0].zakonczone_sygnalem)
+        self.assertEqual(self.sasiedzi.stan("danaco-server").droga, "wireguard")
+        self.sasiedzi.odswiez(self.sasiad)
+        self.assertEqual(len(FalszywePolaczenie.uruchomione), 2)
+
+    def test_bez_polaczenia_trwalego_polecenie_idzie_osobnym_polaczeniem(self) -> None:
+        with mock.patch("diagnostyka.sasiedzi.subprocess.Popen", side_effect=OSError("brak setpriv")):
+            self.sasiedzi.odswiez(self.sasiad)
+        self.assertNotIn("ControlMaster=no", self.run.call_args.args[0])
+        self.assertTrue(self.sasiedzi.stan("danaco-server").osiagalny)
+
+    def test_polaczenie_jeszcze_zestawiane_nie_jest_przerywane(self) -> None:
+        with mock.patch.object(modul, "LIMIT_ZESTAWIENIA_POLACZENIA_SSH_S", 0.2), mock.patch.object(FalszywePolaczenie, "tworzy_gniazdo", False):
+            self.sasiedzi.odswiez(self.sasiad)
+            self.sasiedzi.odswiez(self.sasiad)
+        self.assertEqual(len(FalszywePolaczenie.uruchomione), 1)
+        self.assertFalse(FalszywePolaczenie.uruchomione[0].zakonczone_sygnalem)
+        self.assertNotIn("ControlMaster=no", self.run.call_args.args[0])
+        self.assertTrue(self.sasiedzi.stan("danaco-server").osiagalny)
+
+    def test_zamkniecie_konczy_polaczenie_na_stale(self) -> None:
+        self.sasiedzi.odswiez(self.sasiad)
+        self.sasiedzi.zamknij()
+        self.assertTrue(FalszywePolaczenie.uruchomione[0].zakonczone_sygnalem)
+        self.sasiedzi.odswiez(self.sasiad)
+        self.assertEqual(len(FalszywePolaczenie.uruchomione), 1)
+        self.assertNotIn("ControlMaster=no", self.run.call_args.args[0])
+
+    def test_za_dluga_sciezka_gniazda_daje_osobne_polaczenia(self) -> None:
+        dlugi = self.katalog / ("k" * 60)
+        u = ustawienia_probne(
+            self.katalog, katalog_stanu=str(dlugi),
+            sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": KONTO_TESTU}],
+        )
+        sasiedzi = Sasiedzi(u, Uwierzytelnianie(u), polaczenia_trwale=True)
+        with mock.patch("diagnostyka.sasiedzi.dziennik") as dziennik:
+            sasiedzi.odswiez(u.sasiedzi[0])
+        self.assertEqual(FalszywePolaczenie.uruchomione, [])
+        self.assertNotIn("ControlMaster=no", self.run.call_args.args[0])
+        self.assertTrue(sasiedzi.stan("danaco-server").osiagalny)
+        self.assertIn("za długa", str(dziennik.blad_zrodla.call_args.args[1]))
+
+    def test_bez_wlaczenia_nie_ma_polaczenia_trwalego(self) -> None:
+        sasiedzi = Sasiedzi(self.u, Uwierzytelnianie(self.u))
+        sasiedzi.odswiez(self.sasiad)
+        self.assertEqual(FalszywePolaczenie.uruchomione, [])
+        self.assertNotIn("ControlMaster=no", self.run.call_args.args[0])
 
 
 if __name__ == "__main__":
