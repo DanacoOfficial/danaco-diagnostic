@@ -212,10 +212,6 @@ class TestDwochSerwerow(PodstawaUslugi):
         self.assertIn("Brak połączenia z serwerem danaco-server", stan.powod)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestZatrzymaniaSygnalem(PrzypadekZKatalogiem):
     """Prawdziwy proces usługi: SIGTERM i SIGINT w różnych chwilach muszą kończyć go szybko i bez zawieszenia."""
 
@@ -271,3 +267,7 @@ class TestZatrzymaniaSygnalem(PrzypadekZKatalogiem):
 
     def test_sygnal_tuz_po_otwarciu_portu_przed_pierwsza_probka(self) -> None:
         self.sprawdz_zakonczenie(signal.SIGTERM, 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
