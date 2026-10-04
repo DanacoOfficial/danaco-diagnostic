@@ -1,0 +1,293 @@
+"""Serwer HTTP usługi: trasy API (kontrakt, rozdz. 5), CORS dla strony otwartej z dysku, nagłówki bezpieczeństwa."""
+
+import json
+import socket
+import threading
+from collections.abc import Callable
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+from urllib.parse import urlsplit
+
+from . import WERSJA_KONTRAKTU, wersja_programu
+from .dziennik import dziennik
+from .uwierzytelnianie import BladAkcji
+
+MAKS_TRESC_B = 16 * 1024
+IP_FREEBIND = getattr(socket, "IP_FREEBIND", 15)
+MAKS_POLACZEN = 64
+LIMIT_CZASU_POLACZENIA_S = 20
+STATUSY_BLEDOW = {
+    "zle-zadanie": HTTPStatus.BAD_REQUEST,
+    "zle-haslo": HTTPStatus.FORBIDDEN,
+    "haslo-nieustawione": HTTPStatus.CONFLICT,
+    "za-duzo-prob": HTTPStatus.TOO_MANY_REQUESTS,
+    "token-niewazny": HTTPStatus.FORBIDDEN,
+    "potwierdzenie-niezgodne": HTTPStatus.BAD_REQUEST,
+    "cel-niedozwolony": HTTPStatus.CONFLICT,
+    "cel-zmienil-sie": HTTPStatus.CONFLICT,
+    "akcja-nieznana": HTTPStatus.BAD_REQUEST,
+    "serwer-nieznany": HTTPStatus.NOT_FOUND,
+    "serwer-niedostepny": HTTPStatus.BAD_GATEWAY,
+    "akcje-niedostepne": HTTPStatus.SERVICE_UNAVAILABLE,
+    "blad-wykonania": HTTPStatus.INTERNAL_SERVER_ERROR,
+    "zrodlo-niedozwolone": HTTPStatus.FORBIDDEN,
+    "stan-niegotowy": HTTPStatus.SERVICE_UNAVAILABLE,
+    "nie-ma": HTTPStatus.NOT_FOUND,
+    "zla-metoda": HTTPStatus.METHOD_NOT_ALLOWED,
+}
+NAGLOWKI_STALE = (
+    ("Cache-Control", "no-store"),
+    ("X-Content-Type-Options", "nosniff"),
+    ("Referrer-Policy", "no-referrer"),
+)
+
+
+def _blad_json(kod: str, komunikat: str, **dodatkowe: Any) -> tuple[HTTPStatus, bytes]:
+    tresc = {"ok": False, "kod": kod, "komunikat": komunikat, **dodatkowe}
+    return STATUSY_BLEDOW.get(kod, HTTPStatus.INTERNAL_SERVER_ERROR), json.dumps(tresc, ensure_ascii=False).encode("utf-8")
+
+
+def _liczba_ascii(tekst: str) -> bool:
+    """Same cyfry 0–9; `str.isdigit` przepuszcza też cyfry Unicode (np. „²”), których `int()` nie przyjmuje."""
+    return tekst.isascii() and tekst.isdigit()
+
+
+def dozwolone_zrodla(adresy_strony: tuple[str, ...]) -> set[str]:
+    """Źródła (nagłówek Origin) przyjmowane przez API: plik otwarty z dysku (`null`) i adresy strony."""
+    zrodla = {"null"}
+    for adres in adresy_strony:
+        czesci = urlsplit(adres)
+        zrodla.add(f"{czesci.scheme}://{czesci.netloc}")
+        if czesci.hostname == "127.0.0.1":
+            zrodla.add(f"{czesci.scheme}://localhost:{czesci.port}" if czesci.port else f"{czesci.scheme}://localhost")
+    return zrodla
+
+
+def adresy_sasiadow(ustawienia: Any) -> set[str]:
+    adresy = {"127.0.0.1"}
+    for sasiad in ustawienia.sasiedzi:
+        for adres in sasiad.adresy:
+            host = urlsplit(adres).hostname
+            if host:
+                adresy.add(host)
+    return adresy
+
+
+class Obsluga(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.0"
+    timeout = LIMIT_CZASU_POLACZENIA_S
+    server_version = "danaco-diagnostic"
+    sys_version = ""
+
+    def log_message(self, *_: Any) -> None:
+        return
+
+    def log_error(self, *_: Any) -> None:
+        return
+
+    @property
+    def usluga(self) -> Any:
+        return self.server.usluga  # type: ignore[attr-defined]
+
+    def zrodlo(self) -> str:
+        return self.client_address[0]
+
+    # --- odpowiedzi ----------------------------------------------------------------------------
+
+    def _naglowki_cors(self) -> list[tuple[str, str]]:
+        origin = self.headers.get("Origin")
+        if origin is None or origin not in dozwolone_zrodla(self.usluga.ustawienia.adresy_strony):
+            return []
+        return [
+            ("Access-Control-Allow-Origin", origin),
+            ("Vary", "Origin"),
+            ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
+            ("Access-Control-Allow-Headers", "Content-Type"),
+            ("Access-Control-Allow-Private-Network", "true"),
+            ("Access-Control-Max-Age", "600"),
+        ]
+
+    def _wyslij(self, status: HTTPStatus, tresc: bytes, typ: str = "application/json; charset=utf-8", dodatkowe: list[tuple[str, str]] | None = None, cors: bool = True) -> None:
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", typ)
+            self.send_header("Content-Length", str(len(tresc)))
+            self.send_header("Connection", "close")
+            for nazwa, wartosc in NAGLOWKI_STALE:
+                self.send_header(nazwa, wartosc)
+            for nazwa, wartosc in (self._naglowki_cors() if cors else []) + (dodatkowe or []):
+                self.send_header(nazwa, wartosc)
+            self.end_headers()
+            self.wfile.write(tresc)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            return
+
+    def _json(self, dane: Any, status: HTTPStatus = HTTPStatus.OK, cors: bool = True) -> None:
+        self._wyslij(status, json.dumps(dane, ensure_ascii=False).encode("utf-8"), cors=cors)
+
+    def _blad(self, kod: str, komunikat: str, cors: bool = True, **dodatkowe: Any) -> None:
+        status, tresc = _blad_json(kod, komunikat, **dodatkowe)
+        self._wyslij(status, tresc, cors=cors)
+
+    # --- wejście -------------------------------------------------------------------------------
+
+    def _tresc_json(self) -> dict[str, Any]:
+        typ = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if typ != "application/json":
+            raise BladAkcji("zle-zadanie", "Żądanie musi mieć typ application/json.")
+        dlugosc = self.headers.get("Content-Length", "")
+        if not _liczba_ascii(dlugosc) or int(dlugosc) > MAKS_TRESC_B:
+            raise BladAkcji("zle-zadanie", "Żądanie jest puste albo zbyt duże (limit 16 KiB).")
+        surowe = self.rfile.read(int(dlugosc))
+        try:
+            dane = json.loads(surowe)
+        except ValueError as blad:
+            raise BladAkcji("zle-zadanie", "Treść żądania nie jest poprawnym JSON.") from blad
+        if not isinstance(dane, dict):
+            raise BladAkcji("zle-zadanie", "Treść żądania musi być obiektem JSON.")
+        return dane
+
+    def _sprawdz_zrodlo_post(self) -> None:
+        """POST z przeglądarki wymaga dozwolonego Origin; bez Origin wolno tylko z 127.0.0.1 (curl, testy)."""
+        origin = self.headers.get("Origin")
+        if origin is None:
+            if self.zrodlo() != "127.0.0.1":
+                raise BladAkcji("zrodlo-niedozwolone", "To żądanie nie pochodzi ze strony diagnostyki.")
+        elif origin not in dozwolone_zrodla(self.usluga.ustawienia.adresy_strony):
+            raise BladAkcji("zrodlo-niedozwolone", "To żądanie pochodzi z niedozwolonej strony.")
+
+    # --- trasy ---------------------------------------------------------------------------------
+
+    def _zdrowie(self) -> None:
+        mozliwe, powod = self.usluga.akcje_dostepne()
+        self._json({
+            "ok": True, "serwer": self.usluga.ustawienia.serwer, "wersja_programu": wersja_programu(),
+            "wersja_kontraktu": WERSJA_KONTRAKTU, "akcje_mozliwe": mozliwe, "akcje_powod": powod,
+        })
+
+    def _stan(self, lokalny: bool) -> None:
+        tresc = self.usluga.stan_lokalny_json() if lokalny else self.usluga.stan_zbiorczy_json()
+        if tresc is None:
+            self._blad("stan-niegotowy", "Usługa dopiero zbiera pierwszy stan. Spróbuj za kilka sekund.")
+            return
+        self._wyslij(HTTPStatus.OK, tresc)
+
+    def _strona(self) -> None:
+        tresc = self.usluga.strona_html()
+        if tresc is None:
+            self._blad("stan-niegotowy", "Strona nie jest jeszcze gotowa. Spróbuj za kilka sekund.")
+            return
+        self._wyslij(HTTPStatus.OK, tresc, "text/html; charset=utf-8", [("Content-Security-Policy", "frame-ancestors 'none'")], cors=False)
+
+    def _dziennik_akcji(self) -> None:
+        self._json({"ok": True, "wpisy": dziennik.ostatnie_akcje(30)})
+
+    def _zadanie_akcji(self, zdarzenie: str) -> dict[str, Any]:
+        """Treść żądania akcji ze strony; odmowa już tutaj (obce źródło, zły format) też trafia do dziennika akcji."""
+        try:
+            self._sprawdz_zrodlo_post()
+            return self._tresc_json()
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", zdarzenie=zdarzenie, zrodlo=self.zrodlo(), wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            raise
+
+    def _przygotuj(self) -> None:
+        self._json(self.usluga.akcje.przygotuj(self._zadanie_akcji("przygotuj"), self.zrodlo()))
+
+    def _wykonaj(self) -> None:
+        self._json(self.usluga.akcje.wykonaj(self._zadanie_akcji("wykonanie"), self.zrodlo()))
+
+    def _wewnetrzna(self) -> None:
+        typ = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        dlugosc = self.headers.get("Content-Length", "")
+        try:
+            if self.headers.get("Origin") is not None or self.zrodlo() not in adresy_sasiadow(self.usluga.ustawienia):
+                raise BladAkcji("zrodlo-niedozwolone", "To polecenie można wysłać tylko z drugiego serwera.")
+            if typ != "application/json" or not _liczba_ascii(dlugosc) or not 0 < int(dlugosc) <= MAKS_TRESC_B:
+                raise BladAkcji("zle-zadanie", "Polecenie musi być JSON o rozmiarze do 16 KiB.")
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", zdarzenie="polecenie-podpisane", zrodlo=self.zrodlo(), wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            raise
+        tresc = self.rfile.read(int(dlugosc)).decode("utf-8", errors="replace")
+        self._json(self.usluga.akcje.wykonaj_podpisane(tresc, self.headers.get("X-Danaco-Diagnostic-Podpis", ""), self.zrodlo()), cors=False)
+
+    def _trasy(self) -> dict[tuple[str, str], Callable[[], None]]:
+        return {
+            ("GET", "/api/zdrowie"): self._zdrowie,
+            ("GET", "/api/stan"): lambda: self._stan(lokalny=False),
+            ("GET", "/api/stan/lokalny"): lambda: self._stan(lokalny=True),
+            ("GET", "/api/akcje/dziennik"): self._dziennik_akcji,
+            ("GET", "/"): self._strona,
+            ("POST", "/api/akcje/przygotuj"): self._przygotuj,
+            ("POST", "/api/akcje/wykonaj"): self._wykonaj,
+            ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,
+        }
+
+    def _obsluz(self) -> None:
+        sciezka = urlsplit(self.path).path
+        trasy = self._trasy()
+        obsluga = trasy.get((self.command, sciezka))
+        if obsluga is None:
+            if any(s == sciezka for _, s in trasy):
+                self._blad("zla-metoda", "Ta ścieżka nie obsługuje tej metody.")
+            else:
+                self._blad("nie-ma", "Nie ma takiej strony.")
+            return
+        try:
+            obsluga()
+        except BladAkcji as blad:
+            self._blad(blad.kod, blad.komunikat, **blad.dodatkowe)
+        except Exception as blad:  # noqa: BLE001 — klient nie dostaje śladu stosu, a wpis w dzienniku ma typ błędu
+            dziennik.blad_zrodla(f"http:{sciezka}", blad)
+            self._blad("blad-wykonania", "Wystąpił nieoczekiwany błąd. Szczegóły są w dzienniku usługi.")
+
+    def do_GET(self) -> None:
+        self._obsluz()
+
+    def do_POST(self) -> None:
+        self._obsluz()
+
+    def do_OPTIONS(self) -> None:
+        naglowki = self._naglowki_cors()
+        if not naglowki:
+            self._blad("zrodlo-niedozwolone", "To źródło nie ma dostępu do API.", cors=False)
+            return
+        try:
+            self.send_response(HTTPStatus.NO_CONTENT)
+            for nazwa, wartosc in NAGLOWKI_STALE + tuple(naglowki):
+                self.send_header(nazwa, wartosc)
+            self.send_header("Content-Length", "0")
+            self.send_header("Connection", "close")
+            self.end_headers()
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            return
+
+
+class SerwerHTTP(ThreadingHTTPServer):
+    """Serwer na jednym adresie IPv4; adres spoza interfejsów (WireGuard przed startem) wiąże dzięki IP_FREEBIND."""
+
+    daemon_threads = True
+    allow_reuse_address = True
+    request_queue_size = 32
+
+    def __init__(self, adres: tuple[str, int], usluga: Any) -> None:
+        self.usluga = usluga
+        self._limit = threading.BoundedSemaphore(MAKS_POLACZEN)
+        super().__init__(adres, Obsluga)
+
+    def server_bind(self) -> None:
+        self.socket.setsockopt(socket.SOL_IP, IP_FREEBIND, 1)
+        super().server_bind()
+
+    def process_request(self, request: Any, client_address: Any) -> None:
+        if not self._limit.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        super().process_request(request, client_address)
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._limit.release()

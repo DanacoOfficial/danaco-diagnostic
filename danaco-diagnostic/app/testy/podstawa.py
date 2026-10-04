@@ -1,0 +1,151 @@
+"""Wspólne pomoce testów: ustawienia próbne, fałszywe drzewo /proc, fałszywy zegar i moduł hasła w katalogu tymczasowym."""
+
+import hashlib
+import json
+import os
+import secrets
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from typing import Any
+
+from danaco_diagnostic.kontekst import Kontekst
+from danaco_diagnostic.ustawienia import Ustawienia, z_slownika
+
+HASLO_PROBNE = "probne-haslo-123"
+PRZESTRZEN_HOSTA = "pid:[4026531836]"
+
+
+def ustawienia_probne(katalog: Path, **nadpisania: Any) -> Ustawienia:
+    dane: dict[str, Any] = {
+        "serwer": "danaco-nexus",
+        "wyjscie": str(katalog / "wyjscie"),
+        "port": 18999,
+        "nasluch": ["127.0.0.1"],
+        "serwer_akcji": "danaco-nexus",
+        "adresy_strony": ["http://127.0.0.1:18999"],
+        "sasiedzi": [],
+        "haslo_modul": None,
+        "srodowiska_kod": None,
+        "kosz": str(katalog / "kosz"),
+        "sesje": str(katalog / "sesje"),
+        "klucz_serwerow": str(katalog / "klucz"),
+        "katalog_stanu": str(katalog / "stan"),
+        "siec": {"monitoring_json": None},
+    }
+    dane.update(nadpisania)
+    return z_slownika(dane)
+
+
+def zapisz_modul_hasla(katalog: Path, haslo: str | None = HASLO_PROBNE) -> Path:
+    """Moduł z funkcjami `wczytaj` i `zgodne` jak w haslo.py, czytający skrót z katalogu testu (scrypt z małym kosztem)."""
+    skrot = katalog / "skrot"
+    if haslo is not None:
+        sol = secrets.token_bytes(16)
+        wynik = hashlib.scrypt(haslo.encode(), salt=sol, n=16, r=8, p=1, maxmem=64 * 1024 * 1024, dklen=32)
+        skrot.write_text(json.dumps({"n": 16, "r": 8, "p": 1, "sol": sol.hex(), "skrot": wynik.hex()}), encoding="utf-8")
+    sciezka = katalog / "haslo_probne.py"
+    sciezka.write_text(
+        f'''import hashlib, hmac, json
+
+PLIK_SKROTU = {str(skrot)!r}
+
+
+def wczytaj():
+    try:
+        with open(PLIK_SKROTU, encoding="utf-8") as plik:
+            return json.load(plik)
+    except FileNotFoundError:
+        return None
+
+
+def zgodne(haslo, zapis):
+    wynik = hashlib.scrypt(haslo.encode(), salt=bytes.fromhex(zapis["sol"]), n=zapis["n"], r=zapis["r"], p=zapis["p"], maxmem=64 * 1024 * 1024, dklen=32)
+    return hmac.compare_digest(wynik, bytes.fromhex(zapis["skrot"]))
+''',
+        encoding="utf-8",
+    )
+    return sciezka
+
+
+def zapisz_klucz(katalog: Path) -> Path:
+    sciezka = katalog / "klucz"
+    sciezka.write_text(secrets.token_hex(32) + "\n", encoding="utf-8")
+    sciezka.chmod(0o600)
+    return sciezka
+
+
+class FalszywyZegar:
+    def __init__(self, start: float = 1000.0) -> None:
+        self.teraz = start
+
+    def __call__(self) -> float:
+        return self.teraz
+
+    def przesun(self, sekundy: float) -> None:
+        self.teraz += sekundy
+
+
+class FalszywyProc:
+    """Drzewo /proc w katalogu tymczasowym: wystarcza do testów odczytu procesów, pamięci, procesora i dysków."""
+
+    def __init__(self, katalog: Path, czas_rozruchu: int | None = None) -> None:
+        self.korzen = katalog / "proc"
+        self.korzen.mkdir(parents=True, exist_ok=True)
+        self.czas_rozruchu = czas_rozruchu if czas_rozruchu is not None else int(time.time()) - 1_000_000
+        (self.korzen / "stat").write_text(f"cpu  100 0 100 800 0 0 0 0 0 0\ncpu0 50 0 50 400 0 0 0 0 0 0\ncpu1 50 0 50 400 0 0 0 0 0 0\nbtime {self.czas_rozruchu}\n", encoding="utf-8")
+        self.dodaj(1, "systemd", ppid=0, argv=["/sbin/init"], cgroup="/init.scope", cwd="/", start=10)
+
+    def dodaj(
+        self, pid: int, comm: str = "program", stan: str = "S", ppid: int = 1, uid: int = 1000, argv: list[str] | None = None,
+        cgroup: str = "/user.slice/user-1000.slice/session-1.scope", cwd: str | None = "/home/x", start: int = 1000,
+        ticki: int = 0, flagi: int = 0, watki: int = 1, pss_kb: int = 0, swap_kb: int = 0,
+        srodowisko: dict[str, str] | None = None, ns_pid: int | None = None, przestrzen: str = PRZESTRZEN_HOSTA,
+    ) -> Path:
+        katalog = self.korzen / str(pid)
+        katalog.mkdir(parents=True, exist_ok=True)
+        pola = [stan, str(ppid), str(pid), str(pid), "0", "-1", str(flagi), "0", "0", "0", "0", str(ticki), "0", "0", "0", "20", "0", str(watki), "0", str(start), "0", "0"]
+        (katalog / "stat").write_text(f"{pid} ({comm}) {' '.join(pola)}\n", encoding="utf-8")
+        status = f"Name:\t{comm}\nUid:\t{uid}\t{uid}\t{uid}\t{uid}\n"
+        if ns_pid is not None:
+            status += f"NSpid:\t{pid}\t{ns_pid}\n"
+        (katalog / "status").write_text(status, encoding="utf-8")
+        (katalog / "cmdline").write_bytes(b"".join(a.encode() + b"\0" for a in (argv or [])))
+        (katalog / "cgroup").write_text(f"0::{cgroup}\n", encoding="utf-8")
+        (katalog / "environ").write_bytes(b"".join(f"{k}={v}".encode() + b"\0" for k, v in (srodowisko or {}).items()))
+        (katalog / "smaps_rollup").write_text(f"Rss: {pss_kb} kB\nPss: {pss_kb} kB\nSwap: {swap_kb} kB\nSwapPss: {swap_kb} kB\n", encoding="utf-8")
+        for nazwa in ("cwd",):
+            sciezka = katalog / nazwa
+            if sciezka.is_symlink() or sciezka.exists():
+                sciezka.unlink()
+            if cwd is not None:
+                os.symlink(cwd, sciezka)
+        (katalog / "ns").mkdir(exist_ok=True)
+        ns = katalog / "ns" / "pid"
+        if ns.is_symlink():
+            ns.unlink()
+        os.symlink(przestrzen, ns)
+        return katalog
+
+    def usun(self, pid: int) -> None:
+        import shutil
+        shutil.rmtree(self.korzen / str(pid))
+
+    def zapisz(self, nazwa: str, tresc: str) -> None:
+        (self.korzen / nazwa).write_text(tresc, encoding="utf-8")
+
+
+class PrzypadekZKatalogiem(unittest.TestCase):
+    """Przypadek testowy z katalogiem tymczasowym usuwanym po teście."""
+
+    def setUp(self) -> None:
+        self._katalog = tempfile.TemporaryDirectory(prefix="diag-test-", dir=os.environ.get("TMPDIR") or None)
+        self.addCleanup(self._katalog.cleanup)
+        self.katalog = Path(self._katalog.name)
+
+    def kontekst(self, ustawienia: Ustawienia | None = None, proc: FalszywyProc | None = None, poprzednia: dict | None = None, **pola: Any) -> Kontekst:
+        wybrane = ustawienia or ustawienia_probne(self.katalog)
+        if proc is not None:
+            pola["proc"] = proc.korzen
+        return Kontekst(wybrane, poprzednia if poprzednia is not None else {}, **pola)

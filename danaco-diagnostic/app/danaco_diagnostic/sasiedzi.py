@@ -1,0 +1,315 @@
+"""Drugi serwer: pobieranie jego stanu (HTTP przez WireGuard, a zapasowo SSH) i przekazywanie mu podpisanych poleceń."""
+
+import http.client
+import json
+import os
+import pwd
+import socket
+import subprocess
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from .dziennik import dziennik
+from .kontekst import SRODOWISKO_POLECEN, iso
+from .ustawienia import Sasiad, Ustawienia
+from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
+
+LIMIT_STANU_HTTP_S = 5.0
+LIMIT_STANU_SSH_S = 10.0
+LIMIT_POLACZENIA_S = 2.0
+LIMIT_ZESTAWIENIA_POLACZENIA_SSH_S = 6.0
+MAKS_ODPOWIEDZ_B = 8 * 1024 * 1024
+POLECENIE_STANU_SSH = "cat /run/danaco-diagnostic/stan.json"
+POLECENIE_AKCJI_SSH = "sudo -n /usr/local/sbin/danaco-diagnostic wykonaj-podpisane"
+OPCJE_SSH = ("-o", "BatchMode=yes", "-o", "ConnectTimeout=5")
+OPCJE_POLACZENIA_TRWALEGO = ("-o", "ControlMaster=yes", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=2")
+# Adres gniazda Unix mieści 107 bajtów, a ssh zakłada gniazdo najpierw pod nazwą z 17-znakowym przyrostkiem.
+MAKS_DLUGOSC_SCIEZKI_GNIAZDA_B = 107 - 17
+
+
+def _opcja_gniazda(gniazdo: Path) -> str:
+    return 'ControlPath="' + str(gniazdo).replace("%", "%%") + '"'
+
+
+def ssh_jako(konto: str, alias: str, *polecenie: str, gniazdo: Path | None = None) -> list[str]:
+    """Polecenie ssh uruchamiane jako `konto` przez setpriv zamiast runuser.
+
+    setpriv zmienia tożsamość procesu bez otwierania sesji PAM, więc zapasowa droga SSH nie zostawia w dzienniku
+    wpisu pam_unix przy każdym odpytaniu sąsiada (runuser otwierał taką sesję co 15 s, dopóki nie działa WireGuard).
+    Klient ssh i tak odczytuje konfigurację i klucze z katalogu domowego konta (z bazy użytkowników, nie ze zmiennej
+    HOME), więc działa z minimalnym środowiskiem usługi. Z `gniazdo` polecenie idzie kanałem trwałego połączenia
+    (`PolaczenieSsh`), a gdy ono nie działa — osobnym połączeniem.
+    """
+    przez_gniazdo = ("-o", "ControlMaster=no", "-o", _opcja_gniazda(gniazdo)) if gniazdo is not None else ()
+    return ["setpriv", "--reuid", konto, "--regid", konto, "--init-groups", "ssh", *OPCJE_SSH, *przez_gniazdo, alias, *polecenie]
+
+
+class PolaczenieSsh:
+    """Trwałe połączenie SSH z sąsiadem (`ssh -N` z gniazdem sterującym), którego kanałami idą kolejne polecenia.
+
+    Każde osobne połączenie SSH zostawia w dzienniku drugiego serwera kilka wpisów (sshd, pam_unix, systemd-logind),
+    a bez WireGuard sąsiad jest odpytywany przez SSH co 15 s. Jedno trwałe połączenie daje jeden taki zestaw wpisów
+    na cały czas swojego trwania. Proces połączenia jest dzieckiem usługi, więc na liście procesów jest jej procesem
+    pomocniczym (chronionym przed zakończeniem ze strony).
+    """
+
+    def __init__(self, sasiad: Sasiad, katalog: Path) -> None:
+        self.sasiad = sasiad
+        self.katalog = katalog
+        self.gniazdo = katalog / sasiad.serwer
+        self._proces: subprocess.Popen[bytes] | None = None
+        self._zamkniete = False
+        self._blokada = threading.Lock()
+
+    def gniazdo_gotowe(self) -> Path | None:
+        """Gniazdo działającego połączenia (zestawia je, gdy go nie ma); None — polecenie pójdzie osobnym połączeniem."""
+        with self._blokada:
+            if self._zamkniete or not self.sasiad.ssh:
+                return None
+            if len(os.fsencode(self.gniazdo)) > MAKS_DLUGOSC_SCIEZKI_GNIAZDA_B:
+                dziennik.blad_zrodla(
+                    f"ssh-polaczenie-{self.sasiad.serwer}",
+                    ValueError(f"Ścieżka gniazda {self.gniazdo} jest za długa dla gniazda Unix; polecenia idą osobnymi połączeniami."),
+                )
+                return None
+            if self._proces is not None and self._proces.poll() is None:
+                return self.gniazdo if self.gniazdo.is_socket() else None
+            proces = self._uruchom()
+            if proces is None:
+                return None
+            koniec = time.monotonic() + LIMIT_ZESTAWIENIA_POLACZENIA_SSH_S
+            while time.monotonic() < koniec and proces.poll() is None:
+                if self.gniazdo.is_socket():
+                    return self.gniazdo
+                time.sleep(0.1)
+            return None
+
+    def _uruchom(self) -> subprocess.Popen[bytes] | None:
+        konto = self.sasiad.ssh_konto
+        try:
+            uzytkownik = pwd.getpwnam(konto)
+            self.katalog.mkdir(mode=0o700, parents=True, exist_ok=True)
+            os.chown(self.katalog, uzytkownik.pw_uid, uzytkownik.pw_gid)
+            os.chmod(self.katalog, 0o700)
+            self.gniazdo.unlink(missing_ok=True)
+            self._proces = subprocess.Popen(
+                ["setpriv", "--reuid", konto, "--regid", konto, "--init-groups", "ssh", *OPCJE_SSH, *OPCJE_POLACZENIA_TRWALEGO,
+                 "-o", _opcja_gniazda(self.gniazdo), "-N", str(self.sasiad.ssh)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=SRODOWISKO_POLECEN,
+            )
+        except (OSError, KeyError) as blad:
+            dziennik.blad_zrodla(f"ssh-polaczenie-{self.sasiad.serwer}", blad)
+            return None
+        return self._proces
+
+    def _zakoncz_proces(self) -> None:
+        proces, self._proces = self._proces, None
+        if proces is None or proces.poll() is not None:
+            return
+        proces.terminate()
+        try:
+            proces.wait(5)
+        except subprocess.TimeoutExpired:
+            proces.kill()
+            proces.wait()
+
+    def rozlacz(self) -> None:
+        """Kończy połączenie (np. gdy znów działa droga HTTP); kolejne `gniazdo_gotowe` zestawi je od nowa."""
+        with self._blokada:
+            self._zakoncz_proces()
+
+    def zamknij(self) -> None:
+        """Kończy połączenie na stałe — przy zatrzymaniu usługi."""
+        with self._blokada:
+            self._zamkniete = True
+            self._zakoncz_proces()
+
+
+@dataclass
+class StanSasiada:
+    serwer: str
+    stan: dict[str, Any] | None = None
+    pobrano_unix: float | None = None
+    droga: str = "brak"
+    osiagalny: bool = False
+    opoznienie_ms: float | None = None
+    powod: str | None = "Pierwsze sprawdzenie jeszcze trwa."
+    ostatni_kontakt: str | None = None
+
+
+def _polacz(adres: str) -> http.client.HTTPConnection:
+    czesci = urlsplit(adres)
+    return http.client.HTTPConnection(czesci.hostname or "", czesci.port or 80, timeout=LIMIT_STANU_HTTP_S)
+
+
+def _odpowiedz_json(polaczenie: http.client.HTTPConnection) -> tuple[int, Any]:
+    odpowiedz = polaczenie.getresponse()
+    tresc = odpowiedz.read(MAKS_ODPOWIEDZ_B + 1)
+    if len(tresc) > MAKS_ODPOWIEDZ_B:
+        raise ValueError("odpowiedź jest zbyt duża")
+    return odpowiedz.status, json.loads(tresc)
+
+
+def _port_otwarty(adres: str) -> bool:
+    czesci = urlsplit(adres)
+    try:
+        with socket.create_connection((czesci.hostname, czesci.port or 80), timeout=LIMIT_POLACZENIA_S):
+            return True
+    except OSError:
+        return False
+
+
+class Sasiedzi:
+    def __init__(self, ustawienia: Ustawienia, uwierzytelnianie: Uwierzytelnianie, polaczenia_trwale: bool = False) -> None:
+        """`polaczenia_trwale` włącza usługa: zapasowa droga SSH idzie wtedy kanałami jednego trwałego połączenia."""
+        self.ustawienia = ustawienia
+        self.uwierzytelnianie = uwierzytelnianie
+        self._blokada = threading.Lock()
+        self._stany = {s.serwer: StanSasiada(s.serwer) for s in ustawienia.sasiedzi}
+        self._polaczenia = {
+            s.serwer: PolaczenieSsh(s, ustawienia.katalog_stanu / f"ssh-{s.ssh_konto}")
+            for s in ustawienia.sasiedzi if polaczenia_trwale and s.ssh
+        }
+
+    def _gniazdo(self, sasiad: Sasiad) -> Path | None:
+        polaczenie = self._polaczenia.get(sasiad.serwer)
+        return None if polaczenie is None else polaczenie.gniazdo_gotowe()
+
+    def zamknij(self) -> None:
+        for polaczenie in self._polaczenia.values():
+            polaczenie.zamknij()
+
+    # --- stan ----------------------------------------------------------------------------------
+
+    def stan(self, serwer: str) -> StanSasiada | None:
+        with self._blokada:
+            wpis = self._stany.get(serwer)
+            return None if wpis is None else StanSasiada(**vars(wpis))
+
+    def informacje(self) -> dict[str, dict[str, Any]]:
+        """Dane do sekcji sieci: droga, osiągalność, opóźnienie i ostatni kontakt każdego sąsiada."""
+        with self._blokada:
+            return {
+                s: {"droga": w.droga, "osiagalny": w.osiagalny, "opoznienie_ms": w.opoznienie_ms,
+                    "ostatni_kontakt": w.ostatni_kontakt, "powod": w.powod}
+                for s, w in self._stany.items()
+            }
+
+    def _stan_przez_http(self, sasiad: Sasiad) -> tuple[dict[str, Any], float] | None:
+        for adres in sasiad.adresy:
+            poczatek = time.monotonic()
+            polaczenie = _polacz(adres)
+            try:
+                polaczenie.request("GET", "/api/stan/lokalny", headers={"Accept": "application/json"})
+                kod, dane = _odpowiedz_json(polaczenie)
+            except (OSError, ValueError, http.client.HTTPException):
+                continue
+            finally:
+                polaczenie.close()
+            if kod == 200 and isinstance(dane, dict) and dane.get("serwer") == sasiad.serwer:
+                return dane, (time.monotonic() - poczatek) * 1000
+        return None
+
+    def _stan_przez_ssh(self, sasiad: Sasiad) -> tuple[dict[str, Any], float] | None:
+        if not sasiad.ssh:
+            return None
+        gniazdo = self._gniazdo(sasiad)
+        poczatek = time.monotonic()
+        try:
+            wynik = subprocess.run(
+                ssh_jako(sasiad.ssh_konto, sasiad.ssh, POLECENIE_STANU_SSH, gniazdo=gniazdo),
+                capture_output=True, timeout=LIMIT_STANU_SSH_S, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL, check=False,
+            )
+            if wynik.returncode != 0 or len(wynik.stdout) > MAKS_ODPOWIEDZ_B:
+                return None
+            dane = json.loads(wynik.stdout)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return None
+        if isinstance(dane, dict) and dane.get("serwer") == sasiad.serwer:
+            return dane, (time.monotonic() - poczatek) * 1000
+        return None
+
+    def odswiez(self, sasiad: Sasiad) -> None:
+        wynik = self._stan_przez_http(sasiad)
+        droga = "wireguard"
+        if wynik is None:
+            wynik = self._stan_przez_ssh(sasiad)
+            droga = "ssh"
+        elif (polaczenie := self._polaczenia.get(sasiad.serwer)) is not None:
+            polaczenie.rozlacz()
+        teraz = time.time()
+        with self._blokada:
+            wpis = self._stany[sasiad.serwer]
+            if wynik is None:
+                wpis.osiagalny, wpis.droga, wpis.opoznienie_ms = False, "brak", None
+                wpis.powod = f"Brak połączenia z serwerem {sasiad.serwer} (sieć prywatna i SSH nie odpowiadają)."
+                return
+            wpis.stan, wpis.pobrano_unix, wpis.droga, wpis.osiagalny = wynik[0], teraz, droga, True
+            wpis.opoznienie_ms, wpis.powod, wpis.ostatni_kontakt = round(wynik[1], 1), None, iso(teraz)
+
+    def odswiez_wszystkich(self) -> None:
+        for sasiad in self.ustawienia.sasiedzi:
+            try:
+                self.odswiez(sasiad)
+            except Exception as blad:  # noqa: BLE001 — wątek sąsiadów musi przeżyć błąd jednego odpytania
+                dziennik.blad_zrodla(f"sasiad-{sasiad.serwer}", blad)
+
+    # --- polecenia ---------------------------------------------------------------------------------
+
+    def wyslij_polecenie(self, serwer: str, tresc: dict[str, Any], czas_s: float) -> dict[str, Any]:
+        """Wysyła podpisane polecenie i zwraca odpowiedź drugiego serwera (także jego odmowy) jako słownik."""
+        sasiad = self.ustawienia.sasiad(serwer)
+        if sasiad is None:
+            raise BladAkcji("serwer-nieznany", f"Nie znam serwera {serwer}.")
+        tekst, podpis = self.uwierzytelnianie.podpisz(tresc)
+        for adres in sasiad.adresy:
+            if not _port_otwarty(adres):
+                continue
+            polaczenie = _polacz(adres)
+            polaczenie.timeout = czas_s
+            try:
+                polaczenie.request(
+                    "POST", "/api/wewnetrzne/akcja", body=tekst.encode("utf-8"),
+                    headers={"Content-Type": "application/json", "X-Danaco-Diagnostic-Podpis": podpis},
+                )
+                _, dane = _odpowiedz_json(polaczenie)
+            except (OSError, ValueError, http.client.HTTPException) as blad:
+                raise BladAkcji(
+                    "serwer-niedostepny",
+                    f"Serwer {serwer} nie odpowiedział na polecenie — sprawdź jego stan, zanim spróbujesz ponownie.",
+                ) from blad
+            finally:
+                polaczenie.close()
+            if isinstance(dane, dict):
+                return dane
+            raise BladAkcji("blad-wykonania", f"Serwer {serwer} odpowiedział w niezrozumiały sposób.")
+        if sasiad.ssh:
+            return self._polecenie_przez_ssh(sasiad, sasiad.ssh, tekst, podpis, czas_s)
+        raise BladAkcji("serwer-niedostepny", f"Brak połączenia z serwerem {serwer}.")
+
+    def _polecenie_przez_ssh(self, sasiad: Sasiad, alias: str, tekst: str, podpis: str, czas_s: float) -> dict[str, Any]:
+        wejscie = json.dumps({"tresc": tekst, "podpis": podpis})
+        gniazdo = self._gniazdo(sasiad)
+        try:
+            wynik = subprocess.run(
+                ssh_jako(sasiad.ssh_konto, alias, POLECENIE_AKCJI_SSH, gniazdo=gniazdo),
+                input=wejscie.encode("utf-8"), capture_output=True, timeout=czas_s, env=SRODOWISKO_POLECEN, check=False,
+            )
+        except subprocess.TimeoutExpired as blad:
+            raise BladAkcji(
+                "serwer-niedostepny",
+                f"Serwer {sasiad.serwer} nie odpowiedział na polecenie — sprawdź jego stan, zanim spróbujesz ponownie.",
+            ) from blad
+        except OSError as blad:
+            raise BladAkcji("serwer-niedostepny", f"Nie udało się połączyć z serwerem {sasiad.serwer} przez SSH.") from blad
+        try:
+            dane = json.loads(wynik.stdout)
+        except ValueError as blad:
+            raise BladAkcji("serwer-niedostepny", f"Brak połączenia z serwerem {sasiad.serwer} (sieć prywatna i SSH).") from blad
+        if not isinstance(dane, dict):
+            raise BladAkcji("blad-wykonania", f"Serwer {sasiad.serwer} odpowiedział w niezrozumiały sposób.")
+        return dane

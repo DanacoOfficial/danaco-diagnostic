@@ -1,0 +1,3 @@
+#!/bin/sh
+# Wygenerowane przez danaco-diagnostic-zainstaluj. Zmiana ścieżki programu: instalator z opcją --wyjscie.
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=@WYJSCIE@/app exec /usr/bin/python3 -s -m danaco_diagnostic "$@"

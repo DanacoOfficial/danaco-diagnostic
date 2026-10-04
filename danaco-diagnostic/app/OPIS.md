@@ -1,0 +1,24 @@
+# app
+
+## Cel
+Kod programu diagnostycznego: usługa zbierająca stan serwera (Python ze standardowej biblioteki, systemowy
+`/usr/bin/python3`), szablon strony, szablony plików systemowych, testy i instalator wdrażający program na serwer.
+
+## Kto korzysta
+`danaco-diagnostic.service` (uruchamia pakiet `danaco_diagnostic` przez nakładkę `/usr/local/sbin/danaco-diagnostic`),
+konto `admin` (instalacja, testy).
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `OPIS.md` | ten opis | admin | tak |
+| `danaco-diagnostic-zainstaluj` | instalator: wdrożenie programu, ustawienia, klucz serwerów, jednostka, nakładka, reguła tmpfiles i zapory, wdrożenie zdalne, sprawdzenie, odinstalowanie | admin | tak |
+| `danaco_diagnostic/` | pakiet Pythona usługi (zbieranie stanu, API, akcje, generator strony) | admin | tak |
+| `szablon/` | szablon `index.html` (HTML, CSS i JS w jednym pliku) | admin | tak |
+| `systemd/` | szablony jednostki, nakładki i reguły tmpfiles | admin | tak |
+| `testy/` | testy automatyczne (`cd app && /usr/bin/python3 -m unittest discover -s testy -t .`) | admin | tak |
+| `WERSJA` | skrót wersji programu (tylko w katalogu wyjścia, nie w repozytorium) | instalator | nie (powstaje przy wdrożeniu) |
+
+## Sprzątanie
+Nic nie jest czyszczone automatycznie. Pamięć podręczna Pythona nie powstaje (`python3 -s`, `PYTHONDONTWRITEBYTECODE=1`
+w jednostce i nakładce); stan bieżący usługi leży w `/run/danaco-diagnostic/` i znika przy restarcie serwera.
