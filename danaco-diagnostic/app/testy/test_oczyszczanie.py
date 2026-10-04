@@ -64,5 +64,16 @@ class TestOczyszczania(unittest.TestCase):
         self.assertEqual(oczysc_polecenie(["a", "b\nc\td"]), "a b c d")
 
 
+    def test_dluzszy_limit_dla_pelnego_polecenia(self) -> None:
+        argv = ["python3", "skrypt.py"] + [f"--opcja-{i}" for i in range(200)] + ["--token", "tajne"]
+        krotkie = oczysc_polecenie(argv)
+        pelne = oczysc_polecenie(argv, 1000)
+        self.assertEqual(len(krotkie), 200)
+        self.assertTrue(krotkie.endswith("…"))
+        self.assertEqual(len(pelne), 1000)
+        self.assertTrue(pelne.startswith(krotkie[:-1]))
+        self.assertNotIn("tajne", oczysc_polecenie(["a", "--token", "tajne"], 1000))
+
+
 if __name__ == "__main__":
     unittest.main()

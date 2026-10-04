@@ -11,7 +11,10 @@ from .ustawienia import Ustawienia
 WLASCIWOSCI = (
     "Id", "Description", "LoadState", "ActiveState", "SubState", "ActiveEnterTimestamp", "InactiveEnterTimestamp",
     "MainPID", "NRestarts", "Type", "UnitFileState", "Result", "TriggeredBy", "ConditionResult",
+    "ExecMainCode", "ExecMainStatus", "ExecMainStartTimestamp", "ExecMainExitTimestamp", "Restart",
 )
+KOD_ZAKONCZENIA_WYJSCIE = "1"
+KODY_ZAKONCZENIA_SYGNAL = ("2", "3")
 STANY_AKTYWNE = {"active", "reloading"}
 STANY_PRZEJSCIOWE = {"activating", "deactivating"}
 STANY_DLUGO_DZIALAJACE = {"simple", "exec", "forking", "notify", "notify-reload", "dbus", "idle"}
@@ -65,6 +68,24 @@ def czas_systemd(wartosc: str | None) -> str | None:
 
 def _pid(wartosc: str | None) -> int | None:
     return int(wartosc) if wartosc and wartosc.isdigit() and int(wartosc) > 0 else None
+
+
+def _liczba(wartosc: str | None) -> int | None:
+    return int(wartosc) if wartosc and wartosc.isdigit() else None
+
+
+def _zakonczenie(w: dict[str, str]) -> dict[str, Any]:
+    """Ostatnie zakończenie głównego procesu: kod wyjścia albo numer sygnału i czasy (puste, gdy proces jeszcze nie skończył)."""
+    zakonczono = czas_systemd(w.get("ExecMainExitTimestamp"))
+    kod = w.get("ExecMainCode", "")
+    status = _liczba(w.get("ExecMainStatus"))
+    return {
+        "wynik": w.get("Result") or None,
+        "kod_wyjscia": status if zakonczono and kod == KOD_ZAKONCZENIA_WYJSCIE else None,
+        "sygnal": status if zakonczono and kod in KODY_ZAKONCZENIA_SYGNAL else None,
+        "uruchomiono": czas_systemd(w.get("ExecMainStartTimestamp")),
+        "zakonczono": zakonczono,
+    }
 
 
 def _uwaga(stan: str, w: dict[str, str], autostart: bool | None) -> str | None:
@@ -129,6 +150,10 @@ def _usluga(k: Kontekst, w: dict[str, str]) -> dict[str, Any]:
         "restart_dozwolony": restart_dozwolony(k.ustawienia, nazwa),
         "autostart": autostart,
         "uwaga": _uwaga(stan, w, autostart),
+        **_zakonczenie(w),
+        "wyzwalacze": w.get("TriggeredBy", "").split(),
+        "typ": w.get("Type") or None,
+        "restart_polityka": w.get("Restart") or None,
     }
 
 

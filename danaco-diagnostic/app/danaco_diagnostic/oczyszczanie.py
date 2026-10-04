@@ -76,8 +76,8 @@ def _maskuj_pozostale(tekst: str) -> str:
     return CIAG_BASE64.sub(MASKA, tekst)
 
 
-def oczysc_polecenie(argv: list[str]) -> str:
-    """Polecenie procesu do pokazania: sekrety zamaskowane, białe znaki zwinięte, najwyżej 200 znaków."""
+def oczysc_polecenie(argv: list[str], maks: int = MAKS_DLUGOSC) -> str:
+    """Polecenie procesu do pokazania: sekrety zamaskowane, białe znaki zwinięte, najwyżej `maks` znaków (domyślnie 200)."""
     if not argv:
         return ""
     nazwa_programu = argv[0].rsplit("/", 1)[-1]
@@ -105,4 +105,4 @@ def oczysc_polecenie(argv: list[str]) -> str:
     tekst = " ".join(wynik)[:MAKS_DLUGOSC_WEJSCIA]
     tekst = re.sub(r"\s+", " ", "".join(znak if znak.isprintable() else " " for znak in tekst)).strip()
     tekst = _maskuj_pozostale(tekst)
-    return tekst if len(tekst) <= MAKS_DLUGOSC else tekst[: MAKS_DLUGOSC - 1] + "…"
+    return tekst if len(tekst) <= maks else tekst[: maks - 1] + "…"

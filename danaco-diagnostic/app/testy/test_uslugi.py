@@ -113,5 +113,27 @@ class TestUslug(PrzypadekZKatalogiem):
         self.assertIs(wynik["dostepne"], False)
 
 
+    def test_ostatnie_zakonczenie_i_wyzwalacze(self) -> None:
+        def wykonawca(argv: list[str], czas_s: float) -> tuple[int, str]:
+            if argv[:3] == ["systemctl", "list-units", "--type=service"]:
+                return 0, json.dumps([{"unit": "danaco-job.service", "active": "failed"}, {"unit": "danaco-api.service", "active": "active"}])
+            return 0, blok(jednostka(
+                "danaco-job.service", "failed", "failed", Result="exit-code", Type="oneshot", TriggeredBy="danaco-job.timer",
+                ExecMainCode="1", ExecMainStatus="3", ExecMainStartTimestamp="@1790000000", ExecMainExitTimestamp="@1790000060", Restart="no",
+            )) + "\n" + blok(jednostka(
+                "danaco-api.service", "active", "running", ExecMainCode="0", ExecMainStatus="0", ExecMainStartTimestamp="@1790000000",
+                ExecMainExitTimestamp="", Restart="on-failure",
+            ))
+        po_nazwie = {u["jednostka"]: u for u in uslugi.zbierz(self.kontekst(wykonawca=wykonawca))}
+        job = po_nazwie["danaco-job.service"]
+        self.assertEqual(
+            (job["wynik"], job["kod_wyjscia"], job["sygnal"], job["wyzwalacze"], job["typ"], job["restart_polityka"]),
+            ("exit-code", 3, None, ["danaco-job.timer"], "oneshot", "no"),
+        )
+        self.assertEqual((job["uruchomiono"], job["zakonczono"]), ("2026-09-21T14:13:20Z", "2026-09-21T14:14:20Z"))
+        api = po_nazwie["danaco-api.service"]
+        self.assertEqual((api["kod_wyjscia"], api["zakonczono"], api["wyzwalacze"], api["restart_polityka"]), (None, None, [], "on-failure"))
+
+
 if __name__ == "__main__":
     unittest.main()

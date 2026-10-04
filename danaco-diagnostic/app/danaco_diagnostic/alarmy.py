@@ -16,6 +16,16 @@ PROG_ZAPELNIENIA_DYSKU_KOSZ_PROC = 80
 MAX_POWIADOMIEN = 5
 ODSWIEZANIE_POWIADOMIEN_S = 300
 WZOR_POWIADOMIENIA = re.compile(r"awaria: (\S+) \(wynik: ([^)]*)\)")
+RADA_PAMIEC = "Zakończ zbędne procesy z listy Pamięć › Największe procesy albo nieużywane sesje Claude."
+RADA_PROCESOR = "Sprawdź Procesor › Najbardziej zajęte procesy. Jeśli to chwilowe zadanie, wystarczy poczekać."
+RADA_DYSK_OCZEKIWANIE = "Sprawdź, czy trwa duże kopiowanie albo kopia zapasowa. Jeśli nie, przejrzyj procesy czekające na dysk."
+RADA_TUNEL = "Serwery łączą się teraz zapasowo przez SSH. Sprawdź tunel danaco-vrack na obu serwerach."
+RADY_PROCESOW = {
+    "sieroty": "Jeśli nie jest potrzebny, zakończ go na jego stronie.",
+    "wiszace": "Tego procesu nie da się zakończyć. Sprawdź dysk i zamontowane udziały sieciowe.",
+    "zapomniane": "Upewnij się, że nikt z niego nie korzysta, i zakończ go.",
+    "zatrzymane": "Wznów go w terminalu, w którym został wstrzymany, albo zakończ.",
+}
 
 
 class StanAlarmow:
@@ -74,11 +84,12 @@ class Zbieracz:
         self.klucze: set[str] = set()
         self.teraz = iso(k.teraz_unix()) or ""
 
-    def dodaj(self, poziom: str, obszar: str, klucz: str, tekst: str, cel: Any = None, od: str | None = None) -> None:
+    def dodaj(self, poziom: str, obszar: str, klucz: str, tekst: str, cel: Any = None, od: str | None = None, rada: str | None = None) -> None:
+        """Alarm z trwałym identyfikatorem `obszar:klucz:poziom` (adres strony szczegółów) i radą, co zrobić."""
         pelny_klucz = f"{obszar}:{klucz}:{poziom}"
         self.klucze.add(pelny_klucz)
         pierwszy = self.pamiec.pierwszy_raz.setdefault(pelny_klucz, od or self.teraz)
-        self.alarmy.append({"poziom": poziom, "obszar": obszar, "tekst": tekst, "od": od or pierwszy, "cel": cel})
+        self.alarmy.append({"id": pelny_klucz, "poziom": poziom, "obszar": obszar, "tekst": tekst, "od": od or pierwszy, "cel": cel, "rada": rada})
 
     def dyski(self) -> None:
         for dysk in _lista(self.stan.get("dyski")):
@@ -88,13 +99,13 @@ class Zbieracz:
                 self.dodaj(poziom, "dysk", punkt, (
                     f"Dysk {punkt} jest zapełniony w {_procent(dysk['uzycie_proc'])} (zostało {bajty_tekst(dysk['wolne_b'])}). "
                     "Gdy miejsce się skończy, programy nie zapiszą danych — usuń zbędne pliki."
-                ), punkt)
+                ), punkt, rada="Zwolnij miejsce: usuń zbędne pliki. Pliki skasowane poleceniem rm zajmują miejsce w koszu do najbliższego czyszczenia.")
             poziom = _poziom(dysk["inody_proc"], self.progi["inody_proc"]) if dysk.get("inody_proc") is not None else None
             if poziom:
                 self.dodaj(poziom, "dysk", f"{punkt}:inody", (
                     f"Na dysku {punkt} kończy się limit liczby plików (wykorzystano {_procent(dysk['inody_proc'])} i-węzłów). "
                     "Po jego wyczerpaniu nie da się utworzyć nowego pliku, nawet przy wolnym miejscu — usuń zbędne drobne pliki, np. pamięci podręczne."
-                ), punkt)
+                ), punkt, rada="Na dysku jest bardzo dużo małych plików. Usuń zbędne katalogi z plikami tymczasowymi albo pamięcią podręczną.")
 
     def pamiec_i_swap(self) -> None:
         pamiec = _slownik(self.stan.get("pamiec"))
@@ -106,14 +117,14 @@ class Zbieracz:
             self.dodaj(poziom, "pamiec", "dostepna", (
                 f"Zostało mało wolnej pamięci RAM: {_procent(dostepne_proc)} ({bajty_tekst(pamiec['dostepne_b'])}). Gdy się skończy, "
                 "system zacznie zamykać programy — sprawdź, co zajmuje pamięć, i zakończ zbędne procesy."
-            ))
+            ), rada=RADA_PAMIEC)
         wymiana = (pamiec.get("wymiana_we_na_s") or 0) + (pamiec.get("wymiana_wy_na_s") or 0)
         poziom = _poziom(wymiana, self.progi["wymiana_strony_na_s"])
         if poziom:
             self.dodaj(poziom, "pamiec", "wymiana", (
                 f"Brakuje pamięci RAM: system bez przerwy przenosi dane między pamięcią a dyskiem ({wymiana:.0f} stron na sekundę), "
                 "przez co serwer zwalnia. Sprawdź, który program zajmuje najwięcej pamięci, i zakończ zbędne procesy."
-            ))
+            ), rada=RADA_PAMIEC)
         if pamiec.get("swap_razem_b"):
             swap_proc = 100.0 * pamiec["swap_uzyte_b"] / pamiec["swap_razem_b"]
             if _poziom(swap_proc, self.progi["swap_proc"]) and not poziom:
@@ -121,27 +132,30 @@ class Zbieracz:
                     "informacja", "pamiec", "swap",
                     f"Pamięć zapasowa na dysku (swap) jest zajęta w {_procent(swap_proc)} ({bajty_tekst(pamiec['swap_uzyte_b'])}), "
                     "ale system teraz z niej nie korzysta. To ślad wcześniejszego braku pamięci RAM, a nie bieżący problem.",
+                    rada="Nic nie trzeba robić. Pamięć zapasowa zwolni się, gdy programy znów użyją tych danych albo po ich ponownym uruchomieniu.",
                 )
         if pamiec.get("oom_od_rozruchu"):
             self.dodaj("informacja", "pamiec", "oom", (
                 f"Od uruchomienia serwera system musiał zamknąć {liczba_z_nazwa(pamiec['oom_od_rozruchu'], 'proces', 'procesy', 'procesów')} "
                 "z powodu braku pamięci RAM."
-            ))
+            ), rada="Sprawdź, które programy zajmują najwięcej pamięci i czy któryś nie zajmuje jej coraz więcej.")
 
     def procesor(self) -> None:
         procesor = _slownik(self.stan.get("procesor"))
         if not procesor:
             return
         psi = procesor.get("psi") or {}
-        for pole, prog, obszar, opis in (
-            ("cpu_some10", "psi_cpu_some10", "procesor", "Programy czekają w kolejce na wolny procesor ({} czasu w ostatnich 10 sekundach), więc serwer zwalnia."),
+        for pole, prog, obszar, opis, rada in (
+            ("cpu_some10", "psi_cpu_some10", "procesor", "Programy czekają w kolejce na wolny procesor ({} czasu w ostatnich 10 sekundach), więc serwer zwalnia.", RADA_PROCESOR),
             (
                 "pamiec_full10", "psi_pamiec_full10", "pamiec",
                 "Programy stoją, bo system szuka wolnej pamięci RAM ({} czasu w ostatnich 10 sekundach). Serwer zwalnia — zakończ zbędne procesy.",
+                RADA_PAMIEC,
             ),
             (
                 "io_full10", "psi_io_full10", "dysk",
                 "Programy stoją, bo dysk nie nadąża z odczytem i zapisem ({} czasu w ostatnich 10 sekundach). Serwer zwalnia.",
+                RADA_DYSK_OCZEKIWANIE,
             ),
         ):
             wartosc = psi.get(pole)
@@ -149,7 +163,7 @@ class Zbieracz:
                 continue
             poziom = _poziom(wartosc, self.progi[prog])
             if poziom:
-                self.dodaj(poziom, obszar, f"psi-{pole}", opis.format(_procent(wartosc)))
+                self.dodaj(poziom, obszar, f"psi-{pole}", opis.format(_procent(wartosc)), rada=rada)
         if procesor.get("obciazenie") and procesor.get("watki"):
             na_watek = procesor["obciazenie"][0] / procesor["watki"]
             poziom = _poziom(na_watek, self.progi["obciazenie_na_watek"])
@@ -157,23 +171,30 @@ class Zbieracz:
                 self.dodaj(poziom, "procesor", "obciazenie", (
                     f"Procesor jest przeciążony: na każdy jego wątek przypada średnio {na_watek:.1f}".replace(".", ",")
                     + " programu chcącego pracować (ostatnia minuta), więc część programów czeka w kolejce."
-                ))
+                ), rada=RADA_PROCESOR)
 
     def uslugi(self) -> None:
         for usluga in _lista(self.stan.get("uslugi")):
             nazwa, stan = usluga["jednostka"], usluga["stan"]
             if stan == "awaria":
-                self.dodaj("ostrzezenie", "usluga", nazwa, f"Usługa {nazwa} zatrzymała się z błędem. {usluga.get('uwaga') or ''}".strip(), nazwa, usluga.get("od"))
+                okresowa = bool(usluga.get("wyzwalacze")) or usluga.get("typ") == "oneshot"
+                rada = (
+                    f"Nie trzeba jej uruchamiać ręcznie, bo nie musi działać stale. Jeśli błąd się powtarza, sprawdź dziennik: journalctl -u {nazwa} -n 50."
+                    if okresowa else
+                    f"Uruchom usługę ponownie na jej stronie. Jeśli znów się zatrzyma, przyczynę znajdziesz w dzienniku: journalctl -u {nazwa} -n 50."
+                )
+                self.dodaj("ostrzezenie", "usluga", nazwa, f"Usługa {nazwa} zatrzymała się z błędem. {usluga.get('uwaga') or ''}".strip(), nazwa, usluga.get("od"), rada=rada)
             elif stan == "uruchamia" and usluga.get("pod_stan") == "auto-restart":
                 self.dodaj(
                     "ostrzezenie", "usluga", nazwa,
                     f"Usługa {nazwa} raz po raz uruchamia się ponownie, bo kolejne starty kończą się błędem. Sprawdź jej dziennik.", nazwa,
+                    rada=f"Ponowne uruchomienie nie pomoże, dopóki przyczyna nie zostanie usunięta. Sprawdź dziennik: journalctl -u {nazwa} -n 50.",
                 )
             elif stan == "zatrzymana":
                 self.dodaj(
                     "ostrzezenie", "usluga", nazwa,
                     f"Usługa {nazwa} powinna działać (uruchamia się razem z serwerem), ale jest zatrzymana. Uruchom ją ponownie albo sprawdź jej dziennik.",
-                    nazwa, usluga.get("od"),
+                    nazwa, usluga.get("od"), rada="Uruchom ją ponownie na jej stronie.",
                 )
 
     def kontenery(self) -> None:
@@ -183,16 +204,22 @@ class Zbieracz:
                 self.dodaj(
                     "ostrzezenie", "kontener", nazwa,
                     f"Kontener {nazwa} raz po raz uruchamia się od nowa, bo jego program kończy pracę z błędem. Sprawdź dziennik kontenera.", nazwa,
+                    rada=f"Sprawdź dziennik kontenera: docker logs --tail 50 {nazwa}.",
                 )
             elif kontener.get("zdrowie") == "chory":
                 self.dodaj(
                     "ostrzezenie", "kontener", nazwa,
                     f"Kontener {nazwa} działa, ale nie przechodzi własnej kontroli działania: program w środku nie odpowiada tak, jak powinien.", nazwa,
+                    rada=f"Sprawdź dziennik kontenera: docker logs --tail 50 {nazwa}.",
                 )
             elif kontener["stan"] == "zatrzymany" and kontener.get("kod_wyjscia") not in (None, 0):
                 self.dodaj(
                     "ostrzezenie", "kontener", nazwa,
                     f"Kontener {nazwa} zatrzymał się z błędem (kod wyjścia {kontener['kod_wyjscia']}) i nie działa.", nazwa, kontener.get("od"),
+                    rada=(
+                        f"Jeśli kontener powinien działać, uruchom go: docker start {nazwa}. "
+                        "Jeśli to zadanie jednorazowe, sprawdź jego dziennik i usuń kontener."
+                    ),
                 )
 
     def procesy(self) -> None:
@@ -207,6 +234,7 @@ class Zbieracz:
                     + (f"bo program nadrzędny {rodzic} nie odebrał informacji o jego końcu." if rodzic else "bo program nadrzędny nie odebrał informacji o jego końcu.")
                     + " Nie zajmuje pamięci; zniknie po zakończeniu programu nadrzędnego.",
                     zombie["pid"], zombie.get("od"),
+                    rada="Zwykle nic nie trzeba robić: wpis nie zajmuje zasobów i zniknie po zakończeniu programu nadrzędnego.",
                 )
         for klucz, poziom, opis in (
             (
@@ -231,14 +259,21 @@ class Zbieracz:
             ),
         ):
             for proces in procesy.get(klucz, []):
-                self.dodaj(poziom, "proces", f"{klucz}-{proces['pid']}", opis.format(nazwa=proces["nazwa"], pid=proces["pid"], pamiec=bajty_tekst(proces["pamiec_b"])), proces["pid"])
+                self.dodaj(
+                    poziom, "proces", f"{klucz}-{proces['pid']}", opis.format(nazwa=proces["nazwa"], pid=proces["pid"], pamiec=bajty_tekst(proces["pamiec_b"])),
+                    proces["pid"], rada=RADY_PROCESOW[klucz],
+                )
 
     def maszyny(self) -> None:
         for strefa in _slownik(self.stan.get("maszyny")).get("strefy", []):
             for maszyna in strefa["maszyny"]:
                 if maszyna["podejrzenie_zawieszenia"]:
                     cel = {"strefa": strefa["strefa"], "gniazdo": maszyna["gniazdo"]}
-                    self.dodaj("ostrzezenie", "maszyna", f"{strefa['strefa']}-{maszyna['gniazdo']}", f"Maszyna {strefa['strefa']} (gniazdo {maszyna['gniazdo']}): {maszyna['powod_podejrzenia']}", cel)
+                    self.dodaj(
+                        "ostrzezenie", "maszyna", f"{strefa['strefa']}-{maszyna['gniazdo']}",
+                        f"Maszyna {strefa['strefa']} (gniazdo {maszyna['gniazdo']}): {maszyna['powod_podejrzenia']}", cel,
+                        rada="Zatrzymaj maszynę na jej stronie. Wyniki pracy pozostawione na tej maszynie zostaną utracone.",
+                    )
 
     def siec(self) -> None:
         siec = _slownik(self.stan.get("siec"))
@@ -253,6 +288,10 @@ class Zbieracz:
                 self.dodaj(
                     "krytyczny" if interfejs["rola"] == "publiczny" else "ostrzezenie", "siec", interfejs["nazwa"],
                     f"Połączenie sieciowe {interfejs['nazwa']} ({opis}) {powod}. {skutek}", interfejs["nazwa"],
+                    rada=(
+                        "Serwer nie ma połączenia z internetem. Sprawdź sieć w konsoli awaryjnej dostawcy (OVH)."
+                        if interfejs["rola"] == "publiczny" else RADA_TUNEL
+                    ),
                 )
         wireguard = _slownik(siec.get("wireguard"))
         for peer in wireguard.get("peery", []):
@@ -263,9 +302,16 @@ class Zbieracz:
         for sprawdzenie in monitoring.get("sprawdzenia", []):
             stan = str(sprawdzenie.get("stan", "")).lower()
             if stan in ("brak", "awaria", "blad", "błąd"):
-                self.dodaj("ostrzezenie", "siec", f"monitoring-{sprawdzenie['nazwa']}", f"Monitoring sieci zgłasza problem: {sprawdzenie['nazwa']} — {sprawdzenie.get('szczegoly') or stan}.", sprawdzenie["nazwa"])
+                self.dodaj(
+                    "ostrzezenie", "siec", f"monitoring-{sprawdzenie['nazwa']}",
+                    f"Monitoring sieci zgłasza problem: {sprawdzenie['nazwa']} — {sprawdzenie.get('szczegoly') or stan}.", sprawdzenie["nazwa"],
+                    rada="Zobacz szczegóły sprawdzenia w obszarze Sieć.",
+                )
         if monitoring and monitoring.get("wiek_s", 0) > 600:
-            self.dodaj("informacja", "siec", "monitoring-wiek", f"Monitoring sieci nie odświeżył wyników od {czas_trwania(monitoring['wiek_s'])}, więc mogą być nieaktualne.")
+            self.dodaj(
+                "informacja", "siec", "monitoring-wiek", f"Monitoring sieci nie odświeżył wyników od {czas_trwania(monitoring['wiek_s'])}, więc mogą być nieaktualne.",
+                rada="Sprawdź, czy działa zadanie monitoringu sieci prywatnej.",
+            )
 
     def peer_wireguard(self, peer: dict[str, Any]) -> None:
         """Serwery mają stały ruch przez WireGuard, więc ich cisza to awaria; komputer właściciela łączy się tylko wtedy, gdy jest włączony."""
@@ -274,9 +320,13 @@ class Zbieracz:
         uzgodnienie = peer.get("ostatnie_uzgodnienie")
         if uzgodnienie is None:
             if serwer:
-                self.dodaj("ostrzezenie", "siec", f"danaco-vrack-{nazwa}", f"Tunel danaco-vrack: serwer {nazwa} jeszcze ani razu nie połączył się przez sieć prywatną.", nazwa)
+                self.dodaj("ostrzezenie", "siec", f"danaco-vrack-{nazwa}", f"Tunel danaco-vrack: serwer {nazwa} jeszcze ani razu nie połączył się przez sieć prywatną.", nazwa, rada=RADA_TUNEL)
             else:
-                self.dodaj("informacja", "siec", f"danaco-vrack-{nazwa}", f"Tunel danaco-vrack: {nazwa} jeszcze nie połączył się przez sieć prywatną — to normalne, dopóki nie zacznie z niej korzystać.", nazwa)
+                self.dodaj(
+                    "informacja", "siec", f"danaco-vrack-{nazwa}",
+                    f"Tunel danaco-vrack: {nazwa} jeszcze nie połączył się przez sieć prywatną — to normalne, dopóki nie zacznie z niej korzystać.", nazwa,
+                    rada="Nic nie trzeba robić.",
+                )
             return
         wiek = self.k.teraz_unix() - _czas(uzgodnienie)
         poziom = _poziom(wiek, self.progi["wg_uzgodnienie_s"])
@@ -286,12 +336,13 @@ class Zbieracz:
             self.dodaj(
                 poziom, "siec", f"danaco-vrack-{nazwa}",
                 f"Tunel danaco-vrack: ostatnie połączenie z serwerem {nazwa} było {czas_trwania(wiek)} temu — sieć prywatna mogła się zerwać "
-                "(serwery łączą się wtedy zapasowo przez SSH).", nazwa,
+                "(serwery łączą się wtedy zapasowo przez SSH).", nazwa, rada=RADA_TUNEL,
             )
         else:
             self.dodaj(
                 "informacja", "siec", f"danaco-vrack-{nazwa}",
                 f"Tunel danaco-vrack: {nazwa} nie łączył się od {czas_trwania(wiek)} — to normalne, gdy jest wyłączony albo nie korzysta z sieci prywatnej.", nazwa,
+                rada="Nic nie trzeba robić.",
             )
 
     def sasiad(self, sasiad: dict[str, Any]) -> None:
@@ -315,7 +366,10 @@ class Zbieracz:
         tekst = f"{poczatek} od {czas_trwania(brak_s)}" + (f" {szczegol}." if szczegol else ".")
         if powod and not powod.startswith(poczatek):
             tekst += f" {powod}"
-        self.dodaj(poziom, "sasiad", serwer, tekst, serwer, kontakt or iso(od))
+        self.dodaj(
+            poziom, "sasiad", serwer, tekst, serwer, kontakt or iso(od),
+            rada="Sprawdź, czy drugi serwer działa i czy działa na nim usługa danaco-diagnostic.",
+        )
 
     def kosz(self) -> None:
         kosz = _slownik(self.stan.get("kosz"))
@@ -325,7 +379,10 @@ class Zbieracz:
             if dysk["punkt"] == "/danaco" and dysk.get("uzycie_proc", 0) >= PROG_ZAPELNIENIA_DYSKU_KOSZ_PROC:
                 czyszczenie = czas_lokalny(unix_z_iso(kosz.get("nastepne_czyszczenie")), "%Y-%m-%d o %H:%M")
                 kiedy = f" Kosz opróżni się sam {czyszczenie}." if czyszczenie else ""
-                self.dodaj("informacja", "kosz", "rozmiar", f"Kosz zajmuje {bajty_tekst(kosz['rozmiar_b'])}, a dysk /danaco jest zapełniony w {_procent(dysk['uzycie_proc'])}.{kiedy}")
+                self.dodaj(
+                    "informacja", "kosz", "rozmiar", f"Kosz zajmuje {bajty_tekst(kosz['rozmiar_b'])}, a dysk /danaco jest zapełniony w {_procent(dysk['uzycie_proc'])}.{kiedy}",
+                    rada="Nic nie trzeba robić: kosz opróżnia się sam. Jeśli miejsce jest potrzebne od razu, opróżnienie kosza zleca właściciel.",
+                )
 
     def powiadomienia(self) -> None:
         teraz = time.monotonic()
@@ -350,7 +407,11 @@ class Zbieracz:
                     continue
             self.pamiec.powiadomienia = sorted(wpisy.values(), key=lambda w: w["od"], reverse=True)[:MAX_POWIADOMIEN]
         for wpis in self.pamiec.powiadomienia:
-            self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"])
+            rada = (
+                f"Usługa działa ponownie. Jeśli to się powtarza, sprawdź dziennik: journalctl -u {wpis['jednostka']} -n 50."
+                if wpis["wynik"] == "success" else f"Sprawdź dziennik usługi: journalctl -u {wpis['jednostka']} -n 50."
+            )
+            self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"], rada=rada)
 
     def zbierz(self) -> list[dict[str, Any]]:
         for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.powiadomienia):

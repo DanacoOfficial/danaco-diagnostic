@@ -62,6 +62,7 @@ class Kontekst:
     tabela_procesow: list[Any] = field(default_factory=list)
     nazwy_kontenerow: dict[str, str] = field(default_factory=dict)
     pamiec_grup: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
+    potomne: dict[int, int] = field(default_factory=dict)
     sasiedzi: dict[str, Any] = field(default_factory=dict)
     czy_sesja_aktywna: Callable[[Any], bool] = sesja_uznana_za_aktywna
 

@@ -259,5 +259,23 @@ class TestAlarmow(PrzypadekZKatalogiem):
         self.assertEqual([a["obszar"] for a in wynik], ["dysk"])
 
 
+    def test_identyfikator_i_rada(self) -> None:
+        stan = stan_zdrowy()
+        stan["dyski"] = [{"punkt": "/danaco", "uzycie_proc": 96.0, "inody_proc": 1.0, "wolne_b": GIB}]
+        stan["uslugi"] = [
+            {"jednostka": "danaco-a.service", "stan": "awaria", "uwaga": None, "wyzwalacze": [], "typ": "simple"},
+            {"jednostka": "danaco-b.service", "stan": "awaria", "uwaga": None, "wyzwalacze": ["danaco-b.timer"], "typ": "oneshot"},
+        ]
+        wynik = self.alarmy(stan)
+        po_celu = {a["cel"]: a for a in wynik}
+        self.assertEqual(po_celu["/danaco"]["id"], "dysk:/danaco:krytyczny")
+        self.assertIn("Zwolnij miejsce", po_celu["/danaco"]["rada"])
+        self.assertIn("Uruchom usługę ponownie", po_celu["danaco-a.service"]["rada"])
+        self.assertIn("journalctl -u danaco-a.service", po_celu["danaco-a.service"]["rada"])
+        self.assertIn("nie musi działać stale", po_celu["danaco-b.service"]["rada"])
+        self.assertEqual(len({a["id"] for a in wynik}), len(wynik))
+        self.assertTrue(all(a["rada"] for a in wynik))
+
+
 if __name__ == "__main__":
     unittest.main()

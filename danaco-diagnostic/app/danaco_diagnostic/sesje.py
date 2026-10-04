@@ -168,7 +168,7 @@ def _claude(k: Kontekst) -> list[dict[str, Any]]:
         cpu = [x.cpu_proc for x in (p, *potomkowie) if x.cpu_proc is not None]
         opis = do_slownika(k, p, po_pid)
         wynik.append({
-            **{pole: opis[pole] for pole in ("pid", "start", "akcje", "blokada", "skutek", "ryzyko")},
+            **{pole: opis[pole] for pole in ("pid", "start", "akcje", "blokada", "skutek", "ryzyko", "blokada_rodzaj")},
             "konto": p.uzytkownik,
             "nazwa": nazwa,
             "katalog_roboczy": p.cwd,
