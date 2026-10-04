@@ -32,7 +32,7 @@ w `README.md` katalogu diagnostyki.
 | `alarmy.py` | alarmy z progów, stanu i dziennika powiadomień | admin | tak |
 | `trend.py` | trend z ostatniej godziny (60 punktów co minutę, zapis do `/run`) | admin | tak |
 | `stan.py` | złożenie stanu serwera i stanu zbiorczego | admin | tak |
-| `sasiedzi.py` | stan drugiego serwera (HTTP, zapasowo SSH) i przekazywanie mu podpisanych poleceń | admin | tak |
+| `sasiedzi.py` | stan drugiego serwera (HTTP, zapasowo SSH przez jedno trwałe połączenie) i przekazywanie mu podpisanych poleceń | admin | tak |
 | `uwierzytelnianie.py` | hasło właściciela, limit prób, tokeny akcji, podpisy HMAC i nonce | admin | tak |
 | `akcje.py` | zamknięta lista akcji: walidacja, opis dla okna potwierdzenia, wykonanie | admin | tak |
 | `strona.py` | `index.html` z szablonu i stanu, zapis atomowy | admin (obszar strony) | tak |

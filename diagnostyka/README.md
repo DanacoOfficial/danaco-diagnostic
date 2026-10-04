@@ -30,7 +30,7 @@ wyjścia z czyszczenia `/danaco/wymiana` (7 dni) — bez niej zniknąłby progra
 
 ## Obsługa strony
 1. Otwórz `index.html` z dysku K: (plik zawiera ostatni stan, więc czyta się go bez połączenia z usługą) albo wejdź na
-   adres usługi: `http://10.77.0.2:8960` (danaco-nexus) lub `http://10.77.0.1:8960` (danaco-server) w sieci WireGuard.
+   adres usługi: `http://10.77.0.2:9180` (danaco-nexus) lub `http://10.77.0.1:9180` (danaco-server) w sieci WireGuard.
 2. Gdy usługa jest osiągalna, strona odświeża stan co 5 s i włącza przyciski napraw; gdy nie — pokazuje, od kiedy jest
    stan z pliku, i wyłącza przyciski z podaniem powodu.
 3. Naprawa: przycisk → okno z opisem skutków, ryzykiem i informacją, czy da się ją cofnąć → hasło właściciela
@@ -65,8 +65,11 @@ i znaczkiem) oraz czy da się to cofnąć. Te same treści przychodzą z usługi
 | Zatrzymaj maszynę | wymusza koniec sesji maszyny wirtualnej | niskie dla zawieszonej, średnie dla działającej | nie; zawartość maszyny znika |
 | Uruchom serwer ponownie | restart całego serwera po 15 s | wysokie | nie; wymaga wpisania nazwy serwera |
 
-Procesy krytyczne (PID 1, wątki jądra, usługa diagnostyki, procesy chronionych usług takich jak SSH, systemd, Docker, a także
-aktywne sesje Claude) nie mają przycisku: zamiast niego strona pokazuje, dlaczego ich nie wolno kończyć.
+Procesy krytyczne (PID 1, wątki jądra, usługa diagnostyki, procesy chronionych usług takich jak SSH, systemd, Docker, procesy
+wiszące w stanie D, zombie oraz aktywne sesje Claude) nie mają przycisku: zamiast niego strona pokazuje, dlaczego ich nie wolno
+kończyć. Sesja Claude Code jest aktywna, dopóki używa procesora (ponad 0,5% w ostatnich 10 minutach) albo w ostatnich
+30 minutach zapisała transkrypt lub zdarzenie niezakończonej sesji; sesja bez śladów na dysku jest uznawana za aktywną
+przez pierwszą godzinę działania.
 
 ## Instalacja i aktualizacja
 ```
@@ -85,7 +88,7 @@ Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
    wysyła ten sam klucz przez SSH na drugi serwer (nie jest nigdzie wypisywany);
 4. instaluje nakładkę `/usr/local/sbin/danaco-diagnostyka`, jednostkę `danaco-diagnostyka.service` i (dla wyjścia
    w `/danaco/wymiana`) regułę tmpfiles;
-5. dodaje regułę UFW dla portu z ustawień (domyślnie `8960/tcp`) tylko z interfejsu WireGuard, a własną regułę dla
+5. dodaje regułę UFW dla portu z ustawień (domyślnie `9180/tcp`) tylko z interfejsu WireGuard, a własną regułę dla
    poprzedniego portu usuwa (`--bez-zapory` pomija ten krok); włącza i uruchamia usługę, sprawdza `GET /api/zdrowie`
    i uruchamia samokontrolę.
 
@@ -108,10 +111,10 @@ Kontrakt wersji 1 z uzupełnieniami; trwała wersja tej specyfikacji (katalog se
 |---|---|
 | Jednostka, polecenie | `danaco-diagnostyka.service` (root, `Type=notify`, strażnik 90 s), `/usr/local/sbin/danaco-diagnostyka {usluga,stan,strona,wykonaj-podpisane,sprawdz}` |
 | Interpreter | `/usr/bin/python3`, tylko biblioteka standardowa |
-| Nasłuch | `127.0.0.1:8960` i adres WireGuard serwera (`10.77.0.2` nexus, `10.77.0.1` server; `IP_FREEBIND`, więc działa przed powstaniem `wg-danaco`); nigdy adresy publiczne ani vRack |
+| Nasłuch | `127.0.0.1:9180` i adres WireGuard serwera (`10.77.0.2` nexus, `10.77.0.1` server; `IP_FREEBIND`, więc działa przed powstaniem `wg-danaco`); nigdy adresy publiczne ani vRack |
 | Ustawienia | `<wyjscie>/diagnostic-config/ustawienia.json` (dowiązanie `/etc/danaco/diagnostyka/ustawienia.json`) |
 | Klucz serwerów | `/etc/danaco/diagnostyka/klucz-serwerow` (0600, 64 znaki szesnastkowe, ten sam na obu serwerach) |
-| Stan bieżący | `/run/danaco-diagnostyka/stan.json` (stan lokalny), `trend.json`, `nonce` |
+| Stan bieżący | `/run/danaco-diagnostyka/stan.json` (stan lokalny), `trend.json`, `nonce`, `ssh-<konto>/<serwer>` (gniazdo trwałego połączenia zapasowej drogi SSH) |
 | Dziennik | `journalctl -t danaco-diagnostyka` oraz `<wyjscie>/logs/akcje-RRRR-MM.jsonl` |
 | Rytm | próbka 10 s, `index.html` 60 s, drugi serwer 15 s, kosz 900 s, trend 60 punktów co 60 s |
 
@@ -122,7 +125,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 |---|---|
 | `serwer`, `serwer_akcji` | nazwa tego serwera i serwera przyjmującego hasło (danaco-nexus) |
 | `wyjscie` | jedyne miejsce ścieżki katalogu wyjścia |
-| `port`, `nasluch` | port (8960) i adresy IPv4 nasłuchu |
+| `port`, `nasluch` | port (9180; 8960 należy do Nexus One) i adresy IPv4 nasłuchu |
 | `adresy_strony` | adresy, pod którymi strona szuka usługi (kolejność: lokalny, nexus, server); są też dozwolonymi źródłami CORS |
 | `sasiedzi` | drugi serwer: `serwer`, `adresy` (HTTP przez WireGuard), `ssh` (alias zapasowy), `ssh_konto` |
 | `haslo_modul` | plik `haslo.py` (tylko serwer naprawczy; `null` na danaco-server) |
@@ -153,7 +156,7 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 | `maszyny` | `strefy[]`: `strefa`, `gniazda`, `wolne_gb`, `kolejka`, `maszyny[]` (`gniazdo`, `stan`, `sesja`, `wlasciciel`, `rola`, `od`, `podejrzenie_zawieszenia`, `powod_podejrzenia`, `trwa_s`, `bezczynna_s`, `akcje`) |
 | `siec` | `interfejsy`, `wireguard` (`jest`, `port`, `peery[]` z uzgodnieniem i licznikami), `sasiedzi` (droga: `wireguard`, `ssh`, `brak`), `monitoring_sieci` |
 | `sesje` | `claude[]` (proces, nazwa, katalog, pamięć, procesor, wersja, podprocesy, rodzaj `sesja`/`podagent`/`nexus`, `ostatnia_aktywnosc`), `katalogi[]` |
-| `kosz` | `rozmiar_b`, `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono` |
+| `kosz` | `rozmiar_b` (miejsce zajęte na dysku, w blokach, jak `du`), `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono` |
 | `alarmy` | `poziom` (`krytyczny`, `ostrzezenie`, `informacja`), `obszar`, `tekst`, `od`, `cel` |
 | `trend` | `krok_s` (60), `punkty[]`: `t`, `cpu_proc`, `pamiec_uzyta_proc`, `swap_uzyte_b`, `obciazenie`, `psi_cpu`, `psi_pamiec`, `psi_io` |
 
@@ -199,7 +202,7 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 ### Akcje (zamknięta lista)
 | Akcja | Cel | Reguły | Wykonanie |
 |---|---|---|---|
-| `zakoncz-proces` | `{"pid", "start"}` | proces istnieje, `start` się zgadza; nie jest: wątkiem jądra, PID 1, usługą diagnostyki ani jej procesem pomocniczym, procesem chronionej usługi, zombie, aktywną sesją Claude Code (ostatnia aktywność < 30 min) | `SIGTERM`, po 10 s `SIGKILL`, przez `pidfd` (numer nie może wskazać innego programu) |
+| `zakoncz-proces` | `{"pid", "start"}` | proces istnieje, `start` się zgadza; nie jest: wątkiem jądra, PID 1, usługą diagnostyki ani jej procesem pomocniczym, procesem chronionej usługi, zombie (akcja na rodzicu), procesem wiszącym w stanie D, aktywną sesją Claude Code (definicja aktywności wyżej, w „Naprawy”) | `SIGTERM`, po 10 s `SIGKILL`, przez `pidfd` (numer nie może wskazać innego programu) |
 | `restart-uslugi` | `{"jednostka"}` | `*.service`, pasuje do `uslugi_restart`, nie do `uslugi_chronione`, załadowana | `systemctl restart --no-block`, do 30 s czekania na nowe wywołanie i stan `active`; własna usługa przez `systemd-run` za 2 s |
 | `zwolnij-pamiec-podreczna` | `{}` | jedna naraz | `sync`, `3` do `/proc/sys/vm/drop_caches`; wynik: pamięć przed i po |
 | `zatrzymaj-maszyne` | `{"strefa", "gniazdo"}` | tylko serwer z maszynami; strefa i gniazdo istnieją; gniazdo ma sesję (pośrednik kończy tylko sesje — maszynę działającą bez sesji wyłącza restart usługi `danaco-srodowiska`) | pośrednik stref: koniec sesji z wymuszeniem; odpowiedź bez zakończonej sesji jest błędem |
@@ -208,7 +211,9 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 Przepływ: `przygotuj` (walidacja i opis z żywych danych, jednorazowy token 120 s związany z serwerem, akcją, celem i adresem; najwyżej
 20 aktywnych) → `wykonaj` (token zużywa się przy pierwszej próbie niezależnie od wyniku; sprawdzenie potwierdzenia, hasła, ponowna
 walidacja celu) → wpis w dzienniku (`akcja=… serwer=… cel=… zrodlo=… wynik=… zdarzenie=…`; błędne hasło `LOG_WARNING`,
-wykonanie `LOG_NOTICE`).
+wykonanie `LOG_NOTICE`). Zdarzenia: `przygotuj`, `wykonanie` i `polecenie-podpisane` (polecenie między serwerami). Odmowy
+zapisuje się także wtedy, gdy żądanie odpada przed walidacją celu (`wynik=odmowa:<kod>`; pola akcji i celu tylko wtedy, gdy
+żądanie je zawierało). Przy blokadzie licznikiem prób `przygotuj` i `wykonaj` zwracają `za-duzo-prob` z polem `odblokowanie`.
 
 **Hasło**: funkcje `wczytaj()` i `zgodne(haslo, zapis)` modułu `haslo.py` ładowanego przy każdym sprawdzeniu (zmiany działają bez restartu;
 plik nie jest zmieniany). Limit: 5 błędów z adresu w 15 min blokuje adres na 15 min, 10 błędów łącznie w 60 min blokuje wszystkie naprawy
@@ -217,8 +222,15 @@ dzienniku, plikach ani poleceniach do drugiego serwera.
 
 **Akcje na danaco-server**: hasło sprawdza tylko danaco-nexus. Po sprawdzeniu wysyła polecenie `{"akcja", "cel", "tryb": "przygotuj"|"wykonaj",
 "zlecil", "czas", "nonce"}` (JSON z posortowanymi kluczami) z nagłówkiem `X-Diagnostyka-Podpis: HMAC-SHA256(klucz, treść)` — HTTP przez
-WireGuard, a gdy go nie ma, `ssh danaco-server sudo danaco-diagnostyka wykonaj-podpisane`. Odbiorca sprawdza podpis, okno ±30 s, jednorazowość
+WireGuard, a gdy go nie ma, zapasową drogą SSH (opis niżej) jako `sudo danaco-diagnostyka wykonaj-podpisane`. Odbiorca sprawdza podpis, okno ±30 s, jednorazowość
 `nonce` (plik z blokadą) i nadawcę (tylko serwer naprawczy), po czym waliduje cel na własnych danych. Serwer naprawczy nie przyjmuje poleceń od innych.
+
+**Zapasowa droga SSH**: gdy HTTP przez WireGuard nie przechodzi, usługa czyta stan sąsiada i wysyła polecenia przez SSH. Tożsamość konta
+z `ssh_konto` nadaje `setpriv --reuid … --regid … --init-groups` (nie `runuser`, który co próbę otwierałby sesję PAM i zaśmiecał dziennik
+wpisami `pam_unix(runuser) session opened/closed`). Wszystkie wywołania idą przez jedno trwałe połączenie: proces `ssh -N` z
+`ControlMaster=yes` jest dzieckiem usługi, a jego gniazdo leży w `/run/danaco-diagnostyka/ssh-<konto>/<serwer>` (katalog 0700, właściciel
+konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednostka wymaga więc `setpriv` (util-linux), zachowania
+`CAP_SETUID`/`CAP_SETGID` (bez `NoNewPrivileges=yes`) i dostępu do katalogu domowego konta (bez `ProtectHome`), bo `ssh` czyta `~/.ssh`.
 
 ### Kody błędów
 `zle-haslo`, `haslo-nieustawione`, `za-duzo-prob` (z `odblokowanie`), `token-niewazny`, `potwierdzenie-niezgodne`, `cel-niedozwolony` (komunikat
@@ -238,7 +250,7 @@ WireGuard, a gdy go nie ma, `ssh danaco-server sudo danaco-diagnostyka wykonaj-p
 ## Rozwiązywanie problemów
 | Objaw | Co sprawdzić |
 |---|---|
-| strona pokazuje stan z pliku i wyłączone przyciski | `systemctl status danaco-diagnostyka`; z komputera: `http://10.77.0.2:8960/api/zdrowie` (WireGuard musi działać) |
+| strona pokazuje stan z pliku i wyłączone przyciski | `systemctl status danaco-diagnostyka`; z komputera: `http://10.77.0.2:9180/api/zdrowie` (WireGuard musi działać) |
 | „Hasło właściciela nie jest ustawione” | ustaw hasło poleceniem `/haslo-ustaw` w sesji Claude |
 | usługa nie startuje | `journalctl -t danaco-diagnostyka -n 30` (błąd w `ustawienia.json` wypisuje pole i powód) |
 | `index.html` się nie odświeża | `danaco-diagnostyka sprawdz`; szablon `app/szablon/index.html` musi mieć miejsce na stan |

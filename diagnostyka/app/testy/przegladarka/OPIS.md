@@ -2,9 +2,10 @@
 
 ## Cel
 Scenariusze testu strony w przeglądarce (Playwright, Node.js): sprawdzają `index.html` z osadzonym stanem
-otwarty z dysku i w trybie na żywo, okno potwierdzenia akcji, dymki z opisami, obsługę klawiatury, szerokość
-400 px oraz tryb jasny i ciemny. Uruchamia je `test_strona_przegladarka.py` (pomijany, gdy brak Node.js
-albo Playwright).
+otwarty z dysku i w trybie na żywo, okna potwierdzenia wszystkich napraw, dymki z opisami, obsługę klawiatury,
+audyt dostępności axe-core, szerokości 400, 820 i 1366 px oraz tryb jasny i ciemny. Uruchamia je
+`test_strona_przegladarka.py`, pomijany, gdy brak Node.js, modułu Playwright albo przeglądarki Chromium
+(scenariusze kończą się wtedy kodem wyjścia 3).
 
 ## Kto korzysta
 Konto `admin` przy weryfikacji strony; test jest pomijany w środowisku bez przeglądarki.
