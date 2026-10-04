@@ -50,6 +50,8 @@ while [ $# -gt 0 ]; do
 		*) blad "Nieznana opcja: $1 (pomoc: --help)" ;;
 	esac
 done
+# Instalator na drugim serwerze nie dostaje --korzen, więc tryb próbny zainstalowałby tam program naprawdę.
+[ -z "$KORZEN" ] || [ -z "$ZDALNIE" ] || blad "Tryb próbny (--korzen) nie działa razem z wdrożeniem zdalnym (--zdalnie)."
 
 wersja_z_repozytorium() {
 	git -C "$ZRODLO" rev-parse --git-dir >/dev/null 2>&1 || return 0
@@ -154,8 +156,17 @@ krok_prawa() {
 }
 
 krok_ustawienia() {
-	local ustawienia="$WYJSCIE/diagnostic-config/ustawienia.json" szablon="$ZRODLO/diagnostic-config/ustawienia-$SERWER.json"
-	[ -e "$ustawienia" ] || install -m 0644 "$szablon" "$ustawienia"
+	local ustawienia="$WYJSCIE/diagnostic-config/ustawienia.json" szablon="$ZRODLO/diagnostic-config/ustawienia-$SERWER.json" dotychczasowe=""
+	if [ ! -e "$ustawienia" ]; then
+		[ ! -e "$USTAWIENIA_LINK" ] || dotychczasowe=$(readlink -f "$USTAWIENIA_LINK")
+		# Zmiana katalogu wyjścia nie może cofnąć ustawień do wartości startowych (port, progi, adresy drugiego serwera).
+		if [ -n "$dotychczasowe" ] && [ -f "$dotychczasowe" ] && [ "$dotychczasowe" != "$ustawienia" ]; then
+			install -m 0644 "$dotychczasowe" "$ustawienia"
+			info "Ustawienia przeniesione z $dotychczasowe; poprzedni katalog wyjścia ($(dirname "$(dirname "$dotychczasowe")")) zostaje bez zmian."
+		else
+			install -m 0644 "$szablon" "$ustawienia"
+		fi
+	fi
 	/usr/bin/python3 - "$ustawienia" "$WYJSCIE" "$SERWER" <<'PY'
 import json, os, sys
 plik, wyjscie, serwer = sys.argv[1:4]
@@ -211,16 +222,32 @@ krok_pliki_systemowe() {
 	info "Pliki systemowe: $NAKLADKA, $JEDNOSTKA$([ -e "$TMPFILES" ] && echo ", $TMPFILES")."
 }
 
+reguly_zapory() {
+	ufw status | sed -nE 's@^([0-9]+)/tcp on ([^ ]+) +ALLOW .*# danaco-diagnostyka$@\1 \2@p' | sort -u
+}
+
 krok_zapora() {
 	[ -z "$KORZEN" ] && [ "$BEZ_ZAPORY" = 0 ] || return 0
 	command -v ufw >/dev/null 2>&1 || { info "Brak ufw — pomijam regułę zapory."; return 0; }
 	ufw status | grep -q '^Status: active' || { info "UFW jest nieaktywna — pomijam regułę zapory."; return 0; }
-	local interfejs port
+	local interfejs port stary_port stary_interfejs jest=0
 	interfejs=$(ustawienie "$USTAWIENIA_LINK" siec.wireguard)
 	port=$(ustawienie "$USTAWIENIA_LINK" port)
 	[ -n "$interfejs" ] || { info "Ustawienia nie wskazują interfejsu WireGuard — pomijam regułę zapory."; return 0; }
-	if ufw status | grep -q 'danaco-diagnostyka'; then
-		info "Reguła zapory dla diagnostyki już istnieje."
+	# Reguła z poprzedniego portu albo interfejsu zostawałaby otwarta, a nowy port byłby zablokowany.
+	while read -r stary_port stary_interfejs; do
+		if [ "$stary_port" = "$port" ] && [ "$stary_interfejs" = "$interfejs" ]; then
+			jest=1
+		else
+			if ufw --force delete allow in on "$stary_interfejs" to any port "$stary_port" proto tcp >/dev/null; then
+				info "Usunięto nieaktualną regułę zapory: port $stary_port/tcp z interfejsu $stary_interfejs."
+			else
+				info "UWAGA: nie udało się usunąć nieaktualnej reguły zapory (port $stary_port/tcp) — usuń ją ręcznie (ufw status numbered)."
+			fi
+		fi
+	done < <(reguly_zapory)
+	if [ "$jest" = 1 ]; then
+		info "Reguła zapory dla diagnostyki już istnieje (port $port/tcp z interfejsu $interfejs)."
 	else
 		ufw allow in on "$interfejs" to any port "$port" proto tcp comment 'danaco-diagnostyka' >/dev/null
 		info "Dodano regułę zapory: port $port/tcp tylko z interfejsu $interfejs."
@@ -300,12 +327,8 @@ usun_zrodlo() {
 }
 
 odinstaluj() {
-	local rm interfejs="" port="" plik
+	local rm plik stary_port stary_interfejs
 	rm=$(wybierz_rm)
-	if [ -e "$USTAWIENIA_LINK" ]; then
-		interfejs=$(ustawienie "$USTAWIENIA_LINK" siec.wireguard)
-		port=$(ustawienie "$USTAWIENIA_LINK" port)
-	fi
 	if [ -z "$KORZEN" ]; then
 		systemctl disable --now danaco-diagnostyka.service 2>/dev/null || true
 	fi
@@ -315,9 +338,11 @@ odinstaluj() {
 	[ ! -d "$(dirname "$KLUCZ")" ] || "$rm" -rf "$(dirname "$KLUCZ")"
 	if [ -z "$KORZEN" ]; then
 		systemctl daemon-reload
-		if [ -n "$interfejs" ] && command -v ufw >/dev/null 2>&1 && ufw status | grep -q 'danaco-diagnostyka'; then
-			ufw --force delete allow in on "$interfejs" to any port "$port" proto tcp >/dev/null 2>&1 \
-				|| info "UWAGA: nie udało się usunąć reguły zapory — usuń ją ręcznie (ufw status numbered)."
+		if command -v ufw >/dev/null 2>&1; then
+			while read -r stary_port stary_interfejs; do
+				ufw --force delete allow in on "$stary_interfejs" to any port "$stary_port" proto tcp >/dev/null 2>&1 \
+					|| info "UWAGA: nie udało się usunąć reguły zapory (port $stary_port/tcp) — usuń ją ręcznie (ufw status numbered)."
+			done < <(reguly_zapory)
 		fi
 	fi
 	info "Usunięto usługę, nakładkę, regułę tmpfiles, ustawienia w /etc i klucz. Katalog wyjścia ($WYJSCIE) został — usuń go ręcznie, jeśli jest niepotrzebny."

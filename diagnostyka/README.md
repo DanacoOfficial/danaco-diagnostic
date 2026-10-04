@@ -76,20 +76,27 @@ app/danaco-diagnostyka-zainstaluj --sprawdz                    # samokontrola
 ```
 Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
 1. kopiuje `app/`, `diagnostic-config/`, `logs/OPIS.md` i `README.md` do katalogu wyjścia (domyślnie
-   `/danaco/wymiana/admin/diagnostyka`, docelowo `/danaco-diagnostic`), ustawia właściciela root i prawa 0755/0644;
+   `/danaco/wymiana/admin/diagnostyka`, docelowo `/danaco-diagnostic`), ustawia właściciela root i prawa 0755/0644,
+   a w `app/WERSJA` zapisuje wdrożoną wersję (skrót commita, z dopiskiem `-zmiany` przy niezatwierdzonych zmianach;
+   plik powstaje tylko w katalogu wyjścia, nie ma go w repozytorium);
 2. tworzy `diagnostic-config/ustawienia.json` z wartości startowych serwera (istniejącego nie nadpisuje) i dowiązanie
    `/etc/danaco/diagnostyka/ustawienia.json`;
 3. na serwerze naprawczym generuje klucz serwerów `/etc/danaco/diagnostyka/klucz-serwerow` (0600), a przy `--zdalnie`
    wysyła ten sam klucz przez SSH na drugi serwer (nie jest nigdzie wypisywany);
 4. instaluje nakładkę `/usr/local/sbin/danaco-diagnostyka`, jednostkę `danaco-diagnostyka.service` i (dla wyjścia
    w `/danaco/wymiana`) regułę tmpfiles;
-5. dodaje regułę UFW `8960/tcp` tylko z interfejsu WireGuard (`--bez-zapory` pomija), włącza i uruchamia usługę,
-   sprawdza `GET /api/zdrowie` i uruchamia samokontrolę.
+5. dodaje regułę UFW dla portu z ustawień (domyślnie `8960/tcp`) tylko z interfejsu WireGuard, a własną regułę dla
+   poprzedniego portu usuwa (`--bez-zapory` pomija ten krok); włącza i uruchamia usługę, sprawdza `GET /api/zdrowie`
+   i uruchamia samokontrolę.
+
+Pełna lista opcji: `app/danaco-diagnostyka-zainstaluj --help`. `--korzen <katalog>` to tryb próbny: pliki systemowe trafiają
+pod wskazany katalog, bez systemd i zapory; nie łączy się z `--zdalnie`, bo instalator na drugim serwerze działałby naprawdę.
 
 Zmiana ścieżki wyjścia (np. na `/danaco-diagnostic` po przebudowie katalogów): `app/danaco-diagnostyka-zainstaluj
---wyjscie /danaco-diagnostic` — program i ustawienia trzeba wtedy przenieść ręcznie albo wdrożyć ponownie z repozytorium;
-ścieżka jest tylko w polu `wyjscie` w `diagnostic-config/ustawienia.json` i w plikach pochodnych (nakładka, jednostka,
-tmpfiles), które instalator odtwarza.
+--wyjscie /danaco-diagnostic` (na obu serwerach albo z `--zdalnie danaco-server`). Instalator wdraża program z repozytorium
+w nowe miejsce, przenosi tam bieżące `ustawienia.json` (zmienia w nim tylko pole `wyjscie`), przestawia dowiązanie w `/etc`,
+odtwarza nakładkę i jednostkę, a regułę tmpfiles usuwa, gdy nowy katalog leży poza `/danaco/wymiana`. Poprzedni katalog
+wyjścia zostaje nietknięty (z dziennikiem akcji w `logs/`); po sprawdzeniu nowego miejsca usuń go przez `rm` (kosz).
 
 Testy (bez zmian w systemie): `cd app && /usr/bin/python3 -m unittest discover -s testy -t .`
 
@@ -140,7 +147,7 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 | `procesor` | `watki`, `uzycie_proc`, `obciazenie` [1, 5, 15 min], `psi` (`cpu_some10/60`, `pamiec_some10/full10`, `io_some10/full10`), `najwiecej` (10 procesów) |
 | `pamiec` | `razem_b`, `dostepne_b`, `uzyte_b`, `podreczna_b`, `wolne_b`, swap (`swap_razem_b`, `swap_uzyte_b`, `swap_procesow_b`), `wymiana_we_na_s`, `wymiana_wy_na_s` (strony na sekundę), `oom_od_rozruchu`, `grupy` (kto trzyma pamięć: usługa, kontener, sesja, maszyna, użytkownik; z uwagą o procesach do przejrzenia), `najwieksze`, `najwieksze_swap` |
 | `dyski` | `punkt`, `urzadzenie`, `system_plikow`, `razem_b`, `wolne_b`, `uzycie_proc`, `inody_proc` |
-| `uslugi` | `jednostka`, `opis`, `stan` (`dziala`, `zatrzymana`, `awaria`, `uruchamia`, `zatrzymuje`), `pod_stan`, `od`, `pid`, `pamiec_b`, `restarty`, `restart_dozwolony`, `autostart`, `uwaga` |
+| `uslugi` | `jednostka`, `opis`, `stan` (`dziala`, `zatrzymana`, `awaria`, `uruchamia`, `zatrzymuje`), `pod_stan`, `od`, `pid`, `pamiec_b`, `restarty`, `restart_dozwolony`, `autostart`, `uwaga`; zakończone jednorazowe jednostki `systemd-run` (przejściowe, w awarii albo zatrzymane) są pomijane |
 | `kontenery` | `lista[]`: `nazwa`, `obraz`, `stan`, `zdrowie`, `od`, `pamiec_b`, `kod_wyjscia`, `restarty`, `projekt` |
 | `procesy` | `liczba`, `watki`, `zombie` (z `rodzic`), `sieroty`, `zapomniane`, `wiszace`, `zatrzymane` |
 | `maszyny` | `strefy[]`: `strefa`, `gniazda`, `wolne_gb`, `kolejka`, `maszyny[]` (`gniazdo`, `stan`, `sesja`, `wlasciciel`, `rola`, `od`, `podejrzenie_zawieszenia`, `powod_podejrzenia`, `trwa_s`, `bezczynna_s`, `akcje`) |
@@ -152,13 +159,23 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 
 Proces: `pid`, `start` (takty od rozruchu — razem z `pid` identyfikuje proces), `uzytkownik`, `nazwa`, `polecenie` (sekrety
 zamaskowane, najwyżej 200 znaków), `stan`, `od`, `wiek_s`, `cpu_proc`, `pamiec_b` (PSS), `swap_b`, `grupa`, `powod`, `skutek`,
-`akcje` (`["zakoncz-proces"]` albo puste), `krytyczny`, `blokada` (dlaczego nie wolno), `ryzyko`.
+`akcje` (`["zakoncz-proces"]` albo puste), `krytyczny`, `blokada` (dlaczego nie wolno), `ryzyko`. Pamięć usługi, kontenera i
+grupy to suma PSS jej procesów; obejmuje też pliki zmapowane w pamięci, więc baza mapująca pliki (np. `qdrant`) pokazuje więcej
+niż `docker stats`, które pomija pamięć podręczną plików.
 
 Klasyfikacja: **sieroty** — reguły skryptu `danaco-sieroty-ubij` (katalog roboczy usunięty albo w koszu; właściciel
 `CLAUDE_PID` już nie działa; bez `.service`, bez `DANACO_ZOSTAW=1`); **zombie** — stan `Z` (akcja na rodzicu);
 **wiszące** — stan `D` w dwóch kolejnych próbkach; **zapomniane** — sesje logowania, wiek ≥ `wiek_min_h`, procesor ≤
 `cpu_maks_proc` przez 10 minut (liczone po 9 minutach działania usługi), polecenie pasuje do wzorców, nie sesja Claude i nie
 jej serwer MCP; **zatrzymane** — stan `T`.
+
+Alarmy (progi w `progi`, pary [ostrzeżenie, krytyczny]): **usługa** w awarii (zadanie okresowe uruchamiane przez timer
+dostaje opis ostatniego przebiegu, nie „nie działa”), restartująca się w kółko albo włączona, a stojąca; **kontener**
+restartujący się, chory albo zakończony kodem błędu; **proces** zombie starszy niż godzina, osierocony, wiszący,
+zapomniany, zatrzymany; **maszyna** podejrzana o zawieszenie; **sieć**: publiczny interfejs (krytyczny), vRack i WireGuard
+(ostrzeżenie), brak połączeń WireGuard z drugim serwerem (`wg_uzgodnienie_s`) — komputer właściciela tylko jako informacja,
+bo łączy się, gdy jest włączony; **drugi serwer** dopiero po `sasiad_brak_s` sekundach bez kontaktu (pojedyncze nieudane
+odpytanie nie jest alarmem); **powiadomienie** z dziennika `danaco-powiadom` z ostatnich 24 h.
 
 ### API HTTP
 Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
@@ -185,7 +202,7 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `zakoncz-proces` | `{"pid", "start"}` | proces istnieje, `start` się zgadza; nie jest: wątkiem jądra, PID 1, usługą diagnostyki ani jej procesem pomocniczym, procesem chronionej usługi, zombie, aktywną sesją Claude Code (ostatnia aktywność < 30 min) | `SIGTERM`, po 10 s `SIGKILL`, przez `pidfd` (numer nie może wskazać innego programu) |
 | `restart-uslugi` | `{"jednostka"}` | `*.service`, pasuje do `uslugi_restart`, nie do `uslugi_chronione`, załadowana | `systemctl restart --no-block`, do 30 s czekania na nowe wywołanie i stan `active`; własna usługa przez `systemd-run` za 2 s |
 | `zwolnij-pamiec-podreczna` | `{}` | jedna naraz | `sync`, `3` do `/proc/sys/vm/drop_caches`; wynik: pamięć przed i po |
-| `zatrzymaj-maszyne` | `{"strefa", "gniazdo"}` | tylko serwer z maszynami; strefa i gniazdo istnieją; maszyna działa albo ma sesję | pośrednik stref: koniec sesji z wymuszeniem |
+| `zatrzymaj-maszyne` | `{"strefa", "gniazdo"}` | tylko serwer z maszynami; strefa i gniazdo istnieją; gniazdo ma sesję (pośrednik kończy tylko sesje — maszynę działającą bez sesji wyłącza restart usługi `danaco-srodowiska`) | pośrednik stref: koniec sesji z wymuszeniem; odpowiedź bez zakończonej sesji jest błędem |
 | `restart-serwera` | `{}` | brak zaplanowanego restartu; drugie potwierdzenie: wpisanie nazwy serwera | `systemd-run --unit=danaco-diagnostyka-restart --on-active=15 systemctl reboot` |
 
 Przepływ: `przygotuj` (walidacja i opis z żywych danych, jednorazowy token 120 s związany z serwerem, akcją, celem i adresem; najwyżej
@@ -226,36 +243,3 @@ WireGuard, a gdy go nie ma, `ssh danaco-server sudo danaco-diagnostyka wykonaj-p
 | usługa nie startuje | `journalctl -t danaco-diagnostyka -n 30` (błąd w `ustawienia.json` wypisuje pole i powód) |
 | `index.html` się nie odświeża | `danaco-diagnostyka sprawdz`; szablon `app/szablon/index.html` musi mieć miejsce na stan |
 | drugi serwer „nieosiągalny” | `danaco-diagnostyka stan --zbiorczy`; zapasowa droga: `ssh danaco-server cat /run/danaco-diagnostyka/stan.json` |
-
-## Stan budowy (04.10.2026)
-Plan budowy (`plan.md`), kontrakt, wymagania dodatkowe właściciela i postęp obszarów leżą jeszcze w katalogu sesji
-`/danaco/sesje/admin/2026-10-03-6d66cf5f/robocze/diagnostyka/`, który trafi do kosza ok. 05.10.2026 o 17:14 UTC.
-Miejsce docelowe: `plan/` w tym katalogu. Przeniesienie nie zostało wykonane, bo w sesji 7fa66474 narzędzie Bash było
-zablokowane.
-
-Gotowe:
-- Kod: pakiet `app/diagnostyka/` (zbieranie stanu, usługa, API, akcje z hasłem i podpisem HMAC, generator strony),
-  szablon strony, instalator, testy. Commity `694a04e` i `c32879a`. Ostatni zapisany wynik testów: 202 OK, 1 pominięty
-  (03.10, ok. 16:05 UTC).
-- Wymagania dodatkowe właściciela: każdy proces z własnym przyciskiem „Zakończ” (krytyczne zablokowane z powodem),
-  opisy w dymkach i oknach potwierdzenia, układ `app/`, `diagnostic-config/`, `logs/`.
-- Strona sprawdzona w Chromium na instancji próbnej: tryb na żywo i bez połączenia, przepływ „Zakończ proces” z hasłem,
-  szerokości 400, 820 i 1366 px, motyw jasny i ciemny, axe-core bez naruszeń.
-- Usługa wdrożona na danaco-nexus: katalog wyjścia `/danaco/wymiana/admin/diagnostyka`, port 9180, wersja
-  `c32879a-zmiany`; zbiera stan na bieżąco.
-
-Do zrobienia (etapy z planu):
-1. Ujednolicić repozytorium z wdrożeniem: port 9180 jest tylko w katalogu wyjścia, repozytorium ma nadal 8960
-   (`diagnostic-config/ustawienia-*.json`, ten plik). Zatwierdzić zmiany niezapisane od `c32879a`.
-2. Wdrożyć na danaco-server (`app/danaco-diagnostyka-zainstaluj --zdalnie danaco-server`); stan tam niesprawdzony.
-3. Weryfikacja końcowa według kryteriów planu (rozdz. 6): nasłuch tylko 127.0.0.1 i adres WireGuard, strona z dysku
-   i na żywo, porównanie sekcji z `free`, `ps`, `systemctl`, `docker ps`, akcje próbne i odmowy (restart serwera tylko
-   do potwierdzenia), testy, brak sekretów w `stan.json` i `index.html`, `danaco-porzadek-kontrola`.
-4. Droga HTTP między serwerami przez WireGuard: czeka na sieć prywatną; do tego czasu działa droga przez SSH.
-5. Monitoring sieci (decyzja D9, `/run/danaco-siec/stan.json`) do uzgodnienia z pracą nad siecią prywatną.
-6. Po przeprowadzce katalogów: wyjście `/danaco-diagnostic` (`--wyjscie`), bez reguły tmpfiles.
-
-Jak wznowić:
-- Przeczytać `plan/plan.md` (rozdziały 5–8), `plan/wspolne/` i `plan/postep/`, potem ten rozdział.
-- Orkiestracja `wf_3a8f655a-632` skończyła się razem z sesją 6d66cf5f (03.10, 16:25 UTC). Nie wznawiać jej od
-  zapisanego przebiegu: zacząć od punktu 1 listy wyżej, na obecnym kodzie.

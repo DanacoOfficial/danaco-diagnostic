@@ -1,6 +1,7 @@
 import contextlib
 import sys
 import unittest
+from typing import ClassVar
 from unittest import mock
 
 from diagnostyka import maszyny
@@ -41,10 +42,11 @@ class TestMaszyn(PrzypadekZKatalogiem):
         self.assertEqual(pierwsza["od"], "2026-09-21T14:03:20Z")
         self.assertFalse(pierwsza["podejrzenie_zawieszenia"])
 
-    def test_maszyna_bez_sesji_jest_podejrzana(self) -> None:
+    def test_maszyna_bez_sesji_jest_podejrzana_ale_bez_przycisku(self) -> None:
         wynik = self.opisz(maszyny={"1": "działa", "2": "zatrzymana"})
-        self.assertEqual((wynik[0]["stan"], wynik[0]["podejrzenie_zawieszenia"], wynik[0]["akcje"]), ("dziala", True, ["zatrzymaj-maszyne"]))
+        self.assertEqual((wynik[0]["stan"], wynik[0]["podejrzenie_zawieszenia"], wynik[0]["akcje"]), ("dziala", True, []))
         self.assertIn("nie ma przypisanej sesji", wynik[0]["powod_podejrzenia"])
+        self.assertIn("restart usługi danaco-srodowiska", wynik[0]["powod_podejrzenia"])
 
     def test_sesja_bez_dzialajacej_maszyny_jest_podejrzana(self) -> None:
         wynik = self.opisz(sesje=[SESJA])
@@ -92,6 +94,68 @@ class TestMaszyn(PrzypadekZKatalogiem):
         with bez_kodu_posrednika(), self.assertRaises(BladMaszyn) as kontekst:
             maszyny.zapytaj(ustawienia, {"op": "strefy"}, 1.0)
         self.assertEqual(str(kontekst.exception), "Nie udało się wczytać kodu usługi maszyn wirtualnych.")
+
+
+class FalszywePolaczenie:
+    """Połączenie z pośrednikiem stref, które zapisuje wysłany nagłówek i oddaje zadane ramki odpowiedzi."""
+
+    wyslane: ClassVar[list[dict]] = []
+    ramki_odpowiedzi: ClassVar[list[dict]] = []
+
+    def __init__(self, sciezka: str, czas_s: float) -> None:
+        self.sciezka = sciezka
+
+    def wyslij(self, naglowek: dict) -> None:
+        FalszywePolaczenie.wyslane.append(naglowek)
+
+    def ramki(self):
+        yield from FalszywePolaczenie.ramki_odpowiedzi
+
+    def zamknij(self) -> None:
+        pass
+
+
+class TestZatrzymaniaMaszyny(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        FalszywePolaczenie.wyslane = []
+        konfiguracja = mock.Mock(gniazdo=self.katalog / "api.sock", role={})
+        zalozenie = mock.patch.object(maszyny, "_moduly", return_value=(konfiguracja, FalszywePolaczenie))
+        self.moduly = zalozenie.start()
+        self.addCleanup(zalozenie.stop)
+        self.k = self.kontekst(ustawienia_probne(self.katalog, srodowiska_kod=str(self.katalog)))
+
+    def odpowiedz(self, **ramka) -> None:
+        FalszywePolaczenie.ramki_odpowiedzi = [{"typ": "postep", "tekst": "Zatrzymywanie maszyny"}, {"typ": "koniec", **ramka}]
+
+    def test_zakonczona_sesja(self) -> None:
+        self.odpowiedz(ok=True, wynik={"zakonczono": True, "gniazdo": 1})
+        self.assertEqual(maszyny.zatrzymaj(self.k, "linux", 1), {"zakonczono": True, "gniazdo": 1})
+        self.assertEqual(FalszywePolaczenie.wyslane, [{"op": "koniec", "strefa": "linux", "wymus": True, "gniazdo": 1, "zadanie": "diagnostyka"}])
+
+    def test_gniazdo_bez_sesji_to_blad_a_nie_sukces(self) -> None:
+        self.odpowiedz(ok=True, wynik={"sesja": None})
+        with self.assertRaises(BladMaszyn) as kontekst:
+            maszyny.zatrzymaj(self.k, "linux", 2)
+        self.assertIn("W gnieździe 2 strefy linux nie ma sesji", str(kontekst.exception))
+
+    def test_niezrozumiala_odpowiedz_to_blad(self) -> None:
+        self.odpowiedz(ok=True, wynik=None)
+        with self.assertRaises(BladMaszyn) as kontekst:
+            maszyny.zatrzymaj(self.k, "linux", 1)
+        self.assertIn("nie potwierdziła zatrzymania", str(kontekst.exception))
+
+    def test_odmowa_posrednika(self) -> None:
+        self.odpowiedz(ok=False, blad="trwa kilka sesji — wskaż gniazdo (--gniazdo N)")
+        with self.assertRaises(BladMaszyn) as kontekst:
+            maszyny.zatrzymaj(self.k, "linux", 1)
+        self.assertEqual(str(kontekst.exception), "trwa kilka sesji — wskaż gniazdo (--gniazdo N)")
+
+    def test_gniazdo_zero_nie_trafia_do_posrednika(self) -> None:
+        with self.assertRaises(BladMaszyn):
+            maszyny.zatrzymaj(self.k, "linux", 0)
+        self.moduly.assert_not_called()
+        self.assertEqual(FalszywePolaczenie.wyslane, [])
 
 
 @unittest.skipUnless(__import__("os").path.exists("/run/danaco-srodowiska/api.sock"), "brak pośrednika stref na tym serwerze")
