@@ -13,7 +13,7 @@ MINIMALNE = {"serwer": "danaco-nexus", "wyjscie": "/danaco/wymiana/admin/diagnos
 class TestUstawien(PrzypadekZKatalogiem):
     def test_wartosci_domyslne(self) -> None:
         u = z_slownika(MINIMALNE)
-        self.assertEqual(u.port, 8960)
+        self.assertEqual(u.port, 9180)
         self.assertEqual(u.nasluch, ("127.0.0.1",))
         self.assertEqual(u.progi["dysk_proc"], (85, 95))
         self.assertEqual(u.co_ile_s["probka"], 10)
