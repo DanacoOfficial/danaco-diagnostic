@@ -37,7 +37,8 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
     glowny_kontenera = _proces(544015, "minio", "kontener nexus-minio-1", teraz, pamiec_b=215 * MIB, skutek="To główny proces kontenera nexus-minio-1 — zakończenie zatrzyma cały kontener.", ryzyko="wysokie")
     sirota = _proces(7001, "node", "session-12.scope (admin)", teraz, pamiec_b=190 * MIB, powod="katalog roboczy usunięty", ryzyko="niskie")
     zapomniany = _proces(7002, "python3", "session-12.scope (admin)", teraz, pamiec_b=80 * MIB, cpu=0.0, wiek_s=86400, powod="działa 24 godz. bez użycia procesora", ryzyko="niskie")
-    wiszacy = _proces(7003, "tar", "session-13.scope (admin)", teraz, stan="D", powod="czeka na dysk lub sieć (stan D)")
+    wiszacy = _proces(7003, "tar", "session-13.scope (admin)", teraz, stan="D", powod="czeka na dysk lub sieć (stan D)", akcje=(),
+                      blokada="Proces czeka na dysk lub urządzenie (stan D) i dopóki czeka, system nie pozwala go zakończyć.")
     zatrzymany = _proces(7004, "vim", "session-13.scope (admin)", teraz, stan="T", powod="proces zatrzymany sygnałem (stan T)", ryzyko="niskie")
     sesja_chroniona = {**_proces(7100, "ccd-cli/2.1.286", "session-12.scope (admin)", teraz, pamiec_b=350 * MIB, akcje=(), ryzyko="wysokie",
                                  blokada="To sesja Claude Code, w której ostatnio trwała praca. Jej zakończenie przerwałoby tę pracę — zakończ ją w aplikacji Claude."),

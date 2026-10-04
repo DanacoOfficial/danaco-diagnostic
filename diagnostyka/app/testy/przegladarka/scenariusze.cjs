@@ -88,6 +88,8 @@ async function scenariuszNaZywo(przegladarka) {
     .filter((el) => !el.closest("button, a[href], input") && !(el.closest("td").getAttribute("data-opis") || "").includes(el.getAttribute("data-opis")))
     .map((el) => el.getAttribute("data-opis").slice(0, 60)));
   wynik("na żywo: opisy wskaźników w komórkach tabel są w opisie komórki (dostępne z klawiatury)", nieosiagalne.length === 0, nieosiagalne.slice(0, 3).join(" | "));
+  const wiszacy = strona.locator("#tabela-wiszace tbody tr").first();
+  wynik("na żywo: proces wiszący ma zamiast przycisku etykietę „Czeka na dysk” z powodem", (await wiszacy.locator("button").count()) === 0 && /Czeka na dysk/.test(await wiszacy.locator(".blokada").innerText()));
   await strona.keyboard.press("Escape");
   wynik("na żywo: serwer bez stref maszyn i bez alarmów ma werdykt „Wszystko w porządku”", /Wszystko w porządku/.test(await strona.locator(".karta").nth(1).innerText()));
   await strona.locator("#przycisk-pomoc").click();

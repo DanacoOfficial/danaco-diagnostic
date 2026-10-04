@@ -1596,6 +1596,7 @@ function etykietaBlokady(powod) {
   if (t.includes("usługa diagnostyki") || t.includes("usługi diagnostyki")) return "Usługa tej strony";
   if (t.includes("sesja claude") || t.includes("sesji claude")) return "Sesja Claude";
   if (t.includes("chronionej usługi")) return "Usługa chroniona";
+  if (t.includes("(stan d)")) return "Czeka na dysk";
   return "Chroniony";
 }
 function blokadaWKomorce(powod, klucz) {
