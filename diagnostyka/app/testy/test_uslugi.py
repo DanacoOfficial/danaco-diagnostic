@@ -63,7 +63,10 @@ class TestUslug(PrzypadekZKatalogiem):
         self.assertTrue(api["restart_dozwolony"])
         self.assertTrue(api["autostart"])
         self.assertEqual(po_nazwie["danaco-job.service"]["stan"], "awaria")
-        self.assertIn("kodem błędu", po_nazwie["danaco-job.service"]["uwaga"])
+        self.assertEqual(
+            po_nazwie["danaco-job.service"]["uwaga"],
+            "Usługa zakończyła się kodem błędu przy ostatnim uruchomieniu. Nie musi działać stale — uruchamia ją harmonogram danaco-job.timer.",
+        )
         self.assertFalse(po_nazwie["danaco-job.service"]["autostart"])
         self.assertEqual(po_nazwie["danaco-petla.service"]["stan"], "uruchamia")
         self.assertIn("restartuje", po_nazwie["danaco-petla.service"]["uwaga"])
@@ -71,6 +74,17 @@ class TestUslug(PrzypadekZKatalogiem):
         self.assertIn("autostartu", po_nazwie["danaco-stoi.service"]["uwaga"])
         self.assertFalse(po_nazwie["ssh.service"]["restart_dozwolony"])
         self.assertIsNone(po_nazwie["ssh.service"]["pamiec_b"])
+
+    def test_uwaga_awarii_wedlug_rodzaju_uslugi(self) -> None:
+        stala = jednostka("danaco-api.service", "failed", "failed", Result="signal")
+        self.assertEqual(uslugi._uwaga("awaria", stala, True), "Usługa została zakończona sygnałem; od tego czasu nie działa.")
+        jednorazowa = jednostka("danaco-migracja.service", "failed", "failed", Type="oneshot", Result="exit-code")
+        self.assertIn("To usługa jednorazowa", uslugi._uwaga("awaria", jednorazowa, False))
+        z_gniazda = jednostka("danaco-gniazdo.service", "failed", "failed", TriggeredBy="danaco-gniazdo.socket", Result="timeout")
+        self.assertEqual(
+            uslugi._uwaga("awaria", z_gniazda, False),
+            "Usługa przekroczyła limit czasu przy ostatnim uruchomieniu. Nie musi działać stale — uruchamia ją danaco-gniazdo.socket.",
+        )
 
     def test_restart_dozwolony_wedlug_ustawien(self) -> None:
         u = ustawienia_probne(self.katalog, uslugi_restart=["danaco-*.service", "ekancelaria-*.service"], uslugi_chronione=["danaco-srodowiska.service"])

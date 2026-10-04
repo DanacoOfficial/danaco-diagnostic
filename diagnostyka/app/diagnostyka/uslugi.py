@@ -69,6 +69,12 @@ def _pid(wartosc: str | None) -> int | None:
 def _uwaga(stan: str, w: dict[str, str], autostart: bool | None) -> str | None:
     if stan == "awaria":
         powod = OPISY_WYNIKU.get(w.get("Result", ""), "zakończyła się błędem")
+        wyzwalacze = w.get("TriggeredBy", "").split()
+        if wyzwalacze:
+            harmonogram = "harmonogram " if all(x.endswith(".timer") for x in wyzwalacze) else ""
+            return f"Usługa {powod} przy ostatnim uruchomieniu. Nie musi działać stale — uruchamia ją {harmonogram}{', '.join(wyzwalacze)}."
+        if w.get("Type") == "oneshot":
+            return f"Usługa {powod} przy ostatnim uruchomieniu. To usługa jednorazowa, więc nie musi działać stale."
         return f"Usługa {powod}; od tego czasu nie działa."
     if stan == "uruchamia" and w.get("SubState") == "auto-restart":
         return "Usługa ciągle się restartuje — poprzedni start zakończył się błędem."

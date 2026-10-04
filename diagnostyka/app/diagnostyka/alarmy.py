@@ -7,6 +7,7 @@ from typing import Any
 
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_trwania, iso, liczba_z_nazwa, unix_z_iso
+from .uslugi import OPISY_WYNIKU
 
 KOLEJNOSC_POZIOMOW = {"krytyczny": 0, "ostrzezenie": 1, "informacja": 2}
 MIN_WIEK_ZOMBIE_S = 3600
@@ -22,6 +23,7 @@ class StanAlarmow:
         self.pierwszy_raz: dict[str, str] = {}
         self.powiadomienia: list[dict[str, Any]] = []
         self.powiadomienia_pobrano = 0.0
+        self.brak_sasiada_od: dict[str, float] = {}
 
 
 def _lista(sekcja: Any) -> list[dict[str, Any]]:
@@ -50,6 +52,13 @@ def _czas(tekst: str | None) -> float:
 
 def _procent(wartosc: float) -> str:
     return f"{wartosc:.0f}%" if wartosc >= 10 else f"{wartosc:.1f}%".replace(".", ",")
+
+
+def _tekst_powiadomienia(jednostka: str, wynik: str) -> str:
+    """Wpis „awaria: X (wynik: success)” powstaje, gdy usługa padła, ale zanim przyszło powiadomienie, systemd uruchomił ją ponownie."""
+    if wynik == "success":
+        return f"Usługa {jednostka} zgłosiła awarię, ale zanim wysłano powiadomienie, została uruchomiona ponownie."
+    return f"Usługa {jednostka} zgłosiła awarię: {OPISY_WYNIKU.get(wynik, 'zakończyła się błędem')}."
 
 
 class Zbieracz:
@@ -127,7 +136,7 @@ class Zbieracz:
         for usluga in _lista(self.stan.get("uslugi")):
             nazwa, stan = usluga["jednostka"], usluga["stan"]
             if stan == "awaria":
-                self.dodaj("ostrzezenie", "usluga", nazwa, f"Usługa {nazwa} nie działa (awaria). {usluga.get('uwaga') or ''}".strip(), nazwa, usluga.get("od"))
+                self.dodaj("ostrzezenie", "usluga", nazwa, f"Usługa {nazwa} jest w stanie awarii. {usluga.get('uwaga') or ''}".strip(), nazwa, usluga.get("od"))
             elif stan == "uruchamia" and usluga.get("pod_stan") == "auto-restart":
                 self.dodaj("ostrzezenie", "usluga", nazwa, f"Usługa {nazwa} ciągle się restartuje.", nazwa)
             elif stan == "zatrzymana":
@@ -174,32 +183,14 @@ class Zbieracz:
         siec = _slownik(self.stan.get("siec"))
         for interfejs in _lista(siec.get("interfejsy")):
             if interfejs["rola"] in ("vrack", "wireguard", "publiczny") and interfejs["stan"] != "dziala":
-                opis = {"vrack": "vRack (sieć prywatna między serwerami)", "wireguard": "WireGuard (sieć prywatna z komputerem właściciela)", "publiczny": "publiczny"}[interfejs["rola"]]
+                opis = {"vrack": "vRack (sieć prywatna między serwerami)", "wireguard": "WireGuard (sieć prywatna serwerów i komputera właściciela)", "publiczny": "publiczny"}[interfejs["rola"]]
                 powod = "nie istnieje" if interfejs["stan"] == "brak" else "jest wyłączony"
                 self.dodaj("krytyczny" if interfejs["rola"] == "publiczny" else "ostrzezenie", "siec", interfejs["nazwa"], f"Interfejs {interfejs['nazwa']} — {opis} — {powod}.", interfejs["nazwa"])
         wireguard = _slownik(siec.get("wireguard"))
         for peer in wireguard.get("peery", []):
-            nazwa = peer.get("nazwa") or peer.get("adres") or "nieznany"
-            uzgodnienie = peer.get("ostatnie_uzgodnienie")
-            if uzgodnienie is None:
-                self.dodaj("ostrzezenie", "siec", f"wg-{nazwa}", f"WireGuard: {nazwa} jeszcze nie nawiązał połączenia.", nazwa)
-                continue
-            wiek = self.k.teraz_unix() - _czas(uzgodnienie)
-            poziom = _poziom(wiek, self.progi["wg_uzgodnienie_s"])
-            if poziom:
-                if poziom == "krytyczny" and not str(nazwa).startswith("danaco-"):
-                    poziom = "ostrzezenie"
-                self.dodaj(poziom, "siec", f"wg-{nazwa}", f"WireGuard: ostatnie uzgodnienie z {nazwa} było {czas_trwania(wiek)} temu — połączenie mogło się zerwać.", nazwa)
+            self.peer_wireguard(peer)
         for sasiad in _lista(siec.get("sasiedzi")):
-            if sasiad.get("osiagalny"):
-                continue
-            kontakt = sasiad.get("ostatni_kontakt")
-            brak_s = self.k.teraz_unix() - _czas(kontakt) if kontakt else None
-            poziom = "krytyczny" if brak_s is not None and brak_s >= self.progi["sasiad_brak_s"][1] else "ostrzezenie"
-            tekst = f"Brak połączenia z serwerem {sasiad['serwer']}" + (f" od {czas_trwania(brak_s)}" if brak_s is not None else "") + "."
-            if sasiad.get("powod"):
-                tekst += f" {sasiad['powod']}"
-            self.dodaj(poziom, "sasiad", sasiad["serwer"], tekst, sasiad["serwer"], kontakt)
+            self.sasiad(sasiad)
         monitoring = _slownik(siec.get("monitoring_sieci"))
         for sprawdzenie in monitoring.get("sprawdzenia", []):
             stan = str(sprawdzenie.get("stan", "")).lower()
@@ -207,6 +198,56 @@ class Zbieracz:
                 self.dodaj("ostrzezenie", "siec", f"monitoring-{sprawdzenie['nazwa']}", f"Monitoring sieci: {sprawdzenie['nazwa']} — {sprawdzenie.get('szczegoly') or stan}.", sprawdzenie["nazwa"])
         if monitoring and monitoring.get("wiek_s", 0) > 600:
             self.dodaj("informacja", "siec", "monitoring-wiek", f"Monitoring sieci nie odświeża danych od {czas_trwania(monitoring['wiek_s'])}.")
+
+    def peer_wireguard(self, peer: dict[str, Any]) -> None:
+        """Serwery mają stały ruch przez WireGuard, więc ich cisza to awaria; komputer właściciela łączy się tylko wtedy, gdy jest włączony."""
+        nazwa = peer.get("nazwa") or peer.get("adres") or "nieznany"
+        serwer = str(nazwa).startswith("danaco-")
+        uzgodnienie = peer.get("ostatnie_uzgodnienie")
+        if uzgodnienie is None:
+            if serwer:
+                self.dodaj("ostrzezenie", "siec", f"wg-{nazwa}", f"WireGuard: serwer {nazwa} jeszcze ani razu nie połączył się przez sieć prywatną.", nazwa)
+            else:
+                self.dodaj("informacja", "siec", f"wg-{nazwa}", f"WireGuard: {nazwa} jeszcze nie połączył się przez sieć prywatną — to normalne, dopóki nie zacznie z niej korzystać.", nazwa)
+            return
+        wiek = self.k.teraz_unix() - _czas(uzgodnienie)
+        poziom = _poziom(wiek, self.progi["wg_uzgodnienie_s"])
+        if not poziom:
+            return
+        if serwer:
+            self.dodaj(
+                poziom, "siec", f"wg-{nazwa}",
+                f"WireGuard: ostatnie połączenie z serwerem {nazwa} było {czas_trwania(wiek)} temu — sieć prywatna mogła się zerwać "
+                "(serwery łączą się wtedy zapasowo przez SSH).", nazwa,
+            )
+        else:
+            self.dodaj(
+                "informacja", "siec", f"wg-{nazwa}",
+                f"WireGuard: {nazwa} nie łączył się od {czas_trwania(wiek)} — to normalne, gdy jest wyłączony albo nie korzysta z sieci prywatnej.", nazwa,
+            )
+
+    def sasiad(self, sasiad: dict[str, Any]) -> None:
+        """Pojedyncze nieudane odpytanie (co 15 s) to jeszcze nie awaria: alarm dopiero po progu `sasiad_brak_s` bez kontaktu.
+
+        Bez żadnego kontaktu od startu usługi czas liczy się od pierwszej obserwacji braku połączenia.
+        """
+        serwer = sasiad["serwer"]
+        if sasiad.get("osiagalny"):
+            self.pamiec.brak_sasiada_od.pop(serwer, None)
+            return
+        kontakt = sasiad.get("ostatni_kontakt")
+        od = _czas(kontakt) if kontakt else self.pamiec.brak_sasiada_od.setdefault(serwer, self.k.teraz_unix())
+        brak_s = self.k.teraz_unix() - od
+        poziom = _poziom(brak_s, self.progi["sasiad_brak_s"])
+        if not poziom:
+            return
+        poczatek = f"Brak połączenia z serwerem {serwer}"
+        powod = sasiad.get("powod") or ""
+        szczegol = powod[len(poczatek):].strip(" .") if powod.startswith(poczatek) else ""
+        tekst = f"{poczatek} od {czas_trwania(brak_s)}" + (f" {szczegol}." if szczegol else ".")
+        if powod and not powod.startswith(poczatek):
+            tekst += f" {powod}"
+        self.dodaj(poziom, "sasiad", serwer, tekst, serwer, kontakt or iso(od))
 
     def kosz(self) -> None:
         kosz = _slownik(self.stan.get("kosz"))
@@ -240,7 +281,7 @@ class Zbieracz:
                     continue
             self.pamiec.powiadomienia = sorted(wpisy.values(), key=lambda w: w["od"], reverse=True)[:MAX_POWIADOMIEN]
         for wpis in self.pamiec.powiadomienia:
-            self.dodaj("informacja", "powiadomienie", wpis["jednostka"], f"Powiadomienie o awarii usługi {wpis['jednostka']} (wynik: {wpis['wynik']}).", wpis["jednostka"], wpis["od"])
+            self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"])
 
     def zbierz(self) -> list[dict[str, Any]]:
         for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.powiadomienia):
