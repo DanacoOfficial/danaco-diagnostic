@@ -4,6 +4,7 @@ import json
 import re
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from .kontekst import Kontekst, bezpiecznie, iso, zaokraglij
@@ -16,6 +17,8 @@ NIEZNANA_UZNAWANA_ZA_AKTYWNA_DO_S = 3600
 ODSWIEZANIE_KATALOGU_S = 30
 MIN_CPU_AKTYWNEJ_PROC = 0.5
 MAKS_ROZBIEZNOSC_STARTU_S = 180
+# Czas „utworzono” w sesja.json jest obcięty do pełnej sekundy, a start procesu liczony z btime ma ułamek sekundy.
+TOLERANCJA_STARTU_S = 2
 
 
 class StanSesji:
@@ -31,6 +34,22 @@ def _czas_sesji(tekst: Any) -> float | None:
         return datetime.strptime(tekst.removesuffix(" UTC"), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
     except ValueError:
         return None
+
+
+def _zmiana_transkryptu(katalog: Path, dane: dict[str, Any]) -> float | None:
+    """Czas ostatniego zapisu transkryptu sesji. Claude Code dopisuje do niego każdą wiadomość i wynik narzędzia, a
+    sesja.json zmienia się tylko przy zdarzeniach sesji (polecenie, koniec odpowiedzi, start podagenta)."""
+    sciezki = [katalog / "transkrypt.jsonl"]
+    zrodla = dane.get("transkrypt_zrodla")
+    if isinstance(zrodla, dict):
+        sciezki += [Path(s) for s in zrodla.values() if isinstance(s, str) and s.startswith("/")]
+    czasy = []
+    for sciezka in sciezki:
+        try:
+            czasy.append(sciezka.stat().st_mtime)
+        except OSError:
+            continue
+    return max(czasy, default=None)
 
 
 def _rekordy(k: Kontekst) -> list[dict[str, Any]]:
@@ -64,6 +83,7 @@ def _rekordy(k: Kontekst) -> list[dict[str, Any]]:
                 "aktywna": isinstance(dane.get("stan"), str) and dane["stan"].startswith("aktywna"),
                 "ostatnia_aktywnosc": _czas_sesji(dane.get("ostatnia_aktywnosc")),
                 "utworzono": _czas_sesji(dane.get("utworzono")),
+                "zmiana_transkryptu": _zmiana_transkryptu(katalog, dane),
             })
     stan.pobrano, stan.rekordy = teraz, rekordy
     return rekordy
@@ -81,21 +101,31 @@ def _rekord_procesu(k: Kontekst, p: Proces) -> dict[str, Any] | None:
             return max(kandydaci, key=lambda r: r["ostatnia_aktywnosc"] or 0.0)
     zalozone = [
         r for r in rekordy
-        if r["konto"] == p.uzytkownik and r["utworzono"] is not None and 0 <= r["utworzono"] - p.start_s <= MAKS_ROZBIEZNOSC_STARTU_S
+        if r["konto"] == p.uzytkownik and r["utworzono"] is not None
+        and -TOLERANCJA_STARTU_S <= r["utworzono"] - p.start_s <= MAKS_ROZBIEZNOSC_STARTU_S
         and (r["cwd"] is None or r["cwd"] == p.cwd)
     ]
-    return min(zalozone, key=lambda r: r["utworzono"] - p.start_s) if zalozone else None
+    return min(zalozone, key=lambda r: abs(r["utworzono"] - p.start_s)) if zalozone else None
+
+
+def _ostatni_slad(rekord: dict[str, Any]) -> float | None:
+    """Ostatnia znana praca w sesji: zdarzenie zapisane w sesja.json albo zapis transkryptu, co nastąpiło później."""
+    return max((c for c in (rekord["ostatnia_aktywnosc"], rekord["zmiana_transkryptu"]) if c is not None), default=None)
 
 
 def czy_aktywna(k: Kontekst, p: Proces) -> bool:
-    """Czy w sesji Claude Code ostatnio trwała praca: wg sesja.json, a bez niego wg wieku i użycia procesora."""
+    """Czy w sesji Claude Code trwa albo niedawno trwała praca. Sesja jest nieaktywna dopiero wtedy, gdy wiadomo, że
+    przez 10 minut prawie nie używała procesora, a od 30 minut nie zapisała transkryptu ani zdarzenia niezakończonej
+    sesji (sesja.json); sesja bez zapisu na dysku — gdy przy tym działa dłużej niż godzinę."""
+    if p.cpu_10min is None or p.cpu_10min > MIN_CPU_AKTYWNEJ_PROC:
+        return True
     rekord = _rekord_procesu(k, p)
     teraz = k.teraz_unix()
-    if rekord is not None and rekord["ostatnia_aktywnosc"] is not None:
-        return rekord["aktywna"] and teraz - rekord["ostatnia_aktywnosc"] < AKTYWNA_DO_S
-    if teraz - p.start_s < NIEZNANA_UZNAWANA_ZA_AKTYWNA_DO_S:
-        return True
-    return p.cpu_10min is None or p.cpu_10min > MIN_CPU_AKTYWNEJ_PROC
+    if rekord is not None and (rekord["ostatnia_aktywnosc"] is not None or rekord["zmiana_transkryptu"] is not None):
+        slady = [rekord["zmiana_transkryptu"], rekord["ostatnia_aktywnosc"] if rekord["aktywna"] else None]
+        ostatni = max((s for s in slady if s is not None), default=None)
+        return ostatni is not None and teraz - ostatni < AKTYWNA_DO_S
+    return teraz - p.start_s < NIEZNANA_UZNAWANA_ZA_AKTYWNA_DO_S
 
 
 def _potomkowie(korzen: Proces, dzieci: dict[int, list[Proces]]) -> list[Proces]:
@@ -148,7 +178,7 @@ def _claude(k: Kontekst) -> list[dict[str, Any]]:
             "wersja": wersja.group(1) if wersja else None,
             "podprocesy": len(potomkowie),
             "rodzaj": _rodzaj(p, po_pid),
-            "ostatnia_aktywnosc": iso(rekord["ostatnia_aktywnosc"]) if rekord else None,
+            "ostatnia_aktywnosc": iso(_ostatni_slad(rekord)) if rekord else None,
         })
     wynik.sort(key=lambda s: (s["od"] or "", s["pid"]))
     return wynik

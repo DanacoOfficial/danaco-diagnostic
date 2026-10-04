@@ -69,7 +69,7 @@ class PodstawaAkcji(PodstawaUwierzytelniania):
         self.addCleanup(spij.stop)
         self.sasiedzi = FalszywiSasiedzi()
         self.u = ustawienia_probne(
-            self.katalog, haslo_modul=str(self.modul), uslugi_restart=["danaco-*.service"],
+            self.katalog, haslo_modul=str(self.modul), uslugi_restart=["danaco-*.service"], srodowiska_kod=str(self.katalog),
             sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"]}],
         )
         self.uw = Uwierzytelnianie(self.u, self.zegar, self.zegar_unix)
@@ -138,7 +138,7 @@ class TestProcesow(PodstawaAkcji):
         self.assertTrue({"Polecenie", "Użytkownik", "Działa od", "Pamięć", "Grupa"} <= set(etykiety))
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertTrue(wynik["ok"])
-        self.assertIn("został zakończony po prośbie o zakończenie", wynik["komunikat"])
+        self.assertRegex(wynik["komunikat"], r"^Proces .* \(PID \d+\) został zakończony po prośbie o zakończenie \(po [\d,]+ s\)\.$")
         self.assertEqual(wynik["szczegoly"]["sygnal"], "SIGTERM")
         self.assertEqual(dziecko.wait(5), -signal.SIGTERM)
 
@@ -147,7 +147,7 @@ class TestProcesow(PodstawaAkcji):
         przygotowanie = self.przygotuj("zakoncz-proces", cel)
         with mock.patch("diagnostyka.akcje.CZAS_PROSBY_O_KONIEC_S", 0.4):
             wynik = self.wykonaj(przygotowanie["token"])
-        self.assertIn("zakończony siłą", wynik["komunikat"])
+        self.assertRegex(wynik["komunikat"], r"zakończony siłą \(po [\d,]+ s\)\.$")
         self.assertEqual(wynik["szczegoly"]["sygnal"], "SIGKILL")
         self.assertEqual(dziecko.wait(5), -signal.SIGKILL)
 
@@ -186,9 +186,25 @@ class TestProcesow(PodstawaAkcji):
         self.assertIn("zombie", kontekst.exception.komunikat)
 
     def test_zle_parametry(self) -> None:
-        for cel in (None, {}, {"pid": 5}, {"pid": "5", "start": "1"}, {"pid": True, "start": "1"}, {"pid": 5, "start": "abc"}, {"pid": 0, "start": "1"}, {"pid": 5, "start": "1", "x": 1}):
+        for cel in (None, {}, {"pid": 5}, {"pid": "5", "start": "1"}, {"pid": True, "start": "1"}, {"pid": 5, "start": "abc"}, {"pid": 0, "start": "1"},
+                    {"pid": 5, "start": "1", "x": 1}, {"pid": 5, "start": "²"}, {"pid": 5, "start": "1\n"}):
             with self.subTest(cel=cel):
                 self.assertEqual(self.kod_bledu(self.przygotuj, "zakoncz-proces", cel), "zle-zadanie")
+
+    def test_opis_ryzyka_mowi_dlaczego_takie_ryzyko(self) -> None:
+        dziecko, cel = self.uruchom("import time; print('gotowy', flush=True); time.sleep(300)")
+        zwykly = self.przygotuj("zakoncz-proces", cel)
+        self.assertEqual(zwykly["ryzyko_opis"], f"Średnie ryzyko — {modul_akcji.RYZYKO_ZWYKLEGO_PROCESU}")
+
+        def sierota(k, tabela, po_pid) -> None:
+            for p in tabela:
+                if p.pid == dziecko.pid:
+                    p.powody["sierota"] = "Katalog roboczy procesu został usunięty albo przeniesiony do kosza."
+
+        with mock.patch("diagnostyka.procesy.klasyfikuj_podstawowo", side_effect=sierota):
+            osierocony = self.przygotuj("zakoncz-proces", cel)
+        self.assertEqual(osierocony["ryzyko"], "niskie")
+        self.assertEqual(osierocony["ryzyko_opis"], f"Niskie ryzyko — {modul_akcji.POWODY_RYZYKA_PROCESU['sierota']}")
 
 
 class TestUslug(PodstawaAkcji):
@@ -219,6 +235,7 @@ class TestUslug(PodstawaAkcji):
         self.assertEqual(self.kod_bledu(self.przygotuj, "restart-uslugi", {"jednostka": "ssh.service"}), "cel-niedozwolony")
         self.assertEqual(self.kod_bledu(self.przygotuj, "restart-uslugi", {"jednostka": "danaco-x.service; reboot"}), "zle-zadanie")
         self.assertEqual(self.kod_bledu(self.przygotuj, "restart-uslugi", {"jednostka": "danaco-x.timer"}), "zle-zadanie")
+        self.assertEqual(self.kod_bledu(self.przygotuj, "restart-uslugi", {"jednostka": "danaco-x.service\n"}), "zle-zadanie")
         self.stan_uslugi["LoadState"] = "not-found"
         self.assertEqual(self.kod_bledu(self.przygotuj, "restart-uslugi", {"jednostka": "danaco-x.service"}), "cel-niedozwolony")
 
@@ -231,6 +248,13 @@ class TestUslug(PodstawaAkcji):
         self.assertIn("/usr/bin/systemctl", polecenie)
         self.assertIn("--on-active=2", polecenie)
         self.assertNotIn(["systemctl", "restart", "--no-block", "danaco-diagnostyka.service"], self.polecenia)
+
+    def test_szczegoly_restartu_po_polsku_i_w_czasie_lokalnym(self) -> None:
+        self.stan_uslugi["ActiveEnterTimestamp"] = "@1767225600"
+        przygotowanie = self.przygotuj("restart-uslugi", {"jednostka": "danaco-x.service"})
+        szczegoly = {s["etykieta"]: s["wartosc"] for s in przygotowanie["szczegoly"]}
+        self.assertEqual(szczegoly["Stan"], "działa")
+        self.assertEqual(szczegoly["W tym stanie od"], "2026-01-01 01:00")
 
     def test_usluga_w_awarii_ma_niskie_ryzyko(self) -> None:
         self.stan_uslugi.update({"ActiveState": "failed", "SubState": "failed"})
@@ -285,7 +309,24 @@ class TestMaszyn(PodstawaAkcji):
         self.assertEqual(self.kod_bledu(self.przygotuj, "zatrzymaj-maszyne", {"strefa": "linux", "gniazdo": 3}), "cel-niedozwolony")
         self.assertEqual(self.kod_bledu(self.przygotuj, "zatrzymaj-maszyne", {"strefa": "windows", "gniazdo": 1}), "cel-niedozwolony")
         self.assertEqual(self.kod_bledu(self.przygotuj, "zatrzymaj-maszyne", {"strefa": "Zla Strefa", "gniazdo": 1}), "zle-zadanie")
+        self.assertEqual(self.kod_bledu(self.przygotuj, "zatrzymaj-maszyne", {"strefa": "linux\n", "gniazdo": 1}), "zle-zadanie")
         self.assertEqual(self.kod_bledu(self.przygotuj, "zatrzymaj-maszyne", {"strefa": "linux", "gniazdo": "1"}), "zle-zadanie")
+
+    def test_maszyna_bez_akcji_zatrzymania_jest_odrzucana_juz_przy_przygotowaniu(self) -> None:
+        powod = "Maszyna działa, a nie ma przypisanej sesji — wyłączy ją restart usługi danaco-srodowiska."
+        wpis = {"gniazdo": 1, "stan": "dziala", "sesja": None, "wlasciciel": None, "powod_podejrzenia": powod, "akcje": []}
+        with mock.patch.object(maszyny, "opisz_strefe", return_value={"maszyny": [wpis]}):
+            with self.assertRaises(BladAkcji) as kontekst:
+                self.przygotuj("zatrzymaj-maszyne", {"strefa": "linux", "gniazdo": 1})
+        self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat), ("cel-niedozwolony", powod))
+        self.assertEqual(self.zatrzymane, [])
+
+    def test_serwer_bez_stref_odmawia_zatrzymania_maszyny(self) -> None:
+        self.akcje.ustawienia = ustawienia_probne(self.katalog, haslo_modul=str(self.modul))
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.przygotuj("zatrzymaj-maszyne", {"strefa": "linux", "gniazdo": 1})
+        self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat), ("cel-niedozwolony", maszyny.BRAK_STREF))
+        maszyny.odczytaj_strefy.assert_not_called()
 
     def test_niedostepny_posrednik(self) -> None:
         maszyny.odczytaj_strefy.side_effect = BladMaszyn("Usługa maszyn wirtualnych (danaco-srodowiska) nie działa.")
@@ -393,6 +434,33 @@ class TestPrzepływuIDziennika(PodstawaAkcji):
     def test_blednie_uzyty_token_jest_odnotowany(self) -> None:
         self.kod_bledu(self.wykonaj, "zmyslony")
         self.assertTrue(any("odmowa:token-niewazny" in t for _, t in self.wpisy))
+
+    def test_odrzucone_zadania_trafiaja_do_dziennika(self) -> None:
+        self.kod_bledu(self.przygotuj, "format-dysku", {"dysk": "/dev/md2"})
+        self.kod_bledu(self.przygotuj, "restart-uslugi", {"jednostka": "danaco-x.service; reboot"})
+        self.kod_bledu(self.akcje.wykonaj, {"token": "x"}, "10.0.0.7")
+        tekst = "\n".join(t for _, t in self.wpisy)
+        self.assertIn('akcja=format-dysku serwer=danaco-nexus cel={"dysk":"/dev/md2"} zrodlo=10.0.0.1 wynik=odmowa:akcja-nieznana zdarzenie=przygotuj', tekst)
+        self.assertIn("wynik=odmowa:zle-zadanie zdarzenie=przygotuj", tekst)
+        self.assertIn("zdarzenie=wykonanie zrodlo=10.0.0.7 wynik=odmowa:zle-zadanie", tekst)
+        self.assertTrue(all(poziom == syslog.LOG_WARNING for poziom, t in self.wpisy if "odmowa:" in t))
+
+    def test_przygotowanie_z_zablokowanego_adresu_podaje_czas_odblokowania(self) -> None:
+        for _ in range(5):
+            self.kod_bledu(self.uw.sprawdz_haslo, "zle-haslo-xx", "10.0.0.1")
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.przygotuj("zwolnij-pamiec-podreczna", zrodlo="10.0.0.1")
+        self.assertEqual(kontekst.exception.kod, "za-duzo-prob")
+        self.assertRegex(kontekst.exception.dodatkowe["odblokowanie"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertTrue(self.przygotuj("zwolnij-pamiec-podreczna", zrodlo="10.0.0.2")["ok"])
+
+    def test_przygotowanie_przy_blokadzie_wszystkich_akcji_podaje_czas_odblokowania(self) -> None:
+        for numer in range(10):
+            self.kod_bledu(self.uw.sprawdz_haslo, "zle-haslo-xx", f"10.0.1.{numer}")
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.przygotuj("zwolnij-pamiec-podreczna", zrodlo="10.0.2.1")
+        self.assertEqual(kontekst.exception.kod, "za-duzo-prob")
+        self.assertIn("odblokowanie", kontekst.exception.dodatkowe)
 
 
 class TestAkcjiNaDrugimSerwerze(PodstawaAkcji):

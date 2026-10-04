@@ -64,6 +64,8 @@ def sprawdz_instalacje(ust: Ustawienia) -> list[tuple[str, str]]:
         katalog = ust.wyjscie / nazwa
         wyniki.append(("OK", f"Katalog {katalog} istnieje.") if katalog.is_dir() else ("BŁĄD", f"Brak katalogu {katalog}."))
     for nazwa in KATALOGI_Z_KODEM:
+        if not (ust.wyjscie / nazwa).is_dir():
+            continue
         zle = _niebezpieczne_prawa(ust.wyjscie / nazwa)
         if zle:
             wyniki.append(("BŁĄD", f"W {nazwa}/ są pliki nienależące do roota albo zapisywalne dla innych ({len(zle)}), np. {zle[0]}."))
@@ -102,8 +104,10 @@ def _klucz(ust: Ustawienia) -> list[tuple[str, str]]:
         return [(poziom, f"Brak klucza serwerów {ust.klucz_serwerow} (potrzebny do poleceń między serwerami).")]
     except OSError as blad:
         return [("UWAGA", f"Nie można odczytać klucza serwerów: {blad.strerror}.")]
-    if wlasciwosci.st_uid != 0 or stat.S_IMODE(wlasciwosci.st_mode) != 0o600:
-        return [("BŁĄD", f"Klucz serwerów musi należeć do roota i mieć prawa 0600 (jest {stat.S_IMODE(wlasciwosci.st_mode):o}).")]
+    if wlasciwosci.st_uid != 0:
+        return [("BŁĄD", f"Klucz serwerów musi należeć do roota (należy do użytkownika o numerze {wlasciwosci.st_uid}).")]
+    if stat.S_IMODE(wlasciwosci.st_mode) != 0o600:
+        return [("BŁĄD", f"Klucz serwerów musi mieć prawa 0600 (ma {stat.S_IMODE(wlasciwosci.st_mode):o}).")]
     try:
         tresc = ust.klucz_serwerow.read_text(encoding="utf-8").strip()
     except OSError:

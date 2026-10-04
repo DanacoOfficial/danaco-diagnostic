@@ -629,14 +629,11 @@ const app = {
   adresySprawdzone: [],
   bladPolaczenia: null,
   nieudane: 0,
-  ostatniaProba: null,
   wybrany: null,
   narysowanyDla: null,
   ui: { zwiniete: new Set(), rozwiniete: new Set(), filtry: {}, siatki: new Map(), wstega: new Map(), wykresy: new Map(), przegladanie: new Map(), sekcjaBiezaca: null },
-  trwaAkcja: false,
   blokadaDo: 0,
   petla: null,
-  jasnoscZapisana: null,
 };
 
 /* ---------- Formatowanie ---------- */
@@ -1102,6 +1099,7 @@ const OPISY = {
     filtr: "Zawęża listę do wybranej grupy pozycji. Niczego nie zmienia na serwerach.",
     zamknij: "Zamyka okno bez wykonywania żadnej czynności.",
     anuluj: "Rezygnujesz: nic się nie stanie, a hasło nie zostanie wysłane.",
+    przygotujPonownie: "Prosi usługę o nową, jednorazową zgodę na tę samą naprawę. Sama zgoda niczego nie zmienia: naprawa ruszy dopiero po wpisaniu hasła i potwierdzeniu.",
   },
   karta: {
     ostatniaGodzina: "Ostatnia godzina serwera: każdy słupek to jedna minuta. Wysokość pokazuje zajęcie procesora. Kolor szary oznacza spokój, pomarańczowy i czerwony oznaczają, że programy musiały czekać na procesor, pamięć lub dysk. Strzałkami w lewo i w prawo możesz przeglądać minuty.",
@@ -1274,6 +1272,7 @@ const OPISY = {
     maszyna: {
       zatrzymana: "Maszyna jest wyłączona: nie zużywa pamięci ani procesora.",
       dziala: "Maszyna działa i zajmuje część pamięci oraz procesora serwera.",
+      uruchamia: "Maszyna właśnie się uruchamia; zwykle zajmuje to kilkanaście sekund.",
       inny: "Maszyna jest w stanie przejściowym albo takim, którego program nie rozpoznaje.",
     },
     proces: {
@@ -1501,6 +1500,18 @@ document.addEventListener("focusout", (e) => {
 function brakWTabeli(tekst) {
   return h("span", { klasa: "przyciszone" }, tekst);
 }
+/* Fokus z klawiatury trafia na komórkę siatki, a nie na jej wnętrze, więc opis komórki obejmuje też opisy
+   wskaźników w środku (blokady procesów krytycznych, plakietki stanów, pełne polecenia). */
+function opisKomorki(td) {
+  const wewnetrzne = Array.from(td.querySelectorAll("[data-opis]"))
+    .filter((el) => !el.closest("button, a[href], input"))
+    .map((el) => el.getAttribute("data-opis"));
+  if (!wewnetrzne.length) return td;
+  const wlasny = td.hasAttribute("data-opis") ? td.getAttribute("data-opis") : opisZRejestru(td.getAttribute("data-opis-ref"));
+  td.setAttribute("data-opis", Array.from(new Set(wlasny ? wewnetrzne.concat(wlasny) : wewnetrzne)).join("\n"));
+  td.removeAttribute("data-opis-ref");
+  return td;
+}
 function tabela(opcje) {
   const tid = opcje.id;
   const kolumny = opcje.kolumny;
@@ -1517,10 +1528,10 @@ function tabela(opcje) {
         dodatkowe = tresc;
         tresc = tresc.tresc;
       }
-      return h("td", {
+      return opisKomorki(h("td", {
         klasa: [k.liczba && "liczba", k.wasko && "wasko", k.klasa, dodatkowe.klasa], tabindex: "-1",
         klucz: tid + "|" + w.klucz + "|" + k.id, opis: dodatkowe.opis, opisRef: dodatkowe.opis ? null : refKolumny(k),
-      }, tresc === undefined || tresc === null ? brakDanych() : tresc);
+      }, tresc === undefined || tresc === null ? brakDanych() : tresc));
     })))
     : h("tr", { klucz: tid + "|pusty", klasa: "wiersz-pusty" }, h("td", { colspan: kolumny.length, tabindex: "-1", klucz: tid + "|pusty|0" }, opcje.pusty || "Brak pozycji.")));
   return h("div", { klasa: "tabela-opakowanie" },
@@ -1586,6 +1597,7 @@ function etykietaBlokady(powod) {
   if (t.includes("usługa diagnostyki") || t.includes("usługi diagnostyki")) return "Usługa tej strony";
   if (t.includes("sesja claude") || t.includes("sesji claude")) return "Sesja Claude";
   if (t.includes("chronionej usługi")) return "Usługa chroniona";
+  if (t.includes("(stan d)")) return "Czeka na dysk";
   return "Chroniony";
 }
 function blokadaWKomorce(powod, klucz) {
@@ -2232,7 +2244,7 @@ function sekcjaProcesy(ctx) {
 }
 
 /* Maszyny wirtualne */
-const STANY_MASZYN = { zatrzymana: ["neutralna", "Zatrzymana"], dziala: ["ok", "Działa"] };
+const STANY_MASZYN = { zatrzymana: ["neutralna", "Zatrzymana"], dziala: ["ok", "Działa"], uruchamia: ["info", "Uruchamia się"] };
 function sekcjaMaszyny(ctx) {
   const m = ctx.st.maszyny;
   const niedostepne = dostepnosc(m, "maszyny");
@@ -2268,7 +2280,12 @@ function sekcjaMaszyny(ctx) {
               opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : opisZatrzymaniaMaszyny(strefa, x),
               dziala: () => otworzOknoAkcji(kontekstZatrzymajMaszyne(strefa, x, ctx.nazwa)),
             })
-            : h("span", { klasa: "przyciszone", klucz: "maszyny|" + strefa.strefa + ":" + x.gniazdo + "|brak", opis: "Maszyna jest już zatrzymana, więc nie ma czego zatrzymywać." }, "Nic do zatrzymania"),
+            : h("span", {
+              klasa: "przyciszone", klucz: "maszyny|" + strefa.strefa + ":" + x.gniazdo + "|brak",
+              opis: x.stan === "zatrzymana"
+                ? "Maszyna jest już zatrzymana, więc nie ma czego zatrzymywać."
+                : (x.powod_podejrzenia || "Tej maszyny nie da się zatrzymać z tej strony: nie ma sesji, którą można zakończyć."),
+            }, "Nic do zatrzymania"),
         },
       };
     });
@@ -2895,9 +2912,13 @@ const ETYKIETY_SZCZEGOLOW = {
   sygnal: "Sposób zakończenia", czas_s: "Czas", jednostka: "Usługa", stan: "Stan po restarcie", pod_stan: "Stan szczegółowy", strefa: "Strefa", gniazdo: "Gniazdo", za_s: "Restart za",
 };
 const OPISY_SYGNALOW = { SIGTERM: "prośba o zamknięcie", SIGKILL: "wymuszone zakończenie" };
+const NAZWY_STANOW_SYSTEMD = {
+  active: "działa", reloading: "przeładowuje ustawienia", activating: "uruchamia się", deactivating: "zatrzymuje się", inactive: "zatrzymana", failed: "awaria",
+  running: "pracuje", exited: "wykonała zadanie i pozostaje włączona", listening: "czeka na połączenia", waiting: "czeka", start: "uruchamia się", dead: "zatrzymana",
+};
 function wartoscSzczegolu(klucz, v) {
   if (klucz === "sygnal") return v ? (OPISY_SYGNALOW[v] || String(v)) : "proces zakończył się sam";
-  if (klucz === "stan") return v === "active" ? "działa" : String(v);
+  if (klucz === "stan" || klucz === "pod_stan") return NAZWY_STANOW_SYSTEMD[v] || null;
   if (klucz.endsWith("_b") && Number.isFinite(v)) return bajty(v);
   if (klucz.endsWith("_s") && Number.isFinite(v)) return v < 60 ? liczba(v, 1) + " s" : (wiek(v) || String(v));
   return String(v);
@@ -2943,11 +2964,11 @@ function rysujOkno(faza, dane) {
         wymagaWpisania ? h("div", { klasa: "pole" },
           h("label", { for: "okno-potwierdzenie" }, "Potwierdzenie dodatkowe"),
           h("p", { klasa: "podpowiedz", id: "okno-potwierdzenie-opis" }, String(dodatkowe.tekst || "Wpisz „" + wymagaWpisania + "”, żeby potwierdzić.")),
-          h("input", { id: "okno-potwierdzenie", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-describedby": "okno-potwierdzenie-opis", opis: "Przepisz dokładnie wymagany tekst. To dodatkowe zabezpieczenie przed pomyłką.", "data-wymagane": wymagaWpisania })) : null,
+          h("input", { id: "okno-potwierdzenie", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-describedby": "okno-potwierdzenie-opis", "data-wymagane": wymagaWpisania })) : null,
         h("div", { klasa: "pole" },
           h("label", { for: "okno-haslo" }, "Hasło właściciela"),
-          h("input", { id: "okno-haslo", type: "password", autocomplete: "off", "aria-describedby": "okno-haslo-opis", opis: "Wpisz hasło właściciela, tak jak w poleceniu /haslo. Hasło jest sprawdzane na serwerze danaco-nexus, nie jest zapisywane i nie trafia do dziennika." }),
-          h("p", { klasa: "podpowiedz", id: "okno-haslo-opis" }, "To samo hasło, którego używasz w poleceniu /haslo. Nie jest zapisywane ani wysyłane nigdzie poza serwer danaco-nexus.")),
+          h("input", { id: "okno-haslo", type: "password", autocomplete: "off", "aria-describedby": "okno-haslo-opis" }),
+          h("p", { klasa: "podpowiedz", id: "okno-haslo-opis" }, "To samo hasło, którego używasz w poleceniu /haslo. Sprawdza je wyłącznie serwer danaco-nexus; hasło nie jest zapisywane i nie trafia do dziennika.")),
         h("p", { klasa: "blad-pola", id: "okno-blad", rola: "alert", hidden: dane && dane.blad ? null : true }, ikona("krytyczne"), h("span", { id: "okno-blad-tekst" }, dane && dane.blad ? dane.blad : ""))),
       h("div", { klasa: "okno-stopka" },
         h("span", { klasa: "okno-odliczanie", id: "okno-odliczanie" }),
@@ -2966,19 +2987,19 @@ function rysujOkno(faza, dane) {
       h("p", { klasa: "sukces-okna", rola: "status" }, ikona("ok"), h("span", null, dane && dane.komunikat ? dane.komunikat : "Naprawa została wykonana.")),
       szczegoly ? opisSzczegolow(szczegoly) : null,
       h("p", { klasa: "przyciszone" }, "Wpis o tej naprawie trafił do dziennika. Stan serwerów odświeży się za chwilę."));
-    stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk przycisk-glowny", id: "okno-zamknij-koncowe", onclick: zamknijOkno }, "Zamknij"));
+    stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk przycisk-glowny", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
   } else if (faza === "wygaslo") {
     tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "blad-pola", rola: "alert" }, ikona("uwaga"), h("span", null, KOMUNIKATY_BLEDOW["token-niewazny"])));
     stopka = h("div", { klasa: "okno-stopka" },
-      h("button", { type: "button", klasa: "przycisk", onclick: zamknijOkno }, "Zamknij"),
-      h("button", { type: "button", klasa: "przycisk przycisk-glowny", id: "okno-ponow", onclick: () => przygotujAkcje() }, "Przygotuj ponownie"));
+      h("button", { type: "button", klasa: "przycisk", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"),
+      h("button", { type: "button", klasa: "przycisk przycisk-glowny", id: "okno-ponow", onclick: () => przygotujAkcje(), opis: OPISY.przyciski.przygotujPonownie }, "Przygotuj ponownie"));
   } else if (faza === "zablokowane") {
     const kiedy = dane && dane.odblokowanie ? godzina(dane.odblokowanie) : null;
     tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "blad-pola", rola: "alert" }, ikona("blokada"), h("span", null, (dane && dane.komunikat) || KOMUNIKATY_BLEDOW["za-duzo-prob"], kiedy ? " Odblokowanie około " + kiedy + "." : "")));
-    stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk przycisk-glowny", onclick: zamknijOkno }, "Zamknij"));
+    stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk przycisk-glowny", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
   } else {
     tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "blad-pola", rola: "alert" }, ikona("krytyczne"), h("span", null, (dane && dane.komunikat) || "Nie udało się wykonać tej czynności."), dane && dane.pomoc ? h("span", { klasa: "przyciszone" }, " " + dane.pomoc) : null));
-    stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk przycisk-glowny", id: "okno-zamknij-koncowe", onclick: zamknijOkno }, "Zamknij"));
+    stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk przycisk-glowny", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
   }
   oknoAkcji.replaceChildren(h("div", { klasa: "okno-wnetrze" }, naglowek, tresc, stopka));
 }
@@ -2987,8 +3008,10 @@ function opisSzczegolow(szczegoly) {
   for (const klucz of Object.keys(szczegoly)) {
     const v = szczegoly[klucz];
     if (v === null || v === undefined || typeof v === "object") continue;
+    const wartosc = wartoscSzczegolu(klucz, v);
+    if (wartosc === null) continue;
     const etykieta = ETYKIETY_SZCZEGOLOW[klucz] || pierwszaWielka(klucz.replace(/_(b|s|proc|ms)$/, "").replace(/_/g, " "));
-    wiersze.push([h("dt", { klucz: "szczegol|" + klucz + "|t" }, etykieta), h("dd", { klucz: "szczegol|" + klucz + "|d" }, wartoscSzczegolu(klucz, v))]);
+    wiersze.push([h("dt", { klucz: "szczegol|" + klucz + "|t" }, etykieta), h("dd", { klucz: "szczegol|" + klucz + "|d" }, wartosc)]);
   }
   return wiersze.length ? h("dl", { klasa: "fakty wyniki-szczegoly" }, wiersze) : null;
 }
@@ -3115,7 +3138,6 @@ async function wykonajAkcje() {
   if (przycisk) przycisk.focus();
 }
 function otworzOknoAkcji(kontekst) {
-  if (app.trwaAkcja) return;
   const blokada = powodBlokadyNapraw(kontekst.serwer);
   if (blokada) { powiadom(blokada, "info"); return; }
   ukryjDymek();
@@ -3198,7 +3220,7 @@ function rysujPomoc() {
           h("dt", null, "GiB, MiB"), h("dd", null, "Jednostki pamięci i dysków: 1 GiB to 1024 MiB, czyli około 1,07 GB."))),
       h("section", null, h("h3", null, "Skróty klawiszowe"),
         h("ul", { klasa: "proste" }, h("li", null, "Znak zapytania (?) otwiera tę pomoc."), h("li", null, "Esc zamyka okno albo podpowiedź."), h("li", null, "Strzałki, Home i End poruszają się po tabelach, wykresach i wskaźnikach.")))),
-    h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk przycisk-glowny", onclick: () => oknoPomocy.close() }, "Zamknij"))));
+    h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk przycisk-glowny", onclick: () => oknoPomocy.close(), opis: OPISY.przyciski.zamknij }, "Zamknij"))));
 }
 function otworzPomoc() {
   ukryjDymek();
@@ -3319,7 +3341,6 @@ function przejdzDoBraku(powod) {
 }
 async function polacz() {
   const adresy = adresyDoSprawdzenia();
-  app.ostatniaProba = Date.now();
   if (!adresy.length) { przejdzDoBraku("Strona nie zna żadnego adresu usługi diagnostyki."); return false; }
   const wyniki = await Promise.all(adresy.map(sprawdzAdres));
   app.adresySprawdzone = wyniki;
@@ -3334,7 +3355,6 @@ async function polacz() {
 async function pobierzStan() {
   if (!app.adres) return polacz();
   const r = await zadanieJson(app.adres, "/api/stan", { limit: CZAS.limitStan });
-  app.ostatniaProba = Date.now();
   if (r.status === 200 && r.dane && typeof r.dane === "object" && r.dane.serwery && typeof r.dane.serwery === "object") {
     app.stan = r.dane;
     app.tryb = "na-zywo";

@@ -54,6 +54,22 @@ class TestNazw(unittest.TestCase):
                 self.assertEqual(procesy._grupa(sciezka, False, uzytkownik, nazwy), oczekiwana)
         self.assertEqual(procesy._grupa("/", True, "root", {}), ("jadro", "jadro", "wątki jądra"))
 
+    def test_jednostka_cgroup(self) -> None:
+        uzytkownika = "/user.slice/user-1000.slice/user@1000.service"
+        przypadki = [
+            ("/system.slice/ssh.service", "ssh.service"),
+            ("/system.slice/system-getty.slice/getty@tty1.service", "getty@tty1.service"),
+            (f"{uzytkownika}/init.scope", "user@1000.service"),
+            (f"{uzytkownika}/app.slice/app-org.chromium.Chromium-4101805.scope", None),
+            (f"{uzytkownika}/app.slice/run-u5.service", "run-u5.service"),
+            (SESJA, None),
+            (KONTENER, None),
+            ("/init.scope", None),
+        ]
+        for sciezka, oczekiwana in przypadki:
+            with self.subTest(sciezka=sciezka):
+                self.assertEqual(procesy.jednostka_cgroup(sciezka), oczekiwana)
+
 
 class TestTabeli(PrzypadekZKatalogiem):
     def setUp(self) -> None:
@@ -159,6 +175,9 @@ class TestTabeli(PrzypadekZKatalogiem):
         self.zegar.przesun(10)
         _, druga = self.zbierz()
         self.assertEqual([p["pid"] for p in druga["procesy"]["wiszace"]], [800])
+        wiszacy = druga["procesy"]["wiszace"][0]
+        self.assertEqual(wiszacy["akcje"], [])
+        self.assertIn("stan D", wiszacy["blokada"])
         self.proc.dodaj(800, "rsync", stan="S", argv=["rsync"])
         self.zegar.przesun(10)
         _, trzecia = self.zbierz()
@@ -178,6 +197,7 @@ class TestTabeli(PrzypadekZKatalogiem):
         self.proc.dodaj(906, "2.1.286", argv=["/home/a/.claude/remote/ccd-cli/2.1.286"], start=stary, ticki=100)
         self.proc.dodaj(907, "node", argv=["node", "serwer-mcp.js"], ppid=906, start=stary, ticki=100)
         self.proc.dodaj(908, "node", argv=["node", "server.js"], ppid=906, start=stary, ticki=100)
+        self.proc.dodaj(909, "node", argv=["node", "main.js"], start=stary, ticki=100, cgroup=KONTENER, ns_pid=1)
         _, pierwsza = self.zbierz()
         self.assertEqual(pierwsza["procesy"]["zapomniane"], [])
         self.zegar.przesun(600)
@@ -196,8 +216,10 @@ class TestTabeli(PrzypadekZKatalogiem):
         tabela = procesy.odczytaj_tabele(self.kontekst(proc=self.proc, poprzednia=self.poprzednia), z_pamiecia=False)
         proces = next(p for p in tabela if p.pid == 950)
         self.assertEqual(proces.powody, {})
+        self.assertIsNone(proces.cpu_10min)
         procesy.zastosuj_ostatnie_powody(self.kontekst(proc=self.proc, poprzednia=self.poprzednia), tabela)
         self.assertIn("zapomniany", proces.powody)
+        self.assertEqual(proces.cpu_10min, 0.0)
 
 
 class TestOcenyZakonczenia(PrzypadekZKatalogiem):
@@ -228,6 +250,22 @@ class TestOcenyZakonczenia(PrzypadekZKatalogiem):
             self.assertIn("diagnostyki", self.ocen(501).blokada)
             self.assertIsNone(self.ocen(502).blokada)
 
+    def test_usluga_diagnostyki_chroniona_takze_poza_jej_procesem(self) -> None:
+        self.proc.dodaj(600, "python3", ppid=1, argv=["python3", "-m", "diagnostyka", "usluga"], cgroup="/system.slice/danaco-diagnostyka.service")
+        self.proc.dodaj(601, "python3", ppid=1, argv=["python3", "-m", "diagnostyka", "usluga"], cgroup="/system.slice/danaco-diagnostyka-proba.service")
+        with mock.patch("diagnostyka.procesy.os.getpid", return_value=99999):
+            self.assertIn("diagnostyki", self.ocen(600).blokada)
+            self.assertIsNone(self.ocen(601).blokada)
+
+    def test_menedzer_uzytkownika_chroniony_a_jego_aplikacje_nie(self) -> None:
+        uzytkownika = "/user.slice/user-1000.slice/user@1000.service"
+        self.proc.dodaj(610, "systemd", ppid=1, argv=["/usr/lib/systemd/systemd", "--user"], cgroup=f"{uzytkownika}/init.scope")
+        self.proc.dodaj(611, "chrome", ppid=610, argv=["/opt/chrome/chrome", "--headless"], cgroup=f"{uzytkownika}/app.slice/app-chrome-1.scope")
+        self.assertIn("chronionej usługi user@1000.service", self.ocen(610).blokada)
+        aplikacja = self.ocen(611)
+        self.assertIsNone(aplikacja.blokada)
+        self.assertIsNone(aplikacja.skutek)
+
     def test_chroniona_usluga(self) -> None:
         self.proc.dodaj(510, "sshd", ppid=1, argv=["sshd"], cgroup="/system.slice/ssh.service")
         self.proc.dodaj(511, "dockerd", ppid=1, argv=["dockerd"], cgroup="/system.slice/docker.service")
@@ -250,6 +288,7 @@ class TestOcenyZakonczenia(PrzypadekZKatalogiem):
         self.assertIn("kontenera", self.ocen(522).skutek)
         self.assertEqual(self.ocen(522).ryzyko, "wysokie")
         self.assertEqual(self.ocen(523).ryzyko, "srednie")
+        self.assertIn(f"Proces działa w kontenerze {ID_KONTENERA[:12]};", self.ocen(523).skutek)
 
     def test_zwykly_proces_sesji(self) -> None:
         self.proc.dodaj(530, "sleep", ppid=1, argv=["sleep", "99"])

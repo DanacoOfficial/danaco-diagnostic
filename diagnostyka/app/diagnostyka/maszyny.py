@@ -10,6 +10,12 @@ from typing import Any
 from .kontekst import BladZrodla, Kontekst, bezpiecznie, czas_trwania, iso
 from .ustawienia import Ustawienia
 
+BRAK_STREF = "Ten serwer nie obsługuje maszyn wirtualnych (brak stref środowisk)."
+MASZYNA_BEZ_SESJI = (
+    "Maszyna działa, a nie ma przypisanej sesji — mogła zostać po awarii. Usługa maszyn wirtualnych kończy tylko sesje, "
+    "więc tej maszyny nie zatrzyma przycisk na stronie; wyłączy ją restart usługi danaco-srodowiska, który wykonuje "
+    "administrator serwera."
+)
 IDENTYFIKATOR_ZADANIA = "diagnostyka"
 LIMIT_STANU_S = 8.0
 LIMIT_ZATRZYMANIA_S = 120.0
@@ -26,11 +32,14 @@ class BladMaszyn(BladZrodla):
 def _moduly(ustawienia: Ustawienia) -> tuple[Any, Any]:
     kod = ustawienia.srodowiska_kod
     if kod is None:
-        raise BladMaszyn("Ten serwer nie obsługuje maszyn wirtualnych (brak stref środowisk).")
+        raise BladMaszyn(BRAK_STREF)
     if str(kod) not in sys.path:
         sys.path.insert(0, str(kod))
-    from srodowiska.konfiguracja import wczytaj
-    from srodowiska.protokol import Polaczenie
+    try:
+        from srodowiska.konfiguracja import wczytaj
+        from srodowiska.protokol import Polaczenie
+    except ImportError as blad:
+        raise BladMaszyn("Nie udało się wczytać kodu usługi maszyn wirtualnych.") from blad
     return wczytaj(), Polaczenie
 
 
@@ -73,7 +82,7 @@ def _ocen_maszyne(ustawienia: Ustawienia, dziala: bool, sesja: dict[str, Any] | 
     """(stan, powód podejrzenia zawieszenia) z działania maszyny i danych sesji."""
     if sesja is None:
         if dziala:
-            return "dziala", "Maszyna działa, a nie ma przypisanej sesji — mogła zostać po awarii."
+            return "dziala", MASZYNA_BEZ_SESJI
         return "zatrzymana", None
     trwa, bezczynna = int(sesja.get("trwa_s") or 0), int(sesja.get("bezczynna_s") or 0)
     limit_bezczynnosci, limit_sesji = _limity_roli(ustawienia, sesja.get("rola"))
@@ -108,7 +117,7 @@ def opisz_strefe(ustawienia: Ustawienia, teraz: float, opis: dict[str, Any]) -> 
             "powod_podejrzenia": podejrzenie,
             "trwa_s": sesja.get("trwa_s") if sesja else None,
             "bezczynna_s": sesja.get("bezczynna_s") if sesja else None,
-            "akcje": ["zatrzymaj-maszyne"] if sesja is not None or dziala else [],
+            "akcje": ["zatrzymaj-maszyne"] if sesja is not None else [],
         })
     return {
         "strefa": opis["strefa"], "gniazda": opis.get("gniazda"), "wolne_gb": opis.get("wolne_gb"),
@@ -117,6 +126,9 @@ def opisz_strefe(ustawienia: Ustawienia, teraz: float, opis: dict[str, Any]) -> 
 
 
 def zbierz(k: Kontekst) -> dict[str, Any]:
+    if k.ustawienia.srodowiska_kod is None:
+        return {"dostepne": True, "powod": None, "strefy": []}
+
     def odczyt() -> dict[str, Any]:
         strefy = zapytaj(k.ustawienia, {"op": "strefy"}, LIMIT_STANU_S)
         teraz = k.teraz_unix()
@@ -132,10 +144,25 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
 
 
 def zatrzymaj(k: Kontekst, strefa: str, gniazdo: int) -> dict[str, Any]:
-    """Wymusza koniec sesji w gnieździe strefy (zatrzymanie maszyny i usunięcie jej warstwy)."""
-    return zapytaj(
+    """Wymusza koniec sesji w gnieździe strefy (zatrzymanie maszyny i usunięcie jej warstwy).
+
+    Pośrednik kończy wyłącznie sesje: dla gniazda bez sesji odpowiada `{"sesja": null}` i niczego nie zatrzymuje,
+    więc taka odpowiedź jest błędem, a nie sukcesem. Gniazdo 0 pośrednik rozumie jako „dowolne” i zakończyłby
+    jedyną sesję strefy, nawet w innym gnieździe — dlatego numer musi być dodatni.
+    """
+    if gniazdo < 1:
+        raise BladMaszyn("Numer gniazda maszyny musi być liczbą dodatnią.")
+    odpowiedz = zapytaj(
         k.ustawienia, {"op": "koniec", "strefa": strefa, "wymus": True, "gniazdo": gniazdo}, LIMIT_ZATRZYMANIA_S,
     )
+    if isinstance(odpowiedz, dict) and odpowiedz.get("zakonczono"):
+        return odpowiedz
+    if isinstance(odpowiedz, dict) and "sesja" in odpowiedz:
+        raise BladMaszyn(
+            f"W gnieździe {gniazdo} strefy {strefa} nie ma sesji, więc usługa maszyn wirtualnych niczego nie zatrzymała. "
+            "Odśwież stronę i sprawdź stan maszyny."
+        )
+    raise BladMaszyn("Usługa maszyn wirtualnych nie potwierdziła zatrzymania maszyny. Odśwież stronę i sprawdź stan maszyny.")
 
 
 def odczytaj_strefy(k: Kontekst) -> dict[str, Any]:

@@ -14,9 +14,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import NAZWA_USLUGI
 from .kontekst import Kontekst, bajty_tekst, czas_trwania, iso, zaokraglij
 from .oczyszczanie import oczysc_polecenie
 
+JEDNOSTKA_DIAGNOSTYKI = f"{NAZWA_USLUGI}.service"
 CLK_TCK = os.sysconf("SC_CLK_TCK")
 PF_KTHREAD = 0x00200000
 ZMIENNE_SRODOWISKA = (b"CLAUDE_PID", b"CLAUDECODE", b"CLAUDE_CODE_SESSION_NAME", b"DANACO_ZOSTAW")
@@ -83,6 +85,7 @@ class StanProcesow:
         self.stan_d: set[tuple[int, str]] = set()
         self.zmienne: dict[tuple[int, str], dict[str, str]] = {}
         self.ostatnie_powody: dict[tuple[int, str], dict[str, str]] = {}
+        self.ostatnie_cpu_10min: dict[tuple[int, str], float] = {}
 
 
 def _klucz(p: Proces) -> tuple[int, str]:
@@ -195,9 +198,13 @@ def _grupa(cgroup: str, jadro: bool, uzytkownik: str, nazwy_kontenerow: dict[str
 
 
 def jednostka_cgroup(cgroup: str) -> str | None:
-    """Nazwa jednostki .service, do której należy proces (ostatni składnik .service ścieżki cgroup)."""
-    uslugi = [s for s in cgroup.split("/") if s.endswith(".service")]
-    return uslugi[-1] if uslugi else None
+    """Usługa (.service), do której należy proces: najgłębsza jednostka ścieżki cgroup, o ile jest usługą.
+
+    Zakres (.scope) w menedżerze użytkownika, np. przeglądarka w app.slice, nie jest częścią user@UID.service;
+    init.scope to sam menedżer, więc do niej należy.
+    """
+    jednostki = [s for s in cgroup.split("/") if s.endswith((".service", ".scope")) and s != "init.scope"]
+    return jednostki[-1] if jednostki and jednostki[-1].endswith(".service") else None
 
 
 def odczytaj_proces(k: Kontekst, pid: int, czas_rozruchu: float, uzytkownicy: dict[int, str], z_pamiecia: bool) -> Proces | None:
@@ -345,6 +352,10 @@ def _znajdz_zapomniane(k: Kontekst, tabela: list[Proces], po_pid: dict[int, Proc
     for p in tabela:
         if p.jadro or p.stan == "Z" or p.pid in wykluczone or ".service" in p.cgroup or ".scope" not in p.cgroup:
             continue
+        # Kontenery i maszyny też mają cgroup .scope, ale prowadzi je Docker albo pośrednik stref;
+        # ich bezczynny proces nie jest pozostałością po próbie.
+        if p.rodzaj_grupy in ("kontener", "maszyna"):
+            continue
         wiek = k.teraz_unix() - p.start_s
         if wiek < ustawienia.wiek_min_h * 3600 or p.cpu_10min is None or p.cpu_10min > ustawienia.cpu_maks_proc:
             continue
@@ -405,11 +416,13 @@ def ocen_zakonczenie(k: Kontekst, p: Proces, po_pid: dict[int, Proces]) -> Ocena
         return Ocena("To wątek jądra systemu, a nie zwykły program — nie da się go zakończyć.", None, "wysokie")
     if p.pid == 1:
         return Ocena("To pierwszy proces systemu (systemd). Jego zakończenie zatrzymałoby cały serwer.", None, "wysokie")
-    if czy_wlasna_usluga(p, po_pid, os.getpid()):
+    jednostka = jednostka_cgroup(p.cgroup)
+    # Ocena bywa liczona poza procesem usługi (polecenie `stan`, akcja zlecona przez SSH),
+    # dlatego usługę rozpoznaje także jej jednostka.
+    if jednostka == JEDNOSTKA_DIAGNOSTYKI or czy_wlasna_usluga(p, po_pid, os.getpid()):
         return Ocena(
             "To usługa diagnostyki albo jej proces pomocniczy. Jej zakończenie wyłączyłoby tę stronę.", None, "wysokie",
         )
-    jednostka = jednostka_cgroup(p.cgroup)
     if _jednostka_chroniona(jednostka, k.ustawienia.uslugi_chronione):
         return Ocena(
             f"Proces należy do chronionej usługi {jednostka} (dostęp do serwera, system albo kontenery). "
@@ -420,6 +433,12 @@ def ocen_zakonczenie(k: Kontekst, p: Proces, po_pid: dict[int, Proces]) -> Ocena
         return Ocena(
             "To proces zombie: już zakończył pracę i nie da się go zabić. Rozwiązaniem jest zakończenie jego rodzica.",
             None, "niskie",
+        )
+    if "wiszacy" in p.powody:
+        return Ocena(
+            "Proces czeka na dysk lub urządzenie (stan D) i dopóki czeka, system nie pozwala go zakończyć. "
+            "Zwykle trzeba usunąć przyczynę po stronie dysku albo sieci.",
+            None, "srednie",
         )
     if p.claude and k.czy_sesja_aktywna(p):
         return Ocena(
@@ -449,7 +468,9 @@ def _skutek_i_ryzyko(p: Proces, po_pid: dict[int, Proces], jednostka: str | None
             )
         return f"Proces należy do usługi {jednostka}; usługa może działać dalej z mniejszą liczbą procesów albo przestać działać.", "srednie"
     if p.rodzaj_grupy in ("kontener", "maszyna"):
-        return f"Proces działa w {p.nazwa_grupy}; aplikacja w środku może przestać działać poprawnie.", "srednie"
+        nazwa = p.nazwa_grupy.split(" ", 1)[-1]
+        gdzie = f"kontenerze {nazwa}" if p.rodzaj_grupy == "kontener" else f"maszynie wirtualnej {nazwa}"
+        return f"Proces działa w {gdzie}; aplikacja w środku może przestać działać poprawnie.", "srednie"
     if p.claude:
         return "To sesja Claude Code bez ostatniej aktywności — rozmowę da się później wznowić z zapisu.", "srednie"
     if "sierota" in p.powody or "zapomniany" in p.powody or "zatrzymany" in p.powody:
@@ -518,11 +539,15 @@ def klasyfikuj_podstawowo(k: Kontekst, tabela: list[Proces], po_pid: dict[int, P
 
 
 def zastosuj_ostatnie_powody(k: Kontekst, tabela: list[Proces]) -> None:
-    """Dopisuje procesom klasyfikacje z ostatniej pełnej próbki (np. „zapomniany”), której nie da się policzyć od zera."""
+    """Dopisuje procesom wyniki ostatniej pełnej próbki, których nie da się policzyć od zera: klasyfikacje (np.
+    „zapomniany”) i średnie użycie procesora z 10 minut, od którego zależy ocena aktywności sesji Claude Code."""
     stan = k.pamiec("procesy", StanProcesow)
     for p in tabela:
-        for kategoria, powod in stan.ostatnie_powody.get(_klucz(p), {}).items():
+        klucz = _klucz(p)
+        for kategoria, powod in stan.ostatnie_powody.get(klucz, {}).items():
             p.powody.setdefault(kategoria, powod)
+        if p.cpu_10min is None:
+            p.cpu_10min = stan.ostatnie_cpu_10min.get(klucz)
 
 
 def zbierz(k: Kontekst) -> dict[str, Any]:
@@ -557,6 +582,7 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
             "rodzic": do_slownika(k, rodzic, po_pid) if rodzic is not None else None,
         })
     stan.ostatnie_powody = {_klucz(p): dict(p.powody) for p in tabela if p.powody}
+    stan.ostatnie_cpu_10min = {_klucz(p): p.cpu_10min for p in tabela if p.cpu_10min is not None}
     zywe_procesy = [p for p in tabela if not p.jadro and p.stan != "Z"]
     return {
         "procesy": {

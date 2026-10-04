@@ -17,7 +17,7 @@ from typing import Any
 
 from . import kontenery, maszyny, procesy, sesje, system, uslugi
 from .dziennik import dziennik
-from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_trwania, polecenie_systemowe
+from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, polecenie_systemowe, unix_z_iso
 from .procesy import Proces
 from .sasiedzi import Sasiedzi
 from .ustawienia import Ustawienia
@@ -35,13 +35,31 @@ LIMIT_RESTARTU_USLUGI_S = 30
 LIMIT_POLECENIA_ZDALNEGO_S = 150.0
 LIMIT_PRZYGOTOWANIA_ZDALNEGO_S = 30.0
 SCIEZKA_ZRZUTU_PAMIECI = "/proc/sys/vm/drop_caches"
+ETYKIETY_STANU = {
+    "dziala": "działa", "awaria": "awaria", "uruchamia": "uruchamia się",
+    "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
+}
 WZOR_JEDNOSTKI = re.compile(r"^[A-Za-z0-9@._-]+\.service$")
 WZOR_STREFY = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 ETYKIETY_RYZYKA = {"niskie": "Niskie ryzyko", "srednie": "Średnie ryzyko", "wysokie": "Wysokie ryzyko"}
+POWODY_RYZYKA_PROCESU = {
+    "sierota": "to proces osierocony: program, który go uruchomił, już nie działa i nic na niego nie czeka.",
+    "zapomniany": "proces od dawna prawie nie używa procesora i wygląda na zapomniany.",
+    "zatrzymany": "proces jest wstrzymany i teraz nic nie robi.",
+    "wiszacy": "proces czeka na dysk lub urządzenie i może nie dać się zakończyć, dopóki to oczekiwanie trwa.",
+}
+RYZYKO_ZWYKLEGO_PROCESU = "to działający proces, który może być komuś potrzebny; program, do którego należy, może przestać działać poprawnie."
+MAKS_DLUGOSC_WARTOSCI_W_DZIENNIKU = 200
 
 
 def _zle_zadanie(opis: str) -> BladAkcji:
     return BladAkcji("zle-zadanie", opis)
+
+
+def _do_dziennika(wartosc: Any) -> Any:
+    """Wartość z żądania, które nie przeszło walidacji, do wpisu w dzienniku; zbyt długa zostaje skrócona do tekstu."""
+    tekst = wartosc if isinstance(wartosc, str) else json.dumps(wartosc, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return wartosc if len(tekst) <= MAKS_DLUGOSC_WARTOSCI_W_DZIENNIKU else tekst[:MAKS_DLUGOSC_WARTOSCI_W_DZIENNIKU]
 
 
 def _cel_pusty(cel: Any) -> dict[str, Any]:
@@ -56,7 +74,7 @@ def _cel_proces(cel: Any) -> dict[str, Any]:
     pid, start = cel["pid"], cel["start"]
     if isinstance(pid, bool) or not isinstance(pid, int) or not 1 <= pid <= 4194304:
         raise _zle_zadanie("Numer procesu jest niepoprawny.")
-    if not isinstance(start, str) or not start.isdigit() or len(start) > 20:
+    if not isinstance(start, str) or not (start.isascii() and start.isdigit()) or len(start) > 20:
         raise _zle_zadanie("Czas startu procesu jest niepoprawny.")
     return {"pid": pid, "start": start}
 
@@ -65,7 +83,7 @@ def _cel_usluga(cel: Any) -> dict[str, Any]:
     if not isinstance(cel, dict) or set(cel) != {"jednostka"}:
         raise _zle_zadanie("Usługę trzeba wskazać nazwą jednostki (jednostka).")
     jednostka = cel["jednostka"]
-    if not isinstance(jednostka, str) or len(jednostka) > 120 or not WZOR_JEDNOSTKI.match(jednostka):
+    if not isinstance(jednostka, str) or len(jednostka) > 120 or not WZOR_JEDNOSTKI.fullmatch(jednostka):
         raise _zle_zadanie("Nazwa usługi jest niepoprawna.")
     return {"jednostka": jednostka}
 
@@ -74,7 +92,7 @@ def _cel_maszyna(cel: Any) -> dict[str, Any]:
     if not isinstance(cel, dict) or set(cel) != {"strefa", "gniazdo"}:
         raise _zle_zadanie("Maszynę trzeba wskazać strefą i numerem gniazda.")
     strefa, gniazdo = cel["strefa"], cel["gniazdo"]
-    if not isinstance(strefa, str) or not WZOR_STREFY.match(strefa):
+    if not isinstance(strefa, str) or not WZOR_STREFY.fullmatch(strefa):
         raise _zle_zadanie("Nazwa strefy maszyn jest niepoprawna.")
     if isinstance(gniazdo, bool) or not isinstance(gniazdo, int) or not 1 <= gniazdo <= 99:
         raise _zle_zadanie("Numer gniazda maszyny jest niepoprawny.")
@@ -124,8 +142,16 @@ class Akcje:
     # --- punkty wejścia dla warstwy HTTP -------------------------------------------------------
 
     def przygotuj(self, zadanie: dict[str, Any], zrodlo: str) -> dict[str, Any]:
-        serwer, akcja, cel = self._rozbierz_zadanie(zadanie)
         try:
+            serwer, akcja, cel = self._rozbierz_zadanie(zadanie)
+        except BladAkcji as blad:
+            dziennik.akcja(
+                "ostrzezenie", akcja=_do_dziennika(zadanie.get("akcja")), serwer=_do_dziennika(zadanie.get("serwer")),
+                cel=_do_dziennika(zadanie.get("cel")), zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", zdarzenie="przygotuj", komunikat=blad.komunikat,
+            )
+            raise
+        try:
+            self.uwierzytelnianie.sprawdz_blokady(zrodlo)
             dostepne, powod, kod = self.uwierzytelnianie.dostepnosc()
             if not dostepne:
                 raise BladAkcji(kod or "akcje-niedostepne", powod or "Naprawy są wyłączone.")
@@ -142,7 +168,9 @@ class Akcje:
     def wykonaj(self, zadanie: dict[str, Any], zrodlo: str) -> dict[str, Any]:
         token_tekst, haslo, potwierdzenie = zadanie.get("token"), zadanie.get("haslo"), zadanie.get("potwierdzenie")
         if not isinstance(token_tekst, str) or not isinstance(haslo, str) or not (potwierdzenie is None or isinstance(potwierdzenie, str)):
-            raise _zle_zadanie("Żądanie musi zawierać token, hasło i opcjonalnie potwierdzenie.")
+            blad = _zle_zadanie("Żądanie musi zawierać token, hasło i opcjonalnie potwierdzenie.")
+            dziennik.akcja("ostrzezenie", zdarzenie="wykonanie", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            raise blad
         try:
             token = self.uwierzytelnianie.zuzyj_token(token_tekst, zrodlo)
         except BladAkcji as blad:
@@ -170,17 +198,24 @@ class Akcje:
         return {"ok": True, **wynik}
 
     def wykonaj_podpisane(self, tresc: str, podpis: str, zrodlo: str) -> dict[str, Any]:
-        """Polecenie od serwera naprawczego (hasło sprawdził on); walidacja celu i wykonanie odbywają się tu."""
-        dane = self.uwierzytelnianie.zweryfikuj_podpis(tresc, podpis)
-        akcja, tryb = dane.get("akcja"), dane.get("tryb")
-        if akcja not in AKCJE:
-            raise BladAkcji("akcja-nieznana", "Nieznana akcja.")
-        cel = WALIDATORY_CELU[akcja](dane.get("cel"))
+        """Polecenie od serwera naprawczego (hasło sprawdził on); walidacja celu i wykonanie odbywają się tu.
+
+        Odrzucone polecenia (zły podpis, powtórzenie, przeterminowanie, nieznana akcja) też trafiają do dziennika.
+        """
+        try:
+            dane = self.uwierzytelnianie.zweryfikuj_podpis(tresc, podpis)
+            akcja, tryb = dane.get("akcja"), dane.get("tryb")
+            if akcja not in AKCJE:
+                raise BladAkcji("akcja-nieznana", "Nieznana akcja.")
+            cel = WALIDATORY_CELU[akcja](dane.get("cel"))
+            if tryb not in ("przygotuj", "wykonaj"):
+                raise _zle_zadanie("Nieznany tryb polecenia.")
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", zdarzenie="polecenie-podpisane", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            raise
         zlecenie = f"zlecenie:{dane['zlecil']}"
         if tryb == "przygotuj":
             return {"ok": True, **self.przygotuj_lokalnie(akcja, cel)}
-        if tryb != "wykonaj":
-            raise _zle_zadanie("Nieznany tryb polecenia.")
         try:
             wynik = self.wykonaj_lokalnie(akcja, cel)
         except BladAkcji as blad:
@@ -291,10 +326,12 @@ class Akcje:
         ]
         if proces.powody:
             szczegoly.insert(0, ("Dlaczego jest na liście", next(iter(proces.powody.values()))))
+        powod_ryzyka = ocena.skutek or next(
+            (POWODY_RYZYKA_PROCESU[powod] for powod in proces.powody if powod in POWODY_RYZYKA_PROCESU), RYZYKO_ZWYKLEGO_PROCESU,
+        )
         return _opis_przygotowania(
             f"Zakończyć proces {proces.nazwa} (PID {proces.pid}) na serwerze {self.ustawienia.serwer}?",
-            ostrzezenia, ocena.ryzyko, ocena.skutek or "proces nie jest głównym procesem żadnej usługi ani kontenera.",
-            "nie", odwracalnosc, szczegoly,
+            ostrzezenia, ocena.ryzyko, powod_ryzyka, "nie", odwracalnosc, szczegoly,
         )
 
     def _zakoncz_proces(self, cel: dict[str, Any]) -> dict[str, Any]:
@@ -334,13 +371,14 @@ class Akcje:
         if jednostka == JEDNOSTKA_DIAGNOSTYKI:
             ostrzezenia.append("To usługa diagnostyki: ta strona na kilka sekund przestanie odpowiadać i odświeży się sama.")
         if stan != "dziala":
-            ostrzezenia.append(f"Usługa nie działa teraz poprawnie (stan: {stan}) — restart może ją podnieść.")
+            ostrzezenia.append(f"Usługa nie działa teraz poprawnie (stan: {ETYKIETY_STANU.get(stan, stan)}) — restart może ją podnieść.")
         ryzyko, powod = ("niskie", "restart usługi, która i tak nie działa albo jest tylko narzędziem pomocniczym.") if (
             stan != "dziala" or jednostka == JEDNOSTKA_DIAGNOSTYKI
         ) else ("srednie", "usługa na chwilę przestanie odpowiadać, a jej użytkownicy zobaczą krótką przerwę.")
-        szczegoly = [("Stan", stan), ("Opis", w.get("Description") or "brak")]
-        if od:
-            szczegoly.insert(1, ("W tym stanie od", od.replace("T", " ").replace("Z", " UTC")))
+        szczegoly = [("Stan", ETYKIETY_STANU.get(stan, stan)), ("Opis", w.get("Description") or "brak")]
+        lokalny = czas_lokalny(unix_z_iso(od), "%Y-%m-%d %H:%M")
+        if lokalny:
+            szczegoly.insert(1, ("W tym stanie od", lokalny))
         return _opis_przygotowania(
             f"Zrestartować usługę {jednostka} na serwerze {self.ustawienia.serwer}?", ostrzezenia, ryzyko, powod, "czesciowo",
             "Sam restart nie usuwa żadnych danych zapisanych na dysku. Przepadnie tylko to, co usługa trzymała wyłącznie w pamięci.",
@@ -374,7 +412,8 @@ class Akcje:
                 return {"komunikat": f"Usługa {jednostka} została zrestartowana i działa.", "szczegoly": {"jednostka": jednostka, "stan": stan, "pod_stan": pod_stan}}
             if stan == "failed":
                 raise BladAkcji("blad-wykonania", f"Usługa {jednostka} nie uruchomiła się po restarcie (awaria). Sprawdź jej dziennik albo poproś administratora.")
-        raise BladAkcji("blad-wykonania", f"Usługa {jednostka} nie wróciła do działania w ciągu {LIMIT_RESTARTU_USLUGI_S} sekund (stan: {stan}/{pod_stan}).")
+        etykieta = ETYKIETY_STANU.get(uslugi.STANY_PO_POLSKU.get(stan, ""), f"{stan}/{pod_stan}")
+        raise BladAkcji("blad-wykonania", f"Usługa {jednostka} nie wróciła do działania w ciągu {LIMIT_RESTARTU_USLUGI_S} sekund (stan: {etykieta}).")
 
     # --- pamięć podręczna ----------------------------------------------------------------------
 
@@ -426,6 +465,8 @@ class Akcje:
     # --- maszyny wirtualne ---------------------------------------------------------------------
 
     def _maszyna(self, k: Kontekst, strefa: str, gniazdo: int) -> dict[str, Any]:
+        if self.ustawienia.srodowiska_kod is None:
+            raise BladAkcji("cel-niedozwolony", maszyny.BRAK_STREF)
         strefy = maszyny.odczytaj_strefy(k)
         opis = strefy.get(strefa)
         if opis is None:
@@ -435,6 +476,8 @@ class Akcje:
         wpis = maszyny.opisz_strefe(self.ustawienia, k.teraz_unix(), opis)["maszyny"][gniazdo - 1]
         if wpis["stan"] == "zatrzymana" and wpis["sesja"] is None:
             raise BladAkcji("cel-niedozwolony", "Ta maszyna już jest zatrzymana.")
+        if "zatrzymaj-maszyne" not in wpis.get("akcje", []):
+            raise BladAkcji("cel-niedozwolony", wpis.get("powod_podejrzenia") or "Tej maszyny nie da się zatrzymać z tej strony.")
         return wpis
 
     def _przygotuj_maszyne(self, cel: dict[str, Any]) -> dict[str, Any]:
@@ -448,7 +491,7 @@ class Akcje:
         ]
         if wpis["sesja"] is not None:
             ostrzezenia.append(f"Sesja należy do konta {wpis['wlasciciel']} (zadanie {wpis['sesja']}) i trwa od {czas_trwania(wpis['trwa_s'] or 0)}.")
-        szczegoly = [("Strefa", cel["strefa"]), ("Gniazdo", str(cel["gniazdo"])), ("Stan", wpis["stan"])]
+        szczegoly = [("Strefa", cel["strefa"]), ("Gniazdo", str(cel["gniazdo"])), ("Stan", ETYKIETY_STANU.get(wpis["stan"], wpis["stan"]))]
         if wpis["powod_podejrzenia"]:
             szczegoly.append(("Dlaczego na liście", wpis["powod_podejrzenia"]))
         if wpis["bezczynna_s"] is not None:
@@ -533,6 +576,10 @@ def _wynik_zdalny(odpowiedz: dict[str, Any], pola: tuple[str, ...]) -> dict[str,
     return {p: odpowiedz[p] for p in pola}
 
 
+def _sekundy(czas: float) -> str:
+    return f"{czas:g}".replace(".", ",") + " s"
+
+
 def _czekaj_na_koniec(uchwyt: int, czas_s: float) -> bool:
     odpytywanie = select.poll()
     odpytywanie.register(uchwyt, select.POLLIN)
@@ -551,12 +598,12 @@ def _wyslij_sygnaly(uchwyt: int, proces: Proces) -> dict[str, Any]:
         raise BladAkcji("blad-wykonania", f"System nie pozwolił zakończyć procesu {nazwa}.") from blad
     if _czekaj_na_koniec(uchwyt, CZAS_PROSBY_O_KONIEC_S):
         czas = round(time.monotonic() - poczatek, 1)
-        return {"komunikat": f"Proces {nazwa} został zakończony po prośbie o zakończenie (po {czas:g} s).".replace(".", ","), "szczegoly": {"sygnal": "SIGTERM", "czas_s": czas}}
+        return {"komunikat": f"Proces {nazwa} został zakończony po prośbie o zakończenie (po {_sekundy(czas)}).", "szczegoly": {"sygnal": "SIGTERM", "czas_s": czas}}
     try:
         signal.pidfd_send_signal(uchwyt, signal.SIGKILL)
     except ProcessLookupError:
         return {"komunikat": f"Proces {nazwa} zakończył się sam w ostatniej chwili.", "szczegoly": {"sygnal": "SIGTERM", "czas_s": CZAS_PROSBY_O_KONIEC_S}}
     if _czekaj_na_koniec(uchwyt, CZAS_ZAKONCZENIA_SILA_S):
         czas = round(time.monotonic() - poczatek, 1)
-        return {"komunikat": f"Proces {nazwa} nie reagował na prośbę, więc został zakończony siłą (po {czas:g} s).".replace(".", ","), "szczegoly": {"sygnal": "SIGKILL", "czas_s": czas}}
+        return {"komunikat": f"Proces {nazwa} nie reagował na prośbę, więc został zakończony siłą (po {_sekundy(czas)}).", "szczegoly": {"sygnal": "SIGKILL", "czas_s": czas}}
     raise BladAkcji("blad-wykonania", f"Proces {nazwa} nie odpowiada nawet na zakończenie siłą (czeka na dysk lub urządzenie). Nie udało się go zakończyć.")

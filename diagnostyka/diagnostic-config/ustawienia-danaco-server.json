@@ -1,12 +1,12 @@
 {
   "serwer": "danaco-server",
   "wyjscie": "/danaco/wymiana/admin/diagnostyka",
-  "port": 8960,
+  "port": 9180,
   "nasluch": ["127.0.0.1", "10.77.0.1"],
   "serwer_akcji": "danaco-nexus",
-  "adresy_strony": ["http://127.0.0.1:8960", "http://10.77.0.2:8960", "http://10.77.0.1:8960"],
+  "adresy_strony": ["http://127.0.0.1:9180", "http://10.77.0.2:9180", "http://10.77.0.1:9180"],
   "sasiedzi": [
-    {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:8960"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
+    {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
   ],
   "haslo_modul": null,
   "srodowiska_kod": null,

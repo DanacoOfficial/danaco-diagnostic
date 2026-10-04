@@ -129,6 +129,20 @@ class TestUslugi(PodstawaUslugi):
         with self.assertRaises(OSError):
             socket.create_connection(("127.0.0.1", port), timeout=1)
 
+    def test_po_zatrzymaniu_watki_nie_pracuja(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        usluga.start()
+        watki = list(usluga._watki)
+        self.assertEqual({w.name for w in watki}, {"http-127.0.0.1", "zbieranie", "sasiedzi", "strona"})
+        usluga.zatrzymaj()
+        self.assertEqual([w.name for w in watki if w.is_alive()], [])
+
+    def test_zatrzymanie_zamyka_trwale_polaczenia_z_sasiadem(self) -> None:
+        usluga = self.nowa("a", wolny_port(), sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://127.0.0.1:9"], "ssh": "danaco-server"}])
+        with mock.patch("diagnostyka.sasiedzi.PolaczenieSsh.zamknij") as zamknij:
+            usluga.zatrzymaj()
+        zamknij.assert_called_once_with()
+
     def test_akcje_wlaczone_gdy_haslo_ustawione(self) -> None:
         modul = zapisz_modul_hasla(self.katalog)
         zapisz_klucz(self.katalog)
@@ -212,10 +226,6 @@ class TestDwochSerwerow(PodstawaUslugi):
         self.assertIn("Brak połączenia z serwerem danaco-server", stan.powod)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestZatrzymaniaSygnalem(PrzypadekZKatalogiem):
     """Prawdziwy proces usługi: SIGTERM i SIGINT w różnych chwilach muszą kończyć go szybko i bez zawieszenia."""
 
@@ -233,8 +243,12 @@ class TestZatrzymaniaSygnalem(PrzypadekZKatalogiem):
         }), encoding="utf-8")
         aplikacja = Path(__file__).resolve().parent.parent
         srodowisko = {**os.environ, "PYTHONPATH": str(aplikacja), "PYTHONDONTWRITEBYTECODE": "1"}
+        bez_dziennika_systemowego = (
+            "from diagnostyka.dziennik import dziennik; import runpy; "
+            "dziennik.ustaw_odbiorce(lambda poziom, tekst: None); runpy.run_module('diagnostyka', run_name='__main__')"
+        )
         return subprocess.Popen(
-            [sys.executable, "-s", "-m", "diagnostyka", "--ustawienia", str(plik), "usluga"],
+            [sys.executable, "-s", "-c", bez_dziennika_systemowego, "--ustawienia", str(plik), "usluga"],
             env=srodowisko, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
 
@@ -271,3 +285,7 @@ class TestZatrzymaniaSygnalem(PrzypadekZKatalogiem):
 
     def test_sygnal_tuz_po_otwarciu_portu_przed_pierwsza_probka(self) -> None:
         self.sprawdz_zakonczenie(signal.SIGTERM, 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

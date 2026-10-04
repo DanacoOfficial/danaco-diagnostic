@@ -1,6 +1,7 @@
 import json
 import time
 import unittest
+from datetime import timedelta
 
 from diagnostyka import alarmy
 from diagnostyka.kontekst import iso
@@ -103,6 +104,7 @@ class TestAlarmow(PrzypadekZKatalogiem):
         self.assertIn("minio", zombie["tekst"])
         awaria = next(a for a in wynik if a["cel"] == "danaco-a.service")
         self.assertEqual(awaria["od"], "2026-10-03T05:00:00Z")
+        self.assertEqual(awaria["tekst"], "Usługa danaco-a.service jest w stanie awarii. Usługa zakończyła się kodem błędu; od tego czasu nie działa.")
 
     def test_siec_wireguard_sasiad_maszyny(self) -> None:
         stan = stan_zdrowy()
@@ -130,13 +132,64 @@ class TestAlarmow(PrzypadekZKatalogiem):
         self.assertEqual(po_celu[("siec", '"wg-danaco"')], "ostrzezenie")
         self.assertNotIn(("siec", '"enp6s0"'), po_celu)
         self.assertEqual(po_celu[("siec", '"danaco-server"')], "krytyczny")
-        self.assertEqual(po_celu[("siec", '"komputer"')], "ostrzezenie")
-        self.assertEqual(po_celu[("siec", '"nowy"')], "ostrzezenie")
+        self.assertEqual(po_celu[("siec", '"komputer"')], "informacja")
+        self.assertEqual(po_celu[("siec", '"nowy"')], "informacja")
         self.assertNotIn(("siec", '"swiezy"'), po_celu)
         self.assertEqual(po_celu[("sasiad", '"danaco-server"')], "krytyczny")
         self.assertEqual(po_celu[("maszyna", json.dumps({"gniazdo": 1, "strefa": "linux"}, sort_keys=True))], "ostrzezenie")
         self.assertEqual(po_celu[("siec", '"ping"')], "ostrzezenie")
         self.assertTrue(any("Monitoring sieci nie odświeża danych od 15 min" in a["tekst"] for a in wynik))
+        teksty = {a["cel"]: a["tekst"] for a in wynik if a["obszar"] == "siec"}
+        self.assertIn("sieć prywatna serwerów i komputera właściciela", teksty["wg-danaco"])
+        self.assertIn("ostatnie połączenie z serwerem danaco-server było 11 min temu", teksty["danaco-server"])
+        self.assertIn("komputer nie łączył się od 11 min — to normalne", teksty["komputer"])
+
+    def test_wireguard_serwer_bez_polaczenia_to_ostrzezenie(self) -> None:
+        stan = stan_zdrowy()
+        stan["siec"]["wireguard"]["peery"] = [{"nazwa": "danaco-server", "ostatnie_uzgodnienie": None}, {"nazwa": "danaco-nexus", "ostatnie_uzgodnienie": iso(time.time() - 200)}]
+        wynik = {a["cel"]: (a["poziom"], a["tekst"]) for a in self.alarmy(stan)}
+        self.assertEqual(wynik["danaco-server"], ("ostrzezenie", "WireGuard: serwer danaco-server jeszcze ani razu nie połączył się przez sieć prywatną."))
+        self.assertEqual(wynik["danaco-nexus"][0], "ostrzezenie")
+
+    def test_sasiad_alarm_dopiero_po_progu_bez_kontaktu(self) -> None:
+        k = self.kontekst(wykonawca=lambda argv, czas_s: (0, ""))
+        stan = stan_zdrowy()
+
+        def alarmy_sasiada(kontakt_s_temu: float | None) -> list[dict]:
+            kontakt = None if kontakt_s_temu is None else iso(k.teraz_unix() - kontakt_s_temu)
+            stan["siec"]["sasiedzi"] = [{
+                "serwer": "danaco-server", "osiagalny": False, "ostatni_kontakt": kontakt,
+                "powod": "Brak połączenia z serwerem danaco-server (sieć prywatna i SSH nie odpowiadają).",
+            }]
+            return [a for a in alarmy.zbierz(k, stan) if a["obszar"] == "sasiad"]
+
+        self.assertEqual(alarmy_sasiada(30), [])
+        self.assertEqual(
+            [(a["poziom"], a["tekst"]) for a in alarmy_sasiada(90)],
+            [("ostrzezenie", "Brak połączenia z serwerem danaco-server od 1 min (sieć prywatna i SSH nie odpowiadają).")],
+        )
+        self.assertEqual([a["poziom"] for a in alarmy_sasiada(400)], ["krytyczny"])
+
+    def test_sasiad_bez_kontaktu_od_startu_uslugi(self) -> None:
+        k = self.kontekst(wykonawca=lambda argv, czas_s: (0, ""))
+        stan = stan_zdrowy()
+        oczekuje = {"serwer": "danaco-server", "osiagalny": False, "ostatni_kontakt": None, "powod": "Pierwsze sprawdzenie jeszcze trwa."}
+        stan["siec"]["sasiedzi"] = [oczekuje]
+        start = k.teraz
+
+        def po(sekundach: int) -> list[str]:
+            k.teraz = start + timedelta(seconds=sekundach)
+            return [a["poziom"] for a in alarmy.zbierz(k, stan) if a["obszar"] == "sasiad"]
+
+        self.assertEqual(po(0), [])
+        self.assertEqual(po(45), [])
+        self.assertEqual(po(70), ["ostrzezenie"])
+        self.assertEqual(po(310), ["krytyczny"])
+        stan["siec"]["sasiedzi"] = [{**oczekuje, "osiagalny": True, "ostatni_kontakt": iso(k.teraz_unix())}]
+        self.assertEqual(po(320), [])
+        stan["siec"]["sasiedzi"] = [oczekuje]
+        self.assertEqual(po(330), [])
+        self.assertEqual(po(400), ["ostrzezenie"])
 
     def test_kosz_tylko_przy_pelnym_dysku(self) -> None:
         stan = stan_zdrowy()
@@ -177,9 +230,18 @@ class TestAlarmow(PrzypadekZKatalogiem):
         wynik = alarmy.zbierz(k, stan_zdrowy())
         self.assertEqual(len(wynik), 1)
         self.assertEqual(wynik[0]["obszar"], "powiadomienie")
-        self.assertIn("danaco-a.service (wynik: timeout)", wynik[0]["tekst"])
+        self.assertEqual(wynik[0]["tekst"], "Usługa danaco-a.service zgłosiła awarię: przekroczyła limit czasu.")
         alarmy.zbierz(k, stan_zdrowy())
         self.assertEqual(len(wywolania), 1)
+
+    def test_powiadomienie_o_usludze_juz_uruchomionej_ponownie(self) -> None:
+        wiersz = {"MESSAGE": "awaria: danaco-b.service (wynik: success); stan: systemctl status danaco-b.service", "__REALTIME_TIMESTAMP": "1790000000000000"}
+        k = self.kontekst(wykonawca=lambda argv, czas_s: (0, json.dumps(wiersz)))
+        wynik = alarmy.zbierz(k, stan_zdrowy())
+        self.assertEqual(
+            [(a["poziom"], a["tekst"]) for a in wynik],
+            [("informacja", "Usługa danaco-b.service zgłosiła awarię, ale zanim wysłano powiadomienie, została uruchomiona ponownie.")],
+        )
 
     def test_awaria_jednej_reguly_nie_gasi_pozostalych(self) -> None:
         stan = stan_zdrowy()
