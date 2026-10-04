@@ -13,7 +13,7 @@ wpisów jest w dzienniku systemowym (`journalctl -t danaco-diagnostic`).
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
-| `akcje-RRRR-MM.jsonl` | wiersze JSON: czas, zdarzenie (`przygotuj`, `haslo`, `wykonanie`), akcja, serwer, cel, źródło, wynik, komunikat; bez haseł i tokenów | usługa | tak (pliki starsze niż 400 dni usuwa usługa przy starcie) |
+| `akcje-*.jsonl` | jeden plik na miesiąc (`akcje-RRRR-MM.jsonl`), wiersze JSON: czas, zdarzenie (`przygotuj`, `haslo`, `wykonanie`), akcja, serwer, cel, źródło, wynik, komunikat; bez haseł i tokenów | usługa | tak (pliki starsze niż 400 dni usuwa usługa przy starcie) |
 
 ## Sprzątanie
 Usługa przy starcie usuwa pliki `akcje-*.jsonl` starsze niż 400 dni. Wpis w pliku to kilkaset bajtów, więc
