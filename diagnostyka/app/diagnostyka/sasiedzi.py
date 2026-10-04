@@ -24,6 +24,17 @@ POLECENIE_AKCJI_SSH = "sudo -n /usr/local/sbin/danaco-diagnostyka wykonaj-podpis
 OPCJE_SSH = ("-o", "BatchMode=yes", "-o", "ConnectTimeout=5")
 
 
+def ssh_jako(konto: str, alias: str, *polecenie: str) -> list[str]:
+    """Polecenie ssh uruchamiane jako `konto` przez setpriv zamiast runuser.
+
+    setpriv zmienia tożsamość procesu bez otwierania sesji PAM, więc zapasowa droga SSH nie zostawia w dzienniku
+    wpisu pam_unix przy każdym odpytaniu sąsiada (runuser otwierał taką sesję co 15 s, dopóki nie działa WireGuard).
+    Klient ssh i tak odczytuje konfigurację i klucze z katalogu domowego konta (z bazy użytkowników, nie ze zmiennej
+    HOME), więc działa z minimalnym środowiskiem usługi.
+    """
+    return ["setpriv", "--reuid", konto, "--regid", konto, "--init-groups", "ssh", *OPCJE_SSH, alias, *polecenie]
+
+
 @dataclass
 class StanSasiada:
     serwer: str
@@ -102,7 +113,7 @@ class Sasiedzi:
         poczatek = time.monotonic()
         try:
             wynik = subprocess.run(
-                ["runuser", "-u", sasiad.ssh_konto, "--", "ssh", *OPCJE_SSH, sasiad.ssh, POLECENIE_STANU_SSH],
+                ssh_jako(sasiad.ssh_konto, sasiad.ssh, POLECENIE_STANU_SSH),
                 capture_output=True, timeout=LIMIT_STANU_SSH_S, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL, check=False,
             )
             if wynik.returncode != 0 or len(wynik.stdout) > MAKS_ODPOWIEDZ_B:
@@ -174,7 +185,7 @@ class Sasiedzi:
         wejscie = json.dumps({"tresc": tekst, "podpis": podpis})
         try:
             wynik = subprocess.run(
-                ["runuser", "-u", sasiad.ssh_konto, "--", "ssh", *OPCJE_SSH, alias, POLECENIE_AKCJI_SSH],
+                ssh_jako(sasiad.ssh_konto, alias, POLECENIE_AKCJI_SSH),
                 input=wejscie.encode("utf-8"), capture_output=True, timeout=czas_s, env=SRODOWISKO_POLECEN, check=False,
             )
         except subprocess.TimeoutExpired as blad:
