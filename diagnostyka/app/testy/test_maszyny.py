@@ -71,7 +71,7 @@ class TestMaszyn(PrzypadekZKatalogiem):
         k = self.kontekst(ustawienia_probne(self.katalog, srodowiska_kod=None))
         with mock.patch("diagnostyka.kontekst.dziennik") as dziennik:
             wynik = maszyny.zbierz(k)
-        self.assertEqual(wynik, {"dostepne": False, "powod": maszyny.BRAK_STREF, "strefy": []})
+        self.assertEqual(wynik, {"dostepne": True, "powod": None, "strefy": []})
         dziennik.blad_zrodla.assert_not_called()
 
     def test_niedostepny_posrednik_daje_sekcje_niedostepna(self) -> None:

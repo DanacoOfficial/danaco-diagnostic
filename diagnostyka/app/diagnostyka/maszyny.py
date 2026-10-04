@@ -127,7 +127,7 @@ def opisz_strefe(ustawienia: Ustawienia, teraz: float, opis: dict[str, Any]) -> 
 
 def zbierz(k: Kontekst) -> dict[str, Any]:
     if k.ustawienia.srodowiska_kod is None:
-        return {"dostepne": False, "powod": BRAK_STREF, "strefy": []}
+        return {"dostepne": True, "powod": None, "strefy": []}
 
     def odczyt() -> dict[str, Any]:
         strefy = zapytaj(k.ustawienia, {"op": "strefy"}, LIMIT_STANU_S)
