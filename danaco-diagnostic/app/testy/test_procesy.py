@@ -205,7 +205,7 @@ class TestTabeli(PrzypadekZKatalogiem):
         _, druga = self.zbierz()
         pidy = {p["pid"] for p in druga["procesy"]["zapomniane"]}
         self.assertEqual(pidy, {900})
-        self.assertIn("pozostałość po próbie", druga["procesy"]["zapomniane"][0]["powod"])
+        self.assertIn("pozostałość po próbach", druga["procesy"]["zapomniane"][0]["powod"])
 
     def test_klasyfikacja_z_ostatniej_probki_dla_akcji(self) -> None:
         stary = self.stary_start(10 * 3600)
@@ -288,7 +288,7 @@ class TestOcenyZakonczenia(PrzypadekZKatalogiem):
         self.assertIn("kontenera", self.ocen(522).skutek)
         self.assertEqual(self.ocen(522).ryzyko, "wysokie")
         self.assertEqual(self.ocen(523).ryzyko, "srednie")
-        self.assertIn(f"Proces działa w kontenerze {ID_KONTENERA[:12]};", self.ocen(523).skutek)
+        self.assertIn(f"Proces działa w kontenerze {ID_KONTENERA[:12]} —", self.ocen(523).skutek)
 
     def test_zwykly_proces_sesji(self) -> None:
         self.proc.dodaj(530, "sleep", ppid=1, argv=["sleep", "99"])

@@ -135,7 +135,7 @@ class TestProcesow(PodstawaAkcji):
         self.assertIsNone(przygotowanie["potwierdzenie_dodatkowe"])
         self.assertIn("prośbę o zakończenie", przygotowanie["skutek"])
         etykiety = [s["etykieta"] for s in przygotowanie["szczegoly"]]
-        self.assertTrue({"Polecenie", "Użytkownik", "Działa od", "Pamięć", "Grupa"} <= set(etykiety))
+        self.assertTrue({"Polecenie", "Użytkownik", "Działa od", "Pamięć", "Należy do"} <= set(etykiety))
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertTrue(wynik["ok"])
         self.assertRegex(wynik["komunikat"], r"^Proces .* \(PID \d+\) został zakończony po prośbie o zakończenie \(po [\d,]+ s\)\.$")
@@ -212,9 +212,9 @@ class TestUslug(PodstawaAkcji):
         przygotowanie = self.przygotuj("restart-uslugi", {"jednostka": "danaco-x.service"})
         self.assertEqual(przygotowanie["ryzyko"], "srednie")
         self.assertEqual(przygotowanie["odwracalne"], "czesciowo")
-        self.assertIn("Zrestartować usługę danaco-x.service", przygotowanie["opis"])
+        self.assertIn("Uruchomić ponownie usługę danaco-x.service", przygotowanie["opis"])
         wynik = self.wykonaj(przygotowanie["token"])
-        self.assertIn("została zrestartowana i działa", wynik["komunikat"])
+        self.assertIn("została uruchomiona ponownie i działa", wynik["komunikat"])
         self.assertIn(["systemctl", "restart", "--no-block", "danaco-x.service"], self.polecenia)
 
     def test_restart_konczacy_sie_awaria(self) -> None:
@@ -223,7 +223,7 @@ class TestUslug(PodstawaAkcji):
         with self.assertRaises(BladAkcji) as kontekst:
             self.wykonaj(token)
         self.assertEqual(kontekst.exception.kod, "blad-wykonania")
-        self.assertIn("nie uruchomiła się po restarcie", kontekst.exception.komunikat)
+        self.assertIn("start zakończył się błędem", kontekst.exception.komunikat)
 
     def test_restart_ktory_nie_zmienia_wywolania_trwa_do_limitu(self) -> None:
         self.po_restarcie = {"InvocationID": "aaa", "ActiveState": "active", "SubState": "running"}
@@ -493,7 +493,7 @@ class TestAkcjiNaDrugimSerwerze(PodstawaAkcji):
         self.assertEqual(self.kod_bledu(self.przygotuj, "zwolnij-pamiec-podreczna", serwer="danaco-server"), "blad-wykonania")
 
     def test_potwierdzenie_restartu_zdalnego_to_nazwa_zdalnego_serwera(self) -> None:
-        opis = {**self.OPIS, "opis": "Zrestartować cały serwer danaco-server?", "ryzyko": "wysokie", "potwierdzenie_dodatkowe": {"wpisz": "danaco-server", "tekst": "Wpisz danaco-server"}}
+        opis = {**self.OPIS, "opis": "Uruchomić ponownie cały serwer danaco-server?", "ryzyko": "wysokie", "potwierdzenie_dodatkowe": {"wpisz": "danaco-server", "tekst": "Wpisz danaco-server"}}
         self.sasiedzi.odpowiedzi = [opis, {"ok": True, "komunikat": "Serwer danaco-server uruchomi się ponownie.", "szczegoly": {}}]
         token = self.przygotuj("restart-serwera", serwer="danaco-server")["token"]
         self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="danaco-nexus"), "potwierdzenie-niezgodne")

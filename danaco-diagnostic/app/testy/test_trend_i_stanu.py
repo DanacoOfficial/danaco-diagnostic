@@ -73,7 +73,7 @@ class TestStanuZbiorczego(PrzypadekZKatalogiem):
         wynik = modul_stanu.zbiorczy(u, {"serwer": "danaco-nexus"}, {"danaco-server": sasiad}, 1000.0 + 301, False, "Hasło nieustawione.")
         wpis = wynik["serwery"]["danaco-server"]
         self.assertIs(wpis["osiagalny"], False)
-        self.assertRegex(wpis["powod"], r"^Brak połączenia z serwerem danaco-server od \d\d:\d\d \(sieć prywatna i SSH\)\.$")
+        self.assertRegex(wpis["powod"], r"^Brak połączenia z serwerem danaco-server od \d\d:\d\d — nie odpowiada ani przez sieć prywatną, ani przez SSH\.$")
         self.assertEqual(wpis["ostatni_stan"], {"serwer": "danaco-server", "osiagalny": True})
         self.assertEqual((wynik["akcje_mozliwe"], wynik["akcje_powod"]), (False, "Hasło nieustawione."))
 

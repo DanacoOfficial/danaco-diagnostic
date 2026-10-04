@@ -60,9 +60,9 @@ def zbierz_serwer(k: Kontekst, trend: Trend | None = None) -> dict[str, Any]:
 
 def _stan_nieosiagalnego(serwer: str, wpis: StanSasiada) -> dict[str, Any]:
     if wpis.pobrano_unix is None:
-        powod = f"Nie udało się jeszcze połączyć z serwerem {serwer} (sieć prywatna i SSH)."
+        powod = f"Nie udało się jeszcze połączyć z serwerem {serwer} — nie odpowiada ani przez sieć prywatną, ani przez SSH."
     else:
-        powod = f"Brak połączenia z serwerem {serwer} od {czas_lokalny(wpis.pobrano_unix)} (sieć prywatna i SSH)."
+        powod = f"Brak połączenia z serwerem {serwer} od {czas_lokalny(wpis.pobrano_unix)} — nie odpowiada ani przez sieć prywatną, ani przez SSH."
     return {"serwer": serwer, "osiagalny": False, "powod": powod, "ostatni_stan": wpis.stan}
 
 

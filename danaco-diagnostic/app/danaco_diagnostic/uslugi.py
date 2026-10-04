@@ -21,15 +21,16 @@ STANY_PO_POLSKU = {
 }
 WZOR_NAZWY_JEDNOSTKI = re.compile(r"^[A-Za-z0-9@._-]+\.service$")
 OPISY_WYNIKU = {
-    "exit-code": "zakończyła się kodem błędu",
-    "timeout": "przekroczyła limit czasu",
-    "signal": "została zakończona sygnałem",
-    "core-dump": "uległa awarii (zrzut pamięci)",
-    "watchdog": "przestała odpowiadać strażnikowi systemd",
-    "start-limit-hit": "uruchamiała się zbyt często, więc systemd przestał ją uruchamiać",
-    "oom-kill": "została zabita z braku pamięci",
-    "resources": "nie dostała potrzebnych zasobów",
+    "exit-code": "program usługi zakończył pracę z błędem (kod wyjścia różny od 0)",
+    "timeout": "uruchomienie albo zatrzymanie trwało dłużej, niż pozwala limit czasu",
+    "signal": "program usługi został nagle przerwany przez system albo inny program (sygnał)",
+    "core-dump": "program usługi przerwał pracę z powodu wewnętrznego błędu (system zapisał zrzut pamięci)",
+    "watchdog": "program usługi przestał odpowiadać, więc system go wyłączył (kontrola watchdog)",
+    "start-limit-hit": "usługa była uruchamiana zbyt często w krótkim czasie, więc system wstrzymał kolejne próby",
+    "oom-kill": "system zamknął program usługi, bo zabrakło pamięci RAM",
+    "resources": "system nie mógł przygotować tego, czego usługa potrzebuje do startu (np. katalogu, konta albo pliku)",
 }
+OPIS_WYNIKU_NIEZNANEGO = "program usługi zakończył pracę z błędem"
 
 
 def restart_dozwolony(ustawienia: Ustawienia, jednostka: str) -> bool:
@@ -68,18 +69,21 @@ def _pid(wartosc: str | None) -> int | None:
 
 def _uwaga(stan: str, w: dict[str, str], autostart: bool | None) -> str | None:
     if stan == "awaria":
-        powod = OPISY_WYNIKU.get(w.get("Result", ""), "zakończyła się błędem")
+        powod = OPISY_WYNIKU.get(w.get("Result", ""), OPIS_WYNIKU_NIEZNANEGO)
         wyzwalacze = w.get("TriggeredBy", "").split()
         if wyzwalacze:
-            harmonogram = "harmonogram " if all(x.endswith(".timer") for x in wyzwalacze) else ""
-            return f"Usługa {powod} przy ostatnim uruchomieniu. Nie musi działać stale — uruchamia ją {harmonogram}{', '.join(wyzwalacze)}."
+            harmonogram = "harmonogram " if all(x.endswith(".timer") for x in wyzwalacze) else "na żądanie "
+            return (
+                f"Przyczyna przy ostatnim uruchomieniu: {powod}. Usługa nie musi działać stale — uruchamia ją "
+                f"{harmonogram}{', '.join(wyzwalacze)}. Sprawdź jej dziennik, żeby błąd nie powtórzył się przy następnym uruchomieniu."
+            )
         if w.get("Type") == "oneshot":
-            return f"Usługa {powod} przy ostatnim uruchomieniu. To usługa jednorazowa, więc nie musi działać stale."
-        return f"Usługa {powod}; od tego czasu nie działa."
+            return f"Przyczyna przy ostatnim uruchomieniu: {powod}. To usługa jednorazowa, więc nie musi działać stale. Sprawdź jej dziennik."
+        return f"Przyczyna: {powod}. Od tego czasu usługa nie działa — sprawdź jej dziennik albo uruchom ją ponownie."
     if stan == "uruchamia" and w.get("SubState") == "auto-restart":
-        return "Usługa ciągle się restartuje — poprzedni start zakończył się błędem."
+        return "Usługa raz po raz uruchamia się ponownie, bo kolejne starty kończą się błędem. Sprawdź jej dziennik."
     if stan == "zatrzymana" and autostart:
-        return "Usługa jest włączona do autostartu, ale teraz nie działa."
+        return "Usługa powinna działać (uruchamia się razem z serwerem), ale teraz jest zatrzymana. Uruchom ją ponownie albo sprawdź jej dziennik."
     return None
 
 

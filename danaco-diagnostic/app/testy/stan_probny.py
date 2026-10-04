@@ -34,12 +34,12 @@ def _trend(teraz: datetime) -> dict[str, Any]:
 
 def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
     krytyczny = _proces(1, "systemd", "init.scope", teraz, akcje=(), blokada="To pierwszy proces systemu (systemd). Jego zakończenie zatrzymałoby cały serwer.", ryzyko="wysokie", uzytkownik="root")
-    glowny_kontenera = _proces(544015, "minio", "kontener nexus-minio-1", teraz, pamiec_b=215 * MIB, skutek="To główny proces kontenera nexus-minio-1 — zakończenie zatrzyma cały kontener.", ryzyko="wysokie")
-    sirota = _proces(7001, "node", "session-12.scope (admin)", teraz, pamiec_b=190 * MIB, powod="katalog roboczy usunięty", ryzyko="niskie")
-    zapomniany = _proces(7002, "python3", "session-12.scope (admin)", teraz, pamiec_b=80 * MIB, cpu=0.0, wiek_s=86400, powod="działa 24 godz. bez użycia procesora", ryzyko="niskie")
-    wiszacy = _proces(7003, "tar", "session-13.scope (admin)", teraz, stan="D", powod="czeka na dysk lub sieć (stan D)", akcje=(),
-                      blokada="Proces czeka na dysk lub urządzenie (stan D) i dopóki czeka, system nie pozwala go zakończyć.")
-    zatrzymany = _proces(7004, "vim", "session-13.scope (admin)", teraz, stan="T", powod="proces zatrzymany sygnałem (stan T)", ryzyko="niskie")
+    glowny_kontenera = _proces(544015, "minio", "kontener nexus-minio-1", teraz, pamiec_b=215 * MIB, skutek="To główny proces kontenera nexus-minio-1 — jego zakończenie zatrzyma cały kontener.", ryzyko="wysokie")
+    sirota = _proces(7001, "node", "session-12.scope (admin)", teraz, pamiec_b=190 * MIB, powod="Katalog roboczy procesu został usunięty albo przeniesiony do kosza.", ryzyko="niskie")
+    zapomniany = _proces(7002, "python3", "session-12.scope (admin)", teraz, pamiec_b=80 * MIB, cpu=0.0, wiek_s=86400, powod="Działa od 1 dzień 0 h i prawie nie używa procesora (0,0% przez ostatnie 10 minut) — wygląda na pozostałość po próbach.", ryzyko="niskie")
+    wiszacy = _proces(7003, "tar", "session-13.scope (admin)", teraz, stan="D", powod="Proces od co najmniej 10 sekund czeka na dysk lub urządzenie (stan D). Dopóki czeka, system nie pozwala go zakończyć.", akcje=(),
+                      blokada="Proces czeka na dysk lub urządzenie (stan D) i dopóki czeka, system nie pozwala go zakończyć. Trzeba usunąć przyczynę: sprawdzić dysk albo udział sieciowy.")
+    zatrzymany = _proces(7004, "vim", "session-13.scope (admin)", teraz, stan="T", powod="Proces został wstrzymany (stan T) i nic nie robi, dopóki ktoś go nie wznowi.", ryzyko="niskie")
     sesja_chroniona = {**_proces(7100, "ccd-cli/2.1.286", "session-12.scope (admin)", teraz, pamiec_b=350 * MIB, akcje=(), ryzyko="wysokie",
                                  blokada="To sesja Claude Code, w której ostatnio trwała praca. Jej zakończenie przerwałoby tę pracę — zakończ ją w aplikacji Claude."),
                        "konto": "admin", "katalog_roboczy": "/danaco/nexus/nexus-ai", "wersja": "2.1.286", "podprocesy": 5, "rodzaj": "sesja", "ostatnia_aktywnosc": _iso(teraz)}
@@ -55,20 +55,20 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
                      "najwiecej": [_proces(8001, "rg", "session-12.scope (root)", teraz, pamiec_b=1500 * MIB, cpu=469.2, wiek_s=86), _proces(8002, "node", "session-12.scope (admin)", teraz, cpu=88.0)]},
         "pamiec": {"razem_b": 128 * GIB, "dostepne_b": 100 * GIB, "uzyte_b": 20 * GIB, "podreczna_b": 80 * GIB, "wolne_b": 28 * GIB, "swap_razem_b": 16 * GIB, "swap_uzyte_b": 10 * GIB,
                    "swap_procesow_b": 9 * GIB, "wymiana_we_na_s": 3, "wymiana_wy_na_s": 0, "oom_od_rozruchu": 2,
-                   "grupy": [{"nazwa": "session-12.scope (admin)", "rodzaj": "sesja", "pamiec_b": 4 * GIB, "swap_b": 3 * GIB, "procesy": 90, "uwaga": "Większość pamięci tej grupy (3,0 GiB) leży w swapie."},
+                   "grupy": [{"nazwa": "session-12.scope (admin)", "rodzaj": "sesja", "pamiec_b": 4 * GIB, "swap_b": 3 * GIB, "procesy": 90, "uwaga": "Większość danych tej grupy (3,0 GiB) system przeniósł z pamięci RAM na dysk (do swapu), bo dawno ich nie używała."},
                              {"nazwa": "danaco-nexus-api.service", "rodzaj": "usluga", "pamiec_b": 1 * GIB, "swap_b": 0, "procesy": 1, "uwaga": None},
-                             {"nazwa": "kontener nexus-minio-1", "rodzaj": "kontener", "pamiec_b": 215 * MIB, "swap_b": 15 * MIB, "procesy": 2, "uwaga": "Procesy do przejrzenia — zombie: 1."},
+                             {"nazwa": "kontener nexus-minio-1", "rodzaj": "kontener", "pamiec_b": 215 * MIB, "swap_b": 15 * MIB, "procesy": 2, "uwaga": "Procesy do przejrzenia — zakończone, nieodebrane (zombie): 1."},
                              {"nazwa": "session-5.scope (agent)", "rodzaj": "uzytkownik", "pamiec_b": 30 * MIB, "swap_b": 0, "procesy": 4, "uwaga": None},
                              {"nazwa": "Jądro systemu", "rodzaj": "jadro", "pamiec_b": 0, "swap_b": 0, "procesy": 380, "uwaga": None}],
                    "najwieksze": [glowny_kontenera, sesja_chroniona, krytyczny, zapomniany],
-                   "najwieksze_swap": [_proces(5260, "clamd", "kontener nexus-clamav-1", teraz, pamiec_b=250 * MIB, swap_b=700 * MIB, skutek="Proces działa w kontener nexus-clamav-1; aplikacja w środku może przestać działać poprawnie.")]},
+                   "najwieksze_swap": [_proces(5260, "clamd", "kontener nexus-clamav-1", teraz, pamiec_b=250 * MIB, swap_b=700 * MIB, skutek="Proces działa w kontenerze nexus-clamav-1 — program w środku może przestać działać poprawnie.")]},
         "dyski": [{"punkt": "/", "urzadzenie": "/dev/md3", "system_plikow": "ext4", "razem_b": 30 * GIB, "wolne_b": 18 * GIB, "uzycie_proc": 40.0, "inody_proc": 17.7},
                   {"punkt": "/danaco", "urzadzenie": "/dev/md5", "system_plikow": "ext4", "razem_b": 1800 * GIB, "wolne_b": 216 * GIB, "uzycie_proc": 88.0, "inody_proc": 14.4},
                   {"punkt": "/boot/efi", "urzadzenie": "/dev/md1", "system_plikow": "vfat", "razem_b": 511 * MIB, "wolne_b": 508 * MIB, "uzycie_proc": 0.6, "inody_proc": None}],
         "uslugi": [
             {"jednostka": "danaco-nexus-api.service", "opis": "Danaco Nexus — API", "stan": "dziala", "pod_stan": "running", "od": _iso(teraz - timedelta(hours=4)), "pid": 100, "pamiec_b": 1 * GIB, "restarty": 0, "restart_dozwolony": True, "autostart": True, "uwaga": None},
             {"jednostka": "ssh.service", "opis": "OpenBSD Secure Shell server", "stan": "dziala", "pod_stan": "running", "od": _iso(teraz - timedelta(days=5)), "pid": 101, "pamiec_b": 8 * MIB, "restarty": 0, "restart_dozwolony": False, "autostart": True, "uwaga": None},
-            {"jednostka": "danaco-zapis-kontrola.service", "opis": "Danaco: kontrola zapisu programów", "stan": "awaria", "pod_stan": "failed", "od": _iso(teraz - timedelta(hours=10)), "pid": None, "pamiec_b": None, "restarty": 0, "restart_dozwolony": True, "autostart": False, "uwaga": "Usługa zakończyła się kodem błędu; od tego czasu nie działa."},
+            {"jednostka": "danaco-zapis-kontrola.service", "opis": "Danaco: kontrola zapisu programów", "stan": "awaria", "pod_stan": "failed", "od": _iso(teraz - timedelta(hours=10)), "pid": None, "pamiec_b": None, "restarty": 0, "restart_dozwolony": True, "autostart": False, "uwaga": "Przyczyna: program usługi zakończył pracę z błędem (kod wyjścia różny od 0). Od tego czasu usługa nie działa — sprawdź jej dziennik albo uruchom ją ponownie."},
             {"jednostka": "danaco-kosz-czysc.service", "opis": "Czyszczenie kosza", "stan": "zatrzymana", "pod_stan": "dead", "od": _iso(teraz - timedelta(hours=2)), "pid": None, "pamiec_b": None, "restarty": 0, "restart_dozwolony": True, "autostart": False, "uwaga": None},
             {"jednostka": "danaco-poczta.service", "opis": "Danaco: poczta", "stan": "uruchamia", "pod_stan": "start", "od": _iso(teraz - timedelta(seconds=5)), "pid": None, "pamiec_b": None, "restarty": 4, "restart_dozwolony": True, "autostart": True, "uwaga": None},
         ],
@@ -105,9 +105,9 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
                   "katalogi": [{"konto": "admin", "aktywne": 3, "razem": 61, "ostatnia_aktywnosc": _iso(teraz)}, {"konto": "agent", "aktywne": 0, "razem": 2, "ostatnia_aktywnosc": _iso(teraz - timedelta(days=1))}]},
         "kosz": {"dostepne": True, "rozmiar_b": 41 * GIB, "wpisy": 218, "najstarszy": _iso(teraz - timedelta(hours=20)), "nastepne_czyszczenie": _iso(teraz + timedelta(hours=9)), "zmierzono": _iso(teraz)},
         "alarmy": [
-            {"poziom": "krytyczny", "obszar": "dysk", "tekst": "Procesy stoją, bo czekają na dysk (37%).", "od": _iso(teraz - timedelta(minutes=1)), "cel": None},
-            {"poziom": "ostrzezenie", "obszar": "usluga", "tekst": "Usługa danaco-zapis-kontrola.service nie działa (awaria).", "od": _iso(teraz - timedelta(hours=10)), "cel": "danaco-zapis-kontrola.service"},
-            {"poziom": "informacja", "obszar": "proces", "tekst": "Proces zombie setup.sh (PID 544240) istnieje od 3 dni 12 h.", "od": _iso(teraz - timedelta(days=3)), "cel": 544240}],
+            {"poziom": "krytyczny", "obszar": "dysk", "tekst": "Programy stoją, bo dysk nie nadąża z odczytem i zapisem (37% czasu w ostatnich 10 sekundach). Serwer zwalnia.", "od": _iso(teraz - timedelta(minutes=1)), "cel": None},
+            {"poziom": "ostrzezenie", "obszar": "usluga", "tekst": "Usługa danaco-zapis-kontrola.service zatrzymała się z błędem. Przyczyna: program usługi zakończył pracę z błędem (kod wyjścia różny od 0). Od tego czasu usługa nie działa — sprawdź jej dziennik albo uruchom ją ponownie.", "od": _iso(teraz - timedelta(hours=10)), "cel": "danaco-zapis-kontrola.service"},
+            {"poziom": "informacja", "obszar": "proces", "tekst": "Proces setup.sh (PID 544240) zakończył pracę, ale od 3 dni 12 h pozostaje na liście procesów (zombie), bo program nadrzędny minio nie odebrał informacji o jego końcu. Nie zajmuje pamięci; zniknie po zakończeniu programu nadrzędnego.", "od": _iso(teraz - timedelta(days=3)), "cel": 544240}],
         "trend": _trend(teraz),
     }
 

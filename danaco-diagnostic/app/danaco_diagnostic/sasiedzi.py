@@ -246,7 +246,7 @@ class Sasiedzi:
             wpis = self._stany[sasiad.serwer]
             if wynik is None:
                 wpis.osiagalny, wpis.droga, wpis.opoznienie_ms = False, "brak", None
-                wpis.powod = f"Brak połączenia z serwerem {sasiad.serwer} (sieć prywatna i SSH nie odpowiadają)."
+                wpis.powod = f"Brak połączenia z serwerem {sasiad.serwer} (nie odpowiada ani przez sieć prywatną, ani przez SSH)."
                 return
             wpis.stan, wpis.pobrano_unix, wpis.droga, wpis.osiagalny = wynik[0], teraz, droga, True
             wpis.opoznienie_ms, wpis.powod, wpis.ostatni_kontakt = round(wynik[1], 1), None, iso(teraz)

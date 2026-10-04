@@ -45,8 +45,8 @@ class TestMaszyn(PrzypadekZKatalogiem):
     def test_maszyna_bez_sesji_jest_podejrzana_ale_bez_przycisku(self) -> None:
         wynik = self.opisz(maszyny={"1": "działa", "2": "zatrzymana"})
         self.assertEqual((wynik[0]["stan"], wynik[0]["podejrzenie_zawieszenia"], wynik[0]["akcje"]), ("dziala", True, []))
-        self.assertIn("nie ma przypisanej sesji", wynik[0]["powod_podejrzenia"])
-        self.assertIn("restart usługi danaco-srodowiska", wynik[0]["powod_podejrzenia"])
+        self.assertIn("nie jest przypisana do żadnej sesji", wynik[0]["powod_podejrzenia"])
+        self.assertIn("ponowne uruchomienie usługi danaco-srodowiska", wynik[0]["powod_podejrzenia"])
 
     def test_sesja_bez_dzialajacej_maszyny_jest_podejrzana(self) -> None:
         wynik = self.opisz(sesje=[SESJA])
@@ -63,9 +63,9 @@ class TestMaszyn(PrzypadekZKatalogiem):
     def test_sesja_bezczynna_ponad_limit_roli_i_za_dluga(self) -> None:
         bezczynna = self.opisz(sesje=[{**SESJA, "bezczynna_s": 5000}], maszyny={"1": "działa", "2": "zatrzymana"})
         self.assertTrue(bezczynna[0]["podejrzenie_zawieszenia"])
-        self.assertIn("bezczynna od", bezczynna[0]["powod_podejrzenia"])
+        self.assertIn("Nikt nie korzysta z maszyny od", bezczynna[0]["powod_podejrzenia"])
         za_dluga = self.opisz(sesje=[{**SESJA, "trwa_s": 20000}], maszyny={"1": "działa", "2": "zatrzymana"})
-        self.assertIn("Sesja trwa", za_dluga[0]["powod_podejrzenia"])
+        self.assertIn("Sesja trwa już", za_dluga[0]["powod_podejrzenia"])
 
     def test_serwer_bez_stref_nie_jest_bledem(self) -> None:
         k = self.kontekst(ustawienia_probne(self.katalog, srodowiska_kod=None))
@@ -87,7 +87,7 @@ class TestMaszyn(PrzypadekZKatalogiem):
         with bez_kodu_posrednika():
             wynik = maszyny.opisz_strefe(ustawienia, 1_790_000_000.0, opis)["maszyny"]
         self.assertTrue(wynik[0]["podejrzenie_zawieszenia"])
-        self.assertIn("bezczynna od", wynik[0]["powod_podejrzenia"])
+        self.assertIn("Nikt nie korzysta z maszyny od", wynik[0]["powod_podejrzenia"])
 
     def test_zapytanie_bez_kodu_posrednika_to_czytelny_blad(self) -> None:
         ustawienia = ustawienia_probne(self.katalog, srodowiska_kod=str(self.katalog))
