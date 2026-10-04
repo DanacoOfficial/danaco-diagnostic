@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from .dziennik import dziennik
+from .kontekst import czas_lokalny
 from .ustawienia import Ustawienia
 
 WAZNOSC_TOKENU_S = 120
@@ -113,7 +114,7 @@ class Uwierzytelnianie:
             return False, "Hasło właściciela nie jest ustawione (ustaw je poleceniem /haslo-ustaw w sesji Claude).", "haslo-nieustawione"
         odblokowanie = self._odblokowanie_lacznie()
         if odblokowanie is not None:
-            return False, f"Zbyt wiele błędnych haseł — naprawy odblokują się o {_iso(odblokowanie)[11:16]} UTC.", "za-duzo-prob"
+            return False, f"Zbyt wiele błędnych haseł — naprawy odblokują się o {czas_lokalny(odblokowanie)}.", "za-duzo-prob"
         return True, None, None
 
     # --- limit prób ----------------------------------------------------------------------------

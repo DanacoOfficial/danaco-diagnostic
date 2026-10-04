@@ -199,7 +199,7 @@ class TestAlarmow(PrzypadekZKatalogiem):
         wynik = self.alarmy(stan)
         self.assertEqual(len(wynik), 1)
         self.assertIn("Kosz zajmuje 40,0 GiB", wynik[0]["tekst"])
-        self.assertIn("2026-10-04 o 00:00 UTC", wynik[0]["tekst"])
+        self.assertIn("Zostanie opróżniony 2026-10-04 o 02:00.", wynik[0]["tekst"])
 
     def test_od_jest_stale_miedzy_probkami(self) -> None:
         k = self.kontekst(wykonawca=lambda argv, czas_s: (0, ""))

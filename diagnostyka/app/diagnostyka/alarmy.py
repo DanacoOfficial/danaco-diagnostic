@@ -6,7 +6,7 @@ import time
 from typing import Any
 
 from .dziennik import dziennik
-from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_trwania, iso, liczba_z_nazwa, unix_z_iso
+from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, unix_z_iso
 from .uslugi import OPISY_WYNIKU
 
 KOLEJNOSC_POZIOMOW = {"krytyczny": 0, "ostrzezenie": 1, "informacja": 2}
@@ -255,7 +255,8 @@ class Zbieracz:
             return
         for dysk in _lista(self.stan.get("dyski")):
             if dysk["punkt"] == "/danaco" and dysk.get("uzycie_proc", 0) >= PROG_ZAPELNIENIA_DYSKU_KOSZ_PROC:
-                kiedy = f" Zostanie opróżniony {kosz['nastepne_czyszczenie'][:10]} o {kosz['nastepne_czyszczenie'][11:16]} UTC." if kosz.get("nastepne_czyszczenie") else ""
+                czyszczenie = czas_lokalny(unix_z_iso(kosz.get("nastepne_czyszczenie")), "%Y-%m-%d o %H:%M")
+                kiedy = f" Zostanie opróżniony {czyszczenie}." if czyszczenie else ""
                 self.dodaj("informacja", "kosz", "rozmiar", f"Kosz zajmuje {bajty_tekst(kosz['rozmiar_b'])}, a dysk /danaco jest zapełniony w {_procent(dysk['uzycie_proc'])}.{kiedy}")
 
     def powiadomienia(self) -> None:
