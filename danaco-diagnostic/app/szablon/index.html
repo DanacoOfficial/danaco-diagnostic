@@ -1118,7 +1118,7 @@ const OPISY = {
     kontenery: "Kontenery Docker to programy uruchomione w izolowanych pudełkach. Tu widać, które działają, czy są zdrowe i od kiedy.",
     procesy: "Procesy to uruchomione programy. Tu wypisano te, które sprawiają problemy: martwe (zombie), osierocone, wiszące, zapomniane i zatrzymane.",
     maszyny: "Maszyny wirtualne to osobne komputery (Windows, Android, Linux) uruchamiane wewnątrz serwera na potrzeby budowy i testów.",
-    siec: "Sieć prywatna łączy serwery między sobą (vRack, WireGuard) i z Twoim komputerem. Tu widać interfejsy, tunel WireGuard i łączność z drugim serwerem.",
+    siec: "Sieć prywatna łączy serwery między sobą (vRack OVH i tunel danaco-vrack) i z Twoim komputerem. Tu widać interfejsy, tunel danaco-vrack i łączność z drugim serwerem.",
     sesje: "Sesje Claude Code to otwarte rozmowy z asystentem programistycznym oraz agenci Nexusa. Każda zajmuje pamięć, a zapomniane można zamknąć.",
     kosz: "Kosz to miejsce, do którego trafiają pliki skasowane poleceniem rm. Opróżnia się sam raz dziennie: starsze wpisy są wtedy usuwane na stałe.",
     trend: "Wykresy z ostatniej godziny (jeden punkt na minutę). Pomagają odróżnić chwilowy skok od trwałego problemu.",
@@ -1205,13 +1205,13 @@ const OPISY = {
     },
     interfejsy: {
       nazwa: "Nazwa karty sieciowej albo wirtualnego połączenia na serwerze.",
-      rola: "Do czego służy połączenie: internet, prywatna sieć vRack, tunel WireGuard, sieć kontenerów albo inne.",
+      rola: "Do czego służy połączenie: internet, prywatna sieć vRack OVH, tunel danaco-vrack, sieć kontenerów albo inne.",
       stan: "Czy połączenie jest włączone.",
       adresy: "Adresy IP przypisane do połączenia.",
       mtu: "Największy pakiet danych, jaki przechodzi przez połączenie. Dla sieci vRack wartość 9000 jest zamierzona.",
     },
     peery: {
-      nazwa: "Urządzenie po drugiej stronie tunelu WireGuard: drugi serwer albo Twój komputer.",
+      nazwa: "Urządzenie po drugiej stronie tunelu danaco-vrack: drugi serwer albo Twój komputer.",
       adres: "Adres, pod którym urządzenie jest widoczne w tunelu.",
       uzgodnienie: "Kiedy urządzenie ostatnio potwierdziło łączność. Brak lub bardzo stara wartość oznacza, że tunel nie działa.",
       odebrano: "Ile danych serwer odebrał od tego urządzenia przez tunel.",
@@ -1219,7 +1219,7 @@ const OPISY = {
     },
     sasiedzi: {
       serwer: "Drugi serwer, z którym ten serwer wymienia stan i polecenia.",
-      droga: "Którędy idzie łączność: tunel WireGuard albo zapasowo SSH.",
+      droga: "Którędy idzie łączność: tunel danaco-vrack albo zapasowo SSH.",
       stan: "Czy drugi serwer odpowiada.",
       opoznienie: "Ile milisekund trwa odpowiedź drugiego serwera. Kilka milisekund to bardzo dobry wynik.",
       kontakt: "Kiedy ostatnio udało się połączyć z drugim serwerem.",
@@ -1317,8 +1317,8 @@ const OPISY = {
       brak: "Takiego połączenia nie ma na tym serwerze.",
     },
     droga: {
-      wireguard: "Serwery rozmawiają przez zaszyfrowany tunel WireGuard.",
-      ssh: "Zapasowa droga: serwery rozmawiają przez SSH, bo tunel WireGuard nie działa.",
+      wireguard: "Serwery rozmawiają przez zaszyfrowany tunel danaco-vrack.",
+      ssh: "Zapasowa droga: serwery rozmawiają przez SSH, bo tunel danaco-vrack nie działa.",
       brak: "Nie ma żadnej drogi do drugiego serwera.",
     },
     sprawdzenie: {
@@ -2318,7 +2318,7 @@ function ryzykoMaszyny(x) {
   if (x.podejrzenie_zawieszenia) return { poziom: "niskie", powod: "Maszyna wygląda na zawieszoną albo porzuconą, więc i tak nikt nie może na niej pracować." };
   return { poziom: "srednie", powod: "Ktoś może w tej maszynie właśnie pracować: jego praca zostanie przerwana, a zawartość maszyny zniknie." };
 }
-const ETYKIETY_ROLI = { publiczny: "Internet", vrack: "Sieć vRack", wireguard: "WireGuard", kontenery: "Kontenery", inne: "Inne" };
+const ETYKIETY_ROLI = { publiczny: "Internet", vrack: "Sieć vRack OVH", wireguard: "Tunel danaco-vrack", kontenery: "Kontenery", inne: "Inne" };
 const PORZADEK_ROLI = { publiczny: 0, vrack: 1, wireguard: 2, inne: 3, kontenery: 4 };
 function stanSieciowy(st) {
   const siec = st.siec;
@@ -2369,14 +2369,14 @@ function sekcjaSiec(ctx) {
     };
   });
   const blokWg = h("div", { klasa: "blok-procesow", klucz: "blok|wireguard" },
-    h("h3", { klasa: "podsekcja-tytul", opis: OPISY.stany.rolaInterfejsu.wireguard }, "Tunel WireGuard", plakietka(wg.jest ? "ok" : "neutralna", wg.jest ? "Działa" : "Nie skonfigurowany")),
+    h("h3", { klasa: "podsekcja-tytul", opis: OPISY.stany.rolaInterfejsu.wireguard }, "Tunel danaco-vrack", plakietka(wg.jest ? "ok" : "neutralna", wg.jest ? "Działa" : "Nie skonfigurowany")),
     wg.jest
       ? tabela({
-        id: "tabela-peery", rejestr: "peery", etykieta: "Urządzenia połączone tunelem WireGuard",
+        id: "tabela-peery", rejestr: "peery", etykieta: "Urządzenia połączone tunelem danaco-vrack",
         kolumny: [{ id: "nazwa", naglowek: "Urządzenie" }, { id: "adres", naglowek: "Adres" }, { id: "uzgodnienie", naglowek: "Ostatnia łączność" }, { id: "odebrano", naglowek: "Odebrano", liczba: true }, { id: "wyslano", naglowek: "Wysłano", liczba: true }],
         wiersze: wierszePeerow, pusty: "Tunel nie ma jeszcze żadnych połączonych urządzeń.",
       })
-      : pustyKomunikat("Tunel WireGuard nie jest jeszcze uruchomiony na tym serwerze. Do tego czasu strona i serwery łączą się zapasową drogą przez SSH.", "info"));
+      : pustyKomunikat("Tunel danaco-vrack nie jest jeszcze uruchomiony na tym serwerze. Do tego czasu strona i serwery łączą się zapasową drogą przez SSH.", "info"));
 
   const sasiedzi = tablica(siec.sasiedzi);
   const STAN_SASIADA = (o) => (o.osiagalny ? ["ok", "Odpowiada"] : ["krytyczne", "Nie odpowiada"]);
@@ -2386,7 +2386,7 @@ function sekcjaSiec(ctx) {
       klucz: n.serwer, klasa: n.osiagalny ? null : "awaria",
       komorki: {
         serwer: { tresc: h("span", { klasa: "nazwa" }, n.serwer) },
-        droga: { tresc: { wireguard: "WireGuard", ssh: "SSH (zapasowa)", brak: "Brak drogi" }[n.droga] || String(n.droga), opis: OPISY.stany.droga[n.droga] || null },
+        droga: { tresc: { wireguard: "Tunel danaco-vrack", ssh: "SSH (zapasowa)", brak: "Brak drogi" }[n.droga] || String(n.droga), opis: OPISY.stany.droga[n.droga] || null },
         stan: { tresc: plakietka(m[0], m[1], n.osiagalny ? "Drugi serwer odpowiada na zapytania." : (n.powod || "Drugi serwer nie odpowiada.")) },
         opoznienie: Number.isFinite(n.opoznienie_ms) ? liczba(n.opoznienie_ms, 1) + " ms" : null,
         kontakt: { tresc: wiekOd(n.ostatni_kontakt) ? wiekOd(n.ostatni_kontakt) + " temu" : null, opis: n.ostatni_kontakt ? "Ostatni udany kontakt: " + dataGodzina(n.ostatni_kontakt) + "." : null },
@@ -2420,7 +2420,7 @@ function sekcjaSiec(ctx) {
   const brakSasiadow = sasiedzi.filter((n) => !n.osiagalny).length;
   const podsumowanie = brakSasiadow
     ? { poziom: "krytyczne", tekst: "Drugi serwer nie odpowiada" }
-    : (sasiedzi.length ? { poziom: wg.jest ? "ok" : "info", tekst: wg.jest ? "Drugi serwer odpowiada przez tunel" : "Drugi serwer odpowiada przez SSH, WireGuard jeszcze nie działa" } : null);
+    : (sasiedzi.length ? { poziom: wg.jest ? "ok" : "info", tekst: wg.jest ? "Drugi serwer odpowiada przez tunel" : "Drugi serwer odpowiada przez SSH, tunel danaco-vrack jeszcze nie działa" } : null);
   return { tresc: [tabelaInterfejsow ? h("div", { klasa: "blok-procesow", klucz: "blok|interfejsy" }, h("h3", { klasa: "podsekcja-tytul", opis: OPISY.sekcje.siec }, "Interfejsy"), ...tabelaInterfejsow) : null, h("div", { klasa: "dwie-kolumny" }, blokWg, blokSasiadow), blokMonitoringu], podsumowanie, znacznik: brakSasiadow ? { tekst: "!", poziom: "krytyczne" } : null };
 }
 
@@ -3216,7 +3216,7 @@ function rysujPomoc() {
           h("dt", null, "Usługa"), h("dd", null, OPISY.sekcje.uslugi),
           h("dt", null, "Kontener"), h("dd", null, OPISY.sekcje.kontenery),
           h("dt", null, "Maszyna wirtualna"), h("dd", null, OPISY.sekcje.maszyny),
-          h("dt", null, "vRack i WireGuard"), h("dd", null, OPISY.sekcje.siec),
+          h("dt", null, "vRack OVH i tunel danaco-vrack"), h("dd", null, OPISY.sekcje.siec),
           h("dt", null, "GiB, MiB"), h("dd", null, "Jednostki pamięci i dysków: 1 GiB to 1024 MiB, czyli około 1,07 GB."))),
       h("section", null, h("h3", null, "Skróty klawiszowe"),
         h("ul", { klasa: "proste" }, h("li", null, "Znak zapytania (?) otwiera tę pomoc."), h("li", null, "Esc zamyka okno albo podpowiedź."), h("li", null, "Strzałki, Home i End poruszają się po tabelach, wykresach i wskaźnikach.")))),
@@ -3477,7 +3477,7 @@ function rysujPustyStan() {
   id("panel").replaceChildren(h("div", { klasa: "pusty-stan" },
     h("h2", null, trwa ? "Łączę z usługą diagnostyki…" : "Brak danych do pokazania"),
     trwa ? h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Sprawdzam, czy usługa odpowiada.")
-      : h("p", null, "Ta strona nie ma zapisanego stanu serwerów i nie może połączyć się z usługą diagnostyki. Sprawdź, czy komputer jest połączony z siecią prywatną (WireGuard), i spróbuj ponownie."),
+      : h("p", null, "Ta strona nie ma zapisanego stanu serwerów i nie może połączyć się z usługą diagnostyki. Sprawdź, czy komputer jest połączony z tunelem danaco-vrack, i spróbuj ponownie."),
     trwa ? null : h("button", { type: "button", klasa: "przycisk przycisk-glowny", onclick: () => cyklTeraz(), opis: OPISY.przyciski.ponow }, "Spróbuj ponownie")));
   app.narysowanyDla = null;
 }

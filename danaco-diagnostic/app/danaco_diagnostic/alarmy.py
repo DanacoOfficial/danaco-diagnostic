@@ -183,7 +183,7 @@ class Zbieracz:
         siec = _slownik(self.stan.get("siec"))
         for interfejs in _lista(siec.get("interfejsy")):
             if interfejs["rola"] in ("vrack", "wireguard", "publiczny") and interfejs["stan"] != "dziala":
-                opis = {"vrack": "vRack (sieć prywatna między serwerami)", "wireguard": "WireGuard (sieć prywatna serwerów i komputera właściciela)", "publiczny": "publiczny"}[interfejs["rola"]]
+                opis = {"vrack": "vRack OVH (sieć prywatna między serwerami)", "wireguard": "tunel danaco-vrack (sieć prywatna serwerów i komputera właściciela)", "publiczny": "publiczny"}[interfejs["rola"]]
                 powod = "nie istnieje" if interfejs["stan"] == "brak" else "jest wyłączony"
                 self.dodaj("krytyczny" if interfejs["rola"] == "publiczny" else "ostrzezenie", "siec", interfejs["nazwa"], f"Interfejs {interfejs['nazwa']} — {opis} — {powod}.", interfejs["nazwa"])
         wireguard = _slownik(siec.get("wireguard"))
@@ -206,9 +206,9 @@ class Zbieracz:
         uzgodnienie = peer.get("ostatnie_uzgodnienie")
         if uzgodnienie is None:
             if serwer:
-                self.dodaj("ostrzezenie", "siec", f"wg-{nazwa}", f"WireGuard: serwer {nazwa} jeszcze ani razu nie połączył się przez sieć prywatną.", nazwa)
+                self.dodaj("ostrzezenie", "siec", f"danaco-vrack-{nazwa}", f"Tunel danaco-vrack: serwer {nazwa} jeszcze ani razu nie połączył się przez sieć prywatną.", nazwa)
             else:
-                self.dodaj("informacja", "siec", f"wg-{nazwa}", f"WireGuard: {nazwa} jeszcze nie połączył się przez sieć prywatną — to normalne, dopóki nie zacznie z niej korzystać.", nazwa)
+                self.dodaj("informacja", "siec", f"danaco-vrack-{nazwa}", f"Tunel danaco-vrack: {nazwa} jeszcze nie połączył się przez sieć prywatną — to normalne, dopóki nie zacznie z niej korzystać.", nazwa)
             return
         wiek = self.k.teraz_unix() - _czas(uzgodnienie)
         poziom = _poziom(wiek, self.progi["wg_uzgodnienie_s"])
@@ -216,14 +216,14 @@ class Zbieracz:
             return
         if serwer:
             self.dodaj(
-                poziom, "siec", f"wg-{nazwa}",
-                f"WireGuard: ostatnie połączenie z serwerem {nazwa} było {czas_trwania(wiek)} temu — sieć prywatna mogła się zerwać "
+                poziom, "siec", f"danaco-vrack-{nazwa}",
+                f"Tunel danaco-vrack: ostatnie połączenie z serwerem {nazwa} było {czas_trwania(wiek)} temu — sieć prywatna mogła się zerwać "
                 "(serwery łączą się wtedy zapasowo przez SSH).", nazwa,
             )
         else:
             self.dodaj(
-                "informacja", "siec", f"wg-{nazwa}",
-                f"WireGuard: {nazwa} nie łączył się od {czas_trwania(wiek)} — to normalne, gdy jest wyłączony albo nie korzysta z sieci prywatnej.", nazwa,
+                "informacja", "siec", f"danaco-vrack-{nazwa}",
+                f"Tunel danaco-vrack: {nazwa} nie łączył się od {czas_trwania(wiek)} — to normalne, gdy jest wyłączony albo nie korzysta z sieci prywatnej.", nazwa,
             )
 
     def sasiad(self, sasiad: dict[str, Any]) -> None:

@@ -148,7 +148,7 @@ class TestAlarmow(PrzypadekZKatalogiem):
         stan = stan_zdrowy()
         stan["siec"]["wireguard"]["peery"] = [{"nazwa": "danaco-server", "ostatnie_uzgodnienie": None}, {"nazwa": "danaco-nexus", "ostatnie_uzgodnienie": iso(time.time() - 200)}]
         wynik = {a["cel"]: (a["poziom"], a["tekst"]) for a in self.alarmy(stan)}
-        self.assertEqual(wynik["danaco-server"], ("ostrzezenie", "WireGuard: serwer danaco-server jeszcze ani razu nie połączył się przez sieć prywatną."))
+        self.assertEqual(wynik["danaco-server"], ("ostrzezenie", "Tunel danaco-vrack: serwer danaco-server jeszcze ani razu nie połączył się przez sieć prywatną."))
         self.assertEqual(wynik["danaco-nexus"][0], "ostrzezenie")
 
     def test_sasiad_alarm_dopiero_po_progu_bez_kontaktu(self) -> None:

@@ -3,7 +3,7 @@
 ## Cel
 Bieżący stan serwerów danaco-nexus i danaco-server w jednym pliku `index.html`: procesor, pamięć z podziałem na
 procesy, swap, dyski, usługi systemd, kontenery Docker, procesy martwe, osierocone, wiszące i zapomniane, maszyny
-wirtualne, sieć prywatna (vRack, WireGuard), sesje Claude Code i agentów, kosz oraz alarmy, z trendem z ostatniej
+wirtualne, sieć prywatna (vRack OVH, tunel danaco-vrack), sesje Claude Code i agentów, kosz oraz alarmy, z trendem z ostatniej
 godziny. Z tej samej strony — po podaniu hasła właściciela — można wykonać naprawy z zamkniętej listy: zakończyć
 pojedynczy proces, zrestartować usługę, zwolnić pamięć podręczną, zatrzymać maszynę wirtualną, zrestartować serwer.
 
@@ -30,7 +30,7 @@ wyjścia z czyszczenia `/danaco/wymiana` (7 dni) — bez niej zniknąłby progra
 
 ## Obsługa strony
 1. Otwórz `index.html` z dysku K: (plik zawiera ostatni stan, więc czyta się go bez połączenia z usługą) albo wejdź na
-   adres usługi: `http://10.77.0.2:9180` (danaco-nexus) lub `http://10.77.0.1:9180` (danaco-server) w sieci WireGuard.
+   adres usługi: `http://10.77.0.2:9180` (danaco-nexus) lub `http://10.77.0.1:9180` (danaco-server) w tunelu danaco-vrack.
 2. Gdy usługa jest osiągalna, strona odświeża stan co 5 s i włącza przyciski napraw; gdy nie — pokazuje, od kiedy jest
    stan z pliku, i wyłącza przyciski z podaniem powodu.
 3. Naprawa: przycisk → okno z opisem skutków, ryzykiem i informacją, czy da się ją cofnąć → hasło właściciela
@@ -88,7 +88,7 @@ Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
    wysyła ten sam klucz przez SSH na drugi serwer (nie jest nigdzie wypisywany);
 4. instaluje nakładkę `/usr/local/sbin/danaco-diagnostic`, jednostkę `danaco-diagnostic.service` i (dla wyjścia
    w `/danaco/wymiana`) regułę tmpfiles;
-5. dodaje regułę UFW dla portu z ustawień (domyślnie `9180/tcp`) tylko z interfejsu WireGuard, a własną regułę dla
+5. dodaje regułę UFW dla portu z ustawień (domyślnie `9180/tcp`) tylko z interfejsu tunelu `danaco-vrack`, a własną regułę dla
    poprzedniego portu usuwa (`--bez-zapory` pomija ten krok); włącza i uruchamia usługę, sprawdza `GET /api/zdrowie`
    i uruchamia samokontrolę.
 
@@ -111,7 +111,7 @@ Kontrakt wersji 1 z uzupełnieniami; trwała wersja tej specyfikacji (katalog se
 |---|---|
 | Jednostka, polecenie | `danaco-diagnostic.service` (root, `Type=notify`, strażnik 90 s), `/usr/local/sbin/danaco-diagnostic {usluga,stan,strona,wykonaj-podpisane,sprawdz}` |
 | Interpreter | `/usr/bin/python3`, tylko biblioteka standardowa |
-| Nasłuch | `127.0.0.1:9180` i adres WireGuard serwera (`10.77.0.2` nexus, `10.77.0.1` server; `IP_FREEBIND`, więc działa przed powstaniem `danaco-vrack`); nigdy adresy publiczne ani vRack |
+| Nasłuch | `127.0.0.1:9180` i adres serwera w tunelu danaco-vrack (`10.77.0.2` nexus, `10.77.0.1` server; `IP_FREEBIND`, więc działa przed powstaniem `danaco-vrack`); nigdy adresy publiczne ani vRack |
 | Ustawienia | `<wyjscie>/diagnostic-config/ustawienia.json` (dowiązanie `/etc/danaco/danaco-diagnostic/ustawienia.json`) |
 | Klucz serwerów | `/etc/danaco/danaco-diagnostic/klucz-serwerow` (0600, 64 znaki szesnastkowe, ten sam na obu serwerach) |
 | Stan bieżący | `/run/danaco-diagnostic/stan.json` (stan lokalny), `trend.json`, `nonce`, `ssh-<konto>/<serwer>` (gniazdo trwałego połączenia zapasowej drogi SSH) |
@@ -127,7 +127,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `wyjscie` | jedyne miejsce ścieżki katalogu wyjścia |
 | `port`, `nasluch` | port (9180; 8960 należy do Nexus One) i adresy IPv4 nasłuchu |
 | `adresy_strony` | adresy, pod którymi strona szuka usługi (kolejność: lokalny, nexus, server); są też dozwolonymi źródłami CORS |
-| `sasiedzi` | drugi serwer: `serwer`, `adresy` (HTTP przez WireGuard), `ssh` (alias zapasowy), `ssh_konto` |
+| `sasiedzi` | drugi serwer: `serwer`, `adresy` (HTTP przez tunel danaco-vrack), `ssh` (alias zapasowy), `ssh_konto` |
 | `haslo_modul` | plik `haslo.py` (tylko serwer naprawczy; `null` na danaco-server) |
 | `srodowiska_kod` | kod pośrednika maszyn wirtualnych (`null` tam, gdzie nie ma stref) |
 | `kosz`, `sesje` | katalogi kosza i sesji Claude |
@@ -175,8 +175,8 @@ jej serwer MCP; **zatrzymane** — stan `T`.
 Alarmy (progi w `progi`, pary [ostrzeżenie, krytyczny]): **usługa** w awarii (zadanie okresowe uruchamiane przez timer
 dostaje opis ostatniego przebiegu, nie „nie działa”), restartująca się w kółko albo włączona, a stojąca; **kontener**
 restartujący się, chory albo zakończony kodem błędu; **proces** zombie starszy niż godzina, osierocony, wiszący,
-zapomniany, zatrzymany; **maszyna** podejrzana o zawieszenie; **sieć**: publiczny interfejs (krytyczny), vRack i WireGuard
-(ostrzeżenie), brak połączeń WireGuard z drugim serwerem (`wg_uzgodnienie_s`) — komputer właściciela tylko jako informacja,
+zapomniany, zatrzymany; **maszyna** podejrzana o zawieszenie; **sieć**: publiczny interfejs (krytyczny), vRack OVH i tunel danaco-vrack
+(ostrzeżenie), brak połączeń przez tunel danaco-vrack z drugim serwerem (`wg_uzgodnienie_s`) — komputer właściciela tylko jako informacja,
 bo łączy się, gdy jest włączony; **drugi serwer** dopiero po `sasiad_brak_s` sekundach bez kontaktu (pojedyncze nieudane
 odpytanie nie jest alarmem); **powiadomienie** z dziennika `danaco-powiadom` z ostatnich 24 h.
 
@@ -222,10 +222,10 @@ dzienniku, plikach ani poleceniach do drugiego serwera.
 
 **Akcje na danaco-server**: hasło sprawdza tylko danaco-nexus. Po sprawdzeniu wysyła polecenie `{"akcja", "cel", "tryb": "przygotuj"|"wykonaj",
 "zlecil", "czas", "nonce"}` (JSON z posortowanymi kluczami) z nagłówkiem `X-Danaco-Diagnostic-Podpis: HMAC-SHA256(klucz, treść)` — HTTP przez
-WireGuard, a gdy go nie ma, zapasową drogą SSH (opis niżej) jako `sudo danaco-diagnostic wykonaj-podpisane`. Odbiorca sprawdza podpis, okno ±30 s, jednorazowość
+tunel danaco-vrack, a gdy nie działa, zapasową drogą SSH (opis niżej) jako `sudo danaco-diagnostic wykonaj-podpisane`. Odbiorca sprawdza podpis, okno ±30 s, jednorazowość
 `nonce` (plik z blokadą) i nadawcę (tylko serwer naprawczy), po czym waliduje cel na własnych danych. Serwer naprawczy nie przyjmuje poleceń od innych.
 
-**Zapasowa droga SSH**: gdy HTTP przez WireGuard nie przechodzi, usługa czyta stan sąsiada i wysyła polecenia przez SSH. Tożsamość konta
+**Zapasowa droga SSH**: gdy HTTP przez tunel danaco-vrack nie przechodzi, usługa czyta stan sąsiada i wysyła polecenia przez SSH. Tożsamość konta
 z `ssh_konto` nadaje `setpriv --reuid … --regid … --init-groups` (nie `runuser`, który co próbę otwierałby sesję PAM i zaśmiecał dziennik
 wpisami `pam_unix(runuser) session opened/closed`). Wszystkie wywołania idą przez jedno trwałe połączenie: proces `ssh -N` z
 `ControlMaster=yes` jest dzieckiem usługi, a jego gniazdo leży w `/run/danaco-diagnostic/ssh-<konto>/<serwer>` (katalog 0700, właściciel
@@ -240,8 +240,8 @@ konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednost
 ## Bezpieczeństwo i ryzyka
 - Stan nie zawiera sekretów: polecenia procesów są maskowane (`--token`, `--password`, adresy z hasłem, tokeny `sk-…`, `ghp_…`, długie ciągi
   base64 i szesnastkowe), a ze środowiska procesów czytane są tylko cztery nazwane zmienne (`CLAUDE_PID`, `CLAUDECODE`,
-  `CLAUDE_CODE_SESSION_NAME`, `DANACO_ZOSTAW`); klucze WireGuard nie są odczytywane.
-- Strona otwarta z dysku ma źródło `null`, więc każda strona w ramce piaskownicy w przeglądarce właściciela, będąc w sieci WireGuard, mogłaby
+  `CLAUDE_CODE_SESSION_NAME`, `DANACO_ZOSTAW`); klucze tunelu danaco-vrack nie są odczytywane.
+- Strona otwarta z dysku ma źródło `null`, więc każda strona w ramce piaskownicy w przeglądarce właściciela, będąc w tunelu danaco-vrack, mogłaby
   odczytać stan (bez akcji — te wymagają hasła i tokenu). Alternatywa bez tego ryzyka: otwieranie strony z adresu usługi.
 - Konto `agent` ma sudo bez hasła, więc może przeczytać klucz serwerów i wysłać podpisane polecenie do danaco-server z pominięciem hasła.
   Zamknięcie tej drogi wymaga zawężenia sudo agenta (decyzja właściciela).
@@ -250,7 +250,7 @@ konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednost
 ## Rozwiązywanie problemów
 | Objaw | Co sprawdzić |
 |---|---|
-| strona pokazuje stan z pliku i wyłączone przyciski | `systemctl status danaco-diagnostic`; z komputera: `http://10.77.0.2:9180/api/zdrowie` (WireGuard musi działać) |
+| strona pokazuje stan z pliku i wyłączone przyciski | `systemctl status danaco-diagnostic`; z komputera: `http://10.77.0.2:9180/api/zdrowie` (tunel danaco-vrack musi działać) |
 | „Hasło właściciela nie jest ustawione” | ustaw hasło poleceniem `/haslo-ustaw` w sesji Claude |
 | usługa nie startuje | `journalctl -t danaco-diagnostic -n 30` (błąd w `ustawienia.json` wypisuje pole i powód) |
 | `index.html` się nie odświeża | `danaco-diagnostic sprawdz`; szablon `app/szablon/index.html` musi mieć miejsce na stan |
