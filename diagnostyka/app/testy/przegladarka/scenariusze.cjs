@@ -1,5 +1,6 @@
 // Scenariusze strony index.html w prawdziwej przeglądarce (Chromium z Playwright) na serwerze próbnym API.
 // Uruchomienie: node scenariusze.cjs <katalog-z-plikami> <port>; katalog zawiera zywa.html, offline.html i stan.json.
+// Kod wyjścia: 0 wszystko w porządku, 1 nieudane sprawdzenia, 3 brak przeglądarki (test Pythona jest wtedy pomijany).
 const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
@@ -8,6 +9,7 @@ const { chromium } = require("playwright");
 const [, , katalog, port] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
 const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR_TIMED/;
+const KOD_BRAK_PRZEGLADARKI = 3;
 let nieudane = 0;
 
 function wynik(nazwa, ok, szczegoly) {
@@ -75,6 +77,26 @@ async function scenariuszNaZywo(przegladarka) {
     if (!(await strona.locator("#dymek").isVisible()) || !(await strona.locator("#dymek").innerText()).trim()) bezDymka.push(ref);
   }
   wynik("na żywo: wszystkie odwołania do rejestru opisów dają dymek", bezDymka.length === 0, `sprawdzono ${refy.length}; bez dymka: ${bezDymka.join(", ")}`);
+  const blokada = strona.locator("#tabela-najwieksze td .blokada").first();
+  const komorkaBlokady = blokada.locator("xpath=ancestor::td[1]");
+  await komorkaBlokady.scrollIntoViewIfNeeded();
+  await strona.keyboard.press("Shift");
+  await komorkaBlokady.focus();
+  const powodBlokady = (await blokada.getAttribute("data-opis")).replace(/^Niedostępne: /, "");
+  wynik("na żywo: powód ochrony procesu krytycznego widoczny w dymku po fokusie z klawiatury", (await strona.locator("#dymek").isVisible()) && (await strona.locator("#dymek").innerText()).includes(powodBlokady), powodBlokady);
+  const nieosiagalne = await strona.evaluate(() => [...document.querySelectorAll("#panel table[data-siatka] td [data-opis]")]
+    .filter((el) => !el.closest("button, a[href], input") && !(el.closest("td").getAttribute("data-opis") || "").includes(el.getAttribute("data-opis")))
+    .map((el) => el.getAttribute("data-opis").slice(0, 60)));
+  wynik("na żywo: opisy wskaźników w komórkach tabel są w opisie komórki (dostępne z klawiatury)", nieosiagalne.length === 0, nieosiagalne.slice(0, 3).join(" | "));
+  const wiszacy = strona.locator("#tabela-wiszace tbody tr").first();
+  wynik("na żywo: proces wiszący ma zamiast przycisku etykietę „Czeka na dysk” z powodem", (await wiszacy.locator("button").count()) === 0 && /Czeka na dysk/.test(await wiszacy.locator(".blokada").innerText()));
+  await strona.keyboard.press("Escape");
+  wynik("na żywo: serwer bez stref maszyn i bez alarmów ma werdykt „Wszystko w porządku”", /Wszystko w porządku/.test(await strona.locator(".karta").nth(1).innerText()));
+  await strona.locator("#przycisk-pomoc").click();
+  await strona.locator("#okno-pomocy h2").waitFor({ timeout: 5000 });
+  const bezOpisuWPomocy = await strona.evaluate(() => [...document.querySelectorAll("#okno-pomocy button")].filter((b) => !b.closest("[data-opis]")).map((b) => b.textContent.trim() || b.getAttribute("aria-label")));
+  wynik("na żywo: każdy przycisk okna pomocy ma opis", bezOpisuWPomocy.length === 0, bezOpisuWPomocy.join(" | "));
+  await strona.keyboard.press("Escape");
   wynik("na żywo: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -92,10 +114,15 @@ async function scenariuszOkienNaprawy(przegladarka) {
     await wiersz.getByRole("button", { name: /Uruchom ponownie/ }).click();
   };
   const zamknij = async () => { await strona.keyboard.press("Escape"); await okno.evaluate((d) => !d.open); };
+  const bezOpisu = [];
+  const sprawdzOpisyPrzyciskow = async (faza) => {
+    for (const t of await okno.evaluate((d) => [...d.querySelectorAll("button")].filter((b) => !b.closest("[data-opis]")).map((b) => b.textContent.trim() || b.getAttribute("aria-label")))) bezOpisu.push(faza + ": " + t);
+  };
 
   await stub("/_scenariusz", { przygotuj: "cel-zmienil-sie", wykonaj: "ok", wygasa_s: 120 });
   await otworzOkno();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  await sprawdzOpisyPrzyciskow("błąd");
   wynik("okno: odmowa przygotowania pokazuje komunikat usługi", (await tytul()) === "Naprawa się nie udała" && /Komunikat usługi dla kodu cel-zmienil-sie/.test(await tekst()));
   await zamknij();
 
@@ -114,8 +141,10 @@ async function scenariuszOkienNaprawy(przegladarka) {
   await stub("/_scenariusz", { przygotuj: "ok", wygasa_s: 3 });
   await otworzOkno();
   await okno.locator("#okno-haslo").waitFor({ timeout: 10000 });
+  await sprawdzOpisyPrzyciskow("potwierdzenie");
   wynik("okno: opis z usługi, ryzyko i możliwość cofnięcia", /Wykonać akcję restart-uslugi/.test(await tekst()) && /Ryzyko średnie/.test(await tekst()) && /Częściowo\./.test(await tekst()));
   await strona.waitForFunction(() => document.querySelector("#okno-akcji h2").textContent === "Czas na potwierdzenie minął", null, { timeout: 8000 });
+  await sprawdzOpisyPrzyciskow("wygaśnięcie");
   await stub("/_scenariusz", { wygasa_s: 120 });
   await okno.locator("#okno-ponow").click();
   await okno.locator("#okno-haslo").waitFor({ timeout: 10000 });
@@ -141,7 +170,8 @@ async function scenariuszOkienNaprawy(przegladarka) {
   await okno.locator("#okno-haslo").fill("x");
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
-  wynik("okno: sukces ze szczegółami po polsku", (await tytul()) === "Naprawa wykonana" && /Stan po restarcie działa/.test(await tekst()) && !/active/.test(await tekst()));
+  await sprawdzOpisyPrzyciskow("sukces");
+  wynik("okno: sukces ze szczegółami po polsku", (await tytul()) === "Naprawa wykonana" && /Stan po restarcie działa/.test(await tekst()) && !/\b(active|running)\b/.test(await tekst()), await tekst());
   await zamknij();
 
   await stub("/_scenariusz", { wykonaj: "zerwij" });
@@ -157,13 +187,41 @@ async function scenariuszOkienNaprawy(przegladarka) {
   await okno.locator("#okno-haslo").fill("x");
   await okno.locator("#okno-wykonaj").click();
   await strona.waitForFunction(() => document.querySelector("#okno-akcji h2").textContent === "Naprawy są zablokowane", null, { timeout: 10000 });
+  await sprawdzOpisyPrzyciskow("blokada");
   wynik("okno: blokada pokazuje godzinę odblokowania", /Odblokowanie około \d\d:\d\d/.test(await tekst()));
   await zamknij();
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok" });
   await otworzOkno();
   wynik("okno: blokada jest pamiętana bez nowych żądań", (await tytul()) === "Naprawy są zablokowane" && (await licznik()).przygotuj === 0);
   await zamknij();
+  wynik("okno: każdy przycisk okna naprawy ma opis we wszystkich fazach", bezOpisu.length === 0, bezOpisu.join(" | "));
   wynik("okno: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszOkienKazdejNaprawy(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html"));
+  await naZywo(strona);
+  const okno = strona.locator("#okno-akcji");
+  const przyciski = [
+    ["zakończ proces", strona.locator("#tabela-sieroty button", { hasText: "Zakończ" }).first()],
+    ["zakończ rodzica martwego procesu", strona.locator("#tabela-zombie button", { hasText: "Zakończ rodzica" }).first()],
+    ["restart usługi", strona.locator("#tabela-uslugi button", { hasText: "Uruchom ponownie" }).first()],
+    ["zwolnienie pamięci", strona.locator("#s-naprawy button", { hasText: "Zwolnij pamięć podręczną" })],
+    ["zatrzymanie maszyny", strona.locator("#s-maszyny button", { hasText: "Zatrzymaj maszynę" }).first()],
+    ["restart serwera", strona.locator("#s-naprawy button", { hasText: "Uruchom serwer ponownie" })],
+  ];
+  for (const [nazwa, przycisk] of przyciski) {
+    await przycisk.scrollIntoViewIfNeeded();
+    await przycisk.click();
+    await okno.locator("#okno-haslo").waitFor({ timeout: 10000 });
+    const t = (await okno.innerText()).replace(/\s+/g, " ");
+    const tlo = await okno.locator(".ocena-akcji .ryzyko").first().evaluate((e) => getComputedStyle(e).backgroundColor);
+    wynik(`okno „${nazwa}”: co się stanie, ryzyko w kolorze i czy można cofnąć`, /Co się stanie/.test(t) && /Ryzyko (niskie|średnie|wysokie)/.test(t) && /Czy można cofnąć/.test(t) && tlo !== "rgba(0, 0, 0, 0)", tlo);
+    await okno.getByRole("button", { name: "Anuluj" }).click();
+  }
+  wynik("okna każdej naprawy: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
@@ -178,6 +236,14 @@ async function scenariuszRestartuSerwera(przegladarka) {
   await strona.locator("#s-naprawy button", { hasText: "Uruchom serwer ponownie" }).click();
   await okno.locator("#okno-haslo").waitFor({ timeout: 10000 });
   wynik("restart serwera: wymagane wpisanie nazwy serwera i ryzyko wysokie", (await okno.locator("#okno-potwierdzenie").count()) === 1 && /Ryzyko wysokie/.test(await okno.innerText()));
+  await strona.mouse.move(0, 0);
+  const haslaNieWidac = await strona.evaluate(() => {
+    const pole = document.querySelector("#okno-haslo");
+    pole.scrollIntoView({ block: "center" });
+    const r = pole.getBoundingClientRect();
+    return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== pole;
+  });
+  wynik("restart serwera: pole hasła nie jest zasłonięte dymkiem, gdy fokus jest w polu potwierdzenia", !haslaNieWidac);
   await okno.locator("#okno-haslo").fill("cokolwiek");
   await okno.locator("#okno-potwierdzenie").fill("zla-nazwa");
   await okno.locator("#okno-wykonaj").click();
@@ -272,12 +338,73 @@ async function scenariuszOdpornosci(przegladarka) {
   await kontekst.close();
 }
 
+function zrodloAxe() {
+  const kandydaci = [process.env.AXE_CORE, path.join(process.env.NODE_PATH || "", "axe-core", "axe.min.js"),
+    path.join(process.env.NODE_PATH || "", "@axe-core", "cli", "node_modules", "axe-core", "axe.min.js")];
+  for (const sciezka of kandydaci) {
+    if (sciezka && fs.existsSync(sciezka)) return fs.readFileSync(sciezka, "utf8");
+  }
+  return null;
+}
+
+async function scenariuszDostepnosc(przegladarka) {
+  const axe = zrodloAxe();
+  if (axe === null) {
+    console.log("POMIN  dostępność: brak biblioteki axe-core (ustaw AXE_CORE na ścieżkę axe.min.js)");
+    return;
+  }
+  const naruszenia = async (strona) => {
+    await strona.evaluate(axe);
+    return await strona.evaluate(async () => {
+      const w = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } });
+      return w.violations.map((v) => `${v.id} (${v.nodes.length})`);
+    });
+  };
+  for (const schemat of ["light", "dark"]) {
+    const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat });
+    await strona.goto(plik("zywa.html"));
+    await naZywo(strona);
+    const v1 = await naruszenia(strona);
+    wynik(`dostępność: strona w motywie ${schemat === "dark" ? "ciemnym" : "jasnym"} bez naruszeń axe-core`, v1.length === 0, v1.join("; "));
+    if (schemat === "light") {
+      const wiersz = strona.locator("#tabela-uslugi tbody tr", { has: strona.locator("button", { hasText: "Uruchom ponownie" }) }).first();
+      await wiersz.scrollIntoViewIfNeeded();
+      await wiersz.getByRole("button", { name: /Uruchom ponownie/ }).click();
+      await strona.locator("#okno-akcji #okno-haslo").waitFor({ timeout: 10000 });
+      const v2 = await naruszenia(strona);
+      wynik("dostępność: okno potwierdzenia naprawy bez naruszeń axe-core", v2.length === 0, v2.join("; "));
+      await strona.keyboard.press("Escape");
+    }
+    wynik(`dostępność: brak błędów skryptu (${schemat})`, bledy.length === 0, JSON.stringify(bledy));
+    await kontekst.close();
+  }
+}
+
+async function czekajNaSerwerProbny() {
+  for (let proba = 0; proba < 50; proba += 1) {
+    try {
+      await licznik();
+      return;
+    } catch {
+      await new Promise((gotowe) => setTimeout(gotowe, 100));
+    }
+  }
+  throw new Error("Serwer próbny API nie odpowiedział w ciągu 5 sekund.");
+}
+
 (async () => {
-  const serwerProbny = spawn("node", [path.join(__dirname, "stub-api.cjs"), port, path.join(katalog, "stan.json")], { stdio: "inherit" });
-  await new Promise((gotowe) => setTimeout(gotowe, 700));
-  const przegladarka = await chromium.launch();
+  let przegladarka;
   try {
-    for (const scenariusz of [scenariuszOffline, scenariuszNaZywo, scenariuszOkienNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszUkladu, scenariuszOdpornosci]) {
+    przegladarka = await chromium.launch();
+  } catch (blad) {
+    console.log("POMIN  brak przeglądarki Chromium dla Playwright: " + String(blad.message).split("\n")[0]);
+    process.exitCode = KOD_BRAK_PRZEGLADARKI;
+    return;
+  }
+  const serwerProbny = spawn("node", [path.join(__dirname, "stub-api.cjs"), port, path.join(katalog, "stan.json")], { stdio: "inherit" });
+  try {
+    await czekajNaSerwerProbny();
+    for (const scenariusz of [scenariuszOffline, scenariuszNaZywo, scenariuszOkienNaprawy, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszUkladu, scenariuszOdpornosci, scenariuszDostepnosc]) {
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 });
       await stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
       await scenariusz(przegladarka);
