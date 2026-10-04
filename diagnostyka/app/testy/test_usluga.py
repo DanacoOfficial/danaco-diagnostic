@@ -129,6 +129,12 @@ class TestUslugi(PodstawaUslugi):
         with self.assertRaises(OSError):
             socket.create_connection(("127.0.0.1", port), timeout=1)
 
+    def test_zatrzymanie_zamyka_trwale_polaczenia_z_sasiadem(self) -> None:
+        usluga = self.nowa("a", wolny_port(), sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://127.0.0.1:9"], "ssh": "danaco-server"}])
+        with mock.patch("diagnostyka.sasiedzi.PolaczenieSsh.zamknij") as zamknij:
+            usluga.zatrzymaj()
+        zamknij.assert_called_once_with()
+
     def test_akcje_wlaczone_gdy_haslo_ustawione(self) -> None:
         modul = zapisz_modul_hasla(self.katalog)
         zapisz_klucz(self.katalog)
@@ -229,8 +235,12 @@ class TestZatrzymaniaSygnalem(PrzypadekZKatalogiem):
         }), encoding="utf-8")
         aplikacja = Path(__file__).resolve().parent.parent
         srodowisko = {**os.environ, "PYTHONPATH": str(aplikacja), "PYTHONDONTWRITEBYTECODE": "1"}
+        bez_dziennika_systemowego = (
+            "from diagnostyka.dziennik import dziennik; import runpy; "
+            "dziennik.ustaw_odbiorce(lambda poziom, tekst: None); runpy.run_module('diagnostyka', run_name='__main__')"
+        )
         return subprocess.Popen(
-            [sys.executable, "-s", "-m", "diagnostyka", "--ustawienia", str(plik), "usluga"],
+            [sys.executable, "-s", "-c", bez_dziennika_systemowego, "--ustawienia", str(plik), "usluga"],
             env=srodowisko, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
 
