@@ -133,7 +133,8 @@ krok_synchronizacja() {
 	if [ "$ZRODLO" != "$WYJSCIE" ]; then
 		utworz_katalog_nadrzedny
 		install -d -m 0755 "$WYJSCIE" "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs"
-		rsync -a --delete --chmod=D0755,F0644 --exclude='__pycache__' --exclude='/WERSJA' "$ZRODLO/app/" "$WYJSCIE/app/"
+		# --delete-excluded: katalog usuniętego modułu z samym __pycache__ też ma zniknąć z wyjścia.
+		rsync -a --delete --delete-excluded --chmod=D0755,F0644 --exclude='__pycache__' --exclude='/WERSJA' "$ZRODLO/app/" "$WYJSCIE/app/"
 		rsync -a --delete --chmod=D0755,F0644 --exclude='/ustawienia.json' "$ZRODLO/diagnostic-config/" "$WYJSCIE/diagnostic-config/"
 		install -m 0644 "$ZRODLO/logs/OPIS.md" "$WYJSCIE/logs/OPIS.md"
 		install -m 0644 "$ZRODLO/README.md" "$WYJSCIE/README.md"
