@@ -10,11 +10,11 @@ from typing import Any
 from .kontekst import BladZrodla, Kontekst, bezpiecznie, czas_trwania, iso
 from .ustawienia import Ustawienia
 
-BRAK_STREF = "Ten serwer nie obsługuje maszyn wirtualnych (brak stref środowisk)."
+BRAK_STREF = "Na tym serwerze nie ma maszyn wirtualnych (brak stref środowisk)."
 MASZYNA_BEZ_SESJI = (
-    "Maszyna działa, a nie ma przypisanej sesji — mogła zostać po awarii. Usługa maszyn wirtualnych kończy tylko sesje, "
-    "więc tej maszyny nie zatrzyma przycisk na stronie; wyłączy ją restart usługi danaco-srodowiska, który wykonuje "
-    "administrator serwera."
+    "Maszyna działa, choć nie jest przypisana do żadnej sesji — prawdopodobnie została po nieudanym zamknięciu sesji. "
+    "Przycisk na tej stronie jej nie zatrzyma, bo usługa maszyn wirtualnych kończy tylko sesje. Wyłączy ją ponowne "
+    "uruchomienie usługi danaco-srodowiska, które wykonuje administrator serwera."
 )
 IDENTYFIKATOR_ZADANIA = "danaco-diagnostic"
 LIMIT_STANU_S = 8.0
@@ -59,7 +59,7 @@ def zapytaj(ustawienia: Ustawienia, naglowek: dict[str, Any], czas_s: float) -> 
             if ramka.get("typ") == "koniec":
                 if ramka.get("ok"):
                     return ramka.get("wynik")
-                raise BladMaszyn(str(ramka.get("blad") or "Pośrednik maszyn odmówił wykonania operacji."))
+                raise BladMaszyn(str(ramka.get("blad") or "Usługa maszyn wirtualnych odmówiła wykonania operacji."))
     except (TimeoutError, OSError, ValueError) as blad:
         raise BladMaszyn("Usługa maszyn wirtualnych nie odpowiedziała w wyznaczonym czasie.") from blad
     finally:
@@ -88,14 +88,20 @@ def _ocen_maszyne(ustawienia: Ustawienia, dziala: bool, sesja: dict[str, Any] | 
     limit_bezczynnosci, limit_sesji = _limity_roli(ustawienia, sesja.get("rola"))
     if not sesja.get("gotowa"):
         if trwa > MAKS_START_S:
-            return "uruchamia", f"Start maszyny trwa już {czas_trwania(trwa)}, a zwykle zajmuje kilkanaście sekund."
+            return "uruchamia", f"Maszyna uruchamia się już {czas_trwania(trwa)}, choć zwykle trwa to kilkanaście sekund — mogła się zawiesić."
         return "uruchamia", None
     if not dziala:
-        return "zatrzymana", "Sesja jest otwarta, ale maszyna nie działa."
+        return "zatrzymana", "Sesja jest nadal otwarta, ale maszyna już nie działa. Zakończ sesję, żeby zwolnić gniazdo."
     if bezczynna > limit_bezczynnosci + ZAPAS_STRAZNIKA_S:
-        return "dziala", f"Sesja jest bezczynna od {czas_trwania(bezczynna)}, a strażnik powinien ją zamknąć po {czas_trwania(limit_bezczynnosci)}."
+        return "dziala", (
+            f"Nikt nie korzysta z maszyny od {czas_trwania(bezczynna)}, a sesja powinna zostać zamknięta automatycznie po "
+            f"{czas_trwania(limit_bezczynnosci)} bezczynności. Automatyczne zamykanie mogło nie zadziałać."
+        )
     if trwa > limit_sesji + ZAPAS_STRAZNIKA_S:
-        return "dziala", f"Sesja trwa {czas_trwania(trwa)}, a strażnik powinien ją zamknąć po {czas_trwania(limit_sesji)}."
+        return "dziala", (
+            f"Sesja trwa już {czas_trwania(trwa)}, a powinna zostać zamknięta automatycznie po {czas_trwania(limit_sesji)}. "
+            "Automatyczne zamykanie mogło nie zadziałać."
+        )
     return "dziala", None
 
 

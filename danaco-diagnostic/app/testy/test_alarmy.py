@@ -41,7 +41,7 @@ class TestAlarmow(PrzypadekZKatalogiem):
         wynik = self.alarmy(stan)
         poziomy = {(a["cel"], a["poziom"]) for a in wynik}
         self.assertEqual(poziomy, {("/danaco", "krytyczny"), ("/boot", "ostrzezenie"), ("/danaco", "ostrzezenie")})
-        self.assertIn("Dysk /danaco zajęty w 96%", next(a["tekst"] for a in wynik if a["poziom"] == "krytyczny"))
+        self.assertIn("Dysk /danaco jest zapełniony w 96%", next(a["tekst"] for a in wynik if a["poziom"] == "krytyczny"))
         self.assertEqual(wynik[0]["poziom"], "krytyczny")
 
     def test_pamiec_dostepna_swap_i_oom(self) -> None:
@@ -52,14 +52,14 @@ class TestAlarmow(PrzypadekZKatalogiem):
         self.assertEqual(len(krytyczne), 1)
         self.assertIn("4,0%", krytyczne[0])
         informacje = [t for _, poziom, t in wynik if poziom == "informacja"]
-        self.assertTrue(any("Swap zajęty w 75%" in t for t in informacje))
-        self.assertTrue(any("zabiło 4 procesy" in t for t in informacje))
+        self.assertTrue(any("(swap) jest zajęta w 75%" in t for t in informacje))
+        self.assertTrue(any("musiał zamknąć 4 procesy" in t for t in informacje))
 
     def test_intensywna_wymiana_strony(self) -> None:
         stan = stan_zdrowy()
         stan["pamiec"].update({"swap_uzyte_b": 12 * GIB, "wymiana_we_na_s": 3000.0, "wymiana_wy_na_s": 2500.0})
         wynik = self.alarmy(stan)
-        self.assertEqual([(a["poziom"], "wymienia strony" in a["tekst"]) for a in wynik if a["obszar"] == "pamiec"], [("krytyczny", True)])
+        self.assertEqual([(a["poziom"], "przenosi dane między pamięcią a dyskiem" in a["tekst"]) for a in wynik if a["obszar"] == "pamiec"], [("krytyczny", True)])
 
     def test_obciazenie_i_psi(self) -> None:
         stan = stan_zdrowy()
@@ -71,7 +71,7 @@ class TestAlarmow(PrzypadekZKatalogiem):
     def test_uslugi_kontenery_procesy(self) -> None:
         stan = stan_zdrowy()
         stan["uslugi"] = [
-            {"jednostka": "danaco-a.service", "stan": "awaria", "uwaga": "Usługa zakończyła się kodem błędu; od tego czasu nie działa.", "od": "2026-10-03T05:00:00Z"},
+            {"jednostka": "danaco-a.service", "stan": "awaria", "uwaga": "Przyczyna: program usługi zakończył pracę z błędem.", "od": "2026-10-03T05:00:00Z"},
             {"jednostka": "danaco-b.service", "stan": "uruchamia", "pod_stan": "auto-restart"},
             {"jednostka": "danaco-c.service", "stan": "zatrzymana", "od": None},
             {"jednostka": "danaco-d.service", "stan": "dziala"},
@@ -104,7 +104,7 @@ class TestAlarmow(PrzypadekZKatalogiem):
         self.assertIn("minio", zombie["tekst"])
         awaria = next(a for a in wynik if a["cel"] == "danaco-a.service")
         self.assertEqual(awaria["od"], "2026-10-03T05:00:00Z")
-        self.assertEqual(awaria["tekst"], "Usługa danaco-a.service jest w stanie awarii. Usługa zakończyła się kodem błędu; od tego czasu nie działa.")
+        self.assertEqual(awaria["tekst"], "Usługa danaco-a.service zatrzymała się z błędem. Przyczyna: program usługi zakończył pracę z błędem.")
 
     def test_siec_wireguard_sasiad_maszyny(self) -> None:
         stan = stan_zdrowy()
@@ -138,7 +138,7 @@ class TestAlarmow(PrzypadekZKatalogiem):
         self.assertEqual(po_celu[("sasiad", '"danaco-server"')], "krytyczny")
         self.assertEqual(po_celu[("maszyna", json.dumps({"gniazdo": 1, "strefa": "linux"}, sort_keys=True))], "ostrzezenie")
         self.assertEqual(po_celu[("siec", '"ping"')], "ostrzezenie")
-        self.assertTrue(any("Monitoring sieci nie odświeża danych od 15 min" in a["tekst"] for a in wynik))
+        self.assertTrue(any("Monitoring sieci nie odświeżył wyników od 15 min" in a["tekst"] for a in wynik))
         teksty = {a["cel"]: a["tekst"] for a in wynik if a["obszar"] == "siec"}
         self.assertIn("sieć prywatna serwerów i komputera właściciela", teksty["danaco-vrack"])
         self.assertIn("ostatnie połączenie z serwerem danaco-server było 11 min temu", teksty["danaco-server"])
@@ -199,7 +199,7 @@ class TestAlarmow(PrzypadekZKatalogiem):
         wynik = self.alarmy(stan)
         self.assertEqual(len(wynik), 1)
         self.assertIn("Kosz zajmuje 40,0 GiB", wynik[0]["tekst"])
-        self.assertIn("Zostanie opróżniony 2026-10-04 o 02:00.", wynik[0]["tekst"])
+        self.assertIn("Kosz opróżni się sam 2026-10-04 o 02:00.", wynik[0]["tekst"])
 
     def test_od_jest_stale_miedzy_probkami(self) -> None:
         k = self.kontekst(wykonawca=lambda argv, czas_s: (0, ""))
@@ -230,7 +230,11 @@ class TestAlarmow(PrzypadekZKatalogiem):
         wynik = alarmy.zbierz(k, stan_zdrowy())
         self.assertEqual(len(wynik), 1)
         self.assertEqual(wynik[0]["obszar"], "powiadomienie")
-        self.assertEqual(wynik[0]["tekst"], "Usługa danaco-a.service zgłosiła awarię: przekroczyła limit czasu.")
+        self.assertEqual(
+            wynik[0]["tekst"],
+            "W ostatniej dobie usługa danaco-a.service przestała działać. Przyczyna: uruchomienie albo zatrzymanie trwało dłużej, "
+            "niż pozwala limit czasu.",
+        )
         alarmy.zbierz(k, stan_zdrowy())
         self.assertEqual(len(wywolania), 1)
 
@@ -240,7 +244,11 @@ class TestAlarmow(PrzypadekZKatalogiem):
         wynik = alarmy.zbierz(k, stan_zdrowy())
         self.assertEqual(
             [(a["poziom"], a["tekst"]) for a in wynik],
-            [("informacja", "Usługa danaco-b.service zgłosiła awarię, ale zanim wysłano powiadomienie, została uruchomiona ponownie.")],
+            [(
+                "informacja",
+                "W ostatniej dobie usługa danaco-b.service na chwilę przestała działać, ale system od razu uruchomił ją ponownie. "
+                "Jeśli to się powtarza, sprawdź jej dziennik.",
+            )],
         )
 
     def test_awaria_jednej_reguly_nie_gasi_pozostalych(self) -> None:
@@ -249,6 +257,24 @@ class TestAlarmow(PrzypadekZKatalogiem):
         stan["dyski"] = [{"punkt": "/", "uzycie_proc": 96.0, "inody_proc": 1.0, "wolne_b": GIB}]
         wynik = self.alarmy(stan)
         self.assertEqual([a["obszar"] for a in wynik], ["dysk"])
+
+
+    def test_identyfikator_i_rada(self) -> None:
+        stan = stan_zdrowy()
+        stan["dyski"] = [{"punkt": "/danaco", "uzycie_proc": 96.0, "inody_proc": 1.0, "wolne_b": GIB}]
+        stan["uslugi"] = [
+            {"jednostka": "danaco-a.service", "stan": "awaria", "uwaga": None, "wyzwalacze": [], "typ": "simple"},
+            {"jednostka": "danaco-b.service", "stan": "awaria", "uwaga": None, "wyzwalacze": ["danaco-b.timer"], "typ": "oneshot"},
+        ]
+        wynik = self.alarmy(stan)
+        po_celu = {a["cel"]: a for a in wynik}
+        self.assertEqual(po_celu["/danaco"]["id"], "dysk:/danaco:krytyczny")
+        self.assertIn("Zwolnij miejsce", po_celu["/danaco"]["rada"])
+        self.assertIn("Uruchom usługę ponownie", po_celu["danaco-a.service"]["rada"])
+        self.assertIn("journalctl -u danaco-a.service", po_celu["danaco-a.service"]["rada"])
+        self.assertIn("nie musi działać stale", po_celu["danaco-b.service"]["rada"])
+        self.assertEqual(len({a["id"] for a in wynik}), len(wynik))
+        self.assertTrue(all(a["rada"] for a in wynik))
 
 
 if __name__ == "__main__":

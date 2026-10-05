@@ -2,10 +2,11 @@
 
 ## Cel
 Bieżący stan serwerów danaco-nexus i danaco-server w jednym pliku `index.html`: procesor, pamięć z podziałem na
-procesy, swap, dyski, usługi systemd, kontenery Docker, procesy martwe, osierocone, wiszące i zapomniane, maszyny
-wirtualne, sieć prywatna (vRack OVH, tunel danaco-vrack), sesje Claude Code i agentów, kosz oraz alarmy, z trendem z ostatniej
-godziny. Z tej samej strony — po podaniu hasła właściciela — można wykonać naprawy z zamkniętej listy: zakończyć
-pojedynczy proces, zrestartować usługę, zwolnić pamięć podręczną, zatrzymać maszynę wirtualną, zrestartować serwer.
+procesy, pamięć zapasowa (swap), dyski, usługi systemd, kontenery Docker, procesy wymagające uwagi (zakończone, ale
+nieodebrane, pozostawione po sesjach, czekające na dysk, bezczynne po próbach, wstrzymane), maszyny wirtualne, sieć
+prywatna (vRack OVH, tunel danaco-vrack), sesje Claude Code i agentów, kosz oraz alarmy, z wykresami ostatniej godziny.
+Z tej samej strony — po podaniu hasła właściciela — można wykonać naprawy z zamkniętej listy: zakończyć pojedynczy
+proces, uruchomić ponownie usługę, zwolnić pamięć podręczną, zatrzymać maszynę wirtualną, uruchomić ponownie serwer.
 
 ## Kto korzysta
 - Właściciel: otwiera `index.html` (z dysku K: albo z adresu usługi w sieci prywatnej).
@@ -40,19 +41,29 @@ nie czyści. Reguła tmpfiles powstaje tylko dla wyjścia w `/danaco/wymiana` (c
 5. Pięć błędnych haseł z jednego adresu blokuje ten adres na 15 minut, dziesięć w godzinie blokuje wszystkie naprawy na godzinę.
 
 ### Co widać na stronie
-- U góry kafelek każdego serwera z jednym zdaniem oceny („Wszystko w porządku”, „Wymaga uwagi”, „Awaria”, „Brak łączności”);
-  kolor górnej krawędzi powtarza ocenę. Kafelek pokazuje procesor, pamięć, swap i najpełniejszy dysk oraz wstęgę z ostatniej
-  godziny: słupek to minuta, jego wysokość to zajęcie procesora, pomarańczowy i czerwony kolor oznaczają, że programy czekały
-  na zasoby. Kliknięcie kafelka przełącza szczegóły serwera.
-- Szczegóły to sekcje: Alarmy, Naprawy serwera, Procesor i pamięć (z oczekiwaniem programów na zasoby), Kto trzyma pamięć
-  (grupy, największe procesy, kto trzyma swap), Dyski, Usługi, Kontenery Docker, Procesy (martwe, osierocone, wiszące,
-  zapomniane, zatrzymane), Maszyny wirtualne, Sieć prywatna, Sesje Claude, Kosz i Ostatnia godzina (wykresy). Pasek pod
-  kafelkami przenosi do sekcji i zlicza w nich problemy; sekcje można zwijać, a długie listy rozwijać.
+Wygląd strony powtarza stronę firmową danaco-group.pl (paleta, kroje Plus Jakarta Sans, Manrope i DM Sans osadzone w pliku,
+logo, granatowe przyciski, złote nadtytuły). Strona ma podstrony z adresem w części `#`, okruszkami nad tytułem i działającym
+przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwinięte listy):
+
+| Adres | Strona |
+|---|---|
+| `#/` | pulpit: kafelki obu serwerów z oceną („Wszystko w porządku”, „Wymaga uwagi”, „Wymaga reakcji”, „Brak łączności”), mini-miernikami i wstęgą ostatniej godziny, lista „Co wymaga uwagi” z radą, ostatnie naprawy |
+| `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 13 kafelków obszarów |
+| `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, kontenery, procesy, maszyny, sieć, sesje, kosz, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
+| `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
+| `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
+
+- Długie listy pokazują na start 10 pozycji (usługi i kontenery 15) i dokładają po 20 (25) przyciskiem „Pokaż kolejne”;
+  „Pokaż wszystkie (N)” i „Zwiń listę” są obok licznika „Widoczne 10 z 45 pozycji”.
+- Tabele nie przewijają się w poziomie: mniej ważne kolumny chowają się na węższym ekranie oraz wtedy, gdy treść (długie
+  nazwy, plakietki) nie mieści się albo ściska kolumnę z nazwą; kolumna „Działanie” zostaje zawsze. Poniżej 560 px szerokości
+  tabeli, a także gdy tabela mimo schowania kolumn nadal się nie mieści, wiersze stają się kartami. Pełne treści (polecenie,
+  przyczyna) są na stronie szczegółów.
 - Każdy przycisk, kolumna, kolor i wskaźnik ma opis w dymku — pełnym zdaniem: co to jest, co zrobi akcja, jakie ma skutki,
   czy da się ją cofnąć. Dymek pojawia się po najechaniu kursorem, po zaznaczeniu klawiaturą (Tab; strzałki, Home i End w
-  tabelach, wykresach, wstędze i wskaźnikach) i po dotknięciu na telefonie. Esc chowa dymek, znak zapytania otwiera pomoc
-  z legendą kolorów i słowniczkiem. Kolor nigdy nie jest jedyną informacją: zawsze towarzyszą mu słowo i kształt znaczka.
-  Przycisk „Motyw” przełącza jasny i ciemny wygląd.
+  tabelach, wykresach, wstędze i liczbach) i po dotknięciu na telefonie. Esc chowa dymek, znak zapytania otwiera pomoc.
+  Kolor nigdy nie jest jedyną informacją: zawsze towarzyszą mu słowo i kształt znaczka. Przycisk „Wygląd” przełącza jasny
+  i ciemny wygląd.
 
 ### Naprawy: ryzyko i cofnięcie
 Okno potwierdzenia pokazuje opis z żywych danych serwera, co się stanie, ryzyko (niskie, średnie, wysokie — kolorem, słowem
@@ -60,7 +71,7 @@ i znaczkiem) oraz czy da się to cofnąć. Te same treści przychodzą z usługi
 
 | Przycisk | Co robi | Ryzyko | Cofnięcie |
 |---|---|---|---|
-| Zakończ (przy procesie), Zakończ rodzica (przy martwym procesie) | prosi proces o zamknięcie, po 10 s wymusza | niskie dla zbędnych (osierocone, zapomniane, zatrzymane), średnie dla zwykłych i pomocniczych procesów usługi, wysokie dla głównego procesu usługi, kontenera lub maszyny | nie; usługa albo kontener wstanie sam tylko wtedy, gdy ma to ustawione |
+| Zakończ (przy procesie), Zakończ nadrzędny (przy procesie zakończonym, ale nieodebranym) | prosi proces o zamknięcie, po 10 s wymusza | niskie dla zbędnych (osierocone, zapomniane, zatrzymane), średnie dla zwykłych i pomocniczych procesów usługi, wysokie dla głównego procesu usługi, kontenera lub maszyny | nie; usługa albo kontener wstanie sam tylko wtedy, gdy ma to ustawione |
 | Uruchom ponownie (usługa) | zatrzymuje usługę i uruchamia ją od nowa | średnie, niskie gdy usługa i tak nie działa | częściowo: usługa wraca sama, przepada tylko to, co trzymała w pamięci |
 | Zwolnij pamięć podręczną | zapisuje dane na dysk i opróżnia pamięć podręczną plików | niskie | nie ma czego cofać; przez kilka minut wolniejsze odczyty |
 | Zatrzymaj maszynę | wymusza koniec sesji maszyny wirtualnej | niskie dla zawieszonej, średnie dla działającej | nie; zawartość maszyny znika |
@@ -101,7 +112,8 @@ w nowe miejsce, przenosi tam bieżące `ustawienia.json` (zmienia w nim tylko po
 odtwarza nakładkę i jednostkę, a regułę tmpfiles usuwa, gdy nowy katalog leży poza `/danaco/wymiana`. Poprzedni katalog
 wyjścia zostaje nietknięty (z dziennikiem akcji w `logs/`); po sprawdzeniu nowego miejsca usuń go przez `rm` (kosz).
 
-Testy (bez zmian w systemie): `cd app && /usr/bin/python3 -m unittest discover -s testy -t .`
+Testy (bez zmian w systemie): `cd app && /usr/bin/python3 -m unittest discover -s testy -t .`; scenariusze strony w Chromium
+dodatkowo z `DANACO_TESTY_PRZEGLADARKA=1 … -p test_strona_przegladarka.py` (opis: `app/testy/przegladarka/README.md`).
 
 ## Stan i API
 Kontrakt wersji 1 z uzupełnieniami; trwała wersja tej specyfikacji (katalog sesji z planem znika po 48 h).
@@ -148,21 +160,28 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 |---|---|
 | nagłówek | `serwer`, `osiagalny`, `zebrano`, `czas_zbierania_ms`, `rozruch`, `jadro`, `system`, `wersja_programu` |
 | `procesor` | `watki`, `uzycie_proc`, `obciazenie` [1, 5, 15 min], `psi` (`cpu_some10/60`, `pamiec_some10/full10`, `io_some10/full10`), `najwiecej` (10 procesów) |
-| `pamiec` | `razem_b`, `dostepne_b`, `uzyte_b`, `podreczna_b`, `wolne_b`, swap (`swap_razem_b`, `swap_uzyte_b`, `swap_procesow_b`), `wymiana_we_na_s`, `wymiana_wy_na_s` (strony na sekundę), `oom_od_rozruchu`, `grupy` (kto trzyma pamięć: usługa, kontener, sesja, maszyna, użytkownik; z uwagą o procesach do przejrzenia), `najwieksze`, `najwieksze_swap` |
+| `pamiec` | `razem_b`, `dostepne_b`, `uzyte_b`, `podreczna_b`, `wolne_b`, swap (`swap_razem_b`, `swap_uzyte_b`, `swap_procesow_b`), `wymiana_we_na_s`, `wymiana_wy_na_s` (strony na sekundę), `oom_od_rozruchu`, `grupy` (co zajmuje pamięć: usługa, kontener, sesja, maszyna, użytkownik; z uwagą o procesach do przejrzenia i `procesy_lista` — do 5 największych procesów grupy: `pid`, `start`, `nazwa`, `pamiec_b`, `swap_b`, `cpu_proc`), `najwieksze` (30), `najwieksze_swap` (10) |
 | `dyski` | `punkt`, `urzadzenie`, `system_plikow`, `razem_b`, `wolne_b`, `uzycie_proc`, `inody_proc` |
-| `uslugi` | `jednostka`, `opis`, `stan` (`dziala`, `zatrzymana`, `awaria`, `uruchamia`, `zatrzymuje`), `pod_stan`, `od`, `pid`, `pamiec_b`, `restarty`, `restart_dozwolony`, `autostart`, `uwaga`; zakończone jednorazowe jednostki `systemd-run` (przejściowe, w awarii albo zatrzymane) są pomijane |
-| `kontenery` | `lista[]`: `nazwa`, `obraz`, `stan`, `zdrowie`, `od`, `pamiec_b`, `kod_wyjscia`, `restarty`, `projekt` |
+| `uslugi` | `jednostka`, `opis`, `stan` (`dziala`, `zatrzymana`, `awaria` — na stronie „Błąd”, `uruchamia`, `zatrzymuje`), `pod_stan`, `od`, `pid`, `pamiec_b`, `restarty`, `restart_dozwolony`, `autostart`, `uwaga`; ostatnie zakończenie głównego procesu z tego samego `systemctl show`: `wynik` (`Result`, np. `success`, `exit-code`), `kod_wyjscia` (gdy proces zakończył się sam), `sygnal` (gdy został przerwany), `uruchomiono`, `zakonczono`; `wyzwalacze` (`TriggeredBy`, np. `x.timer`), `typ` (`Type`), `restart_polityka` (`Restart`); zakończone jednorazowe jednostki `systemd-run` (przejściowe, w awarii albo zatrzymane) są pomijane |
+| `kontenery` | `lista[]`: `nazwa`, `obraz`, `stan`, `zdrowie`, `od`, `pamiec_b`, `kod_wyjscia`, `restarty`, `projekt`, `porty` (`adres:port→port/protokół` albo `port/protokół`), `restart_polityka`, `utworzono`, `oom` (zamknięty z braku pamięci), `blad` (komunikat Dockera, sekrety zamaskowane, do 300 znaków), `polecenie` (sekrety zamaskowane, do 300 znaków) |
 | `procesy` | `liczba`, `watki`, `zombie` (z `rodzic`), `sieroty`, `zapomniane`, `wiszace`, `zatrzymane` |
 | `maszyny` | `strefy[]`: `strefa`, `gniazda`, `wolne_gb`, `kolejka`, `maszyny[]` (`gniazdo`, `stan`, `sesja`, `wlasciciel`, `rola`, `od`, `podejrzenie_zawieszenia`, `powod_podejrzenia`, `trwa_s`, `bezczynna_s`, `akcje`) |
 | `siec` | `interfejsy`, `wireguard` (`jest`, `port`, `peery[]` z uzgodnieniem i licznikami), `sasiedzi` (droga: `wireguard`, `ssh`, `brak`), `monitoring_sieci` |
 | `sesje` | `claude[]` (proces, nazwa, katalog, pamięć, procesor, wersja, podprocesy, rodzaj `sesja`/`podagent`/`nexus`, `ostatnia_aktywnosc`), `katalogi[]` |
 | `kosz` | `rozmiar_b` (miejsce zajęte na dysku, w blokach, jak `du`), `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono` |
-| `alarmy` | `poziom` (`krytyczny`, `ostrzezenie`, `informacja`), `obszar`, `tekst`, `od`, `cel` |
+| `alarmy` | `id` (stały identyfikator `obszar:klucz:poziom`, adres strony alarmu), `poziom` (`krytyczny`, `ostrzezenie`, `informacja`), `obszar`, `tekst`, `od`, `cel`, `rada` („Co zrobić”) |
 | `trend` | `krok_s` (60), `punkty[]`: `t`, `cpu_proc`, `pamiec_uzyta_proc`, `swap_uzyte_b`, `obciazenie`, `psi_cpu`, `psi_pamiec`, `psi_io` |
 
 Proces: `pid`, `start` (takty od rozruchu — razem z `pid` identyfikuje proces), `uzytkownik`, `nazwa`, `polecenie` (sekrety
-zamaskowane, najwyżej 200 znaków), `stan`, `od`, `wiek_s`, `cpu_proc`, `pamiec_b` (PSS), `swap_b`, `grupa`, `powod`, `skutek`,
-`akcje` (`["zakoncz-proces"]` albo puste), `krytyczny`, `blokada` (dlaczego nie wolno), `ryzyko`. Pamięć usługi, kontenera i
+zamaskowane, najwyżej 200 znaków), `polecenie_pelne` (to samo, najwyżej 1000 znaków — dla strony szczegółów), `stan`, `od`,
+`wiek_s`, `cpu_proc`, `cpu_10min_proc` (średnia z 10 minut), `pamiec_b` (PSS), `swap_b`, `watki`, `grupa`, `katalog_roboczy`
+(najwyżej 300 znaków), `ppid` i `rodzic_nazwa` (program nadrzędny), `potomne` (liczba procesów potomnych), `powod`, `skutek`,
+`rola` (`glowny-uslugi`, `czesc-uslugi`, `glowny-kontenera`, `w-kontenerze`, `glowny-maszyny`, `w-maszynie`, `sesja-claude`,
+`zbedny`, `zwykly`), `akcje` (`["zakoncz-proces"]` albo puste), `krytyczny`, `blokada` (dlaczego nie wolno), `blokada_rodzaj`
+(`watek-jadra`, `pierwszy-proces`, `diagnostyka`, `usluga-chroniona`, `zombie`, `stan-d`, `sesja-aktywna` albo `null`), `ryzyko`.
+Sesja Claude w `sesje.claude[]` ma też `blokada_rodzaj`. Nowe pola są uzupełnieniem kontraktu w wersji 1: strona radzi sobie z
+ich brakiem (stara usługa), a dzienników usług i kontenerów stan celowo nie zawiera — mogą mieć sekrety, więc strona podaje
+tylko polecenie do terminala. Pamięć usługi, kontenera i
 grupy to suma PSS jej procesów; obejmuje też pliki zmapowane w pamięci, więc baza mapująca pliki (np. `qdrant`) pokazuje więcej
 niż `docker stats`, które pomija pamięć podręczną plików.
 
@@ -188,8 +207,8 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 |---|---|
 | `GET /api/zdrowie` | `ok`, `serwer`, `wersja_programu`, `wersja_kontraktu`, `akcje_mozliwe`, `akcje_powod` |
 | `GET /api/stan`, `GET /api/stan/lokalny` | stan zbiorczy / stan serwera (503 `stan-niegotowy` przed pierwszą próbką) |
-| `GET /api/akcje/dziennik` | 30 ostatnich wpisów dziennika akcji |
-| `GET /` | ten sam `index.html` co w katalogu wyjścia |
+| `GET /api/akcje/dziennik` | 30 ostatnich wpisów dziennika akcji (`wpisy[]`: `czas`, `akcja`, `serwer`, `cel`, `zrodlo`, `wynik`, `zdarzenie`, `komunikat`); strona pobiera je na pulpicie i w obszarze Naprawy (co 60 s, gdy widok jest otwarty) |
+| `GET /` | ten sam `index.html` co w katalogu wyjścia (kroje i obrazy z `app/szablon/zasoby/` są w nim jako `data:`; polityka treści dopuszcza `img-src data:` i `font-src data:`) |
 | `POST /api/akcje/przygotuj` | `{"serwer", "akcja", "cel"}` → `token`, `opis`, `skutek`, `ostrzezenia`, `ryzyko`, `ryzyko_opis`, `odwracalne` (`tak`/`nie`/`czesciowo`), `cofniecie`, `szczegoly`, `potwierdzenie_dodatkowe`, `wygasa_s` |
 | `POST /api/akcje/wykonaj` | `{"token", "haslo", "potwierdzenie"}` → `ok`, `komunikat`, `szczegoly` |
 | `POST /api/wewnetrzne/akcja` | tylko drugi serwer, treść podpisana HMAC; serwer naprawczy odmawia |

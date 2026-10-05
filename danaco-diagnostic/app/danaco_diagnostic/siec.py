@@ -139,7 +139,7 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
     return {
         "interfejsy": interfejsy,
         "wireguard": bezpiecznie(
-            "siec.wireguard", "Nie udało się odczytać stanu WireGuard z jądra.", lambda: _wireguard(k),
+            "siec.wireguard", "Nie udało się odczytać stanu tunelu danaco-vrack (WireGuard).", lambda: _wireguard(k),
         ),
         "sasiedzi": _sasiedzi(k),
         "monitoring_sieci": bezpiecznie(

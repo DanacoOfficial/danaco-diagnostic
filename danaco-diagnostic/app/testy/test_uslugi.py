@@ -65,25 +65,33 @@ class TestUslug(PrzypadekZKatalogiem):
         self.assertEqual(po_nazwie["danaco-job.service"]["stan"], "awaria")
         self.assertEqual(
             po_nazwie["danaco-job.service"]["uwaga"],
-            "Usługa zakończyła się kodem błędu przy ostatnim uruchomieniu. Nie musi działać stale — uruchamia ją harmonogram danaco-job.timer.",
+            "Przyczyna przy ostatnim uruchomieniu: program usługi zakończył pracę z błędem (kod wyjścia różny od 0). Usługa nie musi "
+            "działać stale — uruchamia ją harmonogram danaco-job.timer. Sprawdź jej dziennik, żeby błąd nie powtórzył się przy "
+            "następnym uruchomieniu.",
         )
         self.assertFalse(po_nazwie["danaco-job.service"]["autostart"])
         self.assertEqual(po_nazwie["danaco-petla.service"]["stan"], "uruchamia")
-        self.assertIn("restartuje", po_nazwie["danaco-petla.service"]["uwaga"])
+        self.assertIn("raz po raz uruchamia się ponownie", po_nazwie["danaco-petla.service"]["uwaga"])
         self.assertEqual(po_nazwie["danaco-stoi.service"]["stan"], "zatrzymana")
-        self.assertIn("autostartu", po_nazwie["danaco-stoi.service"]["uwaga"])
+        self.assertIn("uruchamia się razem z serwerem", po_nazwie["danaco-stoi.service"]["uwaga"])
         self.assertFalse(po_nazwie["ssh.service"]["restart_dozwolony"])
         self.assertIsNone(po_nazwie["ssh.service"]["pamiec_b"])
 
     def test_uwaga_awarii_wedlug_rodzaju_uslugi(self) -> None:
         stala = jednostka("danaco-api.service", "failed", "failed", Result="signal")
-        self.assertEqual(uslugi._uwaga("awaria", stala, True), "Usługa została zakończona sygnałem; od tego czasu nie działa.")
+        self.assertEqual(
+            uslugi._uwaga("awaria", stala, True),
+            "Przyczyna: program usługi został nagle przerwany przez system albo inny program (sygnał). Od tego czasu usługa nie działa "
+            "— sprawdź jej dziennik albo uruchom ją ponownie.",
+        )
         jednorazowa = jednostka("danaco-migracja.service", "failed", "failed", Type="oneshot", Result="exit-code")
         self.assertIn("To usługa jednorazowa", uslugi._uwaga("awaria", jednorazowa, False))
         z_gniazda = jednostka("danaco-gniazdo.service", "failed", "failed", TriggeredBy="danaco-gniazdo.socket", Result="timeout")
         self.assertEqual(
             uslugi._uwaga("awaria", z_gniazda, False),
-            "Usługa przekroczyła limit czasu przy ostatnim uruchomieniu. Nie musi działać stale — uruchamia ją danaco-gniazdo.socket.",
+            "Przyczyna przy ostatnim uruchomieniu: uruchomienie albo zatrzymanie trwało dłużej, niż pozwala limit czasu. Usługa nie "
+            "musi działać stale — uruchamia ją na żądanie danaco-gniazdo.socket. Sprawdź jej dziennik, żeby błąd nie powtórzył się "
+            "przy następnym uruchomieniu.",
         )
 
     def test_restart_dozwolony_wedlug_ustawien(self) -> None:
@@ -103,6 +111,28 @@ class TestUslug(PrzypadekZKatalogiem):
     def test_kod_bledu_polecenia(self) -> None:
         wynik = uslugi.zbierz(self.kontekst(wykonawca=lambda argv, czas_s: (1, "")))
         self.assertIs(wynik["dostepne"], False)
+
+
+    def test_ostatnie_zakonczenie_i_wyzwalacze(self) -> None:
+        def wykonawca(argv: list[str], czas_s: float) -> tuple[int, str]:
+            if argv[:3] == ["systemctl", "list-units", "--type=service"]:
+                return 0, json.dumps([{"unit": "danaco-job.service", "active": "failed"}, {"unit": "danaco-api.service", "active": "active"}])
+            return 0, blok(jednostka(
+                "danaco-job.service", "failed", "failed", Result="exit-code", Type="oneshot", TriggeredBy="danaco-job.timer",
+                ExecMainCode="1", ExecMainStatus="3", ExecMainStartTimestamp="@1790000000", ExecMainExitTimestamp="@1790000060", Restart="no",
+            )) + "\n" + blok(jednostka(
+                "danaco-api.service", "active", "running", ExecMainCode="0", ExecMainStatus="0", ExecMainStartTimestamp="@1790000000",
+                ExecMainExitTimestamp="", Restart="on-failure",
+            ))
+        po_nazwie = {u["jednostka"]: u for u in uslugi.zbierz(self.kontekst(wykonawca=wykonawca))}
+        job = po_nazwie["danaco-job.service"]
+        self.assertEqual(
+            (job["wynik"], job["kod_wyjscia"], job["sygnal"], job["wyzwalacze"], job["typ"], job["restart_polityka"]),
+            ("exit-code", 3, None, ["danaco-job.timer"], "oneshot", "no"),
+        )
+        self.assertEqual((job["uruchomiono"], job["zakonczono"]), ("2026-09-21T14:13:20Z", "2026-09-21T14:14:20Z"))
+        api = po_nazwie["danaco-api.service"]
+        self.assertEqual((api["kod_wyjscia"], api["zakonczono"], api["wyzwalacze"], api["restart_polityka"]), (None, None, [], "on-failure"))
 
 
 if __name__ == "__main__":

@@ -36,15 +36,15 @@ LIMIT_POLECENIA_ZDALNEGO_S = 150.0
 LIMIT_PRZYGOTOWANIA_ZDALNEGO_S = 30.0
 SCIEZKA_ZRZUTU_PAMIECI = "/proc/sys/vm/drop_caches"
 ETYKIETY_STANU = {
-    "dziala": "działa", "awaria": "awaria", "uruchamia": "uruchamia się",
+    "dziala": "działa", "awaria": "zatrzymana z błędem", "uruchamia": "uruchamia się",
     "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
 }
 WZOR_JEDNOSTKI = re.compile(r"^[A-Za-z0-9@._-]+\.service$")
 WZOR_STREFY = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 ETYKIETY_RYZYKA = {"niskie": "Niskie ryzyko", "srednie": "Średnie ryzyko", "wysokie": "Wysokie ryzyko"}
 POWODY_RYZYKA_PROCESU = {
-    "sierota": "to proces osierocony: program, który go uruchomił, już nie działa i nic na niego nie czeka.",
-    "zapomniany": "proces od dawna prawie nie używa procesora i wygląda na zapomniany.",
+    "sierota": "proces został po zakończonej sesji albo usuniętym katalogu i nikt na niego nie czeka.",
+    "zapomniany": "proces od wielu godzin prawie nic nie robi i wygląda na pozostałość po próbach.",
     "zatrzymany": "proces jest wstrzymany i teraz nic nie robi.",
     "wiszacy": "proces czeka na dysk lub urządzenie i może nie dać się zakończyć, dopóki to oczekiwanie trwa.",
 }
@@ -179,7 +179,7 @@ class Akcje:
         cel = json.loads(token.cel)
         try:
             if token.potwierdzenie is not None and potwierdzenie != token.potwierdzenie:
-                raise BladAkcji("potwierdzenie-niezgodne", "Wpisana nazwa serwera nie zgadza się — restart nie został wykonany.")
+                raise BladAkcji("potwierdzenie-niezgodne", "Wpisana nazwa serwera nie zgadza się — serwer nie został uruchomiony ponownie.")
             try:
                 self.uwierzytelnianie.sprawdz_haslo(haslo, zrodlo)
             except BladAkcji as blad:
@@ -315,14 +315,16 @@ class Akcje:
         )
         jednostka = procesy.jednostka_cgroup(proces.cgroup)
         if jednostka:
-            odwracalnosc = f"Zakończonego procesu nie da się wznowić. Systemd uruchomi usługę {jednostka} ponownie tylko wtedy, gdy ma to ustawione."
+            odwracalnosc = (
+                f"Zakończonego procesu nie da się wznowić. System uruchomi usługę {jednostka} ponownie sam tylko wtedy, gdy ma to ustawione."
+            )
         elif "sierota" in proces.powody:
-            odwracalnosc = "Zakończonego procesu nie da się wznowić, ale to proces osierocony — nic już na niego nie czeka."
+            odwracalnosc = "Zakończonego procesu nie da się wznowić, ale ten proces został po zakończonej sesji albo usuniętym katalogu — nikt na niego nie czeka."
         else:
             odwracalnosc = "Zakończonego procesu nie da się wznowić. Jeśli ten program jest potrzebny, trzeba go uruchomić od nowa."
         szczegoly = [
             ("Polecenie", proces.polecenie), ("Użytkownik", proces.uzytkownik), ("Działa od", czas_trwania(k.teraz_unix() - proces.start_s)),
-            ("Pamięć", pamiec), ("Grupa", proces.nazwa_grupy),
+            ("Pamięć", pamiec), ("Należy do", proces.nazwa_grupy),
         ]
         if proces.powody:
             szczegoly.insert(0, ("Dlaczego jest na liście", next(iter(proces.powody.values()))))
@@ -350,7 +352,10 @@ class Akcje:
 
     def _wlasciwosci_uslugi(self, k: Kontekst, jednostka: str) -> dict[str, str]:
         if not uslugi.restart_dozwolony(self.ustawienia, jednostka):
-            raise BladAkcji("cel-niedozwolony", f"Usługi {jednostka} nie wolno restartować z tej strony (nie ma jej na liście dozwolonych albo jest chroniona).")
+            raise BladAkcji(
+                "cel-niedozwolony",
+                f"Usługi {jednostka} nie można uruchomić ponownie z tej strony: jest chroniona albo nie ma jej na liście usług dozwolonych.",
+            )
         wlasciwosci = uslugi.odczytaj_jednostki(k, [jednostka], (*uslugi.WLASCIWOSCI, "InvocationID"))
         if not wlasciwosci or wlasciwosci[0].get("LoadState") != "loaded":
             raise BladAkcji("cel-niedozwolony", f"Usługa {jednostka} nie istnieje na tym serwerze.")
@@ -371,8 +376,10 @@ class Akcje:
         if jednostka == JEDNOSTKA_DIAGNOSTYKI:
             ostrzezenia.append("To usługa diagnostyki: ta strona na kilka sekund przestanie odpowiadać i odświeży się sama.")
         if stan != "dziala":
-            ostrzezenia.append(f"Usługa nie działa teraz poprawnie (stan: {ETYKIETY_STANU.get(stan, stan)}) — restart może ją podnieść.")
-        ryzyko, powod = ("niskie", "restart usługi, która i tak nie działa albo jest tylko narzędziem pomocniczym.") if (
+            ostrzezenia.append(
+                f"Usługa nie działa teraz poprawnie (stan: {ETYKIETY_STANU.get(stan, stan)}) — ponowne uruchomienie może przywrócić jej działanie."
+            )
+        ryzyko, powod = ("niskie", "ponowne uruchomienie usługi, która i tak nie działa poprawnie, albo usługi tej strony.") if (
             stan != "dziala" or jednostka == JEDNOSTKA_DIAGNOSTYKI
         ) else ("srednie", "usługa na chwilę przestanie odpowiadać, a jej użytkownicy zobaczą krótką przerwę.")
         szczegoly = [("Stan", ETYKIETY_STANU.get(stan, stan)), ("Opis", w.get("Description") or "brak")]
@@ -380,8 +387,8 @@ class Akcje:
         if lokalny:
             szczegoly.insert(1, ("W tym stanie od", lokalny))
         return _opis_przygotowania(
-            f"Zrestartować usługę {jednostka} na serwerze {self.ustawienia.serwer}?", ostrzezenia, ryzyko, powod, "czesciowo",
-            "Sam restart nie usuwa żadnych danych zapisanych na dysku. Przepadnie tylko to, co usługa trzymała wyłącznie w pamięci.",
+            f"Uruchomić ponownie usługę {jednostka} na serwerze {self.ustawienia.serwer}?", ostrzezenia, ryzyko, powod, "czesciowo",
+            "Ponowne uruchomienie nie usuwa danych zapisanych na dysku. Przepadnie tylko to, co usługa trzymała wyłącznie w pamięci.",
             szczegoly,
         )
 
@@ -395,11 +402,11 @@ class Akcje:
                 "/usr/bin/systemctl", "restart", jednostka,
             ], 10.0)
             if kod != 0:
-                raise BladAkcji("blad-wykonania", "Nie udało się zaplanować restartu usługi diagnostyki.")
+                raise BladAkcji("blad-wykonania", "Nie udało się zaplanować ponownego uruchomienia usługi diagnostyki.")
             return {"komunikat": "Usługa diagnostyki uruchomi się ponownie za chwilę. Odśwież stronę za kilka sekund.", "szczegoly": {"jednostka": jednostka}}
         kod, _ = k.uruchom(["systemctl", "restart", "--no-block", jednostka], 15.0)
         if kod != 0:
-            raise BladAkcji("blad-wykonania", f"Nie udało się zlecić restartu usługi {jednostka}.")
+            raise BladAkcji("blad-wykonania", f"Nie udało się zlecić ponownego uruchomienia usługi {jednostka}.")
         koniec = time.monotonic() + LIMIT_RESTARTU_USLUGI_S
         stan, pod_stan = "nieznany", ""
         while time.monotonic() < koniec:
@@ -409,9 +416,9 @@ class Akcje:
             if biezace.get("InvocationID", "") == przed and przed:
                 continue
             if stan == "active":
-                return {"komunikat": f"Usługa {jednostka} została zrestartowana i działa.", "szczegoly": {"jednostka": jednostka, "stan": stan, "pod_stan": pod_stan}}
+                return {"komunikat": f"Usługa {jednostka} została uruchomiona ponownie i działa.", "szczegoly": {"jednostka": jednostka, "stan": stan, "pod_stan": pod_stan}}
             if stan == "failed":
-                raise BladAkcji("blad-wykonania", f"Usługa {jednostka} nie uruchomiła się po restarcie (awaria). Sprawdź jej dziennik albo poproś administratora.")
+                raise BladAkcji("blad-wykonania", f"Usługa {jednostka} nie uruchomiła się ponownie — start zakończył się błędem. Sprawdź jej dziennik.")
         etykieta = ETYKIETY_STANU.get(uslugi.STANY_PO_POLSKU.get(stan, ""), f"{stan}/{pod_stan}")
         raise BladAkcji("blad-wykonania", f"Usługa {jednostka} nie wróciła do działania w ciągu {LIMIT_RESTARTU_USLUGI_S} sekund (stan: {etykieta}).")
 
@@ -434,7 +441,7 @@ class Akcje:
             "niskie", "nie zatrzymuje żadnych programów ani usług i nie usuwa danych.",
             "tak", "Pamięć podręczna odbuduje się sama podczas normalnej pracy serwera.",
             [("Pamięć dostępna", bajty_tekst(liczniki.get("MemAvailable", 0))), ("Pamięć podręczna", bajty_tekst(podreczna)),
-             ("Swap zajęty", bajty_tekst(liczniki.get("SwapTotal", 0) - liczniki.get("SwapFree", 0)))],
+             ("Pamięć zapasowa na dysku (swap) zajęta", bajty_tekst(liczniki.get("SwapTotal", 0) - liczniki.get("SwapFree", 0)))],
         )
 
     def _zwolnij_pamiec(self) -> dict[str, Any]:
@@ -524,7 +531,7 @@ class Akcje:
     def _przygotuj_restart_serwera(self, _: dict[str, Any]) -> dict[str, Any]:
         k = self._kontekst()
         if self._restart_juz_zaplanowany(k):
-            raise BladAkcji("cel-niedozwolony", "Restart serwera jest już zaplanowany.")
+            raise BladAkcji("cel-niedozwolony", "Ponowne uruchomienie serwera jest już zaplanowane.")
         sekcja = kontenery.zbierz(k)
         kontenery_dzialajace = sum(1 for c in sekcja["lista"] if c["stan"] == "dziala") if sekcja.get("dostepne") else 0
         k.tabela_procesow = procesy.odczytaj_tabele(k, z_pamiecia=False)
@@ -534,7 +541,7 @@ class Akcje:
         )
         serwer = self.ustawienia.serwer
         return _opis_przygotowania(
-            f"Zrestartować cały serwer {serwer}?",
+            f"Uruchomić ponownie cały serwer {serwer}?",
             [
                 (
                     f"Serwer zostanie wyłączony i włączony ponownie {OPOZNIENIE_RESTARTU_S} sekund po potwierdzeniu. Zwykle trwa to kilka minut, "
@@ -547,20 +554,20 @@ class Akcje:
                 "Wszystko, co programy trzymały tylko w pamięci, przepadnie.",
             ],
             "wysokie", "przerywa pracę wszystkich usług, kontenerów, maszyn wirtualnych i sesji na tym serwerze.",
-            "nie", f"Po potwierdzeniu restartu nie da się go już zatrzymać z tej strony (odliczanie trwa {OPOZNIENIE_RESTARTU_S} sekund).",
+            "nie", f"Po potwierdzeniu nie da się już tego zatrzymać z tej strony (odliczanie trwa {OPOZNIENIE_RESTARTU_S} sekund).",
             [("Kontenery działające", str(kontenery_dzialajace)), ("Maszyny z sesją", str(maszyny_z_sesja)), ("Sesje Claude Code", str(sesje_claude))],
-            {"wpisz": serwer, "tekst": f"Aby potwierdzić restart, wpisz nazwę serwera: {serwer}"},
+            {"wpisz": serwer, "tekst": f"Aby potwierdzić ponowne uruchomienie, wpisz nazwę serwera: {serwer}"},
         )
 
     def _restart_serwera(self) -> dict[str, Any]:
         k = self._kontekst()
         if self._restart_juz_zaplanowany(k):
-            raise BladAkcji("cel-niedozwolony", "Restart serwera jest już zaplanowany.")
+            raise BladAkcji("cel-niedozwolony", "Ponowne uruchomienie serwera jest już zaplanowane.")
         kod, _ = k.uruchom([
             "systemd-run", f"--unit={JEDNOSTKA_RESTARTU}", f"--on-active={OPOZNIENIE_RESTARTU_S}", "--collect", "/usr/bin/systemctl", "reboot",
         ], 10.0)
         if kod != 0:
-            raise BladAkcji("blad-wykonania", "Nie udało się zaplanować restartu serwera.")
+            raise BladAkcji("blad-wykonania", "Nie udało się zaplanować ponownego uruchomienia serwera.")
         return {
             "komunikat": f"Serwer {self.ustawienia.serwer} uruchomi się ponownie za {OPOZNIENIE_RESTARTU_S} sekund i przez kilka minut będzie niedostępny.",
             "szczegoly": {"za_s": OPOZNIENIE_RESTARTU_S},

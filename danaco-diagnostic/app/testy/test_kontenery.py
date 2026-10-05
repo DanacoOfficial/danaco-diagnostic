@@ -113,5 +113,24 @@ class TestKontenerow(PrzypadekZKatalogiem):
         self.assertIs(sekcja["dostepne"], False)
 
 
+    def test_porty_polityka_blad_i_polecenie(self) -> None:
+        wpis = {"Id": ID[1], "Names": ["/nexus-minio-1"], "Image": "minio:1", "State": "exited", "Labels": {}, "Ports": [
+            {"IP": "127.0.0.1", "PrivatePort": 9000, "PublicPort": 9000, "Type": "tcp"}, {"PrivatePort": 9001, "Type": "tcp"},
+            {"IP": "127.0.0.1", "PrivatePort": 9000, "PublicPort": 9000, "Type": "tcp"}, {"Type": "tcp"}]}
+        szczegoly = {
+            "RestartCount": 2, "Created": "2026-09-30T10:00:00.123Z", "Path": "/usr/bin/minio",
+            "Args": ["server", "/data", "--access-key=tajny-klucz"], "HostConfig": {"RestartPolicy": {"Name": "unless-stopped"}},
+            "State": {"Status": "exited", "FinishedAt": "2026-10-03T00:00:00Z", "ExitCode": 137, "OOMKilled": True, "Error": "oom token=abc"},
+        }
+        k = kontenery._kontener(wpis, szczegoly)
+        self.assertEqual(k["porty"], ["127.0.0.1:9000→9000/tcp", "9001/tcp"])
+        self.assertEqual((k["restart_polityka"], k["utworzono"], k["oom"]), ("unless-stopped", "2026-09-30T10:00:00Z", True))
+        self.assertTrue(k["polecenie"].startswith("/usr/bin/minio server /data"))
+        self.assertNotIn("tajny-klucz", k["polecenie"])
+        self.assertNotIn("abc", k["blad"])
+        pusty = kontenery._kontener({"Id": ID[2], "Names": ["/x"], "State": "running"}, {"State": {"Status": "running"}})
+        self.assertEqual((pusty["porty"], pusty["restart_polityka"], pusty["oom"], pusty["blad"], pusty["polecenie"]), ([], None, False, None, None))
+
+
 if __name__ == "__main__":
     unittest.main()

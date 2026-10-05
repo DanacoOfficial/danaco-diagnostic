@@ -205,7 +205,7 @@ class TestTabeli(PrzypadekZKatalogiem):
         _, druga = self.zbierz()
         pidy = {p["pid"] for p in druga["procesy"]["zapomniane"]}
         self.assertEqual(pidy, {900})
-        self.assertIn("pozostałość po próbie", druga["procesy"]["zapomniane"][0]["powod"])
+        self.assertIn("pozostałość po próbach", druga["procesy"]["zapomniane"][0]["powod"])
 
     def test_klasyfikacja_z_ostatniej_probki_dla_akcji(self) -> None:
         stary = self.stary_start(10 * 3600)
@@ -288,7 +288,7 @@ class TestOcenyZakonczenia(PrzypadekZKatalogiem):
         self.assertIn("kontenera", self.ocen(522).skutek)
         self.assertEqual(self.ocen(522).ryzyko, "wysokie")
         self.assertEqual(self.ocen(523).ryzyko, "srednie")
-        self.assertIn(f"Proces działa w kontenerze {ID_KONTENERA[:12]};", self.ocen(523).skutek)
+        self.assertIn(f"Proces działa w kontenerze {ID_KONTENERA[:12]} —", self.ocen(523).skutek)
 
     def test_zwykly_proces_sesji(self) -> None:
         self.proc.dodaj(530, "sleep", ppid=1, argv=["sleep", "99"])
@@ -309,6 +309,61 @@ class TestOcenyZakonczenia(PrzypadekZKatalogiem):
         nieaktywna = self.ocen(550, aktywna=False)
         self.assertIsNone(nieaktywna.blokada)
         self.assertEqual(nieaktywna.ryzyko, "srednie")
+
+
+class TestPolSzczegolowProcesu(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        self.proc = FalszywyProc(self.katalog)
+        self.zegar = FalszywyZegar(1000.0)
+
+    def zbierz(self):
+        k = self.kontekst(proc=self.proc)
+        k.nazwy_kontenerow = {ID_KONTENERA: "nexus-minio-1"}
+        with mock.patch("danaco_diagnostic.procesy.time.monotonic", self.zegar):
+            wynik = procesy.zbierz(k)
+        return k, wynik
+
+    def test_pelne_polecenie_katalog_rodzic_watki_i_potomne(self) -> None:
+        dlugie = ["node", "serwer.js"] + [f"--parametr-{i}=wartosc" for i in range(80)] + ["--password=tajne"]
+        self.proc.dodaj(700, "node", ppid=1, argv=dlugie, cwd="/danaco/projekt", watki=12, pss_kb=4096)
+        self.proc.dodaj(701, "esbuild", ppid=700, argv=["esbuild"], pss_kb=10)
+        self.proc.dodaj(702, "esbuild", ppid=700, argv=["esbuild"], pss_kb=10)
+        _, wynik = self.zbierz()
+        p = next(x for x in wynik["najwieksze"] if x["pid"] == 700)
+        self.assertLessEqual(len(p["polecenie"]), 200)
+        self.assertGreater(len(p["polecenie_pelne"]), 200)
+        self.assertLessEqual(len(p["polecenie_pelne"]), 1000)
+        self.assertNotIn("tajne", p["polecenie_pelne"])
+        self.assertEqual((p["katalog_roboczy"], p["ppid"], p["rodzic_nazwa"], p["watki"], p["potomne"]), ("/danaco/projekt", 1, "init", 12, 2))
+        self.assertIn("cpu_10min_proc", p)
+
+    def test_rola_i_rodzaj_blokady(self) -> None:
+        self.proc.dodaj(720, "api", ppid=1, argv=["api"], cgroup=USLUGA, pss_kb=300)
+        self.proc.dodaj(721, "worker", ppid=720, argv=["worker"], cgroup=USLUGA, pss_kb=200)
+        self.proc.dodaj(722, "minio", ppid=1, argv=["minio"], cgroup=KONTENER, ns_pid=1, pss_kb=100)
+        self.proc.dodaj(723, "sh", ppid=722, argv=["sh"], cgroup=KONTENER, ns_pid=7, pss_kb=90)
+        self.proc.dodaj(724, "sleep", ppid=1, argv=["sleep", "9"], cwd="/tmp/x (deleted)", pss_kb=80)
+        self.proc.dodaj(725, "vim", ppid=1, argv=["vim"], pss_kb=70)
+        self.proc.dodaj(726, "sshd", ppid=1, argv=["sshd"], cgroup="/system.slice/ssh.service", pss_kb=60)
+        _, wynik = self.zbierz()
+        po_pid = {p["pid"]: p for p in wynik["najwieksze"]}
+        self.assertEqual(
+            {pid: po_pid[pid]["rola"] for pid in (720, 721, 722, 723, 724, 725)},
+            {720: "glowny-uslugi", 721: "czesc-uslugi", 722: "glowny-kontenera", 723: "w-kontenerze", 724: "zbedny", 725: "zwykly"},
+        )
+        self.assertEqual(po_pid[726]["blokada_rodzaj"], "usluga-chroniona")
+        self.assertIsNone(po_pid[725]["blokada_rodzaj"])
+        self.assertEqual(po_pid[1]["blokada_rodzaj"], "pierwszy-proces")
+
+    def test_procesy_grupy_do_pieciu_najwiekszych(self) -> None:
+        for i in range(7):
+            self.proc.dodaj(740 + i, "praca", ppid=1, argv=["praca", str(i)], cgroup=USLUGA, pss_kb=100 * (i + 1))
+        _, wynik = self.zbierz()
+        grupa = next(g for g in wynik["grupy"] if g["nazwa"] == "danaco-x.service")
+        lista = grupa["procesy_lista"]
+        self.assertEqual([p["pid"] for p in lista], [746, 745, 744, 743, 742])
+        self.assertEqual(set(lista[0]), {"pid", "start", "nazwa", "pamiec_b", "swap_b", "cpu_proc"})
 
 
 if __name__ == "__main__":

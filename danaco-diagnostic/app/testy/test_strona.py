@@ -10,11 +10,14 @@ import unittest
 from pathlib import Path
 
 from danaco_diagnostic import strona
-from danaco_diagnostic.strona import MIEJSCE_NA_STAN, Strona, osadz_json, wygeneruj, zbuduj_polityke
+from danaco_diagnostic.strona import MIEJSCE_NA_STAN, Strona, osadz_json, wstaw_zasoby, wygeneruj, zbuduj_polityke
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .stan_probny import stan_zbiorczy
 
 SZABLON = Path(__file__).resolve().parents[1] / "szablon" / "index.html"
+ZASOBY = SZABLON.parent / "zasoby"
+LIMIT_ROZMIARU_B = 1_200_000
 STAN_PROBNY = {
     "wersja_kontraktu": 1,
     "wygenerowano": "2026-10-03T15:00:00Z",
@@ -56,14 +59,14 @@ class TestGenerowania(unittest.TestCase):
         self.assertEqual(json.loads(dopasowanie.group(2)), STAN_PROBNY)
 
     def test_poza_stanem_i_polityka_szablon_zostaje_bez_zmian(self) -> None:
-        szablon = SZABLON.read_text(encoding="utf-8")
+        szablon = wstaw_zasoby(SZABLON.read_text(encoding="utf-8"), ZASOBY)
         html = wygeneruj(STAN_PROBNY, SZABLON)
         bez_stanu = lambda t: re.sub(r"(<script id=\"stan-poczatkowy\" type=\"application/json\">).*?(</script>)", r"\1\2", t, flags=re.S)
         bez_polityki = lambda t: re.sub(r'(id="polityka-tresci" content=")[^"]*', r"\1", t)
         self.assertEqual(bez_polityki(bez_stanu(html)), bez_polityki(bez_stanu(szablon)))
 
     def test_polityka_ma_skroty_skryptu_i_stylu_oraz_adresy_uslugi(self) -> None:
-        szablon = SZABLON.read_text(encoding="utf-8")
+        szablon = wstaw_zasoby(SZABLON.read_text(encoding="utf-8"), ZASOBY)
         skrypt = re.search(r'<script id="program">(.*?)</script>', szablon, re.S).group(1)
         styl = re.search(r"<style>(.*?)</style>", szablon, re.S).group(1)
         polityka = re.search(r'id="polityka-tresci" content="([^"]*)"', wygeneruj(STAN_PROBNY, SZABLON)).group(1)
@@ -72,6 +75,7 @@ class TestGenerowania(unittest.TestCase):
         self.assertIn("connect-src 'self' http://127.0.0.1:8960 http://10.77.0.2:8960", polityka)
         self.assertNotIn("unsafe-inline", polityka)
         self.assertIn("default-src 'none'", polityka)
+        self.assertIn("img-src data:; font-src data:;", polityka)
 
     def test_niepoprawne_adresy_nie_trafiaja_do_polityki(self) -> None:
         polityka = zbuduj_polityke(["http://ok.example:8960", "http://zly'; script-src *", "javascript:alert(1)", 5, "http://[fd00::1]:8960"], "'sha256-a'", "'sha256-b'")
@@ -92,6 +96,39 @@ class TestGenerowania(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     wygeneruj(STAN_PROBNY, plik)
 
+    def test_zasoby_wstawione_jako_data_bez_odwolan_zasob(self) -> None:
+        html = wygeneruj(STAN_PROBNY, SZABLON)
+        self.assertNotIn("zasob:", html)
+        self.assertEqual(html.count('url("data:font/woff2;base64,'), 6)
+        self.assertIn('src="data:image/png;base64,', html)
+
+    def test_kazdy_zasob_szablonu_istnieje_i_ma_licencje(self) -> None:
+        uzyte = set(re.findall(r"zasob:([a-z0-9-]+\.(?:woff2|png))", SZABLON.read_text(encoding="utf-8")))
+        self.assertGreaterEqual(len(uzyte), 9)
+        for nazwa in uzyte:
+            with self.subTest(zasob=nazwa):
+                self.assertTrue((ZASOBY / nazwa).is_file())
+        for kroj in ("plus-jakarta-sans", "manrope", "dm-sans"):
+            with self.subTest(licencja=kroj):
+                self.assertIn("SIL Open Font License", (ZASOBY / f"licencja-{kroj}.txt").read_text(encoding="utf-8"))
+        wykaz = (ZASOBY / "README.md").read_text(encoding="utf-8")
+        for plik in ZASOBY.iterdir():
+            with self.subTest(wykaz=plik.name):
+                self.assertIn(plik.name, wykaz)
+
+    def test_brak_zasobu_zglasza_blad(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            plik = Path(tmp) / "index.html"
+            plik.write_text(SZABLON.read_text(encoding="utf-8"), encoding="utf-8")
+            shutil.copytree(ZASOBY, Path(tmp) / "zasoby")
+            (Path(tmp) / "zasoby" / "manrope-variable-latin.woff2").unlink()
+            with self.assertRaisesRegex(ValueError, "brak zasobu manrope-variable-latin.woff2"):
+                wygeneruj(STAN_PROBNY, plik)
+
+    def test_rozmiar_strony_z_pelnym_stanem_probnym(self) -> None:
+        html = wygeneruj(stan_zbiorczy(["http://127.0.0.1:9180"]), SZABLON)
+        self.assertLess(len(html.encode("utf-8")), LIMIT_ROZMIARU_B)
+
     def test_w_szablonie_jest_jedno_miejsce_na_stan_z_pustym_poczatkiem(self) -> None:
         szablon = SZABLON.read_text(encoding="utf-8")
         znalezione = MIEJSCE_NA_STAN.findall(szablon)
@@ -104,6 +141,7 @@ class TestZapisuStrony(PrzypadekZKatalogiem):
         ustawienia = ustawienia_probne(self.katalog)
         (ustawienia.katalog_aplikacji / "szablon").mkdir(parents=True)
         shutil.copy(SZABLON, ustawienia.katalog_aplikacji / strona.NAZWA_SZABLONU)
+        shutil.copytree(ZASOBY, ustawienia.katalog_aplikacji / "szablon" / "zasoby")
         ustawienia.wyjscie.mkdir(parents=True, exist_ok=True)
         return Strona(ustawienia)
 

@@ -9,7 +9,7 @@ import os
 import pwd
 import re
 import time
-from collections import deque
+from collections import Counter, deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -33,6 +33,9 @@ LIMIT_NAJWIEKSZYCH = 30
 LIMIT_NAJWIECEJ_CPU = 10
 LIMIT_GRUP = 40
 MAKS_WIEK_CACHE_SRODOWISKA = 4096
+MAKS_POLECENIE_PELNE = 1000
+MAKS_KATALOG_ROBOCZY = 300
+LIMIT_PROCESOW_GRUPY = 5
 
 
 @dataclass(slots=True)
@@ -70,6 +73,7 @@ class Ocena:
     blokada: str | None
     skutek: str | None
     ryzyko: str
+    rodzaj_blokady: str | None = None
 
     @property
     def dozwolone(self) -> bool:
@@ -327,11 +331,11 @@ def _znajdz_sieroty(k: Kontekst, tabela: list[Proces], po_pid: dict[int, Proces]
             sesja = po_pid.get(numer)
             if sesja is not None and sesja.claude and int(sesja.start) <= int(p.start):
                 continue
-            sieroty[p.pid] = f"Uruchomiony przez sesję Claude Code (PID {numer}), która już nie działa."
+            sieroty[p.pid] = f"Sesja Claude Code, która uruchomiła ten proces (PID {numer}), już się zakończyła."
         elif zmienne.get("CLAUDECODE") == "1":
             if p.claude or _przodek_claude(p, po_pid):
                 continue
-            sieroty[p.pid] = "Uruchomiony przez Claude Code, którego nie ma już wśród procesów nadrzędnych."
+            sieroty[p.pid] = "Proces uruchomiła sesja Claude Code, która już się zakończyła."
     return sieroty
 
 
@@ -364,9 +368,10 @@ def _znajdz_zapomniane(k: Kontekst, tabela: list[Proces], po_pid: dict[int, Proc
             continue
         tekst = f"{p.comm} {' '.join(p.argv)}"
         if any(w.search(tekst) for w in wzorce):
+            procesor = f"{p.cpu_10min:.1f}".replace(".", ",")
             zapomniane[p.pid] = (
-                f"Działa od {czas_trwania(wiek)} i prawie nie używa procesora ({p.cpu_10min:.1f}% w ostatnich 10 minutach) "
-                "— wygląda na pozostałość po próbie."
+                f"Działa od {czas_trwania(wiek)} i prawie nie używa procesora ({procesor}% przez ostatnie 10 minut) "
+                "— wygląda na pozostałość po próbach."
             )
     return zapomniane
 
@@ -413,66 +418,82 @@ def _jednostka_chroniona(jednostka: str | None, wzorce: tuple[str, ...]) -> bool
 def ocen_zakonczenie(k: Kontekst, p: Proces, po_pid: dict[int, Proces]) -> Ocena:
     """Czy proces wolno zakończyć z poziomu strony, co z tego wyniknie i jakie jest ryzyko (niskie/średnie/wysokie)."""
     if p.jadro or p.pid == 2:
-        return Ocena("To wątek jądra systemu, a nie zwykły program — nie da się go zakończyć.", None, "wysokie")
+        return Ocena("To wątek jądra systemu, a nie zwykły program — nie da się go zakończyć.", None, "wysokie", "watek-jadra")
     if p.pid == 1:
-        return Ocena("To pierwszy proces systemu (systemd). Jego zakończenie zatrzymałoby cały serwer.", None, "wysokie")
+        return Ocena("To pierwszy proces systemu (systemd). Jego zakończenie zatrzymałoby cały serwer.", None, "wysokie", "pierwszy-proces")
     jednostka = jednostka_cgroup(p.cgroup)
     # Ocena bywa liczona poza procesem usługi (polecenie `stan`, akcja zlecona przez SSH),
     # dlatego usługę rozpoznaje także jej jednostka.
     if jednostka == JEDNOSTKA_DIAGNOSTYKI or czy_wlasna_usluga(p, po_pid, os.getpid()):
         return Ocena(
-            "To usługa diagnostyki albo jej proces pomocniczy. Jej zakończenie wyłączyłoby tę stronę.", None, "wysokie",
+            "To usługa diagnostyki albo jej proces pomocniczy. Jej zakończenie wyłączyłoby tę stronę.", None, "wysokie", "diagnostyka",
         )
     if _jednostka_chroniona(jednostka, k.ustawienia.uslugi_chronione):
         return Ocena(
             f"Proces należy do chronionej usługi {jednostka} (dostęp do serwera, system albo kontenery). "
             "Jej zakończenie mogłoby odciąć dostęp do serwera.",
-            None, "wysokie",
+            None, "wysokie", "usluga-chroniona",
         )
     if p.stan == "Z":
         return Ocena(
-            "To proces zombie: już zakończył pracę i nie da się go zabić. Rozwiązaniem jest zakończenie jego rodzica.",
-            None, "niskie",
+            "Ten proces już zakończył pracę (zombie), więc nie ma czego zamykać. Wpis zniknie z listy po zakończeniu "
+            "programu nadrzędnego, który go uruchomił.",
+            None, "niskie", "zombie",
         )
     if "wiszacy" in p.powody:
         return Ocena(
             "Proces czeka na dysk lub urządzenie (stan D) i dopóki czeka, system nie pozwala go zakończyć. "
-            "Zwykle trzeba usunąć przyczynę po stronie dysku albo sieci.",
-            None, "srednie",
+            "Trzeba usunąć przyczynę: sprawdzić dysk albo udział sieciowy.",
+            None, "srednie", "stan-d",
         )
     if p.claude and k.czy_sesja_aktywna(p):
         return Ocena(
             "To sesja Claude Code, w której ostatnio trwała praca. Jej zakończenie przerwałoby tę pracę — "
             "zakończ ją w aplikacji Claude.",
-            None, "wysokie",
+            None, "wysokie", "sesja-aktywna",
         )
     return Ocena(None, *_skutek_i_ryzyko(p, po_pid, jednostka))
 
 
-def _skutek_i_ryzyko(p: Proces, po_pid: dict[int, Proces], jednostka: str | None) -> tuple[str | None, str]:
+def rola_procesu(p: Proces, po_pid: dict[int, Proces]) -> str:
+    """Rola procesu w swojej grupie: główny proces usługi, kontenera lub maszyny, ich część, sesja Claude, proces zbędny."""
     if p.rodzaj_grupy in ("kontener", "maszyna") and p.ns_pid == 1:
-        nazwa = p.nazwa_grupy.split(" ", 1)[-1]
-        if p.rodzaj_grupy == "maszyna":
-            return f"To główny proces maszyny wirtualnej {nazwa} — zakończenie zatrzyma maszynę wraz z jej sesją.", "wysokie"
-        return f"To główny proces kontenera {nazwa} — zakończenie zatrzyma cały kontener.", "wysokie"
-    if jednostka is not None:
+        return "glowny-maszyny" if p.rodzaj_grupy == "maszyna" else "glowny-kontenera"
+    if jednostka_cgroup(p.cgroup) is not None:
         rodzic = po_pid.get(p.ppid)
-        glowny = rodzic is not None and rodzic.pid == 1
-        if glowny:
+        return "glowny-uslugi" if rodzic is not None and rodzic.pid == 1 else "czesc-uslugi"
+    if p.rodzaj_grupy in ("kontener", "maszyna"):
+        return "w-maszynie" if p.rodzaj_grupy == "maszyna" else "w-kontenerze"
+    if p.claude:
+        return "sesja-claude"
+    if "sierota" in p.powody or "zapomniany" in p.powody or "zatrzymany" in p.powody:
+        return "zbedny"
+    return "zwykly"
+
+
+def _skutek_i_ryzyko(p: Proces, po_pid: dict[int, Proces], jednostka: str | None) -> tuple[str | None, str]:
+    rola = rola_procesu(p, po_pid)
+    if rola in ("glowny-kontenera", "glowny-maszyny"):
+        nazwa = p.nazwa_grupy.split(" ", 1)[-1]
+        if rola == "glowny-maszyny":
+            return f"To główny proces maszyny wirtualnej {nazwa} — jego zakończenie zatrzyma maszynę wraz z jej sesją.", "wysokie"
+        return f"To główny proces kontenera {nazwa} — jego zakończenie zatrzyma cały kontener.", "wysokie"
+    if jednostka is not None:
+        if rola == "glowny-uslugi":
             return (
                 (
-                    f"To główny proces usługi {jednostka} — usługa przestanie działać, a systemd uruchomi ją ponownie "
-                    "tylko wtedy, gdy ma to ustawione."
+                    f"To główny proces usługi {jednostka} — po jego zakończeniu usługa przestanie działać. System uruchomi ją "
+                    "ponownie sam tylko wtedy, gdy ma to ustawione."
                 ),
                 "wysokie",
             )
-        return f"Proces należy do usługi {jednostka}; usługa może działać dalej z mniejszą liczbą procesów albo przestać działać.", "srednie"
+        return f"Proces należy do usługi {jednostka} — usługa może działać dalej bez niego albo przestać działać poprawnie.", "srednie"
     if p.rodzaj_grupy in ("kontener", "maszyna"):
         nazwa = p.nazwa_grupy.split(" ", 1)[-1]
         gdzie = f"kontenerze {nazwa}" if p.rodzaj_grupy == "kontener" else f"maszynie wirtualnej {nazwa}"
-        return f"Proces działa w {gdzie}; aplikacja w środku może przestać działać poprawnie.", "srednie"
+        return f"Proces działa w {gdzie} — program w środku może przestać działać poprawnie.", "srednie"
     if p.claude:
-        return "To sesja Claude Code bez ostatniej aktywności — rozmowę da się później wznowić z zapisu.", "srednie"
+        return "To sesja Claude Code, w której od dawna nic się nie dzieje — rozmowę można później wznowić z zapisu.", "srednie"
     if "sierota" in p.powody or "zapomniany" in p.powody or "zatrzymany" in p.powody:
         return None, "niskie"
     return None, "srednie"
@@ -482,30 +503,55 @@ def zakoncz_dozwolone(ocena: Ocena, p: Proces) -> list[str]:
     return ["zakoncz-proces"] if ocena.dozwolone and p.stan != "Z" else []
 
 
+def _katalog_roboczy(cwd: str | None) -> str | None:
+    if cwd is None:
+        return None
+    return cwd if len(cwd) <= MAKS_KATALOG_ROBOCZY else cwd[: MAKS_KATALOG_ROBOCZY - 1] + "…"
+
+
 def do_slownika(k: Kontekst, p: Proces, po_pid: dict[int, Proces]) -> dict[str, Any]:
     ocena = ocen_zakonczenie(k, p, po_pid)
+    if not k.potomne and po_pid:
+        k.potomne = dict(Counter(x.ppid for x in po_pid.values()))
+    rodzic = po_pid.get(p.ppid)
     return {
         "pid": p.pid, "start": p.start, "uzytkownik": p.uzytkownik, "nazwa": p.nazwa, "polecenie": p.polecenie,
         "stan": p.stan, "od": iso(p.start_s), "wiek_s": int(max(k.teraz_unix() - p.start_s, 0)),
         "cpu_proc": zaokraglij(p.cpu_proc), "pamiec_b": p.pss_b, "swap_b": p.swap_b, "grupa": p.nazwa_grupy,
         "powod": next(iter(p.powody.values()), None), "skutek": ocena.skutek, "akcje": zakoncz_dozwolone(ocena, p),
         "krytyczny": not ocena.dozwolone and p.stan != "Z", "blokada": ocena.blokada, "ryzyko": ocena.ryzyko,
+        "blokada_rodzaj": ocena.rodzaj_blokady, "rola": "zwykly" if p.jadro else rola_procesu(p, po_pid),
+        "polecenie_pelne": oczysc_polecenie(p.argv, MAKS_POLECENIE_PELNE) if p.argv else p.polecenie,
+        "katalog_roboczy": _katalog_roboczy(p.cwd), "ppid": p.ppid, "rodzic_nazwa": rodzic.nazwa if rodzic is not None else None,
+        "watki": p.watki, "potomne": k.potomne.get(p.pid, 0), "cpu_10min_proc": zaokraglij(p.cpu_10min),
     }
+
+
+def _procesy_grupy(czlonkowie: list[Proces]) -> list[dict[str, Any]]:
+    """Do pięciu największych procesów grupy pamięci (bez zakończonych), do strony szczegółów grupy."""
+    zywi = sorted((p for p in czlonkowie if p.stan != "Z"), key=lambda p: p.pss_b + p.swap_b, reverse=True)
+    return [
+        {"pid": p.pid, "start": p.start, "nazwa": p.nazwa, "pamiec_b": p.pss_b, "swap_b": p.swap_b, "cpu_proc": zaokraglij(p.cpu_proc)}
+        for p in zywi[:LIMIT_PROCESOW_GRUPY]
+    ]
 
 
 def _uwaga_grupy(czlonkowie: list[Proces]) -> str | None:
     uwagi = []
-    for kategoria, opis in (("sierota", "osierocone"), ("zapomniany", "zapomniane"), ("zatrzymany", "zatrzymane")):
+    for kategoria, opis in (("sierota", "pozostawione po sesjach"), ("zapomniany", "bezczynne po próbach"), ("zatrzymany", "wstrzymane")):
         wybrane = [p for p in czlonkowie if kategoria in p.powody]
         if wybrane:
             uwagi.append(f"{opis}: {len(wybrane)} ({bajty_tekst(sum(p.pss_b for p in wybrane))})")
     zombie = sum(1 for p in czlonkowie if p.stan == "Z")
     if zombie:
-        uwagi.append(f"zombie: {zombie}")
+        uwagi.append(f"zakończone, nieodebrane (zombie): {zombie}")
     wynik = ("Procesy do przejrzenia — " + "; ".join(uwagi) + ".") if uwagi else ""
     swap = sum(p.swap_b for p in czlonkowie)
     if swap >= 1 << 30 and swap > sum(p.pss_b for p in czlonkowie):
-        wynik = (wynik + " " if wynik else "") + f"Większość pamięci tej grupy ({bajty_tekst(swap)}) leży w swapie."
+        wynik = (wynik + " " if wynik else "") + (
+            f"Większość danych tej grupy ({bajty_tekst(swap)}) system przeniósł z pamięci RAM na dysk (do swapu), "
+            "bo dawno ich nie używała."
+        )
     return wynik or None
 
 
@@ -523,7 +569,7 @@ def _grupy(k: Kontekst, tabela: list[Proces]) -> list[dict[str, Any]]:
             continue
         grupy.append({
             "nazwa": czlonkowie[0].nazwa_grupy, "rodzaj": rodzaj, "pamiec_b": pamiec, "swap_b": swap,
-            "procesy": len(czlonkowie), "uwaga": _uwaga_grupy(czlonkowie),
+            "procesy": len(czlonkowie), "uwaga": _uwaga_grupy(czlonkowie), "procesy_lista": _procesy_grupy(czlonkowie),
         })
     grupy.sort(key=lambda g: g["pamiec_b"] + g["swap_b"], reverse=True)
     return grupy[:LIMIT_GRUP]
@@ -533,7 +579,7 @@ def klasyfikuj_podstawowo(k: Kontekst, tabela: list[Proces], po_pid: dict[int, P
     """Zatrzymane (stan T) i sieroty: klasyfikacja niewymagająca historii próbek."""
     for p in tabela:
         if p.stan == "T":
-            p.powody["zatrzymany"] = "Proces został zatrzymany sygnałem (stan T) i nic nie robi."
+            p.powody["zatrzymany"] = "Proces został wstrzymany (stan T) i nic nie robi, dopóki ktoś go nie wznowi."
     for pid, powod in _znajdz_sieroty(k, tabela, po_pid).items():
         po_pid[pid].powody["sierota"] = powod
 
@@ -556,6 +602,7 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
     tabela = odczytaj_tabele(k)
     k.tabela_procesow = tabela
     po_pid = {p.pid: p for p in tabela}
+    k.potomne = dict(Counter(p.ppid for p in tabela))
     _migawka_procesora(tabela, stan)
     klasyfikuj_podstawowo(k, tabela, po_pid)
     zywe = {_klucz(p) for p in tabela}
@@ -566,7 +613,7 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
     stan_d = {_klucz(p) for p in tabela if p.stan == "D"}
     for p in tabela:
         if _klucz(p) in stan_d and _klucz(p) in stan.stan_d:
-            p.powody["wiszacy"] = "Proces od co najmniej 10 sekund czeka na dysk lub urządzenie (stan D); jądro nie pozwala go zakończyć."
+            p.powody["wiszacy"] = "Proces od co najmniej 10 sekund czeka na dysk lub urządzenie (stan D). Dopóki czeka, system nie pozwala go zakończyć."
     stan.stan_d = stan_d
 
     def lista(kategoria: str) -> list[dict[str, Any]]:

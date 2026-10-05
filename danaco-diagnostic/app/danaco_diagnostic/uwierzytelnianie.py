@@ -213,7 +213,7 @@ class Uwierzytelnianie:
         with self._blokada:
             wpis = self._tokeny.pop(token, None) if isinstance(token, str) else None
             if wpis is None or wpis.wygasa <= self._zegar() or wpis.zrodlo != zrodlo:
-                raise BladAkcji("token-niewazny", "Okno potwierdzenia wygasło albo zostało już użyte. Zacznij akcję od nowa.")
+                raise BladAkcji("token-niewazny", "Czas na potwierdzenie minął albo to potwierdzenie zostało już użyte. Rozpocznij naprawę od nowa.")
             return wpis
 
     # --- podpisy między serwerami --------------------------------------------------------------
@@ -243,11 +243,13 @@ class Uwierzytelnianie:
         except (ValueError, KeyError, TypeError) as blad:
             raise BladAkcji("zle-zadanie", "Treść polecenia jest niepoprawna.") from blad
         if not math.isfinite(czas) or abs(self._zegar_unix() - czas) > TOLERANCJA_CZASU_S:
-            raise BladAkcji("zrodlo-niedozwolone", "Polecenie jest zbyt stare albo zegary serwerów się rozjechały.")
+            raise BladAkcji(
+                "zrodlo-niedozwolone", f"Polecenie jest zbyt stare albo zegary serwerów różnią się o więcej niż {TOLERANCJA_CZASU_S} sekund.",
+            )
         if zlecil != self.ustawienia.serwer_akcji:
-            raise BladAkcji("zrodlo-niedozwolone", "Polecenia przyjmujemy tylko od serwera naprawczego.")
+            raise BladAkcji("zrodlo-niedozwolone", f"Ten serwer przyjmuje polecenia napraw tylko od serwera {self.ustawienia.serwer_akcji}.")
         if not self._zapamietaj_nonce(nonce):
-            raise BladAkcji("zrodlo-niedozwolone", "To polecenie już zostało wykonane.")
+            raise BladAkcji("zrodlo-niedozwolone", "To polecenie zostało już przyjęte wcześniej, więc nie zostanie wykonane drugi raz.")
         return dane
 
     def _zapamietaj_nonce(self, nonce: str) -> bool:

@@ -2,10 +2,15 @@
 
 ## Cel
 Scenariusze testu strony w przeglądarce (Playwright, Node.js): sprawdzają `index.html` z osadzonym stanem
-otwarty z dysku i w trybie na żywo, okna potwierdzenia wszystkich napraw, dymki z opisami, obsługę klawiatury,
-audyt dostępności axe-core, szerokości 400, 820 i 1366 px oraz tryb jasny i ciemny. Uruchamia je
-`test_strona_przegladarka.py`, pomijany, gdy brak Node.js, modułu Playwright albo przeglądarki Chromium
-(scenariusze kończą się wtedy kodem wyjścia 3).
+otwarty z dysku i w trybie na żywo na wszystkich trasach (`#/…`), przejścia między podstronami i „wstecz” (przewinięcie,
+filtr, liczba wierszy), stopniowe „Pokaż więcej”, brak poziomego przewijania, wystających tabel, przyciętych komórek,
+ściśniętej kolumny z nazwą i nakładania w nagłówku przy 400, 820, 1366 i 1920 px w obu motywach oraz przy szerokościach
+pośrednich 560–1460 px (stan próbny ma długie nazwy kontenerów jak na danaco-nexus), osadzone kroje, okna potwierdzenia
+wszystkich napraw, historię napraw, dymki z opisami,
+obsługę klawiatury i menu, dane zatrute (XSS), niepełne i znikające, odporność na uszkodzony stan oraz audyt
+dostępności axe-core. Uruchamia je `test_strona_przegladarka.py`, pomijany, gdy brak Node.js, modułu Playwright albo
+przeglądarki Chromium (scenariusze kończą się wtedy kodem wyjścia 3). Zmienna `DANACO_SCENARIUSZE` (nazwy funkcji
+scenariuszy rozdzielone przecinkami) ogranicza przebieg do wybranych scenariuszy.
 
 ## Kto korzysta
 Konto `admin` przy weryfikacji strony; test jest pomijany w środowisku bez przeglądarki.
@@ -14,8 +19,8 @@ Konto `admin` przy weryfikacji strony; test jest pomijany w środowisku bez prze
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
-| `scenariusze.cjs` | scenariusze Playwright: stany strony, okno akcji, dymki, klawiatura, szerokości, motywy | admin | tak |
-| `stub-api.cjs` | atrapa API usługi (`/api/zdrowie`, `/api/stan`, akcje) dla testu na żywo bez prawdziwej usługi | admin | tak |
+| `scenariusze.cjs` | scenariusze Playwright: trasy, przejścia, listy, układ, motywy, kroje, okna napraw, dymki, klawiatura, dane, dostępność | admin | tak |
+| `stub-api.cjs` | atrapa API usługi (`/api/zdrowie`, `/api/stan`, `/api/akcje/dziennik`, akcje) dla testu na żywo bez prawdziwej usługi | admin | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; test pisze wyłącznie do katalogów tymczasowych usuwanych po zakończeniu.

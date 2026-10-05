@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .kontekst import Kontekst, bezpiecznie
+from .oczyszczanie import oczysc_polecenie
 
 GNIAZDO_DOCKERA = "/var/run/docker.sock"
 LIMIT_CZASU_S = 5.0
@@ -16,6 +17,8 @@ STANY = {
 }
 ZDROWIE = {"healthy": "zdrowy", "unhealthy": "chory", "starting": "uruchamia"}
 PUSTY_CZAS = "0001-01-01T00:00:00Z"
+MAKS_POLECENIE = 300
+MAKS_BLAD = 300
 
 
 class _PolaczenieUnixowe(http.client.HTTPConnection):
@@ -49,6 +52,26 @@ def _czas_dockera(tekst: str | None) -> str | None:
     return tekst[:19] + "Z"
 
 
+def _porty(wpis: dict[str, Any]) -> list[str]:
+    """Porty z listy kontenerów: „adres:port→port/protokół” dla wystawionych na serwerze, „port/protokół” dla wewnętrznych."""
+    wynik: list[str] = []
+    for port in wpis.get("Ports") or []:
+        if not isinstance(port, dict) or not isinstance(port.get("PrivatePort"), int):
+            continue
+        wewnetrzny = f"{port['PrivatePort']}/{port.get('Type') or 'tcp'}"
+        publiczny = port.get("PublicPort")
+        opis = f"{port.get('IP') or '0.0.0.0'}:{publiczny}→{wewnetrzny}" if isinstance(publiczny, int) else wewnetrzny
+        if opis not in wynik:
+            wynik.append(opis)
+    return wynik
+
+
+def _polecenie(szczegoly: dict[str, Any]) -> str | None:
+    argv = [szczegoly["Path"]] if isinstance(szczegoly.get("Path"), str) and szczegoly["Path"] else []
+    argv += [str(a) for a in szczegoly.get("Args") or [] if a is not None]
+    return oczysc_polecenie(argv, MAKS_POLECENIE) or None
+
+
 def _kontener(wpis: dict[str, Any], szczegoly: dict[str, Any]) -> dict[str, Any]:
     stan = szczegoly.get("State", {})
     status = stan.get("Status", wpis.get("State", ""))
@@ -65,6 +88,12 @@ def _kontener(wpis: dict[str, Any], szczegoly: dict[str, Any]) -> dict[str, Any]
         "kod_wyjscia": None if dziala else stan.get("ExitCode"),
         "restarty": szczegoly.get("RestartCount"),
         "projekt": (wpis.get("Labels") or {}).get("com.docker.compose.project"),
+        "porty": _porty(wpis),
+        "restart_polityka": ((szczegoly.get("HostConfig") or {}).get("RestartPolicy") or {}).get("Name") or None,
+        "utworzono": _czas_dockera(szczegoly.get("Created")),
+        "oom": bool(stan.get("OOMKilled")),
+        "blad": oczysc_polecenie([stan["Error"]], MAKS_BLAD) if isinstance(stan.get("Error"), str) and stan["Error"] else None,
+        "polecenie": _polecenie(szczegoly),
     }
 
 
