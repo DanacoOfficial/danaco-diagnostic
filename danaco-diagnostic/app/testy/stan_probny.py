@@ -31,8 +31,17 @@ def _dlugie_polecenie() -> str:
     return f"/usr/bin/node /danaco/projekty/przyklad/serwer.js {opcje} --token=•••"
 
 
+def _glowny_dlugiego_kontenera(i: int, teraz: datetime) -> dict[str, Any]:
+    """Główny proces kontenera o długiej nazwie (jak na danaco-nexus): sprawdza, czy tabele mieszczą długie nazwy i plakietki ról."""
+    kontener = f"nexus-one2-przedsionek-account-sync-{i}"
+    return _proces(9000 + i, f"node sync-main-{i}.js", f"kontener {kontener}", teraz, pamiec_b=(60 - i) * MIB, swap_b=(40 - i % 40) * MIB, cpu=0.1 * i,
+                   rola="glowny-kontenera", ryzyko="wysokie", skutek=f"To główny proces kontenera {kontener} — jego zakończenie zatrzyma cały kontener.",
+                   polecenie=f"/usr/local/bin/node /app/dist/sync-main-{i}.js --config=/app/konfiguracja/przedsionek-{i}.json")
+
+
 def _zwykle_procesy(teraz: datetime, ile: int) -> list[dict[str, Any]]:
-    return [_proces(9000 + i, f"praca-{i:02d}", f"danaco-praca-{i % 5}.service", teraz, pamiec_b=(60 - i) * MIB, cpu=0.1 * i, rola="czesc-uslugi",
+    return [_glowny_dlugiego_kontenera(i, teraz) if i % 3 == 0 else
+            _proces(9000 + i, f"praca-{i:02d}", f"danaco-praca-{i % 5}.service", teraz, pamiec_b=(60 - i) * MIB, cpu=0.1 * i, rola="czesc-uslugi",
                     skutek=f"Proces należy do usługi danaco-praca-{i % 5}.service — usługa może działać dalej bez niego albo przestać działać poprawnie.")
             for i in range(ile)]
 
@@ -108,7 +117,8 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
                              {"nazwa": "session-5.scope (agent)", "rodzaj": "uzytkownik", "pamiec_b": 30 * MIB, "swap_b": 0, "procesy": 4, "uwaga": None, "procesy_lista": []},
                              {"nazwa": "Jądro systemu", "rodzaj": "jadro", "pamiec_b": 0, "swap_b": 0, "procesy": 380, "uwaga": None, "procesy_lista": []}],
                    "najwieksze": [glowny_kontenera, sesja_chroniona, krytyczny, zapomniany, *_zwykle_procesy(teraz, 41)],
-                   "najwieksze_swap": [_proces(5260, "clamd", "kontener nexus-clamav-1", teraz, pamiec_b=250 * MIB, swap_b=700 * MIB, skutek="Proces działa w kontenerze nexus-clamav-1 — program w środku może przestać działać poprawnie.")]},
+                   "najwieksze_swap": [_proces(5260, "clamd", "kontener nexus-clamav-1", teraz, pamiec_b=250 * MIB, swap_b=700 * MIB, skutek="Proces działa w kontenerze nexus-clamav-1 — program w środku może przestać działać poprawnie."),
+                                       *[p for p in _zwykle_procesy(teraz, 41) if p["swap_b"]]]},
         "dyski": [{"punkt": "/", "urzadzenie": "/dev/md3", "system_plikow": "ext4", "razem_b": 30 * GIB, "wolne_b": 18 * GIB, "uzycie_proc": 40.0, "inody_proc": 17.7},
                   {"punkt": "/danaco", "urzadzenie": "/dev/md5", "system_plikow": "ext4", "razem_b": 1800 * GIB, "wolne_b": 216 * GIB, "uzycie_proc": 88.0, "inody_proc": 14.4},
                   {"punkt": "/boot/efi", "urzadzenie": "/dev/md1", "system_plikow": "vfat", "razem_b": 511 * MIB, "wolne_b": 508 * MIB, "uzycie_proc": 0.6, "inody_proc": None}],
@@ -160,6 +170,10 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
         "alarmy": [
             {"id": "dysk:psi-io_full10:krytyczny", "poziom": "krytyczny", "obszar": "dysk", "tekst": "Programy stoją, bo dysk nie nadąża z odczytem i zapisem (37% czasu w ostatnich 10 sekundach). Serwer zwalnia.",
              "od": _iso(teraz - timedelta(minutes=1)), "cel": None, "rada": "Sprawdź, czy trwa duże kopiowanie albo kopia zapasowa. Jeśli nie, przejrzyj procesy czekające na dysk."},
+            {"id": "dysk:/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco:ostrzezenie", "poziom": "ostrzezenie", "obszar": "dysk",
+             "tekst": "Dysk /mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco jest zapełniony w 91% (zostało 9 GiB). Gdy miejsce się skończy, programy nie zapiszą danych — usuń zbędne pliki.",
+             "od": _iso(teraz - timedelta(minutes=30)), "cel": "/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco",
+             "rada": "Zwolnij miejsce: usuń zbędne pliki. Pliki skasowane poleceniem rm zajmują miejsce w koszu do najbliższego czyszczenia."},
             {"id": "usluga:danaco-zapis-kontrola.service:ostrzezenie", "poziom": "ostrzezenie", "obszar": "usluga",
              "tekst": "Usługa danaco-zapis-kontrola.service zatrzymała się z błędem. Przyczyna przy ostatnim uruchomieniu: program usługi zakończył pracę z błędem (kod wyjścia różny od 0).",
              "od": _iso(teraz - timedelta(hours=10)), "cel": "danaco-zapis-kontrola.service",

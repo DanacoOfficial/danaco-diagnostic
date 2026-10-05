@@ -193,8 +193,45 @@ async function scenariuszPokazWiecej(przegladarka) {
 
 /* ---------- Szerokości, motywy, brak przycinania ---------- */
 
+/* Wykonywane w stronie: poziome przewijanie, tabela szersza niż jej miejsce, przycisk działania poza tabelą, przycięta komórka,
+   kolumna z nazwą ściśnięta poniżej 150 px oraz nakładające się elementy nagłówka aplikacji. */
+function problemyUkladu() {
+  const wynik0 = [];
+  const widoczny = (el) => el.getClientRects().length > 0 && getComputedStyle(el).display !== "none";
+  if (document.documentElement.scrollWidth > window.innerWidth) wynik0.push("strona " + document.documentElement.scrollWidth + " > " + window.innerWidth);
+  for (const el of document.querySelectorAll("#widok *")) {
+    if (el.closest(".tabela-opakowanie, .tylko-czytnik") || !widoczny(el)) continue;
+    if (el.getBoundingClientRect().right > window.innerWidth + 1) { wynik0.push("poza ekranem (ucięte): " + el.tagName.toLowerCase() + "." + String(el.className) + " «" + el.textContent.trim().slice(0, 40) + "»"); break; }
+  }
+  for (const op of document.querySelectorAll(".tabela-opakowanie")) {
+    const idTabeli = op.querySelector("table").id;
+    if (op.scrollWidth > op.clientWidth + 1) wynik0.push("tabela " + idTabeli + " " + op.scrollWidth + " > " + op.clientWidth);
+    const prawa = op.getBoundingClientRect().right;
+    for (const el of op.querySelectorAll(".kol-akcja button, .kol-akcja .blokada")) {
+      if (widoczny(el) && el.getBoundingClientRect().right > prawa + 1) { wynik0.push("akcja poza tabelą " + idTabeli); break; }
+    }
+    for (const td of op.querySelectorAll("td")) {
+      if (widoczny(td) && td.scrollWidth > td.clientWidth + 1) { wynik0.push("przycięta komórka " + td.getAttribute("data-klucz")); break; }
+    }
+    const glowna = op.querySelector("thead th.komorka-glowna");
+    const naglowekWidoczny = glowna && widoczny(glowna) && glowna.closest("thead").getBoundingClientRect().height > 1;
+    if (naglowekWidoczny && glowna.getBoundingClientRect().width < 150) wynik0.push("ściśnięta kolumna główna " + idTabeli + " " + Math.round(glowna.getBoundingClientRect().width) + " px");
+  }
+  const gora = [...document.querySelectorAll("#gora .logo, #gora .gora-nazwa, #gora .nawigacja-link, #gora .stan-polaczenia .plakietka, #gora .stan-polaczenia-opis, #gora .przycisk-ikona")].filter(widoczny);
+  for (let i = 0; i < gora.length; i += 1) {
+    for (let j = i + 1; j < gora.length; j += 1) {
+      const a = gora[i].getBoundingClientRect();
+      const b = gora[j].getBoundingClientRect();
+      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) wynik0.push("nakładanie w nagłówku: " + gora[i].className + " i " + gora[j].className);
+    }
+    if (gora[i].getBoundingClientRect().right > window.innerWidth) wynik0.push("nagłówek poza ekranem: " + gora[i].className);
+  }
+  return wynik0;
+}
+
 async function scenariuszUkladu(przegladarka) {
-  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/procesy/7002-8002"];
+  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/procesy/7002-8002",
+    "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("dysk:/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco:ostrzezenie")];
   for (const szerokosc of [400, 820, 1366, 1920]) {
     for (const schemat of ["light", "dark"]) {
       const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc, schemat });
@@ -203,24 +240,9 @@ async function scenariuszUkladu(przegladarka) {
       const problemy = [];
       for (const trasa of trasy) {
         await przejdz(strona, trasa);
-        const p = await strona.evaluate(() => {
-          const wynik0 = [];
-          if (document.documentElement.scrollWidth > window.innerWidth) wynik0.push("strona " + document.documentElement.scrollWidth + " > " + window.innerWidth);
-          for (const op of document.querySelectorAll(".tabela-opakowanie")) {
-            if (op.scrollWidth > op.clientWidth + 1) wynik0.push("tabela " + op.querySelector("table").id + " " + op.scrollWidth + " > " + op.clientWidth);
-            const prawa = op.getBoundingClientRect().right;
-            for (const el of op.querySelectorAll(".kol-akcja button, .kol-akcja .blokada")) {
-              if (el.getClientRects().length && el.getBoundingClientRect().right > prawa + 1) wynik0.push("akcja poza tabelą " + op.querySelector("table").id);
-            }
-            for (const td of op.querySelectorAll("td")) {
-              if (td.getClientRects().length && td.scrollWidth > td.clientWidth + 1) { wynik0.push("przycięta komórka " + td.getAttribute("data-klucz")); break; }
-            }
-          }
-          return wynik0;
-        });
-        for (const x of p) problemy.push(trasa + ": " + x);
+        for (const x of await strona.evaluate(problemyUkladu)) problemy.push(trasa + ": " + x);
       }
-      wynik(`układ ${szerokosc} px, ${schemat === "dark" ? "ciemny" : "jasny"}: brak poziomego przewijania, przyciętych komórek i ukrytej kolumny działań`, problemy.length === 0, problemy.slice(0, 4).join(" | "));
+      wynik(`układ ${szerokosc} px, ${schemat === "dark" ? "ciemny" : "jasny"}: brak poziomego przewijania, przyciętych komórek, ściśniętych nazw i ukrytej kolumny działań`, problemy.length === 0, problemy.slice(0, 4).join(" | "));
       if (szerokosc === 400) {
         await przejdz(strona, "#/serwer/danaco-nexus/uslugi");
         const karta = await strona.evaluate(() => getComputedStyle(document.querySelector("#tabela-uslugi tbody tr")).display);
@@ -230,6 +252,24 @@ async function scenariuszUkladu(przegladarka) {
       await kontekst.close();
     }
   }
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc: 1460 });
+  await strona.goto(plik("zywa.html", "#/"));
+  await naZywo(strona);
+  const problemy = [];
+  for (const szerokosc of [560, 640, 720, 1040, 1120, 1200, 1240, 1460]) {
+    await strona.setViewportSize({ width: szerokosc, height: 900 });
+    for (const trasa of trasy) {
+      await przejdz(strona, trasa);
+      await strona.waitForTimeout(40);
+      for (const x of await strona.evaluate(problemyUkladu)) problemy.push(szerokosc + " " + trasa + ": " + x);
+    }
+  }
+  wynik("układ: szerokości pośrednie 560–1460 px (także po zmianie rozmiaru okna) bez wystających tabel, ściśniętych nazw i nakładania w nagłówku", problemy.length === 0, problemy.slice(0, 4).join(" | "));
+  await przejdz(strona, "#/serwer/danaco-nexus/pamiec/swap");
+  const swap = await strona.evaluate(() => ["swap", "pamiec"].map((k) => document.querySelector(`#tabela-swap tbody tr td[data-klucz$="|${k}"]`).textContent.trim()));
+  wynik("układ: w widoku swap kolumna „Pamięć” pokazuje pamięć RAM, a nie ponownie swap", swap[0] === "700 MiB" && swap[1] === "250 MiB", JSON.stringify(swap));
+  wynik("układ (szerokości pośrednie): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
 }
 
 /* ---------- Kroje osadzone jako data: ---------- */

@@ -3,8 +3,10 @@
 ## Cel
 Scenariusze testu strony w przeglądarce (Playwright, Node.js): sprawdzają `index.html` z osadzonym stanem
 otwarty z dysku i w trybie na żywo na wszystkich trasach (`#/…`), przejścia między podstronami i „wstecz” (przewinięcie,
-filtr, liczba wierszy), stopniowe „Pokaż więcej”, brak poziomego przewijania i przyciętych komórek przy 400, 820, 1366
-i 1920 px w obu motywach, osadzone kroje, okna potwierdzenia wszystkich napraw, historię napraw, dymki z opisami,
+filtr, liczba wierszy), stopniowe „Pokaż więcej”, brak poziomego przewijania, wystających tabel, przyciętych komórek,
+ściśniętej kolumny z nazwą i nakładania w nagłówku przy 400, 820, 1366 i 1920 px w obu motywach oraz przy szerokościach
+pośrednich 560–1460 px (stan próbny ma długie nazwy kontenerów jak na danaco-nexus), osadzone kroje, okna potwierdzenia
+wszystkich napraw, historię napraw, dymki z opisami,
 obsługę klawiatury i menu, dane zatrute (XSS), niepełne i znikające, odporność na uszkodzony stan oraz audyt
 dostępności axe-core. Uruchamia je `test_strona_przegladarka.py`, pomijany, gdy brak Node.js, modułu Playwright albo
 przeglądarki Chromium (scenariusze kończą się wtedy kodem wyjścia 3). Zmienna `DANACO_SCENARIUSZE` (nazwy funkcji

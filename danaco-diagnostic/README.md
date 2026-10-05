@@ -55,8 +55,10 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 
 - Długie listy pokazują na start 10 pozycji (usługi i kontenery 15) i dokładają po 20 (25) przyciskiem „Pokaż kolejne”;
   „Pokaż wszystkie (N)” i „Zwiń listę” są obok licznika „Widoczne 10 z 45 pozycji”.
-- Tabele nie przewijają się w poziomie: mniej ważne kolumny chowają się na węższym ekranie, kolumna „Działanie” zostaje zawsze,
-  a poniżej 560 px szerokości tabeli wiersze stają się kartami. Pełne treści (polecenie, przyczyna) są na stronie szczegółów.
+- Tabele nie przewijają się w poziomie: mniej ważne kolumny chowają się na węższym ekranie oraz wtedy, gdy treść (długie
+  nazwy, plakietki) nie mieści się albo ściska kolumnę z nazwą; kolumna „Działanie” zostaje zawsze. Poniżej 560 px szerokości
+  tabeli, a także gdy tabela mimo schowania kolumn nadal się nie mieści, wiersze stają się kartami. Pełne treści (polecenie,
+  przyczyna) są na stronie szczegółów.
 - Każdy przycisk, kolumna, kolor i wskaźnik ma opis w dymku — pełnym zdaniem: co to jest, co zrobi akcja, jakie ma skutki,
   czy da się ją cofnąć. Dymek pojawia się po najechaniu kursorem, po zaznaczeniu klawiaturą (Tab; strzałki, Home i End w
   tabelach, wykresach, wstędze i liczbach) i po dotknięciu na telefonie. Esc chowa dymek, znak zapytania otwiera pomoc.

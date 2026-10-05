@@ -276,9 +276,10 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
   position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px;
   padding-block: clamp(24px, 3.5vw, 48px) clamp(24px, 3vw, 40px);
 }
-.naglowek-strony-lewa { display: grid; gap: 14px; justify-items: start; align-content: start; min-width: 0; }
+.naglowek-strony-lewa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: start; align-content: start; min-width: 0; }
 .naglowek-strony-lewa > * { max-width: 100%; }
 .naglowek-strony h1 { outline: none; }
+.naglowek-strony h1, .naglowek-strony .k-lead, .alarm-tekst, .alarm-rada { overflow-wrap: anywhere; }
 .naglowek-strony .tytul-wiersz { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .akcje-pasma { display: flex; flex-wrap: wrap; gap: 12px 32px; margin-top: 4px; }
 .naglowek-strony.ze-znakiem::before {
@@ -319,7 +320,7 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
 }
 .statystyka { display: grid; gap: 8px; align-content: start; min-width: 0; color: inherit; text-decoration: none; }
 .statystyka > .plakietka { justify-self: start; }
-.statystyka .k-liczba small { font: 600 0.9375rem/1 var(--kroj-tresci); color: var(--tekst-2); letter-spacing: 0; margin-left: 6px; }
+.statystyka .k-liczba small { font: 600 0.9375rem/1 var(--kroj-tresci); color: var(--tekst-2); letter-spacing: 0; margin-left: 2px; }
 .statystyka .k-liczba.slowna { font-size: clamp(1.375rem, 1.2rem + 0.6vw, 1.75rem); line-height: 1.15; padding-top: 4px; }
 .statystyka-link { position: relative; padding-right: 28px; }
 .statystyka-link .szewron { position: absolute; right: 0; top: 4px; width: 20px; height: 20px; color: var(--blue-700); transition: transform var(--czas-zwykly) var(--ruch-sprezyna), color var(--czas-krotki); }
@@ -418,8 +419,7 @@ a.kafelek:hover .szewron, a.kafelek:focus-visible .szewron { color: var(--brand-
 .kafelek-szkielet { min-height: 18rem; background: var(--powierzchnia-chlodna); border: 1px solid var(--linia); }
 
 /* ---------- Tabela ---------- */
-.tabela-opakowanie { container: tabela / inline-size; border-top: 1px solid var(--linia-tusz); min-width: 0; }
-@supports not (container-type: inline-size) { .tabela-opakowanie { overflow-x: auto; } }
+.tabela-opakowanie { container: tabela / inline-size; border-top: 1px solid var(--linia-tusz); min-width: 0; overflow-x: auto; }
 .tabela { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 0.9375rem; line-height: 1.45; }
 .tabela th {
   padding: 12px 16px; text-align: left; vertical-align: bottom; border-bottom: 1px solid var(--linia);
@@ -432,43 +432,44 @@ a.kafelek:hover .szewron, a.kafelek:focus-visible .szewron { color: var(--brand-
 .tabela tr.blad > td:first-child { box-shadow: inset 3px 0 0 var(--krytyczne-wyp); }
 .tabela .kol-akcja { width: 1%; white-space: nowrap; text-align: right; }
 .tabela .wasko { width: 1%; white-space: nowrap; }
-.tabela .komorka-glowna { overflow-wrap: anywhere; width: 32%; }
+.tabela .komorka-glowna { overflow-wrap: anywhere; width: 32%; min-width: 11rem; }
+.tabela td.liczba .pod-wartoscia { white-space: normal; }
+.tabela td.kol-grupa { min-width: 12rem; }
 .nazwa-wiersza { display: inline; font-weight: 600; color: var(--tekst-silny); overflow-wrap: anywhere; }
 a.nazwa-wiersza { text-decoration: none; background-image: linear-gradient(var(--zloto-linia), var(--zloto-linia)); background-size: 0 1px; background-repeat: no-repeat; background-position: 0 100%; transition: background-size var(--czas-zwykly) var(--ruch-standard); }
 a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px; }
 .druga-linia { display: block; margin-top: 2px; font-size: 0.8125rem; color: var(--tekst-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 0; min-width: 100%; }
 .druga-linia.mono { font-size: 0.75rem; }
 .pod-wartoscia { display: block; font-size: 0.8125rem; color: var(--tekst-2); }
-.dwie-linie { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .blokada { display: inline-flex; gap: 6px; align-items: center; color: var(--tekst-2); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
 .blokada .ikona { width: 14px; height: 14px; }
 .komorka-miernik .miernik { margin-top: 6px; min-width: 5rem; }
 .wiersz-pusty td { color: var(--tekst-2); padding: 20px 16px; }
 .wiersz-pusty .pusty-tresc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+/* Progi kontenera wyznaczają domyślną gęstość tabeli; dopasujTabele() chowa kolejne priorytety, a na końcu
+   przełącza tabelę w karty, gdy jej treść i tak nie mieści się w szerokości (atrybut data-dopasowanie). */
 @container tabela (max-width: 999px) { .tabela .kol-p4 { display: none; } }
 @container tabela (max-width: 759px) { .tabela .kol-p3 { display: none; } }
-@container tabela (max-width: 559px) {
-  .tabela thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .tabela, .tabela tbody { display: block; }
-  .tabela tbody { display: grid; gap: 12px; padding-top: 12px; }
-  .tabela tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 16px; padding: 16px; border: 1px solid var(--linia); background: var(--powierzchnia); }
-  .tabela tr.problem { box-shadow: inset 3px 0 0 var(--uwaga-wyp); }
-  .tabela tr.blad { box-shadow: inset 3px 0 0 var(--krytyczne-wyp); }
-  .tabela tr > td:first-child { box-shadow: none !important; }
-  .tabela td { display: block; padding: 0; border: 0; background: none !important; width: auto; text-align: left; white-space: normal; }
-  .tabela td.liczba { text-align: left; }
-  .tabela td.kol-p3, .tabela td.kol-p4 { display: none; }
-  .tabela td.komorka-glowna, .tabela td.kol-akcja, .tabela td.szeroka { grid-column: 1 / -1; }
-  .tabela td:not(.komorka-glowna):not(.kol-akcja)::before {
-    content: attr(data-etykieta); display: block; margin-bottom: 2px;
-    font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--zloto);
-  }
-  .tabela td.kol-akcja, .tabela td.komorka-glowna, .tabela td.wasko { width: auto; text-align: left; white-space: normal; }
-  .tabela td.kol-akcja .przycisk { width: 100%; min-height: 44px; }
-  .tabela td.kol-akcja .blokada, .tabela .plakietka, .tabela .pigulka-roli { white-space: normal; }
-  .tabela tr.wiersz-pusty { display: block; }
-  .tabela tr.wiersz-pusty td::before { content: none; }
+[data-dopasowanie] > .tabela .kol-p4, [data-dopasowanie="bez-p3"] > .tabela .kol-p3 { display: none; }
+[data-dopasowanie="karty"] { overflow-x: visible; }
+[data-dopasowanie="karty"] > .tabela thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-dopasowanie="karty"] > .tabela, [data-dopasowanie="karty"] > .tabela tbody { display: block; }
+[data-dopasowanie="karty"] > .tabela tbody { display: grid; gap: 12px; padding-top: 12px; }
+[data-dopasowanie="karty"] > .tabela tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 16px; padding: 16px; border: 1px solid var(--linia); background: var(--powierzchnia); }
+[data-dopasowanie="karty"] > .tabela tr.problem { box-shadow: inset 3px 0 0 var(--uwaga-wyp); }
+[data-dopasowanie="karty"] > .tabela tr.blad { box-shadow: inset 3px 0 0 var(--krytyczne-wyp); }
+[data-dopasowanie="karty"] > .tabela tr > td:first-child { box-shadow: none !important; }
+[data-dopasowanie="karty"] > .tabela td { display: block; padding: 0; border: 0; background: none !important; width: auto; min-width: 0; text-align: left; white-space: normal; }
+[data-dopasowanie="karty"] > .tabela td.kol-p3, [data-dopasowanie="karty"] > .tabela td.kol-p4 { display: none; }
+[data-dopasowanie="karty"] > .tabela td.komorka-glowna, [data-dopasowanie="karty"] > .tabela td.kol-akcja, [data-dopasowanie="karty"] > .tabela td.szeroka { grid-column: 1 / -1; }
+[data-dopasowanie="karty"] > .tabela td:not(.komorka-glowna):not(.kol-akcja)::before {
+  content: attr(data-etykieta); display: block; margin-bottom: 2px;
+  font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--zloto);
 }
+[data-dopasowanie="karty"] > .tabela td.kol-akcja .przycisk { width: 100%; min-height: 44px; }
+[data-dopasowanie="karty"] > .tabela td.kol-akcja .blokada, [data-dopasowanie="karty"] > .tabela .plakietka, [data-dopasowanie="karty"] > .tabela .pigulka-roli { white-space: normal; }
+[data-dopasowanie="karty"] > .tabela tr.wiersz-pusty { display: block; }
+[data-dopasowanie="karty"] > .tabela tr.wiersz-pusty td::before { content: none; }
 
 /* ---------- Lista stopniowa ---------- */
 .wiecej { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-top: 16px; }
@@ -536,11 +537,12 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
   text-transform: uppercase; color: var(--tekst-silny); text-decoration: none; background: none; border: 0; padding: 0;
 }
 .link-strzalka .ikona { width: 16px; height: 16px; transition: transform var(--czas-zwykly) var(--ruch-sprezyna); }
+.link-strzalka .bez-wersalikow { text-transform: none; letter-spacing: 0.02em; font-size: 0.875rem; }
 .link-strzalka:hover { color: var(--zloto); }
 .link-strzalka:hover .ikona { transform: translateX(5px); }
 
 /* ---------- Alarmy ---------- */
-.alarmy { display: grid; gap: 12px; }
+.alarmy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .alarm {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 20px; align-items: start; padding: 16px 20px;
   border: 1px solid var(--linia); border-left: 3px solid var(--neutralne-wyp); background: var(--powierzchnia);
@@ -757,7 +759,8 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 .wejscie-obok { animation: wejscie-obok var(--czas-zwykly) var(--ruch-wyjscie); }
 
 /* ---------- Szerokości ---------- */
-@media (max-width: 1023px) {
+@media (max-width: 1439px) { .gora-nazwa { display: none; } }
+@media (max-width: 1279px) {
   .nawigacja-glowna { display: none; }
   #przycisk-menu { display: inline-flex; }
 }
@@ -990,6 +993,9 @@ function wiek(s) {
   const d = Math.floor(g / 24);
   const r = g % 24;
   return d + " " + mnoga(d, "dzień", "dni", "dni") + (r ? " " + r + " godz." : "");
+}
+function zKropka(t) {
+  return t.endsWith(".") ? t : t + ".";
 }
 function wiekOd(iso) {
   const t = ms(iso);
@@ -1395,11 +1401,11 @@ const OPISY = {
     obszary: "Rozwija listę obszarów tego serwera: alarmy, procesor, pamięć, dyski, usługi i pozostałe.",
   },
   karta: {
-    ostatniaGodzina: "Ostatnia godzina serwera: każdy słupek to jedna minuta, a jego wysokość to zajęcie procesora. Szary słupek oznacza spokojną minutę, pomarańczowy i czerwony — że programy musiały czekać na procesor, pamięć albo dysk. Strzałkami w lewo i w prawo przeglądasz kolejne minuty.",
+    ostatniaGodzina: "Ostatnia godzina serwera: każdy słupek to jedna minuta, a jego wysokość to zajęcie procesora. Szary słupek oznacza spokojną minutę, bursztynowy i czerwony — że programy musiały czekać na procesor, pamięć albo dysk. Strzałkami w lewo i w prawo przeglądasz kolejne minuty.",
     procesor: "Jaka część mocy procesora jest teraz zajęta. Kolor zależy od tego, czy programy czekają na procesor.",
     pamiec: "Jaka część pamięci RAM jest zajęta przez programy. Pamięć podręczna nie jest wliczana, bo system oddaje ją od razu, gdy jest potrzebna.",
     swap: "Jaka część pamięci zapasowej na dysku (swap) jest zajęta. System przenosi tam rzadko używane dane, gdy brakuje pamięci RAM.",
-    dysk: "Zajętość najbardziej zapełnionego dysku. Pomarańczowy od 85%, czerwony od 95%.",
+    dysk: "Zajętość najbardziej zapełnionego dysku. Bursztynowy od 85%, czerwony od 95%.",
   },
   sekcje: {
     alarmy: "Problemy wykryte na tym serwerze. Krytyczne wymagają reakcji od razu, ostrzeżenia — sprawdzenia w ciągu dnia, a informacje nie wymagają działania.",
@@ -1455,13 +1461,13 @@ const OPISY = {
       od: "Od kiedy proces działa.",
       pid: "Numer procesu w systemie (PID). Przydaje się do rozpoznania procesu w dzienniku.",
       akcja: "Przycisk kończy ten jeden proces. Każde zakończenie wymaga hasła i potwierdzenia, a procesy ważne dla systemu są chronione.",
-      swap: "Ile danych procesu system przeniósł do pamięci zapasowej na dysku (swap). Pod spodem ilość pamięci RAM, którą proces zajmuje.",
+      swap: "Ile danych procesu system przeniósł do pamięci zapasowej na dysku (swap). Pamięć RAM procesu pokazuje kolumna „Pamięć”.",
     },
     dyski: {
       punkt: "Miejsce w systemie plików, pod którym dysk jest widoczny.",
       urzadzenie: "Nazwa dysku lub partycji w systemie.",
       system: "Rodzaj systemu plików, czyli sposób, w jaki dysk przechowuje pliki.",
-      zajete: "Jaka część miejsca na dysku jest zajęta. Znaczniki na pasku pokazują progi alarmów: pomarańczowy od 85%, czerwony od 95%. Przy pełnym dysku programy nie mogą zapisywać danych.",
+      zajete: "Jaka część miejsca na dysku jest zajęta. Znaczniki na pasku pokazują progi alarmów: bursztynowy od 85%, czerwony od 95%. Przy pełnym dysku programy nie mogą zapisywać danych.",
       wolne: "Ile miejsca jeszcze zostało oraz jaka jest całkowita pojemność dysku.",
       pliki: "Jaka część limitu liczby plików na dysku jest wykorzystana (i-węzły). Gdy limit się wyczerpie, nie da się utworzyć nowego pliku, nawet przy wolnym miejscu.",
     },
@@ -1961,6 +1967,39 @@ function tabela(o) {
       "aria-rowcount": String((o.wszystkich === undefined ? o.wiersze.length : o.wszystkich) + 1),
     }, naglowek, cialo));
 }
+const SZEROKOSC_KART_PX = 560;
+const SZEROKOSC_GLOWNEJ_PX = 288;
+const UDZIAL_GLOWNEJ = 0.3;
+const POZIOMY_DOPASOWANIA = ["bez-p4", "bez-p3", "karty"];
+/* Kolejne priorytety kolumn znikają, gdy tabela wystaje poza swoje miejsce albo gdy kolumna z nazwą jest ściśnięta;
+   w karty tabela przechodzi tylko wtedy, gdy mimo schowania kolumn nadal się nie mieści. */
+function dopasujTabele(kontener) {
+  for (const op of kontener.querySelectorAll(".tabela-opakowanie")) {
+    op.removeAttribute("data-dopasowanie");
+    const szerokosc = op.clientWidth;
+    if (!szerokosc) continue;
+    if (szerokosc < SZEROKOSC_KART_PX) {
+      op.setAttribute("data-dopasowanie", "karty");
+      continue;
+    }
+    const glowna = op.querySelector("thead th.komorka-glowna");
+    for (const poziom of POZIOMY_DOPASOWANIA) {
+      const przepelniona = op.scrollWidth > szerokosc + 1;
+      const scisnieta = poziom !== "karty" && glowna !== null && glowna.getBoundingClientRect().width < Math.min(SZEROKOSC_GLOWNEJ_PX, szerokosc * UDZIAL_GLOWNEJ);
+      if (!przepelniona && !scisnieta) break;
+      op.setAttribute("data-dopasowanie", poziom);
+    }
+  }
+}
+let dopasowanieZaplanowane = false;
+function zaplanujDopasowanieTabel() {
+  if (dopasowanieZaplanowane) return;
+  dopasowanieZaplanowane = true;
+  requestAnimationFrame(() => {
+    dopasowanieZaplanowane = false;
+    dopasujTabele(id("widok"));
+  });
+}
 function linkWiersza(tekst, adres, opis) {
   return h("a", { klasa: "nazwa-wiersza", href: adres, tabindex: "-1", opis }, tekst);
 }
@@ -2111,7 +2150,7 @@ function naglowekStrony(w) {
 function statystyka(x) {
   const wartosc = x.wartosc === null || x.wartosc === undefined || x.wartosc === "" ? "—" : x.wartosc;
   const zawartosc = [
-    h("span", { klasa: ["k-liczba", x.slowna && "slowna"] }, wartosc, x.jednostka ? h("small", null, x.jednostka) : null),
+    h("span", { klasa: ["k-liczba", x.slowna && "slowna"] }, wartosc, x.jednostka ? h("small", null, " " + x.jednostka) : null),
     h("span", { klasa: "k-etykieta" }, x.etykieta),
     x.plakietka || null,
     x.kontekst ? h("span", { klasa: "k-maly" }, x.kontekst) : null,
@@ -2291,7 +2330,7 @@ function etykietaGrupy(grupa) {
 }
 function komorkaGrupy(grupa) {
   const e = etykietaGrupy(grupa);
-  return e ? { tresc: h("span", { klasa: "dwie-linie" }, e), opis: "Pełna nazwa grupy: " + grupa } : null;
+  return e ? { tresc: e, opis: "Pełna nazwa grupy: " + grupa } : null;
 }
 function stanSerwera(wpis) {
   if (!wpis || typeof wpis !== "object") return null;
@@ -2410,11 +2449,10 @@ function komorkaProcesu(p, nazwa, bezStanu) {
     ],
   };
 }
-function komorkaPamieciProcesu(p, swapNaPierwszymMiejscu) {
+function komorkaPamieciProcesu(p, bezSwapu) {
   const ram = bajty(p.pamiec_b) || "—";
-  const swap = Number(p.swap_b) > 0 ? bajty(p.swap_b) : null;
-  if (swapNaPierwszymMiejscu) return [swap || "0", h("span", { klasa: "pod-wartoscia" }, "RAM " + ram)];
-  return [ram, swap ? h("span", { klasa: "pod-wartoscia", opis: "Tyle danych tego procesu system przeniósł do pamięci zapasowej na dysku (swap)." }, "swap " + swap) : null];
+  if (bezSwapu || !(Number(p.swap_b) > 0)) return ram;
+  return [ram, h("span", { klasa: "pod-wartoscia", opis: "Tyle danych tego procesu system przeniósł do pamięci zapasowej na dysku (swap)." }, "swap " + bajty(p.swap_b))];
 }
 function pigulkaRoli(p) {
   const r = ROLE_PROCESOW[p.rola];
@@ -2427,7 +2465,7 @@ function wierszProcesu(p, ctx, prefiks, opcje) {
     komorki: {
       proces: komorkaProcesu(p, ctx.nazwa),
       pamiec: komorkaPamieciProcesu(p, o.swap),
-      swap: komorkaPamieciProcesu(p, true),
+      swap: Number(p.swap_b) > 0 ? bajty(p.swap_b) : "0",
       cpu: procent(p.cpu_proc),
       grupa: komorkaGrupy(p.grupa),
       rola: pigulkaRoli(p),
@@ -2532,7 +2570,7 @@ function trescProcesor(ctx) {
           id: "tabela-cpu", rejestr: "procesy", etykieta: "Procesy najbardziej obciążające procesor",
           kolumny: [
             { id: "proces", naglowek: "Proces", glowna: true }, { id: "cpu", naglowek: "CPU", liczba: true }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2 },
-            { id: "grupa", naglowek: "Należy do", priorytet: 3 }, { id: "od", naglowek: "Działa od", priorytet: 4 }, { id: "akcja", naglowek: "Działanie", akcja: true },
+            { id: "grupa", naglowek: "Należy do", priorytet: 3, klasa: "kol-grupa" }, { id: "od", naglowek: "Działa od", priorytet: 4 }, { id: "akcja", naglowek: "Działanie", akcja: true },
           ],
           wiersze: najwiecej.map((p) => wierszProcesu(p, ctx, "tabela-cpu")), pusty: "Brak danych o procesach.",
         })),
@@ -2632,7 +2670,7 @@ function trescPamiec(ctx, podwidok) {
           ? [{ id: "proces", naglowek: "Proces", glowna: true }, { id: "swap", naglowek: "Na dysku (swap)", liczba: true, opisRef: "kolumny.procesy.swap" }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2 }]
           : [{ id: "proces", naglowek: "Proces", glowna: true }, { id: "pamiec", naglowek: "Pamięć", liczba: true }])
           .concat([
-            { id: "cpu", naglowek: "CPU", liczba: true, priorytet: 3 }, { id: "grupa", naglowek: "Należy do", priorytet: 2 }, { id: "rola", naglowek: "Rola", priorytet: 2 },
+            { id: "cpu", naglowek: "CPU", liczba: true, priorytet: 3 }, { id: "grupa", naglowek: "Należy do", priorytet: 2, klasa: "kol-grupa" }, { id: "rola", naglowek: "Rola", priorytet: 2 },
             { id: "od", naglowek: "Działa od", priorytet: 4 }, { id: "uzytkownik", naglowek: "Użytkownik", priorytet: 4 }, { id: "akcja", naglowek: "Działanie", akcja: true },
           ]),
         wiersze: procesy.map((p) => wierszProcesu(p, ctx, idTab, { swap: swapowe })), pusty: "Brak danych o procesach.",
@@ -2703,7 +2741,7 @@ function trescDyski(ctx) {
     };
   });
   const kosz = lista.find((d) => d.punkt === "/danaco") && ctx.st.kosz && ctx.st.kosz.dostepne !== false && Number.isFinite(ctx.st.kosz.rozmiar_b)
-    ? linkStrzalka("Kosz zajmuje " + bajty(ctx.st.kosz.rozmiar_b) + " na dysku /danaco", adresObszaru(ctx.nazwa, "kosz"), "link-kosz") : null;
+    ? linkStrzalka(["Kosz zajmuje ", h("span", { klasa: "bez-wersalikow" }, bajty(ctx.st.kosz.rozmiar_b)), " na dysku ", h("span", { klasa: "bez-wersalikow" }, "/danaco")], adresObszaru(ctx.nazwa, "kosz"), "link-kosz") : null;
   return {
     statystyki: [
       { etykieta: "Najpełniejszy dysk", wartosc: pierwszy ? liczba(pierwszy.uzycie_proc, 0) : null, jednostka: pierwszy ? "%" : null, kontekst: pierwszy ? tekstLub(pierwszy.punkt, "") : null, plakietka: pierwszy && (stopien(pierwszy.uzycie_proc, pr.dysk_proc) || "ok") !== "ok" ? plakietkaOceny(stopien(pierwszy.uzycie_proc, pr.dysk_proc)) : null, opis: OPISY.kolumny.dyski.zajete },
@@ -2983,10 +3021,10 @@ function trescProcesy(ctx) {
         id: "tabela-procesy", rejestr: "procesy", etykieta: "Procesy wymagające uwagi", start: 10, krok: 20,
         kolumny: [
           { id: "proces", naglowek: "Proces", glowna: true }, { id: "rodzaj", naglowek: "Rodzaj", opisRef: "kolumny.procesy.rodzaj" }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2 },
-          { id: "grupa", naglowek: "Należy do", priorytet: 3 }, { id: "od", naglowek: "Od kiedy", priorytet: 3 }, { id: "uzytkownik", naglowek: "Użytkownik", priorytet: 4 },
+          { id: "grupa", naglowek: "Należy do", priorytet: 3, klasa: "kol-grupa" }, { id: "od", naglowek: "Od kiedy", priorytet: 3 }, { id: "uzytkownik", naglowek: "Użytkownik", priorytet: 4 },
           { id: "akcja", naglowek: "Działanie", akcja: true },
         ],
-        wiersze, pusty: wszystkie.length ? pustyPoFiltrze(klucz, listy, "Brak takich procesów.") : [ikona("ok"), " Wszystkie " + ilosc(liczbaLub(p.liczba, 0), "proces działa", "procesy działają", "procesów działa") + ", jak powinny."],
+        wiersze, pusty: wszystkie.length ? pustyPoFiltrze(klucz, listy, "Brak takich procesów.") : [ikona("ok"), " Wszystkie procesy działają, jak powinny (" + ilosc(liczbaLub(p.liczba, 0), "proces", "procesy", "procesów") + " na serwerze)."],
       })),
       h("p", { klasa: "akcje-pasma", klucz: "linki-procesow" },
         linkStrzalka("Największe procesy według pamięci", adresObszaru(ctx.nazwa, "pamiec", "procesy")),
@@ -3441,7 +3479,7 @@ function trescTrend(ctx) {
   return {
     statystyki: [
       { etykieta: "Procesor najwyżej", wartosc: liczba(maksimum(punkty, "cpu_proc"), 0), jednostka: "%", opis: OPISY.wykresy.procesor },
-      { etykieta: "Pamięć: zmiana", wartosc: zmiana === null ? null : (zmiana > 0 ? "+" : "") + liczba(zmiana, 1), jednostka: "pp", kontekst: "od pierwszego do ostatniego pomiaru", opis: OPISY.wykresy.pamiec },
+      { etykieta: "Pamięć: zmiana", wartosc: zmiana === null ? null : (zmiana > 0 ? "+" : "") + liczba(zmiana, 1), jednostka: "pkt proc.", kontekst: "od pierwszego do ostatniego pomiaru", opis: OPISY.wykresy.pamiec },
       { etykieta: "Swap najwyżej", wartosc: bajty(maksimum(punkty, "swap_uzyte_b")), slowna: true, opis: OPISY.wykresy.swap },
       { etykieta: "Obciążenie najwyżej", wartosc: liczba(maksimum(punkty, "obciazenie"), 2), opis: OPISY.wykresy.obciazenie },
       { etykieta: "Oczekiwanie najwyżej", wartosc: psi.length ? liczba(Math.max(...psi), 1) : null, jednostka: "%", opis: OPISY.wykresy.oczekiwanie },
@@ -4008,7 +4046,7 @@ function widokUsluga(t) {
   const m = STANY_USLUG[u.stan] || ["neutralna", String(u.stan)];
   const grupa = grupyPamieci(ctx.st).find((g) => g.nazwa === u.jednostka);
   const procesy = tablica(grupa && grupa.procesy_lista).filter((p) => p && typeof p === "object");
-  const stanZdanie = u.stan === "dziala" ? "Działa od " + (wiekOd(u.od) || "chwili") + "." : (u.stan === "awaria" ? "Nie działa: zatrzymała się z błędem." : OPISY.stany.usluga[u.stan] || "");
+  const stanZdanie = u.stan === "dziala" ? zKropka("Działa od " + (wiekOd(u.od) || "chwili")) : (u.stan === "awaria" ? "Nie działa: zatrzymała się z błędem." : OPISY.stany.usluga[u.stan] || "");
   const ryzyko = ryzykoUslugi(u);
   return szkieletSzczegolow(t, {
     ctx, kicker: "Usługa", h1: u.jednostka, lead: [tekstLub(u.opis, null), stanZdanie].filter(Boolean).join(". ").replace(/\.\./g, "."), uwaga: z ? z.uwaga : null,
@@ -4055,7 +4093,7 @@ function widokKontener(t) {
   const procesy = tablica(grupa && grupa.procesy_lista).filter((p) => p && typeof p === "object");
   const wszystkie = wszystkieProcesy(ctx.st);
   const glowny = Array.from(wszystkie.values()).find((p) => p.rola === "glowny-kontenera" && p.grupa === "kontener " + c.nazwa) || null;
-  const leadStanu = c.stan === "dziala" ? "Działa od " + (wiekOd(c.od) || "chwili") + "." : (zlyKodKontenera(c) ? "Zatrzymał się z błędem (kod wyjścia " + c.kod_wyjscia + ")." : OPISY.stany.kontener[c.stan] || "");
+  const leadStanu = c.stan === "dziala" ? zKropka("Działa od " + (wiekOd(c.od) || "chwili")) : (zlyKodKontenera(c) ? "Zatrzymał się z błędem (kod wyjścia " + c.kod_wyjscia + ")." : OPISY.stany.kontener[c.stan] || "");
   return szkieletSzczegolow(t, {
     ctx, kicker: "Kontener", h1: c.nazwa, lead: leadStanu, uwaga: z ? z.uwaga : null, plakietka: plakietkaStanuKontenera(c),
     skrot: kartaSkrotu([
@@ -4328,6 +4366,7 @@ function aktualizujTytul(w) {
   }
   document.title = (krytyczne ? "(" + krytyczne + ") " : "") + (w && w.tytul ? w.tytul + " · " : "") + TYTUL_APLIKACJI;
 }
+const RUCH_OGRANICZONY = window.matchMedia("(prefers-reduced-motion: reduce)");
 function zdejmijAnimacje(e) {
   if (e.target === e.currentTarget) e.currentTarget.classList.remove("wejscie-glebiej", "wejscie-wstecz", "wejscie-obok");
 }
@@ -4348,7 +4387,7 @@ function rysujWidok(o) {
     ukryjDymek();
     kontener.replaceChildren(...wezly);
     kontener.classList.remove("wejscie-glebiej", "wejscie-wstecz", "wejscie-obok");
-    if (opcje.kierunek && app.narysowanaTrasa !== null) {
+    if (opcje.kierunek && app.narysowanaTrasa !== null && !RUCH_OGRANICZONY.matches) {
       void kontener.offsetWidth;
       kontener.classList.add("wejscie-" + opcje.kierunek);
     }
@@ -4356,6 +4395,7 @@ function rysujWidok(o) {
     uzgodnijZawartosc(kontener, wezly);
   }
   app.narysowanaTrasa = klucz;
+  dopasujTabele(kontener);
   normalizujSiatki(kontener);
   normalizujPrzegladanie(kontener);
   aktualizujTytul(w);
@@ -5181,6 +5221,8 @@ function uruchom() {
     requestAnimationFrame(() => { czekaNaKlatke = false; gora.classList.toggle("przewiniety", window.scrollY > 8); });
   }, { passive: true });
   id("widok").addEventListener("animationend", zdejmijAnimacje);
+  window.addEventListener("resize", zaplanujDopasowanieTabel);
+  if (document.fonts) document.fonts.addEventListener("loadingdone", zaplanujDopasowanieTabel);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) cyklTeraz(); });
   setInterval(() => { if (app.stan) { rysujPolaczenie(); rysujBaner(); } }, 15000);
   cykl();
