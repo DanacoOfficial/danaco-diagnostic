@@ -266,7 +266,7 @@ async function scenariuszUkladu(przegladarka) {
   }
   wynik("układ: szerokości pośrednie 560–1460 px (także po zmianie rozmiaru okna) bez wystających tabel, ściśniętych nazw i nakładania w nagłówku", problemy.length === 0, problemy.slice(0, 4).join(" | "));
   await przejdz(strona, "#/serwer/danaco-nexus/pamiec/swap");
-  const swap = await strona.evaluate(() => ["swap", "pamiec"].map((k) => document.querySelector(`#tabela-swap tbody tr td[data-klucz$="|${k}"]`).textContent.trim()));
+  const swap = await strona.evaluate(() => ["swap", "pamiec"].map((k) => document.querySelector(`#tabela-swap tbody tr td[data-klucz$="|${k}"]`).textContent.trim().replace(/\s+/g, " ")));
   wynik("układ: w widoku swap kolumna „Pamięć” pokazuje pamięć RAM, a nie ponownie swap", swap[0] === "700 MiB" && swap[1] === "250 MiB", JSON.stringify(swap));
   wynik("układ (szerokości pośrednie): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();

@@ -932,12 +932,12 @@ function bajty(b) {
   let i = 0;
   while (v >= 1024 && i < JEDNOSTKI_BAJTOW.length - 1) { v /= 1024; i += 1; }
   const miejsca = i <= 1 ? 0 : (i === 2 ? (v >= 10 ? 0 : 1) : 1);
-  return liczba(v, miejsca) + " " + JEDNOSTKI_BAJTOW[i];
+  return liczba(v, miejsca) + "\u00a0" + JEDNOSTKI_BAJTOW[i];
 }
 function bajtyCzesci(b) {
   const t = bajty(b);
   if (t === null) return null;
-  const i = t.lastIndexOf(" ");
+  const i = t.lastIndexOf("\u00a0");
   return { wartosc: t.slice(0, i), jednostka: t.slice(i + 1) };
 }
 const fCzas = new Intl.DateTimeFormat("pl-PL", { timeZone: STREFA_CZASOWA, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
