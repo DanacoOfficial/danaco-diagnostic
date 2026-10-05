@@ -3136,6 +3136,9 @@ const ETYKIETY_ROLI = { publiczny: "Internet", vrack: "Sieć vRack OVH", wiregua
 const PORZADEK_ROLI = { publiczny: 0, vrack: 1, wireguard: 2, inne: 3, kontenery: 4 };
 const STAN_INTERFEJSU = { dziala: ["ok", "Działa"], wylaczony: ["uwaga", "Wyłączony"], brak: ["krytyczne", "Nie istnieje"] };
 const DROGI = { wireguard: "Tunel danaco-vrack", ssh: "SSH (zapasowa)", brak: "Brak połączenia" };
+// Kafelek statystyki jest wąski: krótka wartość, nazwa tunelu w wierszu pod nią.
+const DROGI_KROTKO = { wireguard: "Tunel", ssh: "SSH", brak: "Brak" };
+const KONTEKST_DROGI = { wireguard: "danaco-vrack", ssh: "zapasowa droga", brak: "brak połączenia" };
 function siecSerwera(st) {
   const s0 = st.siec;
   return s0 && typeof s0 === "object" && s0.dostepne !== false ? s0 : null;
@@ -3235,7 +3238,7 @@ function trescSiec(ctx) {
   return {
     statystyki: [
       { etykieta: "Drugi serwer", wartosc: n0 ? (n0.osiagalny ? "Odpowiada" : "Nie odpowiada") : "—", slowna: true, plakietka: n0 && !n0.osiagalny ? plakietka("krytyczne", "Brak łączności") : null, opis: OPISY.kolumny.sasiedzi.stan },
-      { etykieta: "Droga", wartosc: n0 ? (DROGI[n0.droga] || String(n0.droga)) : "—", slowna: true, opis: OPISY.kolumny.sasiedzi.droga },
+      { etykieta: "Droga", wartosc: n0 ? (DROGI_KROTKO[n0.droga] || String(n0.droga)) : "—", slowna: true, kontekst: n0 ? KONTEKST_DROGI[n0.droga] || null : null, opis: OPISY.kolumny.sasiedzi.droga },
       { etykieta: "Opóźnienie", wartosc: n0 ? liczba(n0.opoznienie_ms, 1) : null, jednostka: n0 && Number.isFinite(n0.opoznienie_ms) ? "ms" : null, opis: OPISY.kolumny.sasiedzi.opoznienie },
       { etykieta: "Urządzenia w tunelu", wartosc: wg.jest ? String(polaczone) : "—", kontekst: wg.jest ? "połączone z " + peery.length : "tunel nie działa", opis: OPISY.kolumny.peery.uzgodnienie },
       { etykieta: "Połączenia wyłączone", wartosc: String(interfejsy.filter((i) => i.stan !== "dziala").length), opis: OPISY.kolumny.interfejsy.stan },
