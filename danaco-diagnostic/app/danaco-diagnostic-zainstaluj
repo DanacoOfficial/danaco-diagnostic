@@ -93,10 +93,26 @@ print("" if dane is None else dane)
 PY
 }
 
+# Punkty, które usługa czyta i zapisuje (wyjście, kosz, sesje) — z ustawień serwera, żeby jednostka nie zależała
+# od układu katalogów sprzed i po przeprowadzce.
+wymagane_montowania() {
+	local plik="$WYJSCIE/diagnostic-config/ustawienia.json" kosz="" sesje=""
+	[ -e "$plik" ] || plik=$USTAWIENIA_LINK
+	if [ -e "$plik" ]; then
+		kosz=$(ustawienie "$plik" kosz)
+		sesje=$(ustawienie "$plik" sesje)
+	fi
+	printf '%s %s %s' "$WYJSCIE" "${kosz:-/danaco/kosz}" "${sesje:-/danaco/sesje}"
+}
+
 renderuj() {
 	local tresc
 	tresc=$(<"$1")
-	printf '%s\n' "${tresc//@WYJSCIE@/$WYJSCIE}"
+	tresc=${tresc//@WYJSCIE@/$WYJSCIE}
+	if [[ $tresc == *@MONTOWANIA@* ]]; then
+		tresc=${tresc//@MONTOWANIA@/$(wymagane_montowania)}
+	fi
+	printf '%s\n' "$tresc"
 }
 
 zainstaluj_plik() {

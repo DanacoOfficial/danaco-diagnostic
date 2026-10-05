@@ -3,7 +3,7 @@ Description=danaco-diagnostic: diagnostyka serwera (stan, strona index.html, nap
 Documentation=file:@WYJSCIE@/README.md
 After=network-online.target docker.service danaco-srodowiska.service
 Wants=network-online.target
-RequiresMountsFor=@WYJSCIE@ /danaco
+RequiresMountsFor=@MONTOWANIA@
 
 [Service]
 Type=notify
