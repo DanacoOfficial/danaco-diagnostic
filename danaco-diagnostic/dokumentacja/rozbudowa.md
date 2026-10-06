@@ -25,7 +25,7 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
 | Nr | Etap | Stan |
 |---|---|---|
 | 0 | Logowanie hasłem przed wejściem, sesja 1 h bez aktywności (`2fdf79f`) | gotowe |
-| 1 | Adres `diagnostyka.danaco-group.pl` (HTTPS), logowanie hasło + Windows Hello, e-mail o nowym urządzeniu | w toku |
+| 1 | Adres `diagnostyka.danaco-group.pl` (HTTPS), logowanie hasło + Windows Hello, e-mail o nowym urządzeniu | wdrożone (`b164ce3`, `5ded293`); czeka na pierwsze logowanie właściciela i dodanie urządzeń |
 | 2 | Profil właściciela: hasło, e-mail, reset przez e-mail, urządzenia | do zrobienia |
 | 3 | Serwery danaco-system, danaco-web, danaco-data i „Dodaj serwer” | do zrobienia |
 | 4 | Eksplorator plików | do zrobienia |
@@ -53,6 +53,12 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
 
 - 06.10.2026 ok. 20:15 UTC: kod etapu 1 na gałęzi `rozbudowa-etap-1` (commit `018bf9c`, wysłana na GitHub).
   Wdrożona produkcja nadal na `main` (`83d3f0b`): logowanie samym hasłem, bez bramy.
+
+- 06.10.2026 ok. 19:50 UTC: etap 1 scalony do `main` (`b164ce3`) i wdrożony na oba serwery; żywe ustawienia
+  danaco-nexus uzupełnione (brama 9182, adres publiczny, poczta, e-mail); witryna Caddy
+  `/etc/caddy/witryny/diagnostyka.caddy` dodana i przeładowana; certyfikat Let's Encrypt wystawiony; strona pod
+  `https://diagnostyka.danaco-group.pl` pokazuje logowanie, API bez sesji odmawia. Poprawka `5ded293`: pod HTTPS strona
+  łączy się tylko z własnym adresem.
 
 ## Stan kodu etapu 1 (gałąź `rozbudowa-etap-1`)
 Gotowe (w `app/danaco_diagnostic/`):
@@ -120,4 +126,10 @@ Do zrobienia w etapie 1, po kolei:
 5. Push na GitHub: `GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c credential.helper='!gh auth git-credential' push`.
 
 ## Następny krok
-Punkt 5 listy „Do zrobienia w etapie 1”: pełne testy, scalenie, wdrożenie. Żywe `ustawienia.json` na danaco-nexus (`/danaco-diagnostic/diagnostic-config/ustawienia.json`) instalator NIE nadpisuje — dopisać nowe pola ręcznie (sudo), tak jak w pliku startowym.
+Etap 2 (profil właściciela) na nowej gałęzi `rozbudowa-etap-2`: widok „Profil” po zalogowaniu (link w nagłówku),
+zmiana hasła (zapis przez moduł `haslo.py` — sprawdzić jego funkcję `zapisz(haslo, tylko_nowe)`; obowiązuje też w
+sesjach Claude), zmiana adresu e-mail (potwierdzenie kodem wysłanym na nowy adres), lista i usuwanie urządzeń,
+lista zalogowanych sesji z wylogowaniem, reset zapomnianego hasła (link/kod na e-mail z ekranu logowania;
+po resecie wymagany drugi krok: klucz dostępu, jeśli są urządzenia). Każda zmiana profilu — powiadomienie e-mailem.
+Usługa ma `ProtectSystem=full`: zapis `haslo.py`/skrótu hasła wymaga sprawdzenia, gdzie leży plik skrótu, i
+dopisania go do `ReadWritePaths`.
