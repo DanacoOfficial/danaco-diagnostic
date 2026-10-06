@@ -166,9 +166,17 @@ class TestZapisuStrony(PrzypadekZKatalogiem):
         cel = s.zapisz(STAN_PROBNY)
         przed = cel.read_text(encoding="utf-8")
         with self.assertRaises(TypeError):
-            s.zapisz({"zbior": {1, 2}})
+            s.zapisz({"zrodlo": {1, 2}})
         self.assertEqual(cel.read_text(encoding="utf-8"), przed)
         self.assertEqual([p.name for p in s.ustawienia.wyjscie.iterdir() if p.name != "app"], ["index.html"])
+
+    def test_zapisana_strona_nie_zawiera_danych_serwerow(self) -> None:
+        s = self.przygotuj()
+        tekst = s.zapisz(STAN_PROBNY).read_text(encoding="utf-8")
+        osadzony = json.loads(re.search(r'<script id="stan-poczatkowy" type="application/json">(.*?)</script>', tekst, re.S).group(1))
+        self.assertEqual(osadzony["serwery"], {})
+        self.assertEqual(osadzony["adresy_strony"], STAN_PROBNY["adresy_strony"])
+        self.assertNotIn("progi", osadzony)
 
     def test_brak_szablonu_zglasza_blad_a_nie_tworzy_pliku(self) -> None:
         s = self.przygotuj()

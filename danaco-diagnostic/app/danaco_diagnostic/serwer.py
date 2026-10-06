@@ -23,7 +23,7 @@ STATUSY_BLEDOW = {
     "haslo-nieustawione": HTTPStatus.CONFLICT,
     "za-duzo-prob": HTTPStatus.TOO_MANY_REQUESTS,
     "token-niewazny": HTTPStatus.FORBIDDEN,
-    "odblokowanie-niewazne": HTTPStatus.FORBIDDEN,
+    "sesja-wygasla": HTTPStatus.UNAUTHORIZED,
     "potwierdzenie-niezgodne": HTTPStatus.BAD_REQUEST,
     "cel-niedozwolony": HTTPStatus.CONFLICT,
     "cel-zmienil-sie": HTTPStatus.CONFLICT,
@@ -107,7 +107,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("Access-Control-Allow-Origin", origin),
             ("Vary", "Origin"),
             ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
-            ("Access-Control-Allow-Headers", "Content-Type"),
+            ("Access-Control-Allow-Headers", "Content-Type, Authorization"),
             ("Access-Control-Allow-Private-Network", "true"),
             ("Access-Control-Max-Age", "600"),
         ]
@@ -161,6 +161,24 @@ class Obsluga(BaseHTTPRequestHandler):
         elif origin not in dozwolone_zrodla(self.usluga.ustawienia.adresy_strony):
             raise BladAkcji("zrodlo-niedozwolone", "To żądanie pochodzi z niedozwolonej strony.")
 
+    # --- sesja logowania ------------------------------------------------------------------------
+
+    def _klucz_sesji(self) -> str | None:
+        naglowek = self.headers.get("Authorization") or ""
+        rodzaj, _, klucz = naglowek.partition(" ")
+        return klucz.strip() if rodzaj == "Bearer" and klucz.strip() else None
+
+    def _zalogowany(self, aktywnosc: bool) -> bool:
+        """True przy ważnej sesji; False tylko dla narzędzi lokalnych (127.0.0.1 bez Origin i bez sesji).
+        Każde inne żądanie bez ważnej sesji kończy się odmową `sesja-wygasla`."""
+        klucz = self._klucz_sesji()
+        if klucz is None and self.headers.get("Origin") is None and self.zrodlo() == "127.0.0.1":
+            return False
+        if not self.usluga.ustawienia.serwer_wydaje_polecenia:
+            raise BladAkcji("zrodlo-niedozwolone", f"Logowanie i podgląd stanu działają przez serwer {self.usluga.ustawienia.serwer_akcji}.")
+        self.usluga.uwierzytelnianie.sprawdz_sesje(klucz, self.zrodlo(), aktywnosc)
+        return True
+
     # --- trasy ---------------------------------------------------------------------------------
 
     def _zdrowie(self) -> None:
@@ -171,6 +189,11 @@ class Obsluga(BaseHTTPRequestHandler):
         })
 
     def _stan(self, lokalny: bool) -> None:
+        if lokalny:
+            if self.headers.get("Origin") is not None or self.zrodlo() not in adresy_sasiadow(self.usluga.ustawienia):
+                raise BladAkcji("zrodlo-niedozwolone", "Stan tego serwera odczytuje tylko drugi serwer.")
+        else:
+            self._zalogowany(aktywnosc=False)
         tresc = self.usluga.stan_lokalny_json() if lokalny else self.usluga.stan_zbiorczy_json()
         if tresc is None:
             self._blad("stan-niegotowy", "Usługa dopiero zbiera pierwszy stan. Spróbuj za kilka sekund.")
@@ -185,6 +208,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._wyslij(HTTPStatus.OK, tresc, "text/html; charset=utf-8", [("Content-Security-Policy", "frame-ancestors 'none'")], cors=False)
 
     def _dziennik_akcji(self) -> None:
+        self._zalogowany(aktywnosc=False)
         self._json({"ok": True, "wpisy": dziennik.ostatnie_akcje(30)})
 
     def _zadanie_akcji(self, zdarzenie: str) -> dict[str, Any]:
@@ -197,16 +221,26 @@ class Obsluga(BaseHTTPRequestHandler):
             raise
 
     def _przygotuj(self) -> None:
-        self._json(self.usluga.akcje.przygotuj(self._zadanie_akcji("przygotuj"), self.zrodlo()))
+        zadanie = self._zadanie_akcji("przygotuj")
+        self._zalogowany(aktywnosc=True)
+        self._json(self.usluga.akcje.przygotuj(zadanie, self.zrodlo()))
 
     def _wykonaj(self) -> None:
-        self._json(self.usluga.akcje.wykonaj(self._zadanie_akcji("wykonanie"), self.zrodlo()))
+        zadanie = self._zadanie_akcji("wykonanie")
+        zalogowany = self._zalogowany(aktywnosc=True)
+        self._json(self.usluga.akcje.wykonaj(zadanie, self.zrodlo(), zalogowany=zalogowany))
 
-    def _odblokuj(self) -> None:
-        self._json(self.usluga.akcje.odblokuj(self._zadanie_akcji("odblokowanie"), self.zrodlo()))
+    def _zaloguj(self) -> None:
+        self._json(self.usluga.akcje.zaloguj(self._zadanie_akcji("logowanie"), self.zrodlo()))
 
-    def _zablokuj(self) -> None:
-        self._json(self.usluga.akcje.zablokuj(self._zadanie_akcji("zablokowanie"), self.zrodlo()))
+    def _wyloguj(self) -> None:
+        self._zadanie_akcji("wylogowanie")
+        self._json(self.usluga.akcje.wyloguj(self._klucz_sesji(), self.zrodlo()))
+
+    def _aktywnosc(self) -> None:
+        self._zadanie_akcji("aktywnosc")
+        self._zalogowany(aktywnosc=True)
+        self._json({"ok": True})
 
     def _wewnetrzna(self) -> None:
         typ = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
@@ -231,8 +265,9 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/"): self._strona,
             ("POST", "/api/akcje/przygotuj"): self._przygotuj,
             ("POST", "/api/akcje/wykonaj"): self._wykonaj,
-            ("POST", "/api/akcje/odblokuj"): self._odblokuj,
-            ("POST", "/api/akcje/zablokuj"): self._zablokuj,
+            ("POST", "/api/sesja/zaloguj"): self._zaloguj,
+            ("POST", "/api/sesja/wyloguj"): self._wyloguj,
+            ("POST", "/api/sesja/aktywnosc"): self._aktywnosc,
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,
         }
 

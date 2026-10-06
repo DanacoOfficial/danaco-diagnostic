@@ -115,8 +115,18 @@ def wygeneruj(stan, sciezka_szablonu):
     return tekst
 
 
+POLA_BEZ_LOGOWANIA = ("wersja_kontraktu", "wygenerowano", "zrodlo", "kolejnosc", "adresy_strony", "serwer_akcji")
+
+
+def bez_danych(stan):
+    """Stan do osadzenia w stronie: tylko adresy usługi i nazwy serwerów — dane serwerów są widoczne dopiero po zalogowaniu."""
+    if not isinstance(stan, dict):
+        return stan
+    return {**{pole: stan[pole] for pole in POLA_BEZ_LOGOWANIA if pole in stan}, "serwery": {}}
+
+
 class Strona:
-    """Strona ze stanem obu serwerów: szablon z katalogu aplikacji, plik w katalogu wyjścia."""
+    """Strona logowania i podglądu: szablon z katalogu aplikacji, plik w katalogu wyjścia; dane serwerów nie są osadzane."""
 
     def __init__(self, ustawienia):
         self.ustawienia = ustawienia
@@ -126,7 +136,7 @@ class Strona:
         return self.ustawienia.katalog_aplikacji / NAZWA_SZABLONU
 
     def renderuj(self, stan):
-        return wygeneruj(stan, self.szablon)
+        return wygeneruj(bez_danych(stan), self.szablon)
 
     def zapisz(self, stan):
         cel = self.ustawienia.wyjscie / NAZWA_PLIKU

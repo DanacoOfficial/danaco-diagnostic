@@ -36,11 +36,12 @@ nie czyści. Reguła tmpfiles powstaje tylko dla wyjścia w `/danaco/wymiana` (c
    adres usługi: `http://10.77.0.2:9180` (danaco-nexus) lub `http://10.77.0.1:9180` (danaco-server) w tunelu danaco-vrack.
 2. Gdy usługa jest osiągalna, strona odświeża stan co 5 s i włącza przyciski napraw; gdy nie — pokazuje, od kiedy jest
    stan z pliku, i wyłącza przyciski z podaniem powodu.
-3. Naprawa: przycisk → okno z opisem skutków, ryzykiem i informacją, czy da się ją cofnąć → hasło właściciela
-   (to samo co polecenie `/haslo`) → wynik. Hasło wpisuje się raz: po połączeniu strona sama pyta o nie (raz na kartę)
-   albo prosi o nie pierwsza naprawa; potem naprawy są odblokowane do zamknięcia karty albo godziny bez napraw (kłódka
-   w nagłówku pokazuje stan i blokuje wcześniej). Restart serwera zawsze wymaga hasła i wpisania nazwy serwera.
-4. Naprawy przyjmuje wyłącznie danaco-nexus; akcję na danaco-server wykonuje on na polecenie podpisane przez nexus.
+3. Logowanie: strona bez zalogowania pokazuje tylko ekran logowania (hasło właściciela, to samo co polecenie `/haslo`,
+   sprawdza danaco-nexus). Po zalogowaniu działa wszystko, także naprawy, bez kolejnych haseł. Wylogowanie: kłódka
+   w nagłówku, zamknięcie karty albo godzina bez kliknięć i klawiszy (samo odświeżanie stanu się nie liczy).
+4. Naprawa: przycisk → okno z opisem skutków, ryzykiem i informacją, czy da się ją cofnąć → potwierdzenie → wynik.
+   Restart serwera wymaga dodatkowo wpisania nazwy serwera.
+5. Naprawy przyjmuje wyłącznie danaco-nexus; akcję na danaco-server wykonuje on na polecenie podpisane przez nexus.
 5. Pięć błędnych haseł z jednego adresu blokuje ten adres na 15 minut, dziesięć w godzinie blokuje wszystkie naprawy na godzinę.
 
 ### Co widać na stronie
@@ -242,11 +243,14 @@ plik nie jest zmieniany). Limit: 5 błędów z adresu w 15 min blokuje adres na 
 na 60 min, po błędzie 2 s zwłoki; liczniki są w pamięci usługi (restart je zeruje — świadomie, restart wymaga roota). Hasła nie widać w
 dzienniku, plikach ani poleceniach do drugiego serwera.
 
-**Odblokowanie**: `POST /api/akcje/odblokuj {"haslo"}` (te same limity prób) albo udane `wykonaj` z hasłem zwraca
-`{"odblokowanie", "bezczynnosc_s": 3600}` — losowy klucz w pamięci usługi, związany z adresem, ważny do godziny bez użycia
-(każde użycie przedłuża), najwyżej 10 aktywnych. `wykonaj` przyjmuje wtedy `{"token", "odblokowanie"}` zamiast hasła; nie dotyczy
-`restart-serwera`. `POST /api/akcje/zablokuj {"odblokowanie"}` unieważnia klucz. Strona trzyma klucz w `sessionStorage` karty.
-Zdarzenia dziennika: `odblokowanie`, `zablokowanie`; klucza nie widać w dzienniku.
+**Logowanie**: `POST /api/sesja/zaloguj {"haslo"}` (limity prób jak wyżej) zwraca `{"sesja", "bezczynnosc_s": 3600}` — losowy
+klucz w pamięci usługi, związany z adresem, najwyżej 10 aktywnych. Strona wysyła go w nagłówku `Authorization: Bearer …`
+i trzyma w `sessionStorage` karty. Bez ważnej sesji `GET /api/stan`, `GET /api/akcje/dziennik`, `przygotuj` i `wykonaj`
+zwracają 401 `sesja-wygasla`; wyjątek: narzędzia lokalne (127.0.0.1 bez nagłówka `Origin`), które w `wykonaj` podają hasło.
+Ważność przedłużają `przygotuj`, `wykonaj` i `POST /api/sesja/aktywnosc` (strona wysyła go najwyżej co minutę po kliknięciu
+albo klawiszu); `POST /api/sesja/wyloguj` kończy sesję. `GET /api/stan/lokalny` odpowiada tylko drugiemu serwerowi.
+danaco-server nie loguje i nie pokazuje stanu przeglądarce. Plik `index.html` (także na dysku K:) nie zawiera danych
+serwerów — tylko adresy usługi. Zdarzenia dziennika: `logowanie`, `wylogowanie`; klucza nie widać w dzienniku.
 
 **Akcje na danaco-server**: hasło sprawdza tylko danaco-nexus. Po sprawdzeniu wysyła polecenie `{"akcja", "cel", "tryb": "przygotuj"|"wykonaj",
 "zlecil", "czas", "nonce"}` (JSON z posortowanymi kluczami) z nagłówkiem `X-Danaco-Diagnostic-Podpis: HMAC-SHA256(klucz, treść)` — HTTP przez
@@ -263,14 +267,14 @@ konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednost
 ### Kody błędów
 `zle-haslo`, `haslo-nieustawione`, `za-duzo-prob` (z `odblokowanie`), `token-niewazny`, `potwierdzenie-niezgodne`, `cel-niedozwolony` (komunikat
 = powód), `cel-zmienil-sie`, `akcja-nieznana`, `serwer-nieznany`, `serwer-niedostepny`, `akcje-niedostepne`, `blad-wykonania`, `zle-zadanie`,
-`zrodlo-niedozwolone`, `stan-niegotowy`.
+`zrodlo-niedozwolone`, `stan-niegotowy`, `sesja-wygasla` (401: brak, wygasła albo obca sesja logowania).
 
 ## Bezpieczeństwo i ryzyka
 - Stan nie zawiera sekretów: polecenia procesów są maskowane (`--token`, `--password`, adresy z hasłem, tokeny `sk-…`, `ghp_…`, długie ciągi
   base64 i szesnastkowe), a ze środowiska procesów czytane są tylko cztery nazwane zmienne (`CLAUDE_PID`, `CLAUDECODE`,
   `CLAUDE_CODE_SESSION_NAME`, `DANACO_ZOSTAW`); klucze tunelu danaco-vrack nie są odczytywane.
-- Strona otwarta z dysku ma źródło `null`, więc każda strona w ramce piaskownicy w przeglądarce właściciela, będąc w tunelu danaco-vrack, mogłaby
-  odczytać stan (bez akcji — te wymagają hasła i tokenu). Alternatywa bez tego ryzyka: otwieranie strony z adresu usługi.
+- Strona otwarta z dysku ma źródło `null`, które API przyjmuje; stan i naprawy wymagają jednak ważnej sesji logowania, której klucz
+  zna tylko karta, w której właściciel się zalogował.
 - Konto `agent` ma sudo bez hasła, więc może przeczytać klucz serwerów i wysłać podpisane polecenie do danaco-server z pominięciem hasła.
   Zamknięcie tej drogi wymaga zawężenia sudo agenta (decyzja właściciela).
 - Kod i ustawienia leżą w katalogu wyjścia, więc muszą należeć do roota (instalator to ustawia, `sprawdz` kontroluje).

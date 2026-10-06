@@ -21,11 +21,10 @@ from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwa
 from .procesy import Proces
 from .sasiedzi import Sasiedzi
 from .ustawienia import Ustawienia
-from .uwierzytelnianie import BEZCZYNNOSC_ODBLOKOWANIA_S, BladAkcji, Uwierzytelnianie
+from .uwierzytelnianie import BEZCZYNNOSC_SESJI_S, BladAkcji, Uwierzytelnianie
 
 AKCJE = ("zakoncz-proces", "restart-uslugi", "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera")
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera")
-AKCJE_ZAWSZE_Z_HASLEM = ("restart-serwera",)
 JEDNOSTKA_DIAGNOSTYKI = "danaco-diagnostic.service"
 JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"
 OPOZNIENIE_RESTARTU_S = 15
@@ -166,8 +165,8 @@ class Akcje:
         self._zapisz("info", "przygotuj", akcja, serwer, cel, zrodlo, "ok", opis["opis"])
         return {"ok": True, "token": token, **opis, "wygasa_s": 120}
 
-    def odblokuj(self, zadanie: dict[str, Any], zrodlo: str) -> dict[str, Any]:
-        """Hasło wpisane raz odblokowuje naprawy dla tej strony (poza ponownym uruchomieniem serwera)."""
+    def zaloguj(self, zadanie: dict[str, Any], zrodlo: str) -> dict[str, Any]:
+        """Hasło właściciela otwiera sesję strony: podgląd stanu i naprawy bez kolejnych haseł."""
         haslo = zadanie.get("haslo")
         try:
             if not isinstance(haslo, str):
@@ -175,28 +174,28 @@ class Akcje:
             self.uwierzytelnianie.sprawdz_blokady(zrodlo)
             dostepne, powod, kod = self.uwierzytelnianie.dostepnosc()
             if not dostepne:
-                raise BladAkcji(kod or "akcje-niedostepne", powod or "Naprawy są wyłączone.")
-            klucz = self.uwierzytelnianie.odblokuj(haslo, zrodlo)
+                raise BladAkcji(kod or "akcje-niedostepne", powod or "Logowanie jest wyłączone.")
+            klucz = self.uwierzytelnianie.zaloguj(haslo, zrodlo)
         except BladAkcji as blad:
-            dziennik.akcja("ostrzezenie", zdarzenie="odblokowanie", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            dziennik.akcja("ostrzezenie", zdarzenie="logowanie", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
             raise
-        dziennik.akcja("info", zdarzenie="odblokowanie", zrodlo=zrodlo, wynik="ok", komunikat="Naprawy odblokowane hasłem właściciela.")
-        return {"ok": True, "odblokowanie": klucz, "bezczynnosc_s": BEZCZYNNOSC_ODBLOKOWANIA_S}
+        dziennik.akcja("info", zdarzenie="logowanie", zrodlo=zrodlo, wynik="ok", komunikat="Właściciel zalogował się na stronie.")
+        return {"ok": True, "sesja": klucz, "bezczynnosc_s": BEZCZYNNOSC_SESJI_S}
 
-    def zablokuj(self, zadanie: dict[str, Any], zrodlo: str) -> dict[str, Any]:
-        self.uwierzytelnianie.zablokuj(zadanie.get("odblokowanie"))
-        dziennik.akcja("info", zdarzenie="zablokowanie", zrodlo=zrodlo, wynik="ok", komunikat="Naprawy zablokowane na stronie.")
+    def wyloguj(self, klucz: str | None, zrodlo: str) -> dict[str, Any]:
+        self.uwierzytelnianie.wyloguj(klucz)
+        dziennik.akcja("info", zdarzenie="wylogowanie", zrodlo=zrodlo, wynik="ok", komunikat="Właściciel wylogował się ze strony.")
         return {"ok": True}
 
-    def wykonaj(self, zadanie: dict[str, Any], zrodlo: str) -> dict[str, Any]:
+    def wykonaj(self, zadanie: dict[str, Any], zrodlo: str, zalogowany: bool = False) -> dict[str, Any]:
+        """Wykonuje przygotowaną naprawę; zalogowana strona nie podaje hasła, wywołanie bez sesji musi je podać."""
         token_tekst, haslo, potwierdzenie = zadanie.get("token"), zadanie.get("haslo"), zadanie.get("potwierdzenie")
-        odblokowanie = zadanie.get("odblokowanie")
         poprawne_typy = (
             isinstance(token_tekst, str) and (potwierdzenie is None or isinstance(potwierdzenie, str))
-            and (isinstance(haslo, str) or (haslo is None and isinstance(odblokowanie, str)))
+            and (isinstance(haslo, str) or (zalogowany and haslo is None))
         )
         if not poprawne_typy:
-            blad = _zle_zadanie("Żądanie musi zawierać token, hasło albo klucz odblokowania i opcjonalnie potwierdzenie.")
+            blad = _zle_zadanie("Żądanie musi zawierać token, hasło (bez zalogowania) i opcjonalnie potwierdzenie.")
             dziennik.akcja("ostrzezenie", zdarzenie="wykonanie", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
             raise blad
         try:
@@ -208,31 +207,22 @@ class Akcje:
         try:
             if token.potwierdzenie is not None and potwierdzenie != token.potwierdzenie:
                 raise BladAkcji("potwierdzenie-niezgodne", "Wpisana nazwa serwera nie zgadza się — serwer nie został uruchomiony ponownie.")
-            nowe_odblokowanie = None
-            try:
-                if haslo is None:
-                    if token.akcja in AKCJE_ZAWSZE_Z_HASLEM:
-                        raise BladAkcji("zle-haslo", "Ponowne uruchomienie serwera zawsze wymaga wpisania hasła.")
-                    self.uwierzytelnianie.sprawdz_odblokowanie(odblokowanie, zrodlo)
-                else:
+            if not zalogowany:
+                try:
                     self.uwierzytelnianie.sprawdz_haslo(haslo, zrodlo)
-                    if token.akcja not in AKCJE_ZAWSZE_Z_HASLEM:
-                        nowe_odblokowanie = self.uwierzytelnianie.wydaj_odblokowanie(zrodlo)
-            except BladAkcji as blad:
-                self._zapisz("ostrzezenie", "haslo", token.akcja, token.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
-                raise
-            self._zapisz("info", "haslo", token.akcja, token.serwer, cel, zrodlo, "ok", None if haslo is not None else "Naprawy odblokowane wcześniej hasłem.")
+                except BladAkcji as blad:
+                    self._zapisz("ostrzezenie", "haslo", token.akcja, token.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
+                    raise
+                self._zapisz("info", "haslo", token.akcja, token.serwer, cel, zrodlo, "ok")
             if token.serwer == self.ustawienia.serwer:
                 wynik = self.wykonaj_lokalnie(token.akcja, cel)
             else:
                 wynik = self._wykonaj_zdalnie(token.serwer, token.akcja, cel)
         except BladAkcji as blad:
-            if blad.kod not in ("zle-haslo", "za-duzo-prob", "haslo-nieustawione", "odblokowanie-niewazne"):
+            if blad.kod not in ("zle-haslo", "za-duzo-prob", "haslo-nieustawione"):
                 self._zapisz("ostrzezenie", "wykonanie", token.akcja, token.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
             raise
         self._zapisz("uwaga", "wykonanie", token.akcja, token.serwer, cel, zrodlo, "ok", wynik["komunikat"])
-        if nowe_odblokowanie is not None:
-            return {"ok": True, **wynik, "odblokowanie": nowe_odblokowanie, "bezczynnosc_s": BEZCZYNNOSC_ODBLOKOWANIA_S}
         return {"ok": True, **wynik}
 
     def wykonaj_podpisane(self, tresc: str, podpis: str, zrodlo: str) -> dict[str, Any]:

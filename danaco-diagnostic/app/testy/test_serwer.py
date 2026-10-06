@@ -22,6 +22,7 @@ class FalszywaUsluga:
         self.ustawienia = ustawienia
         self.akcje = akcje
         self.uw = uw
+        self.uwierzytelnianie = uw
         self.lokalny: bytes | None = None
         self.zbiorczy: bytes | None = None
         self.html: bytes | None = None
@@ -142,7 +143,7 @@ class TestCors(PodstawaSerwera):
         self.assertEqual((status, tresc), (204, b""))
         self.assertEqual(naglowki["access-control-allow-origin"], "null")
         self.assertEqual(naglowki["access-control-allow-methods"], "GET, POST, OPTIONS")
-        self.assertEqual(naglowki["access-control-allow-headers"], "Content-Type")
+        self.assertEqual(naglowki["access-control-allow-headers"], "Content-Type, Authorization")
         self.assertEqual(naglowki["access-control-allow-private-network"], "true")
         self.assertEqual(naglowki["access-control-max-age"], "600")
         status, naglowki, _ = self.zapytanie("OPTIONS", "/api/akcje/wykonaj", naglowki={"Origin": "http://zly.example"})
@@ -188,21 +189,65 @@ class TestPost(PodstawaSerwera):
         self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
         self.assertTrue(any("zdarzenie=przygotuj zrodlo=127.0.0.1 wynik=odmowa:zrodlo-niedozwolone" in t for _, t in self.wpisy))
         status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ, {"Origin": "null"})
+        self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ, {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()})
         self.assertEqual((status, dane["ok"]), (200, True))
         status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)
         self.assertEqual((status, dane["ok"]), (200, True))
 
-    def test_pelny_przeplyw_z_hasłem(self) -> None:
-        naglowki = {"Origin": "null"}
-        status, odpowiedz_naglowki, przygotowanie = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ, naglowki)
+    def zaloguj(self) -> str:
+        status, _, dane = self.json("POST", "/api/sesja/zaloguj", {"haslo": HASLO_PROBNE}, {"Origin": "null"})
+        self.assertEqual((status, dane["bezczynnosc_s"]), (200, 3600))
+        return dane["sesja"]
+
+    def test_logowanie_otwiera_podglad_i_naprawy_bez_hasla(self) -> None:
+        self.usluga.zbiorczy = b'{"serwery":{}}'
+        strona = {"Origin": "null"}
+        for sciezka in ("/api/stan", "/api/akcje/dziennik"):
+            status, _, dane = self.json("GET", sciezka, naglowki=strona)
+            self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        status, _, dane = self.json("POST", "/api/sesja/zaloguj", {"haslo": "zle-haslo-xx"}, strona)
+        self.assertEqual((status, dane["kod"]), (403, "zle-haslo"))
+        zalogowana = {**strona, "Authorization": "Bearer " + self.zaloguj()}
+        self.assertEqual(self.zapytanie("GET", "/api/stan", naglowki=zalogowana)[:3:2], (200, b'{"serwery":{}}'))
+        self.assertEqual(self.json("GET", "/api/akcje/dziennik", naglowki=zalogowana)[0], 200)
+        self.assertEqual(self.json("POST", "/api/sesja/aktywnosc", {}, zalogowana)[0], 200)
+        status, odpowiedz_naglowki, przygotowanie = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ, zalogowana)
         self.assertEqual(odpowiedz_naglowki["access-control-allow-origin"], "null")
         self.assertEqual(przygotowanie["wygasa_s"], 120)
-        status, _, dane = self.json("POST", "/api/akcje/wykonaj", {"token": przygotowanie["token"], "haslo": "zle-haslo-xx"}, naglowki)
-        self.assertEqual((status, dane["kod"], dane["komunikat"]), (403, "zle-haslo", "Nieprawidłowe hasło."))
-        status, _, dane = self.json("POST", "/api/akcje/wykonaj", {"token": przygotowanie["token"], "haslo": HASLO_PROBNE}, naglowki)
-        self.assertEqual((status, dane["kod"]), (403, "token-niewazny"))
-        status, _, przygotowanie = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ, naglowki)
-        status, _, dane = self.json("POST", "/api/akcje/wykonaj", {"token": przygotowanie["token"], "haslo": HASLO_PROBNE}, naglowki)
+        status, _, dane = self.json("POST", "/api/akcje/wykonaj", {"token": przygotowanie["token"]}, zalogowana)
+        self.assertEqual((status, dane["ok"]), (200, True))
+        self.assertIn("Pamięć podręczna została zwolniona", dane["komunikat"])
+        self.assertEqual((self.katalog / "drop_caches").read_text(encoding="ascii"), "3\n")
+        self.assertEqual(self.json("POST", "/api/sesja/wyloguj", {}, zalogowana)[0], 200)
+        status, _, dane = self.json("GET", "/api/stan", naglowki=zalogowana)
+        self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        tekst = "\n".join(t for _, t in self.wpisy)
+        self.assertIn("zdarzenie=logowanie", tekst)
+        self.assertIn("zdarzenie=wylogowanie", tekst)
+        self.assertNotIn(zalogowana["Authorization"][7:], tekst)
+
+    def test_odswiezanie_stanu_nie_przedluza_sesji(self) -> None:
+        self.usluga.zbiorczy = b'{"serwery":{}}'
+        zalogowana = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        for _ in range(2):
+            self.zegar.przesun(1800)
+            self.assertEqual(self.zapytanie("GET", "/api/stan", naglowki=zalogowana)[0], 200 if _ == 0 else 401)
+
+    def test_stan_lokalny_tylko_dla_drugiego_serwera(self) -> None:
+        self.usluga.lokalny = b'{"serwer":"danaco-nexus"}'
+        status, _, dane = self.json("GET", "/api/stan/lokalny", naglowki={"Origin": "null", "Authorization": "Bearer " + self.zaloguj()})
+        self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
+
+    def test_bez_sesji_przez_strone_z_haslem_w_wykonaniu(self) -> None:
+        naglowki = {"Origin": "null"}
+        status, _, dane = self.json("POST", "/api/akcje/wykonaj", {"token": "x", "haslo": HASLO_PROBNE}, naglowki)
+        self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        przygotowanie = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)[2]
+        status, _, dane = self.json("POST", "/api/akcje/wykonaj", {"token": przygotowanie["token"]})
+        self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+        przygotowanie = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)[2]
+        status, _, dane = self.json("POST", "/api/akcje/wykonaj", {"token": przygotowanie["token"], "haslo": HASLO_PROBNE})
         self.assertEqual((status, dane["ok"]), (200, True))
         self.assertIn("Pamięć podręczna została zwolniona", dane["komunikat"])
         self.assertEqual((self.katalog / "drop_caches").read_text(encoding="ascii"), "3\n")
@@ -249,6 +294,12 @@ class TestPoleceniaWewnetrznych(PodstawaSerwera):
         self.port = self.serwer.server_address[1]
         self.watek = threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
         self.watek.start()
+
+    def test_drugi_serwer_nie_loguje_i_nie_pokazuje_stanu_stronie(self) -> None:
+        self.usluga_odbiorcy.zbiorczy = b'{"serwery":{}}'
+        status, _, dane = self.json("GET", "/api/stan", naglowki={"Origin": "null", "Authorization": "Bearer x"})
+        self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
+        self.assertIn("danaco-nexus", dane["komunikat"])
 
     def polecenie(self, tryb: str = "wykonaj") -> tuple[bytes, str]:
         tresc, podpis = self.uw.podpisz({"akcja": "zwolnij-pamiec-podreczna", "cel": {}, "tryb": tryb})

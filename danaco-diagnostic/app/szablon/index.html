@@ -195,7 +195,17 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
 }
 .przycisk-ikona:hover { border-color: var(--tekst-silny); background: var(--powierzchnia-2); }
 .przycisk-ikona .ikona { width: 18px; height: 18px; }
-#przycisk-naprawy.odblokowane { border-color: var(--ok-linia); background: var(--ok-tlo); color: var(--ok); }
+body.niezalogowany #tresc, body.niezalogowany #stopka, body.niezalogowany #baner, body.niezalogowany .nawigacja-glowna,
+body.niezalogowany .gora-prawa, body.niezalogowany #menu { display: none !important; }
+.logowanie { min-height: calc(100vh - var(--wysokosc-gory)); display: flex; align-items: center; padding-block: clamp(32px, 6vw, 72px); background: var(--tlo-pasma); }
+.logowanie-wnetrze { display: flex; justify-content: center; }
+.logowanie-karta {
+  width: 100%; max-width: 440px; display: grid; gap: 20px; padding: clamp(24px, 4vw, 40px);
+  background: var(--powierzchnia); border: 1px solid var(--linia); border-radius: var(--promien-karty); box-shadow: var(--cien-karty);
+}
+.logowanie-karta .przycisk { width: 100%; justify-content: center; }
+.logowanie-stan { display: flex; gap: 10px; align-items: flex-start; color: var(--tekst-2); font-size: 0.875rem; }
+.logowanie-stan .ikona { margin-top: 3px; flex: none; }
 #przycisk-menu { display: none; }
 .menu {
   position: absolute; left: 0; right: 0; top: 100%; background: var(--powierzchnia); border-bottom: 1px solid var(--linia);
@@ -744,7 +754,6 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
     <symbol id="i-strzalka-wstecz" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
     <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
     <symbol id="i-lupa" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4l3.2 3.2"/></symbol>
-    <symbol id="i-odblokowane" viewBox="0 0 16 16"><rect x="3.8" y="7.2" width="8.4" height="6.2" rx="1.2"/><path d="M5.6 7.2V5.4a2.4 2.4 0 0 1 4.6-1"/></symbol>
     <symbol id="i-blokada" viewBox="0 0 16 16"><rect x="3.8" y="7.2" width="8.4" height="6.2" rx="1.2"/><path d="M5.6 7.2V5.4a2.4 2.4 0 0 1 4.8 0v1.8"/></symbol>
     <symbol id="i-serwer" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="4.2" rx="1"/><rect x="2" y="9.3" width="12" height="4.2" rx="1"/><path d="M4.6 4.6h.01M4.6 11.4h.01"/></symbol>
   </defs>
@@ -759,13 +768,17 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
     <nav class="nawigacja-glowna" id="nawigacja-glowna" aria-label="Główna"></nav>
     <div class="gora-prawa">
       <div class="stan-polaczenia" id="stan-polaczenia"></div>
-      <button type="button" class="przycisk-ikona" id="przycisk-naprawy" hidden></button>
+      <button type="button" class="przycisk-ikona" id="przycisk-wyloguj"></button>
       <button type="button" class="przycisk-ikona" id="przycisk-odswiez"></button>
       <button type="button" class="przycisk-ikona" id="przycisk-menu" aria-expanded="false" aria-controls="menu"></button>
     </div>
   </div>
   <div class="menu" id="menu" hidden></div>
 </header>
+
+<section class="logowanie" id="logowanie" hidden aria-labelledby="logowanie-tytul">
+  <div class="opakowanie logowanie-wnetrze"><div class="logowanie-karta" id="logowanie-karta"></div></div>
+</section>
 
 <div id="baner" class="baner" hidden></div>
 
@@ -835,7 +848,11 @@ const app = {
   nr: 0,
   dziennik: { wpisy: null, pobrano: 0, blad: null, trwa: false },
   blokadaDo: 0,
-  odblokowanie: null,
+  sesja: null,
+  ostatniaAktywnosc: 0,
+  ostatniSygnalAktywnosci: 0,
+  bladLogowania: null,
+  logowanieTrwa: false,
   petla: null,
 };
 
@@ -1316,9 +1333,8 @@ const OPISY = {
   przyciski: {
     odswiez: "Pobiera najnowszy stan z usługi od razu, bez czekania na następne odświeżenie. Niczego nie zmienia na serwerach.",
     menu: "Otwiera listę stron: pulpit, serwery, obszary bieżącego serwera i pomoc.",
-    odblokujNaprawy: "Hasło wpisane raz odblokowuje naprawy na tej stronie. Po godzinie bez napraw albo po zamknięciu karty trzeba je wpisać ponownie.",
-    zablokujNaprawy: "Naprawy są odblokowane. Kliknij, żeby je zablokować — następna naprawa poprosi o hasło.",
-    tylkoOgladam: "Zamyka okno bez odblokowania. Stronę możesz oglądać bez hasła; o hasło zapyta pierwsza naprawa.",
+    wyloguj: "Wylogowuje ze strony. Ponowne wejście wymaga hasła właściciela.",
+    zaloguj: "Sprawdza hasło na serwerze danaco-nexus i otwiera stronę ze wszystkimi funkcjami.",
     pomoc: "Otwiera objaśnienie kolorów, poziomów ryzyka, wszystkich napraw i użytych pojęć. Skrót klawiszowy: znak zapytania.",
     ponow: "Próbuje jeszcze raz połączyć się z usługą diagnostyki. Niczego nie zmienia na serwerach.",
     pokazWiecej: "Pokazuje kolejne pozycje listy. Niczego nie zmienia na serwerach.",
@@ -4184,7 +4200,7 @@ function trescPomocy(rozdzial) {
       h("p", null, "Żółty z logo Danaco Group jest tylko akcentem wyglądu i nigdy nie oznacza stanu."),
     ],
     naprawy: [
-      h("p", null, "Naprawy wymagają hasła właściciela. Wpisujesz je raz, po otwarciu strony albo przy pierwszej naprawie, i wtedy naprawy są odblokowane do zamknięcia karty albo do godziny bez napraw (kłódka u góry strony pokazuje stan i pozwala zablokować je wcześniej). Ponowne uruchomienie całego serwera zawsze wymaga hasła. Każdą naprawę potwierdzasz w oknie, w którym zobaczysz, co się stanie, jakie jest ryzyko i czy da się to cofnąć. Hasło jest sprawdzane na serwerze danaco-nexus, nie jest zapisywane i nie trafia do dziennika. Po pięciu błędnych próbach z jednego adresu naprawy blokują się na 15 minut, a po dziesięciu błędnych próbach w ciągu godziny — dla wszystkich na godzinę. Każda naprawa trafia do dziennika."),
+      h("p", null, "Strona wymaga zalogowania hasłem właściciela. Po zalogowaniu działa wszystko, także naprawy, bez kolejnych haseł. Po godzinie bez żadnego kliknięcia albo po zamknięciu karty trzeba zalogować się ponownie; kłódka u góry strony wylogowuje od razu. Ponowne uruchomienie całego serwera wymaga dodatkowo wpisania jego nazwy. Każdą naprawę potwierdzasz w oknie, w którym zobaczysz, co się stanie, jakie jest ryzyko i czy da się to cofnąć. Hasło jest sprawdzane na serwerze danaco-nexus, nie jest zapisywane i nie trafia do dziennika. Po pięciu błędnych próbach z jednego adresu naprawy blokują się na 15 minut, a po dziesięciu błędnych próbach w ciągu godziny — dla wszystkich na godzinę. Każda naprawa trafia do dziennika."),
       h("dl", { klasa: "slownik" },
         naprawa("Zakończ proces", "Kończy jeden proces: najpierw prosi go o zamknięcie, po 10 sekundach wymusza.", "niskie", "Nie da się cofnąć. Ryzyko zależy od procesu: niskie dla zbędnych, średnie dla zwykłych, wysokie dla głównych procesów usług, kontenerów i maszyn."),
         naprawa("Uruchom ponownie (usługa)", "Zatrzymuje usługę i uruchamia ją od nowa; na kilka sekund przestaje odpowiadać.", "srednie", "Usługa wraca do pracy sama."),
@@ -4518,7 +4534,7 @@ const KOMUNIKATY_BLEDOW = {
   "haslo-nieustawione": "Hasło właściciela nie jest jeszcze ustawione na serwerze, więc naprawy są wyłączone.",
   "za-duzo-prob": "Było za dużo błędnych prób wpisania hasła, więc naprawy są chwilowo zablokowane.",
   "token-niewazny": "Czas na potwierdzenie minął albo to potwierdzenie zostało już użyte. Otwórz naprawę jeszcze raz.",
-  "odblokowanie-niewazne": "Odblokowanie napraw wygasło. Wpisz hasło jeszcze raz.",
+  "sesja-wygasla": "Sesja wygasła. Zaloguj się ponownie.",
   "potwierdzenie-niezgodne": "Wpisany tekst nie zgadza się z wymaganym. Przepisz go dokładnie.",
   "cel-niedozwolony": "Tej naprawy nie można wykonać dla wybranej pozycji.",
   "cel-zmienil-sie": "Od otwarcia okna stan serwera się zmienił i ta pozycja nie spełnia już warunków. Odśwież stronę i sprawdź listę.",
@@ -4621,16 +4637,11 @@ function rysujOkno(faza, dane) {
           h("label", { for: "okno-potwierdzenie" }, "Potwierdzenie dodatkowe"),
           h("p", { klasa: "podpowiedz", id: "okno-potwierdzenie-opis" }, String(dodatkowe.tekst || "Wpisz „" + wymagaWpisania + "”, żeby potwierdzić.")),
           h("input", { id: "okno-potwierdzenie", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-describedby": "okno-potwierdzenie-opis", "data-wymagane": wymagaWpisania })) : null,
-        wymagaHasla(k.akcja) ? h("div", { klasa: "pole" },
-          h("label", { for: "okno-haslo" }, "Hasło właściciela"),
-          h("input", { id: "okno-haslo", type: "password", autocomplete: "off", "aria-describedby": "okno-haslo-opis" }),
-          h("p", { klasa: "podpowiedz", id: "okno-haslo-opis" }, "To samo hasło, którego używasz w poleceniu /haslo. Sprawdza je wyłącznie serwer danaco-nexus; hasło nie jest zapisywane i nie trafia do dziennika.")) :
-          h("p", { klasa: "podpowiedz", id: "okno-odblokowane" }, "Naprawy są odblokowane, więc hasło nie jest potrzebne."),
         h("p", { klasa: "blad-pola", id: "okno-blad", rola: "alert", hidden: dane && dane.blad ? null : true }, ikona("krytyczne"), h("span", { id: "okno-blad-tekst" }, dane && dane.blad ? dane.blad : ""))),
       h("div", { klasa: "okno-stopka" },
         h("span", { klasa: "okno-odliczanie", id: "okno-odliczanie" }),
         h("button", { type: "button", klasa: "przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.anuluj }, "Anuluj"),
-        h("button", { type: "submit", klasa: ["przycisk", klasaPrzycisku], id: "okno-wykonaj", opis: "Wysyła hasło do usługi diagnostyki i wykonuje naprawę. Tego kroku nie da się cofnąć w razie pomyłki." }, k.przycisk)));
+        h("button", { type: "submit", klasa: ["przycisk", klasaPrzycisku], id: "okno-wykonaj", opis: "Wykonuje naprawę na serwerze. Tego kroku nie da się cofnąć w razie pomyłki." }, k.przycisk)));
     oknoAkcji.replaceChildren(h("div", { klasa: "okno-wnetrze" }, naglowek, formularz));
     OKNO.wygasaO = Date.now() + liczbaLub(odp && odp.wygasa_s, 120) * 1000;
     uruchomOdliczanie();
@@ -4716,11 +4727,12 @@ async function przygotujAkcje() {
   if (odp.siec && odp.dane && odp.dane.ok === true && typeof odp.dane.token === "string") {
     OKNO.odpowiedz = odp.dane;
     rysujOkno("gotowe");
-    const pole = id(odp.dane.potwierdzenie_dodatkowe ? "okno-potwierdzenie" : "okno-haslo") || id("okno-wykonaj");
+    const pole = id(odp.dane.potwierdzenie_dodatkowe ? "okno-potwierdzenie" : "okno-wykonaj");
     if (pole) pole.focus();
     return;
   }
   const b = bladZOdpowiedzi(odp);
+  if (b.kod === "sesja-wygasla") { zamknijOkno(); wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
   if (b.kod === "za-duzo-prob") { zapamietajBlokade(b); rysujOkno("zablokowane", b); return; }
   rysujOkno("blad", b);
   const przycisk = id("okno-zamknij-koncowe");
@@ -4732,15 +4744,7 @@ function zapamietajBlokade(b) {
 }
 async function wykonajAkcje() {
   if (OKNO.zajete) return;
-  const poleHasla = id("okno-haslo");
   const poleWpisania = id("okno-potwierdzenie");
-  const zHaslem = wymagaHasla(OKNO.kontekst.akcja);
-  const haslo = zHaslem && poleHasla ? poleHasla.value : "";
-  if (zHaslem && !haslo) {
-    pokazBladPola("Wpisz hasło właściciela.");
-    if (poleHasla) poleHasla.focus();
-    return;
-  }
   let potwierdzenie = null;
   if (poleWpisania) {
     potwierdzenie = poleWpisania.value.trim();
@@ -4753,13 +4757,11 @@ async function wykonajAkcje() {
   const token = OKNO.odpowiedz && OKNO.odpowiedz.token;
   OKNO.zajete = true;
   rysujOkno("wykonywanie");
-  const cialo = zHaslem ? { token, haslo, potwierdzenie } : { token, odblokowanie: app.odblokowanie, potwierdzenie };
-  const odp = await zadanieUslugi("/api/akcje/wykonaj", cialo, CZAS.limitAkcja);
+  const odp = await zadanieUslugi("/api/akcje/wykonaj", { token, potwierdzenie }, CZAS.limitAkcja);
   OKNO.zajete = false;
   app.dziennik.pobrano = 0;
   if (!oknoAkcji.open) return;
   if (odp.siec && odp.dane && odp.dane.ok === true) {
-    if (typeof odp.dane.odblokowanie === "string" && odp.dane.odblokowanie) ustawOdblokowanie(odp.dane.odblokowanie);
     rysujOkno("sukces", odp.dane);
     const przycisk = id("okno-zamknij-koncowe");
     if (przycisk) przycisk.focus();
@@ -4776,8 +4778,8 @@ async function wykonajAkcje() {
   }
   const b = bladZOdpowiedzi(odp);
   if (b.kod === "za-duzo-prob") { zapamietajBlokade(b); rysujOkno("zablokowane", b); return; }
-  if (b.kod === "odblokowanie-niewazne") ustawOdblokowanie(null);
-  if (b.kod === "zle-haslo" || b.kod === "potwierdzenie-niezgodne" || b.kod === "odblokowanie-niewazne") {
+  if (b.kod === "sesja-wygasla") { zamknijOkno(); wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
+  if (b.kod === "potwierdzenie-niezgodne") {
     const numer = OKNO.numer + 1;
     OKNO.numer = numer;
     const ponowne = await zadanieUslugi("/api/akcje/przygotuj", { serwer: OKNO.kontekst.serwer, akcja: OKNO.kontekst.akcja, cel: OKNO.kontekst.cel });
@@ -4785,7 +4787,7 @@ async function wykonajAkcje() {
     if (ponowne.siec && ponowne.dane && ponowne.dane.ok === true && typeof ponowne.dane.token === "string") {
       OKNO.odpowiedz = ponowne.dane;
       rysujOkno("gotowe", { blad: b.komunikat });
-      const pole = id(b.kod === "potwierdzenie-niezgodne" ? "okno-potwierdzenie" : "okno-haslo") || id("okno-haslo");
+      const pole = id("okno-potwierdzenie");
       if (pole) pole.focus();
       return;
     }
@@ -4821,8 +4823,6 @@ oknoAkcji.addEventListener("close", () => {
   zatrzymajOdliczanie();
   OKNO.numer += 1;
   OKNO.odpowiedz = null;
-  const haslo = id("okno-haslo");
-  if (haslo) haslo.value = "";
   oknoAkcji.replaceChildren();
   const wywolujacy = OKNO.wywolujacy;
   OKNO.wywolujacy = null;
@@ -4834,110 +4834,119 @@ oknoAkcji.addEventListener("close", () => {
   }
 });
 
-/* ---------- Odblokowanie napraw jednym hasłem ---------- */
+/* ---------- Logowanie ---------- */
 
-const KLUCZ_ODBLOKOWANIA = "danaco-diagnostic-odblokowanie";
-const KLUCZ_PYTANIA_O_HASLO = "danaco-diagnostic-zapytano-o-haslo";
-function wczytajOdblokowanie() {
-  try { return window.sessionStorage.getItem(KLUCZ_ODBLOKOWANIA) || null; } catch (_) { return null; }
+const KLUCZ_SESJI = "danaco-diagnostic-sesja";
+const BEZCZYNNOSC_MS = 60 * 60 * 1000;
+const ODSTEP_SYGNALU_AKTYWNOSCI_MS = 60 * 1000;
+function wczytajSesje() {
+  try { return window.sessionStorage.getItem(KLUCZ_SESJI) || null; } catch (_) { return null; }
 }
-function ustawOdblokowanie(klucz) {
-  app.odblokowanie = klucz || null;
+function ustawSesje(klucz) {
+  app.sesja = klucz || null;
   try {
-    if (klucz) window.sessionStorage.setItem(KLUCZ_ODBLOKOWANIA, klucz); else window.sessionStorage.removeItem(KLUCZ_ODBLOKOWANIA);
-  } catch (_) { /* bez pamięci karty odblokowanie działa do odświeżenia strony */ }
-  rysujPrzyciskNapraw();
+    if (klucz) window.sessionStorage.setItem(KLUCZ_SESJI, klucz); else window.sessionStorage.removeItem(KLUCZ_SESJI);
+  } catch (_) { /* bez pamięci karty sesja trwa do odświeżenia strony */ }
+  pokazLogowanie();
 }
-function wymagaHasla(akcja) {
-  return !app.odblokowanie || akcja === "restart-serwera";
+function pokazLogowanie() {
+  const zalogowany = !!app.sesja;
+  document.body.classList.toggle("niezalogowany", !zalogowany);
+  id("logowanie").hidden = zalogowany;
+  if (!zalogowany) rysujLogowanie();
 }
-function naprawyDostepne() {
-  return app.tryb === "na-zywo" && !!app.stan && app.stan.akcje_mozliwe === true;
+function wylogujLokalnie(powod) {
+  if (oknoAkcji.open) { OKNO.zajete = false; oknoAkcji.close(); }
+  app.stan = app.stanZPliku;
+  app.dziennik = { wpisy: null, pobrano: 0, blad: null, trwa: false };
+  app.bladLogowania = powod || null;
+  ustawSesje(null);
+  odswiezWidok();
 }
-function rysujPrzyciskNapraw() {
-  const p = id("przycisk-naprawy");
-  if (!p) return;
-  p.hidden = !naprawyDostepne();
-  const odblokowane = !!app.odblokowanie;
-  p.classList.toggle("odblokowane", odblokowane);
-  p.replaceChildren(ikona(odblokowane ? "odblokowane" : "blokada"));
-  p.setAttribute("aria-label", odblokowane ? "Naprawy odblokowane. Zablokuj" : "Odblokuj naprawy");
-  p.setAttribute("data-opis", odblokowane ? OPISY.przyciski.zablokujNaprawy : OPISY.przyciski.odblokujNaprawy);
-  p.onclick = odblokowane ? zablokujNaprawy : otworzOknoOdblokowania;
+async function wyloguj() {
+  const klucz = app.sesja;
+  wylogujLokalnie(null);
+  if (klucz && app.adres) await zadanieJson(app.adres, "/api/sesja/wyloguj", { metoda: "POST", cialo: {}, limit: CZAS.limitStan, sesja: klucz });
 }
-function zapytajOHasloRaz() {
-  if (app.odblokowanie || !naprawyDostepne() || oknoAkcji.open) return;
-  try {
-    if (window.sessionStorage.getItem(KLUCZ_PYTANIA_O_HASLO)) return;
-    window.sessionStorage.setItem(KLUCZ_PYTANIA_O_HASLO, "1");
-  } catch (_) { return; }
-  otworzOknoOdblokowania();
+function opisPolaczeniaLogowania() {
+  const serwer = pobierz(app.stanZPliku, "serwer_akcji") || "danaco-nexus";
+  if (app.adres) return { ikona: "ok", tekst: "Połączono z serwerem " + (app.serwerUslugi || serwer) + "." };
+  if (app.tryb === "ladowanie") return { ikona: "info", tekst: "Łączę z serwerem " + serwer + "…" };
+  return { ikona: "uwaga", tekst: "Serwer " + serwer + " nie odpowiada. Sprawdź połączenie z siecią prywatną; strona spróbuje ponownie sama." };
 }
-function otworzOknoOdblokowania() {
-  ukryjDymek();
-  OKNO.kontekst = null;
-  OKNO.odpowiedz = null;
-  OKNO.zajete = false;
-  OKNO.wywolujacy = document.activeElement;
-  if (!oknoAkcji.open) oknoAkcji.showModal();
-  if (Date.now() < app.blokadaDo) {
-    rysujOkno("zablokowane", { odblokowanie: new Date(app.blokadaDo).toISOString(), komunikat: KOMUNIKATY_BLEDOW["za-duzo-prob"] });
-    return;
-  }
-  rysujOknoOdblokowania(null);
-}
-function rysujOknoOdblokowania(blad) {
-  zatrzymajOdliczanie();
-  oknoAkcji.setAttribute("aria-busy", "false");
-  const serwer = pobierz(app.stan, "serwer_akcji") || "danaco-nexus";
-  const naglowek = h("div", { klasa: "okno-naglowek" },
-    h("div", null, h("p", { klasa: "k-kicker" }, "Naprawy · " + serwer), h("h2", { id: "okno-akcji-tytul" }, "Odblokuj naprawy")),
-    przyciskZamknieciaOkna());
-  const formularz = h("form", { id: "formularz-odblokowania", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); odblokujNaprawy(); } },
-    h("div", { klasa: "okno-tresc" },
-      h("p", null, "Wpisz hasło właściciela raz. Potem naprawy na tej stronie działają bez hasła. Po godzinie bez napraw albo po zamknięciu karty strona poprosi o hasło ponownie."),
-      h("p", { klasa: "przyciszone" }, "Ponowne uruchomienie całego serwera zawsze wymaga hasła. Samo oglądanie strony hasła nie wymaga."),
+function rysujLogowanie() {
+  const karta = id("logowanie-karta");
+  if (!karta) return;
+  const poprzednie = id("logowanie-haslo");
+  const wpisane = poprzednie ? poprzednie.value : "";
+  const mialFokus = poprzednie && document.activeElement === poprzednie;
+  const stan = opisPolaczeniaLogowania();
+  const blokada = Date.now() < app.blokadaDo ? "Było za dużo błędnych prób. Logowanie odblokuje się około " + godzina(new Date(app.blokadaDo).toISOString()) + "." : null;
+  const blad = blokada || app.bladLogowania;
+  karta.replaceChildren(
+    h("div", null, h("p", { klasa: "k-kicker" }, "Stan serwerów Danaco"), h("h1", { klasa: "k-h2", id: "logowanie-tytul" }, "Zaloguj się")),
+    h("p", null, "Wpisz hasło właściciela, żeby zobaczyć stan serwerów i korzystać z napraw. Po godzinie bez aktywności strona poprosi o hasło ponownie."),
+    h("form", { id: "formularz-logowania", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); zaloguj(); } },
       h("div", { klasa: "pole" },
-        h("label", { for: "okno-haslo" }, "Hasło właściciela"),
-        h("input", { id: "okno-haslo", type: "password", autocomplete: "off" })),
-      h("p", { klasa: "blad-pola", id: "okno-blad", rola: "alert", hidden: blad ? null : true }, ikona("krytyczne"), h("span", { id: "okno-blad-tekst" }, blad || ""))),
-    h("div", { klasa: "okno-stopka" },
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.tylkoOgladam }, "Tylko oglądam"),
-      h("button", { type: "submit", klasa: "przycisk", id: "okno-wykonaj", opis: OPISY.przyciski.odblokujNaprawy }, "Odblokuj")));
-  oknoAkcji.replaceChildren(h("div", { klasa: "okno-wnetrze" }, naglowek, formularz));
-  const pole = id("okno-haslo");
-  if (pole) pole.focus();
+        h("label", { for: "logowanie-haslo" }, "Hasło właściciela"),
+        h("input", { id: "logowanie-haslo", type: "password", autocomplete: "current-password", "aria-describedby": "logowanie-opis" }),
+        h("p", { klasa: "podpowiedz", id: "logowanie-opis" }, "To samo hasło, którego używasz w poleceniu /haslo. Sprawdza je wyłącznie serwer danaco-nexus; hasło nie jest zapisywane i nie trafia do dziennika.")),
+      h("p", { klasa: "blad-pola", id: "logowanie-blad", rola: "alert", hidden: blad ? null : true }, ikona("krytyczne"), h("span", { id: "logowanie-blad-tekst" }, blad || "")),
+      h("p", null, h("button", { type: "submit", klasa: "przycisk", id: "logowanie-zaloguj", disabled: app.logowanieTrwa || !app.adres || !!blokada ? true : null, opis: OPISY.przyciski.zaloguj }, app.logowanieTrwa ? "Sprawdzam hasło…" : "Zaloguj się"))),
+    h("p", { klasa: "logowanie-stan", rola: "status" }, ikona(stan.ikona), h("span", null, stan.tekst)));
+  const pole = id("logowanie-haslo");
+  pole.value = wpisane;
+  if (mialFokus || !poprzednie) pole.focus();
 }
-async function odblokujNaprawy() {
-  if (OKNO.zajete) return;
-  const pole = id("okno-haslo");
+async function zaloguj() {
+  if (app.logowanieTrwa) return;
+  const pole = id("logowanie-haslo");
   const haslo = pole ? pole.value : "";
-  if (!haslo) {
-    pokazBladPola("Wpisz hasło właściciela.");
-    if (pole) pole.focus();
-    return;
-  }
-  OKNO.zajete = true;
-  const przycisk = id("okno-wykonaj");
-  if (przycisk) przycisk.disabled = true;
-  const odp = await zadanieUslugi("/api/akcje/odblokuj", { haslo });
-  OKNO.zajete = false;
-  if (!oknoAkcji.open) return;
-  if (odp.siec && odp.dane && odp.dane.ok === true && typeof odp.dane.odblokowanie === "string") {
-    ustawOdblokowanie(odp.dane.odblokowanie);
-    zamknijOkno();
-    powiadom("Naprawy są odblokowane.", "ok");
+  if (!haslo) { app.bladLogowania = "Wpisz hasło właściciela."; rysujLogowanie(); return; }
+  if (!app.adres) { app.bladLogowania = "Brak połączenia z serwerem danaco-nexus, więc nie można sprawdzić hasła."; rysujLogowanie(); return; }
+  app.logowanieTrwa = true;
+  app.bladLogowania = null;
+  rysujLogowanie();
+  const odp = await zadanieJson(app.adres, "/api/sesja/zaloguj", { metoda: "POST", cialo: { haslo }, limit: CZAS.limitAkcja, sesja: null });
+  app.logowanieTrwa = false;
+  if (odp.siec && odp.dane && odp.dane.ok === true && typeof odp.dane.sesja === "string") {
+    app.ostatniaAktywnosc = Date.now();
+    app.ostatniSygnalAktywnosci = Date.now();
+    app.bladLogowania = null;
+    ustawSesje(odp.dane.sesja);
+    cyklTeraz();
     return;
   }
   const b = bladZOdpowiedzi(odp);
-  if (b.kod === "za-duzo-prob") { zapamietajBlokade(b); rysujOkno("zablokowane", b); return; }
-  rysujOknoOdblokowania(b.komunikat + (b.pomoc ? " " + b.pomoc : ""));
+  if (b.kod === "za-duzo-prob") zapamietajBlokade(b);
+  app.bladLogowania = b.kod === "zle-haslo" ? "Hasło jest nieprawidłowe. Wpisz je jeszcze raz." : b.komunikat + (b.pomoc ? " " + b.pomoc : "");
+  rysujLogowanie();
+  const nowe = id("logowanie-haslo");
+  if (nowe) { nowe.value = ""; nowe.focus(); }
 }
-async function zablokujNaprawy() {
-  const klucz = app.odblokowanie;
-  ustawOdblokowanie(null);
-  if (klucz) await zadanieUslugi("/api/akcje/zablokuj", { odblokowanie: klucz });
-  powiadom("Naprawy są zablokowane. Następna naprawa poprosi o hasło.", "info");
+function zanotujAktywnosc() {
+  if (!app.sesja) return;
+  const teraz = Date.now();
+  app.ostatniaAktywnosc = teraz;
+  if (!app.adres || teraz - app.ostatniSygnalAktywnosci < ODSTEP_SYGNALU_AKTYWNOSCI_MS) return;
+  app.ostatniSygnalAktywnosci = teraz;
+  zadanieJson(app.adres, "/api/sesja/aktywnosc", { metoda: "POST", cialo: {}, limit: CZAS.limitStan }).then((r) => {
+    if (r.siec && r.dane && r.dane.kod === "sesja-wygasla") wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]);
+  });
+}
+function sprawdzBezczynnosc() {
+  if (app.sesja && Date.now() - app.ostatniaAktywnosc > BEZCZYNNOSC_MS) {
+    const klucz = app.sesja;
+    wylogujLokalnie("Wylogowano po godzinie bez aktywności. Zaloguj się ponownie.");
+    if (app.adres) zadanieJson(app.adres, "/api/sesja/wyloguj", { metoda: "POST", cialo: {}, limit: CZAS.limitStan, sesja: klucz });
+  }
+}
+function przygotujPrzyciskWylogowania() {
+  const p = id("przycisk-wyloguj");
+  p.replaceChildren(ikona("blokada"));
+  p.setAttribute("aria-label", "Wyloguj");
+  p.setAttribute("data-opis", OPISY.przyciski.wyloguj);
+  p.onclick = () => { wyloguj(); };
 }
 
 /* ---------- Przeglądanie opisów strzałkami (statystyki, legendy) ---------- */
@@ -4988,6 +4997,13 @@ document.addEventListener("focusin", (e) => {
 
 /* ---------- Komunikacja z usługą diagnostyki ---------- */
 
+function naglowkiZadania(o) {
+  const naglowki = {};
+  if (o.cialo) naglowki["Content-Type"] = "application/json";
+  const sesja = o.sesja === undefined ? app.sesja : o.sesja;
+  if (sesja) naglowki.Authorization = "Bearer " + sesja;
+  return naglowki;
+}
 async function zadanieJson(adres, sciezka, opcje) {
   const o = opcje || {};
   const kontroler = new AbortController();
@@ -4995,7 +5011,7 @@ async function zadanieJson(adres, sciezka, opcje) {
   try {
     const odp = await fetch(adres + sciezka, {
       method: o.metoda || "GET",
-      headers: o.cialo ? { "Content-Type": "application/json" } : undefined,
+      headers: naglowkiZadania(o),
       body: o.cialo ? JSON.stringify(o.cialo) : undefined,
       cache: "no-store",
       credentials: "omit",
@@ -5057,6 +5073,7 @@ async function polacz() {
   const wybrany = dobre.find((w) => w.serwer === akcyjny) || dobre[0];
   app.adres = wybrany.adres;
   app.serwerUslugi = wybrany.serwer;
+  if (!app.sesja) { if (app.tryb === "ladowanie") app.tryb = "brak-polaczenia"; rysujLogowanie(); return false; }
   return pobierzStan();
 }
 async function pobierzStan() {
@@ -5069,8 +5086,11 @@ async function pobierzStan() {
     app.bladPolaczenia = null;
     app.zrodloStanu = "usluga";
     odswiezWidok();
-    zapytajOHasloRaz();
     return true;
+  }
+  if (r.siec && r.dane && (r.dane.kod === "sesja-wygasla" || r.dane.kod === "zrodlo-niedozwolone")) {
+    wylogujLokalnie(r.dane.kod === "sesja-wygasla" ? KOMUNIKATY_BLEDOW["sesja-wygasla"] : r.dane.komunikat);
+    return false;
   }
   app.nieudane += 1;
   if (app.nieudane < CZAS.nieudaneDoUtraty) return false;
@@ -5099,8 +5119,9 @@ async function cykl() {
   if (app.cyklTrwa) return;
   app.cyklTrwa = true;
   try {
-    if (app.tryb === "na-zywo" || (app.tryb === "blad" && app.adres)) await pobierzStan();
+    if (app.sesja && (app.tryb === "na-zywo" || (app.tryb === "blad" && app.adres))) await pobierzStan();
     else await polacz();
+    if (!app.sesja) rysujLogowanie();
   } finally {
     app.cyklTrwa = false;
     zaplanujCykl(odstepCyklu());
@@ -5137,7 +5158,6 @@ function rysujPolaczenie() {
   }
   plakietkaWezel.setAttribute("tabindex", "0");
   uzgodnijZawartosc(kontener, [plakietkaWezel, opis ? h("span", { klasa: "stan-polaczenia-opis", klucz: "polaczenie|opis" }, opis) : null]);
-  rysujPrzyciskNapraw();
 }
 function rysujBaner() {
   const kontener = id("baner");
@@ -5194,8 +5214,12 @@ function przygotujPrzyciskiGorne() {
   menu.onclick = () => { if (id("menu").hidden) otworzMenu(); else zamknijMenu(true); };
 }
 function uruchom() {
-  app.odblokowanie = wczytajOdblokowanie();
+  app.sesja = wczytajSesje();
+  app.ostatniaAktywnosc = Date.now();
   przygotujPrzyciskiGorne();
+  przygotujPrzyciskWylogowania();
+  for (const zdarzenie of ["pointerdown", "keydown", "wheel", "touchstart"]) document.addEventListener(zdarzenie, zanotujAktywnosc, { passive: true, capture: true });
+  setInterval(sprawdzBezczynnosc, 30 * 1000);
   try { history.scrollRestoration = "manual"; } catch (_) { /* starsze przeglądarki */ }
   app.stanZPliku = wczytajStanPoczatkowy();
   app.stan = app.stanZPliku;
@@ -5210,6 +5234,7 @@ function uruchom() {
   }
   app.trasa = rozbierzAdres(location.hash);
   rysujWidok({ nowaStrona: true, przewinDo: st && st.odwiedzony ? liczbaLub(st.przewiniecie, 0) : 0 });
+  pokazLogowanie();
   window.addEventListener("hashchange", poZmianieAdresu);
   document.addEventListener("click", (e) => {
     const a = e.target.closest ? e.target.closest("a[href]") : null;
