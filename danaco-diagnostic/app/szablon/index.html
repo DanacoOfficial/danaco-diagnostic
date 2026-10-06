@@ -4871,7 +4871,6 @@ async function wyloguj() {
 }
 function opisPolaczeniaLogowania() {
   const serwer = pobierz(app.stanZPliku, "serwer_akcji") || "danaco-nexus";
-  if (app.adres) return { ikona: "ok", tekst: "Połączono z serwerem " + (app.serwerUslugi || serwer) + "." };
   if (app.tryb === "ladowanie") return { ikona: "info", tekst: "Łączę z serwerem " + serwer + "…" };
   return { ikona: "uwaga", tekst: "Serwer " + serwer + " nie odpowiada. Sprawdź połączenie z siecią prywatną; strona spróbuje ponownie sama." };
 }
@@ -4886,15 +4885,13 @@ function rysujLogowanie() {
   const blad = blokada || app.bladLogowania;
   karta.replaceChildren(
     h("div", null, h("p", { klasa: "k-kicker" }, "Stan serwerów Danaco"), h("h1", { klasa: "k-h2", id: "logowanie-tytul" }, "Zaloguj się")),
-    h("p", null, "Wpisz hasło właściciela, żeby zobaczyć stan serwerów i korzystać z napraw. Po godzinie bez aktywności strona poprosi o hasło ponownie."),
     h("form", { id: "formularz-logowania", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); zaloguj(); } },
       h("div", { klasa: "pole" },
-        h("label", { for: "logowanie-haslo" }, "Hasło właściciela"),
-        h("input", { id: "logowanie-haslo", type: "password", autocomplete: "current-password", "aria-describedby": "logowanie-opis" }),
-        h("p", { klasa: "podpowiedz", id: "logowanie-opis" }, "To samo hasło, którego używasz w poleceniu /haslo. Sprawdza je wyłącznie serwer danaco-nexus; hasło nie jest zapisywane i nie trafia do dziennika.")),
+        h("label", { for: "logowanie-haslo" }, "Hasło"),
+        h("input", { id: "logowanie-haslo", type: "password", autocomplete: "current-password" })),
       h("p", { klasa: "blad-pola", id: "logowanie-blad", rola: "alert", hidden: blad ? null : true }, ikona("krytyczne"), h("span", { id: "logowanie-blad-tekst" }, blad || "")),
       h("p", null, h("button", { type: "submit", klasa: "przycisk", id: "logowanie-zaloguj", disabled: app.logowanieTrwa || !app.adres || !!blokada ? true : null, opis: OPISY.przyciski.zaloguj }, app.logowanieTrwa ? "Sprawdzam hasło…" : "Zaloguj się"))),
-    h("p", { klasa: "logowanie-stan", rola: "status" }, ikona(stan.ikona), h("span", null, stan.tekst)));
+    app.adres ? null : h("p", { klasa: "logowanie-stan", rola: "status" }, ikona(stan.ikona), h("span", null, stan.tekst)));
   const pole = id("logowanie-haslo");
   pole.value = wpisane;
   if (mialFokus || !poprzednie) pole.focus();
