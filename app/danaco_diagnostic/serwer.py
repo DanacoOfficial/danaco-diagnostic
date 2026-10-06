@@ -422,6 +422,11 @@ class Obsluga(BaseHTTPRequestHandler):
         dziennik.akcja("info", akcja="pliki-wyslij", serwer=serwer, cel=parametry, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
         self._json({"ok": True, **wynik})
 
+    def _wylacz_serwer(self) -> None:
+        zadanie = self._profil_zalogowany("wylaczenie-serwera")
+        self.usluga.dodawanie.ustaw_wylaczony(zadanie, self.zrodlo())
+        self._json({"ok": True})
+
     def _zmien_haslo(self) -> None:
         zadanie = self._profil_zalogowany("zmiana-hasla")
         self._json(self.usluga.logowanie.zmien_haslo(zadanie, self._klucz_sesji(), self.zrodlo()))
@@ -511,6 +516,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/pliki/wyslij"): self._pliki_wyslij,
             ("POST", "/api/serwery/dodaj"): self._dodaj_serwer,
             ("POST", "/api/serwery/usun"): self._usun_serwer,
+            ("POST", "/api/serwery/wylacz"): self._wylacz_serwer,
             ("POST", "/api/sesja/aktywnosc"): self._aktywnosc,
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,
         }

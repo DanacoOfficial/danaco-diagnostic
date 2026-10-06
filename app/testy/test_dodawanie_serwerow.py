@@ -183,3 +183,25 @@ class TestAktualizacjiSasiadow(PrzypadekZKatalogiem):
         self.assertEqual(list(sasiedzi.informacje()), ["danaco-backup"])
         sasiedzi.odswiez(stare.sasiedzi[0])  # odpytanie usuniętego w trakcie zmiany nie wywraca wątku
 
+
+
+class TestWylaczonegoSerwera(TestDodawaniaSerwerow):
+    def test_oznaczenie_i_przywrocenie(self) -> None:
+        d = self.dodawanie(FalszywePolecenia({}))
+        d.ustaw_wylaczony({"nazwa": "danaco-server", "wylaczony": True}, "10.77.0.10")
+        self.assertTrue(json.loads(self.plik.read_text(encoding="utf-8"))["sasiedzi"][0]["wylaczony"])
+        self.assertTrue(self.ustawienia.sasiad("danaco-server").wylaczony)
+        d.ustaw_wylaczony({"nazwa": "danaco-server", "wylaczony": False}, "10.77.0.10")
+        self.assertNotIn("wylaczony", json.loads(self.plik.read_text(encoding="utf-8"))["sasiedzi"][0])
+        with self.assertRaises(BladAkcji):
+            d.ustaw_wylaczony({"nazwa": "danaco-server", "wylaczony": "tak"}, "10.77.0.10")
+
+    def test_wylaczony_nie_jest_odpytywany_i_nie_daje_alarmu(self) -> None:
+        from danaco_diagnostic import stan
+        u = ustawienia_probne(self.katalog, sasiedzi=[{**SASIAD_SERVER, "wylaczony": True}])
+        sasiedzi = Sasiedzi(u, Uwierzytelnianie(u))
+        with mock.patch.object(sasiedzi, "odswiez") as odswiez:
+            sasiedzi.odswiez_wszystkich()
+        odswiez.assert_not_called()
+        z = stan.zbiorczy(u, {"serwer": "danaco-nexus"}, {"danaco-server": sasiedzi.stan("danaco-server")}, time.time(), True, None)
+        self.assertEqual((z["serwery"]["danaco-server"]["wylaczony"], z["serwery"]["danaco-server"]["osiagalny"]), (True, False))

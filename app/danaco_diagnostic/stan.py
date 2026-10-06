@@ -74,6 +74,11 @@ def zbiorczy(
     granica_s = ustawienia.progi["sasiad_brak_s"][1]
     serwery: dict[str, Any] = {ustawienia.serwer: lokalny}
     for serwer, wpis in sasiedzi.items():
+        sasiad = ustawienia.sasiad(serwer)
+        if sasiad is not None and sasiad.wylaczony:
+            serwery[serwer] = {"serwer": serwer, "osiagalny": False, "wylaczony": True, "powod": f"Serwer {serwer} jest wyłączony.",
+                               "ostatni_stan": None}
+            continue
         swiezy = wpis.stan is not None and wpis.pobrano_unix is not None and teraz_unix - wpis.pobrano_unix <= granica_s
         serwery[serwer] = wpis.stan if swiezy else _stan_nieosiagalnego(serwer, wpis)
     kolejnosc = [ustawienia.serwer_akcji] if ustawienia.serwer_akcji in serwery else []

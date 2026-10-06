@@ -56,6 +56,8 @@ class Sasiad:
     adresy: tuple[str, ...]
     ssh: str | None = None
     ssh_konto: str = "admin"
+    # Serwer wyłączony celowo: zostaje na liście, ale nie jest odpytywany i nie daje alarmów.
+    wylaczony: bool = False
 
 
 @dataclass(frozen=True)
@@ -287,8 +289,10 @@ def _sasiedzi(dane: Any) -> tuple[Sasiad, ...]:
         raise _blad("sasiedzi", "musi być listą")
     wynik = []
     for wpis in dane:
-        if not isinstance(wpis, dict) or set(wpis) - {"serwer", "adresy", "ssh", "ssh_konto"}:
-            raise _blad("sasiedzi", "ma niepoprawny wpis (dozwolone: serwer, adresy, ssh, ssh_konto)")
+        if not isinstance(wpis, dict) or set(wpis) - {"serwer", "adresy", "ssh", "ssh_konto", "wylaczony"}:
+            raise _blad("sasiedzi", "ma niepoprawny wpis (dozwolone: serwer, adresy, ssh, ssh_konto, wylaczony)")
+        if not isinstance(wpis.get("wylaczony", False), bool):
+            raise _blad("sasiedzi.wylaczony", "musi być wartością true albo false")
         serwer = _tekst(wpis, "serwer")
         if not NAZWA_SERWERA.match(serwer):
             raise _blad("sasiedzi.serwer", f"zawiera niepoprawną nazwę „{serwer}”")
@@ -300,6 +304,7 @@ def _sasiedzi(dane: Any) -> tuple[Sasiad, ...]:
             adresy=tuple(_adres_url("sasiedzi.adresy", a) for a in adresy),
             ssh=_tekst_lub_nic(wpis, "ssh", None),
             ssh_konto=_tekst(wpis, "ssh_konto", "admin"),
+            wylaczony=wpis.get("wylaczony", False),
         ))
     return tuple(wynik)
 

@@ -131,6 +131,28 @@ class DodawanieSerwerow:
         opis = f"Serwer {nazwa} usunięty z listy." if tylko_lista else f"Program usunięty z serwera {nazwa}, serwer zdjęty z listy."
         dziennik.akcja("info", akcja="usuniecie-serwera", serwer=nazwa, zrodlo=zrodlo, wynik="ok", zdarzenie="wykonanie", komunikat=opis)
 
+    def ustaw_wylaczony(self, tresc: Any, zrodlo: str) -> None:
+        """Oznacza serwer jako wyłączony (bez odpytywania i alarmów) albo przywraca jego kontrolę."""
+        nazwa = tresc.get("nazwa") if isinstance(tresc, dict) else None
+        wylaczony = tresc.get("wylaczony") if isinstance(tresc, dict) else None
+        ustawienia = self._ustawienia()
+        if not isinstance(nazwa, str) or ustawienia.sasiad(nazwa) is None:
+            raise BladAkcji("serwer-nieznany", "Tego serwera nie ma na liście.")
+        if not isinstance(wylaczony, bool):
+            raise BladAkcji("dane-niepoprawne", "Niepoprawne dane.")
+
+        def zmiana(sasiedzi: list[dict[str, Any]]) -> list[dict[str, Any]]:
+            for s in sasiedzi:
+                if s.get("serwer") == nazwa:
+                    if wylaczony:
+                        s["wylaczony"] = True
+                    else:
+                        s.pop("wylaczony", None)
+            return sasiedzi
+        self._zmien_liste(zmiana)
+        dziennik.akcja("info", akcja="wylaczenie-serwera" if wylaczony else "wlaczenie-serwera", serwer=nazwa, zrodlo=zrodlo,
+                       wynik="ok", zdarzenie="wykonanie")
+
     # --- przebieg ----------------------------------------------------------------------------------
 
     def _sprawdz_dane(self, tresc: Any) -> tuple[str, str, str]:

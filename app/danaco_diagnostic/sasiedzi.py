@@ -173,7 +173,7 @@ class Sasiedzi:
         self._polaczenia_trwale = polaczenia_trwale
         self._polaczenia = {
             s.serwer: PolaczenieSsh(s, ustawienia.katalog_stanu / f"ssh-{s.ssh_konto}")
-            for s in ustawienia.sasiedzi if polaczenia_trwale and s.ssh
+            for s in ustawienia.sasiedzi if polaczenia_trwale and s.ssh and not s.wylaczony
         }
 
     def gniazdo(self, sasiad: Sasiad) -> Path | None:
@@ -195,13 +195,16 @@ class Sasiedzi:
             nowe = {s.serwer for s in ustawienia.sasiedzi}
             for serwer in stare - nowe:
                 del self._stany[serwer]
-                if (polaczenie := self._polaczenia.pop(serwer, None)) is not None:
-                    polaczenie.zamknij()
             for s in ustawienia.sasiedzi:
                 if s.serwer not in stare:
                     self._stany[s.serwer] = StanSasiada(s.serwer)
-                    if self._polaczenia_trwale and s.ssh:
-                        self._polaczenia[s.serwer] = PolaczenieSsh(s, ustawienia.katalog_stanu / f"ssh-{s.ssh_konto}")
+            # Połączenia trwałe tylko z serwerami na liście, które nie są wyłączone.
+            potrzebne = {s.serwer: s for s in ustawienia.sasiedzi if self._polaczenia_trwale and s.ssh and not s.wylaczony}
+            for serwer in set(self._polaczenia) - set(potrzebne):
+                self._polaczenia.pop(serwer).zamknij()
+            for serwer, s in potrzebne.items():
+                if serwer not in self._polaczenia:
+                    self._polaczenia[serwer] = PolaczenieSsh(s, ustawienia.katalog_stanu / f"ssh-{s.ssh_konto}")
             self.ustawienia = ustawienia
 
     # --- stan ----------------------------------------------------------------------------------
@@ -276,6 +279,8 @@ class Sasiedzi:
 
     def odswiez_wszystkich(self) -> None:
         for sasiad in self.ustawienia.sasiedzi:
+            if sasiad.wylaczony:
+                continue
             try:
                 self.odswiez(sasiad)
             except Exception as blad:  # noqa: BLE001 — wątek sąsiadów musi przeżyć błąd jednego odpytania

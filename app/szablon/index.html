@@ -3581,7 +3581,7 @@ function trescAlarmy(ctx) {
 const NAZWY_AKCJI = {
   "zakoncz-proces": "Zakończenie procesu", "restart-uslugi": "Ponowne uruchomienie usługi", "zwolnij-pamiec-podreczna": "Zwolnienie pamięci podręcznej",
   "zatrzymaj-maszyne": "Zatrzymanie maszyny", "restart-serwera": "Ponowne uruchomienie serwera",
-  "dodanie-serwera": "Dodanie serwera", "usuniecie-serwera": "Usunięcie serwera",
+  "dodanie-serwera": "Dodanie serwera", "usuniecie-serwera": "Usunięcie serwera", "wylaczenie-serwera": "Oznaczenie serwera jako wyłączonego", "wlaczenie-serwera": "Przywrócenie kontroli serwera",
   "pliki-zapisz": "Zapis pliku", "pliki-katalog": "Nowy katalog", "pliki-nazwa": "Zmiana nazwy", "pliki-usun": "Usunięcie do kosza",
   "pliki-wyslij": "Wysłanie pliku", "pliki-pobierz": "Pobranie pliku",
 };
@@ -3706,7 +3706,11 @@ const NAZWY_SEKCJI_STANU = { procesor: "procesor", pamiec: "pamięć", procesy: 
 function niedostepneSekcje(st) {
   return st ? Object.keys(NAZWY_SEKCJI_STANU).filter((k) => st[k] && typeof st[k] === "object" && st[k].dostepne === false).map((k) => NAZWY_SEKCJI_STANU[k]) : [];
 }
+function wylaczony(wpis) {
+  return !!wpis && wpis.wylaczony === true;
+}
 function werdykt(wpis, st) {
+  if (wylaczony(wpis)) return { poziom: "neutralna", ikona: "neutralna", tekst: "Wyłączony", opis: "Diagnostyka nie sprawdza tego serwera." };
   if (!wpis || wpis.osiagalny === false) {
     return { poziom: "krytyczne", ikona: "krytyczne", tekst: "Brak łączności", opis: tekstLub(wpis && wpis.powod, "Serwer nie odpowiada.") };
   }
@@ -3726,7 +3730,7 @@ function kontekstSerwera(nazwa) {
   const wpis = pobierz(app.stan, "serwery", nazwa);
   const st = stanSerwera(wpis);
   const niedostepny = !wpis || wpis.osiagalny === false;
-  return { nazwa, wpis, st, niedostepny, blokada: niedostepny ? "Serwer " + nazwa + " nie odpowiada, więc nie można na nim niczego naprawiać." : powodBlokadyNapraw(nazwa) };
+  return { nazwa, wpis, st, niedostepny, wylaczony: wylaczony(wpis), blokada: niedostepny ? "Serwer " + nazwa + " nie odpowiada, więc nie można na nim niczego naprawiać." : powodBlokadyNapraw(nazwa) };
 }
 function opisSystemu(st) {
   if (!st) return "";
@@ -3738,6 +3742,7 @@ function opisSystemu(st) {
 }
 function znacznikSerwera(nazwa) {
   const wpis = pobierz(app.stan, "serwery", nazwa);
+  if (wylaczony(wpis)) return null;
   if (!wpis || wpis.osiagalny === false) return { tekst: "!", poziom: "krytyczne", etykieta: "brak łączności" };
   const st = stanSerwera(wpis);
   const kryt = liczbaAlarmow(st, "krytyczny");
@@ -3747,6 +3752,7 @@ function znacznikSerwera(nazwa) {
   return null;
 }
 function uwagiOStanieSerwera(ctx) {
+  if (ctx.wylaczony) return komunikat("info", "Serwer jest wyłączony. Diagnostyka go nie sprawdza i nie zgłasza dla niego alarmów.");
   if (ctx.niedostepny) {
     return komunikat("krytyczne", tekstLub(ctx.wpis && ctx.wpis.powod, "Brak połączenia z serwerem " + ctx.nazwa + ".") + (ctx.st && ctx.st.zebrano ? " Strona pokazuje ostatni znany stan z " + dataGodzina(ctx.st.zebrano) + "." : " Nie ma żadnego zapisanego stanu tego serwera."));
   }
@@ -3803,6 +3809,7 @@ function problemyPulpitu() {
   const wynik = [];
   for (const nazwa of kolejnoscSerwerow()) {
     const ctx = kontekstSerwera(nazwa);
+    if (ctx.wylaczony) continue;
     if (ctx.niedostepny) {
       wynik.push({ waga: 0, wezel: (i) => h("li", { klasa: "alarm krytyczny", klucz: "problem|" + nazwa + "|brak", "data-pozycja": String(i) },
         plakietka("krytyczne", "Brak łączności"),
@@ -3828,7 +3835,7 @@ function ostatnieNaprawyPulpitu() {
 function widokPulpit() {
   const nazwy = kolejnoscSerwerow();
   const werdykty = nazwy.map((n) => ({ n, w: werdykt(pobierz(app.stan, "serwery", n), stanSerweraPoNazwie(n)) }));
-  const zle = werdykty.filter((x) => x.w.poziom !== "ok");
+  const zle = werdykty.filter((x) => x.w.poziom !== "ok" && x.w.poziom !== "neutralna");
   let lead;
   if (!nazwy.length) lead = "Stan nie zawiera żadnego serwera.";
   else if (!zle.length) lead = nazwy.length === 2 ? "Oba serwery działają bez zastrzeżeń." : "Wszystkie serwery działają bez zastrzeżeń.";
@@ -4582,18 +4589,36 @@ async function usunSerwer(nazwa, tylkoLista) {
   sw.bladUsuwania = { tekst: bladZOdpowiedzi(r).komunikat, moznaZListy: !tylkoLista && !!(r.dane && r.dane.kod === "odinstalowanie-nieudane") };
   odswiezWidok();
 }
+async function przelaczWylaczenie(nazwa, wylacz) {
+  const sw = app.serwery;
+  if (sw.zajete) return;
+  sw.zajete = true;
+  sw.bladUsuwania = null;
+  odswiezWidok();
+  const r = await zadanieJson(app.adres, "/api/serwery/wylacz", { metoda: "POST", cialo: { nazwa, wylaczony: wylacz }, limit: CZAS.limitAkcja });
+  sw.zajete = false;
+  if (r.siec && r.dane && r.dane.ok === true) { cyklTeraz(); return; }
+  if (r.siec && r.dane && r.dane.kod === "sesja-wygasla") { wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
+  sw.bladUsuwania = { tekst: bladZOdpowiedzi(r).komunikat, moznaZListy: false };
+  odswiezWidok();
+}
 function akcjeSerwera(nazwa) {
   const sw = app.serwery;
   if (!moznaZmieniacSerwery()) return null;
   const pliki = h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(nazwa, "/"), klucz: "pliki-serwera|" + nazwa }, ikona("katalog"), "Pliki");
   if (nazwa === app.stan.zrodlo || nazwa === app.stan.serwer_akcji) return [pliki];
+  const jestWylaczony = wylaczony(pobierz(app.stan, "serwery", nazwa));
+  const przelacznik = h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "wylacz-serwer|" + nazwa, disabled: sw.zajete ? true : null,
+    opis: jestWylaczony ? "Diagnostyka znów będzie sprawdzać ten serwer." : "Serwer zostaje na liście, ale diagnostyka go nie sprawdza i nie zgłasza alarmów.",
+    onclick: () => przelaczWylaczenie(nazwa, !jestWylaczony) }, jestWylaczony ? "Włącz kontrolę" : "Oznacz jako wyłączony");
   if (sw.usuwany !== nazwa) {
-    return [pliki, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "usun-serwer|" + nazwa,
-      onclick: () => { sw.usuwany = nazwa; sw.bladUsuwania = null; odswiezWidok(); } }, "Usuń serwer")];
+    return [jestWylaczony ? null : pliki, przelacznik, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "usun-serwer|" + nazwa,
+      onclick: () => { sw.usuwany = nazwa; sw.bladUsuwania = null; odswiezWidok(); } }, "Usuń serwer"),
+      sw.bladUsuwania ? h("p", { klasa: "blad-pola", rola: "alert", klucz: "wylacz-serwer-blad" }, ikona("krytyczne"), h("span", null, sw.bladUsuwania.tekst)) : null];
   }
-  return [pliki, h("span", { klasa: "rzad-przyciskow", klucz: "usun-serwer-potwierdz|" + nazwa },
-    h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: sw.zajete ? true : null, onclick: () => usunSerwer(nazwa, false),
-      opis: "Usuwa program diagnostyki z serwera " + nazwa + " i zdejmuje serwer z listy." }, sw.zajete ? "Usuwam…" : "Usuń " + nazwa),
+  return [jestWylaczony ? null : pliki, h("span", { klasa: "rzad-przyciskow", klucz: "usun-serwer-potwierdz|" + nazwa },
+    h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: sw.zajete ? true : null, onclick: () => usunSerwer(nazwa, jestWylaczony),
+      opis: jestWylaczony ? "Zdejmuje wyłączony serwer z listy." : "Usuwa program diagnostyki z serwera " + nazwa + " i zdejmuje serwer z listy." }, sw.zajete ? "Usuwam…" : (jestWylaczony ? "Usuń " + nazwa + " z listy" : "Usuń " + nazwa)),
     sw.bladUsuwania && sw.bladUsuwania.moznaZListy ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: sw.zajete ? true : null,
       onclick: () => usunSerwer(nazwa, true) }, "Usuń tylko z listy") : null,
     h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { sw.usuwany = null; sw.bladUsuwania = null; odswiezWidok(); } }, "Anuluj")),
@@ -4960,7 +4985,7 @@ function aktualizujTytul(w) {
   if (app.stan) {
     for (const nazwa of kolejnoscSerwerow()) {
       const wpis = app.stan.serwery[nazwa];
-      if (!wpis || wpis.osiagalny === false) krytyczne += 1;
+      if ((!wpis || wpis.osiagalny === false) && !wylaczony(wpis)) krytyczne += 1;
       krytyczne += liczbaAlarmow(stanSerwera(wpis), "krytyczny");
     }
   }

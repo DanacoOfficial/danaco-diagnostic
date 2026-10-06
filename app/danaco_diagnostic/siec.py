@@ -94,6 +94,8 @@ def _wireguard(k: Kontekst) -> dict[str, Any]:
 def _sasiedzi(k: Kontekst) -> list[dict[str, Any]]:
     wynik = []
     for sasiad in k.ustawienia.sasiedzi:
+        if sasiad.wylaczony:
+            continue
         wpis = k.sasiedzi.get(sasiad.serwer)
         if wpis is None:
             wpis = {"droga": "brak", "osiagalny": False, "opoznienie_ms": None, "ostatni_kontakt": None,
