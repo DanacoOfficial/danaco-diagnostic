@@ -23,6 +23,8 @@ Nice=10
 MemoryMax=512M
 TasksMax=512
 ProtectSystem=full
+# Profil właściciela (urządzenia logowania) leży obok ustawień; reszta /etc zostaje tylko do odczytu.
+ReadWritePaths=-/etc/danaco/danaco-diagnostic
 PrivateTmp=yes
 ProtectKernelModules=yes
 ProtectClock=yes

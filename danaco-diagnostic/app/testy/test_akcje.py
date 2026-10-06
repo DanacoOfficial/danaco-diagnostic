@@ -404,23 +404,16 @@ class TestPrzepływuIDziennika(PodstawaAkcji):
         token = self.przygotuj("zwolnij-pamiec-podreczna")["token"]
         self.assertEqual(self.kod_bledu(self.akcje.wykonaj, {"token": token}, "10.0.0.1"), "zle-zadanie")
 
-    def test_logowanie_i_naprawy_bez_hasla(self) -> None:
-        odpowiedz = self.akcje.zaloguj({"haslo": HASLO_PROBNE}, "10.0.0.1")
-        self.assertEqual(odpowiedz["bezczynnosc_s"], 3600)
+    def test_zalogowany_naprawia_bez_hasla(self) -> None:
         for _ in range(2):
             token = self.przygotuj("zwolnij-pamiec-podreczna")["token"]
             self.assertTrue(self.akcje.wykonaj({"token": token}, "10.0.0.1", zalogowany=True)["ok"])
         token = self.przygotuj("zwolnij-pamiec-podreczna")["token"]
         self.assertEqual(self.kod_bledu(self.akcje.wykonaj, {"token": token}, "10.0.0.1"), "zle-zadanie")
-        self.assertEqual(self.kod_bledu(self.akcje.zaloguj, {"haslo": "zle-haslo-xx"}, "10.0.0.1"), "zle-haslo")
-        self.assertEqual(self.kod_bledu(self.akcje.zaloguj, {}, "10.0.0.1"), "zle-zadanie")
-        self.akcje.wyloguj(odpowiedz["sesja"], "10.0.0.1")
+        self.akcje.wyloguj("klucz-sesji-probny", "10.0.0.1")
         tekst = "\n".join(t for _, t in self.wpisy)
-        self.assertIn("zdarzenie=logowanie", tekst)
-        self.assertIn("zdarzenie=logowanie zrodlo=10.0.0.1 wynik=odmowa:zle-haslo", tekst)
         self.assertIn("zdarzenie=wylogowanie", tekst)
-        self.assertNotIn(odpowiedz["sesja"], tekst)
-        self.assertNotIn(HASLO_PROBNE, tekst)
+        self.assertNotIn("klucz-sesji-probny", tekst)
 
     def test_token_z_innego_adresu(self) -> None:
         token = self.przygotuj("zwolnij-pamiec-podreczna", zrodlo="10.0.0.1")["token"]

@@ -51,6 +51,73 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
 - Brama: `/etc/caddy/witryny/diagnostyka.caddy` → `127.0.0.1:9182`; wystawienie dopiero po działającym drugim
   kroku.
 
+- 06.10.2026 ok. 20:15 UTC: kod etapu 1 na gałęzi `rozbudowa-etap-1` (commit `018bf9c`, wysłana na GitHub).
+  Wdrożona produkcja nadal na `main` (`83d3f0b`): logowanie samym hasłem, bez bramy.
+
+## Stan kodu etapu 1 (gałąź `rozbudowa-etap-1`)
+Gotowe (w `app/danaco_diagnostic/`):
+- `cbor.py` — dekoder CBOR dla WebAuthn.
+- `klucze_dostepu.py` — opcje rejestracji i logowania, weryfikacja odpowiedzi (ES256, RS256, atestacja `none`,
+  wymagana weryfikacja użytkownika, kontrola pochodzenia, rpId i licznika).
+- `profil.py` — profil właściciela (e-mail, urządzenia), plik 0600, `maska_email`.
+- `poczta.py` — wysyłka SMTP STARTTLS z logowaniem (hasło z pliku).
+- `logowanie.py` — klasa `Logowanie`: `zaloguj` (hasło → `{"krok":"drugi","logowanie":token,"klucz_dostepu":opcje|null,
+  "kod_email":bool,"email":maska}`), `zaloguj_kluczem`, `wyslij_kod`, `zaloguj_kodem`, `opcje_urzadzenia`,
+  `dodaj_urzadzenie`; powiadomienia e-mail przy logowaniu kodem i dodaniu urządzenia.
+- `uwierzytelnianie.py` — `rozpocznij_logowanie`, `wyzwanie_logowania`, `odbierz_wyzwanie_logowania`, `nowy_kod`,
+  `sprawdz_kod` (błędny kod liczy się do blokady adresu), `zakoncz_logowanie`, `wyzwanie_rejestracji`,
+  `odbierz_wyzwanie_rejestracji`; dawne `zaloguj` usunięte.
+- `serwer.py` — trasy `POST /api/sesja/zaloguj|klucz|kod/wyslij|kod`, `POST /api/profil/urzadzenie/opcje`,
+  `POST /api/profil/urzadzenie`; tryb bramy (`SerwerHTTP(..., brama=True)`): źródło z `X-Forwarded-For`, wymagany
+  `Origin`, bez wyjątku dla narzędzi lokalnych, `/api/stan/lokalny` i `/api/wewnetrzne/akcja` zamknięte.
+- `usluga.py` — tworzy `Logowanie` (z `Profil` i `Poczta`), nasłuch bramy na `127.0.0.1:port_bramy`.
+- `ustawienia.py` — nowe pola: `port_bramy`, `adres_publiczny`, `email_wlasciciela`, `poczta`
+  (`serwer`, `port`, `nadawca`, `plik_hasla`), `profil`; właściwość `rp_id`.
+- `akcje.py` — usunięte `zaloguj` (jest w `logowanie.py`); `wykonaj(..., zalogowany=True)` bez hasła.
+Testy: `test_uwierzytelnianie.py` i `test_akcje.py` przechodzą (nowe: `TestLogowaniaWstepnego`).
+
+Do zrobienia w etapie 1, po kolei:
+1. [gotowe `1fb8caa`] `testy/test_serwer.py`: `FalszywaUsluga` potrzebuje `logowanie` (Profil w katalogu testu, Poczta z
+   `wyslij_smtp` zapisującym wiadomości) i `uwierzytelnianie`; pomocnik `zaloguj()` = `POST /api/sesja/zaloguj`
+   → `POST /api/sesja/kod/wyslij` → kod z przechwyconej wiadomości → `POST /api/sesja/kod`. Dopisać testy bramy
+   (źródło z `X-Forwarded-For`, brak `Origin` → 403, `/api/stan` bez sesji → 401 nawet z 127.0.0.1,
+   `/api/stan/lokalny` → 403). Obecnie padają: `test_zrodlo_zadania`, `test_logowanie_otwiera_podglad…`,
+   `test_odswiezanie_stanu…`, `test_stan_lokalny…`.
+2. [gotowe] Nowy `testy/test_logowanie.py`: symulowany uwierzytelniacz (klucz EC z `cryptography`, mały koder CBOR w teście)
+   — rejestracja, logowanie kluczem, zły podpis, inne pochodzenie, cofnięty licznik; logowanie kodem z
+   powiadomieniem; brak poczty.
+3. [gotowe `d5b89b5`, scenariusz kodu `0b…`] Strona (`app/szablon/index.html`, sekcja „Logowanie”): po haśle ekran drugiego kroku — przycisk „Użyj Windows
+   Hello / odcisku palca” (`navigator.credentials.get` z opcjami `klucz_dostepu`, pola base64url ↔ ArrayBuffer)
+   albo „Wyślij kod na e-mail” i pole kodu; po logowaniu kodem pod adresem publicznym propozycja „Dodaj to
+   urządzenie” (`navigator.credentials.create`). Ekran bez akapitów objaśnień (pamięć: interfejs-bez-objasnien).
+   Scenariusze Playwright i atrapa `stub-api.cjs`: nowe trasy; Windows Hello przez wirtualny uwierzytelniacz CDP
+   (`WebAuthn.enable`, `WebAuthn.addVirtualAuthenticator`) albo test samego przepływu kodu.
+4. [gotowe `7a30a2b`; jednostka: `ReadWritePaths=-/etc/danaco/danaco-diagnostic`, bo `ProtectSystem=full` blokuje zapis profilu] README programu (logowanie dwuetapowe, brama, poczta, profil) i `diagnostic-config/ustawienia-danaco-nexus.json`:
+   `"port_bramy": 9182`, `"adres_publiczny": "https://diagnostyka.danaco-group.pl"`,
+   `"email_wlasciciela": "dnaharnowicz@danaco-group.pl"`, `"poczta": {"serwer": "mail.danaco-group.pl", "port": 587,
+   "nadawca": "noreply@danaco-group.pl", "plik_hasla": "/etc/danaco/danaco-diagnostic/poczta.haslo"}`. Uwaga: żywe
+   ustawienia to `/etc/danaco/danaco-diagnostic/ustawienia.json` (dowiązanie do katalogu wyjścia) — instalator
+   sprawdzić, czy nadpisuje je wartościami startowymi.
+5. Pełne testy (`PYTHONPYCACHEPREFIX=$TMPDIR/pycache /usr/bin/python3 -m unittest discover -s app/testy -t app`
+   i z `DANACO_TESTY_PRZEGLADARKA=1 … -p test_strona_przegladarka.py`), scalenie do `main`, wdrożenie
+   `app/danaco-diagnostic-zainstaluj --zdalnie danaco-server`, próba logowania kodem na żywo (wiadomość przyjdzie
+   na dnaharnowicz@danaco-group.pl — uprzedzić właściciela).
+6. Brama: `/etc/caddy/witryny/diagnostyka.caddy` (wzór: inne pliki w tym katalogu; `reverse_proxy 127.0.0.1:9182`,
+   nagłówki bezpieczeństwa, HSTS), `caddy validate`, przeładowanie przez gniazdo `unix//run/caddy/admin.sock`,
+   sprawdzenie `https://diagnostyka.danaco-group.pl` z zewnątrz, potem pierwsze dodanie urządzenia przez
+   właściciela (komputer: twarz, telefon: odcisk palca).
+
+## Jak przejąć tę pracę na innym koncie
+1. Sesja źródłowa: `65b14cfa` (konto `admin`, katalog sesji `/danaco/sesje/admin/2026-10-06-65b14cfa`).
+2. Na koncie przejmującym: `danaco-przejmij-sesje 65b14cfa`, potem `cd /danaco && claude --resume
+   65b14cfa-9eb3-48ac-87ae-3fe2f83ac555` (albo w aplikacji: nowa sesja w `/danaco` i wznowienie z listy).
+   Gdy wznowienie się nie da: nowa sesja, polecenie „przejmij sesję 65b14cfa i kontynuuj rozbudowę diagnostyki”.
+3. Kontynuujący czyta ten plik, `git -C /danaco/projekty/danaco-serwer-config log --oneline -5` na gałęzi
+   `rozbudowa-etap-1` i zaczyna od punktu 1 listy „Do zrobienia w etapie 1”.
+4. Zasady właściciela, których trzymać się bezwzględnie: odpowiedzi krótkie i prostym językiem; tylko jasny
+   motyw; ekrany bez akapitów objaśnień; poczta Nexusa (danaco-nexus) nie do tych celów — tylko
+   `noreply@danaco-group.pl` na poczcie firmowej; zapis stanu w tym pliku po każdym kroku; commit po każdym kroku.
+5. Push na GitHub: `GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c credential.helper='!gh auth git-credential' push`.
+
 ## Następny krok
-Etap 1: kod usługi — moduły `cbor.py`, `klucze_dostepu.py`, `profil.py`, `poczta.py`, logowanie dwuetapowe
-w `uwierzytelnianie.py`/`akcje.py`/`serwer.py`, nasłuch bramy; potem strona, testy, Caddy.
+Punkt 5 listy „Do zrobienia w etapie 1”: pełne testy, scalenie, wdrożenie. Żywe `ustawienia.json` na danaco-nexus (`/danaco-diagnostic/diagnostic-config/ustawienia.json`) instalator NIE nadpisuje — dopisać nowe pola ręcznie (sudo), tak jak w pliku startowym.

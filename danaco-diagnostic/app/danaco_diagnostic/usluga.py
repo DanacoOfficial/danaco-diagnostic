@@ -13,7 +13,10 @@ from . import stan as modul_stanu
 from .akcje import Akcje
 from .dziennik import dziennik
 from .kontekst import Kontekst
+from .logowanie import Logowanie
 from .pliki import zapisz_atomowo
+from .poczta import Poczta
+from .profil import Profil
 from .sasiedzi import Sasiedzi
 from .serwer import SerwerHTTP
 from .strona import Strona
@@ -51,6 +54,7 @@ class Usluga:
         self.uwierzytelnianie = Uwierzytelnianie(ustawienia)
         self.sasiedzi = Sasiedzi(ustawienia, self.uwierzytelnianie, polaczenia_trwale=True)
         self.akcje = Akcje(ustawienia, self.uwierzytelnianie, self.sasiedzi, self.poprzednia)
+        self.logowanie = Logowanie(ustawienia, self.uwierzytelnianie, Profil(ustawienia.profil, ustawienia.email_wlasciciela), Poczta(ustawienia.poczta))
         self.strona = Strona(ustawienia)
         self._blokada = threading.Lock()
         self._lokalny: dict[str, Any] | None = None
@@ -165,10 +169,13 @@ class Usluga:
         dziennik.otworz()
         dziennik.ustaw_katalog_akcji(self.ustawienia.katalog_logow)
         dziennik.usun_stare_pliki_akcji()
-        for adres in self.ustawienia.nasluch:
-            serwer = SerwerHTTP((adres, self.ustawienia.port), self)
+        nasluchy = [(adres, self.ustawienia.port, False) for adres in self.ustawienia.nasluch]
+        if self.ustawienia.port_bramy:
+            nasluchy.append(("127.0.0.1", self.ustawienia.port_bramy, True))
+        for adres, port, brama in nasluchy:
+            serwer = SerwerHTTP((adres, port), self, brama=brama)
             self._serwery.append(serwer)
-            self._uruchom_watek(lambda serwer=serwer: serwer.serve_forever(poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S), f"http-{adres}")
+            self._uruchom_watek(lambda serwer=serwer: serwer.serve_forever(poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S), f"http-{adres}:{port}")
         self._uruchom_watek(self._petla_zbierania, "zbieranie")
         self._uruchom_watek(self._petla_sasiadow, "sasiedzi")
         self._czekaj_na_pierwsza_probke()

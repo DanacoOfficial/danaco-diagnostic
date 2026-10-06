@@ -36,8 +36,11 @@ nie czyści. Reguła tmpfiles powstaje tylko dla wyjścia w `/danaco/wymiana` (c
    adres usługi: `http://10.77.0.2:9180` (danaco-nexus) lub `http://10.77.0.1:9180` (danaco-server) w tunelu danaco-vrack.
 2. Gdy usługa jest osiągalna, strona odświeża stan co 5 s i włącza przyciski napraw; gdy nie — pokazuje, od kiedy jest
    stan z pliku, i wyłącza przyciski z podaniem powodu.
-3. Logowanie: strona bez zalogowania pokazuje tylko ekran logowania (hasło właściciela, to samo co polecenie `/haslo`,
-   sprawdza danaco-nexus). Po zalogowaniu działa wszystko, także naprawy, bez kolejnych haseł. Wylogowanie: kłódka
+3. Logowanie: strona bez zalogowania pokazuje tylko ekran logowania. Najpierw hasło właściciela (to samo co polecenie
+   `/haslo`, sprawdza danaco-nexus), potem drugi krok: twarz lub odcisk palca (Windows Hello, klucz dostępu — tylko pod
+   adresem `https://diagnostyka.danaco-group.pl`) albo sześciocyfrowy kod wysłany e-mailem. Po logowaniu kodem pod
+   adresem publicznym strona proponuje dodanie urządzenia. Po zalogowaniu działa wszystko, także naprawy, bez
+   kolejnych haseł. Wylogowanie: kłódka
    w nagłówku, zamknięcie karty albo godzina bez kliknięć i klawiszy (samo odświeżanie stanu się nie liczy).
 4. Naprawa: przycisk → okno z opisem skutków, ryzykiem i informacją, czy da się ją cofnąć → potwierdzenie → wynik.
    Restart serwera wymaga dodatkowo wpisania nazwy serwera.
@@ -243,14 +246,34 @@ plik nie jest zmieniany). Limit: 5 błędów z adresu w 15 min blokuje adres na 
 na 60 min, po błędzie 2 s zwłoki; liczniki są w pamięci usługi (restart je zeruje — świadomie, restart wymaga roota). Hasła nie widać w
 dzienniku, plikach ani poleceniach do drugiego serwera.
 
-**Logowanie**: `POST /api/sesja/zaloguj {"haslo"}` (limity prób jak wyżej) zwraca `{"sesja", "bezczynnosc_s": 3600}` — losowy
-klucz w pamięci usługi, związany z adresem, najwyżej 10 aktywnych. Strona wysyła go w nagłówku `Authorization: Bearer …`
-i trzyma w `sessionStorage` karty. Bez ważnej sesji `GET /api/stan`, `GET /api/akcje/dziennik`, `przygotuj` i `wykonaj`
-zwracają 401 `sesja-wygasla`; wyjątek: narzędzia lokalne (127.0.0.1 bez nagłówka `Origin`), które w `wykonaj` podają hasło.
-Ważność przedłużają `przygotuj`, `wykonaj` i `POST /api/sesja/aktywnosc` (strona wysyła go najwyżej co minutę po kliknięciu
-albo klawiszu); `POST /api/sesja/wyloguj` kończy sesję. `GET /api/stan/lokalny` odpowiada tylko drugiemu serwerowi.
+**Logowanie**: dwa kroki. `POST /api/sesja/zaloguj {"haslo"}` (limity prób jak wyżej) zwraca `{"krok": "drugi",
+"logowanie", "klucz_dostepu", "kod_email", "email"}` — token logowania wstępnego (5 min, związany z adresem), opcje
+WebAuthn (tylko gdy żądanie przyszło z `adres_publiczny` i profil ma urządzenia), czy działa kod e-mailem i
+zamaskowany adres. Drugi krok: `POST /api/sesja/klucz {"logowanie", "odpowiedz"}` (WebAuthn: ES256/RS256, atestacja
+`none`, wymagana weryfikacja użytkownika, kontrola pochodzenia, rpId i licznika) albo `POST /api/sesja/kod/wyslij
+{"logowanie"}` (6 cyfr, ważny 10 min, najwyżej 5 wysyłek co 30 s) i `POST /api/sesja/kod {"logowanie", "kod"}` (5 prób;
+błędny kod liczy się do blokady adresu jak złe hasło). Wynik: `{"sesja", "bezczynnosc_s": 3600}` — klucz w pamięci
+usługi, związany z adresem, najwyżej 10 aktywnych. Strona wysyła go w nagłówku `Authorization: Bearer …` i trzyma
+w `sessionStorage` karty. Bez ważnej sesji `GET /api/stan`, `GET /api/akcje/dziennik`, `przygotuj` i `wykonaj`
+zwracają 401 `sesja-wygasla`; wyjątek: narzędzia lokalne (127.0.0.1 bez nagłówka `Origin`, nie przez bramę), które
+w `wykonaj` podają hasło. Ważność przedłużają `przygotuj`, `wykonaj` i `POST /api/sesja/aktywnosc` (strona wysyła go
+najwyżej co minutę po kliknięciu albo klawiszu); `POST /api/sesja/wyloguj` kończy sesję. Urządzenia: zalogowana
+strona pod adresem publicznym — `POST /api/profil/urzadzenie/opcje`, potem `POST /api/profil/urzadzenie
+{"odpowiedz", "nazwa"}`. Logowanie kodem i dodanie urządzenia wysyłają właścicielowi powiadomienie e-mailem.
+
+**Profil i poczta**: profil właściciela (`profil`, domyślnie `/etc/danaco/danaco-diagnostic/wlasciciel.json`, root
+0600): adres e-mail (na start z `email_wlasciciela`) i urządzenia z kluczami publicznymi. Poczta (`poczta`): poczta
+firmowa `mail.danaco-group.pl:587`, STARTTLS, konto `noreply@danaco-group.pl`, hasło w `plik_hasla` (root 0600).
+Poczty Nexusa (danaco-nexus.pl) program nie używa. Jednostka ma `ReadWritePaths=-/etc/danaco/danaco-diagnostic`.
+
+**Brama HTTPS**: `port_bramy` (9182) — osobny nasłuch `127.0.0.1` tylko dla Caddy (witryna
+`diagnostyka.danaco-group.pl`). Adres klienta z `X-Forwarded-For` (Caddy podmienia go na adres połączenia), wymagany
+`Origin`, bez wyjątku dla narzędzi lokalnych; `/api/stan/lokalny` i `/api/wewnetrzne/akcja` zamknięte. Rekord DNS
+`diagnostyka A 5.39.69.152` w strefie OVH danaco-group.pl.
+
 danaco-server nie loguje i nie pokazuje stanu przeglądarce. Plik `index.html` (także na dysku K:) nie zawiera danych
-serwerów — tylko adresy usługi. Zdarzenia dziennika: `logowanie`, `wylogowanie`; klucza nie widać w dzienniku.
+serwerów — tylko adresy usługi. Zdarzenia dziennika: `logowanie`, `kod-email`, `urzadzenie`, `wylogowanie`; kluczy,
+kodów i haseł nie widać w dzienniku.
 
 **Akcje na danaco-server**: hasło sprawdza tylko danaco-nexus. Po sprawdzeniu wysyła polecenie `{"akcja", "cel", "tryb": "przygotuj"|"wykonaj",
 "zlecil", "czas", "nonce"}` (JSON z posortowanymi kluczami) z nagłówkiem `X-Danaco-Diagnostic-Podpis: HMAC-SHA256(klucz, treść)` — HTTP przez
@@ -267,7 +290,9 @@ konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednost
 ### Kody błędów
 `zle-haslo`, `haslo-nieustawione`, `za-duzo-prob` (z `odblokowanie`), `token-niewazny`, `potwierdzenie-niezgodne`, `cel-niedozwolony` (komunikat
 = powód), `cel-zmienil-sie`, `akcja-nieznana`, `serwer-nieznany`, `serwer-niedostepny`, `akcje-niedostepne`, `blad-wykonania`, `zle-zadanie`,
-`zrodlo-niedozwolone`, `stan-niegotowy`, `sesja-wygasla` (401: brak, wygasła albo obca sesja logowania).
+`zrodlo-niedozwolone`, `stan-niegotowy`, `sesja-wygasla` (401: brak, wygasła albo obca sesja logowania),
+`logowanie-wygaslo` (401: minął czas na drugi krok), `kod-zly`, `kod-niewazny`, `kod-limit`, `klucz-niepoprawny`,
+`poczta-niedostepna`.
 
 ## Bezpieczeństwo i ryzyka
 - Stan nie zawiera sekretów: polecenia procesów są maskowane (`--token`, `--password`, adresy z hasłem, tokeny `sk-…`, `ghp_…`, długie ciągi

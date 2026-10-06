@@ -41,6 +41,13 @@ WAZNOSC_NONCE_S = 120
 NAZWA_PLIKU_NONCE = "nonce"
 BEZCZYNNOSC_SESJI_S = 3600
 MAKS_SESJI = 10
+WAZNOSC_LOGOWANIA_WSTEPNEGO_S = 300
+MAKS_LOGOWAN_WSTEPNYCH = 10
+WAZNOSC_KODU_S = 600
+MAKS_PROB_KODU = 5
+MAKS_WYSYLEK_KODU = 5
+ODSTEP_WYSYLKI_KODU_S = 30
+WAZNOSC_WYZWANIA_S = 180
 
 
 class BladAkcji(Exception):
@@ -57,6 +64,22 @@ class BladAkcji(Exception):
 class Sesja:
     zrodlo: str
     wygasa: float
+    wyzwanie: bytes | None = None
+    wyzwanie_wygasa: float = 0.0
+
+
+@dataclass
+class LogowanieWstepne:
+    """Stan po poprawnym haśle, przed drugim krokiem (klucz dostępu albo kod z e-maila)."""
+
+    zrodlo: str
+    wygasa: float
+    wyzwanie: bytes | None = None
+    kod_skrot: bytes | None = None
+    kod_wygasa: float = 0.0
+    proby_kodu: int = 0
+    wysylki: int = 0
+    ostatnia_wysylka: float = 0.0
 
 
 @dataclass
@@ -86,6 +109,7 @@ class Uwierzytelnianie:
         self._kolejka_hasel = threading.Lock()
         self._tokeny: OrderedDict[str, Token] = OrderedDict()
         self._sesje: OrderedDict[str, Sesja] = OrderedDict()
+        self._wstepne: OrderedDict[str, LogowanieWstepne] = OrderedDict()
         self._bledy_adresow: dict[str, deque[float]] = {}
         self._blokady_adresow: dict[str, float] = {}
         self._bledy_lacznie: deque[float] = deque()
@@ -229,9 +253,88 @@ class Uwierzytelnianie:
 
     # --- sesje logowania strony ----------------------------------------------------------------
 
-    def zaloguj(self, haslo: str, zrodlo: str) -> str:
-        """Sprawdza hasło (z limitami prób) i wydaje klucz sesji dla adresu `zrodlo`."""
+    def rozpocznij_logowanie(self, haslo: str, zrodlo: str) -> str:
+        """Pierwszy krok: hasło (z limitami prób). Zwraca token logowania wstępnego, ważny 5 minut dla adresu `zrodlo`."""
         self.sprawdz_haslo(haslo, zrodlo)
+        token = secrets.token_urlsafe(32)
+        with self._blokada:
+            teraz = self._zegar()
+            for stary in [k for k, wpis in self._wstepne.items() if wpis.wygasa <= teraz]:
+                del self._wstepne[stary]
+            while len(self._wstepne) >= MAKS_LOGOWAN_WSTEPNYCH:
+                self._wstepne.popitem(last=False)
+            self._wstepne[token] = LogowanieWstepne(zrodlo, teraz + WAZNOSC_LOGOWANIA_WSTEPNEGO_S)
+        return token
+
+    def _wstepne_wazne(self, token: Any, zrodlo: str) -> LogowanieWstepne:
+        """Wołać pod blokadą."""
+        wpis = self._wstepne.get(token) if isinstance(token, str) else None
+        if wpis is None or wpis.wygasa <= self._zegar() or wpis.zrodlo != zrodlo:
+            raise BladAkcji("logowanie-wygaslo", "Czas na drugi krok logowania minął. Wpisz hasło jeszcze raz.")
+        return wpis
+
+    def wyzwanie_logowania(self, token: Any, zrodlo: str) -> bytes:
+        """Losowe wyzwanie dla klucza dostępu, zapamiętane przy logowaniu wstępnym."""
+        with self._blokada:
+            wpis = self._wstepne_wazne(token, zrodlo)
+            wpis.wyzwanie = secrets.token_bytes(32)
+            return wpis.wyzwanie
+
+    def odbierz_wyzwanie_logowania(self, token: Any, zrodlo: str) -> bytes:
+        """Wyzwanie do weryfikacji odpowiedzi; jednorazowe."""
+        with self._blokada:
+            wpis = self._wstepne_wazne(token, zrodlo)
+            wyzwanie, wpis.wyzwanie = wpis.wyzwanie, None
+        if wyzwanie is None:
+            raise BladAkcji("logowanie-wygaslo", "Rozpocznij logowanie kluczem dostępu jeszcze raz.")
+        return wyzwanie
+
+    def nowy_kod(self, token: Any, zrodlo: str) -> str:
+        """Sześciocyfrowy kod do wysłania e-mailem; najwyżej 5 wysyłek na logowanie, nie częściej niż co 30 s."""
+        with self._blokada:
+            wpis = self._wstepne_wazne(token, zrodlo)
+            teraz = self._zegar()
+            if wpis.wysylki >= MAKS_WYSYLEK_KODU:
+                raise BladAkcji("kod-limit", "Wysłano już kilka kodów. Zacznij logowanie od nowa.")
+            if teraz - wpis.ostatnia_wysylka < ODSTEP_WYSYLKI_KODU_S:
+                raise BladAkcji("kod-limit", "Kod został wysłany przed chwilą. Sprawdź skrzynkę albo poczekaj pół minuty.")
+            kod = f"{secrets.randbelow(1_000_000):06d}"
+            wpis.kod_skrot = hashlib.sha256(kod.encode("ascii")).digest()
+            wpis.kod_wygasa = teraz + WAZNOSC_KODU_S
+            wpis.proby_kodu = 0
+            wpis.wysylki += 1
+            wpis.ostatnia_wysylka = teraz
+            wpis.wygasa = max(wpis.wygasa, wpis.kod_wygasa)
+            return kod
+
+    def sprawdz_kod(self, token: Any, zrodlo: str, kod: Any) -> None:
+        """Poprawny kod przechodzi; błędny liczy się do limitu adresu jak złe hasło, a po 5 próbach unieważnia kod."""
+        self.sprawdz_blokady(zrodlo)
+        with self._blokada:
+            wpis = self._wstepne_wazne(token, zrodlo)
+            if wpis.kod_skrot is None or wpis.kod_wygasa <= self._zegar():
+                raise BladAkcji("kod-niewazny", "Kod wygasł albo nie został wysłany. Wyślij nowy kod.")
+            poprawny = isinstance(kod, str) and kod.strip().isdigit() and hmac.compare_digest(
+                hashlib.sha256(kod.strip().encode("ascii")).digest(), wpis.kod_skrot,
+            )
+            if poprawny:
+                return
+            wpis.proby_kodu += 1
+            if wpis.proby_kodu >= MAKS_PROB_KODU:
+                wpis.kod_skrot = None
+        self._zapisz_blad_hasla(zrodlo)
+        time.sleep(self.zwloka_po_bledzie_s)
+        raise BladAkcji("kod-zly", "Kod jest nieprawidłowy.")
+
+    def zakoncz_logowanie(self, token: Any, zrodlo: str) -> str:
+        """Drugi krok zaliczony: logowanie wstępne znika, powstaje sesja."""
+        with self._blokada:
+            self._wstepne_wazne(token, zrodlo)
+            del self._wstepne[token]
+        self._wyczysc_bledy_adresu(zrodlo)
+        return self._wydaj_sesje(zrodlo)
+
+    def _wydaj_sesje(self, zrodlo: str) -> str:
         klucz = secrets.token_urlsafe(32)
         with self._blokada:
             teraz = self._zegar()
@@ -253,6 +356,25 @@ class Uwierzytelnianie:
                 raise BladAkcji("sesja-wygasla", "Zaloguj się, żeby zobaczyć stan serwerów.")
             if aktywnosc:
                 wpis.wygasa = teraz + BEZCZYNNOSC_SESJI_S
+
+    def wyzwanie_rejestracji(self, klucz: str | None, zrodlo: str) -> bytes:
+        """Wyzwanie dodania klucza dostępu dla zalogowanej sesji."""
+        self.sprawdz_sesje(klucz, zrodlo, aktywnosc=True)
+        with self._blokada:
+            wpis = self._sesje[klucz]
+            wpis.wyzwanie = secrets.token_bytes(32)
+            wpis.wyzwanie_wygasa = self._zegar() + WAZNOSC_WYZWANIA_S
+            return wpis.wyzwanie
+
+    def odbierz_wyzwanie_rejestracji(self, klucz: str | None, zrodlo: str) -> bytes:
+        self.sprawdz_sesje(klucz, zrodlo, aktywnosc=True)
+        with self._blokada:
+            wpis = self._sesje[klucz]
+            wyzwanie, wazne = wpis.wyzwanie, wpis.wyzwanie_wygasa > self._zegar()
+            wpis.wyzwanie = None
+        if wyzwanie is None or not wazne:
+            raise BladAkcji("klucz-niepoprawny", "Czas na dodanie urządzenia minął. Spróbuj jeszcze raz.")
+        return wyzwanie
 
     def wyloguj(self, klucz: str | None) -> None:
         with self._blokada:

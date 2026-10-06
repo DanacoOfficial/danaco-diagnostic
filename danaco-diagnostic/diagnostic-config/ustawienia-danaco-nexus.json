@@ -2,13 +2,17 @@
   "serwer": "danaco-nexus",
   "wyjscie": "/danaco-diagnostic",
   "port": 9180,
+  "port_bramy": 9182,
+  "adres_publiczny": "https://diagnostyka.danaco-group.pl",
   "nasluch": ["127.0.0.1", "10.77.0.2"],
   "serwer_akcji": "danaco-nexus",
-  "adresy_strony": ["http://127.0.0.1:9180", "http://10.77.0.2:9180", "http://10.77.0.1:9180"],
+  "adresy_strony": ["https://diagnostyka.danaco-group.pl", "http://127.0.0.1:9180", "http://10.77.0.2:9180", "http://10.77.0.1:9180"],
   "sasiedzi": [
     {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server", "ssh_konto": "admin"}
   ],
   "haslo_modul": "/danaco/uslugi/claude/straze/haslo.py",
+  "email_wlasciciela": "dnaharnowicz@danaco-group.pl",
+  "poczta": {"serwer": "mail.danaco-group.pl", "port": 587, "nadawca": "noreply@danaco-group.pl", "plik_hasla": "/etc/danaco/danaco-diagnostic/poczta.haslo"},
   "srodowiska_kod": "/danaco/uslugi/srodowiska",
   "kosz": "/danaco/kosz",
   "sesje": "/danaco/sesje",

@@ -116,8 +116,14 @@ http.createServer((zadanie, wynik) => {
         return wykonanie(zadanie, wynik);
       case "/api/sesja/zaloguj":
         licznik.zaloguj += 1;
-        if (cialo && cialo.haslo === "dobre") return odpowiedz(zadanie, wynik, 200, { ok: true, sesja: "sesja-" + licznik.zaloguj, bezczynnosc_s: 3600 });
+        if (cialo && cialo.haslo === "dobre") return odpowiedz(zadanie, wynik, 200, { ok: true, krok: "drugi", logowanie: "wstepne-" + licznik.zaloguj, klucz_dostepu: null, kod_email: true, email: "w***l@example.pl" });
         return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "zle-haslo", komunikat: "Nieprawidłowe hasło." });
+      case "/api/sesja/kod/wyslij":
+        licznik.kodWyslany = (licznik.kodWyslany || 0) + 1;
+        return odpowiedz(zadanie, wynik, 200, { ok: true, email: "w***l@example.pl" });
+      case "/api/sesja/kod":
+        if (cialo && cialo.kod === "123456") return odpowiedz(zadanie, wynik, 200, { ok: true, sesja: "sesja-" + licznik.zaloguj, bezczynnosc_s: 3600 });
+        return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "kod-zly", komunikat: "Kod jest nieprawidłowy." });
       case "/api/sesja/wyloguj":
         licznik.wyloguj += 1;
         return odpowiedz(zadanie, wynik, 200, { ok: true });

@@ -472,8 +472,18 @@ async function scenariuszLogowania(przegladarka) {
   wynik("logowanie: złe hasło zostawia ekran logowania", await ekran.isVisible());
   await strona.locator("#logowanie-haslo").fill("dobre");
   await strona.locator("#logowanie-haslo").press("Enter");
+  await strona.locator("#logowanie-wyslij-kod").waitFor({ timeout: 8000 });
+  wynik("logowanie: po haśle drugi krok, bez danych", (await ekran.isVisible()) && /Potwierdź, że to Ty/.test(await tekstEkranu()) && (await licznik()).stan === 0);
+  await strona.locator("#logowanie-wyslij-kod").click();
+  await strona.locator("#logowanie-kod").waitFor({ timeout: 8000 });
+  await strona.locator("#logowanie-kod").fill("000000");
+  await strona.locator("#logowanie-kod").press("Enter");
+  await strona.waitForFunction(() => /nieprawidłowy/.test(document.querySelector("#logowanie-blad-tekst")?.textContent || ""), null, { timeout: 8000 });
+  wynik("logowanie: zły kod zostawia ekran logowania", await ekran.isVisible());
+  await strona.locator("#logowanie-kod").fill("123456");
+  await strona.locator("#logowanie-kod").press("Enter");
   await naZywo(strona);
-  wynik("logowanie: dobre hasło otwiera stronę", !(await ekran.isVisible()) && /danaco-nexus-api/.test(await tytul(strona)));
+  wynik("logowanie: hasło i kod z e-maila otwierają stronę", !(await ekran.isVisible()) && /danaco-nexus-api/.test(await tytul(strona)));
   wynik("logowanie: stan pobierany z kluczem sesji", (await licznik()).autoryzacja === "Bearer sesja-2");
 
   const okno = strona.locator("#okno-akcji");
@@ -495,6 +505,9 @@ async function scenariuszLogowania(przegladarka) {
   wynik("logowanie: wygaśnięcie sesji wraca do logowania z wyjaśnieniem", /Sesja wygasła/.test(await tekstEkranu()) && (await strona.evaluate(() => document.querySelectorAll("#widok .tabela, #widok table").length)) >= 0);
   await stub("/_scenariusz", { sesja: "ok" });
   await strona.locator("#logowanie-haslo").fill("dobre");
+  await strona.locator("#logowanie-zaloguj").click();
+  await strona.locator("#logowanie-wyslij-kod").click();
+  await strona.locator("#logowanie-kod").fill("123456");
   await strona.locator("#logowanie-zaloguj").click();
   await naZywo(strona);
   await strona.locator("#przycisk-wyloguj").click();

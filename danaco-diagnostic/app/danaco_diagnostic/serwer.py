@@ -24,6 +24,12 @@ STATUSY_BLEDOW = {
     "za-duzo-prob": HTTPStatus.TOO_MANY_REQUESTS,
     "token-niewazny": HTTPStatus.FORBIDDEN,
     "sesja-wygasla": HTTPStatus.UNAUTHORIZED,
+    "logowanie-wygaslo": HTTPStatus.UNAUTHORIZED,
+    "kod-zly": HTTPStatus.FORBIDDEN,
+    "kod-niewazny": HTTPStatus.FORBIDDEN,
+    "kod-limit": HTTPStatus.TOO_MANY_REQUESTS,
+    "klucz-niepoprawny": HTTPStatus.FORBIDDEN,
+    "poczta-niedostepna": HTTPStatus.SERVICE_UNAVAILABLE,
     "potwierdzenie-niezgodne": HTTPStatus.BAD_REQUEST,
     "cel-niedozwolony": HTTPStatus.CONFLICT,
     "cel-zmienil-sie": HTTPStatus.CONFLICT,
@@ -94,14 +100,27 @@ class Obsluga(BaseHTTPRequestHandler):
     def usluga(self) -> Any:
         return self.server.usluga  # type: ignore[attr-defined]
 
+    @property
+    def brama(self) -> bool:
+        """Żądanie przyszło przez bramę HTTPS (Caddy) z internetu — bez wyjątków dla narzędzi lokalnych."""
+        return bool(getattr(self.server, "brama", False))
+
     def zrodlo(self) -> str:
+        if self.brama:
+            # Caddy zastępuje X-Forwarded-For od klienta własnym wpisem z adresem połączenia.
+            pierwszy = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+            return pierwszy or "nieznany"
         return self.client_address[0]
+
+    def _zrodla_strony(self) -> set[str]:
+        ustawienia = self.usluga.ustawienia
+        return dozwolone_zrodla(tuple(ustawienia.adresy_strony) + ((ustawienia.adres_publiczny,) if ustawienia.adres_publiczny else ()))
 
     # --- odpowiedzi ----------------------------------------------------------------------------
 
     def _naglowki_cors(self) -> list[tuple[str, str]]:
         origin = self.headers.get("Origin")
-        if origin is None or origin not in dozwolone_zrodla(self.usluga.ustawienia.adresy_strony):
+        if origin is None or origin not in self._zrodla_strony():
             return []
         return [
             ("Access-Control-Allow-Origin", origin),
@@ -156,9 +175,9 @@ class Obsluga(BaseHTTPRequestHandler):
         """POST z przeglądarki wymaga dozwolonego Origin; bez Origin wolno tylko z 127.0.0.1 (curl, testy)."""
         origin = self.headers.get("Origin")
         if origin is None:
-            if self.zrodlo() != "127.0.0.1":
+            if self.brama or self.zrodlo() != "127.0.0.1":
                 raise BladAkcji("zrodlo-niedozwolone", "To żądanie nie pochodzi ze strony diagnostyki.")
-        elif origin not in dozwolone_zrodla(self.usluga.ustawienia.adresy_strony):
+        elif origin not in self._zrodla_strony():
             raise BladAkcji("zrodlo-niedozwolone", "To żądanie pochodzi z niedozwolonej strony.")
 
     # --- sesja logowania ------------------------------------------------------------------------
@@ -172,7 +191,7 @@ class Obsluga(BaseHTTPRequestHandler):
         """True przy ważnej sesji; False tylko dla narzędzi lokalnych (127.0.0.1 bez Origin i bez sesji).
         Każde inne żądanie bez ważnej sesji kończy się odmową `sesja-wygasla`."""
         klucz = self._klucz_sesji()
-        if klucz is None and self.headers.get("Origin") is None and self.zrodlo() == "127.0.0.1":
+        if not self.brama and klucz is None and self.headers.get("Origin") is None and self.zrodlo() == "127.0.0.1":
             return False
         if not self.usluga.ustawienia.serwer_wydaje_polecenia:
             raise BladAkcji("zrodlo-niedozwolone", f"Logowanie i podgląd stanu działają przez serwer {self.usluga.ustawienia.serwer_akcji}.")
@@ -190,7 +209,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _stan(self, lokalny: bool) -> None:
         if lokalny:
-            if self.headers.get("Origin") is not None or self.zrodlo() not in adresy_sasiadow(self.usluga.ustawienia):
+            if self.brama or self.headers.get("Origin") is not None or self.zrodlo() not in adresy_sasiadow(self.usluga.ustawienia):
                 raise BladAkcji("zrodlo-niedozwolone", "Stan tego serwera odczytuje tylko drugi serwer.")
         else:
             self._zalogowany(aktywnosc=False)
@@ -231,7 +250,26 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json(self.usluga.akcje.wykonaj(zadanie, self.zrodlo(), zalogowany=zalogowany))
 
     def _zaloguj(self) -> None:
-        self._json(self.usluga.akcje.zaloguj(self._zadanie_akcji("logowanie"), self.zrodlo()))
+        self._json(self.usluga.logowanie.zaloguj(self._zadanie_akcji("logowanie"), self.zrodlo(), self.headers.get("Origin")))
+
+    def _zaloguj_kluczem(self) -> None:
+        self._json(self.usluga.logowanie.zaloguj_kluczem(self._zadanie_akcji("logowanie"), self.zrodlo(), self.headers.get("Origin")))
+
+    def _wyslij_kod(self) -> None:
+        self._json(self.usluga.logowanie.wyslij_kod(self._zadanie_akcji("kod-email"), self.zrodlo()))
+
+    def _zaloguj_kodem(self) -> None:
+        self._json(self.usluga.logowanie.zaloguj_kodem(self._zadanie_akcji("logowanie"), self.zrodlo()))
+
+    def _opcje_urzadzenia(self) -> None:
+        self._zadanie_akcji("urzadzenie")
+        self._zalogowany(aktywnosc=True)
+        self._json(self.usluga.logowanie.opcje_urzadzenia(self._klucz_sesji(), self.zrodlo(), self.headers.get("Origin")))
+
+    def _dodaj_urzadzenie(self) -> None:
+        zadanie = self._zadanie_akcji("urzadzenie")
+        self._zalogowany(aktywnosc=True)
+        self._json(self.usluga.logowanie.dodaj_urzadzenie(zadanie, self._klucz_sesji(), self.zrodlo(), self.headers.get("Origin")))
 
     def _wyloguj(self) -> None:
         self._zadanie_akcji("wylogowanie")
@@ -266,6 +304,11 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/akcje/przygotuj"): self._przygotuj,
             ("POST", "/api/akcje/wykonaj"): self._wykonaj,
             ("POST", "/api/sesja/zaloguj"): self._zaloguj,
+            ("POST", "/api/sesja/klucz"): self._zaloguj_kluczem,
+            ("POST", "/api/sesja/kod/wyslij"): self._wyslij_kod,
+            ("POST", "/api/sesja/kod"): self._zaloguj_kodem,
+            ("POST", "/api/profil/urzadzenie/opcje"): self._opcje_urzadzenia,
+            ("POST", "/api/profil/urzadzenie"): self._dodaj_urzadzenie,
             ("POST", "/api/sesja/wyloguj"): self._wyloguj,
             ("POST", "/api/sesja/aktywnosc"): self._aktywnosc,
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,
@@ -276,8 +319,11 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _obsluz(self) -> None:
         sciezka = urlsplit(self.path).path
-        if self._przez_posrednika():
+        if self._przez_posrednika() and not self.brama:
             self._blad("zrodlo-niedozwolone", "Usługa diagnostyki nie przyjmuje żądań przez pośrednika HTTP.", cors=False)
+            return
+        if self.brama and sciezka == "/api/wewnetrzne/akcja":
+            self._blad("zrodlo-niedozwolone", "To polecenie można wysłać tylko z drugiego serwera.", cors=False)
             return
         trasy = self._trasy()
         obsluga = trasy.get((self.command, sciezka))
@@ -302,7 +348,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._obsluz()
 
     def do_OPTIONS(self) -> None:
-        naglowki = [] if self._przez_posrednika() else self._naglowki_cors()
+        naglowki = [] if self._przez_posrednika() and not self.brama else self._naglowki_cors()
         if not naglowki:
             self._blad("zrodlo-niedozwolone", "To źródło nie ma dostępu do API.", cors=False)
             return
@@ -324,8 +370,9 @@ class SerwerHTTP(ThreadingHTTPServer):
     allow_reuse_address = True
     request_queue_size = 32
 
-    def __init__(self, adres: tuple[str, int], usluga: Any) -> None:
+    def __init__(self, adres: tuple[str, int], usluga: Any, brama: bool = False) -> None:
         self.usluga = usluga
+        self.brama = brama
         self._limit = threading.BoundedSemaphore(MAKS_POLACZEN)
         super().__init__(adres, Obsluga)
 

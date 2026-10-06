@@ -9,6 +9,10 @@ from unittest import mock
 from danaco_diagnostic import serwer
 from danaco_diagnostic.akcje import Akcje
 from danaco_diagnostic.dziennik import Dziennik
+from danaco_diagnostic.logowanie import Logowanie
+from danaco_diagnostic.poczta import Poczta
+from danaco_diagnostic.profil import Profil
+from danaco_diagnostic.ustawienia import Poczta as UstawieniaPoczty
 from danaco_diagnostic.serwer import SerwerHTTP, adresy_sasiadow, dozwolone_zrodla
 from danaco_diagnostic.uwierzytelnianie import Uwierzytelnianie
 
@@ -45,7 +49,7 @@ class PodstawaSerwera(PodstawaUwierzytelniania):
         super().setUp()
         self.wpisy: list[tuple[int, str]] = []
         dziennik = Dziennik(wyslij=lambda p, t: self.wpisy.append((p, t)))
-        for modul in ("danaco_diagnostic.akcje.dziennik", "danaco_diagnostic.serwer.dziennik"):
+        for modul in ("danaco_diagnostic.akcje.dziennik", "danaco_diagnostic.serwer.dziennik", "danaco_diagnostic.logowanie.dziennik"):
             zalozenie = mock.patch(modul, dziennik)
             zalozenie.start()
             self.addCleanup(zalozenie.stop)
@@ -54,15 +58,33 @@ class PodstawaSerwera(PodstawaUwierzytelniania):
         self.uw.zwloka_po_bledzie_s = 0.0
         self.akcje = Akcje(self.u, self.uw, FalszywiSasiedzi(), sciezka_zrzutu_pamieci=str(self.katalog / "drop_caches"))
         self.usluga = FalszywaUsluga(self.u, self.akcje, self.uw)
+        self.wiadomosci: list[Any] = []
+        self.usluga.logowanie = self.logowanie_probne(self.u, self.uw)
         self.serwer = SerwerHTTP(("127.0.0.1", 0), self.usluga)
         self.port = self.serwer.server_address[1]
         self.watek = threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
         self.watek.start()
         self.addCleanup(self.zatrzymaj)
 
+    def logowanie_probne(self, u: Any, uw: Uwierzytelnianie) -> Logowanie:
+        poczta = Poczta(UstawieniaPoczty("poczta.example.pl", 587, "noreply@example.pl", self.katalog / "poczta.haslo"), wyslij_smtp=self.wiadomosci.append)
+        return Logowanie(u, uw, Profil(self.katalog / "wlasciciel.json", "wlasciciel@example.pl"), poczta)
+
     def zatrzymaj(self) -> None:
         self.serwer.shutdown()
         self.serwer.server_close()
+
+    def zaloguj(self, naglowki: dict[str, str] | None = None) -> str:
+        """Pełne logowanie przez API: hasło, kod z przechwyconej wiadomości e-mail, sesja."""
+        naglowki = naglowki or {"Origin": "null"}
+        status, _, dane = self.json("POST", "/api/sesja/zaloguj", {"haslo": HASLO_PROBNE}, naglowki)
+        self.assertEqual((status, dane["krok"]), (200, "drugi"))
+        status, _, _ = self.json("POST", "/api/sesja/kod/wyslij", {"logowanie": dane["logowanie"]}, naglowki)
+        self.assertEqual(status, 200)
+        kod = self.wiadomosci[-1]["Subject"].rsplit(" ", 1)[-1]
+        status, _, sesja = self.json("POST", "/api/sesja/kod", {"logowanie": dane["logowanie"], "kod": kod}, naglowki)
+        self.assertEqual((status, sesja["bezczynnosc_s"]), (200, 3600))
+        return sesja["sesja"]
 
     def zapytanie(self, metoda: str, sciezka: str, tresc: Any = None, naglowki: dict[str, str] | None = None, surowe: bytes | None = None) -> tuple[int, dict[str, str], bytes]:
         polaczenie = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
@@ -195,11 +217,6 @@ class TestPost(PodstawaSerwera):
         status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)
         self.assertEqual((status, dane["ok"]), (200, True))
 
-    def zaloguj(self) -> str:
-        status, _, dane = self.json("POST", "/api/sesja/zaloguj", {"haslo": HASLO_PROBNE}, {"Origin": "null"})
-        self.assertEqual((status, dane["bezczynnosc_s"]), (200, 3600))
-        return dane["sesja"]
-
     def test_logowanie_otwiera_podglad_i_naprawy_bez_hasla(self) -> None:
         self.usluga.zbiorczy = b'{"serwery":{}}'
         strona = {"Origin": "null"}
@@ -208,6 +225,10 @@ class TestPost(PodstawaSerwera):
             self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
         status, _, dane = self.json("POST", "/api/sesja/zaloguj", {"haslo": "zle-haslo-xx"}, strona)
         self.assertEqual((status, dane["kod"]), (403, "zle-haslo"))
+        status, _, dane = self.json("POST", "/api/sesja/zaloguj", {"haslo": HASLO_PROBNE}, strona)
+        self.assertEqual((dane["klucz_dostepu"], dane["kod_email"], dane["email"]), (None, True, "w***l@example.pl"))
+        status, _, dane = self.json("GET", "/api/stan", naglowki={**strona, "Authorization": "Bearer " + dane["logowanie"]})
+        self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
         zalogowana = {**strona, "Authorization": "Bearer " + self.zaloguj()}
         self.assertEqual(self.zapytanie("GET", "/api/stan", naglowki=zalogowana)[:3:2], (200, b'{"serwery":{}}'))
         self.assertEqual(self.json("GET", "/api/akcje/dziennik", naglowki=zalogowana)[0], 200)
@@ -226,6 +247,8 @@ class TestPost(PodstawaSerwera):
         self.assertIn("zdarzenie=logowanie", tekst)
         self.assertIn("zdarzenie=wylogowanie", tekst)
         self.assertNotIn(zalogowana["Authorization"][7:], tekst)
+        powiadomienie = self.wiadomosci[-1]
+        self.assertEqual((powiadomienie["To"], powiadomienie["Subject"]), ("wlasciciel@example.pl", "Logowanie kodem z e-maila"))
 
     def test_odswiezanie_stanu_nie_przedluza_sesji(self) -> None:
         self.usluga.zbiorczy = b'{"serwery":{}}'
@@ -279,6 +302,53 @@ class TestPost(PodstawaSerwera):
         self.assertIn("nie jest ustawione", zdrowie["akcje_powod"])
         status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)
         self.assertEqual((status, dane["kod"]), (409, "haslo-nieustawione"))
+
+
+class TestBramy(PodstawaSerwera):
+    PUBLICZNY = "https://diagnostyka.example.pl"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.zatrzymaj()
+        self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), adresy_strony=["http://127.0.0.1:18999"], adres_publiczny=self.PUBLICZNY)
+        self.uw = Uwierzytelnianie(self.u, self.zegar, self.zegar_unix)
+        self.uw.zwloka_po_bledzie_s = 0.0
+        self.akcje = Akcje(self.u, self.uw, FalszywiSasiedzi(), sciezka_zrzutu_pamieci=str(self.katalog / "drop_caches"))
+        self.usluga = FalszywaUsluga(self.u, self.akcje, self.uw)
+        self.usluga.logowanie = self.logowanie_probne(self.u, self.uw)
+        self.usluga.zbiorczy = b'{"serwery":{}}'
+        self.usluga.lokalny = b'{"serwer":"danaco-nexus"}'
+        self.serwer = SerwerHTTP(("127.0.0.1", 0), self.usluga, brama=True)
+        self.port = self.serwer.server_address[1]
+        self.watek = threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+        self.watek.start()
+
+    def test_bez_wyjatku_dla_narzedzi_lokalnych(self) -> None:
+        status, _, dane = self.json("GET", "/api/stan")
+        self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        status, _, dane = self.json("POST", "/api/akcje/przygotuj", TestPost.PRZYGOTUJ)
+        self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
+
+    def test_adres_klienta_z_naglowka_bramy(self) -> None:
+        klient = {"Origin": self.PUBLICZNY, "X-Forwarded-For": "203.0.113.5"}
+        sesja = self.zaloguj(klient)
+        self.assertTrue(any("zrodlo=203.0.113.5" in t for _, t in self.wpisy))
+        status, naglowki, _ = self.zapytanie("GET", "/api/stan", naglowki={**klient, "Authorization": "Bearer " + sesja})
+        self.assertEqual((status, naglowki["access-control-allow-origin"]), (200, self.PUBLICZNY))
+        status, _, dane = self.json("GET", "/api/stan", naglowki={**klient, "X-Forwarded-For": "198.51.100.7", "Authorization": "Bearer " + sesja})
+        self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+
+    def test_trasy_miedzy_serwerami_zamkniete(self) -> None:
+        self.assertEqual(self.json("GET", "/api/stan/lokalny")[0], 403)
+        self.assertEqual(self.json("POST", "/api/wewnetrzne/akcja", {})[0], 403)
+
+    def test_klucz_dostepu_tylko_pod_adresem_publicznym(self) -> None:
+        sesja = self.zaloguj({"Origin": self.PUBLICZNY, "X-Forwarded-For": "203.0.113.5"})
+        z_pliku = {"Origin": "null", "X-Forwarded-For": "203.0.113.5", "Authorization": "Bearer " + sesja}
+        status, _, dane = self.json("POST", "/api/profil/urzadzenie/opcje", {}, z_pliku)
+        self.assertEqual((status, dane["kod"]), (403, "klucz-niepoprawny"))
+        status, _, dane = self.json("POST", "/api/profil/urzadzenie/opcje", {}, {**z_pliku, "Origin": self.PUBLICZNY})
+        self.assertEqual((status, dane["opcje"]["rp"]["id"]), (200, "diagnostyka.example.pl"))
 
 
 class TestPoleceniaWewnetrznych(PodstawaSerwera):

@@ -133,7 +133,7 @@ class TestUslugi(PodstawaUslugi):
         usluga = self.nowa("a", wolny_port())
         usluga.start()
         watki = list(usluga._watki)
-        self.assertEqual({w.name for w in watki}, {"http-127.0.0.1", "zbieranie", "sasiedzi", "strona"})
+        self.assertEqual({w.name.rsplit(":", 1)[0] for w in watki}, {"http-127.0.0.1", "zbieranie", "sasiedzi", "strona"})
         usluga.zatrzymaj()
         self.assertEqual([w.name for w in watki if w.is_alive()], [])
 
