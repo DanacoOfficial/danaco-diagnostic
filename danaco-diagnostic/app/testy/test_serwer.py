@@ -16,7 +16,7 @@ from danaco_diagnostic.poczta import Poczta
 from danaco_diagnostic.profil import Profil
 from danaco_diagnostic.ustawienia import Poczta as UstawieniaPoczty
 from danaco_diagnostic.serwer import SerwerHTTP, adresy_sasiadow, dozwolone_zrodla
-from danaco_diagnostic.uwierzytelnianie import Uwierzytelnianie
+from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
 from .podstawa import HASLO_PROBNE, ustawienia_probne
 from .test_akcje import FalszywiSasiedzi
@@ -469,3 +469,33 @@ class TestDodawaniaSerwera(PodstawaSerwera):
         self.assertEqual((status, dane["kod"]), (400, "nazwa-niepoprawna"))
         status, _, dane = self.json("POST", "/api/serwery/usun", {"nazwa": "danaco-server"}, naglowki)
         self.assertEqual((status, dane["kod"]), (404, "serwer-nieznany"))
+
+
+class TestPlikowWApi(PodstawaSerwera):
+    def setUp(self) -> None:
+        super().setUp()
+        self.usluga.pliki = mock.Mock()
+        self.usluga.pliki.json.return_value = {"sciezka": "/etc", "wpisy": []}
+
+    def test_wymaga_sesji_takze_od_narzedzi_lokalnych(self) -> None:
+        for naglowki in ({}, {"Origin": "null"}):
+            with self.subTest(naglowki=naglowki):
+                status, _, dane = self.json("POST", "/api/pliki/lista", {"serwer": "danaco-nexus", "sciezka": "/etc"}, naglowki)
+                self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        self.usluga.pliki.odbierz_pobranie.side_effect = BladAkcji("token-niewazny", "Link do pobrania wygasł.")
+        status, _, dane = self.json("GET", "/api/pliki/plik?t=zly")
+        self.assertEqual((status, dane["kod"]), (403, "token-niewazny"))
+        self.usluga.pliki.odbierz_pobranie.assert_called_once_with("zly", "127.0.0.1")
+        self.usluga.pliki.json.assert_not_called()
+
+    def test_lista_i_zmiana_z_wpisem_w_dzienniku(self) -> None:
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        status, _, dane = self.json("POST", "/api/pliki/lista", {"serwer": "danaco-nexus", "sciezka": "/etc"}, naglowki)
+        self.assertEqual((status, dane["sciezka"]), (200, "/etc"))
+        self.usluga.pliki.json.return_value = {"sciezka": "/etc/nowy"}
+        status, _, dane = self.json("POST", "/api/pliki/katalog", {"serwer": "danaco-nexus", "sciezka": "/etc/nowy"}, naglowki)
+        self.assertEqual(status, 200)
+        self.assertTrue(any("akcja=pliki-katalog" in tekst and "wynik=ok" in tekst for _, tekst in self.wpisy))
+        self.usluga.pliki.json.side_effect = BladAkcji("istnieje", "/etc/nowy już istnieje.")
+        status, _, dane = self.json("POST", "/api/pliki/katalog", {"serwer": "danaco-nexus", "sciezka": "/etc/nowy"}, naglowki)
+        self.assertEqual((status, dane["kod"]), (409, "istnieje"))

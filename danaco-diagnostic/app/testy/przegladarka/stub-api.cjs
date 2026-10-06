@@ -12,6 +12,20 @@ let numerTokenu = 0;
 // Dodawanie serwera: każde odpytanie przesuwa etap; scenariusz.dodawanie "ok" kończy sukcesem, "brak-dostepu" błędem SSH.
 let dodawanie = null;
 const ETAPY_DODAWANIA = ["dostep", "instalacja", "polaczenie"];
+// Eksplorator plików: mały system plików w pamięci (katalog → wpisy, plik → treść).
+function nowePliki() {
+  return {
+    "/": ["etc", "danaco"], "/etc": ["caddy", "hosts", "obraz.bin"], "/etc/caddy": ["Caddyfile"], "/danaco": [],
+    pliki: { "/etc/hosts": "127.0.0.1 localhost\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null },
+  };
+}
+let pliki = nowePliki();
+const czasPliku = {};
+function wpisPliku(katalog, nazwa) {
+  const s = (katalog === "/" ? "" : katalog) + "/" + nazwa;
+  const katalogowy = Array.isArray(pliki[s]);
+  return { nazwa, typ: katalogowy ? "katalog" : "plik", rozmiar: katalogowy ? null : (pliki.pliki[s] || "").length, zmieniono: "2026-10-06T20:00:00Z", prawa: katalogowy ? "drwxr-xr-x" : "-rw-r--r--", wlasciciel: "root", grupa: "root" };
+}
 function postepDodawania() {
   if (!dodawanie || dodawanie.wynik !== "trwa") return dodawanie;
   if (scenariusz.dodawanie === "brak-dostepu") {
@@ -94,10 +108,26 @@ http.createServer((zadanie, wynik) => {
   zadanie.on("end", () => {
     let cialo = null;
     try { cialo = tresc ? JSON.parse(tresc) : null; } catch (blad) { cialo = null; }
+    const [adresBezZapytania, zapytanie] = zadanie.url.split("?");
+    if (adresBezZapytania === "/api/pliki/wyslij") {
+      const p2 = new URLSearchParams(zapytanie);
+      const katalog = p2.get("katalog");
+      const s = (katalog === "/" ? "" : katalog) + "/" + p2.get("nazwa");
+      if (s in pliki.pliki && p2.get("nadpisz") !== "1") return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "istnieje", komunikat: `${s} już istnieje.` });
+      if (!(s in pliki.pliki)) pliki[katalog].push(p2.get("nazwa"));
+      pliki.pliki[s] = tresc;
+      licznik.wyslany = { sciezka: s, rozmiar: tresc.length, nadpisz: p2.get("nadpisz") };
+      return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s, rozmiar: tresc.length });
+    }
+    if (adresBezZapytania === "/api/pliki/plik") {
+      wynik.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Disposition": 'attachment; filename="plik.txt"' });
+      return wynik.end("zawartosc");
+    }
     switch (zadanie.url) {
       case "/_scenariusz":
         scenariusz = Object.assign(scenariusz, cialo);
         dodawanie = null;
+        pliki = nowePliki();
         licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_stan":
@@ -166,6 +196,56 @@ http.createServer((zadanie, wynik) => {
       case "/api/serwery/usun":
         licznik.usuniety = cialo && cialo.nazwa;
         return odpowiedz(zadanie, wynik, 200, { ok: true });
+      case "/api/pliki/lista": {
+        const s = cialo && cialo.sciezka;
+        if (!Array.isArray(pliki[s])) return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
+        const wpisy = pliki[s].map((n) => wpisPliku(s, n)).sort((a, b) => (a.typ === "katalog" ? 0 : 1) - (b.typ === "katalog" ? 0 : 1) || a.nazwa.localeCompare(b.nazwa));
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s, wpisy, razem: wpisy.length, obcieto: false });
+      }
+      case "/api/pliki/tekst": {
+        const s = cialo && cialo.sciezka;
+        if (pliki.pliki[s] === null) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-binarny", komunikat: "To nie jest plik tekstowy. Możesz go pobrać." });
+        if (typeof pliki.pliki[s] !== "string") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: czasPliku[s] || 1, rozmiar: pliki.pliki[s].length });
+      }
+      case "/api/pliki/zapisz": {
+        const s = cialo.sciezka;
+        if (cialo.zmieniono_ns !== null && cialo.zmieniono_ns !== (czasPliku[s] || 1)) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-zmieniony", komunikat: "Plik zmienił się po otwarciu. Otwórz go ponownie, żeby nie nadpisać zmian." });
+        const nowy = !(s in pliki.pliki);
+        pliki.pliki[s] = cialo.tresc;
+        czasPliku[s] = (czasPliku[s] || 1) + 1;
+        const katalog = s.slice(0, s.lastIndexOf("/")) || "/";
+        if (nowy) pliki[katalog].push(s.slice(s.lastIndexOf("/") + 1));
+        licznik.zapis = cialo;
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s, zmieniono_ns: czasPliku[s], rozmiar: cialo.tresc.length });
+      }
+      case "/api/pliki/katalog": {
+        const s = cialo.sciezka;
+        const katalog = s.slice(0, s.lastIndexOf("/")) || "/";
+        pliki[s] = [];
+        pliki[katalog].push(s.slice(s.lastIndexOf("/") + 1));
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s });
+      }
+      case "/api/pliki/nazwa": {
+        const s = cialo.sciezka;
+        const katalog = s.slice(0, s.lastIndexOf("/")) || "/";
+        const stara = s.slice(s.lastIndexOf("/") + 1);
+        pliki[katalog] = pliki[katalog].map((n) => (n === stara ? cialo.nowa : n));
+        const nowa = (katalog === "/" ? "" : katalog) + "/" + cialo.nowa;
+        if (s in pliki.pliki) { pliki.pliki[nowa] = pliki.pliki[s]; delete pliki.pliki[s]; }
+        if (Array.isArray(pliki[s])) { pliki[nowa] = pliki[s]; delete pliki[s]; }
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: nowa });
+      }
+      case "/api/pliki/usun": {
+        const s = cialo.sciezka;
+        const katalog = s.slice(0, s.lastIndexOf("/")) || "/";
+        pliki[katalog] = pliki[katalog].filter((n) => n !== s.slice(s.lastIndexOf("/") + 1));
+        licznik.usunietyPlik = s;
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s });
+      }
+      case "/api/pliki/pobierz":
+        licznik.pobierany = cialo.sciezka;
+        return odpowiedz(zadanie, wynik, 200, { ok: true, token: "token-pobrania" });
       case "/api/sesja/aktywnosc":
         licznik.aktywnosc += 1;
         return odpowiedz(zadanie, wynik, 200, { ok: true });

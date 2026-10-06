@@ -591,6 +591,61 @@ async function scenariuszDodawaniaSerwera(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszEksploratora(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await strona.locator("a", { hasText: "Pliki" }).first().click();
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  wynik("pliki: katalog główny z katalogami na początku", /danaco/.test(await strona.locator(".tabela-plikow tbody tr").first().innerText()));
+  await strona.locator(".tabela-plikow a", { hasText: "etc" }).click();
+  await strona.waitForFunction(() => /hosts/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
+  wynik("pliki: wejście do katalogu zmienia adres i ścieżkę", decodeURIComponent(await strona.evaluate(() => location.hash)).endsWith("/pliki//etc") && /etc/.test(await strona.locator(".sciezka-plikow").innerText()));
+  await strona.locator(".tabela-plikow a", { hasText: "hosts" }).click();
+  await strona.locator("#edytor-pliku").waitFor({ timeout: 8000 });
+  wynik("edycja: treść pliku w edytorze", (await strona.locator("#edytor-pliku").inputValue()) === "127.0.0.1 localhost\n");
+  await strona.locator("#edytor-pliku").fill("127.0.0.1 localhost\n10.77.0.2 nexus\n");
+  await strona.locator("#edytor-pliku").press("Control+s");
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edycja: Ctrl+S zapisuje z czasem zmiany", (await licznik()).zapis.zmieniono_ns === 1 && /nexus/.test((await licznik()).zapis.tresc));
+  await strona.locator("a", { hasText: "Zamknij" }).click();
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await strona.locator(".tabela-plikow a", { hasText: "obraz.bin" }).click();
+  await strona.waitForFunction(() => /nie jest plik tekstowy/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edycja: plik binarny proponuje pobranie", (await strona.locator("#widok button", { hasText: "Pobierz" }).count()) === 1);
+  await strona.locator("a", { hasText: "Wróć do katalogu" }).click();
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await strona.locator("button", { hasText: "Nowy katalog" }).click();
+  await strona.locator(".nowy-wpis input").fill("nowy-katalog");
+  await strona.locator(".nowy-wpis input").press("Enter");
+  await strona.waitForFunction(() => /nowy-katalog/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
+  wynik("pliki: nowy katalog na liście", true);
+  const wiersz = strona.locator(".tabela-plikow tr", { hasText: "hosts" });
+  await wiersz.locator("button", { hasText: "Zmień nazwę" }).click();
+  await strona.locator(".tabela-plikow input").fill("hosts.stary");
+  await strona.locator(".tabela-plikow input").press("Enter");
+  await strona.waitForFunction(() => /hosts\.stary/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
+  wynik("pliki: zmiana nazwy", true);
+  const doUsuniecia = strona.locator(".tabela-plikow tr", { hasText: "hosts.stary" });
+  await doUsuniecia.locator("button", { hasText: "Usuń" }).click();
+  await doUsuniecia.locator("button.przycisk-niebezpieczny").click();
+  await strona.waitForFunction(() => /do kosza/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("pliki: usunięcie po potwierdzeniu", (await licznik()).usunietyPlik === "/etc/hosts.stary");
+  await strona.locator('input[type="file"]').setInputFiles({ name: "notatka.txt", mimeType: "text/plain", buffer: Buffer.from("treść notatki") });
+  await strona.waitForFunction(() => /Wysłano notatka\.txt/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("pliki: wysłanie pliku do bieżącego katalogu", (await licznik()).wyslany.sciezka === "/etc/notatka.txt");
+  await strona.locator('input[type="file"]').setInputFiles({ name: "notatka.txt", mimeType: "text/plain", buffer: Buffer.from("druga") });
+  await strona.locator("button", { hasText: "Zastąp notatka.txt" }).click();
+  await strona.waitForFunction(() => /Wysłano notatka\.txt/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("pliki: istniejący plik zastępowany dopiero po potwierdzeniu", (await licznik()).wyslany.nadpisz === "1");
+  const pobranie = strona.waitForEvent("download", { timeout: 8000 });
+  await strona.locator(".tabela-plikow tr", { hasText: "obraz.bin" }).locator("button", { hasText: "Pobierz" }).click();
+  await pobranie;
+  wynik("pliki: pobranie przez jednorazowy link", (await licznik()).pobierany === "/etc/obraz.bin");
+  wynik("pliki: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function scenariuszOkienKazdejNaprawy(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/"));
@@ -826,7 +881,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 });
