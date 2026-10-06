@@ -163,6 +163,12 @@ Do zrobienia w etapie 1, po kolei:
   (przy nieudanym odinstalowaniu przycisk „Usuń tylko z listy”). Sprawdzone na żywo na danaco-data (odinstalowanie,
   potem ponowna instalacja).
 
+- 06.10 ok. 23:25 UTC, polecenie właściciela: repozytorium w nowym układzie katalogów —
+  `/danaco-projects/danaco-serwer-diagnostic/repozytorium` (wcześniej `/danaco/projekty/danaco-serwer-config`),
+  na GitHubie przemianowane na DanacoGroup/danaco-serwer-diagnostic, program w korzeniu repozytorium (bez podkatalogu
+  `danaco-diagnostic/`). Działający program bez zmian w `/danaco-diagnostic`; wdrożenie z nowego miejsca sprawdzone
+  (5 serwerów, wersja `334eb16`).
+
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
   `vspc-tenant-cc1-878952-danaco-nexus-14d_retention` i `…-danaco-server-30d_retention`, codziennie o 22:00,
