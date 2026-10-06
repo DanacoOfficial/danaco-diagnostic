@@ -1,7 +1,7 @@
 # dokumentacja/interfejs — nowy interfejs danaco-diagnostic
 
 ## Cel
-Materiały orkiestracji `wf_fe063899-dac`: projekt i teksty nowej strony diagnostyki w wyglądzie danaco-group.pl, raporty agentów i zrzuty ekranu. Kod jest w `/danaco/projekty/danaco-serwer-config/danaco-diagnostic`.
+Materiały orkiestracji `wf_fe063899-dac`: projekt i teksty nowej strony diagnostyki w wyglądzie danaco-group.pl, raporty agentów i zrzuty ekranu. Kod jest w `/danaco-projects/danaco-serwer-diagnostic/repozytorium`.
 
 ## Kto korzysta
 Właściciel i kolejni agenci pracujący nad stroną danaco-diagnostic.

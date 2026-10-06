@@ -16,7 +16,7 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
   resetu (dziś dnaharnowicz@danaco-group.pl, zmienialny w profilu), reset zapomnianego hasła przez e-mail,
   urządzenia Windows Hello, zalogowane urządzenia.
 - Wykonuje jedna sesja, etap po etapie, z zapisem stanu na bieżąco.
-- Kod w repozytorium `DanacoGroup/danaco-serwer-config` (prywatne, GitHub tylko jako repozytorium).
+- Kod w repozytorium `DanacoGroup/danaco-serwer-diagnostic` (prywatne, GitHub tylko jako repozytorium).
 - Poczta: wysyłka z `noreply@danaco-group.pl` przez pocztę firmową (`mail.danaco-group.pl`, dziś Stalwart
   „Danaco Hotmail” na danaco-system, docelowo danaco-server). Poczty Nexusa na danaco-nexus nie używać.
   Danaco Console też wysyła z tego konta; przy powrocie do tamtego projektu przepnie się na własną domenę.
@@ -118,8 +118,8 @@ Do zrobienia w etapie 1, po kolei:
 2. Na koncie przejmującym: `danaco-przejmij-sesje 65b14cfa`, potem `cd /danaco && claude --resume
    65b14cfa-9eb3-48ac-87ae-3fe2f83ac555` (albo w aplikacji: nowa sesja w `/danaco` i wznowienie z listy).
    Gdy wznowienie się nie da: nowa sesja, polecenie „przejmij sesję 65b14cfa i kontynuuj rozbudowę diagnostyki”.
-3. Kontynuujący czyta ten plik, `git -C /danaco/projekty/danaco-serwer-config log --oneline -5` na gałęzi
-   `rozbudowa-etap-1` i zaczyna od punktu 1 listy „Do zrobienia w etapie 1”.
+3. Kontynuujący czyta ten plik i `git -C /danaco-projects/danaco-serwer-diagnostic/repozytorium log --oneline -5`
+   (gałąź `main`) i zaczyna od sekcji „Następny krok”.
 4. Zasady właściciela, których trzymać się bezwzględnie: odpowiedzi krótkie i prostym językiem; tylko jasny
    motyw; ekrany bez akapitów objaśnień; poczta Nexusa (danaco-nexus) nie do tych celów — tylko
    `noreply@danaco-group.pl` na poczcie firmowej; zapis stanu w tym pliku po każdym kroku; commit po każdym kroku.

@@ -72,7 +72,7 @@ Commit: **8110878** (2 pliki, +49/-1).
     27 trafień `sk-` to fałszywe trafienia z nazw klas CSS (`przyci`+`sk-`: `przycisk-glowny`,
     `przycisk-niebezpieczny` itp.).
 - Zrzuty ekranu (Playwright, Chromium bez okna) w
-  `/danaco/projekty/danaco-serwer-config/danaco-diagnostic/dokumentacja/dowody/interfejs/`:
+  `/danaco-projects/danaco-serwer-diagnostic/repozytorium/dokumentacja/dowody/interfejs/`:
   - `widok-pulpit-1366-jasny/ciemny`, `widok-tablet-820-jasny`, `widok-telefon-400-jasny/ciemny` — brak
     poziomego przewijania na każdej szerokości (szer. treści = szer. okna), axe **BEZ NARUSZEŃ** w każdym;
   - `okno-zakoncz-proces` (ryzyko średnie w kolorze, „Czy można cofnąć: Częściowo”, odliczanie, pole hasła

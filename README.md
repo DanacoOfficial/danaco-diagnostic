@@ -92,7 +92,7 @@ przez pierwszą godzinę działania.
 
 ## Instalacja i aktualizacja
 ```
-cd /danaco/projekty/danaco-serwer-config/danaco-diagnostic
+cd /danaco-projects/danaco-serwer-diagnostic/repozytorium
 app/danaco-diagnostic-zainstaluj --zdalnie danaco-server --zdalnie danaco-system --zdalnie danaco-web --zdalnie danaco-data
 app/danaco-diagnostic-zainstaluj --sprawdz                    # samokontrola
 ```

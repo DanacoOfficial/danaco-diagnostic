@@ -4,7 +4,7 @@
 
 - Gałąź `danaco-diagnostic-interfejs-teksty` w worktree `/danaco/cache/konta/admin/tmp/danaco-diagnostic-interfejs/teksty`,
   commit `4fb11e8` („danaco-diagnostic: teksty alarmow, uslug, procesow i napraw prostym jezykiem”), od `main` (`5a35fca`).
-- Specyfikacja tekstów strony: `/danaco/projekty/danaco-serwer-config/danaco-diagnostic/dokumentacja/interfejs/teksty-strony.md`
+- Specyfikacja tekstów strony: `/danaco-projects/danaco-serwer-diagnostic/repozytorium/dokumentacja/interfejs/teksty-strony.md`
   (zasady tonu, słownik pojęć, zależności strony od brzmienia tekstów z Pythona, 173 pozycje zmian w `index.html`
   z numerem wiersza, propozycje tekstów dla nowych widoków). `index.html` nie był zmieniany.
 
