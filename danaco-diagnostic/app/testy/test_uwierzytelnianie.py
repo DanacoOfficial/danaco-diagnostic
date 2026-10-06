@@ -45,10 +45,17 @@ class PodstawaUwierzytelniania(PrzypadekZKatalogiem):
 
 
 
+def zaloguj(u: Uwierzytelnianie, zrodlo: str = "10.0.0.1") -> str:
+    """Pełne logowanie: hasło, kod (odczytany wprost, jak z e-maila) i sesja."""
+    token = u.rozpocznij_logowanie(HASLO_PROBNE, zrodlo)
+    u.sprawdz_kod(token, zrodlo, u.nowy_kod(token, zrodlo))
+    return u.zakoncz_logowanie(token, zrodlo)
+
+
 class TestSesji(PodstawaUwierzytelniania):
-    def test_haslo_otwiera_sesje_dla_tego_adresu(self) -> None:
+    def test_sesja_dla_tego_adresu(self) -> None:
         u = self.uwierzytelnianie()
-        klucz = u.zaloguj(HASLO_PROBNE, "10.0.0.1")
+        klucz = zaloguj(u)
         u.sprawdz_sesje(klucz, "10.0.0.1", aktywnosc=False)
         for zly, zrodlo in ((klucz, "10.0.0.9"), ("obcy-klucz", "10.0.0.1"), (None, "10.0.0.1")):
             with self.subTest(zrodlo=zrodlo):
@@ -56,15 +63,15 @@ class TestSesji(PodstawaUwierzytelniania):
                     u.sprawdz_sesje(zly, zrodlo, aktywnosc=False)
                 self.assertEqual(kontekst.exception.kod, "sesja-wygasla")
 
-    def test_zle_haslo_nie_loguje_i_liczy_sie_do_limitu(self) -> None:
+    def test_zle_haslo_nie_rozpoczyna_logowania_i_liczy_sie_do_limitu(self) -> None:
         u = self.uwierzytelnianie()
         for _ in range(5):
-            self.assertEqual(self.kod(u.zaloguj, "zle-haslo-xx", "10.0.0.1"), "zle-haslo")
-        self.assertEqual(self.kod(u.zaloguj, HASLO_PROBNE, "10.0.0.1"), "za-duzo-prob")
+            self.assertEqual(self.kod(u.rozpocznij_logowanie, "zle-haslo-xx", "10.0.0.1"), "zle-haslo")
+        self.assertEqual(self.kod(u.rozpocznij_logowanie, HASLO_PROBNE, "10.0.0.1"), "za-duzo-prob")
 
     def test_godzina_bez_aktywnosci_konczy_sesje(self) -> None:
         u = self.uwierzytelnianie()
-        klucz = u.zaloguj(HASLO_PROBNE, "10.0.0.1")
+        klucz = zaloguj(u)
         self.zegar.przesun(3000)
         u.sprawdz_sesje(klucz, "10.0.0.1", aktywnosc=True)
         self.zegar.przesun(3000)
@@ -74,12 +81,77 @@ class TestSesji(PodstawaUwierzytelniania):
 
     def test_wylogowanie_i_limit_aktywnych_sesji(self) -> None:
         u = self.uwierzytelnianie()
-        klucz = u.zaloguj(HASLO_PROBNE, "10.0.0.1")
+        klucz = zaloguj(u)
         u.wyloguj(klucz)
         self.assertEqual(self.kod(u.sprawdz_sesje, klucz, "10.0.0.1", False), "sesja-wygasla")
-        klucze = [u.zaloguj(HASLO_PROBNE, "10.0.0.1") for _ in range(11)]
+        klucze = []
+        for _ in range(11):
+            klucze.append(zaloguj(u))
+            self.zegar.przesun(31)
         self.assertEqual(self.kod(u.sprawdz_sesje, klucze[0], "10.0.0.1", False), "sesja-wygasla")
         u.sprawdz_sesje(klucze[-1], "10.0.0.1", aktywnosc=False)
+
+
+class TestLogowaniaWstepnego(PodstawaUwierzytelniania):
+    def test_samo_haslo_nie_daje_sesji(self) -> None:
+        u = self.uwierzytelnianie()
+        token = u.rozpocznij_logowanie(HASLO_PROBNE, "10.0.0.1")
+        self.assertEqual(self.kod(u.sprawdz_sesje, token, "10.0.0.1", False), "sesja-wygasla")
+        self.assertEqual(self.kod(u.sprawdz_kod, token, "10.0.0.1", "123456"), "kod-niewazny")
+
+    def test_zly_kod_liczy_sie_do_blokady_adresu_jak_zle_haslo(self) -> None:
+        u = self.uwierzytelnianie()
+        token = u.rozpocznij_logowanie(HASLO_PROBNE, "10.0.0.1")
+        kod = u.nowy_kod(token, "10.0.0.1")
+        zly = f"{(int(kod) + 1) % 1_000_000:06d}"
+        for _ in range(5):
+            self.assertEqual(self.kod(u.sprawdz_kod, token, "10.0.0.1", zly), "kod-zly")
+        self.assertEqual(self.kod(u.sprawdz_kod, token, "10.0.0.1", kod), "za-duzo-prob")
+
+    def test_piec_zlych_kodow_uniewaznia_kod(self) -> None:
+        u = self.uwierzytelnianie()
+        token = u.rozpocznij_logowanie(HASLO_PROBNE, "10.0.0.1")
+        kod = u.nowy_kod(token, "10.0.0.1")
+        zly = f"{(int(kod) + 1) % 1_000_000:06d}"
+        for _ in range(5):
+            self.assertIn(self.kod(u.sprawdz_kod, token, "10.0.0.1", zly), ("kod-zly", "za-duzo-prob"))
+            u._blokady_adresow.clear()
+            u._bledy_adresow.clear()
+        self.assertEqual(self.kod(u.sprawdz_kod, token, "10.0.0.1", kod), "kod-niewazny")
+
+    def test_wysylka_kodu_ma_odstep_i_limit(self) -> None:
+        u = self.uwierzytelnianie()
+        token = u.rozpocznij_logowanie(HASLO_PROBNE, "10.0.0.1")
+        u.nowy_kod(token, "10.0.0.1")
+        self.assertEqual(self.kod(u.nowy_kod, token, "10.0.0.1"), "kod-limit")
+        for _ in range(4):
+            self.zegar.przesun(31)
+            u.nowy_kod(token, "10.0.0.1")
+        self.zegar.przesun(31)
+        self.assertEqual(self.kod(u.nowy_kod, token, "10.0.0.1"), "kod-limit")
+
+    def test_logowanie_wstepne_wygasa_i_jest_zwiazane_z_adresem(self) -> None:
+        u = self.uwierzytelnianie()
+        token = u.rozpocznij_logowanie(HASLO_PROBNE, "10.0.0.1")
+        self.assertEqual(self.kod(u.nowy_kod, token, "10.0.0.9"), "logowanie-wygaslo")
+        self.zegar.przesun(301)
+        self.assertEqual(self.kod(u.nowy_kod, token, "10.0.0.1"), "logowanie-wygaslo")
+
+    def test_kod_po_wysylce_wazny_10_minut(self) -> None:
+        u = self.uwierzytelnianie()
+        token = u.rozpocznij_logowanie(HASLO_PROBNE, "10.0.0.1")
+        kod = u.nowy_kod(token, "10.0.0.1")
+        self.zegar.przesun(599)
+        u.sprawdz_kod(token, "10.0.0.1", kod)
+        self.zegar.przesun(2)
+        self.assertEqual(self.kod(u.sprawdz_kod, token, "10.0.0.1", kod), "logowanie-wygaslo")
+
+    def test_wyzwanie_klucza_jest_jednorazowe(self) -> None:
+        u = self.uwierzytelnianie()
+        token = u.rozpocznij_logowanie(HASLO_PROBNE, "10.0.0.1")
+        wyzwanie = u.wyzwanie_logowania(token, "10.0.0.1")
+        self.assertEqual(u.odbierz_wyzwanie_logowania(token, "10.0.0.1"), wyzwanie)
+        self.assertEqual(self.kod(u.odbierz_wyzwanie_logowania, token, "10.0.0.1"), "logowanie-wygaslo")
 
 
 class TestHasla(PodstawaUwierzytelniania):

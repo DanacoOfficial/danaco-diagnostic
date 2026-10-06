@@ -40,8 +40,9 @@ NAZWY_PEEROW_DOMYSLNE = {"10.77.0.1": "danaco-server", "10.77.0.2": "danaco-nexu
 POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "zapomniane", "progi",
-    "co_ile_s", "klucz_serwerow", "katalog_stanu",
+    "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
 }
+EMAIL = re.compile(r"^[^@\s]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,}$")
 
 
 class BladUstawien(Exception):
@@ -73,6 +74,14 @@ class Zapomniane:
 
 
 @dataclass(frozen=True)
+class Poczta:
+    serwer: str
+    port: int
+    nadawca: str
+    plik_hasla: Path
+
+
+@dataclass(frozen=True)
 class Ustawienia:
     serwer: str
     wyjscie: Path
@@ -93,6 +102,16 @@ class Ustawienia:
     co_ile_s: dict[str, int] = field(default_factory=lambda: dict(CO_ILE_DOMYSLNE))
     klucz_serwerow: Path = Path("/etc/danaco/danaco-diagnostic/klucz-serwerow")
     katalog_stanu: Path = Path("/run/danaco-diagnostic")
+    port_bramy: int | None = None
+    adres_publiczny: str | None = None
+    email_wlasciciela: str | None = None
+    poczta: Poczta | None = None
+    profil: Path = Path("/etc/danaco/danaco-diagnostic/wlasciciel.json")
+
+    @property
+    def rp_id(self) -> str | None:
+        """Identyfikator strony dla kluczy dostępu: nazwa hosta adresu publicznego."""
+        return urlsplit(self.adres_publiczny).hostname if self.adres_publiczny else None
 
     @property
     def katalog_aplikacji(self) -> Path:
@@ -282,6 +301,22 @@ def _sasiedzi(dane: Any) -> tuple[Sasiad, ...]:
     return tuple(wynik)
 
 
+def _poczta(dane: Any) -> Poczta | None:
+    if dane is None:
+        return None
+    if not isinstance(dane, dict) or set(dane) - {"serwer", "port", "nadawca", "plik_hasla"}:
+        raise _blad("poczta", "musi być obiektem z polami serwer, port, nadawca, plik_hasla")
+    nadawca = _tekst(dane, "nadawca")
+    if not EMAIL.match(nadawca):
+        raise _blad("poczta.nadawca", "musi być adresem e-mail")
+    return Poczta(
+        serwer=_tekst(dane, "serwer"),
+        port=int(_liczba(dane, "port", 587, 1, 65535)),
+        nadawca=nadawca,
+        plik_hasla=_sciezka(dane, "plik_hasla"),
+    )
+
+
 def z_slownika(dane: Any) -> Ustawienia:
     if not isinstance(dane, dict):
         raise BladUstawien("Ustawienia: plik musi zawierać obiekt JSON.")
@@ -298,7 +333,23 @@ def z_slownika(dane: Any) -> Ustawienia:
     nasluch = _lista_tekstow(dane, "nasluch", ("127.0.0.1",))
     adresy_strony = _lista_tekstow(dane, "adresy_strony", (f"http://127.0.0.1:{port}",))
     wyjscie = _sciezka(dane, "wyjscie")
+    port_bramy = dane.get("port_bramy")
+    if port_bramy is not None:
+        port_bramy = int(_liczba(dane, "port_bramy", 0, 1, 65535))
+    adres_publiczny = _tekst_lub_nic(dane, "adres_publiczny", None)
+    if adres_publiczny is not None:
+        adres_publiczny = _adres_url("adres_publiczny", adres_publiczny)
+        if not adres_publiczny.startswith("https://"):
+            raise _blad("adres_publiczny", "musi zaczynać się od https://")
+    email = _tekst_lub_nic(dane, "email_wlasciciela", None)
+    if email is not None and not EMAIL.match(email):
+        raise _blad("email_wlasciciela", "musi być adresem e-mail")
     return Ustawienia(
+        port_bramy=port_bramy,
+        adres_publiczny=adres_publiczny,
+        email_wlasciciela=email,
+        poczta=_poczta(dane.get("poczta")),
+        profil=_sciezka(dane, "profil", Path("/etc/danaco/danaco-diagnostic/wlasciciel.json")),
         serwer=serwer,
         wyjscie=wyjscie,
         port=port,

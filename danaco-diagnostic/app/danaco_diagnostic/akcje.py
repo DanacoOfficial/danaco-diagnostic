@@ -21,7 +21,7 @@ from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwa
 from .procesy import Proces
 from .sasiedzi import Sasiedzi
 from .ustawienia import Ustawienia
-from .uwierzytelnianie import BEZCZYNNOSC_SESJI_S, BladAkcji, Uwierzytelnianie
+from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
 AKCJE = ("zakoncz-proces", "restart-uslugi", "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera")
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera")
@@ -164,23 +164,6 @@ class Akcje:
             raise
         self._zapisz("info", "przygotuj", akcja, serwer, cel, zrodlo, "ok", opis["opis"])
         return {"ok": True, "token": token, **opis, "wygasa_s": 120}
-
-    def zaloguj(self, zadanie: dict[str, Any], zrodlo: str) -> dict[str, Any]:
-        """Hasło właściciela otwiera sesję strony: podgląd stanu i naprawy bez kolejnych haseł."""
-        haslo = zadanie.get("haslo")
-        try:
-            if not isinstance(haslo, str):
-                raise _zle_zadanie("Żądanie musi zawierać hasło.")
-            self.uwierzytelnianie.sprawdz_blokady(zrodlo)
-            dostepne, powod, kod = self.uwierzytelnianie.dostepnosc()
-            if not dostepne:
-                raise BladAkcji(kod or "akcje-niedostepne", powod or "Logowanie jest wyłączone.")
-            klucz = self.uwierzytelnianie.zaloguj(haslo, zrodlo)
-        except BladAkcji as blad:
-            dziennik.akcja("ostrzezenie", zdarzenie="logowanie", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
-            raise
-        dziennik.akcja("info", zdarzenie="logowanie", zrodlo=zrodlo, wynik="ok", komunikat="Właściciel zalogował się na stronie.")
-        return {"ok": True, "sesja": klucz, "bezczynnosc_s": BEZCZYNNOSC_SESJI_S}
 
     def wyloguj(self, klucz: str | None, zrodlo: str) -> dict[str, Any]:
         self.uwierzytelnianie.wyloguj(klucz)

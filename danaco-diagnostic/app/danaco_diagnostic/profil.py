@@ -1,0 +1,79 @@
+"""Profil właściciela: adres e-mail do kodów i resetu hasła oraz urządzenia z kluczem dostępu (Windows Hello).
+
+Plik JSON tylko dla roota (0600). Zapis atomowy pod blokadą — usługa obsługuje żądania równolegle.
+"""
+
+import json
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+from .kontekst import iso
+from .pliki import zapisz_atomowo
+
+MAKS_URZADZEN = 20
+MAKS_DLUGOSC_NAZWY = 60
+
+
+class Profil:
+    def __init__(self, sciezka: Path, email_domyslny: str | None) -> None:
+        self.sciezka = sciezka
+        self.email_domyslny = email_domyslny
+        self._blokada = threading.Lock()
+
+    def _wczytaj(self) -> dict[str, Any]:
+        try:
+            dane = json.loads(self.sciezka.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            dane = {}
+        if not isinstance(dane, dict):
+            raise ValueError(f"Profil {self.sciezka} nie jest obiektem JSON.")
+        dane.setdefault("email", self.email_domyslny)
+        dane.setdefault("urzadzenia", [])
+        return dane
+
+    def _zapisz(self, dane: dict[str, Any]) -> None:
+        zapisz_atomowo(self.sciezka, json.dumps(dane, ensure_ascii=False, indent=2) + "\n", 0o600)
+
+    def odczyt(self) -> dict[str, Any]:
+        with self._blokada:
+            return self._wczytaj()
+
+    @property
+    def email(self) -> str | None:
+        return self.odczyt().get("email")
+
+    def klucze(self) -> list[str]:
+        return [u["id"] for u in self.odczyt()["urzadzenia"]]
+
+    def urzadzenie(self, identyfikator: str) -> dict[str, Any] | None:
+        return next((u for u in self.odczyt()["urzadzenia"] if u["id"] == identyfikator), None)
+
+    def dodaj_urzadzenie(self, klucz: dict[str, Any], nazwa: str) -> dict[str, Any]:
+        nazwa = " ".join(str(nazwa or "").split())[:MAKS_DLUGOSC_NAZWY] or "Urządzenie"
+        with self._blokada:
+            dane = self._wczytaj()
+            if len(dane["urzadzenia"]) >= MAKS_URZADZEN:
+                raise ValueError("limit-urzadzen")
+            wpis = {**klucz, "nazwa": nazwa, "dodano": iso(time.time()), "ostatnio": None}
+            dane["urzadzenia"] = [u for u in dane["urzadzenia"] if u["id"] != klucz["id"]] + [wpis]
+            self._zapisz(dane)
+            return wpis
+
+    def uzyto(self, identyfikator: str, licznik: int) -> None:
+        with self._blokada:
+            dane = self._wczytaj()
+            for wpis in dane["urzadzenia"]:
+                if wpis["id"] == identyfikator:
+                    wpis["licznik"] = licznik
+                    wpis["ostatnio"] = iso(time.time())
+            self._zapisz(dane)
+
+
+def maska_email(email: str | None) -> str | None:
+    """„d***z@danaco-group.pl” — na ekranie logowania, zanim właściciel się zaloguje."""
+    if not email or "@" not in email:
+        return None
+    nazwa, domena = email.split("@", 1)
+    return (nazwa[0] + "***" + (nazwa[-1] if len(nazwa) > 2 else "")) + "@" + domena
