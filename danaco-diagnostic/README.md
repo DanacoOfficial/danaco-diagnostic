@@ -295,6 +295,17 @@ do żywego `ustawienia.json` oraz do działającej usługi (bez restartu). Post�
 z listy (program na tamtym serwerze zostaje; serwera naprawczego nie można usunąć). Oba zdarzenia trafiają do dziennika
 akcji (`dodanie-serwera`, `usuniecie-serwera`).
 
+**Eksplorator plików** (widoki `#/serwer/<serwer>/pliki/<ścieżka>` i `#/serwer/<serwer>/edycja/<ścieżka>`, przycisk
+„Pliki” na stronie serwera; wymaga sesji, także od narzędzi lokalnych): `POST /api/pliki/lista|tekst|zapisz|katalog|nazwa|usun
+{"serwer","sciezka",…}`, `POST /api/pliki/pobierz` → jednorazowy token (60 s, ten sam adres) → `GET /api/pliki/plik?t=…`
+(strumień z `Content-Disposition`), `POST /api/pliki/wyslij?serwer=&katalog=&nazwa=&nadpisz=0|1` (surowa treść, do 4 GiB).
+Operacje wykonuje `danaco-diagnostic pliki <operacja> '<JSON>'` (moduł `eksplorator.py`) jako root: na serwerze naprawczym
+przez `systemd-run --pipe` (poza piaskownicą usługi), na pozostałych przez SSH i `sudo -n`. Edycja: pliki UTF-8 do 2 MiB,
+zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns`), zachowuje prawa i właściciela. Usuwanie wyłącznie przez
+nakładkę rm serwera (`rm_kosz` w ustawieniach; bez niej odmowa `kosz-niedostepny`); `/`, `/etc`, `/usr`, `/danaco` i inne
+katalogi główne są chronione przed usunięciem i zmianą nazwy. Każda zmiana i pobranie trafiają do dziennika akcji
+(`pliki-<operacja>`). Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB).
+
 danaco-server nie loguje i nie pokazuje stanu przeglądarce. Plik `index.html` (także na dysku K:) nie zawiera danych
 serwerów — tylko adresy usługi. Zdarzenia dziennika: `logowanie`, `kod-email`, `urzadzenie`, `wylogowanie`; kluczy,
 kodów i haseł nie widać w dzienniku.
@@ -317,7 +328,9 @@ konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednost
 `zrodlo-niedozwolone`, `stan-niegotowy`, `sesja-wygasla` (401: brak, wygasła albo obca sesja logowania),
 `logowanie-wygaslo` (401: minął czas na drugi krok), `kod-zly`, `kod-niewazny`, `kod-limit`, `klucz-niepoprawny`,
 `poczta-niedostepna`, `dane-niepoprawne`, `nazwa-niepoprawna`, `adres-niepoprawny`, `konto-niepoprawne`,
-`nazwa-zajeta`, `dodawanie-trwa`, `serwer-chroniony`.
+`nazwa-zajeta`, `dodawanie-trwa`, `serwer-chroniony`; eksplorator: `sciezka-niepoprawna`, `nazwa-niepoprawna`, `nie-ma`,
+`nie-katalog`, `nie-plik`, `istnieje`, `plik-zmieniony`, `plik-binarny`, `za-duzy`, `brak-dostepu`, `sciezka-chroniona`,
+`kosz-niedostepny`, `usuwanie-nieudane`, `przerwane`, `blad-systemu`.
 
 ## Bezpieczeństwo i ryzyka
 - Stan nie zawiera sekretów: polecenia procesów są maskowane (`--token`, `--password`, adresy z hasłem, tokeny `sk-…`, `ghp_…`, długie ciągi
