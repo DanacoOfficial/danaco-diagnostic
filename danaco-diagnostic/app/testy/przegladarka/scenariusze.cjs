@@ -462,7 +462,7 @@ async function scenariuszLogowania(przegladarka) {
   const przycisk = strona.locator("#logowanie-zaloguj");
   await strona.waitForFunction(() => !document.querySelector("#logowanie-zaloguj")?.disabled, null, { timeout: 15000 });
   const ukryte = await strona.evaluate(() => ({ tresc: getComputedStyle(document.querySelector("#tresc")).display, nawigacja: getComputedStyle(document.querySelector(".nawigacja-glowna")).display }));
-  wynik("logowanie: bez hasła widać tylko ekran logowania", (await ekran.isVisible()) && ukryte.tresc === "none" && ukryte.nawigacja === "none" && !/Połączono|nie odpowiada/.test(await tekstEkranu()), JSON.stringify(ukryte));
+  wynik("logowanie: bez hasła widać tylko ekran logowania", (await ekran.isVisible()) && ukryte.tresc === "none" && ukryte.nawigacja === "none" && !/Połączono|nie odpowiada|null|undefined/.test(await tekstEkranu()), JSON.stringify(ukryte));
   wynik("logowanie: bez hasła strona nie pobiera stanu", (await licznik()).stan === 0);
   await przycisk.click();
   wynik("logowanie: puste hasło jest odrzucane", /Wpisz hasło/.test(await strona.locator("#logowanie-blad-tekst").innerText()));

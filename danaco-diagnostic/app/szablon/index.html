@@ -4883,7 +4883,7 @@ function rysujLogowanie() {
   const stan = opisPolaczeniaLogowania();
   const blokada = Date.now() < app.blokadaDo ? "Było za dużo błędnych prób. Logowanie odblokuje się około " + godzina(new Date(app.blokadaDo).toISOString()) + "." : null;
   const blad = blokada || app.bladLogowania;
-  karta.replaceChildren(
+  karta.replaceChildren(...[
     h("div", null, h("p", { klasa: "k-kicker" }, "Stan serwerów Danaco"), h("h1", { klasa: "k-h2", id: "logowanie-tytul" }, "Zaloguj się")),
     h("form", { id: "formularz-logowania", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); zaloguj(); } },
       h("div", { klasa: "pole" },
@@ -4891,7 +4891,8 @@ function rysujLogowanie() {
         h("input", { id: "logowanie-haslo", type: "password", autocomplete: "current-password" })),
       h("p", { klasa: "blad-pola", id: "logowanie-blad", rola: "alert", hidden: blad ? null : true }, ikona("krytyczne"), h("span", { id: "logowanie-blad-tekst" }, blad || "")),
       h("p", null, h("button", { type: "submit", klasa: "przycisk", id: "logowanie-zaloguj", disabled: app.logowanieTrwa || !app.adres || !!blokada ? true : null, opis: OPISY.przyciski.zaloguj }, app.logowanieTrwa ? "Sprawdzam hasło…" : "Zaloguj się"))),
-    app.adres ? null : h("p", { klasa: "logowanie-stan", rola: "status" }, ikona(stan.ikona), h("span", null, stan.tekst)));
+    app.adres ? null : h("p", { klasa: "logowanie-stan", rola: "status" }, ikona(stan.ikona), h("span", null, stan.tekst)),
+  ].filter(Boolean));
   const pole = id("logowanie-haslo");
   pole.value = wpisane;
   if (mialFokus || !poprzednie) pole.focus();
