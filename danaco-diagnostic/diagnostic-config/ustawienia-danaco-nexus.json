@@ -18,6 +18,7 @@
   "poczta": {"serwer": "mail.danaco-group.pl", "port": 587, "nadawca": "noreply@danaco-group.pl", "plik_hasla": "/etc/danaco/danaco-diagnostic/poczta.haslo"},
   "srodowiska_kod": "/danaco/uslugi/srodowiska",
   "kosz": "/danaco/kosz",
+  "rm_kosz": "/danaco/programy/bin/rm",
   "sesje": "/danaco/sesje",
   "siec": {
     "publiczny": "enp6s0",

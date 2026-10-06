@@ -7,13 +7,16 @@ from collections.abc import Callable
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 from . import WERSJA_KONTRAKTU, wersja_programu
 from .dziennik import dziennik
 from .uwierzytelnianie import BladAkcji
 
 MAKS_TRESC_B = 16 * 1024
+# Zapis pliku tekstowego z eksploratora: do 2 MiB tekstu, w JSON nawet kilka razy więcej przez znaki ucieczki.
+MAKS_TRESC_ZAPISU_B = 12 * 1024 * 1024
+LIMIT_WYSYLANIA_S = 600
 IP_FREEBIND = getattr(socket, "IP_FREEBIND", 15)
 MAKS_POLACZEN = 64
 LIMIT_CZASU_POLACZENIA_S = 20
@@ -50,6 +53,20 @@ STATUSY_BLEDOW = {
     "nazwa-zajeta": HTTPStatus.CONFLICT,
     "dodawanie-trwa": HTTPStatus.CONFLICT,
     "serwer-chroniony": HTTPStatus.CONFLICT,
+    "sciezka-niepoprawna": HTTPStatus.BAD_REQUEST,
+    "operacja-nieznana": HTTPStatus.BAD_REQUEST,
+    "nie-katalog": HTTPStatus.CONFLICT,
+    "nie-plik": HTTPStatus.CONFLICT,
+    "istnieje": HTTPStatus.CONFLICT,
+    "plik-zmieniony": HTTPStatus.CONFLICT,
+    "plik-binarny": HTTPStatus.CONFLICT,
+    "za-duzy": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+    "brak-dostepu": HTTPStatus.FORBIDDEN,
+    "sciezka-chroniona": HTTPStatus.FORBIDDEN,
+    "kosz-niedostepny": HTTPStatus.CONFLICT,
+    "usuwanie-nieudane": HTTPStatus.INTERNAL_SERVER_ERROR,
+    "przerwane": HTTPStatus.BAD_REQUEST,
+    "blad-systemu": HTTPStatus.INTERNAL_SERVER_ERROR,
 }
 NAGLOWKI_STALE = (
     ("Cache-Control", "no-store"),
@@ -163,13 +180,13 @@ class Obsluga(BaseHTTPRequestHandler):
 
     # --- wejście -------------------------------------------------------------------------------
 
-    def _tresc_json(self) -> dict[str, Any]:
+    def _tresc_json(self, maks_b: int = MAKS_TRESC_B) -> dict[str, Any]:
         typ = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if typ != "application/json":
             raise BladAkcji("zle-zadanie", "Żądanie musi mieć typ application/json.")
         dlugosc = self.headers.get("Content-Length", "")
-        if not _liczba_ascii(dlugosc) or int(dlugosc) > MAKS_TRESC_B:
-            raise BladAkcji("zle-zadanie", "Żądanie jest puste albo zbyt duże (limit 16 KiB).")
+        if not _liczba_ascii(dlugosc) or int(dlugosc) > maks_b:
+            raise BladAkcji("zle-zadanie", f"Żądanie jest puste albo zbyt duże (limit {maks_b // 1024} KiB).")
         surowe = self.rfile.read(int(dlugosc))
         try:
             dane = json.loads(surowe)
@@ -238,11 +255,11 @@ class Obsluga(BaseHTTPRequestHandler):
         self._zalogowany(aktywnosc=False)
         self._json({"ok": True, "wpisy": dziennik.ostatnie_akcje(30)})
 
-    def _zadanie_akcji(self, zdarzenie: str) -> dict[str, Any]:
+    def _zadanie_akcji(self, zdarzenie: str, maks_b: int = MAKS_TRESC_B) -> dict[str, Any]:
         """Treść żądania akcji ze strony; odmowa już tutaj (obce źródło, zły format) też trafia do dziennika akcji."""
         try:
             self._sprawdz_zrodlo_post()
-            return self._tresc_json()
+            return self._tresc_json(maks_b)
         except BladAkcji as blad:
             dziennik.akcja("ostrzezenie", zdarzenie=zdarzenie, zrodlo=self.zrodlo(), wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
             raise
@@ -295,6 +312,114 @@ class Obsluga(BaseHTTPRequestHandler):
         zadanie = self._profil_zalogowany("usuniecie-serwera")
         self.usluga.dodawanie.usun(zadanie, self.zrodlo())
         self._json({"ok": True})
+
+    # --- eksplorator plików ------------------------------------------------------------------------
+
+    def _pliki_zalogowany(self, zdarzenie: str, maks_b: int = MAKS_TRESC_B) -> tuple[dict[str, Any], str]:
+        """Treść żądania eksploratora i serwer docelowy; wymaga sesji (bez wyjątku dla narzędzi lokalnych)."""
+        zadanie = self._zadanie_akcji(zdarzenie, maks_b)
+        if not self._zalogowany(aktywnosc=True):
+            raise BladAkcji("sesja-wygasla", "Zaloguj się, żeby przeglądać pliki.")
+        serwer = zadanie.get("serwer")
+        if not isinstance(serwer, str):
+            raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
+        return zadanie, serwer
+
+    def _pliki_zmiana(self, operacja: str, parametry: dict[str, Any], serwer: str, wejscie: bytes | None = None) -> dict[str, Any]:
+        """Operacja zmieniająca pliki: wynik albo odmowa trafia do dziennika akcji."""
+        cel = {k: v for k, v in parametry.items() if k in ("sciezka", "katalog", "nazwa", "nowa")}
+        try:
+            wynik = self.usluga.pliki.json(serwer, operacja, parametry, wejscie)
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", akcja="pliki-" + operacja, serwer=serwer, cel=cel, zrodlo=self.zrodlo(),
+                           wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
+            raise
+        dziennik.akcja("info", akcja="pliki-" + operacja, serwer=serwer, cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
+        return wynik
+
+    def _pliki_lista(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        self._json({"ok": True, **self.usluga.pliki.json(serwer, "lista", {"sciezka": zadanie.get("sciezka")})})
+
+    def _pliki_tekst(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        self._json({"ok": True, **self.usluga.pliki.json(serwer, "tekst", {"sciezka": zadanie.get("sciezka")})})
+
+    def _pliki_zapisz(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki", MAKS_TRESC_ZAPISU_B)
+        tresc = zadanie.get("tresc")
+        if not isinstance(tresc, str):
+            raise BladAkcji("dane-niepoprawne", "Brak treści pliku.")
+        parametry = {"sciezka": zadanie.get("sciezka"), "zmieniono_ns": zadanie.get("zmieniono_ns")}
+        self._json({"ok": True, **self._pliki_zmiana("zapisz", parametry, serwer, tresc.encode("utf-8"))})
+
+    def _pliki_katalog(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        self._json({"ok": True, **self._pliki_zmiana("katalog", {"sciezka": zadanie.get("sciezka")}, serwer)})
+
+    def _pliki_nazwa(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        self._json({"ok": True, **self._pliki_zmiana("nazwa", {"sciezka": zadanie.get("sciezka"), "nowa": zadanie.get("nowa")}, serwer)})
+
+    def _pliki_usun(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        self._json({"ok": True, **self._pliki_zmiana("usun", {"sciezka": zadanie.get("sciezka")}, serwer)})
+
+    def _pliki_pobierz(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        sciezka = zadanie.get("sciezka")
+        if not isinstance(sciezka, str) or not sciezka.startswith("/"):
+            raise BladAkcji("sciezka-niepoprawna", "Niepoprawna ścieżka.")
+        self.usluga.pliki.polecenie(serwer, "pobierz", {"sciezka": sciezka})  # nieznany serwer: odmowa od razu
+        self._json({"ok": True, "token": self.usluga.pliki.token_pobrania(serwer, sciezka, self.zrodlo())})
+
+    def _pliki_plik(self) -> None:
+        """Pobranie pliku linkiem z jednorazowym tokenem (przeglądarka otwiera go bez nagłówka Authorization)."""
+        token = (parse_qs(urlsplit(self.path).query).get("t") or [""])[0]
+        pobranie = self.usluga.pliki.odbierz_pobranie(token, self.zrodlo())
+        proces, naglowek = self.usluga.pliki.otworz_pobranie(pobranie)
+        dziennik.akcja("info", akcja="pliki-pobierz", serwer=pobranie.serwer, cel={"sciezka": pobranie.sciezka}, zrodlo=self.zrodlo(),
+                       wynik="ok", zdarzenie="wykonanie")
+        nazwa = naglowek["nazwa"]
+        zastepcza = "".join(z if z.isascii() and z.isprintable() and z not in '"\\' else "_" for z in nazwa) or "plik"
+        try:
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(naglowek["rozmiar"]))
+            self.send_header("Content-Disposition", f"attachment; filename=\"{zastepcza}\"; filename*=UTF-8''{quote(nazwa, safe='')}")
+            self.send_header("Connection", "close")
+            for nazwa_naglowka, wartosc in NAGLOWKI_STALE:
+                self.send_header(nazwa_naglowka, wartosc)
+            self.end_headers()
+            while kawalek := proces.stdout.read(1024 * 1024):
+                self.wfile.write(kawalek)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            pass
+        finally:
+            proces.kill()
+            proces.wait()
+
+    def _pliki_wyslij(self) -> None:
+        """Wysłanie pliku: surowa treść żądania, parametry w adresie (`serwer`, `katalog`, `nazwa`, `nadpisz`)."""
+        self._sprawdz_zrodlo_post()
+        if not self._zalogowany(aktywnosc=True):
+            raise BladAkcji("sesja-wygasla", "Zaloguj się, żeby wysyłać pliki.")
+        zapytanie = parse_qs(urlsplit(self.path).query)
+        def parametr(nazwa: str) -> str:
+            return (zapytanie.get(nazwa) or [""])[0]
+        dlugosc = self.headers.get("Content-Length", "")
+        if not _liczba_ascii(dlugosc):
+            raise BladAkcji("zle-zadanie", "Brak długości przesyłanego pliku.")
+        serwer, katalog, nazwa = parametr("serwer"), parametr("katalog"), parametr("nazwa")
+        parametry = {"katalog": katalog, "nazwa": nazwa}
+        try:
+            wynik = self.usluga.pliki.wyslij(serwer, katalog, nazwa, int(dlugosc), parametr("nadpisz") == "1", self.rfile, LIMIT_WYSYLANIA_S)
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", akcja="pliki-wyslij", serwer=serwer, cel=parametry, zrodlo=self.zrodlo(),
+                           wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
+            raise
+        dziennik.akcja("info", akcja="pliki-wyslij", serwer=serwer, cel=parametry, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
+        self._json({"ok": True, **wynik})
 
     def _zmien_haslo(self) -> None:
         zadanie = self._profil_zalogowany("zmiana-hasla")
@@ -374,6 +499,15 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/sesja/reset"): self._reset,
             ("POST", "/api/sesja/wyloguj"): self._wyloguj,
             ("GET", "/api/serwery/dodawanie"): self._dodawanie_serwera,
+            ("POST", "/api/pliki/lista"): self._pliki_lista,
+            ("POST", "/api/pliki/tekst"): self._pliki_tekst,
+            ("POST", "/api/pliki/zapisz"): self._pliki_zapisz,
+            ("POST", "/api/pliki/katalog"): self._pliki_katalog,
+            ("POST", "/api/pliki/nazwa"): self._pliki_nazwa,
+            ("POST", "/api/pliki/usun"): self._pliki_usun,
+            ("POST", "/api/pliki/pobierz"): self._pliki_pobierz,
+            ("GET", "/api/pliki/plik"): self._pliki_plik,
+            ("POST", "/api/pliki/wyslij"): self._pliki_wyslij,
             ("POST", "/api/serwery/dodaj"): self._dodaj_serwer,
             ("POST", "/api/serwery/usun"): self._usun_serwer,
             ("POST", "/api/sesja/aktywnosc"): self._aktywnosc,

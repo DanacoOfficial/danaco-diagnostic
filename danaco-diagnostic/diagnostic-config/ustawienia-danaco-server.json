@@ -11,6 +11,7 @@
   "haslo_modul": null,
   "srodowiska_kod": null,
   "kosz": "/danaco/kosz",
+  "rm_kosz": "/danaco-services/trash-fs/app/bin/rm",
   "sesje": "/danaco/sesje",
   "siec": {
     "publiczny": "enp6s0",

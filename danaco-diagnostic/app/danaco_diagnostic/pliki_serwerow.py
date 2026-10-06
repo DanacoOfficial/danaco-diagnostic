@@ -1,0 +1,176 @@
+"""Eksplorator plików po stronie serwera naprawczego: zleca operacje (moduł eksplorator) na tym albo innym serwerze.
+
+Ten serwer: `systemd-run --pipe` uruchamia `danaco-diagnostic pliki …` poza piaskownicą usługi (ProtectSystem=full
+zablokowałby zapis w /etc i /usr). Inne serwery: SSH jak przy odczycie stanu (konto `ssh_konto`, trwałe połączenie)
+i `sudo -n danaco-diagnostic pliki …`. Pobieranie idzie przez jednorazowy token (link otwierany w przeglądarce),
+wysyłanie i pobieranie strumieniem, bez trzymania całego pliku w pamięci.
+"""
+
+import json
+import secrets
+import shlex
+import subprocess
+import threading
+import time
+from collections import OrderedDict
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import IO, Any
+
+from .kontekst import SRODOWISKO_POLECEN
+from .sasiedzi import Sasiedzi, ssh_jako
+from .ustawienia import Ustawienia
+from .uwierzytelnianie import BladAkcji
+
+NAKLADKA = "/usr/local/sbin/danaco-diagnostic"
+URUCHOM_POZA_PIASKOWNICA = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec")
+LIMIT_OPERACJI_S = 120
+LIMIT_TEKSTU_S = 60
+WAZNOSC_TOKENU_S = 60
+MAKS_TOKENOW = 20
+MAKS_WYSYLANIE_B = 4 * 1024 ** 3
+KOD_ODMOWY = 2
+MAKS_BLAD_B = 4096
+
+
+@dataclass
+class Pobranie:
+    serwer: str
+    sciezka: str
+    zrodlo: str
+    wygasa: float
+
+
+def _odmowa(kod_wyjscia: int, bledy: bytes, serwer: str) -> BladAkcji:
+    """Odmowa modułu eksplorator (kod 2, JSON na stderr) albo brak łączności z serwerem."""
+    if kod_wyjscia == KOD_ODMOWY:
+        try:
+            dane = json.loads(bledy[:MAKS_BLAD_B])
+            return BladAkcji(str(dane["kod"]), str(dane["komunikat"]))
+        except (ValueError, KeyError, TypeError):
+            pass
+    if kod_wyjscia == 255:
+        return BladAkcji("serwer-niedostepny", f"Brak połączenia SSH z serwerem {serwer}.")
+    return BladAkcji("blad-wykonania", f"Operacja na serwerze {serwer} nie powiodła się.")
+
+
+class PlikiSerwerow:
+    def __init__(self, ustawienia: Callable[[], Ustawienia], sasiedzi: Sasiedzi, zegar: Callable[[], float] = time.monotonic,
+                 uruchom: Callable[..., subprocess.Popen] = subprocess.Popen) -> None:
+        self._ustawienia = ustawienia
+        self._sasiedzi = sasiedzi
+        self._zegar = zegar
+        self._uruchom = uruchom
+        self._blokada = threading.Lock()
+        self._pobrania: OrderedDict[str, Pobranie] = OrderedDict()
+
+    def polecenie(self, serwer: str, operacja: str, parametry: dict[str, Any]) -> list[str]:
+        ustawienia = self._ustawienia()
+        argumenty = [NAKLADKA, "pliki", operacja, json.dumps(parametry, ensure_ascii=False)]
+        if serwer == ustawienia.serwer:
+            return [*URUCHOM_POZA_PIASKOWNICA, *argumenty]
+        sasiad = ustawienia.sasiad(serwer)
+        if sasiad is None or not sasiad.ssh:
+            raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście.")
+        return ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join(argumenty), gniazdo=self._sasiedzi.gniazdo(sasiad))
+
+    def _proces(self, serwer: str, operacja: str, parametry: dict[str, Any], wejscie: bool) -> subprocess.Popen:
+        return self._uruchom(self.polecenie(serwer, operacja, parametry), stdin=subprocess.PIPE if wejscie else subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=SRODOWISKO_POLECEN)
+
+    def json(self, serwer: str, operacja: str, parametry: dict[str, Any], wejscie: bytes | None = None,
+             czas_s: float = LIMIT_OPERACJI_S) -> dict[str, Any]:
+        proces = self._proces(serwer, operacja, parametry, wejscie is not None)
+        try:
+            wyjscie, bledy = proces.communicate(wejscie, timeout=czas_s)
+        except subprocess.TimeoutExpired as blad:
+            proces.kill()
+            proces.communicate()
+            raise BladAkcji("blad-wykonania", f"Serwer {serwer} nie odpowiedział na czas.") from blad
+        if proces.returncode != 0:
+            raise _odmowa(proces.returncode, bledy, serwer)
+        try:
+            dane = json.loads(wyjscie)
+        except ValueError as blad:
+            raise BladAkcji("blad-wykonania", f"Serwer {serwer} zwrócił niepoprawną odpowiedź.") from blad
+        if not isinstance(dane, dict):
+            raise BladAkcji("blad-wykonania", f"Serwer {serwer} zwrócił niepoprawną odpowiedź.")
+        return dane
+
+    # --- pobieranie ----------------------------------------------------------------------------
+
+    def token_pobrania(self, serwer: str, sciezka: str, zrodlo: str) -> str:
+        token = secrets.token_urlsafe(24)
+        with self._blokada:
+            teraz = self._zegar()
+            for stary in [t for t, p in self._pobrania.items() if p.wygasa <= teraz]:
+                del self._pobrania[stary]
+            while len(self._pobrania) >= MAKS_TOKENOW:
+                self._pobrania.popitem(last=False)
+            self._pobrania[token] = Pobranie(serwer, sciezka, zrodlo, teraz + WAZNOSC_TOKENU_S)
+        return token
+
+    def odbierz_pobranie(self, token: str, zrodlo: str) -> Pobranie:
+        with self._blokada:
+            pobranie = self._pobrania.pop(token, None)
+        if pobranie is None or pobranie.wygasa <= self._zegar() or pobranie.zrodlo != zrodlo:
+            raise BladAkcji("token-niewazny", "Link do pobrania wygasł. Kliknij „Pobierz” jeszcze raz.")
+        return pobranie
+
+    def otworz_pobranie(self, pobranie: Pobranie) -> tuple[subprocess.Popen, dict[str, Any]]:
+        """Proces wypisujący plik i jego nagłówek (nazwa, rozmiar); dane czyta się dalej z `proces.stdout`."""
+        proces = self._proces(pobranie.serwer, "pobierz", {"sciezka": pobranie.sciezka}, wejscie=False)
+        assert proces.stdout is not None and proces.stderr is not None
+        naglowek = proces.stdout.readline(MAKS_BLAD_B)
+        try:
+            dane = json.loads(naglowek)
+            if isinstance(dane, dict) and isinstance(dane.get("rozmiar"), int) and isinstance(dane.get("nazwa"), str):
+                return proces, dane
+        except ValueError:
+            pass
+        bledy = proces.stderr.read(MAKS_BLAD_B)
+        try:
+            proces.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proces.kill()
+            proces.wait()
+        raise _odmowa(proces.returncode, bledy, pobranie.serwer)
+
+    # --- wysyłanie -----------------------------------------------------------------------------
+
+    def wyslij(self, serwer: str, katalog: str, nazwa: str, rozmiar: int, nadpisz: bool, zrodlo: IO[bytes],
+               czas_s: float) -> dict[str, Any]:
+        """Przekazuje `rozmiar` bajtów ze `zrodlo` (treść żądania HTTP) do operacji `wyslij` na serwerze."""
+        if rozmiar < 0 or rozmiar > MAKS_WYSYLANIE_B:
+            raise BladAkcji("za-duzy", "Plik jest za duży (limit 4 GiB).")
+        proces = self._proces(serwer, "wyslij", {"katalog": katalog, "nazwa": nazwa, "rozmiar": rozmiar, "nadpisz": nadpisz}, wejscie=True)
+        assert proces.stdin is not None and proces.stdout is not None and proces.stderr is not None
+        bledy: list[bytes] = []
+        czytnik = threading.Thread(target=lambda: bledy.append(proces.stderr.read()), daemon=True)  # type: ignore[union-attr]
+        czytnik.start()
+        pozostalo = rozmiar
+        try:
+            while pozostalo > 0:
+                kawalek = zrodlo.read(min(1024 * 1024, pozostalo))
+                if not kawalek:
+                    break
+                proces.stdin.write(kawalek)
+                pozostalo -= len(kawalek)
+            proces.stdin.close()
+        except (BrokenPipeError, OSError):
+            pass
+        try:
+            wyjscie = proces.stdout.read()
+            proces.wait(timeout=czas_s)
+        except subprocess.TimeoutExpired as blad:
+            proces.kill()
+            raise BladAkcji("blad-wykonania", f"Serwer {serwer} nie odpowiedział na czas.") from blad
+        czytnik.join(5)
+        if proces.returncode != 0:
+            raise _odmowa(proces.returncode, b"".join(bledy), serwer)
+        if pozostalo > 0:
+            raise BladAkcji("przerwane", "Przesyłanie zostało przerwane.")
+        try:
+            return json.loads(wyjscie)
+        except ValueError as blad:
+            raise BladAkcji("blad-wykonania", f"Serwer {serwer} zwrócił niepoprawną odpowiedź.") from blad

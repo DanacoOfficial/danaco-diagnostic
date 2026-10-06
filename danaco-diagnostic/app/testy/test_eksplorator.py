@@ -1,0 +1,176 @@
+import io
+import json
+import os
+import shlex
+import stat
+import sys
+from pathlib import Path
+from unittest import mock
+
+from danaco_diagnostic import eksplorator as e
+from danaco_diagnostic.eksplorator import BladPliku
+from danaco_diagnostic.pliki_serwerow import PlikiSerwerow
+from danaco_diagnostic.uwierzytelnianie import BladAkcji
+
+from .podstawa import FalszywyZegar, PrzypadekZKatalogiem, ustawienia_probne
+
+
+class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        self.k = str(self.katalog)
+        (self.katalog / "b.txt").write_text("zażółć\n", encoding="utf-8")
+        (self.katalog / "A-katalog").mkdir()
+        (self.katalog / "obraz.bin").write_bytes(b"\x89PNG\x00\x01")
+        os.symlink("b.txt", self.katalog / "link")
+
+    def kod(self, funkcja, *argumenty) -> str:
+        with self.assertRaises(BladPliku) as kontekst:
+            funkcja(*argumenty)
+        return kontekst.exception.kod
+
+    def test_sciezka_normalizowana_i_walidowana(self) -> None:
+        self.assertEqual(e.sciezka("//etc/../etc//caddy/"), "/etc/caddy")
+        for zla in ("etc", "", None, "/a\x00b", "/" + "a" * 5000):
+            with self.subTest(zla=zla):
+                self.assertEqual(self.kod(e.sciezka, zla), "sciezka-niepoprawna")
+
+    def test_lista_katalogi_najpierw_i_dowiazania(self) -> None:
+        wynik = e.lista(self.k)
+        self.assertEqual([w["nazwa"] for w in wynik["wpisy"]], ["A-katalog", "b.txt", "link", "obraz.bin"])
+        link = next(w for w in wynik["wpisy"] if w["nazwa"] == "link")
+        self.assertEqual((link["typ"], link["cel"], link["cel_katalog"]), ("dowiazanie", "b.txt", False))
+        self.assertEqual(next(w for w in wynik["wpisy"] if w["nazwa"] == "b.txt")["rozmiar"], len("zażółć\n".encode()))
+        self.assertEqual(self.kod(e.lista, self.k + "/b.txt"), "nie-katalog")
+        self.assertEqual(self.kod(e.lista, self.k + "/brak"), "nie-ma")
+
+    def test_odczyt_tekstu_i_odmowa_dla_binarnego(self) -> None:
+        wynik = e.tekst(self.k + "/b.txt")
+        self.assertEqual(wynik["tresc"], "zażółć\n")
+        self.assertEqual(self.kod(e.tekst, self.k + "/obraz.bin"), "plik-binarny")
+        self.assertEqual(self.kod(e.tekst, self.k + "/A-katalog"), "nie-plik")
+        with mock.patch.object(e, "MAKS_TEKST_B", 3):
+            self.assertEqual(self.kod(e.tekst, self.k + "/b.txt"), "za-duzy")
+
+    def test_zapis_z_kontrola_zmiany_i_zachowaniem_praw(self) -> None:
+        sciezka = self.k + "/b.txt"
+        os.chmod(sciezka, 0o640)
+        odczyt = e.tekst(sciezka)
+        e.zapisz(sciezka, "nowa treść\n".encode(), odczyt["zmieniono_ns"])
+        self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "nowa treść\n")
+        self.assertEqual(stat.S_IMODE(os.stat(sciezka).st_mode), 0o640)
+        self.assertEqual(self.kod(e.zapisz, sciezka, b"x", odczyt["zmieniono_ns"]), "plik-zmieniony")
+        self.assertEqual(self.kod(e.zapisz, sciezka, b"x", None), "istnieje")
+        przez_link = e.tekst(self.k + "/link")
+        e.zapisz(self.k + "/link", b"przez link\n", przez_link["zmieniono_ns"])
+        self.assertTrue(os.path.islink(self.k + "/link"))
+        self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "przez link\n")
+        e.zapisz(self.k + "/nowy.txt", b"nowy\n", None)
+        self.assertEqual(stat.S_IMODE(os.stat(self.k + "/nowy.txt").st_mode), 0o644)
+        self.assertEqual([p.name for p in self.katalog.iterdir() if "danaco-zapis" in p.name], [])
+
+    def test_katalog_nazwa_i_ochrona(self) -> None:
+        e.katalog(self.k + "/nowy")
+        self.assertTrue(os.path.isdir(self.k + "/nowy"))
+        self.assertEqual(self.kod(e.katalog, self.k + "/nowy"), "istnieje")
+        self.assertEqual(self.kod(e.katalog, self.k + "/brak/nowy"), "nie-ma")
+        self.assertEqual(e.zmien_nazwe(self.k + "/b.txt", "c.txt")["sciezka"], self.k + "/c.txt")
+        self.assertEqual(self.kod(e.zmien_nazwe, self.k + "/c.txt", "A-katalog"), "istnieje")
+        for zla in ("", "..", "a/b", "x\x00"):
+            self.assertEqual(self.kod(e.zmien_nazwe, self.k + "/c.txt", zla), "nazwa-niepoprawna")
+        for chroniona in ("/", "/etc", "/danaco"):
+            self.assertEqual(self.kod(e.zmien_nazwe, chroniona, "x"), "sciezka-chroniona")
+            self.assertEqual(self.kod(e.usun, chroniona, Path("/bin/true")), "sciezka-chroniona")
+
+    def test_usuwanie_tylko_przez_nakladke_kosza(self) -> None:
+        self.assertEqual(self.kod(e.usun, self.k + "/b.txt", None), "kosz-niedostepny")
+        kosz = self.katalog / "kosz"
+        kosz.mkdir()
+        nakladka = self.katalog / "rm-kosz"
+        nakladka.write_text(f'#!/bin/sh\n[ "$1" = -r ] && [ "$2" = -- ] && exec mv -- "$3" {shlex.quote(str(kosz))}/\nexit 9\n', encoding="utf-8")
+        nakladka.chmod(0o755)
+        e.usun(self.k + "/A-katalog", nakladka)
+        self.assertTrue((kosz / "A-katalog").is_dir())
+        self.assertFalse((self.katalog / "A-katalog").exists())
+        zla = self.katalog / "rm-zly"
+        zla.write_text("#!/bin/sh\necho 'rm: brak miejsca' >&2\nexit 1\n", encoding="utf-8")
+        zla.chmod(0o755)
+        with self.assertRaises(BladPliku) as kontekst:
+            e.usun(self.k + "/b.txt", zla)
+        self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat), ("usuwanie-nieudane", "rm: brak miejsca"))
+
+    def test_pobranie_z_naglowkiem(self) -> None:
+        wyjscie = io.BytesIO()
+        e.pobierz(self.k + "/obraz.bin", wyjscie)
+        naglowek, _, dane = wyjscie.getvalue().partition(b"\n")
+        self.assertEqual(json.loads(naglowek), {"nazwa": "obraz.bin", "rozmiar": 6})
+        self.assertEqual(dane, b"\x89PNG\x00\x01")
+        self.assertEqual(self.kod(e.pobierz, self.k + "/A-katalog", io.BytesIO()), "nie-plik")
+
+    def test_wyslanie_nowego_nadpisanie_i_przerwanie(self) -> None:
+        e.wyslij(self.k, "nowy.bin", 3, False, io.BytesIO(b"abcdef"))
+        self.assertEqual((self.katalog / "nowy.bin").read_bytes(), b"abc")
+        self.assertEqual(self.kod(e.wyslij, self.k, "nowy.bin", 1, False, io.BytesIO(b"x")), "istnieje")
+        os.chmod(self.k + "/nowy.bin", 0o600)
+        e.wyslij(self.k, "nowy.bin", 1, True, io.BytesIO(b"x"))
+        self.assertEqual(((self.katalog / "nowy.bin").read_bytes(), stat.S_IMODE(os.stat(self.k + "/nowy.bin").st_mode)), (b"x", 0o600))
+        self.assertEqual(self.kod(e.wyslij, self.k, "urwany.bin", 10, False, io.BytesIO(b"abc")), "przerwane")
+        self.assertFalse(any("danaco-wysylanie" in p.name or p.name == "urwany.bin" for p in self.katalog.iterdir()))
+        self.assertEqual(self.kod(e.wyslij, self.k, "A-katalog", 1, True, io.BytesIO(b"x")), "nie-plik")
+
+    def test_wiersz_polecen_odmowa_na_stderr(self) -> None:
+        wyjscie, bledy = io.BytesIO(), io.BytesIO()
+        with mock.patch.object(sys, "stdout", mock.Mock(buffer=wyjscie)), mock.patch.object(sys, "stderr", mock.Mock(buffer=bledy)), \
+                mock.patch.object(sys, "stdin", mock.Mock(buffer=io.BytesIO())):
+            self.assertEqual(e.main("lista", json.dumps({"sciezka": self.k + "/brak"}), None), 2)
+            self.assertEqual(json.loads(bledy.getvalue())["kod"], "nie-ma")
+            self.assertEqual(e.main("lista", "nie json", None), 2)
+            self.assertEqual(e.main("lista", json.dumps({"sciezka": self.k}), None), 0)
+        self.assertEqual(json.loads(wyjscie.getvalue())["razem"], 4)
+
+
+class TestPlikowSerwerow(PrzypadekZKatalogiem):
+    def pliki(self) -> PlikiSerwerow:
+        u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-web", "adresy": [], "ssh": "admin@137.74.41.149"}])
+        sasiedzi = mock.Mock()
+        sasiedzi.gniazdo.return_value = None
+        self.zegar = FalszywyZegar(100.0)
+        return PlikiSerwerow(lambda: u, sasiedzi, zegar=self.zegar)
+
+    def test_polecenie_lokalne_poza_piaskownica_i_zdalne_przez_ssh(self) -> None:
+        p = self.pliki()
+        lokalne = p.polecenie("danaco-nexus", "lista", {"sciezka": "/etc"})
+        self.assertEqual(lokalne[:3], ["systemd-run", "--quiet", "--pipe"])
+        self.assertEqual(lokalne[-3:], ["pliki", "lista", '{"sciezka": "/etc"}'])
+        zdalne = p.polecenie("danaco-web", "lista", {"sciezka": "/etc/a b'c"})
+        self.assertEqual(zdalne[-2], "admin@137.74.41.149")
+        self.assertEqual(shlex.split(zdalne[-1])[:3], ["sudo", "-n", "/usr/local/sbin/danaco-diagnostic"])
+        self.assertEqual(json.loads(shlex.split(zdalne[-1])[-1]), {"sciezka": "/etc/a b'c"})
+        with self.assertRaises(BladAkcji) as kontekst:
+            p.polecenie("obcy", "lista", {})
+        self.assertEqual(kontekst.exception.kod, "serwer-nieznany")
+
+    def test_token_pobrania_jednorazowy_z_adresem_i_czasem(self) -> None:
+        p = self.pliki()
+        token = p.token_pobrania("danaco-web", "/etc/hosts", "10.77.0.10")
+        self.assertEqual(p.odbierz_pobranie(token, "10.77.0.10").sciezka, "/etc/hosts")
+        with self.assertRaises(BladAkcji):
+            p.odbierz_pobranie(token, "10.77.0.10")  # drugi raz ten sam token
+        with self.assertRaises(BladAkcji):
+            p.odbierz_pobranie(p.token_pobrania("danaco-web", "/etc/hosts", "10.77.0.10"), "10.0.0.9")
+        token = p.token_pobrania("danaco-web", "/etc/hosts", "10.77.0.10")
+        self.zegar.przesun(61)
+        with self.assertRaises(BladAkcji) as kontekst:
+            p.odbierz_pobranie(token, "10.77.0.10")
+        self.assertEqual(kontekst.exception.kod, "token-niewazny")
+
+    def test_odmowa_modulu_i_brak_polaczenia(self) -> None:
+        p = self.pliki()
+        for kod, bledy, oczekiwany in ((2, b'{"kod": "nie-ma", "komunikat": "Nie ma /x."}', "nie-ma"), (255, b"", "serwer-niedostepny"), (1, b"", "blad-wykonania")):
+            proces = mock.Mock(returncode=kod)
+            proces.communicate.return_value = (b"", bledy)
+            p._uruchom = mock.Mock(return_value=proces)
+            with self.subTest(kod=kod):
+                with self.assertRaises(BladAkcji) as kontekst:
+                    p.json("danaco-web", "lista", {"sciezka": "/x"})
+                self.assertEqual(kontekst.exception.kod, oczekiwany)

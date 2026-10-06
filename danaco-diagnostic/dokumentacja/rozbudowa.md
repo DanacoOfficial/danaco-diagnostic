@@ -28,7 +28,7 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
 | 1 | Adres `diagnostyka.danaco-group.pl` (HTTPS), logowanie hasło + Windows Hello, e-mail o nowym urządzeniu | gotowe, sprawdzone przez właściciela |
 | 2 | Profil właściciela: hasło, e-mail, reset przez e-mail, urządzenia | gotowe, wdrożone (`f691d00`) |
 | 3 | Serwery danaco-system, danaco-web, danaco-data i „Dodaj serwer” | gotowe, wdrożone na 5 serwerów |
-| 4 | Eksplorator plików | do zrobienia |
+| 4 | Eksplorator plików | gotowe, wdrożone na 5 serwerów |
 | 5 | Kopie zapasowe i przywracanie (zależy od działającego agenta Veeam na serwerach) | do zrobienia |
 
 ## Dziennik
@@ -147,6 +147,17 @@ Do zrobienia w etapie 1, po kolei:
 - Uwaga: nowy serwer musi mieć w `authorized_keys` klucz `~/.ssh/id_ed25519` konta admin z danaco-nexus (strona go
   pokazuje); aliasy w `~/.ssh/config` nie są potrzebne (sąsiad ma `ssh: konto@adres`).
 
+- `6dfebc1` (na życzenie właściciela): pasek nazw serwerów w nagłówku przesuwany kółkiem myszy i przeciągnięciem
+  zamiast zwijania do menu.
+- Etap 4 (`e42bf1d`, `bbaa766`, wdrożone na 5 serwerów, testy 356 OK + scenariusz przeglądarkowy eksploratora):
+  eksplorator plików (lista, edycja tekstu, nowy katalog i plik, zmiana nazwy, usuwanie do kosza przez nakładkę rm
+  serwera, wysyłanie z postępem i przeciąganiem, pobieranie przez jednorazowy link). Nowe pole ustawień `rm_kosz`
+  (dopisane w żywych ustawieniach 5 serwerów). Caddy: `request_body` 4 GB dla `/api/pliki/wyslij`, 12 MB dla
+  `/api/pliki/zapisz`. Sprawdzone na żywo bez strony: lista, katalog, zapis, odczyt, usunięcie na nexus (także z
+  piaskownicy jak w usłudze, zapis w /etc), wysłanie, pobranie, zmiana nazwy i usunięcie do kosza na danaco-web.
+- Uwaga: nakładka rm na danaco-server kasuje od razu pliki spoza swojego zakresu (/danaco-projects,
+  /danaco-config/repositories, /danaco-user, /danaco-cloud) — to zasada tamtego serwera.
+
 ## Następny krok
-Etap 4: eksplorator plików (przeglądanie, pobieranie, wysyłanie, zmiana nazw, nowe katalogi, edycja plików tekstowych,
-usuwanie do kosza) na każdym serwerze z listy. Projekt: `dokumentacja/rozbudowa.md`, sekcja „Projekt etapu 4”.
+Etap 5: przywracanie serwerów i plików z kopii Veeam/OVH (bez terminala). Najpierw: stan agenta Veeam na serwerach
+(na danaco-server `veeammaservice` nie startował), dostęp do kopii i sposób przywracania pojedynczych plików.

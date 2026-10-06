@@ -41,6 +41,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
+    "rm_kosz",
 }
 EMAIL = re.compile(r"^[^@\s]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,}$")
 
@@ -93,6 +94,8 @@ class Ustawienia:
     haslo_modul: Path | None = None
     srodowiska_kod: Path | None = None
     kosz: Path = Path("/danaco/kosz")
+    # Nakładka rm tego serwera, która przenosi do kosza (eksplorator plików usuwa tylko przez nią).
+    rm_kosz: Path | None = None
     sesje: Path = Path("/danaco/sesje")
     siec: Siec = field(default_factory=Siec)
     uslugi_restart: tuple[str, ...] = USLUGI_RESTART_DOMYSLNE
@@ -360,6 +363,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         haslo_modul=_sciezka_lub_nic(dane, "haslo_modul", None),
         srodowiska_kod=_sciezka_lub_nic(dane, "srodowiska_kod", None),
         kosz=_sciezka(dane, "kosz", Path("/danaco/kosz")),
+        rm_kosz=_sciezka_lub_nic(dane, "rm_kosz", None),
         sesje=_sciezka(dane, "sesje", Path("/danaco/sesje")),
         siec=_siec(dane.get("siec")),
         uslugi_restart=_lista_tekstow(dane, "uslugi_restart", USLUGI_RESTART_DOMYSLNE),
