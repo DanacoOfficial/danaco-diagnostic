@@ -214,3 +214,83 @@ class TestKluczyDostepu(PodstawaLogowania):
         self.assertEqual(self.kod_bledu(self.logowanie.dodaj_urzadzenie, {"odpowiedz": Uwierzytelniacz().utworz({"challenge": b64url(b"y" * 32)})}, sesja, "10.0.0.1", PUBLICZNY), "klucz-niepoprawny")
         self.assertEqual(self.profil.klucze(), [])
         self.assertEqual(opcje["authenticatorSelection"]["userVerification"], "required")
+
+
+class TestProfilu(PodstawaLogowania):
+    def kod_z(self, wiadomosc: Any) -> str:
+        return wiadomosc["Subject"].rsplit(" ", 1)[-1]
+
+    def test_zmiana_hasla_wylogowuje_inne_sesje(self) -> None:
+        biezaca, inna = self.sesja_kodem(), self.sesja_kodem("10.0.0.2")
+        self.assertEqual(self.kod_bledu(self.logowanie.zmien_haslo, {"obecne": "zle-haslo-xx", "nowe": "nowe-haslo-123"}, biezaca, "10.0.0.1"), "zle-haslo")
+        self.assertEqual(self.kod_bledu(self.logowanie.zmien_haslo, {"obecne": HASLO_PROBNE, "nowe": "krotkie"}, biezaca, "10.0.0.1"), "haslo-za-krotkie")
+        self.assertEqual(self.logowanie.zmien_haslo({"obecne": HASLO_PROBNE, "nowe": "nowe-haslo-123"}, biezaca, "10.0.0.1")["wylogowane"], 1)
+        self.uw.sprawdz_haslo("nowe-haslo-123", "10.0.0.1")
+        self.uw.sprawdz_sesje(biezaca, "10.0.0.1", aktywnosc=False)
+        self.assertEqual(self.kod_bledu(self.uw.sprawdz_sesje, inna, "10.0.0.2", False), "sesja-wygasla")
+        self.assertEqual(self.wiadomosci[-1]["Subject"], "Hasło zostało zmienione")
+
+    def test_zmiana_adresu_wymaga_kodu_z_nowego_adresu(self) -> None:
+        sesja = self.sesja_kodem()
+        self.assertEqual(self.kod_bledu(self.logowanie.kod_nowego_emaila, {"email": "zly-adres"}, sesja, "10.0.0.1"), "zle-zadanie")
+        self.logowanie.kod_nowego_emaila({"email": "nowy@example.pl"}, sesja, "10.0.0.1")
+        wiadomosc = self.wiadomosci[-1]
+        self.assertEqual(wiadomosc["To"], "nowy@example.pl")
+        self.assertEqual(self.kod_bledu(self.logowanie.potwierdz_email, {"kod": "000000" if self.kod_z(wiadomosc) != "000000" else "111111"}, sesja, "10.0.0.1"), "kod-zly")
+        self.assertEqual(self.logowanie.potwierdz_email({"kod": self.kod_z(wiadomosc)}, sesja, "10.0.0.1")["email"], "nowy@example.pl")
+        self.assertEqual(self.profil.email, "nowy@example.pl")
+        self.assertEqual((self.wiadomosci[-1]["To"], self.wiadomosci[-1]["Subject"]), ("wlasciciel@example.pl", "Zmieniono adres e-mail"))
+
+    def test_urzadzenia_i_sesje_w_profilu(self) -> None:
+        urzadzenie = Uwierzytelniacz()
+        self.dodaj_urzadzenie(urzadzenie)
+        sesja = self.sesja_kodem()
+        inna = self.sesja_kodem("10.0.0.2")
+        widok = self.logowanie.widok_profilu(sesja, "10.0.0.1", PUBLICZNY)
+        self.assertEqual((widok["email"], len(widok["urzadzenia"]), widok["dodawanie_urzadzen"]), ("wlasciciel@example.pl", 1, True))
+        self.assertNotIn("klucz", widok["urzadzenia"][0])
+        biezace = [s for s in widok["sesje"] if s["biezaca"]]
+        self.assertEqual(len(biezace), 1)
+        obca = next(s for s in widok["sesje"] if s["zrodlo"] == "10.0.0.2")
+        self.assertNotIn(inna, json.dumps(widok))
+        self.logowanie.wyloguj_sesje({"id": obca["id"]}, "10.0.0.1")
+        self.assertEqual(self.kod_bledu(self.uw.sprawdz_sesje, inna, "10.0.0.2", False), "sesja-wygasla")
+        self.logowanie.usun_urzadzenie({"id": widok["urzadzenia"][0]["id"]}, "10.0.0.1")
+        self.assertEqual(self.profil.klucze(), [])
+        self.assertEqual(self.kod_bledu(self.logowanie.usun_urzadzenie, {"id": "brak"}, "10.0.0.1"), "nie-ma")
+
+
+class TestZapomnianegoHasla(PodstawaLogowania):
+    def test_bez_urzadzen_kod_wystarczy(self) -> None:
+        inna = self.sesja_kodem("10.0.0.2")
+        start = self.logowanie.rozpocznij_reset("10.0.0.1", "null")
+        self.assertIsNone(start["klucz_dostepu"])
+        wiadomosc = self.wiadomosci[-1]
+        self.assertEqual(wiadomosc["Subject"].split(":")[0], "Kod zmiany hasła")
+        kod = wiadomosc["Subject"].rsplit(" ", 1)[-1]
+        wynik = self.logowanie.ustaw_zapomniane({"logowanie": start["logowanie"], "kod": kod, "nowe": "odzyskane-haslo-1"}, "10.0.0.1", "null")
+        self.uw.sprawdz_sesje(wynik["sesja"], "10.0.0.1", aktywnosc=False)
+        self.uw.sprawdz_haslo("odzyskane-haslo-1", "10.0.0.1")
+        self.assertEqual(self.kod_bledu(self.uw.sprawdz_sesje, inna, "10.0.0.2", False), "sesja-wygasla")
+        self.assertEqual(self.wiadomosci[-1]["Subject"], "Ustawiono nowe hasło")
+
+    def test_z_urzadzeniami_potrzebny_klucz_dostepu(self) -> None:
+        urzadzenie = Uwierzytelniacz()
+        self.dodaj_urzadzenie(urzadzenie)
+        self.assertEqual(self.kod_bledu(self.logowanie.rozpocznij_reset, "10.0.0.1", "null"), "klucz-niepoprawny")
+        start = self.logowanie.rozpocznij_reset("10.0.0.1", PUBLICZNY)
+        kod = self.wiadomosci[-1]["Subject"].rsplit(" ", 1)[-1]
+        self.assertEqual(self.kod_bledu(self.logowanie.ustaw_zapomniane, {"logowanie": start["logowanie"], "kod": kod, "nowe": "odzyskane-haslo-1"}, "10.0.0.1", PUBLICZNY), "klucz-niepoprawny")
+        self.uw.sprawdz_haslo(HASLO_PROBNE, "10.0.0.1")
+        start = self.logowanie.rozpocznij_reset("10.0.0.1", PUBLICZNY)
+        kod = self.wiadomosci[-1]["Subject"].rsplit(" ", 1)[-1]
+        odpowiedz = urzadzenie.podpisz(start["klucz_dostepu"])
+        self.logowanie.ustaw_zapomniane({"logowanie": start["logowanie"], "kod": kod, "nowe": "odzyskane-haslo-1", "odpowiedz": odpowiedz}, "10.0.0.1", PUBLICZNY)
+        self.uw.sprawdz_haslo("odzyskane-haslo-1", "10.0.0.1")
+
+    def test_zwykle_logowanie_nie_zmienia_hasla_a_resety_maja_limit(self) -> None:
+        token = self.logowanie.zaloguj({"haslo": HASLO_PROBNE}, "10.0.0.1", "null")["logowanie"]
+        self.assertEqual(self.kod_bledu(self.logowanie.ustaw_zapomniane, {"logowanie": token, "kod": "123456", "nowe": "x" * 10}, "10.0.0.1", "null"), "logowanie-wygaslo")
+        for _ in range(3):
+            self.logowanie.rozpocznij_reset("10.0.0.1", "null")
+        self.assertEqual(self.kod_bledu(self.logowanie.rozpocznij_reset, "10.0.0.1", "null"), "kod-limit")

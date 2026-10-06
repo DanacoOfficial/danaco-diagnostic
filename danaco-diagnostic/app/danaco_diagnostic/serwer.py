@@ -30,6 +30,7 @@ STATUSY_BLEDOW = {
     "kod-limit": HTTPStatus.TOO_MANY_REQUESTS,
     "klucz-niepoprawny": HTTPStatus.FORBIDDEN,
     "poczta-niedostepna": HTTPStatus.SERVICE_UNAVAILABLE,
+    "haslo-za-krotkie": HTTPStatus.BAD_REQUEST,
     "potwierdzenie-niezgodne": HTTPStatus.BAD_REQUEST,
     "cel-niedozwolony": HTTPStatus.CONFLICT,
     "cel-zmienil-sie": HTTPStatus.CONFLICT,
@@ -266,6 +267,40 @@ class Obsluga(BaseHTTPRequestHandler):
         self._zalogowany(aktywnosc=True)
         self._json(self.usluga.logowanie.opcje_urzadzenia(self._klucz_sesji(), self.zrodlo(), self.headers.get("Origin")))
 
+    def _profil_zalogowany(self, zdarzenie: str) -> dict[str, Any]:
+        zadanie = self._zadanie_akcji(zdarzenie)
+        self._zalogowany(aktywnosc=True)
+        return zadanie
+
+    def _profil(self) -> None:
+        self._zalogowany(aktywnosc=False)
+        self._json(self.usluga.logowanie.widok_profilu(self._klucz_sesji(), self.zrodlo(), self.headers.get("Origin")))
+
+    def _zmien_haslo(self) -> None:
+        zadanie = self._profil_zalogowany("zmiana-hasla")
+        self._json(self.usluga.logowanie.zmien_haslo(zadanie, self._klucz_sesji(), self.zrodlo()))
+
+    def _kod_nowego_emaila(self) -> None:
+        zadanie = self._profil_zalogowany("zmiana-email")
+        self._json(self.usluga.logowanie.kod_nowego_emaila(zadanie, self._klucz_sesji(), self.zrodlo()))
+
+    def _potwierdz_email(self) -> None:
+        zadanie = self._profil_zalogowany("zmiana-email")
+        self._json(self.usluga.logowanie.potwierdz_email(zadanie, self._klucz_sesji(), self.zrodlo()))
+
+    def _usun_urzadzenie(self) -> None:
+        self._json(self.usluga.logowanie.usun_urzadzenie(self._profil_zalogowany("urzadzenie"), self.zrodlo()))
+
+    def _wyloguj_sesje(self) -> None:
+        self._json(self.usluga.logowanie.wyloguj_sesje(self._profil_zalogowany("wylogowanie"), self.zrodlo()))
+
+    def _reset_kod(self) -> None:
+        self._zadanie_akcji("reset-hasla")
+        self._json(self.usluga.logowanie.rozpocznij_reset(self.zrodlo(), self.headers.get("Origin")))
+
+    def _reset(self) -> None:
+        self._json(self.usluga.logowanie.ustaw_zapomniane(self._zadanie_akcji("reset-hasla"), self.zrodlo(), self.headers.get("Origin")))
+
     def _dodaj_urzadzenie(self) -> None:
         zadanie = self._zadanie_akcji("urzadzenie")
         self._zalogowany(aktywnosc=True)
@@ -309,6 +344,14 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/sesja/kod"): self._zaloguj_kodem,
             ("POST", "/api/profil/urzadzenie/opcje"): self._opcje_urzadzenia,
             ("POST", "/api/profil/urzadzenie"): self._dodaj_urzadzenie,
+            ("GET", "/api/profil"): self._profil,
+            ("POST", "/api/profil/haslo"): self._zmien_haslo,
+            ("POST", "/api/profil/email/kod"): self._kod_nowego_emaila,
+            ("POST", "/api/profil/email"): self._potwierdz_email,
+            ("POST", "/api/profil/urzadzenie/usun"): self._usun_urzadzenie,
+            ("POST", "/api/profil/sesja/wyloguj"): self._wyloguj_sesje,
+            ("POST", "/api/sesja/reset/kod"): self._reset_kod,
+            ("POST", "/api/sesja/reset"): self._reset,
             ("POST", "/api/sesja/wyloguj"): self._wyloguj,
             ("POST", "/api/sesja/aktywnosc"): self._aktywnosc,
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,

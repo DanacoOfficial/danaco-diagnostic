@@ -126,10 +126,10 @@ Do zrobienia w etapie 1, po kolei:
 5. Push na GitHub: `GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c credential.helper='!gh auth git-credential' push`.
 
 ## Następny krok
-Etap 2 (profil właściciela) na nowej gałęzi `rozbudowa-etap-2`: widok „Profil” po zalogowaniu (link w nagłówku),
-zmiana hasła (zapis przez moduł `haslo.py` — sprawdzić jego funkcję `zapisz(haslo, tylko_nowe)`; obowiązuje też w
-sesjach Claude), zmiana adresu e-mail (potwierdzenie kodem wysłanym na nowy adres), lista i usuwanie urządzeń,
-lista zalogowanych sesji z wylogowaniem, reset zapomnianego hasła (link/kod na e-mail z ekranu logowania;
-po resecie wymagany drugi krok: klucz dostępu, jeśli są urządzenia). Każda zmiana profilu — powiadomienie e-mailem.
-Usługa ma `ProtectSystem=full`: zapis `haslo.py`/skrótu hasła wymaga sprawdzenia, gdzie leży plik skrótu, i
-dopisania go do `ReadWritePaths`.
+Etap 2 na gałęzi `rozbudowa-etap-2`. Gotowe w usłudze (testy przechodzą): wiadomości HTML z logo
+(`wiadomosci.py`, `poczta.py`), `GET /api/profil`, `POST /api/profil/haslo|email/kod|email|urzadzenie/usun|sesja/wyloguj`,
+`POST /api/sesja/reset/kod|reset` (kod na e-mail; przy dodanych urządzeniach także twarz/odcisk), zmiana hasła przez
+moduł `haslo.py` (`zapisz` + `rozeslij` w tle), jednostka z `ReadWritePaths=-/etc/danaco/haslo`.
+Do zrobienia: strona — widok `#/profil` (link w nagłówku; sekcje: hasło, e-mail, urządzenia, zalogowane urządzenia),
+na ekranie logowania „Nie pamiętam hasła” (kod + nowe hasło + twarz/odcisk, gdy są urządzenia); scenariusze i atrapa;
+README; scalenie i wdrożenie (uprzedzić właściciela — wdrożenie wylogowuje).
