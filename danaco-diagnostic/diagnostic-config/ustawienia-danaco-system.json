@@ -13,6 +13,7 @@
   "haslo_modul": null,
   "srodowiska_kod": null,
   "kosz": "/danaco/kosz",
+  "rm_kosz": "/danaco/uslugi/kosz/bin/rm",
   "sesje": "/danaco/sesje",
   "siec": {
     "publiczny": "ens3",

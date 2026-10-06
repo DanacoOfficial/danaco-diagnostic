@@ -13,6 +13,7 @@
   "haslo_modul": null,
   "srodowiska_kod": null,
   "kosz": "/danaco/kosz",
+  "rm_kosz": null,
   "sesje": "/danaco/sesje",
   "siec": {
     "publiczny": null,

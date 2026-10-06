@@ -176,6 +176,10 @@ class Sasiedzi:
             for s in ustawienia.sasiedzi if polaczenia_trwale and s.ssh
         }
 
+    def gniazdo(self, sasiad: Sasiad) -> Path | None:
+        """Gniazdo trwałego połączenia SSH z sąsiadem (gdy działa) dla innych części usługi."""
+        return self._gniazdo(sasiad)
+
     def _gniazdo(self, sasiad: Sasiad) -> Path | None:
         polaczenie = self._polaczenia.get(sasiad.serwer)
         return None if polaczenie is None else polaczenie.gniazdo_gotowe()

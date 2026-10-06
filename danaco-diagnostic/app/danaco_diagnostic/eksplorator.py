@@ -1,0 +1,352 @@
+"""Operacje eksploratora plików na tym serwerze: lista katalogu, odczyt i zapis pliku tekstowego, nowy katalog, zmiana
+nazwy, usunięcie do kosza, pobranie i wysłanie pliku.
+
+Uruchamiane jako `danaco-diagnostic pliki <operacja> '<parametry JSON>'` z uprawnieniami roota: na serwerze naprawczym
+przez `systemd-run` (poza piaskownicą usługi), na pozostałych przez SSH z serwera naprawczego (`sudo -n`). Wynik to JSON
+na stdout; pobranie wypisuje wiersz JSON z nazwą i rozmiarem, a po nim surowe bajty pliku. Odmowa: JSON
+`{"kod", "komunikat"}` na stderr i kod wyjścia 2. Usuwanie idzie wyłącznie przez nakładkę rm serwera (`rm_kosz`).
+"""
+
+import grp
+import json
+import os
+import pwd
+import shutil
+import stat
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, BinaryIO
+
+MAKS_TEKST_B = 2 * 1024 * 1024
+MAKS_WPISOW = 5000
+MAKS_DLUGOSC_SCIEZKI = 4096
+MAKS_DLUGOSC_NAZWY = 255
+KAWALEK_B = 1024 * 1024
+LIMIT_USUWANIA_S = 600
+KOD_ODMOWY = 2
+# Katalogi, których eksplorator nie usuwa i nie przemianowuje (całe drzewa systemu i danych).
+CHRONIONE = frozenset({
+    "/", "/bin", "/boot", "/dev", "/etc", "/home", "/lib", "/lib32", "/lib64", "/proc", "/root", "/run", "/sbin",
+    "/sys", "/usr", "/var", "/opt", "/srv", "/tmp", "/danaco",
+})
+
+
+class BladPliku(Exception):
+    def __init__(self, kod: str, komunikat: str) -> None:
+        super().__init__(komunikat)
+        self.kod = kod
+        self.komunikat = komunikat
+
+
+def sciezka(tekst: Any) -> str:
+    """Ścieżka bezwzględna w postaci znormalizowanej (bez `..`, podwójnych ukośników i ukośnika na końcu)."""
+    if not isinstance(tekst, str) or not tekst.startswith("/") or "\x00" in tekst or len(tekst) > MAKS_DLUGOSC_SCIEZKI:
+        raise BladPliku("sciezka-niepoprawna", "Niepoprawna ścieżka.")
+    return "/" + os.path.normpath(tekst).lstrip("/")
+
+
+def nazwa_pliku(tekst: Any) -> str:
+    if (not isinstance(tekst, str) or tekst in ("", ".", "..") or "/" in tekst or "\x00" in tekst
+            or len(tekst.encode("utf-8", "surrogateescape")) > MAKS_DLUGOSC_NAZWY):
+        raise BladPliku("nazwa-niepoprawna", "Nazwa nie może być pusta ani zawierać ukośnika.")
+    return tekst
+
+
+def _chroniona(p: str) -> None:
+    if p in CHRONIONE:
+        raise BladPliku("sciezka-chroniona", f"Katalogu {p} nie można usunąć ani zmienić jego nazwy.")
+
+
+def _odmowa_systemu(blad: OSError, p: str) -> BladPliku:
+    if isinstance(blad, FileNotFoundError):
+        return BladPliku("nie-ma", f"Nie ma {p}.")
+    if isinstance(blad, NotADirectoryError):
+        return BladPliku("nie-katalog", f"{p} nie jest katalogiem.")
+    if isinstance(blad, IsADirectoryError):
+        return BladPliku("nie-plik", f"{p} jest katalogiem.")
+    if isinstance(blad, FileExistsError):
+        return BladPliku("istnieje", f"{p} już istnieje.")
+    if isinstance(blad, PermissionError):
+        return BladPliku("brak-dostepu", f"Brak dostępu do {p}.")
+    return BladPliku("blad-systemu", f"{p}: {blad.strerror or blad}.")
+
+
+def _iso(czas: float) -> str:
+    return datetime.fromtimestamp(czas, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _konto(uid: int) -> str:
+    try:
+        return pwd.getpwuid(uid).pw_name
+    except KeyError:
+        return str(uid)
+
+
+def _grupa(gid: int) -> str:
+    try:
+        return grp.getgrgid(gid).gr_name
+    except KeyError:
+        return str(gid)
+
+
+def _wpis(katalog: str, nazwa: str) -> dict[str, Any]:
+    pelna = os.path.join(katalog, nazwa)
+    st = os.lstat(pelna)
+    wpis: dict[str, Any] = {
+        "nazwa": nazwa, "typ": "inny", "rozmiar": None, "zmieniono": _iso(st.st_mtime), "prawa": stat.filemode(st.st_mode),
+        "wlasciciel": _konto(st.st_uid), "grupa": _grupa(st.st_gid),
+    }
+    if stat.S_ISDIR(st.st_mode):
+        wpis["typ"] = "katalog"
+    elif stat.S_ISREG(st.st_mode):
+        wpis["typ"], wpis["rozmiar"] = "plik", st.st_size
+    elif stat.S_ISLNK(st.st_mode):
+        wpis["typ"] = "dowiazanie"
+        try:
+            wpis["cel"] = os.readlink(pelna)
+        except OSError:
+            wpis["cel"] = None
+        wpis["cel_katalog"] = os.path.isdir(pelna)
+    return wpis
+
+
+def lista(p: str) -> dict[str, Any]:
+    wpisy = []
+    try:
+        with os.scandir(p) as katalog:
+            for pozycja in katalog:
+                try:
+                    wpisy.append(_wpis(p, pozycja.name))
+                except OSError:
+                    continue  # plik zniknął w trakcie czytania katalogu
+    except OSError as blad:
+        raise _odmowa_systemu(blad, p) from blad
+    wpisy.sort(key=lambda w: (not (w["typ"] == "katalog" or w.get("cel_katalog")), w["nazwa"].casefold()))
+    return {"sciezka": p, "wpisy": wpisy[:MAKS_WPISOW], "razem": len(wpisy), "obcieto": len(wpisy) > MAKS_WPISOW}
+
+
+def _plik_zwykly(p: str) -> os.stat_result:
+    try:
+        st = os.stat(p)
+    except OSError as blad:
+        raise _odmowa_systemu(blad, p) from blad
+    if not stat.S_ISREG(st.st_mode):
+        raise BladPliku("nie-plik", f"{p} nie jest zwykłym plikiem.")
+    return st
+
+
+def tekst(p: str) -> dict[str, Any]:
+    st = _plik_zwykly(p)
+    if st.st_size > MAKS_TEKST_B:
+        raise BladPliku("za-duzy", "Plik jest za duży do edycji na stronie (limit 2 MiB). Pobierz go.")
+    try:
+        with open(p, "rb") as plik:
+            dane = plik.read(MAKS_TEKST_B + 1)
+    except OSError as blad:
+        raise _odmowa_systemu(blad, p) from blad
+    try:
+        if b"\x00" in dane[:8192]:
+            raise UnicodeDecodeError("utf-8", b"", 0, 1, "bajt zerowy")
+        tresc = dane.decode("utf-8")
+    except UnicodeDecodeError as blad:
+        raise BladPliku("plik-binarny", "To nie jest plik tekstowy. Możesz go pobrać.") from blad
+    return {"sciezka": p, "tresc": tresc, "zmieniono_ns": st.st_mtime_ns, "rozmiar": st.st_size}
+
+
+def _wlasciciel_katalogu(katalog: str) -> tuple[int, int]:
+    st = os.stat(katalog)
+    return st.st_uid, st.st_gid
+
+
+def _zapisz_obok(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.stat_result | None, przyrostek: str) -> None:
+    """Zapis do pliku tymczasowego w tym samym katalogu i podmiana; prawa i właściciel jak w nadpisywanym pliku,
+    a dla nowego pliku 0644 i właściciel katalogu."""
+    katalog, nazwa = os.path.split(cel)
+    tymczasowy = os.path.join(katalog, f".{nazwa}.{przyrostek}-{os.getpid()}")
+    try:
+        deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(deskryptor, "wb") as plik:
+            zapisane = 0
+            while rozmiar is None or zapisane < rozmiar:
+                kawalek = zrodlo.read(KAWALEK_B if rozmiar is None else min(KAWALEK_B, rozmiar - zapisane))
+                if not kawalek:
+                    break
+                plik.write(kawalek)
+                zapisane += len(kawalek)
+            if rozmiar is not None and zapisane != rozmiar:
+                raise BladPliku("przerwane", "Przesyłanie zostało przerwane.")
+            plik.flush()
+            os.fsync(plik.fileno())
+        if wzor is not None:
+            os.chmod(tymczasowy, stat.S_IMODE(wzor.st_mode))
+            os.chown(tymczasowy, wzor.st_uid, wzor.st_gid)
+        else:
+            os.chmod(tymczasowy, 0o644)
+            os.chown(tymczasowy, *_wlasciciel_katalogu(katalog))
+        os.replace(tymczasowy, cel)
+    except BaseException:
+        if os.path.lexists(tymczasowy):
+            os.unlink(tymczasowy)
+        raise
+
+
+def zapisz(p: str, tresc: bytes, zmieniono_ns: int | None) -> dict[str, Any]:
+    """Zapis pliku tekstowego. Istniejący plik nadpisuje tylko, gdy nie zmienił się od odczytu (`zmieniono_ns`);
+    bez `zmieniono_ns` tworzy nowy plik i nie nadpisuje istniejącego. Dowiązanie zostaje, zmienia się plik docelowy."""
+    if len(tresc) > MAKS_TEKST_B:
+        raise BladPliku("za-duzy", "Tekst jest za duży (limit 2 MiB).")
+    cel = os.path.realpath(p)
+    try:
+        st: os.stat_result | None = os.stat(cel)
+    except FileNotFoundError:
+        st = None
+    except OSError as blad:
+        raise _odmowa_systemu(blad, p) from blad
+    if st is not None and not stat.S_ISREG(st.st_mode):
+        raise BladPliku("nie-plik", f"{p} nie jest zwykłym plikiem.")
+    if st is not None and zmieniono_ns is None:
+        raise BladPliku("istnieje", f"{p} już istnieje.")
+    if st is None and zmieniono_ns is not None:
+        raise BladPliku("plik-zmieniony", f"{p} został w międzyczasie usunięty.")
+    if st is not None and st.st_mtime_ns != zmieniono_ns:
+        raise BladPliku("plik-zmieniony", "Plik zmienił się po otwarciu. Otwórz go ponownie, żeby nie nadpisać zmian.")
+    if not os.path.isdir(os.path.dirname(cel)):
+        raise BladPliku("nie-ma", f"Nie ma katalogu {os.path.dirname(cel)}.")
+    try:
+        _zapisz_obok(cel, _Bajty(tresc), len(tresc), st, "danaco-zapis")
+        nowy = os.stat(cel)
+    except OSError as blad:
+        raise _odmowa_systemu(blad, p) from blad
+    return {"sciezka": p, "zmieniono_ns": nowy.st_mtime_ns, "rozmiar": nowy.st_size}
+
+
+class _Bajty:
+    def __init__(self, dane: bytes) -> None:
+        self._dane = memoryview(dane)
+        self._pozycja = 0
+
+    def read(self, ile: int) -> bytes:
+        kawalek = self._dane[self._pozycja:self._pozycja + ile]
+        self._pozycja += len(kawalek)
+        return bytes(kawalek)
+
+
+def katalog(p: str) -> dict[str, Any]:
+    rodzic = os.path.dirname(p)
+    if not os.path.isdir(rodzic):
+        raise BladPliku("nie-ma", f"Nie ma katalogu {rodzic}.")
+    try:
+        os.mkdir(p, 0o755)
+        os.chown(p, *_wlasciciel_katalogu(rodzic))
+    except OSError as blad:
+        raise _odmowa_systemu(blad, p) from blad
+    return {"sciezka": p}
+
+
+def zmien_nazwe(p: str, nowa: str) -> dict[str, Any]:
+    _chroniona(p)
+    cel = os.path.join(os.path.dirname(p), nazwa_pliku(nowa))
+    if not os.path.lexists(p):
+        raise BladPliku("nie-ma", f"Nie ma {p}.")
+    if os.path.lexists(cel):
+        raise BladPliku("istnieje", f"{cel} już istnieje.")
+    try:
+        os.rename(p, cel)
+    except OSError as blad:
+        raise _odmowa_systemu(blad, p) from blad
+    return {"sciezka": cel}
+
+
+def usun(p: str, rm_kosz: Path | None) -> dict[str, Any]:
+    _chroniona(p)
+    if not os.path.lexists(p):
+        raise BladPliku("nie-ma", f"Nie ma {p}.")
+    if rm_kosz is None or not os.access(rm_kosz, os.X_OK):
+        raise BladPliku("kosz-niedostepny", "Na tym serwerze nie ma kosza, więc eksplorator nie usuwa plików.")
+    try:
+        wynik = subprocess.run([str(rm_kosz), "-r", "--", p], capture_output=True, timeout=LIMIT_USUWANIA_S, check=False,
+                               stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as blad:
+        raise BladPliku("usuwanie-nieudane", f"Nie udało się usunąć {p}.") from blad
+    if wynik.returncode != 0 or os.path.lexists(p):
+        opis = wynik.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise BladPliku("usuwanie-nieudane", (opis[-1] if opis else f"Nie udało się usunąć {p}.")[:300])
+    return {"sciezka": p}
+
+
+def pobierz(p: str, wyjscie: BinaryIO) -> None:
+    st = _plik_zwykly(p)
+    try:
+        with open(p, "rb") as plik:
+            wyjscie.write(json.dumps({"nazwa": os.path.basename(p), "rozmiar": st.st_size}, ensure_ascii=False).encode() + b"\n")
+            shutil.copyfileobj(plik, wyjscie, KAWALEK_B)
+    except OSError as blad:
+        raise _odmowa_systemu(blad, p) from blad
+
+
+def wyslij(katalog_docelowy: str, nazwa: str, rozmiar: Any, nadpisz: bool, wejscie: BinaryIO) -> dict[str, Any]:
+    if not isinstance(rozmiar, int) or rozmiar < 0:
+        raise BladPliku("dane-niepoprawne", "Niepoprawny rozmiar pliku.")
+    if not os.path.isdir(katalog_docelowy):
+        raise BladPliku("nie-ma", f"Nie ma katalogu {katalog_docelowy}.")
+    cel = os.path.join(katalog_docelowy, nazwa_pliku(nazwa))
+    st: os.stat_result | None = None
+    if os.path.lexists(cel):
+        st = os.stat(cel) if os.path.exists(cel) else None
+        if not nadpisz:
+            raise BladPliku("istnieje", f"{cel} już istnieje.")
+        if st is None or not stat.S_ISREG(st.st_mode):
+            raise BladPliku("nie-plik", f"{cel} nie jest zwykłym plikiem.")
+        cel = os.path.realpath(cel)
+    try:
+        _zapisz_obok(cel, wejscie, rozmiar, st, "danaco-wysylanie")
+    except OSError as blad:
+        raise _odmowa_systemu(blad, cel) from blad
+    return {"sciezka": os.path.join(katalog_docelowy, nazwa), "rozmiar": rozmiar}
+
+
+def wykonaj(operacja: str, parametry: Any, rm_kosz: Path | None, wejscie: BinaryIO, wyjscie: BinaryIO) -> dict[str, Any] | None:
+    """Jedna operacja z wiersza poleceń; `None` oznacza, że wynik (pobranie) poszedł już na `wyjscie`."""
+    if not isinstance(parametry, dict):
+        raise BladPliku("dane-niepoprawne", "Niepoprawne parametry.")
+    if operacja == "wyslij":
+        return wyslij(sciezka(parametry.get("katalog")), parametry.get("nazwa"), parametry.get("rozmiar"),
+                      parametry.get("nadpisz") is True, wejscie)
+    p = sciezka(parametry.get("sciezka"))
+    if operacja == "lista":
+        return lista(p)
+    if operacja == "tekst":
+        return tekst(p)
+    if operacja == "zapisz":
+        zmieniono = parametry.get("zmieniono_ns")
+        if zmieniono is not None and not isinstance(zmieniono, int):
+            raise BladPliku("dane-niepoprawne", "Niepoprawny czas zmiany pliku.")
+        return zapisz(p, wejscie.read(MAKS_TEKST_B + 1), zmieniono)
+    if operacja == "katalog":
+        return katalog(p)
+    if operacja == "nazwa":
+        return zmien_nazwe(p, parametry.get("nowa"))
+    if operacja == "usun":
+        return usun(p, rm_kosz)
+    if operacja == "pobierz":
+        pobierz(p, wyjscie)
+        return None
+    raise BladPliku("operacja-nieznana", f"Nieznana operacja: {operacja}.")
+
+
+def main(operacja: str, parametry_json: str, rm_kosz: Path | None) -> int:
+    try:
+        try:
+            parametry = json.loads(parametry_json)
+        except ValueError as blad:
+            raise BladPliku("dane-niepoprawne", "Parametry nie są poprawnym JSON.") from blad
+        wynik = wykonaj(operacja, parametry, rm_kosz, sys.stdin.buffer, sys.stdout.buffer)
+    except BladPliku as odmowa:
+        sys.stderr.buffer.write(json.dumps({"kod": odmowa.kod, "komunikat": odmowa.komunikat}, ensure_ascii=False).encode("utf-8"))
+        return KOD_ODMOWY
+    if wynik is not None:
+        sys.stdout.buffer.write(json.dumps(wynik, ensure_ascii=False).encode("utf-8"))
+    sys.stdout.buffer.flush()
+    return 0

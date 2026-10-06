@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
+from . import eksplorator
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .dziennik import dziennik
@@ -92,6 +93,11 @@ def polecenie_wykonaj_podpisane(ustawienia: Ustawienia, _: argparse.Namespace) -
     return kod
 
 
+def polecenie_pliki(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """Operacja eksploratora plików zlecona przez serwer naprawczy (opis w module eksplorator)."""
+    return eksplorator.main(argumenty.operacja, argumenty.parametry, ustawienia.rm_kosz)
+
+
 def polecenie_sprawdz(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
     bledy = 0
     for poziom, tekst in sprawdz_instalacje(ustawienia):
@@ -114,6 +120,9 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     strona.add_argument("--do", help="zapisz stronę w podanym pliku zamiast w katalogu wyjścia")
     polecenia.add_parser("wykonaj-podpisane", help="wykonuje polecenie podpisane przez serwer naprawczy (JSON na stdin)")
     polecenia.add_parser("sprawdz", help="samokontrola instalacji")
+    pliki = polecenia.add_parser("pliki", help="operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout)")
+    pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij"))
+    pliki.add_argument("parametry", help="parametry operacji jako obiekt JSON")
     return parser
 
 
@@ -123,6 +132,7 @@ POLECENIA = {
     "strona": polecenie_strona,
     "wykonaj-podpisane": polecenie_wykonaj_podpisane,
     "sprawdz": polecenie_sprawdz,
+    "pliki": polecenie_pliki,
 }
 
 

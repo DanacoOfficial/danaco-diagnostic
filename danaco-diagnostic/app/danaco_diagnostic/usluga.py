@@ -16,6 +16,7 @@ from .dodawanie_serwerow import DodawanieSerwerow
 from .dziennik import dziennik
 from .kontekst import Kontekst
 from .logowanie import Logowanie
+from .pliki_serwerow import PlikiSerwerow
 from .pliki import zapisz_atomowo
 from .poczta import Poczta
 from .profil import Profil
@@ -62,6 +63,7 @@ class Usluga:
         self.akcje = Akcje(ustawienia, self.uwierzytelnianie, self.sasiedzi, self.poprzednia)
         self.logowanie = Logowanie(ustawienia, self.uwierzytelnianie, Profil(ustawienia.profil, ustawienia.email_wlasciciela), Poczta(ustawienia.poczta, logo=ustawienia.katalog_aplikacji / "szablon" / "zasoby" / "logo-jasny-motyw.png"))
         self.strona = Strona(ustawienia)
+        self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
         self.dodawanie = DodawanieSerwerow(lambda: self.ustawienia, self.zmien_ustawienia, plik_ustawien,
                                            ustawienia.katalog_aplikacji / "danaco-diagnostic-zainstaluj")
         self._blokada = threading.Lock()
