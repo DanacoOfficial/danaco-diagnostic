@@ -262,9 +262,17 @@ strona pod adresem publicznym — `POST /api/profil/urzadzenie/opcje`, potem `PO
 {"odpowiedz", "nazwa"}`. Logowanie kodem i dodanie urządzenia wysyłają właścicielowi powiadomienie e-mailem.
 
 **Profil i poczta**: profil właściciela (`profil`, domyślnie `/etc/danaco/danaco-diagnostic/wlasciciel.json`, root
-0600): adres e-mail (na start z `email_wlasciciela`) i urządzenia z kluczami publicznymi. Poczta (`poczta`): poczta
-firmowa `mail.danaco-group.pl:587`, STARTTLS, konto `noreply@danaco-group.pl`, hasło w `plik_hasla` (root 0600).
-Poczty Nexusa (danaco-nexus.pl) program nie używa. Jednostka ma `ReadWritePaths=-/etc/danaco/danaco-diagnostic`.
+0600): adres e-mail (na start z `email_wlasciciela`) i urządzenia z kluczami publicznymi. Widok strony `#/profil`
+(zalogowany): `GET /api/profil` (adres, urządzenia bez kluczy, zalogowane sesje — identyfikator to skrót klucza),
+`POST /api/profil/haslo {"obecne","nowe"}` (zapis przez moduł `haslo.py`: `zapisz` i w tle `rozeslij` do drugiego
+serwera; obowiązuje też w sesjach Claude; pozostałe sesje strony wylogowane), `POST /api/profil/email/kod {"email"}`
+i `POST /api/profil/email {"kod"}` (kod na nowy adres, powiadomienie na stary), `POST /api/profil/urzadzenie/usun
+{"id"}`, `POST /api/profil/sesja/wyloguj {"id"}`. Zapomniane hasło: `POST /api/sesja/reset/kod` (kod na adres z profilu,
+najwyżej 3 na godzinę; gdy profil ma urządzenia — tylko pod adresem publicznym i z opcjami WebAuthn), `POST
+/api/sesja/reset {"logowanie","kod","nowe","odpowiedz"}` (kod, a przy urządzeniach także twarz/odcisk) → nowe hasło
+i sesja. Poczta (`poczta`): poczta firmowa `mail.danaco-group.pl:587`, STARTTLS, konto `noreply@danaco-group.pl`,
+hasło w `plik_hasla` (root 0600); wiadomości w wersji tekstowej i HTML z logo (`wiadomosci.py`). Poczty Nexusa
+(danaco-nexus.pl) program nie używa. Jednostka ma `ReadWritePaths=-/etc/danaco/danaco-diagnostic -/etc/danaco/haslo`.
 
 **Brama HTTPS**: `port_bramy` (9182) — osobny nasłuch `127.0.0.1` tylko dla Caddy (witryna
 `diagnostyka.danaco-group.pl`). Adres klienta z `X-Forwarded-For` (Caddy podmienia go na adres połączenia), wymagany

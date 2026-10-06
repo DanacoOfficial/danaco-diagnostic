@@ -26,7 +26,7 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
 |---|---|---|
 | 0 | Logowanie hasłem przed wejściem, sesja 1 h bez aktywności (`2fdf79f`) | gotowe |
 | 1 | Adres `diagnostyka.danaco-group.pl` (HTTPS), logowanie hasło + Windows Hello, e-mail o nowym urządzeniu | wdrożone (`b164ce3`, `5ded293`); czeka na pierwsze logowanie właściciela i dodanie urządzeń |
-| 2 | Profil właściciela: hasło, e-mail, reset przez e-mail, urządzenia | do zrobienia |
+| 2 | Profil właściciela: hasło, e-mail, reset przez e-mail, urządzenia | gotowe w kodzie (`855ea08`), wdrażane |
 | 3 | Serwery danaco-system, danaco-web, danaco-data i „Dodaj serwer” | do zrobienia |
 | 4 | Eksplorator plików | do zrobienia |
 | 5 | Kopie zapasowe i przywracanie (zależy od działającego agenta Veeam na serwerach) | do zrobienia |
@@ -125,11 +125,10 @@ Do zrobienia w etapie 1, po kolei:
    `noreply@danaco-group.pl` na poczcie firmowej; zapis stanu w tym pliku po każdym kroku; commit po każdym kroku.
 5. Push na GitHub: `GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c credential.helper='!gh auth git-credential' push`.
 
+- 06.10.2026 19:50 UTC: właściciel zalogował się na żywo kodem z e-maila i dodał urządzenie „Komputer z Windows”
+  (etap 1 sprawdzony przez właściciela).
+
 ## Następny krok
-Etap 2 (profil właściciela) na nowej gałęzi `rozbudowa-etap-2`: widok „Profil” po zalogowaniu (link w nagłówku),
-zmiana hasła (zapis przez moduł `haslo.py` — sprawdzić jego funkcję `zapisz(haslo, tylko_nowe)`; obowiązuje też w
-sesjach Claude), zmiana adresu e-mail (potwierdzenie kodem wysłanym na nowy adres), lista i usuwanie urządzeń,
-lista zalogowanych sesji z wylogowaniem, reset zapomnianego hasła (link/kod na e-mail z ekranu logowania;
-po resecie wymagany drugi krok: klucz dostępu, jeśli są urządzenia). Każda zmiana profilu — powiadomienie e-mailem.
-Usługa ma `ProtectSystem=full`: zapis `haslo.py`/skrótu hasła wymaga sprawdzenia, gdzie leży plik skrótu, i
-dopisania go do `ReadWritePaths`.
+Etap 3: serwery danaco-system, danaco-web, danaco-data (instalacja usługi jak na danaco-server: ustawienia startowe
+`diagnostic-config/ustawienia-<serwer>.json`, sąsiedzi w ustawieniach danaco-nexus, klucz serwerów, tunel lub inna
+droga sieciowa — sprawdzić, czy te serwery są w danaco-vrack) i przycisk „Dodaj serwer” na stronie.

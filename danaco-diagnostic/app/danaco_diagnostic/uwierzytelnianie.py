@@ -48,6 +48,7 @@ MAKS_PROB_KODU = 5
 MAKS_WYSYLEK_KODU = 5
 ODSTEP_WYSYLKI_KODU_S = 30
 WAZNOSC_WYZWANIA_S = 180
+LIMIT_RESETOW_NA_GODZINE = 3
 
 
 class BladAkcji(Exception):
@@ -66,6 +67,13 @@ class Sesja:
     wygasa: float
     wyzwanie: bytes | None = None
     wyzwanie_wygasa: float = 0.0
+    utworzono: float = 0.0
+    ostatnio: float = 0.0
+    opis: str = ""
+    kod_email: str | None = None
+    kod_email_skrot: bytes | None = None
+    kod_email_wygasa: float = 0.0
+    kod_email_proby: int = 0
 
 
 @dataclass
@@ -80,6 +88,7 @@ class LogowanieWstepne:
     proby_kodu: int = 0
     wysylki: int = 0
     ostatnia_wysylka: float = 0.0
+    reset: bool = False
 
 
 @dataclass
@@ -110,6 +119,7 @@ class Uwierzytelnianie:
         self._tokeny: OrderedDict[str, Token] = OrderedDict()
         self._sesje: OrderedDict[str, Sesja] = OrderedDict()
         self._wstepne: OrderedDict[str, LogowanieWstepne] = OrderedDict()
+        self._resety: deque[float] = deque()
         self._bledy_adresow: dict[str, deque[float]] = {}
         self._blokady_adresow: dict[str, float] = {}
         self._bledy_lacznie: deque[float] = deque()
@@ -119,6 +129,10 @@ class Uwierzytelnianie:
     # --- moduł hasła ---------------------------------------------------------------------------
 
     def _funkcje_hasla(self) -> Any:
+        modul = self._modul_hasla()
+        return modul.wczytaj, modul.zgodne
+
+    def _modul_hasla(self) -> Any:
         sciezka = self.ustawienia.haslo_modul
         if sciezka is None:
             raise BladAkcji("akcje-niedostepne", "Ten serwer nie przyjmuje hasła — naprawy wykonuje się z serwera " + self.ustawienia.serwer_akcji + ".")
@@ -128,7 +142,8 @@ class Uwierzytelnianie:
                 raise ImportError("brak ładowarki modułu")
             modul = importlib.util.module_from_spec(specyfikacja)
             specyfikacja.loader.exec_module(modul)
-            return modul.wczytaj, modul.zgodne
+            modul.wczytaj, modul.zgodne  # noqa: B018 — brak funkcji to uszkodzony moduł, nie błąd usługi
+            return modul
         except Exception as blad:  # moduł innego zespołu może być chwilowo uszkodzony (np. w trakcie edycji)
             dziennik.blad_zrodla("haslo-modul", blad)
             raise BladAkcji("akcje-niedostepne", "Moduł sprawdzania hasła jest chwilowo niedostępny — spróbuj za chwilę albo zgłoś to administratorowi.") from blad
@@ -230,6 +245,32 @@ class Uwierzytelnianie:
         time.sleep(self.zwloka_po_bledzie_s)
         raise BladAkcji("zle-haslo", "Nieprawidłowe hasło.")
 
+    def ustaw_haslo(self, nowe: Any) -> None:
+        """Nowe hasło właściciela przez moduł hasła (to samo hasło co /haslo w sesjach Claude); rozesłanie do
+        pozostałych serwerów idzie w tle — gdy się nie uda, ponawia je timer danaco-haslo-wyslij."""
+        modul = self._modul_hasla()
+        minimum = int(getattr(modul, "MIN_DLUGOSC", 8))
+        if not isinstance(nowe, str) or len(nowe) < minimum or len(nowe) > MAKS_DLUGOSC_HASLA:
+            raise BladAkcji("haslo-za-krotkie", f"Nowe hasło musi mieć od {minimum} do {MAKS_DLUGOSC_HASLA} znaków.")
+        try:
+            modul.zapisz(nowe, tylko_nowe=False)
+        except Exception as blad:  # noqa: BLE001 — moduł innego zespołu; błąd zapisu nie może zatrzymać usługi
+            dziennik.blad_zrodla("haslo-zapis", blad)
+            raise BladAkcji("blad-wykonania", "Nie udało się zapisać nowego hasła.") from blad
+        rozeslij = getattr(modul, "rozeslij", None)
+        if callable(rozeslij):
+            threading.Thread(target=self._rozeslij, args=(rozeslij,), name="haslo-rozeslij", daemon=True).start()
+
+    @staticmethod
+    def _rozeslij(rozeslij: Any) -> None:
+        try:
+            niewyslane = rozeslij()
+        except Exception as blad:  # noqa: BLE001
+            dziennik.blad_zrodla("haslo-rozeslanie", blad)
+            return
+        if niewyslane:
+            dziennik.blad(f"nowe hasło nie dotarło jeszcze do: {', '.join(niewyslane)} (ponowi timer danaco-haslo-wyslij)")
+
     # --- tokeny akcji --------------------------------------------------------------------------
 
     def wydaj_token(self, serwer: str, akcja: str, cel: dict[str, Any], zrodlo: str, potwierdzenie: str | None) -> str:
@@ -265,6 +306,28 @@ class Uwierzytelnianie:
                 self._wstepne.popitem(last=False)
             self._wstepne[token] = LogowanieWstepne(zrodlo, teraz + WAZNOSC_LOGOWANIA_WSTEPNEGO_S)
         return token
+
+    def rozpocznij_reset(self, zrodlo: str) -> str:
+        """Logowanie wstępne bez hasła, tylko do ustawienia nowego hasła kodem z e-maila (najwyżej 3 na godzinę)."""
+        self.sprawdz_blokady(zrodlo)
+        token = secrets.token_urlsafe(32)
+        with self._blokada:
+            teraz = self._zegar()
+            while self._resety and teraz - self._resety[0] > 3600:
+                self._resety.popleft()
+            if len(self._resety) >= LIMIT_RESETOW_NA_GODZINE:
+                raise BladAkcji("kod-limit", "Wysłano już kilka próśb o zmianę hasła. Spróbuj za godzinę.")
+            self._resety.append(teraz)
+            for stary in [k for k, wpis in self._wstepne.items() if wpis.wygasa <= teraz]:
+                del self._wstepne[stary]
+            while len(self._wstepne) >= MAKS_LOGOWAN_WSTEPNYCH:
+                self._wstepne.popitem(last=False)
+            self._wstepne[token] = LogowanieWstepne(zrodlo, teraz + WAZNOSC_LOGOWANIA_WSTEPNEGO_S, reset=True)
+        return token
+
+    def czy_reset(self, token: Any, zrodlo: str) -> bool:
+        with self._blokada:
+            return self._wstepne_wazne(token, zrodlo).reset
 
     def _wstepne_wazne(self, token: Any, zrodlo: str) -> LogowanieWstepne:
         """Wołać pod blokadą."""
@@ -326,15 +389,15 @@ class Uwierzytelnianie:
         time.sleep(self.zwloka_po_bledzie_s)
         raise BladAkcji("kod-zly", "Kod jest nieprawidłowy.")
 
-    def zakoncz_logowanie(self, token: Any, zrodlo: str) -> str:
+    def zakoncz_logowanie(self, token: Any, zrodlo: str, opis: str = "") -> str:
         """Drugi krok zaliczony: logowanie wstępne znika, powstaje sesja."""
         with self._blokada:
             self._wstepne_wazne(token, zrodlo)
             del self._wstepne[token]
         self._wyczysc_bledy_adresu(zrodlo)
-        return self._wydaj_sesje(zrodlo)
+        return self._wydaj_sesje(zrodlo, opis)
 
-    def _wydaj_sesje(self, zrodlo: str) -> str:
+    def _wydaj_sesje(self, zrodlo: str, opis: str = "") -> str:
         klucz = secrets.token_urlsafe(32)
         with self._blokada:
             teraz = self._zegar()
@@ -342,7 +405,7 @@ class Uwierzytelnianie:
                 del self._sesje[stary]
             while len(self._sesje) >= MAKS_SESJI:
                 self._sesje.popitem(last=False)
-            self._sesje[klucz] = Sesja(zrodlo, teraz + BEZCZYNNOSC_SESJI_S)
+            self._sesje[klucz] = Sesja(zrodlo, teraz + BEZCZYNNOSC_SESJI_S, utworzono=self._zegar_unix(), ostatnio=self._zegar_unix(), opis=opis[:120])
         return klucz
 
     def sprawdz_sesje(self, klucz: str | None, zrodlo: str, aktywnosc: bool) -> None:
@@ -356,6 +419,7 @@ class Uwierzytelnianie:
                 raise BladAkcji("sesja-wygasla", "Zaloguj się, żeby zobaczyć stan serwerów.")
             if aktywnosc:
                 wpis.wygasa = teraz + BEZCZYNNOSC_SESJI_S
+                wpis.ostatnio = self._zegar_unix()
 
     def wyzwanie_rejestracji(self, klucz: str | None, zrodlo: str) -> bytes:
         """Wyzwanie dodania klucza dostępu dla zalogowanej sesji."""
@@ -375,6 +439,63 @@ class Uwierzytelnianie:
         if wyzwanie is None or not wazne:
             raise BladAkcji("klucz-niepoprawny", "Czas na dodanie urządzenia minął. Spróbuj jeszcze raz.")
         return wyzwanie
+
+    @staticmethod
+    def identyfikator_sesji(klucz: str) -> str:
+        """Jawny identyfikator sesji do listy w profilu (skrót klucza, z którego klucza nie da się odtworzyć)."""
+        return hashlib.sha256(klucz.encode("ascii")).hexdigest()[:16]
+
+    def lista_sesji(self, biezaca: str | None) -> list[dict[str, Any]]:
+        with self._blokada:
+            teraz = self._zegar()
+            return [
+                {"id": self.identyfikator_sesji(k), "zrodlo": s.zrodlo, "utworzono": _iso(s.utworzono), "ostatnio": _iso(s.ostatnio),
+                 "opis": s.opis, "biezaca": k == biezaca}
+                for k, s in self._sesje.items() if s.wygasa > teraz
+            ]
+
+    def wyloguj_po_identyfikatorze(self, identyfikator: Any) -> bool:
+        with self._blokada:
+            klucz = next((k for k in self._sesje if self.identyfikator_sesji(k) == identyfikator), None)
+            if klucz is None:
+                return False
+            del self._sesje[klucz]
+            return True
+
+    def wyloguj_inne(self, biezaca: str | None) -> int:
+        with self._blokada:
+            inne = [k for k in self._sesje if k != biezaca]
+            for k in inne:
+                del self._sesje[k]
+            return len(inne)
+
+    def kod_zmiany_email(self, klucz: str | None, zrodlo: str, email: str) -> str:
+        """Kod potwierdzający nowy adres e-mail, zapamiętany w sesji (10 min, nie częściej niż co 30 s)."""
+        self.sprawdz_sesje(klucz, zrodlo, aktywnosc=True)
+        with self._blokada:
+            wpis = self._sesje[klucz]
+            teraz = self._zegar()
+            if wpis.kod_email_wygasa and teraz - (wpis.kod_email_wygasa - WAZNOSC_KODU_S) < ODSTEP_WYSYLKI_KODU_S:
+                raise BladAkcji("kod-limit", "Kod został wysłany przed chwilą. Sprawdź skrzynkę albo poczekaj pół minuty.")
+            kod = f"{secrets.randbelow(1_000_000):06d}"
+            wpis.kod_email, wpis.kod_email_skrot = email, hashlib.sha256(kod.encode("ascii")).digest()
+            wpis.kod_email_wygasa, wpis.kod_email_proby = teraz + WAZNOSC_KODU_S, 0
+            return kod
+
+    def potwierdz_email(self, klucz: str | None, zrodlo: str, kod: Any) -> str:
+        """Nowy adres e-mail po poprawnym kodzie; 5 błędnych prób unieważnia kod."""
+        self.sprawdz_sesje(klucz, zrodlo, aktywnosc=True)
+        with self._blokada:
+            wpis = self._sesje[klucz]
+            if wpis.kod_email_skrot is None or wpis.kod_email_wygasa <= self._zegar():
+                raise BladAkcji("kod-niewazny", "Kod wygasł albo nie został wysłany. Wyślij nowy kod.")
+            if isinstance(kod, str) and kod.strip().isdigit() and hmac.compare_digest(hashlib.sha256(kod.strip().encode("ascii")).digest(), wpis.kod_email_skrot):
+                email, wpis.kod_email, wpis.kod_email_skrot = wpis.kod_email, None, None
+                return email
+            wpis.kod_email_proby += 1
+            if wpis.kod_email_proby >= MAKS_PROB_KODU:
+                wpis.kod_email_skrot = None
+        raise BladAkcji("kod-zly", "Kod jest nieprawidłowy.")
 
     def wyloguj(self, klucz: str | None) -> None:
         with self._blokada:

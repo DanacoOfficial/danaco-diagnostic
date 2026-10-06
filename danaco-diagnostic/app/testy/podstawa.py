@@ -63,6 +63,24 @@ def wczytaj():
 def zgodne(haslo, zapis):
     wynik = hashlib.scrypt(haslo.encode(), salt=bytes.fromhex(zapis["sol"]), n=zapis["n"], r=zapis["r"], p=zapis["p"], maxmem=64 * 1024 * 1024, dklen=32)
     return hmac.compare_digest(wynik, bytes.fromhex(zapis["skrot"]))
+
+
+MIN_DLUGOSC = 8
+ROZESLANO = []
+
+
+def zapisz(haslo, tylko_nowe):
+    import os
+    sol = os.urandom(16)
+    wynik = hashlib.scrypt(haslo.encode(), salt=sol, n=16, r=8, p=1, maxmem=64 * 1024 * 1024, dklen=32)
+    with open(PLIK_SKROTU, "w", encoding="utf-8") as plik:
+        json.dump({{"n": 16, "r": 8, "p": 1, "sol": sol.hex(), "skrot": wynik.hex()}}, plik)
+    return True
+
+
+def rozeslij():
+    ROZESLANO.append(1)
+    return []
 ''',
         encoding="utf-8",
     )
