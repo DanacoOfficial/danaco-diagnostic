@@ -93,7 +93,7 @@ przez pierwszą godzinę działania.
 ## Instalacja i aktualizacja
 ```
 cd /danaco/projekty/danaco-serwer-config/danaco-diagnostic
-app/danaco-diagnostic-zainstaluj --zdalnie danaco-server     # tutaj i na danaco-server
+app/danaco-diagnostic-zainstaluj --zdalnie danaco-server --zdalnie danaco-system --zdalnie danaco-web --zdalnie danaco-data
 app/danaco-diagnostic-zainstaluj --sprawdz                    # samokontrola
 ```
 Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
@@ -110,6 +110,11 @@ Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
 5. dodaje regułę UFW dla portu z ustawień (domyślnie `9180/tcp`) tylko z interfejsu tunelu `danaco-vrack`, a własną regułę dla
    poprzedniego portu usuwa (`--bez-zapory` pomija ten krok); włącza i uruchamia usługę, sprawdza `GET /api/zdrowie`
    i uruchamia samokontrolę.
+
+Serwery bez sieci prywatnej (danaco-system, danaco-web, danaco-data) mają ustawienia startowe bez interfejsów tunelu;
+danaco-nexus czyta ich stan i wysyła naprawy przez SSH (sąsiedzi z pustym `adresy`). Usługa uruchomiona ponownie (wdrożenie)
+nie wylogowuje: ważne sesje zapisuje przy zatrzymaniu do `/run/danaco-diagnostic/sesje.json` (0600), a przy starcie
+wczytuje i usuwa ten plik.
 
 Pełna lista opcji: `app/danaco-diagnostic-zainstaluj --help`. `--korzen <katalog>` to tryb próbny: pliki systemowe trafiają
 pod wskazany katalog, bez systemd i zapory; nie łączy się z `--zdalnie`, bo instalator na drugim serwerze działałby naprawdę.
@@ -279,6 +284,17 @@ hasło w `plik_hasla` (root 0600); wiadomości w wersji tekstowej i HTML z logo 
 `Origin`, bez wyjątku dla narzędzi lokalnych; `/api/stan/lokalny` i `/api/wewnetrzne/akcja` zamknięte. Rekord DNS
 `diagnostyka A 5.39.69.152` w strefie OVH danaco-group.pl.
 
+**Dodawanie serwerów** (widok `#/dodaj-serwer`, przycisk „Dodaj serwer” na pulpicie; tylko serwer naprawczy):
+`POST /api/serwery/dodaj {"nazwa","adres","konto"}` uruchamia w tle: sprawdzenie SSH jako konto `admin` tego serwera
+(`StrictHostKeyChecking=accept-new`, sudo bez hasła, systemd, Python 3.10+), instalację
+`danaco-diagnostic-zainstaluj --tylko-zdalnie --zdalnie <nazwa>=<konto>@<adres>` (ustawienia startowe
+`ustawienia-nowy-serwer.json`, interfejs publiczny z trasy domyślnej), pierwszy odczyt stanu przez SSH i dopisanie sąsiada
+do żywego `ustawienia.json` oraz do działającej usługi (bez restartu). Postęp: `GET /api/serwery/dodawanie`
+(`etap`: `dostep`, `instalacja`, `polaczenie`, `gotowe`; `wynik`: `trwa`, `ok`, `blad`; przy braku dostępu SSH
+`klucz_publiczny` konta `admin` do dopisania w `authorized_keys`). `POST /api/serwery/usun {"nazwa"}` usuwa sąsiada
+z listy (program na tamtym serwerze zostaje; serwera naprawczego nie można usunąć). Oba zdarzenia trafiają do dziennika
+akcji (`dodanie-serwera`, `usuniecie-serwera`).
+
 danaco-server nie loguje i nie pokazuje stanu przeglądarce. Plik `index.html` (także na dysku K:) nie zawiera danych
 serwerów — tylko adresy usługi. Zdarzenia dziennika: `logowanie`, `kod-email`, `urzadzenie`, `wylogowanie`; kluczy,
 kodów i haseł nie widać w dzienniku.
@@ -300,7 +316,8 @@ konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednost
 = powód), `cel-zmienil-sie`, `akcja-nieznana`, `serwer-nieznany`, `serwer-niedostepny`, `akcje-niedostepne`, `blad-wykonania`, `zle-zadanie`,
 `zrodlo-niedozwolone`, `stan-niegotowy`, `sesja-wygasla` (401: brak, wygasła albo obca sesja logowania),
 `logowanie-wygaslo` (401: minął czas na drugi krok), `kod-zly`, `kod-niewazny`, `kod-limit`, `klucz-niepoprawny`,
-`poczta-niedostepna`.
+`poczta-niedostepna`, `dane-niepoprawne`, `nazwa-niepoprawna`, `adres-niepoprawny`, `konto-niepoprawne`,
+`nazwa-zajeta`, `dodawanie-trwa`, `serwer-chroniony`.
 
 ## Bezpieczeństwo i ryzyka
 - Stan nie zawiera sekretów: polecenia procesów są maskowane (`--token`, `--password`, adresy z hasłem, tokeny `sk-…`, `ghp_…`, długie ciągi
