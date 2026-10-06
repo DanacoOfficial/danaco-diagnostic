@@ -489,6 +489,7 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 
 /* ---------- Alarmy ---------- */
 .alarmy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.linki-alarmow { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 32px; margin-top: 20px; }
 .alarm {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 20px; align-items: start; padding: 16px 20px;
   border: 1px solid var(--linia); border-left: 3px solid var(--neutralne-wyp); background: var(--powierzchnia);
@@ -704,6 +705,10 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 
 /* ---------- Szerokości ---------- */
 @media (max-width: 1439px) { .gora-nazwa { display: none; } }
+/* Gdy nazwy wszystkich serwerów nie mieszczą się w nagłówku, nawigacja przechodzi do menu (klasę ustawia dopasujNawigacje). */
+body.nawigacja-zwinieta .nawigacja-glowna { display: none; }
+body.nawigacja-zwinieta #przycisk-menu { display: inline-flex; }
+body.nawigacja-zwinieta .gora-nazwa::after { display: none; }
 @media (max-width: 1279px) {
   .nawigacja-glowna { display: none; }
   #przycisk-menu { display: inline-flex; }
@@ -797,7 +802,7 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
       <div class="stopka-teksty" id="stopka-teksty"></div>
       <nav class="stopka-linki" aria-label="Stopka"><a href="#/">Pulpit</a><a href="#/pomoc">Pomoc</a></nav>
     </div>
-    <p class="stopka-dol">Danaco Group — stan serwerów danaco-nexus i danaco-server</p>
+    <p class="stopka-dol">Danaco Group — stan serwerów</p>
   </div>
 </footer>
 
@@ -3173,11 +3178,11 @@ function trescSiec(ctx) {
     },
   }));
   const n0 = sasiedzi[0];
-  const blokSasiadow = blok({ klucz: "sasiedzi", tytul: "Drugi serwer", klasaTytulu: "k-tytul-karty", opis: "Łączność z drugim serwerem. Dzięki niej strona pokazuje oba serwery, a naprawy można wykonywać także na drugim serwerze." },
+  const blokSasiadow = blok({ klucz: "sasiedzi", tytul: sasiedzi.length > 1 ? "Pozostałe serwery" : "Drugi serwer", klasaTytulu: "k-tytul-karty" },
     tabela({
-      id: "tabela-sasiedzi", rejestr: "sasiedzi", etykieta: "Łączność z drugim serwerem",
+      id: "tabela-sasiedzi", rejestr: "sasiedzi", etykieta: "Łączność z pozostałymi serwerami",
       kolumny: [{ id: "serwer", naglowek: "Serwer", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "droga", naglowek: "Droga", priorytet: 2 }, { id: "opoznienie", naglowek: "Opóźnienie", liczba: true, priorytet: 2 }, { id: "kontakt", naglowek: "Ostatni kontakt", priorytet: 3 }],
-      wiersze: wierszeSasiadow, pusty: "Ten serwer nie ma skonfigurowanego drugiego serwera.",
+      wiersze: wierszeSasiadow, pusty: "Ten serwer nie łączy się z innymi serwerami.",
     }));
   const blokWg = blok({ klucz: "tunel", tytul: "Tunel danaco-vrack", klasaTytulu: "k-tytul-karty", opis: OPISY.stany.rolaInterfejsu.wireguard },
     wg.jest
@@ -3745,7 +3750,7 @@ function problemyPulpitu() {
       continue;
     }
     for (const a of alarmyPosortowane(ctx.st)) {
-      wynik.push({ waga: 1 + (KOLEJNOSC_ALARMOW[a.poziom] === undefined ? 3 : KOLEJNOSC_ALARMOW[a.poziom]), poziom: a.poziom, wezel: (i) => kartaAlarmu(a, nazwa, ctx.st, { zSerwerem: true, pozycja: i }) });
+      wynik.push({ waga: 1 + (KOLEJNOSC_ALARMOW[a.poziom] === undefined ? 3 : KOLEJNOSC_ALARMOW[a.poziom]), poziom: a.poziom, serwer: nazwa, wezel: (i) => kartaAlarmu(a, nazwa, ctx.st, { zSerwerem: true, pozycja: i }) });
     }
   }
   wynik.sort((a, b) => a.waga - b.waga);
@@ -3768,7 +3773,8 @@ function widokPulpit() {
   const kryt = nazwy.reduce((a, n) => a + liczbaAlarmow(stanSerweraPoNazwie(n), "krytyczny"), 0);
   const ost = nazwy.reduce((a, n) => a + liczbaAlarmow(stanSerweraPoNazwie(n), "ostrzezenie"), 0);
   const problemy = problemyPulpitu();
-  const pierwszyZAlarmami = nazwy.find((n) => alarmyPosortowane(stanSerweraPoNazwie(n)).length) || nazwy[0];
+  const serweryProblemow = [...new Set(problemy.map((x) => x.serwer).filter(Boolean))];
+  const linkiAlarmow = problemy.length > 5 ? serweryProblemow.map((n) => ({ tekst: "Wszystkie alarmy " + n, adres: adresObszaru(n, "alarmy") })) : [];
   return {
     tytul: null, kicker: "Danaco Group · Infrastruktura", h1: "Stan serwerów", lead, znakWodny: true,
     skrot: kartaSkrotu([
@@ -3779,10 +3785,11 @@ function widokPulpit() {
     ]),
     tresc: [
       h("div", { klasa: "kafelki-serwerow", klucz: "kafelki-serwerow" }, nazwy.map(kafelekSerwera)),
-      blok({ klucz: "uwaga-pulpit", kicker: "Najważniejsze problemy", tytul: "Co wymaga uwagi", link: pierwszyZAlarmami && problemy.length > 5 ? { tekst: "Wszystkie alarmy " + pierwszyZAlarmami, adres: adresObszaru(pierwszyZAlarmami, "alarmy") } : null },
+      blok({ klucz: "uwaga-pulpit", kicker: "Najważniejsze problemy", tytul: "Co wymaga uwagi", link: linkiAlarmow.length === 1 ? linkiAlarmow[0] : null },
         problemy.length
-          ? h("ul", { klasa: "alarmy", klucz: "problemy" }, problemy.slice(0, 5).map((x, i) => x.wezel(i)))
-          : pustyKomunikat("Na obu serwerach wszystko w porządku. Ostatni pomiar: " + (godzina(app.stan.wygenerowano) || "—") + ".")),
+          ? [h("ul", { klasa: "alarmy", klucz: "problemy" }, problemy.slice(0, 5).map((x, i) => x.wezel(i))),
+            linkiAlarmow.length > 1 ? h("p", { klasa: "linki-alarmow", klucz: "linki-alarmow" }, linkiAlarmow.map((l) => linkStrzalka(l.tekst, l.adres, "alarmy|" + l.tekst))) : null]
+          : pustyKomunikat((kolejnoscSerwerow().length === 2 ? "Na obu serwerach" : "Na wszystkich serwerach") + " wszystko w porządku. Ostatni pomiar: " + (godzina(app.stan.wygenerowano) || "—") + ".")),
       ostatnieNaprawyPulpitu(),
     ],
   };
@@ -4208,7 +4215,7 @@ function trescPomocy(rozdzial) {
   const naprawa = (nazwa, opis, ryzyko, cofniecie) => [h("dt", null, nazwa), h("dd", null, opis + " " + cofniecie + " ", ryzykoPlakietka(ryzyko))];
   const czesci = {
     czytanie: [
-      h("p", null, "Strona pokazuje stan serwerów danaco-nexus i danaco-server. Zaczynasz od pulpitu z oboma serwerami i listą tego, co wymaga uwagi. Kafelek serwera prowadzi do jego strony, a stamtąd wchodzisz w obszary: alarmy, procesor, pamięć, dyski, usługi i pozostałe. Nazwa procesu, usługi, kontenera czy sesji na liście prowadzi do jej szczegółów."),
+      h("p", null, "Strona pokazuje stan serwerów Danaco. Zaczynasz od pulpitu ze wszystkimi serwerami i listą tego, co wymaga uwagi. Kafelek serwera prowadzi do jego strony, a stamtąd wchodzisz w obszary: alarmy, procesor, pamięć, dyski, usługi i pozostałe. Nazwa procesu, usługi, kontenera czy sesji na liście prowadzi do jej szczegółów."),
       h("p", null, "Ścieżka nad tytułem pokazuje, gdzie jesteś, i pozwala wrócić wyżej. Działa też przycisk „wstecz” przeglądarki: przywraca przewinięcie, filtry i rozwinięte listy."),
       h("p", null, "Gdy strona łączy się z usługą diagnostyki, u góry widać „Na żywo”, dane odświeżają się co 5 sekund, a przyciski napraw działają. Bez połączenia (na przykład po otwarciu pliku bez sieci prywatnej) widzisz ostatni zapisany stan, a naprawy są wyłączone. Plik z danymi zapisuje się sam co minutę."),
       h("p", null, "Najedź kursorem na przycisk, kolumnę, kolor albo liczbę, żeby zobaczyć opis: co to jest, co zrobi i jakie ma skutki. Na telefonie dotknij elementu, żeby zobaczyć opis; dotknij ponownie, żeby go schować."),
@@ -4515,8 +4522,16 @@ function rysujNawigacje() {
   uzgodnijZawartosc(id("nawigacja-glowna"), [h("ul", { klucz: "nawigacja" }, pozycjeNawigacji().map((p) => h("li", { klucz: "nav|" + p.adres },
     h("a", { klasa: "nawigacja-link", href: p.adres, "aria-current": p.biezaca ? "page" : null },
       p.tekst, p.znacznik ? h("span", { klasa: ["znacznik-liczby", p.znacznik.poziom], etykieta: p.znacznik.etykieta }, p.znacznik.tekst) : null))))]);
+  dopasujNawigacje();
   if (!id("menu").hidden) rysujMenu();
 }
+function dopasujNawigacje() {
+  const wnetrze = document.querySelector(".gora-wnetrze");
+  document.body.classList.remove("nawigacja-zwinieta");
+  if (!wnetrze || getComputedStyle(id("nawigacja-glowna")).display === "none") return;
+  if (wnetrze.scrollWidth > wnetrze.clientWidth + 1) document.body.classList.add("nawigacja-zwinieta");
+}
+window.addEventListener("resize", dopasujNawigacje);
 function rysujMenu() {
   const t = app.trasa || {};
   const serwer = t.serwer && kolejnoscSerwerow().includes(t.serwer) ? t.serwer : null;
