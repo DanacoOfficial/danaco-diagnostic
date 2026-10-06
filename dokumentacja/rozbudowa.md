@@ -175,6 +175,13 @@ Do zrobienia w etapie 1, po kolei:
   kafelek „Wyłączony”. Trzy VPS oznaczone jako wyłączone w żywych ustawieniach danaco-nexus (`761a201`); usunąć je
   może właściciel przyciskiem „Usuń … z listy”.
 
+- 07.10 ok. 01:56 (czas serwera): test od początku do końca na prawdziwych serwerach (`app/testy/e2e/uruchom.sh`,
+  usługa próbna z wdrożonego programu na porcie 9195, hasło próbne, kod e-mail do pliku): logowanie, eksplorator na
+  danaco-nexus i danaco-server (katalog, nowy plik, zapis, ponowny zapis, zmiana nazwy, wysłanie i pobranie 3 MiB,
+  usunięcie, odczyt /etc/hostname), dodawanie serwera bez dostępu SSH, wylogowanie — wszystko OK. Test wykrył błąd:
+  czas zmiany pliku w nanosekundach tracił dokładność w przeglądarce (drugi zapis odrzucany jako „plik zmienił się”);
+  poprawione (`zmieniono_ns` jako tekst), wdrożone `de026b9`.
+
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
   `vspc-tenant-cc1-878952-danaco-nexus-14d_retention` i `…-danaco-server-30d_retention`, codziennie o 22:00,

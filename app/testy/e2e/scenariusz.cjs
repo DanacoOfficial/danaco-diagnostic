@@ -58,7 +58,8 @@ async function eksplorator(strona, serwer) {
   wynik(serwer + ": zmiana nazwy", true);
   await strona.locator('input[type="file"]').setInputFiles({ name: "wyslany.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(3 * 1024 * 1024, 7) });
   await czekajNaTekst(strona, /Wysłano wyslany\.bin/, "#widok", 120000);
-  wynik(serwer + ": wysłanie pliku 3 MiB", /3,0 MiB|3 MiB/.test(await strona.locator(".tabela-plikow tr", { hasText: "wyslany.bin" }).innerText()));
+  const wiersz3 = await strona.locator(".tabela-plikow tr", { hasText: "wyslany.bin" }).innerText();
+  wynik(serwer + ": wysłanie pliku 3 MiB", /\b3([,.]0+)?\s*MiB/.test(wiersz3), wiersz3.replace(/\s+/g, " "));
   const pobranie = strona.waitForEvent("download", { timeout: 60000 });
   await strona.locator(".tabela-plikow tr", { hasText: "wyslany.bin" }).locator("button", { hasText: "Pobierz" }).click();
   const plik = await (await pobranie).path();
@@ -70,7 +71,8 @@ async function eksplorator(strona, serwer) {
   await katalogProby.locator("button", { hasText: "Usuń" }).click();
   await katalogProby.locator("button.przycisk-niebezpieczny").click();
   await czekajNaTekst(strona, /Przeniesiono do kosza/);
-  wynik(serwer + ": usunięcie katalogu próbnego", !(await strona.locator(".tabela-plikow").innerText()).includes(path.basename(PROBA)));
+  const zniknal = await strona.waitForFunction((n) => !(document.querySelector(".tabela-plikow")?.textContent || "").includes(n), path.basename(PROBA), { timeout: 30000 }).then(() => true, () => false);
+  wynik(serwer + ": usunięcie katalogu próbnego", zniknal);
   await strona.evaluate(([s]) => { location.hash = "#/serwer/" + s + "/pliki/" + encodeURIComponent("/etc"); }, [serwer]);
   await strona.locator(".tabela-plikow a", { hasText: "hostname" }).click();
   await strona.locator("#edytor-pliku").waitFor({ timeout: 30000 });
