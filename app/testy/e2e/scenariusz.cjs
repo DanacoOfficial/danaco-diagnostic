@@ -1,0 +1,117 @@
+// Test od początku do końca na prawdziwych serwerach: logowanie hasłem i kodem z e-maila, eksplorator plików na
+// danaco-nexus i danaco-server (w katalogu próbnym /tmp/danaco-e2e-<czas>), dodawanie serwera bez dostępu SSH,
+// wylogowanie. Usługa próbna: testy/e2e/usluga_probna.py; uruchomienie całości: testy/e2e/uruchom.sh.
+// Użycie: node scenariusz.cjs <katalog-roboczy-usługi> <port> <katalog-na-zrzuty>
+const fs = require("fs");
+const path = require("path");
+const { chromium } = require("playwright");
+
+const [, , katalog, port, zrzuty] = process.argv;
+const ADRES = `http://127.0.0.1:${port}`;
+const PROBA = "/tmp/danaco-e2e-" + Date.now();
+let nieudane = 0;
+
+function wynik(nazwa, ok, szczegoly) {
+  console.log((ok ? "OK    " : "BŁĄD ") + nazwa + (szczegoly ? " — " + szczegoly : ""));
+  if (!ok) nieudane += 1;
+}
+function ostatniKod() {
+  const pliki = fs.readdirSync(path.join(katalog, "poczta")).filter((n) => n.endsWith(".txt")).sort();
+  const tresc = fs.readFileSync(path.join(katalog, "poczta", pliki[pliki.length - 1]), "utf8");
+  const kod = /Kod: (\d{6})/.exec(tresc);
+  return kod ? kod[1] : null;
+}
+const czekajNaTekst = (strona, wzor, gdzie = "#widok", czas = 30000) =>
+  strona.waitForFunction(([w, g]) => new RegExp(w).test(document.querySelector(g)?.textContent || ""), [wzor.source, gdzie], { timeout: czas });
+
+async function eksplorator(strona, serwer) {
+  await strona.evaluate(([s, p]) => { location.hash = "#/serwer/" + s + "/pliki/" + encodeURIComponent(p); }, [serwer, "/tmp"]);
+  await strona.locator(".tabela-plikow, .pusty").first().waitFor({ timeout: 30000 });
+  await strona.locator("button", { hasText: "Nowy katalog" }).click();
+  await strona.locator(".nowy-wpis input").fill(path.basename(PROBA));
+  await strona.locator(".nowy-wpis input").press("Enter");
+  await czekajNaTekst(strona, new RegExp(path.basename(PROBA)), ".tabela-plikow");
+  wynik(serwer + ": nowy katalog w /tmp", true);
+  await strona.locator(".tabela-plikow a", { hasText: path.basename(PROBA) }).click();
+  await czekajNaTekst(strona, /Katalog jest pusty/);
+  await strona.locator("button", { hasText: "Nowy plik" }).click();
+  await strona.locator(".nowy-wpis input").fill("notatka.txt");
+  await strona.locator(".nowy-wpis input").press("Enter");
+  await strona.locator("#edytor-pliku").waitFor({ timeout: 30000 });
+  await strona.locator("#edytor-pliku").fill("pierwsza linia\nzażółć gęślą jaźń\n");
+  await strona.locator("#edytor-pliku").press("Control+s");
+  await czekajNaTekst(strona, /Zapisano/);
+  wynik(serwer + ": nowy plik zapisany z polskimi znakami", true);
+  await strona.reload();
+  await strona.locator("#edytor-pliku").waitFor({ timeout: 30000 });
+  wynik(serwer + ": treść po ponownym odczycie się zgadza", (await strona.locator("#edytor-pliku").inputValue()) === "pierwsza linia\nzażółć gęślą jaźń\n");
+  await strona.locator("#edytor-pliku").fill("druga wersja\n");
+  await strona.locator("button", { hasText: "Zapisz" }).click();
+  await czekajNaTekst(strona, /Zapisano/);
+  await strona.locator("a", { hasText: "Zamknij" }).click();
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 30000 });
+  const wiersz = strona.locator(".tabela-plikow tr", { hasText: "notatka.txt" });
+  await wiersz.locator("button", { hasText: "Zmień nazwę" }).click();
+  await strona.locator(".tabela-plikow input").fill("notatka-2.txt");
+  await strona.locator(".tabela-plikow input").press("Enter");
+  await czekajNaTekst(strona, /notatka-2\.txt/, ".tabela-plikow");
+  wynik(serwer + ": zmiana nazwy", true);
+  await strona.locator('input[type="file"]').setInputFiles({ name: "wyslany.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(3 * 1024 * 1024, 7) });
+  await czekajNaTekst(strona, /Wysłano wyslany\.bin/, "#widok", 120000);
+  wynik(serwer + ": wysłanie pliku 3 MiB", /3,0 MiB|3 MiB/.test(await strona.locator(".tabela-plikow tr", { hasText: "wyslany.bin" }).innerText()));
+  const pobranie = strona.waitForEvent("download", { timeout: 60000 });
+  await strona.locator(".tabela-plikow tr", { hasText: "wyslany.bin" }).locator("button", { hasText: "Pobierz" }).click();
+  const plik = await (await pobranie).path();
+  const dane = fs.readFileSync(plik);
+  wynik(serwer + ": pobranie zwraca te same bajty", dane.length === 3 * 1024 * 1024 && dane.every((b) => b === 7), "rozmiar " + dane.length);
+  await strona.locator(".sciezka-plikow a", { hasText: "tmp" }).click();
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 30000 });
+  const katalogProby = strona.locator(".tabela-plikow tr", { hasText: path.basename(PROBA) });
+  await katalogProby.locator("button", { hasText: "Usuń" }).click();
+  await katalogProby.locator("button.przycisk-niebezpieczny").click();
+  await czekajNaTekst(strona, /Przeniesiono do kosza/);
+  wynik(serwer + ": usunięcie katalogu próbnego", !(await strona.locator(".tabela-plikow").innerText()).includes(path.basename(PROBA)));
+  await strona.evaluate(([s]) => { location.hash = "#/serwer/" + s + "/pliki/" + encodeURIComponent("/etc"); }, [serwer]);
+  await strona.locator(".tabela-plikow a", { hasText: "hostname" }).click();
+  await strona.locator("#edytor-pliku").waitFor({ timeout: 30000 });
+  wynik(serwer + ": odczyt /etc/hostname", (await strona.locator("#edytor-pliku").inputValue()).trim().length > 0);
+}
+
+(async () => {
+  const przegladarka = await chromium.launch();
+  const kontekst = await przegladarka.newContext({ viewport: { width: 1440, height: 900 }, locale: "pl-PL", acceptDownloads: true });
+  const strona = await kontekst.newPage();
+  const bledy = [];
+  strona.on("pageerror", (b) => bledy.push(b.message));
+  strona.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) bledy.push(m.text()); });
+  try {
+    await strona.goto(ADRES + "/");
+    await strona.locator("#logowanie-haslo").waitFor({ timeout: 30000 });
+    await strona.locator("#logowanie-haslo").fill(fs.readFileSync(path.join(katalog, "haslo-probne"), "utf8"));
+    await strona.locator("#logowanie-haslo").press("Enter");
+    await strona.locator("#logowanie-wyslij-kod").click();
+    await strona.locator("#logowanie-kod").waitFor({ timeout: 30000 });
+    await strona.locator("#logowanie-kod").fill(ostatniKod());
+    await strona.locator("#logowanie-kod").press("Enter");
+    await strona.waitForFunction(() => /Na żywo/.test(document.querySelector("#stan-polaczenia")?.textContent || ""), null, { timeout: 60000 });
+    wynik("logowanie: hasło i kod z e-maila", !(await strona.locator("#logowanie").isVisible()));
+    await strona.screenshot({ path: path.join(zrzuty, "e2e-pulpit.png"), fullPage: true });
+    for (const serwer of ["danaco-nexus", "danaco-server"]) await eksplorator(strona, serwer);
+    await strona.evaluate(() => { location.hash = "#/dodaj-serwer"; });
+    await strona.locator("#serwer-nowy-nazwa").fill("e2e-proba");
+    await strona.locator("#serwer-nowy-adres").fill("192.0.2.10");
+    await strona.locator("#serwer-nowy-adres").press("Enter");
+    await strona.locator(".klucz-publiczny pre").waitFor({ timeout: 90000 });
+    wynik("dodawanie: serwer bez dostępu SSH pokazuje klucz do dopisania", /^ssh-/.test(await strona.locator(".klucz-publiczny pre").innerText()));
+    await strona.screenshot({ path: path.join(zrzuty, "e2e-dodawanie.png"), fullPage: true });
+    await strona.locator("#przycisk-wyloguj").click();
+    await strona.locator("#logowanie-haslo").waitFor({ timeout: 30000 });
+    wynik("wylogowanie", await strona.locator("#logowanie").isVisible());
+  } catch (blad) {
+    wynik("scenariusz przerwany", false, String(blad.message).split("\n")[0]);
+    await strona.screenshot({ path: path.join(zrzuty, "e2e-blad.png"), fullPage: true }).catch(() => {});
+  }
+  wynik("brak błędów skryptu strony", bledy.length === 0, JSON.stringify(bledy).slice(0, 500));
+  await przegladarka.close();
+  process.exitCode = nieudane ? 1 : 0;
+})();

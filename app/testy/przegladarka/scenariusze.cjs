@@ -607,7 +607,7 @@ async function scenariuszEksploratora(przegladarka) {
   await strona.locator("#edytor-pliku").fill("127.0.0.1 localhost\n10.77.0.2 nexus\n");
   await strona.locator("#edytor-pliku").press("Control+s");
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("edycja: Ctrl+S zapisuje z czasem zmiany", (await licznik()).zapis.zmieniono_ns === 1 && /nexus/.test((await licznik()).zapis.tresc));
+  wynik("edycja: Ctrl+S zapisuje z czasem zmiany", (await licznik()).zapis.zmieniono_ns === "1" && /nexus/.test((await licznik()).zapis.tresc));
   await strona.locator("a", { hasText: "Zamknij" }).click();
   await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
   await strona.locator(".tabela-plikow a", { hasText: "obraz.bin" }).click();

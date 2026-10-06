@@ -1,0 +1,75 @@
+"""Usługa diagnostyki do testu od początku do końca: prawdziwy kod, prawdziwe serwery, osobny port i katalog roboczy.
+
+Uruchamiana jako root (operacje na plikach idą przez systemd-run i SSH tak jak w usłudze produkcyjnej), ale nie dotyka
+plików usługi produkcyjnej: strona, stan, dziennik akcji, profil i ustawienia leżą w katalogu roboczym testu. Hasło
+właściciela jest próbne (moduł hasła w katalogu roboczym), a wiadomości e-mail zamiast na serwer poczty trafiają do
+`<katalog>/poczta/` jako pliki .eml (z wersją tekstową obok, .txt). Uruchomienie: `python3 testy/e2e/usluga_probna.py <katalog-roboczy> <port>`.
+"""
+
+import json
+import os
+import secrets
+import sys
+from email.message import EmailMessage
+from pathlib import Path
+
+KATALOG_APLIKACJI = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(KATALOG_APLIKACJI))
+
+from danaco_diagnostic.ustawienia import wczytaj  # noqa: E402
+from danaco_diagnostic.usluga import Usluga  # noqa: E402
+from testy.podstawa import zapisz_modul_hasla  # noqa: E402
+
+USTAWIENIA_PRODUKCYJNE = Path("/etc/danaco/danaco-diagnostic/ustawienia.json")
+
+
+def wlasciciel(katalog: Path) -> tuple[int, int]:
+    st = katalog.stat()
+    return st.st_uid, st.st_gid
+
+
+def przygotuj(katalog: Path, port: int) -> Path:
+    """Ustawienia testu: kopia ustawień tego serwera z własnym portem, katalogami i hasłem próbnym."""
+    for podkatalog in ("wyjscie", "stan", "poczta"):
+        (katalog / podkatalog).mkdir(parents=True, exist_ok=True)
+    aplikacja = katalog / "wyjscie" / "app"
+    if not aplikacja.exists():
+        aplikacja.symlink_to(KATALOG_APLIKACJI)
+    haslo = secrets.token_urlsafe(12)
+    modul = zapisz_modul_hasla(katalog, haslo)
+    deskryptor = os.open(katalog / "haslo-probne", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(deskryptor, "w", encoding="utf-8") as plik:
+        plik.write(haslo)
+    # Hasło próbne i wiadomości czyta scenariusz uruchomiony z konta, do którego należy katalog roboczy.
+    for sciezka in (katalog / "haslo-probne", katalog / "poczta"):
+        os.chown(sciezka, *wlasciciel(katalog))
+    dane = json.loads(USTAWIENIA_PRODUKCYJNE.read_text(encoding="utf-8"))
+    dane.update({
+        "wyjscie": str(katalog / "wyjscie"), "port": port, "nasluch": ["127.0.0.1"], "adresy_strony": [f"http://127.0.0.1:{port}"],
+        "port_bramy": None, "adres_publiczny": None, "haslo_modul": str(modul), "katalog_stanu": str(katalog / "stan"),
+        "profil": str(katalog / "wlasciciel.json"), "email_wlasciciela": "wlasciciel@example.invalid",
+        "poczta": {"serwer": "poczta.example.invalid", "port": 587, "nadawca": "noreply@example.invalid", "plik_hasla": str(katalog / "brak")},
+    })
+    plik_ustawien = katalog / "ustawienia.json"
+    plik_ustawien.write_text(json.dumps(dane, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return plik_ustawien
+
+
+def main() -> int:
+    katalog, port = Path(sys.argv[1]).resolve(), int(sys.argv[2])
+    plik_ustawien = przygotuj(katalog, port)
+    usluga = Usluga(wczytaj(plik_ustawien), plik_ustawien)
+    licznik = iter(range(1, 1_000_000))
+
+    def zapisz_wiadomosc(wiadomosc: EmailMessage) -> None:
+        numer = next(licznik)
+        (katalog / "poczta" / f"{numer:04d}.eml").write_bytes(bytes(wiadomosc))
+        tekst = katalog / "poczta" / f"{numer:04d}.txt"
+        tekst.write_text(wiadomosc.get_body(("plain",)).get_content(), encoding="utf-8")
+        os.chown(tekst, *wlasciciel(katalog))
+    usluga.logowanie.poczta._wyslij_smtp = zapisz_wiadomosc
+    return usluga.uruchom()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

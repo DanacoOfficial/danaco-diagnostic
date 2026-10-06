@@ -3838,7 +3838,12 @@ function widokPulpit() {
   const zle = werdykty.filter((x) => x.w.poziom !== "ok" && x.w.poziom !== "neutralna");
   let lead;
   if (!nazwy.length) lead = "Stan nie zawiera żadnego serwera.";
-  else if (!zle.length) lead = nazwy.length === 2 ? "Oba serwery działają bez zastrzeżeń." : "Wszystkie serwery działają bez zastrzeżeń.";
+  else if (!zle.length) {
+    const wylaczone = werdykty.filter((x) => x.w.poziom === "neutralna").map((x) => x.n);
+    const aktywne = nazwy.length - wylaczone.length;
+    const poczatek = aktywne === 1 ? "Serwer działa" : aktywne === 2 ? "Oba serwery działają" : "Wszystkie serwery działają";
+    lead = aktywne === 0 ? "Wszystkie serwery są wyłączone." : poczatek + " bez zastrzeżeń." + (wylaczone.length ? " Wyłączone: " + wylaczone.join(", ") + "." : "");
+  }
   else lead = zle.map((x) => (x.w.tekst === "Brak łączności" ? "Brak łączności z " + x.n + "." : x.n + " " + x.w.tekst.toLowerCase() + ": " + x.w.opis + ".")).join(" ");
   const kryt = nazwy.reduce((a, n) => a + liczbaAlarmow(stanSerweraPoNazwie(n), "krytyczny"), 0);
   const ost = nazwy.reduce((a, n) => a + liczbaAlarmow(stanSerweraPoNazwie(n), "ostrzezenie"), 0);

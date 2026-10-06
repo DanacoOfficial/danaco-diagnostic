@@ -152,7 +152,7 @@ def tekst(p: str) -> dict[str, Any]:
         tresc = dane.decode("utf-8")
     except UnicodeDecodeError as blad:
         raise BladPliku("plik-binarny", "To nie jest plik tekstowy. Możesz go pobrać.") from blad
-    return {"sciezka": p, "tresc": tresc, "zmieniono_ns": st.st_mtime_ns, "rozmiar": st.st_size}
+    return {"sciezka": p, "tresc": tresc, "zmieniono_ns": str(st.st_mtime_ns), "rozmiar": st.st_size}
 
 
 def _wlasciciel_katalogu(katalog: str) -> tuple[int, int]:
@@ -192,9 +192,10 @@ def _zapisz_obok(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.stat_
         raise
 
 
-def zapisz(p: str, tresc: bytes, zmieniono_ns: int | None) -> dict[str, Any]:
+def zapisz(p: str, tresc: bytes, zmieniono_ns: str | None) -> dict[str, Any]:
     """Zapis pliku tekstowego. Istniejący plik nadpisuje tylko, gdy nie zmienił się od odczytu (`zmieniono_ns`);
-    bez `zmieniono_ns` tworzy nowy plik i nie nadpisuje istniejącego. Dowiązanie zostaje, zmienia się plik docelowy."""
+    bez `zmieniono_ns` tworzy nowy plik i nie nadpisuje istniejącego. Dowiązanie zostaje, zmienia się plik docelowy.
+    Czas zmiany w nanosekundach jest tekstem: jako liczba w JSON straciłby dokładność w przeglądarce (powyżej 2^53)."""
     if len(tresc) > MAKS_TEKST_B:
         raise BladPliku("za-duzy", "Tekst jest za duży (limit 2 MiB).")
     cel = os.path.realpath(p)
@@ -210,7 +211,7 @@ def zapisz(p: str, tresc: bytes, zmieniono_ns: int | None) -> dict[str, Any]:
         raise BladPliku("istnieje", f"{p} już istnieje.")
     if st is None and zmieniono_ns is not None:
         raise BladPliku("plik-zmieniony", f"{p} został w międzyczasie usunięty.")
-    if st is not None and st.st_mtime_ns != zmieniono_ns:
+    if st is not None and str(st.st_mtime_ns) != zmieniono_ns:
         raise BladPliku("plik-zmieniony", "Plik zmienił się po otwarciu. Otwórz go ponownie, żeby nie nadpisać zmian.")
     if not os.path.isdir(os.path.dirname(cel)):
         raise BladPliku("nie-ma", f"Nie ma katalogu {os.path.dirname(cel)}.")
@@ -219,7 +220,7 @@ def zapisz(p: str, tresc: bytes, zmieniono_ns: int | None) -> dict[str, Any]:
         nowy = os.stat(cel)
     except OSError as blad:
         raise _odmowa_systemu(blad, p) from blad
-    return {"sciezka": p, "zmieniono_ns": nowy.st_mtime_ns, "rozmiar": nowy.st_size}
+    return {"sciezka": p, "zmieniono_ns": str(nowy.st_mtime_ns), "rozmiar": nowy.st_size}
 
 
 class _Bajty:
@@ -321,7 +322,7 @@ def wykonaj(operacja: str, parametry: Any, rm_kosz: Path | None, wejscie: Binary
         return tekst(p)
     if operacja == "zapisz":
         zmieniono = parametry.get("zmieniono_ns")
-        if zmieniono is not None and not isinstance(zmieniono, int):
+        if zmieniono is not None and not (isinstance(zmieniono, str) and zmieniono.isascii() and zmieniono.isdigit()):
             raise BladPliku("dane-niepoprawne", "Niepoprawny czas zmiany pliku.")
         return zapisz(p, wejscie.read(MAKS_TEKST_B + 1), zmieniono)
     if operacja == "katalog":

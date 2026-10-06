@@ -206,18 +206,18 @@ http.createServer((zadanie, wynik) => {
         const s = cialo && cialo.sciezka;
         if (pliki.pliki[s] === null) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-binarny", komunikat: "To nie jest plik tekstowy. Możesz go pobrać." });
         if (typeof pliki.pliki[s] !== "string") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
-        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: czasPliku[s] || 1, rozmiar: pliki.pliki[s].length });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length });
       }
       case "/api/pliki/zapisz": {
         const s = cialo.sciezka;
-        if (cialo.zmieniono_ns !== null && cialo.zmieniono_ns !== (czasPliku[s] || 1)) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-zmieniony", komunikat: "Plik zmienił się po otwarciu. Otwórz go ponownie, żeby nie nadpisać zmian." });
+        if (cialo.zmieniono_ns !== null && cialo.zmieniono_ns !== String(czasPliku[s] || 1)) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-zmieniony", komunikat: "Plik zmienił się po otwarciu. Otwórz go ponownie, żeby nie nadpisać zmian." });
         const nowy = !(s in pliki.pliki);
         pliki.pliki[s] = cialo.tresc;
         czasPliku[s] = (czasPliku[s] || 1) + 1;
         const katalog = s.slice(0, s.lastIndexOf("/")) || "/";
         if (nowy) pliki[katalog].push(s.slice(s.lastIndexOf("/") + 1));
         licznik.zapis = cialo;
-        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s, zmieniono_ns: czasPliku[s], rozmiar: cialo.tresc.length });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s, zmieniono_ns: String(czasPliku[s]), rozmiar: cialo.tresc.length });
       }
       case "/api/pliki/katalog": {
         const s = cialo.sciezka;
