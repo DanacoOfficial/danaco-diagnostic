@@ -205,6 +205,9 @@ body.niezalogowany .gora-prawa, body.niezalogowany #menu { display: none !import
 }
 #formularz-logowania { display: grid; gap: 20px; }
 .logowanie-karta .przycisk { width: 100%; justify-content: center; }
+.formularz-profilu { display: grid; gap: 16px; max-width: 28rem; }
+.lista-profilu { display: grid; gap: 0; }
+.lista-profilu li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 0; border-bottom: 1px solid var(--linia); }
 .logowanie-stan { display: flex; gap: 10px; align-items: flex-start; color: var(--tekst-2); font-size: 0.875rem; }
 .logowanie-stan .ikona { margin-top: 3px; flex: none; }
 #przycisk-menu { display: none; }
@@ -855,6 +858,7 @@ const app = {
   bladLogowania: null,
   logowanieTrwa: false,
   logowanie: { krok: "haslo" },
+  profil: { dane: null, trwa: false, blad: null, pobrano: 0, formularz: {}, komunikaty: {}, zajete: null },
   petla: null,
 };
 
@@ -1342,6 +1346,12 @@ const OPISY = {
     wrocDoHasla: "Wraca do wpisania hasła.",
     dodajUrzadzenie: "Zapisuje to urządzenie, żeby następnym razem logować się twarzą lub odciskiem palca.",
     nieTeraz: "Otwiera stronę bez dodawania urządzenia.",
+    zmienHaslo: "Ustawia nowe hasło właściciela. Obowiązuje też w sesjach Claude; inne urządzenia zostaną wylogowane.",
+    kodNowegoEmaila: "Wysyła kod na nowy adres, żeby potwierdzić, że to Twoja skrzynka.",
+    zapiszEmail: "Zapisuje nowy adres po sprawdzeniu kodu.",
+    usunUrzadzenie: "Usuwa urządzenie z profilu; nie zaloguje się już twarzą ani odciskiem palca.",
+    wylogujSesje: "Kończy sesję na tamtym urządzeniu.",
+    niePamietam: "Wysyła kod na e-mail właściciela, żeby ustawić nowe hasło.",
     pomoc: "Otwiera objaśnienie kolorów, poziomów ryzyka, wszystkich napraw i użytych pojęć. Skrót klawiszowy: znak zapytania.",
     ponow: "Próbuje jeszcze raz połączyć się z usługą diagnostyki. Niczego nie zmienia na serwerach.",
     pokazWiecej: "Pokazuje kolejne pozycje listy. Niczego nie zmienia na serwerach.",
@@ -1642,7 +1652,7 @@ const ROZDZIALY_POMOCY = [
   { id: "klawiatura", tytul: "Klawiatura" },
 ];
 const SZCZEGOLY_OBSZARU = { procesy: "proces", uslugi: "usluga", kontenery: "kontener", maszyny: "maszyna", sesje: "sesja", alarmy: "alarm" };
-const GLEBOKOSC = { pulpit: 0, serwer: 1, pomoc: 1, brak: 1, obszar: 2 };
+const GLEBOKOSC = { pulpit: 0, serwer: 1, pomoc: 1, profil: 1, brak: 1, obszar: 2 };
 
 function segment(t) {
   return encodeURIComponent(String(t));
@@ -1658,6 +1668,7 @@ function adresSesji(n, x) { return adresObszaru(n, "sesje") + "/" + segment(x.pi
 function adresAlarmu(n, a) { return adresObszaru(n, "alarmy") + "/" + segment(idAlarmu(a)); }
 function adresGrupy(n, g) { return adresObszaru(n, "pamiec", "grupy") + "/" + segment(g.rodzaj + ":" + g.nazwa); }
 function adresPomocy(r) { return "#/pomoc" + (r ? "/" + r : ""); }
+function adresProfilu() { return "#/profil"; }
 function idAlarmu(a) {
   return typeof a.id === "string" && a.id ? a.id : [a.obszar, a.cel === null || a.cel === undefined ? "" : (typeof a.cel === "object" ? JSON.stringify(a.cel) : a.cel), a.poziom].join(":");
 }
@@ -1674,6 +1685,7 @@ function rozbierzAdres(hash) {
   while (cz.length && cz[cz.length - 1] === "") cz.pop();
   const brak = { widok: "brak", klucz: "brak|" + surowy };
   if (!surowy.startsWith("/")) return brak;
+  if (cz[0] === "profil" && cz.length === 1) return { widok: "profil", klucz: "profil" };
   if (cz[0] === "pomoc" && cz.length <= 2) {
     const rozdzial = cz[1] && ROZDZIALY_POMOCY.some((r) => r.id === cz[1]) ? cz[1] : null;
     if (cz[1] && !rozdzial) return brak;
@@ -4258,6 +4270,121 @@ function widokPomoc(t) {
     tresc: trescPomocy(t.rozdzial),
   };
 }
+function poleProfilu(etykieta, pole, typ, autouzupelnianie) {
+  const f = app.profil.formularz;
+  return h("div", { klasa: "pole", klucz: "profil|pole|" + pole },
+    h("label", { for: "profil-" + pole }, etykieta),
+    h("input", {
+      id: "profil-" + pole, type: typ, klucz: "profil|wejscie|" + pole, autocomplete: autouzupelnianie, wartosc: f[pole] || "",
+      inputmode: pole === "kod" ? "numeric" : null, oninput: (e) => { f[pole] = e.target.value; },
+    }));
+}
+function komunikatProfilu(sekcja) {
+  const k = app.profil.komunikaty[sekcja];
+  return k ? h("p", { klasa: k.ok ? "sukces-okna" : "blad-pola", rola: k.ok ? "status" : "alert", klucz: "profil|komunikat|" + sekcja }, ikona(k.ok ? "ok" : "krytyczne"), h("span", null, k.tekst)) : null;
+}
+function przyciskProfilu(sekcja, tekst, dzialanie, o) {
+  const zajete = app.profil.zajete === sekcja;
+  return h("button", {
+    type: o && o.submit ? "submit" : "button", klasa: ["przycisk", o && o.obrys ? "przycisk-obrys" : null, o && o.maly ? "przycisk-maly" : null],
+    klucz: "profil|przycisk|" + sekcja + "|" + tekst, disabled: zajete ? true : null, opis: (o && o.opis) || null,
+    onclick: o && o.submit ? null : () => { dzialanie(); },
+  }, zajete ? "Chwileczkę…" : tekst);
+}
+async function pobierzProfil(sila) {
+  const pr = app.profil;
+  if (!app.sesja || !app.adres || pr.trwa || (!sila && pr.dane && Date.now() - pr.pobrano < 30000)) return;
+  pr.trwa = true;
+  const r = await zadanieJson(app.adres, "/api/profil", { limit: CZAS.limitStan });
+  pr.trwa = false;
+  if (r.siec && r.dane && r.dane.ok === true) { pr.dane = r.dane; pr.blad = null; pr.pobrano = Date.now(); }
+  else pr.blad = bladZOdpowiedzi(r).komunikat;
+  if (app.trasa && app.trasa.widok === "profil") odswiezWidok();
+}
+async function dzialanieProfilu(sekcja, sciezka, cialo, poSukcesie) {
+  const pr = app.profil;
+  if (pr.zajete) return null;
+  pr.zajete = sekcja;
+  pr.komunikaty[sekcja] = null;
+  odswiezWidok();
+  const r = await zadanieJson(app.adres, sciezka, { metoda: "POST", cialo, limit: CZAS.limitAkcja });
+  pr.zajete = null;
+  if (r.siec && r.dane && r.dane.ok === true) {
+    const tekst = poSukcesie ? poSukcesie(r.dane) : null;
+    if (tekst) pr.komunikaty[sekcja] = { ok: true, tekst };
+    await pobierzProfil(true);
+    odswiezWidok();
+    return r.dane;
+  }
+  if (r.siec && r.dane && r.dane.kod === "sesja-wygasla") { wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return null; }
+  pr.komunikaty[sekcja] = { ok: false, tekst: bladZOdpowiedzi(r).komunikat };
+  odswiezWidok();
+  return null;
+}
+function zmienHasloWProfilu() {
+  const f = app.profil.formularz;
+  if (!f.obecne || !f.nowe) { app.profil.komunikaty.haslo = { ok: false, tekst: "Wpisz obecne i nowe hasło." }; odswiezWidok(); return; }
+  if (f.nowe !== f.powtorz) { app.profil.komunikaty.haslo = { ok: false, tekst: "Nowe hasło i jego powtórzenie się różnią." }; odswiezWidok(); return; }
+  dzialanieProfilu("haslo", "/api/profil/haslo", { obecne: f.obecne, nowe: f.nowe }, () => {
+    f.obecne = ""; f.nowe = ""; f.powtorz = "";
+    return "Hasło zmienione. Obowiązuje też w sesjach Claude; inne urządzenia zostały wylogowane.";
+  });
+}
+function widokProfil() {
+  const pr = app.profil;
+  pobierzProfil(false);
+  const d = pr.dane;
+  const f = pr.formularz;
+  const naglowek = { tytul: "Profil", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Profil" }], kicker: "Właściciel", h1: "Profil", lead: null };
+  if (!d) {
+    return Object.assign(naglowek, { tresc: [pr.blad ? komunikat("krytyczne", pr.blad) : h("p", { klasa: "ladowanie", rola: "status", klucz: "profil|ladowanie" }, h("span", { klasa: "kreci" }), "Wczytuję profil…")] });
+  }
+  const formularzHasla = h("form", { klasa: "formularz-profilu", klucz: "profil|form|haslo", novalidate: true, onsubmit: (e) => { e.preventDefault(); zmienHasloWProfilu(); } },
+    poleProfilu("Obecne hasło", "obecne", "password", "current-password"),
+    poleProfilu("Nowe hasło", "nowe", "password", "new-password"),
+    poleProfilu("Powtórz nowe hasło", "powtorz", "password", "new-password"),
+    komunikatProfilu("haslo"),
+    h("p", null, przyciskProfilu("haslo", "Zmień hasło", null, { submit: true, opis: OPISY.przyciski.zmienHaslo })));
+  const formularzEmail = h("div", { klasa: "formularz-profilu", klucz: "profil|form|email" },
+    h("p", { klucz: "profil|email-obecny" }, "Obecny adres: ", h("strong", null, d.email || "brak")),
+    poleProfilu("Nowy adres e-mail", "email", "email", "email"),
+    f.emailWyslany ? poleProfilu("Kod z nowego adresu", "kod", "text", "one-time-code") : null,
+    komunikatProfilu("email"),
+    h("p", null, f.emailWyslany
+      ? przyciskProfilu("email", "Zapisz adres", () => dzialanieProfilu("email", "/api/profil/email", { kod: (f.kod || "").trim() }, () => { f.emailWyslany = false; f.kod = ""; f.email = ""; return "Adres zmieniony."; }), { opis: OPISY.przyciski.zapiszEmail })
+      : przyciskProfilu("email", "Wyślij kod", () => dzialanieProfilu("email", "/api/profil/email/kod", { email: (f.email || "").trim() }, (w) => { f.emailWyslany = true; return "Kod wysłany na " + (w.email || "nowy adres") + "."; }), { opis: OPISY.przyciski.kodNowegoEmaila })));
+  const urzadzenia = tablica(d.urzadzenia);
+  const listaUrzadzen = urzadzenia.length
+    ? h("ul", { klasa: "lista-profilu", klucz: "profil|urzadzenia" }, urzadzenia.map((u) => h("li", { klucz: "profil|urzadzenie|" + u.id },
+      h("div", null, h("strong", null, u.nazwa), h("span", { klasa: "przyciszone" }, " · dodane " + (dataGodzina(u.dodano) || "—") + (u.ostatnio ? " · ostatnio " + dataGodzina(u.ostatnio) : ""))),
+      przyciskProfilu("urzadzenie-" + u.id, "Usuń", () => dzialanieProfilu("urzadzenia", "/api/profil/urzadzenie/usun", { id: u.id }, () => "Urządzenie usunięte."), { obrys: true, maly: true, opis: OPISY.przyciski.usunUrzadzenie }))))
+    : h("p", { klucz: "profil|bez-urzadzen" }, "Brak urządzeń. Logowanie wymaga kodu z e-maila.");
+  const sesje = tablica(d.sesje);
+  const listaSesji = h("ul", { klasa: "lista-profilu", klucz: "profil|sesje" }, sesje.map((s) => h("li", { klucz: "profil|sesja|" + s.id },
+    h("div", null, h("strong", null, s.biezaca ? "To urządzenie" : (s.opis || "Urządzenie")), h("span", { klasa: "przyciszone" }, " · " + s.zrodlo + " · od " + (dataGodzina(s.utworzono) || "—"))),
+    s.biezaca ? null : przyciskProfilu("sesja-" + s.id, "Wyloguj", () => dzialanieProfilu("sesje", "/api/profil/sesja/wyloguj", { id: s.id }, () => "Urządzenie wylogowane."), { obrys: true, maly: true, opis: OPISY.przyciski.wylogujSesje }))));
+  return Object.assign(naglowek, {
+    tresc: [
+      blok({ klucz: "profil-haslo", tytul: "Hasło" }, formularzHasla),
+      blok({ klucz: "profil-email", tytul: "Adres e-mail" }, formularzEmail),
+      blok({ klucz: "profil-urzadzenia", tytul: "Urządzenia do logowania" }, listaUrzadzen, komunikatProfilu("urzadzenia"),
+        d.dodawanie_urzadzen && kluczeDostepuWPrzegladarce() ? h("p", { klucz: "profil|dodaj" }, przyciskProfilu("dodaj", "Dodaj to urządzenie", () => dodajUrzadzenieProfil(), { opis: OPISY.przyciski.dodajUrzadzenie })) : null),
+      blok({ klucz: "profil-sesje", tytul: "Zalogowane urządzenia" }, listaSesji, komunikatProfilu("sesje")),
+    ],
+  });
+}
+async function dodajUrzadzenieProfil() {
+  const pr = app.profil;
+  if (pr.zajete) return;
+  pr.zajete = "dodaj";
+  pr.komunikaty.urzadzenia = null;
+  odswiezWidok();
+  const wynik = await zarejestrujUrzadzenie(app.sesja);
+  pr.zajete = null;
+  pr.komunikaty.urzadzenia = wynik.ok ? { ok: true, tekst: "Urządzenie dodane." } : { ok: false, tekst: wynik.blad };
+  await pobierzProfil(true);
+  odswiezWidok();
+}
 function widokBrak(t, zdanie) {
   return {
     tytul: "Nie ma takiej strony", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Nie ma takiej strony" }], kicker: "Błąd adresu", h1: "Nie ma takiej strony",
@@ -4294,6 +4421,7 @@ function zbudujWidok(t) {
     case "alarm": return widokAlarm(t);
     case "grupa": return widokGrupa(t);
     case "pomoc": return widokPomoc(t);
+    case "profil": return widokProfil();
     default: return widokBrak(t, t.serwer && !kolejnoscSerwerow().includes(t.serwer) ? "Serwera " + t.serwer + " nie ma w danych." : null);
   }
 }
@@ -4380,6 +4508,7 @@ function pozycjeNawigacji() {
   const pozycje = [{ tekst: "Pulpit", adres: adresPulpitu(), biezaca: t.widok === "pulpit" }];
   for (const n of kolejnoscSerwerow()) pozycje.push({ tekst: n, adres: adresSerwera(n), biezaca: t.serwer === n && t.widok !== "brak", znacznik: znacznikSerwera(n) });
   pozycje.push({ tekst: "Pomoc", adres: adresPomocy(), biezaca: t.widok === "pomoc" });
+  pozycje.push({ tekst: "Profil", adres: adresProfilu(), biezaca: t.widok === "profil" });
   return pozycje;
 }
 function rysujNawigacje() {
@@ -4866,6 +4995,7 @@ function wylogujLokalnie(powod) {
   if (oknoAkcji.open) { OKNO.zajete = false; oknoAkcji.close(); }
   app.stan = app.stanZPliku;
   app.dziennik = { wpisy: null, pobrano: 0, blad: null, trwa: false };
+  app.profil = { dane: null, trwa: false, blad: null, pobrano: 0, formularz: {}, komunikaty: {}, zajete: null };
   app.bladLogowania = powod || null;
   app.logowanie = { krok: "haslo" };
   ustawSesje(null);
@@ -4914,6 +5044,7 @@ function rysujLogowanie() {
   if (!karta) return;
   const krok = app.logowanie.krok;
   const poprzednie = id("logowanie-haslo") || id("logowanie-kod");
+  const zachowane = ["logowanie-nowe", "logowanie-powtorz"].map((x) => [x, id(x) ? id(x).value : ""]);
   const wpisane = poprzednie ? poprzednie.value : "";
   const mialFokus = poprzednie && document.activeElement === poprzednie;
   const stan = opisPolaczeniaLogowania();
@@ -4936,6 +5067,17 @@ function rysujLogowanie() {
       !l.klucz && !l.kodEmail ? h("p", null, "Drugi krok logowania nie jest dostępny pod tym adresem.") : null,
       h("p", null, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", id: "logowanie-wroc", opis: OPISY.przyciski.wrocDoHasla, onclick: () => { wrocDoHasla(null); } }, "Wróć")),
     ];
+  } else if (krok === "reset") {
+    tresc = [
+      naglowek("Nowe hasło"),
+      h("form", { id: "formularz-logowania", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); ustawZapomniane(); } },
+        polaLogowania("Kod z e-maila (" + (app.logowanie.email || "") + ")", "logowanie-kod", "text", "one-time-code"),
+        polaLogowania("Nowe hasło", "logowanie-nowe", "password", "new-password"),
+        polaLogowania("Powtórz nowe hasło", "logowanie-powtorz", "password", "new-password"),
+        bladWezel,
+        h("p", null, h("button", { type: "submit", klasa: "przycisk", id: "logowanie-zaloguj", disabled: trwa ? true : null, opis: OPISY.przyciski.zmienHaslo }, trwa ? "Zapisuję…" : (app.logowanie.klucz ? "Potwierdź twarzą lub odciskiem i zapisz" : "Ustaw nowe hasło")))),
+      h("p", null, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", id: "logowanie-wroc", opis: OPISY.przyciski.wrocDoHasla, onclick: () => { wrocDoHasla(null); } }, "Wróć")),
+    ];
   } else if (krok === "urzadzenie") {
     tresc = [
       naglowek("Dodać to urządzenie?"),
@@ -4952,10 +5094,12 @@ function rysujLogowanie() {
         polaLogowania("Hasło", "logowanie-haslo", "password", "current-password"),
         bladWezel,
         h("p", null, h("button", { type: "submit", klasa: "przycisk", id: "logowanie-zaloguj", disabled: trwa || !app.adres || !!blokada ? true : null, opis: OPISY.przyciski.zaloguj }, trwa ? "Sprawdzam hasło…" : "Zaloguj się"))),
+      app.adres ? h("p", null, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", id: "logowanie-nie-pamietam", disabled: trwa || !!blokada ? true : null, opis: OPISY.przyciski.niePamietam, onclick: () => { rozpocznijReset(); } }, "Nie pamiętam hasła")) : null,
       app.adres ? null : h("p", { klasa: "logowanie-stan", rola: "status" }, ikona(stan.ikona), h("span", null, stan.tekst)),
     ];
   }
   karta.replaceChildren(...tresc.filter(Boolean));
+  for (const [x, wartosc] of zachowane) if (id(x) && wartosc) id(x).value = wartosc;
   const pole = id("logowanie-haslo") || id("logowanie-kod");
   if (pole) {
     if (poprzednie && poprzednie.id === pole.id) pole.value = wpisane;
@@ -5077,42 +5221,97 @@ async function zalogujKodem() {
   bladLogowania(odp, "Nie udało się zalogować.");
   if (nowe && id("logowanie-kod")) { id("logowanie-kod").value = ""; id("logowanie-kod").focus(); }
 }
+async function zarejestrujUrzadzenie(sesja) {
+  const opcje = await zadanieJson(app.adres, "/api/profil/urzadzenie/opcje", { metoda: "POST", cialo: {}, limit: CZAS.limitStan, sesja });
+  if (!(opcje.siec && opcje.dane && opcje.dane.ok === true)) return { ok: false, blad: bladZOdpowiedzi(opcje).komunikat };
+  const o = opcje.dane.opcje;
+  let odpowiedz;
+  try {
+    const poswiadczenie = await navigator.credentials.create({ publicKey: {
+      challenge: b64DoBufora(o.challenge), rp: o.rp, timeout: o.timeout, attestation: o.attestation,
+      user: { id: b64DoBufora(o.user.id), name: o.user.name, displayName: o.user.displayName },
+      pubKeyCredParams: o.pubKeyCredParams, authenticatorSelection: o.authenticatorSelection,
+      excludeCredentials: tablica(o.excludeCredentials).map((c) => ({ type: "public-key", id: b64DoBufora(c.id) })),
+    } });
+    odpowiedz = { id: poswiadczenie.id, clientDataJSON: buforDoB64(poswiadczenie.response.clientDataJSON), attestationObject: buforDoB64(poswiadczenie.response.attestationObject) };
+  } catch (_) {
+    return { ok: false, blad: "Nie udało się dodać urządzenia. Spróbuj jeszcze raz." };
+  }
+  const odp = await zadanieJson(app.adres, "/api/profil/urzadzenie", { metoda: "POST", cialo: { odpowiedz, nazwa: nazwaUrzadzenia() }, limit: CZAS.limitAkcja, sesja });
+  if (odp.siec && odp.dane && odp.dane.ok === true) return { ok: true };
+  return { ok: false, blad: bladZOdpowiedzi(odp).komunikat };
+}
 async function dodajUrzadzenie() {
   const sesja = app.logowanie.sesja;
   if (app.logowanieTrwa) return;
   app.logowanieTrwa = true;
   app.bladLogowania = null;
   rysujLogowanie();
-  const opcje = await zadanieJson(app.adres, "/api/profil/urzadzenie/opcje", { metoda: "POST", cialo: {}, limit: CZAS.limitStan, sesja });
-  let odpowiedz = null;
-  if (opcje.siec && opcje.dane && opcje.dane.ok === true) {
-    const o = opcje.dane.opcje;
-    try {
-      const poswiadczenie = await navigator.credentials.create({ publicKey: {
-        challenge: b64DoBufora(o.challenge), rp: o.rp, timeout: o.timeout, attestation: o.attestation,
-        user: { id: b64DoBufora(o.user.id), name: o.user.name, displayName: o.user.displayName },
-        pubKeyCredParams: o.pubKeyCredParams, authenticatorSelection: o.authenticatorSelection,
-        excludeCredentials: tablica(o.excludeCredentials).map((c) => ({ type: "public-key", id: b64DoBufora(c.id) })),
-      } });
-      odpowiedz = { id: poswiadczenie.id, clientDataJSON: buforDoB64(poswiadczenie.response.clientDataJSON), attestationObject: buforDoB64(poswiadczenie.response.attestationObject) };
-    } catch (_) {
-      odpowiedz = null;
-    }
-  }
-  if (!odpowiedz) {
-    app.logowanieTrwa = false;
-    app.bladLogowania = "Nie udało się dodać urządzenia. Możesz spróbować jeszcze raz albo kliknąć „Nie teraz”.";
-    rysujLogowanie();
-    return;
-  }
-  const odp = await zadanieJson(app.adres, "/api/profil/urzadzenie", { metoda: "POST", cialo: { odpowiedz, nazwa: nazwaUrzadzenia() }, limit: CZAS.limitAkcja, sesja });
+  const wynik = await zarejestrujUrzadzenie(sesja);
   app.logowanieTrwa = false;
-  if (odp.siec && odp.dane && odp.dane.ok === true) {
+  if (wynik.ok) {
     zakonczLogowanie(sesja);
     powiadom("Urządzenie dodane. Następnym razem zaloguj się twarzą lub odciskiem palca.", "ok");
     return;
   }
-  bladLogowania(odp, "Nie udało się dodać urządzenia.");
+  app.bladLogowania = wynik.blad + " Możesz kliknąć „Nie teraz”.";
+  rysujLogowanie();
+}
+async function rozpocznijReset() {
+  if (app.logowanieTrwa || !app.adres) return;
+  app.logowanieTrwa = true;
+  app.bladLogowania = null;
+  rysujLogowanie();
+  const odp = await zadanieJson(app.adres, "/api/sesja/reset/kod", { metoda: "POST", cialo: {}, limit: CZAS.limitAkcja, sesja: null });
+  app.logowanieTrwa = false;
+  if (odp.siec && odp.dane && odp.dane.ok === true) {
+    const d = odp.dane;
+    app.logowanie = { krok: "reset", token: d.logowanie, klucz: d.klucz_dostepu || null, email: d.email || null };
+    rysujLogowanie();
+    return;
+  }
+  bladLogowania(odp, "Nie udało się wysłać kodu.");
+}
+async function ustawZapomniane() {
+  const l = app.logowanie;
+  if (app.logowanieTrwa) return;
+  const kod = (id("logowanie-kod") ? id("logowanie-kod").value : "").replace(/\s+/g, "");
+  const nowe = id("logowanie-nowe") ? id("logowanie-nowe").value : "";
+  const powtorz = id("logowanie-powtorz") ? id("logowanie-powtorz").value : "";
+  if (!/^\d{6}$/.test(kod)) { app.bladLogowania = "Wpisz sześciocyfrowy kod z e-maila."; rysujLogowanie(); return; }
+  if (nowe.length < 8) { app.bladLogowania = "Nowe hasło musi mieć co najmniej 8 znaków."; rysujLogowanie(); return; }
+  if (nowe !== powtorz) { app.bladLogowania = "Nowe hasło i jego powtórzenie się różnią."; rysujLogowanie(); return; }
+  app.logowanieTrwa = true;
+  app.bladLogowania = null;
+  rysujLogowanie();
+  let odpowiedz = null;
+  if (l.klucz) {
+    try {
+      const o = l.klucz;
+      const poswiadczenie = await navigator.credentials.get({ publicKey: {
+        challenge: b64DoBufora(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: o.userVerification,
+        allowCredentials: tablica(o.allowCredentials).map((c) => ({ type: "public-key", id: b64DoBufora(c.id) })),
+      } });
+      odpowiedz = {
+        id: poswiadczenie.id, clientDataJSON: buforDoB64(poswiadczenie.response.clientDataJSON),
+        authenticatorData: buforDoB64(poswiadczenie.response.authenticatorData), signature: buforDoB64(poswiadczenie.response.signature),
+      };
+    } catch (_) {
+      app.logowanieTrwa = false;
+      app.bladLogowania = "Nie udało się potwierdzić twarzą ani odciskiem palca. Spróbuj jeszcze raz.";
+      rysujLogowanie();
+      return;
+    }
+  }
+  const odp = await zadanieJson(app.adres, "/api/sesja/reset", { metoda: "POST", cialo: { logowanie: l.token, kod, nowe, odpowiedz }, limit: CZAS.limitAkcja, sesja: null });
+  app.logowanieTrwa = false;
+  if (odp.siec && odp.dane && odp.dane.ok === true && typeof odp.dane.sesja === "string") {
+    zakonczLogowanie(odp.dane.sesja);
+    powiadom("Nowe hasło ustawione. Obowiązuje też w sesjach Claude.", "ok");
+    return;
+  }
+  if (odp.siec && odp.dane && odp.dane.kod === "klucz-niepoprawny" && l.klucz) { wrocDoHasla(odp.dane.komunikat); return; }
+  bladLogowania(odp, "Nie udało się ustawić hasła.");
 }
 function zakonczLogowanie(sesja) {
   app.logowanie = { krok: "haslo" };

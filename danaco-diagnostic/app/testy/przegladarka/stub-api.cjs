@@ -124,6 +124,21 @@ http.createServer((zadanie, wynik) => {
       case "/api/sesja/kod":
         if (cialo && cialo.kod === "123456") return odpowiedz(zadanie, wynik, 200, { ok: true, sesja: "sesja-" + licznik.zaloguj, bezczynnosc_s: 3600 });
         return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "kod-zly", komunikat: "Kod jest nieprawidłowy." });
+      case "/api/sesja/reset/kod":
+        licznik.reset = (licznik.reset || 0) + 1;
+        return odpowiedz(zadanie, wynik, 200, { ok: true, logowanie: "reset-1", klucz_dostepu: null, email: "w***l@example.pl" });
+      case "/api/sesja/reset":
+        if (cialo && cialo.kod === "123456" && typeof cialo.nowe === "string" && cialo.nowe.length >= 8) return odpowiedz(zadanie, wynik, 200, { ok: true, sesja: "sesja-reset", bezczynnosc_s: 3600 });
+        return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "kod-zly", komunikat: "Kod jest nieprawidłowy." });
+      case "/api/profil":
+        return odpowiedz(zadanie, wynik, 200, { ok: true, email: "wlasciciel@example.pl", urzadzenia: [{ id: "u1", nazwa: "Komputer z Windows", dodano: "2026-10-06T19:00:00Z", ostatnio: null }], sesje: [{ id: "s1", zrodlo: "10.77.0.10", utworzono: "2026-10-06T19:00:00Z", ostatnio: "2026-10-06T19:10:00Z", opis: "", biezaca: true }, { id: "s2", zrodlo: "178.43.193.50", utworzono: "2026-10-06T18:00:00Z", ostatnio: "2026-10-06T18:10:00Z", opis: "", biezaca: false }], dodawanie_urzadzen: false });
+      case "/api/profil/haslo":
+        licznik.zmianaHasla = cialo;
+        if (cialo && cialo.obecne === "dobre") return odpowiedz(zadanie, wynik, 200, { ok: true, wylogowane: 1 });
+        return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "zle-haslo", komunikat: "Nieprawidłowe hasło." });
+      case "/api/profil/sesja/wyloguj":
+        licznik.wylogowanaSesja = cialo && cialo.id;
+        return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/api/sesja/wyloguj":
         licznik.wyloguj += 1;
         return odpowiedz(zadanie, wynik, 200, { ok: true });

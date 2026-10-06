@@ -517,6 +517,40 @@ async function scenariuszLogowania(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszProfiluIResetu(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", wygasa_s: 120, sesja: "ok" });
+  await strona.goto(plik("zywa.html", "#/profil"));
+  await naZywo(strona);
+  await strona.locator("#profil-obecne").waitFor({ timeout: 10000 });
+  const widok = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  wynik("profil: sekcje hasła, adresu, urządzeń i zalogowanych urządzeń", /Hasło/.test(widok) && /wlasciciel@example\.pl/.test(widok) && /Komputer z Windows/.test(widok) && /To urządzenie/.test(widok), widok.slice(0, 300));
+  await strona.locator("#profil-obecne").fill("dobre");
+  await strona.locator("#profil-nowe").fill("nowe-haslo-1");
+  await strona.locator("#profil-powtorz").fill("inne-haslo-1");
+  await strona.locator("#profil-powtorz").press("Enter");
+  wynik("profil: różne powtórzenie odrzucone bez wysyłki", /różnią/.test(await strona.locator("#widok").innerText()) && !(await licznik()).zmianaHasla);
+  await strona.locator("#profil-powtorz").fill("nowe-haslo-1");
+  await strona.locator("#profil-powtorz").press("Enter");
+  await strona.waitForFunction(() => /Hasło zmienione/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("profil: zmiana hasła wysłana i potwierdzona", (await licznik()).zmianaHasla.nowe === "nowe-haslo-1");
+  await strona.locator("#widok li", { hasText: "178.43.193.50" }).locator("button").click();
+  await strona.waitForFunction(() => /wylogowane/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("profil: wylogowanie innego urządzenia", (await licznik()).wylogowanaSesja === "s2");
+  await strona.locator("#przycisk-wyloguj").click();
+  await strona.locator("#logowanie-nie-pamietam").click();
+  await strona.locator("#logowanie-nowe").waitFor({ timeout: 8000 });
+  await strona.locator("#logowanie-kod").fill("123456");
+  await strona.locator("#logowanie-nowe").fill("odzyskane-1");
+  await strona.locator("#logowanie-powtorz").fill("odzyskane-1");
+  await strona.locator("#logowanie-zaloguj").click();
+  await strona.waitForFunction(() => document.querySelector("#logowanie").hidden || /nieprawid|różnią|Wpisz/.test(document.querySelector("#logowanie-blad-tekst")?.textContent || ""), null, { timeout: 8000 });
+  const poResecie = { ekran: await strona.locator("#logowanie").isVisible(), reset: (await licznik()).reset, blad: await strona.evaluate(() => document.querySelector("#logowanie-blad-tekst")?.textContent || "") };
+  wynik("reset: kod i nowe hasło logują od razu", !poResecie.ekran && poResecie.reset === 1, JSON.stringify(poResecie));
+  wynik("profil i reset: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function scenariuszOkienKazdejNaprawy(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/"));
@@ -752,7 +786,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszProfiluIResetu, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 });
