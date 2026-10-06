@@ -11,6 +11,10 @@ from .uslugi import OPIS_WYNIKU_NIEZNANEGO, OPISY_WYNIKU
 
 KOLEJNOSC_POZIOMOW = {"krytyczny": 0, "ostrzezenie": 1, "informacja": 2}
 MIN_WIEK_ZOMBIE_S = 3600
+# Kilka nieudanych startów zdarza się przy instalacji i konfiguracji usługi; alarm dopiero przy uporczywej awarii.
+MIN_RESTARTOW_DO_ALARMU = 5
+# Drobna pozostałość po próbach nie wymaga reakcji; ostrzeżenie dopiero, gdy zajmuje dużo pamięci.
+MIN_PAMIEC_POZOSTAWIONEGO_DO_OSTRZEZENIA_B = 512 * 1024**2
 MIN_KOSZ_DO_ALARMU_B = 10 * 1024**3
 PROG_ZAPELNIENIA_DYSKU_KOSZ_PROC = 80
 MAX_POWIADOMIEN = 5
@@ -185,9 +189,13 @@ class Zbieracz:
                 )
                 self.dodaj("ostrzezenie", "usluga", nazwa, f"Usługa {nazwa} zatrzymała się z błędem. {usluga.get('uwaga') or ''}".strip(), nazwa, usluga.get("od"), rada=rada)
             elif stan == "uruchamia" and usluga.get("pod_stan") == "auto-restart":
+                restarty = usluga.get("restarty")
+                if restarty is not None and restarty < MIN_RESTARTOW_DO_ALARMU:
+                    continue
+                proby = f" (próbowała już {restarty} razy)" if restarty is not None else ""
                 self.dodaj(
                     "ostrzezenie", "usluga", nazwa,
-                    f"Usługa {nazwa} raz po raz uruchamia się ponownie, bo kolejne starty kończą się błędem. Sprawdź jej dziennik.", nazwa,
+                    f"Usługa {nazwa} nie może się uruchomić{proby}: każdy start kończy się błędem. Sprawdź jej dziennik.", nazwa,
                     rada=f"Ponowne uruchomienie nie pomoże, dopóki przyczyna nie zostanie usunięta. Sprawdź dziennik: journalctl -u {nazwa} -n 50.",
                 )
             elif stan == "zatrzymana":
@@ -238,7 +246,7 @@ class Zbieracz:
                 )
         for klucz, poziom, opis in (
             (
-                "sieroty", "ostrzezenie",
+                "sieroty", None,
                 "Proces {nazwa} (PID {pid}) został po zakończonej sesji albo usuniętym katalogu i nadal zajmuje {pamiec}. "
                 "Nikt na niego nie czeka — można go zakończyć.",
             ),
@@ -260,7 +268,7 @@ class Zbieracz:
         ):
             for proces in procesy.get(klucz, []):
                 self.dodaj(
-                    poziom, "proces", f"{klucz}-{proces['pid']}", opis.format(nazwa=proces["nazwa"], pid=proces["pid"], pamiec=bajty_tekst(proces["pamiec_b"])),
+                    poziom or ("ostrzezenie" if (proces.get("pamiec_b") or 0) >= MIN_PAMIEC_POZOSTAWIONEGO_DO_OSTRZEZENIA_B else "informacja"), "proces", f"{klucz}-{proces['pid']}", opis.format(nazwa=proces["nazwa"], pid=proces["pid"], pamiec=bajty_tekst(proces["pamiec_b"])),
                     proces["pid"], rada=RADY_PROCESOW[klucz],
                 )
 

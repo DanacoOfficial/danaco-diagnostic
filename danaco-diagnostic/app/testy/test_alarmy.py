@@ -87,6 +87,8 @@ class TestAlarmow(PrzypadekZKatalogiem):
         stan["uslugi"] = [
             {"jednostka": "danaco-a.service", "stan": "awaria", "uwaga": "Przyczyna: program usługi zakończył pracę z błędem.", "od": "2026-10-03T05:00:00Z"},
             {"jednostka": "danaco-b.service", "stan": "uruchamia", "pod_stan": "auto-restart"},
+            {"jednostka": "danaco-e.service", "stan": "uruchamia", "pod_stan": "auto-restart", "restarty": 2},
+            {"jednostka": "danaco-f.service", "stan": "uruchamia", "pod_stan": "auto-restart", "restarty": 7},
             {"jednostka": "danaco-c.service", "stan": "zatrzymana", "od": None},
             {"jednostka": "danaco-d.service", "stan": "dziala"},
         ]
@@ -99,20 +101,23 @@ class TestAlarmow(PrzypadekZKatalogiem):
         stare = iso(time.time() - 3 * 86400)
         stan["procesy"] = {
             "zombie": [{"pid": 5, "nazwa": "setup.sh", "od": stare, "rodzic": {"nazwa": "minio"}}, {"pid": 6, "nazwa": "swiezy", "od": iso(time.time()), "rodzic": None}],
-            "sieroty": [{"pid": 7, "nazwa": "node", "pamiec_b": 2 * GIB}], "zapomniane": [{"pid": 8, "nazwa": "vite", "pamiec_b": GIB}],
+            "sieroty": [{"pid": 7, "nazwa": "node", "pamiec_b": 2 * GIB}, {"pid": 11, "nazwa": "valkey-server", "pamiec_b": 4 * 1024**2}], "zapomniane": [{"pid": 8, "nazwa": "vite", "pamiec_b": GIB}],
             "wiszace": [{"pid": 9, "nazwa": "rsync", "pamiec_b": 0}], "zatrzymane": [{"pid": 10, "nazwa": "vim", "pamiec_b": 0}],
         }
         wynik = self.alarmy(stan)
         cele = {(a["obszar"], a["cel"]): a["poziom"] for a in wynik}
         self.assertEqual(cele[("usluga", "danaco-a.service")], "ostrzezenie")
         self.assertEqual(cele[("usluga", "danaco-b.service")], "ostrzezenie")
+        self.assertNotIn(("usluga", "danaco-e.service"), cele)
+        self.assertEqual(cele[("usluga", "danaco-f.service")], "ostrzezenie")
+        self.assertIn("próbowała już 7 razy", next(a["tekst"] for a in wynik if a["cel"] == "danaco-f.service"))
         self.assertEqual(cele[("usluga", "danaco-c.service")], "ostrzezenie")
         self.assertNotIn(("usluga", "danaco-d.service"), cele)
         self.assertEqual({c for (o, c) in cele if o == "kontener"}, {"k1", "k2", "k4"})
         self.assertEqual(cele[("proces", 5)], "informacja")
         self.assertNotIn(("proces", 6), cele)
         self.assertEqual({cele[("proces", p)] for p in (7, 9)}, {"ostrzezenie"})
-        self.assertEqual({cele[("proces", p)] for p in (8, 10)}, {"informacja"})
+        self.assertEqual({cele[("proces", p)] for p in (8, 10, 11)}, {"informacja"})
         zombie = next(a for a in wynik if a["cel"] == 5)
         self.assertIn("3 dni", zombie["tekst"])
         self.assertIn("minio", zombie["tekst"])
