@@ -39,7 +39,7 @@ class TestOczyszczania(unittest.TestCase):
     def test_znane_formaty_tokenow(self) -> None:
         for token in (
             "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789", "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
-            "AKIAABCDEFGHIJKLMNOP", "xoxb-1234567890-abcdefghij", "0123456789abcdef0123456789abcdef0123456789abcdef",
+            "AKIAABCDEFGHIJKLMNOP", "xoxb-1234567890-abcdefghij", "0123456789abcdef0123456789abcdef0123456789abcdef",  # gitleaks:allow — zmyślone tokeny do testu maskowania
             "dGhpcy1pcy1hLWxvbmctYmFzZTY0LXN0cmluZy1BQkNkZWYxMjM0", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc",
         ):
             with self.subTest(token=token):
