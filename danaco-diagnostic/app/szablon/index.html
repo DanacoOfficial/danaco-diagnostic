@@ -4948,6 +4948,7 @@ function rysujLogowanie() {
     tresc = [
       naglowek("Zaloguj się"),
       h("form", { id: "formularz-logowania", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); zaloguj(); } },
+        h("input", { type: "text", klasa: "tylko-czytnik", autocomplete: "username", value: "wlasciciel", readonly: true, tabindex: "-1", "aria-hidden": "true" }),
         polaLogowania("Hasło", "logowanie-haslo", "password", "current-password"),
         bladWezel,
         h("p", null, h("button", { type: "submit", klasa: "przycisk", id: "logowanie-zaloguj", disabled: trwa || !app.adres || !!blokada ? true : null, opis: OPISY.przyciski.zaloguj }, trwa ? "Sprawdzam hasło…" : "Zaloguj się"))),
@@ -5233,6 +5234,8 @@ function normalizujAdres(a) {
 function adresyDoSprawdzenia() {
   const lista = [];
   if (location.protocol === "http:" || location.protocol === "https:") lista.push(location.origin);
+  // Strona z adresu HTTPS łączy się tylko ze swoim adresem: przeglądarka i tak blokuje adresy http w sieci prywatnej.
+  if (location.protocol === "https:") return [location.origin];
   const zrodlo = app.stan || app.stanZPliku;
   for (const a of tablica(zrodlo && zrodlo.adresy_strony)) lista.push(a);
   const widziane = new Set();
