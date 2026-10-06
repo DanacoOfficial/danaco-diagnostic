@@ -115,7 +115,7 @@ def wygeneruj(stan, sciezka_szablonu):
     return tekst
 
 
-POLA_BEZ_LOGOWANIA = ("wersja_kontraktu", "wygenerowano", "zrodlo", "kolejnosc", "adresy_strony", "serwer_akcji")
+POLA_BEZ_LOGOWANIA = ("wersja_kontraktu", "wygenerowano", "zrodlo", "kolejnosc", "adresy_strony", "serwer_akcji", "adres_publiczny")
 
 
 def bez_danych(stan):

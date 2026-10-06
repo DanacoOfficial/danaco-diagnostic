@@ -85,6 +85,7 @@ def zbiorczy(
         "kolejnosc": kolejnosc,
         "adresy_strony": list(ustawienia.adresy_strony),
         "serwer_akcji": ustawienia.serwer_akcji,
+        "adres_publiczny": ustawienia.adres_publiczny,
         "akcje_mozliwe": akcje_mozliwe,
         "akcje_powod": akcje_powod,
         "progi": {nazwa: list(wartosci) for nazwa, wartosci in ustawienia.progi.items()},
