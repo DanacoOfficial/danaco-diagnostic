@@ -13,6 +13,7 @@ Właściciel i kolejni agenci pracujący nad danaco-diagnostic.
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
 | `.gitignore` | wyłącza zrzuty ekranu (`dowody/`, `interfejs/zrzuty/`) z gita | admin | tak |
+| `rozbudowa.md` | plan i stan rozbudowy (adres w internecie, profil, serwery, pliki, kopie); punkt wznowienia przerwanej sesji | agent sesji | tak |
 | `raport-koncowy.md` | raport końcowy: wynik, weryfikacja, rejestr decyzji, bariery, zmiany po raporcie | agent sesji | tak |
 | `budowa/` | raporty wykonawców czterech części programu | agenci orkiestracji | tak |
 | `weryfikacja/` | raporty weryfikatorów tych części | agenci orkiestracji | tak |
