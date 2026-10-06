@@ -291,8 +291,10 @@ hasło w `plik_hasla` (root 0600); wiadomości w wersji tekstowej i HTML z logo 
 `ustawienia-nowy-serwer.json`, interfejs publiczny z trasy domyślnej), pierwszy odczyt stanu przez SSH i dopisanie sąsiada
 do żywego `ustawienia.json` oraz do działającej usługi (bez restartu). Postęp: `GET /api/serwery/dodawanie`
 (`etap`: `dostep`, `instalacja`, `polaczenie`, `gotowe`; `wynik`: `trwa`, `ok`, `blad`; przy braku dostępu SSH
-`klucz_publiczny` konta `admin` do dopisania w `authorized_keys`). `POST /api/serwery/usun {"nazwa"}` usuwa sąsiada
-z listy (program na tamtym serwerze zostaje; serwera naprawczego nie można usunąć). Oba zdarzenia trafiają do dziennika
+`klucz_publiczny` konta `admin` do dopisania w `authorized_keys`). `POST /api/serwery/usun {"nazwa", "tylko_lista"}` odinstalowuje
+program z serwera przez SSH (`danaco-diagnostic-zainstaluj --odinstaluj --z-katalogiem`: usługa, pliki systemowe, klucz,
+katalog programu do kosza) i zdejmuje sąsiada z listy; z `tylko_lista: true` tylko zdejmuje z listy (gdy serwer nie
+odpowiada). Serwera naprawczego nie można usunąć. Oba zdarzenia trafiają do dziennika
 akcji (`dodanie-serwera`, `usuniecie-serwera`).
 
 **Eksplorator plików** (widoki `#/serwer/<serwer>/pliki/<ścieżka>` i `#/serwer/<serwer>/edycja/<ścieżka>`, przycisk

@@ -2,7 +2,8 @@
 
 Działa tylko na serwerze, który wydaje polecenia (danaco-nexus). Instalacja idzie instalatorem z katalogu programu
 (`--tylko-zdalnie --zdalnie <nazwa>=<konto>@<adres>`), a nowy serwer trafia do żywych ustawień i do działającej usługi
-bez ponownego uruchomienia. Usunięcie z listy kończy tylko odczyt stanu; program na tamtym serwerze zostaje.
+bez ponownego uruchomienia. Usunięcie serwera odinstalowuje z niego program (usługa, pliki systemowe, katalog programu
+do kosza) i zdejmuje go z listy; na życzenie można zdjąć go tylko z listy.
 """
 
 import json
@@ -43,6 +44,11 @@ BLEDY_SPRAWDZENIA = {
     5: ("brak-pythona", "Na nowym serwerze brakuje Pythona 3.10 lub nowszego."),
 }
 ETAPY = ("dostep", "instalacja", "polaczenie", "gotowe")
+# Instalator leży w katalogu programu, który wskazuje dowiązanie ustawień w /etc.
+POLECENIE_ODINSTALOWANIA = (
+    "sudo -n sh -c 'exec \"$(dirname \"$(readlink -f /etc/danaco/danaco-diagnostic/ustawienia.json)\")/../app/danaco-diagnostic-zainstaluj\" "
+    "--odinstaluj --z-katalogiem'"
+)
 
 Wykonaj = Callable[[list[str], float], tuple[int, str]]
 
@@ -102,15 +108,28 @@ class DodawanieSerwerow:
         return stan
 
     def usun(self, tresc: Any, zrodlo: str) -> None:
+        """Odinstalowuje program z serwera i zdejmuje go z listy; `"tylko_lista": true` pomija odinstalowanie
+        (np. gdy serwer już nie istnieje albo nie odpowiada)."""
         nazwa = tresc.get("nazwa") if isinstance(tresc, dict) else None
+        tylko_lista = isinstance(tresc, dict) and tresc.get("tylko_lista") is True
         ustawienia = self._ustawienia()
-        if not isinstance(nazwa, str) or ustawienia.sasiad(nazwa) is None:
+        sasiad = ustawienia.sasiad(nazwa) if isinstance(nazwa, str) else None
+        if sasiad is None:
             raise BladAkcji("serwer-nieznany", "Tego serwera nie ma na liście.")
         if nazwa in (ustawienia.serwer, ustawienia.serwer_akcji):
-            raise BladAkcji("serwer-chroniony", "Tego serwera nie można usunąć z listy.")
+            raise BladAkcji("serwer-chroniony", "Tego serwera nie można usunąć.")
+        if not tylko_lista:
+            if not sasiad.ssh:
+                raise BladAkcji("odinstalowanie-nieudane", f"Serwer {nazwa} nie ma dostępu SSH, więc programu nie można z niego usunąć.")
+            kod, wyjscie = self._wykonaj(ssh_jako(sasiad.ssh_konto, sasiad.ssh, POLECENIE_ODINSTALOWANIA), LIMIT_INSTALACJI_S)
+            if kod != 0:
+                komunikat = "Brak połączenia SSH z serwerem." if kod == 255 else _ostatni_blad(wyjscie)
+                dziennik.akcja("ostrzezenie", akcja="usuniecie-serwera", serwer=nazwa, zrodlo=zrodlo, wynik="blad", zdarzenie="wykonanie",
+                               komunikat=komunikat)
+                raise BladAkcji("odinstalowanie-nieudane", f"Nie udało się usunąć programu z {nazwa}: {komunikat}")
         self._zmien_liste(lambda sasiedzi: [s for s in sasiedzi if s.get("serwer") != nazwa])
-        dziennik.akcja("info", akcja="usuniecie-serwera", serwer=nazwa, zrodlo=zrodlo, wynik="ok", zdarzenie="wykonanie",
-                       komunikat=f"Serwer {nazwa} usunięty z listy.")
+        opis = f"Serwer {nazwa} usunięty z listy." if tylko_lista else f"Program usunięty z serwera {nazwa}, serwer zdjęty z listy."
+        dziennik.akcja("info", akcja="usuniecie-serwera", serwer=nazwa, zrodlo=zrodlo, wynik="ok", zdarzenie="wykonanie", komunikat=opis)
 
     # --- przebieg ----------------------------------------------------------------------------------
 

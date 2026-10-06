@@ -53,6 +53,7 @@ STATUSY_BLEDOW = {
     "nazwa-zajeta": HTTPStatus.CONFLICT,
     "dodawanie-trwa": HTTPStatus.CONFLICT,
     "serwer-chroniony": HTTPStatus.CONFLICT,
+    "odinstalowanie-nieudane": HTTPStatus.BAD_GATEWAY,
     "sciezka-niepoprawna": HTTPStatus.BAD_REQUEST,
     "operacja-nieznana": HTTPStatus.BAD_REQUEST,
     "nie-katalog": HTTPStatus.CONFLICT,

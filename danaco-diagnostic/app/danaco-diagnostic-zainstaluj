@@ -24,6 +24,7 @@ Użycie: danaco-diagnostic-zainstaluj [opcje]
   --tylko-zdalnie       pomija instalację tutaj i tylko wdraża na serwery z --zdalnie (dodawanie serwera ze strony)
   --sprawdz             tylko samokontrola instalacji (danaco-diagnostic sprawdz)
   --odinstaluj          zatrzymuje usługę i przenosi do kosza pliki systemowe; katalog wyjścia zostaje
+  --z-katalogiem        przy --odinstaluj przenosi do kosza także katalog wyjścia (usuwanie serwera ze strony)
   --bez-zapory          nie dodawaj reguły zapory (UFW) dla interfejsu WireGuard
   --korzen <katalog>    tryb próbny: pliki systemowe trafiają pod ten katalog, bez systemd i zapory
   --wersja <tekst>      wersja zapisywana w app/WERSJA (domyślnie skrót commita repozytorium)
@@ -35,7 +36,7 @@ EOF
 blad() { echo "BŁĄD: $*" >&2; exit 1; }
 info() { echo "-- $*"; }
 
-WYJSCIE="" SERWER="" ZDALNIE=() TYLKO_ZDALNIE=0 TRYB=zainstaluj KORZEN="" KLUCZ_ZE_STDIN=0 WERSJA="" USUN_ZRODLO=0 BEZ_ZAPORY=0 KONTO_SSH=admin
+WYJSCIE="" SERWER="" ZDALNIE=() TYLKO_ZDALNIE=0 USUN_KATALOG=0 TRYB=zainstaluj KORZEN="" KLUCZ_ZE_STDIN=0 WERSJA="" USUN_ZRODLO=0 BEZ_ZAPORY=0 KONTO_SSH=admin
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--wyjscie) WYJSCIE=${2:?Brak wartości dla --wyjscie}; shift 2 ;;
@@ -44,6 +45,7 @@ while [ $# -gt 0 ]; do
 		--tylko-zdalnie) TYLKO_ZDALNIE=1; shift ;;
 		--sprawdz) TRYB=sprawdz; shift ;;
 		--odinstaluj) TRYB=odinstaluj; shift ;;
+		--z-katalogiem) USUN_KATALOG=1; shift ;;
 		--bez-zapory) BEZ_ZAPORY=1; shift ;;
 		--korzen) KORZEN=${2:?Brak wartości dla --korzen}; shift 2 ;;
 		--wersja) WERSJA=${2:?Brak wartości dla --wersja}; shift 2 ;;
@@ -382,6 +384,12 @@ odinstaluj() {
 					|| info "UWAGA: nie udało się usunąć reguły zapory (port $stary_port/tcp) — usuń ją ręcznie (ufw status numbered)."
 			done < <(reguly_zapory)
 		fi
+	fi
+	if [ "$USUN_KATALOG" = 1 ] && [ -d "$WYJSCIE" ]; then
+		[ "$WYJSCIE" != / ] || blad "Katalog wyjścia nie może być katalogiem głównym."
+		"$rm" -r -- "${WYJSCIE:?}"
+		info "Usunięto usługę, nakładkę, regułę tmpfiles, ustawienia w /etc, klucz i katalog wyjścia ($WYJSCIE)."
+		return 0
 	fi
 	info "Usunięto usługę, nakładkę, regułę tmpfiles, ustawienia w /etc i klucz. Katalog wyjścia ($WYJSCIE) został — usuń go ręcznie, jeśli jest niepotrzebny."
 }

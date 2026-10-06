@@ -3581,7 +3581,7 @@ function trescAlarmy(ctx) {
 const NAZWY_AKCJI = {
   "zakoncz-proces": "Zakończenie procesu", "restart-uslugi": "Ponowne uruchomienie usługi", "zwolnij-pamiec-podreczna": "Zwolnienie pamięci podręcznej",
   "zatrzymaj-maszyne": "Zatrzymanie maszyny", "restart-serwera": "Ponowne uruchomienie serwera",
-  "dodanie-serwera": "Dodanie serwera", "usuniecie-serwera": "Usunięcie serwera z listy",
+  "dodanie-serwera": "Dodanie serwera", "usuniecie-serwera": "Usunięcie serwera",
   "pliki-zapisz": "Zapis pliku", "pliki-katalog": "Nowy katalog", "pliki-nazwa": "Zmiana nazwy", "pliki-usun": "Usunięcie do kosza",
   "pliki-wyslij": "Wysłanie pliku", "pliki-pobierz": "Pobranie pliku",
 };
@@ -4562,16 +4562,16 @@ function widokDodajSerwer() {
     h("p", null, h("button", { type: "submit", klasa: "przycisk", klucz: "serwer-nowy|dodaj", disabled: sw.zajete ? true : null }, sw.zajete ? "Chwileczkę…" : "Dodaj serwer")));
   return Object.assign(naglowek, { tresc: [blok({ klucz: "dodawanie-formularz" }, formularz)] });
 }
-async function usunSerwerZListy(nazwa) {
+async function usunSerwer(nazwa, tylkoLista) {
   const sw = app.serwery;
   if (sw.zajete) return;
   sw.zajete = true;
   sw.bladUsuwania = null;
   odswiezWidok();
-  const r = await zadanieJson(app.adres, "/api/serwery/usun", { metoda: "POST", cialo: { nazwa }, limit: CZAS.limitAkcja });
+  const r = await zadanieJson(app.adres, "/api/serwery/usun", { metoda: "POST", cialo: { nazwa, tylko_lista: !!tylkoLista }, limit: CZAS.limitAkcja });
   sw.zajete = false;
-  sw.usuwany = null;
   if (r.siec && r.dane && r.dane.ok === true) {
+    sw.usuwany = null;
     if (app.stan && app.stan.serwery) delete app.stan.serwery[nazwa];
     if (app.stan && Array.isArray(app.stan.kolejnosc)) app.stan.kolejnosc = app.stan.kolejnosc.filter((n) => n !== nazwa);
     location.hash = adresPulpitu();
@@ -4579,7 +4579,7 @@ async function usunSerwerZListy(nazwa) {
     return;
   }
   if (r.siec && r.dane && r.dane.kod === "sesja-wygasla") { wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
-  sw.bladUsuwania = bladZOdpowiedzi(r).komunikat;
+  sw.bladUsuwania = { tekst: bladZOdpowiedzi(r).komunikat, moznaZListy: !tylkoLista && !!(r.dane && r.dane.kod === "odinstalowanie-nieudane") };
   odswiezWidok();
 }
 function akcjeSerwera(nazwa) {
@@ -4589,13 +4589,15 @@ function akcjeSerwera(nazwa) {
   if (nazwa === app.stan.zrodlo || nazwa === app.stan.serwer_akcji) return [pliki];
   if (sw.usuwany !== nazwa) {
     return [pliki, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "usun-serwer|" + nazwa,
-      onclick: () => { sw.usuwany = nazwa; sw.bladUsuwania = null; odswiezWidok(); } }, "Usuń z listy")];
+      onclick: () => { sw.usuwany = nazwa; sw.bladUsuwania = null; odswiezWidok(); } }, "Usuń serwer")];
   }
   return [pliki, h("span", { klasa: "rzad-przyciskow", klucz: "usun-serwer-potwierdz|" + nazwa },
-    h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: sw.zajete ? true : null, onclick: () => usunSerwerZListy(nazwa) },
-      sw.zajete ? "Chwileczkę…" : "Usuń " + nazwa + " z listy"),
-    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { sw.usuwany = null; odswiezWidok(); } }, "Anuluj")),
-    sw.bladUsuwania ? h("p", { klasa: "blad-pola", rola: "alert", klucz: "usun-serwer-blad" }, ikona("krytyczne"), h("span", null, sw.bladUsuwania)) : null];
+    h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: sw.zajete ? true : null, onclick: () => usunSerwer(nazwa, false),
+      opis: "Usuwa program diagnostyki z serwera " + nazwa + " i zdejmuje serwer z listy." }, sw.zajete ? "Usuwam…" : "Usuń " + nazwa),
+    sw.bladUsuwania && sw.bladUsuwania.moznaZListy ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: sw.zajete ? true : null,
+      onclick: () => usunSerwer(nazwa, true) }, "Usuń tylko z listy") : null,
+    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { sw.usuwany = null; sw.bladUsuwania = null; odswiezWidok(); } }, "Anuluj")),
+    sw.bladUsuwania ? h("p", { klasa: "blad-pola", rola: "alert", klucz: "usun-serwer-blad" }, ikona("krytyczne"), h("span", null, sw.bladUsuwania.tekst)) : null];
 }
 /* ---------- Eksplorator plików ---------- */
 

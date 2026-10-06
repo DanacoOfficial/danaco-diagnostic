@@ -147,15 +147,29 @@ class TestDodawaniaSerwerow(PrzypadekZKatalogiem):
             self.dodawanie(FalszywePolecenia({})).rozpocznij({"nazwa": "danaco-backup", "adres": "1.2.3.4"}, "10.77.0.10")
         self.assertEqual(kontekst.exception.kod, "zrodlo-niedozwolone")
 
-    def test_usuniecie_z_listy(self) -> None:
-        d = self.dodawanie(FalszywePolecenia({}))
+    def test_usuniecie_odinstalowuje_i_zdejmuje_z_listy(self) -> None:
+        polecenia = FalszywePolecenia({})
+        d = self.dodawanie(polecenia)
         for nazwa, kod in (("danaco-nexus", "serwer-nieznany"), ("brak", "serwer-nieznany")):
             with self.assertRaises(BladAkcji) as kontekst:
                 d.usun({"nazwa": nazwa}, "10.77.0.10")
             self.assertEqual(kontekst.exception.kod, kod)
         d.usun({"nazwa": "danaco-server"}, "10.77.0.10")
+        self.assertIn("--odinstaluj --z-katalogiem", polecenia.wywolania[-1][-1])
+        self.assertEqual(polecenia.wywolania[-1][-2], "danaco-server")
         self.assertEqual(json.loads(self.plik.read_text(encoding="utf-8"))["sasiedzi"], [])
         self.assertEqual(self.ustawienia.sasiedzi, ())
+
+    def test_nieudane_odinstalowanie_zostawia_serwer_na_liscie(self) -> None:
+        d = self.dodawanie(FalszywePolecenia({"--odinstaluj": (255, "")}))
+        with self.assertRaises(BladAkcji) as kontekst:
+            d.usun({"nazwa": "danaco-server"}, "10.77.0.10")
+        self.assertEqual(kontekst.exception.kod, "odinstalowanie-nieudane")
+        self.assertEqual(len(json.loads(self.plik.read_text(encoding="utf-8"))["sasiedzi"]), 1)
+        polecenia = FalszywePolecenia({"--odinstaluj": (255, "")})
+        self.dodawanie(polecenia).usun({"nazwa": "danaco-server", "tylko_lista": True}, "10.77.0.10")
+        self.assertEqual(polecenia.wywolania, [])
+        self.assertEqual(json.loads(self.plik.read_text(encoding="utf-8"))["sasiedzi"], [])
 
 
 class TestAktualizacjiSasiadow(PrzypadekZKatalogiem):

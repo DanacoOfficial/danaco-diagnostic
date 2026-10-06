@@ -581,12 +581,12 @@ async function scenariuszDodawaniaSerwera(przegladarka) {
   await strona.waitForFunction(() => /Skopiowano|ręcznie/.test(document.querySelector(".klucz-publiczny").textContent), null, { timeout: 5000 });
   wynik("dodawanie: przycisk kopiowania klucza reaguje", true);
   await przejdz(strona, "#/serwer/danaco-server");
-  await strona.locator("button", { hasText: "Usuń z listy" }).click();
-  await strona.locator("button", { hasText: "Usuń danaco-server z listy" }).click();
+  await strona.locator("button", { hasText: "Usuń serwer" }).click();
+  await strona.locator("button", { hasText: "Usuń danaco-server" }).click();
   await strona.waitForFunction(() => location.hash === "#/", null, { timeout: 8000 });
   wynik("usuwanie: potwierdzenie, wywołanie usługi i powrót na pulpit", (await licznik()).usuniety === "danaco-server");
   await przejdz(strona, "#/serwer/danaco-nexus");
-  wynik("usuwanie: serwer naprawczy nie ma przycisku usunięcia", (await strona.locator("button", { hasText: "Usuń z listy" }).count()) === 0);
+  wynik("usuwanie: serwer naprawczy nie ma przycisku usunięcia", (await strona.locator("button", { hasText: "Usuń serwer" }).count()) === 0);
   wynik("dodawanie i usuwanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }

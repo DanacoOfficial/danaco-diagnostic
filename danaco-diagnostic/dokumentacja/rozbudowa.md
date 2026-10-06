@@ -158,6 +158,11 @@ Do zrobienia w etapie 1, po kolei:
 - Uwaga: nakładka rm na danaco-server kasuje od razu pliki spoza swojego zakresu (/danaco-projects,
   /danaco-config/repositories, /danaco-user, /danaco-cloud) — to zasada tamtego serwera.
 
+- 06.10 ok. 22:50 UTC, decyzja właściciela: trzy VPS zostają (przywrócone: revert `c113e6e`, ponowna instalacja,
+  sąsiedzi w ustawieniach nexus); „Usuń serwer” na stronie odinstalowuje program z serwera i zdejmuje go z listy
+  (przy nieudanym odinstalowaniu przycisk „Usuń tylko z listy”). Sprawdzone na żywo na danaco-data (odinstalowanie,
+  potem ponowna instalacja).
+
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
   `vspc-tenant-cc1-878952-danaco-nexus-14d_retention` i `…-danaco-server-30d_retention`, codziennie o 22:00,
