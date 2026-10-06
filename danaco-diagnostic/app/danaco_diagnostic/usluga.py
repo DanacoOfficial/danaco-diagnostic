@@ -25,6 +25,7 @@ from .ustawienia import Ustawienia
 from .uwierzytelnianie import Uwierzytelnianie
 
 NAZWA_PLIKU_STANU = "stan.json"
+NAZWA_PLIKU_SESJI = "sesje.json"
 MAKS_WIEK_PROBKI_DLA_STRAZNIKA_S = 120
 PRZERWA_STRAZNIKA_S = 10
 WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S = 1.0
@@ -52,6 +53,9 @@ class Usluga:
         self.poprzednia: dict[str, Any] = {}
         self.trend = Trend(ustawienia.katalog_stanu)
         self.uwierzytelnianie = Uwierzytelnianie(ustawienia)
+        self.plik_sesji = ustawienia.katalog_stanu / NAZWA_PLIKU_SESJI
+        if (wczytane := self.uwierzytelnianie.wczytaj_sesje(self.plik_sesji)):
+            dziennik.info(f"sesje logowania przeniesione po ponownym uruchomieniu: {wczytane}")
         self.sasiedzi = Sasiedzi(ustawienia, self.uwierzytelnianie, polaczenia_trwale=True)
         self.akcje = Akcje(ustawienia, self.uwierzytelnianie, self.sasiedzi, self.poprzednia)
         self.logowanie = Logowanie(ustawienia, self.uwierzytelnianie, Profil(ustawienia.profil, ustawienia.email_wlasciciela), Poczta(ustawienia.poczta, logo=ustawienia.katalog_aplikacji / "szablon" / "zasoby" / "logo-jasny-motyw.png"))
@@ -189,6 +193,10 @@ class Usluga:
             serwer.shutdown()
             serwer.server_close()
         self._serwery.clear()
+        try:
+            self.uwierzytelnianie.zapisz_sesje(self.plik_sesji)
+        except OSError as blad:
+            dziennik.blad_zrodla("sesje-po-restarcie", blad)
         self.sasiedzi.zamknij()
         koniec = time.monotonic() + LIMIT_KONCZENIA_WATKOW_S
         for watek in self._watki:

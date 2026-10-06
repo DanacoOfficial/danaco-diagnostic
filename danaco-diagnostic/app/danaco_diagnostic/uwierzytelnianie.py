@@ -4,8 +4,9 @@ między serwerami.
 Hasło jest sprawdzane wyłącznie funkcjami `wczytaj()` i `zgodne(haslo, zapis)` modułu wskazanego w ustawieniach
 (`haslo_modul`); moduł jest ładowany przy każdym sprawdzeniu, więc jego zmiany działają bez restartu usługi.
 Hasło nie jest logowane, zapisywane ani przekazywane dalej — do drugiego serwera idzie tylko polecenie podpisane
-kluczem serwerów (HMAC-SHA256). Po poprawnym haśle strona dostaje losowy klucz sesji: związany z adresem, trzymany tylko
-w pamięci usługi, wygasa po godzinie bez działań właściciela (samo odświeżanie stanu ważności nie przedłuża).
+kluczem serwerów (HMAC-SHA256). Po poprawnym haśle strona dostaje losowy klucz sesji: związany z adresem, trzymany
+w pamięci usługi (przy ponownym uruchomieniu usługi przenoszony przez plik 0600 w /run), wygasa po godzinie bez działań
+właściciela (samo odświeżanie stanu ważności nie przedłuża).
 """
 
 import fcntl
@@ -407,6 +408,55 @@ class Uwierzytelnianie:
                 self._sesje.popitem(last=False)
             self._sesje[klucz] = Sesja(zrodlo, teraz + BEZCZYNNOSC_SESJI_S, utworzono=self._zegar_unix(), ostatnio=self._zegar_unix(), opis=opis[:120])
         return klucz
+
+    def zapisz_sesje(self, plik: Path) -> int:
+        """Ważne sesje do pliku 0600 przy zatrzymaniu usługi, żeby wdrożenie albo restart nie wylogowywały właściciela.
+
+        Czas wygaśnięcia liczy zegar monotoniczny systemu, który nie cofa się między uruchomieniami usługi; plik leży
+        w /run, więc ponowne uruchomienie serwera go usuwa, a `wczytaj_sesje` odrzuca czasy spoza zakresu.
+        """
+        with self._blokada:
+            teraz = self._zegar()
+            wpisy = [
+                {"klucz": k, "zrodlo": s.zrodlo, "wygasa": s.wygasa, "utworzono": s.utworzono, "ostatnio": s.ostatnio, "opis": s.opis}
+                for k, s in self._sesje.items() if s.wygasa > teraz
+            ]
+        if not wpisy:
+            plik.unlink(missing_ok=True)
+            return 0
+        tymczasowy = plik.with_name(plik.name + ".nowy")
+        deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(deskryptor, "w", encoding="utf-8") as cel:
+            json.dump(wpisy, cel)
+        os.replace(tymczasowy, plik)
+        return len(wpisy)
+
+    def wczytaj_sesje(self, plik: Path) -> int:
+        """Sesje zapisane przy poprzednim zatrzymaniu; plik jest usuwany od razu po odczycie."""
+        try:
+            dane = json.loads(plik.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return 0
+        except (OSError, ValueError) as blad:
+            dziennik.blad_zrodla("sesje-po-restarcie", blad)
+            dane = []
+        finally:
+            plik.unlink(missing_ok=True)
+        wczytane = 0
+        with self._blokada:
+            teraz = self._zegar()
+            for wpis in dane if isinstance(dane, list) else []:
+                try:
+                    klucz, zrodlo, wygasa = wpis["klucz"], wpis["zrodlo"], float(wpis["wygasa"])
+                    sesja = Sesja(zrodlo, wygasa, utworzono=float(wpis["utworzono"]), ostatnio=float(wpis["ostatnio"]), opis=str(wpis["opis"])[:120])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if not (isinstance(klucz, str) and isinstance(zrodlo, str) and teraz < wygasa <= teraz + BEZCZYNNOSC_SESJI_S):
+                    continue
+                if len(self._sesje) < MAKS_SESJI:
+                    self._sesje[klucz] = sesja
+                    wczytane += 1
+        return wczytane
 
     def sprawdz_sesje(self, klucz: str | None, zrodlo: str, aktywnosc: bool) -> None:
         """Przechodzi, gdy sesja jest ważna i pochodzi z tego samego adresu; `aktywnosc` przedłuża ją o godzinę."""

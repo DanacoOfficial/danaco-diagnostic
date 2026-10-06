@@ -91,6 +91,36 @@ class TestSesji(PodstawaUwierzytelniania):
         self.assertEqual(self.kod(u.sprawdz_sesje, klucze[0], "10.0.0.1", False), "sesja-wygasla")
         u.sprawdz_sesje(klucze[-1], "10.0.0.1", aktywnosc=False)
 
+    def test_sesje_przechodza_przez_ponowne_uruchomienie_uslugi(self) -> None:
+        plik = self.katalog / "sesje.json"
+        u = self.uwierzytelnianie()
+        wazna = zaloguj(u)
+        wygasla = zaloguj(u, "10.0.0.2")
+        self.zegar.przesun(3000)
+        u.sprawdz_sesje(wazna, "10.0.0.1", aktywnosc=True)
+        self.zegar.przesun(700)
+        self.assertEqual(u.zapisz_sesje(plik), 1)
+        self.assertEqual(plik.stat().st_mode & 0o777, 0o600)
+        nowa = self.uwierzytelnianie()
+        self.assertEqual(nowa.wczytaj_sesje(plik), 1)
+        self.assertFalse(plik.exists())
+        nowa.sprawdz_sesje(wazna, "10.0.0.1", aktywnosc=False)
+        self.assertEqual(self.kod(nowa.sprawdz_sesje, wazna, "10.0.0.9", False), "sesja-wygasla")
+        self.assertEqual(self.kod(nowa.sprawdz_sesje, wygasla, "10.0.0.2", False), "sesja-wygasla")
+        self.zegar.przesun(2901)
+        self.assertEqual(self.kod(nowa.sprawdz_sesje, wazna, "10.0.0.1", False), "sesja-wygasla")
+
+    def test_sesje_z_poprzedniego_uruchomienia_serwera_sa_odrzucane(self) -> None:
+        plik = self.katalog / "sesje.json"
+        u = self.uwierzytelnianie()
+        zaloguj(u)
+        u.zapisz_sesje(plik)
+        self.zegar.przesun(-9000)  # zegar monotoniczny po ponownym uruchomieniu serwera liczy od zera
+        self.assertEqual(self.uwierzytelnianie().wczytaj_sesje(plik), 0)
+        plik.write_text("nie json", encoding="utf-8")
+        self.assertEqual(self.uwierzytelnianie().wczytaj_sesje(plik), 0)
+        self.assertFalse(plik.exists())
+
 
 class TestLogowaniaWstepnego(PodstawaUwierzytelniania):
     def test_samo_haslo_nie_daje_sesji(self) -> None:
