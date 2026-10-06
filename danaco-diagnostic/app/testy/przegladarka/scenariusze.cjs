@@ -551,6 +551,46 @@ async function scenariuszProfiluIResetu(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszDodawaniaSerwera(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await kontekst.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await stub("/_scenariusz", { dodawanie: "ok" });
+  await strona.goto(plik("zywa.html", "#/"));
+  await naZywo(strona);
+  await strona.locator("a", { hasText: "Dodaj serwer" }).click();
+  await strona.locator("#serwer-nowy-nazwa").waitFor({ timeout: 8000 });
+  wynik("dodawanie: formularz z kontem admin", (await strona.locator("#serwer-nowy-konto").inputValue()) === "admin");
+  await strona.locator("#serwer-nowy-nazwa").fill("Zła Nazwa");
+  await strona.locator("#serwer-nowy-adres").fill("51.68.10.20");
+  await strona.locator("#serwer-nowy-adres").press("Enter");
+  await strona.waitForFunction(() => /małe litery/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("dodawanie: błąd nazwy z usługi widoczny przy formularzu", true);
+  await strona.locator("#serwer-nowy-nazwa").fill("danaco-backup");
+  await strona.locator("button", { hasText: "Dodaj serwer" }).click();
+  await strona.waitForFunction(() => /dodany/.test(document.querySelector("#widok").textContent), null, { timeout: 15000 });
+  const zrobione = await strona.locator(".etap-dodawania.zrobione").count();
+  wynik("dodawanie: trzy etapy zakończone i komunikat sukcesu", zrobione === 3 && (await licznik()).dodanie.nazwa === "danaco-backup", "zrobione: " + zrobione);
+  await strona.locator("button", { hasText: "Dodaj kolejny serwer" }).click();
+  await stub("/_scenariusz", { dodawanie: "brak-dostepu" });
+  await strona.locator("#serwer-nowy-nazwa").fill("danaco-backup");
+  await strona.locator("#serwer-nowy-adres").fill("51.68.10.20");
+  await strona.locator("#serwer-nowy-adres").press("Enter");
+  await strona.locator(".klucz-publiczny pre").waitFor({ timeout: 10000 });
+  wynik("dodawanie: brak dostępu SSH pokazuje klucz publiczny", /ssh-ed25519 AAAA/.test(await strona.locator(".klucz-publiczny pre").innerText()));
+  await strona.locator("button", { hasText: "Kopiuj klucz" }).click();
+  await strona.waitForFunction(() => /Skopiowano|ręcznie/.test(document.querySelector(".klucz-publiczny").textContent), null, { timeout: 5000 });
+  wynik("dodawanie: przycisk kopiowania klucza reaguje", true);
+  await przejdz(strona, "#/serwer/danaco-server");
+  await strona.locator("button", { hasText: "Usuń z listy" }).click();
+  await strona.locator("button", { hasText: "Usuń danaco-server z listy" }).click();
+  await strona.waitForFunction(() => location.hash === "#/", null, { timeout: 8000 });
+  wynik("usuwanie: potwierdzenie, wywołanie usługi i powrót na pulpit", (await licznik()).usuniety === "danaco-server");
+  await przejdz(strona, "#/serwer/danaco-nexus");
+  wynik("usuwanie: serwer naprawczy nie ma przycisku usunięcia", (await strona.locator("button", { hasText: "Usuń z listy" }).count()) === 0);
+  wynik("dodawanie i usuwanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function scenariuszOkienKazdejNaprawy(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/"));
@@ -786,7 +826,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszProfiluIResetu, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 });

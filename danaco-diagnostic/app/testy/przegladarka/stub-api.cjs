@@ -9,6 +9,19 @@ let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 let scenariusz = { przygotuj: "ok", wykonaj: "ok", stan: "ok", sesja: "ok", wygasa_s: 120 };
 let licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null };
 let numerTokenu = 0;
+// Dodawanie serwera: każde odpytanie przesuwa etap; scenariusz.dodawanie "ok" kończy sukcesem, "brak-dostepu" błędem SSH.
+let dodawanie = null;
+const ETAPY_DODAWANIA = ["dostep", "instalacja", "polaczenie"];
+function postepDodawania() {
+  if (!dodawanie || dodawanie.wynik !== "trwa") return dodawanie;
+  if (scenariusz.dodawanie === "brak-dostepu") {
+    return Object.assign(dodawanie, { wynik: "blad", kod: "ssh-brak-dostepu", komunikat: "Nie można zalogować się przez SSH. Dopisz klucz poniżej na nowym serwerze i spróbuj ponownie.", klucz_publiczny: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAprobny admin@danaco-nexus" });
+  }
+  const i = ETAPY_DODAWANIA.indexOf(dodawanie.etap);
+  if (i < ETAPY_DODAWANIA.length - 1) dodawanie.etap = ETAPY_DODAWANIA[i + 1];
+  else Object.assign(dodawanie, { etap: "gotowe", wynik: "ok", komunikat: `Serwer ${dodawanie.nazwa} dodany.` });
+  return dodawanie;
+}
 
 const naglowki = (zadanie) => ({
   "Content-Type": "application/json; charset=utf-8",
@@ -84,6 +97,7 @@ http.createServer((zadanie, wynik) => {
     switch (zadanie.url) {
       case "/_scenariusz":
         scenariusz = Object.assign(scenariusz, cialo);
+        dodawanie = null;
         licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_stan":
@@ -141,6 +155,16 @@ http.createServer((zadanie, wynik) => {
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/api/sesja/wyloguj":
         licznik.wyloguj += 1;
+        return odpowiedz(zadanie, wynik, 200, { ok: true });
+      case "/api/serwery/dodawanie":
+        return odpowiedz(zadanie, wynik, 200, { ok: true, dodawanie: postepDodawania() });
+      case "/api/serwery/dodaj":
+        licznik.dodanie = cialo;
+        if (!cialo || !/^[a-z][a-z0-9-]{1,40}$/.test(cialo.nazwa || "")) return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "nazwa-niepoprawna", komunikat: "Nazwa może zawierać tylko małe litery, cyfry i myślniki (np. danaco-backup)." });
+        dodawanie = { nazwa: cialo.nazwa, adres: cialo.adres, konto: cialo.konto, etap: "dostep", wynik: "trwa", kod: null, komunikat: null, klucz_publiczny: null };
+        return odpowiedz(zadanie, wynik, 200, { ok: true, dodawanie });
+      case "/api/serwery/usun":
+        licznik.usuniety = cialo && cialo.nazwa;
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/api/sesja/aktywnosc":
         licznik.aktywnosc += 1;

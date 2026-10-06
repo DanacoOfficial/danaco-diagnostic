@@ -237,6 +237,15 @@ body.niezalogowany .gora-prawa, body.niezalogowany #menu { display: none !import
 .naglowek-strony h1, .naglowek-strony .k-lead, .alarm-tekst, .alarm-rada { overflow-wrap: anywhere; }
 .naglowek-strony .tytul-wiersz { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .akcje-pasma { display: flex; flex-wrap: wrap; gap: 12px 32px; margin-top: 4px; }
+.rzad-przyciskow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.postep-dodawania { display: grid; gap: 12px; margin: 4px 0 20px; }
+.etap-dodawania { display: flex; align-items: center; gap: 12px; color: var(--tekst-2); }
+.etap-dodawania .ikona, .etap-dodawania .kreci { width: 18px; height: 18px; flex: none; }
+.etap-dodawania.trwa, .etap-dodawania.zrobione { color: var(--tekst-silny); }
+.etap-dodawania.zrobione .ikona { color: var(--ok); }
+.etap-dodawania.blad { color: var(--krytyczne); }
+.klucz-publiczny { display: grid; gap: 8px; justify-items: start; margin-bottom: 20px; max-width: 100%; }
+.klucz-publiczny pre { max-width: 100%; overflow-x: auto; padding: 12px 14px; background: var(--powierzchnia-chlodna); border: 1px solid var(--linia); font-size: 0.8125rem; white-space: pre-wrap; word-break: break-all; }
 .naglowek-strony.ze-znakiem::before {
   content: ""; position: absolute; right: 4%; top: -20%; height: 140%; aspect-ratio: 209 / 338; pointer-events: none; z-index: 0;
   background: url("zasob:motyw-szewron.png") no-repeat center / contain;
@@ -757,6 +766,7 @@ body.nawigacja-zwinieta .gora-nazwa::after { display: none; }
     <symbol id="i-neutralna" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M5.4 8h5.2"/></symbol>
     <symbol id="i-odswiez" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.7-4M13.6 2.3v3.2h-3.2"/></symbol>
     <symbol id="i-zamknij" viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
     <symbol id="i-szewron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
     <symbol id="i-szewron-podwojny" viewBox="0 0 24 24"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></symbol>
     <symbol id="i-strzalka" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
@@ -864,6 +874,7 @@ const app = {
   logowanieTrwa: false,
   logowanie: { krok: "haslo" },
   profil: { dane: null, trwa: false, blad: null, pobrano: 0, formularz: {}, komunikaty: {}, zajete: null },
+  serwery: { formularz: { konto: "admin" }, dodawanie: null, blad: null, zajete: false, pobrano: false, czasomierz: null, usuwany: null, bladUsuwania: null },
   petla: null,
 };
 
@@ -1657,7 +1668,7 @@ const ROZDZIALY_POMOCY = [
   { id: "klawiatura", tytul: "Klawiatura" },
 ];
 const SZCZEGOLY_OBSZARU = { procesy: "proces", uslugi: "usluga", kontenery: "kontener", maszyny: "maszyna", sesje: "sesja", alarmy: "alarm" };
-const GLEBOKOSC = { pulpit: 0, serwer: 1, pomoc: 1, profil: 1, brak: 1, obszar: 2 };
+const GLEBOKOSC = { pulpit: 0, serwer: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, brak: 1, obszar: 2 };
 
 function segment(t) {
   return encodeURIComponent(String(t));
@@ -1674,6 +1685,7 @@ function adresAlarmu(n, a) { return adresObszaru(n, "alarmy") + "/" + segment(id
 function adresGrupy(n, g) { return adresObszaru(n, "pamiec", "grupy") + "/" + segment(g.rodzaj + ":" + g.nazwa); }
 function adresPomocy(r) { return "#/pomoc" + (r ? "/" + r : ""); }
 function adresProfilu() { return "#/profil"; }
+function adresDodawaniaSerwera() { return "#/dodaj-serwer"; }
 function idAlarmu(a) {
   return typeof a.id === "string" && a.id ? a.id : [a.obszar, a.cel === null || a.cel === undefined ? "" : (typeof a.cel === "object" ? JSON.stringify(a.cel) : a.cel), a.poziom].join(":");
 }
@@ -1691,6 +1703,7 @@ function rozbierzAdres(hash) {
   const brak = { widok: "brak", klucz: "brak|" + surowy };
   if (!surowy.startsWith("/")) return brak;
   if (cz[0] === "profil" && cz.length === 1) return { widok: "profil", klucz: "profil" };
+  if (cz[0] === "dodaj-serwer" && cz.length === 1) return { widok: "dodaj-serwer", klucz: "dodaj-serwer" };
   if (cz[0] === "pomoc" && cz.length <= 2) {
     const rozdzial = cz[1] && ROZDZIALY_POMOCY.some((r) => r.id === cz[1]) ? cz[1] : null;
     if (cz[1] && !rozdzial) return brak;
@@ -3521,6 +3534,7 @@ function trescAlarmy(ctx) {
 const NAZWY_AKCJI = {
   "zakoncz-proces": "Zakończenie procesu", "restart-uslugi": "Ponowne uruchomienie usługi", "zwolnij-pamiec-podreczna": "Zwolnienie pamięci podręcznej",
   "zatrzymaj-maszyne": "Zatrzymanie maszyny", "restart-serwera": "Ponowne uruchomienie serwera",
+  "dodanie-serwera": "Dodanie serwera", "usuniecie-serwera": "Usunięcie serwera z listy",
 };
 const NAPRAWY_SERWERA = [
   { akcja: "zwolnij-pamiec-podreczna", tytul: "Zwolnij pamięć podręczną", ryzyko: "niskie", opis: "Opróżnia pamięć podręczną plików. Programy nie są przerywane i nic nie ginie. Zwykle nie jest to potrzebne, bo system oddaje tę pamięć sam.", cofniecie: "Nie ma czego cofać: pamięć podręczna sama odbuduje się podczas pracy." },
@@ -3777,6 +3791,7 @@ function widokPulpit() {
   const linkiAlarmow = problemy.length > 5 ? serweryProblemow.map((n) => ({ tekst: "Wszystkie alarmy " + n, adres: adresObszaru(n, "alarmy") })) : [];
   return {
     tytul: null, kicker: "Danaco Group · Infrastruktura", h1: "Stan serwerów", lead, znakWodny: true,
+    akcjePasma: moznaZmieniacSerwery() ? [h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresDodawaniaSerwera(), klucz: "dodaj-serwer" }, ikona("plus"), "Dodaj serwer")] : null,
     skrot: kartaSkrotu([
       ["Stan z", godzina(app.stan.wygenerowano, true)],
       ["Źródło", app.tryb === "na-zywo" ? "na żywo z usługi" : "plik zapisany przez usługę"],
@@ -3810,6 +3825,7 @@ function widokSerwer(t) {
   const okr = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: t.serwer }];
   const baza = {
     tytul: t.serwer, okruszki: okr, kicker: "Serwer", h1: t.serwer, plakietka: plakietka(w.poziom, w.tekst), lead: zdanieWerdyktu(w, ctx),
+    akcjePasma: akcjeSerwera(t.serwer),
     skrot: kartaSkrotu([
       ["System", st && typeof st.system === "string" ? st.system : null],
       ["Jądro", st && typeof st.jadro === "string" ? st.jadro : null],
@@ -4392,6 +4408,144 @@ async function dodajUrzadzenieProfil() {
   await pobierzProfil(true);
   odswiezWidok();
 }
+/* ---------- Dodawanie i usuwanie serwerów ---------- */
+
+const ETAPY_DODAWANIA = [
+  { id: "dostep", tekst: "Sprawdzenie dostępu" },
+  { id: "instalacja", tekst: "Instalacja programu diagnostyki" },
+  { id: "polaczenie", tekst: "Pierwszy odczyt stanu" },
+];
+function moznaZmieniacSerwery() {
+  return app.tryb === "na-zywo" && !!app.stan && app.stan.zrodlo === app.stan.serwer_akcji;
+}
+async function pobierzDodawanie() {
+  const sw = app.serwery;
+  clearTimeout(sw.czasomierz);
+  if (!app.sesja || !app.adres) return;
+  const r = await zadanieJson(app.adres, "/api/serwery/dodawanie", { limit: CZAS.limitStan });
+  sw.pobrano = true;
+  if (r.siec && r.dane && r.dane.ok === true) {
+    const poprzedni = sw.dodawanie;
+    sw.dodawanie = r.dane.dodawanie;
+    if (sw.dodawanie && sw.dodawanie.wynik === "ok" && (!poprzedni || poprzedni.wynik !== "ok")) cyklTeraz();
+  }
+  if (sw.dodawanie && sw.dodawanie.wynik === "trwa") sw.czasomierz = setTimeout(pobierzDodawanie, 2000);
+  if (app.trasa && app.trasa.widok === "dodaj-serwer") odswiezWidok();
+}
+async function dodajSerwer() {
+  const sw = app.serwery;
+  const f = sw.formularz;
+  if (sw.zajete) return;
+  if (!(f.nazwa || "").trim() || !(f.adres || "").trim()) { sw.blad = "Wpisz nazwę i adres serwera."; odswiezWidok(); return; }
+  sw.zajete = true;
+  sw.blad = null;
+  odswiezWidok();
+  const r = await zadanieJson(app.adres, "/api/serwery/dodaj", { metoda: "POST", cialo: { nazwa: f.nazwa.trim(), adres: f.adres.trim(), konto: (f.konto || "admin").trim() }, limit: CZAS.limitAkcja });
+  sw.zajete = false;
+  if (r.siec && r.dane && r.dane.ok === true) {
+    sw.dodawanie = r.dane.dodawanie;
+    pobierzDodawanie();
+    return;
+  }
+  if (r.siec && r.dane && r.dane.kod === "sesja-wygasla") { wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
+  sw.blad = bladZOdpowiedzi(r).komunikat;
+  odswiezWidok();
+}
+function nowyFormularzSerwera() {
+  const sw = app.serwery;
+  sw.dodawanie = null;
+  sw.blad = null;
+  sw.formularz = { konto: "admin" };
+  odswiezWidok();
+}
+function poleSerwera(etykieta, pole, autouzupelnianie) {
+  const f = app.serwery.formularz;
+  return h("div", { klasa: "pole", klucz: "serwer-nowy|pole|" + pole },
+    h("label", { for: "serwer-nowy-" + pole }, etykieta),
+    h("input", { id: "serwer-nowy-" + pole, type: "text", klucz: "serwer-nowy|wejscie|" + pole, autocomplete: autouzupelnianie, spellcheck: "false",
+      autocapitalize: "off", wartosc: f[pole] || "", oninput: (e) => { f[pole] = e.target.value; } }));
+}
+function postepDodawania(d) {
+  const biezacy = ETAPY_DODAWANIA.findIndex((e) => e.id === d.etap);
+  return h("ol", { klasa: "postep-dodawania", klucz: "serwer-nowy|postep" }, ETAPY_DODAWANIA.map((e, i) => {
+    let stan = "czeka";
+    if (d.wynik === "ok" || i < biezacy) stan = "zrobione";
+    else if (i === biezacy) stan = d.wynik === "blad" ? "blad" : "trwa";
+    return h("li", { klasa: ["etap-dodawania", stan], klucz: "serwer-nowy|etap|" + e.id, "aria-current": stan === "trwa" ? "step" : null },
+      stan === "trwa" ? h("span", { klasa: "kreci" }) : ikona(stan === "zrobione" ? "ok" : stan === "blad" ? "krytyczne" : "neutralna"),
+      h("span", null, e.tekst));
+  }));
+}
+function widokDodajSerwer() {
+  const sw = app.serwery;
+  if (!sw.pobrano) pobierzDodawanie();
+  const naglowek = { tytul: "Dodaj serwer", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Dodaj serwer" }], kicker: "Serwery", h1: "Dodaj serwer", lead: null };
+  if (!moznaZmieniacSerwery()) {
+    return Object.assign(naglowek, { tresc: [komunikat("info", "Serwery można dodawać, gdy strona ma połączenie z usługą diagnostyki.")] });
+  }
+  const d = sw.dodawanie;
+  if (d) {
+    const sukces = d.wynik === "ok";
+    const blad = d.wynik === "blad";
+    const wDanych = sukces && kolejnoscSerwerow().includes(d.nazwa);
+    return Object.assign(naglowek, {
+      tresc: [blok({ klucz: "dodawanie", tytul: d.nazwa + " · " + d.konto + "@" + d.adres, klasaTytulu: "k-tytul-karty" },
+        postepDodawania(d),
+        sukces ? h("p", { klasa: "sukces-okna", rola: "status", klucz: "serwer-nowy|ok" }, ikona("ok"), h("span", null, "Serwer " + d.nazwa + " dodany.")) : null,
+        blad ? h("p", { klasa: "blad-pola", rola: "alert", klucz: "serwer-nowy|blad" }, ikona("krytyczne"), h("span", null, tekstLub(d.komunikat, "Nie udało się dodać serwera."))) : null,
+        blad && d.klucz_publiczny ? h("div", { klasa: "klucz-publiczny", klucz: "serwer-nowy|klucz" },
+          h("p", { klasa: "przyciszone" }, "Plik ~/.ssh/authorized_keys konta " + d.konto + " na serwerze " + d.adres + ":"),
+          h("pre", { klucz: "serwer-nowy|klucz-tresc" }, d.klucz_publiczny),
+          h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "serwer-nowy|kopiuj",
+            onclick: (e) => { const przycisk = e.currentTarget; navigator.clipboard.writeText(d.klucz_publiczny).then(() => { przycisk.textContent = "Skopiowano"; }, () => { przycisk.textContent = "Zaznacz i skopiuj ręcznie"; }); } }, "Kopiuj klucz")) : null,
+        h("p", { klasa: "rzad-przyciskow", klucz: "serwer-nowy|przyciski" },
+          wDanych ? h("a", { klasa: "przycisk", href: adresSerwera(d.nazwa), klucz: "serwer-nowy|otworz" }, "Otwórz serwer") : null,
+          blad ? h("button", { type: "button", klasa: "przycisk", klucz: "serwer-nowy|ponow", disabled: sw.zajete ? true : null,
+            onclick: () => { sw.formularz = { nazwa: d.nazwa, adres: d.adres, konto: d.konto }; dodajSerwer(); } }, "Spróbuj ponownie") : null,
+          d.wynik !== "trwa" ? h("button", { type: "button", klasa: "przycisk przycisk-obrys", klucz: "serwer-nowy|nowy", onclick: () => nowyFormularzSerwera() }, blad ? "Zmień dane" : "Dodaj kolejny serwer") : null))],
+    });
+  }
+  const formularz = h("form", { klasa: "formularz-profilu", klucz: "serwer-nowy|form", novalidate: true, onsubmit: (e) => { e.preventDefault(); dodajSerwer(); } },
+    poleSerwera("Nazwa", "nazwa", "off"),
+    poleSerwera("Adres IP", "adres", "off"),
+    poleSerwera("Konto SSH", "konto", "username"),
+    sw.blad ? h("p", { klasa: "blad-pola", rola: "alert", klucz: "serwer-nowy|blad-formularza" }, ikona("krytyczne"), h("span", null, sw.blad)) : null,
+    h("p", null, h("button", { type: "submit", klasa: "przycisk", klucz: "serwer-nowy|dodaj", disabled: sw.zajete ? true : null }, sw.zajete ? "Chwileczkę…" : "Dodaj serwer")));
+  return Object.assign(naglowek, { tresc: [blok({ klucz: "dodawanie-formularz" }, formularz)] });
+}
+async function usunSerwerZListy(nazwa) {
+  const sw = app.serwery;
+  if (sw.zajete) return;
+  sw.zajete = true;
+  sw.bladUsuwania = null;
+  odswiezWidok();
+  const r = await zadanieJson(app.adres, "/api/serwery/usun", { metoda: "POST", cialo: { nazwa }, limit: CZAS.limitAkcja });
+  sw.zajete = false;
+  sw.usuwany = null;
+  if (r.siec && r.dane && r.dane.ok === true) {
+    if (app.stan && app.stan.serwery) delete app.stan.serwery[nazwa];
+    if (app.stan && Array.isArray(app.stan.kolejnosc)) app.stan.kolejnosc = app.stan.kolejnosc.filter((n) => n !== nazwa);
+    location.hash = adresPulpitu();
+    cyklTeraz();
+    return;
+  }
+  if (r.siec && r.dane && r.dane.kod === "sesja-wygasla") { wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
+  sw.bladUsuwania = bladZOdpowiedzi(r).komunikat;
+  odswiezWidok();
+}
+function akcjeSerwera(nazwa) {
+  const sw = app.serwery;
+  if (!moznaZmieniacSerwery() || nazwa === app.stan.zrodlo || nazwa === app.stan.serwer_akcji) return null;
+  if (sw.usuwany !== nazwa) {
+    return [h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "usun-serwer|" + nazwa,
+      onclick: () => { sw.usuwany = nazwa; sw.bladUsuwania = null; odswiezWidok(); } }, "Usuń z listy")];
+  }
+  return [h("span", { klasa: "rzad-przyciskow", klucz: "usun-serwer-potwierdz|" + nazwa },
+    h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: sw.zajete ? true : null, onclick: () => usunSerwerZListy(nazwa) },
+      sw.zajete ? "Chwileczkę…" : "Usuń " + nazwa + " z listy"),
+    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { sw.usuwany = null; odswiezWidok(); } }, "Anuluj")),
+    sw.bladUsuwania ? h("p", { klasa: "blad-pola", rola: "alert", klucz: "usun-serwer-blad" }, ikona("krytyczne"), h("span", null, sw.bladUsuwania)) : null];
+}
 function widokBrak(t, zdanie) {
   return {
     tytul: "Nie ma takiej strony", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Nie ma takiej strony" }], kicker: "Błąd adresu", h1: "Nie ma takiej strony",
@@ -4429,6 +4583,7 @@ function zbudujWidok(t) {
     case "grupa": return widokGrupa(t);
     case "pomoc": return widokPomoc(t);
     case "profil": return widokProfil();
+    case "dodaj-serwer": return widokDodajSerwer();
     default: return widokBrak(t, t.serwer && !kolejnoscSerwerow().includes(t.serwer) ? "Serwera " + t.serwer + " nie ma w danych." : null);
   }
 }
