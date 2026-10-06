@@ -77,13 +77,13 @@ Gotowe (w `app/danaco_diagnostic/`):
 Testy: `test_uwierzytelnianie.py` i `test_akcje.py` przechodzą (nowe: `TestLogowaniaWstepnego`).
 
 Do zrobienia w etapie 1, po kolei:
-1. `testy/test_serwer.py`: `FalszywaUsluga` potrzebuje `logowanie` (Profil w katalogu testu, Poczta z
+1. [gotowe `1fb8caa`] `testy/test_serwer.py`: `FalszywaUsluga` potrzebuje `logowanie` (Profil w katalogu testu, Poczta z
    `wyslij_smtp` zapisującym wiadomości) i `uwierzytelnianie`; pomocnik `zaloguj()` = `POST /api/sesja/zaloguj`
    → `POST /api/sesja/kod/wyslij` → kod z przechwyconej wiadomości → `POST /api/sesja/kod`. Dopisać testy bramy
    (źródło z `X-Forwarded-For`, brak `Origin` → 403, `/api/stan` bez sesji → 401 nawet z 127.0.0.1,
    `/api/stan/lokalny` → 403). Obecnie padają: `test_zrodlo_zadania`, `test_logowanie_otwiera_podglad…`,
    `test_odswiezanie_stanu…`, `test_stan_lokalny…`.
-2. Nowy `testy/test_logowanie.py`: symulowany uwierzytelniacz (klucz EC z `cryptography`, mały koder CBOR w teście)
+2. [gotowe] Nowy `testy/test_logowanie.py`: symulowany uwierzytelniacz (klucz EC z `cryptography`, mały koder CBOR w teście)
    — rejestracja, logowanie kluczem, zły podpis, inne pochodzenie, cofnięty licznik; logowanie kodem z
    powiadomieniem; brak poczty.
 3. Strona (`app/szablon/index.html`, sekcja „Logowanie”): po haśle ekran drugiego kroku — przycisk „Użyj Windows
@@ -120,4 +120,4 @@ Do zrobienia w etapie 1, po kolei:
 5. Push na GitHub: `GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c credential.helper='!gh auth git-credential' push`.
 
 ## Następny krok
-Punkt 1 listy „Do zrobienia w etapie 1” (testy serwera) na gałęzi `rozbudowa-etap-1`.
+Punkt 3 listy „Do zrobienia w etapie 1” (strona: drugi krok logowania) na gałęzi `rozbudowa-etap-1`.
