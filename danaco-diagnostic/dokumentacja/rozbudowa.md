@@ -25,9 +25,9 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
 | Nr | Etap | Stan |
 |---|---|---|
 | 0 | Logowanie hasłem przed wejściem, sesja 1 h bez aktywności (`2fdf79f`) | gotowe |
-| 1 | Adres `diagnostyka.danaco-group.pl` (HTTPS), logowanie hasło + Windows Hello, e-mail o nowym urządzeniu | wdrożone (`b164ce3`, `5ded293`); czeka na pierwsze logowanie właściciela i dodanie urządzeń |
-| 2 | Profil właściciela: hasło, e-mail, reset przez e-mail, urządzenia | gotowe w kodzie (`855ea08`), wdrażane |
-| 3 | Serwery danaco-system, danaco-web, danaco-data i „Dodaj serwer” | do zrobienia |
+| 1 | Adres `diagnostyka.danaco-group.pl` (HTTPS), logowanie hasło + Windows Hello, e-mail o nowym urządzeniu | gotowe, sprawdzone przez właściciela |
+| 2 | Profil właściciela: hasło, e-mail, reset przez e-mail, urządzenia | gotowe, wdrożone (`f691d00`) |
+| 3 | Serwery danaco-system, danaco-web, danaco-data i „Dodaj serwer” | w toku (gałąź `rozbudowa-etap-3`) |
 | 4 | Eksplorator plików | do zrobienia |
 | 5 | Kopie zapasowe i przywracanie (zależy od działającego agenta Veeam na serwerach) | do zrobienia |
 
@@ -128,7 +128,23 @@ Do zrobienia w etapie 1, po kolei:
 - 06.10.2026 19:50 UTC: właściciel zalogował się na żywo kodem z e-maila i dodał urządzenie „Komputer z Windows”
   (etap 1 sprawdzony przez właściciela).
 
+- 06.10.2026 ok. 20:06 UTC (czas serwera): etap 3, część 1 (`51df51a`): usługa zainstalowana na danaco-system,
+  danaco-web i danaco-data (ustawienia `diagnostic-config/ustawienia-<serwer>.json`, bez sieci prywatnej, stan i
+  naprawy przez SSH z danaco-nexus); sąsiedzi dopisani w ustawieniach danaco-nexus (repozytorium i żywy plik);
+  instalator przyjmuje `--zdalnie` wielokrotnie. Wdrożenie:
+  `sudo app/danaco-diagnostic-zainstaluj --zdalnie danaco-server --zdalnie danaco-system --zdalnie danaco-web --zdalnie danaco-data`.
+- `c517306`: strona dla pięciu serwerów (nawigacja przechodzi do menu, gdy nazwy się nie mieszczą; linki
+  „Wszystkie alarmy <serwer>” dla każdego serwera z problemami). Testy 331 OK z przeglądarkowym. Jeszcze niewdrożone.
+- Obserwacja: na danaco-data 9 usług `danaco-lex-*`, `danaco-mcp`, `danaco-instytucje-api` jest włączonych, ale
+  zatrzymanych 02.10 06:20 UTC (SIGTERM) — do decyzji właściciela (wyłączyć albo uruchomić).
+
 ## Następny krok
-Etap 3: serwery danaco-system, danaco-web, danaco-data (instalacja usługi jak na danaco-server: ustawienia startowe
-`diagnostic-config/ustawienia-<serwer>.json`, sąsiedzi w ustawieniach danaco-nexus, klucz serwerów, tunel lub inna
-droga sieciowa — sprawdzić, czy te serwery są w danaco-vrack) i przycisk „Dodaj serwer” na stronie.
+Etap 3, część 2 (w toku):
+1. Sesje logowania przetrwają ponowne uruchomienie usługi (zapis przy zatrzymaniu do `/run/danaco-diagnostic`,
+   0600, odczyt i usunięcie przy starcie) — wdrożenie przestaje wylogowywać.
+2. „Dodaj serwer” na pulpicie: nazwa, adres, konto SSH → sprawdzenie dostępu SSH i sudo, instalacja zdalna
+   (instalator: `--zdalnie nazwa=konto@adres`, `--tylko-zdalnie`, ustawienia startowe `ustawienia-nowy-serwer.json`
+   z wykrytym interfejsem publicznym), dopisanie sąsiada do żywych ustawień i do działającej usługi bez restartu.
+   Przy braku dostępu SSH strona pokazuje klucz publiczny konta admin do dopisania na nowym serwerze.
+3. „Usuń z listy” dla serwera dodanego (bez odinstalowania).
+4. Testy, wdrożenie na 5 serwerów (uprzedzić właściciela), scalenie do `main`.
