@@ -86,13 +86,13 @@ Do zrobienia w etapie 1, po kolei:
 2. [gotowe] Nowy `testy/test_logowanie.py`: symulowany uwierzytelniacz (klucz EC z `cryptography`, mały koder CBOR w teście)
    — rejestracja, logowanie kluczem, zły podpis, inne pochodzenie, cofnięty licznik; logowanie kodem z
    powiadomieniem; brak poczty.
-3. Strona (`app/szablon/index.html`, sekcja „Logowanie”): po haśle ekran drugiego kroku — przycisk „Użyj Windows
+3. [gotowe `d5b89b5`, scenariusz kodu `0b…`] Strona (`app/szablon/index.html`, sekcja „Logowanie”): po haśle ekran drugiego kroku — przycisk „Użyj Windows
    Hello / odcisku palca” (`navigator.credentials.get` z opcjami `klucz_dostepu`, pola base64url ↔ ArrayBuffer)
    albo „Wyślij kod na e-mail” i pole kodu; po logowaniu kodem pod adresem publicznym propozycja „Dodaj to
    urządzenie” (`navigator.credentials.create`). Ekran bez akapitów objaśnień (pamięć: interfejs-bez-objasnien).
    Scenariusze Playwright i atrapa `stub-api.cjs`: nowe trasy; Windows Hello przez wirtualny uwierzytelniacz CDP
    (`WebAuthn.enable`, `WebAuthn.addVirtualAuthenticator`) albo test samego przepływu kodu.
-4. README programu (logowanie dwuetapowe, brama, poczta, profil) i `diagnostic-config/ustawienia-danaco-nexus.json`:
+4. [gotowe `7a30a2b`; jednostka: `ReadWritePaths=-/etc/danaco/danaco-diagnostic`, bo `ProtectSystem=full` blokuje zapis profilu] README programu (logowanie dwuetapowe, brama, poczta, profil) i `diagnostic-config/ustawienia-danaco-nexus.json`:
    `"port_bramy": 9182`, `"adres_publiczny": "https://diagnostyka.danaco-group.pl"`,
    `"email_wlasciciela": "dnaharnowicz@danaco-group.pl"`, `"poczta": {"serwer": "mail.danaco-group.pl", "port": 587,
    "nadawca": "noreply@danaco-group.pl", "plik_hasla": "/etc/danaco/danaco-diagnostic/poczta.haslo"}`. Uwaga: żywe
@@ -120,4 +120,4 @@ Do zrobienia w etapie 1, po kolei:
 5. Push na GitHub: `GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c credential.helper='!gh auth git-credential' push`.
 
 ## Następny krok
-Punkt 3 listy „Do zrobienia w etapie 1” (strona: drugi krok logowania) na gałęzi `rozbudowa-etap-1`.
+Punkt 5 listy „Do zrobienia w etapie 1”: pełne testy, scalenie, wdrożenie. Żywe `ustawienia.json` na danaco-nexus (`/danaco-diagnostic/diagnostic-config/ustawienia.json`) instalator NIE nadpisuje — dopisać nowe pola ręcznie (sudo), tak jak w pliku startowym.
