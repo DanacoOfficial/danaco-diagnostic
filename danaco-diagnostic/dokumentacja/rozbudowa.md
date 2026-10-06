@@ -27,7 +27,7 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
 | 0 | Logowanie hasłem przed wejściem, sesja 1 h bez aktywności (`2fdf79f`) | gotowe |
 | 1 | Adres `diagnostyka.danaco-group.pl` (HTTPS), logowanie hasło + Windows Hello, e-mail o nowym urządzeniu | gotowe, sprawdzone przez właściciela |
 | 2 | Profil właściciela: hasło, e-mail, reset przez e-mail, urządzenia | gotowe, wdrożone (`f691d00`) |
-| 3 | Serwery danaco-system, danaco-web, danaco-data i „Dodaj serwer” | w toku (gałąź `rozbudowa-etap-3`) |
+| 3 | Serwery danaco-system, danaco-web, danaco-data i „Dodaj serwer” | gotowe, wdrożone na 5 serwerów |
 | 4 | Eksplorator plików | do zrobienia |
 | 5 | Kopie zapasowe i przywracanie (zależy od działającego agenta Veeam na serwerach) | do zrobienia |
 
@@ -138,13 +138,15 @@ Do zrobienia w etapie 1, po kolei:
 - Obserwacja: na danaco-data 9 usług `danaco-lex-*`, `danaco-mcp`, `danaco-instytucje-api` jest włączonych, ale
   zatrzymanych 02.10 06:20 UTC (SIGTERM) — do decyzji właściciela (wyłączyć albo uruchomić).
 
+- Etap 3, część 2 (`6c3a022` … `5192528`, wdrożone na 5 serwerów, testy 342 OK z przeglądarkowym):
+  sesje logowania przechodzą przez restart usługi (wdrożenie już nie wylogowuje); „Dodaj serwer” (`#/dodaj-serwer`,
+  API `/api/serwery/dodaj|dodawanie|usun`, instalator `--tylko-zdalnie --zdalnie nazwa=konto@adres`, ustawienia
+  `ustawienia-nowy-serwer.json`), „Usuń z listy” na stronie serwera. Sprawdzone na żywo: droga instalacji z kopii
+  zainstalowanej (`--tylko-zdalnie --zdalnie danaco-web=admin@137.74.41.149`), sprawdzenie SSH/sudo/Pythona, trasa
+  bez sesji → 401. Pełnego dodania przez stronę nie sprawdzono (wymaga zalogowania właściciela).
+- Uwaga: nowy serwer musi mieć w `authorized_keys` klucz `~/.ssh/id_ed25519` konta admin z danaco-nexus (strona go
+  pokazuje); aliasy w `~/.ssh/config` nie są potrzebne (sąsiad ma `ssh: konto@adres`).
+
 ## Następny krok
-Etap 3, część 2 (w toku):
-1. Sesje logowania przetrwają ponowne uruchomienie usługi (zapis przy zatrzymaniu do `/run/danaco-diagnostic`,
-   0600, odczyt i usunięcie przy starcie) — wdrożenie przestaje wylogowywać.
-2. „Dodaj serwer” na pulpicie: nazwa, adres, konto SSH → sprawdzenie dostępu SSH i sudo, instalacja zdalna
-   (instalator: `--zdalnie nazwa=konto@adres`, `--tylko-zdalnie`, ustawienia startowe `ustawienia-nowy-serwer.json`
-   z wykrytym interfejsem publicznym), dopisanie sąsiada do żywych ustawień i do działającej usługi bez restartu.
-   Przy braku dostępu SSH strona pokazuje klucz publiczny konta admin do dopisania na nowym serwerze.
-3. „Usuń z listy” dla serwera dodanego (bez odinstalowania).
-4. Testy, wdrożenie na 5 serwerów (uprzedzić właściciela), scalenie do `main`.
+Etap 4: eksplorator plików (przeglądanie, pobieranie, wysyłanie, zmiana nazw, nowe katalogi, edycja plików tekstowych,
+usuwanie do kosza) na każdym serwerze z listy. Projekt: `dokumentacja/rozbudowa.md`, sekcja „Projekt etapu 4”.
