@@ -4,7 +4,7 @@ import unittest
 from datetime import timedelta
 
 from danaco_diagnostic import alarmy
-from danaco_diagnostic.kontekst import iso
+from danaco_diagnostic.kontekst import czas_trwania, iso, zakoncz_zdanie
 
 from .podstawa import PrzypadekZKatalogiem
 
@@ -22,6 +22,20 @@ def stan_zdrowy() -> dict:
         "siec": {"interfejsy": [], "wireguard": {"jest": True, "peery": []}, "sasiedzi": [], "monitoring_sieci": None},
         "kosz": {"dostepne": True, "rozmiar_b": 0, "wpisy": 0, "nastepne_czyszczenie": None},
     }
+
+
+class TestCzasuTrwania(unittest.TestCase):
+    def test_skroty_jak_na_stronie(self):
+        self.assertEqual(czas_trwania(40), "40 s")
+        self.assertEqual(czas_trwania(5 * 60), "5 min")
+        self.assertEqual(czas_trwania(2 * 3600), "2 godz.")
+        self.assertEqual(czas_trwania(2 * 3600 + 15 * 60), "2 godz. 15 min")
+        self.assertEqual(czas_trwania(86400), "1 dzień")
+        self.assertEqual(czas_trwania(3 * 86400 + 4 * 3600), "3 dni 4 godz.")
+
+    def test_jedna_kropka_po_skrocie(self):
+        self.assertEqual(zakoncz_zdanie(f"Trwa od {czas_trwania(7200)}"), "Trwa od 2 godz.")
+        self.assertEqual(zakoncz_zdanie(f"Trwa od {czas_trwania(300)}"), "Trwa od 5 min.")
 
 
 class TestAlarmow(PrzypadekZKatalogiem):

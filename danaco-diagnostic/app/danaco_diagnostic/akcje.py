@@ -17,7 +17,7 @@ from typing import Any
 
 from . import kontenery, maszyny, procesy, sesje, system, uslugi
 from .dziennik import dziennik
-from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, polecenie_systemowe, unix_z_iso
+from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
 from .procesy import Proces
 from .sasiedzi import Sasiedzi
 from .ustawienia import Ustawienia
@@ -497,7 +497,7 @@ class Akcje:
             )
         ]
         if wpis["sesja"] is not None:
-            ostrzezenia.append(f"Sesja należy do konta {wpis['wlasciciel']} (zadanie {wpis['sesja']}) i trwa od {czas_trwania(wpis['trwa_s'] or 0)}.")
+            ostrzezenia.append(zakoncz_zdanie(f"Sesja należy do konta {wpis['wlasciciel']} (zadanie {wpis['sesja']}) i trwa od {czas_trwania(wpis['trwa_s'] or 0)}"))
         szczegoly = [("Strefa", cel["strefa"]), ("Gniazdo", str(cel["gniazdo"])), ("Stan", ETYKIETY_STANU.get(wpis["stan"], wpis["stan"]))]
         if wpis["powod_podejrzenia"]:
             szczegoly.append(("Dlaczego na liście", wpis["powod_podejrzenia"]))

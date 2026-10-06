@@ -6,7 +6,7 @@ import time
 from typing import Any
 
 from .dziennik import dziennik
-from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, unix_z_iso
+from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, unix_z_iso, zakoncz_zdanie
 from .uslugi import OPIS_WYNIKU_NIEZNANEGO, OPISY_WYNIKU
 
 KOLEJNOSC_POZIOMOW = {"krytyczny": 0, "ostrzezenie": 1, "informacja": 2}
@@ -363,7 +363,7 @@ class Zbieracz:
         poczatek = f"Brak połączenia z serwerem {serwer}"
         powod = sasiad.get("powod") or ""
         szczegol = powod[len(poczatek):].strip(" .") if powod.startswith(poczatek) else ""
-        tekst = f"{poczatek} od {czas_trwania(brak_s)}" + (f" {szczegol}." if szczegol else ".")
+        tekst = zakoncz_zdanie(f"{poczatek} od {czas_trwania(brak_s)}" + (f" {szczegol}" if szczegol else ""))
         if powod and not powod.startswith(poczatek):
             tekst += f" {powod}"
         self.dodaj(

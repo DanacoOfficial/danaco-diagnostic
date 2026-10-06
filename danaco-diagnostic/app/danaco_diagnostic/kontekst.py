@@ -116,18 +116,23 @@ def liczba_z_nazwa(liczba: int, jeden: str, kilka: str, wiele: str) -> str:
 
 
 def czas_trwania(sekundy: float) -> str:
-    """Czas po polsku w skrócie: „3 dni 4 h”, „2 h 15 min”, „5 min”, „40 s”."""
+    """Czas po polsku w skrócie, zgodnie ze stroną: „3 dni 4 godz.”, „2 godz. 15 min”, „5 min”, „40 s”."""
     sekundy = int(max(sekundy, 0))
     dni, reszta = divmod(sekundy, 86400)
     godziny, reszta = divmod(reszta, 3600)
     minuty, sekundy = divmod(reszta, 60)
     if dni:
-        return f"{dni} {'dzień' if dni == 1 else 'dni'} {godziny} h"
+        return f"{dni} {'dzień' if dni == 1 else 'dni'}" + (f" {godziny} godz." if godziny else "")
     if godziny:
-        return f"{godziny} h {minuty} min"
+        return f"{godziny} godz." + (f" {minuty} min" if minuty else "")
     if minuty:
         return f"{minuty} min"
     return f"{sekundy} s"
+
+
+def zakoncz_zdanie(tekst: str) -> str:
+    """Kropka na końcu zdania; po skrócie „godz.” druga kropka nie jest potrzebna."""
+    return tekst if tekst.endswith(".") else tekst + "."
 
 
 def bajty_tekst(bajty: float) -> str:

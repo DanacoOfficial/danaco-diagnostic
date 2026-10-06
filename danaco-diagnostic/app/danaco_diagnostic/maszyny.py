@@ -7,7 +7,7 @@ usługi (administrator) ustala pośrednik z konta procesu, więc nie przekazujem
 import sys
 from typing import Any
 
-from .kontekst import BladZrodla, Kontekst, bezpiecznie, czas_trwania, iso
+from .kontekst import BladZrodla, Kontekst, bezpiecznie, czas_trwania, iso, zakoncz_zdanie
 from .ustawienia import Ustawienia
 
 BRAK_STREF = "Na tym serwerze nie ma maszyn wirtualnych (brak stref środowisk)."
@@ -99,8 +99,8 @@ def _ocen_maszyne(ustawienia: Ustawienia, dziala: bool, sesja: dict[str, Any] | 
         )
     if trwa > limit_sesji + ZAPAS_STRAZNIKA_S:
         return "dziala", (
-            f"Sesja trwa już {czas_trwania(trwa)}, a powinna zostać zamknięta automatycznie po {czas_trwania(limit_sesji)}. "
-            "Automatyczne zamykanie mogło nie zadziałać."
+            zakoncz_zdanie(f"Sesja trwa już {czas_trwania(trwa)}, a powinna zostać zamknięta automatycznie po {czas_trwania(limit_sesji)}")
+            + " Automatyczne zamykanie mogło nie zadziałać."
         )
     return "dziala", None
 
