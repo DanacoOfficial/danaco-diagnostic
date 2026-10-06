@@ -27,7 +27,7 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
 | 0 | Logowanie hasłem przed wejściem, sesja 1 h bez aktywności (`2fdf79f`) | gotowe |
 | 1 | Adres `diagnostyka.danaco-group.pl` (HTTPS), logowanie hasło + Windows Hello, e-mail o nowym urządzeniu | gotowe, sprawdzone przez właściciela |
 | 2 | Profil właściciela: hasło, e-mail, reset przez e-mail, urządzenia | gotowe, wdrożone (`f691d00`) |
-| 3 | Serwery danaco-system, danaco-web, danaco-data i „Dodaj serwer” | gotowe, wdrożone na 5 serwerów |
+| 3 | „Dodaj serwer” (bez dołączania danaco-system, danaco-web, danaco-data) | gotowe |
 | 4 | Eksplorator plików | gotowe, wdrożone na 5 serwerów |
 | 5 | Kopie zapasowe i przywracanie (zależy od działającego agenta Veeam na serwerach) | do zrobienia |
 
@@ -157,6 +157,11 @@ Do zrobienia w etapie 1, po kolei:
   piaskownicy jak w usłudze, zapis w /etc), wysłanie, pobranie, zmiana nazwy i usunięcie do kosza na danaco-web.
 - Uwaga: nakładka rm na danaco-server kasuje od razu pliki spoza swojego zakresu (/danaco-projects,
   /danaco-config/repositories, /danaco-user, /danaco-cloud) — to zasada tamtego serwera.
+
+- 06.10 ok. 22:35 UTC, korekta właściciela: diagnostyka ma działać tylko na danaco-nexus i danaco-server; akceptacja
+  dotyczyła przycisku „Dodaj serwer”, nie dołączenia trzech VPS. Program odinstalowany z danaco-system, danaco-web
+  i danaco-data (usługa, nakładka, /etc, klucz; katalog `/danaco-diagnostic` do kosza), sąsiedzi usunięci z ustawień
+  danaco-nexus, pliki `ustawienia-danaco-{system,web,data}.json` usunięte z repozytorium.
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

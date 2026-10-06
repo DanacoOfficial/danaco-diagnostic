@@ -20,9 +20,6 @@ startowe obu serwerów, z których instalator tworzy żywy plik przy pierwszej i
 | `ustawienia.json` | żywe ustawienia tego serwera; ścieżka wyjścia programu jest tylko w polu `wyjscie` | instalator (z pliku startowego), właściciel (edycja) | tak (tylko w katalogu wyjścia, nie w repozytorium) |
 | `ustawienia-danaco-nexus.json` | wartości startowe danaco-nexus (serwer naprawczy: hasło, maszyny wirtualne) | admin | tak |
 | `ustawienia-danaco-server.json` | wartości startowe danaco-server (bez hasła; naprawy zleca danaco-nexus) | admin | tak |
-| `ustawienia-danaco-system.json` | wartości startowe danaco-system (VPS bez sieci prywatnej; stan i naprawy przez SSH z danaco-nexus) | admin | tak |
-| `ustawienia-danaco-web.json` | wartości startowe danaco-web (VPS bez sieci prywatnej; stan i naprawy przez SSH z danaco-nexus) | admin | tak |
-| `ustawienia-danaco-data.json` | wartości startowe danaco-data (VPS bez sieci prywatnej; stan i naprawy przez SSH z danaco-nexus) | admin | tak |
 | `ustawienia-nowy-serwer.json` | wartości startowe serwera dodanego ze strony (przycisk „Dodaj serwer”); interfejs publiczny wykrywa instalator | admin | tak |
 
 ## Sprzątanie
