@@ -91,6 +91,23 @@ class TestDodawaniaSerwerow(PrzypadekZKatalogiem):
         self.assertFalse(any(p[0] == "/instalator" for p in polecenia.wywolania))
         self.assertEqual(self.zmiany, [])
 
+    def test_klucz_bez_pliku_pub_wyliczony_z_prywatnego(self) -> None:
+        dom = self.katalog / "dom"
+        (dom / ".ssh").mkdir(parents=True)
+        (dom / ".ssh" / "id_ed25519").write_text("prywatny", encoding="ascii")
+        polecenia = FalszywePolecenia({
+            " -G ": (0, "identityfile ~/.ssh/id_rsa\nidentityfile ~/.ssh/id_ed25519\n"),
+            "ssh-keygen -y": (0, "ssh-ed25519 AAAAwyliczony\n"),
+            "sudo -n true": (255, ""),
+        })
+        d = self.dodawanie(polecenia)
+        with mock.patch.object(modul.pwd, "getpwnam", return_value=mock.Mock(pw_dir=str(dom))):
+            d.rozpocznij({"nazwa": "danaco-backup", "adres": "51.68.10.20"}, "10.77.0.10")
+            stan = self.czekaj_na_koniec(d)
+        self.assertEqual(stan["klucz_publiczny"], "ssh-ed25519 AAAAwyliczony")
+        keygen = next(p for p in polecenia.wywolania if p[0] == "ssh-keygen")
+        self.assertEqual(keygen[-1], str(dom / ".ssh" / "id_ed25519"))
+
     def test_bledy_sprawdzenia_i_instalacji(self) -> None:
         for odpowiedzi, kod in (
             ({"sudo -n true": (3, "")}, "brak-sudo"),

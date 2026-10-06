@@ -199,11 +199,16 @@ class DodawanieSerwerow:
             klucz, _, wartosc = linia.partition(" ")
             if klucz != "identityfile":
                 continue
-            plik = Path(wartosc.strip().replace("~", str(dom), 1) + ".pub")
+            prywatny = Path(wartosc.strip().replace("~", str(dom), 1))
             try:
-                return plik.read_text(encoding="ascii").strip()
+                return prywatny.with_name(prywatny.name + ".pub").read_text(encoding="ascii").strip()
             except (OSError, UnicodeDecodeError):
-                continue
+                pass
+            if prywatny.is_file():
+                # Klucz bez pliku .pub: część publiczną wylicza ssh-keygen (klucz z hasłem zostaje pominięty).
+                kod, publiczny = self._wykonaj(["ssh-keygen", "-y", "-P", "", "-f", str(prywatny)], LIMIT_SPRAWDZENIA_S)
+                if kod == 0 and publiczny.startswith(("ssh-", "ecdsa-")):
+                    return publiczny.strip()
         return None
 
     def _zmien_liste(self, zmiana: Callable[[list[dict[str, Any]]], list[dict[str, Any]]]) -> None:
