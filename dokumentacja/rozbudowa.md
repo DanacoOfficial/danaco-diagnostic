@@ -169,6 +169,12 @@ Do zrobienia w etapie 1, po kolei:
   `danaco-diagnostic/`). Działający program bez zmian w `/danaco-diagnostic`; wdrożenie z nowego miejsca sprawdzone
   (5 serwerów, wersja `334eb16`).
 
+- 06.10 ok. 23:50 UTC: sesja „Przeprowadzka” wyłącza tej nocy danaco-system, danaco-web i danaco-data (polecenie
+  właściciela, usługi przeniesione na danaco-server). Nowy stan sąsiada `wylaczony` (ustawienie `"wylaczony": true`,
+  API `POST /api/serwery/wylacz`, przyciski „Oznacz jako wyłączony” / „Włącz kontrolę”): bez odpytywania, bez alarmów,
+  kafelek „Wyłączony”. Trzy VPS oznaczone jako wyłączone w żywych ustawieniach danaco-nexus (`761a201`); usunąć je
+  może właściciel przyciskiem „Usuń … z listy”.
+
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
   `vspc-tenant-cc1-878952-danaco-nexus-14d_retention` i `…-danaco-server-30d_retention`, codziennie o 22:00,
