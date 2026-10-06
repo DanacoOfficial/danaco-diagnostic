@@ -172,4 +172,4 @@ Do zrobienia w etapie 1, po kolei:
 - Formaty wyjścia `veeamconfig session list` i `point list` sprawdzić po pierwszej kopii (po 22:00 UTC).
 
 ## Następny krok
-Etap 5, punkt (1) z projektu wyżej, po pierwszej kopii Veeam (06.10 po 22:00 UTC). Czeka na właściciela: kopie VPS.
+Etap 5, punkt (1) z projektu wyżej, po pierwszej kopii Veeam (06.10 po 22:00 UTC). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
