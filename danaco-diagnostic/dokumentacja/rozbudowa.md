@@ -158,6 +158,18 @@ Do zrobienia w etapie 1, po kolei:
 - Uwaga: nakładka rm na danaco-server kasuje od razu pliki spoza swojego zakresu (/danaco-projects,
   /danaco-config/repositories, /danaco-user, /danaco-cloud) — to zasada tamtego serwera.
 
+## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
+- danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
+  `vspc-tenant-cc1-878952-danaco-nexus-14d_retention` i `…-danaco-server-30d_retention`, codziennie o 22:00,
+  repozytorium OVH SBG dostępne. Kopii i sesji jeszcze nie ma (pierwsza 06.10 o 22:00).
+- danaco-system, danaco-web, danaco-data: brak agenta kopii; ewentualne kopie tylko po stronie OVH (VPS: kopia
+  automatyczna albo migawka) — do decyzji właściciela.
+- Plan: (1) sekcja „Kopie zapasowe” w stanie serwera (zadanie, harmonogram, ostatnie sesje, punkty przywracania,
+  alarm przy błędzie albo braku udanej kopii > 36 h; `veeamconfig` co 10 min); (2) przywracanie plików: zamontowanie
+  punktu (`veeamconfig point mount`) tylko do odczytu, przeglądanie w eksploratorze, „Przywróć” kopiuje plik na
+  miejsce (stary do kosza); (3) przywrócenie całego VPS przez API OVH po decyzji właściciela; przywrócenie całego
+  serwera dedykowanego z Veeam wymaga nośnika odzyskiwania — poza stroną.
+- Formaty wyjścia `veeamconfig session list` i `point list` sprawdzić po pierwszej kopii (po 22:00 UTC).
+
 ## Następny krok
-Etap 5: przywracanie serwerów i plików z kopii Veeam/OVH (bez terminala). Najpierw: stan agenta Veeam na serwerach
-(na danaco-server `veeammaservice` nie startował), dostęp do kopii i sposób przywracania pojedynczych plików.
+Etap 5, punkt (1) z projektu wyżej, po pierwszej kopii Veeam (06.10 po 22:00 UTC). Czeka na właściciela: kopie VPS.
