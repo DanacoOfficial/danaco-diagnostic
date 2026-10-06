@@ -102,7 +102,7 @@ def _uwaga(stan: str, w: dict[str, str], autostart: bool | None) -> str | None:
             return f"Przyczyna przy ostatnim uruchomieniu: {powod}. To usługa jednorazowa, więc nie musi działać stale. Sprawdź jej dziennik."
         return f"Przyczyna: {powod}. Od tego czasu usługa nie działa — sprawdź jej dziennik albo uruchom ją ponownie."
     if stan == "uruchamia" and w.get("SubState") == "auto-restart":
-        return "Usługa raz po raz uruchamia się ponownie, bo kolejne starty kończą się błędem. Sprawdź jej dziennik."
+        return "Usługa nie może się uruchomić: każdy start kończy się błędem. Sprawdź jej dziennik."
     if stan == "zatrzymana" and autostart:
         return "Usługa powinna działać (uruchamia się razem z serwerem), ale teraz jest zatrzymana. Uruchom ją ponownie albo sprawdź jej dziennik."
     return None

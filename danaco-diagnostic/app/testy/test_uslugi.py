@@ -71,7 +71,7 @@ class TestUslug(PrzypadekZKatalogiem):
         )
         self.assertFalse(po_nazwie["danaco-job.service"]["autostart"])
         self.assertEqual(po_nazwie["danaco-petla.service"]["stan"], "uruchamia")
-        self.assertIn("raz po raz uruchamia się ponownie", po_nazwie["danaco-petla.service"]["uwaga"])
+        self.assertIn("nie może się uruchomić", po_nazwie["danaco-petla.service"]["uwaga"])
         self.assertEqual(po_nazwie["danaco-stoi.service"]["stan"], "zatrzymana")
         self.assertIn("uruchamia się razem z serwerem", po_nazwie["danaco-stoi.service"]["uwaga"])
         self.assertFalse(po_nazwie["ssh.service"]["restart_dozwolony"])
