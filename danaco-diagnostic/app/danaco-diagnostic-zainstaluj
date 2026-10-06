@@ -19,8 +19,9 @@ Użycie: danaco-diagnostic-zainstaluj [opcje]
                         istniejących ustawień, a przy pierwszej instalacji /danaco-diagnostic
   --serwer <nazwa>      nazwa serwera (domyślnie nazwa hosta); wybiera diagnostic-config/ustawienia-<nazwa>.json
   --zdalnie <alias>     po instalacji tutaj wdraża to samo na inny serwer przez SSH (alias z ~/.ssh/config);
-                        opcję można podać kilka razy;
-                        klucz serwerów jedzie przez SSH i nie jest nigdzie wypisywany
+                        opcję można podać kilka razy; postać <nazwa>=<konto@adres> wdraża na serwer bez aliasu
+                        i nadaje mu nazwę <nazwa>; klucz serwerów jedzie przez SSH i nie jest nigdzie wypisywany
+  --tylko-zdalnie       pomija instalację tutaj i tylko wdraża na serwery z --zdalnie (dodawanie serwera ze strony)
   --sprawdz             tylko samokontrola instalacji (danaco-diagnostic sprawdz)
   --odinstaluj          zatrzymuje usługę i przenosi do kosza pliki systemowe; katalog wyjścia zostaje
   --bez-zapory          nie dodawaj reguły zapory (UFW) dla interfejsu WireGuard
@@ -34,12 +35,13 @@ EOF
 blad() { echo "BŁĄD: $*" >&2; exit 1; }
 info() { echo "-- $*"; }
 
-WYJSCIE="" SERWER="" ZDALNIE=() TRYB=zainstaluj KORZEN="" KLUCZ_ZE_STDIN=0 WERSJA="" USUN_ZRODLO=0 BEZ_ZAPORY=0 KONTO_SSH=admin
+WYJSCIE="" SERWER="" ZDALNIE=() TYLKO_ZDALNIE=0 TRYB=zainstaluj KORZEN="" KLUCZ_ZE_STDIN=0 WERSJA="" USUN_ZRODLO=0 BEZ_ZAPORY=0 KONTO_SSH=admin
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--wyjscie) WYJSCIE=${2:?Brak wartości dla --wyjscie}; shift 2 ;;
 		--serwer) SERWER=${2:?Brak wartości dla --serwer}; shift 2 ;;
 		--zdalnie) ZDALNIE+=("${2:?Brak wartości dla --zdalnie}"); shift 2 ;;
+		--tylko-zdalnie) TYLKO_ZDALNIE=1; shift ;;
 		--sprawdz) TRYB=sprawdz; shift ;;
 		--odinstaluj) TRYB=odinstaluj; shift ;;
 		--bez-zapory) BEZ_ZAPORY=1; shift ;;
@@ -53,9 +55,14 @@ while [ $# -gt 0 ]; do
 done
 # Instalator na drugim serwerze nie dostaje --korzen, więc tryb próbny zainstalowałby tam program naprawdę.
 [ -z "$KORZEN" ] || [ ${#ZDALNIE[@]} -eq 0 ] || blad "Tryb próbny (--korzen) nie działa razem z wdrożeniem zdalnym (--zdalnie)."
+[ "$TYLKO_ZDALNIE" = 0 ] || [ ${#ZDALNIE[@]} -gt 0 ] || blad "--tylko-zdalnie wymaga co najmniej jednej opcji --zdalnie."
 
 wersja_z_repozytorium() {
-	git -C "$ZRODLO" rev-parse --git-dir >/dev/null 2>&1 || return 0
+	# Zainstalowana kopia (bez repozytorium) przekazuje dalej własną wersję z app/WERSJA.
+	if ! git -C "$ZRODLO" rev-parse --git-dir >/dev/null 2>&1; then
+		[ ! -r "$ZRODLO/app/WERSJA" ] || head -n 1 "$ZRODLO/app/WERSJA"
+		return 0
+	fi
 	local skrot
 	skrot=$(git -C "$ZRODLO" rev-parse --short HEAD 2>/dev/null) || return 0
 	if [ -n "$(git -C "$ZRODLO" status --porcelain -- . 2>/dev/null)" ]; then skrot="$skrot-zmiany"; fi
@@ -146,7 +153,8 @@ utworz_katalog_nadrzedny() {
 }
 
 krok_synchronizacja() {
-	[ -f "$ZRODLO/diagnostic-config/ustawienia-$SERWER.json" ] || blad "Brak ustawień startowych dla serwera $SERWER (diagnostic-config/ustawienia-$SERWER.json)"
+	[ -f "$ZRODLO/diagnostic-config/ustawienia-$SERWER.json" ] || [ -f "$ZRODLO/diagnostic-config/ustawienia-nowy-serwer.json" ] \
+		|| blad "Brak ustawień startowych dla serwera $SERWER (diagnostic-config/ustawienia-$SERWER.json)"
 	if [ "$ZRODLO" != "$WYJSCIE" ]; then
 		utworz_katalog_nadrzedny
 		install -d -m 0755 "$WYJSCIE" "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs"
@@ -175,6 +183,8 @@ krok_prawa() {
 
 krok_ustawienia() {
 	local ustawienia="$WYJSCIE/diagnostic-config/ustawienia.json" szablon="$ZRODLO/diagnostic-config/ustawienia-$SERWER.json" dotychczasowe=""
+	# Serwer dodany ze strony nie ma własnego pliku startowego: dostaje ogólny, a interfejs publiczny jest wykrywany niżej.
+	[ -f "$szablon" ] || szablon="$ZRODLO/diagnostic-config/ustawienia-nowy-serwer.json"
 	if [ ! -e "$ustawienia" ]; then
 		[ ! -e "$USTAWIENIA_LINK" ] || dotychczasowe=$(readlink -f "$USTAWIENIA_LINK")
 		# Zmiana katalogu wyjścia nie może cofnąć ustawień do wartości startowych (port, progi, adresy drugiego serwera).
@@ -190,9 +200,17 @@ import json, os, sys
 plik, wyjscie, serwer = sys.argv[1:4]
 with open(plik, encoding="utf-8") as zrodlo:
     dane = json.load(zrodlo)
-if dane.get("wyjscie") == wyjscie and dane.get("serwer") == serwer:
+siec = dane.get("siec")
+publiczny = None
+if isinstance(siec, dict) and "publiczny" in siec and siec["publiczny"] is None:
+    # Interfejs trasy domyślnej (/proc/net/route: cel 00000000) to wyjście do internetu.
+    with open("/proc/net/route", encoding="ascii") as trasy:
+        publiczny = next((w.split()[0] for w in list(trasy)[1:] if w.split()[1] == "00000000"), None)
+if dane.get("wyjscie") == wyjscie and dane.get("serwer") == serwer and publiczny is None:
     raise SystemExit(0)
 dane["wyjscie"], dane["serwer"] = wyjscie, serwer
+if publiczny:
+    siec["publiczny"] = publiczny
 with open(plik + ".nowy", "w", encoding="utf-8") as cel:
     json.dump(dane, cel, indent=2, ensure_ascii=False)
     cel.write("\n")
@@ -310,30 +328,32 @@ krok_sprawdz() {
 # Polecenie zdalne składa wołający, a wartości lokalne w nim zacytował przez printf %q.
 # shellcheck disable=SC2029
 ssh_zdalnie() {
-	local opcje=(-o BatchMode=yes -o ConnectTimeout=10)
+	local opcje=(-o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new)
 	if [ "$(id -u)" -eq 0 ]; then
-		runuser -u "$KONTO_SSH" -- ssh "${opcje[@]}" "$@"
+		# setpriv zamiast runuser: działa też w usłudze systemd (dodawanie serwera ze strony), bez sesji PAM.
+		setpriv --reuid "$KONTO_SSH" --regid "$KONTO_SSH" --init-groups ssh "${opcje[@]}" "$@"
 	else
 		ssh "${opcje[@]}" "$@"
 	fi
 }
 
 wdroz_zdalnie() {
-	local alias=$1 wyjscie_zdalne=$WYJSCIE tymczasowy="$WYJSCIE.nowe"
+	local alias=$1 cel=$1 wyjscie_zdalne=$WYJSCIE tymczasowy="$WYJSCIE.nowe"
+	if [[ "$cel" == *=* ]]; then alias=${cel%%=*}; cel=${cel#*=}; fi
 	local q_wyjscie q_tymczasowy q_alias q_wersja
 	q_wyjscie=$(printf '%q' "$wyjscie_zdalne")
 	q_tymczasowy=$(printf '%q' "$tymczasowy")
 	q_alias=$(printf '%q' "$alias")
 	q_wersja=$(printf '%q' "${WERSJA:-nieznana}")
 	info "Wdrażam na $alias ($wyjscie_zdalne)."
-	ssh_zdalnie "$alias" "sudo -n sh -c 'p=\$(dirname \"\$1\"); [ -d \"\$p\" ] || { d=\$(dirname \"\$p\"); [ -d \"\$d\" ] || install -d -m 0755 -o root -g root \"\$d\"; install -d -m 0755 -o admin -g admin \"\$p\"; }; install -d -m 0755 -o root -g root \"\$2\"' sh $q_wyjscie $q_tymczasowy"
+	ssh_zdalnie "$cel" "sudo -n sh -c 'p=\$(dirname \"\$1\"); [ -d \"\$p\" ] || { d=\$(dirname \"\$p\"); [ -d \"\$d\" ] || install -d -m 0755 -o root -g root \"\$d\"; install -d -m 0755 -o \$(id -u admin 2>/dev/null || echo 0) -g \$(id -g admin 2>/dev/null || echo 0) \"\$p\"; }; install -d -m 0755 -o root -g root \"\$2\"' sh $q_wyjscie $q_tymczasowy"
 	tar -C "$ZRODLO" --exclude='__pycache__' --exclude='.git' -c app diagnostic-config logs README.md \
-		| ssh_zdalnie "$alias" "sudo -n tar -x --no-same-owner -C $q_tymczasowy"
+		| ssh_zdalnie "$cel" "sudo -n tar -x --no-same-owner -C $q_tymczasowy"
 	local zdalna_komenda="sudo -n $q_tymczasowy/app/danaco-diagnostic-zainstaluj --serwer $q_alias --wyjscie $q_wyjscie --wersja $q_wersja --usun-zrodlo"
 	if [ -r "$KLUCZ" ]; then
-		ssh_zdalnie "$alias" "$zdalna_komenda --klucz-ze-stdin" <"$KLUCZ"
+		ssh_zdalnie "$cel" "$zdalna_komenda --klucz-ze-stdin" <"$KLUCZ"
 	else
-		ssh_zdalnie "$alias" "$zdalna_komenda"
+		ssh_zdalnie "$cel" "$zdalna_komenda"
 	fi
 }
 
@@ -377,6 +397,11 @@ case "$TRYB" in
 		;;
 	zainstaluj)
 		ustal_wyjscie_i_serwer
+		if [ "$TYLKO_ZDALNIE" = 1 ]; then
+			[ -n "$WERSJA" ] || WERSJA=$(wersja_z_repozytorium)
+			for alias in "${ZDALNIE[@]}"; do wdroz_zdalnie "$alias"; done
+			exit 0
+		fi
 		krok_synchronizacja
 		krok_prawa
 		krok_ustawienia

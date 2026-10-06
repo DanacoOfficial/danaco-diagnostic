@@ -35,7 +35,7 @@ def _opcja_gniazda(gniazdo: Path) -> str:
     return 'ControlPath="' + str(gniazdo).replace("%", "%%") + '"'
 
 
-def ssh_jako(konto: str, alias: str, *polecenie: str, gniazdo: Path | None = None) -> list[str]:
+def ssh_jako(konto: str, alias: str, *polecenie: str, gniazdo: Path | None = None, opcje: tuple[str, ...] = ()) -> list[str]:
     """Polecenie ssh uruchamiane jako `konto` przez setpriv zamiast runuser.
 
     setpriv zmienia tożsamość procesu bez otwierania sesji PAM, więc zapasowa droga SSH nie zostawia w dzienniku
@@ -45,7 +45,7 @@ def ssh_jako(konto: str, alias: str, *polecenie: str, gniazdo: Path | None = Non
     (`PolaczenieSsh`), a gdy ono nie działa — osobnym połączeniem.
     """
     przez_gniazdo = ("-o", "ControlMaster=no", "-o", _opcja_gniazda(gniazdo)) if gniazdo is not None else ()
-    return ["setpriv", "--reuid", konto, "--regid", konto, "--init-groups", "ssh", *OPCJE_SSH, *przez_gniazdo, alias, *polecenie]
+    return ["setpriv", "--reuid", konto, "--regid", konto, "--init-groups", "ssh", *OPCJE_SSH, *opcje, *przez_gniazdo, alias, *polecenie]
 
 
 class PolaczenieSsh:
@@ -170,6 +170,7 @@ class Sasiedzi:
         self.uwierzytelnianie = uwierzytelnianie
         self._blokada = threading.Lock()
         self._stany = {s.serwer: StanSasiada(s.serwer) for s in ustawienia.sasiedzi}
+        self._polaczenia_trwale = polaczenia_trwale
         self._polaczenia = {
             s.serwer: PolaczenieSsh(s, ustawienia.katalog_stanu / f"ssh-{s.ssh_konto}")
             for s in ustawienia.sasiedzi if polaczenia_trwale and s.ssh
@@ -182,6 +183,22 @@ class Sasiedzi:
     def zamknij(self) -> None:
         for polaczenie in self._polaczenia.values():
             polaczenie.zamknij()
+
+    def aktualizuj(self, ustawienia: Ustawienia) -> None:
+        """Nowa lista sąsiadów bez ponownego uruchomienia usługi (serwer dodany albo usunięty ze strony)."""
+        with self._blokada:
+            stare = set(self._stany)
+            nowe = {s.serwer for s in ustawienia.sasiedzi}
+            for serwer in stare - nowe:
+                del self._stany[serwer]
+                if (polaczenie := self._polaczenia.pop(serwer, None)) is not None:
+                    polaczenie.zamknij()
+            for s in ustawienia.sasiedzi:
+                if s.serwer not in stare:
+                    self._stany[s.serwer] = StanSasiada(s.serwer)
+                    if self._polaczenia_trwale and s.ssh:
+                        self._polaczenia[s.serwer] = PolaczenieSsh(s, ustawienia.katalog_stanu / f"ssh-{s.ssh_konto}")
+            self.ustawienia = ustawienia
 
     # --- stan ----------------------------------------------------------------------------------
 
@@ -243,7 +260,9 @@ class Sasiedzi:
             polaczenie.rozlacz()
         teraz = time.time()
         with self._blokada:
-            wpis = self._stany[sasiad.serwer]
+            wpis = self._stany.get(sasiad.serwer)
+            if wpis is None:  # serwer usunięty z listy w trakcie odpytania
+                return
             if wynik is None:
                 wpis.osiagalny, wpis.droga, wpis.opoznienie_ms = False, "brak", None
                 wpis.powod = f"Brak połączenia z serwerem {sasiad.serwer} (nie odpowiada ani przez sieć prywatną, ani przez SSH)."

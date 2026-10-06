@@ -43,6 +43,13 @@ STATUSY_BLEDOW = {
     "stan-niegotowy": HTTPStatus.SERVICE_UNAVAILABLE,
     "nie-ma": HTTPStatus.NOT_FOUND,
     "zla-metoda": HTTPStatus.METHOD_NOT_ALLOWED,
+    "dane-niepoprawne": HTTPStatus.BAD_REQUEST,
+    "nazwa-niepoprawna": HTTPStatus.BAD_REQUEST,
+    "adres-niepoprawny": HTTPStatus.BAD_REQUEST,
+    "konto-niepoprawne": HTTPStatus.BAD_REQUEST,
+    "nazwa-zajeta": HTTPStatus.CONFLICT,
+    "dodawanie-trwa": HTTPStatus.CONFLICT,
+    "serwer-chroniony": HTTPStatus.CONFLICT,
 }
 NAGLOWKI_STALE = (
     ("Cache-Control", "no-store"),
@@ -276,6 +283,19 @@ class Obsluga(BaseHTTPRequestHandler):
         self._zalogowany(aktywnosc=False)
         self._json(self.usluga.logowanie.widok_profilu(self._klucz_sesji(), self.zrodlo(), self.headers.get("Origin")))
 
+    def _dodawanie_serwera(self) -> None:
+        self._zalogowany(aktywnosc=False)
+        self._json({"ok": True, "dodawanie": self.usluga.dodawanie.stan()})
+
+    def _dodaj_serwer(self) -> None:
+        zadanie = self._profil_zalogowany("dodanie-serwera")
+        self._json({"ok": True, "dodawanie": self.usluga.dodawanie.rozpocznij(zadanie, self.zrodlo())})
+
+    def _usun_serwer(self) -> None:
+        zadanie = self._profil_zalogowany("usuniecie-serwera")
+        self.usluga.dodawanie.usun(zadanie, self.zrodlo())
+        self._json({"ok": True})
+
     def _zmien_haslo(self) -> None:
         zadanie = self._profil_zalogowany("zmiana-hasla")
         self._json(self.usluga.logowanie.zmien_haslo(zadanie, self._klucz_sesji(), self.zrodlo()))
@@ -353,6 +373,9 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/sesja/reset/kod"): self._reset_kod,
             ("POST", "/api/sesja/reset"): self._reset,
             ("POST", "/api/sesja/wyloguj"): self._wyloguj,
+            ("GET", "/api/serwery/dodawanie"): self._dodawanie_serwera,
+            ("POST", "/api/serwery/dodaj"): self._dodaj_serwer,
+            ("POST", "/api/serwery/usun"): self._usun_serwer,
             ("POST", "/api/sesja/aktywnosc"): self._aktywnosc,
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,
         }

@@ -3,11 +3,13 @@ import json
 import socket
 import threading
 import unittest
+from pathlib import Path
 from typing import Any, ClassVar
 from unittest import mock
 
 from danaco_diagnostic import serwer
 from danaco_diagnostic.akcje import Akcje
+from danaco_diagnostic.dodawanie_serwerow import DodawanieSerwerow
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.logowanie import Logowanie
 from danaco_diagnostic.poczta import Poczta
@@ -447,3 +449,23 @@ class TestPosrednika(PodstawaSerwera):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDodawaniaSerwera(PodstawaSerwera):
+    def setUp(self) -> None:
+        super().setUp()
+        self.usluga.dodawanie = DodawanieSerwerow(lambda: self.u, lambda _: None, self.katalog / "ustawienia.json", Path("/instalator"),
+                                                  wykonaj=lambda polecenie, czas_s: (255, ""))
+
+    def test_wymaga_logowania_i_sprawdza_dane(self) -> None:
+        for metoda, sciezka in (("GET", "/api/serwery/dodawanie"), ("POST", "/api/serwery/dodaj"), ("POST", "/api/serwery/usun")):
+            with self.subTest(sciezka=sciezka):
+                status, _, dane = self.json(metoda, sciezka, {} if metoda == "POST" else None, {"Origin": "null"})
+                self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        status, _, dane = self.json("GET", "/api/serwery/dodawanie", None, naglowki)
+        self.assertEqual((status, dane["dodawanie"]), (200, None))
+        status, _, dane = self.json("POST", "/api/serwery/dodaj", {"nazwa": "Zła nazwa", "adres": "1.2.3.4"}, naglowki)
+        self.assertEqual((status, dane["kod"]), (400, "nazwa-niepoprawna"))
+        status, _, dane = self.json("POST", "/api/serwery/usun", {"nazwa": "danaco-server"}, naglowki)
+        self.assertEqual((status, dane["kod"]), (404, "serwer-nieznany"))

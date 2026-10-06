@@ -40,8 +40,8 @@ def _stan_lokalny(ustawienia: Ustawienia) -> dict[str, Any]:
     return modul_stanu.zbierz_serwer(Kontekst(ustawienia, poprzednia))
 
 
-def polecenie_usluga(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
-    return Usluga(ustawienia).uruchom()
+def polecenie_usluga(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    return Usluga(ustawienia, Path(argumenty.ustawienia)).uruchom()
 
 
 def polecenie_stan(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:

@@ -7,10 +7,12 @@ import signal
 import socket
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
 from . import stan as modul_stanu
 from .akcje import Akcje
+from .dodawanie_serwerow import DodawanieSerwerow
 from .dziennik import dziennik
 from .kontekst import Kontekst
 from .logowanie import Logowanie
@@ -21,7 +23,7 @@ from .sasiedzi import Sasiedzi
 from .serwer import SerwerHTTP
 from .strona import Strona
 from .trend import Trend
-from .ustawienia import Ustawienia
+from .ustawienia import SCIEZKA_USTAWIEN, Ustawienia
 from .uwierzytelnianie import Uwierzytelnianie
 
 NAZWA_PLIKU_STANU = "stan.json"
@@ -48,7 +50,7 @@ def powiadom_systemd(tekst: str) -> None:
 
 
 class Usluga:
-    def __init__(self, ustawienia: Ustawienia) -> None:
+    def __init__(self, ustawienia: Ustawienia, plik_ustawien: Path = SCIEZKA_USTAWIEN) -> None:
         self.ustawienia = ustawienia
         self.poprzednia: dict[str, Any] = {}
         self.trend = Trend(ustawienia.katalog_stanu)
@@ -60,6 +62,8 @@ class Usluga:
         self.akcje = Akcje(ustawienia, self.uwierzytelnianie, self.sasiedzi, self.poprzednia)
         self.logowanie = Logowanie(ustawienia, self.uwierzytelnianie, Profil(ustawienia.profil, ustawienia.email_wlasciciela), Poczta(ustawienia.poczta, logo=ustawienia.katalog_aplikacji / "szablon" / "zasoby" / "logo-jasny-motyw.png"))
         self.strona = Strona(ustawienia)
+        self.dodawanie = DodawanieSerwerow(lambda: self.ustawienia, self.zmien_ustawienia, plik_ustawien,
+                                           ustawienia.katalog_aplikacji / "danaco-diagnostic-zainstaluj")
         self._blokada = threading.Lock()
         self._lokalny: dict[str, Any] | None = None
         self._lokalny_json: bytes | None = None
@@ -184,6 +188,12 @@ class Usluga:
         self._uruchom_watek(self._petla_sasiadow, "sasiedzi")
         self._czekaj_na_pierwsza_probke()
         self._uruchom_watek(self._petla_strony, "strona")
+
+    def zmien_ustawienia(self, ustawienia: Ustawienia) -> None:
+        """Ustawienia po dodaniu albo usunięciu serwera ze strony, bez ponownego uruchomienia usługi."""
+        self.sasiedzi.aktualizuj(ustawienia)
+        for czesc in (self, self.akcje, self.logowanie, self.strona, self.uwierzytelnianie):
+            czesc.ustawienia = ustawienia
 
     def zatrzymaj(self) -> None:
         """Zatrzymuje serwery, połączenia z sąsiadami i wątki; czeka (do 5 s), aż wątki skończą rozpoczętą pracę,

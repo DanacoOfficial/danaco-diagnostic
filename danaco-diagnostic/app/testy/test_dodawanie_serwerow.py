@@ -1,0 +1,154 @@
+import json
+import time
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+from danaco_diagnostic import dodawanie_serwerow as modul
+from danaco_diagnostic.dodawanie_serwerow import DodawanieSerwerow
+from danaco_diagnostic.sasiedzi import Sasiedzi
+from danaco_diagnostic.ustawienia import Ustawienia, wczytaj
+from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
+
+from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+
+SASIAD_SERVER = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server", "ssh_konto": "admin"}
+
+
+class FalszywePolecenia:
+    """Odpowiedzi poleceń według fragmentu wywołania; każde wywołanie trafia na listę."""
+
+    def __init__(self, odpowiedzi: dict[str, tuple[int, str]]) -> None:
+        self.odpowiedzi = odpowiedzi
+        self.wywolania: list[list[str]] = []
+
+    def __call__(self, polecenie: list[str], _czas_s: float) -> tuple[int, str]:
+        self.wywolania.append(polecenie)
+        tekst = " ".join(polecenie)
+        for fragment, odpowiedz in self.odpowiedzi.items():
+            if fragment in tekst:
+                return odpowiedz
+        return 0, ""
+
+
+class TestDodawaniaSerwerow(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        self.plik = self.katalog / "ustawienia.json"
+        dane = {"serwer": "danaco-nexus", "wyjscie": str(self.katalog / "wyjscie"), "serwer_akcji": "danaco-nexus",
+                "sasiedzi": [SASIAD_SERVER], "katalog_stanu": str(self.katalog / "stan"), "siec": {"monitoring_json": None}}
+        self.plik.write_text(json.dumps(dane), encoding="utf-8")
+        self.plik.chmod(0o644)
+        self.ustawienia: Ustawienia = wczytaj(self.plik)
+        self.zmiany: list[Ustawienia] = []
+
+    def dodawanie(self, polecenia: FalszywePolecenia) -> DodawanieSerwerow:
+        def zmien(nowe: Ustawienia) -> None:
+            self.ustawienia = nowe
+            self.zmiany.append(nowe)
+        return DodawanieSerwerow(lambda: self.ustawienia, zmien, self.plik, Path("/instalator"), wykonaj=polecenia, czekaj=lambda _: None)
+
+    def czekaj_na_koniec(self, d: DodawanieSerwerow) -> dict[str, Any]:
+        koniec = time.monotonic() + 5
+        while time.monotonic() < koniec:
+            stan = d.stan()
+            if stan and stan["wynik"] != "trwa":
+                return stan
+            time.sleep(0.01)
+        self.fail("dodawanie nie skończyło się")
+
+    def test_pelne_dodanie_dopisuje_sasiada_do_pliku_i_uslugi(self) -> None:
+        polecenia = FalszywePolecenia({"cat /run/danaco-diagnostic/stan.json": (0, json.dumps({"serwer": "danaco-backup"}))})
+        d = self.dodawanie(polecenia)
+        stan = d.rozpocznij({"nazwa": "danaco-backup", "adres": "51.68.10.20", "konto": "admin"}, "10.77.0.10")
+        self.assertEqual(stan["etap"], "dostep")
+        stan = self.czekaj_na_koniec(d)
+        self.assertEqual((stan["wynik"], stan["etap"]), ("ok", "gotowe"), stan)
+        instalacja = next(p for p in polecenia.wywolania if p[0] == "/instalator")
+        self.assertEqual(instalacja, ["/instalator", "--tylko-zdalnie", "--zdalnie", "danaco-backup=admin@51.68.10.20"])
+        sprawdzenie = polecenia.wywolania[0]
+        self.assertIn("StrictHostKeyChecking=accept-new", sprawdzenie)
+        self.assertIn("admin@51.68.10.20", sprawdzenie)
+        zapisane = json.loads(self.plik.read_text(encoding="utf-8"))
+        self.assertEqual(zapisane["sasiedzi"][-1], {"serwer": "danaco-backup", "adresy": [], "ssh": "admin@51.68.10.20", "ssh_konto": "admin"})
+        self.assertEqual(self.plik.stat().st_mode & 0o777, 0o644)
+        self.assertEqual([s.serwer for s in self.ustawienia.sasiedzi], ["danaco-server", "danaco-backup"])
+
+    def test_brak_dostepu_ssh_podaje_klucz_publiczny(self) -> None:
+        dom = self.katalog / "dom"
+        (dom / ".ssh").mkdir(parents=True)
+        (dom / ".ssh" / "id_ed25519.pub").write_text("ssh-ed25519 AAAAprobny admin@danaco-nexus\n", encoding="ascii")
+        polecenia = FalszywePolecenia({
+            " -G ": (0, "user admin\nidentityfile ~/.ssh/id_rsa\nidentityfile ~/.ssh/id_ed25519\n"),
+            "sudo -n true": (255, "Permission denied (publickey)."),
+        })
+        d = self.dodawanie(polecenia)
+        with mock.patch.object(modul.pwd, "getpwnam", return_value=mock.Mock(pw_dir=str(dom))):
+            d.rozpocznij({"nazwa": "danaco-backup", "adres": "backup.danaco-group.pl"}, "10.77.0.10")
+            stan = self.czekaj_na_koniec(d)
+        self.assertEqual((stan["wynik"], stan["kod"]), ("blad", "ssh-brak-dostepu"))
+        self.assertEqual(stan["klucz_publiczny"], "ssh-ed25519 AAAAprobny admin@danaco-nexus")
+        self.assertFalse(any(p[0] == "/instalator" for p in polecenia.wywolania))
+        self.assertEqual(self.zmiany, [])
+
+    def test_bledy_sprawdzenia_i_instalacji(self) -> None:
+        for odpowiedzi, kod in (
+            ({"sudo -n true": (3, "")}, "brak-sudo"),
+            ({"sudo -n true": (5, "")}, "brak-pythona"),
+            ({"/instalator": (1, "-- Wdrażam\nBŁĄD: Niepoprawna nazwa serwera: x\n")}, "instalacja-nieudana"),
+            ({"cat /run": (1, "")}, "brak-stanu"),
+        ):
+            with self.subTest(kod=kod):
+                d = self.dodawanie(FalszywePolecenia(odpowiedzi))
+                with mock.patch.object(modul, "LIMIT_PIERWSZEGO_STANU_S", 0):
+                    d.rozpocznij({"nazwa": "danaco-backup", "adres": "51.68.10.20"}, "10.77.0.10")
+                    stan = self.czekaj_na_koniec(d)
+                self.assertEqual((stan["wynik"], stan["kod"]), ("blad", kod))
+                if kod == "instalacja-nieudana":
+                    self.assertEqual(stan["komunikat"], "Niepoprawna nazwa serwera: x")
+                self.assertEqual(self.zmiany, [])
+
+    def test_walidacja_danych(self) -> None:
+        d = self.dodawanie(FalszywePolecenia({}))
+        for tresc, kod in (
+            ({"nazwa": "Danaco Backup", "adres": "1.2.3.4"}, "nazwa-niepoprawna"),
+            ({"nazwa": "danaco-server", "adres": "1.2.3.4"}, "nazwa-zajeta"),
+            ({"nazwa": "danaco-nexus", "adres": "1.2.3.4"}, "nazwa-zajeta"),
+            ({"nazwa": "danaco-backup", "adres": "1.2.3.4; rm -rf /"}, "adres-niepoprawny"),
+            ({"nazwa": "danaco-backup", "adres": "-oProxyCommand=x"}, "adres-niepoprawny"),
+            ({"nazwa": "danaco-backup", "adres": "1.2.3.4", "konto": "root -v"}, "konto-niepoprawne"),
+            ("tekst", "dane-niepoprawne"),
+        ):
+            with self.subTest(tresc=tresc):
+                with self.assertRaises(BladAkcji) as kontekst:
+                    d.rozpocznij(tresc, "10.77.0.10")
+                self.assertEqual(kontekst.exception.kod, kod)
+
+    def test_tylko_serwer_wydajacy_polecenia(self) -> None:
+        self.ustawienia = ustawienia_probne(self.katalog, serwer="danaco-server")
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.dodawanie(FalszywePolecenia({})).rozpocznij({"nazwa": "danaco-backup", "adres": "1.2.3.4"}, "10.77.0.10")
+        self.assertEqual(kontekst.exception.kod, "zrodlo-niedozwolone")
+
+    def test_usuniecie_z_listy(self) -> None:
+        d = self.dodawanie(FalszywePolecenia({}))
+        for nazwa, kod in (("danaco-nexus", "serwer-nieznany"), ("brak", "serwer-nieznany")):
+            with self.assertRaises(BladAkcji) as kontekst:
+                d.usun({"nazwa": nazwa}, "10.77.0.10")
+            self.assertEqual(kontekst.exception.kod, kod)
+        d.usun({"nazwa": "danaco-server"}, "10.77.0.10")
+        self.assertEqual(json.loads(self.plik.read_text(encoding="utf-8"))["sasiedzi"], [])
+        self.assertEqual(self.ustawienia.sasiedzi, ())
+
+
+class TestAktualizacjiSasiadow(PrzypadekZKatalogiem):
+    def test_dodany_i_usuniety_sasiad(self) -> None:
+        stare = ustawienia_probne(self.katalog, sasiedzi=[SASIAD_SERVER])
+        sasiedzi = Sasiedzi(stare, Uwierzytelnianie(stare))
+        nowe = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-backup", "adresy": [], "ssh": "admin@1.2.3.4"}])
+        sasiedzi.aktualizuj(nowe)
+        self.assertIsNone(sasiedzi.stan("danaco-server"))
+        self.assertIsNotNone(sasiedzi.stan("danaco-backup"))
+        self.assertEqual(list(sasiedzi.informacje()), ["danaco-backup"])
+        sasiedzi.odswiez(stare.sasiedzi[0])  # odpytanie usuniętego w trakcie zmiany nie wywraca wątku
+
