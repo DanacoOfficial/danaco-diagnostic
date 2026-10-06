@@ -93,7 +93,7 @@ przez pierwszą godzinę działania.
 ## Instalacja i aktualizacja
 ```
 cd /danaco/projekty/danaco-serwer-config/danaco-diagnostic
-app/danaco-diagnostic-zainstaluj --zdalnie danaco-server     # tutaj i na danaco-server
+app/danaco-diagnostic-zainstaluj --zdalnie danaco-server --zdalnie danaco-system --zdalnie danaco-web --zdalnie danaco-data
 app/danaco-diagnostic-zainstaluj --sprawdz                    # samokontrola
 ```
 Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
@@ -111,8 +111,8 @@ Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
    poprzedniego portu usuwa (`--bez-zapory` pomija ten krok); włącza i uruchamia usługę, sprawdza `GET /api/zdrowie`
    i uruchamia samokontrolę.
 
-Serwery dodane przyciskiem „Dodaj serwer” dostają ustawienia startowe `ustawienia-nowy-serwer.json`; danaco-nexus czyta
-ich stan i wysyła naprawy przez SSH (sąsiedzi z pustym `adresy`). Usługa uruchomiona ponownie (wdrożenie)
+Serwery bez sieci prywatnej (danaco-system, danaco-web, danaco-data) mają ustawienia startowe bez interfejsów tunelu;
+danaco-nexus czyta ich stan i wysyła naprawy przez SSH (sąsiedzi z pustym `adresy`). Usługa uruchomiona ponownie (wdrożenie)
 nie wylogowuje: ważne sesje zapisuje przy zatrzymaniu do `/run/danaco-diagnostic/sesje.json` (0600), a przy starcie
 wczytuje i usuwa ten plik.
 
