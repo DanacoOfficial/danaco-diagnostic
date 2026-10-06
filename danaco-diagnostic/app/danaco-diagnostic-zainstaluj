@@ -18,7 +18,8 @@ Użycie: danaco-diagnostic-zainstaluj [opcje]
   --wyjscie <katalog>   katalog wyjścia (index.html, README.md, app/, diagnostic-config/, logs/); domyślnie ten z
                         istniejących ustawień, a przy pierwszej instalacji /danaco-diagnostic
   --serwer <nazwa>      nazwa serwera (domyślnie nazwa hosta); wybiera diagnostic-config/ustawienia-<nazwa>.json
-  --zdalnie <alias>     po instalacji tutaj wdraża to samo na drugi serwer przez SSH (alias z ~/.ssh/config);
+  --zdalnie <alias>     po instalacji tutaj wdraża to samo na inny serwer przez SSH (alias z ~/.ssh/config);
+                        opcję można podać kilka razy;
                         klucz serwerów jedzie przez SSH i nie jest nigdzie wypisywany
   --sprawdz             tylko samokontrola instalacji (danaco-diagnostic sprawdz)
   --odinstaluj          zatrzymuje usługę i przenosi do kosza pliki systemowe; katalog wyjścia zostaje
@@ -33,12 +34,12 @@ EOF
 blad() { echo "BŁĄD: $*" >&2; exit 1; }
 info() { echo "-- $*"; }
 
-WYJSCIE="" SERWER="" ZDALNIE="" TRYB=zainstaluj KORZEN="" KLUCZ_ZE_STDIN=0 WERSJA="" USUN_ZRODLO=0 BEZ_ZAPORY=0 KONTO_SSH=admin
+WYJSCIE="" SERWER="" ZDALNIE=() TRYB=zainstaluj KORZEN="" KLUCZ_ZE_STDIN=0 WERSJA="" USUN_ZRODLO=0 BEZ_ZAPORY=0 KONTO_SSH=admin
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--wyjscie) WYJSCIE=${2:?Brak wartości dla --wyjscie}; shift 2 ;;
 		--serwer) SERWER=${2:?Brak wartości dla --serwer}; shift 2 ;;
-		--zdalnie) ZDALNIE=${2:?Brak wartości dla --zdalnie}; shift 2 ;;
+		--zdalnie) ZDALNIE+=("${2:?Brak wartości dla --zdalnie}"); shift 2 ;;
 		--sprawdz) TRYB=sprawdz; shift ;;
 		--odinstaluj) TRYB=odinstaluj; shift ;;
 		--bez-zapory) BEZ_ZAPORY=1; shift ;;
@@ -51,7 +52,7 @@ while [ $# -gt 0 ]; do
 	esac
 done
 # Instalator na drugim serwerze nie dostaje --korzen, więc tryb próbny zainstalowałby tam program naprawdę.
-[ -z "$KORZEN" ] || [ -z "$ZDALNIE" ] || blad "Tryb próbny (--korzen) nie działa razem z wdrożeniem zdalnym (--zdalnie)."
+[ -z "$KORZEN" ] || [ ${#ZDALNIE[@]} -eq 0 ] || blad "Tryb próbny (--korzen) nie działa razem z wdrożeniem zdalnym (--zdalnie)."
 
 wersja_z_repozytorium() {
 	git -C "$ZRODLO" rev-parse --git-dir >/dev/null 2>&1 || return 0
@@ -385,6 +386,6 @@ case "$TRYB" in
 		krok_uruchom
 		krok_sprawdz
 		[ "$USUN_ZRODLO" = 0 ] || usun_zrodlo
-		[ -z "$ZDALNIE" ] || wdroz_zdalnie "$ZDALNIE"
+		for alias in "${ZDALNIE[@]}"; do wdroz_zdalnie "$alias"; done
 		;;
 esac
