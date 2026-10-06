@@ -128,7 +128,10 @@ class TestLogowaniaKodem(PodstawaLogowania):
         self.assertEqual((kod["To"], kod["From"]), ("wlasciciel@example.pl", "Stan serwerów Danaco <noreply@example.pl>"))
         self.assertRegex(kod["Subject"], r"^Kod logowania: \d{6}$")
         self.assertEqual(powiadomienie["Subject"], "Logowanie kodem z e-maila")
-        self.assertIn("10.0.0.1", powiadomienie.get_content())
+        self.assertIn("10.0.0.1", powiadomienie.get_body(("plain",)).get_content())
+        html = kod.get_body(("html",)).get_content()
+        self.assertIn(kod["Subject"].rsplit(" ", 1)[-1], html)
+        self.assertIn('src="cid:logo-danaco"', html)
 
     def test_bez_urzadzen_nie_ma_opcji_klucza(self) -> None:
         wynik = self.logowanie.zaloguj({"haslo": HASLO_PROBNE}, "10.0.0.1", PUBLICZNY)

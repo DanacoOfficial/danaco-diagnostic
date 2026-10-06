@@ -61,6 +61,21 @@ class Profil:
             self._zapisz(dane)
             return wpis
 
+    def ustaw_email(self, email: str) -> None:
+        with self._blokada:
+            dane = self._wczytaj()
+            dane["email"] = email
+            self._zapisz(dane)
+
+    def usun_urzadzenie(self, identyfikator: Any) -> dict[str, Any] | None:
+        with self._blokada:
+            dane = self._wczytaj()
+            wpis = next((u for u in dane["urzadzenia"] if u["id"] == identyfikator), None)
+            if wpis is not None:
+                dane["urzadzenia"] = [u for u in dane["urzadzenia"] if u["id"] != identyfikator]
+                self._zapisz(dane)
+            return wpis
+
     def uzyto(self, identyfikator: str, licznik: int) -> None:
         with self._blokada:
             dane = self._wczytaj()

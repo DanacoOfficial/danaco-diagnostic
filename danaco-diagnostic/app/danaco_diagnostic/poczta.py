@@ -9,7 +9,10 @@ import time
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 
+from pathlib import Path
+
 from .dziennik import dziennik
+from .wiadomosci import CID_LOGO, Wiadomosc
 from .ustawienia import Poczta as UstawieniaPoczty
 from .uwierzytelnianie import BladAkcji
 
@@ -17,9 +20,10 @@ CZAS_POLACZENIA_S = 20
 
 
 class Poczta:
-    def __init__(self, ustawienia: UstawieniaPoczty | None, wyslij_smtp=None) -> None:
+    def __init__(self, ustawienia: UstawieniaPoczty | None, wyslij_smtp=None, logo: Path | None = None) -> None:
         self.ustawienia = ustawienia
         self._wyslij_smtp = wyslij_smtp or self._smtp
+        self.logo = logo
 
     @property
     def dostepna(self) -> bool:
@@ -33,17 +37,20 @@ class Poczta:
             polaczenie.login(u.nadawca, haslo)
             polaczenie.send_message(wiadomosc)
 
-    def wyslij(self, do: str, temat: str, tresc: str) -> None:
+    def wyslij(self, do: str, wiadomosc_tresc: Wiadomosc) -> None:
         if self.ustawienia is None:
             raise BladAkcji("poczta-niedostepna", "Wysyłka poczty nie jest skonfigurowana na tym serwerze.")
         wiadomosc = EmailMessage()
         wiadomosc["From"] = f"Stan serwerów Danaco <{self.ustawienia.nadawca}>"
         wiadomosc["To"] = do
-        wiadomosc["Subject"] = temat
+        wiadomosc["Subject"] = wiadomosc_tresc.temat
         wiadomosc["Date"] = formatdate(time.time(), localtime=False)
         wiadomosc["Message-ID"] = make_msgid(domain=self.ustawienia.nadawca.split("@", 1)[1])
         wiadomosc["Auto-Submitted"] = "auto-generated"
-        wiadomosc.set_content(tresc)
+        wiadomosc.set_content(wiadomosc_tresc.tekst)
+        wiadomosc.add_alternative(wiadomosc_tresc.html, subtype="html")
+        if self.logo is not None and self.logo.is_file():
+            wiadomosc.get_payload()[1].add_related(self.logo.read_bytes(), "image", "png", cid=f"<{CID_LOGO}>")
         try:
             self._wyslij_smtp(wiadomosc)
         except (OSError, smtplib.SMTPException) as blad:
