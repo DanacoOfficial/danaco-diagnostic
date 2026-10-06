@@ -23,6 +23,7 @@ STATUSY_BLEDOW = {
     "haslo-nieustawione": HTTPStatus.CONFLICT,
     "za-duzo-prob": HTTPStatus.TOO_MANY_REQUESTS,
     "token-niewazny": HTTPStatus.FORBIDDEN,
+    "odblokowanie-niewazne": HTTPStatus.FORBIDDEN,
     "potwierdzenie-niezgodne": HTTPStatus.BAD_REQUEST,
     "cel-niedozwolony": HTTPStatus.CONFLICT,
     "cel-zmienil-sie": HTTPStatus.CONFLICT,
@@ -201,6 +202,12 @@ class Obsluga(BaseHTTPRequestHandler):
     def _wykonaj(self) -> None:
         self._json(self.usluga.akcje.wykonaj(self._zadanie_akcji("wykonanie"), self.zrodlo()))
 
+    def _odblokuj(self) -> None:
+        self._json(self.usluga.akcje.odblokuj(self._zadanie_akcji("odblokowanie"), self.zrodlo()))
+
+    def _zablokuj(self) -> None:
+        self._json(self.usluga.akcje.zablokuj(self._zadanie_akcji("zablokowanie"), self.zrodlo()))
+
     def _wewnetrzna(self) -> None:
         typ = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         dlugosc = self.headers.get("Content-Length", "")
@@ -224,6 +231,8 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/"): self._strona,
             ("POST", "/api/akcje/przygotuj"): self._przygotuj,
             ("POST", "/api/akcje/wykonaj"): self._wykonaj,
+            ("POST", "/api/akcje/odblokuj"): self._odblokuj,
+            ("POST", "/api/akcje/zablokuj"): self._zablokuj,
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,
         }
 

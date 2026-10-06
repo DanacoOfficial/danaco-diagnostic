@@ -44,6 +44,42 @@ class PodstawaUwierzytelniania(PrzypadekZKatalogiem):
         return kontekst.exception.kod
 
 
+
+class TestOdblokowania(PodstawaUwierzytelniania):
+    def test_haslo_raz_odblokowuje_naprawy_dla_tego_adresu(self) -> None:
+        u = self.uwierzytelnianie()
+        klucz = u.odblokuj(HASLO_PROBNE, "10.0.0.1")
+        u.sprawdz_odblokowanie(klucz, "10.0.0.1")
+        self.assertEqual(self.kod(u.sprawdz_odblokowanie, klucz, "10.0.0.9"), "odblokowanie-niewazne")
+        self.assertEqual(self.kod(u.sprawdz_odblokowanie, "obcy-klucz", "10.0.0.1"), "odblokowanie-niewazne")
+        self.assertEqual(self.kod(u.sprawdz_odblokowanie, None, "10.0.0.1"), "odblokowanie-niewazne")
+
+    def test_zle_haslo_nie_odblokowuje_i_liczy_sie_do_limitu(self) -> None:
+        u = self.uwierzytelnianie()
+        for _ in range(5):
+            self.assertEqual(self.kod(u.odblokuj, "zle-haslo-xx", "10.0.0.1"), "zle-haslo")
+        self.assertEqual(self.kod(u.odblokuj, HASLO_PROBNE, "10.0.0.1"), "za-duzo-prob")
+
+    def test_wygasa_po_godzinie_bez_uzycia_a_uzycie_przedluza(self) -> None:
+        u = self.uwierzytelnianie()
+        klucz = u.odblokuj(HASLO_PROBNE, "10.0.0.1")
+        self.zegar.przesun(3000)
+        u.sprawdz_odblokowanie(klucz, "10.0.0.1")
+        self.zegar.przesun(3000)
+        u.sprawdz_odblokowanie(klucz, "10.0.0.1")
+        self.zegar.przesun(3601)
+        self.assertEqual(self.kod(u.sprawdz_odblokowanie, klucz, "10.0.0.1"), "odblokowanie-niewazne")
+
+    def test_zablokowanie_i_limit_aktywnych_odblokowan(self) -> None:
+        u = self.uwierzytelnianie()
+        klucz = u.odblokuj(HASLO_PROBNE, "10.0.0.1")
+        u.zablokuj(klucz)
+        self.assertEqual(self.kod(u.sprawdz_odblokowanie, klucz, "10.0.0.1"), "odblokowanie-niewazne")
+        klucze = [u.wydaj_odblokowanie("10.0.0.1") for _ in range(11)]
+        self.assertEqual(self.kod(u.sprawdz_odblokowanie, klucze[0], "10.0.0.1"), "odblokowanie-niewazne")
+        u.sprawdz_odblokowanie(klucze[-1], "10.0.0.1")
+
+
 class TestHasla(PodstawaUwierzytelniania):
     def test_poprawne_i_bledne_haslo(self) -> None:
         u = self.uwierzytelnianie()

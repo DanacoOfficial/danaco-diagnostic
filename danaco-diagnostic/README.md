@@ -37,7 +37,9 @@ nie czyści. Reguła tmpfiles powstaje tylko dla wyjścia w `/danaco/wymiana` (c
 2. Gdy usługa jest osiągalna, strona odświeża stan co 5 s i włącza przyciski napraw; gdy nie — pokazuje, od kiedy jest
    stan z pliku, i wyłącza przyciski z podaniem powodu.
 3. Naprawa: przycisk → okno z opisem skutków, ryzykiem i informacją, czy da się ją cofnąć → hasło właściciela
-   (to samo co polecenie `/haslo`) → wynik. Restart serwera wymaga dodatkowo wpisania nazwy serwera.
+   (to samo co polecenie `/haslo`) → wynik. Hasło wpisuje się raz: po połączeniu strona sama pyta o nie (raz na kartę)
+   albo prosi o nie pierwsza naprawa; potem naprawy są odblokowane do zamknięcia karty albo godziny bez napraw (kłódka
+   w nagłówku pokazuje stan i blokuje wcześniej). Restart serwera zawsze wymaga hasła i wpisania nazwy serwera.
 4. Naprawy przyjmuje wyłącznie danaco-nexus; akcję na danaco-server wykonuje on na polecenie podpisane przez nexus.
 5. Pięć błędnych haseł z jednego adresu blokuje ten adres na 15 minut, dziesięć w godzinie blokuje wszystkie naprawy na godzinę.
 
@@ -239,6 +241,12 @@ zapisuje się także wtedy, gdy żądanie odpada przed walidacją celu (`wynik=o
 plik nie jest zmieniany). Limit: 5 błędów z adresu w 15 min blokuje adres na 15 min, 10 błędów łącznie w 60 min blokuje wszystkie naprawy
 na 60 min, po błędzie 2 s zwłoki; liczniki są w pamięci usługi (restart je zeruje — świadomie, restart wymaga roota). Hasła nie widać w
 dzienniku, plikach ani poleceniach do drugiego serwera.
+
+**Odblokowanie**: `POST /api/akcje/odblokuj {"haslo"}` (te same limity prób) albo udane `wykonaj` z hasłem zwraca
+`{"odblokowanie", "bezczynnosc_s": 3600}` — losowy klucz w pamięci usługi, związany z adresem, ważny do godziny bez użycia
+(każde użycie przedłuża), najwyżej 10 aktywnych. `wykonaj` przyjmuje wtedy `{"token", "odblokowanie"}` zamiast hasła; nie dotyczy
+`restart-serwera`. `POST /api/akcje/zablokuj {"odblokowanie"}` unieważnia klucz. Strona trzyma klucz w `sessionStorage` karty.
+Zdarzenia dziennika: `odblokowanie`, `zablokowanie`; klucza nie widać w dzienniku.
 
 **Akcje na danaco-server**: hasło sprawdza tylko danaco-nexus. Po sprawdzeniu wysyła polecenie `{"akcja", "cel", "tryb": "przygotuj"|"wykonaj",
 "zlecil", "czas", "nonce"}` (JSON z posortowanymi kluczami) z nagłówkiem `X-Danaco-Diagnostic-Podpis: HMAC-SHA256(klucz, treść)` — HTTP przez

@@ -1,9 +1,11 @@
-"""Hasło właściciela (przez moduł haslo.py), limit prób, jednorazowe tokeny akcji i podpisy między serwerami.
+"""Hasło właściciela (przez moduł haslo.py), limit prób, jednorazowe tokeny akcji, odblokowanie napraw i podpisy
+między serwerami.
 
 Hasło jest sprawdzane wyłącznie funkcjami `wczytaj()` i `zgodne(haslo, zapis)` modułu wskazanego w ustawieniach
 (`haslo_modul`); moduł jest ładowany przy każdym sprawdzeniu, więc jego zmiany działają bez restartu usługi.
 Hasło nie jest logowane, zapisywane ani przekazywane dalej — do drugiego serwera idzie tylko polecenie podpisane
-kluczem serwerów (HMAC-SHA256).
+kluczem serwerów (HMAC-SHA256). Po poprawnym haśle strona dostaje losowy klucz odblokowania napraw, ważny dla jednego
+adresu, dopóki jest używany (wygasa po godzinie bez napraw); trzymany tylko w pamięci usługi.
 """
 
 import fcntl
@@ -37,6 +39,8 @@ MAKS_DLUGOSC_HASLA = 256
 TOLERANCJA_CZASU_S = 30
 WAZNOSC_NONCE_S = 120
 NAZWA_PLIKU_NONCE = "nonce"
+BEZCZYNNOSC_ODBLOKOWANIA_S = 3600
+MAKS_ODBLOKOWAN = 10
 
 
 class BladAkcji(Exception):
@@ -47,6 +51,12 @@ class BladAkcji(Exception):
         self.kod = kod
         self.komunikat = komunikat
         self.dodatkowe = dodatkowe
+
+
+@dataclass
+class Odblokowanie:
+    zrodlo: str
+    wygasa: float
 
 
 @dataclass
@@ -75,6 +85,7 @@ class Uwierzytelnianie:
         self._blokada = threading.Lock()
         self._kolejka_hasel = threading.Lock()
         self._tokeny: OrderedDict[str, Token] = OrderedDict()
+        self._odblokowania: OrderedDict[str, Odblokowanie] = OrderedDict()
         self._bledy_adresow: dict[str, deque[float]] = {}
         self._blokady_adresow: dict[str, float] = {}
         self._bledy_lacznie: deque[float] = deque()
@@ -215,6 +226,42 @@ class Uwierzytelnianie:
             if wpis is None or wpis.wygasa <= self._zegar() or wpis.zrodlo != zrodlo:
                 raise BladAkcji("token-niewazny", "Czas na potwierdzenie minął albo to potwierdzenie zostało już użyte. Rozpocznij naprawę od nowa.")
             return wpis
+
+    # --- odblokowanie napraw jednym hasłem ------------------------------------------------------
+
+    def odblokuj(self, haslo: str, zrodlo: str) -> str:
+        """Sprawdza hasło (z limitami prób) i wydaje klucz odblokowania napraw dla adresu `zrodlo`."""
+        self.sprawdz_haslo(haslo, zrodlo)
+        return self.wydaj_odblokowanie(zrodlo)
+
+    def wydaj_odblokowanie(self, zrodlo: str) -> str:
+        """Klucz odblokowania; wołać wyłącznie po poprawnym haśle."""
+        klucz = secrets.token_urlsafe(32)
+        with self._blokada:
+            teraz = self._zegar()
+            for stary in [k for k, wpis in self._odblokowania.items() if wpis.wygasa <= teraz]:
+                del self._odblokowania[stary]
+            while len(self._odblokowania) >= MAKS_ODBLOKOWAN:
+                self._odblokowania.popitem(last=False)
+            self._odblokowania[klucz] = Odblokowanie(zrodlo, teraz + BEZCZYNNOSC_ODBLOKOWANIA_S)
+        return klucz
+
+    def sprawdz_odblokowanie(self, klucz: str, zrodlo: str) -> None:
+        """Przechodzi, gdy klucz jest ważny i pochodzi z tego samego adresu; każde użycie przedłuża ważność o godzinę."""
+        self.sprawdz_blokady(zrodlo)
+        with self._blokada:
+            teraz = self._zegar()
+            wpis = self._odblokowania.get(klucz) if isinstance(klucz, str) else None
+            if wpis is None or wpis.wygasa <= teraz or wpis.zrodlo != zrodlo:
+                if wpis is not None and wpis.wygasa <= teraz:
+                    del self._odblokowania[klucz]
+                raise BladAkcji("odblokowanie-niewazne", "Odblokowanie napraw wygasło. Wpisz hasło jeszcze raz.")
+            wpis.wygasa = teraz + BEZCZYNNOSC_ODBLOKOWANIA_S
+
+    def zablokuj(self, klucz: str) -> None:
+        with self._blokada:
+            if isinstance(klucz, str):
+                self._odblokowania.pop(klucz, None)
 
     # --- podpisy między serwerami --------------------------------------------------------------
 

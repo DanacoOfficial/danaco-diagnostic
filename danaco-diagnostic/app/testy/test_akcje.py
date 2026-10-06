@@ -383,6 +383,15 @@ class TestRestartuSerwera(PodstawaAkcji):
         self.restart_zaplanowany = True
         self.assertEqual(self.kod_bledu(self.przygotuj, "restart-serwera"), "cel-niedozwolony")
 
+    def test_odblokowanie_nie_wystarcza_do_restartu_serwera(self) -> None:
+        klucz = self.akcje.odblokuj({"haslo": HASLO_PROBNE}, "10.0.0.1")["odblokowanie"]
+        token = self.przygotuj("restart-serwera")["token"]
+        zadanie = {"token": token, "odblokowanie": klucz, "potwierdzenie": "danaco-nexus"}
+        self.assertEqual(self.kod_bledu(self.akcje.wykonaj, zadanie, "10.0.0.1"), "zle-haslo")
+        self.assertFalse(any(p[0] == "systemd-run" for p in self.polecenia))
+        token = self.przygotuj("restart-serwera")["token"]
+        self.assertNotIn("odblokowanie", self.wykonaj(token, potwierdzenie="danaco-nexus"))
+
     def test_zle_haslo_przy_poprawnym_potwierdzeniu_nie_restartuje(self) -> None:
         token = self.przygotuj("restart-serwera")["token"]
         self.assertEqual(self.kod_bledu(self.wykonaj, token, haslo="zle-haslo-xx", potwierdzenie="danaco-nexus"), "zle-haslo")
@@ -396,6 +405,31 @@ class TestPrzepływuIDziennika(PodstawaAkcji):
         self.assertEqual(self.kod_bledu(self.wykonaj, token), "token-niewazny")
         token = self.przygotuj("zwolnij-pamiec-podreczna")["token"]
         self.assertEqual(self.kod_bledu(self.akcje.wykonaj, {"token": token}, "10.0.0.1"), "zle-zadanie")
+
+    def test_haslo_wpisane_raz_odblokowuje_kolejne_naprawy(self) -> None:
+        odpowiedz = self.akcje.odblokuj({"haslo": HASLO_PROBNE}, "10.0.0.1")
+        self.assertEqual(odpowiedz["bezczynnosc_s"], 3600)
+        klucz = odpowiedz["odblokowanie"]
+        for _ in range(2):
+            token = self.przygotuj("zwolnij-pamiec-podreczna")["token"]
+            self.assertTrue(self.akcje.wykonaj({"token": token, "odblokowanie": klucz}, "10.0.0.1")["ok"])
+        token = self.przygotuj("zwolnij-pamiec-podreczna", zrodlo="10.0.0.9")["token"]
+        self.assertEqual(self.kod_bledu(self.akcje.wykonaj, {"token": token, "odblokowanie": klucz}, "10.0.0.9"), "odblokowanie-niewazne")
+        self.akcje.zablokuj({"odblokowanie": klucz}, "10.0.0.1")
+        token = self.przygotuj("zwolnij-pamiec-podreczna")["token"]
+        self.assertEqual(self.kod_bledu(self.akcje.wykonaj, {"token": token, "odblokowanie": klucz}, "10.0.0.1"), "odblokowanie-niewazne")
+        self.assertEqual(self.kod_bledu(self.akcje.odblokuj, {"haslo": "zle-haslo-xx"}, "10.0.0.1"), "zle-haslo")
+        self.assertEqual(self.kod_bledu(self.akcje.odblokuj, {}, "10.0.0.1"), "zle-zadanie")
+        tekst = "\n".join(t for _, t in self.wpisy)
+        self.assertIn("zdarzenie=odblokowanie", tekst)
+        self.assertIn("zdarzenie=zablokowanie", tekst)
+        self.assertNotIn(klucz, tekst)
+
+    def test_naprawa_z_haslem_zwraca_odblokowanie(self) -> None:
+        token = self.przygotuj("zwolnij-pamiec-podreczna")["token"]
+        klucz = self.wykonaj(token)["odblokowanie"]
+        token = self.przygotuj("zwolnij-pamiec-podreczna")["token"]
+        self.assertTrue(self.akcje.wykonaj({"token": token, "odblokowanie": klucz}, "10.0.0.1")["ok"])
 
     def test_token_z_innego_adresu(self) -> None:
         token = self.przygotuj("zwolnij-pamiec-podreczna", zrodlo="10.0.0.1")["token"]

@@ -38,6 +38,9 @@ async function otworz(przegladarka, opcje = {}) {
     viewport: { width: opcje.szerokosc || 1366, height: opcje.wysokosc || 900 }, locale: "pl-PL", timezoneId: "Europe/Warsaw",
     colorScheme: opcje.schemat || "light", reducedMotion: opcje.ruch || "no-preference",
   });
+  if (!opcje.pytanieOHaslo) {
+    await kontekst.addInitScript(() => { try { sessionStorage.setItem("danaco-diagnostic-zapytano-o-haslo", "1"); } catch (_) { /* brak pamięci karty */ } });
+  }
   const strona = await kontekst.newPage();
   const bledy = [];
   strona.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !IGNOROWANE_BLEDY.test(m.text())) bledy.push(m.text()); });
@@ -466,6 +469,60 @@ async function scenariuszOkienNaprawy(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszOdblokowania(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { pytanieOHaslo: true });
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", wygasa_s: 120 });
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/uslugi/danaco-nexus-api.service"));
+  await naZywo(strona);
+  const okno = strona.locator("#okno-akcji");
+  const tekst = async () => (await okno.innerText()).replace(/\s+/g, " ");
+  const klodka = strona.locator("#przycisk-naprawy");
+  const odblokowane = () => klodka.evaluate((p) => p.classList.contains("odblokowane"));
+  await strona.waitForFunction(() => document.querySelector("#okno-akcji h2")?.textContent === "Odblokuj naprawy", null, { timeout: 8000 });
+  wynik("odblokowanie: po połączeniu strona sama prosi o hasło", /Wpisz hasło właściciela raz/.test(await tekst()) && /zawsze wymaga hasła/.test(await tekst()));
+  await okno.locator("#okno-wykonaj").click();
+  wynik("odblokowanie: puste hasło jest odrzucane", /Wpisz hasło/.test(await okno.locator("#okno-blad-tekst").innerText()));
+  await okno.locator("#okno-haslo").fill("zle");
+  await okno.locator("#okno-wykonaj").click();
+  await strona.waitForFunction(() => /Nieprawidłowe/.test(document.querySelector("#okno-blad-tekst")?.textContent || ""), null, { timeout: 8000 });
+  wynik("odblokowanie: złe hasło zostawia naprawy zablokowane", !(await odblokowane()));
+  await okno.locator("#okno-haslo").fill("dobre");
+  await okno.locator("#okno-wykonaj").click();
+  await strona.waitForFunction(() => !document.querySelector("#okno-akcji").open, null, { timeout: 8000 });
+  wynik("odblokowanie: dobre hasło zamyka okno i odblokowuje naprawy", await odblokowane());
+
+  await strona.locator(".panel-akcji button", { hasText: "Uruchom ponownie" }).click();
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  wynik("odblokowanie: okno naprawy nie pyta o hasło", (await okno.locator("#okno-haslo").count()) === 0 && /hasło nie jest potrzebne/.test(await tekst()));
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  const wyslane = (await licznik()).ostatnieWykonanie;
+  wynik("odblokowanie: naprawa wysyła klucz zamiast hasła", wyslane && !wyslane.haslo && wyslane.odblokowanie === "klucz-2", JSON.stringify(wyslane));
+  await strona.keyboard.press("Escape");
+
+  await strona.reload();
+  await naZywo(strona);
+  await strona.waitForTimeout(500);
+  wynik("odblokowanie: po odświeżeniu karta pamięta odblokowanie i nie pyta drugi raz", (await odblokowane()) && !(await okno.evaluate((d) => d.open)));
+
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "odblokowanie-niewazne" });
+  await strona.locator(".panel-akcji button", { hasText: "Uruchom ponownie" }).click();
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-haslo").waitFor({ timeout: 10000 });
+  wynik("odblokowanie: po wygaśnięciu klucza okno prosi o hasło", !(await odblokowane()) && (await licznik()).przygotuj === 2);
+  await strona.keyboard.press("Escape");
+
+  await klodka.click();
+  await okno.locator("#okno-haslo").fill("dobre");
+  await okno.locator("#okno-wykonaj").click();
+  await strona.waitForFunction(() => document.querySelector("#przycisk-naprawy").classList.contains("odblokowane"), null, { timeout: 8000 });
+  await klodka.click();
+  await strona.waitForFunction(() => !document.querySelector("#przycisk-naprawy").classList.contains("odblokowane"), null, { timeout: 8000 });
+  wynik("odblokowanie: kłódka odblokowuje i blokuje naprawy", (await licznik()).zablokuj === 1);
+  wynik("odblokowanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function scenariuszOkienKazdejNaprawy(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/"));
@@ -702,7 +759,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszOdblokowania, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 });

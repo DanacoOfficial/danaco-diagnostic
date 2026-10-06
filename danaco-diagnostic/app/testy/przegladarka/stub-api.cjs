@@ -7,7 +7,7 @@ const fs = require("fs");
 const port = Number(process.argv[2]);
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 let scenariusz = { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 };
-let licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0 };
+let licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, odblokuj: 0, zablokuj: 0, ostatnieWykonanie: null };
 let numerTokenu = 0;
 
 const naglowki = (zadanie) => ({
@@ -84,7 +84,7 @@ http.createServer((zadanie, wynik) => {
     switch (zadanie.url) {
       case "/_scenariusz":
         scenariusz = Object.assign(scenariusz, cialo);
-        licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0 };
+        licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, odblokuj: 0, zablokuj: 0, ostatnieWykonanie: null };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_stan":
         stan = cialo;
@@ -110,7 +110,15 @@ http.createServer((zadanie, wynik) => {
         if (scenariusz.przygotuj === "zerwij") return zadanie.socket.destroy();
         return odpowiedz(zadanie, wynik, 409, { ok: false, kod: scenariusz.przygotuj, komunikat: `Komunikat usługi dla kodu ${scenariusz.przygotuj}.` });
       case "/api/akcje/wykonaj":
+        licznik.ostatnieWykonanie = { haslo: !!(cialo && cialo.haslo), odblokowanie: (cialo && cialo.odblokowanie) || null };
         return wykonanie(zadanie, wynik);
+      case "/api/akcje/odblokuj":
+        licznik.odblokuj += 1;
+        if (cialo && cialo.haslo === "dobre") return odpowiedz(zadanie, wynik, 200, { ok: true, odblokowanie: "klucz-" + licznik.odblokuj, bezczynnosc_s: 3600 });
+        return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "zle-haslo", komunikat: "Nieprawidłowe hasło." });
+      case "/api/akcje/zablokuj":
+        licznik.zablokuj += 1;
+        return odpowiedz(zadanie, wynik, 200, { ok: true });
       default:
         return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: "Nie ma takiej ścieżki." });
     }
