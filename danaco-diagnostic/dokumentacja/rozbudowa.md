@@ -17,6 +17,9 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
   urządzenia Windows Hello, zalogowane urządzenia.
 - Wykonuje jedna sesja, etap po etapie, z zapisem stanu na bieżąco.
 - Kod w repozytorium `DanacoGroup/danaco-serwer-config` (prywatne, GitHub tylko jako repozytorium).
+- Poczta: wysyłka z `noreply@danaco-group.pl` przez pocztę firmową (`mail.danaco-group.pl`, dziś Stalwart
+  „Danaco Hotmail” na danaco-system, docelowo danaco-server). Poczty Nexusa na danaco-nexus nie używać.
+  Danaco Console też wysyła z tego konta; przy powrocie do tamtego projektu przepnie się na własną domenę.
 
 ## Etapy
 | Nr | Etap | Stan |
@@ -32,6 +35,22 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
 - 06.10.2026 ok. 19:20 UTC: repozytorium wysłane na GitHub (`main`, tag `danaco-diagnostic-v1.0.0`);
   plan zaakceptowany; start etapu 1.
 
+- 06.10.2026 ok. 19:30 UTC: rekord DNS `diagnostyka.danaco-group.pl A 5.39.69.152` (strefa OVH, skrypt
+  `ustaw-dns.py` z repozytorium Nexusa uruchomiony z kopii w `$TMPDIR` z plikiem strefy danaco-group.pl);
+  hasło `noreply@danaco-group.pl` skopiowane z danaco-system (`/etc/danaco/danaco-hotmail/noreply.haslo`) do
+  `/etc/danaco/danaco-diagnostic/poczta.haslo` (root 0600); logowanie SMTP z danaco-nexus na
+  `mail.danaco-group.pl:587` sprawdzone.
+
+## Projekt etapu 1
+- Usługa: dodatkowy nasłuch `127.0.0.1:9182` tylko dla bramy Caddy; adres klienta z `X-Forwarded-For`, bez
+  wyjątku dla narzędzi lokalnych, wymagany nagłówek `Origin`.
+- Logowanie: hasło → logowanie wstępne (5 min) → Windows Hello (WebAuthn, tylko pod adresem publicznym) albo
+  kod z e-maila (6 cyfr, 10 min, 5 prób) → sesja. Po logowaniu kodem strona proponuje dodanie urządzenia.
+  E-mail do właściciela przy logowaniu kodem i przy dodaniu urządzenia.
+- Profil właściciela: `/etc/danaco/danaco-diagnostic/wlasciciel.json` (e-mail, urządzenia WebAuthn), root 0600.
+- Brama: `/etc/caddy/witryny/diagnostyka.caddy` → `127.0.0.1:9182`; wystawienie dopiero po działającym drugim
+  kroku.
+
 ## Następny krok
-Etap 1: rozpoznanie DNS domeny danaco-group.pl, konfiguracji Caddy na danaco-nexus i bibliotek do
-weryfikacji WebAuthn (Windows Hello) w Pythonie usługi.
+Etap 1: kod usługi — moduły `cbor.py`, `klucze_dostepu.py`, `profil.py`, `poczta.py`, logowanie dwuetapowe
+w `uwierzytelnianie.py`/`akcje.py`/`serwer.py`, nasłuch bramy; potem strona, testy, Caddy.
