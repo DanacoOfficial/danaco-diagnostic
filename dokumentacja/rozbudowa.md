@@ -118,7 +118,7 @@ Do zrobienia w etapie 1, po kolei:
 2. Na koncie przejmującym: `danaco-przejmij-sesje 65b14cfa`, potem `cd /danaco && claude --resume
    65b14cfa-9eb3-48ac-87ae-3fe2f83ac555` (albo w aplikacji: nowa sesja w `/danaco` i wznowienie z listy).
    Gdy wznowienie się nie da: nowa sesja, polecenie „przejmij sesję 65b14cfa i kontynuuj rozbudowę diagnostyki”.
-3. Kontynuujący czyta ten plik i `git -C /danaco-projects/danaco-serwer-diagnostic/repozytorium log --oneline -5`
+3. Kontynuujący czyta ten plik i `git -C /danaco-projects/danaco-diagnostic/repozytorium log --oneline -5`
    (gałąź `main`) i zaczyna od sekcji „Następny krok”.
 4. Zasady właściciela, których trzymać się bezwzględnie: odpowiedzi krótkie i prostym językiem; tylko jasny
    motyw; ekrany bez akapitów objaśnień; poczta Nexusa (danaco-nexus) nie do tych celów — tylko
@@ -164,7 +164,7 @@ Do zrobienia w etapie 1, po kolei:
   potem ponowna instalacja).
 
 - 06.10 ok. 23:25 UTC, polecenie właściciela: repozytorium w nowym układzie katalogów —
-  `/danaco-projects/danaco-serwer-diagnostic/repozytorium` (wcześniej `/danaco/projekty/danaco-serwer-config`),
+  `/danaco-projects/danaco-diagnostic/repozytorium` (wcześniej `/danaco/projekty/danaco-serwer-config`),
   na GitHubie przemianowane na DanacoGroup/danaco-serwer-diagnostic, program w korzeniu repozytorium (bez podkatalogu
   `danaco-diagnostic/`). Działający program bez zmian w `/danaco-diagnostic`; wdrożenie z nowego miejsca sprawdzone
   (5 serwerów, wersja `334eb16`).

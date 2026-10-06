@@ -4,7 +4,7 @@
 |---|---|
 | Data | 04.10.2026, zakończenie ok. 12:25 UTC; poprawka U13 13:08 UTC; zmiana nazw (program, tunel, opisy katalogów) 15:00–15:55 UTC |
 | Sesja | `b938a2ed` (orkiestracja `wf_50532d22-4aa`), faza końcowa i zmiany po raporcie z sesji `d5969700` |
-| Repozytorium | `/danaco-projects/danaco-serwer-diagnostic/repozytorium`, `main` = `5a35fca`; tag `danaco-diagnostic-v1.0.0` na scaleniu `3914bab` (bez wypychania na GitHub) |
+| Repozytorium | `/danaco-projects/danaco-diagnostic/repozytorium`, `main` = `5a35fca`; tag `danaco-diagnostic-v1.0.0` na scaleniu `3914bab` (bez wypychania na GitHub) |
 | Wdrożenie | danaco-nexus i danaco-server, wersja `5a35fca`, katalog `/danaco-diagnostic` (katalog `diagnostic` dysku danych podpięty wpisem w `/etc/fstab`) |
 
 Rozdziały od „Stan usług po wdrożeniu” do „Rekomendowany następny krok” opisują stan z 12:25 UTC pod dawnymi nazwami
@@ -244,7 +244,7 @@ pełnym zestawem dwiema komendami (konto admin) i jako root: 0 wpisów spoza us�
   szewronu; jasny i ciemny), podstrony pod adresami `#` (pulpit → serwer → obszar → szczegóły), okruszki, przejścia,
   tabele z priorytetami kolumn (bez ucinania i nakładania), „Pokaż więcej” przy dużych listach, teksty napisane
   od nowa po ludzku. Orkiestracja `wf_fe063899-dac` (4 agentów: projektant, redaktor, wykonawca, weryfikator).
-  Wyniki: `/danaco-projects/danaco-serwer-diagnostic/repozytorium/dokumentacja/interfejs/`.
+  Wyniki: `/danaco-projects/danaco-diagnostic/repozytorium/dokumentacja/interfejs/`.
 - Kod: `main` = `4ec75d8` (scalenie `c7defc8`, potem `bedaaa1` RequiresMountsFor z ustawień, `3c16856` kafelek drogi
   w sieci, `4ec75d8` nagłówki bloków w dwóch kolumnach na jednej wysokości). Wdrożone na oba serwery.
 - Weryfikacja: 287 testów OK, test przeglądarkowy OK (po każdej poprawce), instalator `--sprawdz` bez błędów na obu

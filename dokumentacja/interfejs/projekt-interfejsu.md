@@ -2,7 +2,7 @@
 
 | Pole | Wartość |
 |---|---|
-| Program | `danaco-diagnostic` (`/danaco-projects/danaco-serwer-diagnostic/repozytorium`, gałąź `main` = `5a35fca`) |
+| Program | `danaco-diagnostic` (`/danaco-projects/danaco-diagnostic/repozytorium`, gałąź `main` = `5a35fca`) |
 | Dotyczy | `app/szablon/index.html`, `app/danaco_diagnostic/strona.py`, teksty w modułach Pythona, nowe pola stanu |
 | Wzór wyglądu | strona firmowa www.danaco-group.pl (kopia: `/danaco/cache/konta/admin/tmp/witryna-danaco-group`) |
 | Autor | projektant interfejsu (podagent sesji `d5969700`) |
