@@ -191,7 +191,7 @@ async function scenariuszPokazWiecej(przegladarka) {
   await kontekst.close();
 }
 
-/* ---------- Szerokości, motywy, brak przycinania ---------- */
+/* ---------- Szerokości, jasny wygląd przy każdym ustawieniu systemu, brak przycinania ---------- */
 
 /* Wykonywane w stronie: poziome przewijanie, tabela szersza niż jej miejsce, przycisk działania poza tabelą, przycięta komórka,
    kolumna z nazwą ściśnięta poniżej 150 px oraz nakładające się elementy nagłówka aplikacji. */
@@ -242,13 +242,21 @@ async function scenariuszUkladu(przegladarka) {
         await przejdz(strona, trasa);
         for (const x of await strona.evaluate(problemyUkladu)) problemy.push(trasa + ": " + x);
       }
-      wynik(`układ ${szerokosc} px, ${schemat === "dark" ? "ciemny" : "jasny"}: brak poziomego przewijania, przyciętych komórek, ściśniętych nazw i ukrytej kolumny działań`, problemy.length === 0, problemy.slice(0, 4).join(" | "));
+      const system = schemat === "dark" ? "system ciemny" : "system jasny";
+      if (szerokosc === 1366) {
+        const wyglad = await strona.evaluate(() => {
+          const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
+          return { jasnosc: Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b), przelacznik: !!document.getElementById("przycisk-motyw") };
+        });
+        wynik(`wygląd 1366 px, ${system}: strona zawsze jasna, bez przełącznika motywu`, wyglad.jasnosc > 200 && !wyglad.przelacznik, JSON.stringify(wyglad));
+      }
+      wynik(`układ ${szerokosc} px, ${system}: brak poziomego przewijania, przyciętych komórek, ściśniętych nazw i ukrytej kolumny działań`, problemy.length === 0, problemy.slice(0, 4).join(" | "));
       if (szerokosc === 400) {
         await przejdz(strona, "#/serwer/danaco-nexus/uslugi");
         const karta = await strona.evaluate(() => getComputedStyle(document.querySelector("#tabela-uslugi tbody tr")).display);
-        wynik(`układ 400 px, ${schemat}: wiersze tabeli są kartami`, karta === "grid", karta);
+        wynik(`układ 400 px, ${system}: wiersze tabeli są kartami`, karta === "grid", karta);
       }
-      wynik(`układ ${szerokosc} px, ${schemat}: brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy));
+      wynik(`układ ${szerokosc} px, ${system}: brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy));
       await kontekst.close();
     }
   }
@@ -654,7 +662,7 @@ async function scenariuszDostepnosc(przegladarka) {
       await przejdz(strona, trasa);
       for (const v of await naruszenia(strona)) wszystkie.push(trasa + " " + v);
     }
-    const opis = `${schemat === "dark" ? "ciemny" : "jasny"}, ${szerokosc} px`;
+    const opis = `${schemat === "dark" ? "system ciemny" : "system jasny"}, ${szerokosc} px`;
     wynik(`dostępność (${opis}): ${trasy.length} stron bez naruszeń axe-core`, wszystkie.length === 0, wszystkie.slice(0, 6).join("; "));
     if (szerokosc === 1366) {
       await przejdz(strona, "#/serwer/danaco-nexus/uslugi/danaco-nexus-api.service");

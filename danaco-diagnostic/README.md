@@ -63,8 +63,8 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 - Każdy przycisk, kolumna, kolor i wskaźnik ma opis w dymku — pełnym zdaniem: co to jest, co zrobi akcja, jakie ma skutki,
   czy da się ją cofnąć. Dymek pojawia się po najechaniu kursorem, po zaznaczeniu klawiaturą (Tab; strzałki, Home i End w
   tabelach, wykresach, wstędze i liczbach) i po dotknięciu na telefonie. Esc chowa dymek, znak zapytania otwiera pomoc.
-  Kolor nigdy nie jest jedyną informacją: zawsze towarzyszą mu słowo i kształt znaczka. Przycisk „Wygląd” przełącza jasny
-  i ciemny wygląd.
+  Kolor nigdy nie jest jedyną informacją: zawsze towarzyszą mu słowo i kształt znaczka. Strona ma tylko jasny wygląd, także przy
+  ciemnym motywie systemu.
 
 ### Naprawy: ryzyko i cofnięcie
 Okno potwierdzenia pokazuje opis z żywych danych serwera, co się stanie, ryzyko (niskie, średnie, wysokie — kolorem, słowem

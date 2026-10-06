@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" id="polityka-tresci" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <title>Stan serwerów Danaco</title>
 <link rel="icon" type="image/png" href="zasob:znak-64.png">
 <style>
@@ -99,59 +99,6 @@
   --kroj-mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
 }
 
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --tlo: #0E1626;
-  --tlo-pasma: linear-gradient(180deg, #15203A 0%, #0E1626 88%);
-  --powierzchnia: #18243F; --powierzchnia-2: #1E2C4B; --powierzchnia-3: #24345A; --powierzchnia-chlodna: #0B1322;
-  --linia: rgba(245, 248, 251, 0.12); --linia-chlodna: rgba(245, 248, 251, 0.08); --linia-mocna: rgba(245, 248, 251, 0.22);
-  --linia-tusz: rgba(245, 248, 251, 0.55);
-  --tekst-silny: #F5F8FB; --tekst: #C7D2DF; --tekst-2: #93A1B3; --tekst-3: #93A1B3; --naglowek: #ECF8FE;
-  --zloto: #FDD000; --zloto-linia: #FDD000;
-  --niebieski: #1AB4EA; --niebieski-tekst: #66C8EE;
-  --przycisk-tlo: #F5F8FB; --przycisk-tekst: #131D33; --przycisk-tlo-najechany: #FDD000;
-  --fokus: #FDD000;
-  --tor: rgba(245, 248, 251, 0.10);
-  --zaslona: rgba(5, 9, 18, 0.72);
-  --dymek-tlo: #F5F8FB; --dymek-tekst: #131D33;
-  --naglowek-aplikacji-tlo: rgba(14, 22, 38, 0.92);
-  --ok: #5FD39A; --ok-tlo: #12301F; --ok-wyp: #3FBF7F; --ok-linia: #2E6B4C;
-  --uwaga: #FEE45C; --uwaga-tlo: #33290A; --uwaga-wyp: #E6BC00; --uwaga-linia: #7A6100;
-  --krytyczne: #FF8A80; --krytyczne-tlo: #3A1A1E; --krytyczne-wyp: #F0645A; --krytyczne-linia: #8C3B36;
-  --info: #66C8EE; --info-tlo: #10304A; --info-wyp: #1AB4EA; --info-linia: #14406A;
-  --neutralne: #C3CCD6; --neutralne-tlo: #1F2B45; --neutralne-wyp: #6B7785; --neutralne-linia: rgba(245, 248, 251, 0.18);
-  --niebezpieczny: #FF8A80; --niebezpieczny-najechany: #FFB3AC; --na-niebezpiecznym: #2B0907;
-  --cien-1: 0 1px 2px rgba(0, 0, 0, 0.4); --cien-2: 0 4px 12px rgba(0, 0, 0, 0.4); --cien-karty: 0 14px 36px rgba(0, 0, 0, 0.35);
-  --cien-skrotu: 0 18px 44px -30px rgba(0, 0, 0, 0.6); --cien-okna: 0 22px 48px rgba(0, 0, 0, 0.55); --cien-naglowka: 0 2px 24px rgba(0, 0, 0, 0.45);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --tlo: #0E1626;
-    --tlo-pasma: linear-gradient(180deg, #15203A 0%, #0E1626 88%);
-    --powierzchnia: #18243F; --powierzchnia-2: #1E2C4B; --powierzchnia-3: #24345A; --powierzchnia-chlodna: #0B1322;
-    --linia: rgba(245, 248, 251, 0.12); --linia-chlodna: rgba(245, 248, 251, 0.08); --linia-mocna: rgba(245, 248, 251, 0.22);
-    --linia-tusz: rgba(245, 248, 251, 0.55);
-    --tekst-silny: #F5F8FB; --tekst: #C7D2DF; --tekst-2: #93A1B3; --tekst-3: #93A1B3; --naglowek: #ECF8FE;
-    --zloto: #FDD000; --zloto-linia: #FDD000;
-    --niebieski: #1AB4EA; --niebieski-tekst: #66C8EE;
-    --przycisk-tlo: #F5F8FB; --przycisk-tekst: #131D33; --przycisk-tlo-najechany: #FDD000;
-    --fokus: #FDD000;
-    --tor: rgba(245, 248, 251, 0.10);
-    --zaslona: rgba(5, 9, 18, 0.72);
-    --dymek-tlo: #F5F8FB; --dymek-tekst: #131D33;
-    --naglowek-aplikacji-tlo: rgba(14, 22, 38, 0.92);
-    --ok: #5FD39A; --ok-tlo: #12301F; --ok-wyp: #3FBF7F; --ok-linia: #2E6B4C;
-    --uwaga: #FEE45C; --uwaga-tlo: #33290A; --uwaga-wyp: #E6BC00; --uwaga-linia: #7A6100;
-    --krytyczne: #FF8A80; --krytyczne-tlo: #3A1A1E; --krytyczne-wyp: #F0645A; --krytyczne-linia: #8C3B36;
-    --info: #66C8EE; --info-tlo: #10304A; --info-wyp: #1AB4EA; --info-linia: #14406A;
-    --neutralne: #C3CCD6; --neutralne-tlo: #1F2B45; --neutralne-wyp: #6B7785; --neutralne-linia: rgba(245, 248, 251, 0.18);
-    --niebezpieczny: #FF8A80; --niebezpieczny-najechany: #FFB3AC; --na-niebezpiecznym: #2B0907;
-    --cien-1: 0 1px 2px rgba(0, 0, 0, 0.4); --cien-2: 0 4px 12px rgba(0, 0, 0, 0.4); --cien-karty: 0 14px 36px rgba(0, 0, 0, 0.35);
-    --cien-skrotu: 0 18px 44px -30px rgba(0, 0, 0, 0.6); --cien-okna: 0 22px 48px rgba(0, 0, 0, 0.55); --cien-naglowka: 0 2px 24px rgba(0, 0, 0, 0.45);
-  }
-}
-
 /* ---------- Podstawy ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: calc(var(--wysokosc-gory) + 24px); }
@@ -214,13 +161,6 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
 .gora-wnetrze { display: flex; align-items: center; gap: clamp(8px, 1.6vw, 28px); min-height: var(--wysokosc-gory); }
 .logo { display: flex; align-items: center; flex: none; }
 .logo img { height: 32px; width: auto; }
-.logo-ciemny { display: none; }
-:root[data-theme="dark"] .logo-jasny { display: none; }
-:root[data-theme="dark"] .logo-ciemny { display: block; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .logo-jasny { display: none; }
-  :root:not([data-theme="light"]) .logo-ciemny { display: block; }
-}
 .gora-nazwa {
   display: flex; align-items: center; gap: clamp(8px, 1.6vw, 24px); flex: none;
   font: 600 0.8125rem/1.2 var(--kroj-etykiety); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tekst-silny);
@@ -287,8 +227,6 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
   background: url("zasob:motyw-szewron.png") no-repeat center / contain;
   filter: grayscale(1) brightness(1.5) contrast(0.55); opacity: 0.25;
 }
-:root[data-theme="dark"] .naglowek-strony.ze-znakiem::before { opacity: 0.08; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .naglowek-strony.ze-znakiem::before { opacity: 0.08; } }
 .okruszki ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; }
 .okruszki li { display: inline-flex; align-items: center; min-width: 0; }
 .okruszki li + li::before { content: "/"; padding: 0 10px; color: var(--tekst-3); }
@@ -324,7 +262,6 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
 .statystyka .k-liczba.slowna { font-size: clamp(1.375rem, 1.2rem + 0.6vw, 1.75rem); line-height: 1.15; padding-top: 4px; }
 .statystyka-link { position: relative; padding-right: 28px; }
 .statystyka-link .szewron { position: absolute; right: 0; top: 4px; width: 20px; height: 20px; color: var(--blue-700); transition: transform var(--czas-zwykly) var(--ruch-sprezyna), color var(--czas-krotki); }
-:root[data-theme="dark"] .statystyka-link .szewron { color: var(--niebieski-tekst); }
 .statystyka-link:hover .szewron, .statystyka-link:focus-visible .szewron { color: var(--brand-yellow); transform: translateX(4px); }
 .statystyka-link:hover .k-etykieta { color: var(--tekst-silny); }
 
@@ -370,10 +307,6 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
   .obszary-lista { display: flex; flex-wrap: wrap; gap: 8px; }
   .obszar-link { min-height: 36px; padding: 0 14px; border: 1px solid var(--linia); border-radius: var(--promien-pigulki); font-size: 0.875rem; }
   .obszar-link[aria-current="page"] { background: var(--granat); color: #FFFFFF; border-color: var(--granat); }
-  :root[data-theme="dark"] .obszar-link[aria-current="page"] { background: var(--przycisk-tlo); color: var(--przycisk-tekst); }
-}
-@media (max-width: 1199px) and (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .obszar-link[aria-current="page"] { background: var(--przycisk-tlo); color: var(--przycisk-tekst); }
 }
 @media (max-width: 819px) {
   .obszary .obszary-rozwin { display: flex; width: 100%; justify-content: space-between; }
@@ -394,8 +327,6 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
 .kafelek.krytyczne::before { background: var(--krytyczne-wyp); }
 a.kafelek:hover, a.kafelek:focus-visible { border-color: var(--zloto-linia); box-shadow: var(--cien-karty); transform: translateY(-2px); }
 .szewron { width: 28px; height: 28px; flex: none; color: var(--blue-700); stroke-width: 1.4; transition: transform var(--czas-zwykly) var(--ruch-sprezyna), color var(--czas-krotki); }
-:root[data-theme="dark"] .szewron { color: var(--niebieski-tekst); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .szewron { color: var(--niebieski-tekst); } }
 a.kafelek:hover .szewron, a.kafelek:focus-visible .szewron { color: var(--brand-yellow); transform: translateX(6px); }
 .kafelek-gora { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .kafelek-gora > div { min-width: 0; }
@@ -738,8 +669,6 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 
 /* ---------- Stopka ---------- */
 .stopka { background: #131D33; color: rgba(245, 248, 251, 0.78); padding-block: 40px 32px; }
-:root[data-theme="dark"] .stopka { border-top: 1px solid var(--linia); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .stopka { border-top: 1px solid var(--linia); } }
 .stopka-gora { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 48px; }
 .stopka-gora img { height: 28px; width: auto; }
 .stopka-teksty { flex: 1 1 24rem; display: grid; gap: 4px; font-size: 0.8125rem; min-width: 0; }
@@ -807,7 +736,6 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
     <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.3v4M8 5h.01"/></symbol>
     <symbol id="i-neutralna" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M5.4 8h5.2"/></symbol>
     <symbol id="i-odswiez" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.7-4M13.6 2.3v3.2h-3.2"/></symbol>
-    <symbol id="i-motyw" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12Z" fill="currentColor"/></symbol>
     <symbol id="i-zamknij" viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></symbol>
     <symbol id="i-szewron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
     <symbol id="i-szewron-podwojny" viewBox="0 0 24 24"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></symbol>
@@ -823,15 +751,13 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 <header class="gora" id="gora">
   <div class="opakowanie gora-wnetrze">
     <a class="logo" href="#/" id="logo">
-      <img class="logo-jasny" src="zasob:logo-jasny-motyw.png" width="480" height="80" alt="Danaco Group — pulpit stanu serwerów">
-      <img class="logo-ciemny" src="zasob:logo-ciemny-motyw.png" width="480" height="80" alt="Danaco Group — pulpit stanu serwerów">
+      <img src="zasob:logo-jasny-motyw.png" width="480" height="80" alt="Danaco Group — pulpit stanu serwerów">
     </a>
     <span class="gora-nazwa">Stan serwerów</span>
     <nav class="nawigacja-glowna" id="nawigacja-glowna" aria-label="Główna"></nav>
     <div class="gora-prawa">
       <div class="stan-polaczenia" id="stan-polaczenia"></div>
       <button type="button" class="przycisk-ikona" id="przycisk-odswiez"></button>
-      <button type="button" class="przycisk-ikona" id="przycisk-motyw"></button>
       <button type="button" class="przycisk-ikona" id="przycisk-menu" aria-expanded="false" aria-controls="menu"></button>
     </div>
   </div>
@@ -1385,7 +1311,6 @@ const OPISY = {
   },
   przyciski: {
     odswiez: "Pobiera najnowszy stan z usługi od razu, bez czekania na następne odświeżenie. Niczego nie zmienia na serwerach.",
-    motyw: "Przełącza jasny i ciemny wygląd strony. Dotyczy tylko tej strony w tej przeglądarce i niczego nie zmienia na serwerach.",
     menu: "Otwiera listę stron: pulpit, serwery, obszary bieżącego serwera i pomoc.",
     pomoc: "Otwiera objaśnienie kolorów, poziomów ryzyka, wszystkich napraw i użytych pojęć. Skrót klawiszowy: znak zapytania.",
     ponow: "Próbuje jeszcze raz połączyć się z usługą diagnostyki. Niczego nie zmienia na serwerach.",
@@ -5123,30 +5048,6 @@ function rysujBaner() {
     tresc.ponow ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "baner|ponow", opis: OPISY.przyciski.ponow, onclick: () => { powiadom("Łączę się z usługą diagnostyki…", "info"); cyklTeraz(); } }, "Spróbuj ponownie") : null)]);
 }
 
-/* ---------- Wygląd (motyw) ---------- */
-
-const KLUCZ_MOTYWU = "danaco-diagnostic-motyw";
-function motywEfektywny() {
-  const jawny = document.documentElement.getAttribute("data-theme");
-  if (jawny === "dark" || jawny === "light") return jawny;
-  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-function wczytajMotyw() {
-  try {
-    const zapisany = window.localStorage.getItem(KLUCZ_MOTYWU);
-    if (zapisany === "dark" || zapisany === "light") document.documentElement.setAttribute("data-theme", zapisany);
-  } catch (_) { /* przeglądarka może blokować pamięć lokalną dla plików */ }
-}
-function opisPrzyciskuMotywu() {
-  return motywEfektywny() === "dark" ? "Wygląd: ciemny. Przełącz na jasny" : "Wygląd: jasny. Przełącz na ciemny";
-}
-function przelaczMotyw() {
-  const nowy = motywEfektywny() === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", nowy);
-  try { window.localStorage.setItem(KLUCZ_MOTYWU, nowy); } catch (_) { /* patrz wyżej */ }
-  id("przycisk-motyw").setAttribute("aria-label", opisPrzyciskuMotywu());
-}
-
 /* ---------- Uruchomienie ---------- */
 
 function wczytajStanPoczatkowy() {
@@ -5161,23 +5062,17 @@ function wczytajStanPoczatkowy() {
 }
 function przygotujPrzyciskiGorne() {
   const odswiez = id("przycisk-odswiez");
-  const motyw = id("przycisk-motyw");
   const menu = id("przycisk-menu");
   odswiez.replaceChildren(ikona("odswiez"));
-  motyw.replaceChildren(ikona("motyw"));
   menu.replaceChildren(ikona("menu"));
   odswiez.setAttribute("aria-label", "Odśwież");
-  motyw.setAttribute("aria-label", opisPrzyciskuMotywu());
   menu.setAttribute("aria-label", "Menu");
   odswiez.setAttribute("data-opis", OPISY.przyciski.odswiez);
-  motyw.setAttribute("data-opis", OPISY.przyciski.motyw);
   menu.setAttribute("data-opis", OPISY.przyciski.menu);
   odswiez.onclick = () => { powiadom("Pobieram najnowszy stan…", "info"); app.dziennik.pobrano = 0; cyklTeraz(); };
-  motyw.onclick = przelaczMotyw;
   menu.onclick = () => { if (id("menu").hidden) otworzMenu(); else zamknijMenu(true); };
 }
 function uruchom() {
-  wczytajMotyw();
   przygotujPrzyciskiGorne();
   try { history.scrollRestoration = "manual"; } catch (_) { /* starsze przeglądarki */ }
   app.stanZPliku = wczytajStanPoczatkowy();
