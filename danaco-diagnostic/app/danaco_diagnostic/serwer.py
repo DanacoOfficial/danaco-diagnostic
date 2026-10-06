@@ -41,6 +41,9 @@ NAGLOWKI_STALE = (
     ("X-Content-Type-Options", "nosniff"),
     ("Referrer-Policy", "no-referrer"),
 )
+# Usługa słucha na pętli zwrotnej i w tunelu, nigdy za bramą HTTP. Za bramą adres źródłowy to
+# 127.0.0.1 (brama), więc reguły „tylko z localhost” przepuściłyby żądanie z internetu.
+NAGLOWKI_POSREDNIKA = ("X-Forwarded-For", "X-Forwarded-Host", "X-Real-IP", "Forwarded", "Via")
 
 
 def _blad_json(kod: str, komunikat: str, **dodatkowe: Any) -> tuple[HTTPStatus, bytes]:
@@ -224,8 +227,14 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,
         }
 
+    def _przez_posrednika(self) -> bool:
+        return any(self.headers.get(naglowek) is not None for naglowek in NAGLOWKI_POSREDNIKA)
+
     def _obsluz(self) -> None:
         sciezka = urlsplit(self.path).path
+        if self._przez_posrednika():
+            self._blad("zrodlo-niedozwolone", "Usługa diagnostyki nie przyjmuje żądań przez pośrednika HTTP.", cors=False)
+            return
         trasy = self._trasy()
         obsluga = trasy.get((self.command, sciezka))
         if obsluga is None:
@@ -249,7 +258,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._obsluz()
 
     def do_OPTIONS(self) -> None:
-        naglowki = self._naglowki_cors()
+        naglowki = [] if self._przez_posrednika() else self._naglowki_cors()
         if not naglowki:
             self._blad("zrodlo-niedozwolone", "To źródło nie ma dostępu do API.", cors=False)
             return
