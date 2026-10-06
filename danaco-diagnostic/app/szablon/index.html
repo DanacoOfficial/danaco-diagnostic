@@ -166,7 +166,10 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
   font: 500 0.9375rem/1.2 var(--kroj-tresci); color: var(--tekst-2);
 }
 .gora-nazwa::after { content: ""; width: 1px; height: 28px; background: var(--linia-mocna); }
-.nawigacja-glowna { display: flex; align-self: stretch; }
+/* Nazwy serwerów, które się nie mieszczą, przesuwa się kółkiem myszy albo przeciągnięciem (przesunNawigacje). */
+.nawigacja-glowna { display: flex; align-self: stretch; flex: 0 1 auto; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; cursor: grab; }
+.nawigacja-glowna.przeciaganie { cursor: grabbing; user-select: none; }
+.nawigacja-glowna.przeciaganie a { pointer-events: none; }
 .nawigacja-glowna ul { display: flex; align-items: stretch; gap: clamp(4px, 1.2vw, 20px); }
 .nawigacja-glowna li { display: flex; }
 .nawigacja-link {
@@ -185,7 +188,7 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
 }
 .znacznik-liczby.uwaga { background: var(--uwaga-tlo); color: var(--uwaga); box-shadow: inset 0 0 0 1px var(--uwaga-linia); }
 .znacznik-liczby.krytyczne { background: var(--krytyczne-tlo); color: var(--krytyczne); box-shadow: inset 0 0 0 1px var(--krytyczne-linia); }
-.gora-prawa { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
+.gora-prawa { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
 .stan-polaczenia { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .stan-polaczenia-opis { color: var(--tekst-2); font-size: 0.8125rem; white-space: nowrap; }
 .przycisk-ikona {
@@ -714,10 +717,6 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 
 /* ---------- Szerokości ---------- */
 @media (max-width: 1439px) { .gora-nazwa { display: none; } }
-/* Gdy nazwy wszystkich serwerów nie mieszczą się w nagłówku, nawigacja przechodzi do menu (klasę ustawia dopasujNawigacje). */
-body.nawigacja-zwinieta .nawigacja-glowna { display: none; }
-body.nawigacja-zwinieta #przycisk-menu { display: inline-flex; }
-body.nawigacja-zwinieta .gora-nazwa::after { display: none; }
 @media (max-width: 1279px) {
   .nawigacja-glowna { display: none; }
   #przycisk-menu { display: inline-flex; }
@@ -4677,16 +4676,38 @@ function rysujNawigacje() {
   uzgodnijZawartosc(id("nawigacja-glowna"), [h("ul", { klucz: "nawigacja" }, pozycjeNawigacji().map((p) => h("li", { klucz: "nav|" + p.adres },
     h("a", { klasa: "nawigacja-link", href: p.adres, "aria-current": p.biezaca ? "page" : null },
       p.tekst, p.znacznik ? h("span", { klasa: ["znacznik-liczby", p.znacznik.poziom], etykieta: p.znacznik.etykieta }, p.znacznik.tekst) : null))))]);
-  dopasujNawigacje();
   if (!id("menu").hidden) rysujMenu();
 }
-function dopasujNawigacje() {
-  const wnetrze = document.querySelector(".gora-wnetrze");
-  document.body.classList.remove("nawigacja-zwinieta");
-  if (!wnetrze || getComputedStyle(id("nawigacja-glowna")).display === "none") return;
-  if (wnetrze.scrollWidth > wnetrze.clientWidth + 1) document.body.classList.add("nawigacja-zwinieta");
+function przesunNawigacje() {
+  const nav = id("nawigacja-glowna");
+  nav.addEventListener("wheel", (e) => {
+    if (nav.scrollWidth <= nav.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    nav.scrollLeft += e.deltaY;
+    e.preventDefault();
+  }, { passive: false });
+  let start = null;
+  nav.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || nav.scrollWidth <= nav.clientWidth) return;
+    start = { x: e.clientX, przewiniecie: nav.scrollLeft, przesuniete: false };
+  });
+  nav.addEventListener("pointermove", (e) => {
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    if (!start.przesuniete && Math.abs(dx) < 5) return;
+    start.przesuniete = true;
+    nav.classList.add("przeciaganie");
+    nav.scrollLeft = start.przewiniecie - dx;
+  });
+  const koniec = () => { if (start && start.przesuniete) setTimeout(() => nav.classList.remove("przeciaganie"), 0); start = null; };
+  window.addEventListener("pointerup", koniec);
+  window.addEventListener("pointercancel", koniec);
+  // Bieżąca pozycja (otwarty serwer) ma być widoczna także wtedy, gdy leży poza widocznym fragmentem paska.
+  new MutationObserver(() => {
+    const biezaca = nav.querySelector('[aria-current="page"]');
+    if (biezaca && !start) biezaca.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }).observe(nav, { subtree: true, attributes: true, attributeFilter: ["aria-current"] });
 }
-window.addEventListener("resize", dopasujNawigacje);
+przesunNawigacje();
 function rysujMenu() {
   const t = app.trasa || {};
   const serwer = t.serwer && kolejnoscSerwerow().includes(t.serwer) ? t.serwer : null;
