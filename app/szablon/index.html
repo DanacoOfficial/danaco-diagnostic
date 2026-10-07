@@ -5502,8 +5502,9 @@ function widokLadowania() {
 function zbudujWidok(t) {
   if (!app.stan) return widokLadowania();
   if (t.serwer && t.widok !== "brak" && !kolejnoscSerwerow().includes(t.serwer)) return widokBrak(t, "Serwera " + t.serwer + " nie ma w danych.");
-  // Lista kosza starzeje się, gdy zmienia się w innych widokach: po wyjściu z kosza wraca się do świeżej.
-  if (!(t.widok === "obszar" && t.obszar === "kosz")) app.kosz.klucz = null;
+  // Listy starzeją się nawzajem: kosz po zmianach w eksploratorze, a lista katalogu po przywróceniu z kosza. Wejście do drugiego widoku wczytuje ją od nowa.
+  if (t.widok === "obszar" && t.obszar === "kosz") app.pliki.klucz = null;
+  else Object.assign(app.kosz, { klucz: null, komunikat: null });
   switch (t.widok) {
     case "pulpit": return widokPulpit();
     case "serwer": return widokSerwer(t);

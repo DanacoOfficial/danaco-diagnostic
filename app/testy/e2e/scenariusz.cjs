@@ -117,10 +117,14 @@ async function nowyKatalog(strona, nazwa) {
   await czekajNaTekst(strona, new RegExp(nazwa.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), ".tabela-plikow");
 }
 async function doKosza(strona, nazwa) {
-  const wiersz = strona.locator(".tabela-plikow tr", { hasText: nazwa }).first();
+  const wiersze = strona.locator(".tabela-plikow tr", { hasText: nazwa });
+  const przed = await wiersze.count();
+  const wiersz = wiersze.first();
   await wiersz.locator("button", { hasText: "Usuń" }).click();
   await wiersz.locator("button.przycisk-niebezpieczny").click();
   await czekajNaTekst(strona, /Przeniesiono do kosza/);
+  // Komunikat z poprzedniego usunięcia mógł jeszcze wisieć: kolejna czynność rusza dopiero po odświeżeniu listy.
+  await strona.waitForFunction(([n, ile]) => [...document.querySelectorAll(".tabela-plikow tr")].filter((r) => r.textContent.includes(n)).length < ile, [nazwa, przed], { timeout: 30000 });
 }
 async function koszPrzegladarka(strona, serwer) {
   await strona.evaluate(([s]) => { location.hash = "#/serwer/" + s + "/kosz"; }, [serwer]);
@@ -133,15 +137,16 @@ async function posprzatajKosz(strona, serwer, nazwa) {
     const token = sessionStorage.getItem("danaco-diagnostic-sesja");
     const wyslij = async (sciezka, cialo) => (await fetch(sciezka, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify(cialo) })).json();
     const pozostale = [];
-    const wpisy = (await wyslij("/api/kosz/lista", { serwer: s })).wpisy || [];
-    const doUsuniecia = wpisy.filter((w) => w.katalog_zrodlowy === r && w.nazwa.startsWith(n)).map((w) => w.sciezka);
-    if (doUsuniecia.length) await wyslij("/api/kosz/usun", { serwer: s, wpisy: doUsuniecia });
+    // Najpierw katalogi (nakładka rm przenosi je do kosza), potem wpisy kosza z nazwą próbną.
     const lista = await wyslij("/api/pliki/lista", { serwer: s, sciezka: r });
     for (const w of lista.wpisy || []) {
       if (!w.nazwa.startsWith(n)) continue;
       pozostale.push(w.nazwa);
       await wyslij("/api/pliki/usun", { serwer: s, sciezka: r + "/" + w.nazwa, trwale: true });
     }
+    const wpisy = (await wyslij("/api/kosz/lista", { serwer: s })).wpisy || [];
+    const doUsuniecia = wpisy.filter((w) => w.katalog_zrodlowy === r && w.nazwa.startsWith(n)).map((w) => w.sciezka);
+    if (doUsuniecia.length) await wyslij("/api/kosz/usun", { serwer: s, wpisy: doUsuniecia });
     return { zKosza: doUsuniecia.length, katalogi: pozostale };
   }, [serwer, rodzic, nazwa]);
 }
@@ -198,6 +203,7 @@ async function kosz(strona, serwer) {
     await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill(nazwa);
     await strona.locator(".tabela-kosza tbody tr", { hasText: "(przywrócone" }).first().locator("button", { hasText: "Przywróć" }).click();
     await czekajNaTekst(strona, /Przywrócono „danaco-e2e-kosz-.*\(przywrócone/, "#widok", 120000);
+    await strona.waitForFunction(() => ![...document.querySelectorAll(".tabela-kosza tbody tr")].some((r) => r.textContent.includes("(przywrócone")), null, { timeout: 60000 });
     wynik(serwer + ": przywrócenie bez konfliktu jednym kliknięciem", (await strona.locator("#okno-kosza[open]").count()) === 0);
 
     await wKatalogu(strona, serwer, rodzic);
@@ -210,8 +216,8 @@ async function kosz(strona, serwer) {
     await strona.locator("button", { hasText: "Usuń z kosza na stałe" }).click();
     await strona.locator("button", { hasText: /Usuń na stałe \(\d+\)/ }).click();
     await czekajNaTekst(strona, /Usunięto z kosza na stałe: \d+/, "#widok", 120000);
-    const zostalo = await strona.evaluate((n) => [...document.querySelectorAll(".tabela-kosza tbody tr")].filter((r) => r.textContent.includes(n)).length, nazwa);
-    wynik(serwer + ": usunięcie wpisów z kosza na stałe po potwierdzeniu", zostalo === 0);
+    const znikly = await strona.waitForFunction((n) => ![...document.querySelectorAll(".tabela-kosza tbody tr")].some((r) => r.textContent.includes(n)), nazwa, { timeout: 60000 }).then(() => true, () => false);
+    wynik(serwer + ": usunięcie wpisów z kosza na stałe po potwierdzeniu", znikly);
   } finally {
     const reszta = await posprzatajKosz(strona, serwer, nazwa).catch((b) => ({ blad: String(b.message) }));
     if (reszta.blad || (reszta.katalogi && reszta.katalogi.length)) wynik(serwer + ": katalog próbny kosza dosprzątany po teście", false, JSON.stringify(reszta));

@@ -292,8 +292,17 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | 10 | Aplikacja na telefon (PWA): ikona, odcisk, powiadomienia push o alarmach | do zrobienia |
 | 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | do zrobienia |
 | 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | do zrobienia |
-| 6 | Kosz w eksploratorze: przeglądanie i przywracanie | do zrobienia |
+| 6 | Kosz w eksploratorze: przeglądanie i przywracanie | zbudowane na gałęzi `funkcja-kosz`, czeka na weryfikację i wydanie |
 | 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | do zrobienia |
+
+- 07.10.2026, funkcja 6 (gałąź `funkcja-kosz`): kosz w eksploratorze (`kosz_wpisy.py`, blok „Usunięte wpisy” w obszarze Kosz, trasy
+  `/api/kosz/*`, kosz tylko do odczytu w zwykłych operacjach eksploratora, opis w README programu). Pułapki: na danaco-server
+  `/danaco-trash` i `/danaco-projects` to różne montowania jednego dysku (przemianowanie między nimi daje EXDEV), więc przywracanie
+  szuka wspólnego montowania w /proc/self/mountinfo; wiek wpisu liczy czyszczenie od czasu zmiany i-węzła, nie od znacznika w
+  nazwie; na `nexus` kosze `.danaco-kosz` na innych dyskach dziś nie istnieją, ale są obsłużone. `usun` z `trwale: true` nadal
+  przenosi do kosza, jeśli nakładka obejmuje ścieżkę (sprzątanie testu E2E najpierw usuwa katalogi, potem wpisy kosza).
+  Sprawdzone na żywo: odczyt koszy obu serwerów (nexus 1980 wpisów, server 106) i pełna próba przywrócenia na własnych plikach
+  próbnych (nexus przez usługę próbną i stronę, server przez polecenie z kopii w /tmp).
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

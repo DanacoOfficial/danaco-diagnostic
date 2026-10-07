@@ -29,6 +29,7 @@ w `README.md` katalogu diagnostyki.
 | `wireguard.py` | odczyt interfejsu WireGuard przez generic netlink (bez narzędzia `wg`, bez kluczy) | admin | tak |
 | `sesje.py` | sesje Claude Code i agentów, katalogi sesji, ocena aktywności sesji | admin | tak |
 | `kosz.py` | rozmiar i wiek kosza (pomiar w osobnym wątku) | admin | tak |
+| `kosz_wpisy.py` | kosz w eksploratorze: lista wpisów, rozmiary, przywracanie na miejsce źródłowe, usuwanie z kosza na stałe, kosz tylko do odczytu | admin | tak |
 | `alarmy.py` | alarmy z progów, stanu i dziennika powiadomień | admin | tak |
 | `trend.py` | trend z ostatniej godziny (60 punktów co minutę, zapis do `/run`) | admin | tak |
 | `stan.py` | złożenie stanu serwera i stanu zbiorczego | admin | tak |
