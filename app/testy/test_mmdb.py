@@ -1,15 +1,19 @@
 import gzip
 import http.server
 import json
+import os
 import threading
+import types
 import unittest
 import urllib.error
 import urllib.request
+import zlib
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import geolokalizacja
-from danaco_diagnostic.geolokalizacja import AktualizacjaGeolokalizacji, Geolokalizacja, miesiac, poprzedni_miesiac
+from danaco_diagnostic.geolokalizacja import AktualizacjaGeolokalizacji, BladPobierania, Geolokalizacja, miesiac, pobierz_baze, poprzedni_miesiac
 from danaco_diagnostic.mmdb import BazaMmdb, BladBazy
 
 from . import mmdb_probny
@@ -275,6 +279,116 @@ class TestAktualizacjiGeolokalizacji(PrzypadekZKatalogiem):
         aktualizacja = AktualizacjaGeolokalizacji(self.katalog_geo, otworz, self.zegar)
         self.assertFalse(aktualizacja.aktualizuj())
         self.assertIn("brak sieci", json.dumps(aktualizacja.stan()))
+
+
+class FalszywaOdpowiedz:
+    """Odpowiedź HTTP podawana kawałkami po najwyżej `rozmiar` bajtów; każdy odczyt przesuwa zegar o `krok_s`."""
+
+    def __init__(self, tresc: bytes, rozmiar: int = 1 << 20, zegar: FalszywyZegar | None = None, krok_s: float = 0.0) -> None:
+        self._tresc = tresc
+        self._polozenie = 0
+        self._rozmiar = rozmiar
+        self._zegar = zegar
+        self._krok_s = krok_s
+        self.odczyty = 0
+
+    def __enter__(self) -> "FalszywaOdpowiedz":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        return None
+
+    def read1(self, ile: int = -1) -> bytes:
+        self.odczyty += 1
+        if self._zegar is not None:
+            self._zegar.przesun(self._krok_s)
+        kawalek = self._tresc[self._polozenie:self._polozenie + min(ile, self._rozmiar)]
+        self._polozenie += len(kawalek)
+        return kawalek
+
+
+class RejestrujacyRozpakowywacz:
+    """Prawdziwy dekompresor gzip, który zapamiętuje rozmiar wyniku każdego wywołania `decompress`."""
+
+    def __init__(self) -> None:
+        self._obiekt = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        self.rozmiary: list[int] = []
+
+    def decompress(self, dane: bytes, maks: int = 0) -> bytes:
+        wynik = self._obiekt.decompress(dane, maks)
+        self.rozmiary.append(len(wynik))
+        return wynik
+
+    def __getattr__(self, nazwa: str) -> Any:
+        return getattr(self._obiekt, nazwa)
+
+
+class TestPobieraniaBazy(PrzypadekZKatalogiem):
+    def pobierz(self, odpowiedz: FalszywaOdpowiedz, **argumenty: Any) -> Path:
+        cel = self.katalog / "baza.mmdb.nowy"
+        pobierz_baze("https://download.example/baza.mmdb.gz", cel, lambda adres, timeout: odpowiedz, **argumenty)
+        return cel
+
+    def test_limit_calego_pobrania_jest_sprawdzany_po_kazdym_odczycie(self) -> None:
+        zegar = FalszywyZegar(0.0)
+        odpowiedz = FalszywaOdpowiedz(gzip.compress(b"a" * 10_000), rozmiar=1, zegar=zegar, krok_s=20.0)
+        with self.assertRaisesRegex(BladPobierania, "dłużej niż dopuszczalne 100 s"):
+            self.pobierz(odpowiedz, limit_s=100, zegar=zegar)
+        # Serwer podający po bajcie na 20 s przekracza 100 s przy szóstym odczycie; bez sprawdzania po odczycie pobranie trwałoby godzinami.
+        self.assertEqual(odpowiedz.odczyty, 6)
+
+    def test_pobranie_w_limicie_czasu_konczy_sie_powodzeniem(self) -> None:
+        zegar = FalszywyZegar(0.0)
+        odpowiedz = FalszywaOdpowiedz(gzip.compress(b"a" * 10_000), rozmiar=1, zegar=zegar, krok_s=1.0)
+        cel = self.pobierz(odpowiedz, limit_s=1000, zegar=zegar)
+        self.assertEqual(cel.read_bytes(), b"a" * 10_000)
+
+    def test_aktualizacja_z_wolnym_serwerem_zapisuje_blad_i_nie_zostawia_plikow(self) -> None:
+        zegar_pobierania = FalszywyZegar(0.0)
+        tresc = gzip.compress(mmdb_probny.zbuduj({"8.8.8.0/24": {"country": {"iso_code": "US"}}}, typ="DBIP-City-Lite"))
+
+        def otworz(adres: str, timeout: float) -> FalszywaOdpowiedz:
+            return FalszywaOdpowiedz(tresc, rozmiar=1, zegar=zegar_pobierania, krok_s=60.0)
+
+        katalog_geo = self.katalog / "geo"
+        aktualizacja = AktualizacjaGeolokalizacji(katalog_geo, otworz, FalszywyZegar(1791000000.0), limit_pobierania_s=300, zegar_pobierania=zegar_pobierania)
+        self.assertFalse(aktualizacja.aktualizuj())
+        self.assertIn("dłużej niż dopuszczalne 300 s", aktualizacja.stan()["blad"])
+        self.assertEqual(sorted(p.name for p in katalog_geo.iterdir()), ["geo-stan.json"])
+
+    def test_rozpakowanie_porcji_jest_ograniczone_a_tresc_zachowana(self) -> None:
+        oryginal = b"0123456789abcdef" * 4096
+        rozpakowywacze: list[RejestrujacyRozpakowywacz] = []
+
+        def nowy_rozpakowywacz(*_: Any) -> RejestrujacyRozpakowywacz:
+            rozpakowywacze.append(RejestrujacyRozpakowywacz())
+            return rozpakowywacze[-1]
+
+        zalozony_zlib = types.SimpleNamespace(decompressobj=nowy_rozpakowywacz, MAX_WBITS=zlib.MAX_WBITS, error=zlib.error)
+        with mock.patch.object(geolokalizacja, "zlib", zalozony_zlib), mock.patch.object(geolokalizacja, "KAWALEK_B", 1024):
+            cel = self.pobierz(FalszywaOdpowiedz(gzip.compress(oryginal)))
+        self.assertEqual(cel.read_bytes(), oryginal)
+        self.assertEqual(len(rozpakowywacze), 1)
+        # Skromne archiwum rozpakowuje się do 64 KiB, ale jedno wywołanie nie zwraca więcej niż 1 KiB.
+        self.assertLessEqual(max(rozpakowywacze[0].rozmiary), 1024)
+        self.assertGreaterEqual(len(rozpakowywacze[0].rozmiary), 64)
+
+    def test_rozpakowany_plik_wiekszy_niz_dopuszczalny_przerywa_pobieranie_wczesnie(self) -> None:
+        bomba = gzip.compress(b"\0" * 5_000_000)
+        with mock.patch.object(geolokalizacja, "KAWALEK_B", 1024), mock.patch.object(geolokalizacja, "MAKS_ROZPAKOWANE_B", 10_000):
+            with self.assertRaisesRegex(BladPobierania, "Rozpakowany plik jest większy niż dopuszczalny"):
+                self.pobierz(FalszywaOdpowiedz(bomba))
+        # Rozpakowanie jest przerwane po przekroczeniu limitu, a nie dopiero po wytworzeniu całych 5 MB.
+        self.assertLessEqual((self.katalog / "baza.mmdb.nowy").stat().st_size, 10_000)
+
+    def test_pobrany_plik_wiekszy_niz_dopuszczalny(self) -> None:
+        with mock.patch.object(geolokalizacja, "MAKS_POBRANE_B", 100):
+            with self.assertRaisesRegex(BladPobierania, "Pobierany plik jest większy niż dopuszczalny"):
+                self.pobierz(FalszywaOdpowiedz(gzip.compress(os.urandom(500)), rozmiar=50))
+
+    def test_uciete_archiwum_to_blad_pobierania(self) -> None:
+        with self.assertRaisesRegex(BladPobierania, "ucięty"):
+            self.pobierz(FalszywaOdpowiedz(gzip.compress(os.urandom(500))[:-20]))
 
 
 if __name__ == "__main__":

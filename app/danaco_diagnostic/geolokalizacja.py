@@ -12,6 +12,7 @@ import time
 import urllib.error
 import urllib.request
 import zlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -27,6 +28,7 @@ RODZAJE_W_ADRESIE = {"miasto": "city", "asn": "asn"}
 PREFIKSY_TYPU = {"miasto": "DBIP-City", "asn": "DBIP-ASN"}
 PLIK_STANU = "geo-stan.json"
 LIMIT_POLACZENIA_S = 60
+LIMIT_CALEGO_POBRANIA_S = 15 * 60
 MAKS_POBRANE_B = 400 * 1024 * 1024
 MAKS_ROZPAKOWANE_B = 2 * 1024 * 1024 * 1024
 KAWALEK_B = 1024 * 1024
@@ -167,22 +169,37 @@ def otworz_adres(adres: str, timeout: float) -> Any:
     return urllib.request.urlopen(urllib.request.Request(adres, headers={"User-Agent": NAGLOWEK_PROGRAMU}), timeout=timeout)
 
 
-def pobierz_baze(adres: str, cel: Path, otworz: Any = otworz_adres) -> None:
-    """Pobiera i rozpakowuje plik `.mmdb.gz` do `cel` (nadpisuje); kontrola poprawności pliku jest osobno."""
+def pobierz_baze(adres: str, cel: Path, otworz: Any = otworz_adres, limit_s: float = LIMIT_CALEGO_POBRANIA_S, zegar: Callable[[], float] = time.monotonic) -> None:
+    """Pobiera i rozpakowuje plik `.mmdb.gz` do `cel` (nadpisuje); kontrola poprawności pliku jest osobno.
+
+    Limit czasu połączenia dotyczy pojedynczego odczytu z gniazda, więc serwer podający bajt na kilkadziesiąt sekund
+    nigdy by go nie przekroczył; dlatego całe pobranie ma osobny limit sprawdzany po każdym odczycie.
+    """
+    start = zegar()
     try:
         with otworz(adres, timeout=LIMIT_POLACZENIA_S) as odpowiedz, cel.open("wb") as wyjscie:
             rozpakowanie = zlib.decompressobj(16 + zlib.MAX_WBITS)
             pobrano = rozpakowano = 0
-            while kawalek := odpowiedz.read(KAWALEK_B):
+            while kawalek := odpowiedz.read1(KAWALEK_B):
+                if zegar() - start > limit_s:
+                    raise BladPobierania(f"Pobieranie bazy trwa dłużej niż dopuszczalne {int(limit_s)} s.")
                 pobrano += len(kawalek)
                 if pobrano > MAKS_POBRANE_B:
                     raise BladPobierania("Pobierany plik jest większy niż dopuszczalny.")
-                dane = rozpakowanie.decompress(kawalek)
-                rozpakowano += len(dane)
-                if rozpakowano > MAKS_ROZPAKOWANE_B:
-                    raise BladPobierania("Rozpakowany plik jest większy niż dopuszczalny.")
-                wyjscie.write(dane)
-            wyjscie.write(rozpakowanie.flush())
+                # Ograniczenie wyjścia jednej porcji chroni pamięć przed archiwum, które rozpakowuje się wielokrotnie.
+                dane = rozpakowanie.decompress(kawalek, KAWALEK_B)
+                while True:
+                    rozpakowano += len(dane)
+                    if rozpakowano > MAKS_ROZPAKOWANE_B:
+                        raise BladPobierania("Rozpakowany plik jest większy niż dopuszczalny.")
+                    wyjscie.write(dane)
+                    if not rozpakowanie.unconsumed_tail:
+                        break
+                    dane = rozpakowanie.decompress(rozpakowanie.unconsumed_tail, KAWALEK_B)
+            reszta = rozpakowanie.flush()
+            if rozpakowano + len(reszta) > MAKS_ROZPAKOWANE_B:
+                raise BladPobierania("Rozpakowany plik jest większy niż dopuszczalny.")
+            wyjscie.write(reszta)
             if not rozpakowanie.eof:
                 raise BladPobierania("Pobrany plik jest ucięty (archiwum nie ma końca).")
             wyjscie.flush()
@@ -197,10 +214,13 @@ def pobierz_baze(adres: str, cel: Path, otworz: Any = otworz_adres) -> None:
 class AktualizacjaGeolokalizacji:
     """Raz na miesiąc pobiera nowe bazy; stan (miesiąc, ostatnia próba, błąd) leży w `geo-stan.json`."""
 
-    def __init__(self, katalog: Path, otworz: Any = otworz_adres, zegar: Any = time.time) -> None:
+    def __init__(self, katalog: Path, otworz: Any = otworz_adres, zegar: Any = time.time, limit_pobierania_s: float = LIMIT_CALEGO_POBRANIA_S,
+                 zegar_pobierania: Callable[[], float] = time.monotonic) -> None:
         self.katalog = katalog
         self._otworz_adres = otworz
         self._zegar = zegar
+        self._limit_pobierania_s = limit_pobierania_s
+        self._zegar_pobierania = zegar_pobierania
 
     def stan(self) -> dict[str, Any]:
         try:
@@ -260,7 +280,8 @@ class AktualizacjaGeolokalizacji:
             for rodzaj, nazwa in PLIKI.items():
                 cel = self.katalog / (nazwa + ".nowy")
                 nowe[rodzaj] = cel
-                pobierz_baze(ADRES_POBIERANIA.format(rodzaj=RODZAJE_W_ADRESIE[rodzaj], miesiac=tekst_miesiaca), cel, self._otworz_adres)
+                pobierz_baze(ADRES_POBIERANIA.format(rodzaj=RODZAJE_W_ADRESIE[rodzaj], miesiac=tekst_miesiaca), cel, self._otworz_adres,
+                             self._limit_pobierania_s, self._zegar_pobierania)
                 _sprawdz_baze(rodzaj, cel)
             for rodzaj, nazwa in PLIKI.items():
                 os.replace(nowe[rodzaj], self.katalog / nazwa)
