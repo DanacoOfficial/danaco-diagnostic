@@ -192,6 +192,11 @@ Do zrobienia w etapie 1, po kolei:
   zamykane w trakcie operacji). Test E2E: 28/28 OK dwa razy z rzędu.
 - Kopie Veeam 06.10 22:00 nieudane na obu serwerach („Snapshot overflow”) — alarm krytyczny i e-mail do właściciela.
 
+- 07.10.2026, polecenie właściciela (standard każdego projektu): `wersje/` (wydania przyrostowe z twardymi
+  dowiązaniami), `przedsionek/` (próbna usługa i test E2E przed produkcją), `przywracanie/wydania.json`; narzędzie
+  `app/danaco-diagnostic-wydanie` (wydaj, cofnij, lista). Przedsionek wykonuje operacje na plikach tego serwera
+  testowaną wersją (`PlikiSerwerow.program_lokalny`); na pozostałych serwerach — wersją tam zainstalowaną.
+
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
   `vspc-tenant-cc1-878952-danaco-nexus-14d_retention` i `…-danaco-server-30d_retention`, codziennie o 22:00,

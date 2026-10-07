@@ -9,7 +9,8 @@ APLIKACJA=${DANACO_E2E_APLIKACJA:-/danaco-diagnostic/app}
 ZRZUTY=${1:-${TMPDIR:-/tmp}}
 PORT=9195
 JEDNOSTKA=danaco-diagnostic-e2e
-ROBOCZY=$(mktemp -d "${TMPDIR:-/tmp}/danaco-e2e.XXXXXX")
+# Katalog roboczy próbnej usługi: przedsionek projektu (przy wydaniu) albo katalog tymczasowy.
+ROBOCZY=$(mktemp -d "${DANACO_E2E_KATALOG:-${TMPDIR:-/tmp}}/danaco-e2e.XXXXXX")
 chmod 0755 "$ROBOCZY"
 
 sprzatanie() {

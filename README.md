@@ -91,6 +91,12 @@ kończyć. Sesja Claude Code jest aktywna, dopóki używa procesora (ponad 0,5% 
 przez pierwszą godzinę działania.
 
 ## Instalacja i aktualizacja
+Wydanie na produkcję idzie zawsze przez `app/danaco-diagnostic-wydanie wydaj` (konto admin, czyste repozytorium):
+testy → wersja przyrostowa w `/danaco-projects/danaco-diagnostic/wersje/<commit>` → przedsionek (próbna usługa i test
+od początku do końca, `app/testy/e2e/`) → instalacja na danaco-nexus i niewyłączonych serwerach → wpis w
+`przywracanie/wydania.json`. Powrót do poprzedniej wersji: `app/danaco-diagnostic-wydanie cofnij`. Bezpośrednie
+uruchomienie instalatora (niżej) służy do pierwszej instalacji i napraw.
+
 ```
 cd /danaco-projects/danaco-diagnostic/repozytorium
 app/danaco-diagnostic-zainstaluj --zdalnie danaco-server --zdalnie danaco-system --zdalnie danaco-web --zdalnie danaco-data
