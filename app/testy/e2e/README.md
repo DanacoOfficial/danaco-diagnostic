@@ -3,7 +3,9 @@
 ## Cel
 Sprawdza wersję programu tak, jak użyje jej właściciel: próbna usługa (port 9195, próbne hasło, kod e-mail do pliku)
 na danaco-nexus i przeglądarka: logowanie, eksplorator plików na danaco-nexus i danaco-server (w katalogu próbnym w
-/tmp), podgląd, szukanie, zaznaczanie, kopie zapasowe, zakładka Odwiedziny (próbny dziennik Caddy), dodawanie serwera bez dostępu SSH, wylogowanie. To jest test
+/tmp), podgląd, szukanie, zaznaczanie, kosz (katalog próbny usunięty do kosza, przeglądanie tylko do odczytu, przywrócenie pod nową
+nazwą i bez konfliktu, usunięcie z kosza na stałe; katalog próbny w `/danaco/cache` na danaco-nexus i w `/danaco-user` na danaco-server,
+bo /tmp jest od kosza wyłączony), kopie zapasowe, zakładka Odwiedziny (próbny dziennik Caddy), dodawanie serwera bez dostępu SSH, wylogowanie. To jest test
 przedsionka: `danaco-diagnostic-wydanie wydaj` uruchamia go dla każdej wersji przed produkcją.
 
 ## Kto korzysta
@@ -18,4 +20,4 @@ przedsionka: `danaco-diagnostic-wydanie wydaj` uruchamia go dla każdej wersji p
 | `scenariusz.cjs` | scenariusz Playwright | admin | tak |
 
 ## Sprzątanie
-Po teście katalog roboczy usługi próbnej trafia do kosza, a katalogi próbne i kopie wersji w /tmp na serwerach są usuwane trwale (/tmp jest poza koszem). Nieudane usunięcie test zgłasza jako UWAGA.
+Katalogi próbne kosza i ich wpisy w koszu test usuwa sam (także po przerwaniu, przez API strony). Po teście katalog roboczy usługi próbnej trafia do kosza, a katalogi próbne i kopie wersji w /tmp na serwerach są usuwane trwale (/tmp jest poza koszem). Nieudane usunięcie test zgłasza jako UWAGA.

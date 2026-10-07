@@ -1,6 +1,7 @@
-"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, sprawdz."""
+"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, zadania-szczegoly, sprawdz, aktualizuj, odwiedziny."""
 
 import argparse
+import functools
 import json
 import sys
 import time
@@ -8,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
-from . import eksplorator
+from . import aktualizacje, eksplorator, kosz_wpisy, zadania_szczegoly
 from . import odwiedziny as modul_odwiedzin
 from . import stan as modul_stanu
 from .akcje import Akcje
@@ -97,7 +98,32 @@ def polecenie_wykonaj_podpisane(ustawienia: Ustawienia, _: argparse.Namespace) -
 def polecenie_pliki(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
     """Operacja eksploratora plików zlecona przez serwer naprawczy (opis w module eksplorator)."""
     kosz = eksplorator.ZasadyKosza.z_nakladki(ustawienia.rm_kosz)
-    return eksplorator.main(argumenty.operacja, argumenty.parametry, kosz)
+    wykonawca = functools.partial(kosz_wpisy.wykonaj, glowny_kosz=ustawienia.kosz)
+    return eksplorator.main(argumenty.operacja, argumenty.parametry, kosz, wykonawca)
+
+
+def polecenie_aktualizuj(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """Zadanie instalacji aktualizacji; uruchamia je usługa jako osobną jednostkę systemd (`systemd-run`), nie człowiek."""
+    dziennik.otworz()
+    return aktualizacje.wykonaj_zadanie(ustawienia, argumenty.rodzaj)
+
+
+def polecenie_zadania_szczegoly(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """Szczegóły zadania zlecone przez serwer naprawczy: wynik JSON na stdout, odmowa jako JSON na stderr (kod 2)."""
+    try:
+        zadanie = json.loads(argumenty.parametry)["zadanie"]
+        if not isinstance(zadanie, str):
+            raise TypeError("nazwa zadania musi być tekstem")
+        wynik = zadania_szczegoly.szczegoly(Kontekst(ustawienia), zadanie)
+    except BladAkcji as blad:
+        json.dump({"kod": blad.kod, "komunikat": blad.komunikat}, sys.stderr, ensure_ascii=False)
+        return zadania_szczegoly.KOD_ODMOWY
+    except (ValueError, KeyError, TypeError):
+        json.dump({"kod": "zle-zadanie", "komunikat": "Parametry zadania są niepoprawne."}, sys.stderr, ensure_ascii=False)
+        return zadania_szczegoly.KOD_ODMOWY
+    json.dump(wynik, sys.stdout, ensure_ascii=False)
+    sys.stdout.write("\n")
+    return 0
 
 
 def polecenie_odwiedziny(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
@@ -140,8 +166,13 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     polecenia.add_parser("wykonaj-podpisane", help="wykonuje polecenie podpisane przez serwer naprawczy (JSON na stdin)")
     polecenia.add_parser("sprawdz", help="samokontrola instalacji")
     pliki = polecenia.add_parser("pliki", help="operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout)")
-    pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij", "szukaj"))
+    pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij", "szukaj",
+                                       "kosz-lista", "kosz-rozmiar", "kosz-przywroc", "kosz-usun"))
     pliki.add_argument("parametry", help="parametry operacji jako obiekt JSON")
+    szczegoly = polecenia.add_parser("zadania-szczegoly", help="historia przebiegów i dziennik zadania zaplanowanego (JSON z polem zadanie)")
+    szczegoly.add_argument("parametry", help="parametry jako obiekt JSON: {\"zadanie\": \"nazwa.timer\"}")
+    aktualizuj = polecenia.add_parser("aktualizuj", help="zadanie aktualizacji systemu uruchamiane przez usługę (sprawdzenie listy albo instalacja)")
+    aktualizuj.add_argument("rodzaj", choices=aktualizacje.RODZAJE_ZADAN)
     odwiedziny = polecenia.add_parser("odwiedziny", help="zestawienie z bazy odwiedzin tego serwera (JSON z parametrami; wynik JSON na stdout)")
     odwiedziny.add_argument("zestawienie", choices=("witryny", "przeglad", "wizyty", "wizyta"))
     odwiedziny.add_argument("parametry", help="parametry zestawienia jako obiekt JSON")
@@ -155,6 +186,8 @@ POLECENIA = {
     "wykonaj-podpisane": polecenie_wykonaj_podpisane,
     "sprawdz": polecenie_sprawdz,
     "pliki": polecenie_pliki,
+    "zadania-szczegoly": polecenie_zadania_szczegoly,
+    "aktualizuj": polecenie_aktualizuj,
     "odwiedziny": polecenie_odwiedziny,
 }
 

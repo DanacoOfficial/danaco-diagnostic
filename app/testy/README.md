@@ -4,7 +4,8 @@
 Testy automatyczne programu: zbieracze na fałszywym drzewie `/proc` i na danych próbnych, oczyszczanie poleceń,
 ocena i wykonanie akcji (także prawdziwe zakończenie procesu przez `pidfd`), hasło (na kopii skrótu w katalogu
 tymczasowym), tokeny, limit prób i podpisy między serwerami, API HTTP, cała usługa i przepływ między dwiema usługami
-na localhost, parser WireGuard (z prawdziwym interfejsem w osobnej przestrzeni sieci, gdy test działa jako root).
+na localhost, parser WireGuard (z prawdziwym interfejsem w osobnej przestrzeni sieci, gdy test działa jako root), zadania zaplanowane (opis
+harmonogramu po polsku, wynik i zaległość, alarmy, akcje, przebiegi z dziennika systemd).
 
 ## Kto korzysta
 Konto `admin` i weryfikacja przed commitem: `cd <danaco-diagnostic>/app && /usr/bin/python3 -m unittest discover -s testy -t .`
@@ -21,7 +22,8 @@ Konto `admin` i weryfikacja przed commitem: `cd <danaco-diagnostic>/app && /usr/
 | `odwiedziny_pomoc.py`, `mmdb_probny.py` | pomoce testów odwiedzin: wpisy dziennika Caddy, katalogi, baza lokalizacji próbna (zapis MMDB) | admin | tak |
 | `test_agenci.py`, `test_zrodla_ruchu.py`, `test_mmdb.py`, `test_dzienniki_caddy.py`, `test_odwiedziny_*.py`, `test_search_console.py` | testy statystyk odwiedzin: parser User-Agent, źródła, MMDB i aktualizacja baz, dzienniki i rotacja, wizyty, roboty, czyszczenie 90 dni, zapytania, API (401 bez sesji), drugi serwer, Search Console | admin | tak |
 | `dane/` | dane próbne (szablon strony używany w testach usługi) — opis w `dane/README.md` | admin | tak |
-| `przegladarka/` | scenariusze testu strony w przeglądarce (Playwright) — opis w `przegladarka/README.md` | admin | tak |
+| `pomiar/` | scenariusze skryptu pomiaru czasu na stronie w przeglądarce (Playwright) — opis w `pomiar/README.md` | admin | tak |
+| `przegladarka/` | scenariusze testu strony w przeglądarce (Playwright), w tym makieta „sprawdź dostęp” `dostep-probny.json` — opis w `przegladarka/README.md` | admin | tak |
 | `e2e/` | test od początku do końca na prawdziwych serwerach (przedsionek) — opis w `e2e/README.md` | admin | tak |
 
 ## Sprzątanie

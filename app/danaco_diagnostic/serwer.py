@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
 from . import WERSJA_KONTRAKTU, wersja_programu
+from .aplikacja import PLIKI as PLIKI_APLIKACJI
 from .dziennik import dziennik
 from .pliki_serwerow import zamknij_wyjscia
 from .uwierzytelnianie import BladAkcji
@@ -23,6 +24,8 @@ MAKS_TRESC_B = 16 * 1024
 MAKS_TRESC_ZAPISU_B = 12 * 1024 * 1024
 LIMIT_WYSYLANIA_S = 600
 LIMIT_SZUKANIA_S = 60
+LIMIT_KOSZA_S = 60
+LIMIT_PRZYWRACANIA_S = 3700
 IP_FREEBIND = getattr(socket, "IP_FREEBIND", 15)
 MAKS_POLACZEN = 64
 LIMIT_CZASU_POLACZENIA_S = 20
@@ -46,6 +49,7 @@ STATUSY_BLEDOW = {
     "cel-zmienil-sie": HTTPStatus.CONFLICT,
     "akcja-nieznana": HTTPStatus.BAD_REQUEST,
     "serwer-nieznany": HTTPStatus.NOT_FOUND,
+    "zadanie-nieznane": HTTPStatus.NOT_FOUND,
     "serwer-niedostepny": HTTPStatus.BAD_GATEWAY,
     "akcje-niedostepne": HTTPStatus.SERVICE_UNAVAILABLE,
     "blad-wykonania": HTTPStatus.INTERNAL_SERVER_ERROR,
@@ -76,6 +80,15 @@ STATUSY_BLEDOW = {
     "blad-systemu": HTTPStatus.INTERNAL_SERVER_ERROR,
     "podglad-niedostepny": HTTPStatus.CONFLICT,
     "bez-kosza": HTTPStatus.CONFLICT,
+    "kosz-tylko-odczyt": HTTPStatus.FORBIDDEN,
+    "poza-koszem": HTTPStatus.BAD_REQUEST,
+    "sciezka-w-koszu": HTTPStatus.CONFLICT,
+    "wpis-zniknal": HTTPStatus.NOT_FOUND,
+    "brak-miejsca": HTTPStatus.INSUFFICIENT_STORAGE,
+    "kopiowanie-nieudane": HTTPStatus.INTERNAL_SERVER_ERROR,
+    "push-niedostepny": HTTPStatus.SERVICE_UNAVAILABLE,
+    "subskrypcja-niepoprawna": HTTPStatus.BAD_REQUEST,
+    "limit-subskrypcji": HTTPStatus.CONFLICT,
 }
 NAGLOWKI_STALE = (
     ("Cache-Control", "no-store"),
@@ -267,6 +280,17 @@ class Obsluga(BaseHTTPRequestHandler):
             return
         self._wyslij(HTTPStatus.OK, tresc, "text/html; charset=utf-8", [("Content-Security-Policy", "frame-ancestors 'none'")], cors=False)
 
+    def _plik_aplikacji(self, sciezka: str) -> None:
+        """Manifest, service worker i ikony: jawne pliki aplikacji instalowanej, bez sesji."""
+        try:
+            wpis = self.usluga.aplikacja.odczytaj(sciezka)
+        except OSError as blad:
+            dziennik.blad_zrodla("aplikacja", blad)
+            self._blad("stan-niegotowy", "Plik aplikacji nie jest dostępny. Spróbuj za kilka sekund.", cors=False)
+            return
+        tresc, typ = wpis
+        self._wyslij(HTTPStatus.OK, tresc, typ, cors=False)
+
     def _dziennik_akcji(self) -> None:
         self._zalogowany(aktywnosc=False)
         self._json({"ok": True, "wpisy": dziennik.ostatnie_akcje(30)})
@@ -316,6 +340,22 @@ class Obsluga(BaseHTTPRequestHandler):
         self._wymagaj_sesji(aktywnosc=False)
         self._json(self.usluga.logowanie.widok_profilu(self._klucz_sesji(), self.zrodlo(), self.headers.get("Origin")))
 
+    def _powiadomienia(self) -> None:
+        self._wymagaj_sesji(aktywnosc=False)
+        self._json(self.usluga.push.widok())
+
+    def _dodaj_subskrypcje(self) -> None:
+        zadanie = self._profil_zalogowany("powiadomienia")
+        self._json(self.usluga.push.zapisz_subskrypcje(zadanie, self.zrodlo()))
+
+    def _usun_subskrypcje(self) -> None:
+        zadanie = self._profil_zalogowany("powiadomienia")
+        self._json(self.usluga.push.usun(zadanie, self.zrodlo()))
+
+    def _proba_powiadomienia(self) -> None:
+        self._profil_zalogowany("powiadomienia")
+        self._json(self.usluga.push.proba(self.zrodlo()))
+
     def _dodawanie_serwera(self) -> None:
         self._wymagaj_sesji(aktywnosc=False)
         self._json({"ok": True, "dodawanie": self.usluga.dodawanie.stan()})
@@ -328,6 +368,17 @@ class Obsluga(BaseHTTPRequestHandler):
         zadanie = self._profil_zalogowany("usuniecie-serwera")
         self.usluga.dodawanie.usun(zadanie, self.zrodlo())
         self._json({"ok": True})
+
+    # --- zadania zaplanowane -----------------------------------------------------------------------
+
+    def _zadania_szczegoly(self) -> None:
+        """Historia przebiegów i dziennik zadania na wskazanym serwerze; sam odczyt, więc nie przedłuża sesji."""
+        zadanie = self._zadanie_akcji("zadania")
+        self._wymagaj_sesji(aktywnosc=False)
+        serwer, timer = zadanie.get("serwer"), zadanie.get("zadanie")
+        if not isinstance(serwer, str) or not isinstance(timer, str):
+            raise BladAkcji("zle-zadanie", "Żądanie musi zawierać serwer i zadanie.")
+        self._json({"ok": True, **self.usluga.zadania_serwerow.szczegoly(serwer, timer)})
 
     # --- eksplorator plików ------------------------------------------------------------------------
 
@@ -380,6 +431,40 @@ class Obsluga(BaseHTTPRequestHandler):
         zadanie, serwer = self._pliki_zalogowany("pliki")
         parametry = {"sciezka": zadanie.get("sciezka"), **({"trwale": True} if zadanie.get("trwale") is True else {})}
         self._json({"ok": True, **self._pliki_zmiana("usun", parametry, serwer)})
+
+    def _kosz_lista(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("kosz")
+        self._json({"ok": True, **self.usluga.pliki.json(serwer, "kosz-lista", {}, czas_s=LIMIT_KOSZA_S)})
+
+    def _kosz_rozmiar(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("kosz")
+        self._json({"ok": True, **self.usluga.pliki.json(serwer, "kosz-rozmiar", {"sciezki": zadanie.get("sciezki")}, czas_s=LIMIT_KOSZA_S)})
+
+    def _kosz_zmiana(self, operacja: str, parametry: dict[str, Any], serwer: str, czas_s: float) -> dict[str, Any]:
+        """Przywrócenie albo usunięcie wpisów kosza: każdy wpis z wyniku trafia osobno do dziennika akcji."""
+        try:
+            wynik = self.usluga.pliki.json(serwer, operacja, parametry, czas_s=czas_s)
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", akcja=operacja, serwer=serwer, cel={"wpisy": len(parametry.get("wpisy") or [])}, zrodlo=self.zrodlo(),
+                           wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
+            raise
+        for pozycja in wynik.get("wyniki") or []:
+            if not isinstance(pozycja, dict) or pozycja.get("status") == "konflikt":
+                continue
+            ok = pozycja.get("status") in ("przywrocono", "usunieto")
+            dziennik.akcja("info" if ok else "ostrzezenie", akcja=operacja, serwer=serwer, cel={"wpis": pozycja.get("wpis"), "do": pozycja.get("cel"), "zrodlo": pozycja.get("zrodlo")},
+                           zrodlo=self.zrodlo(), wynik="ok" if ok else "blad:" + str(pozycja.get("kod") or pozycja.get("status")), zdarzenie="wykonanie",
+                           komunikat=pozycja.get("komunikat"))
+        return wynik
+
+    def _kosz_przywroc(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("kosz")
+        parametry = {"wpisy": zadanie.get("wpisy"), "konflikt": zadanie.get("konflikt", "zapytaj")}
+        self._json({"ok": True, **self._kosz_zmiana("kosz-przywroc", parametry, serwer, LIMIT_PRZYWRACANIA_S)})
+
+    def _kosz_usun(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("kosz")
+        self._json({"ok": True, **self._kosz_zmiana("kosz-usun", {"wpisy": zadanie.get("wpisy")}, serwer, LIMIT_PRZYWRACANIA_S)})
 
     def _pliki_pobierz(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("pliki")
@@ -453,6 +538,14 @@ class Obsluga(BaseHTTPRequestHandler):
         self._wymagaj_sesji(aktywnosc=False)
         parametry = {k: (v[0] if k not in ("strona", "na_stronie") or not v[0].isdigit() else int(v[0])) for k, v in parse_qs(urlsplit(self.path).query).items()}
         self._json({"ok": True, **{k: w for k, w in self.usluga.odwiedziny.wykonaj(nazwa, parametry).items() if k != "ok"}})
+
+    def _dostep_sprawdz(self) -> None:
+        zadanie = self._zadanie_akcji("dostep")
+        self._wymagaj_sesji(aktywnosc=True)
+        serwer = zadanie.get("serwer")
+        if not isinstance(serwer, str):
+            raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
+        self._json({"ok": True, "serwer": serwer, "dostep": self.usluga.akcje.sprawdz_dostep(serwer)})
 
     def _wylacz_serwer(self) -> None:
         zadanie = self._profil_zalogowany("wylaczenie-serwera")
@@ -536,11 +629,16 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/profil/email"): self._potwierdz_email,
             ("POST", "/api/profil/urzadzenie/usun"): self._usun_urzadzenie,
             ("POST", "/api/profil/sesja/wyloguj"): self._wyloguj_sesje,
+            ("GET", "/api/profil/powiadomienia"): self._powiadomienia,
+            ("POST", "/api/profil/powiadomienia/subskrypcja"): self._dodaj_subskrypcje,
+            ("POST", "/api/profil/powiadomienia/usun"): self._usun_subskrypcje,
+            ("POST", "/api/profil/powiadomienia/proba"): self._proba_powiadomienia,
             ("POST", "/api/sesja/reset/kod"): self._reset_kod,
             ("POST", "/api/sesja/reset/bilet"): self._reset_bilet,
             ("POST", "/api/sesja/reset"): self._reset,
             ("POST", "/api/sesja/wyloguj"): self._wyloguj,
             ("GET", "/api/serwery/dodawanie"): self._dodawanie_serwera,
+            ("POST", "/api/zadania/szczegoly"): self._zadania_szczegoly,
             ("POST", "/api/pliki/lista"): self._pliki_lista,
             ("POST", "/api/pliki/tekst"): self._pliki_tekst,
             ("POST", "/api/pliki/zapisz"): self._pliki_zapisz,
@@ -549,11 +647,16 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/pliki/usun"): self._pliki_usun,
             ("POST", "/api/pliki/pobierz"): self._pliki_pobierz,
             ("POST", "/api/pliki/szukaj"): self._pliki_szukaj,
+            ("POST", "/api/kosz/lista"): self._kosz_lista,
+            ("POST", "/api/kosz/rozmiar"): self._kosz_rozmiar,
+            ("POST", "/api/kosz/przywroc"): self._kosz_przywroc,
+            ("POST", "/api/kosz/usun"): self._kosz_usun,
             ("GET", "/api/pliki/plik"): self._pliki_plik,
             ("POST", "/api/pliki/wyslij"): self._pliki_wyslij,
             ("POST", "/api/serwery/dodaj"): self._dodaj_serwer,
             ("POST", "/api/serwery/usun"): self._usun_serwer,
             ("POST", "/api/serwery/wylacz"): self._wylacz_serwer,
+            ("POST", "/api/dostep/sprawdz"): self._dostep_sprawdz,
             ("GET", "/api/odwiedziny/witryny"): lambda: self._odwiedziny("witryny"),
             ("GET", "/api/odwiedziny/przeglad"): lambda: self._odwiedziny("przeglad"),
             ("GET", "/api/odwiedziny/wizyty"): lambda: self._odwiedziny("wizyty"),
@@ -561,6 +664,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/odwiedziny/google"): lambda: self._odwiedziny("google"),
             ("POST", "/api/sesja/aktywnosc"): self._aktywnosc,
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,
+            **{("GET", sciezka): lambda sciezka=sciezka: self._plik_aplikacji(sciezka) for sciezka in PLIKI_APLIKACJI},
         }
 
     def _przez_posrednika(self) -> bool:

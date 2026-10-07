@@ -12,6 +12,7 @@ from typing import Any
 
 from . import stan as modul_stanu
 from .akcje import Akcje
+from .aplikacja import Aplikacja
 from .dodawanie_serwerow import DodawanieSerwerow
 from .dziennik import dziennik
 from .kontekst import Kontekst
@@ -21,6 +22,7 @@ from .pliki_serwerow import PlikiSerwerow
 from .pliki import zapisz_atomowo
 from .poczta import Poczta
 from .powiadomienia_alarmow import PowiadomieniaAlarmow
+from .powiadomienia_push import KluczeVapid, PowiadomieniaPush
 from .profil import Profil
 from .sasiedzi import Sasiedzi
 from .serwer import SerwerHTTP, SerwerHTTPGniazdo
@@ -28,6 +30,7 @@ from .strona import Strona
 from .trend import Trend
 from .ustawienia import SCIEZKA_USTAWIEN, Ustawienia
 from .uwierzytelnianie import Uwierzytelnianie
+from .zadania_szczegoly import ZadaniaSerwerow
 
 NAZWA_PLIKU_STANU = "stan.json"
 NAZWA_PLIKU_SESJI = "sesje.json"
@@ -67,8 +70,11 @@ class Usluga:
         self.strona = Strona(ustawienia)
         self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
         self.odwiedziny = Odwiedziny(lambda: self.ustawienia)
+        self.zadania_serwerow = ZadaniaSerwerow(lambda: self.ustawienia)
+        self.aplikacja = Aplikacja(ustawienia.katalog_aplikacji)
+        self.push = PowiadomieniaPush(self.logowanie.profil, KluczeVapid(ustawienia.profil.parent / "vapid.klucz"), lambda: self.ustawienia.adres_publiczny)
         self.powiadomienia_alarmow = PowiadomieniaAlarmow(ustawienia.profil.parent / "powiadomienia-alarmow.json", self.logowanie.poczta,
-                                                          lambda: self.logowanie.profil.email)
+                                                          lambda: self.logowanie.profil.email, push=self.push)
         self.dodawanie = DodawanieSerwerow(lambda: self.ustawienia, self.zmien_ustawienia, plik_ustawien,
                                            ustawienia.katalog_aplikacji / "danaco-diagnostic-zainstaluj")
         self._blokada = threading.Lock()
@@ -186,6 +192,8 @@ class Usluga:
         dziennik.otworz()
         dziennik.ustaw_katalog_akcji(self.ustawienia.katalog_logow)
         dziennik.usun_stare_pliki_akcji()
+        if self.ustawienia.serwer_wydaje_polecenia:
+            self.push.przygotuj()
         nasluchy = [(adres, self.ustawienia.port, False) for adres in self.ustawienia.nasluch]
         for adres, port, brama in nasluchy:
             serwer = SerwerHTTP((adres, port), self, brama=brama)

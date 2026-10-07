@@ -1,14 +1,22 @@
 // Serwer próbny API usługi diagnostyki dla testów strony w przeglądarce: odpowiedzi w formacie kontraktu.
 // Scenariusz kolejnych odpowiedzi ustawia test przez POST /_scenariusz, a zwracany stan przez POST /_stan.
-// Uruchomienie: node stub-api.cjs <port> <plik-stanu.json>
+// Uruchomienie: node stub-api.cjs <port|fd:N> <plik-stanu.json>; „fd:N” to gniazdo nasłuchujące otwarte już przez test
+// (port zajęty od początku do końca testu, więc równoległy przebieg nie może go przejąć).
 const http = require("http");
 const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
 
-const port = Number(process.argv[2]);
+const nasluch = process.argv[2];
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
-let scenariusz = { przygotuj: "ok", wykonaj: "ok", stan: "ok", sesja: "ok", wygasa_s: 120 };
+let scenariusz = { przygotuj: "ok", wykonaj: "ok", stan: "ok", sesja: "ok", wygasa_s: 120, dostep: "roznice" };
 let licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
 let numerTokenu = 0;
+// Dostęp: gotowe odpowiedzi „sprawdź dostęp” (wariant wybiera scenariusz.dostep), zapisane z prawdziwego kodu i pilnowane przez test Pythona.
+const DOSTEP_PROBNY = JSON.parse(fs.readFileSync(path.join(__dirname, "dostep-probny.json"), "utf8"));
+const AKCJE_DOSTEPU = ["zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz"];
+const AKCJE_Z_KLUCZAMI = ["zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "usun-obcy-klucz"];
+const akcjeTokenow = {};
 // Dodawanie serwera: każde odpytanie przesuwa etap; scenariusz.dodawanie "ok" kończy sukcesem, "brak-dostepu" błędem SSH.
 let dodawanie = null;
 const ETAPY_DODAWANIA = ["dostep", "instalacja", "polaczenie"];
@@ -20,6 +28,45 @@ function nowePliki() {
   };
 }
 let pliki = nowePliki();
+// Kosz: kilka wpisów różnego rodzaju (plik, katalog, wpis o terminie tuż-tuż, wpis kolidujący z istniejącym plikiem).
+function noweWpisyKosza() {
+  const iso = (godziny) => new Date(Date.now() + godziny * 3600000).toISOString().replace(/\.\d+Z$/, "Z");
+  const wpis = (znacznik, katalog, nazwa, typ, rozmiar, usunieto, wygasa) => ({
+    sciezka: `/danaco/kosz${katalog}/${znacznik}_${nazwa}`, nazwa, katalog_zrodlowy: katalog, zrodlo: `${katalog}/${nazwa}`, typ, rozmiar, usunieto: iso(usunieto), wygasa: iso(wygasa),
+  });
+  return [
+    wpis("2026-10-07T10-00-00-11-22", "/etc/caddy", "Caddyfile", "plik", 4096, -3, 9),
+    wpis("2026-10-07T07-30-00-12-23", "/danaco/projekty/x", "stary-projekt", "katalog", null, -5, 7),
+    wpis("2026-10-06T21-00-00-13-24", "/danaco/projekty/x", "raport.txt", "plik", 8192, -22, 2),
+    wpis("2026-10-06T09-00-00-14-25", "/srv/dane", "dziennik-tygodnia.log", "plik", 120000, -34, 11),
+  ];
+}
+let wpisyKosza = noweWpisyKosza();
+const rozmiaryKatalogowKosza = { "/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt": 1048576 };
+pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt"] = ["a.txt"];
+pliki.pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt/a.txt"] = "z kosza\n";
+function noweStareKatalogi() {
+  pliki["/danaco/projekty"] = ["x"];
+  pliki["/danaco/projekty/x"] = ["raport.txt"];
+  pliki.pliki["/danaco/projekty/x/raport.txt"] = "obecny\n";
+  pliki["/danaco"] = ["projekty"];
+}
+noweStareKatalogi();
+// Powiadomienia push: lista urządzeń w pamięci (identyfikator liczy się jak w usłudze: początek skrótu SHA-256 adresu subskrypcji).
+const KLUCZ_PUBLICZNY_PROBNY = "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
+let urzadzeniaPush = [];
+let kluczeUrzadzen = [];
+// Pliki aplikacji instalowanej i strona z tego samego adresu, bo service worker działa tylko pod http(s), nie z dysku.
+const KATALOG_APLIKACJI = path.join(__dirname, "..", "..", "szablon", "aplikacja");
+const PLIKI_APLIKACJI = {
+  "/manifest.webmanifest": ["manifest.webmanifest", "application/manifest+json; charset=utf-8"],
+  "/service-worker.js": ["service-worker.js", "text/javascript; charset=utf-8"],
+  "/ikony/ikona-192.png": ["ikony/ikona-192.png", "image/png"],
+  "/ikony/ikona-512.png": ["ikony/ikona-512.png", "image/png"],
+  "/ikony/ikona-maskowalna-512.png": ["ikony/ikona-maskowalna-512.png", "image/png"],
+  "/ikony/apple-touch-ikona.png": ["ikony/apple-touch-ikona.png", "image/png"],
+  "/ikony/znaczek-96.png": ["ikony/znaczek-96.png", "image/png"],
+};
 const czasPliku = {};
 function wpisPliku(katalog, nazwa) {
   const s = (katalog === "/" ? "" : katalog) + "/" + nazwa;
@@ -152,18 +199,28 @@ function odpowiedz(zadanie, wynik, kod, tresc) {
 
 function przygotowanie(cialo) {
   const restartSerwera = cialo && cialo.akcja === "restart-serwera";
+  const zKluczami = cialo && AKCJE_Z_KLUCZAMI.includes(cialo.akcja);
+  const token = "token-" + (++numerTokenu);
+  akcjeTokenow[token] = cialo && cialo.akcja;
+  const zatrzymanie = cialo && cialo.akcja === "zatrzymaj-usluge";
   return {
     ok: true,
-    token: "token-" + (++numerTokenu),
+    token,
     opis: `Wykonać akcję ${cialo && cialo.akcja} na serwerze ${cialo && cialo.serwer}?`,
     skutek: "Skutek próbny.",
-    ostrzezenia: ["Czynność zostanie wykonana na serwerze próbnym."],
+    ostrzezenia: zatrzymanie
+      ? ["Usługa zostanie zatrzymana.", "Razem z nią zostaną zatrzymane usługi, które jej wymagają: danaco-worker-probny.service."]
+      : ["Czynność zostanie wykonana na serwerze próbnym."],
     ryzyko: restartSerwera ? "wysokie" : "srednie",
     ryzyko_opis: restartSerwera ? "Wysokie ryzyko — przerywa pracę całego serwera." : "Średnie ryzyko — usługa na chwilę przestanie odpowiadać.",
     odwracalne: restartSerwera ? "nie" : "czesciowo",
     cofniecie: "Opis możliwości cofnięcia z serwera próbnego.",
-    szczegoly: [{ etykieta: "Stan", wartosc: "dziala" }],
-    potwierdzenie_dodatkowe: restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" } : null,
+    szczegoly: zatrzymanie
+      ? [{ etykieta: "Stan", wartosc: "działa" }, { etykieta: "Zatrzymają się razem z nią", wartosc: "danaco-worker-probny.service" }, { etykieta: "Witryny kierujące do niej ruch", wartosc: "panel.example.pl" }]
+      : [{ etykieta: "Stan", wartosc: "dziala" }],
+    potwierdzenie_dodatkowe: restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" }
+      : (cialo && cialo.akcja === "usun-obcy-klucz" ? { wpisz: "usuń klucz", tekst: "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz" }
+        : (zKluczami ? { wpisz: "klucze", tekst: "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze" } : null)),
     wygasa_s: scenariusz.wygasa_s,
   };
 }
@@ -180,13 +237,42 @@ function wpisyDziennika() {
   ];
 }
 
-function wykonanie(zadanie, wynik) {
+function szczegolyZadania(cialo) {
+  const teraz = Date.now();
+  const czas = (min) => new Date(teraz - min * 60000).toISOString().replace(/\.\d+Z$/, "Z");
+  const przebiegi = [
+    { id: "a".repeat(32), poczatek: czas(120), koniec: czas(119), czas_trwania_s: 8.2, wynik: "blad", opis: "program zadania zakończył pracę z błędem (kod wyjścia 3)" },
+    { id: "b".repeat(32), poczatek: czas(1560), koniec: czas(1559), czas_trwania_s: 0.4, wynik: "sukces", opis: null },
+    { id: "c".repeat(32), poczatek: czas(2990), koniec: null, czas_trwania_s: null, wynik: "nieznany", opis: null },
+  ];
+  const dziennik = [
+    { czas: czas(120), tekst: "Starting danaco-aio-kopia.service - Danaco: kopia zapasowa AIO...", poziom: "info", zrodlo: "systemd" },
+    { czas: czas(119.9), tekst: "pg_dump: error: connection to server failed password=•••", poziom: "blad", zrodlo: "zadanie" },
+    { czas: czas(119.5), tekst: "uwaga: zbiór danych niepełny", poziom: "uwaga", zrodlo: "zadanie" },
+    { czas: czas(119), tekst: "danaco-aio-kopia.service: Failed with result 'exit-code'.", poziom: "blad", zrodlo: "systemd" },
+  ];
+  return { ok: true, zadanie: cialo.zadanie, usluga: cialo.zadanie.replace(".timer", ".service"), przebiegi: scenariusz.zadania === "pusty" ? [] : przebiegi, dziennik: scenariusz.zadania === "pusty" ? [] : dziennik,
+    dziennik_przebieg: "a".repeat(32), pobrano: czas(0) };
+}
+
+function wykonanie(zadanie, wynik, cialo) {
   licznik.wykonaj += 1;
   const s = scenariusz.wykonaj;
+  const akcja = cialo && akcjeTokenow[cialo.token];
+  if (s === "ok" && AKCJE_DOSTEPU.includes(akcja)) {
+    licznik.wykonanieDostepu = { akcja, potwierdzenie: cialo.potwierdzenie };
+    return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Dostęp przywrócony (2 zmiany).", szczegoly: {}, wiersze: ["Konto admin: dodano klucz danaco-admin@danaco-pc.", "Przywrócono plik ustawień sshd 40-danaco-root-sftp.conf."] });
+  }
   if (s === "ok") {
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Akcja została wykonana.", szczegoly: { jednostka: "danaco-caddy.service", stan: "active", pod_stan: "running" } });
   }
   if (s === "zerwij") return zadanie.socket.destroy();
+  if (s === "blad-z-dziennikiem") {
+    return odpowiedz(zadanie, wynik, 409, {
+      ok: false, kod: "blad-wykonania", komunikat: "Usługa nie uruchomiła się — start zakończył się błędem. Poniżej ostatnie wpisy jej dziennika.",
+      dziennik: ["2026-10-07T10:00:00+0200 host usluga[1]: Błąd: brak pliku ustawień", "2026-10-07T10:00:01+0200 host systemd[1]: usluga.service: Failed with result 'exit-code'."],
+    });
+  }
   return odpowiedz(zadanie, wynik, 409, { ok: false, kod: s, komunikat: `Komunikat usługi dla kodu ${s}.` });
 }
 
@@ -218,11 +304,23 @@ http.createServer((zadanie, wynik) => {
       wynik.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Disposition": 'attachment; filename="plik.txt"' });
       return wynik.end("zawartosc");
     }
+    if (zadanie.method === "GET" && (zadanie.url === "/" || zadanie.url in PLIKI_APLIKACJI)) {
+      const [zrodlo, typ] = zadanie.url === "/" ? [path.join(path.dirname(process.argv[3]), "zywa.html"), "text/html; charset=utf-8"]
+        : [path.join(KATALOG_APLIKACJI, PLIKI_APLIKACJI[zadanie.url][0]), PLIKI_APLIKACJI[zadanie.url][1]];
+      wynik.writeHead(200, { "Content-Type": typ, "Cache-Control": "no-store" });
+      return wynik.end(fs.readFileSync(zrodlo));
+    }
     switch (zadanie.url) {
       case "/_scenariusz":
         scenariusz = Object.assign(scenariusz, cialo);
         dodawanie = null;
         pliki = nowePliki();
+        wpisyKosza = noweWpisyKosza();
+        pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt"] = ["a.txt"];
+        pliki.pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt/a.txt"] = "z kosza\n";
+        noweStareKatalogi();
+        urzadzeniaPush = [];
+        kluczeUrzadzen = [];
         licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_stan":
@@ -240,19 +338,31 @@ http.createServer((zadanie, wynik) => {
         if (scenariusz.stan === "smieci") return odpowiedz(zadanie, wynik, 200, "<html>to nie jest JSON</html>");
         if (scenariusz.stan === "zerwij") return zadanie.socket.destroy();
         return odpowiedz(zadanie, wynik, 200, stan);
+      case "/api/dostep/sprawdz":
+        licznik.dostep = (licznik.dostep || 0) + 1;
+        if (scenariusz.dostep === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Nie udało się sprawdzić dostępu." });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, serwer: cialo && cialo.serwer, dostep: Object.assign({}, DOSTEP_PROBNY[scenariusz.dostep] || DOSTEP_PROBNY.roznice, { serwer: cialo && cialo.serwer }) });
+      case "/api/zadania/szczegoly":
+        licznik.szczegolyZadania = (licznik.szczegolyZadania || 0) + 1;
+        licznik.ostatnieSzczegolyZadania = cialo;
+        if (scenariusz.zadania === "blad") return odpowiedz(zadanie, wynik, 502, { ok: false, kod: "serwer-niedostepny", komunikat: "Brak połączenia SSH z serwerem danaco-server." });
+        if (scenariusz.zadania === "nieznane") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "zadanie-nieznane", komunikat: "Zadania nie ma na tym serwerze." });
+        if (scenariusz.zadania === "zerwij") return zadanie.socket.destroy();
+        return odpowiedz(zadanie, wynik, 200, szczegolyZadania(cialo));
       case "/api/akcje/dziennik":
         licznik.dziennik += 1;
         if (scenariusz.dziennik === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Wewnętrzny błąd." });
         return odpowiedz(zadanie, wynik, 200, { ok: true, wpisy: wpisyDziennika() });
       case "/api/akcje/przygotuj":
         licznik.przygotuj += 1;
+        licznik.ostatniePrzygotowanie = cialo;
         if (scenariusz.przygotuj === "ok") return odpowiedz(zadanie, wynik, 200, przygotowanie(cialo));
         if (scenariusz.przygotuj === "smieci") return odpowiedz(zadanie, wynik, 502, "<html>Bad gateway</html>");
         if (scenariusz.przygotuj === "zerwij") return zadanie.socket.destroy();
         return odpowiedz(zadanie, wynik, 409, { ok: false, kod: scenariusz.przygotuj, komunikat: `Komunikat usługi dla kodu ${scenariusz.przygotuj}.` });
       case "/api/akcje/wykonaj":
         licznik.ostatnieWykonanie = { haslo: !!(cialo && cialo.haslo), autoryzacja: zadanie.headers.authorization || null };
-        return wykonanie(zadanie, wynik);
+        return wykonanie(zadanie, wynik, cialo);
       case "/api/sesja/zaloguj":
         licznik.zaloguj += 1;
         if (cialo && cialo.haslo === "zablokowane") return odpowiedz(zadanie, wynik, 423, { ok: false, kod: "haslo-zablokowane", komunikat: "Logowanie jest zablokowane po 5 błędnych hasłach. Ustaw nowe hasło linkiem z e-maila albo przez „Nie pamiętam hasła”." });
@@ -276,7 +386,20 @@ http.createServer((zadanie, wynik) => {
         if (cialo && cialo.kod === "123456" && typeof cialo.nowe === "string" && cialo.nowe.length >= 8) return odpowiedz(zadanie, wynik, 200, { ok: true, sesja: "sesja-reset", bezczynnosc_s: 3600 });
         return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "kod-zly", komunikat: "Kod jest nieprawidłowy." });
       case "/api/profil":
-        return odpowiedz(zadanie, wynik, 200, { ok: true, email: "wlasciciel@example.pl", urzadzenia: [{ id: "u1", nazwa: "Komputer z Windows", dodano: "2026-10-06T19:00:00Z", ostatnio: null }], sesje: [{ id: "s1", zrodlo: "10.77.0.10", utworzono: "2026-10-06T19:00:00Z", ostatnio: "2026-10-06T19:10:00Z", opis: "", biezaca: true }, { id: "s2", zrodlo: "178.43.193.50", utworzono: "2026-10-06T18:00:00Z", ostatnio: "2026-10-06T18:10:00Z", opis: "", biezaca: false }], dodawanie_urzadzen: false });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, email: "wlasciciel@example.pl", urzadzenia: [{ id: "u1", nazwa: "Komputer z Windows", dodano: "2026-10-06T19:00:00Z", ostatnio: null }], sesje: [{ id: "s1", zrodlo: "10.77.0.10", utworzono: "2026-10-06T19:00:00Z", ostatnio: "2026-10-06T19:10:00Z", opis: "", biezaca: true }, { id: "s2", zrodlo: "178.43.193.50", utworzono: "2026-10-06T18:00:00Z", ostatnio: "2026-10-06T18:10:00Z", opis: "", biezaca: false }], dodawanie_urzadzen: scenariusz.dodawanieUrzadzen === true });
+      case "/api/profil/urzadzenie/opcje":
+        return odpowiedz(zadanie, wynik, 200, { ok: true, opcje: {
+          challenge: "AAECAwQFBgcICQoLDA0ODw", rp: { id: "localhost", name: "Stan serwerów Danaco" },
+          user: { id: "ZGFuYWNvLXdsYXNjaWNpZWw", name: "wlasciciel@example.pl", displayName: "Właściciel" },
+          pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+          authenticatorSelection: { residentKey: "preferred", userVerification: "required" }, attestation: "none",
+          excludeCredentials: kluczeUrzadzen.map((id) => ({ type: "public-key", id })), timeout: 60000,
+        } });
+      case "/api/profil/urzadzenie":
+        if (!cialo || !cialo.odpowiedz || typeof cialo.odpowiedz.id !== "string") return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "klucz-niepoprawny", komunikat: "Brak odpowiedzi uwierzytelniacza." });
+        licznik.urzadzenia = (licznik.urzadzenia || 0) + 1;
+        kluczeUrzadzen.push(cialo.odpowiedz.id);
+        return odpowiedz(zadanie, wynik, 200, { ok: true, urzadzenie: { id: cialo.odpowiedz.id, nazwa: cialo.nazwa, dodano: "2026-10-07T10:00:00Z" } });
       case "/api/profil/haslo":
         licznik.zmianaHasla = cialo;
         if (cialo && cialo.obecne === "dobre") return odpowiedz(zadanie, wynik, 200, { ok: true, wylogowane: 1 });
@@ -284,6 +407,24 @@ http.createServer((zadanie, wynik) => {
       case "/api/profil/sesja/wyloguj":
         licznik.wylogowanaSesja = cialo && cialo.id;
         return odpowiedz(zadanie, wynik, 200, { ok: true });
+      case "/api/profil/powiadomienia":
+        return odpowiedz(zadanie, wynik, 200, { ok: true, dostepne: true, klucz_publiczny: KLUCZ_PUBLICZNY_PROBNY, urzadzenia: urzadzeniaPush });
+      case "/api/profil/powiadomienia/subskrypcja": {
+        const adres = cialo && cialo.subskrypcja && cialo.subskrypcja.endpoint;
+        if (typeof adres !== "string" || !adres.startsWith("https://")) return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "subskrypcja-niepoprawna", komunikat: "Przeglądarka podała niepoprawne dane powiadomień." });
+        licznik.subskrypcja = cialo;
+        const idPush = crypto.createHash("sha256").update(adres).digest("hex").slice(0, 24);
+        urzadzeniaPush = urzadzeniaPush.filter((u) => u.id !== idPush).concat([{ id: idPush, nazwa: cialo.nazwa, dodano: "2026-10-07T10:00:00Z", ostatnio: null }]);
+        return odpowiedz(zadanie, wynik, 200, { ok: true, id: idPush });
+      }
+      case "/api/profil/powiadomienia/usun":
+        licznik.usunietePowiadomienia = cialo && cialo.id;
+        urzadzeniaPush = urzadzeniaPush.filter((u) => u.id !== (cialo && cialo.id));
+        return odpowiedz(zadanie, wynik, 200, { ok: true });
+      case "/api/profil/powiadomienia/proba":
+        licznik.proba = (licznik.proba || 0) + 1;
+        if (!urzadzeniaPush.length) return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: "Powiadomienia nie są włączone na żadnym urządzeniu." });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, wyslano: urzadzeniaPush.length, usunieto: 0, bledy: [] });
       case "/api/sesja/wyloguj":
         licznik.wyloguj += 1;
         return odpowiedz(zadanie, wynik, 200, { ok: true });
@@ -301,13 +442,13 @@ http.createServer((zadanie, wynik) => {
         const s = cialo && cialo.sciezka;
         if (!Array.isArray(pliki[s])) return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
         const wpisy = pliki[s].map((n) => wpisPliku(s, n)).sort((a, b) => (a.typ === "katalog" ? 0 : 1) - (b.typ === "katalog" ? 0 : 1) || a.nazwa.localeCompare(b.nazwa));
-        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s, wpisy, razem: wpisy.length, obcieto: false });
+        return odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true, sciezka: s, wpisy, razem: wpisy.length, obcieto: false }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {}));
       }
       case "/api/pliki/tekst": {
         const s = cialo && cialo.sciezka;
         if (pliki.pliki[s] === null) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-binarny", komunikat: "To nie jest plik tekstowy. Możesz go pobrać." });
         if (typeof pliki.pliki[s] !== "string") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
-        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length });
+        return odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {}));
       }
       case "/api/pliki/zapisz": {
         const s = cialo.sciezka;
@@ -355,6 +496,52 @@ http.createServer((zadanie, wynik) => {
           .map((s) => Object.assign(wpisPliku(s.slice(0, s.lastIndexOf("/")) || "/", s.slice(s.lastIndexOf("/") + 1)), { sciezka: s }));
         return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, wzor: cialo.wzor, wyniki, przerwane: false });
       }
+      case "/api/kosz/lista":
+        licznik.listaKosza = (licznik.listaKosza || 0) + 1;
+        if (scenariusz.kosz === "brak-kosza") return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: false, wpisy: [], korzenie: [] });
+        if (scenariusz.kosz === "pusty") return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: true, wpisy: [], korzenie: ["/danaco/kosz"], teraz: new Date().toISOString() });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: true, wpisy: wpisyKosza, obcieto: false, korzenie: ["/danaco/kosz"], teraz: new Date().toISOString(), nastepne_czyszczenie: wpisyKosza[0] ? wpisyKosza[0].wygasa : null });
+      case "/api/kosz/rozmiar": {
+        licznik.rozmiaryKosza = cialo.sciezki;
+        const rozmiary = {};
+        for (const s of cialo.sciezki) rozmiary[s] = s in rozmiaryKatalogowKosza ? rozmiaryKatalogowKosza[s] : null;
+        return odpowiedz(zadanie, wynik, 200, { ok: true, rozmiary, przerwane: false });
+      }
+      case "/api/kosz/przywroc": {
+        licznik.przywroc = cialo;
+        const wyniki = [];
+        for (const sciezka of cialo.wpisy) {
+          const wpis = wpisyKosza.find((w) => w.sciezka === sciezka);
+          if (!wpis || scenariusz.kosz === "zniknal") {
+            wpisyKosza = wpisyKosza.filter((w) => w.sciezka !== sciezka);
+            wyniki.push({ wpis: sciezka, status: "zniknal", kod: "wpis-zniknal", komunikat: "Ten wpis już zniknął z kosza — kosz opróżnia się automatycznie." });
+            continue;
+          }
+          let cel = wpis.zrodlo;
+          const istnieje = (s) => s in pliki.pliki || Array.isArray(pliki[s]);
+          if (istnieje(cel)) {
+            const proponowana = wpis.nazwa.replace(/(\.[^.]+)?$/, " (przywrócone 2026-10-07 12-30)$1");
+            if (cialo.konflikt === "zapytaj") { wyniki.push({ wpis: sciezka, status: "konflikt", cel, proponowana_nazwa: proponowana }); continue; }
+            if (cialo.konflikt === "nowa-nazwa") cel = wpis.katalog_zrodlowy + "/" + proponowana;
+          }
+          if (wpis.typ === "katalog") pliki[cel] = []; else pliki.pliki[cel] = "przywrócone\n";
+          const katalog = cel.slice(0, cel.lastIndexOf("/")) || "/";
+          if (Array.isArray(pliki[katalog]) && !pliki[katalog].includes(cel.slice(cel.lastIndexOf("/") + 1))) pliki[katalog].push(cel.slice(cel.lastIndexOf("/") + 1));
+          wpisyKosza = wpisyKosza.filter((w) => w.sciezka !== sciezka);
+          wyniki.push({ wpis: sciezka, status: "przywrocono", cel });
+        }
+        return odpowiedz(zadanie, wynik, 200, { ok: true, wyniki });
+      }
+      case "/api/kosz/usun": {
+        licznik.usunietoZKosza = cialo.wpisy;
+        const wyniki = cialo.wpisy.map((sciezka) => {
+          const wpis = wpisyKosza.find((w) => w.sciezka === sciezka);
+          if (!wpis) return { wpis: sciezka, status: "zniknal", kod: "wpis-zniknal", komunikat: "Ten wpis już zniknął z kosza — kosz opróżnia się automatycznie." };
+          wpisyKosza = wpisyKosza.filter((w) => w.sciezka !== sciezka);
+          return { wpis: sciezka, status: "usunieto", zrodlo: wpis.zrodlo };
+        });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, wyniki });
+      }
       case "/api/sesja/aktywnosc":
         licznik.aktywnosc += 1;
         return odpowiedz(zadanie, wynik, 200, { ok: true });
@@ -362,4 +549,4 @@ http.createServer((zadanie, wynik) => {
         return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: "Nie ma takiej ścieżki." });
     }
   });
-}).listen(port, "127.0.0.1");
+}).listen(nasluch.startsWith("fd:") ? { fd: Number(nasluch.slice(3)) } : { port: Number(nasluch), host: "127.0.0.1" });

@@ -63,7 +63,7 @@ def _interfejsy(k: Kontekst) -> list[dict[str, Any]]:
     return wynik
 
 
-def _nazwa_peera(ustawienia: Ustawienia, adresy: list[str]) -> str | None:
+def nazwa_peera(ustawienia: Ustawienia, adresy: list[str]) -> str | None:
     for adres in adresy:
         host = adres.split("/", 1)[0]
         if host in ustawienia.siec.nazwy_peerow:
@@ -80,7 +80,7 @@ def _wireguard(k: Kontekst) -> dict[str, Any]:
     for peer in stan["peery"]:
         adresy = peer["adresy_dozwolone"]
         peery.append({
-            "nazwa": _nazwa_peera(k.ustawienia, adresy),
+            "nazwa": nazwa_peera(k.ustawienia, adresy),
             "adres": next((a for a in adresy if ipaddress.ip_network(a, strict=False).version == 4), None),
             "ostatnie_uzgodnienie": iso(peer["ostatnie_uzgodnienie_s"]),
             "odebrano_b": peer["odebrano_b"],

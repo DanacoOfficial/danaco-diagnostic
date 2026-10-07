@@ -161,7 +161,7 @@ class TestZatrzymaniaMaszyny(PrzypadekZKatalogiem):
 @unittest.skipUnless(__import__("os").path.exists("/run/danaco-srodowiska/api.sock"), "brak pośrednika stref na tym serwerze")
 class TestNaZywoPosrednika(PrzypadekZKatalogiem):
     def test_stan_stref_z_prawdziwego_posrednika(self) -> None:
-        k = self.kontekst(ustawienia_probne(self.katalog, srodowiska_kod="/danaco/uslugi/srodowiska"))
+        k = self.kontekst(ustawienia_probne(self.katalog, srodowiska_kod="/danaco-nexus/danaco-services/vm-broker"))
         wynik = maszyny.zbierz(k)
         if wynik["dostepne"] is False and "Brak dostępu" in (wynik["powod"] or ""):
             self.skipTest("konto testu nie ma dostępu do gniazda pośrednika")

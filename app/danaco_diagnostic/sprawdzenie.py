@@ -14,6 +14,7 @@ from .uwierzytelnianie import Uwierzytelnianie
 MAKS_WIEK_STRONY_S = 180
 KATALOGI_PROGRAMU = ("app", "diagnostic-config", "logs", "dane")
 KATALOGI_Z_KODEM = ("app", "diagnostic-config")
+SKRYPT_POMIARU = Path("pomiar") / "o.js"
 
 
 def _niebezpieczne_prawa(katalog: Path) -> list[str]:
@@ -31,6 +32,18 @@ def _niebezpieczne_prawa(katalog: Path) -> list[str]:
             if wlasciwosci.st_uid != 0 or wlasciwosci.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
                 zle.append(sciezka)
     return zle
+
+
+def _skrypt_pomiaru(ust: Ustawienia) -> tuple[str, str]:
+    """Caddy obu serwerów podaje ten plik witrynom pod /_o.js jako własny użytkownik, więc musi być czytelny dla wszystkich."""
+    plik = ust.katalog_aplikacji / SKRYPT_POMIARU
+    try:
+        tryb = plik.stat().st_mode
+    except OSError:
+        return ("BŁĄD", f"Brak skryptu pomiaru ({plik}); witryny dostają go z bramy Caddy pod /_o.js.")
+    if not tryb & stat.S_IROTH:
+        return ("BŁĄD", f"Skrypt pomiaru ({plik}) nie jest czytelny dla innych, więc brama Caddy go nie poda.")
+    return ("OK", "Skrypt pomiaru jest na miejscu i czytelny dla bramy Caddy.")
 
 
 def _nasluch(k: Kontekst, ust: Ustawienia) -> list[tuple[str, str]]:
@@ -77,6 +90,7 @@ def sprawdz_instalacje(ust: Ustawienia) -> list[tuple[str, str]]:
         wyniki.append(("OK", "Szablon strony ma miejsce na stan.") if liczba == 1 else ("BŁĄD", f"Szablon strony ma {liczba} miejsc na stan (powinno być jedno)."))
     except OSError:
         wyniki.append(("BŁĄD", f"Brak szablonu strony ({szablon})."))
+    wyniki.append(_skrypt_pomiaru(ust))
     strona = ust.wyjscie / "index.html"
     try:
         wiek = time.time() - strona.stat().st_mtime

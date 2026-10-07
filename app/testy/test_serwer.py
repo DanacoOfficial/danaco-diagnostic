@@ -9,10 +9,13 @@ from unittest import mock
 
 from danaco_diagnostic import serwer
 from danaco_diagnostic.akcje import Akcje
+from danaco_diagnostic.aplikacja import PLIKI as PLIKI_APLIKACJI
+from danaco_diagnostic.aplikacja import Aplikacja
 from danaco_diagnostic.dodawanie_serwerow import DodawanieSerwerow
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.logowanie import Logowanie
 from danaco_diagnostic.poczta import Poczta
+from danaco_diagnostic.powiadomienia_push import KluczeVapid, PowiadomieniaPush
 from danaco_diagnostic.profil import Profil
 from danaco_diagnostic.ustawienia import Poczta as UstawieniaPoczty
 from danaco_diagnostic.serwer import SerwerHTTP, adresy_sasiadow, dozwolone_zrodla
@@ -20,7 +23,10 @@ from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
 from .podstawa import HASLO_PROBNE, ustawienia_probne
 from .test_akcje import FalszywiSasiedzi
+from .test_powiadomienia_push import ADRES_FCM, UrzadzenieProbne
 from .test_uwierzytelnianie import PodstawaUwierzytelniania
+
+KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
 
 
 class FalszywaUsluga:
@@ -500,6 +506,99 @@ class TestPlikowWApi(PodstawaSerwera):
         self.assertEqual((status, dane["kod"]), (409, "istnieje"))
 
 
+class TestZadanWApi(PodstawaSerwera):
+    def setUp(self) -> None:
+        super().setUp()
+        self.usluga.zadania_serwerow = mock.Mock()
+        self.usluga.zadania_serwerow.szczegoly.return_value = {"zadanie": "danaco-x.timer", "przebiegi": [], "dziennik": []}
+
+    def test_szczegoly_wymagaja_sesji_takze_od_narzedzi_lokalnych(self) -> None:
+        for naglowki in ({}, {"Origin": "null"}):
+            with self.subTest(naglowki=naglowki):
+                status, _, dane = self.json("POST", "/api/zadania/szczegoly", {"serwer": "danaco-nexus", "zadanie": "danaco-x.timer"}, naglowki)
+                self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        self.usluga.zadania_serwerow.szczegoly.assert_not_called()
+
+    def test_szczegoly_zalogowanego(self) -> None:
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        status, _, dane = self.json("POST", "/api/zadania/szczegoly", {"serwer": "danaco-server", "zadanie": "danaco-x.timer"}, naglowki)
+        self.assertEqual((status, dane["ok"], dane["zadanie"]), (200, True, "danaco-x.timer"))
+        self.usluga.zadania_serwerow.szczegoly.assert_called_once_with("danaco-server", "danaco-x.timer")
+
+    def test_odczyt_nie_przedluza_sesji(self) -> None:
+        sesja = self.zaloguj()
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + sesja}
+        przed = self.uw._sesje[sesja].wygasa
+        self.zegar.przesun(120)
+        status, _, _ = self.json("POST", "/api/zadania/szczegoly", {"serwer": "danaco-nexus", "zadanie": "danaco-x.timer"}, naglowki)
+        self.assertEqual(status, 200)
+        self.assertEqual(self.uw._sesje[sesja].wygasa, przed)
+
+    def test_odmowy_sa_przekazane_z_wlasciwym_statusem(self) -> None:
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        self.usluga.zadania_serwerow.szczegoly.side_effect = BladAkcji("zadanie-nieznane", "Zadania x.timer nie ma na tym serwerze.")
+        status, _, dane = self.json("POST", "/api/zadania/szczegoly", {"serwer": "danaco-nexus", "zadanie": "x.timer"}, naglowki)
+        self.assertEqual((status, dane["kod"]), (404, "zadanie-nieznane"))
+        self.usluga.zadania_serwerow.szczegoly.side_effect = BladAkcji("serwer-niedostepny", "Brak połączenia SSH z serwerem danaco-server.")
+        status, _, dane = self.json("POST", "/api/zadania/szczegoly", {"serwer": "danaco-server", "zadanie": "x.timer"}, naglowki)
+        self.assertEqual((status, dane["kod"]), (502, "serwer-niedostepny"))
+
+    def test_zle_zadanie_http(self) -> None:
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        for tresc in ({}, {"serwer": "danaco-nexus"}, {"zadanie": "x.timer"}, {"serwer": 5, "zadanie": "x.timer"}, {"serwer": "danaco-nexus", "zadanie": ["x.timer"]}):
+            with self.subTest(tresc=tresc):
+                status, _, dane = self.json("POST", "/api/zadania/szczegoly", tresc, naglowki)
+                self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+        self.usluga.zadania_serwerow.szczegoly.assert_not_called()
+
+
+class TestKoszaWApi(PodstawaSerwera):
+    def setUp(self) -> None:
+        super().setUp()
+        self.usluga.pliki = mock.Mock()
+        self.naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+
+    def test_lista_i_rozmiar_z_serwera_wskazanego_przez_strone(self) -> None:
+        self.usluga.pliki.json.return_value = {"dostepny": True, "wpisy": []}
+        status, _, dane = self.json("POST", "/api/kosz/lista", {"serwer": "danaco-server"}, self.naglowki)
+        self.assertEqual((status, dane["wpisy"]), (200, []))
+        self.assertEqual(self.usluga.pliki.json.call_args.args[:3], ("danaco-server", "kosz-lista", {}))
+        self.usluga.pliki.json.return_value = {"rozmiary": {"/kosz/x": 5}, "przerwane": False}
+        status, _, dane = self.json("POST", "/api/kosz/rozmiar", {"serwer": "danaco-server", "sciezki": ["/kosz/x"]}, self.naglowki)
+        self.assertEqual((status, dane["rozmiary"]), (200, {"/kosz/x": 5}))
+        self.assertEqual(self.usluga.pliki.json.call_args.args[:3], ("danaco-server", "kosz-rozmiar", {"sciezki": ["/kosz/x"]}))
+
+    def test_przywracanie_wpisuje_do_dziennika_kazdy_wpis_osobno(self) -> None:
+        self.usluga.pliki.json.return_value = {"wyniki": [
+            {"wpis": "/kosz/a", "status": "przywrocono", "cel": "/x/a"}, {"wpis": "/kosz/b", "status": "konflikt", "cel": "/x/b"},
+            {"wpis": "/kosz/c", "status": "zniknal", "kod": "wpis-zniknal", "komunikat": "Ten wpis już zniknął z kosza."}]}
+        status, _, dane = self.json("POST", "/api/kosz/przywroc", {"serwer": "danaco-nexus", "wpisy": ["/kosz/a", "/kosz/b", "/kosz/c"], "konflikt": "nowa-nazwa"}, self.naglowki)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(dane["wyniki"]), 3)
+        self.assertEqual(self.usluga.pliki.json.call_args.args[:3], ("danaco-nexus", "kosz-przywroc", {"wpisy": ["/kosz/a", "/kosz/b", "/kosz/c"], "konflikt": "nowa-nazwa"}))
+        akcje = [tekst for _, tekst in self.wpisy if "akcja=kosz-przywroc" in tekst]
+        self.assertEqual(len(akcje), 2)
+        self.assertTrue(any("wynik=ok" in t and "/x/a" in t for t in akcje))
+        self.assertTrue(any("wynik=blad:wpis-zniknal" in t for t in akcje))
+
+    def test_usuwanie_z_kosza_i_odmowa_serwera(self) -> None:
+        self.usluga.pliki.json.return_value = {"wyniki": [{"wpis": "/kosz/a", "status": "usunieto", "zrodlo": "/x/a"}]}
+        status, _, _ = self.json("POST", "/api/kosz/usun", {"serwer": "danaco-nexus", "wpisy": ["/kosz/a"]}, self.naglowki)
+        self.assertEqual(status, 200)
+        self.assertTrue(any("akcja=kosz-usun" in tekst and "wynik=ok" in tekst for _, tekst in self.wpisy))
+        self.usluga.pliki.json.side_effect = BladAkcji("poza-koszem", "To nie jest wpis kosza.")
+        status, _, dane = self.json("POST", "/api/kosz/usun", {"serwer": "danaco-nexus", "wpisy": ["/etc/passwd"]}, self.naglowki)
+        self.assertEqual((status, dane["kod"]), (400, "poza-koszem"))
+        self.assertTrue(any("akcja=kosz-usun" in tekst and "wynik=blad:poza-koszem" in tekst for _, tekst in self.wpisy))
+
+    def test_trasy_kosza_wymagaja_sesji(self) -> None:
+        for sciezka in ("lista", "rozmiar", "przywroc", "usun"):
+            with self.subTest(sciezka=sciezka):
+                status, _, dane = self.json("POST", "/api/kosz/" + sciezka, {"serwer": "danaco-nexus", "wpisy": ["/kosz/a"]})
+                self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        self.usluga.pliki.json.assert_not_called()
+
+
 class TestNarzedziLokalnychBezSesji(PodstawaSerwera):
     """Proces na tym serwerze (127.0.0.1, bez Origin i bez sesji) nie dostaje profilu ani zarządzania serwerami."""
 
@@ -507,6 +606,7 @@ class TestNarzedziLokalnychBezSesji(PodstawaSerwera):
         super().setUp()
         self.usluga.dodawanie = mock.Mock()
         self.usluga.pliki = mock.Mock()
+        self.usluga.push = mock.Mock()
 
     def test_profil_serwery_i_pliki_wymagaja_sesji(self) -> None:
         trasy = [
@@ -516,11 +616,17 @@ class TestNarzedziLokalnychBezSesji(PodstawaSerwera):
             ("POST", "/api/profil/sesja/wyloguj", {"id": "x"}), ("POST", "/api/profil/haslo", {"obecne": "a", "nowe": "b"}),
             ("POST", "/api/profil/email/kod", {"email": "a@example.pl"}), ("POST", "/api/sesja/aktywnosc", {}),
             ("POST", "/api/pliki/lista", {"serwer": "danaco-nexus", "sciezka": "/"}),
+            ("POST", "/api/zadania/szczegoly", {"serwer": "danaco-nexus", "zadanie": "danaco-x.timer"}),
+            ("GET", "/api/profil/powiadomienia", None), ("POST", "/api/profil/powiadomienia/subskrypcja", {"subskrypcja": {}}),
+            ("POST", "/api/profil/powiadomienia/usun", {"id": "x"}), ("POST", "/api/profil/powiadomienia/proba", {}),
         ]
         for metoda, sciezka, tresc in trasy:
             with self.subTest(sciezka=sciezka):
                 status, _, dane = self.json(metoda, sciezka, tresc)
                 self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        self.usluga.push.zapisz_subskrypcje.assert_not_called()
+        self.usluga.push.usun.assert_not_called()
+        self.usluga.push.proba.assert_not_called()
         self.usluga.dodawanie.rozpocznij.assert_not_called()
         self.usluga.dodawanie.usun.assert_not_called()
         self.usluga.dodawanie.ustaw_wylaczony.assert_not_called()
@@ -563,3 +669,95 @@ class TestBramyPrzezGniazdo(PodstawaSerwera):
         self.serwer.shutdown()
         self.serwer.server_close()
         self.assertFalse(self.gniazdo.exists())
+
+
+class TestAplikacjiIPowiadomien(PodstawaSerwera):
+    """Pliki aplikacji instalowanej są jawne; trasy powiadomień wymagają sesji i działają na profilu właściciela."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        zalozenie = mock.patch("danaco_diagnostic.powiadomienia_push.dziennik", serwer.dziennik)
+        zalozenie.start()
+        self.addCleanup(zalozenie.stop)
+        self.usluga.aplikacja = Aplikacja(KATALOG_APLIKACJI)
+        self.wyslane: list[tuple[str, dict[str, str], bytes]] = []
+        self.usluga.push = PowiadomieniaPush(self.usluga.logowanie.profil, KluczeVapid(self.katalog / "vapid.klucz"), lambda: None,
+                                             transport=lambda adres, naglowki, tresc: self.wyslane.append((adres, naglowki, tresc)) or 201)
+        self.usluga.push.przygotuj()
+
+    def test_pliki_aplikacji_bez_logowania_z_typami_i_naglowkami(self) -> None:
+        typy = {"/manifest.webmanifest": "application/manifest+json", "/service-worker.js": "text/javascript"}
+        for sciezka in PLIKI_APLIKACJI:
+            with self.subTest(sciezka=sciezka):
+                status, naglowki, tresc = self.zapytanie("GET", sciezka)
+                self.assertEqual(status, 200)
+                self.assertTrue(naglowki["content-type"].startswith(typy.get(sciezka, "image/png")), naglowki["content-type"])
+                self.assertEqual((naglowki["cache-control"], naglowki["x-content-type-options"]), ("no-store", "nosniff"))
+                self.assertNotIn("access-control-allow-origin", naglowki)
+                if sciezka.endswith(".png"):
+                    self.assertEqual(tresc[:8], b"\x89PNG\r\n\x1a\n")
+
+    def test_manifest_wskazuje_serwowane_ikony_o_deklarowanych_rozmiarach(self) -> None:
+        manifest = json.loads(self.zapytanie("GET", "/manifest.webmanifest")[2])
+        self.assertEqual((manifest["display"], manifest["start_url"], manifest["scope"], manifest["name"], manifest["short_name"]),
+                         ("standalone", "/", "/", "Danaco Diagnostyka", "Diagnostyka"))
+        self.assertEqual({(i["sizes"], i["purpose"]) for i in manifest["icons"]}, {("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")})
+        for ikona in manifest["icons"]:
+            tresc = self.zapytanie("GET", ikona["src"])[2]
+            szerokosc, wysokosc = int.from_bytes(tresc[16:20], "big"), int.from_bytes(tresc[20:24], "big")
+            self.assertEqual(f"{szerokosc}x{wysokosc}", ikona["sizes"])
+        apple = self.zapytanie("GET", "/ikony/apple-touch-ikona.png")[2]
+        self.assertEqual((int.from_bytes(apple[16:20], "big"), int.from_bytes(apple[20:24], "big")), (180, 180))
+
+    def test_service_worker_dostaje_wersje_programu(self) -> None:
+        tresc = self.zapytanie("GET", "/service-worker.js")[2].decode("utf-8")
+        self.assertNotIn("{{WERSJA}}", tresc)
+        self.assertRegex(tresc.splitlines()[0], r"^// Wersja programu: \S+$")
+
+    def test_brak_pliku_aplikacji_to_blad_uslugi_a_nie_wyjatek(self) -> None:
+        self.usluga.aplikacja = Aplikacja(self.katalog)
+        status, _, dane = self.json("GET", "/service-worker.js")
+        self.assertEqual((status, dane["kod"]), (503, "stan-niegotowy"))
+
+    def test_zapis_proba_i_usuniecie_urzadzenia_przez_api(self) -> None:
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        status, _, dane = self.json("GET", "/api/profil/powiadomienia", naglowki=naglowki)
+        self.assertEqual((status, dane["dostepne"], dane["urzadzenia"]), (200, True, []))
+        self.assertEqual(dane["klucz_publiczny"], self.usluga.push.klucze.publiczny)
+        urzadzenie = UrzadzenieProbne()
+        status, _, zapis = self.json("POST", "/api/profil/powiadomienia/subskrypcja", {"subskrypcja": urzadzenie.subskrypcja(), "nazwa": "Mój telefon"}, naglowki)
+        self.assertEqual(status, 200)
+        dane = self.json("GET", "/api/profil/powiadomienia", naglowki=naglowki)[2]
+        self.assertEqual([(u["id"], u["nazwa"]) for u in dane["urzadzenia"]], [(zapis["id"], "Mój telefon")])
+        self.assertTrue(any("zdarzenie=powiadomienia-push" in t and "wynik=dodano" in t for _, t in self.wpisy))
+        status, _, wynik = self.json("POST", "/api/profil/powiadomienia/proba", {}, naglowki)
+        self.assertEqual((status, wynik["wyslano"], len(self.wyslane)), (200, 1, 1))
+        self.assertEqual(json.loads(urzadzenie.odszyfruj(self.wyslane[0][2]))["tytul"], "Próbne powiadomienie")
+        status, _, dane = self.json("POST", "/api/profil/powiadomienia/usun", {"id": zapis["id"]}, naglowki)
+        self.assertEqual(status, 200)
+        status, _, dane = self.json("POST", "/api/profil/powiadomienia/usun", {"id": zapis["id"]}, naglowki)
+        self.assertEqual((status, dane["kod"]), (404, "nie-ma"))
+        status, _, dane = self.json("POST", "/api/profil/powiadomienia/proba", {}, naglowki)
+        self.assertEqual((status, dane["kod"]), (404, "nie-ma"))
+
+    def test_obcy_adres_subskrypcji_i_zle_zrodlo_zadania(self) -> None:
+        sesja = self.zaloguj()
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + sesja}
+        zla = {**UrzadzenieProbne().subskrypcja(), "endpoint": "https://obcy.example.org/x"}
+        status, _, dane = self.json("POST", "/api/profil/powiadomienia/subskrypcja", {"subskrypcja": zla}, naglowki)
+        self.assertEqual((status, dane["kod"]), (400, "subskrypcja-niepoprawna"))
+        status, _, dane = self.json("POST", "/api/profil/powiadomienia/subskrypcja", {"subskrypcja": UrzadzenieProbne().subskrypcja()},
+                                    {"Origin": "https://obcy.example.org", "Authorization": "Bearer " + sesja})
+        self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
+        self.assertEqual(self.usluga.logowanie.profil.subskrypcje(), [])
+
+    def test_push_bez_klucza_serwera_to_503(self) -> None:
+        plik = self.katalog / "zepsuty.klucz"
+        plik.write_text("zepsute\n", encoding="ascii")
+        self.usluga.push = PowiadomieniaPush(self.usluga.logowanie.profil, KluczeVapid(plik), lambda: None)
+        self.usluga.push.przygotuj()
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        status, _, dane = self.json("POST", "/api/profil/powiadomienia/subskrypcja", {"subskrypcja": UrzadzenieProbne(ADRES_FCM).subskrypcja()}, naglowki)
+        self.assertEqual((status, dane["kod"]), (503, "push-niedostepny"))
+        dane = self.json("GET", "/api/profil/powiadomienia", naglowki=naglowki)[2]
+        self.assertEqual((dane["dostepne"], dane["klucz_publiczny"]), (False, None))

@@ -278,6 +278,32 @@ Do zrobienia w etapie 1, po kolei:
 - Do omówienia z właścicielem przy propozycjach rozbudowy: e-mail od danaco-server, gdy pada danaco-nexus (skrzynka
   właściciela jest na danaco-server, więc awarii samego danaco-server e-mail nie zgłosi — tylko powiadomienie na telefon).
 
+- 07.10.2026, funkcja 7 „Aktualizacje systemu” na gałęzi `funkcja-aktualizacje` (obszar `#/serwer/<serwer>/aktualizacje`, moduł
+  `aktualizacje.py`, akcje `sprawdz-aktualizacje`, `aktualizuj-bezpieczenstwa`, `aktualizuj-wszystkie`; restart to istniejąca akcja
+  `restart-serwera` z podwójnym potwierdzeniem, teraz z odmową w trakcie instalacji). Decyzje:
+  - lista z symulacji `apt-get -s upgrade --with-new-pkgs` (wiersze `Inst`), nie z `apt list` (niestabilny format) i nie z python3-apt
+    (nowa zależność, ciężki import w usłudze z limitem 512 MB); przez `systemd-run`, bo pod `ProtectSystem`/`PrivateTmp` apt wyłącza
+    etapowe wydawanie (sprawdzone: 23 pakiety zamiast 17 na danaco-nexus);
+  - `--with-new-pkgs`, bo bez niego `linux-generic` nie dostaje nowego `linux-image-*`; nie `dist-upgrade`/`full-upgrade`, bo te mogą
+    usuwać pakiety; poprawki bezpieczeństwa przez `unattended-upgrade` (te same źródła i reguły co nocny przebieg);
+  - `NEEDRESTART_MODE=l`: instalacja nie restartuje usług w ciągu dnia; o restarcie serwera mówi `/var/run/reboot-required`;
+  - progi alarmów (tylko ostrzeżenie): poprawki bezpieczeństwa czekające ponad 3 dni, restart czekający ponad 7 dni; czas czekania
+    poprawek liczony od pierwszego zobaczenia (`/etc/danaco/danaco-diagnostic/aktualizacje-widziane.json`), bo apt nie zna daty
+    publikacji — po wdrożeniu licznik startuje od zera, więc pierwszy alarm może pojawić się najwcześniej po 3 dobach;
+  - nowe pola ustawień nie powstały (progi są stałymi w kodzie); jednostka systemd bez zmian;
+  - po restarcie serwera sesje logowania znikają (leżą w `/run`), więc po restarcie danaco-nexus strona wraca na ekran logowania.
+  Sprawdzone na żywo tylko odczytem (lista pakietów na obu serwerach, symulacja z sandboxem usługi); nie instalowano i nie restartowano.
+- 07.10.2026, funkcja 10 „Aplikacja na telefon” (gałąź `funkcja-telefon`): manifest, ikony (własny rysunek: puls na granatowym tle,
+  `resvg` z SVG), service worker tylko dla push, kliknięcia w powiadomienie i strony „Brak połączenia” (bez pamięci podręcznej),
+  Web Push na bibliotece `cryptography` (szyfrowanie aes128gcm z RFC 8291, wektor z dodatku A w testach; VAPID z RFC 8292) i
+  push przy alarmach krytycznych tym samym mechanizmem co e-mail (osobny stan wysyłek każdego kanału). Klucz VAPID
+  `/etc/danaco/danaco-diagnostic/vapid.klucz` (0600) powstaje przy pierwszym uruchomieniu usługi na danaco-nexus; subskrypcje
+  w profilu. Polityka treści w `<meta>` strony (generator) dostała `manifest-src 'self'`, `worker-src 'self'` i `img-src 'self'`;
+  Caddy bez zmian (nie ustawia CSP). Adres subskrypcji musi należeć do usługi push Google, Mozilli, Apple albo Microsoft
+  (żądanie wychodzi z serwera właściciela); po rozwiązaniu nazwy połączenie powstaje tylko z publicznym adresem IP
+  (ochrona przed rekordem DNS wskazującym sieć wewnętrzną), przekierowania i zmienne pośrednika są pomijane. Nie sprawdzono: dostarczenia na prawdziwy telefon (brak subskrypcji właściciela) ani
+  logowania odciskiem w zainstalowanej aplikacji (pierwsza próba po wydaniu).
+
 ## Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026
 Sposób pracy (polecenie właściciela): każdą funkcję buduje osobny agent Sonnet 5.5 na własnej gałęzi `funkcja-<nazwa>`,
 potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wydaje przez `danaco-diagnostic-wydanie`
@@ -286,14 +312,85 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | Nr | Funkcja | Stan |
 |---|---|---|
 | A | Statystyki odwiedzin: dzienniki Caddy obu serwerów (wszystkie witryny i usługi klienckie, testowe osobno), lokalizacja DB-IP Lite (miasto, firma; odświeżanie co miesiąc), Search Console (konto usługi; weryfikacja danaco-lex.pl przez DNS), pełne IP 90 dni, potem tylko miasto i kraj, zbiorcze bezterminowo | zbudowane na gałęzi `funkcja-odwiedziny` (część B: pomiar czasu na stronie — osobna funkcja; danaco-lex.pl zweryfikowana w Search Console 07.10); czeka na weryfikację i wydanie |
-| B | Pomiar czasu na stronie: skrypt bez ciasteczek i bez zapisu w przeglądarce na danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl; zdanie w polityce prywatności | do zrobienia |
-| 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | do zrobienia |
+| B | Pomiar czasu na stronie: skrypt bez ciasteczek i bez zapisu w przeglądarce na danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl; zdanie w polityce prywatności | faza 1 gotowa na gałęzi `funkcja-pomiar` (skrypt `app/pomiar/o.js`, testy, instalator, samokontrola); łatki Caddy i zmiany witryn przygotowane, nic nie wdrożono; czeka faza 2 (wydanie, Caddy, witryny) |
+| 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | wdrożone 3802298 (07.10.2026) |
 | 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | do zrobienia |
-| 10 | Aplikacja na telefon (PWA): ikona, odcisk, powiadomienia push o alarmach | do zrobienia |
-| 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | do zrobienia |
-| 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | do zrobienia |
-| 6 | Kosz w eksploratorze: przeglądanie i przywracanie | do zrobienia |
-| 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | do zrobienia |
+| 10 | Aplikacja na telefon (PWA): ikona, odcisk, powiadomienia push o alarmach | wdrożone 3802298 (07.10.2026) |
+| 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | wdrożone 952167e (07.10.2026) |
+| 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | wdrożone 952167e (07.10.2026) |
+| 6 | Kosz w eksploratorze: przeglądanie i przywracanie | wdrożone 3802298 (07.10.2026) |
+| 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | zbudowane na gałęzi `funkcja-dostep`, poprawki po weryfikacji naniesione; „odblokuj Claude” celowo niezbudowane (hasło tylko z czatu); ponowne uruchomienie dysków sieciowych celowo niezbudowane (tylko diagnoza, patrz dziennik); po wydaniu właściciel zapamiętuje wzorzec na każdym serwerze |
+
+- 07.10.2026, funkcja 3 (gałąź `funkcja-uslugi`): zarządzanie usługami systemd ze strony (`zarzadzanie_uslugami.py`; akcje
+  `zatrzymaj-usluge`, `uruchom-usluge`, `wlacz-usluge-przy-starcie`, `wylacz-usluge-przy-starcie` i dotychczasowe
+  `restart-uslugi`). Decyzje: ochrona dwupoziomowa (pełna `uslugi_chronione`; bez zatrzymania `uslugi_bez_zatrzymania`:
+  Caddy, diagnostyka, cron, unbound; po weryfikacji także zapora, fail2ban, konsola awaryjna, Veeam) z minimum w kodzie; `uslugi_restart` zostaje tylko jako wzorzec usług własnych na liście
+  (restart dozwolony dla każdej usługi poza w pełni chronionymi); SSH bez restartu i bez `reload` (błąd ustawień odciąłby
+  dostęp); restart Caddy z wpisaniem nazwy, sprawdzeniem `caddy validate` na koncie usługi (nie roota, żeby nie zmienić
+  właściciela dziennika) i przez `systemd-run` za 2 s; lista usług w stanie zawiera też usługi „dodatkowe” (zatrzymane z
+  ustawieniem startu, własne zatrzymane, zamaskowane) bez alarmów i liczników; stan nexusa rośnie o ok. 80 KB, server o ok. 60 KB.
+  Sprawdzone na żywo (odczyt: listy, stany, zależności, dziennik na obu serwerach; akcje tylko na jednostce próbnej
+  `danaco-diagnostic-proba-uslugi` i tymczasowej w `/run/systemd/system`, po teście usunięte).
+
+- 07.10.2026, funkcja 5 „Zadania zaplanowane” (gałąź `funkcja-zadania`): nowy obszar `#/serwer/<serwer>/zadania` i szczegóły
+  `zadania/<timer>`; sekcja stanu `zadania` (timery systemowe, także wyłączone), opis harmonogramu po polsku z `OnCalendar` i
+  `On…USec` (`harmonogram.py`), historia 10 przebiegów i dziennik ostatniego z `journalctl` (`zadania_szczegoly.py`, na drugim serwerze
+  przez SSH `danaco-diagnostic zadania-szczegoly`), alarmy (błąd = ostrzeżenie, kopia = krytyczny; zaległość > 2 okresy; timer
+  `failed`), akcje `uruchom-zadanie-teraz`, `wlacz-zadanie`, `wylacz-zadanie` (`akcje_zadan.py`) z ustawieniem `zadania_chronione`.
+  Decyzje: chronione przed wyłączeniem są kosz, kopie, certyfikaty, rotacja dzienników, aktualizacje i sprzątanie systemu, kontrole i
+  strażnicy Danaco oraz diagnostyka (uruchomić można je wszystkie, poza zadaniami restartu serwera); alarm usługi uruchamianej przez
+  timer jest pomijany na rzecz alarmu zadania (bez powtórzeń). Miejsca styku z funkcją usług: `AKCJE`, `WALIDATORY_CELU` i słowniki
+  `przygotuj_lokalnie` i `wykonaj_lokalnie` w `akcje.py`, `zbierz_serwer` w `stan.py`, `uslugi()` w `alarmy.py`, `ID_OBSZAROW`,
+  `OBSZARY` i `zbudujWidok` w `index.html`; wspólne elementy (`uslugi.OPISY_WYNIKU`) tylko czytane.
+- 07.10.2026, weryfikacja funkcji 5: nazwa timera nie może zaczynać się myślnikiem (`-Hhost.timer` było opcją `systemctl`);
+  `dpkg-db-backup.timer` poza regułą alarmu krytycznego kopii; `list-unit-files '*.timer'` zamiast `--type=timer` (0,42 s CPU
+  procesu 1 na próbkę co 10 s na danaco-nexus → ok. 15 razy mniej); maskowanie wolnego tekstu dziennika (flagi, nagłówki, JSON,
+  klucze PEM, `mysql -p`); opis „1 minutę/godzinę po uruchomieniu serwera”. Po scaleniu z `funkcja-uslugi`: jedna funkcja
+  maskowania wierszy dziennika (`oczysc_tekst`), jeden odczyt `systemctl show`, jedna walidacja nazw jednostek,
+  `zadania_chronione` przez `_z_minimum` jak listy ochrony usług.
+- 07.10.2026, scalenie funkcji 3 i 5 (gałąź `scalanie-uslugi-zadania`): wspólny moduł `jednostki.py` (nazwa jednostki z rodzajem,
+  parser `systemctl show`, odczyt właściwości, czekanie na stan) zamiast trzech parserów i czterech wzorców nazw; jedna
+  `oczysc_tekst` z wzorcami obu wersji (usunięto `oczysc_wiersz_dziennika`); `uslugi.opis_wyniku` z rodzajem jednostki zamiast
+  podmiany słowa w `zadania.opis_bledu`; `zadania_chronione` rozszerza listę domyślną jak listy ochrony usług.
+- 07.10.2026, funkcja 6 (gałąź `funkcja-kosz`): kosz w eksploratorze (`kosz_wpisy.py`, blok „Usunięte wpisy” w obszarze Kosz, trasy
+  `/api/kosz/*`, kosz tylko do odczytu w zwykłych operacjach eksploratora, opis w README programu). Pułapki: na danaco-server
+  `/danaco-trash` i `/danaco-projects` to różne montowania jednego dysku (przemianowanie między nimi daje EXDEV), więc przywracanie
+  szuka wspólnego montowania w /proc/self/mountinfo; wiek wpisu liczy czyszczenie od czasu zmiany i-węzła, nie od znacznika w
+  nazwie; na `nexus` kosze `.danaco-kosz` na innych dyskach dziś nie istnieją, ale są obsłużone. `usun` z `trwale: true` nadal
+  przenosi do kosza, jeśli nakładka obejmuje ścieżkę (sprzątanie testu E2E najpierw usuwa katalogi, potem wpisy kosza).
+  Sprawdzone na żywo: odczyt koszy obu serwerów (nexus 1980 wpisów, server 106) i pełna próba przywrócenia na własnych plikach
+  próbnych (nexus przez usługę próbną i stronę, server przez polecenie z kopii w /tmp).
+- 07.10.2026, weryfikacja funkcji 6: odtwarzane katalogi nadrzędne należą do właściciela wpisu (wcześniej root pod
+  `/danaco/projekty` i prawa 2755 — konto traciło zapis), testy kopii niezależne od wolnego miejsca na dysku, wiele
+  zaznaczonych wpisów wysyłane paczkami (limit serwera: 100 wpisów i 16 KiB treści). Na żywo na własnych plikach na obu
+  serwerach (bez strony): lista, rozmiar, przywrócenie bez kopiowania, konflikt, nowa nazwa, „Zamień”, odtworzenie katalogów,
+  usunięcie z kosza na stałe — 13/13. Do decyzji: dodatkowe potwierdzenie przy przywracaniu do miejsc systemowych.
+- 07.10.2026, gałąź `funkcja-logowanie-klucz` (sesja `bb3adc22`): właściciel zgłosił, że logowanie hasłem z twarzą nie działa. Dziennik
+  usługi: hasło przyjęte, a klucz z Windows Hello odrzucony dwukrotnie (18:48 i 19:22 UTC) przez kontrolę potwierdzenia tożsamości
+  (flagi uwierzytelniacza bez „użytkownik zweryfikowany”); po odrzuceniu zostaje kod z e-maila, po nim propozycja „Dodaj to urządzenie” kończyła się
+  błędem. Drugi błąd to skutek pierwszego: urządzenie ma już klucz z profilu, więc przeglądarka odrzuca ponowną rejestrację
+  (`InvalidStateError` przy `excludeCredentials`) — strona traktuje to teraz jako „urządzenie już dodane”; scenariusz przeglądarkowy z
+  wirtualnym uwierzytelniaczem pilnuje obu dodań (pierwsze i powtórne) i na starej stronie przerywa się na drugim. Przyczyny
+  odrzucenia klucza przy logowaniu nie ustalono: dziennik zapisuje teraz flagi uwierzytelniacza i jego rodzaj (`platform` albo
+  `cross-platform`, wartość z przeglądarki ograniczona do dwóch słów), żeby po następnej próbie było widać, co urządzenie przekazało.
+  Wymóg potwierdzenia tożsamości zostaje bez zmian (zmiana należy do właściciela). Ikona aplikacji wymieniona na znak Danaco Group
+  (`aplikacja/ikony/znak-zrodlo.png`, opis w README katalogu); zainstalowana aplikacja odświeża ikonę po jakimś czasie albo po ponownej instalacji.
+## Funkcja B: pomiar czasu na stronie (gałąź `funkcja-pomiar`)
+- Stan 07.10.2026 (faza 1, bez wdrożenia): `app/pomiar/o.js` (format `/_o?v=1&e=<w|k>&i&s&r&c&p&w&h`), testy statyczne
+  `test_pomiar.py` i przeglądarkowe `test_pomiar_przegladarka.py` (scenariusze w `app/testy/pomiar/`), kontrola pliku w
+  samokontroli instalacji. Instalator nie wymagał zmiany: `app/pomiar/` jedzie razem z `app/` (0755/0644).
+- Decyzje właściciela: bez ciasteczek i bez zapisu w przeglądarce, bez identyfikatorów między odsłonami, jedno zdanie w
+  polityce prywatności każdej witryny, `globalPrivacyControl` i `doNotTrack` wyłączają wysyłkę, `app.danaco-nexus.pl` poza
+  pomiarem.
+- Pułapki: brama Caddy musi podawać `/_o.js` i odpowiadać 204 na `/_o` w każdej witrynie przed ogólnym `handle` lub
+  proxy (łatki poza repozytorium programu); `app.danaco-nexus.pl` ładuje ten sam `index.html` co `nexus.`, więc bez trasy
+  `/_o.js` dostałby odpowiedź aplikacji zamiast skryptu; program odczyta dane z dzienników dopiero po scaleniu funkcji A.
+- Weryfikacja 07.10.2026: strony logowania, kont i paneli (danaco-nexus.pl, e-kancelaria.app, danaco-lex.pl) wyłączone z
+  pomiaru w skrypcie (`STRONY_POMIJANE`), a segmenty ścieżki wyglądające na identyfikator (UUID, ciąg szesnastkowy, token)
+  wysyłane jako `:id` (np. `/wynik/<uuid>` e-kancelarii jest odsyłaczem do wyniku analizy). Statystyki funkcji A powinny
+  tak samo maskować ścieżki z dzienników dostępu stron, bo tam zostają pełne.
+- Do zrobienia po scaleniu: faza 2 (wydanie programu, Caddy na obu serwerach, wydania witryn) i odczyt parametrów `/_o`
+  w statystykach funkcji A.
 
 - 07.10.2026, funkcja A „Odwiedziny” (gałąź `funkcja-odwiedziny`, agent Sonnet 5.5): zakładka `#/odwiedziny` (przegląd, wizyty z kartą, Google).
   Każdy serwer czyta swoje dzienniki Caddy przyrostowo do `dane/odwiedziny/odwiedziny.sqlite` (poza `app/`, katalog 0700 root); drugi serwer
@@ -318,4 +415,23 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 - Formaty wyjścia `veeamconfig session list` i `point list` sprawdzić po pierwszej kopii (po 22:00 UTC).
 
 ## Następny krok
-Nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026”, od A. Potem etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii), gdy będzie pierwsza udana kopia Veeam. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
+Najpierw scalić do `main` gałąź `funkcja-logowanie-klucz` (ikona z logo Danaco Group, logowanie kluczem, poprawka testu stref); wydano ją
+bezpośrednio z jej commitu, a drzewo `wydanie` (`main`) miało wtedy cudze niezatwierdzone zmiany ścieżek z przeprowadzki katalogów, więc
+`main` nie mógł być przesunięty. Wydanie z `main` bez tego scalenia cofnie ikonę i obsługę ponownego dodania urządzenia.
+
+Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026”, od A. Potem etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii), gdy będzie pierwsza udana kopia Veeam. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
+
+- 07.10.2026, funkcja 1 (gałąź `funkcja-dostep`): obszar „Dostęp”. Rozpoznanie: tunel do komputera to WireGuard `danaco-vrack` (systemd-networkd,
+  komputer 10.77.0.10 sam inicjuje połączenie; stary tunel zwrotny 2222 wyłączony), więc serwer sprawdza uzgodnienia i port SSH komputera,
+  a restart to `networkctl reload` (bez restartu networkd). Jednostka SSH to `ssh.socket` (ssh.service wyłączona). Na danaco-nexus brak połączeń
+  roota po SFTP od 01.10 23:46 UTC (dysk K), na danaco-server są dzisiejsze. W pliku kluczy admina są dwa wiersze klucza `x5E6…` (jeden z `from=`,
+  drugi bez) i klucz „eadmin” bez ograniczeń — wejdą do wzorca, jeśli właściciel go zapamięta; podgląd je pokazuje. Skrótu
+  `DANACO-PRZYWROC-DYSKI.bat` nie znaleziono na komputerze (pulpit, dokumenty, .ssh, menu Start), więc strona nie podaje takiej wskazówki.
+- 07.10.2026, funkcja 1, poprawki po weryfikacji: usługa działa jako root, więc pliki kont (katalog domowy, `.ssh`, `authorized_keys`) są otwierane
+  bez podążania za dowiązaniami (`O_NOFOLLOW`, `O_DIRECTORY`, operacje względem deskryptora katalogu), a dowiązanie kończy się odmową; usunięcie
+  obcego klucza ma własne słowo „usuń klucz”, odmawia też dla klucza z ostatniego logowania roota i gdy nie zostałby żaden klucz ze wzorca;
+  po `ip link del` drugie przeładowanie sieci jest ponawiane raz, a dalszy błąd mówi wprost, że interfejs został usunięty; cofnięcie zmian sshd
+  przywraca właściciela i prawa plików i ponownie sprawdza `sshd -t`; wzorzec odrzuca znaki sterujące w wierszach kluczy.
+  Ponowne uruchomienie dysków sieciowych komputera (dysk K i pozostałe) celowo nie powstało, jest tylko diagnoza (ostatnie połączenie roota po SFTP
+  z dziennika sshd): dyski montuje sam komputer właściciela, a serwer widzi tylko ślad w dzienniku; naprawa wymagałaby zdalnego wykonania poleceń
+  na komputerze przez SSH w tunelu, a skrótu przywracającego dyski na komputerze nie znaleziono, więc nie ma sprawdzonego polecenia do wykonania.

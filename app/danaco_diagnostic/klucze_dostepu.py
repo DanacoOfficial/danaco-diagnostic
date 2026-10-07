@@ -86,7 +86,7 @@ def _dane_uwierzytelniacza(surowe: bytes, rp_id: str) -> tuple[int, int, bytes]:
         raise _blad("Klucz dostępu należy do innej strony.")
     flagi = surowe[32]
     if not flagi & FLAGA_OBECNOSC or not flagi & FLAGA_WERYFIKACJA:
-        raise _blad("Urządzenie nie potwierdziło tożsamości (twarz, odcisk palca albo PIN).")
+        raise BladAkcji("klucz-niepoprawny", "Urządzenie nie potwierdziło tożsamości (twarz, odcisk palca albo PIN).", flagi=flagi)
     return flagi, int.from_bytes(surowe[33:37], "big"), surowe[37:]
 
 

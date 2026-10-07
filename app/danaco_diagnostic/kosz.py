@@ -32,7 +32,7 @@ class StanKosza:
         self.watek: threading.Thread | None = None
 
 
-def _czas_z_nazwy(nazwa: str) -> float | None:
+def czas_z_nazwy(nazwa: str) -> float | None:
     dopasowanie = ZNACZNIK_WPISU.match(nazwa)
     if not dopasowanie:
         return None
@@ -43,7 +43,7 @@ def _czas_z_nazwy(nazwa: str) -> float | None:
         return None
 
 
-def _zajetosc(stat: os.stat_result, widziane: set[tuple[int, int]]) -> int:
+def zajetosc(stat: os.stat_result, widziane: set[tuple[int, int]]) -> int:
     """Miejsce zajęte na dysku (przydzielone bloki, jak w `du`): plik rzadki liczy się tym, co faktycznie zajmuje,
     a twarde dowiązania do tego samego pliku liczą się raz."""
     if stat.st_nlink > 1 and not S_ISDIR(stat.st_mode):
@@ -54,7 +54,7 @@ def _zajetosc(stat: os.stat_result, widziane: set[tuple[int, int]]) -> int:
     return stat.st_blocks * ROZMIAR_BLOKU_STAT
 
 
-def _rozmiar_drzewa(sciezka: str, termin: float, widziane: set[tuple[int, int]]) -> int:
+def rozmiar_drzewa(sciezka: str, termin: float, widziane: set[tuple[int, int]]) -> int:
     """Miejsce zajęte przez zawartość katalogu: pliki, dowiązania i podkatalogi (bez samego katalogu)."""
     razem = 0
     stos = [sciezka]
@@ -65,7 +65,7 @@ def _rozmiar_drzewa(sciezka: str, termin: float, widziane: set[tuple[int, int]])
             with os.scandir(stos.pop()) as wpisy:
                 for wpis in wpisy:
                     try:
-                        razem += _zajetosc(wpis.stat(follow_symlinks=False), widziane)
+                        razem += zajetosc(wpis.stat(follow_symlinks=False), widziane)
                     except OSError:
                         continue
                     if wpis.is_dir(follow_symlinks=False):
@@ -90,7 +90,7 @@ def zmierz(kosz: Path) -> dict[str, Any]:
         except OSError:
             continue
         for element in zawartosc:
-            czas_wpisu = _czas_z_nazwy(element.name)
+            czas_wpisu = czas_z_nazwy(element.name)
             jest_katalogiem = element.is_dir(follow_symlinks=False)
             if czas_wpisu is not None or not jest_katalogiem or glebokosc >= MAKS_GLEBOKOSC:
                 try:
@@ -100,9 +100,9 @@ def zmierz(kosz: Path) -> dict[str, Any]:
                 wpisy += 1
                 czas = czas_wpisu if czas_wpisu is not None else stat.st_ctime
                 najstarszy = czas if najstarszy is None else min(najstarszy, czas)
-                rozmiar += _zajetosc(stat, widziane)
+                rozmiar += zajetosc(stat, widziane)
                 if jest_katalogiem:
-                    rozmiar += _rozmiar_drzewa(element.path, termin, widziane)
+                    rozmiar += rozmiar_drzewa(element.path, termin, widziane)
             else:
                 stos.append((element.path, glebokosc + 1))
     return {"rozmiar_b": rozmiar, "wpisy": wpisy, "najstarszy": iso(najstarszy)}
@@ -123,6 +123,12 @@ def _odswiez(stan: StanKosza, kosz: Path) -> None:
         stan.zmierzono = time.monotonic()
 
 
+def termin_z_czasomierza(tekst: str) -> int | None:
+    """Znacznik uniksowy z wyjścia `systemctl show --timestamp=unix -p NextElapseUSecRealtime` (`…=@1791409500`)."""
+    wartosc = tekst.strip().partition("=")[2]
+    return int(wartosc[1:]) if wartosc.startswith("@") and wartosc[1:].isdigit() else None
+
+
 def _nastepne_czyszczenie(k: Kontekst) -> str | None:
     try:
         kod, tekst = k.uruchom(
@@ -133,8 +139,8 @@ def _nastepne_czyszczenie(k: Kontekst) -> str | None:
         return None
     if kod != 0:
         return None
-    wartosc = tekst.strip().partition("=")[2]
-    return iso(int(wartosc[1:])) if wartosc.startswith("@") and wartosc[1:].isdigit() else None
+    termin = termin_z_czasomierza(tekst)
+    return iso(termin) if termin is not None else None
 
 
 def zbierz(k: Kontekst) -> dict[str, Any]:

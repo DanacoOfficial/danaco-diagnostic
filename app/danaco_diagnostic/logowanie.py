@@ -18,6 +18,7 @@ from .uwierzytelnianie import BEZCZYNNOSC_SESJI_S, LIMIT_BLEDNYCH_HASEL, BladAkc
 from .wiadomosci import Wiadomosc, zbuduj
 
 UWAGA_OBCY = "Jeśli to nie Ty, ktoś zna Twoje hasło: zmień je w profilu i usuń nieznane urządzenia."
+RODZAJE_UWIERZYTELNIACZA = ("platform", "cross-platform")
 
 
 def _zle_zadanie(komunikat: str) -> BladAkcji:
@@ -37,6 +38,16 @@ class Logowanie:
 
     def _zdarzenie(self, poziom: str, zdarzenie: str, zrodlo: str, wynik: str, komunikat: str | None = None) -> None:
         dziennik.akcja(poziom, zdarzenie=zdarzenie, zrodlo=zrodlo, wynik=wynik, komunikat=komunikat)
+
+    @staticmethod
+    def _opis_odmowy(blad: BladAkcji, odpowiedz: Any = None) -> str:
+        """Komunikat do dziennika. Przy odrzuconym potwierdzeniu tożsamości dopisuje flagi uwierzytelniacza i jego rodzaj,
+        żeby w dzienniku było widać, co urządzenie faktycznie przekazało."""
+        flagi = blad.dodatkowe.get("flagi")
+        if flagi is None:
+            return blad.komunikat
+        rodzaj = odpowiedz.get("rodzaj") if isinstance(odpowiedz, dict) else None
+        return f"{blad.komunikat} Flagi uwierzytelniacza: 0x{flagi:02x}, rodzaj: {rodzaj if rodzaj in RODZAJE_UWIERZYTELNIACZA else 'nieznany'}."
 
     @staticmethod
     def _kiedy() -> str:
@@ -104,7 +115,7 @@ class Logowanie:
             self.profil.uzyto(zapisany["id"], licznik)
             sesja = self.uw.zakoncz_logowanie(token, zrodlo)
         except BladAkcji as blad:
-            self._zdarzenie("ostrzezenie", "logowanie", zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
+            self._zdarzenie("ostrzezenie", "logowanie", zrodlo, f"odmowa:{blad.kod}", self._opis_odmowy(blad, odpowiedz))
             raise
         self._zdarzenie("info", "logowanie", zrodlo, "ok", f"Zalogowano kluczem dostępu „{zapisany['nazwa']}”.")
         return {"ok": True, "sesja": sesja, "bezczynnosc_s": BEZCZYNNOSC_SESJI_S}
@@ -166,7 +177,7 @@ class Logowanie:
             except ValueError as blad:
                 raise BladAkcji("klucz-niepoprawny", "Profil ma już najwięcej urządzeń. Usuń nieużywane w profilu.") from blad
         except BladAkcji as blad:
-            self._zdarzenie("ostrzezenie", "urzadzenie", zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
+            self._zdarzenie("ostrzezenie", "urzadzenie", zrodlo, f"odmowa:{blad.kod}", self._opis_odmowy(blad, zadanie.get("odpowiedz")))
             raise
         self._zdarzenie("info", "urzadzenie", zrodlo, "ok", f"Dodano urządzenie „{wpis['nazwa']}”.")
         self._powiadom(zbuduj("Dodano urządzenie do logowania", "Nowe urządzenie",
@@ -294,7 +305,7 @@ class Logowanie:
             self.uw.wyloguj_inne(None)
             sesja = self.uw.zakoncz_logowanie(token, zrodlo, reset=True)
         except BladAkcji as blad:
-            self._zdarzenie("ostrzezenie", "reset-hasla", zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
+            self._zdarzenie("ostrzezenie", "reset-hasla", zrodlo, f"odmowa:{blad.kod}", self._opis_odmowy(blad, zadanie.get("odpowiedz")))
             raise
         self._zdarzenie("uwaga", "reset-hasla", zrodlo, "ok", "Ustawiono nowe hasło po potwierdzeniu e-mailem.")
         self._powiadom(zbuduj("Ustawiono nowe hasło", "Nowe hasło",

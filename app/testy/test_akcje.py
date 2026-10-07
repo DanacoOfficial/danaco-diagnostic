@@ -75,7 +75,8 @@ class PodstawaAkcji(PodstawaUwierzytelniania):
         self.uw = Uwierzytelnianie(self.u, self.zegar, self.zegar_unix)
         self.uw.zwloka_po_bledzie_s = 0.0
         self.uw.zwloka_przy_spowolnieniu_s = 0.0
-        self.akcje = Akcje(self.u, self.uw, self.sasiedzi, wykonawca=self.wykonawca, sciezka_zrzutu_pamieci=str(self.katalog / "drop_caches"))
+        self.korzen = self.katalog / "korzen"
+        self.akcje = Akcje(self.u, self.uw, self.sasiedzi, wykonawca=self.wykonawca, sciezka_zrzutu_pamieci=str(self.katalog / "drop_caches"), korzen=self.korzen)
 
     def wykonawca(self, argv: list[str], czas_s: float) -> tuple[int, str]:
         self.polecenia.append(argv)
@@ -229,7 +230,7 @@ class TestUslug(PodstawaAkcji):
     def test_restart_ktory_nie_zmienia_wywolania_trwa_do_limitu(self) -> None:
         self.po_restarcie = {"InvocationID": "aaa", "ActiveState": "active", "SubState": "running"}
         token = self.przygotuj("restart-uslugi", {"jednostka": "danaco-x.service"})["token"]
-        with mock.patch("danaco_diagnostic.akcje.LIMIT_RESTARTU_USLUGI_S", 0.0):
+        with mock.patch("danaco_diagnostic.zarzadzanie_uslugami.LIMIT_ZMIANY_STANU_S", 0):
             self.assertEqual(self.kod_bledu(self.wykonaj, token), "blad-wykonania")
 
     def test_niedozwolone_i_nieistniejace_uslugi(self) -> None:

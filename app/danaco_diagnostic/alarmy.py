@@ -7,7 +7,8 @@ from typing import Any
 
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, unix_z_iso, zakoncz_zdanie
-from .uslugi import OPIS_WYNIKU_NIEZNANEGO, OPISY_WYNIKU
+from . import zadania
+from .uslugi import opis_wyniku
 
 KOLEJNOSC_POZIOMOW = {"krytyczny": 0, "ostrzezenie": 1, "informacja": 2}
 MIN_WIEK_ZOMBIE_S = 3600
@@ -19,6 +20,9 @@ MIN_KOSZ_DO_ALARMU_B = 10 * 1024**3
 # Kopia jest codzienna: brak udanej kopii dłużej niż półtorej doby to alarm krytyczny.
 MAKS_WIEK_KOPII_S = 36 * 3600
 PROG_ZAPELNIENIA_DYSKU_KOSZ_PROC = 80
+# Automatyczne aktualizacje instalują poprawki bezpieczeństwa każdej nocy, więc dłuższe czekanie oznacza, że coś je zatrzymało.
+MAKS_WIEK_POPRAWEK_BEZPIECZENSTWA_S = 3 * 86400
+MAKS_WIEK_OCZEKUJACEGO_RESTARTU_S = 7 * 86400
 MAX_POWIADOMIEN = 5
 ODSWIEZANIE_POWIADOMIEN_S = 300
 WZOR_POWIADOMIENIA = re.compile(r"awaria: (\S+) \(wynik: ([^)]*)\)")
@@ -88,7 +92,7 @@ def _tekst_powiadomienia(jednostka: str, wynik: str) -> str:
             f"W ostatniej dobie usługa {jednostka} na chwilę przestała działać, ale system od razu uruchomił ją ponownie. "
             "Jeśli to się powtarza, sprawdź jej dziennik."
         )
-    return f"W ostatniej dobie usługa {jednostka} przestała działać. Przyczyna: {OPISY_WYNIKU.get(wynik, OPIS_WYNIKU_NIEZNANEGO)}."
+    return f"W ostatniej dobie usługa {jednostka} przestała działać. Przyczyna: {opis_wyniku(wynik)}."
 
 
 class Zbieracz:
@@ -191,8 +195,13 @@ class Zbieracz:
                 ), rada=RADA_PROCESOR)
 
     def uslugi(self) -> None:
+        z_zadan = zadania.uslugi_zadan(self.stan.get("zadania"))
         for usluga in _lista(self.stan.get("uslugi")):
+            if usluga.get("dodatkowa"):
+                continue
             nazwa, stan = usluga["jednostka"], usluga["stan"]
+            if nazwa in z_zadan:
+                continue  # awarię usługi uruchamianej przez timer opisuje alarm zadania (reguła `zadania`)
             if stan == "awaria":
                 okresowa = bool(usluga.get("wyzwalacze")) or usluga.get("typ") == "oneshot"
                 rada = (
@@ -436,6 +445,57 @@ class Zbieracz:
         elif nieudana:
             self.dodaj("ostrzezenie", "kopie", "nieudana", nieudana.strip(), rada=rada)
 
+    def zadania(self) -> None:
+        """Przebieg zakończony błędem: ostrzeżenie, a dla zadań kopii zapasowej (nazwa z „kopia” lub „backup”) alarm krytyczny.
+        Zadanie włączone, które nie uruchomiło się dłużej niż dwa swoje okresy: ostrzeżenie. Alarmy znikają, gdy kolejny
+        przebieg się uda albo zadanie ruszy; wyłączone zadania nie dają alarmów (wyłączył je właściciel)."""
+        teraz = self.k.teraz_unix()
+        for z in zadania.zadania_z_stanu(self.stan.get("zadania")):
+            timer = z["zadanie"]
+            if z.get("timer_awaria"):
+                self.dodaj("ostrzezenie", "zadanie", f"{timer}:timer", f"Timer zadania {zadania.nazwa_do_pokazania(timer)} przestał działać, więc zadanie nie uruchamia się samo.",
+                           timer, rada="Włącz zadanie jeszcze raz na jego stronie albo sprawdź w dzienniku, dlaczego timer się zatrzymał.")
+                continue
+            if not z.get("wlaczone"):
+                continue
+            if z.get("wynik") == "blad":
+                kopia = bool(z.get("kopia"))
+                self.dodaj(
+                    "krytyczny" if kopia else "ostrzezenie", "zadanie", f"{timer}:blad", zadania.tekst_alarmu_bledu(z, teraz), timer,
+                    z.get("zakonczono") or z.get("uruchomiono"),
+                    rada=("Kopia zapasowa nie powstała. Sprawdź dziennik zadania na jego stronie i uruchom je ponownie przyciskiem „Uruchom teraz”."
+                          if kopia else "Przyczynę pokaże dziennik zadania na jego stronie. Możesz uruchomić zadanie jeszcze raz przyciskiem „Uruchom teraz”."),
+                )
+            if z.get("zalegle"):
+                self.dodaj(
+                    "ostrzezenie", "zadanie", f"{timer}:zaleglosc", zadania.tekst_alarmu_zaleglosci(z, teraz), timer, z.get("zalegle_od"),
+                    rada="Sprawdź, czy serwer nie był wyłączony i czy zadanie nie utknęło. Możesz uruchomić je ręcznie przyciskiem „Uruchom teraz”.",
+                )
+
+    def aktualizacje(self) -> None:
+        """Ostrzeżenie (nigdy krytyczne), gdy poprawki bezpieczeństwa czekają dłużej niż 3 dni albo restart po aktualizacji
+        czeka dłużej niż 7 dni; czas czekania liczony od pierwszego zobaczenia poprawki albo od pliku reboot-required."""
+        sekcja = _slownik(self.stan.get("aktualizacje"))
+        if not sekcja:
+            return
+        teraz = self.k.teraz_unix()
+        liczba = _slownik(sekcja.get("liczby")).get("bezpieczenstwa") or 0
+        od = sekcja.get("pierwsza_poprawka_od")
+        if liczba and od and teraz - _czas(od) > MAKS_WIEK_POPRAWEK_BEZPIECZENSTWA_S:
+            nazwa = liczba_z_nazwa(liczba, "poprawka bezpieczeństwa", "poprawki bezpieczeństwa", "poprawek bezpieczeństwa")
+            self.dodaj(
+                "ostrzezenie", "aktualizacje", "bezpieczenstwa",
+                f"Na serwerze czeka {nazwa}, najdłużej od {czas_trwania(teraz - _czas(od))}. Automatyczna instalacja ich nie wykonała.",
+                od=od, rada="Zainstaluj je w obszarze Aktualizacje przyciskiem „Zainstaluj poprawki bezpieczeństwa”.",
+            )
+        restart = _slownik(sekcja.get("restart"))
+        if restart.get("potrzebny") and restart.get("od") and teraz - _czas(restart["od"]) > MAKS_WIEK_OCZEKUJACEGO_RESTARTU_S:
+            self.dodaj(
+                "ostrzezenie", "aktualizacje", "restart",
+                f"Serwer czeka na ponowne uruchomienie od {czas_trwania(teraz - _czas(restart['od']))}: po aktualizacji system nadal używa starych wersji jądra lub bibliotek.",
+                od=restart["od"], rada="Uruchom serwer ponownie w obszarze Aktualizacje, gdy nikt na nim nie pracuje.",
+            )
+
     def powiadomienia(self) -> None:
         teraz = time.monotonic()
         if self.pamiec.powiadomienia_pobrano == 0.0 or teraz - self.pamiec.powiadomienia_pobrano >= ODSWIEZANIE_POWIADOMIEN_S:
@@ -466,7 +526,7 @@ class Zbieracz:
             self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"], rada=rada)
 
     def zbierz(self) -> list[dict[str, Any]]:
-        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.powiadomienia):
+        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.zadania, self.aktualizacje, self.powiadomienia):
             try:
                 regula()
             except Exception as blad:  # noqa: BLE001 — błąd jednej reguły nie może zgasić pozostałych alarmów

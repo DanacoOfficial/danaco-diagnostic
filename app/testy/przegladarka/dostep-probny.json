@@ -1,0 +1,618 @@
+{
+  "nie-zapisany": {
+    "claude": {
+      "haslo_ustawione": true,
+      "odblokowane": 0,
+      "poziom": "ok",
+      "tekst": "hasło ustawione, odblokowanych sesji: 0"
+    },
+    "do_naprawy": [],
+    "dyski": {
+      "ostatnie": {
+        "adres": "203.0.113.5",
+        "czas": "2026-09-21T13:13:20Z",
+        "klucz_znany": true
+      },
+      "poziom": "ok",
+      "tekst": "ostatnie połączenie 21.09.2026 15:13 (1 godz. temu)"
+    },
+    "klucze": {
+      "brakuje": 0,
+      "do_naprawy": false,
+      "konta": [
+        {
+          "jest": true,
+          "klucze": [
+            {
+              "etykieta": "pc-root",
+              "odcisk": "SHA256:RXm/ruZ0eTzRXKwi1AQEDynB0VgHQ2ac9KPSFdf/YnA",
+              "ogranicza_adres": false,
+              "opcje": [
+                "restrict"
+              ],
+              "stan": "bez-wzorca",
+              "typ": "ssh-ed25519"
+            }
+          ],
+          "konto": "root",
+          "plik": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/root/.ssh/authorized_keys",
+          "prawa": []
+        },
+        {
+          "jest": true,
+          "klucze": [
+            {
+              "etykieta": "pc",
+              "odcisk": "SHA256:RXm/ruZ0eTzRXKwi1AQEDynB0VgHQ2ac9KPSFdf/YnA",
+              "ogranicza_adres": false,
+              "opcje": [],
+              "stan": "bez-wzorca",
+              "typ": "ssh-ed25519"
+            },
+            {
+              "etykieta": "tech",
+              "odcisk": "SHA256:baqJQcVDEweKmw1OiZxGooCG2MGxYtwsQQzzOstxmiA",
+              "ogranicza_adres": true,
+              "opcje": [
+                "from",
+                "no-agent-forwarding"
+              ],
+              "stan": "bez-wzorca",
+              "typ": "ssh-ed25519"
+            }
+          ],
+          "konto": "admin",
+          "plik": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/admin/.ssh/authorized_keys",
+          "prawa": []
+        },
+        {
+          "jest": true,
+          "klucze": [
+            {
+              "etykieta": "agent",
+              "odcisk": "SHA256:gnDfULwoGkHCZ0cpikt5ZjeLoa9Yyo7dmFepI3UZQWc",
+              "ogranicza_adres": true,
+              "opcje": [
+                "from",
+                "no-agent-forwarding"
+              ],
+              "stan": "bez-wzorca",
+              "typ": "ssh-ed25519"
+            }
+          ],
+          "konto": "agent",
+          "plik": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/agent/.ssh/authorized_keys",
+          "prawa": []
+        }
+      ],
+      "obce": 0,
+      "poziom": "uwaga",
+      "tekst": "wzorzec nie jest jeszcze zapamiętany",
+      "zmienione": 0
+    },
+    "poziom": "uwaga",
+    "serwer": "danaco-nexus",
+    "sprawdzono": "2026-09-21T14:13:20Z",
+    "sshd": {
+      "blad_skladni": null,
+      "do_naprawy": false,
+      "jednostki": [
+        {
+          "aktywna": true,
+          "nazwa": "ssh.socket",
+          "wlaczona": true
+        },
+        {
+          "aktywna": true,
+          "nazwa": "ssh.service",
+          "wlaczona": false
+        }
+      ],
+      "nasluchuje": true,
+      "pliki": [
+        {
+          "nazwa": "40-danaco-root-sftp.conf",
+          "stan": "spoza-wzorca"
+        }
+      ],
+      "poziom": "ok",
+      "skladnia_ok": true,
+      "tekst": "działa (bez wzorca)",
+      "wzorzec_wymaga": {
+        "brakujace": [],
+        "jednostki": [],
+        "spoza": [
+          "40-danaco-root-sftp.conf"
+        ],
+        "zmienione": []
+      }
+    },
+    "tunel": {
+      "do_naprawy": false,
+      "interfejs": "danaco-vrack",
+      "jest": true,
+      "komputer": {
+        "adres": "10.77.0.10",
+        "ssh_odpowiada": true
+      },
+      "komputer_poziom": "ok",
+      "komputer_tekst": "odpowiada",
+      "peery": [
+        {
+          "adres": "10.77.0.1",
+          "nazwa": "danaco-server",
+          "stan": "ok",
+          "uzgodnienie": "2026-09-21T14:13:00Z",
+          "wiek_s": 20
+        },
+        {
+          "adres": "10.77.0.10",
+          "nazwa": "komputer",
+          "stan": "ok",
+          "uzgodnienie": "2026-09-21T14:12:20Z",
+          "wiek_s": 60
+        }
+      ],
+      "poziom": "ok",
+      "problemy": [],
+      "tekst": "działa"
+    },
+    "wiersze": [
+      {
+        "id": "klucze",
+        "nazwa": "Klucze logowania",
+        "poziom": "uwaga",
+        "tekst": "wzorzec nie jest jeszcze zapamiętany"
+      },
+      {
+        "id": "sshd",
+        "nazwa": "Usługa SSH",
+        "poziom": "ok",
+        "tekst": "działa (bez wzorca)"
+      },
+      {
+        "id": "tunel",
+        "nazwa": "Tunel między serwerami",
+        "poziom": "ok",
+        "tekst": "działa"
+      },
+      {
+        "id": "komputer",
+        "nazwa": "Komputer właściciela",
+        "poziom": "ok",
+        "tekst": "odpowiada"
+      },
+      {
+        "id": "dyski",
+        "nazwa": "Dyski sieciowe komputera",
+        "poziom": "ok",
+        "tekst": "ostatnie połączenie 21.09.2026 15:13 (1 godz. temu)"
+      },
+      {
+        "id": "claude",
+        "nazwa": "Sesje Claude",
+        "poziom": "ok",
+        "tekst": "hasło ustawione, odblokowanych sesji: 0"
+      }
+    ],
+    "wzorzec": {
+      "jest": false
+    }
+  },
+  "roznice": {
+    "claude": {
+      "haslo_ustawione": true,
+      "odblokowane": 0,
+      "poziom": "ok",
+      "tekst": "hasło ustawione, odblokowanych sesji: 0"
+    },
+    "do_naprawy": [
+      "klucze",
+      "sshd",
+      "tunel"
+    ],
+    "dyski": {
+      "ostatnie": {
+        "adres": "203.0.113.5",
+        "czas": "2026-09-21T13:13:20Z",
+        "klucz_znany": true
+      },
+      "poziom": "ok",
+      "tekst": "ostatnie połączenie 21.09.2026 15:13 (1 godz. temu)"
+    },
+    "klucze": {
+      "brakuje": 1,
+      "do_naprawy": true,
+      "konta": [
+        {
+          "jest": true,
+          "klucze": [
+            {
+              "etykieta": "pc-root",
+              "odcisk": "SHA256:RXm/ruZ0eTzRXKwi1AQEDynB0VgHQ2ac9KPSFdf/YnA",
+              "ogranicza_adres": false,
+              "opcje": [
+                "restrict"
+              ],
+              "stan": "ok",
+              "typ": "ssh-ed25519"
+            }
+          ],
+          "konto": "root",
+          "plik": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/root/.ssh/authorized_keys",
+          "prawa": []
+        },
+        {
+          "jest": true,
+          "klucze": [
+            {
+              "etykieta": "danaco-admin@danaco-pc",
+              "odcisk": "SHA256:RXm/ruZ0eTzRXKwi1AQEDynB0VgHQ2ac9KPSFdf/YnA",
+              "ogranicza_adres": false,
+              "opcje": [],
+              "stan": "ok",
+              "typ": "ssh-ed25519"
+            },
+            {
+              "etykieta": "stary-klucz-testowy",
+              "odcisk": "SHA256:xcTb/ZL8NmQsvo9k2j/c7dIyp7nvDnswfPZHlzcZwz0",
+              "ogranicza_adres": false,
+              "opcje": [],
+              "stan": "obcy",
+              "typ": "ssh-ed25519"
+            },
+            {
+              "etykieta": "tech",
+              "odcisk": "SHA256:baqJQcVDEweKmw1OiZxGooCG2MGxYtwsQQzzOstxmiA",
+              "ogranicza_adres": true,
+              "opcje": [
+                "from",
+                "no-agent-forwarding"
+              ],
+              "stan": "brakuje",
+              "typ": "ssh-ed25519"
+            }
+          ],
+          "konto": "admin",
+          "plik": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/admin/.ssh/authorized_keys",
+          "prawa": []
+        },
+        {
+          "jest": true,
+          "klucze": [
+            {
+              "etykieta": "agent",
+              "odcisk": "SHA256:gnDfULwoGkHCZ0cpikt5ZjeLoa9Yyo7dmFepI3UZQWc",
+              "ogranicza_adres": true,
+              "opcje": [
+                "from",
+                "no-agent-forwarding"
+              ],
+              "stan": "ok",
+              "typ": "ssh-ed25519"
+            }
+          ],
+          "konto": "agent",
+          "plik": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/agent/.ssh/authorized_keys",
+          "prawa": []
+        }
+      ],
+      "obce": 1,
+      "poziom": "krytyczne",
+      "tekst": "1 brakuje, 1 obcy klucz",
+      "zmienione": 0
+    },
+    "poziom": "krytyczne",
+    "serwer": "danaco-nexus",
+    "sprawdzono": "2026-09-21T14:13:20Z",
+    "sshd": {
+      "blad_skladni": null,
+      "do_naprawy": true,
+      "jednostki": [
+        {
+          "aktywna": true,
+          "nazwa": "ssh.socket",
+          "wlaczona": true
+        },
+        {
+          "aktywna": true,
+          "nazwa": "ssh.service",
+          "wlaczona": false
+        }
+      ],
+      "nasluchuje": true,
+      "pliki": [
+        {
+          "nazwa": "40-danaco-root-sftp.conf",
+          "stan": "zmieniony"
+        }
+      ],
+      "poziom": "uwaga",
+      "skladnia_ok": true,
+      "tekst": "1 plik ustawień odbiega od wzorca",
+      "wzorzec_wymaga": {
+        "brakujace": [],
+        "jednostki": [],
+        "spoza": [],
+        "zmienione": [
+          "40-danaco-root-sftp.conf"
+        ]
+      }
+    },
+    "tunel": {
+      "do_naprawy": true,
+      "interfejs": "danaco-vrack",
+      "jest": true,
+      "komputer": {
+        "adres": "10.77.0.10",
+        "ssh_odpowiada": false
+      },
+      "komputer_poziom": "info",
+      "komputer_tekst": "nie połączył się z tunelem (komputer może być wyłączony)",
+      "peery": [
+        {
+          "adres": "10.77.0.1",
+          "nazwa": "danaco-server",
+          "stan": "brak",
+          "uzgodnienie": "2026-09-21T12:50:00Z",
+          "wiek_s": 5000
+        },
+        {
+          "adres": "10.77.0.10",
+          "nazwa": "komputer",
+          "stan": "brak",
+          "uzgodnienie": null,
+          "wiek_s": null
+        }
+      ],
+      "poziom": "krytyczne",
+      "problemy": [
+        "Tunel danaco-vrack: połączenie z serwerem danaco-server nie działa (ostatnie uzgodnienie było 1 godz. 23 min temu)."
+      ],
+      "tekst": "nie działa połączenie z danaco-server (ostatnie uzgodnienie było 1 godz. 23 min temu)"
+    },
+    "wiersze": [
+      {
+        "id": "klucze",
+        "nazwa": "Klucze logowania",
+        "poziom": "krytyczne",
+        "tekst": "1 brakuje, 1 obcy klucz"
+      },
+      {
+        "id": "sshd",
+        "nazwa": "Usługa SSH",
+        "poziom": "uwaga",
+        "tekst": "1 plik ustawień odbiega od wzorca"
+      },
+      {
+        "id": "tunel",
+        "nazwa": "Tunel między serwerami",
+        "poziom": "krytyczne",
+        "tekst": "nie działa połączenie z danaco-server (ostatnie uzgodnienie było 1 godz. 23 min temu)"
+      },
+      {
+        "id": "komputer",
+        "nazwa": "Komputer właściciela",
+        "poziom": "info",
+        "tekst": "nie połączył się z tunelem (komputer może być wyłączony)"
+      },
+      {
+        "id": "dyski",
+        "nazwa": "Dyski sieciowe komputera",
+        "poziom": "ok",
+        "tekst": "ostatnie połączenie 21.09.2026 15:13 (1 godz. temu)"
+      },
+      {
+        "id": "claude",
+        "nazwa": "Sesje Claude",
+        "poziom": "ok",
+        "tekst": "hasło ustawione, odblokowanych sesji: 0"
+      }
+    ],
+    "wzorzec": {
+      "jest": true,
+      "serwer": "danaco-nexus",
+      "zapisano": "2026-09-21T14:13:20Z"
+    }
+  },
+  "zgodny": {
+    "claude": {
+      "haslo_ustawione": true,
+      "odblokowane": 0,
+      "poziom": "ok",
+      "tekst": "hasło ustawione, odblokowanych sesji: 0"
+    },
+    "do_naprawy": [],
+    "dyski": {
+      "ostatnie": {
+        "adres": "203.0.113.5",
+        "czas": "2026-09-21T13:13:20Z",
+        "klucz_znany": true
+      },
+      "poziom": "ok",
+      "tekst": "ostatnie połączenie 21.09.2026 15:13 (1 godz. temu)"
+    },
+    "klucze": {
+      "brakuje": 0,
+      "do_naprawy": false,
+      "konta": [
+        {
+          "jest": true,
+          "klucze": [
+            {
+              "etykieta": "pc-root",
+              "odcisk": "SHA256:RXm/ruZ0eTzRXKwi1AQEDynB0VgHQ2ac9KPSFdf/YnA",
+              "ogranicza_adres": false,
+              "opcje": [
+                "restrict"
+              ],
+              "stan": "ok",
+              "typ": "ssh-ed25519"
+            }
+          ],
+          "konto": "root",
+          "plik": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/root/.ssh/authorized_keys",
+          "prawa": []
+        },
+        {
+          "jest": true,
+          "klucze": [
+            {
+              "etykieta": "pc",
+              "odcisk": "SHA256:RXm/ruZ0eTzRXKwi1AQEDynB0VgHQ2ac9KPSFdf/YnA",
+              "ogranicza_adres": false,
+              "opcje": [],
+              "stan": "ok",
+              "typ": "ssh-ed25519"
+            },
+            {
+              "etykieta": "tech",
+              "odcisk": "SHA256:baqJQcVDEweKmw1OiZxGooCG2MGxYtwsQQzzOstxmiA",
+              "ogranicza_adres": true,
+              "opcje": [
+                "from",
+                "no-agent-forwarding"
+              ],
+              "stan": "ok",
+              "typ": "ssh-ed25519"
+            }
+          ],
+          "konto": "admin",
+          "plik": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/admin/.ssh/authorized_keys",
+          "prawa": []
+        },
+        {
+          "jest": true,
+          "klucze": [
+            {
+              "etykieta": "agent",
+              "odcisk": "SHA256:gnDfULwoGkHCZ0cpikt5ZjeLoa9Yyo7dmFepI3UZQWc",
+              "ogranicza_adres": true,
+              "opcje": [
+                "from",
+                "no-agent-forwarding"
+              ],
+              "stan": "ok",
+              "typ": "ssh-ed25519"
+            }
+          ],
+          "konto": "agent",
+          "plik": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/agent/.ssh/authorized_keys",
+          "prawa": []
+        }
+      ],
+      "obce": 0,
+      "poziom": "ok",
+      "tekst": "w porządku",
+      "zmienione": 0
+    },
+    "poziom": "ok",
+    "serwer": "danaco-nexus",
+    "sprawdzono": "2026-09-21T14:13:20Z",
+    "sshd": {
+      "blad_skladni": null,
+      "do_naprawy": false,
+      "jednostki": [
+        {
+          "aktywna": true,
+          "nazwa": "ssh.socket",
+          "wlaczona": true
+        },
+        {
+          "aktywna": true,
+          "nazwa": "ssh.service",
+          "wlaczona": false
+        }
+      ],
+      "nasluchuje": true,
+      "pliki": [
+        {
+          "nazwa": "40-danaco-root-sftp.conf",
+          "stan": "ok"
+        }
+      ],
+      "poziom": "ok",
+      "skladnia_ok": true,
+      "tekst": "działa",
+      "wzorzec_wymaga": {
+        "brakujace": [],
+        "jednostki": [],
+        "spoza": [],
+        "zmienione": []
+      }
+    },
+    "tunel": {
+      "do_naprawy": false,
+      "interfejs": "danaco-vrack",
+      "jest": true,
+      "komputer": {
+        "adres": "10.77.0.10",
+        "ssh_odpowiada": true
+      },
+      "komputer_poziom": "ok",
+      "komputer_tekst": "odpowiada",
+      "peery": [
+        {
+          "adres": "10.77.0.1",
+          "nazwa": "danaco-server",
+          "stan": "ok",
+          "uzgodnienie": "2026-09-21T14:13:00Z",
+          "wiek_s": 20
+        },
+        {
+          "adres": "10.77.0.10",
+          "nazwa": "komputer",
+          "stan": "ok",
+          "uzgodnienie": "2026-09-21T14:12:20Z",
+          "wiek_s": 60
+        }
+      ],
+      "poziom": "ok",
+      "problemy": [],
+      "tekst": "działa"
+    },
+    "wiersze": [
+      {
+        "id": "klucze",
+        "nazwa": "Klucze logowania",
+        "poziom": "ok",
+        "tekst": "w porządku"
+      },
+      {
+        "id": "sshd",
+        "nazwa": "Usługa SSH",
+        "poziom": "ok",
+        "tekst": "działa"
+      },
+      {
+        "id": "tunel",
+        "nazwa": "Tunel między serwerami",
+        "poziom": "ok",
+        "tekst": "działa"
+      },
+      {
+        "id": "komputer",
+        "nazwa": "Komputer właściciela",
+        "poziom": "ok",
+        "tekst": "odpowiada"
+      },
+      {
+        "id": "dyski",
+        "nazwa": "Dyski sieciowe komputera",
+        "poziom": "ok",
+        "tekst": "ostatnie połączenie 21.09.2026 15:13 (1 godz. temu)"
+      },
+      {
+        "id": "claude",
+        "nazwa": "Sesje Claude",
+        "poziom": "ok",
+        "tekst": "hasło ustawione, odblokowanych sesji: 0"
+      }
+    ],
+    "wzorzec": {
+      "jest": true,
+      "serwer": "danaco-nexus",
+      "zapisano": "2026-09-21T14:13:20Z"
+    }
+  }
+}
