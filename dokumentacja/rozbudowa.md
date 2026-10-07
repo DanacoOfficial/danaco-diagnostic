@@ -285,7 +285,8 @@ Do zrobienia w etapie 1, po kolei:
   `/etc/danaco/danaco-diagnostic/vapid.klucz` (0600) powstaje przy pierwszym uruchomieniu usługi na danaco-nexus; subskrypcje
   w profilu. Polityka treści w `<meta>` strony (generator) dostała `manifest-src 'self'`, `worker-src 'self'` i `img-src 'self'`;
   Caddy bez zmian (nie ustawia CSP). Adres subskrypcji musi należeć do usługi push Google, Mozilli, Apple albo Microsoft
-  (żądanie wychodzi z serwera właściciela). Nie sprawdzono: dostarczenia na prawdziwy telefon (brak subskrypcji właściciela) ani
+  (żądanie wychodzi z serwera właściciela); po rozwiązaniu nazwy połączenie powstaje tylko z publicznym adresem IP
+  (ochrona przed rekordem DNS wskazującym sieć wewnętrzną), przekierowania i zmienne pośrednika są pomijane. Nie sprawdzono: dostarczenia na prawdziwy telefon (brak subskrypcji właściciela) ani
   logowania odciskiem w zainstalowanej aplikacji (pierwsza próba po wydaniu).
 
 ## Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026

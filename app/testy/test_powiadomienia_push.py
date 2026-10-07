@@ -1,3 +1,4 @@
+import functools
 import http.server
 import json
 import os
@@ -348,7 +349,8 @@ class TestZUslugaPushNaLocalhost(PodstawaPush):
             watek = threading.Thread(target=serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
             watek.start()
             self.addCleanup(lambda s=serwer, w=watek: (s.shutdown(), s.server_close(), w.join(5)))
-        self.na_zywo = PowiadomieniaPush(self.profil, self.klucze, lambda: "https://diagnostyka.example.pl", transport=wyslij_http,
+        transport = functools.partial(wyslij_http, adres_ip_dozwolony=lambda adres_ip: adres_ip == "127.0.0.1")
+        self.na_zywo = PowiadomieniaPush(self.profil, self.klucze, lambda: "https://diagnostyka.example.pl", transport=transport,
                                          sprawdz_adres=lambda adres: adres.startswith("http://127.0.0.1:"), zegar=self.zegar)
         self.na_zywo.przygotuj()
         self.adres = f"http://127.0.0.1:{self.usluga.server_address[1]}/push/jeden"
@@ -388,3 +390,13 @@ class TestZUslugaPushNaLocalhost(PodstawaPush):
         self.usluga.server_close()
         wynik = self.na_zywo.wyslij({"tytul": "t"}, ttl_s=60)
         self.assertEqual((wynik["wyslano"], wynik["bledy"]), (0, ["Telefon"]))
+
+    def test_polaczenie_tylko_z_publicznym_adresem_ip_nawet_gdy_nazwa_przeszla_sprawdzenie(self) -> None:
+        port = self.usluga.server_address[1]
+        for adres in (f"http://127.0.0.1:{port}/push/jeden", f"http://localhost:{port}/push/jeden", f"https://localhost:{port}/push/jeden"):
+            with self.subTest(adres=adres), self.assertRaises(OSError):
+                wyslij_http(adres, {}, b"tresc")
+        self.assertEqual(self.usluga.zadania, [])
+        for adres_ip in ("127.0.0.1", "10.0.0.5", "192.168.1.1", "169.254.169.254", "::1", "fd00::1", "100.64.0.1"):
+            self.assertFalse(push.adres_ip_publiczny(adres_ip), adres_ip)
+        self.assertTrue(push.adres_ip_publiczny("142.250.74.106"))

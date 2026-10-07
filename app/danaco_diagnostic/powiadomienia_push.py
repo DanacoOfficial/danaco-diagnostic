@@ -9,13 +9,14 @@ są częścią profilu właściciela. Subskrypcja, o której usługa push odpowi
 import base64
 import hashlib
 import http.client
+import ipaddress
 import json
 import os
+import socket
+import ssl
 import threading
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -154,22 +155,71 @@ class KluczeVapid:
         return f"vapid t={podpisywane.decode('ascii')}.{_b64url(podpis)}, k={self.publiczny}"
 
 
-class _BezPrzekierowan(urllib.request.HTTPRedirectHandler):
-    """Usługa push nie ma powodu przekierowywać; przekierowanie mogłoby wskazać adres spoza dozwolonych usług."""
-
-    def redirect_request(self, *_argumenty: Any, **_nazwane: Any) -> None:
-        return None
+def adres_ip_publiczny(adres_ip: str) -> bool:
+    return ipaddress.ip_address(adres_ip).is_global
 
 
-def wyslij_http(adres: str, naglowki: dict[str, str], tresc: bytes) -> int:
-    """POST do usługi push; zwraca kod odpowiedzi (także błędów HTTP). Błąd sieci przechodzi jako wyjątek."""
-    zadanie = urllib.request.Request(adres, data=tresc, headers=naglowki, method="POST")
+def _polacz(host: str, port: int, czas_s: float, adres_ip_dozwolony: Callable[[str], bool]) -> socket.socket:
+    """Gniazdo do pierwszego dozwolonego adresu IP hosta. Sama nazwa hosta nie wystarcza: rekord DNS (także podmieniony
+    po sprawdzeniu) mógłby wskazać usługę w sieci wewnętrznej, dlatego sprawdzany jest adres, z którym gniazdo się łączy."""
+    ostatni_blad: OSError | None = None
+    for rodzina, typ, protokol, _, adres in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM):
+        if not adres_ip_dozwolony(adres[0]):
+            ostatni_blad = OSError(f"Usługa push {host} wskazuje adres spoza internetu: {adres[0]}.")
+            continue
+        gniazdo = socket.socket(rodzina, typ, protokol)
+        try:
+            gniazdo.settimeout(czas_s)
+            gniazdo.connect(adres)
+        except OSError as blad:
+            gniazdo.close()
+            ostatni_blad = blad
+            continue
+        return gniazdo
+    raise ostatni_blad or OSError(f"Nie znaleziono adresu usługi push {host}.")
+
+
+class _PolaczenieHttp(http.client.HTTPConnection):
+    def __init__(self, host: str, port: int, czas_s: float, adres_ip_dozwolony: Callable[[str], bool]) -> None:
+        super().__init__(host, port, timeout=czas_s)
+        self._adres_ip_dozwolony = adres_ip_dozwolony
+
+    def connect(self) -> None:
+        self.sock = _polacz(self.host, self.port, self.timeout, self._adres_ip_dozwolony)
+
+
+class _PolaczenieHttps(http.client.HTTPSConnection):
+    def __init__(self, host: str, port: int, czas_s: float, adres_ip_dozwolony: Callable[[str], bool]) -> None:
+        self._kontekst = ssl.create_default_context()
+        super().__init__(host, port, timeout=czas_s, context=self._kontekst)
+        self._adres_ip_dozwolony = adres_ip_dozwolony
+
+    def connect(self) -> None:
+        gniazdo = _polacz(self.host, self.port, self.timeout, self._adres_ip_dozwolony)
+        try:
+            self.sock = self._kontekst.wrap_socket(gniazdo, server_hostname=self.host)
+        except OSError:
+            gniazdo.close()
+            raise
+
+
+def wyslij_http(adres: str, naglowki: dict[str, str], tresc: bytes, *, adres_ip_dozwolony: Callable[[str], bool] = adres_ip_publiczny) -> int:
+    """POST do usługi push; zwraca kod odpowiedzi (także błędów HTTP). Błąd sieci przechodzi jako wyjątek.
+
+    Przekierowania nie są wykonywane (mogłyby wskazać adres spoza dozwolonych usług), a połączenie powstaje tylko z publicznym
+    adresem IP. Zmienne pośrednika (https_proxy) są pomijane, bo pośrednik ominąłby sprawdzenie adresu."""
+    czesci = urllib.parse.urlsplit(adres)
+    if czesci.scheme not in ("http", "https") or not czesci.hostname:
+        raise ValueError("Adres subskrypcji nie jest adresem http(s).")
+    rodzaj = _PolaczenieHttps if czesci.scheme == "https" else _PolaczenieHttp
+    polaczenie = rodzaj(czesci.hostname, czesci.port or (443 if czesci.scheme == "https" else 80), CZAS_WYSYLKI_S, adres_ip_dozwolony)
+    sciezka = (czesci.path or "/") + (f"?{czesci.query}" if czesci.query else "")
     try:
-        with urllib.request.build_opener(_BezPrzekierowan).open(zadanie, timeout=CZAS_WYSYLKI_S) as odpowiedz:
+        polaczenie.request("POST", sciezka, body=tresc, headers=naglowki)
+        with polaczenie.getresponse() as odpowiedz:
             return odpowiedz.status
-    except urllib.error.HTTPError as blad:
-        blad.close()
-        return blad.code
+    finally:
+        polaczenie.close()
 
 
 class PowiadomieniaPush:

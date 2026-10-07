@@ -361,7 +361,7 @@ drugiego. Nowy rodzaj alarmu krytycznego dodaje się tylko w `_aktualne`; trafia
 **Powiadomienia push** (`powiadomienia_push.py`): Web Push z biblioteką `cryptography` i biblioteką standardową — szyfrowanie
 treści `aes128gcm` (RFC 8291, wektor testowy z dodatku A RFC jest w testach), podpis VAPID (RFC 8292, token ES256 ważny
 12 h), żądanie HTTPS z danaco-nexus do usługi push przeglądarki (Google FCM, Apple, Mozilla, Microsoft; inne adresy są
-odrzucane). Odpowiedź 404 albo 410 oznacza wygasłą subskrypcję i usuwa urządzenie z profilu. Treści push nie ma w
+odrzucane, połączenie tylko z publicznym adresem IP, bez przekierowań i pośrednika). Odpowiedź 404 albo 410 oznacza wygasłą subskrypcję i usuwa urządzenie z profilu. Treści push nie ma w
 dzienniku; w dzienniku akcji są wpisy `powiadomienia-push` (dodano, usunięto, próba).
 
 **Serwer wyłączony**: pole `wylaczony` sąsiada w ustawieniach, `POST /api/serwery/wylacz {"nazwa","wylaczony"}` (przyciski
