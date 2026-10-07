@@ -1,4 +1,4 @@
-"""Sesje Claude Code i agentów: procesy z tabeli procesów oraz katalogi sesji /danaco/sesje."""
+"""Sesje Claude Code i agentów: procesy z tabeli procesów oraz katalogi sesji (ustawienie `sesje`, np. /danaco-nexus/danaco-user/sessions)."""
 
 import json
 import re

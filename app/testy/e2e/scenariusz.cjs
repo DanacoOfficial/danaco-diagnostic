@@ -12,7 +12,7 @@ const PROBA = "/tmp/danaco-e2e-" + Date.now();
 // Nazwa katalogu próbnego dla sprzątania w uruchom.sh (gdy test przerwie się przed usunięciem go ze strony).
 fs.writeFileSync(path.join(katalog, "katalog-probny"), PROBA);
 // Katalog próbny kosza leży tam, gdzie nakładka rm serwera naprawdę przenosi do kosza (/tmp jest od kosza wyłączony).
-const KATALOGI_KOSZA = { "danaco-nexus": "/danaco/cache", "danaco-server": "/danaco-user" };
+const KATALOGI_KOSZA = { "danaco-nexus": "/danaco-nexus/danaco-cache", "danaco-server": "/danaco-server/danaco-user" };
 const NAZWA_KOSZA = "danaco-e2e-kosz-" + Date.now();
 let nieudane = 0;
 

@@ -4,7 +4,7 @@
 Sprawdza wersję programu tak, jak użyje jej właściciel: próbna usługa (port 9195, próbne hasło, kod e-mail do pliku)
 na danaco-nexus i przeglądarka: logowanie, eksplorator plików na danaco-nexus i danaco-server (w katalogu próbnym w
 /tmp), podgląd, szukanie, zaznaczanie, kosz (katalog próbny usunięty do kosza, przeglądanie tylko do odczytu, przywrócenie pod nową
-nazwą i bez konfliktu, usunięcie z kosza na stałe; katalog próbny w `/danaco/cache` na danaco-nexus i w `/danaco-user` na danaco-server,
+nazwą i bez konfliktu, usunięcie z kosza na stałe; katalog próbny w `/danaco-nexus/danaco-cache` na danaco-nexus i w `/danaco-server/danaco-user` na danaco-server,
 bo /tmp jest od kosza wyłączony), kopie zapasowe, dodawanie serwera bez dostępu SSH, wylogowanie. To jest test
 przedsionka: `danaco-diagnostic-wydanie wydaj` uruchamia go dla każdej wersji przed produkcją.
 

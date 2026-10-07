@@ -1,4 +1,4 @@
-"""Kosz /danaco/kosz: rozmiar, liczba wpisów, najstarszy wpis i termin kolejnego opróżnienia.
+"""Kosz serwera (ustawienie `kosz`, np. /danaco-nexus/danaco-trash): rozmiar, liczba wpisów, najstarszy wpis i termin kolejnego opróżnienia.
 
 Wpisem jest element wrzucony do kosza przez nakładkę `rm` (nazwa zaczyna się od znacznika czasu wrzucenia);
 katalogi pośrednie odwzorowujące ścieżkę źródłową nie są wpisami. Rozmiar liczy osobny wątek co kilkanaście

@@ -85,7 +85,8 @@ class TestListy(PodstawaKosza):
         (self.kosz / "trash-config").mkdir()
         wpis_w_wpisie = katalog / nazwa_wpisu("zagniezdzony")
         wpis_w_wpisie.write_text("x", encoding="utf-8")
-        wynik = kosz_wpisy.lista(self.kosz, self.zasady)
+        with mock.patch.object(kosz_wpisy, "_teraz", return_value=datetime(2026, 10, 7, 10, 30, tzinfo=timezone.utc)):
+            wynik = kosz_wpisy.lista(self.kosz, self.zasady)
         self.assertTrue(wynik["dostepny"])
         self.assertEqual(wynik["korzenie"], [str(self.kosz)])
         self.assertEqual(wynik["nastepne_czyszczenie"], "2026-10-07T21:45:00Z")
