@@ -4,9 +4,9 @@
 Bieżący stan serwerów danaco-nexus i danaco-server na stronie `https://diagnostyka.danaco-group.pl`: procesor, pamięć z podziałem na
 procesy, pamięć zapasowa (swap), dyski, usługi systemd, kontenery Docker, procesy wymagające uwagi (zakończone, ale
 nieodebrane, pozostawione po sesjach, czekające na dysk, bezczynne po próbach, wstrzymane), maszyny wirtualne, sieć
-prywatna (vRack OVH, tunel danaco-vrack), sesje Claude Code i agentów, kosz, kopie zapasowe Veeam oraz alarmy, z wykresami
+prywatna (vRack OVH, tunel danaco-vrack), sesje Claude Code i agentów, kosz, kopie zapasowe Veeam, aktualizacje systemu (apt) oraz alarmy, z wykresami
 ostatniej godziny. Po zalogowaniu (hasło właściciela i drugi krok) strona daje też naprawy z zamkniętej listy (zakończenie
-procesu, ponowne uruchomienie usługi, zwolnienie pamięci podręcznej, zatrzymanie maszyny wirtualnej, restart serwera),
+procesu, ponowne uruchomienie usługi, zwolnienie pamięci podręcznej, zatrzymanie maszyny wirtualnej, sprawdzenie i instalacja aktualizacji, restart serwera),
 eksplorator plików, profil właściciela oraz dodawanie i usuwanie serwerów. Alarmy krytyczne przychodzą e-mailem.
 
 ## Kto korzysta
@@ -59,8 +59,8 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 | Adres | Strona |
 |---|---|
 | `#/` | pulpit: kafelki serwerów z oceną („Wszystko w porządku”, „Wymaga uwagi”, „Wymaga reakcji”, „Brak łączności”), mini-miernikami i wstęgą ostatniej godziny, lista „Co wymaga uwagi” z radą, ostatnie naprawy |
-| `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 14 kafelków obszarów |
-| `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, kontenery, procesy, maszyny, sieć, sesje, kosz, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
+| `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 15 kafelków obszarów |
+| `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `aktualizacje`, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
 | `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
 | `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
 
@@ -86,7 +86,10 @@ i znaczkiem) oraz czy da się to cofnąć. Te same treści przychodzą z usługi
 | Uruchom ponownie (usługa) | zatrzymuje usługę i uruchamia ją od nowa | średnie, niskie gdy usługa i tak nie działa | częściowo: usługa wraca sama, przepada tylko to, co trzymała w pamięci |
 | Zwolnij pamięć podręczną | zapisuje dane na dysk i opróżnia pamięć podręczną plików | niskie | nie ma czego cofać; przez kilka minut wolniejsze odczyty |
 | Zatrzymaj maszynę | wymusza koniec sesji maszyny wirtualnej | niskie dla zawieszonej, średnie dla działającej | nie; zawartość maszyny znika |
-| Uruchom serwer ponownie | restart całego serwera po 15 s | wysokie | nie; wymaga wpisania nazwy serwera |
+| Uruchom serwer ponownie | restart całego serwera po 15 s; odmowa, gdy trwa instalacja aktualizacji albo inny program trzyma blokadę apt | wysokie | nie; wymaga wpisania nazwy serwera |
+| Zainstaluj poprawki bezpieczeństwa (obszar Aktualizacje) | `unattended-upgrade` w tle, tylko archiwa `*-security` | niskie | nie; paczek nie wycofuje się z tej strony |
+| Zainstaluj wszystkie (obszar Aktualizacje) | `apt-get --with-new-pkgs upgrade` w tle, bez usuwania pakietów | średnie | nie |
+| Sprawdź teraz (obszar Aktualizacje) | `apt-get update` w tle, potem nowa lista | niskie | nie ma czego cofać |
 
 Procesy krytyczne (PID 1, wątki jądra, usługa diagnostyki, procesy chronionych usług takich jak SSH, systemd, Docker, procesy
 wiszące w stanie D, zombie oraz aktywne sesje Claude) nie mają przycisku: zamiast niego strona pokazuje, dlaczego ich nie wolno
@@ -191,6 +194,7 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 | `siec` | `interfejsy`, `wireguard` (`jest`, `port`, `peery[]` z uzgodnieniem i licznikami), `sasiedzi` (droga: `wireguard`, `ssh`, `brak`), `monitoring_sieci` |
 | `sesje` | `claude[]` (proces, nazwa, katalog, pamięć, procesor, wersja, podprocesy, rodzaj `sesja`/`podagent`/`nexus`, `ostatnia_aktywnosc`), `katalogi[]` |
 | `kosz` | `rozmiar_b` (miejsce zajęte na dysku, w blokach, jak `du`), `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono` |
+| `aktualizacje` | `pakiety[]` (`nazwa`, `obecna` — `null` dla nowego pakietu, `nowa`, `archiwum`, `bezpieczenstwa`, `nowy`, `wstrzymany`, `powod_wstrzymania`: `etapowe` albo `zaleznosci`), `liczby` (`wszystkie`, `bezpieczenstwa` — bez wstrzymanych — i `wstrzymane`), `obcieto`, `pierwsza_poprawka_od`, `zmierzono`, `listy_sprawdzono`, `restart` (`potrzebny`, `od`, `pakiety`), `apt` (`zajety`, `proces`), `zadanie` (`stan`: `brak`/`trwa`/`gotowe`/`blad`, `rodzaj`, `start`, `koniec`, `przyczyna`, `wiersze` — ostatnie 12 wierszy dziennika), `automatyczne` (ostatni przebieg `unattended-upgrades`: `ostatni_przebieg`, `wynik`, `pakietow`, `blad`, `ostatnia_instalacja`, `ostatnia_instalacja_pakietow`) |
 | `alarmy` | `id` (stały identyfikator `obszar:klucz:poziom`, adres strony alarmu), `poziom` (`krytyczny`, `ostrzezenie`, `informacja`), `obszar`, `tekst`, `od`, `cel`, `rada` („Co zrobić”) |
 | `trend` | `krok_s` (60), `punkty[]`: `t`, `cpu_proc`, `pamiec_uzyta_proc`, `swap_uzyte_b`, `obciazenie`, `psi_cpu`, `psi_pamiec`, `psi_io` |
 
@@ -219,7 +223,8 @@ restartujący się, chory albo zakończony kodem błędu; **proces** zombie star
 zapomniany, zatrzymany; **maszyna** podejrzana o zawieszenie; **sieć**: publiczny interfejs (krytyczny), vRack OVH i tunel danaco-vrack
 (ostrzeżenie), brak połączeń przez tunel danaco-vrack z drugim serwerem (`wg_uzgodnienie_s`) — komputer właściciela tylko jako informacja,
 bo łączy się, gdy jest włączony; **drugi serwer** dopiero po `sasiad_brak_s` sekundach bez kontaktu (pojedyncze nieudane
-odpytanie nie jest alarmem); **powiadomienie** z dziennika `danaco-powiadom` z ostatnich 24 h.
+odpytanie nie jest alarmem); **powiadomienie** z dziennika `danaco-powiadom` z ostatnich 24 h; **aktualizacje** (tylko ostrzeżenie): poprawki bezpieczeństwa czekające
+ponad 3 dni albo restart po aktualizacji czekający ponad 7 dni.
 
 ### API HTTP
 Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
@@ -247,7 +252,10 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `restart-uslugi` | `{"jednostka"}` | `*.service`, pasuje do `uslugi_restart`, nie do `uslugi_chronione`, załadowana | `systemctl restart --no-block`, do 30 s czekania na nowe wywołanie i stan `active`; własna usługa przez `systemd-run` za 2 s |
 | `zwolnij-pamiec-podreczna` | `{}` | jedna naraz | `sync`, `3` do `/proc/sys/vm/drop_caches`; wynik: pamięć przed i po |
 | `zatrzymaj-maszyne` | `{"strefa", "gniazdo"}` | tylko serwer z maszynami; strefa i gniazdo istnieją; gniazdo ma sesję (pośrednik kończy tylko sesje — maszynę działającą bez sesji wyłącza restart usługi `danaco-srodowiska`) | pośrednik stref: koniec sesji z wymuszeniem; odpowiedź bez zakończonej sesji jest błędem |
-| `restart-serwera` | `{}` | brak zaplanowanego restartu; drugie potwierdzenie: wpisanie nazwy serwera | `systemd-run --unit=danaco-diagnostic-restart --on-active=15 systemctl reboot` |
+| `restart-serwera` | `{}` | brak zaplanowanego restartu; nie trwa instalacja aktualizacji ani inny program nie trzyma blokady apt; drugie potwierdzenie: wpisanie nazwy serwera | `systemd-run --unit=danaco-diagnostic-restart --on-active=15 systemctl reboot` |
+| `sprawdz-aktualizacje` | `{}` | nie trwa instalacja, apt nie jest zajęty | zadanie `danaco-diagnostic-aktualizacja`: `apt-get -q update` |
+| `aktualizuj-bezpieczenstwa` | `{}` | jak wyżej; są poprawki bezpieczeństwa do zainstalowania | to samo zadanie: `unattended-upgrade -v` |
+| `aktualizuj-wszystkie` | `{}` | jak wyżej; są aktualizacje do zainstalowania | to samo zadanie: `apt-get -y -q --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade` |
 
 Przepływ: `przygotuj` (walidacja i opis z żywych danych, jednorazowy token 120 s związany z serwerem, akcją, celem i adresem; najwyżej
 20 aktywnych) → `wykonaj` (token zużywa się przy pierwszej próbie niezależnie od wyniku; sprawdzenie potwierdzenia, hasła, ponowna
@@ -336,6 +344,40 @@ usługi.
 **Kopie zapasowe** (obszar `#/serwer/<serwer>/kopie`, moduł `kopie.py`): co 10 min odczyt `veeamconfig` (zadania, ostatnie
 sesje, punkty przywracania) przez `systemd-run`, bo usługa ma `PrivateTmp`. Alarm krytyczny, gdy nie ma udanej kopii typu
 Backup od ponad 36 h; nieudana ostatnia próba daje ostrzeżenie z opisem błędu po polsku.
+
+**Aktualizacje systemu** (obszar `#/serwer/<serwer>/aktualizacje`, moduł `aktualizacje.py`): liczby „Bezpieczeństwa”, „Wszystkie” i
+„Restart”, tabela pakietów, przyciski „Zainstaluj poprawki bezpieczeństwa”, „Zainstaluj wszystkie”, „Sprawdź teraz” i „Uruchom
+ponownie serwer”, postęp i wynik ostatniej instalacji (ostatnie 12 wierszy dziennika), wynik ostatniego przebiegu automatycznych
+aktualizacji. Źródła danych:
+- lista: symulacja `apt-get -s upgrade --with-new-pkgs` (wiersze `Inst`; format opisany w apt-get(8), w odróżnieniu od `apt list`,
+  którego wyjście apt uznaje za niestabilne) uruchamiana przez `systemd-run`, poza piaskownicą usługi: pod `ProtectSystem`
+  i `PrivateTmp` apt przestaje stosować etapowe wydawanie i pokazałby 23 pakiety zamiast 17. Druga symulacja z
+  `APT::Get::Always-Include-Phased-Updates=true` daje wersje pakietów wstrzymanych (`etapowe`); pakiety zatrzymane z powodu zależności
+  (sekcja „kept back”) mają `zaleznosci` i nie mają wersji. Poprawka jest „bezpieczeństwa”, gdy jej wersja jest w archiwum `*-security`
+  (także ESM). Odczyt co 30 min i od razu po zmianie `/var/lib/dpkg/status` albo `update-success-stamp`;
+- restart: plik `/var/run/reboot-required` (data pliku = od kiedy) i `.pkgs` (powody);
+- zajęty apt: `/proc/locks` porównany z plikami blokad dpkg i apt, bez zakładania własnej blokady (która mogłaby przerwać instalację);
+- automatyczne aktualizacje: `/var/log/unattended-upgrades/unattended-upgrades.log` — przebieg zaczyna wiersz „Initial blacklist”, wynik
+  wynika z poziomu `ERROR` i wierszy „Packages that will be upgraded” oraz „No packages found that can be upgraded unattended”, bo te
+  wiersze są po angielsku także przy polskim języku systemu, a komunikaty końcowe są tłumaczone; przebieg bez żadnego z nich (pobieranie
+  paczek na zapas przez `apt-daily`, przebieg w toku) nie jest liczony;
+- `pierwsza_poprawka_od`: apt nie zna daty publikacji, więc usługa zapisuje, kiedy po raz pierwszy zobaczyła każdą poprawkę
+  bezpieczeństwa (`/etc/danaco/danaco-diagnostic/aktualizacje-widziane.json`; wpisy zainstalowanych znikają).
+
+Instalacja to osobne zadanie systemd `danaco-diagnostic-aktualizacja` (`systemd-run --collect`, polecenie `danaco-diagnostic aktualizuj
+<sprawdz|bezpieczenstwa|wszystkie>`), więc nie przerywa jej ani restart usługi diagnostyki, ani zamknięcie strony. Zadanie działa nieinteraktywnie
+(`DEBIAN_FRONTEND=noninteractive`, zachowanie bieżących plików konfiguracyjnych), z `NEEDRESTART_MODE=l`: instalator tylko wypisuje usługi do
+ponownego uruchomienia i nie restartuje ich w ciągu dnia (pakiety, których skrypty instalacyjne same restartują swoje usługi, robią to nadal).
+Dziennik i wynik (`aktualizacja.log`, `aktualizacja.json`) leżą w `katalog_stanu`; po restarcie serwera znikają razem z `/run`.
+Stan „trwa” bez aktywnej jednostki (np. po restarcie) jest błędem „przerwana”. Naraz działa jedno zadanie (nazwa jednostki, blokada w usłudze,
+sprawdzenie blokad apt); gdy apt jest zajęty, odpowiedź to `cel-niedozwolony` z komunikatem „Trwa inna instalacja, spróbuj za kilka minut.”
+Dlaczego `upgrade --with-new-pkgs`, a nie `dist-upgrade`/`full-upgrade`: metapakiet jądra (`linux-generic`) wymaga nowego pakietu
+`linux-image-*`, więc zwykły `upgrade` zostawiłby jądro bez zmian, a `--with-new-pkgs` nie usuwa żadnych pakietów. Poprawki
+bezpieczeństwa instaluje `unattended-upgrade`, bo respektuje te same ustawienia i źródła (`Allowed-Origins`) co nocny przebieg,
+w tym pakiety zależne (może też usunąć stare jądra, jak co noc). Na danaco-nexus straż pakietów przepuszcza nowe pakiety
+instalowane przez `unattended-upgrade` i `apt-get upgrade` bez nazw pakietów (oba polecenia zadania); gdyby jednak odmówiła, zadanie kończy się
+błędem z przyczyną „Straż pakietów serwera nie pozwoliła zainstalować nowych pakietów: …”. Po restarcie serwera, na którym działa strona
+(danaco-nexus), sesje logowania znikają (leżą w `/run`) i trzeba zalogować się ponownie.
 
 **Powiadomienia e-mail o alarmach** (`powiadomienia_alarmow.py`, tylko serwer z ustawioną pocztą, dziś danaco-nexus): alarm
 krytyczny albo brak łączności z serwerem po 3 min trwania daje e-mail do właściciela, przypomnienie co 24 h; stan wysyłek w

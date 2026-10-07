@@ -14,7 +14,7 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const SERWER = "danaco-nexus";
 const TRASY = [
   "#/", "#/serwer/danaco-nexus", "#/serwer/danaco-server",
-  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
+  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
   "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap",
   "#/serwer/danaco-nexus/pamiec/grupy/" + encodeURIComponent("sesja:session-12.scope (admin)"),
   "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/procesy/544015-545015",
@@ -235,7 +235,7 @@ function problemyUkladu() {
 }
 
 async function scenariuszUkladu(przegladarka) {
-  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/procesy/7002-8002",
+  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/aktualizacje",
     "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("dysk:/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco:ostrzezenie")];
   for (const szerokosc of [400, 820, 1366, 1920]) {
     for (const schemat of ["light", "dark"]) {
@@ -746,6 +746,106 @@ async function scenariuszRestartuSerwera(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- Aktualizacje systemu ---------- */
+
+function stanZAktualizacjami(zmiana) {
+  const stan = stanBazowy();
+  const nexus = stan.serwery["danaco-nexus"];
+  zmiana(nexus.aktualizacje, nexus, stan);
+  return stan;
+}
+const zadanieProbne = (pola) => Object.assign({ stan: "trwa", rodzaj: "wszystkie", start: new Date(Date.now() - 90000).toISOString().replace(/\.\d+Z$/, "Z"), koniec: null, przyczyna: null, wiersze: ["Pobieranie: libsoup-3.0-0", "Rozpakowywanie libsoup-3.0-0"] }, pola);
+
+async function scenariuszAktualizacji(przegladarka) {
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", wygasa_s: 120 });
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/aktualizacje"));
+  await naZywo(strona);
+  const widok = strona.locator("#widok");
+  const tresc = async () => (await widok.innerText()).replace(/\s+/g, " ").toLowerCase();
+  const t = await tresc();
+  wynik("aktualizacje: liczby u góry (bezpieczeństwa, wszystkie, restart)", /3 bezpieczeństwa/.test(t) && /6 wszystkie i 1 wstrzymana/.test(t) && /potrzebny restart od/.test(t), t.slice(0, 400));
+  const liczbaWPanelu = await strona.locator(".obszary-lista a", { hasText: "Aktualizacje" }).first().innerText();
+  wynik("aktualizacje: liczba poprawek bezpieczeństwa w panelu obszarów", /3/.test(liczbaWPanelu), liczbaWPanelu);
+  const tabela = (await strona.locator("#tabela-aktualizacje").innerText()).replace(/\s+/g, " ").toLowerCase();
+  wynik("aktualizacje: tabela pakietów z wersjami i rodzajem", /libsoup-3\.0-0/.test(tabela) && /3\.6\.6-1 → 3\.6\.6-1ubuntu0\.1/.test(tabela) && /bezpieczeństwo/.test(tabela) && /nowy pakiet/.test(tabela) && /openssh-server.*wstrzymana/.test(tabela), tabela.slice(0, 500));
+  wynik("aktualizacje: powód restartu i dziennik automatycznych aktualizacji", /powód: linux-base, linux-image-7\.0\.0-38-generic/.test(t) && /zainstalowano poprawki/.test(t) && /12 pakietów/.test(t));
+  const nazwyPrzyciskow = (await widok.locator(".rzad-przyciskow button").allTextContents()).map((x) => x.trim());
+  wynik("aktualizacje: cztery przyciski we wskazanej kolejności", JSON.stringify(nazwyPrzyciskow) === JSON.stringify(["Zainstaluj poprawki bezpieczeństwa", "Zainstaluj wszystkie", "Sprawdź teraz", "Uruchom ponownie serwer"]), nazwyPrzyciskow.join(" | "));
+
+  const okno = strona.locator("#okno-akcji");
+  for (const [przycisk, ryzyko] of [["Zainstaluj poprawki bezpieczeństwa", /ryzyko (średnie|niskie)/i], ["Zainstaluj wszystkie", /ryzyko (średnie|niskie)/i], ["Sprawdź teraz", /ryzyko (średnie|niskie)/i]]) {
+    await widok.locator(".rzad-przyciskow button", { hasText: przycisk }).click();
+    await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+    wynik(`aktualizacje: okno „${przycisk}” pokazuje skutek, ryzyko i cofnięcie`, /co się stanie/i.test(await okno.innerText()) && ryzyko.test(await okno.innerText()) && /czy można cofnąć/i.test(await okno.innerText()));
+    await okno.getByRole("button", { name: "Anuluj" }).click();
+  }
+  await widok.locator(".rzad-przyciskow button", { hasText: "Uruchom ponownie serwer" }).click();
+  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
+  wynik("aktualizacje: restart wymaga wpisania nazwy serwera i ostrzega o stronie", (await okno.locator("input[type=password]").count()) === 0 && /zniknie na kilka minut/i.test(await okno.innerText()) && /zalogować się ponownie/i.test(await okno.innerText()));
+  await okno.locator("#okno-potwierdzenie").fill("zla-nazwa");
+  await okno.locator("#okno-wykonaj").click();
+  wynik("aktualizacje: zła nazwa serwera nie wysyła restartu", /nie zgadza się/.test(await okno.locator("#okno-blad-tekst").innerText()) && (await licznik()).wykonaj === 0);
+  await okno.getByRole("button", { name: "Anuluj" }).click();
+  await widok.locator(".rzad-przyciskow button", { hasText: "Zainstaluj poprawki bezpieczeństwa" }).click();
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  const wyslane = await licznik();
+  wynik("aktualizacje: potwierdzenie instalacji wysyła jedno wykonanie i pokazuje wynik", wyslane.wykonaj === 1 && /naprawa wykonana/i.test(await okno.innerText()), JSON.stringify(wyslane.ostatnieWykonanie));
+  await okno.locator("#okno-zamknij-koncowe").click();
+
+  await stub("/_stan", stanZAktualizacjami((a) => { a.zadanie = zadanieProbne({}); }));
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /Instalacja wszystkich aktualizacji/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
+  const w1 = await tresc();
+  const wylaczone = await widok.locator(".rzad-przyciskow button[aria-disabled=true]").count();
+  wynik("aktualizacje: w trakcie instalacji widać stan „Trwa”, wiersze dziennika i wyłączone przyciski", /trwa od/.test(w1) && /rozpakowywanie libsoup-3\.0-0/.test(w1) && wylaczone === 4, `wyłączone: ${wylaczone}`);
+  const przygotowanPrzed = (await licznik()).przygotuj;
+  await widok.locator(".rzad-przyciskow button", { hasText: "Uruchom ponownie serwer" }).dispatchEvent("click");
+  wynik("aktualizacje: restart w trakcie instalacji jest zablokowany z powodem, bez okna", (await licznik()).przygotuj === przygotowanPrzed && !(await okno.evaluate((d) => d.open)) && /Trwa instalacja aktualizacji/.test(await strona.locator("#powiadomienia").innerText()));
+
+  await stub("/_stan", stanZAktualizacjami((a) => { a.apt = { zajety: true, proces: "unattended-upgr" }; }));
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => !/instalacja wszystkich aktualizacji/i.test(document.querySelector("#widok").innerText) && document.querySelectorAll("#widok .rzad-przyciskow button[aria-disabled=true]").length === 4, null, { timeout: 8000 });
+  await widok.locator(".rzad-przyciskow button", { hasText: "Sprawdź teraz" }).dispatchEvent("click");
+  wynik("aktualizacje: zajęty apt wyłącza przyciski z komunikatem „Trwa inna instalacja”", /Trwa inna instalacja, spróbuj za kilka minut\./.test(await strona.locator("#powiadomienia").innerText()));
+
+  await stub("/_stan", stanZAktualizacjami((a) => { a.zadanie = zadanieProbne({ stan: "blad", koniec: new Date().toISOString().replace(/\.\d+Z$/, "Z"), przyczyna: "Instalacja zakończyła się błędem (kod 100).", wiersze: ["E: Unable to correct problems"] }); a.restart = { potrzebny: false, od: null, pakiety: [] }; a.liczby = { wszystkie: 0, bezpieczenstwa: 0, wstrzymane: 0 }; a.pakiety = []; }));
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /zakończyła się błędem \(kod 100\)/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
+  const w2 = await tresc();
+  wynik("aktualizacje: błąd instalacji, pusta lista i brak restartu", /błąd/.test(w2) && /wszystko jest zaktualizowane/.test(w2) && /nie restart/.test(w2) && !/serwer czeka na ponowne uruchomienie/.test(w2));
+  wynik("aktualizacje: bez poprawek przyciski instalacji są wyłączone z powodem", (await widok.locator(".rzad-przyciskow button[aria-disabled=true]").count()) >= 2);
+
+  await stub("/_stan", stanZAktualizacjami((a, nexus) => { nexus.aktualizacje = { dostepne: false, powod: "apt-get nie potrafi policzyć zmian: Broken packages", restart: { potrzebny: false, od: null, pakiety: [] }, zadanie: { stan: "brak", wiersze: [] }, apt: { zajety: false } }; }));
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /Nie udało się odczytać: apt-get nie potrafi policzyć zmian/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
+  wynik("aktualizacje: niedostępna lista pokazuje powód, a przyciski zostają", (await widok.locator(".rzad-przyciskow button").count()) === 4 && !/undefined|NaN|\[object/.test(await tresc()));
+
+  await stub("/_stan", stanZAktualizacjami((a) => { a.zmierzono = null; a.pakiety = []; a.liczby = { wszystkie: 0, bezpieczenstwa: 0, wstrzymane: 0 }; }));
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /Sprawdzam, czy są aktualizacje/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
+  wynik("aktualizacje: przed pierwszym pomiarem strona mówi, że sprawdza, zamiast pokazywać zera", !/wszystko jest zaktualizowane/i.test(await tresc()) && (await widok.locator(".statystyki").count()) === 0);
+
+  await stub("/_stan", stanZAktualizacjami((a, nexus) => { delete nexus.aktualizacje; }));
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /Brak danych o aktualizacjach/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
+  wynik("aktualizacje: serwer bez tej sekcji (starsza wersja) pokazuje brak danych", true);
+
+  await stub("/_stan", stanZAktualizacjami((a, nexus, stan) => {
+    nexus.alarmy.unshift({ id: "aktualizacje:bezpieczenstwa:ostrzezenie", poziom: "ostrzezenie", obszar: "aktualizacje", tekst: "Na serwerze czeka 3 poprawki bezpieczeństwa, najdłużej od 4 dni. Automatyczna instalacja ich nie wykonała.", od: new Date(Date.now() - 4 * 86400000).toISOString().replace(/\.\d+Z$/, "Z"), cel: null, rada: "Zainstaluj je w obszarze Aktualizacje." });
+  }));
+  await przejdz(strona, "#/");
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /czeka 3 poprawki bezpieczeństwa/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
+  await strona.locator("#widok .alarm a", { hasText: "Aktualizacje" }).first().click();
+  await czekajNaTytul(strona, /Aktualizacje/);
+  wynik("aktualizacje: alarm na pulpicie prowadzi do obszaru i jest ostrzeżeniem", /ostrzeżenie/.test(await tresc()) && /#\/serwer\/danaco-nexus\/aktualizacje/.test(await strona.evaluate(() => location.hash)));
+  wynik("aktualizacje: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 /* ---------- Dane zatrute, niepełne i znikające ---------- */
 
 function zatruj(wartosc, klucz) {
@@ -876,7 +976,7 @@ async function scenariuszDostepnosc(przegladarka) {
       return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
     });
   };
-  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/pomoc"];
+  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/aktualizacje", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/pomoc"];
   for (const [schemat, szerokosc] of [["light", 1366], ["dark", 1366], ["light", 400]]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat, szerokosc });
     await strona.goto(plik("zywa.html", "#/"));
@@ -928,7 +1028,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszAktualizacji, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 });

@@ -278,6 +278,22 @@ Do zrobienia w etapie 1, po kolei:
 - Do omówienia z właścicielem przy propozycjach rozbudowy: e-mail od danaco-server, gdy pada danaco-nexus (skrzynka
   właściciela jest na danaco-server, więc awarii samego danaco-server e-mail nie zgłosi — tylko powiadomienie na telefon).
 
+- 07.10.2026, funkcja 7 „Aktualizacje systemu” na gałęzi `funkcja-aktualizacje` (obszar `#/serwer/<serwer>/aktualizacje`, moduł
+  `aktualizacje.py`, akcje `sprawdz-aktualizacje`, `aktualizuj-bezpieczenstwa`, `aktualizuj-wszystkie`; restart to istniejąca akcja
+  `restart-serwera` z podwójnym potwierdzeniem, teraz z odmową w trakcie instalacji). Decyzje:
+  - lista z symulacji `apt-get -s upgrade --with-new-pkgs` (wiersze `Inst`), nie z `apt list` (niestabilny format) i nie z python3-apt
+    (nowa zależność, ciężki import w usłudze z limitem 512 MB); przez `systemd-run`, bo pod `ProtectSystem`/`PrivateTmp` apt wyłącza
+    etapowe wydawanie (sprawdzone: 23 pakiety zamiast 17 na danaco-nexus);
+  - `--with-new-pkgs`, bo bez niego `linux-generic` nie dostaje nowego `linux-image-*`; nie `dist-upgrade`/`full-upgrade`, bo te mogą
+    usuwać pakiety; poprawki bezpieczeństwa przez `unattended-upgrade` (te same źródła i reguły co nocny przebieg);
+  - `NEEDRESTART_MODE=l`: instalacja nie restartuje usług w ciągu dnia; o restarcie serwera mówi `/var/run/reboot-required`;
+  - progi alarmów (tylko ostrzeżenie): poprawki bezpieczeństwa czekające ponad 3 dni, restart czekający ponad 7 dni; czas czekania
+    poprawek liczony od pierwszego zobaczenia (`/etc/danaco/danaco-diagnostic/aktualizacje-widziane.json`), bo apt nie zna daty
+    publikacji — po wdrożeniu licznik startuje od zera, więc pierwszy alarm może pojawić się najwcześniej po 3 dobach;
+  - nowe pola ustawień nie powstały (progi są stałymi w kodzie); jednostka systemd bez zmian;
+  - po restarcie serwera sesje logowania znikają (leżą w `/run`), więc po restarcie danaco-nexus strona wraca na ekran logowania.
+  Sprawdzone na żywo tylko odczytem (lista pakietów na obu serwerach, symulacja z sandboxem usługi); nie instalowano i nie restartowano.
+
 ## Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026
 Sposób pracy (polecenie właściciela): każdą funkcję buduje osobny agent Sonnet 5.5 na własnej gałęzi `funkcja-<nazwa>`,
 potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wydaje przez `danaco-diagnostic-wydanie`
@@ -287,7 +303,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 |---|---|---|
 | A | Statystyki odwiedzin: dzienniki Caddy obu serwerów (wszystkie witryny i usługi klienckie, testowe osobno), lokalizacja DB-IP Lite (miasto, firma; odświeżanie co miesiąc), Search Console (konto usługi; weryfikacja danaco-lex.pl przez DNS), pełne IP 90 dni, potem tylko miasto i kraj, zbiorcze bezterminowo | do zrobienia |
 | B | Pomiar czasu na stronie: skrypt bez ciasteczek i bez zapisu w przeglądarce na danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl; zdanie w polityce prywatności | do zrobienia |
-| 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | do zrobienia |
+| 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | zrobione na gałęzi `funkcja-aktualizacje` (07.10.2026), czeka na weryfikację, scalenie i wydanie |
 | 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | do zrobienia |
 | 10 | Aplikacja na telefon (PWA): ikona, odcisk, powiadomienia push o alarmach | do zrobienia |
 | 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | do zrobienia |
