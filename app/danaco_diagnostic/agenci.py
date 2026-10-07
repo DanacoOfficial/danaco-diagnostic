@@ -19,9 +19,10 @@ RODZAJ_PODGLAD = "podgląd linków"
 RODZAJ_MONITORING = "monitoring"
 RODZAJ_INNY = "inny robot"
 RODZAJ_CENTRUM_DANYCH = "centrum danych"
+RODZAJ_MOZLIWY_CZLOWIEK_VPN = "możliwy człowiek przez VPN"
 RODZAJE_ROBOTOW = (
     RODZAJ_WYSZUKIWARKA, RODZAJ_SZTUCZNA_INTELIGENCJA, RODZAJ_SEO, RODZAJ_SKANER, RODZAJ_NARZEDZIE, RODZAJ_PODGLAD,
-    RODZAJ_MONITORING, RODZAJ_CENTRUM_DANYCH, RODZAJ_INNY,
+    RODZAJ_MONITORING, RODZAJ_CENTRUM_DANYCH, RODZAJ_MOZLIWY_CZLOWIEK_VPN, RODZAJ_INNY,
 )
 
 URZADZENIE_KOMPUTER = "komputer"
@@ -246,16 +247,30 @@ def rozpoznaj(user_agent: str) -> Agent:
 
 
 NAZWA_CENTRUM_DANYCH = "Automat z centrum danych"
+NAZWA_MOZLIWY_CZLOWIEK_VPN = "Możliwy człowiek przez VPN"
 # Nazwy właścicieli sieci (ASN) hostingów, chmur i dostawców VPN: przeglądarka z takiej sieci to prawie zawsze automat albo
 # zwiad, a nie człowiek przy komputerze, więc taka wizyta nie zawyża liczby odwiedzin ludzi.
 _CENTRUM_DANYCH = re.compile(
-    r"hosting|data ?-?cent|cloud|server|vps|colo|amazon|google llc|microsoft|digital ?ocean|ovh|hetzner|m247|datacamp|linode|akamai|vultr|"
+    r"hosting|data ?-?cent|cloud|server|vps|colocation|amazon|google llc|microsoft|digital ?ocean|ovh|hetzner|m247|datacamp|linode|akamai|vultr|"
     r"choopa|contabo|leaseweb|scaleway|oracle|alibaba|tencent|ucloud|zenlayer|psychz|quadranet|sharktech|ionos|gcore|equinix|rackspace|"
     r"nforce|serverius|worldstream|stark industries|storm industries|hostroyale|egihosting|techoff|techties|web2objects|syn ltd|omegatech|"
     r"sundance international|tc datacenter|netcup|hostinger|godaddy|dedibox|online s\.a\.s|packet host|frantech|buyvm|colocrossing|"
-    r"limestone|virtua|kamatera|upcloud|cdn77|datapacket|flokinet|ipxo|alexhost|ttk|cherry servers|veesp",
+    r"limestone|virtua cloud|kamatera|upcloud|cdn77|datapacket|flokinet|ipxo|alexhost|cherry servers|veesp|huawei international|internet vikings",
     re.IGNORECASE,
 )
+
+
+def ruch_z_centrum_danych(firma: str | None, zasoby: bool) -> tuple[str, str] | None:
+    """(nazwa, rodzaj) wizyty przeglądarki z sieci centrum danych albo None, gdy sieć nie jest centrum danych.
+
+    Przeglądarka, która pobrała też pliki CSS i JS strony, wczytała ją naprawdę, więc za adresem może siedzieć człowiek
+    korzystający z VPN; sam nagłówek przeglądarki nie wystarcza, bo wpisuje go każdy skrypt.
+    """
+    if not z_centrum_danych(firma):
+        return None
+    if zasoby:
+        return NAZWA_MOZLIWY_CZLOWIEK_VPN, RODZAJ_MOZLIWY_CZLOWIEK_VPN
+    return NAZWA_CENTRUM_DANYCH, RODZAJ_CENTRUM_DANYCH
 
 
 def z_centrum_danych(firma: str | None) -> bool:

@@ -73,10 +73,25 @@ class TestAgentow(unittest.TestCase):
         self.assertIsNone(agenci.rozpoznaj("Opera/9.80 (Windows NT 6.1; U; pl) Presto/2.12.388 Version/12.18").robot)
 
     def test_centrum_danych_po_nazwie_sieci(self) -> None:
-        for firma in ("OVH SAS", "Amazon.com, Inc.", "M247 Europe SRL", "DigitalOcean, LLC", "Hetzner Online GmbH", "Contabo GmbH"):
+        for firma in ("OVH SAS", "Amazon.com, Inc.", "M247 Europe SRL", "DigitalOcean, LLC", "Hetzner Online GmbH", "Contabo GmbH",
+                      "Colocation America Corporation", "ColoCrossing", "Virtua Cloud SAS", "HUAWEI INTERNATIONAL PTE. LTD.", "Internet Vikings International AB"):
             self.assertTrue(agenci.z_centrum_danych(firma), firma)
         for firma in ("Orange Polska Spolka Akcyjna", "Play", "Vectra S.A.", "", None):
             self.assertFalse(agenci.z_centrum_danych(firma), firma)
+
+    def test_krotkie_fragmenty_nazw_nie_robia_z_dostawcy_internetu_centrum_danych(self) -> None:
+        for firma in ("Colombia Telecomunicaciones S.A.", "Virtua Telecom Ltda"):
+            self.assertFalse(agenci.z_centrum_danych(firma), firma)
+
+    def test_ruch_z_centrum_danych_zalezy_od_pobranych_plikow_strony(self) -> None:
+        self.assertEqual(agenci.ruch_z_centrum_danych("OVH SAS", False), ("Automat z centrum danych", "centrum danych"))
+        self.assertEqual(agenci.ruch_z_centrum_danych("OVH SAS", True), ("Możliwy człowiek przez VPN", "możliwy człowiek przez VPN"))
+        self.assertEqual(agenci.ruch_z_centrum_danych("Amazon.com, Inc.", True)[1], agenci.RODZAJ_MOZLIWY_CZLOWIEK_VPN)
+        for zasoby in (False, True):
+            for firma in ("Orange Polska Spolka Akcyjna", "", None):
+                with self.subTest(firma=firma, zasoby=zasoby):
+                    self.assertIsNone(agenci.ruch_z_centrum_danych(firma, zasoby))
+        self.assertIn(agenci.RODZAJ_MOZLIWY_CZLOWIEK_VPN, agenci.RODZAJE_ROBOTOW)
 
 
 class TestWeryfikacjiRobotow(unittest.TestCase):
