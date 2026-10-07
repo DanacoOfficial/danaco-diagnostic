@@ -59,8 +59,8 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 | Adres | Strona |
 |---|---|
 | `#/` | pulpit: kafelki serwerów z oceną („Wszystko w porządku”, „Wymaga uwagi”, „Wymaga reakcji”, „Brak łączności”), mini-miernikami i wstęgą ostatniej godziny, lista „Co wymaga uwagi” z radą, ostatnie naprawy |
-| `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 14 kafelków obszarów |
-| `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, kontenery, procesy, maszyny, sieć, sesje, kosz, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
+| `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 15 kafelków obszarów |
+| `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `dostep`, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
 | `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
 | `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
 
@@ -336,6 +336,22 @@ usługi.
 **Kopie zapasowe** (obszar `#/serwer/<serwer>/kopie`, moduł `kopie.py`): co 10 min odczyt `veeamconfig` (zadania, ostatnie
 sesje, punkty przywracania) przez `systemd-run`, bo usługa ma `PrivateTmp`. Alarm krytyczny, gdy nie ma udanej kopii typu
 Backup od ponad 36 h; nieudana ostatnia próba daje ostrzeżenie z opisem błędu po polsku.
+
+**Dostęp** (obszar `#/serwer/<serwer>/dostep`, moduły `dostep.py`, `klucze_ssh.py`, `dostep_tunel.py`): przywracanie dostępu do serwerów
+jednym przyciskiem. Stan: klucze `authorized_keys` kont root, admin i agent (odciski i opcje, bez treści kluczy), ustawienia sshd
+(`sshd -t`, nasłuch na porcie 22, jednostki `ssh.socket`/`ssh.service`, pliki `sshd_config.d` z „danaco” w nazwie), tunel `danaco-vrack`
+(uzgodnienia z drugim serwerem, odpowiedź SSH komputera właściciela w tunelu), ostatnie połączenie roota po SFTP z dziennika sshd
+(dyski sieciowe komputera) i liczba odblokowanych sesji Claude. Wzorzec zapisuje właściciel przyciskiem „Zapamiętaj obecny dostęp jako
+wzorzec” (plik `/etc/danaco/danaco-diagnostic/wzorzec-dostepu.json`, root 0600, osobny na każdym serwerze; tylko klucze publiczne i
+ustawienia; podgląd i słowo „klucze” przed zapisem). `POST /api/dostep/sprawdz {"serwer"}` pokazuje różnice (tylko odczyt, bez wpisu w
+dzienniku napraw); akcje `zapamietaj-wzorzec-dostepu`, `przywroc-dostep`, `przywroc-klucze-ssh`, `uruchom-ponownie-tunel` i
+`usun-obcy-klucz` idą zwykłym trybem napraw (token, opis skutków, dziennik). Przywracanie naprawia tylko różnice, zapisuje pliki
+atomowo (właściciel i prawa 600/700, 644 dla sshd), przed przeładowaniem sshd sprawdza `sshd -t`, używa `reload`, a przy błędzie
+przywraca poprzednią treść z pamięci operacji (bez kopii na dysku). Obcych kluczy nie usuwa; usuwa je wyłącznie `usun-obcy-klucz`
+(z osobnym potwierdzeniem, odmawia dla klucza ze wzorca i dla jedynego klucza konta). Tunel: `networkctl reload`, a gdy brak uzgodnienia —
+`ip link del` i ponowny `reload`; systemd-networkd nie jest restartowany. „Odblokuj Claude” nie istnieje celowo: odblokowanie sesji wymaga
+hasła wpisanego przez właściciela w czacie (`/haslo`); strona pokazuje tylko, czy hasło jest ustawione i ile sesji jest odblokowanych.
+Jednostka ma dodatkowo `ReadWritePaths=-/etc/ssh/sshd_config.d`.
 
 **Powiadomienia e-mail o alarmach** (`powiadomienia_alarmow.py`, tylko serwer z ustawioną pocztą, dziś danaco-nexus): alarm
 krytyczny albo brak łączności z serwerem po 3 min trwania daje e-mail do właściciela, przypomnienie co 24 h; stan wysyłek w

@@ -79,15 +79,15 @@ class Tunel:
     def stan(self) -> dict[str, Any]:
         nazwa = self.interfejs
         if not nazwa:
-            return {"skonfigurowany": False, "jest": False, "peery": [], "problemy": [], "poziom": "ok"}
+            return {"skonfigurowany": False, "jest": False, "peery": [], "problemy": [], "tekst": "nie jest używany na tym serwerze", "poziom": "ok"}
         try:
             dane = self.odczyt(nazwa)
         except BladZrodla as blad:
-            return {"skonfigurowany": True, "jest": False, "dostepny": False, "powod": str(blad), "peery": [], "problemy": [str(blad)], "poziom": "uwaga"}
+            return {"skonfigurowany": True, "jest": False, "dostepny": False, "powod": str(blad), "peery": [], "problemy": [str(blad)], "tekst": "nie udało się odczytać stanu", "poziom": "uwaga"}
         if dane is None:
             return {
                 "skonfigurowany": True, "jest": False, "interfejs": nazwa, "peery": [],
-                "problemy": [f"Tunel {nazwa} nie działa: interfejsu nie ma w systemie."], "poziom": "krytyczne",
+                "problemy": [f"Tunel {nazwa} nie działa: interfejsu nie ma w systemie."], "tekst": "nie działa (brak interfejsu)", "poziom": "krytyczne",
             }
         teraz = self.teraz()
         progi = self.ustawienia.progi["wg_uzgodnienie_s"]
@@ -102,21 +102,24 @@ class Tunel:
             })
         peery.sort(key=lambda p: (p["nazwa"] is None, p["nazwa"] or ""))
         problemy: list[str] = []
+        krotkie: list[str] = []
         poziom = "ok"
         znane = {p["nazwa"]: p for p in peery}
         for serwer in self.serwery_oczekiwane():
             peer = znane.get(serwer)
             if peer is None:
                 problemy.append(f"W tunelu {nazwa} brakuje połączenia z serwerem {serwer}.")
+                krotkie.append(f"brakuje połączenia z {serwer}")
                 poziom = "krytyczne"
             elif peer["stan"] != "ok":
                 opis = "nie było jeszcze uzgodnienia" if peer["wiek_s"] is None else f"ostatnie uzgodnienie było {czas_trwania(peer['wiek_s'])} temu"
                 problemy.append(f"Tunel {nazwa}: połączenie z serwerem {serwer} nie działa ({opis}).")
+                krotkie.append(f"nie działa połączenie z {serwer} ({opis})")
                 if peer["stan"] == "brak":
                     poziom = "krytyczne"
                 elif poziom == "ok":
                     poziom = "uwaga"
-        return {"skonfigurowany": True, "jest": True, "interfejs": nazwa, "port": dane["port"], "peery": peery, "problemy": problemy, "poziom": poziom}
+        return {"skonfigurowany": True, "jest": True, "interfejs": nazwa, "port": dane["port"], "peery": peery, "problemy": problemy, "tekst": "; ".join(krotkie) or "działa", "poziom": poziom}
 
     def komputer(self) -> dict[str, Any] | None:
         """Czy komputer właściciela odpowiada na SSH w tunelu; None, gdy ustawienia nie znają takiego węzła."""

@@ -293,7 +293,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | do zrobienia |
 | 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | do zrobienia |
 | 6 | Kosz w eksploratorze: przeglądanie i przywracanie | do zrobienia |
-| 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | do zrobienia |
+| 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | zbudowane na gałęzi `funkcja-dostep`, czeka na weryfikację; „odblokuj Claude” celowo niezbudowane (hasło tylko z czatu); po wydaniu właściciel zapamiętuje wzorzec na każdym serwerze |
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
@@ -310,3 +310,10 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 
 ## Następny krok
 Nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026”, od A. Potem etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii), gdy będzie pierwsza udana kopia Veeam. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
+
+- 07.10.2026, funkcja 1 (gałąź `funkcja-dostep`): obszar „Dostęp”. Rozpoznanie: tunel do komputera to WireGuard `danaco-vrack` (systemd-networkd,
+  komputer 10.77.0.10 sam inicjuje połączenie; stary tunel zwrotny 2222 wyłączony), więc serwer sprawdza uzgodnienia i port SSH komputera,
+  a restart to `networkctl reload` (bez restartu networkd). Jednostka SSH to `ssh.socket` (ssh.service wyłączona). Na danaco-nexus brak połączeń
+  roota po SFTP od 01.10 23:46 UTC (dysk K), na danaco-server są dzisiejsze. W pliku kluczy admina są dwa wiersze klucza `x5E6…` (jeden z `from=`,
+  drugi bez) i klucz „eadmin” bez ograniczeń — wejdą do wzorca, jeśli właściciel go zapamięta; podgląd je pokazuje. Skrótu
+  `DANACO-PRZYWROC-DYSKI.bat` nie znaleziono na komputerze (pulpit, dokumenty, .ssh, menu Start), więc strona nie podaje takiej wskazówki.

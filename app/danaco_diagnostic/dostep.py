@@ -426,12 +426,7 @@ class Dostep:
     def _sekcja_tunelu(self) -> dict[str, Any]:
         stan = self.tunel.stan()
         komputer = self.tunel.komputer() if stan.get("jest") else None
-        if not stan["skonfigurowany"]:
-            tekst, poziom = "nie jest używany na tym serwerze", "ok"
-        elif stan["poziom"] == "ok":
-            tekst, poziom = "działa", "ok"
-        else:
-            tekst, poziom = stan["problemy"][0] if stan["problemy"] else "nie działa", stan["poziom"]
+        tekst, poziom = stan["tekst"], stan["poziom"]
         komputer_tekst = komputer_poziom = None
         if komputer is not None:
             peer = next((p for p in stan["peery"] if p["nazwa"] == "komputer"), None)
@@ -457,7 +452,7 @@ class Dostep:
         if not polaczenie:
             return {
                 "poziom": "uwaga", "ostatnie": None,
-                "tekst": f"brak połączeń w ciągu {OKNO_DZIENNIKA_DYSKOW_DNI} dni — na komputerze uruchom „Przywróć dyski”",
+                "tekst": f"brak połączeń w ciągu {OKNO_DZIENNIKA_DYSKOW_DNI} dni",
             }
         root = stany.get("root")
         znany = None if root is None else any(k.odcisk == polaczenie["odcisk"] for k in root.klucze)

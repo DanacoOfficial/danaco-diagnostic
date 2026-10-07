@@ -389,7 +389,7 @@ class TestSprawdzenia(PodstawaDostepu):
         self.dane_tunelu = None
         wynik = self.dostep.sprawdz()
         self.assertEqual(wynik["tunel"]["poziom"], "krytyczne")
-        self.assertIn("nie działa", wynik["tunel"]["tekst"])
+        self.assertEqual(wynik["tunel"]["tekst"], "nie działa (brak interfejsu)")
 
     def test_wylaczony_komputer_nie_psuje_oceny(self) -> None:
         self.dane_tunelu = {"port": 51820, "peery": [self.peer("10.77.0.1/32", 20), self.peer("10.77.0.10/32", 40000)]}
@@ -413,7 +413,7 @@ class TestSprawdzenia(PodstawaDostepu):
         self.wynik_dziennika = (1, "-- No entries --\n")
         dyski = self.dostep.sprawdz()["dyski"]
         self.assertEqual(dyski["poziom"], "uwaga")
-        self.assertIn("Przywróć dyski", dyski["tekst"])
+        self.assertEqual(dyski["tekst"], "brak połączeń w ciągu 30 dni")
 
     def test_sesje_claude_licza_odblokowania_bez_wartosci(self) -> None:
         katalog = self.katalog / "odblokowania-dostepu"
@@ -808,6 +808,29 @@ class TestAkcjiDostepu(ZasobyDostepu, PodstawaAkcji):
         przygotowanie = self.przygotuj("przywroc-dostep", serwer="danaco-server")
         wynik = self.wykonaj(przygotowanie["token"], potwierdzenie="klucze")
         self.assertEqual(wynik["wiersze"], ["Konto admin: dodano klucz tech."])
+
+
+def _ksztalt(wartosc: Any) -> Any:
+    """Struktura bez wartości: klucze słowników i kształt pierwszego elementu list (do porównania makiety z prawdziwym wynikiem)."""
+    if isinstance(wartosc, dict):
+        return {k: _ksztalt(v) for k, v in wartosc.items()}
+    if isinstance(wartosc, list):
+        return [_ksztalt(wartosc[0])] if wartosc else []
+    return type(wartosc).__name__ if wartosc is not None else "None"
+
+
+class TestMakietyStrony(PodstawaDostepu):
+    def test_makieta_przegladarkowa_ma_ten_sam_ksztalt_co_prawdziwe_sprawdzenie(self) -> None:
+        makieta = json.loads((Path(__file__).parent / "przegladarka" / "dostep-probny.json").read_text(encoding="utf-8"))
+        self.dostep.zapamietaj()
+        self.zapisz_klucze("admin", [wiersz_klucza(1, "pc"), wiersz_klucza(9, "obcy")])
+        prawdziwe = self.dostep.sprawdz()
+        wzor = makieta["roznice"]
+        self.assertEqual(sorted(prawdziwe), sorted(wzor))
+        for sekcja in ("klucze", "sshd", "tunel", "dyski", "claude", "wzorzec"):
+            self.assertEqual(sorted(prawdziwe[sekcja]), sorted(wzor[sekcja]), sekcja)
+        self.assertEqual(_ksztalt(prawdziwe["klucze"]["konta"][1]["klucze"]), _ksztalt(wzor["klucze"]["konta"][1]["klucze"]))
+        self.assertEqual(_ksztalt(prawdziwe["wiersze"]), _ksztalt(wzor["wiersze"]))
 
 
 class TestListyAkcji(unittest.TestCase):

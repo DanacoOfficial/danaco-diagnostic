@@ -13,7 +13,7 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const SERWER = "danaco-nexus";
 const TRASY = [
   "#/", "#/serwer/danaco-nexus", "#/serwer/danaco-server",
-  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
+  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "dostep", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
   "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap",
   "#/serwer/danaco-nexus/pamiec/grupy/" + encodeURIComponent("sesja:session-12.scope (admin)"),
   "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/procesy/544015-545015",
@@ -234,7 +234,7 @@ function problemyUkladu() {
 }
 
 async function scenariuszUkladu(przegladarka) {
-  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/procesy/7002-8002",
+  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/dostep", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/procesy/7002-8002",
     "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("dysk:/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco:ostrzezenie")];
   for (const szerokosc of [400, 820, 1366, 1920]) {
     for (const schemat of ["light", "dark"]) {
@@ -742,6 +742,96 @@ async function scenariuszRestartuSerwera(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- Dostęp: sprawdzenie, wzorzec, przywracanie, obcy klucz, tunel ---------- */
+
+async function scenariuszDostepu(przegladarka) {
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", wygasa_s: 120, dostep: "nie-zapisany" });
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/dostep"));
+  await naZywo(strona);
+  const okno = strona.locator("#okno-akcji");
+  const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
+  const bezOpisu = [];
+  const opisyOkna = async (faza) => {
+    for (const t of await okno.evaluate((d) => [...d.querySelectorAll("button")].filter((b) => !b.closest("[data-opis]")).map((b) => b.textContent.trim() || b.getAttribute("aria-label")))) bezOpisu.push(faza + ": " + t);
+  };
+  await strona.waitForFunction(() => /wzorzec nie jest jeszcze zapamiętany/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  wynik("dostęp: bez wzorca strona mówi prosto, że wzorca nie ma", /Klucze logowania.*wzorzec nie jest jeszcze zapamiętany/.test(await widok()));
+  const przywroc = strona.locator('button:text-is("Przywróć dostęp")');
+  wynik("dostęp: przycisk „Przywróć dostęp” jest wyłączony bez wzorca", (await przywroc.getAttribute("aria-disabled")) === "true");
+  await przywroc.click({ force: true });
+  wynik("dostęp: kliknięcie wyłączonego przycisku podaje powód", /Najpierw zapamiętaj obecny dostęp jako wzorzec/.test(await strona.locator("#powiadomienia").innerText()));
+
+  await stub("/_scenariusz", { dostep: "roznice" });
+  await strona.locator('button:text-is("Sprawdź dostęp")').click();
+  await strona.waitForFunction(() => /1 brakuje/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  const t = await widok();
+  wynik("dostęp: stan w prostych słowach (klucze, tunel, komputer, dyski, sesje Claude)",
+    /Klucze logowania.*1 brakuje, 1 obcy klucz/.test(t) && /Tunel między serwerami.*nie działa połączenie z danaco-server/.test(t) && /Komputer właściciela.*nie połączył się z tunelem/.test(t)
+    && /Dyski sieciowe komputera.*ostatnie połączenie/.test(t) && /Sesje Claude.*hasło ustawione/.test(t), t.slice(0, 400));
+  wynik("dostęp: tabela kluczy pokazuje brakujący i obcy klucz oraz przycisk usunięcia tylko dla obcego",
+    /Brakuje/.test(t) && /Obcy/.test(t) && (await strona.locator('button:text-is("Usuń obcy klucz")').count()) === 1);
+  wynik("dostęp: odcisk jest skrócony, a treści klucza nie ma na stronie", !/ssh-ed25519 AAAA/.test(t) && /SHA256:[A-Za-z0-9+/]{4,}…/.test(t));
+  wynik("dostęp: przycisk „Przywróć dostęp” jest duży i aktywny przy różnicach", (await przywroc.getAttribute("aria-disabled")) === null && (await przywroc.evaluate((e) => e.getBoundingClientRect().height)) >= 60);
+
+  await przywroc.click();
+  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
+  await opisyOkna("przywracanie");
+  wynik("dostęp: przywracanie wymaga wpisania słowa „klucze”, bez hasła", (await okno.locator("input[type=password]").count()) === 0 && /wpisz słowo: klucze/.test(await tekstOkna()));
+  await okno.locator("#okno-potwierdzenie").fill("cos-innego");
+  await okno.locator("#okno-wykonaj").click();
+  wynik("dostęp: złe słowo potwierdzenia nie wysyła żądania", /nie zgadza się/.test(await okno.locator("#okno-blad-tekst").innerText()) && (await licznik()).wykonaj === 0);
+  const przed = (await licznik()).dostep;
+  await okno.locator("#okno-potwierdzenie").fill("klucze");
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  await opisyOkna("sukces");
+  const sukces = await tekstOkna();
+  wynik("dostęp: sukces wypisuje zmiany po polsku", /Gotowe/.test(sukces) && /Dostęp przywrócony \(2 zmiany\)/.test(sukces) && /Konto admin: dodano klucz danaco-admin@danaco-pc/.test(sukces) && /Przywrócono plik ustawień sshd/.test(sukces), sukces);
+  wynik("dostęp: do usługi poszło potwierdzenie „klucze”", (await licznik()).wykonanieDostepu.potwierdzenie === "klucze");
+  await strona.keyboard.press("Escape");
+  await strona.waitForFunction((n) => true, null);
+  await strona.waitForTimeout(1800);
+  wynik("dostęp: po naprawie stan jest sprawdzany ponownie", (await licznik()).dostep > przed, String((await licznik()).dostep) + " > " + przed);
+
+  await strona.locator('button:text-is("Usuń obcy klucz")').click();
+  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
+  wynik("dostęp: usunięcie obcego klucza ma osobne okno z ryzykiem i słowem „klucze”", /Usunąć obcy klucz/.test(await tekstOkna()) && /wpisz słowo: klucze/.test(await tekstOkna()));
+  await opisyOkna("obcy klucz");
+  await okno.getByRole("button", { name: "Anuluj" }).click();
+
+  await strona.locator('button:text-is("Zapamiętaj obecny dostęp jako wzorzec")').click();
+  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
+  wynik("dostęp: zapamiętanie wzorca ma własne okno potwierdzenia", /Zapamiętać obecny dostęp jako wzorzec/.test(await tekstOkna()));
+  await okno.getByRole("button", { name: "Anuluj" }).click();
+
+  await strona.locator('button:text-is("Uruchom tunel ponownie")').click();
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  wynik("dostęp: restart tunelu nie wymaga wpisywania słowa", (await okno.locator("#okno-potwierdzenie").count()) === 0 && /Uruchomić tunel ponownie/.test(await tekstOkna()));
+  await okno.getByRole("button", { name: "Anuluj" }).click();
+
+  await przejdz(strona, "#/serwer/danaco-nexus");
+  const kafelek = (await strona.locator('.kafelek:has(h3:text-is("Dostęp"))').innerText()).replace(/\s+/g, " ");
+  wynik("dostęp: kafelek serwera pokazuje, co jest do naprawy", /Klucze logowania/.test(kafelek) && /Wymaga reakcji/.test(kafelek), kafelek);
+
+  await stub("/_scenariusz", { dostep: "zgodny" });
+  await przejdz(strona, "#/serwer/danaco-server/dostep");
+  await strona.waitForFunction(() => /Dostęp serwera danaco-server/.test(document.querySelector("#widok").textContent) && /Zapamiętany/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  const zgodny = strona.locator('button:text-is("Przywróć dostęp")');
+  wynik("dostęp: zgodny stan wyłącza przywracanie", (await zgodny.getAttribute("aria-disabled")) === "true" && /Klucze logowania.*w porządku/.test(await widok()));
+  await zgodny.click({ force: true });
+  wynik("dostęp: przycisk przy zgodnym stanie mówi, że nie ma czego przywracać", /nie ma czego przywracać/.test(await strona.locator("#powiadomienia").innerText()));
+
+  await stub("/_scenariusz", { dostep: "blad" });
+  await strona.locator('button:text-is("Sprawdź dostęp")').click();
+  await strona.waitForFunction(() => /Nie udało się sprawdzić dostępu/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  wynik("dostęp: błąd sprawdzenia pokazany po polsku, bez surowej odpowiedzi", /Nie udało się sprawdzić dostępu/.test(await widok()) && !/blad-wykonania/.test(await widok()));
+  wynik("dostęp: każdy przycisk okien ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
+  wynik("dostęp: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 /* ---------- Dane zatrute, niepełne i znikające ---------- */
 
 function zatruj(wartosc, klucz) {
@@ -872,7 +962,7 @@ async function scenariuszDostepnosc(przegladarka) {
       return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
     });
   };
-  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/pomoc"];
+  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/dostep", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/pomoc"];
   for (const [schemat, szerokosc] of [["light", 1366], ["dark", 1366], ["light", 400]]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat, szerokosc });
     await strona.goto(plik("zywa.html", "#/"));
@@ -922,7 +1012,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDostepu, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 });
