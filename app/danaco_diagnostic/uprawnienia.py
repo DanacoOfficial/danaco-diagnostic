@@ -1,0 +1,638 @@
+"""Uprawnienia plików i katalogów w eksploratorze: właściciel, grupa, prawa, ACL, także dla zawartości katalogu.
+
+Operacje `uprawnienia-odczyt`, `uprawnienia-podglad` i `uprawnienia-ustaw` idą tym samym torem co reszta eksploratora
+(`danaco-diagnostic pliki …` jako root, na drugim serwerze przez SSH). Dotyczą wyłącznie drzew danych: projektów, chmury,
+katalogów kont, /home, /srv, /tmp i /var/www. Wszystko inne jest systemem i zostaje bez zmian. Ścieżka jest otwierana
+składnik po składniku bez podążania za dowiązaniami (dowiązanie w drodze lub na końcu to odmowa), a zmiany idą na
+deskryptorach, więc podmiana pliku w trakcie pracy niczego nie przekieruje. Rekurencja nie wchodzi w dowiązania ani na
+inne systemy plików i pomija ukryte klucze SSH, kosze i katalog usługi.
+"""
+
+import grp
+import os
+import pwd
+import re
+import stat
+import time
+from dataclasses import dataclass, field
+from typing import Any, BinaryIO, Callable
+
+from . import acl_posix, eksplorator
+from .acl_posix import Acl, AclNieobslugiwane
+from .eksplorator import BladPliku
+
+MAKS_SCIEZEK = 200
+MAKS_OPERACJI_ACL = 50
+MAKS_WPISOW_DRZEWA = 300_000
+MAKS_GLEBOKOSC = 64
+MAKS_BLEDOW = 20
+LIMIT_PODGLADU_S = 100.0
+LIMIT_ZMIANY_S = 900.0
+ZAPAS_PODGLADU = 1.25
+MIN_UID = 1000
+NIEUZYWANY_ID = 65534
+SPECJALNE = 0o7000
+BIT_SETGID = 0o2000
+OPERACJE = ("uprawnienia-odczyt", "uprawnienia-podglad", "uprawnienia-ustaw")
+DRZEWA_DANACO = {"danaco-projects": 2, "danaco-cloud": 2, "danaco-user": 3}
+KATALOGI_ZABRONIONE = frozenset({".ssh", ".danaco-kosz"})
+PREFIKS_KLUCZY_SSH = "authorized_keys"
+WZOR_PRAW = re.compile(r"^[0-7]{3}$")
+OPIS_PRAW = "rwx"
+
+
+@dataclass(frozen=True)
+class Zasady:
+    """`wylaczone`: katalogi, w których nic się nie zmienia (katalog usługi diagnostyki); `kosze`: katalogi koszy."""
+
+    wylaczone: tuple[str, ...] = ()
+    kosze: tuple[str, ...] = ()
+
+    @classmethod
+    def z_ustawien(cls, ustawienia: Any) -> "Zasady":
+        from .kosz_wpisy import znajdz_korzenie
+
+        kosze = {str(ustawienia.kosz).rstrip("/")} | {k.sciezka.rstrip("/") for k in znajdz_korzenie(ustawienia.kosz)}
+        return cls(wylaczone=(str(ustawienia.wyjscie).rstrip("/"),), kosze=tuple(sorted(kosze)))
+
+    def zabroniona_w_drzewie(self, nazwa: str, pelna: str) -> bool:
+        """Wpis, który rekurencja pomija: klucze SSH, kosze i katalog usługi."""
+        return nazwa in KATALOGI_ZABRONIONE or nazwa.startswith(PREFIKS_KLUCZY_SSH) or self._w_wylaczonych(pelna)
+
+    def _w_wylaczonych(self, p: str) -> bool:
+        rzeczywista = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
+        return any(s == k or s.startswith(k + "/") for s in (p, rzeczywista) for k in (*self.wylaczone, *self.kosze) if k)
+
+
+def _odmowa_systemu(p: str, powod: str) -> BladPliku:
+    return BladPliku("uprawnienia-systemowe", f"{p}: {powod}")
+
+
+def _czesci_drzewa(czesci: list[str]) -> tuple[bool, bool]:
+    """(`w drzewie danych`, `poniżej katalogu głównego drzewa`) dla składników ścieżki."""
+    pierwszy = czesci[0]
+    if pierwszy in DRZEWA_DANACO:
+        return True, len(czesci) >= DRZEWA_DANACO[pierwszy]
+    if pierwszy.startswith("danaco-") and len(czesci) > 1 and czesci[1] in DRZEWA_DANACO:
+        return _czesci_drzewa(czesci[1:])
+    if pierwszy == "home":
+        return True, len(czesci) >= 3
+    if pierwszy in ("srv", "tmp"):
+        ukryty_wpis = pierwszy == "tmp" and len(czesci) == 2 and (czesci[1].startswith(".") or czesci[1].startswith("systemd-private-"))
+        return True, len(czesci) >= 2 and not ukryty_wpis
+    if pierwszy == "var" and len(czesci) > 1 and czesci[1] == "www":
+        return True, len(czesci) >= 3
+    return False, False
+
+
+def sprawdz_polityke(p: str, zasady: Zasady) -> None:
+    """Odmowa dla wszystkiego poza drzewami danych. Nie dotyka dysku (poza rozwinięciem katalogu nadrzędnego)."""
+    czesci = [c for c in p.split("/") if c]
+    if not czesci:
+        raise _odmowa_systemu(p, "katalog główny systemu nie podlega zmianom uprawnień.")
+    w_drzewie, ponizej_korzenia = _czesci_drzewa(czesci)
+    if not w_drzewie:
+        raise _odmowa_systemu(p, "to plik systemowy. Uprawnienia zmienisz tu tylko w terminalu.")
+    if not ponizej_korzenia:
+        raise _odmowa_systemu(p, "to katalog główny drzewa danych albo katalog konta. Zmień uprawnienia wpisów w środku.")
+    if any(c in KATALOGI_ZABRONIONE for c in czesci) or czesci[-1].startswith(PREFIKS_KLUCZY_SSH):
+        raise _odmowa_systemu(p, "klucze SSH i kosz mają własne zasady dostępu.")
+    if czesci[-1] == "CLAUDE.md" and len(czesci) >= 3 and czesci[-3] == "danaco-user":
+        raise _odmowa_systemu(p, "to instrukcja właściciela dla konta i ma stałe uprawnienia.")
+    if zasady._w_wylaczonych(p):
+        raise _odmowa_systemu(p, "to kosz albo katalog usługi diagnostyki.")
+    try:
+        eksplorator._chroniona(p)
+    except BladPliku:
+        raise _odmowa_systemu(p, "to katalog główny serwera albo usługi.") from None
+
+
+def konta_dozwolone() -> list[str]:
+    """root i konta zwykłe (UID od 1000). Konta systemowe są pomijane: przypisanie pliku usłudze systemowej zwykle nadaje jej
+    więcej, niż właściciel chciał, a usługi aplikacji Danaco mają własne konta od UID 1000."""
+    nazwy = {e.pw_name for e in pwd.getpwall() if e.pw_uid == 0 or (MIN_UID <= e.pw_uid != NIEUZYWANY_ID)}
+    return sorted(nazwy, key=lambda n: (n != "root", n))
+
+
+def grupy_dozwolone() -> list[str]:
+    """root i grupy zwykłe (GID od 1000). Grupy systemowe (sudo, docker, shadow, adm…) dają uprawnienia ponad zwykły dostęp."""
+    nazwy = {e.gr_name for e in grp.getgrall() if e.gr_gid == 0 or (MIN_UID <= e.gr_gid != NIEUZYWANY_ID)}
+    return sorted(nazwy, key=lambda n: (n != "root", n))
+
+
+def _nazwa_konta(uid: int) -> str:
+    try:
+        return pwd.getpwuid(uid).pw_name
+    except KeyError:
+        return str(uid)
+
+
+def _nazwa_grupy(gid: int) -> str:
+    try:
+        return grp.getgrgid(gid).gr_name
+    except KeyError:
+        return str(gid)
+
+
+@dataclass
+class Stan:
+    uid: int
+    gid: int
+    tryb: int
+    katalog: bool
+    acl: Acl | None
+    domyslne: Acl | None
+    acl_obsluga: bool = True
+
+    def prawa(self) -> tuple[int, int, int]:
+        """Prawa właściciela, grupy właściciela i pozostałych; przy ACL grupa to wpis grupy, nie maska."""
+        if self.acl is not None:
+            return self.acl.wlasciciel, self.acl.grupa, self.acl.inni
+        return (self.tryb >> 6) & 7, (self.tryb >> 3) & 7, self.tryb & 7
+
+
+def wczytaj_stan(deskryptor: int) -> Stan:
+    st = os.fstat(deskryptor)
+    katalog = stat.S_ISDIR(st.st_mode)
+    acl = domyslne = None
+    obsluga = True
+    try:
+        acl = acl_posix.czytaj(deskryptor, acl_posix.KLUCZ_DOSTEPU)
+        if katalog:
+            domyslne = acl_posix.czytaj(deskryptor, acl_posix.KLUCZ_DOMYSLNY)
+    except AclNieobslugiwane:
+        obsluga = False
+    return Stan(st.st_uid, st.st_gid, st.st_mode & 0o7777, katalog, acl, domyslne, obsluga)
+
+
+def _opis_acl(acl: Acl | None, przedrostek: str = "") -> list[str]:
+    if acl is None:
+        return []
+
+    def zapis(prawa: int) -> str:
+        return "".join(znak if prawa & bit else "-" for znak, bit in zip(OPIS_PRAW, (4, 2, 1), strict=True))
+
+    wpisy = [f"{przedrostek}u::{zapis(acl.wlasciciel)}"]
+    wpisy += [f"{przedrostek}u:{_nazwa_konta(i)}:{zapis(p)}" for i, p in sorted(acl.konta.items())]
+    wpisy.append(f"{przedrostek}g::{zapis(acl.grupa)}")
+    wpisy += [f"{przedrostek}g:{_nazwa_grupy(i)}:{zapis(p)}" for i, p in sorted(acl.grupy.items())]
+    maska = acl.maska if acl.maska is not None else (acl.maska_wyliczona() if acl.ma_wpisy_nazwane() else None)
+    if maska is not None:
+        wpisy.append(f"{przedrostek}m::{zapis(maska)}")
+    wpisy.append(f"{przedrostek}o::{zapis(acl.inni)}")
+    return wpisy
+
+
+def migawka(uid: int, gid: int, tryb: int, acl: Acl | None, domyslne: Acl | None) -> dict[str, Any]:
+    """Stan do dziennika akcji i podglądu: właściciel, grupa, prawa ósemkowo i wpisy ACL jako tekst."""
+    wynik: dict[str, Any] = {"wlasciciel": _nazwa_konta(uid), "grupa": _nazwa_grupy(gid), "prawa": format(tryb & 0o7777, "04o")}
+    if acl is not None and acl.ma_wpisy_nazwane():
+        wynik["acl"] = _opis_acl(acl)
+    if domyslne is not None:
+        wynik["acl_domyslne"] = _opis_acl(domyslne, "d:")
+    return wynik
+
+
+@dataclass(frozen=True)
+class OperacjaAcl:
+    dzialanie: str
+    rodzaj: str
+    ident: int
+    prawa: int
+    domyslne: bool
+
+
+@dataclass(frozen=True)
+class ZmianaWpisu:
+    uid: int | None = None
+    gid: int | None = None
+    prawa: int | None = None
+    setgid: bool | None = None
+
+
+@dataclass
+class Plan:
+    uid: int | None
+    gid: int | None
+    prawa: int | None
+    setgid: bool | None
+    rekurencja: bool
+    prawa_plikow: int | None
+    prawa_katalogow: int | None
+    setgid_katalogow: bool | None
+    acl: tuple[OperacjaAcl, ...]
+    podglad_wpisow: int | None
+
+    def dla_celu(self) -> ZmianaWpisu:
+        return ZmianaWpisu(self.uid, self.gid, self.prawa, self.setgid)
+
+    def dla_zawartosci(self, katalog: bool) -> ZmianaWpisu:
+        if katalog:
+            return ZmianaWpisu(self.uid, self.gid, self.prawa_katalogow, self.setgid_katalogow)
+        return ZmianaWpisu(self.uid, self.gid, self.prawa_plikow)
+
+    def pusty(self) -> bool:
+        pola = (self.uid, self.gid, self.prawa, self.setgid, self.prawa_plikow, self.prawa_katalogow, self.setgid_katalogow)
+        return all(p is None for p in pola) and not self.acl
+
+
+@dataclass
+class Docelowy:
+    uid: int
+    gid: int
+    wlasciciel: int
+    grupa: int
+    inni: int
+    acl: Acl | None
+    domyslne: Acl | None
+    katalog: bool
+    setgid: bool | None
+
+    def maska_efektywna(self) -> int:
+        if self.acl is None:
+            return self.grupa
+        return self.acl.maska if self.acl.maska is not None else self.acl.maska_wyliczona()
+
+    def tryb(self, specjalne: int) -> int:
+        if self.katalog and self.setgid is not None:
+            specjalne = (specjalne & ~BIT_SETGID) | (BIT_SETGID if self.setgid else 0)
+        return (specjalne & SPECJALNE) | (self.wlasciciel << 6) | (self.maska_efektywna() << 3) | self.inni
+
+
+def _bajty(acl: Acl | None) -> bytes | None:
+    return None if acl is None else acl.bajty()
+
+
+def wylicz(stan: Stan, zmiana: ZmianaWpisu, operacje: tuple[OperacjaAcl, ...], plik_z_zawartosci: bool = False) -> Docelowy:
+    """Stan po zmianie. W plikach z zawartości katalogu prawo wykonania w ACL zostaje tylko tam, gdzie plik jest już wykonywalny
+    (jak `X` w `chmod`)."""
+    wlasciciel, grupa, inni = stan.prawa()
+    if zmiana.prawa is not None:
+        wlasciciel, grupa, inni = zmiana.prawa >> 6, (zmiana.prawa >> 3) & 7, zmiana.prawa & 7
+    konta = dict(stan.acl.konta) if stan.acl else {}
+    grupy = dict(stan.acl.grupy) if stan.acl else {}
+    domyslne = stan.domyslne.kopia() if stan.domyslne else None
+    dotyka_dostepu = zmiana.prawa is not None
+    dotyka_domyslnego = False
+    for op in operacje:
+        if op.domyslne:
+            if not stan.katalog:
+                continue
+            dotyka_domyslnego = True
+            if domyslne is None and op.dzialanie == "ustaw":
+                domyslne = Acl(wlasciciel, grupa, inni)
+            if domyslne is None:
+                continue
+            cel = domyslne.konta if op.rodzaj == "konto" else domyslne.grupy
+        else:
+            dotyka_dostepu = True
+            cel = konta if op.rodzaj == "konto" else grupy
+        if op.dzialanie == "usun":
+            cel.pop(op.ident, None)
+            continue
+        prawa = op.prawa
+        if plik_z_zawartosci and not op.domyslne and not ((wlasciciel | grupa | inni) & 1):
+            prawa &= 6
+        cel[op.ident] = prawa
+    acl: Acl | None = None
+    if konta or grupy:
+        maska = stan.acl.maska if (stan.acl is not None and not dotyka_dostepu) else None
+        acl = Acl(wlasciciel, grupa, inni, konta, grupy, maska)
+    if domyslne is not None and dotyka_domyslnego:
+        domyslne.maska = None
+        if not domyslne.ma_wpisy_nazwane():
+            oryginal = stan.domyslne
+            domyslne = oryginal if (oryginal is not None and not oryginal.ma_wpisy_nazwane()) else None
+    return Docelowy(stan.uid if zmiana.uid is None else zmiana.uid, stan.gid if zmiana.gid is None else zmiana.gid,
+                    wlasciciel, grupa, inni, acl, domyslne, stan.katalog, zmiana.setgid)
+
+
+def zmienia(stan: Stan, cel: Docelowy) -> bool:
+    return (cel.uid != stan.uid or cel.gid != stan.gid or _bajty(cel.acl) != _bajty(stan.acl) or _bajty(cel.domyslne) != _bajty(stan.domyslne)
+            or cel.tryb(stan.tryb) != stan.tryb)
+
+
+def zastosuj(deskryptor: int, stan: Stan, cel: Docelowy) -> None:
+    """Zmiany w kolejności: właściciel i grupa (zerują bity setuid), ACL, na końcu tryb z bitami specjalnymi."""
+    if cel.uid != stan.uid or cel.gid != stan.gid:
+        os.fchown(deskryptor, -1 if cel.uid == stan.uid else cel.uid, -1 if cel.gid == stan.gid else cel.gid)
+    try:
+        if _bajty(cel.acl) != _bajty(stan.acl):
+            acl_posix.zapisz(deskryptor, acl_posix.KLUCZ_DOSTEPU, cel.acl)
+        if stan.katalog and _bajty(cel.domyslne) != _bajty(stan.domyslne):
+            acl_posix.zapisz(deskryptor, acl_posix.KLUCZ_DOMYSLNY, cel.domyslne)
+    except AclNieobslugiwane:
+        raise BladPliku("acl-niedostepne", "System plików tego wpisu nie obsługuje list ACL.") from None
+    obecny = os.fstat(deskryptor).st_mode & 0o7777
+    docelowy = cel.tryb(obecny)
+    if docelowy != obecny:
+        os.fchmod(deskryptor, docelowy)
+
+
+def otworz_cel(p: str) -> tuple[int, os.stat_result]:
+    """Deskryptor celu (plik zwykły albo katalog) otwarty składnik po składniku bez podążania za dowiązaniami."""
+    czesci = [c for c in p.split("/") if c]
+    deskryptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        for numer, nazwa in enumerate(czesci):
+            ostatni = numer == len(czesci) - 1
+            st = os.lstat(nazwa, dir_fd=deskryptor)
+            if stat.S_ISLNK(st.st_mode):
+                raise BladPliku("uprawnienia-dowiazanie", f"{p}: ścieżka prowadzi przez dowiązanie symboliczne, więc uprawnień nie zmienię.")
+            katalog = stat.S_ISDIR(st.st_mode)
+            if not ostatni and not katalog:
+                raise BladPliku("nie-katalog", f"{os.path.join('/', *czesci[:numer + 1])} nie jest katalogiem.")
+            if ostatni and not katalog and not stat.S_ISREG(st.st_mode):
+                raise BladPliku("uprawnienia-rodzaj", f"{p}: uprawnienia zmieniam tylko plikom zwykłym i katalogom.")
+            flagi = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | (os.O_DIRECTORY if katalog else os.O_NONBLOCK)
+            nowy = os.open(nazwa, flagi, dir_fd=deskryptor)
+            os.close(deskryptor)
+            deskryptor = nowy
+            otwarty = os.fstat(deskryptor)
+            if (otwarty.st_dev, otwarty.st_ino) != (st.st_dev, st.st_ino):
+                raise BladPliku("zmiana-w-trakcie", f"{p} zmieniło się w trakcie otwierania.")
+        return deskryptor, otwarty
+    except OSError as blad:
+        os.close(deskryptor)
+        raise eksplorator._odmowa_systemu(blad, p) from blad
+    except BaseException:
+        os.close(deskryptor)
+        raise
+
+
+@dataclass
+class Przejscie:
+    """Jedno przejście po wpisie i jego zawartości: bez zmian (podgląd) albo ze zmianami."""
+
+    plan: Plan
+    zasady: Zasady
+    zmieniaj: bool
+    termin: float
+    wpisy: dict[str, int] = field(default_factory=lambda: {"pliki": 0, "katalogi": 0})
+    zmiany: dict[str, int] = field(default_factory=lambda: {"pliki": 0, "katalogi": 0})
+    pominiete: dict[str, int] = field(default_factory=lambda: {"dowiazania": 0, "inne_systemy": 0, "chronione": 0, "specjalne": 0, "zbyt_gleboko": 0})
+    bledy: list[dict[str, str]] = field(default_factory=list)
+    liczba_bledow: int = 0
+    niepelne: bool = False
+    urzadzenie: int = 0
+
+    def _blad(self, sciezka: str, opis: str) -> None:
+        self.liczba_bledow += 1
+        if len(self.bledy) < MAKS_BLEDOW:
+            self.bledy.append({"sciezka": sciezka, "komunikat": opis})
+
+    def _wpis(self, deskryptor: int, zmiana: ZmianaWpisu, glowny: bool) -> Stan:
+        stan = wczytaj_stan(deskryptor)
+        rodzaj = "katalogi" if stan.katalog else "pliki"
+        self.wpisy[rodzaj] += 1
+        if glowny and self.plan.acl and not stan.acl_obsluga:
+            raise BladPliku("acl-niedostepne", "System plików tego wpisu nie obsługuje list ACL.")
+        cel = wylicz(stan, zmiana, self.plan.acl, plik_z_zawartosci=not glowny and not stan.katalog)
+        if zmienia(stan, cel):
+            if self.zmieniaj:
+                zastosuj(deskryptor, stan, cel)
+            self.zmiany[rodzaj] += 1
+        return stan
+
+    def cel(self, deskryptor: int, sciezka: str) -> Stan:
+        stan = self._wpis(deskryptor, self.plan.dla_celu(), True)
+        if self.plan.rekurencja and stan.katalog:
+            self.urzadzenie = os.fstat(deskryptor).st_dev
+            self._katalog(deskryptor, sciezka, 0)
+        return stan
+
+    def _limity(self) -> bool:
+        if time.monotonic() > self.termin:
+            if self.zmieniaj:
+                raise BladPliku("limit-czasu", f"Przekroczono czas zmiany uprawnień. Zmieniono już {sum(self.zmiany.values())} wpisów, powtórz operację.")
+            self.niepelne = True
+        if sum(self.wpisy.values()) > MAKS_WPISOW_DRZEWA:
+            if self.zmieniaj:
+                raise BladPliku("limit-wpisow", "W drzewie jest więcej wpisów, niż można zmienić naraz.")
+            self.niepelne = True
+        return self.niepelne
+
+    def _katalog(self, deskryptor: int, sciezka: str, glebokosc: int) -> None:
+        try:
+            nazwy = [e.name for e in os.scandir(deskryptor)]
+        except OSError as blad:
+            self._blad(sciezka, blad.strerror or "brak dostępu")
+            return
+        for nazwa in nazwy:
+            if self._limity():
+                return
+            pelna = f"{sciezka}/{nazwa}"
+            try:
+                st = os.lstat(nazwa, dir_fd=deskryptor)
+            except OSError:
+                continue
+            katalog = stat.S_ISDIR(st.st_mode)
+            if stat.S_ISLNK(st.st_mode):
+                self.pominiete["dowiazania"] += 1
+            elif not katalog and not stat.S_ISREG(st.st_mode):
+                self.pominiete["specjalne"] += 1
+            elif self.zasady.zabroniona_w_drzewie(nazwa, pelna):
+                self.pominiete["chronione"] += 1
+            elif katalog and st.st_dev != self.urzadzenie:
+                self.pominiete["inne_systemy"] += 1
+            elif katalog and glebokosc >= MAKS_GLEBOKOSC:
+                self.pominiete["zbyt_gleboko"] += 1
+            else:
+                self._wejdz(deskryptor, nazwa, pelna, st, katalog, glebokosc)
+
+    def _wejdz(self, rodzic: int, nazwa: str, pelna: str, st: os.stat_result, katalog: bool, glebokosc: int) -> None:
+        flagi = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | (os.O_DIRECTORY if katalog else os.O_NONBLOCK)
+        try:
+            deskryptor = os.open(nazwa, flagi, dir_fd=rodzic)
+        except OSError as blad:
+            self._blad(pelna, blad.strerror or "brak dostępu")
+            return
+        try:
+            otwarty = os.fstat(deskryptor)
+            if (otwarty.st_dev, otwarty.st_ino) != (st.st_dev, st.st_ino):
+                self._blad(pelna, "wpis zmienił się w trakcie pracy")
+                return
+            self._wpis(deskryptor, self.plan.dla_zawartosci(katalog), False)
+            if katalog:
+                self._katalog(deskryptor, pelna, glebokosc + 1)
+        except (OSError, BladPliku) as blad:
+            self._blad(pelna, blad.komunikat if isinstance(blad, BladPliku) else (blad.strerror or "błąd systemu"))
+        finally:
+            os.close(deskryptor)
+
+
+def _prawa(tekst: Any, nazwa: str) -> int | None:
+    if tekst is None:
+        return None
+    if not isinstance(tekst, str) or not WZOR_PRAW.match(tekst):
+        raise BladPliku("dane-niepoprawne", f"Pole {nazwa} musi mieć trzy cyfry ósemkowe, np. 755.")
+    return int(tekst, 8)
+
+
+def _logiczna(wartosc: Any, nazwa: str) -> bool | None:
+    if wartosc is None or isinstance(wartosc, bool):
+        return wartosc
+    raise BladPliku("dane-niepoprawne", f"Pole {nazwa} musi być prawdą albo fałszem.")
+
+
+def _identyfikator(rodzaj: str, nazwa: str, tylko_dozwolone: bool) -> int:
+    dozwolone = konta_dozwolone() if rodzaj == "konto" else grupy_dozwolone()
+    if tylko_dozwolone and nazwa not in dozwolone:
+        raise BladPliku("konto-niedozwolone", f"{'Konto' if rodzaj == 'konto' else 'Grupa'} {nazwa} nie jest dostępna do przypisania.")
+    try:
+        return pwd.getpwnam(nazwa).pw_uid if rodzaj == "konto" else grp.getgrnam(nazwa).gr_gid
+    except KeyError:
+        if not tylko_dozwolone and nazwa.isascii() and nazwa.isdigit():
+            return int(nazwa)
+        raise BladPliku("konto-nieznane", f"Nie ma {'konta' if rodzaj == 'konto' else 'grupy'} {nazwa}.") from None
+
+
+def _operacja_acl(dane: Any) -> OperacjaAcl:
+    if not isinstance(dane, dict) or dane.get("dzialanie") not in ("ustaw", "usun") or dane.get("rodzaj") not in ("konto", "grupa"):
+        raise BladPliku("dane-niepoprawne", "Niepoprawny wpis ACL.")
+    nazwa = dane.get("nazwa")
+    if not isinstance(nazwa, str) or not nazwa or len(nazwa) > 64:
+        raise BladPliku("dane-niepoprawne", "Wpis ACL wymaga nazwy konta albo grupy.")
+    ustaw = dane["dzialanie"] == "ustaw"
+    prawa = dane.get("prawa", 0)
+    if ustaw and (not isinstance(prawa, int) or isinstance(prawa, bool) or not 0 <= prawa <= 7):
+        raise BladPliku("dane-niepoprawne", "Prawa wpisu ACL to liczba od 0 do 7.")
+    domyslne = _logiczna(dane.get("domyslne", False), "domyslne") or False
+    return OperacjaAcl(dane["dzialanie"], dane["rodzaj"], _identyfikator(dane["rodzaj"], nazwa, ustaw), prawa if ustaw else 0, domyslne)
+
+
+def plan_z_parametrow(parametry: dict[str, Any]) -> Plan:
+    wlasciciel, grupa = parametry.get("wlasciciel"), parametry.get("grupa")
+    for tekst, nazwa in ((wlasciciel, "wlasciciel"), (grupa, "grupa")):
+        if tekst is not None and (not isinstance(tekst, str) or not tekst):
+            raise BladPliku("dane-niepoprawne", f"Pole {nazwa} musi być nazwą.")
+    zawartosc = parametry.get("zawartosc") or {}
+    operacje = parametry.get("acl") or []
+    podglad = parametry.get("podglad_wpisow")
+    if not isinstance(zawartosc, dict) or not isinstance(operacje, list) or len(operacje) > MAKS_OPERACJI_ACL:
+        raise BladPliku("dane-niepoprawne", "Niepoprawne dane zmiany uprawnień.")
+    if podglad is not None and (not isinstance(podglad, int) or isinstance(podglad, bool) or podglad < 0):
+        raise BladPliku("dane-niepoprawne", "Niepoprawna liczba wpisów z podglądu.")
+    rekurencja = _logiczna(parametry.get("rekurencja", False), "rekurencja") or False
+    plan = Plan(
+        uid=_identyfikator("konto", wlasciciel, True) if wlasciciel else None,
+        gid=_identyfikator("grupa", grupa, True) if grupa else None,
+        prawa=_prawa(parametry.get("prawa"), "prawa"), setgid=_logiczna(parametry.get("setgid"), "setgid"), rekurencja=rekurencja,
+        prawa_plikow=_prawa(zawartosc.get("prawa_plikow"), "prawa_plikow") if rekurencja else None,
+        prawa_katalogow=_prawa(zawartosc.get("prawa_katalogow"), "prawa_katalogow") if rekurencja else None,
+        setgid_katalogow=_logiczna(zawartosc.get("setgid_katalogow"), "setgid_katalogow") if rekurencja else None,
+        acl=tuple(_operacja_acl(o) for o in operacje), podglad_wpisow=podglad)
+    if plan.pusty():
+        raise BladPliku("brak-zmian", "Nie wybrano żadnej zmiany.")
+    return plan
+
+
+def _sciezka_celu(parametry: dict[str, Any], zasady: Zasady) -> str:
+    p = eksplorator.sciezka(parametry.get("sciezka"))
+    sprawdz_polityke(p, zasady)
+    return p
+
+
+def _opis_wpisu(p: str, stan: Stan) -> dict[str, Any]:
+    wlasciciel, grupa, inni = stan.prawa()
+
+    def wpisy(acl: Acl) -> list[dict[str, Any]]:
+        return ([{"rodzaj": "konto", "nazwa": _nazwa_konta(i), "prawa": pr} for i, pr in sorted(acl.konta.items())]
+                + [{"rodzaj": "grupa", "nazwa": _nazwa_grupy(i), "prawa": pr} for i, pr in sorted(acl.grupy.items())])
+
+    domyslne = None
+    if stan.domyslne is not None:
+        domyslne = {"wlasciciel": stan.domyslne.wlasciciel, "grupa": stan.domyslne.grupa, "inni": stan.domyslne.inni,
+                    "wpisy": wpisy(stan.domyslne)}
+    return {
+        "sciezka": p, "nazwa": os.path.basename(p), "typ": "katalog" if stan.katalog else "plik",
+        "wlasciciel": _nazwa_konta(stan.uid), "grupa": _nazwa_grupy(stan.gid),
+        "prawa": {"wlasciciel": wlasciciel, "grupa": grupa, "inni": inni}, "oktalnie": format(stan.tryb & 0o777, "03o"),
+        "setgid": bool(stan.tryb & BIT_SETGID), "sticky": bool(stan.tryb & 0o1000), "setuid": bool(stan.tryb & 0o4000),
+        "acl": {"obsluga": stan.acl_obsluga, "wpisy": wpisy(stan.acl) if stan.acl else [], "domyslne": domyslne},
+    }
+
+
+def odczyt(parametry: dict[str, Any], zasady: Zasady) -> dict[str, Any]:
+    """Uprawnienia podanych ścieżek oraz listy kont i grup do wyboru. Ścieżka odrzucona zasadami dostaje wpis z `odmowa`."""
+    sciezki = parametry.get("sciezki")
+    if not isinstance(sciezki, list) or not 1 <= len(sciezki) <= MAKS_SCIEZEK:
+        raise BladPliku("dane-niepoprawne", f"Podaj od 1 do {MAKS_SCIEZEK} ścieżek.")
+    wpisy = []
+    for tekst in sciezki:
+        try:
+            p = eksplorator.sciezka(tekst)
+            sprawdz_polityke(p, zasady)
+            deskryptor, _ = otworz_cel(p)
+            try:
+                wpisy.append(_opis_wpisu(p, wczytaj_stan(deskryptor)))
+            finally:
+                os.close(deskryptor)
+        except BladPliku as odmowa:
+            wpisy.append({"sciezka": tekst if isinstance(tekst, str) else "", "odmowa": {"kod": odmowa.kod, "komunikat": odmowa.komunikat}})
+    return {"wpisy": wpisy, "konta": konta_dozwolone(), "grupy": grupy_dozwolone()}
+
+
+def _przejdz(parametry: dict[str, Any], zasady: Zasady, zmieniaj: bool) -> tuple[Plan, Przejscie, str, int, Stan]:
+    p = _sciezka_celu(parametry, zasady)
+    plan = plan_z_parametrow(parametry)
+    deskryptor, _ = otworz_cel(p)
+    try:
+        stan_przed = wczytaj_stan(deskryptor)
+        if not stan_przed.katalog:
+            plan.rekurencja = False
+        czas = LIMIT_ZMIANY_S if zmieniaj else LIMIT_PODGLADU_S
+        if zmieniaj and plan.rekurencja:
+            sprawdzenie = Przejscie(plan, zasady, False, time.monotonic() + LIMIT_PODGLADU_S)
+            sprawdzenie.cel(deskryptor, p)
+            if plan.podglad_wpisow is None:
+                raise BladPliku("brak-podgladu", "Zmianę zawartości katalogu poprzedza podgląd liczby wpisów.")
+            if sprawdzenie.niepelne:
+                raise BladPliku("limit-wpisow", "W drzewie jest więcej wpisów, niż można zmienić naraz.")
+            if sum(sprawdzenie.wpisy.values()) > plan.podglad_wpisow * ZAPAS_PODGLADU + 50:
+                raise BladPliku("zmiana-drzewa", "Zawartość katalogu zmieniła się od podglądu. Policz zmiany jeszcze raz.")
+        przejscie = Przejscie(plan, zasady, zmieniaj, time.monotonic() + czas)
+        przejscie.cel(deskryptor, p)
+        return plan, przejscie, p, deskryptor, stan_przed
+    except BaseException:
+        os.close(deskryptor)
+        raise
+
+
+def _wynik(p: str, plan: Plan, przejscie: Przejscie) -> dict[str, Any]:
+    return {"sciezka": p, "rekurencja": plan.rekurencja, "wpisy": przejscie.wpisy, "pominiete": przejscie.pominiete, "niepelny": przejscie.niepelne}
+
+
+def podglad(parametry: dict[str, Any], zasady: Zasady) -> dict[str, Any]:
+    """Ile plików i katalogów zmieniłaby operacja `uprawnienia-ustaw` z tymi samymi parametrami (nic nie zmienia)."""
+    plan, przejscie, p, deskryptor, stan = _przejdz(parametry, zasady, False)
+    try:
+        cel = wylicz(stan, plan.dla_celu(), plan.acl)
+        return {**_wynik(p, plan, przejscie), "do_zmiany": przejscie.zmiany, "bylo": migawka(stan.uid, stan.gid, stan.tryb, stan.acl, stan.domyslne),
+                "bedzie": migawka(cel.uid, cel.gid, cel.tryb(stan.tryb), cel.acl, cel.domyslne)}
+    finally:
+        os.close(deskryptor)
+
+
+def ustaw(parametry: dict[str, Any], zasady: Zasady) -> dict[str, Any]:
+    """Zmienia uprawnienia wpisu i, przy `rekurencja`, jego zawartości. Błędy pojedynczych wpisów w środku nie przerywają pracy."""
+    plan, przejscie, p, deskryptor, stan = _przejdz(parametry, zasady, True)
+    try:
+        po = wczytaj_stan(deskryptor)
+    finally:
+        os.close(deskryptor)
+    return {**_wynik(p, plan, przejscie), "zmieniono": przejscie.zmiany, "bledy": przejscie.bledy, "liczba_bledow": przejscie.liczba_bledow,
+            "bylo": migawka(stan.uid, stan.gid, stan.tryb, stan.acl, stan.domyslne), "jest": migawka(po.uid, po.gid, po.tryb, po.acl, po.domyslne)}
+
+
+def wykonawca(dalej: Callable[..., dict[str, Any] | None], zasady: Zasady) -> Callable[..., dict[str, Any] | None]:
+    """Obsługa operacji uprawnień; pozostałe operacje eksploratora idą do `dalej`."""
+
+    def wykonaj(operacja: str, parametry: Any, kosz: Any, wejscie: BinaryIO, wyjscie: BinaryIO) -> dict[str, Any] | None:
+        if operacja not in OPERACJE:
+            return dalej(operacja, parametry, kosz, wejscie, wyjscie)
+        if not isinstance(parametry, dict):
+            raise BladPliku("dane-niepoprawne", "Niepoprawne parametry.")
+        return {"uprawnienia-odczyt": odczyt, "uprawnienia-podglad": podglad, "uprawnienia-ustaw": ustaw}[operacja](parametry, zasady)
+
+    return wykonaj
