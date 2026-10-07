@@ -41,7 +41,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
-    "rm_kosz", "kosz_zakres", "kosz_wyjatki",
+    "rm_kosz", "kosz_zakres", "kosz_wyjatki", "gniazdo_bramy", "grupa_bramy",
 }
 EMAIL = re.compile(r"^[^@\s]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,}$")
 
@@ -111,6 +111,9 @@ class Ustawienia:
     klucz_serwerow: Path = Path("/etc/danaco/danaco-diagnostic/klucz-serwerow")
     katalog_stanu: Path = Path("/run/danaco-diagnostic")
     port_bramy: int | None = None
+    # Brama Caddy przez gniazdo uniksowe (tylko grupa Caddy może się połączyć); zastępuje port_bramy.
+    gniazdo_bramy: Path | None = None
+    grupa_bramy: str = "caddy"
     adres_publiczny: str | None = None
     email_wlasciciela: str | None = None
     poczta: Poczta | None = None
@@ -366,6 +369,8 @@ def z_slownika(dane: Any) -> Ustawienia:
         raise _blad("email_wlasciciela", "musi być adresem e-mail")
     return Ustawienia(
         port_bramy=port_bramy,
+        gniazdo_bramy=_sciezka_lub_nic(dane, "gniazdo_bramy", None),
+        grupa_bramy=_tekst(dane, "grupa_bramy", "caddy"),
         adres_publiczny=adres_publiczny,
         email_wlasciciela=email,
         poczta=_poczta(dane.get("poczta")),

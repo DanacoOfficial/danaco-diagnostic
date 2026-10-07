@@ -22,7 +22,7 @@ from .poczta import Poczta
 from .powiadomienia_alarmow import PowiadomieniaAlarmow
 from .profil import Profil
 from .sasiedzi import Sasiedzi
-from .serwer import SerwerHTTP
+from .serwer import SerwerHTTP, SerwerHTTPGniazdo
 from .strona import Strona
 from .trend import Trend
 from .ustawienia import SCIEZKA_USTAWIEN, Ustawienia
@@ -78,7 +78,7 @@ class Usluga:
         self._html_czas = 0.0
         self._ostatnia_probka = 0.0
         self._zatrzymaj = threading.Event()
-        self._serwery: list[SerwerHTTP] = []
+        self._serwery: list[SerwerHTTP | SerwerHTTPGniazdo] = []
         self._watki: list[threading.Thread] = []
 
     # --- dane dla warstwy HTTP -----------------------------------------------------------------
@@ -191,6 +191,10 @@ class Usluga:
             serwer = SerwerHTTP((adres, port), self, brama=brama)
             self._serwery.append(serwer)
             self._uruchom_watek(lambda serwer=serwer: serwer.serve_forever(poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S), f"http-{adres}:{port}")
+        if self.ustawienia.gniazdo_bramy:
+            gniazdo = SerwerHTTPGniazdo(self.ustawienia.gniazdo_bramy, self, self.ustawienia.grupa_bramy)
+            self._serwery.append(gniazdo)
+            self._uruchom_watek(lambda: gniazdo.serve_forever(poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S), "http-brama-gniazdo")
         self._uruchom_watek(self._petla_zbierania, "zbieranie")
         self._uruchom_watek(self._petla_sasiadow, "sasiedzi")
         self._czekaj_na_pierwsza_probke()

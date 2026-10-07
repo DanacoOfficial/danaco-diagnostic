@@ -525,3 +525,42 @@ class TestNarzedziLokalnychBezSesji(PodstawaSerwera):
         self.usluga.dodawanie.rozpocznij.assert_not_called()
         self.usluga.dodawanie.usun.assert_not_called()
         self.usluga.dodawanie.ustaw_wylaczony.assert_not_called()
+
+
+class TestBramyPrzezGniazdo(PodstawaSerwera):
+    """Brama przez gniazdo uniksowe: te same zasady co brama na porcie, gniazdo niedostępne dla innych kont."""
+
+    PUBLICZNY = "https://diagnostyka.example.pl"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.zatrzymaj()
+        self.gniazdo = self.katalog / "brama.sock"
+        self.serwer = serwer.SerwerHTTPGniazdo(self.gniazdo, self.usluga, "grupa-ktorej-nie-ma")
+        self.watek = threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+        self.watek.start()
+
+    def zapytanie_gniazdem(self, metoda: str, sciezka: str, naglowki: dict[str, str]) -> tuple[int, dict]:
+        class Polaczenie(http.client.HTTPConnection):
+            def connect(polaczenie) -> None:  # noqa: N805 — metoda klasy lokalnej, „self” zajęte przez test
+                polaczenie.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                polaczenie.sock.connect(str(self.gniazdo))
+        polaczenie = Polaczenie("localhost", timeout=10)
+        try:
+            polaczenie.request(metoda, sciezka, headers=naglowki)
+            odpowiedz = polaczenie.getresponse()
+            return odpowiedz.status, json.loads(odpowiedz.read())
+        finally:
+            polaczenie.close()
+
+    def test_gniazdo_dostepne_tylko_dla_wlasciciela_i_zasady_bramy(self) -> None:
+        self.assertEqual(self.gniazdo.stat().st_mode & 0o777, 0o600)
+        status, dane = self.zapytanie_gniazdem("GET", "/api/zdrowie", {})
+        self.assertEqual((status, dane["ok"]), (200, True))
+        status, dane = self.zapytanie_gniazdem("GET", "/api/stan", {"X-Forwarded-For": "203.0.113.5"})
+        self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        status, dane = self.zapytanie_gniazdem("GET", "/api/stan/lokalny", {"X-Forwarded-For": "203.0.113.5"})
+        self.assertEqual(status, 403)
+        self.serwer.shutdown()
+        self.serwer.server_close()
+        self.assertFalse(self.gniazdo.exists())

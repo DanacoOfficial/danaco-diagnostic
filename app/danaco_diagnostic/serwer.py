@@ -1,11 +1,15 @@
 """Serwer HTTP usługi: trasy API (kontrakt, rozdz. 5), CORS dla strony otwartej z dysku, nagłówki bezpieczeństwa."""
 
+import grp
 import json
+import os
 import socket
+import socketserver
 import threading
 from collections.abc import Callable
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
@@ -616,3 +620,46 @@ class SerwerHTTP(ThreadingHTTPServer):
             super().process_request_thread(request, client_address)
         finally:
             self._limit.release()
+
+
+class SerwerHTTPGniazdo(socketserver.ThreadingUnixStreamServer):
+    """Brama przez gniazdo uniksowe: łączy się tylko Caddy (gniazdo 0660, grupa Caddy), więc nagłówkowi
+    X-Forwarded-For z bramy można ufać — proces lokalny bez tej grupy nie podszyje się pod adres z internetu."""
+
+    daemon_threads = True
+    request_queue_size = 32
+
+    def __init__(self, sciezka: Path, usluga: Any, grupa: str) -> None:
+        self.usluga = usluga
+        self.brama = True
+        self._limit = threading.BoundedSemaphore(MAKS_POLACZEN)
+        sciezka.unlink(missing_ok=True)
+        super().__init__(str(sciezka), Obsluga)
+        self.sciezka = sciezka
+        try:
+            gid = grp.getgrnam(grupa).gr_gid
+        except KeyError:
+            gid = None
+        if gid is not None and os.geteuid() == 0:
+            os.chown(sciezka, 0, gid)
+        os.chmod(sciezka, 0o660 if gid is not None else 0o600)
+
+    def get_request(self) -> tuple[Any, Any]:
+        polaczenie, _ = self.socket.accept()
+        return polaczenie, ("brama", 0)
+
+    def process_request(self, request: Any, client_address: Any) -> None:
+        if not self._limit.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        super().process_request(request, client_address)
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._limit.release()
+
+    def server_close(self) -> None:
+        super().server_close()
+        self.sciezka.unlink(missing_ok=True)

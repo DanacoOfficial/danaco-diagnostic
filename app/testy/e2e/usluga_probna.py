@@ -57,7 +57,7 @@ def przygotuj(katalog: Path, port: int) -> Path:
     dane = ustawienia_wersji()
     dane.update({
         "wyjscie": str(katalog / "wyjscie"), "port": port, "nasluch": ["127.0.0.1"], "adresy_strony": [f"http://127.0.0.1:{port}"],
-        "port_bramy": None, "adres_publiczny": None, "haslo_modul": str(modul), "katalog_stanu": str(katalog / "stan"),
+        "port_bramy": None, "gniazdo_bramy": None, "adres_publiczny": None, "haslo_modul": str(modul), "katalog_stanu": str(katalog / "stan"),
         "profil": str(katalog / "wlasciciel.json"), "email_wlasciciela": "wlasciciel@example.invalid",
         "poczta": {"serwer": "poczta.example.invalid", "port": 587, "nadawca": "noreply@example.invalid", "plik_hasla": str(katalog / "brak")},
     })

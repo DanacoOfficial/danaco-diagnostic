@@ -285,8 +285,10 @@ i sesja. Poczta (`poczta`): poczta firmowa `mail.danaco-group.pl:587`, STARTTLS,
 hasło w `plik_hasla` (root 0600); wiadomości w wersji tekstowej i HTML z logo (`wiadomosci.py`). Poczty Nexusa
 (danaco-nexus.pl) program nie używa. Jednostka ma `ReadWritePaths=-/etc/danaco/danaco-diagnostic -/etc/danaco/haslo`.
 
-**Brama HTTPS**: `port_bramy` (9182) — osobny nasłuch `127.0.0.1` tylko dla Caddy (witryna
-`diagnostyka.danaco-group.pl`). Adres klienta z `X-Forwarded-For` (Caddy podmienia go na adres połączenia), wymagany
+**Brama HTTPS**: `gniazdo_bramy` (`/run/danaco-diagnostic/brama.sock`, 0660 root:`grupa_bramy` = caddy) — nasłuch
+przez gniazdo uniksowe, do którego łączy się tylko Caddy (witryna `diagnostyka.danaco-group.pl`, `reverse_proxy
+unix//run/danaco-diagnostic/brama.sock`); inne procesy tego serwera nie podadzą fałszywego `X-Forwarded-For`.
+Dawny nasłuch `port_bramy` (127.0.0.1:9182) zostaje tylko jako opcja (null). Adres klienta z `X-Forwarded-For` (Caddy podmienia go na adres połączenia), wymagany
 `Origin`, bez wyjątku dla narzędzi lokalnych; `/api/stan/lokalny` i `/api/wewnetrzne/akcja` zamknięte. Rekord DNS
 `diagnostyka A 5.39.69.152` w strefie OVH danaco-group.pl.
 

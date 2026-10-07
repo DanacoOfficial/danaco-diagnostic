@@ -222,6 +222,9 @@ Do zrobienia w etapie 1, po kolei:
   klucz serwerów wymieniony (ten sam na danaco-nexus i danaco-server), nowe pola kosza dopisane przez instalator;
   `/api/profil` i `/api/serwery/dodawanie` bez sesji z 127.0.0.1 → 401.
 
+- 07.10.2026: ostatni punkt weryfikacji — brama przez gniazdo uniksowe `/run/danaco-diagnostic/brama.sock`
+  (0660, grupa caddy) zamiast 127.0.0.1:9182; Caddy `reverse_proxy unix//…`; przedsionek bez bramy.
+
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
   `vspc-tenant-cc1-878952-danaco-nexus-14d_retention` i `…-danaco-server-30d_retention`, codziennie o 22:00,
