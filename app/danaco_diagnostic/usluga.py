@@ -66,7 +66,7 @@ class Usluga:
         self.logowanie = Logowanie(ustawienia, self.uwierzytelnianie, Profil(ustawienia.profil, ustawienia.email_wlasciciela), Poczta(ustawienia.poczta, logo=ustawienia.katalog_aplikacji / "szablon" / "zasoby" / "logo-jasny-motyw.png"))
         self.strona = Strona(ustawienia)
         self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
-        self.zadania_serwerow = ZadaniaSerwerow(lambda: self.ustawienia, self.poprzednia)
+        self.zadania_serwerow = ZadaniaSerwerow(lambda: self.ustawienia)
         self.powiadomienia_alarmow = PowiadomieniaAlarmow(ustawienia.profil.parent / "powiadomienia-alarmow.json", self.logowanie.poczta,
                                                           lambda: self.logowanie.profil.email)
         self.dodawanie = DodawanieSerwerow(lambda: self.ustawienia, self.zmien_ustawienia, plik_ustawien,

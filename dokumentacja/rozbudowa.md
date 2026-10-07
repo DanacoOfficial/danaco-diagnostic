@@ -291,9 +291,20 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | do zrobienia |
 | 10 | Aplikacja na telefon (PWA): ikona, odcisk, powiadomienia push o alarmach | do zrobienia |
 | 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | do zrobienia |
-| 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | do zrobienia |
+| 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | zbudowane na gałęzi `funkcja-zadania`, czeka na weryfikację i scalenie |
 | 6 | Kosz w eksploratorze: przeglądanie i przywracanie | do zrobienia |
 | 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | do zrobienia |
+
+- 07.10.2026, funkcja 5 „Zadania zaplanowane” (gałąź `funkcja-zadania`): nowy obszar `#/serwer/<serwer>/zadania` i szczegóły
+  `zadania/<timer>`; sekcja stanu `zadania` (timery systemowe, także wyłączone), opis harmonogramu po polsku z `OnCalendar` i
+  `On…USec` (`harmonogram.py`), historia 10 przebiegów i dziennik ostatniego z `journalctl` (`zadania_szczegoly.py`, na drugim serwerze
+  przez SSH `danaco-diagnostic zadania-szczegoly`), alarmy (błąd = ostrzeżenie, kopia = krytyczny; zaległość > 2 okresy; timer
+  `failed`), akcje `uruchom-zadanie-teraz`, `wlacz-zadanie`, `wylacz-zadanie` (`akcje_zadan.py`) z ustawieniem `zadania_chronione`.
+  Decyzje: chronione przed wyłączeniem są kosz, kopie, certyfikaty, rotacja dzienników, aktualizacje i sprzątanie systemu, kontrole i
+  strażnicy Danaco oraz diagnostyka (uruchomić można je wszystkie, poza zadaniami restartu serwera); alarm usługi uruchamianej przez
+  timer jest pomijany na rzecz alarmu zadania (bez powtórzeń). Miejsca styku z funkcją usług: `AKCJE`, `WALIDATORY_CELU` i słowniki
+  `przygotuj_lokalnie` i `wykonaj_lokalnie` w `akcje.py`, `zbierz_serwer` w `stan.py`, `uslugi()` w `alarmy.py`, `ID_OBSZAROW`,
+  `OBSZARY` i `zbudujWidok` w `index.html`; wspólne elementy (`uslugi.OPISY_WYNIKU`) tylko czytane.
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

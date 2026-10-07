@@ -4,9 +4,11 @@
 Bieżący stan serwerów danaco-nexus i danaco-server na stronie `https://diagnostyka.danaco-group.pl`: procesor, pamięć z podziałem na
 procesy, pamięć zapasowa (swap), dyski, usługi systemd, kontenery Docker, procesy wymagające uwagi (zakończone, ale
 nieodebrane, pozostawione po sesjach, czekające na dysk, bezczynne po próbach, wstrzymane), maszyny wirtualne, sieć
-prywatna (vRack OVH, tunel danaco-vrack), sesje Claude Code i agentów, kosz, kopie zapasowe Veeam oraz alarmy, z wykresami
+prywatna (vRack OVH, tunel danaco-vrack), sesje Claude Code i agentów, kosz, kopie zapasowe Veeam, zadania zaplanowane (timery
+systemd: ostatni i następny przebieg, wynik, historia, dziennik) oraz alarmy, z wykresami
 ostatniej godziny. Po zalogowaniu (hasło właściciela i drugi krok) strona daje też naprawy z zamkniętej listy (zakończenie
-procesu, ponowne uruchomienie usługi, zwolnienie pamięci podręcznej, zatrzymanie maszyny wirtualnej, restart serwera),
+procesu, ponowne uruchomienie usługi, zwolnienie pamięci podręcznej, zatrzymanie maszyny wirtualnej, restart serwera, uruchomienie
+i włączanie albo wyłączanie zadań zaplanowanych),
 eksplorator plików, profil właściciela oraz dodawanie i usuwanie serwerów. Alarmy krytyczne przychodzą e-mailem.
 
 ## Kto korzysta
@@ -59,9 +61,9 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 | Adres | Strona |
 |---|---|
 | `#/` | pulpit: kafelki serwerów z oceną („Wszystko w porządku”, „Wymaga uwagi”, „Wymaga reakcji”, „Brak łączności”), mini-miernikami i wstęgą ostatniej godziny, lista „Co wymaga uwagi” z radą, ostatnie naprawy |
-| `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 14 kafelków obszarów |
-| `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, kontenery, procesy, maszyny, sieć, sesje, kosz, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
-| `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
+| `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 15 kafelków obszarów |
+| `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, zadania, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
+| `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `zadania/<timer>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
 | `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
 
 - Długie listy pokazują na start 10 pozycji (usługi i kontenery 15) i dokładają po 20 (25) przyciskiem „Pokaż kolejne”;
@@ -84,6 +86,8 @@ i znaczkiem) oraz czy da się to cofnąć. Te same treści przychodzą z usługi
 |---|---|---|---|
 | Zakończ (przy procesie), Zakończ nadrzędny (przy procesie zakończonym, ale nieodebranym) | prosi proces o zamknięcie, po 10 s wymusza | niskie dla zbędnych (osierocone, zapomniane, zatrzymane), średnie dla zwykłych i pomocniczych procesów usługi, wysokie dla głównego procesu usługi, kontenera lub maszyny | nie; usługa albo kontener wstanie sam tylko wtedy, gdy ma to ustawione |
 | Uruchom ponownie (usługa) | zatrzymuje usługę i uruchamia ją od nowa | średnie, niskie gdy usługa i tak nie działa | częściowo: usługa wraca sama, przepada tylko to, co trzymała w pamięci |
+| Uruchom teraz (zadanie) | uruchamia zadanie zaplanowane od razu przez systemd; krótkie kończy się w oknie, dłuższe zostaje w tle, a wynik widać na stronie zadania | niskie, średnie dla kopii zapasowych i czyszczenia kosza | nie da się zatrzymać z tej strony; harmonogram się nie zmienia |
+| Włącz zadanie, Wyłącz zadanie | `enable --now` albo `disable --now` timera; wyłączyć nie można zadań chronionych (`zadania_chronione`) ani tymczasowych | niskie (włączenie), średnie (wyłączenie) | tak: tym samym przyciskiem |
 | Zwolnij pamięć podręczną | zapisuje dane na dysk i opróżnia pamięć podręczną plików | niskie | nie ma czego cofać; przez kilka minut wolniejsze odczyty |
 | Zatrzymaj maszynę | wymusza koniec sesji maszyny wirtualnej | niskie dla zawieszonej, średnie dla działającej | nie; zawartość maszyny znika |
 | Uruchom serwer ponownie | restart całego serwera po 15 s | wysokie | nie; wymaga wpisania nazwy serwera |
@@ -167,6 +171,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `kosz`, `sesje` | katalogi kosza i sesji Claude |
 | `siec` | `publiczny`, `vrack`, `wireguard` (nazwy interfejsów), `monitoring_json`, `nazwy_peerow` (adres → nazwa) |
 | `uslugi_restart`, `uslugi_chronione` | wzorce `fnmatch`: co wolno restartować i czego nigdy (też zakończenia procesów chronionej usługi) |
+| `zadania_chronione` | wzorce `fnmatch` nazw timerów, których nie wolno wyłączyć ze strony (domyślnie: kosz, kopie, certyfikaty, rotacja dzienników, aktualizacje i sprzątanie systemu, kontrole i strażnicy Danaco, sama diagnostyka; uruchomić je można) |
 | `zapomniane` | `wiek_min_h`, `cpu_maks_proc`, `wzorce` (wyrażenia regularne) procesów prób |
 | `progi` | pary [ostrzeżenie, krytyczny] dla alarmów (`dysk_proc`, `inody_proc`, `pamiec_dostepna_proc`, `swap_proc`, `psi_*`, `obciazenie_na_watek`, `wymiana_strony_na_s`, `sasiad_brak_s`, `wg_uzgodnienie_s`) |
 | `co_ile_s` | `probka`, `strona`, `sasiedzi`, `kosz` |
@@ -190,6 +195,7 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 | `maszyny` | `strefy[]`: `strefa`, `gniazda`, `wolne_gb`, `kolejka`, `maszyny[]` (`gniazdo`, `stan`, `sesja`, `wlasciciel`, `rola`, `od`, `podejrzenie_zawieszenia`, `powod_podejrzenia`, `trwa_s`, `bezczynna_s`, `akcje`) |
 | `siec` | `interfejsy`, `wireguard` (`jest`, `port`, `peery[]` z uzgodnieniem i licznikami), `sasiedzi` (droga: `wireguard`, `ssh`, `brak`), `monitoring_sieci` |
 | `sesje` | `claude[]` (proces, nazwa, katalog, pamięć, procesor, wersja, podprocesy, rodzaj `sesja`/`podagent`/`nexus`, `ostatnia_aktywnosc`), `katalogi[]` |
+| `zadania` | `lista[]` timerów systemowych (bez użytkowników): `zadanie` (nazwa timera), `usluga`, `opis`, `grupa` (`danaco` — nazwa `danaco-*` albo plik jednostki w `/etc/systemd/system`/`/run/systemd`; `systemowe`), `harmonogram` (po polsku, z czasem polskim przy UTC), `okres_s`, `wlaczone` (timer aktywny), `timer_awaria`, `autostart`, `zmiana_mozliwa`, `chronione`, `uruchom_mozliwe`, `dziala_teraz`, `ostatnie`, `nastepne`, `wynik` (`sukces`, `blad`, `trwa`, `brak` — usługa nie ma wpisu od startu serwera), `wynik_systemd`, `kod_wyjscia`, `sygnal`, `komunikat`, `uruchomiono`, `zakonczono`, `czas_trwania_s`, `zalegle`, `zalegle_od`, `kopia`, `przejsciowe`; liczniki `z_bledem` i `zalegle`; zadania z błędem są pierwsze |
 | `kosz` | `rozmiar_b` (miejsce zajęte na dysku, w blokach, jak `du`), `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono` |
 | `alarmy` | `id` (stały identyfikator `obszar:klucz:poziom`, adres strony alarmu), `poziom` (`krytyczny`, `ostrzezenie`, `informacja`), `obszar`, `tekst`, `od`, `cel`, `rada` („Co zrobić”) |
 | `trend` | `krok_s` (60), `punkty[]`: `t`, `cpu_proc`, `pamiec_uzyta_proc`, `swap_uzyte_b`, `obciazenie`, `psi_cpu`, `psi_pamiec`, `psi_io` |
@@ -219,7 +225,7 @@ restartujący się, chory albo zakończony kodem błędu; **proces** zombie star
 zapomniany, zatrzymany; **maszyna** podejrzana o zawieszenie; **sieć**: publiczny interfejs (krytyczny), vRack OVH i tunel danaco-vrack
 (ostrzeżenie), brak połączeń przez tunel danaco-vrack z drugim serwerem (`wg_uzgodnienie_s`) — komputer właściciela tylko jako informacja,
 bo łączy się, gdy jest włączony; **drugi serwer** dopiero po `sasiad_brak_s` sekundach bez kontaktu (pojedyncze nieudane
-odpytanie nie jest alarmem); **powiadomienie** z dziennika `danaco-powiadom` z ostatnich 24 h.
+odpytanie nie jest alarmem); **zadanie zaplanowane** (obszar `zadanie`, identyfikator `zadanie:<timer>:blad|zaleglosc|timer:<poziom>`): przebieg zakończony błędem to ostrzeżenie, a dla nazwy zawierającej „kopia” albo „backup” (bez względu na wielkość liter) — alarm krytyczny; włączony timer, którego zadanie nie uruchomiło się dłużej niż 2 okresy harmonogramu (plus zapas na losowe opóźnienie, co najmniej 2 min), to ostrzeżenie; timer w stanie `failed` to ostrzeżenie; wyłączone zadanie nie daje alarmów, a alarmy znikają same po udanym przebiegu; awaria usługi uruchamianej przez timer nie daje już osobnego alarmu usługi (byłby powtórzeniem); **powiadomienie** z dziennika `danaco-powiadom` z ostatnich 24 h.
 
 ### API HTTP
 Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
@@ -230,6 +236,7 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `GET /api/zdrowie` | `ok`, `serwer`, `wersja_programu`, `wersja_kontraktu`, `akcje_mozliwe`, `akcje_powod` |
 | `GET /api/stan`, `GET /api/stan/lokalny` | stan zbiorczy / stan serwera (503 `stan-niegotowy` przed pierwszą próbką) |
 | `GET /api/akcje/dziennik` | 30 ostatnich wpisów dziennika akcji (`wpisy[]`: `czas`, `akcja`, `serwer`, `cel`, `zrodlo`, `wynik`, `zdarzenie`, `komunikat`); strona pobiera je na pulpicie i w obszarze Naprawy (co 60 s, gdy widok jest otwarty) |
+| `POST /api/zadania/szczegoly` | `{"serwer", "zadanie"}` (wymaga sesji, nie przedłuża jej) → `przebiegi[]` (do 10, od najnowszego: `id`, `poczatek`, `koniec`, `czas_trwania_s`, `wynik` `sukces`/`blad`/`trwa`/`nieznany`, `opis`), `dziennik[]` (do 80 wierszy ostatniego przebiegu z maskowaniem sekretów: `czas`, `tekst`, `poziom`, `zrodlo`), `dziennik_przebieg`; na drugim serwerze przez SSH: `sudo danaco-diagnostic zadania-szczegoly '{"zadanie": …}'` |
 | `GET /` | ten sam `index.html` co w katalogu wyjścia (kroje i obrazy z `app/szablon/zasoby/` są w nim jako `data:`; polityka treści dopuszcza `img-src data:` i `font-src data:`) |
 | `POST /api/akcje/przygotuj` | `{"serwer", "akcja", "cel"}` → `token`, `opis`, `skutek`, `ostrzezenia`, `ryzyko`, `ryzyko_opis`, `odwracalne` (`tak`/`nie`/`czesciowo`), `cofniecie`, `szczegoly`, `potwierdzenie_dodatkowe`, `wygasa_s` |
 | `POST /api/akcje/wykonaj` | `{"token", "haslo", "potwierdzenie"}` → `ok`, `komunikat`, `szczegoly` |
@@ -247,6 +254,8 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `restart-uslugi` | `{"jednostka"}` | `*.service`, pasuje do `uslugi_restart`, nie do `uslugi_chronione`, załadowana | `systemctl restart --no-block`, do 30 s czekania na nowe wywołanie i stan `active`; własna usługa przez `systemd-run` za 2 s |
 | `zwolnij-pamiec-podreczna` | `{}` | jedna naraz | `sync`, `3` do `/proc/sys/vm/drop_caches`; wynik: pamięć przed i po |
 | `zatrzymaj-maszyne` | `{"strefa", "gniazdo"}` | tylko serwer z maszynami; strefa i gniazdo istnieją; gniazdo ma sesję (pośrednik kończy tylko sesje — maszynę działającą bez sesji wyłącza restart usługi `danaco-srodowiska`) | pośrednik stref: koniec sesji z wymuszeniem; odpowiedź bez zakończonej sesji jest błędem |
+| `uruchom-zadanie-teraz` | `{"jednostka"}` (nazwa `*.timer`) | timer istnieje, ma załadowaną usługę, usługa nie trwa teraz, zadanie nie uruchamia ponownie ani nie wyłącza serwera (`danaco-diagnostic-restart*`, `*reboot*`, `*poweroff*`, `*shutdown*`) | `systemctl start --no-block <usługa>` (albo `restart` dla `active (exited)`), do 6 s czekania na wynik; błąd krótkiego zadania wraca jako odmowa z przyczyną |
+| `wlacz-zadanie`, `wylacz-zadanie` | `{"jednostka"}` | timer ma plik jednostki w stanie `enabled`/`disabled` (nie tymczasowy, nie wbudowany); wyłączenie: nie pasuje do `zadania_chronione`; nie wykonuje, gdy stan już jest taki | `systemd-run … systemctl enable|disable --now <timer>` poza piaskownicą usługi (zapis w `/etc/systemd`), potem sprawdzenie stanu |
 | `restart-serwera` | `{}` | brak zaplanowanego restartu; drugie potwierdzenie: wpisanie nazwy serwera | `systemd-run --unit=danaco-diagnostic-restart --on-active=15 systemctl reboot` |
 
 Przepływ: `przygotuj` (walidacja i opis z żywych danych, jednorazowy token 120 s związany z serwerem, akcją, celem i adresem; najwyżej
@@ -337,6 +346,8 @@ usługi.
 sesje, punkty przywracania) przez `systemd-run`, bo usługa ma `PrivateTmp`. Alarm krytyczny, gdy nie ma udanej kopii typu
 Backup od ponad 36 h; nieudana ostatnia próba daje ostrzeżenie z opisem błędu po polsku.
 
+**Zadania zaplanowane** (obszar `#/serwer/<serwer>/zadania`, moduły `zadania.py`, `harmonogram.py`, `zadania_szczegoly.py`, `akcje_zadan.py`): każda próbka czyta `systemctl show` timerów (załadowanych i zainstalowanych, także wyłączonych, bo po `disable` znikają z pamięci systemd) i ich usług oraz `list-timers`. Harmonogram z `OnCalendar` i `On…USec` jest opisany po polsku („codziennie o 21:45 UTC (23:45 w Polsce)”, „co 10 minut”, „w pierwszą niedzielę miesiąca”); wyrażenia spoza obsługi wracają jako „według harmonogramu: …”. Zadania Danaco są na stronie od razu, systemowe zwinięte. Historia przebiegów i dziennik ostatniego przebiegu idą z `journalctl` na żądanie (wpisy menedżera systemd po `MESSAGE_ID`, `INVOCATION_ID`, `UNIT_RESULT`), z maskowaniem sekretów. Lista chronionych zadań i powody: kosz (bez niego dysk zapełnia się usuniętymi plikami), kopie zapasowe, certyfikaty, rotacja dzienników, aktualizacje i sprzątanie systemu, kontrole i strażnicy Danaco, sama diagnostyka — wyłączenie któregokolwiek po cichu pogarsza bezpieczeństwo lub grozi utratą danych, a właściciel nie przywróci go sam.
+
 **Powiadomienia e-mail o alarmach** (`powiadomienia_alarmow.py`, tylko serwer z ustawioną pocztą, dziś danaco-nexus): alarm
 krytyczny albo brak łączności z serwerem po 3 min trwania daje e-mail do właściciela, przypomnienie co 24 h; stan wysyłek w
 `/etc/danaco/danaco-diagnostic/powiadomienia-alarmow.json`, więc restart usługi nie powtarza poczty.
@@ -364,7 +375,7 @@ konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednost
 `zrodlo-niedozwolone`, `stan-niegotowy`, `sesja-wygasla` (401: brak, wygasła albo obca sesja logowania),
 `logowanie-wygaslo` (401: minął czas na drugi krok), `kod-zly`, `kod-niewazny`, `kod-limit`, `klucz-niepoprawny`,
 `poczta-niedostepna`, `dane-niepoprawne`, `nazwa-niepoprawna`, `adres-niepoprawny`, `konto-niepoprawne`,
-`nazwa-zajeta`, `dodawanie-trwa`, `serwer-chroniony`; eksplorator: `sciezka-niepoprawna`, `nazwa-niepoprawna`, `nie-ma`,
+`nazwa-zajeta`, `dodawanie-trwa`, `serwer-chroniony`, `zadanie-nieznane`; eksplorator: `sciezka-niepoprawna`, `nazwa-niepoprawna`, `nie-ma`,
 `nie-katalog`, `nie-plik`, `istnieje`, `plik-zmieniony`, `plik-binarny`, `za-duzy`, `brak-dostepu`, `sciezka-chroniona`,
 `usuwanie-nieudane`, `przerwane`, `blad-systemu`.
 

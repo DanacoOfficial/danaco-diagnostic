@@ -82,6 +82,24 @@ function wpisyDziennika() {
   ];
 }
 
+function szczegolyZadania(cialo) {
+  const teraz = Date.now();
+  const czas = (min) => new Date(teraz - min * 60000).toISOString().replace(/\.\d+Z$/, "Z");
+  const przebiegi = [
+    { id: "a".repeat(32), poczatek: czas(120), koniec: czas(119), czas_trwania_s: 8.2, wynik: "blad", opis: "program zadania zakończył pracę z błędem (kod wyjścia 3)" },
+    { id: "b".repeat(32), poczatek: czas(1560), koniec: czas(1559), czas_trwania_s: 0.4, wynik: "sukces", opis: null },
+    { id: "c".repeat(32), poczatek: czas(2990), koniec: null, czas_trwania_s: null, wynik: "nieznany", opis: null },
+  ];
+  const dziennik = [
+    { czas: czas(120), tekst: "Starting danaco-aio-kopia.service - Danaco: kopia zapasowa AIO...", poziom: "info", zrodlo: "systemd" },
+    { czas: czas(119.9), tekst: "pg_dump: error: connection to server failed password=•••", poziom: "blad", zrodlo: "zadanie" },
+    { czas: czas(119.5), tekst: "uwaga: zbiór danych niepełny", poziom: "uwaga", zrodlo: "zadanie" },
+    { czas: czas(119), tekst: "danaco-aio-kopia.service: Failed with result 'exit-code'.", poziom: "blad", zrodlo: "systemd" },
+  ];
+  return { ok: true, zadanie: cialo.zadanie, usluga: cialo.zadanie.replace(".timer", ".service"), przebiegi: scenariusz.zadania === "pusty" ? [] : przebiegi, dziennik: scenariusz.zadania === "pusty" ? [] : dziennik,
+    dziennik_przebieg: "a".repeat(32), pobrano: czas(0) };
+}
+
 function wykonanie(zadanie, wynik) {
   licznik.wykonaj += 1;
   const s = scenariusz.wykonaj;
@@ -141,12 +159,20 @@ http.createServer((zadanie, wynik) => {
         if (scenariusz.stan === "smieci") return odpowiedz(zadanie, wynik, 200, "<html>to nie jest JSON</html>");
         if (scenariusz.stan === "zerwij") return zadanie.socket.destroy();
         return odpowiedz(zadanie, wynik, 200, stan);
+      case "/api/zadania/szczegoly":
+        licznik.szczegolyZadania = (licznik.szczegolyZadania || 0) + 1;
+        licznik.ostatnieSzczegolyZadania = cialo;
+        if (scenariusz.zadania === "blad") return odpowiedz(zadanie, wynik, 502, { ok: false, kod: "serwer-niedostepny", komunikat: "Brak połączenia SSH z serwerem danaco-server." });
+        if (scenariusz.zadania === "nieznane") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "zadanie-nieznane", komunikat: "Zadania nie ma na tym serwerze." });
+        if (scenariusz.zadania === "zerwij") return zadanie.socket.destroy();
+        return odpowiedz(zadanie, wynik, 200, szczegolyZadania(cialo));
       case "/api/akcje/dziennik":
         licznik.dziennik += 1;
         if (scenariusz.dziennik === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Wewnętrzny błąd." });
         return odpowiedz(zadanie, wynik, 200, { ok: true, wpisy: wpisyDziennika() });
       case "/api/akcje/przygotuj":
         licznik.przygotuj += 1;
+        licznik.ostatniePrzygotowanie = cialo;
         if (scenariusz.przygotuj === "ok") return odpowiedz(zadanie, wynik, 200, przygotowanie(cialo));
         if (scenariusz.przygotuj === "smieci") return odpowiedz(zadanie, wynik, 502, "<html>Bad gateway</html>");
         if (scenariusz.przygotuj === "zerwij") return zadanie.socket.destroy();

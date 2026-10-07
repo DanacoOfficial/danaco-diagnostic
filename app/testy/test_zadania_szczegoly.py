@@ -74,6 +74,27 @@ class TestPrzebiegow(unittest.TestCase):
         przebieg = zs.przebiegi(wpisy, False)[0]
         self.assertEqual((przebieg["wynik"], przebieg["opis"]), ("blad", None))
 
+    def test_usluga_dluga_nie_ma_wpisu_starting(self) -> None:
+        """Przebieg `Type=simple` (np. z `systemd-run`): „Started” jest początkiem, a „Deactivated successfully” końcem."""
+        wpisy = [wpis(0, "koniec", ID_A, "Started x.service.", JOB_RESULT="done"), wpis(8, "wyjscie", ID_A, "x.service: Deactivated successfully.")]
+        przebieg = zs.przebiegi(wpisy, False)[0]
+        self.assertEqual((przebieg["wynik"], przebieg["czas_trwania_s"], przebieg["poczatek"]), ("sukces", 8, "2026-10-07T10:00:00Z"))
+
+    def test_usluga_dluga_z_bledem(self) -> None:
+        wpisy = [
+            wpis(0, "koniec", ID_A, "Started x.service.", JOB_RESULT="done"),
+            wpis(5, "proces", ID_A, "x.service: Main process exited", EXIT_CODE="exited", EXIT_STATUS="1"),
+            wpis(5, "wynik", ID_A, "x.service: Failed with result 'exit-code'.", UNIT_RESULT="exit-code"),
+        ]
+        przebieg = zs.przebiegi(wpisy, False)[0]
+        self.assertEqual((przebieg["wynik"], przebieg["czas_trwania_s"]), ("blad", 5))
+        self.assertIn("kod wyjścia 1", przebieg["opis"])
+
+    def test_trwajaca_usluga_dluga(self) -> None:
+        wpisy = [*udany(ID_A, 0), wpis(600, "koniec", ID_B, "Started x.service.", JOB_RESULT="done")]
+        self.assertEqual([(p["id"], p["wynik"]) for p in zs.przebiegi(wpisy, True)], [(ID_B, "trwa"), (ID_A, "sukces")])
+        self.assertEqual(zs.przebiegi(wpisy, False)[0]["wynik"], "nieznany")
+
     def test_trwajacy_najnowszy_przebieg(self) -> None:
         wpisy = [*udany(ID_A, 0), wpis(600, "start", ID_B)]
         wynik = zs.przebiegi(wpisy, True)
@@ -94,7 +115,7 @@ class TestPrzebiegow(unittest.TestCase):
         self.assertEqual([p["id"] for p in zs.przebiegi(list(reversed(wpisy)), False)], [ID_C, ID_B, ID_A])
 
     def test_obcieta_najstarsza_grupa_bez_startu_jest_pomijana(self) -> None:
-        obcieta = [wpis(5, "koniec", ID_D, JOB_RESULT="done")]
+        obcieta = [wpis(4, "wyjscie", ID_D, "x.service: Deactivated successfully."), wpis(5, "koniec", ID_D, JOB_RESULT="done"), wpis(5, "zuzycie", ID_D)]
         self.assertEqual([p["id"] for p in zs.przebiegi([*obcieta, *udany(ID_A, 600)], False)], [ID_A])
 
     def test_limit_przebiegow(self) -> None:
@@ -287,7 +308,7 @@ class TestOdczytuNaInnymSerwerze(PrzypadekZKatalogiem):
             return wynik
 
         ustawienia = self.ustawienia()
-        return zs.ZadaniaSerwerow(lambda: ustawienia, {}, uruchom), wywolania
+        return zs.ZadaniaSerwerow(lambda: ustawienia, uruchom), wywolania
 
     def test_odczyt_przez_ssh(self) -> None:
         odpowiedz = {"zadanie": "danaco-aio-kopia.timer", "usluga": "danaco-aio-kopia.service", "przebiegi": [], "dziennik": [], "dziennik_przebieg": None, "pobrano": "x"}

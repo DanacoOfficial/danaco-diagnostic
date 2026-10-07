@@ -79,18 +79,44 @@ def _opis_przebiegu(wpisy: list[dict[str, Any]]) -> str | None:
     return zadania.opis_bledu(wynik, kod, sygnal)
 
 
+def _znaczniki(wpisy: list[dict[str, Any]], identyfikatory: tuple[str, ...]) -> list[float]:
+    return [c for w in wpisy if w.get("MESSAGE_ID") in identyfikatory and (c := _czas_wpisu(w)) is not None]
+
+
+def _poczatek_przebiegu(wpisy: list[dict[str, Any]]) -> tuple[float | None, bool]:
+    """Początek przebiegu i to, czy wpis „zadanie uruchomione” (`KONIEC_ZADANIA`) jest tylko początkiem.
+
+    Usługa jednorazowa ma wpis „Starting” na początku i „Finished” na końcu. Usługa długa (`Type=simple`, także z `systemd-run`)
+    nie ma wpisu „Starting”, a jedyny wpis o zadaniu (`Started`, `JOB_RESULT=done`) oznacza jej uruchomienie.
+    """
+    poczatki = _znaczniki(wpisy, (POCZATEK,))
+    if poczatki:
+        return min(poczatki), False
+    # Wpis „Finished” usługi jednorazowej przychodzi już po wpisie o wyjściu procesu, więc to dopiero wpis wcześniejszy niż wyjście
+    # jest początkiem; sam „Finished” bez początku to ogon przebiegu obciętego limitem odczytu.
+    inne_konce = _znaczniki(wpisy, tuple(i for i in IDENTYFIKATORY_KONCA if i != KONIEC_ZADANIA))
+    uruchomienia = [
+        c for w in wpisy if w.get("MESSAGE_ID") == KONIEC_ZADANIA and w.get("JOB_RESULT") == "done"
+        and (c := _czas_wpisu(w)) is not None and (not inne_konce or c <= min(inne_konce))
+    ]
+    if uruchomienia:
+        return min(uruchomienia), True
+    return None, False
+
+
 def _przebieg(identyfikator: str, wpisy: list[dict[str, Any]], najnowszy_trwa: bool) -> dict[str, Any]:
-    poczatki = [c for w in wpisy if w.get("MESSAGE_ID") == POCZATEK and (c := _czas_wpisu(w)) is not None]
-    czasy = [c for w in wpisy if (c := _czas_wpisu(w)) is not None]
-    konce = [c for w in wpisy if w.get("MESSAGE_ID") in IDENTYFIKATORY_KONCA and (c := _czas_wpisu(w)) is not None]
+    start, koniec_to_start = _poczatek_przebiegu(wpisy)
+    if start is None:
+        czasy = [c for w in wpisy if (c := _czas_wpisu(w)) is not None]
+        start = min(czasy) if czasy else None
+    konce = _znaczniki(wpisy, tuple(i for i in IDENTYFIKATORY_KONCA if not (koniec_to_start and i == KONIEC_ZADANIA)))
     nieudany = any(
         w.get("MESSAGE_ID") in (NIEUDANY_START, WYNIK_JEDNOSTKI) or (w.get("MESSAGE_ID") == KONIEC_ZADANIA and w.get("JOB_RESULT") not in (None, "done"))
         for w in wpisy
     )
-    powiodl_sie = any(w.get("MESSAGE_ID") == KONIEC_ZADANIA and w.get("JOB_RESULT") == "done" for w in wpisy) or any(
-        w.get("MESSAGE_ID") == WYJSCIE_PROCESU and "successfully" in _tekst_wpisu(w) for w in wpisy
+    powiodl_sie = any(w.get("MESSAGE_ID") == WYJSCIE_PROCESU for w in wpisy) or (
+        not koniec_to_start and any(w.get("MESSAGE_ID") == KONIEC_ZADANIA and w.get("JOB_RESULT") == "done" for w in wpisy)
     )
-    start = min(poczatki) if poczatki else (min(czasy) if czasy else None)
     koniec = max(konce) if konce else None
     if nieudany:
         wynik = "blad"
@@ -107,6 +133,10 @@ def _przebieg(identyfikator: str, wpisy: list[dict[str, Any]], najnowszy_trwa: b
     }
 
 
+def _grupa_ma_poczatek(wpisy: list[dict[str, Any]]) -> bool:
+    return _poczatek_przebiegu(wpisy)[0] is not None or any(w.get("MESSAGE_ID") == NIEUDANY_START for w in wpisy)
+
+
 def przebiegi(wpisy: list[dict[str, Any]], dziala_teraz: bool, maks: int = MAKS_PRZEBIEGOW) -> list[dict[str, Any]]:
     """Najnowsze przebiegi (od najnowszego) z wpisów menedżera systemd posortowanych dowolnie."""
     grupy: dict[str, list[dict[str, Any]]] = {}
@@ -115,7 +145,7 @@ def przebiegi(wpisy: list[dict[str, Any]], dziala_teraz: bool, maks: int = MAKS_
         if isinstance(identyfikator, str) and WZOR_WYWOLANIA.fullmatch(identyfikator):
             grupy.setdefault(identyfikator, []).append(wpis)
     # Najstarsza grupa może być obcięta limitem odczytu (bez wpisu o starcie) — taka nie ma początku, więc nie jest przebiegiem.
-    pelne = {i: g for i, g in grupy.items() if any(w.get("MESSAGE_ID") == POCZATEK for w in g)}
+    pelne = {i: g for i, g in grupy.items() if _grupa_ma_poczatek(g)}
     kolejnosc = sorted(pelne, key=lambda i: min(c for w in pelne[i] if (c := _czas_wpisu(w)) is not None), reverse=True)
     return [_przebieg(identyfikator, pelne[identyfikator], dziala_teraz and numer == 0) for numer, identyfikator in enumerate(kolejnosc[:maks])]
 
@@ -190,17 +220,15 @@ def _odmowa(kod_wyjscia: int, bledy: bytes, serwer: str) -> BladAkcji:
 class ZadaniaSerwerow:
     """Odczyt szczegółów zadania na wskazanym serwerze: w procesie usługi na tym, przez SSH na pozostałych."""
 
-    def __init__(self, ustawienia: Callable[[], Ustawienia], poprzednia: dict[str, Any],
-                 uruchom: Callable[..., subprocess.CompletedProcess[bytes]] = subprocess.run) -> None:
+    def __init__(self, ustawienia: Callable[[], Ustawienia], uruchom: Callable[..., subprocess.CompletedProcess[bytes]] = subprocess.run) -> None:
         self._ustawienia = ustawienia
-        self._poprzednia = poprzednia
         self._uruchom = uruchom
         self.program_zdalny: list[str] = [NAKLADKA]
 
     def szczegoly(self, serwer: str, timer: str) -> dict[str, Any]:
         ustawienia = self._ustawienia()
         if serwer == ustawienia.serwer:
-            return szczegoly(Kontekst(ustawienia, self._poprzednia), timer)
+            return szczegoly(Kontekst(ustawienia), timer)
         sasiad = ustawienia.sasiad(serwer)
         if sasiad is None or not sasiad.ssh or sasiad.wylaczony:
             raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście albo jest wyłączony.")

@@ -61,6 +61,44 @@ def _usluga(jednostka: str, opis: str, stan: str, teraz: datetime, **pola: Any) 
     return wynik
 
 
+def _zadanie(timer: str, opis: str, harmonogram: str, teraz: datetime, **pola: Any) -> dict[str, Any]:
+    wynik = {
+        "zadanie": timer, "usluga": timer.replace(".timer", ".service"), "opis": opis, "grupa": "danaco", "harmonogram": harmonogram, "okres_s": 86400, "wlaczone": True,
+        "timer_awaria": False, "autostart": True, "zmiana_mozliwa": True, "chronione": False, "uruchom_mozliwe": True, "dziala_teraz": False,
+        "ostatnie": _iso(teraz - timedelta(hours=2)), "nastepne": _iso(teraz + timedelta(hours=10)), "wynik": "sukces", "wynik_systemd": "success", "kod_wyjscia": None,
+        "sygnal": None, "komunikat": None, "uruchomiono": _iso(teraz - timedelta(hours=2)), "zakonczono": _iso(teraz - timedelta(hours=2) + timedelta(seconds=8)),
+        "czas_trwania_s": 8.0, "zalegle": False, "zalegle_od": None, "kopia": "kopia" in timer or "backup" in timer, "przejsciowe": False,
+    }
+    wynik.update(pola)
+    return wynik
+
+
+def _zadania(teraz: datetime) -> dict[str, Any]:
+    lista = [
+        _zadanie("danaco-aio-kopia.timer", "Danaco: kopia zapasowa AIO", "codziennie o 21:15 UTC (23:15 w Polsce)", teraz, wynik="blad", wynik_systemd="exit-code", kod_wyjscia=3,
+                 komunikat="program zadania zakończył pracę z błędem (kod wyjścia 3)", chronione=True),
+        _zadanie("danaco-wtyczki-synchronizacja.timer", "Danaco: synchronizacja wtyczek", "codziennie o 04:45 UTC (06:45 w Polsce)", teraz, zalegle=True,
+                 zalegle_od=_iso(teraz - timedelta(days=4)), ostatnie=_iso(teraz - timedelta(days=4))),
+        _zadanie("danaco-nexus-seo-agregaty.timer", "Danaco Nexus: agregaty SEO", "co godzinę", teraz, wynik="trwa", dziala_teraz=True, uruchom_mozliwe=False,
+                 zakonczono=None, czas_trwania_s=None, uruchomiono=_iso(teraz - timedelta(seconds=30))),
+        _zadanie("danaco-kosz-czysc.timer", "Opróżnianie kosza z wpisów starszych niż doba", "codziennie o 21:45 UTC (23:45 w Polsce)", teraz, chronione=True),
+        _zadanie("danaco-haslo-wyslij.timer", "Danaco: wysyłka haseł", "co 15 minut; pierwszy raz 2 minuty po uruchomieniu serwera", teraz, okres_s=900),
+        _zadanie("danaco-nexus-raport-marzy.timer", "Danaco Nexus: raport tygodniowy", "w każdy poniedziałek o 07:00 w Polsce", teraz, wynik="brak", ostatnie=None,
+                 uruchomiono=None, zakonczono=None, czas_trwania_s=None),
+        _zadanie("danaco-nexus-2-releases-intake.timer", "Danaco Nexus 2: odbiór wydań", "co 15 minut", teraz, wlaczone=False, autostart=False, nastepne=None),
+        _zadanie("danaco-diagnostic-proba-zadania.timer", "Próba tymczasowa", "jednorazowo, 30 sekund po włączeniu timera", teraz, zmiana_mozliwa=False, przejsciowe=True,
+                 chronione=True),
+        _zadanie("danaco-diagnostic-restart.timer", "Ponowne uruchomienie serwera", "jednorazowo, 15 sekund po włączeniu timera", teraz, uruchom_mozliwe=False, zmiana_mozliwa=False,
+                 przejsciowe=True, chronione=True),
+        _zadanie("apt-daily.timer", "Daily apt download activities", "codziennie o 06:00 i 18:00 UTC (08:00 i 20:00 w Polsce)", teraz, grupa="systemowe", chronione=True),
+        _zadanie("logrotate.timer", "Daily rotation of log files", "codziennie o 00:00 UTC (02:00 w Polsce)", teraz, grupa="systemowe", chronione=True),
+        _zadanie("man-db.timer", "Daily man-db regeneration", "codziennie o 00:00 UTC (02:00 w Polsce)", teraz, grupa="systemowe"),
+        _zadanie("e2scrub_all.timer", "Periodic ext4 Online Metadata Check", "w każdą niedzielę o 03:10 UTC (05:10 w Polsce)", teraz, grupa="systemowe", okres_s=604800,
+                 wynik="blad", wynik_systemd="signal", sygnal=9, komunikat="program zadania został nagle przerwany przez system albo inny program (sygnał) (sygnał 9, SIGKILL)"),
+    ]
+    return {"dostepne": True, "lista": lista, "zmierzono": _iso(teraz), "z_bledem": 2, "zalegle": 1}
+
+
 def _trend(teraz: datetime) -> dict[str, Any]:
     punkty = []
     for i in range(60):
@@ -171,7 +209,12 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
                   "sesje": [{"id": "{s2}", "zadanie": "vspc-danaco-nexus-14d_retention", "rodzaj": "Backup", "stan": "failed", "rozpoczeto": _iso(teraz - timedelta(hours=3)), "zakonczono": _iso(teraz - timedelta(hours=2)), "blad": "Snapshot overflow"},
                             {"id": "{s1}", "zadanie": "vspc-danaco-nexus-14d_retention", "rodzaj": "Backup", "stan": "success", "rozpoczeto": _iso(teraz - timedelta(hours=27)), "zakonczono": _iso(teraz - timedelta(hours=26)), "blad": None}],
                   "ostatnia_udana": _iso(teraz - timedelta(hours=26)), "zmierzono": _iso(teraz)},
+        "zadania": _zadania(teraz),
         "alarmy": [
+            {"id": "zadanie:danaco-aio-kopia.timer:blad:krytyczny", "poziom": "krytyczny", "obszar": "zadanie",
+             "tekst": "Kopia zapasowa nie została wykonana. Zadanie danaco-aio-kopia zakończyło się błędem 2 godz. temu: program zadania zakończył pracę z błędem (kod wyjścia 3).",
+             "od": _iso(teraz - timedelta(hours=2)), "cel": "danaco-aio-kopia.timer",
+             "rada": "Kopia zapasowa nie powstała. Sprawdź dziennik zadania na jego stronie i uruchom je ponownie przyciskiem „Uruchom teraz”."},
             {"id": "dysk:psi-io_full10:krytyczny", "poziom": "krytyczny", "obszar": "dysk", "tekst": "Programy stoją, bo dysk nie nadąża z odczytem i zapisem (37% czasu w ostatnich 10 sekundach). Serwer zwalnia.",
              "od": _iso(teraz - timedelta(minutes=1)), "cel": None, "rada": "Sprawdź, czy trwa duże kopiowanie albo kopia zapasowa. Jeśli nie, przejrzyj procesy czekające na dysk."},
             {"id": "dysk:/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco:ostrzezenie", "poziom": "ostrzezenie", "obszar": "dysk",

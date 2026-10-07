@@ -13,11 +13,13 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const SERWER = "danaco-nexus";
 const TRASY = [
   "#/", "#/serwer/danaco-nexus", "#/serwer/danaco-server",
-  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
+  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
   "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap",
   "#/serwer/danaco-nexus/pamiec/grupy/" + encodeURIComponent("sesja:session-12.scope (admin)"),
   "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/procesy/544015-545015",
   "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1",
+  "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/serwer/danaco-nexus/zadania/danaco-nexus-seo-agregaty.timer", "#/serwer/danaco-nexus/zadania/apt-daily.timer", "#/serwer/danaco-nexus/zadania/danaco-nie-ma.timer",
+  "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("zadanie:danaco-aio-kopia.timer:blad:krytyczny"),
   "#/serwer/danaco-nexus/maszyny/linux-1", "#/serwer/danaco-nexus/sesje/7101-8101",
   "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("usluga:danaco-zapis-kontrola.service:ostrzezenie"),
   "#/pomoc", "#/pomoc/slowniczek", "#/nie/ma/takiej", "#/serwer/nieznany",
@@ -234,7 +236,7 @@ function problemyUkladu() {
 }
 
 async function scenariuszUkladu(przegladarka) {
-  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/procesy/7002-8002",
+  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/procesy/7002-8002",
     "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("dysk:/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco:ostrzezenie")];
   for (const szerokosc of [400, 820, 1366, 1920]) {
     for (const schemat of ["light", "dark"]) {
@@ -699,6 +701,9 @@ async function scenariuszOkienKazdejNaprawy(przegladarka) {
     ["zwolnienie pamięci (naprawy)", "#/serwer/danaco-nexus/naprawy", ".karta-naprawy button:text-is('Zwolnij pamięć podręczną')"],
     ["zatrzymanie maszyny (szczegóły maszyny)", "#/serwer/danaco-nexus/maszyny/windows-1", ".panel-akcji button"],
     ["restart serwera (naprawy)", "#/serwer/danaco-nexus/naprawy", ".karta-naprawy button:text-is('Uruchom serwer ponownie')"],
+    ["uruchom zadanie teraz (lista zadań)", "#/serwer/danaco-nexus/zadania", "#tabela-zadania-danaco button:text-is('Uruchom teraz')"],
+    ["wyłącz zadanie (szczegóły zadania)", "#/serwer/danaco-nexus/zadania/danaco-haslo-wyslij.timer", ".panel-akcji button:text-is('Wyłącz zadanie')"],
+    ["włącz zadanie (szczegóły zadania)", "#/serwer/danaco-nexus/zadania/danaco-nexus-2-releases-intake.timer", ".panel-akcji button:text-is('Włącz zadanie')"],
   ];
   for (const [nazwa, trasa, selektor] of przyciski) {
     await przejdz(strona, trasa);
@@ -712,6 +717,128 @@ async function scenariuszOkienKazdejNaprawy(przegladarka) {
     await okno.getByRole("button", { name: "Anuluj" }).click();
   }
   wynik("okna każdej naprawy: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+/* ---------- Zadania zaplanowane ---------- */
+
+async function scenariuszZadan(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/"));
+  await naZywo(strona);
+  const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  const wiersze = (tabela) => strona.locator(`#${tabela} tbody tr:not(.wiersz-pusty)`);
+  const nazwyWierszy = (tabela) => strona.locator(`#${tabela} tbody tr:not(.wiersz-pusty) td.komorka-glowna .nazwa-wiersza`).allInnerTexts();
+
+  const pulpit = await widok();
+  wynik("zadania, pulpit: kafelek każdego serwera pokazuje liczbę zadań z błędem", (pulpit.match(/Zadania z błędem: 2/g) || []).length === 2, pulpit.slice(0, 300));
+  wynik("zadania, pulpit: karta w skrócie sumuje zadania z błędem obu serwerów", /Zadania z błędem 4/.test(await strona.locator(".skrot").innerText().then((t) => t.replace(/\s+/g, " "))));
+  const kafelki = await strona.locator(".kafelki-obszarow").count();
+  await przejdz(strona, "#/serwer/danaco-nexus");
+  wynik("zadania, strona serwera: kafelek obszaru „Zadania” z liczbą zadań i błędów", /Zadania\s+13 zadań, 2 z błędem, 1 spóźnione/.test((await strona.locator(".kafelki-obszarow").innerText()).replace(/\s+/g, " ")), String(kafelki));
+
+  await przejdz(strona, "#/serwer/danaco-nexus/zadania");
+  await strona.locator("#tabela-zadania-danaco").waitFor({ timeout: 8000 });
+  const statystyki = (await strona.locator(".statystyki").innerText()).replace(/\s+/g, " ");
+  wynik("zadania: statystyki — zadania, z błędem, spóźnione, trwają, wyłączone", /13 zadania/i.test(statystyki) && /2 z błędem/i.test(statystyki) && /1 spóźnione/i.test(statystyki) && /1 trwają teraz/i.test(statystyki) && /1 wyłączone/i.test(statystyki), statystyki);
+  const danaco = await nazwyWierszy("tabela-zadania-danaco");
+  wynik("zadania: zadania Danaco, najpierw z błędem i spóźnione", danaco.length === 9 && danaco[0] === "danaco-aio-kopia" && danaco[1] === "danaco-wtyczki-synchronizacja", danaco.join(", "));
+  const kopia = (await strona.locator("#tabela-zadania-danaco tbody tr").first().innerText()).replace(/\s+/g, " ");
+  wynik("zadania: wiersz z błędem pokazuje wynik, przyczynę i harmonogram prostym językiem", /Błąd/.test(kopia) && /kod wyjścia 3/.test(kopia) && /codziennie o 21:15 UTC \(23:15 w Polsce\)/.test(kopia), kopia);
+  wynik("zadania: zadanie spóźnione ma plakietkę „Spóźnione”", /Spóźnione/.test((await strona.locator("#tabela-zadania-danaco tbody tr").nth(1).innerText())));
+  wynik("zadania: trwające zadanie nie ma przycisku, tylko „Trwa teraz”", /Trwa teraz/.test(await strona.locator("#tabela-zadania-danaco tbody tr", { hasText: "danaco-nexus-seo-agregaty" }).innerText()));
+  wynik("zadania: zadanie bez możliwości uruchomienia jest oznaczone jako niedostępne", /Niedostępne/i.test(await strona.locator("#tabela-zadania-danaco tbody tr", { hasText: "danaco-diagnostic-restart" }).innerText()));
+  wynik("zadania: wyłączone zadanie ma plakietkę „Wyłączone” i brak następnego uruchomienia", /Wyłączone/.test(await strona.locator("#tabela-zadania-danaco tbody tr", { hasText: "danaco-nexus-2-releases-intake" }).textContent()));
+  wynik("zadania: zadania systemowe są zwinięte", (await strona.locator("#tabela-zadania-systemowe").count()) === 0 && /Pokaż zadania systemowe \(4\)/i.test(await widok()));
+  await strona.getByRole("button", { name: "Pokaż zadania systemowe (4)" }).click();
+  await strona.locator("#tabela-zadania-systemowe").waitFor({ timeout: 5000 });
+  wynik("zadania: po rozwinięciu widać cztery zadania systemowe", (await nazwyWierszy("tabela-zadania-systemowe")).length === 4);
+  await strona.getByRole("button", { name: "Ukryj zadania systemowe (4)" }).click();
+  wynik("zadania: zadania systemowe można znów zwinąć", (await strona.locator("#tabela-zadania-systemowe").count()) === 0);
+
+  await strona.getByRole("button", { name: /Wymagają uwagi/ }).click();
+  wynik("zadania: filtr „Wymagają uwagi” pokazuje błąd, spóźnienie i błąd systemowy (grupa systemowa sama się rozwija)",
+    (await wiersze("tabela-zadania-danaco").count()) === 2 && (await wiersze("tabela-zadania-systemowe").count()) === 1, (await nazwyWierszy("tabela-zadania-danaco")).join(", "));
+  await strona.getByRole("button", { name: /^Danaco \(/ }).click();
+  wynik("zadania: filtr „Danaco” ukrywa zadania systemowe", (await wiersze("tabela-zadania-danaco").count()) === 9 && (await strona.getByText("Zadania systemowe", { exact: true }).count()) === 0);
+  await strona.getByRole("button", { name: /^Wszystkie \(/ }).click();
+  await strona.getByPlaceholder("Szukaj zadania").fill("kosz");
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-zadania-danaco tbody tr:not(.wiersz-pusty)").length === 1);
+  wynik("zadania: szukanie po nazwie zawęża listę", (await nazwyWierszy("tabela-zadania-danaco"))[0] === "danaco-kosz-czysc");
+  await strona.getByPlaceholder("Szukaj zadania").fill("zzzz");
+  wynik("zadania: pusty wynik szukania daje podpowiedź z „Wyczyść filtr”", /Żadne zadanie nie pasuje do filtra/.test(await widok()));
+  await strona.getByRole("button", { name: "Wyczyść filtr" }).first().click();
+
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok" });
+  await strona.locator("#tabela-zadania-danaco tbody tr", { hasText: "danaco-kosz-czysc" }).getByRole("button", { name: "Uruchom teraz" }).click();
+  const okno = strona.locator("#okno-akcji");
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  const przygotowanie = (await licznik()).ostatniePrzygotowanie;
+  wynik("zadania: „Uruchom teraz” prosi usługę o przygotowanie akcji dla właściwego timera", przygotowanie && przygotowanie.akcja === "uruchom-zadanie-teraz" && przygotowanie.cel.jednostka === "danaco-kosz-czysc.timer" && przygotowanie.serwer === "danaco-nexus", JSON.stringify(przygotowanie));
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  wynik("zadania: po potwierdzeniu akcja jest wykonana i okno pokazuje sukces", /Naprawa wykonana/.test(await okno.innerText()) && (await licznik()).wykonaj >= 1);
+  await strona.keyboard.press("Escape");
+
+  await przejdz(strona, "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer");
+  await strona.locator("#tabela-przebiegi-zadania").waitFor({ timeout: 8000 });
+  const szczegoly = await widok();
+  wynik("zadania, szczegóły: tytuł, harmonogram i wynik", /danaco-aio-kopia/.test(await tytul(strona)) && /codziennie o 21:15 UTC \(23:15 w Polsce\)/.test(szczegoly) && /Błąd/.test(szczegoly), szczegoly.slice(0, 200));
+  wynik("zadania, szczegóły: przyczyna błędu z kodem wyjścia", /Co poszło nie tak.*kod wyjścia 3/.test(szczegoly) && /To kopia zapasowa/.test(szczegoly));
+  wynik("zadania, szczegóły: historia ma trzy przebiegi z wynikami", (await wiersze("tabela-przebiegi-zadania").count()) === 3 && /Udany/.test(szczegoly) && /Bez wpisu o końcu/.test(szczegoly));
+  const dziennik = await strona.locator(".dziennik-zadania").innerText();
+  wynik("zadania, szczegóły: dziennik ostatniego przebiegu z kolorami poziomów i bez sekretów", /pg_dump: error/.test(dziennik) && /password=•••/.test(dziennik) && !/hunter2/.test(dziennik)
+    && (await strona.locator(".dziennik-zadania .tekst-krytyczne").count()) === 2 && (await strona.locator(".dziennik-zadania .tekst-uwaga").count()) === 1, dziennik.slice(0, 160));
+  const zapytanie = (await licznik()).ostatnieSzczegolyZadania;
+  wynik("zadania, szczegóły: strona pyta o właściwy serwer i zadanie", zapytanie && zapytanie.serwer === "danaco-nexus" && zapytanie.zadanie === "danaco-aio-kopia.timer", JSON.stringify(zapytanie));
+  const panel = (await strona.locator(".panel-akcji").innerText()).replace(/\s+/g, " ");
+  wynik("zadania, szczegóły: panel „Co możesz zrobić” ma przycisk uruchomienia, a kopia jest chroniona przed wyłączeniem", /Uruchom teraz/i.test(panel) && /Chronione/i.test(panel) && !/Wyłącz zadanie/i.test(panel), panel);
+  wynik("zadania, szczegóły: ostrzeżenie o kopii w ryzyku", /Ryzyko średnie/.test(panel) || /średnie/.test(panel));
+  const alarmPowiazany = await strona.locator("nav.powiazane a", { hasText: "Alarm" }).count();
+  wynik("zadania, szczegóły: link do alarmu zadania w powiązanych", alarmPowiazany >= 1);
+
+  await przejdz(strona, "#/serwer/danaco-nexus/zadania/man-db.timer");
+  await strona.locator("#tabela-przebiegi-zadania").waitFor({ timeout: 8000 });
+  await strona.locator(".panel-akcji button", { hasText: "Wyłącz zadanie" }).click();
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  const wylaczenie = (await licznik()).ostatniePrzygotowanie;
+  wynik("zadania, szczegóły: „Wyłącz zadanie” dla zwykłego zadania prosi o właściwą akcję", wylaczenie && wylaczenie.akcja === "wylacz-zadanie" && wylaczenie.cel.jednostka === "man-db.timer", JSON.stringify(wylaczenie));
+  await strona.keyboard.press("Escape");
+  await przejdz(strona, "#/serwer/danaco-nexus/zadania/danaco-nexus-2-releases-intake.timer");
+  wynik("zadania, szczegóły: wyłączone zadanie ma przycisk „Włącz zadanie”", (await strona.locator(".panel-akcji button", { hasText: "Włącz zadanie" }).count()) === 1);
+  await przejdz(strona, "#/serwer/danaco-nexus/zadania/danaco-diagnostic-proba-zadania.timer");
+  wynik("zadania, szczegóły: zadanie tymczasowe nie ma przełącznika włączenia", /Bez zmiany/i.test(await strona.locator(".panel-akcji").innerText()));
+  await przejdz(strona, "#/serwer/danaco-nexus/zadania/danaco-nexus-seo-agregaty.timer");
+  wynik("zadania, szczegóły: trwające zadanie nie ma przycisku uruchomienia", !/Uruchom teraz/i.test(await strona.locator(".panel-akcji").innerText()) && /Trwa teraz/i.test(await strona.locator(".panel-akcji").innerText()));
+  await przejdz(strona, "#/serwer/danaco-nexus/zadania/danaco-nie-ma.timer");
+  wynik("zadania, szczegóły: zadanie, którego już nie ma, daje komunikat zamiast pustej strony", /już nie ma na serwerze/.test(await widok()));
+
+  await przejdz(strona, "#/serwer/danaco-nexus/alarmy");
+  wynik("zadania, alarmy: alarm zadania prowadzi do jego szczegółów", (await strona.locator('.alarmy a[href*="zadania/danaco-aio-kopia.timer"]').count()) >= 1 && /Kopia zapasowa nie została wykonana/.test(await widok()));
+
+  await stub("/_scenariusz", { zadania: "blad" });
+  await przejdz(strona, "#/serwer/danaco-nexus/zadania/danaco-wtyczki-synchronizacja.timer");
+  await strona.getByText(/Brak połączenia SSH/).first().waitFor({ timeout: 10000 });
+  wynik("zadania, szczegóły: błąd odczytu historii daje komunikat i przycisk „Spróbuj ponownie”", (await strona.getByRole("button", { name: "Spróbuj ponownie" }).count()) === 1);
+  await stub("/_scenariusz", { zadania: "pusty" });
+  await strona.getByRole("button", { name: "Spróbuj ponownie" }).click();
+  await strona.locator("#tabela-przebiegi-zadania").waitFor({ timeout: 10000 });
+  wynik("zadania, szczegóły: zadanie bez przebiegów pokazuje pustą historię i pusty dziennik", /nie ma jeszcze żadnych przebiegów/.test(await widok()) && /Dziennik ostatniego przebiegu jest pusty/.test(await widok()));
+  await stub("/_scenariusz", { zadania: "ok" });
+
+  await strona.setViewportSize({ width: 400, height: 900 });
+  await przejdz(strona, "#/serwer/danaco-nexus/zadania");
+  const karta = await strona.evaluate(() => getComputedStyle(document.querySelector("#tabela-zadania-danaco tbody tr")).display);
+  wynik("zadania, 400 px: wiersze tabeli są kartami", karta === "grid", karta);
+
+  const offline = await otworz(przegladarka);
+  await offline.strona.goto(plik("offline.html", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer"));
+  await offline.strona.waitForFunction(() => /Bez połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  const tekstOffline = (await offline.strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  wynik("zadania, bez połączenia: historia i dziennik wymagają połączenia, a przyciski napraw są wyłączone", /Historia i dziennik są dostępne, gdy strona ma połączenie/.test(tekstOffline)
+    && (await offline.strona.locator('.panel-akcji button:not([aria-disabled="true"])').count()) === 0, tekstOffline.slice(0, 200));
+  wynik("zadania: brak błędów skryptu", bledy.length === 0 && offline.bledy.length === 0, JSON.stringify([...bledy, ...offline.bledy]));
+  await offline.kontekst.close();
   await kontekst.close();
 }
 
@@ -872,7 +999,7 @@ async function scenariuszDostepnosc(przegladarka) {
       return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
     });
   };
-  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/pomoc"];
+  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/pomoc"];
   for (const [schemat, szerokosc] of [["light", 1366], ["dark", 1366], ["light", 400]]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat, szerokosc });
     await strona.goto(plik("zywa.html", "#/"));
@@ -922,10 +1049,10 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
-      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 });
+      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok" });
       await stub("/_stan", stanBazowy());
       try {
         await scenariusz(przegladarka);
