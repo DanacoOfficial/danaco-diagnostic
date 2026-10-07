@@ -38,6 +38,17 @@ class TestSamokontroli(PrzypadekZKatalogiem):
         self.assertEqual(sprawdzenie._klucz(u)[0][0], "BŁĄD")
         self.assertEqual(sprawdzenie._klucz(self.u)[0][0], "UWAGA")
 
+    def test_skrypt_pomiaru_musi_byc_czytelny_dla_bramy(self) -> None:
+        plik = self.u.katalog_aplikacji / "pomiar" / "o.js"
+        self.assertEqual(sprawdzenie._skrypt_pomiaru(self.u)[0], "BŁĄD")
+        plik.parent.mkdir()
+        plik.write_text("(function () {}());\n", encoding="utf-8")
+        plik.chmod(0o640)
+        self.assertEqual(sprawdzenie._skrypt_pomiaru(self.u)[0], "BŁĄD")
+        plik.chmod(0o644)
+        self.assertEqual(sprawdzenie._skrypt_pomiaru(self.u)[0], "OK")
+        self.assertIn(sprawdzenie._skrypt_pomiaru(self.u), self.wyniki())
+
 
 class TestNasluchu(PrzypadekZKatalogiem):
     def nasluch(self, wyjscie_ss: str) -> list[tuple[str, str]]:
