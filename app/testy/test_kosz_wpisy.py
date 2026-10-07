@@ -203,10 +203,23 @@ class TestPrzywracania(PodstawaKosza):
         self.assertEqual(kosz_wpisy.odczytaj_wpis(str(link), kosz_wpisy.znajdz_korzenie(self.kosz)).zrodlo, "/link-zewnetrzny")
 
     def test_brakujace_katalogi_nadrzedne_tworzone(self) -> None:
+        os.chmod(self.zrodlo, 0o755)
         wpis = self.wpis(self.zrodlo / "a" / "b", "plik.txt")
+        st = os.lstat(wpis)
         self.assertEqual([w["status"] for w in self.przywroc(wpis)], ["przywrocono"])
         self.assertTrue((self.zrodlo / "a" / "b" / "plik.txt").is_file())
-        self.assertEqual(stat.S_IMODE(os.stat(self.zrodlo / "a").st_mode) & 0o777, 0o755)
+        for katalog in (self.zrodlo / "a", self.zrodlo / "a" / "b"):
+            st_katalogu = os.stat(katalog)
+            self.assertEqual((stat.S_IMODE(st_katalogu.st_mode), st_katalogu.st_uid, st_katalogu.st_gid), (0o755, st.st_uid, st.st_gid))
+
+    def test_brakujace_katalogi_dziedzicza_grupe_po_przodku_z_setgid(self) -> None:
+        grupa = os.stat(self.zrodlo).st_gid
+        os.chmod(self.zrodlo, 0o2775)
+        wpis = self.wpis(self.zrodlo / "a" / "b", "plik.txt")
+        self.assertEqual([w["status"] for w in self.przywroc(wpis)], ["przywrocono"])
+        for katalog in (self.zrodlo / "a", self.zrodlo / "a" / "b"):
+            st_katalogu = os.stat(katalog)
+            self.assertEqual((stat.S_IMODE(st_katalogu.st_mode), st_katalogu.st_gid), (0o2775, grupa))
 
     def test_rodzic_bedacy_plikiem_daje_zrozumialy_blad(self) -> None:
         (self.zrodlo / "a").write_text("plik", encoding="utf-8")
@@ -299,6 +312,14 @@ class TestPrzywracania(PodstawaKosza):
 
 
 class TestInnegoSystemuPlikow(PodstawaKosza):
+    def setUp(self) -> None:
+        super().setUp()
+        # Kopia sprawdza wolne miejsce na prawdziwym dysku; testy nie mogą zależeć od tego, ile go akurat zostało.
+        duzo_miejsca = os.statvfs_result((4096, 4096, 1 << 40, 1 << 40, 1 << 40, 0, 0, 0, 0, 255))
+        zalozenie = mock.patch("os.statvfs", return_value=duzo_miejsca)
+        zalozenie.start()
+        self.addCleanup(zalozenie.stop)
+
     def test_kopia_gdy_to_inny_system_plikow(self) -> None:
         katalog = self.wpis(self.zrodlo, "k", None)
         (katalog / "a.txt").write_text("treść", encoding="utf-8")

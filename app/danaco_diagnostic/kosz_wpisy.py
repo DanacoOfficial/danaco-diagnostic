@@ -406,8 +406,10 @@ def _skopiuj(wpis: Wpis, katalog_docelowy: str, nazwa: str) -> str:
     return tymczasowy
 
 
-def _utworz_katalogi(katalog: str) -> None:
-    """Brakujące katalogi nadrzędne: prawa 0755 (z bitem grupy, jeśli ma go najbliższy istniejący katalog) i jego właściciel."""
+def _utworz_katalogi(katalog: str, wpis: os.stat_result) -> None:
+    """Brakujące katalogi nadrzędne. Właścicielem jest właściciel przywracanego wpisu, nie odległego przodka (pod
+    `/danaco/projekty`, należącym do root, katalog konta byłby inaczej niezapisywalny dla konta). Gdy przodek ma bit
+    setgid, grupa i jej prawa przechodzą z niego jak przy zwykłym `mkdir` (np. 2775 → 2775); inaczej grupa wpisu i 0755."""
     brakujace = []
     biezacy = katalog
     while not os.path.lexists(biezacy):
@@ -416,10 +418,19 @@ def _utworz_katalogi(katalog: str) -> None:
     if not os.path.isdir(biezacy):
         raise BladPliku("nie-katalog", f"{biezacy} nie jest katalogiem, więc nie da się tam przywrócić pliku.")
     wzor = os.stat(biezacy)
+    if wzor.st_mode & stat.S_ISGID:
+        grupa, prawa = wzor.st_gid, stat.S_ISGID | 0o700 | (wzor.st_mode & 0o075)
+    else:
+        grupa, prawa = wpis.st_gid, 0o755
     for brakujacy in reversed(brakujace):
-        os.mkdir(brakujacy, 0o755)
-        os.chown(brakujacy, wzor.st_uid, wzor.st_gid)
-        os.chmod(brakujacy, 0o755 | (wzor.st_mode & stat.S_ISGID))
+        os.mkdir(brakujacy, 0o700)
+        # Na deskryptorze, nie na ścieżce: świeżo utworzonego katalogu nie da się w tym czasie podmienić na dowiązanie.
+        deskryptor = os.open(brakujacy, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fchown(deskryptor, wpis.st_uid, grupa)
+            os.fchmod(deskryptor, prawa)
+        finally:
+            os.close(deskryptor)
 
 
 def _podziel_nazwe(nazwa: str, jest_plikiem: bool) -> tuple[str, str]:
@@ -460,7 +471,7 @@ def _przywroc_wpis(wpis: Wpis, konflikt: str, zasady: ZasadyKosza, korzenie: lis
         else:
             eksplorator._chroniona(cel)
             zamiana = True
-    _utworz_katalogi(katalog)
+    _utworz_katalogi(katalog, st)
     nazwa_celu = os.path.basename(cel)
     pary = sciezki_jednego_montowania(wpis.sciezka, katalog, nazwa_celu)
     tymczasowy: str | None = None
