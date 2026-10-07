@@ -25,6 +25,7 @@ LIMIT_WYSYLANIA_S = 600
 LIMIT_SZUKANIA_S = 60
 IP_FREEBIND = getattr(socket, "IP_FREEBIND", 15)
 MAKS_POLACZEN = 64
+MAKS_DLUGOSC_ID_CELU = 300
 LIMIT_CZASU_POLACZENIA_S = 20
 STATUSY_BLEDOW = {
     "zle-zadanie": HTTPStatus.BAD_REQUEST,
@@ -259,6 +260,24 @@ class Obsluga(BaseHTTPRequestHandler):
             self._blad("stan-niegotowy", "Usługa dopiero zbiera pierwszy stan. Spróbuj za kilka sekund.")
             return
         self._wyslij(HTTPStatus.OK, tresc)
+
+    def _id_celu_stron(self) -> str:
+        id_celu = (parse_qs(urlsplit(self.path).query).get("cel") or [""])[0]
+        if not id_celu or len(id_celu) > MAKS_DLUGOSC_ID_CELU:
+            raise BladAkcji("zle-zadanie", "Brakuje identyfikatora strony albo usługi.")
+        return id_celu
+
+    def _strony_szczegoly(self) -> None:
+        self._zalogowany(aktywnosc=False)
+        id_celu = self._id_celu_stron()
+        szczegoly = {self.usluga.ustawienia.serwer: self.usluga.monitor_stron.szczegoly(id_celu)}
+        szczegoly.update(self.usluga.sasiedzi.szczegoly_stron(id_celu))
+        self._json({"ok": True, "szczegoly": szczegoly})
+
+    def _strony_szczegoly_lokalne(self) -> None:
+        if self.brama or self.headers.get("Origin") is not None or self.zrodlo() not in adresy_sasiadow(self.usluga.ustawienia):
+            raise BladAkcji("zrodlo-niedozwolone", "Szczegóły stron tego serwera odczytuje tylko drugi serwer.")
+        self._json({"ok": True, "serwer": self.usluga.ustawienia.serwer, "szczegoly": self.usluga.monitor_stron.szczegoly(self._id_celu_stron())}, cors=False)
 
     def _strona(self) -> None:
         tresc = self.usluga.strona_html()
@@ -513,6 +532,8 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/stan"): lambda: self._stan(lokalny=False),
             ("GET", "/api/stan/lokalny"): lambda: self._stan(lokalny=True),
             ("GET", "/api/akcje/dziennik"): self._dziennik_akcji,
+            ("GET", "/api/strony/szczegoly"): self._strony_szczegoly,
+            ("GET", "/api/strony/szczegoly/lokalne"): self._strony_szczegoly_lokalne,
             ("GET", "/"): self._strona,
             ("POST", "/api/akcje/przygotuj"): self._przygotuj,
             ("POST", "/api/akcje/wykonaj"): self._wykonaj,

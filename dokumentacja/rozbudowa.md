@@ -316,3 +316,10 @@ Nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez właści
   z jednego adresu (stąd odstęp `odstep_poczty_s`); biblioteka http.client zamyka połączenie przy odpowiedzi bez treści, więc
   certyfikat czytamy przed odpowiedzią; heredoc Caddy może mieć argumenty po znaczniku (`HTML 401`). Nowe pole ustawień `strony`
   dopisuje instalator z plików startowych; nowy katalog `dane/` tworzy instalator.
+- 07.10.2026, funkcja 9, poprawka wydajności po weryfikacji: (1) wykres i przerwy poza `/api/stan` — sekcja `strony` niesie tylko
+  zwięzły stan, a szereg i przerwy dają `GET /api/strony/szczegoly?cel=` (sesja jak przy stanie; drugi serwer dopytywany tylko
+  na żądanie przez `/api/strony/szczegoly/lokalne`), strona pobiera je przy wejściu w widok celu; (2) historia zapisywana co 10 min
+  i od razu po zmianie stanu celu oraz przy zatrzymaniu usługi (wcześniej co cykl, ok. 1,4 GB na dobę); (3) własne cele sprawdzane
+  lokalnie tylko wtedy, gdy drugi serwer nie ma ich świeżych wyników z zewnątrz. Pułapka: gdy drugi serwer przestaje odpowiadać,
+  sprawdzanie lokalne rusza po utracie świeżości (3 cykle), a alarm po `potwierdzenia` kolejnych cyklach — alarm o własnej stronie
+  przy awarii drugiego serwera przychodzi więc kilka minut później niż wcześniej.

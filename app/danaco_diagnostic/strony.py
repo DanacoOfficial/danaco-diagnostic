@@ -3,9 +3,12 @@
 Każdy serwer ustala własne cele z konfiguracji Caddy i rekordów MX (`strony_cele`) i publikuje je w swoim stanie. Sprawdza:
 - cele drugiego serwera „z zewnątrz” (droga `zewnatrz`): przez publiczny DNS i publiczny adres, czyli tak jak klient z internetu —
   to ta droga decyduje o alarmach;
-- własne cele „lokalnie” (droga `lokalnie`) przez ten sam publiczny adres: nie daje alarmów, ale pokazuje stan, gdy drugi serwer
-  nie odpowiada, i pozwala odróżnić „strona nie działa” od „strony nie widać z zewnątrz”. Gdy wyniki z zewnątrz są nieświeże
-  (drugi serwer nie działa), alarm opiera się na sprawdzeniu lokalnym.
+- własne cele „lokalnie” (droga `lokalnie`) przez ten sam publiczny adres, ale tylko te, których świeżego wyniku z zewnątrz
+  nie ma (drugi serwer nie działa albo jego sprawdzanie utknęło): inaczej oba serwery podwajałyby ruch w dziennikach Caddy i poczty.
+  Takie sprawdzenie nie daje alarmów, gdy drugi serwer widzi cel, a gdy go nie widzi, alarm opiera się na sprawdzeniu lokalnym.
+
+Sekcja `strony` stanu serwera jest zwięzła (bez wykresu i przerw); szereg czasów odpowiedzi i przerwy każdego celu daje `szczegoly`
+dla widoku szczegółów.
 
 Alarm powstaje dopiero po potwierdzeniu: w każdym cyklu nieudane sprawdzenie jest powtarzane, a cel uznaje się za niedziałający po
 kilku kolejnych nieudanych cyklach (`strony.potwierdzenia`). Alarm znika sam, gdy tylko cel znów odpowiada. E-mail o alarmie
@@ -73,6 +76,7 @@ class MonitorStron:
         self._ostrzezenia: list[str] = []
         self._blokada = threading.Lock()
         self._sekcja: dict[str, Any] = {"dostepne": False, "powod": "Pierwsze sprawdzenie stron jeszcze trwa."}
+        self._szczegoly: dict[str, list[dict[str, Any]]] = {}
 
     # --- dane dla stanu serwera -----------------------------------------------------------------
 
@@ -82,6 +86,11 @@ class MonitorStron:
             if not self._ustawienia().strony.wlaczone:
                 return {"dostepne": False, "powod": "Sprawdzanie stron i usług jest wyłączone w ustawieniach tego serwera."}
             return self._sekcja
+
+    def szczegoly(self, id_celu: str) -> list[dict[str, Any]]:
+        """Szereg czasów odpowiedzi i ostatnie przerwy celu z ostatniego cyklu, osobno dla każdej drogi sprawdzania."""
+        with self._blokada:
+            return list(self._szczegoly.get(id_celu, []))
 
     # --- pomocnicze ---------------------------------------------------------------------------
 
@@ -193,18 +202,22 @@ class MonitorStron:
         historia = self._historia_dla(ustawienia)
         self._odswiez_cele_wlasne(ustawienia, teraz)
         sekcje = self._sasiedzi()
-        zadania = [(c, "lokalnie") for c in self._cele_wlasne] + [(c, "zewnatrz") for c in self._cele_sasiadow(ustawienia, sekcje)]
+        cele_sasiadow = self._cele_sasiadow(ustawienia, sekcje)
+        widziane_z_zewnatrz = self._swieze_wyniki_z_zewnatrz(sekcje, teraz, ust)
+        zadania = [(c, "lokalnie") for c in self._cele_wlasne if c.id not in widziane_z_zewnatrz] + [(c, "zewnatrz") for c in cele_sasiadow]
         resolwer = self._resolwer_dla(ust)
         ehlo = ust.nazwa_ehlo or ustawienia.rp_id or socket.getfqdn()
         with ThreadPoolExecutor(max_workers=ust.rownolegle, thread_name_prefix="strony") as pula:
             rezultaty = list(pula.map(lambda z: self._sprawdz_cel(z[0], ust, resolwer, ehlo), zadania))
         wyniki: list[dict[str, Any]] = []
+        szczegoly: dict[str, list[dict[str, Any]]] = {}
         for (cel, droga), rezultat in zip(zadania, rezultaty, strict=True):
             if rezultat is not None:
                 wyniki.append(self._zapisz_wynik(historia, ust, cel, droga, rezultat[0], rezultat[1], teraz))
-        historia.usun_nieznane({f"{droga}|{cel.id}" for cel, droga in zadania})
+                szczegoly.setdefault(cel.id, []).append(self._szczegoly_wyniku(historia, cel, droga))
+        cele = {c.id: c for c in [*self._cele_wlasne, *cele_sasiadow]}
+        historia.usun_nieznane({f"lokalnie|{c.id}" for c in self._cele_wlasne} | {f"zewnatrz|{c.id}" for c in cele_sasiadow})
         historia.zapisz()
-        cele = {c.id: c for c, _ in zadania}
         alarmy = self._alarmy(ust, cele, wyniki, sekcje, teraz)
         sekcja = {
             "dostepne": True, "zmierzono": iso(teraz), "co_ile_s": ust.co_ile_s, "adresy_wlasne": list(self._adresy),
@@ -212,6 +225,7 @@ class MonitorStron:
         }
         with self._blokada:
             self._sekcja = sekcja
+            self._szczegoly = szczegoly
 
     def _zapisz_wynik(self, historia: Historia, ust: Strony, cel: Cel, droga: str, wynik: Wynik, ocena: Ocena, teraz: float) -> dict[str, Any]:
         klucz = f"{droga}|{cel.id}"
@@ -228,10 +242,16 @@ class MonitorStron:
             "kod": wynik.kod, "czas_ms": wynik.czas_ms, "certyfikat_dni": wynik.certyfikat_dni, "certyfikat_do": wynik.certyfikat_do, "dns_zgodny": wynik.dns_zgodny,
             "dns_adresy": wynik.dns_adresy, "powody": ocena.powody, "sprawdzono": iso(teraz), "od": iso(stan.get("od")),
             "nieudane_z_rzedu": stan.get("bledy", 0), "dostepnosc": historia.dostepnosc(klucz),
-            "przerwy": [{"od": iso(p["od"]), "do": iso(p["do"]), "powod": p.get("powod")} for p in historia.przerwy(klucz, ILE_PRZERW_W_STANIE)],
-            "szereg": historia.szereg(klucz),
         }
         return wpis
+
+    @staticmethod
+    def _szczegoly_wyniku(historia: Historia, cel: Cel, droga: str) -> dict[str, Any]:
+        klucz = f"{droga}|{cel.id}"
+        return {
+            "droga": droga, "szereg": historia.szereg(klucz),
+            "przerwy": [{"od": iso(p["od"]), "do": iso(p["do"]), "powod": p.get("powod")} for p in historia.przerwy(klucz, ILE_PRZERW_W_STANIE)],
+        }
 
     @staticmethod
     def _potwierdz(historia: Historia, klucz: str, stan: dict[str, Any], ocena: Ocena, ust: Strony, teraz: float) -> None:
@@ -342,3 +362,5 @@ class MonitorStron:
             except Exception as blad:  # noqa: BLE001 — błąd jednego cyklu nie zatrzymuje sprawdzania
                 dziennik.blad_zrodla("strony", blad)
             self._zatrzymanie.wait(max(5.0, self._ustawienia().strony.co_ile_s - (time.monotonic() - poczatek)))
+        if self._historia is not None:
+            self._historia.zapisz(wymus=True)

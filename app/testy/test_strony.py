@@ -85,6 +85,9 @@ class PrzypadekMonitora(PrzypadekZKatalogiem):
     def wynik(sekcja: dict[str, Any], id_celu: str, droga: str = "lokalnie") -> dict[str, Any]:
         return next(w for w in sekcja["wyniki"] if w["id"] == id_celu and w["droga"] == droga)
 
+    def szczegoly(self, id_celu: str, droga: str = "lokalnie") -> dict[str, Any]:
+        return next(s for s in self.monitor.szczegoly(id_celu) if s["droga"] == droga)
+
     def sekcja_sasiada(self, cele: list[Cel], wyniki_zewnetrzne: list[str], zmierzono: float | None = None) -> dict[str, Any]:
         teraz = self.zegar.teraz if zmierzono is None else zmierzono
         return {"dostepne": True, "zmierzono": iso(teraz), "cele": [c.do_slownika() for c in cele],
@@ -141,7 +144,7 @@ class TestCykluSprawdzania(PrzypadekMonitora):
         self.assertEqual(sekcja["alarmy"], [])
         wynik = self.wynik(sekcja, "https:a.test")
         self.assertEqual(wynik["stan"], "ok")
-        przerwa = wynik["przerwy"][0]
+        przerwa = self.szczegoly("https:a.test")["przerwy"][0]
         self.assertIsNotNone(przerwa["do"])
         self.assertEqual(przerwa["powod"], "Serwer odmówił połączenia — usługa na tym porcie nie działa.")
         self.assertLess(przerwa["do"], iso(poczatek + 121))
@@ -197,15 +200,32 @@ class TestCykluSprawdzania(PrzypadekMonitora):
         sekcja = self.cykl()
         wynik = self.wynik(sekcja, "https:a.test")
         self.assertEqual((wynik["potwierdzony"], wynik["nieudane_z_rzedu"]), ("blad", 3))
-        self.assertEqual(len(wynik["przerwy"]), 1)
-        self.assertEqual(sekcja["alarmy"][0]["od"], wynik["przerwy"][0]["od"])
+        przerwy = self.szczegoly("https:a.test")["przerwy"]
+        self.assertEqual(len(przerwy), 1)
+        self.assertEqual(sekcja["alarmy"][0]["od"], przerwy[0]["od"])
 
-    def test_szereg_czasow_odpowiedzi_i_dostepnosc_sa_w_sekcji(self) -> None:
+    def test_szereg_czasow_odpowiedzi_i_dostepnosc_sa_w_szczegolach_a_sekcja_ich_nie_niesie(self) -> None:
         self.scenariusz.ustaw("a.test", Wynik(kod=200, czas_ms=100), Wynik(kod=200, czas_ms=300), Wynik(blad="odmowa"), Wynik(blad="odmowa"), Wynik(blad="odmowa"), DOBRY)
         sekcja = self.cykl(4)
         wynik = self.wynik(sekcja, "https:a.test")
-        self.assertEqual(wynik["szereg"], [100, 300, None, 80])
+        self.assertEqual(self.szczegoly("https:a.test")["szereg"], [100, 300, None, 80])
         self.assertEqual(wynik["dostepnosc"]["d30"], 75.0)
+        self.assertFalse({"szereg", "przerwy"} & wynik.keys())
+
+    def test_szczegoly_nieznanego_celu_sa_puste(self) -> None:
+        self.cykl()
+        self.assertEqual(self.monitor.szczegoly("https:nie-ma.test"), [])
+
+    def test_zapis_historii_jest_rzadki_ale_zmiana_stanu_zapisuje_od_razu(self) -> None:
+        plik = self.ust.katalog_danych / "strony-historia.json"
+        self.cykl()
+        zapis = plik.stat().st_mtime_ns
+        self.cykl(2)
+        self.assertEqual(plik.stat().st_mtime_ns, zapis)
+        self.scenariusz.ustaw("a.test", Wynik(blad="odmowa"))
+        self.cykl(2)
+        zapisane = json.loads(plik.read_text(encoding="utf-8"))["cele"]["lokalnie|https:a.test"]
+        self.assertEqual(zapisane["przerwy"][0]["do"], None)
 
 
 class TestKrzyzowegoSprawdzania(PrzypadekMonitora):
@@ -241,8 +261,28 @@ class TestKrzyzowegoSprawdzania(PrzypadekMonitora):
         self.scenariusz.ustaw("a.test", Wynik(blad="odmowa"))
         self.sasiedzi["danaco-server"] = (self.sekcja_sasiada([], ["https:a.test", "https:b.test", "https:test.c.test"]), self.zegar.teraz)
         sekcja = self.cykl(3)
-        self.assertEqual(self.wynik(sekcja, "https:a.test")["potwierdzony"], "blad")
         self.assertEqual(sekcja["alarmy"], [])
+
+    def test_wlasne_cele_nie_sa_sprawdzane_lokalnie_gdy_drugi_serwer_ma_swieze_wyniki_z_zewnatrz(self) -> None:
+        self.sasiedzi["danaco-server"] = (self.sekcja_sasiada([], ["https:a.test", "https:b.test"]), self.zegar.teraz)
+        sekcja = self.cykl()
+        self.assertEqual(sorted(self.scenariusz.wywolania), ["https:test.c.test"])
+        self.assertEqual([w["id"] for w in sekcja["wyniki"]], ["https:test.c.test"])
+        self.assertEqual([c["id"] for c in sekcja["cele"]], ["https:a.test", "https:b.test", "https:test.c.test"])
+
+    def test_wlasne_cele_wracaja_do_sprawdzania_lokalnego_gdy_wyniki_drugiego_serwera_sa_nieswieze(self) -> None:
+        self.sasiedzi["danaco-server"] = (self.sekcja_sasiada([], ["https:a.test", "https:b.test", "https:test.c.test"]), self.zegar.teraz)
+        self.cykl()
+        self.assertEqual(self.scenariusz.wywolania, [])
+        self.zegar.przesun(3600)
+        sekcja = self.cykl()
+        self.assertEqual(sorted(w["id"] for w in sekcja["wyniki"]), ["https:a.test", "https:b.test", "https:test.c.test"])
+
+    def test_pominiecie_sprawdzania_lokalnego_nie_kasuje_historii_celu(self) -> None:
+        self.cykl()
+        self.sasiedzi["danaco-server"] = (self.sekcja_sasiada([], ["https:a.test"]), self.zegar.teraz)
+        self.cykl()
+        self.assertIn("lokalnie|https:a.test", self.monitor._historia._cele)
 
     def test_wlasny_cel_daje_alarm_gdy_wyniki_drugiego_serwera_sa_nieswieze_albo_ich_brak(self) -> None:
         self.scenariusz.ustaw("a.test", Wynik(blad="odmowa"))

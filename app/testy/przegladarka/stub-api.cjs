@@ -4,11 +4,14 @@
 // (port zajęty od początku do końca testu, więc równoległy przebieg nie może go przejąć).
 const http = require("http");
 const fs = require("fs");
+const path = require("path");
 
 const nasluch = process.argv[2];
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+// Szczegóły stron (szereg czasów odpowiedzi i przerwy) leżą obok pliku stanu: identyfikator celu → serwer sprawdzający → lista dróg.
+const szczegolyStron = JSON.parse(fs.readFileSync(path.join(path.dirname(process.argv[3]), "szczegoly-stron.json"), "utf8"));
 let scenariusz = { przygotuj: "ok", wykonaj: "ok", stan: "ok", sesja: "ok", wygasa_s: 120 };
-let licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null };
+let licznik = { przygotuj: 0, wykonaj: 0, stan: 0, szczegoly: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null };
 let numerTokenu = 0;
 // Dodawanie serwera: każde odpytanie przesuwa etap; scenariusz.dodawanie "ok" kończy sukcesem, "brak-dostepu" błędem SSH.
 let dodawanie = null;
@@ -101,6 +104,12 @@ http.createServer((zadanie, wynik) => {
     let cialo = null;
     try { cialo = tresc ? JSON.parse(tresc) : null; } catch (blad) { cialo = null; }
     const [adresBezZapytania, zapytanie] = zadanie.url.split("?");
+    if (adresBezZapytania === "/api/strony/szczegoly") {
+      licznik.szczegoly += 1;
+      if (scenariusz.sesja === "wygasla") return odpowiedz(zadanie, wynik, 401, { ok: false, kod: "sesja-wygasla", komunikat: "Zaloguj się, żeby zobaczyć stan serwerów." });
+      if (scenariusz.szczegoly === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Wewnętrzny błąd." });
+      return odpowiedz(zadanie, wynik, 200, { ok: true, szczegoly: szczegolyStron[new URLSearchParams(zapytanie).get("cel")] || {} });
+    }
     if (adresBezZapytania === "/api/pliki/wyslij") {
       const p2 = new URLSearchParams(zapytanie);
       const katalog = p2.get("katalog");
@@ -125,7 +134,7 @@ http.createServer((zadanie, wynik) => {
         scenariusz = Object.assign(scenariusz, cialo);
         dodawanie = null;
         pliki = nowePliki();
-        licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null };
+        licznik = { przygotuj: 0, wykonaj: 0, stan: 0, szczegoly: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_stan":
         stan = cialo;

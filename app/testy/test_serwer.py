@@ -23,6 +23,16 @@ from .test_akcje import FalszywiSasiedzi
 from .test_uwierzytelnianie import PodstawaUwierzytelniania
 
 
+class FalszywyMonitorStron:
+    def szczegoly(self, id_celu: str) -> list[dict[str, Any]]:
+        return [{"droga": "lokalnie", "szereg": [80, None], "przerwy": []}] if id_celu == "https:a.test" else []
+
+
+class FalszywiSasiedziStron:
+    def szczegoly_stron(self, id_celu: str) -> dict[str, list[dict[str, Any]]]:
+        return {"danaco-server": [{"droga": "zewnatrz", "szereg": [90], "przerwy": []}]} if id_celu == "https:a.test" else {}
+
+
 class FalszywaUsluga:
     def __init__(self, ustawienia: Any, akcje: Akcje, uw: Uwierzytelnianie) -> None:
         self.ustawienia = ustawienia
@@ -32,6 +42,8 @@ class FalszywaUsluga:
         self.lokalny: bytes | None = None
         self.zbiorczy: bytes | None = None
         self.html: bytes | None = None
+        self.monitor_stron = FalszywyMonitorStron()
+        self.sasiedzi = FalszywiSasiedziStron()
 
     def akcje_dostepne(self) -> tuple[bool, str | None]:
         return self.uw.dostepnosc()[:2]
@@ -124,6 +136,25 @@ class TestTras(PodstawaSerwera):
         self.usluga.lokalny = b'{"serwer":"danaco-nexus"}'
         self.assertEqual(self.zapytanie("GET", "/api/stan")[2], b'{"serwery":{}}')
         self.assertEqual(self.zapytanie("GET", "/api/stan/lokalny")[2], b'{"serwer":"danaco-nexus"}')
+
+    def test_szczegoly_stron_wymagaja_sesji_i_lacza_serwer_z_drugim(self) -> None:
+        sciezka = "/api/strony/szczegoly?cel=https%3Aa.test"
+        status, _, dane = self.json("GET", sciezka, naglowki={"Origin": "null"})
+        self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        status, _, dane = self.json("GET", sciezka, naglowki={"Origin": "null", "Authorization": "Bearer " + self.zaloguj()})
+        self.assertEqual(status, 200)
+        self.assertEqual(sorted(dane["szczegoly"]), ["danaco-nexus", "danaco-server"])
+        self.assertEqual(dane["szczegoly"]["danaco-nexus"][0]["szereg"], [80, None])
+
+    def test_szczegoly_stron_odrzucaja_brak_albo_zbyt_dlugi_identyfikator(self) -> None:
+        self.assertEqual(self.json("GET", "/api/strony/szczegoly")[0], 400)
+        self.assertEqual(self.json("GET", "/api/strony/szczegoly?cel=" + "a" * 301)[0], 400)
+
+    def test_szczegoly_lokalne_tylko_dla_drugiego_serwera(self) -> None:
+        status, _, dane = self.json("GET", "/api/strony/szczegoly/lokalne?cel=https%3Aa.test")
+        self.assertEqual((status, dane["serwer"], dane["szczegoly"][0]["droga"]), (200, "danaco-nexus", "lokalnie"))
+        status, _, dane = self.json("GET", "/api/strony/szczegoly/lokalne?cel=https%3Aa.test", naglowki={"Origin": "null"})
+        self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
 
     def test_strona(self) -> None:
         self.assertEqual(self.zapytanie("GET", "/")[0], 503)

@@ -943,6 +943,13 @@ async function scenariuszStron(przegladarka) {
   wynik("strony: odnośnik do strony otwiera nową kartę bez przekazywania powiązania", (await otworz2.getAttribute("href")) === "https://e-kancelaria.app/" && (await otworz2.getAttribute("target")) === "_blank" && /noopener/.test(await otworz2.getAttribute("rel")));
   const okruszki = await strona.locator(".okruszki li").allInnerTexts();
   wynik("strony: okruszki prowadzą z pulpitu przez listę", okruszki.length === 3 && /strony i usługi/i.test(okruszki[1]), okruszki.join(" / "));
+  wynik("strony: szczegóły są pobierane osobną trasą, a nie ze stanu zbiorczego", (await licznik()).szczegoly >= 1);
+  await stub("/_scenariusz", { szczegoly: "blad" });
+  await przejdz(strona, "#/strony/" + encodeURIComponent("https:danaco-lex.pl"));
+  await strona.waitForFunction(() => /Nie udało się pobrać wykresu i przerw/.test((document.querySelector("#widok") || {}).textContent || ""), null, { timeout: 6000 });
+  const bezSzczegolow = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  wynik("strony: błąd pobrania szczegółów zastępuje wykres komunikatem, a reszta widoku zostaje", /Sprawdzenia/.test(bezSzczegolow) && (await strona.locator("figure.wykres").count()) === 0, bezSzczegolow.slice(0, 300));
+  await stub("/_scenariusz", { szczegoly: "ok" });
   await strona.goBack();
   await czekajNaTytul(strona, /^Strony i usługi$/);
   await przejdz(strona, "#/strony/" + encodeURIComponent("poczta:mail.danaco-nexus.pl:587"));

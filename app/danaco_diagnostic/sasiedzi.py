@@ -11,7 +11,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN, iso
@@ -233,6 +233,26 @@ class Sasiedzi:
             if kod == 200 and isinstance(dane, dict) and dane.get("serwer") == sasiad.serwer:
                 return dane, (time.monotonic() - poczatek) * 1000
         return None
+
+    def szczegoly_stron(self, id_celu: str) -> dict[str, list[dict[str, Any]]]:
+        """Szereg czasów odpowiedzi i przerwy celu od drugich serwerów, pobierane tylko na żądanie widoku szczegółów (bez drogi SSH)."""
+        wynik: dict[str, list[dict[str, Any]]] = {}
+        for sasiad in self.ustawienia.sasiedzi:
+            if sasiad.wylaczony:
+                continue
+            for adres in sasiad.adresy:
+                polaczenie = _polacz(adres)
+                try:
+                    polaczenie.request("GET", "/api/strony/szczegoly/lokalne?cel=" + quote(id_celu, safe=""), headers={"Accept": "application/json"})
+                    kod, dane = _odpowiedz_json(polaczenie)
+                except (OSError, ValueError, http.client.HTTPException):
+                    continue
+                finally:
+                    polaczenie.close()
+                if kod == 200 and isinstance(dane, dict) and dane.get("serwer") == sasiad.serwer and isinstance(dane.get("szczegoly"), list):
+                    wynik[sasiad.serwer] = dane["szczegoly"]
+                    break
+        return wynik
 
     def _stan_przez_ssh(self, sasiad: Sasiad) -> tuple[dict[str, Any], float] | None:
         if not sasiad.ssh:

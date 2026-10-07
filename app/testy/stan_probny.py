@@ -111,7 +111,26 @@ def alarm_strony(teraz: datetime) -> dict[str, Any]:
     }
 
 
+POLA_SZCZEGOLOW_STRON = ("szereg", "przerwy")
+
+
 def sekcja_stron(teraz: datetime, serwer: str) -> dict[str, Any]:
+    """Zwięzła sekcja `strony` stanu serwera, taka jak w `/api/stan`: bez szeregu czasów odpowiedzi i przerw."""
+    sekcja = _sekcja_stron_pelna(teraz, serwer)
+    sekcja["wyniki"] = [{k: v for k, v in w.items() if k not in POLA_SZCZEGOLOW_STRON} for w in sekcja["wyniki"]]
+    return sekcja
+
+
+def szczegoly_stron(teraz: datetime) -> dict[str, dict[str, list[dict[str, Any]]]]:
+    """Szczegóły z trasy `/api/strony/szczegoly`: identyfikator celu → serwer sprawdzający → szereg i przerwy każdej drogi."""
+    wynik: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    for serwer in ("danaco-nexus", "danaco-server"):
+        for w in _sekcja_stron_pelna(teraz, serwer)["wyniki"]:
+            wynik.setdefault(w["id"], {}).setdefault(serwer, []).append({"droga": w["droga"], **{k: w[k] for k in POLA_SZCZEGOLOW_STRON}})
+    return wynik
+
+
+def _sekcja_stron_pelna(teraz: datetime, serwer: str) -> dict[str, Any]:
     """Sekcja `strony` stanu serwera: własne cele (sprawdzane lokalnie) i cele drugiego serwera (sprawdzane z zewnątrz), z jedną awarią i kilkoma uwagami."""
     inny = "danaco-server" if serwer == "danaco-nexus" else "danaco-nexus"
     nexus = [

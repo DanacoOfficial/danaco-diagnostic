@@ -918,6 +918,7 @@ const app = {
   narysowanaTrasa: null,
   nr: 0,
   dziennik: { wpisy: null, pobrano: 0, blad: null, trwa: false },
+  stronySzczegoly: { id: null, dane: null, pobrano: 0, blad: null, trwa: false },
   hasloZablokowane: false,
   biletResetu: null,
   sesja: null,
@@ -4117,19 +4118,20 @@ function widokCelStrony(t) {
   else lead = "Nie udało się sprawdzić.";
   if (e.nieaktualny) lead += " Wynik jest nieaktualny: serwer, który sprawdza, nie odpowiada.";
   const dostepnosc = w && w.dostepnosc && typeof w.dostepnosc === "object" ? w.dostepnosc : {};
-  const szereg = w ? tablica(w.szereg) : [];
+  const sz = szczegolyWyniku(e.id, w);
+  const szereg = sz ? tablica(sz.szereg) : [];
   const cykl = liczbaLub(pobierz(sekcjeStron().find((x) => x.serwer === (w && w.sprawdzajacy)), "sekcja", "co_ile_s"), 120);
   const koniec = w ? ms(w.sprawdzono) : null;
   const czasy = szereg.map((_, i) => (koniec === null ? null : new Date(koniec - (szereg.length - 1 - i) * cykl * 1000).toISOString()));
   const wartosci = szereg.map((v) => (Number.isFinite(v) ? v : null));
   const skonczone = wartosci.filter((v) => v !== null);
-  const wykresWezel = szereg.length > 1 && koniec !== null
+  const wykresWezel = (sz ? null : brakSzczegolowStron(e.id)) || (szereg.length > 1 && koniec !== null
     ? wykres({
       klucz: "strony|" + e.id, tytul: "Czas odpowiedzi", nazwaWartosci: "czas odpowiedzi", czasy, serie: [{ nazwa: "Czas odpowiedzi", wartosci }],
       maks: ladnyMaks((skonczone.length ? Math.max(...skonczone) : 0) * 1.15, 200, 100), format: (v) => (Number.isFinite(v) ? liczba(v, 0) + " ms" : null),
       awarie: wartosci.map((v) => v === null), opisBraku: "brak odpowiedzi", okres: "w ostatnich sprawdzeniach", opis: "Czas odpowiedzi w ostatnich sprawdzeniach. Czerwona kreska to sprawdzenie bez odpowiedzi.",
     })
-    : pustyKomunikat("Za mało sprawdzeń, żeby narysować wykres.", "info");
+    : pustyKomunikat("Za mało sprawdzeń, żeby narysować wykres.", "info"));
   const wiersze = e.wyniki.slice().sort((a, b) => (a.droga === b.droga ? 0 : (a.droga === "zewnatrz" ? -1 : 1))).map((x) => {
     const d = x.dostepnosc && typeof x.dostepnosc === "object" ? x.dostepnosc : {};
     const [p, t2] = stanCeluStrony({ stan: WAGA_STANU_STRONY[x.stan] !== undefined ? x.stan : "nieznany", krytyczny: x.stan === "blad" && c.poziom_maks !== "informacja" });
@@ -4142,7 +4144,7 @@ function widokCelStrony(t) {
       },
     };
   });
-  const przerwy = e.wyniki.flatMap((x) => tablica(x.przerwy).map((p) => ({ p, x }))).sort((a, b) => String(b.p.od).localeCompare(String(a.p.od)));
+  const przerwy = e.wyniki.flatMap((x) => tablica((szczegolyWyniku(e.id, x) || {}).przerwy).map((p) => ({ p, x }))).sort((a, b) => String(b.p.od).localeCompare(String(a.p.od)));
   return {
     tytul: c.nazwa, okruszki, kicker: RODZAJE_CELU[c.rodzaj] + " · " + tekstLub(c.serwer, "—"), h1: c.nazwa, h1Dlugi: c.nazwa.length > 28, plakietka: plakietka(poziom, tekst), lead,
     akcjePasma: [c.typ === "https" && c.rodzaj !== "domena" ? h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: "https://" + c.host + (c.sciezka || "/"), target: "_blank", rel: "noopener noreferrer", klucz: "otworz-strone" }, "Otwórz stronę") : null, linkStrzalka("Strony i usługi", adresStron())].filter(Boolean),
@@ -4171,7 +4173,7 @@ function widokCelStrony(t) {
         wiersze, pusty: "Brak wyników sprawdzenia.",
       })),
       blok({ klucz: "strony-przerwy", tytul: "Przerwy z ostatnich 30 dni", klasaTytulu: "k-tytul-karty" },
-        przerwy.length
+        brakSzczegolowStron(e.id) || (przerwy.length
           ? tabela({
             id: "tabela-przerwy-strony", rejestr: "stronyPrzerwy", etykieta: "Przerwy w działaniu",
             kolumny: [
@@ -4180,7 +4182,7 @@ function widokCelStrony(t) {
             ],
             wiersze: przerwy.map(({ p, x }) => wierszPrzerwy(p, x.droga === "zewnatrz" ? "z zewnątrz" : "z własnego serwera")), pusty: "Brak przerw.",
           })
-          : pustyKomunikat("Nie było żadnej przerwy w ostatnich 30 dniach.")),
+          : pustyKomunikat("Nie było żadnej przerwy w ostatnich 30 dniach."))),
     ],
   };
 }
@@ -5617,6 +5619,7 @@ function rysujWidok(o) {
   odswiezDymek();
   ustawFokusPoLiscie();
   pobierzDziennikGdyPotrzebny(t);
+  pobierzSzczegolyStronGdyPotrzebne(t);
 }
 function odswiezWidok() {
   rysujWidok({ nowaStrona: false });
@@ -5725,6 +5728,41 @@ function pobierzDziennikGdyPotrzebny(t) {
     }
     odswiezWidok();
   });
+}
+
+/* ---------- Szczegóły celu strony: wykres i przerwy pobierane dopiero w widoku szczegółów ---------- */
+
+function pobierzSzczegolyStronGdyPotrzebne(t) {
+  const sz = app.stronySzczegoly;
+  if (t.widok !== "cel-strony" || app.tryb !== "na-zywo" || !app.adres || !app.sesja || sz.trwa) return;
+  if (sz.id === t.id && Date.now() - sz.pobrano < CZAS.dziennikMs) return;
+  if (sz.id !== t.id) Object.assign(sz, { id: t.id, dane: null, blad: null });
+  sz.trwa = true;
+  zadanieJson(app.adres, "/api/strony/szczegoly?cel=" + encodeURIComponent(t.id), { limit: CZAS.limitStan }).then((r) => {
+    sz.trwa = false;
+    sz.pobrano = Date.now();
+    if (r.siec && r.dane && r.dane.kod === "sesja-wygasla") { wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
+    if (r.status === 200 && r.dane && r.dane.ok === true && r.dane.szczegoly && typeof r.dane.szczegoly === "object") {
+      if (sz.id === t.id) { sz.dane = r.dane.szczegoly; sz.blad = null; }
+    } else if (sz.id === t.id) {
+      sz.blad = "Nie udało się pobrać wykresu i przerw. Strona spróbuje ponownie za minutę.";
+    }
+    if (app.trasa && app.trasa.widok === "cel-strony" && app.trasa.id === t.id) odswiezWidok();
+  });
+}
+/* Szczegóły jednego wyniku (serwer sprawdzający i droga); `null`, gdy jeszcze ich nie ma. */
+function szczegolyWyniku(idCelu, w) {
+  const sz = app.stronySzczegoly;
+  if (!w || sz.id !== idCelu || !sz.dane || typeof sz.dane !== "object") return null;
+  return tablica(sz.dane[w.sprawdzajacy]).find((d) => d && d.droga === w.droga) || null;
+}
+/* Zastępnik wykresu albo tabeli przerw, gdy szczegółów nie ma: brak połączenia na żywo, trwające pobieranie albo błąd. */
+function brakSzczegolowStron(idCelu) {
+  const sz = app.stronySzczegoly;
+  if (app.tryb !== "na-zywo") return pustyKomunikat("Wykres i przerwy są dostępne, gdy strona ma połączenie z usługą diagnostyki.", "info");
+  if (sz.id === idCelu && sz.blad && !sz.dane) return komunikat("uwaga", sz.blad);
+  if (sz.id !== idCelu || !sz.dane) return h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Pobieram szczegóły…");
+  return null;
 }
 
 /* ---------- Konteksty napraw: opisy, ryzyko, możliwość cofnięcia ---------- */
