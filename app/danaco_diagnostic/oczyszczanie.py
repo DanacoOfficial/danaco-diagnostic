@@ -44,6 +44,24 @@ PRZYPISANIE_SEKRETU = re.compile(
 )
 
 
+# Wiersz dziennika to wolny tekst (np. polecenie wypisane przez `set -x`), bez podziału na argumenty, więc sekrety
+# przy flagach, w nagłówkach i w kluczach PEM rozpoznaje się wzorcami w obrębie wiersza.
+WZORCE_SEKRETOW_W_TEKSCIE = (
+    (re.compile(r"\b((?:proxy-)?authorization|(?:set-)?cookie|x-api-key|x-auth-token)\s*:\s*[^\"'\n]+", re.IGNORECASE), rf"\1: {MASKA}"),
+    (re.compile(r"(-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----).*", re.DOTALL), rf"\1 {MASKA}"),
+    (re.compile(
+        r"(?<![A-Za-z0-9_])(--?[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|api-?key|credential|access-key)[A-Za-z0-9_.-]*)"
+        r"(?<!file)(?<!path)(?<!dir)\s+(?!-)(?:\"[^\"]*\"|'[^']*'|\S+)", re.IGNORECASE), rf"\1 {MASKA}"),
+    (re.compile(r"(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]*has(?:lo|ło)[A-Za-z0-9_.-]*)=(?:\"[^\"]*\"|'[^']*'|\S+)", re.IGNORECASE), rf"\1={MASKA}"),
+    (re.compile(r"(?<![A-Za-z0-9_.-])(has(?:lo|ło)|password|passwd|secret)\s*:\s*(?:\"[^\"]*\"|'[^']*'|\S+)", re.IGNORECASE), rf"\1: {MASKA}"),
+    (re.compile(r"(\b(?:mysql|mysqldump|mysqladmin|mariadb|mariadb-dump|mariadb-admin)\b[^\n]*?\s)-p(?=\S)\S+"), rf"\1-p{MASKA}"),
+    (re.compile(r"(\b(?:sshpass\s+-p|redis-cli\b[^\n]*?\s-a))\s*\S+"), rf"\1 {MASKA}"),
+    (re.compile(r"(\bcurl\b[^\n]*?\s(?:-u|--user|--proxy-user))\s+\S+"), rf"\1 {MASKA}"),
+    (re.compile(r"(\blftp\b[^\n]*?\s-u\s+[^,\s]+),\S+"), rf"\1,{MASKA}"),
+    (re.compile(r"(\bsmbclient\b[^\n]*?\s-U\s+[^%\s]+)%\S+"), rf"\1%{MASKA}"),
+)
+
+
 def _normalizuj(nazwa: str) -> str:
     return re.sub(r"[-_.]", "", nazwa).lower()
 
@@ -117,5 +135,8 @@ def oczysc_polecenie(argv: list[str], maks: int = MAKS_DLUGOSC) -> str:
 def oczysc_tekst(tekst: str, maks: int = MAKS_DLUGOSC) -> str:
     """Wiersz dziennika do pokazania: znaki sterujące zamienione na spacje, sekrety zasłonięte, najwyżej `maks` znaków."""
     tekst = "".join(znak if znak.isprintable() else " " for znak in tekst[:MAKS_DLUGOSC_WEJSCIA])
-    tekst = _maskuj_pozostale(re.sub(r"\s+", " ", tekst).strip())
+    tekst = re.sub(r"\s+", " ", tekst).strip()
+    for wzorzec, zamiana in WZORCE_SEKRETOW_W_TEKSCIE:
+        tekst = wzorzec.sub(zamiana, tekst)
+    tekst = _maskuj_pozostale(tekst)
     return tekst if len(tekst) <= maks else tekst[: maks - 1] + "…"
