@@ -184,6 +184,31 @@ class TestKluczyDostepu(PodstawaLogowania):
         odpowiedz["signature"] = b64url(b"\x30\x06\x02\x01\x01\x02\x01\x01")
         self.assertEqual(self.kod_bledu(self.logowanie.zaloguj_kluczem, {"logowanie": token, "odpowiedz": odpowiedz}, "10.0.0.1", PUBLICZNY), "klucz-niepoprawny")
 
+    def test_rejestracja_prosi_o_klucz_tego_urzadzenia_i_zapisuje_pochodzenie(self) -> None:
+        sesja = self.sesja_kodem()
+        opcje = self.logowanie.opcje_urzadzenia(sesja, "10.0.0.1", PUBLICZNY)["opcje"]
+        self.assertEqual(opcje["authenticatorSelection"]["authenticatorAttachment"], "platform")
+        self.assertEqual(opcje["hints"], ["client-device"])
+        odpowiedz = Uwierzytelniacz().utworz(opcje, flagi=0x45 | 0x08 | 0x10)
+        odpowiedz["rodzaj"] = "platform"
+        self.logowanie.dodaj_urzadzenie({"odpowiedz": odpowiedz, "nazwa": "Menedżer"}, sesja, "10.0.0.1", PUBLICZNY)
+        drugie = Uwierzytelniacz()
+        opcje = self.logowanie.opcje_urzadzenia(sesja, "10.0.0.1", PUBLICZNY)["opcje"]
+        odpowiedz = drugie.utworz(opcje)
+        odpowiedz["rodzaj"] = "wymyślony"
+        self.logowanie.dodaj_urzadzenie({"odpowiedz": odpowiedz, "nazwa": "Komputer"}, sesja, "10.0.0.1", PUBLICZNY)
+        widok = self.logowanie.widok_profilu(sesja, "10.0.0.1", PUBLICZNY)["urzadzenia"]
+        self.assertEqual([(u["nazwa"], u["synchronizowany"], u["rodzaj"]) for u in widok], [("Menedżer", True, "platform"), ("Komputer", False, None)])
+
+    def test_klucz_z_menedzera_hasel_bez_weryfikacji_dostaje_wskazowke(self) -> None:
+        urzadzenie = Uwierzytelniacz()
+        self.dodaj_urzadzenie(urzadzenie)
+        token, odpowiedz = self.odpowiedz_logowania(urzadzenie, flagi=0x19)
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.logowanie.zaloguj_kluczem({"logowanie": token, "odpowiedz": odpowiedz}, "10.0.0.1", PUBLICZNY)
+        self.assertIn("menedżera haseł", kontekst.exception.komunikat)
+        self.assertIn("Flagi uwierzytelniacza: 0x19", self.wpisy[-1][1])
+
     def test_odrzucenie_bez_weryfikacji_zapisuje_w_dzienniku_flagi_i_rodzaj(self) -> None:
         urzadzenie = Uwierzytelniacz()
         self.dodaj_urzadzenie(urzadzenie)

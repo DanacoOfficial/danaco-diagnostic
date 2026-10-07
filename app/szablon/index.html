@@ -5445,7 +5445,7 @@ function widokProfil() {
   const urzadzenia = tablica(d.urzadzenia);
   const listaUrzadzen = urzadzenia.length
     ? h("ul", { klasa: "lista-profilu", klucz: "profil|urzadzenia" }, urzadzenia.map((u) => h("li", { klucz: "profil|urzadzenie|" + u.id },
-      h("div", null, h("strong", null, u.nazwa), h("span", { klasa: "przyciszone" }, " · dodane " + (dataGodzina(u.dodano) || "—") + (u.ostatnio ? " · ostatnio " + dataGodzina(u.ostatnio) : ""))),
+      h("div", null, h("strong", null, u.nazwa), h("span", { klasa: "przyciszone" }, " · " + pochodzenieKlucza(u) + " · dodane " + (dataGodzina(u.dodano) || "—") + (u.ostatnio ? " · ostatnio " + dataGodzina(u.ostatnio) : ""))),
       przyciskProfilu("urzadzenie-" + u.id, "Usuń", () => dzialanieProfilu("urzadzenia", "/api/profil/urzadzenie/usun", { id: u.id }, () => "Urządzenie usunięte."), { obrys: true, maly: true, opis: OPISY.przyciski.usunUrzadzenie }))))
     : h("p", { klucz: "profil|bez-urzadzen" }, "Brak urządzeń. Logowanie wymaga kodu z e-maila.");
   const sesje = tablica(d.sesje);
@@ -8119,10 +8119,10 @@ async function zarejestrujUrzadzenie(sesja) {
     const poswiadczenie = await navigator.credentials.create({ publicKey: {
       challenge: b64DoBufora(o.challenge), rp: o.rp, timeout: o.timeout, attestation: o.attestation,
       user: { id: b64DoBufora(o.user.id), name: o.user.name, displayName: o.user.displayName },
-      pubKeyCredParams: o.pubKeyCredParams, authenticatorSelection: o.authenticatorSelection,
+      pubKeyCredParams: o.pubKeyCredParams, authenticatorSelection: o.authenticatorSelection, hints: o.hints,
       excludeCredentials: tablica(o.excludeCredentials).map((c) => ({ type: "public-key", id: b64DoBufora(c.id) })),
     } });
-    odpowiedz = { id: poswiadczenie.id, clientDataJSON: buforDoB64(poswiadczenie.response.clientDataJSON), attestationObject: buforDoB64(poswiadczenie.response.attestationObject) };
+    odpowiedz = { id: poswiadczenie.id, clientDataJSON: buforDoB64(poswiadczenie.response.clientDataJSON), attestationObject: buforDoB64(poswiadczenie.response.attestationObject), rodzaj: poswiadczenie.authenticatorAttachment || null };
   } catch (blad) {
     const nazwa = blad && blad.name;
     // Przeglądarka zgłasza InvalidStateError, gdy to urządzenie ma już klucz z profilu (lista excludeCredentials).
@@ -8134,6 +8134,11 @@ async function zarejestrujUrzadzenie(sesja) {
   const odp = await zadanieJson(app.adres, "/api/profil/urzadzenie", { metoda: "POST", cialo: { odpowiedz, nazwa: nazwaUrzadzenia() }, limit: CZAS.limitAkcja, sesja });
   if (odp.siec && odp.dane && odp.dane.ok === true) return { ok: true };
   return { ok: false, blad: bladZOdpowiedzi(odp).komunikat };
+}
+function pochodzenieKlucza(u) {
+  if (u.synchronizowany === true) return "klucz z menedżera haseł";
+  if (u.synchronizowany === false) return u.rodzaj === "cross-platform" ? "klucz sprzętowy" : "klucz tego urządzenia";
+  return "pochodzenie klucza nieznane";
 }
 async function dodajUrzadzenie() {
   const sesja = app.logowanie.sesja;
