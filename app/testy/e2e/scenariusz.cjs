@@ -13,6 +13,8 @@ const PROBA = "/tmp/danaco-e2e-" + Date.now();
 fs.writeFileSync(path.join(katalog, "katalog-probny"), PROBA);
 // Katalog próbny kosza leży tam, gdzie nakładka rm serwera naprawdę przenosi do kosza (/tmp jest od kosza wyłączony).
 const KATALOGI_KOSZA = { "danaco-nexus": "/danaco-nexus/danaco-cache", "danaco-server": "/danaco-server/danaco-user" };
+// Kosz zapisuje ścieżkę źródłową tak, jak podała ją nakładka rm; na danaco-server /danaco-user to ten sam katalog co /danaco-server/danaco-user.
+const NAZWY_KATALOGU_KOSZA = { "danaco-nexus": ["/danaco-nexus/danaco-cache"], "danaco-server": ["/danaco-server/danaco-user", "/danaco-user"] };
 const NAZWA_KOSZA = "danaco-e2e-kosz-" + Date.now();
 let nieudane = 0;
 
@@ -176,7 +178,7 @@ async function kosz(strona, serwer) {
     await wiersz.first().waitFor({ timeout: 30000 });
     await strona.waitForFunction((n) => !/liczę…/.test([...document.querySelectorAll(".tabela-kosza tbody tr")].find((r) => r.textContent.includes(n))?.textContent || "liczę…"), nazwa, { timeout: 60000 });
     const opis = (await wiersz.first().innerText()).replace(/\s+/g, " ");
-    wynik(serwer + ": kosz pokazuje wpis ze ścieżką źródłową, rozmiarem i terminem zniknięcia", (await wiersz.count()) === 1 && opis.includes(rodzic) && /\d\s?(B|KiB)/.test(opis) && /za \d+/.test(opis), opis);
+    wynik(serwer + ": kosz pokazuje wpis ze ścieżką źródłową, rozmiarem i terminem zniknięcia", (await wiersz.count()) === 1 && NAZWY_KATALOGU_KOSZA[serwer].some((k) => opis.includes(k)) && /\d\s?(B|KiB)/.test(opis) && /za \d+/.test(opis), opis);
 
     await wiersz.first().locator("a.nazwa-pliku").click();
     await strona.locator(".tabela-plikow a", { hasText: "do-kosza.txt" }).waitFor({ timeout: 30000 });
