@@ -94,9 +94,17 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertEqual((u.odwiedziny.search_console.klucz, u.odwiedziny.search_console.wlasciwosci, u.odwiedziny.search_console.opoznienie_dni, u.odwiedziny.search_console.uzupelnienie_dni),
                          (Path("/etc/klucz.json"), ("sc-domain:a.pl",), 2, 486))
 
+    def test_adresy_wewnetrzne_maja_domyslne_serwery_danaco_a_pomijanie_logowan_jest_wlaczone(self) -> None:
+        domyslne = z_slownika({**MINIMALNE, "odwiedziny": {}}).odwiedziny
+        self.assertEqual(domyslne.adresy_wewnetrzne, ("10.77.0.0/24", "5.39.69.152", "193.70.46.37", "2001:41d0:303:c25::/64", "2001:41d0:8:8798::/64", "2001:41d0:601:1100::/64"))
+        self.assertTrue(domyslne.pomijaj_adresy_logowania)
+        wlasne = z_slownika({**MINIMALNE, "odwiedziny": {"adresy_wewnetrzne": ["91.201.1.0/24", "2001:db8::1"], "pomijaj_adresy_logowania": False}}).odwiedziny
+        self.assertEqual((wlasne.adresy_wewnetrzne, wlasne.pomijaj_adresy_logowania), (("91.201.1.0/24", "2001:db8::1"), False))
+
     def test_odwiedziny_odrzuca_bledne_wartosci(self) -> None:
         zle = [
             {"nieznane": 1}, {"wlaczone": "tak"}, {"retencja_dni": 0}, {"przerwa_wizyty_min": 500}, {"katalogi_dziennikow": ["wzgledna"]}, {"witryny": [""]},
+            {"adresy_wewnetrzne": "10.0.0.1"}, {"adresy_wewnetrzne": ["to nie adres"]}, {"adresy_wewnetrzne": [""]}, {"pomijaj_adresy_logowania": "tak"},
             {"search_console": {"klucz": "wzgledny"}}, {"search_console": {}}, {"search_console": {"klucz": "/k", "nieznane": 1}}, {"search_console": {"klucz": "/k", "uzupelnienie_dni": 900}},
             "tekst", [],
         ]

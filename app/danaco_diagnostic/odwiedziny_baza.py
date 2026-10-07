@@ -21,6 +21,7 @@ MAKS_WIERSZY_NA_WYMIAR = {
     "blad404": 200, "kraj": 300, "system": 40, "przegladarka": 40,
 }
 PORCJA_USUWANIA = 20000
+LIMIT_OCZEKIWANIA_NA_BAZE_S = 30
 
 SCHEMAT = """
 CREATE TABLE IF NOT EXISTS meta (klucz TEXT PRIMARY KEY, wartosc TEXT NOT NULL) WITHOUT ROWID;
@@ -40,7 +41,8 @@ CREATE TABLE IF NOT EXISTS wizyty (
     jezyk TEXT, zrodlo_typ TEXT, zrodlo TEXT, wejscie TEXT, wyjscie TEXT,
     odslon INTEGER NOT NULL DEFAULT 0, bledow INTEGER NOT NULL DEFAULT 0, pierwsza_odslona INTEGER, ostatnia_odslona INTEGER,
     wiersze_odslon INTEGER NOT NULL DEFAULT 0, wiersze_bledow INTEGER NOT NULL DEFAULT 0,
-    robot TEXT, rodzaj_robota TEXT, weryfikacja INTEGER, skaner INTEGER NOT NULL DEFAULT 0, zasoby INTEGER NOT NULL DEFAULT 0
+    robot TEXT, rodzaj_robota TEXT, weryfikacja INTEGER, skaner INTEGER NOT NULL DEFAULT 0, zasoby INTEGER NOT NULL DEFAULT 0,
+    pomiar_ms INTEGER NOT NULL DEFAULT 0, pomiar_n INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS wizyty_poczatek ON wizyty (poczatek);
 CREATE INDEX IF NOT EXISTS wizyty_witryna_poczatek ON wizyty (witryna, poczatek);
@@ -121,17 +123,20 @@ class Baza:
         katalog.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.polaczenie = self._otworz(zapis=True)
         self.polaczenie.executescript(SCHEMAT)
-        self._dodaj_kolumne_zasoby()
+        self._dodaj_brakujace_kolumny()
         self.polaczenie.execute("INSERT OR IGNORE INTO meta (klucz, wartosc) VALUES ('wersja_schematu', ?)", (str(WERSJA_SCHEMATU),))
         self.polaczenie.commit()
 
-    def _dodaj_kolumne_zasoby(self) -> None:
-        """Baza założona przed dodaniem kolumny `zasoby` (pobranie plików CSS i JS strony przez wizytę) dostaje ją przy otwarciu."""
-        if not any(kolumna["name"] == "zasoby" for kolumna in self.polaczenie.execute("PRAGMA table_info(wizyty)")):
-            self.polaczenie.execute("ALTER TABLE wizyty ADD COLUMN zasoby INTEGER NOT NULL DEFAULT 0")
+    def _dodaj_brakujace_kolumny(self) -> None:
+        """Baza założona przed dodaniem kolumn `zasoby` (pobranie plików CSS i JS strony przez wizytę) oraz `pomiar_ms` i
+        `pomiar_n` (czas na stronach zmierzony skryptem w przeglądarce) dostaje je przy otwarciu."""
+        istniejace = {kolumna["name"] for kolumna in self.polaczenie.execute("PRAGMA table_info(wizyty)")}
+        for nazwa in ("zasoby", "pomiar_ms", "pomiar_n"):
+            if nazwa not in istniejace:
+                self.polaczenie.execute(f"ALTER TABLE wizyty ADD COLUMN {nazwa} INTEGER NOT NULL DEFAULT 0")
 
     def _otworz(self, zapis: bool) -> sqlite3.Connection:
-        polaczenie = sqlite3.connect(self.sciezka if zapis else f"file:{self.sciezka}?mode=ro", uri=not zapis, timeout=30, check_same_thread=False)
+        polaczenie = sqlite3.connect(self.sciezka if zapis else f"file:{self.sciezka}?mode=ro", uri=not zapis, timeout=LIMIT_OCZEKIWANIA_NA_BAZE_S, check_same_thread=False)
         polaczenie.row_factory = sqlite3.Row
         if zapis:
             # auto_vacuum działa tylko przy tworzeniu pliku; bez niego usunięte dane nie zmniejszałyby bazy.
@@ -177,11 +182,16 @@ _GOSC = {
     0: "COUNT(DISTINCT w.ip || '|' || w.agent_id)",
 }
 _WIZYTY = {1: "COALESCE(SUM(CASE WHEN w.odslon >= 1 THEN 1 ELSE 0 END), 0)", 0: "COUNT(*)"}
+# Czas wizyty to suma czasu widoczności stron zmierzona skryptem w przeglądarce, a bez pomiaru (i tylko dla wizyt z co najmniej
+# dwiema stronami) odstęp między pierwszą a ostatnią odsłoną w dzienniku.
+_CZAS_WIZYTY = (
+    "CASE WHEN w.pomiar_n > 0 THEN (w.pomiar_ms + 500) / 1000 WHEN w.odslon >= 2 THEN w.ostatnia_odslona - w.pierwsza_odslona END"
+)
 _RESZTA_LICZB = (
     "COALESCE(SUM(w.odslon), 0) AS odslony, {gosc} AS goscie, "
     "COALESCE(SUM(CASE WHEN w.odslon = 1 THEN 1 ELSE 0 END), 0) AS odbicia, "
-    "COALESCE(SUM(CASE WHEN w.odslon >= 2 THEN w.ostatnia_odslona - w.pierwsza_odslona END), 0) AS czas_s, "
-    "COALESCE(SUM(CASE WHEN w.odslon >= 2 THEN 1 ELSE 0 END), 0) AS czas_n, COALESCE(SUM(w.bledow), 0) AS bledy"
+    f"COALESCE(SUM({_CZAS_WIZYTY}), 0) AS czas_s, "
+    "COALESCE(SUM(CASE WHEN w.pomiar_n > 0 OR w.odslon >= 2 THEN 1 ELSE 0 END), 0) AS czas_n, COALESCE(SUM(w.bledow), 0) AS bledy"
 )
 # wymiar → (wyrażenie wartości, czy potrzebne złączenie z tabelą agentów)
 _WYMIARY_WIZYT: dict[str, tuple[str, bool]] = {
@@ -300,11 +310,24 @@ def usun_stare_wizyty(polaczenie: sqlite3.Connection, teraz: float, retencja_dni
     polaczenie.execute("DELETE FROM agenci WHERE id NOT IN (SELECT DISTINCT agent_id FROM wizyty)")
     polaczenie.commit()
     if usunieto:
-        polaczenie.execute("PRAGMA incremental_vacuum")
+        # Instrukcja zwalnia strony dopiero po odczytaniu wszystkich wierszy wyniku.
+        polaczenie.execute("PRAGMA incremental_vacuum").fetchall()
         polaczenie.commit()
-        # Plik WAL nie maleje sam i zachowuje stare kopie stron z usuniętymi adresami IP aż do nadpisania.
-        polaczenie.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     return usunieto
+
+
+def skroc_wal(polaczenie: sqlite3.Connection) -> bool:
+    """Skraca plik WAL do zera; False, gdy czytnik trzyma bazę i skracanie trzeba powtórzyć.
+
+    Plik WAL nie maleje sam i zachowuje stare kopie stron z usuniętymi adresami IP aż do nadpisania.
+    """
+    # Czekanie na czytnika wstrzymałoby zbieranie (zapis trzyma blokadę bazy), a próba i tak wraca w następnym przebiegu.
+    polaczenie.execute("PRAGMA busy_timeout = 0")
+    try:
+        zajety = polaczenie.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+    finally:
+        polaczenie.execute(f"PRAGMA busy_timeout = {LIMIT_OCZEKIWANIA_NA_BAZE_S * 1000}")
+    return not zajety
 
 
 def przelicz_dni_przed_granica(polaczenie: sqlite3.Connection, granica: int) -> None:

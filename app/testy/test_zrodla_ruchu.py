@@ -32,6 +32,26 @@ class TestZrodel(unittest.TestCase):
         self.assertEqual(z.zrodlo("", "/?utm_campaign=wiosna", "example.pl"), (z.ZRODLO_KAMPANIA, "wiosna"))
         self.assertIsNone(z.kampania("/?q=1"))
 
+    def test_identyfikatory_klikniecia_systemow_reklamowych_oznaczaja_kampanie(self) -> None:
+        przypadki = {
+            "/?gclid=Cj0KCQiA": "Google Ads", "/oferta?gbraid=0AAAAA": "Google Ads", "/?wbraid=CjkKCQ": "Google Ads",
+            "/?fbclid=IwAR0abc": "Facebook", "/?msclkid=1a2b3c": "Microsoft Ads",
+        }
+        for uri, nazwa in przypadki.items():
+            with self.subTest(uri=uri):
+                self.assertEqual(z.zrodlo("", uri, "example.pl"), (z.ZRODLO_KAMPANIA, nazwa))
+                self.assertEqual(z.zrodlo("https://www.google.com/", uri, "example.pl"), (z.ZRODLO_KAMPANIA, nazwa))
+        self.assertEqual(z.zrodlo("", "/?gclid=x&utm_campaign=wiosna", "example.pl"), (z.ZRODLO_KAMPANIA, "wiosna"))
+        self.assertIsNone(z.kampania("/?gclid="))
+        self.assertIsNone(z.kampania("/?q=gclid"))
+        self.assertNotIn("Cj0KCQiA", z.zrodlo("", "/?gclid=Cj0KCQiA", "example.pl")[1])
+
+    def test_odsylacz_aplikacji_google_na_androidzie_to_wyszukiwarka_google(self) -> None:
+        self.assertEqual(z.zrodlo("android-app://com.google.android.googlequicksearchbox", "/", "example.pl"), (z.ZRODLO_WYSZUKIWARKA, "Google"))
+        self.assertEqual(z.zrodlo("android-app://com.google.android.googlequicksearchbox/https/www.google.com", "/", "example.pl"), (z.ZRODLO_WYSZUKIWARKA, "Google"))
+        self.assertEqual(z.zrodlo("android-app://com.facebook.katana", "/", "example.pl"), (z.ZRODLO_SPOLECZNOSC, "Facebook"))
+        self.assertEqual(z.zrodlo("android-app://", "/", "example.pl")[0], z.ZRODLO_BEZPOSREDNIO)
+
     def test_jezyk(self) -> None:
         self.assertEqual(z.jezyk("pl-PL,pl;q=0.9,en;q=0.8"), "pl")
         self.assertEqual(z.jezyk("en-US"), "en")

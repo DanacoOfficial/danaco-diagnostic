@@ -60,7 +60,7 @@ class Odwiedziny:
             return
         self._baza = Baza(ustawienia.katalog_odwiedzin)
         self._geo = Geolokalizacja(ustawienia.katalog_odwiedzin / "geo") if ustawienia.odwiedziny.geolokalizacja else None
-        self._zbieracz = Zbieracz(self._baza, ustawienia.odwiedziny, self._geo, self._zegar)
+        self._zbieracz = Zbieracz(self._baza, ustawienia.odwiedziny, self._geo, self._zegar, katalog_logow=ustawienia.katalog_logow)
         if ustawienia.odwiedziny.search_console is not None:
             self._pobieranie_gsc = Pobieranie(self._baza, ustawienia.odwiedziny.search_console, zegar=self._zegar)
         self._watek = threading.Thread(target=self._petla, name="odwiedziny", daemon=True)

@@ -10,6 +10,8 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 
+from . import sieci_centrow_danych
+
 RODZAJ_WYSZUKIWARKA = "wyszukiwarka"
 RODZAJ_SZTUCZNA_INTELIGENCJA = "sztuczna inteligencja"
 RODZAJ_SEO = "analiza SEO"
@@ -20,9 +22,11 @@ RODZAJ_MONITORING = "monitoring"
 RODZAJ_INNY = "inny robot"
 RODZAJ_CENTRUM_DANYCH = "centrum danych"
 RODZAJ_MOZLIWY_CZLOWIEK_VPN = "możliwy człowiek przez VPN"
+RODZAJ_PRAWDOPODOBNY_AUTOMAT = "prawdopodobny automat"
+RODZAJ_RUCH_WEWNETRZNY = "ruch wewnętrzny"
 RODZAJE_ROBOTOW = (
     RODZAJ_WYSZUKIWARKA, RODZAJ_SZTUCZNA_INTELIGENCJA, RODZAJ_SEO, RODZAJ_SKANER, RODZAJ_NARZEDZIE, RODZAJ_PODGLAD,
-    RODZAJ_MONITORING, RODZAJ_CENTRUM_DANYCH, RODZAJ_MOZLIWY_CZLOWIEK_VPN, RODZAJ_INNY,
+    RODZAJ_MONITORING, RODZAJ_CENTRUM_DANYCH, RODZAJ_MOZLIWY_CZLOWIEK_VPN, RODZAJ_PRAWDOPODOBNY_AUTOMAT, RODZAJ_RUCH_WEWNETRZNY, RODZAJ_INNY,
 )
 
 URZADZENIE_KOMPUTER = "komputer"
@@ -176,6 +180,7 @@ _ROBOTY: tuple[tuple[str, Robot], ...] = (
 # Nazwa robota, o którym UA niczego nie mówi poza słowem „bot”, „crawler” albo „spider”.
 _OGOLNY_ROBOT = re.compile(r"[a-z]bot[/;)\s-]|bot$|(?<![a-z])bot(?![a-z])|crawl|spider|scraper|fetcher|monitor|checker|probe|scanner|http[-_ ]?client")
 _BRAK_AGENTA = Robot("Bez nazwy programu", RODZAJ_NARZEDZIE)
+_NIEPELNY_NAGLOWEK = Robot("Nagłówek przeglądarki bez szczegółów", RODZAJ_INNY)
 _INNY_ROBOT = Robot("Inny robot", RODZAJ_INNY)
 
 _PRZEGLADARKI: tuple[tuple[str, str], ...] = (
@@ -225,6 +230,9 @@ def _przegladarka(ua: str) -> str:
 def _robot(ua: str) -> Robot | None:
     if not ua.strip() or ua.strip() == "-":
         return _BRAK_AGENTA
+    if ua.strip() == "mozilla/5.0":
+        # Prawdziwa przeglądarka podaje po tym ciągu system i silnik; sam ciąg wpisują skrypty.
+        return _NIEPELNY_NAGLOWEK
     for fragment, robot in _ROBOTY:
         if fragment in ua:
             return robot
@@ -248,30 +256,18 @@ def rozpoznaj(user_agent: str) -> Agent:
 
 NAZWA_CENTRUM_DANYCH = "Automat z centrum danych"
 NAZWA_MOZLIWY_CZLOWIEK_VPN = "Możliwy człowiek przez VPN"
-# Nazwy właścicieli sieci (ASN) hostingów, chmur i dostawców VPN: przeglądarka z takiej sieci to prawie zawsze automat albo
-# zwiad, a nie człowiek przy komputerze, więc taka wizyta nie zawyża liczby odwiedzin ludzi.
-_CENTRUM_DANYCH = re.compile(
-    r"hosting|data ?-?cent|cloud|server|vps|colocation|amazon|google llc|microsoft|digital ?ocean|ovh|hetzner|m247|datacamp|linode|akamai|vultr|"
-    r"choopa|contabo|leaseweb|scaleway|oracle|alibaba|tencent|ucloud|zenlayer|psychz|quadranet|sharktech|ionos|gcore|equinix|rackspace|"
-    r"nforce|serverius|worldstream|stark industries|storm industries|hostroyale|egihosting|techoff|techties|web2objects|syn ltd|omegatech|"
-    r"sundance international|tc datacenter|netcup|hostinger|godaddy|dedibox|online s\.a\.s|packet host|frantech|buyvm|colocrossing|"
-    r"limestone|virtua cloud|kamatera|upcloud|cdn77|datapacket|flokinet|ipxo|alexhost|cherry servers|veesp|huawei international|internet vikings",
-    re.IGNORECASE,
-)
+NAZWA_PRAWDOPODOBNY_AUTOMAT = "Przeglądarka bez pobranych zasobów strony"
+NAZWA_RUCH_WEWNETRZNY = "Ruch własny"
 
 
-def ruch_z_centrum_danych(firma: str | None, zasoby: bool) -> tuple[str, str] | None:
+def ruch_z_centrum_danych(asn: int | None, zasoby: bool) -> tuple[str, str] | None:
     """(nazwa, rodzaj) wizyty przeglądarki z sieci centrum danych albo None, gdy sieć nie jest centrum danych.
 
     Przeglądarka, która pobrała też pliki CSS i JS strony, wczytała ją naprawdę, więc za adresem może siedzieć człowiek
     korzystający z VPN; sam nagłówek przeglądarki nie wystarcza, bo wpisuje go każdy skrypt.
     """
-    if not z_centrum_danych(firma):
+    if not sieci_centrow_danych.z_centrum_danych(asn):
         return None
     if zasoby:
         return NAZWA_MOZLIWY_CZLOWIEK_VPN, RODZAJ_MOZLIWY_CZLOWIEK_VPN
     return NAZWA_CENTRUM_DANYCH, RODZAJ_CENTRUM_DANYCH
-
-
-def z_centrum_danych(firma: str | None) -> bool:
-    return bool(firma) and _CENTRUM_DANYCH.search(firma or "") is not None
