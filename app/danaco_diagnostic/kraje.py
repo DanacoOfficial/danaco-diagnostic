@@ -119,4 +119,6 @@ def nazwa_kraju_alfa3(kod: str | None) -> str:
 def nazwa_miasta(miasto: str | None) -> str:
     if not miasto:
         return "Nieznane miasto"
-    return NAZWY_MIAST_POLSKICH.get(miasto, miasto)
+    # DB-IP podaje dzielnice jako „Warsaw (Praga-Północ)”: tłumaczy się sama nazwa miasta przed nawiasem.
+    nazwa, nawias, reszta = miasto.partition(" (")
+    return NAZWY_MIAST_POLSKICH.get(nazwa, nazwa) + nawias + reszta

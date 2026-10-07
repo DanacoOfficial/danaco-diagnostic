@@ -152,6 +152,7 @@ class TestZapytan(PodstawaOdwiedzin):
         wizyty = q.wizyty(self.baza_wiz.polaczenie, q.normalizuj({"okres": "dzis", "ip": "91.201.1.1"}, self.zegar.teraz), "danaco-nexus")["wizyty"]
         numer = int(wizyty[0]["id"].split(":")[1])
         szczegoly = q.wizyta(self.baza_wiz.polaczenie, numer, "danaco-nexus")["wizyta"]
+        self.assertEqual((szczegoly["jezyk"], szczegoly["jezyk_nazwa"]), ("pl", "polski"))
         self.assertEqual([(o["sciezka"], o["blad"]) for o in szczegoly["odslony"]], [("/", False), ("/nie-ma", True), ("/cennik", False)])
         self.assertEqual((szczegoly["czas_s"], szczegoly["wejscie"], szczegoly["wyjscie"], szczegoly["ucieto"], szczegoly["zrodlo"]), (120, "/", "/cennik", False, "Google"))
         self.assertIn("Chrome", szczegoly["agent"])
@@ -177,7 +178,7 @@ class TestZapytan(PodstawaOdwiedzin):
 
     def test_nazwy_pozycji_po_polsku(self) -> None:
         przypadki = {
-            ("kraj", "PL"): "Polska", ("kraj", "?"): "Nieznany kraj", ("kraj", "ZZ"): "ZZ", ("miasto", "PL|Warsaw"): "Warszawa, Polska",
+            ("kraj", "PL"): "Polska", ("kraj", "?"): "Nieznany kraj", ("kraj", "ZZ"): "ZZ", ("miasto", "PL|Warsaw"): "Warszawa, Polska", ("miasto", "PL|Warsaw (Praga-Północ)"): "Warszawa (Praga-Północ), Polska",
             ("miasto", "US|Mountain View"): "Mountain View, Stany Zjednoczone", ("miasto", "PL|?"): "Nieznane miasto, Polska", ("miasto", "?|?"): "Nieznane miejsce",
             ("firma", "16276|OVH SAS"): "OVH SAS (AS16276)", ("firma", "0|"): "Nieznany dostawca", ("zrodlo", "bezpośrednio|"): "Wejście bezpośrednie",
             ("zrodlo", "wyszukiwarka|Google"): "Google (wyszukiwarka)", ("zrodlo_typ", "serwis społecznościowy"): "Serwisy społecznościowe", ("urzadzenie", "telefon"): "Telefon",

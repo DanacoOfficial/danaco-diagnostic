@@ -346,6 +346,7 @@ def _wiersz_wizyty(w: sqlite3.Row, serwer: str) -> dict[str, Any]:
         "kraj": w["kraj"] or "", "kraj_nazwa": nazwa_kraju(w["kraj"]) if w["kraj"] else "", "miasto": w["miasto"] or "",
         "miasto_nazwa": nazwa_miasta(w["miasto"]) if w["miasto"] else "", "firma": w["firma"] or "", "zrodlo_typ": w["zrodlo_typ"] or "", "zrodlo": w["zrodlo"] or "",
         "odslon": int(w["odslon"]), "bledow": int(w["bledow"]), "czas_s": czas, "wejscie": w["wejscie"], "wyjscie": w["wyjscie"], "jezyk": w["jezyk"] or "",
+        "jezyk_nazwa": NAZWY_JEZYKOW.get(w["jezyk"], w["jezyk"]) if w["jezyk"] else "",
         "urzadzenie": w["urzadzenie"], "system": w["system"], "przegladarka": w["przegladarka"], "robot": w["robot"], "rodzaj_robota": w["rodzaj_robota"],
         "robot_potwierdzony": None if w["weryfikacja"] is None else bool(w["weryfikacja"]),
     }

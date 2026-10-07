@@ -5787,7 +5787,7 @@ function trescKartyWizyty(w) {
     ["Witryna", w.witryna], ["Początek", dataGodzina(new Date(w.poczatek * 1000).toISOString(), undefined)], ["Koniec", dataGodzina(new Date(w.koniec * 1000).toISOString())],
     ["Czas trwania", w.czas_s === null ? "Nieznany (jedna strona)" : czasTrwaniaOdwiedzin(w.czas_s)], ["Odsłony", liczba(w.odslon, 0)], ["Błędy", liczba(w.bledow, 0)],
     ["Adres IP", h("span", { klasa: "mono" }, w.ip)], ["Kraj", w.kraj_nazwa || "Nieznany"], ["Miasto", w.miasto_nazwa || "Nieznane"], ["Firma", w.firma || "Nieznana"],
-    ["Skąd", opisZrodlaWizyty(w)], ["Język", w.jezyk || "Nieznany"], ["Urządzenie", opisUrzadzeniaWizyty(w)], ["Serwer", w.serwer],
+    ["Skąd", opisZrodlaWizyty(w)], ["Język", w.jezyk_nazwa || w.jezyk || "Nieznany"], ["Urządzenie", opisUrzadzeniaWizyty(w)], ["Serwer", w.serwer],
   ];
   const odslony = tablica(w.odslony);
   return [
