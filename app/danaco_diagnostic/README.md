@@ -67,6 +67,7 @@ w `README.md` katalogu diagnostyki.
 | `dziennik_systemowy.py` | przeglądarka dziennika systemowego (`journalctl`): jednostka, przedział, poziom, szukanie, strony z kotwicą czasu | admin | tak |
 | `kontenery_akcje.py` | kontenery Docker: uruchomienie, zatrzymanie, restart i dziennik kontenera przez gniazdo Dockera | admin | tak |
 | `witryny_caddy.py` | witryny z plików Caddy, ważność certyfikatów z połączenia TLS z bramą, skrót w stanie i przeładowanie Caddy po `caddy validate` | admin | tak |
+| `dyski_szczegoly.py` | montowania (`findmnt`) i pomiar największych katalogów (`du`) w tle jako osobna jednostka systemd | admin | tak |
 | `aplikacja.py` | pliki aplikacji instalowanej (manifest, service worker, ikony) z `szablon/aplikacja/` | admin | tak |
 
 ## Sprzątanie

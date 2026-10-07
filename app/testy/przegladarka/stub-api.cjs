@@ -235,11 +235,46 @@ function witrynyProbne() {
     pobrano: iso0(0),
   };
 }
+let pomiarKatalogu = null;
+function montowaniaProbne() {
+  const GIB = 1024 ** 3;
+  const m = (cel, zrodlo, typ, opcje, rozmiar, uzyte, pola) => Object.assign({
+    cel, zrodlo, typ, opcje, tylko_odczyt: opcje.split(",").includes("ro"), wirtualny: false, rozmiar_b: rozmiar, uzyte_b: uzyte, wolne_b: rozmiar === null ? null : rozmiar - uzyte,
+    uzycie_proc: rozmiar ? Math.round((uzyte / rozmiar) * 1000) / 10 : null,
+  }, pola);
+  return {
+    montowania: [
+      m("/", "/dev/md3", "ext4", "rw,relatime,stripe=256", 29 * GIB, 15 * GIB), m("/boot", "/dev/md2", "ext4", "ro,noexec,relatime", 1 * GIB, 0.5 * GIB),
+      m("/danaco", "/dev/md4", "xfs", "rw,relatime,noexec", 3000 * GIB, 900 * GIB), m("/mnt/udzial-komputera-z-bardzo-dluga-nazwa", "//192.0.2.20/dokumenty", "cifs", "rw,relatime,vers=3.1.1", 500 * GIB, 120 * GIB),
+      m("/sys", "sysfs", "sysfs", "rw,nosuid,nodev,noexec", 0, 0, { wirtualny: true }), m("/proc", "proc", "proc", "rw,nosuid", 0, 0, { wirtualny: true }),
+    ],
+    pominiete: 29, pobrano: iso0(0),
+  };
+}
+function pomiarProbny(cialo, rodzaj) {
+  const p = cialo.parametry || {};
+  if (rodzaj === "start") {
+    if (p.sciezka === "/nie-ma") return { ok: false, kod: "nie-katalog", komunikat: "Tej ścieżki nie ma na serwerze albo nie jest katalogiem." };
+    pomiarKatalogu = { id: "0123456789ab", sciezka: p.sciezka, wywolania: 0 };
+    return { ok: true, id: pomiarKatalogu.id, sciezka: p.sciezka, limit_s: 90 };
+  }
+  if (!pomiarKatalogu || p.id !== pomiarKatalogu.id) return { ok: false, kod: "nie-ma", komunikat: "Tego pomiaru nie ma już na serwerze. Uruchom go jeszcze raz." };
+  pomiarKatalogu.wywolania += 1;
+  const trwa = pomiarKatalogu.wywolania < 2;
+  const GIB = 1024 ** 3;
+  return {
+    ok: true, id: pomiarKatalogu.id, sciezka: pomiarKatalogu.sciezka, trwa, przerwany: !trwa && pomiarKatalogu.sciezka === "/dlugi", razem_b: trwa ? null : 10 * GIB, bezposrednio_b: trwa ? null : 1 * GIB,
+    wpisy: trwa ? [] : [{ sciezka: pomiarKatalogu.sciezka + "/projekty", rozmiar_b: 6 * GIB }, { sciezka: pomiarKatalogu.sciezka + "/kosz", rozmiar_b: 2.5 * GIB }, { sciezka: pomiarKatalogu.sciezka + "/pamiec-podreczna", rozmiar_b: 0.5 * GIB }], pobrano: iso0(0),
+  };
+}
 function odczytZarzadzania(cialo) {
   switch (cialo && cialo.odczyt) {
     case "konta": return Object.assign({ ok: true }, kontaProbne());
     case "zapora": return Object.assign({ ok: true }, zaporaProbna());
     case "witryny": return Object.assign({ ok: true }, witrynyProbne());
+    case "montowania": return Object.assign({ ok: true }, montowaniaProbne());
+    case "pomiar-start": return pomiarProbny(cialo, "start");
+    case "pomiar-wynik": return pomiarProbny(cialo, "wynik");
     case "kontener-dziennik": return Object.assign({ ok: true }, dziennikKontenera(cialo.parametry || {}));
     case "dziennik": return Object.assign({ ok: true }, dziennikProbny(cialo.parametry || {}));
     default: return { ok: false, kod: "zle-zadanie", komunikat: "Nieznany odczyt." };
@@ -311,6 +346,7 @@ http.createServer((zadanie, wynik) => {
         noweStareKatalogi();
         urzadzeniaPush = [];
         kluczeUrzadzen = [];
+        pomiarKatalogu = null;
         licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_stan":

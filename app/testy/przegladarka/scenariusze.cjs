@@ -1944,6 +1944,54 @@ async function scenariuszWitryn(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszDyskow(przegladarka) {
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", zarzadzanie: "ok" });
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/dyski"));
+  await naZywo(strona);
+  const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  const montowania = () => strona.locator("#tabela-montowania tbody tr:not(.wiersz-pusty)");
+  await strona.waitForFunction(() => document.querySelector("#tabela-montowania"), null, { timeout: 10000 });
+  wynik("dyski: tabela zajętości z poprzedniej wersji nadal jest", (await strona.locator("#tabela-dyski").count()) === 1);
+  wynik("dyski: montowania bez systemów wirtualnych", (await montowania().count()) === 4 && !/sysfs/.test(await montowania().first().innerText()));
+  wynik("dyski: montowanie tylko do odczytu jest oznaczone", /Tylko odczyt/.test(await strona.locator("#tabela-montowania tbody tr", { hasText: "/boot" }).innerText()));
+  wynik("dyski: opcja noexec jest oznaczona", /Bez uruchamiania/.test(await strona.locator("#tabela-montowania tbody tr", { hasText: "/danaco" }).first().innerText()));
+  wynik("dyski: pominięte montowania kontenerów są policzone", /29 montowań kontenerów i sesji jest pominiętych/.test(await widok()));
+  await strona.locator('.filtry button:has-text("Wirtualne")').click();
+  wynik("dyski: filtr „Wirtualne” pokazuje sysfs i proc", (await montowania().count()) === 2 && /sysfs/.test(await widok()));
+  await strona.locator('.filtry button:has-text("Dyski i udziały")').click();
+  await strona.getByPlaceholder("Szukaj montowania").fill("cifs");
+  wynik("dyski: szukanie po typie systemu plików", (await montowania().count()) === 1);
+  await strona.getByPlaceholder("Szukaj montowania").fill("");
+
+  const katalog = strona.getByLabel("Katalog", { exact: true });
+  const zmierz = strona.locator('button:text-is("Zmierz katalog")');
+  await katalog.fill("dane");
+  await zmierz.dispatchEvent("click");
+  wynik("dyski: ścieżka niebezwzględna jest odrzucona", /ścieżkę bezwzględną/.test(await strona.locator("#powiadomienia").innerText()) && (await licznik()).odczytyZarzadzania > 0);
+  await katalog.fill("/danaco");
+  await zmierz.click();
+  await strona.waitForFunction(() => /zajmuje 10\s+GiB/.test(document.querySelector("#widok").textContent), null, { timeout: 15000 });
+  const t = await widok();
+  wynik("dyski: wynik pomiaru ma sumę i pliki leżące bezpośrednio", /Katalog \/danaco zajmuje 10 GiB, z czego 1 GiB to pliki leżące bezpośrednio w nim/.test(t), t.slice(t.indexOf("Katalog /danaco")).slice(0, 200));
+  wynik("dyski: podkatalogi są posortowane od największego z udziałem procentowym", /\/danaco\/projekty/.test(t) && /60%/.test(t) && (await strona.locator("#tabela-pomiar tbody tr").first().innerText()).includes("/danaco/projekty"), t.slice(-300));
+  const wywolania = (await licznik()).odczytyZarzadzania;
+  wynik("dyski: strona odpytuje o wynik, aż pomiar się skończy", wywolania >= 3, String(wywolania));
+
+  await katalog.fill("/nie-ma");
+  await zmierz.click();
+  await strona.waitForFunction(() => /Tej ścieżki nie ma na serwerze/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  wynik("dyski: błąd uruchomienia pomiaru jest po polsku", !/nie-katalog/.test(await widok()));
+  await katalog.fill("/dlugi");
+  await zmierz.click();
+  await strona.waitForFunction(() => /Pomiar przerwano po przekroczeniu limitu czasu/.test(document.querySelector("#widok").textContent), null, { timeout: 15000 });
+  wynik("dyski: przerwany pomiar jest oznaczony jako niepełny", true);
+  const bezOpisu = await bezOpisuWWidoku(strona);
+  wynik("dyski: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
+  wynik("dyski: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function czekajNaSerwerProbny() {
   for (let proba = 0; proba < 50; proba += 1) {
     try {
@@ -1971,7 +2019,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, zarzadzanie: "ok", zapora: "ok" });

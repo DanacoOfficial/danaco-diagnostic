@@ -9,7 +9,8 @@ systemd: ostatni i następny przebieg, wynik, historia, dziennik), aktualizacje 
 ostatniej godziny. Po zalogowaniu (hasło właściciela i drugi krok) strona daje też naprawy z zamkniętej listy (zakończenie
 procesu, zarządzanie usługami systemd: zatrzymanie, uruchomienie, ponowne uruchomienie, start przy starcie serwera, zwolnienie pamięci podręcznej,
 zatrzymanie maszyny wirtualnej, sprawdzenie i instalacja aktualizacji, restart serwera, uruchomienie i włączanie albo wyłączanie zadań zaplanowanych),
-eksplorator plików, profil właściciela oraz dodawanie i usuwanie serwerów. Alarmy krytyczne przychodzą e-mailem.
+eksplorator plików, zarządzanie serwerem (konta i grupy, zapora UFW, przeglądarka dzienników systemowych, kontenery,
+witryny i certyfikaty Caddy, montowania i największe katalogi), profil właściciela oraz dodawanie i usuwanie serwerów. Alarmy krytyczne przychodzą e-mailem.
 
 ## Kto korzysta
 - Właściciel: strona `https://diagnostyka.danaco-group.pl` z każdego urządzenia.
@@ -188,6 +189,13 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   wildcardem albo nietypowym portem nie mają sprawdzenia. W stanie serwera jest tylko skrót (sekcja `witryny`), odświeżany co 15 minut. Alarm: ostrzeżenie dla certyfikatu
   ważnego krócej niż 14 dni, alarm krytyczny dla wygasłego.
 - „Przeładuj Caddy”: `caddy validate` na koncie usługi Caddy (to samo sprawdzenie, co przed restartem w obszarze Usługi), dopiero potem `systemctl reload`.
+
+#### Dyski
+- Do tabeli zajętości doszły „Montowania” (`findmnt`: punkt, źródło, system plików, opcje z oznaczeniem „Tylko odczyt” i „Bez uruchamiania”, miejsce; domyślnie bez
+  systemów wirtualnych jądra, montowania kontenerów i sesji są pominięte i policzone) oraz „Największe katalogi”.
+- Pomiar katalogu (`du -x -B1 --max-depth=1`) działa w tle jako osobna jednostka `danaco-diagnostic-du-<id>` z `Nice=19`, `IOSchedulingClass=idle`, limitem 90 s (`timeout`)
+  i `RuntimeMaxSec`; wynik zapisuje do `/run/danaco-diagnostic/du/<id>.txt`, a strona odpytuje o niego co 2,5 s (`pomiar-start`, `pomiar-wynik`). Naraz trwa jeden pomiar
+  na serwer; pliki starsze niż godzina są sprzątane. Przerwany pomiar jest oznaczony jako niepełny. Start pomiaru trafia do dziennika akcji (`pomiar-katalogu`).
 
 ## Pomiar czasu na stronie witryn
 Katalog `app/pomiar/` zawiera skrypt `o.js`, który witryny firmy (www.danaco-group.pl, danaco-lex.pl, e-kancelaria.app,
