@@ -4,6 +4,7 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import odwiedziny_baza as baza_modul
+from danaco_diagnostic import odwiedziny_zbieranie as zbieranie_modul
 from danaco_diagnostic.odwiedziny_zbieranie import GRUPA_TESTOWE, GRUPA_USLUGI, GRUPA_WITRYNY, czy_dokument, grupa_witryny, sciezka_zadania
 from danaco_diagnostic.odwiedziny import Odwiedziny
 from danaco_diagnostic.ustawienia import Odwiedziny as UstawieniaOdwiedzin
@@ -75,6 +76,26 @@ class TestWizyt(PodstawaOdwiedzin):
         self.assertEqual((druga["odslon"], druga["wejscie"]), (1, "/"))
         sciezki = [w["sciezka"] for w in baza.polaczenie.execute("SELECT sciezka FROM odslony WHERE wizyta_id = ? ORDER BY t", (pierwsza["id"],))]
         self.assertEqual(sciezki, ["/", "/cennik", "/kontakt"])
+
+    def test_blad_w_trakcie_porcji_nie_zostawia_czesciowych_wizyt(self) -> None:
+        t = POCZATEK
+        dopisz(self.dziennik, linia(t, ip="91.201.1.1"), linia(t + 5, ip="91.201.1.2"), linia(t + 10, ip="91.201.1.3"))
+        baza = self.baza()
+        zbieracz = self.zbieracz(baza)
+        prawdziwe = zbieranie_modul.modul_agentow.rozpoznaj
+        wywolania = []
+
+        def z_bledem(tekst: str) -> Any:
+            wywolania.append(tekst)
+            if len(wywolania) == 3:
+                raise OSError("dysk niedostępny")
+            return prawdziwe(tekst)
+
+        with mock.patch.object(zbieranie_modul.modul_agentow, "rozpoznaj", side_effect=z_bledem), self.assertRaises(OSError):
+            zbieracz.cykl()
+        self.assertEqual(self.wizyty(baza), [])
+        zbieracz.cykl()
+        self.assertEqual([(w["ip"], w["odslon"]) for w in self.wizyty(baza)], [("91.201.1.1", 1), ("91.201.1.2", 1), ("91.201.1.3", 1)])
 
     def test_rozne_adresy_i_przegladarki_to_rozne_wizyty(self) -> None:
         t = POCZATEK

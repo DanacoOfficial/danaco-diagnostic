@@ -249,19 +249,36 @@ class Zbieracz:
             if nowa == pozycja:
                 break
             with self.baza.blokada:
-                wynik.dodaj(self._wpisy(wiersze, etap))
-                self._zapisz_zmiany()
-                self.baza.polaczenie.execute(
-                    "INSERT INTO pliki_dziennikow (odcisk, sciezka, pozycja, rozmiar, zmieniono) VALUES (?, ?, ?, ?, ?) "
-                    "ON CONFLICT (odcisk) DO UPDATE SET sciezka = excluded.sciezka, pozycja = excluded.pozycja, rozmiar = excluded.rozmiar, zmieniono = excluded.zmieniono",
-                    (odcisk, str(sciezka), nowa, rozmiar, self._zegar()),
-                )
-                self.baza.polaczenie.commit()
+                try:
+                    wynik.dodaj(self._wpisy(wiersze, etap))
+                    self._zapisz_zmiany()
+                    self.baza.polaczenie.execute(
+                        "INSERT INTO pliki_dziennikow (odcisk, sciezka, pozycja, rozmiar, zmieniono) VALUES (?, ?, ?, ?, ?) "
+                        "ON CONFLICT (odcisk) DO UPDATE SET sciezka = excluded.sciezka, pozycja = excluded.pozycja, rozmiar = excluded.rozmiar, zmieniono = excluded.zmieniono",
+                        (odcisk, str(sciezka), nowa, rozmiar, self._zegar()),
+                    )
+                    self.baza.polaczenie.commit()
+                except BaseException:
+                    self._wycofaj_porcje()
+                    raise
             pozycja = nowa
             time.sleep(PRZERWA_MIEDZY_PORCJAMI_S)
         if pozycja >= rozmiar:
             self._stan_plikow.podpisy[sciezka] = (stan.st_mtime_ns, stan.st_size)
         return wynik
+
+    def _wycofaj_porcje(self) -> None:
+        """Porcja bez zapisanej pozycji przyjdzie ponownie w następnym przebiegu, więc jej częściowe wizyty nie mogą zostać w bazie.
+
+        Otwarte wizyty i pamięć agentów mogą wskazywać wiersze wycofanej transakcji, dlatego zaczynają się od nowa.
+        """
+        self.baza.polaczenie.rollback()
+        self.otwarte.clear()
+        self._agenci.clear()
+        self._zmienione.clear()
+        self._nowe_wiersze.clear()
+        self._dni.clear()
+        self._do_weryfikacji.clear()
 
     def _wpisy(self, wiersze: list[bytes], etap: str) -> Statystyki:
         wynik = Statystyki()
