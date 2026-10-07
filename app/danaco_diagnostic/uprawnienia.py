@@ -35,6 +35,9 @@ SPECJALNE = 0o7000
 BIT_SETGID = 0o2000
 OPERACJE = ("uprawnienia-odczyt", "uprawnienia-podglad", "uprawnienia-ustaw")
 DRZEWA_DANACO = {"danaco-projects": 2, "danaco-cloud": 2, "danaco-user": 3}
+PREFIKS_DANACO = "danaco-"
+GRUPY_UPRZYWILEJOWANE = frozenset({"sudo", "adm", "docker", "shadow", "disk", "lxd", "staff", "wheel", "kmem", "tty", "video", "input", "render", "kvm",
+                                   "sgx", "clock", "crontab", "systemd-journal", "systemd-network", "systemd-resolve", "polkitd", "messagebus"})
 KATALOGI_ZABRONIONE = frozenset({".ssh", ".danaco-kosz"})
 PREFIKS_KLUCZY_SSH = "authorized_keys"
 WZOR_PRAW = re.compile(r"^[0-7]{3}$")
@@ -108,15 +111,20 @@ def sprawdz_polityke(p: str, zasady: Zasady) -> None:
 
 
 def konta_dozwolone() -> list[str]:
-    """root i konta zwykłe (UID od 1000). Konta systemowe są pomijane: przypisanie pliku usłudze systemowej zwykle nadaje jej
-    więcej, niż właściciel chciał, a usługi aplikacji Danaco mają własne konta od UID 1000."""
-    nazwy = {e.pw_name for e in pwd.getpwall() if e.pw_uid == 0 or (MIN_UID <= e.pw_uid != NIEUZYWANY_ID)}
+    """root, konta zwykłe (UID od 1000) i konta usług Danaco (nazwa `danaco-…`, UID poniżej 1000: to właściciele danych aplikacji,
+    nie konta systemu). Pozostałe konta systemowe są pomijane."""
+    nazwy = {e.pw_name for e in pwd.getpwall()
+             if e.pw_uid == 0 or (e.pw_uid != NIEUZYWANY_ID and (e.pw_uid >= MIN_UID or e.pw_name.startswith(PREFIKS_DANACO)))}
     return sorted(nazwy, key=lambda n: (n != "root", n))
 
 
 def grupy_dozwolone() -> list[str]:
-    """root i grupy zwykłe (GID od 1000). Grupy systemowe (sudo, docker, shadow, adm…) dają uprawnienia ponad zwykły dostęp."""
-    nazwy = {e.gr_name for e in grp.getgrall() if e.gr_gid == 0 or (MIN_UID <= e.gr_gid != NIEUZYWANY_ID)}
+    """root, grupy zwykłe (GID od 1000), grupy `danaco-…` oraz grupy poniżej 1000, do których należy konto zwykłe (na danaco-nexus
+    wspólne grupy pracy mają GID poniżej 1000). Grupy uprzywilejowane (sudo, docker, adm, disk…) i techniczne zostają poza listą."""
+    zwykle = {e.pw_name for e in pwd.getpwall() if MIN_UID <= e.pw_uid != NIEUZYWANY_ID}
+    nazwy = {e.gr_name for e in grp.getgrall()
+             if e.gr_gid == 0 or (e.gr_gid != NIEUZYWANY_ID and (e.gr_gid >= MIN_UID or e.gr_name.startswith(PREFIKS_DANACO)
+                                                                 or (e.gr_name not in GRUPY_UPRZYWILEJOWANE and zwykle.intersection(e.gr_mem))))}
     return sorted(nazwy, key=lambda n: (n != "root", n))
 
 

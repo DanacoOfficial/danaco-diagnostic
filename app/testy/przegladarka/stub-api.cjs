@@ -23,8 +23,11 @@ const ETAPY_DODAWANIA = ["dostep", "instalacja", "polaczenie"];
 // Eksplorator plików: mały system plików w pamięci (katalog → wpisy, plik → treść).
 function nowePliki() {
   return {
-    "/": ["etc", "danaco"], "/etc": ["caddy", "hosts", "obraz.bin", "logo.png"], "/etc/caddy": ["Caddyfile"], "/danaco": [],
-    pliki: { "/etc/hosts": "127.0.0.1 localhost\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null, "/etc/logo.png": null },
+    "/": ["etc", "danaco", "srv"], "/etc": ["caddy", "hosts", "obraz.bin", "logo.png"], "/etc/caddy": ["Caddyfile"], "/danaco": [],
+    "/srv": ["dane"], "/srv/dane": ["projekt", "notatki.txt"], "/srv/dane/projekt": ["glowny.txt", "wspolny"], "/srv/dane/projekt/wspolny": ["a.txt"],
+    pliki: { "/etc/hosts": "127.0.0.1 localhost\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null, "/etc/logo.png": null,
+      "/srv/dane/notatki.txt": "n\n", "/srv/dane/projekt/glowny.txt": "g\n", "/srv/dane/projekt/wspolny/a.txt": "a\n" },
+    uprawnienia: {},
   };
 }
 let pliki = nowePliki();
@@ -72,6 +75,23 @@ function wpisPliku(katalog, nazwa) {
   const s = (katalog === "/" ? "" : katalog) + "/" + nazwa;
   const katalogowy = Array.isArray(pliki[s]);
   return { nazwa, typ: katalogowy ? "katalog" : "plik", rozmiar: katalogowy ? null : (pliki.pliki[s] || "").length, zmieniono: "2026-10-06T20:00:00Z", prawa: katalogowy ? "drwxr-xr-x" : "-rw-r--r--", wlasciciel: "root", grupa: "root" };
+}
+// Uprawnienia: tylko drzewo /srv jest dozwolone, reszta to „system” jak w usłudze.
+function opisUprawnien(s) {
+  if (!s.startsWith("/srv/")) return { sciezka: s, odmowa: { kod: "uprawnienia-systemowe", komunikat: `${s}: to plik systemowy. Uprawnienia zmienisz tu tylko w terminalu.` } };
+  const katalogowy = Array.isArray(pliki[s]);
+  const stan = Object.assign({ wlasciciel: "admin", grupa: "danaco-projekty", oktalnie: katalogowy ? "755" : "644", acl: [] }, pliki.uprawnienia[s]);
+  const [w, g, i] = stan.oktalnie.split("").map(Number);
+  return { sciezka: s, nazwa: s.slice(s.lastIndexOf("/") + 1), typ: katalogowy ? "katalog" : "plik", wlasciciel: stan.wlasciciel, grupa: stan.grupa, prawa: { wlasciciel: w, grupa: g, inni: i },
+    oktalnie: stan.oktalnie, setgid: false, sticky: false, setuid: false, acl: { obsluga: true, wpisy: stan.acl, domyslne: null } };
+}
+function policzDrzewo(s) {
+  const liczby = { pliki: 0, katalogi: 1 };
+  for (const n of pliki[s] || []) {
+    const dziecko = s + "/" + n;
+    if (Array.isArray(pliki[dziecko])) { const w = policzDrzewo(dziecko); liczby.pliki += w.pliki; liczby.katalogi += w.katalogi; } else liczby.pliki += 1;
+  }
+  return liczby;
 }
 function postepDodawania() {
   if (!dodawanie || dodawanie.wynik !== "trwa") return dodawanie;
@@ -391,6 +411,33 @@ http.createServer((zadanie, wynik) => {
         if (cialo.podglad) { licznik.podglad = cialo.sciezka; return odpowiedz(zadanie, wynik, 200, { ok: true, token: "token-podgladu" }); }
         licznik.pobierany = cialo.sciezka;
         return odpowiedz(zadanie, wynik, 200, { ok: true, token: "token-pobrania" });
+      case "/api/pliki/uprawnienia/odczyt":
+        return odpowiedz(zadanie, wynik, 200, { ok: true, wpisy: cialo.sciezki.map(opisUprawnien), konta: ["root", "admin", "agent"], grupy: ["root", "danaco-projekty", "danaco-admini"] });
+      case "/api/pliki/uprawnienia/podglad": {
+        if (!cialo.sciezka.startsWith("/srv/")) return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "uprawnienia-systemowe", komunikat: `${cialo.sciezka}: to plik systemowy.` });
+        const liczby = cialo.rekurencja ? policzDrzewo(cialo.sciezka) : { pliki: 0, katalogi: 1 };
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, rekurencja: !!cialo.rekurencja, wpisy: liczby, do_zmiany: liczby, niepelny: false,
+          pominiete: { dowiazania: cialo.rekurencja ? 1 : 0, inne_systemy: 0, chronione: 0, specjalne: 0, zbyt_gleboko: 0 } });
+      }
+      case "/api/pliki/uprawnienia/ustaw": {
+        (licznik.uprawnienia = licznik.uprawnienia || []).push(cialo);
+        if (!cialo.sciezka.startsWith("/srv/")) return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "uprawnienia-systemowe", komunikat: `${cialo.sciezka}: to plik systemowy.` });
+        if (cialo.rekurencja && !Number.isInteger(cialo.podglad_wpisow)) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "brak-podgladu", komunikat: "Zmianę zawartości katalogu poprzedza podgląd liczby wpisów." });
+        const przed = opisUprawnien(cialo.sciezka);
+        const stan = pliki.uprawnienia[cialo.sciezka] = Object.assign({ wlasciciel: przed.wlasciciel, grupa: przed.grupa, oktalnie: przed.oktalnie, acl: przed.acl.wpisy }, pliki.uprawnienia[cialo.sciezka]);
+        if (cialo.wlasciciel) stan.wlasciciel = cialo.wlasciciel;
+        if (cialo.grupa) stan.grupa = cialo.grupa;
+        if (cialo.prawa) stan.oktalnie = cialo.prawa;
+        for (const o of cialo.acl || []) {
+          stan.acl = stan.acl.filter((e) => !(e.rodzaj === o.rodzaj && e.nazwa === o.nazwa));
+          if (o.dzialanie === "ustaw") stan.acl.push({ rodzaj: o.rodzaj, nazwa: o.nazwa, prawa: o.prawa });
+        }
+        const liczby = cialo.rekurencja ? policzDrzewo(cialo.sciezka) : (Array.isArray(pliki[cialo.sciezka]) ? { pliki: 0, katalogi: 1 } : { pliki: 1, katalogi: 0 });
+        const jest = opisUprawnien(cialo.sciezka);
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, rekurencja: !!cialo.rekurencja, wpisy: liczby, zmieniono: liczby, bledy: [], liczba_bledow: 0,
+          pominiete: { dowiazania: 0, inne_systemy: 0, chronione: 0, specjalne: 0, zbyt_gleboko: 0 }, niepelny: false,
+          bylo: { wlasciciel: przed.wlasciciel, grupa: przed.grupa, prawa: "0" + przed.oktalnie }, jest: { wlasciciel: jest.wlasciciel, grupa: jest.grupa, prawa: "0" + jest.oktalnie } });
+      }
       case "/api/pliki/szukaj": {
         licznik.szukanie = cialo;
         const wyniki = Object.keys(pliki.pliki).filter((s) => s.startsWith(cialo.sciezka === "/" ? "/" : cialo.sciezka + "/") && s.slice(s.lastIndexOf("/") + 1).toLowerCase().includes(cialo.wzor.toLowerCase()))

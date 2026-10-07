@@ -431,8 +431,21 @@ class TestWykonawcy(PrzypadekZKatalogiem):
 
     def test_listy_kont_i_grup_pomijaja_systemowe(self) -> None:
         for nazwa in u.konta_dozwolone():
-            self.assertTrue(nazwa == "root" or pwd.getpwnam(nazwa).pw_uid >= 1000)
+            uid = pwd.getpwnam(nazwa).pw_uid
+            self.assertTrue(uid == 0 or uid >= 1000 or nazwa.startswith("danaco-"), nazwa)
         for nazwa in u.grupy_dozwolone():
-            self.assertTrue(nazwa == "root" or grp.getgrnam(nazwa).gr_gid >= 1000)
-        self.assertNotIn("sudo", u.grupy_dozwolone())
+            gid = grp.getgrnam(nazwa).gr_gid
+            self.assertTrue(gid == 0 or gid >= 1000 or nazwa.startswith("danaco-") or nazwa not in u.GRUPY_UPRZYWILEJOWANE, nazwa)
+        for uprzywilejowana in ("sudo", "docker", "adm", "shadow"):
+            self.assertNotIn(uprzywilejowana, u.grupy_dozwolone())
+        self.assertNotIn("sshd", u.konta_dozwolone())
         self.assertEqual(u.konta_dozwolone()[0], "root")
+
+    def test_grupa_ponizej_1000_ze_zwyklym_czlonkiem_jest_dozwolona(self) -> None:
+        konto = mock.Mock(pw_uid=1001)
+        konto.configure_mock(pw_name="admin")
+        grupy = [mock.Mock(gr_gid=974, gr_mem=["admin"]), mock.Mock(gr_gid=27, gr_mem=["admin"]), mock.Mock(gr_gid=500, gr_mem=[]), mock.Mock(gr_gid=0, gr_mem=[])]
+        for grupa, nazwa in zip(grupy, ("wlasciciel", "sudo", "techniczna", "root"), strict=True):
+            grupa.configure_mock(gr_name=nazwa)
+        with mock.patch.object(pwd, "getpwall", return_value=[konto]), mock.patch.object(grp, "getgrall", return_value=grupy):
+            self.assertEqual(u.grupy_dozwolone(), ["root", "wlasciciel"])
