@@ -83,6 +83,8 @@ _ROBOTY: tuple[tuple[str, Robot], ...] = (
     ("oai-searchbot", Robot("OpenAI (wyszukiwanie)", RODZAJ_SZTUCZNA_INTELIGENCJA)),
     ("claudebot", Robot("ClaudeBot (Anthropic)", RODZAJ_SZTUCZNA_INTELIGENCJA)),
     ("claude-web", Robot("Claude (Anthropic)", RODZAJ_SZTUCZNA_INTELIGENCJA)),
+    ("claude-user", Robot("Claude (Anthropic)", RODZAJ_SZTUCZNA_INTELIGENCJA)),
+    ("claude-searchbot", Robot("Claude (Anthropic)", RODZAJ_SZTUCZNA_INTELIGENCJA)),
     ("anthropic-ai", Robot("Anthropic", RODZAJ_SZTUCZNA_INTELIGENCJA)),
     ("perplexity", Robot("Perplexity", RODZAJ_SZTUCZNA_INTELIGENCJA)),
     ("ccbot", Robot("Common Crawl", RODZAJ_SZTUCZNA_INTELIGENCJA)),
@@ -226,6 +228,10 @@ def _robot(ua: str) -> Robot | None:
         if fragment in ua:
             return robot
     if _OGOLNY_ROBOT.search(ua):
+        return _INNY_ROBOT
+    if "mozilla/" not in ua and _przegladarka(ua) == "Inna":
+        # Każda współczesna przeglądarka zaczyna nagłówek od „Mozilla/” (stara Opera jest rozpoznawana po nazwie);
+        # bez tego to program lub skrypt, np. „ekancelaria-alarm” czy „domain-harvester/dev”, a nie człowiek.
         return _INNY_ROBOT
     return None
 

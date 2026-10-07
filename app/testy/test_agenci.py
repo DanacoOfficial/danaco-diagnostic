@@ -65,6 +65,13 @@ class TestAgentow(unittest.TestCase):
         ua = "Mozilla/5.0 (Linux; Android 10; CUBOT_KINGKONG_5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
         self.assertIsNone(agenci.rozpoznaj(ua).robot)
 
+    def test_program_bez_naglowka_przegladarki_jest_robotem(self) -> None:
+        for ua in ("ekancelaria-alarm", "domain-harvester/dev (+https://github.com/esc-city/domain-harvester)", "MC2LeadIntelligence/1.0"):
+            with self.subTest(ua=ua):
+                self.assertEqual(agenci.rozpoznaj(ua).robot, agenci._INNY_ROBOT)
+        self.assertEqual(agenci.rozpoznaj("Claude-User (claude-code/2.1.286; +https://support.anthropic.com/)").robot.rodzaj, agenci.RODZAJ_SZTUCZNA_INTELIGENCJA)
+        self.assertIsNone(agenci.rozpoznaj("Opera/9.80 (Windows NT 6.1; U; pl) Presto/2.12.388 Version/12.18").robot)
+
     def test_centrum_danych_po_nazwie_sieci(self) -> None:
         for firma in ("OVH SAS", "Amazon.com, Inc.", "M247 Europe SRL", "DigitalOcean, LLC", "Hetzner Online GmbH", "Contabo GmbH"):
             self.assertTrue(agenci.z_centrum_danych(firma), firma)
