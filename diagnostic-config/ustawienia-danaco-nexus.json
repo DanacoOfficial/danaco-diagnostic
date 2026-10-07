@@ -1,6 +1,6 @@
 {
   "serwer": "danaco-nexus",
-  "wyjscie": "/danaco-diagnostic",
+  "wyjscie": "/danaco-services/danaco-diagnostic",
   "port": 9180,
   "port_bramy": null,
   "gniazdo_bramy": "/run/danaco-diagnostic/brama.sock",

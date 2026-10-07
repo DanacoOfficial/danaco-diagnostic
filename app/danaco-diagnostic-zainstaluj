@@ -8,7 +8,7 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 SKRYPT=$(readlink -f "${BASH_SOURCE[0]}")
 ZRODLO=$(dirname "$(dirname "$SKRYPT")")
-DOMYSLNE_WYJSCIE=/danaco-diagnostic
+DOMYSLNE_WYJSCIE=/danaco-services/danaco-diagnostic
 ARGUMENTY=("$@")
 
 uzycie() {
@@ -16,7 +16,7 @@ uzycie() {
 Użycie: danaco-diagnostic-zainstaluj [opcje]
 
   --wyjscie <katalog>   katalog wyjścia (index.html, README.md, app/, diagnostic-config/, logs/); domyślnie ten z
-                        istniejących ustawień, a przy pierwszej instalacji /danaco-diagnostic
+                        istniejących ustawień, a przy pierwszej instalacji /danaco-services/danaco-diagnostic
   --serwer <nazwa>      nazwa serwera (domyślnie nazwa hosta); wybiera diagnostic-config/ustawienia-<nazwa>.json
   --zdalnie <alias>     po instalacji tutaj wdraża to samo na inny serwer przez SSH (alias z ~/.ssh/config);
                         opcję można podać kilka razy; postać <nazwa>=<konto@adres> wdraża na serwer bez aliasu

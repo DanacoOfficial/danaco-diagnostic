@@ -78,7 +78,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertEqual(self.kod(e.zmien_nazwe, self.k + "/c.txt", "A-katalog"), "istnieje")
         for zla in ("", "..", "a/b", "x\x00"):
             self.assertEqual(self.kod(e.zmien_nazwe, self.k + "/c.txt", zla), "nazwa-niepoprawna")
-        for chroniona in ("/", "/etc", "/danaco", "/danaco-projects", "/danaco-services", "/usr/lib", "/etc/ssh", "/var/lib"):
+        for chroniona in ("/", "/etc", "/danaco", "/danaco-projects", "/danaco-services", "/danaco-services/danaco-diagnostic", "/usr/lib", "/etc/ssh", "/var/lib"):
             self.assertEqual(self.kod(e.zmien_nazwe, chroniona, "x"), "sciezka-chroniona")
             self.assertEqual(self.kod(e.usun, chroniona, e.ZasadyKosza(Path("/bin/true"))), "sciezka-chroniona")
 

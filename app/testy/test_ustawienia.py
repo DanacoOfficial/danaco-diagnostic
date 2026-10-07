@@ -7,7 +7,7 @@ from danaco_diagnostic.ustawienia import BladUstawien, z_slownika
 
 from .podstawa import PrzypadekZKatalogiem
 
-MINIMALNE = {"serwer": "danaco-nexus", "wyjscie": "/danaco-diagnostic"}
+MINIMALNE = {"serwer": "danaco-nexus", "wyjscie": "/danaco-services/danaco-diagnostic"}
 
 
 class TestUstawien(PrzypadekZKatalogiem):
@@ -17,8 +17,8 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertEqual(u.nasluch, ("127.0.0.1",))
         self.assertEqual(u.progi["dysk_proc"], (85, 95))
         self.assertEqual(u.co_ile_s["probka"], 10)
-        self.assertEqual(u.katalog_aplikacji, Path("/danaco-diagnostic/app"))
-        self.assertEqual(u.katalog_logow, Path("/danaco-diagnostic/logs"))
+        self.assertEqual(u.katalog_aplikacji, Path("/danaco-services/danaco-diagnostic/app"))
+        self.assertEqual(u.katalog_logow, Path("/danaco-services/danaco-diagnostic/logs"))
         self.assertTrue(u.serwer_wydaje_polecenia)
 
     def test_serwer_akcji_inny_niz_biezacy(self) -> None:

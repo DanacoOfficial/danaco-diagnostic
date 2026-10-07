@@ -42,7 +42,7 @@ TYPY_PODGLADU = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp",
 # /danaco-projects…), katalogi pod /usr i poniższe katalogi systemu.
 CHRONIONE = frozenset({
     "/etc/ssh", "/etc/systemd", "/etc/danaco", "/etc/caddy", "/etc/sudoers.d", "/var/lib", "/var/log", "/boot/efi",
-    "/root/.ssh", "/danaco/programy", "/danaco/uslugi", "/danaco/kosz",
+    "/root/.ssh", "/danaco/programy", "/danaco/uslugi", "/danaco/kosz", "/danaco-services/danaco-diagnostic",
 })
 
 

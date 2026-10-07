@@ -9,7 +9,9 @@ Układ projektu (/danaco-projects/danaco-diagnostic):
   przywracanie/   wydania.json: która wersja, kiedy i z jakim wynikiem testu była na produkcji
 
 Polecenia (konto admin; instalacja i przedsionek przez sudo):
-  danaco-diagnostic-wydanie wydaj [--bez-przegladarki]   testy → wersja → przedsionek → produkcja
+  danaco-diagnostic-wydanie wydaj [--bez-przegladarki] [--wyjscie <katalog>]
+                                                         testy → wersja → przedsionek → produkcja (z --wyjscie
+                                                         usługa przechodzi do nowego katalogu na wszystkich serwerach)
   danaco-diagnostic-wydanie cofnij [<wersja>]            produkcja wraca do poprzedniej (albo wskazanej) wersji
   danaco-diagnostic-wydanie lista                        wersje, wyniki testów i wersja na produkcji
 
@@ -251,10 +253,12 @@ def serwery_produkcji() -> list[str]:
     return [w for w in wynik.stdout.split() if w]
 
 
-def zainstaluj(wersja: Path) -> None:
+def zainstaluj(wersja: Path, wyjscie: str | None = None) -> None:
     serwery = serwery_produkcji()
     info(f"Produkcja: wersja {wersja.name} na danaco-nexus" + (" i " + ", ".join(serwery) if serwery else "") + "…")
     polecenie = ["sudo", "-n", str(wersja / "app" / "danaco-diagnostic-zainstaluj"), "--wersja", wersja.name]
+    if wyjscie:
+        polecenie += ["--wyjscie", wyjscie]
     for alias in serwery:
         polecenie += ["--zdalnie", alias]
     wynik = subprocess.run(polecenie, capture_output=True, text=True)
@@ -267,7 +271,7 @@ def zainstaluj(wersja: Path) -> None:
 
 
 PRZYCINANIE = (
-    "import json,os,sys; p=sys.argv[1]; znane=set(json.loads(sys.argv[2])); d=json.load(open(p, encoding='utf-8')); "
+    "import json,os,sys; p=os.path.realpath(sys.argv[1]); znane=set(json.loads(sys.argv[2])); d=json.load(open(p, encoding='utf-8')); "
     "obce=sorted(k for k in d if k not in znane); [d.pop(k) for k in obce]; "
     "open(p+'.nowy','w',encoding='utf-8').write(json.dumps(d,indent=2,ensure_ascii=False)+'\\n') if obce else None; "
     "obce and (os.chmod(p+'.nowy',0o644), os.replace(p+'.nowy',p)); print(','.join(obce))"
@@ -280,7 +284,7 @@ def przytnij_ustawienia(wersja: Path) -> None:
     znane = subprocess.run([PYTHON, "-I", "-c", "import json,sys; sys.path.insert(0, sys.argv[1]); "
                             "from danaco_diagnostic.ustawienia import POLA_NAJWYZSZEGO_POZIOMU as p; print(json.dumps(sorted(p)))",
                             str(wersja / "app")], check=True, capture_output=True, text=True).stdout.strip()
-    zywe = "/danaco-diagnostic/diagnostic-config/ustawienia.json"
+    zywe = str(USTAWIENIA_PRODUKCJI)
     wyniki = {"danaco-nexus": subprocess.run(["sudo", "-n", PYTHON, "-I", "-c", PRZYCINANIE, zywe, znane], capture_output=True, text=True)}
     for alias in serwery_produkcji():
         polecenie = "sudo -n python3 -I -c " + shlex.quote(PRZYCINANIE) + " " + shlex.quote(zywe) + " " + shlex.quote(znane)
@@ -323,7 +327,7 @@ def wydaj(argumenty: argparse.Namespace) -> None:
             info(f"Wersja {wersja} usunięta (kosz) — nie przeszła przedsionka.")
         opisz_wersje()
         blad(f"Przedsionek nie przeszedł — produkcja bez zmian. Wynik: {PRZEDSIONEK / 'ostatni-test' / 'dziennik.txt'}")
-    zainstaluj(katalog)
+    zainstaluj(katalog, argumenty.wyjscie)
     zapisz_produkcje(wersja, commit=commit, test="ok")
     usun_stare_wersje()
     opisz_wersje()
@@ -366,6 +370,7 @@ def main() -> None:
     polecenia = parser.add_subparsers(dest="polecenie", required=True)
     p = polecenia.add_parser("wydaj", help="testy → wersja → przedsionek → produkcja")
     p.add_argument("--bez-przegladarki", action="store_true", help="bez scenariuszy strony w przeglądarce (szybciej)")
+    p.add_argument("--wyjscie", metavar="KATALOG", help="przeniesienie działającej usługi do nowego katalogu na wszystkich serwerach produkcji")
     p.set_defaults(funkcja=wydaj)
     p = polecenia.add_parser("cofnij", help="produkcja wraca do poprzedniej albo wskazanej wersji")
     p.add_argument("wersja", nargs="?")

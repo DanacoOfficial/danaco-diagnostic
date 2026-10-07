@@ -246,7 +246,11 @@ Do zrobienia w etapie 1, po kolei:
   GitHub zgodny, kontrola porządku bez uwag. Poprawione pozostałości: strona usuwała już niewysyłany kod
   `za-duzo-prob` (okno „Naprawy są zablokowane”, odliczanie blokady logowania) — usunięte razem z atrapą i scenariuszem;
   dymki i opisy napraw mówiły „wymaga hasła”, choć po zalogowaniu naprawy wymagają tylko potwierdzenia; przerwane
-  wysyłanie pliku zamyka potoki procesu od razu.
+  wysyłanie pliku zamyka potoki procesu od razu. Wydanie `a47dff1` (przedsionek 28/28).
+- 07.10.2026, decyzja właściciela: `/danaco-projects/danaco-diagnostic` to katalog projektu, a działająca usługa serwera
+  leży w `/danaco-services/danaco-diagnostic` (wcześniej osobny katalog `/danaco-diagnostic` podpięty w `/etc/fstab`).
+  Instalator i pliki startowe mają nową ścieżkę domyślną; przeniesienie przez `danaco-diagnostic-wydanie wydaj --wyjscie`;
+  katalog usługi chroniony w eksploratorze. Dziennik napraw przeniesiony razem z usługą.
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

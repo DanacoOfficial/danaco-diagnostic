@@ -6,7 +6,7 @@
 # serwerach i jednostka systemd są usuwane na końcu.
 # Użycie: testy/e2e/uruchom.sh [katalog-na-zrzuty]
 set -euo pipefail
-APLIKACJA=${DANACO_E2E_APLIKACJA:-/danaco-diagnostic/app}
+APLIKACJA=${DANACO_E2E_APLIKACJA:-/danaco-services/danaco-diagnostic/app}
 ZRZUTY=${1:-${TMPDIR:-/tmp}}
 PORT=9195
 JEDNOSTKA=danaco-diagnostic-e2e
