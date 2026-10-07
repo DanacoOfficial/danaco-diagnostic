@@ -251,6 +251,9 @@ Do zrobienia w etapie 1, po kolei:
   leży w `/danaco-services/danaco-diagnostic` (wcześniej osobny katalog `/danaco-diagnostic` podpięty w `/etc/fstab`).
   Instalator i pliki startowe mają nową ścieżkę domyślną; przeniesienie przez `danaco-diagnostic-wydanie wydaj --wyjscie`;
   katalog usługi chroniony w eksploratorze. Dziennik napraw przeniesiony razem z usługą.
+- 07.10.2026, decyzja właściciela: odczyt stanu i dziennika napraw bez logowania z samego danaco-nexus
+  (`127.0.0.1:9180`, `GET /api/stan`, `GET /api/akcje/dziennik`) zostaje otwarty — agenci sprawdzają nim działanie
+  serwerów. Zmiany nadal wymagają logowania.
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
