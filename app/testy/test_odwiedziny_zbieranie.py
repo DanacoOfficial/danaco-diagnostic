@@ -318,6 +318,42 @@ class TestPrzyrostowegoCzytania(PodstawaOdwiedzin):
         self.dziennik.write_bytes(linia(POCZATEK)[:30])
         self.assertEqual(self.zbieracz().cykl().wiersze, 0)
 
+    def sprawdz_blad_odczytu(self, zalozenie: Any) -> None:
+        dopisz(self.dziennik, linia(POCZATEK), linia(POCZATEK + 1, uri="/a"))
+        baza = self.baza()
+        zbieracz = self.zbieracz(baza)
+        with zalozenie, mock.patch.object(zbieranie_modul.dziennik, "blad_zrodla") as zapis:
+            wynik = zbieracz.cykl()
+        self.assertEqual((wynik.pliki, wynik.wiersze), (1, 0))
+        zapis.assert_called_once()
+        self.assertEqual(zapis.call_args.args[0], "odwiedziny-odczyt")
+        self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 0)
+        # Plik z błędem odczytu nie jest oznaczony jako przetworzony, więc następny przebieg czyta go od początku.
+        self.assertEqual(zbieracz.cykl().wiersze, 2)
+
+    def test_blad_czytania_pliku_trafia_do_dziennika_a_plik_wraca_w_nastepnym_przebiegu(self) -> None:
+        self.sprawdz_blad_odczytu(mock.patch.object(zbieranie_modul.dzienniki.CzytnikWierszy, "czytaj", side_effect=OSError("odczyt przerwany")))
+
+    def test_blad_otwarcia_pliku_trafia_do_dziennika_a_plik_wraca_w_nastepnym_przebiegu(self) -> None:
+        self.sprawdz_blad_odczytu(mock.patch.object(zbieranie_modul.dzienniki, "CzytnikWierszy", side_effect=OSError("brak dostępu")))
+
+    def test_spakowany_plik_w_wielu_porcjach_jest_otwierany_tylko_raz_przez_czytnik(self) -> None:
+        dopisz(self.dziennik, *[linia(POCZATEK + i, ip=f"91.201.4.{i % 200}", uri=f"/s{i}") for i in range(300)])
+        archiwum = spakuj(self.dziennik)
+        prawdziwa = zbieranie_modul.dzienniki._otworz
+        otwarcia = []
+
+        def otworz(sciezka: Any) -> Any:
+            otwarcia.append(sciezka)
+            return prawdziwa(sciezka)
+
+        with (mock.patch.object(zbieranie_modul, "PORCJA_ODCZYTU_B", 3000), mock.patch.object(zbieranie_modul, "PRZERWA_MIEDZY_PORCJAMI_S", 0),
+              mock.patch.object(zbieranie_modul.dzienniki, "_otworz", otworz)):
+            wynik = self.zbieracz(self.baza()).cykl()
+        self.assertEqual(wynik.wiersze, 300)
+        # Raz przy ustalaniu odcisku pliku i raz dla czytnika, choć porcji jest kilkadziesiąt.
+        self.assertEqual(otwarcia, [archiwum, archiwum])
+
 
 class Rozwiazywacz:
     """Odwrotny DNS z góry zadanymi odpowiedziami; zapamiętuje, o które adresy pytano."""

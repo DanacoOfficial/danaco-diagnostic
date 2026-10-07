@@ -244,12 +244,29 @@ class Zbieracz:
             dziennik.blad(f"odwiedziny: plik {sciezka} jest krótszy niż zapamiętana pozycja ({pozycja} > {rozmiar}); czytam od początku")
             pozycja = 0
         etap = sciezka.parent.parent.name
+        try:
+            czytnik = dzienniki.CzytnikWierszy(sciezka)
+        except OSError as blad:
+            dziennik.blad_zrodla("odwiedziny-odczyt", blad)
+            return wynik
+        with czytnik:
+            pozycja = self._czytaj_porcje(czytnik, sciezka, odcisk, etap, pozycja, rozmiar, wynik)
+        if pozycja is not None and pozycja >= rozmiar:
+            self._stan_plikow.podpisy[sciezka] = (stan.st_mtime_ns, stan.st_size)
+        return wynik
+
+    def _czytaj_porcje(self, czytnik: dzienniki.CzytnikWierszy, sciezka: Path, odcisk: str, etap: str, pozycja: int, rozmiar: int, wynik: Statystyki) -> int | None:
+        """Przetwarza kolejne porcje od `pozycja` do końca treści i zwraca pozycję, na której skończono.
+
+        Błąd odczytu pliku trafia do dziennika i kończy przetwarzanie tego pliku (zwraca None); błąd przy obróbce wizyt
+        wychodzi wyżej po wycofaniu porcji, żeby nie został po nim częściowy zapis.
+        """
         while pozycja < rozmiar:
             try:
-                wiersze, nowa = dzienniki.czytaj_wiersze(sciezka, pozycja, PORCJA_ODCZYTU_B)
+                wiersze, nowa = czytnik.czytaj(pozycja, PORCJA_ODCZYTU_B)
             except OSError as blad:
                 dziennik.blad_zrodla("odwiedziny-odczyt", blad)
-                return wynik
+                return None
             if nowa == pozycja:
                 break
             with self.baza.blokada:
@@ -267,9 +284,7 @@ class Zbieracz:
                     raise
             pozycja = nowa
             time.sleep(PRZERWA_MIEDZY_PORCJAMI_S)
-        if pozycja >= rozmiar:
-            self._stan_plikow.podpisy[sciezka] = (stan.st_mtime_ns, stan.st_size)
-        return wynik
+        return pozycja
 
     def _wycofaj_porcje(self) -> None:
         """Porcja bez zapisanej pozycji przyjdzie ponownie w następnym przebiegu, więc jej częściowe wizyty nie mogą zostać w bazie.

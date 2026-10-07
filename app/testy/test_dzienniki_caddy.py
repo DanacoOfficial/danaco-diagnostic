@@ -1,7 +1,12 @@
 import gzip
 import json
+import struct
 import unittest
+import zlib
 from datetime import datetime
+from pathlib import Path
+from typing import Any
+from unittest import mock
 
 from danaco_diagnostic import dzienniki_caddy as d
 
@@ -130,6 +135,170 @@ class TestPlikow(PrzypadekZKatalogiem):
         uciety.write_bytes(gzip.compress(b"".join(linie))[:-40])
         wiersze, _ = d.czytaj_wiersze(uciety, 0, 1 << 20)
         self.assertGreater(len(wiersze), 0)
+
+
+class SledzonyPlik:
+    """Otwarty plik dziennika z zapisem przeskoków (`seek`): przeskok w archiwum `.gz` oznacza rozpakowywanie od początku."""
+
+    def __init__(self, plik: Any) -> None:
+        self._plik = plik
+        self.przeskoki: list[int] = []
+
+    def seek(self, pozycja: int, *reszta: Any) -> int:
+        self.przeskoki.append(pozycja)
+        return self._plik.seek(pozycja, *reszta)
+
+    def __getattr__(self, nazwa: str) -> Any:
+        return getattr(self._plik, nazwa)
+
+
+class TestCzytnikaWierszy(PrzypadekZKatalogiem):
+    def pliki(self, tresc: bytes) -> list[Path]:
+        """Ta sama treść jako zwykły plik i jako archiwum `.gz`."""
+        zwykly = self.katalog / "a.access.log"
+        zwykly.write_bytes(tresc)
+        spakowany = self.katalog / "b.access.log.gz"
+        spakowany.write_bytes(gzip.compress(tresc))
+        return [zwykly, spakowany]
+
+    def sledz_otwarcia(self) -> list[SledzonyPlik]:
+        otwarte: list[SledzonyPlik] = []
+        prawdziwa = d._otworz
+
+        def otworz(sciezka: Path) -> SledzonyPlik:
+            otwarte.append(SledzonyPlik(prawdziwa(sciezka)))
+            return otwarte[-1]
+
+        zalozenie = mock.patch.object(d, "_otworz", otworz)
+        zalozenie.start()
+        self.addCleanup(zalozenie.stop)
+        return otwarte
+
+    def test_kolejne_porcje_to_jeden_strumien_bez_przewijania(self) -> None:
+        linie = [linia(POCZATEK + i, uri=f"/s{i}") for i in range(200)]
+        otwarte = self.sledz_otwarcia()
+        for sciezka in self.pliki(b"".join(linie)):
+            with self.subTest(plik=sciezka.name):
+                otwarte.clear()
+                odczytane: list[bytes] = []
+                pozycja = 0
+                with d.CzytnikWierszy(sciezka) as czytnik:
+                    while True:
+                        wiersze, nowa = czytnik.czytaj(pozycja, 5000)
+                        if nowa == pozycja:
+                            break
+                        odczytane += wiersze
+                        pozycja = nowa
+                self.assertEqual(odczytane, [x.rstrip(b"\n") for x in linie])
+                self.assertEqual(pozycja, len(b"".join(linie)))
+                self.assertEqual(len(otwarte), 1)
+                self.assertEqual(otwarte[0].przeskoki, [])
+
+    def test_przeskok_na_inna_pozycje_przewija_i_zapomina_niedokonczony_wiersz(self) -> None:
+        linie = [linia(POCZATEK + i, uri=f"/s{i}") for i in range(10)]
+        poczatek_piatego = len(b"".join(linie[:5]))
+        tresc = b"".join(linie) + linia(POCZATEK + 10)[:40]
+        otwarte = self.sledz_otwarcia()
+        for sciezka in self.pliki(tresc):
+            with self.subTest(plik=sciezka.name):
+                otwarte.clear()
+                with d.CzytnikWierszy(sciezka) as czytnik:
+                    wiersze, pozycja = czytnik.czytaj(0, 1 << 20)
+                    self.assertEqual((wiersze, pozycja), ([x.rstrip(b"\n") for x in linie], len(b"".join(linie))))
+                    # Do tej pory niedokończony wiersz czeka w czytniku; powrót na początek nie może się nim zanieczyścić.
+                    self.assertEqual(czytnik.czytaj(0, 1 << 20), (wiersze, pozycja))
+                    wiersze, pozycja = czytnik.czytaj(poczatek_piatego, 1 << 20)
+                    self.assertEqual(wiersze, [x.rstrip(b"\n") for x in linie[5:]])
+                    self.assertEqual(pozycja, len(b"".join(linie)))
+                self.assertEqual(otwarte[0].przeskoki, [0, poczatek_piatego])
+
+    def test_wiersz_dluzszy_niz_dopuszczalny_jest_pomijany_a_odczyt_idzie_dalej(self) -> None:
+        poprawny = linia(POCZATEK)
+        tresc = b"x" * 3000 + b"\n" + poprawny
+        self.assertLess(len(poprawny), 1000)
+        for sciezka in self.pliki(tresc):
+            with self.subTest(plik=sciezka.name), mock.patch.object(d, "MAKS_DLUGOSC_WIERSZA_B", 1000):
+                odczytane: list[bytes] = []
+                pozycja = 0
+                with d.CzytnikWierszy(sciezka) as czytnik:
+                    for _ in range(10):
+                        wiersze, nowa = czytnik.czytaj(pozycja, 1500)
+                        if nowa == pozycja:
+                            break
+                        self.assertGreater(nowa, pozycja)
+                        odczytane += wiersze
+                        pozycja = nowa
+                self.assertEqual(pozycja, len(tresc))
+                self.assertEqual([x for x in odczytane if x], [poprawny.rstrip(b"\n")])
+
+    def test_niedokonczony_wiersz_czeka_na_reszte_takze_bez_zadnego_konca_wiersza(self) -> None:
+        pierwszy, drugi = linia(POCZATEK), linia(POCZATEK + 1)
+        plik = self.katalog / "a.access.log"
+        plik.write_bytes(pierwszy + drugi[:40])
+        with d.CzytnikWierszy(plik) as czytnik:
+            self.assertEqual(czytnik.czytaj(0, 1 << 20), ([pierwszy.rstrip(b"\n")], len(pierwszy)))
+            self.assertEqual(czytnik.czytaj(len(pierwszy), 1 << 20), ([], len(pierwszy)))
+            dopisz(plik, drugi[40:])
+            self.assertEqual(czytnik.czytaj(len(pierwszy), 1 << 20), ([drugi.rstrip(b"\n")], len(pierwszy) + len(drugi)))
+        krotki = self.katalog / "c.access.log"
+        krotki.write_bytes(b"abc")
+        with d.CzytnikWierszy(krotki) as czytnik:
+            self.assertEqual(czytnik.czytaj(0, 1 << 20), ([], 0))
+            dopisz(krotki, b"def\n")
+            self.assertEqual(czytnik.czytaj(0, 1 << 20), ([b"abcdef"], 7))
+
+    def test_uciete_archiwum_daje_poczatek_i_nie_rzuca_wyjatku_przy_kolejnym_odczycie(self) -> None:
+        linie = [linia(POCZATEK + i, uri=f"/s{i}") for i in range(50)]
+        uciety = self.katalog / "a.access.log.gz"
+        uciety.write_bytes(gzip.compress(b"".join(linie))[:-40])
+        with d.CzytnikWierszy(uciety) as czytnik:
+            wiersze, pozycja = czytnik.czytaj(0, 1 << 20)
+            self.assertGreater(len(wiersze), 0)
+            self.assertEqual(wiersze, [x.rstrip(b"\n") for x in linie[:len(wiersze)]])
+            self.assertEqual(czytnik.czytaj(pozycja, 1 << 20), ([], pozycja))
+
+
+class TestRozmiaruTresci(PrzypadekZKatalogiem):
+    def test_zwykly_plik_ma_rozmiar_pliku(self) -> None:
+        plik = self.katalog / "a.access.log"
+        dopisz(plik, linia(POCZATEK), linia(POCZATEK + 1))
+        self.assertEqual(d.rozmiar_tresci(plik), plik.stat().st_size)
+
+    def test_spakowany_jest_liczony_po_rozpakowaniu_porcjami(self) -> None:
+        tresc = b"".join(linia(POCZATEK + i, uri=f"/s{i}") for i in range(100))
+        archiwum = self.katalog / "a.access.log.gz"
+        archiwum.write_bytes(gzip.compress(tresc))
+        with mock.patch.object(d, "KAWALEK_ODCZYTU_B", 1000):
+            self.assertEqual(d.rozmiar_tresci(archiwum), len(tresc))
+
+    def test_spakowany_z_wieloma_czlonami_nie_zalezy_od_pola_isize(self) -> None:
+        pierwszy = b"".join(linia(POCZATEK + i) for i in range(20))
+        drugi = b"".join(linia(POCZATEK + 100 + i) for i in range(5))
+        archiwum = self.katalog / "a.access.log.gz"
+        archiwum.write_bytes(gzip.compress(pierwszy) + gzip.compress(drugi))
+        self.assertEqual(struct.unpack("<I", archiwum.read_bytes()[-4:])[0], len(drugi))
+        self.assertEqual(d.rozmiar_tresci(archiwum), len(pierwszy) + len(drugi))
+
+    def test_archiwum_urwane_w_trakcie_pakowania_daje_liczbe_bajtow_do_miejsca_urwania(self) -> None:
+        tresc = b"".join(linia(POCZATEK + i, uri=f"/s{i}") for i in range(100))
+        uciete = gzip.compress(tresc)[:-30]
+        archiwum = self.katalog / "a.access.log.gz"
+        archiwum.write_bytes(uciete)
+        oczekiwane = len(zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(uciete))
+        self.assertGreater(oczekiwane, 0)
+        self.assertLessEqual(oczekiwane, len(tresc))
+        # Porcja mniejsza niż rozpakowana treść: odczyt `read` gubiłby ostatnią, niepełną porcję.
+        with mock.patch.object(d, "KAWALEK_ODCZYTU_B", 1000):
+            self.assertEqual(d.rozmiar_tresci(archiwum), oczekiwane)
+
+    def test_puste_archiwum_nie_ma_tresci_a_uszkodzone_jest_bledem_odczytu(self) -> None:
+        puste = self.katalog / "a.access.log.gz"
+        puste.write_bytes(b"")
+        self.assertEqual(d.rozmiar_tresci(puste), 0)
+        uszkodzone = self.katalog / "b.access.log.gz"
+        uszkodzone.write_bytes(b"to nie jest archiwum gzip")
+        with self.assertRaises(OSError):
+            d.rozmiar_tresci(uszkodzone)
 
 
 if __name__ == "__main__":

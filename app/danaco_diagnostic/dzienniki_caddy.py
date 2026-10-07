@@ -11,7 +11,6 @@ import hashlib
 import json
 import os
 import re
-import struct
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
@@ -195,26 +194,54 @@ def odcisk_pliku(sciezka: Path) -> tuple[str, float | None] | None:
 
 
 def rozmiar_tresci(sciezka: Path) -> int:
-    """Liczba bajtów treści po rozpakowaniu: rozmiar pliku albo, dla `.gz`, pole ISIZE z końca archiwum."""
-    rozmiar = sciezka.stat().st_size
+    """Liczba bajtów treści po rozpakowaniu: rozmiar pliku albo, dla `.gz`, liczba bajtów policzona w jednym przebiegu.
+
+    Pole ISIZE z końca archiwum zawiera rozmiar modulo 4 GiB (i tylko ostatniego członu), więc dla większych dzienników
+    zaniżałoby wynik; liczenie czyta strumień porcjami, dzięki czemu pamięć jest ograniczona. Archiwum w trakcie pakowania
+    daje liczbę bajtów do miejsca urwania; `read1` zwraca to, co udało się rozpakować przed błędem, a `read` gubiłby
+    ostatnią, niepełną porcję.
+    """
     if not sciezka.name.endswith(".gz"):
-        return rozmiar
-    if rozmiar < 4:
-        return 0
-    with sciezka.open("rb") as plik:
-        plik.seek(-4, os.SEEK_END)
-        return struct.unpack("<I", plik.read(4))[0]
+        return sciezka.stat().st_size
+    razem = 0
+    try:
+        with gzip.open(sciezka, "rb") as plik:
+            while kawalek := plik.read1(KAWALEK_ODCZYTU_B):
+                razem += len(kawalek)
+    except EOFError:
+        pass
+    return razem
 
 
-def czytaj_wiersze(sciezka: Path, pozycja: int, maks_bajtow: int) -> tuple[list[bytes], int]:
-    """Pełne wiersze od `pozycja` (najwyżej około `maks_bajtow`) i nowa pozycja; niepełny ostatni wiersz zostaje na później."""
-    kawalki: list[bytes] = []
-    wczytano = 0
-    with _otworz(sciezka) as plik:
-        plik.seek(pozycja)
+class CzytnikWierszy:
+    """Czyta plik dziennika porcjami i pamięta strumień oraz niedokończony wiersz między wywołaniami.
+
+    Skompresowany plik da się czytać tylko od początku, więc ponowne otwarcie przy każdej porcji rozpakowywałoby
+    cały początek archiwum od nowa; dopóki kolejna porcja zaczyna się tam, gdzie skończyła poprzednia, strumień jest ciągły.
+    """
+
+    def __init__(self, sciezka: Path) -> None:
+        self._plik = _otworz(sciezka)
+        self._polozenie = 0
+        self._reszta = b""
+
+    def __enter__(self) -> "CzytnikWierszy":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._plik.close()
+
+    def czytaj(self, pozycja: int, maks_bajtow: int) -> tuple[list[bytes], int]:
+        """Pełne wiersze od `pozycja` (najwyżej około `maks_bajtow`) i nowa pozycja; niepełny ostatni wiersz zostaje na później."""
+        if pozycja != self._polozenie:
+            self._plik.seek(pozycja)
+            self._polozenie = pozycja
+            self._reszta = b""
+        kawalki = [self._reszta]
+        wczytano = len(self._reszta)
         while wczytano < maks_bajtow:
             try:
-                kawalek = plik.read1(min(KAWALEK_ODCZYTU_B, maks_bajtow - wczytano))
+                kawalek = self._plik.read1(min(KAWALEK_ODCZYTU_B, maks_bajtow - wczytano))
             except EOFError:
                 # Archiwum w trakcie pakowania: wiersze z jego początku są poprawne, resztę odczyta następny przebieg.
                 break
@@ -222,9 +249,21 @@ def czytaj_wiersze(sciezka: Path, pozycja: int, maks_bajtow: int) -> tuple[list[
                 break
             kawalki.append(kawalek)
             wczytano += len(kawalek)
-    dane = b"".join(kawalki)
-    koniec = dane.rfind(b"\n")
-    if koniec < 0:
-        # Wiersz dłuższy niż dopuszczalny nie ma szans się zmieścić, więc go pomijamy zamiast zatrzymać odczyt na zawsze.
-        return [], pozycja + len(dane) if len(dane) >= MAKS_DLUGOSC_WIERSZA_B else pozycja
-    return dane[:koniec].split(b"\n"), pozycja + koniec + 1
+        dane = b"".join(kawalki)
+        koniec = dane.rfind(b"\n")
+        if koniec < 0:
+            # Wiersz dłuższy niż dopuszczalny nie ma szans się zmieścić, więc go pomijamy zamiast zatrzymać odczyt na zawsze.
+            if len(dane) >= MAKS_DLUGOSC_WIERSZA_B:
+                self._polozenie, self._reszta = pozycja + len(dane), b""
+                return [], self._polozenie
+            self._reszta = dane
+            return [], pozycja
+        self._polozenie = pozycja + koniec + 1
+        self._reszta = dane[koniec + 1:]
+        return dane[:koniec].split(b"\n"), self._polozenie
+
+
+def czytaj_wiersze(sciezka: Path, pozycja: int, maks_bajtow: int) -> tuple[list[bytes], int]:
+    """Jednorazowy odczyt od `pozycja`; przy kolejnych porcjach tego samego pliku używa się `CzytnikWierszy`."""
+    with CzytnikWierszy(sciezka) as czytnik:
+        return czytnik.czytaj(pozycja, maks_bajtow)
