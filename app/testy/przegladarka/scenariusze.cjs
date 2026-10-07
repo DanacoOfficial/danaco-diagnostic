@@ -1,12 +1,13 @@
 // Scenariusze strony index.html w prawdziwej przeglądarce (Chromium z Playwright) na serwerze próbnym API.
-// Uruchomienie: node scenariusze.cjs <katalog-z-plikami> <port>; katalog zawiera zywa.html, offline.html i stan.json.
+// Uruchomienie: node scenariusze.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; katalog zawiera zywa.html, offline.html i stan.json.
+// Z <fd-gniazda> (gniazdo nasłuchujące na <port>, otwarte przez test) serwer próbny przejmuje to gniazdo zamiast wiązać port.
 // Kod wyjścia: 0 wszystko w porządku, 1 nieudane sprawdzenia, 3 brak przeglądarki (test Pythona jest wtedy pomijany).
 const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 
-const [, , katalog, port] = process.argv;
+const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
 const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR_TIMED/;
 const KOD_BRAK_PRZEGLADARKI = 3;
@@ -683,7 +684,10 @@ async function scenariuszEksploratora(przegladarka) {
   await strona.locator("button", { hasText: "Usuń zaznaczone" }).click();
   await strona.locator("button", { hasText: "Usuń zaznaczone (2)" }).click();
   await strona.waitForFunction(() => /Przeniesiono do kosza: 2/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("pliki: usunięcie kilku zaznaczonych po potwierdzeniu", !/obraz\.bin|logo\.png/.test(await strona.locator(".tabela-plikow").innerText()));
+  // Komunikat pojawia się przed nową listą (strona pobiera ją osobnym zapytaniem), więc czekamy na samą listę.
+  const listaBezUsunietych = await strona.waitForFunction(() => !/obraz\.bin|logo\.png/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 })
+    .then(() => true, () => false);
+  wynik("pliki: usunięcie kilku zaznaczonych po potwierdzeniu", listaBezUsunietych, (await strona.locator(".tabela-plikow").innerText()).replace(/\s+/g, " ").slice(0, 200));
   await strona.locator('thead input[type="checkbox"]').check();
   wynik("pliki: zaznacz wszystkie", (await strona.locator('tbody input[type="checkbox"]:checked').count()) === (await strona.locator('tbody input[type="checkbox"]').count()));
   wynik("pliki: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -1013,7 +1017,9 @@ async function czekajNaSerwerProbny() {
     process.exitCode = KOD_BRAK_PRZEGLADARKI;
     return;
   }
-  const serwerProbny = spawn("node", [path.join(__dirname, "stub-api.cjs"), port, path.join(katalog, "stan.json")], { stdio: "inherit" });
+  const nasluch = gniazdo === undefined ? port : "fd:3";
+  const wejscia = gniazdo === undefined ? "inherit" : ["inherit", "inherit", "inherit", Number(gniazdo)];
+  const serwerProbny = spawn("node", [path.join(__dirname, "stub-api.cjs"), nasluch, path.join(katalog, "stan.json")], { stdio: wejscia });
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
