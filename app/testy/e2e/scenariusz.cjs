@@ -1,6 +1,6 @@
 // Test od początku do końca na prawdziwych serwerach: logowanie hasłem i kodem z e-maila, eksplorator plików na
-// danaco-nexus i danaco-server (w katalogu próbnym /tmp/danaco-e2e-<czas>), dodawanie serwera bez dostępu SSH,
-// wylogowanie. Usługa próbna: testy/e2e/usluga_probna.py; uruchomienie całości: testy/e2e/uruchom.sh.
+// danaco-nexus i danaco-server (w katalogu próbnym /tmp/danaco-e2e-<czas>), kosz (usunięcie katalogu próbnego,
+// przeglądanie, przywrócenie, usunięcie z kosza na stałe), dodawanie serwera bez dostępu SSH, wylogowanie. Usługa próbna: testy/e2e/usluga_probna.py; uruchomienie całości: testy/e2e/uruchom.sh.
 // Użycie: node scenariusz.cjs <katalog-roboczy-usługi> <port> <katalog-na-zrzuty>
 const fs = require("fs");
 const path = require("path");
@@ -11,6 +11,9 @@ const ADRES = `http://127.0.0.1:${port}`;
 const PROBA = "/tmp/danaco-e2e-" + Date.now();
 // Nazwa katalogu próbnego dla sprzątania w uruchom.sh (gdy test przerwie się przed usunięciem go ze strony).
 fs.writeFileSync(path.join(katalog, "katalog-probny"), PROBA);
+// Katalog próbny kosza leży tam, gdzie nakładka rm serwera naprawdę przenosi do kosza (/tmp jest od kosza wyłączony).
+const KATALOGI_KOSZA = { "danaco-nexus": "/danaco/cache", "danaco-server": "/danaco-user" };
+const NAZWA_KOSZA = "danaco-e2e-kosz-" + Date.now();
 let nieudane = 0;
 
 function wynik(nazwa, ok, szczegoly) {
@@ -102,6 +105,119 @@ async function eksplorator(strona, serwer) {
   wynik(serwer + ": odczyt /etc/hostname", (await strona.locator("#edytor-pliku").inputValue()).trim().length > 0);
 }
 
+async function wKatalogu(strona, serwer, sciezka) {
+  await strona.evaluate(([s, p]) => { location.hash = "#/serwer/" + s + "/pliki/" + encodeURIComponent(p); }, [serwer, sciezka]);
+  await strona.locator(".pasek-plikow").waitFor({ timeout: 30000 });
+  await strona.locator(".tabela-plikow, .pusty").first().waitFor({ timeout: 30000 });
+}
+async function nowyKatalog(strona, nazwa) {
+  await strona.locator("button", { hasText: "Nowy katalog" }).click();
+  await strona.locator(".nowy-wpis input").fill(nazwa);
+  await strona.locator(".nowy-wpis input").press("Enter");
+  await czekajNaTekst(strona, new RegExp(nazwa.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), ".tabela-plikow");
+}
+async function doKosza(strona, nazwa) {
+  const wiersz = strona.locator(".tabela-plikow tr", { hasText: nazwa }).first();
+  await wiersz.locator("button", { hasText: "Usuń" }).click();
+  await wiersz.locator("button.przycisk-niebezpieczny").click();
+  await czekajNaTekst(strona, /Przeniesiono do kosza/);
+}
+async function koszPrzegladarka(strona, serwer) {
+  await strona.evaluate(([s]) => { location.hash = "#/serwer/" + s + "/kosz"; }, [serwer]);
+  await strona.locator(".tabela-kosza, #widok p", { hasText: /Wpisów|Kosz jest pusty/ }).first().waitFor({ timeout: 60000 });
+}
+// Sprzątanie bez udziału interfejsu: dokończone także po przerwanym teście. Usuwa tylko katalogi i wpisy kosza z nazwą próbną.
+async function posprzatajKosz(strona, serwer, nazwa) {
+  const rodzic = KATALOGI_KOSZA[serwer];
+  return strona.evaluate(async ([s, r, n]) => {
+    const token = sessionStorage.getItem("danaco-diagnostic-sesja");
+    const wyslij = async (sciezka, cialo) => (await fetch(sciezka, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify(cialo) })).json();
+    const pozostale = [];
+    const wpisy = (await wyslij("/api/kosz/lista", { serwer: s })).wpisy || [];
+    const doUsuniecia = wpisy.filter((w) => w.katalog_zrodlowy === r && w.nazwa.startsWith(n)).map((w) => w.sciezka);
+    if (doUsuniecia.length) await wyslij("/api/kosz/usun", { serwer: s, wpisy: doUsuniecia });
+    const lista = await wyslij("/api/pliki/lista", { serwer: s, sciezka: r });
+    for (const w of lista.wpisy || []) {
+      if (!w.nazwa.startsWith(n)) continue;
+      pozostale.push(w.nazwa);
+      await wyslij("/api/pliki/usun", { serwer: s, sciezka: r + "/" + w.nazwa, trwale: true });
+    }
+    return { zKosza: doUsuniecia.length, katalogi: pozostale };
+  }, [serwer, rodzic, nazwa]);
+}
+async function kosz(strona, serwer) {
+  const rodzic = KATALOGI_KOSZA[serwer];
+  const nazwa = NAZWA_KOSZA + "-" + serwer;
+  try {
+    await wKatalogu(strona, serwer, rodzic);
+    await nowyKatalog(strona, nazwa);
+    await strona.locator(".tabela-plikow a", { hasText: nazwa }).click();
+    await czekajNaTekst(strona, /Katalog jest pusty/);
+    await strona.locator("button", { hasText: "Nowy plik" }).click();
+    await strona.locator(".nowy-wpis input").fill("do-kosza.txt");
+    await strona.locator(".nowy-wpis input").press("Enter");
+    await strona.locator("#edytor-pliku").waitFor({ timeout: 30000 });
+    await strona.locator("#edytor-pliku").fill("zawartość próbna kosza\n");
+    await strona.locator("#edytor-pliku").press("Control+s");
+    await czekajNaTekst(strona, /Zapisano/);
+    await wKatalogu(strona, serwer, rodzic);
+    await doKosza(strona, nazwa);
+    await nowyKatalog(strona, nazwa);
+    wynik(serwer + ": katalog próbny usunięty do kosza i założony ponownie (konflikt nazw)", true);
+
+    await koszPrzegladarka(strona, serwer);
+    await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill(nazwa);
+    const wiersz = strona.locator(".tabela-kosza tbody tr", { hasText: nazwa });
+    await wiersz.first().waitFor({ timeout: 30000 });
+    await strona.waitForFunction((n) => !/liczę…/.test([...document.querySelectorAll(".tabela-kosza tbody tr")].find((r) => r.textContent.includes(n))?.textContent || "liczę…"), nazwa, { timeout: 60000 });
+    const opis = (await wiersz.first().innerText()).replace(/\s+/g, " ");
+    wynik(serwer + ": kosz pokazuje wpis ze ścieżką źródłową, rozmiarem i terminem zniknięcia", (await wiersz.count()) === 1 && opis.includes(rodzic) && /\d\s?(B|KiB)/.test(opis) && /za \d+/.test(opis), opis);
+
+    await wiersz.first().locator("a.nazwa-pliku").click();
+    await strona.locator(".tabela-plikow a", { hasText: "do-kosza.txt" }).waitFor({ timeout: 30000 });
+    const banner = /tylko do odczytu/.test(await strona.locator("#widok").innerText()) && (await strona.locator("button", { hasText: "Nowy plik" }).count()) === 0;
+    await strona.locator(".tabela-plikow a", { hasText: "do-kosza.txt" }).click();
+    await strona.locator("#edytor-pliku").waitFor({ timeout: 30000 });
+    wynik(serwer + ": podgląd zawartości wpisu jest tylko do odczytu", banner && (await strona.locator("#edytor-pliku").getAttribute("readonly")) !== null && (await strona.locator("#edytor-pliku").inputValue()) === "zawartość próbna kosza\n");
+    await strona.locator("#widok a", { hasText: "Wróć do kosza" }).click();
+    await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill(nazwa);
+    await strona.locator(".tabela-kosza tbody tr", { hasText: nazwa }).first().locator("button", { hasText: "Przywróć" }).click();
+    await strona.locator("#okno-kosza[open]").waitFor({ timeout: 60000 });
+    await strona.locator("#okno-kosza button", { hasText: "Przywróć pod nową nazwą" }).click();
+    await czekajNaTekst(strona, /Przywrócono „danaco-e2e-kosz-/, "#widok", 120000);
+    await wKatalogu(strona, serwer, rodzic);
+    const ponownie = strona.locator(".tabela-plikow a", { hasText: nazwa + " (przywrócone" });
+    await ponownie.first().click();
+    await strona.locator(".tabela-plikow a", { hasText: "do-kosza.txt" }).click();
+    await strona.locator("#edytor-pliku").waitFor({ timeout: 30000 });
+    wynik(serwer + ": przywrócenie pod nową nazwą, zawartość na miejscu", (await strona.locator("#edytor-pliku").inputValue()) === "zawartość próbna kosza\n");
+
+    await wKatalogu(strona, serwer, rodzic);
+    await doKosza(strona, nazwa + " (przywrócone");
+    await koszPrzegladarka(strona, serwer);
+    await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill(nazwa);
+    await strona.locator(".tabela-kosza tbody tr", { hasText: "(przywrócone" }).first().locator("button", { hasText: "Przywróć" }).click();
+    await czekajNaTekst(strona, /Przywrócono „danaco-e2e-kosz-.*\(przywrócone/, "#widok", 120000);
+    wynik(serwer + ": przywrócenie bez konfliktu jednym kliknięciem", (await strona.locator("#okno-kosza[open]").count()) === 0);
+
+    await wKatalogu(strona, serwer, rodzic);
+    await doKosza(strona, nazwa + " (przywrócone");
+    await doKosza(strona, nazwa);
+    await koszPrzegladarka(strona, serwer);
+    await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill(nazwa);
+    await strona.locator(".tabela-kosza tbody tr", { hasText: nazwa }).first().waitFor({ timeout: 30000 });
+    await strona.locator('thead input[type="checkbox"]').check();
+    await strona.locator("button", { hasText: "Usuń z kosza na stałe" }).click();
+    await strona.locator("button", { hasText: /Usuń na stałe \(\d+\)/ }).click();
+    await czekajNaTekst(strona, /Usunięto z kosza na stałe: \d+/, "#widok", 120000);
+    const zostalo = await strona.evaluate((n) => [...document.querySelectorAll(".tabela-kosza tbody tr")].filter((r) => r.textContent.includes(n)).length, nazwa);
+    wynik(serwer + ": usunięcie wpisów z kosza na stałe po potwierdzeniu", zostalo === 0);
+  } finally {
+    const reszta = await posprzatajKosz(strona, serwer, nazwa).catch((b) => ({ blad: String(b.message) }));
+    if (reszta.blad || (reszta.katalogi && reszta.katalogi.length)) wynik(serwer + ": katalog próbny kosza dosprzątany po teście", false, JSON.stringify(reszta));
+  }
+}
+
 (async () => {
   const przegladarka = await chromium.launch();
   const kontekst = await przegladarka.newContext({ viewport: { width: 1440, height: 900 }, locale: "pl-PL", acceptDownloads: true });
@@ -122,6 +238,7 @@ async function eksplorator(strona, serwer) {
     wynik("logowanie: hasło i kod z e-maila", !(await strona.locator("#logowanie").isVisible()));
     await strona.screenshot({ path: path.join(zrzuty, "e2e-pulpit.png"), fullPage: true });
     for (const serwer of ["danaco-nexus", "danaco-server"]) await eksplorator(strona, serwer);
+    for (const serwer of ["danaco-nexus", "danaco-server"]) await kosz(strona, serwer);
     for (const serwer of ["danaco-nexus", "danaco-server"]) {
       await strona.evaluate((s) => { location.hash = "#/serwer/" + s + "/kopie"; }, serwer);
       const tekstKopii = await strona.waitForFunction(() => /Ostatnia udana kopia/.test(document.querySelector("#widok")?.textContent || "") && document.querySelector("#widok").textContent, null, { timeout: 120000 })
