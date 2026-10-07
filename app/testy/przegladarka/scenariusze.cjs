@@ -14,7 +14,7 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const SERWER = "danaco-nexus";
 const TRASY = [
   "#/", "#/serwer/danaco-nexus", "#/serwer/danaco-server",
-  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
+  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
   "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap",
   "#/serwer/danaco-nexus/pamiec/grupy/" + encodeURIComponent("sesja:session-12.scope (admin)"),
   "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/procesy/544015-545015",
@@ -1682,6 +1682,85 @@ async function scenariuszKont(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszZapory(przegladarka) {
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", zarzadzanie: "ok", zapora: "ok" });
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/zapora"));
+  await naZywo(strona);
+  const okno = strona.locator("#okno-akcji");
+  const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
+  const wiersz = (cel) => strona.locator("#tabela-zapora tbody tr").filter({ has: strona.locator(".nazwa-wiersza", { hasText: new RegExp("^" + cel + "$") }) });
+  const czyscPowiadomienia = () => strona.evaluate(() => document.querySelector("#powiadomienia").replaceChildren());
+  await strona.waitForFunction(() => /80\/tcp/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  const t = await widok();
+  wynik("zapora: lista reguł z działaniem, źródłem i komentarzem", /80\/tcp/.test(t) && /Przepuszcza/.test(t) && /Caddy HTTP/.test(t) && /Każdy adres/.test(t) && /198\.51\.100\.0\/24/.test(t), t.slice(0, 300));
+  wynik("zapora: stan zapory i domyślna polityka w statystykach", /Włączona\s+zapora/i.test(t) && /Blokuje\s+ruch przychodzący/i.test(t) && /6\s+reguły/i.test(t), t.slice(0, 260));
+  for (const cel of ["22/tcp", "51820/udp", "9180/tcp on danaco-vrack"]) {
+    wynik("zapora: reguła " + cel + " jest chroniona i nie ma przycisku usuwania", (await wiersz(cel).innerText()).includes("Chroniona") && (await wiersz(cel).locator("button").count()) === 0);
+  }
+  wynik("zapora: pozostałe reguły mają przycisk usunięcia", (await strona.locator('#tabela-zapora button:text-is("Usuń regułę")').count()) === 3);
+
+  await wiersz("80/tcp").locator('button:text-is("Usuń regułę")').click();
+  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
+  const usuwanie = (await licznik()).ostatniePrzygotowanie;
+  wynik("zapora: usunięcie niesie numery wierszy i opis reguły", usuwanie.akcja === "usun-regule-zapory" && JSON.stringify(usuwanie.cel.numery) === "[2,9]" && /^80\/tcp \| ALLOW IN/.test(usuwanie.cel.regula), JSON.stringify(usuwanie));
+  wynik("zapora: usunięcie ma drugie potwierdzenie słowami „usuń regułę”", /wpisz słowa: usuń regułę/.test(await tekstOkna()));
+  await okno.locator("#okno-potwierdzenie").fill("usun");
+  await okno.locator("#okno-wykonaj").click();
+  wynik("zapora: złe słowa nie wysyłają żądania", /nie zgadza się/.test(await okno.locator("#okno-blad-tekst").innerText()) && (await licznik()).wykonaj === 0);
+  await okno.locator("#okno-potwierdzenie").fill("usuń regułę");
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  wynik("zapora: usunięcie kończy się komunikatem sukcesu", /Gotowe/.test(await tekstOkna()) && (await licznik()).wykonaj === 1);
+  await strona.keyboard.press("Escape");
+
+  const port = strona.getByLabel("Port", { exact: true });
+  const dodaj = strona.locator('button:text-is("Dodaj regułę")');
+  const sprobuj = async (powod) => {
+    await czyscPowiadomienia();
+    await dodaj.dispatchEvent("click");
+    const tekst = await strona.locator("#powiadomienia").innerText();
+    return powod.test(tekst);
+  };
+  wynik("zapora: pusty port blokuje dodanie", (await dodaj.getAttribute("aria-disabled")) === "true" && await sprobuj(/Wpisz numer portu/));
+  await port.fill("99999");
+  wynik("zapora: port poza zakresem jest odrzucony", await sprobuj(/od 1 do 65535/));
+  await port.fill("8000:8010");
+  await strona.getByLabel("Protokół", { exact: true }).selectOption("dowolny");
+  wynik("zapora: zakres portów wymaga protokołu", await sprobuj(/wymaga wskazania protokołu/));
+  await strona.getByLabel("Protokół", { exact: true }).selectOption("tcp");
+  await strona.getByLabel("Komentarz", { exact: true }).fill("mój WireGuard");
+  wynik("zapora: komentarz z nazwą reguły chronionej jest odrzucony", await sprobuj(/nazw reguł chronionych/));
+  await port.fill("8080");
+  await strona.getByLabel("Źródło (puste: każdy adres)", { exact: true }).fill("198.51.100.0/24");
+  await strona.getByLabel("Interfejs (puste: każdy)", { exact: true }).fill("eth0");
+  await strona.getByLabel("Komentarz", { exact: true }).fill("biuro");
+  wynik("zapora: poprawne pola odblokowują przycisk", (await dodaj.getAttribute("aria-disabled")) === null);
+  await dodaj.click();
+  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
+  const nowa = (await licznik()).ostatniePrzygotowanie;
+  wynik("zapora: dodanie niesie port, protokół, źródło, interfejs i komentarz",
+    nowa.akcja === "dodaj-regule-zapory" && JSON.stringify(nowa.cel) === JSON.stringify({ port: 8080, protokol: "tcp", zrodlo: "198.51.100.0/24", interfejs: "eth0", komentarz: "biuro" }), JSON.stringify(nowa));
+  wynik("zapora: dodanie wymaga wpisania numeru portu", /wpisz numer portu: 8080/.test(await tekstOkna()));
+  await okno.getByRole("button", { name: "Anuluj" }).click();
+
+  const bezOpisu = await bezOpisuWWidoku(strona);
+  wynik("zapora: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
+  await przejdz(strona, "#/serwer/danaco-nexus");
+  wynik("zapora: kafelek serwera pokazuje liczbę reguł", /Zapora włączona, 6 reguł/.test((await strona.locator('.kafelek:has(h3:text-is("Zapora"))').innerText()).replace(/\s+/g, " ")));
+
+  await stub("/_scenariusz", { zapora: "wylaczona" });
+  await strona.reload();
+  await naZywo(strona);
+  await przejdz(strona, "#/serwer/danaco-nexus/zapora");
+  await strona.waitForFunction(() => /Zapora jest wyłączona/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  await strona.getByLabel("Port", { exact: true }).fill("8080");
+  wynik("zapora: wyłączona zapora blokuje dodawanie reguł", (await strona.locator('button:text-is("Dodaj regułę")').getAttribute("aria-disabled")) === "true" && /Wyłączona/.test(await widok()));
+  wynik("zapora: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function czekajNaSerwerProbny() {
   for (let proba = 0; proba < 50; proba += 1) {
     try {
@@ -1709,10 +1788,10 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
-      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, zarzadzanie: "ok" });
+      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, zarzadzanie: "ok", zapora: "ok" });
       await stub("/_stan", stanBazowy());
       try {
         await scenariusz(przegladarka);

@@ -1829,7 +1829,7 @@ const OPISY = {
 
 /* ---------- Trasy: adresy w części # ---------- */
 
-const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "trend", "naprawy"];
+const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "trend", "naprawy"];
 const PODWIDOKI_PAMIECI = ["grupy", "procesy", "swap"];
 const ROZDZIALY_POMOCY = [
   { id: "czytanie", tytul: "Jak czytać tę stronę" },
@@ -4445,6 +4445,7 @@ const NAZWY_AKCJI = {
   "zapamietaj-wzorzec-dostepu": "Zapamiętanie wzorca dostępu", "przywroc-dostep": "Przywrócenie dostępu", "przywroc-klucze-ssh": "Przywrócenie kluczy SSH",
   "uruchom-ponownie-tunel": "Ponowne uruchomienie tunelu", "usun-obcy-klucz": "Usunięcie obcego klucza",
   "utworz-konto": "Założenie konta", "zablokuj-konto": "Zablokowanie konta", "odblokuj-konto": "Odblokowanie konta", "dodaj-konto-do-grupy": "Dodanie konta do grupy", "usun-konto-z-grupy": "Usunięcie konta z grupy",
+  "dodaj-regule-zapory": "Dodanie reguły zapory", "usun-regule-zapory": "Usunięcie reguły zapory",
   "uruchom-zadanie-teraz": "Uruchomienie zadania", "wlacz-zadanie": "Włączenie zadania", "wylacz-zadanie": "Wyłączenie zadania",
   "kosz-przywroc": "Przywrócenie z kosza", "kosz-usun": "Usunięcie z kosza na stałe",
 };
@@ -4458,6 +4459,8 @@ function opisCelu(cel) {
   if (cel.pid !== undefined) return "PID " + cel.pid;
   if (cel.wpis !== undefined) return String(cel.do || cel.zrodlo || cel.wpis);
   if (cel.strefa !== undefined) return "maszyna " + cel.strefa + ", gniazdo " + cel.gniazdo;
+  if (cel.regula !== undefined) return String(cel.regula).split(" | ")[0];
+  if (cel.port !== undefined) return "port " + cel.port + (cel.protokol && cel.protokol !== "dowolny" ? "/" + cel.protokol : "");
   if (cel.grupa !== undefined && cel.konto !== undefined) return "konto " + cel.konto + ", grupa " + cel.grupa;
   if (cel.konto !== undefined) return "konto " + cel.konto;
   return Object.keys(cel).length ? null : "cały serwer";
@@ -4793,6 +4796,140 @@ function trescKonta(ctx) {
   };
 }
 
+/* ---------- Zapora UFW ---------- */
+
+ODCZYTY_OBSZAROW.zapora = "zapora";
+const FORMULARZ_NOWEJ_REGULY = { port: "", protokol: "tcp", zrodlo: "", interfejs: "", komentarz: "" };
+const WZOR_PORTU_ZAPORY = /^\d{1,5}(:\d{1,5})?$/;
+const WZOR_ZRODLA_ZAPORY = /^[0-9a-fA-F:.]+(\/\d{1,3})?$/;
+const WZOR_INTERFEJSU_ZAPORY = /^[A-Za-z0-9_.:-]{1,15}$/;
+const DZIALANIA_ZAPORY = { ALLOW: "Przepuszcza", DENY: "Blokuje", REJECT: "Odrzuca", LIMIT: "Ogranicza" };
+Object.assign(OPISY.zarzadzanie.kolumny, {
+  zapora: {
+    regula: "Do czego reguła się odnosi: port i protokół, a przy regule dla jednego interfejsu także jego nazwa. Reguła IPv4 i jej odpowiednik IPv6 to jedna pozycja.",
+    dzialanie: "Co zapora robi z ruchem pasującym do reguły.",
+    zrodlo: "Skąd ruch jest przepuszczany. „Anywhere” oznacza każdy adres.",
+    komentarz: "Opis reguły zapisany przy jej dodaniu.",
+    wersje: "Czy reguła działa dla adresów IPv4, IPv6 albo obu.",
+    akcja: "Usunięcie reguły wymaga dwóch potwierdzeń. Reguły SSH, diagnostyki i WireGuard są chronione.",
+  },
+});
+Object.assign(OPISY.zarzadzanie.przyciski, {
+  usunRegule: "Usuwa regułę (razem z odpowiednikiem IPv6) z zapory. Ruch dopuszczany przez nią zostanie zablokowany. Wymaga potwierdzenia i wpisania słów „usuń regułę”.",
+  dodajRegule: "Dodaje regułę przepuszczającą ruch przychodzący. Wymaga potwierdzenia i wpisania numeru portu.",
+});
+Object.assign(OPISY.zarzadzanie.pola, {
+  portReguly: "Numer portu od 1 do 65535 albo zakres w postaci 8000:8010 (zakres wymaga wskazania protokołu).",
+  protokolReguly: "Protokół, którego dotyczy reguła. „Dowolny” obejmuje TCP i UDP.",
+  zrodloReguly: "Adres IP albo sieć w zapisie 10.0.0.0/24, z której ruch ma być przepuszczany. Puste pole oznacza każdy adres.",
+  interfejsReguly: "Nazwa interfejsu sieciowego, którego dotyczy reguła, np. eth0 albo danaco-vrack. Puste pole oznacza każdy interfejs.",
+  komentarzReguly: "Krótki opis reguły, do 80 znaków. Nie może zawierać nazw reguł chronionych („danaco-diagnostic”, „WireGuard”).",
+});
+KONTEKSTY_ZARZADZANIA["dodaj-regule-zapory"] = {
+  tytul: "Otworzyć port w zaporze?", przycisk: "Dodaj regułę", ryzyko: { poziom: "srednie", powod: "Otwarcie portu zwiększa powierzchnię ataku serwera." },
+  cofniecie: "Regułę usuwa się na tej stronie.", coSieStanie: ["Zapora zacznie przepuszczać ruch przychodzący do wskazanego portu."],
+};
+KONTEKSTY_ZARZADZANIA["usun-regule-zapory"] = {
+  tytul: "Usunąć regułę zapory?", przycisk: "Usuń regułę", ryzyko: { poziom: "srednie", powod: "Usługa korzystająca z reguły może przestać odpowiadać." },
+  cofniecie: "Regułę można dodać z powrotem z tymi samymi parametrami.", coSieStanie: ["Ruch dopuszczany przez regułę zostanie zablokowany."],
+};
+function daneZapory(ctx) {
+  const w = wpisZarzadzania(ctx.nazwa + "|zapora");
+  return { w, d: w.dane, reguly: w.dane ? tablica(w.dane.reguly).filter((r) => r && typeof r.id === "string") : [] };
+}
+function ocenaObszaruZapora(ctx) {
+  const { d, reguly } = daneZapory(ctx);
+  if (!d) return { poziom: "neutralna", fakt: "Reguły zapory UFW" };
+  if (!d.aktywna) return { poziom: "uwaga", fakt: "Zapora jest wyłączona" };
+  return { poziom: "ok", fakt: "Zapora włączona, " + ilosc(reguly.length, "reguła", "reguły", "reguł") };
+}
+function wierszeZapory(ctx, reguly) {
+  return reguly.map((r) => {
+    const chroniona = tekstLub(r.powod_ochrony, null);
+    const wersje = [r.ipv4 ? "IPv4" : null, r.ipv6 ? "IPv6" : null].filter(Boolean).join(", ");
+    return {
+      klucz: r.numery.join("-"),
+      komorki: {
+        regula: { tresc: [h("span", { klasa: "nazwa-wiersza mono" }, r.cel), r.kierunek ? drugaLinia("ruch przychodzący", false, "Kierunek ruchu, którego dotyczy reguła.") : null] },
+        dzialanie: { tresc: plakietka(r.dzialanie === "ALLOW" ? "ok" : "uwaga", DZIALANIA_ZAPORY[r.dzialanie] || r.dzialanie, "Co zapora robi z ruchem pasującym do reguły.") },
+        zrodlo: { tresc: h("span", { klasa: "mono" }, r.zrodlo === "Anywhere" ? "Każdy adres" : r.zrodlo), opis: r.zrodlo },
+        komentarz: tekstLub(r.komentarz, "—"),
+        wersje: wersje || "—",
+        akcja: chroniona
+          ? blokadaWKomorceZarzadzania("zapora|" + r.numery.join("-") + "|ochrona", "Chroniona", chroniona)
+          : przyciskAkcji({
+            klucz: "zapora|" + r.numery.join("-") + "|usun", tekst: "Usuń regułę", maly: true, wSiatce: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
+            etykietaDostepna: "Usuń regułę zapory " + r.cel + " na serwerze " + ctx.nazwa, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.usunRegule,
+            dziala: () => otworzOknoAkcji(kontekstZarzadzania("usun-regule-zapory", ctx.nazwa, { numery: r.numery, regula: r.id }, "Zapora", [["Serwer", ctx.nazwa], ["Reguła", r.cel], ["Źródło", r.zrodlo]])),
+          }),
+      },
+    };
+  });
+}
+function blokNowejReguly(ctx, d) {
+  const f = formularzZarzadzania("nowa-regula|" + ctx.nazwa, FORMULARZ_NOWEJ_REGULY);
+  const port = f.port.trim();
+  const zrodlo = f.zrodlo.trim();
+  const interfejs = f.interfejs.trim();
+  const komentarz = f.komentarz.trim();
+  let powod = ctx.blokada;
+  if (!powod && !d.aktywna) powod = "Zapora jest wyłączona, więc nowa reguła niczego by nie zmieniła.";
+  if (!powod && !port) powod = "Wpisz numer portu.";
+  if (!powod && !WZOR_PORTU_ZAPORY.test(port)) powod = "Port musi być liczbą od 1 do 65535 albo zakresem w postaci 8000:8010.";
+  if (!powod && port.split(":").some((x) => Number(x) < 1 || Number(x) > 65535)) powod = "Port musi być liczbą od 1 do 65535.";
+  if (!powod && port.includes(":") && f.protokol === "dowolny") powod = "Zakres portów wymaga wskazania protokołu TCP albo UDP.";
+  if (!powod && zrodlo && !WZOR_ZRODLA_ZAPORY.test(zrodlo)) powod = "Źródło musi być adresem IP albo siecią w zapisie 10.0.0.0/24.";
+  if (!powod && interfejs && !WZOR_INTERFEJSU_ZAPORY.test(interfejs)) powod = "Nazwa interfejsu jest niepoprawna.";
+  if (!powod && komentarz.length > 80) powod = "Komentarz może mieć najwyżej 80 znaków.";
+  if (!powod && /danaco-diagnostic|wireguard/i.test(komentarz)) powod = "Komentarz nie może zawierać nazw reguł chronionych („danaco-diagnostic”, „WireGuard”).";
+  return blok({ klucz: "zapora-nowa", kicker: "Nowa reguła", tytul: "Otwórz port" },
+    h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "zapora|formularz-nowa", onsubmit: (e) => { e.preventDefault(); } },
+      poleTekstowe({ klucz: "port-reguly", etykieta: "Port", wartosc: f.port, maks: 11, tryb: "numeric", opis: OPISY.zarzadzanie.pola.portReguly, zmiana: (v) => { f.port = v; odswiezWidok(); } }),
+      poleWyboru({
+        klucz: "protokol-reguly", etykieta: "Protokół", wartosc: f.protokol, opis: OPISY.zarzadzanie.pola.protokolReguly,
+        opcje: [["tcp", "TCP"], ["udp", "UDP"], ["dowolny", "Dowolny"]], zmiana: (v) => { f.protokol = v; odswiezWidok(); },
+      }),
+      poleTekstowe({ klucz: "zrodlo-reguly", etykieta: "Źródło (puste: każdy adres)", wartosc: f.zrodlo, maks: 43, opis: OPISY.zarzadzanie.pola.zrodloReguly, zmiana: (v) => { f.zrodlo = v; odswiezWidok(); } }),
+      poleTekstowe({ klucz: "interfejs-reguly", etykieta: "Interfejs (puste: każdy)", wartosc: f.interfejs, maks: 15, opis: OPISY.zarzadzanie.pola.interfejsReguly, zmiana: (v) => { f.interfejs = v; odswiezWidok(); } }),
+      poleTekstowe({ klucz: "komentarz-reguly", etykieta: "Komentarz", wartosc: f.komentarz, maks: 80, opis: OPISY.zarzadzanie.pola.komentarzReguly, zmiana: (v) => { f.komentarz = v; odswiezWidok(); } }),
+      przyciskAkcji({
+        klucz: "zapora|nowa|dodaj", tekst: "Dodaj regułę", maly: false, wariant: "przycisk-obrys", dostepna: !powod, powodBlokady: powod,
+        etykietaDostepna: "Dodaj regułę zapory na serwerze " + ctx.nazwa, opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski.dodajRegule,
+        dziala: () => otworzOknoAkcji(kontekstZarzadzania("dodaj-regule-zapory", ctx.nazwa, { port: Number.isInteger(Number(port)) && !port.includes(":") ? Number(port) : port, protokol: f.protokol, zrodlo, interfejs, komentarz }, "Zapora",
+          [["Serwer", ctx.nazwa], ["Port", port], ["Protokół", f.protokol]])),
+      })));
+}
+function trescZapora(ctx) {
+  const { w, d, reguly } = daneZapory(ctx);
+  const { wstep } = wstepZarzadzania(ctx, "zapora", { bezPolaczenia: "Reguły zapory są dostępne, gdy strona ma połączenie z usługą diagnostyki.", ladowanie: "Pobieram reguły zapory…" });
+  if (!d) return { statystyki: [], tresc: [wstep] };
+  const domyslne = d.domyslne || {};
+  const nazwyPolityk = { deny: "Blokuje", allow: "Przepuszcza", reject: "Odrzuca" };
+  return {
+    statystyki: [
+      { etykieta: "Zapora", wartosc: d.aktywna ? "Włączona" : "Wyłączona", slowna: true, plakietka: d.aktywna ? null : plakietka("uwaga", "Wyłączona") },
+      { etykieta: "Reguły", wartosc: String(reguly.length) },
+      { etykieta: "Ruch przychodzący", wartosc: nazwyPolityk[domyslne.incoming] || "—", slowna: true, kontekst: "bez pasującej reguły" },
+      { etykieta: "Chronione", wartosc: String(reguly.filter((r) => r.powod_ochrony).length), kontekst: "SSH, diagnostyka, WireGuard" },
+    ],
+    tresc: [
+      wstep, notatkaNapraw(ctx),
+      blok({ klucz: "zapora-lista" },
+        tabela({
+          id: "tabela-zapora", rejestr: "zarzadzanie", etykieta: "Reguły zapory UFW",
+          kolumny: [
+            { id: "regula", naglowek: "Reguła", glowna: true, opisRef: "zarzadzanie.kolumny.zapora.regula" }, { id: "dzialanie", naglowek: "Działanie", opisRef: "zarzadzanie.kolumny.zapora.dzialanie" },
+            { id: "zrodlo", naglowek: "Źródło", opisRef: "zarzadzanie.kolumny.zapora.zrodlo" }, { id: "komentarz", naglowek: "Komentarz", priorytet: 3, opisRef: "zarzadzanie.kolumny.zapora.komentarz" },
+            { id: "wersje", naglowek: "Wersje IP", priorytet: 4, opisRef: "zarzadzanie.kolumny.zapora.wersje" }, { id: "akcja", naglowek: "Usuwanie", akcja: true, opisRef: "zarzadzanie.kolumny.zapora.akcja" },
+          ],
+          wiersze: wierszeZapory(ctx, reguly), pusty: d.aktywna ? "Zapora nie ma żadnych reguł." : "Zapora jest wyłączona.",
+        })),
+      blokNowejReguly(ctx, d),
+      w.pobrano ? h("p", { klasa: "przyciszone", klucz: "zapora|pobrano" }, "Pobrano " + dataGodzina(d.pobrano)) : null,
+    ],
+  };
+}
+
 
 /* ---------- Rejestr obszarów (kolejność wiążąca) ---------- */
 
@@ -4813,6 +4950,7 @@ const OBSZARY = [
   { id: "aktualizacje", tytul: "Aktualizacje", ocena: ocenaObszaruAktualizacje, tresc: trescAktualizacje, lead: null },
   { id: "dostep", tytul: "Dostęp", ocena: ocenaObszaruDostep, tresc: trescDostep, lead: null },
   { id: "konta", tytul: "Konta", ocena: ocenaObszaruKonta, tresc: trescKonta, lead: null },
+  { id: "zapora", tytul: "Zapora", ocena: ocenaObszaruZapora, tresc: trescZapora, lead: null },
   { id: "trend", tytul: "Ostatnia godzina", ocena: ocenaObszaruTrend, tresc: trescTrend, lead: null },
   { id: "naprawy", tytul: "Naprawy", ocena: ocenaObszaruNaprawy, tresc: trescNaprawy, lead: null },
 ];

@@ -1,4 +1,4 @@
-"""Odczyty obszarów zarządzania serwerem pobierane na żądanie (konta, dziennik, kontenery, witryny, dyski).
+"""Odczyty obszarów zarządzania serwerem pobierane na żądanie (konta, zapora, dziennik, kontenery, witryny, dyski).
 
 Ciężkie dane nie wchodzą do stanu serwera: strona prosi o nie osobnym zapytaniem. Na tym serwerze odczyt idzie w procesie
 usługi, na pozostałych przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt` (ten sam kod, wynik JSON).
@@ -10,7 +10,7 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from . import konta_serwera
+from . import konta_serwera, zapora
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
 from .sasiedzi import ssh_jako
 from .ustawienia import Ustawienia
@@ -19,6 +19,7 @@ from .zadania_szczegoly import NAKLADKA, _odmowa
 
 ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] = {
     "konta": konta_serwera.odczytaj,
+    "zapora": zapora.odczytaj,
 }
 LIMIT_ZDALNY_S = 90.0
 

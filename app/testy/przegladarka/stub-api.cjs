@@ -120,7 +120,9 @@ function przygotowanie(cialo) {
     szczegoly: zatrzymanie
       ? [{ etykieta: "Stan", wartosc: "działa" }, { etykieta: "Zatrzymają się razem z nią", wartosc: "danaco-worker-probny.service" }, { etykieta: "Witryny kierujące do niej ruch", wartosc: "panel.example.pl" }]
       : [{ etykieta: "Stan", wartosc: "dziala" }],
-    potwierdzenie_dodatkowe: cialo && cialo.akcja === "dodaj-konto-do-grupy" && ["sudo", "docker"].includes(cialo.cel.grupa) ? { wpisz: cialo.cel.konto, tekst: "Aby potwierdzić nadanie uprawnień administracyjnych, wpisz nazwę konta: " + cialo.cel.konto }
+    potwierdzenie_dodatkowe: cialo && cialo.akcja === "dodaj-regule-zapory" ? { wpisz: String(cialo.cel.port), tekst: "Aby potwierdzić otwarcie portu w zaporze, wpisz numer portu: " + cialo.cel.port }
+      : cialo && cialo.akcja === "usun-regule-zapory" ? { wpisz: "usuń regułę", tekst: "Aby potwierdzić usunięcie reguły zapory, wpisz słowa: usuń regułę" }
+      : cialo && cialo.akcja === "dodaj-konto-do-grupy" && ["sudo", "docker"].includes(cialo.cel.grupa) ? { wpisz: cialo.cel.konto, tekst: "Aby potwierdzić nadanie uprawnień administracyjnych, wpisz nazwę konta: " + cialo.cel.konto }
       : restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" }
       : (cialo && cialo.akcja === "usun-obcy-klucz" ? { wpisz: "usuń klucz", tekst: "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz" }
         : (zKluczami ? { wpisz: "klucze", tekst: "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze" } : null)),
@@ -180,9 +182,27 @@ function kontaProbne() {
     powloki: ["/bin/bash", "/bin/sh", "/usr/sbin/nologin"], pobrano: iso0(0),
   };
 }
+function zaporaProbna() {
+  const regula = (numery, cel, zrodlo, komentarz, pola) => Object.assign({
+    id: `${cel} | ALLOW IN | ${zrodlo} | ${komentarz || ""}`, numery, cel, dzialanie: "ALLOW", kierunek: "IN", zrodlo, komentarz: komentarz || null,
+    port: (cel.match(/^(\d+)/) || [])[1] || null, protokol: (cel.match(/\/(tcp|udp)/) || [])[1] || null, interfejs: (cel.match(/ on (\S+)/) || [])[1] || null, ipv4: true, ipv6: true, powod_ochrony: null,
+  }, pola);
+  return {
+    aktywna: scenariusz.zapora !== "wylaczona", domyslne: { incoming: "deny", outgoing: "allow", routed: "deny", logowanie: "on (low)" },
+    reguly: scenariusz.zapora === "wylaczona" ? [] : [
+      regula([1, 8], "22/tcp", "Anywhere", null, { powod_ochrony: "Reguła SSH jest chroniona: bez niej nie dałoby się połączyć z serwerem." }),
+      regula([2, 9], "80/tcp", "Anywhere", "Caddy HTTP"), regula([3, 10], "443/tcp", "Anywhere", "Caddy HTTPS"),
+      regula([4], "51820/udp", "Anywhere", "WireGuard siec prywatna", { ipv6: false, powod_ochrony: "Reguła WireGuard jest chroniona: bez niej serwery straciłyby sieć prywatną." }),
+      regula([5, 11], "9180/tcp on danaco-vrack", "Anywhere", "danaco-diagnostic", { powod_ochrony: "Reguła diagnostyki jest chroniona: bez niej strona nie byłaby dostępna w sieci prywatnej." }),
+      regula([6], "25/tcp", "198.51.100.0/24", "poczta z biura", { ipv6: false }),
+    ],
+    pobrano: iso0(0),
+  };
+}
 function odczytZarzadzania(cialo) {
   switch (cialo && cialo.odczyt) {
     case "konta": return Object.assign({ ok: true }, kontaProbne());
+    case "zapora": return Object.assign({ ok: true }, zaporaProbna());
     default: return { ok: false, kod: "zle-zadanie", komunikat: "Nieznany odczyt." };
   }
 }
