@@ -3136,6 +3136,7 @@ function trescKontenery(ctx) {
       od: { tresc: wiekOd(c.od), opis: c.od ? "Od " + dataGodzina(c.od) + "." : null },
       pamiec: bajty(c.pamiec_b),
       obraz: { tresc: h("span", { klasa: "mono druga-linia" }, tekstLub(c.obraz, "—")), opis: c.obraz ? "Pełna nazwa obrazu: " + c.obraz : null },
+      akcja: przyciskiKontenera(c, ctx),
     },
   }));
   const listy = ["tabela-kontenery"];
@@ -3146,7 +3147,7 @@ function trescKontenery(ctx) {
       { etykieta: "Wymagają uwagi", wartosc: String(problemy), plakietka: problemy ? plakietka("krytyczne", "Do sprawdzenia") : null },
       { etykieta: "Bez kontroli działania", wartosc: String(wszystkie.filter((c) => c.stan === "dziala" && !c.zdrowie).length), opis: OPISY.stany.zdrowie.brak },
     ],
-    tresc: [blok({ klucz: "kontenery", podtytul: "Z tej strony nie można zatrzymać ani uruchomić kontenera. Na stronie kontenera jest polecenie do terminala, a gdy to możliwe — przycisk zakończenia jego głównego procesu." },
+    tresc: [notatkaNapraw(ctx), blok({ klucz: "kontenery" },
       filtry({
         klucz, listy, etykieta: "Filtr kontenerów", szukaj: "Szukaj kontenera",
         grupy: [
@@ -3161,6 +3162,7 @@ function trescKontenery(ctx) {
         kolumny: [
           { id: "nazwa", naglowek: "Kontener", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "zdrowie", naglowek: "Kontrola działania", priorytet: 2 },
           { id: "od", naglowek: "Od kiedy", priorytet: 3 }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 3 }, { id: "obraz", naglowek: "Obraz", priorytet: 4 },
+          { id: "akcja", naglowek: "Działanie", akcja: true },
         ],
         wiersze, pusty: wszystkie.length ? pustyPoFiltrze(klucz, listy, "Żaden kontener nie pasuje do filtra.") : "Na tym serwerze nie ma kontenerów.",
       })))],
@@ -4448,6 +4450,7 @@ const NAZWY_AKCJI = {
   "zapamietaj-wzorzec-dostepu": "Zapamiętanie wzorca dostępu", "przywroc-dostep": "Przywrócenie dostępu", "przywroc-klucze-ssh": "Przywrócenie kluczy SSH",
   "uruchom-ponownie-tunel": "Ponowne uruchomienie tunelu", "usun-obcy-klucz": "Usunięcie obcego klucza",
   "utworz-konto": "Założenie konta", "zablokuj-konto": "Zablokowanie konta", "odblokuj-konto": "Odblokowanie konta", "dodaj-konto-do-grupy": "Dodanie konta do grupy", "usun-konto-z-grupy": "Usunięcie konta z grupy",
+  "uruchom-kontener": "Uruchomienie kontenera", "zatrzymaj-kontener": "Zatrzymanie kontenera", "restartuj-kontener": "Ponowne uruchomienie kontenera",
   "dodaj-regule-zapory": "Dodanie reguły zapory", "usun-regule-zapory": "Usunięcie reguły zapory",
   "uruchom-zadanie-teraz": "Uruchomienie zadania", "wlacz-zadanie": "Włączenie zadania", "wylacz-zadanie": "Wyłączenie zadania",
   "kosz-przywroc": "Przywrócenie z kosza", "kosz-usun": "Usunięcie z kosza na stałe",
@@ -4462,6 +4465,7 @@ function opisCelu(cel) {
   if (cel.pid !== undefined) return "PID " + cel.pid;
   if (cel.wpis !== undefined) return String(cel.do || cel.zrodlo || cel.wpis);
   if (cel.strefa !== undefined) return "maszyna " + cel.strefa + ", gniazdo " + cel.gniazdo;
+  if (cel.kontener !== undefined) return "kontener " + cel.kontener;
   if (cel.regula !== undefined) return String(cel.regula).split(" | ")[0];
   if (cel.port !== undefined) return "port " + cel.port + (cel.protokol && cel.protokol !== "dowolny" ? "/" + cel.protokol : "");
   if (cel.grupa !== undefined && cel.konto !== undefined) return "konto " + cel.konto + ", grupa " + cel.grupa;
@@ -4566,6 +4570,10 @@ async function pobierzOdczytZarzadzania(serwer, odczyt, parametry, klucz) {
 }
 function pobierzObszarZarzadzania(t, wymus) {
   if (!t || !app.sesja || app.tryb !== "na-zywo" || !app.adres) return;
+  if (t.widok === "kontener") {
+    if (dziennikKontenera(t.serwer, t.id).w.pobrano === 0) pobierzDziennikKontenera(t.serwer, t.id);
+    return;
+  }
   if (t.widok !== "obszar") return;
   const odczyt = ODCZYTY_OBSZAROW[t.obszar];
   if (odczyt) {
@@ -5067,6 +5075,106 @@ function trescDzienniki(ctx) {
         ] : null),
     ],
   };
+}
+
+/* ---------- Kontenery: uruchamianie, zatrzymywanie, restart i dziennik ---------- */
+
+const WIERSZE_DZIENNIKA_KONTENERA = [["50", "50 wierszy"], ["200", "200 wierszy"], ["500", "500 wierszy"], ["1000", "1000 wierszy"]];
+const FORMULARZ_DZIENNIKA_KONTENERA = { wiersze: "200", szukaj: "" };
+const DZIALANIA_KONTENEROW = {
+  "uruchom-kontener": { tekst: "Uruchom", etykieta: "Uruchom kontener ", opisRef: "uruchomKontener" },
+  "zatrzymaj-kontener": { tekst: "Zatrzymaj", etykieta: "Zatrzymaj kontener ", opisRef: "zatrzymajKontener" },
+  "restartuj-kontener": { tekst: "Uruchom ponownie", etykieta: "Uruchom ponownie kontener ", opisRef: "restartujKontener" },
+};
+Object.assign(OPISY.kolumny.kontenery, { akcja: "Uruchomienie, zatrzymanie albo restart kontenera. Każda zmiana wymaga potwierdzenia." });
+Object.assign(OPISY.zarzadzanie.przyciski, {
+  uruchomKontener: "Uruchamia zatrzymany kontener z tą samą konfiguracją. Wymaga potwierdzenia.",
+  zatrzymajKontener: "Prosi program w kontenerze o zakończenie i po 10 sekundach wymusza koniec. Kontener nie wstanie sam, dopóki go nie uruchomisz. Wymaga potwierdzenia.",
+  restartujKontener: "Zatrzymuje kontener i uruchamia go od nowa. Połączenia z nim na chwilę się przerwą. Wymaga potwierdzenia.",
+  pobierzDziennikKontenera: "Pobiera końcowe wiersze dziennika kontenera od Dockera. Hasła i tokeny są zasłonięte. Niczego nie zmienia.",
+});
+Object.assign(OPISY.zarzadzanie.pola, {
+  wierszeDziennikaKontenera: "Ile ostatnich wierszy dziennika pobrać.",
+  szukajDziennikaKontenera: "Zostawia tylko wiersze zawierające ten tekst (z ostatnich 3000 wierszy).",
+});
+Object.assign(KONTEKSTY_ZARZADZANIA, {
+  "uruchom-kontener": {
+    tytul: "Uruchomić kontener?", przycisk: "Uruchom kontener", ryzyko: { poziom: "niskie", powod: "Uruchamia kontener zatrzymany wcześniej." },
+    cofniecie: "Przycisk „Zatrzymaj” kończy jego pracę.", coSieStanie: ["Kontener ruszy z tą samą konfiguracją, z jaką został utworzony."],
+  },
+  "zatrzymaj-kontener": {
+    tytul: "Zatrzymać kontener?", przycisk: "Zatrzymaj kontener", ryzyko: { poziom: "srednie", powod: "Zatrzymanie przerywa pracę usługi w kontenerze." },
+    cofniecie: "Przycisk „Uruchom” startuje kontener ponownie; dane w wolumenach zostają.", coSieStanie: ["Program w kontenerze dostanie prośbę o zakończenie, a po 10 sekundach zostanie zakończony siłą."],
+  },
+  "restartuj-kontener": {
+    tytul: "Uruchomić kontener ponownie?", przycisk: "Uruchom ponownie", ryzyko: { poziom: "srednie", powod: "Restart na chwilę przerywa pracę usługi w kontenerze." },
+    cofniecie: "Kontener wraca do pracy sam po restarcie; przepada tylko to, co trzymał w pamięci.", coSieStanie: ["Kontener zostanie zatrzymany i uruchomiony od nowa."],
+  },
+});
+function dostepneDzialaniaKontenera(c) {
+  if (c.stan === "dziala") return ["restartuj-kontener", "zatrzymaj-kontener"];
+  if (c.stan === "restartuje") return ["zatrzymaj-kontener"];
+  if (c.stan === "zatrzymany") return ["uruchom-kontener"];
+  return [];
+}
+function przyciskKontenera(c, akcja, ctx, opcje) {
+  const o = opcje || {};
+  const d = DZIALANIA_KONTENEROW[akcja];
+  return przyciskAkcji({
+    klucz: "kontenery|" + c.nazwa + "|" + akcja + (o.duzy ? "|duzy" : ""), tekst: d.tekst, maly: !o.duzy, wSiatce: !o.duzy, wariant: o.duzy ? "przycisk-obrys" : null,
+    dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: d.etykieta + c.nazwa + " na serwerze " + ctx.nazwa,
+    opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski[d.opisRef],
+    dziala: () => otworzOknoAkcji(kontekstZarzadzania(akcja, ctx.nazwa, { kontener: c.nazwa }, "Kontenery", [["Serwer", ctx.nazwa], ["Kontener", c.nazwa], ["Obraz", tekstLub(c.obraz, "—")]])),
+  });
+}
+function przyciskiKontenera(c, ctx) {
+  const akcje = dostepneDzialaniaKontenera(c);
+  if (!akcje.length) return h("span", { klasa: "przyciszone", klucz: "kontenery|" + c.nazwa + "|brak", opis: "Kontener jest w stanie, w którym ta strona nie oferuje działań (np. wstrzymany)." }, "—");
+  return h("span", { klasa: "grupa-akcji", klucz: "kontenery|" + c.nazwa + "|grupa" }, akcje.map((a) => przyciskKontenera(c, a, ctx)));
+}
+function panelKontenera(c, ctx) {
+  const akcje = dostepneDzialaniaKontenera(c);
+  if (!akcje.length) return { blokada: "Kontener jest wstrzymany albo w nietypowym stanie, więc ta strona nie oferuje na nim działań.", zamiast: "Wznowienie wstrzymanego kontenera wykonuje się w terminalu serwera." };
+  const dziala = c.stan === "dziala";
+  return {
+    zdanie: dziala ? "Możesz zatrzymać ten kontener albo uruchomić go ponownie." : "Możesz uruchomić ten kontener.",
+    ryzyko: dziala ? { poziom: "srednie", powod: "Zatrzymanie albo restart przerywa pracę usługi w kontenerze; inne kontenery tego samego projektu mogą od niego zależeć." } : { poziom: "niskie", powod: "Uruchamia kontener zatrzymany wcześniej." },
+    cofniecie: dziala ? "Kontener można uruchomić z powrotem tym samym przyciskiem; dane w wolumenach zostają." : "Kontener można zatrzymać z powrotem tym samym przyciskiem.",
+    przyciski: akcje.map((a) => przyciskKontenera(c, a, ctx, { duzy: true })), blokadaNapraw: ctx.blokada,
+  };
+}
+function dziennikKontenera(serwer, nazwa) {
+  const klucz = serwer + "|kontener|" + nazwa;
+  return { w: wpisZarzadzania(klucz), f: formularzZarzadzania("dziennik-kontenera|" + klucz, FORMULARZ_DZIENNIKA_KONTENERA), klucz };
+}
+function pobierzDziennikKontenera(serwer, nazwa) {
+  const { w, f, klucz } = dziennikKontenera(serwer, nazwa);
+  if (w.trwa) return;
+  const parametry = { kontener: nazwa, wiersze: Number(f.wiersze) };
+  if (f.szukaj.trim()) parametry.szukaj = f.szukaj.trim();
+  pobierzOdczytZarzadzania(serwer, "kontener-dziennik", parametry, klucz);
+}
+function sekcjaDziennikaKontenera(ctx, c) {
+  const { w, f } = dziennikKontenera(ctx.nazwa, c.nazwa);
+  const wiersze = w.dane ? tablica(w.dane.wiersze) : [];
+  let tresc;
+  if (app.tryb !== "na-zywo") tresc = pustyKomunikat("Dziennik kontenera jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", "info");
+  else if (!w.dane) tresc = w.blad ? komunikat("uwaga", w.blad) : h("p", { klasa: "ladowanie", rola: "status", klucz: "kontener|dziennik|ladowanie" }, h("span", { klasa: "kreci" }), "Pobieram dziennik kontenera…");
+  else if (!wiersze.length) tresc = h("p", { klasa: "przyciszone", klucz: "kontener|dziennik|pusty" }, f.szukaj.trim() ? "Żaden wiersz dziennika nie zawiera tego tekstu." : "Dziennik kontenera jest pusty.");
+  else {
+    tresc = h("pre", { klasa: "blok-polecenia dziennik-zadania", tabindex: "0", rola: "region", "aria-label": "Wiersze dziennika kontenera " + c.nazwa, klucz: "kontener|dziennik|wiersze" }, wiersze.map((x, i) => h("span", {
+      klasa: ["wiersz-dziennika", x.strumien === "stderr" && "tekst-uwaga"], klucz: "kontener|wiersz|" + i,
+    }, (godzina(x.czas, true) || "—") + (x.strumien === "stderr" ? "  [błędy] " : "  ") + tekstLub(x.tekst, ""))));
+  }
+  return sekcjaSzczegolow("dziennik-kontenera", "Dziennik kontenera",
+    h("form", {
+      klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "kontener|dziennik|formularz",
+      onsubmit: (e) => { e.preventDefault(); pobierzDziennikKontenera(ctx.nazwa, c.nazwa); },
+    },
+    poleWyboru({ klucz: "wiersze-dziennika-kontenera", etykieta: "Liczba wierszy", wartosc: f.wiersze, opis: OPISY.zarzadzanie.pola.wierszeDziennikaKontenera, opcje: WIERSZE_DZIENNIKA_KONTENERA, zmiana: (v) => { f.wiersze = v; } }),
+    poleTekstowe({ klucz: "szukaj-dziennika-kontenera", etykieta: "Szukany tekst", wartosc: f.szukaj, maks: 100, opis: OPISY.zarzadzanie.pola.szukajDziennikaKontenera, zmiana: (v) => { f.szukaj = v; } }),
+    h("button", { type: "submit", klasa: "przycisk przycisk-obrys", klucz: "kontener|dziennik|pobierz", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.pobierzDziennikKontenera }, w.trwa ? "Pobieram…" : "Pobierz dziennik")),
+    tresc);
 }
 
 
@@ -5587,16 +5695,14 @@ function widokKontener(t) {
       ["Od kiedy", c.od ? dataGodzina(c.od) : null], ["Pamięć", bajty(c.pamiec_b)], ["Ponowne starty", Number.isFinite(c.restarty) ? String(c.restarty) : null],
       ["Kod wyjścia", Number.isFinite(c.kod_wyjscia) ? String(c.kod_wyjscia) : null, OPISY.kolumny.kontenery.kod], ["Projekt", tekstLub(c.projekt, null)],
     ]),
-    akcja: z ? null : panelAkcji(glowny && mozeZakonczyc(glowny)
-      ? { zdanie: "Z tej strony nie można zatrzymać ani uruchomić kontenera, ale można zakończyć jego główny proces — wtedy kontener się zatrzyma. Docker może go uruchomić ponownie, jeśli ma takie ustawienie.", ryzyko: ryzykoProcesu(glowny), cofniecie: "Nie z tej strony. Kontener można później uruchomić ponownie na serwerze (polecenie jest niżej).", przycisk: przyciskProcesu(glowny, ctx, false, "kontener|" + c.nazwa + "|akcja", { tekst: "Zakończ główny proces", maly: false, wSiatce: false, wariant: "przycisk-niebezpieczny" }), blokadaNapraw: ctx.blokada }
-      : { blokada: "Z tej strony nie można zatrzymać ani uruchomić kontenera.", zamiast: "Polecenie w terminalu serwera: docker restart " + c.nazwa }),
+    akcja: z ? null : panelAkcji(panelKontenera(c, ctx)),
     sekcje: [
       sekcjaSzczegolow("obraz", "Obraz i polecenie", faktySzczegolow([["Obraz", tekstLub(c.obraz, null), OPISY.kolumny.kontenery.obraz, "mono"], ["Polecenie", tekstLub(c.polecenie, null), null, "mono"], ["Utworzony", c.utworzono ? dataGodzina(c.utworzono) : null]]) || pustyKomunikat("Brak danych o obrazie.", "info")),
       sekcjaSzczegolow("porty", "Porty", tablica(c.porty).length ? h("ul", { klasa: "probki" }, tablica(c.porty).map((p) => h("li", { klasa: "pigulka-roli mono", klucz: "port|" + p }, String(p)))) : h("p", { klasa: "przyciszone" }, "Kontener nie wystawia portów.")),
       c.restart_polityka ? sekcjaSzczegolow("polityka", "Ponowne uruchamianie", h("p", null, { no: "Docker nie uruchamia tego kontenera ponownie sam.", always: "Docker zawsze uruchamia ten kontener ponownie, także po restarcie serwera.", "unless-stopped": "Docker uruchamia ten kontener ponownie, chyba że ktoś zatrzymał go ręcznie.", "on-failure": "Docker uruchamia ten kontener ponownie tylko po zakończeniu z błędem." }[c.restart_polityka] || "Ustawienie: " + c.restart_polityka)) : null,
       c.blad || c.oom ? sekcjaSzczegolow("blad", "Ostatni błąd", c.oom ? h("p", null, "System zamknął program kontenera z braku pamięci.") : null, c.blad ? h("pre", { klasa: "blok-polecenia" }, c.blad) : null) : null,
       procesy.length ? sekcjaSzczegolow("procesy-kontenera", "Procesy kontenera", h("ul", { klasa: "powiazane" }, procesy.map((p) => h("li", { klucz: "pk|" + p.pid }, h("a", { href: adresProcesu(t.serwer, p) }, tekstLub(p.nazwa, "proces") + " (PID " + p.pid + ")", h("span", { klasa: "k-maly" }, bajty(p.pamiec_b) || "—")))))) : null,
-      sekcjaSzczegolow("przyczyna", "Jak sprawdzić przyczynę", h("p", null, "Ostatnie wpisy dziennika kontenera pokaże w terminalu serwera polecenie:"), h("pre", { klasa: "blok-polecenia" }, "docker logs --tail 50 " + c.nazwa)),
+      sekcjaDziennikaKontenera(ctx, c),
     ],
     powiazane: [grupa ? { tekst: "Grupa pamięci kontenera", adres: adresGrupy(t.serwer, grupa) } : null, glowny ? { tekst: "Główny proces: " + glowny.nazwa, adres: adresProcesu(t.serwer, glowny) } : null,
       { tekst: "Wszystkie kontenery", adres: adresObszaru(t.serwer, "kontenery") }, ...alarmyElementu(t.serwer, ctx.st, (a) => a.obszar === "kontener" && a.cel === c.nazwa)],

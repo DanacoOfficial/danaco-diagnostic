@@ -213,10 +213,19 @@ function dziennikProbny(p) {
   const koniec = p.kotwica || iso0(0);
   return { wpisy: wybrane.slice((strona - 1) * 100, strona * 100), strona, jest_wiecej: wybrane.length > strona * 100, kotwica: koniec, zakres: { od: iso0(60), do: koniec }, pobrano: iso0(0) };
 }
+function dziennikKontenera(p) {
+  const wszystkie = [];
+  for (let i = 0; i < 300; i += 1) {
+    wszystkie.push({ czas: iso0((300 - i) * 0.1), strumien: i % 9 === 0 ? "stderr" : "stdout", tekst: i === 3 ? "połączenie z bazą token=••• odrzucone" : `wiersz kontenera numer ${i}` });
+  }
+  const pasujace = wszystkie.filter((w) => !p.szukaj || w.tekst.toLowerCase().includes(String(p.szukaj).toLowerCase()));
+  return { kontener: p.kontener, wiersze: pasujace.slice(-(Number.isInteger(p.wiersze) ? p.wiersze : 200)), pobrano: iso0(0) };
+}
 function odczytZarzadzania(cialo) {
   switch (cialo && cialo.odczyt) {
     case "konta": return Object.assign({ ok: true }, kontaProbne());
     case "zapora": return Object.assign({ ok: true }, zaporaProbna());
+    case "kontener-dziennik": return Object.assign({ ok: true }, dziennikKontenera(cialo.parametry || {}));
     case "dziennik": return Object.assign({ ok: true }, dziennikProbny(cialo.parametry || {}));
     default: return { ok: false, kod: "zle-zadanie", komunikat: "Nieznany odczyt." };
   }

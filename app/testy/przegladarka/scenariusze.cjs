@@ -1829,6 +1829,63 @@ async function scenariuszDziennikow(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszKontenerow(przegladarka) {
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", zarzadzanie: "ok" });
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/kontenery"));
+  await naZywo(strona);
+  const okno = strona.locator("#okno-akcji");
+  const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
+  const wiersz = (nazwa) => strona.locator("#tabela-kontenery tbody tr").filter({ has: strona.locator(".nazwa-wiersza", { hasText: new RegExp("^" + nazwa + "$") }) });
+  await strona.waitForFunction(() => /nexus-minio-1/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  wynik("kontenery: działający kontener ma „Uruchom ponownie” i „Zatrzymaj”", (await wiersz("nexus-minio-1").locator('button:text-is("Uruchom ponownie")').count()) === 1 && (await wiersz("nexus-minio-1").locator('button:text-is("Zatrzymaj")').count()) === 1);
+  wynik("kontenery: zatrzymany kontener ma tylko „Uruchom”", (await wiersz("nexus-migracja-1").locator('button:text-is("Uruchom")').count()) === 1 && (await wiersz("nexus-migracja-1").locator("button").count()) === 1);
+  wynik("kontenery: kontener ciągle restartujący się można zatrzymać", (await wiersz("nexus-worker-1").locator('button:text-is("Zatrzymaj")').count()) === 1 && (await wiersz("nexus-worker-1").locator("button").count()) === 1);
+  wynik("kontenery: strona nie twierdzi już, że kontenera nie da się zatrzymać", !/nie można zatrzymać ani uruchomić kontenera/.test(await widok()));
+  await wiersz("nexus-minio-1").locator('button:text-is("Zatrzymaj")').click();
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  const zatrzymanie = (await licznik()).ostatniePrzygotowanie;
+  wynik("kontenery: zatrzymanie niesie nazwę kontenera i ma okno potwierdzenia", zatrzymanie.akcja === "zatrzymaj-kontener" && zatrzymanie.cel.kontener === "nexus-minio-1" && /Zatrzymać kontener/.test(await tekstOkna()), JSON.stringify(zatrzymanie));
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  wynik("kontenery: po wykonaniu okno pokazuje wynik", /Gotowe/.test(await tekstOkna()));
+  await strona.keyboard.press("Escape");
+
+  await przejdz(strona, "#/serwer/danaco-nexus/kontenery/nexus-minio-1");
+  await strona.waitForFunction(() => /wiersz kontenera numer 299/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  const t = await widok();
+  wynik("kontenery: szczegóły mają przyciski w panelu i dziennik kontenera", /Co możesz zrobić/.test(t) && (await strona.locator('.panel-akcji button:text-is("Zatrzymaj")').count()) === 1 && (await strona.locator('.panel-akcji button:text-is("Uruchom ponownie")').count()) === 1);
+  wynik("kontenery: dziennik ma ostatnie wiersze, znaczek błędów i maskowanie", /wiersz kontenera numer 299/.test(t) && !/docker logs/.test(t) && (await strona.locator(".dziennik-zadania .tekst-uwaga").count()) > 0);
+  const pierwszy = (await licznik()).ostatniOdczytZarzadzania;
+  wynik("kontenery: pierwsze pobranie dziennika ma domyślne 200 wierszy", pierwszy.odczyt === "kontener-dziennik" && pierwszy.parametry.kontener === "nexus-minio-1" && pierwszy.parametry.wiersze === 200, JSON.stringify(pierwszy));
+  await strona.getByLabel("Liczba wierszy", { exact: true }).selectOption("50");
+  await strona.getByLabel("Szukany tekst", { exact: true }).fill("numer 29");
+  await strona.locator('button:text-is("Pobierz dziennik")').click();
+  await strona.waitForFunction(() => !/numer 299\b/.test(document.querySelector("#widok").textContent) || /numer 290/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  const filtr = (await licznik()).ostatniOdczytZarzadzania.parametry;
+  wynik("kontenery: liczba wierszy i szukany tekst idą do usługi", filtr.wiersze === 50 && filtr.szukaj === "numer 29", JSON.stringify(filtr));
+  await strona.getByLabel("Szukany tekst", { exact: true }).fill("tego nie ma");
+  await strona.locator('button:text-is("Pobierz dziennik")').click();
+  await strona.waitForFunction(() => /Żaden wiersz dziennika nie zawiera tego tekstu/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  wynik("kontenery: brak wyników ma komunikat", /Żaden wiersz dziennika nie zawiera tego tekstu/.test(await widok()));
+  await strona.locator('.panel-akcji button:text-is("Uruchom ponownie")').click();
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  wynik("kontenery: restart z panelu ma okno potwierdzenia", (await licznik()).ostatniePrzygotowanie.akcja === "restartuj-kontener" && /Uruchomić kontener ponownie/.test(await tekstOkna()));
+  await okno.getByRole("button", { name: "Anuluj" }).click();
+  const bezOpisu = await bezOpisuWWidoku(strona);
+  wynik("kontenery: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
+
+  await przejdz(strona, "#/serwer/danaco-nexus/kontenery/nexus-migracja-1");
+  wynik("kontenery: zatrzymany kontener oferuje uruchomienie", (await strona.locator('.panel-akcji button:text-is("Uruchom")').count()) === 1);
+  await stub("/_scenariusz", { zarzadzanie: "blad" });
+  await przejdz(strona, "#/serwer/danaco-nexus/kontenery/nexus-api-1");
+  await strona.waitForFunction(() => /Brak połączenia SSH z serwerem danaco-server/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  wynik("kontenery: błąd pobrania dziennika jest po polsku", !/serwer-niedostepny/.test(await widok()));
+  wynik("kontenery: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function czekajNaSerwerProbny() {
   for (let proba = 0; proba < 50; proba += 1) {
     try {
@@ -1856,7 +1913,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, zarzadzanie: "ok", zapora: "ok" });

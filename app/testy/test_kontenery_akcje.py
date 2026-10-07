@@ -1,0 +1,246 @@
+import json
+import socketserver
+import struct
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+from typing import Any
+from unittest import mock
+from urllib.parse import parse_qs, unquote, urlsplit
+
+from danaco_diagnostic import kontenery_akcje as ka
+from danaco_diagnostic.akcje import Akcje
+from danaco_diagnostic.kontekst import Kontekst
+
+from .podstawa import ustawienia_probne
+from .pomoce_zarzadzania import PodstawaZarzadzania
+
+
+def ramka(rodzaj: int, tekst: str) -> bytes:
+    dane = tekst.encode()
+    return bytes([rodzaj, 0, 0, 0]) + struct.pack(">I", len(dane)) + dane
+
+
+class FalszywyDocker:
+    """Serwer HTTP na gnieździe uniksowym, który odpowiada jak demon Dockera na kilka potrzebnych punktów API."""
+
+    def __init__(self, katalog: Path) -> None:
+        self.sciezka = str(katalog / "docker.sock")
+        self.kontenery: dict[str, dict[str, Any]] = {}
+        self.zadania: list[tuple[str, str]] = []
+        self.kod_zmiany = 204
+        self.dziennik: dict[str, bytes] = {}
+        falszywy = self
+
+        class Obsluga(BaseHTTPRequestHandler):
+            def log_message(self, *_: Any) -> None:
+                return
+
+            def odpowiedz(self, status: int, tresc: bytes = b"") -> None:
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(tresc)))
+                self.end_headers()
+                self.wfile.write(tresc)
+
+            def _rozbierz(self) -> tuple[str, list[str], dict[str, list[str]]]:
+                adres = urlsplit(self.path)
+                return adres.path, [unquote(c) for c in adres.path.strip("/").split("/")], parse_qs(adres.query)
+
+            def do_GET(self) -> None:
+                falszywy.zadania.append(("GET", self.path))
+                sciezka, czesci, zapytanie = self._rozbierz()
+                if sciezka == "/containers/json":
+                    filtry = json.loads(zapytanie["filters"][0])
+                    projekt = filtry["label"][0].split("=", 1)[1]
+                    wynik = [{"Names": ["/" + n]} for n, k in falszywy.kontenery.items() if k["Config"]["Labels"].get("com.docker.compose.project") == projekt and k["State"]["Running"]]
+                    return self.odpowiedz(200, json.dumps(wynik).encode())
+                nazwa = czesci[1]
+                if nazwa not in falszywy.kontenery:
+                    return self.odpowiedz(404, b'{"message":"No such container"}')
+                if czesci[2] == "json":
+                    return self.odpowiedz(200, json.dumps(falszywy.kontenery[nazwa]).encode())
+                return self.odpowiedz(200, falszywy.dziennik.get(nazwa, b""))
+
+            def do_POST(self) -> None:
+                falszywy.zadania.append(("POST", self.path))
+                _, czesci, _ = self._rozbierz()
+                nazwa, polecenie = czesci[1], czesci[2]
+                if nazwa not in falszywy.kontenery:
+                    return self.odpowiedz(404, b"{}")
+                if falszywy.kod_zmiany != 204:
+                    return self.odpowiedz(falszywy.kod_zmiany, json.dumps({"message": "driver failed: password=sekret123"}).encode())
+                stan = falszywy.kontenery[nazwa]["State"]
+                if polecenie == "stop":
+                    stan["Running"] = False
+                else:
+                    stan["Running"] = True
+                    stan["StartedAt"] = f"2026-10-07T12:00:{len(falszywy.zadania):02d}Z"
+                self.odpowiedz(204)
+
+        class Serwer(socketserver.ThreadingUnixStreamServer):
+            daemon_threads = True
+
+        self.serwer = Serwer(self.sciezka, Obsluga)
+        self.watek = threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+        self.watek.start()
+
+    def zatrzymaj(self) -> None:
+        self.serwer.shutdown()
+        self.serwer.server_close()
+
+    def dodaj(self, nazwa: str, dziala: bool = True, projekt: str | None = None, **pola: Any) -> None:
+        etykiety = {"com.docker.compose.project": projekt} if projekt else {}
+        self.kontenery[nazwa] = {
+            "State": {"Running": dziala, "StartedAt": "2026-10-07T10:00:00Z"}, "Config": {"Image": "obraz:1", "Labels": etykiety, "Tty": pola.get("tty", False)},
+            "HostConfig": {"RestartPolicy": {"Name": "unless-stopped"}},
+            "NetworkSettings": {"Ports": {"80/tcp": [{"HostIp": "0.0.0.0", "HostPort": "8080"}], "443/tcp": None}},
+        }
+
+
+class PodstawaKontenerow(PodstawaZarzadzania):
+    def setUp(self) -> None:
+        super().setUp()
+        self.docker_katalog = tempfile.TemporaryDirectory(prefix="dkr-")
+        self.addCleanup(self.docker_katalog.cleanup)
+        self.docker = FalszywyDocker(Path(self.docker_katalog.name))
+        self.addCleanup(self.docker.zatrzymaj)
+        zalozenie = mock.patch.object(ka, "GNIAZDO_DOCKERA", self.docker.sciezka)
+        zalozenie.start()
+        self.addCleanup(zalozenie.stop)
+        spij = mock.patch.object(ka.time, "sleep")
+        spij.start()
+        self.addCleanup(spij.stop)
+        self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul))
+        self.akcje = Akcje(self.u, self.uw, self.sasiedzi, wykonawca=self.wykonawca, korzen=self.korzen)
+        self.docker.dodaj("aplikacja-1", projekt="sklep")
+        self.docker.dodaj("baza-1", projekt="sklep")
+        self.docker.dodaj("zatrzymany-1", dziala=False)
+        self.docker.dodaj("samotny-1")
+
+
+class TestWalidacji(PodstawaKontenerow):
+    def test_poprawna_nazwa(self) -> None:
+        self.assertEqual(ka.waliduj_cel(ka.URUCHOM, {"kontener": "aplikacja-1"}), {"kontener": "aplikacja-1"})
+
+    def test_zle_cele(self) -> None:
+        for cel in (None, {}, {"kontener": ""}, {"kontener": "-x"}, {"kontener": "a b"}, {"kontener": "a/../b"}, {"kontener": 5}, {"kontener": "x", "inne": 1}, {"kontener": "x" * 130}):
+            with self.subTest(cel=cel):
+                self.assertEqual(self.kod_bledu(ka.waliduj_cel, ka.URUCHOM, cel), "zle-zadanie")
+
+
+class TestAkcjiKontenerow(PodstawaKontenerow):
+    def test_opis_zatrzymania_ostrzega_o_projekcie_i_portach(self) -> None:
+        opis = self.przygotuj(ka.ZATRZYMAJ, {"kontener": "aplikacja-1"})
+        self.assertEqual(opis["opis"], "Zatrzymać kontener aplikacja-1 na serwerze danaco-nexus?")
+        self.assertEqual((opis["ryzyko"], opis["odwracalne"]), ("wysokie", "tak"))
+        tekst = " ".join(opis["ostrzezenia"])
+        self.assertIn("baza-1", tekst)
+        self.assertIn("wystawionych portów", tekst)
+        szczegoly = {s["etykieta"]: s["wartosc"] for s in opis["szczegoly"]}
+        self.assertEqual((szczegoly["Obraz"], szczegoly["Polityka restartu"], szczegoly["Projekt"]), ("obraz:1", "unless-stopped", "sklep"))
+        self.assertIn("0.0.0.0:8080→80/tcp", szczegoly["Porty"])
+
+    def test_kontener_bez_projektu_ma_srednie_ryzyko(self) -> None:
+        self.assertEqual(self.przygotuj(ka.RESTART, {"kontener": "samotny-1"})["ryzyko"], "srednie")
+
+    def test_uruchomienie_ma_niskie_ryzyko(self) -> None:
+        opis = self.przygotuj(ka.URUCHOM, {"kontener": "zatrzymany-1"})
+        self.assertEqual((opis["ryzyko"], opis["odwracalne"]), ("niskie", "tak"))
+
+    def test_zatrzymanie_i_uruchomienie(self) -> None:
+        wynik = self.wykonaj(self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"])
+        self.assertEqual(wynik["komunikat"], "Kontener samotny-1 został zatrzymany.")
+        self.assertIn(("POST", "/containers/samotny-1/stop?t=10"), self.docker.zadania)
+        self.assertFalse(self.docker.kontenery["samotny-1"]["State"]["Running"])
+        wynik = self.wykonaj(self.przygotuj(ka.URUCHOM, {"kontener": "samotny-1"})["token"])
+        self.assertEqual(wynik["komunikat"], "Kontener samotny-1 został uruchomiony i działa.")
+        self.assertIn(("POST", "/containers/samotny-1/start"), self.docker.zadania)
+
+    def test_restart_zmienia_czas_startu(self) -> None:
+        przed = self.docker.kontenery["samotny-1"]["State"]["StartedAt"]
+        wynik = self.wykonaj(self.przygotuj(ka.RESTART, {"kontener": "samotny-1"})["token"])
+        self.assertEqual(wynik["komunikat"], "Kontener samotny-1 został uruchomiony ponownie i działa.")
+        self.assertNotEqual(self.docker.kontenery["samotny-1"]["State"]["StartedAt"], przed)
+
+    def test_akcja_zgodna_ze_stanem(self) -> None:
+        for akcja, kontener in ((ka.URUCHOM, "samotny-1"), (ka.ZATRZYMAJ, "zatrzymany-1"), (ka.RESTART, "zatrzymany-1")):
+            with self.subTest(akcja=akcja, kontener=kontener):
+                self.assertEqual(self.kod_bledu(self.przygotuj, akcja, {"kontener": kontener}), "cel-niedozwolony")
+
+    def test_nieistniejacy_kontener(self) -> None:
+        self.assertEqual(self.kod_bledu(self.przygotuj, ka.ZATRZYMAJ, {"kontener": "nie-ma"}), "cel-zmienil-sie")
+        token = self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"]
+        del self.docker.kontenery["samotny-1"]
+        self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-zmienil-sie")
+
+    def test_stan_zmienil_sie_po_przygotowaniu(self) -> None:
+        token = self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"]
+        self.docker.kontenery["samotny-1"]["State"]["Running"] = False
+        self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-niedozwolony")
+
+    def test_odmowa_dockera_ma_zamaskowany_komunikat(self) -> None:
+        token = self.przygotuj(ka.RESTART, {"kontener": "samotny-1"})["token"]
+        self.docker.kod_zmiany = 500
+        with self.assertRaises(Exception) as kontekst:
+            self.wykonaj(token)
+        self.assertEqual(kontekst.exception.kod, "blad-wykonania")
+        self.assertIn("driver failed", kontekst.exception.komunikat)
+        self.assertNotIn("sekret123", kontekst.exception.komunikat)
+
+    def test_kontener_ktory_nie_wstal(self) -> None:
+        token = self.przygotuj(ka.URUCHOM, {"kontener": "zatrzymany-1"})["token"]
+        self.docker.kod_zmiany = 304
+        with mock.patch.object(ka, "LIMIT_STANU_S", 0.0):
+            self.assertEqual(self.kod_bledu(self.wykonaj, token), "blad-wykonania")
+
+    def test_brak_gniazda_dockera(self) -> None:
+        with mock.patch.object(ka, "GNIAZDO_DOCKERA", str(self.katalog / "nie-ma.sock")):
+            self.assertEqual(self.kod_bledu(self.przygotuj, ka.ZATRZYMAJ, {"kontener": "samotny-1"}), "blad-wykonania")
+
+    def test_wpis_w_dzienniku_akcji(self) -> None:
+        self.wykonaj(self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"])
+        self.assertTrue(any(w["akcja"] == ka.ZATRZYMAJ and w["cel"] == {"kontener": "samotny-1"} and w["wynik"] == "ok" for w in self.dziennik.ostatnie_akcje(10)))
+
+
+class TestDziennikaKontenera(PodstawaKontenerow):
+    def odczyt(self, **parametry: Any) -> dict[str, Any]:
+        return ka.odczytaj_dziennik(Kontekst(self.u), parametry)
+
+    def test_ramki_stdout_i_stderr_z_maskowaniem(self) -> None:
+        self.docker.dziennik["samotny-1"] = (
+            ramka(1, "2026-10-07T10:00:01.123456789Z start serwera\n") + ramka(2, "2026-10-07T10:00:02Z token=abc123 odrzucony\n")
+            + ramka(1, "2026-10-07T10:00:03Z pierwszy\n2026-10-07T10:00:04Z drugi\n")
+        )
+        wynik = self.odczyt(kontener="samotny-1")
+        self.assertEqual([(w["czas"], w["strumien"], w["tekst"]) for w in wynik["wiersze"]], [
+            ("2026-10-07T10:00:01Z", "stdout", "start serwera"), ("2026-10-07T10:00:02Z", "stderr", "token=••• odrzucony"),
+            ("2026-10-07T10:00:03Z", "stdout", "pierwszy"), ("2026-10-07T10:00:04Z", "stdout", "drugi"),
+        ])
+        zadanie = next(s for m, s in self.docker.zadania if "/logs" in s)
+        self.assertIn("tail=200", zadanie)
+        self.assertIn("timestamps=1", zadanie)
+
+    def test_kontener_z_tty_ma_surowy_strumien(self) -> None:
+        self.docker.dodaj("tty-1", tty=True)
+        self.docker.dziennik["tty-1"] = b"2026-10-07T10:00:01Z wiersz bez ramek\n"
+        self.assertEqual(self.odczyt(kontener="tty-1")["wiersze"][0]["tekst"], "wiersz bez ramek")
+
+    def test_szukanie_i_ostatnie_wiersze(self) -> None:
+        self.docker.dziennik["samotny-1"] = b"".join(ramka(1, f"2026-10-07T10:00:{i:02d}Z wpis {i} {'blad' if i % 10 == 0 else 'ok'}\n") for i in range(60))
+        wynik = self.odczyt(kontener="samotny-1", szukaj="BLAD", wiersze=3)
+        self.assertEqual([w["tekst"] for w in wynik["wiersze"]], ["wpis 30 blad", "wpis 40 blad", "wpis 50 blad"])
+        self.assertIn(f"tail={ka.MAKS_WIERSZY_DO_SZUKANIA}", next(s for m, s in self.docker.zadania if "/logs" in s))
+        self.assertEqual(len(self.odczyt(kontener="samotny-1", wiersze=5)["wiersze"]), 5)
+
+    def test_zle_parametry_i_brak_kontenera(self) -> None:
+        for parametry in ({}, {"kontener": "a b"}, {"kontener": "samotny-1", "wiersze": 0}, {"kontener": "samotny-1", "wiersze": 1001}, {"kontener": "samotny-1", "wiersze": "5"},
+                          {"kontener": "samotny-1", "szukaj": "x" * 101}, {"kontener": "samotny-1", "szukaj": 5}):
+            with self.subTest(parametry=parametry):
+                self.assertEqual(self.kod_bledu(self.odczyt, **parametry), "zle-zadanie")
+        self.assertEqual(self.kod_bledu(self.odczyt, kontener="nie-ma"), "cel-zmienil-sie")
+
+
+if __name__ == "__main__":
+    unittest.main()

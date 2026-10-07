@@ -113,6 +113,7 @@ i znaczkiem) oraz czy da się to cofnąć. Te same treści przychodzą z usługi
 | Dodaj do grupy, Usuń z grupy | `gpasswd` na koncie niechronionym; grupy o szerokich uprawnieniach wymagają wpisania nazwy konta | niskie albo wysokie (grupy `sudo`, `docker`, `adm` i podobne), usunięcie średnie | tak: drugi z tych przycisków |
 | Dodaj regułę (obszar Zapora) | `ufw allow in …` z portem, protokołem, źródłem, interfejsem i komentarzem; wymaga wpisania numeru portu | średnie, wysokie przy regule bez źródła i interfejsu | tak: usunięcie reguły |
 | Usuń regułę (obszar Zapora) | `ufw --force delete` dla wiersza IPv4 i IPv6 reguły; wymaga wpisania „usuń regułę”; reguły SSH, diagnostyki i WireGuard są chronione | średnie, wysokie dla portów 80 i 443 | tak: dodanie reguły z tymi samymi parametrami |
+| Uruchom, Zatrzymaj, Uruchom ponownie (obszar Kontenery) | polecenie do Dockera (`start`, `stop` z 10 s na zamknięcie, `restart`) i sprawdzenie stanu po zmianie | niskie przy uruchomieniu, średnie przy zatrzymaniu i restarcie, wysokie, gdy w tym samym projekcie działają inne kontenery | tak: zatrzymanie i uruchomienie cofają się wzajemnie; restart wraca sam |
 
 Procesy krytyczne (PID 1, wątki jądra, usługa diagnostyki, procesy chronionych usług takich jak SSH, systemd, Docker, procesy
 wiszące w stanie D, zombie oraz aktywne sesje Claude) nie mają przycisku: zamiast niego strona pokazuje, dlaczego ich nie wolno
@@ -168,6 +169,15 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   poziom (priorytet 0–7: wpisy o wybranej ważności i ważniejsze), szukany tekst (`journalctl -g`, bez rozróżniania wielkości liter, znaki specjalne zabezpieczone).
 - Strony po 100 wpisów, najwyżej 20. Pierwsza odpowiedź ustala kotwicę czasu (`kotwica`), a kolejne strony ją powtarzają, więc nowe wpisy nie przesuwają stron.
   Treść wpisów przechodzi przez `oczysc_tekst` (hasła, klucze i tokeny zasłonięte, wiersz najwyżej 700 znaków). Odczyt `dziennik`.
+
+#### Kontenery
+- Obsługiwany jest Docker (przez gniazdo `/var/run/docker.sock`, jak lista kontenerów w stanie). Podman nie działa na serwerach jako usługa systemowa, więc jego
+  kontenerów ta usługa nie widzi.
+- Lista kontenerów i strona kontenera mają przyciski Uruchom, Zatrzymaj i Uruchom ponownie zależnie od stanu (wstrzymany kontener nie ma działań). Okno
+  potwierdzenia pokazuje obraz, politykę restartu, porty i inne kontenery projektu Compose, które mogą zależeć od wybranego. Przycisk „Zakończ główny proces”
+  na stronie kontenera zastąpiły te działania.
+- Dziennik kontenera na jego stronie: ostatnie 50, 200, 500 albo 1000 wierszy z `GET /containers/<nazwa>/logs` (strumienie stdout i stderr rozdzielone,
+  kontenery z TTY obsługiwane), szukanie w ostatnich 3000 wierszach, maskowanie sekretów `oczysc_tekst`. Odczyt `kontener-dziennik`.
 
 ## Pomiar czasu na stronie witryn
 Katalog `app/pomiar/` zawiera skrypt `o.js`, który witryny firmy (www.danaco-group.pl, danaco-lex.pl, e-kancelaria.app,
@@ -357,6 +367,7 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `dodaj-konto-do-grupy`, `usun-konto-z-grupy` | `{"konto", "grupa"}` | konto niechronione, grupa istnieje; dodanie: konto nie jest jeszcze członkiem i to nie jego grupa główna; usunięcie: konto jest członkiem dodatkowym; grupy szerokich uprawnień: wysokie ryzyko i wpisanie nazwy konta | `gpasswd --add` albo `--delete` poza piaskownicą, sprawdzenie w `/etc/group` |
 | `dodaj-regule-zapory` | `{"port", "protokol", "zrodlo", "interfejs", "komentarz"}` | zapora włączona; port 1–65535 albo zakres (z protokołem); źródło puste albo adres IP lub sieć; komentarz do 80 znaków bez nazw reguł chronionych; drugie potwierdzenie: numer portu | `ufw allow in [on interfejs] from źródło to any port port [proto protokół] [comment …]` poza piaskownicą; „taka reguła już istnieje” to odmowa |
 | `usun-regule-zapory` | `{"numery", "regula"}` | numery i opis reguły zgadzają się z bieżącą listą (zmiana listy: „stan się zmienił”); reguła nie jest chroniona (SSH, diagnostyka, WireGuard); drugie potwierdzenie: „usuń regułę” | `ufw --force delete` dla każdego numeru od najwyższego, sprawdzenie, że reguły nie ma na liście |
+| `uruchom-kontener`, `zatrzymaj-kontener`, `restartuj-kontener` | `{"kontener"}` | nazwa `[A-Za-z0-9][A-Za-z0-9_.-]{0,127}`; kontener istnieje; uruchomienie: nie działa; zatrzymanie i restart: działa; ryzyko wysokie, gdy działają inne kontenery tego samego projektu Compose | Docker przez gniazdo: `POST /containers/<nazwa>/start`, `stop?t=10`, `restart?t=10`, do 20 s czekania na stan (przy restarcie na nowy czas startu) |
 | `restart-serwera` | `{}` | brak zaplanowanego restartu; nie trwa instalacja aktualizacji ani inny program nie trzyma blokady apt; drugie potwierdzenie: wpisanie nazwy serwera | `systemd-run --unit=danaco-diagnostic-restart --on-active=15 systemctl reboot` |
 | `sprawdz-aktualizacje` | `{}` | nie trwa instalacja, apt nie jest zajęty | zadanie `danaco-diagnostic-aktualizacja`: `apt-get -q update` |
 | `aktualizuj-bezpieczenstwa` | `{}` | jak wyżej; są poprawki bezpieczeństwa do zainstalowania | to samo zadanie: `unattended-upgrade -v` |
