@@ -1615,7 +1615,7 @@ async function scenariuszOdwiedzin(przegladarka) {
     && zmiany[3] === "+56% wobec poprzedniego okresu" && zmiany[4] === "−8 p.p. wobec poprzedniego okresu" && zmiany[5] === "+23% wobec poprzedniego okresu", zmiany.join(" | "));
   wynik("odwiedziny: nawigacja zaznacza bieżącą pozycję", (await strona.locator('#nawigacja-glowna a[aria-current="page"]').innerText()).trim().toLowerCase() === "odwiedziny");
   const teraz = await strona.locator("#blok-odw-teraz").locator("xpath=ancestor::section[1]").innerText();
-  wynik("odwiedziny: „Teraz na stronach” pokazuje wizyty z ostatnich 30 minut", /2 wizyty w ostatnich 30 minutach, 2 gości/.test(teraz) && (await strona.locator("#tabela-odw-teraz tbody tr").count()) === 2 && /Warszawa, Polska/.test(teraz) && /\/cennik/.test(teraz), teraz.replace(/\s+/g, " "));
+  wynik("odwiedziny: „Teraz na stronach” pokazuje wizyty z ostatnich 30 minut", /W ostatnich 30 minutach: wizyt 2, gości 2\./.test(teraz) && (await strona.locator("#tabela-odw-teraz tbody tr").count()) === 2 && /Warszawa, Polska/.test(teraz) && /\/cennik/.test(teraz), teraz.replace(/\s+/g, " "));
   const tabelaWitryn = (await strona.locator("#tabela-odw-witryny tbody tr").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
   wynik("odwiedziny: zestawienie witryn pokazuje odwiedziny, gości i odsłony obok siebie", tabelaWitryn.length === 3 && /danaco-nexus\.pl.*800.*600.*2.?400/.test(tabelaWitryn[0]) && /e-kancelaria\.app.*434.*387/.test(tabelaWitryn[1]), tabelaWitryn.join(" || "));
   wynik("odwiedziny: witryna bez dziennika ma informację zamiast zer", /bez-ruchu\.example\.pl brak dziennika dla tej witryny/.test(tabelaWitryn[2]) && !/\b0\b/.test(tabelaWitryn[2]), tabelaWitryn[2]);
@@ -1785,7 +1785,7 @@ async function scenariuszOdwiedzinEksportu(przegladarka) {
   const pytania = ((await licznik()).odwiedziny || []).filter((w) => w.startsWith("wizyty?") && /na_stronie=100/.test(w));
   wynik("eksport: wizyty pobierane są stronami po 100 z tymi samymi filtrami", pytania.length === 1 && /strona=1/.test(pytania[0]) && /okres=7/.test(pytania[0]), JSON.stringify(pytania));
   await strona.locator("#widok .k-maly[role=status]").waitFor({ timeout: 4000 });
-  wynik("eksport: po pobraniu strona podaje, ile wizyt trafiło do pliku", /Pobrano plik z listą 60 wizyt\./.test(await strona.locator("#widok .k-maly[role=status]").innerText()));
+  wynik("eksport: po pobraniu strona podaje, ile wizyt trafiło do pliku", /Pobrano plik z wizytami\. Wizyt w pliku: 60\./.test(await strona.locator("#widok .k-maly[role=status]").innerText()));
   await stub("/_scenariusz", { odwiedziny: "pusto" });
   await strona.goto("about:blank");
   await strona.goto(plik("zywa.html", "#/odwiedziny/wizyty"));

@@ -6976,7 +6976,7 @@ async function eksportujWizyty(t) {
   if (!eksport.blad) {
     zapiszPlikCsv("odwiedziny-wizyty-" + fDzien.format(Date.now()) + ".csv", wiersze);
     const pobrano = wiersze.length - 1;
-    eksport.wynik = "Pobrano plik z listą " + ilosc(pobrano, "wizyta", "wizyty", "wizyt") + (razem > pobrano ? " (z " + razem + ", najstarsze pominięto)" : "") + ".";
+    eksport.wynik = "Pobrano plik z wizytami. Wizyt w pliku: " + liczba(pobrano, 0) + (razem > pobrano ? " (z " + liczba(razem, 0) + ", najstarsze pominięto)" : "") + ".";
   }
   if (app.trasa && app.trasa.widok === "odwiedziny") odswiezWidok();
 }
@@ -7152,7 +7152,7 @@ function blokTeraz(t) {
   } else {
     const wizyty = tablica(d.wizyty);
     podtytul = d.razem
-      ? ilosc(d.razem, "wizyta", "wizyty", "wizyt") + " w ostatnich " + d.okno_min + " minutach, " + ilosc(d.goscie, "gość", "goście", "gości") + "."
+      ? "W ostatnich " + d.okno_min + " minutach: wizyt " + liczba(d.razem, 0) + ", gości " + liczba(d.goscie, 0) + "."
       : "Nikogo na stronach w ostatnich " + d.okno_min + " minutach.";
     const wiersze = wizyty.map((w) => ({
       klucz: w.id,
