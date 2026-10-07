@@ -33,6 +33,8 @@ KAWALEK_B = 1024 * 1024
 PRZERWA_PO_BLEDZIE_S = 6 * 3600
 ADRESY_KONTROLNE = {"miasto": ("8.8.8.8", "US"), "asn": ("8.8.8.8", 15169)}
 POJEMNOSC_PODRECZNEJ = 50000
+# Serwer plików DB-IP (Cloudflare) odrzuca kodem 403 żądania z domyślnym nagłówkiem „Python-urllib”.
+NAGLOWEK_PROGRAMU = "danaco-diagnostic"
 
 
 @dataclass(frozen=True)
@@ -156,7 +158,11 @@ def _sprawdz_baze(rodzaj: str, sciezka: Path) -> None:
         baza.zamknij()
 
 
-def pobierz_baze(adres: str, cel: Path, otworz: Any = urllib.request.urlopen) -> None:
+def otworz_adres(adres: str, timeout: float) -> Any:
+    return urllib.request.urlopen(urllib.request.Request(adres, headers={"User-Agent": NAGLOWEK_PROGRAMU}), timeout=timeout)
+
+
+def pobierz_baze(adres: str, cel: Path, otworz: Any = otworz_adres) -> None:
     """Pobiera i rozpakowuje plik `.mmdb.gz` do `cel` (nadpisuje); kontrola poprawności pliku jest osobno."""
     try:
         with otworz(adres, timeout=LIMIT_POLACZENIA_S) as odpowiedz, cel.open("wb") as wyjscie:
@@ -186,9 +192,9 @@ def pobierz_baze(adres: str, cel: Path, otworz: Any = urllib.request.urlopen) ->
 class AktualizacjaGeolokalizacji:
     """Raz na miesiąc pobiera nowe bazy; stan (miesiąc, ostatnia próba, błąd) leży w `geo-stan.json`."""
 
-    def __init__(self, katalog: Path, otworz_adres: Any = urllib.request.urlopen, zegar: Any = time.time) -> None:
+    def __init__(self, katalog: Path, otworz: Any = otworz_adres, zegar: Any = time.time) -> None:
         self.katalog = katalog
-        self._otworz_adres = otworz_adres
+        self._otworz_adres = otworz
         self._zegar = zegar
 
     def stan(self) -> dict[str, Any]:

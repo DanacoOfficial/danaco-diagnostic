@@ -134,11 +134,13 @@ class SerwerBaz:
     def __init__(self, tresci: dict[str, bytes | int]) -> None:
         self.tresci = tresci
         self.zadania: list[str] = []
+        self.agenci: list[str | None] = []
         serwer = self
 
         class Obsluga(http.server.BaseHTTPRequestHandler):
             def do_GET(self) -> None:
                 serwer.zadania.append(self.path)
+                serwer.agenci.append(self.headers.get("User-Agent"))
                 tresc = serwer.tresci.get(self.path.rsplit("/", 1)[-1])
                 if tresc is None or isinstance(tresc, int):
                     self.send_response(tresc or 404)
@@ -177,7 +179,7 @@ class TestAktualizacjiGeolokalizacji(PrzypadekZKatalogiem):
         def otworz(adres: str, timeout: float):
             for z, na in podmiana.items():
                 adres = adres.replace(z, na)
-            return urllib.request.urlopen(adres, timeout=timeout)
+            return geolokalizacja.otworz_adres(adres, timeout)
 
         return AktualizacjaGeolokalizacji(self.katalog_geo, otworz, self.zegar)
 
@@ -195,6 +197,7 @@ class TestAktualizacjiGeolokalizacji(PrzypadekZKatalogiem):
         self.assertFalse(aktualizacja.potrzebna())
         self.assertFalse(aktualizacja.aktualizuj())
         self.assertEqual(len(serwer.zadania), 2)
+        self.assertEqual(serwer.agenci, [geolokalizacja.NAGLOWEK_PROGRAMU] * 2)
         geo = Geolokalizacja(self.katalog_geo)
         try:
             self.assertEqual(geo.szukaj("8.8.8.8").kraj, "US")
