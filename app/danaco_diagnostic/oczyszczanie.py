@@ -59,7 +59,8 @@ WZORCE_SEKRETOW_W_TEKSCIE = (
     (re.compile(r"\b((?:proxy-)?authorization|(?:set-)?cookie|x-api-key|x-auth-token)\s*:\s*[^\"'\n]+", re.IGNORECASE), rf"\1: {MASKA}"),
     (re.compile(r"(-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----).*", re.DOTALL), rf"\1 {MASKA}"),
     (re.compile(
-        r"(?<![A-Za-z0-9_])(--?[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|api-?key|credential|access-key)[A-Za-z0-9_.-]*)"
+        r"(?<![A-Za-z0-9_])(--?(?:[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|api-?key|credential|access-key)[A-Za-z0-9_.-]*"
+        r"|[A-Za-z0-9_.-]*(?:pass|pwd)))"
         r"(?<!file)(?<!path)(?<!dir)\s+(?!-)(?:\"[^\"]*\"|'[^']*'|\S+)", re.IGNORECASE), rf"\1 {MASKA}"),
     (re.compile(r"(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]*has(?:lo|ło)[A-Za-z0-9_.-]*)=(?:\"[^\"]*\"|'[^']*'|\S+)", re.IGNORECASE), rf"\1={MASKA}"),
     (re.compile(
