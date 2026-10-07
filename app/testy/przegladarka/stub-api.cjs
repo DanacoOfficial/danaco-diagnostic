@@ -75,7 +75,8 @@ function przygotowanie(cialo) {
     cofniecie: "Opis możliwości cofnięcia z serwera próbnego.",
     szczegoly: [{ etykieta: "Stan", wartosc: "dziala" }],
     potwierdzenie_dodatkowe: restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" }
-      : (zKluczami ? { wpisz: "klucze", tekst: "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze" } : null),
+      : (cialo && cialo.akcja === "usun-obcy-klucz" ? { wpisz: "usuń klucz", tekst: "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz" }
+        : (zKluczami ? { wpisz: "klucze", tekst: "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze" } : null)),
     wygasa_s: scenariusz.wygasa_s,
   };
 }

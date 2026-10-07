@@ -348,7 +348,9 @@ dzienniku napraw); akcje `zapamietaj-wzorzec-dostepu`, `przywroc-dostep`, `przyw
 `usun-obcy-klucz` idą zwykłym trybem napraw (token, opis skutków, dziennik). Przywracanie naprawia tylko różnice, zapisuje pliki
 atomowo (właściciel i prawa 600/700, 644 dla sshd), przed przeładowaniem sshd sprawdza `sshd -t`, używa `reload`, a przy błędzie
 przywraca poprzednią treść z pamięci operacji (bez kopii na dysku). Obcych kluczy nie usuwa; usuwa je wyłącznie `usun-obcy-klucz`
-(z osobnym potwierdzeniem, odmawia dla klucza ze wzorca i dla jedynego klucza konta). Tunel: `networkctl reload`, a gdy brak uzgodnienia —
+(z osobnym słowem potwierdzenia „usuń klucz”; odmawia dla klucza ze wzorca, dla jedynego klucza konta, gdy po usunięciu nie zostałby żaden klucz ze wzorca
+i dla klucza użytego przy ostatnim logowaniu roota). Pliki kont są otwierane bez podążania za dowiązaniami symbolicznymi (katalog domowy, `.ssh`
+i `authorized_keys`, operacje względem deskryptora katalogu); dowiązanie kończy się czytelną odmową, bo usługa działa jako root. Tunel: `networkctl reload`, a gdy brak uzgodnienia —
 `ip link del` i ponowny `reload`; systemd-networkd nie jest restartowany. „Odblokuj Claude” nie istnieje celowo: odblokowanie sesji wymaga
 hasła wpisanego przez właściciela w czacie (`/haslo`); strona pokazuje tylko, czy hasło jest ustawione i ile sesji jest odblokowanych.
 Jednostka ma dodatkowo `ReadWritePaths=-/etc/ssh/sshd_config.d`.

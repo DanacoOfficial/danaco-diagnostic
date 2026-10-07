@@ -797,7 +797,7 @@ async function scenariuszDostepu(przegladarka) {
 
   await strona.locator('button:text-is("Usuń obcy klucz")').click();
   await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
-  wynik("dostęp: usunięcie obcego klucza ma osobne okno z ryzykiem i słowem „klucze”", /Usunąć obcy klucz/.test(await tekstOkna()) && /wpisz słowo: klucze/.test(await tekstOkna()));
+  wynik("dostęp: usunięcie obcego klucza ma osobne okno z ryzykiem i słowem „usuń klucz”", /Usunąć obcy klucz/.test(await tekstOkna()) && /wpisz: usuń klucz/.test(await tekstOkna()));
   await opisyOkna("obcy klucz");
   await okno.getByRole("button", { name: "Anuluj" }).click();
 

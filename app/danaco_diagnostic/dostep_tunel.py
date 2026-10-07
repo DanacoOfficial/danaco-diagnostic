@@ -5,6 +5,7 @@ port SSH odpowiada; ponowne uruchomienie tunelu dotyczy interfejsu serwera i po�
 """
 
 import ipaddress
+import re
 import socket
 import time
 from collections.abc import Callable
@@ -22,12 +23,20 @@ LIMIT_POLECENIA_S = 20.0
 CZEKANIE_NA_INTERFEJS_S = 10
 CZEKANIE_NA_UZGODNIENIE_S = 8
 CZEKANIE_PO_USUNIECIU_S = 15
+MAKS_DLUGOSC_BLEDU = 300
+WZOR_NIEPUSTEGO_WIERSZA = re.compile(r"\S")
 
 Wykonawca = Callable[[list[str], float], tuple[int, str]]
 
 
 class BladTunelu(BladZrodla):
     """Tunelu nie udało się przywrócić albo sprawdzić; komunikat jest po polsku."""
+
+
+def skroc_wynik(tekst: str) -> str:
+    """Pierwsze niepuste wiersze wyniku polecenia w jednym zdaniu, do wstawienia w komunikat o błędzie."""
+    pierwsze = [w.strip() for w in tekst.splitlines() if WZOR_NIEPUSTEGO_WIERSZA.search(w)][:3]
+    return " ".join(pierwsze)[:MAKS_DLUGOSC_BLEDU]
 
 
 def _adres_ipv4(adresy: list[str]) -> str | None:
@@ -130,15 +139,18 @@ class Tunel:
 
     # --- ponowne uruchomienie -----------------------------------------------------------------------
 
-    def _czekaj_na_interfejs(self, nazwa: str, limit_s: int) -> bool:
+    def _czekaj_na_interfejs(self, nazwa: str, limit_s: int) -> tuple[bool, str | None]:
+        """Czy interfejs się pojawił w limicie czasu oraz opis ostatniego błędu odczytu (None, gdy odczyt się udawał, a interfejsu brak)."""
+        powod = None
         for _ in range(limit_s):
             try:
                 if self.odczyt(nazwa) is not None:
-                    return True
-            except BladZrodla:
-                pass
+                    return True, None
+                powod = None
+            except BladZrodla as blad:
+                powod = str(blad)
             self.spij(1.0)
-        return False
+        return False, powod
 
     def _lacznosc(self, nazwa: str, serwery: list[str], limit_s: int) -> dict[str, float]:
         """Czeka, aż każdy drugi serwer odpowie na ping przez tunel i będzie miał uzgodnienie nie starsze niż próg ostrzeżenia.
@@ -169,9 +181,24 @@ class Tunel:
         return {}
 
     def _przeladuj_siec(self) -> None:
-        kod, _ = self.wykonawca(["networkctl", "reload"], LIMIT_POLECENIA_S)
+        kod, wynik = self.wykonawca(["networkctl", "reload"], LIMIT_POLECENIA_S)
         if kod != 0:
-            raise BladTunelu("Nie udało się przeładować ustawień sieci (networkctl reload).")
+            raise BladTunelu(f"Nie udało się przeładować ustawień sieci (networkctl reload: {skroc_wynik(wynik) or f'kod {kod}'}).")
+
+    def _przeladuj_po_usunieciu(self, nazwa: str) -> None:
+        """Drugie przeładowanie sieci po usunięciu interfejsu: jedno ponowienie, a przy dalszym błędzie jasny komunikat, że interfejsu nie ma."""
+        try:
+            self._przeladuj_siec()
+            return
+        except BladTunelu:
+            self.spij(1.0)
+        try:
+            self._przeladuj_siec()
+        except BladTunelu as blad:
+            raise BladTunelu(
+                f"Interfejs {nazwa} został usunięty, a sieć nie wczytała go z powrotem: {blad} Tunel nie działa, dopóki sieć nie wczyta ustawień. "
+                "Uruchom ponowne uruchomienie tunelu jeszcze raz; jeśli znów się nie uda, sprawdź usługę systemd-networkd na tym serwerze.",
+            ) from blad
 
     def uruchom_ponownie(self) -> dict[str, Any]:
         """Przeładowuje ustawienia sieci, a gdy to nie wystarcza — usuwa interfejs tunelu i tworzy go od nowa.
@@ -185,18 +212,19 @@ class Tunel:
         sposob = "przeładowanie ustawień sieci"
         self._przeladuj_siec()
         wiek: dict[str, float] = {}
-        if self._czekaj_na_interfejs(nazwa, CZEKANIE_NA_INTERFEJS_S):
+        if self._czekaj_na_interfejs(nazwa, CZEKANIE_NA_INTERFEJS_S)[0]:
             wiek = self._lacznosc(nazwa, serwery, CZEKANIE_NA_UZGODNIENIE_S)
         if serwery and not wiek:
-            kod, _ = self.wykonawca(["ip", "link", "del", nazwa], LIMIT_POLECENIA_S)
+            kod, wynik = self.wykonawca(["ip", "link", "del", nazwa], LIMIT_POLECENIA_S)
             sposob = "usunięcie i ponowne utworzenie interfejsu"
-            if kod != 0 and self._czekaj_na_interfejs(nazwa, 1):
-                raise BladTunelu(f"Nie udało się usunąć interfejsu {nazwa}, żeby utworzyć go od nowa.")
-            self._przeladuj_siec()
-            if self._czekaj_na_interfejs(nazwa, CZEKANIE_NA_INTERFEJS_S):
+            if kod != 0 and self._czekaj_na_interfejs(nazwa, 1)[0]:
+                raise BladTunelu(f"Nie udało się usunąć interfejsu {nazwa}, żeby utworzyć go od nowa ({skroc_wynik(wynik) or f'kod {kod}'}).")
+            self._przeladuj_po_usunieciu(nazwa)
+            if self._czekaj_na_interfejs(nazwa, CZEKANIE_NA_INTERFEJS_S)[0]:
                 wiek = self._lacznosc(nazwa, serwery, CZEKANIE_PO_USUNIECIU_S)
-        if not self._czekaj_na_interfejs(nazwa, 1):
-            raise BladTunelu(f"Tunel {nazwa} nie wrócił: interfejsu nadal nie ma w systemie.")
+        jest, powod = self._czekaj_na_interfejs(nazwa, 1)
+        if not jest:
+            raise BladTunelu(f"Tunel {nazwa} nie wrócił: interfejsu nadal nie ma w systemie{f' ({powod})' if powod else ''}.")
         if serwery and not wiek:
             raise BladTunelu(
                 f"Interfejs {nazwa} działa, ale nie ma uzgodnienia z serwerem {', '.join(serwery)}. Sprawdź, czy ten serwer działa i czy jego tunel jest włączony.",

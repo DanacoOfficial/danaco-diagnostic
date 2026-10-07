@@ -12,6 +12,7 @@ import os
 import pwd
 import re
 import socket
+import stat
 import threading
 import time
 from collections.abc import Callable
@@ -20,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from . import klucze_ssh
-from .dostep_tunel import Tunel
+from .dostep_tunel import Tunel, skroc_wynik
 from .klucze_ssh import Klucz, RoznicaKluczy
 from .kontekst import BladZrodla, czas_lokalny, czas_trwania, iso, polecenie_systemowe_z_bledami, unix_z_iso
 from .ustawienia import Ustawienia
@@ -43,8 +44,6 @@ LIMIT_POLECENIA_S = 20.0
 OKNO_DZIENNIKA_DYSKOW = "-30d"
 OKNO_DZIENNIKA_DYSKOW_DNI = 30
 WZOR_POLACZENIA_ROOT = re.compile(r"^(\d+)(?:\.\d+)?\s+\S+\s+\S+:\s+Accepted publickey for root from (\S+) port \d+ ssh2: \S+ (SHA256:\S+)")
-WZOR_BLEDU_SSHD = re.compile(r"\S")
-MAKS_DLUGOSC_BLEDU = 300
 POZIOMY = {"ok": 0, "info": 0, "uwaga": 1, "krytyczne": 2}
 
 Wykonawca = Callable[[list[str], float], tuple[int, str]]
@@ -95,17 +94,22 @@ class StanKonta:
     prawa_do_poprawy: bool
 
 
-def _skroc(tekst: str) -> str:
-    pierwsze = [w.strip() for w in tekst.splitlines() if WZOR_BLEDU_SSHD.search(w)][:3]
-    return " ".join(pierwsze)[:MAKS_DLUGOSC_BLEDU]
-
-
 def _opis_bledu(blad: Exception) -> str:
     """Komunikat błędu do zdania po polsku: własny komunikat albo opis błędu systemu."""
+    if isinstance(blad, klucze_ssh.NiebezpiecznaSciezka):
+        return _zdanie(str(blad))
     if isinstance(blad, OSError):
         return f"Błąd systemu: {blad.strerror or blad}."
-    tekst = str(blad)
+    return _zdanie(str(blad))
+
+
+def _zdanie(tekst: str) -> str:
     return tekst if tekst.endswith(".") else tekst + "."
+
+
+def _przyczyna(blad: OSError) -> str:
+    """Przyczyna błędu pliku do wstawienia w nawias: własny komunikat albo opis błędu systemu."""
+    return str(blad) if isinstance(blad, klucze_ssh.NiebezpiecznaSciezka) else str(blad.strerror or blad)
 
 
 def etykieta_klucza(klucz: Klucz) -> str:
@@ -175,6 +179,8 @@ class Dostep:
         for nazwa, wiersze in dane["konta"].items():
             if nazwa not in KONTA or not isinstance(wiersze, list):
                 raise ValueError("konto")
+            if not all(isinstance(w, str) for w in wiersze) or any(klucze_ssh.zawiera_znaki_sterujace(w) for w in wiersze):
+                raise ValueError("znaki sterujące")
             klucze = [klucze_ssh.rozbierz_wiersz(w) for w in wiersze]
             if any(k is None for k in klucze):
                 raise ValueError("klucz")
@@ -224,9 +230,10 @@ class Dostep:
 
     def _stan_konta(self, konto: Konto) -> StanKonta:
         try:
-            bajty = klucze_ssh.przeczytaj_plik(konto.plik_kluczy)
+            with klucze_ssh.katalog_ssh_konta(konto.katalog, konto.uid, konto.gid) as katalog:
+                bajty = None if katalog is None else klucze_ssh.przeczytaj_w_katalogu(katalog, klucze_ssh.NAZWA_PLIKU_KLUCZY, str(konto.plik_kluczy))
         except OSError as blad:
-            raise BladDostepu(f"Nie udało się odczytać kluczy konta {konto.nazwa} ({blad.strerror or blad}).") from blad
+            raise BladDostepu(f"Nie udało się odczytać kluczy konta {konto.nazwa} ({_przyczyna(blad)}).") from blad
         klucze = klucze_ssh.rozbierz(bajty.decode("utf-8", errors="replace")) if bajty is not None else []
         prawa, do_poprawy = self._prawa(konto)
         return StanKonta(konto, bajty is not None, bajty, klucze, prawa, do_poprawy)
@@ -241,14 +248,17 @@ class Dostep:
         for sciezka in wpisy:
             if not WZOR_NAZWY_PLIKU_SSHD.fullmatch(sciezka.name) or ZNACZNIK_PLIKU_DANACO not in sciezka.name.lower() or not sciezka.is_file():
                 continue
-            if sciezka.stat().st_size > MAKS_PLIK_SSHD_B:
-                raise BladDostepu(f"Plik {sciezka.name} jest zbyt duży (limit {MAKS_PLIK_SSHD_B // 1024} KiB).")
-            wynik[sciezka.name] = sciezka.read_bytes()
+            try:
+                if sciezka.stat().st_size > MAKS_PLIK_SSHD_B:
+                    raise BladDostepu(f"Plik {sciezka.name} jest zbyt duży (limit {MAKS_PLIK_SSHD_B // 1024} KiB).")
+                wynik[sciezka.name] = sciezka.read_bytes()
+            except OSError as blad:
+                raise BladDostepu(f"Nie udało się odczytać pliku ustawień sshd {sciezka.name} ({blad.strerror or blad}).") from blad
         return wynik
 
     def _skladnia(self) -> tuple[bool, str | None]:
         kod, wynik = self.wykonawca(["sshd", "-t"], LIMIT_POLECENIA_S)
-        return kod == 0, None if kod == 0 else (_skroc(wynik) or f"sshd -t zakończył się błędem (kod {kod}).")
+        return kod == 0, None if kod == 0 else (skroc_wynik(wynik) or f"sshd -t zakończył się błędem (kod {kod}).")
 
     def _nasluchuje(self) -> bool:
         try:
@@ -473,6 +483,8 @@ class Dostep:
             odblokowane = sum(1 for _ in self.katalog_odblokowan.iterdir())
         except OSError:
             odblokowane = None
+        if haslo is None:
+            return {"poziom": "info", "tekst": "nie udało się sprawdzić hasła właściciela", "haslo_ustawione": None, "odblokowane": odblokowane}
         if haslo is False:
             return {"poziom": "uwaga", "tekst": "hasło właściciela nie jest ustawione", "haslo_ustawione": False, "odblokowane": odblokowane}
         tekst = "hasło ustawione" + ("" if odblokowane is None else f", odblokowanych sesji: {odblokowane}")
@@ -518,6 +530,9 @@ class Dostep:
         for konto in self._konta():
             stan = self._stan_konta(konto)
             if stan.jest:
+                for k in stan.klucze:
+                    if klucze_ssh.zawiera_znaki_sterujace(k.wiersz):
+                        raise BladDostepu(f"Nie zapamiętuję wzorca: klucz {etykieta_klucza(k)} konta {konto.nazwa} ma w komentarzu lub opcjach znaki sterujące. Popraw plik authorized_keys.")
                 konta[konto.nazwa] = [k.wiersz for k in stan.klucze]
         pliki = {}
         for nazwa, bajty in self._pliki_sshd().items():
@@ -590,22 +605,29 @@ class Dostep:
     # --- przywracanie kluczy ---------------------------------------------------------------------------
 
     def _poprawa_prawa(self, konto: Konto) -> None:
-        for sciezka, tryb in ((konto.katalog_ssh, 0o700), (konto.plik_kluczy, 0o600)):
-            if self._tryb(sciezka) is not None:
-                os.chown(sciezka, konto.uid, konto.gid)
-                os.chmod(sciezka, tryb)
+        with klucze_ssh.katalog_ssh_konta(konto.katalog, konto.uid, konto.gid) as katalog:
+            if katalog is None:
+                return
+            os.fchown(katalog, konto.uid, konto.gid)
+            os.fchmod(katalog, 0o700)
+            klucze_ssh.popraw_prawa_pliku(katalog, klucze_ssh.NAZWA_PLIKU_KLUCZY, konto.uid, konto.gid, 0o600, str(konto.plik_kluczy))
 
     def _zapisz_klucze(self, konto: Konto, tresc: str) -> None:
-        konto.katalog_ssh.mkdir(mode=0o700, exist_ok=True)
-        os.chown(konto.katalog_ssh, konto.uid, konto.gid)
-        klucze_ssh.zapisz_atomowo(konto.plik_kluczy, tresc.encode("utf-8"), konto.uid, konto.gid, 0o600)
+        # surrogateescape zachowuje bajty spoza UTF-8 (np. w komentarzach), które odczyt zamienił na znaki zastępcze
+        with klucze_ssh.katalog_ssh_konta(konto.katalog, konto.uid, konto.gid, utworz=True) as katalog:
+            if katalog is None:
+                raise OSError(f"Brak katalogu .ssh konta {konto.nazwa}.")
+            klucze_ssh.zapisz_atomowo_w_katalogu(katalog, klucze_ssh.NAZWA_PLIKU_KLUCZY, tresc.encode("utf-8", "surrogateescape"), konto.uid, konto.gid, 0o600)
 
     def _cofnij_klucze(self, zapisane: list[tuple[Konto, bytes | None]]) -> None:
         for konto, poprzednie in reversed(zapisane):
-            if poprzednie is None:
-                konto.plik_kluczy.unlink(missing_ok=True)
-            else:
-                klucze_ssh.zapisz_atomowo(konto.plik_kluczy, poprzednie, konto.uid, konto.gid, 0o600)
+            with klucze_ssh.katalog_ssh_konta(konto.katalog, konto.uid, konto.gid) as katalog:
+                if katalog is None:
+                    continue
+                if poprzednie is None:
+                    klucze_ssh.usun_w_katalogu(katalog, klucze_ssh.NAZWA_PLIKU_KLUCZY)
+                else:
+                    klucze_ssh.zapisz_atomowo_w_katalogu(katalog, klucze_ssh.NAZWA_PLIKU_KLUCZY, poprzednie, konto.uid, konto.gid, 0o600)
 
     def przywroc_klucze(self) -> list[str]:
         """Dodaje brakujące klucze i poprawia opcje oraz prawa. Nie usuwa obcych kluczy. Zwraca opisy wykonanych zmian."""
@@ -624,13 +646,13 @@ class Dostep:
                 stan = self._stan_konta(konto)
                 roznica = klucze_ssh.roznica(oczekiwane, stan.klucze)
                 if roznica.do_naprawy or (not stan.jest and oczekiwane):
-                    nowa = klucze_ssh.przywroc_klucze(stan.bajty.decode("utf-8", errors="replace") if stan.bajty else "", oczekiwane)
+                    nowa = klucze_ssh.przywroc_klucze(stan.bajty.decode("utf-8", "surrogateescape") if stan.bajty else "", oczekiwane)
                     zapisane.append((konto, stan.bajty))
                     self._zapisz_klucze(konto, nowa)
-                    odczytane = {k.odcisk: k for k in klucze_ssh.rozbierz((konto.plik_kluczy.read_text(encoding="utf-8")))}
-                    brakuje = [k for k in oczekiwane if k.odcisk not in odczytane]
+                    odczytane = {(k.odcisk, k.opcje) for k in self._stan_konta(konto).klucze}
+                    brakuje = [k for k in oczekiwane if (k.odcisk, k.opcje) not in odczytane]
                     if brakuje:
-                        raise BladDostepu(f"Po zapisie w pliku kluczy konta {konto.nazwa} nadal brakuje: {etykieta_klucza(brakuje[0])}.")
+                        raise BladDostepu(f"Po zapisie w pliku kluczy konta {konto.nazwa} nadal brakuje klucza {etykieta_klucza(brakuje[0])} z właściwymi opcjami.")
                     wykonane += [f"Konto {konto.nazwa}: dodano klucz {etykieta_klucza(k)}." for k in roznica.brakujace]
                     wykonane += [f"Konto {konto.nazwa}: przywrócono opcje klucza {etykieta_klucza(o[0])}." for o, _ in roznica.zmienione]
                     if not stan.jest and not roznica.brakujace:
@@ -660,37 +682,60 @@ class Dostep:
         klucz = next((k for k in stan.klucze if k.odcisk == odcisk), None)
         if klucz is None:
             raise BladDostepu("Tego klucza nie ma już w pliku konta. Sprawdź dostęp jeszcze raz.")
-        if any(k.odcisk == odcisk for k in wzorzec["konta"].get(nazwa_konta, [])):
+        we_wzorcu = {k.odcisk for k in wzorzec["konta"].get(nazwa_konta, [])}
+        if odcisk in we_wzorcu:
             raise BladDostepu("Ten klucz należy do wzorca, więc nie jest obcy i nie zostanie usunięty.")
-        if not any(k.odcisk != odcisk for k in stan.klucze):
+        pozostale = {k.odcisk for k in stan.klucze if k.odcisk != odcisk}
+        if not pozostale:
             raise BladDostepu("To jedyny klucz tego konta. Jego usunięcie odcięłoby konto, więc go nie usuwam.")
+        if we_wzorcu and not pozostale & we_wzorcu:
+            raise BladDostepu(f"Po usunięciu na koncie {nazwa_konta} nie zostałby żaden klucz ze wzorca, więc go nie usuwam. Najpierw przywróć klucze ze wzorca.")
+        if nazwa_konta == "root":
+            self._odmow_gdy_uzyty_przy_ostatnim_logowaniu_roota(odcisk)
         return klucz
+
+    def _odmow_gdy_uzyty_przy_ostatnim_logowaniu_roota(self, odcisk: str) -> None:
+        try:
+            polaczenie = self._ostatnie_polaczenie_roota()
+        except BladZrodla:
+            polaczenie = None
+        if polaczenie is None:
+            raise BladDostepu("Nie udało się sprawdzić dziennika połączeń, więc nie wiem, czy ten klucz jest używany do logowania na root. Nie usuwam go.")
+        if polaczenie and polaczenie["odcisk"] == odcisk:
+            kiedy = czas_lokalny(polaczenie["czas"], "%d.%m.%Y %H:%M")
+            raise BladDostepu(f"Tym kluczem zalogowano się na konto root przy ostatnim połączeniu ({kiedy}), więc jest używany. Nie usuwam go.")
 
     def usun_obcy_klucz(self, nazwa_konta: str, odcisk: str) -> str:
         """Usuwa z pliku konta klucz spoza wzorca; zapis atomowy, z zachowaniem właściciela i praw pliku."""
         with self.blokada:
             klucz = self.sprawdz_obcy_klucz(nazwa_konta, odcisk)
             konto = next(k for k in self._konta() if k.nazwa == nazwa_konta)
-            bajty = klucze_ssh.przeczytaj_plik(konto.plik_kluczy) or b""
-            nowa = klucze_ssh.usun_klucz(bajty.decode("utf-8", errors="replace"), odcisk)
+            bajty = self._stan_konta(konto).bajty or b""
+            nowa = klucze_ssh.usun_klucz(bajty.decode("utf-8", "surrogateescape"), odcisk)
             try:
                 self._zapisz_klucze(konto, nowa)
             except OSError as blad:
-                raise BladDostepu(f"Nie udało się zapisać pliku kluczy konta {nazwa_konta} ({blad.strerror or blad}).") from blad
+                raise BladDostepu(f"Nie udało się zapisać pliku kluczy konta {nazwa_konta} ({_przyczyna(blad)}).") from blad
         return f"Usunięto obcy klucz {etykieta_klucza(klucz)} z konta {nazwa_konta}."
 
     # --- przywracanie sshd -------------------------------------------------------------------------------
 
-    def _zapisz_plik_sshd(self, nazwa: str, tresc: bytes) -> None:
-        uid, gid = self.wlasciciel_sshd
-        klucze_ssh.zapisz_atomowo(self.katalog_sshd / nazwa, tresc, uid, gid, 0o644)
+    def _zapisz_plik_sshd(self, nazwa: str, tresc: bytes, wlasciciel: tuple[int, int] | None = None, tryb: int = 0o644) -> None:
+        uid, gid = wlasciciel or self.wlasciciel_sshd
+        klucze_ssh.zapisz_atomowo(self.katalog_sshd / nazwa, tresc, uid, gid, tryb)
 
-    def _cofnij_sshd(self, poprzednie: dict[str, bytes | None]) -> None:
-        for nazwa, tresc in poprzednie.items():
-            if tresc is None:
+    def _metadane_sshd(self, nazwa: str) -> tuple[int, int, int] | None:
+        wpis = self._tryb(self.katalog_sshd / nazwa)
+        return None if wpis is None else (wpis.st_uid, wpis.st_gid, stat.S_IMODE(wpis.st_mode))
+
+    def _cofnij_sshd(self, poprzednie: dict[str, tuple[bytes, tuple[int, int, int]] | None]) -> None:
+        """Wraca do poprzedniej treści, właściciela i praw plików; brak wpisu oznacza plik utworzony przez przywracanie."""
+        for nazwa, stary in poprzednie.items():
+            if stary is None:
                 (self.katalog_sshd / nazwa).unlink(missing_ok=True)
             else:
-                self._zapisz_plik_sshd(nazwa, tresc)
+                tresc, (uid, gid, tryb) = stary
+                self._zapisz_plik_sshd(nazwa, tresc, (uid, gid), tryb)
 
     def _uruchom_jednostki(self, jednostki: list[tuple[str, str]]) -> list[str]:
         wykonane = []
@@ -699,7 +744,7 @@ class Dostep:
                 raise BladDostepu(f"Jednostki {nazwa} nie ma w systemie, więc nie da się jej uruchomić.")
             kod, wynik = self.wykonawca(["systemctl", "enable", "--now", nazwa], LIMIT_POLECENIA_S)
             if kod != 0:
-                raise BladDostepu(f"Nie udało się włączyć i uruchomić {nazwa} ({_skroc(wynik) or 'bez opisu błędu'}).")
+                raise BladDostepu(f"Nie udało się włączyć i uruchomić {nazwa} ({skroc_wynik(wynik) or 'bez opisu błędu'}).")
             wykonane.append(f"Uruchomiono i włączono {nazwa}.")
         return wykonane
 
@@ -709,7 +754,7 @@ class Dostep:
             if j is not None and j["aktywna"]:
                 kod, wynik = self.wykonawca(["systemctl", "reload", nazwa], LIMIT_POLECENIA_S)
                 if kod != 0:
-                    raise BladDostepu(f"Nie udało się przeładować {nazwa} ({_skroc(wynik) or 'bez opisu błędu'}).")
+                    raise BladDostepu(f"Nie udało się przeładować {nazwa} ({skroc_wynik(wynik) or 'bez opisu błędu'}).")
                 return f"Przeładowano {nazwa}."
         return None
 
@@ -725,12 +770,13 @@ class Dostep:
         do_zapisu = roznice["brakujace"] + roznice["zmienione"]
         if not do_zapisu and not roznice["jednostki"]:
             return []
-        poprzednie: dict[str, bytes | None] = {}
+        poprzednie: dict[str, tuple[bytes, tuple[int, int, int]] | None] = {}
         wykonane: list[str] = []
         przeladowano = False
         try:
             for nazwa in do_zapisu:
-                poprzednie[nazwa] = biezace.get(nazwa)
+                metadane = self._metadane_sshd(nazwa)
+                poprzednie[nazwa] = None if nazwa not in biezace or metadane is None else (biezace[nazwa], metadane)
                 self._zapisz_plik_sshd(nazwa, wzorzec["pliki"][nazwa].encode("utf-8"))
                 wykonane.append(f"Przywrócono plik ustawień sshd {nazwa}.")
             skladnia_ok, blad = self._skladnia()
@@ -747,6 +793,9 @@ class Dostep:
         except (BladDostepu, OSError) as blad:
             try:
                 self._cofnij_sshd(poprzednie)
+                skladnia_ok, blad_skladni = self._skladnia()
+                if not skladnia_ok:
+                    raise BladDostepu(f"po cofnięciu sshd nadal zgłasza błąd: {blad_skladni}")
                 if przeladowano:
                     self._przeladuj_sshd()
             except (BladDostepu, OSError) as blad_cofniecia:
@@ -768,8 +817,8 @@ class Dostep:
         for nazwa, funkcja in krok:
             try:
                 wykonane += funkcja()
-            except BladZrodla as blad:
-                bledy.append(f"{nazwa}: {blad}")
+            except (BladZrodla, OSError) as blad:
+                bledy.append(f"{nazwa}: {_opis_bledu(blad)}")
         if bledy and not wykonane:
             raise BladDostepu("Nic nie zostało przywrócone. " + " ".join(bledy))
         if bledy:

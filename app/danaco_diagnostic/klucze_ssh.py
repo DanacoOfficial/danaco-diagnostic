@@ -6,15 +6,39 @@ do odpowiedzi strony, komunikatów i dziennika trafiają wyłącznie odcisk, typ
 
 import base64
 import binascii
+import errno
 import hashlib
 import os
-import tempfile
+import secrets
+import stat
+import unicodedata
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
 MAKS_ROZMIAR_PLIKU_B = 1024 * 1024
 PREFIKSY_TYPOW = ("ssh-", "ecdsa-", "sk-")
 OPCJE_ADRESU = "from"
+NAZWA_KATALOGU_SSH = ".ssh"
+NAZWA_PLIKU_KLUCZY = "authorized_keys"
+
+
+class NiebezpiecznaSciezka(OSError):
+    """Ścieżka konta jest dowiązaniem symbolicznym albo nie jest zwykłym katalogiem lub plikiem; komunikat jest po polsku."""
+
+
+def zawiera_znaki_sterujace(tekst: str) -> bool:
+    """Znaki sterujące i separatory wierszy (poza tabulatorem), które pozwoliłyby dopisać do pliku kluczy dodatkowy wiersz."""
+    return any(unicodedata.category(z) in ("Cc", "Zl", "Zp") and z != "\t" for z in tekst)
+
+
+def _wiersze(tekst: str) -> list[str]:
+    """Wiersze tak, jak dzieli je sshd: tylko po \\n (str.splitlines rozcinałoby też na \\x0b, \\x1c, \\u2028 i innych)."""
+    wiersze = tekst.split("\n")
+    if wiersze and wiersze[-1] == "":
+        wiersze.pop()
+    return wiersze
 
 
 @dataclass(frozen=True)
@@ -117,7 +141,7 @@ def rozbierz_wiersz(wiersz: str) -> Klucz | None:
 
 
 def rozbierz(tekst: str) -> list[Klucz]:
-    return [klucz for wiersz in tekst.splitlines() if (klucz := rozbierz_wiersz(wiersz)) is not None]
+    return [klucz for wiersz in _wiersze(tekst) if (klucz := rozbierz_wiersz(wiersz)) is not None]
 
 
 @dataclass(frozen=True)
@@ -172,7 +196,7 @@ def przywroc_klucze(tekst: str, wzorzec: list[Klucz]) -> str:
         opcje_wzorca.setdefault(klucz.odcisk, set()).add(klucz.opcje)
     zostaja: list[str] = []
     obecne: set[tuple[str, str]] = set()
-    for wiersz in tekst.splitlines():
+    for wiersz in _wiersze(tekst):
         klucz = rozbierz_wiersz(wiersz)
         if klucz is not None and klucz.odcisk in opcje_wzorca and klucz.opcje not in opcje_wzorca[klucz.odcisk]:
             continue
@@ -190,17 +214,99 @@ def przywroc_klucze(tekst: str, wzorzec: list[Klucz]) -> str:
 
 def usun_klucz(tekst: str, odcisk: str) -> str:
     """Treść pliku bez wierszy klucza o podanym odcisku (pozostałe wiersze i komentarze bez zmian)."""
-    zostaja = [w for w in tekst.splitlines() if (k := rozbierz_wiersz(w)) is None or k.odcisk != odcisk]
+    zostaja = [w for w in _wiersze(tekst) if (k := rozbierz_wiersz(w)) is None or k.odcisk != odcisk]
     return "\n".join(zostaja) + "\n" if zostaja else ""
 
 
-def zapisz_atomowo(sciezka: Path, tresc: bytes, uid: int, gid: int, tryb: int) -> None:
-    """Zapis przez plik tymczasowy w tym samym katalogu i podmianę; właściciel i prawa ustawione przed podmianą.
+def _odmowa_dowiazania(sciezka: str) -> NiebezpiecznaSciezka:
+    return NiebezpiecznaSciezka(
+        f"{sciezka} jest dowiązaniem symbolicznym albo nie jest zwykłym katalogiem lub plikiem. Nie podążam za nim, bo mógłby prowadzić poza konto.",
+    )
+
+
+def _otworz_bez_dowiazan(nazwa: str, flagi: int, *, dir_fd: int | None = None, opis: str) -> int:
+    try:
+        return os.open(nazwa, flagi | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dir_fd)
+    except OSError as blad:
+        if blad.errno in (errno.ELOOP, errno.ENOTDIR):
+            raise _odmowa_dowiazania(opis) from blad
+        raise
+
+
+@contextmanager
+def katalog_ssh_konta(katalog_domowy: Path, uid: int, gid: int, utworz: bool = False) -> Iterator[int | None]:
+    """Deskryptor katalogu `.ssh` konta albo None, gdy go nie ma (i nie kazano go utworzyć).
+
+    Katalog domowy i `.ssh` są otwierane bez podążania za dowiązaniami, a wszystkie dalsze operacje idą względem deskryptora,
+    więc konto nie może podstawić dowiązania prowadzącego do plików innego konta (np. `.ssh -> /root/.ssh`).
+    """
+    flagi = os.O_RDONLY | os.O_DIRECTORY
+    try:
+        dom = _otworz_bez_dowiazan(str(katalog_domowy), flagi, opis=str(katalog_domowy))
+    except FileNotFoundError:
+        if utworz:
+            raise
+        yield None
+        return
+    try:
+        sciezka = f"{katalog_domowy}/{NAZWA_KATALOGU_SSH}"
+        try:
+            ssh = _otworz_bez_dowiazan(NAZWA_KATALOGU_SSH, flagi, dir_fd=dom, opis=sciezka)
+        except FileNotFoundError:
+            if not utworz:
+                yield None
+                return
+            os.mkdir(NAZWA_KATALOGU_SSH, 0o700, dir_fd=dom)
+            ssh = _otworz_bez_dowiazan(NAZWA_KATALOGU_SSH, flagi, dir_fd=dom, opis=sciezka)
+            os.fchown(ssh, uid, gid)
+        try:
+            yield ssh
+        finally:
+            os.close(ssh)
+    finally:
+        os.close(dom)
+
+
+def przeczytaj_w_katalogu(katalog_fd: int, nazwa: str, opis: str) -> bytes | None:
+    """Zawartość zwykłego pliku z katalogu o podanym deskryptorze albo None, gdy go nie ma; dowiązanie to odmowa."""
+    try:
+        deskryptor = _otworz_bez_dowiazan(nazwa, os.O_RDONLY | os.O_NONBLOCK, dir_fd=katalog_fd, opis=opis)
+    except FileNotFoundError:
+        return None
+    with os.fdopen(deskryptor, "rb") as plik:
+        if not stat.S_ISREG(os.fstat(plik.fileno()).st_mode):
+            raise _odmowa_dowiazania(opis)
+        return _ogranicz_rozmiar(plik.read(MAKS_ROZMIAR_PLIKU_B + 1), opis)
+
+
+def popraw_prawa_pliku(katalog_fd: int, nazwa: str, uid: int, gid: int, tryb: int, opis: str) -> None:
+    """Ustawia właściciela i prawa istniejącego zwykłego pliku przez deskryptor, nie przez ścieżkę."""
+    try:
+        deskryptor = _otworz_bez_dowiazan(nazwa, os.O_RDONLY | os.O_NONBLOCK, dir_fd=katalog_fd, opis=opis)
+    except FileNotFoundError:
+        return
+    with os.fdopen(deskryptor, "rb") as plik:
+        if not stat.S_ISREG(os.fstat(plik.fileno()).st_mode):
+            raise _odmowa_dowiazania(opis)
+        os.fchown(plik.fileno(), uid, gid)
+        os.fchmod(plik.fileno(), tryb)
+
+
+def usun_w_katalogu(katalog_fd: int, nazwa: str) -> None:
+    """Usuwa wpis (sam plik albo dowiązanie, nigdy cel dowiązania); brak wpisu nie jest błędem."""
+    try:
+        os.unlink(nazwa, dir_fd=katalog_fd)
+    except FileNotFoundError:
+        pass
+
+
+def zapisz_atomowo_w_katalogu(katalog_fd: int, nazwa: str, tresc: bytes, uid: int, gid: int, tryb: int) -> None:
+    """Zapis przez plik tymczasowy w katalogu o podanym deskryptorze i podmianę; właściciel i prawa ustawione przed podmianą.
 
     Plik tymczasowy kończy się na `.tmp`, więc sshd (Include `*.conf`) go nie wczyta, a przy błędzie jest usuwany.
     """
-    katalog = sciezka.parent
-    deskryptor, tymczasowy = tempfile.mkstemp(dir=katalog, prefix=f".{sciezka.name}.", suffix=".tmp")
+    tymczasowy = f".{nazwa}.{secrets.token_hex(6)}.tmp"
+    deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=katalog_fd)
     try:
         with os.fdopen(deskryptor, "wb") as plik:
             os.fchown(plik.fileno(), uid, gid)
@@ -208,24 +314,33 @@ def zapisz_atomowo(sciezka: Path, tresc: bytes, uid: int, gid: int, tryb: int) -
             plik.write(tresc)
             plik.flush()
             os.fsync(plik.fileno())
-        os.replace(tymczasowy, sciezka)
+        os.replace(tymczasowy, nazwa, src_dir_fd=katalog_fd, dst_dir_fd=katalog_fd)
     except BaseException:
-        Path(tymczasowy).unlink(missing_ok=True)
+        usun_w_katalogu(katalog_fd, tymczasowy)
         raise
-    uchwyt_katalogu = os.open(katalog, os.O_RDONLY | os.O_DIRECTORY)
+    os.fsync(katalog_fd)
+
+
+def zapisz_atomowo(sciezka: Path, tresc: bytes, uid: int, gid: int, tryb: int) -> None:
+    """Zapis atomowy pliku w katalogu systemowym lub programu (wzorzec, sshd_config.d); katalog nadrzędny wskazuje root."""
+    katalog = os.open(sciezka.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
     try:
-        os.fsync(uchwyt_katalogu)
+        zapisz_atomowo_w_katalogu(katalog, sciezka.name, tresc, uid, gid, tryb)
     finally:
-        os.close(uchwyt_katalogu)
+        os.close(katalog)
+
+
+def _ogranicz_rozmiar(tresc: bytes, opis: str) -> bytes:
+    if len(tresc) > MAKS_ROZMIAR_PLIKU_B:
+        raise OSError(f"Plik {opis} jest zbyt duży (limit {MAKS_ROZMIAR_PLIKU_B // 1024} KiB).")
+    return tresc
 
 
 def przeczytaj_plik(sciezka: Path) -> bytes | None:
-    """Zawartość pliku albo None, gdy go nie ma; zbyt duży plik to błąd, nie cichy skrót."""
+    """Zawartość pliku (wzorzec, ustawienia) albo None, gdy go nie ma; zbyt duży plik to błąd, nie cichy skrót."""
     try:
         with sciezka.open("rb") as plik:
             tresc = plik.read(MAKS_ROZMIAR_PLIKU_B + 1)
     except FileNotFoundError:
         return None
-    if len(tresc) > MAKS_ROZMIAR_PLIKU_B:
-        raise OSError(f"Plik {sciezka} jest zbyt duży (limit {MAKS_ROZMIAR_PLIKU_B // 1024} KiB).")
-    return tresc
+    return _ogranicz_rozmiar(tresc, str(sciezka))

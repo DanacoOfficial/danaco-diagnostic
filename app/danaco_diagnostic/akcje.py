@@ -31,6 +31,7 @@ AKCJE = (
 AKCJE_ODCZYTU = ("sprawdz-dostep",)
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel")
 POTWIERDZENIE_KLUCZY = {"wpisz": "klucze", "tekst": "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze"}
+POTWIERDZENIE_USUNIECIA_KLUCZA = {"wpisz": "usuń klucz", "tekst": "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz"}
 JEDNOSTKA_DIAGNOSTYKI = "danaco-diagnostic.service"
 JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"
 OPOZNIENIE_RESTARTU_S = 15
@@ -721,7 +722,7 @@ class Akcje:
                 "Klucza nie ma we wzorcu, więc „Przywróć dostęp” go nie odtworzy.",
             ],
             "wysokie", "odcina każdego, kto loguje się tym kluczem; klucz mógł być potrzebny i po prostu nie trafił do wzorca.",
-            "nie", "Klucza nie da się odzyskać z tej strony. Trzeba go dopisać do pliku od nowa.", szczegoly, POTWIERDZENIE_KLUCZY,
+            "nie", "Klucza nie da się odzyskać z tej strony. Trzeba go dopisać do pliku od nowa.", szczegoly, POTWIERDZENIE_USUNIECIA_KLUCZA,
         )
 
 

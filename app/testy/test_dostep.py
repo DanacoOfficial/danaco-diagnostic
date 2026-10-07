@@ -14,6 +14,7 @@ from unittest import mock
 from danaco_diagnostic import klucze_ssh
 from danaco_diagnostic.dostep import BladBrakuWzorca, BladDostepu, Dostep, Konto
 from danaco_diagnostic.dostep_tunel import BladTunelu, Tunel
+from danaco_diagnostic.kontekst import BladZrodla
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import HASLO_PROBNE, PrzypadekZKatalogiem, ustawienia_probne
@@ -104,6 +105,17 @@ class TestKluczySsh(unittest.TestCase):
         nowy = klucze_ssh.usun_klucz(obecny, odcisk(2))
         self.assertEqual(nowy, "# nagłówek\n" + wiersz_klucza(1, "a") + "\n")
 
+    def test_znaki_rozcinajace_wiersz_w_komentarzu_nie_tworza_nowych_wierszy(self) -> None:
+        obecny = wiersz_klucza(1, "a\x0bb") + "\n" + wiersz_klucza(2, "c\u2028d") + "\n"
+        self.assertEqual([k.odcisk for k in klucze_ssh.rozbierz(obecny)], [odcisk(1), odcisk(2)])
+        self.assertEqual(klucze_ssh.usun_klucz(obecny, odcisk(2)), wiersz_klucza(1, "a\x0bb") + "\n")
+
+    def test_wykrywanie_znakow_sterujacych(self) -> None:
+        for tekst in ("a\nb", "a\x00b", "a\x0bb", "a\u2028b", "a\x85b", "a\x7fb"):
+            with self.subTest(tekst=tekst):
+                self.assertTrue(klucze_ssh.zawiera_znaki_sterujace(tekst))
+        self.assertFalse(klucze_ssh.zawiera_znaki_sterujace(wiersz_klucza(1, "zażółć gęślą", "restrict") + "\tx"))
+
     def test_zapis_atomowy_ustawia_prawa_i_nie_zostawia_plikow_tymczasowych(self) -> None:
         import tempfile
         with tempfile.TemporaryDirectory() as katalog:
@@ -150,6 +162,8 @@ class ZasobyDostepu:
         self.sshd.mkdir()
         self.polecenia_dostepu: list[list[str]] = []
         self.skladnia: tuple[int, str] = (0, "")
+        self.kolejka_skladni: list[tuple[int, str]] = []
+        self.kolejka_przeladowan_sieci: list[tuple[int, str]] = []
         self.jednostki = {
             "ssh.socket": {"LoadState": "loaded", "ActiveState": "active", "UnitFileState": "enabled"},
             "ssh.service": {"LoadState": "loaded", "ActiveState": "active", "UnitFileState": "disabled"},
@@ -197,7 +211,7 @@ class ZasobyDostepu:
     def wykonawca_dostepu(self, argv: list[str], czas_s: float) -> tuple[int, str]:
         self.polecenia_dostepu.append(argv)
         if argv == ["sshd", "-t"]:
-            return self.skladnia
+            return self.kolejka_skladni.pop(0) if self.kolejka_skladni else self.skladnia
         if argv[:2] == ["systemctl", "show"]:
             j = self.jednostki.get(argv[2])
             return (0, "\n".join(f"{k}={v}" for k, v in j.items()) + "\n") if j else (0, "LoadState=not-found\n")
@@ -209,6 +223,10 @@ class ZasobyDostepu:
         if argv[0] == "journalctl":
             return self.wynik_dziennika
         if argv == ["networkctl", "reload"]:
+            if self.kolejka_przeladowan_sieci:
+                kod, wynik = self.kolejka_przeladowan_sieci.pop(0)
+                if kod != 0:
+                    return kod, wynik
             if self.dane_tunelu is None:
                 self.dane_tunelu = self.zapas_tunelu
             self.po_przeladowaniu()
@@ -300,6 +318,25 @@ class TestWzorca(PodstawaDostepu):
             self.dostep.wzorzec()
 
 
+    def test_wzorzec_ze_znakami_sterujacymi_w_wierszu_klucza_jest_odrzucony(self) -> None:
+        self.dostep.zapamietaj()
+        for dopisek in ("\n" + wiersz_klucza(5, "wstrzykniety"), "\x0b", "\u2028x", "\x00"):
+            with self.subTest(dopisek=dopisek):
+                dane = json.loads(self.dostep.plik_wzorca.read_text(encoding="utf-8"))
+                dane["konta"]["root"][0] += dopisek
+                self.dostep.plik_wzorca.write_text(json.dumps(dane), encoding="utf-8")
+                with self.assertRaises(BladDostepu) as kontekst:
+                    self.dostep.wzorzec()
+                self.assertIn("uszkodzony", str(kontekst.exception))
+
+    def test_zapamietanie_odmawia_gdy_komentarz_klucza_ma_znak_sterujacy(self) -> None:
+        self.zapisz_klucze("agent", [wiersz_klucza(3, "agent\x0cx", ADRESY_Z)])
+        with self.assertRaises(BladDostepu) as kontekst:
+            self.dostep.zapamietaj()
+        self.assertIn("znaki sterujące", str(kontekst.exception))
+        self.assertFalse(self.dostep.plik_wzorca.exists())
+
+
 class TestSprawdzenia(PodstawaDostepu):
     def setUp(self) -> None:
         super().setUp()
@@ -311,6 +348,13 @@ class TestSprawdzenia(PodstawaDostepu):
         self.assertEqual(wynik["do_naprawy"], [])
         self.assertEqual(wynik["klucze"]["tekst"], "w porządku")
         self.assertEqual({w["id"]: w["tekst"] for w in wynik["wiersze"]}["tunel"], "działa")
+
+    def test_nieczytelne_haslo_wlasciciela_nie_jest_pokazane_jako_ustawione(self) -> None:
+        self.dostep.plik_skrotu = mock.Mock(exists=mock.Mock(side_effect=PermissionError(13, "Brak dostępu")))
+        claude = self.dostep.sprawdz()["claude"]
+        self.assertEqual(claude["tekst"], "nie udało się sprawdzić hasła właściciela")
+        self.assertIsNone(claude["haslo_ustawione"])
+        self.assertEqual(claude["poziom"], "info")
 
     def test_brakujacy_klucz_jest_krytyczny_i_do_naprawy(self) -> None:
         self.zapisz_klucze("admin", [wiersz_klucza(1, "pc")])
@@ -501,6 +545,110 @@ class TestPrzywracaniaKluczy(PodstawaDostepu):
             self.assertEqual(self.odciski("agent"), {odcisk(3), odcisk(9)})
 
 
+    def test_bajty_spoza_utf8_w_komentarzu_przezywaja_przywrocenie(self) -> None:
+        sciezka = self.konta["admin"].plik_kluczy
+        sciezka.write_bytes((wiersz_klucza(1, "pc") + "\n").encode() + wiersz_klucza(9, "obcy").encode() + b" \xff\xfe\n")
+        self.dostep.przywroc_klucze()
+        self.assertIn(b"obcy \xff\xfe\n", sciezka.read_bytes())
+        self.assertEqual({k.odcisk for k in klucze_ssh.rozbierz(sciezka.read_text(encoding="utf-8", errors="replace"))}, {odcisk(1), odcisk(2), odcisk(9)})
+
+    def test_zapis_bez_wlasciwych_opcji_jest_wykryty_i_cofniety(self) -> None:
+        self.zapisz_klucze("root", [wiersz_klucza(1, "pc-root")])
+        przed = self.konta["root"].plik_kluczy.read_bytes()
+        oryginal = self.dostep._zapisz_klucze
+        with mock.patch.object(self.dostep, "_zapisz_klucze", lambda konto, _: oryginal(konto, wiersz_klucza(1, "pc-root") + "\n")), self.assertRaises(BladDostepu) as kontekst:
+            self.dostep.przywroc_klucze()
+        self.assertIn("właściwymi opcjami", str(kontekst.exception))
+        self.assertEqual(self.konta["root"].plik_kluczy.read_bytes(), przed)
+
+
+class TestDowiazanWKontach(PodstawaDostepu):
+    """Konto (np. agent) nie może podstawić dowiązania, przez które usługa działająca jako root dotknęłaby cudzych plików."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.dostep.zapamietaj()
+        self.cel = self.katalog / "cel-dowiazania"
+        self.cel.mkdir()
+        self.obcy_plik = self.cel / "authorized_keys"
+        self.obcy_plik.write_text("root:x:0:0:tresc-obcego-pliku\n", encoding="utf-8")
+        os.chmod(self.obcy_plik, 0o644)
+        os.chmod(self.cel, 0o755)
+        self.agent = self.konta["agent"]
+
+    def zamien_ssh_na_dowiazanie(self) -> None:
+        self.agent.plik_kluczy.unlink()
+        self.agent.katalog_ssh.rmdir()
+        self.agent.katalog_ssh.symlink_to(self.cel)
+
+    def zamien_plik_na_dowiazanie(self) -> None:
+        self.agent.plik_kluczy.unlink()
+        self.agent.plik_kluczy.symlink_to(self.obcy_plik)
+
+    def zamien_dom_na_dowiazanie(self) -> None:
+        prawdziwy = self.agent.katalog.with_name("agent-prawdziwy")
+        self.agent.katalog.rename(prawdziwy)
+        self.agent.katalog.symlink_to(prawdziwy)
+
+    def sprawdz_nietkniety_cel(self) -> None:
+        self.assertEqual(self.obcy_plik.read_text(encoding="utf-8"), "root:x:0:0:tresc-obcego-pliku\n")
+        self.assertEqual(stat.S_IMODE(self.obcy_plik.stat().st_mode), 0o644)
+        self.assertEqual(stat.S_IMODE(self.cel.stat().st_mode), 0o755)
+        self.assertEqual(sorted(p.name for p in self.cel.iterdir()), ["authorized_keys"])
+
+    def test_katalog_ssh_bedacy_dowiazaniem_jest_odrzucony_na_wszystkich_sciezkach(self) -> None:
+        self.zamien_ssh_na_dowiazanie()
+        for nazwa, wywolanie in (
+            ("sprawdz", self.dostep.sprawdz), ("przywroc_klucze", self.dostep.przywroc_klucze), ("przywroc_wszystko", self.dostep.przywroc_wszystko),
+            ("usun", lambda: self.dostep.usun_obcy_klucz("agent", odcisk(9))),
+        ):
+            with self.subTest(nazwa), self.assertRaises(BladDostepu) as kontekst:
+                wywolanie()
+            self.assertIn("dowiązaniem symbolicznym", str(kontekst.exception))
+            self.assertIn("agent", str(kontekst.exception))
+        self.sprawdz_nietkniety_cel()
+
+    def test_plik_kluczy_bedacy_dowiazaniem_nie_jest_czytany_ani_poprawiany(self) -> None:
+        self.zamien_plik_na_dowiazanie()
+        with self.assertRaises(BladDostepu) as kontekst:
+            self.dostep.przywroc_klucze()
+        self.assertIn("dowiązaniem symbolicznym", str(kontekst.exception))
+        self.assertNotIn("tresc-obcego-pliku", str(kontekst.exception))
+        with self.assertRaises(OSError):
+            self.dostep._poprawa_prawa(self.agent)
+        with self.assertRaises(BladDostepu):
+            self.dostep.sprawdz()
+        self.sprawdz_nietkniety_cel()
+
+    def test_plik_kluczy_bedacy_dowiazaniem_nie_trafia_do_pliku_przy_usuwaniu_klucza(self) -> None:
+        self.zamien_plik_na_dowiazanie()
+        with self.assertRaises(BladDostepu):
+            self.dostep.usun_obcy_klucz("agent", odcisk(9))
+        self.sprawdz_nietkniety_cel()
+        self.assertTrue(self.agent.plik_kluczy.is_symlink())
+
+    def test_katalog_domowy_bedacy_dowiazaniem_jest_odrzucony(self) -> None:
+        self.zamien_dom_na_dowiazanie()
+        with self.assertRaises(BladDostepu) as kontekst:
+            self.dostep.przywroc_klucze()
+        self.assertIn("dowiązaniem symbolicznym", str(kontekst.exception))
+        with self.assertRaises(OSError):
+            self.dostep._zapisz_klucze(self.agent, wiersz_klucza(3, "agent") + "\n")
+
+    def test_zapis_zastepuje_dowiazanie_zamiast_pisac_do_jego_celu(self) -> None:
+        self.zamien_plik_na_dowiazanie()
+        self.dostep._zapisz_klucze(self.agent, wiersz_klucza(3, "agent", ADRESY_Z) + "\n")
+        self.assertFalse(self.agent.plik_kluczy.is_symlink())
+        self.assertEqual(self.odciski("agent"), {odcisk(3)})
+        self.sprawdz_nietkniety_cel()
+
+    def test_brak_katalogu_ssh_przy_zwyklym_domu_nadal_tworzy_katalog(self) -> None:
+        self.agent.plik_kluczy.unlink()
+        self.agent.katalog_ssh.rmdir()
+        self.dostep.przywroc_klucze()
+        self.assertTrue(self.agent.katalog_ssh.is_dir() and not self.agent.katalog_ssh.is_symlink())
+
+
 class TestUsuwaniaObcegoKlucza(PodstawaDostepu):
     def setUp(self) -> None:
         super().setUp()
@@ -524,6 +672,43 @@ class TestUsuwaniaObcegoKlucza(PodstawaDostepu):
         with self.assertRaises(BladDostepu) as kontekst:
             self.dostep.usun_obcy_klucz("agent", odcisk(9))
         self.assertIn("jedyny klucz", str(kontekst.exception))
+
+    def test_odmawia_gdy_po_usunieciu_nie_zostalby_zaden_klucz_ze_wzorca(self) -> None:
+        self.zapisz_klucze("agent", [wiersz_klucza(9, "obcy"), wiersz_klucza(8, "inny-obcy")])
+        with self.assertRaises(BladDostepu) as kontekst:
+            self.dostep.usun_obcy_klucz("agent", odcisk(9))
+        self.assertIn("nie zostałby żaden klucz ze wzorca", str(kontekst.exception))
+        self.assertEqual(self.odciski("agent"), {odcisk(8), odcisk(9)})
+
+    def zapisz_logowanie_roota(self, numer: int) -> None:
+        self.wynik_dziennika = (0, f"{int(TERAZ) - 600}.1 danaco-nexus sshd-session[1]: Accepted publickey for root from 203.0.113.5 port 5000 ssh2: ED25519 {odcisk(numer)}\n")
+
+    def test_odmawia_gdy_klucz_byl_uzyty_przy_ostatnim_logowaniu_roota(self) -> None:
+        self.zapisz_klucze("root", [wiersz_klucza(1, "pc-root", "restrict"), wiersz_klucza(9, "obcy")])
+        self.zapisz_logowanie_roota(9)
+        with self.assertRaises(BladDostepu) as kontekst:
+            self.dostep.usun_obcy_klucz("root", odcisk(9))
+        self.assertIn("ostatnim połączeniu", str(kontekst.exception))
+        self.assertEqual(self.odciski("root"), {odcisk(1), odcisk(9)})
+
+    def test_odmawia_dla_roota_gdy_nie_da_sie_sprawdzic_dziennika(self) -> None:
+        self.zapisz_klucze("root", [wiersz_klucza(1, "pc-root", "restrict"), wiersz_klucza(9, "obcy")])
+        self.wynik_dziennika = (2, "")
+        with self.assertRaises(BladDostepu) as kontekst:
+            self.dostep.usun_obcy_klucz("root", odcisk(9))
+        self.assertIn("dziennika połączeń", str(kontekst.exception))
+        self.assertIn(odcisk(9), self.odciski("root"))
+
+    def test_usuwa_obcy_klucz_roota_gdy_ostatnie_logowanie_bylo_innym_kluczem(self) -> None:
+        self.zapisz_klucze("root", [wiersz_klucza(1, "pc-root", "restrict"), wiersz_klucza(9, "obcy")])
+        self.zapisz_logowanie_roota(1)
+        self.dostep.usun_obcy_klucz("root", odcisk(9))
+        self.assertEqual(self.odciski("root"), {odcisk(1)})
+
+    def test_logowanie_roota_nie_blokuje_usuwania_klucza_z_innego_konta(self) -> None:
+        self.zapisz_logowanie_roota(9)
+        self.dostep.usun_obcy_klucz("admin", odcisk(9))
+        self.assertEqual(self.odciski("admin"), {odcisk(1), odcisk(2)})
 
     def test_odmawia_dla_nieznanego_klucza_i_zlych_danych(self) -> None:
         for konto, odc in (("admin", odcisk(7)), ("nikt", odcisk(9)), ("admin", "SHA256:za-krotki")):
@@ -560,7 +745,7 @@ class TestPrzywracaniaSshd(PodstawaDostepu):
 
     def test_odmowa_przy_zlej_skladni_przywraca_poprzednie_pliki_i_nie_przeladowuje(self) -> None:
         self.plik.write_text("PermitRootLogin no\n", encoding="utf-8")
-        self.skladnia = (255, "/etc/ssh/sshd_config.d/40-danaco-root-sftp.conf line 1: Bad configuration option: Zly\n")
+        self.kolejka_skladni = [(255, "/etc/ssh/sshd_config.d/40-danaco-root-sftp.conf line 1: Bad configuration option: Zly\n"), (0, "")]
         with self.assertRaises(BladDostepu) as kontekst:
             self.dostep.przywroc_sshd()
         self.assertIn("Bad configuration option", str(kontekst.exception))
@@ -570,10 +755,36 @@ class TestPrzywracaniaSshd(PodstawaDostepu):
 
     def test_odmowa_przy_zlej_skladni_usuwa_nowo_utworzony_plik(self) -> None:
         self.plik.unlink()
-        self.skladnia = (255, "blad\n")
+        self.kolejka_skladni = [(255, "blad\n"), (0, "")]
         with self.assertRaises(BladDostepu):
             self.dostep.przywroc_sshd()
         self.assertFalse(self.plik.exists())
+
+    def test_cofniecie_przywraca_prawa_pliku_i_ponownie_sprawdza_skladnie(self) -> None:
+        self.plik.write_text("PermitRootLogin no\n", encoding="utf-8")
+        os.chmod(self.plik, 0o640)
+        przed = self.polecenia_dostepu.count(["sshd", "-t"])
+        self.kolejka_skladni = [(255, "blad\n"), (0, "")]
+        with self.assertRaises(BladDostepu):
+            self.dostep.przywroc_sshd()
+        self.assertEqual(stat.S_IMODE(self.plik.stat().st_mode), 0o640)
+        self.assertEqual(self.plik.read_text(encoding="utf-8"), "PermitRootLogin no\n")
+        self.assertEqual(self.polecenia_dostepu.count(["sshd", "-t"]) - przed, 2)
+
+    def test_cofniecie_ktorego_sshd_nie_przyjmuje_to_blad_z_prosba_o_reczne_sprawdzenie(self) -> None:
+        self.plik.write_text("PermitRootLogin no\n", encoding="utf-8")
+        self.skladnia = (255, "stale zle\n")
+        with self.assertRaises(BladDostepu) as kontekst:
+            self.dostep.przywroc_sshd()
+        self.assertIn("po cofnięciu sshd nadal zgłasza błąd", str(kontekst.exception))
+        self.assertIn("Sprawdź /etc/ssh/sshd_config.d ręcznie", str(kontekst.exception))
+        self.assertNotIn(["systemctl", "reload", "ssh.service"], self.polecenia_dostepu)
+
+    def test_blad_odczytu_pliku_sshd_to_blad_dostepu_z_opisem(self) -> None:
+        with mock.patch.object(Path, "read_bytes", side_effect=PermissionError(13, "Brak dostępu")), self.assertRaises(BladDostepu) as kontekst:
+            self.dostep.przywroc_sshd()
+        self.assertIn("40-danaco-root-sftp.conf", str(kontekst.exception))
+        self.assertIn("Brak dostępu", str(kontekst.exception))
 
     def test_brak_nasluchu_po_zmianie_cofa_pliki(self) -> None:
         self.plik.write_text("PermitRootLogin no\n", encoding="utf-8")
@@ -632,6 +843,46 @@ class TestTunelu(PodstawaDostepu):
         sieciowe = [p for p in self.polecenia_dostepu if p[0] in ("networkctl", "ip")]
         self.assertEqual(sieciowe, [["networkctl", "reload"], ["ip", "link", "del", "danaco-vrack"], ["networkctl", "reload"]])
 
+    def test_blad_drugiego_przeladowania_jest_ponawiany_raz(self) -> None:
+        przeladowania: list[int] = []
+
+        def po_przeladowaniu() -> None:
+            przeladowania.append(1)
+            if len(przeladowania) == 2:
+                self.odswiez_uzgodnienie()
+
+        self.po_przeladowaniu = po_przeladowaniu
+        self.kolejka_przeladowan_sieci = [(0, ""), (1, "Failed to reload network settings\n"), (0, "")]
+        wykonane = self.dostep.przywroc_tunel()
+        self.assertIn("usunięcie i ponowne utworzenie interfejsu", wykonane[0])
+        self.assertEqual(self.polecenia_dostepu.count(["networkctl", "reload"]), 3)
+
+    def test_trwaly_blad_drugiego_przeladowania_mowi_ze_interfejs_zostal_usuniety(self) -> None:
+        self.kolejka_przeladowan_sieci = [(0, ""), (1, "pierwszy blad\n"), (1, "Failed to reload network settings: Connection timed out\n")]
+        with self.assertRaises(BladTunelu) as kontekst:
+            self.dostep.przywroc_tunel()
+        komunikat = str(kontekst.exception)
+        self.assertIn("Interfejs danaco-vrack został usunięty", komunikat)
+        self.assertIn("Connection timed out", komunikat)
+        self.assertIn("systemd-networkd", komunikat)
+        self.assertEqual(self.polecenia_dostepu.count(["networkctl", "reload"]), 3)
+
+    def test_blad_pierwszego_przeladowania_zawiera_przyczyne(self) -> None:
+        self.kolejka_przeladowan_sieci = [(1, "Failed to connect to bus: Permission denied\n")]
+        with self.assertRaises(BladTunelu) as kontekst:
+            self.dostep.przywroc_tunel()
+        self.assertIn("Permission denied", str(kontekst.exception))
+
+    def test_nieudany_odczyt_interfejsu_trafia_do_komunikatu_koncowego(self) -> None:
+        def odczyt(_: str) -> dict[str, Any] | None:
+            raise BladZrodla("brak uprawnień do odczytu stanu WireGuard")
+
+        self.dostep.tunel.odczyt = odczyt
+        with self.assertRaises(BladTunelu) as kontekst:
+            self.dostep.uruchom_tunel_ponownie()
+        self.assertIn("nie wrócił", str(kontekst.exception))
+        self.assertIn("brak uprawnień do odczytu stanu WireGuard", str(kontekst.exception))
+
     def test_nie_restartuje_systemd_networkd(self) -> None:
         self.po_przeladowaniu = self.odswiez_uzgodnienie
         self.dostep.przywroc_tunel()
@@ -665,6 +916,15 @@ class TestPrzywracaniaCalosci(PodstawaDostepu):
         self.assertEqual(wynik["wiersze"], ["Konto admin: dodano klucz tech."])
         self.assertIn("1 zmiana", wynik["komunikat"])
         self.assertEqual([p for p in self.polecenia_dostepu if p[0] in ("networkctl", "ip")], [])
+
+    def test_blad_odczytu_plikow_sshd_nie_pomija_kroku_tunelu(self) -> None:
+        self.dane_tunelu = None
+        with mock.patch.object(Dostep, "_pliki_sshd", side_effect=OSError(5, "Błąd wejścia/wyjścia")), self.assertRaises(BladDostepu) as kontekst:
+            self.dostep.przywroc_wszystko()
+        komunikat = str(kontekst.exception)
+        self.assertIn("ustawienia SSH: Błąd systemu: Błąd wejścia/wyjścia.", komunikat)
+        self.assertIn("tunel:", komunikat)
+        self.assertIn(["networkctl", "reload"], self.polecenia_dostepu)
 
     def test_zgodny_dostep_nie_ma_czego_przywracac(self) -> None:
         wynik = self.dostep.przywroc_wszystko()
@@ -766,10 +1026,14 @@ class TestAkcjiDostepu(ZasobyDostepu, PodstawaAkcji):
         przygotowanie = self.przygotuj("usun-obcy-klucz", cel)
         self.assertEqual(przygotowanie["ryzyko"], "wysokie")
         self.assertEqual(przygotowanie["odwracalne"], "nie")
+        self.assertEqual(przygotowanie["potwierdzenie_dodatkowe"]["wpisz"], "usuń klucz")
         self.assertEqual(self.kod_bledu(self.wykonaj, przygotowanie["token"], potwierdzenie=""), "potwierdzenie-niezgodne")
         self.assertIn(odcisk(9), self.odciski("admin"))
+        wspolne = self.przygotuj("usun-obcy-klucz", cel)
+        self.assertEqual(self.kod_bledu(self.wykonaj, wspolne["token"], potwierdzenie="klucze"), "potwierdzenie-niezgodne")
+        self.assertIn(odcisk(9), self.odciski("admin"))
         drugie = self.przygotuj("usun-obcy-klucz", cel)
-        self.wykonaj(drugie["token"], potwierdzenie="klucze")
+        self.wykonaj(drugie["token"], potwierdzenie="usuń klucz")
         self.assertNotIn(odcisk(9), self.odciski("admin"))
 
     def test_zle_cele_usuniecia_klucza(self) -> None:
