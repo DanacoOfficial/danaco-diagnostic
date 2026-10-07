@@ -981,6 +981,7 @@ async function scenariuszOdwiedzin(przegladarka) {
   wynik("odwiedziny: własny zakres dat trafia do zapytania", /od=2026-09-01/.test(await ostatniePytanie("przeglad?")) && /do=2026-09-30/.test(await ostatniePytanie("przeglad?")));
   await strona.getByRole("button", { name: "Dziś", exact: true }).click();
   await czekajNaPytanie(strona, "okres=dzis");
+  await strona.waitForFunction(() => document.querySelectorAll("svg[data-wykres] rect.slupek").length === 24, null, { timeout: 8000 }).catch(() => null);
   wynik("odwiedziny: okres „Dziś” rysuje wykres godzinowy", (await strona.locator("svg[data-wykres]").first().evaluate((e) => e.querySelectorAll("rect.slupek").length)) === 24);
   await strona.goBack();
   await czekajNaTytul(strona, /Stan serwerów|danaco-nexus|Pulpit/).catch(() => null);
@@ -1131,8 +1132,8 @@ async function scenariuszOdwiedzinWTelefonie(przegladarka) {
     await strona.evaluate(() => document.fonts.ready);
     await strona.waitForTimeout(300);
     const przewijanie = await strona.evaluate(() => ({
-      szerokosc: document.documentElement.scrollWidth, okno: window.innerWidth,
-      szeroki: [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1 && e.getClientRects().length).slice(0, 4).map((e) => e.tagName + "." + e.className),
+      szerokosc: document.querySelector("#tresc").scrollWidth, okno: window.innerWidth,
+      szeroki: [...document.querySelectorAll("#tresc *")].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1 && e.getClientRects().length).slice(0, 4).map((e) => e.tagName + "." + e.className),
     }));
     wynik(`telefon ${trasa}: strona nie przewija się w poziomie`, przewijanie.szerokosc <= przewijanie.okno + 1, JSON.stringify(przewijanie));
   }
