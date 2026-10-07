@@ -23,6 +23,8 @@ MAKS_TRESC_B = 16 * 1024
 MAKS_TRESC_ZAPISU_B = 12 * 1024 * 1024
 LIMIT_WYSYLANIA_S = 600
 LIMIT_SZUKANIA_S = 60
+LIMIT_KOSZA_S = 60
+LIMIT_PRZYWRACANIA_S = 3700
 IP_FREEBIND = getattr(socket, "IP_FREEBIND", 15)
 MAKS_POLACZEN = 64
 LIMIT_CZASU_POLACZENIA_S = 20
@@ -76,6 +78,12 @@ STATUSY_BLEDOW = {
     "blad-systemu": HTTPStatus.INTERNAL_SERVER_ERROR,
     "podglad-niedostepny": HTTPStatus.CONFLICT,
     "bez-kosza": HTTPStatus.CONFLICT,
+    "kosz-tylko-odczyt": HTTPStatus.FORBIDDEN,
+    "poza-koszem": HTTPStatus.BAD_REQUEST,
+    "sciezka-w-koszu": HTTPStatus.CONFLICT,
+    "wpis-zniknal": HTTPStatus.NOT_FOUND,
+    "brak-miejsca": HTTPStatus.INSUFFICIENT_STORAGE,
+    "kopiowanie-nieudane": HTTPStatus.INTERNAL_SERVER_ERROR,
 }
 NAGLOWKI_STALE = (
     ("Cache-Control", "no-store"),
@@ -381,6 +389,40 @@ class Obsluga(BaseHTTPRequestHandler):
         parametry = {"sciezka": zadanie.get("sciezka"), **({"trwale": True} if zadanie.get("trwale") is True else {})}
         self._json({"ok": True, **self._pliki_zmiana("usun", parametry, serwer)})
 
+    def _kosz_lista(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("kosz")
+        self._json({"ok": True, **self.usluga.pliki.json(serwer, "kosz-lista", {}, czas_s=LIMIT_KOSZA_S)})
+
+    def _kosz_rozmiar(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("kosz")
+        self._json({"ok": True, **self.usluga.pliki.json(serwer, "kosz-rozmiar", {"sciezki": zadanie.get("sciezki")}, czas_s=LIMIT_KOSZA_S)})
+
+    def _kosz_zmiana(self, operacja: str, parametry: dict[str, Any], serwer: str, czas_s: float) -> dict[str, Any]:
+        """Przywrócenie albo usunięcie wpisów kosza: każdy wpis z wyniku trafia osobno do dziennika akcji."""
+        try:
+            wynik = self.usluga.pliki.json(serwer, operacja, parametry, czas_s=czas_s)
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", akcja=operacja, serwer=serwer, cel={"wpisy": len(parametry.get("wpisy") or [])}, zrodlo=self.zrodlo(),
+                           wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
+            raise
+        for pozycja in wynik.get("wyniki") or []:
+            if not isinstance(pozycja, dict) or pozycja.get("status") == "konflikt":
+                continue
+            ok = pozycja.get("status") in ("przywrocono", "usunieto")
+            dziennik.akcja("info" if ok else "ostrzezenie", akcja=operacja, serwer=serwer, cel={"wpis": pozycja.get("wpis"), "do": pozycja.get("cel"), "zrodlo": pozycja.get("zrodlo")},
+                           zrodlo=self.zrodlo(), wynik="ok" if ok else "blad:" + str(pozycja.get("kod") or pozycja.get("status")), zdarzenie="wykonanie",
+                           komunikat=pozycja.get("komunikat"))
+        return wynik
+
+    def _kosz_przywroc(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("kosz")
+        parametry = {"wpisy": zadanie.get("wpisy"), "konflikt": zadanie.get("konflikt", "zapytaj")}
+        self._json({"ok": True, **self._kosz_zmiana("kosz-przywroc", parametry, serwer, LIMIT_PRZYWRACANIA_S)})
+
+    def _kosz_usun(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("kosz")
+        self._json({"ok": True, **self._kosz_zmiana("kosz-usun", {"wpisy": zadanie.get("wpisy")}, serwer, LIMIT_PRZYWRACANIA_S)})
+
     def _pliki_pobierz(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("pliki")
         sciezka = zadanie.get("sciezka")
@@ -541,6 +583,10 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/pliki/usun"): self._pliki_usun,
             ("POST", "/api/pliki/pobierz"): self._pliki_pobierz,
             ("POST", "/api/pliki/szukaj"): self._pliki_szukaj,
+            ("POST", "/api/kosz/lista"): self._kosz_lista,
+            ("POST", "/api/kosz/rozmiar"): self._kosz_rozmiar,
+            ("POST", "/api/kosz/przywroc"): self._kosz_przywroc,
+            ("POST", "/api/kosz/usun"): self._kosz_usun,
             ("GET", "/api/pliki/plik"): self._pliki_plik,
             ("POST", "/api/pliki/wyslij"): self._pliki_wyslij,
             ("POST", "/api/serwery/dodaj"): self._dodaj_serwer,
