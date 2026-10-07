@@ -778,6 +778,10 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 .upr-tabela td.kol-akcje { text-align: right; }
 .upr-usuniety th, .upr-usuniety td:not(.kol-akcje) { opacity: 0.6; text-decoration: line-through; }
 .upr-tytul { overflow-wrap: anywhere; }
+.upr-bez-lamania { white-space: nowrap; }
+.upr-karta { display: grid; gap: 10px; }
+.upr-karta h3 { font: 600 1rem/1.3 var(--kroj-tresci); color: var(--tekst-silny); overflow-wrap: anywhere; }
+.upr-pytanie { display: grid; gap: 12px; padding: 0 24px 12px; }
 @media (max-width: 599px) { .upr-prawa { flex-direction: column; align-items: flex-start; } .upr-oktalnie { width: 100%; } }
 
 /* ---------- Pomoc ---------- */
@@ -6309,8 +6313,16 @@ async function otworzUprawnienia(serwer, katalog, nazwy) {
   rysujUprawnienia();
 }
 function zamknijUprawnienia() {
+  if (upr && upr.zajete && !upr.zamykanieMimoPracy) {
+    upr.pytanieOZamkniecie = true;
+    rysujUprawnienia();
+    return;
+  }
   if (oknoUprawnien.open) oknoUprawnien.close();
 }
+oknoUprawnien.addEventListener("cancel", (e) => {
+  if (upr && upr.zajete && !upr.zamykanieMimoPracy) { e.preventDefault(); zamknijUprawnienia(); }
+});
 oknoUprawnien.addEventListener("close", () => {
   upr = null;
   oknoUprawnien.replaceChildren();
@@ -6324,7 +6336,7 @@ async function policzUprawnienia() {
   for (const wpis of u.wpisy) {
     const w = await zapytaniePlikow("/api/pliki/uprawnienia/podglad", parametryUprawnien(u, wpis), CZAS_PODGLADU_UPRAWNIEN_MS);
     if (upr !== u) return;
-    wyniki.push({ wpis, ok: w.ok, wynik: w.ok ? w.dane : null, blad: w.ok ? null : (w.blad || "Nie udało się policzyć zmian.") });
+    wyniki.push({ wpis, ok: w.ok, wynik: w.ok ? w.dane : null, token: w.ok ? w.dane.token_podgladu : null, blad: w.ok ? null : (w.blad || "Nie udało się policzyć zmian.") });
   }
   u.zajete = false;
   u.podglad = wyniki;
@@ -6336,13 +6348,12 @@ async function zastosujUprawnienia() {
   u.zajete = true; u.blad = null;
   rysujUprawnienia();
   const wyniki = [];
-  for (const wpis of u.wpisy) {
-    const p = parametryUprawnien(u, wpis);
-    const podglad = u.podglad ? u.podglad.find((x) => x.wpis === wpis) : null;
-    if (podglad && podglad.wynik && p.rekurencja) p.podglad_wpisow = podglad.wynik.wpisy.pliki + podglad.wynik.wpisy.katalogi;
+  for (const podglad of u.podglad) {
+    if (!podglad.ok) { wyniki.push({ wpis: podglad.wpis, ok: false, wynik: null, blad: podglad.blad }); continue; }
+    const p = { ...parametryUprawnien(u, podglad.wpis), token_podgladu: podglad.token };
     const w = await zapytaniePlikow("/api/pliki/uprawnienia/ustaw", p, CZAS_ZMIANY_UPRAWNIEN_MS);
     if (upr !== u) return;
-    wyniki.push({ wpis, ok: w.ok, wynik: w.ok ? w.dane : null, blad: w.ok ? null : (w.blad || "Nie udało się zmienić uprawnień.") });
+    wyniki.push({ wpis: podglad.wpis, ok: w.ok, wynik: w.ok ? w.dane : null, blad: w.ok ? null : (w.blad || "Nie udało się zmienić uprawnień.") });
   }
   u.zajete = false;
   u.wynik = wyniki;
@@ -6351,9 +6362,7 @@ async function zastosujUprawnienia() {
   odswiezListe();
 }
 function dalejUprawnienia() {
-  const u = upr;
-  if (u.rekurencja && jestKatalog(u)) policzUprawnienia();
-  else zastosujUprawnienia();
+  policzUprawnienia();
 }
 
 function rysujUprawnienia() {
@@ -6368,8 +6377,9 @@ function rysujUprawnienia() {
   oknoUprawnien.setAttribute("aria-busy", u.laduje || u.zajete ? "true" : "false");
   oknoUprawnien.replaceChildren(h("div", { klasa: "okno-wnetrze" },
     h("div", { klasa: "okno-naglowek" },
-      h("div", null, h("p", { klasa: "k-kicker" }, "Uprawnienia · " + u.serwer), h("h2", { id: "okno-uprawnien-tytul", klasa: "upr-tytul" }, tytul)),
+      h("div", null, h("p", { klasa: "k-kicker" }, h("span", { klasa: "upr-bez-lamania" }, "Uprawnienia ·"), " ", h("span", { klasa: "upr-bez-lamania" }, u.serwer)), h("h2", { id: "okno-uprawnien-tytul", klasa: "upr-tytul" }, tytul)),
       h("button", { type: "button", klasa: "przycisk-ikona", "aria-label": "Zamknij okno", klucz: "upr|zamknij", onclick: zamknijUprawnienia }, ikona("zamknij"))),
+    u.pytanieOZamkniecie ? pytanieOZamknieciuUpr(u) : null,
     u.krok === "podglad" ? widokPodgladuUpr(u) : (u.krok === "wynik" ? widokWynikuUpr(u) : widokEdycjiUpr(u))));
   const nowaTresc = oknoUprawnien.querySelector(".okno-tresc");
   if (nowaTresc) nowaTresc.scrollTop = przesuniecie;
@@ -6377,6 +6387,13 @@ function rysujUprawnienia() {
     const el = Array.from(oknoUprawnien.querySelectorAll("[data-klucz]")).find((x) => x.getAttribute("data-klucz") === klucz);
     if (el) el.focus();
   }
+}
+function pytanieOZamknieciuUpr(u) {
+  return h("div", { klasa: "upr-pytanie", rola: "alert" },
+    komunikat("uwaga", "Zmiana " + ilosc(u.wpisy.length, "wpisu", "wpisów", "wpisów") + " trwa. Zamknięcie okna jej nie przerwie, ale nie zobaczysz wyniku."),
+    h("div", { klasa: "rzad-przyciskow" },
+      przyciskUpr("Zostań", () => { u.pytanieOZamkniecie = false; rysujUprawnienia(); }, { obrys: true }),
+      przyciskUpr("Zamknij mimo to", () => { u.zamykanieMimoPracy = true; zamknijUprawnienia(); })));
 }
 function odmowyUpr(u) {
   return u.odmowy.map((o) => komunikat("uwaga", (o.sciezka ? o.sciezka + ": " : "") + o.odmowa.komunikat));
@@ -6415,7 +6432,19 @@ function przelacznikUpr(klucz, tekst, wlaczony, zmiana) {
   return h("label", { klasa: "upr-przelacznik" }, h("input", { type: "checkbox", klucz, checked: wlaczony ? true : null, onchange: (e) => { zmiana(e.target.checked); rysujUprawnienia(); } }), h("span", null, tekst));
 }
 function opisObecnych(w) {
-  return w.wlasciciel + ":" + w.grupa + " · " + w.oktalnie + (w.setgid ? " · setgid" : "") + (w.acl.wpisy.length ? " · ACL" : "");
+  const specjalne = [w.setuid ? "setuid" : null, w.setgid ? "setgid" : null, w.sticky ? "sticky" : null].filter(Boolean);
+  return w.wlasciciel + ":" + w.grupa + " · " + w.oktalnie + (specjalne.length ? " · bity: " + specjalne.join(", ") : "") + (w.acl.wpisy.length ? " · ACL" : "");
+}
+function opisMigawki(m) {
+  return m.wlasciciel + ":" + m.grupa + " · " + m.prawa + (m.acl ? " · ACL: " + m.acl.join(", ") : "") + (m.acl_domyslne ? " · domyślne: " + m.acl_domyslne.join(", ") : "");
+}
+const OSTRZEZENIA_UPRAWNIEN = {
+  "bity-specjalne-zdjete": (n) => "Zdejmę bity setuid i setgid z " + ilosc(n, "pliku", "plików", "plików") + ", bo dostaną zapis dla grupy lub pozostałych.",
+  "root-wykonywalny-zapisywalny": (n) => ilosc(n, "plik wykonywalny", "pliki wykonywalne", "plików wykonywalnych") + " będzie należeć do roota i być zapisywalnych dla innych.",
+};
+function ostrzezeniaUpr(uwagi) {
+  return tablica(uwagi).filter((x) => OSTRZEZENIA_UPRAWNIEN[x.kod]).map((x) => komunikat("uwaga", OSTRZEZENIA_UPRAWNIEN[x.kod](x.liczba),
+    x.przyklady && x.przyklady.length ? h("p", { klasa: "mono" }, "Np. " + x.przyklady.join(", ")) : null));
 }
 
 function sekcjaAcl(u, domyslne) {
@@ -6467,7 +6496,6 @@ function widokEdycjiUpr(u) {
   if (!u.wpisy.length) return [h("div", { klasa: "okno-tresc" }, odmowyUpr(u)), stopkaUpr(przyciskUpr("Zamknij", zamknijUprawnienia, { obrys: true }))];
   const jeden = jedenWpisUpr(u);
   const katalogi = jestKatalog(u);
-  const rekurencyjnie = u.rekurencja && katalogi;
   const nazwy = u.wpisy.slice(0, POKAZANE_NAZWY_UPRAWNIEN).map((w) => w.nazwa).join(", ") + (u.wpisy.length > POKAZANE_NAZWY_UPRAWNIEN ? " i " + (u.wpisy.length - POKAZANE_NAZWY_UPRAWNIEN) + " innych" : "");
   const obsluguje = jeden ? u.wpisy[0].acl.obsluga : true;
   const tresc = h("div", { klasa: "okno-tresc" },
@@ -6475,6 +6503,8 @@ function widokEdycjiUpr(u) {
     jeden
       ? h("dl", { klasa: "fakty" }, h("dt", null, "Ścieżka"), h("dd", { klasa: "mono" }, u.wpisy[0].sciezka), h("dt", null, "Obecnie"), h("dd", null, opisObecnych(u.wpisy[0])))
       : h("p", null, h("strong", null, "Zaznaczone: "), nazwy),
+    u.wpisy.some((w) => w.typ === "plik" && (w.setuid || w.setgid))
+      ? komunikat("uwaga", "Wpis ma bit setuid lub setgid. Nadanie zapisu grupie lub pozostałym go zdejmie: " + u.wpisy.filter((w) => w.typ === "plik" && (w.setuid || w.setgid)).map((w) => w.nazwa).join(", ") + ".") : null,
     h("fieldset", { klasa: "upr-sekcja" }, h("legend", null, "Właściciel i grupa"),
       h("div", { klasa: "upr-dwa" },
         wyborUpr("upr|wlasciciel", "Właściciel", opcjeKont(u.konta, jeden ? u.wpisy[0].wlasciciel : "", !jeden), u.wlasciciel, (v) => { u.wlasciciel = v; }),
@@ -6488,31 +6518,41 @@ function widokEdycjiUpr(u) {
       u.rekurencja ? sekcjaZawartosci(u) : null) : null,
     obsluguje ? [sekcjaAcl(u, false), katalogi ? sekcjaAcl(u, true) : null] : komunikat("info", "System plików tego wpisu nie obsługuje list ACL."));
   return [tresc, stopkaUpr(przyciskUpr("Anuluj", zamknijUprawnienia, { obrys: true }),
-    przyciskUpr(u.zajete ? "Chwileczkę…" : (rekurencyjnie ? "Policz zmiany" : "Zapisz zmiany"), dalejUprawnienia, { wylaczony: u.zajete || !maZmianyUpr(u) }))];
+    przyciskUpr(u.zajete ? "Chwileczkę…" : "Pokaż zmiany", dalejUprawnienia, { wylaczony: u.zajete || !maZmianyUpr(u) }))];
 }
 
 function sumaPodgladu(u, pole) {
   return u.podglad.reduce((s, x) => s + (x.wynik ? x.wynik[pole].pliki + x.wynik[pole].katalogi : 0), 0);
 }
+function opisPominietychUpr(p) {
+  return [[p.dowiazania, "dowiązanie", "dowiązania", "dowiązań"], [p.twarde_dowiazania, "plik z twardym dowiązaniem", "pliki z twardym dowiązaniem", "plików z twardym dowiązaniem"],
+    [p.inne_systemy, "wpis na innym systemie plików lub montowaniu", "wpisy na innym systemie plików lub montowaniu", "wpisów na innym systemie plików lub montowaniu"],
+    [p.chronione, "wpis chroniony", "wpisy chronione", "wpisów chronionych"], [p.specjalne, "plik specjalny", "pliki specjalne", "plików specjalnych"],
+    [p.zbyt_gleboko, "wpis zbyt głęboko", "wpisy zbyt głęboko", "wpisów zbyt głęboko"]]
+    .filter(([n]) => n > 0).map(([n, a, b, c]) => ilosc(n, a, b, c)).join(", ");
+}
 function widokPodgladuUpr(u) {
   const doZmiany = sumaPodgladu(u, "do_zmiany");
+  const rekurencja = u.podglad.some((x) => x.wynik && x.wynik.rekurencja);
   const niepelny = u.podglad.some((x) => x.wynik && x.wynik.niepelny);
-  const blad = u.podglad.some((x) => !x.ok);
-  const opisPominietych = (p) => [[p.dowiazania, "dowiązań"], [p.inne_systemy, "wpisów na innych dyskach"], [p.chronione, "chronionych"], [p.specjalne, "plików specjalnych"], [p.zbyt_gleboko, "zbyt głęboko"]]
-    .filter(([n]) => n > 0).map(([n, t]) => n + " " + t).join(", ");
+  const sprawne = u.podglad.filter((x) => x.ok).length;
+  const pytanie = rekurencja ? (doZmiany ? "Zmienisz " + ilosc(doZmiany, "wpis", "wpisy", "wpisów") + ". Sprawdź i potwierdź." : "Nic nie wymaga zmiany.") : (doZmiany ? "Sprawdź zmiany przed zapisem." : "Nic nie wymaga zmiany.");
+  const karta = (x) => h("section", { klasa: "upr-karta", klucz: "upr|podglad|" + x.wpis.sciezka },
+    h("h3", null, x.wpis.nazwa),
+    x.ok ? [
+      h("dl", { klasa: "fakty" },
+        h("dt", null, "Było"), h("dd", null, opisMigawki(x.wynik.bylo)), h("dt", null, "Będzie"), h("dd", null, opisMigawki(x.wynik.bedzie)),
+        x.wynik.rekurencja ? [h("dt", null, "Zawartość"), h("dd", null, ilosc(x.wynik.wpisy.pliki, "plik", "pliki", "plików") + " i " + ilosc(x.wynik.wpisy.katalogi, "katalog", "katalogi", "katalogów") + ", do zmiany: " + (x.wynik.do_zmiany.pliki + x.wynik.do_zmiany.katalogi)),
+          h("dt", null, "Pominięte"), h("dd", null, opisPominietychUpr(x.wynik.pominiete) || "nic")] : null),
+      ostrzezeniaUpr(x.wynik.uwagi)] : komunikat("krytyczne", x.blad));
   return [h("div", { klasa: "okno-tresc" },
-    h("p", { klasa: "okno-pytanie-w-tresci" }, doZmiany ? "Zmienisz " + ilosc(doZmiany, "wpis", "wpisy", "wpisów") + ". Sprawdź i potwierdź." : "Nic nie wymaga zmiany."),
-    h("div", { klasa: "tabela-plikow-ramka" }, h("table", { klasa: "tabela-plikow upr-tabela" },
-      h("thead", null, h("tr", null, ["Wpis", "Plików", "Katalogów", "Do zmiany", "Pominięte"].map((t) => h("th", { scope: "col" }, t)))),
-      h("tbody", null, u.podglad.map((x) => h("tr", { klucz: "upr|podglad|" + x.wpis.sciezka },
-        h("th", { scope: "row" }, x.wpis.nazwa),
-        x.ok ? [h("td", { klasa: "kol-liczba" }, String(x.wynik.wpisy.pliki)), h("td", { klasa: "kol-liczba" }, String(x.wynik.wpisy.katalogi)),
-          h("td", { klasa: "kol-liczba" }, String(x.wynik.do_zmiany.pliki + x.wynik.do_zmiany.katalogi)), h("td", null, opisPominietych(x.wynik.pominiete) || "—")]
-          : h("td", { colspan: 4 }, x.blad)))))),
+    h("p", { klasa: "okno-pytanie-w-tresci" }, pytanie),
+    u.podglad.map(karta),
     niepelny ? komunikat("uwaga", "Drzewo jest za duże, żeby policzyć je w całości. Zmień mniejszy katalog.") : null,
     u.blad ? komunikat("krytyczne", u.blad) : null),
   stopkaUpr(przyciskUpr("Wróć", () => { u.krok = "edycja"; u.podglad = null; rysujUprawnienia(); }, { obrys: true }),
-    przyciskUpr(u.zajete ? "Zmieniam…" : "Zmień " + ilosc(doZmiany, "wpis", "wpisy", "wpisów"), zastosujUprawnienia, { niebezpieczny: true, wylaczony: u.zajete || !doZmiany || niepelny || blad }))];
+    przyciskUpr(u.zajete ? "Zapisuję…" : (rekurencja ? "Zmień " + ilosc(doZmiany, "wpis", "wpisy", "wpisów") : "Zapisz zmiany"), zastosujUprawnienia,
+      { niebezpieczny: rekurencja, wylaczony: u.zajete || !doZmiany || niepelny || !sprawne }))];
 }
 function widokWynikuUpr(u) {
   return [h("div", { klasa: "okno-tresc", rola: "status" },
@@ -6521,9 +6561,11 @@ function widokWynikuUpr(u) {
       const z = x.wynik.zmieniono;
       const razem = z.pliki + z.katalogi;
       const opis = razem ? "zmieniono " + ilosc(razem, "wpis", "wpisy", "wpisów") : "bez zmian";
-      return h("div", { klucz: "upr|wynik|" + x.wpis.sciezka },
+      return h("div", { klucz: "upr|wynik|" + x.wpis.sciezka, klasa: "upr-karta" },
         h("p", { klasa: x.wynik.liczba_bledow ? "blad-pola" : "sukces-okna" }, ikona(x.wynik.liczba_bledow ? "uwaga" : "ok"), h("span", null, x.wpis.nazwa + ": " + opis + (x.wynik.liczba_bledow ? ", z błędami: " + x.wynik.liczba_bledow : "") + ".")),
-        x.wynik.bledy.length ? h("ul", { klasa: "lista-konfliktow" }, x.wynik.bledy.map((b) => h("li", null, h("span", { klasa: "mono" }, b.sciezka), h("span", { klasa: "przyciszone" }, b.komunikat)))) : null);
+        ostrzezeniaUpr(x.wynik.uwagi),
+        x.wynik.bledy.length ? h("ul", { klasa: "lista-konfliktow" }, x.wynik.bledy.map((b) => h("li", null, h("span", { klasa: "mono" }, b.sciezka), h("span", { klasa: "przyciszone" }, b.komunikat + (b.kod ? " (" + b.kod + ")" : ""))))) : null,
+        x.wynik.dziennik_cofania ? h("p", { klasa: "przyciszone" }, "Stan sprzed zmiany zapisano w pliku ", h("span", { klasa: "mono" }, x.wynik.dziennik_cofania), ".") : null);
     })),
   stopkaUpr(przyciskUpr("Zamknij", zamknijUprawnienia))];
 }

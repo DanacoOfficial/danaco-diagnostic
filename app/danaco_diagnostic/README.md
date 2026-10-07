@@ -51,6 +51,7 @@ w `README.md` katalogu diagnostyki.
 | `dodawanie_serwerow.py` | dodawanie, usuwanie i wyłączanie serwerów ze strony | admin | tak |
 | `eksplorator.py` | operacje na plikach serwera (`danaco-diagnostic pliki …`): lista, tekst, zapis, katalog, nazwa, kosz, pobranie, wysłanie, szukanie | admin | tak |
 | `uprawnienia.py` | uprawnienia plików i katalogów w eksploratorze: zasady drzew danych, otwieranie bez dowiązań, podgląd i zmiana (także rekurencyjna) właściciela, grupy, praw i ACL (`uprawnienia-odczyt`, `-podglad`, `-ustaw`) | admin | tak |
+| `podglady_uprawnien.py` | jednorazowe tokeny podglądu zmiany uprawnień (HMAC, 5 minut, zużywane raz) | admin | tak |
 | `acl_posix.py` | listy ACL POSIX jako atrybuty rozszerzone na deskryptorze (odczyt, zapis, serializacja w kolejności wymaganej przez jądro) | admin | tak |
 | `pliki_serwerow.py` | eksplorator po stronie serwera naprawczego: `systemd-run` na tym serwerze, SSH na pozostałych, tokeny pobrań | admin | tak |
 | `kopie.py` | kopie zapasowe Veeam: zadania, sesje, ostatnia udana kopia | admin | tak |

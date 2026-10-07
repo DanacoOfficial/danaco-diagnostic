@@ -8,13 +8,19 @@ deskryptorach, więc podmiana pliku w trakcie pracy niczego nie przekieruje. Rek
 inne systemy plików i pomija ukryte klucze SSH, kosze i katalog usługi.
 """
 
+import contextlib
+import errno
 import grp
+import json
 import os
 import pwd
 import re
+import secrets
 import stat
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
 from . import acl_posix, eksplorator
@@ -26,6 +32,8 @@ MAKS_OPERACJI_ACL = 50
 MAKS_WPISOW_DRZEWA = 300_000
 MAKS_GLEBOKOSC = 64
 MAKS_BLEDOW = 20
+MAKS_PRZYKLADOW_UWAG = 5
+WZOR_ID_OPERACJI = re.compile(r"^[0-9a-f]{8,32}$")
 LIMIT_PODGLADU_S = 100.0
 LIMIT_ZMIANY_S = 900.0
 ZAPAS_PODGLADU = 1.25
@@ -33,8 +41,12 @@ MIN_UID = 1000
 NIEUZYWANY_ID = 65534
 SPECJALNE = 0o7000
 BIT_SETGID = 0o2000
+BITY_WYKONANIA_JAKO_WLASCICIEL = 0o6000
 OPERACJE = ("uprawnienia-odczyt", "uprawnienia-podglad", "uprawnienia-ustaw")
-DRZEWA_DANACO = {"danaco-projects": 2, "danaco-cloud": 2, "danaco-user": 3}
+DRZEWA_DANACO = frozenset({"danaco-projects", "danaco-cloud", "danaco-user"})
+KONTO_ZABRONIONE = frozenset({"klucze", "sekrety", "secrets", "CLAUDE.md"})
+WZOR_PROJEKTU = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+KONTO_USLUG_KLIENTOW = "danaco-nexus"
 PREFIKS_DANACO = "danaco-"
 GRUPY_UPRZYWILEJOWANE = frozenset({"sudo", "adm", "docker", "shadow", "disk", "lxd", "staff", "wheel", "kmem", "tty", "video", "input", "render", "kvm",
                                    "sgx", "clock", "crontab", "systemd-journal", "systemd-network", "systemd-resolve", "polkitd", "messagebus"})
@@ -46,21 +58,23 @@ OPIS_PRAW = "rwx"
 
 @dataclass(frozen=True)
 class Zasady:
-    """`wylaczone`: katalogi, w których nic się nie zmienia (katalog usługi diagnostyki); `kosze`: katalogi koszy."""
+    """`wylaczone`: katalogi, w których nic się nie zmienia (katalog usługi diagnostyki); `kosze`: katalogi koszy;
+    `dziennik_cofania`: katalog plików z listą zmienionych wpisów i ich stanem przed zmianą (None = bez dziennika, tylko testy)."""
 
     wylaczone: tuple[str, ...] = ()
     kosze: tuple[str, ...] = ()
+    dziennik_cofania: str | None = None
 
     @classmethod
     def z_ustawien(cls, ustawienia: Any) -> "Zasady":
         from .kosz_wpisy import znajdz_korzenie
 
         kosze = {str(ustawienia.kosz).rstrip("/")} | {k.sciezka.rstrip("/") for k in znajdz_korzenie(ustawienia.kosz)}
-        return cls(wylaczone=(str(ustawienia.wyjscie).rstrip("/"),), kosze=tuple(sorted(kosze)))
+        return cls(wylaczone=(str(ustawienia.wyjscie).rstrip("/"),), kosze=tuple(sorted(kosze)), dziennik_cofania=str(ustawienia.katalog_logow))
 
     def zabroniona_w_drzewie(self, nazwa: str, pelna: str) -> bool:
-        """Wpis, który rekurencja pomija: klucze SSH, kosze i katalog usługi."""
-        return nazwa in KATALOGI_ZABRONIONE or nazwa.startswith(PREFIKS_KLUCZY_SSH) or self._w_wylaczonych(pelna)
+        """Wpis, który rekurencja pomija: to samo, co odrzuca zasady dla celu (ukryte wpisy kont, klucze SSH, kosze, katalog usługi)."""
+        return powod_odmowy([c for c in pelna.split("/") if c]) is not None or self._w_wylaczonych(pelna)
 
     def _w_wylaczonych(self, p: str) -> bool:
         rzeczywista = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
@@ -71,37 +85,51 @@ def _odmowa_systemu(p: str, powod: str) -> BladPliku:
     return BladPliku("uprawnienia-systemowe", f"{p}: {powod}")
 
 
-def _czesci_drzewa(czesci: list[str]) -> tuple[bool, bool]:
-    """(`w drzewie danych`, `poniżej katalogu głównego drzewa`) dla składników ścieżki."""
-    pierwszy = czesci[0]
-    if pierwszy in DRZEWA_DANACO:
-        return True, len(czesci) >= DRZEWA_DANACO[pierwszy]
-    if pierwszy.startswith("danaco-") and len(czesci) > 1 and czesci[1] in DRZEWA_DANACO:
-        return _czesci_drzewa(czesci[1:])
-    if pierwszy == "home":
-        return True, len(czesci) >= 3
-    if pierwszy in ("srv", "tmp"):
-        ukryty_wpis = pierwszy == "tmp" and len(czesci) == 2 and (czesci[1].startswith(".") or czesci[1].startswith("systemd-private-"))
-        return True, len(czesci) >= 2 and not ukryty_wpis
-    if pierwszy == "var" and len(czesci) > 1 and czesci[1] == "www":
-        return True, len(czesci) >= 3
-    return False, False
+def _podzial(czesci: list[str]) -> tuple[str, list[str]] | None:
+    """(drzewo, składniki poniżej jego korzenia) albo None, gdy ścieżka leży poza drzewami danych."""
+    c = list(czesci)
+    if c[0] not in DRZEWA_DANACO and c[0].startswith(PREFIKS_DANACO) and len(c) > 1 and c[1] in DRZEWA_DANACO:
+        c = c[1:]
+    if c[0] in DRZEWA_DANACO or c[0] in ("home", "srv", "tmp"):
+        return c[0], c[1:]
+    if c[0] == "var" and len(c) > 1 and c[1] == "www":
+        return "www", c[2:]
+    return None
+
+
+def powod_odmowy(czesci: list[str]) -> str | None:
+    """Powód odmowy po polsku albo None. Reguły wyłącznie na składnikach ścieżki, bez dostępu do dysku. W katalogu konta
+    (`danaco-user/<konto>`, `/home/<konto>`) dozwolone są tylko katalogi projektów i `sessions`: żaden wpis z kropką na żadnej
+    głębokości, żadne `klucze`, `sekrety` ani `CLAUDE.md`."""
+    if not czesci:
+        return "katalog główny systemu nie podlega zmianom uprawnień."
+    podzial = _podzial(czesci)
+    if podzial is None:
+        return "to plik systemowy. Uprawnienia zmienisz tu tylko w terminalu."
+    drzewo, reszta = podzial
+    konto = drzewo in ("danaco-user", "home")
+    if len(reszta) < (2 if konto else 1):
+        return "to katalog główny drzewa danych albo katalog konta. Zmień uprawnienia wpisów w środku."
+    if any(c in KATALOGI_ZABRONIONE for c in czesci) or czesci[-1].startswith(PREFIKS_KLUCZY_SSH):
+        return "klucze SSH i kosz mają własne zasady dostępu."
+    if konto:
+        pod = reszta[1:]
+        if any(c.startswith(".") for c in pod):
+            return "to ukryty wpis konta (konfiguracja, klucze, sekrety). W katalogach kont zmieniasz tylko projekty."
+        if (drzewo == "home" or reszta[0] != "sessions") and (pod[0] in KONTO_ZABRONIONE or not WZOR_PROJEKTU.match(pod[0])):
+            return "to wpis konta (konfiguracja, sekrety, instrukcja). W katalogach kont zmieniasz tylko projekty i sessions."
+    if drzewo == "tmp" and (reszta[0].startswith(".") or any(c.startswith("systemd-private-") for c in reszta)):
+        return "to wpis systemowy /tmp (gniazda i dane prywatne usług)."
+    if drzewo == "www" and reszta[0] == "acme":
+        return "to katalog certyfikatów serwera WWW."
+    return None
 
 
 def sprawdz_polityke(p: str, zasady: Zasady) -> None:
     """Odmowa dla wszystkiego poza drzewami danych. Nie dotyka dysku (poza rozwinięciem katalogu nadrzędnego)."""
-    czesci = [c for c in p.split("/") if c]
-    if not czesci:
-        raise _odmowa_systemu(p, "katalog główny systemu nie podlega zmianom uprawnień.")
-    w_drzewie, ponizej_korzenia = _czesci_drzewa(czesci)
-    if not w_drzewie:
-        raise _odmowa_systemu(p, "to plik systemowy. Uprawnienia zmienisz tu tylko w terminalu.")
-    if not ponizej_korzenia:
-        raise _odmowa_systemu(p, "to katalog główny drzewa danych albo katalog konta. Zmień uprawnienia wpisów w środku.")
-    if any(c in KATALOGI_ZABRONIONE for c in czesci) or czesci[-1].startswith(PREFIKS_KLUCZY_SSH):
-        raise _odmowa_systemu(p, "klucze SSH i kosz mają własne zasady dostępu.")
-    if czesci[-1] == "CLAUDE.md" and len(czesci) >= 3 and czesci[-3] == "danaco-user":
-        raise _odmowa_systemu(p, "to instrukcja właściciela dla konta i ma stałe uprawnienia.")
+    powod = powod_odmowy([c for c in p.split("/") if c])
+    if powod is not None:
+        raise _odmowa_systemu(p, powod)
     if zasady._w_wylaczonych(p):
         raise _odmowa_systemu(p, "to kosz albo katalog usługi diagnostyki.")
     try:
@@ -115,6 +143,7 @@ def konta_dozwolone() -> list[str]:
     nie konta systemu). Pozostałe konta systemowe są pomijane."""
     nazwy = {e.pw_name for e in pwd.getpwall()
              if e.pw_uid == 0 or (e.pw_uid != NIEUZYWANY_ID and (e.pw_uid >= MIN_UID or e.pw_name.startswith(PREFIKS_DANACO)))}
+    nazwy.discard(KONTO_USLUG_KLIENTOW)
     return sorted(nazwy, key=lambda n: (n != "root", n))
 
 
@@ -151,6 +180,9 @@ class Stan:
     acl: Acl | None
     domyslne: Acl | None
     acl_obsluga: bool = True
+    nlink: int = 1
+    ino: int = 0
+    dev: int = 0
 
     def prawa(self) -> tuple[int, int, int]:
         """Prawa właściciela, grupy właściciela i pozostałych; przy ACL grupa to wpis grupy, nie maska."""
@@ -170,7 +202,7 @@ def wczytaj_stan(deskryptor: int) -> Stan:
             domyslne = acl_posix.czytaj(deskryptor, acl_posix.KLUCZ_DOMYSLNY)
     except AclNieobslugiwane:
         obsluga = False
-    return Stan(st.st_uid, st.st_gid, st.st_mode & 0o7777, katalog, acl, domyslne, obsluga)
+    return Stan(st.st_uid, st.st_gid, st.st_mode & 0o7777, katalog, acl, domyslne, obsluga, st.st_nlink, st.st_ino, st.st_dev)
 
 
 def _opis_acl(acl: Acl | None, przedrostek: str = "") -> list[str]:
@@ -230,6 +262,8 @@ class Plan:
     setgid_katalogow: bool | None
     acl: tuple[OperacjaAcl, ...]
     podglad_wpisow: int | None
+    oczekiwany: tuple[int, int] | None = None
+    id_operacji: str | None = None
 
     def dla_celu(self) -> ZmianaWpisu:
         return ZmianaWpisu(self.uid, self.gid, self.prawa, self.setgid)
@@ -261,9 +295,18 @@ class Docelowy:
             return self.grupa
         return self.acl.maska if self.acl.maska is not None else self.acl.maska_wyliczona()
 
+    def zapis_innych(self) -> bool:
+        """Czy grupa, pozostali albo wpis ACL dostają prawo zapisu."""
+        if (self.grupa | self.inni) & 2:
+            return True
+        return self.acl is not None and any(p & 2 for p in (*self.acl.konta.values(), *self.acl.grupy.values()))
+
     def tryb(self, specjalne: int) -> int:
+        """Prawa z bitami specjalnymi; plik, który dostaje zapis dla innych, traci setuid i setgid."""
         if self.katalog and self.setgid is not None:
             specjalne = (specjalne & ~BIT_SETGID) | (BIT_SETGID if self.setgid else 0)
+        if not self.katalog and self.zapis_innych():
+            specjalne &= ~BITY_WYKONANIA_JAKO_WLASCICIEL
         return (specjalne & SPECJALNE) | (self.wlasciciel << 6) | (self.maska_efektywna() << 3) | self.inni
 
 
@@ -337,6 +380,22 @@ def zastosuj(deskryptor: int, stan: Stan, cel: Docelowy) -> None:
         os.fchmod(deskryptor, docelowy)
 
 
+def _twarde_dowiazanie(p: str) -> BladPliku:
+    return BladPliku("uprawnienia-twarde-dowiazanie", f"{p}: plik ma więcej niż jedną nazwę (twarde dowiązanie), więc zmiana dotknęłaby też innych miejsc.")
+
+
+def id_montowania(deskryptor: int) -> int | None:
+    """Identyfikator montowania, na którym leży otwarty plik (`mnt_id` z /proc/self/fdinfo); odróżnia montowania wiązane (bind) tego samego dysku."""
+    try:
+        with open(f"/proc/self/fdinfo/{deskryptor}", encoding="ascii") as plik:
+            for wiersz in plik:
+                if wiersz.startswith("mnt_id:"):
+                    return int(wiersz.split()[1])
+    except (OSError, ValueError):
+        return None
+    return None
+
+
 def otworz_cel(p: str) -> tuple[int, os.stat_result]:
     """Deskryptor celu (plik zwykły albo katalog) otwarty składnik po składniku bez podążania za dowiązaniami."""
     czesci = [c for c in p.split("/") if c]
@@ -352,6 +411,8 @@ def otworz_cel(p: str) -> tuple[int, os.stat_result]:
                 raise BladPliku("nie-katalog", f"{os.path.join('/', *czesci[:numer + 1])} nie jest katalogiem.")
             if ostatni and not katalog and not stat.S_ISREG(st.st_mode):
                 raise BladPliku("uprawnienia-rodzaj", f"{p}: uprawnienia zmieniam tylko plikom zwykłym i katalogom.")
+            if ostatni and not katalog and st.st_nlink > 1:
+                raise _twarde_dowiazanie(p)
             flagi = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | (os.O_DIRECTORY if katalog else os.O_NONBLOCK)
             nowy = os.open(nazwa, flagi, dir_fd=deskryptor)
             os.close(deskryptor)
@@ -359,6 +420,8 @@ def otworz_cel(p: str) -> tuple[int, os.stat_result]:
             otwarty = os.fstat(deskryptor)
             if (otwarty.st_dev, otwarty.st_ino) != (st.st_dev, st.st_ino):
                 raise BladPliku("zmiana-w-trakcie", f"{p} zmieniło się w trakcie otwierania.")
+            if ostatni and not katalog and otwarty.st_nlink > 1:
+                raise _twarde_dowiazanie(p)
         return deskryptor, otwarty
     except OSError as blad:
         os.close(deskryptor)
@@ -366,6 +429,65 @@ def otworz_cel(p: str) -> tuple[int, os.stat_result]:
     except BaseException:
         os.close(deskryptor)
         raise
+
+
+class DziennikCofania:
+    """Plik JSONL (0600) w katalogu dziennika usługi: polecenie, a potem stan każdego wpisu sprzed zmiany, zapisany tuż przed
+    samą zmianą. Po przerwaniu pracy (czas, awaria, zerwane połączenie) wiadomo, co już zmieniono i jak to cofnąć."""
+
+    PREFIKS = "uprawnienia-cofanie-"
+    WIEK_MAKS_S = 90 * 86400
+    LICZBA_MAKS = 300
+    CO_ILE_SYNCHRONIZACJA = 500
+
+    def __init__(self, katalog: str | None, id_operacji: str | None, polecenie: dict[str, Any]) -> None:
+        self.sciezka: str | None = None
+        self._deskryptor: int | None = None
+        self._od_synchronizacji = 0
+        if katalog is None:
+            return
+        identyfikator = id_operacji or secrets.token_hex(8)
+        try:
+            os.makedirs(katalog, mode=0o750, exist_ok=True)
+            self._posprzataj(katalog)
+            self.sciezka = os.path.join(katalog, f"{self.PREFIKS}{datetime.now(timezone.utc):%Y-%m-%d}-{identyfikator}.jsonl")
+            self._deskryptor = os.open(self.sciezka, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+            self._linia({"zdarzenie": "start", "id": identyfikator, "polecenie": polecenie})
+            os.fsync(self._deskryptor)
+        except OSError as blad:
+            raise BladPliku("dziennik-cofania", "Nie mogę zapisać dziennika cofania, więc niczego nie zmieniam.") from blad
+
+    def _posprzataj(self, katalog: str) -> None:
+        pliki = sorted(p for p in Path(katalog).glob(self.PREFIKS + "*.jsonl") if p.is_file() and not p.is_symlink())
+        granica = time.time() - self.WIEK_MAKS_S
+        for numer, plik in enumerate(sorted(pliki, key=lambda x: x.stat().st_mtime, reverse=True)):
+            if numer >= self.LICZBA_MAKS or plik.stat().st_mtime < granica:
+                plik.unlink(missing_ok=True)
+
+    def _linia(self, dane: dict[str, Any]) -> None:
+        if self._deskryptor is not None:
+            zapis = {"czas": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), **dane}
+            os.write(self._deskryptor, (json.dumps(zapis, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
+
+    def przed_zmiana(self, sciezka: str, stan: "Stan") -> None:
+        if self._deskryptor is None:
+            return
+        self._linia({"zdarzenie": "zmiana", "sciezka": sciezka, "ino": stan.ino, "dev": stan.dev,
+                     "przed": {"uid": stan.uid, "gid": stan.gid, "tryb": format(stan.tryb, "04o"),
+                               "acl": stan.acl.bajty().hex() if stan.acl else None, "acl_domyslne": stan.domyslne.bajty().hex() if stan.domyslne else None}})
+        self._od_synchronizacji += 1
+        if self._od_synchronizacji >= self.CO_ILE_SYNCHRONIZACJA:
+            os.fsync(self._deskryptor)
+            self._od_synchronizacji = 0
+
+    def zamknij(self, podsumowanie: dict[str, Any]) -> None:
+        if self._deskryptor is None:
+            return
+        self._linia({"zdarzenie": "koniec", **podsumowanie})
+        with contextlib.suppress(OSError):
+            os.fsync(self._deskryptor)
+        os.close(self._deskryptor)
+        self._deskryptor = None
 
 
 @dataclass
@@ -376,20 +498,33 @@ class Przejscie:
     zasady: Zasady
     zmieniaj: bool
     termin: float
+    dziennik: DziennikCofania | None = None
     wpisy: dict[str, int] = field(default_factory=lambda: {"pliki": 0, "katalogi": 0})
     zmiany: dict[str, int] = field(default_factory=lambda: {"pliki": 0, "katalogi": 0})
-    pominiete: dict[str, int] = field(default_factory=lambda: {"dowiazania": 0, "inne_systemy": 0, "chronione": 0, "specjalne": 0, "zbyt_gleboko": 0})
+    pominiete: dict[str, int] = field(default_factory=lambda: {"dowiazania": 0, "twarde_dowiazania": 0, "inne_systemy": 0, "chronione": 0, "specjalne": 0,
+                                                              "zbyt_gleboko": 0})
     bledy: list[dict[str, str]] = field(default_factory=list)
+    uwagi: dict[str, dict[str, Any]] = field(default_factory=dict)
     liczba_bledow: int = 0
     niepelne: bool = False
     urzadzenie: int = 0
+    montowanie: int | None = None
 
-    def _blad(self, sciezka: str, opis: str) -> None:
+    def _blad(self, sciezka: str, kod: str, opis: str) -> None:
         self.liczba_bledow += 1
         if len(self.bledy) < MAKS_BLEDOW:
-            self.bledy.append({"sciezka": sciezka, "komunikat": opis})
+            self.bledy.append({"sciezka": sciezka, "kod": kod, "komunikat": opis})
 
-    def _wpis(self, deskryptor: int, zmiana: ZmianaWpisu, glowny: bool) -> Stan:
+    def _blad_systemu(self, sciezka: str, blad: OSError) -> None:
+        self._blad(sciezka, errno.errorcode.get(blad.errno or 0, "blad-systemu").lower(), blad.strerror or "błąd systemu")
+
+    def _uwaga(self, kod: str, sciezka: str) -> None:
+        uwaga = self.uwagi.setdefault(kod, {"kod": kod, "liczba": 0, "przyklady": []})
+        uwaga["liczba"] += 1
+        if len(uwaga["przyklady"]) < MAKS_PRZYKLADOW_UWAG:
+            uwaga["przyklady"].append(sciezka)
+
+    def _wpis(self, deskryptor: int, zmiana: ZmianaWpisu, glowny: bool, sciezka: str) -> Stan:
         stan = wczytaj_stan(deskryptor)
         rodzaj = "katalogi" if stan.katalog else "pliki"
         self.wpisy[rodzaj] += 1
@@ -397,13 +532,21 @@ class Przejscie:
             raise BladPliku("acl-niedostepne", "System plików tego wpisu nie obsługuje list ACL.")
         cel = wylicz(stan, zmiana, self.plan.acl, plik_z_zawartosci=not glowny and not stan.katalog)
         if zmienia(stan, cel):
+            nowy_tryb = cel.tryb(stan.tryb)
+            if not stan.katalog and stan.tryb & BITY_WYKONANIA_JAKO_WLASCICIEL & ~nowy_tryb:
+                self._uwaga("bity-specjalne-zdjete", sciezka)
+            if cel.uid == 0 and stan.uid != 0 and not stan.katalog and nowy_tryb & 0o111 and cel.zapis_innych():
+                self._uwaga("root-wykonywalny-zapisywalny", sciezka)
             if self.zmieniaj:
+                if self.dziennik is not None:
+                    self.dziennik.przed_zmiana(sciezka, stan)
                 zastosuj(deskryptor, stan, cel)
             self.zmiany[rodzaj] += 1
         return stan
 
     def cel(self, deskryptor: int, sciezka: str) -> Stan:
-        stan = self._wpis(deskryptor, self.plan.dla_celu(), True)
+        self.montowanie = id_montowania(deskryptor)
+        stan = self._wpis(deskryptor, self.plan.dla_celu(), True, sciezka)
         if self.plan.rekurencja and stan.katalog:
             self.urzadzenie = os.fstat(deskryptor).st_dev
             self._katalog(deskryptor, sciezka, 0)
@@ -424,7 +567,7 @@ class Przejscie:
         try:
             nazwy = [e.name for e in os.scandir(deskryptor)]
         except OSError as blad:
-            self._blad(sciezka, blad.strerror or "brak dostępu")
+            self._blad_systemu(sciezka, blad)
             return
         for nazwa in nazwy:
             if self._limity():
@@ -441,6 +584,8 @@ class Przejscie:
                 self.pominiete["specjalne"] += 1
             elif self.zasady.zabroniona_w_drzewie(nazwa, pelna):
                 self.pominiete["chronione"] += 1
+            elif not katalog and st.st_nlink > 1:
+                self.pominiete["twarde_dowiazania"] += 1
             elif katalog and st.st_dev != self.urzadzenie:
                 self.pominiete["inne_systemy"] += 1
             elif katalog and glebokosc >= MAKS_GLEBOKOSC:
@@ -453,18 +598,24 @@ class Przejscie:
         try:
             deskryptor = os.open(nazwa, flagi, dir_fd=rodzic)
         except OSError as blad:
-            self._blad(pelna, blad.strerror or "brak dostępu")
+            self._blad_systemu(pelna, blad)
             return
         try:
             otwarty = os.fstat(deskryptor)
             if (otwarty.st_dev, otwarty.st_ino) != (st.st_dev, st.st_ino):
-                self._blad(pelna, "wpis zmienił się w trakcie pracy")
-                return
-            self._wpis(deskryptor, self.plan.dla_zawartosci(katalog), False)
-            if katalog:
-                self._katalog(deskryptor, pelna, glebokosc + 1)
-        except (OSError, BladPliku) as blad:
-            self._blad(pelna, blad.komunikat if isinstance(blad, BladPliku) else (blad.strerror or "błąd systemu"))
+                self._blad(pelna, "zmiana-w-trakcie", "wpis zmienił się w trakcie pracy")
+            elif not katalog and otwarty.st_nlink > 1:
+                self.pominiete["twarde_dowiazania"] += 1
+            elif self.montowanie is not None and id_montowania(deskryptor) != self.montowanie:
+                self.pominiete["inne_systemy"] += 1
+            else:
+                self._wpis(deskryptor, self.plan.dla_zawartosci(katalog), False, pelna)
+                if katalog:
+                    self._katalog(deskryptor, pelna, glebokosc + 1)
+        except BladPliku as blad:
+            self._blad(pelna, blad.kod, blad.komunikat)
+        except OSError as blad:
+            self._blad_systemu(pelna, blad)
         finally:
             os.close(deskryptor)
 
@@ -522,6 +673,12 @@ def plan_z_parametrow(parametry: dict[str, Any]) -> Plan:
     if podglad is not None and (not isinstance(podglad, int) or isinstance(podglad, bool) or podglad < 0):
         raise BladPliku("dane-niepoprawne", "Niepoprawna liczba wpisów z podglądu.")
     rekurencja = _logiczna(parametry.get("rekurencja", False), "rekurencja") or False
+    ino, urzadzenie, identyfikator = parametry.get("oczekiwany_ino"), parametry.get("oczekiwany_dev"), parametry.get("id_operacji")
+    for wartosc in (ino, urzadzenie):
+        if wartosc is not None and (not isinstance(wartosc, int) or isinstance(wartosc, bool) or wartosc < 0):
+            raise BladPliku("dane-niepoprawne", "Niepoprawny identyfikator wpisu z podglądu.")
+    if identyfikator is not None and not (isinstance(identyfikator, str) and WZOR_ID_OPERACJI.match(identyfikator)):
+        raise BladPliku("dane-niepoprawne", "Niepoprawny identyfikator operacji.")
     plan = Plan(
         uid=_identyfikator("konto", wlasciciel, True) if wlasciciel else None,
         gid=_identyfikator("grupa", grupa, True) if grupa else None,
@@ -529,7 +686,8 @@ def plan_z_parametrow(parametry: dict[str, Any]) -> Plan:
         prawa_plikow=_prawa(zawartosc.get("prawa_plikow"), "prawa_plikow") if rekurencja else None,
         prawa_katalogow=_prawa(zawartosc.get("prawa_katalogow"), "prawa_katalogow") if rekurencja else None,
         setgid_katalogow=_logiczna(zawartosc.get("setgid_katalogow"), "setgid_katalogow") if rekurencja else None,
-        acl=tuple(_operacja_acl(o) for o in operacje), podglad_wpisow=podglad)
+        acl=tuple(_operacja_acl(o) for o in operacje), podglad_wpisow=podglad,
+        oczekiwany=(ino, urzadzenie) if ino is not None and urzadzenie is not None else None, id_operacji=identyfikator)
     if plan.pusty():
         raise BladPliku("brak-zmian", "Nie wybrano żadnej zmiany.")
     return plan
@@ -590,6 +748,10 @@ def _przejdz(parametry: dict[str, Any], zasady: Zasady, zmieniaj: bool) -> tuple
         if not stan_przed.katalog:
             plan.rekurencja = False
         czas = LIMIT_ZMIANY_S if zmieniaj else LIMIT_PODGLADU_S
+        if zmieniaj and plan.oczekiwany is None:
+            raise BladPliku("brak-podgladu", "Zmianę poprzedza podgląd. Pokaż zmiany jeszcze raz.")
+        if zmieniaj and plan.oczekiwany != (stan_przed.ino, stan_przed.dev):
+            raise BladPliku("zmiana-w-trakcie", "Wpis został podmieniony od podglądu. Pokaż zmiany jeszcze raz.")
         if zmieniaj and plan.rekurencja:
             sprawdzenie = Przejscie(plan, zasady, False, time.monotonic() + LIMIT_PODGLADU_S)
             sprawdzenie.cel(deskryptor, p)
@@ -599,8 +761,16 @@ def _przejdz(parametry: dict[str, Any], zasady: Zasady, zmieniaj: bool) -> tuple
                 raise BladPliku("limit-wpisow", "W drzewie jest więcej wpisów, niż można zmienić naraz.")
             if sum(sprawdzenie.wpisy.values()) > plan.podglad_wpisow * ZAPAS_PODGLADU + 50:
                 raise BladPliku("zmiana-drzewa", "Zawartość katalogu zmieniła się od podglądu. Policz zmiany jeszcze raz.")
-        przejscie = Przejscie(plan, zasady, zmieniaj, time.monotonic() + czas)
-        przejscie.cel(deskryptor, p)
+        dziennik = DziennikCofania(zasady.dziennik_cofania, plan.id_operacji, {k: v for k, v in parametry.items() if k != "acl"} | {"acl": len(plan.acl)}) if zmieniaj else None
+        przejscie = Przejscie(plan, zasady, zmieniaj, time.monotonic() + czas, dziennik)
+        try:
+            przejscie.cel(deskryptor, p)
+        except BaseException as blad:
+            if dziennik is not None:
+                dziennik.zamknij({"przerwane": str(blad)[:200], "zmieniono": przejscie.zmiany, "bledow": przejscie.liczba_bledow})
+            raise
+        if dziennik is not None:
+            dziennik.zamknij({"zmieniono": przejscie.zmiany, "bledow": przejscie.liczba_bledow})
         return plan, przejscie, p, deskryptor, stan_przed
     except BaseException:
         os.close(deskryptor)
@@ -608,7 +778,8 @@ def _przejdz(parametry: dict[str, Any], zasady: Zasady, zmieniaj: bool) -> tuple
 
 
 def _wynik(p: str, plan: Plan, przejscie: Przejscie) -> dict[str, Any]:
-    return {"sciezka": p, "rekurencja": plan.rekurencja, "wpisy": przejscie.wpisy, "pominiete": przejscie.pominiete, "niepelny": przejscie.niepelne}
+    return {"sciezka": p, "rekurencja": plan.rekurencja, "wpisy": przejscie.wpisy, "pominiete": przejscie.pominiete, "niepelny": przejscie.niepelne,
+            "uwagi": list(przejscie.uwagi.values())}
 
 
 def podglad(parametry: dict[str, Any], zasady: Zasady) -> dict[str, Any]:
@@ -616,7 +787,7 @@ def podglad(parametry: dict[str, Any], zasady: Zasady) -> dict[str, Any]:
     plan, przejscie, p, deskryptor, stan = _przejdz(parametry, zasady, False)
     try:
         cel = wylicz(stan, plan.dla_celu(), plan.acl)
-        return {**_wynik(p, plan, przejscie), "do_zmiany": przejscie.zmiany, "bylo": migawka(stan.uid, stan.gid, stan.tryb, stan.acl, stan.domyslne),
+        return {**_wynik(p, plan, przejscie), "ino": stan.ino, "dev": stan.dev, "do_zmiany": przejscie.zmiany, "bylo": migawka(stan.uid, stan.gid, stan.tryb, stan.acl, stan.domyslne),
                 "bedzie": migawka(cel.uid, cel.gid, cel.tryb(stan.tryb), cel.acl, cel.domyslne)}
     finally:
         os.close(deskryptor)
@@ -630,7 +801,7 @@ def ustaw(parametry: dict[str, Any], zasady: Zasady) -> dict[str, Any]:
     finally:
         os.close(deskryptor)
     return {**_wynik(p, plan, przejscie), "zmieniono": przejscie.zmiany, "bledy": przejscie.bledy, "liczba_bledow": przejscie.liczba_bledow,
-            "bylo": migawka(stan.uid, stan.gid, stan.tryb, stan.acl, stan.domyslne), "jest": migawka(po.uid, po.gid, po.tryb, po.acl, po.domyslne)}
+            "dziennik_cofania": przejscie.dziennik.sciezka if przejscie.dziennik else None, "bylo": migawka(stan.uid, stan.gid, stan.tryb, stan.acl, stan.domyslne), "jest": migawka(po.uid, po.gid, po.tryb, po.acl, po.domyslne)}
 
 
 def wykonawca(dalej: Callable[..., dict[str, Any] | None], zasady: Zasady) -> Callable[..., dict[str, Any] | None]:

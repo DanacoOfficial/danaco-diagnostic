@@ -18,13 +18,16 @@ ZASADY = u.Zasady()
 
 
 def dozwolone_drzewo(prefiks: str):
-    """Katalog próbny uchodzi za drzewo danych; reszta ścieżek jest oceniana prawdziwymi zasadami."""
-    oryginal = u._czesci_drzewa
+    """Katalog próbny uchodzi za drzewo /srv (reguły ukrytych wpisów, kluczy SSH itd. dalej działają); reszta ścieżek jest oceniana prawdziwymi zasadami."""
+    oryginal = u.powod_odmowy
+    przedrostek = [c for c in prefiks.split("/") if c]
 
-    def ocena(czesci: list[str]) -> tuple[bool, bool]:
-        return (True, True) if "/" + "/".join(czesci) != prefiks and ("/" + "/".join(czesci)).startswith(prefiks + "/") else oryginal(czesci)
+    def ocena(czesci: list[str]) -> str | None:
+        if czesci[:len(przedrostek)] == przedrostek and len(czesci) > len(przedrostek):
+            return oryginal(["srv", *czesci[len(przedrostek):]])
+        return oryginal(czesci)
 
-    return mock.patch.object(u, "_czesci_drzewa", ocena)
+    return mock.patch.object(u, "powod_odmowy", ocena)
 
 
 class TestPolityki(PrzypadekZKatalogiem):
@@ -49,16 +52,29 @@ class TestPolityki(PrzypadekZKatalogiem):
                         "/danaco-nexus/danaco-user/admin/.ssh", "/danaco-nexus/danaco-user/admin/.ssh/id_ed25519",
                         "/danaco-nexus/danaco-user/admin/CLAUDE.md", "/home/agent", "/home/agent/.ssh", "/home/agent/.ssh/authorized_keys",
                         "/home/agent/projekt/authorized_keys", "/home/agent/projekt/authorized_keys2", "/srv/dane/.danaco-kosz", "/tmp/systemd-private-abc",
-                        "/tmp/.X11-unix", "/danaco-server/danaco-user/admin"):
+                        "/tmp/.X11-unix", "/tmp/.ICE-unix", "/tmp/a/systemd-private-x/y", "/danaco-server/danaco-user/admin",
+                        "/danaco-nexus/danaco-user/admin/.claude", "/danaco-nexus/danaco-user/admin/.claude/x", "/danaco-nexus/danaco-user/admin/.config/a",
+                        "/danaco-nexus/danaco-user/admin/.erlang.cookie", "/danaco-nexus/danaco-user/admin/.sekrety/x", "/danaco-nexus/danaco-user/admin/klucze",
+                        "/danaco-nexus/danaco-user/admin/klucze/id", "/danaco-nexus/danaco-user/admin/projekt/.env", "/danaco-nexus/danaco-user/admin/.bashrc",
+                        "/danaco-nexus/danaco-user/admin/.profile", "/home/agent/.bashrc", "/home/agent/projekt/.git/config", "/home/agent/sekrety",
+                        "/var/www/acme", "/var/www/acme/.well-known/x"):
             with self.subTest(sciezka=sciezka):
                 self.assertEqual(self.kod(sciezka), "uprawnienia-systemowe")
 
     def test_drzewa_danych_sa_dozwolone(self) -> None:
         for sciezka in ("/danaco-nexus/danaco-projects/x", "/danaco-nexus/danaco-projects/x/kod/a.py", "/danaco-nexus/danaco-cloud/a/b",
                         "/danaco-nexus/danaco-user/admin/projekt", "/danaco-nexus/danaco-user/sessions/admin", "/danaco-server/danaco-user/agent/notatki",
-                        "/danaco-server/danaco-projects/x", "/home/agent/plik", "/srv/dane", "/tmp/x", "/var/www/strona"):
+                        "/danaco-server/danaco-projects/x", "/home/agent/plik", "/srv/dane", "/tmp/x", "/var/www/strona", "/danaco-nexus/danaco-user/admin/projekt/podkatalog/plik.py",
+                        "/danaco-nexus/danaco-user/admin/danaco-nexus-1.0/kod/a.py", "/srv/dane/.ukryty"):
             with self.subTest(sciezka=sciezka):
                 self.assertIsNone(self.kod(sciezka))
+
+    def test_komunikat_dla_wpisow_systemowych_tmp_i_kont(self) -> None:
+        for sciezka, fragment in (("/tmp/.X11-unix", "/tmp"), ("/danaco-nexus/danaco-user/admin/.claude", "ukryty wpis konta"),
+                                  ("/danaco-nexus/danaco-user/admin/klucze", "wpis konta"), ("/var/www/acme", "certyfikat")):
+            with self.assertRaises(BladPliku) as kontekst:
+                u.sprawdz_polityke(sciezka, ZASADY)
+            self.assertIn(fragment, kontekst.exception.komunikat, sciezka)
 
     def test_kosz_i_katalog_uslugi_sa_odrzucane(self) -> None:
         zasady = u.Zasady(wylaczone=("/srv/diagnostyka",), kosze=("/srv/kosz",))
@@ -198,7 +214,9 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         return os.lstat(self.k.joinpath(*sciezka)).st_mode & 0o7777
 
     def ustaw(self, nazwa: str = "", **parametry) -> dict:
-        return u.ustaw({"sciezka": str(self.k / nazwa) if nazwa else str(self.k), **parametry}, ZASADY)
+        sciezka = self.k / nazwa if nazwa else self.k
+        st = os.lstat(sciezka)
+        return u.ustaw({"sciezka": str(sciezka), "oczekiwany_ino": st.st_ino, "oczekiwany_dev": st.st_dev, **parametry}, ZASADY)
 
     def test_prawa_pliku_i_setgid_katalogu(self) -> None:
         wynik = self.ustaw("plik.txt", prawa="600")
@@ -228,10 +246,10 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertEqual(self.tryb("plik.txt"), 0o644)
 
     def test_wlasciciel_i_grupa_idą_na_deskryptor(self) -> None:
-        with mock.patch.object(os, "fchown") as zmiana:
+        with mock.patch.object(os, "fchown") as zmiana, mock.patch.object(u, "_identyfikator", lambda rodzaj, nazwa, tylko: 4242 if rodzaj == "konto" else 4243):
             wynik = self.ustaw("plik.txt", wlasciciel="root", grupa="root")
         zmiana.assert_called_once()
-        self.assertEqual(zmiana.call_args.args[1:], (0, 0 if os.getgid() != 0 else -1))
+        self.assertEqual(zmiana.call_args.args[1:], (4242, 4243))
         self.assertEqual(wynik["zmieniono"], {"pliki": 1, "katalogi": 0})
 
     def test_acl_dodanie_odczyt_i_usuniecie(self) -> None:
@@ -313,6 +331,10 @@ class TestRekurencji(PrzypadekZKatalogiem):
     def tryb(self, nazwa: str) -> int:
         return os.lstat(self.k / nazwa).st_mode & 0o7777
 
+    def ustaw_drzewo(self, parametry: dict, zasady: u.Zasady = ZASADY) -> dict:
+        st = os.lstat(parametry["sciezka"])
+        return u.ustaw({"oczekiwany_ino": st.st_ino, "oczekiwany_dev": st.st_dev, **parametry}, zasady)
+
     def parametry(self, **dodatkowe) -> dict:
         return {"sciezka": str(self.k), "rekurencja": True, **dodatkowe}
 
@@ -320,12 +342,12 @@ class TestRekurencji(PrzypadekZKatalogiem):
         wynik = u.podglad(self.parametry(zawartosc={"prawa_plikow": "600", "prawa_katalogow": "700"}), ZASADY)
         self.assertEqual(wynik["wpisy"], {"pliki": 4, "katalogi": 3})
         self.assertEqual(wynik["do_zmiany"], {"pliki": 4, "katalogi": 2})
-        self.assertEqual(wynik["pominiete"], {"dowiazania": 1, "inne_systemy": 0, "chronione": 2, "specjalne": 1, "zbyt_gleboko": 0})
+        self.assertEqual(wynik["pominiete"], {"dowiazania": 1, "twarde_dowiazania": 0, "inne_systemy": 0, "chronione": 2, "specjalne": 1, "zbyt_gleboko": 0})
         self.assertEqual(self.tryb("a/plik.txt"), 0o644)
 
     def test_rozne_prawa_plikow_i_katalogow(self) -> None:
         podglad = u.podglad(self.parametry(zawartosc={"prawa_plikow": "640", "prawa_katalogow": "750", "setgid_katalogow": True}), ZASADY)
-        wynik = u.ustaw(self.parametry(zawartosc={"prawa_plikow": "640", "prawa_katalogow": "750", "setgid_katalogow": True},
+        wynik = self.ustaw_drzewo(self.parametry(zawartosc={"prawa_plikow": "640", "prawa_katalogow": "750", "setgid_katalogow": True},
                                        podglad_wpisow=sum(podglad["wpisy"].values())), ZASADY)
         self.assertEqual(wynik["bledy"], [])
         self.assertEqual((self.tryb("a/plik.txt"), self.tryb("a/b/glebia.txt"), self.tryb("korzen.txt")), (0o640, 0o640, 0o640))
@@ -338,12 +360,12 @@ class TestRekurencji(PrzypadekZKatalogiem):
 
     def test_zmiana_bez_podgladu_albo_po_zmianie_drzewa_jest_odrzucona(self) -> None:
         with self.assertRaises(BladPliku) as kontekst:
-            u.ustaw(self.parametry(zawartosc={"prawa_plikow": "600"}), ZASADY)
+            self.ustaw_drzewo(self.parametry(zawartosc={"prawa_plikow": "600"}), ZASADY)
         self.assertEqual(kontekst.exception.kod, "brak-podgladu")
         for numer in range(200):
             (self.k / "a" / f"n{numer}.txt").write_text("")
         with self.assertRaises(BladPliku) as kontekst:
-            u.ustaw(self.parametry(zawartosc={"prawa_plikow": "600"}, podglad_wpisow=7), ZASADY)
+            self.ustaw_drzewo(self.parametry(zawartosc={"prawa_plikow": "600"}, podglad_wpisow=7), ZASADY)
         self.assertEqual(kontekst.exception.kod, "zmiana-drzewa")
         self.assertEqual(self.tryb("a/plik.txt"), 0o644)
 
@@ -352,7 +374,7 @@ class TestRekurencji(PrzypadekZKatalogiem):
         parametry = self.parametry(acl=dodaj)
         podglad = u.podglad(parametry, ZASADY)
         try:
-            wynik = u.ustaw({**parametry, "podglad_wpisow": sum(podglad["wpisy"].values())}, ZASADY)
+            wynik = self.ustaw_drzewo({**parametry, "podglad_wpisow": sum(podglad["wpisy"].values())}, ZASADY)
         except BladPliku as odmowa:
             if odmowa.kod == "acl-niedostepne":
                 self.skipTest("system plików katalogu próbnego nie obsługuje ACL")
@@ -371,12 +393,13 @@ class TestRekurencji(PrzypadekZKatalogiem):
 
         parametry = self.parametry(wlasciciel="root")
         podglad = u.podglad(parametry, ZASADY)
-        with mock.patch.object(os, "fchown", zmien):
-            wynik = u.ustaw({**parametry, "podglad_wpisow": sum(podglad["wpisy"].values())}, ZASADY)
+        with mock.patch.object(os, "fchown", zmien), mock.patch.object(u, "_identyfikator", lambda rodzaj, nazwa, tylko: 4242):
+            wynik = self.ustaw_drzewo({**parametry, "podglad_wpisow": sum(podglad["wpisy"].values())}, ZASADY)
         self.assertEqual(len(wywolania), 7)
         self.assertEqual(wynik["liczba_bledow"], 1)
         self.assertEqual(len(wynik["bledy"]), 1)
         self.assertTrue(wynik["bledy"][0]["sciezka"].startswith(str(self.k)))
+        self.assertEqual(wynik["bledy"][0]["kod"], "eperm")
 
     def test_nie_wychodzi_na_inny_system_plikow(self) -> None:
         przejscie = u.Przejscie(u.plan_z_parametrow(self.parametry(zawartosc={"prawa_plikow": "600"})), ZASADY, False, 1e18)
@@ -404,11 +427,11 @@ class TestRekurencji(PrzypadekZKatalogiem):
             wynik = u.podglad(self.parametry(zawartosc={"prawa_plikow": "600"}), ZASADY)
         self.assertTrue(wynik["niepelny"])
         with mock.patch.object(u, "MAKS_WPISOW_DRZEWA", 2), self.assertRaises(BladPliku) as kontekst:
-            u.ustaw(self.parametry(zawartosc={"prawa_plikow": "600"}, podglad_wpisow=7), ZASADY)
+            self.ustaw_drzewo(self.parametry(zawartosc={"prawa_plikow": "600"}, podglad_wpisow=7), ZASADY)
         self.assertEqual(kontekst.exception.kod, "limit-wpisow")
 
     def test_rekurencja_na_pliku_dziala_jak_zwykla_zmiana(self) -> None:
-        wynik = u.ustaw({"sciezka": str(self.k / "korzen.txt"), "rekurencja": True, "prawa": "600"}, ZASADY)
+        wynik = self.ustaw_drzewo({"sciezka": str(self.k / "korzen.txt"), "rekurencja": True, "prawa": "600"}, ZASADY)
         self.assertFalse(wynik["rekurencja"])
         self.assertEqual(self.tryb("korzen.txt"), 0o600)
 
@@ -439,6 +462,7 @@ class TestWykonawcy(PrzypadekZKatalogiem):
         for uprzywilejowana in ("sudo", "docker", "adm", "shadow"):
             self.assertNotIn(uprzywilejowana, u.grupy_dozwolone())
         self.assertNotIn("sshd", u.konta_dozwolone())
+        self.assertNotIn("danaco-nexus", u.konta_dozwolone())
         self.assertEqual(u.konta_dozwolone()[0], "root")
 
     def test_grupa_ponizej_1000_ze_zwyklym_czlonkiem_jest_dozwolona(self) -> None:

@@ -27,7 +27,7 @@ function nowePliki() {
     "/srv": ["dane"], "/srv/dane": ["projekt", "notatki.txt"], "/srv/dane/projekt": ["glowny.txt", "wspolny"], "/srv/dane/projekt/wspolny": ["a.txt"],
     pliki: { "/etc/hosts": "127.0.0.1 localhost\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null, "/etc/logo.png": null,
       "/srv/dane/notatki.txt": "n\n", "/srv/dane/projekt/glowny.txt": "g\n", "/srv/dane/projekt/wspolny/a.txt": "a\n" },
-    uprawnienia: {},
+    uprawnienia: {}, tokenyUprawnien: {},
   };
 }
 let pliki = nowePliki();
@@ -415,14 +415,25 @@ http.createServer((zadanie, wynik) => {
         return odpowiedz(zadanie, wynik, 200, { ok: true, wpisy: cialo.sciezki.map(opisUprawnien), konta: ["root", "admin", "agent"], grupy: ["root", "danaco-projekty", "danaco-admini"] });
       case "/api/pliki/uprawnienia/podglad": {
         if (!cialo.sciezka.startsWith("/srv/")) return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "uprawnienia-systemowe", komunikat: `${cialo.sciezka}: to plik systemowy.` });
-        const liczby = cialo.rekurencja ? policzDrzewo(cialo.sciezka) : { pliki: 0, katalogi: 1 };
-        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, rekurencja: !!cialo.rekurencja, wpisy: liczby, do_zmiany: liczby, niepelny: false,
-          pominiete: { dowiazania: cialo.rekurencja ? 1 : 0, inne_systemy: 0, chronione: 0, specjalne: 0, zbyt_gleboko: 0 } });
+        const liczby = cialo.rekurencja ? policzDrzewo(cialo.sciezka) : (Array.isArray(pliki[cialo.sciezka]) ? { pliki: 0, katalogi: 1 } : { pliki: 1, katalogi: 0 });
+        const przed = opisUprawnien(cialo.sciezka);
+        const migawka = (w, g, o) => ({ wlasciciel: w, grupa: g, prawa: "0" + o });
+        const token = "token-podgladu-" + (licznik.tokenyUprawnien = (licznik.tokenyUprawnien || 0) + 1);
+        const { token_podgladu: _pomijany, ...parametry } = cialo;
+        pliki.tokenyUprawnien[token] = JSON.stringify(parametry);
+        const uwagi = cialo.prawa === "777" ? [{ kod: "bity-specjalne-zdjete", liczba: 1, przyklady: [cialo.sciezka] }] : [];
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, rekurencja: !!cialo.rekurencja, wpisy: liczby, do_zmiany: liczby, niepelny: false, ino: 7, dev: 1, uwagi,
+          pominiete: { dowiazania: cialo.rekurencja ? 1 : 0, twarde_dowiazania: cialo.rekurencja ? 2 : 0, inne_systemy: 0, chronione: 0, specjalne: 0, zbyt_gleboko: 0 },
+          bylo: migawka(przed.wlasciciel, przed.grupa, przed.oktalnie), bedzie: migawka(cialo.wlasciciel || przed.wlasciciel, cialo.grupa || przed.grupa, cialo.prawa || przed.oktalnie),
+          token_podgladu: token, wazny_s: 300 });
       }
       case "/api/pliki/uprawnienia/ustaw": {
         (licznik.uprawnienia = licznik.uprawnienia || []).push(cialo);
         if (!cialo.sciezka.startsWith("/srv/")) return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "uprawnienia-systemowe", komunikat: `${cialo.sciezka}: to plik systemowy.` });
-        if (cialo.rekurencja && !Number.isInteger(cialo.podglad_wpisow)) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "brak-podgladu", komunikat: "Zmianę zawartości katalogu poprzedza podgląd liczby wpisów." });
+        const { token_podgladu: token, ...parametry } = cialo;
+        const zapisany = pliki.tokenyUprawnien[token];
+        delete pliki.tokenyUprawnien[token];
+        if (zapisany !== JSON.stringify(parametry)) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "podglad-niewazny", komunikat: "Podgląd wygasł albo zmiany różnią się od podglądu. Pokaż zmiany jeszcze raz." });
         const przed = opisUprawnien(cialo.sciezka);
         const stan = pliki.uprawnienia[cialo.sciezka] = Object.assign({ wlasciciel: przed.wlasciciel, grupa: przed.grupa, oktalnie: przed.oktalnie, acl: przed.acl.wpisy }, pliki.uprawnienia[cialo.sciezka]);
         if (cialo.wlasciciel) stan.wlasciciel = cialo.wlasciciel;
@@ -434,9 +445,12 @@ http.createServer((zadanie, wynik) => {
         }
         const liczby = cialo.rekurencja ? policzDrzewo(cialo.sciezka) : (Array.isArray(pliki[cialo.sciezka]) ? { pliki: 0, katalogi: 1 } : { pliki: 1, katalogi: 0 });
         const jest = opisUprawnien(cialo.sciezka);
-        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, rekurencja: !!cialo.rekurencja, wpisy: liczby, zmieniono: liczby, bledy: [], liczba_bledow: 0,
-          pominiete: { dowiazania: 0, inne_systemy: 0, chronione: 0, specjalne: 0, zbyt_gleboko: 0 }, niepelny: false,
-          bylo: { wlasciciel: przed.wlasciciel, grupa: przed.grupa, prawa: "0" + przed.oktalnie }, jest: { wlasciciel: jest.wlasciciel, grupa: jest.grupa, prawa: "0" + jest.oktalnie } });
+        const bledy = cialo.rekurencja && cialo.zawartosc && cialo.zawartosc.prawa_plikow === "600" ? [{ sciezka: cialo.sciezka + "/glowny.txt", kod: "eperm", komunikat: "Operacja niedozwolona" }] : [];
+        const wolno = cialo.sciezka.endsWith("notatki.txt") ? 1500 : 0;
+        return setTimeout(() => odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, rekurencja: !!cialo.rekurencja, wpisy: liczby, zmieniono: liczby, bledy, liczba_bledow: bledy.length,
+          pominiete: { dowiazania: 0, twarde_dowiazania: 0, inne_systemy: 0, chronione: 0, specjalne: 0, zbyt_gleboko: 0 }, niepelny: false, uwagi: [],
+          dziennik_cofania: "/danaco-nexus/danaco-services/danaco-diagnostic/logs/uprawnienia-cofanie-probne.jsonl",
+          bylo: { wlasciciel: przed.wlasciciel, grupa: przed.grupa, prawa: "0" + przed.oktalnie }, jest: { wlasciciel: jest.wlasciciel, grupa: jest.grupa, prawa: "0" + jest.oktalnie } }), wolno);
       }
       case "/api/pliki/szukaj": {
         licznik.szukanie = cialo;
