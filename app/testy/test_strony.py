@@ -251,6 +251,12 @@ class TestKrzyzowegoSprawdzania(PrzypadekMonitora):
         self.assertEqual([a["cel"] for a in sekcja["alarmy"]], ["https:a.test"])
         self.assertIn("z tego samego serwera", sekcja["alarmy"][0]["tekst"])
 
+    def test_wlasny_cel_daje_alarm_gdy_stan_sasiada_jest_swiezy_ale_jego_pomiar_stary(self) -> None:
+        self.scenariusz.ustaw("a.test", Wynik(blad="odmowa"))
+        self.sasiedzi["danaco-server"] = (self.sekcja_sasiada([], ["https:a.test"], zmierzono=self.zegar.teraz - 3600), self.zegar.teraz + 360)
+        sekcja = self.cykl(3)
+        self.assertEqual([a["cel"] for a in sekcja["alarmy"]], ["https:a.test"])
+
     def test_cele_sasiada_sa_zapisane_na_dysku_i_uzywane_po_restarcie_bez_jego_stanu(self) -> None:
         self.sasiedzi["danaco-server"] = (self.sekcja_sasiada(self.cele_sasiada(), []), self.zegar.teraz)
         self.cykl()

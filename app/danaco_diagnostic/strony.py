@@ -264,10 +264,16 @@ class MonitorStron:
 
     @staticmethod
     def _swieze_wyniki_z_zewnatrz(sekcje: SekcjeSasiadow, teraz: float, ust: Strony) -> set[str]:
-        """Identyfikatory celów tego serwera, które drugi serwer sprawdził z zewnątrz w ostatnich minutach."""
+        """Identyfikatory celów tego serwera, które drugi serwer sprawdził z zewnątrz w ostatnich minutach.
+
+        Liczy się czas pomiaru w sekcji drugiego serwera, a nie tylko czas jej pobrania: gdy sprawdzanie tam utknęło, jego stan
+        nadal przychodzi świeży, ale wyniki są stare i nie mogą wyciszać alarmów z własnego sprawdzenia."""
         wynik: set[str] = set()
         for sekcja, pobrano in sekcje.values():
-            if not isinstance(sekcja, dict) or sekcja.get("dostepne") is False or pobrano is None or teraz - pobrano > MNOZNIK_NIESWIEZOSCI * ust.co_ile_s:
+            if not isinstance(sekcja, dict) or sekcja.get("dostepne") is False or pobrano is None:
+                continue
+            zmierzono = unix_z_iso(sekcja.get("zmierzono"))
+            if zmierzono is None or teraz - min(pobrano, zmierzono) > MNOZNIK_NIESWIEZOSCI * ust.co_ile_s:
                 continue
             for w in sekcja.get("wyniki", []):
                 if isinstance(w, dict) and w.get("droga") == "zewnatrz":
