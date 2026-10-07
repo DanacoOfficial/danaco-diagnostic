@@ -46,6 +46,38 @@ NAZWY_KRAJOW: dict[str, str] = {
     "ZA": "Republika Południowej Afryki", "ZM": "Zambia", "ZW": "Zimbabwe",
 }
 
+# Kody krajów w Search Console to trzyliterowe kody ISO 3166-1 (alfa-3).
+KODY_ALFA3: dict[str, str] = {
+    "AFG": "AF", "ALB": "AL", "DZA": "DZ", "ASM": "AS", "AND": "AD", "AGO": "AO", "AIA": "AI", "ATA": "AQ", "ATG": "AG",
+    "ARG": "AR", "ARM": "AM", "ABW": "AW", "AUS": "AU", "AUT": "AT", "AZE": "AZ", "BHS": "BS", "BHR": "BH", "BGD": "BD",
+    "BRB": "BB", "BLR": "BY", "BEL": "BE", "BLZ": "BZ", "BEN": "BJ", "BMU": "BM", "BTN": "BT", "BOL": "BO", "BES": "BQ",
+    "BIH": "BA", "BWA": "BW", "BRA": "BR", "IOT": "IO", "VGB": "VG", "BRN": "BN", "BGR": "BG", "BFA": "BF", "BDI": "BI",
+    "KHM": "KH", "CMR": "CM", "CAN": "CA", "CPV": "CV", "CYM": "KY", "CAF": "CF", "TCD": "TD", "CHL": "CL", "CHN": "CN",
+    "CXR": "CX", "CCK": "CC", "COL": "CO", "COM": "KM", "COK": "CK", "CRI": "CR", "HRV": "HR", "CUB": "CU", "CUW": "CW",
+    "CYP": "CY", "CZE": "CZ", "COD": "CD", "DNK": "DK", "DJI": "DJ", "DMA": "DM", "DOM": "DO", "ECU": "EC", "EGY": "EG",
+    "SLV": "SV", "GNQ": "GQ", "ERI": "ER", "EST": "EE", "ETH": "ET", "FLK": "FK", "FRO": "FO", "FJI": "FJ", "FIN": "FI",
+    "FRA": "FR", "GUF": "GF", "PYF": "PF", "GAB": "GA", "GMB": "GM", "GEO": "GE", "DEU": "DE", "GHA": "GH", "GIB": "GI",
+    "GRC": "GR", "GRL": "GL", "GRD": "GD", "GLP": "GP", "GUM": "GU", "GTM": "GT", "GGY": "GG", "GIN": "GN", "GNB": "GW",
+    "GUY": "GY", "HTI": "HT", "HND": "HN", "HKG": "HK", "HUN": "HU", "ISL": "IS", "IND": "IN", "IDN": "ID", "IRN": "IR",
+    "IRQ": "IQ", "IRL": "IE", "IMN": "IM", "ISR": "IL", "ITA": "IT", "CIV": "CI", "JAM": "JM", "JPN": "JP", "JEY": "JE",
+    "JOR": "JO", "KAZ": "KZ", "KEN": "KE", "KIR": "KI", "XKK": "XK", "KWT": "KW", "KGZ": "KG", "LAO": "LA", "LVA": "LV",
+    "LBN": "LB", "LSO": "LS", "LBR": "LR", "LBY": "LY", "LIE": "LI", "LTU": "LT", "LUX": "LU", "MAC": "MO", "MKD": "MK",
+    "MDG": "MG", "MWI": "MW", "MYS": "MY", "MDV": "MV", "MLI": "ML", "MLT": "MT", "MHL": "MH", "MTQ": "MQ", "MRT": "MR",
+    "MUS": "MU", "MYT": "YT", "MEX": "MX", "FSM": "FM", "MDA": "MD", "MCO": "MC", "MNG": "MN", "MNE": "ME", "MSR": "MS",
+    "MAR": "MA", "MOZ": "MZ", "MMR": "MM", "NAM": "NA", "NRU": "NR", "NPL": "NP", "NLD": "NL", "NCL": "NC", "NZL": "NZ",
+    "NIC": "NI", "NER": "NE", "NGA": "NG", "NIU": "NU", "NFK": "NF", "PRK": "KP", "MNP": "MP", "NOR": "NO", "OMN": "OM",
+    "PAK": "PK", "PLW": "PW", "PSE": "PS", "PAN": "PA", "PNG": "PG", "PRY": "PY", "PER": "PE", "PHL": "PH", "PCN": "PN",
+    "POL": "PL", "PRT": "PT", "PRI": "PR", "QAT": "QA", "COG": "CG", "REU": "RE", "ROU": "RO", "RUS": "RU", "RWA": "RW",
+    "BLM": "BL", "SHN": "SH", "KNA": "KN", "LCA": "LC", "MAF": "MF", "SPM": "PM", "VCT": "VC", "WSM": "WS", "SMR": "SM",
+    "STP": "ST", "SAU": "SA", "SEN": "SN", "SRB": "RS", "SYC": "SC", "SLE": "SL", "SGP": "SG", "SXM": "SX", "SVK": "SK",
+    "SVN": "SI", "SLB": "SB", "SOM": "SO", "ZAF": "ZA", "KOR": "KR", "SSD": "SS", "ESP": "ES", "LKA": "LK", "SDN": "SD",
+    "SUR": "SR", "SJM": "SJ", "SWZ": "SZ", "SWE": "SE", "CHE": "CH", "SYR": "SY", "TWN": "TW", "TJK": "TJ", "TZA": "TZ",
+    "THA": "TH", "TLS": "TL", "TGO": "TG", "TKL": "TK", "TON": "TO", "TTO": "TT", "TUN": "TN", "TUR": "TR", "TKM": "TM",
+    "TCA": "TC", "TUV": "TV", "VIR": "VI", "UGA": "UG", "UKR": "UA", "ARE": "AE", "GBR": "GB", "USA": "US", "URY": "UY",
+    "UZB": "UZ", "VUT": "VU", "VAT": "VA", "VEN": "VE", "VNM": "VN", "WLF": "WF", "ESH": "EH", "YEM": "YE", "ZMB": "ZM",
+    "ZWE": "ZW", "ALA": "AX",
+}
+
 NAZWY_MIAST_POLSKICH: dict[str, str] = {
     "Warsaw": "Warszawa", "Krakow": "Kraków", "Lodz": "Łódź", "Wroclaw": "Wrocław", "Poznan": "Poznań", "Gdansk": "Gdańsk",
     "Szczecin": "Szczecin", "Bydgoszcz": "Bydgoszcz", "Lublin": "Lublin", "Bialystok": "Białystok", "Katowice": "Katowice",
@@ -62,10 +94,26 @@ NAZWY_MIAST_POLSKICH: dict[str, str] = {
 }
 
 
+NAZWY_JEZYKOW: dict[str, str] = {
+    "pl": "polski", "en": "angielski", "de": "niemiecki", "fr": "francuski", "es": "hiszpański", "it": "włoski", "ru": "rosyjski", "uk": "ukraiński",
+    "cs": "czeski", "sk": "słowacki", "nl": "niderlandzki", "pt": "portugalski", "sv": "szwedzki", "no": "norweski", "nb": "norweski", "da": "duński",
+    "fi": "fiński", "tr": "turecki", "zh": "chiński", "ja": "japoński", "ko": "koreański", "ar": "arabski", "he": "hebrajski", "hu": "węgierski",
+    "ro": "rumuński", "bg": "bułgarski", "hr": "chorwacki", "sr": "serbski", "sl": "słoweński", "lt": "litewski", "lv": "łotewski", "et": "estoński",
+    "el": "grecki", "hi": "hindi", "id": "indonezyjski", "vi": "wietnamski", "th": "tajski", "be": "białoruski",
+}
+
+
 def nazwa_kraju(kod: str | None) -> str:
     if not kod:
         return "Nieznany kraj"
     return NAZWY_KRAJOW.get(kod.upper(), kod.upper())
+
+
+def nazwa_kraju_alfa3(kod: str | None) -> str:
+    if not kod:
+        return "Nieznany kraj"
+    alfa2 = KODY_ALFA3.get(kod.upper())
+    return nazwa_kraju(alfa2) if alfa2 else kod.upper()
 
 
 def nazwa_miasta(miasto: str | None) -> str:

@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from .dziennik import dziennik
+from .kraje import nazwa_kraju_alfa3
 from .odwiedziny_baza import Baza, dni_zakresu, dzien_z_czasu
 from .ustawienia import SearchConsole
 from .uwierzytelnianie import BladAkcji
@@ -283,6 +284,19 @@ def _rozwin(wiersz: sqlite3.Row) -> dict[str, Any]:
     }
 
 
+NAZWY_URZADZEN_GOOGLE = {"MOBILE": "Telefon", "DESKTOP": "Komputer", "TABLET": "Tablet"}
+
+
+def _nazwa_pozycji(wymiar: str, klucz: str) -> str:
+    if wymiar == "kraj":
+        return nazwa_kraju_alfa3(klucz)
+    if wymiar == "urzadzenie":
+        return NAZWY_URZADZEN_GOOGLE.get(klucz.upper(), klucz)
+    if wymiar == "strona":
+        return klucz.removeprefix("https://").removeprefix("http://")
+    return klucz
+
+
 def zestawienie(polaczenie: sqlite3.Connection, parametry: dict[str, Any]) -> dict[str, Any]:
     """Wyniki wyszukiwania Google dla okresu: sumy, wykres po dniach, zapytania, strony, kraje i urządzenia."""
     meta = {m["klucz"]: m["wartosc"] for m in polaczenie.execute("SELECT klucz, wartosc FROM meta WHERE klucz = 'gsc_blad'")}
@@ -314,7 +328,7 @@ def zestawienie(polaczenie: sqlite3.Connection, parametry: dict[str, Any]) -> di
             f"SELECT wartosc, SUM(klikniecia) AS klikniecia, SUM(wyswietlenia) AS wyswietlenia, SUM(pozycja_razy_wyswietlenia) AS pozycja {podstawa} AND wymiar = ? "
             "GROUP BY wartosc ORDER BY SUM(klikniecia) DESC, SUM(wyswietlenia) DESC LIMIT ?", (*argumenty, wymiar, WIERSZY_NA_LISTE),
         ).fetchall()
-        wynik["listy"][wymiar] = [_rozwin(w) for w in wiersze]
+        wynik["listy"][wymiar] = [{**_rozwin(w), "nazwa": _nazwa_pozycji(wymiar, w["wartosc"])} for w in wiersze]
     return wynik
 
 

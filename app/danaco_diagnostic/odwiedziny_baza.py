@@ -109,7 +109,7 @@ class Baza:
         self.katalog = katalog
         self.sciezka = katalog / NAZWA_PLIKU
         self.blokada = threading.RLock()
-        katalog.mkdir(parents=True, exist_ok=True)
+        katalog.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.polaczenie = self._otworz(zapis=True)
         self.polaczenie.executescript(SCHEMAT)
         self.polaczenie.execute("INSERT OR IGNORE INTO meta (klucz, wartosc) VALUES ('wersja_schematu', ?)", (str(WERSJA_SCHEMATU),))

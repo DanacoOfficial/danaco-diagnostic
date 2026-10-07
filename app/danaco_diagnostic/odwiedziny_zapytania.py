@@ -11,7 +11,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from typing import Any
 
-from .kraje import NAZWY_KRAJOW, NAZWY_MIAST_POLSKICH
+from .kraje import NAZWY_JEZYKOW, NAZWY_KRAJOW, NAZWY_MIAST_POLSKICH, nazwa_kraju, nazwa_miasta
 from .odwiedziny_baza import dni_zakresu, dzien_z_czasu, poczatek_dnia
 from .odwiedziny_zbieranie import GRUPA_TESTOWE, GRUPA_USLUGI, GRUPA_WITRYNY
 from .uwierzytelnianie import BladAkcji
@@ -204,6 +204,54 @@ def przeglad(polaczenie: sqlite3.Connection, parametry: dict[str, Any], teraz: f
     }
 
 
+NAZWY_TYPOW_ZRODEL = {
+    "bezpośrednio": "Wejście bezpośrednie", "wyszukiwarka": "Wyszukiwarki", "serwis społecznościowy": "Serwisy społecznościowe", "kampania": "Kampanie", "inna strona": "Inne strony",
+}
+NAZWY_URZADZEN = {"komputer": "Komputer", "telefon": "Telefon", "tablet": "Tablet", "inne": "Inne"}
+OPISY_KODOW_HTTP = {
+    "400": "złe żądanie", "401": "brak logowania", "403": "brak dostępu", "404": "nie znaleziono", "405": "niedozwolona metoda", "408": "przekroczony czas żądania",
+    "410": "usunięte", "413": "za duże żądanie", "429": "za dużo żądań", "500": "błąd serwera", "502": "błąd bramy", "503": "usługa niedostępna", "504": "brama bez odpowiedzi",
+}
+
+
+def nazwa_pozycji(wymiar: str, klucz: str) -> str:
+    """Nazwa pozycji zestawienia do pokazania na stronie (po polsku) z klucza zapisanego w agregatach."""
+    if wymiar == "kraj":
+        return nazwa_kraju(None if klucz == "?" else klucz)
+    if wymiar == "miasto":
+        kraj, _, miasto = klucz.partition("|")
+        if kraj == "?" and miasto == "?":
+            return "Nieznane miejsce"
+        return f"{nazwa_miasta(None if miasto == '?' else miasto)}, {nazwa_kraju(None if kraj == '?' else kraj)}"
+    if wymiar == "firma":
+        numer, _, nazwa = klucz.partition("|")
+        if not nazwa:
+            return "Nieznany dostawca"
+        return f"{nazwa} (AS{numer})" if numer not in ("", "0") else nazwa
+    if wymiar == "zrodlo_typ":
+        return NAZWY_TYPOW_ZRODEL.get(klucz, klucz or "Nieznane")
+    if wymiar == "zrodlo":
+        typ, _, nazwa = klucz.partition("|")
+        if typ == "bezpośrednio" or not nazwa:
+            return NAZWY_TYPOW_ZRODEL.get(typ, typ or "Nieznane")
+        return f"{nazwa} ({typ})"
+    if wymiar == "urzadzenie":
+        return NAZWY_URZADZEN.get(klucz, klucz)
+    if wymiar == "jezyk":
+        return "Nieznany" if klucz == "?" else NAZWY_JEZYKOW.get(klucz, klucz)
+    if wymiar == "blad_status":
+        opis = OPISY_KODOW_HTTP.get(klucz)
+        return f"{klucz} — {opis}" if opis else klucz
+    return klucz
+
+
+def dodaj_nazwy(wynik: dict[str, Any]) -> None:
+    for nazwa_listy in ("listy", "listy_roboty"):
+        for wymiar, pozycje in wynik[nazwa_listy].items():
+            for pozycja in pozycje:
+                pozycja["nazwa"] = nazwa_pozycji(wymiar, pozycja["klucz"])
+
+
 def scal_przeglad(wyniki: list[dict[str, Any]]) -> dict[str, Any]:
     """Sumuje przeglądy z kilku serwerów; goście z różnych serwerów są różnymi gośćmi (witryna leży na jednym serwerze)."""
     pierwszy = wyniki[0]
@@ -229,6 +277,7 @@ def scal_przeglad(wyniki: list[dict[str, Any]]) -> dict[str, Any]:
             posortowane = sorted(suma.items(), key=lambda x: (-x[1]["wizyty"], -x[1]["odslony"], x[0]))[:WIERSZY_NA_LISTE]
             scalone[nazwa_listy][wymiar] = [{"klucz": k, **v} for k, v in posortowane]
     scalone["powody"] = [w["powod"] for w in wyniki if w.get("powod")]
+    dodaj_nazwy(scalone)
     return scalone
 
 
@@ -294,7 +343,8 @@ def _wiersz_wizyty(w: sqlite3.Row, serwer: str) -> dict[str, Any]:
     czas = int(w["ostatnia_odslona"] - w["pierwsza_odslona"]) if w["odslon"] >= 2 and w["ostatnia_odslona"] is not None else None
     return {
         "id": f"{serwer}:{w['id']}", "serwer": serwer, "poczatek": int(w["poczatek"]), "koniec": int(w["koniec"]), "witryna": w["witryna"], "ip": w["ip"],
-        "kraj": w["kraj"] or "", "miasto": w["miasto"] or "", "firma": w["firma"] or "", "zrodlo_typ": w["zrodlo_typ"] or "", "zrodlo": w["zrodlo"] or "",
+        "kraj": w["kraj"] or "", "kraj_nazwa": nazwa_kraju(w["kraj"]) if w["kraj"] else "", "miasto": w["miasto"] or "",
+        "miasto_nazwa": nazwa_miasta(w["miasto"]) if w["miasto"] else "", "firma": w["firma"] or "", "zrodlo_typ": w["zrodlo_typ"] or "", "zrodlo": w["zrodlo"] or "",
         "odslon": int(w["odslon"]), "bledow": int(w["bledow"]), "czas_s": czas, "wejscie": w["wejscie"], "wyjscie": w["wyjscie"], "jezyk": w["jezyk"] or "",
         "urzadzenie": w["urzadzenie"], "system": w["system"], "przegladarka": w["przegladarka"], "robot": w["robot"], "rodzaj_robota": w["rodzaj_robota"],
         "robot_potwierdzony": None if w["weryfikacja"] is None else bool(w["weryfikacja"]),

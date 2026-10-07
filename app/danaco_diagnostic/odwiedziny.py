@@ -47,6 +47,8 @@ class Odwiedziny:
         self._pobieranie_gsc: Pobieranie | None = None
         self._blokada = threading.Lock()
         self._podreczne: dict[str, tuple[float, dict[str, Any]]] = {}
+        # Program wykonujący zapytania na drugim serwerze; przedsionek podstawia tu testowaną wersję zamiast zainstalowanej.
+        self.program_zdalny: list[str] = [NAKLADKA]
 
     # --- wątek zbierania -----------------------------------------------------------------------
 
@@ -109,7 +111,7 @@ class Odwiedziny:
         sasiad = ustawienia.sasiad(serwer)
         if sasiad is None or not sasiad.ssh:
             raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście.")
-        polecenie = ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([NAKLADKA, "odwiedziny", nazwa, json.dumps(parametry, ensure_ascii=False)]))
+        polecenie = ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, "odwiedziny", nazwa, json.dumps(parametry, ensure_ascii=False)]))
         try:
             wynik = subprocess.run(polecenie, capture_output=True, timeout=LIMIT_ZDALNY_S, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL, check=False)
         except (OSError, subprocess.TimeoutExpired) as blad:

@@ -144,6 +144,9 @@ class TestZapytan(PodstawaOdwiedzin):
         roboty = q.wizyty(self.baza_wiz.polaczenie, q.normalizuj({"okres": "dzis", "kto": "roboty"}, self.zegar.teraz), "danaco-nexus")["wizyty"]
         googlebot = next(w for w in roboty if w["robot"] == "Googlebot")
         self.assertEqual((googlebot["rodzaj_robota"], googlebot["robot_potwierdzony"], googlebot["kraj"], googlebot["firma"]), ("wyszukiwarka", None, "US", "Google LLC"))
+        self.assertEqual((googlebot["kraj_nazwa"], googlebot["miasto_nazwa"]), ("Stany Zjednoczone", "Mountain View"))
+        polak = q.wizyty(self.baza_wiz.polaczenie, q.normalizuj({"okres": "dzis", "ip": "91.201.1.1"}, self.zegar.teraz), "x")["wizyty"][0]
+        self.assertEqual((polak["kraj_nazwa"], polak["miasto_nazwa"]), ("Polska", "Warszawa"))
 
     def test_szczegoly_wizyty(self) -> None:
         wizyty = q.wizyty(self.baza_wiz.polaczenie, q.normalizuj({"okres": "dzis", "ip": "91.201.1.1"}, self.zegar.teraz), "danaco-nexus")["wizyty"]
@@ -171,6 +174,22 @@ class TestZapytan(PodstawaOdwiedzin):
         self.assertEqual(scalony["witryny"], sorted(set(a["witryny"]) | set(b["witryny"])))
         self.assertEqual({p["klucz"]: p["wizyty"] for p in scalony["listy"]["kraj"]}["PL"], 3 + 1 + 1)
         self.assertEqual(sum(p["ludzie"]["wizyty"] for p in scalony["szereg"]["punkty"]), scalony["ludzie"]["wizyty"])
+
+    def test_nazwy_pozycji_po_polsku(self) -> None:
+        przypadki = {
+            ("kraj", "PL"): "Polska", ("kraj", "?"): "Nieznany kraj", ("kraj", "ZZ"): "ZZ", ("miasto", "PL|Warsaw"): "Warszawa, Polska",
+            ("miasto", "US|Mountain View"): "Mountain View, Stany Zjednoczone", ("miasto", "PL|?"): "Nieznane miasto, Polska", ("miasto", "?|?"): "Nieznane miejsce",
+            ("firma", "16276|OVH SAS"): "OVH SAS (AS16276)", ("firma", "0|"): "Nieznany dostawca", ("zrodlo", "bezpośrednio|"): "Wejście bezpośrednie",
+            ("zrodlo", "wyszukiwarka|Google"): "Google (wyszukiwarka)", ("zrodlo_typ", "serwis społecznościowy"): "Serwisy społecznościowe", ("urzadzenie", "telefon"): "Telefon",
+            ("jezyk", "pl"): "polski", ("jezyk", "?"): "Nieznany", ("jezyk", "xx"): "xx", ("blad_status", "404"): "404 — nie znaleziono", ("blad_status", "418"): "418",
+            ("strona", "/cennik"): "/cennik",
+        }
+        for (wymiar, klucz), oczekiwana in przypadki.items():
+            self.assertEqual(q.nazwa_pozycji(wymiar, klucz), oczekiwana, (wymiar, klucz))
+        wynik = q.scal_przeglad([self.przeglad(grupa="wszystkie")])
+        self.assertEqual(wynik["listy"]["kraj"][0]["nazwa"], "Polska")
+        self.assertEqual(wynik["listy"]["miasto"][0]["nazwa"], "Warszawa, Polska")
+        self.assertTrue(all("nazwa" in p for lista in wynik["listy_roboty"].values() for p in lista))
 
     def test_scalanie_witryn_wybiera_serwer_z_danymi(self) -> None:
         pusty = {"ok": True, "serwer": "danaco-server", "historia_wczytana": False, "ostatni_cykl": None,

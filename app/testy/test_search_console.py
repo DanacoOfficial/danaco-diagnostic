@@ -243,8 +243,9 @@ class TestPobierania(PrzypadekZKatalogiem):
         self.assertEqual([z["klucz"] for z in zapytania], ["kancelaria", "adwokat"])
         self.assertAlmostEqual(zapytania[0]["pozycja"], 2.0)
         self.assertAlmostEqual(zapytania[1]["ctr"], 4 / 60)
-        self.assertEqual([k["klucz"] for k in wynik["listy"]["kraj"]], ["pol", "usa"])
-        self.assertEqual([u["klucz"] for u in wynik["listy"]["urzadzenie"]], ["MOBILE", "DESKTOP"])
+        self.assertEqual([(k["klucz"], k["nazwa"]) for k in wynik["listy"]["kraj"]], [("pol", "Polska"), ("usa", "Stany Zjednoczone")])
+        self.assertEqual([(u["klucz"], u["nazwa"]) for u in wynik["listy"]["urzadzenie"]], [("MOBILE", "Telefon"), ("DESKTOP", "Komputer")])
+        self.assertEqual(wynik["listy"]["strona"][0]["nazwa"], "a.pl/")
         jedna = sc.zestawienie(self.baza.polaczenie, {"od": "2026-09-24", "do": "2026-09-30", "wlasciwosc": "sc-domain:a.pl"})
         self.assertEqual(jedna["razem"]["klikniecia"], 10)
 

@@ -26,7 +26,23 @@ class TestKlasyfikacji(unittest.TestCase):
     def test_sciezka_bez_zapytania_i_z_dekodowaniem(self) -> None:
         self.assertEqual(sciezka_zadania("/instytucje/%C5%82%C3%B3d%C5%BA?a=1#x"), "/instytucje/łódź")
         self.assertEqual(sciezka_zadania("?a=1"), "/")
-        self.assertEqual(len(sciezka_zadania("/" + "a" * 1000)), 300)
+        self.assertEqual(len(sciezka_zadania("/" + "slowo-" * 200)), 300)
+
+    def test_identyfikatory_w_sciezce_sa_maskowane(self) -> None:
+        przypadki = {
+            "/wynik/3f2504e0-4f89-11d3-9a0c-0305e82c3301": "/wynik/:id",
+            "/dostep/0123456789abcdef0123": "/dostep/:id",
+            "/s/Ab3dE5gH7jK9mN1pQ3": "/s/:id",
+            "/t/AbCdEfGhIjKlMnOpQrSt1-": "/t/:id",
+            "/instytucje/jednostka/1534": "/instytucje/jednostka/1534",
+            "/cennik-i-zastosowania-programu": "/cennik-i-zastosowania-programu",
+            "/abcdefghijklmnopqrstuvwxyz": "/abcdefghijklmnopqrstuvwxyz",
+            "/a/deadbeef": "/a/deadbeef",
+            "/odbierz?token=sekret&utm_source=x": "/odbierz",
+            "/a/3f2504e0-4f89-11d3-9a0c-0305e82c3301/b/0123456789abcdef0123?x=1": "/a/:id/b/:id",
+        }
+        for wejscie, oczekiwane in przypadki.items():
+            self.assertEqual(sciezka_zadania(wejscie), oczekiwane, wejscie)
 
     def test_grupy_witryn(self) -> None:
         ust = UstawieniaOdwiedzin(witryny=("example.pl", "www.example.pl"))
