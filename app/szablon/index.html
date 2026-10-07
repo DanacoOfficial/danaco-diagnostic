@@ -5189,6 +5189,9 @@ const PACZKA_ROZMIAROW = 40;
 const PROG_PILNEGO_S = 3 * 3600;
 const LIMIT_KOSZA_MS = 75000;
 const LIMIT_PRZYWRACANIA_MS = 3800000;
+// Serwer przyjmuje w jednym żądaniu do 100 wpisów i 16 KiB treści, więc większe zaznaczenie idzie paczkami.
+const PACZKA_AKCJI_KOSZA = 100;
+const PACZKA_AKCJI_KOSZA_B = 12000;
 const SORTOWANIE_KOSZA = {
   usunieto: { etykieta: "Usunięto", klucz: (w) => ms(w.usunieto) || 0, kierunek: -1 },
   nazwa: { etykieta: "Nazwa", klucz: (w) => w.nazwa.toLocaleLowerCase("pl"), kierunek: 1 },
@@ -5274,28 +5277,46 @@ function opisWynikuKosza(wyniki, czynnosc) {
   if (bledy.length > 3) czesci.push("Pozostałe błędy: " + (bledy.length - 3) + ".");
   return { ok: !zniknely.length && !bledy.length, tekst: czesci.join(" ") };
 }
+async function akcjaKoszaPaczkami(sciezkaApi, serwer, sciezki, dodatkowe) {
+  const koder = new TextEncoder();
+  const wyniki = [];
+  let i = 0;
+  while (i < sciezki.length) {
+    const paczka = [];
+    let bajtyPaczki = 0;
+    while (i < sciezki.length && paczka.length < PACZKA_AKCJI_KOSZA) {
+      const bajty = koder.encode(JSON.stringify(sciezki[i])).length + 1;
+      if (paczka.length && bajtyPaczki + bajty > PACZKA_AKCJI_KOSZA_B) break;
+      bajtyPaczki += bajty;
+      paczka.push(sciezki[i++]);
+    }
+    const w = await zapytaniePlikow(sciezkaApi, { serwer, wpisy: paczka, ...dodatkowe }, LIMIT_PRZYWRACANIA_MS);
+    if (!w.ok) return { ok: false, blad: w.blad, wyniki };
+    wyniki.push(...tablica(w.dane.wyniki));
+  }
+  return { ok: true, wyniki };
+}
 async function przywrocWpisyKosza(serwer, sciezki, konflikt) {
   const kz = app.kosz;
   if (kz.zajete || !sciezki.length) return;
   kz.zajete = "przywroc";
   kz.komunikat = null;
   odswiezWidok();
-  const w = await zapytaniePlikow("/api/kosz/przywroc", { serwer, wpisy: sciezki, konflikt }, LIMIT_PRZYWRACANIA_MS);
+  const w = await akcjaKoszaPaczkami("/api/kosz/przywroc", serwer, sciezki, { konflikt });
   kz.zajete = null;
-  if (!w.ok) {
+  if (!w.ok && !w.wyniki.length) {
     if (w.blad) kz.komunikat = { ok: false, tekst: w.blad };
     odswiezWidok();
     return;
   }
-  const wyniki = tablica(w.dane.wyniki);
-  const konflikty = wyniki.filter((x) => x.status === "konflikt");
-  const inne = wyniki.filter((x) => x.status !== "konflikt");
+  const konflikty = w.wyniki.filter((x) => x.status === "konflikt");
+  const inne = w.wyniki.filter((x) => x.status !== "konflikt");
   for (const x of inne) if (x.status === "przywrocono") kz.zaznaczone.delete(x.wpis);
   const opis = opisWynikuKosza(inne, "Przywrócono");
-  kz.komunikat = inne.length ? opis : null;
+  kz.komunikat = w.ok ? (inne.length ? opis : null) : { ok: false, tekst: [opis.tekst, w.blad].filter(Boolean).join(" ") };
   odswiezWidok();
   pobierzKosz(serwer, true);
-  if (konflikty.length) otworzOknoKonfliktow(serwer, konflikty);
+  if (w.ok && konflikty.length) otworzOknoKonfliktow(serwer, konflikty);
 }
 async function usunWpisyKosza(serwer, sciezki) {
   const kz = app.kosz;
@@ -5303,14 +5324,14 @@ async function usunWpisyKosza(serwer, sciezki) {
   kz.zajete = "usun";
   kz.komunikat = null;
   odswiezWidok();
-  const w = await zapytaniePlikow("/api/kosz/usun", { serwer, wpisy: sciezki }, LIMIT_PRZYWRACANIA_MS);
+  const w = await akcjaKoszaPaczkami("/api/kosz/usun", serwer, sciezki, {});
   kz.zajete = null;
   kz.usuwany = null;
   kz.usuwanieZaznaczonych = false;
-  if (w.ok) {
-    const wyniki = tablica(w.dane.wyniki);
-    for (const x of wyniki) if (x.status === "usunieto") kz.zaznaczone.delete(x.wpis);
-    kz.komunikat = opisWynikuKosza(wyniki, "Usunięto z kosza na stałe");
+  if (w.wyniki.length) {
+    for (const x of w.wyniki) if (x.status === "usunieto") kz.zaznaczone.delete(x.wpis);
+    const opis = opisWynikuKosza(w.wyniki, "Usunięto z kosza na stałe");
+    kz.komunikat = w.ok ? opis : { ok: false, tekst: [opis.tekst, w.blad].filter(Boolean).join(" ") };
     pobierzKosz(serwer, true);
   } else if (w.blad) {
     kz.komunikat = { ok: false, tekst: w.blad };
