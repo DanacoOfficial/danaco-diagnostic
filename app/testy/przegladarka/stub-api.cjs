@@ -11,9 +11,14 @@ const nasluch = process.argv[2];
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 // Szczegóły stron (szereg czasów odpowiedzi i przerwy) leżą obok pliku stanu: identyfikator celu → serwer sprawdzający → lista dróg.
 const szczegolyStron = JSON.parse(fs.readFileSync(path.join(path.dirname(process.argv[3]), "szczegoly-stron.json"), "utf8"));
-let scenariusz = { przygotuj: "ok", wykonaj: "ok", stan: "ok", sesja: "ok", wygasa_s: 120 };
+let scenariusz = { przygotuj: "ok", wykonaj: "ok", stan: "ok", sesja: "ok", wygasa_s: 120, dostep: "roznice" };
 let licznik = { przygotuj: 0, wykonaj: 0, stan: 0, szczegoly: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null };
 let numerTokenu = 0;
+// Dostęp: gotowe odpowiedzi „sprawdź dostęp” (wariant wybiera scenariusz.dostep), zapisane z prawdziwego kodu i pilnowane przez test Pythona.
+const DOSTEP_PROBNY = JSON.parse(fs.readFileSync(path.join(__dirname, "dostep-probny.json"), "utf8"));
+const AKCJE_DOSTEPU = ["zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz"];
+const AKCJE_Z_KLUCZAMI = ["zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "usun-obcy-klucz"];
+const akcjeTokenow = {};
 // Dodawanie serwera: każde odpytanie przesuwa etap; scenariusz.dodawanie "ok" kończy sukcesem, "brak-dostepu" błędem SSH.
 let dodawanie = null;
 const ETAPY_DODAWANIA = ["dostep", "instalacja", "polaczenie"];
@@ -97,10 +102,13 @@ function odpowiedz(zadanie, wynik, kod, tresc) {
 
 function przygotowanie(cialo) {
   const restartSerwera = cialo && cialo.akcja === "restart-serwera";
+  const zKluczami = cialo && AKCJE_Z_KLUCZAMI.includes(cialo.akcja);
+  const token = "token-" + (++numerTokenu);
+  akcjeTokenow[token] = cialo && cialo.akcja;
   const zatrzymanie = cialo && cialo.akcja === "zatrzymaj-usluge";
   return {
     ok: true,
-    token: "token-" + (++numerTokenu),
+    token,
     opis: `Wykonać akcję ${cialo && cialo.akcja} na serwerze ${cialo && cialo.serwer}?`,
     skutek: "Skutek próbny.",
     ostrzezenia: zatrzymanie
@@ -113,7 +121,9 @@ function przygotowanie(cialo) {
     szczegoly: zatrzymanie
       ? [{ etykieta: "Stan", wartosc: "działa" }, { etykieta: "Zatrzymają się razem z nią", wartosc: "danaco-worker-probny.service" }, { etykieta: "Witryny kierujące do niej ruch", wartosc: "panel.example.pl" }]
       : [{ etykieta: "Stan", wartosc: "dziala" }],
-    potwierdzenie_dodatkowe: restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" } : null,
+    potwierdzenie_dodatkowe: restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" }
+      : (cialo && cialo.akcja === "usun-obcy-klucz" ? { wpisz: "usuń klucz", tekst: "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz" }
+        : (zKluczami ? { wpisz: "klucze", tekst: "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze" } : null)),
     wygasa_s: scenariusz.wygasa_s,
   };
 }
@@ -148,9 +158,14 @@ function szczegolyZadania(cialo) {
     dziennik_przebieg: "a".repeat(32), pobrano: czas(0) };
 }
 
-function wykonanie(zadanie, wynik) {
+function wykonanie(zadanie, wynik, cialo) {
   licznik.wykonaj += 1;
   const s = scenariusz.wykonaj;
+  const akcja = cialo && akcjeTokenow[cialo.token];
+  if (s === "ok" && AKCJE_DOSTEPU.includes(akcja)) {
+    licznik.wykonanieDostepu = { akcja, potwierdzenie: cialo.potwierdzenie };
+    return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Dostęp przywrócony (2 zmiany).", szczegoly: {}, wiersze: ["Konto admin: dodano klucz danaco-admin@danaco-pc.", "Przywrócono plik ustawień sshd 40-danaco-root-sftp.conf."] });
+  }
   if (s === "ok") {
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Akcja została wykonana.", szczegoly: { jednostka: "danaco-caddy.service", stan: "active", pod_stan: "running" } });
   }
@@ -230,6 +245,10 @@ http.createServer((zadanie, wynik) => {
         if (scenariusz.stan === "smieci") return odpowiedz(zadanie, wynik, 200, "<html>to nie jest JSON</html>");
         if (scenariusz.stan === "zerwij") return zadanie.socket.destroy();
         return odpowiedz(zadanie, wynik, 200, stan);
+      case "/api/dostep/sprawdz":
+        licznik.dostep = (licznik.dostep || 0) + 1;
+        if (scenariusz.dostep === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Nie udało się sprawdzić dostępu." });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, serwer: cialo && cialo.serwer, dostep: Object.assign({}, DOSTEP_PROBNY[scenariusz.dostep] || DOSTEP_PROBNY.roznice, { serwer: cialo && cialo.serwer }) });
       case "/api/zadania/szczegoly":
         licznik.szczegolyZadania = (licznik.szczegolyZadania || 0) + 1;
         licznik.ostatnieSzczegolyZadania = cialo;
@@ -250,7 +269,7 @@ http.createServer((zadanie, wynik) => {
         return odpowiedz(zadanie, wynik, 409, { ok: false, kod: scenariusz.przygotuj, komunikat: `Komunikat usługi dla kodu ${scenariusz.przygotuj}.` });
       case "/api/akcje/wykonaj":
         licznik.ostatnieWykonanie = { haslo: !!(cialo && cialo.haslo), autoryzacja: zadanie.headers.authorization || null };
-        return wykonanie(zadanie, wynik);
+        return wykonanie(zadanie, wynik, cialo);
       case "/api/sesja/zaloguj":
         licznik.zaloguj += 1;
         if (cialo && cialo.haslo === "zablokowane") return odpowiedz(zadanie, wynik, 423, { ok: false, kod: "haslo-zablokowane", komunikat: "Logowanie jest zablokowane po 5 błędnych hasłach. Ustaw nowe hasło linkiem z e-maila albo przez „Nie pamiętam hasła”." });

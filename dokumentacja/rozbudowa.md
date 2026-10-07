@@ -316,10 +316,10 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | wdrożone 3802298 (07.10.2026) |
 | 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | zbudowane na gałęzi `funkcja-strony`, czeka na weryfikację i wydanie |
 | 10 | Aplikacja na telefon (PWA): ikona, odcisk, powiadomienia push o alarmach | wdrożone 3802298 (07.10.2026) |
-| 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | zbudowane i zweryfikowane na gałęzi `funkcja-uslugi`, scalone z funkcją 5 na gałęzi `scalanie-uslugi-zadania` |
-| 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | zbudowane i zweryfikowane na gałęzi `funkcja-zadania`, scalone z funkcją 3 na gałęzi `scalanie-uslugi-zadania` |
+| 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | wdrożone 952167e (07.10.2026) |
+| 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | wdrożone 952167e (07.10.2026) |
 | 6 | Kosz w eksploratorze: przeglądanie i przywracanie | wdrożone 3802298 (07.10.2026) |
-| 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | do zrobienia |
+| 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | zbudowane na gałęzi `funkcja-dostep`, poprawki po weryfikacji naniesione; „odblokuj Claude” celowo niezbudowane (hasło tylko z czatu); ponowne uruchomienie dysków sieciowych celowo niezbudowane (tylko diagnoza, patrz dziennik); po wydaniu właściciel zapamiętuje wzorzec na każdym serwerze |
 
 - 07.10.2026, funkcja 3 (gałąź `funkcja-uslugi`): zarządzanie usługami systemd ze strony (`zarzadzanie_uslugami.py`; akcje
   `zatrzymaj-usluge`, `uruchom-usluge`, `wlacz-usluge-przy-starcie`, `wylacz-usluge-przy-starcie` i dotychczasowe
@@ -410,3 +410,17 @@ Nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez właści
   lokalnie tylko wtedy, gdy drugi serwer nie ma ich świeżych wyników z zewnątrz. Pułapka: gdy drugi serwer przestaje odpowiadać,
   sprawdzanie lokalne rusza po utracie świeżości (3 cykle), a alarm po `potwierdzenia` kolejnych cyklach — alarm o własnej stronie
   przy awarii drugiego serwera przychodzi więc kilka minut później niż wcześniej.
+- 07.10.2026, funkcja 1 (gałąź `funkcja-dostep`): obszar „Dostęp”. Rozpoznanie: tunel do komputera to WireGuard `danaco-vrack` (systemd-networkd,
+  komputer 10.77.0.10 sam inicjuje połączenie; stary tunel zwrotny 2222 wyłączony), więc serwer sprawdza uzgodnienia i port SSH komputera,
+  a restart to `networkctl reload` (bez restartu networkd). Jednostka SSH to `ssh.socket` (ssh.service wyłączona). Na danaco-nexus brak połączeń
+  roota po SFTP od 01.10 23:46 UTC (dysk K), na danaco-server są dzisiejsze. W pliku kluczy admina są dwa wiersze klucza `x5E6…` (jeden z `from=`,
+  drugi bez) i klucz „eadmin” bez ograniczeń — wejdą do wzorca, jeśli właściciel go zapamięta; podgląd je pokazuje. Skrótu
+  `DANACO-PRZYWROC-DYSKI.bat` nie znaleziono na komputerze (pulpit, dokumenty, .ssh, menu Start), więc strona nie podaje takiej wskazówki.
+- 07.10.2026, funkcja 1, poprawki po weryfikacji: usługa działa jako root, więc pliki kont (katalog domowy, `.ssh`, `authorized_keys`) są otwierane
+  bez podążania za dowiązaniami (`O_NOFOLLOW`, `O_DIRECTORY`, operacje względem deskryptora katalogu), a dowiązanie kończy się odmową; usunięcie
+  obcego klucza ma własne słowo „usuń klucz”, odmawia też dla klucza z ostatniego logowania roota i gdy nie zostałby żaden klucz ze wzorca;
+  po `ip link del` drugie przeładowanie sieci jest ponawiane raz, a dalszy błąd mówi wprost, że interfejs został usunięty; cofnięcie zmian sshd
+  przywraca właściciela i prawa plików i ponownie sprawdza `sshd -t`; wzorzec odrzuca znaki sterujące w wierszach kluczy.
+  Ponowne uruchomienie dysków sieciowych komputera (dysk K i pozostałe) celowo nie powstało, jest tylko diagnoza (ostatnie połączenie roota po SFTP
+  z dziennika sshd): dyski montuje sam komputer właściciela, a serwer widzi tylko ślad w dzienniku; naprawa wymagałaby zdalnego wykonania poleceń
+  na komputerze przez SSH w tunelu, a skrótu przywracającego dyski na komputerze nie znaleziono, więc nie ma sprawdzonego polecenia do wykonania.
