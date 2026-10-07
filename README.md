@@ -332,7 +332,8 @@ w ograniczonym czasie), terminem zniknięcia i filtrami (nazwa lub ścieżka, ka
 wielu wpisów. „Przywróć” przenosi wpis na miejsce źródłowe: tym samym dyskiem bez kopiowania (także między montowaniami
 wiązanymi jednego dysku, jak /danaco-trash i /danaco-projects na danaco-server, przez wspólne montowanie z /proc/self/mountinfo),
 przy innym dysku kopią z kontrolą miejsca i porównaniem drzewa, dopiero potem usunięciem z kosza; brakujące katalogi
-nadrzędne powstają z prawami 0755 i właścicielem najbliższego istniejącego katalogu, właściciel i prawa wpisu zostają.
+nadrzędne należą do właściciela wpisu (grupa i jej prawa z najbliższego istniejącego katalogu, gdy ma bit setgid, inaczej 0755),
+właściciel i prawa wpisu zostają. Wiele zaznaczonych wpisów strona wysyła paczkami (do 100 wpisów i 12 kB na żądanie).
 Gdy na miejscu coś już jest, strona pyta: „Przywróć pod nową nazwą” (`nazwa (przywrócone RRRR-MM-DD gg-mm).rozszerzenie`),
 „Zamień — obecny trafi do kosza” (tylko gdy nakładka rm naprawdę przeniesie obecny plik do kosza i nie jest chroniony) albo
 „Anuluj”. „Usuń z kosza na stałe” wymaga osobnego potwierdzenia; opróżniania całego kosza jednym kliknięciem nie ma.

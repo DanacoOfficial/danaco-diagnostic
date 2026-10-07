@@ -303,6 +303,11 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
   przenosi do kosza, jeśli nakładka obejmuje ścieżkę (sprzątanie testu E2E najpierw usuwa katalogi, potem wpisy kosza).
   Sprawdzone na żywo: odczyt koszy obu serwerów (nexus 1980 wpisów, server 106) i pełna próba przywrócenia na własnych plikach
   próbnych (nexus przez usługę próbną i stronę, server przez polecenie z kopii w /tmp).
+- 07.10.2026, weryfikacja funkcji 6: odtwarzane katalogi nadrzędne należą do właściciela wpisu (wcześniej root pod
+  `/danaco/projekty` i prawa 2755 — konto traciło zapis), testy kopii niezależne od wolnego miejsca na dysku, wiele
+  zaznaczonych wpisów wysyłane paczkami (limit serwera: 100 wpisów i 16 KiB treści). Na żywo na własnych plikach na obu
+  serwerach (bez strony): lista, rozmiar, przywrócenie bez kopiowania, konflikt, nowa nazwa, „Zamień”, odtworzenie katalogów,
+  usunięcie z kosza na stałe — 13/13. Do decyzji: dodatkowe potwierdzenie przy przywracaniu do miejsc systemowych.
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
