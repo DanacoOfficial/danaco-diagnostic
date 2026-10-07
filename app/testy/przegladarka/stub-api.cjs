@@ -67,6 +67,7 @@ const PLIKI_APLIKACJI = {
   "/ikony/apple-touch-ikona.png": ["ikony/apple-touch-ikona.png", "image/png"],
   "/ikony/znaczek-96.png": ["ikony/znaczek-96.png", "image/png"],
 };
+const PAKIET_EDYTORA = path.join(__dirname, "..", "..", "szablon", "edytor", "edytor.js");
 const czasPliku = {};
 function wpisPliku(katalog, nazwa) {
   const s = (katalog === "/" ? "" : katalog) + "/" + nazwa;
@@ -211,7 +212,18 @@ http.createServer((zadanie, wynik) => {
       wynik.writeHead(200, { "Content-Type": typ, "Cache-Control": "no-store" });
       return wynik.end(fs.readFileSync(zrodlo));
     }
+    if (zadanie.method === "GET" && zadanie.url === "/edytor.js") {
+      licznik.pakietEdytora = (licznik.pakietEdytora || 0) + 1;
+      if (scenariusz.edytor === "brak") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "stan-niegotowy", komunikat: "Edytor nie jest dostępny." });
+      wynik.writeHead(200, Object.assign(naglowki(zadanie), { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" }));
+      return wynik.end(fs.readFileSync(PAKIET_EDYTORA));
+    }
     switch (zadanie.url) {
+      case "/_plik":
+        // Zmiana pliku „na serwerze” poza stroną: nowa treść i nowy czas zmiany.
+        pliki.pliki[cialo.sciezka] = cialo.tresc;
+        czasPliku[cialo.sciezka] = (czasPliku[cialo.sciezka] || 1) + 1;
+        return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_scenariusz":
         scenariusz = Object.assign(scenariusz, cialo);
         dodawanie = null;

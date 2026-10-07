@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
 from . import WERSJA_KONTRAKTU, wersja_programu
+from .aplikacja import ADRES_EDYTORA, TYP_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
 from .dziennik import dziennik
 from .pliki_serwerow import zamknij_wyjscia
@@ -184,8 +185,10 @@ class Obsluga(BaseHTTPRequestHandler):
             self.send_header("Content-Type", typ)
             self.send_header("Content-Length", str(len(tresc)))
             self.send_header("Connection", "close")
+            nadpisane = {nazwa.lower() for nazwa, _ in dodatkowe or []}
             for nazwa, wartosc in NAGLOWKI_STALE:
-                self.send_header(nazwa, wartosc)
+                if nazwa.lower() not in nadpisane:
+                    self.send_header(nazwa, wartosc)
             for nazwa, wartosc in (self._naglowki_cors() if cors else []) + (dodatkowe or []):
                 self.send_header(nazwa, wartosc)
             self.end_headers()
@@ -290,6 +293,21 @@ class Obsluga(BaseHTTPRequestHandler):
             return
         tresc, typ = wpis
         self._wyslij(HTTPStatus.OK, tresc, typ, cors=False)
+
+    def _edytor(self) -> None:
+        """Pakiet edytora kodu: jawny; polityka treści strony zna jego skrót, więc przeglądarka zawsze pyta o ETag (no-cache), a nieaktualnej kopii nie użyje."""
+        try:
+            tresc, skrot = self.usluga.aplikacja.edytor()
+        except OSError as blad:
+            dziennik.blad_zrodla("edytor", blad)
+            self._blad("stan-niegotowy", "Edytor nie jest dostępny. Spróbuj za kilka sekund.")
+            return
+        etag = f'"{skrot[:32]}"'
+        naglowki = [("Cache-Control", "no-cache"), ("ETag", etag)]
+        if self.headers.get("If-None-Match") == etag:
+            self._wyslij(HTTPStatus.NOT_MODIFIED, b"", TYP_EDYTORA, naglowki)
+            return
+        self._wyslij(HTTPStatus.OK, tresc, TYP_EDYTORA, naglowki)
 
     def _dziennik_akcji(self) -> None:
         self._zalogowany(aktywnosc=False)
@@ -607,6 +625,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/stan/lokalny"): lambda: self._stan(lokalny=True),
             ("GET", "/api/akcje/dziennik"): self._dziennik_akcji,
             ("GET", "/"): self._strona,
+            ("GET", ADRES_EDYTORA): self._edytor,
             ("POST", "/api/akcje/przygotuj"): self._przygotuj,
             ("POST", "/api/akcje/wykonaj"): self._wykonaj,
             ("POST", "/api/sesja/zaloguj"): self._zaloguj,

@@ -287,6 +287,14 @@ a.nazwa-pliku:hover span { text-decoration: underline; }
 .podglad-obrazu { display: block; max-width: 100%; max-height: 75vh; margin: 8px 0 16px; border: 1px solid var(--linia); background: repeating-conic-gradient(#f2f2f2 0% 25%, #fff 0% 50%) 0 0 / 16px 16px; }
 .edytor-pliku { display: block; width: 100%; min-height: 65vh; margin-top: 12px; padding: 16px; border: 1px solid var(--linia-mocna); background: var(--powierzchnia); color: var(--tekst-silny); font: 400 0.8125rem/1.55 var(--kroj-mono); tab-size: 4; resize: vertical; white-space: pre; overflow: auto; }
 .edytor-pliku:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+.edytor-gospodarz { margin-top: 12px; border: 1px solid var(--linia-mocna); background: var(--powierzchnia); }
+.edytor-kodu { display: flex; flex-direction: column; min-width: 0; }
+.edytor-narzedzia { display: flex; flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px; border-bottom: 1px solid var(--linia); background: var(--powierzchnia-chlodna); }
+.edytor-narzedzia .przycisk:disabled { opacity: 0.45; cursor: default; }
+.edytor-narzedzia .przycisk.wlaczony { background: var(--przycisk-tlo); color: var(--przycisk-tekst); border-color: var(--przycisk-tlo); }
+.edytor-miejsce { min-width: 0; }
+.edytor-stan { padding: 6px 12px; border-top: 1px solid var(--linia); background: var(--powierzchnia-chlodna); color: var(--tekst-2); font-size: 0.75rem; }
+.plakietka-niezapisane { display: inline-block; padding: 2px 10px; border: 1px solid var(--zloto-linia); background: #FFFBEA; color: var(--zloto); font-size: 0.75rem; font-weight: 600; }
 .tabela-plikow .kol-nazwa { min-width: 11rem; }
 .filtry-kosza { margin-bottom: 12px; }
 .filtry-kosza .pole-plikow { min-width: min(100%, 14rem); font-family: var(--kroj-tresci); }
@@ -912,6 +920,7 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 
 <dialog class="okno" id="okno-akcji" aria-labelledby="okno-akcji-tytul"></dialog>
 <dialog class="okno" id="okno-kosza" aria-labelledby="okno-kosza-tytul"></dialog>
+<dialog class="okno" id="okno-edytora" aria-labelledby="okno-edytora-tytul"></dialog>
 <div id="dymek" role="tooltip" hidden></div>
 <div class="powiadomienia" id="powiadomienia" role="status" aria-live="polite"></div>
 <div class="tylko-czytnik" id="ogloszenie" aria-live="polite"></div>
@@ -977,7 +986,7 @@ const app = {
     zaznaczone: new Set(), usuwanieZaznaczonych: false, bezKosza: null, szukanie: { wzor: "", trwa: false, wynik: null, blad: null } },
   kosz: { klucz: null, dane: null, blad: null, trwa: false, zajete: null, komunikat: null, wzor: "", skad: "", od: "", do: "", sortuj: "usunieto", malejaco: null, limit: 100,
     zaznaczone: new Set(), usuwany: null, usuwanieZaznaczonych: false, rozmiary: {}, rozmiaryTrwa: false, konflikt: null },
-  edycja: { klucz: null, dane: null, blad: null, trwa: false, tresc: "", zapisywanie: false, komunikat: null, podglad: null },
+  edycja: { klucz: null, dane: null, blad: null, trwa: false, tresc: "", zapisywanie: false, komunikat: null, podglad: null, pakiet: null, instancja: null, zmienione: false, konflikt: false, wyjscie: null },
   serwery: { formularz: { konto: "admin" }, dodawanie: null, blad: null, zajete: false, pobrano: false, czasomierz: null, usuwany: null, bladUsuwania: null },
   petla: null,
 };
@@ -1185,7 +1194,7 @@ function uzgodnijWezel(stary, nowy) {
     if (stary[w] !== nowy[w]) stary[w] = nowy[w];
   }
   if (stary.nodeName === "INPUT" && stary.type === "checkbox") stary.checked = nowy.hasAttribute("checked");
-  if (stary.nodeName === "INPUT" || stary.nodeName === "TEXTAREA") return;
+  if (stary.nodeName === "INPUT" || stary.nodeName === "TEXTAREA" || stary.hasAttribute("data-bez-dzieci")) return;
   uzgodnijDzieci(stary, nowy);
 }
 function uzgodnijDzieci(stary, nowy) {
@@ -1927,6 +1936,14 @@ function poZmianieAdresu() {
   const st = stanHistorii();
   const poprzednia = app.trasa;
   const nowa = rozbierzAdres(location.hash);
+  if (edycjaNiezapisana() && !(nowa.widok === "edycja" && nowa.serwer === poprzednia.serwer && nowa.sciezka === poprzednia.sciezka)) {
+    // Przycisk „Wstecz”, menu albo zmiana adresu: adres wraca do edytora, a decyzję o zmianach podejmuje użytkownik.
+    const cel = location.hash;
+    history.replaceState(history.state, "", ostatniAdresStrony || "#");
+    zapytajOWyjscieZEdytora(cel);
+    return;
+  }
+  ostatniAdresStrony = location.hash;
   let przewinDo = 0;
   if (st && st.odwiedzony) {
     app.nr = liczbaLub(st.nr, 0);
@@ -5837,6 +5854,13 @@ function polePlikow(klucz, wartosc, zmiana, zatwierdz, anuluj, etykieta) {
     oninput: (e) => zmiana(e.target.value),
     onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); zatwierdz(); } else if (e.key === "Escape") { e.preventDefault(); anuluj(); } } });
 }
+const ROZSZERZENIA_BINARNE = /\.(png|jpe?g|gif|webp|avif|bmp|ico|pdf|zip|gz|tgz|xz|bz2|zst|7z|rar|tar|deb|rpm|iso|img|bin|exe|dll|so|o|a|mp3|mp4|mkv|avi|mov|wav|flac|ogg|woff2?|ttf|otf|sqlite3?|db|class|jar|pyc|wasm)$/i;
+const LIMIT_EDYCJI_B = 2 * 1024 * 1024;
+function mozeBycEdytowany(w) {
+  if (w.typ !== "plik" && !(w.typ === "dowiazanie" && !w.cel_katalog)) return false;
+  if (ROZSZERZENIA_BINARNE.test(w.nazwa)) return false;
+  return w.typ === "dowiazanie" || !Number.isFinite(w.rozmiar) || w.rozmiar <= LIMIT_EDYCJI_B;
+}
 function wierszPliku(t, w, tylkoOdczyt) {
   const pl = app.pliki;
   const sciezka = polaczSciezke(t.sciezka, w.nazwa);
@@ -5858,7 +5882,9 @@ function wierszPliku(t, w, tylkoOdczyt) {
   }
   let akcje;
   if (tylkoOdczyt) {
-    akcje = h("span", { klasa: "akcje-pliku", klucz: "akcje" }, w.typ === "plik" ? h("button", { type: "button", klasa: "link-akcji", onclick: () => pobierzPlik(t.serwer, sciezka) }, "Pobierz") : null);
+    akcje = h("span", { klasa: "akcje-pliku", klucz: "akcje" },
+      mozeBycEdytowany(w) ? h("a", { href: adresEdycji(t.serwer, sciezka), klasa: "link-akcji", "aria-label": "Podgląd " + w.nazwa }, "Podgląd") : null,
+      w.typ === "plik" ? h("button", { type: "button", klasa: "link-akcji", onclick: () => pobierzPlik(t.serwer, sciezka) }, "Pobierz") : null);
   } else if (pl.usuwany === w.nazwa) {
     const trwale = pl.bezKosza === w.nazwa;
     akcje = h("span", { klasa: "rzad-przyciskow", klucz: "akcje-usun" + (trwale ? "-trwale" : "") },
@@ -5867,6 +5893,7 @@ function wierszPliku(t, w, tylkoOdczyt) {
       h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwany = null; pl.bezKosza = null; odswiezWidok(); } }, "Anuluj"));
   } else {
     akcje = h("span", { klasa: "akcje-pliku", klucz: "akcje" },
+      mozeBycEdytowany(w) ? h("a", { href: adresEdycji(t.serwer, sciezka), klasa: "link-akcji", "aria-label": "Edytuj " + w.nazwa }, "Edytuj") : null,
       w.typ === "plik" ? h("button", { type: "button", klasa: "link-akcji", onclick: () => pobierzPlik(t.serwer, sciezka) }, "Pobierz") : null,
       h("button", { type: "button", klasa: "link-akcji", onclick: () => { pl.zmianaNazwy = { nazwa: w.nazwa, nowa: w.nazwa }; pl.usuwany = null; odswiezWidok(); } }, "Zmień nazwę"),
       h("button", { type: "button", klasa: "link-akcji niebezpieczny", onclick: () => { pl.usuwany = w.nazwa; pl.zmianaNazwy = null; odswiezWidok(); } }, "Usuń"));
@@ -5920,7 +5947,8 @@ function widokPliki(t) {
     pl.usuwanieZaznaczonych && !tylkoOdczyt
       ? [h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null, onclick: () => usunZaznaczone(t.serwer, t.sciezka, zaznaczone.map((w) => w.nazwa)) }, pl.zajete ? "Usuwam…" : "Usuń zaznaczone (" + zaznaczone.length + ")"),
         h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = false; odswiezWidok(); } }, "Anuluj")]
-      : [zaznaczone.some((w) => w.typ === "plik") ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzZaznaczone(t.serwer, t.sciezka, zaznaczone.filter((w) => w.typ === "plik").map((w) => w.nazwa)) }, "Pobierz zaznaczone") : null,
+      : [zaznaczone.length === 1 && mozeBycEdytowany(zaznaczone[0]) ? h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresEdycji(t.serwer, polaczSciezke(t.sciezka, zaznaczone[0].nazwa)) }, tylkoOdczyt ? "Podgląd" : "Edytuj") : null,
+        zaznaczone.some((w) => w.typ === "plik") ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzZaznaczone(t.serwer, t.sciezka, zaznaczone.filter((w) => w.typ === "plik").map((w) => w.nazwa)) }, "Pobierz zaznaczone") : null,
         tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = true; odswiezWidok(); } }, "Usuń zaznaczone"),
         h("button", { type: "button", klasa: "link-akcji", onclick: () => { pl.zaznaczone = new Set(); odswiezWidok(); } }, "Odznacz")]) : null;
   const idzDo = h("div", { klasa: "rzad-przyciskow idz-do", klucz: "idz-do" },
@@ -5937,7 +5965,7 @@ function widokPliki(t) {
     };
     nowy = h("div", { klasa: "rzad-przyciskow nowy-wpis", klucz: "nowy|" + pl.nowy.rodzaj },
       polePlikow("nowy-pole|" + pl.nowy.rodzaj, pl.nowy.nazwa, (v) => { pl.nowy.nazwa = v; }, zatwierdz, () => { pl.nowy = null; odswiezWidok(); }, pl.nowy.rodzaj === "katalog" ? "Nazwa katalogu" : "Nazwa pliku"),
-      h("button", { type: "button", klasa: "przycisk przycisk-maly", onclick: zatwierdz }, pl.nowy.rodzaj === "katalog" ? "Utwórz katalog" : "Utwórz plik"),
+      h("button", { type: "button", klasa: "przycisk przycisk-maly", onclick: zatwierdz }, pl.nowy.rodzaj === "katalog" ? "Utwórz katalog" : "Utwórz i edytuj"),
       h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.nowy = null; odswiezWidok(); } }, "Anuluj"));
   }
   const kom = pl.komunikat ? h("p", { klasa: pl.komunikat.ok ? "sukces-okna" : "blad-pola", rola: pl.komunikat.ok ? "status" : "alert", klucz: "kom|" + pl.komunikat.tekst }, ikona(pl.komunikat.ok ? "ok" : "krytyczne"), h("span", null, pl.komunikat.tekst)) : null;
@@ -6085,35 +6113,221 @@ async function wczytajEdycje(t) {
   ed.trwa = klucz;
   if (ed.nowy) {
     ed.nowy = false;
-    Object.assign(ed, { trwa: false, klucz, dane: { sciezka: t.sciezka, zmieniono_ns: null, rozmiar: 0, nowy: true }, tresc: "", blad: null, komunikat: null, zmienione: false });
+    Object.assign(ed, { trwa: false, klucz, dane: { sciezka: t.sciezka, zmieniono_ns: null, rozmiar: 0, nowy: true }, tresc: "", blad: null, komunikat: null, zmienione: false, konflikt: false });
     odswiezWidok();
     return;
   }
   const w = await zapytaniePlikow("/api/pliki/tekst", { serwer: t.serwer, sciezka: t.sciezka }, CZAS.limitStan * 5);
   if (ed.trwa !== klucz) return;
-  Object.assign(ed, { trwa: false, klucz, dane: w.ok ? w.dane : null, tresc: w.ok ? w.dane.tresc : "", blad: w.ok ? null : w.blad, kodBledu: w.ok ? null : w.kod, komunikat: null, zmienione: false });
+  Object.assign(ed, { trwa: false, klucz, dane: w.ok ? w.dane : null, tresc: w.ok ? w.dane.tresc : "", blad: w.ok ? null : w.blad, kodBledu: w.ok ? null : w.kod, komunikat: null, zmienione: false, konflikt: false });
   if (app.trasa && app.trasa.widok === "edycja") odswiezWidok();
+}
+function trescEdytora() {
+  const ed = app.edycja;
+  if (ed.instancja) return ed.instancja.edytor.tresc();
+  const pole = id("edytor-pliku");
+  return pole ? pole.value : ed.tresc;
+}
+function edycjaNiezapisana() {
+  const ed = app.edycja;
+  return !!(app.trasa && app.trasa.widok === "edycja" && ed.zmienione && ed.dane && !ed.dane.kosz);
+}
+function komunikatZapisuEdycji(w) {
+  if (w.kod === "plik-zmieniony") return "Plik zmienił się na serwerze po otwarciu, więc zapis wstrzymano. Twoje zmiany są nadal w edytorze.";
+  if (w.kod === "za-duzy") return "Tekst przekracza limit edycji na stronie (2 MiB). Zapisz kopię na komputerze albo skróć treść.";
+  return w.blad;
+}
+function pobierzLokalnie(nazwa, tresc) {
+  const adres = URL.createObjectURL(new Blob([tresc], { type: "text/plain;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = adres;
+  a.download = nazwa;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(adres), 10000);
 }
 async function zapiszEdycje(t) {
   const ed = app.edycja;
-  if (ed.zapisywanie || !ed.dane) return;
+  if (ed.zapisywanie || !ed.dane || ed.dane.kosz) return false;
+  const tresc = trescEdytora();
+  ed.tresc = tresc;
+  ed.konflikt = false;
+  if (new Blob([tresc]).size > LIMIT_EDYCJI_B) {
+    ed.komunikat = { ok: false, tekst: "Tekst przekracza limit edycji na stronie (2 MiB). Zapisz kopię na komputerze albo skróć treść.", kopia: true };
+    odswiezWidok();
+    return false;
+  }
   ed.zapisywanie = true;
   ed.komunikat = null;
   odswiezWidok();
-  const pole = document.getElementById("edytor-pliku");
-  if (pole) ed.tresc = pole.value;
-  const w = await zapytaniePlikow("/api/pliki/zapisz", { serwer: t.serwer, sciezka: t.sciezka, tresc: ed.tresc, zmieniono_ns: ed.dane.zmieniono_ns });
+  const w = await zapytaniePlikow("/api/pliki/zapisz", { serwer: t.serwer, sciezka: t.sciezka, tresc, zmieniono_ns: ed.dane.zmieniono_ns });
   ed.zapisywanie = false;
   if (w.ok) {
     ed.dane = Object.assign({}, ed.dane, { zmieniono_ns: w.dane.zmieniono_ns, rozmiar: w.dane.rozmiar, nowy: false });
-    ed.zmienione = false;
+    if (ed.instancja) ed.instancja.edytor.oznaczZapisane(tresc);
+    else ed.zmienione = trescEdytora() !== tresc;
     ed.komunikat = { ok: true, tekst: "Zapisano." };
-  } else if (w.blad) ed.komunikat = { ok: false, tekst: w.blad };
+  } else {
+    ed.konflikt = w.kod === "plik-zmieniony";
+    ed.komunikat = { ok: false, tekst: komunikatZapisuEdycji(w), kopia: ed.konflikt };
+  }
+  odswiezWidok();
+  return w.ok;
+}
+async function nadpiszEdycje(t) {
+  const ed = app.edycja;
+  if (ed.zapisywanie || !ed.dane) return;
+  const aktualny = await zapytaniePlikow("/api/pliki/tekst", { serwer: t.serwer, sciezka: t.sciezka }, CZAS.limitStan * 5);
+  if (!aktualny.ok && aktualny.kod !== "nie-ma") {
+    ed.komunikat = { ok: false, tekst: aktualny.blad, kopia: true };
+    odswiezWidok();
+    return;
+  }
+  ed.dane = Object.assign({}, ed.dane, { zmieniono_ns: aktualny.ok ? aktualny.dane.zmieniono_ns : null });
+  await zapiszEdycje(t);
+}
+async function wczytajWersjeSerwera(t) {
+  const ed = app.edycja;
+  const w = await zapytaniePlikow("/api/pliki/tekst", { serwer: t.serwer, sciezka: t.sciezka }, CZAS.limitStan * 5);
+  if (!w.ok) {
+    ed.komunikat = { ok: false, tekst: w.blad, kopia: true };
+    odswiezWidok();
+    return;
+  }
+  ed.dane = w.dane;
+  ed.tresc = w.dane.tresc;
+  ed.konflikt = false;
+  ed.komunikat = { ok: true, tekst: "Wczytano wersję z serwera." };
+  if (ed.instancja) ed.instancja.edytor.ustawTresc(w.dane.tresc);
+  else ed.zmienione = false;
   odswiezWidok();
 }
 function numeryWierszy(tekst) {
   const ile = (tekst.match(/\n/g) || []).length + 1;
   return Array.from({ length: ile }, (_, i) => String(i + 1)).join("\n");
+}
+
+/* ---------- Edytor kodu: pakiet ładowany dopiero przy otwarciu pliku ---------- */
+
+let obietnicaPakietuEdytora = null;
+function zaladujPakietEdytora() {
+  if (window.DanacoEdytor) return Promise.resolve(true);
+  if (obietnicaPakietuEdytora) return obietnicaPakietuEdytora;
+  // Polityka treści wpuszcza skrypt tylko ze skrótem, więc pakiet jest pobierany i wstawiany jako skrypt o dokładnie tej treści.
+  obietnicaPakietuEdytora = (async () => {
+    try {
+      const odp = await fetch(app.adres + "/edytor.js", { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-cache" });
+      if (!odp.ok) return false;
+      const skrypt = document.createElement("script");
+      skrypt.textContent = await odp.text();
+      document.head.appendChild(skrypt);
+      return !!(window.DanacoEdytor && window.DanacoEdytor.utworz);
+    } catch (_) {
+      return false;
+    }
+  })().then((ok) => { if (!ok) obietnicaPakietuEdytora = null; return ok; });
+  return obietnicaPakietuEdytora;
+}
+function zamontujEdytor(t) {
+  const ed = app.edycja;
+  const wEdycji = !!t && t.widok === "edycja";
+  const klucz = wEdycji ? t.serwer + "|" + t.sciezka : null;
+  if (ed.instancja && ed.instancja.klucz !== klucz) {
+    ed.instancja.edytor.zniszcz();
+    ed.instancja = null;
+  }
+  if (!wEdycji) {
+    if (ed.klucz && !ed.trwa) Object.assign(ed, { klucz: null, dane: null, blad: null, tresc: "", zmienione: false, komunikat: null, konflikt: false });
+    return;
+  }
+  if (!ed.dane || ed.klucz !== klucz || ed.pakiet !== "gotowy") return;
+  const gospodarz = id("edytor-gospodarz");
+  if (!gospodarz) return;
+  if (ed.instancja) {
+    if (!gospodarz.contains(ed.instancja.edytor.element)) gospodarz.appendChild(ed.instancja.edytor.element);
+    return;
+  }
+  const edytor = window.DanacoEdytor.utworz({
+    rodzic: gospodarz, tresc: ed.tresc, nazwa: t.sciezka, tylkoOdczyt: !!ed.dane.kosz,
+    przyZapisie: () => { if (app.trasa && app.trasa.widok === "edycja") zapiszEdycje(app.trasa); },
+    przyZmianie: (zmienione) => { ed.zmienione = zmienione; odswiezWidok(); },
+  });
+  ed.instancja = { klucz, edytor };
+  ed.zmienione = false;
+}
+
+/* ---------- Niezapisane zmiany: pytanie przy opuszczaniu edytora ---------- */
+
+const oknoEdytora = id("okno-edytora");
+let ostatniAdresStrony = location.hash;
+function zapytajOWyjscieZEdytora(cel) {
+  app.edycja.wyjscie = { cel };
+  ukryjDymek();
+  rysujOknoEdytora();
+  if (!oknoEdytora.open) oknoEdytora.showModal();
+  const przycisk = id("edytor-wroc");
+  if (przycisk) przycisk.focus();
+}
+function zamknijOknoEdytora() {
+  if (oknoEdytora.open) oknoEdytora.close();
+}
+async function rozstrzygnijWyjscie(wybor) {
+  const wyjscie = app.edycja.wyjscie;
+  if (!wyjscie) return;
+  if (wybor === "zapisz") {
+    const ok = await zapiszEdycje(app.trasa);
+    if (!ok) { zamknijOknoEdytora(); return; }
+  }
+  app.edycja.wyjscie = null;
+  zamknijOknoEdytora();
+  if (wybor === "zapisz" || wybor === "odrzuc") {
+    app.edycja.zmienione = false;
+    location.hash = wyjscie.cel;
+  }
+}
+function rysujOknoEdytora() {
+  const wyjscie = app.edycja.wyjscie;
+  if (!wyjscie) { oknoEdytora.replaceChildren(); return; }
+  const nazwa = app.trasa && app.trasa.sciezka ? app.trasa.sciezka.split("/").pop() : "pliku";
+  oknoEdytora.replaceChildren(h("div", { klasa: "okno-wnetrze" },
+    h("div", { klasa: "okno-naglowek" },
+      h("div", null, h("p", { klasa: "k-kicker" }, "Edytor"), h("h2", { id: "okno-edytora-tytul" }, "Masz niezapisane zmiany")),
+      h("button", { type: "button", klasa: "przycisk-ikona", "aria-label": "Zamknij okno", onclick: () => rozstrzygnijWyjscie(null) }, ikona("zamknij"))),
+    h("div", { klasa: "okno-tresc" }, h("p", { klasa: "okno-pytanie-w-tresci" }, "Zmiany w pliku " + nazwa + " nie zostały zapisane.")),
+    h("div", { klasa: "okno-stopka" },
+      h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny", onclick: () => rozstrzygnijWyjscie("odrzuc") }, "Odrzuć zmiany"),
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys", onclick: () => rozstrzygnijWyjscie("zapisz") }, "Zapisz i wyjdź"),
+      h("button", { type: "button", klasa: "przycisk", id: "edytor-wroc", onclick: () => rozstrzygnijWyjscie(null) }, "Wróć do edycji"))));
+}
+oknoEdytora.addEventListener("close", () => {
+  app.edycja.wyjscie = null;
+  oknoEdytora.replaceChildren();
+});
+window.addEventListener("beforeunload", (e) => {
+  if (!edycjaNiezapisana()) return;
+  e.preventDefault();
+  e.returnValue = "";
+});
+
+function awaryjnePoleEdycji(t, klucz, nazwa, tylkoOdczyt) {
+  const ed = app.edycja;
+  return h("div", { klasa: "edytor-ramka", klucz: "edytor-ramka" },
+    h("pre", { klasa: "numery-wierszy", "aria-hidden": "true", klucz: "numery|" + klucz }, numeryWierszy(ed.tresc)),
+    h("textarea", { id: "edytor-pliku", klasa: "edytor-pliku", klucz: "edytor|" + klucz + "|" + (ed.dane.zmieniono_ns || "nowy"), spellcheck: "false", autocapitalize: "off", wrap: "off", "aria-label": "Treść pliku " + nazwa, readonly: tylkoOdczyt ? true : null,
+      wartosc: ed.tresc,
+      onscroll: (e) => { const n = e.target.parentNode.querySelector(".numery-wierszy"); if (n) n.scrollTop = e.target.scrollTop; },
+      oninput: (e) => {
+        ed.tresc = e.target.value;
+        const n = e.target.parentNode.querySelector(".numery-wierszy");
+        if (n) { const tekst = numeryWierszy(ed.tresc); if (n.textContent !== tekst) n.textContent = tekst; n.scrollTop = e.target.scrollTop; }
+        if (!ed.zmienione) { ed.zmienione = true; odswiezWidok(); }
+      },
+      onkeydown: (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (!tylkoOdczyt) zapiszEdycje(t); }
+        else if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); e.target.setRangeText("\t", e.target.selectionStart, e.target.selectionEnd, "end"); ed.tresc = e.target.value; if (!ed.zmienione) { ed.zmienione = true; odswiezWidok(); } }
+      } }));
 }
 function widokEdycji(t) {
   const ed = app.edycja;
@@ -6143,32 +6357,32 @@ function widokEdycji(t) {
         h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Wróć do katalogu")))] });
   }
   const tylkoOdczyt = !!ed.dane.kosz;
-  const kom = ed.komunikat ? h("p", { klasa: ed.komunikat.ok ? "sukces-okna" : "blad-pola", rola: ed.komunikat.ok ? "status" : "alert", klucz: "kom-edycji" }, ikona(ed.komunikat.ok ? "ok" : "krytyczne"), h("span", null, ed.komunikat.tekst)) : null;
+  if (ed.pakiet === null) {
+    ed.pakiet = "laduje";
+    zaladujPakietEdytora().then((ok) => { ed.pakiet = ok ? "gotowy" : "blad"; if (app.trasa && app.trasa.widok === "edycja") odswiezWidok(); });
+  }
+  const kom = ed.komunikat ? h("div", { klucz: "kom-edycji" },
+    h("p", { klasa: ed.komunikat.ok ? "sukces-okna" : "blad-pola", rola: ed.komunikat.ok ? "status" : "alert" }, ikona(ed.komunikat.ok ? "ok" : "krytyczne"), h("span", null, ed.komunikat.tekst)),
+    ed.komunikat.kopia ? h("p", { klasa: "rzad-przyciskow" },
+      ed.konflikt ? [
+        h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", onclick: () => nadpiszEdycje(t) }, "Nadpisz plik moją wersją"),
+        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => wczytajWersjeSerwera(t) }, "Wczytaj wersję z serwera")] : null,
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzLokalnie(nazwa, trescEdytora()) }, "Zapisz kopię na komputerze")) : null) : null;
+  let pole;
+  if (ed.pakiet === "gotowy") pole = h("div", { id: "edytor-gospodarz", klasa: "edytor-gospodarz", klucz: "edytor-gospodarz|" + klucz, "data-bez-dzieci": "" });
+  else if (ed.pakiet === "blad") pole = h("div", { klucz: "edytor-awaryjny|" + klucz }, komunikat("uwaga", "Edytor kodu się nie wczytał, więc działa prosty edytor tekstu."), awaryjnePoleEdycji(t, klucz, nazwa, tylkoOdczyt));
+  else pole = h("p", { klasa: "ladowanie", rola: "status", klucz: "ladowanie-edytora" }, h("span", { klasa: "kreci" }), "Wczytuję edytor…");
   return Object.assign(baza, {
     tresc: [h("div", { klasa: "blok edycja-pliku", klucz: "edycja|" + klucz },
       h("div", { klasa: "pasek-plikow", klucz: "pasek-edycji" },
-        h("span", { klasa: "przyciszone" }, ed.dane.nowy ? "Nowy plik" : bajty(ed.dane.rozmiar), ed.zmienione ? " · niezapisane zmiany" : ""),
+        h("span", { klasa: "przyciszone" }, ed.dane.nowy ? "Nowy plik" : bajty(ed.dane.rozmiar), ed.zmienione ? [" · ", h("span", { klasa: "plakietka-niezapisane" }, "niezapisane zmiany")] : null),
         h("span", { klasa: "rzad-przyciskow" },
-          tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk przycisk-maly", disabled: ed.zapisywanie ? true : null, onclick: () => zapiszEdycje(t) }, ed.zapisywanie ? "Zapisuję…" : "Zapisz"),
+          tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk przycisk-maly", disabled: ed.zapisywanie ? true : null, opis: "Zapisz plik na serwerze (Ctrl+S).", onclick: () => zapiszEdycje(t) }, ed.zapisywanie ? "Zapisuję…" : "Zapisz"),
           !ed.dane.nowy ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
           h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Zamknij"))),
       tylkoOdczyt ? komunikat("info", "To jest kosz, tylko do odczytu. Żeby zmienić plik, najpierw przywróć go.", h("p", null, h("a", { href: adresObszaru(t.serwer, "kosz") }, "Wróć do kosza"))) : null,
       kom,
-      h("div", { klasa: "edytor-ramka", klucz: "edytor-ramka" },
-      h("pre", { klasa: "numery-wierszy", "aria-hidden": "true", klucz: "numery|" + klucz }, numeryWierszy(ed.tresc)),
-      h("textarea", { id: "edytor-pliku", klasa: "edytor-pliku", klucz: "edytor|" + klucz + "|" + (ed.dane.zmieniono_ns || "nowy"), spellcheck: "false", autocapitalize: "off", wrap: "off", "aria-label": "Treść pliku " + nazwa, readonly: tylkoOdczyt ? true : null,
-        wartosc: ed.tresc,
-        onscroll: (e) => { const n = e.target.parentNode.querySelector(".numery-wierszy"); if (n) n.scrollTop = e.target.scrollTop; },
-        oninput: (e) => {
-          ed.tresc = e.target.value;
-          const n = e.target.parentNode.querySelector(".numery-wierszy");
-          if (n) { const tekst = numeryWierszy(ed.tresc); if (n.textContent !== tekst) n.textContent = tekst; n.scrollTop = e.target.scrollTop; }
-          if (!ed.zmienione) { ed.zmienione = true; odswiezWidok(); }
-        },
-        onkeydown: (e) => {
-          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (!tylkoOdczyt) zapiszEdycje(t); }
-          else if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); e.target.setRangeText("\t", e.target.selectionStart, e.target.selectionEnd, "end"); ed.tresc = e.target.value; }
-        } })))],
+      pole)],
   });
 }
 /* ---------- Kosz: przeglądanie i przywracanie ---------- */
@@ -6606,6 +6820,7 @@ function rysujWidok(o) {
   }
   odswiezDymek();
   ustawFokusPoLiscie();
+  zamontujEdytor(t);
   pobierzDziennikGdyPotrzebny(t);
   pobierzDostepGdyPotrzebny(t);
   pobierzSzczegolyZadania(t);
@@ -7848,6 +8063,15 @@ function uruchom() {
   window.addEventListener("hashchange", poZmianieAdresu);
   document.addEventListener("click", (e) => {
     const a = e.target.closest ? e.target.closest("a[href]") : null;
+    if (a && edycjaNiezapisana() && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+      const cel = a.getAttribute("href");
+      if (cel.startsWith("#/") && cel !== location.hash) {
+        e.preventDefault();
+        e.stopPropagation();
+        zapytajOWyjscieZEdytora(cel);
+        return;
+      }
+    }
     if (a && a.getAttribute("href") === "#tresc") {
       e.preventDefault();
       const tytul = id("tytul-widoku") || id("tresc");

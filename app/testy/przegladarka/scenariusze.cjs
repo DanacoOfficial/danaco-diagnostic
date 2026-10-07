@@ -34,6 +34,14 @@ function wynik(nazwa, ok, szczegoly) {
 const stub = (sciezka, tresc) => fetch(STUB + sciezka, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tresc) });
 const licznik = () => fetch(STUB + "/_licznik").then((r) => r.json());
 const plik = (nazwa, trasa) => "file://" + path.join(katalog, nazwa) + (trasa || "");
+// Edytor kodu leży w otwartym cieniu DOM, który selektory CSS Playwright przeszukują; treść to teksty wierszy.
+const poleEdytora = (strona) => strona.locator(".cm-content");
+const trescEdytora = (strona) => strona.locator(".cm-line").evaluateAll((wiersze) => wiersze.map((w) => w.textContent).join("\n"));
+async function wpiszWEdytorze(strona, tekst) {
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+a");
+  await strona.keyboard.insertText(tekst);
+}
 const stanBazowy = () => JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
 
 async function otworz(przegladarka, opcje = {}) {
@@ -802,10 +810,10 @@ async function scenariuszEksploratora(przegladarka) {
   await strona.waitForFunction(() => /hosts/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
   wynik("pliki: wejście do katalogu zmienia adres i ścieżkę", decodeURIComponent(await strona.evaluate(() => location.hash)).endsWith("/pliki//etc") && /etc/.test(await strona.locator(".sciezka-plikow").innerText()));
   await strona.locator(".tabela-plikow a", { hasText: "hosts" }).click();
-  await strona.locator("#edytor-pliku").waitFor({ timeout: 8000 });
-  wynik("edycja: treść pliku w edytorze", (await strona.locator("#edytor-pliku").inputValue()) === "127.0.0.1 localhost\n");
-  await strona.locator("#edytor-pliku").fill("127.0.0.1 localhost\n10.77.0.2 nexus\n");
-  await strona.locator("#edytor-pliku").press("Control+s");
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  wynik("edycja: treść pliku w edytorze", (await trescEdytora(strona)) === "127.0.0.1 localhost\n");
+  await wpiszWEdytorze(strona, "127.0.0.1 localhost\n10.77.0.2 nexus\n");
+  await strona.keyboard.press("Control+s");
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edycja: Ctrl+S zapisuje z czasem zmiany", (await licznik()).zapis.zmieniono_ns === "1" && /nexus/.test((await licznik()).zapis.tresc));
   await strona.locator("a", { hasText: "Zamknij" }).click();
@@ -855,10 +863,11 @@ async function scenariuszEksploratora(przegladarka) {
   wynik("pliki: poza koszem strona pyta o trwałe usunięcie", /nie trafi do kosza/.test(await strona.locator("#widok").innerText()));
   await strona.locator("button", { hasText: "Anuluj" }).click();
   await strona.locator(".tabela-plikow a", { hasText: "Caddyfile" }).click();
-  await strona.locator("#edytor-pliku").waitFor({ timeout: 8000 });
-  await strona.locator("#edytor-pliku").fill("a\nb\nc\n");
-  wynik("edycja: numery wierszy nadążają za treścią", (await strona.locator(".numery-wierszy").innerText()).trim().split("\n").length === 4);
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  await wpiszWEdytorze(strona, "a\nb\nc\n");
+  wynik("edycja: numery wierszy nadążają za treścią", (await strona.locator(".cm-lineNumbers .cm-gutterElement").allInnerTexts()).filter((x) => /^\d+$/.test(x)).length === 4);
   await strona.evaluate(() => { location.hash = "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/etc"); });
+  await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
   await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
   await strona.locator('.idz-do input[aria-label="Szukaj w tym katalogu"]').fill("caddy");
   await strona.locator('.idz-do input[aria-label="Szukaj w tym katalogu"]').press("Enter");
@@ -1012,9 +1021,12 @@ async function scenariuszKoszaTylkoDoOdczytu(przegladarka) {
   const tresc = await strona.locator("#widok").innerText();
   wynik("kosz: podgląd katalogu z kosza jest tylko do odczytu", /tylko do odczytu/.test(tresc) && !/Nowy katalog|Nowy plik|Wyślij pliki|Zmień nazwę|Usuń/.test(tresc) && /a\.txt/.test(tresc), tresc.replace(/\s+/g, " ").slice(0, 200));
   await strona.locator(".tabela-plikow a", { hasText: "a.txt" }).click();
-  await strona.locator("#edytor-pliku").waitFor({ timeout: 8000 });
-  wynik("kosz: podgląd pliku z kosza bez zapisu", (await strona.locator("#edytor-pliku").getAttribute("readonly")) !== null && (await strona.locator("button", { hasText: "Zapisz" }).count()) === 0 && (await strona.locator("#edytor-pliku").inputValue()) === "z kosza\n");
-  await strona.locator("#edytor-pliku").press("Control+s");
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  wynik("kosz: podgląd pliku z kosza bez zapisu", (await strona.locator("button", { hasText: "Zapisz" }).count()) === 0 && (await trescEdytora(strona)) === "z kosza\n");
+  await poleEdytora(strona).click();
+  await strona.keyboard.type("x");
+  await strona.keyboard.press("Control+s");
+  wynik("kosz: podgląd nie pozwala wpisywać", (await trescEdytora(strona)) === "z kosza\n");
   wynik("kosz: Ctrl+S w podglądzie niczego nie zapisuje", (await licznik()).zapis === undefined);
   await strona.locator("#widok a", { hasText: "Wróć do kosza" }).click();
   await strona.locator(".tabela-kosza").waitFor({ timeout: 8000 });
@@ -1611,7 +1623,7 @@ async function czekajNaSerwerProbny() {
     const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
-      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null });
+      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, edytor: null });
       await stub("/_stan", stanBazowy());
       try {
         await scenariusz(przegladarka);

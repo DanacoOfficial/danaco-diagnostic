@@ -5,11 +5,15 @@ Skrypt service workera dostaje wersję programu w pierwszym wierszu, żeby każd
 instalowała go na nowo.
 """
 
+import hashlib
 from pathlib import Path
 
 from . import wersja_programu
 
 KATALOG = Path("szablon") / "aplikacja"
+PLIK_EDYTORA = Path("szablon") / "edytor" / "edytor.js"
+ADRES_EDYTORA = "/edytor.js"
+TYP_EDYTORA = "text/javascript; charset=utf-8"
 ZNACZNIK_WERSJI = "{{WERSJA}}"
 PLIKI = {
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
@@ -25,6 +29,12 @@ PLIKI = {
 class Aplikacja:
     def __init__(self, katalog_aplikacji: Path) -> None:
         self.katalog = katalog_aplikacji / KATALOG
+        self.plik_edytora = katalog_aplikacji / PLIK_EDYTORA
+
+    def edytor(self) -> tuple[bytes, str]:
+        """Pakiet edytora kodu, ładowany przez stronę dopiero przy otwarciu pliku; treść i skrót SHA-256 do nagłówka ETag."""
+        tresc = self.plik_edytora.read_bytes()
+        return tresc, hashlib.sha256(tresc).hexdigest()
 
     def odczytaj(self, sciezka: str) -> tuple[bytes, str] | None:
         """Treść i typ pliku dla adresu z listy `PLIKI`; None dla każdego innego adresu. Brak pliku to błąd instalacji."""
