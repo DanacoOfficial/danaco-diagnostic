@@ -361,7 +361,10 @@ class Akcje:
 
     def _przygotowanie_uslugi(self, akcja: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
         def przygotuj(cel: dict[str, Any]) -> dict[str, Any]:
-            p = zarzadzanie_uslugami.przygotuj(self._kontekst(), akcja, cel["jednostka"], self.ustawienia.serwer)
+            try:
+                p = zarzadzanie_uslugami.przygotuj(self._kontekst(), akcja, cel["jednostka"], self.ustawienia.serwer)
+            except BladZrodla as blad:
+                raise BladAkcji("blad-wykonania", str(blad)) from blad
             return _opis_przygotowania(p.opis, p.ostrzezenia, p.ryzyko, p.ryzyko_powod, p.odwracalne, p.cofniecie, p.szczegoly, p.potwierdzenie)
         return przygotuj
 
@@ -374,6 +377,9 @@ class Akcje:
                 self._uslugi_w_toku.add(jednostka)
             try:
                 return zarzadzanie_uslugami.wykonaj(self._kontekst(), akcja, jednostka, time.sleep)
+            except BladZrodla as blad:
+                # Odczyt stanu mógł zawieść już po zmianie usługi: wpis w dzienniku akcji powstaje tylko dla BladAkcji.
+                raise BladAkcji("blad-wykonania", f"{blad} Sprawdź stan usługi {jednostka} po odświeżeniu strony.") from blad
             finally:
                 with self._blokada_uslug:
                     self._uslugi_w_toku.discard(jednostka)

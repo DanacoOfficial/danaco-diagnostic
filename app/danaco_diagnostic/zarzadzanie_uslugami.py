@@ -624,8 +624,15 @@ PRZYGOTOWANIA = {
 }
 
 
+def _odczytaj_cel(k: Kontekst, jednostka: str) -> dict[str, str]:
+    # Szablon bez instancji: `systemctl show` kończy się wtedy błędem, a właściciel ma dostać powód, nie błąd odczytu.
+    if szablon_bez_instancji(jednostka):
+        raise BladAkcji("cel-niedozwolony", POWOD_SZABLONU)
+    return odczytaj(k, jednostka)
+
+
 def przygotuj(k: Kontekst, akcja: str, jednostka: str, serwer: str) -> Przygotowanie:
-    w = odczytaj(k, jednostka)
+    w = _odczytaj_cel(k, jednostka)
     sprawdz_dozwolone(k.ustawienia, akcja, w)
     return PRZYGOTOWANIA[akcja](k, serwer, w.get("Id") or jednostka, w)
 
@@ -655,7 +662,7 @@ def _etykieta(w: dict[str, str]) -> str:
 
 def wykonaj(k: Kontekst, akcja: str, jednostka: str, spij: Any) -> dict[str, Any]:
     """Wykonuje działanie na jednostce po ponownym sprawdzeniu, że nadal jest dozwolone w jej aktualnym stanie."""
-    w = odczytaj(k, jednostka)
+    w = _odczytaj_cel(k, jednostka)
     sprawdz_dozwolone(k.ustawienia, akcja, w)
     # Ochrona, potwierdzenie i opóźniony restart patrzą na nazwę główną: inna nazwa (alias) nie może ich ominąć.
     jednostka = w.get("Id") or jednostka

@@ -399,6 +399,27 @@ class TestOdmow(PodstawaUslug):
             self.assertIn("zamaskowana", kontekst.exception.komunikat)
         self.assertEqual(self.kod_bledu(self.przygotuj, zu.URUCHOM, {"jednostka": "nie-ma.service"}), "cel-niedozwolony")
 
+    def test_szablon_odrzucony_z_powodem_bez_pytania_systemd(self) -> None:
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.przygotuj(zu.URUCHOM, {"jednostka": "nieznany@.service"})
+        self.assertIn("szablon", kontekst.exception.komunikat)
+        self.assertEqual(self.polecenia, [])
+
+    def test_blad_odczytu_stanu_po_zmianie_jest_bledem_akcji_w_dzienniku(self) -> None:
+        token = self.przygotuj(zu.ZATRZYMAJ, {"jednostka": "danaco-x.service"})["token"]
+        oryginal = self.systemd._systemctl
+
+        def zepsuty_odczyt_po_zatrzymaniu(a: list[str]) -> tuple[int, str]:
+            if a[0] == "show" and self.systemd.jednostki["danaco-x.service"]["ActiveState"] == "inactive":
+                return 1, ""
+            return oryginal(a)
+
+        with mock.patch.object(self.systemd, "_systemctl", side_effect=zepsuty_odczyt_po_zatrzymaniu), self.assertRaises(BladAkcji) as kontekst:
+            self.wykonaj(token)
+        self.assertEqual(kontekst.exception.kod, "blad-wykonania")
+        self.assertIn("Sprawdź stan usługi danaco-x.service", kontekst.exception.komunikat)
+        self.assertEqual(self.akcje._uslugi_w_toku, set())
+
     def test_wlaczanie_statycznej_jest_odrzucone_z_powodem(self) -> None:
         self.systemd.dodaj("danaco-zadanie.service", ActiveState="inactive", SubState="dead", UnitFileState="static")
         with self.assertRaises(BladAkcji) as kontekst:
@@ -446,11 +467,12 @@ class TestUruchomienia(PodstawaUslug):
             "2026-10-07T10:00:00+0000 host x[1]: password: tajne1\n"
             '2026-10-07T10:00:01+0000 host x[1]: {"token": "tajne2", "haslo": "tajne3"}\n'
             "2026-10-07T10:00:02+0000 host x[1]: klucz=tajne4, nasluch na porcie 8080\n"
+            r'2026-10-07T10:00:03+0000 host systemd[1]: Started x - /bin/sh -c "echo \"{\\\"haslo\\\": \\\"tajne5\\\"}\""' "\n"
         )
         with self.assertRaises(BladAkcji) as kontekst:
             self.wykonaj_akcje(zu.URUCHOM)
         wiersze = " ".join(kontekst.exception.dodatkowe["dziennik"])
-        for sekret in ("tajne1", "tajne2", "tajne3", "tajne4"):
+        for sekret in ("tajne1", "tajne2", "tajne3", "tajne4", "tajne5"):
             self.assertNotIn(sekret, wiersze)
         self.assertIn("nasluch na porcie 8080", wiersze)
 
