@@ -1,12 +1,13 @@
 // Serwer próbny API usługi diagnostyki dla testów strony w przeglądarce: odpowiedzi w formacie kontraktu.
 // Scenariusz kolejnych odpowiedzi ustawia test przez POST /_scenariusz, a zwracany stan przez POST /_stan.
-// Uruchomienie: node stub-api.cjs <port> <plik-stanu.json>
+// Uruchomienie: node stub-api.cjs <port|fd:N> <plik-stanu.json>; „fd:N” to gniazdo nasłuchujące otwarte już przez test
+// (port zajęty od początku do końca testu, więc równoległy przebieg nie może go przejąć).
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-const port = Number(process.argv[2]);
+const nasluch = process.argv[2];
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 let scenariusz = { przygotuj: "ok", wykonaj: "ok", stan: "ok", sesja: "ok", wygasa_s: 120 };
 let licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null };
@@ -304,4 +305,4 @@ http.createServer((zadanie, wynik) => {
         return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: "Nie ma takiej ścieżki." });
     }
   });
-}).listen(port, "127.0.0.1");
+}).listen(nasluch.startsWith("fd:") ? { fd: Number(nasluch.slice(3)) } : { port: Number(nasluch), host: "127.0.0.1" });
