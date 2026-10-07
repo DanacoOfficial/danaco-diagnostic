@@ -1,0 +1,35 @@
+# dane
+
+## Cel
+Dane tworzone przez działającą usługę `danaco-diagnostic` na tym serwerze, poza katalogiem `app/`, który instalator podmienia
+przy każdym wydaniu, a `logs/` jest dziennikiem napraw: historia dostępności sprawdzanych stron i usług firmy (ostatnie 30 dni),
+ostatnia znana lista celów drugiego serwera, baza statystyk odwiedzin (z dzienników Caddy, dane Google Search Console)
+i bazy lokalizacji adresów IP.
+
+## Kto korzysta
+- Usługa `danaco-diagnostic.service` (root) — zapisuje i czyści te dane; zapytania o odwiedziny z drugiego serwera przychodzą
+  przez SSH jako `sudo danaco-diagnostic odwiedziny …` i tylko czytają bazę. Pliki historii stron czyta i zapisuje po każdym
+  cyklu sprawdzania stron (domyślnie co 2 minuty).
+- Strona diagnostyki — pokazuje z historii stron dostępność z 24 godzin, 7 i 30 dni, przerwy i wykres czasu odpowiedzi (przez stan serwera).
+- Właściciel — ogląda statystyki na stronie diagnostyki (zakładka „Odwiedziny”), nie ten katalog; usunięcie `strony-historia.json`
+  zeruje historię dostępności.
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `README.md` | ten opis | admin | tak |
+| `strony-historia.json` | dla każdego celu i drogi sprawdzania (`zewnatrz`, `lokalnie`): liczniki prób i prób udanych w każdej godzinie z 30 dni, przerwy z czasem trwania, ostatnie czasy odpowiedzi, stan potwierdzania awarii | usługa | tak (zapis atomowy co 10 min i od razu po zmianie stanu celu, wpisy starsze niż 30 dni usuwa usługa) |
+| `strony-cele-sasiadow.json` | ostatnia lista celów drugiego serwera (potrzebna zaraz po restarcie, zanim usługa pobierze jego stan) | usługa | tak (odnawiana przy każdej zmianie listy) |
+| `odwiedziny/` | dane odwiedzin, prawa 0700 root (zawierają pełne adresy IP z ostatnich 90 dni) | instalator (katalog), usługa (zawartość) | tak |
+| `odwiedziny/odwiedziny.sqlite` | baza: wizyty i odsłony z pełnym adresem IP (90 dni), dzienne agregaty (bezterminowo), wyniki Search Console, pozycje odczytu dzienników; tryb WAL | usługa | tak |
+| `odwiedziny/odwiedziny.sqlite-wal`, `odwiedziny/odwiedziny.sqlite-shm` | pliki pomocnicze trybu WAL, znikają po zamknięciu bazy | SQLite | nie |
+| `odwiedziny/geo/` | bazy lokalizacji DB-IP Lite (miasto, ASN), pobierane raz w miesiącu | usługa | tak |
+| `odwiedziny/geo/dbip-city-lite.mmdb`, `odwiedziny/geo/dbip-asn-lite.mmdb` | bieżące bazy (CC BY 4.0, „IP geolocation by DB-IP”, https://db-ip.com); poprzednia wersja zostaje do chwili podmiany | usługa | tak |
+| `odwiedziny/geo/geo-stan.json` | miesiąc ostatniej udanej aktualizacji, czas ostatniej próby i błąd | usługa | tak |
+
+## Sprzątanie
+Usługa sama usuwa z historii stron godziny starsze niż 30 dni oraz cele, które zniknęły z konfiguracji i nie mają już prób
+z ostatnich 30 dni (pliki stron zajmują razem rzędu megabajta). Z bazy odwiedzin usuwa wizyty i odsłony starsze niż 90 dni
+(po przeliczeniu ich dni do agregatów, które zostają bezterminowo) i zwalnia miejsce w pliku. Pliki `.mmdb` są podmieniane
+atomowo po pobraniu nowej wersji; plik `*.nowy` po przerwanym pobraniu usługa usuwa przy następnej próbie. Rozmiar bazy to kilka
+megabajtów na miesiąc ruchu obu serwerów. Po zdjęciu serwera ze strony katalog zostaje razem z katalogiem wyjścia.

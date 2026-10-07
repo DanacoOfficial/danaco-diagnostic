@@ -63,6 +63,18 @@ w `README.md` katalogu diagnostyki.
 | `powiadomienia_alarmow.py` | e-mail i push do właściciela przy alarmie krytycznym albo braku łączności z serwerem (osobny stan wysyłek każdego kanału) | admin | tak |
 | `powiadomienia_push.py` | powiadomienia push (Web Push): klucz VAPID, szyfrowanie aes128gcm, wysyłka do usługi push, subskrypcje urządzeń | admin | tak |
 | `aplikacja.py` | pliki aplikacji instalowanej (manifest, service worker, ikony) z `szablon/aplikacja/` | admin | tak |
+| `odwiedziny.py` | statystyki odwiedzin w usłudze: wątek zbierania (dzienniki, Search Console), osobny wątek pobierania baz lokalizacji, zapytania obu serwerów (SSH) i ich scalanie | admin | tak |
+| `odwiedziny_zbieranie.py` | zbieranie z dzienników Caddy: wizyty, odsłony, błędy, roboty, skanery, pobrania plików CSS i JS strony, maskowanie identyfikatorów w ścieżkach | admin | tak |
+| `odwiedziny_baza.py` | baza SQLite odwiedzin: schemat, dzienne agregaty, usuwanie wizyt z pełnym IP po 90 dniach | admin | tak |
+| `odwiedziny_zapytania.py` | zestawienia: przegląd, lista i szczegóły wizyt, witryny; scalanie wyników serwerów; nazwy po polsku | admin | tak |
+| `dzienniki_caddy.py` | witryny z konfiguracji Caddy, odnajdywanie i parsowanie dzienników dostępu, czytanie przyrostowe jednym strumieniem (pozycja, rotacja, `.gz`, rozmiar `.gz` z rozpakowanego strumienia) | admin | tak |
+| `agenci.py` | rozpoznanie User-Agent: urządzenie, system, przeglądarka, rodzaje robotów, sieci centrów danych i „możliwy człowiek przez VPN” | admin | tak |
+| `zrodla_ruchu.py` | źródło wizyty (wyszukiwarka, serwis, kampania, strona) i język przeglądarki | admin | tak |
+| `weryfikacja_robotow.py` | potwierdzanie robotów wyszukiwarek odwrotnym DNS | admin | tak |
+| `mmdb.py` | czytnik baz MMDB (DB-IP) na bibliotece standardowej | admin | tak |
+| `geolokalizacja.py` | kraj, miasto i dostawca dla adresu IP; miesięczne pobieranie baz DB-IP Lite z limitem czasu i rozpakowania oraz kontrolą poprawności | admin | tak |
+| `kraje.py` | polskie nazwy krajów (kody alfa-2 i alfa-3), języków i polskich miast | admin | tak |
+| `search_console.py` | Google Search Console kontem usługi (JWT RS256), pobieranie do bazy i zestawienia | admin | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; `__pycache__` nie powstaje (`PYTHONDONTWRITEBYTECODE=1`).
