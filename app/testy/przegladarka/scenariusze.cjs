@@ -26,6 +26,8 @@ const TRASY = [
   "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:1"),
   "#/pomoc", "#/pomoc/slowniczek", "#/nie/ma/takiej", "#/serwer/nieznany",
 ];
+const TRASY_STRON = ["#/strony", "#/strony/" + encodeURIComponent("https:e-kancelaria.app"), "#/strony/" + encodeURIComponent("poczta:mail.danaco-nexus.pl:587"), "#/strony/" + encodeURIComponent("https:danaco-lex.pl")];
+TRASY.push(...TRASY_STRON, "#/strony/" + encodeURIComponent("https:nie-ma.test"));
 let nieudane = 0;
 
 function wynik(nazwa, ok, szczegoly) {
@@ -228,13 +230,21 @@ function problemyUkladu() {
     if (naglowekWidoczny && glowna.getBoundingClientRect().width < 150) wynik0.push("ściśnięta kolumna główna " + idTabeli + " " + Math.round(glowna.getBoundingClientRect().width) + " px");
   }
   const gora = [...document.querySelectorAll("#gora .logo, #gora .gora-nazwa, #gora .nawigacja-link, #gora .stan-polaczenia .plakietka, #gora .stan-polaczenia-opis, #gora .przycisk-ikona")].filter(widoczny);
+  // Pozycje przewijanej nawigacji, które wystają poza jej ramkę, są przycięte i niewidoczne, więc nie mogą nakładać się na sąsiadów.
+  const nawigacja = document.querySelector("#gora .nawigacja-glowna");
+  const widocznyProstokat = (el) => {
+    const r = el.getBoundingClientRect();
+    if (!nawigacja || !nawigacja.contains(el)) return r;
+    const n = nawigacja.getBoundingClientRect();
+    return { left: Math.max(r.left, n.left), right: Math.min(r.right, n.right), top: Math.max(r.top, n.top), bottom: Math.min(r.bottom, n.bottom) };
+  };
   for (let i = 0; i < gora.length; i += 1) {
     for (let j = i + 1; j < gora.length; j += 1) {
-      const a = gora[i].getBoundingClientRect();
-      const b = gora[j].getBoundingClientRect();
+      const a = widocznyProstokat(gora[i]);
+      const b = widocznyProstokat(gora[j]);
       if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) wynik0.push("nakładanie w nagłówku: " + gora[i].className + " i " + gora[j].className);
     }
-    if (gora[i].getBoundingClientRect().right > window.innerWidth) wynik0.push("nagłówek poza ekranem: " + gora[i].className);
+    if (widocznyProstokat(gora[i]).right > window.innerWidth) wynik0.push("nagłówek poza ekranem: " + gora[i].className);
   }
   return wynik0;
 }
@@ -242,6 +252,7 @@ function problemyUkladu() {
 async function scenariuszUkladu(przegladarka) {
   const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/dostep", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/aktualizacje",
     "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("dysk:/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco:ostrzezenie")];
+  trasy.push(...TRASY_STRON);
   for (const szerokosc of [400, 820, 1366, 1920]) {
     for (const schemat of ["light", "dark"]) {
       const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc, schemat });
@@ -1561,6 +1572,7 @@ async function scenariuszDostepnosc(przegladarka) {
     });
   };
   const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/dostep", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/aktualizacje", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/pomoc", "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:1")];
+  trasy.push(...TRASY_STRON);
   for (const [schemat, szerokosc] of [["light", 1366], ["dark", 1366], ["light", 400]]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat, szerokosc });
     await strona.goto(plik("zywa.html", "#/"));
@@ -1583,6 +1595,106 @@ async function scenariuszDostepnosc(przegladarka) {
     wynik(`dostępność (${opis}): brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy));
     await kontekst.close();
   }
+}
+
+/* ---------- Strony i usługi firmy ---------- */
+
+async function scenariuszStron(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/"));
+  await naZywo(strona);
+  const kafelek = (await strona.locator(".kafelek-stron").innerText()).replace(/\s+/g, " ");
+  wynik("strony: kafelek na pulpicie mówi, co nie działa", /Strony i usługi/.test(kafelek) && /1 nie działa/.test(kafelek) && /e-kancelaria\.app/.test(kafelek), kafelek);
+  const pozycja = strona.locator(".nawigacja-link", { hasText: /^Strony/ });
+  wynik("strony: pozycja w nawigacji ma znacznik z liczbą niedziałających", /1/.test(await pozycja.innerText()), await pozycja.innerText());
+  const alarm = strona.locator("ul.alarmy li.alarm", { hasText: "e-kancelaria.app" }).first();
+  wynik("strony: alarm o stronie jest w „Co wymaga uwagi” z linkiem do szczegółów", (await alarm.locator('a[href^="#/strony/"]').count()) === 1, await alarm.innerText());
+  await pozycja.click();
+  await czekajNaTytul(strona, /^Strony i usługi$/);
+  const tytuly = await strona.locator("#widok h2").allInnerTexts();
+  wynik("strony: grupy Witryny, Usługi dla klientów, Poczta i Testowe", ["Witryny", "Usługi dla klientów", "Poczta", "Testowe i zaparkowane"].every((g) => tytuly.some((t) => t.trim() === g)), tytuly.join(" | "));
+  const pierwszy = (await strona.locator("#tabela-strony-witryny tbody tr").first().innerText()).replace(/\s+/g, " ");
+  wynik("strony: niedziałająca strona jest w grupie pierwsza i opisana prostym językiem", /e-kancelaria\.app/.test(pierwszy) && /Nie działa/.test(pierwszy), pierwszy);
+  const wiersze = (await strona.locator("#tabela-strony-witryny tbody tr").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
+  wynik("strony: certyfikat bliski wygaśnięcia i domena bez witryny są widoczne w tabeli", wiersze.some((t) => /danaco-lex\.pl.*Wymaga uwagi.*9 dni/.test(t)) && wiersze.some((t) => /danaco-core\.pl.*Nie odpowiada/.test(t)), wiersze.join(" | "));
+  wynik("strony: tabela pokazuje dostępność z 24 godzin, 7 i 30 dni", /98,3%/.test(pierwszy) && /99,7%/.test(pierwszy) && /99,8%/.test(pierwszy), pierwszy);
+  wynik("strony: grupa testowa jest zwinięta", (await strona.locator("#tabela-strony-testowe").count()) === 0 && (await strona.locator('button[aria-expanded="false"]', { hasText: "Pokaż grupę" }).count()) === 1);
+  await strona.locator("button", { hasText: "Pokaż grupę" }).click();
+  await strona.locator("#tabela-strony-testowe").waitFor({ timeout: 4000 });
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForTimeout(300);
+  wynik("strony: rozwinięta grupa testowa zostaje rozwinięta po odświeżeniu stanu", (await strona.locator("#tabela-strony-testowe").count()) === 1 && /test\.danaco-nexus\.pl/.test(await strona.locator("#tabela-strony-testowe").innerText()));
+  await strona.locator("button", { hasText: "Zwiń grupę" }).click();
+  wynik("strony: grupę testową można zwinąć", (await strona.locator("#tabela-strony-testowe").count()) === 0);
+  await strona.locator("#tabela-strony-witryny a.nazwa-wiersza", { hasText: "e-kancelaria.app" }).click();
+  await czekajNaTytul(strona, /^e-kancelaria\.app$/);
+  const szczegoly = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  wynik("strony: szczegóły pokazują stan, dostępność, powód i trwającą przerwę", /Nie działa/.test(szczegoly) && /98,3%/.test(szczegoly) && /Serwer odmówił połączenia/.test(szczegoly) && /Trwa/.test(szczegoly), szczegoly.slice(0, 400));
+  wynik("strony: wykres czasu odpowiedzi to SVG z oznaczeniem sprawdzeń bez odpowiedzi", (await strona.locator("figure.wykres svg polyline").count()) >= 1 && (await strona.locator("figure.wykres svg .awaria-wykresu").count()) >= 7);
+  const otworz2 = strona.locator("a", { hasText: "Otwórz stronę" });
+  wynik("strony: odnośnik do strony otwiera nową kartę bez przekazywania powiązania", (await otworz2.getAttribute("href")) === "https://e-kancelaria.app/" && (await otworz2.getAttribute("target")) === "_blank" && /noopener/.test(await otworz2.getAttribute("rel")));
+  const okruszki = await strona.locator(".okruszki li").allInnerTexts();
+  wynik("strony: okruszki prowadzą z pulpitu przez listę", okruszki.length === 3 && /strony i usługi/i.test(okruszki[1]), okruszki.join(" / "));
+  wynik("strony: szczegóły są pobierane osobną trasą, a nie ze stanu zbiorczego", (await licznik()).szczegoly >= 1);
+  await stub("/_scenariusz", { szczegoly: "blad" });
+  await przejdz(strona, "#/strony/" + encodeURIComponent("https:danaco-lex.pl"));
+  await strona.waitForFunction(() => /Nie udało się pobrać wykresu i przerw/.test((document.querySelector("#widok") || {}).textContent || ""), null, { timeout: 6000 });
+  const bezSzczegolow = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  wynik("strony: błąd pobrania szczegółów zastępuje wykres komunikatem, a reszta widoku zostaje", /Sprawdzenia/.test(bezSzczegolow) && (await strona.locator("figure.wykres").count()) === 0, bezSzczegolow.slice(0, 300));
+  await stub("/_scenariusz", { szczegoly: "ok" });
+  await strona.goBack();
+  await czekajNaTytul(strona, /^e-kancelaria\.app$/);
+  await strona.goBack();
+  await czekajNaTytul(strona, /^Strony i usługi$/);
+  await przejdz(strona, "#/strony/" + encodeURIComponent("poczta:mail.danaco-nexus.pl:587"));
+  const poczta = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  wynik("strony: szczegóły usługi pocztowej pokazują port, serwer i brak przerw", /Port 587/.test(poczta) && /danaco-nexus/.test(poczta) && /Nie było żadnej przerwy/.test(poczta), poczta.slice(0, 300));
+  await przejdz(strona, "#/strony/" + encodeURIComponent("https:nie-ma.test"));
+  wynik("strony: nieznana pozycja ma czytelny komunikat", /Nie ma takiej pozycji/.test(await tytul(strona)));
+  await przejdz(strona, "#/");
+  await strona.locator(".alarmy a", { hasText: "Strona lub usługa" }).first().click();
+  await czekajNaTytul(strona, /^e-kancelaria\.app$/);
+  wynik("strony: link z alarmu prowadzi do szczegółów strony", true);
+  wynik("strony: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszStronBezAwarii(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  const zdrowy = stanBazowy();
+  for (const serwer of Object.values(zdrowy.serwery)) {
+    for (const w of serwer.strony.wyniki) { w.stan = "ok"; w.potwierdzony = "ok"; w.powody = []; w.poziom_alarmu = null; w.nieudane_z_rzedu = 0; w.certyfikat_dni = 60; }
+    serwer.alarmy = serwer.alarmy.filter((a) => a.obszar !== "strony");
+  }
+  await stub("/_stan", zdrowy);
+  await strona.goto(plik("zywa.html", "#/"));
+  await naZywo(strona);
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /Wszystko działa/.test((document.querySelector(".kafelek-stron") || {}).textContent || ""), null, { timeout: 6000 });
+  wynik("strony bez awarii: kafelek mówi, że wszystko działa", /Wszystko działa/.test(await strona.locator(".kafelek-stron").innerText()));
+  wynik("strony bez awarii: pozycja w nawigacji bez znacznika", (await strona.locator(".nawigacja-link", { hasText: /^Strony/ }).locator(".znacznik-liczby").count()) === 0);
+  await przejdz(strona, "#/strony");
+  wynik("strony bez awarii: nagłówek mówi, że wszystko działa", /Wszystkie strony i usługi firmy działają/.test(await strona.locator("#widok").innerText()));
+
+  const bezSekcji = stanBazowy();
+  for (const serwer of Object.values(bezSekcji.serwery)) delete serwer.strony;
+  await stub("/_stan", bezSekcji);
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /Brak danych/.test((document.querySelector("#widok") || {}).textContent || ""), null, { timeout: 6000 });
+  const brak = await strona.locator("#widok").innerText();
+  wynik("strony bez sekcji: widok mówi o braku danych, bez surowych wartości", /Brak danych o stronach i usługach/.test(brak) && !/undefined|NaN|\[object|\bnull\b/.test(brak), brak.slice(0, 200));
+  await przejdz(strona, "#/");
+  wynik("strony bez sekcji: kafelek na pulpicie nie twierdzi, że wszystko działa", !/Wszystko działa/.test(await strona.locator(".kafelek-stron").innerText()));
+
+  const nieaktualne = stanBazowy();
+  nieaktualne.serwery["danaco-server"] = { serwer: "danaco-server", osiagalny: false, powod: "Brak połączenia z danaco-server.", ostatni_stan: nieaktualne.serwery["danaco-server"] };
+  await stub("/_stan", nieaktualne);
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /Brak łączności/.test(document.body.innerText), null, { timeout: 6000 });
+  await przejdz(strona, "#/strony/" + encodeURIComponent("https:danaco-lex.pl"));
+  wynik("strony, serwer sprawdzający nie odpowiada: wynik jest oznaczony jako nieaktualny", /nieaktualny/.test(await strona.locator("#widok").innerText()) || /nieaktualne/.test(await strona.locator("#widok").innerText()));
+  wynik("strony, ostatnie scenariusze: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
 }
 
 /* ---------- Odwiedziny ---------- */
@@ -1859,7 +1971,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0 });

@@ -187,6 +187,7 @@ krok_synchronizacja() {
 
 krok_prawa() {
 	# Dane odwiedzin (pełne adresy IP przez 90 dni) są tylko dla roota; zawartość tworzy i usuwa usługa, instalator jej nie dotyka.
+	# Reszta dane/ (historia stron) należy do usługi: instalator zmienia tylko sam katalog i jego opis.
 	install -d -m 0755 "$WYJSCIE/dane"
 	install -d -m 0700 "$WYJSCIE/dane/odwiedziny"
 	if [ -z "$KORZEN" ]; then
@@ -196,7 +197,7 @@ krok_prawa() {
 	fi
 	chmod 0700 "$WYJSCIE/dane/odwiedziny"
 	[ ! -e "$WYJSCIE/dane/README.md" ] || chmod 0644 "$WYJSCIE/dane/README.md"
-	chmod 0755 "$WYJSCIE"
+	chmod 0755 "$WYJSCIE" "$WYJSCIE/dane"
 	find "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs" -type d -exec chmod 0755 {} + -exec chmod g-s {} +
 	find "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs" -type f -exec chmod 0644 {} +
 	chmod 0644 "$WYJSCIE/README.md"

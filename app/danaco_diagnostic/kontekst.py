@@ -74,6 +74,7 @@ class Kontekst:
     pamiec_grup: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
     potomne: dict[int, int] = field(default_factory=dict)
     sasiedzi: dict[str, Any] = field(default_factory=dict)
+    sekcja_stron: Callable[[], dict[str, Any]] | None = None
     czy_sesja_aktywna: Callable[[Any], bool] = sesja_uznana_za_aktywna
 
     def pamiec[T](self, klucz: str, fabryka: Callable[[], T]) -> T:

@@ -314,7 +314,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | A | Statystyki odwiedzin: dzienniki Caddy obu serwerów (wszystkie witryny i usługi klienckie, testowe osobno), lokalizacja DB-IP Lite (miasto, firma; odświeżanie co miesiąc), Search Console (konto usługi; weryfikacja danaco-lex.pl przez DNS), pełne IP 90 dni, potem tylko miasto i kraj, zbiorcze bezterminowo | na produkcji od 08.10 (`7fd6668`); weryfikacja Opus: zawyżona liczba ludzi (centra danych, ruch własny), Google Ads nierozpoznawany, tokeny w ścieżkach — poprawki na gałęzi `funkcja-odwiedziny-poprawki`; Search Console: 5 właściwości (doszły danaco-group.pl i danacogroup.com.pl) |
 | B | Pomiar czasu na stronie: skrypt bez ciasteczek i bez zapisu w przeglądarce na danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl; zdanie w polityce prywatności | faza 1 gotowa na gałęzi `funkcja-pomiar` (skrypt `app/pomiar/o.js`, testy, instalator, samokontrola); łatki Caddy i zmiany witryn przygotowane, nic nie wdrożono; czeka faza 2 (wydanie, Caddy, witryny) |
 | 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | wdrożone 3802298 (07.10.2026) |
-| 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | do zrobienia |
+| 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | zbudowane na gałęzi `funkcja-strony`, czeka na weryfikację i wydanie |
 | 10 | Aplikacja na telefon (PWA): ikona, odcisk, powiadomienia push o alarmach | wdrożone 3802298 (07.10.2026) |
 | 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | wdrożone 952167e (07.10.2026) |
 | 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | wdrożone 952167e (07.10.2026) |
@@ -435,6 +435,18 @@ bezpośrednio z jej commitu, a drzewo `wydanie` (`main`) miało wtedy cudze niez
 
 Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026”, od A. Potem etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii), gdy będzie pierwsza udana kopia Veeam. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
 
+- 07.10.2026, funkcja 9 (gałąź `funkcja-strony`): sprawdzanie stron i usług firmy z zewnątrz. Opis w README (sekcja „Strony i usługi
+  firmy”). Pułapki: Stalwart odrzuca nazwę EHLO bez kropki (ustawienie `strony.nazwa_ehlo`) i dławi więcej niż 5 połączeń na sekundę
+  z jednego adresu (stąd odstęp `odstep_poczty_s`); biblioteka http.client zamyka połączenie przy odpowiedzi bez treści, więc
+  certyfikat czytamy przed odpowiedzią; heredoc Caddy może mieć argumenty po znaczniku (`HTML 401`). Nowe pole ustawień `strony`
+  dopisuje instalator z plików startowych; nowy katalog `dane/` tworzy instalator.
+- 07.10.2026, funkcja 9, poprawka wydajności po weryfikacji: (1) wykres i przerwy poza `/api/stan` — sekcja `strony` niesie tylko
+  zwięzły stan, a szereg i przerwy dają `GET /api/strony/szczegoly?cel=` (sesja jak przy stanie; drugi serwer dopytywany tylko
+  na żądanie przez `/api/strony/szczegoly/lokalne`), strona pobiera je przy wejściu w widok celu; (2) historia zapisywana co 10 min
+  i od razu po zmianie stanu celu oraz przy zatrzymaniu usługi (wcześniej co cykl, ok. 1,4 GB na dobę); (3) własne cele sprawdzane
+  lokalnie tylko wtedy, gdy drugi serwer nie ma ich świeżych wyników z zewnątrz. Pułapka: gdy drugi serwer przestaje odpowiadać,
+  sprawdzanie lokalne rusza po utracie świeżości (3 cykle), a alarm po `potwierdzenia` kolejnych cyklach — alarm o własnej stronie
+  przy awarii drugiego serwera przychodzi więc kilka minut później niż wcześniej.
 - 07.10.2026, funkcja 1 (gałąź `funkcja-dostep`): obszar „Dostęp”. Rozpoznanie: tunel do komputera to WireGuard `danaco-vrack` (systemd-networkd,
   komputer 10.77.0.10 sam inicjuje połączenie; stary tunel zwrotny 2222 wyłączony), więc serwer sprawdza uzgodnienia i port SSH komputera,
   a restart to `networkctl reload` (bez restartu networkd). Jednostka SSH to `ssh.socket` (ssh.service wyłączona). Na danaco-nexus brak połączeń

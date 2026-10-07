@@ -74,6 +74,42 @@ class TestUstawien(PrzypadekZKatalogiem):
             with self.subTest(dane=dane), self.assertRaises(BladUstawien):
                 z_slownika(dane)
 
+    def test_strony_domyslnie_wylaczone_i_z_rozsadnymi_wartosciami(self) -> None:
+        strony = z_slownika(MINIMALNE).strony
+        self.assertFalse(strony.wlaczone)
+        self.assertEqual((strony.co_ile_s, strony.potwierdzenia, strony.ponowienia, strony.certyfikat_dni_ostrzezenie), (120, 2, 2, 14))
+        self.assertEqual(strony.poczta_porty_oczekiwane, (25, 465, 587, 993))
+        self.assertEqual(z_slownika(MINIMALNE).katalog_danych, Path("/danaco-nexus/danaco-services/danaco-diagnostic/dane"))
+
+    def test_strony_z_ustawien_nadpisan_i_celow_recznych(self) -> None:
+        strony = z_slownika({**MINIMALNE, "strony": {
+            "wlaczone": True, "co_ile_s": 180, "grupy": {"uslugi": ["Cloud.*"]},
+            "nadpisania": [{"host": "Mcp.Przyklad.pl", "kody": [401], "poziom_maks": "ostrzezenie"}],
+            "dodatkowe": [{"typ": "https", "adres": "https://Panel.przyklad.pl:8443/zdrowie", "kody": [200, 204]}, {"typ": "tcp", "host": "db.przyklad.pl", "port": 5432}],
+            "poczta_porty_dodatkowe": {"mail.*": [995, 4190]}, "dopuszczone_sieci_dns": ["173.245.48.0/20"], "adresy_wlasne": ["203.0.113.10"],
+        }}).strony
+        self.assertEqual((strony.wlaczone, strony.co_ile_s, strony.grupy["uslugi"], strony.grupy["testowe"][0]), (True, 180, ("cloud.*",), "test.*"))
+        self.assertEqual((strony.nadpisania[0].host, strony.nadpisania[0].kody, strony.nadpisania[0].poziom_maks), ("mcp.przyklad.pl", (401,), "ostrzezenie"))
+        self.assertEqual((strony.dodatkowe[0].host, strony.dodatkowe[0].kody, strony.dodatkowe[1].port, strony.dodatkowe[1].grupa), ("panel.przyklad.pl", (200, 204), 5432, "poczta"))
+        self.assertEqual(strony.poczta_porty_dodatkowe, {"mail.*": (995, 4190)})
+
+    def test_strony_odrzucaja_bledne_wartosci(self) -> None:
+        zle = [
+            {"nieznane": 1}, {"wlaczone": "tak"}, {"co_ile_s": 5}, {"rownolegle": 0}, {"resolwery": ["nie-adres"]}, {"dopuszczone_sieci_dns": ["nie-siec"]},
+            {"grupy": {"nieznana": []}}, {"grupy": {"uslugi": "cloud.*"}}, {"nadpisania": [{"kody": [401]}]}, {"nadpisania": [{"host": "a", "kody": []}]},
+            {"nadpisania": [{"host": "a", "grupa": "inna"}]}, {"dodatkowe": [{"typ": "ftp"}]}, {"dodatkowe": [{"typ": "https", "adres": "http://a.pl"}]},
+            {"dodatkowe": [{"typ": "poczta", "host": "a.pl", "port": 70000}]}, {"poczta_porty_oczekiwane": [12345]}, {"adresy_wlasne": ["a.b"]},
+        ]
+        for dane in zle:
+            with self.subTest(dane=dane), self.assertRaises(BladUstawien):
+                z_slownika({**MINIMALNE, "strony": dane})
+
+    def test_pliki_startowe_serwerow_maja_poprawne_ustawienia_stron(self) -> None:
+        katalog = Path(__file__).resolve().parents[2] / "diagnostic-config"
+        for nazwa in ("danaco-nexus", "danaco-server"):
+            u = z_slownika(json.loads((katalog / f"ustawienia-{nazwa}.json").read_text(encoding="utf-8")))
+            self.assertTrue(u.strony.wlaczone, nazwa)
+
     def test_odwiedziny_domyslnie_wylaczone_i_katalog_danych_poza_programem(self) -> None:
         u = z_slownika(MINIMALNE)
         self.assertFalse(u.odwiedziny.wlaczone)
