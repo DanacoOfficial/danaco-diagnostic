@@ -231,6 +231,10 @@ Do zrobienia w etapie 1, po kolei:
   instalator je usuwa), ochrona katalogów także przez dowiązania, sprzątanie przedsionka bez ukrywania błędów (także
   katalog próbny po przerwanym teście), ostatnia udana kopia liczona przed przycięciem listy, spowolnienie (bez blokady)
   przy zgadywaniu hasła z wielu adresów, opisy.
+  Wydanie `f6e836b` (przedsionek 28/28).
+- 07.10.2026: trzecia weryfikacja agentem (`/danaco/wymiana/admin/raport-weryfikacji-diagnostyki-3.md`): B1–B6
+  zrobione, bez regresji. Poprawki: ścieżka dysku technicznego danaco-server zamieniana na ścieżkę widoku przed
+  sprawdzeniem wyjątków kosza (jak w nakładce), sprzątanie E2E bez przerywania przy błędzie, opis sprzątania E2E.
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

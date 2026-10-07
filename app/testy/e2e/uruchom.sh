@@ -23,7 +23,9 @@ sprzatanie() {
 	[ ! -f "$ROBOCZY/katalog-probny" ] || proba=$(cat "$ROBOCZY/katalog-probny")
 	if [[ "$proba" =~ ^/tmp/danaco-e2e-[0-9]+$ ]]; then
 		# Katalog próbny zostaje tylko, gdy test przerwał się przed jego usunięciem ze strony.
-		if [ -e "$proba" ]; then sudo -n chown -R "$(id -u):$(id -g)" -- "$proba" && rm -r -- "$proba"; fi
+		if [ -e "$proba" ]; then
+			{ sudo -n chown -R "$(id -u):$(id -g)" -- "$proba" && rm -r -- "$proba"; } || echo "UWAGA: nie udało się usunąć $proba" >&2
+		fi
 		for alias in "${SERWERY[@]}"; do
 			ssh -o BatchMode=yes "$alias" "[ ! -e $proba ] || { sudo -n chown -R \$(id -u):\$(id -g) $proba && bash -lc 'rm -r -- $proba'; }" \
 				|| echo "UWAGA: nie udało się usunąć $proba na $alias" >&2

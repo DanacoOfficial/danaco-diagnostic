@@ -18,4 +18,4 @@ przedsionka: `danaco-diagnostic-wydanie wydaj` uruchamia go dla każdej wersji p
 | `scenariusz.cjs` | scenariusz Playwright | admin | tak |
 
 ## Sprzątanie
-Katalog roboczy usługi próbnej i katalogi próbne na serwerach znikają po teście (kosz).
+Po teście katalog roboczy usługi próbnej trafia do kosza, a katalogi próbne i kopie wersji w /tmp na serwerach są usuwane trwale (/tmp jest poza koszem). Nieudane usunięcie test zgłasza jako UWAGA.

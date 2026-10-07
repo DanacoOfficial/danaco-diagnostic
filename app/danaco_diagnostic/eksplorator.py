@@ -49,7 +49,8 @@ CHRONIONE = frozenset({
 @dataclass(frozen=True)
 class ZasadyKosza:
     """Jak nakładka rm tego serwera traktuje ścieżki: `zakres` (None = całe drzewo) trafia do kosza, a poza zakresem
-    i we `wyjatki` (wzorce jak w `case` powłoki) nakładka kasuje od razu. `bez_symlinkow` — nakładka nie rozwija
+    i we `wyjatki` (wzorce jak w `case` powłoki) nakładka kasuje od razu. Wpis zakresu to `widok` albo `widok|dysk`:
+    ścieżkę na dysku technicznym nakładka zamienia na ścieżkę widoku i dopiero ją porównuje z wyjątkami. `bez_symlinkow` — nakładka nie rozwija
     dowiązań (`realpath -s`); inaczej rozwija katalog nadrzędny. Reguły czyta się z samej nakładki (`z_nakladki`),
     żeby nie rozjechały się z nią, gdy ktoś ją zmieni."""
 
@@ -91,7 +92,7 @@ class ZasadyKosza:
         zakres = tablica("ZAKRES")
         zakres_sciezek: tuple[str, ...] | None = None
         if zakres is not None:
-            zakres_sciezek = tuple(s for para in zakres for s in para.split("|") if s.startswith("/"))
+            zakres_sciezek = tuple(para for para in zakres if para.startswith("/"))
         for wiersz in tekst.splitlines():
             dopasowanie = re.match(r"^\s*([^#()$][^()$]*)\)\s*POMIN=1", wiersz)
             if dopasowanie:
@@ -106,11 +107,23 @@ class ZasadyKosza:
             pelna = os.path.normpath(p)
         else:
             pelna = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
+        if self.zakres is not None:
+            widok = None
+            for para in self.zakres:
+                w, _, d = para.partition("|")
+                w, d = w.rstrip("/"), (d or w).rstrip("/")
+                if pelna.startswith(w + "/"):
+                    widok = pelna
+                elif pelna.startswith(d + "/"):
+                    widok = w + pelna[len(d):]
+                if widok:
+                    break
+            if widok is None:
+                return False
+            pelna = widok
         przodkowie = [pelna]
         while przodkowie[-1] != "/":
             przodkowie.append(os.path.dirname(przodkowie[-1]))
-        if self.zakres is not None and not any(a == z.rstrip("/") for a in przodkowie for z in self.zakres):
-            return False
         return not any(fnmatch.fnmatchcase(a, w) for a in przodkowie for w in self.wyjatki)
 
 

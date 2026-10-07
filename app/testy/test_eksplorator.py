@@ -114,6 +114,11 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertFalse(wyjatki.do_kosza("/tmp/x/y"))
         self.assertFalse(wyjatki.do_kosza("/danaco-user/admin/tmp/plik"))
         self.assertTrue(wyjatki.do_kosza("/danaco-user/admin/praca/plik"))
+        dysk = e.ZasadyKosza(nakladka, zakres=("/danaco-user|/srv/dysk/user",), wyjatki=("/danaco-user/*/tmp",))
+        self.assertFalse(dysk.do_kosza("/srv/dysk/user/admin/tmp"))
+        self.assertTrue(dysk.do_kosza("/srv/dysk/user/admin/praca"))
+        self.assertFalse(dysk.do_kosza("/srv/dysk/user"))
+        self.assertFalse(dysk.do_kosza("/danaco-user"))
 
     def test_pobranie_z_naglowkiem(self) -> None:
         wyjscie = io.BytesIO()
@@ -294,8 +299,9 @@ WYJATKI=()
 
     def test_zakres_z_nakladki_i_zmienne(self) -> None:
         z = self.zasady(self.NAKLADKA_ZAKRES)
-        self.assertEqual(z.zakres, ("/danaco-projects", "/srv/dysk/projects"))
+        self.assertEqual(z.zakres, ("/danaco-projects|/srv/dysk/projects",))
         self.assertTrue(z.do_kosza("/danaco-projects/a/b"))
+        self.assertTrue(z.do_kosza("/srv/dysk/projects/a/b"))
         self.assertFalse(z.do_kosza("/etc/hosts"))
 
     def test_nieczytelna_nakladka_niczego_nie_uznaje_za_kosz(self) -> None:
