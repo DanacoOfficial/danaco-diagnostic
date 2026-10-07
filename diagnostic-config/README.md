@@ -2,7 +2,7 @@
 
 ## Cel
 Konfiguracja programu diagnostycznego serwera: żywe ustawienia tego serwera (`ustawienia.json`) oraz wartości
-startowe obu serwerów, z których instalator tworzy żywy plik przy pierwszej instalacji.
+startowe serwerów (danaco-nexus, danaco-server, wyłączone VPS i nowy serwer), z których instalator tworzy żywy plik przy pierwszej instalacji.
 
 ## Kto korzysta
 - Usługa `danaco-diagnostic.service` — czyta `ustawienia.json` przy starcie (dowiązanie

@@ -1,5 +1,5 @@
 [Unit]
-Description=danaco-diagnostic: diagnostyka serwera (stan, strona index.html, naprawy z hasłem właściciela)
+Description=danaco-diagnostic: diagnostyka serwera (stan, strona, naprawy, pliki)
 Documentation=file:@WYJSCIE@/README.md
 After=network-online.target docker.service danaco-srodowiska.service
 Wants=network-online.target

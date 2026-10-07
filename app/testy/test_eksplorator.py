@@ -3,19 +3,26 @@ import json
 import os
 import shlex
 import stat
+import subprocess
 import sys
 from pathlib import Path
 from unittest import mock
 
 from danaco_diagnostic import eksplorator as e
 from danaco_diagnostic.eksplorator import BladPliku
-from danaco_diagnostic.pliki_serwerow import PlikiSerwerow
+from danaco_diagnostic.pliki_serwerow import PlikiSerwerow, zamknij_wyjscia
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import FalszywyZegar, PrzypadekZKatalogiem, ustawienia_probne
 
 
 class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
+    def test_zamkniecie_potokow_procesu(self) -> None:
+        proces = subprocess.Popen([sys.executable, "-c", "pass"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        proces.wait()
+        zamknij_wyjscia(proces)
+        self.assertTrue(proces.stdout.closed and proces.stderr.closed)
+
     def setUp(self) -> None:
         super().setUp()
         self.k = str(self.katalog)
@@ -226,7 +233,6 @@ class TestSzukaniaIPodgladu(PrzypadekZKatalogiem):
 class TestPrzerwanegoWysylania(PrzypadekZKatalogiem):
     def test_zerwane_polaczenie_konczy_proces_zamiast_wisiec(self) -> None:
         import socket
-        import subprocess
         import threading
         u = ustawienia_probne(self.katalog)
         p = PlikiSerwerow(lambda: u, mock.Mock())

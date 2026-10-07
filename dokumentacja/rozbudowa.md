@@ -269,6 +269,12 @@ Do zrobienia w etapie 1, po kolei:
   `kosz-niedostepny` wycofany); kolumna eksploratora „Właściciel” zamiast praw w zapisie `drwxr-xr-x` (prawa w dymku);
   karta serwera na pulpicie pokazuje ocenę raz; stopka skrócona do godziny stanu (źródło i wersje w dymku);
   `ruff.toml` z regułami, do których odwołują się komentarze `noqa` (ruff i shellcheck bez uwag).
+- 07.10.2026, weryfikacja poprawek (agent): 20 z 24 punktów w całości, reszta dokończona: kontenery zatrzymane przez
+  Dockera (kod 137/143 bez braku pamięci) nie dają już alarmu; błąd kopii po polsku także w treści alarmu i e-maila;
+  strona bez „kod wyjścia”, „poleceniem rm” i „docker start” w opisach; maskowanie `sshpass -pX` nie zasłania opcji
+  polecenia uruchamianego dalej; opis jednostki systemd bez „naprawy z hasłem”; komunikat usuwania kilku plików poza
+  koszem; testy dla `potwierdz_email`, `kopie._wiersz`, `zamknij_wyjscia`; kopie `*.przed-audytu-20261007` (z innej
+  sesji) usunięte z repozytorium, katalogu usługi i wersji `61b387b`.
 - Do omówienia z właścicielem przy propozycjach rozbudowy: e-mail od danaco-server, gdy pada danaco-nexus (skrzynka
   właściciela jest na danaco-server, więc awarii samego danaco-server e-mail nie zgłosi — tylko powiadomienie na telefon).
 

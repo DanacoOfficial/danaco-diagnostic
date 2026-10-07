@@ -92,6 +92,8 @@ def oczysc_polecenie(argv: list[str], maks: int = MAKS_DLUGOSC) -> str:
         if nazwa_programu in POLECENIA_MYSQL and re.match(r"^-p.+", argument):
             wynik.append(f"-p{MASKA}")
             continue
+        if nazwa_programu == "sshpass" and wynik and not argument.startswith("-"):
+            flagi_z_wartoscia = set()  # dalej jest polecenie uruchamiane przez sshpass z jego własnymi opcjami
         doklejona = next((f for f in flagi_z_wartoscia if len(f) == 2 and argument.startswith(f) and len(argument) > 2), None)
         if doklejona:
             wynik.append(f"{doklejona}{MASKA}")

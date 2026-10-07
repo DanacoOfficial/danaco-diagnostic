@@ -237,6 +237,7 @@ class TestProfilu(PodstawaLogowania):
         wiadomosc = self.wiadomosci[-1]
         self.assertEqual(wiadomosc["To"], "nowy@example.pl")
         self.assertEqual(self.kod_bledu(self.logowanie.potwierdz_email, {"kod": "000000" if self.kod_z(wiadomosc) != "000000" else "111111"}, sesja, "10.0.0.1"), "kod-zly")
+        self.assertEqual(self.kod_bledu(self.logowanie.potwierdz_email, {"kod": "\u0661\u0662\u0663\u0664\u0665\u0666"}, sesja, "10.0.0.1"), "kod-zly")
         self.assertEqual(self.logowanie.potwierdz_email({"kod": self.kod_z(wiadomosc)}, sesja, "10.0.0.1")["email"], "nowy@example.pl")
         self.assertEqual(self.profil.email, "nowy@example.pl")
         self.assertEqual((self.wiadomosci[-1]["To"], self.wiadomosci[-1]["Subject"]), ("wlasciciel@example.pl", "Zmieniono adres e-mail"))

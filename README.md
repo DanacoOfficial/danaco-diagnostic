@@ -22,7 +22,7 @@ eksplorator plików, profil właściciela oraz dodawanie i usuwanie serwerów. A
 | `README.md` | ten opis: cel, obsługa, instalacja, rozdział „Stan i API” | admin | tak |
 | `index.html` | strona diagnostyki bez danych serwerów, tylko z adresami usługi (tylko w katalogu usługi, nie w repozytorium) | `danaco-diagnostic.service` | nie (odtwarzany co minutę) |
 | `app/` | program: pakiet Pythona, szablon strony, szablony plików systemowych, instalator, testy (opis: `app/README.md`) | admin | tak |
-| `diagnostic-config/` | konfiguracja: żywe `ustawienia.json` i wartości startowe obu serwerów (opis: `diagnostic-config/README.md`) | admin, instalator | tak |
+| `diagnostic-config/` | konfiguracja: żywe `ustawienia.json` i wartości startowe serwerów (opis: `diagnostic-config/README.md`) | admin, instalator | tak |
 | `logs/` | dziennik akcji naprawczych `akcje-RRRR-MM.jsonl` (opis: `logs/README.md`) | usługa | tak |
 
 Repozytorium ma też katalog `dokumentacja/` (stan i dziennik rozbudowy, opis `dokumentacja/README.md`) i plik `ruff.toml`

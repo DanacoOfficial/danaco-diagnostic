@@ -38,6 +38,7 @@ class TestOczyszczania(unittest.TestCase):
         for argv in (["sshpass", "-pTajne123", "ssh", "h"], ["curl", "-uadmin:Tajne123", "https://x"], ["redis-cli", "-aTajne123"]):
             with self.subTest(argv=argv):
                 self.assertNotIn("Tajne123", oczysc_polecenie(argv))
+        self.assertIn("ssh -p2222", oczysc_polecenie(["sshpass", "-pTajne123", "ssh", "-p2222", "host"]))
 
     def test_znane_formaty_tokenow(self) -> None:
         for token in (

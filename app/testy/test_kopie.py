@@ -39,6 +39,11 @@ class TestOdczytuKopii(PrzypadekZKatalogiem):
         self.assertIsNone(wynik["sesje"][2]["blad"])
         self.assertEqual(wynik["ostatnia_udana"], wynik["sesje"][2]["zakonczono"])
 
+    def test_wiersz_z_inna_liczba_kolumn(self) -> None:
+        naglowek = ["Job name", "Type", "State", "Error"]
+        self.assertEqual(kopie._wiersz(naglowek, ["a", "Backup"]), {"Job name": "a", "Type": "Backup", "State": "", "Error": ""})
+        self.assertEqual(kopie._wiersz(naglowek, ["a", "Backup", "Failed", "Snapshot", "overflow"])["Error"], "Snapshot  overflow")
+
     def test_agent_nie_odpowiada(self) -> None:
         self.assertEqual(kopie.zmierz(lambda argv, czas_s: (1, ""))["dostepne"], False)
 
@@ -63,7 +68,8 @@ class TestAlarmowKopii(PrzypadekZKatalogiem):
         wynik = self.alarmy_kopii(self.sekcja(nieudana))
         self.assertEqual([a["poziom"] for a in wynik], ["krytyczny"])
         self.assertIn("nie ma udanej kopii", wynik[0]["tekst"])
-        self.assertIn("Snapshot overflow", wynik[0]["tekst"])
+        self.assertIn("zabrakło miejsca na migawkę dysku", wynik[0]["tekst"])
+        self.assertNotIn("Snapshot overflow", wynik[0]["tekst"])
         self.assertIn("migawkę", wynik[0]["rada"])
 
     def test_swieza_udana_kopia_i_nieudana_proba_to_ostrzezenie(self) -> None:

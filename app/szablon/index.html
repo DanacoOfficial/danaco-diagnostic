@@ -1451,7 +1451,7 @@ const OPISY = {
     maszyny: "Maszyny wirtualne to osobne komputery (Windows, Android, Linux) uruchamiane wewnątrz serwera na potrzeby budowy i testów.",
     siec: "Sieć prywatna łączy serwery między sobą (vRack OVH i tunel danaco-vrack) i z Twoim komputerem. Tu widać połączenia sieciowe, tunel danaco-vrack i łączność z drugim serwerem.",
     sesje: "Sesje Claude Code to otwarte rozmowy z asystentem programistycznym oraz agenci Nexusa. Każda zajmuje pamięć, a nieużywane można zamknąć.",
-    kosz: "Kosz to miejsce, do którego trafiają pliki skasowane poleceniem rm. Opróżnia się sam raz dziennie: starsze wpisy są wtedy usuwane na stałe.",
+    kosz: "Kosz to miejsce, do którego trafiają usunięte pliki. Opróżnia się sam raz dziennie: starsze wpisy są wtedy usuwane na stałe.",
     trend: "Wykresy z ostatniej godziny (jeden punkt na minutę). Pomagają odróżnić chwilowy skok od trwałego problemu.",
   },
   zasoby: {
@@ -2914,14 +2914,15 @@ function kontenery(st) {
   return tablica(pobierz(st, "kontenery", "lista")).filter((c) => c && typeof c === "object" && typeof c.nazwa === "string");
 }
 function zlyKodKontenera(c) {
-  return c.stan === "zatrzymany" && Number.isFinite(c.kod_wyjscia) && c.kod_wyjscia !== 0;
+  // 137 i 143 to zwykłe zatrzymanie przez Dockera (sygnał), chyba że kontenerowi zabrakło pamięci.
+  return c.stan === "zatrzymany" && Number.isFinite(c.kod_wyjscia) && c.kod_wyjscia !== 0 && (![137, 143].includes(c.kod_wyjscia) || c.oom === true);
 }
 function problemKontenera(c) {
   return c.zdrowie === "chory" || c.stan === "restartuje" || c.stan === "inny" || zlyKodKontenera(c);
 }
 function plakietkaStanuKontenera(c) {
   const m = STANY_KONTENEROW[c.stan] || ["neutralna", String(c.stan)];
-  const tekst = zlyKodKontenera(c) ? "Zakończony, kod " + c.kod_wyjscia : m[1];
+  const tekst = zlyKodKontenera(c) ? "Zakończony z błędem" : m[1];
   return plakietka(zlyKodKontenera(c) ? "krytyczne" : m[0], tekst, OPISY.stany.kontener[c.stan] || OPISY.stany.kontener.inny);
 }
 function plakietkaZdrowia(c) {
@@ -4143,7 +4144,7 @@ function widokProces(t) {
 }
 
 const OPISY_WYNIKU_USLUGI = {
-  success: "zakończyła się bez błędu", "exit-code": "program usługi zakończył pracę z błędem (kod wyjścia różny od 0)", signal: "program usługi został nagle przerwany (sygnał)",
+  success: "zakończyła się bez błędu", "exit-code": "program usługi zakończył pracę z błędem", signal: "program usługi został nagle przerwany (sygnał)",
   "core-dump": "program usługi przerwał pracę z powodu wewnętrznego błędu", timeout: "uruchomienie albo zatrzymanie trwało za długo", watchdog: "program usługi przestał odpowiadać, więc system go wyłączył",
   "start-limit-hit": "usługa była uruchamiana zbyt często", "oom-kill": "system zamknął program usługi z braku pamięci", resources: "system nie mógł przygotować zasobów do startu",
 };
@@ -4204,7 +4205,7 @@ function widokKontener(t) {
   const procesy = tablica(grupa && grupa.procesy_lista).filter((p) => p && typeof p === "object");
   const wszystkie = wszystkieProcesy(ctx.st);
   const glowny = Array.from(wszystkie.values()).find((p) => p.rola === "glowny-kontenera" && p.grupa === "kontener " + c.nazwa) || null;
-  const leadStanu = c.stan === "dziala" ? zKropka("Działa od " + (wiekOd(c.od) || "chwili")) : (zlyKodKontenera(c) ? "Zatrzymał się z błędem (kod wyjścia " + c.kod_wyjscia + ")." : OPISY.stany.kontener[c.stan] || "");
+  const leadStanu = c.stan === "dziala" ? zKropka("Działa od " + (wiekOd(c.od) || "chwili")) : (zlyKodKontenera(c) ? "Zatrzymał się z błędem." : OPISY.stany.kontener[c.stan] || "");
   return szkieletSzczegolow(t, {
     ctx, kicker: "Kontener", h1: c.nazwa, lead: leadStanu, uwaga: z ? z.uwaga : null, plakietka: plakietkaStanuKontenera(c),
     skrot: kartaSkrotu([
@@ -4213,7 +4214,7 @@ function widokKontener(t) {
       ["Kod wyjścia", Number.isFinite(c.kod_wyjscia) ? String(c.kod_wyjscia) : null, OPISY.kolumny.kontenery.kod], ["Projekt", tekstLub(c.projekt, null)],
     ]),
     akcja: z ? null : panelAkcji(glowny && mozeZakonczyc(glowny)
-      ? { zdanie: "Z tej strony nie można zatrzymać ani uruchomić kontenera, ale można zakończyć jego główny proces — wtedy kontener się zatrzyma. Docker może go uruchomić ponownie, jeśli ma takie ustawienie.", ryzyko: ryzykoProcesu(glowny), cofniecie: "Nie. Kontener można później uruchomić poleceniem docker start " + c.nazwa + ".", przycisk: przyciskProcesu(glowny, ctx, false, "kontener|" + c.nazwa + "|akcja", { tekst: "Zakończ główny proces", maly: false, wSiatce: false, wariant: "przycisk-niebezpieczny" }), blokadaNapraw: ctx.blokada }
+      ? { zdanie: "Z tej strony nie można zatrzymać ani uruchomić kontenera, ale można zakończyć jego główny proces — wtedy kontener się zatrzyma. Docker może go uruchomić ponownie, jeśli ma takie ustawienie.", ryzyko: ryzykoProcesu(glowny), cofniecie: "Nie z tej strony. Kontener można później uruchomić ponownie na serwerze (polecenie jest niżej).", przycisk: przyciskProcesu(glowny, ctx, false, "kontener|" + c.nazwa + "|akcja", { tekst: "Zakończ główny proces", maly: false, wSiatce: false, wariant: "przycisk-niebezpieczny" }), blokadaNapraw: ctx.blokada }
       : { blokada: "Z tej strony nie można zatrzymać ani uruchomić kontenera.", zamiast: "Polecenie w terminalu serwera: docker restart " + c.nazwa }),
     sekcje: [
       sekcjaSzczegolow("obraz", "Obraz i polecenie", faktySzczegolow([["Obraz", tekstLub(c.obraz, null), OPISY.kolumny.kontenery.obraz, "mono"], ["Polecenie", tekstLub(c.polecenie, null), null, "mono"], ["Utworzony", c.utworzono ? dataGodzina(c.utworzono) : null]]) || pustyKomunikat("Brak danych o obrazie.", "info")),
@@ -4997,7 +4998,7 @@ async function usunZaznaczone(serwer, katalog, nazwy) {
   const nieudane = [];
   for (const nazwa of nazwy) {
     const w = await zapytaniePlikow("/api/pliki/usun", { serwer, sciezka: polaczSciezke(katalog, nazwa) });
-    if (!w.ok) nieudane.push(nazwa + (w.kod === "bez-kosza" ? ": nie ma kosza, usuń pojedynczo" : (w.blad ? ": " + w.blad : "")));
+    if (!w.ok) nieudane.push(nazwa + (w.kod === "bez-kosza" ? ": nie trafiłby do kosza, usuń go pojedynczo („Usuń na stałe”)" : (w.blad ? ": " + w.blad : "")));
   }
   pl.zajete = null;
   pl.usuwanieZaznaczonych = false;

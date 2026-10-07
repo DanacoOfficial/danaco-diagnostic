@@ -96,7 +96,9 @@ class TestAlarmow(PrzypadekZKatalogiem):
             {"nazwa": "k1", "stan": "restartuje", "zdrowie": None, "kod_wyjscia": 1, "od": None},
             {"nazwa": "k2", "stan": "dziala", "zdrowie": "chory", "kod_wyjscia": None, "od": None},
             {"nazwa": "k3", "stan": "zatrzymany", "zdrowie": None, "kod_wyjscia": 0, "od": None},
-            {"nazwa": "k4", "stan": "zatrzymany", "zdrowie": None, "kod_wyjscia": 137, "od": "2026-10-03T00:00:00Z"},
+            {"nazwa": "k4", "stan": "zatrzymany", "zdrowie": None, "kod_wyjscia": 1, "od": "2026-10-03T00:00:00Z"},
+            {"nazwa": "k5", "stan": "zatrzymany", "zdrowie": None, "kod_wyjscia": 143, "od": None},
+            {"nazwa": "k6", "stan": "zatrzymany", "zdrowie": None, "kod_wyjscia": 137, "oom": True, "od": None},
         ]
         stare = iso(time.time() - 3 * 86400)
         stan["procesy"] = {
@@ -113,7 +115,7 @@ class TestAlarmow(PrzypadekZKatalogiem):
         self.assertIn("próbowała już 7 razy", next(a["tekst"] for a in wynik if a["cel"] == "danaco-f.service"))
         self.assertEqual(cele[("usluga", "danaco-c.service")], "ostrzezenie")
         self.assertNotIn(("usluga", "danaco-d.service"), cele)
-        self.assertEqual({c for (o, c) in cele if o == "kontener"}, {"k1", "k2", "k4"})
+        self.assertEqual({c for (o, c) in cele if o == "kontener"}, {"k1", "k2", "k4", "k6"})
         self.assertEqual(cele[("proces", 5)], "informacja")
         self.assertNotIn(("proces", 6), cele)
         self.assertEqual({cele[("proces", p)] for p in (7, 9)}, {"ostrzezenie"})

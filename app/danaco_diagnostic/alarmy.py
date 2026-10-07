@@ -34,6 +34,17 @@ RADY_PROCESOW = {
 }
 
 
+
+# Komunikaty agenta Veeam po angielsku: w alarmie i e-mailu po polsku.
+BLEDY_KOPII = {"Snapshot overflow": "zabrakło miejsca na migawkę dysku w trakcie kopiowania"}
+# Docker stop kończy kontener sygnałem TERM (kod 143) albo, po czasie, KILL (137); to zwykłe zatrzymanie, chyba że zabrakło pamięci.
+KODY_ZATRZYMANIA = (137, 143)
+
+
+def kontener_z_bledem(kontener: dict[str, Any]) -> bool:
+    kod = kontener.get("kod_wyjscia")
+    return kod not in (None, 0) and (kod not in KODY_ZATRZYMANIA or bool(kontener.get("oom")))
+
 class StanAlarmow:
     def __init__(self) -> None:
         self.pierwszy_raz: dict[str, str] = {}
@@ -222,7 +233,7 @@ class Zbieracz:
                     f"Kontener {nazwa} działa, ale nie przechodzi własnej kontroli działania: program w środku nie odpowiada tak, jak powinien.", nazwa,
                     rada="Przyczynę pokaże dziennik kontenera (polecenie jest na stronie kontenera).",
                 )
-            elif kontener["stan"] == "zatrzymany" and kontener.get("kod_wyjscia") not in (None, 0):
+            elif kontener["stan"] == "zatrzymany" and kontener_z_bledem(kontener):
                 self.dodaj(
                     "ostrzezenie", "kontener", nazwa,
                     f"Kontener {nazwa} zatrzymał się z błędem i nie działa.", nazwa, kontener.get("od"),
@@ -415,10 +426,10 @@ class Zbieracz:
         rada = "Sprawdź zadanie kopii w panelu OVH Backup Agent (Veeam)."
         if ostatnia is not None and ostatnia.get("stan") == "failed":
             kiedy = czas_lokalny(unix_z_iso(ostatnia.get("rozpoczeto")), "%Y-%m-%d o %H:%M") or "ostatnio"
-            nieudana = f" Ostatnia próba ({kiedy}) nie udała się" + (f": {ostatnia['blad']}." if ostatnia.get("blad") else ".")
+            blad = BLEDY_KOPII.get(ostatnia.get("blad") or "", ostatnia.get("blad"))
+            nieudana = f" Ostatnia próba ({kiedy}) nie udała się" + (f": {blad}." if blad else ".")
             if ostatnia.get("blad") == "Snapshot overflow":
-                rada = ("Agentowi Veeam zabrakło miejsca na migawkę dysku w trakcie kopiowania (dużo zmian na dysku albo mało "
-                        "wolnego miejsca). " + rada)
+                rada = "Na czas kopii potrzeba więcej miejsca na migawkę dysku albo mniej zapisów na dysku. " + rada
         if wiek is None or wiek > MAKS_WIEK_KOPII_S:
             od = f" od {czas_lokalny(unix_z_iso(udana), '%Y-%m-%d %H:%M')}" if udana else ""
             self.dodaj("krytyczny", "kopie", "brak", f"Serwer nie ma udanej kopii zapasowej{od}.{nieudana}", rada=rada)

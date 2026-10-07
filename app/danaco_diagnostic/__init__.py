@@ -1,4 +1,4 @@
-"""Usługa diagnostyczna serwerów Danaco: stan serwera, API HTTP i naprawy z hasłem właściciela."""
+"""Usługa diagnostyczna serwerów Danaco: stan serwera, API HTTP, logowanie, naprawy i pliki."""
 
 from pathlib import Path
 
