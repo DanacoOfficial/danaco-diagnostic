@@ -51,10 +51,10 @@ async function otworz(przegladarka, opcje = {}) {
 const naZywo = (strona) => strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
 const tytul = (strona) => strona.locator("#tytul-widoku").innerText();
 const czekajNaTytul = (strona, wzor) => strona.waitForFunction((w) => new RegExp(w).test((document.querySelector("#tytul-widoku") || {}).textContent || ""), wzor.source, { timeout: 8000 });
-async function przejdz(strona, trasa) {
+async function przejdz(strona, trasa, czekajNaKosz) {
   await strona.evaluate((t) => { location.hash = t; }, trasa);
   await strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
-  if (/\/kosz$/.test(trasa)) await strona.locator(".tabela-kosza").waitFor({ timeout: 8000 });
+  if (czekajNaKosz) await strona.locator(".tabela-kosza").waitFor({ timeout: 8000 });
 }
 
 /* ---------- Stan z pliku (file://) bez usługi ---------- */
@@ -244,7 +244,7 @@ async function scenariuszUkladu(przegladarka) {
       await naZywo(strona);
       const problemy = [];
       for (const trasa of trasy) {
-        await przejdz(strona, trasa);
+        await przejdz(strona, trasa, /\/kosz$/.test(trasa));
         for (const x of await strona.evaluate(problemyUkladu)) problemy.push(trasa + ": " + x);
       }
       const system = schemat === "dark" ? "system ciemny" : "system jasny";
@@ -272,7 +272,7 @@ async function scenariuszUkladu(przegladarka) {
   for (const szerokosc of [560, 640, 720, 1040, 1120, 1200, 1240, 1460]) {
     await strona.setViewportSize({ width: szerokosc, height: 900 });
     for (const trasa of trasy) {
-      await przejdz(strona, trasa);
+      await przejdz(strona, trasa, /\/kosz$/.test(trasa));
       await strona.waitForTimeout(40);
       for (const x of await strona.evaluate(problemyUkladu)) problemy.push(szerokosc + " " + trasa + ": " + x);
     }
@@ -694,7 +694,7 @@ async function scenariuszKosza(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
   await naZywo(strona);
-  await przejdz(strona, "#/serwer/danaco-nexus/kosz");
+  await przejdz(strona, "#/serwer/danaco-nexus/kosz", true);
   const wiersze = strona.locator(".tabela-kosza tbody tr");
   const nazwy = async () => (await wiersze.locator(".kol-nazwa .nazwa-pliku").allInnerTexts()).map((x) => x.trim());
   wynik("kosz: lista wpisów, najnowsze usunięte na początku", JSON.stringify(await nazwy()) === JSON.stringify(["Caddyfile", "stary-projekt", "raport.txt", "dziennik-tygodnia.log"]), JSON.stringify(await nazwy()));
@@ -758,7 +758,7 @@ async function scenariuszKoszaWielu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
   await naZywo(strona);
-  await przejdz(strona, "#/serwer/danaco-nexus/kosz");
+  await przejdz(strona, "#/serwer/danaco-nexus/kosz", true);
   const wiersze = strona.locator(".tabela-kosza tbody tr");
   await wiersze.filter({ hasText: "dziennik-tygodnia.log" }).locator("input[type=checkbox]").check();
   await wiersze.filter({ hasText: "stary-projekt" }).locator("input[type=checkbox]").check();
@@ -784,7 +784,7 @@ async function scenariuszKoszaWyscigu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
   await naZywo(strona);
-  await przejdz(strona, "#/serwer/danaco-nexus/kosz");
+  await przejdz(strona, "#/serwer/danaco-nexus/kosz", true);
   await stub("/_scenariusz", { kosz: "zniknal" });
   await strona.locator(".tabela-kosza tbody tr", { hasText: "dziennik-tygodnia.log" }).locator("button", { hasText: "Przywróć" }).click();
   await strona.waitForFunction(() => /już zniknął z kosza/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
@@ -813,7 +813,7 @@ async function scenariuszKoszaTylkoDoOdczytu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
   await naZywo(strona);
-  await przejdz(strona, "#/serwer/danaco-nexus/kosz");
+  await przejdz(strona, "#/serwer/danaco-nexus/kosz", true);
   await strona.locator(".tabela-kosza a", { hasText: "stary-projekt" }).click();
   await strona.locator(".pasek-plikow").waitFor({ timeout: 8000 });
   await strona.locator(".tabela-plikow a", { hasText: "a.txt" }).waitFor({ timeout: 8000 });
@@ -840,7 +840,7 @@ async function scenariuszKoszaWTelefonie(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc: 400 });
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
   await naZywo(strona);
-  await przejdz(strona, "#/serwer/danaco-nexus/kosz");
+  await przejdz(strona, "#/serwer/danaco-nexus/kosz", true);
   const problemy = await strona.evaluate(problemyUkladu);
   wynik("kosz 400 px: bez poziomego przewijania i wystających elementów", problemy.length === 0, problemy.join(" | "));
   const etykiety = await strona.evaluate(() => [...document.querySelectorAll(".tabela-kosza tbody tr:first-child td[data-etykieta]")].map((td) => getComputedStyle(td, "::before").content));
@@ -1056,7 +1056,7 @@ async function scenariuszDostepnosc(przegladarka) {
     await naZywo(strona);
     const wszystkie = [];
     for (const trasa of trasy) {
-      await przejdz(strona, trasa);
+      await przejdz(strona, trasa, /\/kosz$/.test(trasa));
       for (const v of await naruszenia(strona)) wszystkie.push(trasa + " " + v);
     }
     const opis = `${schemat === "dark" ? "system ciemny" : "system jasny"}, ${szerokosc} px`;

@@ -296,14 +296,14 @@ a.nazwa-pliku:hover span { text-decoration: underline; }
 .lista-konfliktow { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .lista-konfliktow li { display: grid; gap: 2px; overflow-wrap: anywhere; }
 @media (max-width: 819px) {
-  .tabela-kosza .kol-skad { display: none; }
-  .tabela-kosza .kosz-skad-mala { display: block; }
   .tabela-plikow .kol-prawa, .tabela-plikow .kol-data { display: none; }
   .tabela-plikow .kol-akcje { white-space: normal; }
   .akcje-pliku { flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; }
 }
-@media (max-width: 819px) {
+.kosz-pojemnik { container-type: inline-size; }
+@container (max-width: 860px) {
   .wybor-sortowania-kosza { display: inline-block; }
+  .tabela-kosza .kol-skad { display: none; }
   .tabela-kosza thead { display: none; }
   .tabela-kosza, .tabela-kosza tbody { display: block; }
   .tabela-kosza tr { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 2px 0; padding: 10px 0; border-bottom: 1px solid var(--linia); }
@@ -314,6 +314,7 @@ a.nazwa-pliku:hover span { text-decoration: underline; }
   .tabela-kosza .kol-akcje { margin-top: 6px; }
   .tabela-kosza .kosz-skad-mala { display: block; margin-left: 28px; }
   .tabela-kosza tr:hover td { background: none; }
+  .tabela-kosza td.kol-skad { display: none; }
 }
 .etap-dodawania { display: flex; align-items: center; gap: 12px; color: var(--tekst-2); }
 .etap-dodawania .ikona, .etap-dodawania .kreci { width: 18px; height: 18px; flex: none; }
@@ -5475,7 +5476,7 @@ function blokPrzegladaniaKosza(serwer) {
       pasekZaznaczonychKosza(serwer),
       widoczne.length ? tabelaKosza(serwer, widoczne) : pustyKomunikat("Nic nie pasuje do filtrów.", "info")];
   }
-  return blok({ klucz: "kosz-wpisy", tytul: "Usunięte wpisy" }, kom, tresc);
+  return blok({ klucz: "kosz-wpisy", tytul: "Usunięte wpisy" }, h("div", { klasa: "kosz-pojemnik", klucz: "kosz-pojemnik" }, kom, tresc));
 }
 function widokBrak(t, zdanie) {
   return {
