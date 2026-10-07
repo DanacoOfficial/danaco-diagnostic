@@ -335,7 +335,7 @@ class Zbieracz:
             wynik.bledy += 1
             if SKANER.match(sciezka) and wpis.status >= 400:
                 sesja.skaner = 1
-                if sesja.robot is None:
+                if sesja.robot is None or sesja.rodzaj_robota == modul_agentow.RODZAJ_INNY:
                     sesja.robot, sesja.rodzaj_robota = NAZWA_SKANERA, modul_agentow.RODZAJ_SKANER
             if sesja.wiersze_bledow < MAKS_WIERSZY_BLEDOW_NA_WIZYTE:
                 sesja.wiersze_bledow += 1

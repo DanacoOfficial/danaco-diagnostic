@@ -191,6 +191,13 @@ class TestWizyt(PodstawaOdwiedzin):
         self.assertEqual((wizyty["198.51.100.7"]["robot"], wizyty["198.51.100.7"]["rodzaj_robota"], wizyty["198.51.100.7"]["skaner"]), ("Skaner podatności", "skaner", 1))
         self.assertIsNone(wizyty["91.201.1.1"]["robot"])
 
+    def test_skaner_bez_naglowka_przegladarki_ma_rodzaj_skaner(self) -> None:
+        dopisz(self.dziennik, linia(POCZATEK, ip="198.51.100.8", uri="/.git/config", status=404, typ="", agent="xfa1"))
+        baza = self.baza()
+        self.zbieracz(baza).cykl()
+        wizyta = self.wizyty(baza)[0]
+        self.assertEqual((wizyta["robot"], wizyta["rodzaj_robota"]), ("Skaner podatności", "skaner"))
+
     def test_witryna_spoza_konfiguracji_jest_pomijana_a_grupy_zapisane(self) -> None:
         dopisz(self.dziennik, linia(POCZATEK, host="example.pl"), linia(POCZATEK + 1, host="obcy.pl"), linia(POCZATEK + 2, host="panel.example.pl"), linia(POCZATEK + 3, host="test.example.pl"))
         baza = self.baza()
