@@ -19,6 +19,7 @@ from .logowanie import Logowanie
 from .pliki_serwerow import PlikiSerwerow
 from .pliki import zapisz_atomowo
 from .poczta import Poczta
+from .powiadomienia_alarmow import PowiadomieniaAlarmow
 from .profil import Profil
 from .sasiedzi import Sasiedzi
 from .serwer import SerwerHTTP
@@ -64,6 +65,8 @@ class Usluga:
         self.logowanie = Logowanie(ustawienia, self.uwierzytelnianie, Profil(ustawienia.profil, ustawienia.email_wlasciciela), Poczta(ustawienia.poczta, logo=ustawienia.katalog_aplikacji / "szablon" / "zasoby" / "logo-jasny-motyw.png"))
         self.strona = Strona(ustawienia)
         self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
+        self.powiadomienia_alarmow = PowiadomieniaAlarmow(ustawienia.profil.parent / "powiadomienia-alarmow.json", self.logowanie.poczta,
+                                                          lambda: self.logowanie.profil.email)
         self.dodawanie = DodawanieSerwerow(lambda: self.ustawienia, self.zmien_ustawienia, plik_ustawien,
                                            ustawienia.katalog_aplikacji / "danaco-diagnostic-zainstaluj")
         self._blokada = threading.Lock()
@@ -156,6 +159,8 @@ class Usluga:
         stan = self._zbiorczy()
         if stan is not None:
             self.strona.zapisz(stan)
+            if self.ustawienia.serwer_wydaje_polecenia:
+                self.powiadomienia_alarmow.sprawdz(stan)
 
     def _petla_strony(self) -> None:
         while not self._zatrzymaj.is_set():
