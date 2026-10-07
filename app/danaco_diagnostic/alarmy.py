@@ -7,6 +7,7 @@ from typing import Any
 
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, unix_z_iso, zakoncz_zdanie
+from . import zadania
 from .uslugi import OPIS_WYNIKU_NIEZNANEGO, OPISY_WYNIKU
 
 KOLEJNOSC_POZIOMOW = {"krytyczny": 0, "ostrzezenie": 1, "informacja": 2}
@@ -191,10 +192,13 @@ class Zbieracz:
                 ), rada=RADA_PROCESOR)
 
     def uslugi(self) -> None:
+        z_zadan = zadania.uslugi_zadan(self.stan.get("zadania"))
         for usluga in _lista(self.stan.get("uslugi")):
             if usluga.get("dodatkowa"):
                 continue
             nazwa, stan = usluga["jednostka"], usluga["stan"]
+            if nazwa in z_zadan:
+                continue  # awarię usługi uruchamianej przez timer opisuje alarm zadania (reguła `zadania`)
             if stan == "awaria":
                 okresowa = bool(usluga.get("wyzwalacze")) or usluga.get("typ") == "oneshot"
                 rada = (
@@ -438,6 +442,33 @@ class Zbieracz:
         elif nieudana:
             self.dodaj("ostrzezenie", "kopie", "nieudana", nieudana.strip(), rada=rada)
 
+    def zadania(self) -> None:
+        """Przebieg zakończony błędem: ostrzeżenie, a dla zadań kopii zapasowej (nazwa z „kopia” lub „backup”) alarm krytyczny.
+        Zadanie włączone, które nie uruchomiło się dłużej niż dwa swoje okresy: ostrzeżenie. Alarmy znikają, gdy kolejny
+        przebieg się uda albo zadanie ruszy; wyłączone zadania nie dają alarmów (wyłączył je właściciel)."""
+        teraz = self.k.teraz_unix()
+        for z in zadania.zadania_z_stanu(self.stan.get("zadania")):
+            timer = z["zadanie"]
+            if z.get("timer_awaria"):
+                self.dodaj("ostrzezenie", "zadanie", f"{timer}:timer", f"Timer zadania {zadania.nazwa_do_pokazania(timer)} przestał działać, więc zadanie nie uruchamia się samo.",
+                           timer, rada="Włącz zadanie jeszcze raz na jego stronie albo sprawdź w dzienniku, dlaczego timer się zatrzymał.")
+                continue
+            if not z.get("wlaczone"):
+                continue
+            if z.get("wynik") == "blad":
+                kopia = bool(z.get("kopia"))
+                self.dodaj(
+                    "krytyczny" if kopia else "ostrzezenie", "zadanie", f"{timer}:blad", zadania.tekst_alarmu_bledu(z, teraz), timer,
+                    z.get("zakonczono") or z.get("uruchomiono"),
+                    rada=("Kopia zapasowa nie powstała. Sprawdź dziennik zadania na jego stronie i uruchom je ponownie przyciskiem „Uruchom teraz”."
+                          if kopia else "Przyczynę pokaże dziennik zadania na jego stronie. Możesz uruchomić zadanie jeszcze raz przyciskiem „Uruchom teraz”."),
+                )
+            if z.get("zalegle"):
+                self.dodaj(
+                    "ostrzezenie", "zadanie", f"{timer}:zaleglosc", zadania.tekst_alarmu_zaleglosci(z, teraz), timer, z.get("zalegle_od"),
+                    rada="Sprawdź, czy serwer nie był wyłączony i czy zadanie nie utknęło. Możesz uruchomić je ręcznie przyciskiem „Uruchom teraz”.",
+                )
+
     def powiadomienia(self) -> None:
         teraz = time.monotonic()
         if self.pamiec.powiadomienia_pobrano == 0.0 or teraz - self.pamiec.powiadomienia_pobrano >= ODSWIEZANIE_POWIADOMIEN_S:
@@ -468,7 +499,7 @@ class Zbieracz:
             self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"], rada=rada)
 
     def zbierz(self) -> list[dict[str, Any]]:
-        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.powiadomienia):
+        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.zadania, self.powiadomienia):
             try:
                 regula()
             except Exception as blad:  # noqa: BLE001 — błąd jednej reguły nie może zgasić pozostałych alarmów

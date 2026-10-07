@@ -13,9 +13,10 @@ import signal
 import threading
 import time
 from collections.abc import Callable
+from functools import partial
 from typing import Any
 
-from . import kontenery, maszyny, procesy, sesje, system, zarzadzanie_uslugami
+from . import akcje_zadan, kontenery, maszyny, procesy, sesje, system, zarzadzanie_uslugami
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_trwania, polecenie_systemowe, zakoncz_zdanie
 from .procesy import Proces
@@ -23,7 +24,7 @@ from .sasiedzi import Sasiedzi
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
-AKCJE = ("zakoncz-proces", *zarzadzanie_uslugami.AKCJE_USLUG, "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera")
+AKCJE = ("zakoncz-proces", *zarzadzanie_uslugami.AKCJE_USLUG, "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera", *akcje_zadan.AKCJE_ZADAN)
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera")
 JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"
 OPOZNIENIE_RESTARTU_S = 15
@@ -102,6 +103,7 @@ WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     "zwolnij-pamiec-podreczna": _cel_pusty,
     "zatrzymaj-maszyne": _cel_maszyna,
     "restart-serwera": _cel_pusty,
+    **dict.fromkeys(akcje_zadan.AKCJE_ZADAN, akcje_zadan.waliduj_cel),
 }
 
 
@@ -264,6 +266,7 @@ class Akcje:
             "zwolnij-pamiec-podreczna": self._przygotuj_pamiec,
             "zatrzymaj-maszyne": self._przygotuj_maszyne,
             "restart-serwera": self._przygotuj_restart_serwera,
+            **{a: partial(self._przygotuj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
         }[akcja]
         try:
             return przygotowanie(cel)
@@ -277,6 +280,7 @@ class Akcje:
             "zwolnij-pamiec-podreczna": lambda _: self._zwolnij_pamiec(),
             "zatrzymaj-maszyne": self._zatrzymaj_maszyne,
             "restart-serwera": lambda _: self._restart_serwera(),
+            **{a: partial(self._wykonaj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
         }[akcja]
         blokada = self._w_toku.get(akcja)
         if blokada is not None and not blokada.acquire(blocking=False):
@@ -484,6 +488,17 @@ class Akcje:
             "komunikat": f"Maszyna {cel['strefa']} (gniazdo {cel['gniazdo']}) została zatrzymana, a jej sesja zakończona.",
             "szczegoly": {"strefa": cel["strefa"], "gniazdo": cel["gniazdo"]},
         }
+
+    # --- zadania zaplanowane (timery) ----------------------------------------------------------
+
+    def _przygotuj_zadanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
+        dane = akcje_zadan.przygotuj(self._kontekst(), akcja, cel)
+        return _opis_przygotowania(
+            dane["opis"], dane["ostrzezenia"], dane["ryzyko"], dane["ryzyko_powod"], dane["odwracalne"], dane["cofniecie"], dane["szczegoly"],
+        )
+
+    def _wykonaj_zadanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
+        return akcje_zadan.wykonaj(self._kontekst(), akcja, cel)
 
     # --- restart serwera -----------------------------------------------------------------------
 

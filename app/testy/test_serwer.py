@@ -500,6 +500,52 @@ class TestPlikowWApi(PodstawaSerwera):
         self.assertEqual((status, dane["kod"]), (409, "istnieje"))
 
 
+class TestZadanWApi(PodstawaSerwera):
+    def setUp(self) -> None:
+        super().setUp()
+        self.usluga.zadania_serwerow = mock.Mock()
+        self.usluga.zadania_serwerow.szczegoly.return_value = {"zadanie": "danaco-x.timer", "przebiegi": [], "dziennik": []}
+
+    def test_szczegoly_wymagaja_sesji_takze_od_narzedzi_lokalnych(self) -> None:
+        for naglowki in ({}, {"Origin": "null"}):
+            with self.subTest(naglowki=naglowki):
+                status, _, dane = self.json("POST", "/api/zadania/szczegoly", {"serwer": "danaco-nexus", "zadanie": "danaco-x.timer"}, naglowki)
+                self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        self.usluga.zadania_serwerow.szczegoly.assert_not_called()
+
+    def test_szczegoly_zalogowanego(self) -> None:
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        status, _, dane = self.json("POST", "/api/zadania/szczegoly", {"serwer": "danaco-server", "zadanie": "danaco-x.timer"}, naglowki)
+        self.assertEqual((status, dane["ok"], dane["zadanie"]), (200, True, "danaco-x.timer"))
+        self.usluga.zadania_serwerow.szczegoly.assert_called_once_with("danaco-server", "danaco-x.timer")
+
+    def test_odczyt_nie_przedluza_sesji(self) -> None:
+        sesja = self.zaloguj()
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + sesja}
+        przed = self.uw._sesje[sesja].wygasa
+        self.zegar.przesun(120)
+        status, _, _ = self.json("POST", "/api/zadania/szczegoly", {"serwer": "danaco-nexus", "zadanie": "danaco-x.timer"}, naglowki)
+        self.assertEqual(status, 200)
+        self.assertEqual(self.uw._sesje[sesja].wygasa, przed)
+
+    def test_odmowy_sa_przekazane_z_wlasciwym_statusem(self) -> None:
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        self.usluga.zadania_serwerow.szczegoly.side_effect = BladAkcji("zadanie-nieznane", "Zadania x.timer nie ma na tym serwerze.")
+        status, _, dane = self.json("POST", "/api/zadania/szczegoly", {"serwer": "danaco-nexus", "zadanie": "x.timer"}, naglowki)
+        self.assertEqual((status, dane["kod"]), (404, "zadanie-nieznane"))
+        self.usluga.zadania_serwerow.szczegoly.side_effect = BladAkcji("serwer-niedostepny", "Brak połączenia SSH z serwerem danaco-server.")
+        status, _, dane = self.json("POST", "/api/zadania/szczegoly", {"serwer": "danaco-server", "zadanie": "x.timer"}, naglowki)
+        self.assertEqual((status, dane["kod"]), (502, "serwer-niedostepny"))
+
+    def test_zle_zadanie_http(self) -> None:
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        for tresc in ({}, {"serwer": "danaco-nexus"}, {"zadanie": "x.timer"}, {"serwer": 5, "zadanie": "x.timer"}, {"serwer": "danaco-nexus", "zadanie": ["x.timer"]}):
+            with self.subTest(tresc=tresc):
+                status, _, dane = self.json("POST", "/api/zadania/szczegoly", tresc, naglowki)
+                self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+        self.usluga.zadania_serwerow.szczegoly.assert_not_called()
+
+
 class TestNarzedziLokalnychBezSesji(PodstawaSerwera):
     """Proces na tym serwerze (127.0.0.1, bez Origin i bez sesji) nie dostaje profilu ani zarządzania serwerami."""
 
@@ -516,6 +562,7 @@ class TestNarzedziLokalnychBezSesji(PodstawaSerwera):
             ("POST", "/api/profil/sesja/wyloguj", {"id": "x"}), ("POST", "/api/profil/haslo", {"obecne": "a", "nowe": "b"}),
             ("POST", "/api/profil/email/kod", {"email": "a@example.pl"}), ("POST", "/api/sesja/aktywnosc", {}),
             ("POST", "/api/pliki/lista", {"serwer": "danaco-nexus", "sciezka": "/"}),
+            ("POST", "/api/zadania/szczegoly", {"serwer": "danaco-nexus", "zadanie": "danaco-x.timer"}),
         ]
         for metoda, sciezka, tresc in trasy:
             with self.subTest(sciezka=sciezka):

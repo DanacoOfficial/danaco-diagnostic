@@ -290,8 +290,8 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | do zrobienia |
 | 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | do zrobienia |
 | 10 | Aplikacja na telefon (PWA): ikona, odcisk, powiadomienia push o alarmach | do zrobienia |
-| 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | zbudowane na gałęzi `funkcja-uslugi`, czeka na weryfikację |
-| 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | do zrobienia |
+| 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | zbudowane i zweryfikowane na gałęzi `funkcja-uslugi`, scalone z funkcją 5 na gałęzi `scalanie-uslugi-zadania` |
+| 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | zbudowane i zweryfikowane na gałęzi `funkcja-zadania`, scalone z funkcją 3 na gałęzi `scalanie-uslugi-zadania` |
 | 6 | Kosz w eksploratorze: przeglądanie i przywracanie | do zrobienia |
 | 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | do zrobienia |
 
@@ -305,6 +305,23 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
   ustawieniem startu, własne zatrzymane, zamaskowane) bez alarmów i liczników; stan nexusa rośnie o ok. 80 KB, server o ok. 60 KB.
   Sprawdzone na żywo (odczyt: listy, stany, zależności, dziennik na obu serwerach; akcje tylko na jednostce próbnej
   `danaco-diagnostic-proba-uslugi` i tymczasowej w `/run/systemd/system`, po teście usunięte).
+
+- 07.10.2026, funkcja 5 „Zadania zaplanowane” (gałąź `funkcja-zadania`): nowy obszar `#/serwer/<serwer>/zadania` i szczegóły
+  `zadania/<timer>`; sekcja stanu `zadania` (timery systemowe, także wyłączone), opis harmonogramu po polsku z `OnCalendar` i
+  `On…USec` (`harmonogram.py`), historia 10 przebiegów i dziennik ostatniego z `journalctl` (`zadania_szczegoly.py`, na drugim serwerze
+  przez SSH `danaco-diagnostic zadania-szczegoly`), alarmy (błąd = ostrzeżenie, kopia = krytyczny; zaległość > 2 okresy; timer
+  `failed`), akcje `uruchom-zadanie-teraz`, `wlacz-zadanie`, `wylacz-zadanie` (`akcje_zadan.py`) z ustawieniem `zadania_chronione`.
+  Decyzje: chronione przed wyłączeniem są kosz, kopie, certyfikaty, rotacja dzienników, aktualizacje i sprzątanie systemu, kontrole i
+  strażnicy Danaco oraz diagnostyka (uruchomić można je wszystkie, poza zadaniami restartu serwera); alarm usługi uruchamianej przez
+  timer jest pomijany na rzecz alarmu zadania (bez powtórzeń). Miejsca styku z funkcją usług: `AKCJE`, `WALIDATORY_CELU` i słowniki
+  `przygotuj_lokalnie` i `wykonaj_lokalnie` w `akcje.py`, `zbierz_serwer` w `stan.py`, `uslugi()` w `alarmy.py`, `ID_OBSZAROW`,
+  `OBSZARY` i `zbudujWidok` w `index.html`; wspólne elementy (`uslugi.OPISY_WYNIKU`) tylko czytane.
+- 07.10.2026, weryfikacja funkcji 5: nazwa timera nie może zaczynać się myślnikiem (`-Hhost.timer` było opcją `systemctl`);
+  `dpkg-db-backup.timer` poza regułą alarmu krytycznego kopii; `list-unit-files '*.timer'` zamiast `--type=timer` (0,42 s CPU
+  procesu 1 na próbkę co 10 s na danaco-nexus → ok. 15 razy mniej); maskowanie wolnego tekstu dziennika (flagi, nagłówki, JSON,
+  klucze PEM, `mysql -p`); opis „1 minutę/godzinę po uruchomieniu serwera”. Po scaleniu z `funkcja-uslugi`: jedna funkcja
+  maskowania wierszy dziennika (`oczysc_tekst`), jeden odczyt `systemctl show`, jedna walidacja nazw jednostek,
+  `zadania_chronione` przez `_z_minimum` jak listy ochrony usług.
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

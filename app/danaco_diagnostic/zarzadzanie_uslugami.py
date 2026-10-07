@@ -18,7 +18,7 @@ from typing import Any
 
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, czas_lokalny
-from .oczyszczanie import oczysc_wiersz_dziennika
+from .oczyszczanie import oczysc_tekst
 from .ustawienia import USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE, USLUGI_CHRONIONE_DOMYSLNE, Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -310,7 +310,7 @@ def wiersze_dziennika(k: Kontekst, jednostka: str) -> list[str]:
     if kod != 0:
         dziennik.blad_zrodla("dziennik-uslugi", RuntimeError(f"journalctl zakończył się kodem {kod}"))
         return []
-    return [oczysc_wiersz_dziennika(wiersz, MAKS_DLUGOSC_WIERSZA_DZIENNIKA) for wiersz in tekst.splitlines() if wiersz.strip()]
+    return [oczysc_tekst(wiersz, MAKS_DLUGOSC_WIERSZA_DZIENNIKA) for wiersz in tekst.splitlines() if wiersz.strip()]
 
 
 # --- zależności ------------------------------------------------------------------------------
@@ -455,7 +455,7 @@ def sprawdz_konfiguracje_caddy(k: Kontekst, w: dict[str, str]) -> None:
     # Caddy wypisuje przyczynę błędu na stderr, a wykonawca poleceń zwraca tylko stdout.
     kod, tekst = k.uruchom(["sh", "-c", 'exec "$@" 2>&1', "sh", *przebranie, argv[0], "validate", "--config", argv[indeks + 1]], 30.0)
     if kod != 0:
-        przyczyna = oczysc_wiersz_dziennika((tekst.strip().splitlines() or ["brak opisu błędu"])[-1], MAKS_DLUGOSC_WIERSZA_DZIENNIKA)
+        przyczyna = oczysc_tekst((tekst.strip().splitlines() or ["brak opisu błędu"])[-1], MAKS_DLUGOSC_WIERSZA_DZIENNIKA)
         raise BladAkcji(
             "cel-niedozwolony",
             f"Ustawienia Caddy zawierają błąd, więc po ponownym uruchomieniu usługa by nie wstała i strony przestałyby działać. Błąd: {przyczyna}",

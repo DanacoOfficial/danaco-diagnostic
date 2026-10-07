@@ -7,19 +7,19 @@ w `README.md` katalogu diagnostyki.
 
 ## Kto korzysta
 `danaco-diagnostic.service` (`python3 -m danaco_diagnostic usluga`), polecenie `danaco-diagnostic` (`stan`, `strona`,
-`wykonaj-podpisane`, `sprawdz`), testy w `../testy/`.
+`wykonaj-podpisane`, `pliki`, `zadania-szczegoly`, `sprawdz`), testy w `../testy/`.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
 | `__init__.py` | stałe programu, wersja programu i kontraktu | admin | tak |
-| `__main__.py` | polecenia: `usluga`, `stan`, `strona`, `wykonaj-podpisane`, `sprawdz`, `pliki` | admin | tak |
+| `__main__.py` | polecenia: `usluga`, `stan`, `strona`, `wykonaj-podpisane`, `sprawdz`, `pliki`, `zadania-szczegoly` | admin | tak |
 | `ustawienia.py` | wczytanie i walidacja `ustawienia.json` z wartościami domyślnymi | admin | tak |
 | `kontekst.py` | kontekst zbierania, uruchamianie poleceń bez powłoki, pomocnicze formatowanie (czas, rozmiary, liczby po polsku) | admin | tak |
 | `dziennik.py` | wpisy do dziennika systemowego (`danaco-diagnostic`) i dziennik akcji w `logs/` | admin | tak |
 | `pliki.py` | zapis plików stanu atomowo (plik tymczasowy i podmiana) | admin | tak |
-| `oczyszczanie.py` | maskowanie sekretów w poleceniach procesów | admin | tak |
+| `oczyszczanie.py` | maskowanie sekretów w poleceniach procesów i wierszach dziennika | admin | tak |
 | `system.py` | procesor, pamięć, swap, PSI, dyski, rozruch | admin | tak |
 | `procesy.py` | procesy, grupy pamięci, zombie, sieroty, wiszące, zapomniane, zatrzymane, ocena możliwości zakończenia | admin | tak |
 | `uslugi.py` | jednostki systemd | admin | tak |
@@ -50,6 +50,10 @@ w `README.md` katalogu diagnostyki.
 | `eksplorator.py` | operacje na plikach serwera (`danaco-diagnostic pliki …`): lista, tekst, zapis, katalog, nazwa, kosz, pobranie, wysłanie, szukanie | admin | tak |
 | `pliki_serwerow.py` | eksplorator po stronie serwera naprawczego: `systemd-run` na tym serwerze, SSH na pozostałych, tokeny pobrań | admin | tak |
 | `kopie.py` | kopie zapasowe Veeam: zadania, sesje, ostatnia udana kopia | admin | tak |
+| `zadania.py` | zadania zaplanowane (timery systemd): odczyt, wynik ostatniego przebiegu, zaległość, ochrona, teksty alarmów | admin | tak |
+| `harmonogram.py` | opis harmonogramu timera po polsku z `OnCalendar` i `On…USec` oraz okres między uruchomieniami | admin | tak |
+| `zadania_szczegoly.py` | historia przebiegów i dziennik zadania z `journalctl`; odczyt na tym serwerze albo przez SSH | admin | tak |
+| `akcje_zadan.py` | akcje `uruchom-zadanie-teraz`, `wlacz-zadanie`, `wylacz-zadanie`: walidacja celu, opis okna, wykonanie | admin | tak |
 | `powiadomienia_alarmow.py` | e-mail do właściciela przy alarmie krytycznym albo braku łączności z serwerem | admin | tak |
 
 ## Sprzątanie
