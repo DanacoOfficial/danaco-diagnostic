@@ -49,5 +49,6 @@
     "sasiad_brak_s": [60, 300],
     "wg_uzgodnienie_s": [180, 600]
   },
-  "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900}
+  "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900},
+  "odwiedziny": {"wlaczone": true}
 }

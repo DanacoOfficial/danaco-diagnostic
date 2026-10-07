@@ -531,6 +531,14 @@ class Obsluga(BaseHTTPRequestHandler):
         dziennik.akcja("info", akcja="pliki-wyslij", serwer=serwer, cel=parametry, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
         self._json({"ok": True, **wynik})
 
+    # --- odwiedziny ------------------------------------------------------------------------------
+
+    def _odwiedziny(self, nazwa: str) -> None:
+        """Zestawienia odwiedzin obu serwerów (parametry w adresie); wymaga sesji, także od narzędzi lokalnych."""
+        self._wymagaj_sesji(aktywnosc=False)
+        parametry = {k: (v[0] if k not in ("strona", "na_stronie") or not v[0].isdigit() else int(v[0])) for k, v in parse_qs(urlsplit(self.path).query).items()}
+        self._json({"ok": True, **{k: w for k, w in self.usluga.odwiedziny.wykonaj(nazwa, parametry).items() if k != "ok"}})
+
     def _dostep_sprawdz(self) -> None:
         zadanie = self._zadanie_akcji("dostep")
         self._wymagaj_sesji(aktywnosc=True)
@@ -649,6 +657,11 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/serwery/usun"): self._usun_serwer,
             ("POST", "/api/serwery/wylacz"): self._wylacz_serwer,
             ("POST", "/api/dostep/sprawdz"): self._dostep_sprawdz,
+            ("GET", "/api/odwiedziny/witryny"): lambda: self._odwiedziny("witryny"),
+            ("GET", "/api/odwiedziny/przeglad"): lambda: self._odwiedziny("przeglad"),
+            ("GET", "/api/odwiedziny/wizyty"): lambda: self._odwiedziny("wizyty"),
+            ("GET", "/api/odwiedziny/wizyta"): lambda: self._odwiedziny("wizyta"),
+            ("GET", "/api/odwiedziny/google"): lambda: self._odwiedziny("google"),
             ("POST", "/api/sesja/aktywnosc"): self._aktywnosc,
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,
             **{("GET", sciezka): lambda sciezka=sciezka: self._plik_aplikacji(sciezka) for sciezka in PLIKI_APLIKACJI},

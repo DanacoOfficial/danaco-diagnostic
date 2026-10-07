@@ -23,6 +23,7 @@ const TRASY = [
   "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("zadanie:danaco-aio-kopia.timer:blad:krytyczny"),
   "#/serwer/danaco-nexus/maszyny/linux-1", "#/serwer/danaco-nexus/sesje/7101-8101",
   "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("usluga:danaco-zapis-kontrola.service:ostrzezenie"),
+  "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:1"),
   "#/pomoc", "#/pomoc/slowniczek", "#/nie/ma/takiej", "#/serwer/nieznany",
 ];
 let nieudane = 0;
@@ -1556,7 +1557,7 @@ async function scenariuszDostepnosc(przegladarka) {
       return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
     });
   };
-  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/dostep", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/aktualizacje", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/pomoc"];
+  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/dostep", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/aktualizacje", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/pomoc", "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:1")];
   for (const [schemat, szerokosc] of [["light", 1366], ["dark", 1366], ["light", 400]]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat, szerokosc });
     await strona.goto(plik("zywa.html", "#/"));
@@ -1579,6 +1580,253 @@ async function scenariuszDostepnosc(przegladarka) {
     wynik(`dostępność (${opis}): brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy));
     await kontekst.close();
   }
+}
+
+/* ---------- Odwiedziny ---------- */
+
+const ostatniePytanie = async (fragment) => ((await licznik()).odwiedziny || []).filter((w) => w.includes(fragment)).pop() || "";
+async function czekajNaPytanie(strona, fragment) {
+  const koniec = Date.now() + 8000;
+  while (Date.now() < koniec) {
+    if (((await licznik()).odwiedziny || []).some((w) => w.includes(fragment))) return;
+    await strona.waitForTimeout(100);
+  }
+  throw new Error("Usługa nie dostała zapytania: " + fragment);
+}
+
+async function scenariuszOdwiedzin(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/"));
+  await naZywo(strona);
+  wynik("odwiedziny: pozycja „Odwiedziny” w nawigacji głównej", (await strona.locator("#nawigacja-glowna a", { hasText: "Odwiedziny" }).count()) === 1);
+  await strona.locator("#nawigacja-glowna a", { hasText: "Odwiedziny" }).click();
+  await czekajNaTytul(strona, /^Odwiedziny$/);
+  await strona.locator(".statystyka").first().waitFor({ timeout: 8000 });
+  const etykiety = await strona.locator(".statystyka .k-etykieta").allTextContents();
+  wynik("odwiedziny: liczby u góry", ["Odwiedziny", "Unikalni goście", "Odsłony stron", "Średni czas", "Odsetek odrzuceń", "Roboty"].every((e) => etykiety.includes(e)), etykiety.join(", "));
+  const liczby = (await strona.locator(".statystyka .k-liczba").allTextContents()).map((t) => t.replace(/\s/g, " "));
+  wynik("odwiedziny: wartości liczb (odwiedziny, goście, średni czas, odrzucenia)", /^1234$/.test(liczby[0]) && /^987$/.test(liczby[1]) && /^2 min$/.test(liczby[3]) && /^37/.test(liczby[4]), liczby.join(" | "));
+  wynik("odwiedziny: nawigacja zaznacza bieżącą pozycję", (await strona.locator('#nawigacja-glowna a[aria-current="page"]').innerText()).trim().toLowerCase() === "odwiedziny");
+  const svg = strona.locator("svg[data-wykres]").first();
+  wynik("odwiedziny: wykres z opisem dla czytników ekranu", /Odwiedziny/.test((await svg.getAttribute("aria-label")) || ""));
+  await svg.hover({ position: { x: 60, y: 40 } });
+  await strona.waitForFunction(() => document.querySelector("#dymek") && !document.querySelector("#dymek").hidden, null, { timeout: 3000 });
+  wynik("odwiedziny: najechanie na wykres pokazuje wartości punktu", /odwiedzin/.test(await strona.locator("#dymek").innerText()));
+  await strona.mouse.move(5, 5);
+  wynik("odwiedziny: wykres daje się przeglądać strzałkami", await (async () => {
+    await strona.keyboard.press("Shift");
+    await svg.focus();
+    await strona.keyboard.press("ArrowLeft");
+    return /odwiedzin/.test(await strona.locator("#dymek").innerText());
+  })());
+  const wiersze = async (id) => strona.locator(`#tabela-odw-${id} tbody tr`).allInnerTexts();
+  wynik("odwiedziny: tabela „Skąd przyszli” z polskimi nazwami", (await wiersze("zrodla")).some((w) => /Google \(wyszukiwarka\)/.test(w)) && (await wiersze("zrodla")).some((w) => /Wejście bezpośrednie/.test(w)));
+  wynik("odwiedziny: kraje i miasta po polsku", /Polska/.test((await wiersze("kraje")).join()) && /Warszawa, Polska/.test((await wiersze("miasta")).join()));
+  wynik("odwiedziny: roboty osobno", /Googlebot/.test((await wiersze("roboty")).join()) && /wyszukiwarka/.test((await wiersze("rodzaje-robotow")).join()));
+  wynik("odwiedziny: długa lista pokazuje 10 pozycji i „Pokaż kolejne”", (await strona.locator("#tabela-odw-strony tbody tr").count()) === 10 && (await strona.locator('[data-wiecej="tabela-odw-strony"]').count()) === 1);
+  await strona.locator('[data-wiecej="tabela-odw-strony"]').click();
+  wynik("odwiedziny: „Pokaż kolejne” dokłada pozycje", (await strona.locator("#tabela-odw-strony tbody tr").count()) === 14);
+  const licencja = strona.locator('a[href="https://db-ip.com"]');
+  wynik("odwiedziny: podpis licencji DB-IP z odnośnikiem", (await licencja.count()) === 1 && /IP geolocation by DB-IP/.test(await licencja.innerText()) && (await licencja.getAttribute("rel")) === "noopener noreferrer");
+  const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#widok button, #widok select, #widok input, #widok summary, #widok a.pigulka-link")].filter((e) => !e.closest("[data-opis]") && !e.closest("[data-opis-ref]")).map((e) => e.id || e.textContent.trim() || e.getAttribute("aria-label")));
+  wynik("odwiedziny: każdy przycisk, pole i przełącznik ma opis w dymku", bezOpisu.length === 0, bezOpisu.join(" | "));
+  wynik("odwiedziny: każda kolumna ma opis", (await strona.evaluate(() => [...document.querySelectorAll("#widok th")].filter((t) => !t.hasAttribute("data-opis") && !t.hasAttribute("data-opis-ref")).length)) === 0);
+  const refy = await strona.evaluate(() => [...new Set([...document.querySelectorAll("#widok [data-opis-ref]")].filter((e) => e.getClientRects().length).map((e) => e.getAttribute("data-opis-ref")))]);
+  const brakujace = [];
+  for (const ref of refy) {
+    const el = strona.locator(`#widok [data-opis-ref="${ref}"]:visible`).first();
+    await el.scrollIntoViewIfNeeded();
+    await strona.keyboard.press("Shift");
+    await el.focus();
+    if (!(await strona.locator("#dymek").isVisible()) || !(await strona.locator("#dymek").innerText()).trim()) brakujace.push(ref);
+  }
+  wynik("odwiedziny: wszystkie odwołania do rejestru opisów dają dymek", brakujace.length === 0 && refy.length > 5, brakujace.join(", "));
+
+  // Okres, grupa, witryna i własny zakres.
+  await strona.evaluate(() => window.scrollTo(0, 0));
+  await strona.getByRole("button", { name: "30 dni", exact: true }).click();
+  await czekajNaPytanie(strona, "przeglad?okres=30");
+  wynik("odwiedziny: zmiana okresu trafia do adresu i do zapytania", /okres=30/.test(await strona.evaluate(() => location.hash)) && (await strona.locator('button[aria-pressed="true"]', { hasText: "30 dni" }).count()) === 1);
+  await strona.getByRole("button", { name: "Usługi", exact: true }).click();
+  await czekajNaPytanie(strona, "grupa=uslugi");
+  const opcje = await strona.locator("#odw-witryna option").allTextContents();
+  wynik("odwiedziny: lista witryn zawiera tylko witryny wybranej grupy", opcje.includes("panel.example.pl") && !opcje.includes("danaco-nexus.pl") && !opcje.includes("test.example.pl") && !opcje.includes("bez-ruchu.example.pl"), opcje.join(", "));
+  await strona.locator("#odw-witryna").selectOption("panel.example.pl");
+  await czekajNaPytanie(strona, "witryna=panel.example.pl");
+  wynik("odwiedziny: wybrana witryna trafia do adresu", /witryna=panel\.example\.pl/.test(await strona.evaluate(() => location.hash)));
+  await strona.getByRole("button", { name: "Testowe", exact: true }).click();
+  await czekajNaPytanie(strona, "grupa=testowe");
+  wynik("odwiedziny: zmiana grupy czyści wybraną witrynę", !/witryna=/.test(await strona.evaluate(() => location.hash)));
+  await strona.getByRole("button", { name: "Własny", exact: true }).click();
+  await strona.locator("#odw-od").waitFor({ timeout: 4000 });
+  await strona.locator("#odw-od").fill("2026-09-01");
+  await strona.locator("#odw-do").fill("2026-09-30");
+  await czekajNaPytanie(strona, "od=2026-09-01");
+  wynik("odwiedziny: własny zakres dat trafia do zapytania", /od=2026-09-01/.test(await ostatniePytanie("przeglad?")) && /do=2026-09-30/.test(await ostatniePytanie("przeglad?")));
+  await strona.getByRole("button", { name: "Dziś", exact: true }).click();
+  await czekajNaPytanie(strona, "okres=dzis");
+  await strona.waitForFunction(() => document.querySelectorAll("svg[data-wykres] rect.slupek").length === 24, null, { timeout: 8000 }).catch(() => null);
+  wynik("odwiedziny: okres „Dziś” rysuje wykres godzinowy", (await strona.locator("svg[data-wykres]").first().evaluate((e) => e.querySelectorAll("rect.slupek").length)) === 24);
+  await strona.goBack();
+  await czekajNaTytul(strona, /Stan serwerów|danaco-nexus|Pulpit/).catch(() => null);
+  wynik("odwiedziny: zmiany filtrów nie zapełniają historii przeglądarki („wstecz” wraca na pulpit)", (await strona.evaluate(() => location.hash)) === "#/" || (await strona.evaluate(() => location.hash)) === "");
+  wynik("odwiedziny: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszOdwiedzinWizyt(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await stub("/_scenariusz", { odwiedziny: "wiele" });
+  await strona.goto(plik("zywa.html", "#/odwiedziny/wizyty"));
+  await naZywo(strona);
+  await czekajNaTytul(strona, /^Wizyty$/);
+  await strona.locator("#tabela-wizyty tbody tr").first().waitFor({ timeout: 8000 });
+  wynik("wizyty: 25 wizyt na stronie i licznik zakresu", (await strona.locator("#tabela-wizyty tbody tr").count()) === 25 && /Wizyty 1–25 z 60/.test(await strona.locator(".stan-listy").innerText()));
+  wynik("wizyty: przycisk „Poprzednia” wyłączony na pierwszej stronie", await strona.locator("button", { hasText: "Poprzednia" }).isDisabled());
+  await strona.locator("button", { hasText: "Następna" }).click();
+  await czekajNaPytanie(strona, "strona=2");
+  await strona.waitForFunction(() => /Wizyty 26–50 z 60/.test(document.querySelector(".stan-listy").textContent), null, { timeout: 8000 });
+  wynik("wizyty: „Następna” pobiera kolejną stronę i zapisuje ją w adresie", /strona=2/.test(await strona.evaluate(() => location.hash)));
+  await strona.locator("button", { hasText: "Poprzednia" }).click();
+  await strona.waitForFunction(() => /Wizyty 1–25 z 60/.test(document.querySelector(".stan-listy").textContent), null, { timeout: 8000 });
+  await stub("/_scenariusz", { odwiedziny: "ok" });
+  await strona.getByRole("button", { name: "Wszyscy", exact: true }).click();
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-wizyty tbody tr").length === 3, null, { timeout: 8000 });
+  const tekst = await strona.locator("#tabela-wizyty").innerText();
+  wynik("wizyty: wiersz pokazuje adres IP, miejsce, firmę, źródło i urządzenie", /91\.201\.1\.1/.test(tekst) && /Warszawa, Polska/.test(tekst) && /Orange Polska/.test(tekst) && /Google/.test(tekst) && /Windows/.test(tekst));
+  wynik("wizyty: robot z niepotwierdzonym adresem jest oznaczony", /Googlebot \(niepotwierdzony\)/.test(tekst));
+  await strona.locator(".pole-szukaj").fill("googlebot");
+  await czekajNaPytanie(strona, "q=googlebot");
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-wizyty tbody tr").length === 1, null, { timeout: 8000 });
+  wynik("wizyty: szukanie zawęża listę po krótkiej zwłoce", /q=googlebot/.test(await strona.evaluate(() => location.hash)));
+  await strona.locator(".pole-szukaj").fill("");
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-wizyty tbody tr").length === 3, null, { timeout: 8000 });
+  await strona.locator("summary", { hasText: "Więcej filtrów" }).click();
+  await strona.locator("#odw-miasto").fill("Warszawa");
+  await czekajNaPytanie(strona, "miasto=Warszawa");
+  wynik("wizyty: dodatkowe filtry trafiają do zapytania", /miasto=Warszawa/.test(await ostatniePytanie("wizyty?")), await ostatniePytanie("wizyty?"));
+  await strona.locator("#odw-miasto").fill("");
+  await strona.waitForFunction(() => !/miasto=/.test(location.hash), null, { timeout: 8000 });
+
+  // Karta wizyty.
+  await strona.locator("#tabela-wizyty tbody tr").first().locator("a.nazwa-wiersza").click();
+  await czekajNaTytul(strona, /Warszawa, Polska/);
+  const karta = await strona.locator("#widok").innerText();
+  wynik("karta wizyty: szczegóły i ścieżka stron", /91\.201\.1\./.test(karta) && /\/cennik/.test(karta) && /\/nie-ma/.test(karta) && (await strona.locator(".sciezka-wizyty li").count()) === 3);
+  wynik("karta wizyty: błąd 404 oznaczony plakietką", (await strona.locator(".sciezka-wizyty li.z-bledem .plakietka").innerText()).includes("404"));
+  wynik("karta wizyty: okruszki prowadzą do listy wizyt", /wizyty/i.test(await strona.locator(".okruszki").innerText()));
+  await strona.locator("a.wroc").click();
+  await czekajNaTytul(strona, /^Wizyty$/);
+  await strona.goto(plik("zywa.html", "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:999")));
+  await naZywo(strona);
+  await strona.waitForFunction(() => /nie ma już w bazie/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("karta wizyty: brak szczegółów po 90 dniach tłumaczy powód", true);
+  await przejdz(strona, "#/odwiedziny/wizyty?kto=roboty");
+  await strona.waitForFunction(() => /Googlebot/.test((document.querySelector("#tabela-wizyty") || { textContent: "" }).textContent), null, { timeout: 8000 });
+  wynik("wizyty: filtr „Roboty” z adresu jest zaznaczony i trafia do zapytania", (await strona.locator('button[aria-pressed="true"]', { hasText: "Roboty" }).count()) === 1 && /kto=roboty/.test(await ostatniePytanie("wizyty?")));
+  wynik("wizyty: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszOdwiedzinGoogle(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  const odswiez = async (trasa, plikStrony = "zywa.html") => {
+    await strona.goto("about:blank");
+    await strona.goto(plik(plikStrony, trasa));
+  };
+  await odswiez("#/odwiedziny");
+  await naZywo(strona);
+  await strona.locator("a.pigulka-link", { hasText: "Google" }).click();
+  await czekajNaTytul(strona, /^Google$/);
+  await strona.locator("#tabela-google-zapytania tbody tr").first().waitFor({ timeout: 8000 });
+  const etykiety = await strona.locator(".statystyka .k-etykieta").allTextContents();
+  wynik("google: kliknięcia, wyświetlenia, CTR i pozycja", ["Kliknięcia", "Wyświetlenia", "CTR", "Średnia pozycja"].every((e) => etykiety.includes(e)), etykiety.join(", "));
+  wynik("google: wyszukiwane hasła z liczbami", /kancelaria online/.test(await strona.locator("#tabela-google-zapytania").innerText()) && /Polska/.test(await strona.locator("#tabela-google-kraje").innerText()) && /Telefon/.test(await strona.locator("#tabela-google-urzadzenia").innerText()));
+  wynik("google: stan właściwości z brakiem dostępu", /Brak dostępu/.test(await strona.locator(".wlasciwosc-google").nth(1).innerText()) && /Dane do/.test(await strona.locator(".wlasciwosc-google").first().innerText()));
+  await strona.locator("#odw-wlasciwosc").selectOption("sc-domain:danaco-nexus.pl");
+  await czekajNaPytanie(strona, "wlasciwosc=sc-domain%3Adanaco-nexus.pl");
+  wynik("google: wybór właściwości trafia do zapytania", /wlasciwosc=sc-domain/.test(await strona.evaluate(() => location.hash)));
+  await stub("/_scenariusz", { google: "brak" });
+  await odswiez("#/odwiedziny/google?okres=30");
+  await naZywo(strona);
+  await strona.waitForFunction(() => /nie jest ustawione/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("google: bez konfiguracji strona mówi, że połączenie nie jest ustawione", true);
+  await stub("/_scenariusz", { google: "ok", odwiedziny: "pusto" });
+  await odswiez("#/odwiedziny/google?okres=30");
+  await naZywo(strona);
+  await strona.waitForFunction(() => /Nie ma jeszcze danych z Google/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("google: pusty wynik pokazuje komunikat o opóźnieniu danych", true);
+  wynik("google: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszOdwiedzinStanow(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  const odswiez = async (trasa, plikStrony = "zywa.html") => {
+    await strona.goto("about:blank");
+    await strona.goto(plik(plikStrony, trasa));
+  };
+  await stub("/_scenariusz", { odwiedziny: "ok", odwiedzinyOpoznienie_ms: 1500 });
+  await odswiez("#/odwiedziny");
+  await naZywo(strona);
+  await strona.locator(".ladowanie", { hasText: "Wczytuję dane" }).waitFor({ timeout: 4000 });
+  wynik("stany: ładowanie pokazuje wskaźnik i komunikat", true);
+  await strona.locator(".statystyka").first().waitFor({ timeout: 8000 });
+  wynik("stany: po wczytaniu pojawiają się liczby", (await strona.locator(".ladowanie").count()) === 0);
+  await stub("/_scenariusz", { odwiedziny: "blad", odwiedzinyOpoznienie_ms: 0 });
+  await odswiez("#/odwiedziny?okres=90");
+  await naZywo(strona);
+  await strona.locator(".komunikat.krytyczne").waitFor({ timeout: 8000 });
+  wynik("stany: błąd usługi mówi, co się stało, i daje „Spróbuj ponownie”", /nie odpowiedział na czas/.test(await strona.locator(".komunikat").innerText()) && (await strona.locator("button", { hasText: "Spróbuj ponownie" }).count()) === 1);
+  await stub("/_scenariusz", { odwiedziny: "ok" });
+  await strona.locator("button", { hasText: "Spróbuj ponownie" }).click();
+  await strona.locator(".statystyka").first().waitFor({ timeout: 8000 });
+  wynik("stany: ponowienie po błędzie pokazuje dane", (await strona.locator(".komunikat.krytyczne").count()) === 0);
+  await stub("/_scenariusz", { odwiedziny: "pusto" });
+  await odswiez("#/odwiedziny?okres=30");
+  await naZywo(strona);
+  await strona.waitForFunction(() => /nie ma odwiedzin/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("stany: pusty okres mówi, że nie ma odwiedzin, i nie pokazuje „NaN”", !/NaN|undefined/.test(await strona.locator("#widok").innerText()));
+  await stub("/_scenariusz", { odwiedziny: "wczytywanie" });
+  await odswiez("#/odwiedziny?okres=7");
+  await naZywo(strona);
+  await strona.waitForFunction(() => /Trwa wczytywanie historii/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("stany: trwające wczytywanie historii jest zaznaczone", true);
+  await stub("/_scenariusz", { odwiedziny: "brak-serwera" });
+  await odswiez("#/odwiedziny?okres=30");
+  await naZywo(strona);
+  await strona.waitForFunction(() => /Brak danych z serwera danaco-server/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("stany: brak odpowiedzi drugiego serwera nie ukrywa danych pierwszego", (await strona.locator(".statystyka").count()) > 0);
+  await przejdz(strona, "#/odwiedziny?okres=wlasny");
+  wynik("stany: własny okres bez dat prosi o wybór dat", /Wybierz datę/.test(await strona.locator("#widok").innerText()));
+  await stub("/_scenariusz", { odwiedziny: "ok" });
+  await odswiez("#/odwiedziny", "offline.html");
+  await strona.waitForFunction(() => /dostępne, gdy strona ma połączenie/.test(document.querySelector("#widok").textContent), null, { timeout: 15000 });
+  wynik("stany: strona otwarta z pliku mówi, że statystyki wymagają połączenia", true);
+  wynik("stany: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszOdwiedzinWTelefonie(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc: 400 });
+  for (const trasa of ["#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:1")]) {
+    await strona.goto(plik("zywa.html", trasa));
+    await naZywo(strona);
+    await strona.waitForFunction(() => !document.querySelector(".ladowanie") && document.querySelector("#tytul-widoku"), null, { timeout: 8000 });
+    await strona.evaluate(() => document.fonts.ready);
+    await strona.waitForTimeout(300);
+    const przewijanie = await strona.evaluate(() => ({
+      szerokosc: document.querySelector("#tresc").scrollWidth, okno: window.innerWidth,
+      szeroki: [...document.querySelectorAll("#tresc *")].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1 && e.getClientRects().length).slice(0, 4).map((e) => e.tagName + "." + e.className),
+    }));
+    wynik(`telefon ${trasa}: strona nie przewija się w poziomie`, przewijanie.szerokosc <= przewijanie.okno + 1, JSON.stringify(przewijanie));
+  }
+  await strona.goto(plik("zywa.html", "#/odwiedziny"));
+  await naZywo(strona);
+  await strona.locator("#tabela-odw-zrodla").waitFor({ timeout: 8000 });
+  wynik("telefon: tabele zestawień przechodzą w karty", (await strona.locator('#widok [data-dopasowanie="karty"]').count()) > 0);
+  wynik("telefon: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
 }
 
 async function czekajNaSerwerProbny() {
@@ -1608,10 +1856,10 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
-      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null });
+      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0 });
       await stub("/_stan", stanBazowy());
       try {
         await scenariusz(przegladarka);

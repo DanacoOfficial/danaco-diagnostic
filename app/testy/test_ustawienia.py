@@ -74,6 +74,46 @@ class TestUstawien(PrzypadekZKatalogiem):
             with self.subTest(dane=dane), self.assertRaises(BladUstawien):
                 z_slownika(dane)
 
+    def test_odwiedziny_domyslnie_wylaczone_i_katalog_danych_poza_programem(self) -> None:
+        u = z_slownika(MINIMALNE)
+        self.assertFalse(u.odwiedziny.wlaczone)
+        self.assertEqual(u.odwiedziny.retencja_dni, 90)
+        self.assertEqual(u.odwiedziny.przerwa_wizyty_min, 30)
+        self.assertEqual(u.katalog_odwiedzin, Path("/danaco-services/danaco-diagnostic/dane/odwiedziny"))
+        self.assertNotIn(u.katalog_aplikacji, u.katalog_odwiedzin.parents)
+        self.assertIsNone(u.odwiedziny.search_console)
+
+    def test_odwiedziny_z_ustawien(self) -> None:
+        u = z_slownika({**MINIMALNE, "odwiedziny": {
+            "wlaczone": True, "katalog_danych": "/dane/odw", "katalogi_dziennikow": ["/logi"], "witryny": ["a.pl"], "retencja_dni": 30, "co_ile_s": 60,
+            "search_console": {"klucz": "/etc/klucz.json", "wlasciwosci": ["sc-domain:a.pl"], "opoznienie_dni": 2},
+        }})
+        self.assertTrue(u.odwiedziny.wlaczone)
+        self.assertEqual(u.katalog_odwiedzin, Path("/dane/odw"))
+        self.assertEqual((u.odwiedziny.katalogi_dziennikow, u.odwiedziny.witryny, u.odwiedziny.retencja_dni, u.odwiedziny.co_ile_s), ((Path("/logi"),), ("a.pl",), 30, 60))
+        self.assertEqual((u.odwiedziny.search_console.klucz, u.odwiedziny.search_console.wlasciwosci, u.odwiedziny.search_console.opoznienie_dni, u.odwiedziny.search_console.uzupelnienie_dni),
+                         (Path("/etc/klucz.json"), ("sc-domain:a.pl",), 2, 486))
+
+    def test_odwiedziny_odrzuca_bledne_wartosci(self) -> None:
+        zle = [
+            {"nieznane": 1}, {"wlaczone": "tak"}, {"retencja_dni": 0}, {"przerwa_wizyty_min": 500}, {"katalogi_dziennikow": ["wzgledna"]}, {"witryny": [""]},
+            {"search_console": {"klucz": "wzgledny"}}, {"search_console": {}}, {"search_console": {"klucz": "/k", "nieznane": 1}}, {"search_console": {"klucz": "/k", "uzupelnienie_dni": 900}},
+            "tekst", [],
+        ]
+        for odwiedziny in zle:
+            with self.subTest(odwiedziny=odwiedziny), self.assertRaises(BladUstawien):
+                z_slownika({**MINIMALNE, "odwiedziny": odwiedziny})
+
+    def test_pliki_startowe_serwerow_sa_poprawne(self) -> None:
+        katalog = Path(__file__).resolve().parents[2] / "diagnostic-config"
+        for plik in sorted(katalog.glob("ustawienia-*.json")):
+            with self.subTest(plik=plik.name):
+                ustawienia.wczytaj(plik)
+        self.assertTrue(ustawienia.wczytaj(katalog / "ustawienia-danaco-nexus.json").odwiedziny.wlaczone)
+        self.assertIsNotNone(ustawienia.wczytaj(katalog / "ustawienia-danaco-nexus.json").odwiedziny.search_console)
+        self.assertTrue(ustawienia.wczytaj(katalog / "ustawienia-danaco-server.json").odwiedziny.wlaczone)
+        self.assertIsNone(ustawienia.wczytaj(katalog / "ustawienia-danaco-server.json").odwiedziny.search_console)
+
     def test_wczytaj_z_pliku(self) -> None:
         plik = self.katalog / "ustawienia.json"
         plik.write_text(json.dumps(MINIMALNE), encoding="utf-8")

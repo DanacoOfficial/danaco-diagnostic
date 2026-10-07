@@ -252,6 +252,14 @@ async function kosz(strona, serwer) {
       wynik(serwer + ": obszar kopii zapasowych z ostatnią próbą", /Ostatnia próba/.test(tekstKopii) && /Ostatnie kopie/.test(tekstKopii), tekstKopii.replace(/\s+/g, " ").slice(0, 200));
       await strona.screenshot({ path: path.join(zrzuty, "e2e-kopie-" + serwer + ".png"), fullPage: true });
     }
+    await strona.evaluate(() => { location.hash = "#/odwiedziny?grupa=wszystkie&okres=7"; });
+    await czekajNaTekst(strona, /Google \(wyszukiwarka\)/, "#widok", 90000);
+    const liczbyOdwiedzin = (await strona.locator(".statystyka .k-liczba").allTextContents()).map((t) => t.trim());
+    wynik("odwiedziny: trzy wizyty z dziennika próbnego, jedna z Google", liczbyOdwiedzin[0] === "3" && liczbyOdwiedzin[1] === "3", liczbyOdwiedzin.join(" | "));
+    await strona.screenshot({ path: path.join(zrzuty, "e2e-odwiedziny.png"), fullPage: true });
+    await strona.evaluate(() => { location.hash = "#/odwiedziny/wizyty?grupa=wszystkie&okres=7"; });
+    await strona.locator("#tabela-wizyty tbody tr").first().waitFor({ timeout: 60000 });
+    wynik("odwiedziny: lista wizyt z adresami IP", (await strona.locator("#tabela-wizyty tbody tr").count()) === 3 && /203\.0\.113\./.test(await strona.locator("#tabela-wizyty").innerText()));
     await strona.evaluate(() => { location.hash = "#/dodaj-serwer"; });
     await strona.locator("#serwer-nowy-nazwa").fill("e2e-proba");
     await strona.locator("#serwer-nowy-adres").fill("192.0.2.10");

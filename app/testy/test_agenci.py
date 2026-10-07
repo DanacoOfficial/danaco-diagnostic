@@ -1,0 +1,117 @@
+import unittest
+
+from danaco_diagnostic import agenci
+from danaco_diagnostic.weryfikacja_robotow import nazwa_w_domenie, rozwiaz_wiele
+
+CHROME_WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+CHROME_ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+TABLET_ANDROID = "Mozilla/5.0 (Linux; Android 13; SM-X700) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+SAFARI_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1"
+SAFARI_MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15"
+FIREFOX_LINUX = "Mozilla/5.0 (X11; Linux x86_64; rv:125.0) Gecko/20100101 Firefox/125.0"
+EDGE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0"
+GOOGLEBOT = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+GOOGLEBOT_MOBILNY = "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+
+
+class TestAgentow(unittest.TestCase):
+    def test_przegladarki_i_urzadzenia(self) -> None:
+        przypadki = [
+            (CHROME_WINDOWS, ("komputer", "Windows", "Chrome")),
+            (CHROME_ANDROID, ("telefon", "Android", "Chrome")),
+            (TABLET_ANDROID, ("tablet", "Android", "Chrome")),
+            (SAFARI_IPHONE, ("telefon", "iOS", "Safari")),
+            (SAFARI_MAC, ("komputer", "macOS", "Safari")),
+            (FIREFOX_LINUX, ("komputer", "Linux", "Firefox")),
+            (EDGE, ("komputer", "Windows", "Edge")),
+        ]
+        for ua, oczekiwane in przypadki:
+            with self.subTest(ua=ua[:40]):
+                agent = agenci.rozpoznaj(ua)
+                self.assertIsNone(agent.robot)
+                self.assertEqual((agent.urzadzenie, agent.system, agent.przegladarka), oczekiwane)
+
+    def test_roboty_wyszukiwarek_z_domenami_potwierdzenia(self) -> None:
+        for ua in (GOOGLEBOT, GOOGLEBOT_MOBILNY):
+            robot = agenci.rozpoznaj(ua).robot
+            self.assertIsNotNone(robot)
+            self.assertEqual((robot.nazwa, robot.rodzaj), ("Googlebot", agenci.RODZAJ_WYSZUKIWARKA))
+            self.assertIn("googlebot.com", robot.domeny)
+        bing = agenci.rozpoznaj("Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)").robot
+        self.assertEqual((bing.nazwa, bing.domeny), ("Bingbot", ("search.msn.com",)))
+
+    def test_rodzaje_robotow(self) -> None:
+        przypadki = {
+            "Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)": ("Ahrefs", agenci.RODZAJ_SEO),
+            "Mozilla/5.0 AppleWebKit/537.36 (compatible; GPTBot/1.1; +https://openai.com/gptbot)": ("GPTBot (OpenAI)", agenci.RODZAJ_SZTUCZNA_INTELIGENCJA),
+            "curl/8.18.0": ("curl", agenci.RODZAJ_NARZEDZIE),
+            "python-requests/2.31.0": ("Python (requests)", agenci.RODZAJ_NARZEDZIE),
+            "Go-http-client/2.0": ("Go (biblioteka HTTP)", agenci.RODZAJ_NARZEDZIE),
+            "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)": ("Facebook (podgląd)", agenci.RODZAJ_PODGLAD),
+            "Mozilla/5.0+(compatible; UptimeRobot/2.0; http://www.uptimerobot.com/)": ("UptimeRobot", agenci.RODZAJ_MONITORING),
+            "danaco-diagnostic/1.0 (sprawdzanie stron)": ("Diagnostyka Danaco", agenci.RODZAJ_MONITORING),
+            "Mozilla/5.0 zgrab/0.x": ("zgrab", agenci.RODZAJ_SKANER),
+            "": ("Bez nazwy programu", agenci.RODZAJ_NARZEDZIE),
+            "-": ("Bez nazwy programu", agenci.RODZAJ_NARZEDZIE),
+            "Jakis-NieznanyBot/1.0 (+https://example.pl)": ("Inny robot", agenci.RODZAJ_INNY),
+        }
+        for ua, (nazwa, rodzaj) in przypadki.items():
+            with self.subTest(ua=ua):
+                robot = agenci.rozpoznaj(ua).robot
+                self.assertIsNotNone(robot)
+                self.assertEqual((robot.nazwa, robot.rodzaj), (nazwa, rodzaj))
+
+    def test_telefon_z_nazwa_zawierajaca_bot_nie_jest_robotem(self) -> None:
+        ua = "Mozilla/5.0 (Linux; Android 10; CUBOT_KINGKONG_5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+        self.assertIsNone(agenci.rozpoznaj(ua).robot)
+
+    def test_program_bez_naglowka_przegladarki_jest_robotem(self) -> None:
+        for ua in ("ekancelaria-alarm", "domain-harvester/dev (+https://github.com/esc-city/domain-harvester)", "MC2LeadIntelligence/1.0"):
+            with self.subTest(ua=ua):
+                self.assertEqual(agenci.rozpoznaj(ua).robot, agenci._INNY_ROBOT)
+        self.assertEqual(agenci.rozpoznaj("Claude-User (claude-code/2.1.286; +https://support.anthropic.com/)").robot.rodzaj, agenci.RODZAJ_SZTUCZNA_INTELIGENCJA)
+        self.assertIsNone(agenci.rozpoznaj("Opera/9.80 (Windows NT 6.1; U; pl) Presto/2.12.388 Version/12.18").robot)
+
+    def test_centrum_danych_po_nazwie_sieci(self) -> None:
+        for firma in ("OVH SAS", "Amazon.com, Inc.", "M247 Europe SRL", "DigitalOcean, LLC", "Hetzner Online GmbH", "Contabo GmbH",
+                      "Colocation America Corporation", "ColoCrossing", "Virtua Cloud SAS", "HUAWEI INTERNATIONAL PTE. LTD.", "Internet Vikings International AB"):
+            self.assertTrue(agenci.z_centrum_danych(firma), firma)
+        for firma in ("Orange Polska Spolka Akcyjna", "Play", "Vectra S.A.", "", None):
+            self.assertFalse(agenci.z_centrum_danych(firma), firma)
+
+    def test_krotkie_fragmenty_nazw_nie_robia_z_dostawcy_internetu_centrum_danych(self) -> None:
+        for firma in ("Colombia Telecomunicaciones S.A.", "Virtua Telecom Ltda"):
+            self.assertFalse(agenci.z_centrum_danych(firma), firma)
+
+    def test_ruch_z_centrum_danych_zalezy_od_pobranych_plikow_strony(self) -> None:
+        self.assertEqual(agenci.ruch_z_centrum_danych("OVH SAS", False), ("Automat z centrum danych", "centrum danych"))
+        self.assertEqual(agenci.ruch_z_centrum_danych("OVH SAS", True), ("Możliwy człowiek przez VPN", "możliwy człowiek przez VPN"))
+        self.assertEqual(agenci.ruch_z_centrum_danych("Amazon.com, Inc.", True)[1], agenci.RODZAJ_MOZLIWY_CZLOWIEK_VPN)
+        for zasoby in (False, True):
+            for firma in ("Orange Polska Spolka Akcyjna", "", None):
+                with self.subTest(firma=firma, zasoby=zasoby):
+                    self.assertIsNone(agenci.ruch_z_centrum_danych(firma, zasoby))
+        self.assertIn(agenci.RODZAJ_MOZLIWY_CZLOWIEK_VPN, agenci.RODZAJE_ROBOTOW)
+
+
+class TestWeryfikacjiRobotow(unittest.TestCase):
+    def test_nazwa_w_domenie(self) -> None:
+        self.assertTrue(nazwa_w_domenie("crawl-66-249-66-1.googlebot.com.", ("googlebot.com", "google.com")))
+        self.assertTrue(nazwa_w_domenie("googlebot.com", ("googlebot.com",)))
+        self.assertFalse(nazwa_w_domenie("googlebot.com.example.pl", ("googlebot.com",)))
+        self.assertFalse(nazwa_w_domenie("fakegooglebot.com", ("googlebot.com",)))
+
+    def test_rownolegle_sprawdzanie_z_brakiem_odpowiedzi(self) -> None:
+        def rozwiaz(ip: str):
+            if ip == "1.1.1.1":
+                return "crawl.googlebot.com", True
+            if ip == "2.2.2.2":
+                return None
+            raise RuntimeError("błąd rozwiązywania")
+        wynik = rozwiaz_wiele(["1.1.1.1", "2.2.2.2", "3.3.3.3"], rozwiaz, limit_s=2.0)
+        self.assertEqual(wynik, {"1.1.1.1": ("crawl.googlebot.com", True), "2.2.2.2": None, "3.3.3.3": None})
+        self.assertEqual(rozwiaz_wiele([], rozwiaz), {})
+
+
+if __name__ == "__main__":
+    unittest.main()

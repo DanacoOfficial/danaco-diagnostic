@@ -11,6 +11,7 @@ import json
 import os
 import secrets
 import sys
+import time
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -40,6 +41,27 @@ def wlasciciel(katalog: Path) -> tuple[int, int]:
     return st.st_uid, st.st_gid
 
 
+def ustawienia_odwiedzin_probnych(katalog: Path) -> dict:
+    """Odwiedziny w teście: mały dziennik próbny zamiast dzienników produkcji, bez pobierania baz lokalizacji i bez Google."""
+    dziennik = katalog / "logi" / "probny" / "produkcja" / "caddy" / "probna.access.log"
+    dziennik.parent.mkdir(parents=True, exist_ok=True)
+    caddyfile = katalog / "Caddyfile"
+    caddyfile.write_text("probna.example.invalid {\n}\n", encoding="utf-8")
+    teraz = time.time()
+    wpisy = []
+    for numer, (opoznienie, ip, uri, odsylacz) in enumerate([
+        (3600, "203.0.113.10", "/", "https://www.google.com/"), (3540, "203.0.113.10", "/cennik", ""), (1800, "203.0.113.11", "/", ""), (600, "203.0.113.12", "/kontakt", "https://duckduckgo.com/"),
+    ]):
+        wpisy.append({
+            "ts": teraz - opoznienie, "request": {"client_ip": ip, "remote_ip": ip, "host": "probna.example.invalid", "method": "GET", "uri": uri,
+                                                  "headers": {"User-Agent": ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0 Safari/537.36"], "Accept-Language": ["pl-PL"], **({"Referer": [odsylacz]} if odsylacz else {})}},
+            "status": 200, "size": 100 + numer, "resp_headers": {"Content-Type": ["text/html; charset=utf-8"]},
+        })
+    dziennik.write_text("".join(json.dumps(w) + "\n" for w in wpisy), encoding="utf-8")
+    return {"wlaczone": True, "katalogi_dziennikow": [str(katalog / "logi")], "konfiguracje_caddy": [str(caddyfile)], "witryny": ["probna.example.invalid"],
+            "geolokalizacja": False, "search_console": None, "co_ile_s": 10}
+
+
 def przygotuj(katalog: Path, port: int) -> Path:
     """Ustawienia testu: kopia ustawień tego serwera z własnym portem, katalogami i hasłem próbnym."""
     for podkatalog in ("wyjscie", "stan", "poczta"):
@@ -56,6 +78,7 @@ def przygotuj(katalog: Path, port: int) -> Path:
     for sciezka in (katalog / "haslo-probne", katalog / "poczta"):
         os.chown(sciezka, *wlasciciel(katalog))
     dane = ustawienia_wersji()
+    dane["odwiedziny"] = ustawienia_odwiedzin_probnych(katalog)
     dane.update({
         "wyjscie": str(katalog / "wyjscie"), "port": port, "nasluch": ["127.0.0.1"], "adresy_strony": [f"http://127.0.0.1:{port}"],
         "port_bramy": None, "gniazdo_bramy": None, "adres_publiczny": None, "haslo_modul": str(modul), "katalog_stanu": str(katalog / "stan"),
@@ -96,6 +119,7 @@ def main() -> int:
     if zdalny:
         usluga.pliki.program_zdalny = ["/usr/bin/env", f"PYTHONPATH={zdalny}/app", "PYTHONDONTWRITEBYTECODE=1",
                                        "/usr/bin/python3", "-s", "-m", "danaco_diagnostic", "--ustawienia", f"{zdalny}/ustawienia.json"]
+        usluga.odwiedziny.program_zdalny = list(usluga.pliki.program_zdalny)
     return usluga.uruchom()
 
 
