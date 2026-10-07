@@ -675,6 +675,29 @@ const ATRAPA_PUSH = () => {
 };
 const UA_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
 const widokTekst = async (strona) => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+// Dodawanie urządzenia z kluczem dostępu: wirtualny uwierzytelniacz Chromium zachowuje się jak Windows Hello. Strona idzie z
+// http://localhost, bo identyfikator strony (rpId) nie może być adresem IP.
+async function scenariuszKluczaDostepu(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", wygasa_s: 120, sesja: "ok", dodawanieUrzadzen: true });
+  const cdp = await kontekst.newCDPSession(strona);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  await strona.goto(STUB.replace("127.0.0.1", "localhost") + "/#/profil");
+  await naZywo(strona);
+  const dodaj = strona.getByRole("button", { name: "Dodaj to urządzenie" });
+  await dodaj.waitFor({ timeout: 10000 });
+  await dodaj.click();
+  await strona.waitForFunction(() => /Urządzenie dodane\./.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("klucz dostępu: pierwsze dodanie urządzenia trafia do usługi", (await licznik()).urzadzenia === 1);
+  await strona.getByRole("button", { name: "Dodaj to urządzenie" }).click();
+  await strona.waitForFunction(() => /To urządzenie jest już na liście\./.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  const widok = await widokTekst(strona);
+  wynik("klucz dostępu: to samo urządzenie dodane ponownie nie jest błędem i nie trafia drugi raz do usługi", (await licznik()).urzadzenia === 1 && !/Nie udało się dodać/.test(widok), widok.slice(0, 300));
+  wynik("klucz dostępu: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function scenariuszTelefonu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await kontekst.addInitScript(ATRAPA_PUSH);
@@ -1585,7 +1608,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null });

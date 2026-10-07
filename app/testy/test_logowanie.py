@@ -184,6 +184,19 @@ class TestKluczyDostepu(PodstawaLogowania):
         odpowiedz["signature"] = b64url(b"\x30\x06\x02\x01\x01\x02\x01\x01")
         self.assertEqual(self.kod_bledu(self.logowanie.zaloguj_kluczem, {"logowanie": token, "odpowiedz": odpowiedz}, "10.0.0.1", PUBLICZNY), "klucz-niepoprawny")
 
+    def test_odrzucenie_bez_weryfikacji_zapisuje_w_dzienniku_flagi_i_rodzaj(self) -> None:
+        urzadzenie = Uwierzytelniacz()
+        self.dodaj_urzadzenie(urzadzenie)
+        for rodzaj, oczekiwany in (("platform", "platform"), ("cross-platform", "cross-platform"), ("x\nfałszywy wpis", "nieznany"), (None, "nieznany")):
+            with self.subTest(rodzaj=rodzaj):
+                token, odpowiedz = self.odpowiedz_logowania(urzadzenie, flagi=0x01)
+                odpowiedz["rodzaj"] = rodzaj
+                with self.assertRaises(BladAkcji) as kontekst:
+                    self.logowanie.zaloguj_kluczem({"logowanie": token, "odpowiedz": odpowiedz}, "10.0.0.1", PUBLICZNY)
+                self.assertEqual(kontekst.exception.dodatkowe, {"flagi": 0x01})
+                self.assertIn(f"Flagi uwierzytelniacza: 0x01, rodzaj: {oczekiwany}.", self.wpisy[-1][1])
+                self.assertNotIn("fałszywy wpis", self.wpisy[-1][1])
+
     def test_inne_pochodzenie_i_inna_strona(self) -> None:
         urzadzenie = Uwierzytelniacz()
         self.dodaj_urzadzenie(urzadzenie)

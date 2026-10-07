@@ -55,6 +55,7 @@ noweStareKatalogi();
 // Powiadomienia push: lista urządzeń w pamięci (identyfikator liczy się jak w usłudze: początek skrótu SHA-256 adresu subskrypcji).
 const KLUCZ_PUBLICZNY_PROBNY = "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
 let urzadzeniaPush = [];
+let kluczeUrzadzen = [];
 // Pliki aplikacji instalowanej i strona z tego samego adresu, bo service worker działa tylko pod http(s), nie z dysku.
 const KATALOG_APLIKACJI = path.join(__dirname, "..", "..", "szablon", "aplikacja");
 const PLIKI_APLIKACJI = {
@@ -220,6 +221,7 @@ http.createServer((zadanie, wynik) => {
         pliki.pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt/a.txt"] = "z kosza\n";
         noweStareKatalogi();
         urzadzeniaPush = [];
+        kluczeUrzadzen = [];
         licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_stan":
@@ -285,7 +287,20 @@ http.createServer((zadanie, wynik) => {
         if (cialo && cialo.kod === "123456" && typeof cialo.nowe === "string" && cialo.nowe.length >= 8) return odpowiedz(zadanie, wynik, 200, { ok: true, sesja: "sesja-reset", bezczynnosc_s: 3600 });
         return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "kod-zly", komunikat: "Kod jest nieprawidłowy." });
       case "/api/profil":
-        return odpowiedz(zadanie, wynik, 200, { ok: true, email: "wlasciciel@example.pl", urzadzenia: [{ id: "u1", nazwa: "Komputer z Windows", dodano: "2026-10-06T19:00:00Z", ostatnio: null }], sesje: [{ id: "s1", zrodlo: "10.77.0.10", utworzono: "2026-10-06T19:00:00Z", ostatnio: "2026-10-06T19:10:00Z", opis: "", biezaca: true }, { id: "s2", zrodlo: "178.43.193.50", utworzono: "2026-10-06T18:00:00Z", ostatnio: "2026-10-06T18:10:00Z", opis: "", biezaca: false }], dodawanie_urzadzen: false });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, email: "wlasciciel@example.pl", urzadzenia: [{ id: "u1", nazwa: "Komputer z Windows", dodano: "2026-10-06T19:00:00Z", ostatnio: null }], sesje: [{ id: "s1", zrodlo: "10.77.0.10", utworzono: "2026-10-06T19:00:00Z", ostatnio: "2026-10-06T19:10:00Z", opis: "", biezaca: true }, { id: "s2", zrodlo: "178.43.193.50", utworzono: "2026-10-06T18:00:00Z", ostatnio: "2026-10-06T18:10:00Z", opis: "", biezaca: false }], dodawanie_urzadzen: scenariusz.dodawanieUrzadzen === true });
+      case "/api/profil/urzadzenie/opcje":
+        return odpowiedz(zadanie, wynik, 200, { ok: true, opcje: {
+          challenge: "AAECAwQFBgcICQoLDA0ODw", rp: { id: "localhost", name: "Stan serwerów Danaco" },
+          user: { id: "ZGFuYWNvLXdsYXNjaWNpZWw", name: "wlasciciel@example.pl", displayName: "Właściciel" },
+          pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+          authenticatorSelection: { residentKey: "preferred", userVerification: "required" }, attestation: "none",
+          excludeCredentials: kluczeUrzadzen.map((id) => ({ type: "public-key", id })), timeout: 60000,
+        } });
+      case "/api/profil/urzadzenie":
+        if (!cialo || !cialo.odpowiedz || typeof cialo.odpowiedz.id !== "string") return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "klucz-niepoprawny", komunikat: "Brak odpowiedzi uwierzytelniacza." });
+        licznik.urzadzenia = (licznik.urzadzenia || 0) + 1;
+        kluczeUrzadzen.push(cialo.odpowiedz.id);
+        return odpowiedz(zadanie, wynik, 200, { ok: true, urzadzenie: { id: cialo.odpowiedz.id, nazwa: cialo.nazwa, dodano: "2026-10-07T10:00:00Z" } });
       case "/api/profil/haslo":
         licznik.zmianaHasla = cialo;
         if (cialo && cialo.obecne === "dobre") return odpowiedz(zadanie, wynik, 200, { ok: true, wylogowane: 1 });

@@ -365,6 +365,16 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
   zaznaczonych wpisów wysyłane paczkami (limit serwera: 100 wpisów i 16 KiB treści). Na żywo na własnych plikach na obu
   serwerach (bez strony): lista, rozmiar, przywrócenie bez kopiowania, konflikt, nowa nazwa, „Zamień”, odtworzenie katalogów,
   usunięcie z kosza na stałe — 13/13. Do decyzji: dodatkowe potwierdzenie przy przywracaniu do miejsc systemowych.
+- 07.10.2026, gałąź `funkcja-logowanie-klucz` (sesja `bb3adc22`): właściciel zgłosił, że logowanie hasłem z twarzą nie działa. Dziennik
+  usługi: hasło przyjęte, a klucz z Windows Hello odrzucony dwukrotnie (18:48 i 19:22 UTC) przez kontrolę potwierdzenia tożsamości
+  (flagi uwierzytelniacza bez „użytkownik zweryfikowany”); po odrzuceniu zostaje kod z e-maila, po nim propozycja „Dodaj to urządzenie” kończyła się
+  błędem. Drugi błąd to skutek pierwszego: urządzenie ma już klucz z profilu, więc przeglądarka odrzuca ponowną rejestrację
+  (`InvalidStateError` przy `excludeCredentials`) — strona traktuje to teraz jako „urządzenie już dodane”; scenariusz przeglądarkowy z
+  wirtualnym uwierzytelniaczem pilnuje obu dodań (pierwsze i powtórne) i na starej stronie przerywa się na drugim. Przyczyny
+  odrzucenia klucza przy logowaniu nie ustalono: dziennik zapisuje teraz flagi uwierzytelniacza i jego rodzaj (`platform` albo
+  `cross-platform`, wartość z przeglądarki ograniczona do dwóch słów), żeby po następnej próbie było widać, co urządzenie przekazało.
+  Wymóg potwierdzenia tożsamości zostaje bez zmian (zmiana należy do właściciela). Ikona aplikacji wymieniona na znak Danaco Group
+  (`aplikacja/ikony/znak-zrodlo.png`, opis w README katalogu); zainstalowana aplikacja odświeża ikonę po jakimś czasie albo po ponownej instalacji.
 ## Funkcja B: pomiar czasu na stronie (gałąź `funkcja-pomiar`)
 - Stan 07.10.2026 (faza 1, bez wdrożenia): `app/pomiar/o.js` (format `/_o?v=1&e=<w|k>&i&s&r&c&p&w&h`), testy statyczne
   `test_pomiar.py` i przeglądarkowe `test_pomiar_przegladarka.py` (scenariusze w `app/testy/pomiar/`), kontrola pliku w

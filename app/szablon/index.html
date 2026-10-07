@@ -5348,7 +5348,7 @@ async function dodajUrzadzenieProfil() {
   odswiezWidok();
   const wynik = await zarejestrujUrzadzenie(app.sesja);
   pr.zajete = null;
-  pr.komunikaty.urzadzenia = wynik.ok ? { ok: true, tekst: "Urządzenie dodane." } : { ok: false, tekst: wynik.blad };
+  pr.komunikaty.urzadzenia = wynik.ok ? { ok: true, tekst: wynik.juzDodane ? "To urządzenie jest już na liście." : "Urządzenie dodane." } : { ok: false, tekst: wynik.blad };
   await pobierzProfil(true);
   odswiezWidok();
 }
@@ -7332,7 +7332,7 @@ async function zalogujKluczem() {
     } });
     odpowiedz = {
       id: poswiadczenie.id, clientDataJSON: buforDoB64(poswiadczenie.response.clientDataJSON),
-      authenticatorData: buforDoB64(poswiadczenie.response.authenticatorData), signature: buforDoB64(poswiadczenie.response.signature),
+      authenticatorData: buforDoB64(poswiadczenie.response.authenticatorData), signature: buforDoB64(poswiadczenie.response.signature), rodzaj: poswiadczenie.authenticatorAttachment || null,
     };
   } catch (_) {
     app.logowanieTrwa = false;
@@ -7407,7 +7407,12 @@ async function zarejestrujUrzadzenie(sesja) {
       excludeCredentials: tablica(o.excludeCredentials).map((c) => ({ type: "public-key", id: b64DoBufora(c.id) })),
     } });
     odpowiedz = { id: poswiadczenie.id, clientDataJSON: buforDoB64(poswiadczenie.response.clientDataJSON), attestationObject: buforDoB64(poswiadczenie.response.attestationObject) };
-  } catch (_) {
+  } catch (blad) {
+    const nazwa = blad && blad.name;
+    // Przeglądarka zgłasza InvalidStateError, gdy to urządzenie ma już klucz z profilu (lista excludeCredentials).
+    if (nazwa === "InvalidStateError") return { ok: true, juzDodane: true };
+    if (nazwa === "NotAllowedError" || nazwa === "AbortError") return { ok: false, blad: "Dodawanie przerwano albo minął czas. Spróbuj jeszcze raz." };
+    if (nazwa === "NotSupportedError") return { ok: false, blad: "To urządzenie albo przeglądarka nie obsługuje logowania twarzą ani odciskiem palca." };
     return { ok: false, blad: "Nie udało się dodać urządzenia. Spróbuj jeszcze raz." };
   }
   const odp = await zadanieJson(app.adres, "/api/profil/urzadzenie", { metoda: "POST", cialo: { odpowiedz, nazwa: nazwaUrzadzenia() }, limit: CZAS.limitAkcja, sesja });
@@ -7424,7 +7429,7 @@ async function dodajUrzadzenie() {
   app.logowanieTrwa = false;
   if (wynik.ok) {
     zakonczLogowanie(sesja);
-    powiadom("Urządzenie dodane. Następnym razem zaloguj się twarzą lub odciskiem palca.", "ok");
+    powiadom((wynik.juzDodane ? "To urządzenie jest już dodane." : "Urządzenie dodane.") + " Następnym razem zaloguj się twarzą lub odciskiem palca.", "ok");
     return;
   }
   app.bladLogowania = wynik.blad + " Możesz kliknąć „Nie teraz”.";
@@ -7484,7 +7489,7 @@ async function ustawZapomniane() {
       } });
       odpowiedz = {
         id: poswiadczenie.id, clientDataJSON: buforDoB64(poswiadczenie.response.clientDataJSON),
-        authenticatorData: buforDoB64(poswiadczenie.response.authenticatorData), signature: buforDoB64(poswiadczenie.response.signature),
+        authenticatorData: buforDoB64(poswiadczenie.response.authenticatorData), signature: buforDoB64(poswiadczenie.response.signature), rodzaj: poswiadczenie.authenticatorAttachment || null,
       };
     } catch (_) {
       app.logowanieTrwa = false;
