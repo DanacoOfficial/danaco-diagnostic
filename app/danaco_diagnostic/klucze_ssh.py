@@ -286,8 +286,12 @@ def popraw_prawa_pliku(katalog_fd: int, nazwa: str, uid: int, gid: int, tryb: in
     except FileNotFoundError:
         return
     with os.fdopen(deskryptor, "rb") as plik:
-        if not stat.S_ISREG(os.fstat(plik.fileno()).st_mode):
+        wpis = os.fstat(plik.fileno())
+        if not stat.S_ISREG(wpis.st_mode):
             raise _odmowa_dowiazania(opis)
+        if wpis.st_nlink > 1:
+            # twarde dowiązanie mogłoby wskazywać plik innego konta, któremu zmiana właściciela oddałaby go kontu
+            raise NiebezpiecznaSciezka(f"{opis} ma kilka twardych dowiązań. Nie zmieniam jego właściciela, bo mógłby to być plik innego konta.")
         os.fchown(plik.fileno(), uid, gid)
         os.fchmod(plik.fileno(), tryb)
 

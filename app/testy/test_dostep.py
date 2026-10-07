@@ -350,7 +350,9 @@ class TestSprawdzenia(PodstawaDostepu):
         self.assertEqual({w["id"]: w["tekst"] for w in wynik["wiersze"]}["tunel"], "działa")
 
     def test_nieczytelne_haslo_wlasciciela_nie_jest_pokazane_jako_ustawione(self) -> None:
-        self.dostep.plik_skrotu = mock.Mock(exists=mock.Mock(side_effect=PermissionError(13, "Brak dostępu")))
+        petla = self.katalog / "petla-skrotu"
+        petla.symlink_to(petla)
+        self.dostep.plik_skrotu = petla
         claude = self.dostep.sprawdz()["claude"]
         self.assertEqual(claude["tekst"], "nie udało się sprawdzić hasła właściciela")
         self.assertIsNone(claude["haslo_ustawione"])
@@ -618,6 +620,14 @@ class TestDowiazanWKontach(PodstawaDostepu):
             self.dostep._poprawa_prawa(self.agent)
         with self.assertRaises(BladDostepu):
             self.dostep.sprawdz()
+        self.sprawdz_nietkniety_cel()
+
+    def test_plik_kluczy_z_twardym_dowiazaniem_nie_zmienia_wlasciciela(self) -> None:
+        self.agent.plik_kluczy.unlink()
+        os.link(self.obcy_plik, self.agent.plik_kluczy)
+        with self.assertRaises(klucze_ssh.NiebezpiecznaSciezka) as kontekst:
+            self.dostep._poprawa_prawa(self.agent)
+        self.assertIn("twardych dowiązań", str(kontekst.exception))
         self.sprawdz_nietkniety_cel()
 
     def test_plik_kluczy_bedacy_dowiazaniem_nie_trafia_do_pliku_przy_usuwaniu_klucza(self) -> None:
