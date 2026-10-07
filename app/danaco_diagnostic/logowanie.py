@@ -172,6 +172,9 @@ class Logowanie:
                 raise BladAkcji("klucz-niepoprawny", "Urządzenie można dodać tylko pod adresem " + str(self.ustawienia.adres_publiczny) + ".")
             wyzwanie = self.uw.odbierz_wyzwanie_rejestracji(sesja, zrodlo)
             klucz = klucze_dostepu.zweryfikuj_rejestracje(zadanie.get("odpowiedz"), wyzwanie, self.ustawienia.rp_id, self.ustawienia.adres_publiczny)
+            odpowiedz = zadanie.get("odpowiedz")
+            rodzaj = odpowiedz.get("rodzaj") if isinstance(odpowiedz, dict) else None
+            klucz["rodzaj"] = rodzaj if rodzaj in RODZAJE_UWIERZYTELNIACZA else None
             try:
                 wpis = self.profil.dodaj_urzadzenie(klucz, zadanie.get("nazwa") or "")
             except ValueError as blad:
@@ -190,7 +193,8 @@ class Logowanie:
         dane = self.profil.odczyt()
         return {
             "ok": True, "email": dane.get("email"),
-            "urzadzenia": [{"id": u["id"], "nazwa": u["nazwa"], "dodano": u.get("dodano"), "ostatnio": u.get("ostatnio")} for u in dane["urzadzenia"]],
+            "urzadzenia": [{"id": u["id"], "nazwa": u["nazwa"], "dodano": u.get("dodano"), "ostatnio": u.get("ostatnio"),
+                            "synchronizowany": u.get("synchronizowany"), "rodzaj": u.get("rodzaj")} for u in dane["urzadzenia"]],
             "sesje": self.uw.lista_sesji(sesja), "dodawanie_urzadzen": self._klucze_dostepne(pochodzenie),
         }
 

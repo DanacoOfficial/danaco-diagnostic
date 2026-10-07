@@ -311,7 +311,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 
 | Nr | Funkcja | Stan |
 |---|---|---|
-| A | Statystyki odwiedzin: dzienniki Caddy obu serwerów (wszystkie witryny i usługi klienckie, testowe osobno), lokalizacja DB-IP Lite (miasto, firma; odświeżanie co miesiąc), Search Console (konto usługi; weryfikacja danaco-lex.pl przez DNS), pełne IP 90 dni, potem tylko miasto i kraj, zbiorcze bezterminowo | do zrobienia |
+| A | Statystyki odwiedzin: dzienniki Caddy obu serwerów (wszystkie witryny i usługi klienckie, testowe osobno), lokalizacja DB-IP Lite (miasto, firma; odświeżanie co miesiąc), Search Console (konto usługi; weryfikacja danaco-lex.pl przez DNS), pełne IP 90 dni, potem tylko miasto i kraj, zbiorcze bezterminowo | na produkcji od 08.10 (`7fd6668`); weryfikacja Opus: zawyżona liczba ludzi (centra danych, ruch własny), Google Ads nierozpoznawany, tokeny w ścieżkach — poprawki na gałęzi `funkcja-odwiedziny-poprawki`; Search Console: 5 właściwości (doszły danaco-group.pl i danacogroup.com.pl) |
 | B | Pomiar czasu na stronie: skrypt bez ciasteczek i bez zapisu w przeglądarce na danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl; zdanie w polityce prywatności | faza 1 gotowa na gałęzi `funkcja-pomiar` (skrypt `app/pomiar/o.js`, testy, instalator, samokontrola); łatki Caddy i zmiany witryn przygotowane, nic nie wdrożono; czeka faza 2 (wydanie, Caddy, witryny) |
 | 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | wdrożone 3802298 (07.10.2026) |
 | 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | do zrobienia |
@@ -319,6 +319,12 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | wdrożone 952167e (07.10.2026) |
 | 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | wdrożone 952167e (07.10.2026) |
 | 6 | Kosz w eksploratorze: przeglądanie i przywracanie | wdrożone 3802298 (07.10.2026) |
+| C | Edycja plików z poziomu aplikacji (zgłoszenie właściciela 07.10 19:32: „nie ma edytora”): przycisk „Edytuj”, pełny edytor kodu (kolorowanie, szukaj i zamień, Ctrl+S, ostrzeżenie o niezapisanych) | w budowie, gałąź `funkcja-edytor` (agent Sonnet 5.5, od 07.10 ok. 22:35 UTC) |
+| D | Poczta moich kont: danaco-group.pl, danacogroup.com.pl, danaco-core.pl, naharnowicz.com.pl, e-kancelaria.app i inne; pełne zarządzanie (konta, tworzenie, usuwanie, hasła, aliasy, domeny, podgląd skrzynek) — Stalwart `danaco-hotmail` na danaco-server, e-kancelaria.app przez Cloudflare Email Routing | w budowie, gałąź `funkcja-poczta` |
+| E | Uprawnienia plików i katalogów w eksploratorze (właściciel, grupa, prawa, ACL, rekurencyjnie), tylko pliki i katalogi niesystemowe | w budowie, gałąź `funkcja-uprawnienia` |
+| F | Więcej opcji zarządzania (zatwierdzone 07.10): konta i klucze SSH, zapora UFW, dzienniki systemowe, kontenery, certyfikaty i witryny Caddy, dyski; bez procesów | w budowie, gałąź `funkcja-zarzadzanie` |
+| G | Opis i porządek usług oraz procesów (zgłoszenie 07.10 ok. 22:40): do czego służy, którego projektu dotyczy, jak ważna; grupowanie powtórzeń (np. dziesiątki procesów Chrome z sesji Claude jako jedna pozycja), oznaczanie pozostałości po zamkniętych sesjach z „Zakończ pozostałości” | do zrobienia (pierwszy wolny agent) |
+| L | Logowanie twarzą: rejestracja kluczem tego urządzenia (Windows Hello) zamiast menedżera haseł, pochodzenie klucza w profilu; decyzja właściciela 07.10: wymóg potwierdzenia tożsamości zostaje, właściciel usuwa stary klucz i dodaje urządzenie ponownie | na produkcji od 08.10 (`7fd6668`); właściciel usuwa stary klucz i dodaje urządzenie ponownie |
 | 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | zbudowane na gałęzi `funkcja-dostep`, poprawki po weryfikacji naniesione; „odblokuj Claude” celowo niezbudowane (hasło tylko z czatu); ponowne uruchomienie dysków sieciowych celowo niezbudowane (tylko diagnoza, patrz dziennik); po wydaniu właściciel zapamiętuje wzorzec na każdym serwerze |
 
 - 07.10.2026, funkcja 3 (gałąź `funkcja-uslugi`): zarządzanie usługami systemd ze strony (`zarzadzanie_uslugami.py`; akcje
@@ -392,6 +398,23 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 - Do zrobienia po scaleniu: faza 2 (wydanie programu, Caddy na obu serwerach, wydania witryn) i odczyt parametrów `/_o`
   w statystykach funkcji A.
 
+- 07.10.2026, funkcja A „Odwiedziny” (gałąź `funkcja-odwiedziny`, agent Sonnet 5.5): zakładka `#/odwiedziny` (przegląd, wizyty z kartą, Google).
+  Każdy serwer czyta swoje dzienniki Caddy przyrostowo do `dane/odwiedziny/odwiedziny.sqlite` (poza `app/`, katalog 0700 root); drugi serwer
+  odpowiada przez SSH (`danaco-diagnostic odwiedziny …`), bez nowego portu. Lokalizacja: DB-IP Lite przez własny czytnik MMDB, pobieranie raz
+  w miesiącu. Pełne IP 90 dni, potem dzienne agregaty. Roboty osobno (User-Agent, skanery, sieci centrów danych, odwrotny DNS dla robotów
+  wyszukiwarek). Search Console kontem usługi (klucz `/etc/danaco/danaco-diagnostic/search-console.json`, root 0600); danaco-lex.pl
+  zweryfikowana rekordem TXT w OVH i dodana do Search Console. Decyzje agenta: ruch z hostingów i VPN liczony jako roboty (bez tego ok. 80%
+  „ludzi” to centra danych); ścieżki bez zapytania, identyfikatory jako `:id`; goście starsi niż 90 dni jako suma dzienna; `/var/log/caddy`
+  na danaco-server (stare kopie) pominięty. Limit pamięci usługi podniesiony do 768M. Szczegóły: README rozdział „Odwiedziny”.
+- 07.10.2026, funkcja A, scalenie z aktualnym kodem (gałąź `funkcja-odwiedziny-scalenie`, agent Sonnet 5.5): poprawki po weryfikacji dokończone
+  i opatrzone testami. Czytnik dziennika zachowuje strumień między porcjami (`.gz` nie jest rozpakowywany od początku przy każdej porcji), rozmiar
+  `.gz` liczy się z rozpakowanego strumienia (ISIZE zaniża go powyżej 4 GiB), całe pobieranie baz DB-IP ma limit 15 minut i ograniczone
+  rozpakowanie, pobieranie działa w osobnym wątku, wzorce nazw hostingów są węższe (`colo`, `virtua`, `ttk`). Błąd odczytu pliku trafia do
+  dziennika i plik wraca w następnym przebiegu; błąd przy obróbce wizyt wycofuje porcję. Decyzja agenta: przeglądarka z sieci hostingu, która
+  pobrała też pliki CSS i JS strony, ma rodzaj „możliwy człowiek przez VPN” (nadal liczona jako robot, ale oznaczona osobno; kolumna `zasoby`
+  tabeli `wizyty`, starsza baza dostaje ją przy otwarciu). Scalone z `funkcja-logowanie-klucz` (13 plików z konfliktami, rozwiązane przez
+  zsumowanie obu stron); testy 1090 OK (2 pominięte z powodu środowiska), `ruff`, `shellcheck` i `node --check` czyste.
+
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
   `vspc-tenant-cc1-878952-danaco-nexus-14d_retention` i `…-danaco-server-30d_retention`, codziennie o 22:00,
@@ -426,3 +449,22 @@ Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez w�
   Ponowne uruchomienie dysków sieciowych komputera (dysk K i pozostałe) celowo nie powstało, jest tylko diagnoza (ostatnie połączenie roota po SFTP
   z dziennika sshd): dyski montuje sam komputer właściciela, a serwer widzi tylko ślad w dzienniku; naprawa wymagałaby zdalnego wykonania poleceń
   na komputerze przez SSH w tunelu, a skrótu przywracającego dyski na komputerze nie znaleziono, więc nie ma sprawdzonego polecenia do wykonania.
+
+- 07.10.2026 ok. 22:20 UTC, sesja `3010488f` (przegląd i plan zatwierdzony przez właściciela): `main` przesunięty do `ff172de`
+  (produkcja); migracja ścieżek po przeprowadzce w `main` (`969e0b8`): instalator ustala katalog usługi pod katalogiem
+  głównym każdego serwera — wydanie `ff172de` zainstalowało usługę na danaco-server w `/danaco-nexus/danaco-services/...`
+  na dysku systemowym, bo wdrożenie zdalne przekazywało katalog z danaco-nexus; następne wydanie przeniesie ją do
+  `/danaco-server/danaco-services/danaco-diagnostic` (ustawienia różnią się tylko polem `wyjscie`), potem stary katalog do kosza.
+  Eksplorator chroni katalogi w katalogu głównym serwera i katalogi usług (wcześniej `/danaco-nexus/danaco-services` dało się
+  usunąć). Niezatwierdzone podmiany ścieżek z sesji przeprowadzki (błędne dla danaco-server) odłożone do katalogu sesji.
+  Windows Hello: dziennik po wydaniu `ff172de` pokazał flagi `0x19` (obecność, klucz synchronizowany, bez potwierdzenia
+  tożsamości) — klucz z menedżera haseł; poprawka na gałęzi `funkcja-logowanie-twarz`.
+  Kopie Veeam i przywracanie z kopii (etap 5) — decyzja właściciela: od 08.10.
+
+- 08.10.2026 ok. 01:40 UTC, sesja `3010488f`: wydanie `7fd6668` (odwiedziny, Search Console, logowanie twarzą) na obu serwerach,
+  przedsionek 42/42. Wydanie z `--bez-przegladarki`, bo testy przeglądarkowe przy równoległych testach kilku agentów przekraczały
+  czas (`HeadersTimeoutError` atrapy API); ten sam commit przeszedł je osobno. Poprawione testy zależne od otoczenia: kosz w
+  przeglądarce liczy „dziś/wczoraj” w czasie polskim, przedsionek przyjmuje `/danaco-user` jako tę samą ścieżkę co
+  `/danaco-server/danaco-user`. Archiwum dzienników danaco-nexus.pl z 19–28.09 przeniesione z danaco-server na nexus
+  (`*.access-z-serwera-przed-2026-09-29.log.gz`) i wczytane. Token Cloudflare Email Routing dla funkcji D wystawiony
+  (`/etc/danaco/danaco-diagnostic/cloudflare-poczta.token`).

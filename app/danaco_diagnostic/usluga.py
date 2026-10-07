@@ -17,6 +17,7 @@ from .dodawanie_serwerow import DodawanieSerwerow
 from .dziennik import dziennik
 from .kontekst import Kontekst
 from .logowanie import Logowanie
+from .odwiedziny import Odwiedziny
 from .pliki_serwerow import PlikiSerwerow
 from .pliki import zapisz_atomowo
 from .poczta import Poczta
@@ -68,6 +69,7 @@ class Usluga:
         self.logowanie = Logowanie(ustawienia, self.uwierzytelnianie, Profil(ustawienia.profil, ustawienia.email_wlasciciela), Poczta(ustawienia.poczta, logo=ustawienia.katalog_aplikacji / "szablon" / "zasoby" / "logo-jasny-motyw.png"))
         self.strona = Strona(ustawienia)
         self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
+        self.odwiedziny = Odwiedziny(lambda: self.ustawienia)
         self.zadania_serwerow = ZadaniaSerwerow(lambda: self.ustawienia)
         self.aplikacja = Aplikacja(ustawienia.katalog_aplikacji)
         self.push = PowiadomieniaPush(self.logowanie.profil, KluczeVapid(ustawienia.profil.parent / "vapid.klucz"), lambda: self.ustawienia.adres_publiczny)
@@ -203,6 +205,7 @@ class Usluga:
             self._uruchom_watek(lambda: gniazdo.serve_forever(poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S), "http-brama-gniazdo")
         self._uruchom_watek(self._petla_zbierania, "zbieranie")
         self._uruchom_watek(self._petla_sasiadow, "sasiedzi")
+        self.odwiedziny.uruchom()
         self._czekaj_na_pierwsza_probke()
         self._uruchom_watek(self._petla_strony, "strona")
 
@@ -216,6 +219,7 @@ class Usluga:
         """Zatrzymuje serwery, połączenia z sąsiadami i wątki; czeka (do 5 s), aż wątki skończą rozpoczętą pracę,
         żeby po powrocie nie zapisywały już plików stanu ani strony."""
         self._zatrzymaj.set()
+        self.odwiedziny.zatrzymaj()
         for serwer in self._serwery:
             serwer.shutdown()
             serwer.server_close()

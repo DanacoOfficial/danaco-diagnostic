@@ -9,6 +9,7 @@ pośrednich 560–1460 px (stan próbny ma długie nazwy kontenerów jak na dana
 wszystkich napraw, historię napraw, zadania zaplanowane (lista z filtrami, szczegóły z historią przebiegów i dziennikiem, uruchomienie, włączanie i wyłączanie), dymki z opisami,
 kosz w eksploratorze (lista, sortowanie, filtry, przywracanie, konflikt nazw, usuwanie na stałe, podgląd tylko do odczytu, układ w telefonie),
 edytor plików (przycisk „Edytuj”, nowy plik, kolorowanie składni, szukaj i zamień, cofnij, Ctrl+S, ostrzeżenie o niezapisanych zmianach, konflikt, limit 2 MiB, tryb awaryjny bez pakietu, dostępność),
+zakładkę Odwiedziny (przegląd, wizyty, karta wizyty, Google, filtry, stany ładowania, pusty i błędu, telefon),
 obsługę klawiatury i menu, aplikację na telefon (manifest, rejestracja service workera, sekcja „Telefon i powiadomienia” z atrapą subskrypcji push, instrukcja dla iPhone'a),
 dane zatrute (XSS), niepełne i znikające, odporność na uszkodzony stan oraz audyt
 dostępności axe-core. Uruchamia je `test_strona_przegladarka.py`, pomijany, gdy brak Node.js, modułu Playwright albo

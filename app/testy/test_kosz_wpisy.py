@@ -85,8 +85,7 @@ class TestListy(PodstawaKosza):
         (self.kosz / "trash-config").mkdir()
         wpis_w_wpisie = katalog / nazwa_wpisu("zagniezdzony")
         wpis_w_wpisie.write_text("x", encoding="utf-8")
-        with mock.patch.object(kosz_wpisy, "_teraz", return_value=datetime(2026, 10, 7, 10, 30, tzinfo=timezone.utc)):
-            wynik = kosz_wpisy.lista(self.kosz, self.zasady)
+        wynik = kosz_wpisy.lista(self.kosz, self.zasady)
         self.assertTrue(wynik["dostepny"])
         self.assertEqual(wynik["korzenie"], [str(self.kosz)])
         self.assertEqual(wynik["nastepne_czyszczenie"], "2026-10-07T21:45:00Z")
@@ -95,7 +94,9 @@ class TestListy(PodstawaKosza):
         opis = po_sciezce[str(plik)]
         self.assertEqual((opis["nazwa"], opis["katalog_zrodlowy"], opis["zrodlo"], opis["typ"]), ("a_b.conf", "/etc/danaco", "/etc/danaco/a_b.conf", "plik"))
         self.assertEqual(opis["usunieto"], "2026-10-07T05:39:29Z")
-        self.assertEqual(opis["wygasa"], "2026-10-08T21:45:00Z")
+        # Termin liczy się od zmiany i-węzła (plik powstał przed chwilą), więc zależy od pory uruchomienia testu.
+        nastepne = int(datetime(2026, 10, 7, 21, 45, tzinfo=timezone.utc).timestamp())
+        self.assertEqual(opis["wygasa"], kosz_wpisy._iso(kosz_wpisy.termin_znikniecia(plik.lstat().st_ctime, 24 * 3600, nastepne)))
         self.assertGreater(opis["rozmiar"], 0)
         self.assertEqual(po_sciezce[str(katalog)]["typ"], "katalog")
         self.assertIsNone(po_sciezce[str(katalog)]["rozmiar"])

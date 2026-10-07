@@ -26,6 +26,7 @@ eksplorator plików, profil właściciela oraz dodawanie i usuwanie serwerów. A
 | `app/` | program: pakiet Pythona, szablon strony, skrypt pomiaru witryn, szablony plików systemowych, instalator, testy (opis: `app/README.md`) | admin | tak |
 | `diagnostic-config/` | konfiguracja: żywe `ustawienia.json` i wartości startowe serwerów (opis: `diagnostic-config/README.md`) | admin, instalator | tak |
 | `logs/` | dziennik akcji naprawczych `akcje-RRRR-MM.jsonl` (opis: `logs/README.md`) | usługa | tak |
+| `dane/` | dane usługi poza `app/`: baza statystyk odwiedzin i bazy lokalizacji IP w `dane/odwiedziny/` (0700 root; opis: `dane/README.md`) | instalator (katalogi), usługa (zawartość) | tak |
 
 Repozytorium ma też katalog `dokumentacja/` (stan i dziennik rozbudowy, opis `dokumentacja/README.md`) i plik `ruff.toml`
 (reguły lintera); do katalogu usługi instalator ich nie kopiuje.
@@ -75,6 +76,7 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 | `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 15 kafelków obszarów |
 | `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, zadania, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `aktualizacje`, `dostep`, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
 | `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `zadania/<timer>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
+| `#/odwiedziny`, `#/odwiedziny/wizyty`, `#/odwiedziny/wizyty/<serwer>:<numer>`, `#/odwiedziny/google` | statystyki odwiedzin: przegląd (liczby, wykres, zestawienia), lista wizyt z filtrami i karta wizyty, wyniki Google; filtry okresu, grupy i witryny są w adresie po `?` (np. `?okres=30&grupa=uslugi`) |
 | `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
 
 - Długie listy pokazują na start 10 pozycji (usługi i kontenery 15) i dokładają po 20 (25) przyciskiem „Pokaż kolejne”;
@@ -223,6 +225,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `zapomniane` | `wiek_min_h`, `cpu_maks_proc`, `wzorce` (wyrażenia regularne) procesów prób |
 | `progi` | pary [ostrzeżenie, krytyczny] dla alarmów (`dysk_proc`, `inody_proc`, `pamiec_dostepna_proc`, `swap_proc`, `psi_*`, `obciazenie_na_watek`, `wymiana_strony_na_s`, `sasiad_brak_s`, `wg_uzgodnienie_s`) |
 | `co_ile_s` | `probka`, `strona`, `sasiedzi`, `kosz` |
+| `odwiedziny` | statystyki odwiedzin (domyślnie wyłączone): `wlaczone`, `katalog_danych` (domyślnie `<wyjscie>/dane/odwiedziny`), `katalogi_dziennikow` (`/<serwer>/danaco-services/logs`), `konfiguracje_caddy` (`/etc/caddy/Caddyfile`), `witryny` (adresy z grupy „witryny”; reszta to usługi), `testowe` (wzorce adresów) i `etapy_testowe` (nazwy etapów dzienników) dla grupy „testowe”, `przerwa_wizyty_min` (30), `retencja_dni` (90), `co_ile_s` (120), `geolokalizacja` (true), `search_console` (`klucz`, `wlasciwosci`, `uzupelnienie_dni` 486, `opoznienie_dni` 3; tylko serwer naprawczy) |
 
 ### Stan serwera
 `GET /api/stan/lokalny` (serwer), `GET /api/stan` (zbiorczy: `serwery` + `kolejnosc`, `akcje_mozliwe`, `akcje_powod`, `progi`,
@@ -539,6 +542,48 @@ wpisami `pam_unix(runuser) session opened/closed`). Wszystkie wywołania idą pr
 `ControlMaster=yes` jest dzieckiem usługi, a jego gniazdo leży w `/run/danaco-diagnostic/ssh-<konto>/<serwer>` (katalog 0700, właściciel
 konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednostka wymaga więc `setpriv` (util-linux), zachowania
 `CAP_SETUID`/`CAP_SETGID` (bez `NoNewPrivileges=yes`) i dostępu do katalogu domowego konta (bez `ProtectHome`), bo `ssh` czyta `~/.ssh`.
+
+### Odwiedziny
+Zbieranie działa na każdym serwerze z `odwiedziny.wlaczone`: wątek `odwiedziny` co `co_ile_s` czyta nowe wpisy dzienników Caddy
+(`/<serwer>/danaco-services/logs/<projekt>/<etap>/caddy/*.access*.log` i `.log.gz`, także pliki `*-przed-*`), a przy pierwszym uruchomieniu całą
+historię. Plik dziennika jest rozpoznawany po skrócie pierwszego wiersza, a pozycja liczy bajty treści po rozpakowaniu, więc rotacja,
+zmiana nazwy i kompresja nie dublują wpisów. Plik `.gz` jest czytany jednym strumieniem (nie od początku przy każdej porcji), a jego rozmiar
+liczy się z rozpakowanego strumienia, bo pole ISIZE zaniża go powyżej 4 GiB; archiwum urwane w trakcie pakowania daje wpisy do miejsca urwania.
+Błąd odczytu pliku trafia do dziennika i plik wraca w następnym przebiegu, a błąd przy obróbce wizyt wycofuje całą porcję.
+Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 root).
+
+- **Wizyta**: ten sam adres IP, User-Agent i witryna z przerwami krótszymi niż 30 minut. **Odsłona**: GET dokumentu HTML (typ odpowiedzi
+  `text/html`, a bez typu — ścieżka bez rozszerzenia poza `/_next/`, `/api/` itp.) z odpowiedzią 2xx albo 304. Odpowiedzi 4xx i 5xx to
+  błędy (osobna lista, 404 z adresami). Żądania `/_o…` (pomiar z witryn, część B) są pomijane. Ścieżki zapisują się bez zapytania
+  i z identyfikatorami (UUID, ciągi szesnastkowe i losowe, tokeny JWT, adresy e-mail) jako `:id`.
+- **Roboty** są liczone osobno: po User-Agent (wyszukiwarki, SEO, sztuczna inteligencja, skanery, narzędzia, monitoring, podglądy),
+  po ścieżkach skanerów (`/.env`, `/wp-login.php` z błędem), po sieci z centrum danych (hostingi, chmury, VPN) oraz robot wyszukiwarki
+  podany w User-Agent jest potwierdzany odwrotnym DNS z pamięcią wyników (`niepotwierdzony` = podszywka). Przeglądarka z sieci centrum
+  danych, która pobrała też pliki CSS i JS strony (kolumna `zasoby` wizyty), ma rodzaj „możliwy człowiek przez VPN” zamiast „centrum danych”:
+  nadal liczy się jako robot, ale jest oznaczona osobno.
+- **Lokalizacja**: bazy DB-IP Lite (miasto i ASN, CC BY 4.0, podpis „IP geolocation by DB-IP” na stronie) pobierane raz w miesiącu do
+  `dane/odwiedziny/geo/` w osobnym wątku `odwiedziny-geolokalizacja` (pobranie trwa minuty i nie wstrzymuje zbierania); całe pobranie ma
+  limit 15 minut, a rozpakowanie jest ograniczone do 2 GiB. Nowy plik jest sprawdzany i dopiero potem podmieniany, przy błędzie zostaje
+  poprzedni. Wizyty zapisane przed pobraniem baz dostają lokalizację po jego zakończeniu.
+- **Przechowywanie**: wizyty i odsłony z pełnym IP najwyżej 90 dni (`retencja_dni`; usuwane całymi dniami razem z kopiami stron w pliku WAL), potem zostają dzienne agregaty (witryna, kraj, miasto, firma,
+  źródło, urządzenie, system, przeglądarka, język, strony, wejścia, wyjścia, błędy, roboty) bezterminowo. Unikalni goście dla dni
+  starszych niż 90 dni to suma dziennych liczb.
+- **Search Console** (tylko serwer naprawczy): konto usługi z pliku `/etc/danaco/danaco-diagnostic/search-console.json` (root 0600,
+  nigdy nie wypisywany); raz na dobę pobiera zapytania, strony, kraje i urządzenia (przy pierwszym uruchomieniu do 16 miesięcy wstecz,
+  opóźnienie 3 dni, ostatnie 7 dni odświeżane). Właściwości: `sc-domain:danaco-nexus.pl`, `sc-domain:e-kancelaria.app`,
+  `sc-domain:danaco-lex.pl`; danaco-group.pl wymaga dodania konta usługi jako użytkownika w Search Console.
+
+| Metoda i ścieżka (wymaga sesji, także od narzędzi lokalnych) | Odpowiedź |
+|---|---|
+| `GET /api/odwiedziny/witryny` | witryny z grupą (`witryny`, `uslugi`, `testowe`), serwerem i znacznikiem `ma_dane`, `historia_wczytana`, `geolokalizacja`, `google` |
+| `GET /api/odwiedziny/przeglad?okres=&od=&do=&grupa=&witryna=` | `ludzie` i `roboty` (wizyty, odsłony, goście, odbicia, czas, błędy), `szereg` (godziny albo dni), `listy` i `listy_roboty` z polami `klucz`, `nazwa`, `wizyty`, `odslony` |
+| `GET /api/odwiedziny/wizyty?…&kto=&q=&kraj=&miasto=&ip=&zrodlo=&sciezka=&strona=&na_stronie=` | strona listy wizyt (`razem`, `wizyty[]`) |
+| `GET /api/odwiedziny/wizyta?id=<serwer>:<numer>` | szczegóły wizyty z odsłonami i godzinami |
+| `GET /api/odwiedziny/google?okres=&od=&do=&wlasciwosc=` | wyniki Search Console: `razem`, `szereg`, `listy` (zapytania, strony, kraje, urządzenia), stan właściwości |
+
+`okres`: `dzis`, `wczoraj`, `7`, `30`, `90`, `wlasny` (z `od` i `do`); `grupa`: `witryny`, `uslugi`, `wszystkie`, `testowe`; `kto`: `ludzie`,
+`roboty`, `wszyscy`. Dane drugiego serwera przychodzą przez SSH poleceniem `sudo danaco-diagnostic odwiedziny <zestawienie> '<JSON>'`
+(bez nowego portu); gdy nie odpowie, odpowiedź zawiera `serwery_bez_danych`.
 
 ### Kody błędów
 `zle-haslo`, `haslo-nieustawione`, `haslo-zablokowane` (423), `bilet-niewazny` (410), `token-niewazny`, `potwierdzenie-niezgodne`, `cel-niedozwolony` (komunikat
