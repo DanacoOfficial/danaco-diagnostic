@@ -31,6 +31,7 @@ w `README.md` katalogu diagnostyki.
 | `wireguard.py` | odczyt interfejsu WireGuard przez generic netlink (bez narzędzia `wg`, bez kluczy) | admin | tak |
 | `sesje.py` | sesje Claude Code i agentów, katalogi sesji, ocena aktywności sesji | admin | tak |
 | `kosz.py` | rozmiar i wiek kosza (pomiar w osobnym wątku) | admin | tak |
+| `kosz_wpisy.py` | kosz w eksploratorze: lista wpisów, rozmiary, przywracanie na miejsce źródłowe, usuwanie z kosza na stałe, kosz tylko do odczytu | admin | tak |
 | `alarmy.py` | alarmy z progów, stanu i dziennika powiadomień | admin | tak |
 | `trend.py` | trend z ostatniej godziny (60 punktów co minutę, zapis do `/run`) | admin | tak |
 | `stan.py` | złożenie stanu serwera i stanu zbiorczego | admin | tak |
@@ -44,7 +45,7 @@ w `README.md` katalogu diagnostyki.
 | `cbor.py` | dekoder CBOR dla kluczy dostępu (WebAuthn) | admin | tak |
 | `klucze_dostepu.py` | rejestracja i sprawdzanie kluczy dostępu (Windows Hello, odcisk palca) | admin | tak |
 | `logowanie.py` | logowanie dwuetapowe, profil właściciela, reset hasła, powiadomienia o logowaniu | admin | tak |
-| `profil.py` | profil właściciela: e-mail i urządzenia (`wlasciciel.json`, 0600) | admin | tak |
+| `profil.py` | profil właściciela: e-mail, urządzenia z kluczem dostępu i urządzenia z powiadomieniami push (`wlasciciel.json`, 0600) | admin | tak |
 | `poczta.py` | wysyłka poczty SMTP z STARTTLS (wersja tekstowa i HTML z logo) | admin | tak |
 | `wiadomosci.py` | treść wiadomości e-mail w wyglądzie Danaco Group | admin | tak |
 | `dodawanie_serwerow.py` | dodawanie, usuwanie i wyłączanie serwerów ze strony | admin | tak |
@@ -55,7 +56,9 @@ w `README.md` katalogu diagnostyki.
 | `harmonogram.py` | opis harmonogramu timera po polsku z `OnCalendar` i `On…USec` oraz okres między uruchomieniami | admin | tak |
 | `zadania_szczegoly.py` | historia przebiegów i dziennik zadania z `journalctl`; odczyt na tym serwerze albo przez SSH | admin | tak |
 | `akcje_zadan.py` | akcje `uruchom-zadanie-teraz`, `wlacz-zadanie`, `wylacz-zadanie`: walidacja celu, opis okna, wykonanie | admin | tak |
-| `powiadomienia_alarmow.py` | e-mail do właściciela przy alarmie krytycznym albo braku łączności z serwerem | admin | tak |
+| `powiadomienia_alarmow.py` | e-mail i push do właściciela przy alarmie krytycznym albo braku łączności z serwerem (osobny stan wysyłek każdego kanału) | admin | tak |
+| `powiadomienia_push.py` | powiadomienia push (Web Push): klucz VAPID, szyfrowanie aes128gcm, wysyłka do usługi push, subskrypcje urządzeń | admin | tak |
+| `aplikacja.py` | pliki aplikacji instalowanej (manifest, service worker, ikony) z `szablon/aplikacja/` | admin | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; `__pycache__` nie powstaje (`PYTHONDONTWRITEBYTECODE=1`).

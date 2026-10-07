@@ -20,6 +20,9 @@ MIN_KOSZ_DO_ALARMU_B = 10 * 1024**3
 # Kopia jest codzienna: brak udanej kopii dłużej niż półtorej doby to alarm krytyczny.
 MAKS_WIEK_KOPII_S = 36 * 3600
 PROG_ZAPELNIENIA_DYSKU_KOSZ_PROC = 80
+# Automatyczne aktualizacje instalują poprawki bezpieczeństwa każdej nocy, więc dłuższe czekanie oznacza, że coś je zatrzymało.
+MAKS_WIEK_POPRAWEK_BEZPIECZENSTWA_S = 3 * 86400
+MAKS_WIEK_OCZEKUJACEGO_RESTARTU_S = 7 * 86400
 MAX_POWIADOMIEN = 5
 ODSWIEZANIE_POWIADOMIEN_S = 300
 WZOR_POWIADOMIENIA = re.compile(r"awaria: (\S+) \(wynik: ([^)]*)\)")
@@ -469,6 +472,30 @@ class Zbieracz:
                     rada="Sprawdź, czy serwer nie był wyłączony i czy zadanie nie utknęło. Możesz uruchomić je ręcznie przyciskiem „Uruchom teraz”.",
                 )
 
+    def aktualizacje(self) -> None:
+        """Ostrzeżenie (nigdy krytyczne), gdy poprawki bezpieczeństwa czekają dłużej niż 3 dni albo restart po aktualizacji
+        czeka dłużej niż 7 dni; czas czekania liczony od pierwszego zobaczenia poprawki albo od pliku reboot-required."""
+        sekcja = _slownik(self.stan.get("aktualizacje"))
+        if not sekcja:
+            return
+        teraz = self.k.teraz_unix()
+        liczba = _slownik(sekcja.get("liczby")).get("bezpieczenstwa") or 0
+        od = sekcja.get("pierwsza_poprawka_od")
+        if liczba and od and teraz - _czas(od) > MAKS_WIEK_POPRAWEK_BEZPIECZENSTWA_S:
+            nazwa = liczba_z_nazwa(liczba, "poprawka bezpieczeństwa", "poprawki bezpieczeństwa", "poprawek bezpieczeństwa")
+            self.dodaj(
+                "ostrzezenie", "aktualizacje", "bezpieczenstwa",
+                f"Na serwerze czeka {nazwa}, najdłużej od {czas_trwania(teraz - _czas(od))}. Automatyczna instalacja ich nie wykonała.",
+                od=od, rada="Zainstaluj je w obszarze Aktualizacje przyciskiem „Zainstaluj poprawki bezpieczeństwa”.",
+            )
+        restart = _slownik(sekcja.get("restart"))
+        if restart.get("potrzebny") and restart.get("od") and teraz - _czas(restart["od"]) > MAKS_WIEK_OCZEKUJACEGO_RESTARTU_S:
+            self.dodaj(
+                "ostrzezenie", "aktualizacje", "restart",
+                f"Serwer czeka na ponowne uruchomienie od {czas_trwania(teraz - _czas(restart['od']))}: po aktualizacji system nadal używa starych wersji jądra lub bibliotek.",
+                od=restart["od"], rada="Uruchom serwer ponownie w obszarze Aktualizacje, gdy nikt na nim nie pracuje.",
+            )
+
     def powiadomienia(self) -> None:
         teraz = time.monotonic()
         if self.pamiec.powiadomienia_pobrano == 0.0 or teraz - self.pamiec.powiadomienia_pobrano >= ODSWIEZANIE_POWIADOMIEN_S:
@@ -499,7 +526,7 @@ class Zbieracz:
             self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"], rada=rada)
 
     def zbierz(self) -> list[dict[str, Any]]:
-        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.zadania, self.powiadomienia):
+        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.zadania, self.aktualizacje, self.powiadomienia):
             try:
                 regula()
             except Exception as blad:  # noqa: BLE001 — błąd jednej reguły nie może zgasić pozostałych alarmów

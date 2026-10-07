@@ -14,7 +14,7 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const SERWER = "danaco-nexus";
 const TRASY = [
   "#/", "#/serwer/danaco-nexus", "#/serwer/danaco-server",
-  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
+  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
   "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap",
   "#/serwer/danaco-nexus/pamiec/grupy/" + encodeURIComponent("sesja:session-12.scope (admin)"),
   "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/procesy/544015-545015",
@@ -40,6 +40,7 @@ async function otworz(przegladarka, opcje = {}) {
   const kontekst = await przegladarka.newContext({
     viewport: { width: opcje.szerokosc || 1366, height: opcje.wysokosc || 900 }, locale: "pl-PL", timezoneId: "Europe/Warsaw",
     colorScheme: opcje.schemat || "light", reducedMotion: opcje.ruch || "no-preference",
+    ...(opcje.userAgent ? { userAgent: opcje.userAgent } : {}),
   });
   if (!opcje.bezSesji) {
     await kontekst.addInitScript(() => { try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ } });
@@ -54,9 +55,10 @@ async function otworz(przegladarka, opcje = {}) {
 const naZywo = (strona) => strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
 const tytul = (strona) => strona.locator("#tytul-widoku").innerText();
 const czekajNaTytul = (strona, wzor) => strona.waitForFunction((w) => new RegExp(w).test((document.querySelector("#tytul-widoku") || {}).textContent || ""), wzor.source, { timeout: 8000 });
-async function przejdz(strona, trasa) {
+async function przejdz(strona, trasa, czekajNaKosz) {
   await strona.evaluate((t) => { location.hash = t; }, trasa);
   await strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
+  if (czekajNaKosz) await strona.locator(".tabela-kosza").waitFor({ timeout: 8000 });
 }
 
 /* ---------- Stan z pliku (file://) bez usługi ---------- */
@@ -237,7 +239,7 @@ function problemyUkladu() {
 }
 
 async function scenariuszUkladu(przegladarka) {
-  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/procesy/7002-8002",
+  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/aktualizacje",
     "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("dysk:/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco:ostrzezenie")];
   for (const szerokosc of [400, 820, 1366, 1920]) {
     for (const schemat of ["light", "dark"]) {
@@ -246,7 +248,7 @@ async function scenariuszUkladu(przegladarka) {
       await naZywo(strona);
       const problemy = [];
       for (const trasa of trasy) {
-        await przejdz(strona, trasa);
+        await przejdz(strona, trasa, /\/kosz$/.test(trasa));
         for (const x of await strona.evaluate(problemyUkladu)) problemy.push(trasa + ": " + x);
       }
       const system = schemat === "dark" ? "system ciemny" : "system jasny";
@@ -274,7 +276,7 @@ async function scenariuszUkladu(przegladarka) {
   for (const szerokosc of [560, 640, 720, 1040, 1120, 1200, 1240, 1460]) {
     await strona.setViewportSize({ width: szerokosc, height: 900 });
     for (const trasa of trasy) {
-      await przejdz(strona, trasa);
+      await przejdz(strona, trasa, /\/kosz$/.test(trasa));
       await strona.waitForTimeout(40);
       for (const x of await strona.evaluate(problemyUkladu)) problemy.push(szerokosc + " " + trasa + ": " + x);
     }
@@ -649,6 +651,83 @@ async function scenariuszProfiluIResetu(przegladarka) {
   await kontekst.close();
 }
 
+// Aplikacja na telefon: manifest, service worker i sekcja „Telefon i powiadomienia”. Strona idzie z adresu http://127.0.0.1
+// (kontekst bezpieczny), bo z dysku skrypt powiadomień się nie zarejestruje; subskrypcję push podmienia atrapa, bo prawdziwa
+// wymaga usługi Google.
+const ATRAPA_PUSH = () => {
+  // Subskrypcja przeżywa odświeżenie strony jak prawdziwa: stan trzyma localStorage.
+  const odczytaj = () => {
+    if (!localStorage.getItem("atrapa-push")) return null;
+    return {
+      endpoint: "https://fcm.googleapis.com/fcm/send/probne-urzadzenie",
+      options: { applicationServerKey: new Uint8Array(JSON.parse(localStorage.getItem("atrapa-push"))).buffer },
+      toJSON() { return { endpoint: this.endpoint, expirationTime: null, keys: { p256dh: "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8", auth: "BTBZMqHH6r4Tts7J_aSIgg" } }; },
+      async unsubscribe() { localStorage.removeItem("atrapa-push"); return true; },
+    };
+  };
+  const podmien = (nazwa, funkcja) => Object.defineProperty(PushManager.prototype, nazwa, { value: funkcja, configurable: true });
+  podmien("getSubscription", async () => odczytaj());
+  podmien("subscribe", async (opcje) => {
+    localStorage.setItem("atrapa-push", JSON.stringify(Array.from(opcje.applicationServerKey)));
+    return odczytaj();
+  });
+  Object.defineProperty(Notification, "requestPermission", { value: async () => "granted", configurable: true });
+};
+const UA_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
+const widokTekst = async (strona) => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+async function scenariuszTelefonu(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await kontekst.addInitScript(ATRAPA_PUSH);
+  await strona.goto(STUB + "/#/profil");
+  await strona.locator("text=Telefon i powiadomienia").first().waitFor({ timeout: 10000 });
+  const manifest = await (await fetch(STUB + "/manifest.webmanifest")).json();
+  const ikony = await Promise.all(manifest.icons.map(async (i) => { const r = await fetch(STUB + i.src); return r.status === 200 && r.headers.get("content-type") === "image/png"; }));
+  wynik("telefon: manifest z nazwą, trybem aplikacji i dostępnymi ikonami", manifest.name === "Danaco Diagnostyka" && manifest.short_name === "Diagnostyka" && manifest.display === "standalone" && manifest.start_url === "/" && manifest.scope === "/"
+    && manifest.icons.some((i) => i.sizes === "192x192") && manifest.icons.some((i) => i.sizes === "512x512") && manifest.icons.some((i) => i.purpose === "maskable") && ikony.every(Boolean), JSON.stringify(manifest));
+  wynik("telefon: strona wskazuje manifest i ikonę dla iPhone'a", await strona.evaluate(() => document.querySelector('link[rel="manifest"]').getAttribute("href") === "/manifest.webmanifest" && document.querySelector('link[rel="apple-touch-icon"]').getAttribute("href") === "/ikony/apple-touch-ikona.png"));
+  const skrypt = await strona.evaluate(async () => { const r = await navigator.serviceWorker.ready; return { adres: r.active.scriptURL, zakres: r.scope }; });
+  wynik("telefon: service worker zarejestrowany i aktywny", skrypt.adres.endsWith("/service-worker.js") && skrypt.zakres === STUB + "/", JSON.stringify(skrypt));
+  let widok = await widokTekst(strona);
+  wynik("telefon: sekcja bez urządzeń i przycisk włączenia", /Powiadomienia nie są włączone na żadnym urządzeniu/.test(widok) && /Włącz powiadomienia na tym urządzeniu/i.test(widok) && !/Wyślij próbne powiadomienie/i.test(widok), widok.slice(0, 400));
+  await strona.getByRole("button", { name: "Włącz powiadomienia na tym urządzeniu" }).click();
+  await strona.waitForFunction(() => /Powiadomienia włączone na tym urządzeniu/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  const zapis = (await licznik()).subskrypcja;
+  wynik("telefon: subskrypcja wysłana do usługi z kluczami i nazwą urządzenia", !!zapis && zapis.subskrypcja.endpoint.startsWith("https://fcm.googleapis.com/") && !!zapis.subskrypcja.keys.p256dh && !!zapis.subskrypcja.keys.auth && zapis.nazwa.length > 0, JSON.stringify(zapis));
+  await strona.waitForFunction(() => /to urządzenie/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  widok = await widokTekst(strona);
+  wynik("telefon: urządzenie na liście i bez drugiego przycisku włączenia", /to urządzenie/.test(widok) && !/Włącz powiadomienia na tym urządzeniu/i.test(widok) && /Wyślij próbne powiadomienie/i.test(widok), widok.slice(0, 500));
+  await strona.getByRole("button", { name: "Wyślij próbne powiadomienie" }).click();
+  await strona.waitForFunction(() => /Wysłano na 1 urządzenie/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("telefon: próbne powiadomienie zlecone", (await licznik()).proba === 1);
+  await strona.reload();
+  await strona.waitForFunction(() => /to urządzenie/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  wynik("telefon: po odświeżeniu strona rozpoznaje to urządzenie", true);
+  await strona.locator("#widok li", { hasText: "to urządzenie" }).getByRole("button", { name: "Usuń" }).click();
+  await strona.waitForFunction(() => /Powiadomienia nie są włączone na żadnym urządzeniu/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  const po = await strona.evaluate(async () => (await (await navigator.serviceWorker.ready).pushManager.getSubscription()) === null);
+  wynik("telefon: usunięcie wyłącza też subskrypcję w przeglądarce", !!(await licznik()).usunietePowiadomienia && po);
+
+  await strona.evaluate(() => window.dispatchEvent(Object.assign(new Event("beforeinstallprompt"), { prompt() {}, userChoice: Promise.resolve({ outcome: "accepted" }) })));
+  await strona.getByRole("button", { name: "Zainstaluj aplikację" }).click();
+  await strona.waitForFunction(() => /Aplikacja zainstalowana/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("telefon: przycisk instalacji aplikacji po zdarzeniu przeglądarki", true);
+  wynik("telefon: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+
+  const iphone = await otworz(przegladarka, { userAgent: UA_IPHONE, szerokosc: 390, wysokosc: 844 });
+  await iphone.strona.goto(STUB + "/#/profil");
+  await iphone.strona.locator("text=Telefon i powiadomienia").first().waitFor({ timeout: 10000 });
+  widok = await widokTekst(iphone.strona);
+  wynik("telefon: iPhone w przeglądarce pokazuje 3 kroki dodania do ekranu początkowego", /Dodaj do ekranu początkowego/.test(widok) && (await iphone.strona.locator("ol.kroki li").count()) === 3, widok.slice(0, 500));
+  await iphone.kontekst.close();
+  const aplikacjaIphone = await otworz(przegladarka, { userAgent: UA_IPHONE, szerokosc: 390, wysokosc: 844 });
+  await aplikacjaIphone.kontekst.addInitScript(() => { Object.defineProperty(navigator, "standalone", { value: true }); });
+  await aplikacjaIphone.strona.goto(STUB + "/#/profil");
+  await aplikacjaIphone.strona.locator("text=Telefon i powiadomienia").first().waitFor({ timeout: 10000 });
+  wynik("telefon: iPhone uruchomiony jako aplikacja bez instrukcji", (await aplikacjaIphone.strona.locator("ol.kroki").count()) === 0);
+  await aplikacjaIphone.kontekst.close();
+}
+
 async function scenariuszDodawaniaSerwera(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await kontekst.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -775,6 +854,182 @@ async function scenariuszEksploratora(przegladarka) {
   await strona.locator('thead input[type="checkbox"]').check();
   wynik("pliki: zaznacz wszystkie", (await strona.locator('tbody input[type="checkbox"]:checked').count()) === (await strona.locator('tbody input[type="checkbox"]').count()));
   wynik("pliki: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+/* ---------- Kosz: przeglądanie i przywracanie ---------- */
+
+async function scenariuszKosza(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await przejdz(strona, "#/serwer/danaco-nexus/kosz", true);
+  const wiersze = strona.locator(".tabela-kosza tbody tr");
+  const nazwy = async () => (await wiersze.locator(".kol-nazwa .nazwa-pliku").allInnerTexts()).map((x) => x.trim());
+  wynik("kosz: lista wpisów, najnowsze usunięte na początku", JSON.stringify(await nazwy()) === JSON.stringify(["Caddyfile", "stary-projekt", "raport.txt", "dziennik-tygodnia.log"]), JSON.stringify(await nazwy()));
+  const pierwszy = await wiersze.first().innerText();
+  wynik("kosz: skąd, kiedy, ile zajmuje i za ile zniknie", /\/etc\/caddy/.test(pierwszy) && /dziś/.test(pierwszy) && /4\sKiB/.test(pierwszy) && /za \d+ godz/.test(pierwszy), pierwszy.replace(/\s+/g, " "));
+  await strona.waitForFunction(() => /1\sMiB/.test(document.querySelector(".tabela-kosza")?.textContent || ""), null, { timeout: 8000 });
+  wynik("kosz: rozmiar katalogu liczony osobno po wczytaniu listy", (await licznik()).rozmiaryKosza.length === 1);
+  wynik("kosz: wpis tuż przed opróżnieniem wyróżniony", (await strona.locator(".tabela-kosza tr", { hasText: "raport.txt" }).locator(".kosz-pilne").count()) === 1);
+
+  await strona.locator("th button", { hasText: "Nazwa" }).click();
+  wynik("kosz: sortowanie po nazwie", (await nazwy())[0] === "Caddyfile" && (await strona.locator("th[aria-sort=ascending]").count()) === 1, JSON.stringify(await nazwy()));
+  await strona.locator("th button", { hasText: "Nazwa" }).click();
+  wynik("kosz: drugie kliknięcie odwraca kolejność", (await nazwy())[0] === "stary-projekt", JSON.stringify(await nazwy()));
+  await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill("RAPORT");
+  wynik("kosz: szukanie po nazwie bez względu na wielkość liter", JSON.stringify(await nazwy()) === JSON.stringify(["raport.txt"]), JSON.stringify(await nazwy()));
+  await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill("");
+  await strona.locator('input[aria-label="Katalog źródłowy"]').fill("projekty/x");
+  wynik("kosz: filtr katalogu źródłowego", (await wiersze.count()) === 2);
+  await strona.locator('input[aria-label="Usunięto od"]').fill("2099-01-01");
+  wynik("kosz: filtr daty bez wyników pokazuje stan pusty", /Nic nie pasuje do filtrów/.test(await strona.locator("#widok").innerText()));
+  await strona.locator("button", { hasText: "Wyczyść filtry" }).click();
+  wynik("kosz: wyczyszczenie filtrów przywraca listę", (await wiersze.count()) === 4);
+
+  await wiersze.filter({ hasText: "dziennik-tygodnia.log" }).locator("button", { hasText: "Przywróć" }).click();
+  await strona.waitForFunction(() => /Przywrócono „dziennik-tygodnia\.log”: \/srv\/dane\/dziennik-tygodnia\.log/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: przywrócenie jednym kliknięciem", (await licznik()).przywroc.konflikt === "zapytaj" && (await wiersze.count()) === 3);
+
+  await wiersze.filter({ hasText: "raport.txt" }).locator("button", { hasText: "Przywróć" }).click();
+  await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
+  const okno = await strona.locator("#okno-kosza").textContent();
+  wynik("kosz: konflikt nazw pokazuje okno z trzema wyborami", /raport\.txt/.test(okno) && /Przywróć pod nową nazwą/.test(okno) && /Zamień — obecny trafi do kosza/.test(okno) && /Anuluj/.test(okno), okno.replace(/\s+/g, " "));
+  await strona.locator("#okno-kosza button", { hasText: "Anuluj" }).click();
+  wynik("kosz: anulowanie niczego nie zmienia", !(await strona.locator("#okno-kosza[open]").count()) && (await wiersze.count()) === 3 && (await licznik()).przywroc.konflikt === "zapytaj");
+  await wiersze.filter({ hasText: "raport.txt" }).locator("button", { hasText: "Przywróć" }).click();
+  await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
+  await strona.keyboard.press("Escape");
+  wynik("kosz: Escape zamyka okno konfliktu bez zmian", !(await strona.locator("#okno-kosza[open]").count()) && (await wiersze.count()) === 3);
+  await wiersze.filter({ hasText: "raport.txt" }).locator("button", { hasText: "Przywróć" }).click();
+  await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
+  await strona.locator("#okno-kosza button", { hasText: "Przywróć pod nową nazwą" }).click();
+  await strona.waitForFunction(() => /Przywrócono „raport\.txt”: \/danaco\/projekty\/x\/raport \(przywrócone/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: przywrócenie pod nową nazwą", (await licznik()).przywroc.konflikt === "nowa-nazwa" && (await wiersze.count()) === 2);
+  await wiersze.filter({ hasText: "Caddyfile" }).locator("button", { hasText: "Przywróć" }).click();
+  await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
+  await strona.locator("#okno-kosza button", { hasText: "Zamień — obecny trafi do kosza" }).click();
+  await strona.waitForFunction(() => /Przywrócono „Caddyfile”/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: zamiana istniejącego pliku", (await licznik()).przywroc.konflikt === "zamien" && (await wiersze.count()) === 1);
+
+  await strona.locator("button", { hasText: "Usuń z kosza" }).first().click();
+  wynik("kosz: usunięcie na stałe wymaga osobnego potwierdzenia", (await strona.locator("button", { hasText: "Usuń na stałe" }).count()) === 1 && (await licznik()).usunietoZKosza === undefined);
+  await strona.locator("button", { hasText: "Anuluj" }).click();
+  await strona.locator("button", { hasText: "Usuń z kosza" }).first().click();
+  await strona.locator("button", { hasText: "Usuń na stałe" }).click();
+  await strona.waitForFunction(() => /Kosz jest pusty/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: usunięcie na stałe po potwierdzeniu, pusty kosz", (await licznik()).usunietoZKosza.length === 1);
+  wynik("kosz: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszKoszaWielu(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await przejdz(strona, "#/serwer/danaco-nexus/kosz", true);
+  const wiersze = strona.locator(".tabela-kosza tbody tr");
+  await wiersze.filter({ hasText: "dziennik-tygodnia.log" }).locator("input[type=checkbox]").check();
+  await wiersze.filter({ hasText: "stary-projekt" }).locator("input[type=checkbox]").check();
+  wynik("kosz: zaznaczanie kilku wpisów", /Zaznaczono: 2/.test(await strona.locator(".pasek-zaznaczonych").innerText()));
+  await strona.locator("button", { hasText: "Przywróć zaznaczone (2)" }).click();
+  await strona.waitForFunction(() => /Przywrócono: 2/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: przywracanie wielu naraz", (await licznik()).przywroc.wpisy.length === 2 && (await wiersze.count()) === 2);
+  await wiersze.filter({ hasText: "Caddyfile" }).locator("input[type=checkbox]").check();
+  await wiersze.filter({ hasText: "raport.txt" }).locator("input[type=checkbox]").check();
+  await strona.locator("button", { hasText: "Przywróć zaznaczone (2)" }).click();
+  await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
+  wynik("kosz: wiele konfliktów w jednym oknie", /Na tych miejscach coś już jest/.test(await strona.locator("#okno-kosza").innerText()) && (await strona.locator("#okno-kosza li").count()) === 2);
+  await strona.locator("#okno-kosza button", { hasText: "Anuluj" }).click();
+  await strona.locator("button", { hasText: "Usuń z kosza na stałe" }).click();
+  await strona.locator("button", { hasText: "Usuń na stałe (2)" }).click();
+  await strona.waitForFunction(() => /Usunięto z kosza na stałe: 2/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: usunięcie kilku wpisów na stałe po potwierdzeniu", (await licznik()).usunietoZKosza.length === 2);
+  wynik("kosz (wielu): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszKoszaWyscigu(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await przejdz(strona, "#/serwer/danaco-nexus/kosz", true);
+  await stub("/_scenariusz", { kosz: "zniknal" });
+  await strona.locator(".tabela-kosza tbody tr", { hasText: "dziennik-tygodnia.log" }).locator("button", { hasText: "Przywróć" }).click();
+  await strona.waitForFunction(() => /już zniknął z kosza/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: wpis, który zniknął w trakcie, daje zrozumiały komunikat", (await strona.locator(".blad-pola").count()) >= 1 && !/kod|wyjątek/i.test(await strona.locator(".blad-pola").first().innerText()));
+  wynik("kosz (wyścig): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszKoszaPustegoIBezKosza(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await stub("/_scenariusz", { kosz: "pusty" });
+  await strona.evaluate(() => { location.hash = "#/serwer/danaco-nexus/kosz"; });
+  await strona.waitForFunction(() => /Kosz jest pusty/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: stan pusty", true);
+  await stub("/_scenariusz", { kosz: "brak-kosza" });
+  await strona.evaluate(() => { location.hash = "#/serwer/danaco-server/kosz"; });
+  await strona.waitForFunction(() => /nie ma kosza/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: serwer bez kosza mówi o tym wprost", true);
+  wynik("kosz (stany): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszKoszaTylkoDoOdczytu(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await przejdz(strona, "#/serwer/danaco-nexus/kosz", true);
+  await strona.locator(".tabela-kosza a", { hasText: "stary-projekt" }).click();
+  await strona.locator(".pasek-plikow").waitFor({ timeout: 8000 });
+  await strona.locator(".tabela-plikow a", { hasText: "a.txt" }).waitFor({ timeout: 8000 });
+  const tresc = await strona.locator("#widok").innerText();
+  wynik("kosz: podgląd katalogu z kosza jest tylko do odczytu", /tylko do odczytu/.test(tresc) && !/Nowy katalog|Nowy plik|Wyślij pliki|Zmień nazwę|Usuń/.test(tresc) && /a\.txt/.test(tresc), tresc.replace(/\s+/g, " ").slice(0, 200));
+  await strona.locator(".tabela-plikow a", { hasText: "a.txt" }).click();
+  await strona.locator("#edytor-pliku").waitFor({ timeout: 8000 });
+  wynik("kosz: podgląd pliku z kosza bez zapisu", (await strona.locator("#edytor-pliku").getAttribute("readonly")) !== null && (await strona.locator("button", { hasText: "Zapisz" }).count()) === 0 && (await strona.locator("#edytor-pliku").inputValue()) === "z kosza\n");
+  await strona.locator("#edytor-pliku").press("Control+s");
+  wynik("kosz: Ctrl+S w podglądzie niczego nie zapisuje", (await licznik()).zapis === undefined);
+  await strona.locator("#widok a", { hasText: "Wróć do kosza" }).click();
+  await strona.locator(".tabela-kosza").waitFor({ timeout: 8000 });
+  wynik("kosz: powrót z podglądu do kosza", true);
+  await przejdz(strona, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/etc"));
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await strona.locator(".pasek-plikow a", { hasText: "Kosz" }).click();
+  await strona.locator(".tabela-kosza").waitFor({ timeout: 8000 });
+  wynik("kosz: przycisk „Kosz” w eksploratorze", true);
+  wynik("kosz (tylko do odczytu): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszKoszaWTelefonie(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc: 400 });
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await przejdz(strona, "#/serwer/danaco-nexus/kosz", true);
+  const problemy = await strona.evaluate(problemyUkladu);
+  wynik("kosz 400 px: bez poziomego przewijania i wystających elementów", problemy.length === 0, problemy.join(" | "));
+  const etykiety = await strona.evaluate(() => [...document.querySelectorAll(".tabela-kosza tbody tr:first-child td[data-etykieta]")].map((td) => getComputedStyle(td, "::before").content));
+  const tekst = await strona.locator(".tabela-kosza tbody tr").first().innerText();
+  wynik("kosz 400 px: wiersz jako karta z datą, rozmiarem i terminem zniknięcia", etykiety.join("") === '"Usunięto: ""Rozmiar: ""Zniknie z kosza: "' && /Przywróć/i.test(tekst), JSON.stringify(etykiety));
+  await strona.locator('select[aria-label="Sortuj wpisy"]').selectOption("nazwa-r");
+  wynik("kosz 400 px: sortowanie z listy wyboru", (await strona.locator(".tabela-kosza tbody tr .nazwa-pliku").first().innerText()).trim() === "Caddyfile");
+  const axe = zrodloAxe();
+  if (axe !== null) {
+    await strona.evaluate(axe);
+    const naruszenia = await strona.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v) => v.id + " " + v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")));
+    wynik("kosz 400 px: dostępność (axe-core)", naruszenia.length === 0, naruszenia.join("; "));
+    await strona.locator(".tabela-kosza tr", { hasText: "raport.txt" }).locator("button", { hasText: "Przywróć" }).click();
+    await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
+    await strona.evaluate(axe);
+    const wOknie = await strona.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v) => v.id + " " + v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")));
+    wynik("kosz 400 px: okno konfliktu bez naruszeń axe-core", wOknie.length === 0, wOknie.join("; "));
+    await strona.keyboard.press("Escape");
+  }
+  wynik("kosz 400 px: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
@@ -958,6 +1213,106 @@ async function scenariuszRestartuSerwera(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- Aktualizacje systemu ---------- */
+
+function stanZAktualizacjami(zmiana) {
+  const stan = stanBazowy();
+  const nexus = stan.serwery["danaco-nexus"];
+  zmiana(nexus.aktualizacje, nexus, stan);
+  return stan;
+}
+const zadanieProbne = (pola) => Object.assign({ stan: "trwa", rodzaj: "wszystkie", start: new Date(Date.now() - 90000).toISOString().replace(/\.\d+Z$/, "Z"), koniec: null, przyczyna: null, wiersze: ["Pobieranie: libsoup-3.0-0", "Rozpakowywanie libsoup-3.0-0"] }, pola);
+
+async function scenariuszAktualizacji(przegladarka) {
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", wygasa_s: 120 });
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/aktualizacje"));
+  await naZywo(strona);
+  const widok = strona.locator("#widok");
+  const tresc = async () => (await widok.innerText()).replace(/\s+/g, " ").toLowerCase();
+  const t = await tresc();
+  wynik("aktualizacje: liczby u góry (bezpieczeństwa, wszystkie, restart)", /3 bezpieczeństwa/.test(t) && /6 wszystkie i 1 wstrzymana/.test(t) && /potrzebny restart od/.test(t), t.slice(0, 400));
+  const liczbaWPanelu = await strona.locator(".obszary-lista a", { hasText: "Aktualizacje" }).first().innerText();
+  wynik("aktualizacje: liczba poprawek bezpieczeństwa w panelu obszarów", /3/.test(liczbaWPanelu), liczbaWPanelu);
+  const tabela = (await strona.locator("#tabela-aktualizacje").innerText()).replace(/\s+/g, " ").toLowerCase();
+  wynik("aktualizacje: tabela pakietów z wersjami i rodzajem", /libsoup-3\.0-0/.test(tabela) && /3\.6\.6-1 → 3\.6\.6-1ubuntu0\.1/.test(tabela) && /bezpieczeństwo/.test(tabela) && /nowy pakiet/.test(tabela) && /openssh-server.*wstrzymana/.test(tabela), tabela.slice(0, 500));
+  wynik("aktualizacje: powód restartu i dziennik automatycznych aktualizacji", /powód: linux-base, linux-image-7\.0\.0-38-generic/.test(t) && /zainstalowano poprawki/.test(t) && /12 pakietów/.test(t));
+  const nazwyPrzyciskow = (await widok.locator(".rzad-przyciskow button").allTextContents()).map((x) => x.trim());
+  wynik("aktualizacje: cztery przyciski we wskazanej kolejności", JSON.stringify(nazwyPrzyciskow) === JSON.stringify(["Zainstaluj poprawki bezpieczeństwa", "Zainstaluj wszystkie", "Sprawdź teraz", "Uruchom ponownie serwer"]), nazwyPrzyciskow.join(" | "));
+
+  const okno = strona.locator("#okno-akcji");
+  for (const [przycisk, ryzyko] of [["Zainstaluj poprawki bezpieczeństwa", /ryzyko (średnie|niskie)/i], ["Zainstaluj wszystkie", /ryzyko (średnie|niskie)/i], ["Sprawdź teraz", /ryzyko (średnie|niskie)/i]]) {
+    await widok.locator(".rzad-przyciskow button", { hasText: przycisk }).click();
+    await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+    wynik(`aktualizacje: okno „${przycisk}” pokazuje skutek, ryzyko i cofnięcie`, /co się stanie/i.test(await okno.innerText()) && ryzyko.test(await okno.innerText()) && /czy można cofnąć/i.test(await okno.innerText()));
+    await okno.getByRole("button", { name: "Anuluj" }).click();
+  }
+  await widok.locator(".rzad-przyciskow button", { hasText: "Uruchom ponownie serwer" }).click();
+  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
+  wynik("aktualizacje: restart wymaga wpisania nazwy serwera i ostrzega o stronie", (await okno.locator("input[type=password]").count()) === 0 && /zniknie na kilka minut/i.test(await okno.innerText()) && /zalogować się ponownie/i.test(await okno.innerText()));
+  await okno.locator("#okno-potwierdzenie").fill("zla-nazwa");
+  await okno.locator("#okno-wykonaj").click();
+  wynik("aktualizacje: zła nazwa serwera nie wysyła restartu", /nie zgadza się/.test(await okno.locator("#okno-blad-tekst").innerText()) && (await licznik()).wykonaj === 0);
+  await okno.getByRole("button", { name: "Anuluj" }).click();
+  await widok.locator(".rzad-przyciskow button", { hasText: "Zainstaluj poprawki bezpieczeństwa" }).click();
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  const wyslane = await licznik();
+  wynik("aktualizacje: potwierdzenie instalacji wysyła jedno wykonanie i pokazuje wynik", wyslane.wykonaj === 1 && /naprawa wykonana/i.test(await okno.innerText()), JSON.stringify(wyslane.ostatnieWykonanie));
+  await okno.locator("#okno-zamknij-koncowe").click();
+
+  await stub("/_stan", stanZAktualizacjami((a) => { a.zadanie = zadanieProbne({}); }));
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /Instalacja wszystkich aktualizacji/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
+  const w1 = await tresc();
+  const wylaczone = await widok.locator(".rzad-przyciskow button[aria-disabled=true]").count();
+  wynik("aktualizacje: w trakcie instalacji widać stan „Trwa”, wiersze dziennika i wyłączone przyciski", /trwa od/.test(w1) && /rozpakowywanie libsoup-3\.0-0/.test(w1) && wylaczone === 4, `wyłączone: ${wylaczone}`);
+  const przygotowanPrzed = (await licznik()).przygotuj;
+  await widok.locator(".rzad-przyciskow button", { hasText: "Uruchom ponownie serwer" }).dispatchEvent("click");
+  wynik("aktualizacje: restart w trakcie instalacji jest zablokowany z powodem, bez okna", (await licznik()).przygotuj === przygotowanPrzed && !(await okno.evaluate((d) => d.open)) && /Trwa instalacja aktualizacji/.test(await strona.locator("#powiadomienia").innerText()));
+
+  await stub("/_stan", stanZAktualizacjami((a) => { a.apt = { zajety: true, proces: "unattended-upgr" }; }));
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => !/instalacja wszystkich aktualizacji/i.test(document.querySelector("#widok").innerText) && document.querySelectorAll("#widok .rzad-przyciskow button[aria-disabled=true]").length === 4, null, { timeout: 8000 });
+  await widok.locator(".rzad-przyciskow button", { hasText: "Sprawdź teraz" }).dispatchEvent("click");
+  wynik("aktualizacje: zajęty apt wyłącza przyciski z komunikatem „Trwa inna instalacja”", /Trwa inna instalacja, spróbuj za kilka minut\./.test(await strona.locator("#powiadomienia").innerText()));
+
+  await stub("/_stan", stanZAktualizacjami((a) => { a.zadanie = zadanieProbne({ stan: "blad", koniec: new Date().toISOString().replace(/\.\d+Z$/, "Z"), przyczyna: "Instalacja zakończyła się błędem (kod 100).", wiersze: ["E: Unable to correct problems"] }); a.restart = { potrzebny: false, od: null, pakiety: [] }; a.liczby = { wszystkie: 0, bezpieczenstwa: 0, wstrzymane: 0 }; a.pakiety = []; }));
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /zakończyła się błędem \(kod 100\)/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
+  const w2 = await tresc();
+  wynik("aktualizacje: błąd instalacji, pusta lista i brak restartu", /błąd/.test(w2) && /wszystko jest zaktualizowane/.test(w2) && /nie restart/.test(w2) && !/serwer czeka na ponowne uruchomienie/.test(w2));
+  wynik("aktualizacje: bez poprawek przyciski instalacji są wyłączone z powodem", (await widok.locator(".rzad-przyciskow button[aria-disabled=true]").count()) >= 2);
+
+  await stub("/_stan", stanZAktualizacjami((a, nexus) => { nexus.aktualizacje = { dostepne: false, powod: "apt-get nie potrafi policzyć zmian: Broken packages", restart: { potrzebny: false, od: null, pakiety: [] }, zadanie: { stan: "brak", wiersze: [] }, apt: { zajety: false } }; }));
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /Nie udało się odczytać: apt-get nie potrafi policzyć zmian/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
+  wynik("aktualizacje: niedostępna lista pokazuje powód, a przyciski zostają", (await widok.locator(".rzad-przyciskow button").count()) === 4 && !/undefined|NaN|\[object/.test(await tresc()));
+
+  await stub("/_stan", stanZAktualizacjami((a) => { a.zmierzono = null; a.pakiety = []; a.liczby = { wszystkie: 0, bezpieczenstwa: 0, wstrzymane: 0 }; }));
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /Sprawdzam, czy są aktualizacje/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
+  wynik("aktualizacje: przed pierwszym pomiarem strona mówi, że sprawdza, zamiast pokazywać zera", !/wszystko jest zaktualizowane/i.test(await tresc()) && (await widok.locator(".statystyki").count()) === 0);
+
+  await stub("/_stan", stanZAktualizacjami((a, nexus) => { delete nexus.aktualizacje; }));
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /Brak danych o aktualizacjach/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
+  wynik("aktualizacje: serwer bez tej sekcji (starsza wersja) pokazuje brak danych", true);
+
+  await stub("/_stan", stanZAktualizacjami((a, nexus, stan) => {
+    nexus.alarmy.unshift({ id: "aktualizacje:bezpieczenstwa:ostrzezenie", poziom: "ostrzezenie", obszar: "aktualizacje", tekst: "Na serwerze czeka 3 poprawki bezpieczeństwa, najdłużej od 4 dni. Automatyczna instalacja ich nie wykonała.", od: new Date(Date.now() - 4 * 86400000).toISOString().replace(/\.\d+Z$/, "Z"), cel: null, rada: "Zainstaluj je w obszarze Aktualizacje." });
+  }));
+  await przejdz(strona, "#/");
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /czeka 3 poprawki bezpieczeństwa/.test(document.querySelector("#widok").innerText), null, { timeout: 8000 });
+  await strona.locator("#widok .alarm a", { hasText: "Aktualizacje" }).first().click();
+  await czekajNaTytul(strona, /Aktualizacje/);
+  wynik("aktualizacje: alarm na pulpicie prowadzi do obszaru i jest ostrzeżeniem", /ostrzeżenie/.test(await tresc()) && /#\/serwer\/danaco-nexus\/aktualizacje/.test(await strona.evaluate(() => location.hash)));
+  wynik("aktualizacje: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 /* ---------- Dane zatrute, niepełne i znikające ---------- */
 
 function zatruj(wartosc, klucz) {
@@ -1088,14 +1443,14 @@ async function scenariuszDostepnosc(przegladarka) {
       return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
     });
   };
-  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/pomoc"];
+  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/aktualizacje", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/pomoc"];
   for (const [schemat, szerokosc] of [["light", 1366], ["dark", 1366], ["light", 400]]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat, szerokosc });
     await strona.goto(plik("zywa.html", "#/"));
     await naZywo(strona);
     const wszystkie = [];
     for (const trasa of trasy) {
-      await przejdz(strona, trasa);
+      await przejdz(strona, trasa, /\/kosz$/.test(trasa));
       for (const v of await naruszenia(strona)) wszystkie.push(trasa + " " + v);
     }
     const opis = `${schemat === "dark" ? "system ciemny" : "system jasny"}, ${szerokosc} px`;
@@ -1140,10 +1495,10 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
-      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok" });
+      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null });
       await stub("/_stan", stanBazowy());
       try {
         await scenariusz(przegladarka);
