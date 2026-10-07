@@ -22,6 +22,7 @@ import filecmp
 import io
 import json
 import os
+import shlex
 import stat
 import subprocess
 import sys
@@ -202,6 +203,33 @@ def zainstaluj(wersja: Path) -> None:
         blad(f"Instalacja wersji {wersja.name} nie powiodła się.")
 
 
+PRZYCINANIE = (
+    "import json,os,sys; p=sys.argv[1]; znane=set(json.loads(sys.argv[2])); d=json.load(open(p, encoding='utf-8')); "
+    "obce=sorted(k for k in d if k not in znane); [d.pop(k) for k in obce]; "
+    "open(p+'.nowy','w',encoding='utf-8').write(json.dumps(d,indent=2,ensure_ascii=False)+'\\n') if obce else None; "
+    "obce and (os.chmod(p+'.nowy',0o644), os.replace(p+'.nowy',p)); print(','.join(obce))"
+)
+
+
+def przytnij_ustawienia(wersja: Path) -> None:
+    """Starsza wersja odrzuca pola ustawień, których nie zna (dodane później), i usługa by nie wstała. Przed cofnięciem
+    takie pola znikają z żywych ustawień; następne wydanie nowszej wersji dopisze je z plików startowych."""
+    znane = subprocess.run([PYTHON, "-I", "-c", "import json,sys; sys.path.insert(0, sys.argv[1]); "
+                            "from danaco_diagnostic.ustawienia import POLA_NAJWYZSZEGO_POZIOMU as p; print(json.dumps(sorted(p)))",
+                            str(wersja / "app")], check=True, capture_output=True, text=True).stdout.strip()
+    zywe = "/danaco-diagnostic/diagnostic-config/ustawienia.json"
+    wyniki = {"danaco-nexus": subprocess.run(["sudo", "-n", PYTHON, "-I", "-c", PRZYCINANIE, zywe, znane], capture_output=True, text=True)}
+    for alias in serwery_produkcji():
+        polecenie = "sudo -n python3 -I -c " + shlex.quote(PRZYCINANIE) + " " + shlex.quote(zywe) + " " + shlex.quote(znane)
+        wyniki[alias] = subprocess.run(["ssh", "-o", "BatchMode=yes", alias, polecenie], capture_output=True, text=True)
+    for serwer, wynik in wyniki.items():
+        if wynik.returncode != 0:
+            print(wynik.stderr[-2000:], file=sys.stderr)
+            blad(f"Nie udało się dopasować ustawień na {serwer} do wersji {wersja.name}.")
+        if wynik.stdout.strip():
+            info(f"{serwer}: pola ustawień nieznane wersji {wersja.name} usunięte: {wynik.stdout.strip()}")
+
+
 def zapisz_produkcje(wersja: str, **pola: object) -> None:
     wpisy = rejestr()
     chwila = teraz()
@@ -245,6 +273,7 @@ def cofnij(argumenty: argparse.Namespace) -> None:
     katalog = WERSJE / cel
     if not katalog.is_dir():
         blad(f"Nie ma wersji {cel} w {WERSJE}.")
+    przytnij_ustawienia(katalog)
     zainstaluj(katalog)
     zapisz_produkcje(cel, cofniecie_z=biezaca["wersja"] if biezaca else None)
     info(f"Produkcja wróciła do wersji {cel}.")

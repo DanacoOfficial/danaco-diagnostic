@@ -210,6 +210,12 @@ Do zrobienia w etapie 1, po kolei:
   wykonania po instalacji, limit 4 GB, kopie tylko typu Backup, opisy katalogów, sprzątanie testu przez kosz).
   Zostaje: brama na 127.0.0.1:9182 ufa X-Forwarded-For od procesów lokalnych (tylko obejście limitu prób z tego serwera).
 
+- 07.10.2026 ok. 02:20 UTC, incydent: nowe pola ustawień (`kosz_zakres`, `kosz_wyjatki`) dopisane do żywych ustawień
+  PRZED wydaniem wersji, która je zna; nieudany przedsionek i cofnięcie do `591d0a1` uruchomiły starą wersję z nowymi
+  polami → usługa na danaco-nexus nie wstała przez ok. 2 min (status 78 CONFIG). Przywrócone usunięciem pól. Zmiany:
+  instalator sam dopisuje brakujące pola z pliku startowego serwera (nowych pól nie dopisuje się ręcznie), a
+  `cofnij` usuwa pola nieznane starszej wersji przed jej instalacją.
+
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
   `vspc-tenant-cc1-878952-danaco-nexus-14d_retention` i `…-danaco-server-30d_retention`, codziennie o 22:00,

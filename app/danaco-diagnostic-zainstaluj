@@ -200,18 +200,22 @@ krok_ustawienia() {
 			install -m 0644 "$szablon" "$ustawienia"
 		fi
 	fi
-	/usr/bin/python3 - "$ustawienia" "$WYJSCIE" "$SERWER" <<'PY'
+	/usr/bin/python3 - "$ustawienia" "$WYJSCIE" "$SERWER" "$szablon" <<'PY'
 import json, os, sys
-plik, wyjscie, serwer = sys.argv[1:4]
+plik, wyjscie, serwer, szablon = sys.argv[1:5]
 with open(plik, encoding="utf-8") as zrodlo:
     dane = json.load(zrodlo)
+# Pola dodane w nowej wersji programu trafiają do żywych ustawień z pliku startowego serwera (istniejących nie zmienia).
+with open(szablon, encoding="utf-8") as zrodlo:
+    brakujace = {k: v for k, v in json.load(zrodlo).items() if k not in dane}
+dane.update(brakujace)
 siec = dane.get("siec")
 publiczny = None
 if isinstance(siec, dict) and "publiczny" in siec and siec["publiczny"] is None:
     # Interfejs trasy domyślnej (/proc/net/route: cel 00000000) to wyjście do internetu.
     with open("/proc/net/route", encoding="ascii") as trasy:
         publiczny = next((w.split()[0] for w in list(trasy)[1:] if w.split()[1] == "00000000"), None)
-if dane.get("wyjscie") == wyjscie and dane.get("serwer") == serwer and publiczny is None:
+if dane.get("wyjscie") == wyjscie and dane.get("serwer") == serwer and publiczny is None and not brakujace:
     raise SystemExit(0)
 dane["wyjscie"], dane["serwer"] = wyjscie, serwer
 if publiczny:
