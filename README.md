@@ -102,6 +102,7 @@ i znaczkiem) oraz czy da się to cofnąć. Te same treści przychodzą z usługi
 | Włącz / Wyłącz przy starcie (usługa) | zmienia, czy usługa wstaje razem z serwerem; nie zmienia tego, co działa teraz | niskie; średnie przy wyłączaniu działającej usługi | tak: drugi z tych przycisków |
 | Uruchom teraz (zadanie) | uruchamia zadanie zaplanowane od razu przez systemd; krótkie kończy się w oknie, dłuższe zostaje w tle, a wynik widać na stronie zadania | niskie, średnie dla kopii zapasowych i czyszczenia kosza | nie da się zatrzymać z tej strony; harmonogram się nie zmienia |
 | Włącz zadanie, Wyłącz zadanie | `enable --now` albo `disable --now` timera; wyłączyć nie można zadań chronionych (`zadania_chronione`) ani tymczasowych | niskie (włączenie), średnie (wyłączenie) | tak: tym samym przyciskiem |
+| Zakończ pozostałość (grupa) / Zakończ wszystkie pozostałości (obszar Procesy) | pokazuje listę procesów (PID, nazwa, pamięć), prosi o wpisanie słowa „zakończ”, potem prosi o zamknięcie, po 10 s wymusza; tylko dla grup oznaczonych jako pozostałość | niskie (grupa po zakończonej sesji), średnie dla grupy z połączenia SSH | nie; zakończonych procesów nie da się wznowić |
 | Zwolnij pamięć podręczną | zapisuje dane na dysk i opróżnia pamięć podręczną plików | niskie | nie ma czego cofać; przez kilka minut wolniejsze odczyty |
 | Zatrzymaj maszynę | wymusza koniec sesji maszyny wirtualnej | niskie dla zawieszonej, średnie dla działającej | nie; zawartość maszyny znika |
 | Uruchom serwer ponownie | restart całego serwera po 15 s; odmowa, gdy trwa instalacja aktualizacji albo inny program trzyma blokadę apt | wysokie | nie; wymaga wpisania nazwy serwera |
@@ -114,6 +115,57 @@ wiszące w stanie D, zombie oraz aktywne sesje Claude) nie mają przycisku: zami
 kończyć. Sesja Claude Code jest aktywna, dopóki używa procesora (ponad 0,5% w ostatnich 10 minutach) albo w ostatnich
 30 minutach zapisała transkrypt lub zdarzenie niezakończonej sesji; sesja bez śladów na dysku jest uznawana za aktywną
 przez pierwszą godzinę działania.
+
+### Opis usług i porządek procesów (powiązanie z sesjami)
+Strona odpowiada na pytania „co to jest, do którego projektu należy, czy to ważne i czy ktoś jeszcze tego używa”.
+
+**Opis i ważność usług** (`opisy_uslug.py`). Każda usługa ma w stanie `opis_prosty` (do czego służy, po polsku), `projekt`
+(Nexus 1.0, Nexus 2.0, danaco-lex, e-kancelaria, danaco-group, Poczta, Diagnostyka, Claude Code, Infrastruktura Danaco, System
+albo nazwa katalogu projektu) i `waznosc`: **system** — nie ruszać, **projekt** — działa dla klientów, **narzędzie** — można
+zatrzymać, **pozostalosc** — można zakończyć. Źródła, od najpewniejszego: słownik znanych usług systemowych (np. `chrony` to
+synchronizacja czasu serwera, a nie przeglądarka Chrome), wzorce nazw usług Danaco (`danaco-nexus-2-*`, `danaco-poczta*`, `*-przedsionek`
+jako środowisko testowe), katalog z jednostki systemd (`WorkingDirectory` albo ścieżka programu w `ExecStart`, np.
+`/danaco-nexus/danaco-projects/<projekt>/…`) i projekt compose kontenera. Usługa bez żadnej wskazówki nie ma oceny. Lista usług ma
+kolumny „Ważność” i „Projekt” oraz filtry po obu.
+
+**Sesja procesu** (`porzadek.py`). Proces należy do sesji, gdy wśród jego przodków jest proces Claude Code (`ccd-cli`). Identyfikator
+sesji pochodzi, w tej kolejności, z `--resume`/`--session-id` w wierszu poleceń, ze zmiennych `CLAUDE_CODE_SESSION_ID` i `DANACO_SESJA`
+(z `/proc/<pid>/environ` czytane są tylko nazwane zmienne), z otwartego katalogu zadań sesji
+(`…/.claude/sesje/…/<identyfikator>/tasks`, odczyt `/proc/<pid>/fd` wymaga roota) i z dopasowania po nazwie albo czasie startu. Katalog
+sesji (`/danaco-nexus/danaco-user/sessions/<konto>/<data>-<id>/`) daje nazwę, cel (pierwszy wiersz sekcji „Cel” z `README.md`, z maskowaniem
+sekretów) i ostatni ślad (czas zmiany `transkrypt.jsonl`). Stan sesji:
+
+| Stan | Znaczenie |
+|---|---|
+| aktywna | w ostatnich 10 minutach zapisała transkrypt albo jej proces zużywał procesor (ponad 0,5% w 10 minut) |
+| bezczynna od X | proces Claude żyje, ale od X nie ma śladów pracy |
+| zakończona | procesu Claude już nie ma, a grupa została (rodzicem jest init albo menedżer usług konta) |
+| rozłączona | rodzicem grupy jest połączenie SSH bez terminala (`sshd-session: …@notty`) i bez żywego Claude |
+| uruchomiona ręcznie | rodzicem jest powłoka, terminal albo SSH z terminalem — to nie jest pozostałość |
+
+**Grupy** (jedna pozycja zamiast kilkudziesięciu procesów): przeglądarka sesji Claude (pomocnik `playwright mcp`, wszystkie procesy Chrome
+i uchwyty zgłaszania awarii, razem z pamięcią i liczbą procesów), procesy żywej sesji, procesy po zakończonej sesji (`CLAUDE_PID`), procesy
+jednej usługi i procesy jednego kontenera (z opisem, projektem i ważnością jak wyżej). **Bezczynność** grupy to średnie zużycie
+procesora z migawek zapisywanych co minutę (do 31 minut): bezczynna, gdy od co najmniej 10 minut nie miała przedziału z pracą (ponad 2%
+rdzenia); bez historii (po restarcie usługi) grupa starsza niż godzina i średnio poniżej 0,3% od uruchomienia jest bezczynna, a młodsza
+— „za krótko obserwowana”. Progi są stałymi w `porzadek.py` z uzasadnieniem w komentarzach.
+
+**Pozostałość** to grupa, której sesja jest zakończona i która działa dłużej niż 15 minut, albo grupa z połączenia SSH bez Claude,
+bezczynna i starsza niż 6 godzin (połączenie SSH nie dowodzi śmierci sesji, bo pomocnik może obsługiwać sesję z komputera właściciela).
+Grupa żywej sesji (aktywnej albo bezczynnej) nigdy nie jest pozostałością. Zbiorcza lista „zapomnianych” procesów prób (`zapomniane`)
+nie wchodzi do pozostałości — są tylko przesłanką, a nie dowodem, więc kończy się je pojedynczo.
+
+**Zakończenie pozostałości** (`zakoncz-pozostalosci`, cel `{"grupa": identyfikator}` albo `{"wszystkie": true}`): przygotowanie
+buduje plan z żywych danych (tylko grupy-pozostałości i tylko procesy, które wolno zakończyć jak przy `zakoncz-proces`: nigdy PID 1,
+wątki jądra, usługa diagnostyki, procesy chronionych usług, procesy w stanie D, procesy Claude), zapamiętuje numery i czasy startu
+procesów z podglądu (ważne 10 minut), a okno pokazuje je z pamięcią i prosi o wpisanie słowa „zakończ” (drugie potwierdzenie obok hasła
+albo sesji). Wykonanie liczy plan od nowa, bierze część wspólną z podglądem (nowych procesów nie rusza, inny program pod tym samym PID
+jest pomijany), wysyła `SIGTERM` wszystkim naraz przez `pidfd`, po 10 s `SIGKILL` tym, które jeszcze żyją, i sprawdza wynik; komunikat z
+numerami procesów trafia do dziennika akcji. Obszar „Procesy” ma blok „Porządek procesów i sesji” (grupy ze stanem, sesją, pamięcią,
+projektem i ważnością, filtry po rodzaju, projekcie i ważności), obszar „Sesje Claude” — kolumnę „Stan” z celem sesji, a procesy z
+list pamięci i procesora — znacznik „Pozostałość po sesji” oraz sekcję „Sesja i grupa” na stronie procesu. Szczegóły grup nie są częścią
+`/api/stan` (dochodzi tylko krótkie podsumowanie `procesy.porzadek` i znaczniki przy procesach): strona pobiera je na żądanie trasą
+`POST /api/procesy/porzadek` (odczyt z drugiego serwera idzie podpisanym poleceniem `porzadek-procesow`).
 
 ### Zarządzanie usługami
 Logika leży w `zarzadzanie_uslugami.py` (ochrona, działania według stanu, zależności, dziennik, wykonanie) i nie zna listy ani
@@ -237,12 +289,12 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 | `procesor` | `watki`, `uzycie_proc`, `obciazenie` [1, 5, 15 min], `psi` (`cpu_some10/60`, `pamiec_some10/full10`, `io_some10/full10`), `najwiecej` (10 procesów) |
 | `pamiec` | `razem_b`, `dostepne_b`, `uzyte_b`, `podreczna_b`, `wolne_b`, swap (`swap_razem_b`, `swap_uzyte_b`, `swap_procesow_b`), `wymiana_we_na_s`, `wymiana_wy_na_s` (strony na sekundę), `oom_od_rozruchu`, `grupy` (co zajmuje pamięć: usługa, kontener, sesja, maszyna, użytkownik; z uwagą o procesach do przejrzenia i `procesy_lista` — do 5 największych procesów grupy: `pid`, `start`, `nazwa`, `pamiec_b`, `swap_b`, `cpu_proc`), `najwieksze` (30), `najwieksze_swap` (10) |
 | `dyski` | `punkt`, `urzadzenie`, `system_plikow`, `razem_b`, `wolne_b`, `uzycie_proc`, `inody_proc` |
-| `uslugi` | `jednostka`, `opis`, `stan` (`dziala`, `zatrzymana`, `awaria` — na stronie „Błąd”, `uruchamia`, `zatrzymuje`), `pod_stan`, `od`, `pid`, `pamiec_b`, `restarty`, `restart_dozwolony`, `autostart`, `plik_jednostki` (`UnitFileState`), `akcje` (działania dostępne w tym stanie, nazwy akcji napraw), `blokady` (działania zablokowane ochroną albo rodzajem jednostki → powód po polsku), `dodatkowa` (usługa spoza głównej listy: zatrzymana z ustawieniem startu, własna zatrzymana albo zamaskowana — bez alarmów i liczników problemów), `wlasna` (usługa Danaco), `zamaskowana`, `uwaga`; ostatnie zakończenie głównego procesu z tego samego `systemctl show`: `wynik` (`Result`, np. `success`, `exit-code`), `kod_wyjscia` (gdy proces zakończył się sam), `sygnal` (gdy został przerwany), `uruchomiono`, `zakonczono`; `wyzwalacze` (`TriggeredBy`, np. `x.timer`), `typ` (`Type`), `restart_polityka` (`Restart`); zakończone jednorazowe jednostki `systemd-run` (przejściowe, w awarii albo zatrzymane) są pomijane |
+| `uslugi` | `jednostka`, `opis`, `stan` (`dziala`, `zatrzymana`, `awaria` — na stronie „Błąd”, `uruchamia`, `zatrzymuje`), `pod_stan`, `od`, `pid`, `pamiec_b`, `restarty`, `restart_dozwolony`, `autostart`, `plik_jednostki` (`UnitFileState`), `akcje` (działania dostępne w tym stanie, nazwy akcji napraw), `blokady` (działania zablokowane ochroną albo rodzajem jednostki → powód po polsku), `dodatkowa` (usługa spoza głównej listy: zatrzymana z ustawieniem startu, własna zatrzymana albo zamaskowana — bez alarmów i liczników problemów), `wlasna` (usługa Danaco), `zamaskowana`, `uwaga`; ostatnie zakończenie głównego procesu z tego samego `systemctl show`: `wynik` (`Result`, np. `success`, `exit-code`), `kod_wyjscia` (gdy proces zakończył się sam), `sygnal` (gdy został przerwany), `uruchomiono`, `zakonczono`; `wyzwalacze` (`TriggeredBy`, np. `x.timer`), `typ` (`Type`), `restart_polityka` (`Restart`), `projekt`, `waznosc` (`system`/`projekt`/`narzedzie`/`pozostalosc` albo `null`) i `opis_prosty` (do czego służy); zakończone jednorazowe jednostki `systemd-run` (przejściowe, w awarii albo zatrzymane) są pomijane |
 | `kontenery` | `lista[]`: `nazwa`, `obraz`, `stan`, `zdrowie`, `od`, `pamiec_b`, `kod_wyjscia`, `restarty`, `projekt`, `porty` (`adres:port→port/protokół` albo `port/protokół`), `restart_polityka`, `utworzono`, `oom` (zamknięty z braku pamięci), `blad` (komunikat Dockera, sekrety zamaskowane, do 300 znaków), `polecenie` (sekrety zamaskowane, do 300 znaków) |
-| `procesy` | `liczba`, `watki`, `zombie` (z `rodzic`), `sieroty`, `zapomniane`, `wiszace`, `zatrzymane` |
+| `procesy` | `liczba`, `watki`, `zombie` (z `rodzic`), `sieroty`, `zapomniane`, `wiszace`, `zatrzymane`, `porzadek` (`grupy`, `pozostalosci`: `grupy`/`procesy`/`pamiec_b`, `bezczynne`); procesy z pozostałych list mają przy sobie `porzadek` (`id`, `nazwa`, `stan`, `stan_sesji`, `sesja`), gdy należą do przeglądarki, sesji albo pozostałości |
 | `maszyny` | `strefy[]`: `strefa`, `gniazda`, `wolne_gb`, `kolejka`, `maszyny[]` (`gniazdo`, `stan`, `sesja`, `wlasciciel`, `rola`, `od`, `podejrzenie_zawieszenia`, `powod_podejrzenia`, `trwa_s`, `bezczynna_s`, `akcje`) |
 | `siec` | `interfejsy`, `wireguard` (`jest`, `port`, `peery[]` z uzgodnieniem i licznikami), `sasiedzi` (droga: `wireguard`, `ssh`, `brak`), `monitoring_sieci` |
-| `sesje` | `claude[]` (proces, nazwa, katalog, pamięć, procesor, wersja, podprocesy, rodzaj `sesja`/`podagent`/`nexus`, `ostatnia_aktywnosc`), `katalogi[]` |
+| `sesje` | `claude[]` (proces, nazwa, katalog, pamięć, procesor, wersja, podprocesy, rodzaj `sesja`/`podagent`/`nexus`, `ostatnia_aktywnosc`, `stan_sesji` `aktywna`/`bezczynna`, `bezczynna_od_s`, `cel`, `identyfikator`), `katalogi[]` |
 | `zadania` | `lista[]` timerów systemowych (bez użytkowników): `zadanie` (nazwa timera), `usluga`, `opis`, `grupa` (`danaco` — nazwa `danaco-*` albo plik jednostki w `/etc/systemd/system`/`/run/systemd`; `systemowe`), `harmonogram` (po polsku, z czasem polskim przy UTC), `okres_s`, `wlaczone` (timer aktywny), `timer_awaria`, `autostart`, `zmiana_mozliwa`, `chronione`, `uruchom_mozliwe`, `dziala_teraz`, `ostatnie`, `nastepne`, `wynik` (`sukces`, `blad`, `trwa`, `brak` — usługa nie ma wpisu od startu serwera), `wynik_systemd`, `kod_wyjscia`, `sygnal`, `komunikat`, `uruchomiono`, `zakonczono`, `czas_trwania_s`, `zalegle`, `zalegle_od`, `kopia`, `przejsciowe`; liczniki `z_bledem` i `zalegle`; zadania z błędem są pierwsze |
 | `kosz` | `rozmiar_b` (miejsce zajęte na dysku, w blokach, jak `du`), `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono` |
 | `aktualizacje` | `pakiety[]` (`nazwa`, `obecna` — `null` dla nowego pakietu, `nowa`, `archiwum`, `bezpieczenstwa`, `nowy`, `wstrzymany`, `powod_wstrzymania`: `etapowe` albo `zaleznosci`), `liczby` (`wszystkie`, `bezpieczenstwa` — bez wstrzymanych — i `wstrzymane`), `obcieto`, `pierwsza_poprawka_od`, `zmierzono`, `listy_sprawdzono`, `restart` (`potrzebny`, `od`, `pakiety`), `apt` (`zajety`, `proces`), `zadanie` (`stan`: `brak`/`trwa`/`gotowe`/`blad`, `rodzaj`, `start`, `koniec`, `przyczyna`, `wiersze` — ostatnie 12 wierszy dziennika), `automatyczne` (ostatni przebieg `unattended-upgrades`: `ostatni_przebieg`, `wynik`, `pakietow`, `blad`, `ostatnia_instalacja`, `ostatnia_instalacja_pakietow`) |
@@ -286,6 +338,7 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `GET /api/zdrowie` | `ok`, `serwer`, `wersja_programu`, `wersja_kontraktu`, `akcje_mozliwe`, `akcje_powod` |
 | `GET /api/stan`, `GET /api/stan/lokalny` | stan zbiorczy / stan serwera (503 `stan-niegotowy` przed pierwszą próbką) |
 | `GET /api/akcje/dziennik` | 30 ostatnich wpisów dziennika akcji (`wpisy[]`: `czas`, `akcja`, `serwer`, `cel`, `zrodlo`, `wynik`, `zdarzenie`, `komunikat`); strona pobiera je na pulpicie i w obszarze Naprawy (co 60 s, gdy widok jest otwarty) |
+| `POST /api/procesy/porzadek` | `{"serwer"}` (wymaga sesji, nie przedłuża jej) → `grupy[]` (`id`, `rodzaj`, `nazwa`, `opis`, `projekt`, `waznosc`, `stan` `pozostalosc`/`pracuje`/`bezczynna`/`obserwowana`, `stan_sesji`, `sesja`, `procesy`, `pamiec_b`, `cpu_proc`, `bezczynna_od_s`, `pozostalosc`, `powod`, `mozna_zakonczyc`, `blokada`, `czlonkowie`), `sesje[]`, `podsumowanie`, `progi`, `projekty[]`; dane z ostatniej próbki usługi |
 | `POST /api/zadania/szczegoly` | `{"serwer", "zadanie"}` (wymaga sesji, nie przedłuża jej) → `przebiegi[]` (do 10, od najnowszego: `id`, `poczatek`, `koniec`, `czas_trwania_s`, `wynik` `sukces`/`blad`/`trwa`/`nieznany`, `opis`), `dziennik[]` (do 80 wierszy ostatniego przebiegu z maskowaniem sekretów: `czas`, `tekst`, `poziom`, `zrodlo`), `dziennik_przebieg`; na drugim serwerze przez SSH: `sudo danaco-diagnostic zadania-szczegoly '{"zadanie": …}'` |
 | `GET /` | ten sam `index.html` co w katalogu wyjścia (kroje i obrazy z `app/szablon/zasoby/` są w nim jako `data:`; polityka treści dopuszcza `img-src 'self' data:`, `font-src data:`, `manifest-src 'self'` i `worker-src 'self'`) |
 | `GET /manifest.webmanifest`, `GET /service-worker.js`, `GET /ikony/<plik>.png` | jawne pliki aplikacji instalowanej z `app/szablon/aplikacja/` (bez sesji, `no-store`); `service-worker.js` ma w pierwszym wierszu wersję programu, więc każde wydanie instaluje go na nowo |
@@ -310,6 +363,8 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `uruchom-usluge` | `{"jednostka"}` | `*.service`, załadowana (także zamaskowana → odmowa z powodem), zatrzymana albo w awarii; chronione też wolno uruchomić | `systemctl start --no-block`, do 30 s czekania na `active` (usługa jednorazowa: `inactive` z wynikiem `success`); przy błędzie 12 ostatnich wierszy dziennika (`journalctl`, zamaskowane hasła) |
 | `wlacz-usluge-przy-starcie` | `{"jednostka"}` | plik jednostki w stanie `disabled`; `static`, `indirect`, `generated`, `transient`, `alias`, `linked` i zamaskowane → odmowa z powodem | `systemctl enable` (nie uruchamia usługi); sprawdzenie stanu pliku po zmianie |
 | `wylacz-usluge-przy-starcie` | `{"jednostka"}` | plik jednostki w stanie `enabled` albo `enabled-runtime`, poza obiema listami ochrony | `systemctl disable` (`--runtime` dla `enabled-runtime`; nie zatrzymuje usługi); sprawdzenie stanu pliku po zmianie |
+| `zakoncz-pozostalosci` | `{"grupa"}` albo `{"wszystkie": true}` | jak w „Opis usług i porządek procesów”: tylko grupy-pozostałości i procesy, które wolno zakończyć; drugie potwierdzenie — słowo „zakończ”; jedna naraz | `SIGTERM` wszystkim naraz, po 10 s `SIGKILL`, przez `pidfd`, tylko część wspólna z podglądem |
+| `porzadek-procesow` | `{}` | tylko odczyt, bez tokenu; polecenie podpisane do drugiego serwera | grupy procesów z powiązaniem z sesjami (jak `POST /api/procesy/porzadek`) |
 | `zwolnij-pamiec-podreczna` | `{}` | jedna naraz | `sync`, `3` do `/proc/sys/vm/drop_caches`; wynik: pamięć przed i po |
 | `zatrzymaj-maszyne` | `{"strefa", "gniazdo"}` | tylko serwer z maszynami; strefa i gniazdo istnieją; gniazdo ma sesję (pośrednik kończy tylko sesje — maszynę działającą bez sesji wyłącza restart usługi `danaco-srodowiska`) | pośrednik stref: koniec sesji z wymuszeniem; odpowiedź bez zakończonej sesji jest błędem |
 | `uruchom-zadanie-teraz` | `{"jednostka"}` (nazwa `*.timer`) | timer istnieje, ma załadowaną usługę, usługa nie trwa teraz, zadanie nie uruchamia ponownie ani nie wyłącza serwera (`danaco-diagnostic-restart*`, `*reboot*`, `*poweroff*`, `*shutdown*`) | `systemctl start --no-block <usługa>` (albo `restart` dla `active (exited)`), do 6 s czekania na wynik; błąd krótkiego zadania wraca jako odmowa z przyczyną |

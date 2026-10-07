@@ -588,6 +588,30 @@ def szczegoly_dla_strony(k: Kontekst, wynik: dict[str, Any], serwer: str) -> dic
     }
 
 
+RODZAJE_GRUP_ZNACZNIKA = ("przegladarka", "sesja", "procesy-sesji")
+
+
+def _oznacz_procesy_w_stanie(stan: dict[str, Any], grupy: list[dict[str, Any]]) -> None:
+    """Procesy z list stanu (największe, najbardziej zajęte, do przejrzenia) dostają krótki znacznik grupy i stanu jej sesji."""
+    znaczniki: dict[tuple[int, str], dict[str, Any]] = {}
+    for grupa in grupy:
+        if grupa["rodzaj"] not in RODZAJE_GRUP_ZNACZNIKA:
+            continue
+        znacznik = {"id": grupa["id"], "nazwa": grupa["nazwa"], "stan": grupa["stan"], "stan_sesji": grupa["stan_sesji"], "sesja": (grupa["sesja"] or {}).get("nazwa")}
+        for pid, start in grupa["czlonkowie_wszyscy"]:
+            znaczniki[(pid, start)] = znacznik
+    miejsca: list[Any] = [
+        (stan.get("pamiec") or {}).get("najwieksze"), (stan.get("pamiec") or {}).get("najwieksze_swap"), (stan.get("procesor") or {}).get("najwiecej"),
+        *((stan.get("procesy") or {}).get(kategoria) for kategoria in ("sieroty", "zapomniane", "wiszace", "zatrzymane")),
+        [z.get("rodzic") for z in (stan.get("procesy") or {}).get("zombie", []) if isinstance(z, dict)],
+    ]
+    for lista in miejsca:
+        for wpis in lista if isinstance(lista, list) else []:
+            znacznik = znaczniki.get((wpis.get("pid"), wpis.get("start"))) if isinstance(wpis, dict) else None
+            if znacznik is not None:
+                wpis["porzadek"] = znacznik
+
+
 def dolacz(k: Kontekst, stan: dict[str, Any]) -> None:
     """Dopisuje do stanu serwera krótkie podsumowanie (liczba pozostałości) i stan sesji Claude, a pełne szczegóły zapamiętuje dla strony."""
     uslugi = stan["uslugi"] if isinstance(stan.get("uslugi"), list) else []
@@ -599,6 +623,7 @@ def dolacz(k: Kontekst, stan: dict[str, Any]) -> None:
     pamiec.szczegoly, pamiec.czas_szczegolow = szczegoly, time.monotonic()
     if isinstance(stan.get("procesy"), dict) and stan["procesy"].get("dostepne") is not False:
         stan["procesy"]["porzadek"] = szczegoly["podsumowanie"]
+    _oznacz_procesy_w_stanie(stan, szczegoly["grupy"])
     lista = stan["sesje"].get("claude") if isinstance(stan.get("sesje"), dict) else None
     if isinstance(lista, list):
         po_pid = {s["pid"]: s for s in wynik["sesje"]}

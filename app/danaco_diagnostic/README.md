@@ -23,6 +23,7 @@ w `README.md` katalogu diagnostyki.
 | `system.py` | procesor, pamięć, swap, PSI, dyski, rozruch | admin | tak |
 | `procesy.py` | procesy, grupy pamięci, zombie, sieroty, wiszące, zapomniane, zatrzymane, ocena możliwości zakończenia | admin | tak |
 | `uslugi.py` | jednostki systemd | admin | tak |
+| `opisy_uslug.py` | opis usług, procesów i kontenerów prostym językiem: do czego służą, którego projektu dotyczą, ważność (słownik usług systemowych, wzorce nazw Danaco, katalog jednostki, projekt compose) | admin | tak |
 | `jednostki.py` | wspólne dla usług i zadań zaplanowanych: poprawność nazwy jednostki systemd (według rodzaju), odczyt `systemctl show` i czekanie na stan | admin | tak |
 | `zarzadzanie_uslugami.py` | ochrona usług, działania według stanu, zależności, dziennik i wykonanie akcji na jednostkach systemd | admin | tak |
 | `kontenery.py` | kontenery Docker (API przez gniazdo) | admin | tak |
@@ -30,6 +31,8 @@ w `README.md` katalogu diagnostyki.
 | `siec.py` | interfejsy, WireGuard, osiągalność drugiego serwera, monitoring sieci | admin | tak |
 | `wireguard.py` | odczyt interfejsu WireGuard przez generic netlink (bez narzędzia `wg`, bez kluczy) | admin | tak |
 | `sesje.py` | sesje Claude Code i agentów, katalogi sesji, ocena aktywności sesji | admin | tak |
+| `porzadek.py` | powiązanie procesów z sesjami, grupy (przeglądarki, procesy sesji, usługi, kontenery), bezczynność z historii próbek, pozostałości | admin | tak |
+| `zakonczenie_grup.py` | plan, podgląd i wykonanie zakończenia pozostałości: sygnały całej grupie przez `pidfd`, ponowne sprawdzenie numeru i czasu startu | admin | tak |
 | `kosz.py` | rozmiar i wiek kosza (pomiar w osobnym wątku) | admin | tak |
 | `kosz_wpisy.py` | kosz w eksploratorze: lista wpisów, rozmiary, przywracanie na miejsce źródłowe, usuwanie z kosza na stałe, kosz tylko do odczytu | admin | tak |
 | `alarmy.py` | alarmy z progów, stanu i dziennika powiadomień | admin | tak |

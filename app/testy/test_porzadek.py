@@ -332,6 +332,32 @@ class TestStanISzczegoly(PodstawaPorzadku):
         json.dumps(szczegoly)
         self.assertTrue(all(not pole.startswith("_") for g in szczegoly["grupy"] for pole in g))
 
+    def test_procesy_z_list_stanu_dostaja_znacznik_grupy(self) -> None:
+        self.sesja("2026-10-06-aaaaaaaa", UUID_B, "Zamknięta", stan="zakończona (other)", ostatni_slad_s=20 * GODZINA)
+        self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA, srodowisko={"CLAUDE_CODE_SESSION_ID": UUID_B})
+        self.dodaj(90, "baza", ["baza"], ppid=1, wiek_s=GODZINA, cgroup="/system.slice/baza.service")
+        k = self.kontekst(ustawienia_probne(self.katalog), self.proc)
+        k.tabela_procesow = procesy.odczytaj_tabele(k)
+        sesje.podlacz(k)
+        po_pid = {p.pid: p for p in k.tabela_procesow}
+        procesy.klasyfikuj_podstawowo(k, k.tabela_procesow, po_pid)
+
+        def wpis(pid: int) -> dict[str, object]:
+            return {"pid": pid, "start": po_pid[pid].start}
+
+        stan = {
+            "uslugi": [], "kontenery": {"lista": []}, "procesy": {"dostepne": True, "sieroty": [wpis(41)], "zombie": [{"rodzic": wpis(42)}, {"rodzic": None}]},
+            "pamiec": {"najwieksze": [wpis(41), wpis(90)], "najwieksze_swap": {"dostepne": False}}, "procesor": {"najwiecej": [wpis(500)]},
+        }
+        porzadek.dolacz(k, stan)
+        znacznik = stan["pamiec"]["najwieksze"][0]["porzadek"]
+        self.assertEqual((znacznik["nazwa"], znacznik["stan"], znacznik["stan_sesji"], znacznik["sesja"]), ("Przeglądarka sesji Claude", "pozostalosc", "zakonczona", "Zamknięta"))
+        self.assertNotIn("porzadek", stan["pamiec"]["najwieksze"][1])
+        self.assertEqual(stan["procesy"]["sieroty"][0]["porzadek"], znacznik)
+        self.assertEqual(stan["procesy"]["zombie"][0]["rodzic"]["porzadek"], znacznik)
+        self.assertEqual(stan["procesor"]["najwiecej"][0]["porzadek"], znacznik)
+        self.assertLess(len(json.dumps(znacznik)), 200)
+
     def test_szczegoly_uzywaja_zapamietanego_wyniku_a_bez_niego_licza_od_nowa(self) -> None:
         self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA)
         k = self.kontekst(ustawienia_probne(self.katalog), self.proc)
