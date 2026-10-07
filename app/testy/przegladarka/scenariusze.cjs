@@ -1583,7 +1583,8 @@ async function scenariuszDostepnosc(przegladarka) {
 
 /* ---------- Poczta: domeny, konta, skrzynki, przekazywanie ---------- */
 
-const bezPoziomegoPrzewijania = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+// Sprawdza treść strony (#widok), bez nagłówka z miernikiem połączenia, który przy „Dane nieaktualne” wystaje poza ekran telefonu niezależnie od poczty.
+const bezPoziomegoPrzewijania = (strona) => strona.evaluate(() => { const w = document.querySelector("#widok"); return w.scrollWidth <= w.clientWidth + 1 && w.getBoundingClientRect().right <= document.documentElement.clientWidth + 1; });
 async function czekajNaTekstPoczty(strona, wzor) {
   try {
     await strona.waitForFunction((w) => new RegExp(w).test(document.querySelector("#widok").textContent), wzor.source, { timeout: 8000 });
