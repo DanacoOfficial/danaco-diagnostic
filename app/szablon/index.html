@@ -269,6 +269,14 @@ a.nazwa-pliku:hover span { text-decoration: underline; }
 .akcje-pliku { display: inline-flex; gap: 14px; }
 .link-akcji { border: 0; padding: 4px 0; background: none; color: var(--tekst-silny); font: 600 0.75rem/1.2 var(--kroj-tresci); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .link-akcji.niebezpieczny { color: var(--niebezpieczny); }
+.edytor-ramka { display: flex; align-items: stretch; margin-top: 12px; border: 1px solid var(--linia-mocna); background: var(--powierzchnia); }
+.numery-wierszy { flex: none; margin: 0; padding: 16px 10px 16px 12px; min-width: 3.5em; text-align: right; color: var(--tekst-2); background: var(--powierzchnia-chlodna); border-right: 1px solid var(--linia); font: 400 0.8125rem/1.55 var(--kroj-mono); overflow: hidden; user-select: none; white-space: pre; }
+.edytor-ramka .edytor-pliku { margin-top: 0; border: 0; flex: 1; min-width: 0; }
+.kol-wybor { width: 2.5rem; text-align: center; }
+.kol-wybor input { width: 18px; height: 18px; accent-color: var(--przycisk-tlo); }
+.tabela-plikow tr.zaznaczony td { background: var(--powierzchnia-chlodna); }
+.pasek-zaznaczonych { margin-bottom: 12px; padding: 10px 14px; border: 1px solid var(--zloto-linia); background: #FFFBEA; }
+.podglad-obrazu { display: block; max-width: 100%; max-height: 75vh; margin: 8px 0 16px; border: 1px solid var(--linia); background: repeating-conic-gradient(#f2f2f2 0% 25%, #fff 0% 50%) 0 0 / 16px 16px; }
 .edytor-pliku { display: block; width: 100%; min-height: 65vh; margin-top: 12px; padding: 16px; border: 1px solid var(--linia-mocna); background: var(--powierzchnia); color: var(--tekst-silny); font: 400 0.8125rem/1.55 var(--kroj-mono); tab-size: 4; resize: vertical; white-space: pre; overflow: auto; }
 .edytor-pliku:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
 .tabela-plikow .kol-nazwa { min-width: 11rem; }
@@ -911,8 +919,9 @@ const app = {
   logowanieTrwa: false,
   logowanie: { krok: "haslo" },
   profil: { dane: null, trwa: false, blad: null, pobrano: 0, formularz: {}, komunikaty: {}, zajete: null },
-  pliki: { klucz: null, dane: null, blad: null, trwa: false, zajete: null, komunikat: null, zmianaNazwy: null, usuwany: null, nowy: null, wysylanie: null, zastap: null, przejdz: null },
-  edycja: { klucz: null, dane: null, blad: null, trwa: false, tresc: "", zapisywanie: false, komunikat: null },
+  pliki: { klucz: null, dane: null, blad: null, trwa: false, zajete: null, komunikat: null, zmianaNazwy: null, usuwany: null, nowy: null, wysylanie: null, zastap: null, przejdz: null,
+    zaznaczone: new Set(), usuwanieZaznaczonych: false, szukanie: { wzor: "", trwa: false, wynik: null, blad: null } },
+  edycja: { klucz: null, dane: null, blad: null, trwa: false, tresc: "", zapisywanie: false, komunikat: null, podglad: null },
   serwery: { formularz: { konto: "admin" }, dodawanie: null, blad: null, zajete: false, pobrano: false, czasomierz: null, usuwany: null, bladUsuwania: null },
   petla: null,
 };
@@ -1091,7 +1100,7 @@ function id(nazwa) {
 
 /* ---------- Uzgadnianie drzewa (zachowuje fokus, przewijanie i podpowiedzi przy odświeżaniu) ---------- */
 
-const WLASCIWOSCI_DO_KOPIOWANIA = ["onclick", "oninput", "onchange", "onkeydown", "onpointermove", "onpointerleave", "onfocus", "onblur", "ontoggle", "onsubmit", "ondragover", "ondragleave", "ondrop", "daneWykresu"];
+const WLASCIWOSCI_DO_KOPIOWANIA = ["onclick", "oninput", "onchange", "onkeydown", "onscroll", "onpointermove", "onpointerleave", "onfocus", "onblur", "ontoggle", "onsubmit", "ondragover", "ondragleave", "ondrop", "daneWykresu"];
 const ATRYBUTY_ZACHOWANE = new Set(["aria-describedby"]);
 
 function kluczWezla(w) {
@@ -1119,6 +1128,7 @@ function uzgodnijWezel(stary, nowy) {
   for (const w of WLASCIWOSCI_DO_KOPIOWANIA) {
     if (stary[w] !== nowy[w]) stary[w] = nowy[w];
   }
+  if (stary.nodeName === "INPUT" && stary.type === "checkbox") stary.checked = nowy.hasAttribute("checked");
   if (stary.nodeName === "INPUT" || stary.nodeName === "TEXTAREA") return;
   uzgodnijDzieci(stary, nowy);
 }
@@ -4827,7 +4837,9 @@ function wierszPliku(t, w) {
       h("button", { type: "button", klasa: "link-akcji", onclick: () => { pl.zmianaNazwy = { nazwa: w.nazwa, nowa: w.nazwa }; pl.usuwany = null; odswiezWidok(); } }, "Zmień nazwę"),
       h("button", { type: "button", klasa: "link-akcji niebezpieczny", onclick: () => { pl.usuwany = w.nazwa; pl.zmianaNazwy = null; odswiezWidok(); } }, "Usuń"));
   }
-  return h("tr", { klucz: "plik|" + w.nazwa },
+  return h("tr", { klucz: "plik|" + w.nazwa, klasa: pl.zaznaczone.has(w.nazwa) ? "zaznaczony" : null },
+    h("td", { klasa: "kol-wybor" }, h("input", { type: "checkbox", klucz: "wybor|" + w.nazwa, "aria-label": "Zaznacz " + w.nazwa, checked: pl.zaznaczone.has(w.nazwa) ? true : null,
+      onchange: (e) => { if (e.target.checked) pl.zaznaczone.add(w.nazwa); else pl.zaznaczone.delete(w.nazwa); odswiezWidok(); } })),
     h("td", { klasa: "kol-nazwa" }, nazwa, w.typ === "dowiazanie" && w.cel ? h("span", { klasa: "cel-dowiazania" }, "→ " + w.cel) : null),
     h("td", { klasa: "kol-liczba" }, w.typ === "plik" ? bajty(w.rozmiar) : ""),
     h("td", { klasa: "kol-data" }, dataGodzina(w.zmieniono) || "—"),
@@ -4843,6 +4855,7 @@ function widokPliki(t) {
   if (pl.klucz !== klucz) {
     if (pl.klucz && pl.klucz.split("|")[0] !== t.serwer) pl.komunikat = null;
     pl.zmianaNazwy = null; pl.usuwany = null; pl.nowy = null; pl.zastap = null; pl.przejdz = null;
+    pl.zaznaczone = new Set(); pl.usuwanieZaznaczonych = false; pl.szukanie = { wzor: "", trwa: false, wynik: null, blad: null };
     if (pl.trwa !== klucz) pobierzListe(t.serwer, t.sciezka);
   }
   const d = pl.klucz === klucz ? pl.dane : null;
@@ -4859,6 +4872,21 @@ function widokPliki(t) {
       h("label", { klasa: "przycisk przycisk-maly", klucz: "wyslij", tabindex: "0", onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.querySelector("input").click(); } } },
         "Wyślij pliki", h("input", { type: "file", multiple: true, hidden: true, klucz: "wyslij-pole|" + klucz, onchange: (e) => { const f = Array.from(e.target.files || []); e.target.value = ""; wyslijPliki(t.serwer, t.sciezka, f, false); } })),
       h("button", { type: "button", klasa: "przycisk-ikona", klucz: "odswiez", etykieta: "Odśwież", onclick: () => pobierzListe(t.serwer, t.sciezka) }, ikona("odswiez"))));
+  const sz = pl.szukanie;
+  const szukaj = () => szukajPlikow(t.serwer, t.sciezka);
+  const szukanie = h("div", { klasa: "rzad-przyciskow idz-do", klucz: "szukanie" },
+    polePlikow("szukaj-pole|" + klucz, sz.wzor, (v) => { sz.wzor = v; }, szukaj, () => { pl.szukanie = { wzor: "", trwa: false, wynik: null, blad: null }; odswiezWidok(); }, "Szukaj w tym katalogu"),
+    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: sz.trwa ? true : null, onclick: szukaj }, ikona("lupa"), sz.trwa ? "Szukam…" : "Szukaj"),
+    sz.wynik || sz.blad ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.szukanie = { wzor: "", trwa: false, wynik: null, blad: null }; odswiezWidok(); } }, "Wyczyść wyniki") : null);
+  const zaznaczone = d ? d.wpisy.filter((w) => pl.zaznaczone.has(w.nazwa)) : [];
+  const pasekZaznaczonych = zaznaczone.length ? h("div", { klasa: "rzad-przyciskow pasek-zaznaczonych", klucz: "zaznaczone", rola: "region", "aria-label": "Zaznaczone pliki" },
+    h("strong", null, "Zaznaczono: " + zaznaczone.length),
+    pl.usuwanieZaznaczonych
+      ? [h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null, onclick: () => usunZaznaczone(t.serwer, t.sciezka, zaznaczone.map((w) => w.nazwa)) }, pl.zajete ? "Usuwam…" : "Usuń zaznaczone (" + zaznaczone.length + ")"),
+        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = false; odswiezWidok(); } }, "Anuluj")]
+      : [zaznaczone.some((w) => w.typ === "plik") ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzZaznaczone(t.serwer, t.sciezka, zaznaczone.filter((w) => w.typ === "plik").map((w) => w.nazwa)) }, "Pobierz zaznaczone") : null,
+        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = true; odswiezWidok(); } }, "Usuń zaznaczone"),
+        h("button", { type: "button", klasa: "link-akcji", onclick: () => { pl.zaznaczone = new Set(); odswiezWidok(); } }, "Odznacz")]) : null;
   const idzDo = h("div", { klasa: "rzad-przyciskow idz-do", klucz: "idz-do" },
     polePlikow("idz-do-pole", pl.przejdz === null ? t.sciezka : pl.przejdz, (v) => { pl.przejdz = v; }, przejdz, () => { pl.przejdz = null; odswiezWidok(); }, "Ścieżka katalogu"),
     h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: przejdz }, "Przejdź"));
@@ -4891,7 +4919,9 @@ function widokPliki(t) {
   } else {
     lista = h("div", { klasa: "tabela-plikow-ramka", klucz: "ramka|" + klucz },
       h("table", { klasa: "tabela-plikow" },
-        h("thead", null, h("tr", null, h("th", { scope: "col", klasa: "kol-nazwa" }, "Nazwa"), h("th", { scope: "col", klasa: "kol-liczba" }, "Rozmiar"), h("th", { scope: "col", klasa: "kol-data" }, "Zmieniono"), h("th", { scope: "col", klasa: "kol-prawa" }, "Prawa i właściciel"), h("th", { scope: "col", klasa: "kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
+        h("thead", null, h("tr", null, h("th", { scope: "col", klasa: "kol-wybor" }, h("input", { type: "checkbox", klucz: "wybor-wszystkie|" + klucz, "aria-label": "Zaznacz wszystkie",
+          checked: d.wpisy.length && pl.zaznaczone.size === d.wpisy.length ? true : null,
+          onchange: (e) => { pl.zaznaczone = e.target.checked ? new Set(d.wpisy.map((w) => w.nazwa)) : new Set(); odswiezWidok(); } })), h("th", { scope: "col", klasa: "kol-nazwa" }, "Nazwa"), h("th", { scope: "col", klasa: "kol-liczba" }, "Rozmiar"), h("th", { scope: "col", klasa: "kol-data" }, "Zmieniono"), h("th", { scope: "col", klasa: "kol-prawa" }, "Prawa i właściciel"), h("th", { scope: "col", klasa: "kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
         h("tbody", null, d.wpisy.map((w) => wierszPliku(t, w)))),
       d.obcieto ? h("p", { klasa: "przyciszone" }, "Pokazano " + d.wpisy.length + " z " + d.razem + " wpisów.") : null);
   }
@@ -4901,7 +4931,95 @@ function widokPliki(t) {
     ondragleave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) { pl.przeciaganie = false; odswiezWidok(); } },
     ondrop: (e) => { e.preventDefault(); pl.przeciaganie = false; wyslijPliki(t.serwer, t.sciezka, Array.from(e.dataTransfer.files || []), false); },
   }, lista);
-  return Object.assign(baza, { tresc: [h("div", { klasa: "blok", klucz: "eksplorator" }, pasek, idzDo, nowy, kom, zastap, wys, strefa)] });
+  const wynikiSzukania = sz.blad ? komunikat("krytyczne", sz.blad) : sz.wynik ? trescWynikowSzukania(t, sz.wynik) : null;
+  return Object.assign(baza, { tresc: [h("div", { klasa: "blok", klucz: "eksplorator" }, pasek, idzDo, szukanie, nowy, kom, zastap, wys, wynikiSzukania || pasekZaznaczonych, wynikiSzukania ? null : strefa)] });
+}
+async function szukajPlikow(serwer, sciezka) {
+  const sz = app.pliki.szukanie;
+  if (sz.trwa || !sz.wzor.trim()) return;
+  sz.trwa = true;
+  sz.blad = null;
+  odswiezWidok();
+  const w = await zapytaniePlikow("/api/pliki/szukaj", { serwer, sciezka, wzor: sz.wzor.trim() }, 90000);
+  sz.trwa = false;
+  sz.wynik = w.ok ? w.dane : null;
+  sz.blad = w.ok ? null : w.blad;
+  odswiezWidok();
+}
+function trescWynikowSzukania(t, wynik) {
+  const wyniki = tablica(wynik.wyniki);
+  if (!wyniki.length) return pustyKomunikat("Nic nie znaleziono dla „" + wynik.wzor + "”.", "info");
+  return h("div", { klasa: "tabela-plikow-ramka", klucz: "wyniki-szukania" },
+    h("p", { klasa: "przyciszone" }, "Znaleziono: " + wyniki.length + (wynik.przerwane ? " (pokazano pierwsze wyniki; zawęź szukanie)" : "")),
+    h("table", { klasa: "tabela-plikow" },
+      h("thead", null, h("tr", null, h("th", { scope: "col" }, "Ścieżka"), h("th", { scope: "col", klasa: "kol-liczba" }, "Rozmiar"), h("th", { scope: "col", klasa: "kol-data" }, "Zmieniono"))),
+      h("tbody", null, wyniki.map((w) => {
+        const katalogowy = w.typ === "katalog" || (w.typ === "dowiazanie" && w.cel_katalog);
+        const adres = katalogowy ? adresPlikow(t.serwer, w.sciezka) : adresEdycji(t.serwer, w.sciezka);
+        return h("tr", { klucz: "wynik|" + w.sciezka },
+          h("td", { klasa: "kol-nazwa" }, h("a", { href: adres, klasa: "nazwa-pliku" }, ikona(katalogowy ? "katalog" : "plik"), h("span", null, w.sciezka))),
+          h("td", { klasa: "kol-liczba" }, w.typ === "plik" ? bajty(w.rozmiar) : ""),
+          h("td", { klasa: "kol-data" }, dataGodzina(w.zmieniono) || "—"));
+      }))));
+}
+async function usunZaznaczone(serwer, katalog, nazwy) {
+  const pl = app.pliki;
+  if (pl.zajete) return;
+  pl.zajete = "zaznaczone";
+  pl.komunikat = null;
+  odswiezWidok();
+  const nieudane = [];
+  for (const nazwa of nazwy) {
+    const w = await zapytaniePlikow("/api/pliki/usun", { serwer, sciezka: polaczSciezke(katalog, nazwa) });
+    if (!w.ok) nieudane.push(nazwa + (w.blad ? ": " + w.blad : ""));
+  }
+  pl.zajete = null;
+  pl.usuwanieZaznaczonych = false;
+  pl.zaznaczone = new Set();
+  const usuniete = nazwy.length - nieudane.length;
+  pl.komunikat = nieudane.length
+    ? { ok: false, tekst: "Usunięto " + usuniete + " z " + nazwy.length + ". Nie udało się: " + nieudane.join("; ") }
+    : { ok: true, tekst: "Przeniesiono do kosza: " + usuniete + "." };
+  odswiezListe();
+  odswiezWidok();
+}
+async function pobierzZaznaczone(serwer, katalog, nazwy) {
+  for (const nazwa of nazwy) {
+    await pobierzPlik(serwer, polaczSciezke(katalog, nazwa));
+    await new Promise((gotowe) => setTimeout(gotowe, 400));
+  }
+}
+const ROZSZERZENIA_OBRAZOW = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
+async function adresPodgladu(serwer, sciezka) {
+  const w = await zapytaniePlikow("/api/pliki/pobierz", { serwer, sciezka, podglad: true });
+  return w.ok ? app.adres + "/api/pliki/plik?t=" + encodeURIComponent(w.dane.token) : null;
+}
+async function wczytajPodglad(t) {
+  const ed = app.edycja;
+  const klucz = t.serwer + "|" + t.sciezka;
+  if (ed.podglad && ed.podglad.klucz === klucz) return;
+  ed.podglad = { klucz, adres: null };
+  // Polityka treści strony wpuszcza obrazy tylko jako data:, więc obraz jest pobierany i zamieniany na adres data:.
+  const adres = await adresPodgladu(t.serwer, t.sciezka);
+  let dane = null;
+  if (adres) {
+    try {
+      const odp = await fetch(adres, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+      if (odp.ok) {
+        const blob = await odp.blob();
+        dane = await new Promise((gotowe) => { const r = new FileReader(); r.onload = () => gotowe(r.result); r.onerror = () => gotowe(null); r.readAsDataURL(blob); });
+      }
+    } catch (_) {
+      dane = null;
+    }
+  }
+  if (ed.podglad && ed.podglad.klucz === klucz) { ed.podglad.adres = dane; ed.podglad.blad = !dane; odswiezWidok(); }
+}
+async function otworzPodgladPdf(t) {
+  const okno = window.open("", "_blank");
+  const adres = await adresPodgladu(t.serwer, t.sciezka);
+  if (okno && adres) okno.location = adres;
+  else if (okno) okno.close();
 }
 async function wczytajEdycje(t) {
   const ed = app.edycja;
@@ -4935,6 +5053,10 @@ async function zapiszEdycje(t) {
   } else if (w.blad) ed.komunikat = { ok: false, tekst: w.blad };
   odswiezWidok();
 }
+function numeryWierszy(tekst) {
+  const ile = (tekst.match(/\n/g) || []).length + 1;
+  return Array.from({ length: ile }, (_, i) => String(i + 1)).join("\n");
+}
 function widokEdycji(t) {
   const ed = app.edycja;
   const klucz = t.serwer + "|" + t.sciezka;
@@ -4949,9 +5071,17 @@ function widokEdycji(t) {
   }
   if (!ed.dane) {
     const binarny = ed.kodBledu === "plik-binarny" || ed.kodBledu === "za-duzy";
-    return Object.assign(baza, { tresc: [h("div", { klasa: "blok", klucz: "blad-edycji" }, komunikat(binarny ? "info" : "krytyczne", ed.blad),
+    const obraz = binarny && ROZSZERZENIA_OBRAZOW.test(t.sciezka);
+    const pdf = binarny && /\.pdf$/i.test(t.sciezka);
+    if (obraz) wczytajPodglad(t);
+    return Object.assign(baza, { tresc: [h("div", { klasa: "blok", klucz: "blad-edycji" },
+      obraz ? null : komunikat(binarny ? "info" : "krytyczne", ed.blad),
+      obraz && ed.podglad && ed.podglad.adres ? h("img", { klasa: "podglad-obrazu", src: ed.podglad.adres, alt: nazwa, klucz: "podglad|" + klucz }) : null,
+      obraz && ed.podglad && ed.podglad.blad ? komunikat("uwaga", "Nie udało się wczytać podglądu. Możesz pobrać plik.") : null,
+      obraz && !(ed.podglad && (ed.podglad.adres || ed.podglad.blad)) ? h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Wczytuję podgląd…") : null,
       h("p", { klasa: "rzad-przyciskow" },
-        binarny ? h("button", { type: "button", klasa: "przycisk przycisk-maly", onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
+        pdf ? h("button", { type: "button", klasa: "przycisk przycisk-maly", onclick: () => otworzPodgladPdf(t) }, "Otwórz podgląd") : null,
+        binarny ? h("button", { type: "button", klasa: ["przycisk", "przycisk-maly", pdf ? "przycisk-obrys" : null], onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
         h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Wróć do katalogu")))] });
   }
   const kom = ed.komunikat ? h("p", { klasa: ed.komunikat.ok ? "sukces-okna" : "blad-pola", rola: ed.komunikat.ok ? "status" : "alert", klucz: "kom-edycji" }, ikona(ed.komunikat.ok ? "ok" : "krytyczne"), h("span", null, ed.komunikat.tekst)) : null;
@@ -4964,13 +5094,21 @@ function widokEdycji(t) {
           !ed.dane.nowy ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
           h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Zamknij"))),
       kom,
+      h("div", { klasa: "edytor-ramka", klucz: "edytor-ramka" },
+      h("pre", { klasa: "numery-wierszy", "aria-hidden": "true", klucz: "numery|" + klucz }, numeryWierszy(ed.tresc)),
       h("textarea", { id: "edytor-pliku", klasa: "edytor-pliku", klucz: "edytor|" + klucz + "|" + (ed.dane.zmieniono_ns || "nowy"), spellcheck: "false", autocapitalize: "off", wrap: "off", "aria-label": "Treść pliku " + nazwa,
         wartosc: ed.tresc,
-        oninput: (e) => { ed.tresc = e.target.value; if (!ed.zmienione) { ed.zmienione = true; odswiezWidok(); } },
+        onscroll: (e) => { const n = e.target.parentNode.querySelector(".numery-wierszy"); if (n) n.scrollTop = e.target.scrollTop; },
+        oninput: (e) => {
+          ed.tresc = e.target.value;
+          const n = e.target.parentNode.querySelector(".numery-wierszy");
+          if (n) { const tekst = numeryWierszy(ed.tresc); if (n.textContent !== tekst) n.textContent = tekst; n.scrollTop = e.target.scrollTop; }
+          if (!ed.zmienione) { ed.zmienione = true; odswiezWidok(); }
+        },
         onkeydown: (e) => {
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); zapiszEdycje(t); }
           else if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); e.target.setRangeText("\t", e.target.selectionStart, e.target.selectionEnd, "end"); ed.tresc = e.target.value; }
-        } }))],
+        } })))],
   });
 }
 function widokBrak(t, zdanie) {

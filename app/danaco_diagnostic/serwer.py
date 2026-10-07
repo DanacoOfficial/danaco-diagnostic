@@ -17,6 +17,7 @@ MAKS_TRESC_B = 16 * 1024
 # Zapis pliku tekstowego z eksploratora: do 2 MiB tekstu, w JSON nawet kilka razy więcej przez znaki ucieczki.
 MAKS_TRESC_ZAPISU_B = 12 * 1024 * 1024
 LIMIT_WYSYLANIA_S = 600
+LIMIT_SZUKANIA_S = 60
 IP_FREEBIND = getattr(socket, "IP_FREEBIND", 15)
 MAKS_POLACZEN = 64
 LIMIT_CZASU_POLACZENIA_S = 20
@@ -68,6 +69,7 @@ STATUSY_BLEDOW = {
     "usuwanie-nieudane": HTTPStatus.INTERNAL_SERVER_ERROR,
     "przerwane": HTTPStatus.BAD_REQUEST,
     "blad-systemu": HTTPStatus.INTERNAL_SERVER_ERROR,
+    "podglad-niedostepny": HTTPStatus.CONFLICT,
 }
 NAGLOWKI_STALE = (
     ("Cache-Control", "no-store"),
@@ -372,7 +374,13 @@ class Obsluga(BaseHTTPRequestHandler):
         if not isinstance(sciezka, str) or not sciezka.startswith("/"):
             raise BladAkcji("sciezka-niepoprawna", "Niepoprawna ścieżka.")
         self.usluga.pliki.polecenie(serwer, "pobierz", {"sciezka": sciezka})  # nieznany serwer: odmowa od razu
-        self._json({"ok": True, "token": self.usluga.pliki.token_pobrania(serwer, sciezka, self.zrodlo())})
+        podglad = zadanie.get("podglad") is True
+        self._json({"ok": True, "token": self.usluga.pliki.token_pobrania(serwer, sciezka, self.zrodlo(), podglad)})
+
+    def _pliki_szukaj(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        wynik = self.usluga.pliki.json(serwer, "szukaj", {"sciezka": zadanie.get("sciezka"), "wzor": zadanie.get("wzor")}, czas_s=LIMIT_SZUKANIA_S)
+        self._json({"ok": True, **wynik})
 
     def _pliki_plik(self) -> None:
         """Pobranie pliku linkiem z jednorazowym tokenem (przeglądarka otwiera go bez nagłówka Authorization)."""
@@ -382,14 +390,17 @@ class Obsluga(BaseHTTPRequestHandler):
         dziennik.akcja("info", akcja="pliki-pobierz", serwer=pobranie.serwer, cel={"sciezka": pobranie.sciezka}, zrodlo=self.zrodlo(),
                        wynik="ok", zdarzenie="wykonanie")
         nazwa = naglowek["nazwa"]
+        typ = naglowek.get("typ") if pobranie.podglad else None
         zastepcza = "".join(z if z.isascii() and z.isprintable() and z not in '"\\' else "_" for z in nazwa) or "plik"
         try:
             self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Type", typ or "application/octet-stream")
             self.send_header("Content-Length", str(naglowek["rozmiar"]))
-            self.send_header("Content-Disposition", f"attachment; filename=\"{zastepcza}\"; filename*=UTF-8''{quote(nazwa, safe='')}")
+            sposob = "inline" if typ else "attachment"
+            self.send_header("Content-Disposition", f"{sposob}; filename=\"{zastepcza}\"; filename*=UTF-8''{quote(nazwa, safe='')}")
             self.send_header("Connection", "close")
-            for nazwa_naglowka, wartosc in NAGLOWKI_STALE:
+            # Podgląd obrazu strona pobiera przez fetch (zamienia go na adres data:), więc odpowiedź niesie nagłówki CORS.
+            for nazwa_naglowka, wartosc in list(NAGLOWKI_STALE) + self._naglowki_cors():
                 self.send_header(nazwa_naglowka, wartosc)
             self.end_headers()
             while kawalek := proces.stdout.read(1024 * 1024):
@@ -512,6 +523,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/pliki/nazwa"): self._pliki_nazwa,
             ("POST", "/api/pliki/usun"): self._pliki_usun,
             ("POST", "/api/pliki/pobierz"): self._pliki_pobierz,
+            ("POST", "/api/pliki/szukaj"): self._pliki_szukaj,
             ("GET", "/api/pliki/plik"): self._pliki_plik,
             ("POST", "/api/pliki/wyslij"): self._pliki_wyslij,
             ("POST", "/api/serwery/dodaj"): self._dodaj_serwer,

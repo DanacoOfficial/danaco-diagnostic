@@ -9,12 +9,14 @@ na stdout; pobranie wypisuje wiersz JSON z nazwą i rozmiarem, a po nim surowe b
 
 import grp
 import json
+import mimetypes
 import os
 import pwd
 import shutil
 import stat
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, BinaryIO
@@ -26,6 +28,12 @@ MAKS_DLUGOSC_NAZWY = 255
 KAWALEK_B = 1024 * 1024
 LIMIT_USUWANIA_S = 600
 KOD_ODMOWY = 2
+MAKS_WYNIKOW_SZUKANIA = 500
+LIMIT_SZUKANIA_S = 20.0
+# Systemy pseudoplikowe pomijane przy szukaniu (ogromne i bez prawdziwych plików).
+POMIJANE_PRZY_SZUKANIU = frozenset({"/proc", "/sys", "/dev", "/run"})
+# Podgląd w przeglądarce: tylko typy, które przeglądarka pokaże bezpiecznie (bez HTML i SVG ze skryptami).
+TYPY_PODGLADU = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp", "application/pdf"})
 # Katalogi, których eksplorator nie usuwa i nie przemianowuje (całe drzewa systemu i danych).
 CHRONIONE = frozenset({
     "/", "/bin", "/boot", "/dev", "/etc", "/home", "/lib", "/lib32", "/lib64", "/proc", "/root", "/run", "/sbin",
@@ -277,11 +285,41 @@ def usun(p: str, rm_kosz: Path | None) -> dict[str, Any]:
     return {"sciezka": p}
 
 
-def pobierz(p: str, wyjscie: BinaryIO) -> None:
+def szukaj(p: str, wzor: Any) -> dict[str, Any]:
+    """Pliki i katalogi pod `p`, których nazwa zawiera `wzor` (bez rozróżniania wielkości liter)."""
+    if not isinstance(wzor, str) or not wzor.strip() or len(wzor) > 200:
+        raise BladPliku("dane-niepoprawne", "Wpisz, czego szukać.")
+    if not os.path.isdir(p):
+        raise BladPliku("nie-katalog", f"{p} nie jest katalogiem.")
+    szukane = wzor.strip().casefold()
+    termin = time.monotonic() + LIMIT_SZUKANIA_S
+    wyniki: list[dict[str, Any]] = []
+    przerwane = False
+    for katalog, podkatalogi, pliki in os.walk(p, onerror=lambda _blad: None):
+        podkatalogi[:] = [d for d in podkatalogi if os.path.join(katalog, d) not in POMIJANE_PRZY_SZUKANIU]
+        for nazwa in podkatalogi + pliki:
+            if szukane in nazwa.casefold():
+                try:
+                    wpis = _wpis(katalog, nazwa)
+                except OSError:
+                    continue
+                wpis["sciezka"] = os.path.join(katalog, nazwa)
+                wyniki.append(wpis)
+        if len(wyniki) >= MAKS_WYNIKOW_SZUKANIA or time.monotonic() > termin:
+            przerwane = True
+            break
+    return {"sciezka": p, "wzor": wzor.strip(), "wyniki": wyniki[:MAKS_WYNIKOW_SZUKANIA], "przerwane": przerwane}
+
+
+def pobierz(p: str, wyjscie: BinaryIO, podglad: bool = False) -> None:
     st = _plik_zwykly(p)
+    typ = mimetypes.guess_type(p)[0]
+    if podglad and typ not in TYPY_PODGLADU:
+        raise BladPliku("podglad-niedostepny", "Tego pliku nie da się pokazać na stronie. Możesz go pobrać.")
     try:
         with open(p, "rb") as plik:
-            wyjscie.write(json.dumps({"nazwa": os.path.basename(p), "rozmiar": st.st_size}, ensure_ascii=False).encode() + b"\n")
+            naglowek = {"nazwa": os.path.basename(p), "rozmiar": st.st_size, "typ": typ if podglad else None}
+            wyjscie.write(json.dumps(naglowek, ensure_ascii=False).encode() + b"\n")
             shutil.copyfileobj(plik, wyjscie, KAWALEK_B)
     except OSError as blad:
         raise _odmowa_systemu(blad, p) from blad
@@ -332,8 +370,10 @@ def wykonaj(operacja: str, parametry: Any, rm_kosz: Path | None, wejscie: Binary
     if operacja == "usun":
         return usun(p, rm_kosz)
     if operacja == "pobierz":
-        pobierz(p, wyjscie)
+        pobierz(p, wyjscie, parametry.get("podglad") is True)
         return None
+    if operacja == "szukaj":
+        return szukaj(p, parametry.get("wzor"))
     raise BladPliku("operacja-nieznana", f"Nieznana operacja: {operacja}.")
 
 

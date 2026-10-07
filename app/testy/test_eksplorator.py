@@ -103,7 +103,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         wyjscie = io.BytesIO()
         e.pobierz(self.k + "/obraz.bin", wyjscie)
         naglowek, _, dane = wyjscie.getvalue().partition(b"\n")
-        self.assertEqual(json.loads(naglowek), {"nazwa": "obraz.bin", "rozmiar": 6})
+        self.assertEqual(json.loads(naglowek), {"nazwa": "obraz.bin", "rozmiar": 6, "typ": None})
         self.assertEqual(dane, b"\x89PNG\x00\x01")
         self.assertEqual(self.kod(e.pobierz, self.k + "/A-katalog", io.BytesIO()), "nie-plik")
 
@@ -174,3 +174,26 @@ class TestPlikowSerwerow(PrzypadekZKatalogiem):
                 with self.assertRaises(BladAkcji) as kontekst:
                     p.json("danaco-web", "lista", {"sciezka": "/x"})
                 self.assertEqual(kontekst.exception.kod, oczekiwany)
+
+
+class TestSzukaniaIPodgladu(PrzypadekZKatalogiem):
+    def test_szukanie_po_fragmencie_nazwy(self) -> None:
+        (self.katalog / "a" / "b").mkdir(parents=True)
+        (self.katalog / "a" / "b" / "Caddyfile").write_text("x", encoding="utf-8")
+        (self.katalog / "caddy-notatki.txt").write_text("x", encoding="utf-8")
+        (self.katalog / "inny.txt").write_text("x", encoding="utf-8")
+        wynik = e.szukaj(str(self.katalog), "CADDY")
+        self.assertEqual(sorted(w["sciezka"] for w in wynik["wyniki"]), sorted([str(self.katalog / "a" / "b" / "Caddyfile"), str(self.katalog / "caddy-notatki.txt")]))
+        self.assertFalse(wynik["przerwane"])
+        with self.assertRaises(BladPliku):
+            e.szukaj(str(self.katalog), "  ")
+
+    def test_podglad_tylko_obrazow_i_pdf(self) -> None:
+        (self.katalog / "zdjecie.png").write_bytes(b"\x89PNG")
+        (self.katalog / "strona.html").write_text("<script>", encoding="utf-8")
+        wyjscie = io.BytesIO()
+        e.pobierz(str(self.katalog / "zdjecie.png"), wyjscie, podglad=True)
+        self.assertEqual(json.loads(wyjscie.getvalue().partition(b"\n")[0])["typ"], "image/png")
+        with self.assertRaises(BladPliku) as kontekst:
+            e.pobierz(str(self.katalog / "strona.html"), io.BytesIO(), podglad=True)
+        self.assertEqual(kontekst.exception.kod, "podglad-niedostepny")

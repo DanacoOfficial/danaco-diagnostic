@@ -15,8 +15,8 @@ const ETAPY_DODAWANIA = ["dostep", "instalacja", "polaczenie"];
 // Eksplorator plików: mały system plików w pamięci (katalog → wpisy, plik → treść).
 function nowePliki() {
   return {
-    "/": ["etc", "danaco"], "/etc": ["caddy", "hosts", "obraz.bin"], "/etc/caddy": ["Caddyfile"], "/danaco": [],
-    pliki: { "/etc/hosts": "127.0.0.1 localhost\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null },
+    "/": ["etc", "danaco"], "/etc": ["caddy", "hosts", "obraz.bin", "logo.png"], "/etc/caddy": ["Caddyfile"], "/danaco": [],
+    pliki: { "/etc/hosts": "127.0.0.1 localhost\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null, "/etc/logo.png": null },
   };
 }
 let pliki = nowePliki();
@@ -120,6 +120,11 @@ http.createServer((zadanie, wynik) => {
       return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s, rozmiar: tresc.length });
     }
     if (adresBezZapytania === "/api/pliki/plik") {
+      if (/token-podgladu/.test(zapytanie || "")) {
+        const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC", "base64");
+        wynik.writeHead(200, { "Content-Type": "image/png", "Content-Disposition": 'inline; filename="logo.png"', "Access-Control-Allow-Origin": zadanie.headers.origin || "*" });
+        return wynik.end(png);
+      }
       wynik.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Disposition": 'attachment; filename="plik.txt"' });
       return wynik.end("zawartosc");
     }
@@ -244,8 +249,15 @@ http.createServer((zadanie, wynik) => {
         return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s });
       }
       case "/api/pliki/pobierz":
+        if (cialo.podglad) { licznik.podglad = cialo.sciezka; return odpowiedz(zadanie, wynik, 200, { ok: true, token: "token-podgladu" }); }
         licznik.pobierany = cialo.sciezka;
         return odpowiedz(zadanie, wynik, 200, { ok: true, token: "token-pobrania" });
+      case "/api/pliki/szukaj": {
+        licznik.szukanie = cialo;
+        const wyniki = Object.keys(pliki.pliki).filter((s) => s.startsWith(cialo.sciezka === "/" ? "/" : cialo.sciezka + "/") && s.slice(s.lastIndexOf("/") + 1).toLowerCase().includes(cialo.wzor.toLowerCase()))
+          .map((s) => Object.assign(wpisPliku(s.slice(0, s.lastIndexOf("/")) || "/", s.slice(s.lastIndexOf("/") + 1)), { sciezka: s }));
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, wzor: cialo.wzor, wyniki, przerwane: false });
+      }
       case "/api/sesja/aktywnosc":
         licznik.aktywnosc += 1;
         return odpowiedz(zadanie, wynik, 200, { ok: true });

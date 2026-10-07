@@ -39,6 +39,7 @@ class Pobranie:
     sciezka: str
     zrodlo: str
     wygasa: float
+    podglad: bool = False
 
 
 def _odmowa(kod_wyjscia: int, bledy: bytes, serwer: str) -> BladAkcji:
@@ -99,7 +100,7 @@ class PlikiSerwerow:
 
     # --- pobieranie ----------------------------------------------------------------------------
 
-    def token_pobrania(self, serwer: str, sciezka: str, zrodlo: str) -> str:
+    def token_pobrania(self, serwer: str, sciezka: str, zrodlo: str, podglad: bool = False) -> str:
         token = secrets.token_urlsafe(24)
         with self._blokada:
             teraz = self._zegar()
@@ -107,7 +108,7 @@ class PlikiSerwerow:
                 del self._pobrania[stary]
             while len(self._pobrania) >= MAKS_TOKENOW:
                 self._pobrania.popitem(last=False)
-            self._pobrania[token] = Pobranie(serwer, sciezka, zrodlo, teraz + WAZNOSC_TOKENU_S)
+            self._pobrania[token] = Pobranie(serwer, sciezka, zrodlo, teraz + WAZNOSC_TOKENU_S, podglad)
         return token
 
     def odbierz_pobranie(self, token: str, zrodlo: str) -> Pobranie:
@@ -119,7 +120,8 @@ class PlikiSerwerow:
 
     def otworz_pobranie(self, pobranie: Pobranie) -> tuple[subprocess.Popen, dict[str, Any]]:
         """Proces wypisujący plik i jego nagłówek (nazwa, rozmiar); dane czyta się dalej z `proces.stdout`."""
-        proces = self._proces(pobranie.serwer, "pobierz", {"sciezka": pobranie.sciezka}, wejscie=False)
+        parametry: dict[str, Any] = {"sciezka": pobranie.sciezka, **({"podglad": True} if pobranie.podglad else {})}
+        proces = self._proces(pobranie.serwer, "pobierz", parametry, wejscie=False)
         assert proces.stdout is not None and proces.stderr is not None
         naglowek = proces.stdout.readline(MAKS_BLAD_B)
         try:

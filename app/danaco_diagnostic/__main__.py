@@ -121,7 +121,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     polecenia.add_parser("wykonaj-podpisane", help="wykonuje polecenie podpisane przez serwer naprawczy (JSON na stdin)")
     polecenia.add_parser("sprawdz", help="samokontrola instalacji")
     pliki = polecenia.add_parser("pliki", help="operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout)")
-    pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij"))
+    pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij", "szukaj"))
     pliki.add_argument("parametry", help="parametry operacji jako obiekt JSON")
     return parser
 
