@@ -288,7 +288,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | A | Statystyki odwiedzin: dzienniki Caddy obu serwerów (wszystkie witryny i usługi klienckie, testowe osobno), lokalizacja DB-IP Lite (miasto, firma; odświeżanie co miesiąc), Search Console (konto usługi; weryfikacja danaco-lex.pl przez DNS), pełne IP 90 dni, potem tylko miasto i kraj, zbiorcze bezterminowo | do zrobienia |
 | B | Pomiar czasu na stronie: skrypt bez ciasteczek i bez zapisu w przeglądarce na danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl; zdanie w polityce prywatności | do zrobienia |
 | 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | do zrobienia |
-| 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | do zrobienia |
+| 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | zbudowane na gałęzi `funkcja-strony`, czeka na weryfikację i wydanie |
 | 10 | Aplikacja na telefon (PWA): ikona, odcisk, powiadomienia push o alarmach | do zrobienia |
 | 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | do zrobienia |
 | 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | do zrobienia |
@@ -310,3 +310,9 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 
 ## Następny krok
 Nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026”, od A. Potem etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii), gdy będzie pierwsza udana kopia Veeam. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
+
+- 07.10.2026, funkcja 9 (gałąź `funkcja-strony`): sprawdzanie stron i usług firmy z zewnątrz. Opis w README (sekcja „Strony i usługi
+  firmy”). Pułapki: Stalwart odrzuca nazwę EHLO bez kropki (ustawienie `strony.nazwa_ehlo`) i dławi więcej niż 5 połączeń na sekundę
+  z jednego adresu (stąd odstęp `odstep_poczty_s`); biblioteka http.client zamyka połączenie przy odpowiedzi bez treści, więc
+  certyfikat czytamy przed odpowiedzią; heredoc Caddy może mieć argumenty po znaczniku (`HTML 401`). Nowe pole ustawień `strony`
+  dopisuje instalator z plików startowych; nowy katalog `dane/` tworzy instalator.

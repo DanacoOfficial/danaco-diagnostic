@@ -82,6 +82,89 @@ def _kontener(nazwa: str, obraz: str, stan: str, teraz: datetime, **pola: Any) -
     return wynik
 
 
+def _cel_strony(id_celu: str, nazwa: str, serwer: str, *, typ: str = "https", grupa: str = "witryny", rodzaj: str = "witryna", kody: tuple[int, ...] = (200,),
+                port: int | None = None, protokol: str | None = None, poziom_maks: str = "krytyczny", uwaga: str | None = None, przekierowanie: str | None = None) -> dict[str, Any]:
+    return {
+        "id": id_celu, "nazwa": nazwa, "typ": typ, "grupa": grupa, "rodzaj": rodzaj, "host": nazwa.split(",")[0], "serwer": serwer, "sciezka": "/", "port": port, "protokol": protokol,
+        "kody": list(kody), "przekierowanie": przekierowanie, "tresc": None, "poziom_maks": poziom_maks, "uwaga": uwaga, "adresy_oczekiwane": ["203.0.113.10"],
+    }
+
+
+def _wynik_strony(id_celu: str, droga: str, teraz: datetime, *, stan: str = "ok", potwierdzony: str | None = None, kod: int | None = 200, czas_ms: int | None = 80,
+                  certyfikat_dni: int | None = 60, powody: list[str] | None = None, od_s: int = 86400, bledy: int = 0, dostepnosc: tuple[float | None, float | None, float | None] = (100.0, 100.0, 99.98),
+                  przerwy: list[dict[str, Any]] | None = None, szereg: list[int | None] | None = None, poziom_alarmu: str | None = None) -> dict[str, Any]:
+    return {
+        "id": id_celu, "droga": droga, "stan": stan, "potwierdzony": potwierdzony or stan, "poziom_alarmu": poziom_alarmu, "kod": kod, "czas_ms": czas_ms,
+        "certyfikat_dni": certyfikat_dni, "certyfikat_do": _iso(teraz + timedelta(days=certyfikat_dni)) if certyfikat_dni is not None else None, "dns_zgodny": True,
+        "dns_adresy": ["203.0.113.10"], "powody": powody or [], "sprawdzono": _iso(teraz - timedelta(seconds=30)), "od": _iso(teraz - timedelta(seconds=od_s)),
+        "nieudane_z_rzedu": bledy, "dostepnosc": {"h24": dostepnosc[0], "d7": dostepnosc[1], "d30": dostepnosc[2]}, "przerwy": przerwy or [],
+        "szereg": szereg if szereg is not None else [70 + (i * 7) % 40 for i in range(60)],
+    }
+
+
+def alarm_strony(teraz: datetime) -> dict[str, Any]:
+    """Alarm krytyczny o stronie drugiego serwera, w kształcie z `alarmy.py` (obszar `strony`, cel to identyfikator strony)."""
+    return {
+        "id": "strony:https:e-kancelaria.app:krytyczny", "poziom": "krytyczny", "obszar": "strony", "od": _iso(teraz - timedelta(minutes=14)), "cel": "https:e-kancelaria.app",
+        "tekst": "Strona e-kancelaria.app nie działa od 14 min (sprawdzono z zewnątrz). Serwer odmówił połączenia — usługa na tym porcie nie działa.",
+        "rada": "Sprawdź, czy serwer danaco-server działa oraz czy działa na nim brama Caddy i usługa tej strony.",
+    }
+
+
+def sekcja_stron(teraz: datetime, serwer: str) -> dict[str, Any]:
+    """Sekcja `strony` stanu serwera: własne cele (sprawdzane lokalnie) i cele drugiego serwera (sprawdzane z zewnątrz), z jedną awarią i kilkoma uwagami."""
+    inny = "danaco-server" if serwer == "danaco-nexus" else "danaco-nexus"
+    nexus = [
+        _cel_strony("https:nexus.danaco-nexus.pl", "nexus.danaco-nexus.pl", "danaco-nexus", grupa="uslugi", rodzaj="usluga"),
+        _cel_strony("https:danaco-nexus.pl", "danaco-nexus.pl", "danaco-nexus"),
+        _cel_strony("https:www.danaco-nexus.pl", "www.danaco-nexus.pl", "danaco-nexus", kody=(301,), przekierowanie="https://danaco-nexus.pl/"),
+        _cel_strony("https:test.danaco-nexus.pl", "test.danaco-nexus.pl", "danaco-nexus", grupa="testowe", rodzaj="testowa", kody=(401,), poziom_maks="informacja"),
+        _cel_strony("poczta:mail.danaco-nexus.pl:587", "mail.danaco-nexus.pl, port 587 (wysyłanie)", "danaco-nexus", typ="poczta", grupa="poczta", rodzaj="poczta", port=587, protokol="smtp"),
+        _cel_strony("poczta:mail.danaco-nexus.pl:993", "mail.danaco-nexus.pl, port 993 (odbieranie IMAP przez TLS)", "danaco-nexus", typ="poczta", grupa="poczta", rodzaj="poczta", port=993, protokol="imaps"),
+    ]
+    server = [
+        _cel_strony("https:danaco-lex.pl", "danaco-lex.pl", "danaco-server"),
+        _cel_strony("https:e-kancelaria.app", "e-kancelaria.app", "danaco-server"),
+        _cel_strony("https:mcp.danaco-core.pl", "mcp.danaco-core.pl", "danaco-server", grupa="uslugi", rodzaj="usluga", kody=(401,)),
+        _cel_strony("https:naharnowicz.com.pl", "naharnowicz.com.pl", "danaco-server", grupa="testowe", rodzaj="zaparkowana", kody=(404,), poziom_maks="informacja"),
+        _cel_strony("https:danaco-core.pl", "danaco-core.pl", "danaco-server", rodzaj="domena", poziom_maks="informacja",
+                    uwaga="Domena wskazuje na ten serwer, ale konfiguracja Caddy nie ma dla niej witryny, więc strona pod tym adresem się nie otworzy."),
+        _cel_strony("poczta:mail.danaco-group.pl:25", "mail.danaco-group.pl, port 25 (poczta przychodząca)", "danaco-server", typ="poczta", grupa="poczta", rodzaj="poczta", port=25, protokol="smtp"),
+        _cel_strony("poczta:mail.danaco-group.pl:465", "mail.danaco-group.pl, port 465 (wysyłanie przez TLS)", "danaco-server", typ="poczta", grupa="poczta", rodzaj="poczta", port=465, protokol="smtps"),
+    ]
+    przerwa_trwa = [{"od": _iso(teraz - timedelta(minutes=14)), "do": None, "powod": "Serwer odmówił połączenia — usługa na tym porcie nie działa."},
+                    {"od": _iso(teraz - timedelta(days=3, hours=2)), "do": _iso(teraz - timedelta(days=3, hours=2) + timedelta(minutes=9)), "powod": "Certyfikat wygasł."}]
+    awaria_szereg = [70 + (i * 5) % 30 for i in range(46)] + [None] * 7 + [None, None, None, None, None, None, None]
+    wlasne = nexus if serwer == "danaco-nexus" else server
+    cudze = server if serwer == "danaco-nexus" else nexus
+    wyniki = []
+    for c in wlasne:
+        wyniki.append(_wynik_strony(c["id"], "lokalnie", teraz, kod=None if c["typ"] == "poczta" else c["kody"][0],
+                                    stan="ok" if c["id"] not in ("https:e-kancelaria.app", "https:danaco-core.pl") else "blad",
+                                    potwierdzony="blad" if c["id"] in ("https:e-kancelaria.app", "https:danaco-core.pl") else None))
+    for c in cudze:
+        zwykly = {"stan": "ok", "kod": None if c["typ"] == "poczta" else c["kody"][0]}
+        if c["id"] == "https:e-kancelaria.app":
+            wynik = _wynik_strony(c["id"], "zewnatrz", teraz, stan="blad", kod=None, czas_ms=None, certyfikat_dni=None, powody=["Serwer odmówił połączenia — usługa na tym porcie nie działa."],
+                                  od_s=14 * 60, bledy=7, dostepnosc=(98.3, 99.7, 99.8), przerwy=przerwa_trwa, szereg=awaria_szereg, poziom_alarmu="krytyczny")
+        elif c["id"] == "https:danaco-lex.pl":
+            wynik = _wynik_strony(c["id"], "zewnatrz", teraz, stan="uwaga", certyfikat_dni=9, powody=["Certyfikat wygasa za 9 dni."], od_s=3600, bledy=3, poziom_alarmu="ostrzezenie")
+        elif c["id"] == "https:danaco-core.pl":
+            wynik = _wynik_strony(c["id"], "zewnatrz", teraz, stan="blad", kod=None, czas_ms=None, certyfikat_dni=None, od_s=7200, bledy=60, dostepnosc=(0.0, 0.0, 0.0),
+                                  powody=[c["uwaga"], "Nie udało się nawiązać bezpiecznego połączenia (TLS)."], poziom_alarmu="informacja")
+        elif c["typ"] == "poczta":
+            wynik = _wynik_strony(c["id"], "zewnatrz", teraz, kod=None, czas_ms=4 + len(c["id"]) % 5)
+        else:
+            wynik = _wynik_strony(c["id"], "zewnatrz", teraz, **zwykly)
+        wyniki.append(wynik)
+    alarmy = [] if serwer == "danaco-server" else [{
+        "poziom": "krytyczny", "klucz": "https:e-kancelaria.app", "cel": "https:e-kancelaria.app", "od": _iso(teraz - timedelta(minutes=14)), "serwer": inny, "nazwa": "e-kancelaria.app",
+        "tekst": "Strona e-kancelaria.app nie działa od 14 min (sprawdzono z zewnątrz). Serwer odmówił połączenia — usługa na tym porcie nie działa.",
+        "rada": "Sprawdź, czy serwer danaco-server działa oraz czy działa na nim brama Caddy i usługa tej strony."}]
+    return {"dostepne": True, "zmierzono": _iso(teraz - timedelta(seconds=30)), "co_ile_s": 120, "adresy_wlasne": ["203.0.113.10"], "cele": [*wlasne, *cudze], "wyniki": wyniki,
+            "alarmy": alarmy, "ostrzezenia": []}
+
+
 def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
     krytyczny = _proces(1, "systemd", "init.scope", teraz, akcje=(), blokada="To pierwszy proces systemu (systemd). Jego zakończenie zatrzymałoby cały serwer.", ryzyko="wysokie", uzytkownik="root",
                         blokada_rodzaj="pierwszy-proces", polecenie="/sbin/init")
@@ -174,6 +257,7 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
         "alarmy": [
             {"id": "dysk:psi-io_full10:krytyczny", "poziom": "krytyczny", "obszar": "dysk", "tekst": "Programy stoją, bo dysk nie nadąża z odczytem i zapisem (37% czasu w ostatnich 10 sekundach). Serwer zwalnia.",
              "od": _iso(teraz - timedelta(minutes=1)), "cel": None, "rada": "Sprawdź, czy trwa duże kopiowanie albo kopia zapasowa. Jeśli nie, przejrzyj procesy czekające na dysk."},
+            alarm_strony(teraz),
             {"id": "dysk:/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco:ostrzezenie", "poziom": "ostrzezenie", "obszar": "dysk",
              "tekst": "Dysk /mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco jest zapełniony w 91% (zostało 9 GiB). Gdy miejsce się skończy, programy nie zapiszą danych — usuń zbędne pliki.",
              "od": _iso(teraz - timedelta(minutes=30)), "cel": "/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco",
@@ -185,6 +269,7 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
             {"id": "proces:zombie-544240:informacja", "poziom": "informacja", "obszar": "proces", "tekst": "Proces setup.sh (PID 544240) zakończył pracę, ale od 3 dni 12 godz. pozostaje na liście procesów (zombie), bo program nadrzędny minio nie odebrał informacji o jego końcu. Nie zajmuje pamięci; zniknie po zakończeniu programu nadrzędnego.",
              "od": _iso(teraz - timedelta(days=3)), "cel": 544240, "rada": "Zwykle nic nie trzeba robić: wpis nie zajmuje zasobów i zniknie po zakończeniu programu nadrzędnego."}],
         "trend": _trend(teraz),
+        "strony": sekcja_stron(teraz, "danaco-nexus"),
     }
 
 
@@ -197,6 +282,7 @@ def serwer_drugi(teraz: datetime) -> dict[str, Any]:
     stan["siec"]["sasiedzi"] = [{"serwer": "danaco-nexus", "droga": "ssh", "osiagalny": True, "opoznienie_ms": 2.6, "ostatni_kontakt": _iso(teraz), "powod": None}]
     stan["procesy"] = {"liczba": 120, "watki": 700, "zombie": [], "sieroty": [], "zapomniane": [], "wiszace": [], "zatrzymane": []}
     stan["sesje"] = {"claude": [], "katalogi": []}
+    stan["strony"] = sekcja_stron(teraz, "danaco-server")
     return stan
 
 

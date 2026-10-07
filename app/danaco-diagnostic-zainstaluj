@@ -15,7 +15,7 @@ uzycie() {
 	cat <<'EOF'
 Użycie: danaco-diagnostic-zainstaluj [opcje]
 
-  --wyjscie <katalog>   katalog wyjścia (index.html, README.md, app/, diagnostic-config/, logs/); domyślnie ten z
+  --wyjscie <katalog>   katalog wyjścia (index.html, README.md, app/, diagnostic-config/, logs/, dane/); domyślnie ten z
                         istniejących ustawień, a przy pierwszej instalacji /danaco-services/danaco-diagnostic
   --serwer <nazwa>      nazwa serwera (domyślnie nazwa hosta); wybiera diagnostic-config/ustawienia-<nazwa>.json
   --zdalnie <alias>     po instalacji tutaj wdraża to samo na inny serwer przez SSH (alias z ~/.ssh/config);
@@ -159,11 +159,12 @@ krok_synchronizacja() {
 		|| blad "Brak ustawień startowych dla serwera $SERWER (diagnostic-config/ustawienia-$SERWER.json)"
 	if [ "$ZRODLO" != "$WYJSCIE" ]; then
 		utworz_katalog_nadrzedny
-		install -d -m 0755 "$WYJSCIE" "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs"
+		install -d -m 0755 "$WYJSCIE" "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs" "$WYJSCIE/dane"
 		# --delete-excluded: katalog usuniętego modułu z samym __pycache__ też ma zniknąć z wyjścia.
 		rsync -a --delete --delete-excluded --chmod=D0755,F0644 --exclude='__pycache__' --exclude='/WERSJA' "$ZRODLO/app/" "$WYJSCIE/app/"
 		rsync -a --delete --chmod=D0755,F0644 --exclude='/ustawienia.json' "$ZRODLO/diagnostic-config/" "$WYJSCIE/diagnostic-config/"
 		install -m 0644 "$ZRODLO/logs/README.md" "$WYJSCIE/logs/README.md"
+		install -m 0644 "$ZRODLO/dane/README.md" "$WYJSCIE/dane/README.md"
 		install -m 0644 "$ZRODLO/README.md" "$WYJSCIE/README.md"
 	fi
 	[ -n "$WERSJA" ] || WERSJA=$(wersja_z_repozytorium)
@@ -172,11 +173,15 @@ krok_synchronizacja() {
 }
 
 krok_prawa() {
+	# Instalacja w miejscu (źródło równe wyjściu) mogła powstać przed dodaniem katalogu dane/.
+	install -d -m 0755 "$WYJSCIE/dane"
 	if [ -z "$KORZEN" ]; then
 		chown -R root:root "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs" "$WYJSCIE/README.md"
-		chown root:root "$WYJSCIE"
+		chown root:root "$WYJSCIE" "$WYJSCIE/dane"
 	fi
-	chmod 0755 "$WYJSCIE"
+	# W dane/ usługa zapisuje historię stron, więc instalator zmienia tylko sam katalog i jego opis, a nie zawartość.
+	chmod 0755 "$WYJSCIE" "$WYJSCIE/dane"
+	[ ! -f "$WYJSCIE/dane/README.md" ] || chmod 0644 "$WYJSCIE/dane/README.md"
 	find "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs" -type d -exec chmod 0755 {} + -exec chmod g-s {} +
 	find "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs" -type f -exec chmod 0644 {} +
 	chmod 0644 "$WYJSCIE/README.md"
@@ -360,7 +365,7 @@ wdroz_zdalnie() {
 	q_wersja=$(printf '%q' "${WERSJA:-nieznana}")
 	info "Wdrażam na $alias ($wyjscie_zdalne)."
 	ssh_zdalnie "$cel" "sudo -n sh -c 'p=\$(dirname \"\$1\"); [ -d \"\$p\" ] || { d=\$(dirname \"\$p\"); [ -d \"\$d\" ] || install -d -m 0755 -o root -g root \"\$d\"; install -d -m 0755 -o \$(id -u admin 2>/dev/null || echo 0) -g \$(id -g admin 2>/dev/null || echo 0) \"\$p\"; }; install -d -m 0755 -o root -g root \"\$2\"' sh $q_wyjscie $q_tymczasowy"
-	tar -C "$ZRODLO" --exclude='__pycache__' --exclude='.git' -c app diagnostic-config logs README.md \
+	tar -C "$ZRODLO" --exclude='__pycache__' --exclude='.git' -c app diagnostic-config logs dane README.md \
 		| ssh_zdalnie "$cel" "sudo -n tar -x --no-same-owner -C $q_tymczasowy"
 	local zdalna_komenda="sudo -n $q_tymczasowy/app/danaco-diagnostic-zainstaluj --serwer $q_alias --wyjscie $q_wyjscie --wersja $q_wersja --usun-zrodlo"
 	if [ -r "$KLUCZ" ]; then

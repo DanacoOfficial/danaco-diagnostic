@@ -24,6 +24,7 @@ eksplorator plików, profil właściciela oraz dodawanie i usuwanie serwerów. A
 | `app/` | program: pakiet Pythona, szablon strony, szablony plików systemowych, instalator, testy (opis: `app/README.md`) | admin | tak |
 | `diagnostic-config/` | konfiguracja: żywe `ustawienia.json` i wartości startowe serwerów (opis: `diagnostic-config/README.md`) | admin, instalator | tak |
 | `logs/` | dziennik akcji naprawczych `akcje-RRRR-MM.jsonl` (opis: `logs/README.md`) | usługa | tak |
+| `dane/` | trwałe dane usługi: historia dostępności stron i usług z 30 dni, lista celów drugiego serwera (opis: `dane/README.md`) | usługa | tak |
 
 Repozytorium ma też katalog `dokumentacja/` (stan i dziennik rozbudowy, opis `dokumentacja/README.md`) i plik `ruff.toml`
 (reguły lintera); do katalogu usługi instalator ich nie kopiuje.
@@ -58,6 +59,8 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 
 | Adres | Strona |
 |---|---|
+| `#/strony` | Strony i usługi firmy: lista z kolorem stanu, czasem odpowiedzi, dniami ważności certyfikatu i dostępnością z 24 godzin, 7 i 30 dni, w grupach Witryny, Usługi dla klientów, Poczta i Testowe (zwinięte) |
+| `#/strony/<identyfikator>` | szczegóły pozycji: stan, wykres czasu odpowiedzi, sprawdzenia z zewnątrz i z własnego serwera, przerwy z 30 dni |
 | `#/` | pulpit: kafelki serwerów z oceną („Wszystko w porządku”, „Wymaga uwagi”, „Wymaga reakcji”, „Brak łączności”), mini-miernikami i wstęgą ostatniej godziny, lista „Co wymaga uwagi” z radą, ostatnie naprawy |
 | `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 14 kafelków obszarów |
 | `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, kontenery, procesy, maszyny, sieć, sesje, kosz, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
@@ -336,6 +339,30 @@ usługi.
 **Kopie zapasowe** (obszar `#/serwer/<serwer>/kopie`, moduł `kopie.py`): co 10 min odczyt `veeamconfig` (zadania, ostatnie
 sesje, punkty przywracania) przez `systemd-run`, bo usługa ma `PrivateTmp`. Alarm krytyczny, gdy nie ma udanej kopii typu
 Backup od ponad 36 h; nieudana ostatnia próba daje ostrzeżenie z opisem błędu po polsku.
+
+**Strony i usługi firmy** (widok `#/strony`, moduły `strony.py`, `strony_cele.py`, `strony_sondy.py`, `strony_historia.py`,
+`caddy_odczyt.py`, `dns_publiczny.py`; ustawienie `strony`, domyślnie wyłączone, włączone w plikach startowych danaco-nexus
+i danaco-server):
+- Cele powstają same: strony z konfiguracji Caddy tego serwera (`/etc/caddy/Caddyfile` i importy), porty poczty z rekordów MX
+  domen (host MX wskazujący na ten serwer, porty 25, 465, 587, 993 plus `poczta_porty_dodatkowe`), domeny wskazujące na serwer
+  bez witryny w Caddy (poziom informacji). Oczekiwany stan wynika z konfiguracji (przekierowanie całej witryny, hasło dla wszystkich,
+  odpowiedź stała, domyślnie 200); wyjątki daje `nadpisania` (np. aplikacja za logowaniem odpowiadająca 302 albo 401). Ręcznie:
+  `dodatkowe` (strona https, port tcp albo poczty), `wylaczone` (wzorce nazw). Grupy: `grupy` (wzorce nazw; domyślnie testowe
+  `test.*`, `test-*`, `*.test.*` i poczta `mail.*`, `mta-sts.*`, `autoconfig.*`, `autodiscover.*`).
+- Droga sprawdzania: każdy serwer sprawdza cele drugiego „z zewnątrz” (publiczny DNS z `1.1.1.1` i `8.8.8.8`, połączenie z
+  publicznym adresem, bez 127.0.0.1) — ta droga decyduje o alarmach — oraz własne cele „lokalnie” przez ten sam publiczny adres.
+  Wynik lokalny nie daje alarmu, chyba że drugi serwer nie ma świeżych wyników z zewnątrz (nie działa). Lista celów drugiego serwera
+  idzie w jego stanie (sekcja `strony.cele`) i jest zapisywana w `dane/`. Cykl co `co_ile_s` (120 s), do `rownolegle` (6) zapytań naraz.
+- Strona: GET `/` z User-Agent `danaco-diagnostic`, bez podążania za przekierowaniami, treść czytana tylko przy oczekiwanym
+  fragmencie (`tresc`); kod, czas, certyfikat (dni, nazwa, zaufanie), zgodność DNS z adresami serwera (`dopuszczone_sieci_dns`
+  dla sieci pośredniczących). Poczta: połączenie, powitanie, TLS albo STARTTLS z ważnym certyfikatem; połączenia z jednym serwerem
+  poczty co `odstep_poczty_s` (0,3 s), bo Stalwart przyjmuje z jednego adresu najwyżej 5 połączeń na sekundę.
+- Alarm: nieudane sprawdzenie jest powtarzane (`ponowienia`), awaria wymaga `potwierdzenia` (2) kolejnych cykli, uwaga —
+  `potwierdzenia_uwagi` (3). Krytyczny: strona albo usługa nie działa; ostrzeżenie: certyfikat poniżej 14 dni, odpowiedź wolniejsza
+  niż 8 s, inny kod niż oczekiwany; informacja: cele testowe, zaparkowane i domeny bez witryny. Od `prog_skupienia` (4) krytycznych
+  alarmów jednego serwera powstaje jeden zbiorczy. Alarm znika sam po powrocie, a e-mail o krytycznym wysyła `powiadomienia_alarmow`
+  z danaco-nexus — danaco-server nie wysyła e-maila o awarii danaco-nexus (decyzja właściciela).
+- Historia: `dane/strony-historia.json` (liczniki godzinowe, przerwy z czasem trwania, szereg czasów odpowiedzi do wykresu).
 
 **Powiadomienia e-mail o alarmach** (`powiadomienia_alarmow.py`, tylko serwer z ustawioną pocztą, dziś danaco-nexus): alarm
 krytyczny albo brak łączności z serwerem po 3 min trwania daje e-mail do właściciela, przypomnienie co 24 h; stan wysyłek w
