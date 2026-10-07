@@ -286,7 +286,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | Nr | Funkcja | Stan |
 |---|---|---|
 | A | Statystyki odwiedzin: dzienniki Caddy obu serwerów (wszystkie witryny i usługi klienckie, testowe osobno), lokalizacja DB-IP Lite (miasto, firma; odświeżanie co miesiąc), Search Console (konto usługi; weryfikacja danaco-lex.pl przez DNS), pełne IP 90 dni, potem tylko miasto i kraj, zbiorcze bezterminowo | do zrobienia |
-| B | Pomiar czasu na stronie: skrypt bez ciasteczek i bez zapisu w przeglądarce na danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl; zdanie w polityce prywatności | do zrobienia |
+| B | Pomiar czasu na stronie: skrypt bez ciasteczek i bez zapisu w przeglądarce na danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl; zdanie w polityce prywatności | faza 1 gotowa na gałęzi `funkcja-pomiar` (skrypt `app/pomiar/o.js`, testy, instalator, samokontrola); łatki Caddy i zmiany witryn przygotowane, nic nie wdrożono; czeka faza 2 (wydanie, Caddy, witryny) |
 | 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | do zrobienia |
 | 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | do zrobienia |
 | 10 | Aplikacja na telefon (PWA): ikona, odcisk, powiadomienia push o alarmach | do zrobienia |
@@ -294,6 +294,19 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | do zrobienia |
 | 6 | Kosz w eksploratorze: przeglądanie i przywracanie | do zrobienia |
 | 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | do zrobienia |
+
+## Funkcja B: pomiar czasu na stronie (gałąź `funkcja-pomiar`)
+- Stan 07.10.2026 (faza 1, bez wdrożenia): `app/pomiar/o.js` (format `/_o?v=1&e=<w|k>&i&s&r&c&p&w&h`), testy statyczne
+  `test_pomiar.py` i przeglądarkowe `test_pomiar_przegladarka.py` (scenariusze w `app/testy/pomiar/`), kontrola pliku w
+  samokontroli instalacji. Instalator nie wymagał zmiany: `app/pomiar/` jedzie razem z `app/` (0755/0644).
+- Decyzje właściciela: bez ciasteczek i bez zapisu w przeglądarce, bez identyfikatorów między odsłonami, jedno zdanie w
+  polityce prywatności każdej witryny, `globalPrivacyControl` i `doNotTrack` wyłączają wysyłkę, `app.danaco-nexus.pl` poza
+  pomiarem.
+- Pułapki: brama Caddy musi podawać `/_o.js` i odpowiadać 204 na `/_o` w każdej witrynie przed ogólnym `handle` lub
+  proxy (łatki poza repozytorium programu); `app.danaco-nexus.pl` ładuje ten sam `index.html` co `nexus.`, więc bez trasy
+  `/_o.js` dostałby odpowiedź aplikacji zamiast skryptu; program odczyta dane z dzienników dopiero po scaleniu funkcji A.
+- Do zrobienia po scaleniu: faza 2 (wydanie programu, Caddy na obu serwerach, wydania witryn) i odczyt parametrów `/_o`
+  w statystykach funkcji A.
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

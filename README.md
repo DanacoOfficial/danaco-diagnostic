@@ -21,7 +21,7 @@ eksplorator plików, profil właściciela oraz dodawanie i usuwanie serwerów. A
 |---|---|---|---|
 | `README.md` | ten opis: cel, obsługa, instalacja, rozdział „Stan i API” | admin | tak |
 | `index.html` | strona diagnostyki bez danych serwerów, tylko z adresami usługi (tylko w katalogu usługi, nie w repozytorium) | `danaco-diagnostic.service` | nie (odtwarzany co minutę) |
-| `app/` | program: pakiet Pythona, szablon strony, szablony plików systemowych, instalator, testy (opis: `app/README.md`) | admin | tak |
+| `app/` | program: pakiet Pythona, szablon strony, skrypt pomiaru witryn, szablony plików systemowych, instalator, testy (opis: `app/README.md`) | admin | tak |
 | `diagnostic-config/` | konfiguracja: żywe `ustawienia.json` i wartości startowe serwerów (opis: `diagnostic-config/README.md`) | admin, instalator | tak |
 | `logs/` | dziennik akcji naprawczych `akcje-RRRR-MM.jsonl` (opis: `logs/README.md`) | usługa | tak |
 
@@ -93,6 +93,15 @@ wiszące w stanie D, zombie oraz aktywne sesje Claude) nie mają przycisku: zami
 kończyć. Sesja Claude Code jest aktywna, dopóki używa procesora (ponad 0,5% w ostatnich 10 minutach) albo w ostatnich
 30 minutach zapisała transkrypt lub zdarzenie niezakończonej sesji; sesja bez śladów na dysku jest uznawana za aktywną
 przez pierwszą godzinę działania.
+
+## Pomiar czasu na stronie witryn
+Katalog `app/pomiar/` zawiera skrypt `o.js`, który witryny firmy (www.danaco-group.pl, danaco-lex.pl, e-kancelaria.app,
+danaco-nexus.pl, nexus.danaco-nexus.pl) ładują z własnej domeny pod `/_o.js`. Skrypt mierzy czas widoczności karty i
+przewinięcie, nie używa ciasteczek ani zapisu w przeglądarce, nie wysyła nic przy GPC i Do Not Track i działa tylko na
+liście hostów wpisanej w pliku. Dane idą pod `/_o` w parametrach adresu, a brama Caddy odpowiada 204, więc trafiają do
+dzienników dostępu razem z adresem IP i danymi przeglądarki. Instalator wdraża katalog razem z `app/` (prawa 0755 i 0644),
+a samokontrola (`sprawdz`) pilnuje, że plik jest czytelny dla Caddy. Format parametrów: `app/pomiar/README.md`; brama Caddy
+(`/_o.js` i `/_o`) jest konfigurowana poza programem, w plikach Caddy obu serwerów.
 
 ## Instalacja i aktualizacja
 Wydanie na produkcję idzie zawsze przez `app/danaco-diagnostic-wydanie wydaj` (konto admin, czyste repozytorium):
