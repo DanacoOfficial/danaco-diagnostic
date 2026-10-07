@@ -13,9 +13,10 @@ import signal
 import threading
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
-from . import kontenery, maszyny, procesy, sesje, system, uslugi
+from . import aktualizacje, kontenery, maszyny, procesy, sesje, system, uslugi
 from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, Dostep, etykieta_klucza
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
@@ -24,9 +25,11 @@ from .sasiedzi import Sasiedzi
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
+RODZAJE_AKTUALIZACJI = {akcja: rodzaj for rodzaj, akcja in aktualizacje.AKCJE_ZADAN.items()}
 AKCJE = (
     "zakoncz-proces", "restart-uslugi", "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera",
     "sprawdz-dostep", "zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz",
+    *RODZAJE_AKTUALIZACJI,
 )
 AKCJE_ODCZYTU = ("sprawdz-dostep",)
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel")
@@ -130,6 +133,7 @@ WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     "przywroc-klucze-ssh": _cel_pusty,
     "uruchom-ponownie-tunel": _cel_pusty,
     "usun-obcy-klucz": _cel_obcy_klucz,
+    **dict.fromkeys(RODZAJE_AKTUALIZACJI, _cel_pusty),
 }
 
 
@@ -155,6 +159,7 @@ class Akcje:
         self, ustawienia: Ustawienia, uwierzytelnianie: Uwierzytelnianie, sasiedzi: Sasiedzi,
         poprzednia: dict[str, Any] | None = None, sciezka_zrzutu_pamieci: str = SCIEZKA_ZRZUTU_PAMIECI,
         wykonawca: Callable[[list[str], float], tuple[int, str]] = polecenie_systemowe, dostep: Dostep | None = None,
+        korzen: Path = Path("/"),
     ) -> None:
         self.ustawienia = ustawienia
         self.uwierzytelnianie = uwierzytelnianie
@@ -163,7 +168,9 @@ class Akcje:
         self.sciezka_zrzutu_pamieci = sciezka_zrzutu_pamieci
         self.wykonawca = wykonawca
         self.dostep = dostep if dostep is not None else Dostep(ustawienia)
+        self.korzen = korzen
         self._w_toku = {akcja: threading.Lock() for akcja in AKCJE_JEDNOCZESNE_POJEDYNCZO}
+        self._start_aktualizacji = threading.Lock()
 
     # --- punkty wejścia dla warstwy HTTP -------------------------------------------------------
 
@@ -293,7 +300,7 @@ class Akcje:
                        komunikat=komunikat, zlecenie=zlecenie)
 
     def _kontekst(self, z_kontenerami: bool = False) -> Kontekst:
-        k = Kontekst(self.ustawienia, self.poprzednia, wykonawca=self.wykonawca)
+        k = Kontekst(self.ustawienia, self.poprzednia, wykonawca=self.wykonawca, korzen=self.korzen)
         sesje.podlacz(k)
         if z_kontenerami:
             kontenery.zbierz(k)
@@ -311,6 +318,7 @@ class Akcje:
             "przywroc-klucze-ssh": self._przygotuj_przywrocenie_kluczy,
             "uruchom-ponownie-tunel": self._przygotuj_tunel,
             "usun-obcy-klucz": self._przygotuj_usuniecie_obcego_klucza,
+            **{a: (lambda _, a=a: self._przygotuj_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
         }[akcja]
         try:
             return przygotowanie(cel)
@@ -332,6 +340,7 @@ class Akcje:
             "przywroc-klucze-ssh": lambda _: _wynik_z_listy(self.dostep.przywroc_klucze(), "Klucze zgadzają się ze wzorcem. Nie było czego przywracać.", "Klucze przywrócone"),
             "uruchom-ponownie-tunel": lambda _: _wynik_z_listy(self.dostep.uruchom_tunel_ponownie(), "", "Tunel uruchomiony ponownie"),
             "usun-obcy-klucz": lambda cel: {"komunikat": self.dostep.usun_obcy_klucz(cel["konto"], cel["odcisk"])},
+            **{a: (lambda _, a=a: self._rozpocznij_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
         }[akcja]
         blokada = self._w_toku.get(akcja)
         if blokada is not None and not blokada.acquire(blocking=False):
@@ -586,16 +595,92 @@ class Akcje:
             "szczegoly": {"strefa": cel["strefa"], "gniazdo": cel["gniazdo"]},
         }
 
+    # --- aktualizacje systemu ------------------------------------------------------------------
+
+    def _mozna_zaczac_aktualizacje(self, k: Kontekst) -> None:
+        try:
+            aktualizacje.sprawdz_czy_mozna_zaczac(k)
+        except BladZrodla as blad:
+            raise BladAkcji("cel-niedozwolony", str(blad)) from blad
+
+    def _przygotuj_aktualizacje(self, rodzaj: str) -> dict[str, Any]:
+        k = self._kontekst()
+        self._mozna_zaczac_aktualizacje(k)
+        serwer = self.ustawienia.serwer
+        if rodzaj == "sprawdz":
+            return _opis_przygotowania(
+                f"Sprawdzić, czy są nowe aktualizacje na serwerze {serwer}?",
+                [
+                    "Serwer pobierze z internetu aktualną listę pakietów. Niczego nie instaluje i nie zmienia.",
+                    "Sprawdzenie trwa zwykle kilkanaście sekund. Wynik pojawi się w obszarze Aktualizacje.",
+                ],
+                "niskie", "odświeżana jest tylko lista dostępnych pakietów, bez zmian w systemie.",
+                "tak", "Nie ma czego cofać: lista pakietów odświeża się też sama każdej doby.",
+                [("Zadanie", "sprawdzenie listy aktualizacji")],
+            )
+        stan = aktualizacje.zmierz_pakiety(k.wykonawca)
+        liczby = stan["liczby"]
+        bezpieczenstwa = rodzaj == "bezpieczenstwa"
+        czekajace = liczby["bezpieczenstwa"] if bezpieczenstwa else liczby["wszystkie"]
+        if not czekajace:
+            raise BladAkcji(
+                "cel-niedozwolony",
+                "Nie ma teraz poprawek bezpieczeństwa do zainstalowania." if bezpieczenstwa else "Nie ma teraz aktualizacji do zainstalowania.",
+            )
+        nazwy = [p["nazwa"] for p in stan["pakiety"] if not p["wstrzymany"] and (p["bezpieczenstwa"] or not bezpieczenstwa)]
+        ostrzezenia = [
+            "Instalacja działa w tle i trwa zwykle kilka minut. Możesz zamknąć stronę; postęp zobaczysz w obszarze Aktualizacje.",
+            "Podczas instalacji niektóre usługi mogą na chwilę uruchomić się ponownie same. Ta strona nie restartuje usług.",
+            "Po instalacji system może poprosić o ponowne uruchomienie serwera, żeby zacząć używać nowego jądra.",
+        ]
+        if bezpieczenstwa:
+            ostrzezenia.append("Instalator może też usunąć stare, nieużywane jądra, tak jak robi to co noc system.")
+        szczegoly = [
+            ("Do zainstalowania", f"{czekajace} z {liczby['wszystkie']} aktualizacji" if bezpieczenstwa else str(czekajace)),
+            ("Poprawki bezpieczeństwa", str(liczby["bezpieczenstwa"])),
+            ("Pakiety", ", ".join(nazwy[:6]) + (f" i {len(nazwy) - 6} innych" if len(nazwy) > 6 else "")),
+        ]
+        if liczby["wstrzymane"]:
+            szczegoly.append(("Wstrzymane przez Ubuntu", str(liczby["wstrzymane"])))
+        ryzyko, powod = ("niskie", "to te same poprawki, które system instaluje co noc sam.") if bezpieczenstwa else (
+            "srednie", "aktualizacje spoza bezpieczeństwa mogą zmienić działanie programów i usług na serwerze.")
+        return _opis_przygotowania(
+            f"Zainstalować {'poprawki bezpieczeństwa' if bezpieczenstwa else 'wszystkie aktualizacje'} na serwerze {serwer}?",
+            ostrzezenia, ryzyko, powod, "nie", "Zainstalowanych pakietów nie da się wycofać z tej strony.", szczegoly,
+        )
+
+    def _rozpocznij_aktualizacje(self, rodzaj: str) -> dict[str, Any]:
+        k = self._kontekst()
+        with self._start_aktualizacji:
+            self._mozna_zaczac_aktualizacje(k)
+            try:
+                aktualizacje.uruchom_zadanie(k, rodzaj)
+            except BladZrodla as blad:
+                raise BladAkcji("blad-wykonania", str(blad)) from blad
+        if rodzaj == "sprawdz":
+            komunikat = "Sprawdzanie aktualizacji ruszyło w tle. Wynik pojawi się w obszarze Aktualizacje za kilkanaście sekund."
+        else:
+            komunikat = "Instalacja ruszyła w tle. Postęp zobaczysz w obszarze Aktualizacje."
+        return {"komunikat": komunikat, "szczegoly": {}}
+
     # --- restart serwera -----------------------------------------------------------------------
 
     def _restart_juz_zaplanowany(self, k: Kontekst) -> bool:
         kod, tekst = k.uruchom(["systemctl", "is-active", f"{JEDNOSTKA_RESTARTU}.timer"], 5.0)
         return kod == 0 and tekst.strip() == "active"
 
+    def _odmow_gdy_trwa_instalacja(self, k: Kontekst) -> None:
+        """Restart w trakcie instalacji pakietów zostawiłby system z niedokończoną konfiguracją pakietów."""
+        if aktualizacje.zadanie_trwa(k):
+            raise BladAkcji("cel-niedozwolony", "Trwa instalacja aktualizacji. Poczekaj, aż się skończy, i dopiero wtedy uruchom serwer ponownie.")
+        if aktualizacje.apt_zajety(k)["zajety"]:
+            raise BladAkcji("cel-niedozwolony", f"{aktualizacje.KOMUNIKAT_ZAJETEGO_APT} Ponowne uruchomienie serwera w trakcie instalacji pakietów jest niebezpieczne.")
+
     def _przygotuj_restart_serwera(self, _: dict[str, Any]) -> dict[str, Any]:
         k = self._kontekst()
         if self._restart_juz_zaplanowany(k):
             raise BladAkcji("cel-niedozwolony", "Ponowne uruchomienie serwera jest już zaplanowane.")
+        self._odmow_gdy_trwa_instalacja(k)
         sekcja = kontenery.zbierz(k)
         kontenery_dzialajace = sum(1 for c in sekcja["lista"] if c["stan"] == "dziala") if sekcja.get("dostepne") else 0
         k.tabela_procesow = procesy.odczytaj_tabele(k, z_pamiecia=False)
@@ -604,6 +689,7 @@ class Akcje:
             1 for strefa in maszyny.zbierz(k).get("strefy", []) for m in strefa["maszyny"] if m["sesja"] is not None or m["stan"] != "zatrzymana"
         )
         serwer = self.ustawienia.serwer
+        czeka = aktualizacje.restart(k)
         return _opis_przygotowania(
             f"Uruchomić ponownie cały serwer {serwer}?",
             [
@@ -619,7 +705,8 @@ class Akcje:
             ],
             "wysokie", "przerywa pracę wszystkich usług, kontenerów, maszyn wirtualnych i sesji na tym serwerze.",
             "nie", f"Po potwierdzeniu nie da się już tego zatrzymać z tej strony (odliczanie trwa {OPOZNIENIE_RESTARTU_S} sekund).",
-            [("Kontenery działające", str(kontenery_dzialajace)), ("Maszyny z sesją", str(maszyny_z_sesja)), ("Sesje Claude Code", str(sesje_claude))],
+            [("Kontenery działające", str(kontenery_dzialajace)), ("Maszyny z sesją", str(maszyny_z_sesja)), ("Sesje Claude Code", str(sesje_claude)),
+             ("Restart po aktualizacji", "czeka od " + (czas_lokalny(unix_z_iso(czeka["od"]), "%Y-%m-%d %H:%M") or "nieznanej chwili") if czeka["potrzebny"] else "nie jest potrzebny")],
             {"wpisz": serwer, "tekst": f"Aby potwierdzić ponowne uruchomienie, wpisz nazwę serwera: {serwer}"},
         )
 
@@ -627,15 +714,20 @@ class Akcje:
         k = self._kontekst()
         if self._restart_juz_zaplanowany(k):
             raise BladAkcji("cel-niedozwolony", "Ponowne uruchomienie serwera jest już zaplanowane.")
-        kod, _ = k.uruchom([
-            "systemd-run", f"--unit={JEDNOSTKA_RESTARTU}", f"--on-active={OPOZNIENIE_RESTARTU_S}", "--collect", "/usr/bin/systemctl", "reboot",
-        ], 10.0)
+        with self._start_aktualizacji:
+            self._odmow_gdy_trwa_instalacja(k)
+            kod, _ = self._zaplanuj_restart(k)
         if kod != 0:
             raise BladAkcji("blad-wykonania", "Nie udało się zaplanować ponownego uruchomienia serwera.")
         return {
             "komunikat": f"Serwer {self.ustawienia.serwer} uruchomi się ponownie za {OPOZNIENIE_RESTARTU_S} sekund i przez kilka minut będzie niedostępny.",
             "szczegoly": {"za_s": OPOZNIENIE_RESTARTU_S},
         }
+
+    def _zaplanuj_restart(self, k: Kontekst) -> tuple[int, str]:
+        return k.uruchom([
+            "systemd-run", f"--unit={JEDNOSTKA_RESTARTU}", f"--on-active={OPOZNIENIE_RESTARTU_S}", "--collect", "/usr/bin/systemctl", "reboot",
+        ], 10.0)
 
     # --- dostęp: klucze SSH, ustawienia sshd, tunel ----------------------------------------------
 

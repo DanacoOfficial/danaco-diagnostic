@@ -1,4 +1,5 @@
-"""Profil właściciela: adres e-mail do kodów i resetu hasła oraz urządzenia z kluczem dostępu (Windows Hello).
+"""Profil właściciela: adres e-mail do kodów i resetu hasła, urządzenia z kluczem dostępu (Windows Hello) oraz
+urządzenia z powiadomieniami push (subskrypcje przeglądarek).
 
 Plik JSON tylko dla roota (0600). Zapis atomowy pod blokadą — usługa obsługuje żądania równolegle.
 """
@@ -13,6 +14,7 @@ from .kontekst import iso
 from .pliki import zapisz_atomowo
 
 MAKS_URZADZEN = 20
+MAKS_SUBSKRYPCJI = 10
 MAKS_DLUGOSC_NAZWY = 60
 
 
@@ -31,6 +33,7 @@ class Profil:
             raise ValueError(f"Profil {self.sciezka} nie jest obiektem JSON.")
         dane.setdefault("email", self.email_domyslny)
         dane.setdefault("urzadzenia", [])
+        dane.setdefault("powiadomienia", [])
         return dane
 
     def _zapisz(self, dane: dict[str, Any]) -> None:
@@ -75,6 +78,39 @@ class Profil:
                 dane["urzadzenia"] = [u for u in dane["urzadzenia"] if u["id"] != identyfikator]
                 self._zapisz(dane)
             return wpis
+
+    def subskrypcje(self) -> list[dict[str, Any]]:
+        return self.odczyt()["powiadomienia"]
+
+    def dodaj_subskrypcje(self, wpis: dict[str, Any]) -> dict[str, Any]:
+        """Zapisuje subskrypcję push; ta sama (po identyfikatorze) zastępuje poprzednią, bo przeglądarka odnawia adres."""
+        with self._blokada:
+            dane = self._wczytaj()
+            inne = [s for s in dane["powiadomienia"] if s["id"] != wpis["id"]]
+            if len(inne) >= MAKS_SUBSKRYPCJI:
+                raise ValueError("limit-subskrypcji")
+            nowy = {**wpis, "dodano": iso(time.time()), "ostatnio": None}
+            dane["powiadomienia"] = inne + [nowy]
+            self._zapisz(dane)
+            return nowy
+
+    def usun_subskrypcje(self, identyfikator: Any) -> dict[str, Any] | None:
+        with self._blokada:
+            dane = self._wczytaj()
+            wpis = next((s for s in dane["powiadomienia"] if s["id"] == identyfikator), None)
+            if wpis is not None:
+                dane["powiadomienia"] = [s for s in dane["powiadomienia"] if s["id"] != identyfikator]
+                self._zapisz(dane)
+            return wpis
+
+    def subskrypcja_dostarczona(self, identyfikator: str) -> None:
+        with self._blokada:
+            dane = self._wczytaj()
+            for wpis in dane["powiadomienia"]:
+                if wpis["id"] == identyfikator:
+                    wpis["ostatnio"] = iso(time.time())
+                    self._zapisz(dane)
+                    return
 
     def uzyto(self, identyfikator: str, licznik: int) -> None:
         with self._blokada:

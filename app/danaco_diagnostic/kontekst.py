@@ -67,6 +67,7 @@ class Kontekst:
     teraz: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     proc: Path = Path("/proc")
     sys: Path = Path("/sys")
+    korzen: Path = Path("/")
     wykonawca: Callable[[list[str], float], tuple[int, str]] = polecenie_systemowe
     tabela_procesow: list[Any] = field(default_factory=list)
     nazwy_kontenerow: dict[str, str] = field(default_factory=dict)
