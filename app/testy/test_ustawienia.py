@@ -44,6 +44,13 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertEqual(u.progi["dysk_proc"], (70, 90))
         self.assertEqual(u.progi["inody_proc"], (85, 95))
 
+    def test_chronione_zadania_maja_wartosc_domyslna_i_mozna_je_zmienic(self) -> None:
+        self.assertEqual(z_slownika(MINIMALNE).zadania_chronione, ustawienia.ZADANIA_CHRONIONE_DOMYSLNE)
+        self.assertEqual(z_slownika({**MINIMALNE, "zadania_chronione": ["moje-*.timer"]}).zadania_chronione, ("moje-*.timer",))
+        for zla in ("nie lista", [""], [5], [None]):
+            with self.subTest(zla=zla), self.assertRaises(BladUstawien):
+                z_slownika({**MINIMALNE, "zadania_chronione": zla})
+
     def test_odrzuca_bledne_wartosci(self) -> None:
         zle = [
             {**MINIMALNE, "nieznane": 1},

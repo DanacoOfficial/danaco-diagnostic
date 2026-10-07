@@ -36,12 +36,21 @@ USLUGI_CHRONIONE_DOMYSLNE = (
     "ssh.service", "sshd.service", "dbus.service", "systemd-*.service", "docker.service",
     "containerd.service", "danaco-srodowiska.service", "user@*.service",
 )
+# Zadania zaplanowane, których nie wolno wyłączyć ze strony: ich brak po cichu pogarsza bezpieczeństwo albo grozi utratą danych,
+# a właściciel nie zauważy tego od razu. Kosz (zapełniałby dysk), kopie zapasowe, certyfikaty, rotacja dzienników, aktualizacje
+# i sprzątanie systemu, strażnicy i kontrole Danaco oraz sama diagnostyka. Uruchomić zadanie można zawsze (poza ponownym
+# uruchomieniem serwera).
+ZADANIA_CHRONIONE_DOMYSLNE = (
+    "danaco-kosz-czysc.timer", "danaco-kosze.timer", "*kopia*", "*backup*", "veeam*", "*cert*",
+    "logrotate.timer", "apt-daily*.timer", "systemd-*.timer", "fstrim.timer",
+    "*kontrola*", "*straznik*", "*pilnuj*", "danaco-sesje-czysc.timer", "danaco-diagnostic*",
+)
 NAZWY_PEEROW_DOMYSLNE = {"10.77.0.1": "danaco-server", "10.77.0.2": "danaco-nexus", "10.77.0.10": "komputer"}
 POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
-    "rm_kosz", "gniazdo_bramy", "grupa_bramy",
+    "rm_kosz", "gniazdo_bramy", "grupa_bramy", "zadania_chronione",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
 }
@@ -104,6 +113,7 @@ class Ustawienia:
     siec: Siec = field(default_factory=Siec)
     uslugi_restart: tuple[str, ...] = USLUGI_RESTART_DOMYSLNE
     uslugi_chronione: tuple[str, ...] = USLUGI_CHRONIONE_DOMYSLNE
+    zadania_chronione: tuple[str, ...] = ZADANIA_CHRONIONE_DOMYSLNE
     zapomniane: Zapomniane = field(default_factory=Zapomniane)
     progi: dict[str, tuple[float, float]] = field(default_factory=lambda: dict(PROGI_DOMYSLNE))
     co_ile_s: dict[str, int] = field(default_factory=lambda: dict(CO_ILE_DOMYSLNE))
@@ -378,6 +388,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         siec=_siec(dane.get("siec")),
         uslugi_restart=_lista_tekstow(dane, "uslugi_restart", USLUGI_RESTART_DOMYSLNE),
         uslugi_chronione=_lista_tekstow(dane, "uslugi_chronione", USLUGI_CHRONIONE_DOMYSLNE),
+        zadania_chronione=_lista_tekstow(dane, "zadania_chronione", ZADANIA_CHRONIONE_DOMYSLNE),
         zapomniane=_zapomniane(dane.get("zapomniane")),
         progi=_progi(dane.get("progi")),
         co_ile_s=_co_ile(dane.get("co_ile_s")),

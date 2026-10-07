@@ -112,3 +112,10 @@ def oczysc_polecenie(argv: list[str], maks: int = MAKS_DLUGOSC) -> str:
     tekst = re.sub(r"\s+", " ", "".join(znak if znak.isprintable() else " " for znak in tekst)).strip()
     tekst = _maskuj_pozostale(tekst)
     return tekst if len(tekst) <= maks else tekst[: maks - 1] + "…"
+
+
+def oczysc_tekst(tekst: str, maks: int = MAKS_DLUGOSC) -> str:
+    """Wiersz dziennika do pokazania: znaki sterujące zamienione na spacje, sekrety zasłonięte, najwyżej `maks` znaków."""
+    tekst = "".join(znak if znak.isprintable() else " " for znak in tekst[:MAKS_DLUGOSC_WEJSCIA])
+    tekst = _maskuj_pozostale(re.sub(r"\s+", " ", tekst).strip())
+    return tekst if len(tekst) <= maks else tekst[: maks - 1] + "…"
