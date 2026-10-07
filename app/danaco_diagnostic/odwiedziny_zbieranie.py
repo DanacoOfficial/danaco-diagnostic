@@ -66,17 +66,21 @@ UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 CIAG_SZESNASTKOWY = re.compile(r"^[0-9a-f]{16,}$", re.IGNORECASE)
 CIAG_LOSOWY = re.compile(r"^[A-Za-z0-9_]{16,}$")
 CIAG_BASE64 = re.compile(r"^[A-Za-z0-9_-]{22,}$")
+TOKEN_JWT = re.compile(r"^[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$")
+ADRES_EMAIL = re.compile(r"[^@/\s]@[^@/\s]+\.[A-Za-z]{2,}")
 ZNACZNIK_IDENTYFIKATORA = ":id"
 
 
 def wyglada_na_identyfikator(segment: str) -> bool:
-    """Segment ścieżki będący UUID, długim ciągiem szesnastkowym albo losowym (litery z cyframi) bywa kluczem dostępu."""
+    """Segment ścieżki będący UUID, długim ciągiem szesnastkowym albo losowym (litery z cyframi) bywa kluczem dostępu;
+    token JWT i adres e-mail (np. w linku wypisania z listy) to dane, których statystyki nie mogą przechowywać."""
     ma_cyfre = any(z.isdigit() for z in segment)
     ma_litere = any(z.isalpha() for z in segment)
     return bool(
         UUID.match(segment) or CIAG_SZESNASTKOWY.match(segment)
         or (CIAG_LOSOWY.match(segment) and ma_cyfre and ma_litere)
         or (CIAG_BASE64.match(segment) and ma_cyfre and any(z.isupper() or z == "_" for z in segment))
+        or TOKEN_JWT.match(segment) or ADRES_EMAIL.search(segment)
     )
 
 

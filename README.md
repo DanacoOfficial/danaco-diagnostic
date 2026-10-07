@@ -370,7 +370,7 @@ zmiana nazwy i kompresja nie dublują wpisów. Dane trafiają do `dane/odwiedzin
 - **Wizyta**: ten sam adres IP, User-Agent i witryna z przerwami krótszymi niż 30 minut. **Odsłona**: GET dokumentu HTML (typ odpowiedzi
   `text/html`, a bez typu — ścieżka bez rozszerzenia poza `/_next/`, `/api/` itp.) z odpowiedzią 2xx albo 304. Odpowiedzi 4xx i 5xx to
   błędy (osobna lista, 404 z adresami). Żądania `/_o…` (pomiar z witryn, część B) są pomijane. Ścieżki zapisują się bez zapytania
-  i z identyfikatorami (UUID, ciągi szesnastkowe i losowe) jako `:id`.
+  i z identyfikatorami (UUID, ciągi szesnastkowe i losowe, tokeny JWT, adresy e-mail) jako `:id`.
 - **Roboty** są liczone osobno: po User-Agent (wyszukiwarki, SEO, sztuczna inteligencja, skanery, narzędzia, monitoring, podglądy),
   po ścieżkach skanerów (`/.env`, `/wp-login.php` z błędem), po sieci z centrum danych (hostingi, chmury, VPN) oraz robot wyszukiwarki
   podany w User-Agent jest potwierdzany odwrotnym DNS z pamięcią wyników (`niepotwierdzony` = podszywka).

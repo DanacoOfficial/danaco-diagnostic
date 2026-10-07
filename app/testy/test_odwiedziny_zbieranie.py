@@ -41,6 +41,10 @@ class TestKlasyfikacji(unittest.TestCase):
             "/a/deadbeef": "/a/deadbeef",
             "/odbierz?token=sekret&utm_source=x": "/odbierz",
             "/a/3f2504e0-4f89-11d3-9a0c-0305e82c3301/b/0123456789abcdef0123?x=1": "/a/:id/b/:id",
+            "/wypisz/jan.kowalski%40example.pl": "/wypisz/:id",
+            "/potwierdz/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U": "/potwierdz/:id",
+            "/blog/wersja-2.0.1": "/blog/wersja-2.0.1",
+            "/kontakt@firma": "/kontakt@firma",
         }
         for wejscie, oczekiwane in przypadki.items():
             self.assertEqual(sciezka_zadania(wejscie), oczekiwane, wejscie)
