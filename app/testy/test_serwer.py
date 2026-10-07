@@ -500,6 +500,53 @@ class TestPlikowWApi(PodstawaSerwera):
         self.assertEqual((status, dane["kod"]), (409, "istnieje"))
 
 
+class TestKoszaWApi(PodstawaSerwera):
+    def setUp(self) -> None:
+        super().setUp()
+        self.usluga.pliki = mock.Mock()
+        self.naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+
+    def test_lista_i_rozmiar_z_serwera_wskazanego_przez_strone(self) -> None:
+        self.usluga.pliki.json.return_value = {"dostepny": True, "wpisy": []}
+        status, _, dane = self.json("POST", "/api/kosz/lista", {"serwer": "danaco-server"}, self.naglowki)
+        self.assertEqual((status, dane["wpisy"]), (200, []))
+        self.assertEqual(self.usluga.pliki.json.call_args.args[:3], ("danaco-server", "kosz-lista", {}))
+        self.usluga.pliki.json.return_value = {"rozmiary": {"/kosz/x": 5}, "przerwane": False}
+        status, _, dane = self.json("POST", "/api/kosz/rozmiar", {"serwer": "danaco-server", "sciezki": ["/kosz/x"]}, self.naglowki)
+        self.assertEqual((status, dane["rozmiary"]), (200, {"/kosz/x": 5}))
+        self.assertEqual(self.usluga.pliki.json.call_args.args[:3], ("danaco-server", "kosz-rozmiar", {"sciezki": ["/kosz/x"]}))
+
+    def test_przywracanie_wpisuje_do_dziennika_kazdy_wpis_osobno(self) -> None:
+        self.usluga.pliki.json.return_value = {"wyniki": [
+            {"wpis": "/kosz/a", "status": "przywrocono", "cel": "/x/a"}, {"wpis": "/kosz/b", "status": "konflikt", "cel": "/x/b"},
+            {"wpis": "/kosz/c", "status": "zniknal", "kod": "wpis-zniknal", "komunikat": "Ten wpis już zniknął z kosza."}]}
+        status, _, dane = self.json("POST", "/api/kosz/przywroc", {"serwer": "danaco-nexus", "wpisy": ["/kosz/a", "/kosz/b", "/kosz/c"], "konflikt": "nowa-nazwa"}, self.naglowki)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(dane["wyniki"]), 3)
+        self.assertEqual(self.usluga.pliki.json.call_args.args[:3], ("danaco-nexus", "kosz-przywroc", {"wpisy": ["/kosz/a", "/kosz/b", "/kosz/c"], "konflikt": "nowa-nazwa"}))
+        akcje = [tekst for _, tekst in self.wpisy if "akcja=kosz-przywroc" in tekst]
+        self.assertEqual(len(akcje), 2)
+        self.assertTrue(any("wynik=ok" in t and "/x/a" in t for t in akcje))
+        self.assertTrue(any("wynik=blad:wpis-zniknal" in t for t in akcje))
+
+    def test_usuwanie_z_kosza_i_odmowa_serwera(self) -> None:
+        self.usluga.pliki.json.return_value = {"wyniki": [{"wpis": "/kosz/a", "status": "usunieto", "zrodlo": "/x/a"}]}
+        status, _, _ = self.json("POST", "/api/kosz/usun", {"serwer": "danaco-nexus", "wpisy": ["/kosz/a"]}, self.naglowki)
+        self.assertEqual(status, 200)
+        self.assertTrue(any("akcja=kosz-usun" in tekst and "wynik=ok" in tekst for _, tekst in self.wpisy))
+        self.usluga.pliki.json.side_effect = BladAkcji("poza-koszem", "To nie jest wpis kosza.")
+        status, _, dane = self.json("POST", "/api/kosz/usun", {"serwer": "danaco-nexus", "wpisy": ["/etc/passwd"]}, self.naglowki)
+        self.assertEqual((status, dane["kod"]), (400, "poza-koszem"))
+        self.assertTrue(any("akcja=kosz-usun" in tekst and "wynik=blad:poza-koszem" in tekst for _, tekst in self.wpisy))
+
+    def test_trasy_kosza_wymagaja_sesji(self) -> None:
+        for sciezka in ("lista", "rozmiar", "przywroc", "usun"):
+            with self.subTest(sciezka=sciezka):
+                status, _, dane = self.json("POST", "/api/kosz/" + sciezka, {"serwer": "danaco-nexus", "wpisy": ["/kosz/a"]})
+                self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        self.usluga.pliki.json.assert_not_called()
+
+
 class TestNarzedziLokalnychBezSesji(PodstawaSerwera):
     """Proces na tym serwerze (127.0.0.1, bez Origin i bez sesji) nie dostaje profilu ani zarządzania serwerami."""
 

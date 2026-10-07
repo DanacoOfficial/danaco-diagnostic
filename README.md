@@ -334,6 +334,26 @@ przenosi do kosza, program odczytuje z samej nakładki (tablice `WYJATKI`, `ZAKR
 nie da się odczytać — każde usunięcie wymaga potwierdzenia trwałego) — poza koszem
 odmowa `bez-kosza`, a strona pyta osobno o „Usuń na stałe” (`trwale: true`); `/`, `/etc`, `/usr`, `/danaco` i inne
 katalogi główne oraz katalog usługi `/danaco-services/danaco-diagnostic` są chronione przed usunięciem i zmianą nazwy.
+**Kosz w eksploratorze** (obszar `#/serwer/<serwer>/kosz`, blok „Usunięte wpisy”, moduł `kosz_wpisy.py`; przycisk „Kosz” w pasku eksploratora):
+lista wpisów kosza serwera z nazwą, katalogiem źródłowym, czasem usunięcia (czas Polski), rozmiarem (katalogi liczone osobno,
+w ograniczonym czasie), terminem zniknięcia i filtrami (nazwa lub ścieżka, katalog źródłowy, daty), sortowaniem i zaznaczaniem
+wielu wpisów. „Przywróć” przenosi wpis na miejsce źródłowe: tym samym dyskiem bez kopiowania (także między montowaniami
+wiązanymi jednego dysku, jak /danaco-trash i /danaco-projects na danaco-server, przez wspólne montowanie z /proc/self/mountinfo),
+przy innym dysku kopią z kontrolą miejsca i porównaniem drzewa, dopiero potem usunięciem z kosza; brakujące katalogi
+nadrzędne należą do właściciela wpisu (grupa i jej prawa z najbliższego istniejącego katalogu, gdy ma bit setgid, inaczej 0755),
+właściciel i prawa wpisu zostają. Wiele zaznaczonych wpisów strona wysyła paczkami (do 100 wpisów i 12 kB na żądanie).
+Gdy na miejscu coś już jest, strona pyta: „Przywróć pod nową nazwą” (`nazwa (przywrócone RRRR-MM-DD gg-mm).rozszerzenie`),
+„Zamień — obecny trafi do kosza” (tylko gdy nakładka rm naprawdę przeniesie obecny plik do kosza i nie jest chroniony) albo
+„Anuluj”. „Usuń z kosza na stałe” wymaga osobnego potwierdzenia; opróżniania całego kosza jednym kliknięciem nie ma.
+API: `POST /api/kosz/lista|rozmiar|przywroc|usun {"serwer",…}` (`przywroc`: `wpisy`, `konflikt` = `zapytaj`|`nowa-nazwa`|`zamien`;
+odpowiedź ma wynik osobno dla każdego wpisu: `przywrocono`, `konflikt`, `zniknal`, `blad`, `usunieto`); każdy wpis idzie osobno do
+dziennika akcji (`kosz-przywroc`, `kosz-usun`). Wpisem jest wyłącznie element o nazwie `RRRR-MM-DDTgg-mm-ss-PID-LOS_<nazwa>`
+leżący bezpośrednio w koszu (`/danaco/kosz`, `/danaco-trash` albo `<punkt montowania>/.danaco-kosz`); ścieżki spoza kosza,
+z `..` albo z dowiązaniem w drodze są odrzucane (`poza-koszem`), a kosz jest dla zwykłych operacji eksploratora tylko do odczytu
+(`kosz-tylko-odczyt`; podgląd katalogów i plików z kosza działa, bez zapisu). Wpis, który zniknął w trakcie (czyszczenie o
+21:45 UTC), daje komunikat `wpis-zniknal`, a niepełna kopia jest odrzucana. Termin zniknięcia to pierwsze czyszczenie po dobie
+od wrzucenia (wiek ze skryptu `danaco-kosz-czysc`, godzina z `danaco-kosz-czysc.timer`). Kto usunął — nie da się ustalić,
+bo nakładka nie zapisuje metadanych, więc strony tego nie pokazuje.
 Szukanie w katalogu (`POST /api/pliki/szukaj`), zaznaczanie kilku plików (pobranie albo usunięcie), podgląd obrazów i PDF,
 numery wierszy w edytorze. Każda zmiana i pobranie trafiają do dziennika akcji (`pliki-<operacja>`). Na serwerze dodanym
 przyciskiem „Dodaj serwer” nie ma pola `rm_kosz`, więc usuwanie jest tam zawsze trwałe, po osobnym potwierdzeniu. Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB).
@@ -408,7 +428,8 @@ konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednost
 `poczta-niedostepna`, `dane-niepoprawne`, `nazwa-niepoprawna`, `adres-niepoprawny`, `konto-niepoprawne`,
 `nazwa-zajeta`, `dodawanie-trwa`, `serwer-chroniony`; eksplorator: `sciezka-niepoprawna`, `nazwa-niepoprawna`, `nie-ma`,
 `nie-katalog`, `nie-plik`, `istnieje`, `plik-zmieniony`, `plik-binarny`, `za-duzy`, `brak-dostepu`, `sciezka-chroniona`,
-`usuwanie-nieudane`, `przerwane`, `blad-systemu`.
+`usuwanie-nieudane`, `przerwane`, `blad-systemu`; kosz: `poza-koszem`, `kosz-tylko-odczyt`, `sciezka-w-koszu`, `wpis-zniknal`,
+`brak-miejsca`, `kopiowanie-nieudane`.
 
 ## Bezpieczeństwo i ryzyka
 - Stan nie zawiera sekretów: polecenia procesów są maskowane (`--token`, `--password`, adresy z hasłem, tokeny `sk-…`, `ghp_…`, długie ciągi

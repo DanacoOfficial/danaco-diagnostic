@@ -280,10 +280,41 @@ a.nazwa-pliku:hover span { text-decoration: underline; }
 .edytor-pliku { display: block; width: 100%; min-height: 65vh; margin-top: 12px; padding: 16px; border: 1px solid var(--linia-mocna); background: var(--powierzchnia); color: var(--tekst-silny); font: 400 0.8125rem/1.55 var(--kroj-mono); tab-size: 4; resize: vertical; white-space: pre; overflow: auto; }
 .edytor-pliku:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
 .tabela-plikow .kol-nazwa { min-width: 11rem; }
+.filtry-kosza { margin-bottom: 12px; }
+.filtry-kosza .pole-plikow { min-width: min(100%, 14rem); font-family: var(--kroj-tresci); }
+.filtry-kosza .pole-daty { min-width: 0; }
+.etykieta-daty { display: inline-flex; align-items: center; gap: 8px; color: var(--tekst-2); font-size: 0.8125rem; }
+.naglowek-sortu { border: 0; padding: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.naglowek-sortu:hover { color: var(--tekst-silny); }
+.tabela-kosza td.kol-skad { max-width: 22rem; overflow-wrap: anywhere; font-size: 0.8125rem; }
+.tabela-kosza .kosz-skad { color: var(--tekst-2); text-decoration: none; }
+.tabela-kosza a.kosz-skad:hover { text-decoration: underline; }
+.tabela-kosza td.kol-zniknie { white-space: nowrap; color: var(--tekst-2); font-size: 0.8125rem; }
+.tabela-kosza td.kosz-pilne { color: var(--niebezpieczny); font-weight: 600; }
+.tabela-kosza .kosz-skad-mala { display: none; }
+.wybor-sortowania-kosza { display: none; font-family: var(--kroj-tresci); }
+.lista-konfliktow { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.lista-konfliktow li { display: grid; gap: 2px; overflow-wrap: anywhere; }
 @media (max-width: 819px) {
   .tabela-plikow .kol-prawa, .tabela-plikow .kol-data { display: none; }
   .tabela-plikow .kol-akcje { white-space: normal; }
   .akcje-pliku { flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; }
+}
+.kosz-pojemnik { container-type: inline-size; }
+@container (max-width: 860px) {
+  .wybor-sortowania-kosza { display: inline-block; }
+  .tabela-kosza .kol-skad { display: none; }
+  .tabela-kosza thead { display: none; }
+  .tabela-kosza, .tabela-kosza tbody { display: block; }
+  .tabela-kosza tr { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 2px 0; padding: 10px 0; border-bottom: 1px solid var(--linia); }
+  .tabela-kosza td { display: block; grid-column: 2; padding: 0 8px 0 0; border: 0; text-align: left; white-space: normal; }
+  .tabela-kosza td.kol-wybor { grid-column: 1; grid-row: 1 / span 5; padding: 0; }
+  .tabela-kosza td.kol-data, .tabela-kosza td.kol-liczba, .tabela-kosza td.kol-zniknie { display: block; text-align: left; }
+  .tabela-kosza td[data-etykieta]::before { content: attr(data-etykieta) ": "; color: var(--tekst-2); }
+  .tabela-kosza .kol-akcje { margin-top: 6px; }
+  .tabela-kosza .kosz-skad-mala { display: block; margin-left: 28px; }
+  .tabela-kosza tr:hover td { background: none; }
+  .tabela-kosza td.kol-skad { display: none; }
 }
 .etap-dodawania { display: flex; align-items: center; gap: 12px; color: var(--tekst-2); }
 .etap-dodawania .ikona, .etap-dodawania .kreci { width: 18px; height: 18px; flex: none; }
@@ -864,6 +895,7 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 </footer>
 
 <dialog class="okno" id="okno-akcji" aria-labelledby="okno-akcji-tytul"></dialog>
+<dialog class="okno" id="okno-kosza" aria-labelledby="okno-kosza-tytul"></dialog>
 <div id="dymek" role="tooltip" hidden></div>
 <div class="powiadomienia" id="powiadomienia" role="status" aria-live="polite"></div>
 <div class="tylko-czytnik" id="ogloszenie" aria-live="polite"></div>
@@ -924,6 +956,8 @@ const app = {
   profil: { dane: null, trwa: false, blad: null, pobrano: 0, formularz: {}, komunikaty: {}, zajete: null },
   pliki: { klucz: null, dane: null, blad: null, trwa: false, zajete: null, komunikat: null, zmianaNazwy: null, usuwany: null, nowy: null, wysylanie: null, zastap: null, przejdz: null,
     zaznaczone: new Set(), usuwanieZaznaczonych: false, bezKosza: null, szukanie: { wzor: "", trwa: false, wynik: null, blad: null } },
+  kosz: { klucz: null, dane: null, blad: null, trwa: false, zajete: null, komunikat: null, wzor: "", skad: "", od: "", do: "", sortuj: "usunieto", malejaco: null, limit: 100,
+    zaznaczone: new Set(), usuwany: null, usuwanieZaznaczonych: false, rozmiary: {}, rozmiaryTrwa: false, konflikt: null },
   edycja: { klucz: null, dane: null, blad: null, trwa: false, tresc: "", zapisywanie: false, komunikat: null, podglad: null },
   serwery: { formularz: { konto: "admin" }, dodawanie: null, blad: null, zajete: false, pobrano: false, czasomierz: null, usuwany: null, bladUsuwania: null },
   petla: null,
@@ -3390,7 +3424,7 @@ function ocenaObszaruKosz(ctx) {
 function trescKosz(ctx) {
   const k = ctx.st.kosz;
   const brak = niedostepna(k);
-  if (brak || !k || typeof k !== "object") return { statystyki: [], tresc: [brak || pustyKomunikat("Brak danych o koszu.", "info")] };
+  if (brak || !k || typeof k !== "object") return { statystyki: [], tresc: [brak || pustyKomunikat("Brak danych o koszu.", "info"), blokPrzegladaniaKosza(ctx.nazwa)] };
   const cz = bajtyCzesci(k.rozmiar_b);
   const za = ms(k.nastepne_czyszczenie);
   return {
@@ -3400,7 +3434,7 @@ function trescKosz(ctx) {
       { etykieta: "Najstarsza", wartosc: wiekOd(k.najstarszy) ? wiekOd(k.najstarszy) + " temu" : null, slowna: true, kontekst: k.najstarszy ? dataGodzina(k.najstarszy) : null, opis: OPISY.kosz.najstarszy },
       { etykieta: "Następne czyszczenie", wartosc: za === null ? null : (za > odniesienie() ? "za " + wiek((za - odniesienie()) / 1000) : "wkrótce"), slowna: true, kontekst: k.nastepne_czyszczenie ? dataGodzina(k.nastepne_czyszczenie) : null, opis: OPISY.kosz.czyszczenie },
     ],
-    tresc: [blok({ klucz: "kosz-opis" },
+    tresc: [blokPrzegladaniaKosza(ctx.nazwa), blok({ klucz: "kosz-opis" },
             linkStrzalka("Zajętość dysków", adresObszaru(ctx.nazwa, "dyski")))],
   };
 }
@@ -3779,6 +3813,7 @@ const NAZWY_AKCJI = {
   "dodanie-serwera": "Dodanie serwera", "usuniecie-serwera": "Usunięcie serwera", "wylaczenie-serwera": "Oznaczenie serwera jako wyłączonego", "wlaczenie-serwera": "Przywrócenie kontroli serwera",
   "pliki-zapisz": "Zapis pliku", "pliki-katalog": "Nowy katalog", "pliki-nazwa": "Zmiana nazwy", "pliki-usun": "Usunięcie do kosza",
   "pliki-wyslij": "Wysłanie pliku", "pliki-pobierz": "Pobranie pliku",
+  "kosz-przywroc": "Przywrócenie z kosza", "kosz-usun": "Usunięcie z kosza na stałe",
 };
 const NAPRAWY_SERWERA = [
   { akcja: "zwolnij-pamiec-podreczna", tytul: "Zwolnij pamięć podręczną", ryzyko: "niskie", opis: "Opróżnia pamięć podręczną plików. Programy nie są przerywane i nic nie ginie. Zwykle nie jest to potrzebne, bo system oddaje tę pamięć sam.", cofniecie: "Nie ma czego cofać: pamięć podręczna sama odbuduje się podczas pracy." },
@@ -3788,6 +3823,7 @@ function opisCelu(cel) {
   if (!cel || typeof cel !== "object") return null;
   if (cel.jednostka) return String(cel.jednostka);
   if (cel.pid !== undefined) return "PID " + cel.pid;
+  if (cel.wpis !== undefined) return String(cel.do || cel.zrodlo || cel.wpis);
   if (cel.strefa !== undefined) return "maszyna " + cel.strefa + ", gniazdo " + cel.gniazdo;
   return Object.keys(cel).length ? null : "cały serwer";
 }
@@ -4951,13 +4987,13 @@ function polePlikow(klucz, wartosc, zmiana, zatwierdz, anuluj, etykieta) {
     oninput: (e) => zmiana(e.target.value),
     onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); zatwierdz(); } else if (e.key === "Escape") { e.preventDefault(); anuluj(); } } });
 }
-function wierszPliku(t, w) {
+function wierszPliku(t, w, tylkoOdczyt) {
   const pl = app.pliki;
   const sciezka = polaczSciezke(t.sciezka, w.nazwa);
   const katalogowy = w.typ === "katalog" || (w.typ === "dowiazanie" && w.cel_katalog);
   const ik = w.typ === "dowiazanie" ? "dowiazanie" : (katalogowy ? "katalog" : "plik");
   let nazwa;
-  if (pl.zmianaNazwy && pl.zmianaNazwy.nazwa === w.nazwa) {
+  if (!tylkoOdczyt && pl.zmianaNazwy && pl.zmianaNazwy.nazwa === w.nazwa) {
     const zatwierdz = () => dzialaniePliku("nazwa|" + w.nazwa, "/api/pliki/nazwa", { serwer: t.serwer, sciezka, nowa: pl.zmianaNazwy.nowa.trim() }, "Zmieniono nazwę.");
     nazwa = h("span", { klasa: "rzad-przyciskow", klucz: "nazwa-edycja" },
       polePlikow("nowa-nazwa|" + w.nazwa, pl.zmianaNazwy.nowa, (v) => { pl.zmianaNazwy.nowa = v; }, zatwierdz, () => { pl.zmianaNazwy = null; odswiezWidok(); }, "Nowa nazwa"),
@@ -4971,7 +5007,9 @@ function wierszPliku(t, w) {
     nazwa = h("span", { klasa: "nazwa-pliku", klucz: "nazwa" }, ikona(ik), h("span", null, w.nazwa));
   }
   let akcje;
-  if (pl.usuwany === w.nazwa) {
+  if (tylkoOdczyt) {
+    akcje = h("span", { klasa: "akcje-pliku", klucz: "akcje" }, w.typ === "plik" ? h("button", { type: "button", klasa: "link-akcji", onclick: () => pobierzPlik(t.serwer, sciezka) }, "Pobierz") : null);
+  } else if (pl.usuwany === w.nazwa) {
     const trwale = pl.bezKosza === w.nazwa;
     akcje = h("span", { klasa: "rzad-przyciskow", klucz: "akcje-usun" + (trwale ? "-trwale" : "") },
       h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null,
@@ -5005,6 +5043,7 @@ function widokPliki(t) {
     if (pl.trwa !== klucz) pobierzListe(t.serwer, t.sciezka);
   }
   const d = pl.klucz === klucz ? pl.dane : null;
+  const tylkoOdczyt = !!(d && d.kosz);
   const przejdz = () => {
     const cel = (pl.przejdz || "").trim();
     if (cel.startsWith("/")) { pl.przejdz = null; location.hash = adresPlikow(t.serwer, cel.replace(/\/+$/, "") || "/"); }
@@ -5013,9 +5052,10 @@ function widokPliki(t) {
     okruszkiSciezki(t.serwer, t.sciezka),
     h("span", { klasa: "rzad-przyciskow", klucz: "narzedzia" },
       t.sciezka !== "/" ? h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, rodzicSciezki(t.sciezka)), klucz: "wyzej" }, "W górę") : null,
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "nowy-katalog", onclick: () => { pl.nowy = { rodzaj: "katalog", nazwa: "" }; odswiezWidok(); } }, ikona("plus"), "Nowy katalog"),
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "nowy-plik", onclick: () => { pl.nowy = { rodzaj: "plik", nazwa: "" }; odswiezWidok(); } }, ikona("plus"), "Nowy plik"),
-      h("label", { klasa: "przycisk przycisk-maly", klucz: "wyslij", tabindex: "0", onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.querySelector("input").click(); } } },
+      h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresObszaru(t.serwer, "kosz"), klucz: "kosz" }, "Kosz"),
+      tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "nowy-katalog", onclick: () => { pl.nowy = { rodzaj: "katalog", nazwa: "" }; odswiezWidok(); } }, ikona("plus"), "Nowy katalog"),
+      tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "nowy-plik", onclick: () => { pl.nowy = { rodzaj: "plik", nazwa: "" }; odswiezWidok(); } }, ikona("plus"), "Nowy plik"),
+      tylkoOdczyt ? null : h("label", { klasa: "przycisk przycisk-maly", klucz: "wyslij", tabindex: "0", onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.querySelector("input").click(); } } },
         "Wyślij pliki", h("input", { type: "file", multiple: true, hidden: true, klucz: "wyslij-pole|" + klucz, onchange: (e) => { const f = Array.from(e.target.files || []); e.target.value = ""; wyslijPliki(t.serwer, t.sciezka, f, false); } })),
       h("button", { type: "button", klasa: "przycisk-ikona", klucz: "odswiez", etykieta: "Odśwież", onclick: () => pobierzListe(t.serwer, t.sciezka) }, ikona("odswiez"))));
   const sz = pl.szukanie;
@@ -5027,11 +5067,11 @@ function widokPliki(t) {
   const zaznaczone = d ? d.wpisy.filter((w) => pl.zaznaczone.has(w.nazwa)) : [];
   const pasekZaznaczonych = zaznaczone.length ? h("div", { klasa: "rzad-przyciskow pasek-zaznaczonych", klucz: "zaznaczone", rola: "region", "aria-label": "Zaznaczone pliki" },
     h("strong", null, "Zaznaczono: " + zaznaczone.length),
-    pl.usuwanieZaznaczonych
+    pl.usuwanieZaznaczonych && !tylkoOdczyt
       ? [h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null, onclick: () => usunZaznaczone(t.serwer, t.sciezka, zaznaczone.map((w) => w.nazwa)) }, pl.zajete ? "Usuwam…" : "Usuń zaznaczone (" + zaznaczone.length + ")"),
         h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = false; odswiezWidok(); } }, "Anuluj")]
       : [zaznaczone.some((w) => w.typ === "plik") ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzZaznaczone(t.serwer, t.sciezka, zaznaczone.filter((w) => w.typ === "plik").map((w) => w.nazwa)) }, "Pobierz zaznaczone") : null,
-        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = true; odswiezWidok(); } }, "Usuń zaznaczone"),
+        tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = true; odswiezWidok(); } }, "Usuń zaznaczone"),
         h("button", { type: "button", klasa: "link-akcji", onclick: () => { pl.zaznaczone = new Set(); odswiezWidok(); } }, "Odznacz")]) : null;
   const idzDo = h("div", { klasa: "rzad-przyciskow idz-do", klucz: "idz-do" },
     polePlikow("idz-do-pole", pl.przejdz === null ? t.sciezka : pl.przejdz, (v) => { pl.przejdz = v; }, przejdz, () => { pl.przejdz = null; odswiezWidok(); }, "Ścieżka katalogu"),
@@ -5068,17 +5108,18 @@ function widokPliki(t) {
         h("thead", null, h("tr", null, h("th", { scope: "col", klasa: "kol-wybor" }, h("input", { type: "checkbox", klucz: "wybor-wszystkie|" + klucz, "aria-label": "Zaznacz wszystkie",
           checked: d.wpisy.length && pl.zaznaczone.size === d.wpisy.length ? true : null,
           onchange: (e) => { pl.zaznaczone = e.target.checked ? new Set(d.wpisy.map((w) => w.nazwa)) : new Set(); odswiezWidok(); } })), h("th", { scope: "col", klasa: "kol-nazwa" }, "Nazwa"), h("th", { scope: "col", klasa: "kol-liczba" }, "Rozmiar"), h("th", { scope: "col", klasa: "kol-data" }, "Zmieniono"), h("th", { scope: "col", klasa: "kol-prawa" }, "Właściciel"), h("th", { scope: "col", klasa: "kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
-        h("tbody", null, d.wpisy.map((w) => wierszPliku(t, w)))),
+        h("tbody", null, d.wpisy.map((w) => wierszPliku(t, w, tylkoOdczyt)))),
       d.obcieto ? h("p", { klasa: "przyciszone" }, "Pokazano " + d.wpisy.length + " z " + d.razem + " wpisów.") : null);
   }
   const strefa = h("div", {
     klasa: ["strefa-plikow", pl.przeciaganie ? "nad" : null], klucz: "strefa|" + klucz,
     ondragover: (e) => { if (Array.from(e.dataTransfer.types || []).includes("Files")) { e.preventDefault(); if (!pl.przeciaganie) { pl.przeciaganie = true; odswiezWidok(); } } },
     ondragleave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) { pl.przeciaganie = false; odswiezWidok(); } },
-    ondrop: (e) => { e.preventDefault(); pl.przeciaganie = false; wyslijPliki(t.serwer, t.sciezka, Array.from(e.dataTransfer.files || []), false); },
+    ondrop: (e) => { e.preventDefault(); pl.przeciaganie = false; if (!tylkoOdczyt) wyslijPliki(t.serwer, t.sciezka, Array.from(e.dataTransfer.files || []), false); },
   }, lista);
   const wynikiSzukania = sz.blad ? komunikat("krytyczne", sz.blad) : sz.wynik ? trescWynikowSzukania(t, sz.wynik) : null;
-  return Object.assign(baza, { tresc: [h("div", { klasa: "blok", klucz: "eksplorator" }, pasek, idzDo, szukanie, nowy, kom, zastap, wys, wynikiSzukania || pasekZaznaczonych, wynikiSzukania ? null : strefa)] });
+  const infoKosz = tylkoOdczyt ? komunikat("info", "To jest kosz, tylko do odczytu. Żeby coś zmienić, najpierw przywróć wpis.", h("p", null, h("a", { href: adresObszaru(t.serwer, "kosz") }, "Wróć do kosza"))) : null;
+  return Object.assign(baza, { tresc: [h("div", { klasa: "blok", klucz: "eksplorator" }, pasek, infoKosz, idzDo, szukanie, nowy, kom, zastap, wys, wynikiSzukania || pasekZaznaczonych, wynikiSzukania ? null : strefa)] });
 }
 async function szukajPlikow(serwer, sciezka) {
   const sz = app.pliki.szukanie;
@@ -5251,19 +5292,21 @@ function widokEdycji(t) {
         binarny ? h("button", { type: "button", klasa: ["przycisk", "przycisk-maly", pdf ? "przycisk-obrys" : null], onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
         h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Wróć do katalogu")))] });
   }
+  const tylkoOdczyt = !!ed.dane.kosz;
   const kom = ed.komunikat ? h("p", { klasa: ed.komunikat.ok ? "sukces-okna" : "blad-pola", rola: ed.komunikat.ok ? "status" : "alert", klucz: "kom-edycji" }, ikona(ed.komunikat.ok ? "ok" : "krytyczne"), h("span", null, ed.komunikat.tekst)) : null;
   return Object.assign(baza, {
     tresc: [h("div", { klasa: "blok edycja-pliku", klucz: "edycja|" + klucz },
       h("div", { klasa: "pasek-plikow", klucz: "pasek-edycji" },
         h("span", { klasa: "przyciszone" }, ed.dane.nowy ? "Nowy plik" : bajty(ed.dane.rozmiar), ed.zmienione ? " · niezapisane zmiany" : ""),
         h("span", { klasa: "rzad-przyciskow" },
-          h("button", { type: "button", klasa: "przycisk przycisk-maly", disabled: ed.zapisywanie ? true : null, onclick: () => zapiszEdycje(t) }, ed.zapisywanie ? "Zapisuję…" : "Zapisz"),
+          tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk przycisk-maly", disabled: ed.zapisywanie ? true : null, onclick: () => zapiszEdycje(t) }, ed.zapisywanie ? "Zapisuję…" : "Zapisz"),
           !ed.dane.nowy ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
           h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Zamknij"))),
+      tylkoOdczyt ? komunikat("info", "To jest kosz, tylko do odczytu. Żeby zmienić plik, najpierw przywróć go.", h("p", null, h("a", { href: adresObszaru(t.serwer, "kosz") }, "Wróć do kosza"))) : null,
       kom,
       h("div", { klasa: "edytor-ramka", klucz: "edytor-ramka" },
       h("pre", { klasa: "numery-wierszy", "aria-hidden": "true", klucz: "numery|" + klucz }, numeryWierszy(ed.tresc)),
-      h("textarea", { id: "edytor-pliku", klasa: "edytor-pliku", klucz: "edytor|" + klucz + "|" + (ed.dane.zmieniono_ns || "nowy"), spellcheck: "false", autocapitalize: "off", wrap: "off", "aria-label": "Treść pliku " + nazwa,
+      h("textarea", { id: "edytor-pliku", klasa: "edytor-pliku", klucz: "edytor|" + klucz + "|" + (ed.dane.zmieniono_ns || "nowy"), spellcheck: "false", autocapitalize: "off", wrap: "off", "aria-label": "Treść pliku " + nazwa, readonly: tylkoOdczyt ? true : null,
         wartosc: ed.tresc,
         onscroll: (e) => { const n = e.target.parentNode.querySelector(".numery-wierszy"); if (n) n.scrollTop = e.target.scrollTop; },
         oninput: (e) => {
@@ -5273,10 +5316,328 @@ function widokEdycji(t) {
           if (!ed.zmienione) { ed.zmienione = true; odswiezWidok(); }
         },
         onkeydown: (e) => {
-          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); zapiszEdycje(t); }
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (!tylkoOdczyt) zapiszEdycje(t); }
           else if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); e.target.setRangeText("\t", e.target.selectionStart, e.target.selectionEnd, "end"); ed.tresc = e.target.value; }
         } })))],
   });
+}
+/* ---------- Kosz: przeglądanie i przywracanie ---------- */
+
+const oknoKosza = id("okno-kosza");
+const KROK_LISTY_KOSZA = 100;
+const PACZKA_ROZMIAROW = 40;
+const PROG_PILNEGO_S = 3 * 3600;
+const LIMIT_KOSZA_MS = 75000;
+const LIMIT_PRZYWRACANIA_MS = 3800000;
+// Serwer przyjmuje w jednym żądaniu do 100 wpisów i 16 KiB treści, więc większe zaznaczenie idzie paczkami.
+const PACZKA_AKCJI_KOSZA = 100;
+const PACZKA_AKCJI_KOSZA_B = 12000;
+const SORTOWANIE_KOSZA = {
+  usunieto: { etykieta: "Usunięto", klucz: (w) => ms(w.usunieto) || 0, kierunek: -1 },
+  nazwa: { etykieta: "Nazwa", klucz: (w) => w.nazwa.toLocaleLowerCase("pl"), kierunek: 1 },
+  skad: { etykieta: "Skąd", klucz: (w) => w.katalog_zrodlowy.toLocaleLowerCase("pl"), kierunek: 1 },
+  rozmiar: { etykieta: "Rozmiar", klucz: (w) => { const r = rozmiarWpisuKosza(w); return Number.isFinite(r) ? r : -1; }, kierunek: -1 },
+  wygasa: { etykieta: "Zniknie za", klucz: (w) => ms(w.wygasa) || Infinity, kierunek: 1 },
+};
+function rozmiarWpisuKosza(w) {
+  return Number.isFinite(w.rozmiar) ? w.rozmiar : app.kosz.rozmiary[w.sciezka];
+}
+function widoczneWpisyKosza() {
+  const kz = app.kosz;
+  if (!kz.dane || !Array.isArray(kz.dane.wpisy)) return [];
+  const wzor = kz.wzor.trim().toLocaleLowerCase("pl");
+  const skad = kz.skad.trim().toLocaleLowerCase("pl");
+  const wpisy = kz.dane.wpisy.filter((w) => {
+    if (wzor && !w.nazwa.toLocaleLowerCase("pl").includes(wzor) && !w.zrodlo.toLocaleLowerCase("pl").includes(wzor)) return false;
+    if (skad && !w.katalog_zrodlowy.toLocaleLowerCase("pl").includes(skad)) return false;
+    const t = ms(w.usunieto);
+    const dzien = t === null ? null : fDzien.format(t);
+    if (kz.od && (dzien === null || dzien < kz.od)) return false;
+    if (kz.do && (dzien === null || dzien > kz.do)) return false;
+    return true;
+  });
+  const reguly = SORTOWANIE_KOSZA[kz.sortuj];
+  const mnoznik = kz.malejaco === null ? reguly.kierunek : (kz.malejaco ? -1 : 1);
+  return wpisy.sort((a, b) => {
+    const ka = reguly.klucz(a);
+    const kb = reguly.klucz(b);
+    return ka < kb ? -mnoznik : (ka > kb ? mnoznik : (ms(b.usunieto) || 0) - (ms(a.usunieto) || 0));
+  });
+}
+function zniknieZa(w) {
+  const t = ms(w.wygasa);
+  if (t === null) return { tekst: "—", pilne: false };
+  const s = (t - Date.now()) / 1000;
+  return s > 0 ? { tekst: "za " + wiek(s), pilne: s < PROG_PILNEGO_S } : { tekst: "przy najbliższym czyszczeniu", pilne: true };
+}
+async function pobierzKosz(serwer, zachowajZaznaczenie) {
+  const kz = app.kosz;
+  if (kz.trwa === serwer) return;
+  kz.trwa = serwer;
+  const w = await zapytaniePlikow("/api/kosz/lista", { serwer }, LIMIT_KOSZA_MS);
+  if (kz.trwa !== serwer) return;
+  kz.trwa = false;
+  if (kz.klucz !== serwer) Object.assign(kz, { rozmiary: {}, zaznaczone: new Set(), limit: KROK_LISTY_KOSZA, usuwany: null, usuwanieZaznaczonych: false, komunikat: null });
+  kz.klucz = serwer;
+  kz.dane = w.ok ? w.dane : null;
+  kz.blad = w.ok ? null : w.blad;
+  if (kz.dane) {
+    const istnieja = new Set(kz.dane.wpisy.map((x) => x.sciezka));
+    kz.zaznaczone = new Set(zachowajZaznaczenie ? Array.from(kz.zaznaczone).filter((x) => istnieja.has(x)) : []);
+    for (const klucz of Object.keys(kz.rozmiary)) if (!istnieja.has(klucz)) delete kz.rozmiary[klucz];
+  }
+  if (app.trasa && app.trasa.widok === "obszar" && app.trasa.obszar === "kosz") odswiezWidok();
+}
+function zaplanujRozmiaryKosza(serwer, widoczne) {
+  const kz = app.kosz;
+  if (kz.rozmiaryTrwa) return;
+  const brakujace = widoczne.filter((w) => w.typ === "katalog" && kz.rozmiary[w.sciezka] === undefined).slice(0, PACZKA_ROZMIAROW).map((w) => w.sciezka);
+  if (!brakujace.length) return;
+  kz.rozmiaryTrwa = true;
+  zapytaniePlikow("/api/kosz/rozmiar", { serwer, sciezki: brakujace }, 30000).then((w) => {
+    kz.rozmiaryTrwa = false;
+    if (kz.klucz !== serwer) return;
+    for (const s of brakujace) {
+      const r = w.ok && w.dane.rozmiary ? w.dane.rozmiary[s] : null;
+      kz.rozmiary[s] = Number.isFinite(r) ? r : null;
+    }
+    if (app.trasa && app.trasa.widok === "obszar" && app.trasa.obszar === "kosz") odswiezWidok();
+  });
+}
+function opisWynikuKosza(wyniki, czynnosc) {
+  const nazwa = (x) => "„" + nazwaWpisuKosza(x.wpis) + "”";
+  const zniknely = wyniki.filter((x) => x.status === "zniknal");
+  const bledy = wyniki.filter((x) => x.status === "blad");
+  const czesci = [];
+  const udane = wyniki.filter((x) => x.status === "przywrocono" || x.status === "usunieto");
+  if (udane.length === 1 && udane[0].status === "przywrocono") czesci.push("Przywrócono " + nazwa(udane[0]) + ": " + udane[0].cel + ".");
+  else if (udane.length) czesci.push(czynnosc + ": " + udane.length + ".");
+  if (zniknely.length) czesci.push(zniknely.length === 1 ? "Ten wpis już zniknął z kosza (kosz opróżnia się automatycznie)." : "Wpisy, które już zniknęły z kosza: " + zniknely.length + ".");
+  for (const b of bledy.slice(0, 3)) czesci.push(b.komunikat || "Nie udało się wykonać operacji.");
+  if (bledy.length > 3) czesci.push("Pozostałe błędy: " + (bledy.length - 3) + ".");
+  return { ok: !zniknely.length && !bledy.length, tekst: czesci.join(" ") };
+}
+async function akcjaKoszaPaczkami(sciezkaApi, serwer, sciezki, dodatkowe) {
+  const koder = new TextEncoder();
+  const wyniki = [];
+  let i = 0;
+  while (i < sciezki.length) {
+    const paczka = [];
+    let bajtyPaczki = 0;
+    while (i < sciezki.length && paczka.length < PACZKA_AKCJI_KOSZA) {
+      const bajty = koder.encode(JSON.stringify(sciezki[i])).length + 1;
+      if (paczka.length && bajtyPaczki + bajty > PACZKA_AKCJI_KOSZA_B) break;
+      bajtyPaczki += bajty;
+      paczka.push(sciezki[i++]);
+    }
+    const w = await zapytaniePlikow(sciezkaApi, { serwer, wpisy: paczka, ...dodatkowe }, LIMIT_PRZYWRACANIA_MS);
+    if (!w.ok) return { ok: false, blad: w.blad, wyniki };
+    wyniki.push(...tablica(w.dane.wyniki));
+  }
+  return { ok: true, wyniki };
+}
+async function przywrocWpisyKosza(serwer, sciezki, konflikt) {
+  const kz = app.kosz;
+  if (kz.zajete || !sciezki.length) return;
+  kz.zajete = "przywroc";
+  kz.komunikat = null;
+  odswiezWidok();
+  const w = await akcjaKoszaPaczkami("/api/kosz/przywroc", serwer, sciezki, { konflikt });
+  kz.zajete = null;
+  if (!w.ok && !w.wyniki.length) {
+    if (w.blad) kz.komunikat = { ok: false, tekst: w.blad };
+    odswiezWidok();
+    return;
+  }
+  const konflikty = w.wyniki.filter((x) => x.status === "konflikt");
+  const inne = w.wyniki.filter((x) => x.status !== "konflikt");
+  for (const x of inne) if (x.status === "przywrocono") kz.zaznaczone.delete(x.wpis);
+  const opis = opisWynikuKosza(inne, "Przywrócono");
+  kz.komunikat = w.ok ? (inne.length ? opis : null) : { ok: false, tekst: [opis.tekst, w.blad].filter(Boolean).join(" ") };
+  odswiezWidok();
+  pobierzKosz(serwer, true);
+  if (w.ok && konflikty.length) otworzOknoKonfliktow(serwer, konflikty);
+}
+async function usunWpisyKosza(serwer, sciezki) {
+  const kz = app.kosz;
+  if (kz.zajete || !sciezki.length) return;
+  kz.zajete = "usun";
+  kz.komunikat = null;
+  odswiezWidok();
+  const w = await akcjaKoszaPaczkami("/api/kosz/usun", serwer, sciezki, {});
+  kz.zajete = null;
+  kz.usuwany = null;
+  kz.usuwanieZaznaczonych = false;
+  if (w.wyniki.length) {
+    for (const x of w.wyniki) if (x.status === "usunieto") kz.zaznaczone.delete(x.wpis);
+    const opis = opisWynikuKosza(w.wyniki, "Usunięto z kosza na stałe");
+    kz.komunikat = w.ok ? opis : { ok: false, tekst: [opis.tekst, w.blad].filter(Boolean).join(" ") };
+    pobierzKosz(serwer, true);
+  } else if (w.blad) {
+    kz.komunikat = { ok: false, tekst: w.blad };
+  }
+  odswiezWidok();
+}
+function nazwaWpisuKosza(wpis) {
+  const znaleziony = app.kosz.dane && app.kosz.dane.wpisy.find((x) => x.sciezka === wpis);
+  return znaleziony ? znaleziony.nazwa : wpis.split("/").pop().replace(/^[^_]*_/, "");
+}
+function otworzOknoKonfliktow(serwer, konflikty) {
+  app.kosz.konflikt = { serwer, pozycje: konflikty };
+  ukryjDymek();
+  rysujOknoKosza();
+  if (!oknoKosza.open) oknoKosza.showModal();
+  const przycisk = id("kosz-nowa-nazwa");
+  if (przycisk) przycisk.focus();
+}
+function rozstrzygnijKonflikty(wybor) {
+  const k = app.kosz.konflikt;
+  app.kosz.konflikt = null;
+  if (oknoKosza.open) oknoKosza.close();
+  if (k && wybor) przywrocWpisyKosza(k.serwer, k.pozycje.map((p) => p.wpis), wybor);
+}
+function rysujOknoKosza() {
+  const k = app.kosz.konflikt;
+  if (!k) { oknoKosza.replaceChildren(); return; }
+  const wiele = k.pozycje.length > 1;
+  oknoKosza.replaceChildren(h("div", { klasa: "okno-wnetrze" },
+    h("div", { klasa: "okno-naglowek" },
+      h("div", null, h("p", { klasa: "k-kicker" }, "Przywracanie z kosza · " + k.serwer), h("h2", { id: "okno-kosza-tytul" }, wiele ? "Na tych miejscach coś już jest" : "Na tym miejscu coś już jest")),
+      h("button", { type: "button", klasa: "przycisk-ikona", "aria-label": "Zamknij okno", onclick: () => rozstrzygnijKonflikty(null) }, ikona("zamknij"))),
+    h("div", { klasa: "okno-tresc" },
+      h("ul", { klasa: "lista-konfliktow" }, k.pozycje.map((p) => h("li", { klucz: "konflikt|" + p.wpis },
+        h("strong", null, nazwaWpisuKosza(p.wpis)), h("span", { klasa: "mono" }, p.cel),
+        p.proponowana_nazwa ? h("span", { klasa: "przyciszone" }, "Nowa nazwa: " + p.proponowana_nazwa) : null))),
+      wiele ? h("p", { klasa: "przyciszone" }, "Wybór dotyczy wszystkich wymienionych plików.") : null),
+    h("div", { klasa: "okno-stopka" },
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys", onclick: () => rozstrzygnijKonflikty(null) }, "Anuluj"),
+      h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny", onclick: () => rozstrzygnijKonflikty("zamien") }, "Zamień — obecny trafi do kosza"),
+      h("button", { type: "button", klasa: "przycisk", id: "kosz-nowa-nazwa", onclick: () => rozstrzygnijKonflikty("nowa-nazwa") }, "Przywróć pod nową nazwą"))));
+}
+oknoKosza.addEventListener("close", () => {
+  app.kosz.konflikt = null;
+  oknoKosza.replaceChildren();
+});
+function poleFiltraKosza(klucz, pole, etykieta, typ) {
+  const kz = app.kosz;
+  return h("input", { type: typ || "text", klasa: ["pole-plikow", typ === "date" ? "pole-daty" : null], klucz, wartosc: kz[pole], "aria-label": etykieta, placeholder: etykieta, spellcheck: "false", autocomplete: "off",
+    oninput: (e) => { kz[pole] = e.target.value; kz.limit = KROK_LISTY_KOSZA; odswiezWidok(); } });
+}
+function naglowekSortuKosza(kolumna, klasa) {
+  const kz = app.kosz;
+  const reguly = SORTOWANIE_KOSZA[kolumna];
+  const aktywny = kz.sortuj === kolumna;
+  const malejaco = aktywny ? (kz.malejaco === null ? reguly.kierunek < 0 : kz.malejaco) : null;
+  return h("th", { scope: "col", klasa: klasa, "aria-sort": aktywny ? (malejaco ? "descending" : "ascending") : "none", klucz: "kosz-g|" + kolumna },
+    h("button", { type: "button", klasa: "naglowek-sortu", onclick: () => {
+      if (aktywny) kz.malejaco = !malejaco;
+      else { kz.sortuj = kolumna; kz.malejaco = null; }
+      odswiezWidok();
+    } }, reguly.etykieta, aktywny ? h("span", { klasa: "strzalka-sortu", "aria-hidden": "true" }, malejaco ? " ↓" : " ↑") : null));
+}
+const OPCJE_SORTOWANIA_KOSZA = [
+  ["usunieto-m", "Usunięto: najnowsze"], ["usunieto-r", "Usunięto: najstarsze"], ["nazwa-r", "Nazwa: A–Z"], ["nazwa-m", "Nazwa: Z–A"],
+  ["rozmiar-m", "Rozmiar: największe"], ["rozmiar-r", "Rozmiar: najmniejsze"], ["wygasa-r", "Zniknie: najwcześniej"], ["wygasa-m", "Zniknie: najpóźniej"],
+];
+function wyborSortowaniaKosza() {
+  const kz = app.kosz;
+  const malejaco = kz.malejaco === null ? SORTOWANIE_KOSZA[kz.sortuj].kierunek < 0 : kz.malejaco;
+  return h("select", { klasa: "pole-plikow wybor-sortowania-kosza", klucz: "kosz-sortuj", "aria-label": "Sortuj wpisy", wartosc: kz.sortuj + (malejaco ? "-m" : "-r"),
+    onchange: (e) => { const [kolumna, kierunek] = e.target.value.split("-"); kz.sortuj = kolumna; kz.malejaco = kierunek === "m"; odswiezWidok(); } },
+  OPCJE_SORTOWANIA_KOSZA.map(([wartosc, etykieta]) => h("option", { value: wartosc, klucz: "kosz-sortuj|" + wartosc, selected: wartosc === kz.sortuj + (malejaco ? "-m" : "-r") ? true : null }, etykieta)));
+}
+function nazwaWpisuKoszaZLinkiem(serwer, w) {
+  const ik = ikona(w.typ === "dowiazanie" ? "dowiazanie" : (w.typ === "katalog" ? "katalog" : "plik"));
+  if (w.typ === "katalog") return h("a", { href: adresPlikow(serwer, w.sciezka), klasa: "nazwa-pliku", klucz: "nazwa", opis: "Zobacz zawartość (tylko do odczytu)" }, ik, h("span", null, w.nazwa));
+  if (w.typ === "plik") return h("a", { href: adresEdycji(serwer, w.sciezka), klasa: "nazwa-pliku", klucz: "nazwa", opis: "Zobacz zawartość (tylko do odczytu)" }, ik, h("span", null, w.nazwa));
+  return h("span", { klasa: "nazwa-pliku", klucz: "nazwa" }, ik, h("span", null, w.nazwa));
+}
+function wierszKosza(serwer, w) {
+  const kz = app.kosz;
+  const zaznaczony = kz.zaznaczone.has(w.sciezka);
+  const rozmiar = rozmiarWpisuKosza(w);
+  const zniknie = zniknieZa(w);
+  const trwaAkcja = kz.zajete ? true : null;
+  const akcje = kz.usuwany === w.sciezka
+    ? h("span", { klasa: "rzad-przyciskow", klucz: "akcje-usun" },
+      h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: trwaAkcja, onclick: () => usunWpisyKosza(serwer, [w.sciezka]) }, kz.zajete === "usun" ? "Chwileczkę…" : "Usuń na stałe"),
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { kz.usuwany = null; odswiezWidok(); } }, "Anuluj"))
+    : h("span", { klasa: "akcje-pliku", klucz: "akcje" },
+      h("button", { type: "button", klasa: "przycisk przycisk-maly", disabled: trwaAkcja, onclick: () => przywrocWpisyKosza(serwer, [w.sciezka], "zapytaj") }, kz.zajete === "przywroc" ? "Chwileczkę…" : "Przywróć"),
+      h("button", { type: "button", klasa: "link-akcji niebezpieczny", disabled: trwaAkcja, onclick: () => { kz.usuwany = w.sciezka; odswiezWidok(); } }, "Usuń z kosza"));
+  return h("tr", { klucz: "kosz|" + w.sciezka, klasa: zaznaczony ? "zaznaczony" : null },
+    h("td", { klasa: "kol-wybor" }, h("input", { type: "checkbox", klucz: "wybor|" + w.sciezka, "aria-label": "Zaznacz " + w.nazwa, checked: zaznaczony ? true : null,
+      onchange: (e) => { if (e.target.checked) kz.zaznaczone.add(w.sciezka); else kz.zaznaczone.delete(w.sciezka); odswiezWidok(); } })),
+    h("td", { klasa: "kol-nazwa" }, nazwaWpisuKoszaZLinkiem(serwer, w), h("span", { klasa: "cel-dowiazania kosz-skad-mala", opis: w.zrodlo }, "z " + w.katalog_zrodlowy)),
+    h("td", { klasa: "kol-skad" }, h("a", { href: adresPlikow(serwer, w.katalog_zrodlowy), klasa: "mono kosz-skad", opis: "Otwórz katalog źródłowy" }, w.katalog_zrodlowy)),
+    h("td", { klasa: "kol-data", "data-etykieta": "Usunięto" }, dataGodzina(w.usunieto) || "—"),
+    h("td", { klasa: "kol-liczba", "data-etykieta": "Rozmiar" }, Number.isFinite(rozmiar) ? bajty(rozmiar) : (w.typ === "katalog" && rozmiar === undefined ? h("span", { klasa: "przyciszone" }, "liczę…") : "—")),
+    h("td", { klasa: ["kol-zniknie", zniknie.pilne ? "kosz-pilne" : null], "data-etykieta": "Zniknie z kosza" }, zniknie.tekst),
+    h("td", { klasa: "kol-akcje" }, akcje));
+}
+function tabelaKosza(serwer, widoczne) {
+  const kz = app.kosz;
+  const naStronie = widoczne.slice(0, kz.limit);
+  zaplanujRozmiaryKosza(serwer, naStronie);
+  const wszystkieZaznaczone = widoczne.length > 0 && widoczne.every((w) => kz.zaznaczone.has(w.sciezka));
+  return h("div", { klasa: "tabela-plikow-ramka", klucz: "ramka-kosza" },
+    h("table", { klasa: "tabela-plikow tabela-kosza", "aria-label": "Usunięte wpisy" },
+      h("thead", null, h("tr", null,
+        h("th", { scope: "col", klasa: "kol-wybor" }, h("input", { type: "checkbox", klucz: "wybor-wszystkie-kosza", "aria-label": "Zaznacz wszystkie pasujące wpisy (" + widoczne.length + ")", checked: wszystkieZaznaczone ? true : null,
+          onchange: (e) => { kz.zaznaczone = e.target.checked ? new Set(widoczne.map((w) => w.sciezka)) : new Set(); odswiezWidok(); } })),
+        naglowekSortuKosza("nazwa", "kol-nazwa"), naglowekSortuKosza("skad", "kol-skad"), naglowekSortuKosza("usunieto", "kol-data"), naglowekSortuKosza("rozmiar", "kol-liczba"),
+        naglowekSortuKosza("wygasa", "kol-zniknie"), h("th", { scope: "col", klasa: "kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
+      h("tbody", null, naStronie.map((w) => wierszKosza(serwer, w)))),
+    widoczne.length > naStronie.length
+      ? h("p", { klasa: "przyciszone rzad-przyciskow", klucz: "wiecej-kosza" }, "Pokazano " + naStronie.length + " z " + widoczne.length + " wpisów.",
+        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { kz.limit += KROK_LISTY_KOSZA; odswiezWidok(); } }, "Pokaż więcej"))
+      : null);
+}
+function pasekZaznaczonychKosza(serwer) {
+  const kz = app.kosz;
+  const sciezki = Array.from(kz.zaznaczone);
+  if (!sciezki.length) return null;
+  const trwaAkcja = kz.zajete ? true : null;
+  return h("div", { klasa: "rzad-przyciskow pasek-zaznaczonych", klucz: "zaznaczone-kosza", rola: "region", "aria-label": "Zaznaczone wpisy kosza" },
+    h("strong", null, "Zaznaczono: " + sciezki.length),
+    kz.usuwanieZaznaczonych
+      ? [h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: trwaAkcja, onclick: () => usunWpisyKosza(serwer, sciezki) }, kz.zajete === "usun" ? "Usuwam…" : "Usuń na stałe (" + sciezki.length + ")"),
+        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { kz.usuwanieZaznaczonych = false; odswiezWidok(); } }, "Anuluj")]
+      : [h("button", { type: "button", klasa: "przycisk przycisk-maly", disabled: trwaAkcja, onclick: () => przywrocWpisyKosza(serwer, sciezki, "zapytaj") }, kz.zajete === "przywroc" ? "Przywracam…" : "Przywróć zaznaczone (" + sciezki.length + ")"),
+        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: trwaAkcja, onclick: () => { kz.usuwanieZaznaczonych = true; odswiezWidok(); } }, "Usuń z kosza na stałe"),
+        h("button", { type: "button", klasa: "link-akcji", onclick: () => { kz.zaznaczone = new Set(); odswiezWidok(); } }, "Odznacz")]);
+}
+function blokPrzegladaniaKosza(serwer) {
+  const kz = app.kosz;
+  if (!moznaZmieniacSerwery()) return null;
+  if (kz.klucz !== serwer && kz.trwa !== serwer) pobierzKosz(serwer, false);
+  const d = kz.klucz === serwer ? kz.dane : null;
+  const kom = kz.komunikat ? h("p", { klasa: kz.komunikat.ok ? "sukces-okna" : "blad-pola", rola: kz.komunikat.ok ? "status" : "alert", klucz: "kom-kosza|" + kz.komunikat.tekst }, ikona(kz.komunikat.ok ? "ok" : "krytyczne"), h("span", null, kz.komunikat.tekst)) : null;
+  let tresc;
+  if (!d) {
+    tresc = kz.blad && kz.klucz === serwer
+      ? [komunikat("krytyczne", kz.blad), h("p", { klucz: "ponow-kosz" }, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzKosz(serwer, true) }, "Spróbuj ponownie"))]
+      : [h("p", { klasa: "ladowanie", rola: "status", klucz: "ladowanie-kosza" }, h("span", { klasa: "kreci" }), "Wczytuję wpisy kosza…")];
+  } else if (d.dostepny === false) {
+    tresc = [pustyKomunikat("Na tym serwerze nie ma kosza: usunięte pliki znikają od razu.", "info")];
+  } else if (!d.wpisy.length) {
+    tresc = [pustyKomunikat("Kosz jest pusty.", "info")];
+  } else {
+    const widoczne = widoczneWpisyKosza();
+    const filtry = h("div", { klasa: "rzad-przyciskow filtry-kosza", klucz: "filtry-kosza" },
+      poleFiltraKosza("kosz-szukaj", "wzor", "Szukaj po nazwie lub ścieżce"),
+      poleFiltraKosza("kosz-skad", "skad", "Katalog źródłowy"),
+      h("label", { klasa: "etykieta-daty" }, "Usunięto od", poleFiltraKosza("kosz-od", "od", "Usunięto od", "date")),
+      h("label", { klasa: "etykieta-daty" }, "do", poleFiltraKosza("kosz-do", "do", "Usunięto do", "date")),
+      kz.wzor || kz.skad || kz.od || kz.do ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { Object.assign(kz, { wzor: "", skad: "", od: "", do: "", limit: KROK_LISTY_KOSZA }); odswiezWidok(); } }, "Wyczyść filtry") : null,
+      wyborSortowaniaKosza(),
+      h("button", { type: "button", klasa: "przycisk-ikona", etykieta: "Odśwież listę kosza", opis: "Odśwież listę kosza", onclick: () => pobierzKosz(serwer, true) }, ikona("odswiez")));
+    tresc = [filtry,
+      h("p", { klasa: "przyciszone", klucz: "licznik-kosza" }, "Wpisów: " + widoczne.length + (widoczne.length !== d.wpisy.length ? " z " + d.wpisy.length : "") + (d.obcieto ? " (kosz jest większy, pokazano pierwsze wpisy)" : "")),
+      pasekZaznaczonychKosza(serwer),
+      widoczne.length ? tabelaKosza(serwer, widoczne) : pustyKomunikat("Nic nie pasuje do filtrów.", "info")];
+  }
+  return blok({ klucz: "kosz-wpisy", tytul: "Usunięte wpisy" }, h("div", { klasa: "kosz-pojemnik", klucz: "kosz-pojemnik" }, kom, tresc));
 }
 function widokBrak(t, zdanie) {
   return {
@@ -5302,6 +5663,9 @@ function widokLadowania() {
 function zbudujWidok(t) {
   if (!app.stan) return widokLadowania();
   if (t.serwer && t.widok !== "brak" && !kolejnoscSerwerow().includes(t.serwer)) return widokBrak(t, "Serwera " + t.serwer + " nie ma w danych.");
+  // Listy starzeją się nawzajem: kosz po zmianach w eksploratorze, a lista katalogu po przywróceniu z kosza. Wejście do drugiego widoku wczytuje ją od nowa.
+  if (t.widok === "obszar" && t.obszar === "kosz") app.pliki.klucz = null;
+  else Object.assign(app.kosz, { klucz: null, komunikat: null });
   switch (t.widok) {
     case "pulpit": return widokPulpit();
     case "serwer": return widokSerwer(t);

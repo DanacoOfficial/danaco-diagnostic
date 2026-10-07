@@ -19,6 +19,7 @@ import stat
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -478,13 +479,15 @@ def wykonaj(operacja: str, parametry: Any, kosz: ZasadyKosza, wejscie: BinaryIO,
     raise BladPliku("operacja-nieznana", f"Nieznana operacja: {operacja}.")
 
 
-def main(operacja: str, parametry_json: str, kosz: ZasadyKosza) -> int:
+def main(operacja: str, parametry_json: str, kosz: ZasadyKosza, wykonawca: Callable[..., dict[str, Any] | None] = wykonaj) -> int:
+    """`wykonawca` ma sygnaturę `wykonaj`; moduł kosz_wpisy podstawia własny, który obsługuje operacje kosza i pilnuje, żeby
+    kosz był tylko do odczytu."""
     try:
         try:
             parametry = json.loads(parametry_json)
         except ValueError as blad:
             raise BladPliku("dane-niepoprawne", "Parametry nie są poprawnym JSON.") from blad
-        wynik = wykonaj(operacja, parametry, kosz, sys.stdin.buffer, sys.stdout.buffer)
+        wynik = wykonawca(operacja, parametry, kosz, sys.stdin.buffer, sys.stdout.buffer)
     except BladPliku as odmowa:
         sys.stderr.buffer.write(json.dumps({"kod": odmowa.kod, "komunikat": odmowa.komunikat}, ensure_ascii=False).encode("utf-8"))
         return KOD_ODMOWY
