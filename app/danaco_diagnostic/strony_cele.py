@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 from .caddy_odczyt import Dyrektywa, Konfiguracja, dyrektywy_pierwszego_poziomu
 from .dns_publiczny import BladDns, RekordMx, Resolwer
-from .ustawienia import PORTY_POCZTY_DOMYSLNE, NadpisanieCelu, Strony
+from .ustawienia import PORTY_POCZTY_DOMYSLNE, POZIOMY_NAJWYZSZE_STRON, NadpisanieCelu, Strony
 
 OPISY_PORTOW_POCZTY = {
     25: "poczta przychodząca", 465: "wysyłanie przez TLS", 587: "wysyłanie", 993: "odbieranie IMAP przez TLS",
@@ -22,6 +22,7 @@ OPISY_PORTOW_POCZTY = {
 }
 RODZAJE_GRUP = {"witryny": "witryna", "uslugi": "usluga", "poczta": "poczta", "testowe": "testowa"}
 KOD_PRZEKIEROWANIA_DOMYSLNY = 302
+TYPY_CELOW = ("https", "poczta")
 KODY_PRZEKIEROWANIA_NAZWANE = {"permanent": 301, "temporary": 302}
 
 
@@ -49,9 +50,9 @@ class Cel:
 
     @staticmethod
     def z_slownika(dane: Any) -> "Cel | None":
-        """Cel odczytany z sekcji stanu drugiego serwera albo z zapisu na dysku; None, gdy wpis jest uszkodzony."""
+        """Cel odczytany z sekcji stanu drugiego serwera albo z zapisu na dysku; None, gdy wpis jest uszkodzony albo nieznanego rodzaju."""
         try:
-            return Cel(
+            cel = Cel(
                 id=str(dane["id"]), nazwa=str(dane["nazwa"]), typ=str(dane["typ"]), grupa=str(dane["grupa"]), rodzaj=str(dane["rodzaj"]),
                 host=str(dane["host"]), serwer=str(dane["serwer"]), sciezka=str(dane.get("sciezka") or "/"),
                 port=int(dane["port"]) if dane.get("port") is not None else None, protokol=dane.get("protokol"),
@@ -61,6 +62,10 @@ class Cel:
             )
         except (KeyError, TypeError, ValueError):
             return None
+        # Cel z nowszej wersji programu na drugim serwerze (inny typ albo poziom) pominięty, zamiast przerywać cały cykl.
+        if cel.typ not in TYPY_CELOW or cel.poziom_maks not in POZIOMY_NAJWYZSZE_STRON or (cel.port is not None and not 1 <= cel.port <= 65535):
+            return None
+        return cel
 
 
 @dataclass

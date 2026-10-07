@@ -158,6 +158,12 @@ class TestOczekiwanychStanow(PrzypadekZKatalogiem):
         self.assertIsNone(Cel.z_slownika({"id": "x"}))
         self.assertIsNone(Cel.z_slownika(None))
 
+    def test_cel_nieznanego_typu_poziomu_albo_portu_jest_odrzucany(self) -> None:
+        dane = self.cele()["przyklad.pl"].do_slownika()
+        for zmiana in ({"poziom_maks": "pilny"}, {"typ": "ftp"}, {"port": 70000}):
+            with self.subTest(zmiana=zmiana):
+                self.assertIsNone(Cel.z_slownika({**dane, **zmiana}))
+
 
 class FalszywyResolwer:
     def __init__(self, a: dict[str, list[str]], mx: dict[str, list[RekordMx]], bledne: tuple[str, ...] = ()) -> None:
