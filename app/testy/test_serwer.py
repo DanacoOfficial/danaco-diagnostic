@@ -58,7 +58,6 @@ class PodstawaSerwera(PodstawaUwierzytelniania):
         self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), adresy_strony=["http://127.0.0.1:18999", "http://10.77.0.2:8960"])
         self.uw = Uwierzytelnianie(self.u, self.zegar, self.zegar_unix)
         self.uw.zwloka_po_bledzie_s = 0.0
-        self.uw.zwloka_przy_spowolnieniu_s = 0.0
         self.akcje = Akcje(self.u, self.uw, FalszywiSasiedzi(), sciezka_zrzutu_pamieci=str(self.katalog / "drop_caches"))
         self.usluga = FalszywaUsluga(self.u, self.akcje, self.uw)
         self.wiadomosci: list[Any] = []
@@ -278,16 +277,14 @@ class TestPost(PodstawaSerwera):
         self.assertIn("Pamięć podręczna została zwolniona", dane["komunikat"])
         self.assertEqual((self.katalog / "drop_caches").read_text(encoding="ascii"), "3\n")
 
-    def test_limit_prob_daje_429_z_czasem_odblokowania(self) -> None:
+    def test_piec_zlych_hasel_blokuje_do_zmiany_hasla(self) -> None:
         przygotowania = [self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)[2] for _ in range(6)]
-        for przygotowanie in przygotowania[:5]:
+        for przygotowanie in przygotowania[:4]:
             self.assertEqual(self.json("POST", "/api/akcje/wykonaj", {"token": przygotowanie["token"], "haslo": "zle-haslo-xx"})[0], 403)
+        status, _, dane = self.json("POST", "/api/akcje/wykonaj", {"token": przygotowania[4]["token"], "haslo": "zle-haslo-xx"})
+        self.assertEqual((status, dane["kod"]), (423, "haslo-zablokowane"))
         status, _, dane = self.json("POST", "/api/akcje/wykonaj", {"token": przygotowania[5]["token"], "haslo": HASLO_PROBNE})
-        self.assertEqual((status, dane["kod"]), (429, "za-duzo-prob"))
-        self.assertRegex(dane["odblokowanie"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
-        status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)
-        self.assertEqual((status, dane["kod"]), (429, "za-duzo-prob"))
-        self.assertRegex(dane["odblokowanie"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual((status, dane["kod"]), (423, "haslo-zablokowane"))
 
     def test_blad_wewnetrzny_nie_ujawnia_szczegolow(self) -> None:
         with mock.patch.object(self.akcje, "przygotuj", side_effect=RuntimeError("TAJNY-SLAD-STOSU")):
@@ -316,7 +313,6 @@ class TestBramy(PodstawaSerwera):
         self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), adresy_strony=["http://127.0.0.1:18999"], adres_publiczny=self.PUBLICZNY)
         self.uw = Uwierzytelnianie(self.u, self.zegar, self.zegar_unix)
         self.uw.zwloka_po_bledzie_s = 0.0
-        self.uw.zwloka_przy_spowolnieniu_s = 0.0
         self.akcje = Akcje(self.u, self.uw, FalszywiSasiedzi(), sciezka_zrzutu_pamieci=str(self.katalog / "drop_caches"))
         self.usluga = FalszywaUsluga(self.u, self.akcje, self.uw)
         self.usluga.logowanie = self.logowanie_probne(self.u, self.uw)

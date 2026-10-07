@@ -30,6 +30,8 @@ STATUSY_BLEDOW = {
     "zle-haslo": HTTPStatus.FORBIDDEN,
     "haslo-nieustawione": HTTPStatus.CONFLICT,
     "za-duzo-prob": HTTPStatus.TOO_MANY_REQUESTS,
+    "haslo-zablokowane": HTTPStatus.LOCKED,
+    "bilet-niewazny": HTTPStatus.GONE,
     "token-niewazny": HTTPStatus.FORBIDDEN,
     "sesja-wygasla": HTTPStatus.UNAUTHORIZED,
     "logowanie-wygaslo": HTTPStatus.UNAUTHORIZED,
@@ -470,6 +472,9 @@ class Obsluga(BaseHTTPRequestHandler):
         self._zadanie_akcji("reset-hasla")
         self._json(self.usluga.logowanie.rozpocznij_reset(self.zrodlo(), self.headers.get("Origin")))
 
+    def _reset_bilet(self) -> None:
+        self._json(self.usluga.logowanie.uzyj_biletu(self._zadanie_akcji("reset-hasla"), self.zrodlo(), self.headers.get("Origin")))
+
     def _reset(self) -> None:
         self._json(self.usluga.logowanie.ustaw_zapomniane(self._zadanie_akcji("reset-hasla"), self.zrodlo(), self.headers.get("Origin")))
 
@@ -523,6 +528,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/profil/urzadzenie/usun"): self._usun_urzadzenie,
             ("POST", "/api/profil/sesja/wyloguj"): self._wyloguj_sesje,
             ("POST", "/api/sesja/reset/kod"): self._reset_kod,
+            ("POST", "/api/sesja/reset/bilet"): self._reset_bilet,
             ("POST", "/api/sesja/reset"): self._reset,
             ("POST", "/api/sesja/wyloguj"): self._wyloguj,
             ("GET", "/api/serwery/dodawanie"): self._dodawanie_serwera,

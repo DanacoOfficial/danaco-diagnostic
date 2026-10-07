@@ -36,7 +36,6 @@ class PodstawaUwierzytelniania(PrzypadekZKatalogiem):
         u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), **ustawienia)
         wynik = Uwierzytelnianie(u, self.zegar, self.zegar_unix)
         wynik.zwloka_po_bledzie_s = 0.0
-        wynik.zwloka_przy_spowolnieniu_s = 0.0
         return wynik
 
     def kod(self, funkcja, *argumenty) -> str:
@@ -66,9 +65,10 @@ class TestSesji(PodstawaUwierzytelniania):
 
     def test_zle_haslo_nie_rozpoczyna_logowania_i_liczy_sie_do_limitu(self) -> None:
         u = self.uwierzytelnianie()
-        for _ in range(5):
+        for _ in range(4):
             self.assertEqual(self.kod(u.rozpocznij_logowanie, "zle-haslo-xx", "10.0.0.1"), "zle-haslo")
-        self.assertEqual(self.kod(u.rozpocznij_logowanie, HASLO_PROBNE, "10.0.0.1"), "za-duzo-prob")
+        self.assertEqual(self.kod(u.rozpocznij_logowanie, "zle-haslo-xx", "10.0.0.1"), "haslo-zablokowane")
+        self.assertEqual(self.kod(u.rozpocznij_logowanie, HASLO_PROBNE, "10.0.0.1"), "haslo-zablokowane")
 
     def test_godzina_bez_aktywnosci_konczy_sesje(self) -> None:
         u = self.uwierzytelnianie()
@@ -130,14 +130,15 @@ class TestLogowaniaWstepnego(PodstawaUwierzytelniania):
         self.assertEqual(self.kod(u.sprawdz_sesje, token, "10.0.0.1", False), "sesja-wygasla")
         self.assertEqual(self.kod(u.sprawdz_kod, token, "10.0.0.1", "123456"), "kod-niewazny")
 
-    def test_zly_kod_liczy_sie_do_blokady_adresu_jak_zle_haslo(self) -> None:
+    def test_kod_resetu_nie_daje_sesji_bez_nowego_hasla(self) -> None:
+        """Zmiana hasła zaczyna się bez hasła: sam kod z e-maila albo klucz dostępu nie może z niej dać sesji."""
         u = self.uwierzytelnianie()
-        token = u.rozpocznij_logowanie(HASLO_PROBNE, "10.0.0.1")
-        kod = u.nowy_kod(token, "10.0.0.1")
-        zly = f"{(int(kod) + 1) % 1_000_000:06d}"
-        for _ in range(5):
-            self.assertEqual(self.kod(u.sprawdz_kod, token, "10.0.0.1", zly), "kod-zly")
-        self.assertEqual(self.kod(u.sprawdz_kod, token, "10.0.0.1", kod), "za-duzo-prob")
+        token = u.rozpocznij_reset("10.0.0.1")
+        u.sprawdz_kod(token, "10.0.0.1", u.nowy_kod(token, "10.0.0.1"))
+        self.assertEqual(self.kod(u.zakoncz_logowanie, token, "10.0.0.1"), "logowanie-wygaslo")
+        u.zakoncz_logowanie(token, "10.0.0.1", reset=True)
+        zwykly = u.rozpocznij_logowanie(HASLO_PROBNE, "10.0.0.1")
+        self.assertEqual(self.kod(u.zakoncz_logowanie, zwykly, "10.0.0.1", "", True), "logowanie-wygaslo")
 
     def test_piec_zlych_kodow_uniewaznia_kod(self) -> None:
         u = self.uwierzytelnianie()
@@ -145,9 +146,7 @@ class TestLogowaniaWstepnego(PodstawaUwierzytelniania):
         kod = u.nowy_kod(token, "10.0.0.1")
         zly = f"{(int(kod) + 1) % 1_000_000:06d}"
         for _ in range(5):
-            self.assertIn(self.kod(u.sprawdz_kod, token, "10.0.0.1", zly), ("kod-zly", "za-duzo-prob"))
-            u._blokady_adresow.clear()
-            u._bledy_adresow.clear()
+            self.assertEqual(self.kod(u.sprawdz_kod, token, "10.0.0.1", zly), "kod-zly")
         self.assertEqual(self.kod(u.sprawdz_kod, token, "10.0.0.1", kod), "kod-niewazny")
 
     def test_wysylka_kodu_ma_odstep_i_limit(self) -> None:
@@ -240,60 +239,86 @@ class TestHasla(PodstawaUwierzytelniania):
         (self.katalog / "haslo" / "skrot").write_text(json.dumps({**modul.SCRYPT, "sol": sol.hex(), "skrot": wynik.hex()}), encoding="utf-8")
         u = Uwierzytelnianie(ustawienia_probne(self.katalog, haslo_modul=str(kopia)), self.zegar, self.zegar_unix)
         u.zwloka_po_bledzie_s = 0.0
-        u.zwloka_przy_spowolnieniu_s = 0.0
         self.assertEqual(u.dostepnosc(), (True, None, None))
         u.sprawdz_haslo(HASLO_PROBNE, "a")
         self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", "a"), "zle-haslo")
 
 
 class TestLimituProb(PodstawaUwierzytelniania):
-    def test_blokada_adresu_po_pieciu_bledach(self) -> None:
+    def zablokuj(self, u: Uwierzytelnianie, adres: str = "10.0.0.1") -> str:
+        bilety = []
+        u.po_zablokowaniu = lambda bilet, adresy: bilety.append((bilet, adresy))
+        for _ in range(4):
+            self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", adres), "zle-haslo")
+        self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", adres), "haslo-zablokowane")
+        self.assertEqual(len(bilety), 1)
+        return bilety[0][0]
+
+    def test_blokada_po_pieciu_bledach_z_dowolnych_adresow_do_zmiany_hasla(self) -> None:
         u = self.uwierzytelnianie()
-        for _ in range(5):
-            self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.0.0.1"), "zle-haslo")
-        with self.assertRaises(BladAkcji) as kontekst:
-            u.sprawdz_haslo(HASLO_PROBNE, "10.0.0.1")
-        self.assertEqual(kontekst.exception.kod, "za-duzo-prob")
-        self.assertEqual(kontekst.exception.dodatkowe["odblokowanie"], "2026-09-21T14:28:20Z")
+        adresy = []
+        u.po_zablokowaniu = lambda bilet, a: adresy.extend(a)
+        for numer in range(4):
+            self.kod(u.sprawdz_haslo, "zle-haslo-xx", f"10.0.0.{numer}")
+        self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.0.0.9"), "haslo-zablokowane")
+        self.assertEqual(adresy, ["10.0.0.0", "10.0.0.1", "10.0.0.2", "10.0.0.3", "10.0.0.9"])
+        self.zegar.przesun(7 * 24 * 3600)
+        self.zegar_unix.przesun(7 * 24 * 3600)
+        self.assertEqual(self.kod(u.sprawdz_haslo, HASLO_PROBNE, "10.9.9.9"), "haslo-zablokowane")
+        self.assertEqual(self.kod(u.sprawdz_blokady, "10.9.9.9"), "haslo-zablokowane")
+        u.ustaw_haslo("nowe-haslo-456")
+        u.sprawdz_haslo("nowe-haslo-456", "10.0.0.1")
+
+    def test_blokada_przechodzi_przez_restart_i_znika_po_zmianie_hasla_poza_strona(self) -> None:
+        self.zablokuj(self.uwierzytelnianie())
+        plik = self.katalog / "blokada-hasla.json"
+        self.assertEqual(plik.stat().st_mode & 0o777, 0o600)
+        nowa = self.uwierzytelnianie()
+        self.assertEqual(self.kod(nowa.sprawdz_haslo, HASLO_PROBNE, "10.0.0.1"), "haslo-zablokowane")
+        zapisz_modul_hasla(self.katalog, "z-sesji-claude-1")  # np. /haslo-ustaw w sesji Claude
+        nowa.sprawdz_haslo("z-sesji-claude-1", "10.0.0.1")
+        self.assertEqual(json.loads(plik.read_text(encoding="utf-8")), {})
+
+    def test_bilet_z_emaila_jednorazowy_i_zastepuje_kod(self) -> None:
+        u = self.uwierzytelnianie()
+        bilet = self.zablokuj(u)
+        self.assertEqual(self.kod(u.uzyj_biletu, "obcy-bilet", "10.0.0.5"), "bilet-niewazny")
+        token = u.uzyj_biletu(bilet, "10.0.0.5")
+        self.assertEqual(self.kod(u.uzyj_biletu, bilet, "10.0.0.5"), "bilet-niewazny")
+        self.assertTrue(u.czy_reset(token, "10.0.0.5"))
+        u.sprawdz_kod(token, "10.0.0.5", None)
+        self.assertEqual(self.kod(u.zakoncz_logowanie, token, "10.0.0.5"), "logowanie-wygaslo")
+        u.ustaw_haslo("nowe-haslo-456")
+        u.zakoncz_logowanie(token, "10.0.0.5", reset=True)
+        u.sprawdz_haslo("nowe-haslo-456", "10.0.0.1")
+
+    def test_bilet_wygasa_po_dobie(self) -> None:
+        u = self.uwierzytelnianie()
+        bilet = self.zablokuj(u)
+        self.zegar_unix.przesun(24 * 3600 + 1)
+        self.assertEqual(self.kod(u.uzyj_biletu, bilet, "10.0.0.1"), "bilet-niewazny")
+
+    def test_reset_kodem_dziala_przy_blokadzie(self) -> None:
+        u = self.uwierzytelnianie()
+        self.zablokuj(u)
+        token = u.rozpocznij_reset("10.0.0.1")
+        u.sprawdz_kod(token, "10.0.0.1", u.nowy_kod(token, "10.0.0.1"))
+
+    def test_poprawne_haslo_zeruje_licznik(self) -> None:
+        u = self.uwierzytelnianie()
+        for _ in range(4):
+            self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.0.0.1")
         u.sprawdz_haslo(HASLO_PROBNE, "10.0.0.2")
-        self.zegar.przesun(901)
-        self.zegar_unix.przesun(901)
-        u.sprawdz_haslo(HASLO_PROBNE, "10.0.0.1")
-
-    def test_bledy_starsze_niz_okno_sie_nie_licza(self) -> None:
-        u = self.uwierzytelnianie()
-        for _ in range(4):
-            self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.0.0.1")
-        self.zegar.przesun(901)
-        for _ in range(4):
-            self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.0.0.1"), "zle-haslo")
-        u.sprawdz_haslo(HASLO_PROBNE, "10.0.0.1")
-
-    def test_poprawne_haslo_zeruje_licznik_adresu(self) -> None:
-        u = self.uwierzytelnianie()
-        for _ in range(4):
-            self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.0.0.1")
-        u.sprawdz_haslo(HASLO_PROBNE, "10.0.0.1")
         for _ in range(4):
             self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.0.0.1"), "zle-haslo")
 
-    def test_bledy_z_obcych_adresow_nie_blokuja_wlasciciela(self) -> None:
-        """Wiele złych haseł z różnych adresów nie odcina logowania z innego adresu (obcy nie zablokuje właściciela)."""
+    def test_blokada_bez_poczty_tez_obowiazuje(self) -> None:
         u = self.uwierzytelnianie()
-        for numer in range(40):
-            self.kod(u.sprawdz_haslo, "zle-haslo-xx", f"10.0.{numer // 4}.{numer % 4}")
-        u.sprawdz_haslo(HASLO_PROBNE, "10.9.9.9")
-        self.assertTrue(u.dostepnosc()[0])
-
-    def test_spowolnienie_przy_zgadywaniu_z_wielu_adresow(self) -> None:
-        u = self.uwierzytelnianie()
-        u.zwloka_przy_spowolnieniu_s = 7.0
-        for numer in range(20):
-            self.kod(u.sprawdz_haslo, "zle-haslo-xx", f"10.1.{numer}.1")
-        with mock.patch("danaco_diagnostic.uwierzytelnianie.time.sleep") as spij:
-            self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.2.0.1")
-            u.sprawdz_haslo(HASLO_PROBNE, "10.3.0.1")
-        spij.assert_called_once_with(7.0)
+        u.po_zablokowaniu = mock.Mock(side_effect=RuntimeError("smtp"))
+        for _ in range(4):
+            self.kod(u.sprawdz_haslo, "zle-haslo-xx", "a")
+        self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", "a"), "haslo-zablokowane")
+        self.assertEqual(self.kod(u.sprawdz_haslo, HASLO_PROBNE, "a"), "haslo-zablokowane")
 
     def test_zwloka_po_bledzie(self) -> None:
         u = self.uwierzytelnianie()
@@ -320,13 +345,9 @@ class TestLimituProb(PodstawaUwierzytelniania):
             with concurrent.futures.ThreadPoolExecutor(max_workers=len(zrodla)) as pula:
                 return Counter(pula.map(proba, zrodla))
 
-    def test_rownoczesne_proby_z_adresu_nie_omijaja_limitu(self) -> None:
-        wynik = self.rownoczesne_proby(self.uwierzytelnianie(), ["10.0.0.1"] * 12)
-        self.assertEqual(wynik, Counter({"zle-haslo": 5, "za-duzo-prob": 7}))
-
-    def test_rownoczesne_proby_z_wielu_adresow_licza_sie_na_adres(self) -> None:
-        wynik = self.rownoczesne_proby(self.uwierzytelnianie(), [f"10.0.0.{n % 4}" for n in range(24)])
-        self.assertEqual(wynik, Counter({"zle-haslo": 20, "za-duzo-prob": 4}))
+    def test_rownoczesne_proby_nie_omijaja_limitu(self) -> None:
+        wynik = self.rownoczesne_proby(self.uwierzytelnianie(), [f"10.0.0.{n % 4}" for n in range(12)])
+        self.assertEqual(wynik, Counter({"zle-haslo": 4, "haslo-zablokowane": 8}))
 
 
 class TestTokenow(PodstawaUwierzytelniania):

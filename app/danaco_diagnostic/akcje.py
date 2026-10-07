@@ -151,7 +151,6 @@ class Akcje:
             )
             raise
         try:
-            self.uwierzytelnianie.sprawdz_blokady(zrodlo)
             dostepne, powod, kod = self.uwierzytelnianie.dostepnosc()
             if not dostepne:
                 raise BladAkcji(kod or "akcje-niedostepne", powod or "Naprawy są wyłączone.")
@@ -202,7 +201,7 @@ class Akcje:
             else:
                 wynik = self._wykonaj_zdalnie(token.serwer, token.akcja, cel)
         except BladAkcji as blad:
-            if blad.kod not in ("zle-haslo", "za-duzo-prob", "haslo-nieustawione"):
+            if blad.kod not in ("zle-haslo", "haslo-zablokowane", "haslo-nieustawione"):
                 self._zapisz("ostrzezenie", "wykonanie", token.akcja, token.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
             raise
         self._zapisz("uwaga", "wykonanie", token.akcja, token.serwer, cel, zrodlo, "ok", wynik["komunikat"])

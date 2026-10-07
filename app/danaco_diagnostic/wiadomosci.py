@@ -23,12 +23,16 @@ class Wiadomosc:
     html: str
 
 
-def zbuduj(temat: str, tytul: str, akapity: list[str], kod: str | None = None, uwaga: str | None = None) -> Wiadomosc:
-    """Wiadomość z tytułem, akapitami, opcjonalnym kodem (duże cyfry) i wyróżnioną uwagą na końcu."""
+def zbuduj(temat: str, tytul: str, akapity: list[str], kod: str | None = None, uwaga: str | None = None,
+           przycisk: tuple[str, str] | None = None) -> Wiadomosc:
+    """Wiadomość z tytułem, akapitami, opcjonalnym kodem (duże cyfry), przyciskiem (napis, adres) i wyróżnioną uwagą
+    na końcu."""
     linie = [tytul, ""]
     if kod:
         linie += [f"Kod: {kod}", ""]
     linie += [*akapity]
+    if przycisk:
+        linie += ["", f"{przycisk[0]}: {przycisk[1]}"]
     if uwaga:
         linie += ["", uwaga]
     linie += ["", "—", "Stan serwerów Danaco · https://diagnostyka.danaco-group.pl", "Wiadomość wysłana automatycznie, nie odpowiadaj na nią."]
@@ -42,6 +46,11 @@ def zbuduj(temat: str, tytul: str, akapity: list[str], kod: str | None = None, u
         f'<tr><td style="padding:0 40px 28px"><div style="border-left:3px solid {ZLOTY};padding:10px 14px;background:#FFFBEA;'
         f'color:{TEKST};font:400 14px/1.5 Arial,sans-serif">{e(uwaga)}</div></td></tr>'
         if uwaga else ""
+    )
+    blok_przycisku = (
+        f'<tr><td style="padding:6px 40px 26px"><a href="{e(przycisk[1])}" style="display:inline-block;background:{GRANAT};color:#FFFFFF;'
+        f'font:600 15px/1 Arial,sans-serif;text-decoration:none;border-radius:10px;padding:14px 22px">{e(przycisk[0])}</a></td></tr>'
+        if przycisk else ""
     )
     akapity_html = "".join(
         f'<p style="margin:0 0 14px;color:{TEKST};font:400 15px/1.6 Arial,sans-serif">{e(a)}</p>' for a in akapity
@@ -58,6 +67,7 @@ def zbuduj(temat: str, tytul: str, akapity: list[str], kod: str | None = None, u
 <h1 style="margin:0 0 18px;color:{GRANAT};font:400 26px/1.25 Arial,sans-serif">{e(tytul)}</h1></td></tr>
 {blok_kodu}
 <tr><td style="padding:0 40px 10px">{akapity_html}</td></tr>
+{blok_przycisku}
 {blok_uwagi}
 <tr><td style="padding:18px 40px 26px;border-top:1px solid {LINIA};color:{TEKST_SLABY};font:400 12px/1.6 Arial,sans-serif">
 <a href="https://diagnostyka.danaco-group.pl" style="color:{GRANAT}">diagnostyka.danaco-group.pl</a><br>Wiadomość wysłana automatycznie, nie odpowiadaj na nią.</td></tr>

@@ -45,7 +45,8 @@ nie czyści. Reguła tmpfiles powstaje tylko dla wyjścia w `/danaco/wymiana` (c
 4. Naprawa: przycisk → okno z opisem skutków, ryzykiem i informacją, czy da się ją cofnąć → potwierdzenie → wynik.
    Restart serwera wymaga dodatkowo wpisania nazwy serwera.
 5. Naprawy przyjmuje wyłącznie danaco-nexus; akcję na danaco-server wykonuje on na polecenie podpisane przez nexus.
-5. Pięć błędnych haseł z jednego adresu blokuje ten adres na 15 minut. Blokady są tylko na adres, żeby obcy nie mógł odciąć właściciela.
+5. Pięć błędnych haseł z rzędu (z dowolnych adresów) blokuje logowanie hasłem do zmiany hasła. Właściciel dostaje e-mail
+   z jednorazowym linkiem do ustawienia nowego hasła (24 h); działa też „Nie pamiętam hasła” i `/haslo-ustaw` w sesji Claude.
 
 ### Co widać na stronie
 Wygląd strony powtarza stronę firmową danaco-group.pl (paleta, kroje Plus Jakarta Sans, Manrope i DM Sans osadzone w pliku,
@@ -250,20 +251,23 @@ Przepływ: `przygotuj` (walidacja i opis z żywych danych, jednorazowy token 120
 walidacja celu) → wpis w dzienniku (`akcja=… serwer=… cel=… zrodlo=… wynik=… zdarzenie=…`; błędne hasło `LOG_WARNING`,
 wykonanie `LOG_NOTICE`). Zdarzenia: `przygotuj`, `wykonanie` i `polecenie-podpisane` (polecenie między serwerami). Odmowy
 zapisuje się także wtedy, gdy żądanie odpada przed walidacją celu (`wynik=odmowa:<kod>`; pola akcji i celu tylko wtedy, gdy
-żądanie je zawierało). Przy blokadzie licznikiem prób `przygotuj` i `wykonaj` zwracają `za-duzo-prob` z polem `odblokowanie`.
+żądanie je zawierało). Przy zablokowanym haśle `wykonaj` z hasłem zwraca 423 `haslo-zablokowane`; zalogowana strona naprawia dalej.
 
 **Hasło**: funkcje `wczytaj()` i `zgodne(haslo, zapis)` modułu `haslo.py` ładowanego przy każdym sprawdzeniu (zmiany działają bez restartu;
-plik nie jest zmieniany). Limit: 5 błędów z adresu w 15 min blokuje adres na 15 min (bez blokady łącznej — obcy nie może odciąć właściciela;
-przed zgadywaniem hasła z wielu adresów chroni drugi krok logowania), po błędzie 2 s zwłoki; liczniki są w pamięci usługi (restart je zeruje — świadomie, restart wymaga roota). Hasła nie widać w
-dzienniku, plikach ani poleceniach do drugiego serwera.
+plik nie jest zmieniany). Limit (decyzja właściciela 07.10.2026): 5 błędnych haseł z rzędu, z dowolnych adresów (sprawdzenia idą po
+kolei, po błędzie 2 s zwłoki), blokuje logowanie hasłem i `wykonaj` z hasłem — 423 `haslo-zablokowane` — aż hasło się zmieni
+(stroną, linkiem z e-maila albo `/haslo-ustaw`; zmianę wykrywa odcisk zapisu hasła). Poprawne hasło zeruje licznik. Licznik,
+blokada i skrót biletu są w `/etc/danaco/danaco-diagnostic/blokada-hasla.json` (0600), więc restart ich nie zeruje. Przy blokadzie
+właściciel dostaje e-mail z adresami prób i linkiem `<adres_publiczny>/?reset=<bilet>` (jednorazowy, 24 h). Hasła nie widać
+w dzienniku, plikach ani poleceniach do drugiego serwera.
 
 **Logowanie**: dwa kroki. `POST /api/sesja/zaloguj {"haslo"}` (limity prób jak wyżej) zwraca `{"krok": "drugi",
 "logowanie", "klucz_dostepu", "kod_email", "email"}` — token logowania wstępnego (5 min, związany z adresem), opcje
 WebAuthn (tylko gdy żądanie przyszło z `adres_publiczny` i profil ma urządzenia), czy działa kod e-mailem i
 zamaskowany adres. Drugi krok: `POST /api/sesja/klucz {"logowanie", "odpowiedz"}` (WebAuthn: ES256/RS256, atestacja
 `none`, wymagana weryfikacja użytkownika, kontrola pochodzenia, rpId i licznika) albo `POST /api/sesja/kod/wyslij
-{"logowanie"}` (6 cyfr, ważny 10 min, najwyżej 5 wysyłek co 30 s) i `POST /api/sesja/kod {"logowanie", "kod"}` (5 prób;
-błędny kod liczy się do blokady adresu jak złe hasło). Wynik: `{"sesja", "bezczynnosc_s": 3600}` — klucz w pamięci
+{"logowanie"}` (6 cyfr, ważny 10 min, najwyżej 5 wysyłek co 30 s) i `POST /api/sesja/kod {"logowanie", "kod"}` (5 prób,
+po błędzie 2 s zwłoki). Wynik: `{"sesja", "bezczynnosc_s": 3600}` — klucz w pamięci
 usługi, związany z adresem, najwyżej 10 aktywnych. Strona wysyła go w nagłówku `Authorization: Bearer …` i trzyma
 w `sessionStorage` karty. Bez ważnej sesji `GET /api/stan`, `GET /api/akcje/dziennik`, `przygotuj` i `wykonaj`
 zwracają 401 `sesja-wygasla`; wyjątek: narzędzia lokalne (127.0.0.1 bez nagłówka `Origin`, nie przez bramę), które
@@ -281,7 +285,9 @@ i `POST /api/profil/email {"kod"}` (kod na nowy adres, powiadomienie na stary), 
 {"id"}`, `POST /api/profil/sesja/wyloguj {"id"}`. Zapomniane hasło: `POST /api/sesja/reset/kod` (kod na adres z profilu,
 najwyżej 3 na godzinę; gdy profil ma urządzenia — tylko pod adresem publicznym i z opcjami WebAuthn), `POST
 /api/sesja/reset {"logowanie","kod","nowe","odpowiedz"}` (kod, a przy urządzeniach także twarz/odcisk) → nowe hasło
-i sesja. Poczta (`poczta`): poczta firmowa `mail.danaco-group.pl:587`, STARTTLS, konto `noreply@danaco-group.pl`,
+i sesja. Link z e-maila o blokadzie: `POST /api/sesja/reset/bilet {"bilet"}` (410 `bilet-niewazny`, gdy zużyty albo
+po 24 h) daje logowanie wstępne zmiany hasła bez kodu. Logowanie wstępne zmiany hasła daje sesję wyłącznie przez
+`/api/sesja/reset` z nowym hasłem, nigdy samym kodem albo kluczem dostępu. Poczta (`poczta`): poczta firmowa `mail.danaco-group.pl:587`, STARTTLS, konto `noreply@danaco-group.pl`,
 hasło w `plik_hasla` (root 0600); wiadomości w wersji tekstowej i HTML z logo (`wiadomosci.py`). Poczty Nexusa
 (danaco-nexus.pl) program nie używa. Jednostka ma `ReadWritePaths=-/etc/danaco/danaco-diagnostic -/etc/danaco/haslo`.
 
@@ -336,7 +342,7 @@ konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednost
 `CAP_SETUID`/`CAP_SETGID` (bez `NoNewPrivileges=yes`) i dostępu do katalogu domowego konta (bez `ProtectHome`), bo `ssh` czyta `~/.ssh`.
 
 ### Kody błędów
-`zle-haslo`, `haslo-nieustawione`, `za-duzo-prob` (z `odblokowanie`), `token-niewazny`, `potwierdzenie-niezgodne`, `cel-niedozwolony` (komunikat
+`zle-haslo`, `haslo-nieustawione`, `haslo-zablokowane` (423), `bilet-niewazny` (410), `token-niewazny`, `potwierdzenie-niezgodne`, `cel-niedozwolony` (komunikat
 = powód), `cel-zmienil-sie`, `akcja-nieznana`, `serwer-nieznany`, `serwer-niedostepny`, `akcje-niedostepne`, `blad-wykonania`, `zle-zadanie`,
 `zrodlo-niedozwolone`, `stan-niegotowy`, `sesja-wygasla` (401: brak, wygasła albo obca sesja logowania),
 `logowanie-wygaslo` (401: minął czas na drugi krok), `kod-zly`, `kod-niewazny`, `kod-limit`, `klucz-niepoprawny`,

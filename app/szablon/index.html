@@ -912,6 +912,8 @@ const app = {
   nr: 0,
   dziennik: { wpisy: null, pobrano: 0, blad: null, trwa: false },
   blokadaDo: 0,
+  hasloZablokowane: false,
+  biletResetu: null,
   sesja: null,
   ostatniaAktywnosc: 0,
   ostatniSygnalAktywnosci: 0,
@@ -5450,6 +5452,8 @@ const KOMUNIKATY_BLEDOW = {
   "zle-haslo": "Hasło jest nieprawidłowe. Wpisz je jeszcze raz.",
   "haslo-nieustawione": "Hasło właściciela nie jest jeszcze ustawione na serwerze, więc naprawy są wyłączone.",
   "za-duzo-prob": "Było za dużo błędnych prób wpisania hasła, więc naprawy są chwilowo zablokowane.",
+  "haslo-zablokowane": "Logowanie jest zablokowane po 5 błędnych hasłach. Ustaw nowe hasło linkiem z e-maila albo przez „Nie pamiętam hasła”.",
+  "bilet-niewazny": "Link do zmiany hasła wygasł albo został już użyty. Wybierz „Nie pamiętam hasła”.",
   "token-niewazny": "Czas na potwierdzenie minął albo to potwierdzenie zostało już użyte. Otwórz naprawę jeszcze raz.",
   "sesja-wygasla": "Sesja wygasła. Zaloguj się ponownie.",
   "potwierdzenie-niezgodne": "Wpisany tekst nie zgadza się z wymaganym. Przepisz go dokładnie.",
@@ -5830,7 +5834,7 @@ function rysujLogowanie() {
   const mialFokus = poprzednie && document.activeElement === poprzednie;
   const stan = opisPolaczeniaLogowania();
   const blokada = Date.now() < app.blokadaDo ? "Było za dużo błędnych prób. Logowanie odblokuje się około " + godzina(new Date(app.blokadaDo).toISOString()) + "." : null;
-  const blad = blokada || app.bladLogowania;
+  const blad = blokada || (krok === "haslo" && app.hasloZablokowane && !app.bladLogowania ? KOMUNIKATY_BLEDOW["haslo-zablokowane"] : app.bladLogowania);
   const trwa = app.logowanieTrwa;
   const bladWezel = h("p", { klasa: "blad-pola", id: "logowanie-blad", rola: "alert", hidden: blad ? null : true }, ikona("krytyczne"), h("span", { id: "logowanie-blad-tekst" }, blad || ""));
   const naglowek = (tytul) => h("div", null, h("p", { klasa: "k-kicker" }, "Stan serwerów Danaco"), h("h1", { klasa: "k-h2", id: "logowanie-tytul" }, tytul));
@@ -5852,7 +5856,7 @@ function rysujLogowanie() {
     tresc = [
       naglowek("Nowe hasło"),
       h("form", { id: "formularz-logowania", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); ustawZapomniane(); } },
-        polaLogowania("Kod z e-maila (" + (app.logowanie.email || "") + ")", "logowanie-kod", "text", "one-time-code"),
+        app.logowanie.bezKodu ? null : polaLogowania("Kod z e-maila (" + (app.logowanie.email || "") + ")", "logowanie-kod", "text", "one-time-code"),
         polaLogowania("Nowe hasło", "logowanie-nowe", "password", "new-password"),
         polaLogowania("Powtórz nowe hasło", "logowanie-powtorz", "password", "new-password"),
         bladWezel,
@@ -5874,7 +5878,7 @@ function rysujLogowanie() {
         h("input", { type: "text", klasa: "tylko-czytnik", autocomplete: "username", value: "wlasciciel", readonly: true, tabindex: "-1", "aria-hidden": "true" }),
         polaLogowania("Hasło", "logowanie-haslo", "password", "current-password"),
         bladWezel,
-        h("p", null, h("button", { type: "submit", klasa: "przycisk", id: "logowanie-zaloguj", disabled: trwa || !app.adres || !!blokada ? true : null, opis: OPISY.przyciski.zaloguj }, trwa ? "Sprawdzam hasło…" : "Zaloguj się"))),
+        h("p", null, h("button", { type: "submit", klasa: "przycisk", id: "logowanie-zaloguj", disabled: trwa || !app.adres || !!blokada || app.hasloZablokowane ? true : null, opis: OPISY.przyciski.zaloguj }, trwa ? "Sprawdzam hasło…" : "Zaloguj się"))),
       app.adres ? h("p", null, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", id: "logowanie-nie-pamietam", disabled: trwa || !!blokada ? true : null, opis: OPISY.przyciski.niePamietam, onclick: () => { rozpocznijReset(); } }, "Nie pamiętam hasła")) : null,
       app.adres ? null : h("p", { klasa: "logowanie-stan", rola: "status" }, ikona(stan.ikona), h("span", null, stan.tekst)),
     ];
@@ -5896,6 +5900,7 @@ function wrocDoHasla(powod) {
 function bladLogowania(odp, domyslny) {
   const b = bladZOdpowiedzi(odp);
   if (b.kod === "za-duzo-prob") zapamietajBlokade(b);
+  if (b.kod === "haslo-zablokowane") app.hasloZablokowane = true;
   if (b.kod === "logowanie-wygaslo") { wrocDoHasla(b.komunikat); return; }
   app.bladLogowania = b.kod === "zle-haslo" ? "Hasło jest nieprawidłowe. Wpisz je jeszcze raz." : (b.komunikat || domyslny) + (b.pomoc ? " " + b.pomoc : "");
   rysujLogowanie();
@@ -6053,13 +6058,30 @@ async function rozpocznijReset() {
   }
   bladLogowania(odp, "Nie udało się wysłać kodu.");
 }
+async function uzyjBiletu() {
+  const bilet = app.biletResetu;
+  app.biletResetu = null;
+  if (app.logowanieTrwa || !app.adres || !bilet) { rysujLogowanie(); return; }
+  app.logowanieTrwa = true;
+  app.bladLogowania = null;
+  rysujLogowanie();
+  const odp = await zadanieJson(app.adres, "/api/sesja/reset/bilet", { metoda: "POST", cialo: { bilet }, limit: CZAS.limitAkcja, sesja: null });
+  app.logowanieTrwa = false;
+  if (odp.siec && odp.dane && odp.dane.ok === true) {
+    const d = odp.dane;
+    app.logowanie = { krok: "reset", token: d.logowanie, klucz: d.klucz_dostepu || null, email: null, bezKodu: true };
+    rysujLogowanie();
+    return;
+  }
+  bladLogowania(odp, "Nie udało się otworzyć zmiany hasła.");
+}
 async function ustawZapomniane() {
   const l = app.logowanie;
   if (app.logowanieTrwa) return;
   const kod = (id("logowanie-kod") ? id("logowanie-kod").value : "").replace(/\s+/g, "");
   const nowe = id("logowanie-nowe") ? id("logowanie-nowe").value : "";
   const powtorz = id("logowanie-powtorz") ? id("logowanie-powtorz").value : "";
-  if (!/^\d{6}$/.test(kod)) { app.bladLogowania = "Wpisz sześciocyfrowy kod z e-maila."; rysujLogowanie(); return; }
+  if (!l.bezKodu && !/^\d{6}$/.test(kod)) { app.bladLogowania = "Wpisz sześciocyfrowy kod z e-maila."; rysujLogowanie(); return; }
   if (nowe.length < 8) { app.bladLogowania = "Nowe hasło musi mieć co najmniej 8 znaków."; rysujLogowanie(); return; }
   if (nowe !== powtorz) { app.bladLogowania = "Nowe hasło i jego powtórzenie się różnią."; rysujLogowanie(); return; }
   app.logowanieTrwa = true;
@@ -6084,7 +6106,7 @@ async function ustawZapomniane() {
       return;
     }
   }
-  const odp = await zadanieJson(app.adres, "/api/sesja/reset", { metoda: "POST", cialo: { logowanie: l.token, kod, nowe, odpowiedz }, limit: CZAS.limitAkcja, sesja: null });
+  const odp = await zadanieJson(app.adres, "/api/sesja/reset", { metoda: "POST", cialo: { logowanie: l.token, kod: l.bezKodu ? null : kod, nowe, odpowiedz }, limit: CZAS.limitAkcja, sesja: null });
   app.logowanieTrwa = false;
   if (odp.siec && odp.dane && odp.dane.ok === true && typeof odp.dane.sesja === "string") {
     zakonczLogowanie(odp.dane.sesja);
@@ -6096,6 +6118,7 @@ async function ustawZapomniane() {
 }
 function zakonczLogowanie(sesja) {
   app.logowanie = { krok: "haslo" };
+  app.hasloZablokowane = false;
   app.ostatniaAktywnosc = Date.now();
   app.ostatniSygnalAktywnosci = Date.now();
   app.bladLogowania = null;
@@ -6253,7 +6276,11 @@ async function polacz() {
   const wybrany = dobre.find((w) => w.serwer === akcyjny) || dobre[0];
   app.adres = wybrany.adres;
   app.serwerUslugi = wybrany.serwer;
-  if (!app.sesja) { if (app.tryb === "ladowanie") app.tryb = "brak-polaczenia"; rysujLogowanie(); return false; }
+  if (!app.sesja) {
+    if (app.tryb === "ladowanie") app.tryb = "brak-polaczenia";
+    if (app.biletResetu) uzyjBiletu(); else rysujLogowanie();
+    return false;
+  }
   return pobierzStan();
 }
 async function pobierzStan() {
@@ -6411,6 +6438,11 @@ function uruchom() {
     app.ui.filtry = kopia(st.filtry);
   } else {
     zapiszMiejsce();
+  }
+  const parametry = new URLSearchParams(location.search);
+  if (parametry.get("reset")) {
+    app.biletResetu = parametry.get("reset");
+    history.replaceState(history.state, "", location.pathname + location.hash);
   }
   app.trasa = rozbierzAdres(location.hash);
   rysujWidok({ nowaStrona: true, przewinDo: st && st.odwiedzony ? liczbaLub(st.przewiniecie, 0) : 0 });

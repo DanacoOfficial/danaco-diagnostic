@@ -165,6 +165,7 @@ http.createServer((zadanie, wynik) => {
         return wykonanie(zadanie, wynik);
       case "/api/sesja/zaloguj":
         licznik.zaloguj += 1;
+        if (cialo && cialo.haslo === "zablokowane") return odpowiedz(zadanie, wynik, 423, { ok: false, kod: "haslo-zablokowane", komunikat: "Logowanie jest zablokowane po 5 błędnych hasłach. Ustaw nowe hasło linkiem z e-maila albo przez „Nie pamiętam hasła”." });
         if (cialo && cialo.haslo === "dobre") return odpowiedz(zadanie, wynik, 200, { ok: true, krok: "drugi", logowanie: "wstepne-" + licznik.zaloguj, klucz_dostepu: null, kod_email: true, email: "w***l@example.pl" });
         return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "zle-haslo", komunikat: "Nieprawidłowe hasło." });
       case "/api/sesja/kod/wyslij":
@@ -176,7 +177,12 @@ http.createServer((zadanie, wynik) => {
       case "/api/sesja/reset/kod":
         licznik.reset = (licznik.reset || 0) + 1;
         return odpowiedz(zadanie, wynik, 200, { ok: true, logowanie: "reset-1", klucz_dostepu: null, email: "w***l@example.pl" });
+      case "/api/sesja/reset/bilet":
+        licznik.bilet = (licznik.bilet || 0) + 1;
+        if (cialo && cialo.bilet === "bilet-1") return odpowiedz(zadanie, wynik, 200, { ok: true, logowanie: "reset-bilet", klucz_dostepu: null, bez_kodu: true });
+        return odpowiedz(zadanie, wynik, 410, { ok: false, kod: "bilet-niewazny", komunikat: "Link do zmiany hasła wygasł albo został już użyty. Wybierz „Nie pamiętam hasła”." });
       case "/api/sesja/reset":
+        if (cialo && cialo.logowanie === "reset-bilet" && cialo.kod === null && typeof cialo.nowe === "string" && cialo.nowe.length >= 8) return odpowiedz(zadanie, wynik, 200, { ok: true, sesja: "sesja-reset", bezczynnosc_s: 3600 });
         if (cialo && cialo.kod === "123456" && typeof cialo.nowe === "string" && cialo.nowe.length >= 8) return odpowiedz(zadanie, wynik, 200, { ok: true, sesja: "sesja-reset", bezczynnosc_s: 3600 });
         return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "kod-zly", komunikat: "Kod jest nieprawidłowy." });
       case "/api/profil":

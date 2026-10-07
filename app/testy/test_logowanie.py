@@ -98,7 +98,6 @@ class PodstawaLogowania(PodstawaUwierzytelniania):
         self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), adres_publiczny=PUBLICZNY)
         self.uw = Uwierzytelnianie(self.u, self.zegar, self.zegar_unix)
         self.uw.zwloka_po_bledzie_s = 0.0
-        self.uw.zwloka_przy_spowolnieniu_s = 0.0
         self.wiadomosci: list[Any] = []
         self.profil = Profil(self.katalog / "wlasciciel.json", "wlasciciel@example.pl")
         poczta = Poczta(UstawieniaPoczty("poczta.example.pl", 587, "noreply@example.pl", self.katalog / "haslo"), wyslij_smtp=self.wiadomosci.append)
@@ -295,3 +294,38 @@ class TestZapomnianegoHasla(PodstawaLogowania):
         for _ in range(3):
             self.logowanie.rozpocznij_reset("10.0.0.1", "null")
         self.assertEqual(self.kod_bledu(self.logowanie.rozpocznij_reset, "10.0.0.1", "null"), "kod-limit")
+
+    def test_kod_resetu_nie_loguje_bez_nowego_hasla(self) -> None:
+        start = self.logowanie.rozpocznij_reset("10.0.0.1", "null")
+        kod = self.wiadomosci[-1]["Subject"].rsplit(" ", 1)[-1]
+        self.assertEqual(self.kod_bledu(self.logowanie.zaloguj_kodem, {"logowanie": start["logowanie"], "kod": kod}, "10.0.0.1"), "logowanie-wygaslo")
+
+
+class TestBlokadyHasla(PodstawaLogowania):
+    def zablokuj(self) -> str:
+        for _ in range(4):
+            self.assertEqual(self.kod_bledu(self.logowanie.zaloguj, {"haslo": "zle-haslo-xx"}, "10.0.0.7", PUBLICZNY), "zle-haslo")
+        self.assertEqual(self.kod_bledu(self.logowanie.zaloguj, {"haslo": "zle-haslo-xx"}, "10.0.0.8", PUBLICZNY), "haslo-zablokowane")
+        wiadomosc = self.wiadomosci[-1]
+        self.assertEqual(wiadomosc["Subject"], "Logowanie zablokowane — ustaw nowe hasło")
+        tekst = wiadomosc.get_body(("plain",)).get_content()
+        self.assertIn("10.0.0.7, 10.0.0.8", tekst)
+        self.assertIn(PUBLICZNY + "/?reset=", wiadomosc.get_body(("html",)).get_content())
+        return tekst.split(PUBLICZNY + "/?reset=", 1)[1].split()[0]
+
+    def test_link_z_emaila_ustawia_nowe_haslo_bez_kodu(self) -> None:
+        bilet = self.zablokuj()
+        self.assertEqual(self.kod_bledu(self.logowanie.zaloguj, {"haslo": HASLO_PROBNE}, "10.0.0.1", PUBLICZNY), "haslo-zablokowane")
+        start = self.logowanie.uzyj_biletu({"bilet": bilet}, "10.0.0.1", PUBLICZNY)
+        self.assertTrue(start["bez_kodu"])
+        self.assertEqual(self.kod_bledu(self.logowanie.uzyj_biletu, {"bilet": bilet}, "10.0.0.1", PUBLICZNY), "bilet-niewazny")
+        wynik = self.logowanie.ustaw_zapomniane({"logowanie": start["logowanie"], "kod": None, "nowe": "odzyskane-haslo-1"}, "10.0.0.1", PUBLICZNY)
+        self.uw.sprawdz_sesje(wynik["sesja"], "10.0.0.1", aktywnosc=False)
+        self.assertEqual(self.logowanie.zaloguj({"haslo": "odzyskane-haslo-1"}, "10.0.0.1", PUBLICZNY)["krok"], "drugi")
+
+    def test_link_z_urzadzeniami_wymaga_klucza_dostepu(self) -> None:
+        urzadzenie = Uwierzytelniacz()
+        self.dodaj_urzadzenie(urzadzenie)
+        bilet = self.zablokuj()
+        start = self.logowanie.uzyj_biletu({"bilet": bilet}, "10.0.0.1", PUBLICZNY)
+        self.assertEqual(self.kod_bledu(self.logowanie.ustaw_zapomniane, {"logowanie": start["logowanie"], "nowe": "odzyskane-haslo-1"}, "10.0.0.1", PUBLICZNY), "klucz-niepoprawny")

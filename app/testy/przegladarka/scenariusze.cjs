@@ -517,6 +517,27 @@ async function scenariuszLogowania(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszBlokadyHasla(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { bezSesji: true });
+  await strona.goto(plik("zywa.html"));
+  await strona.waitForFunction(() => !document.querySelector("#logowanie-zaloguj")?.disabled, null, { timeout: 15000 });
+  await strona.locator("#logowanie-haslo").fill("zablokowane");
+  await strona.locator("#logowanie-zaloguj").click();
+  await strona.waitForFunction(() => /zablokowane/.test(document.querySelector("#logowanie-blad-tekst")?.textContent || ""), null, { timeout: 8000 });
+  const przyciski = { zaloguj: await strona.locator("#logowanie-zaloguj").isDisabled(), niePamietam: await strona.locator("#logowanie-nie-pamietam").isDisabled() };
+  wynik("blokada hasła: logowanie wyłączone, „Nie pamiętam hasła” dostępne", przyciski.zaloguj && !przyciski.niePamietam, JSON.stringify(przyciski));
+  await strona.goto(plik("zywa.html", "?reset=bilet-1"));
+  await strona.locator("#logowanie-nowe").waitFor({ timeout: 15000 });
+  const formularz = { kod: await strona.locator("#logowanie-kod").count(), adres: await strona.evaluate(() => location.search) };
+  wynik("blokada hasła: link z e-maila otwiera nowe hasło bez kodu i znika z adresu", formularz.kod === 0 && formularz.adres === "", JSON.stringify(formularz));
+  await strona.locator("#logowanie-nowe").fill("odzyskane-1");
+  await strona.locator("#logowanie-powtorz").fill("odzyskane-1");
+  await strona.locator("#logowanie-zaloguj").click();
+  await naZywo(strona);
+  wynik("blokada hasła: nowe hasło z linku loguje od razu", !(await strona.locator("#logowanie").isVisible()) && (await licznik()).bilet === 1);
+  wynik("blokada hasła: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
 async function scenariuszProfiluIResetu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", wygasa_s: 120, sesja: "ok" });
@@ -912,7 +933,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 });

@@ -71,7 +71,7 @@ Gotowe (w `app/danaco_diagnostic/`):
   "kod_email":bool,"email":maska}`), `zaloguj_kluczem`, `wyslij_kod`, `zaloguj_kodem`, `opcje_urzadzenia`,
   `dodaj_urzadzenie`; powiadomienia e-mail przy logowaniu kodem i dodaniu urządzenia.
 - `uwierzytelnianie.py` — `rozpocznij_logowanie`, `wyzwanie_logowania`, `odbierz_wyzwanie_logowania`, `nowy_kod`,
-  `sprawdz_kod` (błędny kod liczy się do blokady adresu), `zakoncz_logowanie`, `wyzwanie_rejestracji`,
+  `sprawdz_kod`, `zakoncz_logowanie`, `wyzwanie_rejestracji`,
   `odbierz_wyzwanie_rejestracji`; dawne `zaloguj` usunięte.
 - `serwer.py` — trasy `POST /api/sesja/zaloguj|klucz|kod/wyslij|kod`, `POST /api/profil/urzadzenie/opcje`,
   `POST /api/profil/urzadzenie`; tryb bramy (`SerwerHTTP(..., brama=True)`): źródło z `X-Forwarded-For`, wymagany
@@ -235,6 +235,12 @@ Do zrobienia w etapie 1, po kolei:
 - 07.10.2026: trzecia weryfikacja agentem (`/danaco/wymiana/admin/raport-weryfikacji-diagnostyki-3.md`): B1–B6
   zrobione, bez regresji. Poprawki: ścieżka dysku technicznego danaco-server zamieniana na ścieżkę widoku przed
   sprawdzeniem wyjątków kosza (jak w nakładce), sprzątanie E2E bez przerywania przy błędzie, opis sprzątania E2E.
+- 07.10.2026: decyzja właściciela — po 5 nieudanych próbach blokada i e-mail z resetem hasła, logowanie dopiero po
+  zmianie hasła. Zamiast blokad adresów i spowolnienia: 5 błędnych haseł z rzędu (dowolne adresy) blokuje logowanie
+  hasłem do zmiany hasła (stan w `blokada-hasla.json`, przechodzi przez restart), e-mail z jednorazowym linkiem
+  `/?reset=` (24 h) do nowego hasła bez kodu (z twarzą lub odciskiem, gdy profil ma urządzenia). Przy okazji: logowanie
+  wstępne zmiany hasła nie daje już sesji samym kodem z e-maila ani kluczem dostępu (wcześniej dawało). Zmiana nazwy
+  plików systemowych w eksploratorze bez zmian (decyzja właściciela).
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

@@ -20,6 +20,7 @@ import secrets
 import threading
 import time
 from collections import OrderedDict, deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,14 +31,14 @@ from .ustawienia import Ustawienia
 
 WAZNOSC_TOKENU_S = 120
 MAKS_TOKENOW = 20
-LIMIT_BLEDOW_ADRESU = 5
-OKNO_BLEDOW_ADRESU_S = 900
+# Po tylu błędnych hasłach z rzędu (z dowolnych adresów) logowanie hasłem jest zablokowane do zmiany hasła; właściciel
+# dostaje e-mail z jednorazowym linkiem do ustawienia nowego (decyzja właściciela 07.10.2026).
+LIMIT_BLEDNYCH_HASEL = 5
+WAZNOSC_BILETU_S = 24 * 3600
+NAZWA_PLIKU_BLOKADY = "blokada-hasla.json"
 ZWLOKA_PO_BLEDZIE_S = 2.0
-# Zgadywanie hasła z wielu adresów naraz: po tylu błędach w godzinie (łącznie) każdy kolejny błąd czeka dłużej.
-# To spowolnienie, nie blokada — poprawne hasło przechodzi od razu, więc obcy nie odetnie właściciela.
-PROG_SPOWOLNIENIA_LACZNIE = 20
-OKNO_SPOWOLNIENIA_S = 3600
-ZWLOKA_PRZY_SPOWOLNIENIU_S = 10.0
+KOMUNIKAT_BLOKADY = ("Logowanie jest zablokowane po 5 błędnych hasłach. Ustaw nowe hasło linkiem z e-maila "
+                     "albo przez „Nie pamiętam hasła”.")
 MAKS_DLUGOSC_HASLA = 256
 TOLERANCJA_CZASU_S = 30
 WAZNOSC_NONCE_S = 120
@@ -94,6 +95,7 @@ class LogowanieWstepne:
     wysylki: int = 0
     ostatnia_wysylka: float = 0.0
     reset: bool = False
+    kod_potwierdzony: bool = False
 
 
 @dataclass
@@ -125,11 +127,11 @@ class Uwierzytelnianie:
         self._sesje: OrderedDict[str, Sesja] = OrderedDict()
         self._wstepne: OrderedDict[str, LogowanieWstepne] = OrderedDict()
         self._resety: deque[tuple[float, str]] = deque()
-        self._bledy_adresow: dict[str, deque[float]] = {}
-        self._blokady_adresow: dict[str, float] = {}
         self.zwloka_po_bledzie_s = ZWLOKA_PO_BLEDZIE_S
-        self.zwloka_przy_spowolnieniu_s = ZWLOKA_PRZY_SPOWOLNIENIU_S
-        self._bledy_lacznie: deque[float] = deque()
+        self.plik_blokady = ustawienia.profil.parent / NAZWA_PLIKU_BLOKADY
+        self._stan_blokady: dict[str, Any] | None = None
+        # Wywoływane po zablokowaniu z jednorazowym biletem zmiany hasła i adresami błędnych prób (e-mail do właściciela).
+        self.po_zablokowaniu: Callable[[str, list[str]], None] | None = None
 
     # --- moduł hasła ---------------------------------------------------------------------------
 
@@ -171,51 +173,84 @@ class Uwierzytelnianie:
 
     # --- limit prób ----------------------------------------------------------------------------
 
+    @staticmethod
+    def _odcisk(zapis: Any) -> str:
+        return hashlib.sha256(kanoniczny_json(zapis).encode("utf-8")).hexdigest()
+
+    def _blokada_hasla(self) -> dict[str, Any]:
+        """Licznik błędnych haseł i blokada; trzymane też w pliku 0600 obok profilu, więc restart ich nie zeruje.
+        Wołać pod `_blokada`."""
+        if self._stan_blokady is None:
+            try:
+                dane = json.loads(self.plik_blokady.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                dane = {}
+            except (OSError, ValueError) as blad:
+                dziennik.blad_zrodla("blokada-hasla", blad)
+                dane = {}
+            self._stan_blokady = dane if isinstance(dane, dict) else {}
+        return self._stan_blokady
+
+    def _zapisz_blokade(self, stan: dict[str, Any]) -> None:
+        """Wołać pod `_blokada`. Błąd zapisu zostaje w dzienniku; stan w pamięci obowiązuje dalej."""
+        self._stan_blokady = stan
+        tymczasowy = self.plik_blokady.with_name(self.plik_blokady.name + ".nowy")
+        try:
+            deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(deskryptor, "w", encoding="utf-8") as plik:
+                json.dump(stan, plik)
+            os.replace(tymczasowy, self.plik_blokady)
+        except OSError as blad:
+            dziennik.blad_zrodla("blokada-hasla", blad)
+
+    def _zablokowane(self, zapis: Any) -> bool:
+        """Wołać pod `_blokada`. Zmiana hasła dowolną drogą (strona, /haslo-ustaw w sesji Claude) zdejmuje blokadę."""
+        stan = self._blokada_hasla()
+        if not stan.get("zablokowano"):
+            return False
+        if zapis is not None and stan.get("odcisk") != self._odcisk(zapis):
+            self._zapisz_blokade({})
+            return False
+        return True
+
     def sprawdz_blokady(self, zrodlo: str) -> None:
-        """Odmowa `za-duzo-prob` (z czasem odblokowania), gdy ten adres jest zablokowany. Blokady są tylko na adres:
-        blokada wszystkich naprawiałaby jedną rzecz, a psuła drugą — obcy mógłby nią odciąć właściciela od logowania."""
+        """Odmowa `haslo-zablokowane`, gdy logowanie hasłem jest zablokowane do zmiany hasła."""
+        zapis = None
+        if self.ustawienia.haslo_modul is not None:
+            try:
+                zapis = self._funkcje_hasla()[0]()
+            except Exception:  # noqa: BLE001 — odczyt sprawdzi jeszcze raz sprawdz_haslo i zgłosi błąd właścicielowi
+                zapis = None
         with self._blokada:
-            teraz = self._zegar()
-            self._blokady_adresow = {a: do for a, do in self._blokady_adresow.items() if do > teraz}
-            do = self._blokady_adresow.get(zrodlo, 0.0)
-            if do > teraz:
-                raise BladAkcji(
-                    "za-duzo-prob", "Zbyt wiele błędnych haseł z tego adresu. Spróbuj później.",
-                    odblokowanie=_iso(self._zegar_unix() + do - teraz),
-                )
+            if self._zablokowane(zapis):
+                raise BladAkcji("haslo-zablokowane", KOMUNIKAT_BLOKADY)
 
-    def _zapisz_blad_hasla(self, zrodlo: str) -> None:
+    def _zapisz_blad_hasla(self, zrodlo: str, zapis: Any) -> str | None:
+        """Liczy błędne hasło; przy limicie blokuje logowanie i zwraca jednorazowy bilet zmiany hasła."""
         with self._blokada:
-            teraz = self._zegar()
-            adres = self._bledy_adresow.setdefault(zrodlo, deque())
-            adres.append(teraz)
-            while adres and teraz - adres[0] > OKNO_BLEDOW_ADRESU_S:
-                adres.popleft()
-            if len(adres) >= LIMIT_BLEDOW_ADRESU:
-                self._blokady_adresow[zrodlo] = teraz + OKNO_BLEDOW_ADRESU_S
-                adres.clear()
-            self._bledy_lacznie.append(teraz)
-            while self._bledy_lacznie and teraz - self._bledy_lacznie[0] > OKNO_SPOWOLNIENIA_S:
-                self._bledy_lacznie.popleft()
+            stan = dict(self._blokada_hasla())
+            adresy = [a for a in stan.get("adresy", []) if isinstance(a, str) and a != zrodlo][-9:] + [zrodlo]
+            stan.update(bledy=int(stan.get("bledy", 0)) + 1, adresy=adresy)
+            bilet = None
+            if stan["bledy"] >= LIMIT_BLEDNYCH_HASEL:
+                bilet = secrets.token_urlsafe(32)
+                stan.update(zablokowano=self._zegar_unix(), odcisk=self._odcisk(zapis),
+                            bilet=hashlib.sha256(bilet.encode("ascii")).hexdigest(), bilet_wygasa=self._zegar_unix() + WAZNOSC_BILETU_S)
+            self._zapisz_blokade(stan)
+            return bilet
 
-    def _zwloka_po_bledzie(self) -> float:
+    def _wyczysc_bledy(self) -> None:
         with self._blokada:
-            spowolnienie = len(self._bledy_lacznie) >= PROG_SPOWOLNIENIA_LACZNIE
-        return self.zwloka_przy_spowolnieniu_s if spowolnienie else self.zwloka_po_bledzie_s
-
-    def _wyczysc_bledy_adresu(self, zrodlo: str) -> None:
-        with self._blokada:
-            self._bledy_adresow.pop(zrodlo, None)
+            if self._blokada_hasla():
+                self._zapisz_blokade({})
 
     def sprawdz_haslo(self, haslo: str, zrodlo: str) -> None:
-        """Przechodzi bez wyjątku tylko przy poprawnym haśle; błędne liczy do limitów i opóźnia odpowiedź.
+        """Przechodzi bez wyjątku tylko przy poprawnym haśle; błędne liczy do limitu i opóźnia odpowiedź.
 
-        Sprawdzenia idą po kolei: równoczesne próby (każda z własnym tokenem) czekają, aż poprzednia zapisze swój
-        wynik, więc limit 5 błędów z adresu obowiązuje też wtedy, gdy wiele prób przyjdzie naraz. Przy wielu błędach
-        łącznie (z różnych adresów) błędna próba czeka dłużej, poprawna przechodzi bez czekania.
+        Sprawdzenia idą po kolei, więc limit obowiązuje też wtedy, gdy wiele prób przyjdzie naraz. Poprawne hasło
+        zeruje licznik; piąte błędne z rzędu blokuje logowanie hasłem do zmiany hasła i wysyła właścicielowi link.
         """
         with self._kolejka_hasel:
-            self.sprawdz_blokady(zrodlo)
             wczytaj, zgodne = self._funkcje_hasla()
             try:
                 zapis = wczytaj()
@@ -224,6 +259,9 @@ class Uwierzytelnianie:
                 raise BladAkcji("akcje-niedostepne", "Nie udało się odczytać hasła właściciela.") from blad
             if zapis is None:
                 raise BladAkcji("haslo-nieustawione", "Hasło właściciela nie jest ustawione, więc naprawy są wyłączone.")
+            with self._blokada:
+                if self._zablokowane(zapis):
+                    raise BladAkcji("haslo-zablokowane", KOMUNIKAT_BLOKADY)
             if not haslo or len(haslo) > MAKS_DLUGOSC_HASLA:
                 poprawne = False
             else:
@@ -233,10 +271,21 @@ class Uwierzytelnianie:
                     dziennik.blad_zrodla("haslo-sprawdzenie", blad)
                     raise BladAkcji("akcje-niedostepne", "Nie udało się sprawdzić hasła.") from blad
             if poprawne:
-                self._wyczysc_bledy_adresu(zrodlo)
+                self._wyczysc_bledy()
                 return
-            self._zapisz_blad_hasla(zrodlo)
-        time.sleep(self._zwloka_po_bledzie())
+            bilet = self._zapisz_blad_hasla(zrodlo, zapis)
+            time.sleep(self.zwloka_po_bledzie_s)
+        if bilet is not None:
+            with self._blokada:
+                adresy = list(self._blokada_hasla().get("adresy", []))
+            dziennik.akcja("uwaga", zdarzenie="blokada-hasla", zrodlo=zrodlo, wynik="zablokowano",
+                           komunikat=f"Logowanie hasłem zablokowane po {LIMIT_BLEDNYCH_HASEL} błędnych hasłach.")
+            if self.po_zablokowaniu is not None:
+                try:
+                    self.po_zablokowaniu(bilet, adresy)
+                except Exception as blad:  # noqa: BLE001 — blokada obowiązuje także bez e-maila
+                    dziennik.blad_zrodla("blokada-hasla-poczta", blad)
+            raise BladAkcji("haslo-zablokowane", KOMUNIKAT_BLOKADY)
         raise BladAkcji("zle-haslo", "Nieprawidłowe hasło.")
 
     def ustaw_haslo(self, nowe: Any) -> None:
@@ -251,6 +300,7 @@ class Uwierzytelnianie:
         except Exception as blad:  # noqa: BLE001 — moduł innego zespołu; błąd zapisu nie może zatrzymać usługi
             dziennik.blad_zrodla("haslo-zapis", blad)
             raise BladAkcji("blad-wykonania", "Nie udało się zapisać nowego hasła.") from blad
+        self._wyczysc_bledy()
         rozeslij = getattr(modul, "rozeslij", None)
         if callable(rozeslij):
             threading.Thread(target=self._rozeslij, args=(rozeslij,), name="haslo-rozeslij", daemon=True).start()
@@ -302,8 +352,8 @@ class Uwierzytelnianie:
         return token
 
     def rozpocznij_reset(self, zrodlo: str) -> str:
-        """Logowanie wstępne bez hasła, tylko do ustawienia nowego hasła kodem z e-maila (najwyżej 3 na godzinę z adresu)."""
-        self.sprawdz_blokady(zrodlo)
+        """Logowanie wstępne bez hasła, tylko do ustawienia nowego hasła kodem z e-maila (najwyżej 3 na godzinę z adresu).
+        Działa także przy zablokowanym logowaniu — to droga do odblokowania."""
         token = secrets.token_urlsafe(32)
         with self._blokada:
             teraz = self._zegar()
@@ -318,6 +368,26 @@ class Uwierzytelnianie:
             while len(self._wstepne) >= MAKS_LOGOWAN_WSTEPNYCH:
                 self._wstepne.popitem(last=False)
             self._wstepne[token] = LogowanieWstepne(zrodlo, teraz + WAZNOSC_LOGOWANIA_WSTEPNEGO_S, reset=True)
+        return token
+
+    def uzyj_biletu(self, bilet: Any, zrodlo: str) -> str:
+        """Link z e-maila o blokadzie: jednorazowy bilet zastępuje kod z e-maila przy ustawieniu nowego hasła."""
+        with self._blokada:
+            stan = self._blokada_hasla()
+            skrot = stan.get("bilet")
+            dobry = (isinstance(bilet, str) and isinstance(skrot, str) and bool(stan.get("zablokowano"))
+                     and float(stan.get("bilet_wygasa") or 0) > self._zegar_unix()
+                     and hmac.compare_digest(hashlib.sha256(bilet.encode("utf-8", "surrogateescape")).hexdigest(), skrot))
+            if not dobry:
+                raise BladAkcji("bilet-niewazny", "Link do zmiany hasła wygasł albo został już użyty. Wybierz „Nie pamiętam hasła”.")
+            self._zapisz_blokade({k: v for k, v in stan.items() if k not in ("bilet", "bilet_wygasa")})
+            token = secrets.token_urlsafe(32)
+            teraz = self._zegar()
+            for stary in [k for k, wpis in self._wstepne.items() if wpis.wygasa <= teraz]:
+                del self._wstepne[stary]
+            while len(self._wstepne) >= MAKS_LOGOWAN_WSTEPNYCH:
+                self._wstepne.popitem(last=False)
+            self._wstepne[token] = LogowanieWstepne(zrodlo, teraz + WAZNOSC_LOGOWANIA_WSTEPNEGO_S, reset=True, kod_potwierdzony=True)
         return token
 
     def czy_reset(self, token: Any, zrodlo: str) -> bool:
@@ -366,10 +436,12 @@ class Uwierzytelnianie:
             return kod
 
     def sprawdz_kod(self, token: Any, zrodlo: str, kod: Any) -> None:
-        """Poprawny kod przechodzi; błędny liczy się do limitu adresu jak złe hasło, a po 5 próbach unieważnia kod."""
-        self.sprawdz_blokady(zrodlo)
+        """Poprawny kod przechodzi; błędny opóźnia odpowiedź, a po 5 próbach unieważnia kod. Zmiana hasła linkiem
+        z e-maila o blokadzie kodu nie wymaga (link już potwierdził skrzynkę)."""
         with self._blokada:
             wpis = self._wstepne_wazne(token, zrodlo)
+            if wpis.reset and wpis.kod_potwierdzony:
+                return
             if wpis.kod_skrot is None or wpis.kod_wygasa <= self._zegar():
                 raise BladAkcji("kod-niewazny", "Kod wygasł albo nie został wysłany. Wyślij nowy kod.")
             poprawny = isinstance(kod, str) and kod.strip().isdigit() and hmac.compare_digest(
@@ -380,16 +452,17 @@ class Uwierzytelnianie:
             wpis.proby_kodu += 1
             if wpis.proby_kodu >= MAKS_PROB_KODU:
                 wpis.kod_skrot = None
-        self._zapisz_blad_hasla(zrodlo)
         time.sleep(self.zwloka_po_bledzie_s)
         raise BladAkcji("kod-zly", "Kod jest nieprawidłowy.")
 
-    def zakoncz_logowanie(self, token: Any, zrodlo: str, opis: str = "") -> str:
-        """Drugi krok zaliczony: logowanie wstępne znika, powstaje sesja."""
+    def zakoncz_logowanie(self, token: Any, zrodlo: str, opis: str = "", reset: bool = False) -> str:
+        """Drugi krok zaliczony: logowanie wstępne znika, powstaje sesja. Logowanie wstępne zmiany hasła (bez hasła)
+        daje sesję tylko po ustawieniu nowego hasła (`reset=True`), nigdy samym kodem albo kluczem dostępu."""
         with self._blokada:
-            self._wstepne_wazne(token, zrodlo)
+            wpis = self._wstepne_wazne(token, zrodlo)
+            if wpis.reset != reset:
+                raise BladAkcji("logowanie-wygaslo", "Zacznij logowanie od nowa.")
             del self._wstepne[token]
-        self._wyczysc_bledy_adresu(zrodlo)
         return self._wydaj_sesje(zrodlo, opis)
 
     def _wydaj_sesje(self, zrodlo: str, opis: str = "") -> str:

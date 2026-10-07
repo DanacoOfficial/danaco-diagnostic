@@ -14,7 +14,7 @@ from .kontekst import czas_lokalny
 from .poczta import Poczta
 from .profil import Profil, maska_email
 from .ustawienia import EMAIL, Ustawienia
-from .uwierzytelnianie import BEZCZYNNOSC_SESJI_S, BladAkcji, Uwierzytelnianie
+from .uwierzytelnianie import BEZCZYNNOSC_SESJI_S, LIMIT_BLEDNYCH_HASEL, BladAkcji, Uwierzytelnianie
 from .wiadomosci import Wiadomosc, zbuduj
 
 UWAGA_OBCY = "Jeśli to nie Ty, ktoś zna Twoje hasło: zmień je w profilu i usuń nieznane urządzenia."
@@ -30,6 +30,7 @@ class Logowanie:
         self.uw = uwierzytelnianie
         self.profil = profil
         self.poczta = poczta
+        uwierzytelnianie.po_zablokowaniu = self._powiadom_o_blokadzie
 
     def _klucze_dostepne(self, pochodzenie: str | None) -> bool:
         return bool(self.ustawienia.adres_publiczny) and pochodzenie == self.ustawienia.adres_publiczny
@@ -50,6 +51,18 @@ class Logowanie:
             self.poczta.wyslij(email, wiadomosc)
         except BladAkcji as blad:
             dziennik.blad_zrodla("poczta-powiadomienie", blad)
+
+    def _powiadom_o_blokadzie(self, bilet: str, adresy: list[str]) -> None:
+        adres = self.ustawienia.adres_publiczny
+        akapity = [f"Na stronie stanu serwerów wpisano {LIMIT_BLEDNYCH_HASEL} razy z rzędu błędne hasło ({self._kiedy()}, "
+                   f"adresy: {', '.join(adresy)}). Logowanie hasłem jest zablokowane, dopóki nie ustawisz nowego hasła."]
+        if adres:
+            akapity.append("Link działa 24 godziny i tylko raz. Później użyj „Nie pamiętam hasła” na stronie logowania.")
+        else:
+            akapity.append("Ustaw nowe hasło przez „Nie pamiętam hasła” na stronie logowania albo poleceniem /haslo-ustaw w sesji Claude.")
+        self._powiadom(zbuduj("Logowanie zablokowane — ustaw nowe hasło", "Logowanie zablokowane", akapity,
+                              przycisk=("Ustaw nowe hasło", f"{adres}/?reset={bilet}") if adres else None,
+                              uwaga="Jeśli to nie Ty wpisywałeś hasło, ktoś je zgaduje — ustaw nowe, mocne hasło."))
 
     # --- krok 1: hasło ---------------------------------------------------------------------------
 
@@ -249,6 +262,20 @@ class Logowanie:
         self._zdarzenie("uwaga", "reset-hasla", zrodlo, "kod-wyslany", "Prośba o zmianę zapomnianego hasła.")
         return {"ok": True, "logowanie": token, "klucz_dostepu": opcje, "email": maska_email(self.profil.email)}
 
+    def uzyj_biletu(self, zadanie: dict[str, Any], zrodlo: str, pochodzenie: str | None) -> dict[str, Any]:
+        """Link z e-maila o blokadzie: od razu formularz nowego hasła, bez kodu (z twarzą lub odciskiem, gdy profil ma urządzenia)."""
+        try:
+            token = self.uw.uzyj_biletu(zadanie.get("bilet"), zrodlo)
+            klucze = self.profil.klucze()
+            if klucze and not self._klucze_dostepne(pochodzenie):
+                raise BladAkcji("klucz-niepoprawny", f"Nowe hasło ustawisz pod adresem {self.ustawienia.adres_publiczny} na urządzeniu dodanym do profilu.")
+            opcje = klucze_dostepu.opcje_logowania(self.ustawienia.rp_id, self.uw.wyzwanie_logowania(token, zrodlo), klucze) if klucze else None
+        except BladAkcji as blad:
+            self._zdarzenie("ostrzezenie", "reset-hasla", zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
+            raise
+        self._zdarzenie("uwaga", "reset-hasla", zrodlo, "link", "Otwarto link zmiany hasła z e-maila o blokadzie.")
+        return {"ok": True, "logowanie": token, "klucz_dostepu": opcje, "bez_kodu": True}
+
     def ustaw_zapomniane(self, zadanie: dict[str, Any], zrodlo: str, pochodzenie: str | None) -> dict[str, Any]:
         token = zadanie.get("logowanie")
         try:
@@ -265,11 +292,11 @@ class Logowanie:
                 self.profil.uzyto(zapisany["id"], licznik)
             self.uw.ustaw_haslo(zadanie.get("nowe"))
             self.uw.wyloguj_inne(None)
-            sesja = self.uw.zakoncz_logowanie(token, zrodlo)
+            sesja = self.uw.zakoncz_logowanie(token, zrodlo, reset=True)
         except BladAkcji as blad:
             self._zdarzenie("ostrzezenie", "reset-hasla", zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
             raise
-        self._zdarzenie("uwaga", "reset-hasla", zrodlo, "ok", "Ustawiono nowe hasło po kodzie z e-maila.")
+        self._zdarzenie("uwaga", "reset-hasla", zrodlo, "ok", "Ustawiono nowe hasło po potwierdzeniu e-mailem.")
         self._powiadom(zbuduj("Ustawiono nowe hasło", "Nowe hasło",
                               [f"Zapomniane hasło zastąpiono nowym: {self._kiedy()}, adres {zrodlo}.",
                                "Nowe hasło obowiązuje też w sesjach Claude. Wszystkie inne urządzenia zostały wylogowane."],
