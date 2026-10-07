@@ -197,6 +197,9 @@ Do zrobienia w etapie 1, po kolei:
   `app/danaco-diagnostic-wydanie` (wydaj, cofnij, lista). Przedsionek wykonuje operacje na plikach tego serwera
   testowaną wersją (`PlikiSerwerow.program_lokalny`); na pozostałych serwerach — wersją tam zainstalowaną.
 
+- 07.10.2026: pierwsze wydanie przez nowy proces — `54802d8` (testy 379 OK z przeglądarką, przedsionek 28/28 OK,
+  produkcja danaco-nexus i danaco-server).
+
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
   `vspc-tenant-cc1-878952-danaco-nexus-14d_retention` i `…-danaco-server-30d_retention`, codziennie o 22:00,
