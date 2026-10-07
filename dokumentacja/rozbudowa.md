@@ -319,6 +319,12 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | wdrożone 952167e (07.10.2026) |
 | 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | wdrożone 952167e (07.10.2026) |
 | 6 | Kosz w eksploratorze: przeglądanie i przywracanie | wdrożone 3802298 (07.10.2026) |
+| C | Edycja plików z poziomu aplikacji (zgłoszenie właściciela 07.10 19:32: „nie ma edytora”): przycisk „Edytuj”, pełny edytor kodu (kolorowanie, szukaj i zamień, Ctrl+S, ostrzeżenie o niezapisanych) | w budowie, gałąź `funkcja-edytor` (agent Sonnet 5.5, od 07.10 ok. 22:35 UTC) |
+| D | Poczta moich kont: danaco-group.pl, danacogroup.com.pl, danaco-core.pl, naharnowicz.com.pl, e-kancelaria.app i inne; pełne zarządzanie (konta, tworzenie, usuwanie, hasła, aliasy, domeny, podgląd skrzynek) — Stalwart `danaco-hotmail` na danaco-server, e-kancelaria.app przez Cloudflare Email Routing | w budowie, gałąź `funkcja-poczta` |
+| E | Uprawnienia plików i katalogów w eksploratorze (właściciel, grupa, prawa, ACL, rekurencyjnie), tylko pliki i katalogi niesystemowe | w budowie, gałąź `funkcja-uprawnienia` |
+| F | Więcej opcji zarządzania (zatwierdzone 07.10): konta i klucze SSH, zapora UFW, dzienniki systemowe, kontenery, certyfikaty i witryny Caddy, dyski; bez procesów | w budowie, gałąź `funkcja-zarzadzanie` |
+| G | Opis i porządek usług oraz procesów (zgłoszenie 07.10 ok. 22:40): do czego służy, którego projektu dotyczy, jak ważna; grupowanie powtórzeń (np. dziesiątki procesów Chrome z sesji Claude jako jedna pozycja), oznaczanie pozostałości po zamkniętych sesjach z „Zakończ pozostałości” | do zrobienia (pierwszy wolny agent) |
+| L | Logowanie twarzą: rejestracja kluczem tego urządzenia (Windows Hello) zamiast menedżera haseł, pochodzenie klucza w profilu; decyzja właściciela 07.10: wymóg potwierdzenia tożsamości zostaje, właściciel usuwa stary klucz i dodaje urządzenie ponownie | zbudowane, gałąź `funkcja-logowanie-twarz` (103718b), czeka na wydanie |
 | 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | zbudowane na gałęzi `funkcja-dostep`, poprawki po weryfikacji naniesione; „odblokuj Claude” celowo niezbudowane (hasło tylko z czatu); ponowne uruchomienie dysków sieciowych celowo niezbudowane (tylko diagnoza, patrz dziennik); po wydaniu właściciel zapamiętuje wzorzec na każdym serwerze |
 
 - 07.10.2026, funkcja 3 (gałąź `funkcja-uslugi`): zarządzanie usługami systemd ze strony (`zarzadzanie_uslugami.py`; akcje
@@ -426,3 +432,14 @@ Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez w�
   Ponowne uruchomienie dysków sieciowych komputera (dysk K i pozostałe) celowo nie powstało, jest tylko diagnoza (ostatnie połączenie roota po SFTP
   z dziennika sshd): dyski montuje sam komputer właściciela, a serwer widzi tylko ślad w dzienniku; naprawa wymagałaby zdalnego wykonania poleceń
   na komputerze przez SSH w tunelu, a skrótu przywracającego dyski na komputerze nie znaleziono, więc nie ma sprawdzonego polecenia do wykonania.
+
+- 07.10.2026 ok. 22:20 UTC, sesja `3010488f` (przegląd i plan zatwierdzony przez właściciela): `main` przesunięty do `ff172de`
+  (produkcja); migracja ścieżek po przeprowadzce w `main` (`969e0b8`): instalator ustala katalog usługi pod katalogiem
+  głównym każdego serwera — wydanie `ff172de` zainstalowało usługę na danaco-server w `/danaco-nexus/danaco-services/...`
+  na dysku systemowym, bo wdrożenie zdalne przekazywało katalog z danaco-nexus; następne wydanie przeniesie ją do
+  `/danaco-server/danaco-services/danaco-diagnostic` (ustawienia różnią się tylko polem `wyjscie`), potem stary katalog do kosza.
+  Eksplorator chroni katalogi w katalogu głównym serwera i katalogi usług (wcześniej `/danaco-nexus/danaco-services` dało się
+  usunąć). Niezatwierdzone podmiany ścieżek z sesji przeprowadzki (błędne dla danaco-server) odłożone do katalogu sesji.
+  Windows Hello: dziennik po wydaniu `ff172de` pokazał flagi `0x19` (obecność, klucz synchronizowany, bez potwierdzenia
+  tożsamości) — klucz z menedżera haseł; poprawka na gałęzi `funkcja-logowanie-twarz`.
+  Kopie Veeam i przywracanie z kopii (etap 5) — decyzja właściciela: od 08.10.
