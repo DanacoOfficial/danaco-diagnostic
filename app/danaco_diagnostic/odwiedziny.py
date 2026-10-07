@@ -1,8 +1,9 @@
 """Statystyki odwiedzin w usłudze: wątek zbierania z dzienników Caddy tego serwera oraz zapytania obejmujące oba serwery.
 
-Zbieranie, lokalizacja IP i (na serwerze naprawczym) Search Console działają w jednym wątku `odwiedziny`. Zapytania do
-drugiego serwera idą tą samą drogą co operacje na plikach: SSH i `sudo danaco-diagnostic odwiedziny …` (bez nowego portu),
-a wynik jest scalany z lokalnym. Brak odpowiedzi drugiego serwera nie psuje strony: pokazuje dane tego, który odpowiedział.
+Zbieranie i (na serwerze naprawczym) Search Console działają w wątku `odwiedziny`, a miesięczne pobieranie baz lokalizacji IP
+w osobnym wątku `odwiedziny-geolokalizacja`, bo trwa minuty i nie może wstrzymywać zbierania. Zapytania do drugiego serwera
+idą tą samą drogą co operacje na plikach: SSH i `sudo danaco-diagnostic odwiedziny …` (bez nowego portu), a wynik jest
+scalany z lokalnym. Brak odpowiedzi drugiego serwera nie psuje strony: pokazuje dane tego, który odpowiedział.
 """
 
 import json
@@ -41,6 +42,7 @@ class Odwiedziny:
         self._zegar = zegar
         self._zatrzymaj = threading.Event()
         self._watek: threading.Thread | None = None
+        self._watek_geolokalizacji: threading.Thread | None = None
         self._baza: Baza | None = None
         self._zbieracz: Zbieracz | None = None
         self._geo: Geolokalizacja | None = None
@@ -63,12 +65,19 @@ class Odwiedziny:
             self._pobieranie_gsc = Pobieranie(self._baza, ustawienia.odwiedziny.search_console, zegar=self._zegar)
         self._watek = threading.Thread(target=self._petla, name="odwiedziny", daemon=True)
         self._watek.start()
+        if self._geo is not None:
+            # Pobieranie baz trwa minuty; w osobnym wątku nie wstrzymuje zbierania odwiedzin.
+            self._watek_geolokalizacji = threading.Thread(target=self._petla_geolokalizacji, name="odwiedziny-geolokalizacja", daemon=True)
+            self._watek_geolokalizacji.start()
 
     def zatrzymaj(self) -> None:
         self._zatrzymaj.set()
         if self._watek is not None:
             self._watek.join(10)
             self._watek = None
+        if self._watek_geolokalizacji is not None:
+            self._watek_geolokalizacji.join(10)
+            self._watek_geolokalizacji = None
         if self._geo is not None:
             self._geo.zamknij()
         if self._baza is not None:
@@ -77,15 +86,19 @@ class Odwiedziny:
 
     def _petla(self) -> None:
         ustawienia = self._ustawienia()
-        katalog = ustawienia.katalog_odwiedzin
-        aktualizacja_geo = AktualizacjaGeolokalizacji(katalog / "geo", zegar=self._zegar) if self._geo is not None else None
         while not self._zatrzymaj.is_set():
             poczatek = time.monotonic()
-            self._krok("geolokalizacja", lambda: aktualizacja_geo.aktualizuj() if aktualizacja_geo is not None else None)
             self._krok("zbieranie", lambda: self._zbieracz.cykl() if self._zbieracz is not None else None)
             if self._pobieranie_gsc is not None:
                 self._krok("search-console", self._krok_gsc)
             self._zatrzymaj.wait(max(1.0, ustawienia.odwiedziny.co_ile_s - (time.monotonic() - poczatek)))
+
+    def _petla_geolokalizacji(self) -> None:
+        ustawienia = self._ustawienia()
+        aktualizacja = AktualizacjaGeolokalizacji(ustawienia.katalog_odwiedzin / "geo", zegar=self._zegar)
+        while not self._zatrzymaj.is_set():
+            self._krok("geolokalizacja", aktualizacja.aktualizuj)
+            self._zatrzymaj.wait(max(1.0, ustawienia.odwiedziny.co_ile_s))
 
     def _krok_gsc(self) -> None:
         if self._pobieranie_gsc is not None and self._pobieranie_gsc.potrzebne():

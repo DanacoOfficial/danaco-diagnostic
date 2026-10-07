@@ -1,8 +1,10 @@
+import threading
 import time
 import unittest
 from typing import Any
 from unittest import mock
 
+from danaco_diagnostic import odwiedziny as odwiedziny_modul
 from danaco_diagnostic import odwiedziny_baza as baza_modul
 from danaco_diagnostic import odwiedziny_zbieranie as zbieranie_modul
 from danaco_diagnostic.odwiedziny_zbieranie import GRUPA_TESTOWE, GRUPA_USLUGI, GRUPA_WITRYNY, czy_dokument, grupa_witryny, sciezka_zadania
@@ -520,6 +522,62 @@ class TestWatku(PodstawaOdwiedzin):
         finally:
             odwiedziny.zatrzymaj()
         self.assertIsNone(odwiedziny._watek)
+
+    def czekaj_na_dane(self, odwiedziny: Odwiedziny) -> None:
+        self.czekaj(lambda: any(w["ma_dane"] for w in odwiedziny.lokalnie("witryny", {})["witryny"]), "dane z dziennika")
+
+    def test_pobieranie_baz_lokalizacji_ma_osobny_watek_i_nie_wstrzymuje_zbierania(self) -> None:
+        dopisz(self.dziennik, linia(POCZATEK), linia(POCZATEK + 5, uri="/a"))
+        ustawienia = self.ustawienia_uslugi(wlaczone=True, geolokalizacja=True)
+        odwiedziny = Odwiedziny(lambda: ustawienia, zegar=self.zegar)
+        pobieranie_trwa, koniec_pobierania = threading.Event(), threading.Event()
+
+        def dlugie_pobieranie() -> bool:
+            pobieranie_trwa.set()
+            koniec_pobierania.wait(15)
+            return False
+
+        with mock.patch("danaco_diagnostic.odwiedziny.AktualizacjaGeolokalizacji.aktualizuj", side_effect=dlugie_pobieranie):
+            odwiedziny.uruchom()
+            watek_zbierania, watek_geolokalizacji = odwiedziny._watek, odwiedziny._watek_geolokalizacji
+            try:
+                self.assertIsNotNone(watek_geolokalizacji)
+                self.assertIsNot(watek_zbierania, watek_geolokalizacji)
+                self.assertTrue(pobieranie_trwa.wait(15))
+                self.czekaj_na_dane(odwiedziny)
+                self.assertTrue(watek_geolokalizacji.is_alive())
+            finally:
+                koniec_pobierania.set()
+                odwiedziny.zatrzymaj()
+        self.assertFalse(watek_geolokalizacji.is_alive())
+        self.assertFalse(watek_zbierania.is_alive())
+        self.assertIsNone(odwiedziny._watek_geolokalizacji)
+
+    def test_blad_pobierania_baz_lokalizacji_nie_zatrzymuje_zbierania_ani_wlasnego_watku(self) -> None:
+        dopisz(self.dziennik, linia(POCZATEK), linia(POCZATEK + 5, uri="/a"))
+        ustawienia = self.ustawienia_uslugi(wlaczone=True, geolokalizacja=True)
+        odwiedziny = Odwiedziny(lambda: ustawienia, zegar=self.zegar)
+        with (mock.patch("danaco_diagnostic.odwiedziny.AktualizacjaGeolokalizacji.aktualizuj", side_effect=RuntimeError("awaria próbna")) as aktualizuj,
+              mock.patch.object(odwiedziny_modul.dziennik, "blad_zrodla") as zapis):
+            odwiedziny.uruchom()
+            try:
+                self.czekaj(lambda: aktualizuj.call_count >= 1, "pierwsza próba pobrania baz")
+                self.czekaj_na_dane(odwiedziny)
+                self.assertTrue(odwiedziny._watek.is_alive())
+                self.assertTrue(odwiedziny._watek_geolokalizacji.is_alive())
+            finally:
+                odwiedziny.zatrzymaj()
+        self.assertIn("odwiedziny-geolokalizacja", [wywolanie.args[0] for wywolanie in zapis.call_args_list])
+
+    def test_bez_geolokalizacji_nie_ma_jej_watku(self) -> None:
+        ustawienia = self.ustawienia_uslugi(wlaczone=True, geolokalizacja=False)
+        odwiedziny = Odwiedziny(lambda: ustawienia, zegar=self.zegar)
+        odwiedziny.uruchom()
+        try:
+            self.assertIsNotNone(odwiedziny._watek)
+            self.assertIsNone(odwiedziny._watek_geolokalizacji)
+        finally:
+            odwiedziny.zatrzymaj()
 
     def test_wylaczone_odwiedziny_nie_tworza_bazy_ani_watku(self) -> None:
         ustawienia = self.ustawienia_uslugi(wlaczone=False)
