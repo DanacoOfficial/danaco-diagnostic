@@ -14,6 +14,7 @@ Szablon strony `index.html`: jeden plik z HTML, CSS i JavaScriptem, bez zasobów
 | `README.md` | ten opis | admin | tak |
 | `index.html` | szablon strony z miejscem na osadzony stan (`<script id="stan-poczatkowy" type="application/json">`) i odwołaniami `zasob:<plik>` | admin | tak |
 | `zasoby/` | kroje pisma z licencjami i obrazy strony (opis: `zasoby/README.md`) | admin | tak |
+| `aplikacja/` | manifest, service worker i ikony aplikacji instalowanej na telefonie i komputerze (opis: `aplikacja/README.md`) | admin | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie.

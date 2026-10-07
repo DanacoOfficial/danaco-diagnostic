@@ -4,9 +4,9 @@
 Bieżący stan serwerów danaco-nexus i danaco-server na stronie `https://diagnostyka.danaco-group.pl`: procesor, pamięć z podziałem na
 procesy, pamięć zapasowa (swap), dyski, usługi systemd, kontenery Docker, procesy wymagające uwagi (zakończone, ale
 nieodebrane, pozostawione po sesjach, czekające na dysk, bezczynne po próbach, wstrzymane), maszyny wirtualne, sieć
-prywatna (vRack OVH, tunel danaco-vrack), sesje Claude Code i agentów, kosz, kopie zapasowe Veeam oraz alarmy, z wykresami
+prywatna (vRack OVH, tunel danaco-vrack), sesje Claude Code i agentów, kosz, kopie zapasowe Veeam, aktualizacje systemu (apt) oraz alarmy, z wykresami
 ostatniej godziny. Po zalogowaniu (hasło właściciela i drugi krok) strona daje też naprawy z zamkniętej listy (zakończenie
-procesu, ponowne uruchomienie usługi, zwolnienie pamięci podręcznej, zatrzymanie maszyny wirtualnej, restart serwera),
+procesu, ponowne uruchomienie usługi, zwolnienie pamięci podręcznej, zatrzymanie maszyny wirtualnej, sprawdzenie i instalacja aktualizacji, restart serwera),
 eksplorator plików, profil właściciela oraz dodawanie i usuwanie serwerów. Alarmy krytyczne przychodzą e-mailem.
 
 ## Kto korzysta
@@ -52,6 +52,16 @@ serwera (katalog usług wspólnych, nie katalog projektu); nikt go nie czyści. 
 6. Pięć błędnych haseł z rzędu (z dowolnych adresów) blokuje logowanie hasłem do zmiany hasła. Właściciel dostaje e-mail
    z jednorazowym linkiem do ustawienia nowego hasła (24 h); działa też „Nie pamiętam hasła” i `/haslo-ustaw` w sesji Claude.
 
+7. Aplikacja na telefon i komputer (PWA): po zalogowaniu strona działa jak aplikacja z ikoną. Android (Chrome): menu
+   „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”; iPhone (Safari, iOS 16.4 lub nowszy): „Udostępnij” →
+   „Dodaj do ekranu początkowego”; komputer (Chrome, Edge): ikona instalacji w pasku adresu albo przycisk „Zainstaluj
+   aplikację” w profilu. Logowanie w aplikacji jest takie samo jak w przeglądarce (ten sam adres, więc ten sam klucz
+   dostępu): sesja trwa do godziny bez aktywności, po powrocie ekran logowania z odciskiem palca.
+8. Powiadomienia push o alarmach: w profilu, sekcja „Telefon i powiadomienia” → „Włącz powiadomienia na tym urządzeniu”
+   (na iPhonie tylko z aplikacji z ekranu początkowego), „Wyślij próbne powiadomienie”, lista urządzeń z przyciskiem
+   „Usuń”. Powiadomienie o alarmie krytycznym albo braku łączności z serwerem przychodzi niezależnie od e-maila i
+   dociera także wtedy, gdy nie działa danaco-server (tam jest skrzynka właściciela). Dotknięcie otwiera właściwy alarm.
+
 ### Co widać na stronie
 Wygląd strony powtarza stronę firmową danaco-group.pl (paleta, kroje Plus Jakarta Sans, Manrope i DM Sans osadzone w pliku,
 logo, granatowe przyciski, złote nadtytuły). Strona ma podstrony z adresem w części `#`, okruszkami nad tytułem i działającym
@@ -62,8 +72,8 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 | `#/strony` | Strony i usługi firmy: lista z kolorem stanu, czasem odpowiedzi, dniami ważności certyfikatu i dostępnością z 24 godzin, 7 i 30 dni, w grupach Witryny, Usługi dla klientów, Poczta i Testowe (zwinięte) |
 | `#/strony/<identyfikator>` | szczegóły pozycji: stan, wykres czasu odpowiedzi, sprawdzenia z zewnątrz i z własnego serwera, przerwy z 30 dni |
 | `#/` | pulpit: kafelki serwerów z oceną („Wszystko w porządku”, „Wymaga uwagi”, „Wymaga reakcji”, „Brak łączności”), mini-miernikami i wstęgą ostatniej godziny, lista „Co wymaga uwagi” z radą, ostatnie naprawy |
-| `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 14 kafelków obszarów |
-| `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, kontenery, procesy, maszyny, sieć, sesje, kosz, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
+| `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 15 kafelków obszarów |
+| `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `aktualizacje`, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
 | `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
 | `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
 
@@ -89,7 +99,10 @@ i znaczkiem) oraz czy da się to cofnąć. Te same treści przychodzą z usługi
 | Uruchom ponownie (usługa) | zatrzymuje usługę i uruchamia ją od nowa | średnie, niskie gdy usługa i tak nie działa | częściowo: usługa wraca sama, przepada tylko to, co trzymała w pamięci |
 | Zwolnij pamięć podręczną | zapisuje dane na dysk i opróżnia pamięć podręczną plików | niskie | nie ma czego cofać; przez kilka minut wolniejsze odczyty |
 | Zatrzymaj maszynę | wymusza koniec sesji maszyny wirtualnej | niskie dla zawieszonej, średnie dla działającej | nie; zawartość maszyny znika |
-| Uruchom serwer ponownie | restart całego serwera po 15 s | wysokie | nie; wymaga wpisania nazwy serwera |
+| Uruchom serwer ponownie | restart całego serwera po 15 s; odmowa, gdy trwa instalacja aktualizacji albo inny program trzyma blokadę apt | wysokie | nie; wymaga wpisania nazwy serwera |
+| Zainstaluj poprawki bezpieczeństwa (obszar Aktualizacje) | `unattended-upgrade` w tle, tylko archiwa `*-security` | niskie | nie; paczek nie wycofuje się z tej strony |
+| Zainstaluj wszystkie (obszar Aktualizacje) | `apt-get --with-new-pkgs upgrade` w tle, bez usuwania pakietów | średnie | nie |
+| Sprawdź teraz (obszar Aktualizacje) | `apt-get update` w tle, potem nowa lista | niskie | nie ma czego cofać |
 
 Procesy krytyczne (PID 1, wątki jądra, usługa diagnostyki, procesy chronionych usług takich jak SSH, systemd, Docker, procesy
 wiszące w stanie D, zombie oraz aktywne sesje Claude) nie mają przycisku: zamiast niego strona pokazuje, dlaczego ich nie wolno
@@ -151,6 +164,7 @@ Kontrakt wersji 1 z uzupełnieniami; trwała wersja tej specyfikacji (katalog se
 | Nasłuch | `127.0.0.1:9180` i adres serwera w tunelu danaco-vrack (`10.77.0.2` nexus, `10.77.0.1` server; `IP_FREEBIND`, więc działa przed powstaniem `danaco-vrack`); nigdy adresy publiczne ani vRack |
 | Ustawienia | `<wyjscie>/diagnostic-config/ustawienia.json` (dowiązanie `/etc/danaco/danaco-diagnostic/ustawienia.json`) |
 | Klucz serwerów | `/etc/danaco/danaco-diagnostic/klucz-serwerow` (0600, 64 znaki szesnastkowe, ten sam na obu serwerach) |
+| Klucz powiadomień push | `/etc/danaco/danaco-diagnostic/vapid.klucz` (0600, klucz prywatny VAPID, tworzony przy pierwszym uruchomieniu usługi na serwerze naprawczym; jego wymiana unieważnia subskrypcje urządzeń). Subskrypcje urządzeń są w profilu `wlasciciel.json` (pole `powiadomienia`) |
 | Stan bieżący | `/run/danaco-diagnostic/stan.json` (stan lokalny), `trend.json`, `nonce`, `ssh-<konto>/<serwer>` (gniazdo trwałego połączenia zapasowej drogi SSH) |
 | Dziennik | `journalctl -t danaco-diagnostic` oraz `<wyjscie>/logs/akcje-RRRR-MM.jsonl` |
 | Rytm | próbka 10 s, `index.html` 60 s, drugi serwer 15 s, kosz 900 s, trend 60 punktów co 60 s |
@@ -194,6 +208,7 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 | `siec` | `interfejsy`, `wireguard` (`jest`, `port`, `peery[]` z uzgodnieniem i licznikami), `sasiedzi` (droga: `wireguard`, `ssh`, `brak`), `monitoring_sieci` |
 | `sesje` | `claude[]` (proces, nazwa, katalog, pamięć, procesor, wersja, podprocesy, rodzaj `sesja`/`podagent`/`nexus`, `ostatnia_aktywnosc`), `katalogi[]` |
 | `kosz` | `rozmiar_b` (miejsce zajęte na dysku, w blokach, jak `du`), `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono` |
+| `aktualizacje` | `pakiety[]` (`nazwa`, `obecna` — `null` dla nowego pakietu, `nowa`, `archiwum`, `bezpieczenstwa`, `nowy`, `wstrzymany`, `powod_wstrzymania`: `etapowe` albo `zaleznosci`), `liczby` (`wszystkie`, `bezpieczenstwa` — bez wstrzymanych — i `wstrzymane`), `obcieto`, `pierwsza_poprawka_od`, `zmierzono`, `listy_sprawdzono`, `restart` (`potrzebny`, `od`, `pakiety`), `apt` (`zajety`, `proces`), `zadanie` (`stan`: `brak`/`trwa`/`gotowe`/`blad`, `rodzaj`, `start`, `koniec`, `przyczyna`, `wiersze` — ostatnie 12 wierszy dziennika), `automatyczne` (ostatni przebieg `unattended-upgrades`: `ostatni_przebieg`, `wynik`, `pakietow`, `blad`, `ostatnia_instalacja`, `ostatnia_instalacja_pakietow`) |
 | `alarmy` | `id` (stały identyfikator `obszar:klucz:poziom`, adres strony alarmu), `poziom` (`krytyczny`, `ostrzezenie`, `informacja`), `obszar`, `tekst`, `od`, `cel`, `rada` („Co zrobić”) |
 | `trend` | `krok_s` (60), `punkty[]`: `t`, `cpu_proc`, `pamiec_uzyta_proc`, `swap_uzyte_b`, `obciazenie`, `psi_cpu`, `psi_pamiec`, `psi_io` |
 
@@ -222,7 +237,8 @@ restartujący się, chory albo zakończony kodem błędu; **proces** zombie star
 zapomniany, zatrzymany; **maszyna** podejrzana o zawieszenie; **sieć**: publiczny interfejs (krytyczny), vRack OVH i tunel danaco-vrack
 (ostrzeżenie), brak połączeń przez tunel danaco-vrack z drugim serwerem (`wg_uzgodnienie_s`) — komputer właściciela tylko jako informacja,
 bo łączy się, gdy jest włączony; **drugi serwer** dopiero po `sasiad_brak_s` sekundach bez kontaktu (pojedyncze nieudane
-odpytanie nie jest alarmem); **powiadomienie** z dziennika `danaco-powiadom` z ostatnich 24 h.
+odpytanie nie jest alarmem); **powiadomienie** z dziennika `danaco-powiadom` z ostatnich 24 h; **aktualizacje** (tylko ostrzeżenie): poprawki bezpieczeństwa czekające
+ponad 3 dni albo restart po aktualizacji czekający ponad 7 dni.
 
 ### API HTTP
 Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
@@ -235,7 +251,11 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `GET /api/strony/szczegoly?cel=<identyfikator>` | szereg czasów odpowiedzi i przerwy celu z 30 dni: `szczegoly` = serwer sprawdzający → lista dróg (`droga`, `szereg`, `przerwy`); drugi serwer jest dopytywany tylko na to żądanie (przez sieć prywatną); wymaga sesji jak `/api/stan`; strona pobiera to przy wejściu w `#/strony/<identyfikator>` i odświeża co 60 s |
 | `GET /api/strony/szczegoly/lokalne?cel=` | to samo tylko dla tego serwera, wyłącznie dla drugiego serwera (jak `/api/stan/lokalny`) |
 | `GET /api/akcje/dziennik` | 30 ostatnich wpisów dziennika akcji (`wpisy[]`: `czas`, `akcja`, `serwer`, `cel`, `zrodlo`, `wynik`, `zdarzenie`, `komunikat`); strona pobiera je na pulpicie i w obszarze Naprawy (co 60 s, gdy widok jest otwarty) |
-| `GET /` | ten sam `index.html` co w katalogu wyjścia (kroje i obrazy z `app/szablon/zasoby/` są w nim jako `data:`; polityka treści dopuszcza `img-src data:` i `font-src data:`) |
+| `GET /` | ten sam `index.html` co w katalogu wyjścia (kroje i obrazy z `app/szablon/zasoby/` są w nim jako `data:`; polityka treści dopuszcza `img-src 'self' data:`, `font-src data:`, `manifest-src 'self'` i `worker-src 'self'`) |
+| `GET /manifest.webmanifest`, `GET /service-worker.js`, `GET /ikony/<plik>.png` | jawne pliki aplikacji instalowanej z `app/szablon/aplikacja/` (bez sesji, `no-store`); `service-worker.js` ma w pierwszym wierszu wersję programu, więc każde wydanie instaluje go na nowo |
+| `GET /api/profil/powiadomienia` | (sesja) `dostepne`, `klucz_publiczny` (VAPID), `urzadzenia[]` (`id`, `nazwa`, `dodano`, `ostatnio`) |
+| `POST /api/profil/powiadomienia/subskrypcja` | (sesja) `{"subskrypcja": {endpoint, keys: {p256dh, auth}}, "nazwa"}` → `id`; adres musi należeć do usługi push Google, Mozilli, Apple albo Microsoft, urządzeń najwyżej 10 |
+| `POST /api/profil/powiadomienia/usun`, `POST /api/profil/powiadomienia/proba` | (sesja) usunięcie urządzenia `{"id"}`; próbne powiadomienie na wszystkie urządzenia → `wyslano`, `usunieto`, `bledy` |
 | `POST /api/akcje/przygotuj` | `{"serwer", "akcja", "cel"}` → `token`, `opis`, `skutek`, `ostrzezenia`, `ryzyko`, `ryzyko_opis`, `odwracalne` (`tak`/`nie`/`czesciowo`), `cofniecie`, `szczegoly`, `potwierdzenie_dodatkowe`, `wygasa_s` |
 | `POST /api/akcje/wykonaj` | `{"token", "haslo", "potwierdzenie"}` → `ok`, `komunikat`, `szczegoly` |
 | `POST /api/wewnetrzne/akcja` | tylko drugi serwer, treść podpisana HMAC; serwer naprawczy odmawia |
@@ -252,7 +272,10 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `restart-uslugi` | `{"jednostka"}` | `*.service`, pasuje do `uslugi_restart`, nie do `uslugi_chronione`, załadowana | `systemctl restart --no-block`, do 30 s czekania na nowe wywołanie i stan `active`; własna usługa przez `systemd-run` za 2 s |
 | `zwolnij-pamiec-podreczna` | `{}` | jedna naraz | `sync`, `3` do `/proc/sys/vm/drop_caches`; wynik: pamięć przed i po |
 | `zatrzymaj-maszyne` | `{"strefa", "gniazdo"}` | tylko serwer z maszynami; strefa i gniazdo istnieją; gniazdo ma sesję (pośrednik kończy tylko sesje — maszynę działającą bez sesji wyłącza restart usługi `danaco-srodowiska`) | pośrednik stref: koniec sesji z wymuszeniem; odpowiedź bez zakończonej sesji jest błędem |
-| `restart-serwera` | `{}` | brak zaplanowanego restartu; drugie potwierdzenie: wpisanie nazwy serwera | `systemd-run --unit=danaco-diagnostic-restart --on-active=15 systemctl reboot` |
+| `restart-serwera` | `{}` | brak zaplanowanego restartu; nie trwa instalacja aktualizacji ani inny program nie trzyma blokady apt; drugie potwierdzenie: wpisanie nazwy serwera | `systemd-run --unit=danaco-diagnostic-restart --on-active=15 systemctl reboot` |
+| `sprawdz-aktualizacje` | `{}` | nie trwa instalacja, apt nie jest zajęty | zadanie `danaco-diagnostic-aktualizacja`: `apt-get -q update` |
+| `aktualizuj-bezpieczenstwa` | `{}` | jak wyżej; są poprawki bezpieczeństwa do zainstalowania | to samo zadanie: `unattended-upgrade -v` |
+| `aktualizuj-wszystkie` | `{}` | jak wyżej; są aktualizacje do zainstalowania | to samo zadanie: `apt-get -y -q --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade` |
 
 Przepływ: `przygotuj` (walidacja i opis z żywych danych, jednorazowy token 120 s związany z serwerem, akcją, celem i adresem; najwyżej
 20 aktywnych) → `wykonaj` (token zużywa się przy pierwszej próbie niezależnie od wyniku; sprawdzenie potwierdzenia, hasła, ponowna
@@ -331,6 +354,26 @@ przenosi do kosza, program odczytuje z samej nakładki (tablice `WYJATKI`, `ZAKR
 nie da się odczytać — każde usunięcie wymaga potwierdzenia trwałego) — poza koszem
 odmowa `bez-kosza`, a strona pyta osobno o „Usuń na stałe” (`trwale: true`); `/`, `/etc`, `/usr`, `/danaco` i inne
 katalogi główne oraz katalog usługi `/danaco-services/danaco-diagnostic` są chronione przed usunięciem i zmianą nazwy.
+**Kosz w eksploratorze** (obszar `#/serwer/<serwer>/kosz`, blok „Usunięte wpisy”, moduł `kosz_wpisy.py`; przycisk „Kosz” w pasku eksploratora):
+lista wpisów kosza serwera z nazwą, katalogiem źródłowym, czasem usunięcia (czas Polski), rozmiarem (katalogi liczone osobno,
+w ograniczonym czasie), terminem zniknięcia i filtrami (nazwa lub ścieżka, katalog źródłowy, daty), sortowaniem i zaznaczaniem
+wielu wpisów. „Przywróć” przenosi wpis na miejsce źródłowe: tym samym dyskiem bez kopiowania (także między montowaniami
+wiązanymi jednego dysku, jak /danaco-trash i /danaco-projects na danaco-server, przez wspólne montowanie z /proc/self/mountinfo),
+przy innym dysku kopią z kontrolą miejsca i porównaniem drzewa, dopiero potem usunięciem z kosza; brakujące katalogi
+nadrzędne należą do właściciela wpisu (grupa i jej prawa z najbliższego istniejącego katalogu, gdy ma bit setgid, inaczej 0755),
+właściciel i prawa wpisu zostają. Wiele zaznaczonych wpisów strona wysyła paczkami (do 100 wpisów i 12 kB na żądanie).
+Gdy na miejscu coś już jest, strona pyta: „Przywróć pod nową nazwą” (`nazwa (przywrócone RRRR-MM-DD gg-mm).rozszerzenie`),
+„Zamień — obecny trafi do kosza” (tylko gdy nakładka rm naprawdę przeniesie obecny plik do kosza i nie jest chroniony) albo
+„Anuluj”. „Usuń z kosza na stałe” wymaga osobnego potwierdzenia; opróżniania całego kosza jednym kliknięciem nie ma.
+API: `POST /api/kosz/lista|rozmiar|przywroc|usun {"serwer",…}` (`przywroc`: `wpisy`, `konflikt` = `zapytaj`|`nowa-nazwa`|`zamien`;
+odpowiedź ma wynik osobno dla każdego wpisu: `przywrocono`, `konflikt`, `zniknal`, `blad`, `usunieto`); każdy wpis idzie osobno do
+dziennika akcji (`kosz-przywroc`, `kosz-usun`). Wpisem jest wyłącznie element o nazwie `RRRR-MM-DDTgg-mm-ss-PID-LOS_<nazwa>`
+leżący bezpośrednio w koszu (`/danaco/kosz`, `/danaco-trash` albo `<punkt montowania>/.danaco-kosz`); ścieżki spoza kosza,
+z `..` albo z dowiązaniem w drodze są odrzucane (`poza-koszem`), a kosz jest dla zwykłych operacji eksploratora tylko do odczytu
+(`kosz-tylko-odczyt`; podgląd katalogów i plików z kosza działa, bez zapisu). Wpis, który zniknął w trakcie (czyszczenie o
+21:45 UTC), daje komunikat `wpis-zniknal`, a niepełna kopia jest odrzucana. Termin zniknięcia to pierwsze czyszczenie po dobie
+od wrzucenia (wiek ze skryptu `danaco-kosz-czysc`, godzina z `danaco-kosz-czysc.timer`). Kto usunął — nie da się ustalić,
+bo nakładka nie zapisuje metadanych, więc strony tego nie pokazuje.
 Szukanie w katalogu (`POST /api/pliki/szukaj`), zaznaczanie kilku plików (pobranie albo usunięcie), podgląd obrazów i PDF,
 numery wierszy w edytorze. Każda zmiana i pobranie trafiają do dziennika akcji (`pliki-<operacja>`). Na serwerze dodanym
 przyciskiem „Dodaj serwer” nie ma pola `rm_kosz`, więc usuwanie jest tam zawsze trwałe, po osobnym potwierdzeniu. Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB).
@@ -371,9 +414,51 @@ i danaco-server):
 - Stan: sekcja `strony` w `/api/stan` jest zwięzła (cele i bieżący stan wyników z dostępnością); szereg czasów odpowiedzi i przerwy
   niesie osobna trasa `/api/strony/szczegoly`, bo wykres i lista przerw zwiększały odpowiedź `/api/stan` o połowę.
 
-**Powiadomienia e-mail o alarmach** (`powiadomienia_alarmow.py`, tylko serwer z ustawioną pocztą, dziś danaco-nexus): alarm
-krytyczny albo brak łączności z serwerem po 3 min trwania daje e-mail do właściciela, przypomnienie co 24 h; stan wysyłek w
-`/etc/danaco/danaco-diagnostic/powiadomienia-alarmow.json`, więc restart usługi nie powtarza poczty.
+**Aktualizacje systemu** (obszar `#/serwer/<serwer>/aktualizacje`, moduł `aktualizacje.py`): liczby „Bezpieczeństwa”, „Wszystkie” i
+„Restart”, tabela pakietów, przyciski „Zainstaluj poprawki bezpieczeństwa”, „Zainstaluj wszystkie”, „Sprawdź teraz” i „Uruchom
+ponownie serwer”, postęp i wynik ostatniej instalacji (ostatnie 12 wierszy dziennika), wynik ostatniego przebiegu automatycznych
+aktualizacji. Źródła danych:
+- lista: symulacja `apt-get -s upgrade --with-new-pkgs` (wiersze `Inst`; format opisany w apt-get(8), w odróżnieniu od `apt list`,
+  którego wyjście apt uznaje za niestabilne) uruchamiana przez `systemd-run`, poza piaskownicą usługi: pod `ProtectSystem`
+  i `PrivateTmp` apt przestaje stosować etapowe wydawanie i pokazałby 23 pakiety zamiast 17. Druga symulacja z
+  `APT::Get::Always-Include-Phased-Updates=true` daje wersje pakietów wstrzymanych (`etapowe`); pakiety zatrzymane z powodu zależności
+  (sekcja „kept back”) mają `zaleznosci` i nie mają wersji. Poprawka jest „bezpieczeństwa”, gdy jej wersja jest w archiwum `*-security`
+  (także ESM). Odczyt co 30 min i od razu po zmianie `/var/lib/dpkg/status` albo `update-success-stamp`;
+- restart: plik `/var/run/reboot-required` (data pliku = od kiedy) i `.pkgs` (powody);
+- zajęty apt: `/proc/locks` porównany z plikami blokad dpkg i apt, bez zakładania własnej blokady (która mogłaby przerwać instalację);
+- automatyczne aktualizacje: `/var/log/unattended-upgrades/unattended-upgrades.log` — przebieg zaczyna wiersz „Initial blacklist”, wynik
+  wynika z poziomu `ERROR` i wierszy „Packages that will be upgraded” oraz „No packages found that can be upgraded unattended”, bo te
+  wiersze są po angielsku także przy polskim języku systemu, a komunikaty końcowe są tłumaczone; przebieg bez żadnego z nich (pobieranie
+  paczek na zapas przez `apt-daily`, przebieg w toku) nie jest liczony;
+- `pierwsza_poprawka_od`: apt nie zna daty publikacji, więc usługa zapisuje, kiedy po raz pierwszy zobaczyła każdą poprawkę
+  bezpieczeństwa (`/etc/danaco/danaco-diagnostic/aktualizacje-widziane.json`; wpisy zainstalowanych znikają).
+
+Instalacja to osobne zadanie systemd `danaco-diagnostic-aktualizacja` (`systemd-run --collect`, polecenie `danaco-diagnostic aktualizuj
+<sprawdz|bezpieczenstwa|wszystkie>`), więc nie przerywa jej ani restart usługi diagnostyki, ani zamknięcie strony. Zadanie działa nieinteraktywnie
+(`DEBIAN_FRONTEND=noninteractive`, zachowanie bieżących plików konfiguracyjnych), z `NEEDRESTART_MODE=l`: instalator tylko wypisuje usługi do
+ponownego uruchomienia i nie restartuje ich w ciągu dnia (pakiety, których skrypty instalacyjne same restartują swoje usługi, robią to nadal).
+Dziennik i wynik (`aktualizacja.log`, `aktualizacja.json`) leżą w `katalog_stanu`; po restarcie serwera znikają razem z `/run`.
+Stan „trwa” bez aktywnej jednostki (np. po restarcie) jest błędem „przerwana”. Naraz działa jedno zadanie (nazwa jednostki, blokada w usłudze,
+sprawdzenie blokad apt); gdy apt jest zajęty, odpowiedź to `cel-niedozwolony` z komunikatem „Trwa inna instalacja, spróbuj za kilka minut.”
+Dlaczego `upgrade --with-new-pkgs`, a nie `dist-upgrade`/`full-upgrade`: metapakiet jądra (`linux-generic`) wymaga nowego pakietu
+`linux-image-*`, więc zwykły `upgrade` zostawiłby jądro bez zmian, a `--with-new-pkgs` nie usuwa żadnych pakietów. Poprawki
+bezpieczeństwa instaluje `unattended-upgrade`, bo respektuje te same ustawienia i źródła (`Allowed-Origins`) co nocny przebieg,
+w tym pakiety zależne (może też usunąć stare jądra, jak co noc). Na danaco-nexus straż pakietów przepuszcza nowe pakiety
+instalowane przez `unattended-upgrade` i `apt-get upgrade` bez nazw pakietów (oba polecenia zadania); gdyby jednak odmówiła, zadanie kończy się
+błędem z przyczyną „Straż pakietów serwera nie pozwoliła zainstalować nowych pakietów: …”. Po restarcie serwera, na którym działa strona
+(danaco-nexus), sesje logowania znikają (leżą w `/run`) i trzeba zalogować się ponownie.
+
+**Powiadomienia o alarmach** (`powiadomienia_alarmow.py`, tylko serwer naprawczy, dziś danaco-nexus): alarm krytyczny albo
+brak łączności z serwerem po 3 min trwania daje e-mail do właściciela i push na jego urządzenia, przypomnienie co 24 h. Każdy
+kanał ma własny stan wysyłek (`powiadomienia-alarmow.json` dla poczty, `powiadomienia-alarmow-push.json` dla push, oba w
+`/etc/danaco/danaco-diagnostic/`), więc restart usługi nie powtarza powiadomień, a awaria jednego kanału nie wstrzymuje
+drugiego. Nowy rodzaj alarmu krytycznego dodaje się tylko w `_aktualne`; trafia wtedy do obu kanałów.
+
+**Powiadomienia push** (`powiadomienia_push.py`): Web Push z biblioteką `cryptography` i biblioteką standardową — szyfrowanie
+treści `aes128gcm` (RFC 8291, wektor testowy z dodatku A RFC jest w testach), podpis VAPID (RFC 8292, token ES256 ważny
+12 h), żądanie HTTPS z danaco-nexus do usługi push przeglądarki (Google FCM, Apple, Mozilla, Microsoft; inne adresy są
+odrzucane, połączenie tylko z publicznym adresem IP, bez przekierowań i pośrednika). Odpowiedź 404 albo 410 oznacza wygasłą subskrypcję i usuwa urządzenie z profilu. Treści push nie ma w
+dzienniku; w dzienniku akcji są wpisy `powiadomienia-push` (dodano, usunięto, próba).
 
 **Serwer wyłączony**: pole `wylaczony` sąsiada w ustawieniach, `POST /api/serwery/wylacz {"nazwa","wylaczony"}` (przyciski
 „Oznacz jako wyłączony” i „Włącz kontrolę” na stronie serwera); wyłączony serwer nie jest odpytywany, nie daje alarmów ani
@@ -400,7 +485,8 @@ konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednost
 `poczta-niedostepna`, `dane-niepoprawne`, `nazwa-niepoprawna`, `adres-niepoprawny`, `konto-niepoprawne`,
 `nazwa-zajeta`, `dodawanie-trwa`, `serwer-chroniony`; eksplorator: `sciezka-niepoprawna`, `nazwa-niepoprawna`, `nie-ma`,
 `nie-katalog`, `nie-plik`, `istnieje`, `plik-zmieniony`, `plik-binarny`, `za-duzy`, `brak-dostepu`, `sciezka-chroniona`,
-`usuwanie-nieudane`, `przerwane`, `blad-systemu`.
+`usuwanie-nieudane`, `przerwane`, `blad-systemu`; kosz: `poza-koszem`, `kosz-tylko-odczyt`, `sciezka-w-koszu`, `wpis-zniknal`,
+`brak-miejsca`, `kopiowanie-nieudane`; powiadomienia: `push-niedostepny` (503), `subskrypcja-niepoprawna`, `limit-subskrypcji`.
 
 ## Bezpieczeństwo i ryzyka
 - Stan nie zawiera sekretów: polecenia procesów są maskowane (`--token`, `--password`, adresy z hasłem, tokeny `sk-…`, `ghp_…`, długie ciągi
