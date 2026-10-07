@@ -455,11 +455,11 @@ async function scenariuszZarzadzaniaUslugami(przegladarka) {
   await naZywo(strona);
   const tabela = strona.locator("#tabela-uslugi");
   const wiersz = (nazwa) => tabela.locator("tr", { has: strona.locator(`a:text-is("${nazwa}")`) });
-  const wybierzFiltr = async (tekst) => { await strona.locator(".filtry .grupa-przyciskow button", { hasText: tekst }).click(); };
+  const wybierzFiltr = async (tekst) => { await strona.locator(".filtry > .grupa-przyciskow:first-child button", { hasText: tekst }).click(); };
   const nazwy = async () => (await tabela.locator("tbody td.komorka-glowna a").allInnerTexts()).map((t) => t.trim());
   const szukaj = async (tekst) => { await strona.locator(".pole-szukaj").fill(tekst); };
 
-  const etykietyFiltrow = (await strona.locator(".filtry .grupa-przyciskow button").allTextContents()).map((t) => t.replace(/\s*\(\d+\)$/, "").trim());
+  const etykietyFiltrow = (await strona.locator(".filtry > .grupa-przyciskow:first-child button").allTextContents()).map((t) => t.replace(/\s*\(\d+\)$/, "").trim());
   wynik("usługi: filtry wszystkie, Danaco, działające, zatrzymane, z błędem", JSON.stringify(etykietyFiltrow) === JSON.stringify(["Wszystkie", "Danaco", "Działające", "Zatrzymane", "Z błędem"]), etykietyFiltrow.join(", "));
   await wybierzFiltr("Z błędem");
   wynik("usługi: filtr „Z błędem” pokazuje tylko usługi z błędem", JSON.stringify(await nazwy()) === JSON.stringify(["danaco-zapis-kontrola.service"]), (await nazwy()).join(", "));
