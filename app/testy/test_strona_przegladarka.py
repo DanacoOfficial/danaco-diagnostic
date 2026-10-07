@@ -25,19 +25,15 @@ KOD_BRAK_PRZEGLADARKI = 3
 LIMIT_SCENARIUSZY_S = 900
 
 
-def _wolny_port() -> int:
-    with socket.socket() as gniazdo:
-        gniazdo.bind(("127.0.0.1", 0))
-        return gniazdo.getsockname()[1]
-
-
-def _uruchom_scenariusze(polecenie: list[str], srodowisko: dict[str, str], katalog: Path) -> tuple[int, str]:
+def _uruchom_scenariusze(polecenie: list[str], srodowisko: dict[str, str], katalog: Path, gniazdo: socket.socket) -> tuple[int, str]:
     """Scenariusze działają we własnej sesji, a po ich końcu (także po przekroczeniu czasu) cała grupa procesów jest
     kończona, żeby serwer próbny nie został w systemie; wyjście idzie do pliku, bo potok trzymany przez taki proces
-    zawiesiłby czekanie na wynik."""
+    zawiesiłby czekanie na wynik. Serwer próbny dostaje gniazdo nasłuchujące otwarte tutaj: port wolny w chwili
+    wyboru, a potem zwolniony, mógłby przejąć równoległy przebieg testów i scenariusze rozmawiałyby z cudzym serwerem."""
     dziennik = katalog / "scenariusze.log"
     with dziennik.open("w", encoding="utf-8") as plik:
-        proces = subprocess.Popen(polecenie, env=srodowisko, stdout=plik, stderr=subprocess.STDOUT, start_new_session=True)
+        proces = subprocess.Popen([*polecenie, str(gniazdo.fileno())], env=srodowisko, stdout=plik, stderr=subprocess.STDOUT,
+                                  start_new_session=True, pass_fds=(gniazdo.fileno(),))
         try:
             kod = proces.wait(timeout=LIMIT_SCENARIUSZY_S)
         finally:
@@ -63,15 +59,15 @@ class TestStronyWPrzegladarce(unittest.TestCase):
                 if kandydat.is_file():
                     srodowisko["AXE_CORE"] = str(kandydat)
                     break
-        port = _wolny_port()
-        with tempfile.TemporaryDirectory() as tmp:
+        with socket.create_server(("127.0.0.1", 0)) as gniazdo, tempfile.TemporaryDirectory() as tmp:
+            port = gniazdo.getsockname()[1]
             katalog = Path(tmp)
             stan = stan_zbiorczy([f"http://127.0.0.1:{port}"])
             (katalog / "stan.json").write_text(json.dumps(stan, ensure_ascii=False), encoding="utf-8")
             (katalog / "zywa.html").write_text(wygeneruj(stan, SZABLON), encoding="utf-8")
             martwy = stan_zbiorczy(["http://127.0.0.1:1"])
             (katalog / "offline.html").write_text(wygeneruj(martwy, SZABLON), encoding="utf-8")
-            kod, wyjscie = _uruchom_scenariusze([wezel, str(SCENARIUSZE), str(katalog), str(port)], srodowisko, katalog)
+            kod, wyjscie = _uruchom_scenariusze([wezel, str(SCENARIUSZE), str(katalog), str(port)], srodowisko, katalog, gniazdo)
         if kod == KOD_BRAK_PRZEGLADARKI:
             self.skipTest("Brak przeglądarki Chromium dla Playwright (sprawdź PLAYWRIGHT_BROWSERS_PATH).")
         self.assertEqual(kod, 0, wyjscie)
