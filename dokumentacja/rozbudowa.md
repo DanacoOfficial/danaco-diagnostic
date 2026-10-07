@@ -16,7 +16,7 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
   resetu (dziś dnaharnowicz@danaco-group.pl, zmienialny w profilu), reset zapomnianego hasła przez e-mail,
   urządzenia Windows Hello, zalogowane urządzenia.
 - Wykonuje jedna sesja, etap po etapie, z zapisem stanu na bieżąco.
-- Kod w repozytorium `DanacoGroup/danaco-serwer-diagnostic` (prywatne, GitHub tylko jako repozytorium).
+- Kod w repozytorium `DanacoGroup/danaco-diagnostic` (prywatne, GitHub tylko jako repozytorium).
 - Poczta: wysyłka z `noreply@danaco-group.pl` przez pocztę firmową (`mail.danaco-group.pl`, dziś Stalwart
   „Danaco Hotmail” na danaco-system, docelowo danaco-server). Poczty Nexusa na danaco-nexus nie używać.
   Danaco Console też wysyła z tego konta; przy powrocie do tamtego projektu przepnie się na własną domenę.
@@ -165,7 +165,7 @@ Do zrobienia w etapie 1, po kolei:
 
 - 06.10 ok. 23:25 UTC, polecenie właściciela: repozytorium w nowym układzie katalogów —
   `/danaco-projects/danaco-diagnostic/repozytorium` (wcześniej `/danaco/projekty/danaco-serwer-config`),
-  na GitHubie przemianowane na DanacoGroup/danaco-serwer-diagnostic, program w korzeniu repozytorium (bez podkatalogu
+  na GitHubie przemianowane na DanacoGroup/danaco-diagnostic, program w korzeniu repozytorium (bez podkatalogu
   `danaco-diagnostic/`). Działający program bez zmian w `/danaco-diagnostic`; wdrożenie z nowego miejsca sprawdzone
   (5 serwerów, wersja `334eb16`).
 

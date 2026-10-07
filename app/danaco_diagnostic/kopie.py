@@ -2,7 +2,8 @@
 
 `veeamconfig` odpowiada kilka sekund, więc dane odświeża osobny wątek co `CO_ILE_S`, a próbka bierze ostatni wynik.
 Czasy w wyjściu veeamconfig są czasem lokalnym serwera („2026-10-06 22:00”). Przy nieudanej sesji wynik zawiera
-ostatni wiersz błędu z jej dziennika (np. „Snapshot overflow”).
+ostatni wiersz błędu z jej dziennika (np. „Snapshot overflow”). veeamconfig łączy się z gniazdem
+/var/tmp/veeam/socket, którego usługa nie widzi (PrivateTmp), więc polecenia idą przez `systemd-run --pipe`.
 """
 
 import re
@@ -26,6 +27,7 @@ WIERSZ_BLEDU = re.compile(r"\[error\]\s+(.*)$")
 BLEDY_OGOLNE = ("Failed to perform backup", "Processing finished with errors")
 
 Wykonawca = Callable[[list[str], float], tuple[int, str]]
+POZA_PIASKOWNICA = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", "-E", "LC_ALL=C")
 
 
 class StanKopii:
@@ -72,7 +74,10 @@ def _blad_sesji(wykonaj: Wykonawca, identyfikator: str) -> str | None:
     return (konkretne or bledy or [None])[-1]
 
 
-def zmierz(wykonaj: Wykonawca) -> dict[str, Any]:
+def zmierz(wykonaj_w_piaskownicy: Wykonawca) -> dict[str, Any]:
+    def wykonaj(argv: list[str], czas_s: float) -> tuple[int, str]:
+        return wykonaj_w_piaskownicy([*POZA_PIASKOWNICA, *argv], czas_s)
+
     kod, tekst = wykonaj(["veeamconfig", "job", "list"], LIMIT_POLECENIA_S)
     if kod != 0:
         return {"dostepne": False, "powod": "Agent kopii Veeam nie odpowiada (veeamconfig job list)."}

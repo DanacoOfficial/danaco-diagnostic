@@ -24,6 +24,8 @@ DZIENNIK = """2026-10-06 22:05:48 UTC [error] Backing up md5 24.3 GB at 29.4 MB/
 
 
 def wykonawca(argv, _czas_s):
+    assert argv[:3] == ["systemd-run", "--quiet", "--pipe"] and "veeamconfig" in argv, argv
+    argv = argv[argv.index("veeamconfig"):]
     polecenie = " ".join(argv[1:3])
     return {"job list": (0, JOB_LIST), "schedule show": (0, HARMONOGRAM), "session list": (0, SESJE), "session log": (0, DZIENNIK)}.get(polecenie, (1, ""))
 
