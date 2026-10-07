@@ -191,13 +191,21 @@ class TestRestartuIBlokady(PrzypadekZKatalogiem):
 
 
 class TestAutomatycznychAktualizacji(PrzypadekZKatalogiem):
-    def test_dziennik_po_polsku_ostatni_przebieg_bez_instalacji(self) -> None:
+    def test_przebieg_tylko_pobierajacy_paczki_nie_jest_liczony(self) -> None:
         wynik = aktualizacje.przebiegi_automatycznych(DZIENNIK_PO_POLSKU)
-        self.assertEqual(wynik["wynik"], "nic-do-zrobienia")
-        self.assertEqual(wynik["pakietow"], 0)
-        self.assertIsNone(wynik["blad"])
+        self.assertEqual((wynik["wynik"], wynik["pakietow"], wynik["blad"]), ("zainstalowano", 4, None))
+        self.assertEqual(wynik["ostatni_przebieg"], iso(time.mktime(time.strptime("2026-10-07 06:20:56", "%Y-%m-%d %H:%M:%S"))))
+        self.assertEqual(wynik["ostatnia_instalacja"], wynik["ostatni_przebieg"])
+
+    def test_dziennik_po_polsku_ostatni_przebieg_bez_instalacji(self) -> None:
+        wynik = aktualizacje.przebiegi_automatycznych(DZIENNIK_PO_POLSKU + (
+            "2026-10-07 12:00:01,000 INFO Rozpoczynanie nienadzorowanego skryptu aktualizacji\n"
+            "2026-10-07 12:00:01,000 INFO Initial blacklist:\n"
+            "2026-10-07 12:00:02,000 INFO No packages found that can be upgraded unattended and no pending auto-removals\n"
+        ))
+        self.assertEqual((wynik["wynik"], wynik["pakietow"], wynik["blad"]), ("nic-do-zrobienia", 0, None))
         self.assertEqual(wynik["ostatnia_instalacja_pakietow"], 4)
-        self.assertEqual(wynik["ostatni_przebieg"], iso(time.mktime(time.strptime("2026-10-07 10:04:57", "%Y-%m-%d %H:%M:%S"))))
+        self.assertEqual(wynik["ostatni_przebieg"], iso(time.mktime(time.strptime("2026-10-07 12:00:01", "%Y-%m-%d %H:%M:%S"))))
         self.assertEqual(wynik["ostatnia_instalacja"], iso(time.mktime(time.strptime("2026-10-07 06:20:56", "%Y-%m-%d %H:%M:%S"))))
 
     def test_przebieg_z_bledem_nie_liczy_sie_jako_instalacja(self) -> None:
@@ -354,6 +362,18 @@ class TestWykonaniaZadania(PodstawaZadania):
     def test_zajeta_blokada_ma_komunikat_dla_wlasciciela(self) -> None:
         self.wykonaj("sprawdz", "import sys; print('E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 123'); sys.exit(100)")
         self.assertEqual(self.wynik()["przyczyna"], "Trwa inna instalacja, spróbuj za kilka minut.")
+
+    def test_odmowa_strazy_pakietow_ma_komunikat_z_nazwami(self) -> None:
+        odmowa = (
+            "\n" + "=" * 78 + "\n DANACO: ODMOWA instalacji nowych pakietów na dysku systemowym:\n   libnowa1 narzedzie \n" + "-" * 78 + "\n"
+            "E: Sub-process /usr/local/sbin/danaco-straz-pakietow --apt returned an error code (1)\n"
+            "E: Failure running script /usr/local/sbin/danaco-straz-pakietow --apt\n"
+        )
+        self.wykonaj("wszystkie", f"import sys; sys.stderr.write({odmowa!r}); sys.exit(100)")
+        self.assertEqual(
+            self.wynik()["przyczyna"],
+            "Straż pakietów serwera nie pozwoliła zainstalować nowych pakietów: libnowa1 narzedzie. Nowy pakiet systemowy musi najpierw zatwierdzić właściciel serwera.",
+        )
 
     def test_brak_programu(self) -> None:
         self.zapisz_zadanie(rodzaj="sprawdz")

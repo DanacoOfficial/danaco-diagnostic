@@ -358,8 +358,9 @@ aktualizacji. Źródła danych:
 - restart: plik `/var/run/reboot-required` (data pliku = od kiedy) i `.pkgs` (powody);
 - zajęty apt: `/proc/locks` porównany z plikami blokad dpkg i apt, bez zakładania własnej blokady (która mogłaby przerwać instalację);
 - automatyczne aktualizacje: `/var/log/unattended-upgrades/unattended-upgrades.log` — przebieg zaczyna wiersz „Initial blacklist”, wynik
-  wynika z poziomu `ERROR` i wiersza „Packages that will be upgraded”, bo te wiersze są po angielsku także przy polskim języku systemu,
-  a komunikaty końcowe są tłumaczone;
+  wynika z poziomu `ERROR` i wierszy „Packages that will be upgraded” oraz „No packages found that can be upgraded unattended”, bo te
+  wiersze są po angielsku także przy polskim języku systemu, a komunikaty końcowe są tłumaczone; przebieg bez żadnego z nich (pobieranie
+  paczek na zapas przez `apt-daily`, przebieg w toku) nie jest liczony;
 - `pierwsza_poprawka_od`: apt nie zna daty publikacji, więc usługa zapisuje, kiedy po raz pierwszy zobaczyła każdą poprawkę
   bezpieczeństwa (`/etc/danaco/danaco-diagnostic/aktualizacje-widziane.json`; wpisy zainstalowanych znikają).
 
@@ -373,8 +374,9 @@ sprawdzenie blokad apt); gdy apt jest zajęty, odpowiedź to `cel-niedozwolony` 
 Dlaczego `upgrade --with-new-pkgs`, a nie `dist-upgrade`/`full-upgrade`: metapakiet jądra (`linux-generic`) wymaga nowego pakietu
 `linux-image-*`, więc zwykły `upgrade` zostawiłby jądro bez zmian, a `--with-new-pkgs` nie usuwa żadnych pakietów. Poprawki
 bezpieczeństwa instaluje `unattended-upgrade`, bo respektuje te same ustawienia i źródła (`Allowed-Origins`) co nocny przebieg,
-w tym pakiety zależne (może też usunąć stare jądra, jak co noc). Na danaco-nexus straż pakietów odrzuca nowe pakiety spoza
-`/etc/danaco/pakiety-dozwolone`; wtedy zadanie kończy się błędem z komunikatem apt w dzienniku. Po restarcie serwera, na którym działa strona
+w tym pakiety zależne (może też usunąć stare jądra, jak co noc). Na danaco-nexus straż pakietów przepuszcza nowe pakiety
+instalowane przez `unattended-upgrade` i `apt-get upgrade` bez nazw pakietów (oba polecenia zadania); gdyby jednak odmówiła, zadanie kończy się
+błędem z przyczyną „Straż pakietów serwera nie pozwoliła zainstalować nowych pakietów: …”. Po restarcie serwera, na którym działa strona
 (danaco-nexus), sesje logowania znikają (leżą w `/run`) i trzeba zalogować się ponownie.
 
 **Powiadomienia e-mail o alarmach** (`powiadomienia_alarmow.py`, tylko serwer z ustawioną pocztą, dziś danaco-nexus): alarm

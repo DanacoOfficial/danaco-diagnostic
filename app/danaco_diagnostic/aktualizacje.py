@@ -56,9 +56,12 @@ WZOR_INST = re.compile(r"^Inst (?P<nazwa>\S+)(?: \[(?P<obecna>[^\]]+)\])? \((?P<
 WZOR_BLOKADY = re.compile(r"^[0-9a-f]+:[0-9a-f]+:\d+$")
 WZOR_WIERSZA_DZIENNIKA = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+ (\w+) (.*)$")
 WZOR_ZAJETEJ_BLOKADY = re.compile(r"Could not get lock|Unable to acquire|[Ll]ock could not be acquired|Could not acquire", re.IGNORECASE)
+# Komunikat straży pakietów (/usr/local/sbin/danaco-straz-pakietow na danaco-nexus): nazwy odrzuconych pakietów są w następnym wierszu.
+WZOR_ODMOWY_STRAZY = re.compile(r"DANACO: ODMOWA instalacji nowych pakietów[^\n]*\n\s*(?P<pakiety>[^\n]*)")
 ZNAKI_STERUJACE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|[\x00-\x08\x0b-\x1f\x7f]")
 POCZATEK_PRZEBIEGU = "Initial blacklist"
 NAGLOWEK_PAKIETOW_DO_AKTUALIZACJI = "Packages that will be upgraded:"
+NIC_DO_AKTUALIZACJI = "No packages found that can be upgraded unattended"
 NAGLOWEK_WSTRZYMANYCH_Z_ZALEZNOSCI = "The following packages have been kept back"
 
 KOMUNIKAT_ZAJETEGO_APT = "Trwa inna instalacja, spróbuj za kilka minut."
@@ -273,9 +276,10 @@ def _czas_dziennika(tekst: str) -> str | None:
 def przebiegi_automatycznych(tekst: str) -> dict[str, Any]:
     """Ostatni przebieg unattended-upgrades i ostatni, który coś instalował.
 
-    Znaczniki przebiegu to poziomy wpisów (INFO, ERROR) i angielskie wiersze „Initial blacklist” oraz „Packages that will be
-    upgraded”, które program zapisuje po angielsku także przy polskich ustawieniach języka; treść komunikatów końcowych
-    jest tłumaczona, więc na niej wynik nie polega.
+    Znaczniki przebiegu to poziomy wpisów (INFO, ERROR) i angielskie wiersze „Initial blacklist”, „Packages that will be
+    upgraded” oraz „No packages found that can be upgraded unattended”, które program zapisuje po angielsku także przy polskich
+    ustawieniach języka; treść komunikatów końcowych jest tłumaczona, więc na niej wynik nie polega. Przebieg bez żadnego z tych
+    wyników to pobieranie paczek na zapas (`apt-daily`, `--download-only`) albo przebieg w toku i nie jest liczony.
     """
     przebiegi: list[dict[str, Any]] = []
     for wiersz in tekst.splitlines():
@@ -284,13 +288,18 @@ def przebiegi_automatycznych(tekst: str) -> dict[str, Any]:
             continue
         czas, poziom, tresc = dopasowanie.groups()
         if tresc.startswith(POCZATEK_PRZEBIEGU):
-            przebiegi.append({"czas": czas, "pakietow": 0, "blad": None})
+            przebiegi.append({"czas": czas, "pakietow": 0, "blad": None, "zakonczony": False})
         if not przebiegi:
             continue
         if poziom == "ERROR":
             przebiegi[-1]["blad"] = tresc
+            przebiegi[-1]["zakonczony"] = True
         elif tresc.startswith(NAGLOWEK_PAKIETOW_DO_AKTUALIZACJI):
             przebiegi[-1]["pakietow"] = len(tresc[len(NAGLOWEK_PAKIETOW_DO_AKTUALIZACJI):].split())
+            przebiegi[-1]["zakonczony"] = True
+        elif tresc.startswith(NIC_DO_AKTUALIZACJI):
+            przebiegi[-1]["zakonczony"] = True
+    przebiegi = [p for p in przebiegi if p["zakonczony"]]
     if not przebiegi:
         return {"ostatni_przebieg": None, "wynik": None, "pakietow": None, "blad": None, "ostatnia_instalacja": None, "ostatnia_instalacja_pakietow": None}
     ostatni = przebiegi[-1]
@@ -414,8 +423,15 @@ def wykonaj_zadanie(ustawienia: Ustawienia, rodzaj: str, polecenie: list[str] | 
     except OSError as blad:
         kod, przyczyna = 127, f"Nie udało się uruchomić polecenia {argv[0]} ({blad.strerror})."
     if kod != 0 and przyczyna is None:
-        zajety = WZOR_ZAJETEJ_BLOKADY.search(_ogon_pliku(dziennik_zadania, BAJTOW_DZIENNIKA_ZADANIA))
-        przyczyna = KOMUNIKAT_ZAJETEGO_APT if zajety else f"Instalacja zakończyła się błędem (kod {kod})."
+        ogon = _ogon_pliku(dziennik_zadania, BAJTOW_DZIENNIKA_ZADANIA)
+        odmowa = WZOR_ODMOWY_STRAZY.search(ogon)
+        if odmowa:
+            przyczyna = (f"Straż pakietów serwera nie pozwoliła zainstalować nowych pakietów: {odmowa['pakiety'].strip() or 'bez nazwy'}. "
+                         "Nowy pakiet systemowy musi najpierw zatwierdzić właściciel serwera.")
+        elif WZOR_ZAJETEJ_BLOKADY.search(ogon):
+            przyczyna = KOMUNIKAT_ZAJETEGO_APT
+        else:
+            przyczyna = f"Instalacja zakończyła się błędem (kod {kod})."
     zapisz_atomowo(katalog / PLIK_ZADANIA, json.dumps({
         "rodzaj": rodzaj, "stan": "gotowe" if kod == 0 else "blad", "start": start, "koniec": iso(time.time()), "kod": kod, "przyczyna": przyczyna,
     }), 0o644)
