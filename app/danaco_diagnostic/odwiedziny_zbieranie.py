@@ -1,0 +1,493 @@
+"""Zbieranie odwiedzin z dzienników Caddy tego serwera: czytanie przyrostowe, wizyty (sesje), odsłony, roboty i agregaty.
+
+Wizyta to ten sam adres IP, ten sam User-Agent i ta sama witryna z przerwami krótszymi niż `przerwa_wizyty_min`.
+Odsłona to żądanie GET dokumentu HTML zakończone sukcesem (2xx albo 304); zasoby statyczne, odpowiedzi API i
+żądania pomiaru z witryn (ścieżka `/_o`, część B) nie są odsłonami. Odpowiedzi 4xx i 5xx są liczone osobno jako błędy.
+Wizyty bez odsłon (same błędy) tworzą skanery i błędne odnośniki; liczą się jako ruch robotów albo jako błędy.
+"""
+
+import fnmatch
+import json
+import re
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from urllib.parse import unquote
+
+from . import agenci as modul_agentow
+from . import dzienniki_caddy as dzienniki
+from . import zrodla_ruchu
+from .dziennik import dziennik
+from .geolokalizacja import Geolokalizacja
+from .odwiedziny_baza import Baza, dzien_z_czasu, oznacz_do_przeliczenia, przelicz_zalegle, usun_stare_wizyty
+from .ustawienia import Odwiedziny
+from .weryfikacja_robotow import Rozwiazywacz, nazwa_w_domenie, rozwiaz_dns, rozwiaz_wiele
+
+PORCJA_ODCZYTU_B = 4 * 1024 * 1024
+PRZERWA_MIEDZY_PORCJAMI_S = 0.02
+MAKS_DLUGOSC_SCIEZKI = 300
+MAKS_WIERSZY_ODSLON_NA_WIZYTE = 60
+MAKS_WIERSZY_BLEDOW_NA_WIZYTE = 20
+MAKS_OTWARTYCH_WIZYT = 20000
+MAKS_AGENTOW_W_PAMIECI = 20000
+PORCJA_WERYFIKACJI_DNS = 120
+PORCJA_UZUPELNIANIA_GEO = 5000
+ODSTEP_CZYSZCZENIA_S = 6 * 3600
+WAZNOSC_DNS_S = 30 * 86400
+# Ścieżka żądań pomiaru z witryn (część B): nie jest odsłoną ani błędem; tu dopisze się obsługę dokładnego czasu na stronie.
+PREFIKS_POMIARU = "/_o"
+PREFIKSY_NIE_DOKUMENTOW = ("/_next/", "/_nuxt/", "/api/", "/static/", "/assets/", "/.well-known/", "/silnik/", "/wp-json/")
+ROZSZERZENIA_DOKUMENTOW = ("", ".html", ".htm", ".php", ".aspx")
+TYPY_DOKUMENTOW = ("text/html", "application/xhtml")
+SKANER = re.compile(
+    r"^/(\.env|\.git|\.svn|\.aws|\.ssh|\.ds_store|wp-(admin|login|content|includes|json)|wordpress|xmlrpc\.php|phpmyadmin|pma/|myadmin|"
+    r"cgi-bin|vendor/phpunit|boaform|actuator|solr/|manager/html|admin\.php|setup\.php|eval-stdin\.php|server-status|\.vscode|"
+    r"config\.(php|json|yml|yaml)|backup|owa/|ecp/|hudson|jenkins)", re.IGNORECASE,
+)
+NAZWA_SKANERA = "Skaner podatności"
+
+GRUPA_WITRYNY = "witryny"
+GRUPA_USLUGI = "uslugi"
+GRUPA_TESTOWE = "testowe"
+GRUPY = (GRUPA_WITRYNY, GRUPA_USLUGI, GRUPA_TESTOWE)
+
+
+def grupa_witryny(host: str, etap: str | None, ustawienia: Odwiedziny) -> str:
+    """Grupa witryny: testowa (adres albo etap dziennika), witryna firmowa z listy w ustawieniach, a reszta to usługi."""
+    if any(fnmatch.fnmatchcase(host, wzor) for wzor in ustawienia.testowe) or (etap or "") in ustawienia.etapy_testowe:
+        return GRUPA_TESTOWE
+    if any(fnmatch.fnmatchcase(host, wzor) for wzor in ustawienia.witryny):
+        return GRUPA_WITRYNY
+    return GRUPA_USLUGI
+
+
+def sciezka_zadania(uri: str) -> str:
+    sciezka = uri.split("?", 1)[0].split("#", 1)[0]
+    try:
+        sciezka = unquote(sciezka, errors="replace")
+    except ValueError:
+        pass
+    return (sciezka or "/")[:MAKS_DLUGOSC_SCIEZKI]
+
+
+def czy_dokument(sciezka: str, typ_tresci: str) -> bool:
+    """Odpowiedź z typem HTML to dokument; bez typu (np. 304) rozstrzyga ścieżka: bez rozszerzenia pliku i poza zasobami."""
+    if typ_tresci:
+        return typ_tresci.startswith(TYPY_DOKUMENTOW)
+    if sciezka.startswith(PREFIKSY_NIE_DOKUMENTOW):
+        return False
+    koniec = sciezka.rsplit("/", 1)[-1]
+    rozszerzenie = "." + koniec.rsplit(".", 1)[1].lower() if "." in koniec else ""
+    return rozszerzenie in ROZSZERZENIA_DOKUMENTOW
+
+
+@dataclass
+class Sesja:
+    id: int
+    witryna: str
+    ip: str
+    agent_id: int
+    poczatek: int
+    koniec: int
+    zrodlo_ustawione: bool
+    odslon: int = 0
+    bledow: int = 0
+    wejscie: str | None = None
+    wyjscie: str | None = None
+    pierwsza_odslona: int | None = None
+    ostatnia_odslona: int | None = None
+    wiersze_odslon: int = 0
+    wiersze_bledow: int = 0
+    robot: str | None = None
+    rodzaj_robota: str | None = None
+    skaner: int = 0
+    zrodlo_typ: str = ""
+    zrodlo: str = ""
+    dzien_poczatku: str = ""
+
+
+@dataclass
+class Statystyki:
+    pliki: int = 0
+    wiersze: int = 0
+    wpisy: int = 0
+    odslony: int = 0
+    bledy: int = 0
+    nowe_wizyty: int = 0
+    pominiete_wiersze: int = 0
+    pominiete_hosty: int = 0
+    czas_s: float = 0.0
+    zakonczono_wczytywanie: bool = False
+    pierwsze_wczytywanie: bool = False
+
+    def dodaj(self, inne: "Statystyki") -> None:
+        for pole in ("pliki", "wiersze", "wpisy", "odslony", "bledy", "nowe_wizyty", "pominiete_wiersze", "pominiete_hosty"):
+            setattr(self, pole, getattr(self, pole) + getattr(inne, pole))
+
+
+@dataclass
+class StanPlikow:
+    """Podpis (czas zmiany, rozmiar) każdego pliku po ostatnim pełnym przetworzeniu, żeby nie otwierać niezmienionych."""
+
+    podpisy: dict[Path, tuple[int, int]] = field(default_factory=dict)
+
+
+class Zbieracz:
+    def __init__(self, baza: Baza, ustawienia: Odwiedziny, geolokalizacja: Geolokalizacja | None = None,
+                 zegar: Callable[[], float] = time.time, rozwiaz: Rozwiazywacz = rozwiaz_dns) -> None:
+        self.baza = baza
+        self.ustawienia = ustawienia
+        self.geolokalizacja = geolokalizacja
+        self._zegar = zegar
+        self._rozwiaz = rozwiaz
+        self.przerwa_s = ustawienia.przerwa_wizyty_min * 60
+        self.otwarte: dict[tuple[str, str, int], Sesja] = {}
+        self._agenci: dict[str, int] = {}
+        self._dns: dict[str, tuple[str, bool]] = {}
+        self._do_weryfikacji: set[str] = set()
+        self._znane_witryny: set[str] = set()
+        self._etapy: dict[str, str] = {}
+        self._zmienione: dict[int, Sesja] = {}
+        self._nowe_wiersze: list[tuple[int, int, str, int, int]] = []
+        self._dni: set[tuple[str, str]] = set()
+        self._widziane_witryny: dict[str, list[int]] = {}
+        self._stan_plikow = StanPlikow()
+        self.ostatnie_czyszczenie = 0.0
+        self._maks_t = 0.0
+
+    # --- cykl ----------------------------------------------------------------------------------
+
+    def cykl(self) -> Statystyki:
+        """Jeden przebieg: nowe wpisy z dzienników, weryfikacja robotów, dopełnienie lokalizacji, agregaty i czyszczenie."""
+        poczatek = time.monotonic()
+        wynik = Statystyki()
+        self._znane_witryny = dzienniki.witryny_z_konfiguracji(self.ustawienia.konfiguracje_caddy)
+        pierwsze = self._meta("historia_wczytana") is None
+        wynik.pierwsze_wczytywanie = pierwsze
+        pliki = self._pliki_do_przetworzenia()
+        for _, sciezka, odcisk in pliki:
+            wynik.dodaj(self._przetworz_plik(sciezka, odcisk))
+            wynik.pliki += 1
+        self._zapisz_witryny()
+        if self.geolokalizacja is not None:
+            self.geolokalizacja.otworz()
+            self._uzupelnij_lokalizacje()
+        self._weryfikuj_roboty()
+        with self.baza.blokada:
+            przelicz_zalegle(self.baza.polaczenie)
+            if self._zegar() - self.ostatnie_czyszczenie >= ODSTEP_CZYSZCZENIA_S:
+                usunieto = usun_stare_wizyty(self.baza.polaczenie, self._zegar(), self.ustawienia.retencja_dni)
+                self.ostatnie_czyszczenie = self._zegar()
+                if usunieto:
+                    dziennik.info(f"odwiedziny: usunięto {usunieto} wizyt starszych niż {self.ustawienia.retencja_dni} dni (agregaty zostają)")
+            if pierwsze:
+                self._ustaw_meta("historia_wczytana", str(int(self._zegar())))
+                wynik.zakonczono_wczytywanie = True
+        wynik.czas_s = time.monotonic() - poczatek
+        self._zapisz_stan_zbierania(wynik)
+        return wynik
+
+    def _pliki_do_przetworzenia(self) -> list[tuple[float, Path, str]]:
+        """Pliki zmienione od ostatniego przebiegu, od najstarszego (wg pierwszego wpisu), żeby wizyty łączyły się chronologicznie."""
+        kandydaci = []
+        for sciezka in dzienniki.znajdz_pliki(self.ustawienia.katalogi_dziennikow):
+            try:
+                stan = sciezka.stat()
+            except OSError:
+                continue
+            podpis = (stan.st_mtime_ns, stan.st_size)
+            if self._stan_plikow.podpisy.get(sciezka) == podpis:
+                continue
+            odcisk = dzienniki.odcisk_pliku(sciezka)
+            if odcisk is None:
+                continue
+            kandydaci.append((odcisk[1] if odcisk[1] is not None else float("inf"), sciezka, odcisk[0]))
+        return sorted(kandydaci)
+
+    # --- plik ----------------------------------------------------------------------------------
+
+    def _przetworz_plik(self, sciezka: Path, odcisk: str) -> Statystyki:
+        wynik = Statystyki()
+        try:
+            stan = sciezka.stat()
+            rozmiar = dzienniki.rozmiar_tresci(sciezka)
+        except OSError:
+            return wynik
+        wiersz = self.baza.polaczenie.execute("SELECT pozycja FROM pliki_dziennikow WHERE odcisk = ?", (odcisk,)).fetchone()
+        pozycja = int(wiersz["pozycja"]) if wiersz is not None else 0
+        if pozycja > rozmiar:
+            dziennik.blad(f"odwiedziny: plik {sciezka} jest krótszy niż zapamiętana pozycja ({pozycja} > {rozmiar}); czytam od początku")
+            pozycja = 0
+        etap = sciezka.parent.parent.name
+        while pozycja < rozmiar:
+            try:
+                wiersze, nowa = dzienniki.czytaj_wiersze(sciezka, pozycja, PORCJA_ODCZYTU_B)
+            except OSError as blad:
+                dziennik.blad_zrodla("odwiedziny-odczyt", blad)
+                return wynik
+            if nowa == pozycja:
+                break
+            with self.baza.blokada:
+                wynik.dodaj(self._wpisy(wiersze, etap))
+                self._zapisz_zmiany()
+                self.baza.polaczenie.execute(
+                    "INSERT INTO pliki_dziennikow (odcisk, sciezka, pozycja, rozmiar, zmieniono) VALUES (?, ?, ?, ?, ?) "
+                    "ON CONFLICT (odcisk) DO UPDATE SET sciezka = excluded.sciezka, pozycja = excluded.pozycja, rozmiar = excluded.rozmiar, zmieniono = excluded.zmieniono",
+                    (odcisk, str(sciezka), nowa, rozmiar, self._zegar()),
+                )
+                self.baza.polaczenie.commit()
+            pozycja = nowa
+            time.sleep(PRZERWA_MIEDZY_PORCJAMI_S)
+        if pozycja >= rozmiar:
+            self._stan_plikow.podpisy[sciezka] = (stan.st_mtime_ns, stan.st_size)
+        return wynik
+
+    def _wpisy(self, wiersze: list[bytes], etap: str) -> Statystyki:
+        wynik = Statystyki()
+        for surowy in wiersze:
+            if not surowy.strip():
+                continue
+            wynik.wiersze += 1
+            wpis = dzienniki.parsuj_wiersz(surowy)
+            if wpis is None:
+                wynik.pominiete_wiersze += 1
+                continue
+            if self._znane_witryny and wpis.host not in self._znane_witryny:
+                wynik.pominiete_hosty += 1
+                continue
+            wynik.wpisy += 1
+            self._maks_t = max(self._maks_t, wpis.t)
+            self._etapy[wpis.host] = etap
+            self._przetworz_wpis(wpis, wynik)
+        if len(self.otwarte) > MAKS_OTWARTYCH_WIZYT:
+            granica = self._maks_t - self.przerwa_s
+            self.otwarte = {k: s for k, s in self.otwarte.items() if s.koniec >= granica}
+        return wynik
+
+    # --- wpis → wizyta -------------------------------------------------------------------------
+
+    def _przetworz_wpis(self, wpis: dzienniki.Wpis, wynik: Statystyki) -> None:
+        sciezka = sciezka_zadania(wpis.uri)
+        if sciezka == PREFIKS_POMIARU or sciezka.startswith(PREFIKS_POMIARU + "/"):
+            return
+        if wpis.status >= 400 and wpis.metoda != "OPTIONS":
+            blad = True
+        elif wpis.metoda == "GET" and (200 <= wpis.status < 300 or wpis.status == 304) and czy_dokument(sciezka, wpis.typ_tresci):
+            blad = False
+        else:
+            return
+        agent = modul_agentow.rozpoznaj(wpis.agent)
+        agent_id = self._id_agenta(wpis.agent, agent)
+        t = int(wpis.t)
+        sesja = self.otwarte.get((wpis.host, wpis.ip, agent_id))
+        if sesja is not None and not (sesja.poczatek - self.przerwa_s <= t <= sesja.koniec + self.przerwa_s):
+            sesja = None
+        if sesja is None:
+            sesja = self._nowa_sesja(wpis, agent, agent_id, t)
+            wynik.nowe_wizyty += 1
+        self._zmienione[sesja.id] = sesja
+        sesja.koniec = max(sesja.koniec, t)
+        sesja.poczatek = min(sesja.poczatek, t)
+        if blad:
+            sesja.bledow += 1
+            wynik.bledy += 1
+            if SKANER.match(sciezka) and wpis.status >= 400:
+                sesja.skaner = 1
+                if sesja.robot is None:
+                    sesja.robot, sesja.rodzaj_robota = NAZWA_SKANERA, modul_agentow.RODZAJ_SKANER
+            if sesja.wiersze_bledow < MAKS_WIERSZY_BLEDOW_NA_WIZYTE:
+                sesja.wiersze_bledow += 1
+                self._nowe_wiersze.append((sesja.id, t, sciezka, wpis.status, 1))
+            return
+        wynik.odslony += 1
+        if sesja.odslon == 0 and not sesja.zrodlo_ustawione:
+            sesja.zrodlo_typ, sesja.zrodlo = zrodla_ruchu.zrodlo(wpis.odsylacz, wpis.uri, wpis.host)
+            sesja.zrodlo_ustawione = True
+        sesja.odslon += 1
+        if sesja.wejscie is None:
+            sesja.wejscie = sciezka
+        sesja.wyjscie = sciezka
+        sesja.pierwsza_odslona = t if sesja.pierwsza_odslona is None else min(sesja.pierwsza_odslona, t)
+        sesja.ostatnia_odslona = t if sesja.ostatnia_odslona is None else max(sesja.ostatnia_odslona, t)
+        if sesja.wiersze_odslon < MAKS_WIERSZY_ODSLON_NA_WIZYTE:
+            sesja.wiersze_odslon += 1
+            self._nowe_wiersze.append((sesja.id, t, sciezka, wpis.status, 0))
+
+    def _nowa_sesja(self, wpis: dzienniki.Wpis, agent: modul_agentow.Agent, agent_id: int, t: int) -> Sesja:
+        lokalizacja = self.geolokalizacja.szukaj(wpis.ip) if self.geolokalizacja is not None and self.geolokalizacja.dostepna else None
+        typ_zrodla, zrodlo = zrodla_ruchu.zrodlo(wpis.odsylacz, wpis.uri, wpis.host)
+        robot = agent.robot
+        weryfikacja = self._weryfikacja_z_pamieci(wpis.ip, robot.domeny) if robot is not None and robot.domeny else None
+        nazwa_robota, rodzaj_robota = (robot.nazwa, robot.rodzaj) if robot else (None, None)
+        if robot is None and lokalizacja is not None and modul_agentow.z_centrum_danych(lokalizacja.firma):
+            nazwa_robota, rodzaj_robota = modul_agentow.NAZWA_CENTRUM_DANYCH, modul_agentow.RODZAJ_CENTRUM_DANYCH
+        kolumny = (
+            wpis.host, t, t, wpis.ip, agent_id,
+            lokalizacja.kraj if lokalizacja else None, lokalizacja.miasto if lokalizacja else None,
+            lokalizacja.asn if lokalizacja else None, lokalizacja.firma if lokalizacja else None, 1 if lokalizacja else 0,
+            zrodla_ruchu.jezyk(wpis.jezyk), typ_zrodla, zrodlo,
+            nazwa_robota, rodzaj_robota, weryfikacja,
+        )
+        kursor = self.baza.polaczenie.execute(
+            "INSERT INTO wizyty (witryna, poczatek, koniec, ip, agent_id, kraj, miasto, asn, firma, geo, jezyk, zrodlo_typ, zrodlo, robot, rodzaj_robota, weryfikacja) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", kolumny,
+        )
+        sesja = Sesja(
+            id=int(kursor.lastrowid or 0), witryna=wpis.host, ip=wpis.ip, agent_id=agent_id, poczatek=t, koniec=t, zrodlo_ustawione=False,
+            robot=nazwa_robota, rodzaj_robota=rodzaj_robota, zrodlo_typ=typ_zrodla, zrodlo=zrodlo,
+            dzien_poczatku=dzien_z_czasu(t),
+        )
+        self.otwarte[(wpis.host, wpis.ip, agent_id)] = sesja
+        if robot is not None and robot.domeny and weryfikacja is None:
+            self._do_weryfikacji.add(wpis.ip)
+        return sesja
+
+    def _id_agenta(self, tekst: str, agent: modul_agentow.Agent) -> int:
+        tekst = tekst[:500]
+        znany = self._agenci.get(tekst)
+        if znany is not None:
+            return znany
+        robot = agent.robot
+        polaczenie = self.baza.polaczenie
+        polaczenie.execute(
+            "INSERT OR IGNORE INTO agenci (tekst, urzadzenie, system, przegladarka, robot, rodzaj_robota, domeny) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (tekst, agent.urzadzenie, agent.system, agent.przegladarka, robot.nazwa if robot else None, robot.rodzaj if robot else None,
+             " ".join(robot.domeny) if robot else ""),
+        )
+        identyfikator = int(polaczenie.execute("SELECT id FROM agenci WHERE tekst = ?", (tekst,)).fetchone()["id"])
+        if len(self._agenci) >= MAKS_AGENTOW_W_PAMIECI:
+            self._agenci.clear()
+        self._agenci[tekst] = identyfikator
+        return identyfikator
+
+    # --- zapis ---------------------------------------------------------------------------------
+
+    def _zapisz_zmiany(self) -> None:
+        polaczenie = self.baza.polaczenie
+        if self._nowe_wiersze:
+            polaczenie.executemany("INSERT INTO odslony (wizyta_id, t, sciezka, status, blad) VALUES (?, ?, ?, ?, ?)", self._nowe_wiersze)
+            self._nowe_wiersze.clear()
+        if self._zmienione:
+            polaczenie.executemany(
+                "UPDATE wizyty SET poczatek = ?, koniec = ?, odslon = ?, bledow = ?, wejscie = ?, wyjscie = ?, pierwsza_odslona = ?, ostatnia_odslona = ?, "
+                "wiersze_odslon = ?, wiersze_bledow = ?, robot = ?, rodzaj_robota = ?, skaner = ?, zrodlo_typ = ?, zrodlo = ? WHERE id = ?",
+                [(s.poczatek, s.koniec, s.odslon, s.bledow, s.wejscie, s.wyjscie, s.pierwsza_odslona, s.ostatnia_odslona, s.wiersze_odslon,
+                  s.wiersze_bledow, s.robot, s.rodzaj_robota, s.skaner, s.zrodlo_typ, s.zrodlo, s.id) for s in self._zmienione.values()],
+            )
+            for s in self._zmienione.values():
+                self._dni.add((dzien_z_czasu(s.poczatek), s.witryna))
+                self._dni.add((s.dzien_poczatku, s.witryna))
+                s.dzien_poczatku = dzien_z_czasu(s.poczatek)
+                self._widziane_witryny.setdefault(s.witryna, [s.poczatek, s.koniec])
+                widziane = self._widziane_witryny[s.witryna]
+                widziane[0], widziane[1] = min(widziane[0], s.poczatek), max(widziane[1], s.koniec)
+            self._zmienione.clear()
+        if self._dni:
+            oznacz_do_przeliczenia(polaczenie, self._dni)
+            self._dni.clear()
+
+    def _zapisz_witryny(self) -> None:
+        """Lista witryn z konfiguracji i z dzienników z grupą; witryny bez ruchu zostają na liście z pustymi datami."""
+        with self.baza.blokada:
+            polaczenie = self.baza.polaczenie
+            hosty = self._znane_witryny | set(self._widziane_witryny)
+            for host in sorted(hosty):
+                grupa = grupa_witryny(host, self._etapy.get(host), self.ustawienia)
+                zakres = self._widziane_witryny.get(host)
+                polaczenie.execute(
+                    "INSERT INTO witryny (host, grupa, etap, pierwszy, ostatni) VALUES (?, ?, ?, ?, ?) ON CONFLICT (host) DO UPDATE SET "
+                    "grupa = excluded.grupa, etap = COALESCE(excluded.etap, etap), "
+                    "pierwszy = CASE WHEN excluded.pierwszy IS NULL THEN pierwszy ELSE MIN(COALESCE(pierwszy, excluded.pierwszy), excluded.pierwszy) END, "
+                    "ostatni = CASE WHEN excluded.ostatni IS NULL THEN ostatni ELSE MAX(COALESCE(ostatni, excluded.ostatni), excluded.ostatni) END",
+                    (host, grupa, self._etapy.get(host), zakres[0] if zakres else None, zakres[1] if zakres else None),
+                )
+            self._widziane_witryny.clear()
+            polaczenie.commit()
+
+    # --- roboty, lokalizacja -------------------------------------------------------------------
+
+    def _weryfikacja_z_pamieci(self, ip: str, domeny: tuple[str, ...]) -> int | None:
+        wpis = self._dns.get(ip)
+        if wpis is None:
+            wiersz = self.baza.polaczenie.execute("SELECT nazwa_hosta, zgodny, sprawdzono FROM dns_roboty WHERE ip = ?", (ip,)).fetchone()
+            if wiersz is None or self._zegar() - wiersz["sprawdzono"] > WAZNOSC_DNS_S:
+                return None
+            wpis = self._dns[ip] = (wiersz["nazwa_hosta"], bool(wiersz["zgodny"]))
+        return 1 if wpis[1] and nazwa_w_domenie(wpis[0], domeny) else 0
+
+    def _weryfikuj_roboty(self) -> None:
+        """Sprawdza odwrotnym DNS adresy robotów wyszukiwarek, które czekają na potwierdzenie (porcja na przebieg)."""
+        with self.baza.blokada:
+            polaczenie = self.baza.polaczenie
+            czekajace = {w["ip"] for w in polaczenie.execute(
+                "SELECT DISTINCT w.ip AS ip FROM wizyty w JOIN agenci a ON a.id = w.agent_id WHERE w.weryfikacja IS NULL AND a.domeny != '' LIMIT ?",
+                (PORCJA_WERYFIKACJI_DNS,),
+            ).fetchall()} | set(list(self._do_weryfikacji)[:PORCJA_WERYFIKACJI_DNS])
+        wyniki = rozwiaz_wiele(sorted(czekajace)[:PORCJA_WERYFIKACJI_DNS], self._rozwiaz)
+        with self.baza.blokada:
+            polaczenie = self.baza.polaczenie
+            teraz = int(self._zegar())
+            for ip, rozwiazanie in wyniki.items():
+                self._do_weryfikacji.discard(ip)
+                if rozwiazanie is None:
+                    continue
+                self._dns[ip] = rozwiazanie
+                polaczenie.execute(
+                    "INSERT OR REPLACE INTO dns_roboty (ip, nazwa_hosta, zgodny, sprawdzono) VALUES (?, ?, ?, ?)",
+                    (ip, rozwiazanie[0], int(rozwiazanie[1]), teraz),
+                )
+                dni = set()
+                for wiersz in polaczenie.execute(
+                    "SELECT w.id AS id, w.poczatek AS poczatek, w.witryna AS witryna, a.domeny AS domeny FROM wizyty w JOIN agenci a ON a.id = w.agent_id "
+                    "WHERE w.ip = ? AND w.weryfikacja IS NULL AND a.domeny != ''", (ip,),
+                ).fetchall():
+                    zgodna = rozwiazanie[1] and nazwa_w_domenie(rozwiazanie[0], wiersz["domeny"].split())
+                    polaczenie.execute("UPDATE wizyty SET weryfikacja = ? WHERE id = ?", (1 if zgodna else 0, wiersz["id"]))
+                    dni.add((dzien_z_czasu(wiersz["poczatek"]), wiersz["witryna"]))
+                oznacz_do_przeliczenia(polaczenie, dni)
+            polaczenie.commit()
+
+    def _uzupelnij_lokalizacje(self) -> None:
+        """Wizyty zapisane, zanim baza lokalizacji była dostępna, dostają kraj, miasto i dostawcę po jej pobraniu."""
+        geo = self.geolokalizacja
+        if geo is None or not geo.dostepna:
+            return
+        with self.baza.blokada:
+            polaczenie = self.baza.polaczenie
+            wiersze = polaczenie.execute("SELECT id, ip, poczatek, witryna, robot FROM wizyty WHERE geo = 0 LIMIT ?", (PORCJA_UZUPELNIANIA_GEO,)).fetchall()
+            dni = set()
+            for wiersz in wiersze:
+                lokalizacja = geo.szukaj(wiersz["ip"])
+                if lokalizacja is None:
+                    continue
+                polaczenie.execute(
+                    "UPDATE wizyty SET kraj = ?, miasto = ?, asn = ?, firma = ?, geo = 1 WHERE id = ?",
+                    (lokalizacja.kraj, lokalizacja.miasto, lokalizacja.asn, lokalizacja.firma, wiersz["id"]),
+                )
+                if wiersz["robot"] is None and modul_agentow.z_centrum_danych(lokalizacja.firma):
+                    polaczenie.execute(
+                        "UPDATE wizyty SET robot = ?, rodzaj_robota = ? WHERE id = ?",
+                        (modul_agentow.NAZWA_CENTRUM_DANYCH, modul_agentow.RODZAJ_CENTRUM_DANYCH, wiersz["id"]),
+                    )
+                dni.add((dzien_z_czasu(wiersz["poczatek"]), wiersz["witryna"]))
+            oznacz_do_przeliczenia(polaczenie, dni)
+            polaczenie.commit()
+
+    # --- stan ----------------------------------------------------------------------------------
+
+    def _meta(self, klucz: str) -> str | None:
+        wiersz = self.baza.polaczenie.execute("SELECT wartosc FROM meta WHERE klucz = ?", (klucz,)).fetchone()
+        return wiersz["wartosc"] if wiersz is not None else None
+
+    def _ustaw_meta(self, klucz: str, wartosc: str) -> None:
+        self.baza.polaczenie.execute("INSERT OR REPLACE INTO meta (klucz, wartosc) VALUES (?, ?)", (klucz, wartosc))
+        self.baza.polaczenie.commit()
+
+    def _zapisz_stan_zbierania(self, wynik: Statystyki) -> None:
+        with self.baza.blokada:
+            self._ustaw_meta("ostatni_cykl", json.dumps({
+                "czas": int(self._zegar()), "wpisy": wynik.wpisy, "odslony": wynik.odslony, "wizyty": wynik.nowe_wizyty,
+                "czas_s": round(wynik.czas_s, 2), "pominiete_hosty": wynik.pominiete_hosty,
+            }))
+
