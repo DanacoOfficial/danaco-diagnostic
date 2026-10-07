@@ -165,7 +165,7 @@ def _usluga(k: Kontekst, w: dict[str, str], dodatkowa: bool) -> dict[str, Any]:
         "zamaskowana": w.get("LoadState") == "masked",
         "plik_jednostki": w.get("UnitFileState") or None,
         "autostart": autostart,
-        "uwaga": _uwaga(stan, w, autostart),
+        "uwaga": _uwaga(stan, w, autostart and not dodatkowa),
         **_zakonczenie(w),
         "wyzwalacze": w.get("TriggeredBy", "").split(),
         "typ": w.get("Type") or None,

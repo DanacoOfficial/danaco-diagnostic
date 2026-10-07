@@ -103,6 +103,13 @@ class TestUslug(PrzypadekZKatalogiem):
         self.assertIn("wbudowana", statyczna["blokady"]["wlacz-usluge-przy-starcie"])
         self.assertEqual(statyczna["plik_jednostki"], "static")
 
+    def test_usluga_dodatkowa_wlaczona_i_zatrzymana_nie_ma_uwagi_ze_powinna_dzialac(self) -> None:
+        po_nazwie = {u["jednostka"]: u for u in uslugi.zbierz(self.kontekst(wykonawca=self.wykonawca))}
+        dodatkowe = [u for u in po_nazwie.values() if u["dodatkowa"]]
+        self.assertTrue(any(u["autostart"] and u["stan"] == "zatrzymana" for u in dodatkowe))
+        self.assertEqual([u["jednostka"] for u in dodatkowe if u["uwaga"]], [])
+        self.assertIn("uruchamia się razem z serwerem", po_nazwie["danaco-stoi.service"]["uwaga"])
+
     def test_ssh_na_liscie_ma_blokady_zatrzymania_i_wylaczenia(self) -> None:
         ssh = {u["jednostka"]: u for u in uslugi.zbierz(self.kontekst(wykonawca=self.wykonawca))}["ssh.service"]
         self.assertEqual(ssh["akcje"], ["wlacz-usluge-przy-starcie"])
