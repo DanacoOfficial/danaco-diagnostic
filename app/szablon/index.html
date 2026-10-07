@@ -3463,7 +3463,10 @@ function aktualizacjeSerwera(st) {
 }
 function liczbyAktualizacji(a) {
   const l = a && a.liczby && typeof a.liczby === "object" ? a.liczby : {};
-  return { wszystkie: liczbaLub(l.wszystkie, 0), bezpieczenstwa: liczbaLub(l.bezpieczenstwa, 0), wstrzymane: liczbaLub(l.wstrzymane, 0) };
+  return {
+    wszystkie: liczbaLub(l.wszystkie, 0), bezpieczenstwa: liczbaLub(l.bezpieczenstwa, 0), wstrzymane: liczbaLub(l.wstrzymane, 0),
+    znane: typeof l.wszystkie === "number" && typeof l.bezpieczenstwa === "number",
+  };
 }
 function zadanieAktualizacji(a) {
   const z = a && a.zadanie && typeof a.zadanie === "object" ? a.zadanie : {};
@@ -3506,15 +3509,16 @@ function przyciskiAktualizacji(ctx, a) {
   const z = zadanieAktualizacji(a);
   const zajety = !!(a.apt && a.apt.zajety === true);
   const blokadaInstalacji = ctx.blokada || (z.stan === "trwa" ? "Trwa instalacja aktualizacji. Poczekaj, aż się skończy." : null) || (zajety ? KOMUNIKAT_ZAJETEGO_APT : null);
+  const listaNieznana = l.znane ? null : "Nie udało się odczytać listy aktualizacji. Użyj „Sprawdź teraz”.";
   const przycisk = (akcja, tekst, opis, blokada, wariant) => przyciskAkcji({
     klucz: "aktualizacje|" + akcja, tekst, maly: false, wariant, dostepna: !blokada, powodBlokady: blokada, opis: blokada ? "Niedostępne: " + blokada : opis,
     etykietaDostepna: tekst + " na serwerze " + ctx.nazwa, dziala: () => otworzOknoAkcji(kontekstAkcjiSerwera(akcja, ctx.nazwa)),
   });
   return h("div", { klasa: "rzad-przyciskow", klucz: "przyciski-aktualizacji" },
     przycisk("aktualizuj-bezpieczenstwa", "Zainstaluj poprawki bezpieczeństwa", "Instaluje w tle tylko poprawki bezpieczeństwa, tak jak robi to co noc system.",
-      blokadaInstalacji || (l.bezpieczenstwa === 0 ? "Nie ma poprawek bezpieczeństwa do zainstalowania." : null), null),
+      blokadaInstalacji || listaNieznana || (l.bezpieczenstwa === 0 ? "Nie ma poprawek bezpieczeństwa do zainstalowania." : null), null),
     przycisk("aktualizuj-wszystkie", "Zainstaluj wszystkie", "Instaluje w tle wszystkie czekające aktualizacje. Nic nie jest usuwane.",
-      blokadaInstalacji || (l.wszystkie === 0 ? "Nie ma aktualizacji do zainstalowania." : null), "przycisk-obrys"),
+      blokadaInstalacji || listaNieznana || (l.wszystkie === 0 ? "Nie ma aktualizacji do zainstalowania." : null), "przycisk-obrys"),
     przycisk("sprawdz-aktualizacje", "Sprawdź teraz", "Pobiera aktualną listę pakietów i odświeża tę stronę. Niczego nie instaluje.", blokadaInstalacji, "przycisk-obrys"),
     przycisk("restart-serwera", "Uruchom ponownie serwer", OPISY.naprawyRodzaje["restart-serwera"],
       ctx.blokada || (z.stan === "trwa" ? "Trwa instalacja aktualizacji. Poczekaj, aż się skończy." : null) || (zajety ? KOMUNIKAT_ZAJETEGO_APT : null), "przycisk-niebezpieczny"));
