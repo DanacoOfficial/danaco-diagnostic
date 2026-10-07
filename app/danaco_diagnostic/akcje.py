@@ -16,15 +16,21 @@ from collections.abc import Callable
 from typing import Any
 
 from . import kontenery, maszyny, procesy, sesje, system, uslugi
+from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, Dostep, etykieta_klucza
 from .dziennik import dziennik
-from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
+from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
 from .procesy import Proces
 from .sasiedzi import Sasiedzi
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
-AKCJE = ("zakoncz-proces", "restart-uslugi", "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera")
-AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera")
+AKCJE = (
+    "zakoncz-proces", "restart-uslugi", "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera",
+    "sprawdz-dostep", "zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz",
+)
+AKCJE_ODCZYTU = ("sprawdz-dostep",)
+AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel")
+POTWIERDZENIE_KLUCZY = {"wpisz": "klucze", "tekst": "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze"}
 JEDNOSTKA_DIAGNOSTYKI = "danaco-diagnostic.service"
 JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"
 OPOZNIENIE_RESTARTU_S = 15
@@ -34,6 +40,7 @@ CZAS_ZAKONCZENIA_SILA_S = 5.0
 LIMIT_RESTARTU_USLUGI_S = 30
 LIMIT_POLECENIA_ZDALNEGO_S = 150.0
 LIMIT_PRZYGOTOWANIA_ZDALNEGO_S = 30.0
+LIMIT_SPRAWDZENIA_DOSTEPU_S = 60.0
 SCIEZKA_ZRZUTU_PAMIECI = "/proc/sys/vm/drop_caches"
 ETYKIETY_STANU = {
     "dziala": "działa", "awaria": "zatrzymana z błędem", "uruchamia": "uruchamia się",
@@ -99,12 +106,29 @@ def _cel_maszyna(cel: Any) -> dict[str, Any]:
     return {"strefa": strefa, "gniazdo": gniazdo}
 
 
+def _cel_obcy_klucz(cel: Any) -> dict[str, Any]:
+    if not isinstance(cel, dict) or set(cel) != {"konto", "odcisk"}:
+        raise _zle_zadanie("Klucz trzeba wskazać kontem (konto) i odciskiem (odcisk).")
+    konto, odcisk = cel["konto"], cel["odcisk"]
+    if not isinstance(konto, str) or konto not in KONTA:
+        raise _zle_zadanie("Nazwa konta jest niepoprawna.")
+    if not isinstance(odcisk, str) or not WZOR_ODCISKU.fullmatch(odcisk):
+        raise _zle_zadanie("Odcisk klucza jest niepoprawny.")
+    return {"konto": konto, "odcisk": odcisk}
+
+
 WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     "zakoncz-proces": _cel_proces,
     "restart-uslugi": _cel_usluga,
     "zwolnij-pamiec-podreczna": _cel_pusty,
     "zatrzymaj-maszyne": _cel_maszyna,
     "restart-serwera": _cel_pusty,
+    "sprawdz-dostep": _cel_pusty,
+    "zapamietaj-wzorzec-dostepu": _cel_pusty,
+    "przywroc-dostep": _cel_pusty,
+    "przywroc-klucze-ssh": _cel_pusty,
+    "uruchom-ponownie-tunel": _cel_pusty,
+    "usun-obcy-klucz": _cel_obcy_klucz,
 }
 
 
@@ -129,7 +153,7 @@ class Akcje:
     def __init__(
         self, ustawienia: Ustawienia, uwierzytelnianie: Uwierzytelnianie, sasiedzi: Sasiedzi,
         poprzednia: dict[str, Any] | None = None, sciezka_zrzutu_pamieci: str = SCIEZKA_ZRZUTU_PAMIECI,
-        wykonawca: Callable[[list[str], float], tuple[int, str]] = polecenie_systemowe,
+        wykonawca: Callable[[list[str], float], tuple[int, str]] = polecenie_systemowe, dostep: Dostep | None = None,
     ) -> None:
         self.ustawienia = ustawienia
         self.uwierzytelnianie = uwierzytelnianie
@@ -137,6 +161,7 @@ class Akcje:
         self.poprzednia = poprzednia if poprzednia is not None else {}
         self.sciezka_zrzutu_pamieci = sciezka_zrzutu_pamieci
         self.wykonawca = wykonawca
+        self.dostep = dostep if dostep is not None else Dostep(ustawienia)
         self._w_toku = {akcja: threading.Lock() for akcja in AKCJE_JEDNOCZESNE_POJEDYNCZO}
 
     # --- punkty wejścia dla warstwy HTTP -------------------------------------------------------
@@ -188,7 +213,7 @@ class Akcje:
         cel = json.loads(token.cel)
         try:
             if token.potwierdzenie is not None and potwierdzenie != token.potwierdzenie:
-                raise BladAkcji("potwierdzenie-niezgodne", "Wpisana nazwa serwera nie zgadza się — serwer nie został uruchomiony ponownie.")
+                raise BladAkcji("potwierdzenie-niezgodne", "Wpisany tekst nie zgadza się z wymaganym — nic nie zostało zmienione.")
             if not zalogowany:
                 try:
                     self.uwierzytelnianie.sprawdz_haslo(haslo, zrodlo)
@@ -218,7 +243,7 @@ class Akcje:
             if akcja not in AKCJE:
                 raise BladAkcji("akcja-nieznana", "Nieznana akcja.")
             cel = WALIDATORY_CELU[akcja](dane.get("cel"))
-            if tryb not in ("przygotuj", "wykonaj"):
+            if tryb not in ("przygotuj", "wykonaj") or (tryb == "przygotuj" and akcja in AKCJE_ODCZYTU):
                 raise _zle_zadanie("Nieznany tryb polecenia.")
         except BladAkcji as blad:
             dziennik.akcja("ostrzezenie", zdarzenie="polecenie-podpisane", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
@@ -231,8 +256,21 @@ class Akcje:
         except BladAkcji as blad:
             self._zapisz("ostrzezenie", "wykonanie", akcja, self.ustawienia.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat, zlecenie=zlecenie)
             raise
-        self._zapisz("uwaga", "wykonanie", akcja, self.ustawienia.serwer, cel, zrodlo, "ok", wynik["komunikat"], zlecenie=zlecenie)
+        if akcja not in AKCJE_ODCZYTU:
+            self._zapisz("uwaga", "wykonanie", akcja, self.ustawienia.serwer, cel, zrodlo, "ok", wynik["komunikat"], zlecenie=zlecenie)
         return {"ok": True, **wynik}
+
+    def sprawdz_dostep(self, serwer: str) -> dict[str, Any]:
+        """Odczyt stanu dostępu wskazanego serwera (bez tokenu i potwierdzenia, bez wpisu w dzienniku napraw)."""
+        if serwer == self.ustawienia.serwer:
+            try:
+                return self.dostep.sprawdz()
+            except BladZrodla as blad:
+                raise BladAkcji("blad-wykonania", str(blad)) from blad
+        if not isinstance(serwer, str) or self.ustawienia.sasiad(serwer) is None:
+            raise BladAkcji("serwer-nieznany", f"Nie znam serwera {serwer}.")
+        odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "sprawdz-dostep", "cel": {}, "tryb": "wykonaj"}, LIMIT_SPRAWDZENIA_DOSTEPU_S)
+        return _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"))["szczegoly"]
 
     # --- wspólne -------------------------------------------------------------------------------
 
@@ -242,6 +280,8 @@ class Akcje:
             raise _zle_zadanie("Żądanie musi zawierać serwer i akcję.")
         if akcja not in AKCJE:
             raise BladAkcji("akcja-nieznana", "Nieznana akcja.")
+        if akcja in AKCJE_ODCZYTU:
+            raise _zle_zadanie("To czynność tylko do odczytu: nie wymaga potwierdzenia.")
         if serwer != self.ustawienia.serwer and self.ustawienia.sasiad(serwer) is None:
             raise BladAkcji("serwer-nieznany", f"Nie znam serwera {serwer}.")
         return serwer, akcja, WALIDATORY_CELU[akcja](zadanie.get("cel"))
@@ -265,9 +305,16 @@ class Akcje:
             "zwolnij-pamiec-podreczna": self._przygotuj_pamiec,
             "zatrzymaj-maszyne": self._przygotuj_maszyne,
             "restart-serwera": self._przygotuj_restart_serwera,
+            "zapamietaj-wzorzec-dostepu": self._przygotuj_wzorzec_dostepu,
+            "przywroc-dostep": self._przygotuj_przywrocenie_dostepu,
+            "przywroc-klucze-ssh": self._przygotuj_przywrocenie_kluczy,
+            "uruchom-ponownie-tunel": self._przygotuj_tunel,
+            "usun-obcy-klucz": self._przygotuj_usuniecie_obcego_klucza,
         }[akcja]
         try:
             return przygotowanie(cel)
+        except BladBrakuWzorca as blad:
+            raise BladAkcji("cel-niedozwolony", str(blad)) from blad
         except BladZrodla as blad:
             raise BladAkcji("blad-wykonania", str(blad)) from blad
 
@@ -278,12 +325,18 @@ class Akcje:
             "zwolnij-pamiec-podreczna": lambda _: self._zwolnij_pamiec(),
             "zatrzymaj-maszyne": self._zatrzymaj_maszyne,
             "restart-serwera": lambda _: self._restart_serwera(),
+            "sprawdz-dostep": lambda _: {"komunikat": "Sprawdzono dostęp.", "szczegoly": self.dostep.sprawdz()},
+            "zapamietaj-wzorzec-dostepu": lambda _: self.dostep.zapamietaj(),
+            "przywroc-dostep": lambda _: self.dostep.przywroc_wszystko(),
+            "przywroc-klucze-ssh": lambda _: _wynik_z_listy(self.dostep.przywroc_klucze(), "Klucze zgadzają się ze wzorcem. Nie było czego przywracać.", "Klucze przywrócone"),
+            "uruchom-ponownie-tunel": lambda _: _wynik_z_listy(self.dostep.uruchom_tunel_ponownie(), "", "Tunel uruchomiony ponownie"),
+            "usun-obcy-klucz": lambda cel: {"komunikat": self.dostep.usun_obcy_klucz(cel["konto"], cel["odcisk"])},
         }[akcja]
         blokada = self._w_toku.get(akcja)
         if blokada is not None and not blokada.acquire(blocking=False):
             raise BladAkcji("cel-niedozwolony", "Ta sama akcja jest już w trakcie wykonywania. Poczekaj na jej koniec.")
         try:
-            return wykonanie(cel)
+            return {"szczegoly": {}, **wykonanie(cel)}
         except BladZrodla as blad:
             raise BladAkcji("blad-wykonania", str(blad)) from blad
         finally:
@@ -296,7 +349,7 @@ class Akcje:
 
     def _wykonaj_zdalnie(self, serwer: str, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, {"akcja": akcja, "cel": cel, "tryb": "wykonaj"}, LIMIT_POLECENIA_ZDALNEGO_S)
-        return _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"))
+        return _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze",))
 
     # --- zakończenie procesu -------------------------------------------------------------------
 
@@ -583,14 +636,108 @@ class Akcje:
             "szczegoly": {"za_s": OPOZNIENIE_RESTARTU_S},
         }
 
+    # --- dostęp: klucze SSH, ustawienia sshd, tunel ----------------------------------------------
 
-def _wynik_zdalny(odpowiedz: dict[str, Any], pola: tuple[str, ...]) -> dict[str, Any]:
+    def _przygotuj_wzorzec_dostepu(self, _: dict[str, Any]) -> dict[str, Any]:
+        wiersze, ostrzezenia_kluczy = self.dostep.podglad_wzorca()
+        ostrzezenia = [
+            "Wzorzec zapisze klucze logowania, ustawienia SSH i listę połączeń tunelu widoczne teraz. Od tej chwili „Przywróć dostęp” będzie dążyć do tego stanu.",
+            "Zapamiętuj wzorzec tylko wtedy, gdy dostęp działa tak, jak ma działać: wszystko, co jest w pliku kluczy, trafi do wzorca.",
+            *ostrzezenia_kluczy,
+        ]
+        if self.dostep.wzorzec() is not None:
+            ostrzezenia.append("Poprzedni wzorzec zostanie zastąpiony.")
+        return _opis_przygotowania(
+            f"Zapamiętać obecny dostęp serwera {self.ustawienia.serwer} jako wzorzec?", ostrzezenia, "srednie",
+            "wzorzec decyduje o tym, co przywracanie uzna za poprawny dostęp; sam zapis niczego na serwerze nie zmienia.",
+            "czesciowo", "Poprzedni wzorzec zostaje zastąpiony; nowy wzorzec można w każdej chwili zapamiętać jeszcze raz z innego stanu.",
+            wiersze, POTWIERDZENIE_KLUCZY,
+        )
+
+    def _plan_dostepu(self, rodzaj: str | None) -> dict[str, list[str]]:
+        plan = self.dostep.plan()
+        wybrany = plan if rodzaj is None else {rodzaj: plan[rodzaj]}
+        if not any(wybrany.values()):
+            raise BladAkcji("cel-niedozwolony", "Dostęp zgadza się ze wzorcem — nie ma czego przywracać.")
+        return wybrany
+
+    def _przygotuj_przywrocenie_dostepu(self, _: dict[str, Any]) -> dict[str, Any]:
+        plan = self._plan_dostepu(None)
+        zmienia_klucze = bool(plan["klucze"] or plan["sshd"])
+        etykiety = {"klucze": "Klucze logowania", "sshd": "Ustawienia SSH", "tunel": "Tunel"}
+        return _opis_przygotowania(
+            f"Przywrócić dostęp serwera {self.ustawienia.serwer} do zapamiętanego wzorca?",
+            [
+                "Zostaną naprawione tylko różnice ze wzorcem. Obcych kluczy to nie usuwa.",
+                "Nowe ustawienia SSH wchodzą w życie dopiero po sprawdzeniu ich składni; przy błędzie wracają poprzednie pliki.",
+                *(["Tunel zostanie uruchomiony ponownie: połączenia przez tunel (m.in. z komputerem właściciela) na chwilę się przerwą."] if plan["tunel"] else []),
+            ],
+            "srednie" if zmienia_klucze else "niskie",
+            "zmienia pliki kluczy logowania lub ustawień SSH, ale tylko do stanu uznanego wcześniej za poprawny." if zmienia_klucze
+            else "restart tunelu przerywa połączenia przez tunel tylko na chwilę.",
+            "czesciowo", "Poprzednia treść zmienianych plików wraca na miejsce tylko przy błędzie w trakcie; potem cofa się je ręcznie albo zapamiętując wzorzec od nowa.",
+            [(etykiety[k], " ".join(v)) for k, v in plan.items() if v],
+            POTWIERDZENIE_KLUCZY if zmienia_klucze else None,
+        )
+
+    def _przygotuj_przywrocenie_kluczy(self, _: dict[str, Any]) -> dict[str, Any]:
+        plan = self._plan_dostepu("klucze")
+        return _opis_przygotowania(
+            f"Przywrócić klucze logowania serwera {self.ustawienia.serwer} do wzorca?",
+            ["Brakujące klucze zostaną dopisane, opcje i prawa plików poprawione. Obcych kluczy to nie usuwa."],
+            "srednie", "zmienia pliki authorized_keys, ale tylko do stanu uznanego wcześniej za poprawny.",
+            "czesciowo", "Poprzednia treść plików wraca na miejsce tylko przy błędzie w trakcie zapisu.",
+            [("Zmiany", " ".join(plan["klucze"]))], POTWIERDZENIE_KLUCZY,
+        )
+
+    def _przygotuj_tunel(self, _: dict[str, Any]) -> dict[str, Any]:
+        stan = self.dostep.tunel.stan()
+        dziala = stan["poziom"] == "ok"
+        szczegoly = [("Tunel", stan["problemy"][0] if stan["problemy"] else "działa")]
+        for peer in stan["peery"]:
+            wiek = "brak uzgodnienia" if peer["wiek_s"] is None else f"uzgodnienie {czas_trwania(peer['wiek_s'])} temu"
+            szczegoly.append((f"Połączenie z {peer['nazwa'] or peer['adres'] or 'nieznanym węzłem'}", wiek))
+        return _opis_przygotowania(
+            f"Uruchomić ponownie tunel prywatny serwera {self.ustawienia.serwer}?",
+            [
+                "Ustawienia sieci zostaną przeładowane, a gdy to nie wystarczy, interfejs tunelu zostanie usunięty i utworzony od nowa.",
+                "Na kilka do kilkunastu sekund przerwą się połączenia przez tunel: z drugim serwerem i z komputerem właściciela. Strona i SSH z internetu działają dalej.",
+                *(["Tunel działa poprawnie, więc ponowne uruchomienie jest zwykle niepotrzebne."] if dziala else []),
+            ],
+            "srednie" if dziala else "niskie", "przerywa połączenia przez tunel na chwilę." if dziala else "tunel i tak nie działa poprawnie.",
+            "tak", "Tunel odtwarza się z tych samych plików ustawień; komputer właściciela łączy się z nim sam po kilkudziesięciu sekundach.", szczegoly,
+        )
+
+    def _przygotuj_usuniecie_obcego_klucza(self, cel: dict[str, Any]) -> dict[str, Any]:
+        klucz = self.dostep.sprawdz_obcy_klucz(cel["konto"], cel["odcisk"])
+        szczegoly = [
+            ("Konto", cel["konto"]), ("Klucz", etykieta_klucza(klucz)), ("Odcisk", klucz.odcisk), ("Typ", klucz.typ),
+            ("Opcje", ", ".join(klucz.nazwy_opcji) or "brak"),
+        ]
+        return _opis_przygotowania(
+            f"Usunąć obcy klucz {etykieta_klucza(klucz)} z konta {cel['konto']}?",
+            [
+                "Klucz zniknie z pliku authorized_keys tego konta. Kto się nim logował, straci dostęp.",
+                "Klucza nie ma we wzorcu, więc „Przywróć dostęp” go nie odtworzy.",
+            ],
+            "wysokie", "odcina każdego, kto loguje się tym kluczem; klucz mógł być potrzebny i po prostu nie trafił do wzorca.",
+            "nie", "Klucza nie da się odzyskać z tej strony. Trzeba go dopisać do pliku od nowa.", szczegoly, POTWIERDZENIE_KLUCZY,
+        )
+
+
+def _wynik_z_listy(wiersze: list[str], gdy_pusto: str, komunikat: str) -> dict[str, Any]:
+    if not wiersze:
+        return {"komunikat": gdy_pusto, "wiersze": []}
+    return {"komunikat": f"{komunikat} ({liczba_z_nazwa(len(wiersze), 'zmiana', 'zmiany', 'zmian')}).", "wiersze": wiersze}
+
+
+def _wynik_zdalny(odpowiedz: dict[str, Any], pola: tuple[str, ...], opcjonalne: tuple[str, ...] = ()) -> dict[str, Any]:
     if not odpowiedz.get("ok"):
         dodatkowe = {k: v for k, v in odpowiedz.items() if k not in ("ok", "kod", "komunikat")}
         raise BladAkcji(str(odpowiedz.get("kod") or "blad-wykonania"), str(odpowiedz.get("komunikat") or "Drugi serwer odmówił wykonania akcji."), **dodatkowe)
     if any(p not in odpowiedz for p in pola):
         raise BladAkcji("blad-wykonania", "Drugi serwer odpowiedział w niezrozumiały sposób.")
-    return {p: odpowiedz[p] for p in pola}
+    return {**{p: odpowiedz[p] for p in pola}, **{p: odpowiedz[p] for p in opcjonalne if p in odpowiedz}}
 
 
 def _sekundy(czas: float) -> str:

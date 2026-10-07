@@ -1,0 +1,209 @@
+"""Tunel prywatny danaco-vrack (WireGuard zarządzany przez systemd-networkd): stan połączeń i ponowne uruchomienie.
+
+Komputer właściciela sam inicjuje połączenie (zmienny adres, NAT), więc serwer może tylko sprawdzić, czy się połączył i czy jego
+port SSH odpowiada; ponowne uruchomienie tunelu dotyczy interfejsu serwera i połączeń z drugim serwerem.
+"""
+
+import ipaddress
+import socket
+import time
+from collections.abc import Callable
+from typing import Any
+
+from . import wireguard
+from .kontekst import BladZrodla, czas_trwania, iso
+from .siec import nazwa_peera
+from .ustawienia import Ustawienia
+
+NAZWA_KOMPUTERA = "komputer"
+PORT_SSH_KOMPUTERA = 22
+LIMIT_POLACZENIA_KOMPUTERA_S = 3.0
+LIMIT_POLECENIA_S = 20.0
+CZEKANIE_NA_INTERFEJS_S = 10
+CZEKANIE_NA_UZGODNIENIE_S = 8
+CZEKANIE_PO_USUNIECIU_S = 15
+
+Wykonawca = Callable[[list[str], float], tuple[int, str]]
+
+
+class BladTunelu(BladZrodla):
+    """Tunelu nie udało się przywrócić albo sprawdzić; komunikat jest po polsku."""
+
+
+def _adres_ipv4(adresy: list[str]) -> str | None:
+    for adres in adresy:
+        host = adres.split("/", 1)[0]
+        try:
+            if ipaddress.ip_address(host).version == 4:
+                return host
+        except ValueError:
+            continue
+    return None
+
+
+def _stan_uzgodnienia(wiek_s: float | None, progi: tuple[float, float]) -> str:
+    if wiek_s is None or wiek_s >= progi[1]:
+        return "brak"
+    return "stare" if wiek_s >= progi[0] else "ok"
+
+
+class Tunel:
+    def __init__(
+        self, ustawienia: Ustawienia, wykonawca: Wykonawca, odczyt: Callable[[str], dict[str, Any] | None] = wireguard.odczytaj,
+        teraz: Callable[[], float] = time.time, spij: Callable[[float], None] = time.sleep,
+        polaczenie: Callable[[str, int, float], bool] | None = None,
+    ) -> None:
+        self.ustawienia = ustawienia
+        self.wykonawca = wykonawca
+        self.odczyt = odczyt
+        self.teraz = teraz
+        self.spij = spij
+        self.polaczenie = polaczenie or _port_otwarty
+
+    @property
+    def interfejs(self) -> str | None:
+        return self.ustawienia.siec.wireguard
+
+    def peery_oczekiwane(self) -> list[str]:
+        """Nazwy węzłów, z którymi ten serwer ma być połączony: drugi serwer i komputer właściciela."""
+        return sorted({n for n in self.ustawienia.siec.nazwy_peerow.values() if n != self.ustawienia.serwer})
+
+    def serwery_oczekiwane(self) -> list[str]:
+        """Drugi serwer (serwery) z listy sąsiadów, z którym tunel musi mieć świeże uzgodnienie."""
+        wszystkie = set(self.peery_oczekiwane())
+        return sorted(s.serwer for s in self.ustawienia.sasiedzi if not s.wylaczony and s.serwer in wszystkie)
+
+    def adres_peera(self, nazwa: str) -> str | None:
+        return next((a for a, n in self.ustawienia.siec.nazwy_peerow.items() if n == nazwa), None)
+
+    def stan(self) -> dict[str, Any]:
+        nazwa = self.interfejs
+        if not nazwa:
+            return {"skonfigurowany": False, "jest": False, "peery": [], "problemy": [], "poziom": "ok"}
+        try:
+            dane = self.odczyt(nazwa)
+        except BladZrodla as blad:
+            return {"skonfigurowany": True, "jest": False, "dostepny": False, "powod": str(blad), "peery": [], "problemy": [str(blad)], "poziom": "uwaga"}
+        if dane is None:
+            return {
+                "skonfigurowany": True, "jest": False, "interfejs": nazwa, "peery": [],
+                "problemy": [f"Tunel {nazwa} nie działa: interfejsu nie ma w systemie."], "poziom": "krytyczne",
+            }
+        teraz = self.teraz()
+        progi = self.ustawienia.progi["wg_uzgodnienie_s"]
+        peery = []
+        for peer in dane["peery"]:
+            nazwa_peera_ = nazwa_peera(self.ustawienia, peer["adresy_dozwolone"])
+            sekundy = peer["ostatnie_uzgodnienie_s"]
+            wiek = None if sekundy is None else max(teraz - sekundy, 0.0)
+            peery.append({
+                "nazwa": nazwa_peera_, "adres": _adres_ipv4(peer["adresy_dozwolone"]), "uzgodnienie": iso(sekundy), "wiek_s": None if wiek is None else int(wiek),
+                "stan": _stan_uzgodnienia(wiek, progi),
+            })
+        peery.sort(key=lambda p: (p["nazwa"] is None, p["nazwa"] or ""))
+        problemy: list[str] = []
+        poziom = "ok"
+        znane = {p["nazwa"]: p for p in peery}
+        for serwer in self.serwery_oczekiwane():
+            peer = znane.get(serwer)
+            if peer is None:
+                problemy.append(f"W tunelu {nazwa} brakuje połączenia z serwerem {serwer}.")
+                poziom = "krytyczne"
+            elif peer["stan"] != "ok":
+                opis = "nie było jeszcze uzgodnienia" if peer["wiek_s"] is None else f"ostatnie uzgodnienie było {czas_trwania(peer['wiek_s'])} temu"
+                problemy.append(f"Tunel {nazwa}: połączenie z serwerem {serwer} nie działa ({opis}).")
+                if peer["stan"] == "brak":
+                    poziom = "krytyczne"
+                elif poziom == "ok":
+                    poziom = "uwaga"
+        return {"skonfigurowany": True, "jest": True, "interfejs": nazwa, "port": dane["port"], "peery": peery, "problemy": problemy, "poziom": poziom}
+
+    def komputer(self) -> dict[str, Any] | None:
+        """Czy komputer właściciela odpowiada na SSH w tunelu; None, gdy ustawienia nie znają takiego węzła."""
+        adres = self.adres_peera(NAZWA_KOMPUTERA)
+        if adres is None:
+            return None
+        return {"adres": adres, "ssh_odpowiada": self.polaczenie(adres, PORT_SSH_KOMPUTERA, LIMIT_POLACZENIA_KOMPUTERA_S)}
+
+    # --- ponowne uruchomienie -----------------------------------------------------------------------
+
+    def _czekaj_na_interfejs(self, nazwa: str, limit_s: int) -> bool:
+        for _ in range(limit_s):
+            try:
+                if self.odczyt(nazwa) is not None:
+                    return True
+            except BladZrodla:
+                pass
+            self.spij(1.0)
+        return False
+
+    def _lacznosc(self, nazwa: str, serwery: list[str], limit_s: int) -> dict[str, float]:
+        """Czeka, aż każdy drugi serwer odpowie na ping przez tunel i będzie miał uzgodnienie nie starsze niż próg ostrzeżenia.
+
+        Zwraca wiek uzgodnienia każdego serwera (puste, gdy łączność nie wróciła w limicie czasu).
+        """
+        prog = self.ustawienia.progi["wg_uzgodnienie_s"][0]
+        odpowiedzialy: set[str] = set()
+        for _ in range(limit_s):
+            for serwer in serwery:
+                adres = self.adres_peera(serwer)
+                if adres is not None and self.wykonawca(["ping", "-c", "1", "-W", "1", adres], LIMIT_POLECENIA_S)[0] == 0:
+                    odpowiedzialy.add(serwer)
+            try:
+                dane = self.odczyt(nazwa)
+            except BladZrodla:
+                dane = None
+            if dane is not None and odpowiedzialy >= set(serwery):
+                teraz = self.teraz()
+                wiek = {}
+                for peer in dane["peery"]:
+                    n = nazwa_peera(self.ustawienia, peer["adresy_dozwolone"])
+                    if n in serwery and peer["ostatnie_uzgodnienie_s"] is not None:
+                        wiek[n] = max(teraz - peer["ostatnie_uzgodnienie_s"], 0.0)
+                if len(wiek) == len(serwery) and all(w <= prog for w in wiek.values()):
+                    return wiek
+            self.spij(1.0)
+        return {}
+
+    def _przeladuj_siec(self) -> None:
+        kod, _ = self.wykonawca(["networkctl", "reload"], LIMIT_POLECENIA_S)
+        if kod != 0:
+            raise BladTunelu("Nie udało się przeładować ustawień sieci (networkctl reload).")
+
+    def uruchom_ponownie(self) -> dict[str, Any]:
+        """Przeładowuje ustawienia sieci, a gdy to nie wystarcza — usuwa interfejs tunelu i tworzy go od nowa.
+
+        Nie restartuje systemd-networkd (na danaco-nexus to zerwałoby kartę publiczną); sprawdza łączność z drugim serwerem.
+        """
+        nazwa = self.interfejs
+        if not nazwa:
+            raise BladTunelu("Na tym serwerze nie skonfigurowano tunelu prywatnego.")
+        serwery = self.serwery_oczekiwane()
+        sposob = "przeładowanie ustawień sieci"
+        self._przeladuj_siec()
+        wiek: dict[str, float] = {}
+        if self._czekaj_na_interfejs(nazwa, CZEKANIE_NA_INTERFEJS_S):
+            wiek = self._lacznosc(nazwa, serwery, CZEKANIE_NA_UZGODNIENIE_S)
+        if serwery and not wiek:
+            kod, _ = self.wykonawca(["ip", "link", "del", nazwa], LIMIT_POLECENIA_S)
+            sposob = "usunięcie i ponowne utworzenie interfejsu"
+            if kod != 0 and self._czekaj_na_interfejs(nazwa, 1):
+                raise BladTunelu(f"Nie udało się usunąć interfejsu {nazwa}, żeby utworzyć go od nowa.")
+            self._przeladuj_siec()
+            if self._czekaj_na_interfejs(nazwa, CZEKANIE_NA_INTERFEJS_S):
+                wiek = self._lacznosc(nazwa, serwery, CZEKANIE_PO_USUNIECIU_S)
+        if not self._czekaj_na_interfejs(nazwa, 1):
+            raise BladTunelu(f"Tunel {nazwa} nie wrócił: interfejsu nadal nie ma w systemie.")
+        if serwery and not wiek:
+            raise BladTunelu(
+                f"Interfejs {nazwa} działa, ale nie ma uzgodnienia z serwerem {', '.join(serwery)}. Sprawdź, czy ten serwer działa i czy jego tunel jest włączony.",
+            )
+        return {"sposob": sposob, "serwery": serwery, "uzgodnienie_s": {n: int(w) for n, w in wiek.items()}}
+
+
+def _port_otwarty(adres: str, port: int, limit_s: float) -> bool:
+    try:
+        with socket.create_connection((adres, port), timeout=limit_s):
+            return True
+    except OSError:
+        return False

@@ -446,6 +446,14 @@ class Obsluga(BaseHTTPRequestHandler):
         dziennik.akcja("info", akcja="pliki-wyslij", serwer=serwer, cel=parametry, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
         self._json({"ok": True, **wynik})
 
+    def _dostep_sprawdz(self) -> None:
+        zadanie = self._zadanie_akcji("dostep")
+        self._wymagaj_sesji(aktywnosc=True)
+        serwer = zadanie.get("serwer")
+        if not isinstance(serwer, str):
+            raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
+        self._json({"ok": True, "serwer": serwer, "dostep": self.usluga.akcje.sprawdz_dostep(serwer)})
+
     def _wylacz_serwer(self) -> None:
         zadanie = self._profil_zalogowany("wylaczenie-serwera")
         self.usluga.dodawanie.ustaw_wylaczony(zadanie, self.zrodlo())
@@ -546,6 +554,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/serwery/dodaj"): self._dodaj_serwer,
             ("POST", "/api/serwery/usun"): self._usun_serwer,
             ("POST", "/api/serwery/wylacz"): self._wylacz_serwer,
+            ("POST", "/api/dostep/sprawdz"): self._dostep_sprawdz,
             ("POST", "/api/sesja/aktywnosc"): self._aktywnosc,
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,
         }
