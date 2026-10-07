@@ -26,12 +26,21 @@ class SerwerDns:
     def __init__(self, odpowiedz: Callable[[bytes, bool], bytes | None]) -> None:
         self.odpowiedz = odpowiedz
         self.zapytania = 0
-        self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.udp.bind(("127.0.0.1", 0))
-        self.port = self.udp.getsockname()[1]
-        self.tcp = socket.socket()
-        self.tcp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.tcp.bind(("127.0.0.1", self.port))
+        # Port UDP wybiera system, a ten sam numer TCP może być już zajęty (inne procesy na serwerze), więc losowanie się powtarza.
+        for _ in range(50):
+            self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            self.udp.bind(("127.0.0.1", 0))
+            self.port = self.udp.getsockname()[1]
+            self.tcp = socket.socket()
+            self.tcp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                self.tcp.bind(("127.0.0.1", self.port))
+                break
+            except OSError:
+                self.tcp.close()
+                self.udp.close()
+        else:
+            raise OSError("Nie udało się zająć wspólnego numeru portu UDP i TCP.")
         self.tcp.listen(2)
         self.zatrzymano = False
         self.watki = [threading.Thread(target=self._udp, daemon=True), threading.Thread(target=self._tcp, daemon=True)]
