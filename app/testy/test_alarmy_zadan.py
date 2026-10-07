@@ -1,7 +1,13 @@
+from datetime import timedelta
+from email.message import EmailMessage
 from typing import Any
 
 from danaco_diagnostic import alarmy, zadania
+from danaco_diagnostic.poczta import Poczta
+from danaco_diagnostic.powiadomienia_alarmow import PowiadomieniaAlarmow
+from danaco_diagnostic.ustawienia import Poczta as UstawieniaPoczty
 
+from .podstawa import FalszywyZegar
 from .test_alarmy import stan_zdrowy
 from .test_zadania import TERAZ, PodstawaZadan, timer, usluga, znacznik
 
@@ -120,3 +126,28 @@ class TestAlarmowZeStanuSystemu(PodstawaZadan):
         self.assertEqual([a["id"] for a in self.alarmy()], ["zadanie:danaco-x.timer:zaleglosc:ostrzezenie"])
         self.timery = [timer("danaco-x.timer", LastTriggerUSec=znacznik(60))]
         self.assertEqual(self.alarmy(), [])
+
+
+class TestPocztyAlarmuZadania(PodstawaZadan):
+    def test_blad_kopii_daje_jedna_wiadomosc_choc_tekst_alarmu_sie_zmienia(self) -> None:
+        wyslane: list[EmailMessage] = []
+        poczta = Poczta(UstawieniaPoczty("poczta.example.pl", 587, "noreply@example.pl", self.katalog / "h"), wyslij_smtp=wyslane.append)
+        zegar = FalszywyZegar(TERAZ.timestamp())
+        powiadomienia = PowiadomieniaAlarmow(self.katalog / "powiadomienia-alarmow.json", poczta, lambda: "wlasciciel@example.pl", zegar=zegar)
+        teksty = set()
+        for minuta in range(0, 120, 5):
+            stan = stan_zdrowy()
+            stan["zadania"] = {"dostepne": True, "lista": [blad("danaco-aio-kopia.timer")]}
+            lista = alarmy.zbierz(self.kontekst(wykonawca=lambda argv, czas_s: (0, ""), teraz=TERAZ + timedelta(minutes=minuta)), stan)
+            teksty.update(a["tekst"] for a in lista if a["obszar"] == "zadanie")
+            powiadomienia.sprawdz({"serwery": {"danaco-server": {"osiagalny": True, "alarmy": lista}}})
+            zegar.przesun(300)
+        self.assertGreater(len(teksty), 1)
+        self.assertEqual(len(wyslane), 1)
+        self.assertIn("Kopia zapasowa nie została wykonana", wyslane[0].get_body(("plain",)).get_content())
+
+    def test_blad_kopii_bazy_pakietow_nie_wysyla_poczty(self) -> None:
+        stan = stan_zdrowy()
+        stan["zadania"] = {"dostepne": True, "lista": [blad("dpkg-db-backup.timer", kopia=zadania.zadanie_kopii("dpkg-db-backup.timer"))]}
+        lista = alarmy.zbierz(self.kontekst(wykonawca=lambda argv, czas_s: (0, ""), teraz=TERAZ), stan)
+        self.assertEqual([(a["poziom"], a["obszar"]) for a in lista], [("ostrzezenie", "zadanie")])
