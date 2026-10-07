@@ -36,7 +36,8 @@ self.addEventListener("fetch", (zdarzenie) => {
 function odczytajPowiadomienie(dane) {
   if (!dane) return {};
   try {
-    return dane.json();
+    const wynik = dane.json();
+    return wynik && typeof wynik === "object" ? wynik : { tresc: typeof wynik === "string" ? wynik : "" };
   } catch (_) {
     // Treść spoza protokołu diagnostyki (np. wysłana z narzędzi przeglądarki) pokazuje się jako zwykły tekst.
     return { tresc: dane.text() };
