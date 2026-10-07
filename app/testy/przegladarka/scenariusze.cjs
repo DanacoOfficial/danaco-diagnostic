@@ -427,7 +427,7 @@ async function scenariuszOkienNaprawy(przegladarka) {
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   await sprawdzOpisyPrzyciskow("sukces");
-  wynik("okno: sukces ze szczegółami po polsku", (await tytulOkna()) === "Naprawa wykonana" && /Stan po ponownym uruchomieniu działa/.test(await tekst()) && !/\b(active|running)\b/.test(await tekst()), await tekst());
+  wynik("okno: sukces ze szczegółami po polsku", (await tytulOkna()) === "Naprawa wykonana" && /Stan po zmianie działa/.test(await tekst()) && !/\b(active|running)\b/.test(await tekst()), await tekst());
   await zamknij();
   wynik("okno: po zamknięciu fokus wraca do przycisku", /Uruchom ponownie/.test(await strona.evaluate(() => document.activeElement.textContent)));
 
@@ -439,6 +439,91 @@ async function scenariuszOkienNaprawy(przegladarka) {
   await zamknij();
   wynik("okno: każdy przycisk okna naprawy ma opis we wszystkich fazach", bezOpisu.length === 0, bezOpisu.join(" | "));
   wynik("okno: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+/* ---------- Zarządzanie usługami ---------- */
+
+async function scenariuszZarzadzaniaUslugami(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/uslugi"));
+  await naZywo(strona);
+  const tabela = strona.locator("#tabela-uslugi");
+  const wiersz = (nazwa) => tabela.locator("tr", { has: strona.locator(`a:text-is("${nazwa}")`) });
+  const wybierzFiltr = async (tekst) => { await strona.locator(".filtry .grupa-przyciskow button", { hasText: tekst }).click(); };
+  const nazwy = async () => (await tabela.locator("tbody td.komorka-glowna a").allInnerTexts()).map((t) => t.trim());
+  const szukaj = async (tekst) => { await strona.locator(".pole-szukaj").fill(tekst); };
+
+  const etykietyFiltrow = (await strona.locator(".filtry .grupa-przyciskow button").allTextContents()).map((t) => t.replace(/\s*\(\d+\)$/, "").trim());
+  wynik("usługi: filtry wszystkie, Danaco, działające, zatrzymane, z błędem", JSON.stringify(etykietyFiltrow) === JSON.stringify(["Wszystkie", "Danaco", "Działające", "Zatrzymane", "Z błędem"]), etykietyFiltrow.join(", "));
+  await wybierzFiltr("Z błędem");
+  wynik("usługi: filtr „Z błędem” pokazuje tylko usługi z błędem", JSON.stringify(await nazwy()) === JSON.stringify(["danaco-zapis-kontrola.service"]), (await nazwy()).join(", "));
+  await wybierzFiltr("Zatrzymane");
+  const zatrzymane = await nazwy();
+  wynik("usługi: filtr „Zatrzymane” obejmuje także usługi dodatkowe (wyłączona, statyczna, zamaskowana)", ["danaco-kosz-czysc.service", "danaco-wylaczona-probna.service", "zablokowana-probna.service"].every((n) => zatrzymane.includes(n)), zatrzymane.join(", "));
+  await wybierzFiltr("Działające");
+  wynik("usługi: filtr „Działające” nie pokazuje zatrzymanych", !(await nazwy()).includes("danaco-kosz-czysc.service") && (await nazwy()).includes("danaco-caddy.service"));
+  await wybierzFiltr("Danaco");
+  wynik("usługi: filtr „Danaco” pokazuje tylko usługi Danaco", (await nazwy()).length > 0 && (await nazwy()).every((n) => n.startsWith("danaco-")));
+  await wybierzFiltr("Wszystkie");
+  await szukaj("zablokowana");
+  wynik("usługi: szukanie po nazwie", JSON.stringify(await nazwy()) === JSON.stringify(["zablokowana-probna.service"]));
+  wynik("usługi: zamaskowana ma etykietę z powodem zamiast przycisków", /Zamaskowana/.test(await wiersz("zablokowana-probna.service").innerText()) && (await wiersz("zablokowana-probna.service").locator("button").count()) === 0);
+  await szukaj("");
+
+  await wybierzFiltr("Wszystkie");
+  const api = wiersz("danaco-nexus-api.service");
+  await api.scrollIntoViewIfNeeded();
+  const przyciskiApi = (await api.locator("button").allTextContents()).map((t) => t.trim()).sort();
+  wynik("usługi: działająca zwykła usługa ma „Uruchom ponownie” i „Zatrzymaj”", JSON.stringify(przyciskiApi) === JSON.stringify(["Uruchom ponownie", "Zatrzymaj"]), przyciskiApi.join("|"));
+  await szukaj("ssh");
+  wynik("usługi: SSH jest chroniona i nie ma przycisków", /Chroniona/.test(await wiersz("ssh.service").innerText()) && (await wiersz("ssh.service").locator("button").count()) === 0);
+  await szukaj("caddy");
+  const caddy = (await wiersz("danaco-caddy.service").locator("button").allTextContents()).map((t) => t.trim());
+  wynik("usługi: Caddy ma tylko „Uruchom ponownie”", JSON.stringify(caddy) === JSON.stringify(["Uruchom ponownie"]), caddy.join("|"));
+  await szukaj("");
+  await wybierzFiltr("Wszystkie");
+
+  const okno = strona.locator("#okno-akcji");
+  const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
+  const zamknij = async () => { await strona.keyboard.press("Escape"); await okno.evaluate((d) => !d.open); };
+
+  await przejdz(strona, "#/serwer/danaco-nexus/uslugi/danaco-nexus-api.service");
+  const panel = strona.locator(".panel-akcji");
+  const przyciskiPanelu = async () => (await panel.locator("button").allTextContents()).map((t) => t.trim());
+  wynik("usługa działająca: panel „Co możesz zrobić” ma Uruchom ponownie, Zatrzymaj i Wyłącz przy starcie", JSON.stringify((await przyciskiPanelu()).sort()) === JSON.stringify(["Uruchom ponownie", "Wyłącz przy starcie", "Zatrzymaj"]), (await przyciskiPanelu()).join("|"));
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", wygasa_s: 120 });
+  await panel.locator("button", { hasText: "Zatrzymaj" }).click();
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  const zapytanie = (await licznik()).ostatniePrzygotowanie;
+  wynik("zatrzymanie: okno wysyła akcję i nazwę usługi", zapytanie && zapytanie.akcja === "zatrzymaj-usluge" && zapytanie.cel.jednostka === "danaco-nexus-api.service" && zapytanie.serwer === "danaco-nexus", JSON.stringify(zapytanie));
+  wynik("zatrzymanie: okno pokazuje zależne usługi i witryny", /Zatrzymają się razem z nią danaco-worker-probny\.service/.test(await tekstOkna()) && /Witryny kierujące do niej ruch panel\.example\.pl/.test(await tekstOkna()), await tekstOkna());
+  wynik("zatrzymanie: tytuł okna po polsku", (await okno.locator("h2").innerText()).trim() === "Zatrzymać usługę?");
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  wynik("zatrzymanie: wynik prostym językiem", (await okno.locator("h2").innerText()).trim() === "Naprawa wykonana" && /Akcja została wykonana/.test(await tekstOkna()));
+  await zamknij();
+
+  await przejdz(strona, "#/serwer/danaco-nexus/uslugi/danaco-kosz-czysc.service");
+  wynik("usługa zatrzymana: panel ma Uruchom i Włącz przy starcie", JSON.stringify((await przyciskiPanelu()).sort()) === JSON.stringify(["Uruchom", "Włącz przy starcie"]), (await przyciskiPanelu()).join("|"));
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "blad-z-dziennikiem", wygasa_s: 120 });
+  await panel.locator("button", { hasText: /^Uruchom$/ }).click();
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  wynik("uruchomienie: tytuł i przycisk okna po polsku", (await okno.locator("h2").innerText()).trim() === "Uruchomić usługę?" && (await okno.locator("#okno-wykonaj").textContent()).trim() === "Uruchom");
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  wynik("błąd startu: komunikat i ostatnie wiersze dziennika", /start zakończył się błędem/.test(await tekstOkna()) && /brak pliku ustawień/.test(await okno.locator(".dziennik-bledu pre").innerText()), await tekstOkna());
+  await zamknij();
+
+  await przejdz(strona, "#/serwer/danaco-nexus/uslugi/ssh.service");
+  wynik("usługa chroniona: brak przycisków zatrzymania, powód prostym językiem", (await panel.locator("button").count()) === 0 && /Zatrzymanie odcięłoby dostęp do serwera \(SSH\)/.test(await panel.innerText()), await panel.innerText());
+  await przejdz(strona, "#/serwer/danaco-nexus/uslugi/danaco-caddy.service");
+  wynik("Caddy: tylko ponowne uruchomienie, zatrzymanie z powodem", JSON.stringify(await przyciskiPanelu()) === JSON.stringify(["Uruchom ponownie"]) && /wszystkie strony na tym serwerze/.test(await panel.innerText()), await panel.innerText());
+  await przejdz(strona, "#/serwer/danaco-nexus/uslugi/danaco-zadanie-statyczne.service");
+  wynik("usługa statyczna: Uruchom, a włączanie z powodem", JSON.stringify(await przyciskiPanelu()) === JSON.stringify(["Uruchom"]) && /usługa wbudowana/.test(await panel.innerText()), await panel.innerText());
+  await przejdz(strona, "#/serwer/danaco-nexus/uslugi/zablokowana-probna.service");
+  wynik("usługa zamaskowana: brak przycisków i powód", (await panel.locator("button").count()) === 0 && /zamaskowana/.test(await panel.innerText()), await panel.innerText());
+  wynik("usługi: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
@@ -886,7 +971,7 @@ async function scenariuszDostepnosc(przegladarka) {
     wynik(`dostępność (${opis}): ${trasy.length} stron bez naruszeń axe-core`, wszystkie.length === 0, wszystkie.slice(0, 6).join("; "));
     if (szerokosc === 1366) {
       await przejdz(strona, "#/serwer/danaco-nexus/uslugi/danaco-nexus-api.service");
-      await strona.locator(".panel-akcji button").click();
+      await strona.locator(".panel-akcji button", { hasText: "Uruchom ponownie" }).click();
       await strona.locator("#okno-akcji #okno-wykonaj").waitFor({ timeout: 10000 });
       const v2 = await naruszenia(strona);
       wynik(`dostępność (${opis}): okno potwierdzenia naprawy bez naruszeń axe-core`, v2.length === 0, v2.join("; "));
@@ -922,7 +1007,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 });

@@ -129,7 +129,7 @@ POWOD_ZAMASKOWANEJ = (
 POWOD_SZABLONU = "To szablon usługi: nie ma własnego stanu, uruchamiają się dopiero jego kopie (nazwa@instancja)."
 WLASCIWOSCI_AKCJI = (
     "Id", "Description", "LoadState", "ActiveState", "SubState", "ActiveEnterTimestamp", "InactiveEnterTimestamp", "MainPID", "UnitFileState",
-    "Result", "TriggeredBy", "InvocationID", "ControlGroup", "ExecStart",
+    "Result", "TriggeredBy", "InvocationID", "ControlGroup", "ExecStart", "User",
 )
 
 
@@ -425,7 +425,10 @@ def sprawdz_konfiguracje_caddy(k: Kontekst, w: dict[str, str]) -> None:
     indeks = argv.index("--config")
     if indeks + 1 >= len(argv):
         return
-    kod, tekst = k.uruchom([argv[0], "validate", "--config", argv[indeks + 1]], 30.0)
+    # Sprawdzenie otwiera plik dziennika z ustawień; jako root mogłoby przy rotacji zostawić go właścicielowi, którego Caddy nie zapisze.
+    uzytkownik = w.get("User", "")
+    przebranie = ["setpriv", "--reuid", uzytkownik, "--regid", uzytkownik, "--init-groups"] if uzytkownik and uzytkownik != "root" else []
+    kod, tekst = k.uruchom([*przebranie, argv[0], "validate", "--config", argv[indeks + 1]], 30.0)
     if kod != 0:
         przyczyna = oczysc_polecenie((tekst.strip().splitlines() or ["brak opisu błędu"])[-1].split(), MAKS_DLUGOSC_WIERSZA_DZIENNIKA)
         raise BladAkcji(

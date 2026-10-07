@@ -290,10 +290,21 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | do zrobienia |
 | 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | do zrobienia |
 | 10 | Aplikacja na telefon (PWA): ikona, odcisk, powiadomienia push o alarmach | do zrobienia |
-| 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | do zrobienia |
+| 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | zbudowane na gałęzi `funkcja-uslugi`, czeka na weryfikację |
 | 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | do zrobienia |
 | 6 | Kosz w eksploratorze: przeglądanie i przywracanie | do zrobienia |
 | 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | do zrobienia |
+
+- 07.10.2026, funkcja 3 (gałąź `funkcja-uslugi`): zarządzanie usługami systemd ze strony (`zarzadzanie_uslugami.py`; akcje
+  `zatrzymaj-usluge`, `uruchom-usluge`, `wlacz-usluge-przy-starcie`, `wylacz-usluge-przy-starcie` i dotychczasowe
+  `restart-uslugi`). Decyzje: ochrona dwupoziomowa (pełna `uslugi_chronione`; bez zatrzymania `uslugi_bez_zatrzymania`:
+  Caddy, diagnostyka, cron, unbound) z minimum w kodzie; `uslugi_restart` zostaje tylko jako wzorzec usług własnych na liście
+  (restart dozwolony dla każdej usługi poza w pełni chronionymi); SSH bez restartu i bez `reload` (błąd ustawień odciąłby
+  dostęp); restart Caddy z wpisaniem nazwy, sprawdzeniem `caddy validate` na koncie usługi (nie roota, żeby nie zmienić
+  właściciela dziennika) i przez `systemd-run` za 2 s; lista usług w stanie zawiera też usługi „dodatkowe” (zatrzymane z
+  ustawieniem startu, własne zatrzymane, zamaskowane) bez alarmów i liczników; stan nexusa rośnie o ok. 80 KB, server o ok. 60 KB.
+  Sprawdzone na żywo (odczyt: listy, stany, zależności, dziennik na obu serwerach; akcje tylko na jednostce próbnej
+  `danaco-diagnostic-proba-uslugi` i tymczasowej w `/run/systemd/system`, po teście usunięte).
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

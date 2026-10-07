@@ -568,6 +568,10 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 .panel-akcji { display: grid; gap: 14px; padding: 24px; border: 1px solid var(--linia); background: var(--powierzchnia); margin-top: 32px; }
 .panel-akcji .przycisk { justify-self: start; }
 .panel-akcji-blokada { display: flex; gap: 10px; align-items: flex-start; }
+.panel-akcji-przyciski { display: flex; flex-wrap: wrap; gap: 10px; }
+.ograniczenia-akcji { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; color: var(--tekst-2); font-size: 0.875rem; }
+.grupa-akcji { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+[data-dopasowanie="karty"] > .tabela td.kol-akcja .grupa-akcji { display: grid; width: 100%; }
 .panel-akcji-blokada .ikona { width: 18px; height: 18px; margin-top: 3px; color: var(--tekst-2); }
 .fakty-wiersze { display: grid; }
 .fakty-wiersze > div { display: grid; grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr); gap: 4px 24px; padding: 12px 0; border-bottom: 1px solid var(--linia); }
@@ -1509,7 +1513,7 @@ const OPISY = {
       od: "Od kiedy usługa jest w obecnym stanie.",
       pamiec: "Ile pamięci RAM zajmuje cała usługa ze wszystkimi swoimi procesami.",
       restarty: "Ile razy system sam uruchomił usługę ponownie po błędzie. Duża liczba oznacza, że usługa wielokrotnie przestaje działać — sprawdź jej dziennik.",
-      akcja: "Przycisk uruchamia usługę ponownie: zatrzymuje ją i uruchamia od nowa. Wymaga potwierdzenia. Usługi chronione, np. SSH, systemd i Docker, nie mają tego przycisku.",
+      akcja: "Przyciski zmieniają stan usługi: uruchamiają ją, zatrzymują albo uruchamiają od nowa. Wymagają potwierdzenia, a przed zatrzymaniem pokazują, co od usługi zależy. Usługi chronione, np. SSH, Caddy, systemd i Docker, nie dają się zatrzymać z tej strony.",
     },
     kontenery: {
       nazwa: "Nazwa kontenera Docker, czyli programu uruchomionego w odizolowanym środowisku. Nazwa prowadzi do szczegółów kontenera.",
@@ -1584,7 +1588,7 @@ const OPISY = {
   stany: {
     usluga: {
       dziala: "Usługa działa prawidłowo.",
-      zatrzymana: "Usługa jest zatrzymana. Jeśli ma działać, uruchom ją ponownie.",
+      zatrzymana: "Usługa jest zatrzymana. Jeśli ma działać, uruchom ją.",
       awaria: "Usługa zatrzymała się z powodu błędu. Przyczynę podają szczegóły usługi. Ponowne uruchomienie często pomaga; jeśli błąd wraca, sprawdź dziennik usługi.",
       uruchamia: "Usługa właśnie startuje.",
       zatrzymuje: "Usługa właśnie się zatrzymuje.",
@@ -2817,28 +2821,62 @@ function uslugi(st) {
 function problemUslugi(u) {
   return u.stan !== "dziala" || liczbaLub(u.restarty, 0) >= 3;
 }
-function ryzykoUslugi(u) {
+const DZIALANIA_USLUG = {
+  "uruchom-usluge": { tekst: "Uruchom", tytul: "Uruchomić usługę?", etykieta: "Uruchom usługę ", opis: (u) => "Uruchomi usługę " + u.jednostka + ". Ryzyko: niskie. Wymaga potwierdzenia." },
+  "restart-uslugi": {
+    tekst: "Uruchom ponownie", tytul: "Uruchomić ponownie usługę?", etykieta: "Uruchom ponownie usługę ",
+    opis: (u) => "Zatrzyma usługę " + u.jednostka + " i uruchomi ją od nowa. Przez kilka sekund usługa nie odpowiada, a trwające połączenia zostaną przerwane. Po ponownym uruchomieniu usługa powinna wrócić do pracy; jeśli nie wystartuje, zobaczysz przy niej stan „Błąd”. Ryzyko: " + ETYKIETY_RYZYKA[ryzykoUslugi(u, "restart-uslugi").poziom] + ". Wymaga potwierdzenia.",
+  },
+  "zatrzymaj-usluge": {
+    tekst: "Zatrzymaj", tytul: "Zatrzymać usługę?", etykieta: "Zatrzymaj usługę ",
+    opis: (u) => "Zatrzyma usługę " + u.jednostka + ". Do czasu ręcznego uruchomienia nie będzie działać. Przed potwierdzeniem zobaczysz, co od niej zależy. Ryzyko: " + ETYKIETY_RYZYKA[ryzykoUslugi(u, "zatrzymaj-usluge").poziom] + ".",
+  },
+  "wlacz-usluge-przy-starcie": { tekst: "Włącz przy starcie", tytul: "Włączyć uruchamianie przy starcie serwera?", etykieta: "Włącz przy starcie usługę ", opis: (u) => "Usługa " + u.jednostka + " będzie uruchamiać się sama po każdym uruchomieniu serwera. Teraz nic nie zmienia. Ryzyko: niskie." },
+  "wylacz-usluge-przy-starcie": { tekst: "Wyłącz przy starcie", tytul: "Wyłączyć uruchamianie przy starcie serwera?", etykieta: "Wyłącz przy starcie usługę ", opis: (u) => "Usługa " + u.jednostka + " nie będzie uruchamiać się po uruchomieniu serwera. Teraz nic nie zatrzymuje." },
+};
+const KOLEJNOSC_DZIALAN_USLUG = ["uruchom-usluge", "restart-uslugi", "zatrzymaj-usluge", "wlacz-usluge-przy-starcie", "wylacz-usluge-przy-starcie"];
+const DZIALANIA_USLUG_NA_LISCIE = ["uruchom-usluge", "restart-uslugi", "zatrzymaj-usluge"];
+const OPIS_USLUGI_CHRONIONEJ = "Tej usługi nie można uruchomić ponownie z tej strony: jest chroniona (np. SSH, systemd, Docker).";
+const ETYKIETY_PLIKU_USLUGI = { enabled: "tak", "enabled-runtime": "tak (do ponownego uruchomienia serwera)", disabled: "nie", static: "nie (usługa wbudowana)", masked: "nie (usługa zamaskowana)", indirect: "nie (uruchamia ją inna jednostka)", generated: "nie (usługa utworzona przez system)" };
+function uslugiGlowne(st) {
+  return uslugi(st).filter((u) => !u.dodatkowa);
+}
+function akcjeUslugi(u) {
+  return Array.isArray(u.akcje) ? u.akcje.filter((a) => DZIALANIA_USLUG[a]) : (u.restart_dozwolony ? ["restart-uslugi"] : []);
+}
+function blokadyUslugi(u) {
+  if (u.blokady && typeof u.blokady === "object" && !Array.isArray(u.blokady)) return u.blokady;
+  return Array.isArray(u.akcje) || u.restart_dozwolony ? {} : { "restart-uslugi": OPIS_USLUGI_CHRONIONEJ };
+}
+function ryzykoUslugi(u, akcja) {
+  if (akcja === "uruchom-usluge" || akcja === "wlacz-usluge-przy-starcie") return { poziom: "niskie", powod: "Zmiana nie przerywa niczego, co teraz działa." };
+  if (akcja === "wylacz-usluge-przy-starcie") return u.stan === "dziala" ? { poziom: "srednie", powod: "Po ponownym uruchomieniu serwera usługa nie wstanie, a łatwo to przeoczyć." } : { poziom: "niskie", powod: "Usługa już teraz nie działa, a zmiana dotyczy tylko następnego uruchomienia serwera." };
+  if (akcja === "zatrzymaj-usluge") return { poziom: "srednie", powod: "Usługa przestanie odpowiadać, a jej użytkownicy zobaczą przerwę w działaniu." };
   if (u.stan !== "dziala") return { poziom: "niskie", powod: "Usługa i tak nie działa poprawnie, więc ponowne uruchomienie niczego nie zepsuje." };
   if (u.jednostka === "danaco-diagnostic.service") return { poziom: "niskie", powod: "To usługa tej strony. Strona straci połączenie na kilka sekund i połączy się sama." };
   return { poziom: "srednie", powod: "Usługa działa i może być w użyciu: na kilka sekund przestanie odpowiadać, a trwające połączenia zostaną przerwane." };
 }
-function opisRestartuUslugi(u) {
-  return "Zatrzyma usługę " + u.jednostka + " i uruchomi ją od nowa. Przez kilka sekund usługa nie odpowiada, a trwające połączenia zostaną przerwane. Po ponownym uruchomieniu usługa powinna wrócić do pracy; jeśli nie wystartuje, zobaczysz przy niej stan „Błąd”. Ryzyko: " + ETYKIETY_RYZYKA[ryzykoUslugi(u).poziom] + ". Wymaga potwierdzenia.";
-}
-const OPIS_USLUGI_CHRONIONEJ = "Tej usługi nie można uruchomić ponownie z tej strony: jest chroniona (np. SSH, systemd, Docker) albo nie ma jej na liście usług dozwolonych.";
-function przyciskUslugi(u, ctx, opcje) {
+function przyciskDzialaniaUslugi(u, akcja, ctx, opcje) {
   const o = opcje || {};
-  if (!u.restart_dozwolony) return h("span", { klasa: "blokada", klucz: "uslugi|" + u.jednostka + "|blokada", opis: OPIS_USLUGI_CHRONIONEJ }, ikona("blokada"), h("span", null, "Chroniona"), h("span", { klasa: "tylko-czytnik" }, ": " + OPIS_USLUGI_CHRONIONEJ));
+  const d = DZIALANIA_USLUG[akcja];
   return przyciskAkcji({
-    klucz: "uslugi|" + u.jednostka + "|akcja" + (o.duzy ? "|duzy" : ""), tekst: "Uruchom ponownie", maly: !o.duzy, wSiatce: !o.duzy, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
-    etykietaDostepna: "Uruchom ponownie usługę " + u.jednostka, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : opisRestartuUslugi(u),
-    dziala: () => otworzOknoAkcji(kontekstRestartUslugi(u, ctx.nazwa)),
+    klucz: "uslugi|" + u.jednostka + "|" + akcja + (o.duzy ? "|duzy" : ""), tekst: d.tekst, maly: !o.duzy, wSiatce: !o.duzy && !o.dodatkowy, wariant: o.duzy && !o.glowny ? "przycisk-obrys" : null,
+    dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: d.etykieta + u.jednostka, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : d.opis(u),
+    dziala: () => otworzOknoAkcji(kontekstAkcjiUslugi(akcja, u, ctx.nazwa)),
   });
+}
+function przyciskiUslugiNaLiscie(u, ctx) {
+  const akcje = DZIALANIA_USLUG_NA_LISCIE.filter((a) => akcjeUslugi(u).includes(a));
+  if (akcje.length) return h("span", { klasa: "grupa-akcji", klucz: "uslugi|" + u.jednostka + "|grupa" }, akcje.map((a, i) => przyciskDzialaniaUslugi(u, a, ctx, { dodatkowy: i > 0 })));
+  const blokady = blokadyUslugi(u);
+  const powod = blokady["restart-uslugi"] || blokady["zatrzymaj-usluge"] || blokady["uruchom-usluge"];
+  if (!powod) return h("span", { klasa: "przyciszone", klucz: "uslugi|" + u.jednostka + "|brak" }, "—");
+  return h("span", { klasa: "blokada", klucz: "uslugi|" + u.jednostka + "|blokada", opis: powod }, ikona("blokada"), h("span", null, u.zamaskowana ? "Zamaskowana" : "Chroniona"), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
 }
 function ocenaObszaruUslugi(ctx) {
   const st = ctx.st;
   if (st.uslugi && !Array.isArray(st.uslugi) && st.uslugi.dostepne === false) return { poziom: "uwaga", fakt: "Brak danych o usługach" };
-  const w = uslugi(st);
+  const w = uslugiGlowne(st);
   const bledy = w.filter((u) => u.stan === "awaria").length;
   const dziala = w.filter((u) => u.stan === "dziala").length;
   const inne = w.length - bledy - dziala;
@@ -2848,30 +2886,39 @@ function ocenaObszaruUslugi(ctx) {
     znacznik: bledy ? { tekst: String(bledy), poziom: "krytyczne", etykieta: ilosc(bledy, "usługa z błędem", "usługi z błędem", "usług z błędem") } : (inne ? { tekst: String(inne), poziom: "uwaga", etykieta: ilosc(inne, "usługa w innym stanie", "usługi w innym stanie", "usług w innym stanie") } : null),
   };
 }
+const FILTRY_USLUG = {
+  wszystkie: () => true,
+  danaco: (u) => u.wlasna === true || String(u.jednostka).startsWith("danaco-"),
+  dzialajace: (u) => u.stan === "dziala",
+  zatrzymane: (u) => u.stan === "zatrzymana",
+  "z-bledem": (u) => u.stan === "awaria",
+};
 function trescUslugi(ctx) {
   const st = ctx.st;
   const brak = st.uslugi && !Array.isArray(st.uslugi) ? niedostepna(st.uslugi) : null;
   const wszystkie = uslugi(st);
+  const glowne = uslugiGlowne(st);
   const klucz = ctx.nazwa + "|uslugi";
   const f = filtrListy(klucz);
-  const bledy = wszystkie.filter((u) => u.stan === "awaria").length;
-  const dziala = wszystkie.filter((u) => u.stan === "dziala").length;
-  const problemy = wszystkie.filter(problemUslugi).length;
+  const bledy = glowne.filter((u) => u.stan === "awaria").length;
+  const dziala = glowne.filter((u) => u.stan === "dziala").length;
+  const filtrGrupy = FILTRY_USLUG[f.grupa] || FILTRY_USLUG.wszystkie;
   const widoczne = wszystkie
-    .filter((u) => (f.grupa === "problemy" ? problemUslugi(u) : (f.grupa === "dzialajace" ? u.stan === "dziala" : true)))
+    .filter(filtrGrupy)
     .filter((u) => pasujeDoTekstu(u.jednostka + " " + (u.opis || ""), f.tekst))
-    .sort((a, b) => (a.stan === "awaria" ? 0 : 1) - (b.stan === "awaria" ? 0 : 1) || (problemUslugi(b) ? 1 : 0) - (problemUslugi(a) ? 1 : 0) || String(a.jednostka).localeCompare(String(b.jednostka)));
+    .sort((a, b) => (a.dodatkowa ? 1 : 0) - (b.dodatkowa ? 1 : 0) || (a.stan === "awaria" ? 0 : 1) - (b.stan === "awaria" ? 0 : 1) || (problemUslugi(b) ? 1 : 0) - (problemUslugi(a) ? 1 : 0) || String(a.jednostka).localeCompare(String(b.jednostka)));
   const wiersze = widoczne.map((u) => {
     const m = STANY_USLUG[u.stan] || ["neutralna", String(u.stan)];
+    const problem = !u.dodatkowa && problemUslugi(u);
     return {
-      klucz: u.jednostka, klasa: u.stan === "awaria" ? "blad" : (problemUslugi(u) ? "problem" : null),
+      klucz: u.jednostka, klasa: u.stan === "awaria" && !u.dodatkowa ? "blad" : (problem ? "problem" : null),
       komorki: {
         jednostka: { tresc: [linkWiersza(u.jednostka, adresUslugi(ctx.nazwa, u.jednostka)), drugaLinia(tekstLub(u.opis, null))] },
         stan: { tresc: [plakietka(m[0], m[1], OPISY.stany.usluga[u.stan] || null), u.uwaga ? h("span", { klasa: "tylko-czytnik" }, " " + u.uwaga) : null], opis: u.uwaga || null },
         od: { tresc: wiekOd(u.od), opis: u.od ? "Usługa jest w tym stanie od " + dataGodzina(u.od) + "." : null },
         pamiec: bajty(u.pamiec_b),
         restarty: liczbaLub(u.restarty, 0) > 0 ? h("span", { klasa: "tekst-uwaga" }, String(u.restarty)) : "0",
-        akcja: przyciskUslugi(u, ctx),
+        akcja: przyciskiUslugiNaLiscie(u, ctx),
       },
     };
   });
@@ -2880,17 +2927,19 @@ function trescUslugi(ctx) {
     statystyki: [
       { etykieta: "Działa", wartosc: String(dziala), opis: OPISY.stany.usluga.dziala },
       { etykieta: "Zakończone błędem", wartosc: String(bledy), plakietka: bledy ? plakietka("krytyczne", "Błąd") : null, opis: OPISY.stany.usluga.awaria },
-      { etykieta: "W innym stanie", wartosc: String(wszystkie.length - bledy - dziala) },
-      { etykieta: "Częste restarty", wartosc: String(wszystkie.filter((u) => liczbaLub(u.restarty, 0) >= 3).length), kontekst: "co najmniej 3 samoczynne", opis: OPISY.kolumny.uslugi.restarty },
-      { etykieta: "Można uruchomić ponownie", wartosc: String(wszystkie.filter((u) => u.restart_dozwolony).length), kontekst: "z " + wszystkie.length, opis: OPISY.kolumny.uslugi.akcja },
+      { etykieta: "W innym stanie", wartosc: String(glowne.length - bledy - dziala) },
+      { etykieta: "Częste restarty", wartosc: String(glowne.filter((u) => liczbaLub(u.restarty, 0) >= 3).length), kontekst: "co najmniej 3 samoczynne", opis: OPISY.kolumny.uslugi.restarty },
+      { etykieta: "Można zatrzymać", wartosc: String(wszystkie.filter((u) => akcjeUslugi(u).includes("zatrzymaj-usluge")).length), kontekst: "z " + wszystkie.length, opis: OPISY.kolumny.uslugi.akcja },
     ],
     tresc: [brak, notatkaNapraw(ctx), blok({ klucz: "uslugi" },
       filtry({
         klucz, listy, etykieta: "Filtr usług", szukaj: "Szukaj usługi",
         grupy: [
           { wartosc: "wszystkie", tekst: "Wszystkie", liczba: wszystkie.length },
-          { wartosc: "problemy", tekst: "Wymagają uwagi", liczba: problemy, opis: "Pokazuje usługi, które nie działają albo często same uruchamiały się ponownie." },
-          { wartosc: "dzialajace", tekst: "Działające", liczba: dziala },
+          { wartosc: "danaco", tekst: "Danaco", liczba: wszystkie.filter(FILTRY_USLUG.danaco).length, opis: "Pokazuje usługi Danaco: te, których nazwa zaczyna się od „danaco-”, i inne usługi firmy." },
+          { wartosc: "dzialajace", tekst: "Działające", liczba: wszystkie.filter(FILTRY_USLUG.dzialajace).length },
+          { wartosc: "zatrzymane", tekst: "Zatrzymane", liczba: wszystkie.filter(FILTRY_USLUG.zatrzymane).length, opis: "Pokazuje usługi, które są zatrzymane, także te, które celowo nie działają." },
+          { wartosc: "z-bledem", tekst: "Z błędem", liczba: wszystkie.filter(FILTRY_USLUG["z-bledem"]).length, opis: "Pokazuje usługi, które zatrzymały się z powodu błędu." },
         ],
       }),
       h("div", { klucz: "lista|tabela-uslugi", "data-lista": "tabela-uslugi" }, tabelaStopniowa({
@@ -4020,17 +4069,23 @@ function faktySzczegolow(wiersze) {
   const w = wiersze.filter((x) => x && x[1] !== null && x[1] !== undefined && x[1] !== "");
   return w.length ? h("dl", { klasa: "fakty-wiersze" }, w.map((x) => h("div", { klucz: "fakt|" + x[0], opis: x[2] || null }, h("dt", null, x[0]), h("dd", { klasa: x[3] || null }, x[1])))) : null;
 }
+function ograniczeniaPanelu(lista) {
+  const l = tablica(lista);
+  return l.length ? h("ul", { klasa: "ograniczenia-akcji", klucz: "ograniczenia" }, l.map((x) => h("li", { klucz: "ograniczenie|" + x.tekst }, h("strong", null, x.tekst + ": "), x.powod))) : null;
+}
 function panelAkcji(o) {
   return h("section", { klasa: "panel-akcji", "aria-labelledby": "co-mozesz-zrobic", klucz: "panel-akcji" },
     h("h2", { klasa: "k-tytul-karty", id: "co-mozesz-zrobic" }, "Co możesz zrobić"),
     o.blokada
-      ? h("div", { klasa: "panel-akcji-blokada" }, ikona("blokada"), h("div", null, h("p", null, o.blokada), o.zamiast ? h("p", { klasa: "k-maly" }, o.zamiast) : null))
+      ? h("div", { klasa: "panel-akcji-blokada" }, ikona("blokada"), h("div", null, h("p", null, o.blokada), o.zamiast ? h("p", { klasa: "k-maly" }, o.zamiast) : null, ograniczeniaPanelu(o.ograniczenia)))
       : [
         o.zdanie ? h("p", null, o.zdanie) : null,
         o.ryzyko ? h("p", { klasa: "probki" }, ryzykoPlakietka(o.ryzyko.poziom), h("span", { klasa: "k-maly" }, o.ryzyko.powod)) : null,
         o.cofniecie ? h("p", { klasa: "k-maly" }, h("strong", null, "Czy da się cofnąć: "), o.cofniecie) : null,
         o.przycisk || null,
+        o.przyciski ? h("div", { klasa: "panel-akcji-przyciski", klucz: "przyciski" }, o.przyciski) : null,
         o.blokadaNapraw ? h("p", { klasa: "uwaga-naprawy" }, ikona("blokada"), "Przycisk jest wyłączony: " + o.blokadaNapraw) : null,
+        ograniczeniaPanelu(o.ograniczenia),
       ]);
 }
 function powiazane(linki) {
@@ -4148,6 +4203,14 @@ const OPISY_WYNIKU_USLUGI = {
   "core-dump": "program usługi przerwał pracę z powodu wewnętrznego błędu", timeout: "uruchomienie albo zatrzymanie trwało za długo", watchdog: "program usługi przestał odpowiadać, więc system go wyłączył",
   "start-limit-hit": "usługa była uruchamiana zbyt często", "oom-kill": "system zamknął program usługi z braku pamięci", resources: "system nie mógł przygotować zasobów do startu",
 };
+function panelUslugi(u, ctx) {
+  const akcje = KOLEJNOSC_DZIALAN_USLUG.filter((a) => akcjeUslugi(u).includes(a));
+  const blokady = blokadyUslugi(u);
+  const ograniczenia = KOLEJNOSC_DZIALAN_USLUG.filter((a) => blokady[a]).map((a) => ({ tekst: DZIALANIA_USLUG[a].tekst, powod: blokady[a] }));
+  if (!akcje.length) return panelAkcji({ blokada: "Z tej strony nie można teraz nic zmienić w tej usłudze.", ograniczenia });
+  const zdanie = u.stan === "dziala" ? "Usługa działa. Przed każdą zmianą zobaczysz, co z niej wyniknie." : "Usługa nie działa. Przed każdą zmianą zobaczysz, co z niej wyniknie.";
+  return panelAkcji({ zdanie, przyciski: akcje.map((a, i) => przyciskDzialaniaUslugi(u, a, ctx, { duzy: true, glowny: i === 0 })), blokadaNapraw: ctx.blokada, ograniczenia });
+}
 function widokUsluga(t) {
   const ctx = kontekstSerwera(t.serwer);
   if (!ctx.st) return widokBrak(t, "Serwera " + t.serwer + " nie ma w danych.");
@@ -4159,19 +4222,16 @@ function widokUsluga(t) {
   const grupa = grupyPamieci(ctx.st).find((g) => g.nazwa === u.jednostka);
   const procesy = tablica(grupa && grupa.procesy_lista).filter((p) => p && typeof p === "object");
   const stanZdanie = u.stan === "dziala" ? zKropka("Działa od " + (wiekOd(u.od) || "chwili")) : (u.stan === "awaria" ? "Nie działa: zatrzymała się z błędem." : OPISY.stany.usluga[u.stan] || "");
-  const ryzyko = ryzykoUslugi(u);
   return szkieletSzczegolow(t, {
     ctx, kicker: "Usługa", h1: u.jednostka, lead: [tekstLub(u.opis, null), stanZdanie].filter(Boolean).join(". ").replace(/\.\./g, "."), uwaga: z ? z.uwaga : null,
     plakietka: plakietka(m[0], m[1], OPISY.stany.usluga[u.stan] || null),
     skrot: kartaSkrotu([
       ["Stan", m[1]], ["Od kiedy", u.od ? dataGodzina(u.od) : null], ["Główny proces (PID)", Number.isFinite(u.pid) ? String(u.pid) : null],
       ["Pamięć", bajty(u.pamiec_b)], ["Restarty automatyczne", Number.isFinite(u.restarty) ? String(u.restarty) : null, OPISY.kolumny.uslugi.restarty],
-      ["Uruchamiana przy starcie", u.autostart === true ? "tak" : (u.autostart === false ? "nie" : null)],
-      ["Ponowne uruchomienie stąd", u.restart_dozwolony ? "dozwolone" : "chroniona"],
+      ["Uruchamiana przy starcie", ETYKIETY_PLIKU_USLUGI[u.plik_jednostki] || (u.autostart === true ? "tak" : (u.autostart === false ? "nie" : null))],
+      ["Zarządzanie stąd", Object.keys(blokadyUslugi(u)).some((a) => ["zatrzymaj-usluge", "restart-uslugi", "wylacz-usluge-przy-starcie"].includes(a)) ? "ograniczone (usługa chroniona)" : "pełne"],
     ]),
-    akcja: z ? null : panelAkcji(u.restart_dozwolony
-      ? { zdanie: "Możesz uruchomić usługę ponownie: zostanie zatrzymana i uruchomiona od nowa. Przez kilka sekund nie będzie odpowiadać.", ryzyko, cofniecie: "Częściowo. Usługa wraca do pracy sama, przepada tylko to, co trzymała w pamięci.", przycisk: przyciskUslugi(u, ctx, { duzy: true }), blokadaNapraw: ctx.blokada }
-      : { blokada: OPIS_USLUGI_CHRONIONEJ, zamiast: "Gdy to konieczne, uruchom ją ponownie w terminalu: sudo systemctl restart " + u.jednostka }),
+    akcja: z ? null : panelUslugi(u, ctx),
     sekcje: [
       u.uwaga ? sekcjaSzczegolow("dzieje", "Co się dzieje", h("p", null, u.uwaga)) : null,
       u.zakonczono || u.wynik ? sekcjaSzczegolow("zakonczenie", "Ostatnie zakończenie", faktySzczegolow([
@@ -5393,17 +5453,28 @@ function kontekstZakonczProces(p, serwer, nadrzedny) {
     ostrzezenia: [],
   };
 }
-function kontekstRestartUslugi(u, serwer) {
-  const ostrzezenia = [];
-  if (u.jednostka === "danaco-diagnostic.service") ostrzezenia.push("To usługa tej strony. Strona straci połączenie na kilka sekund i połączy się sama.");
+function kontekstAkcjiUslugi(akcja, u, serwer) {
   const m = STANY_USLUG[u.stan] || ["neutralna", String(u.stan)];
+  const d = DZIALANIA_USLUG[akcja];
+  const opisy = {
+    "restart-uslugi": {
+      coSieStanie: ["Usługa " + u.jednostka + " zostanie zatrzymana i uruchomiona od nowa.", "Przez kilka sekund usługa nie będzie odpowiadać, a trwające połączenia zostaną przerwane."],
+      cofniecie: "Ponownego uruchomienia nie da się wycofać, ale zwykle nie ma takiej potrzeby: usługa wraca do normalnej pracy. Dane zapisane na dysku zostają, a niezapisane dane w pamięci usługi przepadają.",
+    },
+    "zatrzymaj-usluge": {
+      coSieStanie: ["Usługa " + u.jednostka + " zostanie zatrzymana.", "Do czasu ręcznego uruchomienia nie będzie działać, a trwające połączenia zostaną przerwane."],
+      cofniecie: "Tak: usługę można uruchomić z powrotem. Dane zapisane na dysku zostają, a niezapisane dane w pamięci usługi przepadają.",
+    },
+    "uruchom-usluge": { coSieStanie: ["Usługa " + u.jednostka + " zostanie uruchomiona."], cofniecie: "Tak: usługę można zatrzymać z powrotem tym samym przyciskiem." },
+    "wlacz-usluge-przy-starcie": { coSieStanie: ["Usługa " + u.jednostka + " będzie uruchamiać się sama po każdym uruchomieniu serwera.", "To, czy działa teraz, się nie zmienia."], cofniecie: "Tak: uruchamianie przy starcie można wyłączyć z powrotem." },
+    "wylacz-usluge-przy-starcie": { coSieStanie: ["Usługa " + u.jednostka + " nie będzie uruchamiać się po uruchomieniu serwera.", "To, czy działa teraz, się nie zmienia."], cofniecie: "Tak: uruchamianie przy starcie można włączyć z powrotem." },
+  }[akcja];
+  const ostrzezenia = [];
+  if (u.jednostka === "danaco-diagnostic.service" && akcja === "restart-uslugi") ostrzezenia.push("To usługa tej strony. Strona straci połączenie na kilka sekund i połączy się sama.");
   return {
-    serwer, akcja: "restart-uslugi", cel: { jednostka: u.jednostka }, tytul: "Uruchomić ponownie usługę?", przycisk: "Uruchom ponownie",
+    serwer, akcja, cel: { jednostka: u.jednostka }, tytul: d.tytul, przycisk: d.tekst,
     fakty: [["Serwer", serwer], ["Usługa", u.jednostka, "mono"], ["Opis", u.opis], ["Stan teraz", m[1]], ["W tym stanie od", u.od ? dataGodzina(u.od) + " (" + (wiekOd(u.od) || "krótko") + ")" : null], ["Samoczynne ponowne uruchomienia", String(liczbaLub(u.restarty, 0))]],
-    coSieStanie: ["Usługa " + u.jednostka + " zostanie zatrzymana i uruchomiona od nowa.", "Przez kilka sekund usługa nie będzie odpowiadać, a trwające połączenia zostaną przerwane."],
-    ryzyko: ryzykoUslugi(u),
-    cofniecie: "Ponownego uruchomienia nie da się wycofać, ale zwykle nie ma takiej potrzeby: usługa wraca do normalnej pracy. Dane zapisane na dysku zostają, a niezapisane dane w pamięci usługi przepadają.",
-    ostrzezenia,
+    coSieStanie: opisy.coSieStanie, ryzyko: ryzykoUslugi(u, akcja), cofniecie: opisy.cofniecie, ostrzezenia,
   };
 }
 function kontekstZatrzymajMaszyne(strefa, x, serwer) {
@@ -5499,7 +5570,7 @@ function poziomRyzyka(odp, kontekst) {
 const ETYKIETY_ODWRACALNOSCI = { nie: "Nie", czesciowo: "Częściowo", tak: "Tak" };
 const ETYKIETY_SZCZEGOLOW = {
   dostepne_przed_b: "Pamięć dostępna przed", dostepne_po_b: "Pamięć dostępna po", podreczna_przed_b: "Pamięć podręczna przed", podreczna_po_b: "Pamięć podręczna po",
-  sygnal: "Sposób zakończenia", czas_s: "Czas", jednostka: "Usługa", stan: "Stan po ponownym uruchomieniu", pod_stan: "Stan szczegółowy", strefa: "Strefa", gniazdo: "Gniazdo", za_s: "Ponowne uruchomienie za",
+  sygnal: "Sposób zakończenia", czas_s: "Czas", jednostka: "Usługa", stan: "Stan po zmianie", pod_stan: "Stan szczegółowy", strefa: "Strefa", gniazdo: "Gniazdo", za_s: "Ponowne uruchomienie za",
 };
 const OPISY_SYGNALOW = { SIGTERM: "prośba o zamknięcie", SIGKILL: "wymuszone zakończenie" };
 const NAZWY_STANOW_SYSTEMD = {
@@ -5586,7 +5657,10 @@ function rysujOkno(faza, dane) {
       h("button", { type: "button", klasa: "przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"),
       h("button", { type: "button", klasa: "przycisk", id: "okno-ponow", onclick: () => przygotujAkcje(), opis: OPISY.przyciski.przygotujPonownie }, "Spróbuj ponownie"));
   } else {
-    tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "blad-pola", rola: "alert" }, ikona("krytyczne"), h("span", null, (dane && dane.komunikat) || "Nie udało się wykonać tej czynności."), dane && dane.pomoc ? h("span", { klasa: "przyciszone" }, " " + dane.pomoc) : null));
+    const wiersze = tablica(dane && dane.dziennik);
+    tresc = h("div", { klasa: "okno-tresc" },
+      h("p", { klasa: "blad-pola", rola: "alert" }, ikona("krytyczne"), h("span", null, (dane && dane.komunikat) || "Nie udało się wykonać tej czynności."), dane && dane.pomoc ? h("span", { klasa: "przyciszone" }, " " + dane.pomoc) : null),
+      wiersze.length ? h("div", { klasa: "dziennik-bledu" }, h("p", { klasa: "k-maly" }, h("strong", null, "Ostatnie wpisy dziennika usługi:")), h("pre", { klasa: "blok-polecenia", tabindex: "0", "aria-label": "Ostatnie wpisy dziennika usługi" }, wiersze.join("\n"))) : null);
     stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
   }
   oknoAkcji.replaceChildren(h("div", { klasa: "okno-wnetrze" }, naglowek, tresc, stopka));
@@ -5632,7 +5706,10 @@ function bladZOdpowiedzi(odp) {
   }
   const d = odp.dane;
   if (d && typeof d === "object" && d.kod) {
-    return { kod: d.kod, komunikat: (typeof d.komunikat === "string" && d.komunikat) || KOMUNIKATY_BLEDOW[d.kod] || "Naprawa nie powiodła się." };
+    return {
+      kod: d.kod, komunikat: (typeof d.komunikat === "string" && d.komunikat) || KOMUNIKATY_BLEDOW[d.kod] || "Naprawa nie powiodła się.",
+      dziennik: tablica(d.dziennik).filter((w) => typeof w === "string" && w),
+    };
   }
   return { komunikat: "Usługa diagnostyki zwróciła odpowiedź, której strona nie rozumie.", pomoc: "Odśwież stronę. Jeśli problem wraca, zgłoś go administratorowi." };
 }

@@ -198,7 +198,7 @@ class FalszywySystemd:
             return 0, self.dziennik
         if argv[0] == "ss":
             return 0, self.ss
-        if argv[0].endswith("/caddy"):
+        if argv[0] == "setpriv" or argv[0].endswith("/caddy"):
             return self.walidacja_caddy
         if argv[0] == "systemd-run":
             return 0, ""
@@ -508,6 +508,14 @@ class TestRestartuUsługChronionychZOstrzezeniem(PodstawaUslug):
         self.assertIn("--on-active=2", polecenie)
         self.assertEqual(polecenie[-3:], ["/usr/bin/systemctl", "restart", "danaco-caddy.service"])
         self.assertNotIn(["systemctl", "restart", "--no-block", "danaco-caddy.service"], self.polecenia)
+
+    def test_sprawdzenie_ustawien_idzie_na_koncie_uslugi(self) -> None:
+        self.systemd.jednostki["danaco-caddy.service"]["User"] = "caddy"
+        self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})
+        self.assertIn(
+            ["setpriv", "--reuid", "caddy", "--regid", "caddy", "--init-groups", "/danaco/uslugi/caddy/caddy", "validate", "--config", "/etc/caddy/Caddyfile"],
+            self.polecenia,
+        )
 
     def test_zly_plik_ustawien_caddy_blokuje_restart_z_powodem(self) -> None:
         self.systemd.walidacja_caddy = (1, "Error: adapting config: Caddyfile:12: unrecognized directive: reverse_prox\n")
