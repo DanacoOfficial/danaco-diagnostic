@@ -4998,7 +4998,7 @@ async function usunZaznaczone(serwer, katalog, nazwy) {
   const nieudane = [];
   for (const nazwa of nazwy) {
     const w = await zapytaniePlikow("/api/pliki/usun", { serwer, sciezka: polaczSciezke(katalog, nazwa) });
-    if (!w.ok) nieudane.push(nazwa + (w.kod === "bez-kosza" ? ": nie trafiłby do kosza, usuń go pojedynczo („Usuń na stałe”)" : (w.blad ? ": " + w.blad : "")));
+    if (!w.ok) nieudane.push(nazwa + (w.kod === "bez-kosza" ? ": nie trafi do kosza — usuń pojedynczo („Usuń na stałe”)" : (w.blad ? ": " + w.blad : "")));
   }
   pl.zajete = null;
   pl.usuwanieZaznaczonych = false;
