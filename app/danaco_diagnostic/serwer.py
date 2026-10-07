@@ -539,6 +539,15 @@ class Obsluga(BaseHTTPRequestHandler):
             raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
         self._json({"ok": True, "serwer": serwer, "dostep": self.usluga.akcje.sprawdz_dostep(serwer)})
 
+    def _porzadek_procesow(self) -> None:
+        """Grupy procesów z powiązaniem z sesjami wskazanego serwera; sam odczyt, więc nie przedłuża sesji logowania."""
+        zadanie = self._zadanie_akcji("porzadek")
+        self._wymagaj_sesji(aktywnosc=False)
+        serwer = zadanie.get("serwer")
+        if not isinstance(serwer, str):
+            raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
+        self._json({"ok": True, **self.usluga.akcje.porzadek_serwera(serwer)})
+
     def _wylacz_serwer(self) -> None:
         zadanie = self._profil_zalogowany("wylaczenie-serwera")
         self.usluga.dodawanie.ustaw_wylaczony(zadanie, self.zrodlo())
@@ -649,6 +658,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/serwery/usun"): self._usun_serwer,
             ("POST", "/api/serwery/wylacz"): self._wylacz_serwer,
             ("POST", "/api/dostep/sprawdz"): self._dostep_sprawdz,
+            ("POST", "/api/procesy/porzadek"): self._porzadek_procesow,
             ("POST", "/api/sesja/aktywnosc"): self._aktywnosc,
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,
             **{("GET", sciezka): lambda sciezka=sciezka: self._plik_aplikacji(sciezka) for sciezka in PLIKI_APLIKACJI},

@@ -77,6 +77,7 @@ def _rekordy(k: Kontekst) -> list[dict[str, Any]]:
                 dane = {}
             rekordy.append({
                 "konto": konto.name,
+                "katalog": str(katalog),
                 "identyfikator": dane.get("session_id"),
                 "nazwa": dane.get("nazwa"),
                 "cwd": dane.get("cwd"),
