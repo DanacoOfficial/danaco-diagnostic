@@ -98,6 +98,7 @@ class PodstawaLogowania(PodstawaUwierzytelniania):
         self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), adres_publiczny=PUBLICZNY)
         self.uw = Uwierzytelnianie(self.u, self.zegar, self.zegar_unix)
         self.uw.zwloka_po_bledzie_s = 0.0
+        self.uw.zwloka_przy_spowolnieniu_s = 0.0
         self.wiadomosci: list[Any] = []
         self.profil = Profil(self.katalog / "wlasciciel.json", "wlasciciel@example.pl")
         poczta = Poczta(UstawieniaPoczty("poczta.example.pl", 587, "noreply@example.pl", self.katalog / "haslo"), wyslij_smtp=self.wiadomosci.append)

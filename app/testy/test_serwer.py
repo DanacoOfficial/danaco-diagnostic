@@ -58,6 +58,7 @@ class PodstawaSerwera(PodstawaUwierzytelniania):
         self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), adresy_strony=["http://127.0.0.1:18999", "http://10.77.0.2:8960"])
         self.uw = Uwierzytelnianie(self.u, self.zegar, self.zegar_unix)
         self.uw.zwloka_po_bledzie_s = 0.0
+        self.uw.zwloka_przy_spowolnieniu_s = 0.0
         self.akcje = Akcje(self.u, self.uw, FalszywiSasiedzi(), sciezka_zrzutu_pamieci=str(self.katalog / "drop_caches"))
         self.usluga = FalszywaUsluga(self.u, self.akcje, self.uw)
         self.wiadomosci: list[Any] = []
@@ -315,6 +316,7 @@ class TestBramy(PodstawaSerwera):
         self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), adresy_strony=["http://127.0.0.1:18999"], adres_publiczny=self.PUBLICZNY)
         self.uw = Uwierzytelnianie(self.u, self.zegar, self.zegar_unix)
         self.uw.zwloka_po_bledzie_s = 0.0
+        self.uw.zwloka_przy_spowolnieniu_s = 0.0
         self.akcje = Akcje(self.u, self.uw, FalszywiSasiedzi(), sciezka_zrzutu_pamieci=str(self.katalog / "drop_caches"))
         self.usluga = FalszywaUsluga(self.u, self.akcje, self.uw)
         self.usluga.logowanie = self.logowanie_probne(self.u, self.uw)

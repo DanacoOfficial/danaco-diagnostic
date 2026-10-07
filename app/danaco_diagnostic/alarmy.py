@@ -406,7 +406,8 @@ class Zbieracz:
             return
         if not kopie.get("zadania") or kopie.get("zmierzono") is None:
             return
-        zakonczone = [s for s in _lista(kopie.get("sesje")) if s.get("stan") in ("success", "warning", "failed")]
+        zakonczone = [s for s in _lista(kopie.get("sesje")) if s.get("stan") in ("success", "warning", "failed")
+                      and (s.get("rodzaj") or "backup").lower() == "backup"]
         ostatnia = zakonczone[0] if zakonczone else None
         udana = kopie.get("ostatnia_udana")
         wiek = self.k.teraz_unix() - unix_z_iso(udana) if udana else None

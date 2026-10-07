@@ -209,13 +209,17 @@ with open(plik, encoding="utf-8") as zrodlo:
 with open(szablon, encoding="utf-8") as zrodlo:
     brakujace = {k: v for k, v in json.load(zrodlo).items() if k not in dane}
 dane.update(brakujace)
+# Pola wycofane: reguły kosza program czyta teraz z samej nakładki rm.
+wycofane = [k for k in ("kosz_zakres", "kosz_wyjatki") if k in dane]
+for klucz in wycofane:
+    del dane[klucz]
 siec = dane.get("siec")
 publiczny = None
 if isinstance(siec, dict) and "publiczny" in siec and siec["publiczny"] is None:
     # Interfejs trasy domyślnej (/proc/net/route: cel 00000000) to wyjście do internetu.
     with open("/proc/net/route", encoding="ascii") as trasy:
         publiczny = next((w.split()[0] for w in list(trasy)[1:] if w.split()[1] == "00000000"), None)
-if dane.get("wyjscie") == wyjscie and dane.get("serwer") == serwer and publiczny is None and not brakujace:
+if dane.get("wyjscie") == wyjscie and dane.get("serwer") == serwer and publiczny is None and not brakujace and not wycofane:
     raise SystemExit(0)
 dane["wyjscie"], dane["serwer"] = wyjscie, serwer
 if publiczny:

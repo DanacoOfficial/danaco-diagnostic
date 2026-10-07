@@ -13,6 +13,8 @@ import json
 import mimetypes
 import os
 import pwd
+import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -46,15 +48,64 @@ CHRONIONE = frozenset({
 
 @dataclass(frozen=True)
 class ZasadyKosza:
-    """Jak nakładka rm tego serwera traktuje ścieżki: `zakres` (None = całe drzewo) trafia do kosza, poza zakresem
-    i we `wyjatki` (wzorce fnmatch) nakładka kasuje od razu."""
+    """Jak nakładka rm tego serwera traktuje ścieżki: `zakres` (None = całe drzewo) trafia do kosza, a poza zakresem
+    i we `wyjatki` (wzorce jak w `case` powłoki) nakładka kasuje od razu. `bez_symlinkow` — nakładka nie rozwija
+    dowiązań (`realpath -s`); inaczej rozwija katalog nadrzędny. Reguły czyta się z samej nakładki (`z_nakladki`),
+    żeby nie rozjechały się z nią, gdy ktoś ją zmieni."""
 
     program: Path | None
     zakres: tuple[str, ...] | None = None
     wyjatki: tuple[str, ...] = ()
+    bez_symlinkow: bool = False
+    rozpoznane: bool = True
+
+    @classmethod
+    def z_nakladki(cls, program: Path | None) -> "ZasadyKosza":
+        """Reguły z tablic WYJATKI i ZAKRES oraz wzorców `case … POMIN=1` nakładki. Gdy nakładki nie da się odczytać,
+        nic nie uchodzi za przeniesione do kosza (każde usunięcie wymaga potwierdzenia trwałego)."""
+        if program is None:
+            return cls(None, rozpoznane=False)
+        try:
+            tekst = Path(program).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return cls(program, rozpoznane=False)
+        zmienne = dict(re.findall(r"^([A-Z_]+)=([^\s(]+)\s*$", tekst, re.M))
+
+        def rozwin(slowo: str) -> str:
+            slowo = slowo.strip().strip('"').strip("'")
+            return re.sub(r"\$\{?([A-Z_]+)\}?", lambda m: zmienne.get(m.group(1), m.group(0)), slowo)
+
+        def tablica(nazwa: str) -> list[str] | None:
+            dopasowanie = (re.search(rf"^{nazwa}=\(([^)\n]*)\)[ \t]*$", tekst, re.M)
+                           or re.search(rf"^{nazwa}=\((.*?)^\)", tekst, re.M | re.S))
+            if not dopasowanie:
+                return None
+            slowa = []
+            for wiersz in dopasowanie.group(1).splitlines():
+                slowa += shlex.split(wiersz.split("#", 1)[0]) if wiersz.split("#", 1)[0].strip() else []
+            return [rozwin(s) for s in slowa]
+
+        wyjatki = tablica("WYJATKI")
+        if wyjatki is None:
+            return cls(program, rozpoznane=False)
+        zakres = tablica("ZAKRES")
+        zakres_sciezek: tuple[str, ...] | None = None
+        if zakres is not None:
+            zakres_sciezek = tuple(s for para in zakres for s in para.split("|") if s.startswith("/"))
+        for wiersz in tekst.splitlines():
+            dopasowanie = re.match(r"^\s*([^#()$][^()$]*)\)\s*POMIN=1", wiersz)
+            if dopasowanie:
+                wyjatki += [w.strip() for w in dopasowanie.group(1).split("|") if w.strip().startswith(("/", "*"))]
+        return cls(program, zakres_sciezek, tuple(w for w in wyjatki if w.startswith(("/", "*"))),
+                   bez_symlinkow="realpath -s" in tekst)
 
     def do_kosza(self, p: str) -> bool:
-        pelna = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
+        if not self.rozpoznane:
+            return False
+        if self.bez_symlinkow:
+            pelna = os.path.normpath(p)
+        else:
+            pelna = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
         przodkowie = [pelna]
         while przodkowie[-1] != "/":
             przodkowie.append(os.path.dirname(przodkowie[-1]))
@@ -85,7 +136,10 @@ def nazwa_pliku(tekst: Any) -> str:
 
 
 def _chroniona(p: str) -> None:
-    if p == "/" or p.count("/") == 1 or p in CHRONIONE or fnmatch.fnmatchcase(p, "/usr/*"):
+    """Ochrona działa na ścieżce podanej i na rzeczywistej (z rozwiniętymi dowiązaniami w katalogu nadrzędnym), więc
+    np. /lib/x86_64-linux-gnu (dowiązanie /lib → /usr/lib) jest chroniony tak samo jak /usr/lib/x86_64-linux-gnu."""
+    rzeczywista = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
+    if any(s == "/" or s.count("/") == 1 or s in CHRONIONE or fnmatch.fnmatchcase(s, "/usr/*") for s in (p, rzeczywista)):
         raise BladPliku("sciezka-chroniona", f"Katalogu {p} nie można usunąć ani zmienić jego nazwy.")
 
 

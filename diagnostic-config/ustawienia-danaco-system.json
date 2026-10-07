@@ -14,8 +14,6 @@
   "srodowiska_kod": null,
   "kosz": "/danaco/kosz",
   "rm_kosz": "/danaco/uslugi/kosz/bin/rm",
-  "kosz_zakres": null,
-  "kosz_wyjatki": ["/proc", "/sys", "/dev", "/run", "/tmp", "/var/tmp", "/danaco/kosz", "/var/cache", "/var/lib/apt", "/var/log", "/srv/dane/kopie"],
   "sesje": "/danaco/sesje",
   "siec": {
     "publiczny": "ens3",

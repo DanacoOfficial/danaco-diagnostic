@@ -80,3 +80,20 @@ class TestAlarmowKopii(PrzypadekZKatalogiem):
         self.assertEqual(self.alarmy_kopii({"dostepne": False, "brak_agenta": True}), [])
         self.assertEqual(self.alarmy_kopii({"dostepne": True, "zadania": [], "sesje": [], "ostatnia_udana": None, "zmierzono": None}), [])
         self.assertEqual([a["poziom"] for a in self.alarmy_kopii({"dostepne": False, "powod": "Agent nie odpowiada."})], ["ostrzezenie"])
+
+
+class TestKopiiInnegoTypu(PrzypadekZKatalogiem):
+    def test_udana_kopia_zza_listy_innych_sesji(self) -> None:
+        wiersze = ["Job name  Type  ID  State  Created at  Started at  Finished at"]
+        for godzina in range(12):
+            wiersze.append(f"z  Restore  {{r{godzina}}}  Success  2026-10-07 {godzina:02d}:00  2026-10-07 {godzina:02d}:00  2026-10-07 {godzina:02d}:10")
+        wiersze.append("z  Backup  {b1}  Success  2026-10-06 22:00  2026-10-06 22:00  2026-10-06 23:00")
+        tekst = "\n".join(wiersze) + "\n"
+
+        def wykonaj(argv, czas_s):
+            if "session" in argv and "list" in argv:
+                return 0, tekst
+            return wykonawca(argv, czas_s)
+        wynik = kopie.zmierz(wykonaj)
+        self.assertEqual(len(wynik["sesje"]), kopie.MAKS_SESJI)
+        self.assertIsNotNone(wynik["ostatnia_udana"])

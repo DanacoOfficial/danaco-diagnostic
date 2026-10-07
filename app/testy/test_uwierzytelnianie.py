@@ -36,6 +36,7 @@ class PodstawaUwierzytelniania(PrzypadekZKatalogiem):
         u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), **ustawienia)
         wynik = Uwierzytelnianie(u, self.zegar, self.zegar_unix)
         wynik.zwloka_po_bledzie_s = 0.0
+        wynik.zwloka_przy_spowolnieniu_s = 0.0
         return wynik
 
     def kod(self, funkcja, *argumenty) -> str:
@@ -239,6 +240,7 @@ class TestHasla(PodstawaUwierzytelniania):
         (self.katalog / "haslo" / "skrot").write_text(json.dumps({**modul.SCRYPT, "sol": sol.hex(), "skrot": wynik.hex()}), encoding="utf-8")
         u = Uwierzytelnianie(ustawienia_probne(self.katalog, haslo_modul=str(kopia)), self.zegar, self.zegar_unix)
         u.zwloka_po_bledzie_s = 0.0
+        u.zwloka_przy_spowolnieniu_s = 0.0
         self.assertEqual(u.dostepnosc(), (True, None, None))
         u.sprawdz_haslo(HASLO_PROBNE, "a")
         self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", "a"), "zle-haslo")
@@ -282,6 +284,16 @@ class TestLimituProb(PodstawaUwierzytelniania):
             self.kod(u.sprawdz_haslo, "zle-haslo-xx", f"10.0.{numer // 4}.{numer % 4}")
         u.sprawdz_haslo(HASLO_PROBNE, "10.9.9.9")
         self.assertTrue(u.dostepnosc()[0])
+
+    def test_spowolnienie_przy_zgadywaniu_z_wielu_adresow(self) -> None:
+        u = self.uwierzytelnianie()
+        u.zwloka_przy_spowolnieniu_s = 7.0
+        for numer in range(20):
+            self.kod(u.sprawdz_haslo, "zle-haslo-xx", f"10.1.{numer}.1")
+        with mock.patch("danaco_diagnostic.uwierzytelnianie.time.sleep") as spij:
+            self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.2.0.1")
+            u.sprawdz_haslo(HASLO_PROBNE, "10.3.0.1")
+        spij.assert_called_once_with(7.0)
 
     def test_zwloka_po_bledzie(self) -> None:
         u = self.uwierzytelnianie()

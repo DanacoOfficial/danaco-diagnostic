@@ -313,7 +313,8 @@ Operacje wykonuje `danaco-diagnostic pliki <operacja> '<JSON>'` (moduł `eksplor
 przez `systemd-run --pipe` (poza piaskownicą usługi), na pozostałych przez SSH i `sudo -n`. Edycja: pliki UTF-8 do 2 MiB,
 zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns`), zachowuje prawa i właściciela. Usuwanie wyłącznie przez
 nakładkę rm serwera (`rm_kosz` w ustawieniach; bez niej odmowa `kosz-niedostepny`); gdzie nakładka naprawdę
-przenosi do kosza, mówią `kosz_zakres` (null = całe drzewo) i `kosz_wyjatki` (wzorce kasowane od razu) — poza koszem
+przenosi do kosza, program odczytuje z samej nakładki (tablice `WYJATKI`, `ZAKRES` i wzorce `case … POMIN=1`; nakładki
+nie da się odczytać — każde usunięcie wymaga potwierdzenia trwałego) — poza koszem
 odmowa `bez-kosza`, a strona pyta osobno o „Usuń na stałe” (`trwale: true`); `/`, `/etc`, `/usr`, `/danaco` i inne
 katalogi główne są chronione przed usunięciem i zmianą nazwy. Każda zmiana i pobranie trafiają do dziennika akcji
 (`pliki-<operacja>`). Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB).

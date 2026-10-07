@@ -247,3 +247,65 @@ class TestPrzerwanegoWysylania(PrzypadekZKatalogiem):
         watek.join(10)
         self.assertFalse(watek.is_alive(), "wątek wysyłania zawisł")
         self.assertEqual(wynik, ["przerwane"])
+
+
+class TestRegulKoszaZNakladki(PrzypadekZKatalogiem):
+    NAKLADKA_NEXUS = """#!/bin/bash
+KOSZ=/danaco/kosz
+WYJATKI=(
+  /proc /sys        # pseudo
+  /tmp
+  # dane klientów znikają od razu
+  /danaco-projects/klienci/uzytkownicy
+)
+  PELNA="$(realpath -s -- "$arg")"
+  case "$PELNA" in
+    /danaco/cache/konta/*/tmp | /danaco/cache/konta/*/tmp/*) POMIN=1 ;;
+    */.danaco-kosz | */.danaco-kosz/*) POMIN=1 ;;
+  esac
+  for w in "${WYJATKI[@]}"; do
+    case "$PELNA" in "$w"|"$w"/*) POMIN=1; break ;; esac
+  done
+"""
+    NAKLADKA_ZAKRES = """#!/bin/bash
+DYSK=/srv/dysk
+ZAKRES=(
+  "/danaco-projects|$DYSK/projects"
+)
+WYJATKI=()
+  case "$WIDOK" in
+    /danaco-user/*/tmp | /danaco-user/*/tmp/*) POMIN=1 ;;
+  esac
+"""
+
+    def zasady(self, tresc: str) -> e.ZasadyKosza:
+        plik = self.katalog / "rm"
+        plik.write_text(tresc, encoding="utf-8")
+        return e.ZasadyKosza.z_nakladki(plik)
+
+    def test_wyjatki_i_wzorce_z_nakladki(self) -> None:
+        z = self.zasady(self.NAKLADKA_NEXUS)
+        self.assertTrue(z.rozpoznane and z.bez_symlinkow)
+        self.assertIsNone(z.zakres)
+        for sciezka, do_kosza in (("/etc/hosts", True), ("/tmp/a", False), ("/danaco-projects/klienci/uzytkownicy/x", False),
+                                  ("/danaco/cache/konta/admin/tmp/a", False), ("/srv/x/.danaco-kosz/y", False), ("/proc", False)):
+            with self.subTest(sciezka=sciezka):
+                self.assertEqual(z.do_kosza(sciezka), do_kosza)
+
+    def test_zakres_z_nakladki_i_zmienne(self) -> None:
+        z = self.zasady(self.NAKLADKA_ZAKRES)
+        self.assertEqual(z.zakres, ("/danaco-projects", "/srv/dysk/projects"))
+        self.assertTrue(z.do_kosza("/danaco-projects/a/b"))
+        self.assertFalse(z.do_kosza("/etc/hosts"))
+
+    def test_nieczytelna_nakladka_niczego_nie_uznaje_za_kosz(self) -> None:
+        for zasady in (e.ZasadyKosza.z_nakladki(self.katalog / "brak"), self.zasady("#!/bin/sh\nexec /usr/bin/rm \"$@\"\n"), e.ZasadyKosza.z_nakladki(None)):
+            self.assertFalse(zasady.do_kosza("/danaco-projects/a"))
+
+    def test_ochrona_dziala_przez_dowiazanie(self) -> None:
+        lib = Path("/lib")
+        if not lib.is_symlink() or not (lib / "x86_64-linux-gnu").exists():
+            self.skipTest("brak dowiązania /lib → /usr/lib")
+        with self.assertRaises(BladPliku) as kontekst:
+            e.zmien_nazwe("/lib/x86_64-linux-gnu", "x")
+        self.assertEqual(kontekst.exception.kod, "sciezka-chroniona")

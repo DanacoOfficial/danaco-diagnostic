@@ -12,8 +12,6 @@
   "srodowiska_kod": null,
   "kosz": "/danaco/kosz",
   "rm_kosz": "/danaco-services/trash-fs/app/bin/rm",
-  "kosz_zakres": ["/danaco-projects", "/danaco-config/repositories", "/danaco-user", "/danaco-cloud"],
-  "kosz_wyjatki": ["/danaco-user/*/tmp"],
   "sesje": "/danaco/sesje",
   "siec": {
     "publiczny": "enp6s0",

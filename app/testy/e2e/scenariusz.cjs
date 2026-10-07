@@ -9,6 +9,8 @@ const { chromium } = require("playwright");
 const [, , katalog, port, zrzuty] = process.argv;
 const ADRES = `http://127.0.0.1:${port}`;
 const PROBA = "/tmp/danaco-e2e-" + Date.now();
+// Nazwa katalogu próbnego dla sprzątania w uruchom.sh (gdy test przerwie się przed usunięciem go ze strony).
+fs.writeFileSync(path.join(katalog, "katalog-probny"), PROBA);
 let nieudane = 0;
 
 function wynik(nazwa, ok, szczegoly) {

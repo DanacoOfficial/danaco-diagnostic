@@ -74,6 +74,7 @@ class PodstawaAkcji(PodstawaUwierzytelniania):
         )
         self.uw = Uwierzytelnianie(self.u, self.zegar, self.zegar_unix)
         self.uw.zwloka_po_bledzie_s = 0.0
+        self.uw.zwloka_przy_spowolnieniu_s = 0.0
         self.akcje = Akcje(self.u, self.uw, self.sasiedzi, wykonawca=self.wykonawca, sciezka_zrzutu_pamieci=str(self.katalog / "drop_caches"))
 
     def wykonawca(self, argv: list[str], czas_s: float) -> tuple[int, str]:

@@ -98,12 +98,13 @@ def zmierz(wykonaj_w_piaskownicy: Wykonawca) -> dict[str, Any]:
             "rozpoczeto": _czas(wiersz.get("Started at")), "zakonczono": _czas(wiersz.get("Finished at")), "blad": None,
         })
     sesje.sort(key=lambda s: s["rozpoczeto"] or "", reverse=True)
+    # Ostatnia udana kopia liczona ze wszystkich sesji kopii (typ Backup), zanim lista zostanie przycięta do pokazania.
+    udane = [s for s in sesje if s["stan"] in ("success", "warning") and s["zakonczono"] and (s["rodzaj"] or "").lower() == "backup"]
     sesje = sesje[:MAKS_SESJI]
     for sesja in sesje:
         if sesja["stan"] == "failed" and sesja["id"]:
             sesja["blad"] = _blad_sesji(wykonaj, sesja["id"])
             break  # błąd czytany tylko dla najnowszej nieudanej sesji
-    udane = [s for s in sesje if s["stan"] in ("success", "warning") and s["zakonczono"] and (s["rodzaj"] or "").lower() == "backup"]
     return {
         "dostepne": True, "zadania": zadania, "sesje": sesje,
         "ostatnia_udana": udane[0]["zakonczono"] if udane else None,

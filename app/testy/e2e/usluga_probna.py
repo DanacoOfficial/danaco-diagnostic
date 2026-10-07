@@ -1,7 +1,8 @@
 """Usługa diagnostyki do testu od początku do końca: prawdziwy kod, prawdziwe serwery, osobny port i katalog roboczy.
 
-Uruchamiana jako root (operacje na plikach idą przez systemd-run i SSH tak jak w usłudze produkcyjnej; na tym serwerze
-wykonuje je testowana wersja, na pozostałych — wersja tam zainstalowana), ale nie dotyka plików usługi produkcyjnej: strona, stan, dziennik akcji, profil i ustawienia leżą w katalogu roboczym testu. Hasło
+Uruchamiana jako root (operacje na plikach idą przez systemd-run i SSH tak jak w usłudze produkcyjnej; wykonuje je
+testowana wersja — na tym serwerze z katalogu wersji, na pozostałych z kopii wysłanej przez uruchom.sh), ale nie dotyka
+plików usługi produkcyjnej: strona, stan, dziennik akcji, profil i ustawienia leżą w katalogu roboczym testu. Hasło
 właściciela jest próbne (moduł hasła w katalogu roboczym), a wiadomości e-mail zamiast na serwer poczty trafiają do
 `<katalog>/poczta/` jako pliki .eml (z wersją tekstową obok, .txt). Uruchomienie: `python3 testy/e2e/usluga_probna.py <katalog-roboczy> <port>`.
 """

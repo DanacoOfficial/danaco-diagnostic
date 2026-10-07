@@ -42,16 +42,16 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
   `mail.danaco-group.pl:587` sprawdzone.
 
 ## Projekt etapu 1
-- Usługa: dodatkowy nasłuch `127.0.0.1:9182` tylko dla bramy Caddy; adres klienta z `X-Forwarded-For`, bez
+- Usługa: dodatkowy nasłuch tylko dla bramy Caddy (do 07.10.2026 `127.0.0.1:9182`, potem gniazdo `/run/danaco-diagnostic/brama.sock`); adres klienta z `X-Forwarded-For`, bez
   wyjątku dla narzędzi lokalnych, wymagany nagłówek `Origin`.
 - Logowanie: hasło → logowanie wstępne (5 min) → Windows Hello (WebAuthn, tylko pod adresem publicznym) albo
   kod z e-maila (6 cyfr, 10 min, 5 prób) → sesja. Po logowaniu kodem strona proponuje dodanie urządzenia.
   E-mail do właściciela przy logowaniu kodem i przy dodaniu urządzenia.
 - Profil właściciela: `/etc/danaco/danaco-diagnostic/wlasciciel.json` (e-mail, urządzenia WebAuthn), root 0600.
-- Brama: `/etc/caddy/witryny/diagnostyka.caddy` → `127.0.0.1:9182`; wystawienie dopiero po działającym drugim
-  kroku.
+- Brama: `/etc/caddy/witryny/diagnostyka.caddy` → od 07.10.2026 `unix//run/danaco-diagnostic/brama.sock`
+  (wcześniej `127.0.0.1:9182`); wystawienie dopiero po działającym drugim kroku.
 
-- 06.10.2026 ok. 20:15 UTC: kod etapu 1 na gałęzi `rozbudowa-etap-1` (commit `018bf9c`, wysłana na GitHub).
+- 06.10.2026, przed wdrożeniem etapu 1: kod etapu 1 na gałęzi `rozbudowa-etap-1` (commit `018bf9c`, wysłana na GitHub).
   Wdrożona produkcja nadal na `main` (`83d3f0b`): logowanie samym hasłem, bez bramy.
 
 - 06.10.2026 ok. 19:50 UTC: etap 1 scalony do `main` (`b164ce3`) i wdrożony na oba serwery; żywe ustawienia
@@ -99,7 +99,7 @@ Do zrobienia w etapie 1, po kolei:
    Scenariusze Playwright i atrapa `stub-api.cjs`: nowe trasy; Windows Hello przez wirtualny uwierzytelniacz CDP
    (`WebAuthn.enable`, `WebAuthn.addVirtualAuthenticator`) albo test samego przepływu kodu.
 4. [gotowe `7a30a2b`; jednostka: `ReadWritePaths=-/etc/danaco/danaco-diagnostic`, bo `ProtectSystem=full` blokuje zapis profilu] README programu (logowanie dwuetapowe, brama, poczta, profil) i `diagnostic-config/ustawienia-danaco-nexus.json`:
-   `"port_bramy": 9182`, `"adres_publiczny": "https://diagnostyka.danaco-group.pl"`,
+   `"port_bramy": 9182` (od 07.10.2026 `"gniazdo_bramy"`), `"adres_publiczny": "https://diagnostyka.danaco-group.pl"`,
    `"email_wlasciciela": "dnaharnowicz@danaco-group.pl"`, `"poczta": {"serwer": "mail.danaco-group.pl", "port": 587,
    "nadawca": "noreply@danaco-group.pl", "plik_hasla": "/etc/danaco/danaco-diagnostic/poczta.haslo"}`. Uwaga: żywe
    ustawienia to `/etc/danaco/danaco-diagnostic/ustawienia.json` (dowiązanie do katalogu wyjścia) — instalator
@@ -108,7 +108,7 @@ Do zrobienia w etapie 1, po kolei:
    i z `DANACO_TESTY_PRZEGLADARKA=1 … -p test_strona_przegladarka.py`), scalenie do `main`, wdrożenie
    `app/danaco-diagnostic-zainstaluj --zdalnie danaco-server`, próba logowania kodem na żywo (wiadomość przyjdzie
    na dnaharnowicz@danaco-group.pl — uprzedzić właściciela).
-6. Brama: `/etc/caddy/witryny/diagnostyka.caddy` (wzór: inne pliki w tym katalogu; `reverse_proxy 127.0.0.1:9182`,
+6. Brama: `/etc/caddy/witryny/diagnostyka.caddy` (wzór: inne pliki w tym katalogu; `reverse_proxy 127.0.0.1:9182`, od 07.10.2026 `reverse_proxy unix//run/danaco-diagnostic/brama.sock`,
    nagłówki bezpieczeństwa, HSTS), `caddy validate`, przeładowanie przez gniazdo `unix//run/caddy/admin.sock`,
    sprawdzenie `https://diagnostyka.danaco-group.pl` z zewnątrz, potem pierwsze dodanie urządzenia przez
    właściciela (komputer: twarz, telefon: odcisk palca).
@@ -208,7 +208,7 @@ Do zrobienia w etapie 1, po kolei:
   (obcy nie odetnie właściciela), reset hasła z limitem na adres; usuwanie poza koszem tylko po „Usuń na stałe”
   (`kosz_zakres`, `kosz_wyjatki`), szersza ochrona katalogów; drobne (katalogi wersji tylko do odczytu, bity
   wykonania po instalacji, limit 4 GB, kopie tylko typu Backup, opisy katalogów, sprzątanie testu przez kosz).
-  Zostaje: brama na 127.0.0.1:9182 ufa X-Forwarded-For od procesów lokalnych (tylko obejście limitu prób z tego serwera).
+  Wtedy zostało: brama na 127.0.0.1:9182 ufała X-Forwarded-For od procesów lokalnych — rozwiązane wpisem niżej (gniazdo).
 
 - 07.10.2026 ok. 02:20 UTC, incydent: nowe pola ustawień (`kosz_zakres`, `kosz_wyjatki`) dopisane do żywych ustawień
   PRZED wydaniem wersji, która je zna; nieudany przedsionek i cofnięcie do `591d0a1` uruchomiły starą wersję z nowymi
@@ -224,6 +224,13 @@ Do zrobienia w etapie 1, po kolei:
 
 - 07.10.2026: ostatni punkt weryfikacji — brama przez gniazdo uniksowe `/run/danaco-diagnostic/brama.sock`
   (0660, grupa caddy) zamiast 127.0.0.1:9182; Caddy `reverse_proxy unix//…`; przedsionek bez bramy.
+
+- 07.10.2026 ok. 03:12 UTC: wydanie `0ec3892` (brama przez gniazdo, port 9182 zamknięty).
+- 07.10.2026: druga weryfikacja agentem (`/danaco/wymiana/admin/raport-weryfikacji-diagnostyki-2.md`) i poprawki:
+  reguły kosza czytane z samej nakładki rm (`ZasadyKosza.z_nakladki`; pola `kosz_zakres`/`kosz_wyjatki` wycofane,
+  instalator je usuwa), ochrona katalogów także przez dowiązania, sprzątanie przedsionka bez ukrywania błędów (także
+  katalog próbny po przerwanym teście), ostatnia udana kopia liczona przed przycięciem listy, spowolnienie (bez blokady)
+  przy zgadywaniu hasła z wielu adresów, opisy.
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

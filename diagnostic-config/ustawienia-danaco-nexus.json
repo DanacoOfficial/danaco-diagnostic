@@ -20,8 +20,6 @@
   "srodowiska_kod": "/danaco/uslugi/srodowiska",
   "kosz": "/danaco/kosz",
   "rm_kosz": "/danaco/programy/bin/rm",
-  "kosz_zakres": null,
-  "kosz_wyjatki": ["/proc", "/sys", "/dev", "/run", "/tmp", "/var/tmp", "/danaco/kosz", "/var/cache", "/var/lib/apt", "/var/log", "/srv/dane/kopie", "/danaco/nexus/aplikacja/produkcja/uzytkownicy", "/danaco/nexus/aplikacja/produkcja/dane/praca", "/danaco/nexus/aplikacja/produkcja/dane/tmp", "/danaco/nexus/aplikacja/produkcja/dane/run", "/danaco/poczta", "/danaco/nexus/nexus-ai/.tmp"],
   "sesje": "/danaco/sesje",
   "siec": {
     "publiczny": "enp6s0",

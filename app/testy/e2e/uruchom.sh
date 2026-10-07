@@ -19,9 +19,21 @@ mapfile -t SERWERY < <(sudo -n /usr/bin/python3 -I -c "import json; d=json.load(
 ZDALNY="/tmp/danaco-przedsionek-$(basename "$ROBOCZY")"
 
 sprzatanie() {
-	local alias
+	local alias proba=""
+	[ ! -f "$ROBOCZY/katalog-probny" ] || proba=$(cat "$ROBOCZY/katalog-probny")
+	if [[ "$proba" =~ ^/tmp/danaco-e2e-[0-9]+$ ]]; then
+		# Katalog próbny zostaje tylko, gdy test przerwał się przed jego usunięciem ze strony.
+		if [ -e "$proba" ]; then sudo -n chown -R "$(id -u):$(id -g)" -- "$proba" && rm -r -- "$proba"; fi
+		for alias in "${SERWERY[@]}"; do
+			ssh -o BatchMode=yes "$alias" "[ ! -e $proba ] || { sudo -n chown -R \$(id -u):\$(id -g) $proba && bash -lc 'rm -r -- $proba'; }" \
+				|| echo "UWAGA: nie udało się usunąć $proba na $alias" >&2
+		done
+	fi
 	for alias in "${SERWERY[@]}"; do
-		ssh -o BatchMode=yes "$alias" "sudo -n chown -R \$(id -u):\$(id -g) $ZDALNY 2>/dev/null; bash -lc 'rm -rf -- $ZDALNY'" || true
+		# Kopia wersji ma katalogi tylko do odczytu (jak w wersje/): najpierw zapis, potem rm tamtego serwera.
+		if ! ssh -o BatchMode=yes "$alias" "sudo -n chown -R \$(id -u):\$(id -g) $ZDALNY && chmod -R u+w $ZDALNY && bash -lc 'rm -r -- $ZDALNY'"; then
+			echo "UWAGA: nie udało się usunąć $ZDALNY na $alias" >&2
+		fi
 	done
 	sudo -n systemctl stop "$JEDNOSTKA" 2>/dev/null || true
 	sudo -n systemctl reset-failed "$JEDNOSTKA" 2>/dev/null || true

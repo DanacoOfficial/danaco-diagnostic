@@ -33,6 +33,11 @@ MAKS_TOKENOW = 20
 LIMIT_BLEDOW_ADRESU = 5
 OKNO_BLEDOW_ADRESU_S = 900
 ZWLOKA_PO_BLEDZIE_S = 2.0
+# Zgadywanie hasła z wielu adresów naraz: po tylu błędach w godzinie (łącznie) każdy kolejny błąd czeka dłużej.
+# To spowolnienie, nie blokada — poprawne hasło przechodzi od razu, więc obcy nie odetnie właściciela.
+PROG_SPOWOLNIENIA_LACZNIE = 20
+OKNO_SPOWOLNIENIA_S = 3600
+ZWLOKA_PRZY_SPOWOLNIENIU_S = 10.0
 MAKS_DLUGOSC_HASLA = 256
 TOLERANCJA_CZASU_S = 30
 WAZNOSC_NONCE_S = 120
@@ -123,6 +128,8 @@ class Uwierzytelnianie:
         self._bledy_adresow: dict[str, deque[float]] = {}
         self._blokady_adresow: dict[str, float] = {}
         self.zwloka_po_bledzie_s = ZWLOKA_PO_BLEDZIE_S
+        self.zwloka_przy_spowolnieniu_s = ZWLOKA_PRZY_SPOWOLNIENIU_S
+        self._bledy_lacznie: deque[float] = deque()
 
     # --- moduł hasła ---------------------------------------------------------------------------
 
@@ -187,6 +194,14 @@ class Uwierzytelnianie:
             if len(adres) >= LIMIT_BLEDOW_ADRESU:
                 self._blokady_adresow[zrodlo] = teraz + OKNO_BLEDOW_ADRESU_S
                 adres.clear()
+            self._bledy_lacznie.append(teraz)
+            while self._bledy_lacznie and teraz - self._bledy_lacznie[0] > OKNO_SPOWOLNIENIA_S:
+                self._bledy_lacznie.popleft()
+
+    def _zwloka_po_bledzie(self) -> float:
+        with self._blokada:
+            spowolnienie = len(self._bledy_lacznie) >= PROG_SPOWOLNIENIA_LACZNIE
+        return self.zwloka_przy_spowolnieniu_s if spowolnienie else self.zwloka_po_bledzie_s
 
     def _wyczysc_bledy_adresu(self, zrodlo: str) -> None:
         with self._blokada:
@@ -196,7 +211,8 @@ class Uwierzytelnianie:
         """Przechodzi bez wyjątku tylko przy poprawnym haśle; błędne liczy do limitów i opóźnia odpowiedź.
 
         Sprawdzenia idą po kolei: równoczesne próby (każda z własnym tokenem) czekają, aż poprzednia zapisze swój
-        wynik, więc limit 5 błędów z adresu i 10 łącznie obowiązuje też wtedy, gdy wiele prób przyjdzie naraz.
+        wynik, więc limit 5 błędów z adresu obowiązuje też wtedy, gdy wiele prób przyjdzie naraz. Przy wielu błędach
+        łącznie (z różnych adresów) błędna próba czeka dłużej, poprawna przechodzi bez czekania.
         """
         with self._kolejka_hasel:
             self.sprawdz_blokady(zrodlo)
@@ -220,7 +236,7 @@ class Uwierzytelnianie:
                 self._wyczysc_bledy_adresu(zrodlo)
                 return
             self._zapisz_blad_hasla(zrodlo)
-        time.sleep(self.zwloka_po_bledzie_s)
+        time.sleep(self._zwloka_po_bledzie())
         raise BladAkcji("zle-haslo", "Nieprawidłowe hasło.")
 
     def ustaw_haslo(self, nowe: Any) -> None:
