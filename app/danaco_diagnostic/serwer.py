@@ -71,7 +71,6 @@ STATUSY_BLEDOW = {
     "za-duzy": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
     "brak-dostepu": HTTPStatus.FORBIDDEN,
     "sciezka-chroniona": HTTPStatus.FORBIDDEN,
-    "kosz-niedostepny": HTTPStatus.CONFLICT,
     "usuwanie-nieudane": HTTPStatus.INTERNAL_SERVER_ERROR,
     "przerwane": HTTPStatus.BAD_REQUEST,
     "blad-systemu": HTTPStatus.INTERNAL_SERVER_ERROR,

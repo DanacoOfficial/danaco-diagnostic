@@ -297,7 +297,7 @@ class Uwierzytelnianie:
             raise BladAkcji("haslo-za-krotkie", f"Nowe hasło musi mieć od {minimum} do {MAKS_DLUGOSC_HASLA} znaków.")
         try:
             modul.zapisz(nowe, tylko_nowe=False)
-        except Exception as blad:  # noqa: BLE001 — moduł innego zespołu; błąd zapisu nie może zatrzymać usługi
+        except Exception as blad:  # moduł innego zespołu; błąd zapisu nie może zatrzymać usługi
             dziennik.blad_zrodla("haslo-zapis", blad)
             raise BladAkcji("blad-wykonania", "Nie udało się zapisać nowego hasła.") from blad
         self._wyczysc_bledy()

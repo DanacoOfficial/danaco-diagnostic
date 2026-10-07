@@ -10,9 +10,9 @@
   ],
   "haslo_modul": null,
   "srodowiska_kod": null,
-  "kosz": "/danaco/kosz",
+  "kosz": "/danaco-trash",
   "rm_kosz": "/danaco-services/trash-fs/app/bin/rm",
-  "sesje": "/danaco/sesje",
+  "sesje": "/danaco-user/sessions",
   "siec": {
     "publiczny": "enp6s0",
     "vrack": "enp7s0",

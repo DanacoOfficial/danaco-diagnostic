@@ -1,0 +1,6 @@
+# Reguły, do których odwołują się komentarze `noqa` w kodzie (szerokie except, błędy wzorców, kolejność importów w
+# skrypcie testu E2E, nazwy argumentów metod); RUF100 pilnuje, żeby nie zostawały zbędne `noqa`.
+line-length = 130
+
+[lint]
+select = ["E4", "E7", "E9", "F", "BLE", "B", "E402", "N805", "RUF100"]

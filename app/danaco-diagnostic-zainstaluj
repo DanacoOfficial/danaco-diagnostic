@@ -87,7 +87,7 @@ TMPFILES=$(S /etc/tmpfiles.d/danaco-diagnostic.conf)
 
 wybierz_rm() {
 	local kandydat
-	for kandydat in /danaco/programy/bin/rm /danaco/uslugi/kosz/bin/rm; do
+	for kandydat in /danaco/programy/bin/rm /danaco-services/trash-fs/app/bin/rm /danaco/uslugi/kosz/bin/rm; do
 		[ -x "$kandydat" ] && { echo "$kandydat"; return; }
 	done
 	echo /bin/rm

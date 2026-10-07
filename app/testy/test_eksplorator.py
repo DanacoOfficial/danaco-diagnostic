@@ -83,7 +83,10 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
             self.assertEqual(self.kod(e.usun, chroniona, e.ZasadyKosza(Path("/bin/true"))), "sciezka-chroniona")
 
     def test_usuwanie_tylko_przez_nakladke_kosza(self) -> None:
-        self.assertEqual(self.kod(e.usun, self.k + "/b.txt", e.ZasadyKosza(None)), "kosz-niedostepny")
+        self.assertEqual(self.kod(e.usun, self.k + "/b.txt", e.ZasadyKosza(None)), "bez-kosza")
+        Path(self.k, "na-stale.txt").write_text("x", encoding="utf-8")
+        self.assertEqual(e.usun(self.k + "/na-stale.txt", e.ZasadyKosza(None), trwale=True)["kosz"], False)
+        self.assertFalse(Path(self.k, "na-stale.txt").exists())
         kosz = self.katalog / "kosz"
         kosz.mkdir()
         nakladka = self.katalog / "rm-kosz"

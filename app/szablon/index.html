@@ -3856,8 +3856,7 @@ function kafelekSerwera(nazwa) {
     "aria-label": "Serwer " + nazwa + ": " + w.tekst + (w.opis ? ", " + w.opis : "") + ". Otwórz serwer.",
   },
     h("div", { klasa: "kafelek-gora" },
-      h("div", null, h("h2", { klasa: "k-tytul-karty nazwa-serwera" }, ikona("serwer"), nazwa), h("p", { klasa: "k-maly" }, opisSystemu(st) || "Brak danych o systemie")),
-      plakietka(w.poziom, w.tekst)),
+      h("div", null, h("h2", { klasa: "k-tytul-karty nazwa-serwera" }, ikona("serwer"), nazwa), h("p", { klasa: "k-maly" }, opisSystemu(st) || "Brak danych o systemie"))),
     h("div", null, h("p", { klasa: ["werdykt", "tekst-" + w.poziom] }, ikona(w.ikona), w.tekst), h("p", { klasa: "k-maly" }, w.opis)),
     st && ctx.niedostepny ? h("p", { klasa: "kafelek-nieaktualny" }, "Ostatni znany stan z " + (godzina(st.zebrano) || "nieznanej chwili") + ":") : null,
     mierniki, wstegaWezel,
@@ -4849,7 +4848,7 @@ function wierszPliku(t, w) {
     h("td", { klasa: "kol-nazwa" }, nazwa, w.typ === "dowiazanie" && w.cel ? h("span", { klasa: "cel-dowiazania" }, "→ " + w.cel) : null),
     h("td", { klasa: "kol-liczba" }, w.typ === "plik" ? bajty(w.rozmiar) : ""),
     h("td", { klasa: "kol-data" }, dataGodzina(w.zmieniono) || "—"),
-    h("td", { klasa: "kol-prawa" }, h("code", null, w.prawa), " ", w.wlasciciel + ":" + w.grupa),
+    h("td", { klasa: "kol-prawa", opis: "Prawa dostępu: " + w.prawa + ", grupa " + w.grupa + "." }, w.wlasciciel),
     h("td", { klasa: "kol-akcje" }, akcje));
 }
 function widokPliki(t) {
@@ -4927,7 +4926,7 @@ function widokPliki(t) {
       h("table", { klasa: "tabela-plikow" },
         h("thead", null, h("tr", null, h("th", { scope: "col", klasa: "kol-wybor" }, h("input", { type: "checkbox", klucz: "wybor-wszystkie|" + klucz, "aria-label": "Zaznacz wszystkie",
           checked: d.wpisy.length && pl.zaznaczone.size === d.wpisy.length ? true : null,
-          onchange: (e) => { pl.zaznaczone = e.target.checked ? new Set(d.wpisy.map((w) => w.nazwa)) : new Set(); odswiezWidok(); } })), h("th", { scope: "col", klasa: "kol-nazwa" }, "Nazwa"), h("th", { scope: "col", klasa: "kol-liczba" }, "Rozmiar"), h("th", { scope: "col", klasa: "kol-data" }, "Zmieniono"), h("th", { scope: "col", klasa: "kol-prawa" }, "Prawa i właściciel"), h("th", { scope: "col", klasa: "kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
+          onchange: (e) => { pl.zaznaczone = e.target.checked ? new Set(d.wpisy.map((w) => w.nazwa)) : new Set(); odswiezWidok(); } })), h("th", { scope: "col", klasa: "kol-nazwa" }, "Nazwa"), h("th", { scope: "col", klasa: "kol-liczba" }, "Rozmiar"), h("th", { scope: "col", klasa: "kol-data" }, "Zmieniono"), h("th", { scope: "col", klasa: "kol-prawa" }, "Właściciel"), h("th", { scope: "col", klasa: "kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
         h("tbody", null, d.wpisy.map((w) => wierszPliku(t, w)))),
       d.obcieto ? h("p", { klasa: "przyciszone" }, "Pokazano " + d.wpisy.length + " z " + d.razem + " wpisów.") : null);
   }
@@ -5331,14 +5330,14 @@ function zamknijMenu(zFokusem) {
 }
 function rysujStopke() {
   const kontener = id("stopka-teksty");
-  if (!app.stan) { uzgodnijZawartosc(kontener, [h("p", { klucz: "stopka|1" }, "Czas podano według strefy Europe/Warsaw (czas polski).")]); return; }
+  if (!app.stan) { uzgodnijZawartosc(kontener, []); return; }
   const s0 = app.stan;
   const zrodlo = app.tryb === "na-zywo" ? "Dane pobrane na żywo z usługi na serwerze " + (app.serwerUslugi || s0.zrodlo || "—") + "." : "Dane zapisane w pliku przez usługę na serwerze " + (s0.zrodlo || "—") + ".";
   const wersje = [];
   const wn = pobierz(s0, "serwery", s0.zrodlo, "wersja_programu");
   if (typeof wn === "string") wersje.push("wersja programu " + wn);
   wersje.push("wersja formatu danych " + (s0.wersja_kontraktu === undefined ? "—" : s0.wersja_kontraktu));
-  uzgodnijZawartosc(kontener, [h("p", { klucz: "stopka|1" }, "Stan z " + (dataGodzina(s0.wygenerowano) || "nieznanej chwili") + ". " + zrodlo), h("p", { klucz: "stopka|2" }, "Czas podano według strefy Europe/Warsaw (czas polski); " + wersje.join(", ") + ".")]);
+  uzgodnijZawartosc(kontener, [h("p", { klucz: "stopka|1", opis: zrodlo + " " + wersje.join(", ") + "." }, "Stan z " + (dataGodzina(s0.wygenerowano) || "nieznanej chwili") + " (czas polski).")]);
 }
 
 /* ---------- Historia napraw z dziennika usługi ---------- */

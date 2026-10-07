@@ -61,8 +61,12 @@ class TestGenerowania(unittest.TestCase):
     def test_poza_stanem_i_polityka_szablon_zostaje_bez_zmian(self) -> None:
         szablon = wstaw_zasoby(SZABLON.read_text(encoding="utf-8"), ZASOBY)
         html = wygeneruj(STAN_PROBNY, SZABLON)
-        bez_stanu = lambda t: re.sub(r"(<script id=\"stan-poczatkowy\" type=\"application/json\">).*?(</script>)", r"\1\2", t, flags=re.S)
-        bez_polityki = lambda t: re.sub(r'(id="polityka-tresci" content=")[^"]*', r"\1", t)
+        def bez_stanu(t: str) -> str:
+            return re.sub(r"(<script id=\"stan-poczatkowy\" type=\"application/json\">).*?(</script>)", r"\1\2", t, flags=re.S)
+
+        def bez_polityki(t: str) -> str:
+            return re.sub(r'(id="polityka-tresci" content=")[^"]*', r"\1", t)
+
         self.assertEqual(bez_polityki(bez_stanu(html)), bez_polityki(bez_stanu(szablon)))
 
     def test_polityka_ma_skroty_skryptu_i_stylu_oraz_adresy_uslugi(self) -> None:

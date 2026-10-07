@@ -25,8 +25,8 @@ eksplorator plików, profil właściciela oraz dodawanie i usuwanie serwerów. A
 | `diagnostic-config/` | konfiguracja: żywe `ustawienia.json` i wartości startowe obu serwerów (opis: `diagnostic-config/README.md`) | admin, instalator | tak |
 | `logs/` | dziennik akcji naprawczych `akcje-RRRR-MM.jsonl` (opis: `logs/README.md`) | usługa | tak |
 
-Repozytorium ma też katalog `dokumentacja/` (stan i dziennik rozbudowy, opis `dokumentacja/README.md`); do katalogu usługi
-instalator go nie kopiuje.
+Repozytorium ma też katalog `dokumentacja/` (stan i dziennik rozbudowy, opis `dokumentacja/README.md`) i plik `ruff.toml`
+(reguły lintera); do katalogu usługi instalator ich nie kopiuje.
 
 ## Sprzątanie
 W repozytorium nic nie jest czyszczone automatycznie. W katalogu wyjścia usługa nadpisuje tylko `index.html` i dopisuje
@@ -320,15 +320,15 @@ akcji (`dodanie-serwera`, `usuniecie-serwera`).
 (strumień z `Content-Disposition`), `POST /api/pliki/wyslij?serwer=&katalog=&nazwa=&nadpisz=0|1` (surowa treść, do 4 GB).
 Operacje wykonuje `danaco-diagnostic pliki <operacja> '<JSON>'` (moduł `eksplorator.py`) jako root: na serwerze naprawczym
 przez `systemd-run --pipe` (poza piaskownicą usługi), na pozostałych przez SSH i `sudo -n`. Edycja: pliki UTF-8 do 2 MiB,
-zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns`), zachowuje prawa i właściciela. Usuwanie wyłącznie przez
-nakładkę rm serwera (`rm_kosz` w ustawieniach; bez niej odmowa `kosz-niedostepny`); gdzie nakładka naprawdę
+zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns`), zachowuje prawa i właściciela. Usuwanie przez
+nakładkę rm serwera (`rm_kosz` w ustawieniach; bez niej każde usunięcie jest trwałe i wymaga „Usuń na stałe”); gdzie nakładka naprawdę
 przenosi do kosza, program odczytuje z samej nakładki (tablice `WYJATKI`, `ZAKRES` i wzorce `case … POMIN=1`; nakładki
 nie da się odczytać — każde usunięcie wymaga potwierdzenia trwałego) — poza koszem
 odmowa `bez-kosza`, a strona pyta osobno o „Usuń na stałe” (`trwale: true`); `/`, `/etc`, `/usr`, `/danaco` i inne
 katalogi główne oraz katalog usługi `/danaco-services/danaco-diagnostic` są chronione przed usunięciem i zmianą nazwy.
 Szukanie w katalogu (`POST /api/pliki/szukaj`), zaznaczanie kilku plików (pobranie albo usunięcie), podgląd obrazów i PDF,
 numery wierszy w edytorze. Każda zmiana i pobranie trafiają do dziennika akcji (`pliki-<operacja>`). Na serwerze dodanym
-przyciskiem „Dodaj serwer” nie ma pola `rm_kosz`, więc eksplorator nie usuwa tam plików. Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB).
+przyciskiem „Dodaj serwer” nie ma pola `rm_kosz`, więc usuwanie jest tam zawsze trwałe, po osobnym potwierdzeniu. Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB).
 
 danaco-server nie loguje i nie pokazuje stanu przeglądarce. Plik `index.html` nie zawiera danych serwerów — tylko adresy
 usługi.
@@ -366,7 +366,7 @@ konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednost
 `poczta-niedostepna`, `dane-niepoprawne`, `nazwa-niepoprawna`, `adres-niepoprawny`, `konto-niepoprawne`,
 `nazwa-zajeta`, `dodawanie-trwa`, `serwer-chroniony`; eksplorator: `sciezka-niepoprawna`, `nazwa-niepoprawna`, `nie-ma`,
 `nie-katalog`, `nie-plik`, `istnieje`, `plik-zmieniony`, `plik-binarny`, `za-duzy`, `brak-dostepu`, `sciezka-chroniona`,
-`kosz-niedostepny`, `usuwanie-nieudane`, `przerwane`, `blad-systemu`.
+`usuwanie-nieudane`, `przerwane`, `blad-systemu`.
 
 ## Bezpieczeństwo i ryzyka
 - Stan nie zawiera sekretów: polecenia procesów są maskowane (`--token`, `--password`, adresy z hasłem, tokeny `sk-…`, `ghp_…`, długie ciągi

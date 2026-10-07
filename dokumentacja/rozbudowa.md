@@ -264,8 +264,13 @@ Do zrobienia w etapie 1, po kolei:
   zaszytej godziny, obszary bez akapitów wstępnych, rady alarmów bez poleceń terminala, błąd kopii po polsku, podpowiedź
   w polu szukania, „Dane nieaktualne” zamiast sprzecznego „Na żywo”; README uzupełniony (kopie, e-maile, serwer
   wyłączony, eksplorator, wejście przez https).
-- Do decyzji właściciela (z czwartej weryfikacji): e-mail o awarii, gdy pada sam danaco-nexus (dziś pocztę wysyła tylko
-  nexus); usuwanie plików na serwerze dodanym przyciskiem „Dodaj serwer” (brak nakładki kosza).
+- 07.10.2026, dokończenie poprawek z czwartej weryfikacji: na serwerze bez nakładki kosza (dodanym przyciskiem „Dodaj
+  serwer”) eksplorator usuwa tylko trwale, po osobnym „Usuń na stałe” (wcześniej nie usuwał wcale, kod
+  `kosz-niedostepny` wycofany); kolumna eksploratora „Właściciel” zamiast praw w zapisie `drwxr-xr-x` (prawa w dymku);
+  karta serwera na pulpicie pokazuje ocenę raz; stopka skrócona do godziny stanu (źródło i wersje w dymku);
+  `ruff.toml` z regułami, do których odwołują się komentarze `noqa` (ruff i shellcheck bez uwag).
+- Do omówienia z właścicielem przy propozycjach rozbudowy: e-mail od danaco-server, gdy pada danaco-nexus (skrzynka
+  właściciela jest na danaco-server, więc awarii samego danaco-server e-mail nie zgłosi — tylko powiadomienie na telefon).
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

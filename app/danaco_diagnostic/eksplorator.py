@@ -363,13 +363,14 @@ def usun(p: str, kosz: ZasadyKosza, trwale: bool = False) -> dict[str, Any]:
     _chroniona(p)
     if not os.path.lexists(p):
         raise BladPliku("nie-ma", f"Nie ma {p}.")
-    if kosz.program is None or not os.access(kosz.program, os.X_OK):
-        raise BladPliku("kosz-niedostepny", "Na tym serwerze nie ma kosza, więc eksplorator nie usuwa plików.")
-    do_kosza = kosz.do_kosza(p)
+    # Serwer bez nakładki kosza (np. dodany przyciskiem „Dodaj serwer”): usuwanie tylko trwałe, po osobnym potwierdzeniu.
+    ma_kosz = kosz.program is not None and os.access(kosz.program, os.X_OK)
+    do_kosza = ma_kosz and kosz.do_kosza(p)
     if not do_kosza and not trwale:
-        raise BladPliku("bez-kosza", f"{p} nie trafi do kosza na tym serwerze — usunięcie byłoby trwałe.")
+        powod = "na tym serwerze nie ma kosza" if not ma_kosz else "nie trafi do kosza na tym serwerze"
+        raise BladPliku("bez-kosza", f"{p}: {powod} — usunięcie byłoby trwałe.")
     try:
-        wynik = subprocess.run([str(kosz.program), "-r", "--", p], capture_output=True, timeout=LIMIT_USUWANIA_S, check=False,
+        wynik = subprocess.run([str(kosz.program) if ma_kosz else "/usr/bin/rm", "-r", "--", p], capture_output=True, timeout=LIMIT_USUWANIA_S, check=False,
                                stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as blad:
         raise BladPliku("usuwanie-nieudane", f"Nie udało się usunąć {p}.") from blad
