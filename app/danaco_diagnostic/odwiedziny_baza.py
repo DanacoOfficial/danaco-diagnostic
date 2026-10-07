@@ -97,6 +97,15 @@ def nastepny_dzien(dzien: str) -> str:
     return (date.fromisoformat(dzien) + timedelta(days=1)).isoformat()
 
 
+def granica_szczegolow(teraz: float, retencja_dni: int) -> int:
+    """Początek najstarszego dnia z wizytami i pełnymi adresami IP; starsze dni mają tylko agregaty.
+
+    Szczegóły znikają całymi dniami (czasu polskiego) i najpóźniej po `retencja_dni`; częściowo usunięty dzień dawałby
+    zaniżone liczby gości i zaniżony agregat przy ponownym przeliczeniu.
+    """
+    return poczatek_dnia(nastepny_dzien(dzien_z_czasu(teraz - retencja_dni * 86400)))
+
+
 def dni_zakresu(od: str, do: str) -> list[str]:
     poczatek, koniec = date.fromisoformat(od), date.fromisoformat(do)
     return [(poczatek + timedelta(days=i)).isoformat() for i in range((koniec - poczatek).days + 1)]
@@ -124,6 +133,8 @@ class Baza:
                 polaczenie.execute("PRAGMA auto_vacuum = INCREMENTAL")
             polaczenie.execute("PRAGMA journal_mode = WAL")
             polaczenie.execute("PRAGMA synchronous = NORMAL")
+            # Usunięte po okresie przechowywania adresy IP mają zniknąć z pliku, a nie zostać w wolnych stronach.
+            polaczenie.execute("PRAGMA secure_delete = ON")
         polaczenie.execute("PRAGMA cache_size = -16000")
         polaczenie.execute("PRAGMA temp_store = MEMORY")
         return polaczenie
@@ -189,6 +200,9 @@ _WYMIARY_ROBOTOW = ("kraj", "miasto", "firma", "robot", "rodzaj_robota")
 def przelicz_dzien(polaczenie: sqlite3.Connection, dzien: str, witryna: str) -> None:
     """Przelicza od zera agregaty jednego dnia jednej witryny z wizyt, które zaczęły się tego dnia (czasu polskiego)."""
     od, do = poczatek_dnia(dzien), poczatek_dnia(nastepny_dzien(dzien))
+    if polaczenie.execute("SELECT 1 FROM wizyty WHERE witryna = ? AND poczatek >= ? AND poczatek < ? LIMIT 1", (witryna, od, do)).fetchone() is None:
+        # Wizyty dnia usunięto po okresie przechowywania (innej drogi usuwania nie ma): agregat jest już jedynym zapisem tego dnia.
+        return
     polaczenie.execute("DELETE FROM agregaty WHERE dzien = ? AND witryna = ?", (dzien, witryna))
     parametry = {"od": od, "do": do, "witryna": witryna}
     for ludzie in (1, 0):
@@ -265,7 +279,7 @@ def usun_stare_wizyty(polaczenie: sqlite3.Connection, teraz: float, retencja_dni
 
     Zwraca liczbę usuniętych wizyt. Dni, które jeszcze czekają na przeliczenie, są najpierw przeliczane, żeby nic nie przepadło.
     """
-    granica = int(teraz) - retencja_dni * 86400
+    granica = granica_szczegolow(teraz, retencja_dni)
     przelicz_dni_przed_granica(polaczenie, granica)
     usunieto = 0
     while True:
@@ -282,6 +296,8 @@ def usun_stare_wizyty(polaczenie: sqlite3.Connection, teraz: float, retencja_dni
     if usunieto:
         polaczenie.execute("PRAGMA incremental_vacuum")
         polaczenie.commit()
+        # Plik WAL nie maleje sam i zachowuje stare kopie stron z usuniętymi adresami IP aż do nadpisania.
+        polaczenie.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     return usunieto
 
 

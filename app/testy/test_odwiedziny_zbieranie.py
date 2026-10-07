@@ -388,6 +388,36 @@ class TestCzyszczenia(PodstawaOdwiedzin):
         self.assertEqual(miasta, ["PL|Warsaw"])
         self.assertNotIn("91.201.6.1", "\n".join(baza.polaczenie.iterdump()))
 
+    def test_dzien_na_granicy_przechowywania_znika_w_calosci_a_jego_agregat_zostaje(self) -> None:
+        granica = self.zegar.teraz - 90 * 86400
+        dzien = baza_modul.dzien_z_czasu(granica)
+        poczatek_dnia = baza_modul.poczatek_dnia(dzien)
+        przed, po = max(poczatek_dnia + 60, granica - 3600), granica + 60
+        self.assertEqual(baza_modul.dzien_z_czasu(po), dzien)
+        dopisz(self.dziennik, linia(przed, ip="91.201.7.1"), linia(po, ip="91.201.7.2"), linia(self.zegar.teraz - 86400, ip="91.201.7.3"))
+        baza = self.baza()
+        zbieracz = self.zbieracz(baza)
+        zbieracz.ostatnie_czyszczenie = self.zegar.teraz
+        zbieracz.cykl()
+        baza_modul.usun_stare_wizyty(baza.polaczenie, self.zegar.teraz, 90)
+        self.assertEqual([w["ip"] for w in baza.polaczenie.execute("SELECT ip FROM wizyty")], ["91.201.7.3"])
+        baza_modul.przelicz_dzien(baza.polaczenie, dzien, "example.pl")
+        razem = baza.polaczenie.execute("SELECT wizyty FROM agregaty WHERE dzien = ? AND wymiar = 'razem' AND ludzie = 1", (dzien,)).fetchone()
+        self.assertEqual(razem[0], 2)
+
+    def test_usuniete_adresy_ip_nie_zostaja_w_plikach_bazy(self) -> None:
+        stare = POCZATEK - 100 * 86400
+        dopisz(self.dziennik, *[linia(stare + i, ip=f"91.201.8.{i}") for i in range(1, 50)], linia(self.zegar.teraz - 86400, ip="91.201.9.9"))
+        baza = self.baza()
+        zbieracz = self.zbieracz(baza)
+        zbieracz.ostatnie_czyszczenie = self.zegar.teraz
+        zbieracz.cykl()
+        self.assertEqual(baza_modul.usun_stare_wizyty(baza.polaczenie, self.zegar.teraz, 90), 49)
+        pliki = [p for p in baza.katalog.iterdir() if p.name.startswith(baza_modul.NAZWA_PLIKU)]
+        tresc = b"".join(p.read_bytes() for p in pliki)
+        self.assertIn(b"91.201.9.9", tresc)
+        self.assertNotIn(b"91.201.8.", tresc)
+
     def test_czyszczenie_przelicza_dni_bez_agregatu_przed_usunieciem(self) -> None:
         stare = POCZATEK - 100 * 86400
         dopisz(self.dziennik, linia(stare, ip="91.201.6.1"))

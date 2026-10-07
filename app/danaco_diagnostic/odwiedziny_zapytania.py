@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from .kraje import NAZWY_JEZYKOW, NAZWY_KRAJOW, NAZWY_MIAST_POLSKICH, nazwa_kraju, nazwa_miasta
-from .odwiedziny_baza import dni_zakresu, dzien_z_czasu, poczatek_dnia
+from .odwiedziny_baza import dni_zakresu, dzien_z_czasu, granica_szczegolow, poczatek_dnia
 from .odwiedziny_zbieranie import GRUPA_TESTOWE, GRUPA_USLUGI, GRUPA_WITRYNY
 from .uwierzytelnianie import BladAkcji
 
@@ -132,7 +132,7 @@ def _unikalni_ludzie(polaczenie: sqlite3.Connection, lista: list[str], od: str, 
     """Goście z wizyt, które jeszcze mają pełny adres IP, a dla starszych dni suma dziennych liczb gości (zawyżona o powracających)."""
     if not lista:
         return 0
-    granica = dzien_z_czasu(teraz - retencja_dni * 86400)
+    granica = dzien_z_czasu(granica_szczegolow(teraz, retencja_dni))
     razem = 0
     if do >= granica:
         poczatek = max(od, granica)

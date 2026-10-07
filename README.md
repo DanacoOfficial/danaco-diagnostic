@@ -376,7 +376,7 @@ zmiana nazwy i kompresja nie dublują wpisów. Dane trafiają do `dane/odwiedzin
   podany w User-Agent jest potwierdzany odwrotnym DNS z pamięcią wyników (`niepotwierdzony` = podszywka).
 - **Lokalizacja**: bazy DB-IP Lite (miasto i ASN, CC BY 4.0, podpis „IP geolocation by DB-IP” na stronie) pobierane raz w miesiącu do
   `dane/odwiedziny/geo/`; nowy plik jest sprawdzany i dopiero potem podmieniany, przy błędzie zostaje poprzedni.
-- **Przechowywanie**: wizyty i odsłony z pełnym IP 90 dni (`retencja_dni`), potem zostają dzienne agregaty (witryna, kraj, miasto, firma,
+- **Przechowywanie**: wizyty i odsłony z pełnym IP najwyżej 90 dni (`retencja_dni`; usuwane całymi dniami razem z kopiami stron w pliku WAL), potem zostają dzienne agregaty (witryna, kraj, miasto, firma,
   źródło, urządzenie, system, przeglądarka, język, strony, wejścia, wyjścia, błędy, roboty) bezterminowo. Unikalni goście dla dni
   starszych niż 90 dni to suma dziennych liczb.
 - **Search Console** (tylko serwer naprawczy): konto usługi z pliku `/etc/danaco/danaco-diagnostic/search-console.json` (root 0600,
