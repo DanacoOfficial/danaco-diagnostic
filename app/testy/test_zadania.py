@@ -296,12 +296,16 @@ class TestNazwTimerow(PodstawaZadan):
         ]
         nazwy = zadania.nazwy_timerow(self.kontekst(wykonawca=self.wykonawca))
         self.assertEqual(nazwy, ["danaco-a.timer", "danaco-b.timer"])
+        pliki = next(p for p in self.polecenia if p[:2] == ["systemctl", "list-unit-files"])
+        self.assertEqual(pliki[-1], "*.timer")
+        self.assertNotIn("--type=timer", pliki)
 
     def test_poprawnosc_nazwy(self) -> None:
         for nazwa in ("danaco-x.timer", "nexus-one-zagrozenia@produkcja.timer", "a.b_c-d.timer", "systemd-tmpfiles-clean.timer"):
             with self.subTest(nazwa=nazwa):
                 self.assertTrue(zadania.nazwa_timera_poprawna(nazwa))
-        for nazwa in ("danaco-x.service", "x.timer; reboot", "x.timer\n", "", None, 5, "../x.timer", "a b.timer", "x" * 200 + ".timer"):
+        for nazwa in ("danaco-x.service", "x.timer; reboot", "x.timer\n", "", None, 5, "../x.timer", "a b.timer", "x" * 200 + ".timer",
+                      "-Hx.timer", "--now.timer", "-.timer", ".x.timer", "@x.timer"):
             with self.subTest(nazwa=nazwa):
                 self.assertFalse(zadania.nazwa_timera_poprawna(nazwa))
 
@@ -402,7 +406,7 @@ class TestOchrony(PodstawaZadan):
         for nazwa in ("danaco-kopia-zrzuty.timer", "danaco-aio-kopia.timer", "backup.timer", "Nocny-BACKUP.timer", "x-kopia.timer"):
             with self.subTest(nazwa=nazwa):
                 self.assertTrue(zadania.zadanie_kopii(nazwa))
-        for nazwa in ("danaco-kosze.timer", "danaco-nexus-kontrola.timer", "logrotate.timer"):
+        for nazwa in ("danaco-kosze.timer", "danaco-nexus-kontrola.timer", "logrotate.timer", "dpkg-db-backup.timer"):
             with self.subTest(nazwa=nazwa):
                 self.assertFalse(zadania.zadanie_kopii(nazwa))
 

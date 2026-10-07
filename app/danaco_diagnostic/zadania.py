@@ -26,9 +26,12 @@ WLASCIWOSCI_USLUGI = (
     "ExecMainStartTimestamp", "ExecMainExitTimestamp", "InactiveExitTimestamp", "InactiveEnterTimestamp",
 )
 POWTARZANE = ("TimersCalendar", "TimersMonotonic")
-WZOR_TIMERA = re.compile(r"^[A-Za-z0-9@._:\\-]{1,120}\.timer$")
-WZOR_USLUGI = re.compile(r"^[A-Za-z0-9@._:\\-]{1,120}\.service$")
+# Pierwszy znak bez myślnika: nazwa trafia do systemctl jako argument, a „-Hhost.timer” byłoby opcją (połączenie z innym hostem).
+WZOR_TIMERA = re.compile(r"^[A-Za-z0-9_\\][A-Za-z0-9@._:\\-]{0,119}\.timer$")
+WZOR_USLUGI = re.compile(r"^[A-Za-z0-9_\\][A-Za-z0-9@._:\\-]{0,119}\.service$")
 WZOR_KOPII = re.compile(r"kopia|backup", re.IGNORECASE)
+# Kopia bazy pakietów dpkg (zadanie systemu Ubuntu) nie jest kopią danych właściciela, więc jej błąd nie jest alarmem krytycznym.
+ZADANIA_Z_NAZWA_KOPII_BEZ_DANYCH = ("dpkg-db-backup.timer",)
 STANY_TIMERA_ZMIENNE = ("enabled", "disabled", "enabled-runtime")
 STANY_PRACY = ("activating", "reloading", "deactivating")
 KOD_ZAKONCZENIA_WYJSCIE = "1"
@@ -46,8 +49,8 @@ NAZWY_SYGNALOW = {numer.value: numer.name for numer in signal.Signals}
 
 
 def zadanie_kopii(nazwa: str) -> bool:
-    """Reguła alarmu krytycznego: nazwa zadania zawiera „kopia” albo „backup” (bez względu na wielkość liter)."""
-    return WZOR_KOPII.search(nazwa) is not None
+    """Reguła alarmu krytycznego: nazwa zadania zawiera „kopia” albo „backup” (bez względu na wielkość liter), poza zadaniami systemu."""
+    return nazwa not in ZADANIA_Z_NAZWA_KOPII_BEZ_DANYCH and WZOR_KOPII.search(nazwa) is not None
 
 
 def _pasuje(nazwa: str, wzorce: tuple[str, ...]) -> bool:
@@ -101,10 +104,14 @@ def _json_z_polecenia(k: Kontekst, argumenty: list[str]) -> list[dict[str, Any]]
 
 
 def nazwy_timerow(k: Kontekst) -> list[str]:
-    """Timery załadowane (także nieaktywne i nieudane) oraz zainstalowane, ale wyłączone — te ostatnie znikają z pamięci systemd po `disable`."""
+    """Timery załadowane (także nieaktywne i nieudane) oraz zainstalowane, ale wyłączone — te ostatnie znikają z pamięci systemd po `disable`.
+
+    Pliki jednostek wybiera wzorzec „*.timer”, a nie `--type=timer`: z typem systemd przegląda wszystkie pliki jednostek
+    (ok. 0,4 s pracy procesu 1 na każdą próbkę co 10 s), ze wzorcem — tylko pasujące (ok. 15 razy mniej).
+    """
     nazwy = {j["unit"] for j in _json_z_polecenia(k, ["systemctl", "list-units", "--type=timer", "--all", "--output=json", "--no-pager"])
              if isinstance(j.get("unit"), str) and j.get("load") == "loaded"}
-    pliki = _json_z_polecenia(k, ["systemctl", "list-unit-files", "--type=timer", "--output=json", "--no-pager"])
+    pliki = _json_z_polecenia(k, ["systemctl", "list-unit-files", "--output=json", "--no-pager", "*.timer"])
     nazwy |= {p["unit_file"] for p in pliki if isinstance(p.get("unit_file"), str) and "@." not in p["unit_file"]
               and p.get("state") in STANY_TIMERA_ZMIENNE}
     return sorted(n for n in nazwy if nazwa_timera_poprawna(n))

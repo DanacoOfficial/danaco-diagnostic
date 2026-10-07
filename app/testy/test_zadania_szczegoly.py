@@ -234,7 +234,8 @@ class TestOdczytuSzczegolow(PodstawaZadan):
         self.assertEqual([p["wynik"] for p in self.odczytaj()["przebiegi"]], ["trwa", "sukces"])
 
     def test_nieznane_zadanie_i_zla_nazwa(self) -> None:
-        for nazwa, kod in (("nie-ma.timer", "zadanie-nieznane"), ("ssh.service", "zle-zadanie"), ("x.timer; reboot", "zle-zadanie")):
+        for nazwa, kod in (("nie-ma.timer", "zadanie-nieznane"), ("ssh.service", "zle-zadanie"), ("x.timer; reboot", "zle-zadanie"),
+                          ("-Hinny-host.timer", "zle-zadanie")):
             with self.subTest(nazwa=nazwa), self.assertRaises(BladAkcji) as kontekst:
                 self.odczytaj(nazwa)
             self.assertEqual(kontekst.exception.kod, kod)

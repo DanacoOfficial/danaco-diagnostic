@@ -179,7 +179,7 @@ class TestUruchomieniaTeraz(PodstawaAkcjiZadan):
 
     def test_zle_cele(self) -> None:
         for cel in (None, {}, {"jednostka": "danaco-x.service"}, {"jednostka": "danaco-x.timer; reboot"}, {"jednostka": "danaco-x.timer\n"}, {"jednostka": 5},
-                    {"jednostka": "danaco-x.timer", "dodatkowe": 1}, {"zadanie": "danaco-x.timer"}, {"jednostka": "../x.timer"}, "danaco-x.timer"):
+                    {"jednostka": "danaco-x.timer", "dodatkowe": 1}, {"zadanie": "danaco-x.timer"}, {"jednostka": "../x.timer"}, {"jednostka": "-Hinny-host.timer"}, "danaco-x.timer"):
             with self.subTest(cel=cel):
                 self.assertEqual(self.kod_bledu(self.przygotuj, "uruchom-zadanie-teraz", cel), "zle-zadanie")
 
