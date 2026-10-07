@@ -1,4 +1,4 @@
-"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, sprawdz."""
+"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, sprawdz, pliki, aktualizuj."""
 
 import argparse
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
-from . import eksplorator
+from . import aktualizacje, eksplorator
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .dziennik import dziennik
@@ -99,6 +99,12 @@ def polecenie_pliki(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> in
     return eksplorator.main(argumenty.operacja, argumenty.parametry, kosz)
 
 
+def polecenie_aktualizuj(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """Zadanie instalacji aktualizacji; uruchamia je usługa jako osobną jednostkę systemd (`systemd-run`), nie człowiek."""
+    dziennik.otworz()
+    return aktualizacje.wykonaj_zadanie(ustawienia, argumenty.rodzaj)
+
+
 def polecenie_sprawdz(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
     bledy = 0
     for poziom, tekst in sprawdz_instalacje(ustawienia):
@@ -124,6 +130,8 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     pliki = polecenia.add_parser("pliki", help="operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout)")
     pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij", "szukaj"))
     pliki.add_argument("parametry", help="parametry operacji jako obiekt JSON")
+    aktualizuj = polecenia.add_parser("aktualizuj", help="zadanie aktualizacji systemu uruchamiane przez usługę (sprawdzenie listy albo instalacja)")
+    aktualizuj.add_argument("rodzaj", choices=aktualizacje.RODZAJE_ZADAN)
     return parser
 
 
@@ -134,6 +142,7 @@ POLECENIA = {
     "wykonaj-podpisane": polecenie_wykonaj_podpisane,
     "sprawdz": polecenie_sprawdz,
     "pliki": polecenie_pliki,
+    "aktualizuj": polecenie_aktualizuj,
 }
 
 
