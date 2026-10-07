@@ -293,6 +293,16 @@ Do zrobienia w etapie 1, po kolei:
   - nowe pola ustawień nie powstały (progi są stałymi w kodzie); jednostka systemd bez zmian;
   - po restarcie serwera sesje logowania znikają (leżą w `/run`), więc po restarcie danaco-nexus strona wraca na ekran logowania.
   Sprawdzone na żywo tylko odczytem (lista pakietów na obu serwerach, symulacja z sandboxem usługi); nie instalowano i nie restartowano.
+- 07.10.2026, funkcja 10 „Aplikacja na telefon” (gałąź `funkcja-telefon`): manifest, ikony (własny rysunek: puls na granatowym tle,
+  `resvg` z SVG), service worker tylko dla push, kliknięcia w powiadomienie i strony „Brak połączenia” (bez pamięci podręcznej),
+  Web Push na bibliotece `cryptography` (szyfrowanie aes128gcm z RFC 8291, wektor z dodatku A w testach; VAPID z RFC 8292) i
+  push przy alarmach krytycznych tym samym mechanizmem co e-mail (osobny stan wysyłek każdego kanału). Klucz VAPID
+  `/etc/danaco/danaco-diagnostic/vapid.klucz` (0600) powstaje przy pierwszym uruchomieniu usługi na danaco-nexus; subskrypcje
+  w profilu. Polityka treści w `<meta>` strony (generator) dostała `manifest-src 'self'`, `worker-src 'self'` i `img-src 'self'`;
+  Caddy bez zmian (nie ustawia CSP). Adres subskrypcji musi należeć do usługi push Google, Mozilli, Apple albo Microsoft
+  (żądanie wychodzi z serwera właściciela); po rozwiązaniu nazwy połączenie powstaje tylko z publicznym adresem IP
+  (ochrona przed rekordem DNS wskazującym sieć wewnętrzną), przekierowania i zmienne pośrednika są pomijane. Nie sprawdzono: dostarczenia na prawdziwy telefon (brak subskrypcji właściciela) ani
+  logowania odciskiem w zainstalowanej aplikacji (pierwsza próba po wydaniu).
 
 ## Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026
 Sposób pracy (polecenie właściciela): każdą funkcję buduje osobny agent Sonnet 5.5 na własnej gałęzi `funkcja-<nazwa>`,
@@ -305,7 +315,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | B | Pomiar czasu na stronie: skrypt bez ciasteczek i bez zapisu w przeglądarce na danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl; zdanie w polityce prywatności | do zrobienia |
 | 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | zrobione na gałęzi `funkcja-aktualizacje` (07.10.2026), czeka na weryfikację, scalenie i wydanie |
 | 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | do zrobienia |
-| 10 | Aplikacja na telefon (PWA): ikona, odcisk, powiadomienia push o alarmach | do zrobienia |
+| 10 | Aplikacja na telefon (PWA): ikona, odcisk, powiadomienia push o alarmach | zrobione na gałęzi `funkcja-telefon` (testy, ruff), czeka na weryfikację i wydanie |
 | 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | do zrobienia |
 | 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | do zrobienia |
 | 6 | Kosz w eksploratorze: przeglądanie i przywracanie | zbudowane na gałęzi `funkcja-kosz`, czeka na weryfikację i wydanie |

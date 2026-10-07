@@ -43,14 +43,16 @@ w `README.md` katalogu diagnostyki.
 | `cbor.py` | dekoder CBOR dla kluczy dostępu (WebAuthn) | admin | tak |
 | `klucze_dostepu.py` | rejestracja i sprawdzanie kluczy dostępu (Windows Hello, odcisk palca) | admin | tak |
 | `logowanie.py` | logowanie dwuetapowe, profil właściciela, reset hasła, powiadomienia o logowaniu | admin | tak |
-| `profil.py` | profil właściciela: e-mail i urządzenia (`wlasciciel.json`, 0600) | admin | tak |
+| `profil.py` | profil właściciela: e-mail, urządzenia z kluczem dostępu i urządzenia z powiadomieniami push (`wlasciciel.json`, 0600) | admin | tak |
 | `poczta.py` | wysyłka poczty SMTP z STARTTLS (wersja tekstowa i HTML z logo) | admin | tak |
 | `wiadomosci.py` | treść wiadomości e-mail w wyglądzie Danaco Group | admin | tak |
 | `dodawanie_serwerow.py` | dodawanie, usuwanie i wyłączanie serwerów ze strony | admin | tak |
 | `eksplorator.py` | operacje na plikach serwera (`danaco-diagnostic pliki …`): lista, tekst, zapis, katalog, nazwa, kosz, pobranie, wysłanie, szukanie | admin | tak |
 | `pliki_serwerow.py` | eksplorator po stronie serwera naprawczego: `systemd-run` na tym serwerze, SSH na pozostałych, tokeny pobrań | admin | tak |
 | `kopie.py` | kopie zapasowe Veeam: zadania, sesje, ostatnia udana kopia | admin | tak |
-| `powiadomienia_alarmow.py` | e-mail do właściciela przy alarmie krytycznym albo braku łączności z serwerem | admin | tak |
+| `powiadomienia_alarmow.py` | e-mail i push do właściciela przy alarmie krytycznym albo braku łączności z serwerem (osobny stan wysyłek każdego kanału) | admin | tak |
+| `powiadomienia_push.py` | powiadomienia push (Web Push): klucz VAPID, szyfrowanie aes128gcm, wysyłka do usługi push, subskrypcje urządzeń | admin | tak |
+| `aplikacja.py` | pliki aplikacji instalowanej (manifest, service worker, ikony) z `szablon/aplikacja/` | admin | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; `__pycache__` nie powstaje (`PYTHONDONTWRITEBYTECODE=1`).

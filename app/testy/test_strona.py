@@ -79,7 +79,8 @@ class TestGenerowania(unittest.TestCase):
         self.assertIn("connect-src 'self' http://127.0.0.1:8960 http://10.77.0.2:8960", polityka)
         self.assertNotIn("unsafe-inline", polityka)
         self.assertIn("default-src 'none'", polityka)
-        self.assertIn("img-src data:; font-src data:;", polityka)
+        self.assertIn("img-src 'self' data:; font-src data:;", polityka)
+        self.assertIn("manifest-src 'self'; worker-src 'self';", polityka)
 
     def test_niepoprawne_adresy_nie_trafiaja_do_polityki(self) -> None:
         polityka = zbuduj_polityke(["http://ok.example:8960", "http://zly'; script-src *", "javascript:alert(1)", 5, "http://[fd00::1]:8960"], "'sha256-a'", "'sha256-b'")
