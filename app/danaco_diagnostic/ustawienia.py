@@ -109,8 +109,7 @@ class Ustawienia:
     co_ile_s: dict[str, int] = field(default_factory=lambda: dict(CO_ILE_DOMYSLNE))
     klucz_serwerow: Path = Path("/etc/danaco/danaco-diagnostic/klucz-serwerow")
     katalog_stanu: Path = Path("/run/danaco-diagnostic")
-    port_bramy: int | None = None
-    # Brama Caddy przez gniazdo uniksowe (tylko grupa Caddy może się połączyć); zastępuje port_bramy.
+    # Brama Caddy przez gniazdo uniksowe (tylko grupa Caddy może się połączyć).
     gniazdo_bramy: Path | None = None
     grupa_bramy: str = "caddy"
     adres_publiczny: str | None = None
@@ -346,9 +345,9 @@ def z_slownika(dane: Any) -> Ustawienia:
     nasluch = _lista_tekstow(dane, "nasluch", ("127.0.0.1",))
     adresy_strony = _lista_tekstow(dane, "adresy_strony", (f"http://127.0.0.1:{port}",))
     wyjscie = _sciezka(dane, "wyjscie")
-    port_bramy = dane.get("port_bramy")
-    if port_bramy is not None:
-        port_bramy = int(_liczba(dane, "port_bramy", 0, 1, 65535))
+    if dane.get("port_bramy") is not None:
+        # Wycofane 07.10.2026: brama na porcie TCP przyjmowała X-Forwarded-For od każdego procesu lokalnego.
+        raise _blad("port_bramy", "jest wycofany; bramę ustawia się polem gniazdo_bramy")
     adres_publiczny = _tekst_lub_nic(dane, "adres_publiczny", None)
     if adres_publiczny is not None:
         adres_publiczny = _adres_url("adres_publiczny", adres_publiczny)
@@ -358,7 +357,6 @@ def z_slownika(dane: Any) -> Ustawienia:
     if email is not None and not EMAIL.match(email):
         raise _blad("email_wlasciciela", "musi być adresem e-mail")
     return Ustawienia(
-        port_bramy=port_bramy,
         gniazdo_bramy=_sciezka_lub_nic(dane, "gniazdo_bramy", None),
         grupa_bramy=_tekst(dane, "grupa_bramy", "caddy"),
         adres_publiczny=adres_publiczny,

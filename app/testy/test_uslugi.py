@@ -65,7 +65,7 @@ class TestUslug(PrzypadekZKatalogiem):
         self.assertEqual(po_nazwie["danaco-job.service"]["stan"], "awaria")
         self.assertEqual(
             po_nazwie["danaco-job.service"]["uwaga"],
-            "Przyczyna przy ostatnim uruchomieniu: program usługi zakończył pracę z błędem (kod wyjścia różny od 0). Usługa nie musi "
+            "Przyczyna przy ostatnim uruchomieniu: program usługi zakończył pracę z błędem. Usługa nie musi "
             "działać stale — uruchamia ją harmonogram danaco-job.timer. Sprawdź jej dziennik, żeby błąd nie powtórzył się przy "
             "następnym uruchomieniu.",
         )

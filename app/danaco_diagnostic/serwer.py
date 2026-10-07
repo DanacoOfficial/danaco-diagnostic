@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 from . import WERSJA_KONTRAKTU, wersja_programu
 from .dziennik import dziennik
+from .pliki_serwerow import zamknij_wyjscia
 from .uwierzytelnianie import BladAkcji
 
 MAKS_TRESC_B = 16 * 1024
@@ -211,7 +212,8 @@ class Obsluga(BaseHTTPRequestHandler):
         if origin is None:
             if self.brama or self.zrodlo() != "127.0.0.1":
                 raise BladAkcji("zrodlo-niedozwolone", "To żądanie nie pochodzi ze strony diagnostyki.")
-        elif origin not in self._zrodla_strony():
+        elif origin not in self._zrodla_strony() or (self.brama and origin == "null"):
+            # „null” wysyła plik otwarty z dysku, ale też obca strona w ramce z sandbox — przez bramę go nie przyjmujemy.
             raise BladAkcji("zrodlo-niedozwolone", "To żądanie pochodzi z niedozwolonej strony.")
 
     # --- sesja logowania ------------------------------------------------------------------------
@@ -422,6 +424,7 @@ class Obsluga(BaseHTTPRequestHandler):
         finally:
             proces.kill()
             proces.wait()
+            zamknij_wyjscia(proces)
 
     def _pliki_wyslij(self) -> None:
         """Wysłanie pliku: surowa treść żądania, parametry w adresie (`serwer`, `katalog`, `nazwa`, `nadpisz`)."""

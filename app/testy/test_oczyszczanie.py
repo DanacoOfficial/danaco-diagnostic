@@ -35,6 +35,9 @@ class TestOczyszczania(unittest.TestCase):
         self.assertNotIn("abcdefghijkl", oczysc_polecenie(["curl", "-H", "Authorization: Bearer abcdefghijkl", "https://x"]))
         self.assertNotIn("pw", oczysc_polecenie(["curl", "-u", "admin:pw", "https://x"]).split("-u")[1])
         self.assertNotIn("hunter2", oczysc_polecenie(["sshpass", "-p", "hunter2", "ssh", "host"]))
+        for argv in (["sshpass", "-pTajne123", "ssh", "h"], ["curl", "-uadmin:Tajne123", "https://x"], ["redis-cli", "-aTajne123"]):
+            with self.subTest(argv=argv):
+                self.assertNotIn("Tajne123", oczysc_polecenie(argv))
 
     def test_znane_formaty_tokenow(self) -> None:
         for token in (

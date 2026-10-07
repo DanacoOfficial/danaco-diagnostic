@@ -260,7 +260,7 @@ body.niezalogowany .gora-prawa, body.niezalogowany #menu { display: none !import
 .tabela-plikow td { padding: 8px 12px; border-bottom: 1px solid var(--linia); vertical-align: middle; }
 .tabela-plikow tr:hover td { background: var(--powierzchnia-chlodna); }
 .tabela-plikow .kol-liczba { text-align: right; white-space: nowrap; }
-.tabela-plikow .kol-data, .tabela-plikow .kol-prawa { white-space: nowrap; color: var(--tekst-2); font-size: 0.8125rem; }
+.tabela-plikow td.kol-data, .tabela-plikow td.kol-prawa { white-space: nowrap; color: var(--tekst-2); font-size: 0.8125rem; }
 .tabela-plikow .kol-akcje { text-align: right; white-space: nowrap; }
 .nazwa-pliku { display: inline-flex; align-items: center; gap: 10px; color: var(--tekst-silny); text-decoration: none; overflow-wrap: anywhere; }
 a.nazwa-pliku:hover span { text-decoration: underline; }
@@ -1397,9 +1397,10 @@ document.addEventListener("keydown", (e) => {
 
 const OPISY = {
   polaczenie: {
-    ladowanie: "Strona sprawdza, czy usługa diagnostyki odpowiada. Do tego czasu pokazuje dane zapisane w pliku.",
+    ladowanie: "Strona sprawdza, czy usługa diagnostyki odpowiada.",
     zywo: "Strona jest połączona z usługą diagnostyki i odświeża dane co 5 sekund. Przyciski napraw działają.",
-    brak: "Strona nie ma połączenia z usługą diagnostyki. Widzisz dane zapisane w pliku, które się nie odświeżają. Przyciski napraw są wyłączone.",
+    brak: "Strona nie ma połączenia z usługą diagnostyki. Widzisz ostatnie pobrane dane, które się nie odświeżają. Przyciski napraw są wyłączone.",
+    nieaktualne: "Usługa odpowiada, ale jej dane od dłuższego czasu się nie zmieniły. Zbieranie danych mogło się zatrzymać.",
     blad: "Usługa diagnostyki odpowiada, ale strona nie potrafi odczytać jej odpowiedzi. Widzisz ostatnie znane dane. Przyciski napraw są wyłączone.",
   },
   przyciski: {
@@ -2881,7 +2882,7 @@ function trescUslugi(ctx) {
       { etykieta: "Zakończone błędem", wartosc: String(bledy), plakietka: bledy ? plakietka("krytyczne", "Błąd") : null, opis: OPISY.stany.usluga.awaria },
       { etykieta: "W innym stanie", wartosc: String(wszystkie.length - bledy - dziala) },
       { etykieta: "Częste restarty", wartosc: String(wszystkie.filter((u) => liczbaLub(u.restarty, 0) >= 3).length), kontekst: "co najmniej 3 samoczynne", opis: OPISY.kolumny.uslugi.restarty },
-      { etykieta: "Do uruchomienia z tej strony", wartosc: String(wszystkie.filter((u) => u.restart_dozwolony).length), kontekst: "z " + wszystkie.length, opis: OPISY.kolumny.uslugi.akcja },
+      { etykieta: "Można uruchomić ponownie", wartosc: String(wszystkie.filter((u) => u.restart_dozwolony).length), kontekst: "z " + wszystkie.length, opis: OPISY.kolumny.uslugi.akcja },
     ],
     tresc: [brak, notatkaNapraw(ctx), blok({ klucz: "uslugi" },
       filtry({
@@ -3391,8 +3392,7 @@ function trescKosz(ctx) {
       { etykieta: "Następne czyszczenie", wartosc: za === null ? null : (za > odniesienie() ? "za " + wiek((za - odniesienie()) / 1000) : "wkrótce"), slowna: true, kontekst: k.nastepne_czyszczenie ? dataGodzina(k.nastepne_czyszczenie) : null, opis: OPISY.kosz.czyszczenie },
     ],
     tresc: [blok({ klucz: "kosz-opis" },
-      h("p", { klasa: "blok-opis" }, "Pliki skasowane poleceniem rm trafiają do kosza i leżą w nim do najbliższego czyszczenia: codziennie o 00:00 UTC usuwane są wpisy starsze niż doba. Rozmiar kosza jest mierzony co kilkanaście minut" + (k.zmierzono ? "; ostatni pomiar: " + dataGodzina(k.zmierzono) + "." : ".")),
-      linkStrzalka("Zajętość dysków", adresObszaru(ctx.nazwa, "dyski")))],
+            linkStrzalka("Zajętość dysków", adresObszaru(ctx.nazwa, "dyski")))],
   };
 }
 
@@ -3433,10 +3433,10 @@ function trescKopie(ctx) {
               const [poziom, tekst] = STANY_SESJI_KOPII[s.stan] || ["neutralna", s.stan || "—"];
               return h("tr", { klucz: "sesja-kopii|" + (s.id || s.rozpoczeto) },
                 h("td", null, dataGodzina(s.rozpoczeto) || "—"), h("td", null, dataGodzina(s.zakonczono) || "—"),
-                h("td", null, plakietka(poziom, tekst)), h("td", null, s.blad || ""));
+                h("td", null, plakietka(poziom, tekst)), h("td", null, bladKopii(s.blad)));
             }))))
           : pustyKomunikat("Nie było jeszcze żadnej kopii.", "info"),
-        zadania.length ? h("p", { klasa: "przyciszone", klucz: "zadanie-kopii" }, "Zadanie: " + zadania.map((z) => z.nazwa).join(", ") + (k.zmierzono ? " · sprawdzono " + dataGodzina(k.zmierzono) : "")) : null),
+        k.zmierzono ? h("p", { klasa: "przyciszone", klucz: "zadanie-kopii" }, "Sprawdzono " + dataGodzina(k.zmierzono)) : null),
     ],
   };
 }
@@ -3706,7 +3706,7 @@ function trescNaprawy(ctx) {
     }))));
   return {
     statystyki: [
-      { etykieta: "Naprawy dostępne", wartosc: ctx.blokada ? "Nie" : "Tak", slowna: true, kontekst: ctx.blokada || "po zalogowaniu" },
+      { etykieta: "Naprawy dostępne", wartosc: ctx.blokada ? "Nie" : "Tak", slowna: true, kontekst: ctx.blokada || null },
       { etykieta: "Ostatnia naprawa", wartosc: ostatnia ? dataGodzina(ostatnia.czas) : "—", slowna: true, kontekst: ostatnia ? NAZWY_AKCJI[ostatnia.akcja] || null : null },
       { etykieta: "Nieudane w ostatnich wpisach", wartosc: String(ostatnie30.filter((w) => w.wynik !== "ok").length), kontekst: "z " + ostatnie30.length },
     ],
@@ -3721,20 +3721,20 @@ function trescNaprawy(ctx) {
 /* ---------- Rejestr obszarów (kolejność wiążąca) ---------- */
 
 const OBSZARY = [
-  { id: "alarmy", tytul: "Alarmy", ocena: ocenaObszaruAlarmy, tresc: trescAlarmy, lead: OPISY.sekcje.alarmy },
-  { id: "procesor", tytul: "Procesor", ocena: ocenaObszaruProcesor, tresc: trescProcesor, lead: OPISY.sekcje.procesor },
-  { id: "pamiec", tytul: "Pamięć", ocena: ocenaObszaruPamiec, tresc: trescPamiec, lead: OPISY.sekcje.pamiec },
-  { id: "dyski", tytul: "Dyski", ocena: ocenaObszaruDyski, tresc: trescDyski, lead: OPISY.sekcje.dyski },
-  { id: "uslugi", tytul: "Usługi", ocena: ocenaObszaruUslugi, tresc: trescUslugi, lead: OPISY.sekcje.uslugi },
-  { id: "kontenery", tytul: "Kontenery", ocena: ocenaObszaruKontenery, tresc: trescKontenery, lead: OPISY.sekcje.kontenery },
-  { id: "procesy", tytul: "Procesy", ocena: ocenaObszaruProcesy, tresc: trescProcesy, lead: OPISY.sekcje.procesy },
-  { id: "maszyny", tytul: "Maszyny wirtualne", ocena: ocenaObszaruMaszyny, tresc: trescMaszyny, lead: OPISY.sekcje.maszyny },
-  { id: "siec", tytul: "Sieć", ocena: ocenaObszaruSiec, tresc: trescSiec, lead: OPISY.sekcje.siec },
-  { id: "sesje", tytul: "Sesje Claude", ocena: ocenaObszaruSesje, tresc: trescSesje, lead: OPISY.sekcje.sesje },
-  { id: "kosz", tytul: "Kosz", ocena: ocenaObszaruKosz, tresc: trescKosz, lead: OPISY.sekcje.kosz },
+  { id: "alarmy", tytul: "Alarmy", ocena: ocenaObszaruAlarmy, tresc: trescAlarmy, lead: null },
+  { id: "procesor", tytul: "Procesor", ocena: ocenaObszaruProcesor, tresc: trescProcesor, lead: null },
+  { id: "pamiec", tytul: "Pamięć", ocena: ocenaObszaruPamiec, tresc: trescPamiec, lead: null },
+  { id: "dyski", tytul: "Dyski", ocena: ocenaObszaruDyski, tresc: trescDyski, lead: null },
+  { id: "uslugi", tytul: "Usługi", ocena: ocenaObszaruUslugi, tresc: trescUslugi, lead: null },
+  { id: "kontenery", tytul: "Kontenery", ocena: ocenaObszaruKontenery, tresc: trescKontenery, lead: null },
+  { id: "procesy", tytul: "Procesy", ocena: ocenaObszaruProcesy, tresc: trescProcesy, lead: null },
+  { id: "maszyny", tytul: "Maszyny wirtualne", ocena: ocenaObszaruMaszyny, tresc: trescMaszyny, lead: null },
+  { id: "siec", tytul: "Sieć", ocena: ocenaObszaruSiec, tresc: trescSiec, lead: null },
+  { id: "sesje", tytul: "Sesje Claude", ocena: ocenaObszaruSesje, tresc: trescSesje, lead: null },
+  { id: "kosz", tytul: "Kosz", ocena: ocenaObszaruKosz, tresc: trescKosz, lead: null },
   { id: "kopie", tytul: "Kopie zapasowe", ocena: ocenaObszaruKopie, tresc: trescKopie, lead: null },
-  { id: "trend", tytul: "Ostatnia godzina", ocena: ocenaObszaruTrend, tresc: trescTrend, lead: OPISY.sekcje.trend },
-  { id: "naprawy", tytul: "Naprawy", ocena: ocenaObszaruNaprawy, tresc: trescNaprawy, lead: OPISY.sekcje.naprawy },
+  { id: "trend", tytul: "Ostatnia godzina", ocena: ocenaObszaruTrend, tresc: trescTrend, lead: null },
+  { id: "naprawy", tytul: "Naprawy", ocena: ocenaObszaruNaprawy, tresc: trescNaprawy, lead: null },
 ];
 function obszarPoId(idObszaru) {
   return OBSZARY.find((o) => o.id === idObszaru) || null;
@@ -4183,7 +4183,7 @@ function widokUsluga(t) {
       ])) : null,
       tablica(u.wyzwalacze).length || u.typ || u.restart_polityka ? sekcjaSzczegolow("uruchamiana", "Uruchamiana przez", faktySzczegolow([
         ["Wyzwalacze", tablica(u.wyzwalacze).length ? tablica(u.wyzwalacze).join(", ") : "brak — działa stale albo uruchamia się przy starcie", null, tablica(u.wyzwalacze).length ? "mono" : null],
-        ["Rodzaj usługi", u.typ === "oneshot" ? "jednorazowa (wykonuje zadanie i kończy pracę)" : tekstLub(u.typ, null)],
+        ["Rodzaj usługi", u.typ === "oneshot" ? "jednorazowa (wykonuje zadanie i kończy pracę)" : u.typ ? "działa stale" : null],
         ["Ponowne uruchomienie po błędzie", { no: "nie", always: "zawsze", "on-failure": "po błędzie", "on-abnormal": "po nieprawidłowym zakończeniu", "on-abort": "po przerwaniu", "on-watchdog": "po braku odpowiedzi" }[u.restart_polityka] || tekstLub(u.restart_polityka, null)],
       ])) : null,
       procesy.length ? sekcjaSzczegolow("procesy-uslugi", "Procesy usługi", h("ul", { klasa: "powiazane" }, procesy.map((p) => h("li", { klucz: "pu|" + p.pid }, h("a", { href: adresProcesu(t.serwer, p) }, tekstLub(p.nazwa, "proces") + " (PID " + p.pid + ")", h("span", { klasa: "k-maly" }, bajty(p.pamiec_b) || "—")))))) : null,
@@ -4352,7 +4352,7 @@ function trescPomocy(rozdzial) {
     czytanie: [
       h("p", null, "Strona pokazuje stan serwerów Danaco. Zaczynasz od pulpitu ze wszystkimi serwerami i listą tego, co wymaga uwagi. Kafelek serwera prowadzi do jego strony, a stamtąd wchodzisz w obszary: alarmy, procesor, pamięć, dyski, usługi i pozostałe. Nazwa procesu, usługi, kontenera czy sesji na liście prowadzi do jej szczegółów."),
       h("p", null, "Ścieżka nad tytułem pokazuje, gdzie jesteś, i pozwala wrócić wyżej. Działa też przycisk „wstecz” przeglądarki: przywraca przewinięcie, filtry i rozwinięte listy."),
-      h("p", null, "Gdy strona łączy się z usługą diagnostyki, u góry widać „Na żywo”, dane odświeżają się co 5 sekund, a przyciski napraw działają. Bez połączenia (na przykład po otwarciu pliku bez sieci prywatnej) widzisz ostatni zapisany stan, a naprawy są wyłączone. Plik z danymi zapisuje się sam co minutę."),
+      h("p", null, "Gdy strona łączy się z usługą diagnostyki, u góry widać „Na żywo”, a dane odświeżają się co 5 sekund. Bez połączenia strona pokazuje ostatnie pobrane dane, a naprawy są wyłączone."),
       h("p", null, "Najedź kursorem na przycisk, kolumnę, kolor albo liczbę, żeby zobaczyć opis: co to jest, co zrobi i jakie ma skutki. Na telefonie dotknij elementu, żeby zobaczyć opis; dotknij ponownie, żeby go schować."),
     ],
     kolory: [
@@ -4361,7 +4361,7 @@ function trescPomocy(rozdzial) {
       h("p", null, "Żółty z logo Danaco Group jest tylko akcentem wyglądu i nigdy nie oznacza stanu."),
     ],
     naprawy: [
-      h("p", null, "Strona wymaga zalogowania hasłem właściciela. Po zalogowaniu działa wszystko, także naprawy, bez kolejnych haseł. Po godzinie bez żadnego kliknięcia albo po zamknięciu karty trzeba zalogować się ponownie; kłódka u góry strony wylogowuje od razu. Ponowne uruchomienie całego serwera wymaga dodatkowo wpisania jego nazwy. Każdą naprawę potwierdzasz w oknie, w którym zobaczysz, co się stanie, jakie jest ryzyko i czy da się to cofnąć. Hasło jest sprawdzane na serwerze danaco-nexus, nie jest zapisywane i nie trafia do dziennika. Po pięciu błędnych próbach z jednego adresu logowanie z tego adresu blokuje się na 15 minut. Każda naprawa trafia do dziennika."),
+      h("p", null, "Logowanie ma dwa kroki: hasło właściciela, a potem twarz lub odcisk palca (Windows Hello) albo kod z e-maila. Po zalogowaniu działa wszystko, także naprawy, bez kolejnych haseł. Po godzinie bez żadnego kliknięcia albo po zamknięciu karty trzeba zalogować się ponownie; kłódka u góry strony wylogowuje od razu. Ponowne uruchomienie całego serwera wymaga dodatkowo wpisania jego nazwy. Każdą naprawę potwierdzasz w oknie, w którym zobaczysz, co się stanie, jakie jest ryzyko i czy da się to cofnąć. Hasło jest sprawdzane na serwerze danaco-nexus, nie jest zapisywane i nie trafia do dziennika. Po pięciu błędnych hasłach z rzędu logowanie hasłem blokuje się do czasu ustawienia nowego hasła linkiem z e-maila albo przez „Nie pamiętam hasła”. Każda naprawa trafia do dziennika."),
       h("dl", { klasa: "slownik" },
         naprawa("Zakończ proces", "Kończy jeden proces: najpierw prosi go o zamknięcie, po 10 sekundach wymusza.", "niskie", "Nie da się cofnąć. Ryzyko zależy od procesu: niskie dla zbędnych, średnie dla zwykłych, wysokie dla głównych procesów usług, kontenerów i maszyn."),
         naprawa("Uruchom ponownie (usługa)", "Zatrzymuje usługę i uruchamia ją od nowa; na kilka sekund przestaje odpowiadać.", "srednie", "Usługa wraca do pracy sama."),
@@ -4802,8 +4802,12 @@ function okruszkiSciezki(serwer, sciezka) {
   });
   return h("nav", { klasa: "sciezka-plikow", "aria-label": "Ścieżka", klucz: "sciezka-plikow" }, linki);
 }
+function bladKopii(tekst) {
+  if (!tekst) return "";
+  return /snapshot overflow/i.test(tekst) ? "Zabrakło miejsca na migawkę dysku w trakcie kopiowania." : tekst;
+}
 function polePlikow(klucz, wartosc, zmiana, zatwierdz, anuluj, etykieta) {
-  return h("input", { type: "text", klasa: "pole-plikow", klucz, wartosc, "aria-label": etykieta, spellcheck: "false", autocapitalize: "off", autocomplete: "off",
+  return h("input", { type: "text", klasa: "pole-plikow", klucz, wartosc, "aria-label": etykieta, placeholder: etykieta, spellcheck: "false", autocapitalize: "off", autocomplete: "off",
     oninput: (e) => zmiana(e.target.value),
     onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); zatwierdz(); } else if (e.key === "Escape") { e.preventDefault(); anuluj(); } } });
 }
@@ -6331,7 +6335,11 @@ function rysujPolaczenie() {
   let plakietkaWezel;
   let opis = null;
   const godz = app.stan ? godzina(app.stan.wygenerowano, true) : null;
-  if (app.tryb === "na-zywo") {
+  if (app.tryb === "na-zywo" && wiekStanuS() !== null && wiekStanuS() > CZAS.staroscStanuS) {
+    // Nieaktualne dane opisuje baner; zielone „Na żywo” obok niego byłoby sprzeczne.
+    plakietkaWezel = plakietka("uwaga", "Dane nieaktualne", OPISY.polaczenie.nieaktualne, "polaczenie|plakietka");
+    opis = godz ? "dane z " + godz : null;
+  } else if (app.tryb === "na-zywo") {
     plakietkaWezel = plakietka("ok", "Na żywo", OPISY.polaczenie.zywo, "polaczenie|plakietka");
     opis = godz ? "dane z " + godz : null;
   } else if (app.tryb === "ladowanie") {

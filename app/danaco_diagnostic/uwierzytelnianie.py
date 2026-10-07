@@ -444,7 +444,7 @@ class Uwierzytelnianie:
                 return
             if wpis.kod_skrot is None or wpis.kod_wygasa <= self._zegar():
                 raise BladAkcji("kod-niewazny", "Kod wygasł albo nie został wysłany. Wyślij nowy kod.")
-            poprawny = isinstance(kod, str) and kod.strip().isdigit() and hmac.compare_digest(
+            poprawny = isinstance(kod, str) and kod.strip().isascii() and kod.strip().isdigit() and hmac.compare_digest(
                 hashlib.sha256(kod.strip().encode("ascii")).digest(), wpis.kod_skrot,
             )
             if poprawny:
@@ -606,7 +606,7 @@ class Uwierzytelnianie:
             wpis = self._sesje[klucz]
             if wpis.kod_email_skrot is None or wpis.kod_email_wygasa <= self._zegar():
                 raise BladAkcji("kod-niewazny", "Kod wygasł albo nie został wysłany. Wyślij nowy kod.")
-            if isinstance(kod, str) and kod.strip().isdigit() and hmac.compare_digest(hashlib.sha256(kod.strip().encode("ascii")).digest(), wpis.kod_email_skrot):
+            if isinstance(kod, str) and kod.strip().isascii() and kod.strip().isdigit() and hmac.compare_digest(hashlib.sha256(kod.strip().encode("ascii")).digest(), wpis.kod_email_skrot):
                 email, wpis.kod_email, wpis.kod_email_skrot = wpis.kod_email, None, None
                 return email
             wpis.kod_email_proby += 1

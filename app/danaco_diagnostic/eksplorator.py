@@ -15,7 +15,6 @@ import os
 import pwd
 import re
 import shlex
-import shutil
 import stat
 import subprocess
 import sys
@@ -275,13 +274,14 @@ def _zapisz_obok(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.stat_
             if rozmiar is not None and zapisane != rozmiar:
                 raise BladPliku("przerwane", "Przesyłanie zostało przerwane.")
             plik.flush()
+            # Prawa i właściciel na deskryptorze, nie na ścieżce: ścieżki nie da się w tym czasie podmienić na dowiązanie.
+            if wzor is not None:
+                os.fchmod(plik.fileno(), stat.S_IMODE(wzor.st_mode))
+                os.fchown(plik.fileno(), wzor.st_uid, wzor.st_gid)
+            else:
+                os.fchmod(plik.fileno(), 0o644)
+                os.fchown(plik.fileno(), *_wlasciciel_katalogu(katalog))
             os.fsync(plik.fileno())
-        if wzor is not None:
-            os.chmod(tymczasowy, stat.S_IMODE(wzor.st_mode))
-            os.chown(tymczasowy, wzor.st_uid, wzor.st_gid)
-        else:
-            os.chmod(tymczasowy, 0o644)
-            os.chown(tymczasowy, *_wlasciciel_katalogu(katalog))
         os.replace(tymczasowy, cel)
     except BaseException:
         if os.path.lexists(tymczasowy):
@@ -406,15 +406,21 @@ def szukaj(p: str, wzor: Any) -> dict[str, Any]:
 
 
 def pobierz(p: str, wyjscie: BinaryIO, podglad: bool = False) -> None:
-    st = _plik_zwykly(p)
+    _plik_zwykly(p)
     typ = mimetypes.guess_type(p)[0]
     if podglad and typ not in TYPY_PODGLADU:
         raise BladPliku("podglad-niedostepny", "Tego pliku nie da się pokazać na stronie. Możesz go pobrać.")
     try:
         with open(p, "rb") as plik:
-            naglowek = {"nazwa": os.path.basename(p), "rozmiar": st.st_size, "typ": typ if podglad else None}
+            # Rozmiar z otwartego pliku i dokładnie tyle bajtów: plik rosnący w trakcie (np. dziennik) nie rozjedzie się
+            # z nagłówkiem Content-Length.
+            rozmiar = os.fstat(plik.fileno()).st_size
+            naglowek = {"nazwa": os.path.basename(p), "rozmiar": rozmiar, "typ": typ if podglad else None}
             wyjscie.write(json.dumps(naglowek, ensure_ascii=False).encode() + b"\n")
-            shutil.copyfileobj(plik, wyjscie, KAWALEK_B)
+            pozostalo = rozmiar
+            while pozostalo > 0 and (kawalek := plik.read(min(KAWALEK_B, pozostalo))):
+                wyjscie.write(kawalek)
+                pozostalo -= len(kawalek)
     except OSError as blad:
         raise _odmowa_systemu(blad, p) from blad
 

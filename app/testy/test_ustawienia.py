@@ -11,6 +11,11 @@ MINIMALNE = {"serwer": "danaco-nexus", "wyjscie": "/danaco-services/danaco-diagn
 
 
 class TestUstawien(PrzypadekZKatalogiem):
+    def test_wycofany_port_bramy(self) -> None:
+        self.assertIsNotNone(z_slownika({**MINIMALNE, "port_bramy": None}))
+        with self.assertRaisesRegex(BladUstawien, "port_bramy"):
+            z_slownika({**MINIMALNE, "port_bramy": 9182})
+
     def test_wartosci_domyslne(self) -> None:
         u = z_slownika(MINIMALNE)
         self.assertEqual(u.port, 9180)

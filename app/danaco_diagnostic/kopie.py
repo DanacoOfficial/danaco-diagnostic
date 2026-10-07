@@ -44,7 +44,14 @@ def _tabela(tekst: str) -> list[dict[str, str]]:
     if not wiersze:
         return []
     naglowek = ODSTEP_KOLUMN.split(wiersze[0].strip())
-    return [dict(zip(naglowek, ODSTEP_KOLUMN.split(w.strip()))) for w in wiersze[1:]]
+    return [_wiersz(naglowek, ODSTEP_KOLUMN.split(w.strip())) for w in wiersze[1:]]
+
+
+def _wiersz(naglowek: list[str], wartosci: list[str]) -> dict[str, str]:
+    """Brakujące kolumny są puste, a nadmiarowe (podwójna spacja w treści, np. w błędzie) wracają do ostatniej kolumny."""
+    if len(wartosci) > len(naglowek):
+        wartosci = wartosci[: len(naglowek) - 1] + ["  ".join(wartosci[len(naglowek) - 1:])]
+    return dict(zip(naglowek, wartosci + [""] * (len(naglowek) - len(wartosci)), strict=True))
 
 
 def _czas(tekst: str | None) -> str | None:

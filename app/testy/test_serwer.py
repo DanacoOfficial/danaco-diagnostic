@@ -345,8 +345,9 @@ class TestBramy(PodstawaSerwera):
     def test_klucz_dostepu_tylko_pod_adresem_publicznym(self) -> None:
         sesja = self.zaloguj({"Origin": self.PUBLICZNY, "X-Forwarded-For": "203.0.113.5"})
         z_pliku = {"Origin": "null", "X-Forwarded-For": "203.0.113.5", "Authorization": "Bearer " + sesja}
+        # Przez bramę Origin „null” (plik z dysku albo obca strona w ramce sandbox) jest odrzucany od razu.
         status, _, dane = self.json("POST", "/api/profil/urzadzenie/opcje", {}, z_pliku)
-        self.assertEqual((status, dane["kod"]), (403, "klucz-niepoprawny"))
+        self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
         status, _, dane = self.json("POST", "/api/profil/urzadzenie/opcje", {}, {**z_pliku, "Origin": self.PUBLICZNY})
         self.assertEqual((status, dane["opcje"]["rp"]["id"]), (200, "diagnostyka.example.pl"))
 

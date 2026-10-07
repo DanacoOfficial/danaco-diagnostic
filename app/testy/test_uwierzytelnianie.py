@@ -149,6 +149,12 @@ class TestLogowaniaWstepnego(PodstawaUwierzytelniania):
             self.assertEqual(self.kod(u.sprawdz_kod, token, "10.0.0.1", zly), "kod-zly")
         self.assertEqual(self.kod(u.sprawdz_kod, token, "10.0.0.1", kod), "kod-niewazny")
 
+    def test_kod_z_cyframi_spoza_ascii_jest_zlym_kodem(self) -> None:
+        u = self.uwierzytelnianie()
+        token = u.rozpocznij_logowanie(HASLO_PROBNE, "10.0.0.1")
+        u.nowy_kod(token, "10.0.0.1")
+        self.assertEqual(self.kod(u.sprawdz_kod, token, "10.0.0.1", "\u0661\u0662\u0663\u0664\u0665\u0666"), "kod-zly")
+
     def test_wysylka_kodu_ma_odstep_i_limit(self) -> None:
         u = self.uwierzytelnianie()
         token = u.rozpocznij_logowanie(HASLO_PROBNE, "10.0.0.1")

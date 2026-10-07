@@ -76,7 +76,8 @@ def _kontener(wpis: dict[str, Any], szczegoly: dict[str, Any]) -> dict[str, Any]
     stan = szczegoly.get("State", {})
     status = stan.get("Status", wpis.get("State", ""))
     dziala = status == "running"
-    zdrowie = stan.get("Health", {}).get("Status")
+    # Docker zostawia wynik ostatniej kontroli także po zatrzymaniu kontenera; liczy się tylko dla działającego.
+    zdrowie = (stan.get("Health") or {}).get("Status") if dziala else None
     nazwy = wpis.get("Names") or []
     return {
         "nazwa": nazwy[0].lstrip("/") if nazwy else wpis["Id"][:12],

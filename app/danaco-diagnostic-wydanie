@@ -179,7 +179,8 @@ def usun_stare_wersje() -> None:
     biezaca = na_produkcji(wpisy)
     kolejnosc = []
     for wpis in reversed(wpisy):
-        if wpis["wersja"] not in kolejnosc:
+        # Wersje, które nie przeszły przedsionka, zostały od razu usunięte i nie zajmują miejsca wśród zachowanych.
+        if wpis.get("produkcja_od") and wpis["wersja"] not in kolejnosc:
             kolejnosc.append(wpis["wersja"])
     zachowane = set(kolejnosc[:ZACHOWYWANE_WERSJE]) | ({biezaca["wersja"]} if biezaca else set())
     for katalog in sorted(WERSJE.iterdir()):

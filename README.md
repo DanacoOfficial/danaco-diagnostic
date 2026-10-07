@@ -1,28 +1,32 @@
 # danaco-diagnostic — diagnostyka serwerów Danaco
 
 ## Cel
-Bieżący stan serwerów danaco-nexus i danaco-server w jednym pliku `index.html`: procesor, pamięć z podziałem na
+Bieżący stan serwerów danaco-nexus i danaco-server na stronie `https://diagnostyka.danaco-group.pl`: procesor, pamięć z podziałem na
 procesy, pamięć zapasowa (swap), dyski, usługi systemd, kontenery Docker, procesy wymagające uwagi (zakończone, ale
 nieodebrane, pozostawione po sesjach, czekające na dysk, bezczynne po próbach, wstrzymane), maszyny wirtualne, sieć
-prywatna (vRack OVH, tunel danaco-vrack), sesje Claude Code i agentów, kosz oraz alarmy, z wykresami ostatniej godziny.
-Z tej samej strony — po podaniu hasła właściciela — można wykonać naprawy z zamkniętej listy: zakończyć pojedynczy
-proces, uruchomić ponownie usługę, zwolnić pamięć podręczną, zatrzymać maszynę wirtualną, uruchomić ponownie serwer.
+prywatna (vRack OVH, tunel danaco-vrack), sesje Claude Code i agentów, kosz, kopie zapasowe Veeam oraz alarmy, z wykresami
+ostatniej godziny. Po zalogowaniu (hasło właściciela i drugi krok) strona daje też naprawy z zamkniętej listy (zakończenie
+procesu, ponowne uruchomienie usługi, zwolnienie pamięci podręcznej, zatrzymanie maszyny wirtualnej, restart serwera),
+eksplorator plików, profil właściciela oraz dodawanie i usuwanie serwerów. Alarmy krytyczne przychodzą e-mailem.
 
 ## Kto korzysta
-- Właściciel: otwiera `index.html` (z dysku K: albo z adresu usługi w sieci prywatnej).
-- Usługa `danaco-diagnostic.service` na każdym serwerze: zbiera stan co 10 s, co 60 s zapisuje `index.html`,
-  odpowiada stronie i drugiemu serwerowi.
+- Właściciel: strona `https://diagnostyka.danaco-group.pl` z każdego urządzenia.
+- Usługa `danaco-diagnostic.service` na każdym serwerze: zbiera stan co 10 s, odpowiada stronie i drugiemu serwerowi.
+- Agenci i programy na danaco-nexus: odczyt stanu i dziennika napraw bez logowania (`GET /api/stan`, `GET /api/akcje/dziennik`
+  na `127.0.0.1:9180`, decyzja właściciela z 07.10.2026); zmiany wymagają logowania.
 - Konto `admin`: instalacja i aktualizacja (`app/danaco-diagnostic-zainstaluj`), testy.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis: cel, obsługa, instalacja, rozdział „Stan i API” | admin | tak |
-| `index.html` | strona ze stanem obu serwerów (tylko w katalogu wyjścia, nie w repozytorium); zapisywana co 60 s | `danaco-diagnostic.service` | nie (odtwarzany co minutę) |
+| `index.html` | strona diagnostyki bez danych serwerów, tylko z adresami usługi (tylko w katalogu usługi, nie w repozytorium) | `danaco-diagnostic.service` | nie (odtwarzany co minutę) |
 | `app/` | program: pakiet Pythona, szablon strony, szablony plików systemowych, instalator, testy (opis: `app/README.md`) | admin | tak |
 | `diagnostic-config/` | konfiguracja: żywe `ustawienia.json` i wartości startowe obu serwerów (opis: `diagnostic-config/README.md`) | admin, instalator | tak |
-| `dokumentacja/` | stan i dziennik rozbudowy (`rozbudowa.md`, opis: `dokumentacja/README.md`); tylko w repozytorium | admin, agenci | tak |
 | `logs/` | dziennik akcji naprawczych `akcje-RRRR-MM.jsonl` (opis: `logs/README.md`) | usługa | tak |
+
+Repozytorium ma też katalog `dokumentacja/` (stan i dziennik rozbudowy, opis `dokumentacja/README.md`); do katalogu usługi
+instalator go nie kopiuje.
 
 ## Sprzątanie
 W repozytorium nic nie jest czyszczone automatycznie. W katalogu wyjścia usługa nadpisuje tylko `index.html` i dopisuje
@@ -31,10 +35,10 @@ serwera (katalog usług wspólnych, nie katalog projektu); nikt go nie czyści. 
 `app/danaco-diagnostic-zainstaluj --odinstaluj` (pliki systemowe trafiają do kosza, katalog wyjścia zostaje).
 
 ## Obsługa strony
-1. Otwórz `K:\danaco-diagnostic\index.html` (dysk K: to cały `/` danaco-nexus; plik zawiera ostatni stan, więc czyta się go bez połączenia z usługą) albo wejdź na
-   adres usługi: `http://10.77.0.2:9180` (danaco-nexus) lub `http://10.77.0.1:9180` (danaco-server) w tunelu danaco-vrack.
-2. Gdy usługa jest osiągalna, strona odświeża stan co 5 s i włącza przyciski napraw; gdy nie — pokazuje, od kiedy jest
-   stan z pliku, i wyłącza przyciski z podaniem powodu.
+1. Wejdź na `https://diagnostyka.danaco-group.pl`. Agent może też użyć adresu w tunelu danaco-vrack:
+   `http://10.77.0.2:9180` (danaco-nexus).
+2. Gdy usługa jest osiągalna, strona odświeża stan co 5 s; gdy nie — pokazuje ostatnie pobrane dane i wyłącza przyciski
+   z podaniem powodu.
 3. Logowanie: strona bez zalogowania pokazuje tylko ekran logowania. Najpierw hasło właściciela (to samo co polecenie
    `/haslo`, sprawdza danaco-nexus), potem drugi krok: twarz lub odcisk palca (Windows Hello, klucz dostępu — tylko pod
    adresem `https://diagnostyka.danaco-group.pl`) albo sześciocyfrowy kod wysłany e-mailem. Po logowaniu kodem pod
@@ -44,7 +48,7 @@ serwera (katalog usług wspólnych, nie katalog projektu); nikt go nie czyści. 
 4. Naprawa: przycisk → okno z opisem skutków, ryzykiem i informacją, czy da się ją cofnąć → potwierdzenie → wynik.
    Restart serwera wymaga dodatkowo wpisania nazwy serwera.
 5. Naprawy przyjmuje wyłącznie danaco-nexus; akcję na danaco-server wykonuje on na polecenie podpisane przez nexus.
-5. Pięć błędnych haseł z rzędu (z dowolnych adresów) blokuje logowanie hasłem do zmiany hasła. Właściciel dostaje e-mail
+6. Pięć błędnych haseł z rzędu (z dowolnych adresów) blokuje logowanie hasłem do zmiany hasła. Właściciel dostaje e-mail
    z jednorazowym linkiem do ustawienia nowego hasła (24 h); działa też „Nie pamiętam hasła” i `/haslo-ustaw` w sesji Claude.
 
 ### Co widać na stronie
@@ -54,8 +58,8 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 
 | Adres | Strona |
 |---|---|
-| `#/` | pulpit: kafelki obu serwerów z oceną („Wszystko w porządku”, „Wymaga uwagi”, „Wymaga reakcji”, „Brak łączności”), mini-miernikami i wstęgą ostatniej godziny, lista „Co wymaga uwagi” z radą, ostatnie naprawy |
-| `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 13 kafelków obszarów |
+| `#/` | pulpit: kafelki serwerów z oceną („Wszystko w porządku”, „Wymaga uwagi”, „Wymaga reakcji”, „Brak łączności”), mini-miernikami i wstęgą ostatniej godziny, lista „Co wymaga uwagi” z radą, ostatnie naprawy |
+| `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 14 kafelków obszarów |
 | `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, kontenery, procesy, maszyny, sieć, sesje, kosz, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
 | `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
 | `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
@@ -293,8 +297,8 @@ hasło w `plik_hasla` (root 0600); wiadomości w wersji tekstowej i HTML z logo 
 **Brama HTTPS**: `gniazdo_bramy` (`/run/danaco-diagnostic/brama.sock`, 0660 root:`grupa_bramy` = caddy) — nasłuch
 przez gniazdo uniksowe, do którego łączy się tylko Caddy (witryna `diagnostyka.danaco-group.pl`, `reverse_proxy
 unix//run/danaco-diagnostic/brama.sock`); inne procesy tego serwera nie podadzą fałszywego `X-Forwarded-For`.
-Dawny nasłuch `port_bramy` (127.0.0.1:9182) zostaje tylko jako opcja (null). Adres klienta z `X-Forwarded-For` (Caddy podmienia go na adres połączenia), wymagany
-`Origin`, bez wyjątku dla narzędzi lokalnych; `/api/stan/lokalny` i `/api/wewnetrzne/akcja` zamknięte. Rekord DNS
+Dawny nasłuch `port_bramy` (127.0.0.1:9182) jest wycofany: ustawienia przyjmują już tylko `null`. Adres klienta z `X-Forwarded-For` (Caddy podmienia go na adres połączenia), wymagany
+`Origin` (przez bramę bez `null`), bez wyjątku dla narzędzi lokalnych; `/api/stan/lokalny` i `/api/wewnetrzne/akcja` zamknięte. Rekord DNS
 `diagnostyka A 5.39.69.152` w strefie OVH danaco-group.pl.
 
 **Dodawanie serwerów** (widok `#/dodaj-serwer`, przycisk „Dodaj serwer” na pulpicie; tylko serwer naprawczy):
@@ -321,11 +325,25 @@ nakładkę rm serwera (`rm_kosz` w ustawieniach; bez niej odmowa `kosz-niedostep
 przenosi do kosza, program odczytuje z samej nakładki (tablice `WYJATKI`, `ZAKRES` i wzorce `case … POMIN=1`; nakładki
 nie da się odczytać — każde usunięcie wymaga potwierdzenia trwałego) — poza koszem
 odmowa `bez-kosza`, a strona pyta osobno o „Usuń na stałe” (`trwale: true`); `/`, `/etc`, `/usr`, `/danaco` i inne
-katalogi główne są chronione przed usunięciem i zmianą nazwy. Każda zmiana i pobranie trafiają do dziennika akcji
-(`pliki-<operacja>`). Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB).
+katalogi główne oraz katalog usługi `/danaco-services/danaco-diagnostic` są chronione przed usunięciem i zmianą nazwy.
+Szukanie w katalogu (`POST /api/pliki/szukaj`), zaznaczanie kilku plików (pobranie albo usunięcie), podgląd obrazów i PDF,
+numery wierszy w edytorze. Każda zmiana i pobranie trafiają do dziennika akcji (`pliki-<operacja>`). Na serwerze dodanym
+przyciskiem „Dodaj serwer” nie ma pola `rm_kosz`, więc eksplorator nie usuwa tam plików. Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB).
 
-danaco-server nie loguje i nie pokazuje stanu przeglądarce. Plik `index.html` (także na dysku K:) nie zawiera danych
-serwerów — tylko adresy usługi. Zdarzenia dziennika: `logowanie`, `kod-email`, `urzadzenie`, `wylogowanie`; kluczy,
+danaco-server nie loguje i nie pokazuje stanu przeglądarce. Plik `index.html` nie zawiera danych serwerów — tylko adresy
+usługi.
+
+**Kopie zapasowe** (obszar `#/serwer/<serwer>/kopie`, moduł `kopie.py`): co 10 min odczyt `veeamconfig` (zadania, ostatnie
+sesje, punkty przywracania) przez `systemd-run`, bo usługa ma `PrivateTmp`. Alarm krytyczny, gdy nie ma udanej kopii typu
+Backup od ponad 36 h; nieudana ostatnia próba daje ostrzeżenie z opisem błędu po polsku.
+
+**Powiadomienia e-mail o alarmach** (`powiadomienia_alarmow.py`, tylko serwer z ustawioną pocztą, dziś danaco-nexus): alarm
+krytyczny albo brak łączności z serwerem po 3 min trwania daje e-mail do właściciela, przypomnienie co 24 h; stan wysyłek w
+`/etc/danaco/danaco-diagnostic/powiadomienia-alarmow.json`, więc restart usługi nie powtarza poczty.
+
+**Serwer wyłączony**: pole `wylaczony` sąsiada w ustawieniach, `POST /api/serwery/wylacz {"nazwa","wylaczony"}` (przyciski
+„Oznacz jako wyłączony” i „Włącz kontrolę” na stronie serwera); wyłączony serwer nie jest odpytywany, nie daje alarmów ani
+e-maili, na pulpicie ma kafelek „Wyłączony”. Zdarzenia dziennika: `logowanie`, `kod-email`, `urzadzenie`, `wylogowanie`; kluczy,
 kodów i haseł nie widać w dzienniku.
 
 **Akcje na danaco-server**: hasło sprawdza tylko danaco-nexus. Po sprawdzeniu wysyła polecenie `{"akcja", "cel", "tryb": "przygotuj"|"wykonaj",

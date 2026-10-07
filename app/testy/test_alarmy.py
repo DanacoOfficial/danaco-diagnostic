@@ -290,7 +290,7 @@ class TestAlarmow(PrzypadekZKatalogiem):
         self.assertEqual(po_celu["/danaco"]["id"], "dysk:/danaco:krytyczny")
         self.assertIn("Zwolnij miejsce", po_celu["/danaco"]["rada"])
         self.assertIn("Uruchom usługę ponownie", po_celu["danaco-a.service"]["rada"])
-        self.assertIn("journalctl -u danaco-a.service", po_celu["danaco-a.service"]["rada"])
+        self.assertIn("dziennik usługi", po_celu["danaco-a.service"]["rada"])
         self.assertIn("nie musi działać stale", po_celu["danaco-b.service"]["rada"])
         self.assertEqual(len({a["id"] for a in wynik}), len(wynik))
         self.assertTrue(all(a["rada"] for a in wynik))

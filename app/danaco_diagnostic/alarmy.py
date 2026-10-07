@@ -105,7 +105,7 @@ class Zbieracz:
                 self.dodaj(poziom, "dysk", punkt, (
                     f"Dysk {punkt} jest zapełniony w {_procent(dysk['uzycie_proc'])} (zostało {bajty_tekst(dysk['wolne_b'])}). "
                     "Gdy miejsce się skończy, programy nie zapiszą danych — usuń zbędne pliki."
-                ), punkt, rada="Zwolnij miejsce: usuń zbędne pliki. Pliki skasowane poleceniem rm zajmują miejsce w koszu do najbliższego czyszczenia.")
+                ), punkt, rada="Zwolnij miejsce: usuń zbędne pliki w obszarze Pliki. Usunięte pliki zajmują miejsce w koszu do najbliższego czyszczenia.")
             poziom = _poziom(dysk["inody_proc"], self.progi["inody_proc"]) if dysk.get("inody_proc") is not None else None
             if poziom:
                 self.dodaj(poziom, "dysk", f"{punkt}:inody", (
@@ -185,9 +185,9 @@ class Zbieracz:
             if stan == "awaria":
                 okresowa = bool(usluga.get("wyzwalacze")) or usluga.get("typ") == "oneshot"
                 rada = (
-                    f"Nie trzeba jej uruchamiać ręcznie, bo nie musi działać stale. Jeśli błąd się powtarza, sprawdź dziennik: journalctl -u {nazwa} -n 50."
+                    "Nie trzeba jej uruchamiać ręcznie, bo nie musi działać stale. Jeśli błąd się powtarza, przyczynę pokaże dziennik usługi (polecenie jest na stronie usługi)."
                     if okresowa else
-                    f"Uruchom usługę ponownie na jej stronie. Jeśli znów się zatrzyma, przyczynę znajdziesz w dzienniku: journalctl -u {nazwa} -n 50."
+                    "Uruchom usługę ponownie na jej stronie. Jeśli znów się zatrzyma, przyczynę pokaże dziennik usługi (polecenie jest na stronie usługi)."
                 )
                 self.dodaj("ostrzezenie", "usluga", nazwa, f"Usługa {nazwa} zatrzymała się z błędem. {usluga.get('uwaga') or ''}".strip(), nazwa, usluga.get("od"), rada=rada)
             elif stan == "uruchamia" and usluga.get("pod_stan") == "auto-restart":
@@ -198,7 +198,7 @@ class Zbieracz:
                 self.dodaj(
                     "ostrzezenie", "usluga", nazwa,
                     f"Usługa {nazwa} nie może się uruchomić{proby}: każdy start kończy się błędem. Sprawdź jej dziennik.", nazwa,
-                    rada=f"Ponowne uruchomienie nie pomoże, dopóki przyczyna nie zostanie usunięta. Sprawdź dziennik: journalctl -u {nazwa} -n 50.",
+                    rada="Ponowne uruchomienie nie pomoże, dopóki przyczyna nie zostanie usunięta. Przyczynę pokaże dziennik usługi (polecenie jest na stronie usługi).",
                 )
             elif stan == "zatrzymana":
                 self.dodaj(
@@ -214,21 +214,21 @@ class Zbieracz:
                 self.dodaj(
                     "ostrzezenie", "kontener", nazwa,
                     f"Kontener {nazwa} raz po raz uruchamia się od nowa, bo jego program kończy pracę z błędem. Sprawdź dziennik kontenera.", nazwa,
-                    rada=f"Sprawdź dziennik kontenera: docker logs --tail 50 {nazwa}.",
+                    rada="Przyczynę pokaże dziennik kontenera (polecenie jest na stronie kontenera).",
                 )
-            elif kontener.get("zdrowie") == "chory":
+            elif kontener["stan"] == "dziala" and kontener.get("zdrowie") == "chory":
                 self.dodaj(
                     "ostrzezenie", "kontener", nazwa,
                     f"Kontener {nazwa} działa, ale nie przechodzi własnej kontroli działania: program w środku nie odpowiada tak, jak powinien.", nazwa,
-                    rada=f"Sprawdź dziennik kontenera: docker logs --tail 50 {nazwa}.",
+                    rada="Przyczynę pokaże dziennik kontenera (polecenie jest na stronie kontenera).",
                 )
             elif kontener["stan"] == "zatrzymany" and kontener.get("kod_wyjscia") not in (None, 0):
                 self.dodaj(
                     "ostrzezenie", "kontener", nazwa,
-                    f"Kontener {nazwa} zatrzymał się z błędem (kod wyjścia {kontener['kod_wyjscia']}) i nie działa.", nazwa, kontener.get("od"),
+                    f"Kontener {nazwa} zatrzymał się z błędem i nie działa.", nazwa, kontener.get("od"),
                     rada=(
-                        f"Jeśli kontener powinien działać, uruchom go: docker start {nazwa}. "
-                        "Jeśli to zadanie jednorazowe, sprawdź jego dziennik i usuń kontener."
+                        "Jeśli kontener powinien działać, uruchom go ponownie (polecenie jest na stronie kontenera). "
+                        "Jeśli to zadanie jednorazowe, można go usunąć."
                     ),
                 )
 
@@ -449,8 +449,8 @@ class Zbieracz:
             self.pamiec.powiadomienia = sorted(wpisy.values(), key=lambda w: w["od"], reverse=True)[:MAX_POWIADOMIEN]
         for wpis in self.pamiec.powiadomienia:
             rada = (
-                f"Usługa działa ponownie. Jeśli to się powtarza, sprawdź dziennik: journalctl -u {wpis['jednostka']} -n 50."
-                if wpis["wynik"] == "success" else f"Sprawdź dziennik usługi: journalctl -u {wpis['jednostka']} -n 50."
+                "Usługa działa ponownie. Jeśli to się powtarza, przyczynę pokaże dziennik usługi (polecenie jest na stronie usługi)."
+                if wpis["wynik"] == "success" else "Przyczynę pokaże dziennik usługi (polecenie jest na stronie usługi)."
             )
             self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"], rada=rada)
 

@@ -185,8 +185,6 @@ class Usluga:
         dziennik.ustaw_katalog_akcji(self.ustawienia.katalog_logow)
         dziennik.usun_stare_pliki_akcji()
         nasluchy = [(adres, self.ustawienia.port, False) for adres in self.ustawienia.nasluch]
-        if self.ustawienia.port_bramy:
-            nasluchy.append(("127.0.0.1", self.ustawienia.port_bramy, True))
         for adres, port, brama in nasluchy:
             serwer = SerwerHTTP((adres, port), self, brama=brama)
             self._serwery.append(serwer)

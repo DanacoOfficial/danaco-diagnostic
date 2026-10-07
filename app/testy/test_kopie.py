@@ -1,4 +1,3 @@
-import json
 from datetime import datetime, timedelta, timezone
 
 from danaco_diagnostic import alarmy, kopie

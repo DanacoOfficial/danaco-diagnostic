@@ -27,8 +27,8 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
 | 0 | Logowanie hasłem przed wejściem, sesja 1 h bez aktywności (`2fdf79f`) | gotowe |
 | 1 | Adres `diagnostyka.danaco-group.pl` (HTTPS), logowanie hasło + Windows Hello, e-mail o nowym urządzeniu | gotowe, sprawdzone przez właściciela |
 | 2 | Profil właściciela: hasło, e-mail, reset przez e-mail, urządzenia | gotowe, wdrożone (`f691d00`) |
-| 3 | Serwery danaco-system, danaco-web, danaco-data i „Dodaj serwer” | gotowe, wdrożone na 5 serwerów |
-| 4 | Eksplorator plików | gotowe, wdrożone na 5 serwerów |
+| 3 | Serwery danaco-system, danaco-web, danaco-data i „Dodaj serwer” | gotowe; produkcja na danaco-nexus i danaco-server (VPS wyłączone) |
+| 4 | Eksplorator plików | gotowe; produkcja na danaco-nexus i danaco-server |
 | 5 | Kopie zapasowe i przywracanie | stan kopii i alarm gotowe; przywracanie plików czeka na pierwszą udaną kopię Veeam |
 
 ## Dziennik
@@ -60,7 +60,7 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
   `https://diagnostyka.danaco-group.pl` pokazuje logowanie, API bez sesji odmawia. Poprawka `5ded293`: pod HTTPS strona
   łączy się tylko z własnym adresem.
 
-## Stan kodu etapu 1 (gałąź `rozbudowa-etap-1`)
+## Stan kodu etapu 1 (gałąź `rozbudowa-etap-1`) — historia, etap 1 ukończony 06.10.2026
 Gotowe (w `app/danaco_diagnostic/`):
 - `cbor.py` — dekoder CBOR dla WebAuthn.
 - `klucze_dostepu.py` — opcje rejestracji i logowania, weryfikacja odpowiedzi (ES256, RS256, atestacja `none`,
@@ -76,7 +76,7 @@ Gotowe (w `app/danaco_diagnostic/`):
 - `serwer.py` — trasy `POST /api/sesja/zaloguj|klucz|kod/wyslij|kod`, `POST /api/profil/urzadzenie/opcje`,
   `POST /api/profil/urzadzenie`; tryb bramy (`SerwerHTTP(..., brama=True)`): źródło z `X-Forwarded-For`, wymagany
   `Origin`, bez wyjątku dla narzędzi lokalnych, `/api/stan/lokalny` i `/api/wewnetrzne/akcja` zamknięte.
-- `usluga.py` — tworzy `Logowanie` (z `Profil` i `Poczta`), nasłuch bramy na `127.0.0.1:port_bramy`.
+- `usluga.py` — tworzy `Logowanie` (z `Profil` i `Poczta`), nasłuch bramy (od 07.10.2026 gniazdo `gniazdo_bramy`; `port_bramy` wycofany).
 - `ustawienia.py` — nowe pola: `port_bramy`, `adres_publiczny`, `email_wlasciciela`, `poczta`
   (`serwer`, `port`, `nadawca`, `plik_hasla`), `profil`; właściwość `rp_id`.
 - `akcje.py` — usunięte `zaloguj` (jest w `logowanie.py`); `wykonaj(..., zalogowany=True)` bez hasła.
@@ -104,11 +104,11 @@ Do zrobienia w etapie 1, po kolei:
    "nadawca": "noreply@danaco-group.pl", "plik_hasla": "/etc/danaco/danaco-diagnostic/poczta.haslo"}`. Uwaga: żywe
    ustawienia to `/etc/danaco/danaco-diagnostic/ustawienia.json` (dowiązanie do katalogu wyjścia) — instalator
    sprawdzić, czy nadpisuje je wartościami startowymi.
-5. Pełne testy (`PYTHONPYCACHEPREFIX=$TMPDIR/pycache /usr/bin/python3 -m unittest discover -s app/testy -t app`
+5. [gotowe `b164ce3`] Pełne testy (`PYTHONPYCACHEPREFIX=$TMPDIR/pycache /usr/bin/python3 -m unittest discover -s app/testy -t app`
    i z `DANACO_TESTY_PRZEGLADARKA=1 … -p test_strona_przegladarka.py`), scalenie do `main`, wdrożenie
    `app/danaco-diagnostic-zainstaluj --zdalnie danaco-server`, próba logowania kodem na żywo (wiadomość przyjdzie
    na dnaharnowicz@danaco-group.pl — uprzedzić właściciela).
-6. Brama: `/etc/caddy/witryny/diagnostyka.caddy` (wzór: inne pliki w tym katalogu; `reverse_proxy 127.0.0.1:9182`, od 07.10.2026 `reverse_proxy unix//run/danaco-diagnostic/brama.sock`,
+6. [gotowe `5ded293`] Brama: `/etc/caddy/witryny/diagnostyka.caddy` (wzór: inne pliki w tym katalogu; `reverse_proxy 127.0.0.1:9182`, od 07.10.2026 `reverse_proxy unix//run/danaco-diagnostic/brama.sock`,
    nagłówki bezpieczeństwa, HSTS), `caddy validate`, przeładowanie przez gniazdo `unix//run/caddy/admin.sock`,
    sprawdzenie `https://diagnostyka.danaco-group.pl` z zewnątrz, potem pierwsze dodanie urządzenia przez
    właściciela (komputer: twarz, telefon: odcisk palca).
@@ -250,10 +250,22 @@ Do zrobienia w etapie 1, po kolei:
 - 07.10.2026, decyzja właściciela: `/danaco-projects/danaco-diagnostic` to katalog projektu, a działająca usługa serwera
   leży w `/danaco-services/danaco-diagnostic` (wcześniej osobny katalog `/danaco-diagnostic` podpięty w `/etc/fstab`).
   Instalator i pliki startowe mają nową ścieżkę domyślną; przeniesienie przez `danaco-diagnostic-wydanie wydaj --wyjscie`;
-  katalog usługi chroniony w eksploratorze. Dziennik napraw przeniesiony razem z usługą.
+  katalog usługi chroniony w eksploratorze. Dziennik napraw przeniesiony razem z usługą. Wydanie `b19d229` (przedsionek
+  28/28); stary `/danaco-diagnostic` i jego wpisy w `/etc/fstab` usunięte na obu serwerach (zawartość w koszu).
 - 07.10.2026, decyzja właściciela: odczyt stanu i dziennika napraw bez logowania z samego danaco-nexus
   (`127.0.0.1:9180`, `GET /api/stan`, `GET /api/akcje/dziennik`) zostaje otwarty — agenci sprawdzają nim działanie
   serwerów. Zmiany nadal wymagają logowania.
+- 07.10.2026: czwarta weryfikacja (4 niezależnych agentów: jakość kodu, działanie na serwerach, użyteczność strony,
+  kompletność; przedsionek 28/28, testy 394 OK, wszystkie zlecone funkcje poza etapem 5 są). Poprawione: fałszywe alarmy
+  „kontener nie przechodzi kontroli” dla zatrzymanych kontenerów; kod z e-maila z cyframi spoza ASCII (500 → `kod-zly`);
+  maskowanie haseł doklejonych do opcji (`-pX`, `-uU:P`, `-aX`); potoki zamykane także przy pobieraniu; rozmiar pobrania
+  z otwartego pliku; prawa zapisywanego pliku na deskryptorze; `port_bramy` wycofany; Origin `null` odrzucany przez bramę;
+  wersje: zachowywanych 10 wydań produkcji (bez nieudanych testów); teksty: pomoc o logowaniu i blokadzie, kosz bez
+  zaszytej godziny, obszary bez akapitów wstępnych, rady alarmów bez poleceń terminala, błąd kopii po polsku, podpowiedź
+  w polu szukania, „Dane nieaktualne” zamiast sprzecznego „Na żywo”; README uzupełniony (kopie, e-maile, serwer
+  wyłączony, eksplorator, wejście przez https).
+- Do decyzji właściciela (z czwartej weryfikacji): e-mail o awarii, gdy pada sam danaco-nexus (dziś pocztę wysyła tylko
+  nexus); usuwanie plików na serwerze dodanym przyciskiem „Dodaj serwer” (brak nakładki kosza).
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

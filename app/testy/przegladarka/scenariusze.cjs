@@ -47,7 +47,8 @@ async function otworz(przegladarka, opcje = {}) {
   strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
   return { kontekst, strona, bledy };
 }
-const naZywo = (strona) => strona.waitForFunction(() => /Na żywo/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+// Połączenie z usługą: „Na żywo”, a gdy dane próbne zestarzeją się w długim przebiegu — „Dane nieaktualne”.
+const naZywo = (strona) => strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
 const tytul = (strona) => strona.locator("#tytul-widoku").innerText();
 const czekajNaTytul = (strona, wzor) => strona.waitForFunction((w) => new RegExp(w).test((document.querySelector("#tytul-widoku") || {}).textContent || ""), wzor.source, { timeout: 8000 });
 async function przejdz(strona, trasa) {

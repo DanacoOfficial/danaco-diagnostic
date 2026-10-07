@@ -24,7 +24,7 @@ STANY_PO_POLSKU = {
 }
 WZOR_NAZWY_JEDNOSTKI = re.compile(r"^[A-Za-z0-9@._-]+\.service$")
 OPISY_WYNIKU = {
-    "exit-code": "program usługi zakończył pracę z błędem (kod wyjścia różny od 0)",
+    "exit-code": "program usługi zakończył pracę z błędem",
     "timeout": "uruchomienie albo zatrzymanie trwało dłużej, niż pozwala limit czasu",
     "signal": "program usługi został nagle przerwany przez system albo inny program (sygnał)",
     "core-dump": "program usługi przerwał pracę z powodu wewnętrznego błędu (system zapisał zrzut pamięci)",

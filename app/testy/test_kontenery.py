@@ -63,6 +63,12 @@ class FalszywyDocker:
 
 
 class TestKontenerow(PrzypadekZKatalogiem):
+    def test_zatrzymany_kontener_nie_ma_wyniku_kontroli(self) -> None:
+        wpis = {"Id": "abc123def456789", "Names": ["/nexus-valkey-1"], "State": "exited"}
+        szczegoly = {"State": {"Status": "exited", "ExitCode": 0, "FinishedAt": "2026-10-07T03:00:00Z", "Health": {"Status": "unhealthy"}}}
+        kontener = kontenery._kontener(wpis, szczegoly)
+        self.assertEqual((kontener["stan"], kontener["zdrowie"]), ("zatrzymany", None))
+
     def test_lista_stany_i_nazwy(self) -> None:
         sciezka = str(self.katalog / "docker.sock")
         docker = FalszywyDocker(sciezka)

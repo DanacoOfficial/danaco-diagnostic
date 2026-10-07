@@ -92,6 +92,10 @@ def oczysc_polecenie(argv: list[str], maks: int = MAKS_DLUGOSC) -> str:
         if nazwa_programu in POLECENIA_MYSQL and re.match(r"^-p.+", argument):
             wynik.append(f"-p{MASKA}")
             continue
+        doklejona = next((f for f in flagi_z_wartoscia if len(f) == 2 and argument.startswith(f) and len(argument) > 2), None)
+        if doklejona:
+            wynik.append(f"{doklejona}{MASKA}")
+            continue
         if NAGLOWKI_SEKRETNE.match(argument):
             wynik.append(f"{argument.split(':', 1)[0]}: {MASKA}")
             continue
