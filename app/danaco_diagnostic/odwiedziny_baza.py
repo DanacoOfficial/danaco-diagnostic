@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS wizyty (
     jezyk TEXT, zrodlo_typ TEXT, zrodlo TEXT, wejscie TEXT, wyjscie TEXT,
     odslon INTEGER NOT NULL DEFAULT 0, bledow INTEGER NOT NULL DEFAULT 0, pierwsza_odslona INTEGER, ostatnia_odslona INTEGER,
     wiersze_odslon INTEGER NOT NULL DEFAULT 0, wiersze_bledow INTEGER NOT NULL DEFAULT 0,
-    robot TEXT, rodzaj_robota TEXT, weryfikacja INTEGER, skaner INTEGER NOT NULL DEFAULT 0
+    robot TEXT, rodzaj_robota TEXT, weryfikacja INTEGER, skaner INTEGER NOT NULL DEFAULT 0, zasoby INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS wizyty_poczatek ON wizyty (poczatek);
 CREATE INDEX IF NOT EXISTS wizyty_witryna_poczatek ON wizyty (witryna, poczatek);
@@ -121,8 +121,14 @@ class Baza:
         katalog.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.polaczenie = self._otworz(zapis=True)
         self.polaczenie.executescript(SCHEMAT)
+        self._dodaj_kolumne_zasoby()
         self.polaczenie.execute("INSERT OR IGNORE INTO meta (klucz, wartosc) VALUES ('wersja_schematu', ?)", (str(WERSJA_SCHEMATU),))
         self.polaczenie.commit()
+
+    def _dodaj_kolumne_zasoby(self) -> None:
+        """Baza założona przed dodaniem kolumny `zasoby` (pobranie plików CSS i JS strony przez wizytę) dostaje ją przy otwarciu."""
+        if not any(kolumna["name"] == "zasoby" for kolumna in self.polaczenie.execute("PRAGMA table_info(wizyty)")):
+            self.polaczenie.execute("ALTER TABLE wizyty ADD COLUMN zasoby INTEGER NOT NULL DEFAULT 0")
 
     def _otworz(self, zapis: bool) -> sqlite3.Connection:
         polaczenie = sqlite3.connect(self.sciezka if zapis else f"file:{self.sciezka}?mode=ro", uri=not zapis, timeout=30, check_same_thread=False)

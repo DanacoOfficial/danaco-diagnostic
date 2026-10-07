@@ -7,7 +7,7 @@ from unittest import mock
 from danaco_diagnostic import odwiedziny as odwiedziny_modul
 from danaco_diagnostic import odwiedziny_baza as baza_modul
 from danaco_diagnostic import odwiedziny_zbieranie as zbieranie_modul
-from danaco_diagnostic.odwiedziny_zbieranie import GRUPA_TESTOWE, GRUPA_USLUGI, GRUPA_WITRYNY, czy_dokument, grupa_witryny, sciezka_zadania
+from danaco_diagnostic.odwiedziny_zbieranie import GRUPA_TESTOWE, GRUPA_USLUGI, GRUPA_WITRYNY, czy_dokument, czy_zasob_strony, grupa_witryny, sciezka_zadania
 from danaco_diagnostic.odwiedziny import Odwiedziny
 from danaco_diagnostic.ustawienia import Odwiedziny as UstawieniaOdwiedzin
 
@@ -25,6 +25,16 @@ class TestKlasyfikacji(unittest.TestCase):
         self.assertFalse(czy_dokument("/_next/static/a.js", ""))
         self.assertFalse(czy_dokument("/styl.css", ""))
         self.assertFalse(czy_dokument("/api/stan", ""))
+
+    def test_zasob_strony_to_css_i_js_po_typie_odpowiedzi_a_bez_typu_po_rozszerzeniu(self) -> None:
+        for sciezka, typ in (("/styl.css", "text/css"), ("/a.js", "text/javascript; charset=utf-8"), ("/a.js", "application/javascript"),
+                             ("/_next/static/x.js", ""), ("/styl.css", ""), ("/modul.MJS", "")):
+            with self.subTest(sciezka=sciezka, typ=typ):
+                self.assertTrue(czy_zasob_strony(sciezka, typ))
+        for sciezka, typ in (("/logo.png", "image/png"), ("/", "text/html; charset=utf-8"), ("/api/x", "application/json"), ("/strona", ""),
+                             ("/styl.css", "image/png"), ("/js/", "")):
+            with self.subTest(sciezka=sciezka, typ=typ):
+                self.assertFalse(czy_zasob_strony(sciezka, typ))
 
     def test_sciezka_bez_zapytania_i_z_dekodowaniem(self) -> None:
         self.assertEqual(sciezka_zadania("/instytucje/%C5%82%C3%B3d%C5%BA?a=1#x"), "/instytucje/łódź")
@@ -183,6 +193,73 @@ class TestWizyt(PodstawaOdwiedzin):
         self.assertEqual(wizyty["5.39.1.1"]["robot"], "Automat z centrum danych")
         kraje = {w["wartosc"] for w in baza.polaczenie.execute("SELECT wartosc FROM agregaty WHERE dzien = ? AND wymiar = 'kraj' AND ludzie = 1", (dzien,))}
         self.assertEqual(kraje, {"PL"})
+
+    def rodzaje_robotow_dnia(self, baza: Any) -> dict[str, int]:
+        dzien = baza_modul.dzien_z_czasu(POCZATEK)
+        wiersze = baza.polaczenie.execute("SELECT wartosc, wizyty FROM agregaty WHERE dzien = ? AND wymiar = 'rodzaj_robota' AND ludzie = 0", (dzien,))
+        return {w["wartosc"]: w["wizyty"] for w in wiersze}
+
+    def test_przegladarka_z_centrum_danych_z_plikami_strony_to_mozliwy_czlowiek_przez_vpn(self) -> None:
+        t = POCZATEK
+        dopisz(self.dziennik,
+               linia(t, ip="5.39.1.1"), linia(t + 1, ip="5.39.1.1", uri="/styl.css", typ="text/css"), linia(t + 2, ip="5.39.1.1", uri="/_next/static/a.js", status=304, typ=""),
+               linia(t + 3, ip="5.39.1.2"),
+               linia(t + 4, ip="91.201.1.1"), linia(t + 5, ip="91.201.1.1", uri="/styl.css", typ="text/css"),
+               linia(t + 6, ip="5.39.1.3", uri="/styl.css", typ="text/css"))
+        baza = self.baza()
+        wynik = self.zbieracz(baza, self.geo()).cykl()
+        wizyty = {w["ip"]: w for w in self.wizyty(baza)}
+        self.assertEqual(sorted(wizyty), ["5.39.1.1", "5.39.1.2", "91.201.1.1"])
+        self.assertEqual((wynik.odslony, wynik.nowe_wizyty), (3, 3))
+        vpn = wizyty["5.39.1.1"]
+        self.assertEqual((vpn["robot"], vpn["rodzaj_robota"], vpn["zasoby"], vpn["odslon"]), ("Możliwy człowiek przez VPN", "możliwy człowiek przez VPN", 1, 1))
+        automat = wizyty["5.39.1.2"]
+        self.assertEqual((automat["robot"], automat["rodzaj_robota"], automat["zasoby"]), ("Automat z centrum danych", "centrum danych", 0))
+        czlowiek = wizyty["91.201.1.1"]
+        self.assertEqual((czlowiek["robot"], czlowiek["rodzaj_robota"]), (None, None))
+        self.assertEqual(self.rodzaje_robotow_dnia(baza), {"centrum danych": 1, "możliwy człowiek przez VPN": 1})
+
+    def test_pliki_strony_pobrane_w_kolejnym_przebiegu_poprawiaja_rodzaj_otwartej_wizyty(self) -> None:
+        dopisz(self.dziennik, linia(POCZATEK, ip="5.39.1.1"))
+        baza = self.baza()
+        zbieracz = self.zbieracz(baza, self.geo())
+        zbieracz.cykl()
+        self.assertEqual(self.wizyty(baza)[0]["rodzaj_robota"], "centrum danych")
+        self.assertEqual(self.rodzaje_robotow_dnia(baza), {"centrum danych": 1})
+        dopisz(self.dziennik, linia(POCZATEK + 2, ip="5.39.1.1", uri="/styl.css", typ="text/css"))
+        zbieracz.cykl()
+        wizyty = self.wizyty(baza)
+        self.assertEqual((len(wizyty), wizyty[0]["rodzaj_robota"], wizyty[0]["zasoby"], wizyty[0]["koniec"]), (1, "możliwy człowiek przez VPN", 1, POCZATEK))
+        self.assertEqual(self.rodzaje_robotow_dnia(baza), {"możliwy człowiek przez VPN": 1})
+
+    def test_pliki_strony_innej_przegladarki_lub_po_przerwie_nie_zmieniaja_wizyty(self) -> None:
+        t = POCZATEK
+        dopisz(self.dziennik,
+               linia(t, ip="5.39.1.1"), linia(t + 1, ip="5.39.1.1", uri="/styl.css", typ="text/css", agent=CHROME_TELEFON),
+               linia(t + 3 * 3600, ip="5.39.1.1", uri="/styl.css", typ="text/css"), linia(t + 4, ip="5.39.1.1", uri="/styl.css", status=404, typ="text/css"))
+        baza = self.baza()
+        self.zbieracz(baza, self.geo()).cykl()
+        wizyty = self.wizyty(baza)
+        self.assertEqual(len(wizyty), 1)
+        # Plik z błędem 404 jest błędem wizyty, a nie pobraniem pliku strony.
+        self.assertEqual((wizyty[0]["rodzaj_robota"], wizyty[0]["zasoby"], wizyty[0]["bledow"]), ("centrum danych", 0, 1))
+
+    def test_pliki_strony_pobrane_przed_baza_lokalizacji_sa_uwzglednione_przy_uzupelnianiu(self) -> None:
+        t = POCZATEK
+        dopisz(self.dziennik,
+               linia(t, ip="5.39.1.1"), linia(t + 1, ip="5.39.1.1", uri="/styl.css", typ="text/css"), linia(t + 2, ip="5.39.1.2"))
+        baza = self.baza()
+        zbieracz = self.zbieracz(baza, self.geo("brak-geo", zapisz=False))
+        zbieracz.cykl()
+        wizyty = {w["ip"]: w for w in self.wizyty(baza)}
+        self.assertEqual([(w["geo"], w["robot"]) for w in wizyty.values()], [(0, None), (0, None)])
+        self.assertEqual((wizyty["5.39.1.1"]["zasoby"], wizyty["5.39.1.2"]["zasoby"]), (1, 0))
+        zbieracz.geolokalizacja = self.geo("geo-prawdziwe")
+        zbieracz.cykl()
+        wizyty = {w["ip"]: w for w in self.wizyty(baza)}
+        self.assertEqual(wizyty["5.39.1.1"]["rodzaj_robota"], "możliwy człowiek przez VPN")
+        self.assertEqual(wizyty["5.39.1.2"]["rodzaj_robota"], "centrum danych")
+        self.assertEqual(self.rodzaje_robotow_dnia(baza), {"centrum danych": 1, "możliwy człowiek przez VPN": 1})
 
     def test_skaner_z_naglowkiem_przegladarki_jest_robotem(self) -> None:
         dopisz(self.dziennik, linia(POCZATEK, ip="198.51.100.7", uri="/wp-login.php", status=404, typ=""), linia(POCZATEK + 1, ip="198.51.100.7", uri="/.env", status=404, typ=""),
@@ -415,6 +492,19 @@ class TestRobotow(PodstawaOdwiedzin):
         self.zbieracz(baza, rozwiaz=rozwiaz).cykl()
         self.assertEqual(rozwiaz.zapytane, [])
         self.assertEqual(sorted(w[0] for w in baza.polaczenie.execute("SELECT robot FROM wizyty")), ["Bez nazwy programu", "curl"])
+
+
+class TestSchematuBazy(PodstawaOdwiedzin):
+    def test_baza_sprzed_dodania_kolumny_zasoby_dostaje_ja_przy_otwarciu(self) -> None:
+        stara = self.baza("stara")
+        stara.polaczenie.execute("ALTER TABLE wizyty DROP COLUMN zasoby")
+        stara.polaczenie.commit()
+        stara.zamknij()
+        otwarta = self.baza("stara")
+        self.assertIn("zasoby", {kolumna["name"] for kolumna in otwarta.polaczenie.execute("PRAGMA table_info(wizyty)")})
+        dopisz(self.dziennik, linia(POCZATEK), linia(POCZATEK + 1, uri="/styl.css", typ="text/css"))
+        self.zbieracz(otwarta).cykl()
+        self.assertEqual(otwarta.polaczenie.execute("SELECT zasoby FROM wizyty").fetchone()[0], 1)
 
 
 class TestCzyszczenia(PodstawaOdwiedzin):

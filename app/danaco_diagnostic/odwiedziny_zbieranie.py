@@ -40,6 +40,8 @@ PREFIKS_POMIARU = "/_o"
 PREFIKSY_NIE_DOKUMENTOW = ("/_next/", "/_nuxt/", "/api/", "/static/", "/assets/", "/.well-known/", "/silnik/", "/wp-json/")
 ROZSZERZENIA_DOKUMENTOW = ("", ".html", ".htm", ".php", ".aspx")
 TYPY_DOKUMENTOW = ("text/html", "application/xhtml")
+TYPY_ZASOBOW_STRONY = ("text/css", "text/javascript", "application/javascript")
+ROZSZERZENIA_ZASOBOW_STRONY = (".css", ".js", ".mjs")
 SKANER = re.compile(
     r"^/(\.env|\.git|\.svn|\.aws|\.ssh|\.ds_store|wp-(admin|login|content|includes|json)|wordpress|xmlrpc\.php|phpmyadmin|pma/|myadmin|"
     r"cgi-bin|vendor/phpunit|boaform|actuator|solr/|manager/html|admin\.php|setup\.php|eval-stdin\.php|server-status|\.vscode|"
@@ -106,6 +108,13 @@ def czy_dokument(sciezka: str, typ_tresci: str) -> bool:
     return rozszerzenie in ROZSZERZENIA_DOKUMENTOW
 
 
+def czy_zasob_strony(sciezka: str, typ_tresci: str) -> bool:
+    """Plik CSS albo JS strony; bez typu odpowiedzi (np. 304) rozstrzyga rozszerzenie."""
+    if typ_tresci:
+        return typ_tresci.startswith(TYPY_ZASOBOW_STRONY)
+    return sciezka.rsplit("/", 1)[-1].lower().endswith(ROZSZERZENIA_ZASOBOW_STRONY)
+
+
 @dataclass
 class Sesja:
     id: int
@@ -126,6 +135,8 @@ class Sesja:
     robot: str | None = None
     rodzaj_robota: str | None = None
     skaner: int = 0
+    firma: str | None = None
+    zasoby: bool = False
     zrodlo_typ: str = ""
     zrodlo: str = ""
     dzien_poczatku: str = ""
@@ -327,11 +338,14 @@ class Zbieracz:
         sciezka = sciezka_zadania(wpis.uri)
         if sciezka == PREFIKS_POMIARU or sciezka.startswith(PREFIKS_POMIARU + "/"):
             return
+        udane_pobranie = wpis.metoda == "GET" and (200 <= wpis.status < 300 or wpis.status == 304)
         if wpis.status >= 400 and wpis.metoda != "OPTIONS":
             blad = True
-        elif wpis.metoda == "GET" and (200 <= wpis.status < 300 or wpis.status == 304) and czy_dokument(sciezka, wpis.typ_tresci):
+        elif udane_pobranie and czy_dokument(sciezka, wpis.typ_tresci):
             blad = False
         else:
+            if udane_pobranie and czy_zasob_strony(sciezka, wpis.typ_tresci):
+                self._zanotuj_zasob_strony(wpis, int(wpis.t))
             return
         agent = modul_agentow.rozpoznaj(wpis.agent)
         agent_id = self._id_agenta(wpis.agent, agent)
@@ -370,14 +384,33 @@ class Zbieracz:
             sesja.wiersze_odslon += 1
             self._nowe_wiersze.append((sesja.id, t, sciezka, wpis.status, 0))
 
+    def _zanotuj_zasob_strony(self, wpis: dzienniki.Wpis, t: int) -> None:
+        """Przeglądarka, która pobrała też pliki CSS i JS strony, wczytała ją naprawdę; z sieci centrum danych to możliwy człowiek przez VPN.
+
+        Zasoby nie zakładają wizyt ani nie wydłużają ich: liczy się tylko pobranie w obrębie wizyty, którą otworzył dokument.
+        """
+        agent_id = self._agenci.get(wpis.agent[:500])
+        sesja = self.otwarte.get((wpis.host, wpis.ip, agent_id)) if agent_id is not None else None
+        if sesja is None or sesja.zasoby or not (sesja.poczatek - self.przerwa_s <= t <= sesja.koniec + self.przerwa_s):
+            return
+        sesja.zasoby = True
+        self._zmienione[sesja.id] = sesja
+        if sesja.rodzaj_robota == modul_agentow.RODZAJ_CENTRUM_DANYCH:
+            ruch = modul_agentow.ruch_z_centrum_danych(sesja.firma, True)
+            if ruch is not None:
+                sesja.robot, sesja.rodzaj_robota = ruch
+
     def _nowa_sesja(self, wpis: dzienniki.Wpis, agent: modul_agentow.Agent, agent_id: int, t: int) -> Sesja:
         lokalizacja = self.geolokalizacja.szukaj(wpis.ip) if self.geolokalizacja is not None and self.geolokalizacja.dostepna else None
         typ_zrodla, zrodlo = zrodla_ruchu.zrodlo(wpis.odsylacz, wpis.uri, wpis.host)
         robot = agent.robot
         weryfikacja = self._weryfikacja_z_pamieci(wpis.ip, robot.domeny) if robot is not None and robot.domeny else None
         nazwa_robota, rodzaj_robota = (robot.nazwa, robot.rodzaj) if robot else (None, None)
-        if robot is None and lokalizacja is not None and modul_agentow.z_centrum_danych(lokalizacja.firma):
-            nazwa_robota, rodzaj_robota = modul_agentow.NAZWA_CENTRUM_DANYCH, modul_agentow.RODZAJ_CENTRUM_DANYCH
+        if robot is None and lokalizacja is not None:
+            # Pobrania CSS i JS przychodzą po dokumencie, więc wizyta zaczyna jako ruch z centrum danych, a `_zanotuj_zasob_strony` to poprawia.
+            ruch = modul_agentow.ruch_z_centrum_danych(lokalizacja.firma, False)
+            if ruch is not None:
+                nazwa_robota, rodzaj_robota = ruch
         kolumny = (
             wpis.host, t, t, wpis.ip, agent_id,
             lokalizacja.kraj if lokalizacja else None, lokalizacja.miasto if lokalizacja else None,
@@ -391,7 +424,7 @@ class Zbieracz:
         )
         sesja = Sesja(
             id=int(kursor.lastrowid or 0), witryna=wpis.host, ip=wpis.ip, agent_id=agent_id, poczatek=t, koniec=t, zrodlo_ustawione=False,
-            robot=nazwa_robota, rodzaj_robota=rodzaj_robota, zrodlo_typ=typ_zrodla, zrodlo=zrodlo,
+            robot=nazwa_robota, rodzaj_robota=rodzaj_robota, firma=lokalizacja.firma if lokalizacja else None, zrodlo_typ=typ_zrodla, zrodlo=zrodlo,
             dzien_poczatku=dzien_z_czasu(t),
         )
         self.otwarte[(wpis.host, wpis.ip, agent_id)] = sesja
@@ -427,9 +460,9 @@ class Zbieracz:
         if self._zmienione:
             polaczenie.executemany(
                 "UPDATE wizyty SET poczatek = ?, koniec = ?, odslon = ?, bledow = ?, wejscie = ?, wyjscie = ?, pierwsza_odslona = ?, ostatnia_odslona = ?, "
-                "wiersze_odslon = ?, wiersze_bledow = ?, robot = ?, rodzaj_robota = ?, skaner = ?, zrodlo_typ = ?, zrodlo = ? WHERE id = ?",
+                "wiersze_odslon = ?, wiersze_bledow = ?, robot = ?, rodzaj_robota = ?, skaner = ?, zasoby = ?, zrodlo_typ = ?, zrodlo = ? WHERE id = ?",
                 [(s.poczatek, s.koniec, s.odslon, s.bledow, s.wejscie, s.wyjscie, s.pierwsza_odslona, s.ostatnia_odslona, s.wiersze_odslon,
-                  s.wiersze_bledow, s.robot, s.rodzaj_robota, s.skaner, s.zrodlo_typ, s.zrodlo, s.id) for s in self._zmienione.values()],
+                  s.wiersze_bledow, s.robot, s.rodzaj_robota, s.skaner, int(s.zasoby), s.zrodlo_typ, s.zrodlo, s.id) for s in self._zmienione.values()],
             )
             for s in self._zmienione.values():
                 self._dni.add((dzien_z_czasu(s.poczatek), s.witryna))
@@ -511,7 +544,7 @@ class Zbieracz:
             return
         with self.baza.blokada:
             polaczenie = self.baza.polaczenie
-            wiersze = polaczenie.execute("SELECT id, ip, poczatek, witryna, robot FROM wizyty WHERE geo = 0 LIMIT ?", (PORCJA_UZUPELNIANIA_GEO,)).fetchall()
+            wiersze = polaczenie.execute("SELECT id, ip, poczatek, witryna, robot, zasoby FROM wizyty WHERE geo = 0 LIMIT ?", (PORCJA_UZUPELNIANIA_GEO,)).fetchall()
             dni = set()
             for wiersz in wiersze:
                 lokalizacja = geo.szukaj(wiersz["ip"])
@@ -521,11 +554,9 @@ class Zbieracz:
                     "UPDATE wizyty SET kraj = ?, miasto = ?, asn = ?, firma = ?, geo = 1 WHERE id = ?",
                     (lokalizacja.kraj, lokalizacja.miasto, lokalizacja.asn, lokalizacja.firma, wiersz["id"]),
                 )
-                if wiersz["robot"] is None and modul_agentow.z_centrum_danych(lokalizacja.firma):
-                    polaczenie.execute(
-                        "UPDATE wizyty SET robot = ?, rodzaj_robota = ? WHERE id = ?",
-                        (modul_agentow.NAZWA_CENTRUM_DANYCH, modul_agentow.RODZAJ_CENTRUM_DANYCH, wiersz["id"]),
-                    )
+                ruch = modul_agentow.ruch_z_centrum_danych(lokalizacja.firma, bool(wiersz["zasoby"])) if wiersz["robot"] is None else None
+                if ruch is not None:
+                    polaczenie.execute("UPDATE wizyty SET robot = ?, rodzaj_robota = ? WHERE id = ?", (*ruch, wiersz["id"]))
                 dni.add((dzien_z_czasu(wiersz["poczatek"]), wiersz["witryna"]))
             oznacz_do_przeliczenia(polaczenie, dni)
             polaczenie.commit()
