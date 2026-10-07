@@ -78,7 +78,7 @@ POWODY_OCHRONY: tuple[tuple[tuple[str, ...], str, str, str], ...] = (
         "Ponowne uruchomienie przerwałoby maszyny wirtualne i ich sesje.",
     ),
     (
-        ("user@*.service",),
+        ("user@*.service", "user-runtime-dir@*.service"),
         "Zatrzymanie zamknęłoby sesję zalogowanego użytkownika.",
         "Ta usługa nie ma ustawienia uruchamiania przy starcie.",
         "Ponowne uruchomienie przerwałoby sesję zalogowanego użytkownika.",
@@ -102,9 +102,33 @@ POWODY_OCHRONY: tuple[tuple[tuple[str, ...], str, str, str], ...] = (
         "",
     ),
     (
-        ("unbound.service",),
+        ("unbound.service", "unbound-resolvconf.service"),
         "Zatrzymanie odcięłoby serwer od nazw domen (DNS), więc przestałyby działać połączenia po nazwie.",
         "Po następnym uruchomieniu serwera nie działałyby nazwy domen (DNS).",
+        "",
+    ),
+    (
+        ("ufw.service", "danaco-zapora-docker.service"),
+        "Zatrzymanie wyłączyłoby zaporę sieciową i otworzyło serwer na ruch z internetu.",
+        "Po następnym uruchomieniu serwera zapora sieciowa by nie działała.",
+        "",
+    ),
+    (
+        ("fail2ban.service",),
+        "Zatrzymanie zdjęłoby blokady adresów, z których ktoś próbuje zgadywać hasła.",
+        "Po następnym uruchomieniu serwera blokowanie prób zgadywania haseł by nie działało.",
+        "",
+    ),
+    (
+        ("getty@*.service", "serial-getty@*.service"),
+        "Zatrzymanie odebrałoby awaryjne logowanie z konsoli serwera, potrzebne, gdy SSH nie działa.",
+        "Po następnym uruchomieniu serwera nie dałoby się zalogować z konsoli awaryjnej.",
+        "",
+    ),
+    (
+        ("veeamservice.service", "veeammaservice.service"),
+        "Zatrzymanie wstrzymałoby kopie zapasowe serwera.",
+        "Po następnym uruchomieniu serwera kopie zapasowe by się nie wykonywały.",
         "",
     ),
 )

@@ -298,7 +298,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 - 07.10.2026, funkcja 3 (gałąź `funkcja-uslugi`): zarządzanie usługami systemd ze strony (`zarzadzanie_uslugami.py`; akcje
   `zatrzymaj-usluge`, `uruchom-usluge`, `wlacz-usluge-przy-starcie`, `wylacz-usluge-przy-starcie` i dotychczasowe
   `restart-uslugi`). Decyzje: ochrona dwupoziomowa (pełna `uslugi_chronione`; bez zatrzymania `uslugi_bez_zatrzymania`:
-  Caddy, diagnostyka, cron, unbound) z minimum w kodzie; `uslugi_restart` zostaje tylko jako wzorzec usług własnych na liście
+  Caddy, diagnostyka, cron, unbound; po weryfikacji także zapora, fail2ban, konsola awaryjna, Veeam) z minimum w kodzie; `uslugi_restart` zostaje tylko jako wzorzec usług własnych na liście
   (restart dozwolony dla każdej usługi poza w pełni chronionymi); SSH bez restartu i bez `reload` (błąd ustawień odciąłby
   dostęp); restart Caddy z wpisaniem nazwy, sprawdzeniem `caddy validate` na koncie usługi (nie roota, żeby nie zmienić
   właściciela dziennika) i przez `systemd-run` za 2 s; lista usług w stanie zawiera też usługi „dodatkowe” (zatrzymane z

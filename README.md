@@ -102,8 +102,9 @@ Logika leży w `zarzadzanie_uslugami.py` (ochrona, działania według stanu, zal
 strony, więc może z niej korzystać także obszar timerów. Zakres: każda jednostka `.service` serwera (lista pokazuje też zatrzymane
 i zamaskowane usługi z `list-units`; statyczne, nieustawialne i nie-Danaco usługi zatrzymane pomija).
 - Ochrona dwupoziomowa (listy rozszerzalne w ustawieniach, nie do skrócenia poniżej minimum z kodu): pełna — SSH, systemd-*
-  (journald, networkd, resolved, logind), dbus, sieć (networkd-dispatcher, NetworkManager, WireGuard `wg-quick@*`), Docker, user@*;
-  bez zatrzymania — Caddy (`danaco-caddy`, `caddy`), diagnostyka, cron, unbound.
+  (journald, networkd, resolved, logind), dbus, sieć (networkd-dispatcher, NetworkManager, WireGuard `wg-quick@*`), Docker, user@*, user-runtime-dir@*;
+  bez zatrzymania — Caddy (`danaco-caddy`, `caddy`), diagnostyka, cron, unbound (z `unbound-resolvconf`), zapora (`ufw`,
+  `danaco-zapora-docker`), fail2ban, konsola awaryjna (`getty@*`, `serial-getty@*`), Veeam (`veeamservice`, `veeammaservice`).
 - Decyzja o ponownym uruchomieniu chronionych: `ssh` zostaje całkowicie chronione (także restart; ze strony nie ma `reload`, bo błąd w
   ustawieniach SSH przy restarcie odcinałby dostęp, a strona nie ma jak go naprawić); Caddy, cron i unbound wolno uruchomić ponownie
   z drugim potwierdzeniem (wpisanie nazwy) i wysokim ryzykiem; przed restartem Caddy strona sprawdza `caddy validate` na pliku
@@ -186,7 +187,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `kosz`, `sesje` | katalogi kosza i sesji Claude |
 | `siec` | `publiczny`, `vrack`, `wireguard` (nazwy interfejsów), `monitoring_json`, `nazwy_peerow` (adres → nazwa) |
 | `uslugi_restart` | wzorce `fnmatch` usług własnych (np. `danaco-*.service`): pokazywane na liście także wtedy, gdy są zatrzymane |
-| `uslugi_chronione`, `uslugi_bez_zatrzymania` | wzorce `fnmatch` ochrony usług. `uslugi_chronione`: nie wolno ich zatrzymać, wyłączyć ani uruchomić ponownie (SSH, systemd, dbus, sieć, Docker; też zakończenia ich procesów). `uslugi_bez_zatrzymania`: wolno uruchomić ponownie (z ostrzeżeniem), nie wolno zatrzymać ani wyłączyć (Caddy, diagnostyka, cron, DNS). Wartości domyślne z kodu są minimum, ustawienia mogą listy tylko rozszerzać |
+| `uslugi_chronione`, `uslugi_bez_zatrzymania` | wzorce `fnmatch` ochrony usług. `uslugi_chronione`: nie wolno ich zatrzymać, wyłączyć ani uruchomić ponownie (SSH, systemd, dbus, sieć, Docker; też zakończenia ich procesów). `uslugi_bez_zatrzymania`: wolno uruchomić ponownie (z ostrzeżeniem), nie wolno zatrzymać ani wyłączyć (Caddy, diagnostyka, cron, DNS, zapora, fail2ban, konsola awaryjna, Veeam). Wartości domyślne z kodu są minimum, ustawienia mogą listy tylko rozszerzać |
 | `zapomniane` | `wiek_min_h`, `cpu_maks_proc`, `wzorce` (wyrażenia regularne) procesów prób |
 | `progi` | pary [ostrzeżenie, krytyczny] dla alarmów (`dysk_proc`, `inody_proc`, `pamiec_dostepna_proc`, `swap_proc`, `psi_*`, `obciazenie_na_watek`, `wymiana_strony_na_s`, `sasiad_brak_s`, `wg_uzgodnienie_s`) |
 | `co_ile_s` | `probka`, `strona`, `sasiedzi`, `kosz` |

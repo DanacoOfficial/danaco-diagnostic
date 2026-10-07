@@ -106,7 +106,9 @@ class TestOcenyAkcji(PrzypadekZKatalogiem):
         for nazwa in (
             "ssh.service", "sshd.service", "danaco-caddy.service", "caddy.service", "danaco-diagnostic.service", "systemd-networkd.service",
             "systemd-resolved.service", "systemd-journald.service", "dbus.service", "cron.service", "wg-quick@danaco-vrack.service",
-            "danaco-vrack.service", "docker.service", "unbound.service",
+            "danaco-vrack.service", "docker.service", "unbound.service", "unbound-resolvconf.service", "ufw.service",
+            "danaco-zapora-docker.service", "fail2ban.service", "getty@tty1.service", "serial-getty@ttyS1.service",
+            "veeamservice.service", "user-runtime-dir@1001.service",
         ):
             with self.subTest(nazwa=nazwa):
                 self.assertIsNotNone(zu.klasa_ochrony(self.u, nazwa))

@@ -36,10 +36,12 @@ USLUGI_RESTART_DOMYSLNE = ("danaco-*.service",)
 USLUGI_CHRONIONE_DOMYSLNE = (
     "ssh.service", "sshd.service", "ssh@*.service", "dbus.service", "systemd-*.service", "docker.service",
     "containerd.service", "danaco-srodowiska.service", "user@*.service", "networkd-dispatcher.service",
-    "NetworkManager.service", "networking.service", "wg-quick@*.service", "danaco-vrack*.service",
+    "NetworkManager.service", "networking.service", "wg-quick@*.service", "danaco-vrack*.service", "user-runtime-dir@*.service",
 )
 USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE = (
     "danaco-caddy.service", "caddy.service", "danaco-diagnostic.service", "cron.service", "crond.service", "unbound.service",
+    "unbound-resolvconf.service", "ufw.service", "danaco-zapora-docker.service", "fail2ban.service", "getty@*.service",
+    "serial-getty@*.service", "veeamservice.service", "veeammaservice.service",
 )
 NAZWY_PEEROW_DOMYSLNE = {"10.77.0.1": "danaco-server", "10.77.0.2": "danaco-nexus", "10.77.0.10": "komputer"}
 POLA_NAJWYZSZEGO_POZIOMU = {
