@@ -46,5 +46,30 @@
     "sasiad_brak_s": [60, 300],
     "wg_uzgodnienie_s": [180, 600]
   },
+  "strony": {
+    "wlaczone": true,
+    "nazwa_ehlo": "diagnostyka.danaco-group.pl",
+    "grupy": {
+      "uslugi": ["cloud.*", "office.*", "mcp.*", "admin.*", "login.*", "hub.*", "console*.*", "pobierz.*", "e-kancelaria.app"]
+    },
+    "nadpisania": [
+      {"host": "hub.danaco-core.pl", "kody": [302]},
+      {"host": "mcp.danaco-core.pl", "kody": [401]},
+      {"host": "cloud.danaco-core.pl", "kody": [302]},
+      {"host": "cloud.danaco-group.pl", "kody": [302]},
+      {"host": "mta-sts.*", "poziom_maks": "ostrzezenie"},
+      {"host": "autoconfig.*", "poziom_maks": "ostrzezenie"},
+      {"host": "autodiscover.*", "poziom_maks": "ostrzezenie"}
+    ],
+    "poczta_porty_dodatkowe": {"mail.danaco-group.pl": [995, 4190]},
+    "dodatkowe": [
+      {"typ": "poczta", "host": "mail.danaco-core.pl", "port": 25},
+      {"typ": "poczta", "host": "mail.danaco-core.pl", "port": 465},
+      {"typ": "poczta", "host": "mail.danaco-core.pl", "port": 587},
+      {"typ": "poczta", "host": "mail.danaco-core.pl", "port": 993},
+      {"typ": "poczta", "host": "mail.danaco-core.pl", "port": 995},
+      {"typ": "poczta", "host": "mail.danaco-core.pl", "port": 4190}
+    ]
+  },
   "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900}
 }

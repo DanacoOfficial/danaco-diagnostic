@@ -436,6 +436,14 @@ class Zbieracz:
         elif nieudana:
             self.dodaj("ostrzezenie", "kopie", "nieudana", nieudana.strip(), rada=rada)
 
+    def strony(self) -> None:
+        """Alarmy wyliczone przez sprawdzanie stron i usług (po potwierdzeniu awarii); znikają same, gdy cel znów działa."""
+        sekcja = self.stan.get("strony")
+        if not isinstance(sekcja, dict) or sekcja.get("dostepne") is False:
+            return
+        for alarm in sekcja.get("alarmy") or []:
+            self.dodaj(alarm["poziom"], "strony", alarm["klucz"], alarm["tekst"], alarm.get("cel"), alarm.get("od"), alarm.get("rada"))
+
     def powiadomienia(self) -> None:
         teraz = time.monotonic()
         if self.pamiec.powiadomienia_pobrano == 0.0 or teraz - self.pamiec.powiadomienia_pobrano >= ODSWIEZANIE_POWIADOMIEN_S:
@@ -466,7 +474,7 @@ class Zbieracz:
             self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"], rada=rada)
 
     def zbierz(self) -> list[dict[str, Any]]:
-        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.powiadomienia):
+        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.strony, self.powiadomienia):
             try:
                 regula()
             except Exception as blad:  # noqa: BLE001 — błąd jednej reguły nie może zgasić pozostałych alarmów

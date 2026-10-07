@@ -24,6 +24,7 @@ from .profil import Profil
 from .sasiedzi import Sasiedzi
 from .serwer import SerwerHTTP, SerwerHTTPGniazdo
 from .strona import Strona
+from .strony import MonitorStron, SekcjeSasiadow
 from .trend import Trend
 from .ustawienia import SCIEZKA_USTAWIEN, Ustawienia
 from .uwierzytelnianie import Uwierzytelnianie
@@ -69,6 +70,8 @@ class Usluga:
                                                           lambda: self.logowanie.profil.email)
         self.dodawanie = DodawanieSerwerow(lambda: self.ustawienia, self.zmien_ustawienia, plik_ustawien,
                                            ustawienia.katalog_aplikacji / "danaco-diagnostic-zainstaluj")
+        self._zatrzymaj = threading.Event()
+        self.monitor_stron = MonitorStron(lambda: self.ustawienia, self._sekcje_stron_sasiadow, self._zatrzymaj)
         self._blokada = threading.Lock()
         self._lokalny: dict[str, Any] | None = None
         self._lokalny_json: bytes | None = None
@@ -77,7 +80,6 @@ class Usluga:
         self._html: bytes | None = None
         self._html_czas = 0.0
         self._ostatnia_probka = 0.0
-        self._zatrzymaj = threading.Event()
         self._serwery: list[SerwerHTTP | SerwerHTTPGniazdo] = []
         self._watki: list[threading.Thread] = []
 
@@ -128,11 +130,22 @@ class Usluga:
             self._html, self._html_czas = html, time.monotonic()
         return html
 
+    def _sekcje_stron_sasiadow(self) -> SekcjeSasiadow:
+        """Sekcja `strony` ostatniego znanego stanu każdego niewyłączonego sąsiada i czas jej pobrania."""
+        wynik: SekcjeSasiadow = {}
+        for sasiad in self.ustawienia.sasiedzi:
+            wpis = None if sasiad.wylaczony else self.sasiedzi.stan(sasiad.serwer)
+            if wpis is not None and wpis.stan is not None:
+                sekcja = wpis.stan.get("strony")
+                wynik[sasiad.serwer] = (sekcja if isinstance(sekcja, dict) else None, wpis.pobrano_unix)
+        return wynik
+
     # --- wątki ---------------------------------------------------------------------------------
 
     def _probka(self) -> None:
         k = Kontekst(self.ustawienia, self.poprzednia)
         k.sasiedzi = self.sasiedzi.informacje()
+        k.sekcja_stron = self.monitor_stron.sekcja
         stan = modul_stanu.zbierz_serwer(k, self.trend)
         tresc = json.dumps(stan, ensure_ascii=False, separators=(",", ":"))
         zapisz_atomowo(self.ustawienia.katalog_stanu / NAZWA_PLIKU_STANU, tresc, 0o644)
@@ -195,6 +208,7 @@ class Usluga:
             self._uruchom_watek(lambda: gniazdo.serve_forever(poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S), "http-brama-gniazdo")
         self._uruchom_watek(self._petla_zbierania, "zbieranie")
         self._uruchom_watek(self._petla_sasiadow, "sasiedzi")
+        self._uruchom_watek(self.monitor_stron.petla, "strony-sprawdzanie")
         self._czekaj_na_pierwsza_probke()
         self._uruchom_watek(self._petla_strony, "strona")
 
