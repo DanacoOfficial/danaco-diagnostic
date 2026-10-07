@@ -758,6 +758,8 @@ async function scenariuszEksploratora(przegladarka) {
   await strona.locator("button", { hasText: "Usuń zaznaczone" }).click();
   await strona.locator("button", { hasText: "Usuń zaznaczone (2)" }).click();
   await strona.waitForFunction(() => /Przeniesiono do kosza: 2/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  // Komunikat pojawia się od razu, a lista odświeża się osobnym zapytaniem, więc na zniknięcie wierszy trzeba poczekać.
+  await strona.waitForFunction(() => !/obraz\.bin|logo\.png/.test(document.querySelector(".tabela-plikow").innerText), null, { timeout: 8000 });
   wynik("pliki: usunięcie kilku zaznaczonych po potwierdzeniu", !/obraz\.bin|logo\.png/.test(await strona.locator(".tabela-plikow").innerText()));
   await strona.locator('thead input[type="checkbox"]').check();
   wynik("pliki: zaznacz wszystkie", (await strona.locator('tbody input[type="checkbox"]:checked').count()) === (await strona.locator('tbody input[type="checkbox"]').count()));

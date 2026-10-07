@@ -216,7 +216,8 @@ body.niezalogowany .gora-prawa, body.niezalogowany #menu { display: none !import
 .logowanie-karta .przycisk { width: 100%; justify-content: center; }
 .formularz-profilu { display: grid; gap: 16px; max-width: 28rem; }
 .lista-profilu { display: grid; gap: 0; }
-.kroki { margin: 0; padding-left: 1.25rem; display: grid; gap: 6px; max-width: 32rem; }
+.kroki { margin: 0; padding-left: 1.25rem; list-style: decimal; max-width: 32rem; }
+.kroki li + li { margin-top: 6px; }
 .lista-profilu li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 0; border-bottom: 1px solid var(--linia); }
 .logowanie-stan { display: flex; gap: 10px; align-items: flex-start; color: var(--tekst-2); font-size: 0.875rem; }
 .logowanie-stan .ikona { margin-top: 3px; flex: none; }
