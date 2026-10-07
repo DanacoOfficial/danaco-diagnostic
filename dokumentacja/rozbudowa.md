@@ -305,6 +305,12 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
   timer jest pomijany na rzecz alarmu zadania (bez powtórzeń). Miejsca styku z funkcją usług: `AKCJE`, `WALIDATORY_CELU` i słowniki
   `przygotuj_lokalnie` i `wykonaj_lokalnie` w `akcje.py`, `zbierz_serwer` w `stan.py`, `uslugi()` w `alarmy.py`, `ID_OBSZAROW`,
   `OBSZARY` i `zbudujWidok` w `index.html`; wspólne elementy (`uslugi.OPISY_WYNIKU`) tylko czytane.
+- 07.10.2026, weryfikacja funkcji 5: nazwa timera nie może zaczynać się myślnikiem (`-Hhost.timer` było opcją `systemctl`);
+  `dpkg-db-backup.timer` poza regułą alarmu krytycznego kopii; `list-unit-files '*.timer'` zamiast `--type=timer` (0,42 s CPU
+  procesu 1 na próbkę co 10 s na danaco-nexus → ok. 15 razy mniej); maskowanie wolnego tekstu dziennika (flagi, nagłówki, JSON,
+  klucze PEM, `mysql -p`); opis „1 minutę/godzinę po uruchomieniu serwera”. Przy scalaniu z `funkcja-uslugi`: jedna funkcja
+  maskowania wierszy dziennika (`oczysc_tekst` zamiast `oczysc_wiersz_dziennika`), jeden odczyt `systemctl show` i jedna
+  walidacja nazw jednostek, `zadania_chronione` przez `_z_minimum` jak listy ochrony usług.
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
