@@ -21,7 +21,7 @@ proces, uruchomić ponownie usługę, zwolnić pamięć podręczną, zatrzymać 
 | `index.html` | strona ze stanem obu serwerów (tylko w katalogu wyjścia, nie w repozytorium); zapisywana co 60 s | `danaco-diagnostic.service` | nie (odtwarzany co minutę) |
 | `app/` | program: pakiet Pythona, szablon strony, szablony plików systemowych, instalator, testy (opis: `app/README.md`) | admin | tak |
 | `diagnostic-config/` | konfiguracja: żywe `ustawienia.json` i wartości startowe obu serwerów (opis: `diagnostic-config/README.md`) | admin, instalator | tak |
-| `dokumentacja/` | raporty budowy, weryfikacji i wdrożenia oraz zrzuty ekranu (opis: `dokumentacja/README.md`); tylko w repozytorium | admin, agenci | tak |
+| `dokumentacja/` | stan i dziennik rozbudowy (`rozbudowa.md`, opis: `dokumentacja/README.md`); tylko w repozytorium | admin, agenci | tak |
 | `logs/` | dziennik akcji naprawczych `akcje-RRRR-MM.jsonl` (opis: `logs/README.md`) | usługa | tak |
 
 ## Sprzątanie

@@ -12,14 +12,8 @@ Właściciel i kolejni agenci pracujący nad danaco-diagnostic.
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
-| `.gitignore` | wyłącza zrzuty ekranu (`dowody/`, `interfejs/zrzuty/`) z gita | admin | tak |
-| `rozbudowa.md` | plan i stan rozbudowy (adres w internecie, profil, serwery, pliki, kopie); punkt wznowienia przerwanej sesji | agent sesji | tak |
-| `raport-koncowy.md` | raport końcowy: wynik, weryfikacja, rejestr decyzji, bariery, zmiany po raporcie | agent sesji | tak |
-| `budowa/` | raporty wykonawców czterech części programu | agenci orkiestracji | tak |
-| `weryfikacja/` | raporty weryfikatorów tych części | agenci orkiestracji | tak |
-| `dowody/` | zrzuty ekranu: `interfejs/` (scenariusze i weryfikacja pierwszej strony), `koncowe/` (strona po wdrożeniu); tylko na dysku | agenci, agent sesji | tak |
-| `interfejs/` | nowy interfejs strony: projekt, teksty, raporty, zasoby, zrzuty (opis: `interfejs/README.md`) | agenci orkiestracji, agent sesji | tak |
+| `rozbudowa.md` | plan i stan rozbudowy, dziennik zmian, punkt wznowienia przerwanej sesji | agent sesji | tak |
 
 ## Sprzątanie
-Nic nie jest czyszczone automatycznie. Zrzuty nie są w gicie — usunięcie katalogu z dysku usuwa je bezpowrotnie
-(poza koszem).
+Nic nie jest czyszczone automatycznie. Dawne raporty budowy, weryfikacji i zrzuty ekranu usunięto 07.10.2026
+(raporty są w historii gita).
