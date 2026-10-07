@@ -21,6 +21,8 @@ from .ustawienia import Strony
 
 MAKS_TRESC_B = 128 * 1024
 MAKS_LINIA_B = 4096
+# Adres przekierowania trafia do tekstu alarmu i do e-maila; dłuższy niż zwykły adres jest ucinany.
+MAKS_LOKALIZACJA_ZNAKOW = 300
 SEKUNDY_NA_DOBE = 86400
 PROTOKOLY_Z_TLS_OD_POLACZENIA = ("smtps", "imaps", "pop3s")
 PROTOKOLY_SMTP = ("smtp",)
@@ -177,7 +179,8 @@ def _sprawdz_https(cel: Cel, adres_ip: str, ust: Strony, wynik: Wynik) -> None:
         odpowiedz = polaczenie.getresponse()
         wynik.czas_ms = int((time.monotonic() - poczatek) * 1000)
         wynik.kod = odpowiedz.status
-        wynik.lokalizacja = odpowiedz.getheader("Location")
+        lokalizacja = odpowiedz.getheader("Location")
+        wynik.lokalizacja = lokalizacja[:MAKS_LOKALIZACJA_ZNAKOW] if lokalizacja else None
         if cel.tresc:
             tresc = odpowiedz.read(MAKS_TRESC_B).decode("utf-8", errors="replace")
             wynik.tresc_znaleziona = cel.tresc in tresc

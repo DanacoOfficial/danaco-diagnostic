@@ -157,6 +157,13 @@ class TestStronyHttps(PrzypadekZSerwerami):
         self.assertEqual(ocena.stan, "uwaga")
         self.assertIn("przekierowuje na https://www.strona.test/", ocena.powod)
 
+    def test_bardzo_dlugi_adres_przekierowania_jest_uciety(self) -> None:
+        kontekst, pem = self.kontekst_serwera(HOST, 40)
+        self.zaufaj(pem)
+        port, _ = self.serwer_https(kontekst, 302, "https://www.strona.test/" + "a" * 5000)
+        wynik = strony_sondy.sprawdz(self.cel(port, kody=(302,)), FalszywyResolwer(), self.ust, "x.test")
+        self.assertEqual(len(wynik.lokalizacja or ""), strony_sondy.MAKS_LOKALIZACJA_ZNAKOW)
+
     def test_fragment_tresci_jest_wyszukiwany_tylko_gdy_cel_go_wymaga(self) -> None:
         kontekst, pem = self.kontekst_serwera(HOST, 40)
         self.zaufaj(pem)
