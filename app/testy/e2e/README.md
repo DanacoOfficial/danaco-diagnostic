@@ -3,7 +3,7 @@
 ## Cel
 Sprawdza wersję programu tak, jak użyje jej właściciel: próbna usługa (port 9195, próbne hasło, kod e-mail do pliku)
 na danaco-nexus i przeglądarka: logowanie, eksplorator plików na danaco-nexus i danaco-server (w katalogu próbnym w
-/tmp), podgląd, szukanie, zaznaczanie, kopie zapasowe, dodawanie serwera bez dostępu SSH, wylogowanie. To jest test
+/tmp), podgląd, szukanie, zaznaczanie, kopie zapasowe, zakładka Odwiedziny (próbny dziennik Caddy), dodawanie serwera bez dostępu SSH, wylogowanie. To jest test
 przedsionka: `danaco-diagnostic-wydanie wydaj` uruchamia go dla każdej wersji przed produkcją.
 
 ## Kto korzysta

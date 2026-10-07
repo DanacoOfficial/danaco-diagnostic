@@ -136,6 +136,7 @@ _ROBOTY: tuple[tuple[str, Robot], ...] = (
     ("skypeuripreview", Robot("Skype (podgląd)", RODZAJ_PODGLAD)),
     ("pinterestbot", Robot("Pinterest (podgląd)", RODZAJ_PODGLAD)),
     ("embedly", Robot("Embedly (podgląd)", RODZAJ_PODGLAD)),
+    ("danaco-diagnostic", Robot("Diagnostyka Danaco", RODZAJ_MONITORING)),
     ("uptimerobot", Robot("UptimeRobot", RODZAJ_MONITORING)),
     ("pingdom", Robot("Pingdom", RODZAJ_MONITORING)),
     ("statuscake", Robot("StatusCake", RODZAJ_MONITORING)),

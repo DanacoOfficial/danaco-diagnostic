@@ -285,7 +285,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 
 | Nr | Funkcja | Stan |
 |---|---|---|
-| A | Statystyki odwiedzin: dzienniki Caddy obu serwerów (wszystkie witryny i usługi klienckie, testowe osobno), lokalizacja DB-IP Lite (miasto, firma; odświeżanie co miesiąc), Search Console (konto usługi; weryfikacja danaco-lex.pl przez DNS), pełne IP 90 dni, potem tylko miasto i kraj, zbiorcze bezterminowo | do zrobienia |
+| A | Statystyki odwiedzin: dzienniki Caddy obu serwerów (wszystkie witryny i usługi klienckie, testowe osobno), lokalizacja DB-IP Lite (miasto, firma; odświeżanie co miesiąc), Search Console (konto usługi; weryfikacja danaco-lex.pl przez DNS), pełne IP 90 dni, potem tylko miasto i kraj, zbiorcze bezterminowo | zbudowane na gałęzi `funkcja-odwiedziny` (część B: pomiar czasu na stronie — osobna funkcja; danaco-lex.pl zweryfikowana w Search Console 07.10); czeka na weryfikację i wydanie |
 | B | Pomiar czasu na stronie: skrypt bez ciasteczek i bez zapisu w przeglądarce na danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl; zdanie w polityce prywatności | do zrobienia |
 | 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | do zrobienia |
 | 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | do zrobienia |
@@ -294,6 +294,15 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | do zrobienia |
 | 6 | Kosz w eksploratorze: przeglądanie i przywracanie | do zrobienia |
 | 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | do zrobienia |
+
+- 07.10.2026, funkcja A „Odwiedziny” (gałąź `funkcja-odwiedziny`, agent Sonnet 5.5): zakładka `#/odwiedziny` (przegląd, wizyty z kartą, Google).
+  Każdy serwer czyta swoje dzienniki Caddy przyrostowo do `dane/odwiedziny/odwiedziny.sqlite` (poza `app/`, katalog 0700 root); drugi serwer
+  odpowiada przez SSH (`danaco-diagnostic odwiedziny …`), bez nowego portu. Lokalizacja: DB-IP Lite przez własny czytnik MMDB, pobieranie raz
+  w miesiącu. Pełne IP 90 dni, potem dzienne agregaty. Roboty osobno (User-Agent, skanery, sieci centrów danych, odwrotny DNS dla robotów
+  wyszukiwarek). Search Console kontem usługi (klucz `/etc/danaco/danaco-diagnostic/search-console.json`, root 0600); danaco-lex.pl
+  zweryfikowana rekordem TXT w OVH i dodana do Search Console. Decyzje agenta: ruch z hostingów i VPN liczony jako roboty (bez tego ok. 80%
+  „ludzi” to centra danych); ścieżki bez zapytania, identyfikatory jako `:id`; goście starsi niż 90 dni jako suma dzienna; `/var/log/caddy`
+  na danaco-server (stare kopie) pominięty. Limit pamięci usługi podniesiony do 768M. Szczegóły: README rozdział „Odwiedziny”.
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

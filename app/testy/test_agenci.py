@@ -49,6 +49,7 @@ class TestAgentow(unittest.TestCase):
             "Go-http-client/2.0": ("Go (biblioteka HTTP)", agenci.RODZAJ_NARZEDZIE),
             "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)": ("Facebook (podgląd)", agenci.RODZAJ_PODGLAD),
             "Mozilla/5.0+(compatible; UptimeRobot/2.0; http://www.uptimerobot.com/)": ("UptimeRobot", agenci.RODZAJ_MONITORING),
+            "danaco-diagnostic/1.0 (sprawdzanie stron)": ("Diagnostyka Danaco", agenci.RODZAJ_MONITORING),
             "Mozilla/5.0 zgrab/0.x": ("zgrab", agenci.RODZAJ_SKANER),
             "": ("Bez nazwy programu", agenci.RODZAJ_NARZEDZIE),
             "-": ("Bez nazwy programu", agenci.RODZAJ_NARZEDZIE),

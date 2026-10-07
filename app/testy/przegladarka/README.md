@@ -7,7 +7,7 @@ filtr, liczba wierszy), stopniowe „Pokaż więcej”, brak poziomego przewijan
 ściśniętej kolumny z nazwą i nakładania w nagłówku przy 400, 820, 1366 i 1920 px przy jasnym i ciemnym ustawieniu systemu (strona ma tylko jasny wygląd) oraz przy szerokościach
 pośrednich 560–1460 px (stan próbny ma długie nazwy kontenerów jak na danaco-nexus), osadzone kroje, okna potwierdzenia
 wszystkich napraw, historię napraw, dymki z opisami,
-obsługę klawiatury i menu, dane zatrute (XSS), niepełne i znikające, odporność na uszkodzony stan oraz audyt
+zakładkę Odwiedziny (przegląd, wizyty, karta wizyty, Google, filtry, stany ładowania, pusty i błędu, telefon), obsługę klawiatury i menu, dane zatrute (XSS), niepełne i znikające, odporność na uszkodzony stan oraz audyt
 dostępności axe-core. Uruchamia je `test_strona_przegladarka.py`, pomijany, gdy brak Node.js, modułu Playwright albo
 przeglądarki Chromium (scenariusze kończą się wtedy kodem wyjścia 3). Zmienna `DANACO_SCENARIUSZE` (nazwy funkcji
 scenariuszy rozdzielone przecinkami) ogranicza przebieg do wybranych scenariuszy.
