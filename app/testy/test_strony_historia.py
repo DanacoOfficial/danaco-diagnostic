@@ -1,6 +1,6 @@
 import json
 
-from danaco_diagnostic.strony_historia import DLUGOSC_SZEREGU, GODZINA_S, Historia
+from danaco_diagnostic.strony_historia import DLUGOSC_SZEREGU, GODZINA_S, INTERWAL_ZAPISU_S, Historia
 
 from .podstawa import FalszywyZegar, PrzypadekZKatalogiem
 
@@ -60,7 +60,7 @@ class TestHistorii(PrzypadekZKatalogiem):
         self.historia.dodaj_probe("a", True, 120)
         self.historia.otworz_przerwe("a", 5.0, "x")
         self.historia.zapamietaj_stan("a", {"bledy": 2})
-        self.historia.zapisz()
+        self.historia.zapisz(wymus=True)
         plik = self.katalog / "dane" / "historia.json"
         self.assertEqual(json.loads(plik.read_text())["wersja"], 1)
         ponownie = Historia(plik, self.zegar)
@@ -70,6 +70,31 @@ class TestHistorii(PrzypadekZKatalogiem):
         plik.unlink()
         self.historia.zapisz()
         self.assertFalse(plik.exists())
+
+    def test_zapis_czeka_na_interwal_a_zmiana_stanu_i_wymuszenie_zapisuja_od_razu(self) -> None:
+        plik = self.katalog / "dane" / "historia.json"
+        self.historia.zapamietaj_stan("a", {"stan": "ok"})
+        self.historia.zapisz()
+        self.assertTrue(plik.exists())
+        plik.unlink()
+        self.historia.dodaj_probe("a", True, 100)
+        self.historia.zapisz()
+        self.assertFalse(plik.exists())
+        self.historia.zapamietaj_stan("a", {"stan": "ok", "bledy": 1})
+        self.historia.zapisz()
+        self.assertFalse(plik.exists())
+        self.historia.zapamietaj_stan("a", {"stan": "blad"})
+        self.historia.zapisz()
+        self.assertTrue(plik.exists())
+        plik.unlink()
+        self.historia.dodaj_probe("a", True, 100)
+        self.zegar.przesun(INTERWAL_ZAPISU_S)
+        self.historia.zapisz()
+        self.assertTrue(plik.exists())
+        plik.unlink()
+        self.historia.dodaj_probe("a", True, 100)
+        self.historia.zapisz(wymus=True)
+        self.assertTrue(plik.exists())
 
     def test_uszkodzony_plik_i_inna_wersja_sa_pomijane(self) -> None:
         plik = self.katalog / "dane" / "historia.json"

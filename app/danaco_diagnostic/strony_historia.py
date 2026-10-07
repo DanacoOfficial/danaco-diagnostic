@@ -20,6 +20,7 @@ MAKS_PRZERW_NA_CEL = 50
 DLUGOSC_SZEREGU = 90
 OKNA_DOSTEPNOSCI = {"h24": 1, "d7": 7, "d30": DNI_HISTORII}
 WERSJA_PLIKU = 1
+INTERWAL_ZAPISU_S = 600
 
 
 class Historia:
@@ -28,6 +29,8 @@ class Historia:
         self._zegar = zegar
         self._cele: dict[str, dict[str, Any]] = {}
         self._zmieniona = False
+        self._zmiana_stanu = False
+        self._ostatni_zapis = zegar()
 
     def wczytaj(self) -> None:
         try:
@@ -41,22 +44,32 @@ class Historia:
         if isinstance(cele, dict):
             self._cele = {k: v for k, v in cele.items() if isinstance(k, str) and isinstance(v, dict)}
 
-    def zapisz(self) -> None:
-        """Zapis atomowy; brak zmian od ostatniego zapisu nie dotyka dysku."""
+    def zapisz(self, wymus: bool = False) -> None:
+        """Zapis atomowy, ale nie częściej niż co `INTERWAL_ZAPISU_S`; od razu po zmianie stanu celu (wtedy zmieniają się przerwy) albo z `wymus`.
+
+        Plik ma kilka MB, więc zapis przy każdym cyklu to gigabajty dziennie. Restart między zapisami gubi tylko liczniki prób
+        z ostatnich minut, a otwarcie i zamknięcie przerwy zawsze trafiają na dysk."""
         if not self._zmieniona:
+            return
+        teraz = self._zegar()
+        if not (wymus or self._zmiana_stanu or teraz - self._ostatni_zapis >= INTERWAL_ZAPISU_S):
             return
         self.plik.parent.mkdir(parents=True, exist_ok=True)
         tymczasowy = self.plik.with_name(f".{self.plik.name}.{os.getpid()}.tmp")
         tymczasowy.write_text(json.dumps({"wersja": WERSJA_PLIKU, "cele": self._cele}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         os.replace(tymczasowy, self.plik)
-        self._zmieniona = False
+        self._zmieniona = self._zmiana_stanu = False
+        self._ostatni_zapis = teraz
 
     def wpis(self, klucz: str) -> dict[str, Any]:
         """Zapisy jednego celu (godziny, przerwy, szereg, stan potwierdzania); zmiany wprowadza wołający przez metody poniżej."""
         return self._cele.setdefault(klucz, {"godziny": [], "przerwy": [], "szereg": [], "stan": {}})
 
     def zapamietaj_stan(self, klucz: str, stan: dict[str, Any]) -> None:
-        self.wpis(klucz)["stan"] = stan
+        wpis = self.wpis(klucz)
+        if wpis["stan"].get("stan") != stan.get("stan"):
+            self._zmiana_stanu = True
+        wpis["stan"] = stan
         self._zmieniona = True
 
     def dodaj_probe(self, klucz: str, udana: bool, czas_ms: int | None) -> None:
