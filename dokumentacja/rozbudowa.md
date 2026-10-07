@@ -278,6 +278,23 @@ Do zrobienia w etapie 1, po kolei:
 - Do omówienia z właścicielem przy propozycjach rozbudowy: e-mail od danaco-server, gdy pada danaco-nexus (skrzynka
   właściciela jest na danaco-server, więc awarii samego danaco-server e-mail nie zgłosi — tylko powiadomienie na telefon).
 
+## Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026
+Sposób pracy (polecenie właściciela): każdą funkcję buduje osobny agent Sonnet 5.5 na własnej gałęzi `funkcja-<nazwa>`,
+potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wydaje przez `danaco-diagnostic-wydanie`
+(testy → przedsionek → produkcja). Kolejność:
+
+| Nr | Funkcja | Stan |
+|---|---|---|
+| A | Statystyki odwiedzin: dzienniki Caddy obu serwerów (wszystkie witryny i usługi klienckie, testowe osobno), lokalizacja DB-IP Lite (miasto, firma; odświeżanie co miesiąc), Search Console (konto usługi; weryfikacja danaco-lex.pl przez DNS), pełne IP 90 dni, potem tylko miasto i kraj, zbiorcze bezterminowo | do zrobienia |
+| B | Pomiar czasu na stronie: skrypt bez ciasteczek i bez zapisu w przeglądarce na danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl; zdanie w polityce prywatności | do zrobienia |
+| 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | do zrobienia |
+| 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | do zrobienia |
+| 10 | Aplikacja na telefon (PWA): ikona, odcisk, powiadomienia push o alarmach | do zrobienia |
+| 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | do zrobienia |
+| 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | do zrobienia |
+| 6 | Kosz w eksploratorze: przeglądanie i przywracanie | do zrobienia |
+| 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | do zrobienia |
+
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
   `vspc-tenant-cc1-878952-danaco-nexus-14d_retention` i `…-danaco-server-30d_retention`, codziennie o 22:00,
@@ -292,4 +309,4 @@ Do zrobienia w etapie 1, po kolei:
 - Formaty wyjścia `veeamconfig session list` i `point list` sprawdzić po pierwszej kopii (po 22:00 UTC).
 
 ## Następny krok
-Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii), gdy będzie pierwsza udana kopia Veeam. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
+Nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026”, od A. Potem etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii), gdy będzie pierwsza udana kopia Veeam. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
