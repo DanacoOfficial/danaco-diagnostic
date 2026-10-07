@@ -5881,7 +5881,7 @@ async function wykonajAkcje() {
   const poleWpisania = id("okno-potwierdzenie");
   let potwierdzenie = null;
   if (poleWpisania) {
-    potwierdzenie = poleWpisania.value.trim();
+    potwierdzenie = poleWpisania.value.trim().normalize("NFC");
     if (potwierdzenie !== poleWpisania.getAttribute("data-wymagane")) {
       pokazBladPola(KOMUNIKATY_BLEDOW["potwierdzenie-niezgodne"]);
       poleWpisania.focus();
