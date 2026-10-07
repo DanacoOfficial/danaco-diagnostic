@@ -6,6 +6,7 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 from danaco_diagnostic import geolokalizacja
 from danaco_diagnostic.geolokalizacja import AktualizacjaGeolokalizacji, Geolokalizacja, miesiac, poprzedni_miesiac
@@ -100,6 +101,16 @@ class TestGeolokalizacji(PrzypadekZKatalogiem):
             self.assertEqual(geo.szukaj("2001:41d0:8:8798::").kraj, "FR")
             self.assertEqual(geo.szukaj("91.201.5.5"), geolokalizacja.Lokalizacja("PL", "Warsaw", None, ""))
             self.assertEqual(geo.szukaj("1.2.3.4"), geolokalizacja.Lokalizacja("", "", None, ""))
+        finally:
+            geo.zamknij()
+
+    def test_uszkodzony_fragment_bazy_nie_przerywa_wyszukiwania(self) -> None:
+        geo = Geolokalizacja(self.przygotuj())
+        try:
+            with mock.patch.object(geo._bazy["miasto"], "szukaj", side_effect=BladBazy("Drzewo wyszukiwania bazy jest uszkodzone.")), \
+                    mock.patch.object(geolokalizacja.dziennik, "blad_zrodla") as blad_zrodla:
+                self.assertIsNone(geo.szukaj("5.39.69.152"))
+            blad_zrodla.assert_called_once()
         finally:
             geo.zamknij()
 

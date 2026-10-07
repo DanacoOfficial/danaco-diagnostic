@@ -116,8 +116,13 @@ class Geolokalizacja:
         asn = self._bazy.get("asn")
         if miasto is None and asn is None:
             return None
-        rekord_miasta = miasto.szukaj(ip) if miasto is not None else None
-        rekord_asn = asn.szukaj(ip) if asn is not None else None
+        try:
+            rekord_miasta = miasto.szukaj(ip) if miasto is not None else None
+            rekord_asn = asn.szukaj(ip) if asn is not None else None
+        except BladBazy as blad:
+            # Uszkodzony fragment pliku dotyczy tylko części adresów; wyjątek zatrzymałby zbieranie na tym samym wpisie w każdym przebiegu.
+            dziennik.blad_zrodla("geolokalizacja-szukaj", blad)
+            return None
         if rekord_miasta is None and rekord_asn is None:
             return Lokalizacja("", "", None, "")
         numer = rekord_asn.get("autonomous_system_number") if rekord_asn else None
