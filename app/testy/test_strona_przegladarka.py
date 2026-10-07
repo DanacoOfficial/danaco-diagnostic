@@ -26,15 +26,17 @@ KOD_BRAK_PRZEGLADARKI = 3
 LIMIT_SCENARIUSZY_S = 900
 
 
-def _uruchom_scenariusze(polecenie: list[str], srodowisko: dict[str, str], katalog: Path, gniazdo: socket.socket) -> tuple[int, str]:
+def _uruchom_scenariusze(polecenie: list[str], srodowisko: dict[str, str], katalog: Path,
+                         gniazdo: socket.socket | None = None) -> tuple[int, str]:
     """Scenariusze działają we własnej sesji, a po ich końcu (także po przekroczeniu czasu) cała grupa procesów jest
     kończona, żeby serwer próbny nie został w systemie; wyjście idzie do pliku, bo potok trzymany przez taki proces
     zawiesiłby czekanie na wynik. Serwer próbny dostaje gniazdo nasłuchujące otwarte tutaj: port wolny w chwili
     wyboru, a potem zwolniony, mógłby przejąć równoległy przebieg testów i scenariusze rozmawiałyby z cudzym serwerem."""
     dziennik = katalog / "scenariusze.log"
     with dziennik.open("w", encoding="utf-8") as plik:
-        proces = subprocess.Popen([*polecenie, str(gniazdo.fileno())], env=srodowisko, stdout=plik, stderr=subprocess.STDOUT,
-                                  start_new_session=True, pass_fds=(gniazdo.fileno(),))
+        deskryptory = () if gniazdo is None else (gniazdo.fileno(),)
+        proces = subprocess.Popen([*polecenie, *map(str, deskryptory)], env=srodowisko, stdout=plik, stderr=subprocess.STDOUT,
+                                  start_new_session=True, pass_fds=deskryptory)
         try:
             kod = proces.wait(timeout=LIMIT_SCENARIUSZY_S)
         finally:
