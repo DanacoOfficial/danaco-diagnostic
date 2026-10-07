@@ -9,6 +9,7 @@ from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
 from . import eksplorator
+from . import odwiedziny as modul_odwiedzin
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .dziennik import dziennik
@@ -99,6 +100,23 @@ def polecenie_pliki(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> in
     return eksplorator.main(argumenty.operacja, argumenty.parametry, kosz)
 
 
+def polecenie_odwiedziny(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """Zestawienie z bazy odwiedzin tego serwera na prośbę serwera naprawczego (droga SSH); wynik JSON na stdout."""
+    try:
+        parametry = json.loads(argumenty.parametry)
+        if not isinstance(parametry, dict):
+            raise ValueError("parametry muszą być obiektem JSON")
+        wynik = modul_odwiedzin.wykonaj_na_bazie(ustawienia, argumenty.zestawienie, parametry, time.time())
+        kod = 0
+    except BladAkcji as blad:
+        wynik, kod = {"ok": False, "kod": blad.kod, "komunikat": blad.komunikat}, 1
+    except ValueError:
+        wynik, kod = {"ok": False, "kod": "zle-zadanie", "komunikat": "Parametry zestawienia są niepoprawne."}, 1
+    json.dump(wynik, sys.stdout, ensure_ascii=False)
+    sys.stdout.write("\n")
+    return kod
+
+
 def polecenie_sprawdz(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
     bledy = 0
     for poziom, tekst in sprawdz_instalacje(ustawienia):
@@ -124,6 +142,9 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     pliki = polecenia.add_parser("pliki", help="operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout)")
     pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij", "szukaj"))
     pliki.add_argument("parametry", help="parametry operacji jako obiekt JSON")
+    odwiedziny = polecenia.add_parser("odwiedziny", help="zestawienie z bazy odwiedzin tego serwera (JSON z parametrami; wynik JSON na stdout)")
+    odwiedziny.add_argument("zestawienie", choices=("witryny", "przeglad", "wizyty", "wizyta"))
+    odwiedziny.add_argument("parametry", help="parametry zestawienia jako obiekt JSON")
     return parser
 
 
@@ -134,6 +155,7 @@ POLECENIA = {
     "wykonaj-podpisane": polecenie_wykonaj_podpisane,
     "sprawdz": polecenie_sprawdz,
     "pliki": polecenie_pliki,
+    "odwiedziny": polecenie_odwiedziny,
 }
 
 

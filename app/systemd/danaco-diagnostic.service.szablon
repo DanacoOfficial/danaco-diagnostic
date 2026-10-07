@@ -20,7 +20,7 @@ RuntimeDirectoryPreserve=yes
 Environment=PYTHONDONTWRITEBYTECODE=1
 UMask=0022
 Nice=10
-MemoryMax=512M
+MemoryMax=768M
 TasksMax=512
 ProtectSystem=full
 # Profil właściciela leży obok ustawień, a skrót hasła (zmiana hasła w profilu) w /etc/danaco/haslo; reszta /etc tylko do odczytu.
