@@ -397,6 +397,23 @@ nie da się odczytać — każde usunięcie wymaga potwierdzenia trwałego) — 
 odmowa `bez-kosza`, a strona pyta osobno o „Usuń na stałe” (`trwale: true`); `/`, `/etc`, `/usr`, `/danaco` i inne
 katalogi główne, katalogi w katalogu głównym serwera (`/danaco-nexus/danaco-services`, `/danaco-server/danaco-trash`…) i
 katalogi usług (`/danaco-nexus/danaco-services/<usługa>`, w tym katalog tej usługi) są chronione przed usunięciem i zmianą nazwy.
+**Edytor plików** (widok `#/serwer/<serwer>/edycja/<ścieżka>`): w liście eksploratora każdy plik tekstowy ma przycisk „Edytuj” (w koszu „Podgląd”),
+a zaznaczony pojedynczy plik ma go także na pasku zaznaczonych; „Nowy plik” pyta o nazwę i prowadzi od razu do edytora („Utwórz i edytuj”).
+Kliknięcie nazwy pliku też go otwiera. Pliki binarne, obrazy i pliki powyżej 2 MiB nie mają „Edytuj” (strona proponuje pobranie).
+Edytor to CodeMirror 6 (MIT), zbudowany lokalnie do `app/szablon/edytor/edytor.js` (źródło, przypięte wersje i licencje obok; budowa
+`app/szablon/edytor/zrodlo/zbuduj.sh` w `$TMPDIR`) i podawany przez usługę pod `GET /edytor.js` (jawny, `ETag`, `Cache-Control: no-cache`).
+Strona ładuje go dopiero przy otwarciu pliku i wstawia jako skrypt; polityka treści zawiera jego skrót SHA-256, liczony przy generowaniu
+strony (`strona.py`), więc `script-src` nadal przepuszcza wyłącznie dwa znane skróty, bez zewnętrznych CDN. Edytor działa w cieniu DOM
+(style trafiają do arkuszy konstruowanych, bo `style-src` ze skrótem nie przepuszcza elementów `style`). Gdy pakiet się nie wczyta,
+strona pokazuje komunikat i prosty edytor tekstu (dawne pole `textarea`) z tym samym zapisem, konfliktem i ostrzeżeniem.
+Możliwości: kolorowanie składni (Python, JavaScript, TypeScript, JSON, YAML, TOML, INI i conf, Bash, Caddyfile, Markdown, HTML, CSS, SQL, XML, nginx,
+Dockerfile, jednostki systemd; język z nazwy pliku lub pierwszego wiersza z `#!`), numery wierszy, zwijanie bloków, szukaj (Ctrl+F) i zamień
+(Ctrl+H) z polskimi napisami, przejdź do wiersza (Ctrl+G), cofnij i ponów, Tab wcina, zawijanie wierszy (pamiętane w przeglądarce), Ctrl+S zapis,
+pasek stanu (wiersz, kolumna, wierszy, język, UTF-8). Zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns`); przy konflikcie strona
+wstrzymuje zapis, zostawia zmiany w edytorze i proponuje „Nadpisz plik moją wersją”, „Wczytaj wersję z serwera” albo „Zapisz kopię na
+komputerze”. Tekst powyżej 2 MiB nie jest wysyłany, a komunikat podaje kopię na komputerze albo skrócenie treści. Przy niezapisanych
+zmianach przycisk „Zamknij”, odnośniki aplikacji, „Wstecz” i zamknięcie karty pytają: „Zapisz i wyjdź”, „Odrzuć zmiany” albo „Wróć do edycji”.
+Kosz otwiera plik tylko do odczytu (bez wpisywania i zapisu).
 **Kosz w eksploratorze** (obszar `#/serwer/<serwer>/kosz`, blok „Usunięte wpisy”, moduł `kosz_wpisy.py`; przycisk „Kosz” w pasku eksploratora):
 lista wpisów kosza serwera z nazwą, katalogiem źródłowym, czasem usunięcia (czas Polski), rozmiarem (katalogi liczone osobno,
 w ograniczonym czasie), terminem zniknięcia i filtrami (nazwa lub ścieżka, katalog źródłowy, daty), sortowaniem i zaznaczaniem
@@ -417,8 +434,7 @@ z `..` albo z dowiązaniem w drodze są odrzucane (`poza-koszem`), a kosz jest d
 21:45 UTC), daje komunikat `wpis-zniknal`, a niepełna kopia jest odrzucana. Termin zniknięcia to pierwsze czyszczenie po dobie
 od wrzucenia (wiek ze skryptu `danaco-kosz-czysc`, godzina z `danaco-kosz-czysc.timer`). Kto usunął — nie da się ustalić,
 bo nakładka nie zapisuje metadanych, więc strony tego nie pokazuje.
-Szukanie w katalogu (`POST /api/pliki/szukaj`), zaznaczanie kilku plików (pobranie albo usunięcie), podgląd obrazów i PDF,
-numery wierszy w edytorze. Każda zmiana i pobranie trafiają do dziennika akcji (`pliki-<operacja>`). Na serwerze dodanym
+Szukanie w katalogu (`POST /api/pliki/szukaj`), zaznaczanie kilku plików (pobranie albo usunięcie), podgląd obrazów i PDF. Każda zmiana i pobranie trafiają do dziennika akcji (`pliki-<operacja>`). Na serwerze dodanym
 przyciskiem „Dodaj serwer” nie ma pola `rm_kosz`, więc usuwanie jest tam zawsze trwałe, po osobnym potwierdzeniu. Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB).
 
 danaco-server nie loguje i nie pokazuje stanu przeglądarce. Plik `index.html` nie zawiera danych serwerów — tylko adresy

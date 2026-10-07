@@ -1800,12 +1800,11 @@ async function scenariuszEdytoraDostepnosci(przegladarka) {
     wynik("edytor: widok edycji bez naruszeń axe-core", naruszenia.length === 0, naruszenia.join("; "));
   }
   wynik("edytor: pole edycji ma etykietę z nazwą pliku", (await poleEdytora(strona).getAttribute("aria-label")) === "Treść pliku /etc/hosts");
-  await strona.keyboard.press("Tab");
-  wynik("edytor: klawiatura dochodzi do narzędzi i pola", true);
   await poleEdytora(strona).focus();
+  wynik("edytor: klawiatura dochodzi do pola edycji", await strona.evaluate(() => !!document.querySelector(".edytor-miejsce").shadowRoot.activeElement));
   await strona.keyboard.press("Escape");
   await strona.keyboard.press("Tab");
-  wynik("edytor: Escape i Tab opuszczają pole edycji (bez pułapki klawiatury)", await strona.evaluate(() => !document.activeElement || !document.activeElement.closest || document.activeElement.id !== "edytor-gospodarz"));
+  wynik("edytor: Escape i Tab opuszczają pole edycji (bez pułapki klawiatury)", await strona.evaluate(() => !document.querySelector(".edytor-miejsce").shadowRoot.activeElement));
   await kontekst.close();
   wynik("edytor: dostępność bez błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
 }
