@@ -95,6 +95,10 @@ class TestOczyszczaniaWierszyDziennika(unittest.TestCase):
             "smbclient -U jan%Tajne123 //x/y": "smbclient -U jan%••• //x/y",
             "BAZA_HASLO=Tajne123 ./start": "BAZA_HASLO=••• ./start",
             "hasło: Tajne123": "hasło: •••",
+            '{"token": "Tajne123", "x": 1}': '{"token": •••, "x": 1}',
+            "api_key: Tajne123": "api_key: •••",
+            '"client_secret":"Tajne123"': '"client_secret": •••',
+            "Cookie: sesja=abc; X-Api-Key: 0123": "Cookie: •••",
             "-----BEGIN OPENSSH PRIVATE KEY----- b3BlbnNzaC1rZXk": "-----BEGIN OPENSSH PRIVATE KEY----- •••",
             "GET https://api.example.com/v1?token=Tajne123&x=1": "GET https://api.example.com/v1?token=•••",
         }
@@ -105,6 +109,7 @@ class TestOczyszczaniaWierszyDziennika(unittest.TestCase):
     def test_zwykle_wiersze_bez_zmian(self) -> None:
         for wiersz in (
             "danaco-haslo-wyslij.service: Deactivated successfully.",
+            "Unable to locate executable '/usr/local/sbin/danaco-haslo': No such file or directory",
             "gpg --batch --passphrase-file h.txt -c -o u.gpg u.txt",
             "restic --password-file /etc/restic/haslo backup /srv",
             "Finished danaco-kopia-zrzuty.service - zrzuty baz przed nocną kopią OVH.",

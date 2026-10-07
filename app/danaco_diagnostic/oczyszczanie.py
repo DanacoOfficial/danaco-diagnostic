@@ -53,7 +53,9 @@ WZORCE_SEKRETOW_W_TEKSCIE = (
         r"(?<![A-Za-z0-9_])(--?[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|api-?key|credential|access-key)[A-Za-z0-9_.-]*)"
         r"(?<!file)(?<!path)(?<!dir)\s+(?!-)(?:\"[^\"]*\"|'[^']*'|\S+)", re.IGNORECASE), rf"\1 {MASKA}"),
     (re.compile(r"(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]*has(?:lo|ło)[A-Za-z0-9_.-]*)=(?:\"[^\"]*\"|'[^']*'|\S+)", re.IGNORECASE), rf"\1={MASKA}"),
-    (re.compile(r"(?<![A-Za-z0-9_.-])(has(?:lo|ło)|password|passwd|secret)\s*:\s*(?:\"[^\"]*\"|'[^']*'|\S+)", re.IGNORECASE), rf"\1: {MASKA}"),
+    (re.compile(
+        r"(?<![A-Za-z0-9_./-])(\"{n}\"|'{n}'|{n})\s*:\s*(?:\"[^\"]*\"|'[^']*'|[^\s,}}]+)".format(
+            n=r"[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|api_?key|credentials?|has(?:lo|ło))"), re.IGNORECASE), rf"\1: {MASKA}"),
     (re.compile(r"(\b(?:mysql|mysqldump|mysqladmin|mariadb|mariadb-dump|mariadb-admin)\b[^\n]*?\s)-p(?=\S)\S+"), rf"\1-p{MASKA}"),
     (re.compile(r"(\b(?:sshpass\s+-p|redis-cli\b[^\n]*?\s-a))\s*\S+"), rf"\1 {MASKA}"),
     (re.compile(r"(\bcurl\b[^\n]*?\s(?:-u|--user|--proxy-user))\s+\S+"), rf"\1 {MASKA}"),
