@@ -7,7 +7,8 @@ filtr, liczba wierszy), stopniowe „Pokaż więcej”, brak poziomego przewijan
 ściśniętej kolumny z nazwą i nakładania w nagłówku przy 400, 820, 1366 i 1920 px przy jasnym i ciemnym ustawieniu systemu (strona ma tylko jasny wygląd) oraz przy szerokościach
 pośrednich 560–1460 px (stan próbny ma długie nazwy kontenerów jak na danaco-nexus), osadzone kroje, okna potwierdzenia
 wszystkich napraw, historię napraw, dymki z opisami,
-obsługę klawiatury i menu, dane zatrute (XSS), niepełne i znikające, odporność na uszkodzony stan oraz audyt
+obsługę klawiatury i menu, aplikację na telefon (manifest, rejestracja service workera, sekcja „Telefon i powiadomienia” z atrapą subskrypcji push, instrukcja dla iPhone'a),
+dane zatrute (XSS), niepełne i znikające, odporność na uszkodzony stan oraz audyt
 dostępności axe-core. Uruchamia je `test_strona_przegladarka.py`, pomijany, gdy brak Node.js, modułu Playwright albo
 przeglądarki Chromium (scenariusze kończą się wtedy kodem wyjścia 3). Zmienna `DANACO_SCENARIUSZE` (nazwy funkcji
 scenariuszy rozdzielone przecinkami) ogranicza przebieg do wybranych scenariuszy.
@@ -20,7 +21,8 @@ Konto `admin` przy weryfikacji strony; test jest pomijany w środowisku bez prze
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
 | `scenariusze.cjs` | scenariusze Playwright: trasy, przejścia, listy, układ, jasny wygląd, kroje, okna napraw, dymki, klawiatura, dane, dostępność | admin | tak |
-| `stub-api.cjs` | atrapa API usługi (`/api/zdrowie`, `/api/stan`, `/api/akcje/dziennik`, akcje) dla testu na żywo bez prawdziwej usługi | admin | tak |
+| `stub-api.cjs` | atrapa API usługi (`/api/zdrowie`, `/api/stan`, `/api/akcje/dziennik`, akcje, powiadomienia) dla testu na żywo bez prawdziwej usługi; serwuje też stronę i pliki aplikacji, żeby service worker miał kontekst bezpieczny | admin | tak |
+| `service-worker.cjs` | test skryptu service workera (push, kliknięcie w powiadomienie, brak połączenia) w Node.js bez przeglądarki; uruchamia go `../test_service_worker.py` | admin | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; test pisze wyłącznie do katalogów tymczasowych usuwanych po zakończeniu.

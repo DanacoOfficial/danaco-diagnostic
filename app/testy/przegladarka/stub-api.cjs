@@ -3,6 +3,8 @@
 // Uruchomienie: node stub-api.cjs <port> <plik-stanu.json>
 const http = require("http");
 const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
 
 const port = Number(process.argv[2]);
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
@@ -20,6 +22,20 @@ function nowePliki() {
   };
 }
 let pliki = nowePliki();
+// Powiadomienia push: lista urządzeń w pamięci (identyfikator liczy się jak w usłudze: początek skrótu SHA-256 adresu subskrypcji).
+const KLUCZ_PUBLICZNY_PROBNY = "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
+let urzadzeniaPush = [];
+// Pliki aplikacji instalowanej i strona z tego samego adresu, bo service worker działa tylko pod http(s), nie z dysku.
+const KATALOG_APLIKACJI = path.join(__dirname, "..", "..", "szablon", "aplikacja");
+const PLIKI_APLIKACJI = {
+  "/manifest.webmanifest": ["manifest.webmanifest", "application/manifest+json; charset=utf-8"],
+  "/sw.js": ["sw.js", "text/javascript; charset=utf-8"],
+  "/ikony/ikona-192.png": ["ikony/ikona-192.png", "image/png"],
+  "/ikony/ikona-512.png": ["ikony/ikona-512.png", "image/png"],
+  "/ikony/ikona-maskowalna-512.png": ["ikony/ikona-maskowalna-512.png", "image/png"],
+  "/ikony/apple-touch-ikona.png": ["ikony/apple-touch-ikona.png", "image/png"],
+  "/ikony/znaczek-96.png": ["ikony/znaczek-96.png", "image/png"],
+};
 const czasPliku = {};
 function wpisPliku(katalog, nazwa) {
   const s = (katalog === "/" ? "" : katalog) + "/" + nazwa;
@@ -119,11 +135,18 @@ http.createServer((zadanie, wynik) => {
       wynik.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Disposition": 'attachment; filename="plik.txt"' });
       return wynik.end("zawartosc");
     }
+    if (zadanie.method === "GET" && (zadanie.url === "/" || zadanie.url in PLIKI_APLIKACJI)) {
+      const [zrodlo, typ] = zadanie.url === "/" ? [path.join(path.dirname(process.argv[3]), "zywa.html"), "text/html; charset=utf-8"]
+        : [path.join(KATALOG_APLIKACJI, PLIKI_APLIKACJI[zadanie.url][0]), PLIKI_APLIKACJI[zadanie.url][1]];
+      wynik.writeHead(200, { "Content-Type": typ, "Cache-Control": "no-store" });
+      return wynik.end(fs.readFileSync(zrodlo));
+    }
     switch (zadanie.url) {
       case "/_scenariusz":
         scenariusz = Object.assign(scenariusz, cialo);
         dodawanie = null;
         pliki = nowePliki();
+        urzadzeniaPush = [];
         licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_stan":
@@ -185,6 +208,24 @@ http.createServer((zadanie, wynik) => {
       case "/api/profil/sesja/wyloguj":
         licznik.wylogowanaSesja = cialo && cialo.id;
         return odpowiedz(zadanie, wynik, 200, { ok: true });
+      case "/api/profil/powiadomienia":
+        return odpowiedz(zadanie, wynik, 200, { ok: true, dostepne: true, klucz_publiczny: KLUCZ_PUBLICZNY_PROBNY, urzadzenia: urzadzeniaPush });
+      case "/api/profil/powiadomienia/subskrypcja": {
+        const adres = cialo && cialo.subskrypcja && cialo.subskrypcja.endpoint;
+        if (typeof adres !== "string" || !adres.startsWith("https://")) return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "subskrypcja-niepoprawna", komunikat: "Przeglądarka podała niepoprawne dane powiadomień." });
+        licznik.subskrypcja = cialo;
+        const idPush = crypto.createHash("sha256").update(adres).digest("hex").slice(0, 24);
+        urzadzeniaPush = urzadzeniaPush.filter((u) => u.id !== idPush).concat([{ id: idPush, nazwa: cialo.nazwa, dodano: "2026-10-07T10:00:00Z", ostatnio: null }]);
+        return odpowiedz(zadanie, wynik, 200, { ok: true, id: idPush });
+      }
+      case "/api/profil/powiadomienia/usun":
+        licznik.usunietePowiadomienia = cialo && cialo.id;
+        urzadzeniaPush = urzadzeniaPush.filter((u) => u.id !== (cialo && cialo.id));
+        return odpowiedz(zadanie, wynik, 200, { ok: true });
+      case "/api/profil/powiadomienia/proba":
+        licznik.proba = (licznik.proba || 0) + 1;
+        if (!urzadzeniaPush.length) return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: "Powiadomienia nie są włączone na żadnym urządzeniu." });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, wyslano: urzadzeniaPush.length, usunieto: 0, bledy: [] });
       case "/api/sesja/wyloguj":
         licznik.wyloguj += 1;
         return odpowiedz(zadanie, wynik, 200, { ok: true });

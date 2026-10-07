@@ -37,6 +37,7 @@ async function otworz(przegladarka, opcje = {}) {
   const kontekst = await przegladarka.newContext({
     viewport: { width: opcje.szerokosc || 1366, height: opcje.wysokosc || 900 }, locale: "pl-PL", timezoneId: "Europe/Warsaw",
     colorScheme: opcje.schemat || "light", reducedMotion: opcje.ruch || "no-preference",
+    ...(opcje.userAgent ? { userAgent: opcje.userAgent } : {}),
   });
   if (!opcje.bezSesji) {
     await kontekst.addInitScript(() => { try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ } });
@@ -561,6 +562,83 @@ async function scenariuszProfiluIResetu(przegladarka) {
   await kontekst.close();
 }
 
+// Aplikacja na telefon: manifest, service worker i sekcja „Telefon i powiadomienia”. Strona idzie z adresu http://127.0.0.1
+// (kontekst bezpieczny), bo z dysku skrypt powiadomień się nie zarejestruje; subskrypcję push podmienia atrapa, bo prawdziwa
+// wymaga usługi Google.
+const ATRAPA_PUSH = () => {
+  // Subskrypcja przeżywa odświeżenie strony jak prawdziwa: stan trzyma localStorage.
+  const odczytaj = () => {
+    if (!localStorage.getItem("atrapa-push")) return null;
+    return {
+      endpoint: "https://fcm.googleapis.com/fcm/send/probne-urzadzenie",
+      options: { applicationServerKey: new Uint8Array(JSON.parse(localStorage.getItem("atrapa-push"))).buffer },
+      toJSON() { return { endpoint: this.endpoint, expirationTime: null, keys: { p256dh: "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8", auth: "BTBZMqHH6r4Tts7J_aSIgg" } }; },
+      async unsubscribe() { localStorage.removeItem("atrapa-push"); return true; },
+    };
+  };
+  const podmien = (nazwa, funkcja) => Object.defineProperty(PushManager.prototype, nazwa, { value: funkcja, configurable: true });
+  podmien("getSubscription", async () => odczytaj());
+  podmien("subscribe", async (opcje) => {
+    localStorage.setItem("atrapa-push", JSON.stringify(Array.from(opcje.applicationServerKey)));
+    return odczytaj();
+  });
+  Object.defineProperty(Notification, "requestPermission", { value: async () => "granted", configurable: true });
+};
+const UA_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
+const widokTekst = async (strona) => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+async function scenariuszTelefonu(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await kontekst.addInitScript(ATRAPA_PUSH);
+  await strona.goto(STUB + "/#/profil");
+  await strona.locator("text=Telefon i powiadomienia").first().waitFor({ timeout: 10000 });
+  const manifest = await (await fetch(STUB + "/manifest.webmanifest")).json();
+  const ikony = await Promise.all(manifest.icons.map(async (i) => { const r = await fetch(STUB + i.src); return r.status === 200 && r.headers.get("content-type") === "image/png"; }));
+  wynik("telefon: manifest z nazwą, trybem aplikacji i dostępnymi ikonami", manifest.name === "Danaco Diagnostyka" && manifest.short_name === "Diagnostyka" && manifest.display === "standalone" && manifest.start_url === "/" && manifest.scope === "/"
+    && manifest.icons.some((i) => i.sizes === "192x192") && manifest.icons.some((i) => i.sizes === "512x512") && manifest.icons.some((i) => i.purpose === "maskable") && ikony.every(Boolean), JSON.stringify(manifest));
+  wynik("telefon: strona wskazuje manifest i ikonę dla iPhone'a", await strona.evaluate(() => document.querySelector('link[rel="manifest"]').getAttribute("href") === "/manifest.webmanifest" && document.querySelector('link[rel="apple-touch-icon"]').getAttribute("href") === "/ikony/apple-touch-ikona.png"));
+  const skrypt = await strona.evaluate(async () => { const r = await navigator.serviceWorker.ready; return { adres: r.active.scriptURL, zakres: r.scope }; });
+  wynik("telefon: service worker zarejestrowany i aktywny", skrypt.adres.endsWith("/sw.js") && skrypt.zakres === STUB + "/", JSON.stringify(skrypt));
+  let widok = await widokTekst(strona);
+  wynik("telefon: sekcja bez urządzeń i przycisk włączenia", /Powiadomienia nie są włączone na żadnym urządzeniu/.test(widok) && /Włącz powiadomienia na tym urządzeniu/i.test(widok) && !/Wyślij próbne powiadomienie/i.test(widok), widok.slice(0, 400));
+  await strona.getByRole("button", { name: "Włącz powiadomienia na tym urządzeniu" }).click();
+  await strona.waitForFunction(() => /Powiadomienia włączone na tym urządzeniu/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  const zapis = (await licznik()).subskrypcja;
+  wynik("telefon: subskrypcja wysłana do usługi z kluczami i nazwą urządzenia", !!zapis && zapis.subskrypcja.endpoint.startsWith("https://fcm.googleapis.com/") && !!zapis.subskrypcja.keys.p256dh && !!zapis.subskrypcja.keys.auth && zapis.nazwa.length > 0, JSON.stringify(zapis));
+  await strona.waitForFunction(() => /to urządzenie/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  widok = await widokTekst(strona);
+  wynik("telefon: urządzenie na liście i bez drugiego przycisku włączenia", /to urządzenie/.test(widok) && !/Włącz powiadomienia na tym urządzeniu/i.test(widok) && /Wyślij próbne powiadomienie/i.test(widok), widok.slice(0, 500));
+  await strona.getByRole("button", { name: "Wyślij próbne powiadomienie" }).click();
+  await strona.waitForFunction(() => /Wysłano na 1 urządzenie/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("telefon: próbne powiadomienie zlecone", (await licznik()).proba === 1);
+  await strona.reload();
+  await strona.waitForFunction(() => /to urządzenie/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  wynik("telefon: po odświeżeniu strona rozpoznaje to urządzenie", true);
+  await strona.locator("#widok li", { hasText: "to urządzenie" }).getByRole("button", { name: "Usuń" }).click();
+  await strona.waitForFunction(() => /Powiadomienia nie są włączone na żadnym urządzeniu/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  const po = await strona.evaluate(async () => (await (await navigator.serviceWorker.ready).pushManager.getSubscription()) === null);
+  wynik("telefon: usunięcie wyłącza też subskrypcję w przeglądarce", !!(await licznik()).usunietePowiadomienia && po);
+
+  await strona.evaluate(() => window.dispatchEvent(Object.assign(new Event("beforeinstallprompt"), { prompt() {}, userChoice: Promise.resolve({ outcome: "accepted" }) })));
+  await strona.getByRole("button", { name: "Zainstaluj aplikację" }).click();
+  await strona.waitForFunction(() => /Aplikacja zainstalowana/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("telefon: przycisk instalacji aplikacji po zdarzeniu przeglądarki", true);
+  wynik("telefon: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+
+  const iphone = await otworz(przegladarka, { userAgent: UA_IPHONE, szerokosc: 390, wysokosc: 844 });
+  await iphone.strona.goto(STUB + "/#/profil");
+  await iphone.strona.locator("text=Telefon i powiadomienia").first().waitFor({ timeout: 10000 });
+  widok = await widokTekst(iphone.strona);
+  wynik("telefon: iPhone w przeglądarce pokazuje 3 kroki dodania do ekranu początkowego", /Dodaj do ekranu początkowego/.test(widok) && (await iphone.strona.locator("ol.kroki li").count()) === 3, widok.slice(0, 500));
+  await iphone.kontekst.close();
+  const aplikacjaIphone = await otworz(przegladarka, { userAgent: UA_IPHONE, szerokosc: 390, wysokosc: 844 });
+  await aplikacjaIphone.kontekst.addInitScript(() => { Object.defineProperty(navigator, "standalone", { value: true }); });
+  await aplikacjaIphone.strona.goto(STUB + "/#/profil");
+  await aplikacjaIphone.strona.locator("text=Telefon i powiadomienia").first().waitFor({ timeout: 10000 });
+  wynik("telefon: iPhone uruchomiony jako aplikacja bez instrukcji", (await aplikacjaIphone.strona.locator("ol.kroki").count()) === 0);
+  await aplikacjaIphone.kontekst.close();
+}
+
 async function scenariuszDodawaniaSerwera(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await kontekst.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -922,7 +1000,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 });
