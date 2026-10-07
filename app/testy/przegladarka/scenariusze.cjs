@@ -1,12 +1,13 @@
 // Scenariusze strony index.html w prawdziwej przeglądarce (Chromium z Playwright) na serwerze próbnym API.
-// Uruchomienie: node scenariusze.cjs <katalog-z-plikami> <port>; katalog zawiera zywa.html, offline.html i stan.json.
+// Uruchomienie: node scenariusze.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; katalog zawiera zywa.html, offline.html i stan.json.
+// Z <fd-gniazda> (gniazdo nasłuchujące na <port>, otwarte przez test) serwer próbny przejmuje to gniazdo zamiast wiązać port.
 // Kod wyjścia: 0 wszystko w porządku, 1 nieudane sprawdzenia, 3 brak przeglądarki (test Pythona jest wtedy pomijany).
 const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 
-const [, , katalog, port] = process.argv;
+const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
 const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR_TIMED/;
 const KOD_BRAK_PRZEGLADARKI = 3;
@@ -921,7 +922,9 @@ async function czekajNaSerwerProbny() {
     process.exitCode = KOD_BRAK_PRZEGLADARKI;
     return;
   }
-  const serwerProbny = spawn("node", [path.join(__dirname, "stub-api.cjs"), port, path.join(katalog, "stan.json")], { stdio: "inherit" });
+  const nasluch = gniazdo === undefined ? port : "fd:3";
+  const wejscia = gniazdo === undefined ? "inherit" : ["inherit", "inherit", "inherit", Number(gniazdo)];
+  const serwerProbny = spawn("node", [path.join(__dirname, "stub-api.cjs"), nasluch, path.join(katalog, "stan.json")], { stdio: wejscia });
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
