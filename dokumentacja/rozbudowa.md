@@ -406,7 +406,11 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 - Formaty wyjścia `veeamconfig session list` i `point list` sprawdzić po pierwszej kopii (po 22:00 UTC).
 
 ## Następny krok
-Nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026”, od A. Potem etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii), gdy będzie pierwsza udana kopia Veeam. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
+Najpierw scalić do `main` gałąź `funkcja-logowanie-klucz` (ikona z logo Danaco Group, logowanie kluczem, poprawka testu stref); wydano ją
+bezpośrednio z jej commitu, a drzewo `wydanie` (`main`) miało wtedy cudze niezatwierdzone zmiany ścieżek z przeprowadzki katalogów, więc
+`main` nie mógł być przesunięty. Wydanie z `main` bez tego scalenia cofnie ikonę i obsługę ponownego dodania urządzenia.
+
+Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026”, od A. Potem etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii), gdy będzie pierwsza udana kopia Veeam. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
 
 - 07.10.2026, funkcja 1 (gałąź `funkcja-dostep`): obszar „Dostęp”. Rozpoznanie: tunel do komputera to WireGuard `danaco-vrack` (systemd-networkd,
   komputer 10.77.0.10 sam inicjuje połączenie; stary tunel zwrotny 2222 wyłączony), więc serwer sprawdza uzgodnienia i port SSH komputera,
