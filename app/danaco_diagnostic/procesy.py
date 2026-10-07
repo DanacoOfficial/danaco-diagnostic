@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import NAZWA_USLUGI
+from . import NAZWA_USLUGI, zarzadzanie_uslugami
 from .kontekst import Kontekst, bajty_tekst, czas_trwania, iso, zaokraglij
 from .oczyszczanie import oczysc_polecenie
 
@@ -410,11 +410,6 @@ def czy_wlasna_usluga(p: Proces, po_pid: dict[int, Proces], wlasny_pid: int) -> 
     return False
 
 
-def _jednostka_chroniona(jednostka: str | None, wzorce: tuple[str, ...]) -> bool:
-    from fnmatch import fnmatchcase
-    return jednostka is not None and any(fnmatchcase(jednostka, w) for w in wzorce)
-
-
 def ocen_zakonczenie(k: Kontekst, p: Proces, po_pid: dict[int, Proces]) -> Ocena:
     """Czy proces wolno zakończyć z poziomu strony, co z tego wyniknie i jakie jest ryzyko (niskie/średnie/wysokie)."""
     if p.jadro or p.pid == 2:
@@ -428,7 +423,7 @@ def ocen_zakonczenie(k: Kontekst, p: Proces, po_pid: dict[int, Proces]) -> Ocena
         return Ocena(
             "To usługa diagnostyki albo jej proces pomocniczy. Jej zakończenie wyłączyłoby tę stronę.", None, "wysokie", "diagnostyka",
         )
-    if _jednostka_chroniona(jednostka, k.ustawienia.uslugi_chronione):
+    if zarzadzanie_uslugami.jednostka_chroniona(k.ustawienia, jednostka):
         return Ocena(
             f"Proces należy do chronionej usługi {jednostka} (dostęp do serwera, system albo kontenery). "
             "Jej zakończenie mogłoby odciąć dostęp do serwera.",

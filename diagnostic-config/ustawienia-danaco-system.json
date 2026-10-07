@@ -34,6 +34,9 @@
     "containerd.service",
     "user@*.service"
   ],
+  "uslugi_bez_zatrzymania": [
+    "danaco-caddy.service", "caddy.service", "danaco-diagnostic.service", "cron.service", "crond.service", "unbound.service"
+  ],
   "zapomniane": {
     "wiek_min_h": 6,
     "cpu_maks_proc": 1.0,

@@ -1,4 +1,4 @@
-"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, sprawdz, pliki, aktualizuj."""
+"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, zadania-szczegoly, sprawdz, aktualizuj."""
 
 import argparse
 import functools
@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
-from . import aktualizacje, eksplorator, kosz_wpisy
+from . import aktualizacje, eksplorator, kosz_wpisy, zadania_szczegoly
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .dziennik import dziennik
@@ -107,6 +107,24 @@ def polecenie_aktualizuj(ustawienia: Ustawienia, argumenty: argparse.Namespace) 
     return aktualizacje.wykonaj_zadanie(ustawienia, argumenty.rodzaj)
 
 
+def polecenie_zadania_szczegoly(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """Szczegóły zadania zlecone przez serwer naprawczy: wynik JSON na stdout, odmowa jako JSON na stderr (kod 2)."""
+    try:
+        zadanie = json.loads(argumenty.parametry)["zadanie"]
+        if not isinstance(zadanie, str):
+            raise TypeError("nazwa zadania musi być tekstem")
+        wynik = zadania_szczegoly.szczegoly(Kontekst(ustawienia), zadanie)
+    except BladAkcji as blad:
+        json.dump({"kod": blad.kod, "komunikat": blad.komunikat}, sys.stderr, ensure_ascii=False)
+        return zadania_szczegoly.KOD_ODMOWY
+    except (ValueError, KeyError, TypeError):
+        json.dump({"kod": "zle-zadanie", "komunikat": "Parametry zadania są niepoprawne."}, sys.stderr, ensure_ascii=False)
+        return zadania_szczegoly.KOD_ODMOWY
+    json.dump(wynik, sys.stdout, ensure_ascii=False)
+    sys.stdout.write("\n")
+    return 0
+
+
 def polecenie_sprawdz(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
     bledy = 0
     for poziom, tekst in sprawdz_instalacje(ustawienia):
@@ -133,6 +151,8 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij", "szukaj",
                                        "kosz-lista", "kosz-rozmiar", "kosz-przywroc", "kosz-usun"))
     pliki.add_argument("parametry", help="parametry operacji jako obiekt JSON")
+    szczegoly = polecenia.add_parser("zadania-szczegoly", help="historia przebiegów i dziennik zadania zaplanowanego (JSON z polem zadanie)")
+    szczegoly.add_argument("parametry", help="parametry jako obiekt JSON: {\"zadanie\": \"nazwa.timer\"}")
     aktualizuj = polecenia.add_parser("aktualizuj", help="zadanie aktualizacji systemu uruchamiane przez usługę (sprawdzenie listy albo instalacja)")
     aktualizuj.add_argument("rodzaj", choices=aktualizacje.RODZAJE_ZADAN)
     return parser
@@ -145,6 +165,7 @@ POLECENIA = {
     "wykonaj-podpisane": polecenie_wykonaj_podpisane,
     "sprawdz": polecenie_sprawdz,
     "pliki": polecenie_pliki,
+    "zadania-szczegoly": polecenie_zadania_szczegoly,
     "aktualizuj": polecenie_aktualizuj,
 }
 
