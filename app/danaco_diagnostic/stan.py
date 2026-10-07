@@ -3,7 +3,7 @@
 import time
 from typing import Any
 
-from . import WERSJA_KONTRAKTU, alarmy, kontenery, kosz, maszyny, procesy, sesje, siec, system, uslugi, wersja_programu
+from . import WERSJA_KONTRAKTU, alarmy, kontenery, kopie, kosz, maszyny, procesy, sesje, siec, system, uslugi, wersja_programu
 from .kontekst import Kontekst, bezpiecznie, czas_lokalny, iso
 from .sasiedzi import StanSasiada
 from .trend import KROK_S, Trend
@@ -47,6 +47,7 @@ def zbierz_serwer(k: Kontekst, trend: Trend | None = None) -> dict[str, Any]:
         "siec": siec.zbierz(k),
         "sesje": sesje.zbierz(k),
         "kosz": kosz.zbierz(k),
+        "kopie": kopie.zbierz(k),
     }
     stan["alarmy"] = alarmy.zbierz(k, stan)
     if trend is not None:

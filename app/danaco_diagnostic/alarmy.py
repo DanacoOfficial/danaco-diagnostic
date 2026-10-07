@@ -16,6 +16,8 @@ MIN_RESTARTOW_DO_ALARMU = 5
 # Drobna pozostałość po próbach nie wymaga reakcji; ostrzeżenie dopiero, gdy zajmuje dużo pamięci.
 MIN_PAMIEC_POZOSTAWIONEGO_DO_OSTRZEZENIA_B = 512 * 1024**2
 MIN_KOSZ_DO_ALARMU_B = 10 * 1024**3
+# Kopia jest codzienna: brak udanej kopii dłużej niż półtorej doby to alarm krytyczny.
+MAKS_WIEK_KOPII_S = 36 * 3600
 PROG_ZAPELNIENIA_DYSKU_KOSZ_PROC = 80
 MAX_POWIADOMIEN = 5
 ODSWIEZANIE_POWIADOMIEN_S = 300
@@ -392,6 +394,36 @@ class Zbieracz:
                     rada="Nic nie trzeba robić: kosz opróżnia się sam. Jeśli miejsce jest potrzebne od razu, opróżnienie kosza zleca właściciel.",
                 )
 
+    def kopie(self) -> None:
+        """Brak udanej kopii od ponad `MAKS_WIEK_KOPII_S` (albo żadnej) to alarm krytyczny; nieudana ostatnia próba
+        przy świeżej udanej kopii — ostrzeżenie. Serwer bez agenta Veeam nie daje alarmu."""
+        kopie = self.stan.get("kopie")
+        if not isinstance(kopie, dict) or kopie.get("brak_agenta"):
+            return
+        if kopie.get("dostepne") is False:
+            self.dodaj("ostrzezenie", "kopie", "agent", kopie.get("powod") or "Agent kopii Veeam nie odpowiada.",
+                       rada="Sprawdź usługę veeamservice na tym serwerze.")
+            return
+        if not kopie.get("zadania") or kopie.get("zmierzono") is None:
+            return
+        zakonczone = [s for s in _lista(kopie.get("sesje")) if s.get("stan") in ("success", "warning", "failed")]
+        ostatnia = zakonczone[0] if zakonczone else None
+        udana = kopie.get("ostatnia_udana")
+        wiek = self.k.teraz_unix() - unix_z_iso(udana) if udana else None
+        nieudana = ""
+        rada = "Sprawdź zadanie kopii w panelu OVH Backup Agent (Veeam)."
+        if ostatnia is not None and ostatnia.get("stan") == "failed":
+            kiedy = czas_lokalny(unix_z_iso(ostatnia.get("rozpoczeto")), "%Y-%m-%d o %H:%M") or "ostatnio"
+            nieudana = f" Ostatnia próba ({kiedy}) nie udała się" + (f": {ostatnia['blad']}." if ostatnia.get("blad") else ".")
+            if ostatnia.get("blad") == "Snapshot overflow":
+                rada = ("Agentowi Veeam zabrakło miejsca na migawkę dysku w trakcie kopiowania (dużo zmian na dysku albo mało "
+                        "wolnego miejsca). " + rada)
+        if wiek is None or wiek > MAKS_WIEK_KOPII_S:
+            od = f" od {czas_lokalny(unix_z_iso(udana), '%Y-%m-%d %H:%M')}" if udana else ""
+            self.dodaj("krytyczny", "kopie", "brak", f"Serwer nie ma udanej kopii zapasowej{od}.{nieudana}", rada=rada)
+        elif nieudana:
+            self.dodaj("ostrzezenie", "kopie", "nieudana", nieudana.strip(), rada=rada)
+
     def powiadomienia(self) -> None:
         teraz = time.monotonic()
         if self.pamiec.powiadomienia_pobrano == 0.0 or teraz - self.pamiec.powiadomienia_pobrano >= ODSWIEZANIE_POWIADOMIEN_S:
@@ -422,7 +454,7 @@ class Zbieracz:
             self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"], rada=rada)
 
     def zbierz(self) -> list[dict[str, Any]]:
-        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.powiadomienia):
+        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.powiadomienia):
             try:
                 regula()
             except Exception as blad:  # noqa: BLE001 — błąd jednej reguły nie może zgasić pozostałych alarmów

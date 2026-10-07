@@ -1,0 +1,131 @@
+"""Kopie zapasowe Veeam (agent kopii OVH): zadania z harmonogramem, ostatnie sesje kopii i czas ostatniej udanej kopii.
+
+`veeamconfig` odpowiada kilka sekund, więc dane odświeża osobny wątek co `CO_ILE_S`, a próbka bierze ostatni wynik.
+Czasy w wyjściu veeamconfig są czasem lokalnym serwera („2026-10-06 22:00”). Przy nieudanej sesji wynik zawiera
+ostatni wiersz błędu z jej dziennika (np. „Snapshot overflow”).
+"""
+
+import re
+import shutil
+import threading
+import time
+from collections.abc import Callable
+from datetime import datetime
+from typing import Any
+
+from .dziennik import dziennik
+from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, iso
+
+CO_ILE_S = 600
+LIMIT_POLECENIA_S = 30.0
+MAKS_SESJI = 10
+PROGRAM = "veeamconfig"
+ODSTEP_KOLUMN = re.compile(r"\s{2,}")
+WIERSZ_BLEDU = re.compile(r"\[error\]\s+(.*)$")
+# Wiersze dziennika sesji, które tylko podsumowują błąd i nie mówią, co się stało.
+BLEDY_OGOLNE = ("Failed to perform backup", "Processing finished with errors")
+
+Wykonawca = Callable[[list[str], float], tuple[int, str]]
+
+
+class StanKopii:
+    def __init__(self) -> None:
+        self.blokada = threading.Lock()
+        self.wynik: dict[str, Any] | None = None
+        self.zmierzono = 0.0
+        self.watek: threading.Thread | None = None
+
+
+def _tabela(tekst: str) -> list[dict[str, str]]:
+    """Tabela veeamconfig: wiersz nagłówka i wiersze danych z kolumnami rozdzielonymi co najmniej dwiema spacjami."""
+    wiersze = [w for w in tekst.splitlines() if w.strip() and not w.startswith("Total amount")]
+    if not wiersze:
+        return []
+    naglowek = ODSTEP_KOLUMN.split(wiersze[0].strip())
+    return [dict(zip(naglowek, ODSTEP_KOLUMN.split(w.strip()))) for w in wiersze[1:]]
+
+
+def _czas(tekst: str | None) -> str | None:
+    if not tekst:
+        return None
+    try:
+        return iso(datetime.strptime(tekst.strip(), "%Y-%m-%d %H:%M").timestamp())
+    except ValueError:
+        return None
+
+
+def _harmonogram(tekst: str) -> tuple[str | None, bool | None]:
+    """„Every day / At: 22:00 / Run automatically: enabled” → („codziennie o 22:00”, True)."""
+    godzina = re.search(r"At:\s*(\d{1,2}:\d{2})", tekst)
+    dni = "codziennie" if re.search(r"Every day", tekst) else ("w wybrane dni" if re.search(r"Days?:", tekst) else None)
+    automatycznie = re.search(r"Run automatically:\s*(\w+)", tekst)
+    opis = " o ".join(x for x in (dni, godzina.group(1) if godzina else None) if x) or None
+    return opis, (automatycznie.group(1).lower() == "enabled") if automatycznie else None
+
+
+def _blad_sesji(wykonaj: Wykonawca, identyfikator: str) -> str | None:
+    kod, tekst = wykonaj(["veeamconfig", "session", "log", "--id", identyfikator], LIMIT_POLECENIA_S)
+    if kod != 0:
+        return None
+    bledy = [m.group(1).strip() for w in tekst.splitlines() if (m := WIERSZ_BLEDU.search(w))]
+    konkretne = [b for b in bledy if not b.startswith(BLEDY_OGOLNE)]
+    return (konkretne or bledy or [None])[-1]
+
+
+def zmierz(wykonaj: Wykonawca) -> dict[str, Any]:
+    kod, tekst = wykonaj(["veeamconfig", "job", "list"], LIMIT_POLECENIA_S)
+    if kod != 0:
+        return {"dostepne": False, "powod": "Agent kopii Veeam nie odpowiada (veeamconfig job list)."}
+    zadania = []
+    for wiersz in _tabela(tekst):
+        nazwa = wiersz.get("Name")
+        if not nazwa:
+            continue
+        kod, harmonogram = wykonaj(["veeamconfig", "schedule", "show", "--jobName", nazwa], LIMIT_POLECENIA_S)
+        opis, automatycznie = _harmonogram(harmonogram) if kod == 0 else (None, None)
+        zadania.append({"nazwa": nazwa, "harmonogram": opis, "automatycznie": automatycznie})
+    kod, tekst = wykonaj(["veeamconfig", "session", "list"], LIMIT_POLECENIA_S)
+    sesje = []
+    for wiersz in _tabela(tekst) if kod == 0 else []:
+        stan = (wiersz.get("State") or "").strip()
+        sesje.append({
+            "id": wiersz.get("ID"), "zadanie": wiersz.get("Job name"), "rodzaj": wiersz.get("Type"), "stan": stan.lower() or None,
+            "rozpoczeto": _czas(wiersz.get("Started at")), "zakonczono": _czas(wiersz.get("Finished at")), "blad": None,
+        })
+    sesje.sort(key=lambda s: s["rozpoczeto"] or "", reverse=True)
+    sesje = sesje[:MAKS_SESJI]
+    for sesja in sesje:
+        if sesja["stan"] == "failed" and sesja["id"]:
+            sesja["blad"] = _blad_sesji(wykonaj, sesja["id"])
+            break  # błąd czytany tylko dla najnowszej nieudanej sesji
+    udane = [s for s in sesje if s["stan"] in ("success", "warning") and s["zakonczono"]]
+    return {
+        "dostepne": True, "zadania": zadania, "sesje": sesje,
+        "ostatnia_udana": udane[0]["zakonczono"] if udane else None,
+    }
+
+
+def _odswiez(stan: StanKopii, wykonaj: Wykonawca) -> None:
+    try:
+        wynik = zmierz(wykonaj)
+    except BladZrodla as blad:
+        dziennik.blad_zrodla("kopie", blad)
+        wynik = {"dostepne": False, "powod": str(blad)}
+    with stan.blokada:
+        stan.wynik = {**wynik, "zmierzono": iso(time.time())}
+        stan.zmierzono = time.monotonic()
+
+
+def zbierz(k: Kontekst) -> dict[str, Any]:
+    """Ostatni wynik; bez agenta Veeam sekcja mówi tylko, że kopii nie ma czym sprawdzić."""
+    if shutil.which(PROGRAM, path=SRODOWISKO_POLECEN["PATH"]) is None:
+        return {"dostepne": False, "brak_agenta": True, "powod": "Na tym serwerze nie ma agenta kopii Veeam."}
+    stan = k.pamiec("kopie", StanKopii)
+    with stan.blokada:
+        trzeba = stan.wynik is None or time.monotonic() - stan.zmierzono >= CO_ILE_S
+        pracuje = stan.watek is not None and stan.watek.is_alive()
+        if trzeba and not pracuje:
+            stan.watek = threading.Thread(target=_odswiez, args=(stan, k.wykonawca), name="kopie", daemon=True)
+            stan.watek.start()
+        wynik = dict(stan.wynik) if stan.wynik is not None else None
+    return wynik if wynik is not None else {"dostepne": True, "zadania": [], "sesje": [], "ostatnia_udana": None, "zmierzono": None}

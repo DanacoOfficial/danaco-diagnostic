@@ -99,6 +99,13 @@ async function eksplorator(strona, serwer) {
     wynik("logowanie: hasło i kod z e-maila", !(await strona.locator("#logowanie").isVisible()));
     await strona.screenshot({ path: path.join(zrzuty, "e2e-pulpit.png"), fullPage: true });
     for (const serwer of ["danaco-nexus", "danaco-server"]) await eksplorator(strona, serwer);
+    for (const serwer of ["danaco-nexus", "danaco-server"]) {
+      await strona.evaluate((s) => { location.hash = "#/serwer/" + s + "/kopie"; }, serwer);
+      const tekstKopii = await strona.waitForFunction(() => /Ostatnia udana kopia/.test(document.querySelector("#widok")?.textContent || "") && document.querySelector("#widok").textContent, null, { timeout: 120000 })
+        .then((u) => u.jsonValue(), () => "");
+      wynik(serwer + ": obszar kopii zapasowych z ostatnią próbą", /Ostatnia próba/.test(tekstKopii) && /Ostatnie kopie/.test(tekstKopii), tekstKopii.replace(/\s+/g, " ").slice(0, 200));
+      await strona.screenshot({ path: path.join(zrzuty, "e2e-kopie-" + serwer + ".png"), fullPage: true });
+    }
     await strona.evaluate(() => { location.hash = "#/dodaj-serwer"; });
     await strona.locator("#serwer-nowy-nazwa").fill("e2e-proba");
     await strona.locator("#serwer-nowy-adres").fill("192.0.2.10");

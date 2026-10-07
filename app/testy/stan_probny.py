@@ -167,6 +167,10 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
         "sesje": {"claude": [sesja_chroniona, sesja_stara, podagent],
                   "katalogi": [{"konto": "admin", "aktywne": 3, "razem": 61, "ostatnia_aktywnosc": _iso(teraz)}, {"konto": "agent", "aktywne": 0, "razem": 2, "ostatnia_aktywnosc": _iso(teraz - timedelta(days=1))}]},
         "kosz": {"dostepne": True, "rozmiar_b": 41 * GIB, "wpisy": 218, "najstarszy": _iso(teraz - timedelta(hours=20)), "nastepne_czyszczenie": _iso(teraz + timedelta(hours=9)), "zmierzono": _iso(teraz)},
+        "kopie": {"dostepne": True, "zadania": [{"nazwa": "vspc-danaco-nexus-14d_retention", "harmonogram": "codziennie o 22:00", "automatycznie": True}],
+                  "sesje": [{"id": "{s2}", "zadanie": "vspc-danaco-nexus-14d_retention", "rodzaj": "Backup", "stan": "failed", "rozpoczeto": _iso(teraz - timedelta(hours=3)), "zakonczono": _iso(teraz - timedelta(hours=2)), "blad": "Snapshot overflow"},
+                            {"id": "{s1}", "zadanie": "vspc-danaco-nexus-14d_retention", "rodzaj": "Backup", "stan": "success", "rozpoczeto": _iso(teraz - timedelta(hours=27)), "zakonczono": _iso(teraz - timedelta(hours=26)), "blad": None}],
+                  "ostatnia_udana": _iso(teraz - timedelta(hours=26)), "zmierzono": _iso(teraz)},
         "alarmy": [
             {"id": "dysk:psi-io_full10:krytyczny", "poziom": "krytyczny", "obszar": "dysk", "tekst": "Programy stoją, bo dysk nie nadąża z odczytem i zapisem (37% czasu w ostatnich 10 sekundach). Serwer zwalnia.",
              "od": _iso(teraz - timedelta(minutes=1)), "cel": None, "rada": "Sprawdź, czy trwa duże kopiowanie albo kopia zapasowa. Jeśli nie, przejrzyj procesy czekające na dysk."},

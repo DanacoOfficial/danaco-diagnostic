@@ -1697,7 +1697,7 @@ const OPISY = {
 
 /* ---------- Trasy: adresy w części # ---------- */
 
-const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "trend", "naprawy"];
+const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "trend", "naprawy"];
 const PODWIDOKI_PAMIECI = ["grupy", "procesy", "swap"];
 const ROZDZIALY_POMOCY = [
   { id: "czytanie", tytul: "Jak czytać tę stronę" },
@@ -2318,7 +2318,7 @@ const ETYKIETY_ALARMOW = { krytyczny: "Krytyczny", ostrzezenie: "Ostrzeżenie", 
 const POZIOM_PLAKIETKI = { krytyczny: "krytyczne", ostrzezenie: "uwaga", informacja: "info" };
 const OBSZARY_ALARMOW = {
   dysk: "Dysk", pamiec: "Pamięć", procesor: "Procesor", usluga: "Usługa", kontener: "Kontener", proces: "Proces",
-  maszyna: "Maszyna wirtualna", siec: "Sieć", sasiad: "Drugi serwer", kosz: "Kosz", powiadomienie: "Powiadomienie",
+  maszyna: "Maszyna wirtualna", siec: "Sieć", sasiad: "Drugi serwer", kosz: "Kosz", kopie: "Kopie zapasowe", powiadomienie: "Powiadomienie",
 };
 const ETYKIETY_RYZYKA = { niskie: "niskie", srednie: "średnie", wysokie: "wysokie" };
 const IKONY_RYZYKA = { niskie: "ok", srednie: "uwaga", wysokie: "krytyczne" };
@@ -2406,6 +2406,7 @@ function adresElementuAlarmu(nazwa, a, st) {
     case "procesor": return { adres: adresObszaru(nazwa, "procesor"), tekst: "Procesor" };
     case "siec": return { adres: adresObszaru(nazwa, "siec"), tekst: "Sieć" };
     case "kosz": return { adres: adresObszaru(nazwa, "kosz"), tekst: "Kosz" };
+    case "kopie": return { adres: adresObszaru(nazwa, "kopie"), tekst: "Kopie zapasowe" };
     default: return null;
   }
 }
@@ -3384,6 +3385,51 @@ function trescKosz(ctx) {
   };
 }
 
+/* ---------- Kopie zapasowe (Veeam) ---------- */
+
+const STANY_SESJI_KOPII = { success: ["ok", "Udana"], warning: ["uwaga", "Udana z ostrzeżeniem"], failed: ["krytyczne", "Nieudana"], running: ["info", "Trwa"] };
+function ocenaObszaruKopie(ctx) {
+  const k = ctx.st.kopie;
+  if (!k || typeof k !== "object") return { poziom: "neutralna", fakt: "Brak danych o kopiach" };
+  if (k.brak_agenta) return { poziom: "neutralna", fakt: "Brak agenta kopii" };
+  const alarmy = alarmyPosortowane(ctx.st).filter((a) => a.obszar === "kopie");
+  const poziom = alarmy.some((a) => a.poziom === "krytyczny") ? "krytyczne" : alarmy.length ? "uwaga" : "ok";
+  return { poziom, fakt: k.ostatnia_udana ? "Ostatnia udana: " + dataGodzina(k.ostatnia_udana) : "Brak udanej kopii" };
+}
+function trescKopie(ctx) {
+  const k = ctx.st.kopie;
+  if (!k || typeof k !== "object") return { statystyki: [], tresc: [pustyKomunikat("Brak danych o kopiach zapasowych.", "info")] };
+  if (k.brak_agenta) return { statystyki: [], tresc: [komunikat("info", "Na tym serwerze nie ma agenta kopii Veeam.")] };
+  const brak = niedostepna(k);
+  if (brak) return { statystyki: [], tresc: [brak] };
+  const sesje = tablica(k.sesje);
+  const ostatnia = sesje[0] || null;
+  const zadania = tablica(k.zadania);
+  const alarmy = alarmyPosortowane(ctx.st).filter((a) => a.obszar === "kopie");
+  return {
+    statystyki: [
+      { etykieta: "Ostatnia udana kopia", wartosc: k.ostatnia_udana ? wiekOd(k.ostatnia_udana) + " temu" : "Brak", slowna: true, kontekst: k.ostatnia_udana ? dataGodzina(k.ostatnia_udana) : null },
+      { etykieta: "Ostatnia próba", wartosc: ostatnia ? (STANY_SESJI_KOPII[ostatnia.stan] || [null, ostatnia.stan])[1] : "Brak", slowna: true, kontekst: ostatnia ? dataGodzina(ostatnia.rozpoczeto) : null },
+      { etykieta: "Harmonogram", wartosc: zadania.length ? (zadania[0].harmonogram || "—") : "Brak zadania", slowna: true, kontekst: zadania.length && zadania[0].automatycznie === false ? "wyłączony" : null },
+    ],
+    tresc: [
+      alarmy.length ? h("ul", { klasa: "alarmy", klucz: "alarmy-kopii" }, alarmy.map((a, i) => kartaAlarmu(a, ctx.nazwa, ctx.st, { pozycja: i }))) : null,
+      blok({ klucz: "sesje-kopii", tytul: "Ostatnie kopie", klasaTytulu: "k-tytul-karty" },
+        sesje.length
+          ? h("div", { klasa: "tabela-plikow-ramka", klucz: "sesje-kopii-tabela" }, h("table", { klasa: "tabela-plikow" },
+            h("thead", null, h("tr", null, h("th", { scope: "col" }, "Rozpoczęta"), h("th", { scope: "col" }, "Zakończona"), h("th", { scope: "col" }, "Wynik"), h("th", { scope: "col" }, "Błąd"))),
+            h("tbody", null, sesje.map((s) => {
+              const [poziom, tekst] = STANY_SESJI_KOPII[s.stan] || ["neutralna", s.stan || "—"];
+              return h("tr", { klucz: "sesja-kopii|" + (s.id || s.rozpoczeto) },
+                h("td", null, dataGodzina(s.rozpoczeto) || "—"), h("td", null, dataGodzina(s.zakonczono) || "—"),
+                h("td", null, plakietka(poziom, tekst)), h("td", null, s.blad || ""));
+            }))))
+          : pustyKomunikat("Nie było jeszcze żadnej kopii.", "info"),
+        zadania.length ? h("p", { klasa: "przyciszone", klucz: "zadanie-kopii" }, "Zadanie: " + zadania.map((z) => z.nazwa).join(", ") + (k.zmierzono ? " · sprawdzono " + dataGodzina(k.zmierzono) : "")) : null),
+    ],
+  };
+}
+
 /* ---------- Ostatnia godzina (wykresy) ---------- */
 
 function ladnyMaks(wartosc, minimum, krok) {
@@ -3675,6 +3721,7 @@ const OBSZARY = [
   { id: "siec", tytul: "Sieć", ocena: ocenaObszaruSiec, tresc: trescSiec, lead: OPISY.sekcje.siec },
   { id: "sesje", tytul: "Sesje Claude", ocena: ocenaObszaruSesje, tresc: trescSesje, lead: OPISY.sekcje.sesje },
   { id: "kosz", tytul: "Kosz", ocena: ocenaObszaruKosz, tresc: trescKosz, lead: OPISY.sekcje.kosz },
+  { id: "kopie", tytul: "Kopie zapasowe", ocena: ocenaObszaruKopie, tresc: trescKopie, lead: null },
   { id: "trend", tytul: "Ostatnia godzina", ocena: ocenaObszaruTrend, tresc: trescTrend, lead: OPISY.sekcje.trend },
   { id: "naprawy", tytul: "Naprawy", ocena: ocenaObszaruNaprawy, tresc: trescNaprawy, lead: OPISY.sekcje.naprawy },
 ];
