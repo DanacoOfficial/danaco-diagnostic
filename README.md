@@ -51,6 +51,16 @@ serwera (katalog usług wspólnych, nie katalog projektu); nikt go nie czyści. 
 6. Pięć błędnych haseł z rzędu (z dowolnych adresów) blokuje logowanie hasłem do zmiany hasła. Właściciel dostaje e-mail
    z jednorazowym linkiem do ustawienia nowego hasła (24 h); działa też „Nie pamiętam hasła” i `/haslo-ustaw` w sesji Claude.
 
+7. Aplikacja na telefon i komputer (PWA): po zalogowaniu strona działa jak aplikacja z ikoną. Android (Chrome): menu
+   „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”; iPhone (Safari, iOS 16.4 lub nowszy): „Udostępnij” →
+   „Dodaj do ekranu początkowego”; komputer (Chrome, Edge): ikona instalacji w pasku adresu albo przycisk „Zainstaluj
+   aplikację” w profilu. Logowanie w aplikacji jest takie samo jak w przeglądarce (ten sam adres, więc ten sam klucz
+   dostępu): sesja trwa do godziny bez aktywności, po powrocie ekran logowania z odciskiem palca.
+8. Powiadomienia push o alarmach: w profilu, sekcja „Telefon i powiadomienia” → „Włącz powiadomienia na tym urządzeniu”
+   (na iPhonie tylko z aplikacji z ekranu początkowego), „Wyślij próbne powiadomienie”, lista urządzeń z przyciskiem
+   „Usuń”. Powiadomienie o alarmie krytycznym albo braku łączności z serwerem przychodzi niezależnie od e-maila i
+   dociera także wtedy, gdy nie działa danaco-server (tam jest skrzynka właściciela). Dotknięcie otwiera właściwy alarm.
+
 ### Co widać na stronie
 Wygląd strony powtarza stronę firmową danaco-group.pl (paleta, kroje Plus Jakarta Sans, Manrope i DM Sans osadzone w pliku,
 logo, granatowe przyciski, złote nadtytuły). Strona ma podstrony z adresem w części `#`, okruszkami nad tytułem i działającym
@@ -148,6 +158,7 @@ Kontrakt wersji 1 z uzupełnieniami; trwała wersja tej specyfikacji (katalog se
 | Nasłuch | `127.0.0.1:9180` i adres serwera w tunelu danaco-vrack (`10.77.0.2` nexus, `10.77.0.1` server; `IP_FREEBIND`, więc działa przed powstaniem `danaco-vrack`); nigdy adresy publiczne ani vRack |
 | Ustawienia | `<wyjscie>/diagnostic-config/ustawienia.json` (dowiązanie `/etc/danaco/danaco-diagnostic/ustawienia.json`) |
 | Klucz serwerów | `/etc/danaco/danaco-diagnostic/klucz-serwerow` (0600, 64 znaki szesnastkowe, ten sam na obu serwerach) |
+| Klucz powiadomień push | `/etc/danaco/danaco-diagnostic/vapid.klucz` (0600, klucz prywatny VAPID, tworzony przy pierwszym uruchomieniu usługi na serwerze naprawczym; jego wymiana unieważnia subskrypcje urządzeń). Subskrypcje urządzeń są w profilu `wlasciciel.json` (pole `powiadomienia`) |
 | Stan bieżący | `/run/danaco-diagnostic/stan.json` (stan lokalny), `trend.json`, `nonce`, `ssh-<konto>/<serwer>` (gniazdo trwałego połączenia zapasowej drogi SSH) |
 | Dziennik | `journalctl -t danaco-diagnostic` oraz `<wyjscie>/logs/akcje-RRRR-MM.jsonl` |
 | Rytm | próbka 10 s, `index.html` 60 s, drugi serwer 15 s, kosz 900 s, trend 60 punktów co 60 s |
@@ -230,7 +241,11 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `GET /api/zdrowie` | `ok`, `serwer`, `wersja_programu`, `wersja_kontraktu`, `akcje_mozliwe`, `akcje_powod` |
 | `GET /api/stan`, `GET /api/stan/lokalny` | stan zbiorczy / stan serwera (503 `stan-niegotowy` przed pierwszą próbką) |
 | `GET /api/akcje/dziennik` | 30 ostatnich wpisów dziennika akcji (`wpisy[]`: `czas`, `akcja`, `serwer`, `cel`, `zrodlo`, `wynik`, `zdarzenie`, `komunikat`); strona pobiera je na pulpicie i w obszarze Naprawy (co 60 s, gdy widok jest otwarty) |
-| `GET /` | ten sam `index.html` co w katalogu wyjścia (kroje i obrazy z `app/szablon/zasoby/` są w nim jako `data:`; polityka treści dopuszcza `img-src data:` i `font-src data:`) |
+| `GET /` | ten sam `index.html` co w katalogu wyjścia (kroje i obrazy z `app/szablon/zasoby/` są w nim jako `data:`; polityka treści dopuszcza `img-src 'self' data:`, `font-src data:`, `manifest-src 'self'` i `worker-src 'self'`) |
+| `GET /manifest.webmanifest`, `GET /sw.js`, `GET /ikony/<plik>.png` | jawne pliki aplikacji instalowanej z `app/szablon/aplikacja/` (bez sesji, `no-store`); `sw.js` ma w pierwszym wierszu wersję programu, więc każde wydanie instaluje go na nowo |
+| `GET /api/profil/powiadomienia` | (sesja) `dostepne`, `klucz_publiczny` (VAPID), `urzadzenia[]` (`id`, `nazwa`, `dodano`, `ostatnio`) |
+| `POST /api/profil/powiadomienia/subskrypcja` | (sesja) `{"subskrypcja": {endpoint, keys: {p256dh, auth}}, "nazwa"}` → `id`; adres musi należeć do usługi push Google, Mozilli, Apple albo Microsoft, urządzeń najwyżej 10 |
+| `POST /api/profil/powiadomienia/usun`, `POST /api/profil/powiadomienia/proba` | (sesja) usunięcie urządzenia `{"id"}`; próbne powiadomienie na wszystkie urządzenia → `wyslano`, `usunieto`, `bledy` |
 | `POST /api/akcje/przygotuj` | `{"serwer", "akcja", "cel"}` → `token`, `opis`, `skutek`, `ostrzezenia`, `ryzyko`, `ryzyko_opis`, `odwracalne` (`tak`/`nie`/`czesciowo`), `cofniecie`, `szczegoly`, `potwierdzenie_dodatkowe`, `wygasa_s` |
 | `POST /api/akcje/wykonaj` | `{"token", "haslo", "potwierdzenie"}` → `ok`, `komunikat`, `szczegoly` |
 | `POST /api/wewnetrzne/akcja` | tylko drugi serwer, treść podpisana HMAC; serwer naprawczy odmawia |
@@ -337,9 +352,17 @@ usługi.
 sesje, punkty przywracania) przez `systemd-run`, bo usługa ma `PrivateTmp`. Alarm krytyczny, gdy nie ma udanej kopii typu
 Backup od ponad 36 h; nieudana ostatnia próba daje ostrzeżenie z opisem błędu po polsku.
 
-**Powiadomienia e-mail o alarmach** (`powiadomienia_alarmow.py`, tylko serwer z ustawioną pocztą, dziś danaco-nexus): alarm
-krytyczny albo brak łączności z serwerem po 3 min trwania daje e-mail do właściciela, przypomnienie co 24 h; stan wysyłek w
-`/etc/danaco/danaco-diagnostic/powiadomienia-alarmow.json`, więc restart usługi nie powtarza poczty.
+**Powiadomienia o alarmach** (`powiadomienia_alarmow.py`, tylko serwer naprawczy, dziś danaco-nexus): alarm krytyczny albo
+brak łączności z serwerem po 3 min trwania daje e-mail do właściciela i push na jego urządzenia, przypomnienie co 24 h. Każdy
+kanał ma własny stan wysyłek (`powiadomienia-alarmow.json` dla poczty, `powiadomienia-alarmow-push.json` dla push, oba w
+`/etc/danaco/danaco-diagnostic/`), więc restart usługi nie powtarza powiadomień, a awaria jednego kanału nie wstrzymuje
+drugiego. Nowy rodzaj alarmu krytycznego dodaje się tylko w `_aktualne`; trafia wtedy do obu kanałów.
+
+**Powiadomienia push** (`powiadomienia_push.py`): Web Push z biblioteką `cryptography` i biblioteką standardową — szyfrowanie
+treści `aes128gcm` (RFC 8291, wektor testowy z dodatku A RFC jest w testach), podpis VAPID (RFC 8292, token ES256 ważny
+12 h), żądanie HTTPS z danaco-nexus do usługi push przeglądarki (Google FCM, Apple, Mozilla, Microsoft; inne adresy są
+odrzucane). Odpowiedź 404 albo 410 oznacza wygasłą subskrypcję i usuwa urządzenie z profilu. Treści push nie ma w
+dzienniku; w dzienniku akcji są wpisy `powiadomienia-push` (dodano, usunięto, próba).
 
 **Serwer wyłączony**: pole `wylaczony` sąsiada w ustawieniach, `POST /api/serwery/wylacz {"nazwa","wylaczony"}` (przyciski
 „Oznacz jako wyłączony” i „Włącz kontrolę” na stronie serwera); wyłączony serwer nie jest odpytywany, nie daje alarmów ani
@@ -366,7 +389,7 @@ konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednost
 `poczta-niedostepna`, `dane-niepoprawne`, `nazwa-niepoprawna`, `adres-niepoprawny`, `konto-niepoprawne`,
 `nazwa-zajeta`, `dodawanie-trwa`, `serwer-chroniony`; eksplorator: `sciezka-niepoprawna`, `nazwa-niepoprawna`, `nie-ma`,
 `nie-katalog`, `nie-plik`, `istnieje`, `plik-zmieniony`, `plik-binarny`, `za-duzy`, `brak-dostepu`, `sciezka-chroniona`,
-`usuwanie-nieudane`, `przerwane`, `blad-systemu`.
+`usuwanie-nieudane`, `przerwane`, `blad-systemu`; powiadomienia: `push-niedostepny` (503), `subskrypcja-niepoprawna`, `limit-subskrypcji`.
 
 ## Bezpieczeństwo i ryzyka
 - Stan nie zawiera sekretów: polecenia procesów są maskowane (`--token`, `--password`, adresy z hasłem, tokeny `sk-…`, `ghp_…`, długie ciągi
