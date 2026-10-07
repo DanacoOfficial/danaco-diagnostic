@@ -7,6 +7,7 @@ import socket
 import socketserver
 import threading
 from collections.abc import Callable
+from functools import partial
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -89,7 +90,27 @@ STATUSY_BLEDOW = {
     "push-niedostepny": HTTPStatus.SERVICE_UNAVAILABLE,
     "subskrypcja-niepoprawna": HTTPStatus.BAD_REQUEST,
     "limit-subskrypcji": HTTPStatus.CONFLICT,
+    "poczta-nieskonfigurowana": HTTPStatus.SERVICE_UNAVAILABLE,
+    "stalwart-niedostepny": HTTPStatus.BAD_GATEWAY,
+    "stalwart-odmowa": HTTPStatus.BAD_GATEWAY,
+    "stalwart-blad": HTTPStatus.BAD_GATEWAY,
+    "konto-nieznane": HTTPStatus.NOT_FOUND,
+    "domena-nieznana": HTTPStatus.NOT_FOUND,
+    "alias-nieznany": HTTPStatus.NOT_FOUND,
+    "wiadomosc-nieznana": HTTPStatus.NOT_FOUND,
+    "zalacznik-nieznany": HTTPStatus.NOT_FOUND,
+    "konto-chronione": HTTPStatus.CONFLICT,
+    "domena-niepusta": HTTPStatus.CONFLICT,
+    "cloudflare-brak-tokenu": HTTPStatus.SERVICE_UNAVAILABLE,
+    "cloudflare-odmowa": HTTPStatus.BAD_GATEWAY,
+    "cloudflare-blad": HTTPStatus.BAD_GATEWAY,
+    "cloudflare-niedostepny": HTTPStatus.BAD_GATEWAY,
 }
+OPERACJE_POCZTY_ODCZYTU = ("przeglad", "domena-dns", "foldery", "wiadomosci", "wiadomosc")
+OPERACJE_POCZTY_ZMIANY = ("konto-utworz", "konto-haslo", "konto-limit", "alias-dodaj", "alias-usun", "konto-wlacz", "konto-usun", "domena-dodaj", "domena-usun")
+OPERACJE_CLOUDFLARE = ("regula-dodaj", "regula-usun", "adres-dodaj", "adres-usun")
+POLA_CELU_POCZTY = ("id", "nazwa", "domena_id", "limit_b", "wlaczone", "konto")
+POLA_CELU_CLOUDFLARE = ("strefa_id", "regula_id", "konto_id", "adres_id", "adres", "email", "cele")
 NAGLOWKI_STALE = (
     ("Cache-Control", "no-store"),
     ("X-Content-Type-Options", "nosniff"),
@@ -481,11 +502,14 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, **wynik})
 
     def _pliki_plik(self) -> None:
+        self._przeslij_pobranie(self.usluga.pliki, "pliki-pobierz")
+
+    def _przeslij_pobranie(self, pobrania: Any, akcja: str) -> None:
         """Pobranie pliku linkiem z jednorazowym tokenem (przeglądarka otwiera go bez nagłówka Authorization)."""
         token = (parse_qs(urlsplit(self.path).query).get("t") or [""])[0]
-        pobranie = self.usluga.pliki.odbierz_pobranie(token, self.zrodlo())
-        proces, naglowek = self.usluga.pliki.otworz_pobranie(pobranie)
-        dziennik.akcja("info", akcja="pliki-pobierz", serwer=pobranie.serwer, cel={"sciezka": pobranie.sciezka}, zrodlo=self.zrodlo(),
+        pobranie = pobrania.odbierz_pobranie(token, self.zrodlo())
+        proces, naglowek = pobrania.otworz_pobranie(pobranie)
+        dziennik.akcja("info", akcja=akcja, serwer=pobranie.serwer, cel={"sciezka": pobranie.sciezka}, zrodlo=self.zrodlo(),
                        wynik="ok", zdarzenie="wykonanie")
         nazwa = naglowek["nazwa"]
         typ = naglowek.get("typ") if pobranie.podglad else None
@@ -529,6 +553,71 @@ class Obsluga(BaseHTTPRequestHandler):
                            wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
             raise
         dziennik.akcja("info", akcja="pliki-wyslij", serwer=serwer, cel=parametry, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
+        self._json({"ok": True, **wynik})
+
+    # --- poczta ------------------------------------------------------------------------------------------------
+
+    def _poczta_odczyt(self, operacja: str) -> None:
+        """Odczyt z serwera pocztowego (domeny, konta, DNS, skrzynki); sam odczyt, więc nie przedłuża sesji."""
+        zadanie = self._zadanie_akcji("poczta")
+        self._wymagaj_sesji(aktywnosc=False)
+        self._json({"ok": True, **self.usluga.zarzadzanie_poczta.wykonaj(operacja, zadanie)})
+
+    def _dziennik_poczty(self, operacja: str, cel: dict[str, Any], blad: BladAkcji | None) -> None:
+        """Wpis o zmianie poczty; w celu są tylko adresy i identyfikatory, nigdy hasła ani wpisane potwierdzenia."""
+        if blad is None:
+            dziennik.akcja("info", akcja="poczta-" + operacja, cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
+        else:
+            dziennik.akcja("ostrzezenie", akcja="poczta-" + operacja, cel=cel, zrodlo=self.zrodlo(), wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
+
+    def _poczta_zmiana(self, operacja: str) -> None:
+        zadanie = self._zadanie_akcji("poczta")
+        self._wymagaj_sesji(aktywnosc=True)
+        cel = {k: zadanie[k] for k in POLA_CELU_POCZTY if k in zadanie}
+        try:
+            wynik = self.usluga.zarzadzanie_poczta.wykonaj(operacja, zadanie)
+        except BladAkcji as blad:
+            self._dziennik_poczty(operacja, cel, blad)
+            raise
+        self._dziennik_poczty(operacja, {**cel, **{k: wynik[k] for k in ("adres", "alias", "nazwa") if k in wynik}}, None)
+        self._json({"ok": True, **wynik})
+
+    def _poczta_zalacznik(self) -> None:
+        zadanie = self._zadanie_akcji("poczta")
+        self._wymagaj_sesji(aktywnosc=False)
+        konto, blob = zadanie.get("konto"), zadanie.get("blob")
+        if not isinstance(konto, str) or not isinstance(blob, str):
+            raise BladAkcji("dane-niepoprawne", "Nie wskazano załącznika.")
+        nazwa, typ = zadanie.get("nazwa"), zadanie.get("typ")
+        token = self.usluga.zarzadzanie_poczta.token_zalacznika(self.zrodlo(), konto, blob, nazwa if isinstance(nazwa, str) else "", typ if isinstance(typ, str) else "")
+        self._json({"ok": True, "token": token})
+
+    def _poczta_zalacznik_plik(self) -> None:
+        self._przeslij_pobranie(self.usluga.zarzadzanie_poczta, "poczta-zalacznik")
+
+    def _cloudflare_odczyt(self) -> None:
+        self._zadanie_akcji("poczta")
+        self._wymagaj_sesji(aktywnosc=False)
+        self._json({"ok": True, **self.usluga.zarzadzanie_poczta.przeglad_cloudflare()})
+
+    def _cloudflare_zmiana(self, operacja: str) -> None:
+        zadanie = self._zadanie_akcji("poczta")
+        self._wymagaj_sesji(aktywnosc=True)
+        cel = {k: zadanie[k] for k in POLA_CELU_CLOUDFLARE if k in zadanie}
+        try:
+            cf = self.usluga.zarzadzanie_poczta.cloudflare()
+            if operacja == "regula-dodaj":
+                wynik = cf.regula_dodaj(zadanie.get("strefa_id"), zadanie.get("adres"), zadanie.get("cele"), zadanie.get("nazwa"))
+            elif operacja == "regula-usun":
+                wynik = cf.regula_usun(zadanie.get("strefa_id"), zadanie.get("regula_id"))
+            elif operacja == "adres-dodaj":
+                wynik = cf.adres_dodaj(zadanie.get("konto_id"), zadanie.get("email"))
+            else:
+                wynik = cf.adres_usun(zadanie.get("konto_id"), zadanie.get("adres_id"))
+        except BladAkcji as blad:
+            self._dziennik_poczty("cloudflare-" + operacja, cel, blad)
+            raise
+        self._dziennik_poczty("cloudflare-" + operacja, cel, None)
         self._json({"ok": True, **wynik})
 
     def _dostep_sprawdz(self) -> None:
@@ -645,6 +734,12 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/kosz/usun"): self._kosz_usun,
             ("GET", "/api/pliki/plik"): self._pliki_plik,
             ("POST", "/api/pliki/wyslij"): self._pliki_wyslij,
+            **{("POST", "/api/poczta/" + o): partial(self._poczta_odczyt, o) for o in OPERACJE_POCZTY_ODCZYTU},
+            **{("POST", "/api/poczta/" + o): partial(self._poczta_zmiana, o) for o in OPERACJE_POCZTY_ZMIANY},
+            ("POST", "/api/poczta/zalacznik"): self._poczta_zalacznik,
+            ("GET", "/api/poczta/zalacznik/plik"): self._poczta_zalacznik_plik,
+            ("POST", "/api/poczta/cloudflare"): self._cloudflare_odczyt,
+            **{("POST", "/api/poczta/cloudflare/" + o): partial(self._cloudflare_zmiana, o) for o in OPERACJE_CLOUDFLARE},
             ("POST", "/api/serwery/dodaj"): self._dodaj_serwer,
             ("POST", "/api/serwery/usun"): self._usun_serwer,
             ("POST", "/api/serwery/wylacz"): self._wylacz_serwer,

@@ -18,6 +18,7 @@ from .dziennik import dziennik
 from .kontekst import Kontekst
 from .logowanie import Logowanie
 from .pliki_serwerow import PlikiSerwerow
+from .poczta_serwerow import PocztaSerwerow
 from .pliki import zapisz_atomowo
 from .poczta import Poczta
 from .powiadomienia_alarmow import PowiadomieniaAlarmow
@@ -68,6 +69,7 @@ class Usluga:
         self.logowanie = Logowanie(ustawienia, self.uwierzytelnianie, Profil(ustawienia.profil, ustawienia.email_wlasciciela), Poczta(ustawienia.poczta, logo=ustawienia.katalog_aplikacji / "szablon" / "zasoby" / "logo-jasny-motyw.png"))
         self.strona = Strona(ustawienia)
         self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
+        self.zarzadzanie_poczta = PocztaSerwerow(lambda: self.ustawienia, self.sasiedzi)
         self.zadania_serwerow = ZadaniaSerwerow(lambda: self.ustawienia)
         self.aplikacja = Aplikacja(ustawienia.katalog_aplikacji)
         self.push = PowiadomieniaPush(self.logowanie.profil, KluczeVapid(ustawienia.profil.parent / "vapid.klucz"), lambda: self.ustawienia.adres_publiczny)
