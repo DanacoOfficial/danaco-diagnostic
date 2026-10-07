@@ -1,8 +1,9 @@
 """Eksplorator plików po stronie serwera naprawczego: zleca operacje (moduł eksplorator) na tym albo innym serwerze.
 
 Ten serwer: `systemd-run --pipe` uruchamia `danaco-diagnostic pliki …` poza piaskownicą usługi (ProtectSystem=full
-zablokowałby zapis w /etc i /usr). Inne serwery: SSH jak przy odczycie stanu (konto `ssh_konto`, trwałe połączenie)
-i `sudo -n danaco-diagnostic pliki …`. Pobieranie idzie przez jednorazowy token (link otwierany w przeglądarce),
+zablokowałby zapis w /etc i /usr). Inne serwery: osobne połączenie SSH (konto `ssh_konto`) i `sudo -n danaco-diagnostic
+pliki …`; trwałe połączenie odczytu stanu nie jest używane, bo usługa zamyka je, gdy działa tunel, także w trakcie
+operacji na pliku. Operacje tylko do odczytu po zerwanym połączeniu (kod 255) są ponawiane raz. Pobieranie idzie przez jednorazowy token (link otwierany w przeglądarce),
 wysyłanie i pobieranie strumieniem, bez trzymania całego pliku w pamięci.
 """
 
@@ -30,6 +31,7 @@ WAZNOSC_TOKENU_S = 60
 MAKS_TOKENOW = 20
 MAKS_WYSYLANIE_B = 4 * 1024 ** 3
 KOD_ODMOWY = 2
+OPERACJE_DO_ODCZYTU = frozenset({"lista", "tekst", "szukaj"})
 MAKS_BLAD_B = 4096
 
 
@@ -73,7 +75,7 @@ class PlikiSerwerow:
         sasiad = ustawienia.sasiad(serwer)
         if sasiad is None or not sasiad.ssh:
             raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście.")
-        return ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join(argumenty), gniazdo=self._sasiedzi.gniazdo(sasiad))
+        return ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join(argumenty))
 
     def _proces(self, serwer: str, operacja: str, parametry: dict[str, Any], wejscie: bool) -> subprocess.Popen:
         return self._uruchom(self.polecenie(serwer, operacja, parametry), stdin=subprocess.PIPE if wejscie else subprocess.DEVNULL,
@@ -81,6 +83,14 @@ class PlikiSerwerow:
 
     def json(self, serwer: str, operacja: str, parametry: dict[str, Any], wejscie: bytes | None = None,
              czas_s: float = LIMIT_OPERACJI_S) -> dict[str, Any]:
+        try:
+            return self._json(serwer, operacja, parametry, wejscie, czas_s)
+        except BladAkcji as blad:
+            if blad.kod != "serwer-niedostepny" or operacja not in OPERACJE_DO_ODCZYTU:
+                raise
+        return self._json(serwer, operacja, parametry, wejscie, czas_s)
+
+    def _json(self, serwer: str, operacja: str, parametry: dict[str, Any], wejscie: bytes | None, czas_s: float) -> dict[str, Any]:
         proces = self._proces(serwer, operacja, parametry, wejscie is not None)
         try:
             wyjscie, bledy = proces.communicate(wejscie, timeout=czas_s)
