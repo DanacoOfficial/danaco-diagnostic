@@ -5,7 +5,7 @@ Ikona aplikacji: ciemnoniebieskie tło (kolory ze strony danaco-group.pl) i żó
 cudzych znaków.
 
 ## Kto korzysta
-`manifest.webmanifest` (ikony 192, 512 i maskowalna), `index.html` (`apple-touch-icon`), `sw.js` (ikona i znaczek
+`manifest.webmanifest` (ikony 192, 512 i maskowalna), `index.html` (`apple-touch-icon`), `service-worker.js` (ikona i znaczek
 powiadomienia), `danaco_diagnostic/aplikacja.py` (podaje pliki PNG pod `/ikony/`).
 
 ## Wykaz

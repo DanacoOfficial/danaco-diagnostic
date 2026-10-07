@@ -1,6 +1,6 @@
 // Test skryptu service workera bez przeglądarki: skrypt działa w izolowanym kontekście z atrapą środowiska workera
 // (rejestr zdarzeń, powiadomienia, okna klienta), a test wywołuje jego obsługę zdarzeń install, activate, fetch, push i
-// notificationclick. Uruchomienie: node service-worker.cjs <ścieżka do sw.js>
+// notificationclick. Uruchomienie: node service-worker.cjs <ścieżka do service-worker.js>
 const fs = require("fs");
 const vm = require("vm");
 

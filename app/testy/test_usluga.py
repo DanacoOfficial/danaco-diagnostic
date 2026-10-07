@@ -113,7 +113,7 @@ class TestUslugi(PodstawaUslugi):
         usluga.start()
         klucz = usluga.ustawienia.profil.parent / "vapid.klucz"
         self.assertEqual(klucz.stat().st_mode & 0o777, 0o600)
-        for sciezka in ("/manifest.webmanifest", "/sw.js", "/ikony/ikona-192.png"):
+        for sciezka in ("/manifest.webmanifest", "/service-worker.js", "/ikony/ikona-192.png"):
             self.assertEqual(self.pobierz(port, sciezka)[0], 200, sciezka)
         status, _, tresc = self.pobierz(port, "/api/profil/powiadomienia")
         self.assertEqual((status, json.loads(tresc)["kod"]), (401, "sesja-wygasla"))

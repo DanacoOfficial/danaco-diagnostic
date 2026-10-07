@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
-SKRYPT = KATALOG_APLIKACJI / "szablon" / "aplikacja" / "sw.js"
+SKRYPT = KATALOG_APLIKACJI / "szablon" / "aplikacja" / "service-worker.js"
 SCENARIUSZ = Path(__file__).resolve().parent / "przegladarka" / "service-worker.cjs"
 
 

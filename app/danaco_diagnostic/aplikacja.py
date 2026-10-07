@@ -13,7 +13,7 @@ KATALOG = Path("szablon") / "aplikacja"
 ZNACZNIK_WERSJI = "{{WERSJA}}"
 PLIKI = {
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
-    "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
+    "/service-worker.js": ("service-worker.js", "text/javascript; charset=utf-8"),
     "/ikony/ikona-192.png": ("ikony/ikona-192.png", "image/png"),
     "/ikony/ikona-512.png": ("ikony/ikona-512.png", "image/png"),
     "/ikony/ikona-maskowalna-512.png": ("ikony/ikona-maskowalna-512.png", "image/png"),
@@ -33,6 +33,6 @@ class Aplikacja:
             return None
         nazwa, typ = wpis
         tresc = (self.katalog / nazwa).read_bytes()
-        if sciezka == "/sw.js":
+        if sciezka == "/service-worker.js":
             tresc = tresc.replace(ZNACZNIK_WERSJI.encode("ascii"), wersja_programu().encode("ascii", "replace"))
         return tresc, typ

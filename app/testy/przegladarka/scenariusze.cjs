@@ -597,7 +597,7 @@ async function scenariuszTelefonu(przegladarka) {
     && manifest.icons.some((i) => i.sizes === "192x192") && manifest.icons.some((i) => i.sizes === "512x512") && manifest.icons.some((i) => i.purpose === "maskable") && ikony.every(Boolean), JSON.stringify(manifest));
   wynik("telefon: strona wskazuje manifest i ikonę dla iPhone'a", await strona.evaluate(() => document.querySelector('link[rel="manifest"]').getAttribute("href") === "/manifest.webmanifest" && document.querySelector('link[rel="apple-touch-icon"]').getAttribute("href") === "/ikony/apple-touch-ikona.png"));
   const skrypt = await strona.evaluate(async () => { const r = await navigator.serviceWorker.ready; return { adres: r.active.scriptURL, zakres: r.scope }; });
-  wynik("telefon: service worker zarejestrowany i aktywny", skrypt.adres.endsWith("/sw.js") && skrypt.zakres === STUB + "/", JSON.stringify(skrypt));
+  wynik("telefon: service worker zarejestrowany i aktywny", skrypt.adres.endsWith("/service-worker.js") && skrypt.zakres === STUB + "/", JSON.stringify(skrypt));
   let widok = await widokTekst(strona);
   wynik("telefon: sekcja bez urządzeń i przycisk włączenia", /Powiadomienia nie są włączone na żadnym urządzeniu/.test(widok) && /Włącz powiadomienia na tym urządzeniu/i.test(widok) && !/Wyślij próbne powiadomienie/i.test(widok), widok.slice(0, 400));
   await strona.getByRole("button", { name: "Włącz powiadomienia na tym urządzeniu" }).click();

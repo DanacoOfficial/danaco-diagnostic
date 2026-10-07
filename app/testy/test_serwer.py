@@ -592,7 +592,7 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
         self.usluga.push.przygotuj()
 
     def test_pliki_aplikacji_bez_logowania_z_typami_i_naglowkami(self) -> None:
-        typy = {"/manifest.webmanifest": "application/manifest+json", "/sw.js": "text/javascript"}
+        typy = {"/manifest.webmanifest": "application/manifest+json", "/service-worker.js": "text/javascript"}
         for sciezka in PLIKI_APLIKACJI:
             with self.subTest(sciezka=sciezka):
                 status, naglowki, tresc = self.zapytanie("GET", sciezka)
@@ -616,13 +616,13 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
         self.assertEqual((int.from_bytes(apple[16:20], "big"), int.from_bytes(apple[20:24], "big")), (180, 180))
 
     def test_service_worker_dostaje_wersje_programu(self) -> None:
-        tresc = self.zapytanie("GET", "/sw.js")[2].decode("utf-8")
+        tresc = self.zapytanie("GET", "/service-worker.js")[2].decode("utf-8")
         self.assertNotIn("{{WERSJA}}", tresc)
         self.assertRegex(tresc.splitlines()[0], r"^// Wersja programu: \S+$")
 
     def test_brak_pliku_aplikacji_to_blad_uslugi_a_nie_wyjatek(self) -> None:
         self.usluga.aplikacja = Aplikacja(self.katalog)
-        status, _, dane = self.json("GET", "/sw.js")
+        status, _, dane = self.json("GET", "/service-worker.js")
         self.assertEqual((status, dane["kod"]), (503, "stan-niegotowy"))
 
     def test_zapis_proba_i_usuniecie_urzadzenia_przez_api(self) -> None:

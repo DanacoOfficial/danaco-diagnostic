@@ -2,7 +2,7 @@
 
 ## Cel
 Pliki, dzięki którym diagnostykę można zainstalować jak aplikację na telefonie (Android, iPhone) i komputerze oraz
-dostawać powiadomienia push. Usługa podaje je pod adresami `/manifest.webmanifest`, `/sw.js` i `/ikony/<plik>.png`
+dostawać powiadomienia push. Usługa podaje je pod adresami `/manifest.webmanifest`, `/service-worker.js` i `/ikony/<plik>.png`
 (`danaco_diagnostic/aplikacja.py`), bez logowania, bo nie zawierają żadnych danych właściciela.
 
 ## Kto korzysta
@@ -14,7 +14,7 @@ testy (`testy/test_serwer.py`, `testy/test_service_worker.py`, scenariusz przegl
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
 | `manifest.webmanifest` | nazwa „Danaco Diagnostyka”, tryb `standalone`, adres startowy, kolory jasnego motywu, ikony | admin | tak |
-| `sw.js` | service worker: tylko push, kliknięcie w powiadomienie i strona „Brak połączenia”; bez pamięci podręcznej; w pierwszym wierszu wersja programu wstawiana przy podawaniu | admin | tak |
+| `service-worker.js` | service worker: tylko push, kliknięcie w powiadomienie i strona „Brak połączenia”; bez pamięci podręcznej; w pierwszym wierszu wersja programu wstawiana przy podawaniu | admin | tak |
 | `ikony/` | ikony PNG i ich źródła SVG (opis: `ikony/README.md`) | admin | tak |
 
 ## Sprzątanie

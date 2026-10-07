@@ -29,7 +29,7 @@ let urzadzeniaPush = [];
 const KATALOG_APLIKACJI = path.join(__dirname, "..", "..", "szablon", "aplikacja");
 const PLIKI_APLIKACJI = {
   "/manifest.webmanifest": ["manifest.webmanifest", "application/manifest+json; charset=utf-8"],
-  "/sw.js": ["sw.js", "text/javascript; charset=utf-8"],
+  "/service-worker.js": ["service-worker.js", "text/javascript; charset=utf-8"],
   "/ikony/ikona-192.png": ["ikony/ikona-192.png", "image/png"],
   "/ikony/ikona-512.png": ["ikony/ikona-512.png", "image/png"],
   "/ikony/ikona-maskowalna-512.png": ["ikony/ikona-maskowalna-512.png", "image/png"],

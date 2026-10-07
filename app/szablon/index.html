@@ -4563,7 +4563,7 @@ function zarejestrujSkryptPowiadomien() {
     const dane = zdarzenie.data;
     if (dane && dane.typ === "otworz-adres" && typeof dane.adres === "string" && dane.adres.startsWith("#/")) nawiguj(dane.adres);
   });
-  navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((blad) => {
+  navigator.serviceWorker.register("/service-worker.js", { scope: "/" }).catch((blad) => {
     app.telefon.blad = "Nie udało się przygotować powiadomień w tej przeglądarce.";
     console.warn("service worker", blad);
   });
