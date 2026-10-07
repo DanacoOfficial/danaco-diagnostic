@@ -14,13 +14,13 @@ from danaco_diagnostic.odwiedziny_baza import Baza
 from danaco_diagnostic.odwiedziny_zbieranie import Zbieracz
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .odwiedziny_pomoc import CADDYFILE, POCZATEK, dopisz, linia
+from .odwiedziny_pomoc import CADDYFILE, POCZATEK, czlowiek, dopisz
 from .podstawa import ustawienia_probne
 from .test_odwiedziny_zapytania import wypelnij
 from .test_serwer import PodstawaSerwera
 
 TERAZ = float(POCZATEK + 3600)
-TRASY = ("witryny", "przeglad", "wizyty", "wizyta", "google")
+TRASY = ("witryny", "przeglad", "wizyty", "wizyta", "teraz", "google")
 
 
 class PodstawaOdwiedzinApi(PodstawaSerwera):
@@ -80,6 +80,19 @@ class TestApiOdwiedzin(PodstawaOdwiedzinApi):
         self.assertEqual(dane["licencja_geolokalizacji"], "IP geolocation by DB-IP")
         self.assertEqual(dane["listy"]["strona"][0]["klucz"], "/")
 
+    def test_teraz_na_stronach(self) -> None:
+        status, dane = self.zapytanie_api("teraz", {"grupa": "wszystkie"}, self.sesja)
+        self.assertEqual((status, dane["ok"], dane["okno_min"], dane["razem"]), (200, True, 30, 1))
+        self.assertEqual([w["ip"] for w in dane["wizyty"]], ["91.201.1.2"])
+        status, dane = self.zapytanie_api("teraz", {"grupa": "wszystkie", "witryna": "panel.example.pl"}, self.sesja)
+        self.assertEqual((status, dane["razem"]), (200, 0))
+
+    def test_przeglad_ma_zestawienie_witryn_i_poprzedni_okres(self) -> None:
+        status, dane = self.zapytanie_api("przeglad", {"okres": "dzis", "grupa": "wszystkie"}, self.sesja)
+        self.assertEqual(status, 200)
+        self.assertEqual({w["host"] for w in dane["po_witrynach"]}, {"example.pl", "www.example.pl", "panel.example.pl"})
+        self.assertEqual(dane["poprzedni"]["do"], "2026-10-02")
+
     def test_niepoprawne_parametry_daja_400(self) -> None:
         for trasa, parametry in (("przeglad", {"okres": "zawsze"}), ("wizyty", {"strona": "x"}), ("wizyty", {"na_stronie": "7"}), ("przeglad", {"witryna": "a b"}),
                                  ("wizyty", {"kto": "wszyscy-i-nikt"}), ("wizyta", {"id": "bez-numeru"}), ("google", {"okres": "zawsze"})):
@@ -133,7 +146,7 @@ class TestObuSerwerow(PodstawaOdwiedzinApi):
         super().setUp()
         self.ust_nexus = self.zbierz("serwer-a", wypelnij)
         self.ust_server = self.zbierz("serwer-b", lambda dziennik: dopisz(
-            dziennik, linia(POCZATEK + 5, ip="91.201.9.9", uri="/inna"), linia(POCZATEK + 6, ip="91.201.9.8", uri="/", odsylacz="https://duckduckgo.com/"),
+            dziennik, *czlowiek(POCZATEK + 5, ip="91.201.9.9", uri="/inna"), *czlowiek(POCZATEK + 6, ip="91.201.9.8", uri="/", odsylacz="https://duckduckgo.com/"),
         ), serwer="danaco-server")
         self.ust_nexus = ustawienia_probne(self.katalog / "serwer-a", odwiedziny={
             "wlaczone": True, "katalog_danych": str(self.katalog / "serwer-a" / "dane"), "geolokalizacja": False,
@@ -159,6 +172,18 @@ class TestObuSerwerow(PodstawaOdwiedzinApi):
         self.assertEqual({p["klucz"]: p["wizyty"] for p in dane["listy"]["zrodlo"]}["wyszukiwarka|DuckDuckGo"], 1)
         self.assertEqual(self.zdalnie.call_args.args[3]["okres"], "wlasny")
         self.assertEqual((self.zdalnie.call_args.args[3]["od"], self.zdalnie.call_args.args[3]["do"]), ("2026-10-03", "2026-10-03"))
+
+    def test_teraz_scala_oba_serwery(self) -> None:
+        status, dane = self.zapytanie_api("teraz", {"grupa": "wszystkie"}, self.sesja)
+        self.assertEqual((status, dane["razem"]), (200, 1))
+        self.assertEqual(self.zdalnie.call_args.args[2], "teraz")
+
+    def test_przeglad_scala_zestawienie_witryn_i_poprzedni_okres(self) -> None:
+        status, dane = self.zapytanie_api("przeglad", {"okres": "dzis", "grupa": "wszystkie"}, self.sesja)
+        self.assertEqual(status, 200)
+        po = {w["host"]: w["wizyty"] for w in dane["po_witrynach"]}
+        self.assertEqual(po["example.pl"], 4 + 2)
+        self.assertEqual(dane["poprzedni"]["ludzie"]["wizyty"], 0)
 
     def test_lista_wizyt_scala_i_nazywa_serwery(self) -> None:
         status, dane = self.zapytanie_api("wizyty", {"okres": "dzis", "na_stronie": "25"}, self.sesja)

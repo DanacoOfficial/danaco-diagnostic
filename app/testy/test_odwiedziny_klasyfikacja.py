@@ -6,11 +6,12 @@ from unittest import mock
 
 from danaco_diagnostic import agenci
 from danaco_diagnostic import odwiedziny_baza as baza_modul
+from danaco_diagnostic import odwiedziny_zapytania as zapytania
 from danaco_diagnostic import odwiedziny_zbieranie as zbieranie_modul
 from danaco_diagnostic.odwiedziny_klasyfikacja import SiecWlasna, adresy_logowania_wlasciciela, ustal_robota
 from danaco_diagnostic.ustawienia import ADRESY_WEWNETRZNE_DOMYSLNE
 
-from .odwiedziny_pomoc import CHROME, CHROME_TELEFON, GOOGLEBOT, POCZATEK, PodstawaOdwiedzin, czlowiek, dopisz, linia
+from .odwiedziny_pomoc import CHROME_TELEFON, GOOGLEBOT, POCZATEK, PodstawaOdwiedzin, czlowiek, dopisz, linia
 
 WLASNA = SiecWlasna.z_ustawien(ADRESY_WEWNETRZNE_DOMYSLNE)
 CSS = {"uri": "/styl.css", "typ": "text/css"}
@@ -300,6 +301,19 @@ class TestPomiaruCzasu(PodstawaOdwiedzin):
         self.zbieracz(baza).cykl()
         wizyta = self.wizyty(baza)[0]
         self.assertEqual((wizyta["zasoby"], wizyta["robot"], wizyta["pomiar_n"]), (1, None, 0))
+
+    def test_lista_wizyt_i_karta_pokazuja_zmierzony_czas(self) -> None:
+        t = POCZATEK
+        dopisz(self.dziennik, linia(t, ip="91.201.1.1"), self.pomiar(t + 14, "abc123", "k", 14400),
+               linia(t, ip="91.201.1.2"), linia(t + 60, ip="91.201.1.2", uri="/cennik"), *[linia(t + 61, ip="91.201.1.2", **CSS)])
+        baza = self.baza()
+        self.zbieracz(baza).cykl()
+        parametry = zapytania.normalizuj({"okres": "wlasny", "od": "2026-10-03", "do": "2026-10-03"}, self.zegar.teraz)
+        wizyty = {w["ip"]: w for w in zapytania.wizyty(baza.polaczenie, parametry, "danaco-nexus")["wizyty"]}
+        self.assertEqual((wizyty["91.201.1.1"]["czas_s"], wizyty["91.201.1.1"]["czas_zmierzony"]), (14, True))
+        self.assertEqual((wizyty["91.201.1.2"]["czas_s"], wizyty["91.201.1.2"]["czas_zmierzony"]), (60, False))
+        numer = int(wizyty["91.201.1.1"]["id"].split(":")[1])
+        self.assertEqual(zapytania.wizyta(baza.polaczenie, numer, "danaco-nexus")["wizyta"]["czas_s"], 14)
 
     def test_samo_wejscie_bez_czasu_nie_wchodzi_do_sredniej(self) -> None:
         dopisz(self.dziennik, linia(POCZATEK), self.pomiar(POCZATEK, "aaa", "w", 0))

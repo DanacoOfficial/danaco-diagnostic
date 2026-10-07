@@ -3,7 +3,7 @@ import unittest
 from danaco_diagnostic import odwiedziny_zapytania as q
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .odwiedziny_pomoc import CHROME_TELEFON, GOOGLEBOT, POCZATEK, PodstawaOdwiedzin, dopisz, linia
+from .odwiedziny_pomoc import CHROME_TELEFON, GOOGLEBOT, POCZATEK, PodstawaOdwiedzin, czlowiek, dopisz, linia
 
 DZIEN = "2026-10-03"
 
@@ -14,11 +14,11 @@ def wypelnij(dziennik) -> None:
     dopisz(
         dziennik,
         linia(t, ip="91.201.1.1", uri="/", odsylacz="https://www.google.pl/"), linia(t + 120, ip="91.201.1.1", uri="/cennik"),
-        linia(t + 10, ip="91.201.1.2", uri="/", agent=CHROME_TELEFON, jezyk="en-US"), linia(t + 3600, ip="91.201.1.2", uri="/", agent=CHROME_TELEFON, jezyk="en-US"),
-        linia(t + 20, ip="8.8.8.8", uri="/kontakt"), linia(t + 30, ip="91.201.1.1", uri="/nie-ma", status=404, typ=""),
+        *czlowiek(t + 10, ip="91.201.1.2", uri="/", agent=CHROME_TELEFON, jezyk="en-US"), *czlowiek(t + 3600, ip="91.201.1.2", uri="/", agent=CHROME_TELEFON, jezyk="en-US"),
+        *czlowiek(t + 20, ip="8.8.8.8", uri="/kontakt"), linia(t + 30, ip="91.201.1.1", uri="/nie-ma", status=404, typ=""),
         linia(t + 40, ip="66.249.66.1", agent=GOOGLEBOT, uri="/"), linia(t + 41, ip="198.51.100.9", uri="/.env", status=404, typ=""),
-        linia(t + 50, ip="91.201.1.3", host="panel.example.pl", uri="/logowanie"),
-        linia(t + 60, ip="91.201.1.4", host="test.example.pl", uri="/"),
+        *czlowiek(t + 50, ip="91.201.1.3", host="panel.example.pl", uri="/logowanie"),
+        *czlowiek(t + 60, ip="91.201.1.4", host="test.example.pl", uri="/"),
     )
 
 
@@ -213,6 +213,116 @@ class TestZapytan(PodstawaOdwiedzin):
                 wynik = q.wizyty(self.baza_wiz.polaczenie, q.normalizuj({"okres": "dzis", "q": wartosc, "miasto": wartosc, "zrodlo": wartosc, "sciezka": wartosc}, self.zegar.teraz), "x")
                 self.assertEqual(wynik["razem"], 0)
         self.assertEqual(self.baza_wiz.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 8)
+
+    def test_zestawienia_stron_i_bledow_sortuja_sie_po_odslonach_a_reszta_po_odwiedzinach(self) -> None:
+        polaczenie = self.baza_wiz.polaczenie
+        polaczenie.execute("DELETE FROM agregaty")
+        for dzien, wymiar, wartosc, wizyty, odslony in (
+            (DZIEN, "strona", "/rzadko-ale-gleboko", 1, 9), (DZIEN, "strona", "/czesto-plytko", 5, 5),
+            (DZIEN, "blad404", "/jeden-gosc", 1, 7), (DZIEN, "blad404", "/wielu-gosci", 4, 4),
+            (DZIEN, "blad_status", "500", 1, 8), (DZIEN, "blad_status", "404", 3, 3),
+            (DZIEN, "wejscie", "/a", 1, 9), (DZIEN, "wejscie", "/b", 5, 5),
+        ):
+            polaczenie.execute(
+                "INSERT INTO agregaty (dzien, witryna, ludzie, wymiar, wartosc, wizyty, odslony) VALUES (?, 'example.pl', 1, ?, ?, ?, ?)", (dzien, wymiar, wartosc, wizyty, odslony),
+            )
+        polaczenie.commit()
+        listy = self.przeglad()["listy"]
+        self.assertEqual([p["klucz"] for p in listy["strona"]], ["/rzadko-ale-gleboko", "/czesto-plytko"])
+        self.assertEqual([p["klucz"] for p in listy["blad404"]], ["/jeden-gosc", "/wielu-gosci"])
+        self.assertEqual([p["klucz"] for p in listy["blad_status"]], ["500", "404"])
+        self.assertEqual([p["klucz"] for p in listy["wejscie"]], ["/b", "/a"])
+
+    def test_scalanie_dwoch_serwerow_zachowuje_kolejnosc_po_odslonach(self) -> None:
+        def przeglad(strony: dict[str, tuple[int, int]]) -> dict:
+            wynik = q.pusty_przeglad(DZIEN, DZIEN, "x")
+            wynik["listy"]["strona"] = [{"klucz": k, "wizyty": w, "odslony": o} for k, (w, o) in strony.items()]
+            return wynik
+        scalony = q.scal_przeglad([przeglad({"/a": (1, 5), "/b": (3, 3)}), przeglad({"/a": (1, 5), "/c": (4, 4)})])
+        self.assertEqual([(p["klucz"], p["odslony"]) for p in scalony["listy"]["strona"]], [("/a", 10), ("/c", 4), ("/b", 3)])
+
+    def test_strona_glowna_i_index_html_z_dawnych_agregatow_to_jedna_pozycja(self) -> None:
+        polaczenie = self.baza_wiz.polaczenie
+        polaczenie.execute("DELETE FROM agregaty")
+        for wartosc, wizyty, odslony in (("/", 4, 6), ("/index.html", 2, 3), ("/blog/", 1, 1), ("/blog/index.html", 1, 2), ("/inna.html", 1, 1)):
+            for wymiar in ("strona", "wejscie"):
+                polaczenie.execute(
+                    "INSERT INTO agregaty (dzien, witryna, ludzie, wymiar, wartosc, wizyty, odslony) VALUES (?, 'example.pl', 1, ?, ?, ?, ?)", (DZIEN, wymiar, wartosc, wizyty, odslony),
+                )
+        polaczenie.commit()
+        listy = self.przeglad()["listy"]
+        for wymiar in ("strona", "wejscie"):
+            self.assertEqual([(p["klucz"], p["wizyty"], p["odslony"]) for p in listy[wymiar]], [("/", 6, 9), ("/blog/", 2, 3), ("/inna.html", 1, 1)], wymiar)
+
+    def test_witryny_obok_siebie_z_informacja_o_braku_dziennika(self) -> None:
+        wynik = self.przeglad(grupa="wszystkie")
+        po = {w["host"]: w for w in wynik["po_witrynach"]}
+        self.assertEqual(set(po), {"example.pl", "www.example.pl", "panel.example.pl"})
+        self.assertEqual({k: po["example.pl"][k] for k in ("wizyty", "goscie", "odslony", "ma_dane")}, {"wizyty": 4, "goscie": 3, "odslony": 5, "ma_dane": True})
+        self.assertEqual({k: po["panel.example.pl"][k] for k in ("wizyty", "goscie", "odslony", "ma_dane")}, {"wizyty": 1, "goscie": 1, "odslony": 1, "ma_dane": True})
+        self.assertEqual({k: po["www.example.pl"][k] for k in ("wizyty", "goscie", "odslony", "ma_dane")}, {"wizyty": 0, "goscie": 0, "odslony": 0, "ma_dane": False})
+        self.assertEqual([w["host"] for w in wynik["po_witrynach"]], ["example.pl", "panel.example.pl", "www.example.pl"])
+        self.assertEqual(po["example.pl"]["roboty"], 2)
+
+    def test_scalanie_witryn_dwoch_serwerow_sumuje_i_zachowuje_znacznik_dziennika(self) -> None:
+        a = {**q.pusty_przeglad(DZIEN, DZIEN, "x"), "po_witrynach": [
+            {"host": "a.pl", "wizyty": 2, "goscie": 1, "odslony": 3, "roboty": 0, "ma_dane": False}, {"host": "b.pl", "wizyty": 5, "goscie": 4, "odslony": 6, "roboty": 1, "ma_dane": True}]}
+        b = {**q.pusty_przeglad(DZIEN, DZIEN, "x"), "po_witrynach": [{"host": "a.pl", "wizyty": 1, "goscie": 1, "odslony": 1, "roboty": 2, "ma_dane": True}]}
+        scalone = q.scal_przeglad([a, b])["po_witrynach"]
+        self.assertEqual(scalone, [
+            {"host": "b.pl", "wizyty": 5, "goscie": 4, "odslony": 6, "roboty": 1, "ma_dane": True},
+            {"host": "a.pl", "wizyty": 3, "goscie": 2, "odslony": 4, "roboty": 2, "ma_dane": True},
+        ])
+
+    def test_poprzedni_okres_ma_te_sama_dlugosc_i_konczy_sie_dzien_przed_poczatkiem(self) -> None:
+        self.assertEqual(q.poprzedni_okres("2026-10-03", "2026-10-03"), ("2026-10-02", "2026-10-02"))
+        self.assertEqual(q.poprzedni_okres("2026-09-27", "2026-10-03"), ("2026-09-20", "2026-09-26"))
+        self.assertEqual(q.poprzedni_okres("2026-03-01", "2026-03-31"), ("2026-01-29", "2026-02-28"))
+
+    def test_przeglad_zawiera_poprzedni_okres_z_liczbami_i_wykresem(self) -> None:
+        polaczenie = self.baza_wiz.polaczenie
+        polaczenie.execute(
+            "INSERT INTO agregaty (dzien, witryna, ludzie, wymiar, wartosc, wizyty, odslony, goscie) VALUES ('2026-10-02', 'example.pl', 1, 'razem', '', 7, 11, 6)",
+        )
+        polaczenie.execute(
+            "INSERT INTO agregaty (dzien, witryna, ludzie, wymiar, wartosc, wizyty, odslony, goscie) VALUES ('2026-10-02', 'example.pl', 1, 'godzina', '10', 7, 11, 6)",
+        )
+        polaczenie.commit()
+        wynik = self.przeglad()
+        poprzedni = wynik["poprzedni"]
+        self.assertEqual((poprzedni["od"], poprzedni["do"]), ("2026-10-02", "2026-10-02"))
+        self.assertEqual((poprzedni["ludzie"]["wizyty"], poprzedni["ludzie"]["odslony"]), (7, 11))
+        self.assertEqual(len(poprzedni["szereg"]["punkty"]), len(wynik["szereg"]["punkty"]))
+        self.assertEqual(poprzedni["szereg"]["punkty"][10]["ludzie"], {"wizyty": 7, "odslony": 11})
+        siedem = self.przeglad(okres="7")
+        self.assertEqual((siedem["poprzedni"]["od"], siedem["poprzedni"]["do"]), ("2026-09-20", "2026-09-26"))
+        self.assertEqual(len(siedem["poprzedni"]["szereg"]["punkty"]), 7)
+        scalony = q.scal_przeglad([wynik, wynik])
+        self.assertEqual(scalony["poprzedni"]["ludzie"]["wizyty"], 14)
+        self.assertEqual(scalony["poprzedni"]["szereg"]["punkty"][10]["ludzie"]["wizyty"], 14)
+
+    def test_teraz_na_stronach_to_ludzie_z_ostatnich_30_minut(self) -> None:
+        def teraz(moment: float, **p) -> dict:
+            return q.teraz_na_stronach(self.baza_wiz.polaczenie, q.normalizuj({"okres": "dzis", **p}, moment), moment, "danaco-nexus")
+        wynik = teraz(POCZATEK + 3600)
+        self.assertEqual((wynik["okno_min"], wynik["razem"], wynik["goscie"]), (30, 1, 1))
+        self.assertEqual([w["ip"] for w in wynik["wizyty"]], ["91.201.1.2"])
+        self.assertEqual(wynik["wizyty"][0]["koniec"], POCZATEK + 3600)
+        wynik = teraz(POCZATEK + 100)
+        self.assertEqual(wynik["razem"], 4)
+        self.assertEqual([w["koniec"] for w in wynik["wizyty"]], sorted((w["koniec"] for w in wynik["wizyty"]), reverse=True))
+        self.assertTrue(all(w["robot"] is None for w in wynik["wizyty"]))
+        self.assertEqual(teraz(POCZATEK + 100, grupa="uslugi")["razem"], 1)
+        self.assertEqual(teraz(POCZATEK + 100, witryna="nie-ma.example.pl")["razem"], 0)
+        self.assertEqual(teraz(POCZATEK + 100 * 86400)["razem"], 0)
+
+    def test_scalanie_teraz_sumuje_serwery_i_obcina_liste(self) -> None:
+        def wizyty(prefiks: str, ile: int) -> dict:
+            return {"ok": True, "razem": ile, "goscie": ile, "wizyty": [{"id": f"{prefiks}:{i}", "koniec": 1000 + i} for i in range(ile)]}
+        scalone = q.scal_teraz([wizyty("a", 15), wizyty("b", 15)])
+        self.assertEqual((scalone["razem"], scalone["goscie"], len(scalone["wizyty"])), (30, 30, q.MAKS_WIZYT_TERAZ))
+        self.assertEqual(scalone["wizyty"][0]["koniec"], 1014)
+        self.assertEqual(q.scal_teraz([q.puste_teraz("powód")])["powody"], ["powód"])
 
     def test_chrome_komputer_w_zestawieniu_systemow(self) -> None:
         systemy = {p["klucz"]: p["wizyty"] for p in self.przeglad()["listy"]["system"]}

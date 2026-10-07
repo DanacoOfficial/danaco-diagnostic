@@ -31,8 +31,8 @@ NAKLADKA = "/usr/local/sbin/danaco-diagnostic"
 LIMIT_ZDALNY_S = 45
 WAZNOSC_PODRECZNA_S = 15.0
 MAKS_PODRECZNYCH = 64
-NAZWY_ZAPYTAN = ("witryny", "przeglad", "wizyty", "wizyta", "google")
-ZAPYTANIA_SERWEROW = ("witryny", "przeglad", "wizyty", "wizyta")
+NAZWY_ZAPYTAN = ("witryny", "przeglad", "wizyty", "wizyta", "teraz", "google")
+ZAPYTANIA_SERWEROW = ("witryny", "przeglad", "wizyty", "wizyta", "teraz")
 LICENCJA_GEOLOKALIZACJI = "IP geolocation by DB-IP"
 
 
@@ -191,6 +191,8 @@ class Odwiedziny:
             wynik = zapytania.scal_przeglad(wyniki)
         elif nazwa == "wizyty":
             wynik = zapytania.scal_wizyty(wyniki, parametry["strona"], parametry["na_stronie"])
+        elif nazwa == "teraz":
+            wynik = zapytania.scal_teraz(wyniki)
         else:
             wynik = zapytania.scal_witryny(wyniki)
             wynik["geolokalizacja"] = self._stan_geolokalizacji()
@@ -229,6 +231,8 @@ def wykonaj_na_bazie(ustawienia: Ustawienia, nazwa: str, parametry: dict[str, An
             return zapytania.przeglad(polaczenie, zapytania.normalizuj(parametry, teraz), teraz, ustawienia.odwiedziny.retencja_dni)
         if nazwa == "wizyty":
             return zapytania.wizyty(polaczenie, zapytania.normalizuj(parametry, teraz), ustawienia.serwer)
+        if nazwa == "teraz":
+            return zapytania.teraz_na_stronach(polaczenie, zapytania.normalizuj(parametry, teraz), teraz, ustawienia.serwer)
         if nazwa == "wizyta":
             numer = parametry.get("id")
             if isinstance(numer, bool) or not isinstance(numer, (int, str)) or not str(numer).isdigit():
@@ -251,4 +255,6 @@ def pusty_wynik_dla(ustawienia: Ustawienia, nazwa: str, parametry: dict[str, Any
     if nazwa == "witryny":
         return zapytania.puste_witryny(ustawienia.serwer, powod)
     normalne = zapytania.normalizuj(parametry, time.time())
+    if nazwa == "teraz":
+        return zapytania.puste_teraz(powod)
     return zapytania.pusty_przeglad(normalne["od"], normalne["do"], powod) if nazwa == "przeglad" else zapytania.puste_wizyty(powod)
