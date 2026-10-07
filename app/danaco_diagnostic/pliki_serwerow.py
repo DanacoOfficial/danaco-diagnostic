@@ -58,6 +58,14 @@ def _odmowa(kod_wyjscia: int, bledy: bytes, serwer: str) -> BladAkcji:
     return BladAkcji("blad-wykonania", f"Operacja na serwerze {serwer} nie powiodła się.")
 
 
+def _zamknij_wyjscia(proces: subprocess.Popen[bytes]) -> None:
+    """Usługa działa tygodniami: potoki zakończonego procesu zamyka od razu, nie czekając na odśmiecanie."""
+    for potok in (proces.stdout, proces.stderr):
+        if potok is not None:
+            with contextlib.suppress(OSError):
+                potok.close()
+
+
 class PlikiSerwerow:
     def __init__(self, ustawienia: Callable[[], Ustawienia], sasiedzi: Sasiedzi, zegar: Callable[[], float] = time.monotonic,
                  uruchom: Callable[..., subprocess.Popen] = subprocess.Popen) -> None:
@@ -184,6 +192,7 @@ class PlikiSerwerow:
             proces.kill()
             proces.wait()
             czytnik.join(5)
+            _zamknij_wyjscia(proces)
             raise BladAkcji("przerwane", "Przesyłanie zostało przerwane.")
         wyniki: list[bytes] = []
         czytnik_wyniku = threading.Thread(target=lambda: wyniki.append(proces.stdout.read()), daemon=True)  # type: ignore[union-attr]
@@ -192,9 +201,13 @@ class PlikiSerwerow:
         if czytnik_wyniku.is_alive():
             proces.kill()
             proces.wait()
+            czytnik_wyniku.join(5)
+            czytnik.join(5)
+            _zamknij_wyjscia(proces)
             raise BladAkcji("blad-wykonania", f"Serwer {serwer} nie odpowiedział na czas.")
         proces.wait()
         czytnik.join(5)
+        _zamknij_wyjscia(proces)
         wyjscie = b"".join(wyniki)
         if proces.returncode != 0:
             raise _odmowa(proces.returncode, b"".join(bledy), serwer)

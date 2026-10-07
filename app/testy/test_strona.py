@@ -116,6 +116,12 @@ class TestGenerowania(unittest.TestCase):
             with self.subTest(wykaz=plik.name):
                 self.assertIn(plik.name, wykaz)
 
+    def test_naprawy_po_zalogowaniu_nie_wymagaja_hasla(self) -> None:
+        tekst = SZABLON.read_text(encoding="utf-8")
+        for zdanie in ("Wymaga hasła", "wymaga hasła i potwierdzenia", "po podaniu hasła", "Hasło nie zostanie wysłane"):
+            with self.subTest(zdanie=zdanie):
+                self.assertNotIn(zdanie, tekst)
+
     def test_brak_zasobu_zglasza_blad(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             plik = Path(tmp) / "index.html"

@@ -436,18 +436,6 @@ async function scenariuszOkienNaprawy(przegladarka) {
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   wynik("okno: utrata połączenia w trakcie naprawy daje uczciwy komunikat", /Nie wiadomo, czy naprawa została wykonana/.test(await tekst()));
   await zamknij();
-
-  await stub("/_scenariusz", { wykonaj: "blokada" });
-  await otworzOkno();
-  await okno.locator("#okno-wykonaj").click();
-  await strona.waitForFunction(() => document.querySelector("#okno-akcji h2").textContent === "Naprawy są zablokowane", null, { timeout: 10000 });
-  await sprawdzOpisyPrzyciskow("blokada");
-  wynik("okno: blokada pokazuje godzinę odblokowania", /Odblokowanie około \d\d:\d\d/.test(await tekst()));
-  await zamknij();
-  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok" });
-  await otworzOkno();
-  wynik("okno: blokada jest pamiętana bez nowych żądań", (await tytulOkna()) === "Naprawy są zablokowane" && (await licznik()).przygotuj === 0);
-  await zamknij();
   wynik("okno: każdy przycisk okna naprawy ma opis we wszystkich fazach", bezOpisu.length === 0, bezOpisu.join(" | "));
   wynik("okno: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();

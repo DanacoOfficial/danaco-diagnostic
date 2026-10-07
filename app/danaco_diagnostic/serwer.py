@@ -29,7 +29,6 @@ STATUSY_BLEDOW = {
     "zle-zadanie": HTTPStatus.BAD_REQUEST,
     "zle-haslo": HTTPStatus.FORBIDDEN,
     "haslo-nieustawione": HTTPStatus.CONFLICT,
-    "za-duzo-prob": HTTPStatus.TOO_MANY_REQUESTS,
     "haslo-zablokowane": HTTPStatus.LOCKED,
     "bilet-niewazny": HTTPStatus.GONE,
     "token-niewazny": HTTPStatus.FORBIDDEN,

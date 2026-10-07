@@ -235,12 +235,18 @@ Do zrobienia w etapie 1, po kolei:
 - 07.10.2026: trzecia weryfikacja agentem (`/danaco/wymiana/admin/raport-weryfikacji-diagnostyki-3.md`): B1–B6
   zrobione, bez regresji. Poprawki: ścieżka dysku technicznego danaco-server zamieniana na ścieżkę widoku przed
   sprawdzeniem wyjątków kosza (jak w nakładce), sprzątanie E2E bez przerywania przy błędzie, opis sprzątania E2E.
+  Wydanie `4ccf148` (przedsionek 28/28).
 - 07.10.2026: decyzja właściciela — po 5 nieudanych próbach blokada i e-mail z resetem hasła, logowanie dopiero po
   zmianie hasła. Zamiast blokad adresów i spowolnienia: 5 błędnych haseł z rzędu (dowolne adresy) blokuje logowanie
   hasłem do zmiany hasła (stan w `blokada-hasla.json`, przechodzi przez restart), e-mail z jednorazowym linkiem
   `/?reset=` (24 h) do nowego hasła bez kodu (z twarzą lub odciskiem, gdy profil ma urządzenia). Przy okazji: logowanie
   wstępne zmiany hasła nie daje już sesji samym kodem z e-maila ani kluczem dostępu (wcześniej dawało). Zmiana nazwy
-  plików systemowych w eksploratorze bez zmian (decyzja właściciela).
+  plików systemowych w eksploratorze bez zmian (decyzja właściciela). Wydanie `5a69e96` (przedsionek 28/28).
+- 07.10.2026, przegląd po przejęciu sesji (sesja `b584392c`): produkcja obu serwerów zgodna z `wersje/5a69e96`,
+  GitHub zgodny, kontrola porządku bez uwag. Poprawione pozostałości: strona usuwała już niewysyłany kod
+  `za-duzo-prob` (okno „Naprawy są zablokowane”, odliczanie blokady logowania) — usunięte razem z atrapą i scenariuszem;
+  dymki i opisy napraw mówiły „wymaga hasła”, choć po zalogowaniu naprawy wymagają tylko potwierdzenia; przerwane
+  wysyłanie pliku zamyka potoki procesu od razu.
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

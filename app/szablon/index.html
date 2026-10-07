@@ -911,7 +911,6 @@ const app = {
   narysowanaTrasa: null,
   nr: 0,
   dziennik: { wpisy: null, pobrano: 0, blad: null, trwa: false },
-  blokadaDo: 0,
   hasloZablokowane: false,
   biletResetu: null,
   sesja: null,
@@ -1428,7 +1427,7 @@ const OPISY = {
     filtr: "Zawęża listę do wybranej grupy pozycji. Niczego nie zmienia na serwerach.",
     wyczyscFiltr: "Usuwa filtr i wpisany tekst, żeby znów pokazać całą listę.",
     zamknij: "Zamyka okno bez wykonywania żadnej czynności.",
-    anuluj: "Zamyka okno bez wykonania naprawy. Hasło nie zostanie wysłane.",
+    anuluj: "Zamyka okno bez wykonania naprawy.",
     przygotujPonownie: "Otwiera potwierdzenie tej samej naprawy od nowa. Samo otwarcie niczego nie zmienia — naprawa ruszy dopiero po wpisaniu hasła i zatwierdzeniu.",
     obszary: "Rozwija listę obszarów tego serwera: alarmy, procesor, pamięć, dyski, usługi i pozostałe.",
   },
@@ -1441,7 +1440,7 @@ const OPISY = {
   },
   sekcje: {
     alarmy: "Problemy wykryte na tym serwerze. Krytyczne wymagają reakcji od razu, ostrzeżenia — sprawdzenia w ciągu dnia, a informacje nie wymagają działania.",
-    naprawy: "Naprawy dotyczące całego serwera i historia wykonanych napraw. Pojedyncze procesy, usługi i maszyny naprawiasz na ich stronach. Każda naprawa wymaga hasła i potwierdzenia.",
+    naprawy: "Naprawy dotyczące całego serwera i historia wykonanych napraw. Pojedyncze procesy, usługi i maszyny naprawiasz na ich stronach. Każda naprawa wymaga potwierdzenia.",
     procesor: "Zajętość procesora, jego obciążenie i to, czy programy muszą czekać na wolny procesor, pamięć albo dysk.",
     pamiec: "Pamięć operacyjna (RAM) i pamięć zapasowa na dysku (swap): ile jest wolnej, co ją zajmuje i czy zajęcie wygląda na potrzebne.",
     dyski: "Zajętość dysków i wykorzystanie limitu liczby plików. Na pełnym dysku programy nie mogą zapisywać danych.",
@@ -1492,7 +1491,7 @@ const OPISY = {
       cpu: "Jaką część jednego rdzenia procesora proces zajmował w ostatnim pomiarze. 100% to pełne zajęcie jednego rdzenia.",
       od: "Od kiedy proces działa.",
       pid: "Numer procesu w systemie (PID). Przydaje się do rozpoznania procesu w dzienniku.",
-      akcja: "Przycisk kończy ten jeden proces. Każde zakończenie wymaga hasła i potwierdzenia, a procesy ważne dla systemu są chronione.",
+      akcja: "Przycisk kończy ten jeden proces. Każde zakończenie wymaga potwierdzenia, a procesy ważne dla systemu są chronione.",
       swap: "Ile danych procesu system przeniósł do pamięci zapasowej na dysku (swap). Pamięć RAM procesu pokazuje kolumna „Pamięć”.",
     },
     dyski: {
@@ -1509,7 +1508,7 @@ const OPISY = {
       od: "Od kiedy usługa jest w obecnym stanie.",
       pamiec: "Ile pamięci RAM zajmuje cała usługa ze wszystkimi swoimi procesami.",
       restarty: "Ile razy system sam uruchomił usługę ponownie po błędzie. Duża liczba oznacza, że usługa wielokrotnie przestaje działać — sprawdź jej dziennik.",
-      akcja: "Przycisk uruchamia usługę ponownie: zatrzymuje ją i uruchamia od nowa. Wymaga hasła. Usługi chronione, np. SSH, systemd i Docker, nie mają tego przycisku.",
+      akcja: "Przycisk uruchamia usługę ponownie: zatrzymuje ją i uruchamia od nowa. Wymaga potwierdzenia. Usługi chronione, np. SSH, systemd i Docker, nie mają tego przycisku.",
     },
     kontenery: {
       nazwa: "Nazwa kontenera Docker, czyli programu uruchomionego w odizolowanym środowisku. Nazwa prowadzi do szczegółów kontenera.",
@@ -1528,7 +1527,7 @@ const OPISY = {
       rola: "Do czego maszyna jest używana.",
       od: "Od kiedy maszyna działa.",
       zawieszenie: "Czy diagnostyka podejrzewa, że maszyna się zawiesiła albo została porzucona. Powód jest pod spodem.",
-      akcja: "Przycisk wymusza zatrzymanie maszyny. Sesja i wszystko, co w niej zostało, znika. Wymaga hasła.",
+      akcja: "Przycisk wymusza zatrzymanie maszyny. Sesja i wszystko, co w niej zostało, znika. Wymaga potwierdzenia.",
     },
     interfejsy: {
       nazwa: "Nazwa karty sieciowej albo wirtualnego połączenia na serwerze.",
@@ -1577,7 +1576,7 @@ const OPISY = {
       czas: "Kiedy naprawa została wykonana albo odrzucona.",
       akcja: "Rodzaj naprawy.",
       cel: "Czego dotyczyła naprawa: proces, usługa, maszyna albo cały serwer.",
-      wynik: "Czy naprawa się udała. Odmowa oznacza, że usługa jej nie wykonała, np. z powodu błędnego hasła.",
+      wynik: "Czy naprawa się udała. Odmowa oznacza, że usługa jej nie wykonała.",
       zrodlo: "Adres komputera, z którego wysłano naprawę.",
     },
   },
@@ -1695,8 +1694,8 @@ const OPISY = {
     kolejka: "Ile próśb o maszynę czeka, aż zwolni się gniazdo.",
   },
   naprawyRodzaje: {
-    "zwolnij-pamiec-podreczna": "Zapisze dane z pamięci na dysk i opróżni pamięć podręczną plików. Żaden program nie zostanie przerwany i nic nie zginie. Skutek: przez kilka minut serwer może pracować odrobinę wolniej, bo często używane pliki trzeba wczytać z dysku od nowa. Pamięć podręczna i tak jest oddawana programom automatycznie, więc zwykle nie ma potrzeby tego robić. Nie ma czego cofać. Ryzyko niskie. Wymaga hasła.",
-    "restart-serwera": "Uruchomi cały serwer ponownie po 15 sekundach. Wszystkie usługi, kontenery, maszyny wirtualne i sesje Claude zostaną przerwane, a serwer będzie niedostępny przez kilka minut. Po starcie usługi uruchomią się same. Z tej strony nie da się tego cofnąć. Ryzyko wysokie. Wymaga hasła i wpisania nazwy serwera.",
+    "zwolnij-pamiec-podreczna": "Zapisze dane z pamięci na dysk i opróżni pamięć podręczną plików. Żaden program nie zostanie przerwany i nic nie zginie. Skutek: przez kilka minut serwer może pracować odrobinę wolniej, bo często używane pliki trzeba wczytać z dysku od nowa. Pamięć podręczna i tak jest oddawana programom automatycznie, więc zwykle nie ma potrzeby tego robić. Nie ma czego cofać. Ryzyko niskie. Wymaga potwierdzenia.",
+    "restart-serwera": "Uruchomi cały serwer ponownie po 15 sekundach. Wszystkie usługi, kontenery, maszyny wirtualne i sesje Claude zostaną przerwane, a serwer będzie niedostępny przez kilka minut. Po starcie usługi uruchomią się same. Z tej strony nie da się tego cofnąć. Ryzyko wysokie. Wymaga wpisania nazwy serwera.",
   },
   wykresy: {
     procesor: "Zajętość procesora w ostatniej godzinie, jeden punkt na minutę. Skoki pokazują chwile wzmożonej pracy. Najedź na wykres albo użyj strzałek, żeby zobaczyć wartości.",
@@ -2462,7 +2461,7 @@ function opisZakonczenia(p, nadrzedny) {
   const cel = nadrzedny ? "program nadrzędny zakończonego procesu: " + p.nazwa + " (PID " + p.pid + ")" : "proces " + p.nazwa + " (PID " + p.pid + ")";
   let t = "Zakończy " + cel + ". Najpierw system poprosi go o zamknięcie, a jeśli po 10 sekundach nadal działa, wymusi zakończenie. ";
   if (p.skutek) t += p.skutek + " ";
-  t += "Niezapisane dane tego procesu przepadną, a zakończenia nie da się cofnąć. Ryzyko: " + ETYKIETY_RYZYKA[ryzyko.poziom] + ". Wymaga hasła.";
+  t += "Niezapisane dane tego procesu przepadną, a zakończenia nie da się cofnąć. Ryzyko: " + ETYKIETY_RYZYKA[ryzyko.poziom] + ". Wymaga potwierdzenia.";
   return t;
 }
 function mozeZakonczyc(p) {
@@ -2823,7 +2822,7 @@ function ryzykoUslugi(u) {
   return { poziom: "srednie", powod: "Usługa działa i może być w użyciu: na kilka sekund przestanie odpowiadać, a trwające połączenia zostaną przerwane." };
 }
 function opisRestartuUslugi(u) {
-  return "Zatrzyma usługę " + u.jednostka + " i uruchomi ją od nowa. Przez kilka sekund usługa nie odpowiada, a trwające połączenia zostaną przerwane. Po ponownym uruchomieniu usługa powinna wrócić do pracy; jeśli nie wystartuje, zobaczysz przy niej stan „Błąd”. Ryzyko: " + ETYKIETY_RYZYKA[ryzykoUslugi(u).poziom] + ". Wymaga hasła.";
+  return "Zatrzyma usługę " + u.jednostka + " i uruchomi ją od nowa. Przez kilka sekund usługa nie odpowiada, a trwające połączenia zostaną przerwane. Po ponownym uruchomieniu usługa powinna wrócić do pracy; jeśli nie wystartuje, zobaczysz przy niej stan „Błąd”. Ryzyko: " + ETYKIETY_RYZYKA[ryzykoUslugi(u).poziom] + ". Wymaga potwierdzenia.";
 }
 const OPIS_USLUGI_CHRONIONEJ = "Tej usługi nie można uruchomić ponownie z tej strony: jest chroniona (np. SSH, systemd, Docker) albo nie ma jej na liście usług dozwolonych.";
 function przyciskUslugi(u, ctx, opcje) {
@@ -3091,7 +3090,7 @@ function ryzykoMaszyny(x) {
   return { poziom: "srednie", powod: "Ktoś może w tej maszynie właśnie pracować: jego praca zostanie przerwana, a zawartość maszyny zniknie." };
 }
 function opisZatrzymaniaMaszyny(strefa, x) {
-  return "Wymusi zatrzymanie maszyny w gnieździe " + x.gniazdo + " strefy " + strefa.strefa + ". Sesja maszyny i wszystko, co w niej zostało, zniknie, bo każda następna sesja startuje od czystego stanu. Pobierz wyniki pracy przed zatrzymaniem. Zatrzymania nie da się cofnąć. Ryzyko: " + ETYKIETY_RYZYKA[ryzykoMaszyny(x).poziom] + ". Wymaga hasła.";
+  return "Wymusi zatrzymanie maszyny w gnieździe " + x.gniazdo + " strefy " + strefa.strefa + ". Sesja maszyny i wszystko, co w niej zostało, zniknie, bo każda następna sesja startuje od czystego stanu. Pobierz wyniki pracy przed zatrzymaniem. Zatrzymania nie da się cofnąć. Ryzyko: " + ETYKIETY_RYZYKA[ryzykoMaszyny(x).poziom] + ". Wymaga potwierdzenia.";
 }
 function przyciskMaszyny(strefa, x, ctx, opcje) {
   const o = opcje || {};
@@ -3707,13 +3706,13 @@ function trescNaprawy(ctx) {
     }))));
   return {
     statystyki: [
-      { etykieta: "Naprawy dostępne", wartosc: ctx.blokada ? "Nie" : "Tak", slowna: true, kontekst: ctx.blokada || "po podaniu hasła właściciela" },
+      { etykieta: "Naprawy dostępne", wartosc: ctx.blokada ? "Nie" : "Tak", slowna: true, kontekst: ctx.blokada || "po zalogowaniu" },
       { etykieta: "Ostatnia naprawa", wartosc: ostatnia ? dataGodzina(ostatnia.czas) : "—", slowna: true, kontekst: ostatnia ? NAZWY_AKCJI[ostatnia.akcja] || null : null },
       { etykieta: "Nieudane w ostatnich wpisach", wartosc: String(ostatnie30.filter((w) => w.wynik !== "ok").length), kontekst: "z " + ostatnie30.length },
     ],
     tresc: [
       notatkaNapraw(ctx),
-      blok({ klucz: "naprawy-serwera", kicker: "Cały serwer", tytul: "Naprawy serwera", podtytul: "Pojedyncze procesy, usługi i maszyny naprawiasz na ich stronach. Każda naprawa wymaga hasła i potwierdzenia, a wynik trafia do dziennika." }, karty),
+      blok({ klucz: "naprawy-serwera", kicker: "Cały serwer", tytul: "Naprawy serwera", podtytul: "Pojedyncze procesy, usługi i maszyny naprawiasz na ich stronach. Każda naprawa wymaga potwierdzenia, a wynik trafia do dziennika." }, karty),
       blok({ klucz: "historia-napraw", kicker: "Dziennik", tytul: "Historia napraw", opis: "Naprawy zapisane w dzienniku usługi diagnostyki, od najnowszej." }, tabelaNapraw(ctx.nazwa, "tabela-naprawy", 10)),
     ],
   };
@@ -5450,7 +5449,7 @@ const OKNO = { kontekst: null, odpowiedz: null, zajete: false, wywolujacy: null,
 
 const KOMUNIKATY_BLEDOW = {
   "zle-haslo": "Hasło jest nieprawidłowe. Wpisz je jeszcze raz.",
-  "haslo-nieustawione": "Hasło właściciela nie jest jeszcze ustawione na serwerze, więc naprawy są wyłączone.",
+  "haslo-nieustawione": "Hasło właściciela nie jest jeszcze ustawione na serwerze.",
   "za-duzo-prob": "Było za dużo błędnych prób wpisania hasła, więc naprawy są chwilowo zablokowane.",
   "haslo-zablokowane": "Logowanie jest zablokowane po 5 błędnych hasłach. Ustaw nowe hasło linkiem z e-maila albo przez „Nie pamiętam hasła”.",
   "bilet-niewazny": "Link do zmiany hasła wygasł albo został już użyty. Wybierz „Nie pamiętam hasła”.",
@@ -5521,7 +5520,7 @@ function rysujOkno(faza, dane) {
   const odp = OKNO.odpowiedz;
   zatrzymajOdliczanie();
   oknoAkcji.setAttribute("aria-busy", faza === "przygotowanie" || faza === "wykonywanie" ? "true" : "false");
-  const tytulFazy = { sukces: "Naprawa wykonana", blad: "Naprawa się nie udała", wygaslo: "Czas na potwierdzenie minął", zablokowane: "Naprawy są zablokowane" }[faza] || k.tytul;
+  const tytulFazy = { sukces: "Naprawa wykonana", blad: "Naprawa się nie udała", wygaslo: "Czas na potwierdzenie minął" }[faza] || k.tytul;
   const naglowek = naglowekOkna(tytulFazy);
   let tresc;
   let stopka;
@@ -5582,10 +5581,6 @@ function rysujOkno(faza, dane) {
     stopka = h("div", { klasa: "okno-stopka" },
       h("button", { type: "button", klasa: "przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"),
       h("button", { type: "button", klasa: "przycisk", id: "okno-ponow", onclick: () => przygotujAkcje(), opis: OPISY.przyciski.przygotujPonownie }, "Spróbuj ponownie"));
-  } else if (faza === "zablokowane") {
-    const kiedy = dane && dane.odblokowanie ? godzina(dane.odblokowanie) : null;
-    tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "blad-pola", rola: "alert" }, ikona("blokada"), h("span", null, (dane && dane.komunikat) || KOMUNIKATY_BLEDOW["za-duzo-prob"], kiedy ? " Odblokowanie około " + kiedy + "." : "")));
-    stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
   } else {
     tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "blad-pola", rola: "alert" }, ikona("krytyczne"), h("span", null, (dane && dane.komunikat) || "Nie udało się wykonać tej czynności."), dane && dane.pomoc ? h("span", { klasa: "przyciszone" }, " " + dane.pomoc) : null));
     stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
@@ -5633,7 +5628,7 @@ function bladZOdpowiedzi(odp) {
   }
   const d = odp.dane;
   if (d && typeof d === "object" && d.kod) {
-    return { kod: d.kod, komunikat: (typeof d.komunikat === "string" && d.komunikat) || KOMUNIKATY_BLEDOW[d.kod] || "Naprawa nie powiodła się.", odblokowanie: d.odblokowanie };
+    return { kod: d.kod, komunikat: (typeof d.komunikat === "string" && d.komunikat) || KOMUNIKATY_BLEDOW[d.kod] || "Naprawa nie powiodła się." };
   }
   return { komunikat: "Usługa diagnostyki zwróciła odpowiedź, której strona nie rozumie.", pomoc: "Odśwież stronę. Jeśli problem wraca, zgłoś go administratorowi." };
 }
@@ -5654,14 +5649,9 @@ async function przygotujAkcje() {
   }
   const b = bladZOdpowiedzi(odp);
   if (b.kod === "sesja-wygasla") { zamknijOkno(); wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
-  if (b.kod === "za-duzo-prob") { zapamietajBlokade(b); rysujOkno("zablokowane", b); return; }
   rysujOkno("blad", b);
   const przycisk = id("okno-zamknij-koncowe");
   if (przycisk) przycisk.focus();
-}
-function zapamietajBlokade(b) {
-  const t = ms(b.odblokowanie);
-  app.blokadaDo = t === null ? Date.now() + 15 * 60 * 1000 : t;
 }
 async function wykonajAkcje() {
   if (OKNO.zajete) return;
@@ -5698,7 +5688,6 @@ async function wykonajAkcje() {
     return;
   }
   const b = bladZOdpowiedzi(odp);
-  if (b.kod === "za-duzo-prob") { zapamietajBlokade(b); rysujOkno("zablokowane", b); return; }
   if (b.kod === "sesja-wygasla") { zamknijOkno(); wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
   if (b.kod === "potwierdzenie-niezgodne") {
     const numer = OKNO.numer + 1;
@@ -5713,7 +5702,6 @@ async function wykonajAkcje() {
       return;
     }
     const b2 = bladZOdpowiedzi(ponowne);
-    if (b2.kod === "za-duzo-prob") { zapamietajBlokade(b2); rysujOkno("zablokowane", b2); return; }
     rysujOkno("blad", b2);
     return;
   }
@@ -5730,11 +5718,6 @@ function otworzOknoAkcji(kontekst) {
   OKNO.wywolujacy = document.activeElement;
   OKNO.zajete = false;
   if (!oknoAkcji.open) oknoAkcji.showModal();
-  if (Date.now() < app.blokadaDo) {
-    OKNO.odpowiedz = null;
-    rysujOkno("zablokowane", { odblokowanie: new Date(app.blokadaDo).toISOString(), komunikat: KOMUNIKATY_BLEDOW["za-duzo-prob"] });
-    return;
-  }
   przygotujAkcje();
 }
 oknoAkcji.addEventListener("cancel", (e) => {
@@ -5833,8 +5816,7 @@ function rysujLogowanie() {
   const wpisane = poprzednie ? poprzednie.value : "";
   const mialFokus = poprzednie && document.activeElement === poprzednie;
   const stan = opisPolaczeniaLogowania();
-  const blokada = Date.now() < app.blokadaDo ? "Było za dużo błędnych prób. Logowanie odblokuje się około " + godzina(new Date(app.blokadaDo).toISOString()) + "." : null;
-  const blad = blokada || (krok === "haslo" && app.hasloZablokowane && !app.bladLogowania ? KOMUNIKATY_BLEDOW["haslo-zablokowane"] : app.bladLogowania);
+  const blad = (krok === "haslo" && app.hasloZablokowane && !app.bladLogowania ? KOMUNIKATY_BLEDOW["haslo-zablokowane"] : app.bladLogowania);
   const trwa = app.logowanieTrwa;
   const bladWezel = h("p", { klasa: "blad-pola", id: "logowanie-blad", rola: "alert", hidden: blad ? null : true }, ikona("krytyczne"), h("span", { id: "logowanie-blad-tekst" }, blad || ""));
   const naglowek = (tytul) => h("div", null, h("p", { klasa: "k-kicker" }, "Stan serwerów Danaco"), h("h1", { klasa: "k-h2", id: "logowanie-tytul" }, tytul));
@@ -5878,8 +5860,8 @@ function rysujLogowanie() {
         h("input", { type: "text", klasa: "tylko-czytnik", autocomplete: "username", value: "wlasciciel", readonly: true, tabindex: "-1", "aria-hidden": "true" }),
         polaLogowania("Hasło", "logowanie-haslo", "password", "current-password"),
         bladWezel,
-        h("p", null, h("button", { type: "submit", klasa: "przycisk", id: "logowanie-zaloguj", disabled: trwa || !app.adres || !!blokada || app.hasloZablokowane ? true : null, opis: OPISY.przyciski.zaloguj }, trwa ? "Sprawdzam hasło…" : "Zaloguj się"))),
-      app.adres ? h("p", null, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", id: "logowanie-nie-pamietam", disabled: trwa || !!blokada ? true : null, opis: OPISY.przyciski.niePamietam, onclick: () => { rozpocznijReset(); } }, "Nie pamiętam hasła")) : null,
+        h("p", null, h("button", { type: "submit", klasa: "przycisk", id: "logowanie-zaloguj", disabled: trwa || !app.adres || app.hasloZablokowane ? true : null, opis: OPISY.przyciski.zaloguj }, trwa ? "Sprawdzam hasło…" : "Zaloguj się"))),
+      app.adres ? h("p", null, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", id: "logowanie-nie-pamietam", disabled: trwa ? true : null, opis: OPISY.przyciski.niePamietam, onclick: () => { rozpocznijReset(); } }, "Nie pamiętam hasła")) : null,
       app.adres ? null : h("p", { klasa: "logowanie-stan", rola: "status" }, ikona(stan.ikona), h("span", null, stan.tekst)),
     ];
   }
@@ -5899,7 +5881,6 @@ function wrocDoHasla(powod) {
 }
 function bladLogowania(odp, domyslny) {
   const b = bladZOdpowiedzi(odp);
-  if (b.kod === "za-duzo-prob") zapamietajBlokade(b);
   if (b.kod === "haslo-zablokowane") app.hasloZablokowane = true;
   if (b.kod === "logowanie-wygaslo") { wrocDoHasla(b.komunikat); return; }
   app.bladLogowania = b.kod === "zle-haslo" ? "Hasło jest nieprawidłowe. Wpisz je jeszcze raz." : (b.komunikat || domyslny) + (b.pomoc ? " " + b.pomoc : "");

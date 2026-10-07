@@ -89,15 +89,6 @@ function wykonanie(zadanie, wynik) {
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Akcja została wykonana.", szczegoly: { jednostka: "danaco-caddy.service", stan: "active", pod_stan: "running" } });
   }
   if (s === "zerwij") return zadanie.socket.destroy();
-  if (s === "zle-haslo-raz") {
-    return licznik.wykonaj === 1
-      ? odpowiedz(zadanie, wynik, 403, { ok: false, kod: "zle-haslo", komunikat: "Nieprawidłowe hasło." })
-      : odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Wykonano po ponownej próbie.", szczegoly: {} });
-  }
-  if (s === "blokada") {
-    const odblokowanie = new Date(Date.now() + 900000).toISOString().replace(/\.\d+Z$/, "Z");
-    return odpowiedz(zadanie, wynik, 429, { ok: false, kod: "za-duzo-prob", komunikat: "Zbyt wiele błędnych haseł z tego adresu. Spróbuj później.", odblokowanie });
-  }
   return odpowiedz(zadanie, wynik, 409, { ok: false, kod: s, komunikat: `Komunikat usługi dla kodu ${s}.` });
 }
 
