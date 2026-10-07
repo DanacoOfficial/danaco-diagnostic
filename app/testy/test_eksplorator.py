@@ -6,6 +6,7 @@ import stat
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import eksplorator as e
@@ -437,3 +438,43 @@ WYJATKI=()
         with self.assertRaises(BladPliku) as kontekst:
             e.zmien_nazwe("/lib/x86_64-linux-gnu", "x")
         self.assertEqual(kontekst.exception.kod, "sciezka-chroniona")
+
+
+class TestTresciZapisuPozaArgumentami(PrzypadekZKatalogiem):
+    """Argumenty procesu widać w `ps`, w dzienniku `sudo` (SSH) i w opisie jednostki `systemd-run`, więc treść pliku musi iść stdin."""
+
+    def uruchom_zapis(self, serwer: str) -> tuple[list[str], bytes]:
+        u = ustawienia_probne(self.katalog)
+        p = PlikiSerwerow(lambda: u, mock.Mock())
+        zarejestrowane: dict[str, Any] = {}
+
+        class Proces:
+            returncode = 0
+
+            def communicate(self, wejscie: bytes | None = None, timeout: float | None = None) -> tuple[bytes, bytes]:
+                zarejestrowane["stdin"] = wejscie
+                return b'{"sciezka": "/etc/x", "zmieniono_ns": "1-2-3-4", "rozmiar": 6}', b""
+
+        def uruchom(polecenie: list[str], **opcje: Any) -> Proces:
+            zarejestrowane["polecenie"] = polecenie
+            zarejestrowane["stdin_opcja"] = opcje.get("stdin")
+            return Proces()
+
+        p._uruchom = uruchom
+        p.json(serwer, "zapisz", {"sciezka": "/etc/x", "zmieniono_ns": "1-2-3-4"}, "TAJNA-TRESC".encode())
+        self.assertEqual(zarejestrowane["stdin_opcja"], subprocess.PIPE)
+        return zarejestrowane["polecenie"], zarejestrowane["stdin"]
+
+    def test_tresc_zapisu_idzie_przez_stdin_lokalnie(self) -> None:
+        polecenie, stdin = self.uruchom_zapis(ustawienia_probne(self.katalog).serwer)
+        self.assertEqual(stdin, b"TAJNA-TRESC")
+        self.assertNotIn("TAJNA-TRESC", " ".join(polecenie))
+
+    def test_tresc_zapisu_idzie_przez_stdin_przez_ssh(self) -> None:
+        u = ustawienia_probne(self.katalog)
+        inny = next((n.serwer for n in u.sasiedzi if n.ssh), None)
+        if inny is None:
+            self.skipTest("Ustawienia próbne nie mają sąsiada z SSH.")
+        polecenie, stdin = self.uruchom_zapis(inny)
+        self.assertEqual(stdin, b"TAJNA-TRESC")
+        self.assertNotIn("TAJNA-TRESC", " ".join(polecenie))
