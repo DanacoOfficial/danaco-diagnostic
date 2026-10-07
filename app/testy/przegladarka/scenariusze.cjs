@@ -1776,6 +1776,13 @@ async function scenariuszEdytoraBezPakietu(przegladarka) {
   await strona.locator("#edytor-pliku").press("Control+s");
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edytor: prosty edytor zapisuje", (await licznik()).zapis.tresc === "a\nb\n" && (await strona.locator(".plakietka-niezapisane").count()) === 0);
+  await stub("/_plik", { sciezka: "/etc/crlf.txt", tresc: "a\r\nb\r\n" });
+  await przejdz(strona, "#/serwer/danaco-nexus/edycja/" + encodeURIComponent("/etc/crlf.txt"));
+  await strona.locator("#edytor-pliku").waitFor({ timeout: 8000 });
+  await strona.locator("#edytor-pliku").fill("a\nb\nc\n");
+  await strona.locator("#edytor-pliku").press("Control+s");
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edytor: prosty edytor przywraca CRLF przy zapisie", (await licznik()).zapis.tresc === "a\r\nb\r\nc\r\n", JSON.stringify((await licznik()).zapis.tresc));
   await strona.locator("#edytor-pliku").fill("c\n");
   await strona.locator("a", { hasText: "Zamknij" }).click();
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
@@ -1809,6 +1816,157 @@ async function scenariuszEdytoraDostepnosci(przegladarka) {
   wynik("edytor: dostępność bez błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
 }
 
+async function scenariuszEdytoraPoprawek(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  strona.on("dialog", (d) => d.accept());
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  const komunikatStrony = () => strona.locator("#widok").innerText();
+
+  // Zakończenia wierszy: CRLF i CR wracają bajt w bajt, mieszane pytają o ujednolicenie.
+  await stub("/_plik", { sciezka: "/etc/crlf.txt", tresc: "a\r\nb\r\n" });
+  await otworzPlik(strona, "/etc/crlf.txt");
+  wynik("edytor: pasek stanu podaje CRLF", /UTF-8, CRLF/.test(await stanEdytora(strona)) && (await trescEdytora(strona)) === "a\nb\n" || /UTF-8, CRLF/.test(await stanEdytora(strona)));
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+Home");
+  await strona.keyboard.press("End");
+  await strona.keyboard.type("X");
+  await strona.keyboard.press("Control+s");
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edytor: plik CRLF po edycji jednego znaku zostaje CRLF bajt w bajt", (await licznik()).zapis.tresc === "aX\r\nb\r\n", JSON.stringify((await licznik()).zapis.tresc));
+  await stub("/_plik", { sciezka: "/etc/cr.txt", tresc: "a\rb\r" });
+  await otworzPlik(strona, "/etc/cr.txt");
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("Y");
+  await strona.keyboard.press("Control+s");
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edytor: plik z samymi CR zostaje z CR", (await licznik()).zapis.tresc === "a\rb\rY", JSON.stringify((await licznik()).zapis.tresc));
+  await stub("/_plik", { sciezka: "/etc/mieszany.txt", tresc: "a\r\nb\nc\n" });
+  await otworzPlik(strona, "/etc/mieszany.txt");
+  wynik("edytor: mieszane zakończenia wierszy mają ostrzeżenie", /mieszane zakończenia wierszy/.test(await komunikatStrony()) && (await strona.locator(".plakietka-niezapisane").count()) === 0);
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("d");
+  const probyPrzed = (await licznik()).proby;
+  await strona.keyboard.press("Control+s");
+  await strona.locator("#okno-edytora[open] button", { hasText: "Anuluj" }).click();
+  wynik("edytor: mieszane zakończenia: bez potwierdzenia nic nie jest wysyłane", (await licznik()).proby === probyPrzed);
+  await strona.keyboard.press("Control+s");
+  await strona.locator("#okno-edytora[open] button", { hasText: "Zapisz" }).click();
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edytor: mieszane zakończenia: po potwierdzeniu zapis z LF", (await licznik()).zapis.tresc === "a\nb\nc\nd");
+
+  // Plik krytyczny: ostrzeżenie, potwierdzenie przy zapisie, odmowa walidatora zostawia zmiany w edytorze.
+  await stub("/_plik", { sciezka: "/etc/sudoers.d/admin", tresc: "admin ALL=(ALL) NOPASSWD: ALL\n" });
+  await otworzPlik(strona, "/etc/sudoers.d/admin");
+  wynik("edytor: plik krytyczny ma ostrzeżenie przy otwarciu", /Plik krytyczny dla serwera/.test(await komunikatStrony()));
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("# nowy");
+  await strona.keyboard.press("Control+s");
+  await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
+  wynik("edytor: zapis pliku krytycznego pyta o potwierdzenie", /Zapisać plik krytyczny/.test(await strona.locator("#okno-edytora").innerText()));
+  const przedProba = (await licznik()).proby || 0;
+  await strona.locator("#okno-edytora button", { hasText: "Anuluj" }).click();
+  await strona.locator("#okno-edytora:not([open])").waitFor({ state: "attached", timeout: 4000 });
+  wynik("edytor: anulowanie potwierdzenia niczego nie wysyła", ((await licznik()).proby || 0) === przedProba);
+  await strona.keyboard.press("Control+s");
+  await strona.locator("#okno-edytora[open] button", { hasText: "Zapisz" }).click();
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edytor: potwierdzony zapis niesie dokładną ścieżkę pliku krytycznego", (await licznik()).zapis.potwierdzam_plik_krytyczny === "/etc/sudoers.d/admin");
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("BŁĄD");
+  await strona.keyboard.press("Control+s");
+  await strona.locator("#okno-edytora[open] button", { hasText: "Zapisz" }).click();
+  await strona.locator(".wielowierszowy").waitFor({ timeout: 8000 });
+  wynik("edytor: odmowa walidatora pokazuje jego wynik, a zmiany zostają w edytorze", /visudo/.test(await komunikatStrony()) && /błąd składni/.test(await komunikatStrony()) && /BŁĄD/.test(await trescEdytora(strona)) && (await strona.locator(".plakietka-niezapisane").count()) === 1);
+  await strona.locator("a", { hasText: "Zamknij" }).click();
+  await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
+
+  // Historia: wyjście po „Wstecz” nie dodaje wpisu, „Dalej” wraca do edytora.
+  await przejdz(strona, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/etc"));
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await strona.locator(".tabela-plikow tr", { hasText: "hosts" }).locator("a", { hasText: "Edytuj" }).click();
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  const dlugosc = await strona.evaluate(() => history.length);
+  await poleEdytora(strona).click();
+  await strona.keyboard.type("q");
+  await strona.evaluate(() => history.back());
+  await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
+  await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  wynik("edytor: „Wstecz” i „Odrzuć zmiany” lądują na liście bez nowego wpisu historii", /\/pliki\//.test(decodeURIComponent(await strona.evaluate(() => location.hash))) && (await strona.evaluate(() => history.length)) === dlugosc);
+  await strona.evaluate(() => history.forward());
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  wynik("edytor: „Dalej” wraca do edytora bez pytania, treść z serwera", (await strona.locator("#okno-edytora[open]").count()) === 0 && !/q/.test((await trescEdytora(strona)).split("\n")[0].slice(-1)));
+  await strona.evaluate(() => history.back());
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await strona.evaluate(() => history.forward());
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  await poleEdytora(strona).click();
+  await strona.keyboard.type("z");
+  await strona.evaluate(() => history.back());
+  await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
+  await strona.locator("#okno-edytora button", { hasText: "Zapisz i wyjdź" }).click();
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  wynik("edytor: „Wstecz” i „Zapisz i wyjdź” też nie dodają wpisu, dwukrotne Wstecz i Dalej działają", (await strona.evaluate(() => history.length)) === dlugosc && /z/.test((await licznik()).zapis.tresc));
+  await strona.evaluate(() => history.forward());
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  wynik("edytor: po zapisie „Dalej” otwiera zapisany plik", /z/.test(await trescEdytora(strona)));
+
+  // Szkic na telefon: przy ukryciu karty zmiany idą do sessionStorage i wracają po ponownym otwarciu.
+  await stub("/_plik", { sciezka: "/etc/szkic.txt", tresc: "pierwotna\n" });
+  await otworzPlik(strona, "/etc/szkic.txt");
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("moj szkic");
+  await strona.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
+  await strona.reload();
+  await naZywo(strona);
+  await strona.locator("button", { hasText: "Przywróć szkic" }).waitFor({ timeout: 10000 });
+  wynik("edytor: po ponownym otwarciu pliku strona proponuje przywrócenie szkicu", /niezapisane zmiany z poprzedniego otwarcia/.test(await komunikatStrony()) && !/zmienił się na serwerze/.test(await komunikatStrony()));
+  await strona.locator("button", { hasText: "Przywróć szkic" }).click();
+  wynik("edytor: przywrócony szkic wraca do edytora jako niezapisana zmiana", /moj szkic/.test(await trescEdytora(strona)) && (await strona.locator(".plakietka-niezapisane").count()) === 1 && (await strona.locator("button", { hasText: "Przywróć szkic" }).count()) === 0);
+  await strona.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
+  await stub("/_plik", { sciezka: "/etc/szkic.txt", tresc: "ktos zmienil\n" });
+  await strona.reload();
+  await naZywo(strona);
+  await strona.locator("button", { hasText: "Przywróć szkic" }).waitFor({ timeout: 10000 });
+  wynik("edytor: szkic starszy od wersji pliku ostrzega o zmianie na serwerze", /zmienił się na serwerze od zapisania szkicu/.test(await komunikatStrony()));
+  await strona.locator("button", { hasText: "Przywróć szkic" }).click();
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+s");
+  await strona.locator("button", { hasText: "Nadpisz plik moją wersją" }).waitFor({ timeout: 8000 });
+  wynik("edytor: zapis przywróconego szkicu starszej wersji zgłasza konflikt", true);
+  await strona.locator("button", { hasText: "Wczytaj wersję z serwera" }).click();
+  await strona.waitForFunction(() => /Wczytano wersję z serwera/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  await strona.reload();
+  await naZywo(strona);
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  wynik("edytor: po zapisie lub wczytaniu wersji szkic nie wraca", (await strona.locator("button", { hasText: "Przywróć szkic" }).count()) === 0);
+  wynik("edytor (poprawki): brak błędów skryptu i naruszeń polityki treści", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszEdytoraWTelefonie(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc: 400, wysokosc: 800 });
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await otworzPlik(strona, "/etc/hosts");
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+h");
+  const szerPanelu = await strona.locator(".cm-panel.cm-search").evaluate((p) => p.getBoundingClientRect().width);
+  const szerPola = await strona.locator(".cm-search input[name=search]").evaluate((p) => p.getBoundingClientRect().width);
+  const wysokosc = await strona.locator(".cm-panel.cm-search").evaluate((p) => p.getBoundingClientRect().height);
+  wynik("edytor w telefonie: pola szukaj i zamień na całą szerokość panelu", szerPola > szerPanelu * 0.8, `${szerPola} z ${szerPanelu}`);
+  wynik("edytor w telefonie: panel szukaj i zamień zajmuje niewiele miejsca", wysokosc < 230, String(wysokosc));
+  wynik("edytor w telefonie: strona nie przewija się poziomo", await strona.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+  wynik("edytor w telefonie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function czekajNaSerwerProbny() {
   for (let proba = 0; proba < 50; proba += 1) {
     try {
@@ -1836,7 +1994,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, edytor: null });

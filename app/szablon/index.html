@@ -294,6 +294,7 @@ a.nazwa-pliku:hover span { text-decoration: underline; }
 .edytor-narzedzia .przycisk.wlaczony { background: var(--przycisk-tlo); color: var(--przycisk-tekst); border-color: var(--przycisk-tlo); }
 .edytor-miejsce { min-width: 0; }
 .edytor-stan { padding: 6px 12px; border-top: 1px solid var(--linia); background: var(--powierzchnia-chlodna); color: var(--tekst-2); font-size: 0.75rem; }
+.wielowierszowy { white-space: pre-wrap; font: 400 0.8125rem/1.5 var(--kroj-mono); overflow-wrap: anywhere; }
 .plakietka-niezapisane { display: inline-block; padding: 2px 10px; border: 1px solid var(--zloto-linia); background: #FFFBEA; color: var(--zloto); font-size: 0.75rem; font-weight: 600; }
 .tabela-plikow .kol-nazwa { min-width: 11rem; }
 .filtry-kosza { margin-bottom: 12px; }
@@ -986,7 +987,7 @@ const app = {
     zaznaczone: new Set(), usuwanieZaznaczonych: false, bezKosza: null, szukanie: { wzor: "", trwa: false, wynik: null, blad: null } },
   kosz: { klucz: null, dane: null, blad: null, trwa: false, zajete: null, komunikat: null, wzor: "", skad: "", od: "", do: "", sortuj: "usunieto", malejaco: null, limit: 100,
     zaznaczone: new Set(), usuwany: null, usuwanieZaznaczonych: false, rozmiary: {}, rozmiaryTrwa: false, konflikt: null },
-  edycja: { klucz: null, dane: null, blad: null, trwa: false, tresc: "", zapisywanie: false, komunikat: null, podglad: null, pakiet: null, instancja: null, zmienione: false, konflikt: false, wyjscie: null },
+  edycja: { klucz: null, dane: null, blad: null, trwa: false, tresc: "", zapisywanie: false, komunikat: null, podglad: null, pakiet: null, instancja: null, zmienione: false, konflikt: false, wyjscie: null, pytanieZapisu: null, separator: "\n", zgodaSeparator: false, szkic: null },
   serwery: { formularz: { konto: "admin" }, dodawanie: null, blad: null, zajete: false, pobrano: false, czasomierz: null, usuwany: null, bladUsuwania: null },
   petla: null,
 };
@@ -1940,7 +1941,7 @@ function poZmianieAdresu() {
     // Przycisk „Wstecz”, menu albo zmiana adresu: adres wraca do edytora, a decyzję o zmianach podejmuje użytkownik.
     const cel = location.hash;
     history.replaceState(history.state, "", ostatniAdresStrony || "#");
-    zapytajOWyjscieZEdytora(cel);
+    zapytajOWyjscieZEdytora(cel, true);
     return;
   }
   ostatniAdresStrony = location.hash;
@@ -6113,21 +6114,82 @@ async function wczytajEdycje(t) {
   ed.trwa = klucz;
   if (ed.nowy) {
     ed.nowy = false;
-    Object.assign(ed, { trwa: false, klucz, dane: { sciezka: t.sciezka, zmieniono_ns: null, rozmiar: 0, nowy: true }, tresc: "", blad: null, komunikat: null, zmienione: false, konflikt: false });
+    Object.assign(ed, { trwa: false, klucz, dane: { sciezka: t.sciezka, zmieniono_ns: null, rozmiar: 0, nowy: true }, tresc: "", blad: null, komunikat: null, zmienione: false, konflikt: false, separator: "\n", zgodaSeparator: false, szkic: null });
+    ed.szkic = szkicDoPrzywrocenia(t, ed.dane);
     odswiezWidok();
     return;
   }
   const w = await zapytaniePlikow("/api/pliki/tekst", { serwer: t.serwer, sciezka: t.sciezka }, CZAS.limitStan * 5);
   if (ed.trwa !== klucz) return;
-  Object.assign(ed, { trwa: false, klucz, dane: w.ok ? w.dane : null, tresc: w.ok ? w.dane.tresc : "", blad: w.ok ? null : w.blad, kodBledu: w.ok ? null : w.kod, komunikat: null, zmienione: false, konflikt: false });
+  Object.assign(ed, { trwa: false, klucz, dane: w.ok ? w.dane : null, tresc: w.ok ? w.dane.tresc : "", blad: w.ok ? null : w.blad, kodBledu: w.ok ? null : w.kod, komunikat: null, zmienione: false, konflikt: false, szkic: null });
+  ed.separator = rozpoznajSeparatorTekstu(ed.tresc);
+  ed.zgodaSeparator = false;
+  if (w.ok) ed.szkic = szkicDoPrzywrocenia(t, w.dane);
   if (app.trasa && app.trasa.widok === "edycja") odswiezWidok();
+}
+// Zakończenia wierszy: "\n", "\r\n", "\r" albo "mieszane". Edytor kodu i prosty edytor tekstu pracują na wierszach rozdzielonych
+// znakiem \n, więc przy zapisie przywracamy zakończenia, które plik miał przy otwarciu (bajt w bajt).
+function rozpoznajSeparatorTekstu(tekst) {
+  const crlf = (tekst.match(/\r\n/g) || []).length;
+  const cr = (tekst.match(/\r(?!\n)/g) || []).length;
+  const lf = (tekst.match(/(?<!\r)\n/g) || []).length;
+  if ([crlf, cr, lf].filter((n) => n > 0).length > 1) return "mieszane";
+  return crlf > 0 ? "\r\n" : (cr > 0 ? "\r" : "\n");
 }
 function trescEdytora() {
   const ed = app.edycja;
   if (ed.instancja) return ed.instancja.edytor.tresc();
   const pole = id("edytor-pliku");
-  return pole ? pole.value : ed.tresc;
+  const tekst = pole ? pole.value : ed.tresc;
+  return ed.separator === "\r\n" || ed.separator === "\r" ? tekst.replace(/\r\n?|\n/g, ed.separator) : tekst;
 }
+
+/* ---------- Szkic niezapisanych zmian (telefon wyrzuca kartę z pamięci przy przełączeniu aplikacji) ---------- */
+
+const PREFIKS_SZKICU = "danaco-edytor-szkic|";
+function kluczSzkicu(t) { return PREFIKS_SZKICU + t.serwer + "|" + t.sciezka; }
+function zapiszSzkic() {
+  if (!edycjaNiezapisana()) return;
+  try {
+    sessionStorage.setItem(kluczSzkicu(app.trasa), JSON.stringify({ tresc: trescEdytora(), wersja: app.edycja.dane.zmieniono_ns }));
+  } catch (_) { /* brak pamięci karty albo za duży tekst: szkic jest tylko wygodą */ }
+}
+function usunSzkic(t) {
+  try { sessionStorage.removeItem(kluczSzkicu(t)); } catch (_) { /* jak wyżej */ }
+}
+function szkicDoPrzywrocenia(t, dane) {
+  let szkic = null;
+  try { szkic = JSON.parse(sessionStorage.getItem(kluczSzkicu(t)) || "null"); } catch (_) { szkic = null; }
+  if (!szkic || typeof szkic.tresc !== "string" || szkic.tresc === (dane.tresc || "")) {
+    if (szkic) usunSzkic(t);
+    return null;
+  }
+  return { tresc: szkic.tresc, wersja: szkic.wersja === undefined ? null : szkic.wersja, rozni: (szkic.wersja === undefined ? null : szkic.wersja) !== (dane.zmieniono_ns === undefined ? null : dane.zmieniono_ns) };
+}
+function przywrocSzkic(t) {
+  const ed = app.edycja;
+  const szkic = ed.szkic;
+  if (!szkic) return;
+  // Gdy plik zmienił się po zapisaniu szkicu, szkic zachowuje starą wersję, więc zapis zgłosi konflikt zamiast po cichu nadpisać cudze zmiany.
+  if (szkic.rozni) ed.dane = Object.assign({}, ed.dane, { zmieniono_ns: szkic.wersja });
+  ed.szkic = null;
+  usunSzkic(t);
+  if (ed.instancja) ed.instancja.edytor.zastapTresc(szkic.tresc);
+  else {
+    ed.tresc = szkic.tresc;
+    const pole = id("edytor-pliku");
+    if (pole) pole.value = szkic.tresc;
+    ed.zmienione = true;
+  }
+  odswiezWidok();
+}
+function odrzucSzkic(t) {
+  app.edycja.szkic = null;
+  usunSzkic(t);
+  odswiezWidok();
+}
+window.addEventListener("pagehide", zapiszSzkic);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") zapiszSzkic(); });
 function edycjaNiezapisana() {
   const ed = app.edycja;
   return !!(app.trasa && app.trasa.widok === "edycja" && ed.zmienione && ed.dane && !ed.dane.kosz);
@@ -6159,12 +6221,22 @@ async function zapiszEdycje(t) {
     odswiezWidok();
     return false;
   }
+  const powody = [];
+  if (ed.dane.krytyczny) powody.push("krytyczny");
+  if (ed.separator === "mieszane" && !ed.zgodaSeparator) powody.push("mieszane");
+  if (powody.length) {
+    if (!(await zapytajOZapis(powody))) return false;
+    if (powody.includes("mieszane")) ed.zgodaSeparator = true;
+  }
   ed.zapisywanie = true;
   ed.komunikat = null;
   odswiezWidok();
-  const w = await zapytaniePlikow("/api/pliki/zapisz", { serwer: t.serwer, sciezka: t.sciezka, tresc, zmieniono_ns: ed.dane.zmieniono_ns });
+  const zadanie = { serwer: t.serwer, sciezka: t.sciezka, tresc, zmieniono_ns: ed.dane.zmieniono_ns };
+  if (ed.dane.krytyczny) zadanie.potwierdzam_plik_krytyczny = t.sciezka;
+  const w = await zapytaniePlikow("/api/pliki/zapisz", zadanie);
   ed.zapisywanie = false;
   if (w.ok) {
+    usunSzkic(t);
     ed.dane = Object.assign({}, ed.dane, { zmieniono_ns: w.dane.zmieniono_ns, rozmiar: w.dane.rozmiar, nowy: false });
     if (ed.instancja) ed.instancja.edytor.oznaczZapisane(tresc);
     else ed.zmienione = trescEdytora() !== tresc;
@@ -6256,14 +6328,15 @@ function zamontujEdytor(t) {
   });
   ed.instancja = { klucz, edytor };
   ed.zmienione = false;
+  if (ed.szkic) odswiezWidok();
 }
 
 /* ---------- Niezapisane zmiany: pytanie przy opuszczaniu edytora ---------- */
 
 const oknoEdytora = id("okno-edytora");
 let ostatniAdresStrony = location.hash;
-function zapytajOWyjscieZEdytora(cel) {
-  app.edycja.wyjscie = { cel };
+function zapytajOWyjscieZEdytora(cel, przezCofniecie) {
+  app.edycja.wyjscie = { cel, przezCofniecie: !!przezCofniecie };
   ukryjDymek();
   rysujOknoEdytora();
   if (!oknoEdytora.open) oknoEdytora.showModal();
@@ -6276,21 +6349,59 @@ function zamknijOknoEdytora() {
 async function rozstrzygnijWyjscie(wybor) {
   const wyjscie = app.edycja.wyjscie;
   if (!wyjscie) return;
-  if (wybor === "zapisz") {
-    const ok = await zapiszEdycje(app.trasa);
-    if (!ok) { zamknijOknoEdytora(); return; }
-  }
   app.edycja.wyjscie = null;
   zamknijOknoEdytora();
-  if (wybor === "zapisz" || wybor === "odrzuc") {
+  if (wybor === "zapisz") {
+    if (!(await zapiszEdycje(app.trasa))) return;
+  } else if (wybor === "odrzuc") {
     app.edycja.zmienione = false;
+    usunSzkic(app.trasa);
+  } else {
+    return;
+  }
+  if (wyjscie.przezCofniecie) {
+    // Wyjście po „Wstecz”: ten wpis historii dostaje adres docelowy, żeby nie przybył nowy, a „Dalej” znów prowadziło do edytora.
+    history.replaceState(history.state, "", wyjscie.cel);
+    poZmianieAdresu();
+  } else {
     location.hash = wyjscie.cel;
   }
 }
+function zapytajOZapis(powody) {
+  return new Promise((gotowe) => {
+    app.edycja.pytanieZapisu = { powody, gotowe };
+    ukryjDymek();
+    rysujOknoEdytora();
+    if (!oknoEdytora.open) oknoEdytora.showModal();
+    const przycisk = id("edytor-zapisz-potwierdz");
+    if (przycisk) przycisk.focus();
+  });
+}
+function rozstrzygnijZapis(zgoda) {
+  const pytanie = app.edycja.pytanieZapisu;
+  if (!pytanie) return;
+  app.edycja.pytanieZapisu = null;
+  zamknijOknoEdytora();
+  pytanie.gotowe(zgoda);
+}
 function rysujOknoEdytora() {
   const wyjscie = app.edycja.wyjscie;
-  if (!wyjscie) { oknoEdytora.replaceChildren(); return; }
+  const pytanie = app.edycja.pytanieZapisu;
   const nazwa = app.trasa && app.trasa.sciezka ? app.trasa.sciezka.split("/").pop() : "pliku";
+  if (pytanie) {
+    oknoEdytora.replaceChildren(h("div", { klasa: "okno-wnetrze" },
+      h("div", { klasa: "okno-naglowek" },
+        h("div", null, h("p", { klasa: "k-kicker" }, "Edytor"), h("h2", { id: "okno-edytora-tytul" }, pytanie.powody.includes("krytyczny") ? "Zapisać plik krytyczny?" : "Zapisać zmienione zakończenia wierszy?")),
+        h("button", { type: "button", klasa: "przycisk-ikona", "aria-label": "Zamknij okno", onclick: () => rozstrzygnijZapis(false) }, ikona("zamknij"))),
+      h("div", { klasa: "okno-tresc" },
+        pytanie.powody.includes("krytyczny") ? h("p", { klasa: "okno-pytanie-w-tresci" }, nazwa + " wpływa na działanie serwera. Przed podmianą zmiana zostanie sprawdzona programem narzędziowym, a błędna będzie odrzucona.") : null,
+        pytanie.powody.includes("mieszane") ? h("p", { klasa: "okno-pytanie-w-tresci" }, "Plik miał różne zakończenia wierszy. Zapis ujednolici je do LF.") : null),
+      h("div", { klasa: "okno-stopka" },
+        h("button", { type: "button", klasa: "przycisk przycisk-obrys", onclick: () => rozstrzygnijZapis(false) }, "Anuluj"),
+        h("button", { type: "button", klasa: pytanie.powody.includes("krytyczny") ? "przycisk przycisk-niebezpieczny" : "przycisk", id: "edytor-zapisz-potwierdz", onclick: () => rozstrzygnijZapis(true) }, "Zapisz"))));
+    return;
+  }
+  if (!wyjscie) { oknoEdytora.replaceChildren(); return; }
   oknoEdytora.replaceChildren(h("div", { klasa: "okno-wnetrze" },
     h("div", { klasa: "okno-naglowek" },
       h("div", null, h("p", { klasa: "k-kicker" }, "Edytor"), h("h2", { id: "okno-edytora-tytul" }, "Masz niezapisane zmiany")),
@@ -6304,6 +6415,9 @@ function rysujOknoEdytora() {
 oknoEdytora.addEventListener("close", () => {
   // Zdarzenie zamknięcia może dotrzeć dopiero po ponownym otwarciu okna; wtedy nie wolno go wyczyścić.
   if (oknoEdytora.open) return;
+  const pytanie = app.edycja.pytanieZapisu;
+  app.edycja.pytanieZapisu = null;
+  if (pytanie) pytanie.gotowe(false);
   app.edycja.wyjscie = null;
   oknoEdytora.replaceChildren();
 });
@@ -6364,12 +6478,21 @@ function widokEdycji(t) {
     zaladujPakietEdytora().then((ok) => { ed.pakiet = ok ? "gotowy" : "blad"; if (app.trasa && app.trasa.widok === "edycja") odswiezWidok(); });
   }
   const kom = ed.komunikat ? h("div", { klucz: "kom-edycji" },
-    h("p", { klasa: ed.komunikat.ok ? "sukces-okna" : "blad-pola", rola: ed.komunikat.ok ? "status" : "alert" }, ikona(ed.komunikat.ok ? "ok" : "krytyczne"), h("span", null, ed.komunikat.tekst)),
+    h("p", { klasa: ed.komunikat.ok ? "sukces-okna" : "blad-pola", rola: ed.komunikat.ok ? "status" : "alert" }, ikona(ed.komunikat.ok ? "ok" : "krytyczne"), h("span", { klasa: ed.komunikat.tekst.includes("\n") ? "wielowierszowy" : null }, ed.komunikat.tekst)),
     ed.komunikat.kopia ? h("p", { klasa: "rzad-przyciskow" },
       ed.konflikt ? [
         h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", onclick: () => nadpiszEdycje(t) }, "Nadpisz plik moją wersją"),
         h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => wczytajWersjeSerwera(t) }, "Wczytaj wersję z serwera")] : null,
       h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzLokalnie(nazwa, trescEdytora()) }, "Zapisz kopię na komputerze")) : null) : null;
+  const ostrzezenia = [];
+  if (ed.dane.krytyczny && !tylkoOdczyt) ostrzezenia.push(komunikat("uwaga", "Plik krytyczny dla serwera. Zapis wymaga potwierdzenia i przechodzi sprawdzenie programem narzędziowym."));
+  if (ed.separator === "mieszane" && !tylkoOdczyt) ostrzezenia.push(komunikat("uwaga", "Plik ma mieszane zakończenia wierszy. Zapis ujednolici je do LF i poprosi o potwierdzenie."));
+  if (ed.szkic && !tylkoOdczyt && (ed.pakiet === "blad" || ed.instancja)) {
+    ostrzezenia.push(komunikat("info", "Są niezapisane zmiany z poprzedniego otwarcia tego pliku." + (ed.szkic.rozni ? " Plik zmienił się na serwerze od zapisania szkicu." : ""),
+      h("p", { klasa: "rzad-przyciskow" },
+        h("button", { type: "button", klasa: "przycisk przycisk-maly", onclick: () => przywrocSzkic(t) }, "Przywróć szkic"),
+        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => odrzucSzkic(t) }, "Odrzuć szkic"))));
+  }
   let pole;
   if (ed.pakiet === "gotowy") pole = h("div", { id: "edytor-gospodarz", klasa: "edytor-gospodarz", klucz: "edytor-gospodarz|" + klucz, "data-bez-dzieci": "" });
   else if (ed.pakiet === "blad") pole = h("div", { klucz: "edytor-awaryjny|" + klucz }, komunikat("uwaga", "Edytor kodu się nie wczytał, więc działa prosty edytor tekstu."), awaryjnePoleEdycji(t, klucz, nazwa, tylkoOdczyt));
@@ -6383,6 +6506,7 @@ function widokEdycji(t) {
           !ed.dane.nowy ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
           h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Zamknij"))),
       tylkoOdczyt ? komunikat("info", "To jest kosz, tylko do odczytu. Żeby zmienić plik, najpierw przywróć go.", h("p", null, h("a", { href: adresObszaru(t.serwer, "kosz") }, "Wróć do kosza"))) : null,
+      ostrzezenia.map((o, i) => h("div", { klucz: "ostrzezenie-edycji|" + i }, o)),
       kom,
       pole)],
   });

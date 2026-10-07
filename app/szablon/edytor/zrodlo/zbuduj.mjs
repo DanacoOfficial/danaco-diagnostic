@@ -15,6 +15,7 @@ await build({
   globalName: "DanacoEdytor",
   target: "es2020",
   legalComments: "none",
+  banner: { js: "/* Danaco Diagnostic: edytor kodu oparty na CodeMirror 6 (MIT) i pakietach Lezer. Teksty licencji: /edytor-licencje.txt */" },
   logLevel: "info",
 });
 

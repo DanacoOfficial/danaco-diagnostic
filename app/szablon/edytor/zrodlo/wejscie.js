@@ -209,6 +209,13 @@ const motyw = EditorView.theme({
   ".cm-panel.cm-search br": { display: "none" },
   ".cm-panel.cm-search label": { display: "inline-flex", alignItems: "center", gap: "4px", color: "var(--tekst-2, #5A6573)", fontSize: "0.75rem" },
   ".cm-panel.cm-search [name=close]": { position: "absolute", top: "6px", right: "8px", border: "0", background: "none", fontSize: "1.25rem", lineHeight: "1", cursor: "pointer", color: "var(--tekst-silny, #18233B)", padding: "4px 8px" },
+  "@media (max-width: 520px)": {
+    ".cm-panel.cm-search": { padding: "6px 30px 6px 6px", gap: "4px 6px" },
+    ".cm-panel.cm-search input[name=search], .cm-panel.cm-search input[name=replace]": { flex: "1 1 100%", minWidth: "0", boxSizing: "border-box" },
+    ".cm-panel.cm-search .cm-button": { minHeight: "32px", padding: "0 8px", flex: "1 1 auto" },
+    ".cm-panel.cm-search label": { fontSize: "0.6875rem", flex: "1 1 auto" },
+    ".cm-dialog": { padding: "6px 30px 6px 6px" },
+  },
   ".cm-textfield": { minHeight: "34px", padding: "0 10px", border: "1px solid var(--linia-mocna, #C3CCD6)", background: "var(--powierzchnia, #FFFFFF)", color: "var(--tekst-silny, #18233B)", font: "inherit", borderRadius: "0" },
   ".cm-textfield:focus-visible": { outline: "2px solid var(--fokus, #8A6E00)", outlineOffset: "1px" },
   ".cm-button": { minHeight: "34px", padding: "0 12px", border: "1px solid var(--linia-mocna, #C3CCD6)", backgroundImage: "none", backgroundColor: "var(--powierzchnia, #FFFFFF)", color: "var(--tekst-silny, #18233B)", font: "600 0.75rem/1 var(--kroj-tresci, system-ui, sans-serif)", cursor: "pointer", borderRadius: "0" },
@@ -273,13 +280,33 @@ function przycisk(tekst, opis, dzialanie) {
   return el;
 }
 
+/** Zakończenia wierszy tekstu: "\n", "\r\n", "\r" albo "mieszane" (kilka rodzajów naraz). */
+export function rozpoznajSeparator(tekst) {
+  const crlf = (tekst.match(/\r\n/g) || []).length;
+  const cr = (tekst.match(/\r(?!\n)/g) || []).length;
+  const lf = (tekst.match(/(?<!\r)\n/g) || []).length;
+  const rodzaje = [crlf, cr, lf].filter((n) => n > 0).length;
+  if (rodzaje > 1) return "mieszane";
+  if (crlf > 0) return "\r\n";
+  if (cr > 0) return "\r";
+  return "\n";
+}
+
+const ETYKIETY_SEPARATOROW = { "\n": "LF", "\r\n": "CRLF", "\r": "CR", mieszane: "LF (ujednolicone)" };
+
 /**
  * Tworzy edytor w elemencie `rodzic`.
  * opcje: tresc, nazwa (do rozpoznania języka), tylkoOdczyt, przyZapisie(), przyZmianie(zmieniony).
+ * Treść z samymi CRLF albo samymi CR zachowuje swoje zakończenia wierszy (`tresc()` oddaje je bajt w bajt); treść
+ * mieszana jest ujednolicana do LF.
  */
 export function utworz(opcje) {
   const { rodzic, nazwa, tylkoOdczyt = false } = opcje;
-  const poczatkowa = String(opcje.tresc || "");
+  const surowa = String(opcje.tresc || "");
+  const separator = rozpoznajSeparator(surowa);
+  const ustalony = separator === "\r\n" || separator === "\r" ? separator : null;
+  const normalizuj = (tekst) => (ustalony ? String(tekst) : String(tekst).replace(/\r\n?/g, "\n"));
+  const poczatkowa = normalizuj(surowa);
   let zapisana = poczatkowa;
   let ostatnioZmieniony = false;
   let jezyk = rozpoznajJezyk(nazwa, poczatkowa);
@@ -338,7 +365,7 @@ export function utworz(opcje) {
       zaznaczone ? "zaznaczono znaków: " + zaznaczone : null,
       "wierszy: " + stan.doc.lines,
       jezyk && JEZYKI[jezyk] ? JEZYKI[jezyk].nazwa : "Zwykły tekst",
-      "UTF-8",
+      "UTF-8, " + ETYKIETY_SEPARATOROW[separator],
     ].filter(Boolean);
     const tekst = czesci.join(" · ");
     if (pasekStanu.textContent !== tekst) pasekStanu.textContent = tekst;
@@ -347,7 +374,7 @@ export function utworz(opcje) {
   }
 
   function sprawdzZmiane() {
-    const zmieniony = widok.state.doc.toString() !== zapisana;
+    const zmieniony = widok.state.sliceDoc() !== zapisana;
     if (zmieniony !== ostatnioZmieniony) {
       ostatnioZmieniony = zmieniony;
       if (opcje.przyZmianie) opcje.przyZmianie(zmieniony);
@@ -374,6 +401,7 @@ export function utworz(opcje) {
     indentUnit.of("    "),
     EditorState.tabSize.of(4),
     EditorState.phrases.of(NAPISY),
+    ...(ustalony ? [EditorState.lineSeparator.of(ustalony)] : []),
     search({ top: true }),
     keymap.of([
       { key: "Mod-s", run: zapisz, preventDefault: true },
@@ -430,15 +458,20 @@ export function utworz(opcje) {
   odswiezStan();
 
   return {
-    tresc: () => widok.state.doc.toString(),
-    czyZmieniony: () => widok.state.doc.toString() !== zapisana,
+    tresc: () => widok.state.sliceDoc(),
+    separator: () => separator,
+    czyZmieniony: () => widok.state.sliceDoc() !== zapisana,
     oznaczZapisane(tekst) {
-      zapisana = tekst === undefined ? widok.state.doc.toString() : String(tekst);
+      zapisana = tekst === undefined ? widok.state.sliceDoc() : normalizuj(tekst);
       sprawdzZmiane();
     },
     ustawTresc(tekst) {
-      zapisana = String(tekst);
+      zapisana = normalizuj(tekst);
       widok.dispatch({ changes: { from: 0, to: widok.state.doc.length, insert: zapisana } });
+      sprawdzZmiane();
+    },
+    zastapTresc(tekst) {
+      widok.dispatch({ changes: { from: 0, to: widok.state.doc.length, insert: normalizuj(tekst) } });
       sprawdzZmiane();
     },
     ustawNazwe(nowa) {

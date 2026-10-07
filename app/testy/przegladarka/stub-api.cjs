@@ -361,10 +361,15 @@ http.createServer((zadanie, wynik) => {
         const s = cialo && cialo.sciezka;
         if (pliki.pliki[s] === null) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-binarny", komunikat: "To nie jest plik tekstowy. Możesz go pobrać." });
         if (typeof pliki.pliki[s] !== "string") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
-        return odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {}));
+        return odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {}, s.startsWith("/etc/sudoers") ? { krytyczny: true } : {}));
       }
       case "/api/pliki/zapisz": {
         const s = cialo.sciezka;
+        licznik.proby = (licznik.proby || 0) + 1;
+        if (s.startsWith("/etc/sudoers")) {
+          if (cialo.potwierdzam_plik_krytyczny !== s) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-krytyczny", komunikat: `${s} to plik krytyczny dla serwera. Potwierdź zapis dokładną ścieżką pliku.` });
+          if (/BŁĄD/.test(cialo.tresc)) return odpowiedz(zadanie, wynik, 422, { ok: false, kod: "walidacja-nieudana", komunikat: "Program visudo odrzucił zmianę (kod 1); plik nie został zapisany.\n/tmp/sudoers: błąd składni w wierszu 1" });
+        }
         if (cialo.zmieniono_ns !== null && cialo.zmieniono_ns !== String(czasPliku[s] || 1)) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-zmieniony", komunikat: "Plik zmienił się po otwarciu. Otwórz go ponownie, żeby nie nadpisać zmian." });
         const nowy = !(s in pliki.pliki);
         pliki.pliki[s] = cialo.tresc;

@@ -15,7 +15,7 @@ jego skrót SHA-256 (liczony w `danaco_diagnostic/strona.py` przy każdym wygene
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
 | `edytor.js` | zbudowany pakiet (zmienna globalna `DanacoEdytor`, funkcja `utworz`), ok. 690 kB, ładowany leniwie | `zrodlo/zbuduj.sh` | tak |
-| `licencje.txt` | pełne teksty licencji wszystkich pakietów zawartych w `edytor.js` | `zrodlo/zbuduj.mjs` | tak |
+| `licencje.txt` | pełne teksty licencji wszystkich pakietów zawartych w `edytor.js`, podawane pod `/edytor-licencje.txt` | `zrodlo/zbuduj.mjs` | tak |
 | `zrodlo/` | kod wejściowy, wersje pakietów i skrypt budowy (opis: `zrodlo/README.md`) | admin | tak |
 
 ## Sprzątanie

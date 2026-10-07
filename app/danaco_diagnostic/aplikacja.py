@@ -14,6 +14,9 @@ KATALOG = Path("szablon") / "aplikacja"
 PLIK_EDYTORA = Path("szablon") / "edytor" / "edytor.js"
 ADRES_EDYTORA = "/edytor.js"
 TYP_EDYTORA = "text/javascript; charset=utf-8"
+PLIK_LICENCJI_EDYTORA = Path("szablon") / "edytor" / "licencje.txt"
+ADRES_LICENCJI_EDYTORA = "/edytor-licencje.txt"
+TYP_LICENCJI_EDYTORA = "text/plain; charset=utf-8"
 ZNACZNIK_WERSJI = "{{WERSJA}}"
 PLIKI = {
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
@@ -30,10 +33,12 @@ class Aplikacja:
     def __init__(self, katalog_aplikacji: Path) -> None:
         self.katalog = katalog_aplikacji / KATALOG
         self.plik_edytora = katalog_aplikacji / PLIK_EDYTORA
+        self.plik_licencji = katalog_aplikacji / PLIK_LICENCJI_EDYTORA
 
-    def edytor(self) -> tuple[bytes, str]:
-        """Pakiet edytora kodu, ładowany przez stronę dopiero przy otwarciu pliku; treść i skrót SHA-256 do nagłówka ETag."""
-        tresc = self.plik_edytora.read_bytes()
+    def edytor(self, licencje: bool = False) -> tuple[bytes, str]:
+        """Pakiet edytora kodu (albo teksty licencji bibliotek w nim zawartych), ładowany przez stronę dopiero przy otwarciu pliku;
+        treść i skrót SHA-256 do nagłówka ETag."""
+        tresc = (self.plik_licencji if licencje else self.plik_edytora).read_bytes()
         return tresc, hashlib.sha256(tresc).hexdigest()
 
     def odczytaj(self, sciezka: str) -> tuple[bytes, str] | None:

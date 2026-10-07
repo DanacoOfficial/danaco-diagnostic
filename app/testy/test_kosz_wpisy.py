@@ -445,6 +445,25 @@ class TestKoszTylkoDoOdczytu(PodstawaKosza):
             self.wykonaj("nazwa", {"sciezka": str(self.katalog / "skrot" / katalog.relative_to(self.kosz)), "nowa": "b"})
         self.assertEqual(kontekst.exception.kod, "kosz-tylko-odczyt")
 
+    def test_zapis_przez_dowiazanie_do_pliku_w_koszu_odrzucony(self) -> None:
+        katalog = self.wpis(self.zrodlo, "k", None)
+        (katalog / "a.txt").write_text("a", encoding="utf-8")
+        os.symlink(katalog / "a.txt", self.katalog / "skrot.txt")
+        with self.assertRaises(BladPliku) as kontekst:
+            self.wykonaj("zapisz", {"sciezka": str(self.katalog / "skrot.txt"), "zmieniono_ns": "1-1-1-1"})
+        self.assertEqual(kontekst.exception.kod, "kosz-tylko-odczyt")
+        os.symlink(katalog, self.katalog / "skrot-katalogu")
+        with self.assertRaises(BladPliku) as kontekst:
+            self.wykonaj("wyslij", {"katalog": str(self.katalog / "skrot-katalogu"), "nazwa": "a.txt", "rozmiar": 0, "nadpisz": True})
+        self.assertEqual(kontekst.exception.kod, "kosz-tylko-odczyt")
+        self.assertEqual((katalog / "a.txt").read_text(encoding="utf-8"), "a")
+
+    def test_odczyt_przez_dowiazanie_do_kosza_jest_oznaczony_jako_kosz(self) -> None:
+        katalog = self.wpis(self.zrodlo, "k", None)
+        (katalog / "a.txt").write_text("a", encoding="utf-8")
+        os.symlink(katalog / "a.txt", self.katalog / "skrot.txt")
+        self.assertIs(self.wykonaj("tekst", {"sciezka": str(self.katalog / "skrot.txt")}).get("kosz"), True)
+
     def test_odczyt_dziala_i_jest_oznaczony(self) -> None:
         katalog = self.wpis(self.zrodlo, "k", None)
         (katalog / "a.txt").write_text("a", encoding="utf-8")

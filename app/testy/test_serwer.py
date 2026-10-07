@@ -708,6 +708,19 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
         self.assertEqual((status, pusta, naglowki2["etag"]), (304, b"", naglowki["etag"]))
         self.assertEqual(self.zapytanie("GET", "/edytor.js", naglowki={"If-None-Match": '"inny"'})[0], 200)
 
+    def test_licencje_edytora_jawne_z_etagiem_i_odnosnikiem_w_pakiecie(self) -> None:
+        status, naglowki, tresc = self.zapytanie("GET", "/edytor-licencje.txt")
+        self.assertEqual(status, 200)
+        self.assertTrue(naglowki["content-type"].startswith("text/plain"), naglowki["content-type"])
+        self.assertEqual(naglowki["cache-control"], "no-cache")
+        self.assertIn(b"MIT", tresc)
+        self.assertEqual(self.zapytanie("GET", "/edytor-licencje.txt", naglowki={"If-None-Match": naglowki["etag"]})[0], 304)
+        pakiet = self.zapytanie("GET", "/edytor.js")[2].decode("utf-8")
+        self.assertIn("/edytor-licencje.txt", pakiet[:400])
+
+    def test_limit_zapisu_jest_mniejszy_niz_limit_bramy(self) -> None:
+        self.assertLess(serwer.MAKS_TRESC_ZAPISU_B, 12 * 1000 * 1000)
+
     def test_pakiet_edytora_dla_strony_z_dozwolonego_zrodla_ma_naglowki_cors(self) -> None:
         _, naglowki, _ = self.zapytanie("GET", "/edytor.js", naglowki={"Origin": "null"})
         self.assertEqual(naglowki.get("access-control-allow-origin"), "null")
