@@ -195,9 +195,9 @@ def _czestotliwosc(sekundy: float) -> str:
 
 
 def _czas_po(sekundy: float) -> str:
-    """Odstęp w mianowniku: „2 minuty”, „1 godzina”, „90 sekund” (dla „… po uruchomieniu serwera”)."""
-    jednostki = ((86400, "doba", "doby", "dób"), (3600, "godzina", "godziny", "godzin"), (60, "minuta", "minuty", "minut"),
-                 (1, "sekunda", "sekundy", "sekund"))
+    """Odstęp w bierniku: „2 minuty”, „1 godzinę”, „90 sekund” (dla „… po uruchomieniu serwera”)."""
+    jednostki = ((86400, "dobę", "doby", "dób"), (3600, "godzinę", "godziny", "godzin"), (60, "minutę", "minuty", "minut"),
+                 (1, "sekundę", "sekundy", "sekund"))
     calkowite = round(sekundy)
     for wielkosc, jeden, kilka, wiele in jednostki:
         if calkowite >= wielkosc and calkowite % wielkosc == 0:
@@ -344,7 +344,8 @@ def opisz_monotoniczny(rodzaj: str, czas: str) -> str:
     if rodzaj == "OnUnitInactiveUSec":
         return f"{_czas_po(sekundy)} po zakończeniu poprzedniego przebiegu"
     if rodzaj in ("OnBootUSec", "OnStartupUSec"):
-        return f"{_czas_po(sekundy)} po uruchomieniu serwera" if rodzaj == "OnBootUSec" else f"{_czas_po(sekundy)} po starcie systemu"
+        # Dla timerów systemowych start menedżera systemd (OnStartupUSec) to chwila uruchomienia serwera, więc opis jest jeden.
+        return f"{_czas_po(sekundy)} po uruchomieniu serwera"
     if rodzaj == "OnActiveUSec":
         return f"jednorazowo, {_czas_po(sekundy)} po włączeniu timera"
     return f"według harmonogramu: {rodzaj}={czas}"

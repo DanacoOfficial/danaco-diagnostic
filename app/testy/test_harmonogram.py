@@ -122,7 +122,10 @@ class TestOpisuMonotonicznego(unittest.TestCase):
     def test_po_starcie_i_zakonczeniu(self) -> None:
         self.assertEqual(self.opis("OnBootUSec", "2min"), "2 minuty po uruchomieniu serwera")
         self.assertEqual(self.opis("OnBootUSec", "15min"), "15 minut po uruchomieniu serwera")
-        self.assertEqual(self.opis("OnStartupUSec", "1h"), "1 godzina po starcie systemu")
+        self.assertEqual(self.opis("OnStartupUSec", "1h"), "1 godzinę po uruchomieniu serwera")
+        self.assertEqual(self.opis("OnStartupUSec", "1min"), "1 minutę po uruchomieniu serwera")
+        self.assertEqual(self.opis("OnBootUSec", "1d"), "1 dobę po uruchomieniu serwera")
+        self.assertEqual(self.opis("OnUnitInactiveUSec", "1s"), "1 sekundę po zakończeniu poprzedniego przebiegu")
         self.assertEqual(self.opis("OnUnitInactiveUSec", "30min"), "30 minut po zakończeniu poprzedniego przebiegu")
         self.assertEqual(self.opis("OnActiveUSec", "30s"), "jednorazowo, 30 sekund po włączeniu timera")
 
