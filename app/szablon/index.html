@@ -6138,7 +6138,7 @@ function komunikatZapisuEdycji(w) {
   return w.blad;
 }
 function pobierzLokalnie(nazwa, tresc) {
-  const adres = URL.createObjectURL(new Blob([tresc], { type: "text/plain;charset=utf-8" }));
+  const adres = URL.createObjectURL(new Blob([tresc], { type: "application/octet-stream" }));
   const a = document.createElement("a");
   a.href = adres;
   a.download = nazwa;
@@ -6302,6 +6302,8 @@ function rysujOknoEdytora() {
       h("button", { type: "button", klasa: "przycisk", id: "edytor-wroc", onclick: () => rozstrzygnijWyjscie(null) }, "Wróć do edycji"))));
 }
 oknoEdytora.addEventListener("close", () => {
+  // Zdarzenie zamknięcia może dotrzeć dopiero po ponownym otwarciu okna; wtedy nie wolno go wyczyścić.
+  if (oknoEdytora.open) return;
   app.edycja.wyjscie = null;
   oknoEdytora.replaceChildren();
 });

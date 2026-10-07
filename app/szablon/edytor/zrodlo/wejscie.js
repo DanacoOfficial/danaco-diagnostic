@@ -138,7 +138,7 @@ const PO_ROZSZERZENIU = {
 const PO_NAZWIE = {
   caddyfile: "caddyfile", dockerfile: "dockerfile", containerfile: "dockerfile",
   ".bashrc": "bash", ".bash_profile": "bash", ".bash_aliases": "bash", ".profile": "bash", ".zshrc": "bash", ".zprofile": "bash",
-  ".env": "ini", ".gitconfig": "ini", ".gitignore": "ini", crontab: "bash", fstab: "ini", hosts: "ini", sudoers: "ini",
+  ".env": "ini", ".gitconfig": "ini", ".gitignore": "ini", crontab: "bash",
   makefile: "bash", "nginx.conf": "nginx",
 };
 
@@ -214,7 +214,10 @@ const motyw = EditorView.theme({
   ".cm-button": { minHeight: "34px", padding: "0 12px", border: "1px solid var(--linia-mocna, #C3CCD6)", backgroundImage: "none", backgroundColor: "var(--powierzchnia, #FFFFFF)", color: "var(--tekst-silny, #18233B)", font: "600 0.75rem/1 var(--kroj-tresci, system-ui, sans-serif)", cursor: "pointer", borderRadius: "0" },
   ".cm-button:hover": { backgroundColor: "#ECEFF3" },
   ".cm-button:focus-visible": { outline: "2px solid var(--fokus, #8A6E00)", outlineOffset: "1px" },
-  ".cm-gotoLine": { display: "flex", alignItems: "center", gap: "8px", padding: "8px 10px" },
+  ".cm-dialog": { position: "relative", padding: "8px 36px 8px 10px", fontSize: "0.8125rem" },
+  ".cm-dialog form": { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 8px" },
+  ".cm-dialog label": { display: "inline-flex", alignItems: "center", gap: "8px", color: "var(--tekst-2, #5A6573)" },
+  ".cm-dialog-close": { position: "absolute", top: "6px", right: "8px", border: "0", background: "none", fontSize: "1.25rem", lineHeight: "1", cursor: "pointer", color: "var(--tekst-silny, #18233B)", padding: "4px 8px" },
   ".cm-tooltip": { border: "1px solid var(--linia-mocna, #C3CCD6)", backgroundColor: "var(--powierzchnia, #FFFFFF)" },
 }, { dark: false });
 
