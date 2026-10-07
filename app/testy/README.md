@@ -17,6 +17,7 @@ Konto `admin` i weryfikacja przed commitem: `cd <danaco-diagnostic>/app && /usr/
 | `README.md` | ten opis | admin | tak |
 | `__init__.py` | oznacza katalog jako pakiet testów | admin | tak |
 | `podstawa.py` | wspólne pomoce: ustawienia próbne, fałszywy `/proc`, fałszywy zegar, moduł hasła z katalogu testu | admin | tak |
+| `atrapa_stalwart.py` | atrapa API Stalwarta (JMAP w pamięci) dla testów poczty bez prawdziwego serwera | admin | tak |
 | `stan_probny.py` | stan zbiorczy w kształcie kontraktu (z przypadkami brzegowymi) dla testów strony, bez zbierania z systemu | admin | tak |
 | `test_*.py` | testy modułów pakietu `danaco_diagnostic` (jeden plik na moduł albo obszar) | admin | tak |
 | `dane/` | dane próbne (szablon strony używany w testach usługi) — opis w `dane/README.md` | admin | tak |
