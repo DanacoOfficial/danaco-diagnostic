@@ -20,6 +20,30 @@ function nowePliki() {
   };
 }
 let pliki = nowePliki();
+// Kosz: kilka wpisów różnego rodzaju (plik, katalog, wpis o terminie tuż-tuż, wpis kolidujący z istniejącym plikiem).
+function noweWpisyKosza() {
+  const iso = (godziny) => new Date(Date.now() + godziny * 3600000).toISOString().replace(/\.\d+Z$/, "Z");
+  const wpis = (znacznik, katalog, nazwa, typ, rozmiar, usunieto, wygasa) => ({
+    sciezka: `/danaco/kosz${katalog}/${znacznik}_${nazwa}`, nazwa, katalog_zrodlowy: katalog, zrodlo: `${katalog}/${nazwa}`, typ, rozmiar, usunieto: iso(usunieto), wygasa: iso(wygasa),
+  });
+  return [
+    wpis("2026-10-07T10-00-00-11-22", "/etc/caddy", "Caddyfile", "plik", 4096, -3, 9),
+    wpis("2026-10-07T07-30-00-12-23", "/danaco/projekty/x", "stary-projekt", "katalog", null, -5, 7),
+    wpis("2026-10-06T21-00-00-13-24", "/danaco/projekty/x", "raport.txt", "plik", 8192, -22, 2),
+    wpis("2026-10-06T09-00-00-14-25", "/srv/dane", "dziennik-tygodnia.log", "plik", 120000, -34, 11),
+  ];
+}
+let wpisyKosza = noweWpisyKosza();
+const rozmiaryKatalogowKosza = { "/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt": 1048576 };
+pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt"] = ["a.txt"];
+pliki.pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt/a.txt"] = "z kosza\n";
+function noweStareKatalogi() {
+  pliki["/danaco/projekty"] = ["x"];
+  pliki["/danaco/projekty/x"] = ["raport.txt"];
+  pliki.pliki["/danaco/projekty/x/raport.txt"] = "obecny\n";
+  pliki["/danaco"] = ["projekty"];
+}
+noweStareKatalogi();
 const czasPliku = {};
 function wpisPliku(katalog, nazwa) {
   const s = (katalog === "/" ? "" : katalog) + "/" + nazwa;
@@ -124,6 +148,10 @@ http.createServer((zadanie, wynik) => {
         scenariusz = Object.assign(scenariusz, cialo);
         dodawanie = null;
         pliki = nowePliki();
+        wpisyKosza = noweWpisyKosza();
+        pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt"] = ["a.txt"];
+        pliki.pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt/a.txt"] = "z kosza\n";
+        noweStareKatalogi();
         licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_stan":
@@ -202,13 +230,13 @@ http.createServer((zadanie, wynik) => {
         const s = cialo && cialo.sciezka;
         if (!Array.isArray(pliki[s])) return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
         const wpisy = pliki[s].map((n) => wpisPliku(s, n)).sort((a, b) => (a.typ === "katalog" ? 0 : 1) - (b.typ === "katalog" ? 0 : 1) || a.nazwa.localeCompare(b.nazwa));
-        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s, wpisy, razem: wpisy.length, obcieto: false });
+        return odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true, sciezka: s, wpisy, razem: wpisy.length, obcieto: false }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {}));
       }
       case "/api/pliki/tekst": {
         const s = cialo && cialo.sciezka;
         if (pliki.pliki[s] === null) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-binarny", komunikat: "To nie jest plik tekstowy. Możesz go pobrać." });
         if (typeof pliki.pliki[s] !== "string") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
-        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length });
+        return odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {}));
       }
       case "/api/pliki/zapisz": {
         const s = cialo.sciezka;
@@ -255,6 +283,52 @@ http.createServer((zadanie, wynik) => {
         const wyniki = Object.keys(pliki.pliki).filter((s) => s.startsWith(cialo.sciezka === "/" ? "/" : cialo.sciezka + "/") && s.slice(s.lastIndexOf("/") + 1).toLowerCase().includes(cialo.wzor.toLowerCase()))
           .map((s) => Object.assign(wpisPliku(s.slice(0, s.lastIndexOf("/")) || "/", s.slice(s.lastIndexOf("/") + 1)), { sciezka: s }));
         return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, wzor: cialo.wzor, wyniki, przerwane: false });
+      }
+      case "/api/kosz/lista":
+        licznik.listaKosza = (licznik.listaKosza || 0) + 1;
+        if (scenariusz.kosz === "brak-kosza") return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: false, wpisy: [], korzenie: [] });
+        if (scenariusz.kosz === "pusty") return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: true, wpisy: [], korzenie: ["/danaco/kosz"], teraz: new Date().toISOString() });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: true, wpisy: wpisyKosza, obcieto: false, korzenie: ["/danaco/kosz"], teraz: new Date().toISOString(), nastepne_czyszczenie: wpisyKosza[0] ? wpisyKosza[0].wygasa : null });
+      case "/api/kosz/rozmiar": {
+        licznik.rozmiaryKosza = cialo.sciezki;
+        const rozmiary = {};
+        for (const s of cialo.sciezki) rozmiary[s] = s in rozmiaryKatalogowKosza ? rozmiaryKatalogowKosza[s] : null;
+        return odpowiedz(zadanie, wynik, 200, { ok: true, rozmiary, przerwane: false });
+      }
+      case "/api/kosz/przywroc": {
+        licznik.przywroc = cialo;
+        const wyniki = [];
+        for (const sciezka of cialo.wpisy) {
+          const wpis = wpisyKosza.find((w) => w.sciezka === sciezka);
+          if (!wpis || scenariusz.kosz === "zniknal") {
+            wpisyKosza = wpisyKosza.filter((w) => w.sciezka !== sciezka);
+            wyniki.push({ wpis: sciezka, status: "zniknal", kod: "wpis-zniknal", komunikat: "Ten wpis już zniknął z kosza — kosz opróżnia się automatycznie." });
+            continue;
+          }
+          let cel = wpis.zrodlo;
+          const istnieje = (s) => s in pliki.pliki || Array.isArray(pliki[s]);
+          if (istnieje(cel)) {
+            const proponowana = wpis.nazwa.replace(/(\.[^.]+)?$/, " (przywrócone 2026-10-07 12-30)$1");
+            if (cialo.konflikt === "zapytaj") { wyniki.push({ wpis: sciezka, status: "konflikt", cel, proponowana_nazwa: proponowana }); continue; }
+            if (cialo.konflikt === "nowa-nazwa") cel = wpis.katalog_zrodlowy + "/" + proponowana;
+          }
+          if (wpis.typ === "katalog") pliki[cel] = []; else pliki.pliki[cel] = "przywrócone\n";
+          const katalog = cel.slice(0, cel.lastIndexOf("/")) || "/";
+          if (Array.isArray(pliki[katalog]) && !pliki[katalog].includes(cel.slice(cel.lastIndexOf("/") + 1))) pliki[katalog].push(cel.slice(cel.lastIndexOf("/") + 1));
+          wpisyKosza = wpisyKosza.filter((w) => w.sciezka !== sciezka);
+          wyniki.push({ wpis: sciezka, status: "przywrocono", cel });
+        }
+        return odpowiedz(zadanie, wynik, 200, { ok: true, wyniki });
+      }
+      case "/api/kosz/usun": {
+        licznik.usunietoZKosza = cialo.wpisy;
+        const wyniki = cialo.wpisy.map((sciezka) => {
+          const wpis = wpisyKosza.find((w) => w.sciezka === sciezka);
+          if (!wpis) return { wpis: sciezka, status: "zniknal", kod: "wpis-zniknal", komunikat: "Ten wpis już zniknął z kosza — kosz opróżnia się automatycznie." };
+          wpisyKosza = wpisyKosza.filter((w) => w.sciezka !== sciezka);
+          return { wpis: sciezka, status: "usunieto", zrodlo: wpis.zrodlo };
+        });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, wyniki });
       }
       case "/api/sesja/aktywnosc":
         licznik.aktywnosc += 1;

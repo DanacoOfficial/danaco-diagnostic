@@ -54,6 +54,7 @@ const czekajNaTytul = (strona, wzor) => strona.waitForFunction((w) => new RegExp
 async function przejdz(strona, trasa) {
   await strona.evaluate((t) => { location.hash = t; }, trasa);
   await strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
+  if (/\/kosz$/.test(trasa)) await strona.locator(".tabela-kosza").waitFor({ timeout: 8000 });
 }
 
 /* ---------- Stan z pliku (file://) bez usługi ---------- */
@@ -234,7 +235,7 @@ function problemyUkladu() {
 }
 
 async function scenariuszUkladu(przegladarka) {
-  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/procesy/7002-8002",
+  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/procesy/7002-8002",
     "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("dysk:/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco:ostrzezenie")];
   for (const szerokosc of [400, 820, 1366, 1920]) {
     for (const schemat of ["light", "dark"]) {
@@ -687,6 +688,182 @@ async function scenariuszEksploratora(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- Kosz: przeglądanie i przywracanie ---------- */
+
+async function scenariuszKosza(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await przejdz(strona, "#/serwer/danaco-nexus/kosz");
+  const wiersze = strona.locator(".tabela-kosza tbody tr");
+  const nazwy = async () => (await wiersze.locator(".kol-nazwa .nazwa-pliku").allInnerTexts()).map((x) => x.trim());
+  wynik("kosz: lista wpisów, najnowsze usunięte na początku", JSON.stringify(await nazwy()) === JSON.stringify(["Caddyfile", "stary-projekt", "raport.txt", "dziennik-tygodnia.log"]), JSON.stringify(await nazwy()));
+  const pierwszy = await wiersze.first().innerText();
+  wynik("kosz: skąd, kiedy, ile zajmuje i za ile zniknie", /\/etc\/caddy/.test(pierwszy) && /dziś/.test(pierwszy) && /4\sKiB/.test(pierwszy) && /za \d+ godz/.test(pierwszy), pierwszy.replace(/\s+/g, " "));
+  await strona.waitForFunction(() => /1\sMiB/.test(document.querySelector(".tabela-kosza")?.textContent || ""), null, { timeout: 8000 });
+  wynik("kosz: rozmiar katalogu liczony osobno po wczytaniu listy", (await licznik()).rozmiaryKosza.length === 1);
+  wynik("kosz: wpis tuż przed opróżnieniem wyróżniony", (await strona.locator(".tabela-kosza tr", { hasText: "raport.txt" }).locator(".kosz-pilne").count()) === 1);
+
+  await strona.locator("th button", { hasText: "Nazwa" }).click();
+  wynik("kosz: sortowanie po nazwie", (await nazwy())[0] === "Caddyfile" && (await strona.locator("th[aria-sort=ascending]").count()) === 1, JSON.stringify(await nazwy()));
+  await strona.locator("th button", { hasText: "Nazwa" }).click();
+  wynik("kosz: drugie kliknięcie odwraca kolejność", (await nazwy())[0] === "stary-projekt", JSON.stringify(await nazwy()));
+  await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill("RAPORT");
+  wynik("kosz: szukanie po nazwie bez względu na wielkość liter", JSON.stringify(await nazwy()) === JSON.stringify(["raport.txt"]), JSON.stringify(await nazwy()));
+  await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill("");
+  await strona.locator('input[aria-label="Katalog źródłowy"]').fill("projekty/x");
+  wynik("kosz: filtr katalogu źródłowego", (await wiersze.count()) === 2);
+  await strona.locator('input[aria-label="Usunięto od"]').fill("2099-01-01");
+  wynik("kosz: filtr daty bez wyników pokazuje stan pusty", /Nic nie pasuje do filtrów/.test(await strona.locator("#widok").innerText()));
+  await strona.locator("button", { hasText: "Wyczyść filtry" }).click();
+  wynik("kosz: wyczyszczenie filtrów przywraca listę", (await wiersze.count()) === 4);
+
+  await wiersze.filter({ hasText: "dziennik-tygodnia.log" }).locator("button", { hasText: "Przywróć" }).click();
+  await strona.waitForFunction(() => /Przywrócono „dziennik-tygodnia\.log”: \/srv\/dane\/dziennik-tygodnia\.log/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: przywrócenie jednym kliknięciem", (await licznik()).przywroc.konflikt === "zapytaj" && (await wiersze.count()) === 3);
+
+  await wiersze.filter({ hasText: "raport.txt" }).locator("button", { hasText: "Przywróć" }).click();
+  await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
+  const okno = await strona.locator("#okno-kosza").textContent();
+  wynik("kosz: konflikt nazw pokazuje okno z trzema wyborami", /raport\.txt/.test(okno) && /Przywróć pod nową nazwą/.test(okno) && /Zamień — obecny trafi do kosza/.test(okno) && /Anuluj/.test(okno), okno.replace(/\s+/g, " "));
+  await strona.locator("#okno-kosza button", { hasText: "Anuluj" }).click();
+  wynik("kosz: anulowanie niczego nie zmienia", !(await strona.locator("#okno-kosza[open]").count()) && (await wiersze.count()) === 3 && (await licznik()).przywroc.konflikt === "zapytaj");
+  await wiersze.filter({ hasText: "raport.txt" }).locator("button", { hasText: "Przywróć" }).click();
+  await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
+  await strona.keyboard.press("Escape");
+  wynik("kosz: Escape zamyka okno konfliktu bez zmian", !(await strona.locator("#okno-kosza[open]").count()) && (await wiersze.count()) === 3);
+  await wiersze.filter({ hasText: "raport.txt" }).locator("button", { hasText: "Przywróć" }).click();
+  await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
+  await strona.locator("#okno-kosza button", { hasText: "Przywróć pod nową nazwą" }).click();
+  await strona.waitForFunction(() => /Przywrócono „raport\.txt”: \/danaco\/projekty\/x\/raport \(przywrócone/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: przywrócenie pod nową nazwą", (await licznik()).przywroc.konflikt === "nowa-nazwa" && (await wiersze.count()) === 2);
+  await wiersze.filter({ hasText: "Caddyfile" }).locator("button", { hasText: "Przywróć" }).click();
+  await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
+  await strona.locator("#okno-kosza button", { hasText: "Zamień — obecny trafi do kosza" }).click();
+  await strona.waitForFunction(() => /Przywrócono „Caddyfile”/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: zamiana istniejącego pliku", (await licznik()).przywroc.konflikt === "zamien" && (await wiersze.count()) === 1);
+
+  await strona.locator("button", { hasText: "Usuń z kosza" }).first().click();
+  wynik("kosz: usunięcie na stałe wymaga osobnego potwierdzenia", (await strona.locator("button", { hasText: "Usuń na stałe" }).count()) === 1 && (await licznik()).usunietoZKosza === undefined);
+  await strona.locator("button", { hasText: "Anuluj" }).click();
+  await strona.locator("button", { hasText: "Usuń z kosza" }).first().click();
+  await strona.locator("button", { hasText: "Usuń na stałe" }).click();
+  await strona.waitForFunction(() => /Kosz jest pusty/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: usunięcie na stałe po potwierdzeniu, pusty kosz", (await licznik()).usunietoZKosza.length === 1);
+  wynik("kosz: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszKoszaWielu(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await przejdz(strona, "#/serwer/danaco-nexus/kosz");
+  const wiersze = strona.locator(".tabela-kosza tbody tr");
+  await wiersze.filter({ hasText: "dziennik-tygodnia.log" }).locator("input[type=checkbox]").check();
+  await wiersze.filter({ hasText: "stary-projekt" }).locator("input[type=checkbox]").check();
+  wynik("kosz: zaznaczanie kilku wpisów", /Zaznaczono: 2/.test(await strona.locator(".pasek-zaznaczonych").innerText()));
+  await strona.locator("button", { hasText: "Przywróć zaznaczone (2)" }).click();
+  await strona.waitForFunction(() => /Przywrócono: 2/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: przywracanie wielu naraz", (await licznik()).przywroc.wpisy.length === 2 && (await wiersze.count()) === 2);
+  await wiersze.filter({ hasText: "Caddyfile" }).locator("input[type=checkbox]").check();
+  await wiersze.filter({ hasText: "raport.txt" }).locator("input[type=checkbox]").check();
+  await strona.locator("button", { hasText: "Przywróć zaznaczone (2)" }).click();
+  await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
+  wynik("kosz: wiele konfliktów w jednym oknie", /Na tych miejscach coś już jest/.test(await strona.locator("#okno-kosza").innerText()) && (await strona.locator("#okno-kosza li").count()) === 2);
+  await strona.locator("#okno-kosza button", { hasText: "Anuluj" }).click();
+  await strona.locator("button", { hasText: "Usuń z kosza na stałe" }).click();
+  await strona.locator("button", { hasText: "Usuń na stałe (2)" }).click();
+  await strona.waitForFunction(() => /Usunięto z kosza na stałe: 2/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: usunięcie kilku wpisów na stałe po potwierdzeniu", (await licznik()).usunietoZKosza.length === 2);
+  wynik("kosz (wielu): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszKoszaWyscigu(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await przejdz(strona, "#/serwer/danaco-nexus/kosz");
+  await stub("/_scenariusz", { kosz: "zniknal" });
+  await strona.locator(".tabela-kosza tbody tr", { hasText: "dziennik-tygodnia.log" }).locator("button", { hasText: "Przywróć" }).click();
+  await strona.waitForFunction(() => /już zniknął z kosza/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: wpis, który zniknął w trakcie, daje zrozumiały komunikat", (await strona.locator(".blad-pola").count()) >= 1 && !/kod|wyjątek/i.test(await strona.locator(".blad-pola").first().innerText()));
+  wynik("kosz (wyścig): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszKoszaPustegoIBezKosza(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await stub("/_scenariusz", { kosz: "pusty" });
+  await strona.evaluate(() => { location.hash = "#/serwer/danaco-nexus/kosz"; });
+  await strona.waitForFunction(() => /Kosz jest pusty/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: stan pusty", true);
+  await stub("/_scenariusz", { kosz: "brak-kosza" });
+  await strona.evaluate(() => { location.hash = "#/serwer/danaco-server/kosz"; });
+  await strona.waitForFunction(() => /nie ma kosza/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("kosz: serwer bez kosza mówi o tym wprost", true);
+  wynik("kosz (stany): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszKoszaTylkoDoOdczytu(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await przejdz(strona, "#/serwer/danaco-nexus/kosz");
+  await strona.locator(".tabela-kosza a", { hasText: "stary-projekt" }).click();
+  await strona.locator(".pasek-plikow").waitFor({ timeout: 8000 });
+  await strona.locator(".tabela-plikow a", { hasText: "a.txt" }).waitFor({ timeout: 8000 });
+  const tresc = await strona.locator("#widok").innerText();
+  wynik("kosz: podgląd katalogu z kosza jest tylko do odczytu", /tylko do odczytu/.test(tresc) && !/Nowy katalog|Nowy plik|Wyślij pliki|Zmień nazwę|Usuń/.test(tresc) && /a\.txt/.test(tresc), tresc.replace(/\s+/g, " ").slice(0, 200));
+  await strona.locator(".tabela-plikow a", { hasText: "a.txt" }).click();
+  await strona.locator("#edytor-pliku").waitFor({ timeout: 8000 });
+  wynik("kosz: podgląd pliku z kosza bez zapisu", (await strona.locator("#edytor-pliku").getAttribute("readonly")) !== null && (await strona.locator("button", { hasText: "Zapisz" }).count()) === 0 && (await strona.locator("#edytor-pliku").inputValue()) === "z kosza\n");
+  await strona.locator("#edytor-pliku").press("Control+s");
+  wynik("kosz: Ctrl+S w podglądzie niczego nie zapisuje", (await licznik()).zapis === undefined);
+  await strona.locator("#widok a", { hasText: "Wróć do kosza" }).click();
+  await strona.locator(".tabela-kosza").waitFor({ timeout: 8000 });
+  wynik("kosz: powrót z podglądu do kosza", true);
+  await przejdz(strona, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/etc"));
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await strona.locator(".pasek-plikow a", { hasText: "Kosz" }).click();
+  await strona.locator(".tabela-kosza").waitFor({ timeout: 8000 });
+  wynik("kosz: przycisk „Kosz” w eksploratorze", true);
+  wynik("kosz (tylko do odczytu): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszKoszaWTelefonie(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc: 400 });
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await przejdz(strona, "#/serwer/danaco-nexus/kosz");
+  const problemy = await strona.evaluate(problemyUkladu);
+  wynik("kosz 400 px: bez poziomego przewijania i wystających elementów", problemy.length === 0, problemy.join(" | "));
+  const etykiety = await strona.evaluate(() => [...document.querySelectorAll(".tabela-kosza tbody tr:first-child td[data-etykieta]")].map((td) => getComputedStyle(td, "::before").content));
+  const tekst = await strona.locator(".tabela-kosza tbody tr").first().innerText();
+  wynik("kosz 400 px: wiersz jako karta z datą, rozmiarem i terminem zniknięcia", etykiety.join("") === '"Usunięto: ""Rozmiar: ""Zniknie z kosza: "' && /Przywróć/i.test(tekst), JSON.stringify(etykiety));
+  await strona.locator('select[aria-label="Sortuj wpisy"]').selectOption("nazwa-r");
+  wynik("kosz 400 px: sortowanie z listy wyboru", (await strona.locator(".tabela-kosza tbody tr .nazwa-pliku").first().innerText()).trim() === "Caddyfile");
+  const axe = zrodloAxe();
+  if (axe !== null) {
+    await strona.evaluate(axe);
+    const naruszenia = await strona.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v) => v.id + " " + v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")));
+    wynik("kosz 400 px: dostępność (axe-core)", naruszenia.length === 0, naruszenia.join("; "));
+    await strona.locator(".tabela-kosza tr", { hasText: "raport.txt" }).locator("button", { hasText: "Przywróć" }).click();
+    await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
+    await strona.evaluate(axe);
+    const wOknie = await strona.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v) => v.id + " " + v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")));
+    wynik("kosz 400 px: okno konfliktu bez naruszeń axe-core", wOknie.length === 0, wOknie.join("; "));
+    await strona.keyboard.press("Escape");
+  }
+  wynik("kosz 400 px: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function scenariuszOkienKazdejNaprawy(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/"));
@@ -872,7 +1049,7 @@ async function scenariuszDostepnosc(przegladarka) {
       return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
     });
   };
-  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/pomoc"];
+  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/pomoc"];
   for (const [schemat, szerokosc] of [["light", 1366], ["dark", 1366], ["light", 400]]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat, szerokosc });
     await strona.goto(plik("zywa.html", "#/"));
@@ -922,10 +1099,10 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
-      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120 });
+      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, kosz: null });
       await stub("/_stan", stanBazowy());
       try {
         await scenariusz(przegladarka);
