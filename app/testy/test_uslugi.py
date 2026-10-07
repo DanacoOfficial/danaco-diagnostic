@@ -30,6 +30,10 @@ JEDNOSTKI = [
     jednostka("danaco-warunek.service", "inactive", "dead", ConditionResult="no"),
     jednostka("brak.service", "inactive", "dead", LoadState="not-found"),
     jednostka("run-p999-i999.service", "failed", "failed", Result="exit-code", UnitFileState="transient", InactiveEnterTimestamp="@1790004000"),
+    jednostka("systemd-pcrphase.service", "inactive", "dead", UnitFileState="static"),
+    jednostka("danaco-zadanie.service", "inactive", "dead", UnitFileState="static", TriggeredBy="danaco-zadanie.timer"),
+    jednostka("zablokowana.service", "inactive", "dead", LoadState="masked", UnitFileState="masked"),
+    jednostka("wylaczona.service", "inactive", "dead", UnitFileState="disabled"),
 ]
 
 
@@ -51,11 +55,14 @@ class TestUslug(PrzypadekZKatalogiem):
         k.pamiec_grup[("usluga", "danaco-api.service")] = {"pamiec_b": 1234, "swap_b": 0, "procesy": 1}
         wynik = uslugi.zbierz(k)
         nazwy = [u["jednostka"] for u in wynik]
-        self.assertEqual(nazwy, [
+        glowne = [u["jednostka"] for u in wynik if not u["dodatkowa"]]
+        self.assertEqual(glowne, [
             "danaco-job.service", "danaco-petla.service", "danaco-stoi.service", "danaco-api.service",
             "danaco-jednorazowa.service", "ssh.service",
         ])
+        self.assertEqual(nazwy[:len(glowne)], glowne)
         self.assertNotIn("run-p999-i999.service", nazwy)
+        self.assertNotIn("systemd-pcrphase.service", nazwy)
         po_nazwie = {u["jednostka"]: u for u in wynik}
         api = po_nazwie["danaco-api.service"]
         self.assertEqual((api["stan"], api["pod_stan"], api["pid"], api["restarty"], api["pamiec_b"]), ("dziala", "running", 100, 2, 1234))
@@ -76,6 +83,31 @@ class TestUslug(PrzypadekZKatalogiem):
         self.assertIn("uruchamia się razem z serwerem", po_nazwie["danaco-stoi.service"]["uwaga"])
         self.assertFalse(po_nazwie["ssh.service"]["restart_dozwolony"])
         self.assertIsNone(po_nazwie["ssh.service"]["pamiec_b"])
+
+    def test_uslugi_dodatkowe_do_zarzadzania(self) -> None:
+        po_nazwie = {u["jednostka"]: u for u in uslugi.zbierz(self.kontekst(wykonawca=self.wykonawca))}
+        dodatkowe = sorted(n for n, u in po_nazwie.items() if u["dodatkowa"])
+        self.assertEqual(dodatkowe, [
+            "apparmor.service", "danaco-warunek.service", "danaco-z-timera.service", "danaco-zadanie.service", "obca.service",
+            "wylaczona.service", "zablokowana.service",
+        ])
+        self.assertTrue(po_nazwie["danaco-zadanie.service"]["wlasna"])
+        self.assertFalse(po_nazwie["obca.service"]["wlasna"])
+        self.assertEqual(po_nazwie["wylaczona.service"]["akcje"], ["uruchom-usluge", "wlacz-usluge-przy-starcie"])
+        zablokowana = po_nazwie["zablokowana.service"]
+        self.assertTrue(zablokowana["zamaskowana"])
+        self.assertEqual(zablokowana["akcje"], [])
+        self.assertIn("zamaskowana", zablokowana["blokady"]["uruchom-usluge"])
+        statyczna = po_nazwie["danaco-zadanie.service"]
+        self.assertEqual(statyczna["akcje"], ["uruchom-usluge"])
+        self.assertIn("wbudowana", statyczna["blokady"]["wlacz-usluge-przy-starcie"])
+        self.assertEqual(statyczna["plik_jednostki"], "static")
+
+    def test_ssh_na_liscie_ma_blokady_zatrzymania_i_wylaczenia(self) -> None:
+        ssh = {u["jednostka"]: u for u in uslugi.zbierz(self.kontekst(wykonawca=self.wykonawca))}["ssh.service"]
+        self.assertEqual(ssh["akcje"], ["wlacz-usluge-przy-starcie"])
+        self.assertEqual(set(ssh["blokady"]), {"zatrzymaj-usluge", "restart-uslugi"})
+        self.assertFalse(ssh["dodatkowa"])
 
     def test_uwaga_awarii_wedlug_rodzaju_uslugi(self) -> None:
         stala = jednostka("danaco-api.service", "failed", "failed", Result="signal")
