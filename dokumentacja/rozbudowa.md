@@ -182,6 +182,16 @@ Do zrobienia w etapie 1, po kolei:
   czas zmiany pliku w nanosekundach tracił dokładność w przeglądarce (drugi zapis odrzucany jako „plik zmienił się”);
   poprawione (`zmieniono_ns` jako tekst), wdrożone `de026b9`.
 
+- 07.10 ok. 02:30 (czas serwera), wdrożone `25c47a4` na danaco-nexus i danaco-server (VPS wyłączone):
+  repozytorium GitHub przemianowane na DanacoGroup/danaco-diagnostic, katalog `/danaco-projects/danaco-diagnostic`;
+  obszar „Kopie zapasowe” (veeamconfig przez systemd-run, bo usługa ma PrivateTmp i nie widzi gniazda
+  /var/tmp/veeam), alarm krytyczny przy braku udanej kopii > 36 h; e-mail do właściciela przy alarmie krytycznym albo
+  braku łączności (`powiadomienia_alarmow.py`, stan `/etc/danaco/danaco-diagnostic/powiadomienia-alarmow.json`, 3 min
+  karencji, przypomnienie co 24 h); eksplorator: szukanie, zaznaczanie kilku plików, podgląd obrazów (data:) i PDF
+  (nowa karta), numery wierszy. Pliki na innych serwerach idą osobnym połączeniem SSH (trwałe połączenie bywało
+  zamykane w trakcie operacji). Test E2E: 28/28 OK dwa razy z rzędu.
+- Kopie Veeam 06.10 22:00 nieudane na obu serwerach („Snapshot overflow”) — alarm krytyczny i e-mail do właściciela.
+
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania
   `vspc-tenant-cc1-878952-danaco-nexus-14d_retention` i `…-danaco-server-30d_retention`, codziennie o 22:00,
@@ -196,4 +206,4 @@ Do zrobienia w etapie 1, po kolei:
 - Formaty wyjścia `veeamconfig session list` i `point list` sprawdzić po pierwszej kopii (po 22:00 UTC).
 
 ## Następny krok
-Etap 5, punkt (1) z projektu wyżej, po pierwszej kopii Veeam (06.10 po 22:00 UTC). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
+Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii), gdy będzie pierwsza udana kopia Veeam. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
