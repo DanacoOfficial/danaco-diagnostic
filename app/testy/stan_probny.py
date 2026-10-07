@@ -50,14 +50,43 @@ def _grupowy(p: dict[str, Any]) -> dict[str, Any]:
     return {pole: p[pole] for pole in ("pid", "start", "nazwa", "pamiec_b", "swap_b", "cpu_proc")}
 
 
+POWOD_PROBNY_SSH = "Zatrzymanie odcięłoby dostęp do serwera (SSH)."
+
+
+def _akcje_i_blokady(wynik: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
+    """Działania i blokady jak w usłudze dla zwykłej albo chronionej (restart_dozwolony=False) usługi o danym stanie."""
+    dozwolony = wynik["restart_dozwolony"]
+    akcje: list[str] = []
+    blokady: dict[str, str] = {}
+    if wynik["stan"] == "dziala":
+        if dozwolony:
+            akcje += ["zatrzymaj-usluge", "restart-uslugi"]
+        else:
+            blokady.update({"zatrzymaj-usluge": POWOD_PROBNY_SSH, "restart-uslugi": POWOD_PROBNY_SSH})
+    elif wynik["stan"] in ("zatrzymana", "awaria"):
+        akcje.append("uruchom-usluge")
+    if wynik["autostart"] is True:
+        if dozwolony:
+            akcje.append("wylacz-usluge-przy-starcie")
+        else:
+            blokady["wylacz-usluge-przy-starcie"] = POWOD_PROBNY_SSH
+    elif wynik["autostart"] is False:
+        akcje.append("wlacz-usluge-przy-starcie")
+    return akcje, blokady
+
+
 def _usluga(jednostka: str, opis: str, stan: str, teraz: datetime, **pola: Any) -> dict[str, Any]:
     wynik = {
         "jednostka": jednostka, "opis": opis, "stan": stan, "pod_stan": "running" if stan == "dziala" else "dead", "od": _iso(teraz - timedelta(hours=4)),
         "pid": 100 if stan == "dziala" else None, "pamiec_b": 40 * MIB if stan == "dziala" else None, "restarty": 0, "restart_dozwolony": True, "autostart": True,
         "uwaga": None, "wynik": "success", "kod_wyjscia": None, "sygnal": None, "uruchomiono": _iso(teraz - timedelta(hours=4)), "zakonczono": None,
-        "wyzwalacze": [], "typ": "simple", "restart_polityka": "on-failure",
+        "wyzwalacze": [], "typ": "simple", "restart_polityka": "on-failure", "dodatkowa": False, "wlasna": jednostka.startswith("danaco-"), "zamaskowana": False,
     }
     wynik.update(pola)
+    wynik.setdefault("plik_jednostki", "enabled" if wynik["autostart"] else ("disabled" if wynik["autostart"] is False else None))
+    akcje, blokady = _akcje_i_blokady(wynik)
+    wynik.setdefault("akcje", akcje)
+    wynik.setdefault("blokady", blokady)
     return wynik
 
 
@@ -132,7 +161,15 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
             _usluga("danaco-kosz-czysc.service", "Czyszczenie kosza", "zatrzymana", teraz, od=_iso(teraz - timedelta(hours=2)), autostart=False,
                     zakonczono=_iso(teraz - timedelta(hours=2)), kod_wyjscia=0, wyzwalacze=["danaco-kosz-czysc.timer"], typ="oneshot", restart_polityka="no"),
             _usluga("danaco-poczta.service", "Danaco: poczta", "uruchamia", teraz, pod_stan="start", od=_iso(teraz - timedelta(seconds=5)), restarty=4),
+            _usluga("danaco-caddy.service", "Brama HTTPS", "dziala", teraz, pamiec_b=90 * MIB, akcje=["restart-uslugi"],
+                    blokady={"zatrzymaj-usluge": "Zatrzymanie wyłączyłoby wszystkie strony na tym serwerze, także tę stronę.",
+                             "wylacz-usluge-przy-starcie": "Po następnym uruchomieniu serwera żadna strona by nie działała, także ta."}),
             *[_usluga(f"danaco-praca-{i}.service", f"Danaco: zadania w tle numer {i}", "dziala", teraz) for i in range(20)],
+            _usluga("danaco-wylaczona-probna.service", "Danaco: usługa wyłączona przy starcie", "zatrzymana", teraz, autostart=False, dodatkowa=True),
+            _usluga("danaco-zadanie-statyczne.service", "Danaco: zadanie bez ustawienia startu", "zatrzymana", teraz, autostart=None, dodatkowa=True, plik_jednostki="static",
+                    akcje=["uruchom-usluge"], blokady={"wlacz-usluge-przy-starcie": "To usługa wbudowana, bez ustawienia uruchamiania przy starcie: uruchamia ją system albo inna usługa, więc nie da się jej włączyć ani wyłączyć."}),
+            _usluga("zablokowana-probna.service", "Usługa zamaskowana", "zatrzymana", teraz, autostart=False, dodatkowa=True, zamaskowana=True, plik_jednostki="masked", akcje=[],
+                    blokady={"uruchom-usluge": "Usługa jest zamaskowana, czyli celowo zablokowana w systemie: nie da się jej uruchomić ani włączyć przy starcie. Odblokowanie wymaga zmiany w systemie poza tą stroną."}),
         ],
         "kontenery": {"dostepne": True, "powod": None, "lista": [
             _kontener("nexus-api-1", "nexus-api:latest", "dziala", teraz, zdrowie="zdrowy", od=_iso(teraz - timedelta(days=2)), pamiec_b=120 * MIB, porty=["127.0.0.1:8100→8000/tcp"]),

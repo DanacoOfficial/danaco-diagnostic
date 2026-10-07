@@ -55,17 +55,22 @@ function odpowiedz(zadanie, wynik, kod, tresc) {
 
 function przygotowanie(cialo) {
   const restartSerwera = cialo && cialo.akcja === "restart-serwera";
+  const zatrzymanie = cialo && cialo.akcja === "zatrzymaj-usluge";
   return {
     ok: true,
     token: "token-" + (++numerTokenu),
     opis: `Wykonać akcję ${cialo && cialo.akcja} na serwerze ${cialo && cialo.serwer}?`,
     skutek: "Skutek próbny.",
-    ostrzezenia: ["Czynność zostanie wykonana na serwerze próbnym."],
+    ostrzezenia: zatrzymanie
+      ? ["Usługa zostanie zatrzymana.", "Razem z nią zostaną zatrzymane usługi, które jej wymagają: danaco-worker-probny.service."]
+      : ["Czynność zostanie wykonana na serwerze próbnym."],
     ryzyko: restartSerwera ? "wysokie" : "srednie",
     ryzyko_opis: restartSerwera ? "Wysokie ryzyko — przerywa pracę całego serwera." : "Średnie ryzyko — usługa na chwilę przestanie odpowiadać.",
     odwracalne: restartSerwera ? "nie" : "czesciowo",
     cofniecie: "Opis możliwości cofnięcia z serwera próbnego.",
-    szczegoly: [{ etykieta: "Stan", wartosc: "dziala" }],
+    szczegoly: zatrzymanie
+      ? [{ etykieta: "Stan", wartosc: "działa" }, { etykieta: "Zatrzymają się razem z nią", wartosc: "danaco-worker-probny.service" }, { etykieta: "Witryny kierujące do niej ruch", wartosc: "panel.example.pl" }]
+      : [{ etykieta: "Stan", wartosc: "dziala" }],
     potwierdzenie_dodatkowe: restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" } : null,
     wygasa_s: scenariusz.wygasa_s,
   };
@@ -90,6 +95,12 @@ function wykonanie(zadanie, wynik) {
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Akcja została wykonana.", szczegoly: { jednostka: "danaco-caddy.service", stan: "active", pod_stan: "running" } });
   }
   if (s === "zerwij") return zadanie.socket.destroy();
+  if (s === "blad-z-dziennikiem") {
+    return odpowiedz(zadanie, wynik, 409, {
+      ok: false, kod: "blad-wykonania", komunikat: "Usługa nie uruchomiła się — start zakończył się błędem. Poniżej ostatnie wpisy jej dziennika.",
+      dziennik: ["2026-10-07T10:00:00+0200 host usluga[1]: Błąd: brak pliku ustawień", "2026-10-07T10:00:01+0200 host systemd[1]: usluga.service: Failed with result 'exit-code'."],
+    });
+  }
   return odpowiedz(zadanie, wynik, 409, { ok: false, kod: s, komunikat: `Komunikat usługi dla kodu ${s}.` });
 }
 
@@ -148,6 +159,7 @@ http.createServer((zadanie, wynik) => {
         return odpowiedz(zadanie, wynik, 200, { ok: true, wpisy: wpisyDziennika() });
       case "/api/akcje/przygotuj":
         licznik.przygotuj += 1;
+        licznik.ostatniePrzygotowanie = cialo;
         if (scenariusz.przygotuj === "ok") return odpowiedz(zadanie, wynik, 200, przygotowanie(cialo));
         if (scenariusz.przygotuj === "smieci") return odpowiedz(zadanie, wynik, 502, "<html>Bad gateway</html>");
         if (scenariusz.przygotuj === "zerwij") return zadanie.socket.destroy();

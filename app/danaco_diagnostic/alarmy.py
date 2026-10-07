@@ -192,6 +192,8 @@ class Zbieracz:
 
     def uslugi(self) -> None:
         for usluga in _lista(self.stan.get("uslugi")):
+            if usluga.get("dodatkowa"):
+                continue
             nazwa, stan = usluga["jednostka"], usluga["stan"]
             if stan == "awaria":
                 okresowa = bool(usluga.get("wyzwalacze")) or usluga.get("typ") == "oneshot"

@@ -91,6 +91,8 @@ class TestAlarmow(PrzypadekZKatalogiem):
             {"jednostka": "danaco-f.service", "stan": "uruchamia", "pod_stan": "auto-restart", "restarty": 7},
             {"jednostka": "danaco-c.service", "stan": "zatrzymana", "od": None},
             {"jednostka": "danaco-d.service", "stan": "dziala"},
+            {"jednostka": "danaco-g.service", "stan": "zatrzymana", "dodatkowa": True},
+            {"jednostka": "danaco-h.service", "stan": "awaria", "dodatkowa": True},
         ]
         stan["kontenery"]["lista"] = [
             {"nazwa": "k1", "stan": "restartuje", "zdrowie": None, "kod_wyjscia": 1, "od": None},
@@ -115,6 +117,8 @@ class TestAlarmow(PrzypadekZKatalogiem):
         self.assertIn("próbowała już 7 razy", next(a["tekst"] for a in wynik if a["cel"] == "danaco-f.service"))
         self.assertEqual(cele[("usluga", "danaco-c.service")], "ostrzezenie")
         self.assertNotIn(("usluga", "danaco-d.service"), cele)
+        self.assertNotIn(("usluga", "danaco-g.service"), cele)
+        self.assertNotIn(("usluga", "danaco-h.service"), cele)
         self.assertEqual({c for (o, c) in cele if o == "kontener"}, {"k1", "k2", "k4", "k6"})
         self.assertEqual(cele[("proces", 5)], "informacja")
         self.assertNotIn(("proces", 6), cele)

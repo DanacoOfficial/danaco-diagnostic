@@ -15,23 +15,20 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from . import kontenery, maszyny, procesy, sesje, system, uslugi
+from . import kontenery, maszyny, procesy, sesje, system, zarzadzanie_uslugami
 from .dziennik import dziennik
-from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
+from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_trwania, polecenie_systemowe, zakoncz_zdanie
 from .procesy import Proces
 from .sasiedzi import Sasiedzi
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
-AKCJE = ("zakoncz-proces", "restart-uslugi", "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera")
+AKCJE = ("zakoncz-proces", *zarzadzanie_uslugami.AKCJE_USLUG, "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera")
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera")
-JEDNOSTKA_DIAGNOSTYKI = "danaco-diagnostic.service"
 JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"
 OPOZNIENIE_RESTARTU_S = 15
-OPOZNIENIE_RESTARTU_USLUGI_S = 2
 CZAS_PROSBY_O_KONIEC_S = 10.0
 CZAS_ZAKONCZENIA_SILA_S = 5.0
-LIMIT_RESTARTU_USLUGI_S = 30
 LIMIT_POLECENIA_ZDALNEGO_S = 150.0
 LIMIT_PRZYGOTOWANIA_ZDALNEGO_S = 30.0
 SCIEZKA_ZRZUTU_PAMIECI = "/proc/sys/vm/drop_caches"
@@ -39,7 +36,7 @@ ETYKIETY_STANU = {
     "dziala": "działa", "awaria": "zatrzymana z błędem", "uruchamia": "uruchamia się",
     "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
 }
-WZOR_JEDNOSTKI = re.compile(r"^[A-Za-z0-9@._-]+\.service$")
+WZOR_JEDNOSTKI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9@._-]*\.service$")
 WZOR_STREFY = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 ETYKIETY_RYZYKA = {"niskie": "Niskie ryzyko", "srednie": "Średnie ryzyko", "wysokie": "Wysokie ryzyko"}
 POWODY_RYZYKA_PROCESU = {
@@ -101,7 +98,7 @@ def _cel_maszyna(cel: Any) -> dict[str, Any]:
 
 WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     "zakoncz-proces": _cel_proces,
-    "restart-uslugi": _cel_usluga,
+    **dict.fromkeys(zarzadzanie_uslugami.AKCJE_USLUG, _cel_usluga),
     "zwolnij-pamiec-podreczna": _cel_pusty,
     "zatrzymaj-maszyne": _cel_maszyna,
     "restart-serwera": _cel_pusty,
@@ -138,6 +135,8 @@ class Akcje:
         self.sciezka_zrzutu_pamieci = sciezka_zrzutu_pamieci
         self.wykonawca = wykonawca
         self._w_toku = {akcja: threading.Lock() for akcja in AKCJE_JEDNOCZESNE_POJEDYNCZO}
+        self._blokada_uslug = threading.Lock()
+        self._uslugi_w_toku: set[str] = set()
 
     # --- punkty wejścia dla warstwy HTTP -------------------------------------------------------
 
@@ -261,7 +260,7 @@ class Akcje:
     def przygotuj_lokalnie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         przygotowanie = {
             "zakoncz-proces": self._przygotuj_proces,
-            "restart-uslugi": self._przygotuj_usluge,
+            **{akcja: self._przygotowanie_uslugi(akcja) for akcja in zarzadzanie_uslugami.AKCJE_USLUG},
             "zwolnij-pamiec-podreczna": self._przygotuj_pamiec,
             "zatrzymaj-maszyne": self._przygotuj_maszyne,
             "restart-serwera": self._przygotuj_restart_serwera,
@@ -274,7 +273,7 @@ class Akcje:
     def wykonaj_lokalnie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         wykonanie = {
             "zakoncz-proces": self._zakoncz_proces,
-            "restart-uslugi": self._restart_uslugi,
+            **{akcja: self._wykonanie_uslugi(akcja) for akcja in zarzadzanie_uslugami.AKCJE_USLUG},
             "zwolnij-pamiec-podreczna": lambda _: self._zwolnij_pamiec(),
             "zatrzymaj-maszyne": self._zatrzymaj_maszyne,
             "restart-serwera": lambda _: self._restart_serwera(),
@@ -358,79 +357,33 @@ class Akcje:
         finally:
             os.close(uchwyt)
 
-    # --- restart usługi ------------------------------------------------------------------------
+    # --- usługi systemd ------------------------------------------------------------------------
 
-    def _wlasciwosci_uslugi(self, k: Kontekst, jednostka: str) -> dict[str, str]:
-        if not uslugi.restart_dozwolony(self.ustawienia, jednostka):
-            raise BladAkcji(
-                "cel-niedozwolony",
-                f"Usługi {jednostka} nie można uruchomić ponownie z tej strony: jest chroniona albo nie ma jej na liście usług dozwolonych.",
-            )
-        wlasciwosci = uslugi.odczytaj_jednostki(k, [jednostka], (*uslugi.WLASCIWOSCI, "InvocationID"))
-        if not wlasciwosci or wlasciwosci[0].get("LoadState") != "loaded":
-            raise BladAkcji("cel-niedozwolony", f"Usługa {jednostka} nie istnieje na tym serwerze.")
-        return wlasciwosci[0]
+    def _przygotowanie_uslugi(self, akcja: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
+        def przygotuj(cel: dict[str, Any]) -> dict[str, Any]:
+            try:
+                p = zarzadzanie_uslugami.przygotuj(self._kontekst(), akcja, cel["jednostka"], self.ustawienia.serwer)
+            except BladZrodla as blad:
+                raise BladAkcji("blad-wykonania", str(blad)) from blad
+            return _opis_przygotowania(p.opis, p.ostrzezenia, p.ryzyko, p.ryzyko_powod, p.odwracalne, p.cofniecie, p.szczegoly, p.potwierdzenie)
+        return przygotuj
 
-    def _przygotuj_usluge(self, cel: dict[str, Any]) -> dict[str, Any]:
-        k = self._kontekst()
-        jednostka = cel["jednostka"]
-        w = self._wlasciwosci_uslugi(k, jednostka)
-        stan = uslugi.STANY_PO_POLSKU.get(w.get("ActiveState", ""), "zatrzymana")
-        od = uslugi.czas_systemd(w.get("ActiveEnterTimestamp") if stan == "dziala" else w.get("InactiveEnterTimestamp"))
-        ostrzezenia = [
-            (
-                "Usługa zostanie zatrzymana i uruchomiona od nowa. W tym czasie (zwykle kilka sekund) nie będzie odpowiadać, "
-                "a trwające połączenia z nią zostaną przerwane."
-            )
-        ]
-        if jednostka == JEDNOSTKA_DIAGNOSTYKI:
-            ostrzezenia.append("To usługa diagnostyki: ta strona na kilka sekund przestanie odpowiadać i odświeży się sama.")
-        if stan != "dziala":
-            ostrzezenia.append(
-                f"Usługa nie działa teraz poprawnie (stan: {ETYKIETY_STANU.get(stan, stan)}) — ponowne uruchomienie może przywrócić jej działanie."
-            )
-        ryzyko, powod = ("niskie", "ponowne uruchomienie usługi, która i tak nie działa poprawnie, albo usługi tej strony.") if (
-            stan != "dziala" or jednostka == JEDNOSTKA_DIAGNOSTYKI
-        ) else ("srednie", "usługa na chwilę przestanie odpowiadać, a jej użytkownicy zobaczą krótką przerwę.")
-        szczegoly = [("Stan", ETYKIETY_STANU.get(stan, stan)), ("Opis", w.get("Description") or "brak")]
-        lokalny = czas_lokalny(unix_z_iso(od), "%Y-%m-%d %H:%M")
-        if lokalny:
-            szczegoly.insert(1, ("W tym stanie od", lokalny))
-        return _opis_przygotowania(
-            f"Uruchomić ponownie usługę {jednostka} na serwerze {self.ustawienia.serwer}?", ostrzezenia, ryzyko, powod, "czesciowo",
-            "Ponowne uruchomienie nie usuwa danych zapisanych na dysku. Przepadnie tylko to, co usługa trzymała wyłącznie w pamięci.",
-            szczegoly,
-        )
-
-    def _restart_uslugi(self, cel: dict[str, Any]) -> dict[str, Any]:
-        k = self._kontekst()
-        jednostka = cel["jednostka"]
-        przed = self._wlasciwosci_uslugi(k, jednostka).get("InvocationID", "")
-        if jednostka == JEDNOSTKA_DIAGNOSTYKI:
-            kod, _ = k.uruchom([
-                "systemd-run", f"--unit={JEDNOSTKA_RESTARTU}-uslugi", f"--on-active={OPOZNIENIE_RESTARTU_USLUGI_S}", "--collect",
-                "/usr/bin/systemctl", "restart", jednostka,
-            ], 10.0)
-            if kod != 0:
-                raise BladAkcji("blad-wykonania", "Nie udało się zaplanować ponownego uruchomienia usługi diagnostyki.")
-            return {"komunikat": "Usługa diagnostyki uruchomi się ponownie za chwilę. Odśwież stronę za kilka sekund.", "szczegoly": {"jednostka": jednostka}}
-        kod, _ = k.uruchom(["systemctl", "restart", "--no-block", jednostka], 15.0)
-        if kod != 0:
-            raise BladAkcji("blad-wykonania", f"Nie udało się zlecić ponownego uruchomienia usługi {jednostka}.")
-        koniec = time.monotonic() + LIMIT_RESTARTU_USLUGI_S
-        stan, pod_stan = "nieznany", ""
-        while time.monotonic() < koniec:
-            time.sleep(1.0)
-            biezace = uslugi.odczytaj_jednostki(k, [jednostka], ("ActiveState", "SubState", "InvocationID", "Result"))[0]
-            stan, pod_stan = biezace.get("ActiveState", ""), biezace.get("SubState", "")
-            if biezace.get("InvocationID", "") == przed and przed:
-                continue
-            if stan == "active":
-                return {"komunikat": f"Usługa {jednostka} została uruchomiona ponownie i działa.", "szczegoly": {"jednostka": jednostka, "stan": stan, "pod_stan": pod_stan}}
-            if stan == "failed":
-                raise BladAkcji("blad-wykonania", f"Usługa {jednostka} nie uruchomiła się ponownie — start zakończył się błędem. Sprawdź jej dziennik.")
-        etykieta = ETYKIETY_STANU.get(uslugi.STANY_PO_POLSKU.get(stan, ""), f"{stan}/{pod_stan}")
-        raise BladAkcji("blad-wykonania", f"Usługa {jednostka} nie wróciła do działania w ciągu {LIMIT_RESTARTU_USLUGI_S} sekund (stan: {etykieta}).")
+    def _wykonanie_uslugi(self, akcja: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
+        def wykonaj(cel: dict[str, Any]) -> dict[str, Any]:
+            jednostka = cel["jednostka"]
+            with self._blokada_uslug:
+                if jednostka in self._uslugi_w_toku:
+                    raise BladAkcji("cel-niedozwolony", f"Inna akcja na usłudze {jednostka} jest już w trakcie wykonywania. Poczekaj na jej koniec.")
+                self._uslugi_w_toku.add(jednostka)
+            try:
+                return zarzadzanie_uslugami.wykonaj(self._kontekst(), akcja, jednostka, time.sleep)
+            except BladZrodla as blad:
+                # Odczyt stanu mógł zawieść już po zmianie usługi: wpis w dzienniku akcji powstaje tylko dla BladAkcji.
+                raise BladAkcji("blad-wykonania", f"{blad} Sprawdź stan usługi {jednostka} po odświeżeniu strony.") from blad
+            finally:
+                with self._blokada_uslug:
+                    self._uslugi_w_toku.discard(jednostka)
+        return wykonaj
 
     # --- pamięć podręczna ----------------------------------------------------------------------
 

@@ -1,10 +1,10 @@
 """Usługi systemd: stan, od kiedy, główny proces, pamięć, restarty i to, czy stronie wolno je zrestartować."""
 
 import json
-import re
 from fnmatch import fnmatchcase
 from typing import Any
 
+from . import zarzadzanie_uslugami
 from .kontekst import BladPolecenia, Kontekst, bezpiecznie, iso
 from .ustawienia import Ustawienia
 
@@ -13,6 +13,8 @@ WLASCIWOSCI = (
     "MainPID", "NRestarts", "Type", "UnitFileState", "Result", "TriggeredBy", "ConditionResult",
     "ExecMainCode", "ExecMainStatus", "ExecMainStartTimestamp", "ExecMainExitTimestamp", "Restart",
 )
+# Rodzaje pliku jednostki, którym `systemctl enable` i `disable` mogą coś zmienić: tylko takie usługi dochodzą do wykazu jako „dodatkowe”.
+PLIKI_Z_USTAWIENIEM_STARTU = ("enabled", "enabled-runtime", "disabled")
 KOD_ZAKONCZENIA_WYJSCIE = "1"
 KODY_ZAKONCZENIA_SYGNAL = ("2", "3")
 STANY_AKTYWNE = {"active", "reloading"}
@@ -22,7 +24,6 @@ STANY_PO_POLSKU = {
     "active": "dziala", "reloading": "dziala", "failed": "awaria", "activating": "uruchamia",
     "deactivating": "zatrzymuje", "inactive": "zatrzymana",
 }
-WZOR_NAZWY_JEDNOSTKI = re.compile(r"^[A-Za-z0-9@._-]+\.service$")
 OPISY_WYNIKU = {
     "exit-code": "program usługi zakończył pracę z błędem",
     "timeout": "uruchomienie albo zatrzymanie trwało dłużej, niż pozwala limit czasu",
@@ -37,11 +38,7 @@ OPIS_WYNIKU_NIEZNANEGO = "program usługi zakończył pracę z błędem"
 
 
 def restart_dozwolony(ustawienia: Ustawienia, jednostka: str) -> bool:
-    return (
-        WZOR_NAZWY_JEDNOSTKI.match(jednostka) is not None
-        and any(fnmatchcase(jednostka, w) for w in ustawienia.uslugi_restart)
-        and not any(fnmatchcase(jednostka, w) for w in ustawienia.uslugi_chronione)
-    )
+    return zarzadzanie_uslugami.restart_dozwolony(ustawienia, jednostka)
 
 
 def _rozbierz_show(tekst: str) -> list[dict[str, str]]:
@@ -113,7 +110,7 @@ def _nasza_usluga(ustawienia: Ustawienia, jednostka: str) -> bool:
 
 
 def _do_listy(ustawienia: Ustawienia, w: dict[str, str]) -> bool:
-    """Do listy trafiają usługi działające, w awarii, w przejściu oraz własne usługi włączone, które powinny działać, a stoją."""
+    """Do głównej listy trafiają usługi działające, w awarii, w przejściu oraz własne usługi włączone, które powinny działać, a stoją."""
     aktywny = w.get("ActiveState", "")
     nazwa = w.get("Id", "")
     if w.get("UnitFileState") == "transient" and aktywny in ("failed", "inactive"):
@@ -132,10 +129,23 @@ def _do_listy(ustawienia: Ustawienia, w: dict[str, str]) -> bool:
     )
 
 
-def _usluga(k: Kontekst, w: dict[str, str]) -> dict[str, Any]:
+def _dodatkowa(ustawienia: Ustawienia, w: dict[str, str]) -> bool:
+    """Usługa spoza głównej listy, którą da się zarządzać: zamaskowana, własna zatrzymana albo zatrzymana z ustawieniem startu.
+
+    Nie wchodzi do alarmów ani do liczników problemów, bo zatrzymanie takiej usługi jest zwykle zamierzone.
+    """
+    if w.get("LoadState") == "masked":
+        return True
+    if w.get("LoadState") != "loaded" or w.get("UnitFileState") == "transient":
+        return False
+    return w.get("UnitFileState") in PLIKI_Z_USTAWIENIEM_STARTU or _nasza_usluga(ustawienia, w.get("Id", ""))
+
+
+def _usluga(k: Kontekst, w: dict[str, str], dodatkowa: bool) -> dict[str, Any]:
     stan = STANY_PO_POLSKU.get(w.get("ActiveState", ""), "zatrzymana")
     autostart = None if not w.get("UnitFileState") else w["UnitFileState"] in ("enabled", "enabled-runtime")
     nazwa = w["Id"]
+    akcje, blokady = zarzadzanie_uslugami.ocen_akcje(k.ustawienia, w)
     grupa = k.pamiec_grup.get(("usluga", nazwa))
     return {
         "jednostka": nazwa,
@@ -148,8 +158,14 @@ def _usluga(k: Kontekst, w: dict[str, str]) -> dict[str, Any]:
         "pamiec_b": grupa["pamiec_b"] if grupa and stan != "zatrzymana" else None,
         "restarty": int(w["NRestarts"]) if w.get("NRestarts", "").isdigit() else None,
         "restart_dozwolony": restart_dozwolony(k.ustawienia, nazwa),
+        "akcje": akcje,
+        "blokady": blokady,
+        "dodatkowa": dodatkowa,
+        "wlasna": _nasza_usluga(k.ustawienia, nazwa),
+        "zamaskowana": w.get("LoadState") == "masked",
+        "plik_jednostki": w.get("UnitFileState") or None,
         "autostart": autostart,
-        "uwaga": _uwaga(stan, w, autostart),
+        "uwaga": _uwaga(stan, w, autostart and not dodatkowa),
         **_zakonczenie(w),
         "wyzwalacze": w.get("TriggeredBy", "").split(),
         "typ": w.get("Type") or None,
@@ -171,15 +187,17 @@ def zbierz(k: Kontekst) -> list[dict[str, Any]] | dict[str, Any]:
             raise BladPolecenia("Polecenie systemctl list-units zakończyło się błędem.")
         nazwy = [
             j["unit"] for j in json.loads(tekst)
-            if j.get("active") in ("active", "reloading", "failed", "activating", "deactivating")
-            or _nasza_usluga(k.ustawienia, j["unit"])
+            if j.get("load", "loaded") in ("loaded", "masked") and zarzadzanie_uslugami.nazwa_poprawna(j["unit"])
+            and not zarzadzanie_uslugami.szablon_bez_instancji(j["unit"])
         ]
-        wlasciwosci = [
-            w for w in odczytaj_jednostki(k, nazwy) if w.get("LoadState") == "loaded" and _do_listy(k.ustawienia, w)
-        ]
-        uslugi = [_usluga(k, w) for w in wlasciwosci]
+        uslugi = []
+        for w in odczytaj_jednostki(k, nazwy):
+            if w.get("LoadState") == "loaded" and _do_listy(k.ustawienia, w):
+                uslugi.append(_usluga(k, w, False))
+            elif _dodatkowa(k.ustawienia, w):
+                uslugi.append(_usluga(k, w, True))
         kolejnosc = {"awaria": 0, "uruchamia": 1, "zatrzymuje": 1, "zatrzymana": 2, "dziala": 3}
-        uslugi.sort(key=lambda u: (kolejnosc[u["stan"]], u["jednostka"]))
+        uslugi.sort(key=lambda u: (u["dodatkowa"], kolejnosc[u["stan"]], u["jednostka"]))
         return uslugi
 
     return bezpiecznie("uslugi", "Nie udało się odczytać usług systemd.", odczyt, z_lista=True)
