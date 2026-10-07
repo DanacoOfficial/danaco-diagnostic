@@ -127,6 +127,51 @@ def ustaw_zapis_katalogow(katalog: Path, zapis: bool) -> None:
         os.chmod(sciezka, (tryb | 0o200) if zapis else (tryb & ~0o222))
 
 
+OPIS_WERSJI_NAGLOWEK = """# wersje — wydania danaco-diagnostic
+
+## Cel
+Każde wydanie programu z zatwierdzonego commita (`git archive`), nazwane skrótem commita. Pliki, które nie zmieniły się
+od poprzedniej wersji, są twardymi dowiązaniami do niej: wersja zajmuje tylko tyle, ile zmienionych plików (wydania
+przyrostowe, nie pełne kopie). Pliki i katalogi są tylko do odczytu. Z tych katalogów instaluje się produkcję i do nich
+się wraca. Wykaz niżej uzupełnia `danaco-diagnostic-wydanie` przy każdym wydaniu.
+
+## Kto korzysta
+`repozytorium/app/danaco-diagnostic-wydanie` (wydaj, cofnij), przedsionek, instalator.
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `README.md` | ten opis | `danaco-diagnostic-wydanie` | tak |
+"""
+OPIS_WERSJI_STOPKA = """
+## Sprzątanie
+`danaco-diagnostic-wydanie wydaj` zostawia 10 ostatnich wersji i wersję z produkcji; starsze przenosi do kosza.
+"""
+
+
+def opisz_wersje() -> None:
+    """Wykaz wersji w wersje/README.md: każda wersja z opisem z rejestru (produkcja, wynik testu)."""
+    wpisy = rejestr()
+    biezaca = na_produkcji(wpisy)
+    wiersze = []
+    for katalog in sorted((k for k in WERSJE.iterdir() if k.is_dir() and not k.name.startswith(".")),
+                          key=lambda k: max((i for i, w in enumerate(wpisy) if w["wersja"] == k.name), default=-1)):
+        swoje = [w for w in wpisy if w["wersja"] == katalog.name]
+        rola = "wydanie z commita " + (next((w.get("commit") for w in swoje if w.get("commit")), None) or katalog.name)
+        if biezaca and biezaca["wersja"] == katalog.name:
+            rola += "; **na produkcji** od " + biezaca["produkcja_od"]
+        elif any(w.get("produkcja_od") for w in swoje):
+            rola += "; była na produkcji"
+        elif any(w.get("test") == "nieudany" for w in swoje):
+            rola += "; nie przeszła przedsionka"
+        wiersze.append(f"| `{katalog.name}/` | {rola}. Zawartość zarządzana przez danaco-diagnostic-wydanie. | `danaco-diagnostic-wydanie` | tak (10 ostatnich) |")
+    tresc = OPIS_WERSJI_NAGLOWEK + "\n".join(wiersze) + "\n" + OPIS_WERSJI_STOPKA
+    opis = WERSJE / "README.md"
+    tymczasowy = opis.with_name(opis.name + ".nowy")
+    tymczasowy.write_text(tresc, encoding="utf-8")
+    os.replace(tymczasowy, opis)
+
+
 def usun_stare_wersje() -> None:
     wpisy = rejestr()
     biezaca = na_produkcji(wpisy)
@@ -168,6 +213,24 @@ def przedsionek(wersja: Path) -> bool:
     with (wynik_testu / "dziennik.txt").open("w", encoding="utf-8") as dziennik:
         kod = subprocess.run([str(wersja / "app" / "testy" / "e2e" / "uruchom.sh"), str(wynik_testu)], env=srodowisko,
                              stdout=dziennik, stderr=subprocess.STDOUT).returncode
+    (wynik_testu / "README.md").write_text(f"""# przedsionek/ostatni-test — wynik ostatniego testu przedsionka
+
+## Cel
+Wynik testu od początku do końca wersji {wersja.name}: dziennik sprawdzeń i zrzuty ekranu.
+
+## Kto korzysta
+Właściciel i kolejne sesje (dlaczego wersja weszła albo nie weszła na produkcję).
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `README.md` | ten opis | `danaco-diagnostic-wydanie` | do następnego testu |
+| `dziennik.txt` | wynik każdego sprawdzenia (OK / BŁĄD) | `danaco-diagnostic-wydanie` | do następnego testu |
+| `e2e-*.png` | zrzuty ekranu z testu | scenariusz testu | do następnego testu |
+
+## Sprzątanie
+Zastępowany w całości przy kolejnym teście przedsionka.
+""", encoding="utf-8")
     tekst = (wynik_testu / "dziennik.txt").read_text(encoding="utf-8")
     wiersze = tekst.splitlines()
     udane = sum(1 for w in wiersze if w.startswith("OK"))
@@ -253,10 +316,17 @@ def wydaj(argumenty: argparse.Namespace) -> None:
         wpisy = rejestr()
         wpisy.append({"wersja": wersja, "commit": commit, "test": "nieudany", "czas": teraz()})
         zapisz_rejestr(wpisy)
+        # Wersja, która nie przeszła przedsionka i nigdy nie była na produkcji, nie przyda się do cofnięcia.
+        if not any(w.get("produkcja_od") for w in wpisy if w["wersja"] == wersja):
+            ustaw_zapis_katalogow(katalog, True)
+            subprocess.run(["rm", "-r", "--", str(katalog)], check=True)
+            info(f"Wersja {wersja} usunięta (kosz) — nie przeszła przedsionka.")
+        opisz_wersje()
         blad(f"Przedsionek nie przeszedł — produkcja bez zmian. Wynik: {PRZEDSIONEK / 'ostatni-test' / 'dziennik.txt'}")
     zainstaluj(katalog)
     zapisz_produkcje(wersja, commit=commit, test="ok")
     usun_stare_wersje()
+    opisz_wersje()
     info(f"Wydanie {wersja} na produkcji.")
 
 
@@ -276,6 +346,7 @@ def cofnij(argumenty: argparse.Namespace) -> None:
     przytnij_ustawienia(katalog)
     zainstaluj(katalog)
     zapisz_produkcje(cel, cofniecie_z=biezaca["wersja"] if biezaca else None)
+    opisz_wersje()
     info(f"Produkcja wróciła do wersji {cel}.")
 
 
@@ -300,6 +371,7 @@ def main() -> None:
     p.add_argument("wersja", nargs="?")
     p.set_defaults(funkcja=cofnij)
     polecenia.add_parser("lista", help="wersje i produkcja").set_defaults(funkcja=lista)
+    polecenia.add_parser("opisz", help="odświeża wykaz w wersje/README.md").set_defaults(funkcja=lambda _: opisz_wersje())
     argumenty = parser.parse_args()
     if os.geteuid() == 0:
         blad("Uruchamiaj z konta admin (sudo jest wołane tam, gdzie trzeba).")
