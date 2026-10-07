@@ -79,7 +79,7 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertFalse(u.odwiedziny.wlaczone)
         self.assertEqual(u.odwiedziny.retencja_dni, 90)
         self.assertEqual(u.odwiedziny.przerwa_wizyty_min, 30)
-        self.assertEqual(u.katalog_odwiedzin, Path("/danaco-services/danaco-diagnostic/dane/odwiedziny"))
+        self.assertEqual(u.katalog_odwiedzin, Path("/danaco-nexus/danaco-services/danaco-diagnostic/dane/odwiedziny"))
         self.assertNotIn(u.katalog_aplikacji, u.katalog_odwiedzin.parents)
         self.assertIsNone(u.odwiedziny.search_console)
 
