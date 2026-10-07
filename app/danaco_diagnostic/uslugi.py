@@ -1,7 +1,6 @@
 """Usługi systemd: stan, od kiedy, główny proces, pamięć, restarty i to, czy stronie wolno je zrestartować."""
 
 import json
-import re
 from fnmatch import fnmatchcase
 from typing import Any
 
@@ -25,7 +24,6 @@ STANY_PO_POLSKU = {
     "active": "dziala", "reloading": "dziala", "failed": "awaria", "activating": "uruchamia",
     "deactivating": "zatrzymuje", "inactive": "zatrzymana",
 }
-WZOR_NAZWY_JEDNOSTKI = re.compile(r"^[A-Za-z0-9@._-]+\.service$")
 OPISY_WYNIKU = {
     "exit-code": "program usługi zakończył pracę z błędem",
     "timeout": "uruchomienie albo zatrzymanie trwało dłużej, niż pozwala limit czasu",

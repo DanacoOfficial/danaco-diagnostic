@@ -18,7 +18,7 @@ from typing import Any
 
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, czas_lokalny
-from .oczyszczanie import oczysc_polecenie
+from .oczyszczanie import oczysc_wiersz_dziennika
 from .ustawienia import USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE, USLUGI_CHRONIONE_DOMYSLNE, Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -37,7 +37,7 @@ AKCJE_USLUG = (RESTART, ZATRZYMAJ, URUCHOM, WLACZ, WYLACZ)
 KLASA_PELNA = "pelna"
 KLASA_BEZ_ZATRZYMANIA = "bez-zatrzymania"
 
-WZOR_JEDNOSTKI = re.compile(r"^[A-Za-z0-9@._-]+\.service$")
+WZOR_JEDNOSTKI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9@._-]*\.service$")
 STANY_DZIALAJACE = ("active", "reloading", "activating")
 STANY_ZATRZYMANE = ("inactive", "failed")
 LIMIT_ZMIANY_STANU_S = 30
@@ -129,7 +129,7 @@ POWOD_ZAMASKOWANEJ = (
 POWOD_SZABLONU = "To szablon usługi: nie ma własnego stanu, uruchamiają się dopiero jego kopie (nazwa@instancja)."
 WLASCIWOSCI_AKCJI = (
     "Id", "Description", "LoadState", "ActiveState", "SubState", "ActiveEnterTimestamp", "InactiveEnterTimestamp", "MainPID", "UnitFileState",
-    "Result", "TriggeredBy", "InvocationID", "ControlGroup", "ExecStart", "User",
+    "Result", "TriggeredBy", "InvocationID", "ControlGroup", "ExecStart", "User", "Type",
 )
 
 
@@ -286,7 +286,7 @@ def wiersze_dziennika(k: Kontekst, jednostka: str) -> list[str]:
     if kod != 0:
         dziennik.blad_zrodla("dziennik-uslugi", RuntimeError(f"journalctl zakończył się kodem {kod}"))
         return []
-    return [oczysc_polecenie(wiersz.split(), MAKS_DLUGOSC_WIERSZA_DZIENNIKA) for wiersz in tekst.splitlines() if wiersz.strip()]
+    return [oczysc_wiersz_dziennika(wiersz, MAKS_DLUGOSC_WIERSZA_DZIENNIKA) for wiersz in tekst.splitlines() if wiersz.strip()]
 
 
 # --- zależności ------------------------------------------------------------------------------
@@ -428,9 +428,10 @@ def sprawdz_konfiguracje_caddy(k: Kontekst, w: dict[str, str]) -> None:
     # Sprawdzenie otwiera plik dziennika z ustawień; jako root mogłoby przy rotacji zostawić go właścicielowi, którego Caddy nie zapisze.
     uzytkownik = w.get("User", "")
     przebranie = ["setpriv", "--reuid", uzytkownik, "--regid", uzytkownik, "--init-groups"] if uzytkownik and uzytkownik != "root" else []
-    kod, tekst = k.uruchom([*przebranie, argv[0], "validate", "--config", argv[indeks + 1]], 30.0)
+    # Caddy wypisuje przyczynę błędu na stderr, a wykonawca poleceń zwraca tylko stdout.
+    kod, tekst = k.uruchom(["sh", "-c", 'exec "$@" 2>&1', "sh", *przebranie, argv[0], "validate", "--config", argv[indeks + 1]], 30.0)
     if kod != 0:
-        przyczyna = oczysc_polecenie((tekst.strip().splitlines() or ["brak opisu błędu"])[-1].split(), MAKS_DLUGOSC_WIERSZA_DZIENNIKA)
+        przyczyna = oczysc_wiersz_dziennika((tekst.strip().splitlines() or ["brak opisu błędu"])[-1], MAKS_DLUGOSC_WIERSZA_DZIENNIKA)
         raise BladAkcji(
             "cel-niedozwolony",
             f"Ustawienia Caddy zawierają błąd, więc po ponownym uruchomieniu usługa by nie wstała i strony przestałyby działać. Błąd: {przyczyna}",
@@ -602,7 +603,7 @@ PRZYGOTOWANIA = {
 def przygotuj(k: Kontekst, akcja: str, jednostka: str, serwer: str) -> Przygotowanie:
     w = odczytaj(k, jednostka)
     sprawdz_dozwolone(k.ustawienia, akcja, w)
-    return PRZYGOTOWANIA[akcja](k, serwer, jednostka, w)
+    return PRZYGOTOWANIA[akcja](k, serwer, w.get("Id") or jednostka, w)
 
 
 # --- wykonanie -------------------------------------------------------------------------------
@@ -632,6 +633,8 @@ def wykonaj(k: Kontekst, akcja: str, jednostka: str, spij: Any) -> dict[str, Any
     """Wykonuje działanie na jednostce po ponownym sprawdzeniu, że nadal jest dozwolone w jej aktualnym stanie."""
     w = odczytaj(k, jednostka)
     sprawdz_dozwolone(k.ustawienia, akcja, w)
+    # Ochrona, potwierdzenie i opóźniony restart patrzą na nazwę główną: inna nazwa (alias) nie może ich ominąć.
+    jednostka = w.get("Id") or jednostka
     if akcja == ZATRZYMAJ:
         return _zatrzymaj(k, jednostka, spij)
     if akcja == URUCHOM:

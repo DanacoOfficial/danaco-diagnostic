@@ -185,6 +185,8 @@ class FalszywySystemd:
         self.kod_start = 0
         self.kod_enable = 0
         self.walidacja_caddy = (0, "Valid configuration")
+        self.walidacje: list[list[str]] = []
+        self.aliasy: dict[str, str] = {}
         self.ss = ""
 
     def dodaj(self, nazwa: str, **pola: str) -> None:
@@ -198,7 +200,8 @@ class FalszywySystemd:
             return 0, self.dziennik
         if argv[0] == "ss":
             return 0, self.ss
-        if argv[0] == "setpriv" or argv[0].endswith("/caddy"):
+        if argv[:4] == ["sh", "-c", 'exec "$@" 2>&1', "sh"]:
+            self.walidacje.append(argv[4:])
             return self.walidacja_caddy
         if argv[0] == "systemd-run":
             return 0, ""
@@ -207,7 +210,7 @@ class FalszywySystemd:
     def _systemctl(self, a: list[str]) -> tuple[int, str]:
         if a[0] == "show":
             pola = a[a.index("-p") + 1].split(",")
-            nazwy = a[a.index("-p") + 2:]
+            nazwy = [self.aliasy.get(n, n) for n in a[a.index("-p") + 2:]]
             if "RequiredBy" in pola:
                 return 0, "\n".join(f"{p}={w}" for p, w in self.pola_zaleznosci.get(nazwy[0], {}).items()) + "\n"
             bloki = []
@@ -218,7 +221,7 @@ class FalszywySystemd:
         if a[0] == "list-dependencies":
             nazwa = a[-1]
             return 0, "\n".join([nazwa, *(f"  {n}" for n in self.odwrotne.get(nazwa, []))]) + "\n"
-        nazwa = a[-1]
+        nazwa = self.aliasy.get(a[-1], a[-1])
         if a[0] == "stop":
             if self.kod_stop == 0:
                 self.jednostki[nazwa].update(ActiveState="inactive", SubState="dead")
@@ -363,6 +366,27 @@ class TestOdmow(PodstawaUslug):
                 with self.subTest(akcja=akcja, cel=cel):
                     self.assertEqual(self.kod_bledu(self.przygotuj, akcja, cel), "zle-zadanie")
 
+    def test_nazwa_od_myslnika_nie_trafia_do_systemctl_jako_opcja(self) -> None:
+        for nazwa in ("-H.service", "--now.service", "-t.service"):
+            with self.subTest(nazwa=nazwa):
+                self.assertEqual(self.kod_bledu(self.przygotuj, zu.ZATRZYMAJ, {"jednostka": nazwa}), "zle-zadanie")
+        self.assertFalse(zu.nazwa_poprawna("-x.service"))
+        self.assertEqual(self.polecenia, [])
+
+    def test_inna_nazwa_chronionej_uslugi_nie_omija_ochrony_ani_potwierdzenia(self) -> None:
+        self.systemd.dodaj("ssh.service")
+        self.systemd.aliasy["sshd.service"] = "ssh.service"
+        self.systemd.dodaj("danaco-caddy.service")
+        self.systemd.aliasy["brama.service"] = "danaco-caddy.service"
+        self.assertEqual(self.kod_bledu(self.przygotuj, zu.ZATRZYMAJ, {"jednostka": "sshd.service"}), "cel-niedozwolony")
+        self.assertEqual(self.kod_bledu(self.przygotuj, zu.ZATRZYMAJ, {"jednostka": "brama.service"}), "cel-niedozwolony")
+        przygotowanie = self.przygotuj(zu.RESTART, {"jednostka": "brama.service"})
+        self.assertEqual(przygotowanie["potwierdzenie_dodatkowe"]["wpisz"], "danaco-caddy.service")
+        self.assertEqual(przygotowanie["ryzyko"], "wysokie")
+        self.wykonaj(przygotowanie["token"], potwierdzenie="danaco-caddy.service")
+        polecenie = next(p for p in self.polecenia if p[0] == "systemd-run")
+        self.assertEqual(polecenie[-1], "danaco-caddy.service")
+
     def test_szablon_zamaskowana_i_nieistniejaca(self) -> None:
         self.systemd.dodaj("getty@.service")
         self.assertEqual(self.kod_bledu(self.przygotuj, zu.URUCHOM, {"jednostka": "getty@.service"}), "cel-niedozwolony")
@@ -408,6 +432,25 @@ class TestUruchomienia(PodstawaUslug):
         self.systemd.po_starcie = {"ActiveState": "inactive", "SubState": "dead", "Result": "success"}
         wynik = self.wykonaj_akcje(zu.URUCHOM)
         self.assertIn("wykonała swoje zadanie", wynik["komunikat"])
+
+    def test_okno_uruchomienia_jednorazowej_ostrzega_o_szybkim_zakonczeniu(self) -> None:
+        self.systemd.jednostki["danaco-x.service"]["Type"] = "oneshot"
+        przygotowanie = self.przygotuj(zu.URUCHOM, {"jednostka": "danaco-x.service"})
+        self.assertTrue(any("jednorazowa" in o for o in przygotowanie["ostrzezenia"]))
+
+    def test_dziennik_maskuje_sekrety_zapisane_jako_nazwa_i_wartosc(self) -> None:
+        self.systemd.kod_start = 1
+        self.systemd.dziennik = (
+            "2026-10-07T10:00:00+0000 host x[1]: password: tajne1\n"
+            '2026-10-07T10:00:01+0000 host x[1]: {"token": "tajne2", "haslo": "tajne3"}\n'
+            "2026-10-07T10:00:02+0000 host x[1]: klucz=tajne4, nasluch na porcie 8080\n"
+        )
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.wykonaj_akcje(zu.URUCHOM)
+        wiersze = " ".join(kontekst.exception.dodatkowe["dziennik"])
+        for sekret in ("tajne1", "tajne2", "tajne3", "tajne4"):
+            self.assertNotIn(sekret, wiersze)
+        self.assertIn("nasluch na porcie 8080", wiersze)
 
     def test_blad_startu_pokazuje_ostatnie_wiersze_dziennika(self) -> None:
         self.systemd.po_starcie = {"ActiveState": "failed", "SubState": "failed", "Result": "exit-code"}
@@ -499,7 +542,7 @@ class TestRestartuUsługChronionychZOstrzezeniem(PodstawaUslug):
         self.assertEqual(przygotowanie["ryzyko"], "wysokie")
         self.assertEqual(przygotowanie["potwierdzenie_dodatkowe"]["wpisz"], "danaco-caddy.service")
         self.assertTrue(any("wszystkie strony" in o and "Gdyby usługa nie wstała" in o for o in przygotowanie["ostrzezenia"]))
-        self.assertIn(["/danaco/uslugi/caddy/caddy", "validate", "--config", "/etc/caddy/Caddyfile"], self.polecenia)
+        self.assertIn(["/danaco/uslugi/caddy/caddy", "validate", "--config", "/etc/caddy/Caddyfile"], self.systemd.walidacje)
         self.assertEqual(self.kod_bledu(self.wykonaj, przygotowanie["token"], potwierdzenie="inna"), "potwierdzenie-niezgodne")
         token = self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})["token"]
         wynik = self.wykonaj(token, potwierdzenie="danaco-caddy.service")
@@ -514,7 +557,7 @@ class TestRestartuUsługChronionychZOstrzezeniem(PodstawaUslug):
         self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})
         self.assertIn(
             ["setpriv", "--reuid", "caddy", "--regid", "caddy", "--init-groups", "/danaco/uslugi/caddy/caddy", "validate", "--config", "/etc/caddy/Caddyfile"],
-            self.polecenia,
+            self.systemd.walidacje,
         )
 
     def test_zly_plik_ustawien_caddy_blokuje_restart_z_powodem(self) -> None:
@@ -524,6 +567,7 @@ class TestRestartuUsługChronionychZOstrzezeniem(PodstawaUslug):
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
         self.assertIn("strony przestałyby działać", kontekst.exception.komunikat)
         self.assertIn("unrecognized directive", kontekst.exception.komunikat)
+        self.assertEqual(self.systemd.walidacje[-1][-4:], ["/danaco/uslugi/caddy/caddy", "validate", "--config", "/etc/caddy/Caddyfile"])
 
     def test_zla_walidacja_miedzy_przygotowaniem_a_wykonaniem(self) -> None:
         token = self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})["token"]
@@ -535,7 +579,7 @@ class TestRestartuUsługChronionychZOstrzezeniem(PodstawaUslug):
         self.systemd.dodaj("cron.service")
         przygotowanie = self.przygotuj(zu.RESTART, {"jednostka": "cron.service"})
         self.assertEqual(przygotowanie["ryzyko"], "wysokie")
-        self.assertFalse(any(p[0].endswith("/caddy") for p in self.polecenia))
+        self.assertEqual(self.systemd.walidacje, [])
         wynik = self.wykonaj(przygotowanie["token"], potwierdzenie="cron.service")
         self.assertIn("została uruchomiona ponownie i działa", wynik["komunikat"])
 

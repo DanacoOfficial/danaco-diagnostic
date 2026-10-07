@@ -36,7 +36,7 @@ ETYKIETY_STANU = {
     "dziala": "działa", "awaria": "zatrzymana z błędem", "uruchamia": "uruchamia się",
     "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
 }
-WZOR_JEDNOSTKI = re.compile(r"^[A-Za-z0-9@._-]+\.service$")
+WZOR_JEDNOSTKI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9@._-]*\.service$")
 WZOR_STREFY = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 ETYKIETY_RYZYKA = {"niskie": "Niskie ryzyko", "srednie": "Średnie ryzyko", "wysokie": "Wysokie ryzyko"}
 POWODY_RYZYKA_PROCESU = {
