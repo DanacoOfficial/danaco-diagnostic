@@ -59,5 +59,5 @@ for _ in $(seq 1 120); do
 	fi
 	sleep 1
 done
-NODE_PATH=${NODE_PATH:-/danaco/programy/kod/node/lib/node_modules} PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS_PATH:-/danaco/cache/playwright} \
+NODE_PATH=${NODE_PATH:-/danaco-nexus/danaco-programs/kod/node/lib/node_modules} PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS_PATH:-/danaco-nexus/danaco-cache/playwright} \
 	node "$APLIKACJA/testy/e2e/scenariusz.cjs" "$ROBOCZY" "$PORT" "$ZRZUTY"

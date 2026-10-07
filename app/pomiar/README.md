@@ -9,7 +9,8 @@ istnieje tylko w pamięci strony i nie łączy odsłon ani wizyt. Przy `navigato
 
 ## Kto korzysta
 - Caddy na danaco-nexus i danaco-server serwuje plik na każdej witrynie pod `/_o.js` (korzeń
-  `/danaco-services/danaco-diagnostic/app/pomiar`, `Cache-Control: public, max-age=3600`) i przyjmuje dane pod `/_o`
+  `<katalog wyjścia>/app/pomiar`, czyli `/danaco-nexus/danaco-services/danaco-diagnostic/app/pomiar` i
+  `/danaco-server/danaco-services/danaco-diagnostic/app/pomiar`, `Cache-Control: public, max-age=3600`) i przyjmuje dane pod `/_o`
   odpowiedzią 204 (sendBeacon wysyła POST bez treści).
 - Witryny dołączają `<script src="/_o.js" defer></script>`; plik z własnej domeny przechodzi przez `script-src 'self'`.
 - Program diagnostyczny odczyta dane z dzienników dostępu JSON (statystyki odwiedzin); parametry zapytania trafiają do

@@ -26,6 +26,11 @@ PROGI_DOMYSLNE: dict[str, tuple[float, float]] = {
     "sasiad_brak_s": (60, 300),
     "wg_uzgodnienie_s": (180, 600),
 }
+# Serwery Danaco mają katalog główny nazwany jak serwer (/danaco-nexus, /danaco-server); pliki startowe podają kosz i
+# sesje jawnie, a te wartości obowiązują tylko przy ich braku.
+KATALOG_SERWERA = Path("/") / socket.gethostname().split(".")[0]
+KOSZ_DOMYSLNY = KATALOG_SERWERA / "danaco-trash"
+SESJE_DOMYSLNE = KATALOG_SERWERA / "danaco-user" / "sessions"
 CO_ILE_DOMYSLNE = {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900}
 WZORCE_ZAPOMNIANYCH_DOMYSLNE = (
     "node", "vite", "next-server", "npm", "pnpm", r"python3? -m http\.server", "uvicorn",
@@ -57,7 +62,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
-    "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione",
+    "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione", "odwiedziny",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
 }
@@ -77,6 +82,17 @@ POLA_STRON = {
     "grupy", "wylaczone", "nadpisania", "dodatkowe", "poczta_porty_oczekiwane", "poczta_porty_dodatkowe", "dopuszczone_sieci_dns",
     "adresy_wlasne", "nazwa_ehlo", "odstep_poczty_s",
 }
+ODWIEDZINY_POLA = {
+    "wlaczone", "katalog_danych", "katalogi_dziennikow", "konfiguracje_caddy", "witryny", "testowe", "etapy_testowe", "przerwa_wizyty_min",
+    "retencja_dni", "co_ile_s", "geolokalizacja", "search_console",
+}
+SEARCH_CONSOLE_POLA = {"klucz", "wlasciwosci", "uzupelnienie_dni", "opoznienie_dni"}
+WITRYNY_DOMYSLNE = (
+    "www.danaco-group.pl", "danaco-group.pl", "e-kancelaria.app", "www.e-kancelaria.app", "danaco-lex.pl", "www.danaco-lex.pl",
+    "danaco-nexus.pl", "www.danaco-nexus.pl", "nexus.danaco-nexus.pl",
+)
+TESTOWE_DOMYSLNE = ("test.*", "test-*", "*.test.*", "www.test.*")
+ETAPY_TESTOWE_DOMYSLNE = ("test", "przedsionek", "staging", "previews", "pipeline", "budowa")
 EMAIL = re.compile(r"^[^@\s]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,}$")
 
 
@@ -179,6 +195,34 @@ class Strony:
 
 
 @dataclass(frozen=True)
+class SearchConsole:
+    """Odczyt Google Search Console kontem usługi: plik klucza (JSON, 0600) i właściwości (puste = wszystkie dostępne dla konta)."""
+
+    klucz: Path
+    wlasciwosci: tuple[str, ...] = ()
+    uzupelnienie_dni: int = 486
+    opoznienie_dni: int = 3
+
+
+@dataclass(frozen=True)
+class Odwiedziny:
+    """Statystyki odwiedzin z dzienników Caddy tego serwera (wyłączone, dopóki ustawienia tego nie włączą)."""
+
+    wlaczone: bool = False
+    katalog_danych: Path | None = None
+    katalogi_dziennikow: tuple[Path, ...] = (KATALOG_SERWERA / "danaco-services" / "logs",)
+    konfiguracje_caddy: tuple[Path, ...] = (Path("/etc/caddy/Caddyfile"),)
+    witryny: tuple[str, ...] = WITRYNY_DOMYSLNE
+    testowe: tuple[str, ...] = TESTOWE_DOMYSLNE
+    etapy_testowe: tuple[str, ...] = ETAPY_TESTOWE_DOMYSLNE
+    przerwa_wizyty_min: int = 30
+    retencja_dni: int = 90
+    co_ile_s: int = 120
+    geolokalizacja: bool = True
+    search_console: SearchConsole | None = None
+
+
+@dataclass(frozen=True)
 class Ustawienia:
     serwer: str
     wyjscie: Path
@@ -189,10 +233,10 @@ class Ustawienia:
     sasiedzi: tuple[Sasiad, ...] = ()
     haslo_modul: Path | None = None
     srodowiska_kod: Path | None = None
-    kosz: Path = Path("/danaco/kosz")
+    kosz: Path = KOSZ_DOMYSLNY
     # Nakładka rm tego serwera, która przenosi do kosza (eksplorator plików usuwa tylko przez nią).
     rm_kosz: Path | None = None
-    sesje: Path = Path("/danaco/sesje")
+    sesje: Path = SESJE_DOMYSLNE
     siec: Siec = field(default_factory=Siec)
     uslugi_restart: tuple[str, ...] = USLUGI_RESTART_DOMYSLNE
     uslugi_chronione: tuple[str, ...] = USLUGI_CHRONIONE_DOMYSLNE
@@ -211,6 +255,12 @@ class Ustawienia:
     poczta: Poczta | None = None
     profil: Path = Path("/etc/danaco/danaco-diagnostic/wlasciciel.json")
     strony: Strony = field(default_factory=Strony)
+    odwiedziny: Odwiedziny = field(default_factory=Odwiedziny)
+
+    @property
+    def katalog_odwiedzin(self) -> Path:
+        """Baza odwiedzin i pliki lokalizacji leżą poza `app/`, które instalator podmienia przy każdym wydaniu."""
+        return self.odwiedziny.katalog_danych or self.wyjscie / "dane" / "odwiedziny"
 
     @property
     def rp_id(self) -> str | None:
@@ -571,6 +621,52 @@ def _strony(dane: Any) -> Strony:
     )
 
 
+def _sciezki(dane: dict[str, Any], pole: str, domyslne: tuple[Path, ...], nazwa: str) -> tuple[Path, ...]:
+    wartosc = dane.get(pole, [str(s) for s in domyslne])
+    if not isinstance(wartosc, list) or not all(isinstance(x, str) and x.startswith("/") for x in wartosc):
+        raise _blad(f"{nazwa}.{pole}", "musi być listą ścieżek bezwzględnych")
+    return tuple(Path(x) for x in wartosc)
+
+
+def _search_console(dane: Any) -> SearchConsole | None:
+    if dane is None:
+        return None
+    if not isinstance(dane, dict) or set(dane) - SEARCH_CONSOLE_POLA:
+        raise _blad("odwiedziny.search_console", "musi być obiektem z polami klucz, wlasciwosci, uzupelnienie_dni, opoznienie_dni")
+    return SearchConsole(
+        klucz=_sciezka(dane, "klucz"),
+        wlasciwosci=_lista_tekstow(dane, "wlasciwosci", ()),
+        uzupelnienie_dni=int(_liczba(dane, "uzupelnienie_dni", 486, 1, 487)),
+        opoznienie_dni=int(_liczba(dane, "opoznienie_dni", 3, 0, 30)),
+    )
+
+
+def _odwiedziny(dane: Any) -> Odwiedziny:
+    if dane is None:
+        return Odwiedziny()
+    if not isinstance(dane, dict) or set(dane) - ODWIEDZINY_POLA:
+        nieznane = ", ".join(sorted(set(dane) - ODWIEDZINY_POLA)) if isinstance(dane, dict) else ""
+        raise _blad("odwiedziny", "musi być obiektem ze znanymi polami" + (f" (nieznane: {nieznane})" if nieznane else ""))
+    domyslne = Odwiedziny()
+    for pole in ("wlaczone", "geolokalizacja"):
+        if not isinstance(dane.get(pole, True), bool):
+            raise _blad(f"odwiedziny.{pole}", "musi być wartością true albo false")
+    return Odwiedziny(
+        wlaczone=dane.get("wlaczone", domyslne.wlaczone),
+        katalog_danych=_sciezka_lub_nic(dane, "katalog_danych", None),
+        katalogi_dziennikow=_sciezki(dane, "katalogi_dziennikow", domyslne.katalogi_dziennikow, "odwiedziny"),
+        konfiguracje_caddy=_sciezki(dane, "konfiguracje_caddy", domyslne.konfiguracje_caddy, "odwiedziny"),
+        witryny=_lista_tekstow(dane, "witryny", domyslne.witryny),
+        testowe=_lista_tekstow(dane, "testowe", domyslne.testowe),
+        etapy_testowe=_lista_tekstow(dane, "etapy_testowe", domyslne.etapy_testowe),
+        przerwa_wizyty_min=int(_liczba(dane, "przerwa_wizyty_min", domyslne.przerwa_wizyty_min, 1, 240)),
+        retencja_dni=int(_liczba(dane, "retencja_dni", domyslne.retencja_dni, 1, 3650)),
+        co_ile_s=int(_liczba(dane, "co_ile_s", domyslne.co_ile_s, 10, 86400)),
+        geolokalizacja=dane.get("geolokalizacja", domyslne.geolokalizacja),
+        search_console=_search_console(dane.get("search_console")),
+    )
+
+
 def z_slownika(dane: Any) -> Ustawienia:
     if not isinstance(dane, dict):
         raise BladUstawien("Ustawienia: plik musi zawierać obiekt JSON.")
@@ -615,9 +711,9 @@ def z_slownika(dane: Any) -> Ustawienia:
         sasiedzi=_sasiedzi(dane.get("sasiedzi")),
         haslo_modul=_sciezka_lub_nic(dane, "haslo_modul", None),
         srodowiska_kod=_sciezka_lub_nic(dane, "srodowiska_kod", None),
-        kosz=_sciezka(dane, "kosz", Path("/danaco/kosz")),
+        kosz=_sciezka(dane, "kosz", KOSZ_DOMYSLNY),
         rm_kosz=_sciezka_lub_nic(dane, "rm_kosz", None),
-        sesje=_sciezka(dane, "sesje", Path("/danaco/sesje")),
+        sesje=_sciezka(dane, "sesje", SESJE_DOMYSLNE),
         siec=_siec(dane.get("siec")),
         uslugi_restart=_lista_tekstow(dane, "uslugi_restart", USLUGI_RESTART_DOMYSLNE),
         uslugi_chronione=_z_minimum(dane, "uslugi_chronione", USLUGI_CHRONIONE_DOMYSLNE),
@@ -628,6 +724,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         co_ile_s=_co_ile(dane.get("co_ile_s")),
         klucz_serwerow=_sciezka(dane, "klucz_serwerow", Path("/etc/danaco/danaco-diagnostic/klucz-serwerow")),
         katalog_stanu=_sciezka(dane, "katalog_stanu", Path("/run/danaco-diagnostic")),
+        odwiedziny=_odwiedziny(dane.get("odwiedziny")),
     )
 
 

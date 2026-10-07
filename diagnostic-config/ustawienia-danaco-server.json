@@ -1,6 +1,6 @@
 {
   "serwer": "danaco-server",
-  "wyjscie": "/danaco-services/danaco-diagnostic",
+  "wyjscie": "/danaco-server/danaco-services/danaco-diagnostic",
   "port": 9180,
   "nasluch": ["127.0.0.1", "10.77.0.1"],
   "serwer_akcji": "danaco-nexus",
@@ -10,9 +10,9 @@
   ],
   "haslo_modul": null,
   "srodowiska_kod": null,
-  "kosz": "/danaco-trash",
-  "rm_kosz": "/danaco-services/trash-fs/app/bin/rm",
-  "sesje": "/danaco-user/sessions",
+  "kosz": "/danaco-server/danaco-trash",
+  "rm_kosz": "/danaco-server/danaco-services/trash-fs/app/bin/rm",
+  "sesje": "/danaco-server/danaco-user/sessions",
   "siec": {
     "publiczny": "enp6s0",
     "vrack": "enp7s0",
@@ -74,5 +74,6 @@
       {"typ": "poczta", "host": "mail.danaco-core.pl", "port": 4190}
     ]
   },
-  "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900}
+  "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900},
+  "odwiedziny": {"wlaczone": true}
 }

@@ -39,11 +39,13 @@ POMIJANE_PRZY_SZUKANIU = frozenset({"/proc", "/sys", "/dev", "/run"})
 # Podgląd w przeglądarce: tylko typy, które przeglądarka pokaże bezpiecznie (bez HTML i SVG ze skryptami).
 TYPY_PODGLADU = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp", "application/pdf"})
 # Katalogi, których eksplorator nie usuwa i nie przemianowuje: każdy katalog najwyższego poziomu (/etc, /usr,
-# /danaco-projects…), katalogi pod /usr i poniższe katalogi systemu.
+# /danaco-nexus…), katalogi pod /usr, katalogi w katalogu głównym serwera Danaco (/danaco-nexus/danaco-services…) i
+# katalogi usług, a także poniższe katalogi systemu. Wpisy /danaco/… dotyczą serwerów w układzie sprzed przeprowadzki.
 CHRONIONE = frozenset({
     "/etc/ssh", "/etc/systemd", "/etc/danaco", "/etc/caddy", "/etc/sudoers.d", "/var/lib", "/var/log", "/boot/efi",
-    "/root/.ssh", "/danaco/programy", "/danaco/uslugi", "/danaco/kosz", "/danaco-services/danaco-diagnostic",
+    "/root/.ssh", "/danaco/programy", "/danaco/uslugi", "/danaco/kosz",
 })
+CHRONIONE_WZORCE = ("/danaco-*/*", "/danaco-*/danaco-services/*", "/danaco-services/*")
 
 
 @dataclass(frozen=True)
@@ -148,11 +150,19 @@ def nazwa_pliku(tekst: Any) -> str:
     return tekst
 
 
+def _pasuje_do_chronionych(s: str) -> bool:
+    # Pod /usr chronione jest wszystko; fnmatch dopasowuje „*” także do „/”, więc wzorce katalogów Danaco obejmują
+    # tylko ścieżki o tej samej liczbie członów.
+    if fnmatch.fnmatchcase(s, "/usr/*"):
+        return True
+    return any(s.count("/") == w.count("/") and fnmatch.fnmatchcase(s, w) for w in CHRONIONE_WZORCE)
+
+
 def _chroniona(p: str) -> None:
     """Ochrona działa na ścieżce podanej i na rzeczywistej (z rozwiniętymi dowiązaniami w katalogu nadrzędnym), więc
     np. /lib/x86_64-linux-gnu (dowiązanie /lib → /usr/lib) jest chroniony tak samo jak /usr/lib/x86_64-linux-gnu."""
     rzeczywista = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
-    if any(s == "/" or s.count("/") == 1 or s in CHRONIONE or fnmatch.fnmatchcase(s, "/usr/*") for s in (p, rzeczywista)):
+    if any(s == "/" or s.count("/") == 1 or s in CHRONIONE or _pasuje_do_chronionych(s) for s in (p, rzeczywista)):
         raise BladPliku("sciezka-chroniona", f"Katalogu {p} nie można usunąć ani zmienić jego nazwy.")
 
 

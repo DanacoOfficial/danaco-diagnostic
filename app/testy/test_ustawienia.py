@@ -7,7 +7,7 @@ from danaco_diagnostic.ustawienia import BladUstawien, z_slownika
 
 from .podstawa import PrzypadekZKatalogiem
 
-MINIMALNE = {"serwer": "danaco-nexus", "wyjscie": "/danaco-services/danaco-diagnostic"}
+MINIMALNE = {"serwer": "danaco-nexus", "wyjscie": "/danaco-nexus/danaco-services/danaco-diagnostic"}
 
 
 class TestUstawien(PrzypadekZKatalogiem):
@@ -22,8 +22,8 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertEqual(u.nasluch, ("127.0.0.1",))
         self.assertEqual(u.progi["dysk_proc"], (85, 95))
         self.assertEqual(u.co_ile_s["probka"], 10)
-        self.assertEqual(u.katalog_aplikacji, Path("/danaco-services/danaco-diagnostic/app"))
-        self.assertEqual(u.katalog_logow, Path("/danaco-services/danaco-diagnostic/logs"))
+        self.assertEqual(u.katalog_aplikacji, Path("/danaco-nexus/danaco-services/danaco-diagnostic/app"))
+        self.assertEqual(u.katalog_logow, Path("/danaco-nexus/danaco-services/danaco-diagnostic/logs"))
         self.assertTrue(u.serwer_wydaje_polecenia)
 
     def test_serwer_akcji_inny_niz_biezacy(self) -> None:
@@ -79,7 +79,7 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertFalse(strony.wlaczone)
         self.assertEqual((strony.co_ile_s, strony.potwierdzenia, strony.ponowienia, strony.certyfikat_dni_ostrzezenie), (120, 2, 2, 14))
         self.assertEqual(strony.poczta_porty_oczekiwane, (25, 465, 587, 993))
-        self.assertEqual(z_slownika(MINIMALNE).katalog_danych, Path("/danaco-services/danaco-diagnostic/dane"))
+        self.assertEqual(z_slownika(MINIMALNE).katalog_danych, Path("/danaco-nexus/danaco-services/danaco-diagnostic/dane"))
 
     def test_strony_z_ustawien_nadpisan_i_celow_recznych(self) -> None:
         strony = z_slownika({**MINIMALNE, "strony": {
@@ -109,6 +109,46 @@ class TestUstawien(PrzypadekZKatalogiem):
         for nazwa in ("danaco-nexus", "danaco-server"):
             u = z_slownika(json.loads((katalog / f"ustawienia-{nazwa}.json").read_text(encoding="utf-8")))
             self.assertTrue(u.strony.wlaczone, nazwa)
+
+    def test_odwiedziny_domyslnie_wylaczone_i_katalog_danych_poza_programem(self) -> None:
+        u = z_slownika(MINIMALNE)
+        self.assertFalse(u.odwiedziny.wlaczone)
+        self.assertEqual(u.odwiedziny.retencja_dni, 90)
+        self.assertEqual(u.odwiedziny.przerwa_wizyty_min, 30)
+        self.assertEqual(u.katalog_odwiedzin, Path("/danaco-nexus/danaco-services/danaco-diagnostic/dane/odwiedziny"))
+        self.assertNotIn(u.katalog_aplikacji, u.katalog_odwiedzin.parents)
+        self.assertIsNone(u.odwiedziny.search_console)
+
+    def test_odwiedziny_z_ustawien(self) -> None:
+        u = z_slownika({**MINIMALNE, "odwiedziny": {
+            "wlaczone": True, "katalog_danych": "/dane/odw", "katalogi_dziennikow": ["/logi"], "witryny": ["a.pl"], "retencja_dni": 30, "co_ile_s": 60,
+            "search_console": {"klucz": "/etc/klucz.json", "wlasciwosci": ["sc-domain:a.pl"], "opoznienie_dni": 2},
+        }})
+        self.assertTrue(u.odwiedziny.wlaczone)
+        self.assertEqual(u.katalog_odwiedzin, Path("/dane/odw"))
+        self.assertEqual((u.odwiedziny.katalogi_dziennikow, u.odwiedziny.witryny, u.odwiedziny.retencja_dni, u.odwiedziny.co_ile_s), ((Path("/logi"),), ("a.pl",), 30, 60))
+        self.assertEqual((u.odwiedziny.search_console.klucz, u.odwiedziny.search_console.wlasciwosci, u.odwiedziny.search_console.opoznienie_dni, u.odwiedziny.search_console.uzupelnienie_dni),
+                         (Path("/etc/klucz.json"), ("sc-domain:a.pl",), 2, 486))
+
+    def test_odwiedziny_odrzuca_bledne_wartosci(self) -> None:
+        zle = [
+            {"nieznane": 1}, {"wlaczone": "tak"}, {"retencja_dni": 0}, {"przerwa_wizyty_min": 500}, {"katalogi_dziennikow": ["wzgledna"]}, {"witryny": [""]},
+            {"search_console": {"klucz": "wzgledny"}}, {"search_console": {}}, {"search_console": {"klucz": "/k", "nieznane": 1}}, {"search_console": {"klucz": "/k", "uzupelnienie_dni": 900}},
+            "tekst", [],
+        ]
+        for odwiedziny in zle:
+            with self.subTest(odwiedziny=odwiedziny), self.assertRaises(BladUstawien):
+                z_slownika({**MINIMALNE, "odwiedziny": odwiedziny})
+
+    def test_pliki_startowe_serwerow_sa_poprawne(self) -> None:
+        katalog = Path(__file__).resolve().parents[2] / "diagnostic-config"
+        for plik in sorted(katalog.glob("ustawienia-*.json")):
+            with self.subTest(plik=plik.name):
+                ustawienia.wczytaj(plik)
+        self.assertTrue(ustawienia.wczytaj(katalog / "ustawienia-danaco-nexus.json").odwiedziny.wlaczone)
+        self.assertIsNotNone(ustawienia.wczytaj(katalog / "ustawienia-danaco-nexus.json").odwiedziny.search_console)
+        self.assertTrue(ustawienia.wczytaj(katalog / "ustawienia-danaco-server.json").odwiedziny.wlaczone)
+        self.assertIsNone(ustawienia.wczytaj(katalog / "ustawienia-danaco-server.json").odwiedziny.search_console)
 
     def test_wczytaj_z_pliku(self) -> None:
         plik = self.katalog / "ustawienia.json"

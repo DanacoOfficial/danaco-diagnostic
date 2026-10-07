@@ -1,6 +1,6 @@
 {
   "serwer": "danaco-nexus",
-  "wyjscie": "/danaco-services/danaco-diagnostic",
+  "wyjscie": "/danaco-nexus/danaco-services/danaco-diagnostic",
   "port": 9180,
   "port_bramy": null,
   "gniazdo_bramy": "/run/danaco-diagnostic/brama.sock",
@@ -14,13 +14,13 @@
     {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin"},
     {"serwer": "danaco-data", "adresy": [], "ssh": "danaco-data", "ssh_konto": "admin"}
   ],
-  "haslo_modul": "/danaco/uslugi/claude/straze/haslo.py",
+  "haslo_modul": "/danaco-nexus/danaco-services/claude-code/straze/haslo.py",
   "email_wlasciciela": "dnaharnowicz@danaco-group.pl",
   "poczta": {"serwer": "mail.danaco-group.pl", "port": 587, "nadawca": "noreply@danaco-group.pl", "plik_hasla": "/etc/danaco/danaco-diagnostic/poczta.haslo"},
-  "srodowiska_kod": "/danaco/uslugi/srodowiska",
-  "kosz": "/danaco/kosz",
-  "rm_kosz": "/danaco/programy/bin/rm",
-  "sesje": "/danaco/sesje",
+  "srodowiska_kod": "/danaco-nexus/danaco-services/vm-broker",
+  "kosz": "/danaco-nexus/danaco-trash",
+  "rm_kosz": "/danaco-nexus/danaco-programs/bin/rm",
+  "sesje": "/danaco-nexus/danaco-user/sessions",
   "siec": {
     "publiczny": "enp6s0",
     "vrack": "enp7s0",
@@ -69,5 +69,9 @@
       {"host": "autoconfig.*", "poziom_maks": "ostrzezenie"}
     ]
   },
-  "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900}
+  "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900},
+  "odwiedziny": {
+    "wlaczone": true,
+    "search_console": {"klucz": "/etc/danaco/danaco-diagnostic/search-console.json"}
+  }
 }

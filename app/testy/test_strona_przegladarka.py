@@ -19,8 +19,8 @@ from .stan_probny import stan_zbiorczy, szczegoly_stron
 KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
 SZABLON = KATALOG_APLIKACJI / "szablon" / "index.html"
 SCENARIUSZE = Path(__file__).resolve().parent / "przegladarka" / "scenariusze.cjs"
-MODULY_NODE = "/danaco/programy/kod/node/lib/node_modules"
-PRZEGLADARKI = "/danaco/cache/playwright"
+MODULY_NODE = "/danaco-nexus/danaco-programs/kod/node/lib/node_modules"
+PRZEGLADARKI = "/danaco-nexus/danaco-cache/playwright"
 ZMIENNA_WLACZAJACA = "DANACO_TESTY_PRZEGLADARKA"
 KOD_BRAK_PRZEGLADARKI = 3
 LIMIT_SCENARIUSZY_S = 900

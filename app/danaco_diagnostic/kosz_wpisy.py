@@ -408,7 +408,7 @@ def _skopiuj(wpis: Wpis, katalog_docelowy: str, nazwa: str) -> str:
 
 def _utworz_katalogi(katalog: str, wpis: os.stat_result) -> None:
     """Brakujące katalogi nadrzędne. Właścicielem jest właściciel przywracanego wpisu, nie odległego przodka (pod
-    `/danaco/projekty`, należącym do root, katalog konta byłby inaczej niezapisywalny dla konta). Gdy przodek ma bit
+    `/danaco-nexus/danaco-projects`, należącym do root, katalog konta byłby inaczej niezapisywalny dla konta). Gdy przodek ma bit
     setgid, grupa i jej prawa przechodzą z niego jak przy zwykłym `mkdir` (np. 2775 → 2775); inaczej grupa wpisu i 0755."""
     brakujace = []
     biezacy = katalog

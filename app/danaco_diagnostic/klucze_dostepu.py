@@ -22,6 +22,8 @@ ID_UZYTKOWNIKA = b"danaco-wlasciciel"
 ALGORYTMY = (-7, -257)
 FLAGA_OBECNOSC = 0x01
 FLAGA_WERYFIKACJA = 0x04
+# Klucz synchronizowany (np. z menedżera haseł albo konta Google/Apple) ma ustawione flagi kopii (BE, BS).
+FLAGA_SYNCHRONIZACJA = 0x10
 FLAGA_DANE_KLUCZA = 0x40
 CZAS_NA_ODPOWIEDZ_MS = 120_000
 
@@ -49,7 +51,10 @@ def opcje_rejestracji(rp_id: str, wyzwanie: bytes, email: str, istniejace: list[
         "rp": {"id": rp_id, "name": NAZWA_STRONY},
         "user": {"id": b64url(ID_UZYTKOWNIKA), "name": email, "displayName": "Właściciel"},
         "pubKeyCredParams": [{"type": "public-key", "alg": alg} for alg in ALGORYTMY],
-        "authenticatorSelection": {"residentKey": "preferred", "userVerification": "required"},
+        # Uwierzytelniacz tego urządzenia (Windows Hello, odcisk palca w telefonie), nie menedżer haseł ani klucz USB:
+        # menedżery haseł potrafią przyjąć rejestrację, a potem logować bez potwierdzenia tożsamości.
+        "authenticatorSelection": {"authenticatorAttachment": "platform", "residentKey": "preferred", "userVerification": "required"},
+        "hints": ["client-device"],
         "attestation": "none",
         "excludeCredentials": [{"type": "public-key", "id": i} for i in istniejace],
         "timeout": CZAS_NA_ODPOWIEDZ_MS,
@@ -86,7 +91,10 @@ def _dane_uwierzytelniacza(surowe: bytes, rp_id: str) -> tuple[int, int, bytes]:
         raise _blad("Klucz dostępu należy do innej strony.")
     flagi = surowe[32]
     if not flagi & FLAGA_OBECNOSC or not flagi & FLAGA_WERYFIKACJA:
-        raise _blad("Urządzenie nie potwierdziło tożsamości (twarz, odcisk palca albo PIN).")
+        if flagi & FLAGA_SYNCHRONIZACJA:
+            raise BladAkcji("klucz-niepoprawny", "Ten klucz pochodzi z menedżera haseł, który nie pyta o twarz ani odcisk palca. "
+                            "Zaloguj się kodem z e-maila, usuń ten klucz w profilu i dodaj urządzenie ponownie przez Windows Hello.", flagi=flagi)
+        raise BladAkcji("klucz-niepoprawny", "Urządzenie nie potwierdziło tożsamości (twarz, odcisk palca albo PIN).", flagi=flagi)
     return flagi, int.from_bytes(surowe[33:37], "big"), surowe[37:]
 
 
@@ -132,7 +140,7 @@ def zweryfikuj_rejestracje(odpowiedz: Any, wyzwanie: bytes, rp_id: str, pochodze
     if b64url(identyfikator) != odpowiedz.get("id"):
         raise _blad("Identyfikator klucza nie zgadza się z odpowiedzią.")
     pem = klucz.public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode("ascii")
-    return {"id": b64url(identyfikator), "klucz": pem, "licznik": licznik}
+    return {"id": b64url(identyfikator), "klucz": pem, "licznik": licznik, "synchronizowany": bool(flagi & FLAGA_SYNCHRONIZACJA)}
 
 
 def zweryfikuj_logowanie(odpowiedz: Any, wyzwanie: bytes, rp_id: str, pochodzenie: str, zapisany: dict[str, Any]) -> int:
