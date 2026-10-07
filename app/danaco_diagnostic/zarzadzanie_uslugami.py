@@ -430,7 +430,7 @@ def _argumenty_uruchomienia(w: dict[str, str]) -> list[str]:
     return dopasowanie.group(1).split() if dopasowanie else []
 
 
-def sprawdz_konfiguracje_caddy(k: Kontekst, w: dict[str, str]) -> None:
+def sprawdz_konfiguracje_caddy(k: Kontekst, w: dict[str, str], skutek: str = "po ponownym uruchomieniu usługa by nie wstała i strony przestałyby działać") -> None:
     """Przed ponownym uruchomieniem Caddy sprawdza jego plik ustawień: z błędem usługa by nie wstała, a strony zniknęłyby."""
     argv = _argumenty_uruchomienia(w)
     if not argv or Path(argv[0]).name != "caddy" or "--config" not in argv:
@@ -447,7 +447,7 @@ def sprawdz_konfiguracje_caddy(k: Kontekst, w: dict[str, str]) -> None:
         przyczyna = oczysc_tekst((tekst.strip().splitlines() or ["brak opisu błędu"])[-1], MAKS_DLUGOSC_WIERSZA_DZIENNIKA)
         raise BladAkcji(
             "cel-niedozwolony",
-            f"Ustawienia Caddy zawierają błąd, więc po ponownym uruchomieniu usługa by nie wstała i strony przestałyby działać. Błąd: {przyczyna}",
+            f"Ustawienia Caddy zawierają błąd, więc {skutek}. Błąd: {przyczyna}",
         )
 
 

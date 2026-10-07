@@ -853,6 +853,8 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 .stronicowanie-dziennika { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
 .tresc-dziennika { font: 400 0.8125rem/1.45 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .formularz-dziennika { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.certyfikaty-witryny { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.certyfikat-witryny { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 </style>
 </head>
 <body>
@@ -1832,7 +1834,7 @@ const OPISY = {
 
 /* ---------- Trasy: adresy w części # ---------- */
 
-const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "dzienniki", "trend", "naprawy"];
+const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "dzienniki", "witryny", "trend", "naprawy"];
 const PODWIDOKI_PAMIECI = ["grupy", "procesy", "swap"];
 const ROZDZIALY_POMOCY = [
   { id: "czytanie", tytul: "Jak czytać tę stronę" },
@@ -2453,7 +2455,7 @@ const ETYKIETY_ALARMOW = { krytyczny: "Krytyczny", ostrzezenie: "Ostrzeżenie", 
 const POZIOM_PLAKIETKI = { krytyczny: "krytyczne", ostrzezenie: "uwaga", informacja: "info" };
 const OBSZARY_ALARMOW = {
   dysk: "Dysk", pamiec: "Pamięć", procesor: "Procesor", usluga: "Usługa", kontener: "Kontener", proces: "Proces",
-  maszyna: "Maszyna wirtualna", siec: "Sieć", sasiad: "Drugi serwer", kosz: "Kosz", kopie: "Kopie zapasowe", aktualizacje: "Aktualizacje", powiadomienie: "Powiadomienie", zadanie: "Zadanie zaplanowane",
+  maszyna: "Maszyna wirtualna", siec: "Sieć", sasiad: "Drugi serwer", kosz: "Kosz", kopie: "Kopie zapasowe", aktualizacje: "Aktualizacje", witryny: "Witryny i certyfikaty", powiadomienie: "Powiadomienie", zadanie: "Zadanie zaplanowane",
 };
 const ETYKIETY_RYZYKA = { niskie: "niskie", srednie: "średnie", wysokie: "wysokie" };
 const IKONY_RYZYKA = { niskie: "ok", srednie: "uwaga", wysokie: "krytyczne" };
@@ -2545,6 +2547,7 @@ function adresElementuAlarmu(nazwa, a, st) {
     case "zadanie":
       return typeof cel === "string" && cel ? { adres: adresZadania(nazwa, cel), tekst: "Zadanie " + cel.replace(/\.timer$/, "") } : null;
     case "aktualizacje": return { adres: adresObszaru(nazwa, "aktualizacje"), tekst: "Aktualizacje" };
+    case "witryny": return { adres: adresObszaru(nazwa, "witryny"), tekst: typeof cel === "string" && cel ? "Witryna " + cel : "Witryny" };
     default: return null;
   }
 }
@@ -4450,7 +4453,7 @@ const NAZWY_AKCJI = {
   "zapamietaj-wzorzec-dostepu": "Zapamiętanie wzorca dostępu", "przywroc-dostep": "Przywrócenie dostępu", "przywroc-klucze-ssh": "Przywrócenie kluczy SSH",
   "uruchom-ponownie-tunel": "Ponowne uruchomienie tunelu", "usun-obcy-klucz": "Usunięcie obcego klucza",
   "utworz-konto": "Założenie konta", "zablokuj-konto": "Zablokowanie konta", "odblokuj-konto": "Odblokowanie konta", "dodaj-konto-do-grupy": "Dodanie konta do grupy", "usun-konto-z-grupy": "Usunięcie konta z grupy",
-  "uruchom-kontener": "Uruchomienie kontenera", "zatrzymaj-kontener": "Zatrzymanie kontenera", "restartuj-kontener": "Ponowne uruchomienie kontenera",
+  "przeladuj-caddy": "Przeładowanie Caddy", "uruchom-kontener": "Uruchomienie kontenera", "zatrzymaj-kontener": "Zatrzymanie kontenera", "restartuj-kontener": "Ponowne uruchomienie kontenera",
   "dodaj-regule-zapory": "Dodanie reguły zapory", "usun-regule-zapory": "Usunięcie reguły zapory",
   "uruchom-zadanie-teraz": "Uruchomienie zadania", "wlacz-zadanie": "Włączenie zadania", "wylacz-zadanie": "Wyłączenie zadania",
   "kosz-przywroc": "Przywrócenie z kosza", "kosz-usun": "Usunięcie z kosza na stałe",
@@ -5177,6 +5180,128 @@ function sekcjaDziennikaKontenera(ctx, c) {
     tresc);
 }
 
+/* ---------- Witryny i certyfikaty Caddy ---------- */
+
+ODCZYTY_OBSZAROW.witryny = "witryny";
+const PROG_WYGASANIA_CERTYFIKATU_DNI = 14;
+const RODZAJE_CELU_WITRYNY = { proxy: "Przekazuje ruch do usługi", pliki: "Serwuje pliki", odpowiedz: "Odpowiada stałą treścią", przekierowanie: "Przekierowuje", inne: "Inna konfiguracja" };
+const STANY_CERTYFIKATU = { ok: "ok", uwaga: "uwaga", krytyczne: "krytyczne", blad: "neutralna" };
+Object.assign(OPISY.zarzadzanie.kolumny, {
+  witryny: {
+    witryna: "Adresy, pod którymi Caddy obsługuje witrynę, i plik konfiguracji, w którym jest zapisana.",
+    cel: "Co Caddy robi z ruchem do witryny: przekazuje go do usługi (podany adres), serwuje pliki, odpowiada stałą treścią albo przekierowuje.",
+    certyfikat: "Do kiedy ważny jest certyfikat, który Caddy podaje klientom tej witryny. Odczytany z połączenia z bramą, więc to ten sam certyfikat, który widzi przeglądarka.",
+  },
+});
+Object.assign(OPISY.zarzadzanie.przyciski, {
+  przeladujCaddy: "Sprawdza pliki ustawień poleceniem caddy validate na koncie usługi Caddy i dopiero wtedy każe bramie wczytać je od nowa, bez przerywania połączeń. Przy błędzie w plikach niczego nie przeładowuje. Wymaga potwierdzenia.",
+});
+KONTEKSTY_ZARZADZANIA["przeladuj-caddy"] = {
+  tytul: "Przeładować Caddy?", przycisk: "Przeładuj Caddy", ryzyko: { poziom: "niskie", powod: "Ustawienia przeszły sprawdzenie, a przeładowanie jest łagodne." },
+  cofniecie: "Poprzednich ustawień nie przywraca żaden przycisk; wystarczy poprawić plik i przeładować Caddy jeszcze raz.", coSieStanie: ["Caddy wczyta pliki ustawień od nowa i zastosuje je bez przerywania połączeń."],
+};
+function skrotWitryn(st) {
+  const w = st && st.witryny;
+  return w && typeof w === "object" && w.dostepne !== false ? w : null;
+}
+function ocenaObszaruWitryny(ctx) {
+  const w = skrotWitryn(ctx.st);
+  if (!w) return { poziom: "neutralna", fakt: "Witryny Caddy i certyfikaty" };
+  const wygasajace = tablica(w.wygasajace);
+  const wygasle = wygasajace.filter((x) => x.dni < 0).length;
+  if (wygasle) return { poziom: "krytyczne", fakt: ilosc(wygasle, "certyfikat wygasł", "certyfikaty wygasły", "certyfikatów wygasło"), znacznik: { tekst: String(wygasajace.length), poziom: "krytyczne", etykieta: ilosc(wygasajace.length, "certyfikat do odnowienia", "certyfikaty do odnowienia", "certyfikatów do odnowienia") } };
+  if (wygasajace.length) return { poziom: "uwaga", fakt: ilosc(wygasajace.length, "certyfikat wygasa", "certyfikaty wygasają", "certyfikatów wygasa") + " w ciągu " + PROG_WYGASANIA_CERTYFIKATU_DNI + " dni", znacznik: { tekst: String(wygasajace.length), poziom: "uwaga", etykieta: ilosc(wygasajace.length, "certyfikat wygasa wkrótce", "certyfikaty wygasają wkrótce", "certyfikatów wygasa wkrótce") } };
+  return { poziom: "ok", fakt: ilosc(w.liczba, "witryna", "witryny", "witryn") + (Number.isFinite(w.najblizsze_dni) ? ", najbliższe wygaśnięcie za " + ilosc(w.najblizsze_dni, "dzień", "dni", "dni") : "") };
+}
+function opisDniCertyfikatu(c) {
+  if (!Number.isFinite(c.dni)) return "brak odczytu";
+  if (c.dni < 0) return "wygasł " + ilosc(-c.dni, "dzień", "dni", "dni") + " temu";
+  if (c.dni === 0) return "wygasa dziś";
+  return (c.dni < PROG_WYGASANIA_CERTYFIKATU_DNI ? "wygasa za " : "ważny jeszcze ") + ilosc(c.dni, "dzień", "dni", "dni");
+}
+function komorkaCertyfikatow(w) {
+  const lista = tablica(w.certyfikaty);
+  if (!lista.length) return h("span", { klasa: "przyciszone", opis: "Ta witryna nie ma certyfikatu do sprawdzenia: działa po HTTP, ma adres IP, wildcard albo nietypowy port." }, "Bez sprawdzenia");
+  return h("span", { klasa: "certyfikaty-witryny" }, lista.map((c) => h("span", { klasa: "certyfikat-witryny", klucz: "witryny|cert|" + c.host },
+    plakietka(STANY_CERTYFIKATU[c.stan] || "neutralna", opisDniCertyfikatu(c), c.wazny_do ? "Ważny do " + dataGodzina(c.wazny_do) + (c.wystawca ? ", wystawca: " + c.wystawca : "") + "." : c.komunikat),
+    lista.length > 1 ? drugaLinia(c.host, true, c.host) : null)));
+}
+function wierszeWitryn(witryny) {
+  return witryny.map((w) => {
+    const stany = tablica(w.certyfikaty).map((c) => c.stan);
+    const dniMin = Math.min(...tablica(w.certyfikaty).map((c) => (Number.isFinite(c.dni) ? c.dni : Infinity)));
+    return {
+      klucz: w.adresy.join(",") + "|" + w.plik, klasa: stany.includes("krytyczne") ? "blad" : (stany.includes("uwaga") ? "problem" : null), dniMin,
+      komorki: {
+        witryna: { tresc: [h("span", { klasa: "nazwa-wiersza mono" }, w.adresy.join(", ")), drugaLinia(w.plik, true, "Plik konfiguracji Caddy, w którym jest ta witryna.")] },
+        cel: { tresc: [RODZAJE_CELU_WITRYNY[w.rodzaj] || w.rodzaj, w.cel ? drugaLinia(w.cel, true, "Adres usługi, do której Caddy przekazuje ruch.") : null] },
+        certyfikat: { tresc: komorkaCertyfikatow(w) },
+      },
+    };
+  });
+}
+function przyciskPrzeladowaniaCaddy(ctx) {
+  return przyciskAkcji({
+    klucz: "witryny|przeladuj", tekst: "Przeładuj Caddy", maly: false, wariant: "przycisk-obrys", dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
+    etykietaDostepna: "Przeładuj Caddy na serwerze " + ctx.nazwa, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.przeladujCaddy,
+    dziala: () => otworzOknoAkcji(kontekstZarzadzania("przeladuj-caddy", ctx.nazwa, {}, "Witryny", [["Serwer", ctx.nazwa]])),
+  });
+}
+function trescWitryny(ctx) {
+  const w = wpisZarzadzania(ctx.nazwa + "|witryny");
+  const d = w.dane;
+  const { wstep } = wstepZarzadzania(ctx, "witryny", { bezPolaczenia: "Witryny są dostępne, gdy strona ma połączenie z usługą diagnostyki.", ladowanie: "Pobieram witryny i certyfikaty…" });
+  const przeladowanie = blok({ klucz: "witryny-przeladowanie", kicker: "Brama HTTPS", tytul: "Ustawienia Caddy" }, h("div", { klasa: "dostep-przyciski", klucz: "witryny|przyciski" }, przyciskPrzeladowaniaCaddy(ctx)));
+  if (!d) return { statystyki: [], tresc: [wstep, notatkaNapraw(ctx), przeladowanie] };
+  const witryny = tablica(d.witryny).filter((x) => x && Array.isArray(x.adresy));
+  const certyfikaty = witryny.flatMap((x) => tablica(x.certyfikaty));
+  const wygasajace = certyfikaty.filter((c) => Number.isFinite(c.dni) && c.dni < PROG_WYGASANIA_CERTYFIKATU_DNI);
+  const dni = certyfikaty.map((c) => c.dni).filter(Number.isFinite);
+  const najblizsze = dni.length ? Math.min(...dni) : null;
+  const klucz = ctx.nazwa + "|witryny";
+  const f = filtrListy(klucz);
+  const filtr = {
+    wszystkie: () => true,
+    wygasajace: (x) => tablica(x.certyfikaty).some((c) => Number.isFinite(c.dni) && c.dni < PROG_WYGASANIA_CERTYFIKATU_DNI),
+    "bez-odczytu": (x) => tablica(x.certyfikaty).some((c) => c.stan === "blad"),
+    "bez-certyfikatu": (x) => !tablica(x.certyfikaty).length,
+  };
+  const widoczne = witryny.filter(filtr[f.grupa] || filtr.wszystkie).filter((x) => pasujeDoTekstu(x.adresy.join(" ") + " " + x.plik + " " + (x.cel || ""), f.tekst));
+  const wiersze = wierszeWitryn(widoczne).sort((a, b) => a.dniMin - b.dniMin || a.klucz.localeCompare(b.klucz));
+  const listy = ["tabela-witryny"];
+  return {
+    statystyki: [
+      { etykieta: "Witryny", wartosc: String(witryny.length) },
+      { etykieta: "Certyfikaty", wartosc: String(certyfikaty.length), kontekst: "odczytane z bramy" },
+      { etykieta: "Najbliższe wygaśnięcie", wartosc: najblizsze === null ? null : String(najblizsze), jednostka: najblizsze === null ? null : "dni", plakietka: najblizsze !== null && najblizsze < PROG_WYGASANIA_CERTYFIKATU_DNI ? plakietka(najblizsze < 0 ? "krytyczne" : "uwaga", najblizsze < 0 ? "Wygasł" : "Wkrótce") : null },
+      { etykieta: "Wygasają w 14 dni", wartosc: String(wygasajace.length), plakietka: wygasajace.length ? plakietka("uwaga", "Do odnowienia") : null },
+    ],
+    tresc: [
+      wstep, notatkaNapraw(ctx),
+      blok({ klucz: "witryny-lista" },
+        filtry({
+          klucz, listy, etykieta: "Filtr witryn", szukaj: "Szukaj witryny",
+          grupy: [
+            { wartosc: "wszystkie", tekst: "Wszystkie", liczba: witryny.length },
+            { wartosc: "wygasajace", tekst: "Wygasają wkrótce", liczba: witryny.filter(filtr.wygasajace).length, opis: "Pokazuje witryny z certyfikatem, który wygasa w ciągu 14 dni albo już wygasł." },
+            { wartosc: "bez-odczytu", tekst: "Bez odczytu", liczba: witryny.filter(filtr["bez-odczytu"]).length, opis: "Pokazuje witryny, których certyfikatu nie udało się odczytać z bramy." },
+            { wartosc: "bez-certyfikatu", tekst: "Bez certyfikatu", liczba: witryny.filter(filtr["bez-certyfikatu"]).length, opis: "Pokazuje witryny, które działają po HTTP albo mają adres, którego certyfikatu nie da się sprawdzić." },
+          ],
+        }),
+        h("div", { klucz: "lista|tabela-witryny", "data-lista": "tabela-witryny" }, tabelaStopniowa({
+          id: "tabela-witryny", rejestr: "zarzadzanie", etykieta: "Witryny Caddy i ważność certyfikatów", start: 15, krok: 25,
+          kolumny: [
+            { id: "witryna", naglowek: "Witryna", glowna: true, opisRef: "zarzadzanie.kolumny.witryny.witryna" }, { id: "cel", naglowek: "Cel", priorytet: 3, opisRef: "zarzadzanie.kolumny.witryny.cel" },
+            { id: "certyfikat", naglowek: "Certyfikat", opisRef: "zarzadzanie.kolumny.witryny.certyfikat" },
+          ],
+          wiersze, pusty: witryny.length ? pustyPoFiltrze(klucz, listy, "Żadna witryna nie pasuje do filtra.") : "W plikach Caddy nie ma witryn.",
+        }))),
+      przeladowanie,
+      w.pobrano ? h("p", { klasa: "przyciszone", klucz: "witryny|pobrano" }, "Pobrano " + dataGodzina(d.pobrano)) : null,
+    ],
+  };
+}
+
 
 /* ---------- Rejestr obszarów (kolejność wiążąca) ---------- */
 
@@ -5199,6 +5324,7 @@ const OBSZARY = [
   { id: "konta", tytul: "Konta", ocena: ocenaObszaruKonta, tresc: trescKonta, lead: null },
   { id: "zapora", tytul: "Zapora", ocena: ocenaObszaruZapora, tresc: trescZapora, lead: null },
   { id: "dzienniki", tytul: "Dzienniki", ocena: ocenaObszaruDzienniki, tresc: trescDzienniki, lead: null },
+  { id: "witryny", tytul: "Witryny", ocena: ocenaObszaruWitryny, tresc: trescWitryny, lead: null },
   { id: "trend", tytul: "Ostatnia godzina", ocena: ocenaObszaruTrend, tresc: trescTrend, lead: null },
   { id: "naprawy", tytul: "Naprawy", ocena: ocenaObszaruNaprawy, tresc: trescNaprawy, lead: null },
 ];
@@ -5226,7 +5352,7 @@ function kolejnoscSerwerow() {
   const k = tablica(app.stan && app.stan.kolejnosc).filter((n) => typeof n === "string" && serwery[n]);
   return k.length ? k : Object.keys(serwery);
 }
-const NAZWY_SEKCJI_STANU = { procesor: "procesor", pamiec: "pamięć", procesy: "procesy", kontenery: "kontenery", maszyny: "maszyny wirtualne", siec: "sieć", sesje: "sesje Claude", kosz: "kosz", zadania: "zadania zaplanowane" };
+const NAZWY_SEKCJI_STANU = { witryny: "witryny Caddy", procesor: "procesor", pamiec: "pamięć", procesy: "procesy", kontenery: "kontenery", maszyny: "maszyny wirtualne", siec: "sieć", sesje: "sesje Claude", kosz: "kosz", zadania: "zadania zaplanowane" };
 function niedostepneSekcje(st) {
   return st ? Object.keys(NAZWY_SEKCJI_STANU).filter((k) => st[k] && typeof st[k] === "object" && st[k].dostepne === false).map((k) => NAZWY_SEKCJI_STANU[k]) : [];
 }

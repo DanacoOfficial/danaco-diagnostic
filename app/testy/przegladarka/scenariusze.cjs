@@ -14,7 +14,7 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const SERWER = "danaco-nexus";
 const TRASY = [
   "#/", "#/serwer/danaco-nexus", "#/serwer/danaco-server",
-  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "dzienniki", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
+  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "dzienniki", "witryny", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
   "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap",
   "#/serwer/danaco-nexus/pamiec/grupy/" + encodeURIComponent("sesja:session-12.scope (admin)"),
   "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/procesy/544015-545015",
@@ -1886,6 +1886,64 @@ async function scenariuszKontenerow(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszWitryn(przegladarka) {
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", zarzadzanie: "ok" });
+  await stub("/_stan", stanZAktualizacjami((_, nexus) => {
+    const teraz = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+    nexus.witryny = { dostepne: true, powod: null, liczba: 5, liczba_certyfikatow: 5, bez_odczytu: 1, najblizsze_dni: -3, wygasajace: [{ host: "stara.example.pl", dni: -3 }, { host: "app.example.pl", dni: 9 }], sprawdzono: teraz };
+    nexus.alarmy = nexus.alarmy.concat([{ id: "witryny:stara.example.pl:krytyczny", poziom: "krytyczny", obszar: "witryny", tekst: "Certyfikat witryny stara.example.pl wygasł 3 dni temu. Przeglądarki odrzucają połączenia z tą witryną.", od: teraz, cel: "stara.example.pl", rada: "Sprawdź w obszarze Witryny, czy Caddy odnawia certyfikat." }]);
+  }));
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/witryny"));
+  await naZywo(strona);
+  const okno = strona.locator("#okno-akcji");
+  const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
+  const wiersze = () => strona.locator("#tabela-witryny tbody tr:not(.wiersz-pusty)");
+  await strona.waitForFunction(() => /app\.example\.pl/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  const t = await widok();
+  wynik("witryny: lista witryn z celem i plikiem konfiguracji", (await wiersze().count()) === 5 && /127\.0\.0\.1:8100/.test(t) && /aplikacja\.caddy/.test(t) && /Przekazuje ruch do usługi/.test(t), t.slice(0, 300));
+  wynik("witryny: certyfikaty z dniami do wygaśnięcia", /wygasł 3 dni temu/.test(t) && /wygasa za 9 dni/.test(t) && /ważny jeszcze 71 dni/.test(t) && /brak odczytu/.test(t) && /Bez sprawdzenia/.test(t), t.slice(0, 500));
+  wynik("witryny: najpierw te, którym certyfikat kończy się najszybciej", /stara\.example\.pl/.test(await wiersze().first().innerText()));
+  wynik("witryny: wiersze z problemem są oznaczone", (await strona.locator("#tabela-witryny tbody tr.blad").count()) === 1 && (await strona.locator("#tabela-witryny tbody tr.problem").count()) === 1);
+  wynik("witryny: statystyki pokazują najbliższe wygaśnięcie", /Najbliższe wygaśnięcie\s*-3|-3\s*dni/i.test(t) && /Wygasają w 14 dni\s*2|2\s*Wygasają w 14 dni/i.test(t), t.slice(0, 400));
+
+  await strona.locator('.filtry button:has-text("Wygasają wkrótce")').click();
+  wynik("witryny: filtr „Wygasają wkrótce”", (await wiersze().count()) === 2);
+  await strona.locator('.filtry button:has-text("Bez odczytu")').click();
+  wynik("witryny: filtr „Bez odczytu”", (await wiersze().count()) === 1 && /poczta\.example\.pl/.test(await wiersze().first().innerText()));
+  await strona.locator('.filtry button:has-text("Bez certyfikatu")').click();
+  wynik("witryny: filtr „Bez certyfikatu”", (await wiersze().count()) === 1 && /127\.0\.0\.1:8079/.test(await wiersze().first().innerText()));
+  await strona.locator('.filtry button:has-text("Wszystkie")').click();
+  await strona.getByPlaceholder("Szukaj witryny").fill("zdrowa");
+  wynik("witryny: szukanie po adresie", (await wiersze().count()) === 1);
+  await strona.getByPlaceholder("Szukaj witryny").fill("");
+
+  await strona.locator('button:text-is("Przeładuj Caddy")').click();
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  wynik("witryny: przeładowanie ma okno potwierdzenia", (await licznik()).ostatniePrzygotowanie.akcja === "przeladuj-caddy" && /Przeładować Caddy/.test(await tekstOkna()));
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  wynik("witryny: po przeładowaniu okno pokazuje wynik", /Gotowe/.test(await tekstOkna()));
+  await strona.keyboard.press("Escape");
+  const bezOpisu = await bezOpisuWWidoku(strona);
+  wynik("witryny: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
+
+  await przejdz(strona, "#/serwer/danaco-nexus");
+  const kafelek = (await strona.locator('.kafelek:has(h3:text-is("Witryny"))').innerText()).replace(/\s+/g, " ");
+  wynik("witryny: kafelek serwera ostrzega o wygasłym certyfikacie", /Wymaga reakcji/.test(kafelek) && /certyfikat wygasł/.test(kafelek), kafelek);
+  await przejdz(strona, "#/serwer/danaco-nexus/alarmy");
+  const alarmy = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  wynik("witryny: alarm o certyfikacie kieruje do obszaru Witryny", /Certyfikat witryny stara\.example\.pl wygasł/.test(alarmy) && (await strona.locator('a[href$="/witryny"]:has-text("Witryna stara.example.pl")').count()) >= 1, alarmy.slice(0, 300));
+
+  await stub("/_scenariusz", { zarzadzanie: "blad" });
+  await przejdz(strona, "#/serwer/danaco-server/witryny");
+  await strona.waitForFunction(() => /Brak połączenia SSH z serwerem danaco-server/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  wynik("witryny: błąd pobrania nie blokuje przycisku przeładowania", (await strona.locator('button:text-is("Przeładuj Caddy")').count()) === 1);
+  wynik("witryny: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function czekajNaSerwerProbny() {
   for (let proba = 0; proba < 50; proba += 1) {
     try {
@@ -1913,7 +1971,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, zarzadzanie: "ok", zapora: "ok" });

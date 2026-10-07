@@ -33,7 +33,7 @@ AKCJE = (
     *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, *akcje_zarzadzania.AKCJE,
 )
 AKCJE_ODCZYTU = ("sprawdz-dostep",)
-AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel")
+AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", "przeladuj-caddy")
 POTWIERDZENIE_KLUCZY = {"wpisz": "klucze", "tekst": "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze"}
 POTWIERDZENIE_USUNIECIA_KLUCZA = {"wpisz": "usuń klucz", "tekst": "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz"}
 JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"

@@ -221,10 +221,25 @@ function dziennikKontenera(p) {
   const pasujace = wszystkie.filter((w) => !p.szukaj || w.tekst.toLowerCase().includes(String(p.szukaj).toLowerCase()));
   return { kontener: p.kontener, wiersze: pasujace.slice(-(Number.isInteger(p.wiersze) ? p.wiersze : 200)), pobrano: iso0(0) };
 }
+function witrynyProbne() {
+  const cert = (host, dni, pola) => Object.assign({ host, stan: dni < 0 ? "krytyczne" : (dni < 14 ? "uwaga" : "ok"), komunikat: null, wazny_do: iso0(-dni * 1440), dni, wystawca: "YE1" }, pola);
+  const witryna = (adresy, plik, rodzaj, cel, certyfikaty) => ({ adresy, plik, rodzaj, cel, certyfikaty });
+  return {
+    witryny: [
+      witryna(["http://127.0.0.1:8079"], "Caddyfile", "odpowiedz", null, []),
+      witryna(["app.example.pl", "www.example.pl"], "aplikacja.caddy", "proxy", "127.0.0.1:8100", [cert("app.example.pl", 9), cert("www.example.pl", 71)]),
+      witryna(["stara.example.pl"], "stara.caddy", "pliki", null, [cert("stara.example.pl", -3)]),
+      witryna(["poczta.example.pl"], "poczta.caddy", "przekierowanie", null, [cert("poczta.example.pl", 0, { stan: "blad", dni: null, wazny_do: null, wystawca: null, komunikat: "Brama nie podała certyfikatu (TimeoutError)." })]),
+      witryna(["zdrowa.example.pl"], "zdrowa.caddy", "proxy", "unix//run/zdrowa.sock", [cert("zdrowa.example.pl", 81)]),
+    ],
+    pobrano: iso0(0),
+  };
+}
 function odczytZarzadzania(cialo) {
   switch (cialo && cialo.odczyt) {
     case "konta": return Object.assign({ ok: true }, kontaProbne());
     case "zapora": return Object.assign({ ok: true }, zaporaProbna());
+    case "witryny": return Object.assign({ ok: true }, witrynyProbne());
     case "kontener-dziennik": return Object.assign({ ok: true }, dziennikKontenera(cialo.parametry || {}));
     case "dziennik": return Object.assign({ ok: true }, dziennikProbny(cialo.parametry || {}));
     default: return { ok: false, kod: "zle-zadanie", komunikat: "Nieznany odczyt." };

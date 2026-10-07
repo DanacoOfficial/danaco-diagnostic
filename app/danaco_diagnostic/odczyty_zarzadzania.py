@@ -10,7 +10,7 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from . import dziennik_systemowy, konta_serwera, kontenery_akcje, zapora
+from . import dziennik_systemowy, konta_serwera, kontenery_akcje, witryny_caddy, zapora
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
 from .sasiedzi import ssh_jako
 from .ustawienia import Ustawienia
@@ -22,6 +22,7 @@ ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] 
     "zapora": zapora.odczytaj,
     "dziennik": dziennik_systemowy.odczytaj,
     "kontener-dziennik": kontenery_akcje.odczytaj_dziennik,
+    "witryny": witryny_caddy.odczytaj,
 }
 LIMIT_ZDALNY_S = 90.0
 
