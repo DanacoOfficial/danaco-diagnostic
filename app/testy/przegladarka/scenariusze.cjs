@@ -14,7 +14,7 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const SERWER = "danaco-nexus";
 const TRASY = [
   "#/", "#/serwer/danaco-nexus", "#/serwer/danaco-server",
-  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
+  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "dzienniki", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
   "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap",
   "#/serwer/danaco-nexus/pamiec/grupy/" + encodeURIComponent("sesja:session-12.scope (admin)"),
   "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/procesy/544015-545015",
@@ -1761,6 +1761,74 @@ async function scenariuszZapory(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszDziennikow(przegladarka) {
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", zarzadzanie: "ok" });
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/dzienniki"));
+  await naZywo(strona);
+  const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  const czyscPowiadomienia = () => strona.evaluate(() => document.querySelector("#powiadomienia").replaceChildren());
+  const wiersze = () => strona.locator("#tabela-dziennik tbody tr:not(.wiersz-pusty)").count();
+  await strona.waitForFunction(() => /wpis próbny numer 1/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  wynik("dzienniki: po wejściu pierwsza strona wpisów z ostatniej godziny", (await wiersze()) === 100 && /Strona 1/.test(await widok()));
+  const pierwsze = (await licznik()).ostatniOdczytZarzadzania;
+  wynik("dzienniki: żądanie niesie domyślne filtry", pierwsze.odczyt === "dziennik" && pierwsze.parametry.przedzial === "1h" && pierwsze.parametry.poziom === 7 && pierwsze.parametry.strona === 1, JSON.stringify(pierwsze));
+  wynik("dzienniki: kod HTML we wpisie jest tekstem, nie elementem", (await strona.locator("#tabela-dziennik img").count()) === 0 && /<img src=x onerror=window.__xss=1>/.test(await widok()) && (await strona.evaluate(() => window.__xss)) === undefined);
+  wynik("dzienniki: plakietki poziomów i maskowana treść", (await strona.locator("#tabela-dziennik .plakietka.krytyczne").count()) > 0 && /password=•••/.test(await widok()));
+
+  await strona.locator('button:text-is("Starsze")').click();
+  await strona.waitForFunction(() => /Strona 2/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  const druga = (await licznik()).ostatniOdczytZarzadzania;
+  wynik("dzienniki: druga strona powtarza kotwicę czasu pierwszej", druga.parametry.strona === 2 && typeof druga.parametry.kotwica === "string", JSON.stringify(druga));
+  wynik("dzienniki: na drugiej stronie są wpisy i wolno wrócić", (await wiersze()) === 100 && (await strona.locator('button:text-is("Nowsze")').getAttribute("aria-disabled")) === null);
+  await strona.locator('button:text-is("Starsze")').click();
+  await strona.waitForFunction(() => /Strona 3/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  wynik("dzienniki: ostatnia strona nie ma „Starsze”", (await wiersze()) === 30 && (await strona.locator('button:text-is("Starsze")').getAttribute("aria-disabled")) === "true");
+
+  await strona.getByLabel("Jednostka (puste: cały system)", { exact: true }).fill("ssh.service");
+  await strona.getByLabel("Poziom", { exact: true }).selectOption("3");
+  await strona.getByLabel("Szukany tekst", { exact: true }).fill("próbny");
+  await strona.locator('button:text-is("Pokaż dziennik")').click();
+  await strona.waitForFunction(() => /Strona 1/.test(document.querySelector("#widok").textContent) && !/wpis próbny numer 1\b/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  const filtr = (await licznik()).ostatniOdczytZarzadzania.parametry;
+  wynik("dzienniki: filtry jednostki, poziomu i tekstu idą do usługi", filtr.jednostka === "ssh.service" && filtr.poziom === 3 && filtr.szukaj === "próbny" && filtr.strona === 1, JSON.stringify(filtr));
+  wynik("dzienniki: wyniki spełniają filtr", (await strona.locator("#tabela-dziennik tbody tr:not(.wiersz-pusty) td.komorka-glowna").count()) > 0 && (await strona.locator("#tabela-dziennik tbody tr:not(.wiersz-pusty) .plakietka:not(.krytyczne)").count()) === 0);
+
+  await strona.getByLabel("Przedział czasu", { exact: true }).selectOption("dowolny");
+  await czyscPowiadomienia();
+  await strona.locator('button:text-is("Pokaż dziennik")').click();
+  wynik("dzienniki: przedział dowolny bez początku jest odrzucony", /Podaj początek przedziału/.test(await strona.locator("#powiadomienia").innerText()));
+  await strona.getByLabel("Od", { exact: true }).fill("2026-10-07T12:00");
+  await strona.getByLabel("Do (puste: teraz)", { exact: true }).fill("2026-10-07T10:00");
+  await czyscPowiadomienia();
+  await strona.locator('button:text-is("Pokaż dziennik")').click();
+  wynik("dzienniki: odwrócony przedział jest odrzucony", /wcześniejszy niż koniec/.test(await strona.locator("#powiadomienia").innerText()));
+  await strona.getByLabel("Do (puste: teraz)", { exact: true }).fill("2026-10-07T13:00");
+  await strona.locator('button:text-is("Pokaż dziennik")').click();
+  await strona.waitForFunction(() => true);
+  await strona.waitForTimeout(500);
+  const zakres = (await licznik()).ostatniOdczytZarzadzania.parametry;
+  wynik("dzienniki: przedział dowolny niesie daty w UTC", zakres.przedzial === "dowolny" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$/.test(zakres.od) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$/.test(zakres.do), JSON.stringify(zakres));
+
+  await strona.getByLabel("Szukany tekst", { exact: true }).fill("tego nie ma");
+  await strona.locator('button:text-is("Pokaż dziennik")').click();
+  await strona.waitForFunction(() => /Brak wpisów w tym przedziale/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  wynik("dzienniki: pusty wynik ma komunikat", /Brak wpisów w tym przedziale/.test(await widok()));
+  const bezOpisu = await bezOpisuWWidoku(strona);
+  wynik("dzienniki: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
+
+  await stub("/_scenariusz", { zarzadzanie: "blad" });
+  await przejdz(strona, "#/serwer/danaco-server/dzienniki");
+  await strona.waitForFunction(() => /Brak połączenia SSH z serwerem danaco-server/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  wynik("dzienniki: błąd pobrania ma komunikat po polsku i przycisk ponowienia", (await strona.locator('#widok button:text-is("Spróbuj ponownie")').count()) === 1);
+  await stub("/_scenariusz", { zarzadzanie: "ok" });
+  await strona.locator('#widok button:text-is("Spróbuj ponownie")').click();
+  await strona.waitForFunction(() => /wpis próbny numer/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  wynik("dzienniki: ponowienie po błędzie pobiera wpisy", (await wiersze()) > 0);
+  wynik("dzienniki: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function czekajNaSerwerProbny() {
   for (let proba = 0; proba < 50; proba += 1) {
     try {
@@ -1788,7 +1856,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, zarzadzanie: "ok", zapora: "ok" });

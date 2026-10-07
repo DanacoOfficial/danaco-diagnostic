@@ -73,7 +73,7 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 |---|---|
 | `#/` | pulpit: kafelki serwerów z oceną („Wszystko w porządku”, „Wymaga uwagi”, „Wymaga reakcji”, „Brak łączności”), mini-miernikami i wstęgą ostatniej godziny, lista „Co wymaga uwagi” z radą, ostatnie naprawy |
 | `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 15 kafelków obszarów |
-| `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, zadania, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `aktualizacje`, `dostep`, `konta`, `zapora`, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
+| `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, zadania, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `aktualizacje`, `dostep`, `konta`, `zapora`, `dzienniki`, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
 | `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `zadania/<timer>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
 | `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
 
@@ -162,6 +162,12 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   i komentarzem do 80 znaków, który nie może zawierać nazw reguł chronionych. Podwójne potwierdzenie: okno z ryzykiem i wpisanie numeru portu; port otwarty dla
   każdego adresu i interfejsu ma wysokie ryzyko. Usunięcie: okno z ryzykiem i wpisanie słów „usuń regułę”; przed wykonaniem usługa porównuje numery i opis
   reguły z bieżącą listą, więc zmiana listy w międzyczasie kończy się odmową „stan się zmienił”.
+
+#### Dzienniki
+- Przeglądarka `journalctl -o json -r`: jednostka (puste: cały system), przedział (15 minut, godzina, 6 godzin, doba, 7 dni albo dowolny z datą początku i końca),
+  poziom (priorytet 0–7: wpisy o wybranej ważności i ważniejsze), szukany tekst (`journalctl -g`, bez rozróżniania wielkości liter, znaki specjalne zabezpieczone).
+- Strony po 100 wpisów, najwyżej 20. Pierwsza odpowiedź ustala kotwicę czasu (`kotwica`), a kolejne strony ją powtarzają, więc nowe wpisy nie przesuwają stron.
+  Treść wpisów przechodzi przez `oczysc_tekst` (hasła, klucze i tokeny zasłonięte, wiersz najwyżej 700 znaków). Odczyt `dziennik`.
 
 ## Pomiar czasu na stronie witryn
 Katalog `app/pomiar/` zawiera skrypt `o.js`, który witryny firmy (www.danaco-group.pl, danaco-lex.pl, e-kancelaria.app,

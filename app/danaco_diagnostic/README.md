@@ -64,6 +64,7 @@ w `README.md` katalogu diagnostyki.
 | `odczyty_zarzadzania.py` | rejestr odczytów obszarów zarządzania na żądanie; lokalnie albo przez SSH (`zarzadzanie-odczyt`) | admin | tak |
 | `konta_serwera.py` | konta użytkowników serwera: lista z grupami, powłoką, logowaniem i kluczami; zakładanie, blokowanie, grupy | admin | tak |
 | `zapora.py` | zapora UFW: lista reguł (IPv4 i IPv6 razem), dodawanie i usuwanie, ochrona reguł SSH, diagnostyki i WireGuard | admin | tak |
+| `dziennik_systemowy.py` | przeglądarka dziennika systemowego (`journalctl`): jednostka, przedział, poziom, szukanie, strony z kotwicą czasu | admin | tak |
 | `aplikacja.py` | pliki aplikacji instalowanej (manifest, service worker, ikony) z `szablon/aplikacja/` | admin | tak |
 
 ## Sprzątanie

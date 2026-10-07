@@ -199,10 +199,25 @@ function zaporaProbna() {
     pobrano: iso0(0),
   };
 }
+function dziennikProbny(p) {
+  const wszystkie = [];
+  for (let i = 0; i < 230; i += 1) {
+    const priorytet = i % 17 === 0 ? 3 : (i % 7 === 0 ? 4 : 6);
+    wszystkie.push({
+      czas: iso0(i * 0.5), priorytet, poziom: priorytet <= 3 ? "blad" : (priorytet === 4 ? "uwaga" : "info"), zrodlo: i % 3 === 0 ? "ssh.service" : "danaco-diagnostic.service", pid: String(1000 + i),
+      tekst: i === 2 ? "<img src=x onerror=window.__xss=1> wpis z kodem HTML" : (i === 4 ? "uwierzytelnienie password=••• zakończone" : `wpis próbny numer ${i}`),
+    });
+  }
+  const strona = Number.isInteger(p.strona) ? p.strona : 1;
+  const wybrane = wszystkie.filter((w) => (!p.jednostka || w.zrodlo === p.jednostka) && w.priorytet <= (Number.isInteger(p.poziom) ? p.poziom : 7) && (!p.szukaj || w.tekst.toLowerCase().includes(String(p.szukaj).toLowerCase())));
+  const koniec = p.kotwica || iso0(0);
+  return { wpisy: wybrane.slice((strona - 1) * 100, strona * 100), strona, jest_wiecej: wybrane.length > strona * 100, kotwica: koniec, zakres: { od: iso0(60), do: koniec }, pobrano: iso0(0) };
+}
 function odczytZarzadzania(cialo) {
   switch (cialo && cialo.odczyt) {
     case "konta": return Object.assign({ ok: true }, kontaProbne());
     case "zapora": return Object.assign({ ok: true }, zaporaProbna());
+    case "dziennik": return Object.assign({ ok: true }, dziennikProbny(cialo.parametry || {}));
     default: return { ok: false, kod: "zle-zadanie", komunikat: "Nieznany odczyt." };
   }
 }
