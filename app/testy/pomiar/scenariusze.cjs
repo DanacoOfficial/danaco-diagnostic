@@ -214,6 +214,40 @@ async function scenariuszBrakZapisuWPrzegladarce(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszStronPomijanychIIdentyfikatorow(przegladarka) {
+  for (const [host, sciezka] of [["danaco-nexus.pl", "/konto"], ["danaco-nexus.pl", "/nowe-haslo.html"], ["danaco-nexus.pl", "/konto/plany"],
+    ["danaco-lex.pl", "/panel/historia"], ["www.danaco-lex.pl", "/zaloguj"]]) {
+    const { kontekst, strona, zapis, bledy } = await otworz(przegladarka);
+    await strona.goto(adres(zapis, sciezka, host));
+    await pauza(300);
+    await ukryj(strona);
+    await pauza(200);
+    wynik("strona konta (" + host + sciezka + "): zero żądań /_o", zapis.wywolania.length === 0 && bledy.length === 0, "żądań: " + zapis.wywolania.length);
+    await kontekst.close();
+  }
+  const { kontekst, strona, zapis, bledy } = await otworz(przegladarka);
+  await strona.goto(adres(zapis, "/zaloz-konto", "danaco-nexus.pl"));
+  await pauza(300);
+  wynik("strona spoza listy pomijanych (/zaloz-konto) jest mierzona", zapis.wywolania.length === 1 && parametry(zapis.wywolania[0]).s === "/zaloz-konto");
+  await strona.evaluate(() => history.pushState({}, "", "/konto"));
+  await pauza(200);
+  let p = zapis.wywolania.map(parametry);
+  wynik("pushState na stronę konta: koniec poprzedniej odsłony, bez wejścia", p.length === 2 && p[1].e === "k", JSON.stringify(p));
+  await strona.evaluate(() => history.pushState({}, "", "/wynik/3f2a9c1e-7b4d-4e8a-9c0f-1a2b3c4d5e6f"));
+  await pauza(200);
+  await strona.evaluate(() => history.pushState({}, "", "/s/Ng7EkvHRFThDmRO4G2TWRBqbTvqwyV1DpWJZeOZZnrw/a1b2c3d4e5f6a7b8c9d0"));
+  await pauza(200);
+  await strona.evaluate(() => history.pushState({}, "", "/przepisy/kodeks-cywilny-2026/art-10"));
+  await pauza(200);
+  p = zapis.wywolania.map(parametry).filter((x) => x.e === "w");
+  wynik("UUID w ścieżce zastąpiony przez :id", p[1] && p[1].s === "/wynik/:id", p[1] && p[1].s);
+  wynik("token i ciąg szesnastkowy w ścieżce zastąpione przez :id, poprzednik też bez identyfikatora",
+    p[2] && p[2].s === "/s/:id/:id" && p[2].r === `danaco-nexus.pl:${zapis.port}/wynik/:id`, p[2] && p[2].s + " r=" + p[2].r);
+  wynik("zwykły adres z cyframi i myślnikami bez zmian", p[3] && p[3].s === "/przepisy/kodeks-cywilny-2026/art-10", p[3] && p[3].s);
+  wynik("strony pomijane i identyfikatory: bez błędów", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function scenariuszOdpornosci(przegladarka) {
   for (const odpowiedz of [404, 500, "przerwij"]) {
     const { kontekst, strona, zapis, bledy } = await otworz(przegladarka);
@@ -249,7 +283,8 @@ async function scenariuszOdpornosci(przegladarka) {
     console.error("Brak przeglądarki Chromium: " + blad.message.split("\n")[0]);
     process.exit(KOD_BRAK_PRZEGLADARKI);
   }
-  const scenariusze = [scenariuszCzasuIPrzewiniecia, scenariuszNawigacjiSpa, scenariuszBezWysylki, scenariuszBrakZapisuWPrzegladarce, scenariuszOdpornosci];
+  const scenariusze = [scenariuszCzasuIPrzewiniecia, scenariuszNawigacjiSpa, scenariuszBezWysylki, scenariuszStronPomijanychIIdentyfikatorow, scenariuszBrakZapisuWPrzegladarce,
+    scenariuszOdpornosci];
   try {
     for (const scenariusz of scenariusze) {
       try {

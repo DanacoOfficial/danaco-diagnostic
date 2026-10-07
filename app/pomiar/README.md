@@ -23,8 +23,8 @@ istnieje tylko w pamięci strony i nie łączy odsłon ani wizyt. Przy `navigato
 | `v` | wersja formatu, obecnie `1` |
 | `e` | `w` wejście na stronę, `k` koniec odsłony (ukrycie karty, `pagehide`, zmiana trasy) |
 | `i` | losowy identyfikator odsłony, 10 znaków `a-z0-9`, tylko w pamięci strony |
-| `s` | ścieżka i zapytanie; wartości parametrów usunięte poza `utm_*` (`/oferta?token=&utm_source=x`) |
-| `r` | poprzednik: host i ścieżka bez zapytania (z `document.referrer`, przy nawigacji SPA poprzednia strona witryny) |
+| `s` | ścieżka i zapytanie; wartości parametrów usunięte poza `utm_*` (`/oferta?token=&utm_source=x`), segmenty wyglądające na identyfikator zastąpione przez `:id` (`/wynik/:id`) |
+| `r` | poprzednik: host i ścieżka bez zapytania, z `:id` w miejscu identyfikatorów (z `document.referrer`, przy nawigacji SPA poprzednia strona witryny) |
 | `c` | czas widoczności karty w ms od wejścia, narastająco |
 | `p` | największe przewinięcie w %: dolna krawędź okna względem wysokości dokumentu |
 | `w`, `h` | szerokość i wysokość okna w pikselach |
@@ -37,6 +37,13 @@ zaczyna nową. `replaceState` oraz zmiana adresu na tę samą ścieżkę (po usu
 - Skrypt działa tylko na hostach z listy `DOZWOLONE_HOSTY` w pliku: www.danaco-group.pl, danaco-lex.pl, www.danaco-lex.pl,
   e-kancelaria.app, www.e-kancelaria.app, danaco-nexus.pl, nexus.danaco-nexus.pl. Na `app.danaco-nexus.pl` (aplikacja
   zalogowanych) i hostach próbnych nie robi nic.
+- Strony logowania, kont i paneli nie są mierzone (`STRONY_POMIJANE`): na danaco-nexus.pl `/konto`, `/zaloguj`, `/nowe-haslo`,
+  `/odzyskaj-haslo`, `/potwierdz-adres` (także z `.html` i podstronami), na e-kancelaria.app i danaco-lex.pl `/panel`,
+  `/administracja`, `/zaloguj`, `/potwierdz-email`, `/wypisz`. Przejście SPA na taką stronę kończy poprzednią odsłonę bez
+  nowego wejścia.
+- Segment ścieżki w postaci UUID, ciągu szesnastkowego od 16 znaków, ciągu liter i cyfr bez myślników od 16 znaków albo ciągu
+  z wielką literą lub podkreśleniem od 22 znaków (tokeny base64url) trafia do pomiaru jako `:id`. Adresy z małych liter, cyfr i
+  myślników (`/przepisy/kodeks-cywilny-2026/art-10`) zostają bez zmian. Dziennik dostępu samej strony nadal zawiera pełną ścieżkę.
 - Wysyłka: `navigator.sendBeacon`, a bez niego `fetch(..., {keepalive: true})`. Brak odpowiedzi zbierania kończy pomiar na
   stronie bez błędu w konsoli; błąd w samym skrypcie również tylko wyłącza pomiar.
 - Zmiana listy hostów albo formatu wymaga zmiany tego opisu, testów (`app/testy/pomiar`, `app/testy/test_pomiar.py`) i

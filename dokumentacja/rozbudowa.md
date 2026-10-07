@@ -305,6 +305,10 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 - Pułapki: brama Caddy musi podawać `/_o.js` i odpowiadać 204 na `/_o` w każdej witrynie przed ogólnym `handle` lub
   proxy (łatki poza repozytorium programu); `app.danaco-nexus.pl` ładuje ten sam `index.html` co `nexus.`, więc bez trasy
   `/_o.js` dostałby odpowiedź aplikacji zamiast skryptu; program odczyta dane z dzienników dopiero po scaleniu funkcji A.
+- Weryfikacja 07.10.2026: strony logowania, kont i paneli (danaco-nexus.pl, e-kancelaria.app, danaco-lex.pl) wyłączone z
+  pomiaru w skrypcie (`STRONY_POMIJANE`), a segmenty ścieżki wyglądające na identyfikator (UUID, ciąg szesnastkowy, token)
+  wysyłane jako `:id` (np. `/wynik/<uuid>` e-kancelarii jest odsyłaczem do wyniku analizy). Statystyki funkcji A powinny
+  tak samo maskować ścieżki z dzienników dostępu stron, bo tam zostają pełne.
 - Do zrobienia po scaleniu: faza 2 (wydanie programu, Caddy na obu serwerach, wydania witryn) i odczyt parametrów `/_o`
   w statystykach funkcji A.
 
