@@ -311,7 +311,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 
 | Nr | Funkcja | Stan |
 |---|---|---|
-| A | Statystyki odwiedzin: dzienniki Caddy obu serwerów (wszystkie witryny i usługi klienckie, testowe osobno), lokalizacja DB-IP Lite (miasto, firma; odświeżanie co miesiąc), Search Console (konto usługi; weryfikacja danaco-lex.pl przez DNS), pełne IP 90 dni, potem tylko miasto i kraj, zbiorcze bezterminowo | zbudowane na gałęzi `funkcja-odwiedziny` (część B: pomiar czasu na stronie — osobna funkcja; danaco-lex.pl zweryfikowana w Search Console 07.10); czeka na weryfikację i wydanie |
+| A | Statystyki odwiedzin: dzienniki Caddy obu serwerów (wszystkie witryny i usługi klienckie, testowe osobno), lokalizacja DB-IP Lite (miasto, firma; odświeżanie co miesiąc), Search Console (konto usługi; weryfikacja danaco-lex.pl przez DNS), pełne IP 90 dni, potem tylko miasto i kraj, zbiorcze bezterminowo | zbudowana, scalona z main (z `funkcja-logowanie-klucz`) na gałęzi `funkcja-odwiedziny-scalenie`; czeka na weryfikację i wydanie (część B: pomiar czasu na stronie — osobna funkcja; danaco-lex.pl zweryfikowana w Search Console 07.10) |
 | B | Pomiar czasu na stronie: skrypt bez ciasteczek i bez zapisu w przeglądarce na danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl; zdanie w polityce prywatności | faza 1 gotowa na gałęzi `funkcja-pomiar` (skrypt `app/pomiar/o.js`, testy, instalator, samokontrola); łatki Caddy i zmiany witryn przygotowane, nic nie wdrożono; czeka faza 2 (wydanie, Caddy, witryny) |
 | 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | wdrożone 3802298 (07.10.2026) |
 | 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | do zrobienia |
@@ -400,6 +400,14 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
   zweryfikowana rekordem TXT w OVH i dodana do Search Console. Decyzje agenta: ruch z hostingów i VPN liczony jako roboty (bez tego ok. 80%
   „ludzi” to centra danych); ścieżki bez zapytania, identyfikatory jako `:id`; goście starsi niż 90 dni jako suma dzienna; `/var/log/caddy`
   na danaco-server (stare kopie) pominięty. Limit pamięci usługi podniesiony do 768M. Szczegóły: README rozdział „Odwiedziny”.
+- 07.10.2026, funkcja A, scalenie z aktualnym kodem (gałąź `funkcja-odwiedziny-scalenie`, agent Sonnet 5.5): poprawki po weryfikacji dokończone
+  i opatrzone testami. Czytnik dziennika zachowuje strumień między porcjami (`.gz` nie jest rozpakowywany od początku przy każdej porcji), rozmiar
+  `.gz` liczy się z rozpakowanego strumienia (ISIZE zaniża go powyżej 4 GiB), całe pobieranie baz DB-IP ma limit 15 minut i ograniczone
+  rozpakowanie, pobieranie działa w osobnym wątku, wzorce nazw hostingów są węższe (`colo`, `virtua`, `ttk`). Błąd odczytu pliku trafia do
+  dziennika i plik wraca w następnym przebiegu; błąd przy obróbce wizyt wycofuje porcję. Decyzja agenta: przeglądarka z sieci hostingu, która
+  pobrała też pliki CSS i JS strony, ma rodzaj „możliwy człowiek przez VPN” (nadal liczona jako robot, ale oznaczona osobno; kolumna `zasoby`
+  tabeli `wizyty`, starsza baza dostaje ją przy otwarciu). Scalone z `funkcja-logowanie-klucz` (13 plików z konfliktami, rozwiązane przez
+  zsumowanie obu stron); testy 1090 OK (2 pominięte z powodu środowiska), `ruff`, `shellcheck` i `node --check` czyste.
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

@@ -514,7 +514,10 @@ konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednost
 Zbieranie działa na każdym serwerze z `odwiedziny.wlaczone`: wątek `odwiedziny` co `co_ile_s` czyta nowe wpisy dzienników Caddy
 (`/danaco-services/logs/<projekt>/<etap>/caddy/*.access*.log` i `.log.gz`, także pliki `*-przed-*`), a przy pierwszym uruchomieniu całą
 historię. Plik dziennika jest rozpoznawany po skrócie pierwszego wiersza, a pozycja liczy bajty treści po rozpakowaniu, więc rotacja,
-zmiana nazwy i kompresja nie dublują wpisów. Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 root).
+zmiana nazwy i kompresja nie dublują wpisów. Plik `.gz` jest czytany jednym strumieniem (nie od początku przy każdej porcji), a jego rozmiar
+liczy się z rozpakowanego strumienia, bo pole ISIZE zaniża go powyżej 4 GiB; archiwum urwane w trakcie pakowania daje wpisy do miejsca urwania.
+Błąd odczytu pliku trafia do dziennika i plik wraca w następnym przebiegu, a błąd przy obróbce wizyt wycofuje całą porcję.
+Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 root).
 
 - **Wizyta**: ten sam adres IP, User-Agent i witryna z przerwami krótszymi niż 30 minut. **Odsłona**: GET dokumentu HTML (typ odpowiedzi
   `text/html`, a bez typu — ścieżka bez rozszerzenia poza `/_next/`, `/api/` itp.) z odpowiedzią 2xx albo 304. Odpowiedzi 4xx i 5xx to
@@ -522,9 +525,13 @@ zmiana nazwy i kompresja nie dublują wpisów. Dane trafiają do `dane/odwiedzin
   i z identyfikatorami (UUID, ciągi szesnastkowe i losowe, tokeny JWT, adresy e-mail) jako `:id`.
 - **Roboty** są liczone osobno: po User-Agent (wyszukiwarki, SEO, sztuczna inteligencja, skanery, narzędzia, monitoring, podglądy),
   po ścieżkach skanerów (`/.env`, `/wp-login.php` z błędem), po sieci z centrum danych (hostingi, chmury, VPN) oraz robot wyszukiwarki
-  podany w User-Agent jest potwierdzany odwrotnym DNS z pamięcią wyników (`niepotwierdzony` = podszywka).
+  podany w User-Agent jest potwierdzany odwrotnym DNS z pamięcią wyników (`niepotwierdzony` = podszywka). Przeglądarka z sieci centrum
+  danych, która pobrała też pliki CSS i JS strony (kolumna `zasoby` wizyty), ma rodzaj „możliwy człowiek przez VPN” zamiast „centrum danych”:
+  nadal liczy się jako robot, ale jest oznaczona osobno.
 - **Lokalizacja**: bazy DB-IP Lite (miasto i ASN, CC BY 4.0, podpis „IP geolocation by DB-IP” na stronie) pobierane raz w miesiącu do
-  `dane/odwiedziny/geo/`; nowy plik jest sprawdzany i dopiero potem podmieniany, przy błędzie zostaje poprzedni.
+  `dane/odwiedziny/geo/` w osobnym wątku `odwiedziny-geolokalizacja` (pobranie trwa minuty i nie wstrzymuje zbierania); całe pobranie ma
+  limit 15 minut, a rozpakowanie jest ograniczone do 2 GiB. Nowy plik jest sprawdzany i dopiero potem podmieniany, przy błędzie zostaje
+  poprzedni. Wizyty zapisane przed pobraniem baz dostają lokalizację po jego zakończeniu.
 - **Przechowywanie**: wizyty i odsłony z pełnym IP najwyżej 90 dni (`retencja_dni`; usuwane całymi dniami razem z kopiami stron w pliku WAL), potem zostają dzienne agregaty (witryna, kraj, miasto, firma,
   źródło, urządzenie, system, przeglądarka, język, strony, wejścia, wyjścia, błędy, roboty) bezterminowo. Unikalni goście dla dni
   starszych niż 90 dni to suma dziennych liczb.
