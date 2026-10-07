@@ -460,3 +460,17 @@ Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez w�
   Windows Hello: dziennik po wydaniu `ff172de` pokazał flagi `0x19` (obecność, klucz synchronizowany, bez potwierdzenia
   tożsamości) — klucz z menedżera haseł; poprawka na gałęzi `funkcja-logowanie-twarz`.
   Kopie Veeam i przywracanie z kopii (etap 5) — decyzja właściciela: od 08.10.
+- 07.10.2026, funkcja A, poprawki po weryfikacji statystyk (gałąź `funkcja-odwiedziny-poprawki`): centra danych rozpoznawane po numerach
+  ASN z bazy DB-IP Lite ASN (`sieci_centrow_danych.py`, lista uzupełniona o sieci widoczne w prawdziwych danych) zamiast wzorca nazwy firmy;
+  jedna funkcja `odwiedziny_klasyfikacja.ustal_robota` rozstrzyga rodzaj ruchu: ruch wewnętrzny (zakresy niepubliczne, ustawienie
+  `odwiedziny.adresy_wewnetrzne` z adresami serwerów Danaco, adresy udanych logowań właściciela, opcja `pomijaj_adresy_logowania`), skaner, robot z
+  nagłówka (sam `Mozilla/5.0` to robot), centrum danych, prawdopodobny automat (jedna odsłona bez plików CSS i JS). Zapisane wizyty są raz
+  przeklasyfikowane po zmianie reguł lub ustawień. Kampanie `gclid`/`gbraid`/`wbraid` (Google Ads), `fbclid`, `msclkid` i odsyłacz aplikacji Google z
+  Androida; maskowanie tokenów w ścieżkach (ciąg szesnastkowy po przedrostku, długi base64url) w zbieraczu i w `o.js`; `/` i `/index.html` scalone;
+  zestawienia stron i błędów sortowane po odsłonach; `incremental_vacuum` dokończone; skracanie WAL ponawiane do skutku bez czekania na czytnika;
+  pamięć agentów czyszczona po retencji; czas na stronie z żądań `/_o`. Zakładka: „Teraz na stronach”, zestawienie witryn, zmiana względem
+  poprzedniego okresu i jego przebieg na wykresie, eksport CSV listy wizyt i zestawień, informacja „brak dziennika dla tej witryny”. Decyzje agenta:
+  „prawdopodobny automat” wynika z samej liczby odsłon i plików (gość z pełną pamięcią podręczną przeglądarki bez żadnego zapytania o pliki też tak
+  wypadnie, o ile witryna nie ładuje `/_o.js`); „brak dziennika” oznacza, że witryna nie pojawiła się nigdy w dziennikach Caddy; agregaty dni starszych niż
+  90 dni nie są zmieniane, bo nie mają już adresów IP. Przy okazji naprawiono wykres odwiedzin: po odświeżeniu widoku dymek przestawał działać, bo
+  funkcje wykresu trzymały odwołanie do nieobecnego w dokumencie elementu.

@@ -107,7 +107,17 @@ function przegladOdwiedzin(p) {
       przegladarka: lista(poz("Chrome", "Chrome", 900, 2400)), jezyk: lista(poz("pl", "polski", 1000, 3000)), wejscie: lista(poz("/", "/", 800, 800)), wyjscie: lista(poz("/cennik", "/cennik", 300, 300)),
       blad404: lista(poz("/nie-ma", "/nie-ma", 12, 12)), blad_status: lista(poz("404", "404 — nie znaleziono", 12, 12)),
     },
-    listy_roboty: { robot: lista(poz("Googlebot", "Googlebot", 300, 900), poz("Meta (AI)", "Meta (AI)", 900, 2700)), rodzaj_robota: lista(poz("wyszukiwarka", "wyszukiwarka", 300, 900)), kraj: [] },
+    poprzedni: pusto ? null : {
+      od: "2026-09-24", do: "2026-09-30", ludzie: { wizyty: 1000, odslony: 3000, goscie: 800, odbicia: 450, czas_s: 20000, czas_n: 200, bledy: 3 },
+      roboty: { wizyty: 8000, odslony: 16000, goscie: 2500, odbicia: 90, czas_s: 1, czas_n: 1, bledy: 600 },
+      szereg: { krok: godzinowo ? "godzina" : "dzien", punkty: punktyOdwiedzin(godzinowo).map((p, i) => ({ ...p, ludzie: { wizyty: (i * 5) % 9 + 2, odslony: p.ludzie.odslony } })) },
+    },
+    po_witrynach: pusto ? [] : [
+      { host: "danaco-nexus.pl", wizyty: 800, goscie: 600, odslony: 2400, roboty: 5000, ma_dane: true },
+      { host: "e-kancelaria.app", wizyty: 434, goscie: 387, odslony: 1056, roboty: 4876, ma_dane: true },
+      { host: "bez-ruchu.example.pl", wizyty: 0, goscie: 0, odslony: 0, roboty: 0, ma_dane: false },
+    ],
+    listy_roboty: { robot: lista(poz("Googlebot", "Googlebot", 300, 900), poz("Meta (AI)", "Meta (AI)", 900, 2700)), rodzaj_robota: lista(poz("wyszukiwarka", "wyszukiwarka", 300, 900), poz("ruch wewnętrzny", "ruch wewnętrzny", 40, 80)), kraj: [] },
     serwery_bez_danych: scenariusz.odwiedziny === "brak-serwera" ? [{ serwer: "danaco-server", powod: "Serwer danaco-server nie odpowiedział na czas." }] : [], powody: [],
     licencja_geolokalizacji: "IP geolocation by DB-IP",
   };
@@ -115,7 +125,7 @@ function przegladOdwiedzin(p) {
 function wizytaOdwiedzin(numer, robot) {
   return {
     id: "danaco-nexus:" + numer, serwer: "danaco-nexus", poczatek: Math.floor(Date.now() / 1000) - 3600 - numer * 60, koniec: Math.floor(Date.now() / 1000) - 3000, witryna: "danaco-nexus.pl", ip: "91.201.1." + numer,
-    kraj: "PL", kraj_nazwa: "Polska", miasto: "Warsaw", miasto_nazwa: "Warszawa", firma: "Orange Polska", zrodlo_typ: "wyszukiwarka", zrodlo: "Google", odslon: 3, bledow: 1, czas_s: 120, wejscie: "/", wyjscie: "/cennik",
+    kraj: "PL", kraj_nazwa: "Polska", miasto: "Warsaw", miasto_nazwa: "Warszawa", firma: numer === 2 ? "=HYPERLINK(\"x\";\"y\")" : "Orange Polska", zrodlo_typ: "wyszukiwarka", zrodlo: "Google", odslon: 3, bledow: 1, czas_s: 120, wejscie: "/", wyjscie: "/cennik",
     jezyk: "pl", urzadzenie: robot ? "inne" : "komputer", system: robot ? "Inny" : "Windows", przegladarka: robot ? "Robot" : "Chrome", robot: robot ? "Googlebot" : null, rodzaj_robota: robot ? "wyszukiwarka" : null,
     robot_potwierdzony: robot ? false : null,
   };
@@ -142,7 +152,13 @@ function odwiedzinyStub(zadanie, wynik, nazwa, p) {
       const q = (p.get("q") || "").toLowerCase();
       const wszystkie = scenariusz.odwiedziny === "pusto" ? [] : Array.from({ length: wiele ? 60 : 3 }, (_, i) => wizytaOdwiedzin(i + 1, i === 2 || p.get("kto") === "roboty"));
       const wybrane = q ? wszystkie.filter((w) => JSON.stringify(w).toLowerCase().includes(q)) : wszystkie;
-      return odpowiedz(zadanie, wynik, 200, { ok: true, razem: wybrane.length, wizyty: wybrane.slice((strona - 1) * 25, strona * 25), strona, na_stronie: 25, serwery_bez_danych: [], powody: [] });
+      const naStronie = Number(p.get("na_stronie") || 25);
+      return odpowiedz(zadanie, wynik, 200, { ok: true, razem: wybrane.length, wizyty: wybrane.slice((strona - 1) * naStronie, strona * naStronie), strona, na_stronie: naStronie, serwery_bez_danych: [], powody: [] });
+    }
+    if (nazwa === "teraz") {
+      const pusto = scenariusz.odwiedziny === "pusto";
+      const wizyty = pusto ? [] : [1, 2].map((numer) => ({ ...wizytaOdwiedzin(numer, false), koniec: Math.floor(Date.now() / 1000) - numer * 120 }));
+      return odpowiedz(zadanie, wynik, 200, { ok: true, okno_min: 30, razem: wizyty.length, goscie: wizyty.length, wizyty, serwery_bez_danych: [], powody: [] });
     }
     if (nazwa === "wizyta") {
       const numer = Number((p.get("id") || "").split(":")[1]);

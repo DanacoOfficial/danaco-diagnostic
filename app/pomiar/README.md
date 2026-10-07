@@ -13,8 +13,8 @@ istnieje tylko w pamięci strony i nie łączy odsłon ani wizyt. Przy `navigato
   `/danaco-server/danaco-services/danaco-diagnostic/app/pomiar`, `Cache-Control: public, max-age=3600`) i przyjmuje dane pod `/_o`
   odpowiedzią 204 (sendBeacon wysyła POST bez treści).
 - Witryny dołączają `<script src="/_o.js" defer></script>`; plik z własnej domeny przechodzi przez `script-src 'self'`.
-- Program diagnostyczny odczyta dane z dzienników dostępu JSON (statystyki odwiedzin); parametry zapytania trafiają do
-  dziennika razem z adresem IP i danymi przeglądarki.
+- Program diagnostyczny czyta te żądania z dzienników dostępu JSON (statystyki odwiedzin) i dolicza do wizyty największe `c` każdej
+  odsłony (`i`); żądania `/_o` nie są odsłonami. Parametry zapytania trafiają do dziennika razem z adresem IP i danymi przeglądarki.
 
 ## Format żądania
 `/_o?v=1&e=<w|k>&i=<id>&s=<ścieżka>&r=<poprzednik>&c=<czas>&p=<przewinięcie>&w=<szerokość>&h=<wysokość>`

@@ -78,13 +78,35 @@
     return wynik;
   }
 
-  // Segment ścieżki w postaci UUID, długiego ciągu szesnastkowego albo losowego ciągu liter z cyframi bywa kluczem dostępu
-  // (np. /wynik/<uuid>), więc do pomiaru trafia jako ":id". Zwykłe adresy z małych liter, cyfr i myślników zostają bez zmian.
+  // Segment ścieżki zawierający UUID, ciąg co najmniej 16 znaków szesnastkowych (także po przedrostku) albo długi losowy ciąg
+  // base64url bywa kluczem dostępu (np. /wynik/<uuid>), więc do pomiaru trafia jako ":id". Zwykłe słowa połączone myślnikami
+  // zostają: o tokenie świadczy mieszanie wielkich i małych liter oraz cyfr, a nie sama długość. Te same reguły stosuje zbieracz.
+  var MIN_PRZEJSC_W_TOKENIE = 3;
+
+  function liczbaPrzejsc(ciag) {
+    var przejscia = 0;
+    for (var i = 1; i < ciag.length; i++) {
+      var poprzedni = ciag.charAt(i - 1);
+      var znak = ciag.charAt(i);
+      if (!/[A-Za-z0-9]/.test(poprzedni) || !/[A-Za-z0-9]/.test(znak)) {
+        continue;
+      }
+      if ((/[a-z]/.test(poprzedni) && /[A-Z0-9]/.test(znak)) || (/[A-Z]/.test(poprzedni) && /[0-9]/.test(znak)) || (/[0-9]/.test(poprzedni) && /[A-Za-z]/.test(znak))) {
+        przejscia++;
+      }
+    }
+    return przejscia;
+  }
+
+  function ciagWygladaNaToken(ciag) {
+    return /[0-9]/.test(ciag) && /[A-Z_]/.test(ciag) && liczbaPrzejsc(ciag) >= MIN_PRZEJSC_W_TOKENIE;
+  }
+
   function wygladaNaIdentyfikator(segment) {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(segment) ||
-      /^[0-9a-f]{16,}$/i.test(segment) ||
+      /[0-9a-f]{16,}/i.test(segment) ||
       (/^[A-Za-z0-9_]{16,}$/.test(segment) && /[0-9]/.test(segment) && /[A-Za-z]/.test(segment)) ||
-      (/^[A-Za-z0-9_-]{22,}$/.test(segment) && /[0-9]/.test(segment) && /[A-Z_]/.test(segment));
+      (segment.match(/[A-Za-z0-9_-]{20,}/g) || []).some(ciagWygladaNaToken);
   }
 
   function sciezkaBezIdentyfikatorow(sciezka) {
