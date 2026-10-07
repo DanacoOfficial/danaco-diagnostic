@@ -4030,13 +4030,15 @@ function blokGrupyStron(grupa, lista) {
   if (!lista.length) return null;
   const sum = podsumowanieStron(lista);
   const rozwinieta = !grupa.zwinieta || app.ui.listy[KLUCZ_TESTOWYCH] === true;
-  const stan = sum.niedziala.length || lista.some((e) => e.stan === "blad") ? lista.filter((e) => e.stan === "blad").length + " nie odpowiada" : (lista.some((e) => e.stan === "uwaga") ? lista.filter((e) => e.stan === "uwaga").length + " do sprawdzenia" : "wszystko w porządku");
+  const bledy = lista.filter((e) => e.stan === "blad").length;
+  const uwagi = lista.filter((e) => e.stan === "uwaga").length;
+  const stan = bledy ? bledy + " " + mnoga(bledy, "nie odpowiada", "nie odpowiadają", "nie odpowiada") : (uwagi ? uwagi + " do sprawdzenia" : "wszystko w porządku");
   const przelacznik = grupa.zwinieta ? h("button", {
     type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "strony|przelacznik|" + grupa.id, "data-wiecej": KLUCZ_TESTOWYCH,
     "aria-expanded": rozwinieta ? "true" : "false", "aria-controls": "tabela-strony-" + grupa.id,
     onclick: () => ustawListe(KLUCZ_TESTOWYCH, !rozwinieta, { klucz: KLUCZ_TESTOWYCH, przycisk: true }),
   }, rozwinieta ? "Zwiń grupę" : "Pokaż grupę") : null;
-  return blok({ klucz: "strony-" + grupa.id, tytul: grupa.tytul, klasaTytulu: "k-tytul-karty", podtytul: lista.length + " " + (lista.length === 1 ? "pozycja" : "pozycji") + ", " + stan },
+  return blok({ klucz: "strony-" + grupa.id, tytul: grupa.tytul, klasaTytulu: "k-tytul-karty", podtytul: ilosc(lista.length, "pozycja", "pozycje", "pozycji") + ", " + stan },
     przelacznik, rozwinieta ? tabelaGrupyStron(grupa, lista) : null);
 }
 function ostrzezeniaStron() {
