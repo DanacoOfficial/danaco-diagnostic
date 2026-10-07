@@ -215,6 +215,8 @@ Do zrobienia w etapie 1, po kolei:
   polami → usługa na danaco-nexus nie wstała przez ok. 2 min (status 78 CONFIG). Przywrócone usunięciem pól. Zmiany:
   instalator sam dopisuje brakujące pola z pliku startowego serwera (nowych pól nie dopisuje się ręcznie), a
   `cofnij` usuwa pola nieznane starszej wersji przed jej instalacją.
+- Przedsionek uruchamia testowaną wersję także na danaco-server (kopia w /tmp z ustawieniami uzupełnionymi o nowe
+  pola), więc test sprawdza nowy kod na obu serwerach (wcześniej drugi serwer działał w teście na wersji produkcji).
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

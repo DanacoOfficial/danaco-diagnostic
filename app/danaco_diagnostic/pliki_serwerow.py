@@ -69,6 +69,7 @@ class PlikiSerwerow:
         self._pobrania: OrderedDict[str, Pobranie] = OrderedDict()
         # Program wykonujący operacje na tym serwerze; przedsionek podstawia tu testowaną wersję zamiast zainstalowanej.
         self.program_lokalny: list[str] = [NAKLADKA]
+        self.program_zdalny: list[str] = [NAKLADKA]
 
     def polecenie(self, serwer: str, operacja: str, parametry: dict[str, Any]) -> list[str]:
         ustawienia = self._ustawienia()
@@ -78,7 +79,7 @@ class PlikiSerwerow:
         sasiad = ustawienia.sasiad(serwer)
         if sasiad is None or not sasiad.ssh:
             raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście.")
-        return ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([NAKLADKA, *argumenty]))
+        return ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, *argumenty]))
 
     def _proces(self, serwer: str, operacja: str, parametry: dict[str, Any], wejscie: bool) -> subprocess.Popen:
         return self._uruchom(self.polecenie(serwer, operacja, parametry), stdin=subprocess.PIPE if wejscie else subprocess.DEVNULL,

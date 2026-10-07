@@ -23,6 +23,17 @@ from testy.podstawa import zapisz_modul_hasla  # noqa: E402
 USTAWIENIA_PRODUKCYJNE = Path("/etc/danaco/danaco-diagnostic/ustawienia.json")
 
 
+def ustawienia_wersji() -> dict:
+    """Ustawienia produkcji uzupełnione o pola, które zna dopiero testowana wersja (z jej pliku startowego serwera),
+    tak samo jak zrobi to instalator przy wydaniu."""
+    dane = json.loads(USTAWIENIA_PRODUKCYJNE.read_text(encoding="utf-8"))
+    szablon = KATALOG_APLIKACJI.parent / "diagnostic-config" / f"ustawienia-{dane['serwer']}.json"
+    if szablon.is_file():
+        for klucz, wartosc in json.loads(szablon.read_text(encoding="utf-8")).items():
+            dane.setdefault(klucz, wartosc)
+    return dane
+
+
 def wlasciciel(katalog: Path) -> tuple[int, int]:
     st = katalog.stat()
     return st.st_uid, st.st_gid
@@ -43,7 +54,7 @@ def przygotuj(katalog: Path, port: int) -> Path:
     # Hasło próbne i wiadomości czyta scenariusz uruchomiony z konta, do którego należy katalog roboczy.
     for sciezka in (katalog / "haslo-probne", katalog / "poczta"):
         os.chown(sciezka, *wlasciciel(katalog))
-    dane = json.loads(USTAWIENIA_PRODUKCYJNE.read_text(encoding="utf-8"))
+    dane = ustawienia_wersji()
     dane.update({
         "wyjscie": str(katalog / "wyjscie"), "port": port, "nasluch": ["127.0.0.1"], "adresy_strony": [f"http://127.0.0.1:{port}"],
         "port_bramy": None, "adres_publiczny": None, "haslo_modul": str(modul), "katalog_stanu": str(katalog / "stan"),
@@ -53,6 +64,13 @@ def przygotuj(katalog: Path, port: int) -> Path:
     plik_ustawien = katalog / "ustawienia.json"
     plik_ustawien.write_text(json.dumps(dane, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return plik_ustawien
+
+
+def plik_ustawien_lokalnych(katalog: Path) -> Path:
+    """Ustawienia tego serwera dla operacji na plikach: produkcyjne uzupełnione o pola testowanej wersji."""
+    plik = katalog / "ustawienia-plikow.json"
+    plik.write_text(json.dumps(ustawienia_wersji(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return plik
 
 
 def main() -> int:
@@ -68,9 +86,15 @@ def main() -> int:
         tekst.write_text(wiadomosc.get_body(("plain",)).get_content(), encoding="utf-8")
         os.chown(tekst, *wlasciciel(katalog))
     usluga.logowanie.poczta._wyslij_smtp = zapisz_wiadomosc
-    # Operacje na plikach tego serwera wykonuje testowana wersja programu, nie zainstalowana na produkcji.
+    # Operacje na plikach wykonuje testowana wersja programu, nie zainstalowana na produkcji: na tym serwerze z katalogu
+    # wersji, na pozostałych z kopii, którą uruchom.sh wysyła do DANACO_E2E_ZDALNY (razem z ustawieniami uzupełnionymi
+    # o nowe pola).
     usluga.pliki.program_lokalny = ["/usr/bin/env", f"PYTHONPATH={KATALOG_APLIKACJI}", "PYTHONDONTWRITEBYTECODE=1",
-                                    "/usr/bin/python3", "-s", "-m", "danaco_diagnostic"]
+                                    "/usr/bin/python3", "-s", "-m", "danaco_diagnostic", "--ustawienia", str(plik_ustawien_lokalnych(katalog))]
+    zdalny = os.environ.get("DANACO_E2E_ZDALNY")
+    if zdalny:
+        usluga.pliki.program_zdalny = ["/usr/bin/env", f"PYTHONPATH={zdalny}/app", "PYTHONDONTWRITEBYTECODE=1",
+                                       "/usr/bin/python3", "-s", "-m", "danaco_diagnostic", "--ustawienia", f"{zdalny}/ustawienia.json"]
     return usluga.uruchom()
 
 
