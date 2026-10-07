@@ -13,7 +13,7 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from . import zadania
+from . import jednostki, zadania
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, iso
 from .oczyszczanie import oczysc_tekst
 from .sasiedzi import ssh_jako
@@ -168,12 +168,12 @@ def _usluga_timera(k: Kontekst, timer: str) -> tuple[str, bool]:
     """Usługa uruchamiana przez timer i to, czy pracuje teraz; odmowa, gdy to nie jest timer tego serwera."""
     if not zadania.nazwa_timera_poprawna(timer):
         raise BladAkcji("zle-zadanie", "Nazwa zadania jest niepoprawna.")
-    timery = zadania.odczytaj_wlasciwosci(k, [timer], ("Id", "LoadState", "Unit"))
+    timery = jednostki.odczytaj_wlasciwosci(k, [timer], ("Id", "LoadState", "Unit"))
     wpis = timery.get(timer)
-    if wpis is None or wpis.get("LoadState") != "loaded" or not zadania.WZOR_USLUGI.fullmatch(wpis.get("Unit", "")):
+    if wpis is None or wpis.get("LoadState") != "loaded" or not zadania.nazwa_uslugi_poprawna(wpis.get("Unit", "")):
         raise BladAkcji("zadanie-nieznane", f"Zadania {timer} nie ma na tym serwerze.")
     usluga = wpis["Unit"]
-    stan = zadania.odczytaj_wlasciwosci(k, [usluga], ("Id", "LoadState", "ActiveState", "SubState")).get(usluga, {})
+    stan = jednostki.odczytaj_wlasciwosci(k, [usluga], ("Id", "LoadState", "ActiveState", "SubState")).get(usluga, {})
     aktywny, pod_stan = stan.get("ActiveState", ""), stan.get("SubState", "")
     return usluga, aktywny in zadania.STANY_PRACY or (aktywny == "active" and pod_stan != "exited")
 

@@ -16,6 +16,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
+from . import jednostki
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, czas_lokalny
 from .oczyszczanie import oczysc_tekst
@@ -37,11 +38,11 @@ AKCJE_USLUG = (RESTART, ZATRZYMAJ, URUCHOM, WLACZ, WYLACZ)
 KLASA_PELNA = "pelna"
 KLASA_BEZ_ZATRZYMANIA = "bez-zatrzymania"
 
-WZOR_JEDNOSTKI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9@._-]*\.service$")
 STANY_DZIALAJACE = ("active", "reloading", "activating")
 STANY_ZATRZYMANE = ("inactive", "failed")
 LIMIT_ZMIANY_STANU_S = 30
 LIMIT_POLECENIA_S = 15.0
+ODSTEP_SPRAWDZANIA_S = 1.0
 LIMIT_ZATRZYMANIA_S = 45.0
 WIERSZE_DZIENNIKA = 12
 MAKS_DLUGOSC_WIERSZA_DZIENNIKA = 300
@@ -150,6 +151,7 @@ POWOD_ZAMASKOWANEJ = (
     "Usługa jest zamaskowana, czyli celowo zablokowana w systemie: nie da się jej uruchomić ani włączyć przy starcie. "
     "Odblokowanie wymaga zmiany w systemie poza tą stroną."
 )
+WLASCIWOSCI_OCZEKIWANIA = ("ActiveState", "SubState", "InvocationID", "Result", "UnitFileState")
 POWOD_SZABLONU = "To szablon usługi: nie ma własnego stanu, uruchamiają się dopiero jego kopie (nazwa@instancja)."
 WLASCIWOSCI_AKCJI = (
     "Id", "Description", "LoadState", "ActiveState", "SubState", "ActiveEnterTimestamp", "InactiveEnterTimestamp", "MainPID", "UnitFileState",
@@ -222,7 +224,7 @@ def _powod_ochrony(jednostka: str, rodzaj: int) -> str:
 
 
 def nazwa_poprawna(jednostka: str) -> bool:
-    return WZOR_JEDNOSTKI.fullmatch(jednostka) is not None and len(jednostka) <= 120
+    return jednostki.nazwa_jednostki_poprawna(jednostka, "service")
 
 
 def szablon_bez_instancji(jednostka: str) -> bool:
@@ -273,20 +275,8 @@ def restart_dozwolony(ustawienia: Ustawienia, jednostka: str) -> bool:
 # --- odczyt ----------------------------------------------------------------------------------
 
 
-def _rozbierz_wlasciwosci(tekst: str) -> dict[str, str]:
-    wynik: dict[str, str] = {}
-    for wiersz in tekst.splitlines():
-        nazwa, _, wartosc = wiersz.partition("=")
-        if nazwa:
-            wynik[nazwa] = wartosc
-    return wynik
-
-
 def odczytaj(k: Kontekst, jednostka: str, wlasciwosci: tuple[str, ...] = WLASCIWOSCI_AKCJI) -> dict[str, str]:
-    kod, tekst = k.uruchom(["systemctl", "show", "--timestamp=unix", "--no-pager", "-p", ",".join(wlasciwosci), jednostka], LIMIT_POLECENIA_S)
-    if kod != 0:
-        raise ZarzadzanieUslugamiBlad("Polecenie systemctl show zakończyło się błędem.")
-    return _rozbierz_wlasciwosci(tekst)
+    return jednostki.odczytaj_jedna(k, jednostka, wlasciwosci)
 
 
 def _stan_po_polsku(w: dict[str, str]) -> str:
@@ -327,8 +317,7 @@ def _aktywne(k: Kontekst, nazwy: list[str]) -> list[str]:
     if kod != 0:
         raise ZarzadzanieUslugamiBlad("Nie udało się sprawdzić stanu usług zależnych.")
     aktywne = []
-    for blok in tekst.split("\n\n"):
-        w = _rozbierz_wlasciwosci(blok)
+    for w in jednostki.rozbierz_show(tekst):
         if w.get("ActiveState") in STANY_DZIALAJACE:
             aktywne.append(w.get("Id", ""))
     return [n for n in nazwy if n in aktywne]
@@ -395,7 +384,7 @@ def zaleznosci(k: Kontekst, jednostka: str, w: dict[str, str], sciezki_caddy: tu
         kod, tekst = k.uruchom(["systemctl", "show", "--no-pager", "-p", "RequiredBy,BoundBy,ConsistsOf", jednostka], LIMIT_POLECENIA_S)
         if kod != 0:
             raise ZarzadzanieUslugamiBlad("Nie udało się odczytać zależności usługi.")
-        twarde = _rozbierz_wlasciwosci(tekst)
+        twarde = next(iter(jednostki.rozbierz_show(tekst)), {})
         nazwy = [n for pole in ("RequiredBy", "BoundBy", "ConsistsOf") for n in twarde.get(pole, "").split()]
         wynik.zatrzymaja_sie = _aktywne(k, _widoczne(nazwy, jednostka))
         kod, tekst = k.uruchom(["systemctl", "list-dependencies", "--reverse", "--plain", "--no-pager", jednostka], LIMIT_POLECENIA_S)
@@ -647,13 +636,9 @@ def blad_z_dziennikiem(k: Kontekst, jednostka: str, komunikat: str) -> BladAkcji
 
 def _poczekaj_na_stan(k: Kontekst, jednostka: str, spij: Any, gotowy: Any, limit_s: int | None = None) -> dict[str, str]:
     """Odpytuje stan jednostki co sekundę, aż `gotowy(właściwości)` da True albo skończy się czas; zwraca ostatnie właściwości."""
-    w: dict[str, str] = {}
-    for _ in range(LIMIT_ZMIANY_STANU_S if limit_s is None else limit_s):
-        spij(1.0)
-        w = odczytaj(k, jednostka, ("ActiveState", "SubState", "InvocationID", "Result", "UnitFileState"))
-        if gotowy(w):
-            return w
-    return w
+    return jednostki.poczekaj_na_stan(
+        k, jednostka, WLASCIWOSCI_OCZEKIWANIA, gotowy, LIMIT_ZMIANY_STANU_S if limit_s is None else limit_s, ODSTEP_SPRAWDZANIA_S, spij,
+    )
 
 
 def _etykieta(w: dict[str, str]) -> str:

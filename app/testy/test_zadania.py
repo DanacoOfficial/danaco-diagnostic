@@ -3,7 +3,7 @@ import unittest
 from datetime import datetime, timezone
 from typing import Any
 
-from danaco_diagnostic import zadania
+from danaco_diagnostic import jednostki, zadania
 from danaco_diagnostic.kontekst import BladPolecenia
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
@@ -413,7 +413,7 @@ class TestOchrony(PodstawaZadan):
 
 class TestPomocniczych(unittest.TestCase):
     def test_rozbior_show_laczy_powtorzone_pola(self) -> None:
-        bloki = zadania.rozbierz_show("Id=a.timer\nTimersCalendar={ A }\nTimersCalendar={ B }\nUnit=a.service\n\nId=b.timer\nUnit=b.service\n")
+        bloki = jednostki.rozbierz_show("Id=a.timer\nTimersCalendar={ A }\nTimersCalendar={ B }\nUnit=a.service\n\nId=b.timer\nUnit=b.service\n")
         self.assertEqual(bloki[0]["TimersCalendar"], "{ A }\n{ B }")
         self.assertEqual([b["Id"] for b in bloki], ["a.timer", "b.timer"])
 

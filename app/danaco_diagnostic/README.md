@@ -23,6 +23,7 @@ w `README.md` katalogu diagnostyki.
 | `system.py` | procesor, pamięć, swap, PSI, dyski, rozruch | admin | tak |
 | `procesy.py` | procesy, grupy pamięci, zombie, sieroty, wiszące, zapomniane, zatrzymane, ocena możliwości zakończenia | admin | tak |
 | `uslugi.py` | jednostki systemd | admin | tak |
+| `jednostki.py` | wspólne dla usług i zadań zaplanowanych: poprawność nazwy jednostki systemd (według rodzaju), odczyt `systemctl show` i czekanie na stan | admin | tak |
 | `zarzadzanie_uslugami.py` | ochrona usług, działania według stanu, zależności, dziennik i wykonanie akcji na jednostkach systemd | admin | tak |
 | `kontenery.py` | kontenery Docker (API przez gniazdo) | admin | tak |
 | `maszyny.py` | strefy środowisk: stan i zatrzymanie gniazda przez pośrednika | admin | tak |

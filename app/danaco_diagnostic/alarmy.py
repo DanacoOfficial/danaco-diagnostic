@@ -8,7 +8,7 @@ from typing import Any
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, unix_z_iso, zakoncz_zdanie
 from . import zadania
-from .uslugi import OPIS_WYNIKU_NIEZNANEGO, OPISY_WYNIKU
+from .uslugi import opis_wyniku
 
 KOLEJNOSC_POZIOMOW = {"krytyczny": 0, "ostrzezenie": 1, "informacja": 2}
 MIN_WIEK_ZOMBIE_S = 3600
@@ -89,7 +89,7 @@ def _tekst_powiadomienia(jednostka: str, wynik: str) -> str:
             f"W ostatniej dobie usługa {jednostka} na chwilę przestała działać, ale system od razu uruchomił ją ponownie. "
             "Jeśli to się powtarza, sprawdź jej dziennik."
         )
-    return f"W ostatniej dobie usługa {jednostka} przestała działać. Przyczyna: {OPISY_WYNIKU.get(wynik, OPIS_WYNIKU_NIEZNANEGO)}."
+    return f"W ostatniej dobie usługa {jednostka} przestała działać. Przyczyna: {opis_wyniku(wynik)}."
 
 
 class Zbieracz:

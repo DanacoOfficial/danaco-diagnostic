@@ -322,6 +322,10 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
   klucze PEM, `mysql -p`); opis „1 minutę/godzinę po uruchomieniu serwera”. Po scaleniu z `funkcja-uslugi`: jedna funkcja
   maskowania wierszy dziennika (`oczysc_tekst`), jeden odczyt `systemctl show`, jedna walidacja nazw jednostek,
   `zadania_chronione` przez `_z_minimum` jak listy ochrony usług.
+- 07.10.2026, scalenie funkcji 3 i 5 (gałąź `scalanie-uslugi-zadania`): wspólny moduł `jednostki.py` (nazwa jednostki z rodzajem,
+  parser `systemctl show`, odczyt właściwości, czekanie na stan) zamiast trzech parserów i czterech wzorców nazw; jedna
+  `oczysc_tekst` z wzorcami obu wersji (usunięto `oczysc_wiersz_dziennika`); `uslugi.opis_wyniku` z rodzajem jednostki zamiast
+  podmiany słowa w `zadania.opis_bledu`; `zadania_chronione` rozszerza listę domyślną jak listy ochrony usług.
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

@@ -37,7 +37,6 @@ ETYKIETY_STANU = {
     "dziala": "działa", "awaria": "zatrzymana z błędem", "uruchamia": "uruchamia się",
     "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
 }
-WZOR_JEDNOSTKI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9@._-]*\.service$")
 WZOR_STREFY = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 ETYKIETY_RYZYKA = {"niskie": "Niskie ryzyko", "srednie": "Średnie ryzyko", "wysokie": "Wysokie ryzyko"}
 POWODY_RYZYKA_PROCESU = {
@@ -81,7 +80,7 @@ def _cel_usluga(cel: Any) -> dict[str, Any]:
     if not isinstance(cel, dict) or set(cel) != {"jednostka"}:
         raise _zle_zadanie("Usługę trzeba wskazać nazwą jednostki (jednostka).")
     jednostka = cel["jednostka"]
-    if not isinstance(jednostka, str) or len(jednostka) > 120 or not WZOR_JEDNOSTKI.fullmatch(jednostka):
+    if not zarzadzanie_uslugami.nazwa_poprawna(jednostka):
         raise _zle_zadanie("Nazwa usługi jest niepoprawna.")
     return {"jednostka": jednostka}
 

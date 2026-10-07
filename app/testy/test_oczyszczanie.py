@@ -99,6 +99,7 @@ class TestOczyszczaniaWierszyDziennika(unittest.TestCase):
             "api_key: Tajne123": "api_key: •••",
             '"client_secret":"Tajne123"': '"client_secret": •••',
             "Cookie: sesja=abc; X-Api-Key: 0123": "Cookie: •••",
+            r'Started x - /bin/sh -c "echo \"{\\\"haslo\\\": \\\"Tajne123\\\"}\""': r'Started x - /bin/sh -c "echo \"{\\\"haslo\\\": •••}\""',
             "-----BEGIN OPENSSH PRIVATE KEY----- b3BlbnNzaC1rZXk": "-----BEGIN OPENSSH PRIVATE KEY----- •••",
             "GET https://api.example.com/v1?token=Tajne123&x=1": "GET https://api.example.com/v1?token=•••",
         }

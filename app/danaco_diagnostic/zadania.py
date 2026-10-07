@@ -13,9 +13,10 @@ from fnmatch import fnmatchcase
 from typing import Any
 
 from . import harmonogram
+from .jednostki import nazwa_jednostki_poprawna, odczytaj_wlasciwosci
 from .kontekst import BladPolecenia, Kontekst, bezpiecznie, czas_trwania, iso, unix_z_iso
 from .ustawienia import Ustawienia
-from .uslugi import OPIS_WYNIKU_NIEZNANEGO, OPISY_WYNIKU
+from .uslugi import opis_wyniku
 
 WLASCIWOSCI_TIMERA = (
     "Id", "Description", "LoadState", "ActiveState", "SubState", "UnitFileState", "FragmentPath", "Unit", "TimersCalendar",
@@ -25,10 +26,6 @@ WLASCIWOSCI_USLUGI = (
     "Id", "Description", "LoadState", "ActiveState", "SubState", "Result", "Type", "RemainAfterExit", "ExecMainCode", "ExecMainStatus",
     "ExecMainStartTimestamp", "ExecMainExitTimestamp", "InactiveExitTimestamp", "InactiveEnterTimestamp",
 )
-POWTARZANE = ("TimersCalendar", "TimersMonotonic")
-# Pierwszy znak bez myślnika: nazwa trafia do systemctl jako argument, a „-Hhost.timer” byłoby opcją (połączenie z innym hostem).
-WZOR_TIMERA = re.compile(r"^[A-Za-z0-9_\\][A-Za-z0-9@._:\\-]{0,119}\.timer$")
-WZOR_USLUGI = re.compile(r"^[A-Za-z0-9_\\][A-Za-z0-9@._:\\-]{0,119}\.service$")
 WZOR_KOPII = re.compile(r"kopia|backup", re.IGNORECASE)
 # Kopia bazy pakietów dpkg (zadanie systemu Ubuntu) nie jest kopią danych właściciela, więc jej błąd nie jest alarmem krytycznym.
 ZADANIA_Z_NAZWA_KOPII_BEZ_DANYCH = ("dpkg-db-backup.timer",)
@@ -66,33 +63,11 @@ def uruchomienie_zabronione(timer: str, usluga: str | None) -> bool:
 
 
 def nazwa_timera_poprawna(nazwa: Any) -> bool:
-    return isinstance(nazwa, str) and WZOR_TIMERA.fullmatch(nazwa) is not None
+    return nazwa_jednostki_poprawna(nazwa, "timer")
 
 
-def rozbierz_show(tekst: str) -> list[dict[str, str]]:
-    """Bloki `systemctl show` rozdzielone pustym wierszem; wartości powtarzanych pól (kilka `OnCalendar`) łączone znakiem nowej linii."""
-    bloki: list[dict[str, str]] = []
-    biezacy: dict[str, str] = {}
-    for wiersz in tekst.splitlines():
-        if not wiersz.strip():
-            if biezacy:
-                bloki.append(biezacy)
-                biezacy = {}
-            continue
-        nazwa, _, wartosc = wiersz.partition("=")
-        biezacy[nazwa] = f"{biezacy[nazwa]}\n{wartosc}" if nazwa in POWTARZANE and nazwa in biezacy else wartosc
-    if biezacy:
-        bloki.append(biezacy)
-    return bloki
-
-
-def odczytaj_wlasciwosci(k: Kontekst, nazwy: list[str], wlasciwosci: tuple[str, ...]) -> dict[str, dict[str, str]]:
-    if not nazwy:
-        return {}
-    kod, tekst = k.uruchom(["systemctl", "show", "--timestamp=unix", "--no-pager", "-p", ",".join(wlasciwosci), *nazwy], LIMIT_POLECENIA_S)
-    if kod != 0:
-        raise BladPolecenia("Polecenie systemctl show zakończyło się błędem.")
-    return {blok["Id"]: blok for blok in rozbierz_show(tekst) if "Id" in blok}
+def nazwa_uslugi_poprawna(nazwa: Any) -> bool:
+    return nazwa_jednostki_poprawna(nazwa, "service")
 
 
 def _json_z_polecenia(k: Kontekst, argumenty: list[str]) -> list[dict[str, Any]]:
@@ -142,9 +117,9 @@ def _sekundy(wartosc: str | None) -> float:
         return 0.0
 
 
-def opis_bledu(wynik: str | None, kod_wyjscia: int | None, sygnal: int | None) -> str:
-    """Co poszło nie tak, prostym językiem: „program zakończył pracę z błędem (kod wyjścia 1)”."""
-    podstawa = OPISY_WYNIKU.get(wynik or "", OPIS_WYNIKU_NIEZNANEGO).replace("program usługi", "program zadania")
+def opis_bledu(wynik: str | None, kod_wyjscia: int | None, sygnal: int | None, rodzaj_jednostki: str = "zadania") -> str:
+    """Co poszło nie tak, prostym językiem: „program zadania zakończył pracę z błędem (kod wyjścia 1)”."""
+    podstawa = opis_wyniku(wynik, rodzaj_jednostki)
     if kod_wyjscia not in (None, 0):
         return f"{podstawa} (kod wyjścia {kod_wyjscia})"
     if sygnal is not None:
@@ -200,7 +175,7 @@ def _zadanie(k: Kontekst, t: dict[str, str], u: dict[str, str] | None, nastepne:
     nastepne_uruchomienie = nastepne.get(nazwa) or _unix(t.get("NextElapseUSecRealtime"))
     aktywny = t.get("ActiveState") == "active"
     stan_pliku = t.get("UnitFileState", "")
-    usluga = t.get("Unit") if WZOR_USLUGI.fullmatch(t.get("Unit", "")) else None
+    usluga = t.get("Unit") if nazwa_uslugi_poprawna(t.get("Unit", "")) else None
     przebieg = _przebieg(u if usluga else None)
     okres = harmonogram.okres_s(kalendarze, monotoniczne)
     zapas = max(MIN_ZAPAS_ZALEGLOSCI_S, _sekundy(t.get("RandomizedDelayUSec")) + _sekundy(t.get("AccuracyUSec")))
@@ -252,7 +227,7 @@ def jedno(k: Kontekst, timer: str, strefa_serwera: str | None = None) -> dict[st
     if t is None or t.get("LoadState") != "loaded":
         return None
     usluga = t.get("Unit", "")
-    u = odczytaj_wlasciwosci(k, [usluga], WLASCIWOSCI_USLUGI).get(usluga) if WZOR_USLUGI.fullmatch(usluga) else None
+    u = odczytaj_wlasciwosci(k, [usluga], WLASCIWOSCI_USLUGI).get(usluga) if nazwa_uslugi_poprawna(usluga) else None
     return _zadanie(k, t, u, _nastepne_z_list_timers(k), strefa_serwera or harmonogram.strefa_serwera_z_plikow())
 
 
@@ -262,7 +237,7 @@ def zbierz(k: Kontekst, strefa_serwera: str | None = None) -> dict[str, Any]:
         strefa = strefa_serwera or harmonogram.strefa_serwera_z_plikow()
         nazwy = nazwy_timerow(k)
         timery = odczytaj_wlasciwosci(k, nazwy, WLASCIWOSCI_TIMERA)
-        uslugi = sorted({t["Unit"] for t in timery.values() if WZOR_USLUGI.fullmatch(t.get("Unit", ""))})
+        uslugi = sorted({t["Unit"] for t in timery.values() if nazwa_uslugi_poprawna(t.get("Unit", ""))})
         stany_uslug = odczytaj_wlasciwosci(k, uslugi, WLASCIWOSCI_USLUGI)
         nastepne = _nastepne_z_list_timers(k)
         lista = [

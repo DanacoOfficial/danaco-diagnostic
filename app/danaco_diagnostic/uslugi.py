@@ -4,7 +4,7 @@ import json
 from fnmatch import fnmatchcase
 from typing import Any
 
-from . import zarzadzanie_uslugami
+from . import jednostki, zarzadzanie_uslugami
 from .kontekst import BladPolecenia, Kontekst, bezpiecznie, iso
 from .ustawienia import Ustawienia
 
@@ -25,36 +25,25 @@ STANY_PO_POLSKU = {
     "deactivating": "zatrzymuje", "inactive": "zatrzymana",
 }
 OPISY_WYNIKU = {
-    "exit-code": "program usługi zakończył pracę z błędem",
+    "exit-code": "program {rodzaj} zakończył pracę z błędem",
     "timeout": "uruchomienie albo zatrzymanie trwało dłużej, niż pozwala limit czasu",
-    "signal": "program usługi został nagle przerwany przez system albo inny program (sygnał)",
-    "core-dump": "program usługi przerwał pracę z powodu wewnętrznego błędu (system zapisał zrzut pamięci)",
-    "watchdog": "program usługi przestał odpowiadać, więc system go wyłączył (kontrola watchdog)",
+    "signal": "program {rodzaj} został nagle przerwany przez system albo inny program (sygnał)",
+    "core-dump": "program {rodzaj} przerwał pracę z powodu wewnętrznego błędu (system zapisał zrzut pamięci)",
+    "watchdog": "program {rodzaj} przestał odpowiadać, więc system go wyłączył (kontrola watchdog)",
     "start-limit-hit": "usługa była uruchamiana zbyt często w krótkim czasie, więc system wstrzymał kolejne próby",
-    "oom-kill": "system zamknął program usługi, bo zabrakło pamięci RAM",
+    "oom-kill": "system zamknął program {rodzaj}, bo zabrakło pamięci RAM",
     "resources": "system nie mógł przygotować tego, czego usługa potrzebuje do startu (np. katalogu, konta albo pliku)",
 }
-OPIS_WYNIKU_NIEZNANEGO = "program usługi zakończył pracę z błędem"
+OPIS_WYNIKU_NIEZNANEGO = "program {rodzaj} zakończył pracę z błędem"
+
+
+def opis_wyniku(wynik: str | None, rodzaj_jednostki: str = "usługi") -> str:
+    """Przyczyna zakończenia jednostki po polsku; `rodzaj_jednostki` w dopełniaczu („usługi”, „zadania”) wchodzi do opisu programu."""
+    return OPISY_WYNIKU.get(wynik or "", OPIS_WYNIKU_NIEZNANEGO).format(rodzaj=rodzaj_jednostki)
 
 
 def restart_dozwolony(ustawienia: Ustawienia, jednostka: str) -> bool:
     return zarzadzanie_uslugami.restart_dozwolony(ustawienia, jednostka)
-
-
-def _rozbierz_show(tekst: str) -> list[dict[str, str]]:
-    bloki: list[dict[str, str]] = []
-    biezacy: dict[str, str] = {}
-    for wiersz in tekst.splitlines():
-        if not wiersz.strip():
-            if biezacy:
-                bloki.append(biezacy)
-                biezacy = {}
-            continue
-        nazwa, _, wartosc = wiersz.partition("=")
-        biezacy[nazwa] = wartosc
-    if biezacy:
-        bloki.append(biezacy)
-    return bloki
 
 
 def czas_systemd(wartosc: str | None) -> str | None:
@@ -87,7 +76,7 @@ def _zakonczenie(w: dict[str, str]) -> dict[str, Any]:
 
 def _uwaga(stan: str, w: dict[str, str], autostart: bool | None) -> str | None:
     if stan == "awaria":
-        powod = OPISY_WYNIKU.get(w.get("Result", ""), OPIS_WYNIKU_NIEZNANEGO)
+        powod = opis_wyniku(w.get("Result"))
         wyzwalacze = w.get("TriggeredBy", "").split()
         if wyzwalacze:
             harmonogram = "harmonogram " if all(x.endswith(".timer") for x in wyzwalacze) else "na żądanie "
@@ -174,10 +163,7 @@ def _usluga(k: Kontekst, w: dict[str, str], dodatkowa: bool) -> dict[str, Any]:
 
 
 def odczytaj_jednostki(k: Kontekst, nazwy: list[str], wlasciwosci: tuple[str, ...] = WLASCIWOSCI) -> list[dict[str, str]]:
-    kod, tekst = k.uruchom(["systemctl", "show", "--timestamp=unix", "--no-pager", "-p", ",".join(wlasciwosci), *nazwy], 15.0)
-    if kod != 0:
-        raise BladPolecenia("Polecenie systemctl show zakończyło się błędem.")
-    return _rozbierz_show(tekst)
+    return jednostki.odczytaj_bloki(k, nazwy, wlasciwosci)
 
 
 def zbierz(k: Kontekst) -> list[dict[str, Any]] | dict[str, Any]:

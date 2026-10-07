@@ -10,7 +10,7 @@ Włączenie i wyłączenie zapisuje dowiązania w /etc/systemd, czego piaskownic
 import time
 from typing import Any
 
-from . import zadania
+from . import jednostki, zadania
 from .kontekst import Kontekst, czas_lokalny, czas_trwania, unix_z_iso
 from .uwierzytelnianie import BladAkcji
 
@@ -131,8 +131,12 @@ def przygotuj(k: Kontekst, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-def _stan_uslugi(k: Kontekst, usluga: str) -> dict[str, str]:
-    return zadania.odczytaj_wlasciwosci(k, [usluga], zadania.WLASCIWOSCI_USLUGI).get(usluga, {})
+def _ruszylo(przed: dict[str, str], w: dict[str, str]) -> bool:
+    return w.get("InactiveExitTimestamp", "") != przed.get("InactiveExitTimestamp", "") or w.get("ActiveState") in zadania.STANY_PRACY
+
+
+def _pracuje(w: dict[str, str]) -> bool:
+    return w.get("ActiveState") in zadania.STANY_PRACY or (w.get("ActiveState") == "active" and w.get("SubState") != "exited")
 
 
 def _uruchom(k: Kontekst, cel: dict[str, Any]) -> dict[str, Any]:
@@ -140,30 +144,26 @@ def _uruchom(k: Kontekst, cel: dict[str, Any]) -> dict[str, Any]:
     _sprawdz_uruchomienie(z)
     usluga = z["usluga"]
     nazwa = zadania.nazwa_do_pokazania(z["zadanie"])
-    przed = _stan_uslugi(k, usluga)
+    przed = jednostki.odczytaj_jedna(k, usluga, zadania.WLASCIWOSCI_USLUGI)
     # Usługa jednorazowa z RemainAfterExit stoi w stanie „active (exited)” i zwykłe `start` niczego by nie zrobiło.
     polecenie = "restart" if przed.get("ActiveState") == "active" and przed.get("SubState") == "exited" else "start"
     kod, _ = k.uruchom(["systemctl", polecenie, "--no-block", usluga], 15.0)
     if kod != 0:
         raise BladAkcji("blad-wykonania", f"Nie udało się zlecić systemowi uruchomienia zadania {nazwa}.")
-    koniec = time.monotonic() + LIMIT_OCZEKIWANIA_NA_WYNIK_S
-    poczatek_przed = przed.get("InactiveExitTimestamp", "")
-    while True:
-        time.sleep(ODSTEP_SPRAWDZANIA_S)
-        biezacy = _stan_uslugi(k, usluga)
-        ruszylo = biezacy.get("InactiveExitTimestamp", "") != poczatek_przed or biezacy.get("ActiveState") in zadania.STANY_PRACY
-        pracuje = biezacy.get("ActiveState") in zadania.STANY_PRACY or (biezacy.get("ActiveState") == "active" and biezacy.get("SubState") != "exited")
-        if ruszylo and not pracuje:
-            wynik = zadania.jedno(k, z["zadanie"]) or z
-            if wynik["wynik"] == "blad":
-                raise BladAkcji("blad-wykonania", f"Zadanie {nazwa} zakończyło się błędem: {wynik.get('komunikat') or 'nieznana przyczyna'}. Dziennik jest na stronie zadania.")
-            czas = f" w {czas_trwania(wynik['czas_trwania_s'])}" if wynik.get("czas_trwania_s") is not None and wynik["czas_trwania_s"] >= 1 else ""
-            return {"komunikat": f"Zadanie {nazwa} zostało uruchomione i zakończyło się bez błędu{czas}.", "szczegoly": {"jednostka": usluga, "stan": "inactive"}}
-        if time.monotonic() >= koniec:
-            if not ruszylo:
-                raise BladAkcji("blad-wykonania", f"System nie uruchomił zadania {nazwa} (możliwy niespełniony warunek uruchomienia). Sprawdź jego dziennik.")
-            return {"komunikat": f"Zadanie {nazwa} zostało uruchomione i trwa. Jego wynik pojawi się na stronie zadania po zakończeniu.",
-                    "szczegoly": {"jednostka": usluga, "stan": "activating"}}
+    biezacy = jednostki.poczekaj_na_stan(
+        k, usluga, zadania.WLASCIWOSCI_USLUGI, lambda w: _ruszylo(przed, w) and not _pracuje(w),
+        LIMIT_OCZEKIWANIA_NA_WYNIK_S, ODSTEP_SPRAWDZANIA_S, time.sleep,
+    )
+    if not _ruszylo(przed, biezacy):
+        raise BladAkcji("blad-wykonania", f"System nie uruchomił zadania {nazwa} (możliwy niespełniony warunek uruchomienia). Sprawdź jego dziennik.")
+    if _pracuje(biezacy):
+        return {"komunikat": f"Zadanie {nazwa} zostało uruchomione i trwa. Jego wynik pojawi się na stronie zadania po zakończeniu.",
+                "szczegoly": {"jednostka": usluga, "stan": "activating"}}
+    wynik = zadania.jedno(k, z["zadanie"]) or z
+    if wynik["wynik"] == "blad":
+        raise BladAkcji("blad-wykonania", f"Zadanie {nazwa} zakończyło się błędem: {wynik.get('komunikat') or 'nieznana przyczyna'}. Dziennik jest na stronie zadania.")
+    czas = f" w {czas_trwania(wynik['czas_trwania_s'])}" if wynik.get("czas_trwania_s") is not None and wynik["czas_trwania_s"] >= 1 else ""
+    return {"komunikat": f"Zadanie {nazwa} zostało uruchomione i zakończyło się bez błędu{czas}.", "szczegoly": {"jednostka": usluga, "stan": "inactive"}}
 
 
 def _zmien_timer(k: Kontekst, polecenie: str, timer: str) -> None:
