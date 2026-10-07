@@ -23,14 +23,14 @@ class TestPocztySerwerow(PrzypadekZKatalogiem):
         return PocztaSerwerow(lambda: u, sasiedzi, zegar=self.zegar, **opcje)
 
     def test_polecenie_idzie_do_serwera_pocztowego_przez_ssh(self) -> None:
-        polecenie = self.poczta().polecenie("danaco-server", "przeglad", {})
+        polecenie = self.poczta().polecenie("danaco-server", "przeglad")
         self.assertEqual(polecenie[-2], "danaco-server")
-        self.assertEqual(shlex.split(polecenie[-1]), ["sudo", "-n", "/usr/local/sbin/danaco-diagnostic", "poczta", "przeglad", "{}"])
+        self.assertEqual(shlex.split(polecenie[-1]), ["sudo", "-n", "/usr/local/sbin/danaco-diagnostic", "poczta", "przeglad", "-"])
 
     def test_polecenie_lokalne_gdy_serwer_pocztowy_to_ten_serwer(self) -> None:
-        polecenie = self.poczta({"serwer": "danaco-nexus"}).polecenie("danaco-nexus", "foldery", {"konto": "j"})
+        polecenie = self.poczta({"serwer": "danaco-nexus"}).polecenie("danaco-nexus", "foldery")
         self.assertEqual(polecenie[:3], ["systemd-run", "--quiet", "--pipe"])
-        self.assertEqual(polecenie[-3:], ["poczta", "foldery", '{"konto": "j"}'])
+        self.assertEqual(polecenie[-3:], ["poczta", "foldery", "-"])
 
     def test_wykonaj_zleca_operacje_serwerowi_z_ustawien(self) -> None:
         p = self.poczta()
@@ -39,6 +39,18 @@ class TestPocztySerwerow(PrzypadekZKatalogiem):
         p._uruchom = mock.Mock(return_value=proces)
         self.assertEqual(p.wykonaj("przeglad", {}), {"domeny": []})
         self.assertEqual(p._uruchom.call_args.args[0][-2], "danaco-server")
+
+    def test_haslo_nowego_konta_nie_trafia_do_argumentow_procesu_na_zadnej_drodze(self) -> None:
+        for zarzadzanie in ({"serwer": "danaco-server"}, {"serwer": "danaco-nexus"}):
+            with self.subTest(zarzadzanie=zarzadzanie):
+                p = self.poczta(zarzadzanie)
+                proces = mock.Mock(returncode=0)
+                proces.communicate.return_value = (b'{"id": "q", "adres": "a@b.pl", "haslo": null}', b"")
+                p._uruchom = mock.Mock(return_value=proces)
+                p.wykonaj("konto-utworz", {"nazwa": "a", "domena_id": "c", "haslo": "SuperTajneHaslo-123"})
+                self.assertNotIn("SuperTajneHaslo-123", " ".join(p._uruchom.call_args.args[0]))
+                zapisane = b"".join(c.args[0] for c in proces.stdin.write.call_args_list)
+                self.assertIn(b"SuperTajneHaslo-123", zapisane)
 
     def test_brak_ustawienia_to_czytelna_odmowa(self) -> None:
         p = self.poczta(None)
@@ -81,7 +93,7 @@ class TestPocztySerwerow(PrzypadekZKatalogiem):
         p._uruchom = mock.Mock(return_value=proces)
         _, naglowek = p.otworz_pobranie(pobranie)
         self.assertEqual(naglowek["rozmiar"], 8)
-        self.assertEqual(shlex.split(p._uruchom.call_args.args[0][-1])[3:5], ["poczta", "zalacznik"])
+        self.assertEqual(shlex.split(p._uruchom.call_args.args[0][-1])[3:6], ["poczta", "zalacznik", "-"])
 
     def test_przeglad_cloudflare_bez_tokenu_to_stan_nie_blad(self) -> None:
         p = self.poczta()

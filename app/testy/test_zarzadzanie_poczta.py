@@ -121,6 +121,17 @@ class TestOdczytu(Podstawa):
         self.assertEqual(json.loads(naglowek), {"nazwa": "oferta.pdf", "rozmiar": 8, "typ": "application/pdf"})
         self.assertEqual(tresc, b"%PDF-1.4")
 
+    def test_identyfikator_zalacznika_stalwarta_ma_ponad_64_znaki(self) -> None:
+        blob = "c" + "b1kkkpaulr0lojva77xbt20m2s7cmkpzwq2iaa7m7a3d17qiqysod" * 2 + "yaa"
+        self.assertGreater(len(blob), 64)
+        self.atrapa.zalaczniki[blob] = b"x"
+        wyjscie = io.BytesIO()
+        zp.zalacznik(self.klient, {"konto": "j", "blob": blob, "nazwa": "a"}, wyjscie)
+        self.assertTrue(wyjscie.getvalue().endswith(b"\nx"))
+        for zly in ("../x", "a" * 256, "", 5):
+            with self.subTest(zly=zly), self.assertRaises(BladAkcji):
+                zp.zalacznik(self.klient, {"konto": "j", "blob": zly}, io.BytesIO())
+
     def test_zbyt_duzy_zalacznik_jest_odrzucony_przed_wyslaniem(self) -> None:
         with mock.patch.object(zp, "MAKS_ZALACZNIK_B", 4):
             with self.assertRaises(BladAkcji) as kontekst:
@@ -215,6 +226,34 @@ class TestZmianKont(Podstawa):
                 self.assertEqual(self.kod(funkcja, {"id": "a", **parametry}), "konto-chronione")
         self.assertIn("a", self.atrapa.konta)
 
+    def test_chronione_jest_konto_diagnostyki_po_nazwie_z_ustawien_i_kazde_z_uprawnieniami_administracyjnymi(self) -> None:
+        self.atrapa.konta["j"]["roles"] = {"@type": "Custom"}
+        self.assertEqual(self.kod(zp.konto_limit, {"id": "j", "limit_b": 5}), "konto-chronione")
+        self.atrapa.konta["j"]["roles"] = {"@type": "User"}
+        self.atrapa.konta["j"]["permissions"] = {"@type": "Merge", "enabledPermissions": {"authenticate": True, "sysSettingsEdit": True}, "disabledPermissions": {}}
+        self.assertEqual(self.kod(zp.konto_haslo, {"id": "j"}), "konto-chronione")
+        self.atrapa.konta["j"]["permissions"] = {"@type": "Replace", "enabledPermissions": {}, "disabledPermissions": {}}
+        self.assertEqual(self.kod(zp.konto_usun, {"id": "j", "potwierdzenie": "support@danaco-core.pl"}), "konto-chronione")
+        self.atrapa.konta["j"]["permissions"] = {"@type": "Inherit"}
+        self.atrapa.konta["k"]["name"] = "admin"
+        self.assertEqual(self.kod(zp.konto_limit, {"id": "k", "limit_b": 5}), "konto-chronione")
+        konta = {k["id"]: k for d in zp.przeglad(self.klient, {})["domeny"] for k in d["konta"]}
+        self.assertTrue(konta["k"]["administrator"])
+        self.assertFalse(konta["j"]["administrator"])
+
+    def test_haslo_zmieniane_w_poswiadczeniu_typu_password_nie_w_pierwszym(self) -> None:
+        self.atrapa.konta["j"]["credentials"] = {"0": {"@type": "AppPassword", "secret": "****"}, "3": {"@type": "Password", "secret": "stare"}}
+        wynik = zp.konto_haslo(self.klient, {"id": "j"})
+        self.assertEqual(self.atrapa.konta["j"]["credentials"]["3"]["secret"], wynik["haslo"])
+        self.assertEqual(self.atrapa.konta["j"]["credentials"]["0"]["secret"], "****")
+        self.atrapa.konta["j"]["credentials"] = {"0": {"@type": "AppPassword", "secret": "****"}}
+        self.assertEqual(self.kod(zp.konto_haslo, {"id": "j"}), "konto-chronione")
+
+    def test_nieistniejace_konto_w_skrzynce_to_komunikat(self) -> None:
+        for funkcja, p in ((zp.foldery, {"konto": "zzz"}), (zp.wiadomosci, {"konto": "zzz", "folder": "a"}), (zp.wiadomosc, {"konto": "zzz", "id": "a"})):
+            with self.subTest(funkcja=funkcja.__name__):
+                self.assertEqual(self.kod(funkcja, p), "konto-nieznane")
+
     def test_nieznane_konto(self) -> None:
         self.assertEqual(self.kod(zp.konto_limit, {"id": "zzz", "limit_b": 5}), "konto-nieznane")
 
@@ -260,6 +299,21 @@ class TestPolecenia(Podstawa):
     def test_niepoprawny_json_i_nie_obiekt(self) -> None:
         self.assertEqual(json.loads(self.uruchom("przeglad", "{")[2])["kod"], "dane-niepoprawne")
         self.assertEqual(json.loads(self.uruchom("przeglad", "[]")[2])["kod"], "dane-niepoprawne")
+
+    def test_parametry_polecenia_sa_pierwszym_wierszem_wejscia_a_reszta_zostaje_dla_operacji(self) -> None:
+        from danaco_diagnostic import __main__ as program
+        wejscie = mock.Mock(buffer=io.BytesIO('{"nazwa": "ż", "haslo": "Tajne-123456789"}\ndane pliku'.encode()))
+        with mock.patch("sys.stdin", wejscie):
+            self.assertEqual(json.loads(program._parametry_z_wejscia()), {"nazwa": "ż", "haslo": "Tajne-123456789"})
+            self.assertEqual(wejscie.buffer.read(), b"dane pliku")
+
+    def test_parser_nie_przyjmuje_parametrow_w_argumencie(self) -> None:
+        from danaco_diagnostic import __main__ as program
+        parser = program.zbuduj_parser()
+        self.assertEqual(parser.parse_args(["poczta", "przeglad", "-"]).parametry, "-")
+        for polecenie in ("poczta", "pliki"):
+            with self.subTest(polecenie=polecenie), mock.patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
+                parser.parse_args([polecenie, "lista" if polecenie == "pliki" else "przeglad", '{"haslo": "x"}'])
 
     def test_haslo_wygenerowane_ma_rozne_znaki_i_nie_powtarza_sie(self) -> None:
         hasla = {zp.generuj_haslo() for _ in range(20)}

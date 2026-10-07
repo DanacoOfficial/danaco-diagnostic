@@ -1621,6 +1621,10 @@ async function scenariuszPoczty(przegladarka) {
   await strona.locator("button", { hasText: "Dodaj konto" }).first().click();
   await strona.locator("#poczta-konto-nazwa").waitFor({ timeout: 5000 });
   wynik("poczta: otwarcie formularza przenosi fokus na nazwę konta", await strona.evaluate(() => document.activeElement && document.activeElement.id === "poczta-konto-nazwa"));
+  wynik("poczta: pole hasła jest ukryte, a przycisk pokazuje i chowa wpisywany tekst", (await strona.locator("#poczta-konto-haslo").getAttribute("type")) === "password");
+  await strona.locator("button", { hasText: "Pokaż hasło" }).click();
+  wynik("poczta: po „Pokaż hasło” pole jest jawne, a przycisk zmienia nazwę", (await strona.locator("#poczta-konto-haslo").getAttribute("type")) === "text" && (await strona.locator("button", { hasText: "Ukryj hasło" }).count()) === 1);
+  await strona.locator("button", { hasText: "Ukryj hasło" }).click();
   await strona.locator("#poczta-konto-nazwa").fill("Zły Adres");
   await strona.locator("#poczta-konto-domena").selectOption("c");
   await strona.locator("button", { hasText: "Utwórz konto" }).click();
@@ -1682,12 +1686,12 @@ async function scenariuszKontaPoczty(przegladarka) {
   await wejdzDoPoczty(strona, "#/poczta/konto/j");
   await czekajNaTytul(strona, /^support@danaco-core\.pl$/);
   const tekst = await widokTekst(strona);
-  wynik("konto poczty: rozmiar, limit i stan", /4,5 MiB/.test(tekst) && /z 5 MiB/.test(tekst) && /Aktywne/.test(tekst), tekst.replace(/\s+/g, " ").slice(0, 200));
+  wynik("konto poczty: rozmiar, limit i stan", /4,5 MiB/.test(tekst) && /z 5\sMiB/.test(tekst) && /Prawie pełne/.test(tekst), tekst.replace(/\s+/g, " ").slice(0, 200));
 
   // limit
   await strona.locator("#poczta-konto-limit-mb").fill("abc");
   await strona.locator("button", { hasText: "Zapisz limit" }).click();
-  await czekajNaTekstPoczty(strona, /liczbą megabajtów/);
+  await czekajNaTekstPoczty(strona, /liczbą MiB/);
   await strona.locator("#poczta-konto-limit-mb").fill("10");
   await strona.locator("button", { hasText: "Zapisz limit" }).click();
   await czekajNaTekstPoczty(strona, /Ustawiono limit 10\sMiB/);
@@ -1884,6 +1888,14 @@ async function scenariuszPocztyWTelefonieIDostepnosci(przegladarka) {
     }
     const opis = `${schemat === "dark" ? "system ciemny" : "system jasny"}, ${szerokosc} px`;
     wynik(`poczta (${opis}): strony bez poziomego przewijania`, poziome.length === 0, poziome.join(", "));
+    if (szerokosc === 400) {
+      await przejdz(strona, "#/poczta");
+      await strona.locator("[data-klucz='poczta|domena|b']").waitFor({ timeout: 8000 });
+      const karta = await strona.evaluate(() => { const tr = document.querySelector(".tabela-poczty tbody tr"); const td = tr.querySelector("td"); return { naglowek: getComputedStyle(document.querySelector(".tabela-poczty thead")).display, komorka: getComputedStyle(td).display, szerokosc: td.getBoundingClientRect().width, adres: td.scrollWidth <= td.clientWidth + 1 }; });
+      wynik("poczta (telefon): tabela kont jest kartami z pełnym adresem, bez ucinania", karta.naglowek === "none" && karta.komorka === "block" && karta.adres, JSON.stringify(karta));
+      const stanKarty = await strona.locator(".tabela-poczty tbody tr").first().innerText();
+      wynik("poczta (telefon): karta konta ma opisane pola i działanie", /Administrator/.test(stanKarty) && /Skrzynka/.test(stanKarty), stanKarty.replace(/\s+/g, " "));
+    }
     if (axe !== null) wynik(`poczta (${opis}): ${trasy.length} stron bez naruszeń axe-core`, wszystkie.length === 0, wszystkie.slice(0, 6).join("; "));
     const nieoczekiwane = bledy.filter((b) => !/Blocked script execution|violates the following Content Security Policy|Refused to|Failed to execute 'postMessage'/.test(b));
     wynik(`poczta (${opis}): brak błędów skryptu poza zablokowanymi elementami wiadomości`, nieoczekiwane.length === 0, JSON.stringify(nieoczekiwane));

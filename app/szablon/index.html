@@ -880,6 +880,17 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
   .tabela-wiadomosci .kol-liczba { display: none; }
   .fakty-wiadomosci div { grid-template-columns: 4.5rem minmax(0, 1fr); }
 }
+.pokaz-haslo { justify-self: start; }
+@media (max-width: 559px) {
+  .tabela-poczty thead { display: none; }
+  .tabela-poczty, .tabela-poczty tbody { display: block; }
+  .tabela-poczty tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--linia); }
+  .tabela-poczty td, .tabela-poczty td.kol-data, .tabela-poczty td.kol-prawa, .tabela-poczty td.kol-liczba, .tabela-poczty td.kol-akcje { display: block; padding: 2px 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .tabela-poczty td[data-etykieta]::before { content: attr(data-etykieta) ": "; color: var(--tekst-2); }
+  .tabela-poczty .kol-akcje { margin-top: 6px; }
+  .tabela-poczty tr:hover td { background: none; }
+  .tabela-poczty td.wartosc-dns { max-width: none; }
+}
 </style>
 </head>
 <body>
@@ -5773,7 +5784,8 @@ const RODZAJE_DNS = [["mx", "Odbiór poczty (MX)"], ["spf", "Nadawcy (SPF)"], ["
 const NAZWY_BRAKUJACYCH_DNS = { mx: "MX", spf: "SPF", dkim: "DKIM", dmarc: "DMARC" };
 const ROLE_FOLDEROW = { inbox: "Odebrane", drafts: "Szkice", sent: "Wysłane", junk: "Spam", trash: "Kosz" };
 // Ramka dziedziczy politykę strony (skrypty i style tylko ze skrótami, obrazy tylko z data:), więc treść wiadomości nie ładuje niczego z internetu.
-const IFRAME_NAGLOWEK = "<!doctype html><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"no-referrer\"><base target=\"_blank\">";
+const IFRAME_NAGLOWEK = "<!doctype html><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"no-referrer\"><base target=\"_blank\">" +
+  "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\">";
 
 function nowaPoczta() {
   return {
@@ -5805,7 +5817,7 @@ function kontoPoczty(idKonta) {
 function domenaPoczty(idDomeny) {
   return domenyPoczty().find((d) => d.id === idDomeny) || null;
 }
-function megabajtyNaBajty(tekst) {
+function mibNaBajty(tekst) {
   const t = String(tekst || "").trim().replace(",", ".");
   if (!t) return null;
   const n = Number(t);
@@ -5866,9 +5878,12 @@ async function zmianaPoczty(klucz, sciezka, cialo, poSukcesie) {
 }
 function polePoczty(o) {
   const klucz = "poczta|pole|" + o.nazwa + "|" + app.poczta.numerFormularza;
+  const pokaz = !!app.poczta.pokazHaslo;
   return h("div", { klasa: "pole", klucz },
     h("label", { for: "poczta-" + o.nazwa }, o.etykieta),
-    h("input", { id: "poczta-" + o.nazwa, type: o.typ || "text", klucz: klucz + "|wejscie", autocomplete: o.autouzupelnianie || "off", spellcheck: "false", autocapitalize: "off",
+    o.haslo ? h("button", { type: "button", klasa: "link-akcji pokaz-haslo", klucz: klucz + "|pokaz", "aria-pressed": pokaz ? "true" : "false", opis: pokaz ? "Ukrywa wpisywane hasło." : "Pokazuje wpisywane hasło, żeby sprawdzić, czy jest poprawne.",
+      onclick: () => { app.poczta.pokazHaslo = !app.poczta.pokazHaslo; odswiezWidok(); } }, pokaz ? "Ukryj hasło" : "Pokaż hasło") : null,
+    h("input", { id: "poczta-" + o.nazwa, type: o.haslo ? (pokaz ? "text" : "password") : (o.typ || "text"), klucz: klucz + "|wejscie", autocomplete: o.autouzupelnianie || "off", spellcheck: "false", autocapitalize: "off",
       inputmode: o.tryb || null, "aria-describedby": o.podpowiedz ? "poczta-" + o.nazwa + "-podpowiedz" : null, wartosc: o.wartosc || "", placeholder: o.wzor || null,
       oninput: (e) => { o.ustaw(e.target.value); } }),
     o.podpowiedz ? h("span", { klasa: "podpowiedz", id: "poczta-" + o.nazwa + "-podpowiedz" }, o.podpowiedz) : null);
@@ -5900,7 +5915,7 @@ function blokHasla() {
           h("input", { type: "text", readonly: true, klasa: "pole-plikow haslo-jednorazowe", id: "poczta-haslo-wartosc", wartosc: hs.haslo, "aria-label": "Nowe hasło konta " + hs.adres, spellcheck: "false", autocomplete: "off",
             onfocus: (e) => e.target.select() }),
           przyciskKopiuj(hs.haslo, "poczta|haslo|kopiuj", "Kopiuje nowe hasło do schowka. Strona nie zapisuje go nigdzie indziej."))]
-      : h("p", { klasa: "przyciszone", klucz: "poczta|haslo|wpisane" }, "Hasło wpisane przez Ciebie nie jest nigdzie zapisane ani pokazywane."),
+      : h("p", { klasa: "przyciszone", klucz: "poczta|haslo|wpisane" }, "Hasło, które wpisałeś, zostało ustawione na koncie. Strona go nie pokazuje ani nie zapisuje, a dziennik akcji nie zawiera haseł."),
     h("p", { klasa: "rzad-przyciskow" },
       hs.idKonta ? h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresKontaPoczty(hs.idKonta), klucz: "poczta|haslo|konto", opis: "Otwiera stronę konta." }, "Otwórz konto") : null,
       h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "poczta|haslo|gotowe", opis: "Chowa hasło. Nie da się go potem odczytać.", onclick: () => { app.poczta.haslo = null; odswiezWidok(); } }, "Gotowe")));
@@ -5926,9 +5941,9 @@ function formularzKontaPoczty() {
   const f = pc.formularz;
   const domeny = domenyPoczty();
   const wyslij = () => {
-    const limit = megabajtyNaBajty(f.limit);
+    const limit = mibNaBajty(f.limit);
     if (!f.nazwa.trim()) { komunikatPoczty(false, "Wpisz nazwę konta przed znakiem @."); odswiezWidok(); return; }
-    if (Number.isNaN(limit)) { komunikatPoczty(false, "Limit skrzynki musi być liczbą megabajtów większą od zera."); odswiezWidok(); return; }
+    if (Number.isNaN(limit)) { komunikatPoczty(false, "Limit skrzynki musi być liczbą MiB większą od zera."); odswiezWidok(); return; }
     const cialo = { nazwa: f.nazwa.trim(), domena_id: f.domena_id, opis: f.opis.trim() || null, limit_b: limit, haslo: f.haslo || null };
     zmianaPoczty("konto-utworz", "konto-utworz", cialo, (dane) => {
       pc.formularz = null;
@@ -5942,8 +5957,8 @@ function formularzKontaPoczty() {
       polePoczty({ nazwa: "konto-nazwa", etykieta: "Nazwa przed @", wartosc: f.nazwa, ustaw: (v) => { f.nazwa = v; }, autouzupelnianie: "off" }),
       wyborPoczty({ nazwa: "konto-domena", etykieta: "Domena", wartosc: f.domena_id, opcje: domeny.map((d) => ({ wartosc: d.id, tekst: "@" + d.nazwa })), ustaw: (v) => { f.domena_id = v; } }),
       polePoczty({ nazwa: "konto-opis", etykieta: "Opis (nieobowiązkowy)", wartosc: f.opis, ustaw: (v) => { f.opis = v; } }),
-      polePoczty({ nazwa: "konto-limit", etykieta: "Limit skrzynki w MB (nieobowiązkowy)", wartosc: f.limit, tryb: "decimal", ustaw: (v) => { f.limit = v; } }),
-      polePoczty({ nazwa: "konto-haslo", etykieta: "Hasło (nieobowiązkowe)", typ: "text", wartosc: f.haslo, ustaw: (v) => { f.haslo = v; }, autouzupelnianie: "new-password", podpowiedz: "Puste pole oznacza hasło wygenerowane przez stronę." })),
+      polePoczty({ nazwa: "konto-limit", etykieta: "Limit skrzynki w MiB (nieobowiązkowy)", wartosc: f.limit, tryb: "decimal", ustaw: (v) => { f.limit = v; } }),
+      polePoczty({ nazwa: "konto-haslo", etykieta: "Hasło (nieobowiązkowe)", haslo: true, wartosc: f.haslo, ustaw: (v) => { f.haslo = v; }, autouzupelnianie: "new-password", podpowiedz: "Puste pole oznacza hasło wygenerowane przez stronę." })),
     komunikatBlokuPoczty("poczta|komunikat-formularza"),
     h("p", { klasa: "rzad-przyciskow" },
       h("button", { type: "submit", klasa: "przycisk", klucz: "poczta|utworz-konto", disabled: pc.zajete ? true : null, opis: "Tworzy konto na serwerze pocztowym. Hasło zobaczysz tylko raz." }, pc.zajete === "konto-utworz" ? "Chwileczkę…" : "Utwórz konto"),
@@ -6014,7 +6029,7 @@ function blokDomenyPoczty(d, wzor) {
         h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "poczta|nowe-konto|" + d.id, disabled: pc.zajete ? true : null, opis: "Otwiera formularz nowego konta w tej domenie.", onclick: () => otworzFormularzKonta(d.id) }, ikona("plus"), "Dodaj konto"))),
     konta.length
       ? h("div", { klasa: "tabela-plikow-ramka", klucz: "poczta|ramka|" + d.id },
-        h("table", { klasa: "tabela-plikow", "aria-label": "Konta w domenie " + d.nazwa },
+        h("table", { klasa: "tabela-plikow tabela-poczty", "aria-label": "Konta w domenie " + d.nazwa },
           h("thead", null, h("tr", null, h("th", { scope: "col", klasa: "kol-nazwa" }, "Adres"), h("th", { scope: "col", klasa: "kol-data" }, "Zajęte"), h("th", { scope: "col", klasa: "kol-prawa" }, "Aliasy"),
             h("th", { scope: "col" }, "Stan"), h("th", { scope: "col", klasa: "kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
           h("tbody", null, konta.map(wierszKontaPoczty))))
@@ -6102,13 +6117,14 @@ function blokStrefyCloudflare(strefa) {
     h("div", { klasa: "pasek-plikow" },
       h("h3", { klasa: "k-h3", id: "poczta-cf-" + strefa.id }, strefa.nazwa, " ",
         strefa.blad ? plakietka("uwaga", "Brak dostępu", strefa.blad)
-          : (strefa.routing && strefa.routing.wlaczony ? plakietka("ok", "Przekazywanie włączone", "Cloudflare przyjmuje pocztę tej domeny i przekazuje ją według reguł.") : plakietka("neutralna", "Przekazywanie wyłączone", "Cloudflare nie obsługuje poczty tej domeny."))),
+          : (!strefa.routing ? plakietka("neutralna", "Stan nieznany", "Token Cloudflare nie czyta ustawień przekazywania, ale reguły są widoczne.")
+            : (strefa.routing.wlaczony ? plakietka("ok", "Przekazywanie włączone", "Cloudflare przyjmuje pocztę tej domeny i przekazuje ją według reguł.") : plakietka("neutralna", "Przekazywanie wyłączone", "Cloudflare nie obsługuje poczty tej domeny.")))),
       strefa.blad ? null : h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "poczta|cf|nowa-regula|" + strefa.id, disabled: cf.zajete ? true : null, opis: "Otwiera formularz nowej reguły przekazywania.", onclick: () => otworzFormularzReguly(strefa) }, ikona("plus"), "Dodaj regułę")),
     strefa.blad ? komunikat("uwaga", strefa.blad) : [
       aktywny ? formularzReguly(strefa) : null,
       reguly.length
         ? h("div", { klasa: "tabela-plikow-ramka", klucz: "poczta|cf|ramka|" + strefa.id },
-          h("table", { klasa: "tabela-plikow", "aria-label": "Reguły przekazywania w domenie " + strefa.nazwa },
+          h("table", { klasa: "tabela-plikow tabela-poczty", "aria-label": "Reguły przekazywania w domenie " + strefa.nazwa },
             h("thead", null, h("tr", null, h("th", { scope: "col", klasa: "kol-nazwa" }, "Adres"), h("th", { scope: "col" }, "Dokąd"), h("th", { scope: "col", klasa: "kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
             h("tbody", null, reguly.map((r) => wierszReguly(strefa, r)))))
         : pustyKomunikat("Ta domena nie ma jeszcze reguł przekazywania.", "info"),
@@ -6132,7 +6148,7 @@ function blokAdresowDocelowych() {
     h("h3", { klasa: "k-h3", id: "poczta-cf-adresy" }, "Adresy docelowe"),
     adresy.length
       ? h("div", { klasa: "tabela-plikow-ramka", klucz: "poczta|cf|ramka-adresow" },
-        h("table", { klasa: "tabela-plikow", "aria-label": "Adresy docelowe przekazywania" },
+        h("table", { klasa: "tabela-plikow tabela-poczty", "aria-label": "Adresy docelowe przekazywania" },
           h("thead", null, h("tr", null, h("th", { scope: "col", klasa: "kol-nazwa" }, "Adres"), h("th", { scope: "col" }, "Stan"), h("th", { scope: "col", klasa: "kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
           h("tbody", null, adresy.map((a) => h("tr", { klucz: "poczta|cf|adres|" + a.id },
             h("td", { klasa: "kol-nazwa" }, h("span", { klasa: "nazwa-pliku" }, h("span", null, a.email))),
@@ -6220,7 +6236,7 @@ function blokHaslaKonta(k, f) {
   });
   return blok({ klucz: "poczta|konto|haslo", tytul: "Hasło" },
     h("form", { klasa: "formularz-profilu", klucz: "poczta|konto|haslo-form", novalidate: true, "aria-label": "Zmiana hasła konta", onsubmit: (e) => { e.preventDefault(); ustaw(f.haslo); } },
-      polePoczty({ nazwa: "konto-nowe-haslo", etykieta: "Własne hasło (co najmniej 12 znaków)", wartosc: f.haslo, ustaw: (v) => { f.haslo = v; }, autouzupelnianie: "new-password" }),
+      polePoczty({ nazwa: "konto-nowe-haslo", etykieta: "Własne hasło (co najmniej 12 znaków)", haslo: true, wartosc: f.haslo, ustaw: (v) => { f.haslo = v; }, autouzupelnianie: "new-password" }),
       h("p", { klasa: "rzad-przyciskow" },
         h("button", { type: "submit", klasa: "przycisk przycisk-maly", klucz: "poczta|konto|ustaw-haslo", disabled: pc.zajete ? true : null, opis: "Ustawia hasło, które wpisałeś. Strona go nie zapisuje." }, "Ustaw to hasło"),
         h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "poczta|konto|generuj-haslo", disabled: pc.zajete ? true : null, opis: "Ustawia losowe hasło i pokazuje je raz do skopiowania. Dotychczasowe hasło przestaje działać.", onclick: () => ustaw("") },
@@ -6229,12 +6245,12 @@ function blokHaslaKonta(k, f) {
 function blokLimituKonta(k, f) {
   const pc = app.poczta;
   const zapisz = (limit) => {
-    if (Number.isNaN(limit)) { komunikatPoczty(false, "Limit skrzynki musi być liczbą megabajtów większą od zera."); odswiezWidok(); return; }
+    if (Number.isNaN(limit)) { komunikatPoczty(false, "Limit skrzynki musi być liczbą MiB większą od zera."); odswiezWidok(); return; }
     zmianaPoczty("konto-limit", "konto-limit", { id: k.id, limit_b: limit }, () => { komunikatPoczty(true, limit ? "Ustawiono limit " + bajty(limit) + "." : "Zdjęto limit skrzynki."); if (!limit) { f.limit = ""; pc.numerFormularza += 1; } });
   };
   return blok({ klucz: "poczta|konto|limit", tytul: "Limit skrzynki" },
-    h("form", { klasa: "formularz-profilu", klucz: "poczta|konto|limit-form", novalidate: true, "aria-label": "Limit skrzynki", onsubmit: (e) => { e.preventDefault(); zapisz(megabajtyNaBajty(f.limit)); } },
-      polePoczty({ nazwa: "konto-limit-mb", etykieta: "Limit w MB", wartosc: f.limit, tryb: "decimal", ustaw: (v) => { f.limit = v; }, podpowiedz: k.limit_b ? "Teraz: " + bajty(k.limit_b) + "." : "Teraz: bez limitu." }),
+    h("form", { klasa: "formularz-profilu", klucz: "poczta|konto|limit-form", novalidate: true, "aria-label": "Limit skrzynki", onsubmit: (e) => { e.preventDefault(); zapisz(mibNaBajty(f.limit)); } },
+      polePoczty({ nazwa: "konto-limit-mb", etykieta: "Limit w MiB", wartosc: f.limit, tryb: "decimal", ustaw: (v) => { f.limit = v; }, podpowiedz: k.limit_b ? "Teraz: " + bajty(k.limit_b) + "." : "Teraz: bez limitu." }),
       h("p", { klasa: "rzad-przyciskow" },
         h("button", { type: "submit", klasa: "przycisk przycisk-maly", klucz: "poczta|konto|zapisz-limit", disabled: pc.zajete ? true : null, opis: "Ustawia największy rozmiar skrzynki." }, "Zapisz limit"),
         k.limit_b ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "poczta|konto|zdejmij-limit", disabled: pc.zajete ? true : null, opis: "Usuwa limit: skrzynka może rosnąć bez ograniczenia.", onclick: () => zapisz(null) }, "Zdejmij limit") : null)));
@@ -6302,7 +6318,7 @@ function widokKontaPoczty(t) {
   const kafle = [
     { etykieta: "Zajęte", wartosc: bajty(k.rozmiar_b), slowna: true, kontekst: k.limit_b ? "z " + bajty(k.limit_b) : "bez limitu" },
     { etykieta: "Aliasy", wartosc: String(k.aliasy.length) },
-    { etykieta: "Stan", wartosc: k.administrator ? "Administrator" : (k.wylaczone ? "Wyłączone" : "Aktywne"), slowna: true },
+    { etykieta: "Stan", wartosc: k.administrator ? "Administrator" : (k.wylaczone ? "Wyłączone" : (k.limit_b && k.rozmiar_b >= 0.9 * k.limit_b ? "Prawie pełne" : "Aktywne")), slowna: true },
     { etykieta: "Utworzone", wartosc: dataGodzina(k.utworzono) || "—", slowna: true },
   ];
   const zmiany = k.administrator
@@ -6329,7 +6345,7 @@ async function pobierzDnsDomeny(idDomeny) {
 }
 function tabelaDns(rekordy) {
   return h("div", { klasa: "tabela-plikow-ramka" },
-    h("table", { klasa: "tabela-plikow tabela-dns", "aria-label": "Rekordy DNS" },
+    h("table", { klasa: "tabela-plikow tabela-poczty tabela-dns", "aria-label": "Rekordy DNS" },
       h("thead", null, h("tr", null, h("th", { scope: "col" }, "Typ"), h("th", { scope: "col", klasa: "kol-nazwa" }, "Nazwa"), h("th", { scope: "col" }, "Wartość"), h("th", { scope: "col", klasa: "kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
       h("tbody", null, rekordy.map((r, i) => h("tr", { klucz: "poczta|dns|" + r.nazwa + "|" + r.typ + "|" + i },
         h("td", { "data-etykieta": "Typ" }, r.typ),
@@ -6481,7 +6497,7 @@ function listaWiadomosci(konto, folder, d, szukaj) {
   const doPozycji = d.pozycja + d.wiadomosci.length;
   const poprzednia = Math.max(0, d.pozycja - KROK_WIADOMOSCI);
   return [h("div", { klasa: "tabela-plikow-ramka", klucz: "poczta|lista-ramka" },
-    h("table", { klasa: "tabela-plikow tabela-wiadomosci", "aria-label": "Wiadomości" },
+    h("table", { klasa: "tabela-plikow tabela-poczty tabela-wiadomosci", "aria-label": "Wiadomości" },
       h("thead", null, h("tr", null, h("th", { scope: "col", klasa: "kol-nazwa" }, "Temat"), h("th", { scope: "col" }, "Od"), h("th", { scope: "col", klasa: "kol-data" }, "Data"), h("th", { scope: "col", klasa: "kol-liczba" }, "Rozmiar"))),
       h("tbody", null, d.wiadomosci.map((m) => h("tr", { klucz: "poczta|msg|" + m.id, klasa: m.nieprzeczytana ? "nieprzeczytana" : null },
         h("td", { klasa: "kol-nazwa" }, h("a", { klasa: "nazwa-pliku", href: adresSkrzynki(konto, folder, m.id), opis: "Otwiera wiadomość, tylko do odczytu." }, h("span", null, m.temat || "(bez tematu)"), m.zalaczniki ? h("span", { klasa: "przyciszone" }, " · załącznik") : null)),

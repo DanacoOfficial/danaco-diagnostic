@@ -107,6 +107,7 @@ STATUSY_BLEDOW = {
     "cloudflare-niedostepny": HTTPStatus.BAD_GATEWAY,
 }
 OPERACJE_POCZTY_ODCZYTU = ("przeglad", "domena-dns", "foldery", "wiadomosci", "wiadomosc")
+OPERACJE_ODCZYTU_CUDZEJ_POCZTY = frozenset({"foldery", "wiadomosci", "wiadomosc"})
 OPERACJE_POCZTY_ZMIANY = ("konto-utworz", "konto-haslo", "konto-limit", "alias-dodaj", "alias-usun", "konto-wlacz", "konto-usun", "domena-dodaj", "domena-usun")
 OPERACJE_CLOUDFLARE = ("regula-dodaj", "regula-usun", "adres-dodaj", "adres-usun")
 POLA_CELU_POCZTY = ("id", "nazwa", "domena_id", "limit_b", "wlaczone", "konto")
@@ -492,7 +493,7 @@ class Obsluga(BaseHTTPRequestHandler):
         sciezka = zadanie.get("sciezka")
         if not isinstance(sciezka, str) or not sciezka.startswith("/"):
             raise BladAkcji("sciezka-niepoprawna", "Niepoprawna ścieżka.")
-        self.usluga.pliki.polecenie(serwer, "pobierz", {"sciezka": sciezka})  # nieznany serwer: odmowa od razu
+        self.usluga.pliki.polecenie(serwer, "pobierz")  # nieznany serwer: odmowa od razu
         podglad = zadanie.get("podglad") is True
         self._json({"ok": True, "token": self.usluga.pliki.token_pobrania(serwer, sciezka, self.zrodlo(), podglad)})
 
@@ -561,7 +562,20 @@ class Obsluga(BaseHTTPRequestHandler):
         """Odczyt z serwera pocztowego (domeny, konta, DNS, skrzynki); sam odczyt, więc nie przedłuża sesji."""
         zadanie = self._zadanie_akcji("poczta")
         self._wymagaj_sesji(aktywnosc=False)
-        self._json({"ok": True, **self.usluga.zarzadzanie_poczta.wykonaj(operacja, zadanie)})
+        if operacja not in OPERACJE_ODCZYTU_CUDZEJ_POCZTY:
+            self._json({"ok": True, **self.usluga.zarzadzanie_poczta.wykonaj(operacja, zadanie)})
+            return
+        # Odczyt cudzej skrzynki zostawia ślad: konto i identyfikator wiadomości, nigdy temat ani treść.
+        cel = {k: zadanie[k] for k in ("konto", "folder") if isinstance(zadanie.get(k), str)}
+        if isinstance(zadanie.get("id"), str):
+            cel["wiadomosc"] = zadanie["id"]
+        try:
+            wynik = self.usluga.zarzadzanie_poczta.wykonaj(operacja, zadanie)
+        except BladAkcji as blad:
+            self._dziennik_poczty(operacja, cel, blad)
+            raise
+        self._dziennik_poczty(operacja, cel, None)
+        self._json({"ok": True, **wynik})
 
     def _dziennik_poczty(self, operacja: str, cel: dict[str, Any], blad: BladAkcji | None) -> None:
         """Wpis o zmianie poczty; w celu są tylko adresy i identyfikatory, nigdy hasła ani wpisane potwierdzenia."""

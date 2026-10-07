@@ -55,7 +55,21 @@ class TestOdczytuPoczty(PodstawaPoczty):
                 status, _, dane = self.json("POST", "/api/poczta/" + operacja, {"konto": "j", "folder": "i1"}, self.naglowki)
                 self.assertEqual((status, dane["ok"]), (200, True))
                 self.poczta.wykonaj.assert_called_once_with(operacja, {"konto": "j", "folder": "i1"})
-        self.assertEqual(self.dziennik_poczty(), [])
+        wpisy = self.dziennik_poczty()
+        self.assertEqual([w.split()[0] for w in wpisy], ["akcja=poczta-foldery", "akcja=poczta-wiadomosci", "akcja=poczta-wiadomosc"])
+        self.assertTrue(all("konto" in w and "wynik=ok" in w for w in wpisy))
+
+    def test_odczyt_cudzej_skrzynki_zapisuje_konto_i_wiadomosc_bez_tematu_i_tresci(self) -> None:
+        self.poczta.wykonaj.return_value = {"temat": "TajnyTemat", "tekst": "TajnaTresc"}
+        self.json("POST", "/api/poczta/wiadomosc", {"konto": "j", "id": "m1", "temat": "x"}, self.naglowki)
+        wpis = self.dziennik_poczty()[0]
+        self.assertIn('"wiadomosc":"m1"', wpis)
+        self.assertNotIn("TajnyTemat", wpis + json.dumps(self.wpisy))
+        self.assertNotIn("TajnaTresc", json.dumps(self.wpisy))
+        self.poczta.wykonaj.side_effect = BladAkcji("konto-nieznane", "Nie ma takiego konta.")
+        status, _, _ = self.json("POST", "/api/poczta/foldery", {"konto": "zzz"}, self.naglowki)
+        self.assertEqual(status, 404)
+        self.assertIn("wynik=blad:konto-nieznane", self.dziennik_poczty()[-1])
 
     def test_blad_serwera_pocztowego_ma_status_i_komunikat(self) -> None:
         for kod, status_http in (("stalwart-niedostepny", 502), ("konto-nieznane", 404), ("poczta-nieskonfigurowana", 503), ("domena-nieznana", 404)):

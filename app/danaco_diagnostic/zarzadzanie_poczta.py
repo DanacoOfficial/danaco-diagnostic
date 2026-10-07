@@ -1,6 +1,6 @@
 """Operacje zarządzania pocztą na serwerze pocztowym: domeny, konta, aliasy, limity, hasła i podgląd skrzynek.
 
-Uruchamiane jako `danaco-diagnostic poczta <operacja> '<parametry JSON>'` z uprawnieniami roota na serwerze, na którym działa
+Uruchamiane jako `danaco-diagnostic poczta <operacja> -` (parametry JSON w pierwszym wierszu wejścia) z uprawnieniami roota na serwerze, na którym działa
 Stalwart (polecenie zleca serwer naprawczy: lokalnie przez `systemd-run`, na innym serwerze przez SSH). Wynik to JSON na stdout;
 pobranie załącznika wypisuje wiersz JSON z nazwą i rozmiarem, a po nim surowe bajty. Odmowa: JSON `{"kod", "komunikat"}` na stderr
 i kod wyjścia 2. Hasła kont istnieją tylko w żądaniu do serwera pocztowego i w odpowiedzi na utworzenie konta lub zmianę hasła,
@@ -21,6 +21,7 @@ KOD_ODMOWY = 2
 NAZWA_KONTA = re.compile(r"^[a-z0-9](?:[a-z0-9._+-]{0,62}[a-z0-9])?$")
 NAZWA_DOMENY = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 IDENTYFIKATOR = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+IDENTYFIKATOR_BLOBU = re.compile(r"^[A-Za-z0-9_-]{1,255}$")
 MIN_DLUGOSC_HASLA = 12
 MAKS_DLUGOSC_HASLA = 128
 DLUGOSC_HASLA_GENEROWANEGO = 20
@@ -60,6 +61,13 @@ def _identyfikator(p: dict[str, Any], pole: str) -> str:
     wartosc = p.get(pole)
     if not isinstance(wartosc, str) or not IDENTYFIKATOR.match(wartosc):
         raise _blad("dane-niepoprawne", f"Pole „{pole}” ma niepoprawny identyfikator.")
+    return wartosc
+
+
+def _identyfikator_blobu(p: dict[str, Any]) -> str:
+    wartosc = p.get("blob")
+    if not isinstance(wartosc, str) or not IDENTYFIKATOR_BLOBU.match(wartosc):
+        raise _blad("dane-niepoprawne", "Pole „blob” ma niepoprawny identyfikator.")
     return wartosc
 
 
@@ -112,7 +120,16 @@ def _wylaczone(konto: dict[str, Any]) -> bool:
     return bool((uprawnienia.get("disabledPermissions") or {}).get("authenticate"))
 
 
-def _konto_widok(konto: dict[str, Any], domeny: dict[str, str]) -> dict[str, Any]:
+def _administracyjne(konto: dict[str, Any], uzytkownik: str, adres: str) -> bool:
+    """Konto, którego nie zmienia się ze strony: to, którego używa diagnostyka (po nazwie z ustawień), oraz każde z rolą inną niż
+    zwykły użytkownik albo z własnymi uprawnieniami (pełny zestaw: rola, uprawnienia dodane i zastępujące)."""
+    if uzytkownik.lower() in (str(konto.get("name") or "").lower(), adres.lower()):
+        return True
+    uprawnienia = konto.get("permissions") or {}
+    return (konto.get("roles") or {}).get("@type", "User") != "User" or uprawnienia.get("@type") == "Replace" or bool(uprawnienia.get("enabledPermissions"))
+
+
+def _konto_widok(konto: dict[str, Any], domeny: dict[str, str], uzytkownik: str = "") -> dict[str, Any]:
     aliasy = [_alias_widok(a, domeny) for _, a in sorted((konto.get("aliases") or {}).items(), key=lambda x: str(x[0])) if isinstance(a, dict)]
     limit = (konto.get("quotas") or {}).get("maxDiskQuota")
     return {
@@ -122,7 +139,7 @@ def _konto_widok(konto: dict[str, Any], domeny: dict[str, str]) -> dict[str, Any
         "opis": konto.get("description"),
         "domena_id": konto.get("domainId"),
         "rodzaj": "grupa" if konto.get("@type") == "Group" else "uzytkownik",
-        "administrator": (konto.get("roles") or {}).get("@type") == "Admin",
+        "administrator": _administracyjne(konto, uzytkownik, konto.get("emailAddress") or f"{konto.get('name')}@{domeny.get(str(konto.get('domainId')), '')}"),
         "rozmiar_b": konto.get("usedDiskQuota") if isinstance(konto.get("usedDiskQuota"), int) else 0,
         "limit_b": limit if isinstance(limit, int) else None,
         "aliasy": aliasy,
@@ -142,7 +159,7 @@ def _konta(klient: KlientStalwart) -> list[dict[str, Any]]:
 def przeglad(klient: KlientStalwart, _: dict[str, Any]) -> dict[str, Any]:
     domeny = _domeny(klient)
     nazwy = {d["id"]: d["name"] for d in domeny}
-    konta = [_konto_widok(k, nazwy) for k in _konta(klient)]
+    konta = [_konto_widok(k, nazwy, klient.uzytkownik) for k in _konta(klient)]
     return {"domeny": [
         {"id": d["id"], "nazwa": d["name"], "wlaczona": d.get("isEnabled") is not False, "opis": d.get("description"), "utworzono": d.get("createdAt"),
          "catch_all": d.get("catchAllAddress"), "konta": sorted((k for k in konta if k["domena_id"] == d["id"]), key=lambda k: k["adres"])}
@@ -199,7 +216,7 @@ def _konto(klient: KlientStalwart, identyfikator: str, dopuszczaj_administratora
     konta = klient.wywolaj([["x:Account/get", {"accountId": klient.konto_zarzadzania, "ids": [identyfikator]}]])[0].get("list") or []
     if not konta:
         raise _blad("konto-nieznane", "Nie ma takiego konta na serwerze pocztowym.")
-    if not dopuszczaj_administratora and (konta[0].get("roles") or {}).get("@type") == "Admin":
+    if not dopuszczaj_administratora and _administracyjne(konta[0], klient.uzytkownik, _adres_konta(klient, konta[0])):
         raise _blad("konto-chronione", "To konto administracyjne serwera pocztowego, którego używa diagnostyka. Zmienia się je w konsoli serwera.")
     return konta[0]
 
@@ -215,7 +232,7 @@ def _zajete_adresy(klient: KlientStalwart) -> set[str]:
     domeny = {d["id"]: d["name"] for d in _domeny(klient)}
     adresy: set[str] = set()
     for konto in _konta(klient):
-        widok = _konto_widok(konto, domeny)
+        widok = _konto_widok(konto, domeny, klient.uzytkownik)
         adresy.add(widok["adres"].lower())
         adresy.update(a["adres"].lower() for a in widok["aliasy"])
     return adresy
@@ -258,7 +275,10 @@ def konto_utworz(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
 def konto_haslo(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
     konto = _konto(klient, _identyfikator(p, "id"))
     haslo, wygenerowane = _haslo(p)
-    klient.zmien("x:Account", update={konto["id"]: {"credentials/0/secret": haslo}})
+    klucz = next((k for k, c in (konto.get("credentials") or {}).items() if isinstance(c, dict) and c.get("@type") == "Password"), None)
+    if klucz is None:
+        raise _blad("konto-chronione", "To konto nie ma hasła, które można zmienić z tej strony.")
+    klient.zmien("x:Account", update={konto["id"]: {f"credentials/{klucz}/secret": haslo}})
     return {"id": konto["id"], "adres": _adres_konta(klient, konto), "haslo": haslo if wygenerowane else None}
 
 
@@ -362,8 +382,16 @@ def _adresy(lista: Any) -> list[dict[str, Any]]:
     return [{"nazwa": a.get("name"), "adres": a.get("email")} for a in (lista or []) if isinstance(a, dict)]
 
 
-def foldery(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
+def _skrzynka(klient: KlientStalwart, p: dict[str, Any]) -> str:
+    """Identyfikator istniejącego konta: Stalwart na nieznane konto odpowiada pustą skrzynką, nie błędem."""
     konto = _identyfikator(p, "konto")
+    if not klient.wywolaj([["x:Account/get", {"accountId": klient.konto_zarzadzania, "ids": [konto], "properties": ["name"]}]])[0].get("list"):
+        raise _blad("konto-nieznane", "Nie ma takiego konta na serwerze pocztowym.")
+    return konto
+
+
+def foldery(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
+    konto = _skrzynka(klient, p)
     lista = klient.wywolaj([["Mailbox/get", {"accountId": konto, "ids": None, "properties": ["name", "role", "totalEmails", "unreadEmails", "parentId"]}]])[0].get("list") or []
     po_rodzicu: dict[Any, list[dict[str, Any]]] = {}
     for f in lista:
@@ -381,7 +409,8 @@ def foldery(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
 
 
 def wiadomosci(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
-    konto, folder = _identyfikator(p, "konto"), _identyfikator(p, "folder")
+    folder = _identyfikator(p, "folder")
+    konto = _skrzynka(klient, p)
     pozycja, limit = p.get("pozycja", 0), p.get("limit", 50)
     if any(isinstance(x, bool) or not isinstance(x, int) for x in (pozycja, limit)) or pozycja < 0 or not 1 <= limit <= MAKS_WIADOMOSCI_NA_STRONE:
         raise _blad("dane-niepoprawne", "Pozycja lub liczba wiadomości jest niepoprawna.")
@@ -401,7 +430,8 @@ def wiadomosci(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
 
 
 def wiadomosc(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
-    konto, identyfikator = _identyfikator(p, "konto"), _identyfikator(p, "id")
+    identyfikator = _identyfikator(p, "id")
+    konto = _skrzynka(klient, p)
     wynik = klient.wywolaj([["Email/get", {
         "accountId": konto, "ids": [identyfikator], "properties": WLASCIWOSCI_WIADOMOSCI, "fetchHTMLBodyValues": True, "fetchTextBodyValues": True,
         "maxBodyValueBytes": MAKS_TRESC_WIADOMOSCI_B,
@@ -430,7 +460,7 @@ def wiadomosc(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
 
 
 def zalacznik(klient: KlientStalwart, p: dict[str, Any], wyjscie: BinaryIO) -> None:
-    konto, blob = _identyfikator(p, "konto"), _identyfikator(p, "blob")
+    konto, blob = _identyfikator(p, "konto"), _identyfikator_blobu(p)
     nazwa = p.get("nazwa") if isinstance(p.get("nazwa"), str) and p["nazwa"] else "zalacznik"
     typ = p.get("typ") if isinstance(p.get("typ"), str) and p["typ"] else "application/octet-stream"
     strumien, rozmiar = klient.pobierz_zalacznik(konto, blob, nazwa, typ)

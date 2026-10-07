@@ -38,7 +38,7 @@ class PocztaSerwerow(PlikiSerwerow):
 
     def token_zalacznika(self, zrodlo: str, konto: str, blob: str, nazwa: str, typ: str) -> str:
         serwer = self.serwer_poczty()
-        self.polecenie(serwer, "zalacznik", {})  # nieznany serwer pocztowy: odmowa od razu
+        self.polecenie(serwer, "zalacznik")  # nieznany serwer pocztowy: odmowa od razu
         return self.token_pobrania(serwer, f"{konto}/{blob}", zrodlo, operacja="zalacznik", parametry={"konto": konto, "blob": blob, "nazwa": nazwa, "typ": typ})
 
     def cloudflare(self) -> CloudflarePoczta:

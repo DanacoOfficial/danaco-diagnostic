@@ -2,11 +2,12 @@
 
 Domeny bez własnych skrzynek (np. e-kancelaria.app) przyjmują pocztę przez Cloudflare i przekazują ją pod wskazane adresy.
 Token czytany jest z pliku przy każdym wywołaniu i nie trafia do odpowiedzi ani do dzienników. Token musi mieć uprawnienia
-„Zone Read”, „Email Routing Rules Write” (strefa) i „Email Routing Addresses Write” (konto).
+„Zone: Read”, „Email Routing Rules: Edit” (strefa) i „Email Routing Addresses: Edit” (konto).
 """
 
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor, wait
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -17,7 +18,9 @@ from .uwierzytelnianie import BladAkcji
 
 ADRES_API = "https://api.cloudflare.com/client/v4"
 CZAS_ZAPYTANIA_S = 20
-MAKS_STRON = 5
+MAKS_STRON = 40
+ROWNOLEGLE_STREFY = 6
+LIMIT_PRZEGLADU_S = 45
 MAKS_ODPOWIEDZ_B = 5 * 1024 * 1024
 IDENTYFIKATOR = re.compile(r"^[0-9a-f]{32}$")
 ADRES_EMAIL = re.compile(r"^[^@\s]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,}$")
@@ -80,34 +83,47 @@ class CloudflarePoczta:
         raise BladAkcji("cloudflare-blad", "Cloudflare odrzucił polecenie: " + opis[:200])
 
     def _strony(self, sciezka: str) -> list[Any]:
+        """Wszystkie strony wyników (po 50); wyniki ponad limit stron to błąd, nie ciche obcięcie listy."""
         wynik: list[Any] = []
         for strona in range(1, MAKS_STRON + 1):
             dane = self._wywolaj("GET", f"{sciezka}{'&' if '?' in sciezka else '?'}per_page=50&page={strona}")
             wynik += dane.get("result") or []
             if strona >= int((dane.get("result_info") or {}).get("total_pages") or 1):
-                break
-        return wynik
+                return wynik
+        raise BladAkcji("cloudflare-blad", f"Cloudflare zwraca więcej niż {MAKS_STRON * 50} wyników; lista nie zmieści się na stronie.")
 
-    def przeglad(self) -> dict[str, Any]:
-        strefy = []
-        konta: dict[str, None] = {}
-        for z in self._strony("/zones"):
-            wpis: dict[str, Any] = {"id": z["id"], "nazwa": z["name"], "konto_id": (z.get("account") or {}).get("id"), "routing": None, "reguly": [], "catch_all": None, "blad": None}
-            konta[wpis["konto_id"]] = None
+    def _strefa(self, z: dict[str, Any]) -> dict[str, Any]:
+        wpis: dict[str, Any] = {"id": z["id"], "nazwa": z["name"], "konto_id": (z.get("account") or {}).get("id"), "routing": None, "reguly": [], "catch_all": None, "blad": None}
+        try:
             try:
                 ustawienia = self._wywolaj("GET", f"/zones/{z['id']}/email/routing").get("result") or {}
                 wpis["routing"] = {"wlaczony": bool(ustawienia.get("enabled")), "stan": ustawienia.get("status")}
-                wpis["reguly"] = [_regula_widok(r) for r in self._strony(f"/zones/{z['id']}/email/routing/rules") if next(iter(r.get("matchers") or []), {}).get("type") != "all"]
-                wszystko = self._wywolaj("GET", f"/zones/{z['id']}/email/routing/rules/catch_all").get("result")
-                wpis["catch_all"] = _regula_widok(wszystko) if isinstance(wszystko, dict) else None
             except BladAkcji as blad:
-                wpis["blad"] = blad.komunikat
-            strefy.append(wpis)
+                if blad.kod != "cloudflare-odmowa":
+                    raise  # token bez odczytu ustawień nadal pokazuje reguły; stan przekazywania jest wtedy nieznany
+            wpis["reguly"] = [_regula_widok(r) for r in self._strony(f"/zones/{z['id']}/email/routing/rules") if next(iter(r.get("matchers") or []), {}).get("type") != "all"]
+            wszystko = self._wywolaj("GET", f"/zones/{z['id']}/email/routing/rules/catch_all").get("result")
+            wpis["catch_all"] = _regula_widok(wszystko) if isinstance(wszystko, dict) else None
+        except BladAkcji as blad:
+            wpis["blad"] = blad.komunikat
+        return wpis
+
+    def przeglad(self) -> dict[str, Any]:
+        """Strefy odpytywane równolegle (ograniczona pula) z łącznym limitem czasu; strefa bez odpowiedzi w limicie dostaje komunikat."""
+        lista = self._strony("/zones")
+        pula = ThreadPoolExecutor(max_workers=ROWNOLEGLE_STREFY)
+        zadania = {pula.submit(self._strefa, z): z for z in lista}
+        gotowe, niegotowe = wait(zadania, timeout=LIMIT_PRZEGLADU_S)
+        pula.shutdown(wait=False, cancel_futures=True)
+        strefy = [f.result() for f in gotowe]
+        for f in niegotowe:
+            z = zadania[f]
+            strefy.append({"id": z["id"], "nazwa": z["name"], "konto_id": (z.get("account") or {}).get("id"), "routing": None, "reguly": [], "catch_all": None,
+                           "blad": "Cloudflare nie odpowiedział na czas. Odśwież stronę."})
+        konta = list(dict.fromkeys(s["konto_id"] for s in strefy if s["konto_id"]))
         adresy: list[dict[str, Any]] = []
         blad_adresow = None
         for konto in konta:
-            if not konto:
-                continue
             try:
                 adresy += [{"id": a["id"], "email": a["email"], "zweryfikowany": bool(a.get("verified")), "utworzono": a.get("created"), "konto_id": konto}
                            for a in self._strony(f"/accounts/{konto}/email/routing/addresses")]
@@ -135,7 +151,9 @@ class CloudflarePoczta:
         wynik = self._wywolaj("POST", f"/zones/{strefa}/email/routing/rules", {
             "name": etykieta, "enabled": True, "matchers": [{"type": "literal", "field": "to", "value": adres}],
             "actions": [{"type": "forward", "value": [c.strip().lower() for c in cele]}],
-        }).get("result") or {}
+        }).get("result")
+        if not isinstance(wynik, dict) or not wynik.get("id"):
+            raise BladAkcji("cloudflare-blad", "Cloudflare nie potwierdził utworzenia reguły. Odśwież listę i sprawdź, czy reguła powstała.")
         return {"regula": _regula_widok(wynik), "domena": domena}
 
     def regula_usun(self, strefa_id: Any, regula_id: Any) -> dict[str, Any]:

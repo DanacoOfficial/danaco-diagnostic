@@ -114,6 +114,68 @@ class TestCloudflarePoczta(unittest.TestCase):
         self.assertEqual(self.kod(self.cf.regula_usun, STREFA, "../x"), "dane-niepoprawne")
         self.assertEqual(self.kod(self.cf.adres_dodaj, KONTO, "zly"), "adres-niepoprawny")
 
+    def test_token_bez_odczytu_ustawien_nadal_pokazuje_reguly(self) -> None:
+        def transport(metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
+            if sciezka.split("?")[0] == f"/zones/{STREFA}/email/routing":
+                return 403, {"success": False, "errors": [{"code": 10000, "message": "Authentication error"}]}
+            return self.atrapa.transport(metoda, sciezka, tresc, token)
+        strefa = CloudflarePoczta(self.plik, transport).przeglad()["strefy"][0]
+        self.assertEqual((strefa["routing"], strefa["blad"], len(strefa["reguly"])), (None, None, 1))
+
+    def test_zbyt_wiele_stref_to_blad_a_nie_ciche_ucieciete_listy(self) -> None:
+        def transport(metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
+            return 200, {"success": True, "result": [], "result_info": {"total_pages": 999}}
+        with self.assertRaises(BladAkcji) as kontekst:
+            CloudflarePoczta(self.plik, transport).przeglad()
+        self.assertEqual(kontekst.exception.kod, "cloudflare-blad")
+
+    def test_wiele_stref_jest_czytanych_rownolegle_a_wolna_strefa_dostaje_komunikat(self) -> None:
+        import threading
+        from unittest import mock
+        stref = [{"id": f"{i:032x}", "name": f"d{i}.pl", "account": {"id": KONTO}} for i in range(12)]
+        wspolbieznie = {"teraz": 0, "max": 0}
+        blokada = threading.Lock()
+
+        def transport(metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
+            if sciezka.startswith("/zones?"):
+                return 200, {"success": True, "result": stref, "result_info": {"total_pages": 1}}
+            if "/email/routing" in sciezka and "d11" not in sciezka:
+                with blokada:
+                    wspolbieznie["teraz"] += 1
+                    wspolbieznie["max"] = max(wspolbieznie["max"], wspolbieznie["teraz"])
+                threading.Event().wait(0.02)
+                with blokada:
+                    wspolbieznie["teraz"] -= 1
+            if sciezka.startswith("/accounts/"):
+                return 200, {"success": True, "result": [], "result_info": {"total_pages": 1}}
+            if sciezka.endswith("/email/routing/rules/catch_all"):
+                return 200, {"success": True, "result": None}
+            if sciezka.endswith("/email/routing/rules"):
+                return 200, {"success": True, "result": [], "result_info": {"total_pages": 1}}
+            if sciezka.endswith("/email/routing"):
+                return 200, {"success": True, "result": {"enabled": True, "status": "ready"}}
+            return 404, {"success": False, "errors": []}
+        wynik = CloudflarePoczta(self.plik, transport).przeglad()
+        self.assertEqual(len(wynik["strefy"]), 12)
+        self.assertGreater(wspolbieznie["max"], 1)
+        self.assertLessEqual(wspolbieznie["max"], 6)
+        with mock.patch("danaco_diagnostic.cloudflare_poczta.LIMIT_PRZEGLADU_S", 0.05):
+            def wolny(metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
+                if sciezka.startswith("/zones?"):
+                    return 200, {"success": True, "result": stref[:2], "result_info": {"total_pages": 1}}
+                threading.Event().wait(0.4)
+                return 200, {"success": True, "result": {}, "result_info": {"total_pages": 1}}
+            wynik = CloudflarePoczta(self.plik, wolny).przeglad()
+        self.assertTrue(all("na czas" in s["blad"] for s in wynik["strefy"]))
+
+    def test_pusty_wynik_utworzenia_reguly_to_komunikat(self) -> None:
+        def transport(metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
+            if metoda == "POST":
+                return 200, {"success": True, "result": None}
+            return self.atrapa.transport(metoda, sciezka, tresc, token)
+        cf = CloudflarePoczta(self.plik, transport)
+        self.assertEqual(self.kod(cf.regula_dodaj, STREFA, "a@e-kancelaria.app", ["x@example.pl"], ""), "cloudflare-blad")
+
     def test_blad_cloudflare_i_brak_polaczenia(self) -> None:
         self.assertEqual(self.kod(self.cf.regula_usun, STREFA, "0" * 32), "cloudflare-blad")
 

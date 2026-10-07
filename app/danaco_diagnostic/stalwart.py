@@ -43,6 +43,10 @@ class KlientStalwart:
         self._otworz = otworz
         self._sesja: dict[str, Any] | None = None
 
+    @property
+    def uzytkownik(self) -> str:
+        return self._uzytkownik
+
     def _naglowki(self, typ: str | None = None) -> dict[str, str]:
         try:
             haslo = self._plik_hasla.read_text(encoding="utf-8").strip()
@@ -92,6 +96,8 @@ class KlientStalwart:
         wynik = []
         for nazwa, dane, _ in wyniki:
             if nazwa == "error":
+                if dane.get("type") in ("accountNotFound", "accountNotSupportedByMethod"):
+                    raise BladAkcji("konto-nieznane", "Nie ma takiego konta na serwerze pocztowym.")
                 raise BladAkcji("stalwart-blad", "Serwer pocztowy odrzucił polecenie: " + str(dane.get("description") or dane.get("type"))[:200])
             wynik.append(dane)
         return wynik

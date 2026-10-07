@@ -60,7 +60,7 @@ class AtrapaStalwart:
 
     def _widok(self, id_konta: str) -> dict[str, Any]:
         wynik = copy.deepcopy(self.konta[id_konta])
-        wynik["credentials"] = {"0": {"@type": "Password", "secret": "****"}}
+        wynik["credentials"] = {k: {**c, "secret": "****"} for k, c in wynik["credentials"].items()}
         return {**wynik, "id": id_konta, "emailAddress": self._adres(id_konta)}
 
     def transport(self, metoda: str, adres: str, naglowki: dict[str, str], tresc: bytes | None, czas_s: float) -> tuple[int, bytes]:
@@ -92,6 +92,8 @@ class AtrapaStalwart:
 
     def _wywolanie(self, nazwa: str, a: dict[str, Any], numer: str) -> list[Any]:
         self.polecenia.append((nazwa, copy.deepcopy(a)))
+        if nazwa in ("Mailbox/get", "Email/query", "Email/get") and a["accountId"] not in self.konta:
+            return ["error", {"type": "accountNotFound", "description": "Account not found"}, numer]
         typ, _, metoda = nazwa.rpartition("/")
         try:
             if typ == "x:Domain":
@@ -133,8 +135,8 @@ class AtrapaStalwart:
                 wynik.setdefault("notUpdated", {})[i] = {"type": "notFound", "description": "Nie ma obiektu"}
                 continue
             for pole, wartosc in zmiany.items():
-                if pole == "credentials/0/secret":
-                    magazyn[i]["credentials"]["0"]["secret"] = wartosc
+                if pole.startswith("credentials/") and pole.endswith("/secret"):
+                    magazyn[i]["credentials"][pole.split("/")[1]]["secret"] = wartosc
                 else:
                     magazyn[i][pole] = copy.deepcopy(wartosc)
             wynik.setdefault("updated", {})[i] = None
