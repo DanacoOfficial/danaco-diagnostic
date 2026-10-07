@@ -475,8 +475,12 @@ class Dostep:
         return {"poziom": poziom, "tekst": tekst, "ostatnie": {"czas": iso(polaczenie["czas"]), "adres": polaczenie["adres"], "klucz_znany": znany}}
 
     def _sekcja_claude(self) -> dict[str, Any]:
+        # Path.exists() zwraca False także przy braku uprawnień, więc nieczytelny plik wyglądałby jak brak hasła
         try:
-            haslo = self.plik_skrotu.exists()
+            self.plik_skrotu.stat()
+            haslo: bool | None = True
+        except FileNotFoundError:
+            haslo = False
         except OSError:
             haslo = None
         try:
