@@ -2854,6 +2854,7 @@ function ryzykoUslugi(u, akcja) {
   if (akcja === "zatrzymaj-usluge") return { poziom: "srednie", powod: "Usługa przestanie odpowiadać, a jej użytkownicy zobaczą przerwę w działaniu." };
   if (u.stan !== "dziala") return { poziom: "niskie", powod: "Usługa i tak nie działa poprawnie, więc ponowne uruchomienie niczego nie zepsuje." };
   if (u.jednostka === "danaco-diagnostic.service") return { poziom: "niskie", powod: "To usługa tej strony. Strona straci połączenie na kilka sekund i połączy się sama." };
+  if (blokadyUslugi(u)["zatrzymaj-usluge"]) return { poziom: "wysokie", powod: "Od tej usługi zależy działanie stron albo całego serwera, a błąd przy starcie byłby od razu widoczny." };
   return { poziom: "srednie", powod: "Usługa działa i może być w użyciu: na kilka sekund przestanie odpowiadać, a trwające połączenia zostaną przerwane." };
 }
 function przyciskDzialaniaUslugi(u, akcja, ctx, opcje) {
