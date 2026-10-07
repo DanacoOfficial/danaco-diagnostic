@@ -1,0 +1,96 @@
+"""Skąd przyszedł odwiedzający (nagłówek Referer i parametry kampanii) oraz język przeglądarki."""
+
+import re
+from urllib.parse import parse_qs, urlsplit
+
+ZRODLO_BEZPOSREDNIO = "bezpośrednio"
+ZRODLO_WYSZUKIWARKA = "wyszukiwarka"
+ZRODLO_SPOLECZNOSC = "serwis społecznościowy"
+ZRODLO_KAMPANIA = "kampania"
+ZRODLO_STRONA = "inna strona"
+TYPY_ZRODEL = (ZRODLO_BEZPOSREDNIO, ZRODLO_WYSZUKIWARKA, ZRODLO_SPOLECZNOSC, ZRODLO_KAMPANIA, ZRODLO_STRONA)
+
+# Fragment nazwy hosta (po usunięciu „www.”) → nazwa. Sprawdzane kolejno; pierwszy pasujący wygrywa.
+_WYSZUKIWARKI: tuple[tuple[re.Pattern[str], str], ...] = tuple((re.compile(wzor), nazwa) for wzor, nazwa in (
+    (r"(^|\.)gemini\.google\.com$", "Gemini"),
+    (r"(^|\.)google\.(com|[a-z]{2,3}|(co|com)\.[a-z]{2})$", "Google"),
+    (r"(^|\.)bing\.com$", "Bing"),
+    (r"(^|\.)duckduckgo\.com$", "DuckDuckGo"),
+    (r"(^|\.)yahoo\.[a-z.]+$", "Yahoo"),
+    (r"(^|\.)yandex\.[a-z.]+$|^ya\.ru$", "Yandex"),
+    (r"(^|\.)ecosia\.org$", "Ecosia"),
+    (r"(^|\.)baidu\.com$", "Baidu"),
+    (r"(^|\.)search\.brave\.com$", "Brave"),
+    (r"(^|\.)qwant\.com$", "Qwant"),
+    (r"(^|\.)startpage\.com$", "Startpage"),
+    (r"(^|\.)onet\.pl$", "Onet"),
+    (r"(^|\.)wp\.pl$|^szukaj\.wp\.pl$", "WP"),
+    (r"(^|\.)perplexity\.ai$", "Perplexity"),
+    (r"(^|\.)chatgpt\.com$|(^|\.)chat\.openai\.com$", "ChatGPT"),
+    (r"(^|\.)copilot\.microsoft\.com$", "Copilot"),
+))
+_SPOLECZNOSCI: tuple[tuple[re.Pattern[str], str], ...] = tuple((re.compile(wzor), nazwa) for wzor, nazwa in (
+    (r"(^|\.)facebook\.com$|^fb\.com$|^l\.facebook\.com$|^lm\.facebook\.com$", "Facebook"),
+    (r"(^|\.)instagram\.com$", "Instagram"),
+    (r"(^|\.)linkedin\.com$|^lnkd\.in$", "LinkedIn"),
+    (r"^t\.co$|(^|\.)twitter\.com$|(^|\.)x\.com$", "X"),
+    (r"(^|\.)youtube\.com$|^youtu\.be$", "YouTube"),
+    (r"(^|\.)reddit\.com$", "Reddit"),
+    (r"(^|\.)pinterest\.[a-z.]+$", "Pinterest"),
+    (r"(^|\.)tiktok\.com$", "TikTok"),
+    (r"(^|\.)whatsapp\.com$|^wa\.me$", "WhatsApp"),
+    (r"(^|\.)t\.me$|(^|\.)telegram\.org$", "Telegram"),
+))
+PARAMETRY_KAMPANII = ("utm_source", "utm_medium", "utm_campaign")
+_JEZYK = re.compile(r"^\s*([A-Za-z]{2,3})(?:[-_][A-Za-z0-9]{2,8})*\s*(?:;|,|$)")
+
+
+def _host(adres: str) -> str:
+    try:
+        host = urlsplit(adres).hostname or ""
+    except ValueError:
+        return ""
+    return host.lower().removeprefix("www.")
+
+
+def _bez_www(host: str) -> str:
+    return host.lower().removeprefix("www.")
+
+
+def kampania(uri: str) -> str | None:
+    """Nazwa kampanii z parametrów `utm_*` adresu wejścia (źródło, a bez niego kampania); None bez parametrów."""
+    zapytanie = urlsplit(uri).query
+    if "utm_" not in zapytanie:
+        return None
+    parametry = parse_qs(zapytanie)
+    for nazwa in PARAMETRY_KAMPANII:
+        wartosc = (parametry.get(nazwa) or [""])[0].strip()
+        if wartosc:
+            return wartosc[:60]
+    return None
+
+
+def zrodlo(referer: str, uri_wejscia: str, host_witryny: str) -> tuple[str, str]:
+    """(typ, nazwa) źródła wizyty; nazwa to wyszukiwarka, serwis, domena strony albo nazwa kampanii (dla bezpośrednich pusta).
+
+    Odsyłacz z tej samej witryny oznacza wizytę, która zaczęła się po przerwie, więc liczy się jak wejście bezpośrednie.
+    """
+    nazwa_kampanii = kampania(uri_wejscia)
+    if nazwa_kampanii:
+        return ZRODLO_KAMPANIA, nazwa_kampanii
+    host = _host(referer) if referer else ""
+    if not host or host == _bez_www(host_witryny):
+        return ZRODLO_BEZPOSREDNIO, ""
+    for wzor, nazwa in _WYSZUKIWARKI:
+        if wzor.search(host):
+            return ZRODLO_WYSZUKIWARKA, nazwa
+    for wzor, nazwa in _SPOLECZNOSCI:
+        if wzor.search(host):
+            return ZRODLO_SPOLECZNOSC, nazwa
+    return ZRODLO_STRONA, host[:100]
+
+
+def jezyk(naglowek: str) -> str:
+    """Pierwszy język z nagłówka Accept-Language jako dwie–trzy małe litery (`pl-PL,pl;q=0.9` → `pl`); pusty, gdy brak."""
+    trafienie = _JEZYK.match(naglowek or "")
+    return trafienie.group(1).lower() if trafienie else ""
