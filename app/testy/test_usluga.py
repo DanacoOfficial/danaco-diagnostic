@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 from danaco_diagnostic import dziennik as modul_dziennika
+from danaco_diagnostic.powiadomienia_push import KluczeVapid
 from danaco_diagnostic.usluga import Usluga
 
 from .podstawa import (
@@ -25,6 +26,7 @@ from .podstawa import (
 )
 
 SZABLON = Path(__file__).parent / "dane" / "szablon-probny.html"
+PLIKI_APLIKACJI = Path(__file__).resolve().parents[1] / "szablon" / "aplikacja"
 
 
 def wolny_port() -> int:
@@ -103,6 +105,28 @@ class TestUslugi(PodstawaUslugi):
         status, naglowki, tresc = self.pobierz(port, "/")
         self.assertEqual((status, naglowki["content-type"]), (200, "text/html; charset=utf-8"))
         self.assertIn("Szablon próbny", tresc.decode())
+
+    def test_aplikacja_i_klucz_powiadomien_na_serwerze_naprawczym(self) -> None:
+        port = wolny_port()
+        usluga = self.nowa("a", port)
+        shutil.copytree(PLIKI_APLIKACJI, usluga.ustawienia.katalog_aplikacji / "szablon" / "aplikacja")
+        usluga.start()
+        klucz = usluga.ustawienia.profil.parent / "vapid.klucz"
+        self.assertEqual(klucz.stat().st_mode & 0o777, 0o600)
+        for sciezka in ("/manifest.webmanifest", "/sw.js", "/ikony/ikona-192.png"):
+            self.assertEqual(self.pobierz(port, sciezka)[0], 200, sciezka)
+        status, _, tresc = self.pobierz(port, "/api/profil/powiadomienia")
+        self.assertEqual((status, json.loads(tresc)["kod"]), (401, "sesja-wygasla"))
+        publiczny = usluga.push.klucze.publiczny
+        usluga.zatrzymaj()
+        self.assertEqual(KluczeVapid(klucz).publiczny, publiczny)
+        self.assertTrue(usluga.push.dostepne)
+
+    def test_serwer_bez_poczty_nie_tworzy_klucza_powiadomien(self) -> None:
+        usluga = self.nowa("b", wolny_port(), serwer="danaco-server", serwer_akcji="danaco-nexus")
+        usluga.start()
+        self.assertFalse((usluga.ustawienia.profil.parent / "vapid.klucz").exists())
+        self.assertFalse(usluga.push.dostepne)
 
     def test_stan_jest_odswiezany_cyklicznie(self) -> None:
         port = wolny_port()

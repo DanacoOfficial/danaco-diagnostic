@@ -1,0 +1,38 @@
+"""Pliki aplikacji instalowanej na telefonie i komputerze: manifest, skrypt service workera i ikony.
+
+Pliki leżą w katalogu szablonu i są jawne (nie zawierają danych właściciela), więc przeglądarka pobiera je bez logowania.
+Skrypt service workera dostaje wersję programu w pierwszym wierszu, żeby każde wydanie zmieniało jego treść i przeglądarka
+instalowała go na nowo.
+"""
+
+from pathlib import Path
+
+from . import wersja_programu
+
+KATALOG = Path("szablon") / "aplikacja"
+ZNACZNIK_WERSJI = "{{WERSJA}}"
+PLIKI = {
+    "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
+    "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
+    "/ikony/ikona-192.png": ("ikony/ikona-192.png", "image/png"),
+    "/ikony/ikona-512.png": ("ikony/ikona-512.png", "image/png"),
+    "/ikony/ikona-maskowalna-512.png": ("ikony/ikona-maskowalna-512.png", "image/png"),
+    "/ikony/apple-touch-ikona.png": ("ikony/apple-touch-ikona.png", "image/png"),
+    "/ikony/znaczek-96.png": ("ikony/znaczek-96.png", "image/png"),
+}
+
+
+class Aplikacja:
+    def __init__(self, katalog_aplikacji: Path) -> None:
+        self.katalog = katalog_aplikacji / KATALOG
+
+    def odczytaj(self, sciezka: str) -> tuple[bytes, str] | None:
+        """Treść i typ pliku dla adresu z listy `PLIKI`; None dla każdego innego adresu. Brak pliku to błąd instalacji."""
+        wpis = PLIKI.get(sciezka)
+        if wpis is None:
+            return None
+        nazwa, typ = wpis
+        tresc = (self.katalog / nazwa).read_bytes()
+        if sciezka == "/sw.js":
+            tresc = tresc.replace(ZNACZNIK_WERSJI.encode("ascii"), wersja_programu().encode("ascii", "replace"))
+        return tresc, typ

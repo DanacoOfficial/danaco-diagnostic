@@ -79,9 +79,11 @@ def zbuduj_polityke(adresy, skrot_skryptu, skrot_stylu):
         "default-src 'none'",
         f"script-src {skrot_skryptu}",
         f"style-src {skrot_stylu}",
-        "img-src data:",
+        "img-src 'self' data:",
         "font-src data:",
         "connect-src " + " ".join(dict.fromkeys(zrodla)),
+        "manifest-src 'self'",
+        "worker-src 'self'",
         "base-uri 'none'",
         "form-action 'none'",
     ])

@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
 from . import WERSJA_KONTRAKTU, wersja_programu
+from .aplikacja import PLIKI as PLIKI_APLIKACJI
 from .dziennik import dziennik
 from .pliki_serwerow import zamknij_wyjscia
 from .uwierzytelnianie import BladAkcji
@@ -76,6 +77,9 @@ STATUSY_BLEDOW = {
     "blad-systemu": HTTPStatus.INTERNAL_SERVER_ERROR,
     "podglad-niedostepny": HTTPStatus.CONFLICT,
     "bez-kosza": HTTPStatus.CONFLICT,
+    "push-niedostepny": HTTPStatus.SERVICE_UNAVAILABLE,
+    "subskrypcja-niepoprawna": HTTPStatus.BAD_REQUEST,
+    "limit-subskrypcji": HTTPStatus.CONFLICT,
 }
 NAGLOWKI_STALE = (
     ("Cache-Control", "no-store"),
@@ -267,6 +271,17 @@ class Obsluga(BaseHTTPRequestHandler):
             return
         self._wyslij(HTTPStatus.OK, tresc, "text/html; charset=utf-8", [("Content-Security-Policy", "frame-ancestors 'none'")], cors=False)
 
+    def _plik_aplikacji(self, sciezka: str) -> None:
+        """Manifest, service worker i ikony: jawne pliki aplikacji instalowanej, bez sesji."""
+        try:
+            wpis = self.usluga.aplikacja.odczytaj(sciezka)
+        except OSError as blad:
+            dziennik.blad_zrodla("aplikacja", blad)
+            self._blad("stan-niegotowy", "Plik aplikacji nie jest dostępny. Spróbuj za kilka sekund.", cors=False)
+            return
+        tresc, typ = wpis
+        self._wyslij(HTTPStatus.OK, tresc, typ, cors=False)
+
     def _dziennik_akcji(self) -> None:
         self._zalogowany(aktywnosc=False)
         self._json({"ok": True, "wpisy": dziennik.ostatnie_akcje(30)})
@@ -315,6 +330,22 @@ class Obsluga(BaseHTTPRequestHandler):
     def _profil(self) -> None:
         self._wymagaj_sesji(aktywnosc=False)
         self._json(self.usluga.logowanie.widok_profilu(self._klucz_sesji(), self.zrodlo(), self.headers.get("Origin")))
+
+    def _powiadomienia(self) -> None:
+        self._wymagaj_sesji(aktywnosc=False)
+        self._json(self.usluga.push.widok())
+
+    def _dodaj_subskrypcje(self) -> None:
+        zadanie = self._profil_zalogowany("powiadomienia")
+        self._json(self.usluga.push.zapisz_subskrypcje(zadanie, self.zrodlo()))
+
+    def _usun_subskrypcje(self) -> None:
+        zadanie = self._profil_zalogowany("powiadomienia")
+        self._json(self.usluga.push.usun(zadanie, self.zrodlo()))
+
+    def _proba_powiadomienia(self) -> None:
+        self._profil_zalogowany("powiadomienia")
+        self._json(self.usluga.push.proba(self.zrodlo()))
 
     def _dodawanie_serwera(self) -> None:
         self._wymagaj_sesji(aktywnosc=False)
@@ -528,6 +559,10 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/profil/email"): self._potwierdz_email,
             ("POST", "/api/profil/urzadzenie/usun"): self._usun_urzadzenie,
             ("POST", "/api/profil/sesja/wyloguj"): self._wyloguj_sesje,
+            ("GET", "/api/profil/powiadomienia"): self._powiadomienia,
+            ("POST", "/api/profil/powiadomienia/subskrypcja"): self._dodaj_subskrypcje,
+            ("POST", "/api/profil/powiadomienia/usun"): self._usun_subskrypcje,
+            ("POST", "/api/profil/powiadomienia/proba"): self._proba_powiadomienia,
             ("POST", "/api/sesja/reset/kod"): self._reset_kod,
             ("POST", "/api/sesja/reset/bilet"): self._reset_bilet,
             ("POST", "/api/sesja/reset"): self._reset,
@@ -548,6 +583,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/serwery/wylacz"): self._wylacz_serwer,
             ("POST", "/api/sesja/aktywnosc"): self._aktywnosc,
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,
+            **{("GET", sciezka): lambda sciezka=sciezka: self._plik_aplikacji(sciezka) for sciezka in PLIKI_APLIKACJI},
         }
 
     def _przez_posrednika(self) -> bool:

@@ -1,0 +1,21 @@
+# app/szablon/aplikacja
+
+## Cel
+Pliki, dzięki którym diagnostykę można zainstalować jak aplikację na telefonie (Android, iPhone) i komputerze oraz
+dostawać powiadomienia push. Usługa podaje je pod adresami `/manifest.webmanifest`, `/sw.js` i `/ikony/<plik>.png`
+(`danaco_diagnostic/aplikacja.py`), bez logowania, bo nie zawierają żadnych danych właściciela.
+
+## Kto korzysta
+Przeglądarka właściciela (manifest, ikony, rejestracja service workera przez stronę `index.html`), `danaco_diagnostic/aplikacja.py`,
+testy (`testy/test_serwer.py`, `testy/test_service_worker.py`, scenariusz przeglądarkowy telefonu).
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `README.md` | ten opis | admin | tak |
+| `manifest.webmanifest` | nazwa „Danaco Diagnostyka”, tryb `standalone`, adres startowy, kolory jasnego motywu, ikony | admin | tak |
+| `sw.js` | service worker: tylko push, kliknięcie w powiadomienie i strona „Brak połączenia”; bez pamięci podręcznej; w pierwszym wierszu wersja programu wstawiana przy podawaniu | admin | tak |
+| `ikony/` | ikony PNG i ich źródła SVG (opis: `ikony/README.md`) | admin | tak |
+
+## Sprzątanie
+Nic nie jest czyszczone automatycznie. Zmiana manifestu albo skryptu wchodzi z najbliższym wydaniem programu.
