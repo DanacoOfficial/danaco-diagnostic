@@ -26,6 +26,11 @@ PROGI_DOMYSLNE: dict[str, tuple[float, float]] = {
     "sasiad_brak_s": (60, 300),
     "wg_uzgodnienie_s": (180, 600),
 }
+# Serwery Danaco mają katalog główny nazwany jak serwer (/danaco-nexus, /danaco-server); pliki startowe podają kosz i
+# sesje jawnie, a te wartości obowiązują tylko przy ich braku.
+KATALOG_SERWERA = Path("/") / socket.gethostname().split(".")[0]
+KOSZ_DOMYSLNY = KATALOG_SERWERA / "danaco-trash"
+SESJE_DOMYSLNE = KATALOG_SERWERA / "danaco-user" / "sessions"
 CO_ILE_DOMYSLNE = {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900}
 WZORCE_ZAPOMNIANYCH_DOMYSLNE = (
     "node", "vite", "next-server", "npm", "pnpm", r"python3? -m http\.server", "uvicorn",
@@ -129,7 +134,7 @@ class Odwiedziny:
 
     wlaczone: bool = False
     katalog_danych: Path | None = None
-    katalogi_dziennikow: tuple[Path, ...] = (Path("/danaco-services/logs"),)
+    katalogi_dziennikow: tuple[Path, ...] = (KATALOG_SERWERA / "danaco-services" / "logs",)
     konfiguracje_caddy: tuple[Path, ...] = (Path("/etc/caddy/Caddyfile"),)
     witryny: tuple[str, ...] = WITRYNY_DOMYSLNE
     testowe: tuple[str, ...] = TESTOWE_DOMYSLNE
@@ -152,10 +157,10 @@ class Ustawienia:
     sasiedzi: tuple[Sasiad, ...] = ()
     haslo_modul: Path | None = None
     srodowiska_kod: Path | None = None
-    kosz: Path = Path("/danaco/kosz")
+    kosz: Path = KOSZ_DOMYSLNY
     # Nakładka rm tego serwera, która przenosi do kosza (eksplorator plików usuwa tylko przez nią).
     rm_kosz: Path | None = None
-    sesje: Path = Path("/danaco/sesje")
+    sesje: Path = SESJE_DOMYSLNE
     siec: Siec = field(default_factory=Siec)
     uslugi_restart: tuple[str, ...] = USLUGI_RESTART_DOMYSLNE
     uslugi_chronione: tuple[str, ...] = USLUGI_CHRONIONE_DOMYSLNE
@@ -486,9 +491,9 @@ def z_slownika(dane: Any) -> Ustawienia:
         sasiedzi=_sasiedzi(dane.get("sasiedzi")),
         haslo_modul=_sciezka_lub_nic(dane, "haslo_modul", None),
         srodowiska_kod=_sciezka_lub_nic(dane, "srodowiska_kod", None),
-        kosz=_sciezka(dane, "kosz", Path("/danaco/kosz")),
+        kosz=_sciezka(dane, "kosz", KOSZ_DOMYSLNY),
         rm_kosz=_sciezka_lub_nic(dane, "rm_kosz", None),
-        sesje=_sciezka(dane, "sesje", Path("/danaco/sesje")),
+        sesje=_sciezka(dane, "sesje", SESJE_DOMYSLNE),
         siec=_siec(dane.get("siec")),
         uslugi_restart=_lista_tekstow(dane, "uslugi_restart", USLUGI_RESTART_DOMYSLNE),
         uslugi_chronione=_z_minimum(dane, "uslugi_chronione", USLUGI_CHRONIONE_DOMYSLNE),

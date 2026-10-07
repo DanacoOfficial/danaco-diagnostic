@@ -8,15 +8,23 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 SKRYPT=$(readlink -f "${BASH_SOURCE[0]}")
 ZRODLO=$(dirname "$(dirname "$SKRYPT")")
-DOMYSLNE_WYJSCIE=/danaco-services/danaco-diagnostic
+# Serwery Danaco mają katalog główny nazwany jak serwer (/danaco-nexus, /danaco-server); serwer dodany ze strony go nie ma.
+KATALOG_SERWERA=/$(hostname -s)
+if [ -d "$KATALOG_SERWERA/danaco-services" ]; then
+	DOMYSLNE_WYJSCIE=$KATALOG_SERWERA/danaco-services/danaco-diagnostic
+else
+	KATALOG_SERWERA=""
+	DOMYSLNE_WYJSCIE=/danaco-services/danaco-diagnostic
+fi
 ARGUMENTY=("$@")
 
 uzycie() {
 	cat <<'EOF'
 Użycie: danaco-diagnostic-zainstaluj [opcje]
 
-  --wyjscie <katalog>   katalog wyjścia (index.html, README.md, app/, diagnostic-config/, logs/, dane/); domyślnie ten z
-                        istniejących ustawień, a przy pierwszej instalacji /danaco-services/danaco-diagnostic
+  --wyjscie <katalog>   katalog wyjścia (index.html, README.md, app/, diagnostic-config/, logs/, dane/) na tym serwerze; domyślnie
+                        ten z istniejących ustawień, a przy pierwszej instalacji albo gdy leży poza katalogiem głównym serwera
+                        /<serwer>/danaco-services/danaco-diagnostic; drugi serwer (--zdalnie) zawsze ustala swój sam
   --serwer <nazwa>      nazwa serwera (domyślnie nazwa hosta); wybiera diagnostic-config/ustawienia-<nazwa>.json
   --zdalnie <alias>     po instalacji tutaj wdraża to samo na inny serwer przez SSH (alias z ~/.ssh/config);
                         opcję można podać kilka razy; postać <nazwa>=<konto@adres> wdraża na serwer bez aliasu
@@ -87,7 +95,7 @@ TMPFILES=$(S /etc/tmpfiles.d/danaco-diagnostic.conf)
 
 wybierz_rm() {
 	local kandydat
-	for kandydat in /danaco/programy/bin/rm /danaco-services/trash-fs/app/bin/rm /danaco/uslugi/kosz/bin/rm; do
+	for kandydat in "$KATALOG_SERWERA/danaco-programs/bin/rm" "$KATALOG_SERWERA/danaco-services/trash-fs/app/bin/rm" /danaco/uslugi/kosz/bin/rm; do
 		[ -x "$kandydat" ] && { echo "$kandydat"; return; }
 	done
 	echo /bin/rm
@@ -112,7 +120,9 @@ wymagane_montowania() {
 		kosz=$(ustawienie "$plik" kosz)
 		sesje=$(ustawienie "$plik" sesje)
 	fi
-	printf '%s %s %s' "$WYJSCIE" "${kosz:-/danaco/kosz}" "${sesje:-/danaco/sesje}"
+	printf '%s' "$WYJSCIE"
+	[ -z "$kosz" ] || printf ' %s' "$kosz"
+	[ -z "$sesje" ] || printf ' %s' "$sesje"
 }
 
 renderuj() {
@@ -136,7 +146,8 @@ zainstaluj_plik() {
 ustal_wyjscie_i_serwer() {
 	if [ -z "$WYJSCIE" ]; then
 		if [ -e "$USTAWIENIA_LINK" ]; then WYJSCIE=$(ustawienie "$USTAWIENIA_LINK" wyjscie); fi
-		[ -n "$WYJSCIE" ] || WYJSCIE=$DOMYSLNE_WYJSCIE
+		# Wyjście sprzed przeprowadzki katalogów (albo z katalogu głównego innego serwera) wraca pod katalog główny tego serwera.
+		case "$WYJSCIE" in "") WYJSCIE=$DOMYSLNE_WYJSCIE ;; "$KATALOG_SERWERA"/*) ;; *) [ -z "$KATALOG_SERWERA" ] || WYJSCIE=$DOMYSLNE_WYJSCIE ;; esac
 	fi
 	case "$WYJSCIE" in /*) ;; *) blad "Ścieżka wyjścia musi być bezwzględna: $WYJSCIE" ;; esac
 	WYJSCIE=${WYJSCIE%/}
@@ -199,15 +210,14 @@ krok_ustawienia() {
 	local ustawienia="$WYJSCIE/diagnostic-config/ustawienia.json" szablon="$ZRODLO/diagnostic-config/ustawienia-$SERWER.json" dotychczasowe=""
 	# Serwer dodany ze strony nie ma własnego pliku startowego: dostaje ogólny, a interfejs publiczny jest wykrywany niżej.
 	[ -f "$szablon" ] || szablon="$ZRODLO/diagnostic-config/ustawienia-nowy-serwer.json"
-	if [ ! -e "$ustawienia" ]; then
-		[ ! -e "$USTAWIENIA_LINK" ] || dotychczasowe=$(readlink -f "$USTAWIENIA_LINK")
-		# Zmiana katalogu wyjścia nie może cofnąć ustawień do wartości startowych (port, progi, adresy drugiego serwera).
-		if [ -n "$dotychczasowe" ] && [ -f "$dotychczasowe" ] && [ "$dotychczasowe" != "$ustawienia" ]; then
-			install -m 0644 "$dotychczasowe" "$ustawienia"
-			info "Ustawienia przeniesione z $dotychczasowe; poprzedni katalog wyjścia ($(dirname "$(dirname "$dotychczasowe")")) zostaje bez zmian."
-		else
-			install -m 0644 "$szablon" "$ustawienia"
-		fi
+	[ ! -e "$USTAWIENIA_LINK" ] || dotychczasowe=$(readlink -f "$USTAWIENIA_LINK")
+	# Przy zmianie katalogu wyjścia obowiązują żywe ustawienia (te z dowiązania w /etc), także gdy w nowym katalogu leży
+	# starszy plik z poprzedniej instalacji; bez tego port, progi i adresy drugiego serwera wróciłyby do dawnych wartości.
+	if [ -n "$dotychczasowe" ] && [ -f "$dotychczasowe" ] && [ "$dotychczasowe" != "$(readlink -f "$ustawienia")" ]; then
+		install -m 0644 "$dotychczasowe" "$ustawienia"
+		info "Ustawienia przeniesione z $dotychczasowe; poprzedni katalog wyjścia ($(dirname "$(dirname "$dotychczasowe")")) zostaje bez zmian."
+	elif [ ! -e "$ustawienia" ]; then
+		install -m 0644 "$szablon" "$ustawienia"
 	fi
 	/usr/bin/python3 - "$ustawienia" "$WYJSCIE" "$SERWER" "$szablon" <<'PY'
 import json, os, sys
@@ -273,10 +283,8 @@ krok_pliki_systemowe() {
 	local szablony="$WYJSCIE/app/systemd"
 	zainstaluj_plik "$szablony/danaco-diagnostic.nakladka.szablon" "$NAKLADKA" 0755
 	zainstaluj_plik "$szablony/danaco-diagnostic.service.szablon" "$JEDNOSTKA" 0644
-	case "$WYJSCIE" in
-		/danaco/wymiana/*) zainstaluj_plik "$szablony/danaco-diagnostic.tmpfiles.szablon" "$TMPFILES" 0644 ;;
-		*) [ ! -e "$TMPFILES" ] || "$(wybierz_rm)" -f "$TMPFILES" ;;
-	esac
+	# Reguła tmpfiles chroniła dawne wyjście w /danaco/wymiana; po przeprowadzce katalogów nie jest potrzebna.
+	[ ! -e "$TMPFILES" ] || "$(wybierz_rm)" -f "$TMPFILES"
 	info "Pliki systemowe: $NAKLADKA, $JEDNOSTKA$([ -e "$TMPFILES" ] && echo ", $TMPFILES")."
 }
 
@@ -346,6 +354,12 @@ krok_sprawdz() {
 	"$NAKLADKA" sprawdz
 }
 
+# Katalog wyjścia na drugim serwerze: pod jego katalogiem głównym, a gdy go nie ma — z jego żywych ustawień.
+# shellcheck disable=SC2016  # polecenie wykonuje powłoka drugiego serwera
+ZDALNE_WYJSCIE='k=/$(hostname -s); if [ -d "$k/danaco-services" ]; then echo "$k/danaco-services/danaco-diagnostic"; else '\
+'w=$(sudo -n /usr/bin/python3 -c "import json; print(json.load(open(\"/etc/danaco/danaco-diagnostic/ustawienia.json\")).get(\"wyjscie\") or \"\")" 2>/dev/null); '\
+'echo "${w:-/danaco-services/danaco-diagnostic}"; fi'
+
 # Połączenie SSH idzie z konta admin (tam jest alias drugiego serwera i klucz), także gdy instalator działa jako root.
 # Polecenie zdalne składa wołający, a wartości lokalne w nim zacytował przez printf %q.
 # shellcheck disable=SC2029
@@ -360,8 +374,12 @@ ssh_zdalnie() {
 }
 
 wdroz_zdalnie() {
-	local alias=$1 cel=$1 wyjscie_zdalne=$WYJSCIE tymczasowy="$WYJSCIE.nowe"
+	local alias=$1 cel=$1 wyjscie_zdalne tymczasowy
 	if [[ "$cel" == *=* ]]; then alias=${cel%%=*}; cel=${cel#*=}; fi
+	# Drugi serwer ma własny katalog główny, więc katalog wyjścia ustala sam (tak jak instalator bez --wyjscie).
+	wyjscie_zdalne=$(ssh_zdalnie "$cel" "$ZDALNE_WYJSCIE")
+	case "$wyjscie_zdalne" in /?*) ;; *) blad "Nie udało się ustalić katalogu wyjścia na $alias." ;; esac
+	tymczasowy="$wyjscie_zdalne.nowe"
 	local q_wyjscie q_tymczasowy q_alias q_wersja
 	q_wyjscie=$(printf '%q' "$wyjscie_zdalne")
 	q_tymczasowy=$(printf '%q' "$tymczasowy")
@@ -408,10 +426,10 @@ odinstaluj() {
 	if [ "$USUN_KATALOG" = 1 ] && [ -d "$WYJSCIE" ]; then
 		[ "$WYJSCIE" != / ] || blad "Katalog wyjścia nie może być katalogiem głównym."
 		"$rm" -r -- "${WYJSCIE:?}"
-		info "Usunięto usługę, nakładkę, regułę tmpfiles, ustawienia w /etc, klucz i katalog wyjścia ($WYJSCIE)."
+		info "Usunięto usługę, nakładkę, ustawienia w /etc, klucz i katalog wyjścia ($WYJSCIE)."
 		return 0
 	fi
-	info "Usunięto usługę, nakładkę, regułę tmpfiles, ustawienia w /etc i klucz. Katalog wyjścia ($WYJSCIE) został — usuń go ręcznie, jeśli jest niepotrzebny."
+	info "Usunięto usługę, nakładkę, ustawienia w /etc i klucz. Katalog wyjścia ($WYJSCIE) został — usuń go ręcznie, jeśli jest niepotrzebny."
 }
 
 case "$TRYB" in

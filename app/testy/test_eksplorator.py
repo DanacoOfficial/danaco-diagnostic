@@ -85,9 +85,13 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertEqual(self.kod(e.zmien_nazwe, self.k + "/c.txt", "A-katalog"), "istnieje")
         for zla in ("", "..", "a/b", "x\x00"):
             self.assertEqual(self.kod(e.zmien_nazwe, self.k + "/c.txt", zla), "nazwa-niepoprawna")
-        for chroniona in ("/", "/etc", "/danaco", "/danaco-projects", "/danaco-services", "/danaco-services/danaco-diagnostic", "/usr/lib", "/etc/ssh", "/var/lib"):
+        for chroniona in ("/", "/etc", "/danaco", "/danaco-projects", "/danaco-services", "/danaco-services/danaco-diagnostic", "/usr/lib", "/etc/ssh", "/var/lib",
+                          "/danaco-nexus", "/danaco-nexus/danaco-services", "/danaco-nexus/danaco-trash", "/danaco-server/danaco-projects",
+                          "/danaco-nexus/danaco-services/danaco-diagnostic", "/danaco-server/danaco-services/caddy"):
             self.assertEqual(self.kod(e.zmien_nazwe, chroniona, "x"), "sciezka-chroniona")
             self.assertEqual(self.kod(e.usun, chroniona, e.ZasadyKosza(Path("/bin/true"))), "sciezka-chroniona")
+        for zwykla in ("/danaco-nexus/danaco-projects/klient", "/danaco-server/danaco-user/admin/praca", "/danaco-nexus/danaco-services/caddy/witryny"):
+            e._chroniona(zwykla)
 
     def test_usuwanie_tylko_przez_nakladke_kosza(self) -> None:
         self.assertEqual(self.kod(e.usun, self.k + "/b.txt", e.ZasadyKosza(None)), "bez-kosza")

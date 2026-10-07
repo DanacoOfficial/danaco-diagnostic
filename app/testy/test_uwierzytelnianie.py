@@ -21,7 +21,7 @@ from .podstawa import (
     zapisz_modul_hasla,
 )
 
-PRAWDZIWY_MODUL = Path("/danaco/uslugi/claude/straze/haslo.py")
+PRAWDZIWY_MODUL = Path("/danaco-nexus/danaco-services/claude-code/straze/haslo.py")
 
 
 class PodstawaUwierzytelniania(PrzypadekZKatalogiem):

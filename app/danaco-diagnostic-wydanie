@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Wydania danaco-diagnostic: wersja przyrostowa → przedsionek z testem od początku do końca → produkcja; cofnięcie.
 
-Układ projektu (/danaco-projects/danaco-diagnostic):
+Układ projektu (/danaco-nexus/danaco-projects/danaco-diagnostic):
   repozytorium/   kod (git); z niego powstaje wersja
   wersje/<wersja>/  wydanie z zatwierdzonego commita (git archive); pliki niezmienione od poprzedniej wersji są twardymi
                   dowiązaniami do niej, więc każda wersja zajmuje tylko tyle, ile zmienionych plików; tylko do odczytu
