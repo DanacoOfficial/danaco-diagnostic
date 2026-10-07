@@ -1,0 +1,21 @@
+# testy/e2e — test od początku do końca na prawdziwych serwerach
+
+## Cel
+Sprawdza wersję programu tak, jak użyje jej właściciel: próbna usługa (port 9195, próbne hasło, kod e-mail do pliku)
+na danaco-nexus i przeglądarka: logowanie, eksplorator plików na danaco-nexus i danaco-server (w katalogu próbnym w
+/tmp), podgląd, szukanie, zaznaczanie, kopie zapasowe, dodawanie serwera bez dostępu SSH, wylogowanie. To jest test
+przedsionka: `danaco-diagnostic-wydanie wydaj` uruchamia go dla każdej wersji przed produkcją.
+
+## Kto korzysta
+`app/danaco-diagnostic-wydanie` (przedsionek), ręcznie konto admin.
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `README.md` | ten opis | admin | tak |
+| `uruchom.sh` | uruchomienie: usługa próbna jako jednostka systemd, scenariusz, sprzątanie (`DANACO_E2E_APLIKACJA`, `DANACO_E2E_KATALOG`) | admin | tak |
+| `usluga_probna.py` | usługa próbna z kopią ustawień produkcji, hasłem próbnym i pocztą do plików; operacje na plikach tego serwera wykonuje testowana wersja | admin | tak |
+| `scenariusz.cjs` | scenariusz Playwright | admin | tak |
+
+## Sprzątanie
+Katalog roboczy usługi próbnej i katalogi próbne na serwerach znikają po teście (kosz).

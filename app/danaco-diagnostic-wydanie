@@ -112,9 +112,18 @@ def utworz_wersje(wersja: str) -> Path:
             os.link(odpowiednik, plik)
             wspolne += 1
     os.replace(tymczasowy, cel)
+    ustaw_zapis_katalogow(cel, False)
     razem = sum(1 for p in cel.rglob("*") if p.is_file())
     info(f"Wersja {wersja}: {razem} plików, w tym {wspolne} wspólnych z {poprzednia.name if poprzednia else '—'} (dowiązania, bez kopii).")
     return cel
+
+
+def ustaw_zapis_katalogow(katalog: Path, zapis: bool) -> None:
+    """Katalogi wersji są tylko do odczytu (nie da się w nich dodać ani podmienić pliku); przed usunięciem wersji
+    zapis wraca, bo inaczej rm nie przeniósłby jej do kosza."""
+    for sciezka in [katalog, *(p for p in katalog.rglob("*") if p.is_dir() and not p.is_symlink())]:
+        tryb = stat.S_IMODE(sciezka.stat().st_mode)
+        os.chmod(sciezka, (tryb | 0o200) if zapis else (tryb & ~0o222))
 
 
 def usun_stare_wersje() -> None:
@@ -127,6 +136,7 @@ def usun_stare_wersje() -> None:
     zachowane = set(kolejnosc[:ZACHOWYWANE_WERSJE]) | ({biezaca["wersja"]} if biezaca else set())
     for katalog in sorted(WERSJE.iterdir()):
         if katalog.is_dir() and not katalog.name.startswith(".") and katalog.name not in zachowane:
+            ustaw_zapis_katalogow(katalog, True)
             subprocess.run(["rm", "-r", "--", str(katalog)], check=True)
             info(f"Usunięto starą wersję {katalog.name} (kosz).")
 

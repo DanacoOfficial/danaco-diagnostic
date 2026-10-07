@@ -45,7 +45,7 @@ nie czyści. Reguła tmpfiles powstaje tylko dla wyjścia w `/danaco/wymiana` (c
 4. Naprawa: przycisk → okno z opisem skutków, ryzykiem i informacją, czy da się ją cofnąć → potwierdzenie → wynik.
    Restart serwera wymaga dodatkowo wpisania nazwy serwera.
 5. Naprawy przyjmuje wyłącznie danaco-nexus; akcję na danaco-server wykonuje on na polecenie podpisane przez nexus.
-5. Pięć błędnych haseł z jednego adresu blokuje ten adres na 15 minut, dziesięć w godzinie blokuje wszystkie naprawy na godzinę.
+5. Pięć błędnych haseł z jednego adresu blokuje ten adres na 15 minut. Blokady są tylko na adres, żeby obcy nie mógł odciąć właściciela.
 
 ### Co widać na stronie
 Wygląd strony powtarza stronę firmową danaco-group.pl (paleta, kroje Plus Jakarta Sans, Manrope i DM Sans osadzone w pliku,
@@ -253,8 +253,8 @@ zapisuje się także wtedy, gdy żądanie odpada przed walidacją celu (`wynik=o
 żądanie je zawierało). Przy blokadzie licznikiem prób `przygotuj` i `wykonaj` zwracają `za-duzo-prob` z polem `odblokowanie`.
 
 **Hasło**: funkcje `wczytaj()` i `zgodne(haslo, zapis)` modułu `haslo.py` ładowanego przy każdym sprawdzeniu (zmiany działają bez restartu;
-plik nie jest zmieniany). Limit: 5 błędów z adresu w 15 min blokuje adres na 15 min, 10 błędów łącznie w 60 min blokuje wszystkie naprawy
-na 60 min, po błędzie 2 s zwłoki; liczniki są w pamięci usługi (restart je zeruje — świadomie, restart wymaga roota). Hasła nie widać w
+plik nie jest zmieniany). Limit: 5 błędów z adresu w 15 min blokuje adres na 15 min (bez blokady łącznej — obcy nie może odciąć właściciela;
+przed zgadywaniem hasła z wielu adresów chroni drugi krok logowania), po błędzie 2 s zwłoki; liczniki są w pamięci usługi (restart je zeruje — świadomie, restart wymaga roota). Hasła nie widać w
 dzienniku, plikach ani poleceniach do drugiego serwera.
 
 **Logowanie**: dwa kroki. `POST /api/sesja/zaloguj {"haslo"}` (limity prób jak wyżej) zwraca `{"krok": "drugi",
@@ -306,11 +306,13 @@ akcji (`dodanie-serwera`, `usuniecie-serwera`).
 **Eksplorator plików** (widoki `#/serwer/<serwer>/pliki/<ścieżka>` i `#/serwer/<serwer>/edycja/<ścieżka>`, przycisk
 „Pliki” na stronie serwera; wymaga sesji, także od narzędzi lokalnych): `POST /api/pliki/lista|tekst|zapisz|katalog|nazwa|usun
 {"serwer","sciezka",…}`, `POST /api/pliki/pobierz` → jednorazowy token (60 s, ten sam adres) → `GET /api/pliki/plik?t=…`
-(strumień z `Content-Disposition`), `POST /api/pliki/wyslij?serwer=&katalog=&nazwa=&nadpisz=0|1` (surowa treść, do 4 GiB).
+(strumień z `Content-Disposition`), `POST /api/pliki/wyslij?serwer=&katalog=&nazwa=&nadpisz=0|1` (surowa treść, do 4 GB).
 Operacje wykonuje `danaco-diagnostic pliki <operacja> '<JSON>'` (moduł `eksplorator.py`) jako root: na serwerze naprawczym
 przez `systemd-run --pipe` (poza piaskownicą usługi), na pozostałych przez SSH i `sudo -n`. Edycja: pliki UTF-8 do 2 MiB,
 zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns`), zachowuje prawa i właściciela. Usuwanie wyłącznie przez
-nakładkę rm serwera (`rm_kosz` w ustawieniach; bez niej odmowa `kosz-niedostepny`); `/`, `/etc`, `/usr`, `/danaco` i inne
+nakładkę rm serwera (`rm_kosz` w ustawieniach; bez niej odmowa `kosz-niedostepny`); gdzie nakładka naprawdę
+przenosi do kosza, mówią `kosz_zakres` (null = całe drzewo) i `kosz_wyjatki` (wzorce kasowane od razu) — poza koszem
+odmowa `bez-kosza`, a strona pyta osobno o „Usuń na stałe” (`trwale: true`); `/`, `/etc`, `/usr`, `/danaco` i inne
 katalogi główne są chronione przed usunięciem i zmianą nazwy. Każda zmiana i pobranie trafiają do dziennika akcji
 (`pliki-<operacja>`). Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB).
 

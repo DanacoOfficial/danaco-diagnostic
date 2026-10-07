@@ -275,18 +275,12 @@ class TestLimituProb(PodstawaUwierzytelniania):
         for _ in range(4):
             self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", "10.0.0.1"), "zle-haslo")
 
-    def test_blokada_wszystkich_akcji_po_dziesieciu_bledach(self) -> None:
+    def test_bledy_z_obcych_adresow_nie_blokuja_wlasciciela(self) -> None:
+        """Wiele złych haseł z różnych adresów nie odcina logowania z innego adresu (obcy nie zablokuje właściciela)."""
         u = self.uwierzytelnianie()
-        for numer in range(10):
-            self.assertEqual(self.kod(u.sprawdz_haslo, "zle-haslo-xx", f"10.0.0.{numer}"), "zle-haslo")
-        self.assertEqual(self.kod(u.sprawdz_haslo, HASLO_PROBNE, "10.0.1.1"), "za-duzo-prob")
-        mozliwe, powod, kod = u.dostepnosc()
-        self.assertEqual((mozliwe, kod), (False, "za-duzo-prob"))
-        self.assertRegex(powod, r"odblokują się o \d\d:\d\d\.$")
-        self.assertNotIn("UTC", powod)
-        self.zegar.przesun(3601)
-        self.zegar_unix.przesun(3601)
-        u.sprawdz_haslo(HASLO_PROBNE, "10.0.1.1")
+        for numer in range(40):
+            self.kod(u.sprawdz_haslo, "zle-haslo-xx", f"10.0.{numer // 4}.{numer % 4}")
+        u.sprawdz_haslo(HASLO_PROBNE, "10.9.9.9")
         self.assertTrue(u.dostepnosc()[0])
 
     def test_zwloka_po_bledzie(self) -> None:
@@ -318,10 +312,9 @@ class TestLimituProb(PodstawaUwierzytelniania):
         wynik = self.rownoczesne_proby(self.uwierzytelnianie(), ["10.0.0.1"] * 12)
         self.assertEqual(wynik, Counter({"zle-haslo": 5, "za-duzo-prob": 7}))
 
-    def test_rownoczesne_proby_z_wielu_adresow_nie_omijaja_limitu_lacznego(self) -> None:
-        wynik = self.rownoczesne_proby(self.uwierzytelnianie(), [f"10.0.0.{n % 4}" for n in range(16)])
-        self.assertEqual(wynik["zle-haslo"], 10)
-        self.assertEqual(wynik["za-duzo-prob"], 6)
+    def test_rownoczesne_proby_z_wielu_adresow_licza_sie_na_adres(self) -> None:
+        wynik = self.rownoczesne_proby(self.uwierzytelnianie(), [f"10.0.0.{n % 4}" for n in range(24)])
+        self.assertEqual(wynik, Counter({"zle-haslo": 20, "za-duzo-prob": 4}))
 
 
 class TestTokenow(PodstawaUwierzytelniania):

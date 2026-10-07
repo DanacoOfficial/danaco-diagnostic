@@ -7,6 +7,7 @@ operacji na pliku. Operacje tylko do odczytu po zerwanym połączeniu (kod 255) 
 wysyłanie i pobieranie strumieniem, bez trzymania całego pliku w pamięci.
 """
 
+import contextlib
 import json
 import secrets
 import shlex
@@ -29,7 +30,7 @@ LIMIT_OPERACJI_S = 120
 LIMIT_TEKSTU_S = 60
 WAZNOSC_TOKENU_S = 60
 MAKS_TOKENOW = 20
-MAKS_WYSYLANIE_B = 4 * 1024 ** 3
+MAKS_WYSYLANIE_B = 4 * 1000 ** 3  # tyle samo przepuszcza brama Caddy (request_body max_size 4GB)
 KOD_ODMOWY = 2
 OPERACJE_DO_ODCZYTU = frozenset({"lista", "tekst", "szukaj"})
 MAKS_BLAD_B = 4096
@@ -156,13 +157,14 @@ class PlikiSerwerow:
                czas_s: float) -> dict[str, Any]:
         """Przekazuje `rozmiar` bajtów ze `zrodlo` (treść żądania HTTP) do operacji `wyslij` na serwerze."""
         if rozmiar < 0 or rozmiar > MAKS_WYSYLANIE_B:
-            raise BladAkcji("za-duzy", "Plik jest za duży (limit 4 GiB).")
+            raise BladAkcji("za-duzy", "Plik jest za duży (limit 4 GB).")
         proces = self._proces(serwer, "wyslij", {"katalog": katalog, "nazwa": nazwa, "rozmiar": rozmiar, "nadpisz": nadpisz}, wejscie=True)
         assert proces.stdin is not None and proces.stdout is not None and proces.stderr is not None
         bledy: list[bytes] = []
         czytnik = threading.Thread(target=lambda: bledy.append(proces.stderr.read()), daemon=True)  # type: ignore[union-attr]
         czytnik.start()
         pozostalo = rozmiar
+        przerwane = False
         try:
             while pozostalo > 0:
                 kawalek = zrodlo.read(min(1024 * 1024, pozostalo))
@@ -170,16 +172,29 @@ class PlikiSerwerow:
                     break
                 proces.stdin.write(kawalek)
                 pozostalo -= len(kawalek)
-            proces.stdin.close()
-        except (BrokenPipeError, OSError):
-            pass
-        try:
-            wyjscie = proces.stdout.read()
-            proces.wait(timeout=czas_s)
-        except subprocess.TimeoutExpired as blad:
+        except BrokenPipeError:
+            pass  # program na serwerze odmówił (np. plik istnieje) — powód jest w jego odpowiedzi
+        except (OSError, ValueError):
+            przerwane = True  # przeglądarka przestała wysyłać (koniec czasu gniazda albo zerwane połączenie)
+        finally:
+            with contextlib.suppress(OSError):
+                proces.stdin.close()
+        if przerwane:
             proces.kill()
-            raise BladAkcji("blad-wykonania", f"Serwer {serwer} nie odpowiedział na czas.") from blad
+            proces.wait()
+            czytnik.join(5)
+            raise BladAkcji("przerwane", "Przesyłanie zostało przerwane.")
+        wyniki: list[bytes] = []
+        czytnik_wyniku = threading.Thread(target=lambda: wyniki.append(proces.stdout.read()), daemon=True)  # type: ignore[union-attr]
+        czytnik_wyniku.start()
+        czytnik_wyniku.join(czas_s)
+        if czytnik_wyniku.is_alive():
+            proces.kill()
+            proces.wait()
+            raise BladAkcji("blad-wykonania", f"Serwer {serwer} nie odpowiedział na czas.")
+        proces.wait()
         czytnik.join(5)
+        wyjscie = b"".join(wyniki)
         if proces.returncode != 0:
             raise _odmowa(proces.returncode, b"".join(bledy), serwer)
         if pozostalo > 0:

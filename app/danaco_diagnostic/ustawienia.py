@@ -41,7 +41,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
-    "rm_kosz",
+    "rm_kosz", "kosz_zakres", "kosz_wyjatki",
 }
 EMAIL = re.compile(r"^[^@\s]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,}$")
 
@@ -98,6 +98,9 @@ class Ustawienia:
     kosz: Path = Path("/danaco/kosz")
     # Nakładka rm tego serwera, która przenosi do kosza (eksplorator plików usuwa tylko przez nią).
     rm_kosz: Path | None = None
+    # Gdzie nakładka rm naprawdę przenosi do kosza: zakres (None = całe drzewo) i wyjątki kasowane od razu (fnmatch).
+    kosz_zakres: tuple[str, ...] | None = None
+    kosz_wyjatki: tuple[str, ...] = ()
     sesje: Path = Path("/danaco/sesje")
     siec: Siec = field(default_factory=Siec)
     uslugi_restart: tuple[str, ...] = USLUGI_RESTART_DOMYSLNE
@@ -309,6 +312,15 @@ def _sasiedzi(dane: Any) -> tuple[Sasiad, ...]:
     return tuple(wynik)
 
 
+def _sciezki_kosza(dane: dict[str, Any], pole: str, domyslna: tuple[str, ...] | None) -> tuple[str, ...] | None:
+    wartosc = dane.get(pole, domyslna)
+    if wartosc is None:
+        return None
+    if not isinstance(wartosc, (list, tuple)) or not all(isinstance(x, str) and x.startswith("/") for x in wartosc):
+        raise _blad(pole, "musi być listą ścieżek bezwzględnych albo null")
+    return tuple(wartosc)
+
+
 def _poczta(dane: Any) -> Poczta | None:
     if dane is None:
         return None
@@ -369,6 +381,8 @@ def z_slownika(dane: Any) -> Ustawienia:
         srodowiska_kod=_sciezka_lub_nic(dane, "srodowiska_kod", None),
         kosz=_sciezka(dane, "kosz", Path("/danaco/kosz")),
         rm_kosz=_sciezka_lub_nic(dane, "rm_kosz", None),
+        kosz_zakres=_sciezki_kosza(dane, "kosz_zakres", None),
+        kosz_wyjatki=_sciezki_kosza(dane, "kosz_wyjatki", ()) or (),
         sesje=_sciezka(dane, "sesje", Path("/danaco/sesje")),
         siec=_siec(dane.get("siec")),
         uslugi_restart=_lista_tekstow(dane, "uslugi_restart", USLUGI_RESTART_DOMYSLNE),

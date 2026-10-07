@@ -26,15 +26,12 @@ from pathlib import Path
 from typing import Any
 
 from .dziennik import dziennik
-from .kontekst import czas_lokalny
 from .ustawienia import Ustawienia
 
 WAZNOSC_TOKENU_S = 120
 MAKS_TOKENOW = 20
 LIMIT_BLEDOW_ADRESU = 5
 OKNO_BLEDOW_ADRESU_S = 900
-LIMIT_BLEDOW_LACZNIE = 10
-OKNO_BLEDOW_LACZNIE_S = 3600
 ZWLOKA_PO_BLEDZIE_S = 2.0
 MAKS_DLUGOSC_HASLA = 256
 TOLERANCJA_CZASU_S = 30
@@ -49,7 +46,9 @@ MAKS_PROB_KODU = 5
 MAKS_WYSYLEK_KODU = 5
 ODSTEP_WYSYLKI_KODU_S = 30
 WAZNOSC_WYZWANIA_S = 180
-LIMIT_RESETOW_NA_GODZINE = 3
+# Prośby o reset hasła: limit na adres i wyższy łączny, żeby obcy adres nie zablokował resetu właścicielowi.
+LIMIT_RESETOW_ADRESU_NA_GODZINE = 3
+LIMIT_RESETOW_NA_GODZINE = 20
 
 
 class BladAkcji(Exception):
@@ -120,11 +119,9 @@ class Uwierzytelnianie:
         self._tokeny: OrderedDict[str, Token] = OrderedDict()
         self._sesje: OrderedDict[str, Sesja] = OrderedDict()
         self._wstepne: OrderedDict[str, LogowanieWstepne] = OrderedDict()
-        self._resety: deque[float] = deque()
+        self._resety: deque[tuple[float, str]] = deque()
         self._bledy_adresow: dict[str, deque[float]] = {}
         self._blokady_adresow: dict[str, float] = {}
-        self._bledy_lacznie: deque[float] = deque()
-        self._blokada_lacznie = 0.0
         self.zwloka_po_bledzie_s = ZWLOKA_PO_BLEDZIE_S
 
     # --- moduł hasła ---------------------------------------------------------------------------
@@ -163,30 +160,16 @@ class Uwierzytelnianie:
             return False, "Nie udało się odczytać hasła właściciela.", "akcje-niedostepne"
         if zapis is None:
             return False, "Hasło właściciela nie jest ustawione (ustaw je poleceniem /haslo-ustaw w sesji Claude).", "haslo-nieustawione"
-        odblokowanie = self._odblokowanie_lacznie()
-        if odblokowanie is not None:
-            return False, f"Zbyt wiele błędnych haseł — naprawy odblokują się o {czas_lokalny(odblokowanie)}.", "za-duzo-prob"
         return True, None, None
 
     # --- limit prób ----------------------------------------------------------------------------
 
-    def _odblokowanie_lacznie(self) -> float | None:
-        with self._blokada:
-            teraz = self._zegar()
-            if self._blokada_lacznie > teraz:
-                return self._zegar_unix() + (self._blokada_lacznie - teraz)
-            return None
-
     def sprawdz_blokady(self, zrodlo: str) -> None:
-        """Odmowa `za-duzo-prob` (z czasem odblokowania), gdy ten adres albo wszystkie akcje są zablokowane."""
+        """Odmowa `za-duzo-prob` (z czasem odblokowania), gdy ten adres jest zablokowany. Blokady są tylko na adres:
+        blokada wszystkich naprawiałaby jedną rzecz, a psuła drugą — obcy mógłby nią odciąć właściciela od logowania."""
         with self._blokada:
             teraz = self._zegar()
             self._blokady_adresow = {a: do for a, do in self._blokady_adresow.items() if do > teraz}
-            if self._blokada_lacznie > teraz:
-                raise BladAkcji(
-                    "za-duzo-prob", "Zbyt wiele błędnych haseł. Wszystkie naprawy są wstrzymane — spróbuj później.",
-                    odblokowanie=_iso(self._zegar_unix() + self._blokada_lacznie - teraz),
-                )
             do = self._blokady_adresow.get(zrodlo, 0.0)
             if do > teraz:
                 raise BladAkcji(
@@ -204,12 +187,6 @@ class Uwierzytelnianie:
             if len(adres) >= LIMIT_BLEDOW_ADRESU:
                 self._blokady_adresow[zrodlo] = teraz + OKNO_BLEDOW_ADRESU_S
                 adres.clear()
-            self._bledy_lacznie.append(teraz)
-            while self._bledy_lacznie and teraz - self._bledy_lacznie[0] > OKNO_BLEDOW_LACZNIE_S:
-                self._bledy_lacznie.popleft()
-            if len(self._bledy_lacznie) >= LIMIT_BLEDOW_LACZNIE:
-                self._blokada_lacznie = teraz + OKNO_BLEDOW_LACZNIE_S
-                self._bledy_lacznie.clear()
 
     def _wyczysc_bledy_adresu(self, zrodlo: str) -> None:
         with self._blokada:
@@ -309,16 +286,17 @@ class Uwierzytelnianie:
         return token
 
     def rozpocznij_reset(self, zrodlo: str) -> str:
-        """Logowanie wstępne bez hasła, tylko do ustawienia nowego hasła kodem z e-maila (najwyżej 3 na godzinę)."""
+        """Logowanie wstępne bez hasła, tylko do ustawienia nowego hasła kodem z e-maila (najwyżej 3 na godzinę z adresu)."""
         self.sprawdz_blokady(zrodlo)
         token = secrets.token_urlsafe(32)
         with self._blokada:
             teraz = self._zegar()
-            while self._resety and teraz - self._resety[0] > 3600:
+            while self._resety and teraz - self._resety[0][0] > 3600:
                 self._resety.popleft()
-            if len(self._resety) >= LIMIT_RESETOW_NA_GODZINE:
+            z_adresu = sum(1 for _, adres in self._resety if adres == zrodlo)
+            if z_adresu >= LIMIT_RESETOW_ADRESU_NA_GODZINE or len(self._resety) >= LIMIT_RESETOW_NA_GODZINE:
                 raise BladAkcji("kod-limit", "Wysłano już kilka próśb o zmianę hasła. Spróbuj za godzinę.")
-            self._resety.append(teraz)
+            self._resety.append((teraz, zrodlo))
             for stary in [k for k, wpis in self._wstepne.items() if wpis.wygasa <= teraz]:
                 del self._wstepne[stary]
             while len(self._wstepne) >= MAKS_LOGOWAN_WSTEPNYCH:

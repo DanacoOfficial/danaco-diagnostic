@@ -243,6 +243,7 @@ http.createServer((zadanie, wynik) => {
       }
       case "/api/pliki/usun": {
         const s = cialo.sciezka;
+        if (s.startsWith("/etc/caddy/") && !cialo.trwale) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "bez-kosza", komunikat: `${s} nie trafi do kosza na tym serwerze — usunięcie byłoby trwałe.` });
         const katalog = s.slice(0, s.lastIndexOf("/")) || "/";
         pliki[katalog] = pliki[katalog].filter((n) => n !== s.slice(s.lastIndexOf("/") + 1));
         licznik.usunietyPlik = s;

@@ -180,7 +180,10 @@ krok_prawa() {
 	find "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs" -type d -exec chmod 0755 {} + -exec chmod g-s {} +
 	find "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs" -type f -exec chmod 0644 {} +
 	chmod 0644 "$WYJSCIE/README.md"
+	# Programy uruchamiane bezpośrednio: instalator, narzędzie wydań i test od początku do końca.
 	chmod 0755 "$WYJSCIE/app/danaco-diagnostic-zainstaluj"
+	[ ! -f "$WYJSCIE/app/danaco-diagnostic-wydanie" ] || chmod 0755 "$WYJSCIE/app/danaco-diagnostic-wydanie"
+	[ ! -f "$WYJSCIE/app/testy/e2e/uruchom.sh" ] || chmod 0755 "$WYJSCIE/app/testy/e2e/uruchom.sh"
 }
 
 krok_ustawienia() {

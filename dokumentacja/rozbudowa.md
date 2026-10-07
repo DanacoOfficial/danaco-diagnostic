@@ -29,7 +29,7 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
 | 2 | Profil właściciela: hasło, e-mail, reset przez e-mail, urządzenia | gotowe, wdrożone (`f691d00`) |
 | 3 | Serwery danaco-system, danaco-web, danaco-data i „Dodaj serwer” | gotowe, wdrożone na 5 serwerów |
 | 4 | Eksplorator plików | gotowe, wdrożone na 5 serwerów |
-| 5 | Kopie zapasowe i przywracanie (zależy od działającego agenta Veeam na serwerach) | do zrobienia |
+| 5 | Kopie zapasowe i przywracanie | stan kopii i alarm gotowe; przywracanie plików czeka na pierwszą udaną kopię Veeam |
 
 ## Dziennik
 - 06.10.2026 ok. 19:20 UTC: repozytorium wysłane na GitHub (`main`, tag `danaco-diagnostic-v1.0.0`);
@@ -199,6 +199,16 @@ Do zrobienia w etapie 1, po kolei:
 
 - 07.10.2026: pierwsze wydanie przez nowy proces — `54802d8` (testy 379 OK z przeglądarką, przedsionek 28/28 OK,
   produkcja danaco-nexus i danaco-server).
+
+- 07.10.2026: wydania `54802d8`, `591d0a1` przez przedsionek (28/28), próba cofnięcia i powrotu.
+- 07.10.2026: weryfikacja niezależnym agentem (raport: `/danaco/wymiana/admin/raport-weryfikacji-diagnostyki.md`)
+  i poprawki: trasy profilu, serwerów i plików wymagają sesji także od narzędzi lokalnych (wcześniej proces na
+  danaco-nexus mógł m.in. przez „Dodaj serwer” wysłać klucz serwerów pod obcy adres — klucz wymieniony); poczta o
+  alarmie nie powtarza się po restarcie; przerwane wysyłanie pliku nie zawiesza wątku; brak łącznej blokady logowania
+  (obcy nie odetnie właściciela), reset hasła z limitem na adres; usuwanie poza koszem tylko po „Usuń na stałe”
+  (`kosz_zakres`, `kosz_wyjatki`), szersza ochrona katalogów; drobne (katalogi wersji tylko do odczytu, bity
+  wykonania po instalacji, limit 4 GB, kopie tylko typu Backup, opisy katalogów, sprzątanie testu przez kosz).
+  Zostaje: brama na 127.0.0.1:9182 ufa X-Forwarded-For od procesów lokalnych (tylko obejście limitu prób z tego serwera).
 
 ## Projekt etapu 5 (rozpoznanie 06.10 ok. 20:55 UTC)
 - danaco-nexus i danaco-server: agent Veeam działa (zarządzany z portalu OVH, tryb tylko do odczytu), zadania

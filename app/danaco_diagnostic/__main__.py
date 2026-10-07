@@ -95,7 +95,8 @@ def polecenie_wykonaj_podpisane(ustawienia: Ustawienia, _: argparse.Namespace) -
 
 def polecenie_pliki(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
     """Operacja eksploratora plików zlecona przez serwer naprawczy (opis w module eksplorator)."""
-    return eksplorator.main(argumenty.operacja, argumenty.parametry, ustawienia.rm_kosz)
+    kosz = eksplorator.ZasadyKosza(ustawienia.rm_kosz, ustawienia.kosz_zakres, ustawienia.kosz_wyjatki)
+    return eksplorator.main(argumenty.operacja, argumenty.parametry, kosz)
 
 
 def polecenie_sprawdz(ustawienia: Ustawienia, _: argparse.Namespace) -> int:

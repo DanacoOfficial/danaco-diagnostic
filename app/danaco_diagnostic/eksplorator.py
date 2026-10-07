@@ -7,6 +7,7 @@ na stdout; pobranie wypisuje wiersz JSON z nazwą i rozmiarem, a po nim surowe b
 `{"kod", "komunikat"}` na stderr i kod wyjścia 2. Usuwanie idzie wyłącznie przez nakładkę rm serwera (`rm_kosz`).
 """
 
+import fnmatch
 import grp
 import json
 import mimetypes
@@ -17,6 +18,7 @@ import stat
 import subprocess
 import sys
 import time
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, BinaryIO
@@ -34,11 +36,31 @@ LIMIT_SZUKANIA_S = 20.0
 POMIJANE_PRZY_SZUKANIU = frozenset({"/proc", "/sys", "/dev", "/run"})
 # Podgląd w przeglądarce: tylko typy, które przeglądarka pokaże bezpiecznie (bez HTML i SVG ze skryptami).
 TYPY_PODGLADU = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp", "application/pdf"})
-# Katalogi, których eksplorator nie usuwa i nie przemianowuje (całe drzewa systemu i danych).
+# Katalogi, których eksplorator nie usuwa i nie przemianowuje: każdy katalog najwyższego poziomu (/etc, /usr,
+# /danaco-projects…), katalogi pod /usr i poniższe katalogi systemu.
 CHRONIONE = frozenset({
-    "/", "/bin", "/boot", "/dev", "/etc", "/home", "/lib", "/lib32", "/lib64", "/proc", "/root", "/run", "/sbin",
-    "/sys", "/usr", "/var", "/opt", "/srv", "/tmp", "/danaco",
+    "/etc/ssh", "/etc/systemd", "/etc/danaco", "/etc/caddy", "/etc/sudoers.d", "/var/lib", "/var/log", "/boot/efi",
+    "/root/.ssh", "/danaco/programy", "/danaco/uslugi", "/danaco/kosz",
 })
+
+
+@dataclass(frozen=True)
+class ZasadyKosza:
+    """Jak nakładka rm tego serwera traktuje ścieżki: `zakres` (None = całe drzewo) trafia do kosza, poza zakresem
+    i we `wyjatki` (wzorce fnmatch) nakładka kasuje od razu."""
+
+    program: Path | None
+    zakres: tuple[str, ...] | None = None
+    wyjatki: tuple[str, ...] = ()
+
+    def do_kosza(self, p: str) -> bool:
+        pelna = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
+        przodkowie = [pelna]
+        while przodkowie[-1] != "/":
+            przodkowie.append(os.path.dirname(przodkowie[-1]))
+        if self.zakres is not None and not any(a == z.rstrip("/") for a in przodkowie for z in self.zakres):
+            return False
+        return not any(fnmatch.fnmatchcase(a, w) for a in przodkowie for w in self.wyjatki)
 
 
 class BladPliku(Exception):
@@ -63,7 +85,7 @@ def nazwa_pliku(tekst: Any) -> str:
 
 
 def _chroniona(p: str) -> None:
-    if p in CHRONIONE:
+    if p == "/" or p.count("/") == 1 or p in CHRONIONE or fnmatch.fnmatchcase(p, "/usr/*"):
         raise BladPliku("sciezka-chroniona", f"Katalogu {p} nie można usunąć ani zmienić jego nazwy.")
 
 
@@ -268,21 +290,26 @@ def zmien_nazwe(p: str, nowa: str) -> dict[str, Any]:
     return {"sciezka": cel}
 
 
-def usun(p: str, rm_kosz: Path | None) -> dict[str, Any]:
+def usun(p: str, kosz: ZasadyKosza, trwale: bool = False) -> dict[str, Any]:
+    """Usunięcie przez nakładkę rm serwera. Gdy ścieżka nie trafi do kosza (poza jego zakresem albo w wyjątkach),
+    bez `trwale` odmowa `bez-kosza` — strona pyta wtedy osobno o trwałe usunięcie."""
     _chroniona(p)
     if not os.path.lexists(p):
         raise BladPliku("nie-ma", f"Nie ma {p}.")
-    if rm_kosz is None or not os.access(rm_kosz, os.X_OK):
+    if kosz.program is None or not os.access(kosz.program, os.X_OK):
         raise BladPliku("kosz-niedostepny", "Na tym serwerze nie ma kosza, więc eksplorator nie usuwa plików.")
+    do_kosza = kosz.do_kosza(p)
+    if not do_kosza and not trwale:
+        raise BladPliku("bez-kosza", f"{p} nie trafi do kosza na tym serwerze — usunięcie byłoby trwałe.")
     try:
-        wynik = subprocess.run([str(rm_kosz), "-r", "--", p], capture_output=True, timeout=LIMIT_USUWANIA_S, check=False,
+        wynik = subprocess.run([str(kosz.program), "-r", "--", p], capture_output=True, timeout=LIMIT_USUWANIA_S, check=False,
                                stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as blad:
         raise BladPliku("usuwanie-nieudane", f"Nie udało się usunąć {p}.") from blad
     if wynik.returncode != 0 or os.path.lexists(p):
         opis = wynik.stderr.decode("utf-8", "replace").strip().splitlines()
         raise BladPliku("usuwanie-nieudane", (opis[-1] if opis else f"Nie udało się usunąć {p}.")[:300])
-    return {"sciezka": p}
+    return {"sciezka": p, "kosz": do_kosza}
 
 
 def szukaj(p: str, wzor: Any) -> dict[str, Any]:
@@ -346,7 +373,7 @@ def wyslij(katalog_docelowy: str, nazwa: str, rozmiar: Any, nadpisz: bool, wejsc
     return {"sciezka": os.path.join(katalog_docelowy, nazwa), "rozmiar": rozmiar}
 
 
-def wykonaj(operacja: str, parametry: Any, rm_kosz: Path | None, wejscie: BinaryIO, wyjscie: BinaryIO) -> dict[str, Any] | None:
+def wykonaj(operacja: str, parametry: Any, kosz: ZasadyKosza, wejscie: BinaryIO, wyjscie: BinaryIO) -> dict[str, Any] | None:
     """Jedna operacja z wiersza poleceń; `None` oznacza, że wynik (pobranie) poszedł już na `wyjscie`."""
     if not isinstance(parametry, dict):
         raise BladPliku("dane-niepoprawne", "Niepoprawne parametry.")
@@ -368,7 +395,7 @@ def wykonaj(operacja: str, parametry: Any, rm_kosz: Path | None, wejscie: Binary
     if operacja == "nazwa":
         return zmien_nazwe(p, parametry.get("nowa"))
     if operacja == "usun":
-        return usun(p, rm_kosz)
+        return usun(p, kosz, parametry.get("trwale") is True)
     if operacja == "pobierz":
         pobierz(p, wyjscie, parametry.get("podglad") is True)
         return None
@@ -377,13 +404,13 @@ def wykonaj(operacja: str, parametry: Any, rm_kosz: Path | None, wejscie: Binary
     raise BladPliku("operacja-nieznana", f"Nieznana operacja: {operacja}.")
 
 
-def main(operacja: str, parametry_json: str, rm_kosz: Path | None) -> int:
+def main(operacja: str, parametry_json: str, kosz: ZasadyKosza) -> int:
     try:
         try:
             parametry = json.loads(parametry_json)
         except ValueError as blad:
             raise BladPliku("dane-niepoprawne", "Parametry nie są poprawnym JSON.") from blad
-        wynik = wykonaj(operacja, parametry, rm_kosz, sys.stdin.buffer, sys.stdout.buffer)
+        wynik = wykonaj(operacja, parametry, kosz, sys.stdin.buffer, sys.stdout.buffer)
     except BladPliku as odmowa:
         sys.stderr.buffer.write(json.dumps({"kod": odmowa.kod, "komunikat": odmowa.komunikat}, ensure_ascii=False).encode("utf-8"))
         return KOD_ODMOWY

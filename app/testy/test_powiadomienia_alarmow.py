@@ -59,7 +59,7 @@ class TestPowiadomienAlarmow(PrzypadekZKatalogiem):
 
     def test_alarm_ktory_minal_moze_wrocic(self) -> None:
         self.sprawdz_po_czasie(self.stan(self.alarm()))
-        self.p.sprawdz(self.stan())
+        self.sprawdz_po_czasie(self.stan())  # alarmu nie ma przez cały czas karencji
         self.assertEqual(self.sprawdz_po_czasie(self.stan(self.alarm())), ["danaco-nexus|kopie:brak:krytyczny"])
         self.assertEqual(len(self.wyslane), 2)
 
@@ -70,3 +70,15 @@ class TestPowiadomienAlarmow(PrzypadekZKatalogiem):
         self.assertEqual(self.sprawdz_po_czasie(self.stan(self.alarm())), [])
         self.p.poczta._wyslij_smtp = self.wyslane.append
         self.assertEqual(self.p.sprawdz(self.stan(self.alarm())), ["danaco-nexus|kopie:brak:krytyczny"])
+
+    def test_restart_uslugi_nie_wysyla_poczty_ponownie(self) -> None:
+        self.sprawdz_po_czasie(self.stan(self.alarm()))
+        self.assertEqual(len(self.wyslane), 1)
+        po_restarcie = PowiadomieniaAlarmow(self.plik, self.p.poczta, lambda: "wlasciciel@example.pl", zegar=self.zegar)
+        self.zegar.przesun(60)
+        po_restarcie.sprawdz({"serwery": {}})  # zaraz po starcie usługa nie zna jeszcze stanu serwerów
+        self.zegar.przesun(60)
+        po_restarcie.sprawdz(self.stan(self.alarm()))
+        self.zegar.przesun(200)
+        self.assertEqual(po_restarcie.sprawdz(self.stan(self.alarm())), [])
+        self.assertEqual(len(self.wyslane), 1)

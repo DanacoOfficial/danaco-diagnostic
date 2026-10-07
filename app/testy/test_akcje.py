@@ -472,13 +472,14 @@ class TestPrzepływuIDziennika(PodstawaAkcji):
         self.assertRegex(kontekst.exception.dodatkowe["odblokowanie"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertTrue(self.przygotuj("zwolnij-pamiec-podreczna", zrodlo="10.0.0.2")["ok"])
 
-    def test_przygotowanie_przy_blokadzie_wszystkich_akcji_podaje_czas_odblokowania(self) -> None:
-        for numer in range(10):
-            self.kod_bledu(self.uw.sprawdz_haslo, "zle-haslo-xx", f"10.0.1.{numer}")
+    def test_przygotowanie_przy_blokadzie_adresu_podaje_czas_odblokowania(self) -> None:
+        for _ in range(5):
+            self.kod_bledu(self.uw.sprawdz_haslo, "zle-haslo-xx", "10.0.2.1")
         with self.assertRaises(BladAkcji) as kontekst:
             self.przygotuj("zwolnij-pamiec-podreczna", zrodlo="10.0.2.1")
         self.assertEqual(kontekst.exception.kod, "za-duzo-prob")
         self.assertIn("odblokowanie", kontekst.exception.dodatkowe)
+        self.przygotuj("zwolnij-pamiec-podreczna", zrodlo="10.0.2.2")
 
 
 class TestAkcjiNaDrugimSerwerze(PodstawaAkcji):

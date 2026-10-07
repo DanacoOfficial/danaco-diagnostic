@@ -16,7 +16,9 @@ chmod 0755 "$ROBOCZY"
 sprzatanie() {
 	sudo -n systemctl stop "$JEDNOSTKA" 2>/dev/null || true
 	sudo -n systemctl reset-failed "$JEDNOSTKA" 2>/dev/null || true
-	sudo -n /usr/bin/rm -rf -- "${ROBOCZY:?}"
+	# Pliki usługi próbnej należą do roota: przejmuje je konto testu, a rm przenosi katalog do kosza (zasada serwera).
+	sudo -n chown -R "$(id -u):$(id -g)" -- "${ROBOCZY:?}"
+	rm -r -- "${ROBOCZY:?}"
 }
 trap sprzatanie EXIT
 

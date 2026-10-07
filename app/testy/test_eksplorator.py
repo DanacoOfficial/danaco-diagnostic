@@ -78,26 +78,42 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertEqual(self.kod(e.zmien_nazwe, self.k + "/c.txt", "A-katalog"), "istnieje")
         for zla in ("", "..", "a/b", "x\x00"):
             self.assertEqual(self.kod(e.zmien_nazwe, self.k + "/c.txt", zla), "nazwa-niepoprawna")
-        for chroniona in ("/", "/etc", "/danaco"):
+        for chroniona in ("/", "/etc", "/danaco", "/danaco-projects", "/danaco-services", "/usr/lib", "/etc/ssh", "/var/lib"):
             self.assertEqual(self.kod(e.zmien_nazwe, chroniona, "x"), "sciezka-chroniona")
-            self.assertEqual(self.kod(e.usun, chroniona, Path("/bin/true")), "sciezka-chroniona")
+            self.assertEqual(self.kod(e.usun, chroniona, e.ZasadyKosza(Path("/bin/true"))), "sciezka-chroniona")
 
     def test_usuwanie_tylko_przez_nakladke_kosza(self) -> None:
-        self.assertEqual(self.kod(e.usun, self.k + "/b.txt", None), "kosz-niedostepny")
+        self.assertEqual(self.kod(e.usun, self.k + "/b.txt", e.ZasadyKosza(None)), "kosz-niedostepny")
         kosz = self.katalog / "kosz"
         kosz.mkdir()
         nakladka = self.katalog / "rm-kosz"
         nakladka.write_text(f'#!/bin/sh\n[ "$1" = -r ] && [ "$2" = -- ] && exec mv -- "$3" {shlex.quote(str(kosz))}/\nexit 9\n', encoding="utf-8")
         nakladka.chmod(0o755)
-        e.usun(self.k + "/A-katalog", nakladka)
+        self.assertEqual(e.usun(self.k + "/A-katalog", e.ZasadyKosza(nakladka))["kosz"], True)
         self.assertTrue((kosz / "A-katalog").is_dir())
         self.assertFalse((self.katalog / "A-katalog").exists())
         zla = self.katalog / "rm-zly"
         zla.write_text("#!/bin/sh\necho 'rm: brak miejsca' >&2\nexit 1\n", encoding="utf-8")
         zla.chmod(0o755)
         with self.assertRaises(BladPliku) as kontekst:
-            e.usun(self.k + "/b.txt", zla)
+            e.usun(self.k + "/b.txt", e.ZasadyKosza(zla))
         self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat), ("usuwanie-nieudane", "rm: brak miejsca"))
+
+    def test_poza_koszem_tylko_po_potwierdzeniu_trwalego_usuniecia(self) -> None:
+        nakladka = self.katalog / "rm-kasuje"
+        nakladka.write_text('#!/bin/sh\nexec rm -r -- "$3"\n', encoding="utf-8")
+        nakladka.chmod(0o755)
+        zakres = e.ZasadyKosza(nakladka, zakres=("/danaco-projects",))
+        self.assertFalse(zakres.do_kosza(self.k + "/b.txt"))
+        self.assertTrue(zakres.do_kosza("/danaco-projects/a/b"))
+        self.assertEqual(self.kod(e.usun, self.k + "/b.txt", zakres), "bez-kosza")
+        self.assertTrue((self.katalog / "b.txt").exists())
+        self.assertEqual(e.usun(self.k + "/b.txt", zakres, trwale=True)["kosz"], False)
+        self.assertFalse((self.katalog / "b.txt").exists())
+        wyjatki = e.ZasadyKosza(nakladka, wyjatki=("/tmp", "/danaco-user/*/tmp"))
+        self.assertFalse(wyjatki.do_kosza("/tmp/x/y"))
+        self.assertFalse(wyjatki.do_kosza("/danaco-user/admin/tmp/plik"))
+        self.assertTrue(wyjatki.do_kosza("/danaco-user/admin/praca/plik"))
 
     def test_pobranie_z_naglowkiem(self) -> None:
         wyjscie = io.BytesIO()
@@ -197,3 +213,37 @@ class TestSzukaniaIPodgladu(PrzypadekZKatalogiem):
         with self.assertRaises(BladPliku) as kontekst:
             e.pobierz(str(self.katalog / "strona.html"), io.BytesIO(), podglad=True)
         self.assertEqual(kontekst.exception.kod, "podglad-niedostepny")
+
+
+class TestPrzerwanegoWysylania(PrzypadekZKatalogiem):
+    def test_zerwane_polaczenie_konczy_proces_zamiast_wisiec(self) -> None:
+        import socket
+        import subprocess
+        import threading
+        u = ustawienia_probne(self.katalog)
+        p = PlikiSerwerow(lambda: u, mock.Mock())
+        # Proces czeka na całe wejście jak `pliki wyslij`; zrodlo zgłasza koniec czasu gniazda w połowie.
+        p._uruchom = lambda polecenie, **opcje: subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.buffer.read(); print('{}')"], **opcje)
+
+        class Gniazdo:
+            def __init__(self) -> None:
+                self.odczyty = 0
+
+            def read(self, _ile: int) -> bytes:
+                self.odczyty += 1
+                if self.odczyty > 1:
+                    raise socket.timeout("timed out")
+                return b"x" * 10
+
+        wynik: list[str] = []
+
+        def wyslij() -> None:
+            try:
+                p.wyslij("danaco-nexus", "/tmp", "a.bin", 100, False, Gniazdo(), 5)
+            except BladAkcji as blad:
+                wynik.append(blad.kod)
+        watek = threading.Thread(target=wyslij, daemon=True)
+        watek.start()
+        watek.join(10)
+        self.assertFalse(watek.is_alive(), "wątek wysyłania zawisł")
+        self.assertEqual(wynik, ["przerwane"])

@@ -920,7 +920,7 @@ const app = {
   logowanie: { krok: "haslo" },
   profil: { dane: null, trwa: false, blad: null, pobrano: 0, formularz: {}, komunikaty: {}, zajete: null },
   pliki: { klucz: null, dane: null, blad: null, trwa: false, zajete: null, komunikat: null, zmianaNazwy: null, usuwany: null, nowy: null, wysylanie: null, zastap: null, przejdz: null,
-    zaznaczone: new Set(), usuwanieZaznaczonych: false, szukanie: { wzor: "", trwa: false, wynik: null, blad: null } },
+    zaznaczone: new Set(), usuwanieZaznaczonych: false, bezKosza: null, szukanie: { wzor: "", trwa: false, wynik: null, blad: null } },
   edycja: { klucz: null, dane: null, blad: null, trwa: false, tresc: "", zapisywanie: false, komunikat: null, podglad: null },
   serwery: { formularz: { konto: "admin" }, dodawanie: null, blad: null, zajete: false, pobrano: false, czasomierz: null, usuwany: null, bladUsuwania: null },
   petla: null,
@@ -4360,7 +4360,7 @@ function trescPomocy(rozdzial) {
       h("p", null, "Żółty z logo Danaco Group jest tylko akcentem wyglądu i nigdy nie oznacza stanu."),
     ],
     naprawy: [
-      h("p", null, "Strona wymaga zalogowania hasłem właściciela. Po zalogowaniu działa wszystko, także naprawy, bez kolejnych haseł. Po godzinie bez żadnego kliknięcia albo po zamknięciu karty trzeba zalogować się ponownie; kłódka u góry strony wylogowuje od razu. Ponowne uruchomienie całego serwera wymaga dodatkowo wpisania jego nazwy. Każdą naprawę potwierdzasz w oknie, w którym zobaczysz, co się stanie, jakie jest ryzyko i czy da się to cofnąć. Hasło jest sprawdzane na serwerze danaco-nexus, nie jest zapisywane i nie trafia do dziennika. Po pięciu błędnych próbach z jednego adresu naprawy blokują się na 15 minut, a po dziesięciu błędnych próbach w ciągu godziny — dla wszystkich na godzinę. Każda naprawa trafia do dziennika."),
+      h("p", null, "Strona wymaga zalogowania hasłem właściciela. Po zalogowaniu działa wszystko, także naprawy, bez kolejnych haseł. Po godzinie bez żadnego kliknięcia albo po zamknięciu karty trzeba zalogować się ponownie; kłódka u góry strony wylogowuje od razu. Ponowne uruchomienie całego serwera wymaga dodatkowo wpisania jego nazwy. Każdą naprawę potwierdzasz w oknie, w którym zobaczysz, co się stanie, jakie jest ryzyko i czy da się to cofnąć. Hasło jest sprawdzane na serwerze danaco-nexus, nie jest zapisywane i nie trafia do dziennika. Po pięciu błędnych próbach z jednego adresu logowanie z tego adresu blokuje się na 15 minut. Każda naprawa trafia do dziennika."),
       h("dl", { klasa: "slownik" },
         naprawa("Zakończ proces", "Kończy jeden proces: najpierw prosi go o zamknięcie, po 10 sekundach wymusza.", "niskie", "Nie da się cofnąć. Ryzyko zależy od procesu: niskie dla zbędnych, średnie dla zwykłych, wysokie dla głównych procesów usług, kontenerów i maszyn."),
         naprawa("Uruchom ponownie (usługa)", "Zatrzymuje usługę i uruchamia ją od nowa; na kilka sekund przestaje odpowiadać.", "srednie", "Usługa wraca do pracy sama."),
@@ -4827,10 +4827,11 @@ function wierszPliku(t, w) {
   }
   let akcje;
   if (pl.usuwany === w.nazwa) {
-    akcje = h("span", { klasa: "rzad-przyciskow", klucz: "akcje-usun" },
+    const trwale = pl.bezKosza === w.nazwa;
+    akcje = h("span", { klasa: "rzad-przyciskow", klucz: "akcje-usun" + (trwale ? "-trwale" : "") },
       h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null,
-        onclick: () => dzialaniePliku("usun|" + w.nazwa, "/api/pliki/usun", { serwer: t.serwer, sciezka }, "Przeniesiono do kosza: " + w.nazwa + ".") }, pl.zajete ? "Chwileczkę…" : "Usuń"),
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwany = null; odswiezWidok(); } }, "Anuluj"));
+        onclick: () => usunPlik(t, w.nazwa, trwale) }, pl.zajete ? "Chwileczkę…" : (trwale ? "Usuń na stałe" : "Usuń")),
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwany = null; pl.bezKosza = null; odswiezWidok(); } }, "Anuluj"));
   } else {
     akcje = h("span", { klasa: "akcje-pliku", klucz: "akcje" },
       w.typ === "plik" ? h("button", { type: "button", klasa: "link-akcji", onclick: () => pobierzPlik(t.serwer, sciezka) }, "Pobierz") : null,
@@ -4962,6 +4963,27 @@ function trescWynikowSzukania(t, wynik) {
           h("td", { klasa: "kol-data" }, dataGodzina(w.zmieniono) || "—"));
       }))));
 }
+async function usunPlik(t, nazwa, trwale) {
+  const pl = app.pliki;
+  if (pl.zajete) return;
+  pl.zajete = "usun|" + nazwa;
+  pl.komunikat = null;
+  odswiezWidok();
+  const w = await zapytaniePlikow("/api/pliki/usun", { serwer: t.serwer, sciezka: polaczSciezke(t.sciezka, nazwa), trwale: !!trwale });
+  pl.zajete = null;
+  if (w.ok) {
+    pl.usuwany = null;
+    pl.bezKosza = null;
+    pl.komunikat = { ok: true, tekst: w.dane.kosz === false ? "Usunięto na stałe: " + nazwa + "." : "Przeniesiono do kosza: " + nazwa + "." };
+    odswiezListe();
+  } else if (w.kod === "bez-kosza") {
+    pl.bezKosza = nazwa;
+    pl.komunikat = { ok: false, tekst: "Ten plik nie trafi do kosza na tym serwerze. Jeśli na pewno chcesz go usunąć, kliknij „Usuń na stałe”." };
+  } else if (w.blad) {
+    pl.komunikat = { ok: false, tekst: w.blad };
+  }
+  odswiezWidok();
+}
 async function usunZaznaczone(serwer, katalog, nazwy) {
   const pl = app.pliki;
   if (pl.zajete) return;
@@ -4971,7 +4993,7 @@ async function usunZaznaczone(serwer, katalog, nazwy) {
   const nieudane = [];
   for (const nazwa of nazwy) {
     const w = await zapytaniePlikow("/api/pliki/usun", { serwer, sciezka: polaczSciezke(katalog, nazwa) });
-    if (!w.ok) nieudane.push(nazwa + (w.blad ? ": " + w.blad : ""));
+    if (!w.ok) nieudane.push(nazwa + (w.kod === "bez-kosza" ? ": nie ma kosza, usuń pojedynczo" : (w.blad ? ": " + w.blad : "")));
   }
   pl.zajete = null;
   pl.usuwanieZaznaczonych = false;

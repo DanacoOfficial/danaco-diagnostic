@@ -70,6 +70,7 @@ STATUSY_BLEDOW = {
     "przerwane": HTTPStatus.BAD_REQUEST,
     "blad-systemu": HTTPStatus.INTERNAL_SERVER_ERROR,
     "podglad-niedostepny": HTTPStatus.CONFLICT,
+    "bez-kosza": HTTPStatus.CONFLICT,
 }
 NAGLOWKI_STALE = (
     ("Cache-Control", "no-store"),
@@ -226,6 +227,12 @@ class Obsluga(BaseHTTPRequestHandler):
         self.usluga.uwierzytelnianie.sprawdz_sesje(klucz, self.zrodlo(), aktywnosc)
         return True
 
+    def _wymagaj_sesji(self, aktywnosc: bool) -> None:
+        """Ważna sesja bez wyjątku dla narzędzi lokalnych: profil, serwery i pliki zmieniają tylko zalogowani
+        (inaczej każdy proces na tym serwerze mógłby np. wysłać klucz serwerów pod obcy adres przez „Dodaj serwer”)."""
+        if not self._zalogowany(aktywnosc):
+            raise BladAkcji("sesja-wygasla", "Zaloguj się na stronie diagnostyki.")
+
     # --- trasy ---------------------------------------------------------------------------------
 
     def _zdrowie(self) -> None:
@@ -291,20 +298,20 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _opcje_urzadzenia(self) -> None:
         self._zadanie_akcji("urzadzenie")
-        self._zalogowany(aktywnosc=True)
+        self._wymagaj_sesji(aktywnosc=True)
         self._json(self.usluga.logowanie.opcje_urzadzenia(self._klucz_sesji(), self.zrodlo(), self.headers.get("Origin")))
 
     def _profil_zalogowany(self, zdarzenie: str) -> dict[str, Any]:
         zadanie = self._zadanie_akcji(zdarzenie)
-        self._zalogowany(aktywnosc=True)
+        self._wymagaj_sesji(aktywnosc=True)
         return zadanie
 
     def _profil(self) -> None:
-        self._zalogowany(aktywnosc=False)
+        self._wymagaj_sesji(aktywnosc=False)
         self._json(self.usluga.logowanie.widok_profilu(self._klucz_sesji(), self.zrodlo(), self.headers.get("Origin")))
 
     def _dodawanie_serwera(self) -> None:
-        self._zalogowany(aktywnosc=False)
+        self._wymagaj_sesji(aktywnosc=False)
         self._json({"ok": True, "dodawanie": self.usluga.dodawanie.stan()})
 
     def _dodaj_serwer(self) -> None:
@@ -321,8 +328,7 @@ class Obsluga(BaseHTTPRequestHandler):
     def _pliki_zalogowany(self, zdarzenie: str, maks_b: int = MAKS_TRESC_B) -> tuple[dict[str, Any], str]:
         """Treść żądania eksploratora i serwer docelowy; wymaga sesji (bez wyjątku dla narzędzi lokalnych)."""
         zadanie = self._zadanie_akcji(zdarzenie, maks_b)
-        if not self._zalogowany(aktywnosc=True):
-            raise BladAkcji("sesja-wygasla", "Zaloguj się, żeby przeglądać pliki.")
+        self._wymagaj_sesji(aktywnosc=True)
         serwer = zadanie.get("serwer")
         if not isinstance(serwer, str):
             raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
@@ -330,7 +336,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _pliki_zmiana(self, operacja: str, parametry: dict[str, Any], serwer: str, wejscie: bytes | None = None) -> dict[str, Any]:
         """Operacja zmieniająca pliki: wynik albo odmowa trafia do dziennika akcji."""
-        cel = {k: v for k, v in parametry.items() if k in ("sciezka", "katalog", "nazwa", "nowa")}
+        cel = {k: v for k, v in parametry.items() if k in ("sciezka", "katalog", "nazwa", "nowa", "trwale")}
         try:
             wynik = self.usluga.pliki.json(serwer, operacja, parametry, wejscie)
         except BladAkcji as blad:
@@ -366,7 +372,8 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _pliki_usun(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("pliki")
-        self._json({"ok": True, **self._pliki_zmiana("usun", {"sciezka": zadanie.get("sciezka")}, serwer)})
+        parametry = {"sciezka": zadanie.get("sciezka"), **({"trwale": True} if zadanie.get("trwale") is True else {})}
+        self._json({"ok": True, **self._pliki_zmiana("usun", parametry, serwer)})
 
     def _pliki_pobierz(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("pliki")
@@ -414,8 +421,7 @@ class Obsluga(BaseHTTPRequestHandler):
     def _pliki_wyslij(self) -> None:
         """Wysłanie pliku: surowa treść żądania, parametry w adresie (`serwer`, `katalog`, `nazwa`, `nadpisz`)."""
         self._sprawdz_zrodlo_post()
-        if not self._zalogowany(aktywnosc=True):
-            raise BladAkcji("sesja-wygasla", "Zaloguj się, żeby wysyłać pliki.")
+        self._wymagaj_sesji(aktywnosc=True)
         zapytanie = parse_qs(urlsplit(self.path).query)
         def parametr(nazwa: str) -> str:
             return (zapytanie.get(nazwa) or [""])[0]
@@ -465,7 +471,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _dodaj_urzadzenie(self) -> None:
         zadanie = self._zadanie_akcji("urzadzenie")
-        self._zalogowany(aktywnosc=True)
+        self._wymagaj_sesji(aktywnosc=True)
         self._json(self.usluga.logowanie.dodaj_urzadzenie(zadanie, self._klucz_sesji(), self.zrodlo(), self.headers.get("Origin")))
 
     def _wyloguj(self) -> None:
@@ -474,7 +480,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _aktywnosc(self) -> None:
         self._zadanie_akcji("aktywnosc")
-        self._zalogowany(aktywnosc=True)
+        self._wymagaj_sesji(aktywnosc=True)
         self._json({"ok": True})
 
     def _wewnetrzna(self) -> None:

@@ -499,3 +499,29 @@ class TestPlikowWApi(PodstawaSerwera):
         self.usluga.pliki.json.side_effect = BladAkcji("istnieje", "/etc/nowy już istnieje.")
         status, _, dane = self.json("POST", "/api/pliki/katalog", {"serwer": "danaco-nexus", "sciezka": "/etc/nowy"}, naglowki)
         self.assertEqual((status, dane["kod"]), (409, "istnieje"))
+
+
+class TestNarzedziLokalnychBezSesji(PodstawaSerwera):
+    """Proces na tym serwerze (127.0.0.1, bez Origin i bez sesji) nie dostaje profilu ani zarządzania serwerami."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.usluga.dodawanie = mock.Mock()
+        self.usluga.pliki = mock.Mock()
+
+    def test_profil_serwery_i_pliki_wymagaja_sesji(self) -> None:
+        trasy = [
+            ("GET", "/api/profil", None), ("GET", "/api/serwery/dodawanie", None),
+            ("POST", "/api/serwery/dodaj", {"nazwa": "obcy", "adres": "203.0.113.5"}), ("POST", "/api/serwery/usun", {"nazwa": "danaco-server"}),
+            ("POST", "/api/serwery/wylacz", {"nazwa": "danaco-server", "wylaczony": True}), ("POST", "/api/profil/urzadzenie/usun", {"id": "x"}),
+            ("POST", "/api/profil/sesja/wyloguj", {"id": "x"}), ("POST", "/api/profil/haslo", {"obecne": "a", "nowe": "b"}),
+            ("POST", "/api/profil/email/kod", {"email": "a@example.pl"}), ("POST", "/api/sesja/aktywnosc", {}),
+            ("POST", "/api/pliki/lista", {"serwer": "danaco-nexus", "sciezka": "/"}),
+        ]
+        for metoda, sciezka, tresc in trasy:
+            with self.subTest(sciezka=sciezka):
+                status, _, dane = self.json(metoda, sciezka, tresc)
+                self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        self.usluga.dodawanie.rozpocznij.assert_not_called()
+        self.usluga.dodawanie.usun.assert_not_called()
+        self.usluga.dodawanie.ustaw_wylaczony.assert_not_called()

@@ -32,6 +32,7 @@ class PowiadomieniaAlarmow:
         self._email = email
         self._zegar = zegar
         self._widziane_od: dict[str, float] = {}
+        self._zniknelo_od: dict[str, float] = {}
 
     def _wczytaj(self) -> dict[str, float]:
         try:
@@ -71,7 +72,10 @@ class PowiadomieniaAlarmow:
         self._widziane_od = {k: self._widziane_od.get(k, teraz) for k in wszystkie}
         aktualne = {k: v for k, v in wszystkie.items() if teraz - self._widziane_od[k] >= MIN_CZAS_TRWANIA_S}
         poprzednie = self._wczytaj()
-        wyslane = {k: v for k, v in poprzednie.items() if k in aktualne}  # alarm, który minął, może wrócić z nową pocztą
+        # Alarm, który minął, może wrócić z nową pocztą — ale dopiero gdy nie było go przez cały czas karencji w tej
+        # usłudze. Po restarcie (zanim usługa odpyta pozostałe serwery) brak alarmu nie kasuje więc wpisu o wysłanej poczcie.
+        self._zniknelo_od = {k: self._zniknelo_od.get(k, teraz) for k in poprzednie if k not in wszystkie}
+        wyslane = {k: v for k, v in poprzednie.items() if k in wszystkie or teraz - self._zniknelo_od[k] < MIN_CZAS_TRWANIA_S}
         nowe = [k for k in aktualne if k not in wyslane or teraz - wyslane[k] >= PRZYPOMNIENIE_S]
         email = self._email()
         if nowe and email and self.poczta.dostepna:
