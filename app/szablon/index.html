@@ -611,6 +611,10 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 .panel-akcji { display: grid; gap: 14px; padding: 24px; border: 1px solid var(--linia); background: var(--powierzchnia); margin-top: 32px; }
 .panel-akcji .przycisk { justify-self: start; }
 .panel-akcji-blokada { display: flex; gap: 10px; align-items: flex-start; }
+.panel-akcji-przyciski { display: flex; flex-wrap: wrap; gap: 10px; }
+.ograniczenia-akcji { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; color: var(--tekst-2); font-size: 0.875rem; }
+.grupa-akcji { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+[data-dopasowanie="karty"] > .tabela td.kol-akcja .grupa-akcji { display: grid; width: 100%; }
 .panel-akcji-blokada .ikona { width: 18px; height: 18px; margin-top: 3px; color: var(--tekst-2); }
 .fakty-wiersze { display: grid; }
 .fakty-wiersze > div { display: grid; grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr); gap: 4px 24px; padding: 12px 0; border-bottom: 1px solid var(--linia); }
@@ -622,6 +626,8 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
   margin: 0; padding: 16px 20px; background: var(--powierzchnia-2); border-radius: var(--promien-faktow); color: var(--tekst-silny);
   font: 400 0.8125rem/1.6 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere;
 }
+.dziennik-zadania { max-height: 26rem; overflow: auto; }
+.dziennik-zadania .wiersz-dziennika { display: block; }
 .powiazane { display: grid; gap: 4px; }
 .powiazane a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--linia); color: var(--tekst-silny); text-decoration: none; font-weight: 600; overflow-wrap: anywhere; }
 .powiazane a:hover { color: var(--zloto); }
@@ -956,6 +962,7 @@ const app = {
   nr: 0,
   dziennik: { wpisy: null, pobrano: 0, blad: null, trwa: false },
   dostep: {},
+  zadania: { klucz: null, dane: null, blad: null, trwa: false, pobrano: 0 },
   hasloZablokowane: false,
   biletResetu: null,
   sesja: null,
@@ -1571,7 +1578,7 @@ const OPISY = {
       od: "Od kiedy usługa jest w obecnym stanie.",
       pamiec: "Ile pamięci RAM zajmuje cała usługa ze wszystkimi swoimi procesami.",
       restarty: "Ile razy system sam uruchomił usługę ponownie po błędzie. Duża liczba oznacza, że usługa wielokrotnie przestaje działać — sprawdź jej dziennik.",
-      akcja: "Przycisk uruchamia usługę ponownie: zatrzymuje ją i uruchamia od nowa. Wymaga potwierdzenia. Usługi chronione, np. SSH, systemd i Docker, nie mają tego przycisku.",
+      akcja: "Przyciski zmieniają stan usługi: uruchamiają ją, zatrzymują albo uruchamiają od nowa. Wymagają potwierdzenia, a przed zatrzymaniem pokazują, co od usługi zależy. Usługi chronione, np. SSH, Caddy, systemd i Docker, nie dają się zatrzymać z tej strony.",
     },
     kontenery: {
       nazwa: "Nazwa kontenera Docker, czyli programu uruchomionego w odizolowanym środowisku. Nazwa prowadzi do szczegółów kontenera.",
@@ -1646,7 +1653,7 @@ const OPISY = {
   stany: {
     usluga: {
       dziala: "Usługa działa prawidłowo.",
-      zatrzymana: "Usługa jest zatrzymana. Jeśli ma działać, uruchom ją ponownie.",
+      zatrzymana: "Usługa jest zatrzymana. Jeśli ma działać, uruchom ją.",
       awaria: "Usługa zatrzymała się z powodu błędu. Przyczynę podają szczegóły usługi. Ponowne uruchomienie często pomaga; jeśli błąd wraca, sprawdź dziennik usługi.",
       uruchamia: "Usługa właśnie startuje.",
       zatrzymuje: "Usługa właśnie się zatrzymuje.",
@@ -1760,6 +1767,48 @@ const OPISY = {
     "zwolnij-pamiec-podreczna": "Zapisze dane z pamięci na dysk i opróżni pamięć podręczną plików. Żaden program nie zostanie przerwany i nic nie zginie. Skutek: przez kilka minut serwer może pracować odrobinę wolniej, bo często używane pliki trzeba wczytać z dysku od nowa. Pamięć podręczna i tak jest oddawana programom automatycznie, więc zwykle nie ma potrzeby tego robić. Nie ma czego cofać. Ryzyko niskie. Wymaga potwierdzenia.",
     "restart-serwera": "Uruchomi cały serwer ponownie po 15 sekundach. Wszystkie usługi, kontenery, maszyny wirtualne i sesje Claude zostaną przerwane, a serwer będzie niedostępny przez kilka minut. Po starcie usługi uruchomią się same. Z tej strony nie da się tego cofnąć. Ryzyko wysokie. Wymaga wpisania nazwy serwera.",
   },
+  zadania: {
+    sekcja: "Zadania zaplanowane to czynności, które system wykonuje sam o ustalonej porze (timery systemd): kopie zapasowe, czyszczenie kosza, kontrole, odnawianie certyfikatów. Tu widać, kiedy ostatnio działały, czy się udały i kiedy ruszą następnym razem.",
+    kafelek: "Ile zadań zaplanowanych (timerów) zakończyło ostatni przebieg błędem. Szczegóły są w obszarze Zadania.",
+    uruchom: "Uruchamia zadanie od razu, poza harmonogramem. Zadanie działa pod nadzorem systemu, także gdy zamkniesz stronę. Wymaga potwierdzenia.",
+    wlacz: "Włącza timer zadania: zadanie znów będzie uruchamiać się samo według harmonogramu. Wymaga potwierdzenia.",
+    wylacz: "Wyłącza timer zadania: zadanie przestanie uruchamiać się samo, dopóki go nie włączysz. Wymaga potwierdzenia.",
+    chronione: "To zadanie jest chronione przed wyłączeniem ze strony, bo jego brak po cichu pogarsza bezpieczeństwo albo grozi utratą danych: dotyczy kosza, kopii zapasowych, certyfikatów, rotacji dzienników, aktualizacji i sprzątania systemu oraz kontroli Danaco. Uruchomić je możesz.",
+    trwa: "Zadanie właśnie działa. Wynik pojawi się, gdy się zakończy.",
+    pokazSystemowe: "Pokazuje lub ukrywa zadania systemu operacyjnego i zainstalowanych programów. Niczego nie zmienia na serwerach.",
+    stany: {
+      sukces: "Ostatni przebieg zakończył się bez błędu.",
+      blad: "Ostatni przebieg zakończył się błędem. Przyczynę i dziennik pokazują szczegóły zadania. Błąd kopii zapasowej to alarm krytyczny.",
+      trwa: "Zadanie właśnie działa.",
+      brak: "System nie ma wpisu o przebiegu tego zadania od ostatniego uruchomienia serwera, więc nie wiadomo, czy ostatnio się udało.",
+      zalegle: "Timer jest włączony, ale zadanie nie uruchomiło się od ponad dwóch swoich okresów. Mogło utknąć albo serwer był wyłączony.",
+      wlaczone: "Timer jest włączony: zadanie uruchamia się samo według harmonogramu.",
+      wylaczone: "Timer jest wyłączony: zadanie nie uruchamia się samo. Nadal można je uruchomić ręcznie.",
+      timer: "Sam timer przestał działać, więc zadanie nie uruchamia się samo. Włącz zadanie jeszcze raz.",
+    },
+    przebiegi: {
+      sukces: "Przebieg zakończył się bez błędu.",
+      blad: "Przebieg zakończył się błędem.",
+      trwa: "Przebieg jeszcze trwa.",
+      nieznany: "Dziennik systemu nie ma wpisu o zakończeniu tego przebiegu.",
+    },
+    kolumny: {
+      zadanie: "Nazwa zadania (timera systemd), a pod nią jego opis. Nazwa prowadzi do historii przebiegów i dziennika.",
+      harmonogram: "Kiedy zadanie uruchamia się samo. Godziny w UTC mają dopisany czas polski.",
+      wynik: "Czy ostatni przebieg się udał. „Spóźnione” oznacza, że timer jest włączony, ale zadanie nie uruchomiło się od ponad dwóch swoich okresów.",
+      ostatnie: "Kiedy zadanie ostatnio ruszyło i ile trwało.",
+      nastepne: "Kiedy zadanie ruszy następnym razem. Brak oznacza, że timer jest wyłączony.",
+      wlaczone: "Czy timer jest włączony. Wyłączone zadanie nie uruchamia się samo.",
+      akcja: "Przycisk uruchamia zadanie od razu, poza harmonogramem. Wymaga potwierdzenia.",
+    },
+    przebiegiKolumny: {
+      poczatek: "Kiedy przebieg się rozpoczął.",
+      koniec: "Kiedy przebieg się zakończył.",
+      czas: "Ile trwał przebieg.",
+      wynik: "Czy przebieg się udał.",
+      przyczyna: "Dlaczego przebieg się nie udał: kod wyjścia albo sygnał, który przerwał program.",
+    },
+  },
   wykresy: {
     procesor: "Zajętość procesora w ostatniej godzinie, jeden punkt na minutę. Skoki pokazują chwile wzmożonej pracy. Najedź na wykres albo użyj strzałek, żeby zobaczyć wartości.",
     pamiec: "Procent pamięci RAM zajęty przez programy w ostatniej godzinie. Płaska linia oznacza stały poziom. Linia stale rosnąca może oznaczać, że któryś program zajmuje coraz więcej pamięci i jej nie oddaje (wyciek pamięci).",
@@ -1771,7 +1820,7 @@ const OPISY = {
 
 /* ---------- Trasy: adresy w części # ---------- */
 
-const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "trend", "naprawy"];
+const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "trend", "naprawy"];
 const PODWIDOKI_PAMIECI = ["grupy", "procesy", "swap"];
 const ROZDZIALY_POMOCY = [
   { id: "czytanie", tytul: "Jak czytać tę stronę" },
@@ -1780,7 +1829,7 @@ const ROZDZIALY_POMOCY = [
   { id: "slowniczek", tytul: "Słowniczek" },
   { id: "klawiatura", tytul: "Klawiatura" },
 ];
-const SZCZEGOLY_OBSZARU = { procesy: "proces", uslugi: "usluga", kontenery: "kontener", maszyny: "maszyna", sesje: "sesja", alarmy: "alarm" };
+const SZCZEGOLY_OBSZARU = { procesy: "proces", uslugi: "usluga", zadania: "zadanie", kontenery: "kontener", maszyny: "maszyna", sesje: "sesja", alarmy: "alarm" };
 const GLEBOKOSC = { pulpit: 0, serwer: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, brak: 1, obszar: 2, pliki: 2, edycja: 3 };
 
 function segment(t) {
@@ -2392,7 +2441,7 @@ const ETYKIETY_ALARMOW = { krytyczny: "Krytyczny", ostrzezenie: "Ostrzeżenie", 
 const POZIOM_PLAKIETKI = { krytyczny: "krytyczne", ostrzezenie: "uwaga", informacja: "info" };
 const OBSZARY_ALARMOW = {
   dysk: "Dysk", pamiec: "Pamięć", procesor: "Procesor", usluga: "Usługa", kontener: "Kontener", proces: "Proces",
-  maszyna: "Maszyna wirtualna", siec: "Sieć", sasiad: "Drugi serwer", kosz: "Kosz", kopie: "Kopie zapasowe", aktualizacje: "Aktualizacje", powiadomienie: "Powiadomienie",
+  maszyna: "Maszyna wirtualna", siec: "Sieć", sasiad: "Drugi serwer", kosz: "Kosz", kopie: "Kopie zapasowe", aktualizacje: "Aktualizacje", powiadomienie: "Powiadomienie", zadanie: "Zadanie zaplanowane",
 };
 const ETYKIETY_RYZYKA = { niskie: "niskie", srednie: "średnie", wysokie: "wysokie" };
 const IKONY_RYZYKA = { niskie: "ok", srednie: "uwaga", wysokie: "krytyczne" };
@@ -2481,6 +2530,8 @@ function adresElementuAlarmu(nazwa, a, st) {
     case "siec": return { adres: adresObszaru(nazwa, "siec"), tekst: "Sieć" };
     case "kosz": return { adres: adresObszaru(nazwa, "kosz"), tekst: "Kosz" };
     case "kopie": return { adres: adresObszaru(nazwa, "kopie"), tekst: "Kopie zapasowe" };
+    case "zadanie":
+      return typeof cel === "string" && cel ? { adres: adresZadania(nazwa, cel), tekst: "Zadanie " + cel.replace(/\.timer$/, "") } : null;
     case "aktualizacje": return { adres: adresObszaru(nazwa, "aktualizacje"), tekst: "Aktualizacje" };
     default: return null;
   }
@@ -2880,28 +2931,63 @@ function uslugi(st) {
 function problemUslugi(u) {
   return u.stan !== "dziala" || liczbaLub(u.restarty, 0) >= 3;
 }
-function ryzykoUslugi(u) {
+const DZIALANIA_USLUG = {
+  "uruchom-usluge": { tekst: "Uruchom", tytul: "Uruchomić usługę?", etykieta: "Uruchom usługę ", opis: (u) => "Uruchomi usługę " + u.jednostka + ". Ryzyko: niskie. Wymaga potwierdzenia." },
+  "restart-uslugi": {
+    tekst: "Uruchom ponownie", tytul: "Uruchomić ponownie usługę?", etykieta: "Uruchom ponownie usługę ",
+    opis: (u) => "Zatrzyma usługę " + u.jednostka + " i uruchomi ją od nowa. Przez kilka sekund usługa nie odpowiada, a trwające połączenia zostaną przerwane. Po ponownym uruchomieniu usługa powinna wrócić do pracy; jeśli nie wystartuje, zobaczysz przy niej stan „Błąd”. Ryzyko: " + ETYKIETY_RYZYKA[ryzykoUslugi(u, "restart-uslugi").poziom] + ". Wymaga potwierdzenia.",
+  },
+  "zatrzymaj-usluge": {
+    tekst: "Zatrzymaj", tytul: "Zatrzymać usługę?", etykieta: "Zatrzymaj usługę ",
+    opis: (u) => "Zatrzyma usługę " + u.jednostka + ". Do czasu ręcznego uruchomienia nie będzie działać. Przed potwierdzeniem zobaczysz, co od niej zależy. Ryzyko: " + ETYKIETY_RYZYKA[ryzykoUslugi(u, "zatrzymaj-usluge").poziom] + ".",
+  },
+  "wlacz-usluge-przy-starcie": { tekst: "Włącz przy starcie", tytul: "Włączyć uruchamianie przy starcie serwera?", etykieta: "Włącz przy starcie usługę ", opis: (u) => "Usługa " + u.jednostka + " będzie uruchamiać się sama po każdym uruchomieniu serwera. Teraz nic nie zmienia. Ryzyko: niskie." },
+  "wylacz-usluge-przy-starcie": { tekst: "Wyłącz przy starcie", tytul: "Wyłączyć uruchamianie przy starcie serwera?", etykieta: "Wyłącz przy starcie usługę ", opis: (u) => "Usługa " + u.jednostka + " nie będzie uruchamiać się po uruchomieniu serwera. Teraz nic nie zatrzymuje." },
+};
+const KOLEJNOSC_DZIALAN_USLUG = ["uruchom-usluge", "restart-uslugi", "zatrzymaj-usluge", "wlacz-usluge-przy-starcie", "wylacz-usluge-przy-starcie"];
+const DZIALANIA_USLUG_NA_LISCIE = ["uruchom-usluge", "restart-uslugi", "zatrzymaj-usluge"];
+const OPIS_USLUGI_CHRONIONEJ = "Tej usługi nie można uruchomić ponownie z tej strony: jest chroniona (np. SSH, systemd, Docker).";
+const ETYKIETY_PLIKU_USLUGI = { enabled: "tak", "enabled-runtime": "tak (do ponownego uruchomienia serwera)", disabled: "nie", static: "nie (usługa wbudowana)", masked: "nie (usługa zamaskowana)", indirect: "nie (uruchamia ją inna jednostka)", generated: "nie (usługa utworzona przez system)" };
+function uslugiGlowne(st) {
+  return uslugi(st).filter((u) => !u.dodatkowa);
+}
+function akcjeUslugi(u) {
+  return Array.isArray(u.akcje) ? u.akcje.filter((a) => DZIALANIA_USLUG[a]) : (u.restart_dozwolony ? ["restart-uslugi"] : []);
+}
+function blokadyUslugi(u) {
+  if (u.blokady && typeof u.blokady === "object" && !Array.isArray(u.blokady)) return u.blokady;
+  return Array.isArray(u.akcje) || u.restart_dozwolony ? {} : { "restart-uslugi": OPIS_USLUGI_CHRONIONEJ };
+}
+function ryzykoUslugi(u, akcja) {
+  if (akcja === "uruchom-usluge" || akcja === "wlacz-usluge-przy-starcie") return { poziom: "niskie", powod: "Zmiana nie przerywa niczego, co teraz działa." };
+  if (akcja === "wylacz-usluge-przy-starcie") return u.stan === "dziala" ? { poziom: "srednie", powod: "Po ponownym uruchomieniu serwera usługa nie wstanie, a łatwo to przeoczyć." } : { poziom: "niskie", powod: "Usługa już teraz nie działa, a zmiana dotyczy tylko następnego uruchomienia serwera." };
+  if (akcja === "zatrzymaj-usluge") return { poziom: "srednie", powod: "Usługa przestanie odpowiadać, a jej użytkownicy zobaczą przerwę w działaniu." };
   if (u.stan !== "dziala") return { poziom: "niskie", powod: "Usługa i tak nie działa poprawnie, więc ponowne uruchomienie niczego nie zepsuje." };
   if (u.jednostka === "danaco-diagnostic.service") return { poziom: "niskie", powod: "To usługa tej strony. Strona straci połączenie na kilka sekund i połączy się sama." };
+  if (blokadyUslugi(u)["zatrzymaj-usluge"]) return { poziom: "wysokie", powod: "Od tej usługi zależy działanie stron albo całego serwera, a błąd przy starcie byłby od razu widoczny." };
   return { poziom: "srednie", powod: "Usługa działa i może być w użyciu: na kilka sekund przestanie odpowiadać, a trwające połączenia zostaną przerwane." };
 }
-function opisRestartuUslugi(u) {
-  return "Zatrzyma usługę " + u.jednostka + " i uruchomi ją od nowa. Przez kilka sekund usługa nie odpowiada, a trwające połączenia zostaną przerwane. Po ponownym uruchomieniu usługa powinna wrócić do pracy; jeśli nie wystartuje, zobaczysz przy niej stan „Błąd”. Ryzyko: " + ETYKIETY_RYZYKA[ryzykoUslugi(u).poziom] + ". Wymaga potwierdzenia.";
-}
-const OPIS_USLUGI_CHRONIONEJ = "Tej usługi nie można uruchomić ponownie z tej strony: jest chroniona (np. SSH, systemd, Docker) albo nie ma jej na liście usług dozwolonych.";
-function przyciskUslugi(u, ctx, opcje) {
+function przyciskDzialaniaUslugi(u, akcja, ctx, opcje) {
   const o = opcje || {};
-  if (!u.restart_dozwolony) return h("span", { klasa: "blokada", klucz: "uslugi|" + u.jednostka + "|blokada", opis: OPIS_USLUGI_CHRONIONEJ }, ikona("blokada"), h("span", null, "Chroniona"), h("span", { klasa: "tylko-czytnik" }, ": " + OPIS_USLUGI_CHRONIONEJ));
+  const d = DZIALANIA_USLUG[akcja];
   return przyciskAkcji({
-    klucz: "uslugi|" + u.jednostka + "|akcja" + (o.duzy ? "|duzy" : ""), tekst: "Uruchom ponownie", maly: !o.duzy, wSiatce: !o.duzy, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
-    etykietaDostepna: "Uruchom ponownie usługę " + u.jednostka, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : opisRestartuUslugi(u),
-    dziala: () => otworzOknoAkcji(kontekstRestartUslugi(u, ctx.nazwa)),
+    klucz: "uslugi|" + u.jednostka + "|" + akcja + (o.duzy ? "|duzy" : ""), tekst: d.tekst, maly: !o.duzy, wSiatce: !o.duzy && !o.dodatkowy, wariant: o.duzy && !o.glowny ? "przycisk-obrys" : null,
+    dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: d.etykieta + u.jednostka, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : d.opis(u),
+    dziala: () => otworzOknoAkcji(kontekstAkcjiUslugi(akcja, u, ctx.nazwa)),
   });
+}
+function przyciskiUslugiNaLiscie(u, ctx) {
+  const akcje = DZIALANIA_USLUG_NA_LISCIE.filter((a) => akcjeUslugi(u).includes(a));
+  if (akcje.length) return h("span", { klasa: "grupa-akcji", klucz: "uslugi|" + u.jednostka + "|grupa" }, akcje.map((a, i) => przyciskDzialaniaUslugi(u, a, ctx, { dodatkowy: i > 0 })));
+  const blokady = blokadyUslugi(u);
+  const powod = blokady["restart-uslugi"] || blokady["zatrzymaj-usluge"] || blokady["uruchom-usluge"];
+  if (!powod) return h("span", { klasa: "przyciszone", klucz: "uslugi|" + u.jednostka + "|brak" }, "—");
+  return h("span", { klasa: "blokada", klucz: "uslugi|" + u.jednostka + "|blokada", opis: powod }, ikona("blokada"), h("span", null, u.zamaskowana ? "Zamaskowana" : "Chroniona"), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
 }
 function ocenaObszaruUslugi(ctx) {
   const st = ctx.st;
   if (st.uslugi && !Array.isArray(st.uslugi) && st.uslugi.dostepne === false) return { poziom: "uwaga", fakt: "Brak danych o usługach" };
-  const w = uslugi(st);
+  const w = uslugiGlowne(st);
   const bledy = w.filter((u) => u.stan === "awaria").length;
   const dziala = w.filter((u) => u.stan === "dziala").length;
   const inne = w.length - bledy - dziala;
@@ -2911,30 +2997,39 @@ function ocenaObszaruUslugi(ctx) {
     znacznik: bledy ? { tekst: String(bledy), poziom: "krytyczne", etykieta: ilosc(bledy, "usługa z błędem", "usługi z błędem", "usług z błędem") } : (inne ? { tekst: String(inne), poziom: "uwaga", etykieta: ilosc(inne, "usługa w innym stanie", "usługi w innym stanie", "usług w innym stanie") } : null),
   };
 }
+const FILTRY_USLUG = {
+  wszystkie: () => true,
+  danaco: (u) => u.wlasna === true || String(u.jednostka).startsWith("danaco-"),
+  dzialajace: (u) => u.stan === "dziala",
+  zatrzymane: (u) => u.stan === "zatrzymana",
+  "z-bledem": (u) => u.stan === "awaria",
+};
 function trescUslugi(ctx) {
   const st = ctx.st;
   const brak = st.uslugi && !Array.isArray(st.uslugi) ? niedostepna(st.uslugi) : null;
   const wszystkie = uslugi(st);
+  const glowne = uslugiGlowne(st);
   const klucz = ctx.nazwa + "|uslugi";
   const f = filtrListy(klucz);
-  const bledy = wszystkie.filter((u) => u.stan === "awaria").length;
-  const dziala = wszystkie.filter((u) => u.stan === "dziala").length;
-  const problemy = wszystkie.filter(problemUslugi).length;
+  const bledy = glowne.filter((u) => u.stan === "awaria").length;
+  const dziala = glowne.filter((u) => u.stan === "dziala").length;
+  const filtrGrupy = FILTRY_USLUG[f.grupa] || FILTRY_USLUG.wszystkie;
   const widoczne = wszystkie
-    .filter((u) => (f.grupa === "problemy" ? problemUslugi(u) : (f.grupa === "dzialajace" ? u.stan === "dziala" : true)))
+    .filter(filtrGrupy)
     .filter((u) => pasujeDoTekstu(u.jednostka + " " + (u.opis || ""), f.tekst))
-    .sort((a, b) => (a.stan === "awaria" ? 0 : 1) - (b.stan === "awaria" ? 0 : 1) || (problemUslugi(b) ? 1 : 0) - (problemUslugi(a) ? 1 : 0) || String(a.jednostka).localeCompare(String(b.jednostka)));
+    .sort((a, b) => (a.dodatkowa ? 1 : 0) - (b.dodatkowa ? 1 : 0) || (a.stan === "awaria" ? 0 : 1) - (b.stan === "awaria" ? 0 : 1) || (problemUslugi(b) ? 1 : 0) - (problemUslugi(a) ? 1 : 0) || String(a.jednostka).localeCompare(String(b.jednostka)));
   const wiersze = widoczne.map((u) => {
     const m = STANY_USLUG[u.stan] || ["neutralna", String(u.stan)];
+    const problem = !u.dodatkowa && problemUslugi(u);
     return {
-      klucz: u.jednostka, klasa: u.stan === "awaria" ? "blad" : (problemUslugi(u) ? "problem" : null),
+      klucz: u.jednostka, klasa: u.stan === "awaria" && !u.dodatkowa ? "blad" : (problem ? "problem" : null),
       komorki: {
         jednostka: { tresc: [linkWiersza(u.jednostka, adresUslugi(ctx.nazwa, u.jednostka)), drugaLinia(tekstLub(u.opis, null))] },
         stan: { tresc: [plakietka(m[0], m[1], OPISY.stany.usluga[u.stan] || null), u.uwaga ? h("span", { klasa: "tylko-czytnik" }, " " + u.uwaga) : null], opis: u.uwaga || null },
         od: { tresc: wiekOd(u.od), opis: u.od ? "Usługa jest w tym stanie od " + dataGodzina(u.od) + "." : null },
         pamiec: bajty(u.pamiec_b),
         restarty: liczbaLub(u.restarty, 0) > 0 ? h("span", { klasa: "tekst-uwaga" }, String(u.restarty)) : "0",
-        akcja: przyciskUslugi(u, ctx),
+        akcja: przyciskiUslugiNaLiscie(u, ctx),
       },
     };
   });
@@ -2943,17 +3038,19 @@ function trescUslugi(ctx) {
     statystyki: [
       { etykieta: "Działa", wartosc: String(dziala), opis: OPISY.stany.usluga.dziala },
       { etykieta: "Zakończone błędem", wartosc: String(bledy), plakietka: bledy ? plakietka("krytyczne", "Błąd") : null, opis: OPISY.stany.usluga.awaria },
-      { etykieta: "W innym stanie", wartosc: String(wszystkie.length - bledy - dziala) },
-      { etykieta: "Częste restarty", wartosc: String(wszystkie.filter((u) => liczbaLub(u.restarty, 0) >= 3).length), kontekst: "co najmniej 3 samoczynne", opis: OPISY.kolumny.uslugi.restarty },
-      { etykieta: "Można uruchomić ponownie", wartosc: String(wszystkie.filter((u) => u.restart_dozwolony).length), kontekst: "z " + wszystkie.length, opis: OPISY.kolumny.uslugi.akcja },
+      { etykieta: "W innym stanie", wartosc: String(glowne.length - bledy - dziala) },
+      { etykieta: "Częste restarty", wartosc: String(glowne.filter((u) => liczbaLub(u.restarty, 0) >= 3).length), kontekst: "co najmniej 3 samoczynne", opis: OPISY.kolumny.uslugi.restarty },
+      { etykieta: "Można zatrzymać", wartosc: String(wszystkie.filter((u) => akcjeUslugi(u).includes("zatrzymaj-usluge")).length), kontekst: "z " + wszystkie.length, opis: OPISY.kolumny.uslugi.akcja },
     ],
     tresc: [brak, notatkaNapraw(ctx), blok({ klucz: "uslugi" },
       filtry({
         klucz, listy, etykieta: "Filtr usług", szukaj: "Szukaj usługi",
         grupy: [
           { wartosc: "wszystkie", tekst: "Wszystkie", liczba: wszystkie.length },
-          { wartosc: "problemy", tekst: "Wymagają uwagi", liczba: problemy, opis: "Pokazuje usługi, które nie działają albo często same uruchamiały się ponownie." },
-          { wartosc: "dzialajace", tekst: "Działające", liczba: dziala },
+          { wartosc: "danaco", tekst: "Danaco", liczba: wszystkie.filter(FILTRY_USLUG.danaco).length, opis: "Pokazuje usługi Danaco: te, których nazwa zaczyna się od „danaco-”, i inne usługi firmy." },
+          { wartosc: "dzialajace", tekst: "Działające", liczba: wszystkie.filter(FILTRY_USLUG.dzialajace).length },
+          { wartosc: "zatrzymane", tekst: "Zatrzymane", liczba: wszystkie.filter(FILTRY_USLUG.zatrzymane).length, opis: "Pokazuje usługi, które są zatrzymane, także te, które celowo nie działają." },
+          { wartosc: "z-bledem", tekst: "Z błędem", liczba: wszystkie.filter(FILTRY_USLUG["z-bledem"]).length, opis: "Pokazuje usługi, które zatrzymały się z powodu błędu." },
         ],
       }),
       h("div", { klucz: "lista|tabela-uslugi", "data-lista": "tabela-uslugi" }, tabelaStopniowa({
@@ -3709,6 +3806,304 @@ function trescDostep(ctx) {
   };
 }
 
+/* ---------- Zadania zaplanowane (timery systemd) ---------- */
+
+const STANY_WYNIKU_ZADANIA = {
+  sukces: ["ok", "Udane"], blad: ["krytyczne", "Błąd"], trwa: ["info", "Trwa teraz"], brak: ["neutralna", "Brak danych"],
+};
+const ODSWIEZANIE_SZCZEGOLOW_ZADANIA_MS = 10000;
+function zadaniaZStanu(st) {
+  return tablica(pobierz(st, "zadania", "lista")).filter((z) => z && typeof z === "object" && typeof z.zadanie === "string");
+}
+function nazwaZadania(z) {
+  return z.zadanie.replace(/\.timer$/, "");
+}
+function adresZadania(n, timer) {
+  return adresObszaru(n, "zadania") + "/" + segment(timer);
+}
+function bladZadania(z) {
+  return z.wynik === "blad" && z.wlaczone === true;
+}
+function problemZadania(z) {
+  return bladZadania(z) || z.zalegle === true || z.timer_awaria === true;
+}
+function porownajZadania(a, b) {
+  return (problemZadania(b) ? 1 : 0) - (problemZadania(a) ? 1 : 0) || String(a.zadanie).localeCompare(String(b.zadanie));
+}
+function czasTrwaniaZadania(s) {
+  if (!Number.isFinite(s)) return null;
+  return s < 1 ? "poniżej 1 s" : wiek(s);
+}
+function opisWyniku(z) {
+  if (z.wynik === "blad") return z.komunikat ? "Błąd: " + z.komunikat : "Zadanie zakończyło się błędem.";
+  return OPISY.zadania.stany[z.wynik] || null;
+}
+function plakietkaWynikuZadania(z) {
+  const m = STANY_WYNIKU_ZADANIA[z.wynik] || ["neutralna", String(z.wynik)];
+  return plakietka(m[0], m[1], opisWyniku(z));
+}
+function plakietkaWlaczeniaZadania(z) {
+  if (z.timer_awaria) return plakietka("krytyczne", "Timer stoi", OPISY.zadania.stany.timer);
+  return z.wlaczone ? plakietka("ok", "Włączone", OPISY.zadania.stany.wlaczone) : plakietka("neutralna", "Wyłączone", OPISY.zadania.stany.wylaczone);
+}
+function ocenaObszaruZadania(ctx) {
+  const z = ctx.st.zadania;
+  if (!z || typeof z !== "object") return { poziom: "neutralna", fakt: "Brak danych o zadaniach" };
+  if (z.dostepne === false) return { poziom: "uwaga", fakt: "Brak danych o zadaniach" };
+  const w = zadaniaZStanu(ctx.st);
+  const bledy = w.filter(bladZadania).length;
+  const spoznione = w.filter((x) => x.zalegle === true).length;
+  const problemy = w.filter(problemZadania).length;
+  const poziom = w.some((x) => bladZadania(x) && x.kopia === true) ? "krytyczne" : (problemy ? "uwaga" : "ok");
+  return {
+    poziom,
+    fakt: ilosc(w.length, "zadanie", "zadania", "zadań") + (bledy ? ", " + bledy + " z błędem" : "") + (spoznione ? ", " + ilosc(spoznione, "spóźnione", "spóźnione", "spóźnionych") : ""),
+    znacznik: problemy ? { tekst: String(problemy), poziom, etykieta: ilosc(problemy, "zadanie wymaga uwagi", "zadania wymagają uwagi", "zadań wymaga uwagi") } : null,
+  };
+}
+function sekcjaZadanDostepna(st) {
+  const sekcja = st && st.zadania;
+  return !!sekcja && typeof sekcja === "object" && sekcja.dostepne !== false && Array.isArray(sekcja.lista);
+}
+function liczbaZadanZBledem(st) {
+  return zadaniaZStanu(st).filter(bladZadania).length;
+}
+const OPIS_ZADANIA_BEZ_URUCHOMIENIA = "Tego zadania nie można uruchomić z tej strony: nie ma usługi do uruchomienia albo uruchamia ponownie lub wyłącza serwer.";
+function przyciskUruchomZadania(z, ctx, opcje) {
+  const o = opcje || {};
+  if (z.dziala_teraz) return h("span", { klasa: "k-maly", klucz: "zadania|" + z.zadanie + "|trwa", opis: OPISY.zadania.trwa }, "Trwa teraz…");
+  if (!z.uruchom_mozliwe) {
+    return h("span", { klasa: "blokada", klucz: "zadania|" + z.zadanie + "|blokada", opis: OPIS_ZADANIA_BEZ_URUCHOMIENIA }, ikona("blokada"), h("span", null, "Niedostępne"), h("span", { klasa: "tylko-czytnik" }, ": " + OPIS_ZADANIA_BEZ_URUCHOMIENIA));
+  }
+  return przyciskAkcji({
+    klucz: "zadania|" + z.zadanie + "|uruchom" + (o.duzy ? "|duzy" : ""), tekst: "Uruchom teraz", maly: !o.duzy, wSiatce: !o.duzy, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
+    etykietaDostepna: "Uruchom teraz zadanie " + nazwaZadania(z), opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zadania.uruchom,
+    dziala: () => otworzOknoAkcji(kontekstUruchomZadanie(z, ctx.nazwa)),
+  });
+}
+function przyciskZmianyZadania(z, ctx) {
+  if (!z.zmiana_mozliwa) {
+    const powod = z.przejsciowe ? "To zadanie tymczasowe, utworzone jednorazowo — nie da się go włączyć ani wyłączyć." : "To zadanie jest wbudowane w system i nie ma ustawienia, które można zmienić.";
+    return h("span", { klasa: "blokada", klucz: "zadania|" + z.zadanie + "|zmiana-blokada", opis: powod }, ikona("blokada"), h("span", null, "Bez zmiany"), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
+  }
+  if (z.wlaczone) {
+    if (z.chronione) {
+      return h("span", { klasa: "blokada", klucz: "zadania|" + z.zadanie + "|chronione", opis: OPISY.zadania.chronione }, ikona("blokada"), h("span", null, "Chronione"), h("span", { klasa: "tylko-czytnik" }, ": " + OPISY.zadania.chronione));
+    }
+    return przyciskAkcji({
+      klucz: "zadania|" + z.zadanie + "|wylacz", tekst: "Wyłącz zadanie", maly: false, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
+      etykietaDostepna: "Wyłącz zadanie " + nazwaZadania(z), opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zadania.wylacz,
+      dziala: () => otworzOknoAkcji(kontekstZmianyZadania(z, ctx.nazwa, "wylacz-zadanie")),
+    });
+  }
+  return przyciskAkcji({
+    klucz: "zadania|" + z.zadanie + "|wlacz", tekst: "Włącz zadanie", maly: false, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
+    etykietaDostepna: "Włącz zadanie " + nazwaZadania(z), opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zadania.wlacz,
+    dziala: () => otworzOknoAkcji(kontekstZmianyZadania(z, ctx.nazwa, "wlacz-zadanie")),
+  });
+}
+function wierszZadania(z, ctx) {
+  return {
+    klucz: z.zadanie, klasa: bladZadania(z) ? "blad" : (problemZadania(z) ? "problem" : null),
+    komorki: {
+      zadanie: { tresc: [linkWiersza(nazwaZadania(z), adresZadania(ctx.nazwa, z.zadanie)), drugaLinia(tekstLub(z.opis, null))] },
+      harmonogram: { tresc: tekstLub(z.harmonogram, "—"), opis: "Harmonogram zadania: " + tekstLub(z.harmonogram, "nieznany") + "." },
+      wynik: { tresc: [plakietkaWynikuZadania(z), z.zalegle ? plakietka("uwaga", "Spóźnione", OPISY.zadania.stany.zalegle) : null, z.wynik === "blad" ? drugaLinia(z.komunikat, false, z.komunikat) : null] },
+      ostatnie: { tresc: [z.ostatnie ? dataGodzina(z.ostatnie) : "—", drugaLinia(Number.isFinite(z.czas_trwania_s) ? "trwało " + czasTrwaniaZadania(z.czas_trwania_s) : null)], opis: z.ostatnie ? "Ostatnie uruchomienie: " + dataGodzina(z.ostatnie) + "." : "Od startu serwera zadanie się nie uruchomiło." },
+      nastepne: { tresc: z.nastepne ? dataGodzina(z.nastepne) : "—", opis: z.nastepne ? "Następne uruchomienie: " + dataGodzina(z.nastepne) + "." : "Zadanie jest wyłączone, więc nie ma następnego uruchomienia." },
+      wlaczone: { tresc: plakietkaWlaczeniaZadania(z) },
+      akcja: przyciskUruchomZadania(z, ctx),
+    },
+  };
+}
+function tabelaZadan(id0, etykieta, lista, ctx, pusty) {
+  return h("div", { klucz: "lista|" + id0, "data-lista": id0 }, tabelaStopniowa({
+    id: id0, rejestr: "zadania", etykieta, start: 15, krok: 25,
+    kolumny: [
+      { id: "zadanie", naglowek: "Zadanie", glowna: true, opisRef: "zadania.kolumny.zadanie" }, { id: "harmonogram", naglowek: "Harmonogram", priorytet: 2, opisRef: "zadania.kolumny.harmonogram" },
+      { id: "wynik", naglowek: "Wynik", opisRef: "zadania.kolumny.wynik" }, { id: "ostatnie", naglowek: "Ostatnio", priorytet: 2, opisRef: "zadania.kolumny.ostatnie" },
+      { id: "nastepne", naglowek: "Następne", priorytet: 3, opisRef: "zadania.kolumny.nastepne" }, { id: "wlaczone", naglowek: "Timer", priorytet: 3, opisRef: "zadania.kolumny.wlaczone" },
+      { id: "akcja", naglowek: "Działanie", akcja: true, opisRef: "zadania.kolumny.akcja" },
+    ],
+    wiersze: lista.map((z) => wierszZadania(z, ctx)), pusty,
+  }));
+}
+function trescZadania(ctx) {
+  const st = ctx.st;
+  if (!st.zadania || typeof st.zadania !== "object") return { statystyki: [], tresc: [pustyKomunikat("Ten serwer nie przekazał danych o zadaniach. Wymaga nowszej wersji diagnostyki.", "info")] };
+  const brak = niedostepna(st.zadania);
+  if (brak) return { statystyki: [], tresc: [brak] };
+  const wszystkie = zadaniaZStanu(st);
+  const klucz = ctx.nazwa + "|zadania";
+  const f = filtrListy(klucz);
+  const bledy = wszystkie.filter(bladZadania).length;
+  const spoznione = wszystkie.filter((z) => z.zalegle === true).length;
+  const problemy = wszystkie.filter(problemZadania).length;
+  const danaco = wszystkie.filter((z) => z.grupa === "danaco").length;
+  const pasuje = (z) => (f.grupa === "bledy" ? problemZadania(z) : (f.grupa === "danaco" ? z.grupa === "danaco" : true)) && pasujeDoTekstu(z.zadanie + " " + (z.opis || "") + " " + (z.harmonogram || ""), f.tekst);
+  const widoczne = wszystkie.filter(pasuje).sort(porownajZadania);
+  const wlasne = widoczne.filter((z) => z.grupa === "danaco");
+  const systemowe = widoczne.filter((z) => z.grupa !== "danaco");
+  const wymuszone = f.grupa === "bledy" || f.tekst.trim() !== "";
+  const systemoweOtwarte = wymuszone || f.systemowe === true;
+  const listy = ["tabela-zadania-danaco", "tabela-zadania-systemowe"];
+  const pustaDanaco = f.grupa === "wszystkie" && !f.tekst ? "Na tym serwerze nie ma zadań Danaco." : pustyPoFiltrze(klucz, listy, "Żadne zadanie nie pasuje do filtra.");
+  const blokSystemowych = f.grupa === "danaco" ? null : blok({ klucz: "zadania-systemowe", kicker: "System", tytul: "Zadania systemowe", klasaTytulu: "k-tytul-karty", podtytul: "Zadania systemu operacyjnego i zainstalowanych programów, np. aktualizacje, rotacja dzienników i sprawdzanie dysków." },
+    systemowe.length && !wymuszone ? h("button", {
+      type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "zadania|systemowe|przelacznik", "aria-expanded": systemoweOtwarte ? "true" : "false", "aria-controls": "tabela-zadania-systemowe",
+      opis: OPISY.zadania.pokazSystemowe, onclick: () => zmienFiltr(klucz, listy, { systemowe: !systemoweOtwarte }),
+    }, (systemoweOtwarte ? "Ukryj zadania systemowe (" : "Pokaż zadania systemowe (") + systemowe.length + ")") : null,
+    systemowe.length && systemoweOtwarte ? tabelaZadan("tabela-zadania-systemowe", "Zadania systemowe serwera", systemowe, ctx, pustyPoFiltrze(klucz, listy, "Żadne zadanie systemowe nie pasuje do filtra.")) : null,
+    !systemowe.length ? pustyKomunikat("Brak zadań systemowych do pokazania.", "info") : null);
+  return {
+    statystyki: [
+      { etykieta: "Zadania", wartosc: String(wszystkie.length), kontekst: danaco + " Danaco", opis: OPISY.zadania.sekcja },
+      { etykieta: "Z błędem", wartosc: String(bledy), plakietka: bledy ? plakietka("krytyczne", "Błąd") : null, opis: OPISY.zadania.stany.blad },
+      { etykieta: "Spóźnione", wartosc: String(spoznione), plakietka: spoznione ? plakietka("uwaga", "Spóźnione") : null, opis: OPISY.zadania.stany.zalegle },
+      { etykieta: "Trwają teraz", wartosc: String(wszystkie.filter((z) => z.dziala_teraz).length), opis: OPISY.zadania.stany.trwa },
+      { etykieta: "Wyłączone", wartosc: String(wszystkie.filter((z) => !z.wlaczone).length), opis: OPISY.zadania.stany.wylaczone },
+    ],
+    tresc: [notatkaNapraw(ctx),
+      blok({ klucz: "zadania-danaco", kicker: "Danaco", tytul: "Zadania Danaco", klasaTytulu: "k-tytul-karty", podtytul: "Kopie, czyszczenie kosza, kontrole i certyfikaty. Nazwa zadania prowadzi do jego historii i dziennika." },
+        filtry({
+          klucz, listy, etykieta: "Filtr zadań", szukaj: "Szukaj zadania",
+          grupy: [
+            { wartosc: "wszystkie", tekst: "Wszystkie", liczba: wszystkie.length },
+            { wartosc: "bledy", tekst: "Wymagają uwagi", liczba: problemy, opis: "Pokazuje zadania z błędem w ostatnim przebiegu, spóźnione i z timerem, który przestał działać." },
+            { wartosc: "danaco", tekst: "Danaco", liczba: danaco, opis: "Pokazuje tylko zadania Danaco, bez systemowych." },
+          ],
+        }),
+        tabelaZadan("tabela-zadania-danaco", "Zadania Danaco", wlasne, ctx, pustaDanaco)),
+      blokSystemowych],
+  };
+}
+
+function kontekstUruchomZadanie(z, serwer) {
+  const ostrzezenia = [];
+  if (z.kopia) ostrzezenia.push("To kopia zapasowa: obciąży dysk i może potrwać dłużej niż zwykle.");
+  return {
+    serwer, akcja: "uruchom-zadanie-teraz", cel: { jednostka: z.zadanie }, tytul: "Uruchomić zadanie teraz?", przycisk: "Uruchom teraz",
+    fakty: [["Serwer", serwer], ["Zadanie", nazwaZadania(z), "mono"], ["Opis", z.opis], ["Harmonogram", z.harmonogram], ["Ostatnie uruchomienie", z.ostatnie ? dataGodzina(z.ostatnie) : null]],
+    coSieStanie: ["Zadanie " + nazwaZadania(z) + " ruszy od razu, poza harmonogramem, i będzie działać pod nadzorem systemu.", "Strona poczeka kilka sekund na wynik; dłuższe zadanie zostanie w tle, a jego wynik pojawi się na stronie zadania."],
+    ryzyko: { poziom: z.kopia ? "srednie" : "niskie", powod: z.kopia ? "Kopia obciąża dysk." : "Zadanie robi to samo, co i tak robi według harmonogramu." },
+    cofniecie: "Uruchomionego zadania nie da się zatrzymać z tej strony. Harmonogram się nie zmienia.",
+    ostrzezenia,
+  };
+}
+function kontekstZmianyZadania(z, serwer, akcja) {
+  const wylaczenie = akcja === "wylacz-zadanie";
+  return {
+    serwer, akcja, cel: { jednostka: z.zadanie }, tytul: wylaczenie ? "Wyłączyć zadanie?" : "Włączyć zadanie?", przycisk: wylaczenie ? "Wyłącz zadanie" : "Włącz zadanie",
+    fakty: [["Serwer", serwer], ["Zadanie", nazwaZadania(z), "mono"], ["Opis", z.opis], ["Harmonogram", z.harmonogram]],
+    coSieStanie: wylaczenie
+      ? ["Zadanie przestanie uruchamiać się samo, także po ponownym starcie serwera, dopóki go nie włączysz.", "Przebieg, który właśnie trwa, dokończy się normalnie."]
+      : ["Zadanie zacznie uruchamiać się według harmonogramu i będzie włączane razem z serwerem."],
+    ryzyko: { poziom: wylaczenie ? "srednie" : "niskie", powod: wylaczenie ? "To, co zadanie robiło automatycznie, przestanie się wykonywać." : "Zadanie wróci do swojego zwykłego rytmu." },
+    cofniecie: wylaczenie ? "Zadanie można włączyć z powrotem na jego stronie." : "Zadanie można w każdej chwili wyłączyć.",
+    ostrzezenia: [],
+  };
+}
+
+function pobierzSzczegolyZadania(t) {
+  if (t.widok !== "zadanie" || app.tryb !== "na-zywo" || !app.adres || !app.sesja) return;
+  const zd = app.zadania;
+  const klucz = t.serwer + "|" + t.id;
+  if (zd.klucz !== klucz) Object.assign(zd, { klucz, dane: null, blad: null, pobrano: 0, trwa: false });
+  if (zd.trwa || Date.now() - zd.pobrano < ODSWIEZANIE_SZCZEGOLOW_ZADANIA_MS) return;
+  zd.trwa = true;
+  zapytaniePlikow("/api/zadania/szczegoly", { serwer: t.serwer, zadanie: t.id }, CZAS.limitStan * 5).then((w) => {
+    zd.trwa = false;
+    if (zd.klucz !== klucz) return;
+    zd.pobrano = Date.now();
+    if (w.ok) { zd.dane = w.dane; zd.blad = null; } else zd.blad = w.blad || "Nie udało się pobrać historii zadania.";
+    const biezaca = app.trasa;
+    if (biezaca && biezaca.widok === "zadanie" && biezaca.serwer === t.serwer && biezaca.id === t.id) odswiezWidok();
+  });
+}
+function przebiegiZadania(zd) {
+  if (app.tryb !== "na-zywo") return pustyKomunikat("Historia i dziennik są dostępne, gdy strona ma połączenie z usługą diagnostyki.", "info");
+  if (!zd.dane) {
+    return zd.blad
+      ? komunikat("uwaga", zd.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { zd.pobrano = 0; odswiezWidok(); } }, "Spróbuj ponownie"))
+      : h("p", { klasa: "ladowanie", rola: "status", klucz: "zadanie-ladowanie" }, h("span", { klasa: "kreci" }), "Pobieram historię przebiegów…");
+  }
+  const przebiegi = tablica(zd.dane.przebiegi);
+  const wiersze = przebiegi.map((p) => {
+    const m = STANY_WYNIKU_PRZEBIEGU[p.wynik] || ["neutralna", "Nieznany"];
+    return {
+      klucz: p.id,
+      komorki: {
+        poczatek: { tresc: dataGodzina(p.poczatek) || "—", opis: p.poczatek ? "Początek przebiegu: " + dataGodzina(p.poczatek) + "." : null },
+        koniec: p.koniec ? dataGodzina(p.koniec) : (p.wynik === "trwa" ? "trwa" : "—"),
+        czas: Number.isFinite(p.czas_trwania_s) ? czasTrwaniaZadania(p.czas_trwania_s) : "—",
+        wynik: { tresc: plakietka(m[0], m[1], OPISY.zadania.przebiegi[p.wynik] || null) },
+        przyczyna: p.opis ? { tresc: p.opis } : "—",
+      },
+    };
+  });
+  return [
+    zd.blad ? komunikat("uwaga", zd.blad + " Pokazuję dane sprzed chwili.") : null,
+    tabela({
+      id: "tabela-przebiegi-zadania", rejestr: "zadania", etykieta: "Ostatnie przebiegi zadania",
+      kolumny: [
+        { id: "poczatek", naglowek: "Początek", glowna: true, opisRef: "zadania.przebiegiKolumny.poczatek" }, { id: "koniec", naglowek: "Koniec", priorytet: 2, opisRef: "zadania.przebiegiKolumny.koniec" },
+        { id: "czas", naglowek: "Czas trwania", priorytet: 2, opisRef: "zadania.przebiegiKolumny.czas" }, { id: "wynik", naglowek: "Wynik", opisRef: "zadania.przebiegiKolumny.wynik" },
+        { id: "przyczyna", naglowek: "Przyczyna błędu", priorytet: 3, opisRef: "zadania.przebiegiKolumny.przyczyna" },
+      ],
+      wiersze, pusty: "W dzienniku systemu nie ma jeszcze żadnych przebiegów tego zadania.",
+    }),
+  ];
+}
+const STANY_WYNIKU_PRZEBIEGU = { sukces: ["ok", "Udany"], blad: ["krytyczne", "Błąd"], trwa: ["info", "Trwa"], nieznany: ["neutralna", "Bez wpisu o końcu"] };
+function dziennikZadania(zd) {
+  if (app.tryb !== "na-zywo" || !zd.dane) return null;
+  const wiersze = tablica(zd.dane.dziennik);
+  if (!wiersze.length) return h("p", { klasa: "przyciszone", klucz: "dziennik-zadania-pusty" }, "Dziennik ostatniego przebiegu jest pusty.");
+  return h("pre", { klasa: "blok-polecenia dziennik-zadania", tabindex: "0", rola: "region", etykieta: "Wiersze dziennika ostatniego przebiegu", klucz: "dziennik-zadania" }, wiersze.map((w, i) => h("span", {
+    klasa: ["wiersz-dziennika", w.poziom === "blad" && "tekst-krytyczne", w.poziom === "uwaga" && "tekst-uwaga"], klucz: "wiersz-dziennika|" + i,
+  }, (godzina(w.czas, true) || "—") + "  " + tekstLub(w.tekst, ""))));
+}
+function widokZadanie(t) {
+  const ctx = kontekstSerwera(t.serwer);
+  if (!ctx.st) return widokBrak(t, "Serwera " + t.serwer + " nie ma w danych.");
+  let z = zadaniaZStanu(ctx.st).find((x) => x.zadanie === t.id);
+  const zn = z ? null : zniknal(t, "Wróć do listy zadań");
+  if (z) zapamietajWidziany(t, z); else if (zn.ostatni) z = zn.ostatni.obiekt;
+  if (!z) return szkieletSzczegolow(t, { ctx, kicker: "Zadanie zaplanowane", h1: t.id.replace(/\.timer$/, ""), lead: null, uwaga: zn.uwaga, sekcje: [] });
+  const zd = app.zadania.klucz === t.serwer + "|" + t.id ? app.zadania : { dane: null, blad: null };
+  const zywe = !zn;
+  const lead = [tekstLub(z.opis, null), z.harmonogram ? zKropka(pierwszaWielka(z.harmonogram)) : null].filter(Boolean).join(". ").replace(/\.\./g, ".");
+  const m = STANY_WYNIKU_ZADANIA[z.wynik] || ["neutralna", String(z.wynik)];
+  return szkieletSzczegolow(t, {
+    ctx, kicker: "Zadanie zaplanowane", h1: nazwaZadania(z), okruszek: nazwaZadania(z), lead, uwaga: zn ? zn.uwaga : null, plakietka: plakietka(m[0], m[1], opisWyniku(z)),
+    skrot: kartaSkrotu([
+      ["Timer", z.wlaczone ? "włączony" : "wyłączony", OPISY.zadania.stany[z.wlaczone ? "wlaczone" : "wylaczone"]],
+      ["Ostatnie uruchomienie", z.ostatnie ? dataGodzina(z.ostatnie) : null], ["Wynik", m[1]], ["Czas trwania", Number.isFinite(z.czas_trwania_s) ? czasTrwaniaZadania(z.czas_trwania_s) : null],
+      ["Następne uruchomienie", z.nastepne ? dataGodzina(z.nastepne) : null], ["Ochrona", z.chronione ? "chronione przed wyłączeniem" : null, OPISY.zadania.chronione],
+    ]),
+    akcja: zywe ? panelAkcji({
+      zdanie: z.dziala_teraz ? "Zadanie właśnie trwa. Jego wynik pojawi się tu po zakończeniu." : "Możesz uruchomić zadanie od razu, poza harmonogramem, albo włączyć lub wyłączyć jego timer.",
+      ryzyko: { poziom: z.kopia ? "srednie" : "niskie", powod: z.kopia ? "Kopia obciąża dysk." : "Zadanie robi to samo, co i tak robi według harmonogramu." },
+      cofniecie: "Uruchomionego zadania nie da się zatrzymać z tej strony. Wyłączone zadanie można włączyć z powrotem.",
+      przycisk: h("div", { klasa: "probki", klucz: "zadanie|przyciski" }, przyciskUruchomZadania(z, ctx, { duzy: true }), przyciskZmianyZadania(z, ctx)), blokadaNapraw: ctx.blokada,
+    }) : null,
+    sekcje: [
+      z.wynik === "blad" ? sekcjaSzczegolow("blad", "Co poszło nie tak", h("p", null, zKropka(pierwszaWielka(tekstLub(z.komunikat, "Zadanie zakończyło się błędem")))),
+        z.kopia ? h("p", null, "To kopia zapasowa, więc kopia nie została wykonana. Uruchom zadanie ponownie po sprawdzeniu dziennika.") : null) : null,
+      z.zalegle ? sekcjaSzczegolow("spoznienie", "Zadanie się spóźnia", h("p", null, "Timer jest włączony, ale zadanie nie uruchomiło się od " + (wiekOd(z.zalegle_od) || "dłuższego czasu") + ", choć powinno działać " + tekstLub(z.harmonogram, "według harmonogramu") + ".")) : null,
+      sekcjaSzczegolow("przebiegi", "Ostatnie przebiegi", przebiegiZadania(zd)),
+      sekcjaSzczegolow("dziennik", "Dziennik ostatniego przebiegu", dziennikZadania(zd) || (app.tryb === "na-zywo" ? h("p", { klasa: "przyciszone" }, "Pobieram dziennik…") : pustyKomunikat("Dziennik jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", "info")),
+        h("p", { klasa: "k-maly" }, "Hasła i klucze w wierszach dziennika są zasłonięte znakami •••.")),
+      sekcjaSzczegolow("dane", "Dane zadania", faktySzczegolow([
+        ["Harmonogram", tekstLub(z.harmonogram, null)], ["Usługa uruchamiana przez timer", tekstLub(z.usluga, null), null, "mono"], ["Timer", z.zadanie, null, "mono"],
+        ["Grupa", z.grupa === "danaco" ? "zadania Danaco" : "zadania systemowe"], ["Rodzaj", z.przejsciowe ? "tymczasowe, utworzone jednorazowo" : null],
+        ["Uruchamiane przy starcie serwera", z.autostart === true ? "tak" : (z.autostart === false ? "nie" : null)],
+      ])),
+    ],
+    powiazane: [{ tekst: "Wszystkie zadania", adres: adresObszaru(t.serwer, "zadania") }, ...alarmyElementu(t.serwer, ctx.st, (a) => a.obszar === "zadanie" && a.cel === z.zadanie)],
+  });
+}
+
 /* ---------- Aktualizacje systemu ---------- */
 
 const ETYKIETY_ZADANIA_AKTUALIZACJI = { sprawdz: "Sprawdzanie aktualizacji", bezpieczenstwa: "Instalacja poprawek bezpieczeństwa", wszystkie: "Instalacja wszystkich aktualizacji" };
@@ -4040,6 +4435,7 @@ const NAZWY_AKCJI = {
   "pliki-wyslij": "Wysłanie pliku", "pliki-pobierz": "Pobranie pliku",
   "zapamietaj-wzorzec-dostepu": "Zapamiętanie wzorca dostępu", "przywroc-dostep": "Przywrócenie dostępu", "przywroc-klucze-ssh": "Przywrócenie kluczy SSH",
   "uruchom-ponownie-tunel": "Ponowne uruchomienie tunelu", "usun-obcy-klucz": "Usunięcie obcego klucza",
+  "uruchom-zadanie-teraz": "Uruchomienie zadania", "wlacz-zadanie": "Włączenie zadania", "wylacz-zadanie": "Wyłączenie zadania",
   "kosz-przywroc": "Przywrócenie z kosza", "kosz-usun": "Usunięcie z kosza na stałe",
 };
 const NAPRAWY_SERWERA = [
@@ -4128,6 +4524,7 @@ const OBSZARY = [
   { id: "pamiec", tytul: "Pamięć", ocena: ocenaObszaruPamiec, tresc: trescPamiec, lead: null },
   { id: "dyski", tytul: "Dyski", ocena: ocenaObszaruDyski, tresc: trescDyski, lead: null },
   { id: "uslugi", tytul: "Usługi", ocena: ocenaObszaruUslugi, tresc: trescUslugi, lead: null },
+  { id: "zadania", tytul: "Zadania", ocena: ocenaObszaruZadania, tresc: trescZadania, lead: null },
   { id: "kontenery", tytul: "Kontenery", ocena: ocenaObszaruKontenery, tresc: trescKontenery, lead: null },
   { id: "procesy", tytul: "Procesy", ocena: ocenaObszaruProcesy, tresc: trescProcesy, lead: null },
   { id: "maszyny", tytul: "Maszyny wirtualne", ocena: ocenaObszaruMaszyny, tresc: trescMaszyny, lead: null },
@@ -4164,7 +4561,7 @@ function kolejnoscSerwerow() {
   const k = tablica(app.stan && app.stan.kolejnosc).filter((n) => typeof n === "string" && serwery[n]);
   return k.length ? k : Object.keys(serwery);
 }
-const NAZWY_SEKCJI_STANU = { procesor: "procesor", pamiec: "pamięć", procesy: "procesy", kontenery: "kontenery", maszyny: "maszyny wirtualne", siec: "sieć", sesje: "sesje Claude", kosz: "kosz" };
+const NAZWY_SEKCJI_STANU = { procesor: "procesor", pamiec: "pamięć", procesy: "procesy", kontenery: "kontenery", maszyny: "maszyny wirtualne", siec: "sieć", sesje: "sesje Claude", kosz: "kosz", zadania: "zadania zaplanowane" };
 function niedostepneSekcje(st) {
   return st ? Object.keys(NAZWY_SEKCJI_STANU).filter((k) => st[k] && typeof st[k] === "object" && st[k].dostepne === false).map((k) => NAZWY_SEKCJI_STANU[k]) : [];
 }
@@ -4240,6 +4637,7 @@ function kafelekSerwera(nazwa) {
   const pr = progi();
   let mierniki = null;
   let wstegaWezel = null;
+  let zadaniaWezel = null;
   if (st) {
     const pam = st.pamiec && typeof st.pamiec === "object" ? st.pamiec : {};
     const razem = liczbaLub(pam.razem_b, 0);
@@ -4254,6 +4652,10 @@ function kafelekSerwera(nazwa) {
       miniMiernik("Dysk", dysk ? procent(dysk.uzycie_proc, 0) : null, dysk && dysk.uzycie_proc, dysk ? stopien(dysk.uzycie_proc, pr.dysk_proc) : null, dysk ? "Najbardziej zapełniony dysk: " + dysk.punkt + ". " + OPISY.karta.dysk : OPISY.karta.dysk));
     const punkty = punktyGodziny(st);
     wstegaWezel = punkty.length ? h("div", null, wstega(punkty, nazwa, "wstega-mala|" + nazwa, true), h("span", { klasa: "wstega-podpis" }, h("span", null, "Ostatnia godzina"), h("span", null, "teraz"))) : null;
+    if (sekcjaZadanDostepna(st)) {
+      const zBledem = liczbaZadanZBledem(st);
+      zadaniaWezel = h("p", { klasa: ["k-maly", zBledem ? "tekst-krytyczne" : null], klucz: "kafelek-zadania|" + nazwa, opis: OPISY.zadania.kafelek }, "Zadania z błędem: " + zBledem);
+    }
   }
   return h("a", {
     klasa: ["kafelek", "kafelek-serwera", w.poziom], href: adresSerwera(nazwa), klucz: "kafelek-serwera|" + nazwa,
@@ -4263,7 +4665,7 @@ function kafelekSerwera(nazwa) {
       h("div", null, h("h2", { klasa: "k-tytul-karty nazwa-serwera" }, ikona("serwer"), nazwa), h("p", { klasa: "k-maly" }, opisSystemu(st) || "Brak danych o systemie"))),
     h("div", null, h("p", { klasa: ["werdykt", "tekst-" + w.poziom] }, ikona(w.ikona), w.tekst), h("p", { klasa: "k-maly" }, w.opis)),
     st && ctx.niedostepny ? h("p", { klasa: "kafelek-nieaktualny" }, "Ostatni znany stan z " + (godzina(st.zebrano) || "nieznanej chwili") + ":") : null,
-    mierniki, wstegaWezel,
+    mierniki, wstegaWezel, zadaniaWezel,
     h("div", { klasa: "kafelek-stopka" }, h("span", { klasa: "link-tekst" }, "Otwórz serwer"), ikona("szewron-podwojny", "szewron")));
 }
 function problemyPulpitu() {
@@ -4319,6 +4721,7 @@ function widokPulpit() {
       ["Źródło", app.tryb === "na-zywo" ? "na żywo z usługi" : "plik zapisany przez usługę"],
       ["Alarmy krytyczne", String(kryt)],
       ["Ostrzeżenia", String(ost)],
+      ["Zadania z błędem", String(nazwy.reduce((suma, n) => suma + liczbaZadanZBledem(stanSerweraPoNazwie(n)), 0))],
     ]),
     tresc: [
       h("div", { klasa: "kafelki-serwerow", klucz: "kafelki-serwerow" }, nazwy.map(kafelekSerwera)),
@@ -4423,17 +4826,23 @@ function faktySzczegolow(wiersze) {
   const w = wiersze.filter((x) => x && x[1] !== null && x[1] !== undefined && x[1] !== "");
   return w.length ? h("dl", { klasa: "fakty-wiersze" }, w.map((x) => h("div", { klucz: "fakt|" + x[0], opis: x[2] || null }, h("dt", null, x[0]), h("dd", { klasa: x[3] || null }, x[1])))) : null;
 }
+function ograniczeniaPanelu(lista) {
+  const l = tablica(lista);
+  return l.length ? h("ul", { klasa: "ograniczenia-akcji", klucz: "ograniczenia" }, l.map((x) => h("li", { klucz: "ograniczenie|" + x.tekst }, h("strong", null, x.tekst + ": "), x.powod))) : null;
+}
 function panelAkcji(o) {
   return h("section", { klasa: "panel-akcji", "aria-labelledby": "co-mozesz-zrobic", klucz: "panel-akcji" },
     h("h2", { klasa: "k-tytul-karty", id: "co-mozesz-zrobic" }, "Co możesz zrobić"),
     o.blokada
-      ? h("div", { klasa: "panel-akcji-blokada" }, ikona("blokada"), h("div", null, h("p", null, o.blokada), o.zamiast ? h("p", { klasa: "k-maly" }, o.zamiast) : null))
+      ? h("div", { klasa: "panel-akcji-blokada" }, ikona("blokada"), h("div", null, h("p", null, o.blokada), o.zamiast ? h("p", { klasa: "k-maly" }, o.zamiast) : null, ograniczeniaPanelu(o.ograniczenia)))
       : [
         o.zdanie ? h("p", null, o.zdanie) : null,
         o.ryzyko ? h("p", { klasa: "probki" }, ryzykoPlakietka(o.ryzyko.poziom), h("span", { klasa: "k-maly" }, o.ryzyko.powod)) : null,
         o.cofniecie ? h("p", { klasa: "k-maly" }, h("strong", null, "Czy da się cofnąć: "), o.cofniecie) : null,
         o.przycisk || null,
+        o.przyciski ? h("div", { klasa: "panel-akcji-przyciski", klucz: "przyciski" }, o.przyciski) : null,
         o.blokadaNapraw ? h("p", { klasa: "uwaga-naprawy" }, ikona("blokada"), "Przycisk jest wyłączony: " + o.blokadaNapraw) : null,
+        ograniczeniaPanelu(o.ograniczenia),
       ]);
 }
 function powiazane(linki) {
@@ -4551,6 +4960,14 @@ const OPISY_WYNIKU_USLUGI = {
   "core-dump": "program usługi przerwał pracę z powodu wewnętrznego błędu", timeout: "uruchomienie albo zatrzymanie trwało za długo", watchdog: "program usługi przestał odpowiadać, więc system go wyłączył",
   "start-limit-hit": "usługa była uruchamiana zbyt często", "oom-kill": "system zamknął program usługi z braku pamięci", resources: "system nie mógł przygotować zasobów do startu",
 };
+function panelUslugi(u, ctx) {
+  const akcje = KOLEJNOSC_DZIALAN_USLUG.filter((a) => akcjeUslugi(u).includes(a));
+  const blokady = blokadyUslugi(u);
+  const ograniczenia = KOLEJNOSC_DZIALAN_USLUG.filter((a) => blokady[a]).map((a) => ({ tekst: DZIALANIA_USLUG[a].tekst, powod: blokady[a] }));
+  if (!akcje.length) return panelAkcji({ blokada: "Z tej strony nie można teraz nic zmienić w tej usłudze.", ograniczenia });
+  const zdanie = u.stan === "dziala" ? "Usługa działa. Przed każdą zmianą zobaczysz, co z niej wyniknie." : "Usługa nie działa. Przed każdą zmianą zobaczysz, co z niej wyniknie.";
+  return panelAkcji({ zdanie, przyciski: akcje.map((a, i) => przyciskDzialaniaUslugi(u, a, ctx, { duzy: true, glowny: i === 0 })), blokadaNapraw: ctx.blokada, ograniczenia });
+}
 function widokUsluga(t) {
   const ctx = kontekstSerwera(t.serwer);
   if (!ctx.st) return widokBrak(t, "Serwera " + t.serwer + " nie ma w danych.");
@@ -4562,19 +4979,16 @@ function widokUsluga(t) {
   const grupa = grupyPamieci(ctx.st).find((g) => g.nazwa === u.jednostka);
   const procesy = tablica(grupa && grupa.procesy_lista).filter((p) => p && typeof p === "object");
   const stanZdanie = u.stan === "dziala" ? zKropka("Działa od " + (wiekOd(u.od) || "chwili")) : (u.stan === "awaria" ? "Nie działa: zatrzymała się z błędem." : OPISY.stany.usluga[u.stan] || "");
-  const ryzyko = ryzykoUslugi(u);
   return szkieletSzczegolow(t, {
     ctx, kicker: "Usługa", h1: u.jednostka, lead: [tekstLub(u.opis, null), stanZdanie].filter(Boolean).join(". ").replace(/\.\./g, "."), uwaga: z ? z.uwaga : null,
     plakietka: plakietka(m[0], m[1], OPISY.stany.usluga[u.stan] || null),
     skrot: kartaSkrotu([
       ["Stan", m[1]], ["Od kiedy", u.od ? dataGodzina(u.od) : null], ["Główny proces (PID)", Number.isFinite(u.pid) ? String(u.pid) : null],
       ["Pamięć", bajty(u.pamiec_b)], ["Restarty automatyczne", Number.isFinite(u.restarty) ? String(u.restarty) : null, OPISY.kolumny.uslugi.restarty],
-      ["Uruchamiana przy starcie", u.autostart === true ? "tak" : (u.autostart === false ? "nie" : null)],
-      ["Ponowne uruchomienie stąd", u.restart_dozwolony ? "dozwolone" : "chroniona"],
+      ["Uruchamiana przy starcie", ETYKIETY_PLIKU_USLUGI[u.plik_jednostki] || (u.autostart === true ? "tak" : (u.autostart === false ? "nie" : null))],
+      ["Zarządzanie stąd", Object.keys(blokadyUslugi(u)).some((a) => ["zatrzymaj-usluge", "restart-uslugi", "wylacz-usluge-przy-starcie"].includes(a)) ? "ograniczone (usługa chroniona)" : "pełne"],
     ]),
-    akcja: z ? null : panelAkcji(u.restart_dozwolony
-      ? { zdanie: "Możesz uruchomić usługę ponownie: zostanie zatrzymana i uruchomiona od nowa. Przez kilka sekund nie będzie odpowiadać.", ryzyko, cofniecie: "Częściowo. Usługa wraca do pracy sama, przepada tylko to, co trzymała w pamięci.", przycisk: przyciskUslugi(u, ctx, { duzy: true }), blokadaNapraw: ctx.blokada }
-      : { blokada: OPIS_USLUGI_CHRONIONEJ, zamiast: "Gdy to konieczne, uruchom ją ponownie w terminalu: sudo systemctl restart " + u.jednostka }),
+    akcja: z ? null : panelUslugi(u, ctx),
     sekcje: [
       u.uwaga ? sekcjaSzczegolow("dzieje", "Co się dzieje", h("p", null, u.uwaga)) : null,
       u.zakonczono || u.wynik ? sekcjaSzczegolow("zakonczenie", "Ostatnie zakończenie", faktySzczegolow([
@@ -4769,6 +5183,8 @@ function trescPomocy(rozdzial) {
         naprawa("Zakończ proces", "Kończy jeden proces: najpierw prosi go o zamknięcie, po 10 sekundach wymusza.", "niskie", "Nie da się cofnąć. Ryzyko zależy od procesu: niskie dla zbędnych, średnie dla zwykłych, wysokie dla głównych procesów usług, kontenerów i maszyn."),
         naprawa("Uruchom ponownie (usługa)", "Zatrzymuje usługę i uruchamia ją od nowa; na kilka sekund przestaje odpowiadać.", "srednie", "Usługa wraca do pracy sama."),
         naprawa("Zwolnij pamięć podręczną", "Opróżnia pamięć podręczną plików; programy nie są przerywane.", "niskie", "Nie ma czego cofać."),
+        naprawa("Uruchom zadanie teraz", "Uruchamia zadanie zaplanowane od razu, poza harmonogramem; działa pod nadzorem systemu i kończy się, nawet gdy zamkniesz stronę.", "niskie", "Nie da się go zatrzymać z tej strony. Ryzyko jest średnie dla kopii zapasowych i czyszczenia kosza."),
+        naprawa("Włącz albo wyłącz zadanie", "Włącza albo wyłącza timer zadania zaplanowanego: wyłączone zadanie nie uruchamia się samo.", "srednie", "Można je włączyć z powrotem. Zadań chronionych (kosz, kopie, certyfikaty, system, kontrole) nie da się wyłączyć ze strony."),
         naprawa("Zatrzymaj maszynę", "Wymusza zatrzymanie maszyny wirtualnej; jej sesja i zawartość znikają.", "srednie", "Nie da się cofnąć. Ryzyko jest niskie, gdy maszyna się zawiesiła."),
         naprawa("Przywróć dostęp", "W obszarze Dostęp: naprawia tylko różnice z zapamiętanym wzorcem (brakujące klucze logowania, pliki ustawień SSH, tunel). Obcych kluczy nie usuwa.", "srednie", "Przy błędzie wracają poprzednie pliki; wymaga wpisania słowa „klucze”."),
         naprawa("Zainstaluj poprawki bezpieczeństwa", "W obszarze Aktualizacje instaluje w tle poprawki bezpieczeństwa; usługi nie są przy tym uruchamiane ponownie.", "niskie", "Nie da się cofnąć."),
@@ -4790,6 +5206,7 @@ function trescPomocy(rozdzial) {
       h("dt", null, "Obciążenie"), h("dd", null, OPISY.zasoby.obciazenie),
       h("dt", null, "Oczekiwanie programów"), h("dd", null, OPISY.zasoby.oczekiwanie),
       h("dt", null, "Usługa"), h("dd", null, OPISY.sekcje.uslugi),
+      h("dt", null, "Zadanie zaplanowane (timer)"), h("dd", null, OPISY.zadania.sekcja),
       h("dt", null, "Kontener"), h("dd", null, OPISY.sekcje.kontenery),
       h("dt", null, "Kontrola działania kontenera"), h("dd", null, OPISY.kolumny.kontenery.zdrowie),
       h("dt", null, "Limit liczby plików (i-węzły)"), h("dd", null, OPISY.kolumny.dyski.pliki),
@@ -6105,6 +6522,7 @@ function zbudujWidok(t) {
     case "obszar": return widokObszar(t);
     case "proces": return widokProces(t);
     case "usluga": return widokUsluga(t);
+    case "zadanie": return widokZadanie(t);
     case "kontener": return widokKontener(t);
     case "maszyna": return widokMaszyna(t);
     case "sesja": return widokSesja(t);
@@ -6190,6 +6608,7 @@ function rysujWidok(o) {
   ustawFokusPoLiscie();
   pobierzDziennikGdyPotrzebny(t);
   pobierzDostepGdyPotrzebny(t);
+  pobierzSzczegolyZadania(t);
 }
 function odswiezWidok() {
   rysujWidok({ nowaStrona: false });
@@ -6331,17 +6750,28 @@ function kontekstZakonczProces(p, serwer, nadrzedny) {
     ostrzezenia: [],
   };
 }
-function kontekstRestartUslugi(u, serwer) {
-  const ostrzezenia = [];
-  if (u.jednostka === "danaco-diagnostic.service") ostrzezenia.push("To usługa tej strony. Strona straci połączenie na kilka sekund i połączy się sama.");
+function kontekstAkcjiUslugi(akcja, u, serwer) {
   const m = STANY_USLUG[u.stan] || ["neutralna", String(u.stan)];
+  const d = DZIALANIA_USLUG[akcja];
+  const opisy = {
+    "restart-uslugi": {
+      coSieStanie: ["Usługa " + u.jednostka + " zostanie zatrzymana i uruchomiona od nowa.", "Przez kilka sekund usługa nie będzie odpowiadać, a trwające połączenia zostaną przerwane."],
+      cofniecie: "Ponownego uruchomienia nie da się wycofać, ale zwykle nie ma takiej potrzeby: usługa wraca do normalnej pracy. Dane zapisane na dysku zostają, a niezapisane dane w pamięci usługi przepadają.",
+    },
+    "zatrzymaj-usluge": {
+      coSieStanie: ["Usługa " + u.jednostka + " zostanie zatrzymana.", "Do czasu ręcznego uruchomienia nie będzie działać, a trwające połączenia zostaną przerwane."],
+      cofniecie: "Tak: usługę można uruchomić z powrotem. Dane zapisane na dysku zostają, a niezapisane dane w pamięci usługi przepadają.",
+    },
+    "uruchom-usluge": { coSieStanie: ["Usługa " + u.jednostka + " zostanie uruchomiona."], cofniecie: "Tak: usługę można zatrzymać z powrotem tym samym przyciskiem." },
+    "wlacz-usluge-przy-starcie": { coSieStanie: ["Usługa " + u.jednostka + " będzie uruchamiać się sama po każdym uruchomieniu serwera.", "To, czy działa teraz, się nie zmienia."], cofniecie: "Tak: uruchamianie przy starcie można wyłączyć z powrotem." },
+    "wylacz-usluge-przy-starcie": { coSieStanie: ["Usługa " + u.jednostka + " nie będzie uruchamiać się po uruchomieniu serwera.", "To, czy działa teraz, się nie zmienia."], cofniecie: "Tak: uruchamianie przy starcie można włączyć z powrotem." },
+  }[akcja];
+  const ostrzezenia = [];
+  if (u.jednostka === "danaco-diagnostic.service" && akcja === "restart-uslugi") ostrzezenia.push("To usługa tej strony. Strona straci połączenie na kilka sekund i połączy się sama.");
   return {
-    serwer, akcja: "restart-uslugi", cel: { jednostka: u.jednostka }, tytul: "Uruchomić ponownie usługę?", przycisk: "Uruchom ponownie",
+    serwer, akcja, cel: { jednostka: u.jednostka }, tytul: d.tytul, przycisk: d.tekst,
     fakty: [["Serwer", serwer], ["Usługa", u.jednostka, "mono"], ["Opis", u.opis], ["Stan teraz", m[1]], ["W tym stanie od", u.od ? dataGodzina(u.od) + " (" + (wiekOd(u.od) || "krótko") + ")" : null], ["Samoczynne ponowne uruchomienia", String(liczbaLub(u.restarty, 0))]],
-    coSieStanie: ["Usługa " + u.jednostka + " zostanie zatrzymana i uruchomiona od nowa.", "Przez kilka sekund usługa nie będzie odpowiadać, a trwające połączenia zostaną przerwane."],
-    ryzyko: ryzykoUslugi(u),
-    cofniecie: "Ponownego uruchomienia nie da się wycofać, ale zwykle nie ma takiej potrzeby: usługa wraca do normalnej pracy. Dane zapisane na dysku zostają, a niezapisane dane w pamięci usługi przepadają.",
-    ostrzezenia,
+    coSieStanie: opisy.coSieStanie, ryzyko: ryzykoUslugi(u, akcja), cofniecie: opisy.cofniecie, ostrzezenia,
   };
 }
 function kontekstZatrzymajMaszyne(strefa, x, serwer) {
@@ -6424,6 +6854,7 @@ const KOMUNIKATY_BLEDOW = {
   "akcja-nieznana": "Usługa nie zna takiej naprawy. Odśwież stronę.",
   "serwer-nieznany": "Usługa nie zna takiego serwera. Odśwież stronę.",
   "serwer-niedostepny": "Serwer, którego dotyczy naprawa, nie odpowiada.",
+  "zadanie-nieznane": "Takiego zadania nie ma już na serwerze. Odśwież stronę i sprawdź listę.",
   "akcje-niedostepne": "Usługa nie przyjmuje teraz napraw.",
   "blad-wykonania": "Naprawa nie powiodła się.",
   "zle-zadanie": "Usługa nie zrozumiała żądania strony. Odśwież stronę.",
@@ -6458,7 +6889,7 @@ function poziomRyzyka(odp, kontekst) {
 const ETYKIETY_ODWRACALNOSCI = { nie: "Nie", czesciowo: "Częściowo", tak: "Tak" };
 const ETYKIETY_SZCZEGOLOW = {
   dostepne_przed_b: "Pamięć dostępna przed", dostepne_po_b: "Pamięć dostępna po", podreczna_przed_b: "Pamięć podręczna przed", podreczna_po_b: "Pamięć podręczna po",
-  sygnal: "Sposób zakończenia", czas_s: "Czas", jednostka: "Usługa", stan: "Stan po ponownym uruchomieniu", pod_stan: "Stan szczegółowy", strefa: "Strefa", gniazdo: "Gniazdo", za_s: "Ponowne uruchomienie za",
+  sygnal: "Sposób zakończenia", czas_s: "Czas", jednostka: "Usługa", stan: "Stan po zmianie", pod_stan: "Stan szczegółowy", strefa: "Strefa", gniazdo: "Gniazdo", za_s: "Ponowne uruchomienie za",
 };
 const OPISY_SYGNALOW = { SIGTERM: "prośba o zamknięcie", SIGKILL: "wymuszone zakończenie" };
 const NAZWY_STANOW_SYSTEMD = {
@@ -6546,7 +6977,10 @@ function rysujOkno(faza, dane) {
       h("button", { type: "button", klasa: "przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"),
       h("button", { type: "button", klasa: "przycisk", id: "okno-ponow", onclick: () => przygotujAkcje(), opis: OPISY.przyciski.przygotujPonownie }, "Spróbuj ponownie"));
   } else {
-    tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "blad-pola", rola: "alert" }, ikona("krytyczne"), h("span", null, (dane && dane.komunikat) || "Nie udało się wykonać tej czynności."), dane && dane.pomoc ? h("span", { klasa: "przyciszone" }, " " + dane.pomoc) : null));
+    const wiersze = tablica(dane && dane.dziennik);
+    tresc = h("div", { klasa: "okno-tresc" },
+      h("p", { klasa: "blad-pola", rola: "alert" }, ikona("krytyczne"), h("span", null, (dane && dane.komunikat) || "Nie udało się wykonać tej czynności."), dane && dane.pomoc ? h("span", { klasa: "przyciszone" }, " " + dane.pomoc) : null),
+      wiersze.length ? h("div", { klasa: "dziennik-bledu" }, h("p", { klasa: "k-maly" }, h("strong", null, "Ostatnie wpisy dziennika usługi:")), h("pre", { klasa: "blok-polecenia", tabindex: "0", "aria-label": "Ostatnie wpisy dziennika usługi" }, wiersze.join("\n"))) : null);
     stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
   }
   oknoAkcji.replaceChildren(h("div", { klasa: "okno-wnetrze" }, naglowek, tresc, stopka));
@@ -6592,7 +7026,10 @@ function bladZOdpowiedzi(odp) {
   }
   const d = odp.dane;
   if (d && typeof d === "object" && d.kod) {
-    return { kod: d.kod, komunikat: (typeof d.komunikat === "string" && d.komunikat) || KOMUNIKATY_BLEDOW[d.kod] || "Naprawa nie powiodła się." };
+    return {
+      kod: d.kod, komunikat: (typeof d.komunikat === "string" && d.komunikat) || KOMUNIKATY_BLEDOW[d.kod] || "Naprawa nie powiodła się.",
+      dziennik: tablica(d.dziennik).filter((w) => typeof w === "string" && w),
+    };
   }
   return { komunikat: "Usługa diagnostyki zwróciła odpowiedź, której strona nie rozumie.", pomoc: "Odśwież stronę. Jeśli problem wraca, zgłoś go administratorowi." };
 }
@@ -6636,6 +7073,7 @@ async function wykonajAkcje() {
   OKNO.zajete = false;
   app.dziennik.pobrano = 0;
   for (const wpis of Object.values(app.dostep)) wpis.pobrano = 0;
+  app.zadania.pobrano = 0;
   if (!oknoAkcji.open) return;
   if (odp.siec && odp.dane && odp.dane.ok === true) {
     rysujOkno("sukces", odp.dane);
@@ -6729,6 +7167,7 @@ function wylogujLokalnie(powod) {
   app.stan = app.stanZPliku;
   app.dziennik = { wpisy: null, pobrano: 0, blad: null, trwa: false };
   app.dostep = {};
+  app.zadania = { klucz: null, dane: null, blad: null, trwa: false, pobrano: 0 };
   app.profil = { dane: null, trwa: false, blad: null, pobrano: 0, formularz: {}, komunikaty: {}, zajete: null };
   app.telefon = { dane: null, trwa: false, blad: null, pobrano: 0, biezacy: null, zajete: null };
   app.bladLogowania = powod || null;

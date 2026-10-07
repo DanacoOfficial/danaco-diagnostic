@@ -230,7 +230,7 @@ class TestUslug(PodstawaAkcji):
     def test_restart_ktory_nie_zmienia_wywolania_trwa_do_limitu(self) -> None:
         self.po_restarcie = {"InvocationID": "aaa", "ActiveState": "active", "SubState": "running"}
         token = self.przygotuj("restart-uslugi", {"jednostka": "danaco-x.service"})["token"]
-        with mock.patch("danaco_diagnostic.akcje.LIMIT_RESTARTU_USLUGI_S", 0.0):
+        with mock.patch("danaco_diagnostic.zarzadzanie_uslugami.LIMIT_ZMIANY_STANU_S", 0):
             self.assertEqual(self.kod_bledu(self.wykonaj, token), "blad-wykonania")
 
     def test_niedozwolone_i_nieistniejace_uslugi(self) -> None:

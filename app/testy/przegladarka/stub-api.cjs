@@ -103,17 +103,22 @@ function przygotowanie(cialo) {
   const zKluczami = cialo && AKCJE_Z_KLUCZAMI.includes(cialo.akcja);
   const token = "token-" + (++numerTokenu);
   akcjeTokenow[token] = cialo && cialo.akcja;
+  const zatrzymanie = cialo && cialo.akcja === "zatrzymaj-usluge";
   return {
     ok: true,
     token,
     opis: `Wykonać akcję ${cialo && cialo.akcja} na serwerze ${cialo && cialo.serwer}?`,
     skutek: "Skutek próbny.",
-    ostrzezenia: ["Czynność zostanie wykonana na serwerze próbnym."],
+    ostrzezenia: zatrzymanie
+      ? ["Usługa zostanie zatrzymana.", "Razem z nią zostaną zatrzymane usługi, które jej wymagają: danaco-worker-probny.service."]
+      : ["Czynność zostanie wykonana na serwerze próbnym."],
     ryzyko: restartSerwera ? "wysokie" : "srednie",
     ryzyko_opis: restartSerwera ? "Wysokie ryzyko — przerywa pracę całego serwera." : "Średnie ryzyko — usługa na chwilę przestanie odpowiadać.",
     odwracalne: restartSerwera ? "nie" : "czesciowo",
     cofniecie: "Opis możliwości cofnięcia z serwera próbnego.",
-    szczegoly: [{ etykieta: "Stan", wartosc: "dziala" }],
+    szczegoly: zatrzymanie
+      ? [{ etykieta: "Stan", wartosc: "działa" }, { etykieta: "Zatrzymają się razem z nią", wartosc: "danaco-worker-probny.service" }, { etykieta: "Witryny kierujące do niej ruch", wartosc: "panel.example.pl" }]
+      : [{ etykieta: "Stan", wartosc: "dziala" }],
     potwierdzenie_dodatkowe: restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" }
       : (cialo && cialo.akcja === "usun-obcy-klucz" ? { wpisz: "usuń klucz", tekst: "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz" }
         : (zKluczami ? { wpisz: "klucze", tekst: "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze" } : null)),
@@ -133,6 +138,24 @@ function wpisyDziennika() {
   ];
 }
 
+function szczegolyZadania(cialo) {
+  const teraz = Date.now();
+  const czas = (min) => new Date(teraz - min * 60000).toISOString().replace(/\.\d+Z$/, "Z");
+  const przebiegi = [
+    { id: "a".repeat(32), poczatek: czas(120), koniec: czas(119), czas_trwania_s: 8.2, wynik: "blad", opis: "program zadania zakończył pracę z błędem (kod wyjścia 3)" },
+    { id: "b".repeat(32), poczatek: czas(1560), koniec: czas(1559), czas_trwania_s: 0.4, wynik: "sukces", opis: null },
+    { id: "c".repeat(32), poczatek: czas(2990), koniec: null, czas_trwania_s: null, wynik: "nieznany", opis: null },
+  ];
+  const dziennik = [
+    { czas: czas(120), tekst: "Starting danaco-aio-kopia.service - Danaco: kopia zapasowa AIO...", poziom: "info", zrodlo: "systemd" },
+    { czas: czas(119.9), tekst: "pg_dump: error: connection to server failed password=•••", poziom: "blad", zrodlo: "zadanie" },
+    { czas: czas(119.5), tekst: "uwaga: zbiór danych niepełny", poziom: "uwaga", zrodlo: "zadanie" },
+    { czas: czas(119), tekst: "danaco-aio-kopia.service: Failed with result 'exit-code'.", poziom: "blad", zrodlo: "systemd" },
+  ];
+  return { ok: true, zadanie: cialo.zadanie, usluga: cialo.zadanie.replace(".timer", ".service"), przebiegi: scenariusz.zadania === "pusty" ? [] : przebiegi, dziennik: scenariusz.zadania === "pusty" ? [] : dziennik,
+    dziennik_przebieg: "a".repeat(32), pobrano: czas(0) };
+}
+
 function wykonanie(zadanie, wynik, cialo) {
   licznik.wykonaj += 1;
   const s = scenariusz.wykonaj;
@@ -145,6 +168,12 @@ function wykonanie(zadanie, wynik, cialo) {
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Akcja została wykonana.", szczegoly: { jednostka: "danaco-caddy.service", stan: "active", pod_stan: "running" } });
   }
   if (s === "zerwij") return zadanie.socket.destroy();
+  if (s === "blad-z-dziennikiem") {
+    return odpowiedz(zadanie, wynik, 409, {
+      ok: false, kod: "blad-wykonania", komunikat: "Usługa nie uruchomiła się — start zakończył się błędem. Poniżej ostatnie wpisy jej dziennika.",
+      dziennik: ["2026-10-07T10:00:00+0200 host usluga[1]: Błąd: brak pliku ustawień", "2026-10-07T10:00:01+0200 host systemd[1]: usluga.service: Failed with result 'exit-code'."],
+    });
+  }
   return odpowiedz(zadanie, wynik, 409, { ok: false, kod: s, komunikat: `Komunikat usługi dla kodu ${s}.` });
 }
 
@@ -212,12 +241,20 @@ http.createServer((zadanie, wynik) => {
         licznik.dostep = (licznik.dostep || 0) + 1;
         if (scenariusz.dostep === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Nie udało się sprawdzić dostępu." });
         return odpowiedz(zadanie, wynik, 200, { ok: true, serwer: cialo && cialo.serwer, dostep: Object.assign({}, DOSTEP_PROBNY[scenariusz.dostep] || DOSTEP_PROBNY.roznice, { serwer: cialo && cialo.serwer }) });
+      case "/api/zadania/szczegoly":
+        licznik.szczegolyZadania = (licznik.szczegolyZadania || 0) + 1;
+        licznik.ostatnieSzczegolyZadania = cialo;
+        if (scenariusz.zadania === "blad") return odpowiedz(zadanie, wynik, 502, { ok: false, kod: "serwer-niedostepny", komunikat: "Brak połączenia SSH z serwerem danaco-server." });
+        if (scenariusz.zadania === "nieznane") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "zadanie-nieznane", komunikat: "Zadania nie ma na tym serwerze." });
+        if (scenariusz.zadania === "zerwij") return zadanie.socket.destroy();
+        return odpowiedz(zadanie, wynik, 200, szczegolyZadania(cialo));
       case "/api/akcje/dziennik":
         licznik.dziennik += 1;
         if (scenariusz.dziennik === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Wewnętrzny błąd." });
         return odpowiedz(zadanie, wynik, 200, { ok: true, wpisy: wpisyDziennika() });
       case "/api/akcje/przygotuj":
         licznik.przygotuj += 1;
+        licznik.ostatniePrzygotowanie = cialo;
         if (scenariusz.przygotuj === "ok") return odpowiedz(zadanie, wynik, 200, przygotowanie(cialo));
         if (scenariusz.przygotuj === "smieci") return odpowiedz(zadanie, wynik, 502, "<html>Bad gateway</html>");
         if (scenariusz.przygotuj === "zerwij") return zadanie.socket.destroy();

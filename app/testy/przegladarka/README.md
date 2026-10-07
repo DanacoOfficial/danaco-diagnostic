@@ -6,7 +6,7 @@ otwarty z dysku i w trybie na żywo na wszystkich trasach (`#/…`), przejścia 
 filtr, liczba wierszy), stopniowe „Pokaż więcej”, brak poziomego przewijania, wystających tabel, przyciętych komórek,
 ściśniętej kolumny z nazwą i nakładania w nagłówku przy 400, 820, 1366 i 1920 px przy jasnym i ciemnym ustawieniu systemu (strona ma tylko jasny wygląd) oraz przy szerokościach
 pośrednich 560–1460 px (stan próbny ma długie nazwy kontenerów jak na danaco-nexus), osadzone kroje, okna potwierdzenia
-wszystkich napraw, historię napraw, dymki z opisami,
+wszystkich napraw, historię napraw, zadania zaplanowane (lista z filtrami, szczegóły z historią przebiegów i dziennikiem, uruchomienie, włączanie i wyłączanie), dymki z opisami,
 kosz w eksploratorze (lista, sortowanie, filtry, przywracanie, konflikt nazw, usuwanie na stałe, podgląd tylko do odczytu, układ w telefonie),
 obsługę klawiatury i menu, aplikację na telefon (manifest, rejestracja service workera, sekcja „Telefon i powiadomienia” z atrapą subskrypcji push, instrukcja dla iPhone'a),
 dane zatrute (XSS), niepełne i znikające, odporność na uszkodzony stan oraz audyt
@@ -23,7 +23,7 @@ Konto `admin` przy weryfikacji strony; test jest pomijany w środowisku bez prze
 | `README.md` | ten opis | admin | tak |
 | `scenariusze.cjs` | scenariusze Playwright: trasy, przejścia, listy, układ, jasny wygląd, kroje, okna napraw, dymki, klawiatura, dane, dostępność | admin | tak |
 | `dostep-probny.json` | odpowiedzi „sprawdź dostęp” (warianty nie-zapisany, zgodny, roznice) zapisane z prawdziwego kodu; kształt pilnuje `test_dostep.py` | admin | tak |
-| `stub-api.cjs` | atrapa API usługi (`/api/zdrowie`, `/api/stan`, `/api/akcje/dziennik`, akcje, pliki, kosz, powiadomienia) dla testu na żywo bez prawdziwej usługi; serwuje też stronę i pliki aplikacji, żeby service worker miał kontekst bezpieczny | admin | tak |
+| `stub-api.cjs` | atrapa API usługi (`/api/zdrowie`, `/api/stan`, `/api/akcje/dziennik`, `/api/zadania/szczegoly`, akcje, pliki, kosz, powiadomienia) dla testu na żywo bez prawdziwej usługi; serwuje też stronę i pliki aplikacji, żeby service worker miał kontekst bezpieczny | admin | tak |
 | `service-worker.cjs` | test skryptu service workera (push, kliknięcie w powiadomienie, brak połączenia) w Node.js bez przeglądarki; uruchamia go `../test_service_worker.py` | admin | tak |
 
 ## Sprzątanie

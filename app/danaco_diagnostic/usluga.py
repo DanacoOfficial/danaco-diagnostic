@@ -29,6 +29,7 @@ from .strona import Strona
 from .trend import Trend
 from .ustawienia import SCIEZKA_USTAWIEN, Ustawienia
 from .uwierzytelnianie import Uwierzytelnianie
+from .zadania_szczegoly import ZadaniaSerwerow
 
 NAZWA_PLIKU_STANU = "stan.json"
 NAZWA_PLIKU_SESJI = "sesje.json"
@@ -67,6 +68,7 @@ class Usluga:
         self.logowanie = Logowanie(ustawienia, self.uwierzytelnianie, Profil(ustawienia.profil, ustawienia.email_wlasciciela), Poczta(ustawienia.poczta, logo=ustawienia.katalog_aplikacji / "szablon" / "zasoby" / "logo-jasny-motyw.png"))
         self.strona = Strona(ustawienia)
         self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
+        self.zadania_serwerow = ZadaniaSerwerow(lambda: self.ustawienia)
         self.aplikacja = Aplikacja(ustawienia.katalog_aplikacji)
         self.push = PowiadomieniaPush(self.logowanie.profil, KluczeVapid(ustawienia.profil.parent / "vapid.klucz"), lambda: self.ustawienia.adres_publiczny)
         self.powiadomienia_alarmow = PowiadomieniaAlarmow(ustawienia.profil.parent / "powiadomienia-alarmow.json", self.logowanie.poczta,

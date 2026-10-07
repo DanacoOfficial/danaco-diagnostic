@@ -49,6 +49,7 @@ STATUSY_BLEDOW = {
     "cel-zmienil-sie": HTTPStatus.CONFLICT,
     "akcja-nieznana": HTTPStatus.BAD_REQUEST,
     "serwer-nieznany": HTTPStatus.NOT_FOUND,
+    "zadanie-nieznane": HTTPStatus.NOT_FOUND,
     "serwer-niedostepny": HTTPStatus.BAD_GATEWAY,
     "akcje-niedostepne": HTTPStatus.SERVICE_UNAVAILABLE,
     "blad-wykonania": HTTPStatus.INTERNAL_SERVER_ERROR,
@@ -368,6 +369,17 @@ class Obsluga(BaseHTTPRequestHandler):
         self.usluga.dodawanie.usun(zadanie, self.zrodlo())
         self._json({"ok": True})
 
+    # --- zadania zaplanowane -----------------------------------------------------------------------
+
+    def _zadania_szczegoly(self) -> None:
+        """Historia przebiegów i dziennik zadania na wskazanym serwerze; sam odczyt, więc nie przedłuża sesji."""
+        zadanie = self._zadanie_akcji("zadania")
+        self._wymagaj_sesji(aktywnosc=False)
+        serwer, timer = zadanie.get("serwer"), zadanie.get("zadanie")
+        if not isinstance(serwer, str) or not isinstance(timer, str):
+            raise BladAkcji("zle-zadanie", "Żądanie musi zawierać serwer i zadanie.")
+        self._json({"ok": True, **self.usluga.zadania_serwerow.szczegoly(serwer, timer)})
+
     # --- eksplorator plików ------------------------------------------------------------------------
 
     def _pliki_zalogowany(self, zdarzenie: str, maks_b: int = MAKS_TRESC_B) -> tuple[dict[str, Any], str]:
@@ -618,6 +630,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/sesja/reset"): self._reset,
             ("POST", "/api/sesja/wyloguj"): self._wyloguj,
             ("GET", "/api/serwery/dodawanie"): self._dodawanie_serwera,
+            ("POST", "/api/zadania/szczegoly"): self._zadania_szczegoly,
             ("POST", "/api/pliki/lista"): self._pliki_lista,
             ("POST", "/api/pliki/tekst"): self._pliki_tekst,
             ("POST", "/api/pliki/zapisz"): self._pliki_zapisz,
