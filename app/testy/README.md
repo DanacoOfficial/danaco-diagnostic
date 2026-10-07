@@ -18,6 +18,7 @@ Konto `admin` i weryfikacja przed commitem: `cd <danaco-diagnostic>/app && /usr/
 | `__init__.py` | oznacza katalog jako pakiet testów | admin | tak |
 | `podstawa.py` | wspólne pomoce: ustawienia próbne, fałszywy `/proc`, fałszywy zegar, moduł hasła z katalogu testu | admin | tak |
 | `stan_probny.py` | stan zbiorczy w kształcie kontraktu (z przypadkami brzegowymi) dla testów strony, bez zbierania z systemu | admin | tak |
+| `pomoce_zarzadzania.py` | rozpakowanie poleceń poza piaskownicą i podstawa testów obszarów zarządzania z atrapą systemu | admin | tak |
 | `test_*.py` | testy modułów pakietu `danaco_diagnostic` (jeden plik na moduł albo obszar) | admin | tak |
 | `dane/` | dane próbne (szablon strony używany w testach usługi) — opis w `dane/README.md` | admin | tak |
 | `pomiar/` | scenariusze skryptu pomiaru czasu na stronie w przeglądarce (Playwright) — opis w `pomiar/README.md` | admin | tak |

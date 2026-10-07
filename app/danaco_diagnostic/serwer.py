@@ -380,6 +380,18 @@ class Obsluga(BaseHTTPRequestHandler):
             raise BladAkcji("zle-zadanie", "Żądanie musi zawierać serwer i zadanie.")
         self._json({"ok": True, **self.usluga.zadania_serwerow.szczegoly(serwer, timer)})
 
+    # --- zarządzanie serwerem: odczyty na żądanie --------------------------------------------------
+
+    def _zarzadzanie_odczyt(self) -> None:
+        """Konta, zapora, dziennik systemowy, dziennik kontenera, witryny i dyski: odczyt wymaga sesji, ale jej nie przedłuża."""
+        zadanie = self._zadanie_akcji("zarzadzanie")
+        self._wymagaj_sesji(aktywnosc=False)
+        serwer, odczyt, parametry = zadanie.get("serwer"), zadanie.get("odczyt"), zadanie.get("parametry")
+        wynik = self.usluga.odczyty.odczytaj(serwer, odczyt, parametry)
+        if odczyt == "pomiar-start":
+            dziennik.akcja("info", akcja="pomiar-katalogu", serwer=serwer, cel={"sciezka": wynik.get("sciezka")}, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
+        self._json({"ok": True, **wynik})
+
     # --- eksplorator plików ------------------------------------------------------------------------
 
     def _pliki_zalogowany(self, zdarzenie: str, maks_b: int = MAKS_TRESC_B) -> tuple[dict[str, Any], str]:
@@ -631,6 +643,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/sesja/wyloguj"): self._wyloguj,
             ("GET", "/api/serwery/dodawanie"): self._dodawanie_serwera,
             ("POST", "/api/zadania/szczegoly"): self._zadania_szczegoly,
+            ("POST", "/api/zarzadzanie/odczyt"): self._zarzadzanie_odczyt,
             ("POST", "/api/pliki/lista"): self._pliki_lista,
             ("POST", "/api/pliki/tekst"): self._pliki_tekst,
             ("POST", "/api/pliki/zapisz"): self._pliki_zapisz,

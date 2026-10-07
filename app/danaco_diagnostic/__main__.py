@@ -1,4 +1,4 @@
-"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, zadania-szczegoly, sprawdz, aktualizuj."""
+"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, zadania-szczegoly, zarzadzanie-odczyt, sprawdz, aktualizuj."""
 
 import argparse
 import functools
@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
-from . import aktualizacje, eksplorator, kosz_wpisy, zadania_szczegoly
+from . import aktualizacje, eksplorator, kosz_wpisy, odczyty_zarzadzania, zadania_szczegoly
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .dziennik import dziennik
@@ -125,6 +125,22 @@ def polecenie_zadania_szczegoly(ustawienia: Ustawienia, argumenty: argparse.Name
     return 0
 
 
+def polecenie_zarzadzanie_odczyt(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """Odczyt obszaru zarządzania zlecony przez serwer naprawczy: wynik JSON na stdout, odmowa jako JSON na stderr (kod 2)."""
+    try:
+        zlecenie = json.loads(argumenty.parametry)
+        wynik = odczyty_zarzadzania.odczytaj(Kontekst(ustawienia), zlecenie["odczyt"], zlecenie.get("parametry"))
+    except BladAkcji as blad:
+        json.dump({"kod": blad.kod, "komunikat": blad.komunikat}, sys.stderr, ensure_ascii=False)
+        return zadania_szczegoly.KOD_ODMOWY
+    except (ValueError, KeyError, TypeError):
+        json.dump({"kod": "zle-zadanie", "komunikat": "Parametry odczytu są niepoprawne."}, sys.stderr, ensure_ascii=False)
+        return zadania_szczegoly.KOD_ODMOWY
+    json.dump(wynik, sys.stdout, ensure_ascii=False)
+    sys.stdout.write("\n")
+    return 0
+
+
 def polecenie_sprawdz(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
     bledy = 0
     for poziom, tekst in sprawdz_instalacje(ustawienia):
@@ -153,6 +169,8 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     pliki.add_argument("parametry", help="parametry operacji jako obiekt JSON")
     szczegoly = polecenia.add_parser("zadania-szczegoly", help="historia przebiegów i dziennik zadania zaplanowanego (JSON z polem zadanie)")
     szczegoly.add_argument("parametry", help="parametry jako obiekt JSON: {\"zadanie\": \"nazwa.timer\"}")
+    odczyt = polecenia.add_parser("zarzadzanie-odczyt", help="odczyt obszaru zarządzania serwerem (JSON z polami odczyt i parametry)")
+    odczyt.add_argument("parametry", help="zlecenie jako obiekt JSON: {\"odczyt\": \"konta\", \"parametry\": {}}")
     aktualizuj = polecenia.add_parser("aktualizuj", help="zadanie aktualizacji systemu uruchamiane przez usługę (sprawdzenie listy albo instalacja)")
     aktualizuj.add_argument("rodzaj", choices=aktualizacje.RODZAJE_ZADAN)
     return parser
@@ -166,6 +184,7 @@ POLECENIA = {
     "sprawdz": polecenie_sprawdz,
     "pliki": polecenie_pliki,
     "zadania-szczegoly": polecenie_zadania_szczegoly,
+    "zarzadzanie-odczyt": polecenie_zarzadzanie_odczyt,
     "aktualizuj": polecenie_aktualizuj,
 }
 

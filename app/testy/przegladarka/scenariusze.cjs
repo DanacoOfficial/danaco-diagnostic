@@ -14,7 +14,7 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const SERWER = "danaco-nexus";
 const TRASY = [
   "#/", "#/serwer/danaco-nexus", "#/serwer/danaco-server",
-  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
+  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
   "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap",
   "#/serwer/danaco-nexus/pamiec/grupy/" + encodeURIComponent("sesja:session-12.scope (admin)"),
   "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/procesy/544015-545015",
@@ -1581,6 +1581,107 @@ async function scenariuszDostepnosc(przegladarka) {
   }
 }
 
+/* ---------- Zarządzanie serwerem: konta, zapora, dzienniki, kontenery, witryny, dyski ---------- */
+
+const bezOpisuWWidoku = (strona) => strona.locator("#widok").evaluate((w) => [...w.querySelectorAll("button, select, input")]
+  .filter((b) => !b.closest("[data-opis],[data-opis-ref]") && !b.closest("label")).map((b) => (b.textContent.trim() || b.getAttribute("aria-label") || b.id)));
+
+async function scenariuszKont(przegladarka) {
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", zarzadzanie: "ok" });
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/konta"));
+  await naZywo(strona);
+  const okno = strona.locator("#okno-akcji");
+  const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
+  const wiersz = (nazwa) => strona.locator("#tabela-konta tbody tr").filter({ has: strona.locator(".nazwa-wiersza", { hasText: new RegExp("^" + nazwa + "$") }) });
+  await strona.waitForFunction(() => /anna-kowalska/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  const t = await widok();
+  wynik("konta: lista z kontami, grupami i liczbą kluczy", /root/.test(t) && /anna-kowalska/.test(t) && /UID 1005/.test(t) && /docker/.test(t) && /druzyna/.test(t), t.slice(0, 300));
+  wynik("konta: konta właściciela i usług są oznaczone jako chronione, bez przycisków blokady",
+    (await wiersz("root").innerText()).includes("Chronione") && (await wiersz("danaco-nexus-2-languagetool").innerText()).includes("Chronione") && (await wiersz("admin").locator("button").count()) === 0);
+  wynik("konta: konto zablokowane ma plakietkę i przycisk odblokowania", (await wiersz("jan").innerText()).includes("Zablokowane") && (await wiersz("jan").locator('button:text-is("Odblokuj")').count()) === 1);
+  wynik("konta: grupy o szerokich uprawnieniach są wyróżnione", (await wiersz("admin").locator(".grupa-konta.wrazliwa").count()) === 2);
+  wynik("konta: kolumna kluczy kieruje do obszaru Dostęp", (await wiersz("admin").locator('a[href$="/dostep"]').count()) === 1 && (await wiersz("anna-kowalska").locator('a[href$="/dostep"]').count()) === 0);
+
+  await wiersz("anna-kowalska").locator('button:text-is("Zablokuj")').click();
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  wynik("konta: blokada ma okno z pytaniem o konto", /Zablokować konto anna-kowalska/.test(await tekstOkna()) || /Wykonać akcję zablokuj-konto/.test(await tekstOkna()), await tekstOkna());
+  const przygotowanie = (await licznik()).ostatniePrzygotowanie;
+  wynik("konta: do usługi poszedł cel z nazwą konta", przygotowanie.akcja === "zablokuj-konto" && przygotowanie.cel.konto === "anna-kowalska" && przygotowanie.serwer === "danaco-nexus", JSON.stringify(przygotowanie));
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  wynik("konta: po wykonaniu okno pokazuje wynik, a strona pobiera listę od nowa", /Akcja została wykonana/.test(await tekstOkna()));
+  const odczyty = (await licznik()).odczytyZarzadzania;
+  await strona.keyboard.press("Escape");
+  await strona.waitForFunction((n) => true, null);
+  await strona.waitForTimeout(1800);
+  wynik("konta: lista kont jest odświeżana po akcji", (await licznik()).odczytyZarzadzania > odczyty, String((await licznik()).odczytyZarzadzania) + " > " + odczyty);
+
+  const wybierz = async (etykieta, wartosc) => strona.getByLabel(etykieta, { exact: true }).selectOption(wartosc);
+  await wybierz("Konto", "anna-kowalska");
+  await wybierz("Grupa", "docker");
+  const dodaj = strona.locator('button:text-is("Dodaj do grupy")');
+  const usun = strona.locator('button:text-is("Usuń z grupy")');
+  wynik("konta: konto już należące do grupy nie ma aktywnego „Dodaj do grupy”", (await dodaj.getAttribute("aria-disabled")) === "true" && (await usun.getAttribute("aria-disabled")) === null);
+  await dodaj.click({ force: true });
+  wynik("konta: kliknięcie wyłączonego przycisku podaje powód", /już należy do tej grupy/.test(await strona.locator("#powiadomienia").innerText()));
+  await wybierz("Konto", "jan");
+  await wybierz("Grupa", "sudo");
+  await dodaj.click();
+  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
+  wynik("konta: grupa o szerokich uprawnieniach wymaga wpisania nazwy konta", /wpisz nazwę konta: jan/.test(await tekstOkna()));
+  await okno.locator("#okno-potwierdzenie").fill("inne");
+  await okno.locator("#okno-wykonaj").click();
+  wynik("konta: złe potwierdzenie nie wysyła żądania", /nie zgadza się/.test(await okno.locator("#okno-blad-tekst").innerText()));
+  await okno.locator("#okno-potwierdzenie").fill("jan");
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  wynik("konta: dodanie do grupy przeszło z potwierdzeniem", (await licznik()).ostatniePrzygotowanie.cel.grupa === "sudo" && (await licznik()).wykonaj >= 2);
+  await strona.keyboard.press("Escape");
+
+  const czyscPowiadomienia = () => strona.evaluate(() => document.querySelector("#powiadomienia").replaceChildren());
+  const nazwa = strona.getByLabel("Nazwa konta", { exact: true });
+  const zaloz = strona.locator('button:text-is("Załóż konto")');
+  wynik("konta: pusta nazwa blokuje zakładanie konta", (await zaloz.getAttribute("aria-disabled")) === "true");
+  await nazwa.fill("Danaco-x");
+  await czyscPowiadomienia();
+  await zaloz.click({ force: true });
+  wynik("konta: zła nazwa daje powód", /Nazwa konta jest niepoprawna/.test(await strona.locator("#powiadomienia").innerText()));
+  await nazwa.fill("nexus-test");
+  await czyscPowiadomienia();
+  await zaloz.click({ force: true });
+  wynik("konta: nazwa zarezerwowana dla usług jest odrzucona", /zarezerwowane dla kont usług/.test(await strona.locator("#powiadomienia").innerText()));
+  await nazwa.fill("jan");
+  await czyscPowiadomienia();
+  await zaloz.click({ force: true });
+  wynik("konta: istniejąca nazwa jest odrzucona", /już istnieje/.test(await strona.locator("#powiadomienia").innerText()));
+  await nazwa.fill("nowy-uzytkownik");
+  await strona.getByLabel("Powłoka", { exact: true }).selectOption("/usr/sbin/nologin");
+  wynik("konta: poprawna nazwa odblokowuje przycisk", (await zaloz.getAttribute("aria-disabled")) === null);
+  await zaloz.click();
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  const nowe = (await licznik()).ostatniePrzygotowanie;
+  wynik("konta: założenie konta niesie nazwę i powłokę", nowe.akcja === "utworz-konto" && nowe.cel.konto === "nowy-uzytkownik" && nowe.cel.powloka === "/usr/sbin/nologin", JSON.stringify(nowe));
+  await okno.getByRole("button", { name: "Anuluj" }).click();
+
+  const bezOpisu = await bezOpisuWWidoku(strona);
+  wynik("konta: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
+  await przejdz(strona, "#/serwer/danaco-nexus");
+  const kafelek = (await strona.locator('.kafelek:has(h3:text-is("Konta"))').innerText()).replace(/\s+/g, " ");
+  wynik("konta: kafelek serwera pokazuje liczbę kont", /Konta/.test(kafelek) && /5 kont/.test(kafelek), kafelek);
+
+  await stub("/_scenariusz", { zarzadzanie: "blad" });
+  await strona.reload();
+  await naZywo(strona);
+  await przejdz(strona, "#/serwer/danaco-nexus/dostep");
+  await przejdz(strona, "#/serwer/danaco-server/konta");
+  await strona.waitForFunction(() => /Brak połączenia SSH z serwerem danaco-server/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  wynik("konta: błąd pobrania pokazany po polsku z przyciskiem ponowienia", (await strona.locator('#widok button:text-is("Spróbuj ponownie")').count()) === 1 && !/serwer-niedostepny/.test(await widok()));
+  wynik("konta: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function czekajNaSerwerProbny() {
   for (let proba = 0; proba < 50; proba += 1) {
     try {
@@ -1608,10 +1709,10 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
-      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null });
+      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, zarzadzanie: "ok" });
       await stub("/_stan", stanBazowy());
       try {
         await scenariusz(przegladarka);

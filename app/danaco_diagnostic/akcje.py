@@ -17,7 +17,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import akcje_zadan, aktualizacje, kontenery, maszyny, procesy, sesje, system, zarzadzanie_uslugami
+from . import akcje_zadan, akcje_zarzadzania, aktualizacje, kontenery, maszyny, procesy, sesje, system, zarzadzanie_uslugami
 from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, Dostep, etykieta_klucza
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
@@ -30,7 +30,7 @@ RODZAJE_AKTUALIZACJI = {akcja: rodzaj for rodzaj, akcja in aktualizacje.AKCJE_ZA
 AKCJE = (
     "zakoncz-proces", *zarzadzanie_uslugami.AKCJE_USLUG, "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera",
     "sprawdz-dostep", "zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz",
-    *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI,
+    *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, *akcje_zarzadzania.AKCJE,
 )
 AKCJE_ODCZYTU = ("sprawdz-dostep",)
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel")
@@ -132,6 +132,7 @@ WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     "usun-obcy-klucz": _cel_obcy_klucz,
     **dict.fromkeys(akcje_zadan.AKCJE_ZADAN, akcje_zadan.waliduj_cel),
     **dict.fromkeys(RODZAJE_AKTUALIZACJI, _cel_pusty),
+    **akcje_zarzadzania.WALIDATORY,
 }
 
 
@@ -320,6 +321,7 @@ class Akcje:
             "usun-obcy-klucz": self._przygotuj_usuniecie_obcego_klucza,
             **{a: partial(self._przygotuj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
             **{a: (lambda _, a=a: self._przygotuj_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
+            **{a: partial(self._przygotuj_zarzadzanie, a) for a in akcje_zarzadzania.AKCJE},
         }[akcja]
         try:
             return przygotowanie(cel)
@@ -343,6 +345,7 @@ class Akcje:
             "usun-obcy-klucz": lambda cel: {"komunikat": self.dostep.usun_obcy_klucz(cel["konto"], cel["odcisk"])},
             **{a: partial(self._wykonaj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
             **{a: (lambda _, a=a: self._rozpocznij_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
+            **{a: partial(self._wykonaj_zarzadzanie, a) for a in akcje_zarzadzania.AKCJE},
         }[akcja]
         blokada = self._w_toku.get(akcja)
         if blokada is not None and not blokada.acquire(blocking=False):
@@ -561,6 +564,14 @@ class Akcje:
 
     def _wykonaj_zadanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         return akcje_zadan.wykonaj(self._kontekst(), akcja, cel)
+
+    # --- zarządzanie serwerem: konta, zapora, kontenery, Caddy ---------------------------------
+
+    def _przygotuj_zarzadzanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
+        return _opis_przygotowania(*akcje_zarzadzania.przygotuj(self._kontekst(), self.ustawienia, akcja, cel))
+
+    def _wykonaj_zarzadzanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
+        return akcje_zarzadzania.wykonaj(self._kontekst(), self.ustawienia, akcja, cel)
 
     # --- aktualizacje systemu ------------------------------------------------------------------
 

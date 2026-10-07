@@ -1,0 +1,24 @@
+"""Akcje zarządzania serwerem (konta, kontenery, Caddy) zebrane w jednym miejscu dla modułu `akcje`."""
+
+from collections.abc import Callable
+from functools import partial
+from typing import Any
+
+from . import konta_serwera
+from .kontekst import Kontekst
+from .opis_akcji import OpisAkcji
+from .ustawienia import Ustawienia
+
+MODULY: dict[str, Any] = {
+    **dict.fromkeys(konta_serwera.AKCJE, konta_serwera),
+}
+AKCJE = tuple(MODULY)
+WALIDATORY: dict[str, Callable[[Any], dict[str, Any]]] = {akcja: partial(modul.waliduj_cel, akcja) for akcja, modul in MODULY.items()}
+
+
+def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
+    return MODULY[akcja].przygotuj(k, ustawienia, akcja, cel)
+
+
+def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
+    return MODULY[akcja].wykonaj(k, ustawienia, akcja, cel)

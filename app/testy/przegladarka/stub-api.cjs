@@ -120,7 +120,8 @@ function przygotowanie(cialo) {
     szczegoly: zatrzymanie
       ? [{ etykieta: "Stan", wartosc: "działa" }, { etykieta: "Zatrzymają się razem z nią", wartosc: "danaco-worker-probny.service" }, { etykieta: "Witryny kierujące do niej ruch", wartosc: "panel.example.pl" }]
       : [{ etykieta: "Stan", wartosc: "dziala" }],
-    potwierdzenie_dodatkowe: restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" }
+    potwierdzenie_dodatkowe: cialo && cialo.akcja === "dodaj-konto-do-grupy" && ["sudo", "docker"].includes(cialo.cel.grupa) ? { wpisz: cialo.cel.konto, tekst: "Aby potwierdzić nadanie uprawnień administracyjnych, wpisz nazwę konta: " + cialo.cel.konto }
+      : restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" }
       : (cialo && cialo.akcja === "usun-obcy-klucz" ? { wpisz: "usuń klucz", tekst: "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz" }
         : (zKluczami ? { wpisz: "klucze", tekst: "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze" } : null)),
     wygasa_s: scenariusz.wygasa_s,
@@ -155,6 +156,35 @@ function szczegolyZadania(cialo) {
   ];
   return { ok: true, zadanie: cialo.zadanie, usluga: cialo.zadanie.replace(".timer", ".service"), przebiegi: scenariusz.zadania === "pusty" ? [] : przebiegi, dziennik: scenariusz.zadania === "pusty" ? [] : dziennik,
     dziennik_przebieg: "a".repeat(32), pobrano: czas(0) };
+}
+
+// Zarządzanie serwerem: odczyty na żądanie (konta, zapora, dziennik, kontenery, witryny, dyski) w kształcie odpowiedzi usługi.
+const iso0 = (minuty) => new Date(Date.now() - minuty * 60000).toISOString().replace(/\.\d+Z$/, "Z");
+function kontaProbne() {
+  const konto = (nazwa, uid, pola) => Object.assign({
+    nazwa, uid, grupa_glowna: nazwa, grupy: [], powloka: "/bin/bash", dom: "/home/" + nazwa, powloka_logowania: true, zablokowane: false, haslo: "ustawione",
+    ostatnie_logowanie: null, ostatnie_logowanie_zrodlo: null, klucze: 0, klucze_w_obszarze_dostep: false, powod_ochrony: null,
+  }, pola);
+  return {
+    konta: [
+      konto("root", 0, { grupa_glowna: "root", powod_ochrony: "Konto właściciela serwera (root, admin, agent) jest chronione.", klucze: 1, klucze_w_obszarze_dostep: true, haslo: "brak" }),
+      konto("admin", 1001, { grupy: ["docker", "sudo", "programy-zapis"], powod_ochrony: "Konto właściciela serwera (root, admin, agent) jest chronione.", klucze: 9, klucze_w_obszarze_dostep: true, ostatnie_logowanie: iso0(30), ostatnie_logowanie_zrodlo: "192.0.2.50" }),
+      konto("anna-kowalska", 1005, { grupy: ["docker", "druzyna"], klucze: 2, ostatnie_logowanie: iso0(60 * 30), ostatnie_logowanie_zrodlo: "198.51.100.7" }),
+      konto("jan", 1006, { powloka: "/usr/sbin/nologin", powloka_logowania: false, zablokowane: true, haslo: "brak" }),
+      konto("danaco-nexus-2-languagetool", 64283, { powloka: "/usr/sbin/nologin", powloka_logowania: false, powod_ochrony: "Konto usługi Danaco jest chronione." }),
+    ],
+    grupy: [
+      { nazwa: "docker", gid: 116, czlonkowie: ["admin", "anna-kowalska"], wrazliwa: true }, { nazwa: "druzyna", gid: 1100, czlonkowie: ["anna-kowalska"], wrazliwa: false },
+      { nazwa: "sudo", gid: 27, czlonkowie: ["admin"], wrazliwa: true }, { nazwa: "programy-zapis", gid: 978, czlonkowie: ["admin"], wrazliwa: false },
+    ],
+    powloki: ["/bin/bash", "/bin/sh", "/usr/sbin/nologin"], pobrano: iso0(0),
+  };
+}
+function odczytZarzadzania(cialo) {
+  switch (cialo && cialo.odczyt) {
+    case "konta": return Object.assign({ ok: true }, kontaProbne());
+    default: return { ok: false, kod: "zle-zadanie", komunikat: "Nieznany odczyt." };
+  }
 }
 
 function wykonanie(zadanie, wynik, cialo) {
@@ -250,6 +280,14 @@ http.createServer((zadanie, wynik) => {
         if (scenariusz.zadania === "nieznane") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "zadanie-nieznane", komunikat: "Zadania nie ma na tym serwerze." });
         if (scenariusz.zadania === "zerwij") return zadanie.socket.destroy();
         return odpowiedz(zadanie, wynik, 200, szczegolyZadania(cialo));
+      case "/api/zarzadzanie/odczyt": {
+        licznik.odczytyZarzadzania = (licznik.odczytyZarzadzania || 0) + 1;
+        licznik.ostatniOdczytZarzadzania = cialo;
+        if (scenariusz.zarzadzanie === "blad") return odpowiedz(zadanie, wynik, 502, { ok: false, kod: "serwer-niedostepny", komunikat: "Brak połączenia SSH z serwerem danaco-server." });
+        if (scenariusz.zarzadzanie === "zerwij") return zadanie.socket.destroy();
+        const dane = odczytZarzadzania(cialo);
+        return odpowiedz(zadanie, wynik, dane.ok ? 200 : 400, dane);
+      }
       case "/api/akcje/dziennik":
         licznik.dziennik += 1;
         if (scenariusz.dziennik === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Wewnętrzny błąd." });
