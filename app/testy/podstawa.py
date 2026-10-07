@@ -32,6 +32,7 @@ def ustawienia_probne(katalog: Path, **nadpisania: Any) -> Ustawienia:
         "sesje": str(katalog / "sesje"),
         "klucz_serwerow": str(katalog / "klucz"),
         "katalog_stanu": str(katalog / "stan"),
+        "profil": str(katalog / "wlasciciel.json"),
         "siec": {"monitoring_json": None},
     }
     dane.update(nadpisania)
