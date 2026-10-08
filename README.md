@@ -971,7 +971,7 @@ poza jednostkę i procesy w tle przeżywały zamknięcie. Zamknięcie: SIGHUP i 
 Inne serwery: `ssh -tt` kontem `ssh_konto` serwera (jak sąsiedzi w `sasiedzi.py`, `setpriv`, bez wspólnego połączenia, `ServerAliveInterval=15`); po zamknięciu zdalny
 sshd wysyła SIGHUP do powłoki i jej zadań (bash przekazuje go dalej; procesy odłączone przez `nohup` lub `disown` przeżywają, jak w każdej sesji SSH).
 
-**Limity** (stałe w `terminal.py`): 3 terminale na sesję i 6 ogółem (jeden właściciel, dwa urządzenia); zamknięcie po 60 min bez wpisywania (jak sesja logowania), po 120 s bez
+**Limity** (stałe w `terminal.py`): 3 terminale na sesję i 6 ogółem (jeden właściciel, dwa urządzenia); zamknięcie po 60 min bez wpisywania i bez wyjścia programu (długie zadania, np. aktualizacja systemu, nie są zabijane; decyzja koordynatora z 08.10), po 120 s bez
 połączenia strony (uśpiony komputer, restart bramy), po 12 h od otwarcia oraz po wylogowaniu; zakończony terminal zostaje w pamięci 30 s, żeby strona zdążyła pokazać powód.
 Wpisywanie i zmiana rozmiaru przedłużają sesję logowania jak inne czynności strony, samo czytanie wyjścia nie.
 

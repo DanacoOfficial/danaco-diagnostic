@@ -9828,7 +9828,7 @@ function widokTerminal(t) {
   przygotujTerminal(t);
   const ts = terminalSerwera(t.serwer);
   const st = stanSerweraPoNazwie(t.serwer);
-  baza.lead = "Powłoka konta admin na serwerze " + t.serwer + ", z uprawnieniami roota przez sudo. Polecenia działają od razu. Terminal zamyka się po 60 minutach bez wpisywania, po 12 godzinach i po wylogowaniu.";
+  baza.lead = "Powłoka konta admin na serwerze " + t.serwer + ", z uprawnieniami roota przez sudo. Polecenia działają od razu. Terminal zamyka się po 60 minutach bez wpisywania i bez wyjścia programu (długie zadania mogą działać), po 12 godzinach i po wylogowaniu.";
   if (!ts) return Object.assign(baza, { tresc: [] });
   if (ts.pakiet === "blad") {
     return Object.assign(baza, { tresc: [komunikat("uwaga", "Terminal się nie wczytał.", h("p", { klasa: "rzad-przyciskow" },

@@ -43,7 +43,7 @@ PREFIKS_JEDNOSTKI = "danaco-diagnostic-terminal-"
 # trzymają liczbę procesów, wątków i otwartych połączeń strony w ryzach.
 MAKS_NA_SESJE = 3
 MAKS_OGOLEM = 6
-# Zamknięcie po godzinie bez wpisywania, tak jak wygasa sesja logowania strony; ponowne połączenie strony ma dwie minuty
+# Zamknięcie po godzinie bez wpisywania i bez wyjścia programu (długie zadania, np. aktualizacja systemu, nie są zabijane tylko dlatego, że nikt nie pisze); ponowne połączenie strony ma dwie minuty
 # (uśpiony komputer, restart bramy), potem proces jest kończony; dobowy limit nie pozwala zostawić powłoki roota na wiele dni.
 BEZCZYNNOSC_S = 3600
 PONOWNE_POLACZENIE_S = 120
@@ -69,7 +69,7 @@ MAKS_OPIS_URZADZENIA = 120
 KOMUNIKATY_ZAMKNIECIA = {
     "zakonczony": "Powłoka zakończyła pracę.",
     "uzytkownik": "Terminal został zamknięty.",
-    "bezczynnosc": f"Terminal zamknięty po {BEZCZYNNOSC_S // 60} minutach bez wpisywania.",
+    "bezczynnosc": f"Terminal zamknięty po {BEZCZYNNOSC_S // 60} minutach bez wpisywania i bez wyjścia programu.",
     "wylogowanie": "Terminal zamknięty, bo sesja logowania się skończyła.",
     "limit-czasu": f"Terminal zamknięty po {MAKS_CZAS_S // 3600} godzinach pracy.",
     "rozlaczenie": "Terminal zamknięty po utracie połączenia ze stroną.",
@@ -91,7 +91,7 @@ class Przebieg:
     master: int
     jednostka: str | None
     utworzono: float
-    ostatnie_wpisanie: float
+    ostatnia_aktywnosc: float
     odlaczono: float | None
     warunek: threading.Condition = field(default_factory=threading.Condition)
     zapis: threading.Lock = field(default_factory=threading.Lock)
@@ -339,6 +339,7 @@ class Terminale:
     def _dopisz(self, p: Przebieg, dane: bytes) -> None:
         with p.warunek:
             p.bufor += dane
+            p.ostatnia_aktywnosc = self._zegar()
             nadmiar = len(p.bufor) - BUFOR_WYJSCIA_B
             if nadmiar > 0:
                 del p.bufor[:nadmiar]
@@ -458,7 +459,7 @@ class Terminale:
             if napisano:
                 widok = widok[napisano:]
                 p.przyjete_wejscie += napisano
-                p.ostatnie_wpisanie = self._zegar()
+                p.ostatnia_aktywnosc = self._zegar()
                 continue
             if time.monotonic() >= koniec:
                 if p.przyjete_wejscie == poczatkowe:
@@ -476,7 +477,7 @@ class Terminale:
                 _ustaw_rozmiar(p.master, kolumny, wiersze)
             except OSError as blad:
                 raise BladAkcji("terminal-zamkniety", "Terminal jest już zamknięty.") from blad
-            p.ostatnie_wpisanie = self._zegar()
+            p.ostatnia_aktywnosc = self._zegar()
 
     # --- wyjście dla strony -------------------------------------------------------------------------
 
@@ -524,7 +525,7 @@ class Terminale:
             return "wylogowanie"
         if teraz - p.utworzono > MAKS_CZAS_S:
             return "limit-czasu"
-        if teraz - p.ostatnie_wpisanie > BEZCZYNNOSC_S:
+        if teraz - p.ostatnia_aktywnosc > BEZCZYNNOSC_S:
             return "bezczynnosc"
         if p.odlaczono is not None and teraz - p.odlaczono > PONOWNE_POLACZENIE_S:
             return "rozlaczenie"

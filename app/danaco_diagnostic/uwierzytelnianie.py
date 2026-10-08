@@ -545,7 +545,7 @@ class Uwierzytelnianie:
             return wpis is not None and wpis.wygasa > self._zegar()
 
     def opis_sesji(self, klucz: str | None) -> str:
-        """Opis urządzenia, z którego założono sesję (np. przeglądarka i system), albo pusty tekst."""
+        """Jak założono sesję (nazwa klucza dostępu, „Kod z e-maila” albo „Reset hasła”); pusty tekst, gdy sesja nie ma opisu."""
         with self._blokada:
             wpis = self._sesje.get(klucz) if isinstance(klucz, str) else None
             return wpis.opis if wpis is not None else ""

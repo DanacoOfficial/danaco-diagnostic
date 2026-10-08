@@ -318,7 +318,7 @@ class Logowanie:
                 self.profil.uzyto(zapisany["id"], licznik)
             self.uw.ustaw_haslo(zadanie.get("nowe"))
             self.uw.wyloguj_inne(None)
-            sesja = self.uw.zakoncz_logowanie(token, zrodlo, reset=True)
+            sesja = self.uw.zakoncz_logowanie(token, zrodlo, "Reset hasła", reset=True)
         except BladAkcji as blad:
             self._zdarzenie("ostrzezenie", "reset-hasla", zrodlo, f"odmowa:{blad.kod}", self._opis_odmowy(blad, zadanie.get("odpowiedz")))
             raise

@@ -350,6 +350,24 @@ class TestNadzoru(PodstawaTerminala):
         self.terminale.nadzoruj()
         self.assertEqual(self.koniec(identyfikator)["powod"], "bezczynnosc")
 
+    def test_wyjscie_programu_odsuwa_bezczynnosc(self) -> None:
+        identyfikator = self.otworz()
+        zbieracz = self.zbieraj(identyfikator)
+        polozenie = self.wpisz(identyfikator, "echo start-zadania\n", 0)
+        self.assertTrue(zbieracz.czekaj_na_wynik(b"start-zadania"))
+        for numer in range(3):
+            self.zegar_terminali.przesun(terminal.BEZCZYNNOSC_S - 100)
+            self.zegar.przesun(terminal.BEZCZYNNOSC_S - 100)
+            self.uw.sprawdz_sesje(self.sesja, "10.0.0.1", aktywnosc=True)
+            polozenie = self.wpisz(identyfikator, f"echo wyjscie-{numer}\n", polozenie)
+            self.assertTrue(zbieracz.czekaj_na_wynik(f"wyjscie-{numer}".encode()))
+            self.terminale.nadzoruj()
+            self.assertIsNone(self.terminale._przebiegi[identyfikator].koniec)
+        self.zegar_terminali.przesun(terminal.BEZCZYNNOSC_S + 1)
+        self.zegar.przesun(10)
+        self.terminale.nadzoruj()
+        self.assertEqual(self.koniec(identyfikator)["powod"], "bezczynnosc")
+
     def test_brak_polaczenia_ze_strona_zamyka_terminal_po_czasie_na_wznowienie(self) -> None:
         identyfikator = self.otworz()
         zbieracz = self.zbieraj(identyfikator)
