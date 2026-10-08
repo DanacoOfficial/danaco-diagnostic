@@ -1,11 +1,14 @@
 """Samokontrola instalacji (polecenie `sprawdz`): ustawienia, katalogi, prawa, klucz, hasło, usługa i nasłuch."""
 
 import os
+import pwd
 import re
+import shutil
 import stat
 import time
 from pathlib import Path
 
+from .asystent import nazwy_kont
 from .kontekst import BladZrodla, Kontekst
 from .strona import MIEJSCE_NA_STAN, NAZWA_SZABLONU
 from .ustawienia import Ustawienia
@@ -103,6 +106,8 @@ def sprawdz_instalacje(ust: Ustawienia) -> list[tuple[str, str]]:
     if ust.srodowiska_kod is not None:
         wyniki.append(("OK", f"Kod pośrednika maszyn: {ust.srodowiska_kod}.") if ust.srodowiska_kod.is_dir() else ("BŁĄD", f"Brak katalogu {ust.srodowiska_kod}."))
     wyniki.extend(_nasluch(k, ust))
+    if ust.asystent.wlaczony and ust.serwer_wydaje_polecenia:
+        wyniki.extend(_asystent(ust))
     return wyniki
 
 
@@ -137,3 +142,23 @@ def _haslo(ust: Ustawienia) -> list[tuple[str, str]]:
         return [("OK", "Moduł hasła działa i hasło właściciela jest ustawione.")]
     return [("UWAGA", f"Akcje z hasłem są wyłączone: {powod}")]
 
+
+
+def _asystent(ust: Ustawienia) -> list[tuple[str, str]]:
+    """Asystent AI: konto bez uprawnień administratora, program Claude Code, konta Claude i programy mowy."""
+    a = ust.asystent
+    wyniki: list[tuple[str, str]] = []
+    try:
+        konto = pwd.getpwnam(a.uzytkownik)
+        wyniki.append(("BŁĄD", f"Konto asystenta {a.uzytkownik} ma uprawnienia administratora.") if konto.pw_uid == 0 else ("OK", f"Konto asystenta {a.uzytkownik} istnieje i nie jest administratorem."))
+    except KeyError:
+        wyniki.append(("BŁĄD", f"Brak konta asystenta {a.uzytkownik} (asystent uruchamia Claude Code na koncie bez uprawnień administratora)."))
+    for opis, plik, poziom in (("Program Claude Code", a.claude, "BŁĄD"), ("Nakładka asystenta", Path(a.program[0]), "BŁĄD")):
+        wyniki.append(("OK", f"{opis}: {plik}.") if os.access(plik, os.X_OK) else (poziom, f"{opis} ({plik}) nie istnieje albo nie jest wykonywalny."))
+    wyniki.append(("OK", "Jest polecenie systemd-run (jednostki asystenta).") if shutil.which("systemd-run") else ("BŁĄD", "Brak polecenia systemd-run, więc asystent nie uruchomi Claude Code."))
+    konta = nazwy_kont(a.tokeny)
+    wyniki.append(("OK", f"Konta Claude asystenta: {len(konta)}.") if konta else ("BŁĄD", f"Brak kont Claude w katalogu {a.tokeny} (plik z tokenem na konto)."))
+    if a.mowa.wlaczona:
+        for opis, sciezka in (("Środowisko rozpoznawania mowy", a.mowa.python_rozpoznawania), ("Model rozpoznawania mowy", a.mowa.model_rozpoznawania), ("Program syntezy mowy (Piper)", a.mowa.piper), ("Głos syntezy", a.mowa.glos)):
+            wyniki.append(("OK", f"{opis}: {sciezka}.") if sciezka.exists() else ("UWAGA", f"{opis} ({sciezka}) nie istnieje; rozmowa głosowa nie będzie działać."))
+    return wyniki

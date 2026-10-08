@@ -50,6 +50,39 @@ class TestSamokontroli(PrzypadekZKatalogiem):
         self.assertIn(sprawdzenie._skrypt_pomiaru(self.u), self.wyniki())
 
 
+class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
+    def wyniki(self, **asystent) -> list[tuple[str, str]]:
+        tokeny = self.katalog / "tokeny"
+        tokeny.mkdir(exist_ok=True)
+        (tokeny / "konto-1").write_text("x", encoding="utf-8")
+        claude = self.katalog / "claude"
+        claude.write_text("#!/bin/sh\n", encoding="utf-8")
+        claude.chmod(0o755)
+        dane = {"wlaczony": True, "claude": str(claude), "tokeny": str(tokeny), "program": [str(claude)], "uzytkownik": "nobody",
+                "mowa": {"wlaczona": False}}
+        dane.update(asystent)
+        return sprawdzenie._asystent(ustawienia_probne(self.katalog, asystent=dane))
+
+    def test_poprawna_instalacja(self) -> None:
+        wyniki = self.wyniki()
+        self.assertEqual({poziom for poziom, _ in wyniki}, {"OK"}, wyniki)
+
+    def test_brak_konta_programu_i_kont_claude(self) -> None:
+        wyniki = self.wyniki(uzytkownik="konto-ktorego-nie-ma", claude=str(self.katalog / "brak"), tokeny=str(self.katalog / "pusty"))
+        bledy = [t for poziom, t in wyniki if poziom == "BŁĄD"]
+        self.assertTrue(any("Brak konta asystenta" in t for t in bledy), bledy)
+        self.assertTrue(any("Program Claude Code" in t for t in bledy), bledy)
+        self.assertTrue(any("Brak kont Claude" in t for t in bledy), bledy)
+
+    def test_root_nie_moze_byc_kontem_asystenta(self) -> None:
+        with mock.patch.object(sprawdzenie.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=0)):
+            self.assertTrue(any(p == "BŁĄD" and "uprawnienia administratora" in t for p, t in self.wyniki()))
+
+    def test_brak_programow_mowy_to_uwaga(self) -> None:
+        wyniki = self.wyniki(mowa={"wlaczona": True, "piper": str(self.katalog / "brak-pipera")})
+        self.assertTrue(any(p == "UWAGA" and "Piper" in t for p, t in wyniki), wyniki)
+
+
 class TestNasluchu(PrzypadekZKatalogiem):
     def nasluch(self, wyjscie_ss: str) -> list[tuple[str, str]]:
         u = ustawienia_probne(self.katalog, port=8960, nasluch=["127.0.0.1", "10.77.0.2"])
