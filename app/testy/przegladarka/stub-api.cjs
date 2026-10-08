@@ -135,7 +135,7 @@ function przegladOdwiedzin(p) {
       firma: lista(poz("5617|Orange Polska", "Orange Polska (AS5617)", 400, 900)), zrodlo_typ: lista(poz("bezpośrednio", "Wejście bezpośrednie", 600, 900)),
       urzadzenie: lista(poz("komputer", "Komputer", 700, 2000), poz("telefon", "Telefon", 500, 1400)), system: lista(poz("Windows", "Windows", 600, 1500)),
       przegladarka: lista(poz("Chrome", "Chrome", 900, 2400)), jezyk: lista(poz("pl", "polski", 1000, 3000)), wejscie: lista(poz("/", "/", 800, 800)), wyjscie: lista(poz("/cennik", "/cennik", 300, 300)),
-      kampania: lista(poz("Google Ads|wiosna", "wiosna (Google Ads)", 15, 22), poz("Google Ads|lato", "lato (Google Ads)", 5, 8)),
+      kampania: lista(poz("Google Ads|wiosna", "wiosna (Google Ads)", 15, 22), poz("Google Ads|lato", "lato (Google Ads)", 5, 8), poz("Google Ads|<script>window.__xss=1</script>", "<script>window.__xss=1</script> (Google Ads)", 1, 1)),
       podejrzany: lista(poz("CN", "Chiny", 5, 5)), blad404: lista(poz("/nie-ma", "/nie-ma", 12, 12)), blad_status: lista(poz("404", "404 — nie znaleziono", 12, 12)),
     },
     poprzedni: pusto ? null : {

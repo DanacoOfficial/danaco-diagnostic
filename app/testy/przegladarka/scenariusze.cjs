@@ -3450,6 +3450,8 @@ async function scenariuszOdwiedzinHierarchii(przegladarka) {
   wynik("hierarchia: próby błędnych adresów robotów są osobno od wizyt robotów", /Skaner podatności/.test(await strona.locator("#tabela-odw-proby").innerText()) && /7\s?000/.test(await strona.locator("#tabela-odw-proby").innerText())
     && /Wizyty niepewne/.test(await strona.locator("#widok").innerText()) && /Zagraniczne wejście bezpośrednie/.test(await strona.locator("#tabela-odw-niepewni").innerText()));
   wynik("hierarchia: kampania Google Ads ma rozbicie na kampanie", /wiosna \(Google Ads\)/.test(await strona.locator("#tabela-odw-kampanie").innerText()));
+  wynik("hierarchia: nazwa kampanii z kodem HTML jest wyświetlana jako tekst i nie wykonuje skryptu", (await strona.locator("#tabela-odw-kampanie script").count()) === 0
+    && /<script>window\.__xss=1<\/script> \(Google Ads\)/.test(await strona.locator("#tabela-odw-kampanie").innerText()) && (await strona.evaluate(() => window.__xss)) === undefined);
   const przyciski = await strona.locator('[aria-label="Grupa witryn"] button').allTextContents();
   wynik("hierarchia: przełącznik zakresu zawiera grupy techniczne i zaparkowane", przyciski.join("|") === "Witryny|Usługi|Witryny i usługi|Testowe|Techniczne|Zaparkowane", przyciski.join("|"));
   await strona.getByRole("button", { name: "Techniczne", exact: true }).click();

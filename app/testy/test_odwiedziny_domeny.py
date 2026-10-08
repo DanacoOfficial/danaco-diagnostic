@@ -184,3 +184,22 @@ class TestHierarchiiWZapytaniach(PodstawaOdwiedzin):
         example = {w["host"]: w for w in scalone["hierarchia"]}["example.pl"]
         self.assertEqual((example["wizyty"], example["dolaczone"]), (2, ["stara.example.pl"]))
         self.assertEqual(scalone["niepewni"]["wizyty"], 0)
+
+
+class TestLancuchowAliasow(unittest.TestCase):
+    def wiersze(self, kolejnosc: list[str]) -> list[dict]:
+        baza = {
+            "a": {"host": "a", "grupa": GRUPA_ALIASY, "nadrzedna": "b"}, "b": {"host": "b", "grupa": GRUPA_ALIASY, "nadrzedna": "c"},
+            "c": {"host": "c", "grupa": GRUPA_WITRYNY, "nadrzedna": None}, "d": {"host": "d", "grupa": GRUPA_ALIASY, "nadrzedna": "e"}, "e": {"host": "e", "grupa": GRUPA_ALIASY, "nadrzedna": "d"},
+        }
+        return [{**baza[h], "wizyty": 1, "goscie": 1, "odslony": 1, "roboty": 0, "niepewni": 0, "ma_dane": True} for h in kolejnosc]
+
+    def test_lancuch_aliasow_jest_doliczany_do_celu_ostatecznego_w_kazdej_kolejnosci(self) -> None:
+        for kolejnosc in (["a", "b", "c"], ["c", "b", "a"], ["b", "c", "a"]):
+            with self.subTest(kolejnosc=kolejnosc):
+                wynik = {w["host"]: w for w in q.hierarchia(self.wiersze(kolejnosc))}
+                self.assertEqual(set(wynik), {"c"})
+                self.assertEqual((wynik["c"]["wizyty"], sorted(wynik["c"]["dolaczone"])), (3, ["a", "b"]))
+
+    def test_cykl_aliasow_w_danych_nie_zapetla_i_zostawia_wiersze(self) -> None:
+        self.assertEqual({w["host"] for w in q.hierarchia(self.wiersze(["d", "e"]))}, {"d", "e"})

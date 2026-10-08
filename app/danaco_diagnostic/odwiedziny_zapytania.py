@@ -310,8 +310,21 @@ def hierarchia(wiersze: list[dict[str, Any]]) -> list[dict[str, Any]]:
     Alias, którego hosta docelowego nie ma w wierszach, zostaje osobno. `dolaczone` wymienia aliasy, które miały dziennik.
     """
     po_hoscie = {w["host"]: {**w, "dolaczone": []} for w in wiersze}
+    aliasy = {w["host"]: w["nadrzedna"] for w in wiersze if w["grupa"] == GRUPA_ALIASY}
+
+    def cel_ostateczny(host: str) -> str | None:
+        """Host, na który prowadzi łańcuch aliasów (a → b → c daje c), niezależnie od kolejności wierszy; None przy cyklu."""
+        odwiedzone = {host}
+        cel = aliasy.get(host)
+        while cel in aliasy:
+            if cel in odwiedzone:
+                return None
+            odwiedzone.add(cel)
+            cel = aliasy[cel]
+        return cel
+
     for w in wiersze:
-        cel = po_hoscie.get(w["nadrzedna"]) if w["grupa"] == GRUPA_ALIASY else None
+        cel = po_hoscie.get(cel_ostateczny(w["host"])) if w["grupa"] == GRUPA_ALIASY else None
         if cel is None:
             continue
         for pole in POLA_LICZBOWE_WITRYNY:
