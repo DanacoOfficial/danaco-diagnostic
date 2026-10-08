@@ -75,6 +75,8 @@ async function otworz(przegladarka, opcje = {}) {
   });
   strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
   await strona.goto(plik("zywa.html", opcje.trasa || "#/"));
+  // Po wczytaniu przeglądarka zgłasza kursor w (0, 0), nad nagłówkiem; kursor wraca na margines, żeby panel nawigacji nie zasłaniał treści.
+  await strona.mouse.move(4, 300);
   if (opcje.bezSesji) await strona.locator("#logowanie").waitFor({ state: "visible", timeout: 15000 });
   else await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   return { kontekst, strona, bledy, naruszeniaCsp };
@@ -162,6 +164,7 @@ async function scenariuszPrzeciagania(przegladarka) {
   const zapisane = await strona.evaluate((k) => JSON.parse(localStorage.getItem(k)), KLUCZ_USTAWIEN);
   wynik("przeciąganie: miejsce jest zapisane w pamięci przeglądarki", zapisane && Math.abs(zapisane.x - (po.x - 28)) < 2, JSON.stringify(zapisane));
   await strona.reload();
+  await strona.mouse.move(4, 300);
   await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await strona.locator("#asystent-znaczek").waitFor({ timeout: 8000 });
   const poOdswiezeniu = await srodekZnaczka(strona);

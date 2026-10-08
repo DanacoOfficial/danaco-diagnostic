@@ -266,21 +266,13 @@ function problemyUkladu() {
     if (naglowekWidoczny && glowna.getBoundingClientRect().width < 150) wynik0.push("ściśnięta kolumna główna " + idTabeli + " " + Math.round(glowna.getBoundingClientRect().width) + " px");
   }
   const gora = [...document.querySelectorAll("#gora .logo, #gora .nawigacja-link, #gora .stan-polaczenia .plakietka, #gora .stan-polaczenia-opis, #gora .przycisk-ikona")].filter(widoczny);
-  // Pozycje przewijanej nawigacji, które wystają poza jej ramkę, są przycięte i niewidoczne, więc nie mogą nakładać się na sąsiadów.
-  const nawigacja = document.querySelector("#gora .nawigacja-glowna");
-  const widocznyProstokat = (el) => {
-    const r = el.getBoundingClientRect();
-    if (!nawigacja || !nawigacja.contains(el)) return r;
-    const n = nawigacja.getBoundingClientRect();
-    return { left: Math.max(r.left, n.left), right: Math.min(r.right, n.right), top: Math.max(r.top, n.top), bottom: Math.min(r.bottom, n.bottom) };
-  };
   for (let i = 0; i < gora.length; i += 1) {
     for (let j = i + 1; j < gora.length; j += 1) {
-      const a = widocznyProstokat(gora[i]);
-      const b = widocznyProstokat(gora[j]);
+      const a = gora[i].getBoundingClientRect();
+      const b = gora[j].getBoundingClientRect();
       if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) wynik0.push("nakładanie w nagłówku: " + gora[i].className + " i " + gora[j].className);
     }
-    if (widocznyProstokat(gora[i]).right > window.innerWidth) wynik0.push("nagłówek poza ekranem: " + gora[i].className);
+    if (gora[i].getBoundingClientRect().right > window.innerWidth) wynik0.push("nagłówek poza ekranem: " + gora[i].className);
   }
   return wynik0;
 }
@@ -3709,6 +3701,70 @@ async function scenariuszNaglowka(przegladarka) {
   }
   wynik("nagłówek (ekran dotykowy 1366 px): brak błędów skryptu", tablet.bledy.length === 0, JSON.stringify(tablet.bledy));
   await tablet.kontekst.close();
+
+  // Progi nagłówka liczą się od jego szerokości: pełny pasek od 1280 px, wariant kompaktowy od 1024 px, a otwarty panel asystenta zawęża nagłówek.
+  const opisProgow = async (strona) => strona.evaluate(() => {
+    const widoczny = (el) => el.getClientRects().length > 0 && getComputedStyle(el).display !== "none";
+    const nav = document.getElementById("nawigacja-glowna");
+    const linki = [...nav.querySelectorAll("a")].filter(widoczny);
+    const witryny = nav.querySelector('[data-temat="witryny"]');
+    const tekstStanu = document.querySelector("#stan-polaczenia .plakietka-tekst");
+    return {
+      gora: Math.round(document.getElementById("gora").getBoundingClientRect().width), tematy: linki.length, przepelnienie: nav.scrollWidth - nav.clientWidth,
+      witryny: witryny ? witryny.innerText.replace(/\d+$/, "").trim() : null, tekstStanuWidoczny: !!tekstStanu && tekstStanu.getBoundingClientRect().width > 2,
+    };
+  });
+  for (const szerokosc of [1024, 1100, 1279, 1280, 1319, 1366, 1920]) {
+    const ctx = await otworz(przegladarka, { szerokosc });
+    await ctx.strona.goto(plik("zywa.html", "#/"));
+    await naZywo(ctx.strona);
+    const o = await opisProgow(ctx.strona);
+    const problemy = await ctx.strona.evaluate(problemyUkladu);
+    const kompaktowy = szerokosc < 1280;
+    wynik(`nagłówek (${szerokosc} px): siedem tematów w pasku, bez nakładania i przepełnienia, ${kompaktowy ? "wariant kompaktowy" : "pełny wariant"}`,
+      o.tematy === 7 && o.przepelnienie <= 0 && problemy.length === 0 && o.witryny.toLowerCase() === (kompaktowy ? "witryny" : "witryny i ruch") && o.tekstStanuWidoczny === !kompaktowy, JSON.stringify({ o, problemy }));
+    if (szerokosc === 1024 || szerokosc === 1366) await zrzut(ctx.strona, "naglowek-zamkniety-" + szerokosc);
+    await ctx.kontekst.close();
+  }
+  const waski = await otworz(przegladarka, { szerokosc: 1000 });
+  await waski.strona.goto(plik("zywa.html", "#/"));
+  await naZywo(waski.strona);
+  wynik("nagłówek (1000 px): poniżej 1024 px zostaje tylko przycisk panelu", (await opisProgow(waski.strona)).tematy === 0 && (await waski.strona.locator("#przycisk-panelu").isVisible()));
+  await waski.kontekst.close();
+
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, edytor: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0, poczta: null, porzadek: "ok", zarzadzanie: "ok", zapora: "ok", asystent: "ok", asystent_odpowiedz: "zwykla", sesja: "ok" });
+  const asyst = await otworz(przegladarka);
+  await asyst.strona.goto(plik("zywa.html", "#/"));
+  await naZywo(asyst.strona);
+  await asyst.strona.locator("#przycisk-asystent").waitFor({ state: "visible", timeout: 10000 });
+  await asyst.strona.locator("#przycisk-asystent").click();
+  await asyst.strona.waitForFunction(() => document.body.classList.contains("asystent-panel-otwarty") && document.getElementById("gora").getBoundingClientRect().width < 1024, null, { timeout: 5000 });
+  await asyst.strona.waitForTimeout(500);
+  const zAsystentem = await opisProgow(asyst.strona);
+  const nakladanie = await asyst.strona.evaluate(problemyUkladu);
+  const przyciski = await asyst.strona.evaluate(() => ["przycisk-asystent", "przycisk-wyloguj", "przycisk-odswiez", "przycisk-panelu"].map((idp) => {
+    const el = document.getElementById(idp);
+    const r = el.getBoundingClientRect();
+    const nad = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return [idp, !!nad && el.contains(nad)];
+  }));
+  wynik("nagłówek (1366 px, otwarty panel asystenta): nagłówek ma poniżej 1024 px, tematy ustępują, a przyciski są klikalne i nie nakładają się", zAsystentem.tematy === 0 && nakladanie.length === 0 && przyciski.every((x) => x[1]), JSON.stringify({ zAsystentem, nakladanie, przyciski }));
+  await zrzut(asyst.strona, "naglowek-1366-z-asystentem");
+  const axeAsyst = zrodloAxe();
+  if (axeAsyst !== null) {
+    await asyst.strona.evaluate(axeAsyst);
+    const naruszeniaAsyst = await asyst.strona.evaluate(async () => {
+      const w = await window.axe.run(document.getElementById("gora"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } });
+      return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
+    });
+    wynik("nagłówek (1366 px, otwarty panel asystenta): nagłówek bez naruszeń axe-core, w tym rozmiaru celu", naruszeniaAsyst.length === 0, naruszeniaAsyst.join("; "));
+  }
+  await asyst.strona.locator("#przycisk-panelu").click();
+  await asyst.strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 3000 });
+  wynik("nagłówek (1366 px, otwarty panel asystenta): panel stron otwiera się przyciskiem i nie wychodzi poza okno", (await ukladPanelu(asyst.strona)).problemy.length === 0);
+  await asyst.strona.keyboard.press("Escape");
+  wynik("nagłówek (1366 px, otwarty panel asystenta): brak błędów skryptu", asyst.bledy.length === 0, JSON.stringify(asyst.bledy));
+  await asyst.kontekst.close();
 }
 
 async function czekajNaSerwerProbny() {

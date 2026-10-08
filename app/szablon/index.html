@@ -162,6 +162,7 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
   position: sticky; top: 0; z-index: 40; background: var(--naglowek-aplikacji-tlo);
   -webkit-backdrop-filter: saturate(180%) blur(14px); backdrop-filter: saturate(180%) blur(14px);
   border-bottom: 1px solid var(--linia); transition: box-shadow var(--czas-zwykly) var(--ruch-standard);
+  container: gora / inline-size;
 }
 .gora.przewiniety { box-shadow: var(--cien-naglowka); }
 .gora-wnetrze { display: flex; align-items: center; gap: clamp(8px, 1.6vw, 28px); min-height: var(--wysokosc-gory); }
@@ -197,7 +198,7 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
 }
 .przycisk-ikona:hover { border-color: var(--tekst-silny); background: var(--powierzchnia-2); }
 .przycisk-ikona .ikona { width: 18px; height: 18px; }
-/* Na telefonie w nagłówku mieszczą się cztery przyciski (asystent, wylogowanie, odświeżenie, menu) bez przewijania w poziomie. */
+/* Na telefonie w nagłówku mieszczą się cztery przyciski (asystent, wylogowanie, odświeżenie, panel stron) bez przewijania w poziomie. */
 @media (max-width: 479px) {
   .gora-prawa { gap: 4px; }
   .gora-prawa .przycisk-ikona { width: 38px; height: 38px; }
@@ -230,7 +231,7 @@ body.niezalogowany .gora-prawa, body.niezalogowany #panel-nawigacji { display: n
 .panel-wnetrze { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px 32px; padding-block: 16px 24px; }
 .panel-temat { display: grid; align-content: start; gap: 10px; min-width: 0; }
 .panel-temat-serwery { grid-column: 1 / -1; }
-.panel-temat-gora { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.panel-temat-gora { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: inherit; }
 .panel-temat-link {
   display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font: 600 0.75rem/1.4 var(--kroj-etykiety); letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--naglowek); text-decoration: none; border-bottom: 1px solid var(--zloto-linia);
@@ -255,7 +256,7 @@ body.niezalogowany .gora-prawa, body.niezalogowany #panel-nawigacji { display: n
 }
 .panel-link:hover { background: var(--powierzchnia-2); }
 .panel-link[aria-current="page"] { background: var(--powierzchnia-2); border-left-color: var(--zloto-linia); }
-.panel-link-gora { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 0.9375rem; line-height: 1.3; }
+.panel-link-gora { display: flex; align-items: center; justify-content: flex-start; gap: 8px; font-weight: 600; font-size: 0.9375rem; line-height: 1.3; }
 .panel-link-opis { font-size: 0.8125rem; line-height: 1.35; color: var(--tekst-2); }
 /* Tytuły pozycji leżą w osi nagłówków kolumn; podświetlenie wystaje w odstęp między kolumnami. */
 @media (min-width: 768px) { .panel-lista { margin-inline: -14px; } }
@@ -918,8 +919,22 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 .wejscie-obok { animation: wejscie-obok var(--czas-zwykly) var(--ruch-wyjscie); }
 
 /* ---------- Szerokości ---------- */
-@media (max-width: 1519px) { .stan-polaczenia-opis { display: none; } }
-@media (max-width: 1319px) { .nawigacja-glowna { display: none; } }
+/* Progi nagłówka liczą się od jego szerokości, a nie od okna: panel asystenta zawęża stronę o swoją szerokość. Od 1280 px pełny pasek,
+   od 1024 do 1279 px wariant kompaktowy, poniżej 1024 px tylko przycisk panelu. */
+.temat-krotki { display: none; }
+@container gora (max-width: 1519px) { .stan-polaczenia-opis { display: none; } }
+@container gora (min-width: 1024px) and (max-width: 1279px) {
+  .gora-wnetrze { padding-inline: 16px; gap: 12px; }
+  .nawigacja-glowna ul { gap: 12px; }
+  .nawigacja-link { padding: 0 2px; font: 600 0.8125rem/1.2 var(--kroj-tresci); letter-spacing: 0; text-transform: none; }
+  .nawigacja-link::after { left: 2px; right: 2px; }
+  .temat-pelny { display: none; }
+  .temat-krotki { display: inline; }
+  .gora-prawa { gap: 4px; }
+  .stan-polaczenia .plakietka { padding: 2px 6px; }
+  .stan-polaczenia .plakietka-tekst { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@container gora (max-width: 1023px) { .nawigacja-glowna { display: none; } }
 @media (max-width: 767px) {
   .panel-nawigacji { height: calc(100vh - var(--wysokosc-gory)); height: calc(100dvh - var(--wysokosc-gory)); }
   .panel-wnetrze { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 8px 24px; }
@@ -961,6 +976,9 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
   .kreci { animation: none; border-top-color: var(--linia-mocna); border-right-color: var(--niebieski); }
 }
 @media (forced-colors: active) {
+  .panel-link { border-left-color: Canvas; }
+  .panel-link[aria-current] { border-left-color: Highlight; }
+  .panel-serwer[aria-pressed="true"] { outline: 2px solid Highlight; }
   .plakietka, .ryzyko, .miernik, .kafelek, .alarm, .panel-akcji, .tabela-opakowanie, .przycisk-ikona, .panel-nawigacji, .panel-serwer { border: 1px solid CanvasText; }
   .miernik .wyp-ok, .miernik .wyp-uwaga, .miernik .wyp-krytyczne, .miernik .wyp-neutralne, .miernik .wyp-info { fill: Highlight; }
   .wstega rect { fill: CanvasText; }
@@ -2398,7 +2416,7 @@ function poZmianieAdresu() {
   const poprzednia = app.trasa;
   const nowa = rozbierzAdres(location.hash);
   if (edycjaNiezapisana() && !(nowa.widok === "edycja" && nowa.serwer === poprzednia.serwer && nowa.sciezka === poprzednia.sciezka)) {
-    // Przycisk „Wstecz”, menu albo zmiana adresu: adres wraca do edytora, a decyzję o zmianach podejmuje użytkownik.
+    // Przycisk „Wstecz”, panel stron albo zmiana adresu: adres wraca do edytora, a decyzję o zmianach podejmuje użytkownik.
     const cel = location.hash;
     history.replaceState(history.state, "", ostatniAdresStrony || "#");
     zapytajOWyjscieZEdytora(cel, true);
@@ -10982,7 +11000,7 @@ const TEMATY_NAWIGACJI = [
   { id: "pulpit", tekst: "Pulpit", opis: "Stan wszystkich serwerów." },
   { id: "serwery", tekst: "Serwery" },
   { id: "pliki", tekst: "Pliki" },
-  { id: "witryny", tekst: "Witryny i ruch" },
+  { id: "witryny", tekst: "Witryny i ruch", krotki: "Witryny" },
   { id: "poczta", tekst: "Poczta", opis: "Domeny, konta i skrzynki." },
   { id: "bezpieczenstwo", tekst: "Bezpieczeństwo" },
   { id: "narzedzia", tekst: "Narzędzia" },
@@ -11042,16 +11060,16 @@ function serwerPanelu() {
   return t.serwer && lista.includes(t.serwer) ? t.serwer : (lista[0] || null);
 }
 function znacznikSerwerow() {
-  let krytyczne = 0;
-  let uwaga = 0;
+  let alarmy = 0;
+  let krytyczne = false;
   for (const n of kolejnoscSerwerow()) {
     const z = znacznikSerwera(n);
     if (!z) continue;
-    if (z.poziom === "krytyczne") krytyczne += 1; else uwaga += 1;
+    alarmy += z.tekst === "!" ? 1 : Number(z.tekst);
+    if (z.poziom === "krytyczne") krytyczne = true;
   }
-  const razem = krytyczne + uwaga;
-  if (!razem) return null;
-  return { tekst: String(razem), poziom: krytyczne ? "krytyczne" : "uwaga", etykieta: ilosc(razem, "serwer wymaga uwagi", "serwery wymagają uwagi", "serwerów wymaga uwagi") };
+  if (!alarmy) return null;
+  return { tekst: String(alarmy), poziom: krytyczne ? "krytyczne" : "uwaga", etykieta: ilosc(alarmy, "alarm na serwerach", "alarmy na serwerach", "alarmów na serwerach") };
 }
 function modelNawigacji() {
   const t = app.trasa || {};
@@ -11100,19 +11118,27 @@ function modelNawigacji() {
 function wezelZnacznika(z) {
   return z ? h("span", { klasa: ["znacznik-liczby", z.poziom], etykieta: z.etykieta }, z.tekst) : null;
 }
+let licznikOpisowPanelu = 0;
+function idPanelu(klucz) {
+  return "panel-" + klucz.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+}
+/* Opis leży poza nazwą linku: czytnik odczytuje go jako opis, a nie jako część nazwy. */
 function linkPanelu(p) {
-  return h("a", { klasa: "panel-link", href: p.adres, "aria-current": p.biezaca ? "page" : null },
+  licznikOpisowPanelu += 1;
+  const idOpisu = "panel-opis-" + licznikOpisowPanelu;
+  return h("a", { klasa: "panel-link", href: p.adres, "aria-current": p.biezaca ? "page" : null, "aria-describedby": idOpisu },
     h("span", { klasa: "panel-link-gora" }, p.tekst, wezelZnacznika(p.znacznik)),
-    h("span", { klasa: "panel-link-opis" }, p.opis));
+    h("span", { klasa: "panel-link-opis", id: idOpisu, "aria-hidden": "true" }, p.opis));
 }
 function grupaPanelu(g, klucz) {
-  return h("div", { klasa: "panel-grupa", klucz },
-    g.tytul ? h("p", { klasa: "k-etykieta" }, g.tytul) : null,
+  const idg = idPanelu(klucz);
+  return h("div", { klasa: "panel-grupa", klucz, role: g.tytul ? "group" : null, "aria-labelledby": g.tytul ? idg : null },
+    g.tytul ? h("h3", { klasa: "k-etykieta", id: idg }, g.tytul) : null,
     h("ul", { klasa: "panel-lista" }, g.pozycje.map((p) => h("li", { klucz: klucz + "|" + p.adres }, linkPanelu(p)))));
 }
 function trescSerwerowPanelu(tm) {
-  const wybor = h("div", { klasa: "panel-wybor", klucz: "serwery|wybor" },
-    h("p", { klasa: "k-etykieta" }, "Serwer"),
+  const wybor = h("div", { klasa: "panel-wybor", klucz: "serwery|wybor", role: "group", "aria-labelledby": "panel-serwer-etykieta" },
+    h("h3", { klasa: "k-etykieta", id: "panel-serwer-etykieta" }, "Serwer"),
     tm.wybor.length ? tm.wybor.map((s0) => h("button", {
       type: "button", klasa: "panel-serwer", klucz: "serwery|s|" + s0.nazwa, "aria-pressed": s0.wybrany ? "true" : "false",
       onclick: () => { app.ui.panelSerwer = s0.nazwa; rysujNawigacje(); },
@@ -11142,24 +11168,27 @@ function przelaczTematPanelu(idTematu) {
 function rysujPanel(model) {
   const telefon = PANEL_TELEFON.matches;
   const rozwiniete = rozwinieteTematyPanelu(model);
+  licznikOpisowPanelu = 0;
   uzgodnijZawartosc(id("panel-nawigacji"), [h("nav", { klasa: "opakowanie panel-wnetrze", "aria-label": "Wszystkie strony", klucz: "panel" }, model.map((tm) => {
     if (telefon && tm.opis) {
-      return h("section", { klasa: "panel-temat", klucz: "temat|" + tm.id, "data-temat": tm.id }, linkPanelu({ tekst: tm.tekst, opis: tm.opis, adres: tm.adres, biezaca: tm.biezaca }));
+      return h("div", { klasa: "panel-temat", klucz: "temat|" + tm.id, "data-temat": tm.id }, linkPanelu({ tekst: tm.tekst, opis: tm.opis, adres: tm.adres, biezaca: tm.biezaca }));
     }
     const otwarty = rozwiniete.has(tm.id);
-    const naglowek = telefon
+    const idNaglowka = "panel-temat-" + tm.id;
+    const zawartosc = telefon
       ? h("button", { type: "button", klasa: "panel-temat-przycisk", "aria-expanded": otwarty ? "true" : "false", "aria-controls": "panel-tresc-" + tm.id, onclick: () => przelaczTematPanelu(tm.id) },
         h("span", { klasa: "panel-link-gora" }, tm.tekst, wezelZnacznika(tm.znacznik)), ikona("szewron"))
-      : h("p", { klasa: "panel-temat-gora" }, h("a", { klasa: "panel-temat-link", href: tm.adres, "aria-current": tm.biezaca ? "page" : null }, tm.tekst, wezelZnacznika(tm.znacznik)));
-    return h("section", { klasa: ["panel-temat", tm.id === "serwery" && "panel-temat-serwery"], klucz: "temat|" + tm.id, "data-temat": tm.id },
-      naglowek,
+      : h("a", { klasa: "panel-temat-link", href: tm.adres, "aria-current": tm.biezaca ? "page" : null }, tm.tekst, wezelZnacznika(tm.znacznik));
+    return h("section", { klasa: ["panel-temat", tm.id === "serwery" && "panel-temat-serwery"], klucz: "temat|" + tm.id, "data-temat": tm.id, "aria-labelledby": idNaglowka },
+      h("h2", { klasa: "panel-temat-gora", id: idNaglowka }, zawartosc),
       h("div", { klasa: "panel-temat-tresc", id: "panel-tresc-" + tm.id, klucz: "tresc|" + tm.id, hidden: telefon && !otwarty ? true : null }, trescTematuPanelu(tm)));
   }))]);
 }
 function rysujNawigacje() {
   const model = modelNawigacji();
   uzgodnijZawartosc(id("nawigacja-glowna"), [h("ul", { klucz: "nawigacja" }, model.map((tm) => h("li", { klucz: "nav|" + tm.id },
-    h("a", { klasa: "nawigacja-link", href: tm.adres, "data-temat": tm.id, "aria-current": tm.biezaca ? "page" : null }, tm.tekst, wezelZnacznika(tm.znacznik)))))]);
+    h("a", { klasa: "nawigacja-link", href: tm.adres, "data-temat": tm.id, "aria-current": tm.biezaca ? "page" : null },
+      tm.krotki ? [h("span", { klasa: "temat-pelny" }, tm.tekst), h("span", { klasa: "temat-krotki" }, tm.krotki)] : tm.tekst, wezelZnacznika(tm.znacznik)))))]);
   if (panelOtwarty()) rysujPanel(model);
 }
 function panelOtwarty() {
@@ -11197,6 +11226,10 @@ function zamknijPanel(zFokusem) {
   kontener.hidden = true;
   stanPanelu.przypiety = false;
   ustawPrzyciskPanelu();
+  if (app.ui.panelSerwer) {
+    app.ui.panelSerwer = null;
+    rysujNawigacje();
+  }
   if (zFokusem) {
     const cel = stanPanelu.zrodlo && stanPanelu.zrodlo.isConnected && stanPanelu.zrodlo.getClientRects().length ? stanPanelu.zrodlo : id("przycisk-panelu");
     cel.focus();
@@ -11217,7 +11250,8 @@ function przygotujPanelNawigacji() {
   przycisk.setAttribute("aria-label", "Wszystkie strony");
   przycisk.setAttribute("data-opis", OPISY.przyciski.panel);
   przycisk.onclick = () => { if (panelOtwarty()) zamknijPanel(true); else otworzPanel({ przypiety: true, fokus: true, zrodlo: przycisk }); };
-  // Panel otwiera dopiero ruch kursora po wejściu na nagłówek: przeglądarka zgłasza wejście także bez ruchu (po wczytaniu strony pod spoczywającym kursorem).
+  // Panel otwiera dopiero ruch kursora nad logo albo paskiem tematów (nie nad przyciskami po prawej): przeglądarka zgłasza wejście także bez ruchu,
+  // np. po wczytaniu strony pod spoczywającym kursorem.
   let czekaNaRuch = false;
   gora.addEventListener("pointerenter", (e) => {
     if (e.pointerType !== "mouse") return;
@@ -11225,9 +11259,14 @@ function przygotujPanelNawigacji() {
     if (panelOtwarty()) clearTimeout(stanPanelu.zegar);
   });
   gora.addEventListener("pointermove", (e) => {
-    if (e.pointerType !== "mouse" || !czekaNaRuch) return;
+    if (e.pointerType !== "mouse" || panelOtwarty()) return;
+    if (!e.target.closest || !e.target.closest(".logo, #nawigacja-glowna")) {
+      clearTimeout(stanPanelu.zegar);
+      return;
+    }
+    if (!czekaNaRuch) return;
     czekaNaRuch = false;
-    if (!panelOtwarty()) zaplanujPanel(true);
+    zaplanujPanel(true);
   });
   gora.addEventListener("pointerleave", (e) => {
     if (e.pointerType !== "mouse") return;
@@ -11256,7 +11295,7 @@ function przygotujPanelNawigacji() {
     }
     if (!panelOtwarty() || !cel.closest || przycisk.contains(cel)) return;
     if (id("panel-nawigacji").contains(cel)) {
-      if (cel.closest("a[href]")) zamknijPanel(false);
+      if (cel.closest("a[href]") && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) zamknijPanel(false);
     } else {
       zamknijPanel(false);
     }
@@ -12390,6 +12429,10 @@ function rysujPolaczenie() {
     opis = godz ? (app.zrodloStanu === "usluga" ? "ostatnie dane z " + godz : "stan zapisany o " + godz) : "brak zapisanych danych";
   }
   plakietkaWezel.setAttribute("tabindex", "0");
+  // Tekst w osobnym elemencie, żeby w wąskim nagłówku został sam znaczek (tekst zostaje dla czytnika ekranu).
+  for (const wezel of Array.from(plakietkaWezel.childNodes)) {
+    if (wezel.nodeType === 3) wezel.replaceWith(h("span", { klasa: "plakietka-tekst" }, wezel.textContent));
+  }
   uzgodnijZawartosc(kontener, [plakietkaWezel, opis ? h("span", { klasa: "stan-polaczenia-opis", klucz: "polaczenie|opis" }, opis) : null]);
 }
 function rysujBaner() {
