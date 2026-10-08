@@ -1,7 +1,9 @@
 """Zapora UFW: lista reguł, dodawanie i usuwanie.
 
-Reguły SSH, diagnostyki i WireGuard są chronione, bo ich usunięcie odcięłoby właściciela od serwera. Wiersz IPv4 i jego
-odpowiednik IPv6 to jedna reguła: lista łączy je, a usunięcie kasuje oba wiersze od najwyższego numeru.
+Chronione są reguły, których usunięcie mogłoby odciąć właściciela od serwera. O ochronie decyduje to, czego dotyczy reguła, a nie jej
+komentarz: zakres albo lista portów zawierająca port SSH (odczytany z `sshd -T`) lub port diagnostyki, reguła bez portu (cały ruch
+albo tylko źródło) oraz reguła na łączu WireGuard i łączu sieci prywatnej z ustawień. Wiersz IPv4 i jego odpowiednik IPv6 to jedna
+reguła: lista łączy je, a usunięcie kasuje oba wiersze od najwyższego numeru.
 """
 
 import ipaddress
@@ -10,7 +12,7 @@ import threading
 from typing import Any
 
 from . import poza_piaskownica
-from .kontekst import Kontekst, iso
+from .kontekst import BladZrodla, Kontekst, iso
 from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -20,15 +22,18 @@ USUN = "usun-regule-zapory"
 AKCJE = (DODAJ, USUN)
 LIMIT_POLECENIA_S = 30.0
 MAKS_DLUGOSC_KOMENTARZA = 80
-PORT_SSH = 22
+PORT_SSH_DOMYSLNY = 22
 PORT_WIREGUARD = 51820
-ZNACZNIKI_CHRONIONE = ("danaco-diagnostic", "wireguard")
+PREFIKS_LACZA_WIREGUARD = "wg"
 PORTY_BRAMY = (80, 443)
+ZRODLA_CALY_INTERNET = ("0.0.0.0/0", "::/0")
+PRZEDROSTEK_PORTU = r"\d{1,5}(?::\d{1,5})?(?:,\d{1,5}(?::\d{1,5})?)*"
 WZOR_WIERSZA = re.compile(
     r"^\[\s*(?P<numer>\d+)\]\s+(?P<do>.+?)\s+(?P<akcja>ALLOW|DENY|REJECT|LIMIT)(?:\s+(?P<kierunek>IN|OUT|FWD))?\s+(?P<od>.+?)(?:\s+#\s*(?P<komentarz>.*?))?\s*$"
 )
-WZOR_PORTU = re.compile(r"^(?P<port>\d{1,5}(?::\d{1,5})?)(?:/(?P<protokol>tcp|udp))?(?:\s+on\s+(?P<interfejs>\S+))?$")
-WZOR_INTERFEJSU = re.compile(r"^[A-Za-z0-9_.:-]{1,15}$")
+WZOR_PORTU = re.compile(rf"^(?P<port>{PRZEDROSTEK_PORTU})(?:/(?P<protokol>tcp|udp))?(?:\s+on\s+(?P<interfejs>\S+))?$")
+WZOR_BEZ_PORTU = re.compile(r"^(?:Anywhere|[0-9a-fA-F:.]+(?:/\d{1,3})?)(?:\s+on\s+(?P<interfejs>\S+))?$")
+WZOR_INTERFEJSU = re.compile(r"^[A-Za-z0-9_.:][A-Za-z0-9_.:-]{0,14}$")
 _BLOKADA_ZMIAN = threading.Lock()
 
 
@@ -38,9 +43,24 @@ def _bez_v6(tekst: str) -> str:
 
 def _rozbierz_port(opis_do: str) -> tuple[str | None, str | None, str | None]:
     dopasowanie = WZOR_PORTU.match(_bez_v6(opis_do))
-    if dopasowanie is None:
-        return None, None, None
-    return dopasowanie["port"], dopasowanie["protokol"], dopasowanie["interfejs"]
+    if dopasowanie is not None:
+        return dopasowanie["port"], dopasowanie["protokol"], dopasowanie["interfejs"]
+    bez_portu = WZOR_BEZ_PORTU.match(_bez_v6(opis_do))
+    return None, None, bez_portu["interfejs"] if bez_portu else None
+
+
+def _czytelny_cel(cel: str) -> str:
+    """Cel reguły po polsku: ufw podaje „Anywhere on enp7s0” (każdy port na łączu) albo „22/tcp”."""
+    wynik = re.sub(r"\s+on\s+(\S+)", r" na łączu \1", cel)
+    return "Każdy port" + wynik.removeprefix("Anywhere") if wynik.startswith("Anywhere") else wynik
+
+
+def _czytelne_zrodlo(zrodlo: str) -> str:
+    return "każdy adres" if zrodlo == "Anywhere" else zrodlo
+
+
+def _od_zrodla(zrodlo: str) -> str:
+    return "od każdego adresu" if zrodlo == "Anywhere" else f"od {zrodlo}"
 
 
 def rozbierz_status(tekst: str) -> dict[str, Any]:
@@ -66,15 +86,41 @@ def rozbierz_status(tekst: str) -> dict[str, Any]:
     return {"aktywna": aktywna, "reguly": list(grupy.values())}
 
 
-def powod_ochrony(ustawienia: Ustawienia, regula: dict[str, Any]) -> str | None:
-    opis = f"{regula['cel']} {regula['komentarz'] or ''}".lower()
-    port = regula["port"]
-    if (port is not None and port.isdigit() and int(port) == PORT_SSH) or "ssh" in opis:
-        return "Reguła SSH jest chroniona: bez niej nie dałoby się połączyć z serwerem."
-    if "danaco-diagnostic" in opis or (port == str(ustawienia.port) and regula["interfejs"]):
-        return "Reguła diagnostyki jest chroniona: bez niej strona nie byłaby dostępna w sieci prywatnej."
-    if "wireguard" in opis or port == str(PORT_WIREGUARD) or (regula["interfejs"] or "").startswith("wg"):
-        return "Reguła WireGuard jest chroniona: bez niej serwery straciłyby sieć prywatną."
+def _zakresy(port: str | None) -> list[tuple[int, int]]:
+    if not port:
+        return []
+    wynik = []
+    for czesc in port.split(","):
+        poczatek, _, koniec = czesc.partition(":")
+        wynik.append((int(poczatek), int(koniec or poczatek)))
+    return wynik
+
+
+def _zawiera_port(port: str | None, szukane: set[int]) -> bool:
+    return any(od <= p <= do for od, do in _zakresy(port) for p in szukane)
+
+
+def porty_ssh(k: Kontekst) -> set[int]:
+    """Porty, na których nasłuchuje sshd (`sshd -T`); przy niedostępnym poleceniu domyślny port 22, żeby ochrona nie znikła."""
+    try:
+        kod, tekst = k.uruchom(["sshd", "-T"], LIMIT_POLECENIA_S)
+    except BladZrodla:
+        return {PORT_SSH_DOMYSLNY}
+    porty = {int(m[1]) for w in tekst.splitlines() if (m := re.match(r"^port\s+(\d{1,5})$", w.strip()))} if kod == 0 else set()
+    return porty or {PORT_SSH_DOMYSLNY}
+
+
+def powod_ochrony(ustawienia: Ustawienia, regula: dict[str, Any], porty_sshd: set[int] | None = None) -> str | None:
+    port, interfejs = regula["port"], regula["interfejs"] or ""
+    if port is None:
+        return "Reguła bez wskazanego portu obejmuje cały ruch z łącza albo źródła, więc może przepuszczać SSH i diagnostykę. Jest chroniona."
+    if _zawiera_port(port, porty_sshd or {PORT_SSH_DOMYSLNY}):
+        return "Reguła obejmuje port SSH, więc jest chroniona: bez niej nie dałoby się połączyć z serwerem."
+    if _zawiera_port(port, {ustawienia.port}):
+        return "Reguła obejmuje port diagnostyki, więc jest chroniona: bez niej strona nie byłaby dostępna w sieci prywatnej."
+    laczadla_prywatne = {n for n in (ustawienia.siec.vrack, ustawienia.siec.wireguard) if n}
+    if _zawiera_port(port, {PORT_WIREGUARD}) or interfejs.startswith(PREFIKS_LACZA_WIREGUARD) or interfejs in laczadla_prywatne:
+        return "Reguła dotyczy WireGuard albo sieci prywatnej serwerów, więc jest chroniona: bez niej serwery straciłyby ze sobą łączność."
     return None
 
 
@@ -103,8 +149,10 @@ def _domyslne(k: Kontekst) -> dict[str, str]:
 
 def odczytaj(k: Kontekst, _: dict[str, Any] | None = None) -> dict[str, Any]:
     status = _odczytaj_status(k)
+    porty = porty_ssh(k)
     for regula in status["reguly"]:
-        regula["powod_ochrony"] = powod_ochrony(k.ustawienia, regula)
+        regula["powod_ochrony"] = powod_ochrony(k.ustawienia, regula, porty)
+        regula["cel_opis"], regula["zrodlo_opis"] = _czytelny_cel(regula["cel"]), _czytelne_zrodlo(regula["zrodlo"])
     return {**status, "domyslne": _domyslne(k), "pobrano": iso(k.teraz_unix())}
 
 
@@ -157,8 +205,8 @@ def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
     komentarz = cel["komentarz"]
     if not isinstance(komentarz, str) or len(komentarz) > MAKS_DLUGOSC_KOMENTARZA or not komentarz.isprintable():
         raise _bladz(f"Komentarz może mieć najwyżej {MAKS_DLUGOSC_KOMENTARZA} znaków i nie może zawierać znaków sterujących.")
-    if any(z in komentarz.lower() for z in ZNACZNIKI_CHRONIONE):
-        raise _bladz("Komentarz nie może zawierać nazw reguł chronionych („danaco-diagnostic”, „WireGuard”).")
+    if "'" in komentarz:
+        raise _bladz("Komentarz nie może zawierać apostrofu: zapora zapisuje go w pliku reguł jako tekst w apostrofach.")
     return {"port": port, "protokol": cel["protokol"], "zrodlo": _zrodlo(cel["zrodlo"]), "interfejs": interfejs, "komentarz": komentarz.strip()}
 
 
@@ -177,7 +225,7 @@ def polecenie_dodania(cel: dict[str, Any]) -> list[str]:
 def _opis_reguly(cel: dict[str, Any]) -> str:
     protokol = "" if cel["protokol"] == "dowolny" else f"/{cel['protokol']}"
     na = f" na interfejsie {cel['interfejs']}" if cel["interfejs"] else ""
-    return f"port {cel['port']}{protokol}{na} z {cel['zrodlo'] or 'każdego adresu'}"
+    return f"port {cel['port']}{protokol}{na} z {'całego internetu' if cel['zrodlo'] in ZRODLA_CALY_INTERNET else (cel['zrodlo'] or 'każdego adresu')}"
 
 
 def przygotuj_dodanie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
@@ -185,16 +233,16 @@ def przygotuj_dodanie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) 
     if not status["aktywna"]:
         raise BladAkcji("cel-niedozwolony", "Zapora jest wyłączona, więc nowa reguła niczego by nie zmieniła.")
     ostrzezenia = ["Nowy ruch będzie przepuszczany do tego portu od razu. Reguła obowiązuje także po restarcie serwera."]
-    wszystkie_adresy = not cel["zrodlo"] and not cel["interfejs"]
+    wszystkie_adresy = (not cel["zrodlo"] or cel["zrodlo"] in ZRODLA_CALY_INTERNET) and not cel["interfejs"]
     if wszystkie_adresy:
-        ostrzezenia.append("Reguła bez źródła i interfejsu otwiera port dla całego internetu.")
+        ostrzezenia.append("Reguła bez źródła i interfejsu (albo ze źródłem obejmującym cały internet) otwiera port dla całego internetu.")
     if cel["port"] in ("22", "80", "443"):
         ostrzezenia.append("Ten port ma już zwykle własną regułę — sprawdź listę, żeby nie dublować.")
     return OpisAkcji(
         f"Otworzyć {_opis_reguly(cel)} na serwerze {ustawienia.serwer}?", ostrzezenia,
         "wysokie" if wszystkie_adresy else "srednie", "otwarcie portu zwiększa powierzchnię ataku serwera." if wszystkie_adresy else "reguła zawęża ruch do wskazanego źródła albo interfejsu.",
         "tak", "Regułę usuwa się na tej stronie przyciskiem „Usuń regułę”.",
-        [("Port", cel["port"]), ("Protokół", cel["protokol"]), ("Źródło", cel["zrodlo"] or "każdy adres"), ("Interfejs", cel["interfejs"] or "każdy"), ("Komentarz", cel["komentarz"] or "brak")],
+        [("Port", cel["port"]), ("Protokół", cel["protokol"]), ("Źródło", "cały internet" if cel["zrodlo"] in ZRODLA_CALY_INTERNET else (cel["zrodlo"] or "każdy adres")), ("Interfejs", cel["interfejs"] or "każdy"), ("Komentarz", cel["komentarz"] or "brak")],
         potwierdzenie_wpisem(cel["port"], "Aby potwierdzić otwarcie portu w zaporze, wpisz numer portu"),
     )
 
@@ -208,7 +256,7 @@ def _znajdz(status: dict[str, Any], cel: dict[str, Any]) -> dict[str, Any]:
 
 def przygotuj_usuniecie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
     regula = _znajdz(_odczytaj_status(k), cel)
-    powod = powod_ochrony(ustawienia, regula)
+    powod = powod_ochrony(ustawienia, regula, porty_ssh(k))
     if powod:
         raise BladAkcji("cel-niedozwolony", powod)
     brama = regula["port"] is not None and regula["port"].isdigit() and int(regula["port"]) in PORTY_BRAMY
@@ -216,10 +264,10 @@ def przygotuj_usuniecie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]
     if brama:
         ostrzezenia.append("To port bramy HTTPS (Caddy): po usunięciu reguły witryny przestaną być dostępne z internetu.")
     return OpisAkcji(
-        f"Usunąć regułę zapory: {regula['cel']} od {regula['zrodlo']}?", ostrzezenia,
+        f"Usunąć regułę zapory: {_czytelny_cel(regula['cel'])} {_od_zrodla(regula['zrodlo'])}?", ostrzezenia,
         "wysokie" if brama else "srednie", "usunięcie reguły może odciąć usługę od użytkowników." if brama else "usługa korzystająca z tej reguły może przestać odpowiadać.",
         "tak", "Regułę można dodać z powrotem na tej stronie z tymi samymi parametrami.",
-        [("Reguła", regula["cel"]), ("Działanie", regula["dzialanie"]), ("Źródło", regula["zrodlo"]), ("Komentarz", regula["komentarz"] or "brak"),
+        [("Reguła", _czytelny_cel(regula["cel"])), ("Działanie", regula["dzialanie"]), ("Źródło", _czytelne_zrodlo(regula["zrodlo"])), ("Komentarz", regula["komentarz"] or "brak"),
          ("Wiersze na liście", ", ".join(str(n) for n in regula["numery"]))],
         potwierdzenie_wpisem("usuń regułę", "Aby potwierdzić usunięcie reguły zapory, wpisz słowa"),
     )
@@ -249,14 +297,14 @@ def _wykonaj_dodanie(k: Kontekst, cel: dict[str, Any]) -> dict[str, Any]:
 
 def _wykonaj_usuniecie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
     regula = _znajdz(_odczytaj_status(k), cel)
-    powod = powod_ochrony(ustawienia, regula)
+    powod = powod_ochrony(ustawienia, regula, porty_ssh(k))
     if powod:
         raise BladAkcji("cel-niedozwolony", powod)
     for numer in sorted(regula["numery"], reverse=True):
         _uruchom_ufw(k, ["ufw", "--force", "delete", str(numer)], "Nie udało się usunąć reguły zapory.")
     if any(r["id"] == regula["id"] for r in _odczytaj_status(k)["reguly"]):
         raise BladAkcji("blad-wykonania", "Zapora przyjęła polecenie, ale reguła nadal jest na liście.")
-    return {"komunikat": f"Reguła została usunięta: {regula['cel']} od {regula['zrodlo']}.", "szczegoly": {"numery": ", ".join(str(n) for n in regula["numery"])}}
+    return {"komunikat": f"Reguła została usunięta: {_czytelny_cel(regula['cel'])} {_od_zrodla(regula['zrodlo'])}.", "szczegoly": {"numery": ", ".join(str(n) for n in regula["numery"])}}
 
 
 def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:

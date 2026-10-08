@@ -54,7 +54,7 @@ class TestWalidacjiReguly(unittest.TestCase):
         for zmiana in (
             {"port": 0}, {"port": 70000}, {"port": "80; id"}, {"port": True}, {"port": "10:5"}, {"port": "8000:8010", "protokol": "dowolny"}, {"protokol": "icmp"},
             {"zrodlo": "nie-adres"}, {"zrodlo": 5}, {"interfejs": "bardzo-dluga-nazwa-interfejsu"}, {"interfejs": "eth0 or"}, {"komentarz": "x" * 81},
-            {"komentarz": "z\nnowa linia"}, {"komentarz": "Danaco-Diagnostic"}, {"komentarz": "mój wireguard"},
+            {"komentarz": "z\nnowa linia"}, {"komentarz": "O'Brien"}, {"interfejs": "-i"}, {"interfejs": "--help"},
         ):
             with self.subTest(zmiana=zmiana):
                 with self.assertRaises(BladAkcji) as kontekst:
@@ -62,6 +62,11 @@ class TestWalidacjiReguly(unittest.TestCase):
                 self.assertEqual(kontekst.exception.kod, "zle-zadanie")
         with self.assertRaises(BladAkcji):
             z.waliduj_cel(z.DODAJ, {"port": 80})
+
+    def test_komentarz_z_nazwami_regul_nie_jest_odrzucany(self) -> None:
+        for komentarz in ("ssh dla biura", "Danaco-Diagnostic", "mój wireguard"):
+            with self.subTest(komentarz=komentarz):
+                self.assertEqual(z.waliduj_cel(z.DODAJ, {"port": 80, "protokol": "tcp", "zrodlo": "", "interfejs": "", "komentarz": komentarz})["komentarz"], komentarz)
 
     def test_cel_usuniecia(self) -> None:
         self.assertEqual(z.waliduj_cel(z.USUN, {"numery": [4, 1], "regula": "x"}), {"numery": [1, 4], "regula": "x"})
@@ -84,6 +89,7 @@ class PodstawaZapory(PodstawaZarzadzania):
         self.reguly = list(WIERSZE_POCZATKOWE)
         self.aktywna = True
         self.kod_ufw = 0
+        self.porty_sshd: list[int] = [22]
 
     def wiersze(self) -> list[tuple[str, str, str, bool]]:
         v4 = [(do, od, kom, False) for do, od, kom in self.reguly]
@@ -99,6 +105,8 @@ class PodstawaZapory(PodstawaZarzadzania):
         return "\n".join(linie) + "\n"
 
     def symuluj(self, argv: list[str]) -> tuple[int, str] | None:
+        if argv[:2] == ["sshd", "-T"]:
+            return 0, "addressfamily any\n" + "".join(f"port {p}\n" for p in self.porty_sshd) + "loglevel INFO\n"
         if argv[0] != "ufw":
             return None
         if self.kod_ufw:
@@ -142,6 +150,72 @@ class TestOdczytuZapory(PodstawaZapory):
         self.assertIsNone(ochrona["80/tcp"])
         self.assertIsNone(ochrona["25/tcp"])
 
+    def ochrona(self, *reguly: tuple[str, str, str]) -> dict[str, str | None]:
+        self.reguly = list(reguly)
+        return {r["cel"]: r["powod_ochrony"] for r in self.odczyt()["reguly"]}
+
+    def test_komentarz_nie_decyduje_o_ochronie(self) -> None:
+        ochrona = self.ochrona(("8081/tcp", "Anywhere", "ssh"), ("8082/tcp", "Anywhere", "danaco-diagnostic"), ("8083/tcp", "Anywhere", "WireGuard"), ("22/tcp", "Anywhere", "inny opis"))
+        self.assertEqual([ochrona[c] is None for c in ("8081/tcp", "8082/tcp", "8083/tcp")], [True, True, True])
+        self.assertIn("SSH", ochrona["22/tcp"])
+
+    def test_port_ssh_pochodzi_z_sshd_a_nie_ze_stalej(self) -> None:
+        self.porty_sshd = [2222]
+        ochrona = self.ochrona(("22/tcp", "Anywhere", ""), ("2222/tcp", "Anywhere", ""))
+        self.assertIsNone(ochrona["22/tcp"])
+        self.assertIn("SSH", ochrona["2222/tcp"])
+
+    def test_wiele_portow_sshd_i_awaria_sshd_t(self) -> None:
+        self.porty_sshd = [22, 2200]
+        self.assertIn("SSH", self.ochrona(("2200/tcp", "Anywhere", ""))["2200/tcp"])
+        self.porty_sshd = []
+        self.assertIn("SSH", self.ochrona(("22/tcp", "Anywhere", ""))["22/tcp"])
+
+    def test_zakres_i_lista_portow_z_portem_ssh_albo_diagnostyki(self) -> None:
+        ochrona = self.ochrona(
+            ("20:30/tcp", "Anywhere", ""), ("80,22/tcp", "Anywhere", ""), ("9000:9200/tcp", "Anywhere", ""), ("9100,9200/tcp", "Anywhere", ""),
+            ("23:30/tcp", "Anywhere", ""), ("80,443/tcp", "Anywhere", ""),
+        )
+        self.assertIn("SSH", ochrona["20:30/tcp"])
+        self.assertIn("SSH", ochrona["80,22/tcp"])
+        self.assertIn("diagnostyki", ochrona["9000:9200/tcp"])
+        self.assertIsNone(ochrona["9100,9200/tcp"])
+        self.assertIsNone(ochrona["23:30/tcp"])
+        self.assertIsNone(ochrona["80,443/tcp"])
+
+    def test_diagnostyka_chroniona_na_dowolnym_lączu(self) -> None:
+        self.assertIn("diagnostyki", self.ochrona(("9180/tcp", "Anywhere", ""))["9180/tcp"])
+
+    def test_reguly_bez_portu_sa_chronione(self) -> None:
+        reguly = [r for r in z.rozbierz_status("""Status: active
+
+[ 1] Anywhere on danaco-vrack   ALLOW IN    Anywhere
+[ 2] Anywhere                   ALLOW IN    10.77.0.0/24
+[ 3] 10.0.0.5                   ALLOW IN    Anywhere
+[ 4] Anywhere (v6)              ALLOW IN    2001:db8::/32
+[ 5] 8080/tcp                   ALLOW IN    Anywhere
+""")["reguly"]]
+        wyniki = [z.powod_ochrony(self.u, r, {22}) for r in reguly]
+        self.assertEqual([w is not None for w in wyniki], [True, True, True, True, False])
+        self.assertTrue(all("bez wskazanego portu" in w for w in wyniki[:4] if w))
+        self.assertEqual(reguly[0]["interfejs"], "danaco-vrack")
+
+    def test_lacza_wireguard_i_vrack_z_ustawien(self) -> None:
+        ochrona = self.ochrona(
+            ("8085/tcp on wg0", "Anywhere", ""), ("8086/tcp on wg-nexus", "Anywhere", ""), ("8087/tcp on enp7s0", "Anywhere", ""), ("8088/tcp on danaco-vrack", "Anywhere", ""),
+            ("8089/tcp on eth0", "Anywhere", ""), ("8090/tcp on lo", "Anywhere", ""),
+        )
+        for cel in ("8085/tcp on wg0", "8086/tcp on wg-nexus", "8087/tcp on enp7s0", "8088/tcp on danaco-vrack"):
+            self.assertIn("sieci prywatnej", ochrona[cel], cel)
+        self.assertIsNone(ochrona["8089/tcp on eth0"])
+        self.assertIsNone(ochrona["8090/tcp on lo"])
+
+    def test_czytelne_opisy_reguly(self) -> None:
+        self.reguly = [("Anywhere on danaco-vrack", "Anywhere", ""), ("22/tcp", "10.1.1.1", "")]
+        opisy = {r["cel"]: (r["cel_opis"], r["zrodlo_opis"]) for r in self.odczyt()["reguly"]}
+        self.assertEqual(opisy["Anywhere on danaco-vrack"], ("Każdy port na łączu danaco-vrack", "każdy adres"))
+        self.assertEqual(opisy["22/tcp"], ("22/tcp", "10.1.1.1"))
+
     def test_blad_polecenia(self) -> None:
         self.kod_ufw = 1
         with self.assertRaises(BladAkcji) as kontekst:
@@ -162,6 +236,15 @@ class TestDodaniaReguly(PodstawaZapory):
         opis = self.przygotuj(z.DODAJ, {**self.CEL, "zrodlo": ""})
         self.assertEqual(opis["ryzyko"], "wysokie")
         self.assertIn("całego internetu", " ".join(opis["ostrzezenia"]))
+
+    def test_zrodlo_obejmujace_caly_internet_ma_wysokie_ryzyko(self) -> None:
+        for zrodlo in ("0.0.0.0/0", "::/0"):
+            with self.subTest(zrodlo=zrodlo):
+                opis = self.przygotuj(z.DODAJ, {**self.CEL, "zrodlo": zrodlo})
+                self.assertEqual(opis["ryzyko"], "wysokie")
+                self.assertIn("z całego internetu", opis["opis"])
+                self.assertEqual({s["etykieta"]: s["wartosc"] for s in opis["szczegoly"]}["Źródło"], "cały internet")
+        self.assertEqual(self.przygotuj(z.DODAJ, {**self.CEL, "zrodlo": "0.0.0.0/0", "interfejs": "lo"})["ryzyko"], "srednie")
 
     def test_dodanie_wymaga_potwierdzenia_i_dodaje_regule(self) -> None:
         token = self.przygotuj(z.DODAJ, self.CEL)["token"]
@@ -210,6 +293,15 @@ class TestUsunieciaReguly(PodstawaZapory):
 
     def test_port_bramy_ma_wysokie_ryzyko(self) -> None:
         self.assertEqual(self.przygotuj(z.USUN, self.cel("443/tcp"))["ryzyko"], "wysokie")
+
+    def test_regula_z_komentarzem_ssh_na_innym_porcie_jest_usuwalna(self) -> None:
+        self.reguly.append(("8081/tcp", "10.0.0.0/8", "ssh tymczasowo"))
+        self.wykonaj(self.przygotuj(z.USUN, self.cel("8081/tcp"))["token"], potwierdzenie="usuń regułę")
+        self.assertNotIn("8081/tcp", [r[0] for r in self.reguly])
+
+    def test_opis_usuwanej_reguly_jest_po_polsku(self) -> None:
+        self.reguly.append(("8081/tcp on lo", "Anywhere", ""))
+        self.assertIn("od każdego adresu", self.przygotuj(z.USUN, self.cel("8081/tcp on lo"))["opis"])
 
     def test_reguly_chronione_nie_przechodza(self) -> None:
         for do in ("22/tcp", "51820/udp", "9180/tcp on danaco-vrack"):
