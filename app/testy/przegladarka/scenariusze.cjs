@@ -1647,6 +1647,7 @@ async function scenariuszKont(przegladarka) {
   wynik("konta: lista kont jest odświeżana po akcji", (await licznik()).odczytyZarzadzania > odczyty, String((await licznik()).odczytyZarzadzania) + " > " + odczyty);
 
   const wybierz = async (etykieta, wartosc) => strona.getByLabel(etykieta, { exact: true }).selectOption(wartosc);
+  const czyscPowiadomieniaGrup = () => strona.evaluate(() => document.querySelector("#powiadomienia").replaceChildren());
   await wybierz("Konto", "anna-kowalska");
   await wybierz("Grupa", "docker");
   const dodaj = strona.locator('button:text-is("Dodaj do grupy")');
@@ -1656,6 +1657,12 @@ async function scenariuszKont(przegladarka) {
   wynik("konta: kliknięcie wyłączonego przycisku podaje powód", /już należy do tej grupy/.test(await strona.locator("#powiadomienia").innerText()));
   await wybierz("Konto", "jan");
   await wybierz("Grupa", "sudo");
+  wynik("konta: grupa z wpisem w sudoers jest zablokowana dla obu przycisków",
+    (await dodaj.getAttribute("aria-disabled")) === "true" && (await usun.getAttribute("aria-disabled")) === "true" && /tylko ręcznie na serwerze/.test(await strona.getByLabel("Grupa", { exact: true }).innerText()));
+  await czyscPowiadomieniaGrup();
+  await dodaj.click({ force: true });
+  wynik("konta: kliknięcie zablokowanej grupy podaje powód z sudoers", /uprawnienia administratora \(wpis w sudoers\)/.test(await strona.locator("#powiadomienia").innerText()));
+  await wybierz("Grupa", "docker");
   await dodaj.click();
   await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
   wynik("konta: grupa o szerokich uprawnieniach wymaga wpisania nazwy konta", /wpisz nazwę konta: jan/.test(await tekstOkna()));
@@ -1665,7 +1672,7 @@ async function scenariuszKont(przegladarka) {
   await okno.locator("#okno-potwierdzenie").fill("jan");
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
-  wynik("konta: dodanie do grupy przeszło z potwierdzeniem", (await licznik()).ostatniePrzygotowanie.cel.grupa === "sudo" && (await licznik()).wykonaj >= 2);
+  wynik("konta: dodanie do grupy przeszło z potwierdzeniem", (await licznik()).ostatniePrzygotowanie.cel.grupa === "docker" && (await licznik()).wykonaj >= 2);
   await strona.keyboard.press("Escape");
 
   const czyscPowiadomienia = () => strona.evaluate(() => document.querySelector("#powiadomienia").replaceChildren());
@@ -1719,14 +1726,16 @@ async function scenariuszZapory(przegladarka) {
   const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
   const wiersz = (cel) => strona.locator("#tabela-zapora tbody tr").filter({ has: strona.locator(".nazwa-wiersza", { hasText: new RegExp("^" + cel + "$") }) });
+  const naLaczu = (cel) => cel.replace(" on ", " na łączu ");
   const czyscPowiadomienia = () => strona.evaluate(() => document.querySelector("#powiadomienia").replaceChildren());
   await strona.waitForFunction(() => /80\/tcp/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   const t = await widok();
   wynik("zapora: lista reguł z działaniem, źródłem i komentarzem", /80\/tcp/.test(t) && /Przepuszcza/.test(t) && /Caddy HTTP/.test(t) && /Każdy adres/.test(t) && /198\.51\.100\.0\/24/.test(t), t.slice(0, 300));
   wynik("zapora: stan zapory i domyślna polityka w statystykach", /Włączona\s+zapora/i.test(t) && /Blokuje\s+ruch przychodzący/i.test(t) && /6\s+reguły/i.test(t), t.slice(0, 260));
   for (const cel of ["22/tcp", "51820/udp", "9180/tcp on danaco-vrack"]) {
-    wynik("zapora: reguła " + cel + " jest chroniona i nie ma przycisku usuwania", (await wiersz(cel).innerText()).includes("Chroniona") && (await wiersz(cel).locator("button").count()) === 0);
+    wynik("zapora: reguła " + naLaczu(cel) + " jest chroniona i nie ma przycisku usuwania", (await wiersz(naLaczu(cel)).innerText()).includes("Chroniona") && (await wiersz(naLaczu(cel)).locator("button").count()) === 0);
   }
+  wynik("zapora: opisy reguł są po polsku („na łączu”), bez angielskiego „on”", /na łączu danaco-vrack/.test(t) && !/ on danaco-vrack/.test(t));
   wynik("zapora: pozostałe reguły mają przycisk usunięcia", (await strona.locator('#tabela-zapora button:text-is("Usuń regułę")').count()) === 3);
 
   await wiersz("80/tcp").locator('button:text-is("Usuń regułę")').click();
@@ -1758,8 +1767,8 @@ async function scenariuszZapory(przegladarka) {
   await strona.getByLabel("Protokół", { exact: true }).selectOption("dowolny");
   wynik("zapora: zakres portów wymaga protokołu", await sprobuj(/wymaga wskazania protokołu/));
   await strona.getByLabel("Protokół", { exact: true }).selectOption("tcp");
-  await strona.getByLabel("Komentarz", { exact: true }).fill("mój WireGuard");
-  wynik("zapora: komentarz z nazwą reguły chronionej jest odrzucony", await sprobuj(/nazw reguł chronionych/));
+  await strona.getByLabel("Komentarz", { exact: true }).fill("biuro O'Brien");
+  wynik("zapora: komentarz z apostrofem jest odrzucony", await sprobuj(/apostrofu/));
   await port.fill("8080");
   await strona.getByLabel("Źródło (puste: każdy adres)", { exact: true }).fill("198.51.100.0/24");
   await strona.getByLabel("Interfejs (puste: każdy)", { exact: true }).fill("eth0");
@@ -1869,12 +1878,15 @@ async function scenariuszKontenerow(przegladarka) {
   await strona.waitForFunction(() => /nexus-minio-1/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   wynik("kontenery: działający kontener ma „Uruchom ponownie” i „Zatrzymaj”", (await wiersz("nexus-minio-1").locator('button:text-is("Uruchom ponownie")').count()) === 1 && (await wiersz("nexus-minio-1").locator('button:text-is("Zatrzymaj")').count()) === 1);
   wynik("kontenery: zatrzymany kontener ma tylko „Uruchom”", (await wiersz("nexus-migracja-1").locator('button:text-is("Uruchom")').count()) === 1 && (await wiersz("nexus-migracja-1").locator("button").count()) === 1);
+  wynik("kontenery: kontener chroniony ma tylko „Uruchom ponownie”, bez „Zatrzymaj”", (await wiersz("nexus-api-1").locator('button:text-is("Uruchom ponownie")').count()) === 1 && (await wiersz("nexus-api-1").locator("button").count()) === 1);
   wynik("kontenery: kontener ciągle restartujący się można zatrzymać", (await wiersz("nexus-worker-1").locator('button:text-is("Zatrzymaj")').count()) === 1 && (await wiersz("nexus-worker-1").locator("button").count()) === 1);
   wynik("kontenery: strona nie twierdzi już, że kontenera nie da się zatrzymać", !/nie można zatrzymać ani uruchomić kontenera/.test(await widok()));
   await wiersz("nexus-minio-1").locator('button:text-is("Zatrzymaj")').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const zatrzymanie = (await licznik()).ostatniePrzygotowanie;
   wynik("kontenery: zatrzymanie niesie nazwę kontenera i ma okno potwierdzenia", zatrzymanie.akcja === "zatrzymaj-kontener" && zatrzymanie.cel.kontener === "nexus-minio-1" && /Zatrzymać kontener/.test(await tekstOkna()), JSON.stringify(zatrzymanie));
+  wynik("kontenery: zatrzymanie wymaga wpisania nazwy kontenera", /wpisz jego nazwę: nexus-minio-1/.test(await tekstOkna()));
+  await okno.locator("#okno-potwierdzenie").fill("nexus-minio-1");
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   wynik("kontenery: po wykonaniu okno pokazuje wynik", /Gotowe/.test(await tekstOkna()));
@@ -1906,8 +1918,15 @@ async function scenariuszKontenerow(przegladarka) {
 
   await przejdz(strona, "#/serwer/danaco-nexus/kontenery/nexus-migracja-1");
   wynik("kontenery: zatrzymany kontener oferuje uruchomienie", (await strona.locator('.panel-akcji button:text-is("Uruchom")').count()) === 1);
-  await stub("/_scenariusz", { zarzadzanie: "blad" });
   await przejdz(strona, "#/serwer/danaco-nexus/kontenery/nexus-api-1");
+  await strona.locator(".panel-akcji").waitFor({ timeout: 10000 });
+  wynik("kontenery: panel kontenera chronionego oferuje tylko restart i wyjaśnia dlaczego", (await strona.locator('.panel-akcji button:text-is("Zatrzymaj")').count()) === 0 && /kontener chroniony/.test(await strona.locator(".panel-akcji").innerText()));
+  await strona.locator('.panel-akcji button:text-is("Uruchom ponownie")').click();
+  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
+  wynik("kontenery: restart kontenera chronionego wymaga wpisania nazwy", /wpisz jego nazwę: nexus-api-1/.test(await tekstOkna()));
+  await okno.getByRole("button", { name: "Anuluj" }).click();
+  await stub("/_scenariusz", { zarzadzanie: "blad" });
+  await przejdz(strona, "#/serwer/danaco-nexus/kontenery/nexus-test-1");
   await strona.waitForFunction(() => /Brak połączenia SSH z serwerem danaco-server/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   wynik("kontenery: błąd pobrania dziennika jest po polsku", !/serwer-niedostepny/.test(await widok()));
   wynik("kontenery: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -1916,11 +1935,6 @@ async function scenariuszKontenerow(przegladarka) {
 
 async function scenariuszWitryn(przegladarka) {
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", zarzadzanie: "ok" });
-  await stub("/_stan", stanZAktualizacjami((_, nexus) => {
-    const teraz = new Date().toISOString().replace(/\.\d+Z$/, "Z");
-    nexus.witryny = { dostepne: true, powod: null, liczba: 5, liczba_certyfikatow: 5, bez_odczytu: 1, najblizsze_dni: -3, wygasajace: [{ host: "stara.example.pl", dni: -3 }, { host: "app.example.pl", dni: 9 }], sprawdzono: teraz };
-    nexus.alarmy = nexus.alarmy.concat([{ id: "witryny:stara.example.pl:krytyczny", poziom: "krytyczny", obszar: "witryny", tekst: "Certyfikat witryny stara.example.pl wygasł 3 dni temu. Przeglądarki odrzucają połączenia z tą witryną.", od: teraz, cel: "stara.example.pl", rada: "Sprawdź w obszarze Witryny, czy Caddy odnawia certyfikat." }]);
-  }));
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/witryny"));
   await naZywo(strona);
@@ -1934,7 +1948,9 @@ async function scenariuszWitryn(przegladarka) {
   wynik("witryny: certyfikaty z dniami do wygaśnięcia", /wygasł 3 dni temu/.test(t) && /wygasa za 9 dni/.test(t) && /ważny jeszcze 71 dni/.test(t) && /brak odczytu/.test(t) && /Bez sprawdzenia/.test(t), t.slice(0, 500));
   wynik("witryny: najpierw te, którym certyfikat kończy się najszybciej", /stara\.example\.pl/.test(await wiersze().first().innerText()));
   wynik("witryny: wiersze z problemem są oznaczone", (await strona.locator("#tabela-witryny tbody tr.blad").count()) === 1 && (await strona.locator("#tabela-witryny tbody tr.problem").count()) === 1);
-  wynik("witryny: statystyki pokazują najbliższe wygaśnięcie", /Najbliższe wygaśnięcie\s*-3|-3\s*dni/i.test(t) && /Wygasają w 14 dni\s*2|2\s*Wygasają w 14 dni/i.test(t), t.slice(0, 400));
+  wynik("witryny: statystyki pokazują najbliższe wygaśnięcie", /Najbliższe wygaśnięcie/i.test(t) && /Wygasł/.test(t) && /3 dni temu/.test(t) && !/-3|−3/.test(t) && /Wygasają w ciągu 14 dni\s*2|2\s*Wygasają w ciągu 14 dni/i.test(t), t.slice(0, 400));
+
+  wynik("witryny: znaczek strony nie mówi „W normie” przy wygasłym certyfikacie", /Witryny\s+Wymaga reakcji/.test(t) && !/Witryny\s+W normie/.test(t), t.slice(0, 200));
 
   await strona.locator('.filtry button:has-text("Wygasają wkrótce")').click();
   wynik("witryny: filtr „Wygasają wkrótce”", (await wiersze().count()) === 2);
@@ -1962,7 +1978,7 @@ async function scenariuszWitryn(przegladarka) {
   wynik("witryny: kafelek serwera ostrzega o wygasłym certyfikacie", /Wymaga reakcji/.test(kafelek) && /certyfikat wygasł/.test(kafelek), kafelek);
   await przejdz(strona, "#/serwer/danaco-nexus/alarmy");
   const alarmy = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
-  wynik("witryny: alarm o certyfikacie kieruje do obszaru Witryny", /Certyfikat witryny stara\.example\.pl wygasł/.test(alarmy) && (await strona.locator('a[href$="/witryny"]:has-text("Witryna stara.example.pl")').count()) >= 1, alarmy.slice(0, 300));
+  wynik("witryny: strona nie zgłasza własnego alarmu o certyfikatach (robi to obszar Strony i usługi)", !/Certyfikat witryny/.test(alarmy) && (await strona.locator('a[href$="/witryny"]:has-text("Witryna ")').count()) === 0, alarmy.slice(0, 300));
 
   await stub("/_scenariusz", { zarzadzanie: "blad" });
   await przejdz(strona, "#/serwer/danaco-server/witryny");

@@ -7,7 +7,7 @@ w `README.md` katalogu diagnostyki.
 
 ## Kto korzysta
 `danaco-diagnostic.service` (`python3 -m danaco_diagnostic usluga`), polecenie `danaco-diagnostic` (`stan`, `strona`,
-`wykonaj-podpisane`, `pliki`, `zadania-szczegoly`, `zarzadzanie-odczyt`, `sprawdz`), testy w `../testy/`.
+`wykonaj-podpisane`, `pliki`, `zadania-szczegoly`, `zarzadzanie-odczyt -`, `sprawdz`), testy w `../testy/`.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
@@ -65,12 +65,12 @@ w `README.md` katalogu diagnostyki.
 | `poza_piaskownica.py` | polecenia wykonywane poza piaskownicą usługi (`systemd-run`), dla zmian w /etc | admin | tak |
 | `opis_akcji.py` | kształt opisu akcji dla okna potwierdzenia w obszarach zarządzania | admin | tak |
 | `akcje_zarzadzania.py` | rejestr akcji zarządzania serwerem (konta, zapora, kontenery, Caddy) dla modułu `akcje` | admin | tak |
-| `odczyty_zarzadzania.py` | rejestr odczytów obszarów zarządzania na żądanie; lokalnie albo przez SSH (`zarzadzanie-odczyt`) | admin | tak |
+| `odczyty_zarzadzania.py` | rejestr odczytów obszarów zarządzania na żądanie; lokalnie albo przez SSH (`zarzadzanie-odczyt -`, zlecenie na stdin) | admin | tak |
 | `konta_serwera.py` | konta użytkowników serwera: lista z grupami, powłoką, logowaniem i kluczami; zakładanie, blokowanie, grupy | admin | tak |
 | `zapora.py` | zapora UFW: lista reguł (IPv4 i IPv6 razem), dodawanie i usuwanie, ochrona reguł SSH, diagnostyki i WireGuard | admin | tak |
 | `dziennik_systemowy.py` | przeglądarka dziennika systemowego (`journalctl`): jednostka, przedział, poziom, szukanie, strony z kotwicą czasu | admin | tak |
 | `kontenery_akcje.py` | kontenery Docker: uruchomienie, zatrzymanie, restart i dziennik kontenera przez gniazdo Dockera | admin | tak |
-| `witryny_caddy.py` | witryny z plików Caddy, ważność certyfikatów z połączenia TLS z bramą, skrót w stanie i przeładowanie Caddy po `caddy validate` | admin | tak |
+| `witryny_caddy.py` | witryny z `caddy_odczyt` (pliki `strony.pliki_caddy`), ważność certyfikatów z wyników `strony` albo z połączenia TLS z bramą, przeładowanie Caddy po `caddy validate` | admin | tak |
 | `dyski_szczegoly.py` | montowania (`findmnt`) i pomiar największych katalogów (`du`) w tle jako osobna jednostka systemd | admin | tak |
 | `aplikacja.py` | pliki aplikacji instalowanej (manifest, service worker, ikony) z `szablon/aplikacja/` | admin | tak |
 | `odwiedziny.py` | statystyki odwiedzin w usłudze: wątek zbierania (dzienniki, Search Console), osobny wątek pobierania baz lokalizacji, zapytania obu serwerów (SSH) i ich scalanie | admin | tak |

@@ -5009,7 +5009,8 @@ function blokGrupKont(ctx, d, konta) {
   if (!powodDodania && !grupa) powodDodania = "Brak grup do wyboru.";
   if (!powodDodania && nalezy) powodDodania = "Konto już należy do tej grupy.";
   if (!powodDodania && glowna) powodDodania = "To grupa główna konta.";
-  const powodUsuniecia = ctx.blokada || (!zmienne.length ? "Nie ma kont, których grupy można zmieniać z tej strony." : (!nalezy ? "Konto nie należy do tej grupy jako członek dodatkowy." : null));
+  if (!powodDodania && grupa && grupa.zablokowana) powodDodania = tekstLub(grupa.powod_blokady, "Członków tej grupy zmienia się tylko ręcznie na serwerze.");
+  const powodUsuniecia = ctx.blokada || (grupa && grupa.zablokowana ? tekstLub(grupa.powod_blokady, "Członków tej grupy zmienia się tylko ręcznie na serwerze.") : null) || (!zmienne.length ? "Nie ma kont, których grupy można zmieniać z tej strony." : (!nalezy ? "Konto nie należy do tej grupy jako członek dodatkowy." : null));
   const akcja = (nazwaAkcji, tekst, powod, opisRef, wariant) => przyciskAkcji({
     klucz: "konta|grupy|" + nazwaAkcji, tekst, maly: false, wariant, dostepna: !powod, powodBlokady: powod, etykietaDostepna: tekst + ": konto " + f.konto + ", grupa " + f.grupa,
     opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski[opisRef],
@@ -5023,7 +5024,7 @@ function blokGrupKont(ctx, d, konta) {
       }),
       poleWyboru({
         klucz: "grupa-konta", etykieta: "Grupa", wartosc: f.grupa, opis: OPISY.zarzadzanie.pola.grupaKonta,
-        opcje: grupy.length ? grupy.map((g) => [g.nazwa, g.nazwa + (g.wrazliwa ? " (szerokie uprawnienia)" : "")]) : [["", "brak grup"]], zmiana: (v) => { f.grupa = v; odswiezWidok(); },
+        opcje: grupy.length ? grupy.map((g) => [g.nazwa, g.nazwa + (g.zablokowana ? " (tylko ręcznie na serwerze)" : (g.wrazliwa ? " (szerokie uprawnienia)" : ""))]) : [["", "brak grup"]], zmiana: (v) => { f.grupa = v; odswiezWidok(); },
       }),
       akcja("dodaj-konto-do-grupy", "Dodaj do grupy", powodDodania, "dodajDoGrupy", "przycisk-obrys"),
       akcja("usun-konto-z-grupy", "Usuń z grupy", powodUsuniecia, "usunZGrupy", "przycisk-obrys")));
@@ -5067,7 +5068,7 @@ ODCZYTY_OBSZAROW.zapora = "zapora";
 const FORMULARZ_NOWEJ_REGULY = { port: "", protokol: "tcp", zrodlo: "", interfejs: "", komentarz: "" };
 const WZOR_PORTU_ZAPORY = /^\d{1,5}(:\d{1,5})?$/;
 const WZOR_ZRODLA_ZAPORY = /^[0-9a-fA-F:.]+(\/\d{1,3})?$/;
-const WZOR_INTERFEJSU_ZAPORY = /^[A-Za-z0-9_.:-]{1,15}$/;
+const WZOR_INTERFEJSU_ZAPORY = /^[A-Za-z0-9_.:][A-Za-z0-9_.:-]{0,14}$/;
 const DZIALANIA_ZAPORY = { ALLOW: "Przepuszcza", DENY: "Blokuje", REJECT: "Odrzuca", LIMIT: "Ogranicza" };
 Object.assign(OPISY.zarzadzanie.kolumny, {
   zapora: {
@@ -5076,7 +5077,7 @@ Object.assign(OPISY.zarzadzanie.kolumny, {
     zrodlo: "Skąd ruch jest przepuszczany. „Anywhere” oznacza każdy adres.",
     komentarz: "Opis reguły zapisany przy jej dodaniu.",
     wersje: "Czy reguła działa dla adresów IPv4, IPv6 albo obu.",
-    akcja: "Usunięcie reguły wymaga dwóch potwierdzeń. Reguły SSH, diagnostyki i WireGuard są chronione.",
+    akcja: "Usunięcie reguły wymaga dwóch potwierdzeń. Reguły obejmujące port SSH albo diagnostyki, reguły bez portu oraz reguły na łączach WireGuard i sieci prywatnej są chronione.",
   },
 });
 Object.assign(OPISY.zarzadzanie.przyciski, {
@@ -5088,7 +5089,7 @@ Object.assign(OPISY.zarzadzanie.pola, {
   protokolReguly: "Protokół, którego dotyczy reguła. „Dowolny” obejmuje TCP i UDP.",
   zrodloReguly: "Adres IP albo sieć w zapisie 10.0.0.0/24, z której ruch ma być przepuszczany. Puste pole oznacza każdy adres.",
   interfejsReguly: "Nazwa interfejsu sieciowego, którego dotyczy reguła, np. eth0 albo danaco-vrack. Puste pole oznacza każdy interfejs.",
-  komentarzReguly: "Krótki opis reguły, do 80 znaków. Nie może zawierać nazw reguł chronionych („danaco-diagnostic”, „WireGuard”).",
+  komentarzReguly: "Krótki opis reguły, do 80 znaków, bez apostrofu. Opis nie wpływa na to, czy reguła jest chroniona.",
 });
 KONTEKSTY_ZARZADZANIA["dodaj-regule-zapory"] = {
   tytul: "Otworzyć port w zaporze?", przycisk: "Dodaj regułę", ryzyko: { poziom: "srednie", powod: "Otwarcie portu zwiększa powierzchnię ataku serwera." },
@@ -5115,17 +5116,17 @@ function wierszeZapory(ctx, reguly) {
     return {
       klucz: r.numery.join("-"),
       komorki: {
-        regula: { tresc: [h("span", { klasa: "nazwa-wiersza mono" }, r.cel), r.kierunek ? drugaLinia("ruch przychodzący", false, "Kierunek ruchu, którego dotyczy reguła.") : null] },
+        regula: { tresc: [h("span", { klasa: "nazwa-wiersza mono" }, tekstLub(r.cel_opis, r.cel)), r.kierunek ? drugaLinia("ruch przychodzący", false, "Kierunek ruchu, którego dotyczy reguła.") : null] },
         dzialanie: { tresc: plakietka(r.dzialanie === "ALLOW" ? "ok" : "uwaga", DZIALANIA_ZAPORY[r.dzialanie] || r.dzialanie, "Co zapora robi z ruchem pasującym do reguły.") },
-        zrodlo: { tresc: h("span", { klasa: "mono" }, r.zrodlo === "Anywhere" ? "Każdy adres" : r.zrodlo), opis: r.zrodlo },
+        zrodlo: { tresc: h("span", { klasa: "mono" }, r.zrodlo === "Anywhere" ? "Każdy adres" : ((r.zrodlo === "0.0.0.0/0" || r.zrodlo === "::/0") ? "Cały internet (" + r.zrodlo + ")" : r.zrodlo)), opis: r.zrodlo },
         komentarz: tekstLub(r.komentarz, "—"),
         wersje: wersje || "—",
         akcja: chroniona
           ? blokadaWKomorceZarzadzania("zapora|" + r.numery.join("-") + "|ochrona", "Chroniona", chroniona)
           : przyciskAkcji({
             klucz: "zapora|" + r.numery.join("-") + "|usun", tekst: "Usuń regułę", maly: true, wSiatce: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
-            etykietaDostepna: "Usuń regułę zapory " + r.cel + " na serwerze " + ctx.nazwa, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.usunRegule,
-            dziala: () => otworzOknoAkcji(kontekstZarzadzania("usun-regule-zapory", ctx.nazwa, { numery: r.numery, regula: r.id }, "Zapora", [["Serwer", ctx.nazwa], ["Reguła", r.cel], ["Źródło", r.zrodlo]])),
+            etykietaDostepna: "Usuń regułę zapory " + tekstLub(r.cel_opis, r.cel) + " na serwerze " + ctx.nazwa, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.usunRegule,
+            dziala: () => otworzOknoAkcji(kontekstZarzadzania("usun-regule-zapory", ctx.nazwa, { numery: r.numery, regula: r.id }, "Zapora", [["Serwer", ctx.nazwa], ["Reguła", tekstLub(r.cel_opis, r.cel)], ["Źródło", tekstLub(r.zrodlo_opis, r.zrodlo)]])),
           }),
       },
     };
@@ -5146,7 +5147,7 @@ function blokNowejReguly(ctx, d) {
   if (!powod && zrodlo && !WZOR_ZRODLA_ZAPORY.test(zrodlo)) powod = "Źródło musi być adresem IP albo siecią w zapisie 10.0.0.0/24.";
   if (!powod && interfejs && !WZOR_INTERFEJSU_ZAPORY.test(interfejs)) powod = "Nazwa interfejsu jest niepoprawna.";
   if (!powod && komentarz.length > 80) powod = "Komentarz może mieć najwyżej 80 znaków.";
-  if (!powod && /danaco-diagnostic|wireguard/i.test(komentarz)) powod = "Komentarz nie może zawierać nazw reguł chronionych („danaco-diagnostic”, „WireGuard”).";
+  if (!powod && komentarz.includes("'")) powod = "Komentarz nie może zawierać apostrofu.";
   return blok({ klucz: "zapora-nowa", kicker: "Nowa reguła", tytul: "Otwórz port" },
     h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "zapora|formularz-nowa", onsubmit: (e) => { e.preventDefault(); } },
       poleTekstowe({ klucz: "port-reguly", etykieta: "Port", wartosc: f.port, maks: 11, tryb: "numeric", opis: OPISY.zarzadzanie.pola.portReguly, zmiana: (v) => { f.port = v; odswiezWidok(); } }),
@@ -5175,7 +5176,7 @@ function trescZapora(ctx) {
       { etykieta: "Zapora", wartosc: d.aktywna ? "Włączona" : "Wyłączona", slowna: true, plakietka: d.aktywna ? null : plakietka("uwaga", "Wyłączona") },
       { etykieta: "Reguły", wartosc: String(reguly.length) },
       { etykieta: "Ruch przychodzący", wartosc: nazwyPolityk[domyslne.incoming] || "—", slowna: true, kontekst: "bez pasującej reguły" },
-      { etykieta: "Chronione", wartosc: String(reguly.filter((r) => r.powod_ochrony).length), kontekst: "SSH, diagnostyka, WireGuard" },
+      { etykieta: "Chronione", wartosc: String(reguly.filter((r) => r.powod_ochrony).length), kontekst: "SSH, diagnostyka, sieć prywatna" },
     ],
     tresc: [
       wstep, notatkaNapraw(ctx),
@@ -5325,6 +5326,7 @@ function trescDzienniki(ctx) {
             ],
             wiersze: wierszeDziennika(wpisy), pusty: "Brak wpisów w tym przedziale dla wybranych filtrów.",
           }),
+          d.przeszukano_do_limitu ? h("p", { klasa: "przyciszone", klucz: "dziennik|limit-szukania" }, "Przeszukano 5000 najnowszych wpisów z tego przedziału. Starsze wpisy mogą też pasować, więc zawęź przedział czasu.") : null,
           stronicowanieDziennika(ctx, d, w),
         ] : null),
     ],
@@ -5343,8 +5345,8 @@ const DZIALANIA_KONTENEROW = {
 Object.assign(OPISY.kolumny.kontenery, { akcja: "Uruchomienie, zatrzymanie albo restart kontenera. Każda zmiana wymaga potwierdzenia." });
 Object.assign(OPISY.zarzadzanie.przyciski, {
   uruchomKontener: "Uruchamia zatrzymany kontener z tą samą konfiguracją. Wymaga potwierdzenia.",
-  zatrzymajKontener: "Prosi program w kontenerze o zakończenie i po 10 sekundach wymusza koniec. Kontener nie wstanie sam, dopóki go nie uruchomisz. Wymaga potwierdzenia.",
-  restartujKontener: "Zatrzymuje kontener i uruchamia go od nowa. Połączenia z nim na chwilę się przerwą. Wymaga potwierdzenia.",
+  zatrzymajKontener: "Prosi program w kontenerze o zakończenie i po 10 sekundach wymusza koniec. Kontener nie wstanie sam, dopóki go nie uruchomisz. Wymaga potwierdzenia i wpisania nazwy kontenera. Kontenerów chronionych (bazy danych, poczta, brama) nie można zatrzymać z tej strony.",
+  restartujKontener: "Zatrzymuje kontener i uruchamia go od nowa. Połączenia z nim na chwilę się przerwą. Wymaga potwierdzenia, a przy kontenerze chronionym także wpisania jego nazwy.",
   pobierzDziennikKontenera: "Pobiera końcowe wiersze dziennika kontenera od Dockera. Hasła i tokeny są zasłonięte. Niczego nie zmienia.",
 });
 Object.assign(OPISY.zarzadzanie.pola, {
@@ -5366,6 +5368,7 @@ Object.assign(KONTEKSTY_ZARZADZANIA, {
   },
 });
 function dostepneDzialaniaKontenera(c) {
+  if (c.chroniony && (c.stan === "dziala" || c.stan === "restartuje")) return ["restartuj-kontener"];
   if (c.stan === "dziala") return ["restartuj-kontener", "zatrzymaj-kontener"];
   if (c.stan === "restartuje") return ["zatrzymaj-kontener"];
   if (c.stan === "zatrzymany") return ["uruchom-kontener"];
@@ -5390,9 +5393,10 @@ function panelKontenera(c, ctx) {
   const akcje = dostepneDzialaniaKontenera(c);
   if (!akcje.length) return { blokada: "Kontener jest wstrzymany albo w nietypowym stanie, więc ta strona nie oferuje na nim działań.", zamiast: "Wznowienie wstrzymanego kontenera wykonuje się w terminalu serwera." };
   const dziala = c.stan === "dziala";
+  const chroniony = !!c.chroniony && (dziala || c.stan === "restartuje");
   return {
-    zdanie: dziala ? "Możesz zatrzymać ten kontener albo uruchomić go ponownie." : "Możesz uruchomić ten kontener.",
-    ryzyko: dziala ? { poziom: "srednie", powod: "Zatrzymanie albo restart przerywa pracę usługi w kontenerze; inne kontenery tego samego projektu mogą od niego zależeć." } : { poziom: "niskie", powod: "Uruchamia kontener zatrzymany wcześniej." },
+    zdanie: chroniony ? "To kontener chroniony (baza danych, poczta albo brama): można go tylko uruchomić ponownie, po wpisaniu jego nazwy." : (dziala ? "Możesz zatrzymać ten kontener albo uruchomić go ponownie." : "Możesz uruchomić ten kontener."),
+    ryzyko: chroniony ? { poziom: "wysokie", powod: "Inne usługi korzystają z tego kontenera i na czas restartu stracą połączenie." } : dziala ? { poziom: "srednie", powod: "Zatrzymanie albo restart przerywa pracę usługi w kontenerze; inne kontenery tego samego projektu mogą od niego zależeć." } : { poziom: "niskie", powod: "Uruchamia kontener zatrzymany wcześniej." },
     cofniecie: dziala ? "Kontener można uruchomić z powrotem tym samym przyciskiem; dane w wolumenach zostają." : "Kontener można zatrzymać z powrotem tym samym przyciskiem.",
     przyciski: akcje.map((a) => przyciskKontenera(c, a, ctx, { duzy: true })), blokadaNapraw: ctx.blokada,
   };

@@ -386,6 +386,7 @@ function przygotowanie(cialo) {
       : [{ etykieta: "Stan", wartosc: "dziala" }],
     potwierdzenie_dodatkowe: cialo && cialo.akcja === "dodaj-regule-zapory" ? { wpisz: String(cialo.cel.port), tekst: "Aby potwierdzić otwarcie portu w zaporze, wpisz numer portu: " + cialo.cel.port }
       : cialo && cialo.akcja === "usun-regule-zapory" ? { wpisz: "usuń regułę", tekst: "Aby potwierdzić usunięcie reguły zapory, wpisz słowa: usuń regułę" }
+      : cialo && (cialo.akcja === "zatrzymaj-kontener" || (cialo.akcja === "restartuj-kontener" && cialo.cel.kontener === "nexus-api-1")) ? { wpisz: cialo.cel.kontener, tekst: "Aby potwierdzić operację na kontenerze, wpisz jego nazwę: " + cialo.cel.kontener }
       : cialo && cialo.akcja === "dodaj-konto-do-grupy" && ["sudo", "docker"].includes(cialo.cel.grupa) ? { wpisz: cialo.cel.konto, tekst: "Aby potwierdzić nadanie uprawnień administracyjnych, wpisz nazwę konta: " + cialo.cel.konto }
       : restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" }
       : (cialo && cialo.akcja === "usun-obcy-klucz" ? { wpisz: "usuń klucz", tekst: "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz" }
@@ -441,7 +442,7 @@ function kontaProbne() {
     ],
     grupy: [
       { nazwa: "docker", gid: 116, czlonkowie: ["admin", "anna-kowalska"], wrazliwa: true }, { nazwa: "druzyna", gid: 1100, czlonkowie: ["anna-kowalska"], wrazliwa: false },
-      { nazwa: "sudo", gid: 27, czlonkowie: ["admin"], wrazliwa: true }, { nazwa: "programy-zapis", gid: 978, czlonkowie: ["admin"], wrazliwa: false },
+      { nazwa: "sudo", gid: 27, czlonkowie: ["admin"], wrazliwa: true, zablokowana: true, powod_blokady: "Grupa sudo daje uprawnienia administratora (wpis w sudoers), więc jej członków zmienia się tylko ręcznie na serwerze." }, { nazwa: "programy-zapis", gid: 978, czlonkowie: ["admin"], wrazliwa: false },
     ],
     powloki: ["/bin/bash", "/bin/sh", "/usr/sbin/nologin"], pobrano: iso0(0),
   };
@@ -450,14 +451,15 @@ function zaporaProbna() {
   const regula = (numery, cel, zrodlo, komentarz, pola) => Object.assign({
     id: `${cel} | ALLOW IN | ${zrodlo} | ${komentarz || ""}`, numery, cel, dzialanie: "ALLOW", kierunek: "IN", zrodlo, komentarz: komentarz || null,
     port: (cel.match(/^(\d+)/) || [])[1] || null, protokol: (cel.match(/\/(tcp|udp)/) || [])[1] || null, interfejs: (cel.match(/ on (\S+)/) || [])[1] || null, ipv4: true, ipv6: true, powod_ochrony: null,
+    cel_opis: cel.replace(/\s+on\s+(\S+)/, " na łączu $1"), zrodlo_opis: zrodlo === "Anywhere" ? "każdy adres" : zrodlo,
   }, pola);
   return {
     aktywna: scenariusz.zapora !== "wylaczona", domyslne: { incoming: "deny", outgoing: "allow", routed: "deny", logowanie: "on (low)" },
     reguly: scenariusz.zapora === "wylaczona" ? [] : [
-      regula([1, 8], "22/tcp", "Anywhere", null, { powod_ochrony: "Reguła SSH jest chroniona: bez niej nie dałoby się połączyć z serwerem." }),
+      regula([1, 8], "22/tcp", "Anywhere", null, { powod_ochrony: "Reguła obejmuje port SSH, więc jest chroniona: bez niej nie dałoby się połączyć z serwerem." }),
       regula([2, 9], "80/tcp", "Anywhere", "Caddy HTTP"), regula([3, 10], "443/tcp", "Anywhere", "Caddy HTTPS"),
-      regula([4], "51820/udp", "Anywhere", "WireGuard siec prywatna", { ipv6: false, powod_ochrony: "Reguła WireGuard jest chroniona: bez niej serwery straciłyby sieć prywatną." }),
-      regula([5, 11], "9180/tcp on danaco-vrack", "Anywhere", "danaco-diagnostic", { powod_ochrony: "Reguła diagnostyki jest chroniona: bez niej strona nie byłaby dostępna w sieci prywatnej." }),
+      regula([4], "51820/udp", "Anywhere", "WireGuard siec prywatna", { ipv6: false, powod_ochrony: "Reguła dotyczy WireGuard albo sieci prywatnej serwerów, więc jest chroniona: bez niej serwery straciłyby ze sobą łączność." }),
+      regula([5, 11], "9180/tcp on danaco-vrack", "Anywhere", "danaco-diagnostic", { powod_ochrony: "Reguła obejmuje port diagnostyki, więc jest chroniona: bez niej strona nie byłaby dostępna w sieci prywatnej." }),
       regula([6], "25/tcp", "198.51.100.0/24", "poczta z biura", { ipv6: false }),
     ],
     pobrano: iso0(0),
@@ -496,7 +498,7 @@ function witrynyProbne() {
       witryna(["poczta.example.pl"], "poczta.caddy", "przekierowanie", null, [cert("poczta.example.pl", 0, { stan: "blad", dni: null, wazny_do: null, wystawca: null, komunikat: "Brama nie podała certyfikatu (TimeoutError)." })]),
       witryna(["zdrowa.example.pl"], "zdrowa.caddy", "proxy", "unix//run/zdrowa.sock", [cert("zdrowa.example.pl", 81)]),
     ],
-    pobrano: iso0(0),
+    pobrano: iso0(0), prog_dni: 14,
   };
 }
 let pomiarKatalogu = null;
