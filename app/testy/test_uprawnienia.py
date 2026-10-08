@@ -461,7 +461,7 @@ class TestWykonawcy(PrzypadekZKatalogiem):
         from danaco_diagnostic.__main__ import zbuduj_parser
 
         for operacja in u.OPERACJE:
-            self.assertEqual(zbuduj_parser().parse_args(["pliki", operacja, "{}"]).operacja, operacja)
+            self.assertEqual(zbuduj_parser().parse_args(["pliki", operacja, "-"]).operacja, operacja)
 
     def test_listy_kont_i_grup_pomijaja_systemowe(self) -> None:
         for nazwa in u.konta_dozwolone():
