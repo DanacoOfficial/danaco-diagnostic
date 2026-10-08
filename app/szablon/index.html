@@ -914,7 +914,16 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
   .miernik .wyp-ok, .miernik .wyp-uwaga, .miernik .wyp-krytyczne, .miernik .wyp-neutralne, .miernik .wyp-info { fill: Highlight; }
   .wstega rect { fill: CanvasText; }
 }
-
+.formularz-zarzadzania { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 16px; align-items: end; }
+.formularz-zarzadzania .przycisk { justify-self: start; }
+.grupy-konta { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.grupa-konta { padding: 2px 8px; border: 1px solid var(--linia); border-radius: 999px; font: 500 0.75rem/1.4 var(--kroj-mono); color: var(--tekst-silny); background: var(--powierzchnia); }
+.grupa-konta.wrazliwa { background: var(--uwaga-tlo); border-color: var(--uwaga-linia); color: var(--uwaga); font-weight: 700; }
+.stronicowanie-dziennika { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.tresc-dziennika { font: 400 0.8125rem/1.45 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.formularz-dziennika { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.certyfikaty-witryny { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.certyfikat-witryny { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .siatka-formularza { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 16px 24px; align-items: start; margin: 16px 0; }
 .formularz-poczty { display: grid; gap: 8px; }
 .formularz-wciety { margin: 12px 0 20px; padding-left: 16px; border-left: 3px solid var(--zloto-linia); }
@@ -1193,6 +1202,8 @@ const app = {
   dziennik: { wpisy: null, pobrano: 0, blad: null, trwa: false },
   stronySzczegoly: { id: null, dane: null, pobrano: 0, blad: null, trwa: false },
   dostep: {},
+  zarzadzanie: {},
+  formularze: {},
   zadania: { klucz: null, dane: null, blad: null, trwa: false, pobrano: 0 },
   porzadek: { klucz: null, dane: null, blad: null, trwa: false, pobrano: 0 },
   hasloZablokowane: false,
@@ -2202,7 +2213,7 @@ OPISY.stanySesjiClaude = {
 
 /* ---------- Trasy: adresy w części # ---------- */
 
-const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "trend", "naprawy"];
+const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "dzienniki", "witryny", "trend", "naprawy"];
 const PODWIDOKI_PAMIECI = ["grupy", "procesy", "swap"];
 const ROZDZIALY_POMOCY = [
   { id: "czytanie", tytul: "Jak czytać tę stronę" },
@@ -3338,7 +3349,7 @@ function trescDyski(ctx) {
           { id: "pliki", naglowek: "Limit plików", liczba: true, priorytet: 2 }, { id: "urzadzenie", naglowek: "Urządzenie", priorytet: 3 }, { id: "system", naglowek: "System plików", priorytet: 4 },
         ],
         wiersze, pusty: "Brak danych o dyskach.",
-      }), kosz)],
+      }), kosz), ...blokiDyskowZarzadzania(ctx)],
   };
 }
 
@@ -3613,6 +3624,7 @@ function trescKontenery(ctx) {
       od: { tresc: wiekOd(c.od), opis: c.od ? "Od " + dataGodzina(c.od) + "." : null },
       pamiec: bajty(c.pamiec_b),
       obraz: { tresc: h("span", { klasa: "mono druga-linia" }, tekstLub(c.obraz, "—")), opis: c.obraz ? "Pełna nazwa obrazu: " + c.obraz : null },
+      akcja: przyciskiKontenera(c, ctx),
     },
   }));
   const listy = ["tabela-kontenery"];
@@ -3623,7 +3635,7 @@ function trescKontenery(ctx) {
       { etykieta: "Wymagają uwagi", wartosc: String(problemy), plakietka: problemy ? plakietka("krytyczne", "Do sprawdzenia") : null },
       { etykieta: "Bez kontroli działania", wartosc: String(wszystkie.filter((c) => c.stan === "dziala" && !c.zdrowie).length), opis: OPISY.stany.zdrowie.brak },
     ],
-    tresc: [blok({ klucz: "kontenery", podtytul: "Z tej strony nie można zatrzymać ani uruchomić kontenera. Na stronie kontenera jest polecenie do terminala, a gdy to możliwe — przycisk zakończenia jego głównego procesu." },
+    tresc: [notatkaNapraw(ctx), blok({ klucz: "kontenery" },
       filtry({
         klucz, listy, etykieta: "Filtr kontenerów", szukaj: "Szukaj kontenera",
         grupy: [
@@ -3638,6 +3650,7 @@ function trescKontenery(ctx) {
         kolumny: [
           { id: "nazwa", naglowek: "Kontener", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "zdrowie", naglowek: "Kontrola działania", priorytet: 2 },
           { id: "od", naglowek: "Od kiedy", priorytet: 3 }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 3 }, { id: "obraz", naglowek: "Obraz", priorytet: 4 },
+          { id: "akcja", naglowek: "Działanie", akcja: true },
         ],
         wiersze, pusty: wszystkie.length ? pustyPoFiltrze(klucz, listy, "Żaden kontener nie pasuje do filtra.") : "Na tym serwerze nie ma kontenerów.",
       })))],
@@ -5113,6 +5126,9 @@ const NAZWY_AKCJI = {
   "pliki-wyslij": "Wysłanie pliku", "pliki-pobierz": "Pobranie pliku", "pliki-uprawnienia-ustaw": "Zmiana uprawnień",
   "zapamietaj-wzorzec-dostepu": "Zapamiętanie wzorca dostępu", "przywroc-dostep": "Przywrócenie dostępu", "przywroc-klucze-ssh": "Przywrócenie kluczy SSH",
   "uruchom-ponownie-tunel": "Ponowne uruchomienie tunelu", "usun-obcy-klucz": "Usunięcie obcego klucza",
+  "utworz-konto": "Założenie konta", "zablokuj-konto": "Zablokowanie konta", "odblokuj-konto": "Odblokowanie konta", "dodaj-konto-do-grupy": "Dodanie konta do grupy", "usun-konto-z-grupy": "Usunięcie konta z grupy",
+  "przeladuj-caddy": "Przeładowanie Caddy", "pomiar-katalogu": "Pomiar katalogu", "uruchom-kontener": "Uruchomienie kontenera", "zatrzymaj-kontener": "Zatrzymanie kontenera", "restartuj-kontener": "Ponowne uruchomienie kontenera",
+  "dodaj-regule-zapory": "Dodanie reguły zapory", "usun-regule-zapory": "Usunięcie reguły zapory",
   "uruchom-zadanie-teraz": "Uruchomienie zadania", "wlacz-zadanie": "Włączenie zadania", "wylacz-zadanie": "Wyłączenie zadania",
   "zakoncz-pozostalosci": "Zakończenie pozostałości po sesjach", "kosz-przywroc": "Przywrócenie z kosza", "kosz-usun": "Usunięcie z kosza na stałe",
   "poczta-konto-utworz": "Utworzenie konta pocztowego", "poczta-konto-haslo": "Zmiana hasła konta pocztowego", "poczta-konto-limit": "Zmiana limitu skrzynki",
@@ -5135,6 +5151,10 @@ function opisCelu(cel) {
   if (cel.grupa !== undefined) return "grupa " + cel.grupa;
   if (cel.wpis !== undefined) return String(cel.do || cel.zrodlo || cel.wpis);
   if (cel.strefa !== undefined) return "maszyna " + cel.strefa + ", gniazdo " + cel.gniazdo;
+  if (cel.kontener !== undefined) return "kontener " + cel.kontener;
+  if (cel.regula !== undefined) return String(cel.regula).split(" | ")[0];
+  if (cel.port !== undefined) return "port " + cel.port + (cel.protokol && cel.protokol !== "dowolny" ? "/" + cel.protokol : "");
+  if (cel.grupa !== undefined && cel.konto !== undefined) return "konto " + cel.konto + ", grupa " + cel.grupa;
   if (cel.konto !== undefined) return "konto " + cel.konto;
   return Object.keys(cel).length ? null : "cały serwer";
 }
@@ -5203,6 +5223,939 @@ function trescNaprawy(ctx) {
   };
 }
 
+/* ---------- Zarządzanie serwerem: wspólne ---------- */
+
+const ODSWIEZANIE_ZARZADZANIA_MS = 60000;
+const LIMIT_ZARZADZANIA_MS = 100000;
+const ODCZYTY_OBSZAROW = {};
+const ODCZYTY_PIERWSZE = {};
+Object.assign(OPISY, {
+  zarzadzanie: {
+    kolumny: {}, przyciski: { ponow: "Pobiera dane z serwera jeszcze raz. Niczego nie zmienia na serwerze." },
+    pola: {},
+  },
+});
+function wpisZarzadzania(klucz) {
+  if (!app.zarzadzanie[klucz]) app.zarzadzanie[klucz] = { dane: null, blad: null, trwa: false, pobrano: 0 };
+  return app.zarzadzanie[klucz];
+}
+function formularzZarzadzania(klucz, poczatkowy) {
+  if (!app.formularze[klucz]) app.formularze[klucz] = Object.assign({}, poczatkowy);
+  return app.formularze[klucz];
+}
+async function pobierzOdczytZarzadzania(serwer, odczyt, parametry, klucz) {
+  const w = wpisZarzadzania(klucz);
+  if (w.trwa) return w;
+  w.trwa = true;
+  const r = await zapytaniePlikow("/api/zarzadzanie/odczyt", { serwer, odczyt, parametry: parametry || {} }, LIMIT_ZARZADZANIA_MS);
+  w.trwa = false;
+  w.pobrano = Date.now();
+  if (r.ok) { w.dane = r.dane; w.blad = null; } else w.blad = r.blad || "Nie udało się pobrać danych z serwera.";
+  odswiezWidok();
+  return w;
+}
+function pobierzObszarZarzadzania(t, wymus) {
+  if (!t || !app.sesja || app.tryb !== "na-zywo" || !app.adres) return;
+  if (t.widok === "kontener") {
+    if (dziennikKontenera(t.serwer, t.id).w.pobrano === 0) pobierzDziennikKontenera(t.serwer, t.id);
+    return;
+  }
+  if (t.widok !== "obszar") return;
+  const odczyt = ODCZYTY_OBSZAROW[t.obszar];
+  if (odczyt) {
+    const klucz = t.serwer + "|" + odczyt;
+    const w = wpisZarzadzania(klucz);
+    if (!w.trwa && (wymus || Date.now() - w.pobrano >= ODSWIEZANIE_ZARZADZANIA_MS)) pobierzOdczytZarzadzania(t.serwer, odczyt, {}, klucz);
+    return;
+  }
+  const poczatkowy = ODCZYTY_PIERWSZE[t.obszar];
+  if (poczatkowy && wpisZarzadzania(t.serwer + "|" + t.obszar).pobrano === 0 && !wpisZarzadzania(t.serwer + "|" + t.obszar).trwa) poczatkowy(t.serwer);
+}
+function wstepZarzadzania(ctx, odczyt, teksty) {
+  const w = wpisZarzadzania(ctx.nazwa + "|" + odczyt);
+  if (app.tryb !== "na-zywo") return { w, wstep: pustyKomunikat(teksty.bezPolaczenia, "info") };
+  if (!w.dane) {
+    const ponow = h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => { if (teksty.ponow) teksty.ponow(); else pobierzObszarZarzadzania(app.trasa, true); odswiezWidok(); } }, "Spróbuj ponownie");
+    return { w, wstep: w.blad ? komunikat("uwaga", w.blad, ponow) : h("p", { klasa: "ladowanie", rola: "status", klucz: "zarz|ladowanie|" + odczyt }, h("span", { klasa: "kreci" }), teksty.ladowanie) };
+  }
+  return { w, wstep: w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.") : null };
+}
+function kontekstZarzadzania(akcja, serwer, cel, kicker, fakty) {
+  return Object.assign({ serwer, akcja, cel: cel || {}, kicker, tytulSukcesu: "Gotowe", tytulBledu: "Nie wykonano", fakty: fakty || [["Serwer", serwer]], ostrzezenia: [] }, KONTEKSTY_ZARZADZANIA[akcja]);
+}
+function poleTekstowe(o) {
+  const idPola = "zarz-" + o.klucz.replace(/[^a-z0-9-]/gi, "-");
+  return h("div", { klasa: "pole", klucz: "zarz|pole|" + o.klucz },
+    h("label", { for: idPola }, o.etykieta),
+    h("input", {
+      id: idPola, type: o.typ || "text", list: o.lista || null, klucz: "zarz|wejscie|" + o.klucz, wartosc: o.wartosc, autocomplete: "off", autocapitalize: "off", spellcheck: "false",
+      inputmode: o.tryb || null, "aria-describedby": o.podpowiedz ? idPola + "-opis" : null, opis: o.opis, maxlength: o.maks || null,
+      oninput: (e) => o.zmiana(e.target.value),
+    }),
+    o.podpowiedz ? h("p", { klasa: "podpowiedz", id: idPola + "-opis" }, o.podpowiedz) : null);
+}
+function poleWyboru(o) {
+  const idPola = "zarz-" + o.klucz.replace(/[^a-z0-9-]/gi, "-");
+  return h("div", { klasa: "pole", klucz: "zarz|pole|" + o.klucz },
+    h("label", { for: idPola }, o.etykieta),
+    h("select", { id: idPola, klucz: "zarz|wybor|" + o.klucz, opis: o.opis, onchange: (e) => o.zmiana(e.target.value) },
+      o.opcje.map(([wartosc, tekst]) => h("option", { value: wartosc, selected: wartosc === o.wartosc ? true : null, klucz: "zarz|opcja|" + o.klucz + "|" + wartosc }, tekst))));
+}
+function blokadaWKomorceZarzadzania(klucz, etykieta, powod) {
+  return h("span", { klasa: "blokada", klucz, opis: "Niedostępne: " + powod }, ikona("blokada"), h("span", null, etykieta), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
+}
+
+/* ---------- Konta użytkowników serwera ---------- */
+
+ODCZYTY_OBSZAROW.konta = "konta";
+const WZOR_NAZWY_KONTA = /^[a-z_][a-z0-9_-]{0,30}$/;
+const ZASTRZEZONE_PREFIKSY_KONT = ["danaco-", "nexus-"];
+const FORMULARZ_NOWEGO_KONTA = { nazwa: "", powloka: "/bin/bash" };
+Object.assign(OPISY.zarzadzanie.kolumny, {
+  konta: {
+    konto: "Nazwa konta, jego numer (UID) i grupa główna. Konta właściciela i usług Danaco są chronione: nie da się ich zablokować ani zmienić w grupach z tej strony.",
+    stan: "Czy konto może się zalogować i jaką ma powłokę. Konto bez powłoki logowania służy tylko programom.",
+    grupy: "Grupy dodatkowe konta. Grupy o szerokich uprawnieniach (administrowanie systemem, urządzeniami, kontenerami) są wyróżnione.",
+    logowanie: "Kiedy i skąd konto zalogowało się ostatnio, według systemowego rejestru logowań.",
+    klucze: "Liczba kluczy SSH w pliku authorized_keys konta. Klucze kont root, admin i agent edytuje się w obszarze Dostęp.",
+    akcja: "Blokada odbiera kontu możliwość logowania hasłem i kluczem SSH; odblokowanie ją przywraca. Wymaga potwierdzenia.",
+  },
+});
+Object.assign(OPISY.zarzadzanie.przyciski, {
+  zablokujKonto: "Ustawia kontu datę wygaśnięcia w przeszłości, więc nie zaloguje się hasłem ani kluczem SSH. Trwające sesje nie są kończone. Wymaga potwierdzenia.",
+  odblokujKonto: "Zdejmuje blokadę: konto znów loguje się tymi samymi hasłami i kluczami co wcześniej. Wymaga potwierdzenia.",
+  zalozKonto: "Zakłada konto z własną grupą i katalogiem domowym, bez hasła i bez kluczy SSH. Wymaga potwierdzenia.",
+  dodajDoGrupy: "Dodaje wybrane konto do wybranej grupy. Zalogowane sesje zobaczą nowe uprawnienia po ponownym zalogowaniu. Wymaga potwierdzenia, a przy grupach o szerokich uprawnieniach także wpisania nazwy konta.",
+  usunZGrupy: "Usuwa wybrane konto z wybranej grupy dodatkowej. Wymaga potwierdzenia.",
+});
+Object.assign(OPISY.zarzadzanie.pola, {
+  nazwaKonta: "Małe litery, cyfry, myślnik i podkreślenie; do 31 znaków. Nazwy zaczynające się od „danaco-” i „nexus-” są zarezerwowane dla kont usług.",
+  powlokaKonta: "Program, który uruchamia się po zalogowaniu. „nologin” tworzy konto bez możliwości logowania.",
+  kontoGrupy: "Konto, którego członkostwo w grupie ma się zmienić. Konta chronione nie są na liście.",
+  grupaKonta: "Grupa, do której konto ma zostać dodane albo z której ma zostać usunięte.",
+});
+const KONTEKSTY_ZARZADZANIA = {
+  "utworz-konto": {
+    tytul: "Założyć konto?", przycisk: "Załóż konto", ryzyko: { poziom: "niskie", powod: "Nowe konto bez hasła i kluczy niczego nie otwiera." },
+    cofniecie: "Konto można zablokować na tej stronie; usunięcie konta i jego plików robi się ręcznie na serwerze.",
+    coSieStanie: ["Powstanie konto z własną grupą i katalogiem domowym, bez hasła i bez kluczy SSH."],
+  },
+  "zablokuj-konto": {
+    tytul: "Zablokować konto?", przycisk: "Zablokuj konto", ryzyko: { poziom: "srednie", powod: "Każdy, kto korzysta z tego konta, straci dostęp do serwera." },
+    cofniecie: "Przycisk „Odblokuj” przywraca logowanie.", coSieStanie: ["Konto nie zaloguje się już ani hasłem, ani kluczem SSH."],
+  },
+  "odblokuj-konto": {
+    tytul: "Odblokować konto?", przycisk: "Odblokuj konto", ryzyko: { poziom: "niskie", powod: "Przywraca wcześniejszy dostęp do konta." },
+    cofniecie: "Konto można zablokować ponownie.", coSieStanie: ["Konto znów zaloguje się tymi samymi hasłami i kluczami co przed blokadą."],
+  },
+  "dodaj-konto-do-grupy": {
+    tytul: "Dodać konto do grupy?", przycisk: "Dodaj do grupy", ryzyko: { poziom: "niskie", powod: "Grupa daje dostęp do plików i programów jej przypisanych." },
+    cofniecie: "Przycisk „Usuń z grupy” cofa dodanie.", coSieStanie: ["Konto zyska uprawnienia wybranej grupy."],
+  },
+  "usun-konto-z-grupy": {
+    tytul: "Usunąć konto z grupy?", przycisk: "Usuń z grupy", ryzyko: { poziom: "srednie", powod: "Programy konta mogą stracić dostęp do plików i urządzeń grupy." },
+    cofniecie: "Przycisk „Dodaj do grupy” przywraca członkostwo.", coSieStanie: ["Konto straci uprawnienia wybranej grupy."],
+  },
+};
+function daneKont(ctx) {
+  const w = wpisZarzadzania(ctx.nazwa + "|konta");
+  return { w, d: w.dane, konta: w.dane ? tablica(w.dane.konta).filter((k) => k && typeof k.nazwa === "string") : [] };
+}
+function ocenaObszaruKonta(ctx) {
+  const { d, konta } = daneKont(ctx);
+  if (!d) return { poziom: "neutralna", fakt: "Konta, grupy i klucze SSH" };
+  const zablokowane = konta.filter((k) => k.zablokowane).length;
+  return { poziom: "ok", fakt: ilosc(konta.length, "konto", "konta", "kont") + (zablokowane ? ", w tym " + zablokowane + " zablokowane" : "") };
+}
+function przyciskKonta(ctx, k, akcja, tekst, opisRef) {
+  return przyciskAkcji({
+    klucz: "konta|" + k.nazwa + "|" + akcja, tekst, maly: true, wSiatce: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
+    etykietaDostepna: tekst + " " + k.nazwa + " na serwerze " + ctx.nazwa, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski[opisRef],
+    dziala: () => otworzOknoAkcji(kontekstZarzadzania(akcja, ctx.nazwa, { konto: k.nazwa }, "Konta", [["Serwer", ctx.nazwa], ["Konto", k.nazwa]])),
+  });
+}
+function wierszeKont(ctx, konta, grupyWrazliwe) {
+  return konta.map((k) => {
+    const lokalnieChronione = tekstLub(k.powod_ochrony, null);
+    const akcja = lokalnieChronione
+      ? blokadaWKomorceZarzadzania("konta|" + k.nazwa + "|ochrona", "Chronione", lokalnieChronione)
+      : (k.zablokowane ? przyciskKonta(ctx, k, "odblokuj-konto", "Odblokuj", "odblokujKonto") : przyciskKonta(ctx, k, "zablokuj-konto", "Zablokuj", "zablokujKonto"));
+    return {
+      klucz: k.nazwa, klasa: k.zablokowane ? "problem" : null,
+      komorki: {
+        konto: { tresc: [h("span", { klasa: "nazwa-wiersza mono" }, k.nazwa), drugaLinia("UID " + k.uid + " · grupa główna " + tekstLub(k.grupa_glowna, "—"), false, "Numer konta i jego grupa główna.")] },
+        stan: { tresc: [
+          k.zablokowane ? plakietka("uwaga", "Zablokowane", "Konto ma datę wygaśnięcia w przeszłości, więc nie może się zalogować.") : plakietka("ok", "Aktywne", "Konto może się zalogować."),
+          drugaLinia(k.powloka_logowania ? k.powloka : "Bez logowania", true, k.powloka_logowania ? "Powłoka konta." : "Powłoka konta nie pozwala na logowanie."),
+        ] },
+        grupy: { tresc: tablica(k.grupy).length
+          ? h("span", { klasa: "grupy-konta" }, tablica(k.grupy).map((g) => h("span", { klasa: ["grupa-konta", grupyWrazliwe.has(g) && "wrazliwa"], klucz: "konta|" + k.nazwa + "|g|" + g, opis: grupyWrazliwe.has(g) ? "Grupa o szerokich uprawnieniach." : null }, g)))
+          : "—" },
+        logowanie: k.ostatnie_logowanie
+          ? { tresc: [dataGodzina(k.ostatnie_logowanie), drugaLinia(tekstLub(k.ostatnie_logowanie_zrodlo, null), true)] }
+          : "Nigdy",
+        klucze: { tresc: [Number.isFinite(k.klucze) ? String(k.klucze) : "—", k.klucze_w_obszarze_dostep ? h("a", { klasa: "link-strzalka", href: adresObszaru(ctx.nazwa, "dostep"), tabindex: "-1", opis: "Klucze tego konta zmienia się w obszarze Dostęp." }, "Obszar Dostęp") : null] },
+        akcja,
+      },
+    };
+  });
+}
+function blokNowegoKonta(ctx, d) {
+  const f = formularzZarzadzania("nowe-konto|" + ctx.nazwa, FORMULARZ_NOWEGO_KONTA);
+  const nazwa = f.nazwa.trim();
+  const powloki = tablica(d.powloki);
+  let powod = ctx.blokada;
+  if (!powod && !nazwa) powod = "Wpisz nazwę konta.";
+  if (!powod && !WZOR_NAZWY_KONTA.test(nazwa)) powod = "Nazwa konta jest niepoprawna: małe litery, cyfry, myślnik i podkreślenie, najwyżej 31 znaków.";
+  if (!powod && ZASTRZEZONE_PREFIKSY_KONT.some((p) => nazwa.startsWith(p))) powod = "Nazwy zaczynające się od „danaco-” i „nexus-” są zarezerwowane dla kont usług.";
+  if (!powod && tablica(d.konta).some((k) => k.nazwa === nazwa)) powod = "Konto o tej nazwie już istnieje.";
+  if (!powod && !powloki.includes(f.powloka)) powod = "Wybierz powłokę konta.";
+  return blok({ klucz: "konta-nowe", kicker: "Nowe konto", tytul: "Załóż konto" },
+    h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "konta|formularz-nowe", onsubmit: (e) => { e.preventDefault(); } },
+      poleTekstowe({
+        klucz: "nazwa-konta", etykieta: "Nazwa konta", wartosc: f.nazwa, maks: 31, opis: OPISY.zarzadzanie.pola.nazwaKonta,
+        zmiana: (v) => { f.nazwa = v; odswiezWidok(); },
+      }),
+      poleWyboru({
+        klucz: "powloka-konta", etykieta: "Powłoka", wartosc: f.powloka, opis: OPISY.zarzadzanie.pola.powlokaKonta,
+        opcje: powloki.map((p) => [p, p.endsWith("nologin") ? p + " (bez logowania)" : p]), zmiana: (v) => { f.powloka = v; odswiezWidok(); },
+      }),
+      przyciskAkcji({
+        klucz: "konta|nowe|zaloz", tekst: "Załóż konto", maly: false, wariant: "przycisk-obrys", dostepna: !powod, powodBlokady: powod,
+        etykietaDostepna: "Załóż konto na serwerze " + ctx.nazwa, opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski.zalozKonto,
+        dziala: () => otworzOknoAkcji(kontekstZarzadzania("utworz-konto", ctx.nazwa, { konto: nazwa, powloka: f.powloka }, "Konta", [["Serwer", ctx.nazwa], ["Konto", nazwa], ["Powłoka", f.powloka]])),
+      })));
+}
+function blokGrupKont(ctx, d, konta) {
+  const zmienne = konta.filter((k) => !k.powod_ochrony);
+  const grupy = tablica(d.grupy).filter((g) => g && typeof g.nazwa === "string").sort((a, b) => a.nazwa.localeCompare(b.nazwa));
+  const f = formularzZarzadzania("grupy-konta|" + ctx.nazwa, { konto: "", grupa: "" });
+  if (!zmienne.some((k) => k.nazwa === f.konto)) f.konto = zmienne.length ? zmienne[0].nazwa : "";
+  if (!grupy.some((g) => g.nazwa === f.grupa)) f.grupa = grupy.length ? grupy[0].nazwa : "";
+  const konto = zmienne.find((k) => k.nazwa === f.konto) || null;
+  const grupa = grupy.find((g) => g.nazwa === f.grupa) || null;
+  const nalezy = !!(konto && grupa && tablica(konto.grupy).includes(grupa.nazwa));
+  const glowna = !!(konto && grupa && konto.grupa_glowna === grupa.nazwa);
+  let powodDodania = ctx.blokada;
+  if (!powodDodania && !zmienne.length) powodDodania = "Nie ma kont, których grupy można zmieniać z tej strony.";
+  if (!powodDodania && !grupa) powodDodania = "Brak grup do wyboru.";
+  if (!powodDodania && nalezy) powodDodania = "Konto już należy do tej grupy.";
+  if (!powodDodania && glowna) powodDodania = "To grupa główna konta.";
+  if (!powodDodania && grupa && grupa.zablokowana) powodDodania = tekstLub(grupa.powod_blokady, "Członków tej grupy zmienia się tylko ręcznie na serwerze.");
+  const powodUsuniecia = ctx.blokada || (grupa && grupa.zablokowana ? tekstLub(grupa.powod_blokady, "Członków tej grupy zmienia się tylko ręcznie na serwerze.") : null) || (!zmienne.length ? "Nie ma kont, których grupy można zmieniać z tej strony." : (!nalezy ? "Konto nie należy do tej grupy jako członek dodatkowy." : null));
+  const akcja = (nazwaAkcji, tekst, powod, opisRef, wariant) => przyciskAkcji({
+    klucz: "konta|grupy|" + nazwaAkcji, tekst, maly: false, wariant, dostepna: !powod, powodBlokady: powod, etykietaDostepna: tekst + ": konto " + f.konto + ", grupa " + f.grupa,
+    opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski[opisRef],
+    dziala: () => otworzOknoAkcji(kontekstZarzadzania(nazwaAkcji, ctx.nazwa, { konto: konto.nazwa, grupa: grupa.nazwa }, "Konta", [["Serwer", ctx.nazwa], ["Konto", konto.nazwa], ["Grupa", grupa.nazwa]])),
+  });
+  return blok({ klucz: "konta-grupy", kicker: "Grupy", tytul: "Członkostwo w grupach" },
+    h("div", { klasa: "formularz-zarzadzania", klucz: "konta|formularz-grupy" },
+      poleWyboru({
+        klucz: "konto-grupy", etykieta: "Konto", wartosc: f.konto, opis: OPISY.zarzadzanie.pola.kontoGrupy,
+        opcje: zmienne.length ? zmienne.map((k) => [k.nazwa, k.nazwa]) : [["", "brak kont"]], zmiana: (v) => { f.konto = v; odswiezWidok(); },
+      }),
+      poleWyboru({
+        klucz: "grupa-konta", etykieta: "Grupa", wartosc: f.grupa, opis: OPISY.zarzadzanie.pola.grupaKonta,
+        opcje: grupy.length ? grupy.map((g) => [g.nazwa, g.nazwa + (g.zablokowana ? " (tylko ręcznie na serwerze)" : (g.wrazliwa ? " (szerokie uprawnienia)" : ""))]) : [["", "brak grup"]], zmiana: (v) => { f.grupa = v; odswiezWidok(); },
+      }),
+      akcja("dodaj-konto-do-grupy", "Dodaj do grupy", powodDodania, "dodajDoGrupy", "przycisk-obrys"),
+      akcja("usun-konto-z-grupy", "Usuń z grupy", powodUsuniecia, "usunZGrupy", "przycisk-obrys")));
+}
+function trescKonta(ctx) {
+  const { w, d, konta } = daneKont(ctx);
+  const { wstep } = wstepZarzadzania(ctx, "konta", { bezPolaczenia: "Konta są dostępne, gdy strona ma połączenie z usługą diagnostyki.", ladowanie: "Pobieram konta serwera…" });
+  if (!d) return { statystyki: [], tresc: [wstep] };
+  const grupyWrazliwe = new Set(tablica(d.grupy).filter((g) => g && g.wrazliwa).map((g) => g.nazwa));
+  const zablokowane = konta.filter((k) => k.zablokowane).length;
+  const wiersze = wierszeKont(ctx, konta, grupyWrazliwe);
+  return {
+    statystyki: [
+      { etykieta: "Konta", wartosc: String(konta.length) },
+      { etykieta: "Zablokowane", wartosc: String(zablokowane), plakietka: zablokowane ? plakietka("uwaga", "Zablokowane") : null },
+      { etykieta: "Z logowaniem", wartosc: String(konta.filter((k) => k.powloka_logowania).length), kontekst: "mają powłokę" },
+      { etykieta: "Chronione", wartosc: String(konta.filter((k) => k.powod_ochrony).length), kontekst: "bez zmian z tej strony" },
+    ],
+    tresc: [
+      wstep, notatkaNapraw(ctx),
+      blok({ klucz: "konta-lista" },
+        tabela({
+          id: "tabela-konta", rejestr: "zarzadzanie", etykieta: "Konta użytkowników serwera",
+          kolumny: [
+            { id: "konto", naglowek: "Konto", glowna: true, opisRef: "zarzadzanie.kolumny.konta.konto" }, { id: "stan", naglowek: "Stan", opisRef: "zarzadzanie.kolumny.konta.stan" },
+            { id: "grupy", naglowek: "Grupy", priorytet: 2, opisRef: "zarzadzanie.kolumny.konta.grupy" }, { id: "logowanie", naglowek: "Ostatnie logowanie", priorytet: 3, opisRef: "zarzadzanie.kolumny.konta.logowanie" },
+            { id: "klucze", naglowek: "Klucze SSH", liczba: true, priorytet: 3, opisRef: "zarzadzanie.kolumny.konta.klucze" }, { id: "akcja", naglowek: "Działanie", akcja: true, opisRef: "zarzadzanie.kolumny.konta.akcja" },
+          ],
+          wiersze, pusty: "Na tym serwerze nie ma kont użytkowników.",
+        })),
+      blokGrupKont(ctx, d, konta),
+      blokNowegoKonta(ctx, d),
+      w.pobrano ? h("p", { klasa: "przyciszone", klucz: "konta|pobrano" }, "Pobrano " + dataGodzina(d.pobrano)) : null,
+    ],
+  };
+}
+
+/* ---------- Zapora UFW ---------- */
+
+ODCZYTY_OBSZAROW.zapora = "zapora";
+const FORMULARZ_NOWEJ_REGULY = { port: "", protokol: "tcp", zrodlo: "", interfejs: "", komentarz: "" };
+const WZOR_PORTU_ZAPORY = /^\d{1,5}(:\d{1,5})?$/;
+const WZOR_ZRODLA_ZAPORY = /^[0-9a-fA-F:.]+(\/\d{1,3})?$/;
+const WZOR_INTERFEJSU_ZAPORY = /^[A-Za-z0-9_.:][A-Za-z0-9_.:-]{0,14}$/;
+const DZIALANIA_ZAPORY = { ALLOW: "Przepuszcza", DENY: "Blokuje", REJECT: "Odrzuca", LIMIT: "Ogranicza" };
+Object.assign(OPISY.zarzadzanie.kolumny, {
+  zapora: {
+    regula: "Do czego reguła się odnosi: port i protokół, a przy regule dla jednego interfejsu także jego nazwa. Reguła IPv4 i jej odpowiednik IPv6 to jedna pozycja.",
+    dzialanie: "Co zapora robi z ruchem pasującym do reguły.",
+    zrodlo: "Skąd ruch jest przepuszczany. „Anywhere” oznacza każdy adres.",
+    komentarz: "Opis reguły zapisany przy jej dodaniu.",
+    wersje: "Czy reguła działa dla adresów IPv4, IPv6 albo obu.",
+    akcja: "Usunięcie reguły wymaga dwóch potwierdzeń. Reguły obejmujące port SSH albo diagnostyki, reguły bez portu oraz reguły na łączach WireGuard i sieci prywatnej są chronione.",
+  },
+});
+Object.assign(OPISY.zarzadzanie.przyciski, {
+  usunRegule: "Usuwa regułę (razem z odpowiednikiem IPv6) z zapory. Ruch dopuszczany przez nią zostanie zablokowany. Wymaga potwierdzenia i wpisania słów „usuń regułę”.",
+  dodajRegule: "Dodaje regułę przepuszczającą ruch przychodzący. Wymaga potwierdzenia i wpisania numeru portu.",
+});
+Object.assign(OPISY.zarzadzanie.pola, {
+  portReguly: "Numer portu od 1 do 65535 albo zakres w postaci 8000:8010 (zakres wymaga wskazania protokołu).",
+  protokolReguly: "Protokół, którego dotyczy reguła. „Dowolny” obejmuje TCP i UDP.",
+  zrodloReguly: "Adres IP albo sieć w zapisie 10.0.0.0/24, z której ruch ma być przepuszczany. Puste pole oznacza każdy adres.",
+  interfejsReguly: "Nazwa interfejsu sieciowego, którego dotyczy reguła, np. eth0 albo danaco-vrack. Puste pole oznacza każdy interfejs.",
+  komentarzReguly: "Krótki opis reguły, do 80 znaków, bez apostrofu. Opis nie wpływa na to, czy reguła jest chroniona.",
+});
+KONTEKSTY_ZARZADZANIA["dodaj-regule-zapory"] = {
+  tytul: "Otworzyć port w zaporze?", przycisk: "Dodaj regułę", ryzyko: { poziom: "srednie", powod: "Otwarcie portu zwiększa powierzchnię ataku serwera." },
+  cofniecie: "Regułę usuwa się na tej stronie.", coSieStanie: ["Zapora zacznie przepuszczać ruch przychodzący do wskazanego portu."],
+};
+KONTEKSTY_ZARZADZANIA["usun-regule-zapory"] = {
+  tytul: "Usunąć regułę zapory?", przycisk: "Usuń regułę", ryzyko: { poziom: "srednie", powod: "Usługa korzystająca z reguły może przestać odpowiadać." },
+  cofniecie: "Regułę można dodać z powrotem z tymi samymi parametrami.", coSieStanie: ["Ruch dopuszczany przez regułę zostanie zablokowany."],
+};
+function daneZapory(ctx) {
+  const w = wpisZarzadzania(ctx.nazwa + "|zapora");
+  return { w, d: w.dane, reguly: w.dane ? tablica(w.dane.reguly).filter((r) => r && typeof r.id === "string") : [] };
+}
+function ocenaObszaruZapora(ctx) {
+  const { d, reguly } = daneZapory(ctx);
+  if (!d) return { poziom: "neutralna", fakt: "Reguły zapory UFW" };
+  if (!d.aktywna) return { poziom: "uwaga", fakt: "Zapora jest wyłączona" };
+  return { poziom: "ok", fakt: "Zapora włączona, " + ilosc(reguly.length, "reguła", "reguły", "reguł") };
+}
+function wierszeZapory(ctx, reguly) {
+  return reguly.map((r) => {
+    const chroniona = tekstLub(r.powod_ochrony, null);
+    const wersje = [r.ipv4 ? "IPv4" : null, r.ipv6 ? "IPv6" : null].filter(Boolean).join(", ");
+    return {
+      klucz: r.numery.join("-"),
+      komorki: {
+        regula: { tresc: [h("span", { klasa: "nazwa-wiersza mono" }, tekstLub(r.cel_opis, r.cel)), r.kierunek ? drugaLinia("ruch przychodzący", false, "Kierunek ruchu, którego dotyczy reguła.") : null] },
+        dzialanie: { tresc: plakietka(r.dzialanie === "ALLOW" ? "ok" : "uwaga", DZIALANIA_ZAPORY[r.dzialanie] || r.dzialanie, "Co zapora robi z ruchem pasującym do reguły.") },
+        zrodlo: { tresc: h("span", { klasa: "mono" }, r.zrodlo === "Anywhere" ? "Każdy adres" : ((r.zrodlo === "0.0.0.0/0" || r.zrodlo === "::/0") ? "Cały internet (" + r.zrodlo + ")" : r.zrodlo)), opis: r.zrodlo },
+        komentarz: tekstLub(r.komentarz, "—"),
+        wersje: wersje || "—",
+        akcja: chroniona
+          ? blokadaWKomorceZarzadzania("zapora|" + r.numery.join("-") + "|ochrona", "Chroniona", chroniona)
+          : przyciskAkcji({
+            klucz: "zapora|" + r.numery.join("-") + "|usun", tekst: "Usuń regułę", maly: true, wSiatce: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
+            etykietaDostepna: "Usuń regułę zapory " + tekstLub(r.cel_opis, r.cel) + " na serwerze " + ctx.nazwa, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.usunRegule,
+            dziala: () => otworzOknoAkcji(kontekstZarzadzania("usun-regule-zapory", ctx.nazwa, { numery: r.numery, regula: r.id }, "Zapora", [["Serwer", ctx.nazwa], ["Reguła", tekstLub(r.cel_opis, r.cel)], ["Źródło", tekstLub(r.zrodlo_opis, r.zrodlo)]])),
+          }),
+      },
+    };
+  });
+}
+function blokNowejReguly(ctx, d) {
+  const f = formularzZarzadzania("nowa-regula|" + ctx.nazwa, FORMULARZ_NOWEJ_REGULY);
+  const port = f.port.trim();
+  const zrodlo = f.zrodlo.trim();
+  const interfejs = f.interfejs.trim();
+  const komentarz = f.komentarz.trim();
+  let powod = ctx.blokada;
+  if (!powod && !d.aktywna) powod = "Zapora jest wyłączona, więc nowa reguła niczego by nie zmieniła.";
+  if (!powod && !port) powod = "Wpisz numer portu.";
+  if (!powod && !WZOR_PORTU_ZAPORY.test(port)) powod = "Port musi być liczbą od 1 do 65535 albo zakresem w postaci 8000:8010.";
+  if (!powod && port.split(":").some((x) => Number(x) < 1 || Number(x) > 65535)) powod = "Port musi być liczbą od 1 do 65535.";
+  if (!powod && port.includes(":") && f.protokol === "dowolny") powod = "Zakres portów wymaga wskazania protokołu TCP albo UDP.";
+  if (!powod && zrodlo && !WZOR_ZRODLA_ZAPORY.test(zrodlo)) powod = "Źródło musi być adresem IP albo siecią w zapisie 10.0.0.0/24.";
+  if (!powod && interfejs && !WZOR_INTERFEJSU_ZAPORY.test(interfejs)) powod = "Nazwa interfejsu jest niepoprawna.";
+  if (!powod && komentarz.length > 80) powod = "Komentarz może mieć najwyżej 80 znaków.";
+  if (!powod && komentarz.includes("'")) powod = "Komentarz nie może zawierać apostrofu.";
+  return blok({ klucz: "zapora-nowa", kicker: "Nowa reguła", tytul: "Otwórz port" },
+    h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "zapora|formularz-nowa", onsubmit: (e) => { e.preventDefault(); } },
+      poleTekstowe({ klucz: "port-reguly", etykieta: "Port", wartosc: f.port, maks: 11, tryb: "numeric", opis: OPISY.zarzadzanie.pola.portReguly, zmiana: (v) => { f.port = v; odswiezWidok(); } }),
+      poleWyboru({
+        klucz: "protokol-reguly", etykieta: "Protokół", wartosc: f.protokol, opis: OPISY.zarzadzanie.pola.protokolReguly,
+        opcje: [["tcp", "TCP"], ["udp", "UDP"], ["dowolny", "Dowolny"]], zmiana: (v) => { f.protokol = v; odswiezWidok(); },
+      }),
+      poleTekstowe({ klucz: "zrodlo-reguly", etykieta: "Źródło (puste: każdy adres)", wartosc: f.zrodlo, maks: 43, opis: OPISY.zarzadzanie.pola.zrodloReguly, zmiana: (v) => { f.zrodlo = v; odswiezWidok(); } }),
+      poleTekstowe({ klucz: "interfejs-reguly", etykieta: "Interfejs (puste: każdy)", wartosc: f.interfejs, maks: 15, opis: OPISY.zarzadzanie.pola.interfejsReguly, zmiana: (v) => { f.interfejs = v; odswiezWidok(); } }),
+      poleTekstowe({ klucz: "komentarz-reguly", etykieta: "Komentarz", wartosc: f.komentarz, maks: 80, opis: OPISY.zarzadzanie.pola.komentarzReguly, zmiana: (v) => { f.komentarz = v; odswiezWidok(); } }),
+      przyciskAkcji({
+        klucz: "zapora|nowa|dodaj", tekst: "Dodaj regułę", maly: false, wariant: "przycisk-obrys", dostepna: !powod, powodBlokady: powod,
+        etykietaDostepna: "Dodaj regułę zapory na serwerze " + ctx.nazwa, opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski.dodajRegule,
+        dziala: () => otworzOknoAkcji(kontekstZarzadzania("dodaj-regule-zapory", ctx.nazwa, { port: Number.isInteger(Number(port)) && !port.includes(":") ? Number(port) : port, protokol: f.protokol, zrodlo, interfejs, komentarz }, "Zapora",
+          [["Serwer", ctx.nazwa], ["Port", port], ["Protokół", f.protokol]])),
+      })));
+}
+function trescZapora(ctx) {
+  const { w, d, reguly } = daneZapory(ctx);
+  const { wstep } = wstepZarzadzania(ctx, "zapora", { bezPolaczenia: "Reguły zapory są dostępne, gdy strona ma połączenie z usługą diagnostyki.", ladowanie: "Pobieram reguły zapory…" });
+  if (!d) return { statystyki: [], tresc: [wstep] };
+  const domyslne = d.domyslne || {};
+  const nazwyPolityk = { deny: "Blokuje", allow: "Przepuszcza", reject: "Odrzuca" };
+  return {
+    statystyki: [
+      { etykieta: "Zapora", wartosc: d.aktywna ? "Włączona" : "Wyłączona", slowna: true, plakietka: d.aktywna ? null : plakietka("uwaga", "Wyłączona") },
+      { etykieta: "Reguły", wartosc: String(reguly.length) },
+      { etykieta: "Ruch przychodzący", wartosc: nazwyPolityk[domyslne.incoming] || "—", slowna: true, kontekst: "bez pasującej reguły" },
+      { etykieta: "Chronione", wartosc: String(reguly.filter((r) => r.powod_ochrony).length), kontekst: "SSH, diagnostyka, sieć prywatna" },
+    ],
+    tresc: [
+      wstep, notatkaNapraw(ctx),
+      blok({ klucz: "zapora-lista" },
+        tabela({
+          id: "tabela-zapora", rejestr: "zarzadzanie", etykieta: "Reguły zapory UFW",
+          kolumny: [
+            { id: "regula", naglowek: "Reguła", glowna: true, opisRef: "zarzadzanie.kolumny.zapora.regula" }, { id: "dzialanie", naglowek: "Działanie", opisRef: "zarzadzanie.kolumny.zapora.dzialanie" },
+            { id: "zrodlo", naglowek: "Źródło", opisRef: "zarzadzanie.kolumny.zapora.zrodlo" }, { id: "komentarz", naglowek: "Komentarz", priorytet: 3, opisRef: "zarzadzanie.kolumny.zapora.komentarz" },
+            { id: "wersje", naglowek: "Wersje IP", priorytet: 4, opisRef: "zarzadzanie.kolumny.zapora.wersje" }, { id: "akcja", naglowek: "Usuwanie", akcja: true, opisRef: "zarzadzanie.kolumny.zapora.akcja" },
+          ],
+          wiersze: wierszeZapory(ctx, reguly), pusty: d.aktywna ? "Zapora nie ma żadnych reguł." : "Zapora jest wyłączona.",
+        })),
+      blokNowejReguly(ctx, d),
+      w.pobrano ? h("p", { klasa: "przyciszone", klucz: "zapora|pobrano" }, "Pobrano " + dataGodzina(d.pobrano)) : null,
+    ],
+  };
+}
+
+/* ---------- Dzienniki systemowe ---------- */
+
+const PRZEDZIALY_DZIENNIKA = [["15m", "Ostatnie 15 minut"], ["1h", "Ostatnia godzina"], ["6h", "Ostatnie 6 godzin"], ["24h", "Ostatnia doba"], ["7d", "Ostatnie 7 dni"], ["dowolny", "Dowolny przedział"]];
+const POZIOMY_DZIENNIKA = [[7, "Wszystkie wpisy"], [6, "Informacje i ważniejsze"], [5, "Uwagi i ważniejsze"], [4, "Ostrzeżenia i ważniejsze"], [3, "Błędy i ważniejsze"], [2, "Tylko krytyczne"]];
+const FORMULARZ_DZIENNIKA = { jednostka: "", przedzial: "1h", od: "", do: "", poziom: "7", szukaj: "" };
+const POZIOMY_WPISU_DZIENNIKA = { blad: ["krytyczne", "Błąd"], uwaga: ["uwaga", "Uwaga"], info: ["neutralna", "Informacja"] };
+Object.assign(OPISY.zarzadzanie.kolumny, {
+  dziennik: {
+    czas: "Kiedy system zapisał wpis (czas polski).",
+    poziom: "Ważność wpisu według dziennika systemowego: błąd, uwaga albo informacja.",
+    zrodlo: "Jednostka systemd albo program, który zapisał wpis.",
+    tresc: "Treść wpisu. Hasła, klucze i tokeny są zasłonięte, a jedna linia ma najwyżej 700 znaków.",
+  },
+});
+Object.assign(OPISY.zarzadzanie.pola, {
+  jednostkaDziennika: "Nazwa jednostki systemd, np. ssh.service. Puste pole pokazuje dziennik całego systemu.",
+  przedzialDziennika: "Jak daleko wstecz sięgać. „Dowolny przedział” pozwala podać początek i koniec.",
+  odDziennika: "Początek przedziału (czas przeglądarki).",
+  doDziennika: "Koniec przedziału (czas przeglądarki). Puste pole oznacza „teraz”.",
+  poziomDziennika: "Pokazuje wpisy o wybranej ważności i wszystkie ważniejsze.",
+  szukajDziennika: "Szuka tekstu w treści wpisów, bez rozróżniania wielkości liter.",
+});
+Object.assign(OPISY.zarzadzanie.przyciski, {
+  pokazDziennik: "Pobiera wpisy dziennika według wybranych ustawień, zaczynając od najnowszych. Niczego nie zmienia na serwerze.",
+  nowszeWpisy: "Wraca do poprzedniej strony, czyli do nowszych wpisów.",
+  starszeWpisy: "Pokazuje kolejną stronę, czyli starsze wpisy z tego samego przedziału.",
+  odswiezDziennik: "Pobiera wpisy jeszcze raz, od najnowszych, z bieżącym czasem.",
+});
+function daneDziennika(ctx) {
+  const w = wpisZarzadzania(ctx.nazwa + "|dzienniki");
+  return { w, d: w.dane, f: formularzZarzadzania("dziennik|" + ctx.nazwa, FORMULARZ_DZIENNIKA) };
+}
+function czasDoUslugi(wartosc) {
+  const t = Date.parse(wartosc);
+  return Number.isFinite(t) ? new Date(t).toISOString().replace(/\.\d+Z$/, "Z") : null;
+}
+function parametryDziennika(f, strona, kotwica) {
+  const p = { przedzial: f.przedzial, poziom: Number(f.poziom), strona: strona || 1 };
+  if (f.jednostka.trim()) p.jednostka = f.jednostka.trim();
+  if (f.szukaj.trim()) p.szukaj = f.szukaj.trim();
+  if (f.przedzial === "dowolny") {
+    p.od = czasDoUslugi(f.od);
+    if (f.do) p.do = czasDoUslugi(f.do);
+  }
+  if (kotwica) p.kotwica = kotwica;
+  return p;
+}
+function powodBledowFormularzaDziennika(f) {
+  if (f.przedzial === "dowolny" && !czasDoUslugi(f.od)) return "Podaj początek przedziału.";
+  if (f.przedzial === "dowolny" && f.do && Date.parse(f.od) >= Date.parse(f.do)) return "Początek przedziału musi być wcześniejszy niż koniec.";
+  if (f.jednostka.trim() && !/^[A-Za-z0-9_\\][A-Za-z0-9@._:\\-]{0,119}\.(service|timer|socket|mount|path|target|slice|scope)$/.test(f.jednostka.trim())) return "Nazwa jednostki powinna kończyć się na .service, .timer, .socket albo podobnie.";
+  return null;
+}
+function pobierzDziennikSystemowy(serwer, strona, kotwica) {
+  const f = formularzZarzadzania("dziennik|" + serwer, FORMULARZ_DZIENNIKA);
+  const w = wpisZarzadzania(serwer + "|dzienniki");
+  if (w.trwa) return;
+  w.zapytanie = { strona: strona || 1 };
+  pobierzOdczytZarzadzania(serwer, "dziennik", parametryDziennika(f, strona, kotwica), serwer + "|dzienniki");
+}
+ODCZYTY_PIERWSZE.dzienniki = (serwer) => pobierzDziennikSystemowy(serwer, 1, null);
+function formularzDziennika(ctx, f, w) {
+  const uslugiSerwera = uslugi(ctx.st).map((u) => u.jednostka).sort();
+  return h("form", {
+    klasa: "formularz-zarzadzania formularz-dziennika", novalidate: true, autocomplete: "off", klucz: "dziennik|formularz",
+    onsubmit: (e) => {
+      e.preventDefault();
+      const powod = powodBledowFormularzaDziennika(f);
+      if (powod) powiadom(powod, "info"); else pobierzDziennikSystemowy(ctx.nazwa, 1, null);
+    },
+  },
+  poleTekstowe({ klucz: "jednostka-dziennika", etykieta: "Jednostka (puste: cały system)", wartosc: f.jednostka, lista: "zarz-lista-uslug", maks: 120, opis: OPISY.zarzadzanie.pola.jednostkaDziennika, zmiana: (v) => { f.jednostka = v; } }),
+  h("datalist", { id: "zarz-lista-uslug", klucz: "dziennik|lista-uslug" }, uslugiSerwera.map((u) => h("option", { value: u, klucz: "dziennik|usluga|" + u }))),
+  poleWyboru({ klucz: "przedzial-dziennika", etykieta: "Przedział czasu", wartosc: f.przedzial, opis: OPISY.zarzadzanie.pola.przedzialDziennika, opcje: PRZEDZIALY_DZIENNIKA, zmiana: (v) => { f.przedzial = v; odswiezWidok(); } }),
+  f.przedzial === "dowolny" ? poleTekstowe({ klucz: "od-dziennika", etykieta: "Od", typ: "datetime-local", wartosc: f.od, opis: OPISY.zarzadzanie.pola.odDziennika, zmiana: (v) => { f.od = v; } }) : null,
+  f.przedzial === "dowolny" ? poleTekstowe({ klucz: "do-dziennika", etykieta: "Do (puste: teraz)", typ: "datetime-local", wartosc: f.do, opis: OPISY.zarzadzanie.pola.doDziennika, zmiana: (v) => { f.do = v; } }) : null,
+  poleWyboru({ klucz: "poziom-dziennika", etykieta: "Poziom", wartosc: f.poziom, opis: OPISY.zarzadzanie.pola.poziomDziennika, opcje: POZIOMY_DZIENNIKA.map(([v, t]) => [String(v), t]), zmiana: (v) => { f.poziom = v; } }),
+  poleTekstowe({ klucz: "szukaj-dziennika", etykieta: "Szukany tekst", wartosc: f.szukaj, maks: 100, opis: OPISY.zarzadzanie.pola.szukajDziennika, zmiana: (v) => { f.szukaj = v; } }),
+  h("button", { type: "submit", klasa: "przycisk przycisk-obrys", klucz: "dziennik|pokaz", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.pokazDziennik }, w.trwa ? "Pobieram…" : "Pokaż dziennik"));
+}
+function wierszeDziennika(wpisy) {
+  return wpisy.map((x, i) => {
+    const m = POZIOMY_WPISU_DZIENNIKA[x.poziom] || POZIOMY_WPISU_DZIENNIKA.info;
+    return {
+      klucz: String(x.czas) + "|" + i, klasa: x.poziom === "blad" ? "blad" : (x.poziom === "uwaga" ? "problem" : null),
+      komorki: {
+        czas: { tresc: dataGodzina(x.czas) || "—", opis: x.czas ? "Czas wpisu: " + x.czas + " (UTC)." : null },
+        poziom: { tresc: plakietka(m[0], m[1], "Priorytet dziennika: " + x.priorytet + "."), opis: "Priorytet dziennika: " + x.priorytet + " (0 awaria, 7 odpluskwianie)." },
+        zrodlo: { tresc: h("span", { klasa: "mono" }, tekstLub(x.zrodlo, "system")), opis: x.pid ? "Numer procesu: " + x.pid + "." : null },
+        tresc: { tresc: h("span", { klasa: "tresc-dziennika" }, tekstLub(x.tekst, "—")) },
+      },
+    };
+  });
+}
+function stronicowanieDziennika(ctx, d, w) {
+  const strona = d.strona || 1;
+  const przejdz = (nowa) => { if (!w.trwa) pobierzDziennikSystemowy(ctx.nazwa, nowa, d.kotwica); };
+  return h("div", { klasa: "stronicowanie-dziennika", klucz: "dziennik|strony" },
+    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "dziennik|nowsze", "aria-disabled": strona <= 1 || w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.nowszeWpisy, onclick: () => { if (strona > 1) przejdz(strona - 1); } }, "Nowsze"),
+    h("span", { klasa: "stan-listy", klucz: "dziennik|numer", "aria-live": "polite" }, "Strona " + strona),
+    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "dziennik|starsze", "aria-disabled": !d.jest_wiecej || w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.starszeWpisy, onclick: () => { if (d.jest_wiecej) przejdz(strona + 1); } }, "Starsze"),
+    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "dziennik|odswiez", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezDziennik, onclick: () => { if (!w.trwa) pobierzDziennikSystemowy(ctx.nazwa, 1, null); } }, "Odśwież"));
+}
+function ocenaObszaruDzienniki() {
+  return { poziom: "neutralna", fakt: "Dziennik systemowy: wpisy, filtry, szukanie" };
+}
+function trescDzienniki(ctx) {
+  const { w, d, f } = daneDziennika(ctx);
+  const { wstep } = wstepZarzadzania(ctx, "dzienniki", { bezPolaczenia: "Dzienniki są dostępne, gdy strona ma połączenie z usługą diagnostyki.", ladowanie: "Pobieram wpisy dziennika…", ponow: () => pobierzDziennikSystemowy(ctx.nazwa, 1, null) });
+  const wpisy = d ? tablica(d.wpisy) : [];
+  const bledy = wpisy.filter((x) => x.poziom === "blad").length;
+  return {
+    statystyki: d ? [
+      { etykieta: "Wpisy na stronie", wartosc: String(wpisy.length) },
+      { etykieta: "Błędy na stronie", wartosc: String(bledy), plakietka: bledy ? plakietka("krytyczne", "Błędy") : null },
+      { etykieta: "Przedział", wartosc: dataGodzina(d.zakres && d.zakres.od) || "—", slowna: true, kontekst: "do " + (dataGodzina(d.zakres && d.zakres.do) || "—") },
+    ] : [],
+    tresc: [
+      blok({ klucz: "dzienniki-filtry", kicker: "Filtry", tytul: "Dziennik systemowy" }, formularzDziennika(ctx, f, w)),
+      blok({ klucz: "dzienniki-wpisy" },
+        wstep,
+        d ? [
+          tabela({
+            id: "tabela-dziennik", rejestr: "zarzadzanie", etykieta: "Wpisy dziennika systemowego serwera " + ctx.nazwa,
+            kolumny: [
+              { id: "czas", naglowek: "Czas", opisRef: "zarzadzanie.kolumny.dziennik.czas" }, { id: "poziom", naglowek: "Poziom", opisRef: "zarzadzanie.kolumny.dziennik.poziom" },
+              { id: "zrodlo", naglowek: "Źródło", priorytet: 3, opisRef: "zarzadzanie.kolumny.dziennik.zrodlo" }, { id: "tresc", naglowek: "Treść", glowna: true, opisRef: "zarzadzanie.kolumny.dziennik.tresc" },
+            ],
+            wiersze: wierszeDziennika(wpisy), pusty: "Brak wpisów w tym przedziale dla wybranych filtrów.",
+          }),
+          d.przeszukano_do_limitu ? h("p", { klasa: "przyciszone", klucz: "dziennik|limit-szukania" }, "Przeszukano 5000 najnowszych wpisów z tego przedziału. Starsze wpisy mogą też pasować, więc zawęź przedział czasu.") : null,
+          stronicowanieDziennika(ctx, d, w),
+        ] : null),
+    ],
+  };
+}
+
+/* ---------- Kontenery: uruchamianie, zatrzymywanie, restart i dziennik ---------- */
+
+const WIERSZE_DZIENNIKA_KONTENERA = [["50", "50 wierszy"], ["200", "200 wierszy"], ["500", "500 wierszy"], ["1000", "1000 wierszy"]];
+const FORMULARZ_DZIENNIKA_KONTENERA = { wiersze: "200", szukaj: "" };
+const DZIALANIA_KONTENEROW = {
+  "uruchom-kontener": { tekst: "Uruchom", etykieta: "Uruchom kontener ", opisRef: "uruchomKontener" },
+  "zatrzymaj-kontener": { tekst: "Zatrzymaj", etykieta: "Zatrzymaj kontener ", opisRef: "zatrzymajKontener" },
+  "restartuj-kontener": { tekst: "Uruchom ponownie", etykieta: "Uruchom ponownie kontener ", opisRef: "restartujKontener" },
+};
+Object.assign(OPISY.kolumny.kontenery, { akcja: "Uruchomienie, zatrzymanie albo restart kontenera. Każda zmiana wymaga potwierdzenia." });
+Object.assign(OPISY.zarzadzanie.przyciski, {
+  uruchomKontener: "Uruchamia zatrzymany kontener z tą samą konfiguracją. Wymaga potwierdzenia.",
+  zatrzymajKontener: "Prosi program w kontenerze o zakończenie i po 10 sekundach wymusza koniec. Kontener nie wstanie sam, dopóki go nie uruchomisz. Wymaga potwierdzenia i wpisania nazwy kontenera. Kontenerów chronionych (bazy danych, poczta, brama) nie można zatrzymać z tej strony.",
+  restartujKontener: "Zatrzymuje kontener i uruchamia go od nowa. Połączenia z nim na chwilę się przerwą. Wymaga potwierdzenia, a przy kontenerze chronionym także wpisania jego nazwy.",
+  pobierzDziennikKontenera: "Pobiera końcowe wiersze dziennika kontenera od Dockera. Hasła i tokeny są zasłonięte. Niczego nie zmienia.",
+});
+Object.assign(OPISY.zarzadzanie.pola, {
+  wierszeDziennikaKontenera: "Ile ostatnich wierszy dziennika pobrać.",
+  szukajDziennikaKontenera: "Zostawia tylko wiersze zawierające ten tekst (z ostatnich 3000 wierszy).",
+});
+Object.assign(KONTEKSTY_ZARZADZANIA, {
+  "uruchom-kontener": {
+    tytul: "Uruchomić kontener?", przycisk: "Uruchom kontener", ryzyko: { poziom: "niskie", powod: "Uruchamia kontener zatrzymany wcześniej." },
+    cofniecie: "Przycisk „Zatrzymaj” kończy jego pracę.", coSieStanie: ["Kontener ruszy z tą samą konfiguracją, z jaką został utworzony."],
+  },
+  "zatrzymaj-kontener": {
+    tytul: "Zatrzymać kontener?", przycisk: "Zatrzymaj kontener", ryzyko: { poziom: "srednie", powod: "Zatrzymanie przerywa pracę usługi w kontenerze." },
+    cofniecie: "Przycisk „Uruchom” startuje kontener ponownie; dane w wolumenach zostają.", coSieStanie: ["Program w kontenerze dostanie prośbę o zakończenie, a po 10 sekundach zostanie zakończony siłą."],
+  },
+  "restartuj-kontener": {
+    tytul: "Uruchomić kontener ponownie?", przycisk: "Uruchom ponownie", ryzyko: { poziom: "srednie", powod: "Restart na chwilę przerywa pracę usługi w kontenerze." },
+    cofniecie: "Kontener wraca do pracy sam po restarcie; przepada tylko to, co trzymał w pamięci.", coSieStanie: ["Kontener zostanie zatrzymany i uruchomiony od nowa."],
+  },
+});
+function dostepneDzialaniaKontenera(c) {
+  if (c.chroniony && (c.stan === "dziala" || c.stan === "restartuje")) return ["restartuj-kontener"];
+  if (c.stan === "dziala") return ["restartuj-kontener", "zatrzymaj-kontener"];
+  if (c.stan === "restartuje") return ["zatrzymaj-kontener"];
+  if (c.stan === "zatrzymany") return ["uruchom-kontener"];
+  return [];
+}
+function przyciskKontenera(c, akcja, ctx, opcje) {
+  const o = opcje || {};
+  const d = DZIALANIA_KONTENEROW[akcja];
+  return przyciskAkcji({
+    klucz: "kontenery|" + c.nazwa + "|" + akcja + (o.duzy ? "|duzy" : ""), tekst: d.tekst, maly: !o.duzy, wSiatce: !o.duzy, wariant: o.duzy ? "przycisk-obrys" : null,
+    dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: d.etykieta + c.nazwa + " na serwerze " + ctx.nazwa,
+    opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski[d.opisRef],
+    dziala: () => otworzOknoAkcji(kontekstZarzadzania(akcja, ctx.nazwa, { kontener: c.nazwa }, "Kontenery", [["Serwer", ctx.nazwa], ["Kontener", c.nazwa], ["Obraz", tekstLub(c.obraz, "—")]])),
+  });
+}
+function przyciskiKontenera(c, ctx) {
+  const akcje = dostepneDzialaniaKontenera(c);
+  if (!akcje.length) return h("span", { klasa: "przyciszone", klucz: "kontenery|" + c.nazwa + "|brak", opis: "Kontener jest w stanie, w którym ta strona nie oferuje działań (np. wstrzymany)." }, "—");
+  return h("span", { klasa: "grupa-akcji", klucz: "kontenery|" + c.nazwa + "|grupa" }, akcje.map((a) => przyciskKontenera(c, a, ctx)));
+}
+function panelKontenera(c, ctx) {
+  const akcje = dostepneDzialaniaKontenera(c);
+  if (!akcje.length) return { blokada: "Kontener jest wstrzymany albo w nietypowym stanie, więc ta strona nie oferuje na nim działań.", zamiast: "Wznowienie wstrzymanego kontenera wykonuje się w terminalu serwera." };
+  const dziala = c.stan === "dziala";
+  const chroniony = !!c.chroniony && (dziala || c.stan === "restartuje");
+  return {
+    zdanie: chroniony ? "To kontener chroniony (baza danych, poczta albo brama): można go tylko uruchomić ponownie, po wpisaniu jego nazwy." : (dziala ? "Możesz zatrzymać ten kontener albo uruchomić go ponownie." : "Możesz uruchomić ten kontener."),
+    ryzyko: chroniony ? { poziom: "wysokie", powod: "Inne usługi korzystają z tego kontenera i na czas restartu stracą połączenie." } : dziala ? { poziom: "srednie", powod: "Zatrzymanie albo restart przerywa pracę usługi w kontenerze; inne kontenery tego samego projektu mogą od niego zależeć." } : { poziom: "niskie", powod: "Uruchamia kontener zatrzymany wcześniej." },
+    cofniecie: dziala ? "Kontener można uruchomić z powrotem tym samym przyciskiem; dane w wolumenach zostają." : "Kontener można zatrzymać z powrotem tym samym przyciskiem.",
+    przyciski: akcje.map((a) => przyciskKontenera(c, a, ctx, { duzy: true })), blokadaNapraw: ctx.blokada,
+  };
+}
+function dziennikKontenera(serwer, nazwa) {
+  const klucz = serwer + "|kontener|" + nazwa;
+  return { w: wpisZarzadzania(klucz), f: formularzZarzadzania("dziennik-kontenera|" + klucz, FORMULARZ_DZIENNIKA_KONTENERA), klucz };
+}
+function pobierzDziennikKontenera(serwer, nazwa) {
+  const { w, f, klucz } = dziennikKontenera(serwer, nazwa);
+  if (w.trwa) return;
+  const parametry = { kontener: nazwa, wiersze: Number(f.wiersze) };
+  if (f.szukaj.trim()) parametry.szukaj = f.szukaj.trim();
+  pobierzOdczytZarzadzania(serwer, "kontener-dziennik", parametry, klucz);
+}
+function sekcjaDziennikaKontenera(ctx, c) {
+  const { w, f } = dziennikKontenera(ctx.nazwa, c.nazwa);
+  const wiersze = w.dane ? tablica(w.dane.wiersze) : [];
+  let tresc;
+  if (app.tryb !== "na-zywo") tresc = pustyKomunikat("Dziennik kontenera jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", "info");
+  else if (!w.dane) tresc = w.blad ? komunikat("uwaga", w.blad) : h("p", { klasa: "ladowanie", rola: "status", klucz: "kontener|dziennik|ladowanie" }, h("span", { klasa: "kreci" }), "Pobieram dziennik kontenera…");
+  else if (!wiersze.length) tresc = h("p", { klasa: "przyciszone", klucz: "kontener|dziennik|pusty" }, f.szukaj.trim() ? "Żaden wiersz dziennika nie zawiera tego tekstu." : "Dziennik kontenera jest pusty.");
+  else {
+    tresc = h("pre", { klasa: "blok-polecenia dziennik-zadania", tabindex: "0", rola: "region", "aria-label": "Wiersze dziennika kontenera " + c.nazwa, klucz: "kontener|dziennik|wiersze" }, wiersze.map((x, i) => h("span", {
+      klasa: ["wiersz-dziennika", x.strumien === "stderr" && "tekst-uwaga"], klucz: "kontener|wiersz|" + i,
+    }, (godzina(x.czas, true) || "—") + (x.strumien === "stderr" ? "  [błędy] " : "  ") + tekstLub(x.tekst, ""))));
+  }
+  return sekcjaSzczegolow("dziennik-kontenera", "Dziennik kontenera",
+    h("form", {
+      klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "kontener|dziennik|formularz",
+      onsubmit: (e) => { e.preventDefault(); pobierzDziennikKontenera(ctx.nazwa, c.nazwa); },
+    },
+    poleWyboru({ klucz: "wiersze-dziennika-kontenera", etykieta: "Liczba wierszy", wartosc: f.wiersze, opis: OPISY.zarzadzanie.pola.wierszeDziennikaKontenera, opcje: WIERSZE_DZIENNIKA_KONTENERA, zmiana: (v) => { f.wiersze = v; } }),
+    poleTekstowe({ klucz: "szukaj-dziennika-kontenera", etykieta: "Szukany tekst", wartosc: f.szukaj, maks: 100, opis: OPISY.zarzadzanie.pola.szukajDziennikaKontenera, zmiana: (v) => { f.szukaj = v; } }),
+    h("button", { type: "submit", klasa: "przycisk przycisk-obrys", klucz: "kontener|dziennik|pobierz", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.pobierzDziennikKontenera }, w.trwa ? "Pobieram…" : "Pobierz dziennik")),
+    tresc);
+}
+
+/* ---------- Witryny i certyfikaty Caddy ---------- */
+
+ODCZYTY_OBSZAROW.witryny = "witryny";
+const PROG_WYGASANIA_CERTYFIKATU_DNI = 14;
+const RODZAJE_CELU_WITRYNY = { proxy: "Przekazuje ruch do usługi", pliki: "Serwuje pliki", odpowiedz: "Odpowiada stałą treścią", przekierowanie: "Przekierowuje", inne: "Inna konfiguracja" };
+const STANY_CERTYFIKATU = { ok: "ok", uwaga: "uwaga", krytyczne: "krytyczne", blad: "neutralna" };
+Object.assign(OPISY.zarzadzanie.kolumny, {
+  witryny: {
+    witryna: "Adresy, pod którymi Caddy obsługuje witrynę, i plik konfiguracji, w którym jest zapisana.",
+    cel: "Co Caddy robi z ruchem do witryny: przekazuje go do usługi (podany adres), serwuje pliki, odpowiada stałą treścią albo przekierowuje.",
+    certyfikat: "Do kiedy ważny jest certyfikat, który Caddy podaje klientom tej witryny. Odczytany z połączenia z bramą, więc to ten sam certyfikat, który widzi przeglądarka.",
+  },
+});
+Object.assign(OPISY.zarzadzanie.przyciski, {
+  przeladujCaddy: "Sprawdza pliki ustawień poleceniem caddy validate na koncie usługi Caddy i dopiero wtedy każe bramie wczytać je od nowa, bez przerywania połączeń. Przy błędzie w plikach niczego nie przeładowuje. Wymaga potwierdzenia.",
+});
+KONTEKSTY_ZARZADZANIA["przeladuj-caddy"] = {
+  tytul: "Przeładować Caddy?", przycisk: "Przeładuj Caddy", ryzyko: { poziom: "niskie", powod: "Ustawienia przeszły sprawdzenie, a przeładowanie jest łagodne." },
+  cofniecie: "Poprzednich ustawień nie przywraca żaden przycisk; wystarczy poprawić plik i przeładować Caddy jeszcze raz.", coSieStanie: ["Caddy wczyta pliki ustawień od nowa i zastosuje je bez przerywania połączeń."],
+};
+function daneWitryn(ctx) {
+  const d = wpisZarzadzania(ctx.nazwa + "|witryny").dane;
+  if (!d || !Array.isArray(d.witryny)) return null;
+  const witryny = tablica(d.witryny).filter((x) => x && Array.isArray(x.adresy));
+  const certyfikaty = witryny.flatMap((x) => tablica(x.certyfikaty));
+  const prog = Number.isFinite(d.prog_dni) ? d.prog_dni : PROG_WYGASANIA_CERTYFIKATU_DNI;
+  const dni = certyfikaty.map((c) => c.dni).filter(Number.isFinite);
+  return { d, witryny, certyfikaty, prog, najblizsze: dni.length ? Math.min(...dni) : null, wygasajace: certyfikaty.filter((c) => Number.isFinite(c.dni) && c.dni < prog) };
+}
+function ocenaObszaruWitryny(ctx) {
+  const dane = daneWitryn(ctx);
+  if (!dane) return { poziom: "neutralna", fakt: "Witryny Caddy i certyfikaty" };
+  const { wygasajace, prog, witryny, najblizsze } = dane;
+  const wygasle = wygasajace.filter((c) => c.dni < 0).length;
+  const znacznik = (poziom, etykieta) => ({ tekst: String(wygasajace.length), poziom, etykieta: ilosc(wygasajace.length, etykieta[0], etykieta[1], etykieta[2]) });
+  if (wygasle) return { poziom: "krytyczne", fakt: ilosc(wygasle, "certyfikat wygasł", "certyfikaty wygasły", "certyfikatów wygasło"), znacznik: znacznik("krytyczne", ["certyfikat do odnowienia", "certyfikaty do odnowienia", "certyfikatów do odnowienia"]) };
+  if (wygasajace.length) return { poziom: "uwaga", fakt: ilosc(wygasajace.length, "certyfikat wygasa", "certyfikaty wygasają", "certyfikatów wygasa") + " w ciągu " + prog + " dni", znacznik: znacznik("uwaga", ["certyfikat wygasa wkrótce", "certyfikaty wygasają wkrótce", "certyfikatów wygasa wkrótce"]) };
+  return { poziom: "ok", fakt: ilosc(witryny.length, "witryna", "witryny", "witryn") + (Number.isFinite(najblizsze) ? ", najbliższe wygaśnięcie za " + ilosc(najblizsze, "dzień", "dni", "dni") : "") };
+}
+function opisDniCertyfikatu(c, prog) {
+  if (!Number.isFinite(c.dni)) return "brak odczytu";
+  if (c.dni < 0) return "wygasł " + ilosc(-c.dni, "dzień", "dni", "dni") + " temu";
+  if (c.dni === 0) return "wygasa dziś";
+  return (c.dni < prog ? "wygasa za " : "ważny jeszcze ") + ilosc(c.dni, "dzień", "dni", "dni");
+}
+function komorkaCertyfikatow(w, prog) {
+  const lista = tablica(w.certyfikaty);
+  if (!lista.length) return h("span", { klasa: "przyciszone", opis: "Ta witryna nie ma certyfikatu do sprawdzenia: działa po HTTP, ma adres IP, wildcard albo nietypowy port." }, "Bez sprawdzenia");
+  return h("span", { klasa: "certyfikaty-witryny" }, lista.map((c) => h("span", { klasa: "certyfikat-witryny", klucz: "witryny|cert|" + c.host },
+    plakietka(STANY_CERTYFIKATU[c.stan] || "neutralna", opisDniCertyfikatu(c, prog), c.wazny_do ? "Ważny do " + dataGodzina(c.wazny_do) + (c.wystawca ? ", wystawca: " + c.wystawca : "") + "." : c.komunikat),
+    lista.length > 1 ? drugaLinia(c.host, true, c.host) : null)));
+}
+function wierszeWitryn(witryny, prog) {
+  return witryny.map((w) => {
+    const stany = tablica(w.certyfikaty).map((c) => c.stan);
+    const dniMin = Math.min(...tablica(w.certyfikaty).map((c) => (Number.isFinite(c.dni) ? c.dni : Infinity)));
+    return {
+      klucz: w.adresy.join(",") + "|" + w.plik, klasa: stany.includes("krytyczne") ? "blad" : (stany.includes("uwaga") ? "problem" : null), dniMin,
+      komorki: {
+        witryna: { tresc: [h("span", { klasa: "nazwa-wiersza mono" }, w.adresy.join(", ")), drugaLinia(w.plik, true, "Plik konfiguracji Caddy, w którym jest ta witryna.")] },
+        cel: { tresc: [RODZAJE_CELU_WITRYNY[w.rodzaj] || w.rodzaj, w.cel ? drugaLinia(w.cel, true, "Adres usługi, do której Caddy przekazuje ruch.") : null] },
+        certyfikat: { tresc: komorkaCertyfikatow(w, prog) },
+      },
+    };
+  });
+}
+function przyciskPrzeladowaniaCaddy(ctx) {
+  return przyciskAkcji({
+    klucz: "witryny|przeladuj", tekst: "Przeładuj Caddy", maly: false, wariant: "przycisk-obrys", dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
+    etykietaDostepna: "Przeładuj Caddy na serwerze " + ctx.nazwa, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.przeladujCaddy,
+    dziala: () => otworzOknoAkcji(kontekstZarzadzania("przeladuj-caddy", ctx.nazwa, {}, "Witryny", [["Serwer", ctx.nazwa]])),
+  });
+}
+function trescWitryny(ctx) {
+  const w = wpisZarzadzania(ctx.nazwa + "|witryny");
+  const d = w.dane;
+  const { wstep } = wstepZarzadzania(ctx, "witryny", { bezPolaczenia: "Witryny są dostępne, gdy strona ma połączenie z usługą diagnostyki.", ladowanie: "Pobieram witryny i certyfikaty…" });
+  const przeladowanie = blok({ klucz: "witryny-przeladowanie", kicker: "Brama HTTPS", tytul: "Ustawienia Caddy" }, h("div", { klasa: "dostep-przyciski", klucz: "witryny|przyciski" }, przyciskPrzeladowaniaCaddy(ctx)));
+  if (!d) return { statystyki: [], tresc: [wstep, notatkaNapraw(ctx), przeladowanie] };
+  const { witryny, certyfikaty, wygasajace, najblizsze, prog } = daneWitryn(ctx) || { witryny: [], certyfikaty: [], wygasajace: [], najblizsze: null, prog: PROG_WYGASANIA_CERTYFIKATU_DNI };
+  const klucz = ctx.nazwa + "|witryny";
+  const f = filtrListy(klucz);
+  const filtr = {
+    wszystkie: () => true,
+    wygasajace: (x) => tablica(x.certyfikaty).some((c) => Number.isFinite(c.dni) && c.dni < prog),
+    "bez-odczytu": (x) => tablica(x.certyfikaty).some((c) => c.stan === "blad"),
+    "bez-certyfikatu": (x) => !tablica(x.certyfikaty).length,
+  };
+  const widoczne = witryny.filter(filtr[f.grupa] || filtr.wszystkie).filter((x) => pasujeDoTekstu(x.adresy.join(" ") + " " + x.plik + " " + (x.cel || ""), f.tekst));
+  const wiersze = wierszeWitryn(widoczne, prog).sort((a, b) => a.dniMin - b.dniMin || a.klucz.localeCompare(b.klucz));
+  const listy = ["tabela-witryny"];
+  return {
+    statystyki: [
+      { etykieta: "Witryny", wartosc: String(witryny.length) },
+      { etykieta: "Certyfikaty", wartosc: String(certyfikaty.length), kontekst: "odczytane z bramy" },
+      {
+        etykieta: "Najbliższe wygaśnięcie", wartosc: najblizsze === null ? null : (najblizsze < 0 ? "Wygasł" : String(najblizsze)), jednostka: najblizsze === null || najblizsze < 0 ? null : "dni",
+        slowna: najblizsze !== null && najblizsze < 0, kontekst: najblizsze !== null && najblizsze < 0 ? ilosc(-najblizsze, "dzień", "dni", "dni") + " temu" : null,
+        plakietka: najblizsze !== null && najblizsze < prog ? plakietka(najblizsze < 0 ? "krytyczne" : "uwaga", najblizsze < 0 ? "Wygasł" : "Wkrótce") : null,
+      },
+      { etykieta: "Wygasają w ciągu " + prog + " dni", wartosc: String(wygasajace.length), plakietka: wygasajace.length ? plakietka("uwaga", "Do odnowienia") : null },
+    ],
+    tresc: [
+      wstep, notatkaNapraw(ctx),
+      blok({ klucz: "witryny-lista" },
+        filtry({
+          klucz, listy, etykieta: "Filtr witryn", szukaj: "Szukaj witryny",
+          grupy: [
+            { wartosc: "wszystkie", tekst: "Wszystkie", liczba: witryny.length },
+            { wartosc: "wygasajace", tekst: "Wygasają wkrótce", liczba: witryny.filter(filtr.wygasajace).length, opis: "Pokazuje witryny z certyfikatem, który wygasa w ciągu " + prog + " dni albo już wygasł." },
+            { wartosc: "bez-odczytu", tekst: "Bez odczytu", liczba: witryny.filter(filtr["bez-odczytu"]).length, opis: "Pokazuje witryny, których certyfikatu nie udało się odczytać z bramy." },
+            { wartosc: "bez-certyfikatu", tekst: "Bez certyfikatu", liczba: witryny.filter(filtr["bez-certyfikatu"]).length, opis: "Pokazuje witryny, które działają po HTTP albo mają adres, którego certyfikatu nie da się sprawdzić." },
+          ],
+        }),
+        h("div", { klucz: "lista|tabela-witryny", "data-lista": "tabela-witryny" }, tabelaStopniowa({
+          id: "tabela-witryny", rejestr: "zarzadzanie", etykieta: "Witryny Caddy i ważność certyfikatów", start: 15, krok: 25,
+          kolumny: [
+            { id: "witryna", naglowek: "Witryna", glowna: true, opisRef: "zarzadzanie.kolumny.witryny.witryna" }, { id: "cel", naglowek: "Cel", priorytet: 3, opisRef: "zarzadzanie.kolumny.witryny.cel" },
+            { id: "certyfikat", naglowek: "Certyfikat", opisRef: "zarzadzanie.kolumny.witryny.certyfikat" },
+          ],
+          wiersze, pusty: witryny.length ? pustyPoFiltrze(klucz, listy, "Żadna witryna nie pasuje do filtra.") : "W plikach Caddy nie ma witryn.",
+        }))),
+      przeladowanie,
+      w.pobrano ? h("p", { klasa: "przyciszone", klucz: "witryny|pobrano" }, "Pobrano " + dataGodzina(d.pobrano)) : null,
+    ],
+  };
+}
+
+/* ---------- Dyski: montowania i największe katalogi ---------- */
+
+ODCZYTY_OBSZAROW.dyski = "montowania";
+const ODSTEP_SPRAWDZANIA_POMIARU_MS = 2500;
+const MAKS_SPRAWDZEN_POMIARU = 60;
+const FORMULARZ_POMIARU = { sciezka: "/" };
+Object.assign(OPISY.zarzadzanie.kolumny, {
+  montowania: {
+    punkt: "Katalog, w którym system plików jest dołączony do drzewa katalogów serwera.",
+    zrodlo: "Urządzenie, plik albo usługa, z której pochodzi system plików.",
+    typ: "Rodzaj systemu plików, np. ext4, xfs, tmpfs albo overlay.",
+    opcje: "Opcje montowania. „Tylko odczyt” oznacza, że nie da się tu zapisywać plików.",
+    miejsce: "Ile miejsca zajmuje system plików i ile z niego zostało. Systemy wirtualne nie mają rozmiaru.",
+  },
+  pomiar: {
+    katalog: "Podkatalog wskazanego katalogu, w obrębie tego samego systemu plików.",
+    rozmiar: "Miejsce zajęte na dysku przez katalog razem z jego zawartością (jak w poleceniu du).",
+    udzial: "Jaką część zmierzonego katalogu zajmuje ten podkatalog.",
+  },
+});
+Object.assign(OPISY.zarzadzanie.przyciski, {
+  zmierzKatalog: "Uruchamia w tle pomiar rozmiaru podkatalogów wskazanego katalogu poleceniem du z niskim priorytetem i limitem 90 sekund. Niczego nie zmienia na serwerze; wynik pojawi się na tej stronie.",
+});
+Object.assign(OPISY.zarzadzanie.pola, {
+  sciezkaPomiaru: "Katalog, którego podkatalogi mają zostać zmierzone. Pomiar nie wychodzi poza jego system plików. Podpowiedzi to punkty montowania serwera.",
+});
+function daneMontowan(ctx) {
+  const w = wpisZarzadzania(ctx.nazwa + "|montowania");
+  return { w, d: w.dane, montowania: w.dane ? tablica(w.dane.montowania).filter((m) => m && typeof m.cel === "string") : [] };
+}
+function plakietkiOpcjiMontowania(m) {
+  const opcje = String(m.opcje || "").split(",");
+  const znaczniki = [];
+  if (m.tylko_odczyt) znaczniki.push(plakietka("uwaga", "Tylko odczyt", "System plików jest dołączony tylko do odczytu: nie da się na nim zapisywać plików."));
+  if (opcje.includes("noexec")) znaczniki.push(plakietka("neutralna", "Bez uruchamiania", "Opcja noexec: programy z tego systemu plików nie mogą być uruchamiane."));
+  return znaczniki.length ? h("span", { klasa: "grupa-akcji" }, znaczniki.map((z, i) => h("span", { klucz: "montowanie|znacznik|" + i }, z))) : "—";
+}
+function wierszeMontowan(montowania) {
+  return montowania.map((m) => ({
+    klucz: m.cel + "|" + m.zrodlo,
+    komorki: {
+      punkt: { tresc: h("span", { klasa: "nazwa-wiersza mono" }, m.cel) },
+      zrodlo: { tresc: h("span", { klasa: "mono druga-linia" }, tekstLub(m.zrodlo, "—")), opis: m.zrodlo || null },
+      typ: tekstLub(m.typ, "—"),
+      opcje: { tresc: plakietkiOpcjiMontowania(m), opis: m.opcje || null },
+      miejsce: Number.isFinite(m.rozmiar_b) && m.rozmiar_b > 0
+        ? [bajty(m.uzyte_b) + " z " + bajty(m.rozmiar_b), Number.isFinite(m.uzycie_proc) ? drugaLinia("zajęte w " + procent(m.uzycie_proc, 0), false, "Procent zajętego miejsca.") : null]
+        : "—",
+    },
+  }));
+}
+function blokMontowan(ctx) {
+  const { d, montowania } = daneMontowan(ctx);
+  const { wstep } = wstepZarzadzania(ctx, "montowania", { bezPolaczenia: "Lista montowań jest dostępna, gdy strona ma połączenie z usługą diagnostyki.", ladowanie: "Pobieram montowania…" });
+  if (!d) return blok({ klucz: "dyski-montowania", kicker: "Montowania", tytul: "Systemy plików i udziały" }, wstep);
+  const klucz = ctx.nazwa + "|montowania";
+  const f = filtrListy(klucz);
+  const grupy = { wszystkie: (m) => !m.wirtualny, wirtualne: (m) => m.wirtualny };
+  const widoczne = montowania.filter(grupy[f.grupa] || grupy.wszystkie).filter((m) => pasujeDoTekstu(m.cel + " " + m.zrodlo + " " + m.typ, f.tekst));
+  const listy = ["tabela-montowania"];
+  return blok({ klucz: "dyski-montowania", kicker: "Montowania", tytul: "Systemy plików i udziały" },
+    wstep,
+    filtry({
+      klucz, listy, etykieta: "Filtr montowań", szukaj: "Szukaj montowania",
+      grupy: [
+        { wartosc: "wszystkie", tekst: "Dyski i udziały", liczba: montowania.filter(grupy.wszystkie).length, opis: "Pokazuje dyski, partycje, udziały i systemy w pamięci, bez systemów wirtualnych jądra." },
+        { wartosc: "wirtualne", tekst: "Wirtualne", liczba: montowania.filter(grupy.wirtualne).length, opis: "Pokazuje systemy wirtualne jądra (proc, sysfs, cgroup i podobne), które nie zajmują miejsca na dysku." },
+      ],
+    }),
+    h("div", { klucz: "lista|tabela-montowania", "data-lista": "tabela-montowania" }, tabelaStopniowa({
+      id: "tabela-montowania", rejestr: "zarzadzanie", etykieta: "Montowania serwera " + ctx.nazwa, start: 15, krok: 25,
+      kolumny: [
+        { id: "punkt", naglowek: "Punkt montowania", glowna: true, opisRef: "zarzadzanie.kolumny.montowania.punkt" }, { id: "zrodlo", naglowek: "Źródło", priorytet: 3, opisRef: "zarzadzanie.kolumny.montowania.zrodlo" },
+        { id: "typ", naglowek: "System plików", priorytet: 2, opisRef: "zarzadzanie.kolumny.montowania.typ" }, { id: "opcje", naglowek: "Opcje", opisRef: "zarzadzanie.kolumny.montowania.opcje" },
+        { id: "miejsce", naglowek: "Miejsce", liczba: true, priorytet: 2, opisRef: "zarzadzanie.kolumny.montowania.miejsce" },
+      ],
+      wiersze: wierszeMontowan(widoczne), pusty: montowania.length ? pustyPoFiltrze(klucz, listy, "Żadne montowanie nie pasuje do filtra.") : "Nie udało się znaleźć żadnych montowań.",
+    })),
+    d.pominiete ? h("p", { klasa: "przyciszone", klucz: "montowania|pominiete" }, ilosc(d.pominiete, "montowanie kontenerów i sesji jest pominięte", "montowania kontenerów i sesji są pominięte", "montowań kontenerów i sesji jest pominiętych") + ".") : null);
+}
+function wpisPomiaru(serwer) {
+  return wpisZarzadzania(serwer + "|pomiar");
+}
+async function sprawdzPomiar(serwer, id0, numer) {
+  const w = wpisPomiaru(serwer);
+  if (w.id !== id0) return;
+  const r = await zapytaniePlikow("/api/zarzadzanie/odczyt", { serwer, odczyt: "pomiar-wynik", parametry: { id: id0 } }, LIMIT_ZARZADZANIA_MS);
+  if (w.id !== id0) return;
+  if (!r.ok) { w.trwa = false; w.blad = r.blad || "Nie udało się odczytać wyniku pomiaru."; odswiezWidok(); return; }
+  w.dane = r.dane;
+  w.blad = null;
+  w.trwa = r.dane.trwa === true;
+  if (w.trwa && numer < MAKS_SPRAWDZEN_POMIARU) setTimeout(() => sprawdzPomiar(serwer, id0, numer + 1), ODSTEP_SPRAWDZANIA_POMIARU_MS);
+  else if (w.trwa) { w.trwa = false; w.blad = "Pomiar trwa dłużej, niż się spodziewano. Spróbuj ponownie."; }
+  odswiezWidok();
+}
+async function rozpocznijPomiar(serwer, sciezka) {
+  const w = wpisPomiaru(serwer);
+  if (w.trwa) return;
+  Object.assign(w, { trwa: true, blad: null, dane: null, id: null, sciezka });
+  odswiezWidok();
+  const r = await zapytaniePlikow("/api/zarzadzanie/odczyt", { serwer, odczyt: "pomiar-start", parametry: { sciezka } }, LIMIT_ZARZADZANIA_MS);
+  if (!r.ok) { w.trwa = false; w.blad = r.blad || "Nie udało się uruchomić pomiaru."; odswiezWidok(); return; }
+  w.id = r.dane.id;
+  sprawdzPomiar(serwer, r.dane.id, 0);
+}
+function tabelaPomiaru(d) {
+  const razem = Number.isFinite(d.razem_b) ? d.razem_b : null;
+  const wiersze = tablica(d.wpisy).map((x) => {
+    const udzial = razem > 0 ? (x.rozmiar_b / razem) * 100 : null;
+    return {
+      klucz: x.sciezka,
+      komorki: {
+        katalog: { tresc: h("span", { klasa: "nazwa-wiersza mono" }, x.sciezka) },
+        rozmiar: bajty(x.rozmiar_b),
+        udzial: Number.isFinite(udzial) ? { klasa: "komorka-miernik", tresc: [h("span", null, procent(udzial, 1)), miernik({ wartosc: udzial, poziom: "neutralne", gruby: true, etykieta: "Udział katalogu " + x.sciezka + ": " + procent(udzial, 1) })] } : "—",
+      },
+    };
+  });
+  return tabela({
+    id: "tabela-pomiar", rejestr: "zarzadzanie", etykieta: "Największe podkatalogi katalogu " + d.sciezka,
+    kolumny: [
+      { id: "katalog", naglowek: "Katalog", glowna: true, opisRef: "zarzadzanie.kolumny.pomiar.katalog" }, { id: "rozmiar", naglowek: "Rozmiar", liczba: true, opisRef: "zarzadzanie.kolumny.pomiar.rozmiar" },
+      { id: "udzial", naglowek: "Udział", priorytet: 2, opisRef: "zarzadzanie.kolumny.pomiar.udzial" },
+    ],
+    wiersze, pusty: "W tym katalogu nie ma podkatalogów.",
+  });
+}
+function blokPomiaruKatalogow(ctx, montowania) {
+  const w = wpisPomiaru(ctx.nazwa);
+  const f = formularzZarzadzania("pomiar|" + ctx.nazwa, FORMULARZ_POMIARU);
+  const sciezka = f.sciezka.trim();
+  let powod = ctx.blokada;
+  if (!powod && app.tryb !== "na-zywo") powod = "Pomiar jest dostępny, gdy strona ma połączenie z usługą diagnostyki.";
+  if (!powod && w.trwa) powod = "Pomiar już trwa.";
+  if (!powod && !sciezka.startsWith("/")) powod = "Podaj ścieżkę bezwzględną, np. /danaco.";
+  const punkty = montowania.filter((m) => !m.wirtualny).map((m) => m.cel);
+  const d = w.dane;
+  return blok({ klucz: "dyski-pomiar", kicker: "Zajęte miejsce", tytul: "Największe katalogi" },
+    h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "dyski|formularz-pomiaru", onsubmit: (e) => { e.preventDefault(); } },
+      poleTekstowe({ klucz: "sciezka-pomiaru", etykieta: "Katalog", wartosc: f.sciezka, lista: "zarz-lista-punktow", maks: 400, opis: OPISY.zarzadzanie.pola.sciezkaPomiaru, zmiana: (v) => { f.sciezka = v; odswiezWidok(); } }),
+      h("datalist", { id: "zarz-lista-punktow", klucz: "dyski|punkty" }, punkty.map((p) => h("option", { value: p, klucz: "dyski|punkt|" + p }))),
+      przyciskAkcji({
+        klucz: "dyski|zmierz", tekst: w.trwa ? "Mierzę…" : "Zmierz katalog", maly: false, wariant: "przycisk-obrys", dostepna: !powod, powodBlokady: powod,
+        etykietaDostepna: "Zmierz podkatalogi katalogu " + sciezka + " na serwerze " + ctx.nazwa, opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski.zmierzKatalog,
+        dziala: () => rozpocznijPomiar(ctx.nazwa, sciezka),
+      })),
+    w.blad ? komunikat("uwaga", w.blad) : null,
+    w.trwa ? h("p", { klasa: "ladowanie", rola: "status", klucz: "dyski|pomiar|trwa" }, h("span", { klasa: "kreci" }), "Mierzę katalog " + tekstLub(w.sciezka, sciezka) + " (do 90 sekund)…") : null,
+    d && !w.trwa ? [
+      d.przerwany ? komunikat("uwaga", "Pomiar przerwano po przekroczeniu limitu czasu, więc wynik jest niepełny.") : null,
+      h("p", { klasa: "k-maly", klucz: "dyski|pomiar|razem" }, "Katalog " + d.sciezka + " zajmuje " + (bajty(d.razem_b) || "—") + (Number.isFinite(d.bezposrednio_b) ? ", z czego " + bajty(d.bezposrednio_b) + " to pliki leżące bezpośrednio w nim" : "") + ". Pomiar z " + (dataGodzina(d.pobrano) || "—") + "."),
+      tabelaPomiaru(d),
+    ] : null);
+}
+function blokiDyskowZarzadzania(ctx) {
+  const { montowania } = daneMontowan(ctx);
+  return [blokMontowan(ctx), blokPomiaruKatalogow(ctx, montowania)];
+}
+
+
 /* ---------- Rejestr obszarów (kolejność wiążąca) ---------- */
 
 const OBSZARY = [
@@ -5221,6 +6174,10 @@ const OBSZARY = [
   { id: "kopie", tytul: "Kopie zapasowe", ocena: ocenaObszaruKopie, tresc: trescKopie, lead: null },
   { id: "aktualizacje", tytul: "Aktualizacje", ocena: ocenaObszaruAktualizacje, tresc: trescAktualizacje, lead: null },
   { id: "dostep", tytul: "Dostęp", ocena: ocenaObszaruDostep, tresc: trescDostep, lead: null },
+  { id: "konta", tytul: "Konta", ocena: ocenaObszaruKonta, tresc: trescKonta, lead: null },
+  { id: "zapora", tytul: "Zapora", ocena: ocenaObszaruZapora, tresc: trescZapora, lead: null },
+  { id: "dzienniki", tytul: "Dzienniki", ocena: ocenaObszaruDzienniki, tresc: trescDzienniki, lead: null },
+  { id: "witryny", tytul: "Witryny", ocena: ocenaObszaruWitryny, tresc: trescWitryny, lead: null },
   { id: "trend", tytul: "Ostatnia godzina", ocena: ocenaObszaruTrend, tresc: trescTrend, lead: null },
   { id: "naprawy", tytul: "Naprawy", ocena: ocenaObszaruNaprawy, tresc: trescNaprawy, lead: null },
 ];
@@ -6040,16 +6997,14 @@ function widokKontener(t) {
       ["Od kiedy", c.od ? dataGodzina(c.od) : null], ["Pamięć", bajty(c.pamiec_b)], ["Ponowne starty", Number.isFinite(c.restarty) ? String(c.restarty) : null],
       ["Kod wyjścia", Number.isFinite(c.kod_wyjscia) ? String(c.kod_wyjscia) : null, OPISY.kolumny.kontenery.kod], ["Projekt", tekstLub(c.projekt, null)],
     ]),
-    akcja: z ? null : panelAkcji(glowny && mozeZakonczyc(glowny)
-      ? { zdanie: "Z tej strony nie można zatrzymać ani uruchomić kontenera, ale można zakończyć jego główny proces — wtedy kontener się zatrzyma. Docker może go uruchomić ponownie, jeśli ma takie ustawienie.", ryzyko: ryzykoProcesu(glowny), cofniecie: "Nie z tej strony. Kontener można później uruchomić ponownie na serwerze (polecenie jest niżej).", przycisk: przyciskProcesu(glowny, ctx, false, "kontener|" + c.nazwa + "|akcja", { tekst: "Zakończ główny proces", maly: false, wSiatce: false, wariant: "przycisk-niebezpieczny" }), blokadaNapraw: ctx.blokada }
-      : { blokada: "Z tej strony nie można zatrzymać ani uruchomić kontenera.", zamiast: "Polecenie w terminalu serwera: docker restart " + c.nazwa }),
+    akcja: z ? null : panelAkcji(panelKontenera(c, ctx)),
     sekcje: [
       sekcjaSzczegolow("obraz", "Obraz i polecenie", faktySzczegolow([["Obraz", tekstLub(c.obraz, null), OPISY.kolumny.kontenery.obraz, "mono"], ["Polecenie", tekstLub(c.polecenie, null), null, "mono"], ["Utworzony", c.utworzono ? dataGodzina(c.utworzono) : null]]) || pustyKomunikat("Brak danych o obrazie.", "info")),
       sekcjaSzczegolow("porty", "Porty", tablica(c.porty).length ? h("ul", { klasa: "probki" }, tablica(c.porty).map((p) => h("li", { klasa: "pigulka-roli mono", klucz: "port|" + p }, String(p)))) : h("p", { klasa: "przyciszone" }, "Kontener nie wystawia portów.")),
       c.restart_polityka ? sekcjaSzczegolow("polityka", "Ponowne uruchamianie", h("p", null, { no: "Docker nie uruchamia tego kontenera ponownie sam.", always: "Docker zawsze uruchamia ten kontener ponownie, także po restarcie serwera.", "unless-stopped": "Docker uruchamia ten kontener ponownie, chyba że ktoś zatrzymał go ręcznie.", "on-failure": "Docker uruchamia ten kontener ponownie tylko po zakończeniu z błędem." }[c.restart_polityka] || "Ustawienie: " + c.restart_polityka)) : null,
       c.blad || c.oom ? sekcjaSzczegolow("blad", "Ostatni błąd", c.oom ? h("p", null, "System zamknął program kontenera z braku pamięci.") : null, c.blad ? h("pre", { klasa: "blok-polecenia" }, c.blad) : null) : null,
       procesy.length ? sekcjaSzczegolow("procesy-kontenera", "Procesy kontenera", h("ul", { klasa: "powiazane" }, procesy.map((p) => h("li", { klucz: "pk|" + p.pid }, h("a", { href: adresProcesu(t.serwer, p) }, tekstLub(p.nazwa, "proces") + " (PID " + p.pid + ")", h("span", { klasa: "k-maly" }, bajty(p.pamiec_b) || "—")))))) : null,
-      sekcjaSzczegolow("przyczyna", "Jak sprawdzić przyczynę", h("p", null, "Ostatnie wpisy dziennika kontenera pokaże w terminalu serwera polecenie:"), h("pre", { klasa: "blok-polecenia" }, "docker logs --tail 50 " + c.nazwa)),
+      sekcjaDziennikaKontenera(ctx, c),
     ],
     powiazane: [grupa ? { tekst: "Grupa pamięci kontenera", adres: adresGrupy(t.serwer, grupa) } : null, glowny ? { tekst: "Główny proces: " + glowny.nazwa, adres: adresProcesu(t.serwer, glowny) } : null,
       { tekst: "Wszystkie kontenery", adres: adresObszaru(t.serwer, "kontenery") }, ...alarmyElementu(t.serwer, ctx.st, (a) => a.obszar === "kontener" && a.cel === c.nazwa)],
@@ -9684,6 +10639,7 @@ function rysujWidok(o) {
   pobierzSzczegolyStronGdyPotrzebne(t);
   pobierzDostepGdyPotrzebny(t);
   pobierzSzczegolyZadania(t);
+  pobierzObszarZarzadzania(t);
   pobierzPorzadekGdyPotrzebny(t);
 }
 function odswiezWidok() {
@@ -10188,6 +11144,7 @@ async function wykonajAkcje() {
   OKNO.zajete = false;
   app.dziennik.pobrano = 0;
   for (const wpis of Object.values(app.dostep)) wpis.pobrano = 0;
+  for (const wpis of Object.values(app.zarzadzanie)) wpis.pobrano = 0;
   app.zadania.pobrano = 0;
   app.porzadek.pobrano = 0;
   if (!oknoAkcji.open) return;
@@ -10284,6 +11241,8 @@ function wylogujLokalnie(powod) {
   app.stan = app.stanZPliku;
   app.dziennik = { wpisy: null, pobrano: 0, blad: null, trwa: false };
   app.dostep = {};
+  app.zarzadzanie = {};
+  app.formularze = {};
   app.zadania = { klucz: null, dane: null, blad: null, trwa: false, pobrano: 0 };
   app.porzadek = { klucz: null, dane: null, blad: null, trwa: false, pobrano: 0 };
   app.profil = { dane: null, trwa: false, blad: null, pobrano: 0, formularz: {}, komunikaty: {}, zajete: null };

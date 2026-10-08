@@ -321,7 +321,7 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
                     blokady={"uruchom-usluge": "Usługa jest zamaskowana, czyli celowo zablokowana w systemie: nie da się jej uruchomić ani włączyć przy starcie. Odblokowanie wymaga zmiany w systemie poza tą stroną."}),
         ],
         "kontenery": {"dostepne": True, "powod": None, "lista": [
-            _kontener("nexus-api-1", "nexus-api:latest", "dziala", teraz, zdrowie="zdrowy", od=_iso(teraz - timedelta(days=2)), pamiec_b=120 * MIB, porty=["127.0.0.1:8100→8000/tcp"]),
+            _kontener("nexus-api-1", "nexus-api:latest", "dziala", teraz, zdrowie="zdrowy", od=_iso(teraz - timedelta(days=2)), pamiec_b=120 * MIB, porty=["127.0.0.1:8100→8000/tcp"], chroniony=True),
             _kontener("nexus-minio-1", "minio/minio:latest", "dziala", teraz, zdrowie="chory", od=_iso(teraz - timedelta(days=3)), pamiec_b=215 * MIB, restarty=1,
                       porty=["127.0.0.1:9000→9000/tcp", "9001/tcp"], polecenie="/usr/bin/docker-entrypoint.sh minio server /data --console-address :9001"),
             _kontener("nexus-migracja-1", "nexus-api:latest", "zatrzymany", teraz, od=_iso(teraz - timedelta(days=2)), kod_wyjscia=0, restart_polityka="no"),

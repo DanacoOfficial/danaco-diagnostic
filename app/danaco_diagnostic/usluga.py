@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from . import dyski_szczegoly
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .aplikacja import Aplikacja
@@ -34,6 +35,7 @@ from .strony import MonitorStron, SekcjeSasiadow
 from .trend import Trend
 from .ustawienia import SCIEZKA_USTAWIEN, Ustawienia
 from .uwierzytelnianie import Uwierzytelnianie
+from .odczyty_zarzadzania import OdczytySerwerow
 from .zadania_szczegoly import ZadaniaSerwerow
 
 NAZWA_PLIKU_STANU = "stan.json"
@@ -78,6 +80,7 @@ class Usluga:
         self.podglady_uprawnien = PodgladyUprawnien()
         self.zarzadzanie_poczta = PocztaSerwerow(lambda: self.ustawienia, self.sasiedzi)
         self.zadania_serwerow = ZadaniaSerwerow(lambda: self.ustawienia)
+        self.odczyty = OdczytySerwerow(lambda: self.ustawienia)
         self.aplikacja = Aplikacja(ustawienia.katalog_aplikacji)
         self.push = PowiadomieniaPush(self.logowanie.profil, KluczeVapid(ustawienia.profil.parent / "vapid.klucz"), lambda: self.ustawienia.adres_publiczny)
         self.powiadomienia_alarmow = PowiadomieniaAlarmow(ustawienia.profil.parent / "powiadomienia-alarmow.json", self.logowanie.poczta,
@@ -161,6 +164,7 @@ class Usluga:
         k.sasiedzi = self.sasiedzi.informacje()
         k.sekcja_stron = self.monitor_stron.sekcja
         stan = modul_stanu.zbierz_serwer(k, self.trend)
+        dyski_szczegoly.sprzatnij_okresowo(k)
         tresc = json.dumps(stan, ensure_ascii=False, separators=(",", ":"))
         zapisz_atomowo(self.ustawienia.katalog_stanu / NAZWA_PLIKU_STANU, tresc, 0o644)
         with self._blokada:

@@ -432,13 +432,18 @@ def _argumenty_uruchomienia(w: dict[str, str]) -> list[str]:
     return dopasowanie.group(1).split() if dopasowanie else []
 
 
-def sprawdz_konfiguracje_caddy(k: Kontekst, w: dict[str, str]) -> None:
-    """Przed ponownym uruchomieniem Caddy sprawdza jego plik ustawień: z błędem usługa by nie wstała, a strony zniknęłyby."""
+def sprawdz_konfiguracje_caddy(
+    k: Kontekst, w: dict[str, str], skutek: str = "po ponownym uruchomieniu usługa by nie wstała i strony przestałyby działać", *, wymagane: bool = False,
+) -> None:
+    """Przed ponownym uruchomieniem Caddy sprawdza jego plik ustawień: z błędem usługa by nie wstała, a strony zniknęłyby.
+
+    Gdy program nie jest rozpoznany jako Caddy albo nie ma w poleceniu pliku ustawień, sprawdzenie jest pominięte; przy `wymagane`
+    pominięcie jest odmową, bo operacja bez sprawdzenia mogłaby zepsuć działającą bramę."""
     argv = _argumenty_uruchomienia(w)
-    if not argv or Path(argv[0]).name != "caddy" or "--config" not in argv:
-        return
-    indeks = argv.index("--config")
-    if indeks + 1 >= len(argv):
+    indeks = argv.index("--config") if "--config" in argv else -1
+    if not argv or Path(argv[0]).name != "caddy" or indeks < 0 or indeks + 1 >= len(argv):
+        if wymagane:
+            raise BladAkcji("cel-niedozwolony", "Nie udało się rozpoznać programu Caddy i jego pliku ustawień w jednostce usługi, więc nie da się ich sprawdzić. Operacja została wstrzymana.")
         return
     # Sprawdzenie otwiera plik dziennika z ustawień; jako root mogłoby przy rotacji zostawić go właścicielowi, którego Caddy nie zapisze.
     uzytkownik = w.get("User", "")
@@ -449,7 +454,7 @@ def sprawdz_konfiguracje_caddy(k: Kontekst, w: dict[str, str]) -> None:
         przyczyna = oczysc_tekst((tekst.strip().splitlines() or ["brak opisu błędu"])[-1], MAKS_DLUGOSC_WIERSZA_DZIENNIKA)
         raise BladAkcji(
             "cel-niedozwolony",
-            f"Ustawienia Caddy zawierają błąd, więc po ponownym uruchomieniu usługa by nie wstała i strony przestałyby działać. Błąd: {przyczyna}",
+            f"Ustawienia Caddy zawierają błąd, więc {skutek}. Błąd: {przyczyna}",
         )
 
 

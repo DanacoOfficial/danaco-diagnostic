@@ -58,9 +58,10 @@ ZADANIA_CHRONIONE_DOMYSLNE = (
     "*kontrola*", "*straznik*", "*pilnuj*", "danaco-sesje-czysc.timer", "danaco-diagnostic*",
 )
 NAZWY_PEEROW_DOMYSLNE = {"10.77.0.1": "danaco-server", "10.77.0.2": "danaco-nexus", "10.77.0.10": "komputer"}
+KONTENERY_CHRONIONE_DOMYSLNE = ("*postgres*", "*mariadb*", "*mysql*", "*valkey*", "*redis*", "*stalwart*", "*caddy*", "*clamav*")
 POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
-    "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "zapomniane", "progi",
+    "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "kontenery_chronione", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione", "odwiedziny", "zarzadzanie_poczta", "asystent",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
@@ -292,6 +293,8 @@ class Ustawienia:
     uslugi_restart: tuple[str, ...] = USLUGI_RESTART_DOMYSLNE
     uslugi_chronione: tuple[str, ...] = USLUGI_CHRONIONE_DOMYSLNE
     uslugi_bez_zatrzymania: tuple[str, ...] = USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE
+    # Wzorce nazw kontenerów (bazy danych, poczta, brama), które można tylko uruchomić ponownie, i to po wpisaniu nazwy.
+    kontenery_chronione: tuple[str, ...] = KONTENERY_CHRONIONE_DOMYSLNE
     zadania_chronione: tuple[str, ...] = ZADANIA_CHRONIONE_DOMYSLNE
     zapomniane: Zapomniane = field(default_factory=Zapomniane)
     progi: dict[str, tuple[float, float]] = field(default_factory=lambda: dict(PROGI_DOMYSLNE))
@@ -853,6 +856,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         siec=_siec(dane.get("siec")),
         uslugi_restart=_lista_tekstow(dane, "uslugi_restart", USLUGI_RESTART_DOMYSLNE),
         uslugi_chronione=_z_minimum(dane, "uslugi_chronione", USLUGI_CHRONIONE_DOMYSLNE),
+        kontenery_chronione=_z_minimum(dane, "kontenery_chronione", KONTENERY_CHRONIONE_DOMYSLNE),
         uslugi_bez_zatrzymania=_z_minimum(dane, "uslugi_bez_zatrzymania", USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE),
         zadania_chronione=_z_minimum(dane, "zadania_chronione", ZADANIA_CHRONIONE_DOMYSLNE),
         zapomniane=_zapomniane(dane.get("zapomniane")),
