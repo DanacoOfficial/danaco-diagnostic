@@ -9,7 +9,8 @@ systemd: ostatni i następny przebieg, wynik, historia, dziennik), aktualizacje 
 ostatniej godziny. Po zalogowaniu (hasło właściciela i drugi krok) strona daje też naprawy z zamkniętej listy (zakończenie
 procesu, zarządzanie usługami systemd: zatrzymanie, uruchomienie, ponowne uruchomienie, start przy starcie serwera, zwolnienie pamięci podręcznej,
 zatrzymanie maszyny wirtualnej, sprawdzenie i instalacja aktualizacji, restart serwera, uruchomienie i włączanie albo wyłączanie zadań zaplanowanych),
-eksplorator plików, profil właściciela oraz dodawanie i usuwanie serwerów. Alarmy krytyczne przychodzą e-mailem.
+eksplorator plików, profil właściciela oraz dodawanie i usuwanie serwerów. Alarmy krytyczne przychodzą e-mailem i powiadomieniem push.
+Strażnicy aplikacji (np. e-kancelaria.app) przekazują wyniki swoich kontroli przez katalog `dane/kontrole/` (rozdział „Kontrole aplikacji”).
 
 ## Kto korzysta
 - Właściciel: strona `https://diagnostyka.danaco-group.pl` z każdego urządzenia.
@@ -135,6 +136,25 @@ i zamaskowane usługi z `list-units`; statyczne, nieustawialne i nie-Danaco usł
 - Chronione usługi można uruchomić (jeśli stoją) i włączyć przy starcie; nie wolno ich zatrzymać ani wyłączyć. Statyczne,
   pośrednie, wygenerowane, przejściowe i zamaskowane jednostki nie mają przycisku włączania/wyłączania (powód w oknie i na stronie).
 - Zakończenie procesu (`zakoncz-proces`) jest zablokowane dla procesów obu poziomów ochrony, żeby nie było obejścia.
+
+## Kontrole aplikacji i powiadomienia push
+- **Kiedy przychodzi push.** Alarm krytyczny dowolnego serwera i brak łączności z serwerem idą e-mailem i pushem z serwera
+  naprawczego (danaco-nexus), więc push dociera także przy niedziałającym danaco-server. Zwykły alarm musi trwać 3 minuty;
+  alarmy stron i usług (obszar `strony`) oraz kontroli aplikacji (obszar `kontrola`) są już potwierdzone u źródła
+  kilkoma kolejnymi nieudanymi próbami, więc idą od razu. Ten sam alarm przypomina się najwyżej raz na dobę.
+- **Wraca do normy.** Gdy alarm stron, kontroli albo brak łączności zniknie na 3 minuty, przychodzi osobne powiadomienie
+  „Wraca do normy: <serwer>” (push ze znacznikiem `norma-…` i e-mail „Wróciło do normy…”). Alarmy serwera bez łączności,
+  alarmy stron zastąpione alarmem zbiorczym i kontrole strażnika bez świeżego wyniku nie są wtedy uznawane za minione.
+- **Kontrole aplikacji.** Strażnik aplikacji zapisuje wynik do `dane/kontrole/<źródło>.json` (format i zasady:
+  `dane/kontrole/README.md`); usługa robi z niego alarmy w obszarze `kontrola` („Kontrola aplikacji” na stronie).
+- **e-kancelaria.app** (od 08.10.2026). Strony i usługi sprawdzane z danaco-nexus z zewnątrz co 60 s (`strony.co_ile_s`
+  na obu serwerach), alarm po 2 kolejnych nieudanych cyklach (każdy z dwiema powtórkami po 5 s): `https://e-kancelaria.app`
+  (cel z Caddy), `…/api/health`, `…/cennik`, `…/przepisy`, `…/silnik/stan` (most analiz przez bramę) i
+  `https://api.e-kancelaria.app/health` (Worker z bazą D1) — wpisy `strony.dodatkowe` w ustawieniach danaco-server.
+  Zakresy adresów Cloudflare są w `strony.dopuszczone_sieci_dns` obu serwerów, bo domeny e-kancelarii są za jego proxy.
+  Usługi na pętli zwrotnej (mosty 3100, 3200, 3400, generator PDF 3500, silnik 8792), kolejkę silnika, błędy biegów i
+  próbny bieg `/asystent` sprawdza strażnik `ekancelaria-alarm-szybki.timer` (co minutę, repozytorium e-kancelarii,
+  `infrastruktura/monitoring/README.md`) i przekazuje przez `dane/kontrole/e-kancelaria.json` (ważność 5 min).
 
 ## Poczta
 Zakładka „Poczta” (`#/poczta`) zarządza serwerem pocztowym Stalwart 0.16 (usługa `danaco-hotmail` na danaco-server) i przekazywaniem w Cloudflare.
@@ -269,6 +289,7 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 | `zadania` | `lista[]` timerów systemowych (bez użytkowników): `zadanie` (nazwa timera), `usluga`, `opis`, `grupa` (`danaco` — nazwa `danaco-*` albo plik jednostki w `/etc/systemd/system`/`/run/systemd`; `systemowe`), `harmonogram` (po polsku, z czasem polskim przy UTC), `okres_s`, `wlaczone` (timer aktywny), `timer_awaria`, `autostart`, `zmiana_mozliwa`, `chronione`, `uruchom_mozliwe`, `dziala_teraz`, `ostatnie`, `nastepne`, `wynik` (`sukces`, `blad`, `trwa`, `brak` — usługa nie ma wpisu od startu serwera), `wynik_systemd`, `kod_wyjscia`, `sygnal`, `komunikat`, `uruchomiono`, `zakonczono`, `czas_trwania_s`, `zalegle`, `zalegle_od`, `kopia`, `przejsciowe`; liczniki `z_bledem` i `zalegle`; zadania z błędem są pierwsze |
 | `kosz` | `rozmiar_b` (miejsce zajęte na dysku, w blokach, jak `du`), `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono` |
 | `aktualizacje` | `pakiety[]` (`nazwa`, `obecna` — `null` dla nowego pakietu, `nowa`, `archiwum`, `bezpieczenstwa`, `nowy`, `wstrzymany`, `powod_wstrzymania`: `etapowe` albo `zaleznosci`), `liczby` (`wszystkie`, `bezpieczenstwa` — bez wstrzymanych — i `wstrzymane`), `obcieto`, `pierwsza_poprawka_od`, `zmierzono`, `listy_sprawdzono`, `restart` (`potrzebny`, `od`, `pakiety`), `apt` (`zajety`, `proces`), `zadanie` (`stan`: `brak`/`trwa`/`gotowe`/`blad`, `rodzaj`, `start`, `koniec`, `przyczyna`, `wiersze` — ostatnie 12 wierszy dziennika), `automatyczne` (ostatni przebieg `unattended-upgrades`: `ostatni_przebieg`, `wynik`, `pakietow`, `blad`, `ostatnia_instalacja`, `ostatnia_instalacja_pakietow`) |
+| `kontrole` | `dostepne`, `katalog`, `zrodla[]` (wyniki strażników aplikacji z `dane/kontrole/*.json`): `zrodlo`, `nazwa`, `plik`, `zmierzono`, `waznosc_s`, `nieswieze`, `blad` (plik nieczytelny albo niebezpieczny), `kontrole[]` (`klucz`, `nazwa`, `stan` `ok`/`uwaga`/`blad`, `tekst`, `rada`, `od`) |
 | `alarmy` | `id` (stały identyfikator `obszar:klucz:poziom`, adres strony alarmu), `poziom` (`krytyczny`, `ostrzezenie`, `informacja`), `obszar`, `tekst`, `od`, `cel`, `rada` („Co zrobić”) |
 | `trend` | `krok_s` (60), `punkty[]`: `t`, `cpu_proc`, `pamiec_uzyta_proc`, `swap_uzyte_b`, `obciazenie`, `psi_cpu`, `psi_pamiec`, `psi_io` |
 
@@ -297,7 +318,7 @@ restartujący się, chory albo zakończony kodem błędu; **proces** zombie star
 zapomniany, zatrzymany; **maszyna** podejrzana o zawieszenie; **sieć**: publiczny interfejs (krytyczny), vRack OVH i tunel danaco-vrack
 (ostrzeżenie), brak połączeń przez tunel danaco-vrack z drugim serwerem (`wg_uzgodnienie_s`) — komputer właściciela tylko jako informacja,
 bo łączy się, gdy jest włączony; **drugi serwer** dopiero po `sasiad_brak_s` sekundach bez kontaktu (pojedyncze nieudane
-odpytanie nie jest alarmem); **zadanie zaplanowane** (obszar `zadanie`, identyfikator `zadanie:<timer>:blad|zaleglosc|timer:<poziom>`): przebieg zakończony błędem to ostrzeżenie, a dla nazwy zawierającej „kopia” albo „backup” (bez względu na wielkość liter; poza `dpkg-db-backup`, kopią bazy pakietów systemu) — alarm krytyczny; włączony timer, którego zadanie nie uruchomiło się dłużej niż 2 okresy harmonogramu (plus zapas na losowe opóźnienie, co najmniej 2 min), to ostrzeżenie; timer w stanie `failed` to ostrzeżenie; wyłączone zadanie nie daje alarmów, a alarmy znikają same po udanym przebiegu; awaria usługi uruchamianej przez timer nie daje już osobnego alarmu usługi (byłby powtórzeniem); **powiadomienie** z dziennika `danaco-powiadom` z ostatnich 24 h; **aktualizacje** (tylko ostrzeżenie): poprawki bezpieczeństwa czekające
+odpytanie nie jest alarmem); **zadanie zaplanowane** (obszar `zadanie`, identyfikator `zadanie:<timer>:blad|zaleglosc|timer:<poziom>`): przebieg zakończony błędem to ostrzeżenie, a dla nazwy zawierającej „kopia” albo „backup” (bez względu na wielkość liter; poza `dpkg-db-backup`, kopią bazy pakietów systemu) — alarm krytyczny; włączony timer, którego zadanie nie uruchomiło się dłużej niż 2 okresy harmonogramu (plus zapas na losowe opóźnienie, co najmniej 2 min), to ostrzeżenie; timer w stanie `failed` to ostrzeżenie; wyłączone zadanie nie daje alarmów, a alarmy znikają same po udanym przebiegu; awaria usługi uruchamianej przez timer nie daje już osobnego alarmu usługi (byłby powtórzeniem); **powiadomienie** z dziennika `danaco-powiadom` z ostatnich 24 h; **kontrola** aplikacji (identyfikator `kontrola:<źródło>:<klucz>:<poziom>`): kontrola strażnika w stanie `blad` — alarm krytyczny, `uwaga` — ostrzeżenie, wynik starszy niż jego `waznosc_s` (`<źródło>:brak-wyniku`) albo nieczytelny (`<źródło>:plik`) — alarm krytyczny; **aktualizacje** (tylko ostrzeżenie): poprawki bezpieczeństwa czekające
 ponad 3 dni albo restart po aktualizacji czekający ponad 7 dni.
 
 ### API HTTP
