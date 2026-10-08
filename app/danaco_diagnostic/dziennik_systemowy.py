@@ -2,6 +2,9 @@
 
 Wpisy idą od najnowszego. Pierwsza odpowiedź ustala kotwicę czasu, a kolejne strony ją powtarzają, więc nowe wpisy nie
 przesuwają stron. Treść przechodzi przez maskowanie sekretów.
+
+Szukany tekst filtruje już zamaskowaną treść w tym programie, a nie `journalctl -g`: filtr po surowej treści pozwalałby
+odgadywać zamaskowane hasła i klucze znak po znaku, bo liczba trafień zdradzałaby, czy zgadnięty początek jest prawdziwy.
 """
 
 import json
@@ -14,6 +17,7 @@ from .oczyszczanie import oczysc_tekst
 from .uwierzytelnianie import BladAkcji
 
 NA_STRONE = 100
+MAKS_PRZESZUKIWANYCH = 5000
 MAKS_STRON = 20
 LIMIT_ODCZYTU_S = 30.0
 MAKS_DLUGOSC_WPISU = 700
@@ -69,14 +73,13 @@ def waliduj_parametry(parametry: dict[str, Any] | None) -> dict[str, Any]:
 def _argumenty(w: dict[str, Any], teraz: float) -> tuple[list[str], float, float]:
     koniec = w["do"] if w["do"] is not None else (w["kotwica"] if w["kotwica"] is not None else teraz)
     poczatek = w["od"] if w["od"] is not None else koniec - PRZEDZIALY_S[w["przedzial"]]
-    argv = ["journalctl", "--no-pager", "-o", "json", "-r", "-n", str(w["strona"] * NA_STRONE + 1), f"--output-fields={POLA}",
+    ile = MAKS_PRZESZUKIWANYCH if w["szukaj"] else w["strona"] * NA_STRONE + 1
+    argv = ["journalctl", "--no-pager", "-o", "json", "-r", "-n", str(ile), f"--output-fields={POLA}",
             "--since", _znacznik(poczatek), "--until", _znacznik(koniec)]
     if w["jednostka"]:
         argv += ["-u", w["jednostka"]]
     if w["poziom"] < 7:
         argv += ["-p", str(w["poziom"])]
-    if w["szukaj"]:
-        argv += ["--case-sensitive=no", "-g", re.escape(w["szukaj"])]
     return argv, poczatek, koniec
 
 
@@ -108,17 +111,21 @@ def odczytaj(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
         raise BladAkcji("blad-wykonania", str(blad)) from blad
     if kod != 0 and (kod != 1 or tekst.strip()):
         raise BladAkcji("blad-wykonania", "Nie udało się odczytać dziennika systemowego (journalctl).")
-    wpisy = []
+    wpisy, przeczytano = [], 0
+    szukane = w["szukaj"].lower()
     for linia in tekst.splitlines():
         try:
             dane = json.loads(linia)
         except ValueError:
             continue
         wiersz = _wiersz(dane) if isinstance(dane, dict) else None
-        if wiersz is not None:
+        if wiersz is None:
+            continue
+        przeczytano += 1
+        if not szukane or szukane in wiersz["tekst"].lower():
             wpisy.append(wiersz)
     od_indeksu = (w["strona"] - 1) * NA_STRONE
     return {
         "wpisy": wpisy[od_indeksu:od_indeksu + NA_STRONE], "strona": w["strona"], "jest_wiecej": len(wpisy) > od_indeksu + NA_STRONE,
-        "kotwica": iso(w["kotwica"] if w["kotwica"] is not None else koniec), "zakres": {"od": iso(poczatek), "do": iso(koniec)}, "pobrano": iso(k.teraz_unix()),
+        "przeszukano_do_limitu": bool(szukane) and przeczytano >= MAKS_PRZESZUKIWANYCH, "kotwica": iso(w["kotwica"] if w["kotwica"] is not None else koniec), "zakres": {"od": iso(poczatek), "do": iso(koniec)}, "pobrano": iso(k.teraz_unix()),
     }

@@ -28,6 +28,7 @@ ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] 
     "pomiar-wynik": dyski_szczegoly.odczytaj_wynik_pomiaru,
 }
 LIMIT_ZDALNY_S = 90.0
+ARGUMENT_PARAMETROW = "-"
 
 
 def odczytaj(k: Kontekst, nazwa: Any, parametry: Any) -> dict[str, Any]:
@@ -56,10 +57,11 @@ class OdczytySerwerow:
             raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście albo jest wyłączony.")
         if not isinstance(nazwa, str) or nazwa not in ODCZYTY:
             raise BladAkcji("zle-zadanie", "Nieznany odczyt.")
-        zlecenie = json.dumps({"odczyt": nazwa, "parametry": parametry}, ensure_ascii=False)
-        polecenie = ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, "zarzadzanie-odczyt", zlecenie]))
+        # Parametry (szukany tekst, nazwa kontenera) idą na standardowe wejście: argumenty trafiłyby do dziennika sudo i na listę procesów.
+        zlecenie = json.dumps({"odczyt": nazwa, "parametry": parametry}, ensure_ascii=False).encode("utf-8") + b"\n"
+        polecenie = ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, "zarzadzanie-odczyt", ARGUMENT_PARAMETROW]))
         try:
-            wynik = self._uruchom(polecenie, capture_output=True, timeout=LIMIT_ZDALNY_S, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL, check=False)
+            wynik = self._uruchom(polecenie, capture_output=True, timeout=LIMIT_ZDALNY_S, env=SRODOWISKO_POLECEN, input=zlecenie, check=False)
         except subprocess.TimeoutExpired as blad:
             raise BladAkcji("blad-wykonania", f"Serwer {serwer} nie odpowiedział na czas.") from blad
         except OSError as blad:

@@ -148,7 +148,7 @@ def polecenie_zadania_szczegoly(ustawienia: Ustawienia, argumenty: argparse.Name
 def polecenie_zarzadzanie_odczyt(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
     """Odczyt obszaru zarządzania zlecony przez serwer naprawczy: wynik JSON na stdout, odmowa jako JSON na stderr (kod 2)."""
     try:
-        zlecenie = json.loads(argumenty.parametry)
+        zlecenie = json.loads(_parametry_z_wejscia())
         wynik = odczyty_zarzadzania.odczytaj(Kontekst(ustawienia), zlecenie["odczyt"], zlecenie.get("parametry"))
     except BladAkcji as blad:
         json.dump({"kod": blad.kod, "komunikat": blad.komunikat}, sys.stderr, ensure_ascii=False)
@@ -210,7 +210,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     szczegoly = polecenia.add_parser("zadania-szczegoly", help="historia przebiegów i dziennik zadania zaplanowanego (JSON z polem zadanie)")
     szczegoly.add_argument("parametry", help="parametry jako obiekt JSON: {\"zadanie\": \"nazwa.timer\"}")
     odczyt = polecenia.add_parser("zarzadzanie-odczyt", help="odczyt obszaru zarządzania serwerem (JSON z polami odczyt i parametry)")
-    odczyt.add_argument("parametry", help="zlecenie jako obiekt JSON: {\"odczyt\": \"konta\", \"parametry\": {}}")
+    odczyt.add_argument("parametry", choices=("-",), help="myślnik: zlecenie (obiekt JSON z polami odczyt i parametry) jest pierwszym wierszem standardowego wejścia")
     aktualizuj = polecenia.add_parser("aktualizuj", help="zadanie aktualizacji systemu uruchamiane przez usługę (sprawdzenie listy albo instalacja)")
     aktualizuj.add_argument("rodzaj", choices=aktualizacje.RODZAJE_ZADAN)
     odwiedziny = polecenia.add_parser("odwiedziny", help="zestawienie z bazy odwiedzin tego serwera (JSON z parametrami; wynik JSON na stdout)")

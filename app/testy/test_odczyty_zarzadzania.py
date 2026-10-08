@@ -50,15 +50,15 @@ class TestOdczytuNaInnymSerwerze(PrzypadekZKatalogiem):
         ])
         return oz.OdczytySerwerow(lambda: ustawienia, uruchom), wywolania
 
-    def test_odczyt_przez_ssh_z_cytowanym_zleceniem(self) -> None:
+    def test_odczyt_przez_ssh_ze_zleceniem_na_standardowym_wejsciu(self) -> None:
         serwisy, wywolania = self.odczyt(FalszywyProces(0, json.dumps({"konta": []}).encode()))
         self.assertEqual(serwisy.odczytaj("danaco-server", "konta", {"szukaj": "x'; reboot #"}), {"konta": []})
         polecenie, nazwane = wywolania[0]
         self.assertEqual(polecenie[:5], ["setpriv", "--reuid", "admin", "--regid", "admin"])
         zdalne = polecenie[-1]
-        self.assertTrue(zdalne.startswith("sudo -n /usr/local/sbin/danaco-diagnostic zarzadzanie-odczyt "))
-        self.assertIn("reboot", zdalne)
-        self.assertNotIn("'; reboot", zdalne.replace("'\"'\"'", ""))
+        self.assertEqual(zdalne, "sudo -n /usr/local/sbin/danaco-diagnostic zarzadzanie-odczyt -")
+        self.assertEqual(json.loads(nazwane["input"]), {"odczyt": "konta", "parametry": {"szukaj": "x'; reboot #"}})
+        self.assertNotIn("reboot", " ".join(polecenie))
         self.assertEqual(nazwane["timeout"], oz.LIMIT_ZDALNY_S)
 
     def test_odmowa_drugiego_serwera_jest_przekazana(self) -> None:
@@ -100,8 +100,9 @@ class TestOdczytuNaInnymSerwerze(PrzypadekZKatalogiem):
 class TestPoleceniaPowloki(PrzypadekZKatalogiem):
     def wywolaj(self, parametry: str, **atrapa: Any) -> tuple[int, str, str]:
         wyjscie, bledy = io.StringIO(), io.StringIO()
-        with mock.patch.object(oz, "odczytaj", **atrapa), contextlib.redirect_stdout(wyjscie), contextlib.redirect_stderr(bledy):
-            kod = polecenia.polecenie_zarzadzanie_odczyt(ustawienia_probne(self.katalog), argparse.Namespace(parametry=parametry))
+        wejscie = io.TextIOWrapper(io.BytesIO(parametry.encode("utf-8") + b"\n"))
+        with mock.patch.object(oz, "odczytaj", **atrapa), mock.patch("sys.stdin", wejscie), contextlib.redirect_stdout(wyjscie), contextlib.redirect_stderr(bledy):
+            kod = polecenia.polecenie_zarzadzanie_odczyt(ustawienia_probne(self.katalog), argparse.Namespace(parametry="-"))
         return kod, wyjscie.getvalue(), bledy.getvalue()
 
     def test_wynik_json_na_stdout(self) -> None:
@@ -119,9 +120,13 @@ class TestPoleceniaPowloki(PrzypadekZKatalogiem):
                 self.assertEqual((kod, json.loads(bledy)["kod"]), (KOD_ODMOWY, "zle-zadanie"))
 
     def test_polecenie_jest_w_parserze(self) -> None:
-        argumenty = polecenia.zbuduj_parser().parse_args(["zarzadzanie-odczyt", '{"odczyt": "konta"}'])
+        argumenty = polecenia.zbuduj_parser().parse_args(["zarzadzanie-odczyt", "-"])
         self.assertEqual(argumenty.polecenie, "zarzadzanie-odczyt")
         self.assertIn("zarzadzanie-odczyt", polecenia.POLECENIA)
+
+    def test_parametry_nie_moga_byc_argumentem_polecenia(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            polecenia.zbuduj_parser().parse_args(["zarzadzanie-odczyt", '{"odczyt": "konta"}'])
 
 
 if __name__ == "__main__":

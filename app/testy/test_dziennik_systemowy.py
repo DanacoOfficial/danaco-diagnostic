@@ -78,9 +78,10 @@ class TestPolecenia(PodstawaDziennika):
         argv = self.wywolania[0]
         self.assertEqual(argv[argv.index("-u") + 1], "ssh.service")
         self.assertEqual(argv[argv.index("-p") + 1], "3")
-        self.assertEqual(argv[argv.index("-g") + 1], r"błąd\ \(x\)\+")
-        self.assertIn("--case-sensitive=no", argv)
-        self.assertEqual(argv[6], "301")
+        self.assertEqual(argv[6], str(ds.MAKS_PRZESZUKIWANYCH))
+        for opcja in ("-g", "--grep", "--case-sensitive=no"):
+            self.assertNotIn(opcja, argv)
+        self.assertNotIn("błąd (x)+", " ".join(argv))
         self.assertEqual(argv[argv.index("--since") + 1], "2026-10-07 06:00:00 UTC")
 
     def test_szukany_tekst_nie_trafia_do_powloki(self) -> None:
@@ -126,6 +127,31 @@ class TestWynikow(PodstawaDziennika):
         druga = self.odczyt({"strona": 2, "kotwica": pierwsza["kotwica"]})
         self.assertEqual((len(druga["wpisy"]), druga["jest_wiecej"], druga["wpisy"][0]["tekst"]), (51, False, "wpis 101"))
         self.assertEqual(self.wywolania[-1][6], "201")
+
+    def test_szukanie_filtruje_zamaskowana_tresc_a_nie_surowa(self) -> None:
+        self.odpowiedz = (0, jako_json([
+            wpis(1, "logowanie password=tajne123 udane"), wpis(2, "zwykły wpis"), wpis(3, "inny wpis z tajne123 w treści"),
+        ]))
+        for szukane in ("tajne123", "TAJNE", "tajne1"):
+            with self.subTest(szukane=szukane):
+                wynik = self.odczyt({"szukaj": szukane})
+                self.assertEqual([w["tekst"] for w in wynik["wpisy"]], ["inny wpis z tajne123 w treści"])
+        wynik = self.odczyt({"szukaj": "logowanie"})
+        self.assertEqual(len(wynik["wpisy"]), 1)
+        self.assertNotIn("tajne123", wynik["wpisy"][0]["tekst"])
+        self.assertEqual(self.odczyt({"szukaj": "password=tajne123"})["wpisy"], [])
+
+    def test_szukanie_bez_rozrozniania_wielkosci_i_ze_znakami_specjalnymi(self) -> None:
+        self.odpowiedz = (0, jako_json([wpis(1, "Błąd (x)+ w module"), wpis(2, "nic")]))
+        self.assertEqual([w["tekst"] for w in self.odczyt({"szukaj": "BŁĄD (X)+"})["wpisy"]], ["Błąd (x)+ w module"])
+
+    def test_szukanie_stronicuje_przefiltrowane_wpisy_i_ostrzega_o_limicie(self) -> None:
+        self.odpowiedz = (0, jako_json([wpis(i, f"trafienie {i}" if i % 2 else f"pudło {i}") for i in range(1, 402)]))
+        druga = self.odczyt({"szukaj": "trafienie", "strona": 2})
+        self.assertEqual((len(druga["wpisy"]), druga["jest_wiecej"], druga["przeszukano_do_limitu"]), (100, True, False))
+        self.odpowiedz = (0, jako_json([wpis(i, "trafienie") for i in range(1, ds.MAKS_PRZESZUKIWANYCH + 1)]))
+        self.assertTrue(self.odczyt({"szukaj": "trafienie"})["przeszukano_do_limitu"])
+        self.assertFalse(self.odczyt({})["przeszukano_do_limitu"])
 
     def test_brak_wpisow_to_pusta_strona(self) -> None:
         self.odpowiedz = (1, "")

@@ -1,5 +1,7 @@
 import json
 import os
+import stat
+import threading
 import time
 import unittest
 from typing import Any
@@ -127,6 +129,53 @@ class TestPomiaru(PodstawaDyskow):
         os.utime(stary, (time.time() - 7200, time.time() - 7200))
         self.start()
         self.assertFalse(stary.exists())
+
+    def test_katalog_wynikow_jest_dostepny_tylko_dla_wlasciciela(self) -> None:
+        katalog = self.korzen / ds.KATALOG_POMIAROW
+        katalog.mkdir(parents=True, mode=0o755)
+        self.start()
+        self.assertEqual(stat.S_IMODE(katalog.stat().st_mode), 0o700)
+
+    def test_jednoczesne_starty_uruchamiaja_tylko_jeden_pomiar(self) -> None:
+        wyniki: list[Any] = []
+
+        def start() -> None:
+            try:
+                wyniki.append(self.start())
+            except BladAkcji as blad:
+                wyniki.append(blad)
+
+        watki = [threading.Thread(target=start) for _ in range(8)]
+        for watek in watki:
+            watek.start()
+        for watek in watki:
+            watek.join()
+        self.assertEqual(len([w for w in wyniki if isinstance(w, dict)]), 1)
+        self.assertEqual(len([a for a in self.polecenia if a[0] == "systemd-run"]), 1)
+        self.assertEqual(len(list((self.korzen / ds.KATALOG_POMIAROW).glob("*.meta"))), 1)
+
+    def test_sprzatanie_okresowe_usuwa_stare_wyniki_przy_pierwszej_probce_i_potem_rzadko(self) -> None:
+        katalog = self.korzen / ds.KATALOG_POMIAROW
+        katalog.mkdir(parents=True)
+        k = self.kontekst_dyskow()
+        for nazwa in ("a" * 12, "b" * 12):
+            stary = katalog / f"{nazwa}.txt"
+            stary.write_text("x", encoding="utf-8")
+            os.utime(stary, (time.time() - 7200, time.time() - 7200))
+            if nazwa[0] == "a":
+                ds.sprzatnij_okresowo(k)
+                self.assertFalse(stary.exists())
+        ds.sprzatnij_okresowo(k)
+        self.assertTrue((katalog / ("b" * 12 + ".txt")).exists())
+        k.poprzednia["pomiary_sprzatnieto"] -= ds.INTERWAL_SPRZATANIA_S + 1
+        ds.sprzatnij_okresowo(k)
+        self.assertFalse((katalog / ("b" * 12 + ".txt")).exists())
+
+    def test_jednostka_ma_staly_opis_bez_sciezki(self) -> None:
+        self.start("/dane/podkatalog")
+        argv = next(a for a in self.polecenia if a[0] == "systemd-run")
+        opis = next(a for a in argv if a.startswith("--description="))
+        self.assertNotIn("podkatalog", opis)
 
     def test_wynik_gotowy_z_udzialami(self) -> None:
         identyfikator = self.start()["id"]

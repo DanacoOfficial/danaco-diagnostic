@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from . import dyski_szczegoly
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .aplikacja import Aplikacja
@@ -159,6 +160,7 @@ class Usluga:
         k.sasiedzi = self.sasiedzi.informacje()
         k.sekcja_stron = self.monitor_stron.sekcja
         stan = modul_stanu.zbierz_serwer(k, self.trend)
+        dyski_szczegoly.sprzatnij_okresowo(k)
         tresc = json.dumps(stan, ensure_ascii=False, separators=(",", ":"))
         zapisz_atomowo(self.ustawienia.katalog_stanu / NAZWA_PLIKU_STANU, tresc, 0o644)
         with self._blokada:

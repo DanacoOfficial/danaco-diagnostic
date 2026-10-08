@@ -4,11 +4,14 @@ Pomiar katalogu bywa długi, więc działa jako osobna jednostka systemd z niski
 zapisuje do pliku w /run. Dzięki temu zostaje także wtedy, gdy zapytanie o niego idzie do drugiego serwera przez SSH.
 """
 
+import contextlib
+import fcntl
 import json
 import os
 import re
 import secrets
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +22,8 @@ KATALOG_POMIAROW = "run/danaco-diagnostic/du"
 LIMIT_POMIARU_S = 90
 POPRAWKA_JEDNOSTKI_S = 15
 MAKS_WIEK_PLIKU_POMIARU_S = 3600
+INTERWAL_SPRZATANIA_S = 600.0
+PLIK_ZAMKA = ".zamek"
 MAKS_WPISOW_WYNIKU = 40
 MAKS_MONTOWAN = 200
 MAKS_DLUGOSC_SCIEZKI = 400
@@ -120,31 +125,58 @@ def _sciezka(k: Kontekst, wartosc: Any) -> str:
     return znormalizowana
 
 
+def sprzatnij_okresowo(k: Kontekst) -> None:
+    """Usuwa stare wyniki pomiarów przy pierwszej próbce stanu po starcie usługi, a potem co kilka minut."""
+    ostatnio = k.poprzednia.get("pomiary_sprzatnieto")
+    if ostatnio is not None and time.monotonic() - ostatnio < INTERWAL_SPRZATANIA_S:
+        return
+    k.poprzednia["pomiary_sprzatnieto"] = time.monotonic()
+    _sprzatnij(_katalog(k), time.time())
+
+
+@contextlib.contextmanager
+def _zamek_pomiaru(katalog: Path) -> Iterator[None]:
+    """Dwa jednoczesne starty pomiaru nie mogą oba uznać, że żaden nie trwa: sprawdzenie i zapis opisu idą pod wspólnym zamkiem."""
+    with open(katalog / PLIK_ZAMKA, "a", encoding="utf-8") as plik:
+        fcntl.flock(plik, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(plik, fcntl.LOCK_UN)
+
+
+def _przygotuj_katalog(katalog: Path) -> None:
+    katalog.mkdir(parents=True, exist_ok=True)
+    # Wyniki zawierają ścieżki katalogów serwera, więc czyta je wyłącznie konto usługi.
+    katalog.chmod(0o700)
+
+
 def rozpocznij_pomiar(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
     sciezka = _sciezka(k, (parametry or {}).get("sciezka"))
     katalog = _katalog(k)
-    katalog.mkdir(parents=True, exist_ok=True)
+    _przygotuj_katalog(katalog)
     teraz = k.teraz_unix()
     _sprzatnij(katalog, time.time())
-    if _trwa_inny_pomiar(katalog, teraz):
-        raise BladAkcji("cel-niedozwolony", "Inny pomiar katalogu już trwa. Poczekaj na jego koniec.")
     identyfikator = secrets.token_hex(6)
     opis_pomiaru = katalog / f"{identyfikator}.meta"
-    opis_pomiaru.write_text(json.dumps({"sciezka": sciezka, "start": teraz}), encoding="utf-8")
     plik = f"/{KATALOG_POMIAROW}/{identyfikator}.txt"
     skrypt = f'timeout {LIMIT_POMIARU_S} du -x -B1 --max-depth=1 -- "$1"; echo "{KONIEC}$?"'
-    try:
-        kod, _ = k.uruchom([
-            "systemd-run", "--quiet", "--collect", f"--unit=danaco-diagnostic-du-{identyfikator}", f"--property=StandardOutput=file:{plik}",
-            "--property=StandardError=null", "--property=Nice=19", "--property=IOSchedulingClass=idle",
-            f"--property=RuntimeMaxSec={LIMIT_POMIARU_S + POPRAWKA_JEDNOSTKI_S}", "--", "sh", "-c", skrypt, "sh", sciezka,
-        ], LIMIT_POLECENIA_S)
-    except BladZrodla as blad:
-        opis_pomiaru.unlink(missing_ok=True)
-        raise BladAkcji("blad-wykonania", str(blad)) from blad
-    if kod != 0:
-        opis_pomiaru.unlink(missing_ok=True)
-        raise BladAkcji("blad-wykonania", "Nie udało się uruchomić pomiaru katalogu.")
+    with _zamek_pomiaru(katalog):
+        if _trwa_inny_pomiar(katalog, teraz):
+            raise BladAkcji("cel-niedozwolony", "Inny pomiar katalogu już trwa. Poczekaj na jego koniec.")
+        opis_pomiaru.write_text(json.dumps({"sciezka": sciezka, "start": teraz}), encoding="utf-8")
+        try:
+            kod, _ = k.uruchom([
+                "systemd-run", "--quiet", "--collect", f"--unit=danaco-diagnostic-du-{identyfikator}", "--description=danaco-diagnostic: pomiar katalogu",
+                f"--property=StandardOutput=file:{plik}", "--property=StandardError=null", "--property=Nice=19", "--property=IOSchedulingClass=idle",
+                f"--property=RuntimeMaxSec={LIMIT_POMIARU_S + POPRAWKA_JEDNOSTKI_S}", "--", "sh", "-c", skrypt, "sh", sciezka,
+            ], LIMIT_POLECENIA_S)
+        except BladZrodla as blad:
+            opis_pomiaru.unlink(missing_ok=True)
+            raise BladAkcji("blad-wykonania", str(blad)) from blad
+        if kod != 0:
+            opis_pomiaru.unlink(missing_ok=True)
+            raise BladAkcji("blad-wykonania", "Nie udało się uruchomić pomiaru katalogu.")
     return {"id": identyfikator, "sciezka": sciezka, "limit_s": LIMIT_POMIARU_S}
 
 

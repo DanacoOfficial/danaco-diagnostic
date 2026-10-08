@@ -2,12 +2,13 @@
 
 Jednostka usługi ma `ProtectSystem=full`, więc /etc i /usr są dla niej tylko do odczytu, a konta, zapora i grupy
 zapisują właśnie tam. Polecenie uruchomione przez `systemd-run` działa w osobnej jednostce menedżera systemd, bez tych
-ograniczeń. Wynik zawiera także komunikaty błędów, bo to one tłumaczą właścicielowi odmowę systemu.
+ograniczeń. Opis jednostki jest stały, bo domyślnie systemd opisuje jednostkę całym poleceniem (z nazwą konta czy komentarzem reguły)
+i zapisuje go w dzienniku. Wynik zawiera także komunikaty błędów, bo to one tłumaczą właścicielowi odmowę systemu.
 """
 
 from .kontekst import Kontekst
 
-POLECENIE_POZA_PIASKOWNICA = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", "--setenv=LC_ALL=C")
+POLECENIE_POZA_PIASKOWNICA = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", "--setenv=LC_ALL=C", "--description=danaco-diagnostic: zarzadzanie serwerem")
 LIMIT_DOMYSLNY_S = 30.0
 
 
