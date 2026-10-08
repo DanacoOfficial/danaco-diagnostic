@@ -13,6 +13,7 @@ from typing import Any
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .aplikacja import Aplikacja
+from .asystent import Asystent
 from .dodawanie_serwerow import DodawanieSerwerow
 from .dziennik import dziennik
 from .kontekst import Kontekst
@@ -73,6 +74,7 @@ class Usluga:
         self.strona = Strona(ustawienia)
         self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
         self.odwiedziny = Odwiedziny(lambda: self.ustawienia)
+        self.asystent = Asystent(lambda: self.ustawienia, self.stan_zbiorczy_json)
         self.podglady_uprawnien = PodgladyUprawnien()
         self.zarzadzanie_poczta = PocztaSerwerow(lambda: self.ustawienia, self.sasiedzi)
         self.zadania_serwerow = ZadaniaSerwerow(lambda: self.ustawienia)
@@ -237,6 +239,7 @@ class Usluga:
         """Zatrzymuje serwery, połączenia z sąsiadami i wątki; czeka (do 5 s), aż wątki skończą rozpoczętą pracę,
         żeby po powrocie nie zapisywały już plików stanu ani strony."""
         self._zatrzymaj.set()
+        self.asystent.zatrzymaj()
         self.odwiedziny.zatrzymaj()
         for serwer in self._serwery:
             serwer.shutdown()

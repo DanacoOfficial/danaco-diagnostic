@@ -62,7 +62,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
-    "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione", "odwiedziny", "zarzadzanie_poczta",
+    "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione", "odwiedziny", "zarzadzanie_poczta", "asystent",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
 }
@@ -87,6 +87,13 @@ ODWIEDZINY_POLA = {
     "retencja_dni", "co_ile_s", "geolokalizacja", "search_console",
 }
 SEARCH_CONSOLE_POLA = {"klucz", "wlasciwosci", "uzupelnienie_dni", "opoznienie_dni"}
+ASYSTENT_POLA = {"wlaczony", "uzytkownik", "claude", "tokeny", "katalog_roboczy", "model", "wysilek", "limit_czasu_s", "maks_krokow", "program", "ukryte", "mowa"}
+MOWA_POLA = {"wlaczona", "python_rozpoznawania", "model_rozpoznawania", "piper", "glos", "limit_czasu_s"}
+KATALOG_PROGRAMOW = Path("/danaco-nexus/danaco-programs")
+TOKENY_ASYSTENTA_DOMYSLNE = Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/produkcja/dane/claude-profil/oauth-tokeny")
+WYSILKI_ASYSTENTA = ("low", "medium", "high", "xhigh", "max")
+WZOR_UZYTKOWNIKA = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+WZOR_MODELU = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 WITRYNY_DOMYSLNE = (
     "www.danaco-group.pl", "danaco-group.pl", "e-kancelaria.app", "www.e-kancelaria.app", "danaco-lex.pl", "www.danaco-lex.pl",
     "danaco-nexus.pl", "www.danaco-nexus.pl", "nexus.danaco-nexus.pl",
@@ -216,6 +223,39 @@ class SearchConsole:
 
 
 @dataclass(frozen=True)
+class Mowa:
+    """Rozpoznawanie mowy (faster-whisper) i synteza (Piper) dla asystenta; programy Danaco uruchamiane na koncie asystenta."""
+
+    wlaczona: bool = True
+    python_rozpoznawania: Path = KATALOG_PROGRAMOW / "dzwiek" / "mowa" / "srodowisko" / "bin" / "python"
+    model_rozpoznawania: Path = KATALOG_PROGRAMOW / "modele" / "whisper-large-v3-turbo"
+    piper: Path = KATALOG_PROGRAMOW / "dzwiek" / "lektor" / "piper" / "program" / "piper"
+    glos: Path = KATALOG_PROGRAMOW / "modele" / "piper" / "pl_PL-gosia-medium.onnx"
+    limit_czasu_s: int = 90
+
+
+@dataclass(frozen=True)
+class Asystent:
+    """Asystent AI: Claude Code uruchamiany przez usługę na koncie bez uprawnień administratora, tylko do odczytu.
+
+    `tokeny` to katalog plików z tokenami kont Claude właściciela (po jednym na plik); usługa czyta tylko ich nazwy,
+    a token przekazuje procesowi asystenta przez wejście, nie przez argumenty ani zmienne środowiska."""
+
+    wlaczony: bool = False
+    uzytkownik: str = "danaco-nexus"
+    claude: Path = Path("/danaco-nexus/danaco-services/claude-code/bin/claude")
+    tokeny: Path = TOKENY_ASYSTENTA_DOMYSLNE
+    katalog_roboczy: Path = Path("/run/danaco-diagnostic/asystent")
+    model: str = "claude-sonnet-5"
+    wysilek: str = "low"
+    limit_czasu_s: int = 300
+    maks_krokow: int = 20
+    program: tuple[str, ...] = ("/usr/local/sbin/danaco-diagnostic",)
+    ukryte: tuple[Path, ...] = (Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/produkcja"), Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/przedsionek"), Path("/danaco-nexus/danaco-user"), Path("/root"))
+    mowa: Mowa = field(default_factory=Mowa)
+
+
+@dataclass(frozen=True)
 class Odwiedziny:
     """Statystyki odwiedzin z dzienników Caddy tego serwera (wyłączone, dopóki ustawienia tego nie włączą)."""
 
@@ -268,6 +308,7 @@ class Ustawienia:
     profil: Path = Path("/etc/danaco/danaco-diagnostic/wlasciciel.json")
     strony: Strony = field(default_factory=Strony)
     odwiedziny: Odwiedziny = field(default_factory=Odwiedziny)
+    asystent: Asystent = field(default_factory=Asystent)
 
     @property
     def katalog_odwiedzin(self) -> Path:
@@ -708,6 +749,59 @@ def _odwiedziny(dane: Any) -> Odwiedziny:
     )
 
 
+def _mowa(dane: Any) -> Mowa:
+    if dane is None:
+        return Mowa()
+    if not isinstance(dane, dict) or set(dane) - MOWA_POLA:
+        raise _blad("asystent.mowa", "musi być obiektem ze znanymi polami")
+    domyslna = Mowa()
+    if not isinstance(dane.get("wlaczona", True), bool):
+        raise _blad("asystent.mowa.wlaczona", "musi być wartością true albo false")
+    return Mowa(
+        wlaczona=dane.get("wlaczona", domyslna.wlaczona),
+        python_rozpoznawania=_sciezka(dane, "python_rozpoznawania", domyslna.python_rozpoznawania),
+        model_rozpoznawania=_sciezka(dane, "model_rozpoznawania", domyslna.model_rozpoznawania),
+        piper=_sciezka(dane, "piper", domyslna.piper),
+        glos=_sciezka(dane, "glos", domyslna.glos),
+        limit_czasu_s=int(_liczba(dane, "limit_czasu_s", domyslna.limit_czasu_s, 10, 600)),
+    )
+
+
+def _asystent(dane: Any) -> Asystent:
+    if dane is None:
+        return Asystent()
+    if not isinstance(dane, dict) or set(dane) - ASYSTENT_POLA:
+        nieznane = ", ".join(sorted(set(dane) - ASYSTENT_POLA)) if isinstance(dane, dict) else ""
+        raise _blad("asystent", "musi być obiektem ze znanymi polami" + (f" (nieznane: {nieznane})" if nieznane else ""))
+    domyslny = Asystent()
+    if not isinstance(dane.get("wlaczony", False), bool):
+        raise _blad("asystent.wlaczony", "musi być wartością true albo false")
+    uzytkownik = _tekst(dane, "uzytkownik", domyslny.uzytkownik)
+    if not WZOR_UZYTKOWNIKA.match(uzytkownik) or uzytkownik == "root":
+        raise _blad("asystent.uzytkownik", "musi być nazwą konta bez uprawnień administratora (nie root)")
+    model = _tekst(dane, "model", domyslny.model)
+    if not WZOR_MODELU.match(model):
+        raise _blad("asystent.model", "musi być nazwą modelu Claude")
+    wysilek = _tekst(dane, "wysilek", domyslny.wysilek)
+    if wysilek not in WYSILKI_ASYSTENTA:
+        raise _blad("asystent.wysilek", f"musi być jedną z wartości: {', '.join(WYSILKI_ASYSTENTA)}")
+    program = _lista_tekstow(dane, "program", domyslny.program)
+    return Asystent(
+        ukryte=_sciezki(dane, "ukryte", domyslny.ukryte, "asystent"),
+        wlaczony=dane.get("wlaczony", domyslny.wlaczony),
+        uzytkownik=uzytkownik,
+        claude=_sciezka(dane, "claude", domyslny.claude),
+        tokeny=_sciezka(dane, "tokeny", domyslny.tokeny),
+        katalog_roboczy=_sciezka(dane, "katalog_roboczy", domyslny.katalog_roboczy),
+        model=model,
+        wysilek=wysilek,
+        limit_czasu_s=int(_liczba(dane, "limit_czasu_s", domyslny.limit_czasu_s, 30, 1800)),
+        maks_krokow=int(_liczba(dane, "maks_krokow", domyslny.maks_krokow, 1, 60)),
+        program=program,
+        mowa=_mowa(dane.get("mowa")),
+    )
+
+
 def z_slownika(dane: Any) -> Ustawienia:
     if not isinstance(dane, dict):
         raise BladUstawien("Ustawienia: plik musi zawierać obiekt JSON.")
@@ -767,6 +861,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         klucz_serwerow=_sciezka(dane, "klucz_serwerow", Path("/etc/danaco/danaco-diagnostic/klucz-serwerow")),
         katalog_stanu=_sciezka(dane, "katalog_stanu", Path("/run/danaco-diagnostic")),
         odwiedziny=_odwiedziny(dane.get("odwiedziny")),
+        asystent=_asystent(dane.get("asystent")),
     )
 
 

@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 from . import WERSJA_KONTRAKTU, wersja_programu
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
+from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
 from .pliki_serwerow import zamknij_wyjscia
 from .podglady_uprawnien import POLA_ZMIANY, WAZNOSC_S
@@ -27,6 +28,9 @@ MAKS_TRESC_B = 16 * 1024
 # Zapis pliku tekstowego z eksploratora: do 2 MiB tekstu, w JSON nawet kilka razy więcej przez znaki ucieczki.
 # Brama Caddy przepuszcza w tej trasie 12 MB (12 000 000 B); limit usługi jest mniejszy, więc odmowę zawsze daje usługa z czytelnym komunikatem.
 MAKS_TRESC_ZAPISU_B = 11 * 1000 * 1000
+# Brama Caddy przepuszcza w pozostałych trasach 64 KB (65 536 B), więc pytania i nagrania asystenta mieszczą się poniżej tej granicy.
+MAKS_TRESC_ASYSTENTA_B = 60 * 1000
+MAKS_NAGRANIA_ASYSTENTA_B = 60 * 1000
 LIMIT_WYSYLANIA_S = 600
 LIMIT_SZUKANIA_S = 60
 LIMIT_KOSZA_S = 60
@@ -135,6 +139,12 @@ STATUSY_BLEDOW = {
     "cloudflare-odmowa": HTTPStatus.BAD_GATEWAY,
     "cloudflare-blad": HTTPStatus.BAD_GATEWAY,
     "cloudflare-niedostepny": HTTPStatus.BAD_GATEWAY,
+    "asystent-niedostepny": HTTPStatus.SERVICE_UNAVAILABLE,
+    "asystent-zajety": HTTPStatus.CONFLICT,
+    "brak-kont": HTTPStatus.SERVICE_UNAVAILABLE,
+    "mowa-wylaczona": HTTPStatus.SERVICE_UNAVAILABLE,
+    "mowa-zajeta": HTTPStatus.CONFLICT,
+    "mowa-blad": HTTPStatus.BAD_GATEWAY,
 }
 OPERACJE_POCZTY_ODCZYTU = ("przeglad", "domena-dns", "foldery", "wiadomosci", "wiadomosc")
 OPERACJE_ODCZYTU_CUDZEJ_POCZTY = frozenset({"foldery", "wiadomosci", "wiadomosc"})
@@ -747,6 +757,54 @@ class Obsluga(BaseHTTPRequestHandler):
         self._dziennik_poczty("cloudflare-" + operacja, cel, None)
         self._json({"ok": True, **wynik})
 
+    # --- asystent AI -------------------------------------------------------------------------------
+
+    def _asystent_stan(self) -> None:
+        self._wymagaj_sesji(aktywnosc=False)
+        self._json(self.usluga.asystent.widok_stanu())
+
+    def _asystent_zapytanie(self) -> None:
+        """Odpowiedź asystenta jako strumień zdarzeń (text/event-stream); kończy się zdarzeniem `koniec` albo `blad`."""
+        zadanie = self._zadanie_akcji("asystent", MAKS_TRESC_ASYSTENTA_B)
+        self._wymagaj_sesji(aktywnosc=True)
+        przebieg = self.usluga.asystent.rozpocznij(przygotuj_zapytanie(zadanie))
+        try:
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Connection", "close")
+            self.send_header("X-Accel-Buffering", "no")
+            for nazwa, wartosc in NAGLOWKI_STALE + tuple(self._naglowki_cors()):
+                self.send_header(nazwa, wartosc)
+            self.end_headers()
+            for zdarzenie in przebieg.zdarzenia():
+                self.wfile.write(b"data: " + json.dumps(zdarzenie, ensure_ascii=False).encode("utf-8") + b"\n\n")
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            pass
+        finally:
+            przebieg.zakoncz()
+
+    def _asystent_zatrzymaj(self) -> None:
+        self._zadanie_akcji("asystent")
+        self._wymagaj_sesji(aktywnosc=True)
+        self._json({"ok": True, "zatrzymano": self.usluga.asystent.zatrzymaj()})
+
+    def _asystent_rozpoznaj(self) -> None:
+        self._sprawdz_zrodlo_post()
+        self._wymagaj_sesji(aktywnosc=True)
+        dlugosc = self.headers.get("Content-Length", "")
+        if not _liczba_ascii(dlugosc) or not 0 < int(dlugosc) <= MAKS_NAGRANIA_ASYSTENTA_B:
+            raise BladAkcji("zle-zadanie", "Nagranie jest puste albo za długie.")
+        self._json({"ok": True, "tekst": self.usluga.asystent.rozpoznaj(self.rfile.read(int(dlugosc)))})
+
+    def _asystent_mowa(self) -> None:
+        zadanie = self._zadanie_akcji("asystent", MAKS_TRESC_ASYSTENTA_B)
+        self._wymagaj_sesji(aktywnosc=True)
+        tekst = zadanie.get("tekst")
+        if not isinstance(tekst, str):
+            raise BladAkcji("zle-zadanie", "Brakuje tekstu do przeczytania.")
+        self._wyslij(HTTPStatus.OK, self.usluga.asystent.syntezuj(tekst), "audio/wav")
+
     # --- odwiedziny ------------------------------------------------------------------------------
 
     def _odwiedziny(self, nazwa: str) -> None:
@@ -891,6 +949,11 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/odwiedziny/wizyty"): lambda: self._odwiedziny("wizyty"),
             ("GET", "/api/odwiedziny/wizyta"): lambda: self._odwiedziny("wizyta"),
             ("GET", "/api/odwiedziny/google"): lambda: self._odwiedziny("google"),
+            ("GET", "/api/asystent/stan"): self._asystent_stan,
+            ("POST", "/api/asystent/zapytanie"): self._asystent_zapytanie,
+            ("POST", "/api/asystent/zatrzymaj"): self._asystent_zatrzymaj,
+            ("POST", "/api/asystent/rozpoznaj"): self._asystent_rozpoznaj,
+            ("POST", "/api/asystent/mowa"): self._asystent_mowa,
             ("POST", "/api/sesja/aktywnosc"): self._aktywnosc,
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,
             **{("GET", sciezka): lambda sciezka=sciezka: self._plik_aplikacji(sciezka) for sciezka in PLIKI_APLIKACJI},

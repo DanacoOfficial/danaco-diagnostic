@@ -1,4 +1,4 @@
-"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, poczta, zadania-szczegoly, sprawdz, aktualizuj, odwiedziny."""
+"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, poczta, zadania-szczegoly, sprawdz, aktualizuj, odwiedziny, asystent."""
 
 import argparse
 import functools
@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
-from . import aktualizacje, eksplorator, kosz_wpisy, uprawnienia, zadania_szczegoly, zarzadzanie_poczta
+from . import aktualizacje, asystent_proces, eksplorator, kosz_wpisy, uprawnienia, zadania_szczegoly, zarzadzanie_poczta
 from . import odwiedziny as modul_odwiedzin
 from . import stan as modul_stanu
 from .akcje import Akcje
@@ -198,6 +198,8 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     odwiedziny = polecenia.add_parser("odwiedziny", help="zestawienie z bazy odwiedzin tego serwera (JSON z parametrami; wynik JSON na stdout)")
     odwiedziny.add_argument("zestawienie", choices=("witryny", "przeglad", "wizyty", "wizyta"))
     odwiedziny.add_argument("parametry", help="parametry zestawienia jako obiekt JSON")
+    asystent = polecenia.add_parser("asystent", help="proces asystenta AI (Claude Code, tylko odczyt); uruchamia go usługa na koncie bez uprawnień administratora")
+    asystent.add_argument("parametry", choices=("-",), help="myślnik: parametry są pierwszym wierszem standardowego wejścia, token drugim")
     return parser
 
 
@@ -217,6 +219,9 @@ POLECENIA = {
 
 def main(argv: list[str] | None = None) -> int:
     argumenty = zbuduj_parser().parse_args(argv)
+    if argumenty.polecenie == "asystent":
+        # Proces asystenta działa na koncie, które nie czyta ustawień usługi, więc obchodzi ich wczytanie.
+        return asystent_proces.main()
     ustawienia = _wczytaj_ustawienia(argumenty.ustawienia)
     return POLECENIA[argumenty.polecenie](ustawienia, argumenty)
 
