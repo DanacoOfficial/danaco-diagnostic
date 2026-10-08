@@ -21,12 +21,37 @@ lacznik:x:1011:1011::/home/lacznik:/bin/bash
 daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
 """
 GROUP = """root:x:0:
+users:x:100:
 sudo:x:27:admin
 docker:x:116:admin,jan
+kvm:x:36:
 admin:x:1001:
 jan:x:1005:
 ola:x:1006:
+danaco-usluga:x:1010:
+lacznik:x:1011:
 druzyna:x:1100:
+ekran:x:1300:
+operatorzy:x:1400:
+nieuzywana:x:1450:
+szefowie:x:1600:
+wielowierszowa:x:1700:
+komentarz:x:1800:
+"""
+SUDOERS = """Defaults env_reset
+User_Alias OPERATORZY = %operatorzy, ola
+User_Alias NIEUZYWANY = %nieuzywana
+# %komentarz ALL=(ALL) ALL
+root ALL=(ALL:ALL) ALL
+%admin ALL=(ALL) ALL
+%sudo ALL=(ALL:ALL) ALL
+OPERATORZY ALL=(ALL) NOPASSWD: ALL
+jan ALL=(%druzyna) /bin/ls
+@includedir /etc/sudoers.d
+"""
+SUDOERS_DODATKOWE = """%#1600 ALL=(ALL) ALL
+%wielowierszowa \\
+    ALL=(ALL) ALL
 """
 SHADOW = """root:*:20000:0:99999:7:::
 admin:$6$abc:20000:0:99999:7:::
@@ -58,7 +83,7 @@ class PodstawaKont(PodstawaZarzadzania):
             self.katalog, haslo_modul=str(self.modul), sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "lacznik"}],
         )
         self.akcje = Akcje(self.u, self.uw, self.sasiedzi, wykonawca=self.wykonawca, korzen=self.korzen)
-        for plik, tresc in (("etc/passwd", PASSWD), ("etc/group", GROUP), ("etc/shadow", SHADOW), ("etc/shells", SHELLS)):
+        for plik, tresc in (("etc/passwd", PASSWD), ("etc/group", GROUP), ("etc/shadow", SHADOW), ("etc/shells", SHELLS), ("etc/sudoers", SUDOERS), ("etc/sudoers.d/dodatkowe", SUDOERS_DODATKOWE)):
             zapisz(self.korzen, plik, tresc)
         lastlog = bytearray(ks.ROZMIAR_WPISU_LASTLOG * 1010)
         lastlog[1005 * ks.ROZMIAR_WPISU_LASTLOG:1006 * ks.ROZMIAR_WPISU_LASTLOG] = wpis_lastlog(1_789_000_000, "pts/0", "10.0.0.5")
@@ -79,7 +104,8 @@ class PodstawaKont(PodstawaZarzadzania):
             return 0, ""
         if argv[0] == "useradd":
             nazwa = argv[-1]
-            zapisz(self.korzen, "etc/passwd", (self.korzen / "etc/passwd").read_text(encoding="utf-8") + f"{nazwa}:x:1200:1200::/home/{nazwa}:{argv[argv.index('--shell') + 1]}\n")
+            dom = argv[argv.index("--home-dir") + 1]
+            zapisz(self.korzen, "etc/passwd", (self.korzen / "etc/passwd").read_text(encoding="utf-8") + f"{nazwa}:x:1200:1200::{dom}:{argv[argv.index('--shell') + 1]}\n")
             zapisz(self.korzen, "etc/shadow", (self.korzen / "etc/shadow").read_text(encoding="utf-8") + f"{nazwa}:!:20000:0:99999:7:::\n")
         elif argv[0] == "chage":
             nazwa, data = argv[-1], argv[argv.index("--expiredate") + 1]
@@ -134,6 +160,13 @@ class TestOdczytuKont(PodstawaKont):
         self.assertFalse(grupy["druzyna"]["wrazliwa"])
         self.assertEqual(dane["powloki"], ["/bin/bash", "/bin/sh", "/usr/sbin/nologin"])
 
+    def test_lista_grup_nie_zawiera_nieznanych_grup_systemowych(self) -> None:
+        zapisz(self.korzen, "etc/group", GROUP + "tty:x:5:\n")
+        nazwy = [g["nazwa"] for g in self.odczyt()["grupy"]]
+        self.assertNotIn("tty", nazwy)
+        self.assertNotIn("users", nazwy)
+        self.assertIn("kvm", nazwy)
+
     def test_brak_plikow_systemu_daje_pusta_liste(self) -> None:
         pusty = self.katalog / "pusty"
         pusty.mkdir()
@@ -170,7 +203,7 @@ class TestZakladaniaKonta(PodstawaKont):
     def test_zalozenie_konta_poza_piaskownica(self) -> None:
         wynik = self.wykonaj(self.przygotuj(ks.UTWORZ, self.CEL)["token"])
         self.assertIn("Konto nowy zostało założone", wynik["komunikat"])
-        self.assertIn(["useradd", "--create-home", "--user-group", "--shell", "/bin/bash", "nowy"], self.wewnetrzne())
+        self.assertIn(["useradd", "--create-home", "--home-dir", "/home/nowy", "--user-group", "--shell", "/bin/bash", "nowy"], self.wewnetrzne())
         self.assertIn("nowy", [c["nazwa"] for c in self.odczyt()["konta"]])
 
     def test_odmowy(self) -> None:
@@ -185,6 +218,30 @@ class TestZakladaniaKonta(PodstawaKont):
             self.wykonaj(token)
         self.assertEqual(kontekst.exception.kod, "blad-wykonania")
         self.assertIn("nie można zapisać", kontekst.exception.komunikat)
+
+    def test_istniejacy_katalog_domowy_blokuje_zalozenie_konta(self) -> None:
+        (self.korzen / "home/sessions").mkdir(parents=True)
+        (self.korzen / "home/plik").write_text("x", encoding="utf-8")
+        (self.korzen / "home/dowiazanie").symlink_to("/nie/ma")
+        for nazwa in ("sessions", "plik", "dowiazanie"):
+            with self.subTest(nazwa=nazwa), self.assertRaises(BladAkcji) as kontekst:
+                self.przygotuj(ks.UTWORZ, {"konto": nazwa, "powloka": "/bin/bash"})
+            self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+            self.assertIn("/home", kontekst.exception.komunikat)
+        self.assertEqual(self.przygotuj(ks.UTWORZ, self.CEL)["opis"], "Założyć konto nowy na serwerze danaco-nexus?")
+
+    def test_katalog_domow_z_ustawien_useradd(self) -> None:
+        zapisz(self.korzen, "etc/default/useradd", "# ustawienia\nGROUP=100\nHOME=/dane/domy\nSHELL=/bin/sh\n")
+        (self.korzen / "dane/domy/sessions").mkdir(parents=True)
+        self.assertEqual(self.kod_bledu(self.przygotuj, ks.UTWORZ, {"konto": "sessions", "powloka": "/bin/bash"}), "cel-niedozwolony")
+        self.wykonaj(self.przygotuj(ks.UTWORZ, self.CEL)["token"])
+        self.assertIn(["useradd", "--create-home", "--home-dir", "/dane/domy/nowy", "--user-group", "--shell", "/bin/bash", "nowy"], self.wewnetrzne())
+
+    def test_istniejacy_katalog_domowy_pojawiajacy_sie_miedzy_przygotowaniem_a_wykonaniem(self) -> None:
+        token = self.przygotuj(ks.UTWORZ, self.CEL)["token"]
+        (self.korzen / "home/nowy").mkdir(parents=True)
+        self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-niedozwolony")
+        self.assertNotIn("useradd", [a[0] for a in self.wewnetrzne()])
 
     def test_polecenie_bez_skutku_jest_bledem(self) -> None:
         token = self.przygotuj(ks.UTWORZ, self.CEL)["token"]
@@ -222,6 +279,15 @@ class TestBlokowaniaKont(PodstawaKont):
     def test_nieistniejace_konto(self) -> None:
         self.assertEqual(self.kod_bledu(self.przygotuj, ks.ZABLOKUJ, {"konto": "nikt"}), "cel-zmienil-sie")
 
+    def test_konto_z_uid_zero_o_innej_nazwie_jest_chronione(self) -> None:
+        zapisz(self.korzen, "etc/passwd", PASSWD + "toor:x:0:0::/root:/bin/bash\n")
+        zapisz(self.korzen, "etc/shadow", SHADOW + "toor:$6$abc:20000:0:99999:7:::\n")
+        konta = {c["nazwa"]: c for c in self.odczyt()["konta"]}
+        self.assertIn("identyfikatorem 0", konta["toor"]["powod_ochrony"])
+        for akcja, cel in ((ks.ZABLOKUJ, {"konto": "toor"}), (ks.DODAJ_DO_GRUPY, {"konto": "toor", "grupa": "druzyna"})):
+            with self.subTest(akcja=akcja):
+                self.assertEqual(self.kod_bledu(self.przygotuj, akcja, cel), "cel-niedozwolony")
+
     def test_stan_zmienil_sie_miedzy_przygotowaniem_a_wykonaniem(self) -> None:
         token = self.przygotuj(ks.ZABLOKUJ, {"konto": "jan"})["token"]
         self.zmienia_stan = False
@@ -238,10 +304,47 @@ class TestGrupKont(PodstawaKont):
         self.assertIn("druzyna", next(c for c in self.odczyt()["konta"] if c["nazwa"] == "jan")["grupy"])
 
     def test_grupa_wrazliwa_wymaga_wpisania_nazwy_konta(self) -> None:
-        opis = self.przygotuj(ks.DODAJ_DO_GRUPY, {"konto": "ola", "grupa": "sudo"})
+        opis = self.przygotuj(ks.DODAJ_DO_GRUPY, {"konto": "ola", "grupa": "docker"})
         self.assertEqual(opis["ryzyko"], "wysokie")
         self.assertEqual(opis["potwierdzenie_dodatkowe"]["wpisz"], "ola")
         self.assertEqual(self.kod_bledu(self.wykonaj, opis["token"], potwierdzenie="inne"), "potwierdzenie-niezgodne")
+
+    def test_grupy_z_sudoers_sa_calkowicie_zablokowane(self) -> None:
+        for grupa in ("sudo", "admin", "operatorzy", "szefowie", "wielowierszowa"):
+            for akcja, konto in ((ks.DODAJ_DO_GRUPY, "ola"), (ks.USUN_Z_GRUPY, "jan")):
+                with self.subTest(grupa=grupa, akcja=akcja):
+                    with self.assertRaises(BladAkcji) as kontekst:
+                        self.przygotuj(akcja, {"konto": konto, "grupa": grupa})
+                    self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+                    self.assertIn("uprawnienia administratora", kontekst.exception.komunikat)
+        self.assertNotIn(["gpasswd"], [a[:1] for a in self.wewnetrzne()])
+
+    def test_ocena_grup_liczona_z_sudoers_a_nie_z_listy_nazw(self) -> None:
+        grupy = {g["nazwa"]: g for g in self.odczyt()["grupy"]}
+        for nazwa in ("sudo", "admin", "operatorzy", "szefowie", "wielowierszowa"):
+            self.assertEqual((grupy[nazwa]["wrazliwa"], grupy[nazwa]["zablokowana"]), (True, True), nazwa)
+        for nazwa in ("druzyna", "nieuzywana", "komentarz"):
+            self.assertEqual((grupy[nazwa]["wrazliwa"], grupy[nazwa]["zablokowana"]), (False, False), nazwa)
+
+    def test_pozostale_grupy_wrazliwe_wymagaja_wpisania_nazwy_konta(self) -> None:
+        for grupa in ("ekran", "kvm", "users", "lacznik", "docker"):
+            with self.subTest(grupa=grupa):
+                opis = self.przygotuj(ks.DODAJ_DO_GRUPY, {"konto": "ola", "grupa": grupa})
+                self.assertEqual((opis["ryzyko"], opis["potwierdzenie_dodatkowe"]["wpisz"]), ("wysokie", "ola"))
+
+    def test_sudoers_dolaczony_dyrektywa_include_i_pliki_nieczytelne(self) -> None:
+        zapisz(self.korzen, "etc/sudoers", SUDOERS.replace("@includedir /etc/sudoers.d", "#include /etc/dodatek"))
+        zapisz(self.korzen, "etc/dodatek", "%druzyna ALL=(ALL) ALL\n")
+        zapisz(self.korzen, "etc/sudoers.d/dodatkowe", "")
+        grupy = {g["nazwa"]: g for g in self.odczyt()["grupy"]}
+        self.assertTrue(grupy["druzyna"]["zablokowana"])
+        self.assertFalse(grupy["szefowie"]["zablokowana"])
+
+    def test_brak_sudoers_nie_blokuje_grup(self) -> None:
+        (self.korzen / "etc/sudoers").unlink()
+        grupy = {g["nazwa"]: g for g in self.odczyt()["grupy"]}
+        self.assertFalse(grupy["sudo"]["zablokowana"])
+        self.assertTrue(grupy["sudo"]["wrazliwa"])
 
     def test_usuniecie_z_grupy(self) -> None:
         opis = self.przygotuj(ks.USUN_Z_GRUPY, {"konto": "jan", "grupa": "docker"})
@@ -254,6 +357,7 @@ class TestGrupKont(PodstawaKont):
         for akcja, konto, grupa in (
             (ks.DODAJ_DO_GRUPY, "jan", "docker"), (ks.DODAJ_DO_GRUPY, "jan", "jan"), (ks.DODAJ_DO_GRUPY, "jan", "nie-ma-takiej"),
             (ks.USUN_Z_GRUPY, "jan", "druzyna"), (ks.USUN_Z_GRUPY, "admin", "docker"), (ks.DODAJ_DO_GRUPY, "root", "druzyna"),
+            (ks.DODAJ_DO_GRUPY, "jan", "sudo"), (ks.DODAJ_DO_GRUPY, "ola", "admin"),
         ):
             with self.subTest(akcja=akcja, konto=konto, grupa=grupa):
                 self.assertEqual(self.kod_bledu(self.przygotuj, akcja, {"konto": konto, "grupa": grupa}), "cel-niedozwolony")

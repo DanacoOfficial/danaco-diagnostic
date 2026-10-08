@@ -4,6 +4,7 @@ Zmiany zapisują /etc/passwd, /etc/shadow i /etc/group, więc idą przez `poza_p
 wygaśnięcia, bo wtedy nie zalogują się ani hasłem, ani kluczem SSH.
 """
 
+import os
 import re
 import struct
 import threading
@@ -28,7 +29,17 @@ UID_NOBODY = 65534
 KONTA_WLASCICIELA = ("root", "admin", "agent")
 PREFIKSY_KONT_USLUG = ("danaco-", "nexus-")
 WZOR_NAZWY = re.compile(r"^[a-z_][a-z0-9_-]{0,30}$")
-GRUPY_WRAZLIWE = frozenset({"root", "sudo", "wheel", "adm", "shadow", "disk", "docker", "lxd", "kmem", "staff", "systemd-journal", "wlasciciel"})
+GRUPY_WRAZLIWE = frozenset({
+    "root", "sudo", "wheel", "admin", "adm", "shadow", "disk", "docker", "lxd", "kmem", "staff", "systemd-journal", "wlasciciel",
+    "kvm", "libvirt", "programy-zapis", "ekran", "srodowiska-klienci",
+})
+GID_PIERWSZEJ_GRUPY_UZYTKOWNIKA = 1000
+PLIKI_SUDOERS = ("etc/sudoers", "etc/sudoers.d")
+MAKS_GLEBOKOSC_SUDOERS = 8
+WZOR_ALIASU_SUDOERS = re.compile(r"^[A-Z][A-Z0-9_]*$")
+POLECENIA_BEZ_UZYTKOWNIKOW_SUDOERS = ("Defaults", "Cmnd_Alias", "Host_Alias", "Runas_Alias")
+PLIK_DOMYSLNYCH_USERADD = "etc/default/useradd"
+KATALOG_DOMOW_DOMYSLNY = "/home"
 POWLOKI_BEZ_LOGOWANIA = frozenset({"/usr/sbin/nologin", "/sbin/nologin", "/bin/false", "/usr/bin/false"})
 POWLOKA_DOMYSLNA = "/bin/bash"
 LIMIT_POLECENIA_S = 30.0
@@ -56,18 +67,122 @@ def _dni_od_epoki(k: Kontekst) -> int:
     return int(k.teraz_unix() // 86400)
 
 
+def wszystkie_konta(k: Kontekst) -> list[KontoSerwera]:
+    return [KontoSerwera(w) for w in _wiersze_pliku(k.korzen / "etc/passwd") if len(w) >= 7]
+
+
 def wczytaj_konta(k: Kontekst) -> list[KontoSerwera]:
-    konta = [KontoSerwera(w) for w in _wiersze_pliku(k.korzen / "etc/passwd") if len(w) >= 7]
-    return [c for c in konta if c.uid_liczba == 0 or PIERWSZY_UID_UZYTKOWNIKA <= c.uid_liczba < UID_NOBODY]
+    return [c for c in wszystkie_konta(k) if c.uid_liczba == 0 or PIERWSZY_UID_UZYTKOWNIKA <= c.uid_liczba < UID_NOBODY]
+
+
+def _logiczne_wiersze(tekst: str) -> list[str]:
+    """Wiersze pliku sudoers z połączonymi kontynuacjami (odwrotny ukośnik na końcu wiersza)."""
+    wynik, bufor = [], ""
+    for wiersz in tekst.splitlines():
+        if wiersz.endswith("\\"):
+            bufor += wiersz[:-1] + " "
+            continue
+        wynik.append(bufor + wiersz)
+        bufor = ""
+    if bufor:
+        wynik.append(bufor)
+    return wynik
+
+
+def _pliki_sudoers(k: Kontekst, sciezka: Path, glebokosc: int = 0) -> list[Path]:
+    """Plik sudoers albo wszystkie pliki katalogu (bez rozróżniania, które sudo pominie: pominięcie pliku nie może odsłonić grupy)."""
+    if glebokosc > MAKS_GLEBOKOSC_SUDOERS:
+        return []
+    try:
+        if sciezka.is_dir():
+            return [p for wpis in sorted(sciezka.iterdir()) for p in _pliki_sudoers(k, wpis, glebokosc + 1)]
+        return [sciezka] if sciezka.is_file() else []
+    except OSError:
+        return []
+
+
+def _dolaczone_sudoers(k: Kontekst, wiersz: str) -> str | None:
+    dopasowanie = re.match(r"^[#@](?:include|includedir)\s+(\S+)", wiersz)
+    return dopasowanie.group(1).strip('"') if dopasowanie else None
+
+
+def grupy_z_sudoers(k: Kontekst, gid_na_nazwe: dict[int, str]) -> set[str]:
+    """Nazwy grup, których członkowie mają wpis w sudoers (`%grupa` albo `%#gid` w liście użytkowników reguły, także przez `User_Alias`)."""
+    kolejka = [k.korzen / PLIKI_SUDOERS[0], k.korzen / PLIKI_SUDOERS[1]]
+    odwiedzone: set[Path] = set()
+    aliasy: dict[str, list[str]] = {}
+    uzyte: set[str] = set()
+    grupy: set[str] = set()
+
+    def dodaj_grupe(token: str) -> None:
+        nazwa = token[1:]
+        if nazwa.startswith("#") and nazwa[1:].isdigit():
+            nazwa = gid_na_nazwe.get(int(nazwa[1:]), "")
+        if nazwa and not nazwa.startswith(":"):
+            grupy.add(nazwa.replace("\\", ""))
+
+    while kolejka:
+        sciezka = kolejka.pop(0)
+        for plik in _pliki_sudoers(k, sciezka):
+            if plik in odwiedzone:
+                continue
+            odwiedzone.add(plik)
+            try:
+                tekst = plik.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            for wiersz in _logiczne_wiersze(tekst):
+                tresc = wiersz.strip()
+                dolaczony = _dolaczone_sudoers(k, tresc)
+                if dolaczony is not None:
+                    kolejka.append(k.korzen / dolaczony.lstrip("/") if dolaczony.startswith("/") else plik.parent / dolaczony)
+                    continue
+                if not tresc or tresc.startswith("#") or tresc.startswith(POLECENIA_BEZ_UZYTKOWNIKOW_SUDOERS):
+                    continue
+                if tresc.startswith("User_Alias"):
+                    for definicja in tresc[len("User_Alias"):].split(":"):
+                        nazwa, _, lista = definicja.partition("=")
+                        aliasy.setdefault(nazwa.strip(), []).extend(t.strip() for t in lista.split(","))
+                    continue
+                naglowek = tresc.split("=", 1)[0].strip()
+                uzytkownicy = naglowek.rsplit(None, 1)[0] if len(naglowek.split()) > 1 else naglowek
+                for token in (t.strip() for t in uzytkownicy.split(",")):
+                    if token.startswith("%"):
+                        dodaj_grupe(token)
+                    elif WZOR_ALIASU_SUDOERS.fullmatch(token):
+                        uzyte.add(token)
+    rozwiniete: set[str] = set()
+    while uzyte:
+        alias = uzyte.pop()
+        if alias in rozwiniete:
+            continue
+        rozwiniete.add(alias)
+        for token in aliasy.get(alias, []):
+            if token.startswith("%"):
+                dodaj_grupe(token)
+            elif WZOR_ALIASU_SUDOERS.fullmatch(token):
+                uzyte.add(token)
+    return grupy
 
 
 def wczytaj_grupy(k: Kontekst) -> list[dict[str, Any]]:
+    """Grupy z `/etc/group` z oceną wrażliwości liczoną na bieżąco, nie tylko z listy nazw.
+
+    Wrażliwa jest grupa: z wpisem w sudoers (wtedy `zablokowana`: członkostwa nie zmienia się z tej strony, bo to jest nadanie roota),
+    będąca grupą główną konta chronionego, o GID poniżej 1000 albo z listy nazw o szerokich uprawnieniach."""
+    wiersze = [w for w in _wiersze_pliku(k.korzen / "etc/group") if len(w) >= 4 and w[2].isdigit()]
+    gid_na_nazwe = {int(w[2]): w[0] for w in wiersze}
+    sudo = grupy_z_sudoers(k, gid_na_nazwe)
+    glowne_chronionych = {c.gid_liczba for c in wszystkie_konta(k) if powod_ochrony(k.ustawienia, c.nazwa, c.uid_liczba)}
     grupy = []
-    for w in _wiersze_pliku(k.korzen / "etc/group"):
-        if len(w) < 4 or not w[2].isdigit():
-            continue
+    for w in wiersze:
+        nazwa, gid = w[0], int(w[2])
+        powod = None
+        if nazwa in sudo:
+            powod = f"Grupa {nazwa} daje uprawnienia administratora (wpis w sudoers), więc jej członków zmienia się tylko ręcznie na serwerze."
         czlonkowie = [c for c in w[3].split(",") if c]
-        grupy.append({"nazwa": w[0], "gid": int(w[2]), "czlonkowie": czlonkowie, "wrazliwa": w[0] in GRUPY_WRAZLIWE})
+        wrazliwa = powod is not None or nazwa in GRUPY_WRAZLIWE or gid < GID_PIERWSZEJ_GRUPY_UZYTKOWNIKA or gid in glowne_chronionych
+        grupy.append({"nazwa": nazwa, "gid": gid, "czlonkowie": czlonkowie, "wrazliwa": wrazliwa, "zablokowana": powod is not None, "powod_blokady": powod})
     return grupy
 
 
@@ -83,7 +198,9 @@ def _powloki(k: Kontekst) -> list[str]:
     return sorted({w.strip() for w in tekst.splitlines() if w.strip().startswith("/")})
 
 
-def powod_ochrony(ustawienia: Ustawienia, nazwa: str) -> str | None:
+def powod_ochrony(ustawienia: Ustawienia, nazwa: str, uid: int | None = None) -> str | None:
+    if uid == 0 and nazwa != "root":
+        return "Konto z identyfikatorem 0 ma uprawnienia administratora systemu, więc jest chronione."
     if nazwa in KONTA_WLASCICIELA:
         return "Konto właściciela serwera (root, admin, agent) jest chronione."
     if nazwa.startswith(PREFIKSY_KONT_USLUG):
@@ -155,10 +272,11 @@ def odczytaj(k: Kontekst, _: dict[str, Any] | None = None) -> dict[str, Any]:
             "powloka_logowania": bool(c.powloka) and c.powloka not in POWLOKI_BEZ_LOGOWANIA, "zablokowane": _zablokowane(pola, dzis),
             "haslo": _stan_hasla(pola), "ostatnie_logowanie": logowanie, "ostatnie_logowanie_zrodlo": zrodlo,
             "klucze": _liczba_kluczy(k, c.dom), "klucze_w_obszarze_dostep": c.nazwa in dostep.KONTA,
-            "powod_ochrony": powod_ochrony(k.ustawienia, c.nazwa),
+            "powod_ochrony": powod_ochrony(k.ustawienia, c.nazwa, c.uid_liczba),
         })
     uzywane = {nazwa for c in konta for nazwa in c["grupy"]}
-    widoczne = [g for g in grupy if g["gid"] >= PIERWSZY_UID_UZYTKOWNIKA or g["wrazliwa"] or g["nazwa"] in uzywane]
+    # Wszystkie grupy systemowe są wrażliwe, ale lista na stronie ma pokazać tylko te, które ktoś zna i używa.
+    widoczne = [g for g in grupy if g["gid"] >= PIERWSZY_UID_UZYTKOWNIKA or g["zablokowana"] or g["nazwa"] in GRUPY_WRAZLIWE or g["nazwa"] in uzywane]
     return {"konta": konta, "grupy": widoczne, "powloki": _powloki(k), "pobrano": iso(k.teraz_unix())}
 
 
@@ -198,10 +316,20 @@ def _znajdz_konto(k: Kontekst, nazwa: str) -> KontoSerwera:
 
 
 def _zmienne_konto(k: Kontekst, nazwa: str) -> KontoSerwera:
-    powod = powod_ochrony(k.ustawienia, nazwa)
+    konto = _znajdz_konto(k, nazwa)
+    powod = powod_ochrony(k.ustawienia, nazwa, konto.uid_liczba)
     if powod:
         raise BladAkcji("cel-niedozwolony", powod)
-    return _znajdz_konto(k, nazwa)
+    return konto
+
+
+def katalog_domow(k: Kontekst) -> str:
+    """Katalog, w którym `useradd --create-home` zakłada katalogi domowe (HOME z /etc/default/useradd, domyślnie /home)."""
+    for wiersz in (k.korzen / PLIK_DOMYSLNYCH_USERADD).read_text(encoding="utf-8", errors="replace").splitlines() if (k.korzen / PLIK_DOMYSLNYCH_USERADD).is_file() else []:
+        dopasowanie = re.match(r"^\s*HOME\s*=\s*\"?([^\"\s]+)\"?\s*$", wiersz)
+        if dopasowanie and dopasowanie.group(1).startswith("/"):
+            return dopasowanie.group(1).rstrip("/") or KATALOG_DOMOW_DOMYSLNY
+    return KATALOG_DOMOW_DOMYSLNY
 
 
 def _sprawdz_utworzenie(k: Kontekst, cel: dict[str, Any]) -> None:
@@ -212,6 +340,9 @@ def _sprawdz_utworzenie(k: Kontekst, cel: dict[str, Any]) -> None:
         raise BladAkcji("cel-niedozwolony", f"Nazwa {nazwa} jest już zajęta przez konto albo grupę na tym serwerze.")
     if cel["powloka"] not in _powloki(k):
         raise BladAkcji("cel-niedozwolony", "Ta powłoka nie jest na liście dozwolonych powłok serwera.")
+    dom = katalog_domow(k)
+    if os.path.lexists(k.korzen / dom.lstrip("/") / nazwa):
+        raise BladAkcji("cel-niedozwolony", f"W katalogu domów {dom} już jest wpis o nazwie {nazwa}. Nowe konto przejęłoby jego zawartość, więc wybierz inną nazwę.")
 
 
 def _grupa(k: Kontekst, nazwa: str) -> dict[str, Any]:
@@ -224,6 +355,8 @@ def _grupa(k: Kontekst, nazwa: str) -> dict[str, Any]:
 def _sprawdz_grupe(k: Kontekst, akcja: str, cel: dict[str, Any]) -> tuple[KontoSerwera, dict[str, Any]]:
     konto = _zmienne_konto(k, cel["konto"])
     grupa = _grupa(k, cel["grupa"])
+    if grupa["zablokowana"]:
+        raise BladAkcji("cel-niedozwolony", grupa["powod_blokady"])
     nalezy = cel["konto"] in grupa["czlonkowie"]
     if akcja == DODAJ_DO_GRUPY:
         if grupa["gid"] == konto.gid_liczba:
@@ -308,7 +441,8 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
     with _BLOKADA_ZMIAN:
         if akcja == UTWORZ:
             _sprawdz_utworzenie(k, cel)
-            _uruchom_zmiane(k, ["useradd", "--create-home", "--user-group", "--shell", cel["powloka"], nazwa], f"Nie udało się założyć konta {nazwa}.")
+            dom = f"{katalog_domow(k)}/{nazwa}"
+            _uruchom_zmiane(k, ["useradd", "--create-home", "--home-dir", dom, "--user-group", "--shell", cel["powloka"], nazwa], f"Nie udało się założyć konta {nazwa}.")
             _znajdz_konto(k, nazwa)
             return {"komunikat": f"Konto {nazwa} zostało założone. Nie ma hasła ani kluczy SSH, więc nikt jeszcze nie może się na nie zalogować.", "szczegoly": {"konto": nazwa}}
         if akcja in (ZABLOKUJ, ODBLOKUJ):
