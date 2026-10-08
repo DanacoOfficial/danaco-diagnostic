@@ -14,6 +14,8 @@ from .odwiedziny_pomoc import CHROME, POCZATEK, PodstawaOdwiedzin, czlowiek, dop
 
 DZIEN = baza_modul.dzien_z_czasu(POCZATEK)
 OBCY_ADRES = "8.8.8.8"
+# Wpis z początku doby: dziennik obejmuje cały dzień, więc przebudowa go nie pomija jako niepełnego.
+POCZATEK_DNIA = linia(baza_modul.poczatek_dnia(DZIEN) + 5, uri="/robots.txt")
 NAWIGACJA = {"Sec_Fetch_Dest": "document", "Sec_Fetch_Mode": "navigate"}
 
 
@@ -206,7 +208,7 @@ class TestHistoriiPrzyZmianieWersji(PodstawaDokladnosci):
         self.assertEqual(baza.polaczenie.execute("SELECT wartosc FROM meta WHERE klucz = 'wersja_zbierania'").fetchone()[0], zbieranie_modul.WERSJA_ZBIERANIA)
 
     def test_dni_z_dziennika_sa_przeliczane_od_nowa_bez_podwajania(self) -> None:
-        dopisz(self.dziennik, *czlowiek(POCZATEK, ip="91.201.1.1"))
+        dopisz(self.dziennik, POCZATEK_DNIA, *czlowiek(POCZATEK, ip="91.201.1.1"))
         baza = self.baza()
         self.zbieracz(baza).cykl()
         przed = [tuple(w) for w in self.agregaty(baza, DZIEN)]
@@ -218,7 +220,7 @@ class TestHistoriiPrzyZmianieWersji(PodstawaDokladnosci):
         self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 1)
 
     def test_dzien_z_dziennika_bez_wizyt_po_nowych_regulach_traci_stary_agregat(self) -> None:
-        dopisz(self.dziennik, linia(POCZATEK, uri="/robots.txt"))
+        dopisz(self.dziennik, POCZATEK_DNIA, linia(POCZATEK, uri="/robots.txt"))
         baza = self.baza()
         agent = baza.polaczenie.execute("INSERT INTO agenci (tekst, urzadzenie, system, przegladarka) VALUES (?, 'komputer', 'Windows', 'Chrome')", (CHROME,)).lastrowid
         baza.polaczenie.execute("INSERT INTO wizyty (witryna, poczatek, koniec, ip, agent_id, odslon) VALUES ('example.pl', ?, ?, '203.0.113.10', ?, 1)", (POCZATEK, POCZATEK, agent))
@@ -228,6 +230,35 @@ class TestHistoriiPrzyZmianieWersji(PodstawaDokladnosci):
         self.zbieracz(baza).cykl()
         self.assertEqual(self.agregaty(baza, DZIEN), [])
         self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 0)
+
+    def test_dzien_ktorego_dziennik_zaczyna_sie_w_srodku_dnia_zostaje_ze_starymi_danymi(self) -> None:
+        dzien2 = POCZATEK + 86400
+        wpisy = [
+            *czlowiek(POCZATEK, ip="91.201.1.1"), *czlowiek(POCZATEK + 3600, ip="91.201.1.2"), *czlowiek(POCZATEK + 10 * 3600, ip="91.201.1.3"),
+            *czlowiek(dzien2, ip="91.201.1.4"), *czlowiek(dzien2 + 60, ip="91.201.1.5"),
+        ]
+        dopisz(self.dziennik, *wpisy)
+        baza = self.baza()
+        self.zbieracz(baza).cykl()
+        pierwszy, drugi = baza_modul.dzien_z_czasu(POCZATEK), baza_modul.dzien_z_czasu(dzien2)
+        przed = {d: [tuple(w) for w in self.agregaty(baza, d)] for d in (pierwszy, drugi)}
+        self.assertEqual(self.razem(baza, 1), 3)
+        # Rotacja usuwa początek dziennika: pierwszy dzień zaczyna się dopiero od trzeciej wizyty.
+        self.dziennik.write_bytes(b"".join(wpisy[4:]))
+        baza.polaczenie.execute("INSERT OR REPLACE INTO meta (klucz, wartosc) VALUES ('wersja_zbierania', '1')")
+        baza.polaczenie.commit()
+        self.zbieracz(baza).cykl()
+        self.assertEqual({d: [tuple(w) for w in self.agregaty(baza, d)] for d in (pierwszy, drugi)}, przed)
+        self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 5)
+        self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM przebudowane_dni").fetchone()[0], 0)
+
+    def test_niepelny_dzien_bez_danych_w_bazie_jest_przebudowywany(self) -> None:
+        dopisz(self.dziennik, *czlowiek(POCZATEK + 10 * 3600, ip="91.201.1.3"))
+        baza = self.baza()
+        baza.polaczenie.execute("INSERT OR REPLACE INTO meta (klucz, wartosc) VALUES ('wersja_zbierania', '1')")
+        baza.polaczenie.commit()
+        self.zbieracz(baza).cykl()
+        self.assertEqual(self.razem(baza, 1), 1)
 
     def test_przebudowa_przerwana_w_polowie_konczy_sie_w_nastepnym_przebiegu(self) -> None:
         baza = self.baza()

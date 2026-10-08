@@ -308,6 +308,8 @@ class Zbieracz:
         self._maks_t = 0.0
         self._przebudowa = False
         self._przebudowane: set[tuple[str, str]] = set()
+        self._pominiete_dni: set[tuple[str, str]] = set()
+        self._pierwsze_wpisy: dict[str, float] = {}
 
     # --- cykl ----------------------------------------------------------------------------------
 
@@ -320,6 +322,8 @@ class Zbieracz:
         pierwsze = self._meta("historia_wczytana") is None
         wynik.pierwsze_wczytywanie = pierwsze
         self._przebudowa = self._meta("przebudowa") is not None
+        self._pominiete_dni.clear()
+        self._pierwsze_wpisy = self._najwczesniejsze_wpisy() if self._przebudowa else {}
         self._przeklasyfikuj_po_zmianie_regul()
         self._odswiez_adresy_wlasciciela()
         pliki = self._pliki_do_przetworzenia()
@@ -458,8 +462,8 @@ class Zbieracz:
                 wynik.pominiete_wiersze += 1
                 continue
             wynik.wpisy += 1
-            if self._przebudowa:
-                self._oczysc_dzien_przebudowy(wpis.host, wpis.t)
+            if self._przebudowa and not self._dzien_do_przebudowy(wpis.host, wpis.t):
+                continue
             self._maks_t = max(self._maks_t, wpis.t)
             self._etapy[wpis.host] = etap
             try:
@@ -955,20 +959,63 @@ class Zbieracz:
             )
         polaczenie.commit()
 
-    def _oczysc_dzien_przebudowy(self, host: str, t: float) -> None:
-        """Przy przebudowie czyści dzień witryny, którego wpisy właśnie wróciły z dziennika (raz na dzień), w transakcji porcji."""
+    def _najwczesniejsze_wpisy(self) -> dict[str, float]:
+        """Czas najstarszego wpisu każdego hosta w dziennikach, które są jeszcze na dysku (rotacja usuwa najstarsze pliki)."""
+        najwczesniej: dict[str, float] = {}
+        for sciezka in dzienniki.znajdz_pliki(self.ustawienia.katalogi_dziennikow):
+            try:
+                rozmiar = dzienniki.rozmiar_tresci(sciezka)
+                with dzienniki.CzytnikWierszy(sciezka) as czytnik:
+                    pozycja = 0
+                    while pozycja < rozmiar:
+                        wiersze, nowa = czytnik.czytaj(pozycja, PORCJA_ODCZYTU_B)
+                        if nowa == pozycja:
+                            break
+                        pozycja = nowa
+                        for surowy in wiersze:
+                            wpis = dzienniki.parsuj_wiersz(surowy) if surowy.strip() else None
+                            if wpis is not None and NAJWCZESNIEJSZY_CZAS_WPISU <= wpis.t <= self._zegar() + TOLERANCJA_CZASU_Z_PRZYSZLOSCI_S:
+                                najwczesniej[wpis.host] = min(najwczesniej.get(wpis.host, wpis.t), wpis.t)
+            except OSError as blad:
+                dziennik.blad_zrodla("odwiedziny-odczyt", blad)
+        return najwczesniej
+
+    def _dzien_do_przebudowy(self, host: str, t: float) -> bool:
+        """Czy dzień wpisu ma być przebudowany z dziennika; False, gdy dziennik hosta zaczyna się w środku dnia, a baza ma ten dzień.
+
+        Rotacja Caddy usuwa najstarsze pliki, więc pierwszy dzień dziennika bywa niepełny; przebudowa zastąpiłaby pełne dane z bazy
+        okrojonymi. Taki dzień zostaje ze starymi wizytami i agregatami (są tylko przeklasyfikowane z zapisanych pól), a jego wpisy są pomijane.
+        Dzień bez danych w bazie przebudowuje się zawsze, bo nie ma czego stracić. Decyzję o przebudowie zapisuje `_oczysc_dzien_przebudowy`.
+        """
         dzien = dzien_z_czasu(t)
         if (dzien, host) in self._przebudowane:
-            return
+            return True
+        if (dzien, host) in self._pominiete_dni:
+            return False
         polaczenie = self.baza.polaczenie
-        if polaczenie.execute("SELECT 1 FROM przebudowane_dni WHERE dzien = ? AND witryna = ?", (dzien, host)).fetchone() is None:
-            od, do = poczatek_dnia(dzien), poczatek_dnia(nastepny_dzien(dzien))
-            stare = "SELECT id FROM wizyty WHERE witryna = ? AND poczatek >= ? AND poczatek < ?"
-            argumenty = (host, od, do)
-            polaczenie.execute(f"DELETE FROM odslony WHERE wizyta_id IN ({stare})", argumenty)
-            polaczenie.execute(f"DELETE FROM wizyty WHERE id IN ({stare})", argumenty)
-            polaczenie.execute("DELETE FROM agregaty WHERE dzien = ? AND witryna = ?", (dzien, host))
-            polaczenie.execute("INSERT INTO przebudowane_dni (dzien, witryna) VALUES (?, ?)", (dzien, host))
+        if polaczenie.execute("SELECT 1 FROM przebudowane_dni WHERE dzien = ? AND witryna = ?", (dzien, host)).fetchone() is not None:
+            self._przebudowane.add((dzien, host))
+            return True
+        od, do = poczatek_dnia(dzien), poczatek_dnia(nastepny_dzien(dzien))
+        niepelny = self._pierwsze_wpisy.get(host, 0.0) > od
+        if niepelny and (
+            polaczenie.execute("SELECT 1 FROM wizyty WHERE witryna = ? AND poczatek >= ? AND poczatek < ? LIMIT 1", (host, od, do)).fetchone() is not None
+            or polaczenie.execute("SELECT 1 FROM agregaty WHERE witryna = ? AND dzien = ? LIMIT 1", (host, dzien)).fetchone() is not None
+        ):
+            self._pominiete_dni.add((dzien, host))
+            return False
+        self._oczysc_dzien_przebudowy(host, dzien, od, do)
+        return True
+
+    def _oczysc_dzien_przebudowy(self, host: str, dzien: str, od: int, do: int) -> None:
+        """Czyści dzień witryny wracający z dziennika (wizyty, odsłony i agregaty sprzed zmiany wersji) w transakcji porcji i zapisuje to w `przebudowane_dni`."""
+        polaczenie = self.baza.polaczenie
+        stare = "SELECT id FROM wizyty WHERE witryna = ? AND poczatek >= ? AND poczatek < ?"
+        argumenty = (host, od, do)
+        polaczenie.execute(f"DELETE FROM odslony WHERE wizyta_id IN ({stare})", argumenty)
+        polaczenie.execute(f"DELETE FROM wizyty WHERE id IN ({stare})", argumenty)
+        polaczenie.execute("DELETE FROM agregaty WHERE dzien = ? AND witryna = ?", (dzien, host))
+        polaczenie.execute("INSERT INTO przebudowane_dni (dzien, witryna) VALUES (?, ?)", (dzien, host))
         self._przebudowane.add((dzien, host))
 
     def _zakoncz_przebudowe(self, pliki: list[tuple[float, Path, str]]) -> None:
@@ -981,6 +1028,7 @@ class Zbieracz:
             self.baza.polaczenie.commit()
         self._przebudowa = False
         self._przebudowane.clear()
+        self._pominiete_dni.clear()
 
     def _przeklasyfikuj_po_zmianie_regul(self) -> None:
         """Wizyty zapisane według dawnych reguł (albo dawnej listy adresów własnych) dostają nowy rodzaj ruchu raz po zmianie reguł."""
