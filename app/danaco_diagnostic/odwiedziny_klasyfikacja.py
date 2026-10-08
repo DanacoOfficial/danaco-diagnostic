@@ -35,7 +35,7 @@ MAKS_ODSLON_WIZYTY_LUDZKIEJ = 150
 MIN_ODSLON_DO_OCENY_TEMPA = 40
 MAKS_ODSLON_NA_MINUTE = 10
 # Zmiana reguł rozstrzygania rodzaju wymaga podniesienia numeru, żeby zapisane wizyty zostały przeklasyfikowane.
-WERSJA_REGUL = 2
+WERSJA_REGUL = 3
 
 
 def adres(tekst: str) -> Adres | None:
