@@ -3610,6 +3610,58 @@ async function scenariuszNaglowka(przegladarka) {
   await panel.waitFor({ state: "visible", timeout: 3000 });
   await strona.keyboard.press("Escape");
   wynik("nagłówek: Esc zamyka także panel otwarty najechaniem", await panel.isHidden());
+  // Najechanie na przyciski po prawej (odśwież, wyloguj, stan) nie otwiera panelu; logo i pasek tematów tak.
+  await strona.mouse.move(700, 700);
+  const odswiez = await strona.locator("#przycisk-odswiez").boundingBox();
+  await strona.mouse.move(odswiez.x + odswiez.width / 2, odswiez.y + odswiez.height / 2, { steps: 4 });
+  await strona.mouse.move(odswiez.x + 3 + odswiez.width / 2, odswiez.y + odswiez.height / 2, { steps: 4 });
+  await strona.waitForTimeout(500);
+  wynik("nagłówek: najechanie na przyciski po prawej nie otwiera panelu", await panel.isHidden());
+  const temat = await strona.locator('#nawigacja-glowna a[data-temat="poczta"]').boundingBox();
+  await strona.mouse.move(temat.x + temat.width / 2, temat.y + temat.height / 2, { steps: 6 });
+  await panel.waitFor({ state: "visible", timeout: 3000 });
+  wynik("nagłówek: dojechanie z przycisków po prawej na pasek tematów otwiera panel", true);
+  await strona.mouse.move(700, 880);
+  await panel.waitFor({ state: "hidden", timeout: 3000 });
+
+  // Dostępność: tematy i grupy jako nagłówki, sekcje z nazwami, opis pozycji poza nazwą linku.
+  await przycisk.click();
+  await panel.waitFor({ state: "visible", timeout: 3000 });
+  const dostepnosc = await strona.evaluate(() => {
+    const p = document.getElementById("panel-nawigacji");
+    const ids = [...p.querySelectorAll("[id]")].map((e) => e.id);
+    return {
+      naglowki: [...p.querySelectorAll("h2, h3")].map((n) => n.tagName.toLowerCase() + ":" + n.textContent.trim().replace(/\d+$/, "")),
+      sekcjeBezNazwy: [...p.querySelectorAll("section")].filter((s) => !document.getElementById(s.getAttribute("aria-labelledby"))).length,
+      grupyBezNazwy: [...p.querySelectorAll('[role="group"]')].filter((g) => !document.getElementById(g.getAttribute("aria-labelledby"))).length,
+      opisyZleOdwolane: [...p.querySelectorAll("a.panel-link")].filter((a) => { const d = document.getElementById(a.getAttribute("aria-describedby")); return !d || !d.textContent.trim(); }).length,
+      powtorzoneId: ids.length - new Set(ids).size,
+    };
+  });
+  wynik("nagłówek: tematy (h2) i grupy (h3) panelu są nagłówkami, sekcje i grupy mają nazwy, opisy i identyfikatory są poprawne",
+    dostepnosc.naglowki.filter((n) => n.startsWith("h2:")).length === 7 && ["h3:Serwer", "h3:Stan", "h3:Usługi", "h3:Utrzymanie"].every((n) => dostepnosc.naglowki.includes(n))
+    && dostepnosc.sekcjeBezNazwy === 0 && dostepnosc.grupyBezNazwy === 0 && dostepnosc.opisyZleOdwolane === 0 && dostepnosc.powtorzoneId === 0, JSON.stringify(dostepnosc));
+  wynik("nagłówek: nazwa linku pozycji to sam tytuł, a opis jest opisem dostępnościowym", (await panel.getByRole("link", { name: "Dyski", exact: true }).count()) === 1
+    && (await panel.getByRole("link", { name: "Dyski", exact: true }).first().getAttribute("aria-describedby")) !== null);
+  const strony = await strona.evaluate(() => {
+    const a = [...document.querySelectorAll("#panel-nawigacji a.panel-link")].find((x) => x.getAttribute("href") === "#/strony");
+    const t = a.querySelector(".panel-link-gora");
+    const tytul = t.firstChild;
+    const r = document.createRange();
+    r.selectNodeContents(tytul);
+    return { tytulPrawy: Math.round(r.getBoundingClientRect().right), znacznikLewy: Math.round(t.querySelector(".znacznik-liczby").getBoundingClientRect().left) };
+  });
+  wynik("nagłówek: znacznik przy pozycji Strony leży tuż obok tytułu", strony.znacznikLewy - strony.tytulPrawy < 24, JSON.stringify(strony));
+  const sumaPlakietek = await strona.evaluate(() => [...document.querySelectorAll("#panel-nawigacji .panel-serwer .znacznik-liczby")].reduce((a, e) => a + (e.textContent === "!" ? 1 : Number(e.textContent)), 0));
+  wynik("nagłówek: plakietka tematu Serwery to suma plakietek serwerów w panelu", Number(await strona.locator('#nawigacja-glowna a[data-temat="serwery"] .znacznik-liczby').innerText()) === sumaPlakietek && sumaPlakietek > 0, String(sumaPlakietek));
+
+  // Ctrl i inne modyfikatory nie zamykają panelu; wybór serwera bez przejścia nie zmienia skrótu po zamknięciu.
+  await strona.evaluate(() => document.addEventListener("click", (e) => e.preventDefault(), { once: true }));
+  await panel.locator('a[href="#/serwer/' + pierwszy + '/dyski"]').dispatchEvent("click", { ctrlKey: true, bubbles: true, cancelable: true });
+  wynik("nagłówek: kliknięcie pozycji z Ctrl nie zamyka panelu", await panel.isVisible());
+  await panel.locator(".panel-serwer", { hasText: drugi }).click();
+  await strona.keyboard.press("Escape");
+  wynik("nagłówek: wybór serwera w panelu bez przejścia nie zmienia skrótu Serwery po zamknięciu", (await panel.isHidden()) && (await strona.locator('#nawigacja-glowna a[data-temat="serwery"]').getAttribute("href")) === "#/serwer/" + pierwszy);
   wynik("nagłówek: brak błędów skryptu (kursor i klawiatura)", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 

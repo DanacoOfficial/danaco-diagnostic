@@ -583,10 +583,17 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   Enter na temacie w pasku przechodzi do jego skrótu (zwykły link), a strzałka w dół otwiera panel w kolumnie tematu; przycisk panelu jest
   widoczny zawsze. Na ekranie bez najeżdżania (`hover: none`) dotknięcie tematu w pasku otwiera i zamyka panel, a skrót daje nagłówek kolumny.
   Telefon (do 767 px): panel jest listą na cały ekran, tematy z podstronami to zwijane grupy (domyślnie bieżący, na pulpicie Serwery),
-  Pulpit i Poczta zwykłe pozycje. Pasek tematów jest widoczny od 1320 px (siedem tematów z plakietkami zajmuje ok. 680 px); żeby się
-  zmieścił, usunięto napis „Stan serwerów” obok logo, a opis „dane z …” przy stanie połączenia ukrywa się poniżej 1520 px.
+  Pulpit i Poczta zwykłe pozycje. Progi nagłówka liczą się od jego szerokości (`container: gora / inline-size`), nie od okna, bo otwarty panel
+  asystenta (`padding-right`) zawęża stronę: pełny pasek od 1280 px, wariant kompaktowy 1024–1279 px (bez wersalików, „Witryny”, stan połączenia
+  jako sam znaczek), poniżej 1024 px tylko przycisk panelu. Żeby tematy się zmieściły, usunięto napis „Stan serwerów” obok logo, a opis
+  „dane z …” przy stanie połączenia ukrywa się poniżej 1520 px.
   Pułapki: `backdrop-filter` nagłówka tworzy blok zawierający także dla `position: fixed`, więc panel jest `absolute` pod nagłówkiem;
   `innerText` elementów z `text-transform: uppercase` zwraca wersaliki i dołącza plakietkę, więc testy porównują po zmniejszeniu liter;
   `otworz` w scenariuszach odsuwa kursor na margines po każdym `goto` i `reload` (patrz wyżej). Testy: scenariusz `scenariuszNaglowka`
   (opóźnienia 150 i 250 ms mierzone w przeglądarce, klawiatura, aria, dotyk, 400 i 1366 px, motyw jasny i ciemny, ograniczony ruch, axe-core);
   zrzuty zapisuje zmienna `DANACO_ZRZUTY`.
+- 08.10.2026, funkcja „Nagłówek”, poprawki po niezależnej weryfikacji: progi z container query (usterka z otwartym panelem asystenta: tematy
+  wchodziły na przyciski), wariant kompaktowy od 1024 px, tematy i grupy panelu jako nagłówki (h2, h3) z nazwanymi sekcjami, opis pozycji
+  przez `aria-describedby` (poza nazwą linku), panel otwierają tylko logo i pasek tematów (nie przyciski po prawej), reguły forced-colors,
+  skrót Serwery wraca do serwera trasy po zamknięciu panelu, Ctrl i inne modyfikatory nie zamykają panelu, plakietka tematu Serwery liczy
+  alarmy tak jak plakietki serwerów. Test układu nie przycina już prostokątów do ramki paska.
