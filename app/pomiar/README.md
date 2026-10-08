@@ -8,10 +8,11 @@ istnieje tylko w pamięci strony i nie łączy odsłon ani wizyt. Przy `navigato
 `navigator.doNotTrack === "1"` nie wysyła niczego.
 
 ## Kto korzysta
-- Caddy na danaco-nexus i danaco-server serwuje plik na każdej witrynie pod `/_o.js` (korzeń
+- Caddy na danaco-nexus i danaco-server ma serwować plik na każdej witrynie pod `/_o.js` (korzeń
   `<katalog wyjścia>/app/pomiar`, czyli `/danaco-nexus/danaco-services/danaco-diagnostic/app/pomiar` i
-  `/danaco-server/danaco-services/danaco-diagnostic/app/pomiar`, `Cache-Control: public, max-age=3600`) i przyjmuje dane pod `/_o`
-  odpowiedzią 204 (sendBeacon wysyła POST bez treści).
+  `/danaco-server/danaco-services/danaco-diagnostic/app/pomiar`, `Cache-Control: public, max-age=3600`) i przyjmować dane pod `/_o`
+  odpowiedzią 204 (sendBeacon wysyła POST bez treści). **Stan: brama Caddy nie jest jeszcze wdrożona** (łatki są przygotowane, czekają
+  na wdrożenie), więc dziś żadna witryna nie wysyła pomiaru, a zbieracz liczy czas z odstępów między odsłonami.
 - Witryny dołączają `<script src="/_o.js" defer></script>`; plik z własnej domeny przechodzi przez `script-src 'self'`.
 - Program diagnostyczny czyta te żądania z dzienników dostępu JSON (statystyki odwiedzin) i dolicza do wizyty największe `c` każdej
   odsłony (`i`); żądania `/_o` nie są odsłonami. Parametry zapytania trafiają do dziennika razem z adresem IP i danymi przeglądarki.

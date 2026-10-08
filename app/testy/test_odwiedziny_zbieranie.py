@@ -308,7 +308,7 @@ class TestWizyt(PodstawaOdwiedzin):
         self.assertEqual(wynik.wpisy, 1)
 
     def test_agregaty_dnia(self) -> None:
-        dopisz(self.dziennik, linia(POCZATEK, ip="91.201.1.1", uri="/"), linia(POCZATEK + 100, ip="91.201.1.1", uri="/cennik"), *czlowiek(POCZATEK + 5, ip="91.201.1.2", uri="/"),
+        dopisz(self.dziennik, *czlowiek(POCZATEK, ip="91.201.1.1", uri="/"), linia(POCZATEK + 100, ip="91.201.1.1", uri="/cennik"), *czlowiek(POCZATEK + 5, ip="91.201.1.2", uri="/"),
                linia(POCZATEK + 6, ip="66.249.66.1", agent=GOOGLEBOT, uri="/"))
         baza = self.baza()
         self.zbieracz(baza, self.geo()).cykl()
@@ -526,7 +526,7 @@ class TestSchematuBazy(PodstawaOdwiedzin):
 class TestCzyszczenia(PodstawaOdwiedzin):
     def test_po_90_dniach_znika_adres_ip_a_agregaty_zostaja(self) -> None:
         stare = POCZATEK - 100 * 86400
-        dopisz(self.dziennik, linia(stare, ip="91.201.6.1", uri="/stara"), linia(stare + 60, ip="91.201.6.1", uri="/stara2"), linia(self.zegar.teraz - 5 * 86400, ip="91.201.6.2", uri="/nowa"))
+        dopisz(self.dziennik, *czlowiek(stare, ip="91.201.6.1", uri="/stara"), linia(stare + 60, ip="91.201.6.1", uri="/stara2"), linia(self.zegar.teraz - 5 * 86400, ip="91.201.6.2", uri="/nowa"))
         baza = self.baza()
         zbieracz = self.zbieracz(baza, self.geo())
         zbieracz.ostatnie_czyszczenie = self.zegar.teraz
@@ -618,7 +618,7 @@ class TestWatku(PodstawaOdwiedzin):
         raise AssertionError(f"Nie doczekano się: {opis}")
 
     def test_watek_zbiera_odwiedziny_i_konczy_prace(self) -> None:
-        dopisz(self.dziennik, linia(POCZATEK), linia(POCZATEK + 5, uri="/a"))
+        dopisz(self.dziennik, *czlowiek(POCZATEK), linia(POCZATEK + 5, uri="/a"))
         ustawienia = self.ustawienia_uslugi(wlaczone=True)
         odwiedziny = Odwiedziny(lambda: ustawienia, zegar=self.zegar)
         odwiedziny.uruchom()

@@ -533,10 +533,10 @@ Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
   Z zapytania zostaje tylko informacja o kampanii: `utm_*` albo, gdy ich brak, system reklamowy wskazany przez `gclid`, `gbraid`, `wbraid`
   („Google Ads”), `fbclid` („Facebook”) lub `msclkid` („Microsoft Ads”); wartości identyfikatorów nie są zapisywane. Odsyłacz
   `android-app://com.google.android.googlequicksearchbox` to wyszukiwarka Google.
-- **Czas na stronie**: Caddy podaje `/_o.js` i odpowiada 204 na `/_o` (opis: `app/pomiar/README.md`). Zbieracz czyta wpisy `/_o` i dolicza
+- **Czas na stronie**: po wdrożeniu bramy Caddy (`/_o.js` i odpowiedź 204 na `/_o`; do tego czasu nie jest wdrożona, opis: `app/pomiar/README.md`) zbieracz czyta wpisy `/_o` i dolicza
   do otwartej wizyty największy zmierzony czas każdej odsłony (identyfikator `i`, czas `c` w ms, najwyżej 2 godziny na odsłonę i nie
   więcej niż czas od wejścia na stronę). „Średni czas” liczy wtedy rzeczywisty czas także dla wizyt z jedną stroną; bez pomiaru zostaje
-  odstęp między pierwszą a ostatnią odsłoną (tylko wizyty z co najmniej dwiema stronami). Samo żądanie `/_o` dowodzi, że strona wykonała skrypt.
+  odstęp między pierwszą a ostatnią odsłoną (tylko wizyty z co najmniej dwiema stronami). Pomiar jest przyjmowany tylko z poprawnym `v`, liczbami zapisanymi cyframi (`[0-9]{1,12}`), nie później niż przerwa po końcu wizyty, w liczbie najwyżej `odsłony + 3` na wizytę i w sumie nie dłuższy niż wizyta z przerwą; pomiar z czasem większym od zera jest też dowodem przeglądarki, samo wejście `e=w&c=0` nim nie jest. Wpis, który nie daje się przetworzyć, jest pomijany i liczony w `bledne_wpisy`, nigdy nie wycofuje porcji.
 - **Roboty i ruch niebędący ludźmi** są liczone osobno. Rodzaj wizyty ustala jedna funkcja (`odwiedziny_klasyfikacja.ustal_robota`) przy
   każdej zmianie wizyty, przy uzupełnieniu lokalizacji i przy zmianie reguł, w tej kolejności: (1) **ruch wewnętrzny** — zakresy
   prywatne, pętli zwrotnej, link-local i współdzielone, `adresy_wewnetrzne` oraz adresy udanych logowań właściciela z dziennika akcji

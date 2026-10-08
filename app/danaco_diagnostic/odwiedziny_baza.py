@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS wizyty (
 CREATE INDEX IF NOT EXISTS wizyty_poczatek ON wizyty (poczatek);
 CREATE INDEX IF NOT EXISTS wizyty_witryna_poczatek ON wizyty (witryna, poczatek);
 CREATE INDEX IF NOT EXISTS wizyty_ip ON wizyty (ip);
+CREATE INDEX IF NOT EXISTS wizyty_koniec ON wizyty (koniec);
 CREATE INDEX IF NOT EXISTS wizyty_bez_geo ON wizyty (geo) WHERE geo = 0;
 CREATE TABLE IF NOT EXISTS odslony (
     wizyta_id INTEGER NOT NULL, t INTEGER NOT NULL, sciezka TEXT NOT NULL, status INTEGER NOT NULL, blad INTEGER NOT NULL

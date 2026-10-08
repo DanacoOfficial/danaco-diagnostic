@@ -3,12 +3,14 @@ import io
 import json
 import shlex
 import subprocess
+import time
 import unittest
 from typing import Any
 from unittest import mock
 from urllib.parse import urlencode
 
 from danaco_diagnostic import __main__ as glowny
+from danaco_diagnostic import adresy_wlasciciela
 from danaco_diagnostic.odwiedziny import Odwiedziny, wykonaj_na_bazie
 from danaco_diagnostic.odwiedziny_baza import Baza
 from danaco_diagnostic.odwiedziny_zbieranie import Zbieracz
@@ -227,7 +229,29 @@ class TestPolecenia(PodstawaOdwiedzinApi):
         self.assertIn("danaco-server", polecenie)
         zdalne = polecenie[-1]
         self.assertTrue(zdalne.startswith("sudo -n /usr/local/sbin/danaco-diagnostic odwiedziny wizyty "))
-        self.assertEqual(json.loads(shlex.split(zdalne)[-1]), {"okres": "wlasny", "q": "a'b"})
+        self.assertEqual(json.loads(shlex.split(zdalne)[-1]), {"okres": "wlasny", "q": "a'b", "adresy_wlasciciela": {}})
+
+    def test_adresy_wlasciciela_z_zapytania_trafiaja_do_pliku_drugiego_serwera(self) -> None:
+        ust = self.zbierz("serwer-a", wypelnij)
+        plik = self.katalog / "ustawienia.json"
+        plik.write_text(json.dumps({
+            "serwer": "danaco-server", "wyjscie": str(self.katalog / "wyjscie"), "odwiedziny": {"wlaczone": True, "katalog_danych": str(ust.katalog_odwiedzin)},
+        }), encoding="utf-8")
+        teraz = time.time()
+        kod, _ = self.uruchom_polecenie(plik, "witryny", json.dumps({"adresy_wlasciciela": {"178.43.1.1": teraz, "zly": 1}}))
+        self.assertEqual(kod, 0)
+        self.assertEqual(adresy_wlasciciela.wczytaj(ust.katalog_odwiedzin), {"178.43.1.1": teraz})
+        self.assertEqual((ust.katalog_odwiedzin / adresy_wlasciciela.NAZWA_PLIKU).stat().st_mode & 0o777, 0o600)
+
+    def test_fasada_dolacza_adresy_wlasciciela_do_zapytania_drugiego_serwera(self) -> None:
+        ust = ustawienia_probne(self.katalog / "a", sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server"}], odwiedziny={"wlaczone": True})
+        adresy_wlasciciela.dopisz(ust.katalog_odwiedzin, "178.43.1.1", time.time())
+        fasada = Odwiedziny(lambda: ust, zegar=lambda: TERAZ)
+        wynik = subprocess.CompletedProcess([], 0, stdout=json.dumps({"ok": True, "razem": 0, "wizyty": []}).encode(), stderr=b"")
+        with mock.patch("danaco_diagnostic.odwiedziny.subprocess.run", return_value=wynik) as uruchom:
+            fasada._zdalnie("danaco-server", "wizyty", {"okres": "wlasny"})
+        przekazane = json.loads(shlex.split(uruchom.call_args.args[0][-1])[-1])
+        self.assertEqual(list(przekazane["adresy_wlasciciela"]), ["178.43.1.1"])
 
     def test_blad_ssh_i_zla_odpowiedz_to_serwer_niedostepny(self) -> None:
         ust = ustawienia_probne(self.katalog / "a", sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server"}])

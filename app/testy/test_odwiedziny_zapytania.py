@@ -13,7 +13,7 @@ def wypelnij(dziennik) -> None:
     t = POCZATEK
     dopisz(
         dziennik,
-        linia(t, ip="91.201.1.1", uri="/", odsylacz="https://www.google.pl/"), linia(t + 120, ip="91.201.1.1", uri="/cennik"),
+        *czlowiek(t, ip="91.201.1.1", uri="/", odsylacz="https://www.google.pl/"), linia(t + 120, ip="91.201.1.1", uri="/cennik"),
         *czlowiek(t + 10, ip="91.201.1.2", uri="/", agent=CHROME_TELEFON, jezyk="en-US"), *czlowiek(t + 3600, ip="91.201.1.2", uri="/", agent=CHROME_TELEFON, jezyk="en-US"),
         *czlowiek(t + 20, ip="8.8.8.8", uri="/kontakt"), linia(t + 30, ip="91.201.1.1", uri="/nie-ma", status=404, typ=""),
         linia(t + 40, ip="66.249.66.1", agent=GOOGLEBOT, uri="/"), linia(t + 41, ip="198.51.100.9", uri="/.env", status=404, typ=""),

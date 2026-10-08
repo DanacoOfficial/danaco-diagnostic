@@ -10,6 +10,7 @@ from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
 from . import aktualizacje, eksplorator, kosz_wpisy, zadania_szczegoly
+from . import adresy_wlasciciela as modul_adresow
 from . import odwiedziny as modul_odwiedzin
 from . import stan as modul_stanu
 from .akcje import Akcje
@@ -132,6 +133,9 @@ def polecenie_odwiedziny(ustawienia: Ustawienia, argumenty: argparse.Namespace) 
         parametry = json.loads(argumenty.parametry)
         if not isinstance(parametry, dict):
             raise ValueError("parametry muszą być obiektem JSON")
+        nadeslane = parametry.pop("adresy_wlasciciela", None)
+        if nadeslane is not None and ustawienia.odwiedziny.wlaczone and ustawienia.odwiedziny.pomijaj_adresy_logowania:
+            modul_adresow.scal(ustawienia.katalog_odwiedzin, nadeslane)
         wynik = modul_odwiedzin.wykonaj_na_bazie(ustawienia, argumenty.zestawienie, parametry, time.time())
         kod = 0
     except BladAkcji as blad:

@@ -96,7 +96,7 @@ class TestUstawien(PrzypadekZKatalogiem):
 
     def test_adresy_wewnetrzne_maja_domyslne_serwery_danaco_a_pomijanie_logowan_jest_wlaczone(self) -> None:
         domyslne = z_slownika({**MINIMALNE, "odwiedziny": {}}).odwiedziny
-        self.assertEqual(domyslne.adresy_wewnetrzne, ("10.77.0.0/24", "5.39.69.152", "193.70.46.37", "2001:41d0:303:c25::/64", "2001:41d0:8:8798::/64", "2001:41d0:601:1100::/64"))
+        self.assertEqual(domyslne.adresy_wewnetrzne, ("10.77.0.0/24", "5.39.69.152", "193.70.46.37", "57.128.253.74", "137.74.41.149", "162.19.226.145", "2001:41d0:303:c25::/64", "2001:41d0:8:8798::/64", "2001:41d0:601:1100::/64"))
         self.assertTrue(domyslne.pomijaj_adresy_logowania)
         wlasne = z_slownika({**MINIMALNE, "odwiedziny": {"adresy_wewnetrzne": ["91.201.1.0/24", "2001:db8::1"], "pomijaj_adresy_logowania": False}}).odwiedziny
         self.assertEqual((wlasne.adresy_wewnetrzne, wlasne.pomijaj_adresy_logowania), (("91.201.1.0/24", "2001:db8::1"), False))

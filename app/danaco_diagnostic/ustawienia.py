@@ -78,8 +78,10 @@ WITRYNY_DOMYSLNE = (
 TESTOWE_DOMYSLNE = ("test.*", "test-*", "*.test.*", "www.test.*")
 ETAPY_TESTOWE_DOMYSLNE = ("test", "przedsionek", "staging", "previews", "pipeline", "budowa")
 # Publiczne adresy serwerów Danaco i sieć tunelu między nimi; zakresy prywatne i pętli zwrotnej są rozpoznawane zawsze.
+# Adresy IPv4 danaco-system, danaco-web i danaco-data pochodzą z `~/.ssh/config` (HostName); ich adresów IPv6 nie udało się odczytać.
 ADRESY_WEWNETRZNE_DOMYSLNE = (
-    "10.77.0.0/24", "5.39.69.152", "193.70.46.37", "2001:41d0:303:c25::/64", "2001:41d0:8:8798::/64", "2001:41d0:601:1100::/64",
+    "10.77.0.0/24", "5.39.69.152", "193.70.46.37", "57.128.253.74", "137.74.41.149", "162.19.226.145",
+    "2001:41d0:303:c25::/64", "2001:41d0:8:8798::/64", "2001:41d0:601:1100::/64",
 )
 EMAIL = re.compile(r"^[^@\s]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,}$")
 

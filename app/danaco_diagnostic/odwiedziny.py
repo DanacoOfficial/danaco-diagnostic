@@ -15,6 +15,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from . import adresy_wlasciciela as modul_adresow
 from . import odwiedziny_zapytania as zapytania
 from .dziennik import dziennik
 from .geolokalizacja import AktualizacjaGeolokalizacji, Geolokalizacja
@@ -124,6 +125,9 @@ class Odwiedziny:
         sasiad = ustawienia.sasiad(serwer)
         if sasiad is None or not sasiad.ssh:
             raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście.")
+        if ustawienia.odwiedziny.pomijaj_adresy_logowania:
+            # Drugi serwer nie ma logowań we własnym dzienniku, więc dostaje adresy właściciela przy zapytaniu i dopisuje je do swojego pliku.
+            parametry = {**parametry, "adresy_wlasciciela": modul_adresow.wczytaj(ustawienia.katalog_odwiedzin)}
         polecenie = ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, "odwiedziny", nazwa, json.dumps(parametry, ensure_ascii=False)]))
         try:
             wynik = subprocess.run(polecenie, capture_output=True, timeout=LIMIT_ZDALNY_S, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL, check=False)

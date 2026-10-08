@@ -1,6 +1,5 @@
 import json
 import unittest
-from pathlib import Path
 from typing import Any
 from unittest import mock
 
@@ -8,7 +7,8 @@ from danaco_diagnostic import agenci
 from danaco_diagnostic import odwiedziny_baza as baza_modul
 from danaco_diagnostic import odwiedziny_zapytania as zapytania
 from danaco_diagnostic import odwiedziny_zbieranie as zbieranie_modul
-from danaco_diagnostic.odwiedziny_klasyfikacja import SiecWlasna, adresy_logowania_wlasciciela, ustal_robota
+from danaco_diagnostic import adresy_wlasciciela as adresy
+from danaco_diagnostic.odwiedziny_klasyfikacja import SiecWlasna, ustal_robota
 from danaco_diagnostic.ustawienia import ADRESY_WEWNETRZNE_DOMYSLNE
 
 from .odwiedziny_pomoc import CHROME_TELEFON, GOOGLEBOT, POCZATEK, PodstawaOdwiedzin, czlowiek, dopisz, linia
@@ -19,7 +19,7 @@ CSS = {"uri": "/styl.css", "typ": "text/css"}
 
 def ruch(**pola: Any):
     argumenty: dict[str, Any] = {
-        "ip": "91.201.1.1", "asn": None, "odslon": 1, "zasoby": True, "skaner": False, "robot_agenta": None, "wlasna": WLASNA, "adresy_wlasciciela": frozenset(),
+        "ip": "91.201.1.1", "asn": None, "odslon": 1, "zasoby": True, "skaner": False, "robot_agenta": None, "wlasna": WLASNA, "adresy_wlasciciela": {},
     }
     return ustal_robota(**{**argumenty, **pola})
 
@@ -46,14 +46,16 @@ class TestSieciWlasnej(unittest.TestCase):
 class TestUstalaniaRodzaju(unittest.TestCase):
     def test_czlowiek_z_zasobami_i_bez_sieci_centrum_danych(self) -> None:
         self.assertIsNone(ruch())
-        self.assertIsNone(ruch(odslon=3, zasoby=False))
+        self.assertIsNone(ruch(odslon=4, zasoby=False))
         self.assertIsNone(ruch(odslon=0, zasoby=False))
 
     def test_przegladarka_bez_zasobow_z_jedna_odslona_to_prawdopodobny_automat(self) -> None:
         oczekiwane = (agenci.NAZWA_PRAWDOPODOBNY_AUTOMAT, agenci.RODZAJ_PRAWDOPODOBNY_AUTOMAT)
         self.assertEqual(ruch(zasoby=False), oczekiwane)
+        self.assertEqual(ruch(zasoby=False, odslon=2), oczekiwane)
+        self.assertEqual(ruch(zasoby=False, odslon=3), oczekiwane)
         self.assertIsNone(ruch(zasoby=True))
-        self.assertIsNone(ruch(zasoby=False, odslon=2))
+        self.assertIsNone(ruch(zasoby=False, odslon=4))
 
     def test_centrum_danych_wedlug_numeru_sieci(self) -> None:
         self.assertEqual(ruch(asn=20473, zasoby=False)[1], agenci.RODZAJ_CENTRUM_DANYCH)
@@ -65,8 +67,16 @@ class TestUstalaniaRodzaju(unittest.TestCase):
         self.assertEqual(ruch(ip="10.77.0.5"), wlasny)
         self.assertEqual(ruch(ip="5.39.69.152", asn=16276, zasoby=False, odslon=0), wlasny)
         self.assertEqual(ruch(ip="127.0.0.1", robot_agenta=("Googlebot", agenci.RODZAJ_WYSZUKIWARKA), skaner=True), wlasny)
-        self.assertEqual(ruch(ip="91.201.1.1", adresy_wlasciciela=frozenset({"91.201.1.1"})), wlasny)
+        self.assertEqual(ruch(ip="91.201.1.1", adresy_wlasciciela={"91.201.1.1": 5.0}), wlasny)
         self.assertEqual(ruch(ip="2001:41d0:303:c25:0:0:0:9"), wlasny)
+
+    def test_adres_z_puli_komórkowej_wyklucza_tylko_wizyty_z_okna_wokol_logowania(self) -> None:
+        logowanie = {"91.201.1.1": 1_000_000.0}
+        wlasny = (agenci.NAZWA_RUCH_WEWNETRZNY, agenci.RODZAJ_RUCH_WEWNETRZNY)
+        self.assertEqual(ruch(asn=12912, adresy_wlasciciela=logowanie, poczatek=1_000_000.0 + 3600), wlasny)
+        self.assertEqual(ruch(asn=12912, adresy_wlasciciela=logowanie, poczatek=1_000_000.0 - 86000), wlasny)
+        self.assertIsNone(ruch(asn=12912, adresy_wlasciciela=logowanie, poczatek=1_000_000.0 + 3 * 86400))
+        self.assertEqual(ruch(asn=64999, adresy_wlasciciela=logowanie, poczatek=1_000_000.0 + 30 * 86400), wlasny)
 
     def test_robot_z_naglowka_i_skaner(self) -> None:
         robot = ("Googlebot", agenci.RODZAJ_WYSZUKIWARKA)
@@ -77,29 +87,61 @@ class TestUstalaniaRodzaju(unittest.TestCase):
 
 
 class TestAdresowLogowania(PodstawaOdwiedzin):
-    def zapisz(self, *wpisy: dict[str, Any], plik: str = "akcje-2026-10.jsonl") -> Path:
-        katalog = self.katalog / "logs"
-        katalog.mkdir(exist_ok=True)
-        (katalog / plik).write_text("".join(json.dumps(w) + "\n" for w in wpisy) + "to nie json\n", encoding="utf-8")
-        return katalog
+    def test_zapis_pliku_0600_z_limitami_i_odczyt(self) -> None:
+        katalog = self.katalog / "dane-adresow"
+        teraz = adresy._teraz()
+        adresy.dopisz(katalog, "178.43.1.1", teraz)
+        adresy.dopisz(katalog, "::ffff:178.43.1.2", teraz - 10)
+        adresy.dopisz(katalog, "nie-adres", teraz)
+        adresy.dopisz(katalog, "178.43.1.3", teraz - 181 * 86400)
+        self.assertEqual(adresy.wczytaj(katalog), {"178.43.1.1": teraz, "178.43.1.2": teraz - 10})
+        self.assertEqual((katalog / adresy.NAZWA_PLIKU).stat().st_mode & 0o777, 0o600)
 
-    def test_tylko_udane_logowania_z_ostatnich_dni(self) -> None:
-        katalog = self.zapisz(
-            {"czas": "2026-10-10T10:00:00Z", "zdarzenie": "logowanie", "zrodlo": "178.43.1.1", "wynik": "ok"},
-            {"czas": "2026-10-10T10:00:00Z", "zdarzenie": "logowanie", "zrodlo": "178.43.1.2", "wynik": "haslo-ok"},
-            {"czas": "2026-10-10T10:00:00Z", "zdarzenie": "logowanie", "zrodlo": "91.201.9.9", "wynik": "odmowa:zle-haslo"},
-            {"czas": "2026-10-10T10:00:00Z", "zdarzenie": "wykonanie", "zrodlo": "91.201.9.8", "wynik": "ok"},
-            {"czas": "2026-08-01T10:00:00Z", "zdarzenie": "logowanie", "zrodlo": "91.201.9.7", "wynik": "ok"},
-            {"czas": "wczoraj", "zdarzenie": "logowanie", "zrodlo": "91.201.9.6", "wynik": "ok"},
-            {"czas": "2026-10-10T10:00:00Z", "zdarzenie": "logowanie", "zrodlo": "nie-adres", "wynik": "ok"},
-        )
-        self.assertEqual(adresy_logowania_wlasciciela(katalog, self.zegar.teraz), frozenset({"178.43.1.1", "178.43.1.2"}))
+    def test_najwyzej_500_najnowszych_adresow(self) -> None:
+        katalog = self.katalog / "dane-adresow"
+        teraz = adresy._teraz()
+        adresy.scal(katalog, {f"10.1.{i // 250}.{i % 250 + 1}": teraz - i for i in range(700)})
+        wczytane = adresy.wczytaj(katalog)
+        self.assertEqual(len(wczytane), adresy.MAKS_WPISOW)
+        self.assertIn("10.1.0.1", wczytane)
+        self.assertNotIn("10.1.2.200", wczytane)
 
-    def test_brak_katalogu_i_pustego_katalogu(self) -> None:
-        self.assertEqual(adresy_logowania_wlasciciela(None, self.zegar.teraz), frozenset())
-        self.assertEqual(adresy_logowania_wlasciciela(self.katalog / "brak", self.zegar.teraz), frozenset())
-        (self.katalog / "pusty").mkdir()
-        self.assertEqual(adresy_logowania_wlasciciela(self.katalog / "pusty", self.zegar.teraz), frozenset())
+    def test_scalanie_nadeslanych_adresow_bierze_nowszy_czas_i_pomija_smieci(self) -> None:
+        katalog = self.katalog / "dane-adresow"
+        teraz = adresy._teraz()
+        adresy.dopisz(katalog, "178.43.1.1", teraz)
+        adresy.scal(katalog, {"178.43.1.1": teraz - 100, "178.43.1.2": teraz - 5, "zly": teraz, "178.43.1.4": "dawno", "178.43.1.5": True})
+        adresy.scal(katalog, ["to nie słownik"])
+        self.assertEqual(adresy.wczytaj(katalog), {"178.43.1.1": teraz, "178.43.1.2": teraz - 5})
+
+    def test_historia_ze_wszystkich_dziennikow_akcji_tylko_udane_pelne_logowania(self) -> None:
+        logi = self.katalog / "logs"
+        logi.mkdir()
+        wpis = lambda czas, ip, wynik="ok", zdarzenie="logowanie": json.dumps({"czas": czas, "zdarzenie": zdarzenie, "zrodlo": ip, "wynik": wynik}) + "\n"  # noqa: E731
+        (logi / "akcje-2026-08.jsonl").write_text(wpis("2026-08-20T10:00:00Z", "178.43.1.1") + "to nie json\n", encoding="utf-8")
+        (logi / "akcje-2026-10.jsonl").write_text(
+            wpis("2026-10-01T10:00:00Z", "178.43.1.1") + wpis("2026-10-02T10:00:00Z", "178.43.1.2", "haslo-ok") + wpis("2026-10-02T10:00:00Z", "178.43.1.3", "odmowa:zle-haslo")
+            + wpis("2026-10-02T10:00:00Z", "178.43.1.4", zdarzenie="wykonanie"), encoding="utf-8")
+        katalog = self.katalog / "dane-adresow"
+        adresy.importuj_historie(katalog, logi)
+        wczytane = adresy.wczytaj(katalog)
+        self.assertEqual(set(wczytane), {"178.43.1.1"})
+        self.assertEqual(wczytane["178.43.1.1"], 1790848800.0)
+        (logi / "akcje-2026-10.jsonl").write_text(wpis("2026-10-03T10:00:00Z", "178.43.1.9"), encoding="utf-8")
+        adresy.importuj_historie(katalog, logi)
+        self.assertEqual(set(adresy.wczytaj(katalog)), {"178.43.1.1"})
+
+    def test_brak_katalogu_logow_i_za_duzy_plik(self) -> None:
+        katalog = self.katalog / "dane-adresow"
+        adresy.importuj_historie(katalog, None)
+        adresy.importuj_historie(katalog, self.katalog / "brak")
+        self.assertEqual(adresy.wczytaj(katalog), {})
+        logi = self.katalog / "logs"
+        logi.mkdir()
+        (logi / "akcje-2026-10.jsonl").write_text(json.dumps({"czas": "2026-10-01T10:00:00Z", "zdarzenie": "logowanie", "zrodlo": "178.43.1.1", "wynik": "ok"}) + "\n", encoding="utf-8")
+        with mock.patch.object(adresy, "MAKS_ROZMIAR_DZIENNIKA_B", 10):
+            adresy.importuj_historie(self.katalog / "dane-adresow-2", logi)
+        self.assertEqual(adresy.wczytaj(self.katalog / "dane-adresow-2"), {})
 
 
 class TestKlasyfikacjiWZbieraczu(PodstawaOdwiedzin):
@@ -117,13 +159,15 @@ class TestKlasyfikacjiWZbieraczu(PodstawaOdwiedzin):
         dopisz(self.dziennik,
                linia(t, ip="91.201.1.1"),
                *czlowiek(t + 1, ip="91.201.1.2"),
-               linia(t + 2, ip="91.201.1.3"), linia(t + 3, ip="91.201.1.3", uri="/cennik"))
+               *czlowiek(t + 2, ip="91.201.1.3"), linia(t + 3, ip="91.201.1.3", uri="/cennik"),
+               linia(t + 4, ip="91.201.1.4"), linia(t + 5, ip="91.201.1.4", uri="/cennik"))
         baza = self.baza()
         self.zbieracz(baza).cykl()
         wizyty = {w["ip"]: w for w in self.wizyty(baza)}
         self.assertEqual((wizyty["91.201.1.1"]["robot"], wizyty["91.201.1.1"]["rodzaj_robota"]), ("Przeglądarka bez pobranych zasobów strony", "prawdopodobny automat"))
         self.assertIsNone(wizyty["91.201.1.2"]["robot"])
         self.assertIsNone(wizyty["91.201.1.3"]["robot"])
+        self.assertEqual(wizyty["91.201.1.4"]["rodzaj_robota"], "prawdopodobny automat")
         self.assertEqual(self.ludzie_dnia(baza), 2)
 
     def test_pliki_strony_w_kolejnym_przebiegu_zdejmuja_oznaczenie_automatu(self) -> None:
@@ -193,28 +237,41 @@ class TestKlasyfikacjiWZbieraczu(PodstawaOdwiedzin):
     def test_adres_z_logowania_wlasciciela_jest_ruchem_wlasnym_takze_dla_zapisanych_wizyt(self) -> None:
         dopisz(self.dziennik, *czlowiek(POCZATEK, ip="178.43.1.1"), *czlowiek(POCZATEK + 1, ip="91.201.1.1"))
         baza = self.baza()
-        logi = self.katalog / "logs"
-        logi.mkdir()
-        zbieracz = self.zbieracz(baza, katalog_logow=logi)
+        zbieracz = self.zbieracz(baza)
         zbieracz.cykl()
         self.assertEqual(self.ludzie_dnia(baza), 2)
-        (logi / "akcje-2026-10.jsonl").write_text(
-            json.dumps({"czas": "2026-10-12T08:00:00Z", "zdarzenie": "logowanie", "zrodlo": "178.43.1.1", "wynik": "ok"}) + "\n", encoding="utf-8")
+        adresy.dopisz(baza.katalog, "178.43.1.1", float(POCZATEK))
         dopisz(self.dziennik, *czlowiek(POCZATEK + 100, ip="178.43.1.1", uri="/cennik"))
         zbieracz.cykl()
         wizyty = {w["ip"]: w["rodzaj_robota"] for w in self.wizyty(baza)}
         self.assertEqual(wizyty, {"178.43.1.1": "ruch wewnętrzny", "91.201.1.1": None})
         self.assertEqual(self.ludzie_dnia(baza), 1)
 
-    def test_pomijanie_adresow_logowania_mozna_wylaczyc(self) -> None:
+    def test_historia_logowan_z_dziennikow_akcji_jest_wczytana_przy_pierwszym_cyklu(self) -> None:
         dopisz(self.dziennik, *czlowiek(POCZATEK, ip="178.43.1.1"))
         logi = self.katalog / "logs"
         logi.mkdir()
-        (logi / "akcje-2026-10.jsonl").write_text(
-            json.dumps({"czas": "2026-10-12T08:00:00Z", "zdarzenie": "logowanie", "zrodlo": "178.43.1.1", "wynik": "ok"}) + "\n", encoding="utf-8")
+        (logi / "akcje-2026-08.jsonl").write_text(
+            json.dumps({"czas": "2026-08-12T08:00:00Z", "zdarzenie": "logowanie", "zrodlo": "178.43.1.1", "wynik": "ok"}) + "\n", encoding="utf-8")
         baza = self.baza()
-        self.zbieracz(baza, katalog_logow=logi, pomijaj_adresy_logowania=False).cykl()
+        self.zbieracz(baza, katalog_logow=logi).cykl()
+        self.assertEqual(self.wizyty(baza)[0]["rodzaj_robota"], "ruch wewnętrzny")
+
+    def test_pomijanie_adresow_logowania_mozna_wylaczyc(self) -> None:
+        dopisz(self.dziennik, *czlowiek(POCZATEK, ip="178.43.1.1"))
+        baza = self.baza()
+        adresy.dopisz(baza.katalog, "178.43.1.1", float(POCZATEK))
+        self.zbieracz(baza, pomijaj_adresy_logowania=False).cykl()
         self.assertEqual(self.ludzie_dnia(baza), 1)
+
+    def test_adres_komorkowy_wlasciciela_wyklucza_tylko_wizyty_wokol_logowania(self) -> None:
+        # 91.200.0.0/14 w bazie próbnej to Orange Polska (AS5617), czyli sieć, którą zalicza się do komórkowych.
+        dopisz(self.dziennik, *czlowiek(POCZATEK, ip="91.201.1.1"), *czlowiek(POCZATEK + 5 * 86400, ip="91.201.1.1", uri="/cennik"))
+        baza = self.baza()
+        adresy.dopisz(baza.katalog, "91.201.1.1", float(POCZATEK + 3600))
+        self.zbieracz(baza, self.geo()).cykl()
+        rodzaje = [w["rodzaj_robota"] for w in self.wizyty(baza)]
+        self.assertEqual(rodzaje, ["ruch wewnętrzny", None])
 
     def test_identyfikator_kampanii_z_zapytania_nie_trafia_do_bazy(self) -> None:
         dopisz(self.dziennik,
@@ -295,12 +352,17 @@ class TestPomiaruCzasu(PodstawaOdwiedzin):
         agregat = self.agregat(baza)
         self.assertEqual((agregat["czas_s"], agregat["czas_n"]), (80, 2))
 
-    def test_pomiar_dowodzi_wczytania_strony_i_zdejmuje_oznaczenie_automatu(self) -> None:
+    def test_pomiar_z_czasem_dowodzi_wczytania_strony_a_samo_wejscie_nie(self) -> None:
         dopisz(self.dziennik, linia(POCZATEK), self.pomiar(POCZATEK + 1, "aaa", "w", 0))
         baza = self.baza()
-        self.zbieracz(baza).cykl()
+        zbieracz = self.zbieracz(baza)
+        zbieracz.cykl()
         wizyta = self.wizyty(baza)[0]
-        self.assertEqual((wizyta["zasoby"], wizyta["robot"], wizyta["pomiar_n"]), (1, None, 0))
+        self.assertEqual((wizyta["zasoby"], wizyta["rodzaj_robota"], wizyta["pomiar_n"]), (0, "prawdopodobny automat", 0))
+        dopisz(self.dziennik, self.pomiar(POCZATEK + 9, "aaa", "k", 8000))
+        zbieracz.cykl()
+        wizyta = self.wizyty(baza)[0]
+        self.assertEqual((wizyta["zasoby"], wizyta["robot"], wizyta["pomiar_n"]), (1, None, 1))
 
     def test_lista_wizyt_i_karta_pokazuja_zmierzony_czas(self) -> None:
         t = POCZATEK
@@ -319,7 +381,7 @@ class TestPomiaruCzasu(PodstawaOdwiedzin):
         dopisz(self.dziennik, linia(POCZATEK), self.pomiar(POCZATEK, "aaa", "w", 0))
         baza = self.baza()
         self.zbieracz(baza).cykl()
-        self.assertEqual(self.agregat(baza)["czas_n"], 0)
+        self.assertEqual((self.wizyty(baza)[0]["pomiar_n"], self.wizyty(baza)[0]["rodzaj_robota"]), (0, "prawdopodobny automat"))
 
     def test_pomiar_bez_wizyty_i_niepoprawny_sa_pomijane(self) -> None:
         t = POCZATEK
@@ -337,11 +399,12 @@ class TestPomiaruCzasu(PodstawaOdwiedzin):
         self.assertEqual((wizyta["pomiar_n"], wizyta["pomiar_ms"], wizyta["zasoby"]), (0, 0, 0))
         self.assertEqual((wynik.odslony, wynik.bledy), (1, 0))
 
-    def test_zbyt_dlugi_czas_odslony_jest_ograniczony(self) -> None:
-        dopisz(self.dziennik, linia(POCZATEK), self.pomiar(POCZATEK + 10000, "aaa", "k", 9_000_000))
+    def test_czas_dluzszy_niz_wizyta_z_przerwa_jest_odrzucany(self) -> None:
+        dopisz(self.dziennik, linia(POCZATEK), self.pomiar(POCZATEK + 1500, "aaa", "k", 1_500_000), self.pomiar(POCZATEK + 1700, "bbb", "k", 1_700_000))
         baza = self.baza()
         self.zbieracz(baza).cykl()
-        self.assertEqual(self.wizyty(baza)[0]["pomiar_ms"], zbieranie_modul.MAKS_CZAS_ODSLONY_MS)
+        wizyta = self.wizyty(baza)[0]
+        self.assertEqual((wizyta["pomiar_n"], wizyta["pomiar_ms"]), (1, 1_500_000))
 
     def test_pomiar_dluzszy_niz_czas_od_wejscia_na_strone_jest_pomijany(self) -> None:
         dopisz(self.dziennik, linia(POCZATEK), self.pomiar(POCZATEK + 100, "aaa", "k", 5_000_000))
@@ -397,9 +460,13 @@ class TestCzyszczeniaPamieciIPlikuWal(PodstawaOdwiedzin):
     def test_skracanie_wal_nie_rusza_bazy_gdy_nic_nie_usunieto(self) -> None:
         dopisz(self.dziennik, *czlowiek(POCZATEK, ip="91.201.6.1"))
         baza = self.baza()
+        zbieracz = self.zbieracz(baza)
         with mock.patch.object(zbieranie_modul, "skroc_wal", return_value=True) as skroc:
-            self.zbieracz(baza).cykl()
-        skroc.assert_not_called()
+            zbieracz.cykl()
+            zbieracz.cykl()
+            zbieracz.cykl()
+        # Jedno skrócenie wynika z odbudowy bazy przy pierwszym uruchomieniu nowej wersji; kolejne przebiegi nic nie usuwają.
+        self.assertEqual(skroc.call_count, 1)
 
     def test_skroc_wal_zglasza_zajeta_baze(self) -> None:
         baza = self.baza()
