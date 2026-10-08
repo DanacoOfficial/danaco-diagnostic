@@ -12087,7 +12087,8 @@ async function asystPobierzStan() {
   ASYST.pobieranie = true;
   try {
     const odp = await zadanieJson(app.adres, "/api/asystent/stan", { limit: CZAS.limitStan });
-    ASYST.stan = odp.siec && odp.status === 200 && odp.dane && odp.dane.ok === true ? odp.dane : null;
+    // Chwilowy brak połączenia nie chowa asystenta ani nie przerywa rozmowy głosowej; chowa go dopiero odpowiedź usługi.
+    if (odp.siec) ASYST.stan = odp.status === 200 && odp.dane && odp.dane.ok === true ? odp.dane : null;
   } catch (_) {
     ASYST.stan = null;
   }
