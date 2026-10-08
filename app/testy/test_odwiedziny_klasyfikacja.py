@@ -46,7 +46,6 @@ class TestSieciWlasnej(unittest.TestCase):
 class TestUstalaniaRodzaju(unittest.TestCase):
     def test_czlowiek_z_zasobami_i_bez_sieci_centrum_danych(self) -> None:
         self.assertIsNone(ruch())
-        self.assertIsNone(ruch(odslon=4, zasoby=False))
         self.assertIsNone(ruch(odslon=0, zasoby=False))
 
     def test_przegladarka_bez_zasobow_z_jedna_odslona_to_prawdopodobny_automat(self) -> None:
@@ -55,11 +54,11 @@ class TestUstalaniaRodzaju(unittest.TestCase):
         self.assertEqual(ruch(zasoby=False, odslon=2), oczekiwane)
         self.assertEqual(ruch(zasoby=False, odslon=3), oczekiwane)
         self.assertIsNone(ruch(zasoby=True))
-        self.assertIsNone(ruch(zasoby=False, odslon=4))
+        self.assertEqual(ruch(zasoby=False, odslon=4), (agenci.NAZWA_NIEPEWNY_BEZ_DOWODU, agenci.RODZAJ_NIEPEWNY))
 
     def test_centrum_danych_wedlug_numeru_sieci(self) -> None:
         self.assertEqual(ruch(asn=20473, zasoby=False)[1], agenci.RODZAJ_CENTRUM_DANYCH)
-        self.assertEqual(ruch(asn=20473, zasoby=True)[1], agenci.RODZAJ_MOZLIWY_CZLOWIEK_VPN)
+        self.assertEqual(ruch(asn=20473, zasoby=True)[1], agenci.RODZAJ_AUTOMAT_Z_CHMURY)
         self.assertEqual(ruch(asn=43515, zasoby=False, odslon=5)[1], agenci.RODZAJ_CENTRUM_DANYCH)
 
     def test_ruch_wlasny_wygrywa_ze_wszystkim(self) -> None:
@@ -97,9 +96,10 @@ class TestUstalaniaRodzaju(unittest.TestCase):
 
     def test_znaczniki_zachowania_i_aplikacji_wylaczaja_wizyte_z_ludzi(self) -> None:
         automat = agenci.RODZAJ_PRAWDOPODOBNY_AUTOMAT
-        self.assertEqual(ruch(aplikacja=True), (agenci.NAZWA_RUCH_WEWNETRZNY, agenci.RODZAJ_RUCH_WEWNETRZNY))
+        self.assertEqual(ruch(aplikacja=True), (agenci.NAZWA_UZYTKOWNIK_APLIKACJI, agenci.RODZAJ_UZYTKOWNIK_APLIKACJI))
         self.assertEqual(ruch(rotacja_przegladarek=True), (agenci.NAZWA_ROTACJA_PRZEGLADAREK, automat))
-        self.assertEqual(ruch(aplikacja=True, rotacja_przegladarek=True)[1], agenci.RODZAJ_RUCH_WEWNETRZNY)
+        self.assertEqual(ruch(aplikacja=True, rotacja_przegladarek=True)[1], agenci.RODZAJ_UZYTKOWNIK_APLIKACJI)
+        self.assertEqual(ruch(aplikacja=True, ip="10.77.0.5")[1], agenci.RODZAJ_RUCH_WEWNETRZNY)
         robot = ("Googlebot", agenci.RODZAJ_WYSZUKIWARKA)
         self.assertEqual(ruch(rotacja_przegladarek=True, robot_agenta=robot), robot)
         self.assertEqual(ruch(rotacja_przegladarek=True, asn=20473, zasoby=True)[1], automat)
@@ -251,7 +251,7 @@ class TestKlasyfikacjiWZbieraczu(PodstawaOdwiedzin):
         wizyty = {w["ip"]: w["rodzaj_robota"] for w in self.wizyty(baza)}
         self.assertEqual(wizyty, {
             "45.32.1.1": "centrum danych", "74.125.1.1": "centrum danych", "185.10.1.1": "centrum danych",
-            "45.32.1.2": "możliwy człowiek przez VPN", "91.201.1.1": None,
+            "45.32.1.2": "automat z chmury z przeglądarką", "91.201.1.1": None,
         })
         self.assertEqual(self.ludzie_dnia(baza), 1)
 

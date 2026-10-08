@@ -96,13 +96,13 @@ class TestAgentow(unittest.TestCase):
 
     def test_ruch_z_centrum_danych_zalezy_od_pobranych_plikow_strony(self) -> None:
         self.assertEqual(agenci.ruch_z_centrum_danych(16276, False), ("Automat z centrum danych", "centrum danych"))
-        self.assertEqual(agenci.ruch_z_centrum_danych(16276, True), ("Możliwy człowiek przez VPN", "możliwy człowiek przez VPN"))
-        self.assertEqual(agenci.ruch_z_centrum_danych(16509, True)[1], agenci.RODZAJ_MOZLIWY_CZLOWIEK_VPN)
+        self.assertEqual(agenci.ruch_z_centrum_danych(16276, True), ("Automat z chmury z przeglądarką", "automat z chmury z przeglądarką"))
+        self.assertEqual(agenci.ruch_z_centrum_danych(16509, True)[1], agenci.RODZAJ_AUTOMAT_Z_CHMURY)
         for zasoby in (False, True):
             for asn in (5617, 0, None):
                 with self.subTest(asn=asn, zasoby=zasoby):
                     self.assertIsNone(agenci.ruch_z_centrum_danych(asn, zasoby))
-        for rodzaj in (agenci.RODZAJ_MOZLIWY_CZLOWIEK_VPN, agenci.RODZAJ_PRAWDOPODOBNY_AUTOMAT, agenci.RODZAJ_RUCH_WEWNETRZNY):
+        for rodzaj in (agenci.RODZAJ_AUTOMAT_Z_CHMURY, agenci.RODZAJ_PRAWDOPODOBNY_AUTOMAT, agenci.RODZAJ_RUCH_WEWNETRZNY):
             self.assertIn(rodzaj, agenci.RODZAJE_ROBOTOW)
 
 

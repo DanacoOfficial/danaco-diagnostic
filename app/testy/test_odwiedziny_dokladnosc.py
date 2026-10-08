@@ -1,0 +1,281 @@
+"""Dokładność statystyk odwiedzin: wizyty niepewne, odsłony, próby robotów, ochrona historii, źródła kampanii i właściciel."""
+
+from typing import Any
+
+from danaco_diagnostic import adresy_wlasciciela as modul_adresow
+from danaco_diagnostic import agenci
+from danaco_diagnostic import odwiedziny_baza as baza_modul
+from danaco_diagnostic import odwiedziny_zapytania as zapytania
+from danaco_diagnostic import odwiedziny_zbieranie as zbieranie_modul
+from danaco_diagnostic.odwiedziny_klasyfikacja import NAZWA_SKANERA
+from danaco_diagnostic.odwiedziny_zbieranie import czy_dokument, czy_dowod_przegladarki
+
+from .odwiedziny_pomoc import CHROME, POCZATEK, PodstawaOdwiedzin, czlowiek, dopisz, linia, z_naglowkami
+
+DZIEN = baza_modul.dzien_z_czasu(POCZATEK)
+OBCY_ADRES = "8.8.8.8"
+NAWIGACJA = {"Sec_Fetch_Dest": "document", "Sec_Fetch_Mode": "navigate"}
+
+
+class PodstawaDokladnosci(PodstawaOdwiedzin):
+    def zbierz(self, *wpisy: bytes, geo: bool = True, **pola: Any) -> baza_modul.Baza:
+        dopisz(self.dziennik, *wpisy)
+        baza = self.baza()
+        self.zbieracz(baza, self.geo() if geo else None, **pola).cykl()
+        return baza
+
+    def wizyty(self, baza: baza_modul.Baza) -> list[Any]:
+        return baza.polaczenie.execute("SELECT * FROM wizyty ORDER BY id").fetchall()
+
+    def rodzaje(self, baza: baza_modul.Baza) -> list[str | None]:
+        return [w["rodzaj_robota"] for w in self.wizyty(baza)]
+
+    def razem(self, baza: baza_modul.Baza, klasa: int) -> int:
+        wiersz = baza.polaczenie.execute(
+            "SELECT COALESCE(SUM(wizyty), 0) FROM agregaty WHERE wymiar = 'razem' AND ludzie = ? AND dzien = ?", (klasa, DZIEN),
+        ).fetchone()
+        return int(wiersz[0])
+
+
+class TestWizytNiepewnych(PodstawaDokladnosci):
+    def test_zagraniczne_wejscie_bezposrednie_bez_polskiego_jezyka_nie_jest_czlowiekiem(self) -> None:
+        baza = self.zbierz(*czlowiek(POCZATEK, ip=OBCY_ADRES, jezyk="en-US,en;q=0.9"))
+        wizyta = self.wizyty(baza)[0]
+        self.assertEqual((wizyta["robot"], wizyta["rodzaj_robota"], wizyta["zasoby"]), (agenci.NAZWA_NIEPEWNY_ZAGRANICZNY, agenci.RODZAJ_NIEPEWNY, 1))
+        self.assertEqual((self.razem(baza, 1), self.razem(baza, 2), self.razem(baza, 0)), (0, 1, 0))
+
+    def test_zagraniczne_wejscie_z_polskim_jezykiem_odsylaczem_pomiarem_albo_powrotem_to_czlowiek(self) -> None:
+        przypadki = {
+            "polski język": czlowiek(POCZATEK, ip=OBCY_ADRES, jezyk="pl-PL,pl;q=0.9"),
+            "odsyłacz z wyszukiwarki": czlowiek(POCZATEK, ip=OBCY_ADRES, jezyk="en-US", odsylacz="https://www.google.com/"),
+            "kampania": czlowiek(POCZATEK, ip=OBCY_ADRES, jezyk="en-US", uri="/?utm_source=newsletter"),
+            "kraj z listy polskiej": czlowiek(POCZATEK, ip="91.201.1.1", jezyk="en-US"),
+            "powrót": (*czlowiek(POCZATEK, ip=OBCY_ADRES, jezyk="en-US"), *czlowiek(POCZATEK + 7200, ip=OBCY_ADRES, jezyk="en-US")),
+        }
+        for nazwa, wpisy in przypadki.items():
+            with self.subTest(nazwa=nazwa):
+                self.setUp()
+                self.assertEqual(set(self.rodzaje(self.zbierz(*wpisy))), {None}, nazwa)
+
+    def test_pomiar_czasu_czyni_zagraniczne_wejscie_czlowiekiem(self) -> None:
+        pomiar = linia(POCZATEK + 5, ip=OBCY_ADRES, uri="/_o?v=1&e=k&i=aaa&c=4000", status=204, typ="", jezyk="en-US")
+        self.assertEqual(self.rodzaje(self.zbierz(linia(POCZATEK, ip=OBCY_ADRES, jezyk="en-US"), pomiar)), [None])
+
+    def test_powrot_odblokowuje_takze_wczesniejsza_wizyte(self) -> None:
+        baza = self.zbierz(*czlowiek(POCZATEK, ip=OBCY_ADRES, jezyk="en-US"))
+        self.assertEqual(self.razem(baza, 2), 1)
+        dopisz(self.dziennik, *czlowiek(POCZATEK + 7200, ip=OBCY_ADRES, jezyk="en-US"))
+        self.zbieracz(baza, self.geo()).cykl()
+        self.assertEqual((self.rodzaje(baza), self.razem(baza, 1), self.razem(baza, 2)), ([None, None], 2, 0))
+
+    def test_sama_nawigacja_albo_304_na_dokument_to_slaby_dowod_i_wizyta_niepewna(self) -> None:
+        przypadki = {
+            "nagłówki nawigacji": z_naglowkami(linia(POCZATEK), **NAWIGACJA),
+            "304 na dokument": linia(POCZATEK, status=304, typ=""),
+        }
+        for nazwa, wpis in przypadki.items():
+            with self.subTest(nazwa=nazwa):
+                self.setUp()
+                baza = self.zbierz(wpis)
+                self.assertEqual(self.rodzaje(baza), [agenci.RODZAJ_NIEPEWNY], nazwa)
+                self.assertEqual(self.wizyty(baza)[0]["robot"], agenci.NAZWA_NIEPEWNY_NAWIGACJA)
+                self.assertEqual((self.razem(baza, 1), self.razem(baza, 2)), (0, 1))
+
+    def test_nawigacja_z_plikiem_strony_to_czlowiek(self) -> None:
+        baza = self.zbierz(z_naglowkami(linia(POCZATEK), **NAWIGACJA), linia(POCZATEK + 1, uri="/styl.css", typ="text/css"), linia(POCZATEK + 1, uri="/logo.png", typ="image/png"))
+        self.assertEqual(self.rodzaje(baza), [None])
+
+    def test_wiecej_niz_trzy_odslony_bez_dowodu_to_wizyta_niepewna_a_trzy_to_automat(self) -> None:
+        cztery = [linia(POCZATEK + i * 60, uri=f"/s-{i}") for i in range(4)]
+        trzy = [linia(POCZATEK + i * 60, ip="91.201.1.2", uri=f"/s-{i}") for i in range(3)]
+        baza = self.zbierz(*cztery, *trzy)
+        rodzaje = {w["ip"]: (w["robot"], w["rodzaj_robota"]) for w in self.wizyty(baza)}
+        self.assertEqual(rodzaje["91.201.1.1"], (agenci.NAZWA_NIEPEWNY_BEZ_DOWODU, agenci.RODZAJ_NIEPEWNY))
+        self.assertEqual(rodzaje["91.201.1.2"], (agenci.NAZWA_PRAWDOPODOBNY_AUTOMAT, agenci.RODZAJ_PRAWDOPODOBNY_AUTOMAT))
+
+    def test_przegladarka_z_centrum_danych_z_samym_naglowkiem_nawigacji_to_centrum_danych(self) -> None:
+        baza = self.zbierz(z_naglowkami(linia(POCZATEK, ip="45.32.1.1"), **NAWIGACJA))
+        self.assertEqual(self.rodzaje(baza), [agenci.RODZAJ_CENTRUM_DANYCH])
+
+    def test_ludzie_i_niepewni_osobno_w_przegladzie_i_na_liscie_wizyt(self) -> None:
+        baza = self.zbierz(*czlowiek(POCZATEK, ip="91.201.1.1"), *czlowiek(POCZATEK + 5, ip=OBCY_ADRES, jezyk="en-US"), z_naglowkami(linia(POCZATEK + 9, ip="91.201.1.3"), **NAWIGACJA))
+        self.zegar.teraz = float(POCZATEK + 3600)
+        parametry = zapytania.normalizuj({"okres": "dzis", "grupa": "wszystkie"}, self.zegar.teraz)
+        wynik = zapytania.przeglad(baza.polaczenie, parametry, self.zegar.teraz, 90)
+        self.assertEqual((wynik["ludzie"]["wizyty"], wynik["niepewni"]["wizyty"], wynik["roboty"]["wizyty"]), (1, 2, 0))
+        self.assertEqual({p["klucz"] for p in wynik["listy_niepewni"]["robot"]}, {agenci.NAZWA_NIEPEWNY_ZAGRANICZNY, agenci.NAZWA_NIEPEWNY_NAWIGACJA})
+        self.assertEqual(sum(p["ludzie"]["wizyty"] + p["roboty"]["wizyty"] for p in wynik["szereg"]["punkty"]), 1)
+        niepewni = zapytania.wizyty(baza.polaczenie, zapytania.normalizuj({"okres": "dzis", "grupa": "wszystkie", "kto": "niepewni"}, self.zegar.teraz), "serwer")
+        self.assertEqual({w["ip"] for w in niepewni["wizyty"]}, {OBCY_ADRES, "91.201.1.3"})
+        ludzie = zapytania.wizyty(baza.polaczenie, zapytania.normalizuj({"okres": "dzis", "grupa": "wszystkie"}, self.zegar.teraz), "serwer")
+        self.assertEqual({w["ip"] for w in ludzie["wizyty"]}, {"91.201.1.1"})
+
+
+class TestOdslonITechnicznychZadan(PodstawaDokladnosci):
+    def test_plik_techniczny_zwracajacy_html_nie_jest_dokumentem(self) -> None:
+        for sciezka in ("/robots.txt", "/favicon.ico", "/sitemap.xml", "/.env", "/.git/config", "/manifest.json", "/ads.txt", "/api/x", "/wp-json/wp/v2/users"):
+            with self.subTest(sciezka=sciezka):
+                self.assertFalse(czy_dokument(sciezka, "text/html; charset=utf-8"))
+        for sciezka in ("/", "/cennik", "/blog/wpis.html", "/index.php", "/blog/v1.2/"):
+            with self.subTest(sciezka=sciezka):
+                self.assertTrue(czy_dokument(sciezka, "text/html"))
+
+    def test_zadania_z_kodu_strony_nie_sa_dokumentami(self) -> None:
+        self.assertFalse(czy_dokument("/", "text/html", "empty|cors"))
+        self.assertFalse(czy_dokument("/", "text/html", "script|no-cors"))
+        self.assertFalse(czy_dokument("/", "", "empty|same-origin"))
+        self.assertFalse(czy_dokument("/dane", "text/html", "|", "application/json, text/plain, */*"))
+        self.assertTrue(czy_dokument("/", "text/html", "document|navigate"))
+        self.assertTrue(czy_dokument("/", "text/html", "iframe|navigate"))
+        self.assertTrue(czy_dokument("/", "text/html", "|", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"))
+        self.assertFalse(czy_dowod_przegladarki("/", "text/html"))
+
+    def test_robots_favicon_sitemap_i_fetch_nie_tworza_odslon_ani_wizyt(self) -> None:
+        t = POCZATEK
+        baza = self.zbierz(
+            linia(t, uri="/robots.txt"), linia(t + 1, uri="/favicon.ico"), linia(t + 2, uri="/sitemap.xml"),
+            z_naglowkami(linia(t + 3, uri="/"), Sec_Fetch_Dest="empty", Sec_Fetch_Mode="cors"),
+            z_naglowkami(linia(t + 4, uri="/dane"), Accept="application/json"),
+        )
+        self.assertEqual(self.wizyty(baza), [])
+
+    def test_fetch_w_trakcie_wizyty_nie_zwieksza_liczby_odslon_i_nie_jest_dowodem(self) -> None:
+        t = POCZATEK
+        baza = self.zbierz(linia(t), z_naglowkami(linia(t + 2, uri="/"), Sec_Fetch_Dest="empty", Sec_Fetch_Mode="cors"), linia(t + 3, status=304, typ="", uri="/", ip="91.201.1.1"))
+        wizyta = self.wizyty(baza)[0]
+        self.assertEqual((wizyta["odslon"], wizyta["zasoby"]), (2, 0))
+
+    def test_proba_odczytu_ukrytego_pliku_z_odpowiedzia_zastepcza_to_blad_a_nie_odslona(self) -> None:
+        t = POCZATEK
+        baza = self.zbierz(linia(t, ip="198.51.100.7", uri="/.env"), linia(t + 1, ip="198.51.100.7", uri="/.git/config"))
+        wizyta = self.wizyty(baza)[0]
+        self.assertEqual((wizyta["odslon"], wizyta["bledow"], wizyta["rodzaj_robota"]), (0, 2, agenci.RODZAJ_SKANER))
+        bledy = baza.polaczenie.execute("SELECT sciezka, status, blad FROM odslony ORDER BY t").fetchall()
+        self.assertEqual([(b["sciezka"], b["status"], b["blad"]) for b in bledy], [("/.env", 200, 1), ("/.git/config", 200, 1)])
+
+
+class TestProbRobotow(PodstawaDokladnosci):
+    def test_robot_bez_odslony_nie_jest_wizyta_ale_jest_proba(self) -> None:
+        t = POCZATEK
+        baza = self.zbierz(
+            linia(t, ip="198.51.100.7", uri="/.env", status=404, typ=""), linia(t + 1, ip="198.51.100.7", uri="/wp-login.php", status=404, typ=""),
+            linia(t + 5, ip="66.249.66.1", agent="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", uri="/"),
+        )
+        self.assertEqual(self.razem(baza, 0), 1)
+        self.zegar.teraz = float(POCZATEK + 3600)
+        wynik = zapytania.przeglad(baza.polaczenie, zapytania.normalizuj({"okres": "dzis", "grupa": "wszystkie"}, self.zegar.teraz), self.zegar.teraz, 90)
+        self.assertEqual((wynik["roboty"]["wizyty"], wynik["roboty"]["bledy"], wynik["roboty"]["proby"]), (1, 2, {"wizyty": 1, "bledy": 2}))
+        self.assertEqual(wynik["listy_roboty"]["proby_robot"], [{"klucz": NAZWA_SKANERA, "wizyty": 1, "odslony": 0, "bledy": 2}])
+        self.assertEqual(wynik["listy_roboty"]["blad_status"], [{"klucz": "404", "wizyty": 1, "odslony": 2}])
+        self.assertEqual({p["klucz"] for p in wynik["listy_roboty"]["robot"]}, {"Googlebot"})
+        self.assertEqual({p["klucz"] for p in wynik["listy_roboty"]["rodzaj_robota"]}, {agenci.RODZAJ_WYSZUKIWARKA})
+
+    def test_laczna_liczba_wizyt_ludzi_robotow_i_niepewnych_nie_zawiera_prob(self) -> None:
+        baza = self.zbierz(linia(POCZATEK, ip="198.51.100.7", uri="/.env", status=404, typ=""), linia(POCZATEK + 1, ip="91.201.1.1", uri="/zly", status=404, typ=""))
+        self.assertEqual((self.razem(baza, 0), self.razem(baza, 1), self.razem(baza, 2)), (0, 0, 0))
+        self.assertEqual(baza.polaczenie.execute("SELECT SUM(bledy) FROM agregaty WHERE wymiar = 'razem' AND dzien = ?", (DZIEN,)).fetchone()[0], 2)
+
+
+class TestHistoriiPrzyZmianieWersji(PodstawaDokladnosci):
+    def stare_dni(self, baza: baza_modul.Baza) -> None:
+        """Dzień sprzed dzienników: wizyta ze szczegółami i agregat, które istnieją już tylko w bazie."""
+        t = POCZATEK - 5 * 86400
+        agent = baza.polaczenie.execute("INSERT INTO agenci (tekst, urzadzenie, system, przegladarka) VALUES (?, 'komputer', 'Windows', 'Chrome')", (CHROME,)).lastrowid
+        baza.polaczenie.execute(
+            "INSERT INTO wizyty (witryna, poczatek, koniec, ip, agent_id, odslon, zasoby) VALUES ('example.pl', ?, ?, '203.0.113.10', ?, 2, 1)", (t, t + 60, agent),
+        )
+        baza_modul.przelicz_dzien(baza.polaczenie, baza_modul.dzien_z_czasu(t), "example.pl")
+        baza.polaczenie.commit()
+
+    def agregaty(self, baza: baza_modul.Baza, dzien: str) -> list[Any]:
+        return baza.polaczenie.execute("SELECT wymiar, wartosc, ludzie, wizyty, odslony FROM agregaty WHERE dzien = ? ORDER BY wymiar, wartosc, ludzie", (dzien,)).fetchall()
+
+    def test_zmiana_wersji_zachowuje_agregaty_i_wizyty_dni_bez_dziennika(self) -> None:
+        baza = self.baza()
+        self.stare_dni(baza)
+        stary_dzien = baza_modul.dzien_z_czasu(POCZATEK - 5 * 86400)
+        przed = [tuple(w) for w in self.agregaty(baza, stary_dzien)]
+        self.assertTrue(przed)
+        baza.polaczenie.execute("INSERT OR REPLACE INTO meta (klucz, wartosc) VALUES ('wersja_zbierania', '1')")
+        baza.polaczenie.commit()
+        dopisz(self.dziennik, *czlowiek(POCZATEK, ip="91.201.1.1"))
+        self.zbieracz(baza).cykl()
+        self.assertEqual([tuple(w) for w in self.agregaty(baza, stary_dzien)], przed)
+        self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty WHERE ip = '203.0.113.10'").fetchone()[0], 1)
+        self.assertEqual(self.razem(baza, 1), 1)
+        self.assertEqual(baza.polaczenie.execute("SELECT wartosc FROM meta WHERE klucz = 'wersja_zbierania'").fetchone()[0], zbieranie_modul.WERSJA_ZBIERANIA)
+
+    def test_dni_z_dziennika_sa_przeliczane_od_nowa_bez_podwajania(self) -> None:
+        dopisz(self.dziennik, *czlowiek(POCZATEK, ip="91.201.1.1"))
+        baza = self.baza()
+        self.zbieracz(baza).cykl()
+        przed = [tuple(w) for w in self.agregaty(baza, DZIEN)]
+        baza.polaczenie.execute("UPDATE agregaty SET wizyty = 99 WHERE dzien = ? AND wymiar = 'razem'", (DZIEN,))
+        baza.polaczenie.execute("INSERT OR REPLACE INTO meta (klucz, wartosc) VALUES ('wersja_zbierania', '1')")
+        baza.polaczenie.commit()
+        self.zbieracz(baza).cykl()
+        self.assertEqual([tuple(w) for w in self.agregaty(baza, DZIEN)], przed)
+        self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 1)
+
+    def test_dzien_z_dziennika_bez_wizyt_po_nowych_regulach_traci_stary_agregat(self) -> None:
+        dopisz(self.dziennik, linia(POCZATEK, uri="/robots.txt"))
+        baza = self.baza()
+        agent = baza.polaczenie.execute("INSERT INTO agenci (tekst, urzadzenie, system, przegladarka) VALUES (?, 'komputer', 'Windows', 'Chrome')", (CHROME,)).lastrowid
+        baza.polaczenie.execute("INSERT INTO wizyty (witryna, poczatek, koniec, ip, agent_id, odslon) VALUES ('example.pl', ?, ?, '203.0.113.10', ?, 1)", (POCZATEK, POCZATEK, agent))
+        baza_modul.przelicz_dzien(baza.polaczenie, DZIEN, "example.pl")
+        baza.polaczenie.execute("INSERT OR REPLACE INTO meta (klucz, wartosc) VALUES ('wersja_zbierania', '1')")
+        baza.polaczenie.commit()
+        self.zbieracz(baza).cykl()
+        self.assertEqual(self.agregaty(baza, DZIEN), [])
+        self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 0)
+
+    def test_przebudowa_przerwana_w_polowie_konczy_sie_w_nastepnym_przebiegu(self) -> None:
+        baza = self.baza()
+        self.stare_dni(baza)
+        dopisz(self.dziennik, *czlowiek(POCZATEK, ip="91.201.1.1"))
+        baza.polaczenie.execute("INSERT OR REPLACE INTO meta (klucz, wartosc) VALUES ('wersja_zbierania', '1')")
+        baza.polaczenie.commit()
+        zbieracz = self.zbieracz(baza)
+        zbieracz.cykl()
+        self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM przebudowane_dni").fetchone()[0], 0)
+        self.assertIsNone(baza.polaczenie.execute("SELECT 1 FROM meta WHERE klucz = 'przebudowa'").fetchone())
+
+
+class TestZrodelKampanii(PodstawaDokladnosci):
+    def test_ta_sama_kampania_google_ads_to_jedna_pozycja_zrodla_z_rozbiciem_na_kampanie(self) -> None:
+        t = POCZATEK
+        baza = self.zbierz(
+            *czlowiek(t, ip="91.201.1.1", uri="/?gclid=Cj0&utm_source=google&utm_medium=cpc&utm_campaign=wiosna"),
+            *czlowiek(t + 1, ip="91.201.1.2", uri="/?utm_source=google&utm_medium=cpc&utm_campaign=wiosna"),
+            *czlowiek(t + 2, ip="91.201.1.3", uri="/?gclid=Cj1"),
+            *czlowiek(t + 3, ip="91.201.1.4", uri="/?utm_source=google&utm_medium=cpc&utm_campaign=lato"),
+        )
+        self.zegar.teraz = float(POCZATEK + 3600)
+        wynik = zapytania.przeglad(baza.polaczenie, zapytania.normalizuj({"okres": "dzis", "grupa": "wszystkie"}, self.zegar.teraz), self.zegar.teraz, 90)
+        zrodla = {p["klucz"]: p["wizyty"] for p in wynik["listy"]["zrodlo"]}
+        self.assertEqual(zrodla, {"kampania|Google Ads": 4})
+        kampanie = {zapytania.nazwa_pozycji("kampania", p["klucz"]): p["wizyty"] for p in wynik["listy"]["kampania"]}
+        self.assertEqual(kampanie, {"wiosna (Google Ads)": 2, "lato (Google Ads)": 1})
+
+
+class TestRuchuWlasciciela(PodstawaDokladnosci):
+    def test_adres_z_logowania_do_diagnostyki_wyklucza_wizyty_a_zalogowany_w_aplikacji_nie(self) -> None:
+        t = POCZATEK
+        self.zegar.teraz = float(t + 600)
+        baza = self.baza("dane")
+        modul_adresow.dopisz(baza.katalog, "91.201.1.1", t - 60)
+        dopisz(self.dziennik,
+               *czlowiek(t, ip="91.201.1.1"), *czlowiek(t + 1, ip="91.201.1.2"),
+               linia(t + 2, ip="91.201.1.2", host="example.pl", uri="/api/auth/me", status=200, typ="application/json"))
+        self.zbieracz(baza).cykl()
+        rodzaje = {w["ip"]: w["rodzaj_robota"] for w in self.wizyty(baza)}
+        self.assertEqual(rodzaje, {"91.201.1.1": agenci.RODZAJ_RUCH_WEWNETRZNY, "91.201.1.2": None})
+
+    def test_zalogowany_klient_nexusa_nie_trafia_do_pliku_adresow_wlasciciela(self) -> None:
+        self.caddyfile.write_text(self.caddyfile.read_text(encoding="utf-8") + '\ndanaco-nexus.pl {\n\trespond "ok"\n}\n', encoding="utf-8")
+        t = POCZATEK
+        dopisz(self.dziennik, linia(t, ip="91.201.1.9", host="danaco-nexus.pl", uri="/api/auth/me", status=200, typ="application/json"), *czlowiek(t + 1, ip="91.201.1.9", host="danaco-nexus.pl"))
+        baza = self.baza("dane")
+        self.zbieracz(baza).cykl()
+        self.assertEqual(self.rodzaje(baza), [agenci.RODZAJ_UZYTKOWNIK_APLIKACJI])
+        self.assertEqual(modul_adresow.wczytaj(baza.katalog), {})

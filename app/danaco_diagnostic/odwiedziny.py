@@ -234,7 +234,9 @@ def wykonaj_na_bazie(ustawienia: Ustawienia, nazwa: str, parametry: dict[str, An
         return pusty_wynik_dla(ustawienia, nazwa, parametry, "Baza odwiedzin dopiero powstaje.")
     try:
         if nazwa == "przeglad":
-            return zapytania.przeglad(polaczenie, zapytania.normalizuj(parametry, teraz), teraz, ustawienia.odwiedziny.retencja_dni)
+            return zapytania.przeglad(
+                polaczenie, zapytania.normalizuj(parametry, teraz), teraz, ustawienia.odwiedziny.retencja_dni, ustawienia.odwiedziny.zmiany_zrodla,
+            )
         if nazwa == "wizyty":
             return zapytania.wizyty(polaczenie, zapytania.normalizuj(parametry, teraz), ustawienia.serwer)
         if nazwa == "teraz":

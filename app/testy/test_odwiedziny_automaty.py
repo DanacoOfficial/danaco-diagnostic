@@ -3,6 +3,7 @@ import math
 import unittest
 from typing import Any
 
+from danaco_diagnostic import adresy_wlasciciela as modul_adresow
 from danaco_diagnostic import agenci
 from danaco_diagnostic import odwiedziny_klasyfikacja as klasyfikacja
 from danaco_diagnostic import sieci_centrow_danych
@@ -52,7 +53,7 @@ class TestSygnaturAplikacjiWlasciciela(PodstawaOdwiedzin):
     def zapytanie_o_logowanie(self, t: float, ip: str = "91.201.1.1", status: int = 200):
         return linia(t, ip=ip, host=HOST_APLIKACJI, uri="/api/auth/me", status=status, typ="application/json")
 
-    def test_zapytanie_o_logowanie_przed_i_po_dokumencie_oznacza_wizyte_jako_wlasna(self) -> None:
+    def test_zapytanie_o_logowanie_przed_i_po_dokumencie_oznacza_wizyte_jako_uzytkownika_aplikacji(self) -> None:
         t = POCZATEK
         dopisz(self.dziennik,
                self.zapytanie_o_logowanie(t, "91.201.1.1"), *czlowiek(t + 1, ip="91.201.1.1", host=HOST_APLIKACJI),
@@ -60,7 +61,8 @@ class TestSygnaturAplikacjiWlasciciela(PodstawaOdwiedzin):
                *czlowiek(t + 4, ip="91.201.1.3", host=HOST_APLIKACJI))
         baza = self.baza()
         self.zbieracz_z_hostem_aplikacji(baza).cykl()
-        self.assertEqual(self.rodzaje(baza), [("91.201.1.1", "ruch wewnętrzny"), ("91.201.1.2", "ruch wewnętrzny"), ("91.201.1.3", None)])
+        uzytkownik = "zalogowany użytkownik aplikacji"
+        self.assertEqual(self.rodzaje(baza), [("91.201.1.1", uzytkownik), ("91.201.1.2", uzytkownik), ("91.201.1.3", None)])
 
     def test_samo_zapytanie_o_logowanie_nie_tworzy_wizyty_ani_bledu(self) -> None:
         dopisz(self.dziennik, self.zapytanie_o_logowanie(POCZATEK, status=401), self.zapytanie_o_logowanie(POCZATEK + 5, status=200))
@@ -76,13 +78,17 @@ class TestSygnaturAplikacjiWlasciciela(PodstawaOdwiedzin):
         self.zbieracz_z_hostem_aplikacji(baza).cykl()
         self.assertEqual(self.rodzaje(baza), [("91.201.1.1", None)])
 
-    def test_sygnal_wlasciciela_wyklucza_inne_wizyty_tego_adresu(self) -> None:
-        # Aplikacja właściciela wskazuje jego adres: wizyta z tego adresu na innej stronie i dzień wcześniej to też ruch własny.
+    def test_aplikacja_ani_zalogowany_uzytkownik_nie_wskazuja_adresu_wlasciciela(self) -> None:
+        # Nagłówek aplikacji i udane sprawdzenie logowania nie mówią, kto je wysłał, więc ich adres nie wyklucza innych wizyt: właściciela
+        # wskazują tylko jego logowania do diagnostyki. Sama wizyta aplikacji dalej jest ruchem własnym.
         t = POCZATEK + 86400
-        dopisz(self.dziennik, *czlowiek(t - 86400, ip="91.201.1.1"), *czlowiek(t, ip="91.201.1.1", agent=APLIKACJA_NEXUS), *czlowiek(t + 60, ip="91.201.1.2"))
+        dopisz(self.dziennik, *czlowiek(t - 86400, ip="91.201.1.1"), *czlowiek(t, ip="91.201.1.1", agent=APLIKACJA_NEXUS),
+               *czlowiek(t + 60, ip="91.201.1.2", host=HOST_APLIKACJI), self.zapytanie_o_logowanie(t + 120, "91.201.1.2"), *czlowiek(t + 3600, ip="91.201.1.3", host=HOST_APLIKACJI))
         baza = self.baza()
-        self.zbieracz(baza).cykl()
-        self.assertEqual(self.rodzaje(baza), [("91.201.1.1", "ruch wewnętrzny"), ("91.201.1.1", "ruch wewnętrzny"), ("91.201.1.2", None)])
+        zbieracz = self.zbieracz_z_hostem_aplikacji(baza)
+        zbieracz.cykl()
+        self.assertEqual(self.rodzaje(baza), [("91.201.1.1", None), ("91.201.1.1", "ruch wewnętrzny"), ("91.201.1.2", "zalogowany użytkownik aplikacji"), ("91.201.1.3", None)])
+        self.assertEqual(modul_adresow.wczytaj(baza.katalog), {})
 
     def test_zapytanie_na_innej_witrynie_nie_oznacza_wizyty(self) -> None:
         t = POCZATEK
@@ -98,7 +104,7 @@ class TestSygnaturAplikacjiWlasciciela(PodstawaOdwiedzin):
         zbieracz = self.zbieracz_z_hostem_aplikacji(baza)
         zbieracz.cykl()
         zbieracz._przeklasyfikuj("1=1", ())
-        self.assertEqual(self.rodzaje(baza), [("91.201.1.1", "ruch wewnętrzny")])
+        self.assertEqual(self.rodzaje(baza), [("91.201.1.1", "zalogowany użytkownik aplikacji")])
 
 
 class TestZachowaniaAutomatu(PodstawaOdwiedzin):
@@ -154,7 +160,8 @@ class TestZachowaniaAutomatu(PodstawaOdwiedzin):
         t = POCZATEK
         szybko = [linia(t + i * 3, uri=f"/s-{i}") for i in range(klasyfikacja.MIN_ODSLON_DO_OCENY_TEMPA + 5)]
         wolno = [linia(t + i * 80, ip="91.201.1.2", uri=f"/s-{i}") for i in range(klasyfikacja.MIN_ODSLON_DO_OCENY_TEMPA + 5)]
-        dopisz(self.dziennik, linia(t, uri="/styl.css", typ="text/css"), linia(t, ip="91.201.1.2", uri="/styl.css", typ="text/css"), *szybko, *wolno)
+        styl = linia(t, uri="/styl.css", typ="text/css"), linia(t, ip="91.201.1.2", uri="/styl.css", typ="text/css")
+        dopisz(self.dziennik, szybko[0], wolno[0], *styl, *szybko[1:], *wolno[1:])
         baza = self.baza()
         self.zbieracz(baza).cykl()
         wyniki = {w["ip"]: w["rodzaj_robota"] for w in baza.polaczenie.execute("SELECT ip, rodzaj_robota FROM wizyty")}

@@ -84,7 +84,8 @@ POLA_STRON = {
     "adresy_wlasne", "nazwa_ehlo", "odstep_poczty_s",
 }
 ODWIEDZINY_POLA = {
-    "wlaczone", "katalog_danych", "katalogi_dziennikow", "konfiguracje_caddy", "witryny", "testowe", "etapy_testowe", "przerwa_wizyty_min",
+    "wlaczone", "katalog_danych", "katalogi_dziennikow", "konfiguracje_caddy", "witryny", "aliasy", "uslugi", "techniczne", "zaparkowane", "zmiany_zrodla",
+    "testowe", "etapy_testowe", "przerwa_wizyty_min",
     "retencja_dni", "co_ile_s", "geolokalizacja", "search_console", "adresy_wewnetrzne", "pomijaj_adresy_logowania",
 }
 SEARCH_CONSOLE_POLA = {"klucz", "wlasciwosci", "uzupelnienie_dni", "opoznienie_dni"}
@@ -95,9 +96,22 @@ TOKENY_ASYSTENTA_DOMYSLNE = Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0
 WYSILKI_ASYSTENTA = ("low", "medium", "high", "xhigh", "max")
 WZOR_UZYTKOWNIKA = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 WZOR_MODELU = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-WITRYNY_DOMYSLNE = (
-    "www.danaco-group.pl", "danaco-group.pl", "e-kancelaria.app", "www.e-kancelaria.app", "danaco-lex.pl", "www.danaco-lex.pl",
-    "danaco-nexus.pl", "www.danaco-nexus.pl", "nexus.danaco-nexus.pl",
+WITRYNY_DOMYSLNE = ("www.danaco-group.pl", "e-kancelaria.app", "danaco-lex.pl", "danaco-nexus.pl", "nexus.danaco-nexus.pl")
+# Przekierowania `www` i dawne domeny: ich ruch (gdy mają dziennik) jest doliczany do hosta docelowego.
+ALIASY_DOMYSLNE = {
+    "danaco-group.pl": "www.danaco-group.pl", "danacogroup.com.pl": "www.danaco-group.pl", "www.danacogroup.com.pl": "www.danaco-group.pl",
+    "www.e-kancelaria.app": "e-kancelaria.app", "e-kancelaria.online": "e-kancelaria.app", "www.e-kancelaria.online": "e-kancelaria.app",
+    "www.danaco-lex.pl": "danaco-lex.pl", "www.danaco-nexus.pl": "danaco-nexus.pl", "www.nexus.mail.pl": "nexus.mail.pl",
+    "aio.danaco-group.pl": "admin.danaco-group.pl",
+}
+# Usługi, których domeny nadrzędnej nie widać w nazwie; pozostałe usługi trafiają pod stronę główną swojej domeny.
+USLUGI_DOMYSLNE = {"nexus.mail.pl": "danaco-nexus.pl"}
+TECHNICZNE_DOMYSLNE = ("autoconfig.*", "autodiscover.*", "mta-sts.*", "api.*", "mcp.*", "diagnostyka.*")
+ZAPARKOWANE_DOMYSLNE = ("naharnowicz.*", "www.naharnowicz.*", "sip-lex.pl", "www.sip-lex.pl")
+# Zmiany sposobu zbierania danych, które przesuwają porównania okresów: od tego dnia witryna jest za Cloudflare i część ruchu nie dociera do dziennika.
+ZMIANY_ZRODLA_DOMYSLNE = (
+    ("e-kancelaria.app", "2026-10-07", "Od 7 października witryna jest za Cloudflare: roboty blokowane na brzegu i pliki z pamięci podręcznej nie docierają do dziennika, "
+     "więc liczby robotów i dowodów przeglądarki sprzed i po tej dacie nie są wprost porównywalne."),
 )
 TESTOWE_DOMYSLNE = ("test.*", "test-*", "*.test.*", "www.test.*")
 ETAPY_TESTOWE_DOMYSLNE = ("test", "przedsionek", "staging", "previews", "pipeline", "budowa")
@@ -271,8 +285,13 @@ class Odwiedziny:
     katalogi_dziennikow: tuple[Path, ...] = (KATALOG_SERWERA / "danaco-services" / "logs",)
     konfiguracje_caddy: tuple[Path, ...] = (Path("/etc/caddy/Caddyfile"),)
     witryny: tuple[str, ...] = WITRYNY_DOMYSLNE
+    aliasy: dict[str, str] = field(default_factory=lambda: dict(ALIASY_DOMYSLNE))
+    uslugi: dict[str, str] = field(default_factory=lambda: dict(USLUGI_DOMYSLNE))
+    techniczne: tuple[str, ...] = TECHNICZNE_DOMYSLNE
+    zaparkowane: tuple[str, ...] = ZAPARKOWANE_DOMYSLNE
     testowe: tuple[str, ...] = TESTOWE_DOMYSLNE
     etapy_testowe: tuple[str, ...] = ETAPY_TESTOWE_DOMYSLNE
+    zmiany_zrodla: tuple[tuple[str, str, str], ...] = ZMIANY_ZRODLA_DOMYSLNE
     przerwa_wizyty_min: int = 30
     retencja_dni: int = 90
     co_ile_s: int = 120
@@ -392,6 +411,28 @@ def _lista_tekstow(dane: dict[str, Any], pole: str, domyslna: tuple[str, ...]) -
     if not isinstance(wartosc, list) or not all(isinstance(x, str) and x.strip() for x in wartosc):
         raise _blad(pole, "musi być listą niepustych tekstów")
     return tuple(x.strip() for x in wartosc)
+
+
+def _slownik_hostow(dane: dict[str, Any], pole: str, domyslny: dict[str, str]) -> dict[str, str]:
+    wartosc = dane.get(pole, domyslny)
+    if not isinstance(wartosc, dict) or not all(isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip() for k, v in wartosc.items()):
+        raise _blad(f"odwiedziny.{pole}", "musi być obiektem, w którym nazwie hosta odpowiada niepusta nazwa domeny albo hosta")
+    return {k.strip().lower(): v.strip().lower() for k, v in wartosc.items()}
+
+
+def _zmiany_zrodla(dane: Any, domyslne: tuple[tuple[str, str, str], ...]) -> tuple[tuple[str, str, str], ...]:
+    if dane is None:
+        return domyslne
+    if not isinstance(dane, list):
+        raise _blad("odwiedziny.zmiany_zrodla", "musi być listą obiektów z polami „witryna”, „od” (RRRR-MM-DD) i „opis”")
+    wynik = []
+    for wpis in dane:
+        if not isinstance(wpis, dict) or set(wpis) != {"witryna", "od", "opis"} or not all(isinstance(v, str) and v.strip() for v in wpis.values()):
+            raise _blad("odwiedziny.zmiany_zrodla", "musi zawierać obiekty z polami „witryna”, „od” i „opis” (teksty)")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", wpis["od"].strip()):
+            raise _blad("odwiedziny.zmiany_zrodla", "ma datę „od” w formacie RRRR-MM-DD")
+        wynik.append((wpis["witryna"].strip().lower(), wpis["od"].strip(), wpis["opis"].strip()))
+    return tuple(wynik)
 
 
 def _adresy_sieci(dane: dict[str, Any], pole: str, domyslna: tuple[str, ...]) -> tuple[str, ...]:
@@ -760,6 +801,11 @@ def _odwiedziny(dane: Any) -> Odwiedziny:
         katalogi_dziennikow=_sciezki(dane, "katalogi_dziennikow", domyslne.katalogi_dziennikow, "odwiedziny"),
         konfiguracje_caddy=_sciezki(dane, "konfiguracje_caddy", domyslne.konfiguracje_caddy, "odwiedziny"),
         witryny=_lista_tekstow(dane, "witryny", domyslne.witryny),
+        aliasy=_slownik_hostow(dane, "aliasy", domyslne.aliasy),
+        uslugi=_slownik_hostow(dane, "uslugi", domyslne.uslugi),
+        techniczne=_lista_tekstow(dane, "techniczne", domyslne.techniczne),
+        zaparkowane=_lista_tekstow(dane, "zaparkowane", domyslne.zaparkowane),
+        zmiany_zrodla=_zmiany_zrodla(dane.get("zmiany_zrodla"), domyslne.zmiany_zrodla),
         testowe=_lista_tekstow(dane, "testowe", domyslne.testowe),
         etapy_testowe=_lista_tekstow(dane, "etapy_testowe", domyslne.etapy_testowe),
         przerwa_wizyty_min=int(_liczba(dane, "przerwa_wizyty_min", domyslne.przerwa_wizyty_min, 1, 240)),

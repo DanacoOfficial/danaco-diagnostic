@@ -41,10 +41,25 @@ class TestZrodel(unittest.TestCase):
             with self.subTest(uri=uri):
                 self.assertEqual(z.zrodlo("", uri, "example.pl"), (z.ZRODLO_KAMPANIA, nazwa))
                 self.assertEqual(z.zrodlo("https://www.google.com/", uri, "example.pl"), (z.ZRODLO_KAMPANIA, nazwa))
-        self.assertEqual(z.zrodlo("", "/?gclid=x&utm_campaign=wiosna", "example.pl"), (z.ZRODLO_KAMPANIA, "wiosna"))
+        self.assertEqual(z.zrodlo("", "/?gclid=x&utm_campaign=wiosna", "example.pl"), (z.ZRODLO_KAMPANIA, "Google Ads"))
         self.assertIsNone(z.kampania("/?gclid="))
         self.assertIsNone(z.kampania("/?q=gclid"))
         self.assertNotIn("Cj0KCQiA", z.zrodlo("", "/?gclid=Cj0KCQiA", "example.pl")[1])
+
+    def test_ta_sama_kampania_google_ads_ma_jedna_pozycje_zrodla_a_nazwa_kampanii_jest_szczegolem(self) -> None:
+        przypadki = (
+            "/?utm_source=google&utm_medium=cpc&utm_campaign=wiosna", "/?utm_source=Google&utm_medium=PPC&utm_campaign=wiosna",
+            "/?gclid=Cj0&utm_source=google&utm_medium=cpc&utm_campaign=wiosna", "/?utm_source=google&utm_medium=cpc&utm_campaign=wiosna&gbraid=0AAA",
+        )
+        for uri in przypadki:
+            with self.subTest(uri=uri):
+                self.assertEqual(z.zrodlo("", uri, "example.pl"), (z.ZRODLO_KAMPANIA, "Google Ads"))
+                self.assertEqual(z.nazwa_kampanii(uri), "wiosna")
+        self.assertEqual(z.zrodlo("", "/?utm_source=facebook&utm_medium=cpc", "example.pl"), (z.ZRODLO_KAMPANIA, "Facebook"))
+        self.assertEqual(z.zrodlo("", "/?utm_source=bing&utm_medium=cpc", "example.pl"), (z.ZRODLO_KAMPANIA, "Microsoft Ads"))
+        # Bez płatnego medium nazwa źródła zostaje taka, jak w adresie.
+        self.assertEqual(z.zrodlo("", "/?utm_source=google&utm_medium=organic", "example.pl"), (z.ZRODLO_KAMPANIA, "google"))
+        self.assertIsNone(z.nazwa_kampanii("/?gclid=x"))
 
     def test_odsylacz_aplikacji_google_na_androidzie_to_wyszukiwarka_google(self) -> None:
         self.assertEqual(z.zrodlo("android-app://com.google.android.googlequicksearchbox", "/", "example.pl"), (z.ZRODLO_WYSZUKIWARKA, "Google"))

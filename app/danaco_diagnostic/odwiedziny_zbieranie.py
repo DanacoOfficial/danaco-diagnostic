@@ -6,7 +6,6 @@ Odsłona to żądanie GET dokumentu HTML zakończone sukcesem (2xx albo 304); za
 Wizyty bez odsłon (same błędy) tworzą skanery i błędne odnośniki; liczą się jako ruch robotów albo jako błędy.
 """
 
-import fnmatch
 import hashlib
 import json
 import re
@@ -24,7 +23,10 @@ from . import odwiedziny_klasyfikacja as klasyfikacja
 from . import zrodla_ruchu
 from .dziennik import dziennik
 from .geolokalizacja import Geolokalizacja
-from .odwiedziny_baza import Baza, dzien_z_czasu, oznacz_do_przeliczenia, przelicz_zalegle, skroc_wal, usun_stare_wizyty
+from .odwiedziny_domeny import grupa_witryny, nadrzedna_witryny
+from .odwiedziny_baza import (
+    Baza, dzien_z_czasu, nastepny_dzien, oznacz_do_przeliczenia, poczatek_dnia, przelicz_zalegle, skroc_wal, usun_stare_wizyty,
+)
 from .ustawienia import Odwiedziny
 from .weryfikacja_robotow import Rozwiazywacz, nazwa_w_domenie, rozwiaz_dns, rozwiaz_wiele
 
@@ -38,11 +40,13 @@ MAKS_AGENTOW_W_PAMIECI = 20000
 PORCJA_WERYFIKACJI_DNS = 120
 PORCJA_UZUPELNIANIA_GEO = 5000
 PORCJA_PRZEKLASYFIKOWANIA = 5000
-# Zmiana tej liczby powoduje jednorazowe zebranie bazy od zera: stare wizyty mogą mieć niezamaskowane ścieżki i dawny rodzaj ruchu.
-WERSJA_ZBIERANIA = "3"
+# Zmiana tej liczby powoduje jednorazowe przeliczenie wizyt dni, które są jeszcze w dziennikach: stare wizyty mogą mieć niezamaskowane
+# ścieżki i dawny rodzaj ruchu. Dni, których dzienników już nie ma, zostają z dotychczasowymi wizytami i agregatami.
+WERSJA_ZBIERANIA = "4"
 WYBOR_DO_KLASYFIKACJI = (
     "SELECT w.id AS id, w.ip AS ip, w.asn AS asn, w.odslon AS odslon, w.zasoby AS zasoby, w.skaner AS skaner, w.poczatek AS poczatek, "
-    "w.koniec AS koniec, w.aplikacja AS aplikacja, w.rotacja_przegladarek AS rotacja_przegladarek, "
+    "w.koniec AS koniec, w.aplikacja AS aplikacja, w.rotacja_przegladarek AS rotacja_przegladarek, w.nawigacja AS nawigacja, w.pomiar_n AS pomiar_n, "
+    "w.kraj AS kraj, w.jezyk AS jezyk, w.zrodlo_typ AS zrodlo_typ, w.powrot AS powrot, "
     "w.witryna AS witryna, w.robot AS robot, w.rodzaj_robota AS rodzaj_robota, a.robot AS robot_agenta, a.rodzaj_robota AS rodzaj_agenta "
     "FROM wizyty w JOIN agenci a ON a.id = w.agent_id"
 )
@@ -69,6 +73,13 @@ NAJWCZESNIEJSZY_CZAS_WPISU = 946684800
 PLIKI_INDEKSU = ("index.html", "index.htm")
 PREFIKSY_NIE_DOKUMENTOW = ("/_next/", "/_nuxt/", "/api/", "/static/", "/assets/", "/.well-known/", "/silnik/", "/wp-json/")
 ROZSZERZENIA_DOKUMENTOW = ("", ".html", ".htm", ".php", ".aspx")
+# Pliki techniczne, o które proszą roboty i przeglądarki; aplikacja z odpowiedzią zastępczą oddaje na nie stronę HTML, ale to nie jest odsłona.
+ROZSZERZENIA_PLIKOW_TECHNICZNYCH = (
+    ".txt", ".xml", ".ico", ".json", ".env", ".yml", ".yaml", ".ini", ".conf", ".cfg", ".config", ".log", ".sql", ".bak", ".map", ".rss", ".atom",
+    ".csv", ".md", ".toml", ".pem", ".key",
+)
+# Odpowiedź HTML na żądanie z takim celem (`Sec-Fetch-Dest`) to wywołanie z kodu strony albo osadzenie, a nie otwarcie strony przez człowieka.
+CELE_DOKUMENTOW = ("document", "iframe")
 TYPY_DOKUMENTOW = ("text/html", "application/xhtml")
 TYPY_ZASOBOW_STRONY = ("text/css", "text/javascript", "application/javascript")
 ROZSZERZENIA_ZASOBOW_STRONY = (".css", ".js", ".mjs")
@@ -82,19 +93,6 @@ SKANER = re.compile(
     r"cgi-bin|vendor/phpunit|boaform|actuator|solr/|manager/html|admin\.php|setup\.php|eval-stdin\.php|server-status|\.vscode|"
     r"config\.(php|json|yml|yaml)|backup|owa/|ecp/|hudson|jenkins)", re.IGNORECASE,
 )
-GRUPA_WITRYNY = "witryny"
-GRUPA_USLUGI = "uslugi"
-GRUPA_TESTOWE = "testowe"
-GRUPY = (GRUPA_WITRYNY, GRUPA_USLUGI, GRUPA_TESTOWE)
-
-
-def grupa_witryny(host: str, etap: str | None, ustawienia: Odwiedziny) -> str:
-    """Grupa witryny: testowa (adres albo etap dziennika), witryna firmowa z listy w ustawieniach, a reszta to usługi."""
-    if any(fnmatch.fnmatchcase(host, wzor) for wzor in ustawienia.testowe) or (etap or "") in ustawienia.etapy_testowe:
-        return GRUPA_TESTOWE
-    if any(fnmatch.fnmatchcase(host, wzor) for wzor in ustawienia.witryny):
-        return GRUPA_WITRYNY
-    return GRUPA_USLUGI
 
 
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
@@ -163,15 +161,43 @@ def sciezka_zadania(uri: str) -> str:
     return ("/".join(segmenty) or "/")[:MAKS_DLUGOSC_SCIEZKI]
 
 
-def czy_dokument(sciezka: str, typ_tresci: str) -> bool:
-    """Odpowiedź z typem HTML to dokument; bez typu (np. 304) rozstrzyga ścieżka: bez rozszerzenia pliku i poza zasobami."""
+def sciezka_ukryta(sciezka: str) -> bool:
+    """Ścieżka z segmentem zaczynającym się od kropki (`/.env`, `/.git/config`): plik konfiguracyjny, nie strona."""
+    return any(segment.startswith(".") for segment in sciezka.split("/") if segment)
+
+
+def czy_plik_techniczny(sciezka: str) -> bool:
+    if sciezka_ukryta(sciezka):
+        return True
+    koniec = sciezka.rsplit("/", 1)[-1].lower()
+    return "." in koniec and "." + koniec.rsplit(".", 1)[1] in ROZSZERZENIA_PLIKOW_TECHNICZNYCH
+
+
+def czy_wywolanie_z_kodu(sec_fetch: str, akceptuje: str) -> bool:
+    """Żądanie `fetch()` albo XHR: nagłówek `Sec-Fetch-Dest` inny niż dokument i ramka albo `Accept` prosi o JSON, a nie o stronę."""
+    cel = sec_fetch.split("|", 1)[0]
+    if cel and cel not in CELE_DOKUMENTOW:
+        return True
+    return "application/json" in akceptuje and "text/html" not in akceptuje
+
+
+def czy_dokument(sciezka: str, typ_tresci: str, sec_fetch: str = "", akceptuje: str = "") -> bool:
+    """Odpowiedź z typem HTML to dokument, o ile nie jest plikiem technicznym ani wywołaniem z kodu strony;
+    bez typu (np. 304) rozstrzyga ścieżka: bez rozszerzenia pliku i poza zasobami."""
+    if sciezka.startswith(PREFIKSY_NIE_DOKUMENTOW) or czy_plik_techniczny(sciezka) or czy_wywolanie_z_kodu(sec_fetch, akceptuje):
+        return False
     if typ_tresci:
         return typ_tresci.startswith(TYPY_DOKUMENTOW)
-    if sciezka.startswith(PREFIKSY_NIE_DOKUMENTOW):
-        return False
     koniec = sciezka.rsplit("/", 1)[-1]
     rozszerzenie = "." + koniec.rsplit(".", 1)[1].lower() if "." in koniec else ""
     return rozszerzenie in ROZSZERZENIA_DOKUMENTOW
+
+
+def czy_sondowanie_odpowiedzia_zastepcza(sciezka: str, wpis: dzienniki.Wpis) -> bool:
+    """Odpowiedź HTML na prośbę o ukryty plik (`/.env`, `/.git/config`) albo o ścieżkę ze wzorca skanerów, zadaną jak otwarcie strony."""
+    if not wpis.typ_tresci.startswith(TYPY_DOKUMENTOW) or czy_wywolanie_z_kodu(wpis.sec_fetch, wpis.akceptuje):
+        return False
+    return sciezka_ukryta(sciezka) or bool(SKANER.match(sciezka))
 
 
 def czy_zasob_strony(sciezka: str, typ_tresci: str) -> bool:
@@ -213,11 +239,16 @@ class Sesja:
     rotacja_przegladarek: int = 0
     asn: int | None = None
     zasoby: bool = False
+    nawigacja: bool = False
+    powrot: int = 0
+    kraj: str | None = None
+    jezyk: str = ""
     pomiary: dict[str, int] = field(default_factory=dict)
     pomiar_ms: int = 0
     pomiar_n: int = 0
     zrodlo_typ: str = ""
     zrodlo: str = ""
+    kampania: str | None = None
     dzien_poczatku: str = ""
 
 
@@ -264,8 +295,6 @@ class Zbieracz:
         self.otwarte: dict[tuple[str, str, int], Sesja] = {}
         self._agenci: dict[str, int] = {}
         self._zalogowane: dict[tuple[str, str, int], int] = {}
-        self._sygnaly_wlasciciela: dict[str, int] = {}
-        self._sygnaly_do_zapisu: list[tuple[str, int]] = []
         self._dns: dict[str, tuple[str, bool]] = {}
         self._do_weryfikacji: set[str] = set()
         self._znane_witryny: set[str] = set()
@@ -277,6 +306,8 @@ class Zbieracz:
         self._stan_plikow = StanPlikow()
         self.ostatnie_czyszczenie = 0.0
         self._maks_t = 0.0
+        self._przebudowa = False
+        self._przebudowane: set[tuple[str, str]] = set()
 
     # --- cykl ----------------------------------------------------------------------------------
 
@@ -285,16 +316,17 @@ class Zbieracz:
         poczatek = time.monotonic()
         wynik = Statystyki()
         self._znane_witryny = dzienniki.witryny_z_konfiguracji(self.ustawienia.konfiguracje_caddy)
+        self._zbierz_od_zera_po_zmianie_wersji()
         pierwsze = self._meta("historia_wczytana") is None
         wynik.pierwsze_wczytywanie = pierwsze
-        self._zbierz_od_zera_po_zmianie_wersji()
+        self._przebudowa = self._meta("przebudowa") is not None
         self._przeklasyfikuj_po_zmianie_regul()
         self._odswiez_adresy_wlasciciela()
         pliki = self._pliki_do_przetworzenia()
         for _, sciezka, odcisk in pliki:
             wynik.dodaj(self._przetworz_plik(sciezka, odcisk))
             wynik.pliki += 1
-        self._zapisz_sygnaly_wlasciciela()
+        self._zakoncz_przebudowe(pliki)
         self._zapisz_witryny()
         if self.geolokalizacja is not None:
             self.geolokalizacja.otworz()
@@ -403,12 +435,11 @@ class Zbieracz:
         self.otwarte.clear()
         self._agenci.clear()
         self._zalogowane.clear()
-        self._sygnaly_wlasciciela.clear()
-        self._sygnaly_do_zapisu.clear()
         self._zmienione.clear()
         self._nowe_wiersze.clear()
         self._dni.clear()
         self._do_weryfikacji.clear()
+        self._przebudowane.clear()
 
     def _wpisy(self, wiersze: list[bytes], etap: str) -> Statystyki:
         wynik = Statystyki()
@@ -427,6 +458,8 @@ class Zbieracz:
                 wynik.pominiete_wiersze += 1
                 continue
             wynik.wpisy += 1
+            if self._przebudowa:
+                self._oczysc_dzien_przebudowy(wpis.host, wpis.t)
             self._maks_t = max(self._maks_t, wpis.t)
             self._etapy[wpis.host] = etap
             try:
@@ -456,17 +489,18 @@ class Zbieracz:
         udane_pobranie = wpis.metoda == "GET" and (200 <= wpis.status < 300 or wpis.status == 304)
         if wpis.status >= 400 and wpis.metoda != "OPTIONS":
             blad = True
-        elif udane_pobranie and czy_dokument(sciezka, wpis.typ_tresci):
+        elif udane_pobranie and czy_dokument(sciezka, wpis.typ_tresci, wpis.sec_fetch, wpis.akceptuje):
             blad = False
+        elif udane_pobranie and czy_sondowanie_odpowiedzia_zastepcza(sciezka, wpis):
+            # Aplikacja oddaje stronę HTML także na `/.env` czy `/.git/config`: to błędny adres ukryty pod kodem 200, nie odsłona.
+            blad = True
         else:
-            if (udane_pobranie and czy_dowod_przegladarki(sciezka, wpis.typ_tresci)) or (wpis.metoda == "GET" and wpis.status == 304):
+            if udane_pobranie and czy_dowod_przegladarki(sciezka, wpis.typ_tresci):
                 self._zanotuj_zasob_strony(wpis, int(wpis.t))
             return
         agent = modul_agentow.rozpoznaj(wpis.agent)
         agent_id = self._id_agenta(wpis.agent, agent)
         t = int(wpis.t)
-        if agent.robot is not None and agent.robot.rodzaj == modul_agentow.RODZAJ_RUCH_WEWNETRZNY:
-            self._zanotuj_sygnal_wlasciciela(wpis.ip, t)
         sesja = self.otwarte.get((wpis.host, wpis.ip, agent_id))
         if sesja is not None and not (sesja.poczatek - self.przerwa_s <= t <= sesja.koniec + self.przerwa_s):
             sesja = None
@@ -483,8 +517,10 @@ class Zbieracz:
             # Aplikacja z odpowiedzią zastępczą oddaje 200 także dla `/.env`, więc skanera poznaje się po ścieżce, a nie po statusie.
             sesja.skaner = 1
             self._ustal_rodzaj(sesja)
-        if not sesja.zasoby and (wpis.status == 304 or (not blad and wpis.sec_fetch == NAGLOWKI_NAWIGACJI_PRZEGLADARKI)):
-            sesja.zasoby = True
+        if not sesja.nawigacja and not blad and (wpis.status == 304 or wpis.sec_fetch == NAGLOWKI_NAWIGACJI_PRZEGLADARKI):
+            # Sam nagłówek nawigacji i odpowiedź 304 na dokument wpisują także narzędzia pobierające strony, więc to dowód słaby.
+            sesja.nawigacja = True
+            self._ustal_rodzaj(sesja)
         if blad:
             sesja.bledow += 1
             wynik.bledy += 1
@@ -495,6 +531,7 @@ class Zbieracz:
         wynik.odslony += 1
         if sesja.odslon == 0 and not sesja.zrodlo_ustawione:
             sesja.zrodlo_typ, sesja.zrodlo = zrodla_ruchu.zrodlo(wpis.odsylacz, wpis.uri, wpis.host)
+            sesja.kampania = zrodla_ruchu.nazwa_kampanii(wpis.uri)
             sesja.zrodlo_ustawione = True
         sesja.odslon += 1
         if sesja.wejscie is None:
@@ -512,7 +549,8 @@ class Zbieracz:
         ruch = klasyfikacja.ustal_robota(
             ip=sesja.ip, asn=sesja.asn, odslon=sesja.odslon, zasoby=sesja.zasoby, skaner=bool(sesja.skaner), robot_agenta=sesja.robot_agenta,
             wlasna=self._wlasna, adresy_wlasciciela=self._adresy_wlasciciela, poczatek=sesja.poczatek, koniec=sesja.koniec,
-            aplikacja=bool(sesja.aplikacja), rotacja_przegladarek=bool(sesja.rotacja_przegladarek),
+            aplikacja=bool(sesja.aplikacja), rotacja_przegladarek=bool(sesja.rotacja_przegladarek), nawigacja=sesja.nawigacja,
+            pomiar=sesja.pomiar_n > 0, kraj=sesja.kraj, jezyk=sesja.jezyk, zrodlo_typ=sesja.zrodlo_typ, powrot=bool(sesja.powrot),
         )
         sesja.robot, sesja.rodzaj_robota = ruch if ruch is not None else (None, None)
 
@@ -575,58 +613,31 @@ class Zbieracz:
             return
         if sesja.pomiar_ms - poprzedni + czas_ms > (sesja.koniec - sesja.poczatek + zapas_s) * 1000:
             return
-        if not sesja.zasoby:
-            self._oznacz_zasoby(sesja)
         sesja.pomiary[identyfikator] = czas_ms
         sesja.pomiar_ms, sesja.pomiar_n = sum(sesja.pomiary.values()), len(sesja.pomiary)
-        self._zmienione[sesja.id] = sesja
+        self._oznacz_zasoby(sesja)
 
     def _zapas_pomiaru_s(self, sesja: Sesja) -> int:
         """Czas, o jaki pomiar może wyprzedzić ostatnie żądanie wizyty: wizyta jednej strony ma tylko kilka minut, wizyta wielu stron przerwę wizyty."""
         return min(self.przerwa_s, DOPUSZCZALNY_CZAS_PO_OSTATNIEJ_ODSLONIE_S) if sesja.odslon <= 1 else self.przerwa_s
 
     def _zanotuj_sprawdzenie_logowania(self, wpis: dzienniki.Wpis) -> None:
-        """Zapytanie o stan logowania nie jest odsłoną ani błędem; wizyta, w której padło, jest ruchem zalogowanego, czyli własnym."""
+        """Zapytanie o stan logowania nie jest odsłoną ani błędem; wizyta, w której padło, jest ruchem zalogowanego użytkownika aplikacji.
+
+        Adres nie trafia do pliku adresów właściciela: odpowiedź na `/api/auth/me` nie mówi, kto jest zalogowany, a po uruchomieniu
+        Nexusa dla klientów zalogowany to także klient. Właściciela wskazują wyłącznie jego pełne logowania do diagnostyki.
+        """
         agent_id = self._id_agenta(wpis.agent, modul_agentow.rozpoznaj(wpis.agent))
         t = int(wpis.t)
         klucz = (wpis.host, wpis.ip, agent_id)
         if len(self._zalogowane) >= MAKS_OTWARTYCH_WIZYT:
             self._zalogowane.clear()
         self._zalogowane[klucz] = t
-        self._zanotuj_sygnal_wlasciciela(wpis.ip, t)
         sesja = self.otwarte.get(klucz)
         if sesja is not None and not sesja.aplikacja and sesja.poczatek - self.przerwa_s <= t <= sesja.koniec + self.przerwa_s:
             sesja.aplikacja = 1
             self._zmienione[sesja.id] = sesja
             self._ustal_rodzaj(sesja)
-
-    def _zanotuj_sygnal_wlasciciela(self, ip: str, t: int) -> None:
-        """Adres, z którego działa aplikacja właściciela albo jego zalogowana przeglądarka, jest jego adresem w tej chwili.
-
-        Czas trafia do pliku adresów właściciela tak jak logowanie do diagnostyki, więc reguła okna wokół logowania i reguła
-        adresu stałego obejmują też wizyty tego adresu bez sygnału (ta sama osoba na innej stronie albo przed zalogowaniem).
-        """
-        if not self.ustawienia.pomijaj_adresy_logowania or self._wlasna.zawiera(ip):
-            return
-        ostatni = self._sygnaly_wlasciciela.get(ip)
-        if ostatni is not None and abs(t - ostatni) < modul_adresow.SCALANIE_LOGOWAN_S:
-            return
-        if len(self._sygnaly_wlasciciela) >= MAKS_OTWARTYCH_WIZYT:
-            self._sygnaly_wlasciciela.clear()
-        self._sygnaly_wlasciciela[ip] = t
-        self._sygnaly_do_zapisu.append((ip, t))
-
-    def _zapisz_sygnaly_wlasciciela(self) -> None:
-        if not self._sygnaly_do_zapisu:
-            return
-        sygnaly, self._sygnaly_do_zapisu = self._sygnaly_do_zapisu, []
-        try:
-            for ip, t in sygnaly:
-                modul_adresow.dopisz(self.baza.katalog, ip, t)
-        except OSError as blad:
-            dziennik.blad_zrodla("odwiedziny-adresy-wlasciciela", blad)
-            return
-        self._odswiez_adresy_wlasciciela()
 
     def _sprawdzono_logowanie(self, host: str, ip: str, agent_id: int, t: int) -> bool:
         zapamietane = self._zalogowane.get((host, ip, agent_id))
@@ -636,32 +647,51 @@ class Zbieracz:
         """Adres, z którego w ciągu godziny przyszło wiele różnych nagłówków przeglądarki, to jeden automat, a nie wielu ludzi."""
         polaczenie = self.baza.polaczenie
         wiersze = polaczenie.execute(
-            "SELECT w.id AS id, w.agent_id AS agent_id, w.rotacja_przegladarek AS rotacja FROM wizyty w JOIN agenci a ON a.id = w.agent_id "
+            "SELECT w.id AS id, w.agent_id AS agent_id, w.rotacja_przegladarek AS znacznik FROM wizyty w JOIN agenci a ON a.id = w.agent_id "
             "WHERE w.ip = ? AND w.poczatek BETWEEN ? AND ? AND a.robot IS NULL", (sesja.ip, t - OKNO_ROTACJI_PRZEGLADAREK_S, t + OKNO_ROTACJI_PRZEGLADAREK_S),
         ).fetchall()
         prog = MAKS_PRZEGLADAREK_Z_ADRESU_MOBILNEGO if sesja.asn in klasyfikacja.ASN_MOBILNE else MAKS_PRZEGLADAREK_Z_ADRESU
         if len({w["agent_id"] for w in wiersze}) <= prog:
             return
+        self._ustaw_znacznik(wiersze, "rotacja_przegladarek")
+
+    def _ustaw_znacznik(self, wiersze: list[sqlite3.Row], kolumna: str) -> None:
+        """Ustawia znacznik wizyty (`rotacja_przegladarek` albo `powrot`) wizytom z wierszy `id` i `znacznik` i ponownie ustala ich rodzaj ruchu.
+
+        Wizyty otwarte lub zmienione w tej porcji są poprawiane w pamięci, a reszta w bazie razem z dniami do przeliczenia agregatów.
+        """
+        polaczenie = self.baza.polaczenie
         w_pamieci = {s.id: s for s in (*self.otwarte.values(), *self._zmienione.values())}
         w_bazie = []
         for wiersz in wiersze:
             otwarta = w_pamieci.get(wiersz["id"])
             if otwarta is not None:
-                if not otwarta.rotacja_przegladarek:
-                    otwarta.rotacja_przegladarek = 1
+                if not getattr(otwarta, kolumna):
+                    setattr(otwarta, kolumna, 1)
                     self._zmienione[otwarta.id] = otwarta
                     self._ustal_rodzaj(otwarta)
-            elif not wiersz["rotacja"]:
+            elif not wiersz["znacznik"]:
                 w_bazie.append(wiersz["id"])
         dni = set()
         for poczatek in range(0, len(w_bazie), 500):
             porcja = w_bazie[poczatek:poczatek + 500]
             znaki = ",".join("?" * len(porcja))
-            polaczenie.execute(f"UPDATE wizyty SET rotacja_przegladarek = 1 WHERE id IN ({znaki})", porcja)
+            polaczenie.execute(f"UPDATE wizyty SET {kolumna} = 1 WHERE id IN ({znaki})", porcja)
             for wiersz in polaczenie.execute(f"{WYBOR_DO_KLASYFIKACJI} WHERE w.id IN ({znaki})", porcja).fetchall():
                 if self._zapisz_rodzaj(wiersz, wiersz["asn"]):
                     dni.add((dzien_z_czasu(wiersz["poczatek"]), wiersz["witryna"]))
         oznacz_do_przeliczenia(polaczenie, dni)
+
+    def _sprawdz_powrot(self, sesja: Sesja) -> None:
+        """Przeglądarka (ten sam adres i nagłówek), która wróciła, jest bardziej wiarygodna niż jednorazowe wejście: oba jej wizyty dostają znacznik powrotu."""
+        poprzednie = self.baza.polaczenie.execute(
+            "SELECT id, powrot AS znacznik FROM wizyty WHERE ip = ? AND agent_id = ? AND id <> ?", (sesja.ip, sesja.agent_id, sesja.id),
+        ).fetchall()
+        if not poprzednie:
+            return
+        sesja.powrot = 1
+        self._ustal_rodzaj(sesja)
+        self._ustaw_znacznik(poprzednie, "powrot")
 
     def _nowa_sesja(self, wpis: dzienniki.Wpis, agent: modul_agentow.Agent, agent_id: int, t: int) -> Sesja:
         lokalizacja = self.geolokalizacja.szukaj(wpis.ip) if self.geolokalizacja is not None and self.geolokalizacja.dostepna else None
@@ -671,7 +701,8 @@ class Zbieracz:
         sesja = Sesja(
             id=0, witryna=wpis.host, ip=wpis.ip, agent_id=agent_id, poczatek=t, koniec=t, zrodlo_ustawione=False,
             robot_agenta=(robot.nazwa, robot.rodzaj) if robot else None, asn=lokalizacja.asn if lokalizacja else None,
-            zrodlo_typ=typ_zrodla, zrodlo=zrodlo, dzien_poczatku=dzien_z_czasu(t),
+            zrodlo_typ=typ_zrodla, zrodlo=zrodlo, dzien_poczatku=dzien_z_czasu(t), kraj=lokalizacja.kraj if lokalizacja else None,
+            jezyk=zrodla_ruchu.jezyk(wpis.jezyk), kampania=zrodla_ruchu.nazwa_kampanii(wpis.uri),
         )
         # Pobrania CSS i JS przychodzą po dokumencie, więc wizyta zaczyna jako ruch bez zasobów, a `_oznacz_zasoby` to poprawia.
         self._ustal_rodzaj(sesja)
@@ -679,12 +710,12 @@ class Zbieracz:
             wpis.host, t, t, wpis.ip, agent_id,
             lokalizacja.kraj if lokalizacja else None, lokalizacja.miasto if lokalizacja else None,
             lokalizacja.asn if lokalizacja else None, lokalizacja.firma if lokalizacja else None, 1 if lokalizacja else 0,
-            zrodla_ruchu.jezyk(wpis.jezyk), typ_zrodla, zrodlo,
-            sesja.robot, sesja.rodzaj_robota, weryfikacja,
+            sesja.jezyk, typ_zrodla, zrodlo,
+            sesja.robot, sesja.rodzaj_robota, weryfikacja, sesja.kampania,
         )
         kursor = self.baza.polaczenie.execute(
-            "INSERT INTO wizyty (witryna, poczatek, koniec, ip, agent_id, kraj, miasto, asn, firma, geo, jezyk, zrodlo_typ, zrodlo, robot, rodzaj_robota, weryfikacja) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", kolumny,
+            "INSERT INTO wizyty (witryna, poczatek, koniec, ip, agent_id, kraj, miasto, asn, firma, geo, jezyk, zrodlo_typ, zrodlo, robot, rodzaj_robota, weryfikacja, kampania) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", kolumny,
         )
         sesja.id = int(kursor.lastrowid or 0)
         self.otwarte[(wpis.host, wpis.ip, agent_id)] = sesja
@@ -692,6 +723,7 @@ class Zbieracz:
             self._do_weryfikacji.add(wpis.ip)
         if robot is None:
             self._sprawdz_rotacje_przegladarek(sesja, t)
+            self._sprawdz_powrot(sesja)
         return sesja
 
     def _id_agenta(self, tekst: str, agent: modul_agentow.Agent) -> int:
@@ -723,9 +755,10 @@ class Zbieracz:
             polaczenie.executemany(
                 "UPDATE wizyty SET poczatek = ?, koniec = ?, odslon = ?, bledow = ?, wejscie = ?, wyjscie = ?, pierwsza_odslona = ?, ostatnia_odslona = ?, "
                 "wiersze_odslon = ?, wiersze_bledow = ?, robot = ?, rodzaj_robota = ?, skaner = ?, zasoby = ?, zrodlo_typ = ?, zrodlo = ?, "
-                "pomiar_ms = ?, pomiar_n = ?, aplikacja = ?, rotacja_przegladarek = ? WHERE id = ?",
+                "pomiar_ms = ?, pomiar_n = ?, aplikacja = ?, rotacja_przegladarek = ?, nawigacja = ?, powrot = ?, kampania = ? WHERE id = ?",
                 [(s.poczatek, s.koniec, s.odslon, s.bledow, s.wejscie, s.wyjscie, s.pierwsza_odslona, s.ostatnia_odslona, s.wiersze_odslon,
-                  s.wiersze_bledow, s.robot, s.rodzaj_robota, s.skaner, int(s.zasoby), s.zrodlo_typ, s.zrodlo, s.pomiar_ms, s.pomiar_n, s.aplikacja, s.rotacja_przegladarek, s.id)
+                  s.wiersze_bledow, s.robot, s.rodzaj_robota, s.skaner, int(s.zasoby), s.zrodlo_typ, s.zrodlo, s.pomiar_ms, s.pomiar_n, s.aplikacja, s.rotacja_przegladarek,
+                  int(s.nawigacja), s.powrot, s.kampania, s.id)
                  for s in self._zmienione.values()],
             )
             for s in self._zmienione.values():
@@ -741,7 +774,10 @@ class Zbieracz:
             self._dni.clear()
 
     def _zapisz_witryny(self) -> None:
-        """Lista witryn z konfiguracji i z dzienników z grupą; witryny bez ruchu zostają na liście z pustymi datami."""
+        """Lista hostów z konfiguracji i z dzienników z grupą i domeną nadrzędną; hosty bez ruchu zostają na liście z pustymi datami.
+
+        Grupa jest liczona przy każdym zapisie, więc zmiana list w ustawieniach działa bez ponownego zbierania danych.
+        """
         with self.baza.blokada:
             polaczenie = self.baza.polaczenie
             hosty = self._znane_witryny | set(self._widziane_witryny)
@@ -749,11 +785,12 @@ class Zbieracz:
                 grupa = grupa_witryny(host, self._etapy.get(host), self.ustawienia)
                 zakres = self._widziane_witryny.get(host)
                 polaczenie.execute(
-                    "INSERT INTO witryny (host, grupa, etap, pierwszy, ostatni) VALUES (?, ?, ?, ?, ?) ON CONFLICT (host) DO UPDATE SET "
-                    "grupa = excluded.grupa, etap = COALESCE(excluded.etap, etap), "
+                    "INSERT INTO witryny (host, grupa, etap, pierwszy, ostatni, nadrzedna) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (host) DO UPDATE SET "
+                    "grupa = excluded.grupa, nadrzedna = excluded.nadrzedna, etap = COALESCE(excluded.etap, etap), "
                     "pierwszy = CASE WHEN excluded.pierwszy IS NULL THEN pierwszy ELSE MIN(COALESCE(pierwszy, excluded.pierwszy), excluded.pierwszy) END, "
                     "ostatni = CASE WHEN excluded.ostatni IS NULL THEN ostatni ELSE MAX(COALESCE(ostatni, excluded.ostatni), excluded.ostatni) END",
-                    (host, grupa, self._etapy.get(host), zakres[0] if zakres else None, zakres[1] if zakres else None),
+                    (host, grupa, self._etapy.get(host), zakres[0] if zakres else None, zakres[1] if zakres else None,
+                     nadrzedna_witryny(host, grupa, self.ustawienia)),
                 )
             self._widziane_witryny.clear()
             polaczenie.commit()
@@ -812,7 +849,7 @@ class Zbieracz:
                 f"{WYBOR_DO_KLASYFIKACJI} WHERE w.geo = 0 LIMIT ?", (PORCJA_UZUPELNIANIA_GEO,),
             ).fetchall()
             dni = set()
-            asn_wizyt: dict[int, int | None] = {}
+            asn_wizyt: dict[int, tuple[int | None, str | None]] = {}
             for wiersz in wiersze:
                 lokalizacja = geo.szukaj(wiersz["ip"])
                 if lokalizacja is None:
@@ -821,24 +858,28 @@ class Zbieracz:
                     "UPDATE wizyty SET kraj = ?, miasto = ?, asn = ?, firma = ?, geo = 1 WHERE id = ?",
                     (lokalizacja.kraj, lokalizacja.miasto, lokalizacja.asn, lokalizacja.firma, wiersz["id"]),
                 )
-                asn_wizyt[wiersz["id"]] = lokalizacja.asn
-                self._zapisz_rodzaj(wiersz, lokalizacja.asn)
+                asn_wizyt[wiersz["id"]] = (lokalizacja.asn, lokalizacja.kraj)
+                self._zapisz_rodzaj(wiersz, lokalizacja.asn, lokalizacja.kraj)
                 dni.add((dzien_z_czasu(wiersz["poczatek"]), wiersz["witryna"]))
             oznacz_do_przeliczenia(polaczenie, dni)
             polaczenie.commit()
             for sesja in self.otwarte.values():
                 if sesja.id in asn_wizyt:
-                    sesja.asn = asn_wizyt[sesja.id]
+                    sesja.asn, sesja.kraj = asn_wizyt[sesja.id]
 
     # --- rodzaj ruchu zapisanych wizyt ---------------------------------------------------------
 
-    def _zapisz_rodzaj(self, wiersz: sqlite3.Row, asn: int | None) -> bool:
-        """Ustala rodzaj ruchu zapisanej wizyty i zapisuje go, gdy się zmienił; True, gdy wizyta zmieniła rodzaj."""
+    def _zapisz_rodzaj(self, wiersz: sqlite3.Row, asn: int | None, kraj: str | None = None) -> bool:
+        """Ustala rodzaj ruchu zapisanej wizyty i zapisuje go, gdy się zmienił; True, gdy wizyta zmieniła rodzaj.
+
+        `kraj` podaje się, gdy wiersz został wybrany przed uzupełnieniem lokalizacji.
+        """
         agent = (wiersz["robot_agenta"], wiersz["rodzaj_agenta"]) if wiersz["robot_agenta"] is not None else None
         ruch = klasyfikacja.ustal_robota(
             ip=wiersz["ip"], asn=asn, odslon=wiersz["odslon"], zasoby=bool(wiersz["zasoby"]), skaner=bool(wiersz["skaner"]), robot_agenta=agent,
             wlasna=self._wlasna, adresy_wlasciciela=self._adresy_wlasciciela, poczatek=wiersz["poczatek"], koniec=wiersz["koniec"],
-            aplikacja=bool(wiersz["aplikacja"]), rotacja_przegladarek=bool(wiersz["rotacja_przegladarek"]),
+            aplikacja=bool(wiersz["aplikacja"]), rotacja_przegladarek=bool(wiersz["rotacja_przegladarek"]), nawigacja=bool(wiersz["nawigacja"]),
+            pomiar=wiersz["pomiar_n"] > 0, kraj=kraj or wiersz["kraj"], jezyk=wiersz["jezyk"], zrodlo_typ=wiersz["zrodlo_typ"], powrot=bool(wiersz["powrot"]),
         )
         nowy = ruch if ruch is not None else (None, None)
         if nowy == (wiersz["robot"], wiersz["rodzaj_robota"]):
@@ -868,25 +909,28 @@ class Zbieracz:
             ostatni_id = wiersze[-1]["id"]
 
     def _zbierz_od_zera_po_zmianie_wersji(self) -> None:
-        """Po zmianie wersji zbierania baza powstaje od nowa z dzienników (wizyty, odsłony, agregaty i pozycje plików); zostają Search Console i ustawienia.
+        """Po zmianie wersji zbierania wizyty i odsłony dni, które są jeszcze w dziennikach Caddy, powstają od nowa; pozostałe dni zostają.
 
         Wizyty zapisane starszą wersją mogą mieć niezamaskowane ścieżki i dawny rodzaj ruchu, a dzienniki Caddy są pełniejszym źródłem niż baza.
+        Dzienniki rotują, więc baza bywa jedynym zapisem starszych dni: nic nie jest kasowane z góry. Dzień danej witryny jest czyszczony
+        (wizyty, odsłony i agregaty sprzed zmiany wersji), dopiero gdy w dzienniku pojawi się jego pierwszy wpis, i od razu zastępowany
+        przeliczeniem. Pierwszy dzień dziennika bywa niepełny (rotacja usuwa najstarsze pliki), więc jest przeliczany z tego, co zostało.
         """
         with self.baza.blokada:
             if self._meta("wersja_zbierania") == WERSJA_ZBIERANIA:
                 return
             polaczenie = self.baza.polaczenie
-            for tabela in ("odslony", "wizyty", "agenci", "agregaty", "dni_do_przeliczenia", "pliki_dziennikow", "dns_roboty", "witryny"):
-                polaczenie.execute(f"DELETE FROM {tabela}")
-            polaczenie.execute("DELETE FROM meta WHERE klucz IN ('historia_wczytana', 'klasyfikacja', 'ostatni_cykl')")
+            polaczenie.execute("DELETE FROM pliki_dziennikow")
+            polaczenie.execute("DELETE FROM przebudowane_dni")
+            polaczenie.execute("DELETE FROM meta WHERE klucz IN ('historia_wczytana', 'klasyfikacja', 'ostatni_cykl', 'przebudowa')")
             polaczenie.commit()
-            polaczenie.execute("PRAGMA incremental_vacuum").fetchall()
+            if polaczenie.execute("SELECT 1 FROM wizyty LIMIT 1").fetchone() is not None:
+                self._ustaw_meta("przebudowa", "1")
+                self._odswiez_agentow()
             self._ustaw_meta("wersja_zbierania", WERSJA_ZBIERANIA)
         self.otwarte.clear()
         self._agenci.clear()
         self._zalogowane.clear()
-        self._sygnaly_wlasciciela.clear()
-        self._sygnaly_do_zapisu.clear()
         self._dns.clear()
         self._do_weryfikacji.clear()
         self._zmienione.clear()
@@ -894,8 +938,48 @@ class Zbieracz:
         self._dni.clear()
         self._widziane_witryny.clear()
         self._stan_plikow.podpisy.clear()
+        self._przebudowane.clear()
         self._wal_do_skrocenia = True
-        dziennik.info("odwiedziny: nowa wersja zbierania, baza odbudowywana od zera z dzienników Caddy")
+        dziennik.info("odwiedziny: nowa wersja zbierania, wizyty dni z dzienników Caddy są przeliczane od nowa (dni bez dziennika zostają)")
+
+    def _odswiez_agentow(self) -> None:
+        """Rodzaj programu zapisany przy agencie pochodzi z tabeli rozpoznań, która mogła się zmienić razem z wersją zbierania."""
+        polaczenie = self.baza.polaczenie
+        for wiersz in polaczenie.execute("SELECT id, tekst FROM agenci").fetchall():
+            agent = modul_agentow.rozpoznaj(wiersz["tekst"])
+            robot = agent.robot
+            polaczenie.execute(
+                "UPDATE agenci SET urzadzenie = ?, system = ?, przegladarka = ?, robot = ?, rodzaj_robota = ?, domeny = ? WHERE id = ?",
+                (agent.urzadzenie, agent.system, agent.przegladarka, robot.nazwa if robot else None, robot.rodzaj if robot else None, " ".join(robot.domeny) if robot else "", wiersz["id"]),
+            )
+        polaczenie.commit()
+
+    def _oczysc_dzien_przebudowy(self, host: str, t: float) -> None:
+        """Przy przebudowie czyści dzień witryny, którego wpisy właśnie wróciły z dziennika (raz na dzień), w transakcji porcji."""
+        dzien = dzien_z_czasu(t)
+        if (dzien, host) in self._przebudowane:
+            return
+        polaczenie = self.baza.polaczenie
+        if polaczenie.execute("SELECT 1 FROM przebudowane_dni WHERE dzien = ? AND witryna = ?", (dzien, host)).fetchone() is None:
+            od, do = poczatek_dnia(dzien), poczatek_dnia(nastepny_dzien(dzien))
+            stare = "SELECT id FROM wizyty WHERE witryna = ? AND poczatek >= ? AND poczatek < ?"
+            argumenty = (host, od, do)
+            polaczenie.execute(f"DELETE FROM odslony WHERE wizyta_id IN ({stare})", argumenty)
+            polaczenie.execute(f"DELETE FROM wizyty WHERE id IN ({stare})", argumenty)
+            polaczenie.execute("DELETE FROM agregaty WHERE dzien = ? AND witryna = ?", (dzien, host))
+            polaczenie.execute("INSERT INTO przebudowane_dni (dzien, witryna) VALUES (?, ?)", (dzien, host))
+        self._przebudowane.add((dzien, host))
+
+    def _zakoncz_przebudowe(self, pliki: list[tuple[float, Path, str]]) -> None:
+        """Przebudowa kończy się po przetworzeniu wszystkich plików; do tego czasu każdy przebieg dalej czyści dni wracające z dzienników."""
+        if not self._przebudowa or not all(sciezka in self._stan_plikow.podpisy for _, sciezka, _ in pliki):
+            return
+        with self.baza.blokada:
+            self.baza.polaczenie.execute("DELETE FROM przebudowane_dni")
+            self.baza.polaczenie.execute("DELETE FROM meta WHERE klucz = 'przebudowa'")
+            self.baza.polaczenie.commit()
+        self._przebudowa = False
+        self._przebudowane.clear()
 
     def _przeklasyfikuj_po_zmianie_regul(self) -> None:
         """Wizyty zapisane według dawnych reguł (albo dawnej listy adresów własnych) dostają nowy rodzaj ruchu raz po zmianie reguł."""

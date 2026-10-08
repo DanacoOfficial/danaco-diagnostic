@@ -1,4 +1,4 @@
-"""Rodzaj ruchu wizyty: robot z nagłówka, ruch własny, sieć centrum danych albo przeglądarka bez pobranych zasobów strony.
+"""Rodzaj ruchu wizyty: robot z nagłówka, ruch własny, sieć centrum danych, przeglądarka bez pobranych zasobów strony albo wizyta niepewna.
 
 Jedna funkcja `ustal_robota` rozstrzyga wszystkie przypadki, a używa jej zarówno zbieracz przy każdej zmianie otwartej
 wizyty, jak i przeklasyfikowanie zapisanych wizyt po zmianie reguł, ustawień albo po uzupełnieniu lokalizacji. Dzięki
@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from . import agenci
 from .adresy_wlasciciela import czasy_logowan
+from .zrodla_ruchu import ZRODLO_BEZPOSREDNIO
 
 Adres = ipaddress.IPv4Address | ipaddress.IPv6Address
 Siec = ipaddress.IPv4Network | ipaddress.IPv6Network
@@ -30,12 +31,15 @@ ASN_MOBILNE = frozenset({8374, 12912, 39603, 9141, 201019, 5617, 21395})
 OKNO_ADRESU_MOBILNEGO_S = 86400
 ROZPIETOSC_ADRESU_STALEGO_S = 3 * 86400
 MAKS_ODSLON_AUTOMATU = 3
+# Kraj i język odwiedzających, których uznajemy za swoich; wejście bezpośrednie z innego kraju i języka jest niepewne.
+KRAJ_WITRYN = "PL"
+JEZYK_WITRYN = "pl"
 # Człowiek nie otwiera setek dokumentów w jednej wizycie ani kilkudziesięciu w ciągu kilku minut, nawet z adresu domowego.
 MAKS_ODSLON_WIZYTY_LUDZKIEJ = 150
 MIN_ODSLON_DO_OCENY_TEMPA = 40
 MAKS_ODSLON_NA_MINUTE = 10
 # Zmiana reguł rozstrzygania rodzaju wymaga podniesienia numeru, żeby zapisane wizyty zostały przeklasyfikowane.
-WERSJA_REGUL = 3
+WERSJA_REGUL = 4
 
 
 def adres(tekst: str) -> Adres | None:
@@ -89,21 +93,37 @@ def _masowe_pobieranie(odslon: int, poczatek: float, koniec: float) -> bool:
     return odslon >= MIN_ODSLON_DO_OCENY_TEMPA and odslon / czas_min > MAKS_ODSLON_NA_MINUTE
 
 
+def _zagraniczne_wejscie_bezposrednie(kraj: str | None, jezyk: str | None, zrodlo_typ: str | None, powrot: bool) -> bool:
+    """Wejście spoza Polski bez odsyłacza i kampanii, z przeglądarką bez języka polskiego, po którym nikt nie wrócił.
+
+    Tak wyglądają skanery i weryfikatory działające przez sieci proxy domowe; człowiek z zagranicy zwykle przychodzi z
+    wyszukiwarki, z linku albo wraca.
+    """
+    return bool(kraj) and kraj != KRAJ_WITRYN and (zrodlo_typ or "") == ZRODLO_BEZPOSREDNIO and (jezyk or "") != JEZYK_WITRYN and not powrot
+
+
 def ustal_robota(
     *, ip: str, asn: int | None, odslon: int, zasoby: bool, skaner: bool, robot_agenta: Ruch | None,
     wlasna: SiecWlasna, adresy_wlasciciela: Mapping[str, Sequence[float] | float], poczatek: float = 0.0, koniec: float = 0.0,
-    aplikacja: bool = False, rotacja_przegladarek: bool = False,
+    aplikacja: bool = False, rotacja_przegladarek: bool = False, nawigacja: bool = False, pomiar: bool = False,
+    kraj: str | None = None, jezyk: str | None = None, zrodlo_typ: str | None = None, powrot: bool = False,
 ) -> Ruch | None:
     """(nazwa, rodzaj) wizyty, która nie jest zwykłym człowiekiem, albo None dla człowieka.
 
     Kolejność ma znaczenie: ruch własny wygrywa ze wszystkim (monitoring i skrypty serwera nie są statystyką robotów),
-    potem robot z nagłówka albo skaner, potem zachowanie automatu (wiele przeglądarek z jednego adresu, setki odsłon),
-    potem sieć centrum danych, a na końcu przeglądarka, która otworzyła najwyżej trzy strony i nie dała żadnego dowodu
-    przeglądarki (plik CSS, JS, obraz, font, odpowiedź 304, nagłówki Sec-Fetch, pomiar).
+    potem zalogowany użytkownik aplikacji, robot z nagłówka albo skaner, zachowanie automatu (wiele przeglądarek z jednego
+    adresu, setki odsłon) i sieć centrum danych. Dalej rozstrzyga dowód przeglądarki: mocny (pobrany plik CSS, JS, obraz,
+    font lub manifest, odpowiedź 304 na taki plik, pomiar `/_o`) czyni człowieka, a słaby (sam nagłówek nawigacji albo 304 na
+    dokument) i jego brak przy więcej niż trzech odsłonach dają wizytę niepewną, którą statystyki pokazują osobno.
+    Zagraniczne wejście bezpośrednie bez polskiego języka jest niepewne także wtedy, gdy ma mocny dowód, chyba że ma pomiar.
     """
     znormalizowany = adres(ip)
-    if aplikacja or wlasna.zawiera(ip) or _adres_wlasciciela(znormalizowany, asn, poczatek, adresy_wlasciciela):
+    if wlasna.zawiera(ip) or _adres_wlasciciela(znormalizowany, asn, poczatek, adresy_wlasciciela):
         return agenci.NAZWA_RUCH_WEWNETRZNY, agenci.RODZAJ_RUCH_WEWNETRZNY
+    if aplikacja:
+        # Odpowiedź udana na `/api/auth/me` mówi tylko, że ktoś jest zalogowany w aplikacji, a nie kim jest: właściciela wskazują
+        # wyłącznie adresy jego logowań do diagnostyki (powyżej), więc reszta to użytkownicy aplikacji, nie ruch własny.
+        return agenci.NAZWA_UZYTKOWNIK_APLIKACJI, agenci.RODZAJ_UZYTKOWNIK_APLIKACJI
     if skaner and (robot_agenta is None or robot_agenta[1] == agenci.RODZAJ_INNY):
         return NAZWA_SKANERA, agenci.RODZAJ_SKANER
     if robot_agenta is not None:
@@ -115,7 +135,14 @@ def ustal_robota(
     centrum = agenci.ruch_z_centrum_danych(asn, zasoby)
     if centrum is not None:
         return centrum
-    if 1 <= odslon <= MAKS_ODSLON_AUTOMATU and not zasoby:
+    if odslon < 1 or pomiar:
+        return None
+    if _zagraniczne_wejscie_bezposrednie(kraj, jezyk, zrodlo_typ, powrot):
+        return agenci.NAZWA_NIEPEWNY_ZAGRANICZNY, agenci.RODZAJ_NIEPEWNY
+    if zasoby:
+        return None
+    if nawigacja:
+        return agenci.NAZWA_NIEPEWNY_NAWIGACJA, agenci.RODZAJ_NIEPEWNY
+    if odslon <= MAKS_ODSLON_AUTOMATU:
         return agenci.NAZWA_PRAWDOPODOBNY_AUTOMAT, agenci.RODZAJ_PRAWDOPODOBNY_AUTOMAT
-    return None
-
+    return agenci.NAZWA_NIEPEWNY_BEZ_DOWODU, agenci.RODZAJ_NIEPEWNY

@@ -83,6 +83,14 @@ def linia(t: float, ip: str = "91.201.1.1", host: str = "example.pl", uri: str =
     return json.dumps(wpis, ensure_ascii=False).encode("utf-8") + b"\n"
 
 
+def z_naglowkami(wiersz: bytes, **naglowki: str) -> bytes:
+    """Wiersz dziennika z dodatkowymi nagłówkami żądania (podkreślenia w nazwach to myślniki: `Sec_Fetch_Dest`)."""
+    wpis = json.loads(wiersz)
+    for nazwa, wartosc in naglowki.items():
+        wpis["request"]["headers"][nazwa.replace("_", "-")] = [wartosc]
+    return json.dumps(wpis, ensure_ascii=False).encode("utf-8") + b"\n"
+
+
 def czlowiek(t: float, ip: str = "91.201.1.1", host: str = "example.pl", agent: str = CHROME, **argumenty: Any) -> tuple[bytes, bytes]:
     """Odsłona razem z pobraniem pliku CSS strony: wizyta przeglądarki, która wczytała stronę naprawdę, a nie skryptu z nagłówkiem przeglądarki."""
     return linia(t, ip=ip, host=host, agent=agent, **argumenty), linia(t, ip=ip, host=host, agent=agent, uri="/styl.css", typ="text/css")
