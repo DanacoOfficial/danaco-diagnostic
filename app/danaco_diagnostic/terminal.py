@@ -1,8 +1,9 @@
 """Terminal w przeglądarce: powłoka konta `admin` na tym serwerze albo na innym serwerze z listy, na pseudoterminalu (PTY) usługi.
 
-Ten serwer: `systemd-run --pty` uruchamia `runuser -l admin` w osobnej jednostce przejściowej, poza piaskownicą usługi
-(ProtectSystem=full, brak NoNewPrivileges), więc `sudo` działa, a powłoka ma pełne środowisko logowania (PAM, PATH, TMPDIR).
-Zamknięcie zatrzymuje całą jednostkę, czyli także procesy, które powłoka zostawiła w tle. Inne serwery: `ssh -tt` kontem
+Ten serwer: `systemd-run --pty` uruchamia `bash -l` jako `admin` w osobnej jednostce przejściowej, poza piaskownicą usługi
+(ProtectSystem=full, brak NoNewPrivileges), więc `sudo` działa, a powłoka logowania czyta /etc/profile i profile.d (PATH, TMPDIR).
+Nie ma sesji PAM ani logind, więc procesy powłoki zostają w cgroupie jednostki (`runuser -l` przenosi je do session-N.scope, poza jednostkę):
+zamknięcie zatrzymuje całą jednostkę, także procesy, które powłoka zostawiła w tle. Inne serwery: `ssh -tt` kontem
 `ssh_konto` serwera (tak jak sąsiedzi w `sasiedzi.py`); po zamknięciu powłoka dostaje SIGHUP od zdalnego sshd.
 
 Transport do strony: wyjście jako strumień zdarzeń (`text/event-stream`, bajty w base64, z numerem bajtu), wejście i zmiana rozmiaru
@@ -34,6 +35,7 @@ from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
 KONTO_TERMINALA = "admin"
+POWLOKA_LOGOWANIA = "/bin/bash"
 JEZYK_TERMINALA = "pl_PL.UTF-8"
 TYP_TERMINALA = "xterm-256color"
 PREFIKS_JEDNOSTKI = "danaco-diagnostic-terminal-"
@@ -174,7 +176,7 @@ class StrumienWyjscia:
                 p.odlaczono = None
                 self._pozycja = max(self._od, p.poczatek_bufora)
                 p.warunek.notify_all()
-                return {"typ": "start", "id": p.identyfikator, "od": self._pozycja, "luka": self._od < p.poczatek_bufora}
+                return {"typ": "start", "id": p.identyfikator, "od": self._pozycja, "luka": self._od < p.poczatek_bufora, "wejscie": p.przyjete_wejscie}
             while True:
                 if self._zamkniety:
                     raise StopIteration
@@ -239,9 +241,9 @@ class Terminale:
             jednostka = PREFIKS_JEDNOSTKI + identyfikator
             return ["systemd-run", "--pty", "--quiet", "--collect", "--service-type=exec", f"--unit={jednostka}",
                     "--description=danaco-diagnostic: terminal w przegladarce", f"--setenv=LANG={JEZYK_TERMINALA}", f"--setenv=TERM={TYP_TERMINALA}",
-                    "--setenv=COLORTERM=truecolor", "-p", "TimeoutStopSec=5", "-p", "SendSIGHUP=yes", "-p", f"RuntimeMaxSec={MAKS_CZAS_S + 600}",
-                    "-p", f"MemoryMax={PAMIEC_JEDNOSTKI}", "-p", f"TasksMax={ZADANIA_JEDNOSTKI}",
-                    "runuser", "-l", KONTO_TERMINALA, "-w", "LANG,TERM,COLORTERM"], jednostka
+                    "--setenv=COLORTERM=truecolor", "-p", f"User={KONTO_TERMINALA}", "-p", "WorkingDirectory=~", "-p", "TimeoutStopSec=5", "-p", "SendSIGHUP=yes",
+                    "-p", f"RuntimeMaxSec={MAKS_CZAS_S + 600}", "-p", f"MemoryMax={PAMIEC_JEDNOSTKI}", "-p", f"TasksMax={ZADANIA_JEDNOSTKI}",
+                    POWLOKA_LOGOWANIA, "-l"], jednostka
         sasiad = ustawienia.sasiad(serwer)
         if sasiad is None or not sasiad.ssh:
             raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście.")
@@ -343,7 +345,7 @@ class Terminale:
                 komunikat = KOMUNIKATY_ZAMKNIECIA[powod]
                 if powod == "zakonczony" and kod not in (None, 0):
                     komunikat = f"Powłoka zakończyła pracę (kod {kod})."
-                p.koniec = {"typ": "koniec", "powod": powod, "kod": kod, "komunikat": komunikat}
+                p.koniec = {"typ": "koniec", "powod": powod, "kod": kod if powod == "zakonczony" else None, "komunikat": komunikat}
                 p.zakonczono = self._zegar()
             p.warunek.notify_all()
         with p.zapis:

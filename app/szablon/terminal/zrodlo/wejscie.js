@@ -24,7 +24,7 @@ const MOTYW = {
 const WLASNY_STYL = `
 :host { display: block; height: 100%; min-height: 0; }
 .obszar { height: 100%; background: ${MOTYW.background}; overflow: hidden; }
-.obszar .xterm { height: 100%; padding: 8px 4px 8px 10px; }
+.obszar .xterm { box-sizing: border-box; height: 100%; padding: 8px 4px 8px 10px; }
 .obszar .xterm-viewport { background-color: ${MOTYW.background} !important; }
 .obszar:focus-within { outline: 2px solid var(--fokus, #7A6100); outline-offset: -2px; }
 `;

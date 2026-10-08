@@ -555,6 +555,39 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 .pole-szukaj:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
 @media (max-width: 599px) { .pole-szukaj-opakowanie { flex-basis: 100%; max-width: none; } }
 
+/* ---------- Terminal w przeglądarce ---------- */
+.terminal-uklad { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 8px; }
+.terminal-glowne { display: grid; gap: 10px; min-width: 0; align-content: start; }
+.terminal-pasek { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.terminal-stan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+.terminal-komunikat { color: var(--tekst-2); font-size: 0.875rem; overflow-wrap: anywhere; }
+.terminal-pasek .rzad-przyciskow { gap: 8px; }
+.terminal-gospodarz { height: clamp(320px, 62vh, 780px); border: 1px solid var(--linia-mocna); background: #FFFFFF; min-width: 0; }
+.terminal-klawisze { display: flex; flex-wrap: wrap; gap: 6px; }
+.terminal-klawisze .przycisk { min-width: 44px; padding: 0 10px; font-family: var(--kroj-mono); letter-spacing: 0; text-transform: none; }
+.samouczek { display: grid; gap: 12px; min-width: 0; align-content: start; }
+.samouczek-lista { display: grid; gap: 8px; min-width: 0; }
+.samouczek-grupa { border: 1px solid var(--linia); background: var(--powierzchnia); }
+.samouczek-grupa > summary { cursor: pointer; display: flex; align-items: center; min-height: 44px; padding: 0 14px; font: 600 0.9375rem/1.3 var(--kroj-tresci); color: var(--tekst-silny); }
+.samouczek-pozycje { display: grid; gap: 4px; padding: 4px 8px 10px; }
+.samouczek-polecenie {
+  display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 8px 10px; text-align: left; border: 1px solid transparent; border-radius: var(--promien-pola);
+  background: var(--powierzchnia-chlodna); color: var(--tekst-silny);
+}
+.samouczek-polecenie:hover:not(:disabled) { border-color: var(--zloto-linia); }
+.samouczek-polecenie:disabled { cursor: not-allowed; opacity: 0.55; }
+.samouczek-etykieta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 600 0.8125rem/1.3 var(--kroj-tresci); color: var(--tekst-2); overflow-wrap: anywhere; }
+.samouczek-znacznik { padding: 0 6px; border: 1px solid var(--uwaga-linia); border-radius: var(--promien-pigulki); background: var(--uwaga-tlo); color: var(--uwaga); font-size: 0.6875rem; line-height: 1.5; }
+.samouczek-polecenie code { font: 400 0.8125rem/1.35 var(--kroj-mono); color: var(--tekst-silny); overflow-wrap: anywhere; }
+.samouczek-skroty { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; padding: 6px 14px 14px; align-items: baseline; }
+.samouczek-skroty dd { color: var(--tekst); }
+.samouczek-skroty kbd { padding: 1px 6px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia-chlodna); font: 500 0.8125rem/1.4 var(--kroj-mono); white-space: nowrap; }
+@media (min-width: 1100px) {
+  .terminal-uklad { grid-template-columns: minmax(0, 1fr) 24rem; align-items: start; }
+  .samouczek-lista { max-height: calc(clamp(320px, 62vh, 780px) + 96px); overflow-y: auto; padding-right: 4px; }
+}
+@media (max-width: 599px) { .terminal-gospodarz { height: clamp(300px, 55vh, 560px); } .terminal-klawisze .przycisk { flex: 1 1 auto; } }
+
 /* ---------- Plakietki ---------- */
 .plakietka {
   display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: var(--promien-pigulki); border: 1px solid transparent;
@@ -1102,6 +1135,7 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
     <symbol id="i-zamknij" viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></symbol>
     <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
     <symbol id="i-katalog" viewBox="0 0 16 16"><path d="M1.8 4.2c0-.6.5-1.1 1.1-1.1h3.3l1.5 1.6h5.4c.6 0 1.1.5 1.1 1.1v6.5c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1z"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 16 16"><path d="M1.8 3.2h12.4v9.6H1.8zM4.4 6.3l2.1 1.7-2.1 1.7M8 9.9h3"/></symbol>
     <symbol id="i-plik" viewBox="0 0 16 16"><path d="M4 1.8h5.2L12.5 5v9.2H4zM9 1.8V5.2h3.4"/></symbol>
     <symbol id="i-dowiazanie" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7.4 4.6l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M8.6 11.4l-1 1a2.5 2.5 0 0 1-3.5-3.5l1-1"/></symbol>
     <symbol id="i-szewron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
@@ -2254,7 +2288,7 @@ const ROZDZIALY_POMOCY = [
   { id: "klawiatura", tytul: "Klawiatura" },
 ];
 const SZCZEGOLY_OBSZARU = { procesy: "proces", uslugi: "usluga", zadania: "zadanie", kontenery: "kontener", maszyny: "maszyna", sesje: "sesja", alarmy: "alarm" };
-const GLEBOKOSC = { pulpit: 0, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, "odwiedziny-wizyta": 2, "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3 };
+const GLEBOKOSC = { pulpit: 0, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, "odwiedziny-wizyta": 2, terminal: 2, "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3 };
 
 function segment(t) {
   return encodeURIComponent(String(t));
@@ -2318,6 +2352,7 @@ function rozbierzAdres(hash) {
     return { widok: "pliki", serwer, sciezka, klucz: "pliki|" + serwer };
   }
   if (cz[2] === "edycja" && cz.length === 4 && cz[3].startsWith("/")) return { widok: "edycja", serwer, sciezka: cz[3], klucz: "edycja|" + serwer + "|" + cz[3] };
+  if (cz[2] === "terminal" && cz.length === 3) return { widok: "terminal", serwer, klucz: "terminal|" + serwer };
   const obszar = cz[2];
   if (!ID_OBSZAROW.includes(obszar)) return Object.assign(brak, { serwer });
   if (cz.length === 3) return { widok: "obszar", serwer, obszar, podwidok: obszar === "pamiec" ? "grupy" : null, klucz: "obszar|" + serwer + "|" + obszar + (obszar === "pamiec" ? "|grupy" : "") };
@@ -2396,6 +2431,7 @@ function adresRodzica(t) {
   if (!t || !t.serwer) return adresPulpitu();
   if (t.widok === "obszar") return adresSerwera(t.serwer);
   if (t.widok === "grupa") return adresObszaru(t.serwer, "pamiec", "grupy");
+  if (t.widok === "terminal") return adresSerwera(t.serwer);
   if (t.obszar) return adresObszaru(t.serwer, t.obszar);
   return adresPulpitu();
 }
@@ -5156,6 +5192,7 @@ const NAZWY_AKCJI = {
   "dodanie-serwera": "Dodanie serwera", "usuniecie-serwera": "Usunięcie serwera", "wylaczenie-serwera": "Oznaczenie serwera jako wyłączonego", "wlaczenie-serwera": "Przywrócenie kontroli serwera",
   "pliki-zapisz": "Zapis pliku", "pliki-katalog": "Nowy katalog", "pliki-nazwa": "Zmiana nazwy", "pliki-usun": "Usunięcie do kosza",
   "pliki-wyslij": "Wysłanie pliku", "pliki-pobierz": "Pobranie pliku", "pliki-uprawnienia-ustaw": "Zmiana uprawnień",
+  "terminal-otwarcie": "Otwarcie terminala", "terminal-zamkniecie": "Zamknięcie terminala",
   "zapamietaj-wzorzec-dostepu": "Zapamiętanie wzorca dostępu", "przywroc-dostep": "Przywrócenie dostępu", "przywroc-klucze-ssh": "Przywrócenie kluczy SSH",
   "uruchom-ponownie-tunel": "Ponowne uruchomienie tunelu", "usun-obcy-klucz": "Usunięcie obcego klucza",
   "utworz-konto": "Założenie konta", "zablokuj-konto": "Zablokowanie konta", "odblokuj-konto": "Odblokowanie konta", "dodaj-konto-do-grupy": "Dodanie konta do grupy", "usun-konto-z-grupy": "Usunięcie konta z grupy",
@@ -5173,8 +5210,20 @@ const NAPRAWY_SERWERA = [
   { akcja: "zwolnij-pamiec-podreczna", tytul: "Zwolnij pamięć podręczną", ryzyko: "niskie", opis: "Opróżnia pamięć podręczną plików. Programy nie są przerywane i nic nie ginie. Zwykle nie jest to potrzebne, bo system oddaje tę pamięć sam.", cofniecie: "Nie ma czego cofać: pamięć podręczna sama odbuduje się podczas pracy." },
   { akcja: "restart-serwera", tytul: "Uruchom serwer ponownie", ryzyko: "wysokie", opis: "Uruchamia cały serwer ponownie po 15 sekundach. Wszystko, co na nim działa, zostanie przerwane na kilka minut.", cofniecie: "Nie da się cofnąć. Wymaga wpisania nazwy serwera." },
 ];
+const POWODY_ZAMKNIECIA_TERMINALA = {
+  uzytkownik: "zamknięty przyciskiem", zakonczony: "powłoka zakończona", bezczynnosc: "bezczynność", wylogowanie: "wylogowanie", "limit-czasu": "limit czasu",
+  rozlaczenie: "utrata połączenia ze stroną", "zatrzymanie-uslugi": "zatrzymanie usługi", blad: "błąd",
+};
+function opisCeluTerminala(cel) {
+  const czesci = ["terminal " + cel.terminal];
+  if (Number.isFinite(cel.czas_s)) czesci.push("trwał " + wiek(cel.czas_s));
+  if (cel.powod) czesci.push(POWODY_ZAMKNIECIA_TERMINALA[cel.powod] || String(cel.powod));
+  if (typeof cel.urzadzenie === "string" && cel.urzadzenie) czesci.push(cel.urzadzenie);
+  return czesci.join(", ");
+}
 function opisCelu(cel) {
   if (!cel || typeof cel !== "object") return null;
+  if (typeof cel.terminal === "string") return opisCeluTerminala(cel);
   if (cel.jednostka) return String(cel.jednostka);
   if (typeof cel.adres === "string") return cel.alias ? cel.adres + " (alias " + cel.alias + ")" : cel.adres;
   if (typeof cel.nazwa === "string") return cel.nazwa;
@@ -7694,17 +7743,22 @@ function akcjeSerwera(nazwa) {
   const sw = app.serwery;
   if (!moznaZmieniacSerwery()) return null;
   const pliki = h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(nazwa, "/"), klucz: "pliki-serwera|" + nazwa }, ikona("katalog"), "Pliki");
-  if (nazwa === app.stan.zrodlo || nazwa === app.stan.serwer_akcji) return [pliki];
+  const otwartyTerminal = terminalSerwera(nazwa);
+  const terminal = h("a", {
+    klasa: "przycisk przycisk-obrys przycisk-maly", href: adresTerminala(nazwa), klucz: "terminal-serwera|" + nazwa,
+    opis: "Otwiera terminal z powłoką konta admin na serwerze " + nazwa + " i samouczek podstawowych poleceń.",
+  }, ikona("terminal"), otwartyTerminal && !otwartyTerminal.zakonczony ? "Terminal (otwarty)" : "Terminal");
+  if (nazwa === app.stan.zrodlo || nazwa === app.stan.serwer_akcji) return [pliki, terminal];
   const jestWylaczony = wylaczony(pobierz(app.stan, "serwery", nazwa));
   const przelacznik = h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "wylacz-serwer|" + nazwa, disabled: sw.zajete ? true : null,
     opis: jestWylaczony ? "Diagnostyka znów będzie sprawdzać ten serwer." : "Serwer zostaje na liście, ale diagnostyka go nie sprawdza i nie zgłasza alarmów.",
     onclick: () => przelaczWylaczenie(nazwa, !jestWylaczony) }, jestWylaczony ? "Włącz kontrolę" : "Oznacz jako wyłączony");
   if (sw.usuwany !== nazwa) {
-    return [jestWylaczony ? null : pliki, przelacznik, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "usun-serwer|" + nazwa,
+    return [jestWylaczony ? null : [pliki, terminal], przelacznik, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "usun-serwer|" + nazwa,
       onclick: () => { sw.usuwany = nazwa; sw.bladUsuwania = null; odswiezWidok(); } }, "Usuń serwer"),
       sw.bladUsuwania ? h("p", { klasa: "blad-pola", rola: "alert", klucz: "wylacz-serwer-blad" }, ikona("krytyczne"), h("span", null, sw.bladUsuwania.tekst)) : null];
   }
-  return [jestWylaczony ? null : pliki, h("span", { klasa: "rzad-przyciskow", klucz: "usun-serwer-potwierdz|" + nazwa },
+  return [jestWylaczony ? null : [pliki, terminal], h("span", { klasa: "rzad-przyciskow", klucz: "usun-serwer-potwierdz|" + nazwa },
     h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: sw.zajete ? true : null, onclick: () => usunSerwer(nazwa, jestWylaczony),
       opis: jestWylaczony ? "Zdejmuje wyłączony serwer z listy." : "Usuwa program diagnostyki z serwera " + nazwa + " i zdejmuje serwer z listy." }, sw.zajete ? "Usuwam…" : (jestWylaczony ? "Usuń " + nazwa + " z listy" : "Usuń " + nazwa)),
     sw.bladUsuwania && sw.bladUsuwania.moznaZListy ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: sw.zajete ? true : null,
@@ -9269,6 +9323,518 @@ function widokEdycji(t) {
       pole)],
   });
 }
+/* ---------- Terminal w przeglądarce ---------- */
+
+const KLUCZ_PAMIECI_TERMINALI = "danaco-diagnostic-terminale";
+const TERMINAL_PACZKA_B = 16 * 1024;
+const TERMINAL_OCZEKUJACE_B = 1024 * 1024;
+const TERMINAL_BEZ_POLACZENIA_MS = 140000;
+const TERMINAL_OPOZNIENIE_ROZMIARU_MS = 120;
+const TERMINAL_PRZERWA_MIN_MS = 1000;
+const TERMINAL_PRZERWA_MAKS_MS = 5000;
+const TERMINAL_POMINIETO = "\r\n\x1b[2m[pominięto część wyniku]\x1b[0m\r\n";
+const TERMINAL_KLAWISZE = [
+  ["Esc", "\x1b", "Wysyła klawisz Escape."], ["Tab", "\t", "Wysyła klawisz Tab, który dopełnia nazwy."], ["Ctrl+C", "\x03", "Przerywa uruchomione polecenie."],
+  ["Ctrl+D", "\x04", "Kończy powłokę albo wejście programu."], ["Ctrl+L", "\x0c", "Czyści ekran."], ["↑", "\x1b[A", "Poprzednie polecenie z historii."], ["↓", "\x1b[B", "Następne polecenie z historii."],
+];
+const TERMINAL_SKROTY = [
+  ["Ctrl+C", "przerwij polecenie"], ["Ctrl+D", "zakończ powłokę"], ["Ctrl+L", "wyczyść ekran"], ["Ctrl+R", "szukaj w historii"], ["Tab", "dopełnij nazwę"],
+  ["↑ ↓", "historia poleceń"], ["Ctrl+Shift+C", "kopiuj zaznaczenie"], ["Ctrl+Shift+V", "wklej"], ["q", "wyjdź z less i htop"],
+];
+const TERMINALE = { pakiet: null, mapa: new Map(), otwarte: {} };
+
+function adresTerminala(n) { return adresSerwera(n) + "/terminal"; }
+
+function zaladujPakietTerminala() {
+  if (window.DanacoTerminal) return Promise.resolve(true);
+  if (TERMINALE.pakiet) return TERMINALE.pakiet;
+  // Polityka treści wpuszcza skrypt tylko ze skrótem, więc pakiet jest pobierany i wstawiany jako skrypt o dokładnie tej treści.
+  TERMINALE.pakiet = (async () => {
+    try {
+      const odp = await fetch(app.adres + "/terminal.js", { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-cache" });
+      if (!odp.ok) return false;
+      const skrypt = document.createElement("script");
+      skrypt.textContent = await odp.text();
+      document.head.appendChild(skrypt);
+      return !!(window.DanacoTerminal && window.DanacoTerminal.utworz);
+    } catch (_) {
+      return false;
+    }
+  })().then((ok) => { if (!ok) TERMINALE.pakiet = null; return ok; });
+  return TERMINALE.pakiet;
+}
+
+function terminalPamiec() {
+  try {
+    const dane = JSON.parse(window.sessionStorage.getItem(KLUCZ_PAMIECI_TERMINALI) || "{}");
+    return dane && typeof dane === "object" ? dane : {};
+  } catch (_) { return {}; }
+}
+function terminalZapamietaj() {
+  const dane = {};
+  for (const [serwer, ts] of TERMINALE.mapa) if (ts.id && !ts.zakonczony) dane[serwer] = ts.id;
+  try {
+    if (Object.keys(dane).length) window.sessionStorage.setItem(KLUCZ_PAMIECI_TERMINALI, JSON.stringify(dane)); else window.sessionStorage.removeItem(KLUCZ_PAMIECI_TERMINALI);
+  } catch (_) { /* bez pamięci karty terminal nie wróci po odświeżeniu strony */ }
+}
+
+function nowyTerminal(serwer, zapamietany) {
+  return {
+    serwer, id: zapamietany || null, stan: "start", komunikat: null, pakiet: null, instancja: null, polaczony: false, odtwarzanie: !!zapamietany,
+    wyslane: 0, odebrane: 0, oczekujace: new Uint8Array(0), wysylanie: false, kontroler: null, zakonczony: false, usuniety: false, czasRozmiaru: 0,
+  };
+}
+function terminalSerwera(serwer) {
+  return TERMINALE.mapa.get(serwer) || null;
+}
+function terminalOdswiez() {
+  if (app.trasa && app.trasa.widok === "terminal") odswiezWidok();
+}
+function terminalPoziomStanu(ts) {
+  switch (ts.stan) {
+    case "dziala": return ["ok", "Połączono"];
+    case "wznawianie": return ["uwaga", "Wznawiam połączenie…"];
+    case "zamkniety": return ["neutralna", "Zamknięty"];
+    case "blad": return ["krytyczne", "Nie otwarto"];
+    case "przejety": return ["uwaga", "Otwarty w innym oknie"];
+    default: return ["info", ts.id && ts.stan === "laczenie" ? "Wznawiam połączenie…" : "Łączę…"];
+  }
+}
+function terminalDziala(ts) {
+  return ts.stan === "dziala" && !!ts.instancja;
+}
+
+function terminalDostepny() {
+  return moznaZmieniacSerwery() && !!app.sesja;
+}
+function zamontujTerminal(t) {
+  if (!t || t.widok !== "terminal" || !terminalDostepny()) return;
+  const gospodarz = id("terminal-gospodarz");
+  const ts = terminalSerwera(t.serwer);
+  if (!gospodarz || !ts) return;
+  if (!ts.instancja) {
+    if (!window.DanacoTerminal) return;
+    ts.instancja = window.DanacoTerminal.utworz({
+      rodzic: gospodarz,
+      przyDanych: (bajty) => terminalWejscie(ts, bajty),
+      przyRozmiarze: (kolumny, wiersze) => terminalRozmiar(ts, kolumny, wiersze),
+    });
+    if (ts.zakonczony) ts.instancja.wylaczWejscie(true);
+    ts.instancja.fokus();
+    terminalPolacz(ts);
+    return;
+  }
+  if (!gospodarz.contains(ts.instancja.element)) {
+    gospodarz.appendChild(ts.instancja.element);
+    ts.instancja.dopasuj();
+    if (!ts.zakonczony) ts.instancja.fokus();
+  }
+}
+function przygotujTerminal(t) {
+  if (!t || t.widok !== "terminal" || !terminalDostepny()) return;
+  let ts = terminalSerwera(t.serwer);
+  if (!ts) {
+    ts = nowyTerminal(t.serwer, terminalPamiec()[t.serwer]);
+    TERMINALE.mapa.set(t.serwer, ts);
+  }
+  if (ts.pakiet === null) {
+    ts.pakiet = "laduje";
+    zaladujPakietTerminala().then((ok) => { ts.pakiet = ok ? "gotowy" : "blad"; terminalOdswiez(); });
+  }
+}
+
+async function terminalPolacz(ts) {
+  if (ts.polaczony || ts.usuniety) return;
+  ts.polaczony = true;
+  if (!ts.id) {
+    ts.stan = "laczenie";
+    ts.komunikat = null;
+    const rozmiar = ts.instancja.rozmiar();
+    const r = await zadanieJson(app.adres, "/api/terminal/otworz", { metoda: "POST", cialo: { serwer: ts.serwer, kolumny: rozmiar.kolumny, wiersze: rozmiar.wiersze }, limit: CZAS.limitAkcja });
+    if (ts.usuniety) return;
+    if (r.siec && r.dane && r.dane.ok === true && typeof r.dane.id === "string") {
+      Object.assign(ts, { id: r.dane.id, wyslane: 0, odebrane: 0, limity: r.dane });
+      terminalZapamietaj();
+    } else if (r.siec && r.dane && r.dane.kod === "sesja-wygasla") {
+      wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]);
+      return;
+    } else {
+      Object.assign(ts, { stan: "blad", komunikat: bladZOdpowiedzi(r).komunikat, polaczony: false });
+      terminalOdswiez();
+      return;
+    }
+  }
+  terminalOdswiez();
+  terminalStrumien(ts);
+}
+
+function terminalBytyZBase64(tekst) {
+  const surowy = atob(tekst);
+  const bajty = new Uint8Array(surowy.length);
+  for (let i = 0; i < surowy.length; i += 1) bajty[i] = surowy.charCodeAt(i);
+  return bajty;
+}
+function terminalBase64ZBajtow(bajty) {
+  let tekst = "";
+  for (let i = 0; i < bajty.length; i += 8192) tekst += String.fromCharCode.apply(null, bajty.subarray(i, i + 8192));
+  return btoa(tekst);
+}
+function terminalZdarzenia(blok) {
+  return blok.split("\n").filter((w) => w.startsWith("data: ")).map((w) => { try { return JSON.parse(w.slice(6)); } catch (_) { return null; } }).filter(Boolean);
+}
+function terminalObsluzZdarzenie(ts, z) {
+  switch (z.typ) {
+    case "start":
+      if (Number.isFinite(z.wejscie) && z.wejscie > ts.wyslane && ts.oczekujace.length === 0) ts.wyslane = z.wejscie;
+      if (Number.isFinite(z.od) && z.od > ts.odebrane) {
+        if (z.luka || ts.odebrane > 0) ts.instancja.zapisz(TERMINAL_POMINIETO);
+        ts.odebrane = z.od;
+      }
+      ts.odtwarzanie = false;
+      if (ts.stan !== "dziala") { ts.stan = "dziala"; terminalOdswiez(); }
+      break;
+    case "dane": {
+      if (Number.isFinite(z.o) && z.o > ts.odebrane) { ts.instancja.zapisz(TERMINAL_POMINIETO); ts.odebrane = z.o; }
+      const bajty = terminalBytyZBase64(z.b);
+      if (z.o + bajty.length > ts.odebrane) {
+        const nowe = z.o < ts.odebrane ? bajty.subarray(ts.odebrane - z.o) : bajty;
+        ts.instancja.zapisz(nowe);
+        ts.odebrane += nowe.length;
+      }
+      break;
+    }
+    case "koniec":
+      terminalZakoncz(ts, typeof z.komunikat === "string" ? z.komunikat : "Terminal został zamknięty.");
+      break;
+    case "zastapiony":
+      ts.zakonczony = true;
+      ts.stan = "przejety";
+      ts.komunikat = "Ten terminal został otwarty w innym oknie przeglądarki.";
+      ts.instancja.wylaczWejscie(true);
+      terminalZapamietaj();
+      terminalOdswiez();
+      break;
+    default:
+  }
+}
+function terminalZakoncz(ts, komunikat) {
+  if (ts.zakonczony && ts.stan === "zamkniety") return;
+  ts.zakonczony = true;
+  ts.stan = "zamkniety";
+  ts.komunikat = komunikat;
+  if (ts.kontroler) ts.kontroler.abort();
+  if (ts.instancja) {
+    ts.instancja.zapisz("\r\n\x1b[2m[" + komunikat + "]\x1b[0m\r\n");
+    ts.instancja.wylaczWejscie(true);
+  }
+  terminalZapamietaj();
+  terminalOdswiez();
+  oglos(komunikat);
+}
+function terminalPoczekaj(ms) {
+  return new Promise((gotowe) => setTimeout(gotowe, ms));
+}
+async function terminalStrumien(ts) {
+  let przerwa = TERMINAL_PRZERWA_MIN_MS;
+  let stracono = 0;
+  while (!ts.zakonczony && !ts.usuniety) {
+    ts.kontroler = new AbortController();
+    try {
+      const odp = await fetch(app.adres + "/api/terminal/wyjscie", {
+        method: "POST", headers: naglowkiZadania({ cialo: true }), body: JSON.stringify({ id: ts.id, od: ts.odebrane }),
+        cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", signal: ts.kontroler.signal,
+      });
+      if (!odp.ok) {
+        let dane = null;
+        try { dane = await odp.json(); } catch (_) { dane = null; }
+        const kod = dane && dane.kod;
+        if (kod === "sesja-wygasla") { wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
+        if (kod === "terminal-nieznany" && ts.odtwarzanie) {
+          Object.assign(ts, { id: null, odtwarzanie: false, polaczony: false });
+          terminalZapamietaj();
+          terminalPolacz(ts);
+          return;
+        }
+        if (kod === "terminal-nieznany") { terminalZakoncz(ts, "Terminal jest już zamknięty po stronie usługi."); return; }
+        throw new Error("wyjście terminala: " + odp.status);
+      }
+      stracono = 0;
+      przerwa = TERMINAL_PRZERWA_MIN_MS;
+      const czytnik = odp.body.getReader();
+      const dekoder = new TextDecoder();
+      let bufor = "";
+      for (;;) {
+        const { done, value } = await czytnik.read();
+        if (done) break;
+        bufor += dekoder.decode(value, { stream: true });
+        const bloki = bufor.split("\n\n");
+        bufor = bloki.pop();
+        for (const blok of bloki) for (const z of terminalZdarzenia(blok)) terminalObsluzZdarzenie(ts, z);
+        if (ts.zakonczony) return;
+      }
+    } catch (blad) {
+      if (ts.zakonczony || ts.usuniety) return;
+      if (blad && blad.name === "AbortError" && ts.usuniety) return;
+    }
+    if (ts.zakonczony || ts.usuniety) return;
+    if (!stracono) stracono = Date.now();
+    if (Date.now() - stracono > TERMINAL_BEZ_POLACZENIA_MS) {
+      terminalZakoncz(ts, "Utracono połączenie z usługą diagnostyki. Terminal został zamknięty po stronie serwera.");
+      return;
+    }
+    if (ts.stan !== "wznawianie") { ts.stan = "wznawianie"; terminalOdswiez(); }
+    await terminalPoczekaj(przerwa);
+    przerwa = Math.min(przerwa * 2, TERMINAL_PRZERWA_MAKS_MS);
+  }
+}
+
+function terminalWejscie(ts, bajty) {
+  if (ts.zakonczony || !bajty.length) return;
+  if (ts.oczekujace.length + bajty.length > TERMINAL_OCZEKUJACE_B) {
+    powiadom("Za dużo znaków czeka na wysłanie do terminala. Poczekaj chwilę i spróbuj jeszcze raz.", "blad");
+    return;
+  }
+  const razem = new Uint8Array(ts.oczekujace.length + bajty.length);
+  razem.set(ts.oczekujace);
+  razem.set(bajty, ts.oczekujace.length);
+  ts.oczekujace = razem;
+  terminalWysylaj(ts);
+}
+async function terminalWysylaj(ts) {
+  if (ts.wysylanie) return;
+  ts.wysylanie = true;
+  let przerwa = TERMINAL_PRZERWA_MIN_MS;
+  try {
+    while (ts.oczekujace.length && !ts.zakonczony && !ts.usuniety) {
+      if (!ts.id) { await terminalPoczekaj(100); continue; }
+      const paczka = ts.oczekujace.subarray(0, TERMINAL_PACZKA_B);
+      const r = await zadanieJson(app.adres, "/api/terminal/wejscie", { metoda: "POST", cialo: { id: ts.id, o: ts.wyslane, d: terminalBase64ZBajtow(paczka) }, limit: 15000 });
+      if (r.siec && r.dane && r.dane.ok === true) {
+        ts.wyslane += paczka.length;
+        ts.oczekujace = ts.oczekujace.slice(paczka.length);
+        przerwa = TERMINAL_PRZERWA_MIN_MS;
+      } else if (r.siec && r.dane && r.dane.kod === "sesja-wygasla") {
+        wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]);
+        return;
+      } else if (r.siec && r.dane && ["terminal-nieznany", "terminal-zamkniety"].includes(r.dane.kod)) {
+        ts.oczekujace = new Uint8Array(0);
+        return;
+      } else if (r.siec && r.dane && r.dane.kod === "zle-zadanie") {
+        ts.oczekujace = new Uint8Array(0);
+        powiadom(r.dane.komunikat || "Terminal nie przyjął wpisanych znaków.", "blad");
+        return;
+      } else {
+        await terminalPoczekaj(przerwa);
+        przerwa = Math.min(przerwa * 2, TERMINAL_PRZERWA_MAKS_MS);
+      }
+    }
+  } finally {
+    ts.wysylanie = false;
+  }
+}
+function terminalRozmiar(ts, kolumny, wiersze) {
+  clearTimeout(ts.czasRozmiaru);
+  ts.czasRozmiaru = setTimeout(() => {
+    if (!ts.id || ts.zakonczony || ts.usuniety) return;
+    zadanieJson(app.adres, "/api/terminal/rozmiar", { metoda: "POST", cialo: { id: ts.id, kolumny, wiersze }, limit: CZAS.limitStan });
+  }, TERMINAL_OPOZNIENIE_ROZMIARU_MS);
+}
+
+async function terminalZamknijNaZyczenie(ts) {
+  if (!ts.id || ts.zakonczony) return;
+  const r = await zadanieJson(app.adres, "/api/terminal/zamknij", { metoda: "POST", cialo: { id: ts.id }, limit: CZAS.limitStan });
+  if (r.siec && r.dane && r.dane.kod === "sesja-wygasla") { wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
+  setTimeout(() => { if (!ts.zakonczony) terminalZakoncz(ts, "Terminal został zamknięty."); }, 3000);
+}
+function terminalZwolnij(ts) {
+  ts.usuniety = true;
+  clearTimeout(ts.czasRozmiaru);
+  if (ts.kontroler) ts.kontroler.abort();
+  if (ts.instancja) ts.instancja.zniszcz();
+  TERMINALE.mapa.delete(ts.serwer);
+  terminalZapamietaj();
+}
+function terminalNowy(serwer) {
+  const ts = terminalSerwera(serwer);
+  if (ts) terminalZwolnij(ts);
+  odswiezWidok();
+}
+function terminalPoWylogowaniu() {
+  for (const ts of Array.from(TERMINALE.mapa.values())) terminalZwolnij(ts);
+  try { window.sessionStorage.removeItem(KLUCZ_PAMIECI_TERMINALI); } catch (_) { /* brak pamięci karty */ }
+}
+
+function terminalWstaw(ts, polecenie) {
+  if (!terminalDziala(ts)) return;
+  ts.instancja.wklejTekst(polecenie);
+  ts.instancja.fokus();
+}
+async function terminalKopiuj(ts) {
+  if (!ts.instancja) return;
+  if (await ts.instancja.kopiuj()) powiadom("Skopiowano zaznaczony tekst.", "ok");
+  else powiadom("Nic nie jest zaznaczone albo przeglądarka nie pozwoliła skopiować. Zaznacz tekst myszą i użyj Ctrl+Shift+C.", "blad");
+  ts.instancja.fokus();
+}
+async function terminalWklej(ts) {
+  if (!terminalDziala(ts)) return;
+  if (!(await ts.instancja.wklej())) powiadom("Przeglądarka nie pozwala odczytać schowka. Wklej skrótem Ctrl+Shift+V.", "blad");
+  ts.instancja.fokus();
+}
+
+/* ---------- Samouczek: polecenia ogólne i właściwe dla serwera ---------- */
+
+function terminalCytuj(tekst) {
+  if (typeof tekst !== "string" || !tekst || /[\u0000-\u001f\u007f]/.test(tekst)) return null;
+  return /^[A-Za-z0-9_.@:/+=,%-]+$/.test(tekst) ? tekst : "'" + tekst.replace(/'/g, "'\\''") + "'";
+}
+function terminalPolecenieSerwera(st) {
+  const pozycje = [];
+  if (!st) return pozycje;
+  for (const u of uslugi(st).filter(problemUslugi).slice(0, 4)) {
+    const j = terminalCytuj(u.jednostka);
+    if (!j) continue;
+    pozycje.push({ etykieta: "Stan: " + u.jednostka, polecenie: "systemctl status " + j + " --no-pager" });
+    pozycje.push({ etykieta: "Dziennik: " + u.jednostka, polecenie: "journalctl -u " + j + " -n 100 --no-pager" });
+    pozycje.push({ etykieta: "Uruchom ponownie: " + u.jednostka, polecenie: "sudo systemctl restart " + j, zmienia: true });
+  }
+  const kontenery = tablica(pobierz(st, "kontenery", "lista")).filter((c) => c && typeof c.nazwa === "string");
+  const wybrane = kontenery.filter(problemKontenera).concat(kontenery.filter((c) => !problemKontenera(c))).slice(0, 4);
+  for (const c of wybrane) {
+    const nazwa = terminalCytuj(c.nazwa);
+    if (!nazwa) continue;
+    pozycje.push({ etykieta: "Dziennik kontenera: " + c.nazwa, polecenie: "docker logs --tail 100 " + nazwa });
+    if (problemKontenera(c)) pozycje.push({ etykieta: "Uruchom ponownie kontener: " + c.nazwa, polecenie: "docker restart " + nazwa, zmienia: true });
+  }
+  for (const d of dyskiPosortowane(st).filter((x) => Number.isFinite(x.uzycie_proc) && x.uzycie_proc >= 70).slice(0, 3)) {
+    const punkt = terminalCytuj(d.punkt);
+    if (punkt) pozycje.push({ etykieta: "Największe katalogi w " + d.punkt + " (" + liczba(d.uzycie_proc, 0) + "%)", polecenie: "sudo du -xh --max-depth=1 " + punkt + " | sort -h | tail -15" });
+  }
+  return pozycje;
+}
+function terminalGrupySamouczka(st) {
+  const koszOk = !!(st && st.kosz && st.kosz.dostepne !== false);
+  const sciezkaKosza = koszOk ? terminalCytuj(st.kosz.sciezka) : null;
+  const kontenerySa = !!(st && st.kontenery && st.kontenery.dostepne !== false);
+  const caddy = st ? uslugi(st).find((u) => /^(danaco-)?caddy\.service$/.test(u.jednostka)) : null;
+  const grupy = [];
+  const naSerwerze = terminalPolecenieSerwera(st);
+  if (naSerwerze.length) grupy.push({ id: "serwer", tytul: "Na tym serwerze", otwarta: true, pozycje: naSerwerze });
+  grupy.push({ id: "ruch", tytul: "Poruszanie się", otwarta: !naSerwerze.length, pozycje: [
+    { etykieta: "Gdzie jestem", polecenie: "pwd" }, { etykieta: "Zawartość katalogu", polecenie: "ls -lah" }, { etykieta: "Katalog domowy", polecenie: "cd ~" },
+    { etykieta: "Katalog wyżej", polecenie: "cd .." }, { etykieta: "Poprzedni katalog", polecenie: "cd -" }, { etykieta: "Szukaj pliku po nazwie", polecenie: "find . -iname '*nazwa*'" },
+    { etykieta: "Wyczyść ekran", polecenie: "clear" }] });
+  grupy.push({ id: "pliki", tytul: "Pliki", pozycje: [
+    { etykieta: "Początek pliku", polecenie: "head -n 30 plik" }, { etykieta: "Koniec pliku", polecenie: "tail -n 50 plik" }, { etykieta: "Śledź plik na żywo", polecenie: "tail -f plik" },
+    { etykieta: "Przeglądaj plik", polecenie: "less plik" }, { etykieta: "Szukaj tekstu w plikach", polecenie: "grep -rn 'tekst' ." }, { etykieta: "Rozmiary w katalogu", polecenie: "du -sh * | sort -h" },
+    { etykieta: "Szczegóły pliku", polecenie: "stat plik" }, { etykieta: "Kopiuj", polecenie: "cp -a źródło cel", zmienia: true }, { etykieta: "Przenieś lub zmień nazwę", polecenie: "mv źródło cel", zmienia: true },
+    { etykieta: "Edytuj plik", polecenie: "nano plik", zmienia: true },
+    { etykieta: koszOk ? "Usuń do kosza" : "Usuń na stałe", polecenie: "rm plik", zmienia: true },
+    { etykieta: koszOk ? "Usuń katalog do kosza" : "Usuń katalog na stałe", polecenie: "rm -r katalog", zmienia: true }] });
+  if (koszOk) {
+    const pozycjeKosza = [];
+    if (sciezkaKosza) {
+      pozycjeKosza.push({ etykieta: "Zawartość kosza", polecenie: "ls -lat " + sciezkaKosza + " | head -20" });
+      pozycjeKosza.push({ etykieta: "Rozmiar kosza", polecenie: "du -sh " + sciezkaKosza });
+    }
+    pozycjeKosza.push({ etykieta: "Usuń na stałe, z pominięciem kosza", polecenie: "sudo /usr/bin/rm -r katalog", zmienia: true });
+    grupy.push({ id: "kosz", tytul: "Kosz (rm przenosi do kosza)", pozycje: pozycjeKosza });
+  }
+  grupy.push({ id: "procesy", tytul: "Procesy", pozycje: [
+    { etykieta: "Największe procesy (pamięć)", polecenie: "ps aux --sort=-%mem | head -15" }, { etykieta: "Największe procesy (procesor)", polecenie: "ps aux --sort=-%cpu | head -15" },
+    { etykieta: "Podgląd na żywo", polecenie: "htop" }, { etykieta: "Obciążenie serwera", polecenie: "uptime" }, { etykieta: "Znajdź proces po nazwie", polecenie: "pgrep -a nazwa" },
+    { etykieta: "Zakończ proces", polecenie: "kill PID", zmienia: true }, { etykieta: "Zakończ proces siłą", polecenie: "kill -9 PID", zmienia: true }] });
+  grupy.push({ id: "uslugi", tytul: "Usługi systemd", pozycje: [
+    { etykieta: "Usługi z błędem", polecenie: "systemctl --failed" }, { etykieta: "Stan usługi", polecenie: "systemctl status nazwa.service --no-pager" }, { etykieta: "Plik jednostki", polecenie: "systemctl cat nazwa.service" },
+    { etykieta: "Zadania zaplanowane", polecenie: "systemctl list-timers" }, { etykieta: "Uruchom ponownie usługę", polecenie: "sudo systemctl restart nazwa.service", zmienia: true },
+    { etykieta: "Zatrzymaj usługę", polecenie: "sudo systemctl stop nazwa.service", zmienia: true }, { etykieta: "Uruchom usługę", polecenie: "sudo systemctl start nazwa.service", zmienia: true }] });
+  grupy.push({ id: "dzienniki", tytul: "Dzienniki (journalctl)", pozycje: [
+    { etykieta: "Dziennik usługi", polecenie: "journalctl -u nazwa.service -n 100 --no-pager" }, { etykieta: "Śledź dziennik usługi", polecenie: "journalctl -u nazwa.service -f" },
+    { etykieta: "Błędy od uruchomienia", polecenie: "journalctl -p err -b --no-pager | tail -50" }, { etykieta: "Ostatnia godzina", polecenie: "journalctl --since '1 hour ago' --no-pager | tail -100" },
+    { etykieta: "Rozmiar dziennika", polecenie: "journalctl --disk-usage" }] });
+  grupy.push({ id: "dyski", tytul: "Dyski", pozycje: [
+    { etykieta: "Zajęte miejsce", polecenie: "df -h" }, { etykieta: "Zajęte i-węzły", polecenie: "df -ih" }, { etykieta: "Urządzenia blokowe", polecenie: "lsblk" },
+    { etykieta: "Największe katalogi", polecenie: "sudo du -xh --max-depth=1 / | sort -h | tail -15" }] });
+  grupy.push({ id: "siec", tytul: "Sieć", pozycje: [
+    { etykieta: "Adresy interfejsów", polecenie: "ip -br address" }, { etykieta: "Nasłuchujące porty", polecenie: "sudo ss -tulpn" }, { etykieta: "Trasa i brama", polecenie: "ip route" },
+    { etykieta: "Sprawdź połączenie", polecenie: "ping -c 3 1.1.1.1" }, { etykieta: "Nagłówki strony", polecenie: "curl -sI https://adres" }, { etykieta: "Zapytanie DNS", polecenie: "dig +short domena" },
+    { etykieta: "Reguły zapory", polecenie: "sudo ufw status numbered" }, { etykieta: "Tunel WireGuard", polecenie: "sudo wg show" }] });
+  if (kontenerySa) {
+    grupy.push({ id: "docker", tytul: "Docker", pozycje: [
+      { etykieta: "Działające kontenery", polecenie: "docker ps" }, { etykieta: "Wszystkie kontenery", polecenie: "docker ps -a" }, { etykieta: "Zużycie zasobów", polecenie: "docker stats --no-stream" },
+      { etykieta: "Dziennik kontenera", polecenie: "docker logs --tail 100 nazwa" }, { etykieta: "Wejdź do kontenera", polecenie: "docker exec -it nazwa sh" },
+      { etykieta: "Uruchom ponownie kontener", polecenie: "docker restart nazwa", zmienia: true }] });
+  }
+  if (caddy) {
+    const jednostka = terminalCytuj(caddy.jednostka);
+    grupy.push({ id: "caddy", tytul: "Caddy", pozycje: [
+      { etykieta: "Sprawdź konfigurację", polecenie: "caddy validate --config /etc/caddy/Caddyfile" }, { etykieta: "Pliki konfiguracji", polecenie: "ls -la /etc/caddy" },
+      { etykieta: "Dziennik Caddy", polecenie: "journalctl -u " + jednostka + " -n 100 --no-pager" }, { etykieta: "Przeładuj konfigurację", polecenie: "sudo systemctl reload " + jednostka, zmienia: true }] });
+  }
+  return grupy;
+}
+function terminalGrupaOtwarta(idGrupy, domyslnie) {
+  return idGrupy in TERMINALE.otwarte ? TERMINALE.otwarte[idGrupy] : !!domyslnie;
+}
+function terminalSamouczek(ts, st) {
+  const gotowy = terminalDziala(ts);
+  const grupy = terminalGrupySamouczka(st).map((g) => h("details", {
+    klasa: "samouczek-grupa", klucz: "samouczek|" + g.id, open: terminalGrupaOtwarta(g.id, g.otwarta) ? true : null, ontoggle: (e) => { TERMINALE.otwarte[g.id] = e.target.open; },
+  },
+    h("summary", null, g.tytul),
+    h("div", { klasa: "samouczek-pozycje" }, g.pozycje.map((p, i) => h("button", {
+      type: "button", klasa: "samouczek-polecenie", klucz: "samouczek|" + g.id + "|" + i, "aria-disabled": gotowy ? null : "true", disabled: gotowy ? null : true,
+      opis: "Wstawia polecenie do terminala bez uruchamiania. Uruchomisz je klawiszem Enter, po sprawdzeniu i poprawieniu nazw.",
+      onclick: () => terminalWstaw(ts, p.polecenie),
+    }, h("span", { klasa: "samouczek-etykieta" }, p.etykieta, p.zmienia ? h("span", { klasa: "samouczek-znacznik" }, "zmienia") : null), h("code", null, p.polecenie))))));
+  grupy.push(h("details", { klasa: "samouczek-grupa", klucz: "samouczek|skroty", open: terminalGrupaOtwarta("skroty", false) ? true : null, ontoggle: (e) => { TERMINALE.otwarte.skroty = e.target.open; } },
+    h("summary", null, "Skróty klawiszowe"),
+    h("dl", { klasa: "samouczek-skroty" }, TERMINAL_SKROTY.map(([klawisze, opis]) => [h("dt", { klucz: "skrot|" + klawisze }, h("kbd", null, klawisze)), h("dd", { klucz: "skrot-opis|" + klawisze }, opis)]))));
+  return h("section", { klasa: "samouczek", klucz: "samouczek", "aria-labelledby": "samouczek-naglowek" },
+    h("h2", { klasa: "k-h3", id: "samouczek-naglowek" }, "Samouczek poleceń"),
+    h("div", { klasa: "samouczek-lista" }, grupy));
+}
+
+function widokTerminal(t) {
+  const okr = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: t.serwer, adres: adresSerwera(t.serwer) }, { tekst: "Terminal" }];
+  const baza = { tytul: "Terminal · " + t.serwer, okruszki: okr, kicker: t.serwer, h1: "Terminal", lead: null };
+  if (!terminalDostepny()) return Object.assign(baza, { tresc: [komunikat("info", "Terminal jest dostępny po zalogowaniu, gdy strona ma połączenie z usługą diagnostyki.")] });
+  const wpis = pobierz(app.stan, "serwery", t.serwer);
+  if (t.serwer !== app.stan.serwer_akcji && wylaczony(wpis)) {
+    return Object.assign(baza, { tresc: [komunikat("info", "Serwer " + t.serwer + " jest oznaczony jako wyłączony, więc terminal jest niedostępny.", h("p", null, h("a", { href: adresSerwera(t.serwer) }, "Wróć do serwera")))] });
+  }
+  przygotujTerminal(t);
+  const ts = terminalSerwera(t.serwer);
+  const st = stanSerweraPoNazwie(t.serwer);
+  baza.lead = "Powłoka konta admin na serwerze " + t.serwer + ", z uprawnieniami roota przez sudo. Polecenia działają od razu. Terminal zamyka się po 60 minutach bez wpisywania, po 12 godzinach i po wylogowaniu.";
+  if (!ts) return Object.assign(baza, { tresc: [] });
+  if (ts.pakiet === "blad") {
+    return Object.assign(baza, { tresc: [komunikat("uwaga", "Terminal się nie wczytał.", h("p", { klasa: "rzad-przyciskow" },
+      h("button", { type: "button", klasa: "przycisk przycisk-maly", onclick: () => { ts.pakiet = null; odswiezWidok(); } }, "Spróbuj jeszcze raz")))] });
+  }
+  const [poziom, tekstStanu] = terminalPoziomStanu(ts);
+  const zakonczony = ts.stan === "zamkniety" || ts.stan === "blad" || ts.stan === "przejety";
+  const pasek = h("div", { klasa: "terminal-pasek", klucz: "terminal-pasek" },
+    h("div", { klasa: "terminal-stan", klucz: "terminal-stan", rola: "status" }, plakietka(poziom, tekstStanu, null), ts.komunikat ? h("span", { klasa: "terminal-komunikat" }, ts.komunikat) : null),
+    h("div", { klasa: "rzad-przyciskow", klucz: "terminal-przyciski" },
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: ts.instancja ? null : true, opis: "Kopiuje do schowka tekst zaznaczony w terminalu (Ctrl+Shift+C).", onclick: () => terminalKopiuj(ts) }, "Kopiuj"),
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: terminalDziala(ts) ? null : true, opis: "Wkleja do terminala tekst ze schowka (Ctrl+Shift+V).", onclick: () => terminalWklej(ts) }, "Wklej"),
+      zakonczony
+        ? h("button", { type: "button", klasa: "przycisk przycisk-maly", opis: "Otwiera nową powłokę na tym serwerze.", onclick: () => terminalNowy(t.serwer) }, "Otwórz nowy terminal")
+        : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: ts.id ? null : true, opis: "Kończy powłokę i wszystkie procesy uruchomione w tym terminalu.", onclick: () => terminalZamknijNaZyczenie(ts) }, "Zamknij terminal")));
+  const klawisze = h("div", { klasa: "terminal-klawisze", klucz: "terminal-klawisze", rola: "group", "aria-label": "Klawisze pomocnicze" }, TERMINAL_KLAWISZE.map(([nazwa, kod, opis]) => h("button", {
+    type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "klawisz|" + nazwa, disabled: terminalDziala(ts) ? null : true, opis,
+    onclick: () => { ts.instancja.wyslij(kod); ts.instancja.fokus(); },
+  }, nazwa)));
+  const gospodarz = ts.pakiet === "gotowy"
+    ? h("div", { id: "terminal-gospodarz", klasa: "terminal-gospodarz", klucz: "terminal-gospodarz|" + t.serwer, rola: "group", "aria-label": "Terminal serwera " + t.serwer, "data-bez-dzieci": "" })
+    : h("p", { klasa: "ladowanie", rola: "status", klucz: "terminal-laduje" }, h("span", { klasa: "kreci" }), "Wczytuję terminal…");
+  return Object.assign(baza, {
+    tresc: [h("div", { klasa: "terminal-uklad", klucz: "terminal-uklad" },
+      h("div", { klasa: "terminal-glowne", klucz: "terminal-glowne" }, pasek, gospodarz, klawisze),
+      terminalSamouczek(ts, st))],
+  });
+}
+
 /* ---------- Uprawnienia plików i katalogów ---------- */
 
 const oknoUprawnien = id("okno-uprawnien");
@@ -10004,6 +10570,7 @@ function zbudujWidok(t) {
     case "odwiedziny-wizyta": return widokWizytyOdwiedzin(t);
     case "pliki": return widokPliki(t);
     case "edycja": return widokEdycji(t);
+    case "terminal": return widokTerminal(t);
     default: return widokBrak(t, t.serwer && !kolejnoscSerwerow().includes(t.serwer) ? "Serwera " + t.serwer + " nie ma w danych." : null);
   }
 }
@@ -10929,6 +11496,7 @@ function rysujWidok(o) {
   odswiezDymek();
   ustawFokusPoLiscie();
   zamontujEdytor(t);
+  zamontujTerminal(t);
   pobierzDziennikGdyPotrzebny(t);
   pobierzSzczegolyStronGdyPotrzebne(t);
   pobierzDostepGdyPotrzebny(t);
@@ -11205,6 +11773,12 @@ const oknoAkcji = id("okno-akcji");
 const OKNO = { kontekst: null, odpowiedz: null, zajete: false, wywolujacy: null, odliczanie: 0, wygasaO: 0, numer: 0 };
 
 const KOMUNIKATY_BLEDOW = {
+  "terminal-limit": "Działa już najwyższa dopuszczalna liczba terminali. Zamknij któryś i spróbuj jeszcze raz.",
+  "terminal-nieznany": "Tego terminala już nie ma. Otwórz nowy.",
+  "terminal-zamkniety": "Terminal jest już zamknięty.",
+  "terminal-zajety": "Terminal nie przyjmuje znaków. Poczekaj chwilę albo zamknij go i otwórz nowy.",
+  "terminal-niedostepny": "Nie udało się uruchomić terminala na tym serwerze.",
+  "serwer-wylaczony": "Ten serwer jest oznaczony jako wyłączony, więc terminal jest niedostępny.",
   "zle-haslo": "Hasło jest nieprawidłowe. Wpisz je jeszcze raz.",
   "haslo-nieustawione": "Hasło właściciela nie jest jeszcze ustawione na serwerze.",
   "za-duzo-prob": "Było za dużo błędnych prób wpisania hasła, więc naprawy są chwilowo zablokowane.",
@@ -11532,6 +12106,7 @@ function pokazLogowanie() {
 }
 function wylogujLokalnie(powod) {
   if (oknoAkcji.open) { OKNO.zajete = false; oknoAkcji.close(); }
+  terminalPoWylogowaniu();
   app.stan = app.stanZPliku;
   app.dziennik = { wpisy: null, pobrano: 0, blad: null, trwa: false };
   app.dostep = {};

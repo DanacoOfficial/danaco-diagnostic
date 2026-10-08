@@ -415,7 +415,9 @@ class TestPolecenTerminala(PrzypadekZKatalogiem):
         self.assertEqual(jednostka, "danaco-diagnostic-terminal-abc123")
         self.assertEqual(argv[:2], ["systemd-run", "--pty"])
         self.assertIn("--unit=danaco-diagnostic-terminal-abc123", argv)
-        self.assertEqual(argv[-5:], ["runuser", "-l", "admin", "-w", "LANG,TERM,COLORTERM"])
+        self.assertEqual(argv[-2:], ["/bin/bash", "-l"])
+        self.assertIn("User=admin", argv)
+        self.assertNotIn("runuser", argv)
         self.assertIn("--setenv=LANG=pl_PL.UTF-8", argv)
         self.assertNotIn("sudo", argv)
 

@@ -353,7 +353,7 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
                      {"nazwa": "vRack: ping drugiego serwera", "stan": "ok", "szczegoly": "0,4 ms"}, {"nazwa": "WireGuard: komputer właściciela", "stan": "uwaga", "szczegoly": "brak uzgodnienia"}]}},
         "sesje": {"claude": [sesja_chroniona, sesja_stara, podagent],
                   "katalogi": [{"konto": "admin", "aktywne": 3, "razem": 61, "ostatnia_aktywnosc": _iso(teraz)}, {"konto": "agent", "aktywne": 0, "razem": 2, "ostatnia_aktywnosc": _iso(teraz - timedelta(days=1))}]},
-        "kosz": {"dostepne": True, "rozmiar_b": 41 * GIB, "wpisy": 218, "najstarszy": _iso(teraz - timedelta(hours=20)), "nastepne_czyszczenie": _iso(teraz + timedelta(hours=9)), "zmierzono": _iso(teraz)},
+        "kosz": {"dostepne": True, "sciezka": "/danaco/kosz", "rozmiar_b": 41 * GIB, "wpisy": 218, "najstarszy": _iso(teraz - timedelta(hours=20)), "nastepne_czyszczenie": _iso(teraz + timedelta(hours=9)), "zmierzono": _iso(teraz)},
         "kopie": {"dostepne": True, "zadania": [{"nazwa": "vspc-danaco-nexus-14d_retention", "harmonogram": "codziennie o 22:00", "automatycznie": True}],
                   "sesje": [{"id": "{s2}", "zadanie": "vspc-danaco-nexus-14d_retention", "rodzaj": "Backup", "stan": "failed", "rozpoczeto": _iso(teraz - timedelta(hours=3)), "zakonczono": _iso(teraz - timedelta(hours=2)), "blad": "Snapshot overflow"},
                             {"id": "{s1}", "zadanie": "vspc-danaco-nexus-14d_retention", "rodzaj": "Backup", "stan": "success", "rozpoczeto": _iso(teraz - timedelta(hours=27)), "zakonczono": _iso(teraz - timedelta(hours=26)), "blad": None}],
