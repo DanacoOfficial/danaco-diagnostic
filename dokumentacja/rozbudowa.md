@@ -514,3 +514,8 @@ Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez w�
   z konfiguracji zarządzanej blokował `Bash` asystenta (wymaga narzędzia MCP) — proces ma `DANACO_KATALOG=/nieistnieje` (udokumentowany
   przełącznik hooka); do decyzji właściciela, czy tak zostaje. Brama (zmienione przez koordynatora, `danaco-serwer-config` 1095292): `Permissions-Policy` z `microphone=(self)`, trasa rozpoznawania 8 MB, pozostałe 64 KB; `ustawienia-danaco-nexus.json` włącza asystenta (instalator dopisuje pole do żywych ustawień). Limit rozmiaru strony
   w teście podniesiony do 1,4 MB (asystent dodaje ok. 59 KB).
+  Weryfikacja na gałęzi: 1682 testy jednostkowe (w tym 76 asystenta i trasy API z atrapą procesu), ruff bez uwag, próba na żywo przez prawdziwy
+  Claude Code (pytanie z odczytem `free`, kroki, propozycja `zwolnij-pamiec-podreczna` po walidacji; także pod piaskownicą jednostki
+  produkcyjnej), Piper 0,9 s i rozpoznanie `faster-whisper` ze zdaniem odczytanym poprawnie (3,5 s). Scenariusze przeglądarkowe asystenta
+  (`app/testy/przegladarka/asystent.cjs`, `test_asystent_przegladarka.py`) napisane, ale nieuruchomione: pora w oknie kopii Veeam — do
+  wykonania przy weryfikacji przed wydaniem (`DANACO_TESTY_PRZEGLADARKA=1`).
