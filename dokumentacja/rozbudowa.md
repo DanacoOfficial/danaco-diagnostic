@@ -402,6 +402,11 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
   telefonie i nazwa w przycisku konfliktu. Do osobnej poprawki zostają istniejące operacje oparte na ścieżkach: `zmien_nazwe`, `wyslij`,
   `usun` (nakładka rm dostaje ścieżkę), `zapisz`, `katalog` i przywracanie z kosza (`_przywroc_wpis`, `_utworz_katalogi`), a także
   przypadek zamiany w kopiowaniu (rm i tak rozwiązuje ścieżkę nazwaną; zostaje wąskie okno po sprawdzeniu zgodności).
+- Druga weryfikacja (08.10.2026): kopia `cp -a` do katalogu tymczasowego w katalogu docelowym dawała rootowi zapis dokądkolwiek (konto z
+  zapisem w celu podmieniało katalog tymczasowy na dowiązanie; dowód na starym kodzie: pliki roota w katalogu ofiary, poprawione:
+  kopia w prywatnym katalogu roboczym 0700 na montowaniu celu, wspólne `skopiuj_obok` także dla przywracania z kosza); błędy zdejmowania
+  SUID/SGID przerywają operację; przywrócone przemianowanie przez wspólne montowanie dla montowań wiązanych jednego dysku (na
+  deskryptorach). Próby na żywo jako root na własnych plikach i własnych montowaniach `bind` w `$TMPDIR`, po próbach posprzątane.
 - Miejsce na „Otwórz terminal tutaj” (osobna gałąź): zakładka Operacje składa się z listy funkcji sekcji (`SEKCJE_OPERACJI_WL`), więc nowa
   sekcja to jedna funkcja dopisana do listy; przycisku nie ma, dopóki terminal nie istnieje.
 

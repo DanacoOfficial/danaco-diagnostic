@@ -748,10 +748,24 @@ odczyty właściwości i konflikty nazw nie są zapisywane.
   katalogu, w którym leży (`cel-w-zrodle`); wpis nie zastąpi sam siebie (`to-samo-miejsce`); systemy `/proc`, `/sys`, `/dev` i `/run` nie są
   kopiowane, pakowane ani sumowane. Dowiązania są przenoszone, kopiowane (`cp -a`) i pakowane jako dowiązania, bez rozwijania. Ścieżki i
   nazwy przechodzą tę samą walidację co reszta eksploratora (`..` jest normalizowane, nazwa bez ukośnika).
-- Przeniesienie: `renameat2` bez nadpisania; między dwoma montowaniami jednego dysku przez wspólne montowanie, a na inny dysk jako kopia z
-  porównaniem drzewa i dopiero potem usunięcie źródła (rozbieżność przerywa bez kasowania). Kopiowanie (`cp -a --reflink=auto
-  --one-file-system`, więc zawartość innych montowań wewnątrz katalogu nie jest kopiowana) idzie pod nazwą tymczasową
-  `.danaco-kopiowanie-*` w katalogu docelowym, po sprawdzeniu miejsca (zapas 1 GiB), i dopiero gotowa trafia na miejsce; limit czasu 30 min.
+- Przeniesienie: `renameat2` bez nadpisania. Między dwoma montowaniami wiązanymi jednego dysku (np. `/danaco-server` i osobno
+  `/danaco-projects` na danaco-server) zwykłe przemianowanie daje `EXDEV`, więc program otwiera montowanie obejmujące oba katalogi
+  (`O_PATH`), schodzi do ich odpowiedników przez `openat` z `O_NOFOLLOW`, sprawdza `samestat` z już otwartymi katalogami źródła i celu i
+  dopiero wtedy przemianowuje (ten sam i-węzeł, bez kopiowania). Gdy takiego montowania nie ma albo coś się nie zgadza, a także na inny
+  dysk, przeniesienie to kopia z porównaniem drzewa i dopiero potem usunięcie źródła (rozbieżność przerywa bez kasowania).
+- Kopiowanie (`cp -a --reflink=auto --one-file-system`, więc zawartość innych montowań wewnątrz katalogu nie jest kopiowana), przeniesienie
+  na inny dysk i przywracanie z kosza kopiują do prywatnego katalogu roboczego `<punkt montowania>/.danaco-diagnostic-robocze` (0700,
+  właściciel proces, zakładany przez deskryptor na tym samym montowaniu co katalog docelowy; istniejący katalog, który jest dowiązaniem,
+  ma inne prawa albo innego właściciela, nie jest używany). Kopia leży więc poza katalogiem docelowym, do którego mogą zapisywać inne konta
+  i w którym podmieniłyby w trakcie `cp` katalog tymczasowy na dowiązanie. Po kopii sprawdzany jest jej typ, zdejmowane są SUID i SGID
+  (każdy błąd, także `ELOOP`, przerywa operację i usuwa kopię), a dopiero potem następuje `renameat2` przez deskryptory do celu. Gdy
+  prywatnego katalogu nie da się założyć (np. system plików tylko do odczytu), kopia powstaje w katalogu docelowym, ale tylko jeśli zapis
+  do niego ma wyłącznie konto procesu; inaczej odmowa `katalog-niebezpieczny`. Katalog roboczy zostaje pusty na każdym montowaniu, na którym
+  kopiowano (na dysku systemowym `/` także); kopie z przerwanych operacji są usuwane od razu, a przy zabiciu procesu zostają w nim do
+  ręcznego usunięcia. Limit czasu 30 min, miejsce sprawdzane z zapasem 1 GiB.
+- „Zastąp” (`zamien`) zostaje oparte na ścieżce nazwanej: nakładka rm ocenia, czy wpis trafi do kosza, po ścieżce, więc program tuż przed
+  wysłaniem obecnego wpisu do kosza sprawdza, że ścieżka katalogu nadal prowadzi do otwartego katalogu (`plik-zmieniony` w razie różnicy).
+  Wąskie okno między tym sprawdzeniem a `rm` zostaje i jest zaakceptowane; sama kopia i jej przemianowanie na miejsce idą przez deskryptory.
 - ZIP: tylko pliki i katalogi (nie dowiązania), do 2 GiB danych źródłowych, 100 000 wpisów i 15 min; limit przekroczony to odmowa (`za-duzy`,
   `limit-wpisow`, `limit-czasu`), nie archiwum obcięte. Pliki specjalne są pomijane, katalogi z innych systemów plików trafiają jako puste
   (liczone w `pominiete`). Archiwum powstaje jako `.<nazwa>.danaco-pakowanie-*` i dopiero gotowe dostaje nazwę (rozszerzenie `.zip` jest
