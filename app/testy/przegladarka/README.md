@@ -10,7 +10,7 @@ wszystkich napraw, historię napraw, zadania zaplanowane (lista z filtrami, szcz
 kosz w eksploratorze (lista, sortowanie, filtry, przywracanie, konflikt nazw, usuwanie na stałe, podgląd tylko do odczytu, układ w telefonie),
 zakładkę Odwiedziny (przegląd, wizyty, karta wizyty, Google, filtry, stany ładowania, pusty i błędu, telefon),
 obsługę klawiatury i menu, aplikację na telefon (manifest, rejestracja service workera, sekcja „Telefon i powiadomienia” z atrapą subskrypcji push, instrukcja dla iPhone'a),
-dane zatrute (XSS), niepełne i znikające, odporność na uszkodzony stan oraz audyt
+zakładka Poczta (domeny, konta, hasła pokazywane raz, usuwanie z wpisaniem adresu, skrzynka z treścią HTML w piaskownicy, załączniki, przekazywanie Cloudflare, brak tokenu, telefon), dane zatrute (XSS), niepełne i znikające, odporność na uszkodzony stan oraz audyt
 dostępności axe-core. Uruchamia je `test_strona_przegladarka.py`, pomijany, gdy brak Node.js, modułu Playwright albo
 przeglądarki Chromium (scenariusze kończą się wtedy kodem wyjścia 3). Zmienna `DANACO_SCENARIUSZE` (nazwy funkcji
 scenariuszy rozdzielone przecinkami) ogranicza przebieg do wybranych scenariuszy.
@@ -24,7 +24,7 @@ Konto `admin` przy weryfikacji strony; test jest pomijany w środowisku bez prze
 | `README.md` | ten opis | admin | tak |
 | `scenariusze.cjs` | scenariusze Playwright: trasy, przejścia, listy, układ, jasny wygląd, kroje, okna napraw, dymki, klawiatura, dane, dostępność | admin | tak |
 | `dostep-probny.json` | odpowiedzi „sprawdź dostęp” (warianty nie-zapisany, zgodny, roznice) zapisane z prawdziwego kodu; kształt pilnuje `test_dostep.py` | admin | tak |
-| `stub-api.cjs` | atrapa API usługi (`/api/zdrowie`, `/api/stan`, `/api/akcje/dziennik`, `/api/zadania/szczegoly`, `/api/strony/szczegoly` z pliku `szczegoly-stron.json` obok stanu, akcje, pliki, kosz, powiadomienia) dla testu na żywo bez prawdziwej usługi; serwuje też stronę i pliki aplikacji, żeby service worker miał kontekst bezpieczny | admin | tak |
+| `stub-api.cjs` | atrapa API usługi (`/api/zdrowie`, `/api/stan`, `/api/akcje/dziennik`, `/api/zadania/szczegoly`, `/api/strony/szczegoly` z pliku `szczegoly-stron.json` obok stanu, akcje, pliki, kosz, powiadomienia, poczta i Cloudflare) dla testu na żywo bez prawdziwej usługi; serwuje też stronę i pliki aplikacji, żeby service worker miał kontekst bezpieczny | admin | tak |
 | `service-worker.cjs` | test skryptu service workera (push, kliknięcie w powiadomienie, brak połączenia) w Node.js bez przeglądarki; uruchamia go `../test_service_worker.py` | admin | tak |
 
 ## Sprzątanie

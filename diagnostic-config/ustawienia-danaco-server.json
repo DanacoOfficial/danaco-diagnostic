@@ -8,6 +8,13 @@
   "sasiedzi": [
     {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
   ],
+  "zarzadzanie_poczta": {
+    "serwer": "danaco-server",
+    "adres_api": "http://127.0.0.1:2580",
+    "uzytkownik": "admin",
+    "plik_hasla": "/etc/danaco/danaco-hotmail/admin.haslo",
+    "plik_tokenu_cloudflare": "/etc/danaco/danaco-diagnostic/cloudflare-poczta.token"
+  },
   "haslo_modul": null,
   "srodowiska_kod": null,
   "kosz": "/danaco-server/danaco-trash",

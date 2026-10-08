@@ -1,4 +1,4 @@
-"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, zadania-szczegoly, sprawdz, aktualizuj, odwiedziny."""
+"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, poczta, zadania-szczegoly, sprawdz, aktualizuj, odwiedziny."""
 
 import argparse
 import functools
@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
-from . import aktualizacje, eksplorator, kosz_wpisy, zadania_szczegoly
+from . import aktualizacje, eksplorator, kosz_wpisy, zadania_szczegoly, zarzadzanie_poczta
 from . import odwiedziny as modul_odwiedzin
 from . import stan as modul_stanu
 from .akcje import Akcje
@@ -17,6 +17,7 @@ from .dziennik import dziennik
 from .kontekst import Kontekst
 from .sasiedzi import Sasiedzi
 from .sprawdzenie import sprawdz_instalacje
+from .stalwart import KlientStalwart
 from .strona import Strona
 from .usluga import Usluga
 from .ustawienia import SCIEZKA_USTAWIEN, BladUstawien, Ustawienia, wczytaj
@@ -95,11 +96,29 @@ def polecenie_wykonaj_podpisane(ustawienia: Ustawienia, _: argparse.Namespace) -
     return kod
 
 
+MAKS_PARAMETROW_B = 4 * 1024 * 1024
+
+
+def _parametry_z_wejscia() -> str:
+    """Parametry operacji to pierwszy wiersz standardowego wejścia (nie argument polecenia: argumenty widać w dzienniku
+    sudo i systemd oraz na liście procesów, a w parametrach bywają hasła); reszta wejścia to dane operacji."""
+    return sys.stdin.buffer.readline(MAKS_PARAMETROW_B).decode("utf-8", errors="replace")
+
+
 def polecenie_pliki(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
     """Operacja eksploratora plików zlecona przez serwer naprawczy (opis w module eksplorator)."""
     kosz = eksplorator.ZasadyKosza.z_nakladki(ustawienia.rm_kosz)
     wykonawca = functools.partial(kosz_wpisy.wykonaj, glowny_kosz=ustawienia.kosz)
-    return eksplorator.main(argumenty.operacja, argumenty.parametry, kosz, wykonawca)
+    return eksplorator.main(argumenty.operacja, _parametry_z_wejscia(), kosz, wykonawca)
+
+
+def polecenie_poczta(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """Operacja zarządzania pocztą zlecona przez serwer naprawczy; działa tylko na serwerze z programem Stalwart."""
+    poczta = ustawienia.zarzadzanie_poczta
+    if poczta is None or poczta.serwer != ustawienia.serwer:
+        json.dump({"kod": "poczta-nieskonfigurowana", "komunikat": f"Serwer {ustawienia.serwer} nie obsługuje serwera pocztowego."}, sys.stderr, ensure_ascii=False)
+        return zarzadzanie_poczta.KOD_ODMOWY
+    return zarzadzanie_poczta.main(argumenty.operacja, _parametry_z_wejscia(), KlientStalwart(poczta.adres_api, poczta.uzytkownik, poczta.plik_hasla))
 
 
 def polecenie_aktualizuj(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
@@ -168,7 +187,10 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     pliki = polecenia.add_parser("pliki", help="operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout)")
     pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij", "szukaj",
                                        "kosz-lista", "kosz-rozmiar", "kosz-przywroc", "kosz-usun"))
-    pliki.add_argument("parametry", help="parametry operacji jako obiekt JSON")
+    pliki.add_argument("parametry", choices=("-",), help="myślnik: parametry operacji (obiekt JSON) są pierwszym wierszem standardowego wejścia")
+    poczta = polecenia.add_parser("poczta", help="operacja zarządzania pocztą na serwerze pocztowym (JSON z parametrami; wynik JSON na stdout)")
+    poczta.add_argument("operacja", choices=(*zarzadzanie_poczta.OPERACJE, "zalacznik"))
+    poczta.add_argument("parametry", choices=("-",), help="myślnik: parametry operacji (obiekt JSON) są pierwszym wierszem standardowego wejścia")
     szczegoly = polecenia.add_parser("zadania-szczegoly", help="historia przebiegów i dziennik zadania zaplanowanego (JSON z polem zadanie)")
     szczegoly.add_argument("parametry", help="parametry jako obiekt JSON: {\"zadanie\": \"nazwa.timer\"}")
     aktualizuj = polecenia.add_parser("aktualizuj", help="zadanie aktualizacji systemu uruchamiane przez usługę (sprawdzenie listy albo instalacja)")
@@ -186,6 +208,7 @@ POLECENIA = {
     "wykonaj-podpisane": polecenie_wykonaj_podpisane,
     "sprawdz": polecenie_sprawdz,
     "pliki": polecenie_pliki,
+    "poczta": polecenie_poczta,
     "zadania-szczegoly": polecenie_zadania_szczegoly,
     "aktualizuj": polecenie_aktualizuj,
     "odwiedziny": polecenie_odwiedziny,

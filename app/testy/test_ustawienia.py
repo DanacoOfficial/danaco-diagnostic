@@ -39,6 +39,20 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertEqual(u.sasiad("danaco-server").ssh_konto, "admin")
         self.assertIsNone(u.sasiad("brak"))
 
+    def test_zarzadzanie_poczta_z_wartosciami_domyslnymi_i_walidacja(self) -> None:
+        self.assertIsNone(z_slownika(MINIMALNE).zarzadzanie_poczta)
+        poczta = z_slownika({**MINIMALNE, "zarzadzanie_poczta": {"serwer": "danaco-server"}}).zarzadzanie_poczta
+        self.assertEqual((poczta.serwer, poczta.adres_api, poczta.uzytkownik), ("danaco-server", "http://127.0.0.1:2580", "admin"))
+        self.assertEqual(poczta.plik_hasla, Path("/etc/danaco/danaco-hotmail/admin.haslo"))
+        zle = [
+            {"serwer": "Zla Nazwa"}, {"serwer": "danaco-server", "adres_api": "http://10.0.0.5:2580"}, {"serwer": "danaco-server", "plik_hasla": "wzgledna"},
+            {"serwer": "danaco-server", "nieznane": 1}, {}, "tekst",
+        ]
+        for wartosc in zle:
+            with self.subTest(wartosc=wartosc):
+                with self.assertRaisesRegex(BladUstawien, "zarzadzanie_poczta"):
+                    z_slownika({**MINIMALNE, "zarzadzanie_poczta": wartosc})
+
     def test_nadpisanie_progu(self) -> None:
         u = z_slownika({**MINIMALNE, "progi": {"dysk_proc": [70, 90]}})
         self.assertEqual(u.progi["dysk_proc"], (70, 90))

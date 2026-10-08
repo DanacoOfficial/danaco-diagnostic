@@ -1597,6 +1597,328 @@ async function scenariuszDostepnosc(przegladarka) {
   }
 }
 
+/* ---------- Poczta: domeny, konta, skrzynki, przekazywanie ---------- */
+
+// Sprawdza treść strony (#widok), bez nagłówka z miernikiem połączenia, który przy „Dane nieaktualne” wystaje poza ekran telefonu niezależnie od poczty.
+const bezPoziomegoPrzewijania = (strona) => strona.evaluate(() => { const w = document.querySelector("#widok"); return w.scrollWidth <= w.clientWidth + 1 && w.getBoundingClientRect().right <= document.documentElement.clientWidth + 1; });
+async function czekajNaTekstPoczty(strona, wzor) {
+  try {
+    await strona.waitForFunction((w) => new RegExp(w).test(document.querySelector("#widok").textContent), wzor.source, { timeout: 8000 });
+  } catch (blad) {
+    console.log("OCZEKIWANO " + wzor + "; STRONA: " + (await widokTekst(strona)).slice(0, 700));
+    throw blad;
+  }
+}
+async function wejdzDoPoczty(strona, trasa) {
+  await strona.goto(plik("zywa.html", "#/"));
+  await naZywo(strona);
+  await przejdz(strona, trasa || "#/poczta");
+  await strona.locator("#widok .ladowanie").first().waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+}
+
+async function scenariuszPoczty(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/"));
+  await naZywo(strona);
+  await strona.locator("#nawigacja-glowna a", { hasText: "Poczta" }).click();
+  await czekajNaTytul(strona, /^Poczta$/);
+  await strona.locator("[data-klucz='poczta|domena|c']").waitFor({ timeout: 8000 });
+  const tekst = await widokTekst(strona);
+  wynik("poczta: lista domen z kontami, rozmiarem, limitem i aliasami", /danaco-group\.pl/.test(tekst) && /support@danaco-core\.pl/.test(tekst) && /4,5 MiB z 5 MiB \(90%\)/.test(tekst) && /1 alias/.test(tekst) && /pusta\.pl/.test(tekst), tekst.replace(/\s+/g, " ").slice(0, 400));
+  wynik("poczta: konto administracyjne i prawie pełna skrzynka są oznaczone", /Administrator/.test(tekst) && /Prawie pełne/.test(tekst));
+  wynik("poczta: pozycja Poczta w nawigacji jest bieżąca", /poczta/i.test(await strona.locator('#nawigacja-glowna a[aria-current="page"]').innerText()));
+  await strona.locator('input[aria-label="Szukaj konta, aliasu lub opisu"]').fill("postmaster");
+  wynik("poczta: szukanie znajduje konto po aliasie i chowa pozostałe domeny", (await strona.locator("[data-klucz^='poczta|konto|']").count()) === 1 && /dariusz@danaco-group\.pl/.test(await widokTekst(strona)));
+  await strona.locator('input[aria-label="Szukaj konta, aliasu lub opisu"]').fill("nie-ma-takiego");
+  wynik("poczta: brak wyników szukania ma komunikat", /Żadne konto nie pasuje/.test(await widokTekst(strona)));
+  await strona.locator('input[aria-label="Szukaj konta, aliasu lub opisu"]').fill("");
+
+  // utworzenie konta z wygenerowanym hasłem
+  await strona.locator("button", { hasText: "Dodaj konto" }).first().click();
+  await strona.locator("#poczta-konto-nazwa").waitFor({ timeout: 5000 });
+  wynik("poczta: otwarcie formularza przenosi fokus na nazwę konta", await strona.evaluate(() => document.activeElement && document.activeElement.id === "poczta-konto-nazwa"));
+  wynik("poczta: pole hasła jest ukryte, a przycisk pokazuje i chowa wpisywany tekst", (await strona.locator("#poczta-konto-haslo").getAttribute("type")) === "password");
+  await strona.locator("button", { hasText: "Pokaż hasło" }).click();
+  wynik("poczta: po „Pokaż hasło” pole jest jawne, a przycisk zmienia nazwę", (await strona.locator("#poczta-konto-haslo").getAttribute("type")) === "text" && (await strona.locator("button", { hasText: "Ukryj hasło" }).count()) === 1);
+  await strona.locator("button", { hasText: "Ukryj hasło" }).click();
+  await strona.locator("#poczta-konto-nazwa").fill("Zły Adres");
+  await strona.locator("#poczta-konto-domena").selectOption("c");
+  await strona.locator("button", { hasText: "Utwórz konto" }).click();
+  await czekajNaTekstPoczty(strona, /małe litery, cyfry/);
+  wynik("poczta: błąd nazwy z usługi jest widoczny przy formularzu", true);
+  await strona.locator("#poczta-konto-nazwa").fill("support");
+  await strona.locator("button", { hasText: "Utwórz konto" }).click();
+  await czekajNaTekstPoczty(strona, /jest już zajęty/);
+  wynik("poczta: zajęty adres jest zgłoszony", true);
+  await strona.locator("#poczta-konto-nazwa").fill("nowe.konto");
+  await strona.locator("#poczta-konto-opis").fill("Konto próbne");
+  await strona.locator("#poczta-konto-limit").fill("25");
+  await strona.locator("button", { hasText: "Utwórz konto" }).click();
+  await strona.locator("#poczta-haslo-wartosc").waitFor({ timeout: 8000 });
+  const haslo = await strona.locator("#poczta-haslo-wartosc").inputValue();
+  const wywolanie = (await licznik()).poczta.filter((w) => w.adres === "/api/poczta/konto-utworz").pop().cialo;
+  wynik("poczta: nowe konto pokazuje wygenerowane hasło do skopiowania i nie wysyła hasła, gdy go nie wpisano", /^ProbneHaslo/.test(haslo) && wywolanie.haslo === null && wywolanie.limit_b === 26214400 && wywolanie.domena_id === "c", JSON.stringify(wywolanie));
+  wynik("poczta: nowe konto jest na liście, a formularz zniknął", /nowe\.konto@danaco-core\.pl/.test(await widokTekst(strona)) && (await strona.locator("#poczta-konto-nazwa").count()) === 0);
+  await strona.locator("[data-klucz='poczta|haslo|kopiuj']").click();
+  await strona.waitForFunction(() => /Skopiowano|ręcznie/.test(document.querySelector("[data-klucz='poczta|haslo|kopiuj']").textContent), null, { timeout: 5000 });
+  wynik("poczta: przycisk kopiowania hasła reaguje", true);
+  await strona.locator("button", { hasText: "Gotowe" }).click();
+  wynik("poczta: hasło znika ze strony po zamknięciu i nie zostaje w drzewie DOM", (await strona.locator("#poczta-haslo-wartosc").count()) === 0 && !(await strona.content()).includes(haslo));
+
+  // domena: formularz, strona z rekordami DNS
+  await strona.locator("button", { hasText: "Dodaj domenę" }).click();
+  await strona.locator("#poczta-domena-nazwa").fill("zła domena");
+  await strona.locator("#poczta-domena-nazwa").press("Enter");
+  await czekajNaTekstPoczty(strona, /Nazwa domeny jest niepoprawna/);
+  wynik("poczta: niepoprawna nazwa domeny jest odrzucona przez usługę i pokazana przy formularzu", true);
+  await strona.locator("#poczta-domena-nazwa").fill("przyklad.pl");
+  await strona.locator("#poczta-domena-nazwa").press("Enter");
+  await czekajNaTytul(strona, /^przyklad\.pl$/);
+  await czekajNaTekstPoczty(strona, /Serwer pocztowy nie podaje rekordów: MX, SPF, DKIM, DMARC/);
+  wynik("poczta: dodana domena otwiera swoją stronę z informacją o brakujących rekordach", /Dodano domenę przyklad\.pl/.test(await widokTekst(strona)));
+  await strona.locator("button", { hasText: "Usuń domenę…" }).click();
+  const usunDomene = strona.locator("button", { hasText: "Usuń domenę na stałe" });
+  wynik("poczta: usunięcie domeny jest zablokowane do wpisania jej nazwy", await usunDomene.isDisabled());
+  await strona.locator("#poczta-domena-potwierdzenie").fill("przyklad");
+  wynik("poczta: niepełna nazwa nie odblokowuje usunięcia domeny", await usunDomene.isDisabled());
+  await strona.locator("#poczta-domena-potwierdzenie").fill("przyklad.pl");
+  await usunDomene.click();
+  await czekajNaTytul(strona, /^Poczta$/);
+  await czekajNaTekstPoczty(strona, /Usunięto domenę przyklad\.pl/);
+  wynik("poczta: po usunięciu domeny wraca przegląd z komunikatem", /Usunięto domenę przyklad\.pl/.test(await widokTekst(strona)));
+
+  await przejdz(strona, "#/poczta/domena/c");
+  await strona.locator(".tabela-dns").first().waitFor({ timeout: 8000 });
+  const dns = await widokTekst(strona);
+  wynik("poczta: strona domeny pokazuje MX, SPF, DKIM i DMARC do ustawienia u dostawcy", /10 mail\.danaco-group\.pl\./.test(dns) && /v=spf1 mx -all/.test(dns) && /_domainkey\.danaco-core\.pl/.test(dns) && /v=DMARC1/.test(dns), dns.replace(/\s+/g, " ").slice(0, 300));
+  wynik("poczta: domena z kontami nie ma przycisku usunięcia", /Domena ma jeszcze \d+ (konto|konta|kont)/.test(dns));
+  await strona.locator("button", { hasText: "Kopiuj" }).first().click();
+  wynik("poczta: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszKontaPoczty(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await wejdzDoPoczty(strona, "#/poczta/konto/j");
+  await czekajNaTytul(strona, /^support@danaco-core\.pl$/);
+  const tekst = await widokTekst(strona);
+  wynik("konto poczty: rozmiar, limit i stan", /4,5 MiB/.test(tekst) && /z 5\sMiB/.test(tekst) && /Prawie pełne/.test(tekst), tekst.replace(/\s+/g, " ").slice(0, 200));
+
+  // limit
+  await strona.locator("#poczta-konto-limit-mb").fill("abc");
+  await strona.locator("button", { hasText: "Zapisz limit" }).click();
+  await czekajNaTekstPoczty(strona, /liczbą MiB/);
+  await strona.locator("#poczta-konto-limit-mb").fill("10");
+  await strona.locator("button", { hasText: "Zapisz limit" }).click();
+  await czekajNaTekstPoczty(strona, /Ustawiono limit 10\sMiB/);
+  wynik("konto poczty: zmiana limitu", (await licznik()).poczta.filter((w) => w.adres === "/api/poczta/konto-limit").pop().cialo.limit_b === 10485760);
+  await strona.locator("button", { hasText: "Zdejmij limit" }).click();
+  await czekajNaTekstPoczty(strona, /Zdjęto limit/);
+  wynik("konto poczty: zdjęcie limitu", /bez limitu/.test(await widokTekst(strona)));
+
+  // aliasy
+  await strona.locator("#poczta-konto-alias").fill("biuro");
+  await strona.locator("#poczta-konto-alias-domena").selectOption("b");
+  await strona.locator("button", { hasText: "Dodaj alias" }).click();
+  await czekajNaTekstPoczty(strona, /Dodano alias biuro@danaco-group\.pl/);
+  await strona.locator("#poczta-konto-alias").fill("biuro");
+  await strona.locator("button", { hasText: "Dodaj alias" }).click();
+  await czekajNaTekstPoczty(strona, /jest już zajęty/);
+  wynik("konto poczty: alias dodany, a zajęty adres zgłoszony", true);
+  await strona.locator(".lista-aliasow li", { hasText: "biuro@danaco-group.pl" }).locator("button", { hasText: "Usuń" }).click();
+  await strona.locator("button", { hasText: "Usuń alias" }).click();
+  await czekajNaTekstPoczty(strona, /Usunięto alias biuro@danaco-group\.pl/);
+  wynik("konto poczty: usunięcie aliasu wymaga drugiego kliknięcia", (await strona.locator(".lista-aliasow").count()) === 0);
+
+  // wyłączenie i włączenie
+  await strona.locator("button", { hasText: "Wyłącz konto" }).click();
+  await czekajNaTekstPoczty(strona, /Wyłączono konto/);
+  wynik("konto poczty: wyłączenie zmienia stan i przycisk", /Wyłączone/.test(await widokTekst(strona)) && (await strona.locator("button", { hasText: "Włącz konto" }).count()) === 1);
+  await strona.locator("button", { hasText: "Włącz konto" }).click();
+  await czekajNaTekstPoczty(strona, /Włączono konto/);
+
+  // hasło
+  await strona.locator("#poczta-konto-nowe-haslo").fill("krótkie");
+  await strona.locator("button", { hasText: "Ustaw to hasło" }).click();
+  await czekajNaTekstPoczty(strona, /od 12 do 128 znaków/);
+  await strona.locator("#poczta-konto-nowe-haslo").fill("Wlasne-Haslo-12345");
+  await strona.locator("button", { hasText: "Ustaw to hasło" }).click();
+  await strona.locator("[data-klucz='poczta|haslo|wpisane']").waitFor({ timeout: 8000 });
+  wynik("konto poczty: wpisane hasło nie jest pokazywane z powrotem", !(await strona.content()).includes("Wlasne-Haslo-12345") || (await strona.locator("#poczta-konto-nowe-haslo").inputValue()) === "");
+  await strona.locator("button", { hasText: "Gotowe" }).click();
+  await strona.locator("button", { hasText: "Wygeneruj nowe hasło" }).click();
+  await strona.locator("#poczta-haslo-wartosc").waitFor({ timeout: 8000 });
+  wynik("konto poczty: wygenerowane hasło pojawia się raz do skopiowania", /^NoweProbneHaslo/.test(await strona.locator("#poczta-haslo-wartosc").inputValue()));
+  await strona.locator("button", { hasText: "Gotowe" }).click();
+
+  // usunięcie z wpisaniem adresu
+  await strona.locator("button", { hasText: "Usuń konto…" }).click();
+  const usun = strona.locator("button", { hasText: "Usuń konto na stałe" });
+  wynik("konto poczty: usunięcie zablokowane do wpisania adresu", await usun.isDisabled());
+  await strona.locator("#poczta-konto-potwierdzenie").fill("support@danaco-core.p");
+  wynik("konto poczty: niepełny adres nie odblokowuje usunięcia", await usun.isDisabled());
+  await strona.locator("button", { hasText: "Anuluj" }).last().click();
+  wynik("konto poczty: anulowanie zamyka potwierdzenie", (await strona.locator("#poczta-konto-potwierdzenie").count()) === 0);
+  await strona.locator("button", { hasText: "Usuń konto…" }).click();
+  await strona.locator("#poczta-konto-potwierdzenie").fill("support@danaco-core.pl");
+  await usun.click();
+  await czekajNaTytul(strona, /^Poczta$/);
+  await czekajNaTekstPoczty(strona, /Usunięto konto support@danaco-core\.pl/);
+  wynik("konto poczty: po usunięciu wraca przegląd bez tego konta", !(await strona.locator("[data-klucz='poczta|konto|j']").count()));
+
+  // konto administracyjne jest tylko do odczytu
+  await przejdz(strona, "#/poczta/konto/a");
+  await czekajNaTytul(strona, /^admin@danaco-group\.pl$/);
+  wynik("konto poczty: konto administracyjne nie ma przycisków zmian", /konto administracyjne/i.test(await widokTekst(strona)) && (await strona.locator("button", { hasText: /Usuń konto|Ustaw to hasło|Wyłącz konto/ }).count()) === 0);
+  await przejdz(strona, "#/poczta/konto/nie-ma");
+  wynik("konto poczty: nieznane konto ma komunikat", /Nie ma takiego konta/.test(await widokTekst(strona)));
+  wynik("konto poczty: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszSkrzynkiPoczty(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await kontekst.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await wejdzDoPoczty(strona, "#/poczta/skrzynka/j");
+  await strona.locator(".tabela-wiadomosci").waitFor({ timeout: 8000 });
+  const foldery = await strona.locator(".skrzynka-foldery a").allInnerTexts();
+  wynik("skrzynka: foldery po polsku z licznikiem nieprzeczytanych i zagnieżdżeniem", foldery.length === 4 && /Odebrane\s*1/.test(foldery[0]) && /Faktury/.test(foldery[1]) && /Wysłane/.test(foldery[2]), JSON.stringify(foldery));
+  wynik("skrzynka: otwiera się folder Odebrane, a nieprzeczytana wiadomość jest wyróżniona", (await strona.locator("tr.nieprzeczytana").count()) === 1 && /Odebrane/.test(await strona.locator("[data-klucz='poczta|nazwa-folderu']").innerText()));
+  wynik("skrzynka: temat z kodem HTML jest tylko tekstem", (await strona.locator("tbody a").first().innerText()).includes("<b>pilne</b>") && (await strona.locator("tbody b").count()) === 0);
+  await strona.locator("tbody a", { hasText: "Zapytanie ofertowe" }).click();
+  await strona.locator(".wiadomosc-ramka").waitFor({ timeout: 8000 });
+  const ramka = strona.locator(".wiadomosc-ramka");
+  wynik("skrzynka: treść HTML jest w piaskownicy bez skryptów", (await ramka.getAttribute("sandbox")) === "allow-popups allow-popups-to-escape-sandbox" && !/allow-scripts|allow-same-origin/.test(await ramka.getAttribute("sandbox")));
+  const wnetrze = await (await ramka.elementHandle()).contentFrame();
+  await wnetrze.locator("#tresc-html").waitFor({ timeout: 5000 });
+  wynik("skrzynka: skrypt z wiadomości nie wykonał się, a obrazu z internetu nie pobrano", (await wnetrze.evaluate(() => window.hacked === undefined)) && (await strona.evaluate(() => window.xss === undefined && window.hacked === undefined)));
+  wynik("skrzynka: nadawca z kodem HTML jest tylko tekstem", /Jan <img src=x onerror=window\.xss=1>/.test(await widokTekst(strona)) && (await strona.locator(".fakty-wiadomosci img").count()) === 0);
+  await strona.locator("button", { hasText: "Pokaż jako tekst" }).click();
+  wynik("skrzynka: widok tekstowy zamiast ramki", /Treść wiadomości w wersji tekstowej/.test(await strona.locator(".wiadomosc-tekst").innerText()) && (await strona.locator(".wiadomosc-ramka").count()) === 0);
+  const pobranie = strona.waitForEvent("download", { timeout: 8000 });
+  await strona.locator("button", { hasText: "Pobierz" }).click();
+  const plikZalacznika = await pobranie;
+  wynik("skrzynka: załącznik jest pobierany jako plik z prawdziwą nazwą", plikZalacznika.suggestedFilename() === "oferta.pdf" && (await licznik()).zalacznik.blob === "blob1");
+  await strona.locator("a", { hasText: "Wróć do listy" }).click();
+  await strona.locator(".tabela-wiadomosci").waitFor({ timeout: 8000 });
+  await strona.locator("tbody a", { hasText: "Zwykły tekst" }).click();
+  await strona.locator(".wiadomosc-tekst").waitFor({ timeout: 8000 });
+  wynik("skrzynka: wiadomość tylko tekstowa pokazuje zawartość bez przełącznika", /Sam tekst\nbez formatowania/.test(await strona.locator(".wiadomosc-tekst").innerText()) && (await strona.locator("button", { hasText: "Pokaż jako tekst" }).count()) === 0);
+
+  await strona.locator(".skrzynka-foldery a", { hasText: "Archiwum" }).click();
+  await strona.locator(".tabela-wiadomosci tbody tr").first().waitFor({ timeout: 8000 });
+  wynik("skrzynka: pierwsza strona folderu ma 50 z 120 wiadomości", (await strona.locator(".tabela-wiadomosci tbody tr").count()) === 50 && /1–50 z 120/.test(await widokTekst(strona)));
+  await strona.locator("button", { hasText: "Starsze" }).click();
+  await czekajNaTekstPoczty(strona, /Wiadomości 51–100 z 120/);
+  wynik("skrzynka: starsze wiadomości na kolejnej stronie", /Archiwalna 51/.test(await widokTekst(strona)));
+  await strona.locator('input[aria-label="Szukaj w folderze"]').fill("Archiwalna 7");
+  await czekajNaTekstPoczty(strona, /Wiadomości 1–11 z 11/);
+  wynik("skrzynka: szukanie w folderze wraca na pierwszą stronę wyników", true);
+  wynik("skrzynka: ułożenie bez poziomego przewijania", await bezPoziomegoPrzewijania(strona));
+  // Przeglądarka zgłasza w konsoli zablokowany skrypt i obraz z treści wiadomości: to oczekiwany skutek piaskownicy.
+  const nieoczekiwane = bledy.filter((b) => !/Blocked script execution|violates the following Content Security Policy|Refused to|Failed to execute 'postMessage'/.test(b));
+  wynik("skrzynka: brak błędów skryptu poza zablokowanymi elementami wiadomości", nieoczekiwane.length === 0 && bledy.length >= 1, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszPrzekazywaniaPoczty(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await wejdzDoPoczty(strona);
+  await strona.locator("[data-klucz^='poczta|cf|strefa|']").waitFor({ timeout: 8000 });
+  const tekst = await widokTekst(strona);
+  wynik("przekazywanie: strefa Cloudflare z regułą i adresami docelowymi", /e-kancelaria\.app/.test(tekst) && /kontakt@e-kancelaria\.app/.test(tekst) && /wlasciciel@example\.pl/.test(tekst) && /Czeka na potwierdzenie/.test(tekst), tekst.replace(/\s+/g, " ").slice(-500));
+  await strona.locator("button", { hasText: "Dodaj regułę" }).click();
+  await strona.locator("#poczta-regula-lokalna").fill("biuro");
+  await strona.locator("button", { hasText: "Dodaj regułę" }).last().click();
+  await czekajNaTekstPoczty(strona, /Zaznacz co najmniej jeden adres docelowy/);
+  wynik("przekazywanie: reguła bez adresu docelowego jest odrzucona na stronie", true);
+  wynik("przekazywanie: do wyboru są tylko potwierdzone adresy", (await strona.locator(".wybor-adresu").count()) === 1);
+  await strona.locator(".wybor-adresu input").check();
+  await strona.locator("button", { hasText: "Dodaj regułę" }).last().click();
+  await czekajNaTekstPoczty(strona, /Dodano regułę przekazywania dla biuro@e-kancelaria\.app/);
+  wynik("przekazywanie: nowa reguła trafia do usługi i na listę", /biuro@e-kancelaria\.app/.test(await widokTekst(strona)) && (await licznik()).poczta.filter((w) => w.adres === "/api/poczta/cloudflare/regula-dodaj").pop().cialo.cele[0] === "wlasciciel@example.pl");
+  const wiersz = strona.locator("tr", { hasText: "kontakt@e-kancelaria.app" });
+  await wiersz.locator("button", { hasText: "Usuń" }).click();
+  wynik("przekazywanie: usunięcie reguły wymaga potwierdzenia", (await strona.locator("button", { hasText: "Usuń na stałe" }).count()) === 1 && /kontakt@e-kancelaria\.app/.test(await widokTekst(strona)));
+  await strona.locator("button", { hasText: "Usuń na stałe" }).click();
+  await czekajNaTekstPoczty(strona, /Usunięto regułę/);
+  wynik("przekazywanie: reguła znika po usunięciu", !/kontakt@e-kancelaria\.app/.test(await widokTekst(strona)));
+  await strona.locator("button", { hasText: "Dodaj adres docelowy" }).click();
+  await strona.locator("#poczta-adres-email").fill("nowy@example.pl");
+  await strona.locator("button", { hasText: "Dodaj adres" }).last().click();
+  await czekajNaTekstPoczty(strona, /linkiem potwierdzającym/);
+  wynik("przekazywanie: nowy adres docelowy czeka na potwierdzenie", /nowy@example\.pl/.test(await widokTekst(strona)));
+  await stub("/_scenariusz", { poczta: "bez-tokenu" });
+  await strona.locator("[data-klucz='poczta|cf|odswiez']").click();
+  await czekajNaTekstPoczty(strona, /Brak tokenu Cloudflare do poczty/);
+  wynik("przekazywanie: brak tokenu daje komunikat z miejscem wpisania, a konta pocztowe nadal działają", /cloudflare-poczta\.token/.test(await widokTekst(strona)) && /support@danaco-core\.pl/.test(await widokTekst(strona)));
+  wynik("przekazywanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszBledowPoczty(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await stub("/_scenariusz", { poczta: "blad" });
+  await wejdzDoPoczty(strona);
+  await czekajNaTekstPoczty(strona, /Serwer pocztowy nie odpowiada/);
+  wynik("poczta w błędzie: komunikat z usługi i przycisk ponowienia", (await strona.locator("button", { hasText: "Spróbuj ponownie" }).count()) >= 1);
+  await stub("/_scenariusz", { poczta: null });
+  await strona.locator("button", { hasText: "Spróbuj ponownie" }).first().click();
+  await strona.locator("[data-klucz='poczta|domena|b']").waitFor({ timeout: 8000 });
+  wynik("poczta w błędzie: ponowienie wczytuje dane", true);
+  await stub("/_scenariusz", { poczta: "pusta-skrzynka" });
+  await przejdz(strona, "#/poczta/skrzynka/k");
+  await czekajNaTekstPoczty(strona, /Skrzynka nie ma folderów/);
+  wynik("poczta w błędzie: skrzynka bez folderów ma stan pusty", true);
+  await stub("/_scenariusz", { poczta: null });
+  await przejdz(strona, "#/poczta/skrzynka/j/i1/nie-ma");
+  await czekajNaTekstPoczty(strona, /Nie ma takiej wiadomości/);
+  wynik("poczta w błędzie: nieistniejąca wiadomość ma komunikat i link do listy", (await strona.locator("a", { hasText: "Wróć do listy" }).count()) === 1);
+  await przejdz(strona, "#/poczta/nie/ma");
+  wynik("poczta w błędzie: nieznana podstrona to „Nie ma takiej strony”", /Nie ma takiej strony/.test(await tytul(strona)));
+  wynik("poczta w błędzie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszPocztyWTelefonieIDostepnosci(przegladarka) {
+  const axe = zrodloAxe();
+  const trasy = ["#/poczta", "#/poczta/konto/j", "#/poczta/konto/a", "#/poczta/domena/c", "#/poczta/skrzynka/j", "#/poczta/skrzynka/j/i1/m1"];
+  for (const [schemat, szerokosc] of [["light", 400], ["light", 1366], ["dark", 1366]]) {
+    const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat, szerokosc });
+    await wejdzDoPoczty(strona);
+    const wszystkie = [];
+    const poziome = [];
+    for (const trasa of trasy) {
+      await przejdz(strona, trasa);
+      await strona.waitForTimeout(500);
+      await strona.locator("#widok .ladowanie").first().waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+      if (!(await bezPoziomegoPrzewijania(strona))) poziome.push(trasa);
+      if (axe !== null) {
+        await strona.evaluate(axe);
+        const naruszenia = await strona.evaluate(async () => {
+          const w = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } });
+          return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
+        });
+        for (const n of naruszenia) wszystkie.push(trasa + " " + n);
+      }
+    }
+    const opis = `${schemat === "dark" ? "system ciemny" : "system jasny"}, ${szerokosc} px`;
+    wynik(`poczta (${opis}): strony bez poziomego przewijania`, poziome.length === 0, poziome.join(", "));
+    if (szerokosc === 400) {
+      await przejdz(strona, "#/poczta");
+      await strona.locator("[data-klucz='poczta|domena|b']").waitFor({ timeout: 8000 });
+      const karta = await strona.evaluate(() => { const tr = document.querySelector(".tabela-poczty tbody tr"); const td = tr.querySelector("td"); return { naglowek: getComputedStyle(document.querySelector(".tabela-poczty thead")).display, komorka: getComputedStyle(td).display, szerokosc: td.getBoundingClientRect().width, adres: td.scrollWidth <= td.clientWidth + 1 }; });
+      wynik("poczta (telefon): tabela kont jest kartami z pełnym adresem, bez ucinania", karta.naglowek === "none" && karta.komorka === "block" && karta.adres, JSON.stringify(karta));
+      const stanKarty = await strona.locator(".tabela-poczty tbody tr").first().innerText();
+      wynik("poczta (telefon): karta konta ma opisane pola i działanie", /Administrator/.test(stanKarty) && /Skrzynka/.test(stanKarty), stanKarty.replace(/\s+/g, " "));
+    }
+    if (axe !== null) wynik(`poczta (${opis}): ${trasy.length} stron bez naruszeń axe-core`, wszystkie.length === 0, wszystkie.slice(0, 6).join("; "));
+    const nieoczekiwane = bledy.filter((b) => !/Blocked script execution|violates the following Content Security Policy|Refused to|Failed to execute 'postMessage'/.test(b));
+    wynik(`poczta (${opis}): brak błędów skryptu poza zablokowanymi elementami wiadomości`, nieoczekiwane.length === 0, JSON.stringify(nieoczekiwane));
+    await kontekst.close();
+  }
+}
+
 /* ---------- Strony i usługi firmy ---------- */
 
 async function scenariuszStron(przegladarka) {
@@ -1971,10 +2293,10 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
-      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0 });
+      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0, poczta: null });
       await stub("/_stan", stanBazowy());
       try {
         await scenariusz(przegladarka);

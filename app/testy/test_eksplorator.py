@@ -172,18 +172,34 @@ class TestPlikowSerwerow(PrzypadekZKatalogiem):
         self.zegar = FalszywyZegar(100.0)
         return PlikiSerwerow(lambda: u, sasiedzi, zegar=self.zegar)
 
-    def test_polecenie_lokalne_poza_piaskownica_i_zdalne_przez_ssh(self) -> None:
+    def test_polecenie_lokalne_poza_piaskownica_i_zdalne_przez_ssh_bez_danych_w_argumentach(self) -> None:
         p = self.pliki()
-        lokalne = p.polecenie("danaco-nexus", "lista", {"sciezka": "/etc"})
+        lokalne = p.polecenie("danaco-nexus", "lista")
         self.assertEqual(lokalne[:3], ["systemd-run", "--quiet", "--pipe"])
-        self.assertEqual(lokalne[-3:], ["pliki", "lista", '{"sciezka": "/etc"}'])
-        zdalne = p.polecenie("danaco-web", "lista", {"sciezka": "/etc/a b'c"})
+        self.assertIn("--description=danaco-diagnostic-pliki", lokalne)
+        self.assertEqual(lokalne[-3:], ["pliki", "lista", "-"])
+        zdalne = p.polecenie("danaco-web", "lista")
         self.assertEqual(zdalne[-2], "admin@137.74.41.149")
-        self.assertEqual(shlex.split(zdalne[-1])[:3], ["sudo", "-n", "/usr/local/sbin/danaco-diagnostic"])
-        self.assertEqual(json.loads(shlex.split(zdalne[-1])[-1]), {"sciezka": "/etc/a b'c"})
+        self.assertEqual(shlex.split(zdalne[-1]), ["sudo", "-n", "/usr/local/sbin/danaco-diagnostic", "pliki", "lista", "-"])
         with self.assertRaises(BladAkcji) as kontekst:
-            p.polecenie("obcy", "lista", {})
+            p.polecenie("obcy", "lista")
         self.assertEqual(kontekst.exception.kod, "serwer-nieznany")
+
+    def test_parametry_i_tresc_pliku_trafiaja_na_wejscie_a_nie_do_argumentow(self) -> None:
+        for serwer in ("danaco-nexus", "danaco-web"):
+            with self.subTest(serwer=serwer):
+                p = self.pliki()
+                proces = mock.Mock(returncode=0)
+                proces.communicate.return_value = (b"{}", b"")
+                p._uruchom = mock.Mock(return_value=proces)
+                p.json(serwer, "zapisz", {"sciezka": "/etc/tajny-plik", "zmieniono_ns": "1"}, "haslo=SuperTajne123".encode())
+                argv = p._uruchom.call_args.args[0]
+                self.assertNotIn("SuperTajne123", " ".join(argv))
+                self.assertNotIn("/etc/tajny-plik", " ".join(argv))
+                naglowek = b"".join(c.args[0] for c in proces.stdin.write.call_args_list)
+                self.assertEqual(json.loads(naglowek.decode()), {"sciezka": "/etc/tajny-plik", "zmieniono_ns": "1"})
+                self.assertTrue(naglowek.endswith(b"\n"))
+                self.assertEqual(proces.communicate.call_args.args[0], b"haslo=SuperTajne123")
 
     def test_token_pobrania_jednorazowy_z_adresem_i_czasem(self) -> None:
         p = self.pliki()
