@@ -37,7 +37,7 @@ MAKS_WIERSZY_ODSLON_NA_WIZYTE = 60
 MAKS_WIERSZY_BLEDOW_NA_WIZYTE = 20
 MAKS_OTWARTYCH_WIZYT = 20000
 MAKS_AGENTOW_W_PAMIECI = 20000
-# Dzień z dziennika, w którym jest mniej żądań niż ten ułamek tego, co baza zapisała z tego dnia, uchodzi za niepełny (reguły odsłon bywają zmieniane, więc nie wymagamy równości).
+# Dzień z dziennika, w którym tylko mniejsza część odwiedzających (adres + nagłówek) zapisanych w bazie z tego dnia ma jakikolwiek wpis, uchodzi za niepełny.
 PROG_KOMPLETNOSCI_DNIA = 0.7
 PORCJA_WERYFIKACJI_DNS = 120
 PORCJA_UZUPELNIANIA_GEO = 5000
@@ -325,7 +325,8 @@ class Zbieracz:
         self._przebudowane: set[tuple[str, str]] = set()
         self._pominiete_dni: set[tuple[str, str]] = set()
         self._pierwsze_wpisy: dict[str, float] = {}
-        self._zadania_dni: dict[tuple[str, str], int] = {}
+        self._pary_dni: dict[tuple[str, str], set[int]] = {}
+        self._konce_starych_wizyt: dict[tuple[str, str, str], float | None] = {}
 
     # --- cykl ----------------------------------------------------------------------------------
 
@@ -339,7 +340,8 @@ class Zbieracz:
         wynik.pierwsze_wczytywanie = pierwsze
         self._przebudowa = self._meta("przebudowa") is not None
         self._pominiete_dni.clear()
-        self._pierwsze_wpisy, self._zadania_dni = self._przeskanuj_dzienniki() if self._przebudowa else ({}, {})
+        self._konce_starych_wizyt.clear()
+        self._pierwsze_wpisy, self._pary_dni = self._przeskanuj_dzienniki() if self._przebudowa else ({}, {})
         self._przeklasyfikuj_po_zmianie_regul()
         self._odswiez_adresy_wlasciciela()
         pliki = self._pliki_do_przetworzenia()
@@ -989,20 +991,13 @@ class Zbieracz:
             )
         polaczenie.commit()
 
-    def _liczy_sie_jako_zadanie(self, wpis: dzienniki.Wpis) -> bool:
-        """Czy wpis zostanie zapisany jako odsłona albo błąd (tak jak w `_przetworz_wpis`); służy do porównania objętości dnia w dzienniku z dniem w bazie."""
-        sciezka = sciezka_zadania(wpis.uri)
-        if sciezka == PREFIKS_POMIARU or sciezka.startswith(PREFIKS_POMIARU + "/") or sciezka == SCIEZKA_SESJI_APLIKACJI:
-            return False
-        if wpis.status >= 400 and wpis.metoda != "OPTIONS":
-            return True
-        udane = wpis.metoda == "GET" and (200 <= wpis.status < 300 or wpis.status == 304)
-        return udane and (czy_dokument(sciezka, wpis.typ_tresci, wpis.sec_fetch, wpis.akceptuje) or czy_sondowanie_odpowiedzia_zastepcza(sciezka, wpis))
+    def _przeskanuj_dzienniki(self) -> tuple[dict[str, float], dict[tuple[str, str], set[int]]]:
+        """Czas najstarszego wpisu każdego hosta w dziennikach, które są jeszcze na dysku (rotacja usuwa najstarsze pliki), i pary adres + nagłówek każdego dnia hosta.
 
-    def _przeskanuj_dzienniki(self) -> tuple[dict[str, float], dict[tuple[str, str], int]]:
-        """Czas najstarszego wpisu każdego hosta w dziennikach, które są jeszcze na dysku (rotacja usuwa najstarsze pliki), i liczba żądań każdego dnia hosta."""
+        Pary liczą się ze wszystkich wpisów, więc miara nie zależy od reguł odsłon, które zmieniają się między wersjami.
+        """
         najwczesniej: dict[str, float] = {}
-        zadania: dict[tuple[str, str], int] = {}
+        pary: dict[tuple[str, str], set[int]] = {}
         for sciezka in dzienniki.znajdz_pliki(self.ustawienia.katalogi_dziennikow):
             try:
                 rozmiar = dzienniki.rozmiar_tresci(sciezka)
@@ -1017,12 +1012,10 @@ class Zbieracz:
                             wpis = dzienniki.parsuj_wiersz(surowy) if surowy.strip() else None
                             if wpis is not None and NAJWCZESNIEJSZY_CZAS_WPISU <= wpis.t <= self._zegar() + TOLERANCJA_CZASU_Z_PRZYSZLOSCI_S:
                                 najwczesniej[wpis.host] = min(najwczesniej.get(wpis.host, wpis.t), wpis.t)
-                                if self._liczy_sie_jako_zadanie(wpis):
-                                    klucz = (dzien_z_czasu(wpis.t), wpis.host)
-                                    zadania[klucz] = zadania.get(klucz, 0) + 1
+                                pary.setdefault((dzien_z_czasu(wpis.t), wpis.host), set()).add(hash((wpis.ip, wpis.agent[:500])))
             except OSError as blad:
                 dziennik.blad_zrodla("odwiedziny-odczyt", blad)
-        return najwczesniej, zadania
+        return najwczesniej, pary
 
     def _dzien_do_przebudowy(self, host: str, t: float) -> bool:
         """Czy dzień wpisu ma być przebudowany z dziennika; False, gdy dziennik hosta zaczyna się w środku dnia, a baza ma ten dzień.
@@ -1042,11 +1035,14 @@ class Zbieracz:
             return True
         od, do = poczatek_dnia(dzien), poczatek_dnia(nastepny_dzien(dzien))
         zapisane = polaczenie.execute(
-            "SELECT COUNT(*) AS wizyty, COALESCE(SUM(odslon + bledow), 0) AS zadania FROM wizyty WHERE witryna = ? AND poczatek >= ? AND poczatek < ?", (host, od, do),
-        ).fetchone()
-        ma_dane = zapisane["wizyty"] > 0 or polaczenie.execute("SELECT 1 FROM agregaty WHERE witryna = ? AND dzien = ? LIMIT 1", (host, dzien)).fetchone() is not None
-        # Dziennik zaczyna się w środku dnia albo ma dziurę (brak pliku): żądań w nim jest wyraźnie mniej, niż baza zapisała z tego dnia.
-        niepelny = self._pierwsze_wpisy.get(host, 0.0) > od or self._zadania_dni.get((dzien, host), 0) < PROG_KOMPLETNOSCI_DNIA * zapisane["zadania"]
+            "SELECT w.ip AS ip, a.tekst AS agent FROM wizyty w JOIN agenci a ON a.id = w.agent_id WHERE w.witryna = ? AND w.poczatek >= ? AND w.poczatek < ?", (host, od, do),
+        ).fetchall()
+        ma_dane = bool(zapisane) or polaczenie.execute("SELECT 1 FROM agregaty WHERE witryna = ? AND dzien = ? LIMIT 1", (host, dzien)).fetchone() is not None
+        # Dziennik zaczyna się w środku dnia albo ma dziurę (brak pliku): wśród odwiedzających zapisanych w bazie z tego dnia (adres + nagłówek)
+        # wyraźnie za mało ma jakikolwiek wpis w dzienniku. Pełny dzień ma wpisy każdego z nich, niezależnie od tego, jak reguły liczą odsłony.
+        pary_dziennika = self._pary_dni.get((dzien, host), set())
+        zapisane_pary = {hash((w["ip"], w["agent"])) for w in zapisane}
+        niepelny = self._pierwsze_wpisy.get(host, 0.0) > od or len(zapisane_pary & pary_dziennika) < PROG_KOMPLETNOSCI_DNIA * len(zapisane_pary)
         if niepelny and ma_dane:
             self._pominiete_dni.add((dzien, host))
             return False
@@ -1054,19 +1050,24 @@ class Zbieracz:
         return True
 
     def _kontynuuje_stara_wizyte(self, wpis: dzienniki.Wpis) -> bool:
-        """Wpis z początku doby, który przedłuża wizytę z pominiętego dnia poprzedniego (ten sam host, adres i nagłówek, przerwa krótsza niż 30 minut).
+        """Wpis, który przypada przed końcem (powiększonym o przerwę wizyty) starej wizyty z pominiętego dnia poprzedniego: ten sam host, adres i nagłówek.
 
-        Wizyta z pominiętego dnia zostaje w bazie z dawnym końcem, więc jej ciąg dalszy nie może zakładać drugiej wizyty w następnym dniu.
+        Wizyta z pominiętego dnia zostaje w bazie z końcem policzonym z pełnego dziennika, więc jej ciąg dalszy po północy, choćby trwał godzinami,
+        nie może zakładać drugiej wizyty w następnym dniu. Koniec starej wizyty ustala się raz na odwiedzającego i zapamiętuje.
         """
         if not self._pominiete_dni:
             return False
-        od = poczatek_dnia(dzien_z_czasu(wpis.t))
-        if wpis.t - od >= self.przerwa_s or (dzien_z_czasu(od - 1), wpis.host) not in self._pominiete_dni:
-            return False
-        return self.baza.polaczenie.execute(
-            "SELECT 1 FROM wizyty w JOIN agenci a ON a.id = w.agent_id WHERE w.witryna = ? AND w.ip = ? AND a.tekst = ? AND w.poczatek < ? AND w.koniec >= ? LIMIT 1",
-            (wpis.host, wpis.ip, wpis.agent[:500], od, wpis.t - self.przerwa_s),
-        ).fetchone() is not None
+        klucz = (wpis.host, wpis.ip, wpis.agent[:500])
+        if klucz not in self._konce_starych_wizyt:
+            od = poczatek_dnia(dzien_z_czasu(wpis.t))
+            if (dzien_z_czasu(od - 1), wpis.host) not in self._pominiete_dni:
+                return False
+            self._konce_starych_wizyt[klucz] = self.baza.polaczenie.execute(
+                "SELECT MAX(w.koniec) FROM wizyty w JOIN agenci a ON a.id = w.agent_id WHERE w.witryna = ? AND w.ip = ? AND a.tekst = ? AND w.poczatek < ? AND w.koniec >= ?",
+                (wpis.host, wpis.ip, wpis.agent[:500], od, wpis.t - self.przerwa_s),
+            ).fetchone()[0]
+        koniec = self._konce_starych_wizyt[klucz]
+        return koniec is not None and wpis.t <= koniec + self.przerwa_s
 
     def _oczysc_dzien_przebudowy(self, host: str, dzien: str, od: int, do: int) -> None:
         """Czyści dzień witryny wracający z dziennika (wizyty, odsłony i agregaty sprzed zmiany wersji) w transakcji porcji i zapisuje to w `przebudowane_dni`."""
@@ -1090,6 +1091,7 @@ class Zbieracz:
         self._przebudowa = False
         self._przebudowane.clear()
         self._pominiete_dni.clear()
+        self._konce_starych_wizyt.clear()
 
     def _przeklasyfikuj_po_zmianie_regul(self) -> None:
         """Wizyty zapisane według dawnych reguł (albo dawnej listy adresów własnych) dostają nowy rodzaj ruchu raz po zmianie reguł."""

@@ -322,6 +322,37 @@ class TestHistoriiPrzyZmianieWersji(PodstawaDokladnosci):
         self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 3)
         self.assertEqual([tuple(w) for w in self.agregaty(baza, nastepny)], przed)
 
+    def test_wizyta_trwajaca_dlugo_po_polnocy_nie_dubluje_sie_mimo_ze_przekracza_pol_godziny(self) -> None:
+        granica = POCZATEK_DOBY + 86400
+        # Człowiek siedzi od 22:40 do 01:47 (kolejne strony co 20 minut): dawna wizyta kończy się 107 minut po północy.
+        wpisy = [*czlowiek(granica - 86400 + 3600, ip="91.201.1.1")]
+        wpisy += [w for t in range(granica - 4800, granica + 107 * 60 + 1, 1200) for w in czlowiek(t, ip="91.201.1.2", uri=f"/s-{t}")]
+        wpisy += czlowiek(granica + 4 * 3600, ip="91.201.1.2", uri="/pozniej")
+        dopisz(self.dziennik, *wpisy)
+        baza = self.baza()
+        self.zbieracz(baza).cykl()
+        nastepny = baza_modul.dzien_z_czasu(granica + 3600)
+        przed = [tuple(w) for w in self.agregaty(baza, nastepny)]
+        liczba = baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0]
+        # Dziennik traci początek: pierwszy dzień jest niepełny (wpis tuż po 22:00), a ciąg dalszy wizyty trwa ponad pół godziny po północy.
+        self.dziennik.write_bytes(b"".join(wpisy[2:]))
+        baza.polaczenie.execute("INSERT OR REPLACE INTO meta (klucz, wartosc) VALUES ('wersja_zbierania', '1')")
+        baza.polaczenie.commit()
+        self.zbieracz(baza).cykl()
+        self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], liczba)
+        self.assertEqual([tuple(w) for w in self.agregaty(baza, nastepny)], przed)
+
+    def test_dzien_pelny_z_zawyzonymi_odslonami_w_bazie_jest_przebudowywany(self) -> None:
+        # Miara kompletności nie zależy od reguł odsłon: odwiedzający z bazy mają wpisy w dzienniku, więc dzień jest pełny mimo innej liczby odsłon.
+        dopisz(self.dziennik, wpis_z_poczatku_doby(), *czlowiek(POCZATEK, ip="91.201.1.1"), *czlowiek(POCZATEK + 60, ip="91.201.1.2"))
+        baza = self.baza()
+        self.zbieracz(baza).cykl()
+        baza.polaczenie.execute("UPDATE wizyty SET odslon = 40, bledow = 9")
+        baza.polaczenie.execute("INSERT OR REPLACE INTO meta (klucz, wartosc) VALUES ('wersja_zbierania', '1')")
+        baza.polaczenie.commit()
+        self.zbieracz(baza).cykl()
+        self.assertEqual(baza.polaczenie.execute("SELECT SUM(odslon), SUM(bledow) FROM wizyty").fetchone()[:], (2, 0))
+
     def test_niepelny_dzien_bez_danych_w_bazie_jest_przebudowywany(self) -> None:
         dopisz(self.dziennik, *czlowiek(POCZATEK + 10 * 3600, ip="91.201.1.3"))
         baza = self.baza()
