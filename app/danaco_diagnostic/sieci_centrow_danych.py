@@ -235,6 +235,20 @@ NAZWY_SIECI: dict[int, str] = {
     134768: "China Telecom (centra danych i łącza zagraniczne)",
     134769: "China Telecom (centra danych i łącza zagraniczne)",
     134770: "China Telecom (centra danych i łącza zagraniczne)",
+    # Sieci, z których w październiku 2026 przychodziły do witryn firmy automaty uznane za ludzi (nazwy z bazy DB-IP ASN).
+    # Szanghajskie sieci China Unicom i China Telecom dają tu wyłącznie jednostronicowe wejścia botnetu, nie klientów.
+    17621: "China Unicom (Szanghaj)",
+    4811: "China Telecom (Szanghaj)",
+    13649: "Flexential",
+    202422: "G-Core Labs",
+    11320: "LightEdge Solutions",
+    215930: "Cipher Operations",
+    212286: "LonConnect",
+    50219: "LNK Systems",
+    211590: "Bucklog",
+    215125: "Church of Cyberology",
+    150303: "SoloRDP",
+    200107: "Kaspersky Lab",
 }
 ASN_CENTRUM_DANYCH: frozenset[int] = frozenset(NAZWY_SIECI)
 

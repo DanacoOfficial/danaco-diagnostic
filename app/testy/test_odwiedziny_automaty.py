@@ -68,6 +68,22 @@ class TestSygnaturAplikacjiWlasciciela(PodstawaOdwiedzin):
         wynik = self.zbieracz_z_hostem_aplikacji(baza).cykl()
         self.assertEqual((baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], wynik.bledy, wynik.odslony), (0, 0, 0))
 
+    def test_odmowa_zapytania_o_logowanie_nie_oznacza_wizyty_jako_wlasnej(self) -> None:
+        # Strona pyta o logowanie u każdego gościa; bez sesji odpowiada 401 i taki gość zostaje zwykłym odwiedzającym.
+        t = POCZATEK
+        dopisz(self.dziennik, self.zapytanie_o_logowanie(t, status=401), *czlowiek(t + 1, host=HOST_APLIKACJI))
+        baza = self.baza()
+        self.zbieracz_z_hostem_aplikacji(baza).cykl()
+        self.assertEqual(self.rodzaje(baza), [("91.201.1.1", None)])
+
+    def test_sygnal_wlasciciela_wyklucza_inne_wizyty_tego_adresu(self) -> None:
+        # Aplikacja właściciela wskazuje jego adres: wizyta z tego adresu na innej stronie i dzień wcześniej to też ruch własny.
+        t = POCZATEK + 86400
+        dopisz(self.dziennik, *czlowiek(t - 86400, ip="91.201.1.1"), *czlowiek(t, ip="91.201.1.1", agent=APLIKACJA_NEXUS), *czlowiek(t + 60, ip="91.201.1.2"))
+        baza = self.baza()
+        self.zbieracz(baza).cykl()
+        self.assertEqual(self.rodzaje(baza), [("91.201.1.1", "ruch wewnętrzny"), ("91.201.1.1", "ruch wewnętrzny"), ("91.201.1.2", None)])
+
     def test_zapytanie_na_innej_witrynie_nie_oznacza_wizyty(self) -> None:
         t = POCZATEK
         dopisz(self.dziennik, linia(t, host="example.pl", uri="/api/auth/me", typ="application/json"), *czlowiek(t + 1, host="example.pl"))

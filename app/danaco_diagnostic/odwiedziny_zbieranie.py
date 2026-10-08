@@ -264,6 +264,8 @@ class Zbieracz:
         self.otwarte: dict[tuple[str, str, int], Sesja] = {}
         self._agenci: dict[str, int] = {}
         self._zalogowane: dict[tuple[str, str, int], int] = {}
+        self._sygnaly_wlasciciela: dict[str, int] = {}
+        self._sygnaly_do_zapisu: list[tuple[str, int]] = []
         self._dns: dict[str, tuple[str, bool]] = {}
         self._do_weryfikacji: set[str] = set()
         self._znane_witryny: set[str] = set()
@@ -292,6 +294,7 @@ class Zbieracz:
         for _, sciezka, odcisk in pliki:
             wynik.dodaj(self._przetworz_plik(sciezka, odcisk))
             wynik.pliki += 1
+        self._zapisz_sygnaly_wlasciciela()
         self._zapisz_witryny()
         if self.geolokalizacja is not None:
             self.geolokalizacja.otworz()
@@ -400,6 +403,8 @@ class Zbieracz:
         self.otwarte.clear()
         self._agenci.clear()
         self._zalogowane.clear()
+        self._sygnaly_wlasciciela.clear()
+        self._sygnaly_do_zapisu.clear()
         self._zmienione.clear()
         self._nowe_wiersze.clear()
         self._dni.clear()
@@ -444,7 +449,9 @@ class Zbieracz:
             self._zanotuj_pomiar(wpis)
             return
         if sciezka == SCIEZKA_SESJI_APLIKACJI and (wpis.host == HOST_APLIKACJI_WLASCICIELA or wpis.host.endswith("." + HOST_APLIKACJI_WLASCICIELA)):
-            self._zanotuj_sprawdzenie_logowania(wpis)
+            # Strona pyta o stan logowania u każdego gościa; zalogowanego wskazuje dopiero odpowiedź udana (bez sesji jest 401).
+            if 200 <= wpis.status < 300:
+                self._zanotuj_sprawdzenie_logowania(wpis)
             return
         udane_pobranie = wpis.metoda == "GET" and (200 <= wpis.status < 300 or wpis.status == 304)
         if wpis.status >= 400 and wpis.metoda != "OPTIONS":
@@ -458,6 +465,8 @@ class Zbieracz:
         agent = modul_agentow.rozpoznaj(wpis.agent)
         agent_id = self._id_agenta(wpis.agent, agent)
         t = int(wpis.t)
+        if agent.robot is not None and agent.robot.rodzaj == modul_agentow.RODZAJ_RUCH_WEWNETRZNY:
+            self._zanotuj_sygnal_wlasciciela(wpis.ip, t)
         sesja = self.otwarte.get((wpis.host, wpis.ip, agent_id))
         if sesja is not None and not (sesja.poczatek - self.przerwa_s <= t <= sesja.koniec + self.przerwa_s):
             sesja = None
@@ -584,11 +593,40 @@ class Zbieracz:
         if len(self._zalogowane) >= MAKS_OTWARTYCH_WIZYT:
             self._zalogowane.clear()
         self._zalogowane[klucz] = t
+        self._zanotuj_sygnal_wlasciciela(wpis.ip, t)
         sesja = self.otwarte.get(klucz)
         if sesja is not None and not sesja.aplikacja and sesja.poczatek - self.przerwa_s <= t <= sesja.koniec + self.przerwa_s:
             sesja.aplikacja = 1
             self._zmienione[sesja.id] = sesja
             self._ustal_rodzaj(sesja)
+
+    def _zanotuj_sygnal_wlasciciela(self, ip: str, t: int) -> None:
+        """Adres, z którego działa aplikacja właściciela albo jego zalogowana przeglądarka, jest jego adresem w tej chwili.
+
+        Czas trafia do pliku adresów właściciela tak jak logowanie do diagnostyki, więc reguła okna wokół logowania i reguła
+        adresu stałego obejmują też wizyty tego adresu bez sygnału (ta sama osoba na innej stronie albo przed zalogowaniem).
+        """
+        if not self.ustawienia.pomijaj_adresy_logowania or self._wlasna.zawiera(ip):
+            return
+        ostatni = self._sygnaly_wlasciciela.get(ip)
+        if ostatni is not None and abs(t - ostatni) < modul_adresow.SCALANIE_LOGOWAN_S:
+            return
+        if len(self._sygnaly_wlasciciela) >= MAKS_OTWARTYCH_WIZYT:
+            self._sygnaly_wlasciciela.clear()
+        self._sygnaly_wlasciciela[ip] = t
+        self._sygnaly_do_zapisu.append((ip, t))
+
+    def _zapisz_sygnaly_wlasciciela(self) -> None:
+        if not self._sygnaly_do_zapisu:
+            return
+        sygnaly, self._sygnaly_do_zapisu = self._sygnaly_do_zapisu, []
+        try:
+            for ip, t in sygnaly:
+                modul_adresow.dopisz(self.baza.katalog, ip, t)
+        except OSError as blad:
+            dziennik.blad_zrodla("odwiedziny-adresy-wlasciciela", blad)
+            return
+        self._odswiez_adresy_wlasciciela()
 
     def _sprawdzono_logowanie(self, host: str, ip: str, agent_id: int, t: int) -> bool:
         zapamietane = self._zalogowane.get((host, ip, agent_id))
@@ -847,6 +885,8 @@ class Zbieracz:
         self.otwarte.clear()
         self._agenci.clear()
         self._zalogowane.clear()
+        self._sygnaly_wlasciciela.clear()
+        self._sygnaly_do_zapisu.clear()
         self._dns.clear()
         self._do_weryfikacji.clear()
         self._zmienione.clear()
@@ -886,6 +926,9 @@ class Zbieracz:
             return
         zmienione = sorted({ip for ip in nowe.keys() | self._adresy_wlasciciela.keys() if nowe.get(ip) != self._adresy_wlasciciela.get(ip)})
         self._adresy_wlasciciela = nowe
+        for sesja in self.otwarte.values():
+            if sesja.ip in zmienione:
+                self._ustal_rodzaj(sesja)
         for poczatek in range(0, len(zmienione), 100):
             porcja = zmienione[poczatek:poczatek + 100]
             self._przeklasyfikuj(f"w.ip IN ({','.join('?' * len(porcja))})", tuple(porcja))
