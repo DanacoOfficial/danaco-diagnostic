@@ -84,7 +84,7 @@ class TestWlasciwosciWApi(PodstawaSerwera):
         self.zaloguj_sie()
         przypadki = [("to-samo-miejsce", 409), ("cel-w-zrodle", 409), ("sciezka-chroniona", 403), ("kosz-tylko-odczyt", 403), ("za-duzy", 413),
                      ("limit-wpisow", 413), ("limit-czasu", 504), ("brak-miejsca", 507), ("bez-kosza", 409), ("nie-plik", 409),
-                     ("punkt-montowania", 409), ("program-przestarzaly", 502)]
+                     ("punkt-montowania", 409), ("katalog-niebezpieczny", 403), ("program-przestarzaly", 502)]
         for kod, oczekiwany in przypadki:
             with self.subTest(kod=kod):
                 self.usluga.pliki.json.side_effect = BladAkcji(kod, "Odmowa.")

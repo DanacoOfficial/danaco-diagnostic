@@ -13,7 +13,7 @@ from danaco_diagnostic import eksplorator as e
 from danaco_diagnostic import kopiowanie as k
 from danaco_diagnostic import wlasciwosci as w
 from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
-from danaco_diagnostic.kosz_wpisy import Korzen
+from danaco_diagnostic.kosz_wpisy import NAZWA_KATALOGU_ROBOCZEGO, Korzen
 
 from .podstawa import PrzypadekZKatalogiem
 
@@ -53,7 +53,7 @@ class PodstawaKopiowania(PrzypadekZKatalogiem):
         return k.kopiuj({"sciezka": sciezka, "katalog": katalog, **reszta}, zasady or self.z_koszem, self.korzenie)
 
     def tymczasowe(self) -> list[str]:
-        return [str(p) for p in self.katalog.rglob(".danaco-*")]
+        return [str(p) for p in self.katalog.rglob(".danaco-*") if p.name != NAZWA_KATALOGU_ROBOCZEGO]
 
 
 class TestPrzenoszenia(PodstawaKopiowania):
@@ -203,7 +203,8 @@ class TestPrzenoszenia(PodstawaKopiowania):
                 raise OSError(errno.EXDEV, "Invalid cross-device link", cel)
             prawdziwe(zrodlo, cel)
 
-        with mock.patch.object(k, "przemianuj_bez_nadpisania", zglos_exdev_za_pierwszym_razem):
+        with mock.patch.object(k, "przemianuj_bez_nadpisania", zglos_exdev_za_pierwszym_razem), \
+                mock.patch.object(k, "przemianuj_przez_wspolne_montowanie", return_value=False):
             wynik = self.przenies(self.k + "/zrodlo/plik.txt", self.k + "/cel")
         self.assertEqual(len(wywolania), 2)
         self.assertTrue(wynik["miedzy_dyskami"])
@@ -413,6 +414,212 @@ class TestBitowSpecjalnychWKopii(PodstawaKopiowania):
     def test_zdejmowanie_bitow_ma_termin(self) -> None:
         with self.assertRaises(TimeoutError):
             k.zdejmij_bity_specjalne(self.k + "/zrodlo/drzewo", time.monotonic() - 1)
+
+
+class TestPrywatnegoKataloguRoboczego(PodstawaKopiowania):
+    """Kopia powstaje poza katalogiem docelowym, do którego mogą zapisywać inne konta."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        os.chmod(self.cel, 0o777)
+        self.ofiara = self.katalog / "ofiara"
+        self.ofiara.mkdir()
+        self.robocze = self.katalog / NAZWA_KATALOGU_ROBOCZEGO
+
+    def test_cp_nie_pisze_w_katalogu_docelowym_dostepnym_dla_innych(self) -> None:
+        # Atak: konto z zapisem w katalogu docelowym podmienia w trakcie cp katalog tymczasowy na dowiązanie do cudzego miejsca.
+        from danaco_diagnostic import kosz_wpisy
+        prawdziwe = kosz_wpisy._uruchom
+        widziane = []
+
+        def atakujacy(polecenie, limit):
+            if polecenie[0].endswith("/cp"):
+                widziane.append((polecenie[-1], sorted(os.listdir(self.cel))))
+            return prawdziwe(polecenie, limit)
+
+        with mock.patch("danaco_diagnostic.kosz_wpisy._uruchom", side_effect=atakujacy):
+            self.kopiuj(self.k + "/zrodlo/katalog", self.k + "/cel")
+        cel_cp, zawartosc_katalogu_docelowego = widziane[0]
+        self.assertTrue(cel_cp.startswith("/proc/"), cel_cp)
+        self.assertEqual(zawartosc_katalogu_docelowego, [])
+        self.assertTrue((self.cel / "katalog" / "glebiej" / "a.txt").exists())
+        self.assertEqual(os.listdir(self.ofiara), [])
+        self.assertEqual(os.listdir(self.robocze), [])
+        self.assertEqual(stat.S_IMODE(os.stat(self.robocze).st_mode), 0o700)
+
+    def test_przeniesienie_miedzy_dyskami_tez_kopiuje_do_katalogu_roboczego(self) -> None:
+        from danaco_diagnostic import kosz_wpisy
+        prawdziwe = kosz_wpisy._uruchom
+        widziane = []
+
+        def podgladaj(polecenie, limit):
+            if polecenie[0].endswith("/cp"):
+                widziane.append((polecenie[-1], sorted(os.listdir(self.cel))))
+            return prawdziwe(polecenie, limit)
+
+        with mock.patch.object(k, "_na_innym_dysku", return_value=True), mock.patch("danaco_diagnostic.kosz_wpisy._uruchom", side_effect=podgladaj):
+            self.przenies(self.k + "/zrodlo/katalog", self.k + "/cel")
+        self.assertTrue(widziane[0][0].startswith("/proc/"))
+        self.assertEqual(widziane[0][1], [])
+        self.assertTrue((self.cel / "katalog").exists())
+
+    def test_brak_prywatnego_katalogu_i_zapisywalny_cel_to_odmowa(self) -> None:
+        with mock.patch("danaco_diagnostic.kosz_wpisy._punkt_montowania_katalogu", return_value=None):
+            self.assertEqual(self.kod(self.kopiuj, self.k + "/zrodlo/plik.txt", self.k + "/cel"), "katalog-niebezpieczny")
+            os.chmod(self.cel, 0o770)
+            self.assertEqual(self.kod(self.kopiuj, self.k + "/zrodlo/plik.txt", self.k + "/cel"), "katalog-niebezpieczny")
+            os.chmod(self.cel, 0o1777)
+            self.assertEqual(self.kod(self.kopiuj, self.k + "/zrodlo/plik.txt", self.k + "/cel"), "katalog-niebezpieczny")
+        self.assertEqual((os.listdir(self.cel), self.tymczasowe()), ([], []))
+
+    def test_brak_prywatnego_katalogu_i_cel_tylko_dla_wlasciciela_kopiuje_do_celu(self) -> None:
+        os.chmod(self.cel, 0o755)
+        with mock.patch("danaco_diagnostic.kosz_wpisy._punkt_montowania_katalogu", return_value=None):
+            self.kopiuj(self.k + "/zrodlo/plik.txt", self.k + "/cel")
+        self.assertEqual(os.listdir(self.cel), ["plik.txt"])
+
+    def test_podstawiony_katalog_roboczy_nie_jest_uzywany(self) -> None:
+        # Dowiązanie, katalog z zapisem dla innych i katalog cudzego właściciela nie nadają się na katalog roboczy.
+        os.symlink(self.ofiara, self.robocze)
+        self.assertEqual(self.kod(self.kopiuj, self.k + "/zrodlo/plik.txt", self.k + "/cel"), "katalog-niebezpieczny")
+        self.assertEqual(os.listdir(self.ofiara), [])
+        os.unlink(self.robocze)
+        os.mkdir(self.robocze, 0o755)
+        os.chmod(self.robocze, 0o755)
+        self.assertEqual(self.kod(self.kopiuj, self.k + "/zrodlo/plik.txt", self.k + "/cel"), "katalog-niebezpieczny")
+        self.assertEqual(os.listdir(self.robocze), [])
+        os.chmod(self.robocze, 0o700)
+        self.kopiuj(self.k + "/zrodlo/plik.txt", self.k + "/cel")
+        self.assertTrue((self.cel / "plik.txt").exists())
+
+    def test_zly_typ_kopii_jest_odrzucony(self) -> None:
+        from danaco_diagnostic import kosz_wpisy
+        prawdziwe = kosz_wpisy._uruchom
+
+        def podstawia_dowiazanie(polecenie, limit):
+            if polecenie[0].endswith("/cp"):
+                os.symlink(self.ofiara, polecenie[-1])
+                return mock.Mock(returncode=0)
+            return prawdziwe(polecenie, limit)
+
+        with mock.patch("danaco_diagnostic.kosz_wpisy._uruchom", side_effect=podstawia_dowiazanie):
+            self.assertEqual(self.kod(self.kopiuj, self.k + "/zrodlo/katalog", self.k + "/cel"), "kopiowanie-nieudane")
+        self.assertEqual((os.listdir(self.cel), os.listdir(self.ofiara), os.listdir(self.robocze)), ([], [], []))
+
+    def test_blad_zdejmowania_bitow_przerywa_operacje_i_sprzata(self) -> None:
+        with mock.patch.object(k, "zdejmij_bity_specjalne", side_effect=OSError(errno.ELOOP, "Too many levels of symbolic links")):
+            with self.assertRaises(OSError):
+                self.kopiuj(self.k + "/zrodlo/katalog", self.k + "/cel")
+        self.assertEqual((os.listdir(self.cel), os.listdir(self.robocze)), ([], []))
+
+    def test_wpis_zamieniony_na_dowiazanie_w_trakcie_zdejmowania_bitow_to_blad(self) -> None:
+        drzewo = self.zrodlo / "drzewo"
+        drzewo.mkdir()
+        (drzewo / "f").write_text("x")
+        os.chmod(drzewo / "f", 0o4755)
+        prawdziwy = os.stat
+
+        def podmien_po_stat(sciezka, *argumenty, **nazwane):
+            wynik = prawdziwy(sciezka, *argumenty, **nazwane)
+            if sciezka == "f" and nazwane.get("dir_fd") is not None:
+                os.unlink("f", dir_fd=nazwane["dir_fd"])
+                os.symlink(self.ofiara, "f", dir_fd=nazwane["dir_fd"])
+            return wynik
+
+        with mock.patch.object(k.os, "stat", podmien_po_stat):
+            with self.assertRaises(OSError) as kontekst:
+                k.zdejmij_bity_specjalne(str(drzewo), time.monotonic() + 60)
+        self.assertEqual(kontekst.exception.errno, errno.ELOOP)
+
+    def test_kopia_z_gniazdem_i_potokiem_nie_psuje_zdejmowania_bitow(self) -> None:
+        drzewo = self.zrodlo / "drzewo"
+        drzewo.mkdir()
+        os.mkfifo(drzewo / "potok")
+        k.zdejmij_bity_specjalne(str(drzewo), time.monotonic() + 60)
+        self.assertTrue(stat.S_ISFIFO(os.lstat(drzewo / "potok").st_mode))
+
+    def test_przywracanie_z_kosza_tez_kopiuje_do_katalogu_roboczego(self) -> None:
+        from danaco_diagnostic import kosz_wpisy
+        from contextlib import ExitStack
+        (self.kosz / "wpis").write_text("z kosza")
+        wpis = kosz_wpisy.Wpis(Korzen(str(self.kosz), self.k), str(self.kosz / "wpis"), "wpis", "plik.txt", str(self.cel))
+        widziane = []
+        prawdziwe = kosz_wpisy._uruchom
+
+        def podgladaj(polecenie, limit):
+            if polecenie[0].endswith("/cp"):
+                widziane.append((polecenie[-1], sorted(os.listdir(self.cel))))
+            return prawdziwe(polecenie, limit)
+
+        with ExitStack() as stos, mock.patch("danaco_diagnostic.kosz_wpisy._uruchom", side_effect=podgladaj):
+            tymczasowy = kosz_wpisy._skopiuj(wpis, str(self.cel), "plik.txt", stos)
+            self.assertTrue(tymczasowy.startswith("/proc/"))
+            self.assertEqual(Path(tymczasowy).read_text(encoding="utf-8"), "z kosza")
+        self.assertEqual(widziane[0][1], [])
+
+
+class TestWspolnegoMontowania(PodstawaKopiowania):
+    """Przeniesienie między montowaniami wiązanymi jednego dysku idzie przez wspólne montowanie, na deskryptorach."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.urzadzenie = os.stat(self.katalog).st_dev
+        self.zrodlo_bind = (self.urzadzenie, "/zrodlo", self.k + "/zrodlo")
+        self.cel_bind = (self.urzadzenie, "/cel", self.k + "/cel")
+        self.wspolne = (self.urzadzenie, "/", self.k)
+        prawdziwe = k.przemianuj_bez_nadpisania
+        self.wywolania = []
+
+        def exdev_przy_pierwszej_probie(zrodlo, cel):
+            self.wywolania.append((zrodlo, cel))
+            if len(self.wywolania) == 1:
+                raise OSError(errno.EXDEV, "Invalid cross-device link", cel)
+            prawdziwe(zrodlo, cel)
+
+        self.przemianuj = mock.patch.object(k, "przemianuj_bez_nadpisania", exdev_przy_pierwszej_probie)
+        self.przemianuj.start()
+        self.addCleanup(self.przemianuj.stop)
+
+    def przenies_z_montowaniami(self, montowania, **reszta):
+        with mock.patch.object(k, "_odczyt_montowan", return_value=montowania), mock.patch.object(k, "_usun_na_stale") as usun:
+            wynik = self.przenies(self.k + "/zrodlo/katalog", self.k + "/cel", **reszta)
+        return wynik, usun
+
+    def test_wspolne_montowanie_przemianowuje_bez_kopiowania_i_kasowania(self) -> None:
+        wynik, usun = self.przenies_z_montowaniami([self.wspolne, self.zrodlo_bind, self.cel_bind])
+        self.assertNotIn("miedzy_dyskami", wynik)
+        self.assertEqual(len(self.wywolania), 2)
+        pid = f"/proc/{os.getpid()}/fd/"
+        self.assertTrue(all(sciezka.startswith(pid) for sciezka in self.wywolania[1]), self.wywolania)
+        usun.assert_not_called()
+        self.assertEqual(((self.cel / "katalog" / "glebiej" / "a.txt").read_text(), (self.zrodlo / "katalog").exists()), ("a", False))
+
+    def test_bez_wspolnego_montowania_zostaje_kopia(self) -> None:
+        wynik, _ = self.przenies_z_montowaniami([self.zrodlo_bind, self.cel_bind])
+        self.assertTrue(wynik["miedzy_dyskami"])
+        self.assertTrue((self.cel / "katalog" / "glebiej" / "a.txt").exists())
+
+    def test_wspolne_montowanie_z_innymi_katalogami_nie_przekierowuje_przeniesienia(self) -> None:
+        # Atrapa „wspólnego montowania” ma własne katalogi o tych samych nazwach: samestat odrzuca je i przenoszenie nie trafia do nich.
+        atrapa = self.katalog / "atrapa"
+        (atrapa / "zrodlo").mkdir(parents=True)
+        (atrapa / "cel").mkdir()
+        wynik, _ = self.przenies_z_montowaniami([(self.urzadzenie, "/", str(atrapa)), self.zrodlo_bind, self.cel_bind])
+        self.assertTrue(wynik["miedzy_dyskami"])
+        self.assertEqual((os.listdir(atrapa / "zrodlo"), os.listdir(atrapa / "cel")), ([], []))
+        self.assertTrue((self.cel / "katalog").exists())
+
+    def test_dowiazanie_na_drodze_do_katalogu_we_wspolnym_montowaniu_nie_jest_rozwijane(self) -> None:
+        atrapa = self.katalog / "atrapa"
+        atrapa.mkdir()
+        os.symlink(self.zrodlo, atrapa / "zrodlo")
+        os.symlink(self.cel, atrapa / "cel")
+        wynik, _ = self.przenies_z_montowaniami([(self.urzadzenie, "/", str(atrapa)), self.zrodlo_bind, self.cel_bind])
+        self.assertTrue(wynik["miedzy_dyskami"])
+
+    def test_inne_urzadzenie_wspolnego_montowania_jest_pomijane(self) -> None:
+        wynik, _ = self.przenies_z_montowaniami([(self.urzadzenie + 1, "/", self.k), self.zrodlo_bind, self.cel_bind])
+        self.assertTrue(wynik["miedzy_dyskami"])
 
 
 class TestTerminuOperacji(PodstawaKopiowania):

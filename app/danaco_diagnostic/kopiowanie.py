@@ -28,6 +28,7 @@ from .kosz_wpisy import (
     KONFLIKTY,
     Korzen,
     LIMIT_SPRZATANIA_S,
+    _na_systemie_plikow,
     _odczyt_montowan,
     _teraz,
     _usun_na_stale,
@@ -232,44 +233,44 @@ def sprawdz_punkt_montowania(zrodlo: Wpis) -> None:
 
 
 def zdejmij_bity_specjalne(sciezka: str, termin: float) -> None:
-    """Zdejmuje SUID i SGID z kopii pliku lub katalogu i wszystkiego w środku; idzie przez deskryptory, bez rozwijania dowiązań."""
-    flagi_pliku = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
+    """Zdejmuje SUID i SGID z kopii pliku lub katalogu i wszystkiego w środku; idzie przez deskryptory, bez rozwijania dowiązań.
+    Kopia leży w katalogu niedostępnym dla innych kont, więc każdy błąd (także `ELOOP`: wpis zamieniony na dowiązanie) to błąd
+    operacji, a nie powód do ciszy. Pliki specjalne (gniazda, potoki, urządzenia) i dowiązania są pomijane po typie z `lstat`."""
+    flagi = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
+    otwarte: list[int] = []
+
+    def otworz(nazwa: str, dir_fd: int | None) -> int | None:
+        tryb = os.stat(nazwa, dir_fd=dir_fd, follow_symlinks=False).st_mode
+        if not (stat.S_ISREG(tryb) or stat.S_ISDIR(tryb)):
+            return None
+        fd = os.open(nazwa, flagi | (os.O_DIRECTORY if stat.S_ISDIR(tryb) else 0), dir_fd=dir_fd)
+        otwarte.append(fd)
+        return fd
+
     try:
-        korzen = os.open(sciezka, flagi_pliku)
-    except OSError as blad:
-        if blad.errno in (errno.ELOOP, errno.ENXIO):
-            return
-        raise
-    stos = [korzen]
-    try:
+        korzen = otworz(sciezka, None)
+        stos = [] if korzen is None else [korzen]
         while stos:
             if time.monotonic() > termin:
                 raise TimeoutError("zdejmowanie bitów specjalnych trwa zbyt długo")
             fd = stos.pop()
-            try:
-                tryb = os.fstat(fd).st_mode
-                if tryb & MASKA_BITOW_SPECJALNYCH and (stat.S_ISREG(tryb) or stat.S_ISDIR(tryb)):
-                    os.fchmod(fd, stat.S_IMODE(tryb) & ~MASKA_BITOW_SPECJALNYCH)
-                if not stat.S_ISDIR(tryb):
-                    continue
+            tryb = os.fstat(fd).st_mode
+            if tryb & MASKA_BITOW_SPECJALNYCH:
+                os.fchmod(fd, stat.S_IMODE(tryb) & ~MASKA_BITOW_SPECJALNYCH)
+            if stat.S_ISDIR(tryb):
                 with os.scandir(fd) as elementy:
                     nazwy = [e.name for e in elementy]
-                for nazwa in nazwy:
-                    try:
-                        stos.append(os.open(nazwa, flagi_pliku, dir_fd=fd))
-                    except OSError as blad:
-                        if blad.errno not in (errno.ELOOP, errno.ENXIO, errno.ENOENT):
-                            raise
-            finally:
-                os.close(fd)
+                stos.extend(dziecko for dziecko in (otworz(nazwa, fd) for nazwa in nazwy) if dziecko is not None)
+            otwarte.remove(fd)
+            os.close(fd)
     finally:
-        for fd in stos:
+        for fd in otwarte:
             os.close(fd)
 
 
-def _przenies_kopiujac(zrodlo: Wpis, miejsce: Miejsce, zasady: ZasadyKosza, termin: float) -> dict[str, Any]:
+def _przenies_kopiujac(stos: contextlib.ExitStack, zrodlo: Wpis, miejsce: Miejsce, zasady: ZasadyKosza, termin: float) -> dict[str, Any]:
     tymczasowy = skopiuj_obok(zrodlo.dostep, miejsce.katalog.dostep(), miejsce.nazwa, czynnosc="przenieść", prefiks=".danaco-przenoszenie",
-                              zniknelo=lambda: _zniknelo(zrodlo.sciezka), jeden_system=True, termin=termin, katalog_opis=miejsce.katalog.rzeczywista)
+                              zniknelo=lambda: _zniknelo(zrodlo.sciezka), stos=stos, jeden_system=True, termin=termin, katalog_opis=miejsce.katalog.rzeczywista)
     if miejsce.zamien:
         zastap_wskazany(miejsce, zasady, tymczasowy)
     try:
@@ -288,19 +289,65 @@ def _przenies_kopiujac(zrodlo: Wpis, miejsce: Miejsce, zasady: ZasadyKosza, term
     return wynik
 
 
-def _przenies_wpis(zrodlo: Wpis, miejsce: Miejsce, zasady: ZasadyKosza, termin: float) -> dict[str, Any]:
+def _zejdz(stos: contextlib.ExitStack, korzen_fd: int, czesci: list[str]) -> int:
+    """Schodzi z `korzen_fd` do podkatalogu przez `openat` z `O_NOFOLLOW` na każdym członie; deskryptory zamyka `stos`."""
+    fd = korzen_fd
+    for czesc in czesci:
+        fd = os.open(czesc, FLAGI_KATALOGU, dir_fd=fd)
+        stos.callback(os.close, fd)
+    return fd
+
+
+def przemianuj_przez_wspolne_montowanie(zrodlo: Wpis, miejsce: Miejsce) -> bool:
+    """Przeniesienie między dwoma montowaniami wiązanymi jednego dysku (np. `/danaco-server` i osobno `/danaco-projects`): zwykłe
+    `renameat2` daje wtedy `EXDEV`, choć dane leżą na jednym dysku. Otwieram montowanie obejmujące oba katalogi, schodzę do ich
+    odpowiedników przez `openat` z `O_NOFOLLOW`, sprawdzam, że to te same katalogi co już otwarte (`samestat`), i dopiero wtedy
+    przemianowuję między nimi. Zwraca False, gdy takiego montowania nie ma albo coś się nie zgadza (wtedy zostaje kopia)."""
+    urzadzenie = zrodlo.st.st_dev
+    if os.fstat(miejsce.katalog.fd).st_dev != urzadzenie:
+        return False
+    montowania = _odczyt_montowan()
+    w_zrodle = _na_systemie_plikow(zrodlo.katalog.rzeczywista, urzadzenie, montowania)
+    w_celu = _na_systemie_plikow(miejsce.katalog.rzeczywista, urzadzenie, montowania)
+    if w_zrodle is None or w_celu is None:
+        return False
+    for dev, korzen, punkt in sorted(montowania, key=lambda m: len(m[1])):
+        podstawa = korzen.rstrip("/")
+        if dev != urzadzenie or not all(p == podstawa or p.startswith(podstawa + "/") for p in (w_zrodle, w_celu)):
+            continue
+        try:
+            with contextlib.ExitStack() as lokalny:
+                montowanie_fd = os.open(punkt, FLAGI_KATALOGU)
+                lokalny.callback(os.close, montowanie_fd)
+                if os.fstat(montowanie_fd).st_dev != urzadzenie:
+                    continue
+                zrodlowy = _zejdz(lokalny, montowanie_fd, [c for c in os.path.relpath(w_zrodle, podstawa or "/").split("/") if c != "."])
+                docelowy = _zejdz(lokalny, montowanie_fd, [c for c in os.path.relpath(w_celu, podstawa or "/").split("/") if c != "."])
+                if not (os.path.samestat(os.fstat(zrodlowy), os.fstat(zrodlo.katalog.fd)) and os.path.samestat(os.fstat(docelowy), os.fstat(miejsce.katalog.fd))):
+                    continue
+                przemianuj_bez_nadpisania(f"/proc/{os.getpid()}/fd/{zrodlowy}/{zrodlo.nazwa}", f"/proc/{os.getpid()}/fd/{docelowy}/{miejsce.nazwa}")
+                return True
+        except OSError as blad:
+            if blad.errno not in (errno.EXDEV, errno.ENOENT, errno.ELOOP, errno.ENOTDIR, errno.EACCES):
+                raise eksplorator._odmowa_systemu(blad, miejsce.sciezka) from blad
+    return False
+
+
+def _przenies_wpis(stos: contextlib.ExitStack, zrodlo: Wpis, miejsce: Miejsce, zasady: ZasadyKosza, termin: float) -> dict[str, Any]:
     if _na_innym_dysku(zrodlo, miejsce.katalog):
-        return _przenies_kopiujac(zrodlo, miejsce, zasady, termin)
+        return _przenies_kopiujac(stos, zrodlo, miejsce, zasady, termin)
     if miejsce.zamien:
         zastap_wskazany(miejsce, zasady, None)
+    wynik = {"status": "przeniesiono", "sciezka": zrodlo.sciezka, "cel": miejsce.sciezka}
     try:
         przemianuj_bez_nadpisania(zrodlo.dostep, miejsce.dostep)
     except OSError as blad:
         if blad.errno != errno.EXDEV:
             raise eksplorator._odmowa_systemu(blad, miejsce.sciezka) from blad
-        # Dwa montowania wiązane jednego dysku: tego samego urządzenia, ale bez wspólnego przemianowania; zostaje kopia.
-        return _przenies_kopiujac(zrodlo, Miejsce(miejsce.katalog, miejsce.nazwa, False), zasady, termin)
-    return {"status": "przeniesiono", "sciezka": zrodlo.sciezka, "cel": miejsce.sciezka}
+        if przemianuj_przez_wspolne_montowanie(zrodlo, miejsce):
+            return wynik
+        return _przenies_kopiujac(stos, zrodlo, Miejsce(miejsce.katalog, miejsce.nazwa, False), zasady, termin)
+    return wynik
 
 
 def przenies(parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korzen]) -> dict[str, Any]:
@@ -321,7 +368,7 @@ def przenies(parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korz
             return {"sciezka": zrodlo.sciezka, **miejsce}
         if miejsce.zamien:
             sprawdz_zamiane(zrodlo, miejsce)
-        return _przenies_wpis(zrodlo, miejsce, zasady, termin) | ({"zastapiono": True} if miejsce.zamien else {})
+        return _przenies_wpis(stos, zrodlo, miejsce, zasady, termin) | ({"zastapiono": True} if miejsce.zamien else {})
 
 
 def kopiuj(parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korzen]) -> dict[str, Any]:
@@ -340,7 +387,7 @@ def kopiuj(parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korzen
         if miejsce.zamien:
             sprawdz_zamiane(zrodlo, miejsce)
         tymczasowy = skopiuj_obok(zrodlo.dostep, katalog.dostep(), miejsce.nazwa, czynnosc="skopiować", prefiks=".danaco-kopiowanie",
-                                  zniknelo=lambda: _zniknelo(zrodlo.sciezka), porownaj=False, jeden_system=True, termin=termin,
+                                  zniknelo=lambda: _zniknelo(zrodlo.sciezka), stos=stos, porownaj=False, jeden_system=True, termin=termin,
                                   katalog_opis=katalog.rzeczywista, po_kopii=lambda sciezka: zdejmij_bity_specjalne(sciezka, termin))
         if miejsce.zamien:
             zastap_wskazany(miejsce, zasady, tymczasowy)

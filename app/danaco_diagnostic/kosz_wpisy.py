@@ -10,6 +10,7 @@ serwerze wskazanym przez stronę. Ścieżki wpisów są sprawdzane przed każdym
 bez dowiązań w drodze i bez `..`. Zwykłe operacje zmieniające pliki są wobec kosza odrzucane (kosz jest tylko do odczytu).
 """
 
+import contextlib
 import ctypes
 import errno
 import math
@@ -40,6 +41,9 @@ MAKS_ROZMIARY = 40
 LIMIT_KOPIOWANIA_S = 3600
 LIMIT_USUWANIA_S = 600
 LIMIT_SPRZATANIA_S = 60
+NAZWA_KATALOGU_ROBOCZEGO = ".danaco-diagnostic-robocze"
+TRYB_KATALOGU_ROBOCZEGO = 0o700
+FLAGI_KATALOGU_ROBOCZEGO = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 ZAPAS_MIEJSCA_B = 1024 ** 3
 WIEK_DOMYSLNY_MIN = 1440
 OKRES_CZYSZCZENIA_S = 86400
@@ -384,15 +388,64 @@ def _usun_na_stale(sciezka: str, limit_s: float = LIMIT_USUWANIA_S) -> None:
         _uruchom(["/usr/bin/rm", "-rf", "--", sciezka], limit_s)
 
 
+def _punkt_montowania_katalogu(rzeczywisty: str, urzadzenie: int) -> str | None:
+    """Punkt montowania, na którym leży `rzeczywisty` (najgłębszy z tego samego urządzenia), albo None."""
+    wybrany: str | None = None
+    for dev, _, punkt in _odczyt_montowan():
+        if dev == urzadzenie and (rzeczywisty == punkt or rzeczywisty.startswith(punkt.rstrip("/") + "/")) and (wybrany is None or len(punkt) >= len(wybrany)):
+            wybrany = punkt
+    return wybrany
+
+
+def prywatny_katalog_roboczy(stos: contextlib.ExitStack, katalog_docelowy: str) -> str | None:
+    """Prywatny katalog roboczy (`<punkt montowania>/.danaco-diagnostic-robocze`, 0700, właściciel proces) na tym samym montowaniu co
+    `katalog_docelowy`; zwraca ścieżkę przez otwarty deskryptor (zamykany ze `stos`) albo None, gdy nie da się go bezpiecznie
+    mieć. Kopia powstaje tu, a nie w katalogu docelowym, bo tam konto z zapisem mogłoby w trakcie `cp` podmienić katalog
+    tymczasowy na dowiązanie. Katalog, który istnieje, ale nie jest naszym katalogiem 0700 (albo jest dowiązaniem), nie jest używany."""
+    try:
+        rzeczywisty = os.path.realpath(katalog_docelowy)
+        urzadzenie = os.stat(rzeczywisty).st_dev
+        punkt = _punkt_montowania_katalogu(rzeczywisty, urzadzenie)
+        if punkt is None:
+            return None
+        with contextlib.ExitStack() as lokalny:
+            punkt_fd = os.open(punkt, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+            lokalny.callback(os.close, punkt_fd)
+            if os.fstat(punkt_fd).st_dev != urzadzenie:
+                return None
+            with contextlib.suppress(FileExistsError):
+                os.mkdir(NAZWA_KATALOGU_ROBOCZEGO, TRYB_KATALOGU_ROBOCZEGO, dir_fd=punkt_fd)
+            roboczy_fd = os.open(NAZWA_KATALOGU_ROBOCZEGO, FLAGI_KATALOGU_ROBOCZEGO, dir_fd=punkt_fd)
+            st = os.fstat(roboczy_fd)
+            if st.st_uid != os.geteuid() or stat.S_IMODE(st.st_mode) != TRYB_KATALOGU_ROBOCZEGO or st.st_dev != urzadzenie:
+                os.close(roboczy_fd)
+                return None
+            stos.callback(os.close, roboczy_fd)
+            return f"/proc/{os.getpid()}/fd/{roboczy_fd}"
+    except OSError:
+        return None
+
+
+def _wymagaj_zapisu_tylko_dla_wlasciciela(katalog_docelowy: str, opis: str) -> None:
+    """Bez prywatnego katalogu roboczego kopia powstaje w katalogu docelowym, co jest bezpieczne tylko wtedy, gdy nikt poza
+    kontem procesu nie może w nim zapisywać."""
+    st = os.stat(katalog_docelowy)
+    if st.st_uid != os.geteuid() or st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        raise BladPliku("katalog-niebezpieczny", f"Nie można bezpiecznie skopiować do {opis}: katalog jest zapisywalny dla innych kont, a na tym dysku nie da się założyć prywatnego katalogu roboczego.")
+
+
 def skopiuj_obok(zrodlo: str, katalog_docelowy: str, nazwa: str, *, czynnosc: str, prefiks: str, zniknelo: Callable[[], BladPliku],
-                 porownaj: bool = True, jeden_system: bool = False, termin: float | None = None, katalog_opis: str | None = None,
-                 po_kopii: Callable[[str], None] | None = None) -> str:
-    """Kopia drzewa obok miejsca docelowego pod nazwą tymczasową (właściciel, prawa, czasy i atrybuty zachowane); zwraca jej
-    ścieżkę. Kopiuje dopiero po sprawdzeniu miejsca; z `porownaj` po kopii porównuje drzewo ze źródłem (niepełna kopia to błąd),
-    z `jeden_system` nie wchodzi na inne systemy plików. `czynnosc` (np. „przywrócić”) i `katalog_opis` (ścieżka do pokazania
-    zamiast `katalog_docelowy`, np. gdy ten jest ścieżką przez deskryptor) trafiają do komunikatów. Jeden `termin` (czas
-    `time.monotonic()`, domyślnie godzina od teraz) obejmuje liczenie rozmiaru, `cp` i porównanie drzew; po jego przekroczeniu
-    plik tymczasowy jest usuwany, a odmowa ma kod `limit-czasu`. `po_kopii` dostaje ścieżkę kopii przed porównaniem drzew."""
+                 stos: contextlib.ExitStack, porownaj: bool = True, jeden_system: bool = False, termin: float | None = None,
+                 katalog_opis: str | None = None, po_kopii: Callable[[str], None] | None = None) -> str:
+    """Kopia drzewa (właściciel, prawa, czasy i atrybuty zachowane) pod nazwą tymczasową w prywatnym katalogu roboczym na
+    montowaniu `katalog_docelowy` (`prywatny_katalog_roboczy`); zwraca jej ścieżkę, ważną do zamknięcia `stos`. Kopię trzeba potem
+    przemianować do celu (ten sam system plików). Gdy prywatnego katalogu nie da się mieć, kopia powstaje w katalogu docelowym,
+    ale tylko jeśli zapis do niego ma wyłącznie konto procesu (inaczej `katalog-niebezpieczny`). Kopiuje po sprawdzeniu miejsca;
+    z `porownaj` porównuje drzewo ze źródłem (niepełna kopia to błąd), z `jeden_system` nie wchodzi na inne systemy plików.
+    `czynnosc` (np. „przywrócić”) i `katalog_opis` (ścieżka do pokazania zamiast `katalog_docelowy`) trafiają do komunikatów. Jeden
+    `termin` (czas `time.monotonic()`, domyślnie godzina od teraz) obejmuje liczenie rozmiaru, `cp` i porównanie drzew; po jego
+    przekroczeniu plik tymczasowy jest usuwany, a odmowa ma kod `limit-czasu`. `po_kopii` dostaje ścieżkę kopii przed
+    porównaniem drzew; jego błąd przerywa operację i usuwa kopię. Typ kopii musi zgadzać się z typem źródła."""
     termin = time.monotonic() + LIMIT_KOPIOWANIA_S if termin is None else termin
     if time.monotonic() > termin:
         raise BladPliku("limit-czasu", f"Kopiowanie {nazwa} trwa zbyt długo.")
@@ -407,13 +460,17 @@ def skopiuj_obok(zrodlo: str, katalog_docelowy: str, nazwa: str, *, czynnosc: st
     wolne = os.statvfs(katalog_docelowy)
     if potrzeba + ZAPAS_MIEJSCA_B > wolne.f_bavail * wolne.f_frsize:
         raise BladPliku("brak-miejsca", f"Za mało miejsca na dysku w {katalog_opis or katalog_docelowy}, żeby {czynnosc} {nazwa}. Zwolnij miejsce i spróbuj jeszcze raz.")
-    tymczasowy = os.path.join(katalog_docelowy, f"{prefiks}-{os.getpid()}-{secrets.token_hex(4)}")
+    roboczy = prywatny_katalog_roboczy(stos, katalog_docelowy)
+    if roboczy is None:
+        _wymagaj_zapisu_tylko_dla_wlasciciela(katalog_docelowy, katalog_opis or katalog_docelowy)
+        roboczy = katalog_docelowy
+    tymczasowy = os.path.join(roboczy, f"{prefiks}-{os.getpid()}-{secrets.token_hex(4)}")
     polecenie = ["/usr/bin/cp", "-a", "--reflink=auto", *(["--one-file-system"] if jeden_system else []), "--", zrodlo, tymczasowy]
     try:
         wynik = _uruchom(polecenie, max(1.0, termin - time.monotonic()))
         if not os.path.lexists(zrodlo):
             raise zniknelo()
-        if wynik.returncode != 0:
+        if wynik.returncode != 0 or stat.S_IFMT(os.lstat(tymczasowy).st_mode) != stat.S_IFMT(st.st_mode):
             raise BladPliku("kopiowanie-nieudane", f"Nie udało się skopiować {nazwa}.")
         if po_kopii is not None:
             po_kopii(tymczasowy)
@@ -428,8 +485,8 @@ def skopiuj_obok(zrodlo: str, katalog_docelowy: str, nazwa: str, *, czynnosc: st
     return tymczasowy
 
 
-def _skopiuj(wpis: Wpis, katalog_docelowy: str, nazwa: str) -> str:
-    return skopiuj_obok(wpis.sciezka, katalog_docelowy, nazwa, czynnosc="przywrócić", prefiks=".danaco-przywracanie", zniknelo=_wpis_zniknal)
+def _skopiuj(wpis: Wpis, katalog_docelowy: str, nazwa: str, stos: contextlib.ExitStack) -> str:
+    return skopiuj_obok(wpis.sciezka, katalog_docelowy, nazwa, czynnosc="przywrócić", prefiks=".danaco-przywracanie", zniknelo=_wpis_zniknal, stos=stos)
 
 
 def _utworz_katalogi(katalog: str, wpis: os.stat_result) -> None:
@@ -483,7 +540,7 @@ def nowa_nazwa(nazwa: str, katalog: str, jest_plikiem: bool, teraz: datetime, sl
         numer += 1
 
 
-def _przywroc_wpis(wpis: Wpis, konflikt: str, zasady: ZasadyKosza, korzenie: list[Korzen]) -> dict[str, Any]:
+def _przywroc_wpis(wpis: Wpis, konflikt: str, zasady: ZasadyKosza, korzenie: list[Korzen], stos: contextlib.ExitStack) -> dict[str, Any]:
     st = os.lstat(wpis.sciezka)
     katalog = wpis.katalog_zrodlowy
     cel = wpis.zrodlo
@@ -503,7 +560,7 @@ def _przywroc_wpis(wpis: Wpis, konflikt: str, zasady: ZasadyKosza, korzenie: lis
     pary = sciezki_jednego_montowania(wpis.sciezka, katalog, nazwa_celu)
     tymczasowy: str | None = None
     if pary is None:
-        tymczasowy = _skopiuj(wpis, katalog, nazwa_celu)
+        tymczasowy = _skopiuj(wpis, katalog, nazwa_celu, stos)
         zrodlo_ruchu, cel_ruchu = tymczasowy, cel
     else:
         zrodlo_ruchu, cel_ruchu = pary
@@ -515,7 +572,7 @@ def _przywroc_wpis(wpis: Wpis, konflikt: str, zasady: ZasadyKosza, korzenie: lis
         if tymczasowy is not None:
             _usun_na_stale(tymczasowy)
         elif blad.errno == errno.EXDEV or (blad.errno == errno.ENOENT and os.path.lexists(wpis.sciezka)):
-            return _przywroc_kopiujac(wpis, cel)
+            return _przywroc_kopiujac(wpis, cel, stos)
         if not os.path.lexists(wpis.sciezka):
             raise _wpis_zniknal() from blad
         raise eksplorator._odmowa_systemu(blad, cel) from blad
@@ -530,9 +587,9 @@ def _przywroc_wpis(wpis: Wpis, konflikt: str, zasady: ZasadyKosza, korzenie: lis
     return wynik
 
 
-def _przywroc_kopiujac(wpis: Wpis, cel: str) -> dict[str, Any]:
+def _przywroc_kopiujac(wpis: Wpis, cel: str, stos: contextlib.ExitStack) -> dict[str, Any]:
     """Droga awaryjna: przemianowanie zgłosiło EXDEV mimo wspólnego dysku, więc wpis jest kopiowany."""
-    tymczasowy = _skopiuj(wpis, os.path.dirname(cel), os.path.basename(cel))
+    tymczasowy = _skopiuj(wpis, os.path.dirname(cel), os.path.basename(cel), stos)
     try:
         przemianuj_bez_nadpisania(tymczasowy, cel)
     except OSError as blad:
@@ -571,7 +628,8 @@ def przywroc(parametry: dict[str, Any], glowny: Path | None, zasady: ZasadyKosza
     wyniki = []
     for tekst in wpisy:
         try:
-            wyniki.append({"wpis": tekst, **_przywroc_wpis(odczytaj_wpis(tekst, korzenie), konflikt, zasady, korzenie)})
+            with contextlib.ExitStack() as stos:
+                wyniki.append({"wpis": tekst, **_przywroc_wpis(odczytaj_wpis(tekst, korzenie), konflikt, zasady, korzenie, stos)})
         except BladPliku as blad:
             wyniki.append(_wynik_bledu(tekst, blad))
         except FileNotFoundError:

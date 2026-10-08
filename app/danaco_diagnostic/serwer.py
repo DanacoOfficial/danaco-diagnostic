@@ -125,6 +125,7 @@ STATUSY_BLEDOW = {
     "to-samo-miejsce": HTTPStatus.CONFLICT,
     "cel-w-zrodle": HTTPStatus.CONFLICT,
     "punkt-montowania": HTTPStatus.CONFLICT,
+    "katalog-niebezpieczny": HTTPStatus.FORBIDDEN,
     "program-przestarzaly": HTTPStatus.BAD_GATEWAY,
     "podglad-niewazny": HTTPStatus.CONFLICT,
     "uprawnienia-rodzaj": HTTPStatus.CONFLICT,
