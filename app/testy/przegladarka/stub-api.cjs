@@ -410,7 +410,11 @@ function przygotowanie(cialo) {
     szczegoly: zatrzymanie
       ? [{ etykieta: "Stan", wartosc: "działa" }, { etykieta: "Zatrzymają się razem z nią", wartosc: "danaco-worker-probny.service" }, { etykieta: "Witryny kierujące do niej ruch", wartosc: "panel.example.pl" }]
       : [{ etykieta: "Stan", wartosc: "dziala" }],
-    potwierdzenie_dodatkowe: restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" }
+    potwierdzenie_dodatkowe: cialo && cialo.akcja === "dodaj-regule-zapory" ? { wpisz: String(cialo.cel.port), tekst: "Aby potwierdzić otwarcie portu w zaporze, wpisz numer portu: " + cialo.cel.port }
+      : cialo && cialo.akcja === "usun-regule-zapory" ? { wpisz: "usuń regułę", tekst: "Aby potwierdzić usunięcie reguły zapory, wpisz słowa: usuń regułę" }
+      : cialo && (cialo.akcja === "zatrzymaj-kontener" || (cialo.akcja === "restartuj-kontener" && cialo.cel.kontener === "nexus-api-1")) ? { wpisz: cialo.cel.kontener, tekst: "Aby potwierdzić operację na kontenerze, wpisz jego nazwę: " + cialo.cel.kontener }
+      : cialo && cialo.akcja === "dodaj-konto-do-grupy" && ["sudo", "docker"].includes(cialo.cel.grupa) ? { wpisz: cialo.cel.konto, tekst: "Aby potwierdzić nadanie uprawnień administracyjnych, wpisz nazwę konta: " + cialo.cel.konto }
+      : restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" }
       : (cialo && cialo.akcja === "usun-obcy-klucz" ? { wpisz: "usuń klucz", tekst: "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz" }
         : (zKluczami ? { wpisz: "klucze", tekst: "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze" } : null)),
     wygasa_s: scenariusz.wygasa_s,
@@ -459,6 +463,128 @@ function szczegolyZadania(cialo) {
   ];
   return { ok: true, zadanie: cialo.zadanie, usluga: cialo.zadanie.replace(".timer", ".service"), przebiegi: scenariusz.zadania === "pusty" ? [] : przebiegi, dziennik: scenariusz.zadania === "pusty" ? [] : dziennik,
     dziennik_przebieg: "a".repeat(32), pobrano: czas(0) };
+}
+
+// Zarządzanie serwerem: odczyty na żądanie (konta, zapora, dziennik, kontenery, witryny, dyski) w kształcie odpowiedzi usługi.
+const iso0 = (minuty) => new Date(Date.now() - minuty * 60000).toISOString().replace(/\.\d+Z$/, "Z");
+function kontaProbne() {
+  const konto = (nazwa, uid, pola) => Object.assign({
+    nazwa, uid, grupa_glowna: nazwa, grupy: [], powloka: "/bin/bash", dom: "/home/" + nazwa, powloka_logowania: true, zablokowane: false, haslo: "ustawione",
+    ostatnie_logowanie: null, ostatnie_logowanie_zrodlo: null, klucze: 0, klucze_w_obszarze_dostep: false, powod_ochrony: null,
+  }, pola);
+  return {
+    konta: [
+      konto("root", 0, { grupa_glowna: "root", powod_ochrony: "Konto właściciela serwera (root, admin, agent) jest chronione.", klucze: 1, klucze_w_obszarze_dostep: true, haslo: "brak" }),
+      konto("admin", 1001, { grupy: ["docker", "sudo", "programy-zapis"], powod_ochrony: "Konto właściciela serwera (root, admin, agent) jest chronione.", klucze: 9, klucze_w_obszarze_dostep: true, ostatnie_logowanie: iso0(30), ostatnie_logowanie_zrodlo: "192.0.2.50" }),
+      konto("anna-kowalska", 1005, { grupy: ["docker", "druzyna"], klucze: 2, ostatnie_logowanie: iso0(60 * 30), ostatnie_logowanie_zrodlo: "198.51.100.7" }),
+      konto("jan", 1006, { powloka: "/usr/sbin/nologin", powloka_logowania: false, zablokowane: true, haslo: "brak" }),
+      konto("danaco-nexus-2-languagetool", 64283, { powloka: "/usr/sbin/nologin", powloka_logowania: false, powod_ochrony: "Konto usługi Danaco jest chronione." }),
+    ],
+    grupy: [
+      { nazwa: "docker", gid: 116, czlonkowie: ["admin", "anna-kowalska"], wrazliwa: true }, { nazwa: "druzyna", gid: 1100, czlonkowie: ["anna-kowalska"], wrazliwa: false },
+      { nazwa: "sudo", gid: 27, czlonkowie: ["admin"], wrazliwa: true, zablokowana: true, powod_blokady: "Grupa sudo daje uprawnienia administratora (wpis w sudoers), więc jej członków zmienia się tylko ręcznie na serwerze." }, { nazwa: "programy-zapis", gid: 978, czlonkowie: ["admin"], wrazliwa: false },
+    ],
+    powloki: ["/bin/bash", "/bin/sh", "/usr/sbin/nologin"], pobrano: iso0(0),
+  };
+}
+function zaporaProbna() {
+  const regula = (numery, cel, zrodlo, komentarz, pola) => Object.assign({
+    id: `${cel} | ALLOW IN | ${zrodlo} | ${komentarz || ""}`, numery, cel, dzialanie: "ALLOW", kierunek: "IN", zrodlo, komentarz: komentarz || null,
+    port: (cel.match(/^(\d+)/) || [])[1] || null, protokol: (cel.match(/\/(tcp|udp)/) || [])[1] || null, interfejs: (cel.match(/ on (\S+)/) || [])[1] || null, ipv4: true, ipv6: true, powod_ochrony: null,
+    cel_opis: cel.replace(/\s+on\s+(\S+)/, " na łączu $1"), zrodlo_opis: zrodlo === "Anywhere" ? "każdy adres" : zrodlo,
+  }, pola);
+  return {
+    aktywna: scenariusz.zapora !== "wylaczona", domyslne: { incoming: "deny", outgoing: "allow", routed: "deny", logowanie: "on (low)" },
+    reguly: scenariusz.zapora === "wylaczona" ? [] : [
+      regula([1, 8], "22/tcp", "Anywhere", null, { powod_ochrony: "Reguła obejmuje port SSH, więc jest chroniona: bez niej nie dałoby się połączyć z serwerem." }),
+      regula([2, 9], "80/tcp", "Anywhere", "Caddy HTTP"), regula([3, 10], "443/tcp", "Anywhere", "Caddy HTTPS"),
+      regula([4], "51820/udp", "Anywhere", "WireGuard siec prywatna", { ipv6: false, powod_ochrony: "Reguła dotyczy WireGuard albo sieci prywatnej serwerów, więc jest chroniona: bez niej serwery straciłyby ze sobą łączność." }),
+      regula([5, 11], "9180/tcp on danaco-vrack", "Anywhere", "danaco-diagnostic", { powod_ochrony: "Reguła obejmuje port diagnostyki, więc jest chroniona: bez niej strona nie byłaby dostępna w sieci prywatnej." }),
+      regula([6], "25/tcp", "198.51.100.0/24", "poczta z biura", { ipv6: false }),
+    ],
+    pobrano: iso0(0),
+  };
+}
+function dziennikProbny(p) {
+  const wszystkie = [];
+  for (let i = 0; i < 230; i += 1) {
+    const priorytet = i % 17 === 0 ? 3 : (i % 7 === 0 ? 4 : 6);
+    wszystkie.push({
+      czas: iso0(i * 0.5), priorytet, poziom: priorytet <= 3 ? "blad" : (priorytet === 4 ? "uwaga" : "info"), zrodlo: i % 3 === 0 ? "ssh.service" : "danaco-diagnostic.service", pid: String(1000 + i),
+      tekst: i === 2 ? "<img src=x onerror=window.__xss=1> wpis z kodem HTML" : (i === 4 ? "uwierzytelnienie password=••• zakończone" : `wpis próbny numer ${i}`),
+    });
+  }
+  const strona = Number.isInteger(p.strona) ? p.strona : 1;
+  const wybrane = wszystkie.filter((w) => (!p.jednostka || w.zrodlo === p.jednostka) && w.priorytet <= (Number.isInteger(p.poziom) ? p.poziom : 7) && (!p.szukaj || w.tekst.toLowerCase().includes(String(p.szukaj).toLowerCase())));
+  const koniec = p.kotwica || iso0(0);
+  return { wpisy: wybrane.slice((strona - 1) * 100, strona * 100), strona, jest_wiecej: wybrane.length > strona * 100, kotwica: koniec, zakres: { od: iso0(60), do: koniec }, pobrano: iso0(0) };
+}
+function dziennikKontenera(p) {
+  const wszystkie = [];
+  for (let i = 0; i < 300; i += 1) {
+    wszystkie.push({ czas: iso0((300 - i) * 0.1), strumien: i % 9 === 0 ? "stderr" : "stdout", tekst: i === 3 ? "połączenie z bazą token=••• odrzucone" : `wiersz kontenera numer ${i}` });
+  }
+  const pasujace = wszystkie.filter((w) => !p.szukaj || w.tekst.toLowerCase().includes(String(p.szukaj).toLowerCase()));
+  return { kontener: p.kontener, wiersze: pasujace.slice(-(Number.isInteger(p.wiersze) ? p.wiersze : 200)), pobrano: iso0(0) };
+}
+function witrynyProbne() {
+  const cert = (host, dni, pola) => Object.assign({ host, stan: dni < 0 ? "krytyczne" : (dni < 14 ? "uwaga" : "ok"), komunikat: null, wazny_do: iso0(-dni * 1440), dni, wystawca: "YE1" }, pola);
+  const witryna = (adresy, plik, rodzaj, cel, certyfikaty) => ({ adresy, plik, rodzaj, cel, certyfikaty });
+  return {
+    witryny: [
+      witryna(["http://127.0.0.1:8079"], "Caddyfile", "odpowiedz", null, []),
+      witryna(["app.example.pl", "www.example.pl"], "aplikacja.caddy", "proxy", "127.0.0.1:8100", [cert("app.example.pl", 9), cert("www.example.pl", 71)]),
+      witryna(["stara.example.pl"], "stara.caddy", "pliki", null, [cert("stara.example.pl", -3)]),
+      witryna(["poczta.example.pl"], "poczta.caddy", "przekierowanie", null, [cert("poczta.example.pl", 0, { stan: "blad", dni: null, wazny_do: null, wystawca: null, komunikat: "Brama nie podała certyfikatu (TimeoutError)." })]),
+      witryna(["zdrowa.example.pl"], "zdrowa.caddy", "proxy", "unix//run/zdrowa.sock", [cert("zdrowa.example.pl", 81)]),
+    ],
+    pobrano: iso0(0), prog_dni: 14,
+  };
+}
+let pomiarKatalogu = null;
+function montowaniaProbne() {
+  const GIB = 1024 ** 3;
+  const m = (cel, zrodlo, typ, opcje, rozmiar, uzyte, pola) => Object.assign({
+    cel, zrodlo, typ, opcje, tylko_odczyt: opcje.split(",").includes("ro"), wirtualny: false, rozmiar_b: rozmiar, uzyte_b: uzyte, wolne_b: rozmiar === null ? null : rozmiar - uzyte,
+    uzycie_proc: rozmiar ? Math.round((uzyte / rozmiar) * 1000) / 10 : null,
+  }, pola);
+  return {
+    montowania: [
+      m("/", "/dev/md3", "ext4", "rw,relatime,stripe=256", 29 * GIB, 15 * GIB), m("/boot", "/dev/md2", "ext4", "ro,noexec,relatime", 1 * GIB, 0.5 * GIB),
+      m("/danaco", "/dev/md4", "xfs", "rw,relatime,noexec", 3000 * GIB, 900 * GIB), m("/mnt/udzial-komputera-z-bardzo-dluga-nazwa", "//192.0.2.20/dokumenty", "cifs", "rw,relatime,vers=3.1.1", 500 * GIB, 120 * GIB),
+      m("/sys", "sysfs", "sysfs", "rw,nosuid,nodev,noexec", 0, 0, { wirtualny: true }), m("/proc", "proc", "proc", "rw,nosuid", 0, 0, { wirtualny: true }),
+    ],
+    pominiete: 29, pobrano: iso0(0),
+  };
+}
+function pomiarProbny(cialo, rodzaj) {
+  const p = cialo.parametry || {};
+  if (rodzaj === "start") {
+    if (p.sciezka === "/nie-ma") return { ok: false, kod: "nie-katalog", komunikat: "Tej ścieżki nie ma na serwerze albo nie jest katalogiem." };
+    pomiarKatalogu = { id: "0123456789ab", sciezka: p.sciezka, wywolania: 0 };
+    return { ok: true, id: pomiarKatalogu.id, sciezka: p.sciezka, limit_s: 90 };
+  }
+  if (!pomiarKatalogu || p.id !== pomiarKatalogu.id) return { ok: false, kod: "nie-ma", komunikat: "Tego pomiaru nie ma już na serwerze. Uruchom go jeszcze raz." };
+  pomiarKatalogu.wywolania += 1;
+  const trwa = pomiarKatalogu.wywolania < 2;
+  const GIB = 1024 ** 3;
+  return {
+    ok: true, id: pomiarKatalogu.id, sciezka: pomiarKatalogu.sciezka, trwa, przerwany: !trwa && pomiarKatalogu.sciezka === "/dlugi", razem_b: trwa ? null : 10 * GIB, bezposrednio_b: trwa ? null : 1 * GIB,
+    wpisy: trwa ? [] : [{ sciezka: pomiarKatalogu.sciezka + "/projekty", rozmiar_b: 6 * GIB }, { sciezka: pomiarKatalogu.sciezka + "/kosz", rozmiar_b: 2.5 * GIB }, { sciezka: pomiarKatalogu.sciezka + "/pamiec-podreczna", rozmiar_b: 0.5 * GIB }], pobrano: iso0(0),
+  };
+}
+function odczytZarzadzania(cialo) {
+  switch (cialo && cialo.odczyt) {
+    case "konta": return Object.assign({ ok: true }, kontaProbne());
+    case "zapora": return Object.assign({ ok: true }, zaporaProbna());
+    case "witryny": return Object.assign({ ok: true }, witrynyProbne());
+    case "montowania": return Object.assign({ ok: true }, montowaniaProbne());
+    case "pomiar-start": return pomiarProbny(cialo, "start");
+    case "pomiar-wynik": return pomiarProbny(cialo, "wynik");
+    case "kontener-dziennik": return Object.assign({ ok: true }, dziennikKontenera(cialo.parametry || {}));
+    case "dziennik": return Object.assign({ ok: true }, dziennikProbny(cialo.parametry || {}));
+    default: return { ok: false, kod: "zle-zadanie", komunikat: "Nieznany odczyt." };
+  }
 }
 
 function wykonanie(zadanie, wynik, cialo) {
@@ -553,6 +679,7 @@ http.createServer((zadanie, wynik) => {
         noweStareKatalogi();
         urzadzeniaPush = [];
         kluczeUrzadzen = [];
+        pomiarKatalogu = null;
         poczta = nowyStanPoczty();
         licznik = { przygotuj: 0, wykonaj: 0, stan: 0, szczegoly: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
@@ -589,6 +716,14 @@ http.createServer((zadanie, wynik) => {
         if (scenariusz.zadania === "nieznane") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "zadanie-nieznane", komunikat: "Zadania nie ma na tym serwerze." });
         if (scenariusz.zadania === "zerwij") return zadanie.socket.destroy();
         return odpowiedz(zadanie, wynik, 200, szczegolyZadania(cialo));
+      case "/api/zarzadzanie/odczyt": {
+        licznik.odczytyZarzadzania = (licznik.odczytyZarzadzania || 0) + 1;
+        licznik.ostatniOdczytZarzadzania = cialo;
+        if (scenariusz.zarzadzanie === "blad") return odpowiedz(zadanie, wynik, 502, { ok: false, kod: "serwer-niedostepny", komunikat: "Brak połączenia SSH z serwerem danaco-server." });
+        if (scenariusz.zarzadzanie === "zerwij") return zadanie.socket.destroy();
+        const dane = odczytZarzadzania(cialo);
+        return odpowiedz(zadanie, wynik, dane.ok ? 200 : 400, dane);
+      }
       case "/api/akcje/dziennik":
         licznik.dziennik += 1;
         if (scenariusz.dziennik === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Wewnętrzny błąd." });

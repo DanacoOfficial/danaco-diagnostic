@@ -6,7 +6,7 @@ otwarty z dysku i w trybie na żywo na wszystkich trasach (`#/…`), przejścia 
 filtr, liczba wierszy), stopniowe „Pokaż więcej”, brak poziomego przewijania, wystających tabel, przyciętych komórek,
 ściśniętej kolumny z nazwą i nakładania w nagłówku przy 400, 820, 1366 i 1920 px przy jasnym i ciemnym ustawieniu systemu (strona ma tylko jasny wygląd) oraz przy szerokościach
 pośrednich 560–1460 px (stan próbny ma długie nazwy kontenerów jak na danaco-nexus), osadzone kroje, okna potwierdzenia
-wszystkich napraw, historię napraw, zadania zaplanowane (lista z filtrami, szczegóły z historią przebiegów i dziennikiem, uruchomienie, włączanie i wyłączanie), dymki z opisami,
+wszystkich napraw, historię napraw, zadania zaplanowane (lista z filtrami, szczegóły z historią przebiegów i dziennikiem, uruchomienie, włączanie i wyłączanie), dymki z opisami, zarządzanie serwerem (konta, zapora, dzienniki, kontenery, witryny i dyski z odczytami na żądanie),
 kosz w eksploratorze (lista, sortowanie, filtry, przywracanie, konflikt nazw, usuwanie na stałe, podgląd tylko do odczytu, układ w telefonie),
 okno uprawnień (odczyt, prawa i zapis ósemkowy, ACL, rekurencja z podglądem i drugim potwierdzeniem, wiele wpisów, odmowa dla plików systemowych, telefon, dostępność),
 edytor plików (przycisk „Edytuj”, nowy plik, kolorowanie składni, szukaj i zamień, cofnij, Ctrl+S, ostrzeżenie o niezapisanych zmianach, konflikt, limit 2 MiB, tryb awaryjny bez pakietu, dostępność),
@@ -26,7 +26,7 @@ Konto `admin` przy weryfikacji strony; test jest pomijany w środowisku bez prze
 | `README.md` | ten opis | admin | tak |
 | `scenariusze.cjs` | scenariusze Playwright: trasy, przejścia, listy, układ, jasny wygląd, kroje, okna napraw, dymki, klawiatura, dane, dostępność | admin | tak |
 | `dostep-probny.json` | odpowiedzi „sprawdź dostęp” (warianty nie-zapisany, zgodny, roznice) zapisane z prawdziwego kodu; kształt pilnuje `test_dostep.py` | admin | tak |
-| `stub-api.cjs` | atrapa API usługi (pakiet edytora `/edytor.js` i `/_plik` do zmiany pliku poza stroną, `/api/procesy/porzadek` z odpowiedzią z `porzadek.json` zapisanego przez test, `/api/zdrowie`, `/api/stan`, `/api/akcje/dziennik`, `/api/zadania/szczegoly`, `/api/strony/szczegoly` z pliku `szczegoly-stron.json` obok stanu, akcje, pliki, uprawnienia, kosz, powiadomienia, poczta i Cloudflare) dla testu na żywo bez prawdziwej usługi; serwuje też stronę i pliki aplikacji, żeby service worker miał kontekst bezpieczny | admin | tak |
+| `stub-api.cjs` | atrapa API usługi (pakiet edytora `/edytor.js` i `/_plik` do zmiany pliku poza stroną, `/api/procesy/porzadek` z odpowiedzią z `porzadek.json` zapisanego przez test, `/api/zdrowie`, `/api/stan`, `/api/akcje/dziennik`, `/api/zadania/szczegoly`, `/api/strony/szczegoly` z pliku `szczegoly-stron.json` obok stanu, akcje, pliki, uprawnienia, kosz, powiadomienia, poczta, Cloudflare i odczyty zarządzania serwerem) dla testu na żywo bez prawdziwej usługi; serwuje też stronę i pliki aplikacji, żeby service worker miał kontekst bezpieczny | admin | tak |
 | `service-worker.cjs` | test skryptu service workera (push, kliknięcie w powiadomienie, brak połączenia) w Node.js bez przeglądarki; uruchamia go `../test_service_worker.py` | admin | tak |
 
 ## Sprzątanie

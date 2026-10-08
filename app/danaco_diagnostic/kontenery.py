@@ -1,5 +1,6 @@
 """Kontenery Docker: lista z API przez gniazdo uniksowe (stan, zdrowie, od kiedy); pamięć z grup procesów."""
 
+import fnmatch
 import http.client
 import json
 import socket
@@ -8,6 +9,7 @@ from typing import Any
 
 from .kontekst import Kontekst, bezpiecznie
 from .oczyszczanie import oczysc_polecenie
+from .ustawienia import Ustawienia
 
 GNIAZDO_DOCKERA = "/var/run/docker.sock"
 LIMIT_CZASU_S = 5.0
@@ -19,6 +21,11 @@ ZDROWIE = {"healthy": "zdrowy", "unhealthy": "chory", "starting": "uruchamia"}
 PUSTY_CZAS = "0001-01-01T00:00:00Z"
 MAKS_POLECENIE = 300
 MAKS_BLAD = 300
+
+
+def chroniony(ustawienia: Ustawienia, nazwa: str) -> bool:
+    """Czy nazwa kontenera pasuje do wzorca z `kontenery_chronione` (bazy danych, poczta, brama): taki kontener można tylko uruchomić ponownie."""
+    return any(fnmatch.fnmatchcase(nazwa.lower(), wzorzec.lower()) for wzorzec in ustawienia.kontenery_chronione)
 
 
 class _PolaczenieUnixowe(http.client.HTTPConnection):
@@ -110,6 +117,8 @@ def zbierz(k: Kontekst, gniazdo: str = GNIAZDO_DOCKERA) -> dict[str, Any]:
             lista = [_kontener(w, _pobierz(polaczenie, f"/containers/{w['Id']}/json")) for w in wpisy]
         finally:
             polaczenie.close()
+        for kontener in lista:
+            kontener["chroniony"] = chroniony(k.ustawienia, kontener["nazwa"])
         k.nazwy_kontenerow = {w["Id"]: c["nazwa"] for w, c in zip(wpisy, lista, strict=True)}
         return {"dostepne": True, "powod": None, "lista": lista}
 
