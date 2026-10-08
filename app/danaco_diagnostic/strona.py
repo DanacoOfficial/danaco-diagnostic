@@ -84,6 +84,7 @@ def zbuduj_polityke(adresy, skrot_skryptu, skrot_stylu, skrot_edytora=None):
         f"style-src {skrot_stylu}",
         "img-src 'self' data:",
         "font-src data:",
+        "media-src blob:",
         "connect-src " + " ".join(dict.fromkeys(zrodla)),
         "manifest-src 'self'",
         "worker-src 'self'",

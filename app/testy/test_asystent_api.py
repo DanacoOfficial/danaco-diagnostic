@@ -1,0 +1,182 @@
+"""Trasy API asystenta: sesja i źródło żądania, strumień zdarzeń, limity rozmiaru, zatrzymanie oraz mowa."""
+
+import dataclasses
+import json
+from typing import Any
+from unittest import mock
+
+from danaco_diagnostic import asystent
+from danaco_diagnostic.asystent import Asystent
+from danaco_diagnostic.dziennik import Dziennik
+from danaco_diagnostic.ustawienia import Asystent as UstawieniaAsystenta
+from danaco_diagnostic.ustawienia import Mowa
+
+from .test_asystent import BLOK_AKCJI, ProcesProbny, Uruchamiacz, strumien_prosty, tekst_delta, wiersz, wynik_ok
+from .test_serwer import PodstawaSerwera
+
+TRASY_Z_SESJA = (("GET", "/api/asystent/stan", None), ("POST", "/api/asystent/zapytanie", {"pytanie": "a"}), ("POST", "/api/asystent/zatrzymaj", {}),
+                 ("POST", "/api/asystent/mowa", {"tekst": "Dzień dobry."}))
+
+
+class PodstawaApiAsystenta(PodstawaSerwera):
+    def setUp(self) -> None:
+        super().setUp()
+        tokeny = self.katalog / "tokeny"
+        tokeny.mkdir()
+        (tokeny / "konto-1").write_text("sk-ant-oat01-" + "C" * 70, encoding="utf-8")
+        for nazwa in ("claude", "piper", "python-mowy"):
+            (self.katalog / nazwa).write_text("#!/bin/sh\n", encoding="utf-8")
+        ustawienia_asystenta = UstawieniaAsystenta(
+            wlaczony=True, claude=self.katalog / "claude", tokeny=tokeny, katalog_roboczy=self.katalog / "asystent", program=("/opt/program",), ukryte=(),
+            mowa=Mowa(piper=self.katalog / "piper", python_rozpoznawania=self.katalog / "python-mowy"),
+        )
+        self.u_asystenta = dataclasses.replace(self.u, asystent=ustawienia_asystenta)
+        self.uruchamiacz = Uruchamiacz()
+        self.polecenia: list[list[str]] = []
+        zalozenie = mock.patch.object(asystent, "dziennik", Dziennik(wyslij=lambda p, t: None))
+        zalozenie.start()
+        self.addCleanup(zalozenie.stop)
+        self.usluga.asystent = Asystent(lambda: self.u_asystenta, lambda: b'{"serwery": {}}', uruchom=self.uruchamiacz, polecenie=lambda argv, czas: (self.polecenia.append(argv) or (0, "")))
+        self.sesja = self.zaloguj()
+        self.naglowki = {"Origin": "null", "Authorization": "Bearer " + self.sesja}
+
+    def zdarzenia(self, tresc: bytes) -> list[dict[str, Any]]:
+        return [json.loads(blok[6:]) for blok in tresc.decode("utf-8").split("\n\n") if blok.startswith("data: ")]
+
+
+class TestAutoryzacji(PodstawaApiAsystenta):
+    def test_trasy_wymagaja_sesji_nawet_z_adresu_lokalnego(self) -> None:
+        for metoda, sciezka, tresc in TRASY_Z_SESJA:
+            with self.subTest(sciezka=sciezka):
+                status, _, dane = self.json(metoda, sciezka, tresc)
+                self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+                status, _, dane = self.json(metoda, sciezka, tresc, {"Authorization": "Bearer zla-sesja"})
+                self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        status, _, dane = self.json("POST", "/api/asystent/rozpoznaj", surowe=b"RIFFx", naglowki={"Content-Type": "audio/webm"})
+        self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+
+    def test_obce_zrodlo_zadania_jest_odrzucone(self) -> None:
+        for sciezka, tresc in (("/api/asystent/zapytanie", {"pytanie": "a"}), ("/api/asystent/zatrzymaj", {}), ("/api/asystent/mowa", {"tekst": "a"})):
+            status, _, dane = self.json("POST", sciezka, tresc, {"Origin": "http://zly.example", "Authorization": "Bearer " + self.sesja})
+            self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"), sciezka)
+        self.assertEqual(self.uruchamiacz.uzyte, [])
+
+    def test_odczyt_stanu_nie_przedluza_sesji_a_zapytanie_przedluza(self) -> None:
+        wygasa = lambda: self.uw._sesje[self.sesja].wygasa  # noqa: E731
+        przed = wygasa()
+        self.zegar.przesun(600)
+        self.json("GET", "/api/asystent/stan", None, self.naglowki)
+        self.assertEqual(wygasa(), przed)
+        self.zapytanie("POST", "/api/asystent/zapytanie", {"pytanie": "a"}, self.naglowki)
+        self.assertGreater(wygasa(), przed)
+
+
+class TestStanuIZapytania(PodstawaApiAsystenta):
+    def test_stan(self) -> None:
+        status, naglowki, dane = self.json("GET", "/api/asystent/stan", None, self.naglowki)
+        self.assertEqual(status, 200)
+        self.assertEqual((dane["dostepny"], dane["aktywny"], [k["nazwa"] for k in dane["konta"]]), (True, False, ["konto-1"]))
+        self.assertEqual(naglowki["cache-control"], "no-store")
+
+    def test_strumien_zdarzen_z_propozycja_naprawy(self) -> None:
+        tekst = "Zalecam restart.\n\n" + BLOK_AKCJI
+        self.uruchamiacz.procesy = [ProcesProbny([wiersz(type="system", subtype="init", session_id="s"), tekst_delta("Zalecam restart."), wynik_ok(tekst)])]
+        status, naglowki, tresc = self.zapytanie("POST", "/api/asystent/zapytanie", {"pytanie": "Co z Caddy?", "ekran": {"trasa": "#/serwer/danaco-nexus", "tekst": "widok"}}, self.naglowki)
+        self.assertEqual(status, 200)
+        self.assertEqual(naglowki["content-type"], "text/event-stream; charset=utf-8")
+        self.assertEqual(naglowki["cache-control"], "no-store")
+        self.assertEqual(naglowki["access-control-allow-origin"], "null")
+        zdarzenia = self.zdarzenia(tresc)
+        self.assertEqual([z["typ"] for z in zdarzenia], ["start", "konto", "tekst", "koniec"])
+        self.assertEqual(zdarzenia[-1]["propozycje"], [{"serwer": "danaco-nexus", "akcja": "restart-uslugi", "cel": {"jednostka": "danaco-caddy.service"}, "powod": "Usługa się zawiesza."}])
+
+    def test_propozycja_spoza_listy_napraw_nie_dochodzi_do_strony(self) -> None:
+        zla = '```akcja\n{"serwer": "danaco-nexus", "akcja": "rm-rf", "cel": {}}\n```'
+        self.uruchamiacz.procesy = [ProcesProbny(strumien_prosty("Spróbuj." + zla)[:2] + [wynik_ok("Spróbuj.\n" + zla)])]
+        _, _, tresc = self.zapytanie("POST", "/api/asystent/zapytanie", {"pytanie": "a"}, self.naglowki)
+        self.assertEqual(self.zdarzenia(tresc)[-1]["propozycje"], [])
+
+    def test_druga_odpowiedz_naraz_to_409(self) -> None:
+        przebieg = self.usluga.asystent.rozpocznij(asystent.przygotuj_zapytanie({"pytanie": "zajmuje"}))
+        try:
+            status, _, dane = self.json("POST", "/api/asystent/zapytanie", {"pytanie": "b"}, self.naglowki)
+            self.assertEqual((status, dane["kod"]), (409, "asystent-zajety"))
+        finally:
+            przebieg.zakoncz()
+
+    def test_asystent_niedostepny_to_503(self) -> None:
+        self.u_asystenta = dataclasses.replace(self.u, asystent=dataclasses.replace(self.u_asystenta.asystent, wlaczony=False))
+        status, _, dane = self.json("POST", "/api/asystent/zapytanie", {"pytanie": "b"}, self.naglowki)
+        self.assertEqual((status, dane["kod"]), (503, "asystent-niedostepny"))
+        self.assertFalse(self.json("GET", "/api/asystent/stan", None, self.naglowki)[2]["dostepny"])
+
+    def test_zle_zadania(self) -> None:
+        for tresc in ({"pytanie": ""}, {"pytanie": "x" * 4001}, {}, {"pytanie": "a", "rozmowa": "../x"}):
+            status, _, dane = self.json("POST", "/api/asystent/zapytanie", tresc, self.naglowki)
+            self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"), tresc)
+        status, _, dane = self.json("POST", "/api/asystent/zapytanie", None, {**self.naglowki, "Content-Type": "text/plain"}, surowe=b"pytanie")
+        self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+
+    def test_limit_rozmiaru_zapytania_miesci_sie_w_granicy_bramy(self) -> None:
+        self.assertLess(serwer_limit(), 64 * 1024)
+        duze = {"pytanie": "a", "ekran": {"tekst": "ł" * 14000, "okno": "ł" * 3000, "zaznaczenie": "ł" * 1000, "trasa": "#/" + "a" * 280, "tytul": "t" * 200}}
+        self.assertLess(len(json.dumps(duze, ensure_ascii=False).encode("utf-8")), serwer_limit())
+        surowe = json.dumps(duze, ensure_ascii=False).encode("utf-8")
+        status, _, tresc = self.zapytanie("POST", "/api/asystent/zapytanie", surowe=surowe, naglowki={**self.naglowki, "Content-Type": "application/json"})
+        self.assertEqual(status, 200, tresc[:200])
+        status, _, dane = self.json("POST", "/api/asystent/zapytanie", {"pytanie": "a", "ekran": {"tekst": "x" * (serwer_limit() + 10)}}, self.naglowki)
+        self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+
+    def test_zatrzymaj_bez_odpowiedzi_i_z_odpowiedzia(self) -> None:
+        self.assertEqual(self.json("POST", "/api/asystent/zatrzymaj", {}, self.naglowki)[2], {"ok": True, "zatrzymano": False})
+        blokada = __import__("threading").Event()
+        proces = ProcesProbny([wiersz(type="system", subtype="init", session_id="s")], blokuj=blokada)
+        self.uruchamiacz.procesy = [proces]
+        przebieg = self.usluga.asystent.rozpocznij(asystent.przygotuj_zapytanie({"pytanie": "a"}))
+        try:
+            przebieg._proces = proces
+            self.assertEqual(self.json("POST", "/api/asystent/zatrzymaj", {}, self.naglowki)[2], {"ok": True, "zatrzymano": True})
+            self.assertTrue(proces.zabity)
+        finally:
+            przebieg.zakoncz()
+        self.assertIn(["systemctl", "stop", "danaco-diagnostic-asystent.service"], self.polecenia)
+
+
+def serwer_limit() -> int:
+    from danaco_diagnostic import serwer
+    return serwer.MAKS_TRESC_ASYSTENTA_B
+
+
+class TestMowyWApi(PodstawaApiAsystenta):
+    def test_rozpoznawanie_zwraca_tekst(self) -> None:
+        proces = ProcesProbny([])
+        proces.wyjscie_binarne = json.dumps({"tekst": "Jak się ma serwer?"}).encode()
+        self.uruchamiacz.procesy = [proces]
+        status, _, dane = self.json("POST", "/api/asystent/rozpoznaj", surowe=b"RIFF-nagranie", naglowki={**self.naglowki, "Content-Type": "audio/webm"})
+        self.assertEqual((status, dane), (200, {"ok": True, "tekst": "Jak się ma serwer?"}))
+        self.assertTrue(proces.stdin.getvalue().endswith(b"RIFF-nagranie"))
+
+    def test_rozpoznawanie_odrzuca_puste_i_za_duze_nagranie(self) -> None:
+        for tresc in (b"", b"x" * (60 * 1000 + 1)):
+            status, _, dane = self.json("POST", "/api/asystent/rozpoznaj", surowe=tresc, naglowki={**self.naglowki, "Content-Type": "audio/webm"})
+            self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+        self.assertEqual(self.uruchamiacz.uzyte, [])
+
+    def test_rozpoznawanie_z_obcego_zrodla_jest_odrzucone(self) -> None:
+        status, _, dane = self.json("POST", "/api/asystent/rozpoznaj", surowe=b"RIFFx", naglowki={"Origin": "http://zly.example", "Authorization": "Bearer " + self.sesja})
+        self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
+
+    def test_synteza_zwraca_dzwiek_wav(self) -> None:
+        proces = ProcesProbny([])
+        proces.wyjscie_binarne = b"RIFF\x00\x00\x00\x00WAVEdane"
+        self.uruchamiacz.procesy = [proces]
+        status, naglowki, tresc = self.zapytanie("POST", "/api/asystent/mowa", {"tekst": "Dzień dobry."}, self.naglowki)
+        self.assertEqual((status, naglowki["content-type"], tresc[:4]), (200, "audio/wav", b"RIFF"))
+        self.assertEqual(self.zapytanie("POST", "/api/asystent/mowa", {"tekst": 5}, self.naglowki)[0], 400)
+
+    def test_blad_syntezy_to_502(self) -> None:
+        zly = ProcesProbny([], kod=1)
+        zly.wyjscie_binarne = b""
+        self.uruchamiacz.procesy = [zly]
+        status, _, dane = self.json("POST", "/api/asystent/mowa", {"tekst": "Dzień dobry."}, self.naglowki)
+        self.assertEqual((status, dane["kod"]), (502, "mowa-blad"))
