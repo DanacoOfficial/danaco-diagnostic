@@ -29,6 +29,16 @@ from .test_uwierzytelnianie import PodstawaUwierzytelniania
 KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
 
 
+class FalszywyMonitorStron:
+    def szczegoly(self, id_celu: str) -> list[dict[str, Any]]:
+        return [{"droga": "lokalnie", "szereg": [80, None], "przerwy": []}] if id_celu == "https:a.test" else []
+
+
+class FalszywiSasiedziStron:
+    def szczegoly_stron(self, id_celu: str) -> dict[str, list[dict[str, Any]]]:
+        return {"danaco-server": [{"droga": "zewnatrz", "szereg": [90], "przerwy": []}]} if id_celu == "https:a.test" else {}
+
+
 class FalszywaUsluga:
     def __init__(self, ustawienia: Any, akcje: Akcje, uw: Uwierzytelnianie) -> None:
         self.ustawienia = ustawienia
@@ -38,6 +48,8 @@ class FalszywaUsluga:
         self.lokalny: bytes | None = None
         self.zbiorczy: bytes | None = None
         self.html: bytes | None = None
+        self.monitor_stron = FalszywyMonitorStron()
+        self.sasiedzi = FalszywiSasiedziStron()
 
     def akcje_dostepne(self) -> tuple[bool, str | None]:
         return self.uw.dostepnosc()[:2]
@@ -130,6 +142,25 @@ class TestTras(PodstawaSerwera):
         self.usluga.lokalny = b'{"serwer":"danaco-nexus"}'
         self.assertEqual(self.zapytanie("GET", "/api/stan")[2], b'{"serwery":{}}')
         self.assertEqual(self.zapytanie("GET", "/api/stan/lokalny")[2], b'{"serwer":"danaco-nexus"}')
+
+    def test_szczegoly_stron_wymagaja_sesji_i_lacza_serwer_z_drugim(self) -> None:
+        sciezka = "/api/strony/szczegoly?cel=https%3Aa.test"
+        status, _, dane = self.json("GET", sciezka, naglowki={"Origin": "null"})
+        self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        status, _, dane = self.json("GET", sciezka, naglowki={"Origin": "null", "Authorization": "Bearer " + self.zaloguj()})
+        self.assertEqual(status, 200)
+        self.assertEqual(sorted(dane["szczegoly"]), ["danaco-nexus", "danaco-server"])
+        self.assertEqual(dane["szczegoly"]["danaco-nexus"][0]["szereg"], [80, None])
+
+    def test_szczegoly_stron_odrzucaja_brak_albo_zbyt_dlugi_identyfikator(self) -> None:
+        self.assertEqual(self.json("GET", "/api/strony/szczegoly")[0], 400)
+        self.assertEqual(self.json("GET", "/api/strony/szczegoly?cel=" + "a" * 301)[0], 400)
+
+    def test_szczegoly_lokalne_tylko_dla_drugiego_serwera(self) -> None:
+        status, _, dane = self.json("GET", "/api/strony/szczegoly/lokalne?cel=https%3Aa.test")
+        self.assertEqual((status, dane["serwer"], dane["szczegoly"][0]["droga"]), (200, "danaco-nexus", "lokalnie"))
+        status, _, dane = self.json("GET", "/api/strony/szczegoly/lokalne?cel=https%3Aa.test", naglowki={"Origin": "null"})
+        self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
 
     def test_strona(self) -> None:
         self.assertEqual(self.zapytanie("GET", "/")[0], 503)
@@ -696,6 +727,41 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
                 self.assertNotIn("access-control-allow-origin", naglowki)
                 if sciezka.endswith(".png"):
                     self.assertEqual(tresc[:8], b"\x89PNG\r\n\x1a\n")
+
+    def test_pakiet_edytora_jawny_z_etagiem_i_ponownym_sprawdzaniem(self) -> None:
+        status, naglowki, tresc = self.zapytanie("GET", "/edytor.js")
+        self.assertEqual(status, 200)
+        self.assertTrue(naglowki["content-type"].startswith("text/javascript"), naglowki["content-type"])
+        self.assertEqual((naglowki["cache-control"], naglowki["x-content-type-options"]), ("no-cache", "nosniff"))
+        self.assertEqual(tresc, (KATALOG_APLIKACJI / "szablon" / "edytor" / "edytor.js").read_bytes())
+        self.assertIn("DanacoEdytor", tresc.decode("utf-8"))
+        status, naglowki2, pusta = self.zapytanie("GET", "/edytor.js", naglowki={"If-None-Match": naglowki["etag"]})
+        self.assertEqual((status, pusta, naglowki2["etag"]), (304, b"", naglowki["etag"]))
+        self.assertEqual(self.zapytanie("GET", "/edytor.js", naglowki={"If-None-Match": '"inny"'})[0], 200)
+
+    def test_licencje_edytora_jawne_z_etagiem_i_odnosnikiem_w_pakiecie(self) -> None:
+        status, naglowki, tresc = self.zapytanie("GET", "/edytor-licencje.txt")
+        self.assertEqual(status, 200)
+        self.assertTrue(naglowki["content-type"].startswith("text/plain"), naglowki["content-type"])
+        self.assertEqual(naglowki["cache-control"], "no-cache")
+        self.assertIn(b"MIT", tresc)
+        self.assertEqual(self.zapytanie("GET", "/edytor-licencje.txt", naglowki={"If-None-Match": naglowki["etag"]})[0], 304)
+        pakiet = self.zapytanie("GET", "/edytor.js")[2].decode("utf-8")
+        self.assertIn("/edytor-licencje.txt", pakiet[:400])
+
+    def test_limit_zapisu_jest_mniejszy_niz_limit_bramy(self) -> None:
+        self.assertLess(serwer.MAKS_TRESC_ZAPISU_B, 12 * 1000 * 1000)
+
+    def test_pakiet_edytora_dla_strony_z_dozwolonego_zrodla_ma_naglowki_cors(self) -> None:
+        _, naglowki, _ = self.zapytanie("GET", "/edytor.js", naglowki={"Origin": "null"})
+        self.assertEqual(naglowki.get("access-control-allow-origin"), "null")
+        _, obce, _ = self.zapytanie("GET", "/edytor.js", naglowki={"Origin": "https://obca.example"})
+        self.assertNotIn("access-control-allow-origin", obce)
+
+    def test_brak_pakietu_edytora_to_blad_uslugi_a_nie_wyjatek(self) -> None:
+        self.usluga.aplikacja = Aplikacja(self.katalog)
+        status, _, dane = self.json("GET", "/edytor.js")
+        self.assertEqual((status, dane["kod"]), (503, "stan-niegotowy"))
 
     def test_manifest_wskazuje_serwowane_ikony_o_deklarowanych_rozmiarach(self) -> None:
         manifest = json.loads(self.zapytanie("GET", "/manifest.webmanifest")[2])

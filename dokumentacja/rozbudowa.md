@@ -311,10 +311,10 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 
 | Nr | Funkcja | Stan |
 |---|---|---|
-| A | Statystyki odwiedzin: dzienniki Caddy obu serwerów (wszystkie witryny i usługi klienckie, testowe osobno), lokalizacja DB-IP Lite (miasto, firma; odświeżanie co miesiąc), Search Console (konto usługi; weryfikacja danaco-lex.pl przez DNS), pełne IP 90 dni, potem tylko miasto i kraj, zbiorcze bezterminowo | zbudowana, scalona z main (z `funkcja-logowanie-klucz`) na gałęzi `funkcja-odwiedziny-scalenie`; czeka na weryfikację i wydanie (część B: pomiar czasu na stronie — osobna funkcja; danaco-lex.pl zweryfikowana w Search Console 07.10) |
+| A | Statystyki odwiedzin: dzienniki Caddy obu serwerów (wszystkie witryny i usługi klienckie, testowe osobno), lokalizacja DB-IP Lite (miasto, firma; odświeżanie co miesiąc), Search Console (konto usługi; weryfikacja danaco-lex.pl przez DNS), pełne IP 90 dni, potem tylko miasto i kraj, zbiorcze bezterminowo | na produkcji od 08.10 (`7fd6668`); weryfikacja Opus: zawyżona liczba ludzi (centra danych, ruch własny), Google Ads nierozpoznawany, tokeny w ścieżkach — poprawki na gałęzi `funkcja-odwiedziny-poprawki`; Search Console: 5 właściwości (doszły danaco-group.pl i danacogroup.com.pl) |
 | B | Pomiar czasu na stronie: skrypt bez ciasteczek i bez zapisu w przeglądarce na danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl; zdanie w polityce prywatności | faza 1 gotowa na gałęzi `funkcja-pomiar` (skrypt `app/pomiar/o.js`, testy, instalator, samokontrola); łatki Caddy i zmiany witryn przygotowane, nic nie wdrożono; czeka faza 2 (wydanie, Caddy, witryny) |
 | 7 | Aktualizacje systemu: lista poprawek, instalacja przyciskiem, informacja i przycisk restartu (podwójne potwierdzenie) | wdrożone 3802298 (07.10.2026) |
-| 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | do zrobienia |
+| 9 | Strony i usługi firmy z zewnątrz (krzyżowo nexus ↔ server), alarm i e-mail; bez e-maila z danaco-server o awarii nexus (decyzja: nie teraz) | zbudowane na gałęzi `funkcja-strony`, czeka na weryfikację i wydanie |
 | 10 | Aplikacja na telefon (PWA): ikona, odcisk, powiadomienia push o alarmach | wdrożone 3802298 (07.10.2026) |
 | 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | wdrożone 952167e (07.10.2026) |
 | 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | wdrożone 952167e (07.10.2026) |
@@ -324,7 +324,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | E | Uprawnienia plików i katalogów w eksploratorze (właściciel, grupa, prawa, ACL, rekurencyjnie), tylko pliki i katalogi niesystemowe | w budowie, gałąź `funkcja-uprawnienia` |
 | F | Więcej opcji zarządzania (zatwierdzone 07.10): konta i klucze SSH, zapora UFW, dzienniki systemowe, kontenery, certyfikaty i witryny Caddy, dyski; bez procesów | w budowie, gałąź `funkcja-zarzadzanie` |
 | G | Opis i porządek usług oraz procesów (zgłoszenie 07.10 ok. 22:40): do czego służy, którego projektu dotyczy, jak ważna; grupowanie powtórzeń (np. dziesiątki procesów Chrome z sesji Claude jako jedna pozycja), oznaczanie pozostałości po zamkniętych sesjach z „Zakończ pozostałości” | do zrobienia (pierwszy wolny agent) |
-| L | Logowanie twarzą: rejestracja kluczem tego urządzenia (Windows Hello) zamiast menedżera haseł, pochodzenie klucza w profilu; decyzja właściciela 07.10: wymóg potwierdzenia tożsamości zostaje, właściciel usuwa stary klucz i dodaje urządzenie ponownie | zbudowane, gałąź `funkcja-logowanie-twarz` (103718b), czeka na wydanie |
+| L | Logowanie twarzą: rejestracja kluczem tego urządzenia (Windows Hello) zamiast menedżera haseł, pochodzenie klucza w profilu; decyzja właściciela 07.10: wymóg potwierdzenia tożsamości zostaje, właściciel usuwa stary klucz i dodaje urządzenie ponownie | na produkcji od 08.10 (`7fd6668`); właściciel usuwa stary klucz i dodaje urządzenie ponownie |
 | 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | zbudowane na gałęzi `funkcja-dostep`, poprawki po weryfikacji naniesione; „odblokuj Claude” celowo niezbudowane (hasło tylko z czatu); ponowne uruchomienie dysków sieciowych celowo niezbudowane (tylko diagnoza, patrz dziennik); po wydaniu właściciel zapamiętuje wzorzec na każdym serwerze |
 
 - 07.10.2026, funkcja 3 (gałąź `funkcja-uslugi`): zarządzanie usługami systemd ze strony (`zarzadzanie_uslugami.py`; akcje
@@ -435,6 +435,18 @@ bezpośrednio z jej commitu, a drzewo `wydanie` (`main`) miało wtedy cudze niez
 
 Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026”, od A. Potem etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii), gdy będzie pierwsza udana kopia Veeam. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
 
+- 07.10.2026, funkcja 9 (gałąź `funkcja-strony`): sprawdzanie stron i usług firmy z zewnątrz. Opis w README (sekcja „Strony i usługi
+  firmy”). Pułapki: Stalwart odrzuca nazwę EHLO bez kropki (ustawienie `strony.nazwa_ehlo`) i dławi więcej niż 5 połączeń na sekundę
+  z jednego adresu (stąd odstęp `odstep_poczty_s`); biblioteka http.client zamyka połączenie przy odpowiedzi bez treści, więc
+  certyfikat czytamy przed odpowiedzią; heredoc Caddy może mieć argumenty po znaczniku (`HTML 401`). Nowe pole ustawień `strony`
+  dopisuje instalator z plików startowych; nowy katalog `dane/` tworzy instalator.
+- 07.10.2026, funkcja 9, poprawka wydajności po weryfikacji: (1) wykres i przerwy poza `/api/stan` — sekcja `strony` niesie tylko
+  zwięzły stan, a szereg i przerwy dają `GET /api/strony/szczegoly?cel=` (sesja jak przy stanie; drugi serwer dopytywany tylko
+  na żądanie przez `/api/strony/szczegoly/lokalne`), strona pobiera je przy wejściu w widok celu; (2) historia zapisywana co 10 min
+  i od razu po zmianie stanu celu oraz przy zatrzymaniu usługi (wcześniej co cykl, ok. 1,4 GB na dobę); (3) własne cele sprawdzane
+  lokalnie tylko wtedy, gdy drugi serwer nie ma ich świeżych wyników z zewnątrz. Pułapka: gdy drugi serwer przestaje odpowiadać,
+  sprawdzanie lokalne rusza po utracie świeżości (3 cykle), a alarm po `potwierdzenia` kolejnych cyklach — alarm o własnej stronie
+  przy awarii drugiego serwera przychodzi więc kilka minut później niż wcześniej.
 - 07.10.2026, funkcja 1 (gałąź `funkcja-dostep`): obszar „Dostęp”. Rozpoznanie: tunel do komputera to WireGuard `danaco-vrack` (systemd-networkd,
   komputer 10.77.0.10 sam inicjuje połączenie; stary tunel zwrotny 2222 wyłączony), więc serwer sprawdza uzgodnienia i port SSH komputera,
   a restart to `networkctl reload` (bez restartu networkd). Jednostka SSH to `ssh.socket` (ssh.service wyłączona). Na danaco-nexus brak połączeń
@@ -460,6 +472,27 @@ Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez w�
   Windows Hello: dziennik po wydaniu `ff172de` pokazał flagi `0x19` (obecność, klucz synchronizowany, bez potwierdzenia
   tożsamości) — klucz z menedżera haseł; poprawka na gałęzi `funkcja-logowanie-twarz`.
   Kopie Veeam i przywracanie z kopii (etap 5) — decyzja właściciela: od 08.10.
+
+- 08.10.2026 ok. 01:40 UTC, sesja `3010488f`: wydanie `7fd6668` (odwiedziny, Search Console, logowanie twarzą) na obu serwerach,
+  przedsionek 42/42. Wydanie z `--bez-przegladarki`, bo testy przeglądarkowe przy równoległych testach kilku agentów przekraczały
+  czas (`HeadersTimeoutError` atrapy API); ten sam commit przeszedł je osobno. Poprawione testy zależne od otoczenia: kosz w
+  przeglądarce liczy „dziś/wczoraj” w czasie polskim, przedsionek przyjmuje `/danaco-user` jako tę samą ścieżkę co
+  `/danaco-server/danaco-user`. Archiwum dzienników danaco-nexus.pl z 19–28.09 przeniesione z danaco-server na nexus
+  (`*.access-z-serwera-przed-2026-09-29.log.gz`) i wczytane. Token Cloudflare Email Routing dla funkcji D wystawiony
+  (`/etc/danaco/danaco-diagnostic/cloudflare-poczta.token`).
+
+- 08.10.2026 rano UTC, sesja `3010488f`: wydania na obu serwerach (każde przez przedsionek 42/42, z `--bez-przegladarki`;
+  testy przeglądarkowe przechodziły osobno): `ea1e27e` funkcja 9 (strony i usługi), `eb02cc4` D (poczta: Stalwart przez
+  JMAP na danaco-server, przekazywanie Cloudflare z tokenem `/etc/danaco/danaco-diagnostic/cloudflare-poczta.token`;
+  parametry wszystkich operacji `pliki`/`poczta` tylko przez standardowe wejście, bez argumentów polecenia),
+  `3502961` C (edytor CodeMirror, walidacja plików krytycznych przed zapisem), `a1eeeb5` E (uprawnienia i ACL po dwóch
+  weryfikacjach Opus: twarde dowiązania, `mnt_id`, lista dozwolona w katalogach kont, token podglądu, plik cofania).
+  Przedsionek: kopia na drugim serwerze ma własną bazę odwiedzin. O 23:52 UTC timer `danaco-przeprowadzka-koniec`
+  odłączył stare ścieżki — odnośniki git naprawione `git worktree repair`.
+  Veeam: kopie 06.10 i 07.10 nieudane („Snapshot overflow” — porcje magazynu migawki 1 GiB; server 07.10 —
+  „connection quota exceeded” tenanta przy jednoczesnym starcie); na obu serwerach `[blksnap] diffStorageMinimum = 20971520`
+  w `/etc/veeam/veeam.ini`, moduł przeładowany. Do zrobienia w portalu OVH: rozsunąć harmonogramy, włączyć ponowienia.
+  W toku: poprawki odwiedzin (druga runda), G (ponowna weryfikacja), F (poprawki po weryfikacji), pomiar B (czeka na `/haslo`).
 - 07.10.2026, funkcja A, poprawki po weryfikacji statystyk (gałąź `funkcja-odwiedziny-poprawki`): centra danych rozpoznawane po numerach
   ASN z bazy DB-IP Lite ASN (`sieci_centrow_danych.py`, lista uzupełniona o sieci widoczne w prawdziwych danych) zamiast wzorca nazwy firmy;
   jedna funkcja `odwiedziny_klasyfikacja.ustal_robota` rozstrzyga rodzaj ruchu: ruch wewnętrzny (zakresy niepubliczne, ustawienie

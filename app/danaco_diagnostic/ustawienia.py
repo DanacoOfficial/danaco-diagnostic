@@ -62,9 +62,25 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
-    "rm_kosz", "gniazdo_bramy", "grupa_bramy", "zadania_chronione", "odwiedziny",
+    "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione", "odwiedziny", "zarzadzanie_poczta",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
+}
+GRUPY_STRON = ("witryny", "uslugi", "poczta", "testowe")
+GRUPY_STRON_DOMYSLNE: dict[str, tuple[str, ...]] = {
+    "testowe": ("test.*", "test-*", "*.test.*"),
+    "poczta": ("mail.*", "mta-sts.*", "autoconfig.*", "autodiscover.*"),
+    "uslugi": (),
+}
+PORTY_POCZTY_DOMYSLNE = {25: "smtp", 465: "smtps", 587: "smtp", 993: "imaps", 995: "pop3s", 143: "imap", 110: "pop3", 4190: "sieve"}
+PORTY_POCZTY_OCZEKIWANE_DOMYSLNE = (25, 465, 587, 993)
+RESOLWERY_DOMYSLNE = ("1.1.1.1", "8.8.8.8")
+POZIOMY_NAJWYZSZE_STRON = ("krytyczny", "ostrzezenie", "informacja")
+POLA_STRON = {
+    "wlaczone", "co_ile_s", "limit_czasu_s", "rownolegle", "ponowienia", "odstep_ponowien_s", "potwierdzenia", "potwierdzenia_uwagi",
+    "certyfikat_dni_ostrzezenie", "wolna_odpowiedz_ms", "prog_skupienia", "agent", "resolwery", "pliki_caddy", "odswiezanie_celow_s",
+    "grupy", "wylaczone", "nadpisania", "dodatkowe", "poczta_porty_oczekiwane", "poczta_porty_dodatkowe", "dopuszczone_sieci_dns",
+    "adresy_wlasne", "nazwa_ehlo", "odstep_poczty_s",
 }
 ODWIEDZINY_POLA = {
     "wlaczone", "katalog_danych", "katalogi_dziennikow", "konfiguracje_caddy", "witryny", "testowe", "etapy_testowe", "przerwa_wizyty_min",
@@ -122,6 +138,77 @@ class Poczta:
     port: int
     nadawca: str
     plik_hasla: Path
+
+
+@dataclass(frozen=True)
+class ZarzadzaniePoczta:
+    """Serwer pocztowy Stalwart (API zarządzania tylko na pętli zwrotnej tego serwera) i token Cloudflare do przekazywania."""
+
+    serwer: str
+    adres_api: str = "http://127.0.0.1:2580"
+    uzytkownik: str = "admin"
+    plik_hasla: Path = Path("/etc/danaco/danaco-hotmail/admin.haslo")
+    plik_tokenu_cloudflare: Path = Path("/etc/danaco/danaco-diagnostic/cloudflare-poczta.token")
+
+
+@dataclass(frozen=True)
+class NadpisanieCelu:
+    """Wyjątek od ustalonego z konfiguracji Caddy oczekiwanego stanu strony (np. strona za logowaniem zwraca 401)."""
+    host: str
+    kody: tuple[int, ...] | None = None
+    przekierowanie: str | None = None
+    tresc: str | None = None
+    grupa: str | None = None
+    poziom_maks: str | None = None
+    nazwa: str | None = None
+
+
+@dataclass(frozen=True)
+class CelDodatkowy:
+    """Cel dopisany ręcznie: strona (`https`) albo port usługi (`tcp`, `poczta`), którego nie widać w konfiguracji Caddy."""
+    typ: str
+    nazwa: str
+    host: str
+    adres: str | None = None
+    port: int | None = None
+    protokol: str | None = None
+    kody: tuple[int, ...] = (200,)
+    przekierowanie: str | None = None
+    tresc: str | None = None
+    grupa: str = "witryny"
+
+
+@dataclass(frozen=True)
+class Strony:
+    """Sprawdzanie stron i usług firmy z zewnątrz; bez pola `strony` w ustawieniach sprawdzanie jest wyłączone."""
+    wlaczone: bool = False
+    co_ile_s: int = 120
+    limit_czasu_s: float = 10.0
+    rownolegle: int = 6
+    ponowienia: int = 2
+    odstep_ponowien_s: float = 5.0
+    potwierdzenia: int = 2
+    potwierdzenia_uwagi: int = 3
+    certyfikat_dni_ostrzezenie: int = 14
+    wolna_odpowiedz_ms: int = 8000
+    prog_skupienia: int = 4
+    agent: str = "danaco-diagnostic"
+    resolwery: tuple[str, ...] = RESOLWERY_DOMYSLNE
+    pliki_caddy: tuple[Path, ...] = (Path("/etc/caddy/Caddyfile"),)
+    odswiezanie_celow_s: int = 600
+    grupy: dict[str, tuple[str, ...]] = field(default_factory=lambda: dict(GRUPY_STRON_DOMYSLNE))
+    wylaczone: tuple[str, ...] = ()
+    nadpisania: tuple[NadpisanieCelu, ...] = ()
+    dodatkowe: tuple[CelDodatkowy, ...] = ()
+    poczta_porty_oczekiwane: tuple[int, ...] = PORTY_POCZTY_OCZEKIWANE_DOMYSLNE
+    poczta_porty_dodatkowe: dict[str, tuple[int, ...]] = field(default_factory=dict)
+    dopuszczone_sieci_dns: tuple[str, ...] = ()
+    # Publiczne adresy tego serwera; gdy puste, program odczytuje je z interfejsu `siec.publiczny`.
+    adresy_wlasne: tuple[str, ...] = ()
+    # Nazwa z kropką, którą sprawdzanie przedstawia serwerom poczty (Stalwart odrzuca nazwy bez kropki); bez niej: host adresu publicznego.
+    nazwa_ehlo: str | None = None
+    # Najkrótszy odstęp między połączeniami z jednym serwerem poczty: Stalwart przyjmuje z jednego adresu najwyżej 5 połączeń na sekundę.
+    odstep_poczty_s: float = 0.3
 
 
 @dataclass(frozen=True)
@@ -185,7 +272,9 @@ class Ustawienia:
     adres_publiczny: str | None = None
     email_wlasciciela: str | None = None
     poczta: Poczta | None = None
+    zarzadzanie_poczta: ZarzadzaniePoczta | None = None
     profil: Path = Path("/etc/danaco/danaco-diagnostic/wlasciciel.json")
+    strony: Strony = field(default_factory=Strony)
     odwiedziny: Odwiedziny = field(default_factory=Odwiedziny)
 
     @property
@@ -205,6 +294,10 @@ class Ustawienia:
     @property
     def katalog_logow(self) -> Path:
         return self.wyjscie / "logs"
+
+    @property
+    def katalog_danych(self) -> Path:
+        return self.wyjscie / "dane"
 
     @property
     def serwer_wydaje_polecenia(self) -> bool:
@@ -420,6 +513,173 @@ def _poczta(dane: Any) -> Poczta | None:
     )
 
 
+def _zarzadzanie_poczta(dane: Any) -> ZarzadzaniePoczta | None:
+    if dane is None:
+        return None
+    try:
+        return _zarzadzanie_poczta_pola(dane)
+    except BladUstawien as blad:
+        raise BladUstawien(f"{str(blad).rstrip('.')} (sekcja zarzadzanie_poczta).") from blad
+
+
+def _zarzadzanie_poczta_pola(dane: Any) -> ZarzadzaniePoczta:
+    pola = {"serwer", "adres_api", "uzytkownik", "plik_hasla", "plik_tokenu_cloudflare"}
+    if not isinstance(dane, dict) or set(dane) - pola:
+        raise _blad("zarzadzanie_poczta", f"musi być obiektem z polami: {', '.join(sorted(pola))}")
+    serwer = _tekst(dane, "serwer")
+    if not NAZWA_SERWERA.match(serwer):
+        raise _blad("zarzadzanie_poczta.serwer", "musi być nazwą małymi literami, cyframi i myślnikami")
+    domyslne = ZarzadzaniePoczta(serwer)
+    adres = _adres_url("zarzadzanie_poczta.adres_api", dane.get("adres_api", domyslne.adres_api))
+    if urlsplit(adres).hostname not in ("127.0.0.1", "localhost", "::1"):
+        raise _blad("zarzadzanie_poczta.adres_api", "musi wskazywać pętlę zwrotną (127.0.0.1)")
+    return ZarzadzaniePoczta(
+        serwer=serwer,
+        adres_api=adres,
+        uzytkownik=_tekst(dane, "uzytkownik", domyslne.uzytkownik),
+        plik_hasla=_sciezka(dane, "plik_hasla", domyslne.plik_hasla),
+        plik_tokenu_cloudflare=_sciezka(dane, "plik_tokenu_cloudflare", domyslne.plik_tokenu_cloudflare),
+    )
+
+
+def _kody_http(pole: str, wartosc: Any) -> tuple[int, ...]:
+    if not isinstance(wartosc, list) or not wartosc or not all(isinstance(k, int) and not isinstance(k, bool) and 100 <= k <= 599 for k in wartosc):
+        raise _blad(pole, "musi być niepustą listą kodów odpowiedzi HTTP (100–599)")
+    return tuple(wartosc)
+
+
+def _nadpisanie_celu(wpis: Any) -> NadpisanieCelu:
+    dozwolone = {"host", "kody", "przekierowanie", "tresc", "grupa", "poziom_maks", "nazwa"}
+    if not isinstance(wpis, dict) or set(wpis) - dozwolone or not isinstance(wpis.get("host"), str) or not wpis["host"].strip():
+        raise _blad("strony.nadpisania", f"ma niepoprawny wpis (dozwolone: {', '.join(sorted(dozwolone))}; host jest wymagany)")
+    grupa = wpis.get("grupa")
+    if grupa is not None and grupa not in GRUPY_STRON:
+        raise _blad("strony.nadpisania.grupa", f"musi być jedną z: {', '.join(GRUPY_STRON)}")
+    poziom = wpis.get("poziom_maks")
+    if poziom is not None and poziom not in POZIOMY_NAJWYZSZE_STRON:
+        raise _blad("strony.nadpisania.poziom_maks", f"musi być jednym z: {', '.join(POZIOMY_NAJWYZSZE_STRON)}")
+    for pole in ("przekierowanie", "tresc", "nazwa"):
+        if wpis.get(pole) is not None and not isinstance(wpis[pole], str):
+            raise _blad(f"strony.nadpisania.{pole}", "musi być tekstem")
+    return NadpisanieCelu(
+        host=wpis["host"].strip().lower(), kody=_kody_http("strony.nadpisania.kody", wpis["kody"]) if "kody" in wpis else None,
+        przekierowanie=wpis.get("przekierowanie"), tresc=wpis.get("tresc"), grupa=grupa, poziom_maks=poziom, nazwa=wpis.get("nazwa"),
+    )
+
+
+def _cel_dodatkowy(wpis: Any) -> CelDodatkowy:
+    dozwolone = {"typ", "nazwa", "adres", "host", "port", "protokol", "kody", "przekierowanie", "tresc", "grupa"}
+    if not isinstance(wpis, dict) or set(wpis) - dozwolone or wpis.get("typ") not in ("https", "tcp", "poczta"):
+        raise _blad("strony.dodatkowe", f"ma niepoprawny wpis (dozwolone: {', '.join(sorted(dozwolone))}; typ: https, tcp albo poczta)")
+    grupa = wpis.get("grupa", "poczta" if wpis["typ"] != "https" else "witryny")
+    if grupa not in GRUPY_STRON:
+        raise _blad("strony.dodatkowe.grupa", f"musi być jedną z: {', '.join(GRUPY_STRON)}")
+    adres, host, port = wpis.get("adres"), wpis.get("host"), wpis.get("port")
+    if wpis["typ"] == "https":
+        czesci = urlsplit(adres) if isinstance(adres, str) else None
+        if czesci is None or czesci.scheme != "https" or not czesci.hostname:
+            raise _blad("strony.dodatkowe.adres", "musi być adresem https://nazwa/ścieżka")
+        host = czesci.hostname.lower()
+    else:
+        if not isinstance(host, str) or not host.strip():
+            raise _blad("strony.dodatkowe.host", "jest wymagany dla celu tcp i poczta")
+        if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+            raise _blad("strony.dodatkowe.port", "musi być numerem portu 1–65535")
+        host = host.strip().lower()
+    protokol = wpis.get("protokol")
+    if protokol is not None and protokol not in set(PORTY_POCZTY_DOMYSLNE.values()):
+        raise _blad("strony.dodatkowe.protokol", f"musi być jednym z: {', '.join(sorted(set(PORTY_POCZTY_DOMYSLNE.values())))}")
+    nazwa = wpis.get("nazwa")
+    if nazwa is not None and not isinstance(nazwa, str):
+        raise _blad("strony.dodatkowe.nazwa", "musi być tekstem")
+    return CelDodatkowy(
+        typ=wpis["typ"], nazwa=nazwa or (host if wpis["typ"] == "https" else f"{host}, port {port}"), host=host, adres=adres, port=port, protokol=protokol,
+        kody=_kody_http("strony.dodatkowe.kody", wpis["kody"]) if "kody" in wpis else (200,), przekierowanie=wpis.get("przekierowanie"),
+        tresc=wpis.get("tresc"), grupa=grupa,
+    )
+
+
+def _grupy_stron(dane: Any) -> dict[str, tuple[str, ...]]:
+    grupy = dict(GRUPY_STRON_DOMYSLNE)
+    if dane is None:
+        return grupy
+    if not isinstance(dane, dict) or set(dane) - set(GRUPY_STRON_DOMYSLNE):
+        raise _blad("strony.grupy", f"musi być obiektem z polami: {', '.join(GRUPY_STRON_DOMYSLNE)}")
+    for nazwa, wzorce in dane.items():
+        if not isinstance(wzorce, list) or not all(isinstance(w, str) and w.strip() for w in wzorce):
+            raise _blad(f"strony.grupy.{nazwa}", "musi być listą wzorców nazw (np. test.*)")
+        grupy[nazwa] = tuple(w.strip().lower() for w in wzorce)
+    return grupy
+
+
+def _porty_poczty(pole: str, wartosc: Any) -> tuple[int, ...]:
+    if not isinstance(wartosc, list) or not all(isinstance(p, int) and not isinstance(p, bool) and p in PORTY_POCZTY_DOMYSLNE for p in wartosc):
+        raise _blad(pole, f"musi być listą portów spośród: {', '.join(str(p) for p in PORTY_POCZTY_DOMYSLNE)}")
+    return tuple(wartosc)
+
+
+def _strony(dane: Any) -> Strony:
+    if dane is None:
+        return Strony()
+    if not isinstance(dane, dict) or set(dane) - POLA_STRON:
+        raise _blad("strony", f"musi być obiektem z polami spośród: {', '.join(sorted(POLA_STRON))}")
+    domyslne = Strony()
+    if not isinstance(dane.get("wlaczone", False), bool):
+        raise _blad("strony.wlaczone", "musi być wartością true albo false")
+    resolwery = _lista_tekstow(dane, "resolwery", domyslne.resolwery)
+    for adres in resolwery:
+        try:
+            ipaddress.ip_address(adres)
+        except ValueError as blad:
+            raise _blad("strony.resolwery", f"zawiera niepoprawny adres IP „{adres}”") from blad
+    sieci = _lista_tekstow(dane, "dopuszczone_sieci_dns", domyslne.dopuszczone_sieci_dns)
+    for siec in sieci:
+        try:
+            ipaddress.ip_network(siec)
+        except ValueError as blad:
+            raise _blad("strony.dopuszczone_sieci_dns", f"zawiera niepoprawną sieć „{siec}”") from blad
+    adresy_wlasne = _lista_tekstow(dane, "adresy_wlasne", ())
+    for adres in adresy_wlasne:
+        try:
+            ipaddress.ip_address(adres)
+        except ValueError as blad:
+            raise _blad("strony.adresy_wlasne", f"zawiera niepoprawny adres IP „{adres}”") from blad
+    nadpisania = dane.get("nadpisania", [])
+    dodatkowe = dane.get("dodatkowe", [])
+    dodatkowe_porty = dane.get("poczta_porty_dodatkowe", {})
+    if not isinstance(nadpisania, list) or not isinstance(dodatkowe, list):
+        raise _blad("strony", "pola nadpisania i dodatkowe muszą być listami")
+    if not isinstance(dodatkowe_porty, dict):
+        raise _blad("strony.poczta_porty_dodatkowe", "musi być obiektem wzorzec nazwy → lista portów")
+    return Strony(
+        wlaczone=dane.get("wlaczone", False),
+        co_ile_s=int(_liczba(dane, "co_ile_s", domyslne.co_ile_s, 30, 3600)),
+        limit_czasu_s=float(_liczba(dane, "limit_czasu_s", domyslne.limit_czasu_s, 1, 60)),
+        rownolegle=int(_liczba(dane, "rownolegle", domyslne.rownolegle, 1, 16)),
+        ponowienia=int(_liczba(dane, "ponowienia", domyslne.ponowienia, 0, 5)),
+        odstep_ponowien_s=float(_liczba(dane, "odstep_ponowien_s", domyslne.odstep_ponowien_s, 0, 60)),
+        potwierdzenia=int(_liczba(dane, "potwierdzenia", domyslne.potwierdzenia, 1, 10)),
+        potwierdzenia_uwagi=int(_liczba(dane, "potwierdzenia_uwagi", domyslne.potwierdzenia_uwagi, 1, 20)),
+        certyfikat_dni_ostrzezenie=int(_liczba(dane, "certyfikat_dni_ostrzezenie", domyslne.certyfikat_dni_ostrzezenie, 1, 90)),
+        wolna_odpowiedz_ms=int(_liczba(dane, "wolna_odpowiedz_ms", domyslne.wolna_odpowiedz_ms, 500, 120000)),
+        prog_skupienia=int(_liczba(dane, "prog_skupienia", domyslne.prog_skupienia, 2, 1000)),
+        agent=_tekst(dane, "agent", domyslne.agent),
+        resolwery=resolwery,
+        pliki_caddy=tuple(_sciezka({"p": p}, "p") for p in _lista_tekstow(dane, "pliki_caddy", tuple(str(p) for p in domyslne.pliki_caddy))),
+        odswiezanie_celow_s=int(_liczba(dane, "odswiezanie_celow_s", domyslne.odswiezanie_celow_s, 30, 86400)),
+        grupy=_grupy_stron(dane.get("grupy")),
+        wylaczone=tuple(w.lower() for w in _lista_tekstow(dane, "wylaczone", ())),
+        nadpisania=tuple(_nadpisanie_celu(w) for w in nadpisania),
+        dodatkowe=tuple(_cel_dodatkowy(w) for w in dodatkowe),
+        poczta_porty_oczekiwane=_porty_poczty("strony.poczta_porty_oczekiwane", dane.get("poczta_porty_oczekiwane", list(PORTY_POCZTY_OCZEKIWANE_DOMYSLNE))),
+        poczta_porty_dodatkowe={str(w).lower(): _porty_poczty("strony.poczta_porty_dodatkowe", p) for w, p in dodatkowe_porty.items()},
+        dopuszczone_sieci_dns=sieci,
+        adresy_wlasne=adresy_wlasne,
+        nazwa_ehlo=_tekst_lub_nic(dane, "nazwa_ehlo", None),
+        odstep_poczty_s=float(_liczba(dane, "odstep_poczty_s", domyslne.odstep_poczty_s, 0, 5)),
+    )
+
+
 def _sciezki(dane: dict[str, Any], pole: str, domyslne: tuple[Path, ...], nazwa: str) -> tuple[Path, ...]:
     wartosc = dane.get(pole, [str(s) for s in domyslne])
     if not isinstance(wartosc, list) or not all(isinstance(x, str) and x.startswith("/") for x in wartosc):
@@ -501,7 +761,9 @@ def z_slownika(dane: Any) -> Ustawienia:
         adres_publiczny=adres_publiczny,
         email_wlasciciela=email,
         poczta=_poczta(dane.get("poczta")),
+        zarzadzanie_poczta=_zarzadzanie_poczta(dane.get("zarzadzanie_poczta")),
         profil=_sciezka(dane, "profil", Path("/etc/danaco/danaco-diagnostic/wlasciciel.json")),
+        strony=_strony(dane.get("strony")),
         serwer=serwer,
         wyjscie=wyjscie,
         port=port,

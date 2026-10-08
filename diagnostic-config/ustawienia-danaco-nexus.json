@@ -14,6 +14,13 @@
     {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin"},
     {"serwer": "danaco-data", "adresy": [], "ssh": "danaco-data", "ssh_konto": "admin"}
   ],
+  "zarzadzanie_poczta": {
+    "serwer": "danaco-server",
+    "adres_api": "http://127.0.0.1:2580",
+    "uzytkownik": "admin",
+    "plik_hasla": "/etc/danaco/danaco-hotmail/admin.haslo",
+    "plik_tokenu_cloudflare": "/etc/danaco/danaco-diagnostic/cloudflare-poczta.token"
+  },
   "haslo_modul": "/danaco-nexus/danaco-services/claude-code/straze/haslo.py",
   "email_wlasciciela": "dnaharnowicz@danaco-group.pl",
   "poczta": {"serwer": "mail.danaco-group.pl", "port": 587, "nadawca": "noreply@danaco-group.pl", "plik_hasla": "/etc/danaco/danaco-diagnostic/poczta.haslo"},
@@ -56,6 +63,18 @@
     "wymiana_strony_na_s": [500, 5000],
     "sasiad_brak_s": [60, 300],
     "wg_uzgodnienie_s": [180, 600]
+  },
+  "strony": {
+    "wlaczone": true,
+    "nazwa_ehlo": "diagnostyka.danaco-group.pl",
+    "grupy": {
+      "uslugi": ["app.*", "api.*", "cloud.*", "nexus.danaco-nexus.pl", "diagnostyka.*"]
+    },
+    "nadpisania": [
+      {"host": "cloud.danaco-nexus.pl", "kody": [302]},
+      {"host": "mta-sts.*", "poziom_maks": "ostrzezenie"},
+      {"host": "autoconfig.*", "poziom_maks": "ostrzezenie"}
+    ]
   },
   "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900},
   "odwiedziny": {

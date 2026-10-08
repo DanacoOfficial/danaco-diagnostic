@@ -16,7 +16,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
-from . import jednostki
+from . import caddy_odczyt, jednostki
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, czas_lokalny
 from .oczyszczanie import oczysc_tekst
@@ -346,15 +346,19 @@ def _porty_jednostki(k: Kontekst, w: dict[str, str]) -> set[int]:
     return porty
 
 
-def _bloki_caddy(tekst: str) -> list[tuple[str, str]]:
-    """Bloki najwyższego poziomu Caddyfile jako (adresy witryny, treść); blok zaczyna się w kolumnie zero."""
-    bloki: list[tuple[str, list[str]]] = []
-    for wiersz in tekst.splitlines():
-        if wiersz and not wiersz[0].isspace() and wiersz[0] not in "#}":
-            bloki.append((wiersz.rstrip("{ \t"), []))
-        elif bloki:
-            bloki[-1][1].append(wiersz)
-    return [(adres, "\n".join(tresc)) for adres, tresc in bloki]
+_UPSTREAM_LOKALNY = re.compile(r"(?:https?://)?(?:127\.0\.0\.1|localhost|\[::1\]):(\d+)")
+
+
+def _kieruje_na_port(dyrektywy: list[caddy_odczyt.Dyrektywa], porty: set[int]) -> bool:
+    for d in dyrektywy:
+        if d.nazwa == "reverse_proxy":
+            for argument in d.argumenty:
+                dopasowanie = _UPSTREAM_LOKALNY.fullmatch(argument)
+                if dopasowanie and int(dopasowanie.group(1)) in porty:
+                    return True
+        if d.podrzedne and _kieruje_na_port(d.podrzedne, porty):
+            return True
+    return False
 
 
 def witryny_caddy(porty: set[int], sciezki: tuple[str, ...] | None = None) -> list[str]:
@@ -362,18 +366,16 @@ def witryny_caddy(porty: set[int], sciezki: tuple[str, ...] | None = None) -> li
     if not porty:
         return []
     sciezki = SCIEZKI_CADDY if sciezki is None else sciezki
-    wzor = re.compile(r"(?:127\.0\.0\.1|localhost|\[::1\]):(" + "|".join(str(p) for p in sorted(porty)) + r")\b")
+    pliki = [Path(plik) for sciezka in sciezki for plik in sorted(glob.glob(sciezka))]
+    konfiguracja = caddy_odczyt.wczytaj(pliki)
+    for blad in konfiguracja.bledy:
+        dziennik.blad_zrodla("caddy-konfiguracja", OSError(blad))
     witryny: list[str] = []
-    for sciezka in sciezki:
-        for plik in sorted(glob.glob(sciezka)):
-            try:
-                tekst = Path(plik).read_text(encoding="utf-8")
-            except OSError as blad:
-                dziennik.blad_zrodla("caddy-konfiguracja", blad)
-                continue
-            for adres, tresc in _bloki_caddy(tekst):
-                if wzor.search(tresc) and adres not in witryny:
-                    witryny.append(adres)
+    for witryna in konfiguracja.witryny:
+        adres = ", ".join(witryna.adresy)
+        dyrektywy = caddy_odczyt.dyrektywy_pierwszego_poziomu(witryna.dyrektywy, konfiguracja.fragmenty)
+        if adres not in witryny and _kieruje_na_port(dyrektywy, porty):
+            witryny.append(adres)
     return witryny
 
 

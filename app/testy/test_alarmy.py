@@ -301,6 +301,23 @@ class TestAlarmow(PrzypadekZKatalogiem):
         self.assertEqual(len({a["id"] for a in wynik}), len(wynik))
         self.assertTrue(all(a["rada"] for a in wynik))
 
+    def test_alarmy_sprawdzania_stron_trafiaja_na_liste_z_adresem_celu(self) -> None:
+        stan = stan_zdrowy()
+        stan["strony"] = {"dostepne": True, "alarmy": [
+            {"poziom": "krytyczny", "klucz": "https:a.test", "tekst": "Strona a.test nie działa od 5 min.", "cel": "https:a.test", "od": "2026-10-07T08:00:00Z", "rada": "Sprawdź serwer."},
+            {"poziom": "informacja", "klucz": "https:test.a.test", "tekst": "Strona testowa wymaga uwagi.", "cel": "https:test.a.test", "od": "2026-10-07T08:05:00Z", "rada": None},
+        ]}
+        wynik = {a["cel"]: a for a in self.alarmy(stan)}
+        self.assertEqual(wynik["https:a.test"]["id"], "strony:https:a.test:krytyczny")
+        self.assertEqual((wynik["https:a.test"]["obszar"], wynik["https:a.test"]["od"], wynik["https:a.test"]["rada"]), ("strony", "2026-10-07T08:00:00Z", "Sprawdź serwer."))
+        self.assertEqual(wynik["https:test.a.test"]["poziom"], "informacja")
+
+    def test_wylaczone_albo_niedostepne_sprawdzanie_stron_nie_daje_alarmow(self) -> None:
+        for sekcja in ({"dostepne": False, "powod": "wyłączone"}, None, "uszkodzona"):
+            stan = stan_zdrowy()
+            stan["strony"] = sekcja
+            self.assertEqual(self.alarmy(stan), [], sekcja)
+
 
 if __name__ == "__main__":
     unittest.main()

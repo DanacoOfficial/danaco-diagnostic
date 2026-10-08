@@ -9,8 +9,10 @@ const crypto = require("crypto");
 
 const nasluch = process.argv[2];
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+// Szczegóły stron (szereg czasów odpowiedzi i przerwy) leżą obok pliku stanu: identyfikator celu → serwer sprawdzający → lista dróg.
+const szczegolyStron = JSON.parse(fs.readFileSync(path.join(path.dirname(process.argv[3]), "szczegoly-stron.json"), "utf8"));
 let scenariusz = { przygotuj: "ok", wykonaj: "ok", stan: "ok", sesja: "ok", wygasa_s: 120, dostep: "roznice" };
-let licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
+let licznik = { przygotuj: 0, wykonaj: 0, stan: 0, szczegoly: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
 let numerTokenu = 0;
 // Dostęp: gotowe odpowiedzi „sprawdź dostęp” (wariant wybiera scenariusz.dostep), zapisane z prawdziwego kodu i pilnowane przez test Pythona.
 const DOSTEP_PROBNY = JSON.parse(fs.readFileSync(path.join(__dirname, "dostep-probny.json"), "utf8"));
@@ -23,8 +25,11 @@ const ETAPY_DODAWANIA = ["dostep", "instalacja", "polaczenie"];
 // Eksplorator plików: mały system plików w pamięci (katalog → wpisy, plik → treść).
 function nowePliki() {
   return {
-    "/": ["etc", "danaco"], "/etc": ["caddy", "hosts", "obraz.bin", "logo.png"], "/etc/caddy": ["Caddyfile"], "/danaco": [],
-    pliki: { "/etc/hosts": "127.0.0.1 localhost\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null, "/etc/logo.png": null },
+    "/": ["etc", "danaco", "srv"], "/etc": ["caddy", "hosts", "obraz.bin", "logo.png"], "/etc/caddy": ["Caddyfile"], "/danaco": [],
+    "/srv": ["dane"], "/srv/dane": ["projekt", "notatki.txt"], "/srv/dane/projekt": ["glowny.txt", "wspolny"], "/srv/dane/projekt/wspolny": ["a.txt"],
+    pliki: { "/etc/hosts": "127.0.0.1 localhost\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null, "/etc/logo.png": null,
+      "/srv/dane/notatki.txt": "n\n", "/srv/dane/projekt/glowny.txt": "g\n", "/srv/dane/projekt/wspolny/a.txt": "a\n" },
+    uprawnienia: {}, tokenyUprawnien: {},
   };
 }
 let pliki = nowePliki();
@@ -67,11 +72,29 @@ const PLIKI_APLIKACJI = {
   "/ikony/apple-touch-ikona.png": ["ikony/apple-touch-ikona.png", "image/png"],
   "/ikony/znaczek-96.png": ["ikony/znaczek-96.png", "image/png"],
 };
+const PAKIET_EDYTORA = path.join(__dirname, "..", "..", "szablon", "edytor", "edytor.js");
 const czasPliku = {};
 function wpisPliku(katalog, nazwa) {
   const s = (katalog === "/" ? "" : katalog) + "/" + nazwa;
   const katalogowy = Array.isArray(pliki[s]);
   return { nazwa, typ: katalogowy ? "katalog" : "plik", rozmiar: katalogowy ? null : (pliki.pliki[s] || "").length, zmieniono: "2026-10-06T20:00:00Z", prawa: katalogowy ? "drwxr-xr-x" : "-rw-r--r--", wlasciciel: "root", grupa: "root" };
+}
+// Uprawnienia: tylko drzewo /srv jest dozwolone, reszta to „system” jak w usłudze.
+function opisUprawnien(s) {
+  if (!s.startsWith("/srv/")) return { sciezka: s, odmowa: { kod: "uprawnienia-systemowe", komunikat: `${s}: to plik systemowy. Uprawnienia zmienisz tu tylko w terminalu.` } };
+  const katalogowy = Array.isArray(pliki[s]);
+  const stan = Object.assign({ wlasciciel: "admin", grupa: "danaco-projekty", oktalnie: katalogowy ? "755" : "644", acl: [] }, pliki.uprawnienia[s]);
+  const [w, g, i] = stan.oktalnie.split("").map(Number);
+  return { sciezka: s, nazwa: s.slice(s.lastIndexOf("/") + 1), typ: katalogowy ? "katalog" : "plik", wlasciciel: stan.wlasciciel, grupa: stan.grupa, prawa: { wlasciciel: w, grupa: g, inni: i },
+    oktalnie: stan.oktalnie, setgid: false, sticky: false, setuid: false, acl: { obsluga: true, wpisy: stan.acl, domyslne: null } };
+}
+function policzDrzewo(s) {
+  const liczby = { pliki: 0, katalogi: 1 };
+  for (const n of pliki[s] || []) {
+    const dziecko = s + "/" + n;
+    if (Array.isArray(pliki[dziecko])) { const w = policzDrzewo(dziecko); liczby.pliki += w.pliki; liczby.katalogi += w.katalogi; } else liczby.pliki += 1;
+  }
+  return liczby;
 }
 
 // Odwiedziny: zestawienia w kształcie odpowiedzi usługi. scenariusz.odwiedziny: "ok" | "blad" | "pusto" | "wczytywanie" | "brak-serwera"; scenariusz.odwiedzinyOpoznienie_ms.
@@ -198,6 +221,169 @@ function postepDodawania() {
   return dodawanie;
 }
 
+// Poczta: serwer pocztowy i Cloudflare w pamięci (domeny, konta, skrzynki, reguły przekazywania); kształt odpowiedzi jak w prawdziwej usłudze.
+const ID_STREFY_CF = "a".repeat(32);
+const ID_KONTA_CF = "b".repeat(32);
+function nowyStanPoczty() {
+  const konto = (id, nazwa, domena, adresDomeny, o = {}) => ({
+    id, adres: `${nazwa}@${adresDomeny}`, nazwa, opis: o.opis || null, domena_id: domena, rodzaj: "uzytkownik", administrator: !!o.administrator, rozmiar_b: o.rozmiar || 0,
+    limit_b: o.limit || null, aliasy: o.aliasy || [], wylaczone: false, utworzono: "2026-08-18T16:17:22Z",
+  });
+  return {
+    nastepny: 1,
+    domeny: [
+      { id: "b", nazwa: "danaco-group.pl", wlaczona: true, opis: null, konta: [
+        konto("a", "admin", "b", "danaco-group.pl", { administrator: true, opis: "System administrator" }), konto("f", "noreply", "b", "danaco-group.pl", { rozmiar: 24166 }),
+        konto("k", "dariusz", "b", "danaco-group.pl", { rozmiar: 180172105, aliasy: [{ nazwa: "postmaster", domena_id: "c", adres: "postmaster@danaco-core.pl", wlaczony: true }] })] },
+      { id: "c", nazwa: "danaco-core.pl", wlaczona: true, opis: "Danaco Core", konta: [konto("j", "support", "c", "danaco-core.pl", { rozmiar: 4718592, limit: 5242880, opis: "Wsparcie Danaco Core" })] },
+      { id: "e", nazwa: "pusta.pl", wlaczona: true, opis: null, konta: [] },
+    ],
+    cf: {
+      reguly: [{ id: "c".repeat(32), nazwa: "Kontakt", wlaczona: true, adres: "kontakt@e-kancelaria.app", dopasowanie: "literal", akcja: "forward", cele: ["wlasciciel@example.pl"] }],
+      adresy: [{ id: "d".repeat(32), email: "wlasciciel@example.pl", zweryfikowany: true, utworzono: "2026-09-01T00:00:00Z", konto_id: ID_KONTA_CF },
+        { id: "e".repeat(32), email: "oczekujacy@example.pl", zweryfikowany: false, utworzono: "2026-10-01T00:00:00Z", konto_id: ID_KONTA_CF }],
+    },
+  };
+}
+let poczta = nowyStanPoczty();
+const DNS_PROBNY = [
+  { rodzaj: "mx", nazwa: "danaco-core.pl", typ: "MX", wartosc: "10 mail.danaco-group.pl." },
+  { rodzaj: "spf", nazwa: "danaco-core.pl", typ: "TXT", wartosc: "v=spf1 mx -all" },
+  { rodzaj: "dkim", nazwa: "v1-rsa-20260818._domainkey.danaco-core.pl", typ: "TXT", wartosc: "v=DKIM1; k=rsa; h=sha256; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA" },
+  { rodzaj: "dmarc", nazwa: "_dmarc.danaco-core.pl", typ: "TXT", wartosc: "v=DMARC1; p=reject; rua=mailto:postmaster@danaco-core.pl" },
+  { rodzaj: "usluga", nazwa: "_imaps._tcp.danaco-core.pl", typ: "SRV", wartosc: "0 1 993 mail.danaco-group.pl." },
+];
+const FOLDERY_PROBNE = [
+  { id: "i1", nazwa: "Inbox", rola: "inbox", wiadomosci: 2, nieprzeczytane: 1, glebokosc: 0 }, { id: "i3", nazwa: "Faktury", rola: null, wiadomosci: 0, nieprzeczytane: 0, glebokosc: 1 },
+  { id: "i2", nazwa: "Sent Items", rola: "sent", wiadomosci: 0, nieprzeczytane: 0, glebokosc: 0 }, { id: "i9", nazwa: "Archiwum", rola: null, wiadomosci: 120, nieprzeczytane: 0, glebokosc: 0 },
+];
+const WIADOMOSCI_PROBNE = {
+  m1: { id: "m1", od: [{ nazwa: "Jan <img src=x onerror=window.xss=1>", adres: "jan@example.pl" }], do: [{ nazwa: null, adres: "support@danaco-core.pl" }], kopia: [], odpowiedz_do: [], temat: "Zapytanie ofertowe <b>pilne</b>",
+    data: "2026-10-07T10:00:00Z", wyslano: "2026-10-07T09:59:50Z", rozmiar_b: 1200, nieprzeczytana: true, zalaczniki: [{ blob: "blob1", nazwa: "oferta.pdf", typ: "application/pdf", rozmiar_b: 8 }], obciete: false,
+    html: '<p id="tresc-html">Treść <b>wiadomości</b></p><script>window.hacked = 1;</script><img src="http://example.invalid/sledzenie.png" alt="sledzenie"><a href="https://example.pl">link</a>', tekst: "Treść wiadomości w wersji tekstowej" },
+  m2: { id: "m2", od: [{ nazwa: null, adres: "a@example.pl" }], do: [], kopia: [], odpowiedz_do: [], temat: "Zwykły tekst", data: "2026-10-06T10:00:00Z", wyslano: null, rozmiar_b: 300, nieprzeczytana: false, zalaczniki: [], obciete: false, html: null, tekst: "Sam tekst\nbez formatowania" },
+};
+function listaWiadomosciProbna(folder, cialo) {
+  if (folder === "i9") {
+    const wszystkie = Array.from({ length: 120 }, (_, i) => ({ id: "a" + (i + 1), od: [{ nazwa: "Archiwum", adres: "arch@example.pl" }], do: [], temat: "Archiwalna " + (i + 1), data: "2026-09-01T10:00:00Z", rozmiar_b: 100 + i, nieprzeczytana: false, zalaczniki: false }));
+    const filtr = cialo.szukaj ? wszystkie.filter((m) => m.temat.includes(cialo.szukaj)) : wszystkie;
+    return { razem: filtr.length, pozycja: cialo.pozycja || 0, wiadomosci: filtr.slice(cialo.pozycja || 0, (cialo.pozycja || 0) + cialo.limit) };
+  }
+  if (folder !== "i1") return { razem: 0, pozycja: 0, wiadomosci: [] };
+  const lista = ["m1", "m2"].map((i) => { const m = WIADOMOSCI_PROBNE[i]; return { id: m.id, od: m.od, do: m.do, temat: m.temat, data: m.data, rozmiar_b: m.rozmiar_b, nieprzeczytana: m.nieprzeczytana, zalaczniki: m.zalaczniki.length > 0 }; });
+  return { razem: lista.length, pozycja: 0, wiadomosci: lista };
+}
+function wszystkieKontaPoczty() { return poczta.domeny.flatMap((d) => d.konta); }
+function bladPoczty(zadanie, wynik, status, kod, komunikat) { return odpowiedz(zadanie, wynik, status, { ok: false, kod, komunikat }); }
+function obslugaPoczty(zadanie, wynik, adres, cialo) {
+  licznik.poczta = licznik.poczta || [];
+  licznik.poczta.push({ adres, cialo: adres === "/api/poczta/konto-utworz" || adres === "/api/poczta/konto-haslo" ? Object.assign({}, cialo, { haslo: cialo && cialo.haslo ? "<ukryte>" : null }) : cialo });
+  const operacja = adres.slice("/api/poczta/".length);
+  if (scenariusz.poczta === "blad" && operacja !== "cloudflare") return bladPoczty(zadanie, wynik, 502, "stalwart-niedostepny", "Serwer pocztowy nie odpowiada. Sprawdź, czy usługa danaco-hotmail działa.");
+  const konto = cialo && wszystkieKontaPoczty().find((k) => k.id === cialo.id);
+  const domena = cialo && poczta.domeny.find((d) => d.id === (cialo.id || cialo.domena_id));
+  const chronione = () => konto && konto.administrator && bladPoczty(zadanie, wynik, 409, "konto-chronione", "To konto administracyjne serwera pocztowego, którego używa diagnostyka. Zmienia się je w konsoli serwera.");
+  switch (operacja) {
+    case "przeglad":
+      return odpowiedz(zadanie, wynik, 200, { ok: true, domeny: poczta.domeny });
+    case "domena-dns": {
+      if (!domena) return bladPoczty(zadanie, wynik, 404, "domena-nieznana", "Nie ma takiej domeny na serwerze pocztowym.");
+      const rekordy = domena.id === "c" ? DNS_PROBNY : [];
+      return odpowiedz(zadanie, wynik, 200, { ok: true, domena: domena.nazwa, rekordy, brakuje: domena.id === "c" ? [] : ["mx", "spf", "dkim", "dmarc"] });
+    }
+    case "konto-utworz": {
+      const d = poczta.domeny.find((x) => x.id === cialo.domena_id);
+      if (!d) return bladPoczty(zadanie, wynik, 404, "domena-nieznana", "Nie ma takiej domeny na serwerze pocztowym.");
+      if (!/^[a-z0-9][a-z0-9._+-]{0,62}$/.test(String(cialo.nazwa || "").toLowerCase())) return bladPoczty(zadanie, wynik, 400, "nazwa-niepoprawna", "Nazwa przed @ może mieć małe litery, cyfry oraz znaki . _ + - i musi zaczynać oraz kończyć się literą lub cyfrą.");
+      const adresKonta = `${cialo.nazwa.toLowerCase()}@${d.nazwa}`;
+      if (wszystkieKontaPoczty().some((k) => k.adres === adresKonta)) return bladPoczty(zadanie, wynik, 409, "nazwa-zajeta", `Adres ${adresKonta} jest już zajęty przez konto albo alias.`);
+      if (cialo.haslo && cialo.haslo.length < 12) return bladPoczty(zadanie, wynik, 400, "haslo-za-krotkie", "Hasło musi mieć od 12 do 128 znaków.");
+      const id0 = "n" + (poczta.nastepny++);
+      d.konta.push({ id: id0, adres: adresKonta, nazwa: cialo.nazwa.toLowerCase(), opis: cialo.opis || null, domena_id: d.id, rodzaj: "uzytkownik", administrator: false, rozmiar_b: 0, limit_b: cialo.limit_b || null, aliasy: [], wylaczone: false, utworzono: "2026-10-08T00:00:00Z" });
+      return odpowiedz(zadanie, wynik, 200, { ok: true, id: id0, adres: adresKonta, haslo: cialo.haslo ? null : "ProbneHaslo" + id0 + "Wygenerowane" });
+    }
+    case "konto-haslo":
+      if (!konto) return bladPoczty(zadanie, wynik, 404, "konto-nieznane", "Nie ma takiego konta na serwerze pocztowym.");
+      if (chronione()) return;
+      if (cialo.haslo && cialo.haslo.length < 12) return bladPoczty(zadanie, wynik, 400, "haslo-za-krotkie", "Hasło musi mieć od 12 do 128 znaków.");
+      return odpowiedz(zadanie, wynik, 200, { ok: true, id: konto.id, adres: konto.adres, haslo: cialo.haslo ? null : "NoweProbneHaslo" + konto.id + "Wygenerowane" });
+    case "konto-limit":
+      if (!konto) return bladPoczty(zadanie, wynik, 404, "konto-nieznane", "Nie ma takiego konta na serwerze pocztowym.");
+      if (chronione()) return;
+      konto.limit_b = cialo.limit_b || null;
+      return odpowiedz(zadanie, wynik, 200, { ok: true, id: konto.id, adres: konto.adres, limit_b: konto.limit_b });
+    case "alias-dodaj": {
+      if (!konto) return bladPoczty(zadanie, wynik, 404, "konto-nieznane", "Nie ma takiego konta na serwerze pocztowym.");
+      if (chronione()) return;
+      const d = poczta.domeny.find((x) => x.id === cialo.domena_id);
+      const adresAliasu = `${String(cialo.nazwa).toLowerCase()}@${d.nazwa}`;
+      if (wszystkieKontaPoczty().some((k) => k.adres === adresAliasu || k.aliasy.some((a) => a.adres === adresAliasu))) return bladPoczty(zadanie, wynik, 409, "nazwa-zajeta", `Adres ${adresAliasu} jest już zajęty przez konto albo alias.`);
+      konto.aliasy.push({ nazwa: String(cialo.nazwa).toLowerCase(), domena_id: d.id, adres: adresAliasu, wlaczony: true });
+      return odpowiedz(zadanie, wynik, 200, { ok: true, id: konto.id, adres: konto.adres, alias: adresAliasu });
+    }
+    case "alias-usun": {
+      if (!konto) return bladPoczty(zadanie, wynik, 404, "konto-nieznane", "Nie ma takiego konta na serwerze pocztowym.");
+      const a = konto.aliasy.find((x) => x.nazwa === cialo.nazwa && x.domena_id === cialo.domena_id);
+      if (!a) return bladPoczty(zadanie, wynik, 404, "alias-nieznany", "To konto nie ma takiego aliasu.");
+      konto.aliasy = konto.aliasy.filter((x) => x !== a);
+      return odpowiedz(zadanie, wynik, 200, { ok: true, id: konto.id, adres: konto.adres, alias: a.adres });
+    }
+    case "konto-wlacz":
+      if (!konto) return bladPoczty(zadanie, wynik, 404, "konto-nieznane", "Nie ma takiego konta na serwerze pocztowym.");
+      if (chronione()) return;
+      konto.wylaczone = !cialo.wlaczone;
+      return odpowiedz(zadanie, wynik, 200, { ok: true, id: konto.id, adres: konto.adres, wlaczone: !!cialo.wlaczone });
+    case "konto-usun":
+      if (!konto) return bladPoczty(zadanie, wynik, 404, "konto-nieznane", "Nie ma takiego konta na serwerze pocztowym.");
+      if (chronione()) return;
+      if (cialo.potwierdzenie !== konto.adres) return bladPoczty(zadanie, wynik, 400, "potwierdzenie-niezgodne", "Wpisany adres nie zgadza się z adresem usuwanego konta.");
+      poczta.domeny.forEach((d) => { d.konta = d.konta.filter((k) => k.id !== konto.id); });
+      return odpowiedz(zadanie, wynik, 200, { ok: true, id: konto.id, adres: konto.adres });
+    case "domena-dodaj": {
+      if (!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(String(cialo.nazwa).toLowerCase())) return bladPoczty(zadanie, wynik, 400, "nazwa-niepoprawna", "Nazwa domeny jest niepoprawna (np. przyklad.pl).");
+      if (poczta.domeny.some((d) => d.nazwa === String(cialo.nazwa).toLowerCase())) return bladPoczty(zadanie, wynik, 409, "nazwa-zajeta", `Domena ${cialo.nazwa} już jest na serwerze pocztowym.`);
+      const id0 = "d" + (poczta.nastepny++);
+      poczta.domeny.push({ id: id0, nazwa: String(cialo.nazwa).toLowerCase(), wlaczona: true, opis: cialo.opis || null, konta: [] });
+      return odpowiedz(zadanie, wynik, 200, { ok: true, id: id0, nazwa: String(cialo.nazwa).toLowerCase() });
+    }
+    case "domena-usun":
+      if (!domena) return bladPoczty(zadanie, wynik, 404, "domena-nieznana", "Nie ma takiej domeny na serwerze pocztowym.");
+      if (cialo.potwierdzenie !== domena.nazwa) return bladPoczty(zadanie, wynik, 400, "potwierdzenie-niezgodne", "Wpisana nazwa nie zgadza się z nazwą usuwanej domeny.");
+      if (domena.konta.length) return bladPoczty(zadanie, wynik, 409, "domena-niepusta", "Domena ma jeszcze konta albo aliasy. Usuń je najpierw.");
+      poczta.domeny = poczta.domeny.filter((d) => d.id !== domena.id);
+      return odpowiedz(zadanie, wynik, 200, { ok: true, id: domena.id, nazwa: domena.nazwa });
+    case "foldery":
+      return odpowiedz(zadanie, wynik, 200, { ok: true, foldery: scenariusz.poczta === "pusta-skrzynka" ? [] : FOLDERY_PROBNE });
+    case "wiadomosci":
+      return odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true }, listaWiadomosciProbna(cialo.folder, cialo)));
+    case "wiadomosc":
+      if (!WIADOMOSCI_PROBNE[cialo.id]) return bladPoczty(zadanie, wynik, 404, "wiadomosc-nieznana", "Nie ma takiej wiadomości w tej skrzynce.");
+      return odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true }, WIADOMOSCI_PROBNE[cialo.id]));
+    case "zalacznik":
+      licznik.zalacznik = cialo;
+      return odpowiedz(zadanie, wynik, 200, { ok: true, token: "token-zalacznika" });
+    case "cloudflare":
+      if (scenariusz.poczta === "bez-tokenu") return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: false, kod: "cloudflare-brak-tokenu", powod: "Brak tokenu Cloudflare do poczty. Wpisz token w pliku /etc/danaco/danaco-diagnostic/cloudflare-poczta.token (prawa 0600).", strefy: [], adresy: [] });
+      return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: true, strefy: [{ id: ID_STREFY_CF, nazwa: "e-kancelaria.app", konto_id: ID_KONTA_CF, routing: { wlaczony: true, stan: "ready" }, reguly: poczta.cf.reguly, catch_all: { id: "f".repeat(32), nazwa: "", wlaczona: false, adres: null, dopasowanie: "all", akcja: "drop", cele: [] }, blad: null }],
+        adresy: poczta.cf.adresy, blad_adresow: null });
+    case "cloudflare/regula-dodaj":
+      if (!/@e-kancelaria\.app$/.test(cialo.adres || "")) return bladPoczty(zadanie, wynik, 400, "adres-niepoprawny", "Adres musi należeć do domeny e-kancelaria.app.");
+      poczta.cf.reguly.push({ id: String(poczta.nastepny++).padStart(32, "7"), nazwa: cialo.nazwa || "Przekazywanie " + cialo.adres, wlaczona: true, adres: cialo.adres, dopasowanie: "literal", akcja: "forward", cele: cialo.cele });
+      return odpowiedz(zadanie, wynik, 200, { ok: true, regula: poczta.cf.reguly[poczta.cf.reguly.length - 1], domena: "e-kancelaria.app" });
+    case "cloudflare/regula-usun":
+      poczta.cf.reguly = poczta.cf.reguly.filter((r) => r.id !== cialo.regula_id);
+      return odpowiedz(zadanie, wynik, 200, { ok: true, regula: { id: cialo.regula_id } });
+    case "cloudflare/adres-dodaj":
+      poczta.cf.adresy.push({ id: String(poczta.nastepny++).padStart(32, "8"), email: cialo.email, zweryfikowany: false, utworzono: "2026-10-08T00:00:00Z", konto_id: cialo.konto_id });
+      return odpowiedz(zadanie, wynik, 200, { ok: true, id: "x", email: cialo.email, zweryfikowany: false });
+    case "cloudflare/adres-usun":
+      poczta.cf.adresy = poczta.cf.adresy.filter((a) => a.id !== cialo.adres_id);
+      return odpowiedz(zadanie, wynik, 200, { ok: true, id: cialo.adres_id, email: null });
+    default:
+      return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: "Nie ma takiej ścieżki." });
+  }
+}
+
 const naglowki = (zadanie) => ({
   "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "no-store",
@@ -300,6 +486,12 @@ http.createServer((zadanie, wynik) => {
     let cialo = null;
     try { cialo = tresc ? JSON.parse(tresc) : null; } catch (blad) { cialo = null; }
     const [adresBezZapytania, zapytanie] = zadanie.url.split("?");
+    if (adresBezZapytania === "/api/strony/szczegoly") {
+      licznik.szczegoly += 1;
+      if (scenariusz.sesja === "wygasla") return odpowiedz(zadanie, wynik, 401, { ok: false, kod: "sesja-wygasla", komunikat: "Zaloguj się, żeby zobaczyć stan serwerów." });
+      if (scenariusz.szczegoly === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Wewnętrzny błąd." });
+      return odpowiedz(zadanie, wynik, 200, { ok: true, szczegoly: szczegolyStron[new URLSearchParams(zapytanie).get("cel")] || {} });
+    }
     if (adresBezZapytania.startsWith("/api/odwiedziny/")) return odwiedzinyStub(zadanie, wynik, adresBezZapytania.slice("/api/odwiedziny/".length), new URLSearchParams(zapytanie || ""));
     if (adresBezZapytania === "/api/pliki/wyslij") {
       const p2 = new URLSearchParams(zapytanie);
@@ -311,6 +503,11 @@ http.createServer((zadanie, wynik) => {
       licznik.wyslany = { sciezka: s, rozmiar: tresc.length, nadpisz: p2.get("nadpisz") };
       return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s, rozmiar: tresc.length });
     }
+    if (adresBezZapytania === "/api/poczta/zalacznik/plik") {
+      wynik.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Disposition": "attachment; filename=\"oferta.pdf\"", "Access-Control-Allow-Origin": zadanie.headers.origin || "*" });
+      return wynik.end("%PDF-1.4");
+    }
+    if (adresBezZapytania.startsWith("/api/poczta/")) return obslugaPoczty(zadanie, wynik, adresBezZapytania, cialo);
     if (adresBezZapytania === "/api/pliki/plik") {
       if (/token-podgladu/.test(zapytanie || "")) {
         const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC", "base64");
@@ -326,7 +523,18 @@ http.createServer((zadanie, wynik) => {
       wynik.writeHead(200, { "Content-Type": typ, "Cache-Control": "no-store" });
       return wynik.end(fs.readFileSync(zrodlo));
     }
+    if (zadanie.method === "GET" && zadanie.url === "/edytor.js") {
+      licznik.pakietEdytora = (licznik.pakietEdytora || 0) + 1;
+      if (scenariusz.edytor === "brak") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "stan-niegotowy", komunikat: "Edytor nie jest dostępny." });
+      wynik.writeHead(200, Object.assign(naglowki(zadanie), { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" }));
+      return wynik.end(fs.readFileSync(PAKIET_EDYTORA));
+    }
     switch (zadanie.url) {
+      case "/_plik":
+        // Zmiana pliku „na serwerze” poza stroną: nowa treść i nowy czas zmiany.
+        pliki.pliki[cialo.sciezka] = cialo.tresc;
+        czasPliku[cialo.sciezka] = (czasPliku[cialo.sciezka] || 1) + 1;
+        return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_scenariusz":
         scenariusz = Object.assign(scenariusz, cialo);
         dodawanie = null;
@@ -337,7 +545,8 @@ http.createServer((zadanie, wynik) => {
         noweStareKatalogi();
         urzadzeniaPush = [];
         kluczeUrzadzen = [];
-        licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
+        poczta = nowyStanPoczty();
+        licznik = { przygotuj: 0, wykonaj: 0, stan: 0, szczegoly: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_stan":
         stan = cialo;
@@ -464,10 +673,15 @@ http.createServer((zadanie, wynik) => {
         const s = cialo && cialo.sciezka;
         if (pliki.pliki[s] === null) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-binarny", komunikat: "To nie jest plik tekstowy. Możesz go pobrać." });
         if (typeof pliki.pliki[s] !== "string") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
-        return odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {}));
+        return odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {}, s.startsWith("/etc/sudoers") ? { krytyczny: true } : {}));
       }
       case "/api/pliki/zapisz": {
         const s = cialo.sciezka;
+        licznik.proby = (licznik.proby || 0) + 1;
+        if (s.startsWith("/etc/sudoers")) {
+          if (cialo.potwierdzam_plik_krytyczny !== s) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-krytyczny", komunikat: `${s} to plik krytyczny dla serwera. Potwierdź zapis dokładną ścieżką pliku.` });
+          if (/BŁĄD/.test(cialo.tresc)) return odpowiedz(zadanie, wynik, 422, { ok: false, kod: "walidacja-nieudana", komunikat: "Program visudo odrzucił zmianę (kod 1); plik nie został zapisany.\n/tmp/sudoers: błąd składni w wierszu 1" });
+        }
         if (cialo.zmieniono_ns !== null && cialo.zmieniono_ns !== String(czasPliku[s] || 1)) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-zmieniony", komunikat: "Plik zmienił się po otwarciu. Otwórz go ponownie, żeby nie nadpisać zmian." });
         const nowy = !(s in pliki.pliki);
         pliki.pliki[s] = cialo.tresc;
@@ -506,6 +720,47 @@ http.createServer((zadanie, wynik) => {
         if (cialo.podglad) { licznik.podglad = cialo.sciezka; return odpowiedz(zadanie, wynik, 200, { ok: true, token: "token-podgladu" }); }
         licznik.pobierany = cialo.sciezka;
         return odpowiedz(zadanie, wynik, 200, { ok: true, token: "token-pobrania" });
+      case "/api/pliki/uprawnienia/odczyt":
+        return odpowiedz(zadanie, wynik, 200, { ok: true, wpisy: cialo.sciezki.map(opisUprawnien), konta: ["root", "admin", "agent"], grupy: ["root", "danaco-projekty", "danaco-admini"] });
+      case "/api/pliki/uprawnienia/podglad": {
+        if (!cialo.sciezka.startsWith("/srv/")) return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "uprawnienia-systemowe", komunikat: `${cialo.sciezka}: to plik systemowy.` });
+        const liczby = cialo.rekurencja ? policzDrzewo(cialo.sciezka) : (Array.isArray(pliki[cialo.sciezka]) ? { pliki: 0, katalogi: 1 } : { pliki: 1, katalogi: 0 });
+        const przed = opisUprawnien(cialo.sciezka);
+        const migawka = (w, g, o) => ({ wlasciciel: w, grupa: g, prawa: "0" + o });
+        const token = "token-podgladu-" + (licznik.tokenyUprawnien = (licznik.tokenyUprawnien || 0) + 1);
+        const { token_podgladu: _pomijany, ...parametry } = cialo;
+        pliki.tokenyUprawnien[token] = JSON.stringify(parametry);
+        const uwagi = cialo.prawa === "777" ? [{ kod: "bity-specjalne-zdjete", liczba: 1, przyklady: [cialo.sciezka] }] : [];
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, rekurencja: !!cialo.rekurencja, wpisy: liczby, do_zmiany: liczby, niepelny: false, ino: 7, dev: 1, uwagi,
+          pominiete: { dowiazania: cialo.rekurencja ? 1 : 0, twarde_dowiazania: cialo.rekurencja ? 2 : 0, inne_systemy: 0, chronione: 0, specjalne: 0, zbyt_gleboko: 0 },
+          bylo: migawka(przed.wlasciciel, przed.grupa, przed.oktalnie), bedzie: migawka(cialo.wlasciciel || przed.wlasciciel, cialo.grupa || przed.grupa, cialo.prawa || przed.oktalnie),
+          token_podgladu: token, wazny_s: 300 });
+      }
+      case "/api/pliki/uprawnienia/ustaw": {
+        (licznik.uprawnienia = licznik.uprawnienia || []).push(cialo);
+        if (!cialo.sciezka.startsWith("/srv/")) return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "uprawnienia-systemowe", komunikat: `${cialo.sciezka}: to plik systemowy.` });
+        const { token_podgladu: token, ...parametry } = cialo;
+        const zapisany = pliki.tokenyUprawnien[token];
+        delete pliki.tokenyUprawnien[token];
+        if (zapisany !== JSON.stringify(parametry)) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "podglad-niewazny", komunikat: "Podgląd wygasł albo zmiany różnią się od podglądu. Pokaż zmiany jeszcze raz." });
+        const przed = opisUprawnien(cialo.sciezka);
+        const stan = pliki.uprawnienia[cialo.sciezka] = Object.assign({ wlasciciel: przed.wlasciciel, grupa: przed.grupa, oktalnie: przed.oktalnie, acl: przed.acl.wpisy }, pliki.uprawnienia[cialo.sciezka]);
+        if (cialo.wlasciciel) stan.wlasciciel = cialo.wlasciciel;
+        if (cialo.grupa) stan.grupa = cialo.grupa;
+        if (cialo.prawa) stan.oktalnie = cialo.prawa;
+        for (const o of cialo.acl || []) {
+          stan.acl = stan.acl.filter((e) => !(e.rodzaj === o.rodzaj && e.nazwa === o.nazwa));
+          if (o.dzialanie === "ustaw") stan.acl.push({ rodzaj: o.rodzaj, nazwa: o.nazwa, prawa: o.prawa });
+        }
+        const liczby = cialo.rekurencja ? policzDrzewo(cialo.sciezka) : (Array.isArray(pliki[cialo.sciezka]) ? { pliki: 0, katalogi: 1 } : { pliki: 1, katalogi: 0 });
+        const jest = opisUprawnien(cialo.sciezka);
+        const bledy = cialo.rekurencja && cialo.zawartosc && cialo.zawartosc.prawa_plikow === "600" ? [{ sciezka: cialo.sciezka + "/glowny.txt", kod: "eperm", komunikat: "Operacja niedozwolona" }] : [];
+        const wolno = cialo.sciezka.endsWith("notatki.txt") ? 1500 : 0;
+        return setTimeout(() => odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, rekurencja: !!cialo.rekurencja, wpisy: liczby, zmieniono: liczby, bledy, liczba_bledow: bledy.length,
+          pominiete: { dowiazania: 0, twarde_dowiazania: 0, inne_systemy: 0, chronione: 0, specjalne: 0, zbyt_gleboko: 0 }, niepelny: false, uwagi: [],
+          dziennik_cofania: "/danaco-nexus/danaco-services/danaco-diagnostic/logs/uprawnienia-cofanie-probne.jsonl",
+          bylo: { wlasciciel: przed.wlasciciel, grupa: przed.grupa, prawa: "0" + przed.oktalnie }, jest: { wlasciciel: jest.wlasciciel, grupa: jest.grupa, prawa: "0" + jest.oktalnie } }), wolno);
+      }
       case "/api/pliki/szukaj": {
         licznik.szukanie = cialo;
         const wyniki = Object.keys(pliki.pliki).filter((s) => s.startsWith(cialo.sciezka === "/" ? "/" : cialo.sciezka + "/") && s.slice(s.lastIndexOf("/") + 1).toLowerCase().includes(cialo.wzor.toLowerCase()))

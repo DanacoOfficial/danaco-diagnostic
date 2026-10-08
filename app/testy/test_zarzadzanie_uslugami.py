@@ -171,6 +171,17 @@ class TestWitrynCaddy(unittest.TestCase):
             self.assertEqual(zu.witryny_caddy(set(), (str(plik),)), [])
             self.assertEqual(zu.witryny_caddy({9100}, (str(Path(katalog) / "brak-*.caddy"),)), [])
 
+    def test_proxy_z_fragmentu_i_adres_z_schematem_oraz_komentarz_z_portem(self) -> None:
+        with tempfile.TemporaryDirectory() as katalog:
+            plik = Path(katalog) / "b.caddy"
+            plik.write_text(
+                "(do_api) {\n\treverse_proxy http://127.0.0.1:9100\n}\n"
+                "z-fragmentu.example.pl {\n\timport do_api\n}\n"
+                "komentarz.example.pl {\n\t# reverse_proxy 127.0.0.1:9100\n\trespond \"ok\"\n}\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(zu.witryny_caddy({9100}, (str(plik),)), ["z-fragmentu.example.pl"])
+
 
 class FalszywySystemd:
     """Tabela jednostek i polecenia systemctl, journalctl, ss i caddy z zapisem wywołań; zmiany stanu są jawne w testach."""
