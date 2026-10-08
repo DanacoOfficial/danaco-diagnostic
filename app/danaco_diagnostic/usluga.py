@@ -19,6 +19,7 @@ from .kontekst import Kontekst
 from .logowanie import Logowanie
 from .odwiedziny import Odwiedziny
 from .pliki_serwerow import PlikiSerwerow
+from .poczta_serwerow import PocztaSerwerow
 from .pliki import zapisz_atomowo
 from .poczta import Poczta
 from .powiadomienia_alarmow import PowiadomieniaAlarmow
@@ -71,6 +72,7 @@ class Usluga:
         self.strona = Strona(ustawienia)
         self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
         self.odwiedziny = Odwiedziny(lambda: self.ustawienia)
+        self.zarzadzanie_poczta = PocztaSerwerow(lambda: self.ustawienia, self.sasiedzi)
         self.zadania_serwerow = ZadaniaSerwerow(lambda: self.ustawienia)
         self.aplikacja = Aplikacja(ustawienia.katalog_aplikacji)
         self.push = PowiadomieniaPush(self.logowanie.profil, KluczeVapid(ustawienia.profil.parent / "vapid.klucz"), lambda: self.ustawienia.adres_publiczny)

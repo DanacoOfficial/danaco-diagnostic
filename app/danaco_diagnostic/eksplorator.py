@@ -1,7 +1,7 @@
 """Operacje eksploratora plików na tym serwerze: lista katalogu, odczyt i zapis pliku tekstowego, nowy katalog, zmiana
 nazwy, usunięcie do kosza, pobranie i wysłanie pliku.
 
-Uruchamiane jako `danaco-diagnostic pliki <operacja> '<parametry JSON>'` z uprawnieniami roota: na serwerze naprawczym
+Uruchamiane jako `danaco-diagnostic pliki <operacja> -` (parametry JSON w pierwszym wierszu wejścia, dalsze bajty to dane operacji) z uprawnieniami roota: na serwerze naprawczym
 przez `systemd-run` (poza piaskownicą usługi), na pozostałych przez SSH z serwera naprawczego (`sudo -n`). Wynik to JSON
 na stdout; pobranie wypisuje wiersz JSON z nazwą i rozmiarem, a po nim surowe bajty pliku. Odmowa: JSON
 `{"kod", "komunikat"}` na stderr i kod wyjścia 2. Usuwanie idzie wyłącznie przez nakładkę rm serwera (`rm_kosz`).

@@ -1,3 +1,4 @@
+import dataclasses
 import io
 import json
 import os
@@ -13,6 +14,7 @@ from danaco_diagnostic import eksplorator as e
 from danaco_diagnostic.eksplorator import BladPliku
 from danaco_diagnostic.pliki_serwerow import PlikiSerwerow, zamknij_wyjscia
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
+from danaco_diagnostic.ustawienia import Sasiad
 
 from .podstawa import FalszywyZegar, PrzypadekZKatalogiem, ustawienia_probne
 
@@ -282,18 +284,34 @@ class TestPlikowSerwerow(PrzypadekZKatalogiem):
         self.zegar = FalszywyZegar(100.0)
         return PlikiSerwerow(lambda: u, sasiedzi, zegar=self.zegar)
 
-    def test_polecenie_lokalne_poza_piaskownica_i_zdalne_przez_ssh(self) -> None:
+    def test_polecenie_lokalne_poza_piaskownica_i_zdalne_przez_ssh_bez_danych_w_argumentach(self) -> None:
         p = self.pliki()
-        lokalne = p.polecenie("danaco-nexus", "lista", {"sciezka": "/etc"})
+        lokalne = p.polecenie("danaco-nexus", "lista")
         self.assertEqual(lokalne[:3], ["systemd-run", "--quiet", "--pipe"])
-        self.assertEqual(lokalne[-3:], ["pliki", "lista", '{"sciezka": "/etc"}'])
-        zdalne = p.polecenie("danaco-web", "lista", {"sciezka": "/etc/a b'c"})
+        self.assertIn("--description=danaco-diagnostic-pliki", lokalne)
+        self.assertEqual(lokalne[-3:], ["pliki", "lista", "-"])
+        zdalne = p.polecenie("danaco-web", "lista")
         self.assertEqual(zdalne[-2], "admin@137.74.41.149")
-        self.assertEqual(shlex.split(zdalne[-1])[:3], ["sudo", "-n", "/usr/local/sbin/danaco-diagnostic"])
-        self.assertEqual(json.loads(shlex.split(zdalne[-1])[-1]), {"sciezka": "/etc/a b'c"})
+        self.assertEqual(shlex.split(zdalne[-1]), ["sudo", "-n", "/usr/local/sbin/danaco-diagnostic", "pliki", "lista", "-"])
         with self.assertRaises(BladAkcji) as kontekst:
-            p.polecenie("obcy", "lista", {})
+            p.polecenie("obcy", "lista")
         self.assertEqual(kontekst.exception.kod, "serwer-nieznany")
+
+    def test_parametry_i_tresc_pliku_trafiaja_na_wejscie_a_nie_do_argumentow(self) -> None:
+        for serwer in ("danaco-nexus", "danaco-web"):
+            with self.subTest(serwer=serwer):
+                p = self.pliki()
+                proces = mock.Mock(returncode=0)
+                proces.communicate.return_value = (b"{}", b"")
+                p._uruchom = mock.Mock(return_value=proces)
+                p.json(serwer, "zapisz", {"sciezka": "/etc/tajny-plik", "zmieniono_ns": "1"}, "haslo=SuperTajne123".encode())
+                argv = p._uruchom.call_args.args[0]
+                self.assertNotIn("SuperTajne123", " ".join(argv))
+                self.assertNotIn("/etc/tajny-plik", " ".join(argv))
+                naglowek = b"".join(c.args[0] for c in proces.stdin.write.call_args_list)
+                self.assertEqual(json.loads(naglowek.decode()), {"sciezka": "/etc/tajny-plik", "zmieniono_ns": "1"})
+                self.assertTrue(naglowek.endswith(b"\n"))
+                self.assertEqual(proces.communicate.call_args.args[0], b"haslo=SuperTajne123")
 
     def test_token_pobrania_jednorazowy_z_adresem_i_czasem(self) -> None:
         p = self.pliki()
@@ -443,13 +461,20 @@ WYJATKI=()
 class TestTresciZapisuPozaArgumentami(PrzypadekZKatalogiem):
     """Argumenty procesu widać w `ps`, w dzienniku `sudo` (SSH) i w opisie jednostki `systemd-run`, więc treść pliku musi iść stdin."""
 
-    def uruchom_zapis(self, serwer: str) -> tuple[list[str], bytes]:
+    def uruchom_zapis(self, serwer: str, sasiad_ssh: bool = False) -> tuple[list[str], bytes]:
         u = ustawienia_probne(self.katalog)
+        if sasiad_ssh:
+            u = dataclasses.replace(u, sasiedzi=(Sasiad("danaco-server", ("10.77.0.3",), ssh="10.77.0.3"),))
         p = PlikiSerwerow(lambda: u, mock.Mock())
         zarejestrowane: dict[str, Any] = {}
 
+        class Wejscie:
+            def write(self, dane: bytes) -> None:
+                zarejestrowane["parametry"] = dane
+
         class Proces:
             returncode = 0
+            stdin = Wejscie()
 
             def communicate(self, wejscie: bytes | None = None, timeout: float | None = None) -> tuple[bytes, bytes]:
                 zarejestrowane["stdin"] = wejscie
@@ -463,18 +488,18 @@ class TestTresciZapisuPozaArgumentami(PrzypadekZKatalogiem):
         p._uruchom = uruchom
         p.json(serwer, "zapisz", {"sciezka": "/etc/x", "zmieniono_ns": "1-2-3-4"}, "TAJNA-TRESC".encode())
         self.assertEqual(zarejestrowane["stdin_opcja"], subprocess.PIPE)
+        self.assertEqual(json.loads(zarejestrowane["parametry"])["sciezka"], "/etc/x")
         return zarejestrowane["polecenie"], zarejestrowane["stdin"]
 
     def test_tresc_zapisu_idzie_przez_stdin_lokalnie(self) -> None:
         polecenie, stdin = self.uruchom_zapis(ustawienia_probne(self.katalog).serwer)
         self.assertEqual(stdin, b"TAJNA-TRESC")
         self.assertNotIn("TAJNA-TRESC", " ".join(polecenie))
+        self.assertNotIn("/etc/x", " ".join(polecenie))
 
     def test_tresc_zapisu_idzie_przez_stdin_przez_ssh(self) -> None:
-        u = ustawienia_probne(self.katalog)
-        inny = next((n.serwer for n in u.sasiedzi if n.ssh), None)
-        if inny is None:
-            self.skipTest("Ustawienia próbne nie mają sąsiada z SSH.")
-        polecenie, stdin = self.uruchom_zapis(inny)
+        polecenie, stdin = self.uruchom_zapis("danaco-server", sasiad_ssh=True)
         self.assertEqual(stdin, b"TAJNA-TRESC")
         self.assertNotIn("TAJNA-TRESC", " ".join(polecenie))
+        self.assertNotIn("/etc/x", " ".join(polecenie))
+        self.assertIn("sudo -n", " ".join(polecenie))

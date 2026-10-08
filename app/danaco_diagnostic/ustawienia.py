@@ -62,7 +62,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
-    "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione", "odwiedziny",
+    "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione", "odwiedziny", "zarzadzanie_poczta",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
 }
@@ -132,6 +132,17 @@ class Poczta:
     port: int
     nadawca: str
     plik_hasla: Path
+
+
+@dataclass(frozen=True)
+class ZarzadzaniePoczta:
+    """Serwer pocztowy Stalwart (API zarządzania tylko na pętli zwrotnej tego serwera) i token Cloudflare do przekazywania."""
+
+    serwer: str
+    adres_api: str = "http://127.0.0.1:2580"
+    uzytkownik: str = "admin"
+    plik_hasla: Path = Path("/etc/danaco/danaco-hotmail/admin.haslo")
+    plik_tokenu_cloudflare: Path = Path("/etc/danaco/danaco-diagnostic/cloudflare-poczta.token")
 
 
 @dataclass(frozen=True)
@@ -253,6 +264,7 @@ class Ustawienia:
     adres_publiczny: str | None = None
     email_wlasciciela: str | None = None
     poczta: Poczta | None = None
+    zarzadzanie_poczta: ZarzadzaniePoczta | None = None
     profil: Path = Path("/etc/danaco/danaco-diagnostic/wlasciciel.json")
     strony: Strony = field(default_factory=Strony)
     odwiedziny: Odwiedziny = field(default_factory=Odwiedziny)
@@ -483,6 +495,35 @@ def _poczta(dane: Any) -> Poczta | None:
     )
 
 
+def _zarzadzanie_poczta(dane: Any) -> ZarzadzaniePoczta | None:
+    if dane is None:
+        return None
+    try:
+        return _zarzadzanie_poczta_pola(dane)
+    except BladUstawien as blad:
+        raise BladUstawien(f"{str(blad).rstrip('.')} (sekcja zarzadzanie_poczta).") from blad
+
+
+def _zarzadzanie_poczta_pola(dane: Any) -> ZarzadzaniePoczta:
+    pola = {"serwer", "adres_api", "uzytkownik", "plik_hasla", "plik_tokenu_cloudflare"}
+    if not isinstance(dane, dict) or set(dane) - pola:
+        raise _blad("zarzadzanie_poczta", f"musi być obiektem z polami: {', '.join(sorted(pola))}")
+    serwer = _tekst(dane, "serwer")
+    if not NAZWA_SERWERA.match(serwer):
+        raise _blad("zarzadzanie_poczta.serwer", "musi być nazwą małymi literami, cyframi i myślnikami")
+    domyslne = ZarzadzaniePoczta(serwer)
+    adres = _adres_url("zarzadzanie_poczta.adres_api", dane.get("adres_api", domyslne.adres_api))
+    if urlsplit(adres).hostname not in ("127.0.0.1", "localhost", "::1"):
+        raise _blad("zarzadzanie_poczta.adres_api", "musi wskazywać pętlę zwrotną (127.0.0.1)")
+    return ZarzadzaniePoczta(
+        serwer=serwer,
+        adres_api=adres,
+        uzytkownik=_tekst(dane, "uzytkownik", domyslne.uzytkownik),
+        plik_hasla=_sciezka(dane, "plik_hasla", domyslne.plik_hasla),
+        plik_tokenu_cloudflare=_sciezka(dane, "plik_tokenu_cloudflare", domyslne.plik_tokenu_cloudflare),
+    )
+
+
 def _kody_http(pole: str, wartosc: Any) -> tuple[int, ...]:
     if not isinstance(wartosc, list) or not wartosc or not all(isinstance(k, int) and not isinstance(k, bool) and 100 <= k <= 599 for k in wartosc):
         raise _blad(pole, "musi być niepustą listą kodów odpowiedzi HTTP (100–599)")
@@ -700,6 +741,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         adres_publiczny=adres_publiczny,
         email_wlasciciela=email,
         poczta=_poczta(dane.get("poczta")),
+        zarzadzanie_poczta=_zarzadzanie_poczta(dane.get("zarzadzanie_poczta")),
         profil=_sciezka(dane, "profil", Path("/etc/danaco/danaco-diagnostic/wlasciciel.json")),
         strony=_strony(dane.get("strony")),
         serwer=serwer,
