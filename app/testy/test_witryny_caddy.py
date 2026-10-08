@@ -6,7 +6,6 @@ import unittest
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import alarmy
 from danaco_diagnostic import witryny_caddy as wc
 from danaco_diagnostic.akcje import Akcje
 from danaco_diagnostic.kontekst import Kontekst
@@ -34,7 +33,7 @@ http://127.0.0.1:8079 {
 \trespond /zdrowie "ok" 200
 }
 
-import /etc/caddy/witryny/*.caddy
+import __KORZEN__/etc/caddy/witryny/*.caddy
 """
 WITRYNY = """(wspolne) {
 \theader X-Test 1
@@ -130,39 +129,45 @@ class TestPolaczeniaTls(PrzypadekZKatalogiem):
 
     def test_waznosc_w_dniach_i_stan(self) -> None:
         self.uruchom_serwer("app.example.pl", dt.datetime(2026, 10, 30, 12, 0, 0, tzinfo=dt.timezone.utc))
-        wynik = wc.sprawdz_certyfikat("app.example.pl", TERAZ.timestamp())
+        wynik = wc.sprawdz_certyfikat("app.example.pl", TERAZ.timestamp(), 14)
         self.assertEqual((wynik["stan"], wynik["dni"], wynik["wazny_do"], wynik["wystawca"]), ("ok", 23, "2026-10-30T12:00:00Z", "Probny Urząd"))
-        self.assertEqual(wc.sprawdz_certyfikat("app.example.pl", dt.datetime(2026, 10, 20, 12, tzinfo=dt.timezone.utc).timestamp())["stan"], "uwaga")
-        wygasly = wc.sprawdz_certyfikat("app.example.pl", dt.datetime(2026, 11, 3, 12, tzinfo=dt.timezone.utc).timestamp())
+        self.assertEqual(wc.sprawdz_certyfikat("app.example.pl", dt.datetime(2026, 10, 20, 12, tzinfo=dt.timezone.utc).timestamp(), 14)["stan"], "uwaga")
+        wygasly = wc.sprawdz_certyfikat("app.example.pl", dt.datetime(2026, 11, 3, 12, tzinfo=dt.timezone.utc).timestamp(), 14)
         self.assertEqual((wygasly["stan"], wygasly["dni"]), ("krytyczne", -4))
 
     def test_brama_nie_odpowiada(self) -> None:
         with mock.patch.object(wc, "ADRES_BRAMY", ("127.0.0.1", 1)):
-            wynik = wc.sprawdz_certyfikat("app.example.pl", TERAZ.timestamp())
+            wynik = wc.sprawdz_certyfikat("app.example.pl", TERAZ.timestamp(), 14)
         self.assertEqual((wynik["stan"], wynik["dni"]), ("blad", None))
         self.assertIn("Brama nie podała certyfikatu", wynik["komunikat"])
+
+
+def zapisz_konfiguracje(korzen: Any) -> list[str]:
+    """Zapisuje Caddyfile i plik witryn w katalogu próbnym; zwraca ścieżki plików głównych dla ustawienia `pliki_caddy`."""
+    for sciezka, tresc in (("etc/caddy/Caddyfile", CADDYFILE.replace("__KORZEN__", str(korzen))), ("etc/caddy/witryny/aplikacja.caddy", WITRYNY)):
+        plik = korzen / sciezka
+        plik.parent.mkdir(parents=True, exist_ok=True)
+        plik.write_text(tresc, encoding="utf-8")
+    return [str(korzen / "etc/caddy/Caddyfile")]
 
 
 class PodstawaWitryn(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         self.korzen = self.katalog / "korzen"
-        for sciezka, tresc in (("etc/caddy/Caddyfile", CADDYFILE), ("etc/caddy/witryny/aplikacja.caddy", WITRYNY)):
-            plik = self.korzen / sciezka
-            plik.parent.mkdir(parents=True, exist_ok=True)
-            plik.write_text(tresc, encoding="utf-8")
+        self.pliki_caddy = zapisz_konfiguracje(self.korzen)
         self.certyfikaty: dict[str, dict[str, Any]] = {}
 
-    def kontekst_witryn(self) -> Kontekst:
-        return Kontekst(ustawienia_probne(self.katalog), korzen=self.korzen, teraz=TERAZ)
+    def kontekst_witryn(self, pliki: list[str] | None = None, **pola: Any) -> Kontekst:
+        return Kontekst(ustawienia_probne(self.katalog, strony={"pliki_caddy": pliki if pliki is not None else self.pliki_caddy}), korzen=self.korzen, teraz=TERAZ, **pola)
 
-    def atrapa(self, host: str, teraz: float) -> dict[str, Any]:
+    def atrapa(self, host: str, teraz: float, prog_dni: int) -> dict[str, Any]:
         return self.certyfikaty.get(host) or {"host": host, "stan": "ok", "komunikat": None, "wazny_do": "2027-01-01T00:00:00Z", "dni": 85, "wystawca": "Probny Urząd"}
 
 
 class TestListyWitryn(PodstawaWitryn):
     def test_adresy_cele_i_hosty_z_tls(self) -> None:
-        witryny = {tuple(w["adresy"]): w for w in wc.wczytaj_witryny(self.kontekst_witryn())}
+        witryny = {tuple(w["adresy"]): w for w in wc.wczytaj_witryny(self.kontekst_witryn().ustawienia)}
         self.assertEqual(witryny[("app.example.pl", "www.example.pl")]["hosty_tls"], ["app.example.pl", "www.example.pl"])
         self.assertEqual((witryny[("app.example.pl", "www.example.pl")]["rodzaj"], witryny[("app.example.pl", "www.example.pl")]["cel"]), ("proxy", "127.0.0.1:8100"))
         self.assertEqual(witryny[("app.example.pl", "www.example.pl")]["plik"], "aplikacja.caddy")
@@ -172,7 +177,7 @@ class TestListyWitryn(PodstawaWitryn):
         self.assertEqual((witryny[("http://stara.example.pl",)]["rodzaj"], witryny[(":80",)]["rodzaj"], witryny[("http://127.0.0.1:8079",)]["rodzaj"]), ("przekierowanie", "pliki", "odpowiedz"))
 
     def test_pomija_globalne_dyrektywy_i_snippety(self) -> None:
-        adresy = [a for w in wc.wczytaj_witryny(self.kontekst_witryn()) for a in w["adresy"]]
+        adresy = [a for w in wc.wczytaj_witryny(self.kontekst_witryn().ustawienia) for a in w["adresy"]]
         self.assertNotIn("import", adresy)
         self.assertNotIn("(wspolne)", adresy)
         self.assertNotIn("{", adresy)
@@ -186,50 +191,56 @@ class TestListyWitryn(PodstawaWitryn):
         self.assertNotIn("hosty_tls", wpis)
 
     def test_brak_plikow_konfiguracji(self) -> None:
-        pusty = Kontekst(ustawienia_probne(self.katalog), korzen=self.katalog / "pusty")
-        self.assertEqual(wc.odczytaj(pusty)["witryny"], [])
+        self.assertEqual(wc.odczytaj(self.kontekst_witryn([str(self.katalog / "pusty" / "Caddyfile")]))["witryny"], [])
 
 
-class TestSkrotuWStanie(PodstawaWitryn):
-    def test_wygasajace_i_najblizsze(self) -> None:
-        self.certyfikaty["app.example.pl"] = {"host": "app.example.pl", "stan": "krytyczne", "komunikat": None, "wazny_do": "2026-10-05T00:00:00Z", "dni": -2, "wystawca": "x"}
-        self.certyfikaty["www.example.pl"] = {"host": "www.example.pl", "stan": "uwaga", "komunikat": None, "wazny_do": "2026-10-15T00:00:00Z", "dni": 7, "wystawca": "x"}
+def sekcja_stron(host: str, dni: int, do: str, droga: str = "zewnatrz", serwer: str = "danaco-nexus") -> dict[str, Any]:
+    return {"dostepne": True, "cele": [{"id": f"{serwer}|{host}", "host": host, "serwer": serwer}],
+            "wyniki": [{"id": f"{serwer}|{host}", "droga": droga, "certyfikat_dni": dni, "certyfikat_do": do}]}
+
+
+class TestCertyfikatowZWynikowStron(PodstawaWitryn):
+    def test_certyfikat_z_wynikow_stron_bez_polaczenia_z_brama(self) -> None:
+        stron = sekcja_stron("app.example.pl", 5, "2026-10-12T12:00:00Z")
         with mock.patch.object(wc, "sprawdz_certyfikat", self.atrapa):
-            wynik = wc.zbierz(self.kontekst_witryn())
-        self.assertEqual((wynik["dostepne"], wynik["liczba"], wynik["liczba_certyfikatow"], wynik["najblizsze_dni"]), (True, 7, 2, -2))
-        self.assertEqual(wynik["wygasajace"], [{"host": "app.example.pl", "dni": -2}, {"host": "www.example.pl", "dni": 7}])
-        self.assertLess(len(str(wynik)), 600)
+            dane = wc.odczytaj(self.kontekst_witryn(sekcja_stron=lambda: stron))
+        wpis = next(w for w in dane["witryny"] if "app.example.pl" in w["adresy"])
+        pierwszy, drugi = wpis["certyfikaty"]
+        self.assertEqual((pierwszy["host"], pierwszy["stan"], pierwszy["dni"], pierwszy["wazny_do"]), ("app.example.pl", "uwaga", 5, "2026-10-12T12:00:00Z"))
+        self.assertEqual((drugi["host"], drugi["dni"]), ("www.example.pl", 85))
 
-    def test_wynik_jest_pamietany_miedzy_probkami(self) -> None:
-        k = self.kontekst_witryn()
-        with mock.patch.object(wc, "sprawdz_certyfikaty", return_value={}) as sprawdzenie:
-            pierwszy = wc.zbierz(k)
-            self.assertEqual(wc.zbierz(k), pierwszy)
-            sprawdzenie.assert_called_once()
-            with mock.patch.object(wc.time, "monotonic", return_value=wc.time.monotonic() + wc.ODSWIEZANIE_PODSUMOWANIA_S + 1):
-                wc.zbierz(k)
-            self.assertEqual(sprawdzenie.call_count, 2)
+    def test_wynik_z_zewnatrz_ma_pierwszenstwo_przed_lokalnym(self) -> None:
+        stron = sekcja_stron("app.example.pl", 40, "2026-11-16T12:00:00Z", "lokalnie")
+        stron["wyniki"].append({"id": "danaco-nexus|app.example.pl", "droga": "zewnatrz", "certyfikat_dni": 3, "certyfikat_do": "2026-10-10T12:00:00Z"})
+        wynik = wc.sprawdz_certyfikaty(self.kontekst_witryn(sekcja_stron=lambda: stron), ["app.example.pl"])
+        self.assertEqual(wynik["app.example.pl"]["dni"], 3)
 
-    def test_blad_odczytu_to_sekcja_niedostepna(self) -> None:
-        with mock.patch.object(wc, "wczytaj_witryny", side_effect=RuntimeError("zepsute")):
-            wynik = wc.zbierz(self.kontekst_witryn())
-        self.assertEqual(wynik, {"dostepne": False, "powod": "Nie udało się odczytać witryn Caddy."})
+    def test_cele_drugiego_serwera_sa_pomijane(self) -> None:
+        stron = sekcja_stron("app.example.pl", 5, "2026-10-12T12:00:00Z", serwer="danaco-server")
+        with mock.patch.object(wc, "sprawdz_certyfikat", self.atrapa):
+            wynik = wc.sprawdz_certyfikaty(self.kontekst_witryn(sekcja_stron=lambda: stron), ["app.example.pl"])
+        self.assertEqual(wynik["app.example.pl"]["dni"], 85)
 
-    def test_alarmy_ostrzezenie_i_krytyczny(self) -> None:
-        stan = {"witryny": {"dostepne": True, "wygasajace": [{"host": "a.example.pl", "dni": -3}, {"host": "b.example.pl", "dni": 0}, {"host": "c.example.pl", "dni": 9}]}}
-        lista = alarmy.zbierz(self.kontekst_witryn(), stan)
-        witryny = {a["cel"]: a for a in lista if a["obszar"] == "witryny"}
-        self.assertEqual(witryny["a.example.pl"]["poziom"], "krytyczny")
-        self.assertIn("wygasł 3 dni temu", witryny["a.example.pl"]["tekst"])
-        self.assertEqual((witryny["b.example.pl"]["poziom"], witryny["c.example.pl"]["poziom"]), ("ostrzezenie", "ostrzezenie"))
-        self.assertIn("wygasa dziś", witryny["b.example.pl"]["tekst"])
-        self.assertIn("wygasa za 9 dni", witryny["c.example.pl"]["tekst"])
-        self.assertEqual(witryny["c.example.pl"]["id"], "witryny:c.example.pl:ostrzezenie")
+    def test_niedostepna_sekcja_stron_to_odczyt_z_bramy(self) -> None:
+        for sekcja in ({"dostepne": False, "powod": "x"}, None, "zepsute"):
+            with self.subTest(sekcja=sekcja), mock.patch.object(wc, "sprawdz_certyfikat", self.atrapa):
+                wynik = wc.sprawdz_certyfikaty(self.kontekst_witryn(sekcja_stron=lambda s=sekcja: s), ["app.example.pl"])
+                self.assertEqual(wynik["app.example.pl"]["dni"], 85)
 
-    def test_brak_alarmow_gdy_sekcja_niedostepna_albo_pusta(self) -> None:
-        for sekcja in ({"dostepne": False, "powod": "x"}, {"dostepne": True, "wygasajace": []}, None):
-            with self.subTest(sekcja=sekcja):
-                self.assertEqual([a for a in alarmy.zbierz(self.kontekst_witryn(), {"witryny": sekcja}) if a["obszar"] == "witryny"], [])
+    def test_blad_sekcji_stron_nie_przerywa_odczytu(self) -> None:
+        def zepsuta() -> dict[str, Any]:
+            raise RuntimeError("zepsute")
+        with mock.patch.object(wc, "sprawdz_certyfikat", self.atrapa):
+            self.assertEqual(wc.sprawdz_certyfikaty(self.kontekst_witryn(sekcja_stron=zepsuta), ["app.example.pl"])["app.example.pl"]["dni"], 85)
+
+    def test_prog_ostrzezenia_z_ustawien_stron_trafia_do_odpowiedzi(self) -> None:
+        with mock.patch.object(wc, "sprawdz_certyfikat", self.atrapa):
+            self.assertEqual(wc.odczytaj(self.kontekst_witryn())["prog_dni"], 14)
+
+    def test_witryny_nie_zglaszaja_wlasnych_alarmow(self) -> None:
+        from danaco_diagnostic import alarmy
+        stan = {"witryny": {"dostepne": True, "wygasajace": [{"host": "a.example.pl", "dni": -3}]}}
+        self.assertEqual([a for a in alarmy.zbierz(self.kontekst_witryn(), stan) if a["obszar"] == "witryny"], [])
 
 
 UNIT_CADDY = {"Id": "danaco-caddy.service", "LoadState": "loaded", "ActiveState": "active", "SubState": "running", "User": "caddy",
@@ -239,12 +250,9 @@ UNIT_CADDY = {"Id": "danaco-caddy.service", "LoadState": "loaded", "ActiveState"
 class TestPrzeladowania(PodstawaZarzadzania):
     def setUp(self) -> None:
         super().setUp()
-        self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul))
+        self.pliki_caddy = zapisz_konfiguracje(self.korzen)
+        self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), strony={"pliki_caddy": self.pliki_caddy})
         self.akcje = Akcje(self.u, self.uw, self.sasiedzi, wykonawca=self.wykonawca, korzen=self.korzen)
-        for sciezka, tresc in (("etc/caddy/Caddyfile", CADDYFILE), ("etc/caddy/witryny/aplikacja.caddy", WITRYNY)):
-            plik = self.korzen / sciezka
-            plik.parent.mkdir(parents=True, exist_ok=True)
-            plik.write_text(tresc, encoding="utf-8")
         self.jednostki: dict[str, dict[str, str]] = {"danaco-caddy.service": dict(UNIT_CADDY), "caddy.service": {"Id": "caddy.service", "LoadState": "not-found"}}
         self.walidacja = (0, "Valid configuration\n")
         self.przeladowanie = 0
@@ -306,6 +314,12 @@ class TestPrzeladowania(PodstawaZarzadzania):
     def test_unit_bez_pliku_ustawien_w_poleceniu(self) -> None:
         self.jednostki["danaco-caddy.service"]["ExecStart"] = "{ path=/usr/bin/caddy ; argv[]=/usr/bin/caddy run ; ignore_errors=no }"
         self.assertEqual(self.kod_bledu(self.przygotuj, wc.PRZELADUJ), "cel-niedozwolony")
+
+    def test_program_nierozpoznany_jako_caddy_to_odmowa_nie_poprawne_ustawienia(self) -> None:
+        self.jednostki["danaco-caddy.service"]["ExecStart"] = "{ path=/usr/local/bin/brama ; argv[]=/usr/local/bin/brama run --config /etc/caddy/Caddyfile ; ignore_errors=no }"
+        self.assertEqual(self.kod_bledu(self.przygotuj, wc.PRZELADUJ), "cel-niedozwolony")
+        self.assertFalse(any("validate" in a for a in self.polecenia))
+        self.assertFalse(hasattr(self, "polecenia_przeladowania"))
 
     def test_blad_przeladowania(self) -> None:
         token = self.przygotuj(wc.PRZELADUJ)["token"]

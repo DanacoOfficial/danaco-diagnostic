@@ -1,23 +1,23 @@
 """Witryny Caddy: lista z plików konfiguracji, daty ważności certyfikatów i przeładowanie bramy.
 
-Ważność certyfikatu odczytuje się z handshake TLS z lokalną bramą (SNI witryny), więc to jest certyfikat, który Caddy
-faktycznie podaje klientom. Przeładowanie poprzedza `caddy validate` na koncie usługi Caddy, nie roota.
+Witryny czyta `caddy_odczyt` z plików `pliki_caddy` z ustawień (tych samych, z których `strony` ustala cele sprawdzania). Ważność
+certyfikatu bierze się z wyniku sprawdzania stron, gdy ten serwer już go ma; w pozostałych przypadkach (i na drugim serwerze, gdzie odczyt
+robi osobny proces) z handshake TLS z lokalną bramą (SNI witryny), czyli z certyfikatu, który Caddy faktycznie podaje klientom. Alarmy o
+certyfikatach zgłasza wyłącznie `strony`. Przeładowanie poprzedza `caddy validate` na koncie usługi Caddy, nie roota.
 """
 
-import glob
 import ipaddress
 import re
 import socket
 import ssl
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import jednostki, zarzadzanie_uslugami
+from . import caddy_odczyt, jednostki, zarzadzanie_uslugami
 from .dziennik import dziennik
-from .kontekst import BladZrodla, Kontekst, iso, niedostepne
+from .kontekst import BladZrodla, Kontekst, iso
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -26,17 +26,13 @@ PRZELADUJ = "przeladuj-caddy"
 AKCJE = (PRZELADUJ,)
 JEDNOSTKI_CADDY = ("danaco-caddy.service", "caddy.service")
 WLASCIWOSCI_CADDY = ("Id", "LoadState", "ActiveState", "SubState", "User", "ExecStart")
-WZORCE_KONFIGURACJI = ("etc/caddy/Caddyfile", "etc/caddy/witryny/*.caddy")
 ADRES_BRAMY = ("127.0.0.1", 443)
 LIMIT_HANDSHAKE_S = 2.0
 LIMIT_PRZELADOWANIA_S = 40.0
-PROG_OSTRZEZENIA_DNI = 14
-ODSWIEZANIE_PODSUMOWANIA_S = 900.0
 MAKS_ROWNOLEGLYCH = 8
-MAKS_WYGASAJACYCH_W_STANIE = 10
+DROGI_WYNIKOW_STRON = ("zewnatrz", "lokalnie")
 OID_NAZWA_POSPOLITA = b"\x55\x04\x03"
 OID_ORGANIZACJA = b"\x55\x04\x0a"
-DYREKTYWY_GLOBALNE = ("import",)
 WZOR_ADRESU_LOKALNEGO = re.compile(r"^(localhost|.*\.local)$")
 RODZAJE_CELU = (("reverse_proxy", "proxy"), ("file_server", "pliki"), ("respond", "odpowiedz"), ("redir", "przekierowanie"))
 
@@ -102,19 +98,19 @@ def _handshake(host: str) -> bytes:
     return der
 
 
-def _stan_waznosci(dni: int) -> str:
+def _stan_waznosci(dni: int, prog_dni: int) -> str:
     if dni < 0:
         return "krytyczne"
-    return "uwaga" if dni < PROG_OSTRZEZENIA_DNI else "ok"
+    return "uwaga" if dni < prog_dni else "ok"
 
 
-def sprawdz_certyfikat(host: str, teraz: float) -> dict[str, Any]:
+def sprawdz_certyfikat(host: str, teraz: float, prog_dni: int) -> dict[str, Any]:
     try:
         dane = odczytaj_certyfikat_der(_handshake(host))
     except (OSError, ssl.SSLError, ValueError, IndexError, UnicodeDecodeError) as blad:
         return {"host": host, "stan": "blad", "komunikat": f"Brama nie podała certyfikatu ({type(blad).__name__}).", "wazny_do": None, "dni": None, "wystawca": None}
     dni = int((dane["wazny_do"] - teraz) // 86400)
-    return {"host": host, "stan": _stan_waznosci(dni), "komunikat": None, "wazny_do": iso(dane["wazny_do"]), "dni": dni, "wystawca": dane["wystawca"]}
+    return {"host": host, "stan": _stan_waznosci(dni, prog_dni), "komunikat": None, "wazny_do": iso(dane["wazny_do"]), "dni": dni, "wystawca": dane["wystawca"]}
 
 
 def _host_z_tls(adres: str) -> str | None:
@@ -132,81 +128,80 @@ def _host_z_tls(adres: str) -> str | None:
     return None
 
 
-def _adresy_bloku(naglowek: str) -> list[str]:
-    return [a for a in re.split(r"[,\s]+", naglowek.strip()) if a and not a.startswith("(")]
+def _znajdz_dyrektywe(dyrektywy: list[caddy_odczyt.Dyrektywa], nazwa: str) -> caddy_odczyt.Dyrektywa | None:
+    for d in dyrektywy:
+        if d.nazwa == nazwa:
+            return d
+        wewnatrz = _znajdz_dyrektywe(d.podrzedne or [], nazwa)
+        if wewnatrz is not None:
+            return wewnatrz
+    return None
 
 
-def _cel_bloku(tresc: str) -> tuple[str, str | None]:
+def _cel_witryny(witryna: caddy_odczyt.Witryna, fragmenty: dict[str, list[caddy_odczyt.Dyrektywa]]) -> tuple[str, str | None]:
+    dyrektywy = caddy_odczyt.dyrektywy_pierwszego_poziomu(witryna.dyrektywy, fragmenty)
     for slowo, rodzaj in RODZAJE_CELU:
-        dopasowanie = re.search(rf"^\s*{slowo}\b(.*)$", tresc, re.MULTILINE)
-        if dopasowanie:
-            tokeny = [t for t in dopasowanie.group(1).split() if not t.startswith(("/", "@", "{", "*"))]
+        d = _znajdz_dyrektywe(dyrektywy, slowo)
+        if d is not None:
+            tokeny = [t for t in d.argumenty if not t.startswith(("/", "@", "{", "*"))]
             return rodzaj, tokeny[0] if tokeny and rodzaj == "proxy" else None
     return "inne", None
 
 
-def wczytaj_witryny(k: Kontekst) -> list[dict[str, Any]]:
+def wczytaj_witryny(ustawienia: Ustawienia) -> list[dict[str, Any]]:
+    konfiguracja = caddy_odczyt.wczytaj(list(ustawienia.strony.pliki_caddy))
+    for blad in konfiguracja.bledy:
+        dziennik.blad_zrodla("caddy-konfiguracja", OSError(blad))
     witryny: list[dict[str, Any]] = []
-    for wzorzec in WZORCE_KONFIGURACJI:
-        for plik in sorted(glob.glob(str(k.korzen / wzorzec))):
-            try:
-                tekst = Path(plik).read_text(encoding="utf-8")
-            except OSError as blad:
-                dziennik.blad_zrodla("caddy-konfiguracja", blad)
-                continue
-            for naglowek, tresc in zarzadzanie_uslugami._bloki_caddy(tekst):
-                adresy = _adresy_bloku(naglowek)
-                if not adresy or adresy[0] in DYREKTYWY_GLOBALNE:
-                    continue
-                rodzaj, cel = _cel_bloku(tresc)
-                hosty = sorted({h for a in adresy if (h := _host_z_tls(a))})
-                witryny.append({"adresy": adresy, "plik": plik.rsplit("/", 1)[-1], "rodzaj": rodzaj, "cel": cel, "hosty_tls": hosty})
+    for w in konfiguracja.witryny:
+        rodzaj, cel = _cel_witryny(w, konfiguracja.fragmenty)
+        hosty = sorted({h for a in w.adresy if (h := _host_z_tls(a))})
+        witryny.append({"adresy": w.adresy, "plik": Path(w.plik).name, "rodzaj": rodzaj, "cel": cel, "hosty_tls": hosty})
     return witryny
 
 
-def sprawdz_certyfikaty(hosty: list[str], teraz: float) -> dict[str, dict[str, Any]]:
+def _wyniki_stron(k: Kontekst, hosty: list[str], teraz: float, prog_dni: int) -> dict[str, dict[str, Any]]:
+    """Ważność certyfikatów z ostatniego sprawdzania stron tego serwera; puste, gdy sprawdzanie nie działa w tym procesie."""
+    if k.sekcja_stron is None:
+        return {}
+    try:
+        sekcja = k.sekcja_stron()
+    except Exception as blad:  # noqa: BLE001 — brak wyników stron oznacza tylko własny odczyt z bramy
+        dziennik.blad_zrodla("witryny-wyniki-stron", blad)
+        return {}
+    if not isinstance(sekcja, dict) or sekcja.get("dostepne") is False:
+        return {}
+    cele = {str(c.get("id")): str(c.get("host")).lower() for c in sekcja.get("cele", []) if isinstance(c, dict) and c.get("serwer") == k.ustawienia.serwer}
+    wynik: dict[str, dict[str, Any]] = {}
+    for w in sekcja.get("wyniki", []):
+        if not isinstance(w, dict) or w.get("droga") not in DROGI_WYNIKOW_STRON or not isinstance(w.get("certyfikat_dni"), int) or not isinstance(w.get("certyfikat_do"), str):
+            continue
+        host = cele.get(str(w.get("id")))
+        if host in hosty and (host not in wynik or w["droga"] == "zewnatrz"):
+            dni = w["certyfikat_dni"]
+            wynik[host] = {"host": host, "stan": _stan_waznosci(dni, prog_dni), "komunikat": None, "wazny_do": w["certyfikat_do"], "dni": dni, "wystawca": None}
+    return wynik
+
+
+def sprawdz_certyfikaty(k: Kontekst, hosty: list[str]) -> dict[str, dict[str, Any]]:
     if not hosty:
         return {}
-    with ThreadPoolExecutor(max_workers=min(MAKS_ROWNOLEGLYCH, len(hosty))) as pula:
-        return dict(zip(hosty, pula.map(lambda h: sprawdz_certyfikat(h, teraz), hosty), strict=True))
+    teraz, prog_dni = k.teraz_unix(), k.ustawienia.strony.certyfikat_dni_ostrzezenie
+    gotowe = _wyniki_stron(k, hosty, teraz, prog_dni)
+    brakujace = [h for h in hosty if h not in gotowe]
+    if brakujace:
+        with ThreadPoolExecutor(max_workers=min(MAKS_ROWNOLEGLYCH, len(brakujace))) as pula:
+            gotowe.update(zip(brakujace, pula.map(lambda h: sprawdz_certyfikat(h, teraz, prog_dni), brakujace), strict=True))
+    return gotowe
 
 
 def odczytaj(k: Kontekst, _: dict[str, Any] | None = None) -> dict[str, Any]:
-    witryny = wczytaj_witryny(k)
-    certyfikaty = sprawdz_certyfikaty(sorted({h for w in witryny for h in w["hosty_tls"]}), k.teraz_unix())
+    witryny = wczytaj_witryny(k.ustawienia)
+    certyfikaty = sprawdz_certyfikaty(k, sorted({h for w in witryny for h in w["hosty_tls"]}))
     for w in witryny:
         w["certyfikaty"] = [certyfikaty[h] for h in w["hosty_tls"]]
         del w["hosty_tls"]
-    return {"witryny": witryny, "pobrano": iso(k.teraz_unix())}
-
-
-def _podsumuj(k: Kontekst) -> dict[str, Any]:
-    witryny = wczytaj_witryny(k)
-    hosty = sorted({h for w in witryny for h in w["hosty_tls"]})
-    certyfikaty = sprawdz_certyfikaty(hosty, k.teraz_unix())
-    wygasajace = sorted(
-        ({"host": h, "dni": c["dni"]} for h, c in certyfikaty.items() if c["dni"] is not None and c["dni"] < PROG_OSTRZEZENIA_DNI), key=lambda x: x["dni"],
-    )
-    bez_odczytu = sum(1 for c in certyfikaty.values() if c["stan"] == "blad")
-    dni = [c["dni"] for c in certyfikaty.values() if c["dni"] is not None]
-    return {
-        "dostepne": True, "powod": None, "liczba": len(witryny), "liczba_certyfikatow": len(hosty), "bez_odczytu": bez_odczytu,
-        "najblizsze_dni": min(dni) if dni else None, "wygasajace": wygasajace[:MAKS_WYGASAJACYCH_W_STANIE], "sprawdzono": iso(k.teraz_unix()),
-    }
-
-
-def zbierz(k: Kontekst) -> dict[str, Any]:
-    """Skrót do stanu serwera; handshake z bramą odświeża się co kilkanaście minut, a w pozostałych próbkach wraca zapamiętany wynik."""
-    wpis = k.poprzednia.get("witryny_caddy")
-    if wpis is not None and time.monotonic() - wpis["czas"] < ODSWIEZANIE_PODSUMOWANIA_S:
-        return wpis["wynik"]
-    try:
-        wynik = _podsumuj(k)
-    except Exception as blad:  # noqa: BLE001 — niedostępne witryny nie mogą przerwać próbki stanu
-        dziennik.blad_zrodla("witryny", blad)
-        wynik = niedostepne("Nie udało się odczytać witryn Caddy.")
-    k.poprzednia["witryny_caddy"] = {"czas": time.monotonic(), "wynik": wynik}
-    return wynik
+    return {"witryny": witryny, "pobrano": iso(k.teraz_unix()), "prog_dni": k.ustawienia.strony.certyfikat_dni_ostrzezenie}
 
 
 def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
@@ -229,7 +224,7 @@ def _jednostka_caddy(k: Kontekst) -> dict[str, str]:
 def _walidacja(k: Kontekst, w: dict[str, str]) -> None:
     if "--config" not in zarzadzanie_uslugami._argumenty_uruchomienia(w):
         raise BladAkcji("cel-niedozwolony", "Nie znaleziono pliku ustawień Caddy w jednostce usługi, więc nie da się ich sprawdzić przed przeładowaniem.")
-    zarzadzanie_uslugami.sprawdz_konfiguracje_caddy(k, w, "przeładowanie zostało wstrzymane, a brama dalej działa na poprzednich ustawieniach")
+    zarzadzanie_uslugami.sprawdz_konfiguracje_caddy(k, w, "przeładowanie zostało wstrzymane, a brama dalej działa na poprzednich ustawieniach", wymagane=True)
 
 
 def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
@@ -237,7 +232,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     if w.get("ActiveState") != "active":
         raise BladAkcji("cel-niedozwolony", f"Usługa {w['Id']} nie działa, więc nie ma czego przeładować. Uruchom ją w obszarze Usługi.")
     _walidacja(k, w)
-    liczba = len(wczytaj_witryny(k))
+    liczba = len(wczytaj_witryny(ustawienia))
     return OpisAkcji(
         f"Przeładować ustawienia Caddy na serwerze {ustawienia.serwer}?",
         ["Caddy wczyta pliki ustawień od nowa i zastosuje je bez przerywania połączeń. Sprawdzenie plików (caddy validate) zakończyło się powodzeniem.",

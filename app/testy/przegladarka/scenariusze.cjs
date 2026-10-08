@@ -23,8 +23,11 @@ const TRASY = [
   "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("zadanie:danaco-aio-kopia.timer:blad:krytyczny"),
   "#/serwer/danaco-nexus/maszyny/linux-1", "#/serwer/danaco-nexus/sesje/7101-8101",
   "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("usluga:danaco-zapis-kontrola.service:ostrzezenie"),
+  "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:1"),
   "#/pomoc", "#/pomoc/slowniczek", "#/nie/ma/takiej", "#/serwer/nieznany",
 ];
+const TRASY_STRON = ["#/strony", "#/strony/" + encodeURIComponent("https:e-kancelaria.app"), "#/strony/" + encodeURIComponent("poczta:mail.danaco-nexus.pl:587"), "#/strony/" + encodeURIComponent("https:danaco-lex.pl")];
+TRASY.push(...TRASY_STRON, "#/strony/" + encodeURIComponent("https:nie-ma.test"));
 let nieudane = 0;
 
 function wynik(nazwa, ok, szczegoly) {
@@ -34,6 +37,14 @@ function wynik(nazwa, ok, szczegoly) {
 const stub = (sciezka, tresc) => fetch(STUB + sciezka, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tresc) });
 const licznik = () => fetch(STUB + "/_licznik").then((r) => r.json());
 const plik = (nazwa, trasa) => "file://" + path.join(katalog, nazwa) + (trasa || "");
+// Edytor kodu leży w otwartym cieniu DOM, który selektory CSS Playwright przeszukują; treść to teksty wierszy.
+const poleEdytora = (strona) => strona.locator(".cm-content");
+const trescEdytora = (strona) => strona.locator(".cm-line").evaluateAll((wiersze) => wiersze.map((w) => w.textContent).join("\n"));
+async function wpiszWEdytorze(strona, tekst) {
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+a");
+  await strona.keyboard.insertText(tekst);
+}
 const stanBazowy = () => JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
 
 async function otworz(przegladarka, opcje = {}) {
@@ -227,13 +238,21 @@ function problemyUkladu() {
     if (naglowekWidoczny && glowna.getBoundingClientRect().width < 150) wynik0.push("ściśnięta kolumna główna " + idTabeli + " " + Math.round(glowna.getBoundingClientRect().width) + " px");
   }
   const gora = [...document.querySelectorAll("#gora .logo, #gora .gora-nazwa, #gora .nawigacja-link, #gora .stan-polaczenia .plakietka, #gora .stan-polaczenia-opis, #gora .przycisk-ikona")].filter(widoczny);
+  // Pozycje przewijanej nawigacji, które wystają poza jej ramkę, są przycięte i niewidoczne, więc nie mogą nakładać się na sąsiadów.
+  const nawigacja = document.querySelector("#gora .nawigacja-glowna");
+  const widocznyProstokat = (el) => {
+    const r = el.getBoundingClientRect();
+    if (!nawigacja || !nawigacja.contains(el)) return r;
+    const n = nawigacja.getBoundingClientRect();
+    return { left: Math.max(r.left, n.left), right: Math.min(r.right, n.right), top: Math.max(r.top, n.top), bottom: Math.min(r.bottom, n.bottom) };
+  };
   for (let i = 0; i < gora.length; i += 1) {
     for (let j = i + 1; j < gora.length; j += 1) {
-      const a = gora[i].getBoundingClientRect();
-      const b = gora[j].getBoundingClientRect();
+      const a = widocznyProstokat(gora[i]);
+      const b = widocznyProstokat(gora[j]);
       if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) wynik0.push("nakładanie w nagłówku: " + gora[i].className + " i " + gora[j].className);
     }
-    if (gora[i].getBoundingClientRect().right > window.innerWidth) wynik0.push("nagłówek poza ekranem: " + gora[i].className);
+    if (widocznyProstokat(gora[i]).right > window.innerWidth) wynik0.push("nagłówek poza ekranem: " + gora[i].className);
   }
   return wynik0;
 }
@@ -241,6 +260,7 @@ function problemyUkladu() {
 async function scenariuszUkladu(przegladarka) {
   const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/dostep", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/aktualizacje",
     "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("dysk:/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco:ostrzezenie")];
+  trasy.push(...TRASY_STRON);
   for (const szerokosc of [400, 820, 1366, 1920]) {
     for (const schemat of ["light", "dark"]) {
       const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc, schemat });
@@ -802,10 +822,10 @@ async function scenariuszEksploratora(przegladarka) {
   await strona.waitForFunction(() => /hosts/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
   wynik("pliki: wejście do katalogu zmienia adres i ścieżkę", decodeURIComponent(await strona.evaluate(() => location.hash)).endsWith("/pliki//etc") && /etc/.test(await strona.locator(".sciezka-plikow").innerText()));
   await strona.locator(".tabela-plikow a", { hasText: "hosts" }).click();
-  await strona.locator("#edytor-pliku").waitFor({ timeout: 8000 });
-  wynik("edycja: treść pliku w edytorze", (await strona.locator("#edytor-pliku").inputValue()) === "127.0.0.1 localhost\n");
-  await strona.locator("#edytor-pliku").fill("127.0.0.1 localhost\n10.77.0.2 nexus\n");
-  await strona.locator("#edytor-pliku").press("Control+s");
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  wynik("edycja: treść pliku w edytorze", (await trescEdytora(strona)) === "127.0.0.1 localhost\n");
+  await wpiszWEdytorze(strona, "127.0.0.1 localhost\n10.77.0.2 nexus\n");
+  await strona.keyboard.press("Control+s");
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("edycja: Ctrl+S zapisuje z czasem zmiany", (await licznik()).zapis.zmieniono_ns === "1" && /nexus/.test((await licznik()).zapis.tresc));
   await strona.locator("a", { hasText: "Zamknij" }).click();
@@ -855,10 +875,11 @@ async function scenariuszEksploratora(przegladarka) {
   wynik("pliki: poza koszem strona pyta o trwałe usunięcie", /nie trafi do kosza/.test(await strona.locator("#widok").innerText()));
   await strona.locator("button", { hasText: "Anuluj" }).click();
   await strona.locator(".tabela-plikow a", { hasText: "Caddyfile" }).click();
-  await strona.locator("#edytor-pliku").waitFor({ timeout: 8000 });
-  await strona.locator("#edytor-pliku").fill("a\nb\nc\n");
-  wynik("edycja: numery wierszy nadążają za treścią", (await strona.locator(".numery-wierszy").innerText()).trim().split("\n").length === 4);
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  await wpiszWEdytorze(strona, "a\nb\nc\n");
+  wynik("edycja: numery wierszy nadążają za treścią", (await strona.locator(".cm-lineNumbers .cm-gutterElement").allInnerTexts()).filter((x) => /^\d+$/.test(x)).length === 4);
   await strona.evaluate(() => { location.hash = "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/etc"); });
+  await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
   await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
   await strona.locator('.idz-do input[aria-label="Szukaj w tym katalogu"]').fill("caddy");
   await strona.locator('.idz-do input[aria-label="Szukaj w tym katalogu"]').press("Enter");
@@ -891,7 +912,10 @@ async function scenariuszKosza(przegladarka) {
   const nazwy = async () => (await wiersze.locator(".kol-nazwa .nazwa-pliku").allInnerTexts()).map((x) => x.trim());
   wynik("kosz: lista wpisów, najnowsze usunięte na początku", JSON.stringify(await nazwy()) === JSON.stringify(["Caddyfile", "stary-projekt", "raport.txt", "dziennik-tygodnia.log"]), JSON.stringify(await nazwy()));
   const pierwszy = await wiersze.first().innerText();
-  wynik("kosz: skąd, kiedy, ile zajmuje i za ile zniknie", /\/etc\/caddy/.test(pierwszy) && /dziś/.test(pierwszy) && /4\sKiB/.test(pierwszy) && /za \d+ godz/.test(pierwszy), pierwszy.replace(/\s+/g, " "));
+  // Wpis atrapy usunięto 3 godziny temu, więc tuż po północy czasu polskiego strona słusznie mówi „wczoraj”.
+  const dzienPolski = (ms) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(ms);
+  const kiedyUsuniety = dzienPolski(Date.now() - 3 * 3600 * 1000) === dzienPolski(Date.now()) ? /dziś/ : /wczoraj/;
+  wynik("kosz: skąd, kiedy, ile zajmuje i za ile zniknie", /\/etc\/caddy/.test(pierwszy) && kiedyUsuniety.test(pierwszy) && /4\sKiB/.test(pierwszy) && /za \d+ godz/.test(pierwszy), pierwszy.replace(/\s+/g, " "));
   await strona.waitForFunction(() => /1\sMiB/.test(document.querySelector(".tabela-kosza")?.textContent || ""), null, { timeout: 8000 });
   wynik("kosz: rozmiar katalogu liczony osobno po wczytaniu listy", (await licznik()).rozmiaryKosza.length === 1);
   wynik("kosz: wpis tuż przed opróżnieniem wyróżniony", (await strona.locator(".tabela-kosza tr", { hasText: "raport.txt" }).locator(".kosz-pilne").count()) === 1);
@@ -1012,9 +1036,12 @@ async function scenariuszKoszaTylkoDoOdczytu(przegladarka) {
   const tresc = await strona.locator("#widok").innerText();
   wynik("kosz: podgląd katalogu z kosza jest tylko do odczytu", /tylko do odczytu/.test(tresc) && !/Nowy katalog|Nowy plik|Wyślij pliki|Zmień nazwę|Usuń/.test(tresc) && /a\.txt/.test(tresc), tresc.replace(/\s+/g, " ").slice(0, 200));
   await strona.locator(".tabela-plikow a", { hasText: "a.txt" }).click();
-  await strona.locator("#edytor-pliku").waitFor({ timeout: 8000 });
-  wynik("kosz: podgląd pliku z kosza bez zapisu", (await strona.locator("#edytor-pliku").getAttribute("readonly")) !== null && (await strona.locator("button", { hasText: "Zapisz" }).count()) === 0 && (await strona.locator("#edytor-pliku").inputValue()) === "z kosza\n");
-  await strona.locator("#edytor-pliku").press("Control+s");
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  wynik("kosz: podgląd pliku z kosza bez zapisu", (await strona.locator("button", { hasText: "Zapisz" }).count()) === 0 && (await trescEdytora(strona)) === "z kosza\n");
+  await poleEdytora(strona).click();
+  await strona.keyboard.type("x");
+  await strona.keyboard.press("Control+s");
+  wynik("kosz: podgląd nie pozwala wpisywać", (await trescEdytora(strona)) === "z kosza\n");
   wynik("kosz: Ctrl+S w podglądzie niczego nie zapisuje", (await licznik()).zapis === undefined);
   await strona.locator("#widok a", { hasText: "Wróć do kosza" }).click();
   await strona.locator(".tabela-kosza").waitFor({ timeout: 8000 });
@@ -1556,7 +1583,8 @@ async function scenariuszDostepnosc(przegladarka) {
       return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
     });
   };
-  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/dostep", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/aktualizacje", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/pomoc"];
+  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/dostep", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/aktualizacje", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/pomoc", "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:1")];
+  trasy.push(...TRASY_STRON);
   for (const [schemat, szerokosc] of [["light", 1366], ["dark", 1366], ["light", 400]]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat, szerokosc });
     await strona.goto(plik("zywa.html", "#/"));
@@ -1992,6 +2020,1050 @@ async function scenariuszDyskow(przegladarka) {
   await kontekst.close();
 }
 
+const otworzPlik = async (strona, sciezka) => {
+  await przejdz(strona, "#/serwer/danaco-nexus/edycja/" + encodeURIComponent(sciezka));
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+};
+const stanEdytora = (strona) => strona.locator(".edytor-stan").innerText();
+
+async function scenariuszEdytora(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/etc")));
+  await naZywo(strona);
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+
+  // Odkrywalność: „Edytuj” przy plikach tekstowych, brak przy binarnych i katalogach, „Nowy plik” prowadzi do edytora.
+  const wierszHosts = strona.locator(".tabela-plikow tr", { hasText: "hosts" });
+  wynik("edytor: przycisk „Edytuj” w wierszu pliku tekstowego", (await wierszHosts.locator("a", { hasText: "Edytuj" }).count()) === 1);
+  wynik("edytor: brak „Edytuj” przy pliku binarnym, obrazie i katalogu",
+    (await strona.locator(".tabela-plikow tr", { hasText: "obraz.bin" }).locator("a", { hasText: "Edytuj" }).count()) === 0
+    && (await strona.locator(".tabela-plikow tr", { hasText: "logo.png" }).locator("a", { hasText: "Edytuj" }).count()) === 0
+    && (await strona.locator(".tabela-plikow tr", { hasText: "caddy" }).locator("a", { hasText: "Edytuj" }).count()) === 0);
+  await wierszHosts.locator("input[type=checkbox]").check();
+  wynik("edytor: „Edytuj” także na pasku zaznaczonego pliku", (await strona.locator(".pasek-zaznaczonych a", { hasText: "Edytuj" }).count()) === 1);
+  await wierszHosts.locator("input[type=checkbox]").uncheck();
+  await wierszHosts.locator("a", { hasText: "Edytuj" }).click();
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  wynik("edytor: „Edytuj” otwiera plik w edytorze", (await trescEdytora(strona)) === "127.0.0.1 localhost\n" && /\/edycja\//.test(decodeURIComponent(await strona.evaluate(() => location.hash))));
+  wynik("edytor: pasek stanu pokazuje wiersz, język i kodowanie", /Wiersz 1, kolumna 1/.test(await stanEdytora(strona)) && /UTF-8/.test(await stanEdytora(strona)));
+  for (const nazwa of ["Cofnij", "Ponów", "Szukaj", "Zamień", "Przejdź do wiersza", "Zawijanie wierszy"]) {
+    if ((await strona.locator(".edytor-narzedzia button", { hasText: nazwa }).count()) !== 1) wynik("edytor: narzędzie „" + nazwa + "”", false);
+  }
+  wynik("edytor: Szukaj / Zamień / Przejdź do wiersza / Zawijanie / Cofnij / Ponów na pasku", true);
+  await strona.locator("a", { hasText: "Zamknij" }).click();
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  wynik("edytor: bez zmian zamknięcie nie pyta o nic", (await strona.locator("#okno-edytora[open]").count()) === 0);
+
+  // Kliknięcie nazwy nadal otwiera plik.
+  await strona.locator(".tabela-plikow a.nazwa-pliku", { hasText: "hosts" }).click();
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  wynik("edytor: kliknięcie nazwy pliku nadal otwiera edytor", (await trescEdytora(strona)) === "127.0.0.1 localhost\n");
+
+  // Edycja, cofnij i ponów, zapis klawiszem.
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("10.77.0.2 nexus");
+  wynik("edytor: wpisany tekst i plakietka niezapisanych zmian", /10\.77\.0\.2 nexus/.test(await trescEdytora(strona)) && (await strona.locator(".plakietka-niezapisane").count()) === 1);
+  await strona.locator(".edytor-narzedzia button", { hasText: "Cofnij" }).click();
+  wynik("edytor: cofnij przywraca treść", (await trescEdytora(strona)) === "127.0.0.1 localhost\n" && (await strona.locator(".plakietka-niezapisane").count()) === 0);
+  await strona.locator(".edytor-narzedzia button", { hasText: "Ponów" }).click();
+  wynik("edytor: ponów przywraca zmianę", /10\.77\.0\.2 nexus/.test(await trescEdytora(strona)));
+
+  // Szukaj i zamień (Ctrl+H), przejdź do wiersza (Ctrl+G).
+  await strona.keyboard.press("Control+h");
+  await strona.locator(".cm-search input[name=search]").fill("nexus");
+  await strona.locator(".cm-search input[name=replace]").fill("nexus-1");
+  await strona.locator(".cm-search button[name=replaceAll]").click();
+  wynik("edytor: zamień wszystkie w panelu Ctrl+H", /10\.77\.0\.2 nexus-1/.test(await trescEdytora(strona)) && /Zamień wszystkie/i.test(await strona.locator(".cm-search button[name=replaceAll]").innerText()));
+  await strona.keyboard.press("Escape");
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+f");
+  wynik("edytor: Ctrl+F otwiera szukanie z polskimi napisami", (await strona.locator(".cm-search input[name=search]").count()) === 1 && /Dalej/i.test(await strona.locator(".cm-search button[name=next]").innerText()));
+  await strona.keyboard.press("Escape");
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+g");
+  await strona.locator(".cm-goto-line input").fill("2");
+  await strona.keyboard.press("Enter");
+  wynik("edytor: Ctrl+G przechodzi do wiersza", /Wiersz 2,/.test(await stanEdytora(strona)));
+  await strona.locator(".edytor-narzedzia button", { hasText: "Zawijanie wierszy" }).click();
+  wynik("edytor: przełącznik zawijania wierszy", (await strona.locator(".edytor-narzedzia button", { hasText: "Zawijanie wierszy" }).getAttribute("aria-pressed")) === "true" && (await strona.locator(".cm-content.cm-lineWrapping").count()) === 1);
+  await strona.locator(".edytor-narzedzia button", { hasText: "Zawijanie wierszy" }).click();
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+s");
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  const zapis = (await licznik()).zapis;
+  wynik("edytor: Ctrl+S zapisuje z czasem zmiany, plakietka znika", zapis.zmieniono_ns !== null && /nexus-1/.test(zapis.tresc) && (await strona.locator(".plakietka-niezapisane").count()) === 0);
+
+  // Ostrzeżenie o niezapisanych zmianach: przycisk Zamknij, menu i „Wstecz”.
+  await poleEdytora(strona).click();
+  await strona.keyboard.type("zmiana");
+  await strona.locator("a", { hasText: "Zamknij" }).click();
+  await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
+  wynik("edytor: Zamknij z niezapisanymi zmianami pyta o decyzję", /Masz niezapisane zmiany/.test(await strona.locator("#okno-edytora").innerText()) && (await strona.locator("#okno-edytora button").count()) === 4);
+  await strona.locator("#okno-edytora button", { hasText: "Wróć do edycji" }).click();
+  wynik("edytor: „Wróć do edycji” zostaje w edytorze z zachowaną treścią", (await strona.locator(".cm-content").count()) === 1 && /zmiana/.test(await trescEdytora(strona)));
+  await strona.locator("#nawigacja-glowna a", { hasText: "Pomoc" }).click();
+  await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
+  wynik("edytor: przejście do innej strony aplikacji też pyta", /\/edycja\//.test(decodeURIComponent(await strona.evaluate(() => location.hash))));
+  await strona.keyboard.press("Escape");
+  await strona.locator("#okno-edytora:not([open])").waitFor({ state: "attached", timeout: 4000 });
+  await strona.evaluate(() => history.back());
+  await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
+  wynik("edytor: przycisk Wstecz też pyta, a adres wraca do edytora", /\/edycja\//.test(decodeURIComponent(await strona.evaluate(() => location.hash))));
+  await strona.locator("#okno-edytora button", { hasText: "Zapisz i wyjdź" }).click();
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  wynik("edytor: „Zapisz i wyjdź” zapisuje i opuszcza edytor", /zmiana/.test((await licznik()).zapis.tresc));
+  await otworzPlik(strona, "/etc/hosts");
+  await poleEdytora(strona).click();
+  await strona.keyboard.type("x");
+  await strona.locator("a", { hasText: "Zamknij" }).click();
+  await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await otworzPlik(strona, "/etc/hosts");
+  wynik("edytor: „Odrzuć zmiany” nie zapisuje, a ponowne otwarcie czyta plik z serwera", !/x$/m.test((await trescEdytora(strona)).split("\n")[0]) && (await strona.locator(".plakietka-niezapisane").count()) === 0);
+
+  // Konflikt: plik zmienił się na serwerze po otwarciu.
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("moja linia");
+  await stub("/_plik", { sciezka: "/etc/hosts", tresc: "zmieniony na serwerze\n" });
+  await strona.keyboard.press("Control+s");
+  await strona.locator("button", { hasText: "Nadpisz plik moją wersją" }).waitFor({ timeout: 8000 });
+  wynik("edytor: konflikt wstrzymuje zapis i proponuje dalsze kroki", /zmienił się na serwerze/.test(await strona.locator("#widok").innerText()) && /moja linia/.test(await trescEdytora(strona)) && (await strona.locator("button", { hasText: "Zapisz kopię na komputerze" }).count()) === 1);
+  const pobranieKopii = strona.waitForEvent("download", { timeout: 8000 });
+  await strona.locator("button", { hasText: "Zapisz kopię na komputerze" }).click();
+  wynik("edytor: kopia własnej wersji na komputer", (await pobranieKopii).suggestedFilename() === "hosts");
+  await strona.locator("button", { hasText: "Wczytaj wersję z serwera" }).click();
+  await strona.waitForFunction(() => /Wczytano wersję z serwera/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edytor: wczytanie wersji z serwera zastępuje treść", (await trescEdytora(strona)) === "zmieniony na serwerze\n" && (await strona.locator(".plakietka-niezapisane").count()) === 0);
+  await strona.keyboard.press("Control+End");
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("druga");
+  await stub("/_plik", { sciezka: "/etc/hosts", tresc: "znowu zmieniony\n" });
+  await strona.keyboard.press("Control+s");
+  await strona.locator("button", { hasText: "Nadpisz plik moją wersją" }).click();
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edytor: nadpisanie po konflikcie zapisuje własną wersję", (await licznik()).zapis.tresc === "zmieniony na serwerze\ndruga");
+
+  // Limit 2 MiB z komunikatem, co zrobić.
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+a");
+  await strona.keyboard.insertText("a".repeat(2 * 1024 * 1024 + 10));
+  await strona.keyboard.press("Control+s");
+  await strona.locator("button", { hasText: "Zapisz kopię na komputerze" }).waitFor({ timeout: 8000 });
+  wynik("edytor: za duży tekst nie jest wysyłany, komunikat podaje wyjście", /limit edycji na stronie \(2 MiB\)/.test(await strona.locator("#widok").innerText()) && (await licznik()).zapis.tresc === "zmieniony na serwerze\ndruga");
+  await strona.locator("a", { hasText: "Zamknij" }).click();
+  await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+
+  // Nowy plik prosto do edytora, kolorowanie składni.
+  await strona.locator("button", { hasText: "Nowy plik" }).click();
+  await strona.locator(".nowy-wpis input").fill("skrypt.py");
+  wynik("edytor: przycisk tworzący nowy plik zapowiada edytor", (await strona.locator(".nowy-wpis button", { hasText: "Utwórz i edytuj" }).count()) === 1);
+  await strona.locator(".nowy-wpis input").press("Enter");
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  wynik("edytor: nowy plik otwiera pusty edytor z rozpoznanym językiem", /Nowy plik/.test(await strona.locator("#widok").innerText()) && /Python/.test(await stanEdytora(strona)));
+  await poleEdytora(strona).click();
+  await strona.keyboard.type("def liczba(x):");
+  await strona.keyboard.press("Enter");
+  await strona.keyboard.type("return 42  # odpowiedz");
+  const kolory = await strona.locator(".cm-line span").evaluateAll((el) => el.map((e) => ({ t: e.textContent, k: getComputedStyle(e).color })));
+  const kolorTekstu = await strona.locator(".cm-line").first().evaluate((e) => getComputedStyle(e).color);
+  const kolorDla = (t) => (kolory.find((x) => x.t === t) || {}).k;
+  wynik("edytor: kolorowanie składni Pythona (słowo kluczowe, liczba, komentarz)", kolorDla("def") && kolorDla("def") !== kolorTekstu && kolorDla("42") && kolorDla("42") !== kolorDla("def") && (kolory.find((x) => /odpowiedz/.test(x.t)) || {}).k !== kolorTekstu, JSON.stringify(kolory.slice(0, 6)));
+  wynik("edytor: automatyczne wcięcie po dwukropku", /^ {4}return 42/.test((await trescEdytora(strona)).split("\n")[1]));
+  await strona.keyboard.press("Control+s");
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  const nowyZapis = (await licznik()).zapis;
+  wynik("edytor: zapis nowego pliku bez czasu zmiany", nowyZapis.sciezka === "/etc/skrypt.py" && nowyZapis.zmieniono_ns === null);
+
+  // Inne języki: rozpoznanie po nazwie.
+  const jezyki = { "/etc/ustawienia.json": "JSON", "/etc/uslugi.yml": "YAML", "/etc/danaco.service": "Jednostka systemd", "/etc/caddy/Caddyfile": "Caddyfile", "/etc/skrypt.sh": "Bash", "/etc/README.md": "Markdown", "/etc/zapytanie.sql": "SQL", "/etc/styl.css": "CSS", "/etc/pyproject.toml": "TOML", "/etc/plik.conf": "INI / conf", "/etc/strona.html": "HTML" };
+  for (const [sciezka, jezyk] of Object.entries(jezyki)) {
+    await stub("/_plik", { sciezka, tresc: "x\n" });
+    await przejdz(strona, "#/serwer/danaco-nexus/edycja/" + encodeURIComponent(sciezka));
+    await poleEdytora(strona).waitFor({ timeout: 8000 });
+    if (!(await stanEdytora(strona)).includes(jezyk)) wynik("edytor: język " + jezyk + " dla " + sciezka, false, await stanEdytora(strona));
+  }
+  wynik("edytor: rozpoznawanie języków po nazwie pliku", true);
+  wynik("edytor: pakiet pobrany raz na sesję", (await licznik()).pakietEdytora === 1, String((await licznik()).pakietEdytora));
+  wynik("edytor: brak błędów skryptu i naruszeń polityki treści", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszEdytoraBezPakietu(przegladarka) {
+  await stub("/_scenariusz", { edytor: "brak" });
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/edycja/" + encodeURIComponent("/etc/hosts")));
+  await naZywo(strona);
+  await strona.locator("#edytor-pliku").waitFor({ timeout: 8000 });
+  wynik("edytor: bez pakietu działa prosty edytor tekstu z komunikatem", /Edytor kodu się nie wczytał/.test(await strona.locator("#widok").innerText()) && (await strona.locator("#edytor-pliku").inputValue()) === "127.0.0.1 localhost\n");
+  await strona.locator("#edytor-pliku").fill("a\nb\n");
+  await strona.locator("#edytor-pliku").press("Control+s");
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edytor: prosty edytor zapisuje", (await licznik()).zapis.tresc === "a\nb\n" && (await strona.locator(".plakietka-niezapisane").count()) === 0);
+  await stub("/_plik", { sciezka: "/etc/crlf.txt", tresc: "a\r\nb\r\n" });
+  await przejdz(strona, "#/serwer/danaco-nexus/edycja/" + encodeURIComponent("/etc/crlf.txt"));
+  await strona.locator("#edytor-pliku").waitFor({ timeout: 8000 });
+  await strona.locator("#edytor-pliku").fill("a\nb\nc\n");
+  await strona.locator("#edytor-pliku").press("Control+s");
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edytor: prosty edytor przywraca CRLF przy zapisie", (await licznik()).zapis.tresc === "a\r\nb\r\nc\r\n", JSON.stringify((await licznik()).zapis.tresc));
+  await strona.locator("#edytor-pliku").fill("c\n");
+  await strona.locator("a", { hasText: "Zamknij" }).click();
+  await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
+  wynik("edytor: prosty edytor też pyta o niezapisane zmiany", true);
+  await kontekst.close();
+  wynik("edytor bez pakietu: brak błędów skryptu", bledy.filter((b) => !/404|Not Found/.test(b)).length === 0, JSON.stringify(bledy));
+}
+
+async function scenariuszEdytoraDostepnosci(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await otworzPlik(strona, "/etc/hosts");
+  const axe = zrodloAxe();
+  if (axe === null) console.log("POMIN  edytor: dostępność (brak biblioteki axe-core)");
+  else {
+    await strona.evaluate(axe);
+    const naruszenia = await strona.evaluate(async () => {
+      const w = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } });
+      return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
+    });
+    wynik("edytor: widok edycji bez naruszeń axe-core", naruszenia.length === 0, naruszenia.join("; "));
+  }
+  wynik("edytor: pole edycji ma etykietę z nazwą pliku", (await poleEdytora(strona).getAttribute("aria-label")) === "Treść pliku /etc/hosts");
+  await poleEdytora(strona).focus();
+  wynik("edytor: klawiatura dochodzi do pola edycji", await strona.evaluate(() => !!document.querySelector(".edytor-miejsce").shadowRoot.activeElement));
+  await strona.keyboard.press("Escape");
+  await strona.keyboard.press("Tab");
+  wynik("edytor: Escape i Tab opuszczają pole edycji (bez pułapki klawiatury)", await strona.evaluate(() => !document.querySelector(".edytor-miejsce").shadowRoot.activeElement));
+  await kontekst.close();
+  wynik("edytor: dostępność bez błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+}
+
+async function scenariuszEdytoraPoprawek(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  strona.on("dialog", (d) => d.accept());
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  const komunikatStrony = () => strona.locator("#widok").innerText();
+
+  // Zakończenia wierszy: CRLF i CR wracają bajt w bajt, mieszane pytają o ujednolicenie.
+  await stub("/_plik", { sciezka: "/etc/crlf.txt", tresc: "a\r\nb\r\n" });
+  await otworzPlik(strona, "/etc/crlf.txt");
+  wynik("edytor: pasek stanu podaje CRLF", /UTF-8, CRLF/.test(await stanEdytora(strona)) && (await trescEdytora(strona)) === "a\nb\n" || /UTF-8, CRLF/.test(await stanEdytora(strona)));
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+Home");
+  await strona.keyboard.press("End");
+  await strona.keyboard.type("X");
+  await strona.keyboard.press("Control+s");
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edytor: plik CRLF po edycji jednego znaku zostaje CRLF bajt w bajt", (await licznik()).zapis.tresc === "aX\r\nb\r\n", JSON.stringify((await licznik()).zapis.tresc));
+  await stub("/_plik", { sciezka: "/etc/cr.txt", tresc: "a\rb\r" });
+  await otworzPlik(strona, "/etc/cr.txt");
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("Y");
+  await strona.keyboard.press("Control+s");
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edytor: plik z samymi CR zostaje z CR", (await licznik()).zapis.tresc === "a\rb\rY", JSON.stringify((await licznik()).zapis.tresc));
+  await stub("/_plik", { sciezka: "/etc/mieszany.txt", tresc: "a\r\nb\nc\n" });
+  await otworzPlik(strona, "/etc/mieszany.txt");
+  wynik("edytor: mieszane zakończenia wierszy mają ostrzeżenie", /mieszane zakończenia wierszy/.test(await komunikatStrony()) && (await strona.locator(".plakietka-niezapisane").count()) === 0);
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("d");
+  const probyPrzed = (await licznik()).proby;
+  await strona.keyboard.press("Control+s");
+  await strona.locator("#okno-edytora[open] button", { hasText: "Anuluj" }).click();
+  wynik("edytor: mieszane zakończenia: bez potwierdzenia nic nie jest wysyłane", (await licznik()).proby === probyPrzed);
+  await strona.keyboard.press("Control+s");
+  await strona.locator("#okno-edytora[open] button", { hasText: "Zapisz" }).click();
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edytor: mieszane zakończenia: po potwierdzeniu zapis z LF", (await licznik()).zapis.tresc === "a\nb\nc\nd");
+
+  // Plik krytyczny: ostrzeżenie, potwierdzenie przy zapisie, odmowa walidatora zostawia zmiany w edytorze.
+  await stub("/_plik", { sciezka: "/etc/sudoers.d/admin", tresc: "admin ALL=(ALL) NOPASSWD: ALL\n" });
+  await otworzPlik(strona, "/etc/sudoers.d/admin");
+  wynik("edytor: plik krytyczny ma ostrzeżenie przy otwarciu", /Plik krytyczny dla serwera/.test(await komunikatStrony()));
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("# nowy");
+  await strona.keyboard.press("Control+s");
+  await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
+  wynik("edytor: zapis pliku krytycznego pyta o potwierdzenie", /Zapisać plik krytyczny/.test(await strona.locator("#okno-edytora").innerText()));
+  const przedProba = (await licznik()).proby || 0;
+  await strona.locator("#okno-edytora button", { hasText: "Anuluj" }).click();
+  await strona.locator("#okno-edytora:not([open])").waitFor({ state: "attached", timeout: 4000 });
+  wynik("edytor: anulowanie potwierdzenia niczego nie wysyła", ((await licznik()).proby || 0) === przedProba);
+  await strona.keyboard.press("Control+s");
+  await strona.locator("#okno-edytora[open] button", { hasText: "Zapisz" }).click();
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edytor: potwierdzony zapis niesie dokładną ścieżkę pliku krytycznego", (await licznik()).zapis.potwierdzam_plik_krytyczny === "/etc/sudoers.d/admin");
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("BŁĄD");
+  await strona.keyboard.press("Control+s");
+  await strona.locator("#okno-edytora[open] button", { hasText: "Zapisz" }).click();
+  await strona.locator(".wielowierszowy").waitFor({ timeout: 8000 });
+  wynik("edytor: odmowa walidatora pokazuje jego wynik, a zmiany zostają w edytorze", /visudo/.test(await komunikatStrony()) && /błąd składni/.test(await komunikatStrony()) && /BŁĄD/.test(await trescEdytora(strona)) && (await strona.locator(".plakietka-niezapisane").count()) === 1);
+  await strona.locator("a", { hasText: "Zamknij" }).click();
+  await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
+
+  // Historia: wyjście po „Wstecz” nie dodaje wpisu, „Dalej” wraca do edytora.
+  await przejdz(strona, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/etc"));
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await strona.locator(".tabela-plikow tr", { hasText: "hosts" }).locator("a", { hasText: "Edytuj" }).click();
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  const dlugosc = await strona.evaluate(() => history.length);
+  await poleEdytora(strona).click();
+  await strona.keyboard.type("q");
+  await strona.evaluate(() => history.back());
+  await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
+  await strona.locator("#okno-edytora button", { hasText: "Odrzuć zmiany" }).click();
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  wynik("edytor: „Wstecz” i „Odrzuć zmiany” lądują na liście bez nowego wpisu historii", /\/pliki\//.test(decodeURIComponent(await strona.evaluate(() => location.hash))) && (await strona.evaluate(() => history.length)) === dlugosc);
+  await strona.evaluate(() => history.forward());
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  wynik("edytor: „Dalej” wraca do edytora bez pytania, treść z serwera", (await strona.locator("#okno-edytora[open]").count()) === 0 && !/q/.test((await trescEdytora(strona)).split("\n")[0].slice(-1)));
+  await strona.evaluate(() => history.back());
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await strona.evaluate(() => history.forward());
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  await poleEdytora(strona).click();
+  await strona.keyboard.type("z");
+  await strona.evaluate(() => history.back());
+  await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
+  await strona.locator("#okno-edytora button", { hasText: "Zapisz i wyjdź" }).click();
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  wynik("edytor: „Wstecz” i „Zapisz i wyjdź” też nie dodają wpisu, dwukrotne Wstecz i Dalej działają", (await strona.evaluate(() => history.length)) === dlugosc && /z/.test((await licznik()).zapis.tresc));
+  await strona.evaluate(() => history.forward());
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  wynik("edytor: po zapisie „Dalej” otwiera zapisany plik", /z/.test(await trescEdytora(strona)));
+
+  // Szkic na telefon: przy ukryciu karty zmiany idą do sessionStorage i wracają po ponownym otwarciu.
+  await stub("/_plik", { sciezka: "/etc/szkic.txt", tresc: "pierwotna\n" });
+  await otworzPlik(strona, "/etc/szkic.txt");
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("moj szkic");
+  await strona.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
+  await strona.reload();
+  await naZywo(strona);
+  await strona.locator("button", { hasText: "Przywróć szkic" }).waitFor({ timeout: 10000 });
+  wynik("edytor: po ponownym otwarciu pliku strona proponuje przywrócenie szkicu", /niezapisane zmiany z poprzedniego otwarcia/.test(await komunikatStrony()) && !/zmienił się na serwerze/.test(await komunikatStrony()));
+  await strona.locator("button", { hasText: "Przywróć szkic" }).click();
+  wynik("edytor: przywrócony szkic wraca do edytora jako niezapisana zmiana", /moj szkic/.test(await trescEdytora(strona)) && (await strona.locator(".plakietka-niezapisane").count()) === 1 && (await strona.locator("button", { hasText: "Przywróć szkic" }).count()) === 0);
+  await strona.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
+  await stub("/_plik", { sciezka: "/etc/szkic.txt", tresc: "ktos zmienil\n" });
+  await strona.reload();
+  await naZywo(strona);
+  await strona.locator("button", { hasText: "Przywróć szkic" }).waitFor({ timeout: 10000 });
+  wynik("edytor: szkic starszy od wersji pliku ostrzega o zmianie na serwerze", /zmienił się na serwerze od zapisania szkicu/.test(await komunikatStrony()));
+  await strona.locator("button", { hasText: "Przywróć szkic" }).click();
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+s");
+  await strona.locator("button", { hasText: "Nadpisz plik moją wersją" }).waitFor({ timeout: 8000 });
+  wynik("edytor: zapis przywróconego szkicu starszej wersji zgłasza konflikt", true);
+  await strona.locator("button", { hasText: "Wczytaj wersję z serwera" }).click();
+  await strona.waitForFunction(() => /Wczytano wersję z serwera/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  await strona.reload();
+  await naZywo(strona);
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  wynik("edytor: po zapisie lub wczytaniu wersji szkic nie wraca", (await strona.locator("button", { hasText: "Przywróć szkic" }).count()) === 0);
+  wynik("edytor (poprawki): brak błędów skryptu i naruszeń polityki treści", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszEdytoraWTelefonie(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc: 400, wysokosc: 800 });
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  await otworzPlik(strona, "/etc/hosts");
+  await poleEdytora(strona).click();
+  await strona.keyboard.press("Control+h");
+  const szerPanelu = await strona.locator(".cm-panel.cm-search").evaluate((p) => p.getBoundingClientRect().width);
+  const szerPola = await strona.locator(".cm-search input[name=search]").evaluate((p) => p.getBoundingClientRect().width);
+  const wysokosc = await strona.locator(".cm-panel.cm-search").evaluate((p) => p.getBoundingClientRect().height);
+  wynik("edytor w telefonie: pola szukaj i zamień na całą szerokość panelu", szerPola > szerPanelu * 0.8, `${szerPola} z ${szerPanelu}`);
+  wynik("edytor w telefonie: panel szukaj i zamień zajmuje niewiele miejsca", wysokosc < 230, String(wysokosc));
+  wynik("edytor w telefonie: strona nie przewija się poziomo", await strona.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+  wynik("edytor w telefonie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+  await kontekst.close();
+}
+
+/* ---------- Poczta: domeny, konta, skrzynki, przekazywanie ---------- */
+
+// Sprawdza treść strony (#widok), bez nagłówka z miernikiem połączenia, który przy „Dane nieaktualne” wystaje poza ekran telefonu niezależnie od poczty.
+const bezPoziomegoPrzewijania = (strona) => strona.evaluate(() => { const w = document.querySelector("#widok"); return w.scrollWidth <= w.clientWidth + 1 && w.getBoundingClientRect().right <= document.documentElement.clientWidth + 1; });
+async function czekajNaTekstPoczty(strona, wzor) {
+  try {
+    await strona.waitForFunction((w) => new RegExp(w).test(document.querySelector("#widok").textContent), wzor.source, { timeout: 8000 });
+  } catch (blad) {
+    console.log("OCZEKIWANO " + wzor + "; STRONA: " + (await widokTekst(strona)).slice(0, 700));
+    throw blad;
+  }
+}
+async function wejdzDoPoczty(strona, trasa) {
+  await strona.goto(plik("zywa.html", "#/"));
+  await naZywo(strona);
+  await przejdz(strona, trasa || "#/poczta");
+  await strona.locator("#widok .ladowanie").first().waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+}
+
+async function scenariuszPoczty(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/"));
+  await naZywo(strona);
+  await strona.locator("#nawigacja-glowna a", { hasText: "Poczta" }).click();
+  await czekajNaTytul(strona, /^Poczta$/);
+  await strona.locator("[data-klucz='poczta|domena|c']").waitFor({ timeout: 8000 });
+  const tekst = await widokTekst(strona);
+  wynik("poczta: lista domen z kontami, rozmiarem, limitem i aliasami", /danaco-group\.pl/.test(tekst) && /support@danaco-core\.pl/.test(tekst) && /4,5 MiB z 5 MiB \(90%\)/.test(tekst) && /1 alias/.test(tekst) && /pusta\.pl/.test(tekst), tekst.replace(/\s+/g, " ").slice(0, 400));
+  wynik("poczta: konto administracyjne i prawie pełna skrzynka są oznaczone", /Administrator/.test(tekst) && /Prawie pełne/.test(tekst));
+  wynik("poczta: pozycja Poczta w nawigacji jest bieżąca", /poczta/i.test(await strona.locator('#nawigacja-glowna a[aria-current="page"]').innerText()));
+  await strona.locator('input[aria-label="Szukaj konta, aliasu lub opisu"]').fill("postmaster");
+  wynik("poczta: szukanie znajduje konto po aliasie i chowa pozostałe domeny", (await strona.locator("[data-klucz^='poczta|konto|']").count()) === 1 && /dariusz@danaco-group\.pl/.test(await widokTekst(strona)));
+  await strona.locator('input[aria-label="Szukaj konta, aliasu lub opisu"]').fill("nie-ma-takiego");
+  wynik("poczta: brak wyników szukania ma komunikat", /Żadne konto nie pasuje/.test(await widokTekst(strona)));
+  await strona.locator('input[aria-label="Szukaj konta, aliasu lub opisu"]').fill("");
+
+  // utworzenie konta z wygenerowanym hasłem
+  await strona.locator("button", { hasText: "Dodaj konto" }).first().click();
+  await strona.locator("#poczta-konto-nazwa").waitFor({ timeout: 5000 });
+  wynik("poczta: otwarcie formularza przenosi fokus na nazwę konta", await strona.evaluate(() => document.activeElement && document.activeElement.id === "poczta-konto-nazwa"));
+  wynik("poczta: pole hasła jest ukryte, a przycisk pokazuje i chowa wpisywany tekst", (await strona.locator("#poczta-konto-haslo").getAttribute("type")) === "password");
+  await strona.locator("button", { hasText: "Pokaż hasło" }).click();
+  wynik("poczta: po „Pokaż hasło” pole jest jawne, a przycisk zmienia nazwę", (await strona.locator("#poczta-konto-haslo").getAttribute("type")) === "text" && (await strona.locator("button", { hasText: "Ukryj hasło" }).count()) === 1);
+  await strona.locator("button", { hasText: "Ukryj hasło" }).click();
+  await strona.locator("#poczta-konto-nazwa").fill("Zły Adres");
+  await strona.locator("#poczta-konto-domena").selectOption("c");
+  await strona.locator("button", { hasText: "Utwórz konto" }).click();
+  await czekajNaTekstPoczty(strona, /małe litery, cyfry/);
+  wynik("poczta: błąd nazwy z usługi jest widoczny przy formularzu", true);
+  await strona.locator("#poczta-konto-nazwa").fill("support");
+  await strona.locator("button", { hasText: "Utwórz konto" }).click();
+  await czekajNaTekstPoczty(strona, /jest już zajęty/);
+  wynik("poczta: zajęty adres jest zgłoszony", true);
+  await strona.locator("#poczta-konto-nazwa").fill("nowe.konto");
+  await strona.locator("#poczta-konto-opis").fill("Konto próbne");
+  await strona.locator("#poczta-konto-limit").fill("25");
+  await strona.locator("button", { hasText: "Utwórz konto" }).click();
+  await strona.locator("#poczta-haslo-wartosc").waitFor({ timeout: 8000 });
+  const haslo = await strona.locator("#poczta-haslo-wartosc").inputValue();
+  const wywolanie = (await licznik()).poczta.filter((w) => w.adres === "/api/poczta/konto-utworz").pop().cialo;
+  wynik("poczta: nowe konto pokazuje wygenerowane hasło do skopiowania i nie wysyła hasła, gdy go nie wpisano", /^ProbneHaslo/.test(haslo) && wywolanie.haslo === null && wywolanie.limit_b === 26214400 && wywolanie.domena_id === "c", JSON.stringify(wywolanie));
+  wynik("poczta: nowe konto jest na liście, a formularz zniknął", /nowe\.konto@danaco-core\.pl/.test(await widokTekst(strona)) && (await strona.locator("#poczta-konto-nazwa").count()) === 0);
+  await strona.locator("[data-klucz='poczta|haslo|kopiuj']").click();
+  await strona.waitForFunction(() => /Skopiowano|ręcznie/.test(document.querySelector("[data-klucz='poczta|haslo|kopiuj']").textContent), null, { timeout: 5000 });
+  wynik("poczta: przycisk kopiowania hasła reaguje", true);
+  await strona.locator("button", { hasText: "Gotowe" }).click();
+  wynik("poczta: hasło znika ze strony po zamknięciu i nie zostaje w drzewie DOM", (await strona.locator("#poczta-haslo-wartosc").count()) === 0 && !(await strona.content()).includes(haslo));
+
+  // domena: formularz, strona z rekordami DNS
+  await strona.locator("button", { hasText: "Dodaj domenę" }).click();
+  await strona.locator("#poczta-domena-nazwa").fill("zła domena");
+  await strona.locator("#poczta-domena-nazwa").press("Enter");
+  await czekajNaTekstPoczty(strona, /Nazwa domeny jest niepoprawna/);
+  wynik("poczta: niepoprawna nazwa domeny jest odrzucona przez usługę i pokazana przy formularzu", true);
+  await strona.locator("#poczta-domena-nazwa").fill("przyklad.pl");
+  await strona.locator("#poczta-domena-nazwa").press("Enter");
+  await czekajNaTytul(strona, /^przyklad\.pl$/);
+  await czekajNaTekstPoczty(strona, /Serwer pocztowy nie podaje rekordów: MX, SPF, DKIM, DMARC/);
+  wynik("poczta: dodana domena otwiera swoją stronę z informacją o brakujących rekordach", /Dodano domenę przyklad\.pl/.test(await widokTekst(strona)));
+  await strona.locator("button", { hasText: "Usuń domenę…" }).click();
+  const usunDomene = strona.locator("button", { hasText: "Usuń domenę na stałe" });
+  wynik("poczta: usunięcie domeny jest zablokowane do wpisania jej nazwy", await usunDomene.isDisabled());
+  await strona.locator("#poczta-domena-potwierdzenie").fill("przyklad");
+  wynik("poczta: niepełna nazwa nie odblokowuje usunięcia domeny", await usunDomene.isDisabled());
+  await strona.locator("#poczta-domena-potwierdzenie").fill("przyklad.pl");
+  await usunDomene.click();
+  await czekajNaTytul(strona, /^Poczta$/);
+  await czekajNaTekstPoczty(strona, /Usunięto domenę przyklad\.pl/);
+  wynik("poczta: po usunięciu domeny wraca przegląd z komunikatem", /Usunięto domenę przyklad\.pl/.test(await widokTekst(strona)));
+
+  await przejdz(strona, "#/poczta/domena/c");
+  await strona.locator(".tabela-dns").first().waitFor({ timeout: 8000 });
+  const dns = await widokTekst(strona);
+  wynik("poczta: strona domeny pokazuje MX, SPF, DKIM i DMARC do ustawienia u dostawcy", /10 mail\.danaco-group\.pl\./.test(dns) && /v=spf1 mx -all/.test(dns) && /_domainkey\.danaco-core\.pl/.test(dns) && /v=DMARC1/.test(dns), dns.replace(/\s+/g, " ").slice(0, 300));
+  wynik("poczta: domena z kontami nie ma przycisku usunięcia", /Domena ma jeszcze \d+ (konto|konta|kont)/.test(dns));
+  await strona.locator("button", { hasText: "Kopiuj" }).first().click();
+  wynik("poczta: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszKontaPoczty(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await wejdzDoPoczty(strona, "#/poczta/konto/j");
+  await czekajNaTytul(strona, /^support@danaco-core\.pl$/);
+  const tekst = await widokTekst(strona);
+  wynik("konto poczty: rozmiar, limit i stan", /4,5 MiB/.test(tekst) && /z 5\sMiB/.test(tekst) && /Prawie pełne/.test(tekst), tekst.replace(/\s+/g, " ").slice(0, 200));
+
+  // limit
+  await strona.locator("#poczta-konto-limit-mb").fill("abc");
+  await strona.locator("button", { hasText: "Zapisz limit" }).click();
+  await czekajNaTekstPoczty(strona, /liczbą MiB/);
+  await strona.locator("#poczta-konto-limit-mb").fill("10");
+  await strona.locator("button", { hasText: "Zapisz limit" }).click();
+  await czekajNaTekstPoczty(strona, /Ustawiono limit 10\sMiB/);
+  wynik("konto poczty: zmiana limitu", (await licznik()).poczta.filter((w) => w.adres === "/api/poczta/konto-limit").pop().cialo.limit_b === 10485760);
+  await strona.locator("button", { hasText: "Zdejmij limit" }).click();
+  await czekajNaTekstPoczty(strona, /Zdjęto limit/);
+  wynik("konto poczty: zdjęcie limitu", /bez limitu/.test(await widokTekst(strona)));
+
+  // aliasy
+  await strona.locator("#poczta-konto-alias").fill("biuro");
+  await strona.locator("#poczta-konto-alias-domena").selectOption("b");
+  await strona.locator("button", { hasText: "Dodaj alias" }).click();
+  await czekajNaTekstPoczty(strona, /Dodano alias biuro@danaco-group\.pl/);
+  await strona.locator("#poczta-konto-alias").fill("biuro");
+  await strona.locator("button", { hasText: "Dodaj alias" }).click();
+  await czekajNaTekstPoczty(strona, /jest już zajęty/);
+  wynik("konto poczty: alias dodany, a zajęty adres zgłoszony", true);
+  await strona.locator(".lista-aliasow li", { hasText: "biuro@danaco-group.pl" }).locator("button", { hasText: "Usuń" }).click();
+  await strona.locator("button", { hasText: "Usuń alias" }).click();
+  await czekajNaTekstPoczty(strona, /Usunięto alias biuro@danaco-group\.pl/);
+  wynik("konto poczty: usunięcie aliasu wymaga drugiego kliknięcia", (await strona.locator(".lista-aliasow").count()) === 0);
+
+  // wyłączenie i włączenie
+  await strona.locator("button", { hasText: "Wyłącz konto" }).click();
+  await czekajNaTekstPoczty(strona, /Wyłączono konto/);
+  wynik("konto poczty: wyłączenie zmienia stan i przycisk", /Wyłączone/.test(await widokTekst(strona)) && (await strona.locator("button", { hasText: "Włącz konto" }).count()) === 1);
+  await strona.locator("button", { hasText: "Włącz konto" }).click();
+  await czekajNaTekstPoczty(strona, /Włączono konto/);
+
+  // hasło
+  await strona.locator("#poczta-konto-nowe-haslo").fill("krótkie");
+  await strona.locator("button", { hasText: "Ustaw to hasło" }).click();
+  await czekajNaTekstPoczty(strona, /od 12 do 128 znaków/);
+  await strona.locator("#poczta-konto-nowe-haslo").fill("Wlasne-Haslo-12345");
+  await strona.locator("button", { hasText: "Ustaw to hasło" }).click();
+  await strona.locator("[data-klucz='poczta|haslo|wpisane']").waitFor({ timeout: 8000 });
+  wynik("konto poczty: wpisane hasło nie jest pokazywane z powrotem", !(await strona.content()).includes("Wlasne-Haslo-12345") || (await strona.locator("#poczta-konto-nowe-haslo").inputValue()) === "");
+  await strona.locator("button", { hasText: "Gotowe" }).click();
+  await strona.locator("button", { hasText: "Wygeneruj nowe hasło" }).click();
+  await strona.locator("#poczta-haslo-wartosc").waitFor({ timeout: 8000 });
+  wynik("konto poczty: wygenerowane hasło pojawia się raz do skopiowania", /^NoweProbneHaslo/.test(await strona.locator("#poczta-haslo-wartosc").inputValue()));
+  await strona.locator("button", { hasText: "Gotowe" }).click();
+
+  // usunięcie z wpisaniem adresu
+  await strona.locator("button", { hasText: "Usuń konto…" }).click();
+  const usun = strona.locator("button", { hasText: "Usuń konto na stałe" });
+  wynik("konto poczty: usunięcie zablokowane do wpisania adresu", await usun.isDisabled());
+  await strona.locator("#poczta-konto-potwierdzenie").fill("support@danaco-core.p");
+  wynik("konto poczty: niepełny adres nie odblokowuje usunięcia", await usun.isDisabled());
+  await strona.locator("button", { hasText: "Anuluj" }).last().click();
+  wynik("konto poczty: anulowanie zamyka potwierdzenie", (await strona.locator("#poczta-konto-potwierdzenie").count()) === 0);
+  await strona.locator("button", { hasText: "Usuń konto…" }).click();
+  await strona.locator("#poczta-konto-potwierdzenie").fill("support@danaco-core.pl");
+  await usun.click();
+  await czekajNaTytul(strona, /^Poczta$/);
+  await czekajNaTekstPoczty(strona, /Usunięto konto support@danaco-core\.pl/);
+  wynik("konto poczty: po usunięciu wraca przegląd bez tego konta", !(await strona.locator("[data-klucz='poczta|konto|j']").count()));
+
+  // konto administracyjne jest tylko do odczytu
+  await przejdz(strona, "#/poczta/konto/a");
+  await czekajNaTytul(strona, /^admin@danaco-group\.pl$/);
+  wynik("konto poczty: konto administracyjne nie ma przycisków zmian", /konto administracyjne/i.test(await widokTekst(strona)) && (await strona.locator("button", { hasText: /Usuń konto|Ustaw to hasło|Wyłącz konto/ }).count()) === 0);
+  await przejdz(strona, "#/poczta/konto/nie-ma");
+  wynik("konto poczty: nieznane konto ma komunikat", /Nie ma takiego konta/.test(await widokTekst(strona)));
+  wynik("konto poczty: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszSkrzynkiPoczty(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await kontekst.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await wejdzDoPoczty(strona, "#/poczta/skrzynka/j");
+  await strona.locator(".tabela-wiadomosci").waitFor({ timeout: 8000 });
+  const foldery = await strona.locator(".skrzynka-foldery a").allInnerTexts();
+  wynik("skrzynka: foldery po polsku z licznikiem nieprzeczytanych i zagnieżdżeniem", foldery.length === 4 && /Odebrane\s*1/.test(foldery[0]) && /Faktury/.test(foldery[1]) && /Wysłane/.test(foldery[2]), JSON.stringify(foldery));
+  wynik("skrzynka: otwiera się folder Odebrane, a nieprzeczytana wiadomość jest wyróżniona", (await strona.locator("tr.nieprzeczytana").count()) === 1 && /Odebrane/.test(await strona.locator("[data-klucz='poczta|nazwa-folderu']").innerText()));
+  wynik("skrzynka: temat z kodem HTML jest tylko tekstem", (await strona.locator("tbody a").first().innerText()).includes("<b>pilne</b>") && (await strona.locator("tbody b").count()) === 0);
+  await strona.locator("tbody a", { hasText: "Zapytanie ofertowe" }).click();
+  await strona.locator(".wiadomosc-ramka").waitFor({ timeout: 8000 });
+  const ramka = strona.locator(".wiadomosc-ramka");
+  wynik("skrzynka: treść HTML jest w piaskownicy bez skryptów", (await ramka.getAttribute("sandbox")) === "allow-popups allow-popups-to-escape-sandbox" && !/allow-scripts|allow-same-origin/.test(await ramka.getAttribute("sandbox")));
+  const wnetrze = await (await ramka.elementHandle()).contentFrame();
+  await wnetrze.locator("#tresc-html").waitFor({ timeout: 5000 });
+  wynik("skrzynka: skrypt z wiadomości nie wykonał się, a obrazu z internetu nie pobrano", (await wnetrze.evaluate(() => window.hacked === undefined)) && (await strona.evaluate(() => window.xss === undefined && window.hacked === undefined)));
+  wynik("skrzynka: nadawca z kodem HTML jest tylko tekstem", /Jan <img src=x onerror=window\.xss=1>/.test(await widokTekst(strona)) && (await strona.locator(".fakty-wiadomosci img").count()) === 0);
+  await strona.locator("button", { hasText: "Pokaż jako tekst" }).click();
+  wynik("skrzynka: widok tekstowy zamiast ramki", /Treść wiadomości w wersji tekstowej/.test(await strona.locator(".wiadomosc-tekst").innerText()) && (await strona.locator(".wiadomosc-ramka").count()) === 0);
+  const pobranie = strona.waitForEvent("download", { timeout: 8000 });
+  await strona.locator("button", { hasText: "Pobierz" }).click();
+  const plikZalacznika = await pobranie;
+  wynik("skrzynka: załącznik jest pobierany jako plik z prawdziwą nazwą", plikZalacznika.suggestedFilename() === "oferta.pdf" && (await licznik()).zalacznik.blob === "blob1");
+  await strona.locator("a", { hasText: "Wróć do listy" }).click();
+  await strona.locator(".tabela-wiadomosci").waitFor({ timeout: 8000 });
+  await strona.locator("tbody a", { hasText: "Zwykły tekst" }).click();
+  await strona.locator(".wiadomosc-tekst").waitFor({ timeout: 8000 });
+  wynik("skrzynka: wiadomość tylko tekstowa pokazuje zawartość bez przełącznika", /Sam tekst\nbez formatowania/.test(await strona.locator(".wiadomosc-tekst").innerText()) && (await strona.locator("button", { hasText: "Pokaż jako tekst" }).count()) === 0);
+
+  await strona.locator(".skrzynka-foldery a", { hasText: "Archiwum" }).click();
+  await strona.locator(".tabela-wiadomosci tbody tr").first().waitFor({ timeout: 8000 });
+  wynik("skrzynka: pierwsza strona folderu ma 50 z 120 wiadomości", (await strona.locator(".tabela-wiadomosci tbody tr").count()) === 50 && /1–50 z 120/.test(await widokTekst(strona)));
+  await strona.locator("button", { hasText: "Starsze" }).click();
+  await czekajNaTekstPoczty(strona, /Wiadomości 51–100 z 120/);
+  wynik("skrzynka: starsze wiadomości na kolejnej stronie", /Archiwalna 51/.test(await widokTekst(strona)));
+  await strona.locator('input[aria-label="Szukaj w folderze"]').fill("Archiwalna 7");
+  await czekajNaTekstPoczty(strona, /Wiadomości 1–11 z 11/);
+  wynik("skrzynka: szukanie w folderze wraca na pierwszą stronę wyników", true);
+  wynik("skrzynka: ułożenie bez poziomego przewijania", await bezPoziomegoPrzewijania(strona));
+  // Przeglądarka zgłasza w konsoli zablokowany skrypt i obraz z treści wiadomości: to oczekiwany skutek piaskownicy.
+  const nieoczekiwane = bledy.filter((b) => !/Blocked script execution|violates the following Content Security Policy|Refused to|Failed to execute 'postMessage'/.test(b));
+  wynik("skrzynka: brak błędów skryptu poza zablokowanymi elementami wiadomości", nieoczekiwane.length === 0 && bledy.length >= 1, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszPrzekazywaniaPoczty(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await wejdzDoPoczty(strona);
+  await strona.locator("[data-klucz^='poczta|cf|strefa|']").waitFor({ timeout: 8000 });
+  const tekst = await widokTekst(strona);
+  wynik("przekazywanie: strefa Cloudflare z regułą i adresami docelowymi", /e-kancelaria\.app/.test(tekst) && /kontakt@e-kancelaria\.app/.test(tekst) && /wlasciciel@example\.pl/.test(tekst) && /Czeka na potwierdzenie/.test(tekst), tekst.replace(/\s+/g, " ").slice(-500));
+  await strona.locator("button", { hasText: "Dodaj regułę" }).click();
+  await strona.locator("#poczta-regula-lokalna").fill("biuro");
+  await strona.locator("button", { hasText: "Dodaj regułę" }).last().click();
+  await czekajNaTekstPoczty(strona, /Zaznacz co najmniej jeden adres docelowy/);
+  wynik("przekazywanie: reguła bez adresu docelowego jest odrzucona na stronie", true);
+  wynik("przekazywanie: do wyboru są tylko potwierdzone adresy", (await strona.locator(".wybor-adresu").count()) === 1);
+  await strona.locator(".wybor-adresu input").check();
+  await strona.locator("button", { hasText: "Dodaj regułę" }).last().click();
+  await czekajNaTekstPoczty(strona, /Dodano regułę przekazywania dla biuro@e-kancelaria\.app/);
+  wynik("przekazywanie: nowa reguła trafia do usługi i na listę", /biuro@e-kancelaria\.app/.test(await widokTekst(strona)) && (await licznik()).poczta.filter((w) => w.adres === "/api/poczta/cloudflare/regula-dodaj").pop().cialo.cele[0] === "wlasciciel@example.pl");
+  const wiersz = strona.locator("tr", { hasText: "kontakt@e-kancelaria.app" });
+  await wiersz.locator("button", { hasText: "Usuń" }).click();
+  wynik("przekazywanie: usunięcie reguły wymaga potwierdzenia", (await strona.locator("button", { hasText: "Usuń na stałe" }).count()) === 1 && /kontakt@e-kancelaria\.app/.test(await widokTekst(strona)));
+  await strona.locator("button", { hasText: "Usuń na stałe" }).click();
+  await czekajNaTekstPoczty(strona, /Usunięto regułę/);
+  wynik("przekazywanie: reguła znika po usunięciu", !/kontakt@e-kancelaria\.app/.test(await widokTekst(strona)));
+  await strona.locator("button", { hasText: "Dodaj adres docelowy" }).click();
+  await strona.locator("#poczta-adres-email").fill("nowy@example.pl");
+  await strona.locator("button", { hasText: "Dodaj adres" }).last().click();
+  await czekajNaTekstPoczty(strona, /linkiem potwierdzającym/);
+  wynik("przekazywanie: nowy adres docelowy czeka na potwierdzenie", /nowy@example\.pl/.test(await widokTekst(strona)));
+  await stub("/_scenariusz", { poczta: "bez-tokenu" });
+  await strona.locator("[data-klucz='poczta|cf|odswiez']").click();
+  await czekajNaTekstPoczty(strona, /Brak tokenu Cloudflare do poczty/);
+  wynik("przekazywanie: brak tokenu daje komunikat z miejscem wpisania, a konta pocztowe nadal działają", /cloudflare-poczta\.token/.test(await widokTekst(strona)) && /support@danaco-core\.pl/.test(await widokTekst(strona)));
+  wynik("przekazywanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszBledowPoczty(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await stub("/_scenariusz", { poczta: "blad" });
+  await wejdzDoPoczty(strona);
+  await czekajNaTekstPoczty(strona, /Serwer pocztowy nie odpowiada/);
+  wynik("poczta w błędzie: komunikat z usługi i przycisk ponowienia", (await strona.locator("button", { hasText: "Spróbuj ponownie" }).count()) >= 1);
+  await stub("/_scenariusz", { poczta: null });
+  await strona.locator("button", { hasText: "Spróbuj ponownie" }).first().click();
+  await strona.locator("[data-klucz='poczta|domena|b']").waitFor({ timeout: 8000 });
+  wynik("poczta w błędzie: ponowienie wczytuje dane", true);
+  await stub("/_scenariusz", { poczta: "pusta-skrzynka" });
+  await przejdz(strona, "#/poczta/skrzynka/k");
+  await czekajNaTekstPoczty(strona, /Skrzynka nie ma folderów/);
+  wynik("poczta w błędzie: skrzynka bez folderów ma stan pusty", true);
+  await stub("/_scenariusz", { poczta: null });
+  await przejdz(strona, "#/poczta/skrzynka/j/i1/nie-ma");
+  await czekajNaTekstPoczty(strona, /Nie ma takiej wiadomości/);
+  wynik("poczta w błędzie: nieistniejąca wiadomość ma komunikat i link do listy", (await strona.locator("a", { hasText: "Wróć do listy" }).count()) === 1);
+  await przejdz(strona, "#/poczta/nie/ma");
+  wynik("poczta w błędzie: nieznana podstrona to „Nie ma takiej strony”", /Nie ma takiej strony/.test(await tytul(strona)));
+  wynik("poczta w błędzie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszPocztyWTelefonieIDostepnosci(przegladarka) {
+  const axe = zrodloAxe();
+  const trasy = ["#/poczta", "#/poczta/konto/j", "#/poczta/konto/a", "#/poczta/domena/c", "#/poczta/skrzynka/j", "#/poczta/skrzynka/j/i1/m1"];
+  for (const [schemat, szerokosc] of [["light", 400], ["light", 1366], ["dark", 1366]]) {
+    const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat, szerokosc });
+    await wejdzDoPoczty(strona);
+    const wszystkie = [];
+    const poziome = [];
+    for (const trasa of trasy) {
+      await przejdz(strona, trasa);
+      await strona.waitForTimeout(500);
+      await strona.locator("#widok .ladowanie").first().waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+      if (!(await bezPoziomegoPrzewijania(strona))) poziome.push(trasa);
+      if (axe !== null) {
+        await strona.evaluate(axe);
+        const naruszenia = await strona.evaluate(async () => {
+          const w = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } });
+          return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
+        });
+        for (const n of naruszenia) wszystkie.push(trasa + " " + n);
+      }
+    }
+    const opis = `${schemat === "dark" ? "system ciemny" : "system jasny"}, ${szerokosc} px`;
+    wynik(`poczta (${opis}): strony bez poziomego przewijania`, poziome.length === 0, poziome.join(", "));
+    if (szerokosc === 400) {
+      await przejdz(strona, "#/poczta");
+      await strona.locator("[data-klucz='poczta|domena|b']").waitFor({ timeout: 8000 });
+      const karta = await strona.evaluate(() => { const tr = document.querySelector(".tabela-poczty tbody tr"); const td = tr.querySelector("td"); return { naglowek: getComputedStyle(document.querySelector(".tabela-poczty thead")).display, komorka: getComputedStyle(td).display, szerokosc: td.getBoundingClientRect().width, adres: td.scrollWidth <= td.clientWidth + 1 }; });
+      wynik("poczta (telefon): tabela kont jest kartami z pełnym adresem, bez ucinania", karta.naglowek === "none" && karta.komorka === "block" && karta.adres, JSON.stringify(karta));
+      const stanKarty = await strona.locator(".tabela-poczty tbody tr").first().innerText();
+      wynik("poczta (telefon): karta konta ma opisane pola i działanie", /Administrator/.test(stanKarty) && /Skrzynka/.test(stanKarty), stanKarty.replace(/\s+/g, " "));
+    }
+    if (axe !== null) wynik(`poczta (${opis}): ${trasy.length} stron bez naruszeń axe-core`, wszystkie.length === 0, wszystkie.slice(0, 6).join("; "));
+    const nieoczekiwane = bledy.filter((b) => !/Blocked script execution|violates the following Content Security Policy|Refused to|Failed to execute 'postMessage'/.test(b));
+    wynik(`poczta (${opis}): brak błędów skryptu poza zablokowanymi elementami wiadomości`, nieoczekiwane.length === 0, JSON.stringify(nieoczekiwane));
+    await kontekst.close();
+  }
+}
+
+/* ---------- Strony i usługi firmy ---------- */
+
+async function scenariuszStron(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/"));
+  await naZywo(strona);
+  const kafelek = (await strona.locator(".kafelek-stron").innerText()).replace(/\s+/g, " ");
+  wynik("strony: kafelek na pulpicie mówi, co nie działa", /Strony i usługi/.test(kafelek) && /1 nie działa/.test(kafelek) && /e-kancelaria\.app/.test(kafelek), kafelek);
+  const pozycja = strona.locator(".nawigacja-link", { hasText: /^Strony/ });
+  wynik("strony: pozycja w nawigacji ma znacznik z liczbą niedziałających", /1/.test(await pozycja.innerText()), await pozycja.innerText());
+  const alarm = strona.locator("ul.alarmy li.alarm", { hasText: "e-kancelaria.app" }).first();
+  wynik("strony: alarm o stronie jest w „Co wymaga uwagi” z linkiem do szczegółów", (await alarm.locator('a[href^="#/strony/"]').count()) === 1, await alarm.innerText());
+  await pozycja.click();
+  await czekajNaTytul(strona, /^Strony i usługi$/);
+  const tytuly = await strona.locator("#widok h2").allInnerTexts();
+  wynik("strony: grupy Witryny, Usługi dla klientów, Poczta i Testowe", ["Witryny", "Usługi dla klientów", "Poczta", "Testowe i zaparkowane"].every((g) => tytuly.some((t) => t.trim() === g)), tytuly.join(" | "));
+  const pierwszy = (await strona.locator("#tabela-strony-witryny tbody tr").first().innerText()).replace(/\s+/g, " ");
+  wynik("strony: niedziałająca strona jest w grupie pierwsza i opisana prostym językiem", /e-kancelaria\.app/.test(pierwszy) && /Nie działa/.test(pierwszy), pierwszy);
+  const wiersze = (await strona.locator("#tabela-strony-witryny tbody tr").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
+  wynik("strony: certyfikat bliski wygaśnięcia i domena bez witryny są widoczne w tabeli", wiersze.some((t) => /danaco-lex\.pl.*Wymaga uwagi.*9 dni/.test(t)) && wiersze.some((t) => /danaco-core\.pl.*Nie odpowiada/.test(t)), wiersze.join(" | "));
+  wynik("strony: tabela pokazuje dostępność z 24 godzin, 7 i 30 dni", /98,3%/.test(pierwszy) && /99,7%/.test(pierwszy) && /99,8%/.test(pierwszy), pierwszy);
+  wynik("strony: grupa testowa jest zwinięta", (await strona.locator("#tabela-strony-testowe").count()) === 0 && (await strona.locator('button[aria-expanded="false"]', { hasText: "Pokaż grupę" }).count()) === 1);
+  await strona.locator("button", { hasText: "Pokaż grupę" }).click();
+  await strona.locator("#tabela-strony-testowe").waitFor({ timeout: 4000 });
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForTimeout(300);
+  wynik("strony: rozwinięta grupa testowa zostaje rozwinięta po odświeżeniu stanu", (await strona.locator("#tabela-strony-testowe").count()) === 1 && /test\.danaco-nexus\.pl/.test(await strona.locator("#tabela-strony-testowe").innerText()));
+  await strona.locator("button", { hasText: "Zwiń grupę" }).click();
+  wynik("strony: grupę testową można zwinąć", (await strona.locator("#tabela-strony-testowe").count()) === 0);
+  await strona.locator("#tabela-strony-witryny a.nazwa-wiersza", { hasText: "e-kancelaria.app" }).click();
+  await czekajNaTytul(strona, /^e-kancelaria\.app$/);
+  const szczegoly = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  wynik("strony: szczegóły pokazują stan, dostępność, powód i trwającą przerwę", /Nie działa/.test(szczegoly) && /98,3%/.test(szczegoly) && /Serwer odmówił połączenia/.test(szczegoly) && /Trwa/.test(szczegoly), szczegoly.slice(0, 400));
+  wynik("strony: wykres czasu odpowiedzi to SVG z oznaczeniem sprawdzeń bez odpowiedzi", (await strona.locator("figure.wykres svg polyline").count()) >= 1 && (await strona.locator("figure.wykres svg .awaria-wykresu").count()) >= 7);
+  const otworz2 = strona.locator("a", { hasText: "Otwórz stronę" });
+  wynik("strony: odnośnik do strony otwiera nową kartę bez przekazywania powiązania", (await otworz2.getAttribute("href")) === "https://e-kancelaria.app/" && (await otworz2.getAttribute("target")) === "_blank" && /noopener/.test(await otworz2.getAttribute("rel")));
+  const okruszki = await strona.locator(".okruszki li").allInnerTexts();
+  wynik("strony: okruszki prowadzą z pulpitu przez listę", okruszki.length === 3 && /strony i usługi/i.test(okruszki[1]), okruszki.join(" / "));
+  wynik("strony: szczegóły są pobierane osobną trasą, a nie ze stanu zbiorczego", (await licznik()).szczegoly >= 1);
+  await stub("/_scenariusz", { szczegoly: "blad" });
+  await przejdz(strona, "#/strony/" + encodeURIComponent("https:danaco-lex.pl"));
+  await strona.waitForFunction(() => /Nie udało się pobrać wykresu i przerw/.test((document.querySelector("#widok") || {}).textContent || ""), null, { timeout: 6000 });
+  const bezSzczegolow = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  wynik("strony: błąd pobrania szczegółów zastępuje wykres komunikatem, a reszta widoku zostaje", /Sprawdzenia/.test(bezSzczegolow) && (await strona.locator("figure.wykres").count()) === 0, bezSzczegolow.slice(0, 300));
+  await stub("/_scenariusz", { szczegoly: "ok" });
+  await strona.goBack();
+  await czekajNaTytul(strona, /^e-kancelaria\.app$/);
+  await strona.goBack();
+  await czekajNaTytul(strona, /^Strony i usługi$/);
+  await przejdz(strona, "#/strony/" + encodeURIComponent("poczta:mail.danaco-nexus.pl:587"));
+  const poczta = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  wynik("strony: szczegóły usługi pocztowej pokazują port, serwer i brak przerw", /Port 587/.test(poczta) && /danaco-nexus/.test(poczta) && /Nie było żadnej przerwy/.test(poczta), poczta.slice(0, 300));
+  await przejdz(strona, "#/strony/" + encodeURIComponent("https:nie-ma.test"));
+  wynik("strony: nieznana pozycja ma czytelny komunikat", /Nie ma takiej pozycji/.test(await tytul(strona)));
+  await przejdz(strona, "#/");
+  await strona.locator(".alarmy a", { hasText: "Strona lub usługa" }).first().click();
+  await czekajNaTytul(strona, /^e-kancelaria\.app$/);
+  wynik("strony: link z alarmu prowadzi do szczegółów strony", true);
+  wynik("strony: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszStronBezAwarii(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  const zdrowy = stanBazowy();
+  for (const serwer of Object.values(zdrowy.serwery)) {
+    for (const w of serwer.strony.wyniki) { w.stan = "ok"; w.potwierdzony = "ok"; w.powody = []; w.poziom_alarmu = null; w.nieudane_z_rzedu = 0; w.certyfikat_dni = 60; }
+    serwer.alarmy = serwer.alarmy.filter((a) => a.obszar !== "strony");
+  }
+  await stub("/_stan", zdrowy);
+  await strona.goto(plik("zywa.html", "#/"));
+  await naZywo(strona);
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /Wszystko działa/.test((document.querySelector(".kafelek-stron") || {}).textContent || ""), null, { timeout: 6000 });
+  wynik("strony bez awarii: kafelek mówi, że wszystko działa", /Wszystko działa/.test(await strona.locator(".kafelek-stron").innerText()));
+  wynik("strony bez awarii: pozycja w nawigacji bez znacznika", (await strona.locator(".nawigacja-link", { hasText: /^Strony/ }).locator(".znacznik-liczby").count()) === 0);
+  await przejdz(strona, "#/strony");
+  wynik("strony bez awarii: nagłówek mówi, że wszystko działa", /Wszystkie strony i usługi firmy działają/.test(await strona.locator("#widok").innerText()));
+
+  const bezSekcji = stanBazowy();
+  for (const serwer of Object.values(bezSekcji.serwery)) delete serwer.strony;
+  await stub("/_stan", bezSekcji);
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /Brak danych/.test((document.querySelector("#widok") || {}).textContent || ""), null, { timeout: 6000 });
+  const brak = await strona.locator("#widok").innerText();
+  wynik("strony bez sekcji: widok mówi o braku danych, bez surowych wartości", /Brak danych o stronach i usługach/.test(brak) && !/undefined|NaN|\[object|\bnull\b/.test(brak), brak.slice(0, 200));
+  await przejdz(strona, "#/");
+  wynik("strony bez sekcji: kafelek na pulpicie nie twierdzi, że wszystko działa", !/Wszystko działa/.test(await strona.locator(".kafelek-stron").innerText()));
+
+  const nieaktualne = stanBazowy();
+  nieaktualne.serwery["danaco-server"] = { serwer: "danaco-server", osiagalny: false, powod: "Brak połączenia z danaco-server.", ostatni_stan: nieaktualne.serwery["danaco-server"] };
+  await stub("/_stan", nieaktualne);
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => /Brak łączności/.test(document.body.innerText), null, { timeout: 6000 });
+  await przejdz(strona, "#/strony/" + encodeURIComponent("https:danaco-lex.pl"));
+  wynik("strony, serwer sprawdzający nie odpowiada: wynik jest oznaczony jako nieaktualny", /nieaktualny/.test(await strona.locator("#widok").innerText()) || /nieaktualne/.test(await strona.locator("#widok").innerText()));
+  wynik("strony, ostatnie scenariusze: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+/* ---------- Odwiedziny ---------- */
+
+const ostatniePytanie = async (fragment) => ((await licznik()).odwiedziny || []).filter((w) => w.includes(fragment)).pop() || "";
+async function czekajNaPytanie(strona, fragment) {
+  const koniec = Date.now() + 8000;
+  while (Date.now() < koniec) {
+    if (((await licznik()).odwiedziny || []).some((w) => w.includes(fragment))) return;
+    await strona.waitForTimeout(100);
+  }
+  throw new Error("Usługa nie dostała zapytania: " + fragment);
+}
+
+async function scenariuszOdwiedzin(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/"));
+  await naZywo(strona);
+  wynik("odwiedziny: pozycja „Odwiedziny” w nawigacji głównej", (await strona.locator("#nawigacja-glowna a", { hasText: "Odwiedziny" }).count()) === 1);
+  await strona.locator("#nawigacja-glowna a", { hasText: "Odwiedziny" }).click();
+  await czekajNaTytul(strona, /^Odwiedziny$/);
+  await strona.locator(".statystyka").first().waitFor({ timeout: 8000 });
+  const etykiety = await strona.locator(".statystyka .k-etykieta").allTextContents();
+  wynik("odwiedziny: liczby u góry", ["Odwiedziny", "Unikalni goście", "Odsłony stron", "Średni czas", "Odsetek odrzuceń", "Roboty"].every((e) => etykiety.includes(e)), etykiety.join(", "));
+  const liczby = (await strona.locator(".statystyka .k-liczba").allTextContents()).map((t) => t.replace(/\s/g, " "));
+  wynik("odwiedziny: wartości liczb (odwiedziny, goście, średni czas, odrzucenia)", /^1234$/.test(liczby[0]) && /^987$/.test(liczby[1]) && /^2 min$/.test(liczby[3]) && /^37/.test(liczby[4]), liczby.join(" | "));
+  wynik("odwiedziny: nawigacja zaznacza bieżącą pozycję", (await strona.locator('#nawigacja-glowna a[aria-current="page"]').innerText()).trim().toLowerCase() === "odwiedziny");
+  const svg = strona.locator("svg[data-wykres]").first();
+  wynik("odwiedziny: wykres z opisem dla czytników ekranu", /Odwiedziny/.test((await svg.getAttribute("aria-label")) || ""));
+  await svg.hover({ position: { x: 60, y: 40 } });
+  await strona.waitForFunction(() => document.querySelector("#dymek") && !document.querySelector("#dymek").hidden, null, { timeout: 3000 });
+  wynik("odwiedziny: najechanie na wykres pokazuje wartości punktu", /odwiedzin/.test(await strona.locator("#dymek").innerText()));
+  await strona.mouse.move(5, 5);
+  wynik("odwiedziny: wykres daje się przeglądać strzałkami", await (async () => {
+    await strona.keyboard.press("Shift");
+    await svg.focus();
+    await strona.keyboard.press("ArrowLeft");
+    return /odwiedzin/.test(await strona.locator("#dymek").innerText());
+  })());
+  const wiersze = async (id) => strona.locator(`#tabela-odw-${id} tbody tr`).allInnerTexts();
+  wynik("odwiedziny: tabela „Skąd przyszli” z polskimi nazwami", (await wiersze("zrodla")).some((w) => /Google \(wyszukiwarka\)/.test(w)) && (await wiersze("zrodla")).some((w) => /Wejście bezpośrednie/.test(w)));
+  wynik("odwiedziny: kraje i miasta po polsku", /Polska/.test((await wiersze("kraje")).join()) && /Warszawa, Polska/.test((await wiersze("miasta")).join()));
+  wynik("odwiedziny: roboty osobno", /Googlebot/.test((await wiersze("roboty")).join()) && /wyszukiwarka/.test((await wiersze("rodzaje-robotow")).join()));
+  wynik("odwiedziny: długa lista pokazuje 10 pozycji i „Pokaż kolejne”", (await strona.locator("#tabela-odw-strony tbody tr").count()) === 10 && (await strona.locator('[data-wiecej="tabela-odw-strony"]').count()) === 1);
+  await strona.locator('[data-wiecej="tabela-odw-strony"]').click();
+  wynik("odwiedziny: „Pokaż kolejne” dokłada pozycje", (await strona.locator("#tabela-odw-strony tbody tr").count()) === 14);
+  const licencja = strona.locator('a[href="https://db-ip.com"]');
+  wynik("odwiedziny: podpis licencji DB-IP z odnośnikiem", (await licencja.count()) === 1 && /IP geolocation by DB-IP/.test(await licencja.innerText()) && (await licencja.getAttribute("rel")) === "noopener noreferrer");
+  const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#widok button, #widok select, #widok input, #widok summary, #widok a.pigulka-link")].filter((e) => !e.closest("[data-opis]") && !e.closest("[data-opis-ref]")).map((e) => e.id || e.textContent.trim() || e.getAttribute("aria-label")));
+  wynik("odwiedziny: każdy przycisk, pole i przełącznik ma opis w dymku", bezOpisu.length === 0, bezOpisu.join(" | "));
+  wynik("odwiedziny: każda kolumna ma opis", (await strona.evaluate(() => [...document.querySelectorAll("#widok th")].filter((t) => !t.hasAttribute("data-opis") && !t.hasAttribute("data-opis-ref")).length)) === 0);
+  const refy = await strona.evaluate(() => [...new Set([...document.querySelectorAll("#widok [data-opis-ref]")].filter((e) => e.getClientRects().length).map((e) => e.getAttribute("data-opis-ref")))]);
+  const brakujace = [];
+  for (const ref of refy) {
+    const el = strona.locator(`#widok [data-opis-ref="${ref}"]:visible`).first();
+    await el.scrollIntoViewIfNeeded();
+    await strona.keyboard.press("Shift");
+    await el.focus();
+    if (!(await strona.locator("#dymek").isVisible()) || !(await strona.locator("#dymek").innerText()).trim()) brakujace.push(ref);
+  }
+  wynik("odwiedziny: wszystkie odwołania do rejestru opisów dają dymek", brakujace.length === 0 && refy.length > 5, brakujace.join(", "));
+
+  // Okres, grupa, witryna i własny zakres.
+  await strona.evaluate(() => window.scrollTo(0, 0));
+  await strona.getByRole("button", { name: "30 dni", exact: true }).click();
+  await czekajNaPytanie(strona, "przeglad?okres=30");
+  wynik("odwiedziny: zmiana okresu trafia do adresu i do zapytania", /okres=30/.test(await strona.evaluate(() => location.hash)) && (await strona.locator('button[aria-pressed="true"]', { hasText: "30 dni" }).count()) === 1);
+  await strona.getByRole("button", { name: "Usługi", exact: true }).click();
+  await czekajNaPytanie(strona, "grupa=uslugi");
+  const opcje = await strona.locator("#odw-witryna option").allTextContents();
+  wynik("odwiedziny: lista witryn zawiera tylko witryny wybranej grupy", opcje.includes("panel.example.pl") && !opcje.includes("danaco-nexus.pl") && !opcje.includes("test.example.pl") && !opcje.includes("bez-ruchu.example.pl"), opcje.join(", "));
+  await strona.locator("#odw-witryna").selectOption("panel.example.pl");
+  await czekajNaPytanie(strona, "witryna=panel.example.pl");
+  wynik("odwiedziny: wybrana witryna trafia do adresu", /witryna=panel\.example\.pl/.test(await strona.evaluate(() => location.hash)));
+  await strona.getByRole("button", { name: "Testowe", exact: true }).click();
+  await czekajNaPytanie(strona, "grupa=testowe");
+  wynik("odwiedziny: zmiana grupy czyści wybraną witrynę", !/witryna=/.test(await strona.evaluate(() => location.hash)));
+  await strona.getByRole("button", { name: "Własny", exact: true }).click();
+  await strona.locator("#odw-od").waitFor({ timeout: 4000 });
+  await strona.locator("#odw-od").fill("2026-09-01");
+  await strona.locator("#odw-do").fill("2026-09-30");
+  await czekajNaPytanie(strona, "od=2026-09-01");
+  wynik("odwiedziny: własny zakres dat trafia do zapytania", /od=2026-09-01/.test(await ostatniePytanie("przeglad?")) && /do=2026-09-30/.test(await ostatniePytanie("przeglad?")));
+  await strona.getByRole("button", { name: "Dziś", exact: true }).click();
+  await czekajNaPytanie(strona, "okres=dzis");
+  await strona.waitForFunction(() => document.querySelectorAll("svg[data-wykres] rect.slupek").length === 24, null, { timeout: 8000 }).catch(() => null);
+  wynik("odwiedziny: okres „Dziś” rysuje wykres godzinowy", (await strona.locator("svg[data-wykres]").first().evaluate((e) => e.querySelectorAll("rect.slupek").length)) === 24);
+  await strona.goBack();
+  await czekajNaTytul(strona, /Stan serwerów|danaco-nexus|Pulpit/).catch(() => null);
+  wynik("odwiedziny: zmiany filtrów nie zapełniają historii przeglądarki („wstecz” wraca na pulpit)", (await strona.evaluate(() => location.hash)) === "#/" || (await strona.evaluate(() => location.hash)) === "");
+  wynik("odwiedziny: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszOdwiedzinWizyt(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await stub("/_scenariusz", { odwiedziny: "wiele" });
+  await strona.goto(plik("zywa.html", "#/odwiedziny/wizyty"));
+  await naZywo(strona);
+  await czekajNaTytul(strona, /^Wizyty$/);
+  await strona.locator("#tabela-wizyty tbody tr").first().waitFor({ timeout: 8000 });
+  wynik("wizyty: 25 wizyt na stronie i licznik zakresu", (await strona.locator("#tabela-wizyty tbody tr").count()) === 25 && /Wizyty 1–25 z 60/.test(await strona.locator(".stan-listy").innerText()));
+  wynik("wizyty: przycisk „Poprzednia” wyłączony na pierwszej stronie", await strona.locator("button", { hasText: "Poprzednia" }).isDisabled());
+  await strona.locator("button", { hasText: "Następna" }).click();
+  await czekajNaPytanie(strona, "strona=2");
+  await strona.waitForFunction(() => /Wizyty 26–50 z 60/.test(document.querySelector(".stan-listy").textContent), null, { timeout: 8000 });
+  wynik("wizyty: „Następna” pobiera kolejną stronę i zapisuje ją w adresie", /strona=2/.test(await strona.evaluate(() => location.hash)));
+  await strona.locator("button", { hasText: "Poprzednia" }).click();
+  await strona.waitForFunction(() => /Wizyty 1–25 z 60/.test(document.querySelector(".stan-listy").textContent), null, { timeout: 8000 });
+  await stub("/_scenariusz", { odwiedziny: "ok" });
+  await strona.getByRole("button", { name: "Wszyscy", exact: true }).click();
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-wizyty tbody tr").length === 3, null, { timeout: 8000 });
+  const tekst = await strona.locator("#tabela-wizyty").innerText();
+  wynik("wizyty: wiersz pokazuje adres IP, miejsce, firmę, źródło i urządzenie", /91\.201\.1\.1/.test(tekst) && /Warszawa, Polska/.test(tekst) && /Orange Polska/.test(tekst) && /Google/.test(tekst) && /Windows/.test(tekst));
+  wynik("wizyty: robot z niepotwierdzonym adresem jest oznaczony", /Googlebot \(niepotwierdzony\)/.test(tekst));
+  await strona.locator(".pole-szukaj").fill("googlebot");
+  await czekajNaPytanie(strona, "q=googlebot");
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-wizyty tbody tr").length === 1, null, { timeout: 8000 });
+  wynik("wizyty: szukanie zawęża listę po krótkiej zwłoce", /q=googlebot/.test(await strona.evaluate(() => location.hash)));
+  await strona.locator(".pole-szukaj").fill("");
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-wizyty tbody tr").length === 3, null, { timeout: 8000 });
+  await strona.locator("summary", { hasText: "Więcej filtrów" }).click();
+  await strona.locator("#odw-miasto").fill("Warszawa");
+  await czekajNaPytanie(strona, "miasto=Warszawa");
+  wynik("wizyty: dodatkowe filtry trafiają do zapytania", /miasto=Warszawa/.test(await ostatniePytanie("wizyty?")), await ostatniePytanie("wizyty?"));
+  await strona.locator("#odw-miasto").fill("");
+  await strona.waitForFunction(() => !/miasto=/.test(location.hash), null, { timeout: 8000 });
+
+  // Karta wizyty.
+  await strona.locator("#tabela-wizyty tbody tr").first().locator("a.nazwa-wiersza").click();
+  await czekajNaTytul(strona, /Warszawa, Polska/);
+  const karta = await strona.locator("#widok").innerText();
+  wynik("karta wizyty: szczegóły i ścieżka stron", /91\.201\.1\./.test(karta) && /\/cennik/.test(karta) && /\/nie-ma/.test(karta) && (await strona.locator(".sciezka-wizyty li").count()) === 3);
+  wynik("karta wizyty: błąd 404 oznaczony plakietką", (await strona.locator(".sciezka-wizyty li.z-bledem .plakietka").innerText()).includes("404"));
+  wynik("karta wizyty: okruszki prowadzą do listy wizyt", /wizyty/i.test(await strona.locator(".okruszki").innerText()));
+  await strona.locator("a.wroc").click();
+  await czekajNaTytul(strona, /^Wizyty$/);
+  await strona.goto(plik("zywa.html", "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:999")));
+  await naZywo(strona);
+  await strona.waitForFunction(() => /nie ma już w bazie/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("karta wizyty: brak szczegółów po 90 dniach tłumaczy powód", true);
+  await przejdz(strona, "#/odwiedziny/wizyty?kto=roboty");
+  await strona.waitForFunction(() => /Googlebot/.test((document.querySelector("#tabela-wizyty") || { textContent: "" }).textContent), null, { timeout: 8000 });
+  wynik("wizyty: filtr „Roboty” z adresu jest zaznaczony i trafia do zapytania", (await strona.locator('button[aria-pressed="true"]', { hasText: "Roboty" }).count()) === 1 && /kto=roboty/.test(await ostatniePytanie("wizyty?")));
+  wynik("wizyty: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszOdwiedzinGoogle(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  const odswiez = async (trasa, plikStrony = "zywa.html") => {
+    await strona.goto("about:blank");
+    await strona.goto(plik(plikStrony, trasa));
+  };
+  await odswiez("#/odwiedziny");
+  await naZywo(strona);
+  await strona.locator("a.pigulka-link", { hasText: "Google" }).click();
+  await czekajNaTytul(strona, /^Google$/);
+  await strona.locator("#tabela-google-zapytania tbody tr").first().waitFor({ timeout: 8000 });
+  const etykiety = await strona.locator(".statystyka .k-etykieta").allTextContents();
+  wynik("google: kliknięcia, wyświetlenia, CTR i pozycja", ["Kliknięcia", "Wyświetlenia", "CTR", "Średnia pozycja"].every((e) => etykiety.includes(e)), etykiety.join(", "));
+  wynik("google: wyszukiwane hasła z liczbami", /kancelaria online/.test(await strona.locator("#tabela-google-zapytania").innerText()) && /Polska/.test(await strona.locator("#tabela-google-kraje").innerText()) && /Telefon/.test(await strona.locator("#tabela-google-urzadzenia").innerText()));
+  wynik("google: stan właściwości z brakiem dostępu", /Brak dostępu/.test(await strona.locator(".wlasciwosc-google").nth(1).innerText()) && /Dane do/.test(await strona.locator(".wlasciwosc-google").first().innerText()));
+  await strona.locator("#odw-wlasciwosc").selectOption("sc-domain:danaco-nexus.pl");
+  await czekajNaPytanie(strona, "wlasciwosc=sc-domain%3Adanaco-nexus.pl");
+  wynik("google: wybór właściwości trafia do zapytania", /wlasciwosc=sc-domain/.test(await strona.evaluate(() => location.hash)));
+  await stub("/_scenariusz", { google: "brak" });
+  await odswiez("#/odwiedziny/google?okres=30");
+  await naZywo(strona);
+  await strona.waitForFunction(() => /nie jest ustawione/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("google: bez konfiguracji strona mówi, że połączenie nie jest ustawione", true);
+  await stub("/_scenariusz", { google: "ok", odwiedziny: "pusto" });
+  await odswiez("#/odwiedziny/google?okres=30");
+  await naZywo(strona);
+  await strona.waitForFunction(() => /Nie ma jeszcze danych z Google/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("google: pusty wynik pokazuje komunikat o opóźnieniu danych", true);
+  wynik("google: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszOdwiedzinStanow(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  const odswiez = async (trasa, plikStrony = "zywa.html") => {
+    await strona.goto("about:blank");
+    await strona.goto(plik(plikStrony, trasa));
+  };
+  await stub("/_scenariusz", { odwiedziny: "ok", odwiedzinyOpoznienie_ms: 1500 });
+  await odswiez("#/odwiedziny");
+  await naZywo(strona);
+  await strona.locator(".ladowanie", { hasText: "Wczytuję dane" }).waitFor({ timeout: 4000 });
+  wynik("stany: ładowanie pokazuje wskaźnik i komunikat", true);
+  await strona.locator(".statystyka").first().waitFor({ timeout: 8000 });
+  wynik("stany: po wczytaniu pojawiają się liczby", (await strona.locator(".ladowanie").count()) === 0);
+  await stub("/_scenariusz", { odwiedziny: "blad", odwiedzinyOpoznienie_ms: 0 });
+  await odswiez("#/odwiedziny?okres=90");
+  await naZywo(strona);
+  await strona.locator(".komunikat.krytyczne").waitFor({ timeout: 8000 });
+  wynik("stany: błąd usługi mówi, co się stało, i daje „Spróbuj ponownie”", /nie odpowiedział na czas/.test(await strona.locator(".komunikat").innerText()) && (await strona.locator("button", { hasText: "Spróbuj ponownie" }).count()) === 1);
+  await stub("/_scenariusz", { odwiedziny: "ok" });
+  await strona.locator("button", { hasText: "Spróbuj ponownie" }).click();
+  await strona.locator(".statystyka").first().waitFor({ timeout: 8000 });
+  wynik("stany: ponowienie po błędzie pokazuje dane", (await strona.locator(".komunikat.krytyczne").count()) === 0);
+  await stub("/_scenariusz", { odwiedziny: "pusto" });
+  await odswiez("#/odwiedziny?okres=30");
+  await naZywo(strona);
+  await strona.waitForFunction(() => /nie ma odwiedzin/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("stany: pusty okres mówi, że nie ma odwiedzin, i nie pokazuje „NaN”", !/NaN|undefined/.test(await strona.locator("#widok").innerText()));
+  await stub("/_scenariusz", { odwiedziny: "wczytywanie" });
+  await odswiez("#/odwiedziny?okres=7");
+  await naZywo(strona);
+  await strona.waitForFunction(() => /Trwa wczytywanie historii/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("stany: trwające wczytywanie historii jest zaznaczone", true);
+  await stub("/_scenariusz", { odwiedziny: "brak-serwera" });
+  await odswiez("#/odwiedziny?okres=30");
+  await naZywo(strona);
+  await strona.waitForFunction(() => /Brak danych z serwera danaco-server/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("stany: brak odpowiedzi drugiego serwera nie ukrywa danych pierwszego", (await strona.locator(".statystyka").count()) > 0);
+  await przejdz(strona, "#/odwiedziny?okres=wlasny");
+  wynik("stany: własny okres bez dat prosi o wybór dat", /Wybierz datę/.test(await strona.locator("#widok").innerText()));
+  await stub("/_scenariusz", { odwiedziny: "ok" });
+  await odswiez("#/odwiedziny", "offline.html");
+  await strona.waitForFunction(() => /dostępne, gdy strona ma połączenie/.test(document.querySelector("#widok").textContent), null, { timeout: 15000 });
+  wynik("stany: strona otwarta z pliku mówi, że statystyki wymagają połączenia", true);
+  wynik("stany: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszOdwiedzinWTelefonie(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc: 400 });
+  for (const trasa of ["#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:1")]) {
+    await strona.goto(plik("zywa.html", trasa));
+    await naZywo(strona);
+    await strona.waitForFunction(() => !document.querySelector(".ladowanie") && document.querySelector("#tytul-widoku"), null, { timeout: 8000 });
+    await strona.evaluate(() => document.fonts.ready);
+    await strona.waitForTimeout(300);
+    const przewijanie = await strona.evaluate(() => ({
+      szerokosc: document.querySelector("#tresc").scrollWidth, okno: window.innerWidth,
+      szeroki: [...document.querySelectorAll("#tresc *")].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1 && e.getClientRects().length).slice(0, 4).map((e) => e.tagName + "." + e.className),
+    }));
+    wynik(`telefon ${trasa}: strona nie przewija się w poziomie`, przewijanie.szerokosc <= przewijanie.okno + 1, JSON.stringify(przewijanie));
+  }
+  await strona.goto(plik("zywa.html", "#/odwiedziny"));
+  await naZywo(strona);
+  await strona.locator("#tabela-odw-zrodla").waitFor({ timeout: 8000 });
+  wynik("telefon: tabele zestawień przechodzą w karty", (await strona.locator('#widok [data-dopasowanie="karty"]').count()) > 0);
+  wynik("telefon: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function czekajNaSerwerProbny() {
   for (let proba = 0; proba < 50; proba += 1) {
     try {
@@ -2019,10 +3091,10 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszDostepnosc };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
-      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, zarzadzanie: "ok", zapora: "ok" });
+      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, edytor: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0, poczta: null, zarzadzanie: "ok", zapora: "ok" });
       await stub("/_stan", stanBazowy());
       try {
         await scenariusz(przegladarka);

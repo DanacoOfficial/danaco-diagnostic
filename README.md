@@ -27,6 +27,7 @@ witryny i certyfikaty Caddy, montowania i największe katalogi), profil właści
 | `app/` | program: pakiet Pythona, szablon strony, skrypt pomiaru witryn, szablony plików systemowych, instalator, testy (opis: `app/README.md`) | admin | tak |
 | `diagnostic-config/` | konfiguracja: żywe `ustawienia.json` i wartości startowe serwerów (opis: `diagnostic-config/README.md`) | admin, instalator | tak |
 | `logs/` | dziennik akcji naprawczych `akcje-RRRR-MM.jsonl` (opis: `logs/README.md`) | usługa | tak |
+| `dane/` | dane usługi poza `app/`: historia dostępności stron i usług z 30 dni, lista celów drugiego serwera, baza statystyk odwiedzin i bazy lokalizacji IP w `dane/odwiedziny/` (0700 root; opis: `dane/README.md`) | instalator (katalogi), usługa (zawartość) | tak |
 
 Repozytorium ma też katalog `dokumentacja/` (stan i dziennik rozbudowy, opis `dokumentacja/README.md`) i plik `ruff.toml`
 (reguły lintera); do katalogu usługi instalator ich nie kopiuje.
@@ -72,10 +73,13 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 
 | Adres | Strona |
 |---|---|
+| `#/strony` | Strony i usługi firmy: lista z kolorem stanu, czasem odpowiedzi, dniami ważności certyfikatu i dostępnością z 24 godzin, 7 i 30 dni, w grupach Witryny, Usługi dla klientów, Poczta i Testowe (zwinięte) |
+| `#/strony/<identyfikator>` | szczegóły pozycji: stan, wykres czasu odpowiedzi, sprawdzenia z zewnątrz i z własnego serwera, przerwy z 30 dni |
 | `#/` | pulpit: kafelki serwerów z oceną („Wszystko w porządku”, „Wymaga uwagi”, „Wymaga reakcji”, „Brak łączności”), mini-miernikami i wstęgą ostatniej godziny, lista „Co wymaga uwagi” z radą, ostatnie naprawy |
 | `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 15 kafelków obszarów |
 | `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, zadania, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `aktualizacje`, `dostep`, `konta`, `zapora`, `dzienniki`, `witryny`, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
 | `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `zadania/<timer>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
+| `#/odwiedziny`, `#/odwiedziny/wizyty`, `#/odwiedziny/wizyty/<serwer>:<numer>`, `#/odwiedziny/google` | statystyki odwiedzin: przegląd (liczby, wykres, zestawienia), lista wizyt z filtrami i karta wizyty, wyniki Google; filtry okresu, grupy i witryny są w adresie po `?` (np. `?okres=30&grupa=uslugi`) |
 | `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
 
 - Długie listy pokazują na start 10 pozycji (usługi i kontenery 15) i dokładają po 20 (25) przyciskiem „Pokaż kolejne”;
@@ -197,6 +201,24 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   i `RuntimeMaxSec`; wynik zapisuje do `/run/danaco-diagnostic/du/<id>.txt`, a strona odpytuje o niego co 2,5 s (`pomiar-start`, `pomiar-wynik`). Naraz trwa jeden pomiar
   na serwer; pliki starsze niż godzina są sprzątane. Przerwany pomiar jest oznaczony jako niepełny. Start pomiaru trafia do dziennika akcji (`pomiar-katalogu`).
 
+## Poczta
+Zakładka „Poczta” (`#/poczta`) zarządza serwerem pocztowym Stalwart 0.16 (usługa `danaco-hotmail` na danaco-server) i przekazywaniem w Cloudflare.
+- Strony: przegląd domen z kontami (rozmiar, limit, aliasy, stan, szukanie), konto (`#/poczta/konto/<id>`: hasło, limit, aliasy, wyłączenie, usunięcie),
+  domena (`#/poczta/domena/<id>`: rekordy DNS MX, SPF, DKIM, DMARC do ustawienia u dostawcy domeny, usunięcie) i skrzynka (`#/poczta/skrzynka/<id>`: foldery,
+  wiadomości, treść, załączniki; tylko do odczytu, treść HTML w ramce `sandbox` bez skryptów i bez obrazów z internetu).
+- Hasło nowego konta albo zmienione generuje program (20 znaków) i pokazuje raz do skopiowania; hasło wpisane przez właściciela (pole ukryte, z przyciskiem „Pokaż hasło”) nie wraca na stronę.
+  Hasła nie trafiają do dziennika akcji, dzienników systemowych ani odpowiedzi poza tą jedną. Usunięcie konta i domeny wymaga wpisania adresu albo nazwy.
+  Konto administracyjne serwera pocztowego jest chronione przed każdą zmianą, a domenę z kontami albo aliasami można usunąć dopiero po ich usunięciu.
+  Wyłączone konto nie może się zalogować (uprawnienie `authenticate`), ale nadal przyjmuje pocztę. Rekordów DNS program nie zmienia.
+- Architektura: API Stalwarta (JMAP z obiektami `x:Domain`, `x:Account`, port 2580) słucha tylko na pętli zwrotnej danaco-server. Serwer naprawczy zleca operacje
+  poleceniem `danaco-diagnostic poczta <operacja> -` (parametry, także hasła, tylko na standardowym wejściu: argumenty trafiłyby do dziennika sudo i systemd oraz na listę procesów) tym samym mechanizmem co eksplorator plików (lokalnie `systemd-run`, na drugim serwerze SSH i `sudo -n`);
+  żaden nowy port nie jest otwarty. Konto `admin` Stalwarta i jego hasło (`plik_hasla`, 0600) czyta tylko to polecenie. Każda trasa `/api/poczta/*` wymaga sesji,
+  a każda zmiana trafia do dziennika akcji (adresy i identyfikatory, bez haseł).
+- Ustawienia: sekcja `zarzadzanie_poczta` (`serwer`, `adres_api`, `uzytkownik`, `plik_hasla`, `plik_tokenu_cloudflare`); instalator dopisuje ją do żywych ustawień z pliku startowego.
+- Cloudflare Email Routing (domeny bez skrzynek, np. e-kancelaria.app): reguły przekazywania (lista, dodanie, usunięcie) i adresy docelowe w strefach widocznych dla tokenu.
+  Token leży w pliku `plik_tokenu_cloudflare` (0600, root) i musi mieć uprawnienia „Zone: Read”, „Email Routing Rules: Edit” (strefa) i „Email Routing Addresses: Edit” (konto).
+  Bez tokenu strona pokazuje, gdzie go wpisać; konta pocztowe działają niezależnie.
+
 ## Pomiar czasu na stronie witryn
 Katalog `app/pomiar/` zawiera skrypt `o.js`, który witryny firmy (www.danaco-group.pl, danaco-lex.pl, e-kancelaria.app,
 danaco-nexus.pl, nexus.danaco-nexus.pl) ładują z własnej domeny pod `/_o.js`. Skrypt mierzy czas widoczności karty i
@@ -288,6 +310,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `zapomniane` | `wiek_min_h`, `cpu_maks_proc`, `wzorce` (wyrażenia regularne) procesów prób |
 | `progi` | pary [ostrzeżenie, krytyczny] dla alarmów (`dysk_proc`, `inody_proc`, `pamiec_dostepna_proc`, `swap_proc`, `psi_*`, `obciazenie_na_watek`, `wymiana_strony_na_s`, `sasiad_brak_s`, `wg_uzgodnienie_s`) |
 | `co_ile_s` | `probka`, `strona`, `sasiedzi`, `kosz` |
+| `odwiedziny` | statystyki odwiedzin (domyślnie wyłączone): `wlaczone`, `katalog_danych` (domyślnie `<wyjscie>/dane/odwiedziny`), `katalogi_dziennikow` (`/<serwer>/danaco-services/logs`), `konfiguracje_caddy` (`/etc/caddy/Caddyfile`), `witryny` (adresy z grupy „witryny”; reszta to usługi), `testowe` (wzorce adresów) i `etapy_testowe` (nazwy etapów dzienników) dla grupy „testowe”, `przerwa_wizyty_min` (30), `retencja_dni` (90), `co_ile_s` (120), `geolokalizacja` (true), `search_console` (`klucz`, `wlasciwosci`, `uzupelnienie_dni` 486, `opoznienie_dni` 3; tylko serwer naprawczy) |
 
 ### Stan serwera
 `GET /api/stan/lokalny` (serwer), `GET /api/stan` (zbiorczy: `serwery` + `kolejnosc`, `akcje_mozliwe`, `akcje_powod`, `progi`,
@@ -351,6 +374,8 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 |---|---|
 | `GET /api/zdrowie` | `ok`, `serwer`, `wersja_programu`, `wersja_kontraktu`, `akcje_mozliwe`, `akcje_powod` |
 | `GET /api/stan`, `GET /api/stan/lokalny` | stan zbiorczy / stan serwera (503 `stan-niegotowy` przed pierwszą próbką) |
+| `GET /api/strony/szczegoly?cel=<identyfikator>` | szereg czasów odpowiedzi i przerwy celu z 30 dni: `szczegoly` = serwer sprawdzający → lista dróg (`droga`, `szereg`, `przerwy`); drugi serwer jest dopytywany tylko na to żądanie (przez sieć prywatną); wymaga sesji jak `/api/stan`; strona pobiera to przy wejściu w `#/strony/<identyfikator>` i odświeża co 60 s |
+| `GET /api/strony/szczegoly/lokalne?cel=` | to samo tylko dla tego serwera, wyłącznie dla drugiego serwera (jak `/api/stan/lokalny`) |
 | `GET /api/akcje/dziennik` | 30 ostatnich wpisów dziennika akcji (`wpisy[]`: `czas`, `akcja`, `serwer`, `cel`, `zrodlo`, `wynik`, `zdarzenie`, `komunikat`); strona pobiera je na pulpicie i w obszarze Naprawy (co 60 s, gdy widok jest otwarty) |
 | `POST /api/zadania/szczegoly` | `{"serwer", "zadanie"}` (wymaga sesji, nie przedłuża jej) → `przebiegi[]` (do 10, od najnowszego: `id`, `poczatek`, `koniec`, `czas_trwania_s`, `wynik` `sukces`/`blad`/`trwa`/`nieznany`, `opis`), `dziennik[]` (do 80 wierszy ostatniego przebiegu z maskowaniem sekretów: `czas`, `tekst`, `poziom`, `zrodlo`), `dziennik_przebieg`; na drugim serwerze przez SSH: `sudo danaco-diagnostic zadania-szczegoly '{"zadanie": …}'` |
 | `POST /api/zarzadzanie/odczyt` | `{"serwer", "odczyt", "parametry"}` (wymaga sesji, nie przedłuża jej) → dane obszaru zarządzania (`odczyt`: `konta`, `zapora`, `dziennik`, `kontener-dziennik`, `witryny`, `montowania`, `pomiar-start`, `pomiar-wynik`); na drugim serwerze przez SSH: `sudo danaco-diagnostic zarzadzanie-odczyt '{"odczyt": …, "parametry": …}'`; `pomiar-start` trafia do dziennika akcji |
@@ -462,15 +487,44 @@ akcji (`dodanie-serwera`, `usuniecie-serwera`).
 „Pliki” na stronie serwera; wymaga sesji, także od narzędzi lokalnych): `POST /api/pliki/lista|tekst|zapisz|katalog|nazwa|usun
 {"serwer","sciezka",…}`, `POST /api/pliki/pobierz` → jednorazowy token (60 s, ten sam adres) → `GET /api/pliki/plik?t=…`
 (strumień z `Content-Disposition`), `POST /api/pliki/wyslij?serwer=&katalog=&nazwa=&nadpisz=0|1` (surowa treść, do 4 GB).
-Operacje wykonuje `danaco-diagnostic pliki <operacja> '<JSON>'` (moduł `eksplorator.py`) jako root: na serwerze naprawczym
+Operacje wykonuje `danaco-diagnostic pliki <operacja> -` (parametry JSON w pierwszym wierszu standardowego wejścia, nie w argumentach) (moduł `eksplorator.py`) jako root: na serwerze naprawczym
 przez `systemd-run --pipe` (poza piaskownicą usługi), na pozostałych przez SSH i `sudo -n`. Edycja: pliki UTF-8 do 2 MiB,
-zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns`), zachowuje prawa i właściciela. Usuwanie przez
+zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns` to wersja pliku: `mtime`-`ctime`-`i-węzeł`-`rozmiar`, jako tekst), zachowuje prawa, właściciela, ACL i atrybuty rozszerzone (kolejność `fchown` przed `fchmod`, żeby nie zgubić setuid i setgid); plik z kilkoma twardymi dowiązaniami jest zapisywany w miejscu, żeby wszystkie nazwy widziały nową treść. Usuwanie przez
 nakładkę rm serwera (`rm_kosz` w ustawieniach; bez niej każde usunięcie jest trwałe i wymaga „Usuń na stałe”); gdzie nakładka naprawdę
 przenosi do kosza, program odczytuje z samej nakładki (tablice `WYJATKI`, `ZAKRES` i wzorce `case … POMIN=1`; nakładki
 nie da się odczytać — każde usunięcie wymaga potwierdzenia trwałego) — poza koszem
 odmowa `bez-kosza`, a strona pyta osobno o „Usuń na stałe” (`trwale: true`); `/`, `/etc`, `/usr`, `/danaco` i inne
 katalogi główne, katalogi w katalogu głównym serwera (`/danaco-nexus/danaco-services`, `/danaco-server/danaco-trash`…) i
 katalogi usług (`/danaco-nexus/danaco-services/<usługa>`, w tym katalog tej usługi) są chronione przed usunięciem i zmianą nazwy.
+**Edytor plików** (widok `#/serwer/<serwer>/edycja/<ścieżka>`): w liście eksploratora każdy plik tekstowy ma przycisk „Edytuj” (w koszu „Podgląd”),
+a zaznaczony pojedynczy plik ma go także na pasku zaznaczonych; „Nowy plik” pyta o nazwę i prowadzi od razu do edytora („Utwórz i edytuj”).
+Kliknięcie nazwy pliku też go otwiera. Pliki binarne, obrazy i pliki powyżej 2 MiB nie mają „Edytuj” (strona proponuje pobranie).
+Edytor to CodeMirror 6 (MIT), zbudowany lokalnie do `app/szablon/edytor/edytor.js` (źródło, przypięte wersje i licencje obok; budowa
+`app/szablon/edytor/zrodlo/zbuduj.sh` w `$TMPDIR`) i podawany przez usługę pod `GET /edytor.js` (jawny, `ETag`, `Cache-Control: no-cache`).
+Strona ładuje go dopiero przy otwarciu pliku i wstawia jako skrypt; polityka treści zawiera jego skrót SHA-256, liczony przy generowaniu
+strony (`strona.py`), więc `script-src` nadal przepuszcza wyłącznie dwa znane skróty, bez zewnętrznych CDN. Edytor działa w cieniu DOM
+(style trafiają do arkuszy konstruowanych, bo `style-src` ze skrótem nie przepuszcza elementów `style`). Gdy pakiet się nie wczyta,
+strona pokazuje komunikat i prosty edytor tekstu (dawne pole `textarea`) z tym samym zapisem, konfliktem i ostrzeżeniem.
+Możliwości: kolorowanie składni (Python, JavaScript, TypeScript, JSON, YAML, TOML, INI i conf, Bash, Caddyfile, Markdown, HTML, CSS, SQL, XML, nginx,
+Dockerfile, jednostki systemd; język z nazwy pliku lub pierwszego wiersza z `#!`), numery wierszy, zwijanie bloków, szukaj (Ctrl+F) i zamień
+(Ctrl+H) z polskimi napisami, przejdź do wiersza (Ctrl+G), cofnij i ponów, Tab wcina, zawijanie wierszy (pamiętane w przeglądarce), Ctrl+S zapis,
+pasek stanu (wiersz, kolumna, wierszy, język, UTF-8). Zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns`); przy konflikcie strona
+wstrzymuje zapis, zostawia zmiany w edytorze i proponuje „Nadpisz plik moją wersją”, „Wczytaj wersję z serwera” albo „Zapisz kopię na
+komputerze”. Tekst powyżej 2 MiB nie jest wysyłany, a komunikat podaje kopię na komputerze albo skrócenie treści. Przy niezapisanych
+zmianach przycisk „Zamknij”, odnośniki aplikacji, „Wstecz” i zamknięcie karty pytają: „Zapisz i wyjdź”, „Odrzuć zmiany” albo „Wróć do edycji”.
+Kosz otwiera plik tylko do odczytu (bez wpisywania i zapisu); sprawdzany jest pełny `realpath` celu, więc dowiązanie do pliku w koszu też jest tylko do odczytu.
+Zakończenia wierszy: pliki z samymi CRLF albo samymi CR wracają z zapisu bajt w bajt (edytor kodu przez `lineSeparator`, prosty edytor przez przywrócenie
+rozpoznanego separatora); plik z mieszanymi zakończeniami ma ostrzeżenie, a zapis (ujednolicony do LF) wymaga potwierdzenia.
+Pliki krytyczne (`/etc/sudoers`, `/etc/sudoers.d/*`, `/etc/ssh/sshd_config` i `sshd_config.d/*`, `/etc/fstab`, `/etc/caddy/**`,
+`/etc/systemd/system/*.service|timer`, także przez dowiązanie): odpowiedź `tekst` ma `krytyczny: true`, strona ostrzega i przy zapisie otwiera okno
+potwierdzenia, a serwer wymaga `potwierdzam_plik_krytyczny` równego dokładnej ścieżce (`plik-krytyczny` bez niego) i przed podmianą sprawdza treść
+w katalogu tymczasowym: `visudo -cf`, `sshd -t -f` (dla `.d` pełna konfiguracja z podmienionym plikiem), `findmnt --verify --tab-file` (kod 64, same ostrzeżenia, przechodzi),
+`caddy validate` na kopii drzewa `/etc/caddy`, `systemd-analyze verify`. Błąd to `walidacja-nieudana` z wynikiem programu (zmiany zostają w edytorze), brak programu
+to `walidator-niedostepny` i zapis jest wstrzymany. Nowe pliki w `/etc/danaco/**` i `*.env`, `*.token`, `*.key` dostają prawa 0600.
+Szkic: przy ukryciu karty (`visibilitychange`, `pagehide`) niezapisane zmiany trafiają do `sessionStorage` (klucz na serwer i ścieżkę), a po ponownym otwarciu
+pliku strona proponuje „Przywróć szkic”; gdy plik zmienił się od zapisania szkicu, ostrzega, a zapis przywróconego szkicu zgłasza konflikt zamiast nadpisać cudze zmiany.
+Wyjście z edytora przez „Wstecz” i „Odrzuć zmiany” albo „Zapisz i wyjdź” podmienia adres bieżącego wpisu historii zamiast dodawać nowy.
+Licencje bibliotek pakietu: `GET /edytor-licencje.txt`; pierwszy wiersz pakietu ma na nie odnośnik.
 **Kosz w eksploratorze** (obszar `#/serwer/<serwer>/kosz`, blok „Usunięte wpisy”, moduł `kosz_wpisy.py`; przycisk „Kosz” w pasku eksploratora):
 lista wpisów kosza serwera z nazwą, katalogiem źródłowym, czasem usunięcia (czas Polski), rozmiarem (katalogi liczone osobno,
 w ograniczonym czasie), terminem zniknięcia i filtrami (nazwa lub ścieżka, katalog źródłowy, daty), sortowaniem i zaznaczaniem
@@ -491,9 +545,8 @@ z `..` albo z dowiązaniem w drodze są odrzucane (`poza-koszem`), a kosz jest d
 21:45 UTC), daje komunikat `wpis-zniknal`, a niepełna kopia jest odrzucana. Termin zniknięcia to pierwsze czyszczenie po dobie
 od wrzucenia (wiek ze skryptu `danaco-kosz-czysc`, godzina z `danaco-kosz-czysc.timer`). Kto usunął — nie da się ustalić,
 bo nakładka nie zapisuje metadanych, więc strony tego nie pokazuje.
-Szukanie w katalogu (`POST /api/pliki/szukaj`), zaznaczanie kilku plików (pobranie albo usunięcie), podgląd obrazów i PDF,
-numery wierszy w edytorze. Każda zmiana i pobranie trafiają do dziennika akcji (`pliki-<operacja>`). Na serwerze dodanym
-przyciskiem „Dodaj serwer” nie ma pola `rm_kosz`, więc usuwanie jest tam zawsze trwałe, po osobnym potwierdzeniu. Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB).
+Szukanie w katalogu (`POST /api/pliki/szukaj`), zaznaczanie kilku plików (pobranie albo usunięcie), podgląd obrazów i PDF. Każda zmiana i pobranie trafiają do dziennika akcji (`pliki-<operacja>`). Na serwerze dodanym
+przyciskiem „Dodaj serwer” nie ma pola `rm_kosz`, więc usuwanie jest tam zawsze trwałe, po osobnym potwierdzeniu. Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB = 12 000 000 B); limit usługi dla zapisu to 11 000 000 B, więc odmowę zawsze daje usługa z czytelnym komunikatem.
 
 danaco-server nie loguje i nie pokazuje stanu przeglądarce. Plik `index.html` nie zawiera danych serwerów — tylko adresy
 usługi.
@@ -501,6 +554,35 @@ usługi.
 **Kopie zapasowe** (obszar `#/serwer/<serwer>/kopie`, moduł `kopie.py`): co 10 min odczyt `veeamconfig` (zadania, ostatnie
 sesje, punkty przywracania) przez `systemd-run`, bo usługa ma `PrivateTmp`. Alarm krytyczny, gdy nie ma udanej kopii typu
 Backup od ponad 36 h; nieudana ostatnia próba daje ostrzeżenie z opisem błędu po polsku.
+
+**Strony i usługi firmy** (widok `#/strony`, moduły `strony.py`, `strony_cele.py`, `strony_sondy.py`, `strony_historia.py`,
+`caddy_odczyt.py`, `dns_publiczny.py`; ustawienie `strony`, domyślnie wyłączone, włączone w plikach startowych danaco-nexus
+i danaco-server):
+- Cele powstają same: strony z konfiguracji Caddy tego serwera (`/etc/caddy/Caddyfile` i importy), porty poczty z rekordów MX
+  domen (host MX wskazujący na ten serwer, porty 25, 465, 587, 993 plus `poczta_porty_dodatkowe`), domeny wskazujące na serwer
+  bez witryny w Caddy (poziom informacji). Oczekiwany stan wynika z konfiguracji (przekierowanie całej witryny, hasło dla wszystkich,
+  odpowiedź stała, domyślnie 200); wyjątki daje `nadpisania` (np. aplikacja za logowaniem odpowiadająca 302 albo 401). Ręcznie:
+  `dodatkowe` (strona https, port tcp albo poczty), `wylaczone` (wzorce nazw). Grupy: `grupy` (wzorce nazw; domyślnie testowe
+  `test.*`, `test-*`, `*.test.*` i poczta `mail.*`, `mta-sts.*`, `autoconfig.*`, `autodiscover.*`).
+- Droga sprawdzania: każdy serwer sprawdza cele drugiego „z zewnątrz” (publiczny DNS z `1.1.1.1` i `8.8.8.8`, połączenie z
+  publicznym adresem, bez 127.0.0.1) — ta droga decyduje o alarmach. Własne cele „lokalnie” (ten sam publiczny adres) są
+  sprawdzane tylko wtedy, gdy drugi serwer nie ma ich świeżych wyników z zewnątrz (nie działa albo jego sprawdzanie utknęło) —
+  inaczej oba serwery podwajałyby ruch w dziennikach Caddy i poczty — i wtedy dopiero dają alarm. Lista celów drugiego serwera
+  idzie w jego stanie (sekcja `strony.cele`) i jest zapisywana w `dane/`. Cykl co `co_ile_s` (120 s), do `rownolegle` (6) zapytań naraz.
+- Strona: GET `/` z User-Agent `danaco-diagnostic`, bez podążania za przekierowaniami, treść czytana tylko przy oczekiwanym
+  fragmencie (`tresc`); kod, czas, certyfikat (dni, nazwa, zaufanie), zgodność DNS z adresami serwera (`dopuszczone_sieci_dns`
+  dla sieci pośredniczących). Poczta: połączenie, powitanie, TLS albo STARTTLS z ważnym certyfikatem; połączenia z jednym serwerem
+  poczty co `odstep_poczty_s` (0,3 s), bo Stalwart przyjmuje z jednego adresu najwyżej 5 połączeń na sekundę.
+- Alarm: nieudane sprawdzenie jest powtarzane (`ponowienia`), awaria wymaga `potwierdzenia` (2) kolejnych cykli, uwaga —
+  `potwierdzenia_uwagi` (3). Krytyczny: strona albo usługa nie działa; ostrzeżenie: certyfikat poniżej 14 dni, odpowiedź wolniejsza
+  niż 8 s, inny kod niż oczekiwany; informacja: cele testowe, zaparkowane i domeny bez witryny. Od `prog_skupienia` (4) krytycznych
+  alarmów jednego serwera powstaje jeden zbiorczy. Alarm znika sam po powrocie, a e-mail o krytycznym wysyła `powiadomienia_alarmow`
+  z danaco-nexus — danaco-server nie wysyła e-maila o awarii danaco-nexus (decyzja właściciela).
+- Historia: `dane/strony-historia.json` (liczniki godzinowe, przerwy z czasem trwania, szereg czasów odpowiedzi do wykresu).
+  Zapis atomowy co 10 min (`INTERWAL_ZAPISU_S`), od razu po zmianie stanu celu (otwarcie i zamknięcie przerwy) oraz przy
+  zatrzymaniu usługi, więc restart nie gubi przerw.
+- Stan: sekcja `strony` w `/api/stan` jest zwięzła (cele i bieżący stan wyników z dostępnością); szereg czasów odpowiedzi i przerwy
+  niesie osobna trasa `/api/strony/szczegoly`, bo wykres i lista przerw zwiększały odpowiedź `/api/stan` o połowę.
 
 **Dostęp** (obszar `#/serwer/<serwer>/dostep`, moduły `dostep.py`, `klucze_ssh.py`, `dostep_tunel.py`): przywracanie dostępu do serwerów
 jednym przyciskiem. Stan: klucze `authorized_keys` kont root, admin i agent (odciski i opcje, bez treści kluczy), ustawienia sshd
@@ -585,6 +667,48 @@ wpisami `pam_unix(runuser) session opened/closed`). Wszystkie wywołania idą pr
 `ControlMaster=yes` jest dzieckiem usługi, a jego gniazdo leży w `/run/danaco-diagnostic/ssh-<konto>/<serwer>` (katalog 0700, właściciel
 konta SSH); pojedyncze polecenia dołączają się z `ControlMaster=no`. Jednostka wymaga więc `setpriv` (util-linux), zachowania
 `CAP_SETUID`/`CAP_SETGID` (bez `NoNewPrivileges=yes`) i dostępu do katalogu domowego konta (bez `ProtectHome`), bo `ssh` czyta `~/.ssh`.
+
+### Odwiedziny
+Zbieranie działa na każdym serwerze z `odwiedziny.wlaczone`: wątek `odwiedziny` co `co_ile_s` czyta nowe wpisy dzienników Caddy
+(`/<serwer>/danaco-services/logs/<projekt>/<etap>/caddy/*.access*.log` i `.log.gz`, także pliki `*-przed-*`), a przy pierwszym uruchomieniu całą
+historię. Plik dziennika jest rozpoznawany po skrócie pierwszego wiersza, a pozycja liczy bajty treści po rozpakowaniu, więc rotacja,
+zmiana nazwy i kompresja nie dublują wpisów. Plik `.gz` jest czytany jednym strumieniem (nie od początku przy każdej porcji), a jego rozmiar
+liczy się z rozpakowanego strumienia, bo pole ISIZE zaniża go powyżej 4 GiB; archiwum urwane w trakcie pakowania daje wpisy do miejsca urwania.
+Błąd odczytu pliku trafia do dziennika i plik wraca w następnym przebiegu, a błąd przy obróbce wizyt wycofuje całą porcję.
+Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 root).
+
+- **Wizyta**: ten sam adres IP, User-Agent i witryna z przerwami krótszymi niż 30 minut. **Odsłona**: GET dokumentu HTML (typ odpowiedzi
+  `text/html`, a bez typu — ścieżka bez rozszerzenia poza `/_next/`, `/api/` itp.) z odpowiedzią 2xx albo 304. Odpowiedzi 4xx i 5xx to
+  błędy (osobna lista, 404 z adresami). Żądania `/_o…` (pomiar z witryn, część B) są pomijane. Ścieżki zapisują się bez zapytania
+  i z identyfikatorami (UUID, ciągi szesnastkowe i losowe, tokeny JWT, adresy e-mail) jako `:id`.
+- **Roboty** są liczone osobno: po User-Agent (wyszukiwarki, SEO, sztuczna inteligencja, skanery, narzędzia, monitoring, podglądy),
+  po ścieżkach skanerów (`/.env`, `/wp-login.php` z błędem), po sieci z centrum danych (hostingi, chmury, VPN) oraz robot wyszukiwarki
+  podany w User-Agent jest potwierdzany odwrotnym DNS z pamięcią wyników (`niepotwierdzony` = podszywka). Przeglądarka z sieci centrum
+  danych, która pobrała też pliki CSS i JS strony (kolumna `zasoby` wizyty), ma rodzaj „możliwy człowiek przez VPN” zamiast „centrum danych”:
+  nadal liczy się jako robot, ale jest oznaczona osobno.
+- **Lokalizacja**: bazy DB-IP Lite (miasto i ASN, CC BY 4.0, podpis „IP geolocation by DB-IP” na stronie) pobierane raz w miesiącu do
+  `dane/odwiedziny/geo/` w osobnym wątku `odwiedziny-geolokalizacja` (pobranie trwa minuty i nie wstrzymuje zbierania); całe pobranie ma
+  limit 15 minut, a rozpakowanie jest ograniczone do 2 GiB. Nowy plik jest sprawdzany i dopiero potem podmieniany, przy błędzie zostaje
+  poprzedni. Wizyty zapisane przed pobraniem baz dostają lokalizację po jego zakończeniu.
+- **Przechowywanie**: wizyty i odsłony z pełnym IP najwyżej 90 dni (`retencja_dni`; usuwane całymi dniami razem z kopiami stron w pliku WAL), potem zostają dzienne agregaty (witryna, kraj, miasto, firma,
+  źródło, urządzenie, system, przeglądarka, język, strony, wejścia, wyjścia, błędy, roboty) bezterminowo. Unikalni goście dla dni
+  starszych niż 90 dni to suma dziennych liczb.
+- **Search Console** (tylko serwer naprawczy): konto usługi z pliku `/etc/danaco/danaco-diagnostic/search-console.json` (root 0600,
+  nigdy nie wypisywany); raz na dobę pobiera zapytania, strony, kraje i urządzenia (przy pierwszym uruchomieniu do 16 miesięcy wstecz,
+  opóźnienie 3 dni, ostatnie 7 dni odświeżane). Właściwości: `sc-domain:danaco-nexus.pl`, `sc-domain:e-kancelaria.app`,
+  `sc-domain:danaco-lex.pl`; danaco-group.pl wymaga dodania konta usługi jako użytkownika w Search Console.
+
+| Metoda i ścieżka (wymaga sesji, także od narzędzi lokalnych) | Odpowiedź |
+|---|---|
+| `GET /api/odwiedziny/witryny` | witryny z grupą (`witryny`, `uslugi`, `testowe`), serwerem i znacznikiem `ma_dane`, `historia_wczytana`, `geolokalizacja`, `google` |
+| `GET /api/odwiedziny/przeglad?okres=&od=&do=&grupa=&witryna=` | `ludzie` i `roboty` (wizyty, odsłony, goście, odbicia, czas, błędy), `szereg` (godziny albo dni), `listy` i `listy_roboty` z polami `klucz`, `nazwa`, `wizyty`, `odslony` |
+| `GET /api/odwiedziny/wizyty?…&kto=&q=&kraj=&miasto=&ip=&zrodlo=&sciezka=&strona=&na_stronie=` | strona listy wizyt (`razem`, `wizyty[]`) |
+| `GET /api/odwiedziny/wizyta?id=<serwer>:<numer>` | szczegóły wizyty z odsłonami i godzinami |
+| `GET /api/odwiedziny/google?okres=&od=&do=&wlasciwosc=` | wyniki Search Console: `razem`, `szereg`, `listy` (zapytania, strony, kraje, urządzenia), stan właściwości |
+
+`okres`: `dzis`, `wczoraj`, `7`, `30`, `90`, `wlasny` (z `od` i `do`); `grupa`: `witryny`, `uslugi`, `wszystkie`, `testowe`; `kto`: `ludzie`,
+`roboty`, `wszyscy`. Dane drugiego serwera przychodzą przez SSH poleceniem `sudo danaco-diagnostic odwiedziny <zestawienie> '<JSON>'`
+(bez nowego portu); gdy nie odpowie, odpowiedź zawiera `serwery_bez_danych`.
 
 ### Kody błędów
 `zle-haslo`, `haslo-nieustawione`, `haslo-zablokowane` (423), `bilet-niewazny` (410), `token-niewazny`, `potwierdzenie-niezgodne`, `cel-niedozwolony` (komunikat

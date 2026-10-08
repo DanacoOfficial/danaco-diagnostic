@@ -9,11 +9,12 @@ import socket
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 from danaco_diagnostic.strona import wygeneruj
 
-from .stan_probny import stan_zbiorczy
+from .stan_probny import stan_zbiorczy, szczegoly_stron
 
 KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
 SZABLON = KATALOG_APLIKACJI / "szablon" / "index.html"
@@ -66,6 +67,7 @@ class TestStronyWPrzegladarce(unittest.TestCase):
             katalog = Path(tmp)
             stan = stan_zbiorczy([f"http://127.0.0.1:{port}"])
             (katalog / "stan.json").write_text(json.dumps(stan, ensure_ascii=False), encoding="utf-8")
+            (katalog / "szczegoly-stron.json").write_text(json.dumps(szczegoly_stron(datetime.now(timezone.utc)), ensure_ascii=False), encoding="utf-8")
             (katalog / "zywa.html").write_text(wygeneruj(stan, SZABLON), encoding="utf-8")
             martwy = stan_zbiorczy(["http://127.0.0.1:1"])
             (katalog / "offline.html").write_text(wygeneruj(martwy, SZABLON), encoding="utf-8")

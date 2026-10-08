@@ -51,6 +51,10 @@ w `README.md` katalogu diagnostyki.
 | `dodawanie_serwerow.py` | dodawanie, usuwanie i wyłączanie serwerów ze strony | admin | tak |
 | `eksplorator.py` | operacje na plikach serwera (`danaco-diagnostic pliki …`): lista, tekst, zapis, katalog, nazwa, kosz, pobranie, wysłanie, szukanie | admin | tak |
 | `pliki_serwerow.py` | eksplorator po stronie serwera naprawczego: `systemd-run` na tym serwerze, SSH na pozostałych, tokeny pobrań | admin | tak |
+| `stalwart.py` | klient API zarządzania serwera pocztowego Stalwart (JMAP, logowanie kontem administratora z pliku 0600) | admin | tak |
+| `zarzadzanie_poczta.py` | operacje poczty na serwerze pocztowym (`danaco-diagnostic poczta …`): domeny, konta, aliasy, limity, hasła, rekordy DNS, podgląd skrzynek | admin | tak |
+| `poczta_serwerow.py` | poczta po stronie serwera naprawczego: zlecanie operacji serwerowi pocztowemu (`systemd-run` albo SSH), tokeny pobrań załączników, Cloudflare | admin | tak |
+| `cloudflare_poczta.py` | klient Cloudflare Email Routing: strefy, reguły przekazywania, adresy docelowe (token z pliku 0600) | admin | tak |
 | `kopie.py` | kopie zapasowe Veeam: zadania, sesje, ostatnia udana kopia | admin | tak |
 | `zadania.py` | zadania zaplanowane (timery systemd): odczyt, wynik ostatniego przebiegu, zaległość, ochrona, teksty alarmów | admin | tak |
 | `harmonogram.py` | opis harmonogramu timera po polsku z `OnCalendar` i `On…USec` oraz okres między uruchomieniami | admin | tak |
@@ -69,6 +73,18 @@ w `README.md` katalogu diagnostyki.
 | `witryny_caddy.py` | witryny z plików Caddy, ważność certyfikatów z połączenia TLS z bramą, skrót w stanie i przeładowanie Caddy po `caddy validate` | admin | tak |
 | `dyski_szczegoly.py` | montowania (`findmnt`) i pomiar największych katalogów (`du`) w tle jako osobna jednostka systemd | admin | tak |
 | `aplikacja.py` | pliki aplikacji instalowanej (manifest, service worker, ikony) z `szablon/aplikacja/` | admin | tak |
+| `odwiedziny.py` | statystyki odwiedzin w usłudze: wątek zbierania (dzienniki, Search Console), osobny wątek pobierania baz lokalizacji, zapytania obu serwerów (SSH) i ich scalanie | admin | tak |
+| `odwiedziny_zbieranie.py` | zbieranie z dzienników Caddy: wizyty, odsłony, błędy, roboty, skanery, pobrania plików CSS i JS strony, maskowanie identyfikatorów w ścieżkach | admin | tak |
+| `odwiedziny_baza.py` | baza SQLite odwiedzin: schemat, dzienne agregaty, usuwanie wizyt z pełnym IP po 90 dniach | admin | tak |
+| `odwiedziny_zapytania.py` | zestawienia: przegląd, lista i szczegóły wizyt, witryny; scalanie wyników serwerów; nazwy po polsku | admin | tak |
+| `dzienniki_caddy.py` | witryny z konfiguracji Caddy, odnajdywanie i parsowanie dzienników dostępu, czytanie przyrostowe jednym strumieniem (pozycja, rotacja, `.gz`, rozmiar `.gz` z rozpakowanego strumienia) | admin | tak |
+| `agenci.py` | rozpoznanie User-Agent: urządzenie, system, przeglądarka, rodzaje robotów, sieci centrów danych i „możliwy człowiek przez VPN” | admin | tak |
+| `zrodla_ruchu.py` | źródło wizyty (wyszukiwarka, serwis, kampania, strona) i język przeglądarki | admin | tak |
+| `weryfikacja_robotow.py` | potwierdzanie robotów wyszukiwarek odwrotnym DNS | admin | tak |
+| `mmdb.py` | czytnik baz MMDB (DB-IP) na bibliotece standardowej | admin | tak |
+| `geolokalizacja.py` | kraj, miasto i dostawca dla adresu IP; miesięczne pobieranie baz DB-IP Lite z limitem czasu i rozpakowania oraz kontrolą poprawności | admin | tak |
+| `kraje.py` | polskie nazwy krajów (kody alfa-2 i alfa-3), języków i polskich miast | admin | tak |
+| `search_console.py` | Google Search Console kontem usługi (JWT RS256), pobieranie do bazy i zestawienia | admin | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; `__pycache__` nie powstaje (`PYTHONDONTWRITEBYTECODE=1`).

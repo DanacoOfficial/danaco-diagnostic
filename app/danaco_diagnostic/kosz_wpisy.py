@@ -573,6 +573,18 @@ def usun_z_kosza(parametry: dict[str, Any], glowny: Path | None) -> dict[str, An
     return {"wyniki": wyniki}
 
 
+def _cele_zapisu_przez_dowiazanie(operacja: str, parametry: dict[str, Any]) -> list[str]:
+    """Ścieżki, do których `zapisz` i `wyslij` (z nadpisaniem) faktycznie piszą po rozwinięciu dowiązań."""
+    try:
+        if operacja == "zapisz" and isinstance(parametry.get("sciezka"), str):
+            return [eksplorator.sciezka(parametry["sciezka"])]
+        if operacja == "wyslij" and isinstance(parametry.get("katalog"), str) and isinstance(parametry.get("nazwa"), str):
+            return [os.path.join(eksplorator.sciezka(parametry["katalog"]), eksplorator.nazwa_pliku(parametry["nazwa"]))]
+    except BladPliku:
+        return []
+    return []
+
+
 # --- punkt wejścia -----------------------------------------------------------------------------------------------
 
 def wykonaj(operacja: str, parametry: Any, zasady: ZasadyKosza, wejscie: BinaryIO, wyjscie: BinaryIO, *, glowny_kosz: Path | None) -> dict[str, Any] | None:
@@ -596,8 +608,12 @@ def wykonaj(operacja: str, parametry: Any, zasady: ZasadyKosza, wejscie: BinaryI
             korzenie = znajdz_korzenie(glowny_kosz)
         if pole is not None and isinstance(parametry.get(pole), str) and w_koszu(eksplorator.sciezka(parametry[pole]), korzenie or []):
             raise BladPliku("kosz-tylko-odczyt", "Kosz jest tylko do odczytu. Przywróć wpis, żeby go zmienić.")
+        # Zapis idzie przez dowiązanie do pliku docelowego, więc zwykła kontrola ścieżki z żądania nie wystarcza.
+        for cel in _cele_zapisu_przez_dowiazanie(operacja, parametry):
+            if w_koszu(os.path.realpath(cel), korzenie or []):
+                raise BladPliku("kosz-tylko-odczyt", "Kosz jest tylko do odczytu. Przywróć wpis, żeby go zmienić.")
     wynik = eksplorator.wykonaj(operacja, parametry, zasady, wejscie, wyjscie)
-    if wynik is not None and operacja in ("lista", "tekst") and w_koszu(wynik["sciezka"], korzenie or []):
+    if wynik is not None and operacja in ("lista", "tekst") and (w_koszu(wynik["sciezka"], korzenie or []) or w_koszu(os.path.realpath(wynik["sciezka"]), korzenie or [])):
         wynik["kosz"] = True
     return wynik
 

@@ -445,6 +445,14 @@ class Zbieracz:
         elif nieudana:
             self.dodaj("ostrzezenie", "kopie", "nieudana", nieudana.strip(), rada=rada)
 
+    def strony(self) -> None:
+        """Alarmy wyliczone przez sprawdzanie stron i usług (po potwierdzeniu awarii); znikają same, gdy cel znów działa."""
+        sekcja = self.stan.get("strony")
+        if not isinstance(sekcja, dict) or sekcja.get("dostepne") is False:
+            return
+        for alarm in sekcja.get("alarmy") or []:
+            self.dodaj(alarm["poziom"], "strony", alarm["klucz"], alarm["tekst"], alarm.get("cel"), alarm.get("od"), alarm.get("rada"))
+
     def zadania(self) -> None:
         """Przebieg zakończony błędem: ostrzeżenie, a dla zadań kopii zapasowej (nazwa z „kopia” lub „backup”) alarm krytyczny.
         Zadanie włączone, które nie uruchomiło się dłużej niż dwa swoje okresy: ostrzeżenie. Alarmy znikają, gdy kolejny
@@ -496,22 +504,6 @@ class Zbieracz:
                 od=restart["od"], rada="Uruchom serwer ponownie w obszarze Aktualizacje, gdy nikt na nim nie pracuje.",
             )
 
-    def witryny(self) -> None:
-        """Certyfikat witryny, który wygasa za mniej niż 14 dni, to ostrzeżenie; wygasły — alarm krytyczny."""
-        for wpis in _lista(_slownik(self.stan.get("witryny")).get("wygasajace")):
-            host, dni = wpis["host"], wpis["dni"]
-            if dni < 0:
-                self.dodaj(
-                    "krytyczny", "witryny", host, f"Certyfikat witryny {host} wygasł {liczba_z_nazwa(-dni, 'dzień', 'dni', 'dni')} temu. Przeglądarki odrzucają połączenia z tą witryną.",
-                    host, rada="Sprawdź w obszarze Witryny, czy Caddy odnawia certyfikat, i przejrzyj jego dziennik: najczęstsza przyczyna to zmieniony adres w DNS albo zablokowany port 80.",
-                )
-            else:
-                kiedy = "dziś" if dni == 0 else f"za {liczba_z_nazwa(dni, 'dzień', 'dni', 'dni')}"
-                self.dodaj(
-                    "ostrzezenie", "witryny", host, f"Certyfikat witryny {host} wygasa {kiedy}. Caddy odnawia certyfikaty sam, więc brak odnowienia oznacza problem.",
-                    host, rada="Sprawdź w obszarze Witryny datę ważności i dziennik Caddy; jeśli odnowienie nie rusza, sprawdź adres w DNS i otwarty port 80.",
-                )
-
     def powiadomienia(self) -> None:
         teraz = time.monotonic()
         if self.pamiec.powiadomienia_pobrano == 0.0 or teraz - self.pamiec.powiadomienia_pobrano >= ODSWIEZANIE_POWIADOMIEN_S:
@@ -542,7 +534,7 @@ class Zbieracz:
             self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"], rada=rada)
 
     def zbierz(self) -> list[dict[str, Any]]:
-        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.zadania, self.aktualizacje, self.witryny, self.powiadomienia):
+        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.strony, self.zadania, self.aktualizacje, self.powiadomienia):
             try:
                 regula()
             except Exception as blad:  # noqa: BLE001 — błąd jednej reguły nie może zgasić pozostałych alarmów
