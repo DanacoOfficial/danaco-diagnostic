@@ -2067,11 +2067,10 @@ async function scenariuszWlasciwosciWTelefonie(przegladarka) {
   wynik("właściwości (telefon): zakładka Ogólne mieści się w ekranie", ogolne.okno && ogolne.tresc && ogolne.szerokosc <= 400, JSON.stringify(ogolne));
   await sprawdzAxe("zakładka Ogólne w telefonie");
   await zrzut("telefon-ogolne");
-  const kolejnosc = [["Operacje", "Nowa nazwa"], ["Historia", null], ["Uprawnienia", null]];
-  for (const [nazwa, pole] of kolejnosc) {
+  const kolejnosc = [["Operacje", okno.getByLabel("Nowa nazwa")], ["Historia", okno.getByText("Brak zapisanych zmian tej ścieżki.")], ["Uprawnienia", okno.locator("select").first()]];
+  for (const [nazwa, gotowe] of kolejnosc) {
     await wybierz(nazwa);
-    if (pole) await okno.getByLabel(pole).waitFor({ timeout: 8000 });
-    else await okno.locator(".okno-tresc").waitFor({ timeout: 8000 });
+    await gotowe.waitFor({ timeout: 8000 });
     const m = await miary();
     const pasek = await okno.locator(".wl-zakladki").evaluate((e) => e.getBoundingClientRect().height);
     wynik("właściwości (telefon): pasek zakładek w zakładce " + nazwa + " nie jest ściśnięty", pasek >= 44, String(pasek));
