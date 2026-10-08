@@ -28,9 +28,10 @@ OCZEKIWANE = {
     "test.danaco-nexus.pl": (GRUPA_TESTOWE, "danaco-nexus.pl"), "test-app.danaco-nexus.pl": (GRUPA_TESTOWE, "danaco-nexus.pl"), "test.danaco-lex.pl": (GRUPA_TESTOWE, "danaco-lex.pl"),
     "www.test.danaco-lex.pl": (GRUPA_TESTOWE, "danaco-lex.pl"),
     "api.danaco-nexus.pl": (GRUPA_TECHNICZNE, "danaco-nexus.pl"), "mcp.danaco-core.pl": (GRUPA_TECHNICZNE, "danaco-core.pl"), "diagnostyka.danaco-group.pl": (GRUPA_TECHNICZNE, "www.danaco-group.pl"),
-    "autoconfig.danaco-lex.pl": (GRUPA_TECHNICZNE, "danaco-lex.pl"), "autodiscover.danacogroup.com.pl": (GRUPA_TECHNICZNE, "danacogroup.com.pl"),
+    "autoconfig.danaco-lex.pl": (GRUPA_TECHNICZNE, "danaco-lex.pl"), "autodiscover.danacogroup.com.pl": (GRUPA_TECHNICZNE, "www.danaco-group.pl"), "mta-sts.danacogroup.com.pl": (GRUPA_TECHNICZNE, "www.danaco-group.pl"),
     "mta-sts.nexus.mail.pl": (GRUPA_TECHNICZNE, "danaco-nexus.pl"),
-    "naharnowicz.com.pl": (GRUPA_ZAPARKOWANE, "naharnowicz.com.pl"), "www.sip-lex.pl": (GRUPA_ZAPARKOWANE, "sip-lex.pl"),
+    "naharnowicz.com.pl": (GRUPA_ZAPARKOWANE, None), "www.sip-lex.pl": (GRUPA_ZAPARKOWANE, "sip-lex.pl"), "sip-lex.pl": (GRUPA_ZAPARKOWANE, None),
+    "autoconfig.naharnowcz.pl": (GRUPA_ZAPARKOWANE, "naharnowcz.pl"), "autodiscover.naharnowicz.com.pl": (GRUPA_ZAPARKOWANE, "naharnowicz.com.pl"),
 }
 
 
@@ -68,16 +69,33 @@ class TestUstawienHierarchii(unittest.TestCase):
                                   "zmiany_zrodla": [{"witryna": "A.pl", "od": "2026-10-07", "opis": "Zmiana."}]})
         self.assertEqual((ustawienia.witryny, ustawienia.aliasy, ustawienia.uslugi, ustawienia.techniczne, ustawienia.zaparkowane),
                          (("a.pl",), {"www.a.pl": "a.pl"}, {"x.b.pl": "a.pl"}, ("t.*",), ("z.pl",)))
-        self.assertEqual(ustawienia.zmiany_zrodla, (("a.pl", "2026-10-07", "Zmiana."),))
+        self.assertEqual(ustawienia.zmiany_zrodla, (("a.pl", "2026-10-07", "Zmiana.", False),))
         domyslne = _odwiedziny({})
         self.assertEqual(domyslne.aliasy["www.e-kancelaria.app"], "e-kancelaria.app")
         self.assertEqual(domyslne.zmiany_zrodla[0][:2], ("e-kancelaria.app", "2026-10-07"))
+        self.assertTrue(domyslne.zmiany_zrodla[0][3])
 
-    def test_niepoprawne_pola_sa_odrzucane(self) -> None:
-        for dane in ({"aliasy": ["a"]}, {"aliasy": {"a": 5}}, {"uslugi": {"": "a"}}, {"techniczne": "api.*"}, {"zmiany_zrodla": {}}, {"zmiany_zrodla": [{"witryna": "a"}]},
-                     {"zmiany_zrodla": [{"witryna": "a", "od": "wczoraj", "opis": "x"}]}):
-            with self.subTest(dane=dane), self.assertRaises(BladUstawien):
-                _odwiedziny(dane)
+    def test_niepoprawne_pola_sa_odrzucane_z_pelna_sciezka_pola(self) -> None:
+        przypadki = {
+            "odwiedziny.aliasy": [{"aliasy": ["a"]}, {"aliasy": {"a": 5}}, {"aliasy": {"a.pl": "a.pl"}}, {"aliasy": {"a.pl": "b.pl", "b.pl": "c.pl", "c.pl": "a.pl"}}],
+            "odwiedziny.uslugi": [{"uslugi": {"": "a"}}],
+            "odwiedziny.techniczne": [{"techniczne": "api.*"}],
+            "odwiedziny.zaparkowane": [{"zaparkowane": [""]}],
+            "odwiedziny.zmiany_zrodla": [{"zmiany_zrodla": {}}],
+            "odwiedziny.zmiany_zrodla[0]": [{"zmiany_zrodla": [{"witryna": "e-kancelaria.app"}]}, {"zmiany_zrodla": [{"witryna": "e-kancelaria.app", "od": "2026-10-07", "opis": "x", "inne": 1}]},
+                                            {"zmiany_zrodla": [{"witryna": "e-kancelaria.app", "od": "2026-10-07", "opis": "x", "bez_zasobow": "tak"}]}],
+            "odwiedziny.zmiany_zrodla[0].od": [{"zmiany_zrodla": [{"witryna": "e-kancelaria.app", "od": "wczoraj", "opis": "x"}]}, {"zmiany_zrodla": [{"witryna": "e-kancelaria.app", "od": "2026-02-30", "opis": "x"}]}],
+            "odwiedziny.zmiany_zrodla[0].witryna": [{"zmiany_zrodla": [{"witryna": "inna.pl", "od": "2026-10-07", "opis": "x"}]}],
+        }
+        for pole, listy in przypadki.items():
+            for dane in listy:
+                with self.subTest(dane=dane), self.assertRaises(BladUstawien) as kontekst:
+                    _odwiedziny(dane)
+                self.assertIn(f"„{pole}”", str(kontekst.exception))
+
+    def test_zmiana_zrodla_musi_dotyczyc_witryny_z_listy_ustawien(self) -> None:
+        ustawienia = _odwiedziny({"witryny": ["inna.pl"], "zmiany_zrodla": [{"witryna": "inna.pl", "od": "2026-10-07", "opis": "x", "bez_zasobow": True}]})
+        self.assertEqual(ustawienia.zmiany_zrodla, (("inna.pl", "2026-10-07", "x", True),))
 
     def test_pliki_startowe_serwerow_nie_zawieraja_pol_hierarchii_bo_domyslne_sa_w_kodzie(self) -> None:
         # Starsza wersja programu odrzuca nieznane pola, więc pliki startowe ich nie powtarzają; wartości domyślne pilnuje test hostów z audytu.

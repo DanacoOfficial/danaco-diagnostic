@@ -56,16 +56,7 @@ def witryna_domeny(domena: str, ustawienia: Odwiedziny) -> str | None:
     return z_domeny[0] if len(z_domeny) == 1 else None
 
 
-def nadrzedna_witryny(host: str, grupa: str, ustawienia: Odwiedziny) -> str | None:
-    """Host, na który prowadzi alias, a dla usług, hostów testowych i technicznych domena nadrzędna.
-
-    Szukamy od najdłuższego sufiksu nazwy: wpis w `odwiedziny.uslugi` (nazwa nie zdradza domeny produktu, np. `nexus.mail.pl` to poczta
-    Nexusa) albo witryna z listy; w ostateczności strona główna domeny rejestrowej albo sama domena (np. danaco-core.pl).
-    """
-    if grupa == GRUPA_WITRYNY:
-        return None
-    if grupa == GRUPA_ALIASY:
-        return ustawienia.aliasy.get(host)
+def _rodzic(host: str, ustawienia: Odwiedziny) -> str:
     czlony = host.split(".")
     for i in range(len(czlony)):
         sufiks = ".".join(czlony[i:])
@@ -75,3 +66,19 @@ def nadrzedna_witryny(host: str, grupa: str, ustawienia: Odwiedziny) -> str | No
             return sufiks
     domena = domena_rejestrowa(host)
     return witryna_domeny(domena, ustawienia) or domena
+
+
+def nadrzedna_witryny(host: str, grupa: str, ustawienia: Odwiedziny) -> str | None:
+    """Host, na który prowadzi alias, a dla usług, hostów testowych i technicznych domena nadrzędna.
+
+    Szukamy od najdłuższego sufiksu nazwy: wpis w `odwiedziny.uslugi` (nazwa nie zdradza domeny produktu, np. `nexus.mail.pl` to poczta
+    Nexusa) albo witryna z listy; w ostateczności strona główna domeny rejestrowej albo sama domena (np. danaco-core.pl). Rodzic będący
+    aliasem jest zastępowany jego celem, a host nie bywa własnym rodzicem (wtedy brak domeny nadrzędnej).
+    """
+    if grupa == GRUPA_WITRYNY:
+        return None
+    if grupa == GRUPA_ALIASY:
+        return ustawienia.aliasy.get(host)
+    rodzic = _rodzic(host, ustawienia)
+    rodzic = ustawienia.aliasy.get(rodzic, rodzic)
+    return None if rodzic == host else rodzic

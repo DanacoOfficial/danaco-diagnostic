@@ -1,10 +1,12 @@
 """Wczytanie i walidacja ustawień usługi (plik JSON) z wartościami domyślnymi."""
 
+import fnmatch
 import ipaddress
 import json
 import re
 import socket
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -107,11 +109,12 @@ ALIASY_DOMYSLNE = {
 # Usługi, których domeny nadrzędnej nie widać w nazwie; pozostałe usługi trafiają pod stronę główną swojej domeny.
 USLUGI_DOMYSLNE = {"nexus.mail.pl": "danaco-nexus.pl"}
 TECHNICZNE_DOMYSLNE = ("autoconfig.*", "autodiscover.*", "mta-sts.*", "api.*", "mcp.*", "diagnostyka.*")
-ZAPARKOWANE_DOMYSLNE = ("naharnowicz.*", "www.naharnowicz.*", "sip-lex.pl", "www.sip-lex.pl")
-# Zmiany sposobu zbierania danych, które przesuwają porównania okresów: od tego dnia witryna jest za Cloudflare i część ruchu nie dociera do dziennika.
+ZAPARKOWANE_DOMYSLNE = ("naharnowicz.*", "*.naharnowicz.*", "naharnowcz.*", "*.naharnowcz.*", "sip-lex.pl", "www.sip-lex.pl")
+# Zmiany sposobu zbierania danych, które przesuwają porównania okresów: (witryna, od dnia, opis, bez zasobów). Od tego dnia witryna jest za Cloudflare:
+# roboty blokowane na brzegu i pliki CSS i JS z jego pamięci podręcznej nie docierają do dziennika (stąd „bez zasobów”: brak plików strony nie dowodzi automatu).
 ZMIANY_ZRODLA_DOMYSLNE = (
     ("e-kancelaria.app", "2026-10-07", "Od 7 października witryna jest za Cloudflare: roboty blokowane na brzegu i pliki z pamięci podręcznej nie docierają do dziennika, "
-     "więc liczby robotów i dowodów przeglądarki sprzed i po tej dacie nie są wprost porównywalne."),
+     "więc liczby robotów i dowodów przeglądarki sprzed i po tej dacie nie są wprost porównywalne.", True),
 )
 TESTOWE_DOMYSLNE = ("test.*", "test-*", "*.test.*", "www.test.*")
 ETAPY_TESTOWE_DOMYSLNE = ("test", "przedsionek", "staging", "previews", "pipeline", "budowa")
@@ -291,7 +294,7 @@ class Odwiedziny:
     zaparkowane: tuple[str, ...] = ZAPARKOWANE_DOMYSLNE
     testowe: tuple[str, ...] = TESTOWE_DOMYSLNE
     etapy_testowe: tuple[str, ...] = ETAPY_TESTOWE_DOMYSLNE
-    zmiany_zrodla: tuple[tuple[str, str, str], ...] = ZMIANY_ZRODLA_DOMYSLNE
+    zmiany_zrodla: tuple[tuple[str, str, str, bool], ...] = ZMIANY_ZRODLA_DOMYSLNE
     przerwa_wizyty_min: int = 30
     retencja_dni: int = 90
     co_ile_s: int = 120
@@ -406,10 +409,10 @@ def _sciezka_lub_nic(dane: dict[str, Any], pole: str, domyslna: Path | None) -> 
     return Path(wartosc)
 
 
-def _lista_tekstow(dane: dict[str, Any], pole: str, domyslna: tuple[str, ...]) -> tuple[str, ...]:
+def _lista_tekstow(dane: dict[str, Any], pole: str, domyslna: tuple[str, ...], sciezka: str | None = None) -> tuple[str, ...]:
     wartosc = dane.get(pole, list(domyslna))
     if not isinstance(wartosc, list) or not all(isinstance(x, str) and x.strip() for x in wartosc):
-        raise _blad(pole, "musi być listą niepustych tekstów")
+        raise _blad(sciezka or pole, "musi być listą niepustych tekstów")
     return tuple(x.strip() for x in wartosc)
 
 
@@ -420,19 +423,44 @@ def _slownik_hostow(dane: dict[str, Any], pole: str, domyslny: dict[str, str]) -
     return {k.strip().lower(): v.strip().lower() for k, v in wartosc.items()}
 
 
-def _zmiany_zrodla(dane: Any, domyslne: tuple[tuple[str, str, str], ...]) -> tuple[tuple[str, str, str], ...]:
+def _zmiany_zrodla(dane: Any, domyslne: tuple[tuple[str, str, str, bool], ...], witryny: tuple[str, ...]) -> tuple[tuple[str, str, str, bool], ...]:
+    """Lista zmian źródła danych: każda dotyczy witryny z listy `witryny`, ma istniejącą datę i opis; `bez_zasobow` (domyślnie fałsz) oznacza brak plików strony w dzienniku."""
+    pole = "odwiedziny.zmiany_zrodla"
     if dane is None:
         return domyslne
     if not isinstance(dane, list):
-        raise _blad("odwiedziny.zmiany_zrodla", "musi być listą obiektów z polami „witryna”, „od” (RRRR-MM-DD) i „opis”")
+        raise _blad(pole, "musi być listą obiektów z polami „witryna”, „od” (RRRR-MM-DD), „opis” i opcjonalnie „bez_zasobow”")
     wynik = []
-    for wpis in dane:
-        if not isinstance(wpis, dict) or set(wpis) != {"witryna", "od", "opis"} or not all(isinstance(v, str) and v.strip() for v in wpis.values()):
-            raise _blad("odwiedziny.zmiany_zrodla", "musi zawierać obiekty z polami „witryna”, „od” i „opis” (teksty)")
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", wpis["od"].strip()):
-            raise _blad("odwiedziny.zmiany_zrodla", "ma datę „od” w formacie RRRR-MM-DD")
-        wynik.append((wpis["witryna"].strip().lower(), wpis["od"].strip(), wpis["opis"].strip()))
+    for i, wpis in enumerate(dane):
+        miejsce = f"{pole}[{i}]"
+        if not isinstance(wpis, dict) or not {"witryna", "od", "opis"} <= set(wpis) <= {"witryna", "od", "opis", "bez_zasobow"}:
+            raise _blad(miejsce, "musi być obiektem z polami „witryna”, „od”, „opis” i opcjonalnie „bez_zasobow”")
+        if not all(isinstance(wpis[k], str) and wpis[k].strip() for k in ("witryna", "od", "opis")) or not isinstance(wpis.get("bez_zasobow", False), bool):
+            raise _blad(miejsce, "ma niepoprawny typ pola (teksty oraz wartość true albo false w „bez_zasobow”)")
+        try:
+            date.fromisoformat(wpis["od"].strip())
+        except ValueError:
+            raise _blad(f"{miejsce}.od", "musi być istniejącą datą w formacie RRRR-MM-DD") from None
+        host = wpis["witryna"].strip().lower()
+        if not any(fnmatch.fnmatchcase(host, wzor) for wzor in witryny):
+            raise _blad(f"{miejsce}.witryna", f"({host}) nie występuje na liście odwiedziny.witryny")
+        wynik.append((host, wpis["od"].strip(), wpis["opis"].strip(), bool(wpis.get("bez_zasobow", False))))
     return tuple(wynik)
+
+
+def _aliasy(dane: dict[str, Any], domyslne: dict[str, str]) -> dict[str, str]:
+    """Aliasy host → cel bez przekierowania na siebie i bez cykli (cykl uniemożliwiłby doliczenie aliasu do hosta docelowego)."""
+    aliasy = _slownik_hostow(dane, "aliasy", domyslne)
+    for alias, cel in aliasy.items():
+        if alias == cel:
+            raise _blad("odwiedziny.aliasy", f"zawiera alias {alias} prowadzący na samego siebie")
+        odwiedzone = {alias}
+        while cel in aliasy:
+            if cel in odwiedzone:
+                raise _blad("odwiedziny.aliasy", f"zawiera cykl przekierowań z udziałem {alias}")
+            odwiedzone.add(cel)
+            cel = aliasy[cel]
+    return aliasy
 
 
 def _adresy_sieci(dane: dict[str, Any], pole: str, domyslna: tuple[str, ...]) -> tuple[str, ...]:
@@ -795,19 +823,20 @@ def _odwiedziny(dane: Any) -> Odwiedziny:
     for pole in ("wlaczone", "geolokalizacja", "pomijaj_adresy_logowania"):
         if not isinstance(dane.get(pole, True), bool):
             raise _blad(f"odwiedziny.{pole}", "musi być wartością true albo false")
+    witryny = _lista_tekstow(dane, "witryny", domyslne.witryny, "odwiedziny.witryny")
     return Odwiedziny(
         wlaczone=dane.get("wlaczone", domyslne.wlaczone),
         katalog_danych=_sciezka_lub_nic(dane, "katalog_danych", None),
         katalogi_dziennikow=_sciezki(dane, "katalogi_dziennikow", domyslne.katalogi_dziennikow, "odwiedziny"),
         konfiguracje_caddy=_sciezki(dane, "konfiguracje_caddy", domyslne.konfiguracje_caddy, "odwiedziny"),
-        witryny=_lista_tekstow(dane, "witryny", domyslne.witryny),
-        aliasy=_slownik_hostow(dane, "aliasy", domyslne.aliasy),
+        witryny=witryny,
+        aliasy=_aliasy(dane, domyslne.aliasy),
         uslugi=_slownik_hostow(dane, "uslugi", domyslne.uslugi),
-        techniczne=_lista_tekstow(dane, "techniczne", domyslne.techniczne),
-        zaparkowane=_lista_tekstow(dane, "zaparkowane", domyslne.zaparkowane),
-        zmiany_zrodla=_zmiany_zrodla(dane.get("zmiany_zrodla"), domyslne.zmiany_zrodla),
-        testowe=_lista_tekstow(dane, "testowe", domyslne.testowe),
-        etapy_testowe=_lista_tekstow(dane, "etapy_testowe", domyslne.etapy_testowe),
+        techniczne=_lista_tekstow(dane, "techniczne", domyslne.techniczne, "odwiedziny.techniczne"),
+        zaparkowane=_lista_tekstow(dane, "zaparkowane", domyslne.zaparkowane, "odwiedziny.zaparkowane"),
+        zmiany_zrodla=_zmiany_zrodla(dane.get("zmiany_zrodla"), domyslne.zmiany_zrodla, witryny),
+        testowe=_lista_tekstow(dane, "testowe", domyslne.testowe, "odwiedziny.testowe"),
+        etapy_testowe=_lista_tekstow(dane, "etapy_testowe", domyslne.etapy_testowe, "odwiedziny.etapy_testowe"),
         przerwa_wizyty_min=int(_liczba(dane, "przerwa_wizyty_min", domyslne.przerwa_wizyty_min, 1, 240)),
         retencja_dni=int(_liczba(dane, "retencja_dni", domyslne.retencja_dni, 1, 3650)),
         co_ile_s=int(_liczba(dane, "co_ile_s", domyslne.co_ile_s, 10, 86400)),

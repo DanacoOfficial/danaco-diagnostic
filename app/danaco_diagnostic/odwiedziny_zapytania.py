@@ -321,12 +321,12 @@ def hierarchia(wiersze: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(po_hoscie.values(), key=lambda w: (-w["wizyty"], -w["odslony"], w["host"]))
 
 
-def zmiany_zrodla_okresu(zmiany: tuple[tuple[str, str, str], ...], lista: list[str], pod: str, do: str) -> list[dict[str, str]]:
+def zmiany_zrodla_okresu(zmiany: tuple[tuple[str, ...], ...], lista: list[str], pod: str, do: str) -> list[dict[str, str]]:
     """Zmiany sposobu zbierania danych, które wypadają wewnątrz porównywanych okresów (od poprzedniego do bieżącego) dla hostów zapytania."""
-    return [{"witryna": witryna, "od": od, "opis": opis} for witryna, od, opis in zmiany if witryna in lista and pod < od <= do]
+    return [{"witryna": witryna, "od": od, "opis": opis} for witryna, od, opis, *_ in zmiany if witryna in lista and pod < od <= do]
 
 
-def przeglad(polaczenie: sqlite3.Connection, parametry: dict[str, Any], teraz: float, retencja_dni: int, zmiany_zrodla: tuple[tuple[str, str, str], ...] = ()) -> dict[str, Any]:
+def przeglad(polaczenie: sqlite3.Connection, parametry: dict[str, Any], teraz: float, retencja_dni: int, zmiany_zrodla: tuple[tuple[str, ...], ...] = ()) -> dict[str, Any]:
     lista = hosty(polaczenie, parametry)
     od, do = parametry["od"], parametry["do"]
     ludzie, roboty, niepewni = _liczby_okresu(polaczenie, lista, od, do, teraz, retencja_dni)
