@@ -3,6 +3,7 @@
 import grp
 import json
 import os
+import secrets
 import socket
 import socketserver
 import threading
@@ -19,6 +20,7 @@ from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, TYP_EDYTORA, TYP_L
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
 from .dziennik import dziennik
 from .pliki_serwerow import zamknij_wyjscia
+from .podglady_uprawnien import POLA_ZMIANY, WAZNOSC_S
 from .uwierzytelnianie import BladAkcji
 
 MAKS_TRESC_B = 16 * 1024
@@ -29,6 +31,15 @@ LIMIT_WYSYLANIA_S = 600
 LIMIT_SZUKANIA_S = 60
 LIMIT_KOSZA_S = 60
 LIMIT_PRZYWRACANIA_S = 3700
+LIMIT_PODGLADU_UPRAWNIEN_S = 130
+LIMIT_ZMIANY_UPRAWNIEN_S = 1100
+POLA_UPRAWNIEN = POLA_ZMIANY
+WAZNOSC_PODGLADU_S = WAZNOSC_S
+
+
+def tablica_bledow(wynik: dict[str, Any]) -> list[dict[str, Any]]:
+    bledy = wynik.get("bledy")
+    return [b for b in bledy if isinstance(b, dict)] if isinstance(bledy, list) else []
 IP_FREEBIND = getattr(socket, "IP_FREEBIND", 15)
 MAKS_POLACZEN = 64
 MAKS_DLUGOSC_ID_CELU = 300
@@ -96,6 +107,19 @@ STATUSY_BLEDOW = {
     "push-niedostepny": HTTPStatus.SERVICE_UNAVAILABLE,
     "subskrypcja-niepoprawna": HTTPStatus.BAD_REQUEST,
     "limit-subskrypcji": HTTPStatus.CONFLICT,
+    "uprawnienia-systemowe": HTTPStatus.FORBIDDEN,
+    "uprawnienia-dowiazanie": HTTPStatus.FORBIDDEN,
+    "uprawnienia-twarde-dowiazanie": HTTPStatus.FORBIDDEN,
+    "podglad-niewazny": HTTPStatus.CONFLICT,
+    "uprawnienia-rodzaj": HTTPStatus.CONFLICT,
+    "konto-niedozwolone": HTTPStatus.BAD_REQUEST,
+    "brak-zmian": HTTPStatus.BAD_REQUEST,
+    "brak-podgladu": HTTPStatus.CONFLICT,
+    "zmiana-drzewa": HTTPStatus.CONFLICT,
+    "zmiana-w-trakcie": HTTPStatus.CONFLICT,
+    "acl-niedostepne": HTTPStatus.CONFLICT,
+    "limit-wpisow": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+    "limit-czasu": HTTPStatus.GATEWAY_TIMEOUT,
     "poczta-nieskonfigurowana": HTTPStatus.SERVICE_UNAVAILABLE,
     "stalwart-niedostepny": HTTPStatus.BAD_GATEWAY,
     "stalwart-odmowa": HTTPStatus.BAD_GATEWAY,
@@ -501,6 +525,48 @@ class Obsluga(BaseHTTPRequestHandler):
         parametry = {"sciezka": zadanie.get("sciezka"), **({"trwale": True} if zadanie.get("trwale") is True else {})}
         self._json({"ok": True, **self._pliki_zmiana("usun", parametry, serwer)})
 
+    def _uprawnienia_odczyt(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        self._json({"ok": True, **self.usluga.pliki.json(serwer, "uprawnienia-odczyt", {"sciezki": zadanie.get("sciezki")})})
+
+    def _uprawnienia_podglad(self) -> None:
+        """Podgląd zmiany i jednorazowy token, bez którego `ustaw` odmawia (parametry zmiany muszą być te same)."""
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        parametry = {k: zadanie[k] for k in POLA_UPRAWNIEN if k in zadanie}
+        wynik = self.usluga.pliki.json(serwer, "uprawnienia-podglad", parametry, czas_s=LIMIT_PODGLADU_UPRAWNIEN_S)
+        token = self.usluga.podglady_uprawnien.wydaj(serwer, parametry, wynik)
+        self._json({"ok": True, **wynik, "token_podgladu": token, "wazny_s": WAZNOSC_PODGLADU_S})
+
+    def _uprawnienia_ustaw(self) -> None:
+        """Zmiana uprawnień jednego wpisu po podglądzie. Dziennik akcji: wpis „start”, potem wynik ze stanem przed i po, listą
+        błędów pojedynczych wpisów i plikiem cofania (stan zmienianych wpisów sprzed zmiany, zapisywany na serwerze docelowym)."""
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        parametry = {k: zadanie[k] for k in POLA_UPRAWNIEN if k in zadanie}
+        cel = {"sciezka": parametry.get("sciezka"), "rekurencja": parametry.get("rekurencja") is True}
+        try:
+            zapis = self.usluga.podglady_uprawnien.zuzyj(zadanie.get("token_podgladu"), serwer, parametry)
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", akcja="pliki-uprawnienia-ustaw", serwer=serwer, cel=cel, zrodlo=self.zrodlo(), wynik="blad:" + blad.kod,
+                           zdarzenie="wykonanie", komunikat=blad.komunikat)
+            raise
+        identyfikator = secrets.token_hex(8)
+        zdalne = {**parametry, "oczekiwany_ino": zapis.ino, "oczekiwany_dev": zapis.urzadzenie, "podglad_wpisow": zapis.wpisy, "id_operacji": identyfikator}
+        cel["id"] = identyfikator
+        dziennik.akcja("info", akcja="pliki-uprawnienia-ustaw", serwer=serwer, cel={**cel, "zadanie": {k: v for k, v in parametry.items() if k != "sciezka"}},
+                       zrodlo=self.zrodlo(), wynik="start", zdarzenie="start")
+        try:
+            wynik = self.usluga.pliki.json(serwer, "uprawnienia-ustaw", zdalne, czas_s=LIMIT_ZMIANY_UPRAWNIEN_S)
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", akcja="pliki-uprawnienia-ustaw", serwer=serwer, cel=cel, zrodlo=self.zrodlo(), wynik="blad:" + blad.kod, zdarzenie="wykonanie",
+                           komunikat=blad.komunikat + f" Zmienione wpisy z ich stanem sprzed zmiany są w pliku uprawnienia-cofanie-*-{identyfikator}.jsonl w katalogu dziennika serwera.")
+            raise
+        cel.update(bylo=wynik.get("bylo"), jest=wynik.get("jest"), zmieniono=wynik.get("zmieniono"), pominiete=wynik.get("pominiete"), uwagi=wynik.get("uwagi"),
+                   bledow=wynik.get("liczba_bledow"), bledy=[{"sciezka": b.get("sciezka"), "kod": b.get("kod")} for b in tablica_bledow(wynik)],
+                   dziennik_cofania=wynik.get("dziennik_cofania"))
+        dziennik.akcja("ostrzezenie" if wynik.get("liczba_bledow") else "info", akcja="pliki-uprawnienia-ustaw", serwer=serwer, cel=cel, zrodlo=self.zrodlo(),
+                       wynik="ok" if not wynik.get("liczba_bledow") else "czesciowo", zdarzenie="wykonanie")
+        self._json({"ok": True, **wynik})
+
     def _kosz_lista(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("kosz")
         self._json({"ok": True, **self.usluga.pliki.json(serwer, "kosz-lista", {}, czas_s=LIMIT_KOSZA_S)})
@@ -810,6 +876,9 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/pliki/usun"): self._pliki_usun,
             ("POST", "/api/pliki/pobierz"): self._pliki_pobierz,
             ("POST", "/api/pliki/szukaj"): self._pliki_szukaj,
+            ("POST", "/api/pliki/uprawnienia/odczyt"): self._uprawnienia_odczyt,
+            ("POST", "/api/pliki/uprawnienia/podglad"): self._uprawnienia_podglad,
+            ("POST", "/api/pliki/uprawnienia/ustaw"): self._uprawnienia_ustaw,
             ("POST", "/api/kosz/lista"): self._kosz_lista,
             ("POST", "/api/kosz/rozmiar"): self._kosz_rozmiar,
             ("POST", "/api/kosz/przywroc"): self._kosz_przywroc,

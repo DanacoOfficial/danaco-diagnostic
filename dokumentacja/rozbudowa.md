@@ -480,3 +480,16 @@ Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez w�
   `/danaco-server/danaco-user`. Archiwum dzienników danaco-nexus.pl z 19–28.09 przeniesione z danaco-server na nexus
   (`*.access-z-serwera-przed-2026-09-29.log.gz`) i wczytane. Token Cloudflare Email Routing dla funkcji D wystawiony
   (`/etc/danaco/danaco-diagnostic/cloudflare-poczta.token`).
+
+- 08.10.2026 rano UTC, sesja `3010488f`: wydania na obu serwerach (każde przez przedsionek 42/42, z `--bez-przegladarki`;
+  testy przeglądarkowe przechodziły osobno): `ea1e27e` funkcja 9 (strony i usługi), `eb02cc4` D (poczta: Stalwart przez
+  JMAP na danaco-server, przekazywanie Cloudflare z tokenem `/etc/danaco/danaco-diagnostic/cloudflare-poczta.token`;
+  parametry wszystkich operacji `pliki`/`poczta` tylko przez standardowe wejście, bez argumentów polecenia),
+  `3502961` C (edytor CodeMirror, walidacja plików krytycznych przed zapisem), `a1eeeb5` E (uprawnienia i ACL po dwóch
+  weryfikacjach Opus: twarde dowiązania, `mnt_id`, lista dozwolona w katalogach kont, token podglądu, plik cofania).
+  Przedsionek: kopia na drugim serwerze ma własną bazę odwiedzin. O 23:52 UTC timer `danaco-przeprowadzka-koniec`
+  odłączył stare ścieżki — odnośniki git naprawione `git worktree repair`.
+  Veeam: kopie 06.10 i 07.10 nieudane („Snapshot overflow” — porcje magazynu migawki 1 GiB; server 07.10 —
+  „connection quota exceeded” tenanta przy jednoczesnym starcie); na obu serwerach `[blksnap] diffStorageMinimum = 20971520`
+  w `/etc/veeam/veeam.ini`, moduł przeładowany. Do zrobienia w portalu OVH: rozsunąć harmonogramy, włączyć ponowienia.
+  W toku: poprawki odwiedzin (druga runda), G (ponowna weryfikacja), F (poprawki po weryfikacji), pomiar B (czeka na `/haslo`).

@@ -31,6 +31,32 @@ function ostatniKod() {
 const czekajNaTekst = (strona, wzor, gdzie = "#widok", czas = 30000) =>
   strona.waitForFunction(([w, g]) => new RegExp(w).test(document.querySelector(g)?.textContent || ""), [wzor.source, gdzie], { timeout: czas });
 
+// Edytor kodu (CodeMirror w otwartym cieniu DOM) albo, gdy jego pakiet się nie wczyta, prosty edytor tekstu (`textarea`):
+// scenariusz działa z oboma.
+const POLE_EDYTORA = ".cm-content, #edytor-pliku";
+const czekajNaEdytor = (strona) => strona.locator(POLE_EDYTORA).first().waitFor({ timeout: 30000 });
+const awaryjny = (strona) => strona.locator("#edytor-pliku").count().then((n) => n > 0);
+async function wpisz(strona, tekst) {
+  if (await awaryjny(strona)) {
+    await strona.locator("#edytor-pliku").fill(tekst);
+    return;
+  }
+  await strona.locator(".cm-content").click();
+  await strona.keyboard.press("Control+a");
+  await strona.keyboard.insertText(tekst);
+}
+async function trescEdytora(strona) {
+  if (await awaryjny(strona)) return strona.locator("#edytor-pliku").inputValue();
+  return strona.locator(".cm-line").evaluateAll((wiersze) => wiersze.map((w) => w.textContent).join("\n"));
+}
+async function tylkoDoOdczytu(strona) {
+  if (await awaryjny(strona)) return (await strona.locator("#edytor-pliku").getAttribute("readonly")) !== null;
+  return (await strona.locator(".cm-content").getAttribute("contenteditable")) === "false";
+}
+async function zapiszKlawiszem(strona) {
+  await strona.keyboard.press("Control+s");
+}
+
 async function eksplorator(strona, serwer) {
   await strona.evaluate(([s, p]) => { location.hash = "#/serwer/" + s + "/pliki/" + encodeURIComponent(p); }, [serwer, "/tmp"]);
   await strona.locator(".tabela-plikow, .pusty").first().waitFor({ timeout: 30000 });
@@ -44,15 +70,15 @@ async function eksplorator(strona, serwer) {
   await strona.locator("button", { hasText: "Nowy plik" }).click();
   await strona.locator(".nowy-wpis input").fill("notatka.txt");
   await strona.locator(".nowy-wpis input").press("Enter");
-  await strona.locator("#edytor-pliku").waitFor({ timeout: 30000 });
-  await strona.locator("#edytor-pliku").fill("pierwsza linia\nzażółć gęślą jaźń\n");
-  await strona.locator("#edytor-pliku").press("Control+s");
+  await czekajNaEdytor(strona);
+  await wpisz(strona, "pierwsza linia\nzażółć gęślą jaźń\n");
+  await zapiszKlawiszem(strona);
   await czekajNaTekst(strona, /Zapisano/);
   wynik(serwer + ": nowy plik zapisany z polskimi znakami", true);
   await strona.reload();
-  await strona.locator("#edytor-pliku").waitFor({ timeout: 30000 });
-  wynik(serwer + ": treść po ponownym odczycie się zgadza", (await strona.locator("#edytor-pliku").inputValue()) === "pierwsza linia\nzażółć gęślą jaźń\n");
-  await strona.locator("#edytor-pliku").fill("druga wersja\n");
+  await czekajNaEdytor(strona);
+  wynik(serwer + ": treść po ponownym odczycie się zgadza", (await trescEdytora(strona)) === "pierwsza linia\nzażółć gęślą jaźń\n");
+  await wpisz(strona, "druga wersja\n");
   await strona.locator("button", { hasText: "Zapisz" }).click();
   await czekajNaTekst(strona, /Zapisano/);
   await strona.locator("a", { hasText: "Zamknij" }).click();
@@ -103,8 +129,8 @@ async function eksplorator(strona, serwer) {
   wynik(serwer + ": usunięcie katalogu próbnego", zniknal);
   await strona.evaluate(([s]) => { location.hash = "#/serwer/" + s + "/pliki/" + encodeURIComponent("/etc"); }, [serwer]);
   await strona.locator(".tabela-plikow a", { hasText: "hostname" }).click();
-  await strona.locator("#edytor-pliku").waitFor({ timeout: 30000 });
-  wynik(serwer + ": odczyt /etc/hostname", (await strona.locator("#edytor-pliku").inputValue()).trim().length > 0);
+  await czekajNaEdytor(strona);
+  wynik(serwer + ": odczyt /etc/hostname", (await trescEdytora(strona)).trim().length > 0);
 }
 
 async function wKatalogu(strona, serwer, sciezka) {
@@ -163,9 +189,9 @@ async function kosz(strona, serwer) {
     await strona.locator("button", { hasText: "Nowy plik" }).click();
     await strona.locator(".nowy-wpis input").fill("do-kosza.txt");
     await strona.locator(".nowy-wpis input").press("Enter");
-    await strona.locator("#edytor-pliku").waitFor({ timeout: 30000 });
-    await strona.locator("#edytor-pliku").fill("zawartość próbna kosza\n");
-    await strona.locator("#edytor-pliku").press("Control+s");
+    await czekajNaEdytor(strona);
+    await wpisz(strona, "zawartość próbna kosza\n");
+    await zapiszKlawiszem(strona);
     await czekajNaTekst(strona, /Zapisano/);
     await wKatalogu(strona, serwer, rodzic);
     await doKosza(strona, nazwa);
@@ -184,8 +210,8 @@ async function kosz(strona, serwer) {
     await strona.locator(".tabela-plikow a", { hasText: "do-kosza.txt" }).waitFor({ timeout: 30000 });
     const banner = /tylko do odczytu/.test(await strona.locator("#widok").innerText()) && (await strona.locator("button", { hasText: "Nowy plik" }).count()) === 0;
     await strona.locator(".tabela-plikow a", { hasText: "do-kosza.txt" }).click();
-    await strona.locator("#edytor-pliku").waitFor({ timeout: 30000 });
-    wynik(serwer + ": podgląd zawartości wpisu jest tylko do odczytu", banner && (await strona.locator("#edytor-pliku").getAttribute("readonly")) !== null && (await strona.locator("#edytor-pliku").inputValue()) === "zawartość próbna kosza\n");
+    await czekajNaEdytor(strona);
+    wynik(serwer + ": podgląd zawartości wpisu jest tylko do odczytu", banner && (await tylkoDoOdczytu(strona)) && (await trescEdytora(strona)) === "zawartość próbna kosza\n");
     await strona.locator("#widok a", { hasText: "Wróć do kosza" }).click();
     await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill(nazwa);
     await strona.locator(".tabela-kosza tbody tr", { hasText: nazwa }).first().locator("button", { hasText: "Przywróć" }).click();
@@ -196,8 +222,8 @@ async function kosz(strona, serwer) {
     const ponownie = strona.locator(".tabela-plikow a", { hasText: nazwa + " (przywrócone" });
     await ponownie.first().click();
     await strona.locator(".tabela-plikow a", { hasText: "do-kosza.txt" }).click();
-    await strona.locator("#edytor-pliku").waitFor({ timeout: 30000 });
-    wynik(serwer + ": przywrócenie pod nową nazwą, zawartość na miejscu", (await strona.locator("#edytor-pliku").inputValue()) === "zawartość próbna kosza\n");
+    await czekajNaEdytor(strona);
+    wynik(serwer + ": przywrócenie pod nową nazwą, zawartość na miejscu", (await trescEdytora(strona)) === "zawartość próbna kosza\n");
 
     await wKatalogu(strona, serwer, rodzic);
     await doKosza(strona, nazwa + " (przywrócone");
