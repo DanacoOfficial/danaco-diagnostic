@@ -566,3 +566,20 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   przetrwa tylko dlatego, że skrypt startowy testu wstawia go w każdym dokumencie). Strona działa poprawnie. Scenariusz przeładowuje kartę
   przez `przeladujZPamieciaKarty`: pamięć karty przechodzi przez `window.name` i wraca raz, na starcie nowego dokumentu. Trzy przebiegi
   z rzędu bez błędu.
+- 08.10.2026, funkcja A, dokładność statystyk według niezależnego audytu (gałąź `funkcja-odwiedziny-dokladnosc`, agent Sonnet 5.5, niewydana): liczba ludzi
+  zawyżona o zagraniczne wejścia bezpośrednie bez polskiego języka i wizyty z samym nagłówkiem nawigacji. Dowód przeglądarki rozdzielony na mocny (plik CSS, JS,
+  obraz, font, 304 na taki plik, pomiar `/_o`) i słaby (sam nagłówek nawigacji, 304 na dokument); nowa klasa **wizyt niepewnych** (`ludzie = 2` w agregatach,
+  rodzaj `niepewny`, kafel „Niepewni” obok odwiedzin, filtr „Niepewni”, zestawienie „Wizyty niepewne”): zagraniczne wejście bezpośrednie (kraj inny niż Polska,
+  bez odsyłacza i kampanii, pierwszy język inny niż polski, bez pomiaru i powrotu), słaby dowód bez mocnego i ponad trzy odsłony bez dowodu. Ludzie to tylko
+  mocny dowód. „Możliwy człowiek przez VPN” zmienił nazwę na „Automat z chmury z przeglądarką” (zasada niewliczania bez zmian). Wizyty robotów bez odsłony nie są
+  wizytami, tylko próbami („Próby błędnych adresów”, filtr „Próby”). Odsłonami nie są pliki techniczne zwracane jako HTML (`/robots.txt`, `/favicon.ico`,
+  `/sitemap.xml`, `/.env`, `/.git/config`…) ani żądania `fetch`/XHR (`Sec-Fetch-Dest` inny niż dokument i ramka, `Accept: application/json`); prośba o ukryty plik z
+  odpowiedzią zastępczą 200 to błąd. Zmiana `WERSJA_ZBIERANIA` (4) nie kasuje już agregatów: dzień witryny jest czyszczony i przeliczany dopiero po pierwszym wpisie
+  tego dnia w dzienniku, dni bez dziennika zostają (tabela `przebudowane_dni`). Źródło „Google Ads” i „google” z tej samej kampanii to jedna pozycja, a `utm_campaign`
+  jest osobnym zestawieniem „Kampanie”. Adres z udanego `/api/auth/me` i z `NexusDesktop/` nie trafia do adresów właściciela (rodzaj „zalogowany użytkownik aplikacji”);
+  właściciela wskazują tylko logowania do diagnostyki. Hierarchia domen: grupy `witryny`, `aliasy`, `uslugi`, `testowe`, `techniczne`, `zaparkowane` z reguł i list
+  `odwiedziny.{witryny,aliasy,uslugi,techniczne,zaparkowane}`, domena nadrzędna każdego hosta, liczby zbiorcze domyślnie tylko z witryn z aliasami, tabela z usługami
+  zwijanymi pod domeną, zwinięte sekcje i lista hostów bez dziennika; `zmiany_zrodla` (Cloudflare przed e-kancelaria.app od 07.10) jako uwaga przy porównaniu okresów.
+  Przebudowa na kopiach prawdziwych baz i dzienników (08.10): ludzie e-kancelaria.app 436 → 349 (szacunek audytu 340–350), danaco-lex.pl 9 → 0,
+  www.danaco-group.pl 5 → 1, danaco-nexus.pl 20 → 4, nexus.mail.pl 8 → 0; migracja istniejącej bazy i zbieranie od zera dają te same agregaty. Poza repozytorium zostaje
+  dołączenie `/_o.js` do stron witryn (pomiar czasu nie działa, bo strony go nie ładują) i `format json` w Caddy dla `test.danaco-lex.pl`.

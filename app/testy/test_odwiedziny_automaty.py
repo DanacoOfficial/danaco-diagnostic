@@ -39,12 +39,12 @@ class TestSygnaturAplikacjiWlasciciela(PodstawaOdwiedzin):
     def rodzaje(self, baza) -> list[tuple[str, str | None]]:
         return [(w["ip"], w["rodzaj_robota"]) for w in baza.polaczenie.execute("SELECT ip, rodzaj_robota FROM wizyty ORDER BY id")]
 
-    def test_naglowek_aplikacji_nexusa_i_claude_to_ruch_wlasny(self) -> None:
+    def test_naglowek_klienta_claude_to_ruch_wlasny_a_aplikacji_nexusa_zalogowany_uzytkownik(self) -> None:
         t = POCZATEK
         dopisz(self.dziennik, *czlowiek(t, ip="91.201.1.1", agent=APLIKACJA_NEXUS), *czlowiek(t, ip="91.201.1.2", agent=APLIKACJA_CLAUDE), *czlowiek(t, ip="91.201.1.3"))
         baza = self.baza()
         self.zbieracz(baza).cykl()
-        self.assertEqual(self.rodzaje(baza), [("91.201.1.1", "ruch wewnętrzny"), ("91.201.1.2", "ruch wewnętrzny"), ("91.201.1.3", None)])
+        self.assertEqual(self.rodzaje(baza), [("91.201.1.1", "zalogowany użytkownik aplikacji"), ("91.201.1.2", "ruch wewnętrzny"), ("91.201.1.3", None)])
 
     def zbieracz_z_hostem_aplikacji(self, baza):
         self.caddyfile.write_text(CADDYFILE + f"\n{HOST_APLIKACJI} {{\n\trespond \"ok\"\n}}\n", encoding="utf-8")
@@ -82,7 +82,7 @@ class TestSygnaturAplikacjiWlasciciela(PodstawaOdwiedzin):
         # Nagłówek aplikacji i udane sprawdzenie logowania nie mówią, kto je wysłał, więc ich adres nie wyklucza innych wizyt: właściciela
         # wskazują tylko jego logowania do diagnostyki. Sama wizyta aplikacji dalej jest ruchem własnym.
         t = POCZATEK + 86400
-        dopisz(self.dziennik, *czlowiek(t - 86400, ip="91.201.1.1"), *czlowiek(t, ip="91.201.1.1", agent=APLIKACJA_NEXUS),
+        dopisz(self.dziennik, *czlowiek(t - 86400, ip="91.201.1.1"), *czlowiek(t, ip="91.201.1.1", agent=APLIKACJA_CLAUDE),
                *czlowiek(t + 60, ip="91.201.1.2", host=HOST_APLIKACJI), self.zapytanie_o_logowanie(t + 120, "91.201.1.2"), *czlowiek(t + 3600, ip="91.201.1.3", host=HOST_APLIKACJI))
         baza = self.baza()
         zbieracz = self.zbieracz_z_hostem_aplikacji(baza)

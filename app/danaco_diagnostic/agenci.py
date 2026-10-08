@@ -58,8 +58,9 @@ class Agent:
 
 # Kolejność ma znaczenie: pierwszy pasujący wzorzec (małe litery) wygrywa, więc nazwy szczegółowe stoją przed ogólnymi.
 _ROBOTY: tuple[tuple[str, Robot], ...] = (
-    # Programy właściciela (aplikacja pulpitowa Nexusa i klient Claude) wpisują swoją nazwę w User-Agent: ich ruch nie jest odwiedzinami ludzi.
-    ("nexusdesktop/", Robot("Aplikacja właściciela", RODZAJ_RUCH_WEWNETRZNY)),
+    # Aplikacja pulpitowa Nexusa i klient Claude wpisują swoją nazwę w User-Agent: ich ruch nie jest odwiedzinami ludzi. Klient Claude to program
+    # właściciela, a aplikację Nexusa mogą mieć też klienci, więc nie jest ruchem własnym.
+    ("nexusdesktop/", Robot("Aplikacja Nexus", RODZAJ_UZYTKOWNIK_APLIKACJI)),
     ("claude/", Robot("Aplikacja właściciela", RODZAJ_RUCH_WEWNETRZNY)),
     ("googlebot", Robot("Googlebot", RODZAJ_WYSZUKIWARKA, ("googlebot.com", "google.com"))),
     ("adsbot-google", Robot("Google Ads", RODZAJ_WYSZUKIWARKA, ("googlebot.com", "google.com"))),
