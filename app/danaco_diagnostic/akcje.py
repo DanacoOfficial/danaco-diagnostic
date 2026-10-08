@@ -459,34 +459,28 @@ class Akcje:
         k = self._kontekst(z_kontenerami=True)
         plan = zakonczenie_grup.zbuduj_plan(k, cel)
         podglad = zakonczenie_grup.opis_podgladu(k, plan)
-        stan = porzadek.stan_porzadku(k)
-        stan.plany[zakonczenie_grup.klucz_celu(cel)] = (time.monotonic(), plan.klucze)
+        zakonczenie_grup.zapisz_plan(k, zakonczenie_grup.klucz_celu(cel), plan.klucze)
         liczba = liczba_z_nazwa(len(plan.procesy), "proces", "procesy", "procesów")
-        przez_ssh = any(g["stan_sesji"] == porzadek.STAN_ROZLACZONA for g in plan.grupy)
         ostrzezenia = [
             "Każdy proces dostanie najpierw prośbę o zakończenie. Jeśli nie zareaguje w ciągu 10 sekund, zostanie zakończony siłą i nie zapisze swoich danych.",
             "Przed wykonaniem strona jeszcze raz sprawdzi, że to nadal te same procesy (numer i czas startu) i że nadal są pozostałością. Procesów żywej sesji ani chronionych usług nie ruszy.",
         ]
-        powod_ryzyka = (
-            "grupa uruchomiona przez połączenie SSH może należeć do sesji z komputera właściciela; sprawdź listę przed potwierdzeniem."
-            if przez_ssh else "to procesy po zakończonej sesji i nikt na nie nie czeka."
-        )
+        powod_ryzyka = "to procesy po zakończonej sesji (koniec udowodniony) i nikt na nie nie czeka."
         nazwa_celu = plan.grupy[0]["nazwa"] if len(plan.grupy) == 1 else f"{len(plan.grupy)} grup"
         return _opis_przygotowania(
             f"Zakończyć {liczba} ({nazwa_celu}) na serwerze {self.ustawienia.serwer}?",
-            ostrzezenia, "srednie" if przez_ssh else "niskie", powod_ryzyka, "nie",
+            ostrzezenia, "niskie", powod_ryzyka, "nie",
             "Zakończonych procesów nie da się wznowić. Jeśli któryś był jednak potrzebny, trzeba uruchomić go od nowa.",
             podglad["szczegoly"], zakonczenie_grup.potwierdzenie(len(plan.procesy)),
         )
 
     def _zakoncz_pozostalosci(self, cel: dict[str, Any]) -> dict[str, Any]:
         k = self._kontekst(z_kontenerami=True)
-        stan = porzadek.stan_porzadku(k)
-        zapamietany = stan.plany.pop(zakonczenie_grup.klucz_celu(cel), None)
-        if zapamietany is None or time.monotonic() - zapamietany[0] > zakonczenie_grup.WAZNOSC_PODGLADU_S:
+        zapamietany = zakonczenie_grup.pobierz_plan(k, zakonczenie_grup.klucz_celu(cel))
+        if zapamietany is None:
             raise BladAkcji("cel-zmienil-sie", "Podgląd pozostałości wygasł albo usługa została uruchomiona od nowa. Przygotuj zakończenie jeszcze raz.")
         plan = zakonczenie_grup.zbuduj_plan(k, cel)
-        wspolne = [p for p in plan.procesy if (p.pid, p.start) in zapamietany[1]]
+        wspolne = [p for p in plan.procesy if (p.pid, p.start) in zapamietany]
         if not wspolne:
             raise BladAkcji("cel-zmienil-sie", "Procesy z podglądu już nie są pozostałością albo zniknęły. Odśwież stronę.")
         wynik = zakonczenie_grup.zakoncz_zestaw(k, wspolne)

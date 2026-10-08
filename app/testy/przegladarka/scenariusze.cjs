@@ -1599,7 +1599,7 @@ async function scenariuszPorzadkuProcesow(przegladarka) {
   await filtr("Pozostałości (3)").click();
   wynik("porządek: filtr pozostałości zostawia trzy grupy", (await wiersze.count()) === 3);
   const t = await tekstTabeli();
-  wynik("porządek: grupa ma sesję, jej stan i powód", /Przejęcie sesji danaco-server/.test(t) && /Sesja zakończona 20 godz\. temu · „Przejęcie sesji danaco-server”/.test(t) && /Bez sesji Claude/.test(t));
+  wynik("porządek: grupa ma sesję, jej stan i powód", /Przejęcie sesji danaco-server/.test(t) && /Sesja zakończona 20 godz\. temu · „Przejęcie sesji danaco-server”/.test(t) && /Proces Claude \(PID 4000000\)/.test(t));
   wynik("porządek: grupa chroniona pokazuje blokadę zamiast przycisku", (await wiersze.nth(2).locator("button", { hasText: "Zakończ pozostałość" }).count()) === 0 && /Chroniona/.test(await wiersze.nth(2).innerText()));
   await filtr("Wszystkie (12)").click();
   await wymiar("Filtr według projektu", "Nexus 1.0 (2)").click();

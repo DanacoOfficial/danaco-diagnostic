@@ -12,6 +12,7 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 from . import kontenery as modul_kontenerow
 from . import opisy_uslug, procesy, sesje
@@ -27,9 +28,6 @@ SESJA_AKTYWNA_DO_S = 600
 BEZCZYNNA_CPU_PROC = 0.5
 # Przedział migawki liczony jako „praca”, gdy grupa zużyła w nim ponad 2% rdzenia (minuta migawki to 60 s).
 PRACA_W_PRZEDZIALE_PROC = 2.0
-# Połączenie SSH bez terminala nie dowodzi, że sesja Claude się zakończyła: pomocnik może obsługiwać sesję uruchomioną na komputerze
-# właściciela. Taką grupę uznajemy za pozostałość dopiero po 6 godzinach bezczynności (decyzja właściciela: „od kilkunastu godzin”).
-MIN_WIEK_ROZLACZONEJ_S = 21600
 # Bez co najmniej 10 minut obserwacji nie oceniamy bezczynności z historii próbek (po restarcie usługi historia jest pusta).
 MIN_OBSERWACJA_S = 600
 LICZBA_MIGAWEK = 32
@@ -45,11 +43,13 @@ MAKS_CEL_SESJI = 160
 MAKS_ODCZYT_README_B = 8192
 MAKS_FD = 256
 MAKS_DRZEWO = 5000
+MAKS_PRZODKOW_ZMIENNYCH = 8
 CZAS_WAZNOSCI_ODCZYTU_S = 30.0
 
 STAN_AKTYWNA, STAN_BEZCZYNNA = "aktywna", "bezczynna"
-STAN_ZAKONCZONA, STAN_ROZLACZONA, STAN_NIEZNANA, STAN_RECZNA = "zakonczona", "rozlaczona", "nieznana", "reczna"
-STANY_POZOSTALOSCI = (STAN_ZAKONCZONA, STAN_ROZLACZONA)
+# „ssh”: grupę uruchomiło połączenie SSH bez terminala (pomocnik sesji z innego serwera albo komputera) i to połączenie żyje;
+# „nieznana”: nie ma dowodu ani życia, ani końca sesji. Pozostałością bywa tylko grupa o stanie „zakonczona”, czyli z dowodem końca.
+STAN_ZAKONCZONA, STAN_SSH, STAN_NIEZNANA, STAN_RECZNA = "zakonczona", "ssh", "nieznana", "reczna"
 
 WZOR_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 WZOR_ARGUMENTU_SESJI = re.compile(r"--(?:resume|session-id)[= ](" + WZOR_UUID.pattern + ")")
@@ -68,7 +68,6 @@ class StanPorzadku:
     cele: dict[str, tuple[float, str | None]] = field(default_factory=dict)
     szczegoly: dict[str, Any] | None = None
     czas_szczegolow: float = 0.0
-    plany: dict[str, tuple[float, frozenset[tuple[int, str]]]] = field(default_factory=dict)
 
 
 def stan_porzadku(k: Kontekst) -> StanPorzadku:
@@ -255,8 +254,27 @@ def stan_zywej_sesji(k: Kontekst, proces: Proces, rekord: dict[str, Any] | None)
     return STAN_AKTYWNA if teraz - proces.start_s < SESJA_AKTYWNA_DO_S else STAN_BEZCZYNNA
 
 
+@dataclass
+class Wlasnosc:
+    """Wynik oceny, do kogo należy grupa: sesja (jeśli znana), jej stan, dowód po polsku i serwer, z którego przyszło połączenie SSH."""
+
+    sesja: dict[str, Any] | None
+    stan: str
+    dowod: str | None = None
+    serwer: str | None = None
+
+
+def _nazwa_hosta(k: Kontekst, adres: str) -> str:
+    """Nazwa serwera z ustawień (sąsiedzi, nazwy peerów sieci prywatnej) dla adresu IP klienta SSH; gdy nieznana — sam adres."""
+    for sasiad in k.ustawienia.sasiedzi:
+        hosty = {urlsplit(a).hostname for a in sasiad.adresy} | {sasiad.ssh}
+        if adres in hosty:
+            return sasiad.serwer
+    return k.ustawienia.siec.nazwy_peerow.get(adres, adres)
+
+
 class Sesje:
-    """Rozpoznane żywe sesje (proces Claude najwyższego poziomu poza usługami) i rekordy zapisanych sesji."""
+    """Żywe sesje (procesy Claude najwyższego poziomu, także w usługach), zapisane sesje i ocena, do której sesji należy grupa."""
 
     def __init__(self, k: Kontekst, drzewo: Drzewo) -> None:
         self.k = k
@@ -267,7 +285,7 @@ class Sesje:
         self.zywe: dict[int, dict[str, Any]] = {}
         self.po_uuid: dict[str, dict[str, Any]] = {}
         for p in drzewo.tabela:
-            if not p.claude or p.stan == "Z" or not _poza_uslugami(p) or self.najwyzszy_claude(p) is not p:
+            if not p.claude or p.stan == "Z" or self.najwyzszy_claude(p) is not p:
                 continue
             uuid = _identyfikator_sesji(k, p, self.rekordy)
             rekord = po_id.get(uuid) if uuid else sesje._rekord_procesu(k, p)
@@ -285,43 +303,82 @@ class Sesje:
                 najwyzszy = przodek
         return najwyzszy
 
-    def zakonczona(self, uuid: str) -> dict[str, Any]:
-        rekord = self.po_id.get(uuid)
-        return _opis_sesji(self.k, uuid, rekord, None, STAN_ZAKONCZONA)
+    def _opis_zapisanej(self, uuid: str, stan: str) -> dict[str, Any]:
+        return _opis_sesji(self.k, uuid, self.po_id.get(uuid), None, stan)
 
-    def wlasciciel(self, korzen: Proces) -> dict[str, Any] | None:
-        """Sesja, do której należy proces: żywa (Claude wśród przodków albo identyfikator z zmiennych) albo zakończona; None gdy nieznana."""
+    def _zmienne_lancucha(self, korzen: Proces) -> dict[str, str]:
+        """Nazwane zmienne środowiska korzenia grupy i jego przodków (bliższy przodek wygrywa); zmienne sesji bywają tylko u rodzica."""
+        wynik: dict[str, str] = {}
+        for p in [korzen, *self.drzewo.przodkowie(korzen)][:MAKS_PRZODKOW_ZMIENNYCH]:
+            for nazwa, wartosc in procesy.zmienne_procesu(self.k, p).items():
+                wynik.setdefault(nazwa, wartosc)
+        return wynik
+
+    def _z_przodkow(self, korzen: Proces, zmienne: dict[str, str]) -> Wlasnosc | None:
+        """SSH bez terminala (żywe połączenie), uruchomienie ręczne albo None, gdy proces jest osierocony (rodzicem init, menedżer usług, serwer Claude)."""
+        for przodek in self.drzewo.przodkowie(korzen):
+            tekst = _tekst_polecenia(przodek)
+            if przodek.nazwa == "sshd-session" or tekst.startswith("sshd-session:"):
+                if "@pts" in tekst:
+                    return Wlasnosc(None, STAN_RECZNA, "Uruchomiono z połączenia SSH z terminalem, więc to nie jest pozostałość po sesji Claude.")
+                klient = zmienne.get("SSH_CONNECTION", "").split(" ")[0]
+                serwer = _nazwa_hosta(self.k, klient) if klient else None
+                skad = f"z serwera {serwer}" if serwer else "z innego serwera lub komputera"
+                return Wlasnosc(None, STAN_SSH, f"Pomocnik sesji uruchomiony {skad} przez żywe połączenie SSH (PID {przodek.pid}); dopóki ono trwa, grupa nie jest pozostałością.", serwer)
+            if _program(przodek) == "systemd" or przodek.comm == "systemd" or "/.claude/remote/" in tekst:
+                continue
+            return Wlasnosc(None, STAN_RECZNA, f"Uruchomiono z programu {przodek.nazwa} (PID {przodek.pid}), który działa; to nie jest pozostałość po sesji Claude.")
+        return None
+
+    def ocen(self, korzen: Proces) -> Wlasnosc:
+        """Do której sesji należy proces i czy jej koniec jest udowodniony.
+
+        Dowód życia: Claude wśród przodków (także w usłudze), `CLAUDE_PID` żywego Claude z wcześniejszym czasem startu albo identyfikator żywej
+        sesji. Dowód końca: `CLAUDE_PID` martwy albo użyty przez inny program, albo identyfikator sesji zapisanej jako zakończona. Bez
+        żadnego z nich stan to „nieznana”, a grupy nie wolno kończyć.
+        """
         najwyzszy = self.najwyzszy_claude(korzen)
         if najwyzszy is not None and najwyzszy.pid in self.zywe:
-            return self.zywe[najwyzszy.pid]
-        zmienne = procesy.zmienne_procesu(self.k, korzen)
+            zywa = self.zywe[najwyzszy.pid]
+            return Wlasnosc(zywa, zywa["stan"])
+        zmienne = self._zmienne_lancucha(korzen)
+        if zmienne.get("DANACO_ZOSTAW") == "1":
+            return Wlasnosc(None, STAN_RECZNA, "Proces ma ustawione DANACO_ZOSTAW=1, czyli właściciel kazał go zostawić.")
         uuid = zmienne.get("CLAUDE_CODE_SESSION_ID", "")
         if not WZOR_UUID.fullmatch(uuid) and zmienne.get("DANACO_SESJA"):
             nazwa_katalogu = os.path.basename(zmienne["DANACO_SESJA"].rstrip("/"))
             uuid = next((r["identyfikator"] for r in self.rekordy if os.path.basename(r["katalog"]) == nazwa_katalogu and r["identyfikator"]), "")
-        if WZOR_UUID.fullmatch(uuid):
-            return self.po_uuid.get(uuid) or self.zakonczona(uuid)
-        return None
+        uuid = uuid if WZOR_UUID.fullmatch(uuid) else ""
+        wlasciciel = zmienne.get("CLAUDE_PID", "")
+        numer = int(wlasciciel) if wlasciciel.isdigit() else None
+        proces_wlasciciela = self.drzewo.po_pid.get(numer) if numer is not None else None
+        if proces_wlasciciela is not None and proces_wlasciciela.claude and proces_wlasciciela.stan != "Z" and int(proces_wlasciciela.start) <= int(korzen.start):
+            glowny = self.najwyzszy_claude(proces_wlasciciela)
+            if glowny is not None and glowny.pid in self.zywe:
+                zywa = self.zywe[glowny.pid]
+                return Wlasnosc(zywa, zywa["stan"])
+        if uuid and uuid in self.po_uuid:
+            zywa = self.po_uuid[uuid]
+            return Wlasnosc(zywa, zywa["stan"])
+        z_przodkow = self._z_przodkow(korzen, zmienne)
+        if z_przodkow is not None:
+            return z_przodkow
+        dowody = []
+        if numer is not None and (proces_wlasciciela is None or not proces_wlasciciela.claude):
+            dowody.append(f"Proces Claude (PID {numer}), który uruchomił te procesy, już nie działa.")
+        elif numer is not None and proces_wlasciciela is not None and int(proces_wlasciciela.start) > int(korzen.start):
+            dowody.append(f"PID {numer}, pod którym działał uruchamiający Claude, należy już do innego programu.")
+        rekord = self.po_id.get(uuid) if uuid else None
+        if rekord is not None and _zapisana_jako_zakonczona(rekord):
+            dowody.append(f"Sesja Claude{' „' + rekord['nazwa'] + '”' if rekord.get('nazwa') else ''} jest zapisana jako zakończona.")
+        if dowody:
+            return Wlasnosc(self._opis_zapisanej(uuid, STAN_ZAKONCZONA) if uuid else None, STAN_ZAKONCZONA, " ".join(dowody))
+        sesja = self._opis_zapisanej(uuid, STAN_NIEZNANA) if uuid else None
+        return Wlasnosc(sesja, STAN_NIEZNANA, "Nie ma dowodu, że sesja się zakończyła (proces nie ma zmiennych sesji ani żywego rodzica), więc grupy nie można zakończyć.")
 
 
-def _stan_bez_sesji(drzewo: Drzewo, korzen: Proces, zywe: dict[int, dict[str, Any]]) -> str:
-    """Stan grupy, której nie da się przypisać do żadnej sesji, na podstawie przodków.
-
-    Rozłączona: rodzicem jest połączenie SSH bez terminala i bez Claude. Zakończona: proces został osierocony (rodzicem jest init
-    albo menedżer usług konta). Ręczna: ktoś uruchomił go z powłoki albo z SSH z terminalem, więc nie jest pozostałością.
-    """
-    for przodek in drzewo.przodkowie(korzen):
-        tekst = _tekst_polecenia(przodek)
-        if przodek.nazwa == "sshd-session" or tekst.startswith("sshd-session:"):
-            if "@pts" in tekst:
-                return STAN_RECZNA
-            if any(d.claude and d.pid in zywe for d in drzewo.potomkowie(przodek)):
-                return STAN_NIEZNANA
-            return STAN_ROZLACZONA
-        if _program(przodek) == "systemd" or przodek.comm == "systemd" or "/.claude/remote/" in tekst:
-            continue
-        return STAN_RECZNA
-    return STAN_ZAKONCZONA
+def _zapisana_jako_zakonczona(rekord: dict[str, Any]) -> bool:
+    return not rekord.get("aktywna")
 
 
 # --- grupy ----------------------------------------------------------------------------------------------------------------
@@ -384,48 +441,48 @@ def _czlonek(p: Proces) -> dict[str, Any]:
 
 def _grupa(
     k: Kontekst, identyfikator: str, rodzaj: str, nazwa: str, opis: str, czlonkowie: list[Proces], sesja: dict[str, Any] | None,
-    projekt: str | None, waznosc: str | None, stan_sesji: str | None,
+    projekt: str | None, waznosc: str | None, stan_sesji: str | None, powod: str | None = None, serwer_sesji: str | None = None,
 ) -> dict[str, Any]:
     zywi = [p for p in czlonkowie if p.stan != "Z"]
     wiek_s = max((k.teraz_unix() - p.start_s for p in zywi), default=0.0)
     cpu = _cpu_okna(k, czlonkowie)
     zuzycie = _stan_zuzycia(cpu, wiek_s)
-    if stan_sesji == STAN_ROZLACZONA:
-        pozostalosc = wiek_s >= MIN_WIEK_ROZLACZONEJ_S and zuzycie == "bezczynna"
-    else:
-        pozostalosc = stan_sesji == STAN_ZAKONCZONA and wiek_s >= MIN_WIEK_POZOSTALOSCI_S
+    pozostalosc = stan_sesji == STAN_ZAKONCZONA and wiek_s >= MIN_WIEK_POZOSTALOSCI_S
     if pozostalosc:
         stan = "pozostalosc"
-    elif stan_sesji in STANY_POZOSTALOSCI:
+    elif stan_sesji == STAN_ZAKONCZONA:
         stan = "obserwowana"
     elif rodzaj == "sesja":
         stan = "pracuje" if stan_sesji == STAN_AKTYWNA else "bezczynna"
+    elif rodzaj in ("usluga", "kontener"):
+        stan = "pracuje"
     else:
         stan = zuzycie
+    if pozostalosc and powod:
+        powod = f"{powod} Procesy działają od {czas_trwania(wiek_s)}."
     najwieksze = sorted(zywi, key=lambda p: p.pss_b, reverse=True)
     return {
         "id": identyfikator, "rodzaj": rodzaj, "nazwa": nazwa, "opis": opis, "projekt": projekt,
         "waznosc": "pozostalosc" if pozostalosc else waznosc, "stan": stan, "stan_sesji": stan_sesji, "sesja": sesja,
         "od": iso(min((p.start_s for p in zywi), default=None)), "wiek_s": int(wiek_s), **_sumy(czlonkowie), **cpu,
-        "pozostalosc": pozostalosc, "powod": None, "mozna_zakonczyc": False, "blokada": None, "pominiete": 0,
+        "pozostalosc": pozostalosc, "powod": powod, "serwer_sesji": serwer_sesji, "mozna_zakonczyc": False, "blokada": None, "pominiete": 0,
         "czlonkowie": [_czlonek(p) for p in najwieksze[:LIMIT_CZLONKOW_W_LISCIE]],
         "czlonkowie_wszyscy": [[p.pid, p.start] for p in najwieksze[:LIMIT_CZLONKOW_RAZEM]],
         "_procesy": zywi,
     }
 
 
-def _powod_pozostalosci(grupa: dict[str, Any]) -> str:
-    wiek = czas_trwania(grupa["wiek_s"])
-    sesja = grupa["sesja"]
-    nazwa = f"„{sesja['nazwa']}”" if sesja and sesja.get("nazwa") else None
-    if grupa["stan_sesji"] == STAN_ROZLACZONA:
-        return (
-            f"Uruchomiło ją połączenie SSH bez programu Claude, w którym od {wiek} nic się nie dzieje. "
-            "Sesja, do której należała, najpewniej się zakończyła."
-        )
-    if nazwa:
-        return f"Sesja Claude {nazwa}, do której to należało, już się zakończyła. Procesy działają od {wiek}."
-    return f"Sesja Claude, do której to należało, już się zakończyła. Procesy działają od {wiek}."
+def _nazwa_przegladarki(stan_sesji: str, serwer: str | None) -> str:
+    """Nazwa zgodna ze stanem: nie mówi o sesji Claude tam, gdzie jej nie ustalono."""
+    if stan_sesji in (STAN_AKTYWNA, STAN_BEZCZYNNA):
+        return "Przeglądarka sesji Claude"
+    if stan_sesji == STAN_ZAKONCZONA:
+        return "Przeglądarka zakończonej sesji Claude"
+    if stan_sesji == STAN_SSH:
+        return f"Pomocnik sesji z serwera {serwer}" if serwer else "Pomocnik sesji z innego serwera lub komputera"
+    if stan_sesji == STAN_RECZNA:
+        return "Przeglądarka uruchomiona ręcznie"
+    return "Przeglądarka bez ustalonej sesji"
 
 
 def _grupy_przegladarek(k: Kontekst, drzewo: Drzewo, sesje_: Sesje, zajete: set[int]) -> list[dict[str, Any]]:
@@ -436,28 +493,30 @@ def _grupy_przegladarek(k: Kontekst, drzewo: Drzewo, sesje_: Sesje, zajete: set[
         wzieci.update(x.pid for x in drzewo.potomkowie(korzen))
     korzenie += [p for p in drzewo.tabela if _glowny_proces_przegladarki(p) and _poza_uslugami(p) and p.pid not in wzieci and not any(x.pid in wzieci for x in drzewo.przodkowie(p))]
     uchwyty = [p for p in drzewo.tabela if _uchwyt_awarii(p) and _poza_uslugami(p)]
+    # Uchwyt wskazany w argumentach któregokolwiek procesu Chrome należy do tej przeglądarki; dołączamy tylko drugi, niewskazany przez nikogo.
+    nazwane_uchwyty = {int(w) for p in drzewo.tabela if (w := _argument(p, "--crashpad-handler-pid=")) and w.isdigit()}
     grupy = []
     for korzen in korzenie:
         czlonkowie = [korzen, *drzewo.potomkowie(korzen)]
         numery_uchwytow = {int(w) for p in czlonkowie if (w := _argument(p, "--crashpad-handler-pid=")) and w.isdigit()}
         glowne = [p for p in uchwyty if p.pid in numery_uchwytow]
         for uchwyt in uchwyty:
-            if uchwyt not in glowne and uchwyt.pid not in zajete and any(abs(uchwyt.start_s - g.start_s) <= 5 for g in glowne):
+            if uchwyt not in glowne and uchwyt.pid not in zajete and uchwyt.pid not in nazwane_uchwyty and any(abs(uchwyt.start_s - g.start_s) <= 5 for g in glowne):
                 glowne.append(uchwyt)
         czlonkowie += [u for u in glowne if u not in czlonkowie]
         czlonkowie = [p for p in czlonkowie if p.pid not in zajete]
         if not czlonkowie:
             continue
         zajete.update(p.pid for p in czlonkowie)
-        wlasciciel = sesje_.wlasciciel(korzen)
-        stan_sesji = wlasciciel["stan"] if wlasciciel is not None else _stan_bez_sesji(drzewo, korzen, sesje_.zywe)
-        powiazana = wlasciciel is not None or stan_sesji in STANY_POZOSTALOSCI
-        nazwa = "Przeglądarka sesji Claude" if powiazana else "Przeglądarka bez okna"
+        ocena = sesje_.ocen(korzen)
         opis = (
             "Przeglądarka bez okna (Chrome) uruchomiona przez narzędzie Playwright, którego Claude używa do sprawdzania stron. "
             "Każda sesja Claude ma własną; po zakończeniu sesji przeglądarka powinna zniknąć."
         )
-        grupy.append(_grupa(k, f"przegladarka:{korzen.pid}:{korzen.start}", "przegladarka", nazwa, opis, czlonkowie, wlasciciel, "claude", opisy_uslug.WAZNOSC_NARZEDZIE, stan_sesji))
+        grupy.append(_grupa(
+            k, f"przegladarka:{korzen.pid}:{korzen.start}", "przegladarka", _nazwa_przegladarki(ocena.stan, ocena.serwer), opis, czlonkowie, ocena.sesja, "claude",
+            opisy_uslug.WAZNOSC_NARZEDZIE, ocena.stan, ocena.dowod, ocena.serwer,
+        ))
     return grupy
 
 
@@ -471,12 +530,15 @@ def _grupy_sieroty(k: Kontekst, drzewo: Drzewo, sesje_: Sesje, zajete: set[int])
         zbiory.setdefault(wlasciciel if wlasciciel.isdigit() else "nieznany", []).append(p)
     grupy = []
     for wlasciciel, czlonkowie in sorted(zbiory.items()):
-        sesja = sesje_.wlasciciel(czlonkowie[0])
-        if sesja is not None and sesja["stan"] in (STAN_AKTYWNA, STAN_BEZCZYNNA):
+        ocena = sesje_.ocen(czlonkowie[0])
+        if ocena.stan in (STAN_AKTYWNA, STAN_BEZCZYNNA):
             continue
         zajete.update(p.pid for p in czlonkowie)
-        opis = "Programy uruchomione przez sesję Claude Code, której już nie ma (serwery prób, powłoki, narzędzia). Nikt na nie nie czeka."
-        grupy.append(_grupa(k, f"sieroty:{wlasciciel}", "procesy-sesji", "Procesy zakończonej sesji", opis, czlonkowie, sesja, "claude", opisy_uslug.WAZNOSC_NARZEDZIE, STAN_ZAKONCZONA))
+        opis = "Programy uruchomione przez sesję Claude Code (serwery prób, powłoki, narzędzia), której koniec ustala się po zmiennych procesu."
+        nazwa = "Procesy zakończonej sesji" if ocena.stan == STAN_ZAKONCZONA else "Procesy bez ustalonej sesji"
+        grupy.append(_grupa(
+            k, f"sieroty:{wlasciciel}", "procesy-sesji", nazwa, opis, czlonkowie, ocena.sesja, "claude", opisy_uslug.WAZNOSC_NARZEDZIE, ocena.stan, ocena.dowod, ocena.serwer,
+        ))
     return grupy
 
 
@@ -484,13 +546,15 @@ def _grupy_sesji(k: Kontekst, drzewo: Drzewo, sesje_: Sesje, zajete: set[int]) -
     grupy = []
     for pid, sesja in sesje_.zywe.items():
         korzen = drzewo.po_pid[pid]
+        if not _poza_uslugami(korzen):
+            continue
         czlonkowie = [x for x in (korzen, *drzewo.potomkowie(korzen)) if x.pid not in zajete and x.stan != "Z"]
         if not czlonkowie:
             continue
         zajete.update(x.pid for x in czlonkowie)
         nazwa = f"Sesja Claude „{sesja['nazwa']}”" if sesja.get("nazwa") else "Sesja Claude"
         opis = "Rozmowa z asystentem Claude Code: sam program, jego narzędzia i uruchomione przez niego podprocesy."
-        grupy.append(_grupa(k, f"sesja:{korzen.pid}:{korzen.start}", "sesja", nazwa, opis, czlonkowie, sesja, "claude", opisy_uslug.WAZNOSC_NARZEDZIE, sesja["stan"]))
+        grupy.append(_grupa(k, f"sesja:{korzen.pid}:{korzen.start}", "sesja", nazwa, opis, czlonkowie, sesja, "claude", opisy_uslug.WAZNOSC_NARZEDZIE, sesja["stan"], "Rozmowa z Claude Code żyje: proces działa."))
     return grupy
 
 
@@ -526,12 +590,13 @@ def _grupy_kontenerow(k: Kontekst, drzewo: Drzewo, kontenery: dict[str, dict[str
 
 def _oznacz_zakonczalnosc(k: Kontekst, grupa: dict[str, Any], drzewo: Drzewo) -> None:
     """Dla pozostałości: które procesy wolno zakończyć ze strony (te same reguły co przy pojedynczym procesie) i dlaczego grupa jest pozostałością."""
-    grupa["powod"] = _powod_pozostalosci(grupa) if grupa["stan_sesji"] in STANY_POZOSTALOSCI else None
     if not grupa["pozostalosc"]:
         return
     dozwolone, zablokowane = [], []
     for p in grupa["_procesy"]:
         ocena = procesy.ocen_zakonczenie(k, p, drzewo.po_pid)
+        if procesy.zmienne_procesu(k, p).get("DANACO_ZOSTAW") == "1":
+            ocena = procesy.Ocena("Proces ma ustawione DANACO_ZOSTAW=1, czyli właściciel kazał go zostawić.", None, "niskie", "zostaw")
         (dozwolone if ocena.dozwolone and not p.claude else zablokowane).append((p, ocena))
     grupa["mozna_zakonczyc"] = bool(dozwolone)
     grupa["blokada"] = next((o.blokada for _, o in zablokowane if o.blokada), None) if zablokowane and not dozwolone else None
@@ -581,7 +646,7 @@ def szczegoly_dla_strony(k: Kontekst, wynik: dict[str, Any], serwer: str) -> dic
         "serwer": serwer, "zebrano": iso(k.teraz_unix()), "grupy": grupy, "sesje": wynik["sesje"],
         "podsumowanie": podsumowanie(grupy),
         "progi": {
-            "sesja_aktywna_s": SESJA_AKTYWNA_DO_S, "min_obserwacja_s": MIN_OBSERWACJA_S, "min_wiek_pozostalosci_s": MIN_WIEK_POZOSTALOSCI_S, "min_wiek_rozlaczonej_s": MIN_WIEK_ROZLACZONEJ_S,
+            "sesja_aktywna_s": SESJA_AKTYWNA_DO_S, "min_obserwacja_s": MIN_OBSERWACJA_S, "min_wiek_pozostalosci_s": MIN_WIEK_POZOSTALOSCI_S,
             "bezczynna_cpu_proc": BEZCZYNNA_CPU_PROC,
         },
         "projekty": [{"id": projekt or None, "liczba": liczba} for projekt, liczba in projekty.items()],

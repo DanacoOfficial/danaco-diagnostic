@@ -1,7 +1,9 @@
+import json
 import subprocess
 import sys
 import time
 from typing import Any
+from pathlib import Path
 from unittest import mock
 
 from danaco_diagnostic import akcje as modul_akcji
@@ -16,6 +18,7 @@ SPI = "import time; print('gotowy', flush=True); time.sleep(300)"
 UPARTY = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print('gotowy', flush=True); time.sleep(300)"
 PLAYWRIGHT = ["node", "/opt/node/bin/playwright", "mcp", "--headless"]
 CHROME = ["/opt/pw/chromium-1243/chrome-linux64/chrome", "--headless"]
+MARTWY_WLASCICIEL = {"CLAUDE_PID": "4000000"}
 
 
 def czas_rozruchu_systemu() -> int:
@@ -64,7 +67,7 @@ class PodstawaPozostalosci(PodstawaAkcji):
     def przegladarka(self, pomocnik_ppid: int = 1, kod: str = SPI) -> tuple[subprocess.Popen, subprocess.Popen]:
         """Pomocnik `playwright mcp` i jego Chrome jako prawdziwe procesy; zwraca (pomocnik, chrome)."""
         pomocnik, chrome = self.uruchom(kod), self.uruchom(kod)
-        self.wpisz_w_proc(pomocnik, "node", PLAYWRIGHT, ppid=pomocnik_ppid, pss_kb=1000)
+        self.wpisz_w_proc(pomocnik, "node", PLAYWRIGHT, ppid=pomocnik_ppid, pss_kb=1000, srodowisko=MARTWY_WLASCICIEL)
         self.wpisz_w_proc(chrome, "chrome", CHROME, ppid=pomocnik.pid, pss_kb=2000)
         return pomocnik, chrome
 
@@ -76,7 +79,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
     def test_podglad_pokazuje_procesy_pamiec_i_wymaga_wpisania_slowa(self) -> None:
         pomocnik, chrome = self.przegladarka()
         odp = self.przygotuj("zakoncz-pozostalosci", {"wszystkie": True})
-        self.assertIn("Zakończyć 2 procesy (Przeglądarka sesji Claude)", odp["opis"])
+        self.assertIn("Zakończyć 2 procesy (Przeglądarka zakończonej sesji Claude)", odp["opis"])
         self.assertEqual(odp["potwierdzenie_dodatkowe"]["wpisz"], "zakończ")
         self.assertEqual(odp["odwracalne"], "nie")
         etykiety = {s["etykieta"]: s["wartosc"] for s in odp["szczegoly"]}
@@ -171,7 +174,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
     def test_proces_ktory_nie_reaguje_na_prosbe_jest_konczony_silowo(self) -> None:
         upart = self.uruchom(UPARTY)
         grzeczny = self.uruchom()
-        self.wpisz_w_proc(upart, "node", PLAYWRIGHT, ppid=1)
+        self.wpisz_w_proc(upart, "node", PLAYWRIGHT, ppid=1, srodowisko=MARTWY_WLASCICIEL)
         self.wpisz_w_proc(grzeczny, "chrome", CHROME, ppid=upart.pid)
         k = self.kontekst_atrapy()
         plan = zakonczenie_grup.zbuduj_plan(k, {"wszystkie": True})
@@ -187,6 +190,41 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         opis = zakonczenie_grup.opis_wyniku(wynik, plan, 0)
         self.assertIn("zakończono je siłą", opis["komunikat"])
         self.assertEqual(opis["szczegoly"]["silowo"], 1)
+
+    def test_plan_z_podgladu_przezywa_osobny_proces_wykonania(self) -> None:
+        pomocnik, chrome = self.przegladarka()
+        token = self.przygotuj("zakoncz-pozostalosci", {"wszystkie": True})["token"]
+        plik = self.u.katalog_stanu / zakonczenie_grup.PLIK_PLANOW
+        self.assertEqual(plik.stat().st_mode & 0o777, 0o600)
+        # wykonanie w świeżym obiekcie bez pamięci poprzedniego (jak polecenie podpisane uruchomione jako osobny proces)
+        drugi = type(self.akcje)(self.u, self.uw, self.sasiedzi, poprzednia={}, wykonawca=self.wykonawca, korzen=self.korzen)
+        drugi._kontekst = lambda z_kontenerami=False: Kontekst(self.u, drugi.poprzednia, wykonawca=self.wykonawca, korzen=self.korzen, proc=self.proc.korzen)
+        wynik = drugi.wykonaj({"token": token, "haslo": "probne-haslo-123", "potwierdzenie": "zakończ"}, "10.0.0.1")
+        self.assertEqual(wynik["szczegoly"]["zakonczone"], 2)
+        pomocnik.wait(timeout=5)
+        chrome.wait(timeout=5)
+        self.assertNotIn("wszystkie", json.loads(plik.read_text(encoding="utf-8")))
+
+    def test_zombie_i_proces_ktory_zniknal_przed_sygnalem_nie_sa_liczone_jako_zakonczone(self) -> None:
+        pomocnik, chrome = self.przegladarka()
+        zombie = self.uruchom()
+        self.wpisz_w_proc(zombie, "node", PLAYWRIGHT, ppid=1, srodowisko=MARTWY_WLASCICIEL)
+        k = self.kontekst_atrapy()
+        plan = zakonczenie_grup.zbuduj_plan(k, {"wszystkie": True})
+        zombie.kill()
+        for _ in range(50):  # dziecko testu nie jest odbierane, więc zostaje zombie
+            if "Z" in Path(f"/proc/{zombie.pid}/stat").read_text(encoding="utf-8").rsplit(")", 1)[1][:3]:
+                break
+            time.sleep(0.02)
+        self.proc.dodaj(zombie.pid, "node", stan="Z", ppid=1, argv=PLAYWRIGHT, uid=0, start=int(start_procesu(zombie.pid)), cgroup="/user.slice/user-0.slice/session-9.scope", srodowisko=MARTWY_WLASCICIEL)
+        wynik = zakonczenie_grup.zakoncz_zestaw(k, plan.procesy, czas_prosby_s=2.0, czas_sily_s=1.0)
+        self.assertIn(zombie.pid, [p.pid for p in wynik.zniknely])
+        self.assertNotIn(zombie.pid, [p.pid for p in wynik.po_prosbie + wynik.silowo])
+        opis = zakonczenie_grup.opis_wyniku(wynik, plan, 0)
+        self.assertEqual(opis["szczegoly"]["silowo"], 0)
+        self.assertEqual(opis["szczegoly"]["zakonczone"], 2)
+        pomocnik.wait(timeout=5)
+        chrome.wait(timeout=5)
 
     def test_zniknieta_wczesniej_pozycja_nie_psuje_wyniku(self) -> None:
         pomocnik, chrome = self.przegladarka()

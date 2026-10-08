@@ -5,14 +5,17 @@ i tylko te procesy, które wolno zakończyć ze strony (reguły `procesy.ocen_za
 danych i kończy część wspólną z podglądem, rozpoznając proces po numerze i czasie startu; numer użyty przez inny program jest pomijany.
 """
 
+import json
 import os
 import select
 import signal
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any
 
 from . import porzadek, procesy
+from .pliki import zapisz_atomowo
 from .kontekst import Kontekst, bajty_tekst, czas_trwania, liczba_z_nazwa
 from .procesy import Proces
 from .uwierzytelnianie import BladAkcji
@@ -23,6 +26,8 @@ WAZNOSC_PODGLADU_S = 600.0
 LIMIT_WIERSZY_PODGLADU = 60
 LIMIT_PIDOW_W_KOMUNIKACIE = 15
 SLOWO_POTWIERDZENIA = "zakończ"
+PLIK_PLANOW = "plany-pozostalosci.json"
+_BLOKADA_PLANOW = threading.Lock()
 
 
 @dataclass
@@ -47,6 +52,36 @@ class Wynik:
 
 def potwierdzenie(liczba_procesow: int) -> dict[str, str]:
     return {"wpisz": SLOWO_POTWIERDZENIA, "tekst": f"Aby potwierdzić zakończenie {liczba_z_nazwa(liczba_procesow, 'procesu', 'procesów', 'procesów')}, wpisz słowo: {SLOWO_POTWIERDZENIA}"}
+
+
+def _wczytaj_plany(k: Kontekst) -> dict[str, Any]:
+    try:
+        dane = json.loads((k.ustawienia.katalog_stanu / PLIK_PLANOW).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return dane if isinstance(dane, dict) else {}
+
+
+def zapisz_plan(k: Kontekst, klucz: str, klucze: frozenset[tuple[int, str]]) -> None:
+    """Zapamiętuje numery i czasy startu procesów z podglądu na dysku (0600): wykonanie bywa osobnym procesem (polecenie podpisane przez SSH)."""
+    teraz = time.time()
+    with _BLOKADA_PLANOW:
+        plany = {n: v for n, v in _wczytaj_plany(k).items() if isinstance(v, dict) and teraz - float(v.get("czas", 0)) <= WAZNOSC_PODGLADU_S}
+        plany[klucz] = {"czas": teraz, "procesy": sorted([pid, start] for pid, start in klucze)}
+        zapisz_atomowo(k.ustawienia.katalog_stanu / PLIK_PLANOW, json.dumps(plany), 0o600)
+
+
+def pobierz_plan(k: Kontekst, klucz: str) -> frozenset[tuple[int, str]] | None:
+    """Plan z podglądu (jednorazowo: po odczycie znika); None, gdy go nie ma albo wygasł."""
+    teraz = time.time()
+    with _BLOKADA_PLANOW:
+        plany = _wczytaj_plany(k)
+        wpis = plany.pop(klucz, None)
+        if wpis is not None:
+            zapisz_atomowo(k.ustawienia.katalog_stanu / PLIK_PLANOW, json.dumps(plany), 0o600)
+    if not isinstance(wpis, dict) or teraz - float(wpis.get("czas", 0)) > WAZNOSC_PODGLADU_S:
+        return None
+    return frozenset((int(pid), str(start)) for pid, start in wpis.get("procesy", []))
 
 
 def klucz_celu(cel: dict[str, Any]) -> str:
@@ -153,6 +188,10 @@ def zakoncz_zestaw(k: Kontekst, do_zakonczenia: list[Proces], czas_prosby_s: flo
                 os.close(uchwyt)
                 wynik.inny_program.append(p)
                 continue
+            if biezacy.stan == "Z":
+                os.close(uchwyt)
+                wynik.zniknely.append(p)
+                continue
             uchwyty[uchwyt] = p
         for uchwyt, p in list(uchwyty.items()):
             wyslano = _wyslij(uchwyt, signal.SIGTERM)
@@ -160,7 +199,7 @@ def zakoncz_zestaw(k: Kontekst, do_zakonczenia: list[Proces], czas_prosby_s: flo
                 wynik.odmowa.append(p)
                 del uchwyty[uchwyt]
             elif wyslano is False:
-                wynik.po_prosbie.append(p)
+                wynik.zniknely.append(p)
                 del uchwyty[uchwyt]
         gotowe = _czekaj(uchwyty, czas_prosby_s)
         wynik.po_prosbie += [p for uchwyt, p in uchwyty.items() if uchwyt in gotowe]

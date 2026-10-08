@@ -80,7 +80,7 @@ class TestOpisowUslug(unittest.TestCase):
         self.assertIn("systemd-run", opis.tekst)
 
     def test_opis_z_systemd_traci_przedrostek_marki_i_jest_skrocony(self) -> None:
-        opis = opisy_uslug.opisz_usluge("danaco-nexus-2-cos.service", "Danaco Nexus 2.0 — " + "bardzo długi opis " * 20)
+        opis = opisy_uslug.opisz_usluge("danaco-lex-cos.service", "Danaco — " + "bardzo długi opis " * 20)
         self.assertLessEqual(len(opis.tekst), opisy_uslug.MAKS_DLUGOSC_OPISU + 1)
         self.assertTrue(opis.tekst.startswith("Bardzo"))
 
@@ -96,6 +96,22 @@ class TestOpisowUslug(unittest.TestCase):
         wiersz = "{ path=/usr/bin/node ; argv[]=/usr/bin/node /danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/app.js ; ignore_errors=no }"
         self.assertEqual(uslugi.katalog_uslugi({"WorkingDirectory": "", "ExecStart": wiersz}), "/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/app.js")
         self.assertIsNone(uslugi.katalog_uslugi({"ExecStart": "{ path=/usr/bin/true ; argv[]=/usr/bin/true }"}))
+
+    def test_poprawione_opisy_i_ważność(self) -> None:
+        def opis(nazwa: str):
+            return opisy_uslug.opisz_usluge(nazwa, "Techniczny opis angielski z jednostki")
+        self.assertEqual(opis("danaco-nexus-build-safeguard.service").projekt, "nexus-2.0")
+        self.assertIn("sieć będzie gotowa", opis("systemd-networkd-wait-online.service").tekst)
+        self.assertIn("nieudany rozruch", opis("grub-initrd-fallback.service").tekst)
+        self.assertIn("zegar", opis("sysstat.service").tekst)
+        self.assertIn("zamykaniu", opis("unattended-upgrades.service").tekst)
+        self.assertEqual(opis("danaco-kopia-zrzuty.service").waznosc, WAZNOSC_SYSTEM)
+        for para in (("danaco-kosz-czysc", "danaco-kosze"), ("danaco-claude-code-najnowsza", "danaco-claude-code-pilnuj"), ("danaco-poczta-cert", "danaco-poczta-logi")):
+            self.assertNotEqual(opis(para[0] + ".service").tekst, opis(para[1] + ".service").tekst)
+        for nazwa in ("danaco-nexus-2-qdrant-staging", "danaco-nexus-2-postgres-ci", "danaco-nexus-przedsionek", "danaco-nexus-home-przedsionek", "danaco-nexus-2-runners-nft"):
+            tekst = opis(nazwa + ".service").tekst
+            self.assertNotIn("Techniczny", tekst, nazwa)
+            self.assertEqual(tekst.count(". "), 0, nazwa)
 
 
 if __name__ == "__main__":

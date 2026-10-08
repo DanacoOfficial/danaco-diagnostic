@@ -16,6 +16,7 @@ CLAUDE = ["/home/admin/.claude/remote/ccd-cli/2.1.286", "--output-format", "stre
 PLAYWRIGHT = ["node", "/opt/node/bin/playwright", "mcp", "--headless", "--isolated"]
 CHROME = ["/opt/pw/chromium-1243/chrome-linux64/chrome", "--headless", "--user-data-dir=/tmp/profil"]
 GODZINA = 3600
+MARTWY_WLASCICIEL = {"CLAUDE_PID": "4000000"}
 
 
 def napis_czasu(sekundy_temu: float) -> str:
@@ -151,7 +152,7 @@ class TestPozostalosci(PodstawaPorzadku):
         self.assertEqual(sorted(p.pid for p in grupa["_do_zakonczenia"]), [40, 41, 42, 500])
 
     def test_swiezo_osierocona_grupa_jeszcze_nie_jest_pozostaloscia(self) -> None:
-        self.przegladarka(40, ppid=1, wiek_s=300)
+        self.przegladarka(40, ppid=1, wiek_s=300, srodowisko=MARTWY_WLASCICIEL)
         _, wynik = self.policz()
         grupa = self.grupa(wynik, "przegladarka:40")
         self.assertEqual(grupa["stan_sesji"], "zakonczona")
@@ -159,38 +160,98 @@ class TestPozostalosci(PodstawaPorzadku):
         self.assertEqual(grupa["stan"], "obserwowana")
         self.assertFalse(grupa["mozna_zakonczyc"])
 
-    def test_pomocnik_pod_ssh_bez_terminala_to_pozostalosc_dopiero_po_kilku_godzinach(self) -> None:
+    def test_pomocnik_pod_zywym_ssh_to_pomocnik_sesji_z_serwera_i_nigdy_pozostalosc(self) -> None:
         self.dodaj(30, "sshd-session", ["sshd-session: admin@notty"], ppid=1, wiek_s=20 * GODZINA)
-        self.przegladarka(31, ppid=30, wiek_s=16 * GODZINA)
+        self.przegladarka(31, ppid=30, wiek_s=16 * GODZINA, srodowisko={"SSH_CONNECTION": "10.77.0.1 51234 10.77.0.2 22"})
         self.dodaj(50, "sshd-session", ["sshd-session: admin@notty"], ppid=1, wiek_s=3 * GODZINA)
-        self.przegladarka(51, ppid=50, wiek_s=2 * GODZINA, pid_uchwytu=501)
-        _, wynik = self.policz()
+        self.przegladarka(51, ppid=50, wiek_s=2 * GODZINA, pid_uchwytu=501, srodowisko={"SSH_CONNECTION": "203.0.113.9 4000 10.77.0.2 22"})
+        k = self.kontekst(ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"]}]), self.proc)
+        tabela = procesy.odczytaj_tabele(k)
+        k.tabela_procesow = tabela
+        sesje.podlacz(k)
+        wynik = porzadek.oblicz(k, tabela)
         dawna = self.grupa(wynik, "przegladarka:31")
-        self.assertEqual(dawna["stan_sesji"], "rozlaczona")
-        self.assertTrue(dawna["pozostalosc"])
-        self.assertIn("połączenie SSH", dawna["powod"])
-        niedawna = self.grupa(wynik, "przegladarka:51")
-        self.assertEqual(niedawna["stan_sesji"], "rozlaczona")
-        self.assertFalse(niedawna["pozostalosc"])
+        self.assertEqual((dawna["stan_sesji"], dawna["pozostalosc"], dawna["serwer_sesji"]), ("ssh", False, "danaco-server"))
+        self.assertEqual(dawna["nazwa"], "Pomocnik sesji z serwera danaco-server")
+        self.assertIn("żywe połączenie SSH", dawna["powod"])
+        self.assertFalse(dawna["mozna_zakonczyc"])
+        obcy = self.grupa(wynik, "przegladarka:51")
+        self.assertEqual((obcy["stan_sesji"], obcy["pozostalosc"], obcy["serwer_sesji"]), ("ssh", False, "203.0.113.9"))
 
-    def test_pomocnik_pod_ssh_z_terminalem_albo_z_zywym_claude_nie_jest_pozostaloscia(self) -> None:
+    def test_pomocnik_pod_ssh_z_terminalem_to_uruchomienie_reczne(self) -> None:
         self.dodaj(30, "sshd-session", ["sshd-session: admin@pts/3"], ppid=1, wiek_s=20 * GODZINA)
         self.przegladarka(31, ppid=30, wiek_s=16 * GODZINA)
-        self.dodaj(50, "sshd-session", ["sshd-session: admin@notty"], ppid=1, wiek_s=20 * GODZINA)
-        self.dodaj(55, "2.1.286", CLAUDE, ppid=50, wiek_s=GODZINA)
-        self.przegladarka(51, ppid=50, wiek_s=16 * GODZINA, pid_uchwytu=501)
         _, wynik = self.policz()
         reczna = self.grupa(wynik, "przegladarka:31")
-        self.assertEqual((reczna["stan_sesji"], reczna["pozostalosc"]), ("reczna", False))
-        nieznana = self.grupa(wynik, "przegladarka:51")
-        self.assertEqual((nieznana["stan_sesji"], nieznana["pozostalosc"]), ("nieznana", False))
+        self.assertEqual((reczna["stan_sesji"], reczna["pozostalosc"], reczna["nazwa"]), ("reczna", False, "Przeglądarka uruchomiona ręcznie"))
 
     def test_przegladarka_uruchomiona_z_powloki_nie_jest_pozostaloscia(self) -> None:
         self.dodaj(30, "bash", ["bash"], ppid=1, wiek_s=20 * GODZINA)
         self.przegladarka(31, ppid=30, wiek_s=16 * GODZINA)
         _, wynik = self.policz()
         grupa = self.grupa(wynik, "przegladarka:31")
-        self.assertEqual((grupa["stan_sesji"], grupa["pozostalosc"], grupa["nazwa"]), ("reczna", False, "Przeglądarka bez okna"))
+        self.assertEqual((grupa["stan_sesji"], grupa["pozostalosc"]), ("reczna", False))
+
+    def test_osierocony_proces_bez_zmiennych_sesji_ma_stan_nieznana_i_nie_da_sie_go_zakonczyc(self) -> None:
+        self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA)
+        _, wynik = self.policz()
+        grupa = self.grupa(wynik, "przegladarka:40")
+        self.assertEqual((grupa["stan_sesji"], grupa["pozostalosc"], grupa["mozna_zakonczyc"]), ("nieznana", False, False))
+        self.assertEqual(grupa["nazwa"], "Przeglądarka bez ustalonej sesji")
+        self.assertIn("Nie ma dowodu", grupa["powod"])
+        self.assertNotIn("_do_zakonczenia", grupa)
+
+    def test_dowod_konca_to_martwy_lub_przejety_numer_wlasciciela_albo_zakonczona_sesja(self) -> None:
+        self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA, srodowisko=MARTWY_WLASCICIEL)
+        self.dodaj(60, "bash", ["bash"], ppid=1, wiek_s=5 * GODZINA)  # numer 60 żyje, ale to nie Claude
+        self.przegladarka(70, ppid=1, wiek_s=16 * GODZINA, srodowisko={"CLAUDE_PID": "60"}, pid_uchwytu=502)
+        _, wynik = self.policz()
+        martwy = self.grupa(wynik, "przegladarka:40")
+        self.assertTrue(martwy["pozostalosc"])
+        self.assertIn("już nie działa", martwy["powod"])
+        przejety = self.grupa(wynik, "przegladarka:70")
+        self.assertTrue(przejety["pozostalosc"])
+
+    def test_claude_w_jednostce_systemd_chroni_przegladarke_w_osobnym_zakresie(self) -> None:
+        self.dodaj(10, "2.1.286", CLAUDE, wiek_s=20 * GODZINA, cgroup="/system.slice/danaco-nexus-worker.service")
+        self.przegladarka(11, ppid=10, wiek_s=16 * GODZINA)
+        _, wynik = self.policz()
+        grupa = self.grupa(wynik, "przegladarka:11")
+        self.assertIn(grupa["stan_sesji"], ("aktywna", "bezczynna"))
+        self.assertFalse(grupa["pozostalosc"])
+        self.assertEqual([g["id"] for g in wynik["grupy"] if g["rodzaj"] == "sesja"], [])
+
+    def test_zmienne_sesji_czytane_takze_u_przodkow(self) -> None:
+        self.sesja("2026-10-07-6d66cf5f", UUID_A, "Żywa")
+        self.dodaj(10, "2.1.286", [*CLAUDE, f"--resume={UUID_A}"], wiek_s=20 * GODZINA)
+        # powłoka narzędzia Claude osierocona w drzewie, ale ze zmienną żywego właściciela; przeglądarka jest jej dzieckiem
+        self.dodaj(20, "bash", ["bash"], ppid=1, wiek_s=10 * GODZINA, srodowisko={"CLAUDE_PID": "10"})
+        self.przegladarka(21, ppid=20, wiek_s=10 * GODZINA)
+        self.dodaj(30, "bash", ["bash"], ppid=1, wiek_s=10 * GODZINA, srodowisko={"CLAUDE_CODE_SESSION_ID": UUID_A})
+        self.przegladarka(31, ppid=30, wiek_s=10 * GODZINA, pid_uchwytu=501)
+        self.sesja("2026-10-06-aaaaaaaa", UUID_B, "Zamknięta", stan="zakończona (other)", ostatni_slad_s=20 * GODZINA)
+        self.dodaj(40, "sh", ["sh"], ppid=1, wiek_s=10 * GODZINA, srodowisko={"CLAUDE_CODE_SESSION_ID": UUID_B})
+        self.przegladarka(41, ppid=40, wiek_s=10 * GODZINA, pid_uchwytu=502)
+        _, wynik = self.policz()
+        for pomocnik in ("przegladarka:21", "przegladarka:31"):
+            grupa = self.grupa(wynik, pomocnik)
+            self.assertEqual((grupa["stan_sesji"], grupa["pozostalosc"]), ("aktywna", False), pomocnik)
+            self.assertEqual(grupa["sesja"]["id"], UUID_A)
+        # przodek żyje i nie jest ani Claude, ani SSH: uruchomienie ręczne, nigdy pozostałość
+        self.assertFalse(self.grupa(wynik, "przegladarka:41")["pozostalosc"])
+
+    def test_danaco_zostaw_chroni_cala_grupe_i_pojedyncze_procesy(self) -> None:
+        self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA, srodowisko={**MARTWY_WLASCICIEL, "DANACO_ZOSTAW": "1"})
+        self.przegladarka(70, ppid=1, wiek_s=16 * GODZINA, srodowisko=MARTWY_WLASCICIEL, pid_uchwytu=502)
+        zostawiony = self.proc.korzen / "72" / "environ"
+        zostawiony.write_bytes(b"DANACO_ZOSTAW=1\0")
+        _, wynik = self.policz()
+        chroniona = self.grupa(wynik, "przegladarka:40")
+        self.assertEqual((chroniona["stan_sesji"], chroniona["pozostalosc"]), ("reczna", False))
+        czesciowa = self.grupa(wynik, "przegladarka:70")
+        self.assertTrue(czesciowa["pozostalosc"])
+        self.assertEqual(sorted(p.pid for p in czesciowa["_do_zakonczenia"]), [70, 71, 502])
+        self.assertEqual(czesciowa["pominiete"], 1)
 
     def test_przegladarka_w_usludze_albo_kontenerze_nie_tworzy_grupy_sesji(self) -> None:
         self.dodaj(60, "node", PLAYWRIGHT, ppid=1, wiek_s=16 * GODZINA, cgroup="/system.slice/danaco-nexus-worker.service")
@@ -310,7 +371,7 @@ class TestStanISzczegoly(PodstawaPorzadku):
     def test_dolacz_dopisuje_podsumowanie_stan_sesji_i_zachowuje_male_pole(self) -> None:
         self.sesja("2026-10-07-6d66cf5f", UUID_A, "Diagnostyka", readme="## Cel\nPrzegląd.\n")
         self.dodaj(10, "2.1.286", [*CLAUDE, f"--resume={UUID_A}"], wiek_s=2 * GODZINA)
-        self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA)
+        self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA, srodowisko=MARTWY_WLASCICIEL)
         self.dodaj(90, "baza", ["baza"], ppid=1, wiek_s=GODZINA, cgroup="/system.slice/baza.service", pss_kb=4000)
         self.dodaj(91, "baza", ["baza"], ppid=90, wiek_s=GODZINA, cgroup="/system.slice/baza.service", pss_kb=1000)
         k = self.kontekst(ustawienia_probne(self.katalog), self.proc)
@@ -351,7 +412,7 @@ class TestStanISzczegoly(PodstawaPorzadku):
         }
         porzadek.dolacz(k, stan)
         znacznik = stan["pamiec"]["najwieksze"][0]["porzadek"]
-        self.assertEqual((znacznik["nazwa"], znacznik["stan"], znacznik["stan_sesji"], znacznik["sesja"]), ("Przeglądarka sesji Claude", "pozostalosc", "zakonczona", "Zamknięta"))
+        self.assertEqual((znacznik["nazwa"], znacznik["stan"], znacznik["stan_sesji"], znacznik["sesja"]), ("Przeglądarka zakończonej sesji Claude", "pozostalosc", "zakonczona", "Zamknięta"))
         self.assertNotIn("porzadek", stan["pamiec"]["najwieksze"][1])
         self.assertEqual(stan["procesy"]["sieroty"][0]["porzadek"], znacznik)
         self.assertEqual(stan["procesy"]["zombie"][0]["rodzic"]["porzadek"], znacznik)
@@ -359,7 +420,7 @@ class TestStanISzczegoly(PodstawaPorzadku):
         self.assertLess(len(json.dumps(znacznik)), 200)
 
     def test_szczegoly_uzywaja_zapamietanego_wyniku_a_bez_niego_licza_od_nowa(self) -> None:
-        self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA)
+        self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA, srodowisko=MARTWY_WLASCICIEL)
         k = self.kontekst(ustawienia_probne(self.katalog), self.proc)
         wynik = porzadek.szczegoly(k)
         self.assertEqual(wynik["podsumowanie"]["pozostalosci"]["grupy"], 1)
@@ -370,7 +431,7 @@ class TestStanISzczegoly(PodstawaPorzadku):
         self.assertEqual(porzadek.szczegoly(k), {"zapamietane": True})
 
     def test_wiek_grupy_i_czas_od_uruchomienia(self) -> None:
-        self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA)
+        self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA, srodowisko=MARTWY_WLASCICIEL)
         _, wynik = self.policz()
         grupa = self.grupa(wynik, "przegladarka:40")
         self.assertAlmostEqual(grupa["wiek_s"], 16 * GODZINA, delta=5)

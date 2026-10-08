@@ -64,6 +64,7 @@ USLUGI_SYSTEMOWE: tuple[tuple[str, str, str, str], ...] = (
     ("rsyslog.service", "system", S, "Zapisuje komunikaty systemu do plików dziennika."),
     ("systemd-journald.service", "system", S, "Zbiera i przechowuje dzienniki systemu."),
     ("systemd-logind.service", "system", S, "Obsługuje logowania użytkowników i ich sesje."),
+    ("systemd-networkd-wait-online.service", "system", S, "Przy starcie czeka, aż sieć będzie gotowa, żeby usługi zależne od sieci nie ruszyły za wcześnie."),
     ("systemd-networkd*.service", "system", S, "Ustawia sieć serwera."),
     ("systemd-resolved.service", "system", S, "Zamienia nazwy domen na adresy (DNS)."),
     ("systemd-udevd.service", "system", S, "Rozpoznaje urządzenia i dyski podłączone do serwera."),
@@ -79,14 +80,14 @@ USLUGI_SYSTEMOWE: tuple[tuple[str, str, str, str], ...] = (
     ("ModemManager.service", "system", N, "Obsługa modemów mobilnych; na serwerze zwykle niepotrzebna."),
     ("fwupd.service", "system", N, "Aktualizacje oprogramowania sprzętowego urządzeń."),
     ("epmd.service", "system", S, "Pośrednik Erlanga; potrzebują go programy napisane w Erlangu, np. RabbitMQ."),
-    ("unattended-upgrades.service", "system", S, "Samoczynnie instaluje poprawki bezpieczeństwa systemu."),
+    ("unattended-upgrades.service", "system", S, "Wariant usługi działający przy zamykaniu serwera: dokańcza trwające aktualizacje przed wyłączeniem. Same aktualizacje uruchamia zegar systemu."),
     ("uuidd.service", "system", S, "Tworzy unikalne identyfikatory dla programów."),
     ("veeam*.service", "system", S, "Agent kopii zapasowych Veeam."),
     ("ufw.service", "system", S, "Zapora sieciowa serwera."),
     ("apparmor.service", "system", S, "Wczytuje profile bezpieczeństwa, które ograniczają programy."),
     ("snapd.apparmor.service", "system", S, "Wczytuje profile bezpieczeństwa pakietów snap."),
     ("snapd*.service", "system", N, "Obsługa pakietów snap."),
-    ("sysstat.service", "system", N, "Zbiera statystyki obciążenia serwera."),
+    ("sysstat.service", "system", N, "Znacznik resetu statystyk obciążenia przy starcie; same dane zbiera zegar (timer) sysstat."),
     ("cloud-*.service", "system", S, "Pierwsza konfiguracja serwera przy uruchomieniu (cloud-init)."),
     ("zfs-*.service", "system", S, "Obsługa systemu plików ZFS."),
     ("open-iscsi.service", "system", S, "Łączenie z dyskami w sieci (iSCSI)."),
@@ -106,6 +107,7 @@ USLUGI_SYSTEMOWE: tuple[tuple[str, str, str, str], ...] = (
     ("setvtrgb.service", "system", S, "Ustawia kolory konsoli."),
     ("dmesg.service", "system", S, "Zapisuje komunikaty jądra z początku uruchamiania."),
     ("e2scrub_reap.service", "system", S, "Sprząta po sprawdzaniu systemu plików ext4."),
+    ("grub-initrd-fallback.service", "system", S, "Wykrywa nieudany rozruch serwera, żeby system mógł wrócić do poprzedniego jądra."),
     ("grub*.service", "system", S, "Zapisuje, że serwer uruchomił się poprawnie."),
     ("finalrd.service", "system", S, "Przygotowuje zamknięcie serwera."),
     ("blk-availability.service", "system", S, "Pilnuje dostępności dysków przy zamykaniu serwera."),
@@ -144,13 +146,20 @@ REGULY_DANACO: tuple[tuple[str, str, str, str | None], ...] = (
     ("danaco-vrack*", "infrastruktura", S, "Tunel prywatnej sieci łączącej serwery."),
     ("danaco-zapora-docker.service", "infrastruktura", S, "Zapora chroniąca porty kontenerów."),
     ("danaco-poczta.service", "poczta", P, "Serwer poczty e-mail Danaco."),
-    ("danaco-poczta-*", "poczta", N, "Obsługa pomocnicza poczty: certyfikat i sprzątanie dzienników."),
-    ("danaco-claude-code-*", "claude", N, "Pilnuje instalacji i wydań Claude Code na kontach serwera."),
+    ("danaco-poczta-cert.service", "poczta", N, "Kopiuje certyfikat poczty z magazynu Caddy dla serwera poczty."),
+    ("danaco-poczta-logi.service", "poczta", N, "Sprząta dzienniki poczty starsze niż 30 dni."),
+    ("danaco-poczta-*", "poczta", N, "Obsługa pomocnicza poczty."),
+    ("danaco-claude-code-najnowsza.service", "claude", N, "Pobiera najnowsze wydanie Claude Code dla kont serwera (kanał „latest”)."),
+    ("danaco-claude-code-pilnuj.service", "claude", N, "Pilnuje, żeby instalacja Claude Code na kontach admin i agent nie została uszkodzona ani podmieniona."),
+    ("danaco-claude-code-*", "claude", N, "Obsługa instalacji Claude Code na kontach serwera."),
     ("danaco-sesje-*", "claude", N, "Sprząta zapisy zakończonych sesji Claude Code."),
     ("danaco-sieroty-*", "claude", N, "Kończy procesy pozostawione po zamkniętych sesjach Claude Code."),
     ("danaco-wtyczki-*", "claude", N, "Synchronizuje kopię wtyczek Claude Code."),
     ("danaco-powiadom@*", "infrastruktura", N, "Wysyła powiadomienie o awarii wskazanej usługi; uruchamia się tylko w razie awarii."),
-    ("danaco-kosz*", "infrastruktura", N, "Kosz serwera: opróżnianie i uzgadnianie z katalogami projektów."),
+    ("danaco-kosz-czysc.service", "infrastruktura", N, "Opróżnia kosz serwera z wpisów starszych niż doba."),
+    ("danaco-kosze.service", "infrastruktura", N, "Uzgadnia kosze serwera z katalogami projektów, żeby skasowane pliki trafiały do właściwego kosza."),
+    ("danaco-kosz*", "infrastruktura", N, "Kosz serwera: porządkowanie wpisów."),
+    ("danaco-kopia-zrzuty.service", "infrastruktura", S, "Zapisuje zrzuty baz danych przed nocną kopią poza serwer; bez nich kopia nie ma spójnych baz."),
     ("danaco-kopia*", "infrastruktura", N, "Kopie zapasowe przed nocnym zgraniem poza serwer."),
     ("danaco-porzadek-*", "infrastruktura", N, "Sprawdza porządek w katalogach: opisy, wykazy i nazwy."),
     ("danaco-programy-*", "infrastruktura", N, "Odbudowuje indeks katalogu programów serwera."),
@@ -164,6 +173,16 @@ REGULY_DANACO: tuple[tuple[str, str, str, str | None], ...] = (
     ("danaco-group-*", "danaco-group", P, None),
 )
 
+OPISY_NEXUSA_2: dict[str, str] = {
+    "indeks-python": "Lokalny indeks pakietów Pythona używany przy budowie Nexusa 2.0.",
+    "languagetool": "Sprawdzanie pisowni i gramatyki tekstów w bramce wydań Nexusa 2.0.",
+    "postgres-ci": "Baza PostgreSQL do testów automatycznych (CI) Nexusa 2.0.",
+    "postgres-staging": "Baza PostgreSQL środowiska testowego (przedsionków) Nexusa 2.0.",
+    "postgres-ci-cleanup": "Usuwa testowe bazy CI starsze niż 6 godzin.",
+    "qdrant-staging": "Baza wiedzy Qdrant środowiska testowego Nexusa 2.0.",
+    "runners-nft": "Reguły sieciowe, które odcinają wykonawców testów Nexusa od usług serwera.",
+    "releases-intake-cleanup": "Sprząta porzucone przesyłki w skrzynce wydań Nexusa 2.0.",
+}
 PRZYROSTKI_SRODOWISK_TESTOWYCH = ("przedsionek", "staging", "ci", "cleanup")
 
 
@@ -226,16 +245,18 @@ def nazwa_projektu(projekt: str | None) -> str | None:
 def _nexus_1(nazwa: str, opis_systemd: str | None) -> Opis | None:
     reszta = nazwa.removeprefix("danaco-nexus-").removesuffix(".service")
     testowe = reszta.endswith("-przedsionek") or reszta == "przedsionek"
-    podstawa = reszta.removesuffix("-przedsionek")
+    podstawa = reszta.removesuffix("-przedsionek") if reszta != "przedsionek" else ""
     waznosc, tekst = None, None
+    if reszta == "przedsionek":
+        return Opis("nexus-1.0", N, "Środowisko testowe Nexusa (test.danaco-nexus.pl), na którym sprawdza się zmiany przed publikacją.")
     for skladnik, waznosc_skladnika, opis in SKLADNIKI_NEXUSA:
         if podstawa == skladnik:
             waznosc, tekst = waznosc_skladnika, opis
             break
     if waznosc is None:
-        waznosc, tekst = N, _z_opisu_systemd(opis_systemd)
+        waznosc, tekst = N, "Składnik Nexusa."
     if testowe:
-        return Opis("nexus-1.0", N, f"Środowisko testowe (przedsionek) Nexusa. {tekst}" if tekst else "Środowisko testowe (przedsionek) Nexusa.")
+        return Opis("nexus-1.0", N, f"Wersja testowa (przedsionek): {tekst[0].lower() + tekst[1:]}")
     return Opis("nexus-1.0", waznosc, tekst)
 
 
@@ -250,11 +271,12 @@ def opisz_usluge(jednostka: str, opis_systemd: str | None = None, katalog: str |
         return Opis("nexus-1.0", N if testowa else P, f"Usługi Nexus One etapu {etap}: konta, synchronizacja i aktualizacje aplikacji.")
     if jednostka.startswith("danaco-nexus-2-powiadom@"):
         return Opis("nexus-2.0", N, "Wysyła powiadomienie o awarii wskazanej usługi Nexusa 2.0; uruchamia się tylko w razie awarii.")
+    if jednostka == "danaco-nexus-build-safeguard.service":
+        return Opis("nexus-2.0", N, "Zabezpiecza pracę w toku nad Nexusem 2.0: zapisuje ją w repozytorium (commit i wysłanie gałęzi roboczej).")
     if jednostka.startswith("danaco-nexus-2-"):
         reszta = jednostka.removeprefix("danaco-nexus-2-").removesuffix(".service")
         testowa = any(reszta.endswith(p) or p in reszta.split("-") for p in PRZYROSTKI_SRODOWISK_TESTOWYCH)
-        tekst = _z_opisu_systemd(opis_systemd)
-        return Opis("nexus-2.0", N, tekst or ("Środowisko testowe Nexusa 2.0." if testowa else "Składnik budowanego Nexusa 2.0."))
+        return Opis("nexus-2.0", N, OPISY_NEXUSA_2.get(reszta) or ("Środowisko testowe Nexusa 2.0." if testowa else "Składnik budowanego Nexusa 2.0."))
     for wzorzec, projekt, waznosc, tekst in REGULY_DANACO:
         if fnmatchcase(jednostka, wzorzec):
             return Opis(projekt, waznosc, tekst or _z_opisu_systemd(opis_systemd))

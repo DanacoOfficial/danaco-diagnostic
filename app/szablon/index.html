@@ -1845,9 +1845,9 @@ OPISY.stanySesjiClaude = {
   aktywna: "Sesja jest aktywna: w ostatnich 10 minutach zapisała rozmowę albo jej proces zużywał procesor.",
   bezczynna: "Proces Claude działa, ale sesja od dłuższego czasu czeka na użytkownika.",
   zakonczona: "Procesu Claude tej sesji już nie ma.",
-  rozlaczona: "Rodzicem grupy jest połączenie SSH bez programu Claude, więc sesja, do której należała, najpewniej się zakończyła.",
+  ssh: "Grupę uruchomiło żywe połączenie SSH bez terminala: to pomocnik sesji Claude z innego serwera albo komputera. Dopóki połączenie trwa, grupa nie jest pozostałością.",
   reczna: "Grupę uruchomił człowiek z powłoki albo z terminala, a nie sesja Claude, więc nie jest pozostałością.",
-  nieznana: "Nie da się ustalić, do której sesji należy ta grupa.",
+  nieznana: "Nie ma dowodu ani na to, że sesja żyje, ani że się zakończyła, więc strona nie pozwala zakończyć tej grupy.",
 };
 
 /* ---------- Trasy: adresy w części # ---------- */
@@ -3024,7 +3024,7 @@ function zgodneZWymiarami(x, f) {
   return (projekt === "wszystkie" || (x.projekt || "brak") === projekt) && (waznosc === "wszystkie" || (WAZNOSCI[x.waznosc] ? x.waznosc : "brak") === waznosc);
 }
 const STANY_SESJI_CLAUDE = {
-  aktywna: ["ok", "Aktywna"], bezczynna: ["neutralna", "Bezczynna"], zakonczona: ["uwaga", "Zakończona"], rozlaczona: ["uwaga", "Rozłączona"],
+  aktywna: ["ok", "Aktywna"], bezczynna: ["neutralna", "Bezczynna"], zakonczona: ["uwaga", "Zakończona"], ssh: ["info", "Z innego serwera"],
   reczna: ["neutralna", "Uruchomiona ręcznie"], nieznana: ["neutralna", "Sesja nieznana"],
 };
 function plakietkaStanuSesji(stan, bezczynnaOd) {
@@ -3353,7 +3353,10 @@ function opisSesjiGrupy(g) {
   const sesja = g.sesja;
   const stan = g.stan_sesji;
   if (!stan) return { tekst: tekstLub(g.opis, null), opis: tekstLub(g.opis, null) };
-  const bezSesji = { rozlaczona: "Bez sesji Claude (połączenie SSH)", reczna: "Uruchomiona ręcznie", nieznana: "Sesja nieznana" }[stan];
+  const bezSesji = {
+    ssh: g.serwer_sesji ? "Sesja z serwera " + g.serwer_sesji + " (połączenie SSH)" : "Sesja z innego serwera lub komputera (połączenie SSH)",
+    reczna: "Uruchomiona ręcznie", nieznana: "Sesja nieznana",
+  }[stan];
   let tekst = bezSesji;
   if (!tekst) {
     const ostatni = sesja && sesja.ostatnia_aktywnosc ? wiekOd(sesja.ostatnia_aktywnosc) : null;
@@ -3382,7 +3385,7 @@ function wierszGrupyProcesow(g, ctx) {
   return {
     klucz: g.id, klasa: g.pozostalosc ? "problem" : null,
     komorki: {
-      grupa: { tresc: [nazwaGrupyZLinkiem(g, ctx), drugaLinia(sesja.tekst, false, sesja.opis)] },
+      grupa: { tresc: [nazwaGrupyZLinkiem(g, ctx), drugaLinia(sesja.tekst, false, sesja.opis), g.powod && g.rodzaj !== "usluga" && g.rodzaj !== "kontener" ? drugaLinia(g.powod, false, g.powod) : null] },
       stan: { tresc: plakietkaStanuGrupy(g) },
       pamiec: { tresc: [bajty(g.pamiec_b) || "—", h("span", { klasa: "pod-wartoscia" }, ilosc(liczbaLub(g.procesy, 0), "proces", "procesy", "procesów"))] },
       projekt: { tresc: komorkaProjektu(g.projekt) },
