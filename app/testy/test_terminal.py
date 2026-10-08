@@ -214,6 +214,18 @@ class TestZablokowanegoOdbiorcy(PodstawaTerminala):
         policzone = int(re.search(rb"\n\s*(\d+)\s*\r?\ngotowy-2", zbieracz.dane).group(1))
         self.assertEqual(policzone, przyjete_razem, "każdy przyjęty bajt dokładnie raz")
 
+    def test_ctrl_c_przechodzi_mimo_wielkiego_wklejenia_do_powloki_ktora_nie_czyta(self) -> None:
+        identyfikator = self.otworz()
+        zbieracz = self.zbieraj(identyfikator)
+        polozenie = self.wpisz(identyfikator, "stty -echo; sleep 60; echo przerwany-sleep\n", 0)
+        time.sleep(0.5)
+        for _ in range(3):
+            polozenie = self.terminale.wejscie(identyfikator, self.sesja, polozenie, b"z" * terminal.MAKS_WEJSCIE_B)
+        poczatek = time.monotonic()
+        self.terminale.wejscie(identyfikator, self.sesja, polozenie, b"\x03")
+        self.assertLess(time.monotonic() - poczatek, 1.0)
+        self.assertTrue(zbieracz.czekaj_na(b"przerwany-sleep", 10), bytes(zbieracz.dane)[-200:])
+
     def test_wspolbiezne_ponowienia_wygrywa_jedno_a_reszta_dostaje_odmowe_bez_wiszenia(self) -> None:
         identyfikator = self.otworz()
         self.wpisz(identyfikator, "stty raw -echo; sleep 5\n", 0)
