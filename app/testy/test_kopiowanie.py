@@ -6,6 +6,7 @@ import stat
 import subprocess
 import time
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import eksplorator as e
@@ -192,7 +193,7 @@ class TestPrzenoszenia(PodstawaKopiowania):
         self.assertFalse((self.cel / "katalog").exists())
         self.assertEqual(self.tymczasowe(), [])
 
-    def test_montowania_wiazane_tego_samego_dysku(self) -> None:
+    def test_exdev_na_tym_samym_dysku_konczy_sie_kopia_z_usunieciem_zrodla(self) -> None:
         prawdziwe = k.przemianuj_bez_nadpisania
         wywolania = []
 
@@ -202,12 +203,34 @@ class TestPrzenoszenia(PodstawaKopiowania):
                 raise OSError(errno.EXDEV, "Invalid cross-device link", cel)
             prawdziwe(zrodlo, cel)
 
-        with mock.patch.object(k, "przemianuj_bez_nadpisania", zglos_exdev_za_pierwszym_razem), \
-                mock.patch.object(k, "sciezki_jednego_montowania", return_value=(self.k + "/zrodlo/plik.txt", self.k + "/cel/plik.txt")):
+        with mock.patch.object(k, "przemianuj_bez_nadpisania", zglos_exdev_za_pierwszym_razem):
             wynik = self.przenies(self.k + "/zrodlo/plik.txt", self.k + "/cel")
         self.assertEqual(len(wywolania), 2)
-        self.assertNotIn("miedzy_dyskami", wynik)
-        self.assertTrue((self.cel / "plik.txt").exists())
+        self.assertTrue(wynik["miedzy_dyskami"])
+        self.assertEqual(((self.cel / "plik.txt").read_text(encoding="utf-8"), (self.zrodlo / "plik.txt").exists()), ("treść\n", False))
+        self.assertEqual(self.tymczasowe(), [])
+
+    def test_punkt_montowania_nie_jest_przenoszony(self) -> None:
+        punkt = self.k + "/zrodlo/katalog"
+        with mock.patch.object(k, "_odczyt_montowan", return_value=[(1, "/", punkt)]):
+            self.assertEqual(self.kod(self.przenies, punkt, self.k + "/cel"), "punkt-montowania")
+        self.assertEqual((os.listdir(self.cel), (self.zrodlo / "katalog" / "glebiej" / "a.txt").exists()), ([], True))
+
+    def test_katalog_na_innym_urzadzeniu_niz_rodzic_to_punkt_montowania(self) -> None:
+        prawdziwy = os.stat
+
+        def inne_urzadzenie(sciezka, *argumenty, **nazwane):
+            st = prawdziwy(sciezka, *argumenty, **nazwane)
+            if sciezka != "katalog":
+                return st
+            return os.stat_result((st.st_mode, st.st_ino, st.st_dev + 1, st.st_nlink, st.st_uid, st.st_gid, st.st_size, 0, 0, 0))
+
+        with mock.patch.object(k.os, "stat", inne_urzadzenie):
+            self.assertEqual(self.kod(self.przenies, self.k + "/zrodlo/katalog", self.k + "/cel"), "punkt-montowania")
+        self.assertTrue((self.zrodlo / "katalog").exists())
+
+    def test_przeniesienie_zwyklego_katalogu_nie_jest_bledem_punktu_montowania(self) -> None:
+        self.assertEqual(self.przenies(self.k + "/zrodlo/katalog", self.k + "/cel")["status"], "przeniesiono")
 
 
 class TestKopiowania(PodstawaKopiowania):
@@ -288,6 +311,108 @@ class TestKopiowania(PodstawaKopiowania):
         self.assertEqual(wynik["cel"], self.k + "/cel/plik.txt")
         self.assertEqual(self.kod(self.kopiuj, self.k + "/zrodlo/plik.txt", self.k + "/cel", nazwa="../ucieczka"), "nazwa-niepoprawna")
         self.assertFalse((self.katalog / "ucieczka").exists())
+
+
+class TestPodmianyKataloguWTrakcieOperacji(PodstawaKopiowania):
+    """Katalogi są otwierane raz; podmiana ich ścieżki na dowiązanie po otwarciu nie może przekierować operacji."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.obce = self.katalog / "obce"
+        self.obce.mkdir()
+        (self.obce / "plik.txt").write_text("cudzy plik\n", encoding="utf-8")
+
+    def podmien_po_otwarciu(self, katalog: Path) -> Any:
+        """Przy wyborze miejsca docelowego (po otwarciu katalogów) zamienia `katalog` na dowiązanie do katalogu `obce`."""
+        prawdziwa = k.rozwiaz_miejsce
+
+        def z_podmiana(*argumenty, **nazwane):
+            wynik = prawdziwa(*argumenty, **nazwane)
+            os.rename(katalog, str(katalog) + "-prawdziwy")
+            os.symlink(self.obce, katalog)
+            return wynik
+
+        return mock.patch.object(k, "rozwiaz_miejsce", z_podmiana)
+
+    def test_przeniesienie_trafia_do_otwartego_katalogu_a_nie_do_podmienionego(self) -> None:
+        with self.podmien_po_otwarciu(self.cel):
+            wynik = self.przenies(self.k + "/zrodlo/katalog", self.k + "/cel")
+        self.assertEqual(wynik["cel"], self.k + "/cel/katalog")
+        self.assertTrue((self.katalog / "cel-prawdziwy" / "katalog" / "glebiej" / "a.txt").exists())
+        self.assertEqual(sorted(os.listdir(self.obce)), ["plik.txt"])
+
+    def test_kopiowanie_trafia_do_otwartego_katalogu_a_nie_do_podmienionego(self) -> None:
+        with self.podmien_po_otwarciu(self.cel):
+            self.kopiuj(self.k + "/zrodlo/plik.txt", self.k + "/cel")
+        self.assertEqual((self.katalog / "cel-prawdziwy" / "plik.txt").read_text(encoding="utf-8"), "treść\n")
+        self.assertEqual(sorted(os.listdir(self.obce)), ["plik.txt"])
+        self.assertEqual((self.obce / "plik.txt").read_text(encoding="utf-8"), "cudzy plik\n")
+
+    def test_przeniesienie_miedzy_dyskami_trafia_do_otwartego_katalogu(self) -> None:
+        with mock.patch.object(k, "_na_innym_dysku", return_value=True), self.podmien_po_otwarciu(self.cel):
+            self.przenies(self.k + "/zrodlo/katalog", self.k + "/cel")
+        self.assertTrue((self.katalog / "cel-prawdziwy" / "katalog" / "glebiej" / "a.txt").exists())
+        self.assertEqual(sorted(os.listdir(self.obce)), ["plik.txt"])
+        self.assertEqual(self.tymczasowe(), [])
+
+    def test_przenoszony_wpis_pochodzi_z_otwartego_katalogu_nadrzednego(self) -> None:
+        with self.podmien_po_otwarciu(self.zrodlo):
+            self.przenies(self.k + "/zrodlo/plik.txt", self.k + "/cel")
+        self.assertEqual((self.cel / "plik.txt").read_text(encoding="utf-8"), "treść\n")
+        self.assertEqual((self.obce / "plik.txt").read_text(encoding="utf-8"), "cudzy plik\n")
+
+    def test_zamiana_po_podmianie_katalogu_nie_wysyla_obcego_wpisu_do_kosza(self) -> None:
+        (self.cel / "plik.txt").write_text("stary")
+        with self.podmien_po_otwarciu(self.cel):
+            self.assertEqual(self.kod(self.kopiuj, self.k + "/zrodlo/plik.txt", self.k + "/cel", konflikt="zamien"), "plik-zmieniony")
+        self.assertEqual((self.obce / "plik.txt").read_text(encoding="utf-8"), "cudzy plik\n")
+        self.assertEqual((os.listdir(self.kosz), self.tymczasowe()), ([], []))
+
+
+class TestBitowSpecjalnychWKopii(PodstawaKopiowania):
+    def setUp(self) -> None:
+        super().setUp()
+        self.drzewo = self.zrodlo / "drzewo"
+        (self.drzewo / "wew").mkdir(parents=True)
+        for sciezka, tryb in (("suid", 0o4755), ("sgid", 0o2755), ("oba", 0o6755), ("wew/suid", 0o4750), ("zwykly", 0o644)):
+            (self.drzewo / sciezka).write_text("x")
+            os.chmod(self.drzewo / sciezka, tryb)
+        os.chmod(self.drzewo / "wew", 0o2775)
+        os.chmod(self.drzewo, 0o2775)
+        os.chmod(self.zrodlo / "plik.txt", 0o4755)
+
+    def tryby(self, korzen: Path) -> dict[str, int]:
+        return {str(p.relative_to(korzen)): stat.S_IMODE(os.lstat(p).st_mode) for p in sorted(korzen.rglob("*")) if not p.is_symlink()}
+
+    def test_kopia_pliku_i_katalogu_nie_ma_suid_ani_sgid(self) -> None:
+        self.kopiuj(self.k + "/zrodlo/plik.txt", self.k + "/cel")
+        self.kopiuj(self.k + "/zrodlo/drzewo", self.k + "/cel")
+        self.assertEqual(stat.S_IMODE(os.stat(self.cel / "plik.txt").st_mode), 0o755)
+        kopia = self.tryby(self.cel / "drzewo")
+        self.assertEqual({n: t & 0o6000 for n, t in kopia.items()}, {n: 0 for n in kopia})
+        self.assertEqual((kopia["suid"], kopia["oba"], kopia["wew/suid"], kopia["wew"], kopia["zwykly"]), (0o755, 0o755, 0o750, 0o775, 0o644))
+        self.assertEqual(stat.S_IMODE(os.stat(self.cel / "drzewo").st_mode), 0o775)
+
+    def test_zrodlo_zachowuje_bity_specjalne(self) -> None:
+        self.kopiuj(self.k + "/zrodlo/drzewo", self.k + "/cel")
+        self.assertEqual((self.tryby(self.drzewo)["suid"], stat.S_IMODE(os.stat(self.zrodlo / "plik.txt").st_mode)), (0o4755, 0o4755))
+
+    def test_dowiazanie_nie_pozwala_zdjac_bitow_z_obcego_pliku(self) -> None:
+        obcy = self.katalog / "obcy-suid"
+        obcy.write_text("x")
+        os.chmod(obcy, 0o4755)
+        os.symlink(obcy, self.drzewo / "link-do-obcego")
+        self.kopiuj(self.k + "/zrodlo/drzewo", self.k + "/cel")
+        self.assertTrue(os.path.islink(self.cel / "drzewo" / "link-do-obcego"))
+        self.assertEqual(stat.S_IMODE(os.stat(obcy).st_mode), 0o4755)
+
+    def test_przeniesienie_zachowuje_bity_specjalne(self) -> None:
+        self.przenies(self.k + "/zrodlo/plik.txt", self.k + "/cel")
+        self.assertEqual(stat.S_IMODE(os.stat(self.cel / "plik.txt").st_mode), 0o4755)
+
+    def test_zdejmowanie_bitow_ma_termin(self) -> None:
+        with self.assertRaises(TimeoutError):
+            k.zdejmij_bity_specjalne(self.k + "/zrodlo/drzewo", time.monotonic() - 1)
 
 
 class TestTerminuOperacji(PodstawaKopiowania):

@@ -205,10 +205,10 @@ class TestPakowaniaDoZip(PrzypadekZKatalogiem):
     def test_plik_ktory_zniknal_w_trakcie_jest_pomijany(self) -> None:
         prawdziwy = z._zapisz_plik
 
-        def zapisz_po_usunieciu(archiwum, wpis, termin):
+        def zapisz_po_usunieciu(archiwum, korzen_fd, wpis, termin):
             if wpis.nazwa.endswith("README.txt"):
-                os.unlink(wpis.sciezka)
-            return prawdziwy(archiwum, wpis, termin)
+                os.unlink(self.zrodlo / "README.txt")
+            return prawdziwy(archiwum, korzen_fd, wpis, termin)
 
         with mock.patch.object(z, "_zapisz_plik", zapisz_po_usunieciu):
             self.spakuj(self.k + "/projekt")
@@ -222,3 +222,69 @@ class TestPakowaniaDoZip(PrzypadekZKatalogiem):
         with mock.patch.object(e, "CHRONIONE", frozenset({chroniony})):
             wynik = self.spakuj(self.k + "/cel/ssh")
         self.assertEqual(wynik["cel"], self.k + "/cel/ssh.zip")
+
+    def test_archiwum_trafia_do_otwartego_katalogu_a_nie_do_podmienionego(self) -> None:
+        self.poza.joinpath("obce-archiwum").mkdir()
+        prawdziwa = z.rozwiaz_miejsce
+
+        def z_podmiana(*argumenty, **nazwane):
+            wynik = prawdziwa(*argumenty, **nazwane)
+            os.rename(self.cel, str(self.cel) + "-prawdziwy")
+            os.symlink(self.poza, self.cel)
+            return wynik
+
+        with mock.patch.object(z, "rozwiaz_miejsce", z_podmiana):
+            wynik = self.spakuj(self.k + "/projekt", katalog=self.k + "/cel")
+        self.assertEqual(wynik["cel"], self.k + "/cel/projekt.zip")
+        self.assertTrue(zipfile.is_zipfile(self.katalog / "cel-prawdziwy" / "projekt.zip"))
+        self.assertEqual(sorted(os.listdir(self.poza)), ["obce-archiwum", "sekret.txt"])
+
+    def test_podkatalog_podmieniony_na_dowiazanie_w_trakcie_pakowania_konczy_sie_odmowa(self) -> None:
+        prawdziwa = z._zbierz
+
+        def z_podmiana(*argumenty, **nazwane):
+            wynik = prawdziwa(*argumenty, **nazwane)
+            os.rename(self.zrodlo / "src", self.zrodlo / "src-stary")
+            os.symlink(self.poza, self.zrodlo / "src")
+            return wynik
+
+        with mock.patch.object(z, "_zbierz", z_podmiana):
+            self.assertNotEqual(self.kod(sciezka=self.k + "/projekt"), "")
+        self.assertFalse((self.katalog / "projekt.zip").exists())
+        self.assertEqual(self.tymczasowe(), [])
+
+    def test_wpis_podmieniony_na_dowiazanie_nie_zapisuje_tresci_celu(self) -> None:
+        prawdziwa = z._zbierz
+
+        def z_podmiana(*argumenty, **nazwane):
+            wynik = prawdziwa(*argumenty, **nazwane)
+            os.unlink(self.zrodlo / "README.txt")
+            os.symlink(self.poza / "sekret.txt", self.zrodlo / "README.txt")
+            return wynik
+
+        with mock.patch.object(z, "_zbierz", z_podmiana):
+            self.assertNotEqual(self.kod(sciezka=self.k + "/projekt"), "")
+        self.assertFalse((self.katalog / "projekt.zip").exists())
+
+    def test_zrodlo_w_podmienionym_katalogu_nadrzednym_jest_czytane_z_otwartego(self) -> None:
+        prawdziwa = z.rozwiaz_miejsce
+        (self.poza / "src").mkdir()
+        (self.poza / "src" / "obcy.txt").write_text("obcy")
+
+        def z_podmiana(*argumenty, **nazwane):
+            wynik = prawdziwa(*argumenty, **nazwane)
+            os.rename(self.zrodlo, str(self.zrodlo) + "-prawdziwy")
+            os.symlink(self.poza, self.zrodlo)
+            return wynik
+
+        with mock.patch.object(z, "rozwiaz_miejsce", z_podmiana):
+            self.spakuj(self.k + "/projekt/src", katalog=self.k + "/cel")
+        with zipfile.ZipFile(self.cel / "src.zip") as archiwum:
+            self.assertIn("src/gleboko/a.bin", archiwum.namelist())
+            self.assertNotIn("src/obcy.txt", archiwum.namelist())
+
+    def test_termin_obejmuje_zbieranie_wpisow(self) -> None:
+        with mock.patch.object(z, "LIMIT_PAKOWANIA_S", -1):
+            self.assertEqual(self.kod(sciezka=self.k + "/projekt"), "limit-czasu")
+        self.assertEqual(self.tymczasowe(), [])
+

@@ -4,10 +4,16 @@ Działają jak reszta eksploratora (`danaco-diagnostic pliki <operacja> -`, jako
 Konflikt nazwy w katalogu docelowym rozwiązuje się tak samo jak przy przywracaniu z kosza: `zapytaj` zwraca `status: konflikt`
 z proponowaną nazwą, `nowa-nazwa` dopisuje do nazwy czas operacji, `zamien` wysyła obecny wpis do kosza (gdy nakładka rm go tam
 nie przeniesie, nic nie jest zamieniane). Dowiązania są przenoszone i kopiowane jako dowiązania, kosz jest tylko do odczytu,
-a wpisów chronionych (katalogi systemowe i usług) nie da się przenieść. Przeniesienie na inny dysk to kopia z porównaniem drzewa,
-a dopiero potem usunięcie źródła; zawartość innych montowań wewnątrz katalogu nie jest kopiowana.
+a wpisów chronionych (katalogi systemowe i usług) ani punktów montowania nie da się przenieść. Przeniesienie na inny dysk to kopia
+z porównaniem drzewa, a dopiero potem usunięcie źródła; zawartość innych montowań wewnątrz katalogu nie jest kopiowana.
+
+Katalog źródła i katalog docelowy są otwierane raz (`O_PATH|O_DIRECTORY|O_NOFOLLOW` po rozwiązaniu dowiązań) i wszystkie dalsze
+sprawdzenia oraz operacje (`renameat2`, `cp`, liczenie rozmiaru) idą przez ścieżki `/proc/<pid>/fd/<fd>/…`, które wskazują zawsze
+na ten sam otwarty katalog. Podmiana katalogu na dowiązanie po otwarciu nie przekieruje więc operacji. Sprawdzenia chronionych,
+kosza i „celu w źródle” liczone są na ścieżkach odczytanych z tych deskryptorów.
 """
 
+import contextlib
 import errno
 import os
 import stat
@@ -21,11 +27,12 @@ from .eksplorator import BladPliku, ZasadyKosza
 from .kosz_wpisy import (
     KONFLIKTY,
     Korzen,
+    LIMIT_SPRZATANIA_S,
+    _odczyt_montowan,
     _teraz,
     _usun_na_stale,
     nowa_nazwa,
     przemianuj_bez_nadpisania,
-    sciezki_jednego_montowania,
     skopiuj_obok,
     w_koszu,
     zastap_obecny,
@@ -33,18 +40,95 @@ from .kosz_wpisy import (
 
 OPERACJE = ("przenies", "kopiuj")
 LIMIT_KOPIOWANIA_S = 1800
+LIMIT_USUNIECIA_ZRODLA_S = 90
 PODPOWIEDZ_ZAMIANY = "Wybierz inną nazwę."
 SLOWA_NOWEJ_NAZWY = {"przenies": "przeniesione", "kopiuj": "kopia"}
+FLAGI_KATALOGU = os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+MASKA_BITOW_SPECJALNYCH = stat.S_ISUID | stat.S_ISGID
+SUFIKS_USUNIETEGO = " (deleted)"
+
+
+@dataclass(frozen=True)
+class Katalog:
+    """Otwarty katalog: `rzeczywista` to jego ścieżka bez dowiązań w chwili otwarcia, `dostep` to ścieżki przez deskryptor."""
+
+    fd: int
+    rzeczywista: str
+
+    def dostep(self, nazwa: str | None = None) -> str:
+        podstawa = f"/proc/{os.getpid()}/fd/{self.fd}"
+        return podstawa if nazwa is None else f"{podstawa}/{nazwa}"
+
+    def opis(self, nazwa: str) -> str:
+        return os.path.join(self.rzeczywista, nazwa)
+
+    def zgodny_ze_sciezka(self) -> bool:
+        """Czy ścieżka katalogu nadal prowadzi do tego samego katalogu (przed krokiem, który rozwiązuje ją od nowa)."""
+        try:
+            return os.path.realpath(self.rzeczywista) == self.rzeczywista and os.path.samestat(os.stat(self.rzeczywista), os.fstat(self.fd))
+        except OSError:
+            return False
+
+
+@dataclass(frozen=True)
+class Wpis:
+    katalog: Katalog
+    nazwa: str
+    st: os.stat_result
+
+    @property
+    def sciezka(self) -> str:
+        return self.katalog.opis(self.nazwa)
+
+    @property
+    def dostep(self) -> str:
+        return self.katalog.dostep(self.nazwa)
 
 
 @dataclass(frozen=True)
 class Miejsce:
-    """Gdzie ma trafić wpis: katalog, ostateczna nazwa, pełna ścieżka i czy trzeba wcześniej wysłać do kosza obecny wpis."""
+    """Gdzie ma trafić wpis: katalog, ostateczna nazwa i czy trzeba wcześniej wysłać do kosza obecny wpis."""
 
-    katalog: str
+    katalog: Katalog
     nazwa: str
-    sciezka: str
     zamien: bool
+
+    @property
+    def sciezka(self) -> str:
+        return self.katalog.opis(self.nazwa)
+
+    @property
+    def dostep(self) -> str:
+        return self.katalog.dostep(self.nazwa)
+
+
+def otworz_katalog(stos: contextlib.ExitStack, sciezka: str) -> Katalog:
+    """Otwiera katalog (po rozwinięciu dowiązań) jako stały uchwyt i zamyka go razem ze `stos`."""
+    rozwiazana = os.path.realpath(sciezka)
+    try:
+        fd = os.open(rozwiazana, FLAGI_KATALOGU)
+    except NotADirectoryError as blad:
+        raise BladPliku("nie-katalog", f"{sciezka} nie jest katalogiem.") from blad
+    except FileNotFoundError as blad:
+        raise BladPliku("nie-ma", f"Nie ma katalogu {sciezka}.") from blad
+    except OSError as blad:
+        raise eksplorator._odmowa_systemu(blad, sciezka) from blad
+    stos.callback(os.close, fd)
+    rzeczywista = os.readlink(f"/proc/{os.getpid()}/fd/{fd}")
+    if rzeczywista.endswith(SUFIKS_USUNIETEGO):
+        raise BladPliku("nie-ma", f"Nie ma katalogu {sciezka}.")
+    return Katalog(fd, rzeczywista)
+
+
+def otworz_wpis(stos: contextlib.ExitStack, sciezka: str) -> Wpis:
+    """Wpis (bez rozwijania dowiązania na końcu) razem z otwartym katalogiem nadrzędnym."""
+    katalog = otworz_katalog(stos, os.path.dirname(sciezka))
+    nazwa = os.path.basename(sciezka)
+    try:
+        st = os.stat(nazwa, dir_fd=katalog.fd, follow_symlinks=False)
+    except OSError as blad:
+        raise eksplorator._odmowa_systemu(blad, sciezka) from blad
+    return Wpis(katalog, nazwa, st)
 
 
 def jest_pseudosystemem(p: str) -> bool:
@@ -70,66 +154,65 @@ def nazwa_z_parametrow(parametry: dict[str, Any], domyslna: str) -> str:
     return domyslna if nazwa is None or nazwa == "" else eksplorator.nazwa_pliku(nazwa)
 
 
-def zrodlo_wpisu(parametry: dict[str, Any], korzenie: list[Korzen]) -> tuple[str, os.stat_result]:
-    zrodlo = eksplorator.sciezka(parametry.get("sciezka"))
-    poza_koszem(zrodlo, korzenie)
-    try:
-        return zrodlo, os.lstat(zrodlo)
-    except OSError as blad:
-        raise eksplorator._odmowa_systemu(blad, zrodlo) from blad
+def zrodlo_wpisu(stos: contextlib.ExitStack, parametry: dict[str, Any], korzenie: list[Korzen]) -> Wpis:
+    """Źródło z żądania: otwarte, poza koszem (sprawdzone na ścieżce odczytanej z deskryptora) i niebędące wpisem chronionym."""
+    podane = eksplorator.sciezka(parametry.get("sciezka"))
+    wpis = otworz_wpis(stos, podane)
+    poza_koszem(podane, korzenie)
+    poza_koszem(wpis.sciezka, korzenie)
+    return wpis
 
 
-def katalog_docelowy(tekst: Any, korzenie: list[Korzen]) -> str:
-    katalog = eksplorator.sciezka(tekst)
-    poza_koszem(katalog, korzenie)
-    if not os.path.exists(katalog):
-        raise BladPliku("nie-ma", f"Nie ma katalogu {katalog}.")
-    if not os.path.isdir(katalog):
-        raise BladPliku("nie-katalog", f"{katalog} nie jest katalogiem.")
+def katalog_docelowy(stos: contextlib.ExitStack, tekst: Any, korzenie: list[Korzen]) -> Katalog:
+    podany = eksplorator.sciezka(tekst)
+    katalog = otworz_katalog(stos, podany)
+    poza_koszem(podany, korzenie)
+    poza_koszem(katalog.rzeczywista, korzenie)
     return katalog
 
 
-def _rodzaj(p: str) -> str:
-    st = os.lstat(p)
+def _rodzaj(sciezka: str) -> str:
+    st = os.lstat(sciezka)
     return "katalog" if stat.S_ISDIR(st.st_mode) else "dowiazanie" if stat.S_ISLNK(st.st_mode) else "plik"
 
 
-def rozwiaz_miejsce(katalog: str, nazwa: str, konflikt: str, jest_plikiem: bool, slowo: str) -> Miejsce | dict[str, Any]:
+def rozwiaz_miejsce(katalog: Katalog, nazwa: str, konflikt: str, jest_plikiem: bool, slowo: str) -> Miejsce | dict[str, Any]:
     """Miejsce docelowe albo (`konflikt` = `zapytaj`, gdy nazwa jest zajęta) odpowiedź `status: konflikt` z proponowaną nazwą."""
-    cel = os.path.join(katalog, nazwa)
-    if not os.path.lexists(cel):
-        return Miejsce(katalog, nazwa, cel, False)
+    if not os.path.lexists(katalog.dostep(nazwa)):
+        return Miejsce(katalog, nazwa, False)
     if konflikt == "zapytaj":
-        return {"status": "konflikt", "cel": cel, "cel_typ": _rodzaj(cel),
-                "proponowana_nazwa": nowa_nazwa(nazwa, katalog, jest_plikiem, _teraz(), slowo)}
+        return {"status": "konflikt", "cel": katalog.opis(nazwa), "cel_typ": _rodzaj(katalog.dostep(nazwa)),
+                "proponowana_nazwa": nowa_nazwa(nazwa, katalog.dostep(), jest_plikiem, _teraz(), slowo)}
     if konflikt == "nowa-nazwa":
-        nowa = nowa_nazwa(nazwa, katalog, jest_plikiem, _teraz(), slowo)
-        return Miejsce(katalog, nowa, os.path.join(katalog, nowa), False)
-    return Miejsce(katalog, nazwa, cel, True)
+        return Miejsce(katalog, nowa_nazwa(nazwa, katalog.dostep(), jest_plikiem, _teraz(), slowo), False)
+    return Miejsce(katalog, nazwa, True)
 
 
-def _rzeczywista(p: str) -> str:
-    return os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
-
-
-def sprawdz_zamiane(zrodlo: str, miejsce: Miejsce) -> None:
+def sprawdz_zamiane(zrodlo: Wpis, miejsce: Miejsce) -> None:
     """Zamiana nie może usunąć samego źródła ani katalogu, w którym ono leży."""
     try:
-        wzor, cel = os.lstat(zrodlo), os.lstat(miejsce.sciezka)
+        cel = os.lstat(miejsce.dostep)
     except OSError as blad:
         raise eksplorator._odmowa_systemu(blad, miejsce.sciezka) from blad
-    if (wzor.st_dev, wzor.st_ino) == (cel.st_dev, cel.st_ino):
+    if os.path.samestat(zrodlo.st, cel):
         raise BladPliku("to-samo-miejsce", "Nie można zastąpić wpisu nim samym. Wybierz inną nazwę.")
-    if _rzeczywista(zrodlo).startswith(_rzeczywista(miejsce.sciezka) + "/"):
+    if zrodlo.sciezka.startswith(miejsce.sciezka + "/"):
         raise BladPliku("cel-w-zrodle", "Nie można zastąpić katalogu, w którym leży ten wpis.")
 
 
-def _sprawdz_katalog_docelowy(zrodlo: str, st: os.stat_result, katalog: str) -> None:
+def zastap_wskazany(miejsce: Miejsce, zasady: ZasadyKosza, tymczasowy: str | None) -> None:
+    """Obecny wpis trafia do kosza. Nakładka rm dostaje ścieżkę nazwaną (nie przez deskryptor, bo tylko po niej ocenia, czy
+    wpis trafi do kosza), więc tuż przed tym sprawdzam, że ta ścieżka nadal prowadzi do otwartego katalogu."""
+    if not miejsce.katalog.zgodny_ze_sciezka():
+        if tymczasowy is not None:
+            _usun_na_stale(tymczasowy, LIMIT_SPRZATANIA_S)
+        raise BladPliku("plik-zmieniony", "Katalog docelowy zmienił się w trakcie operacji. Spróbuj jeszcze raz.")
+    zastap_obecny(miejsce.sciezka, zasady, tymczasowy, PODPOWIEDZ_ZAMIANY)
+
+
+def _sprawdz_katalog_docelowy(zrodlo: Wpis, katalog: Katalog) -> None:
     """Katalog nie trafi do własnego wnętrza."""
-    if not stat.S_ISDIR(st.st_mode):
-        return
-    wnetrze, korzen = os.path.realpath(katalog), _rzeczywista(zrodlo)
-    if wnetrze == korzen or wnetrze.startswith(korzen + "/"):
+    if stat.S_ISDIR(zrodlo.st.st_mode) and (katalog.rzeczywista == zrodlo.sciezka or katalog.rzeczywista.startswith(zrodlo.sciezka + "/")):
         raise BladPliku("cel-w-zrodle", "Katalogu nie można umieścić w nim samym ani w jego podkatalogu.")
 
 
@@ -137,94 +220,136 @@ def _zniknelo(zrodlo: str) -> BladPliku:
     return BladPliku("nie-ma", f"Nie ma {zrodlo}.")
 
 
-def _przenies_kopiujac(zrodlo: str, miejsce: Miejsce, zasady: ZasadyKosza) -> dict[str, Any]:
-    tymczasowy = skopiuj_obok(zrodlo, miejsce.katalog, miejsce.nazwa, czynnosc="przenieść", prefiks=".danaco-przenoszenie",
-                              zniknelo=lambda: _zniknelo(zrodlo), jeden_system=True, termin=time.monotonic() + LIMIT_KOPIOWANIA_S)
-    if miejsce.zamien:
-        zastap_obecny(miejsce.sciezka, zasady, tymczasowy, PODPOWIEDZ_ZAMIANY)
+def _na_innym_dysku(zrodlo: Wpis, katalog: Katalog) -> bool:
+    return zrodlo.st.st_dev != os.fstat(katalog.fd).st_dev
+
+
+def sprawdz_punkt_montowania(zrodlo: Wpis) -> None:
+    """Punkt montowania nie jest zwykłym katalogiem: jego przeniesienie na inny dysk skopiowałoby cały system plików i go skasowało."""
+    punkty = {punkt for _, _, punkt in _odczyt_montowan()}
+    if zrodlo.st.st_dev != os.fstat(zrodlo.katalog.fd).st_dev or zrodlo.sciezka in punkty:
+        raise BladPliku("punkt-montowania", f"{zrodlo.sciezka} jest punktem montowania systemu plików, więc nie można go przenieść.")
+
+
+def zdejmij_bity_specjalne(sciezka: str, termin: float) -> None:
+    """Zdejmuje SUID i SGID z kopii pliku lub katalogu i wszystkiego w środku; idzie przez deskryptory, bez rozwijania dowiązań."""
+    flagi_pliku = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
     try:
-        przemianuj_bez_nadpisania(tymczasowy, miejsce.sciezka)
+        korzen = os.open(sciezka, flagi_pliku)
     except OSError as blad:
-        _usun_na_stale(tymczasowy)
-        raise eksplorator._odmowa_systemu(blad, miejsce.sciezka) from blad
-    wynik: dict[str, Any] = {"status": "przeniesiono", "sciezka": zrodlo, "cel": miejsce.sciezka, "miedzy_dyskami": True}
+        if blad.errno in (errno.ELOOP, errno.ENXIO):
+            return
+        raise
+    stos = [korzen]
     try:
-        _usun_na_stale(zrodlo)
+        while stos:
+            if time.monotonic() > termin:
+                raise TimeoutError("zdejmowanie bitów specjalnych trwa zbyt długo")
+            fd = stos.pop()
+            try:
+                tryb = os.fstat(fd).st_mode
+                if tryb & MASKA_BITOW_SPECJALNYCH and (stat.S_ISREG(tryb) or stat.S_ISDIR(tryb)):
+                    os.fchmod(fd, stat.S_IMODE(tryb) & ~MASKA_BITOW_SPECJALNYCH)
+                if not stat.S_ISDIR(tryb):
+                    continue
+                with os.scandir(fd) as elementy:
+                    nazwy = [e.name for e in elementy]
+                for nazwa in nazwy:
+                    try:
+                        stos.append(os.open(nazwa, flagi_pliku, dir_fd=fd))
+                    except OSError as blad:
+                        if blad.errno not in (errno.ELOOP, errno.ENXIO, errno.ENOENT):
+                            raise
+            finally:
+                os.close(fd)
+    finally:
+        for fd in stos:
+            os.close(fd)
+
+
+def _przenies_kopiujac(zrodlo: Wpis, miejsce: Miejsce, zasady: ZasadyKosza, termin: float) -> dict[str, Any]:
+    tymczasowy = skopiuj_obok(zrodlo.dostep, miejsce.katalog.dostep(), miejsce.nazwa, czynnosc="przenieść", prefiks=".danaco-przenoszenie",
+                              zniknelo=lambda: _zniknelo(zrodlo.sciezka), jeden_system=True, termin=termin, katalog_opis=miejsce.katalog.rzeczywista)
+    if miejsce.zamien:
+        zastap_wskazany(miejsce, zasady, tymczasowy)
+    try:
+        przemianuj_bez_nadpisania(tymczasowy, miejsce.dostep)
+    except OSError as blad:
+        _usun_na_stale(tymczasowy, LIMIT_SPRZATANIA_S)
+        raise eksplorator._odmowa_systemu(blad, miejsce.sciezka) from blad
+    wynik: dict[str, Any] = {"status": "przeniesiono", "sciezka": zrodlo.sciezka, "cel": miejsce.sciezka, "miedzy_dyskami": True}
+    try:
+        if os.path.samestat(os.lstat(zrodlo.dostep), zrodlo.st):
+            _usun_na_stale(zrodlo.dostep, LIMIT_USUNIECIA_ZRODLA_S)
     except (OSError, subprocess.TimeoutExpired):
         pass
-    if os.path.lexists(zrodlo):
+    if os.path.lexists(zrodlo.dostep):
         wynik["ostrzezenie"] = "Wpis jest już w nowym miejscu, ale nie udało się całkiem usunąć go ze starego."
     return wynik
 
 
-def _na_innym_dysku(zrodlo: str, katalog: str) -> bool:
-    return os.lstat(zrodlo).st_dev != os.stat(katalog).st_dev
-
-
-def _przenies_wpis(zrodlo: str, miejsce: Miejsce, zasady: ZasadyKosza) -> dict[str, Any]:
+def _przenies_wpis(zrodlo: Wpis, miejsce: Miejsce, zasady: ZasadyKosza, termin: float) -> dict[str, Any]:
     if _na_innym_dysku(zrodlo, miejsce.katalog):
-        return _przenies_kopiujac(zrodlo, miejsce, zasady)
+        return _przenies_kopiujac(zrodlo, miejsce, zasady, termin)
     if miejsce.zamien:
-        zastap_obecny(miejsce.sciezka, zasady, None, PODPOWIEDZ_ZAMIANY)
-    wynik = {"status": "przeniesiono", "sciezka": zrodlo, "cel": miejsce.sciezka}
+        zastap_wskazany(miejsce, zasady, None)
     try:
-        przemianuj_bez_nadpisania(zrodlo, miejsce.sciezka)
-        return wynik
+        przemianuj_bez_nadpisania(zrodlo.dostep, miejsce.dostep)
     except OSError as blad:
         if blad.errno != errno.EXDEV:
             raise eksplorator._odmowa_systemu(blad, miejsce.sciezka) from blad
-    # Dwa montowania wiązane jednego dysku: przeniesienie przez montowanie obejmujące oba miejsca.
-    pary = sciezki_jednego_montowania(zrodlo, miejsce.katalog, miejsce.nazwa)
-    if pary is not None:
-        try:
-            przemianuj_bez_nadpisania(*pary)
-            return wynik
-        except OSError as blad:
-            if blad.errno != errno.EXDEV:
-                raise eksplorator._odmowa_systemu(blad, miejsce.sciezka) from blad
-    return _przenies_kopiujac(zrodlo, Miejsce(miejsce.katalog, miejsce.nazwa, miejsce.sciezka, False), zasady)
+        # Dwa montowania wiązane jednego dysku: tego samego urządzenia, ale bez wspólnego przemianowania; zostaje kopia.
+        return _przenies_kopiujac(zrodlo, Miejsce(miejsce.katalog, miejsce.nazwa, False), zasady, termin)
+    return {"status": "przeniesiono", "sciezka": zrodlo.sciezka, "cel": miejsce.sciezka}
 
 
 def przenies(parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korzen]) -> dict[str, Any]:
-    zrodlo, st = zrodlo_wpisu(parametry, korzenie)
-    eksplorator._chroniona(zrodlo)
-    katalog = katalog_docelowy(parametry.get("katalog"), korzenie)
-    nazwa = nazwa_z_parametrow(parametry, os.path.basename(zrodlo))
-    konflikt = konflikt_z_parametrow(parametry)
-    _sprawdz_katalog_docelowy(zrodlo, st, katalog)
-    if os.path.realpath(os.path.dirname(zrodlo)) == os.path.realpath(katalog) and nazwa == os.path.basename(zrodlo):
-        raise BladPliku("to-samo-miejsce", "Ten wpis już jest w tym katalogu pod tą nazwą.")
-    miejsce = rozwiaz_miejsce(katalog, nazwa, konflikt, not stat.S_ISDIR(st.st_mode), SLOWA_NOWEJ_NAZWY["przenies"])
-    if isinstance(miejsce, dict):
-        return {"sciezka": zrodlo, **miejsce}
-    if miejsce.zamien:
-        sprawdz_zamiane(zrodlo, miejsce)
-    return _przenies_wpis(zrodlo, miejsce, zasady) | ({"zastapiono": True} if miejsce.zamien else {})
+    termin = time.monotonic() + LIMIT_KOPIOWANIA_S
+    eksplorator._chroniona(eksplorator.sciezka(parametry.get("sciezka")))
+    with contextlib.ExitStack() as stos:
+        zrodlo = zrodlo_wpisu(stos, parametry, korzenie)
+        eksplorator._chroniona(zrodlo.sciezka)
+        sprawdz_punkt_montowania(zrodlo)
+        katalog = katalog_docelowy(stos, parametry.get("katalog"), korzenie)
+        nazwa = nazwa_z_parametrow(parametry, zrodlo.nazwa)
+        konflikt = konflikt_z_parametrow(parametry)
+        _sprawdz_katalog_docelowy(zrodlo, katalog)
+        if os.path.samestat(os.fstat(zrodlo.katalog.fd), os.fstat(katalog.fd)) and nazwa == zrodlo.nazwa:
+            raise BladPliku("to-samo-miejsce", "Ten wpis już jest w tym katalogu pod tą nazwą.")
+        miejsce = rozwiaz_miejsce(katalog, nazwa, konflikt, not stat.S_ISDIR(zrodlo.st.st_mode), SLOWA_NOWEJ_NAZWY["przenies"])
+        if isinstance(miejsce, dict):
+            return {"sciezka": zrodlo.sciezka, **miejsce}
+        if miejsce.zamien:
+            sprawdz_zamiane(zrodlo, miejsce)
+        return _przenies_wpis(zrodlo, miejsce, zasady, termin) | ({"zastapiono": True} if miejsce.zamien else {})
 
 
 def kopiuj(parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korzen]) -> dict[str, Any]:
-    zrodlo, st = zrodlo_wpisu(parametry, korzenie)
-    if jest_pseudosystemem(zrodlo):
-        raise BladPliku("nie-plik", f"{zrodlo} leży w systemie pseudoplików, więc nie ma stałej zawartości do skopiowania.")
-    katalog = katalog_docelowy(parametry.get("katalog"), korzenie)
-    nazwa = nazwa_z_parametrow(parametry, os.path.basename(zrodlo))
-    konflikt = konflikt_z_parametrow(parametry)
-    _sprawdz_katalog_docelowy(zrodlo, st, katalog)
-    miejsce = rozwiaz_miejsce(katalog, nazwa, konflikt, not stat.S_ISDIR(st.st_mode), SLOWA_NOWEJ_NAZWY["kopiuj"])
-    if isinstance(miejsce, dict):
-        return {"sciezka": zrodlo, **miejsce}
-    if miejsce.zamien:
-        sprawdz_zamiane(zrodlo, miejsce)
-    tymczasowy = skopiuj_obok(zrodlo, katalog, miejsce.nazwa, czynnosc="skopiować", prefiks=".danaco-kopiowanie",
-                              zniknelo=lambda: _zniknelo(zrodlo), porownaj=False, jeden_system=True, termin=time.monotonic() + LIMIT_KOPIOWANIA_S)
-    if miejsce.zamien:
-        zastap_obecny(miejsce.sciezka, zasady, tymczasowy, PODPOWIEDZ_ZAMIANY)
-    try:
-        przemianuj_bez_nadpisania(tymczasowy, miejsce.sciezka)
-    except OSError as blad:
-        _usun_na_stale(tymczasowy)
-        raise eksplorator._odmowa_systemu(blad, miejsce.sciezka) from blad
-    return {"status": "skopiowano", "sciezka": zrodlo, "cel": miejsce.sciezka, **({"zastapiono": True} if miejsce.zamien else {})}
+    termin = time.monotonic() + LIMIT_KOPIOWANIA_S
+    with contextlib.ExitStack() as stos:
+        zrodlo = zrodlo_wpisu(stos, parametry, korzenie)
+        if jest_pseudosystemem(zrodlo.sciezka):
+            raise BladPliku("nie-plik", f"{zrodlo.sciezka} leży w systemie pseudoplików, więc nie ma stałej zawartości do skopiowania.")
+        katalog = katalog_docelowy(stos, parametry.get("katalog"), korzenie)
+        nazwa = nazwa_z_parametrow(parametry, zrodlo.nazwa)
+        konflikt = konflikt_z_parametrow(parametry)
+        _sprawdz_katalog_docelowy(zrodlo, katalog)
+        miejsce = rozwiaz_miejsce(katalog, nazwa, konflikt, not stat.S_ISDIR(zrodlo.st.st_mode), SLOWA_NOWEJ_NAZWY["kopiuj"])
+        if isinstance(miejsce, dict):
+            return {"sciezka": zrodlo.sciezka, **miejsce}
+        if miejsce.zamien:
+            sprawdz_zamiane(zrodlo, miejsce)
+        tymczasowy = skopiuj_obok(zrodlo.dostep, katalog.dostep(), miejsce.nazwa, czynnosc="skopiować", prefiks=".danaco-kopiowanie",
+                                  zniknelo=lambda: _zniknelo(zrodlo.sciezka), porownaj=False, jeden_system=True, termin=termin,
+                                  katalog_opis=katalog.rzeczywista, po_kopii=lambda sciezka: zdejmij_bity_specjalne(sciezka, termin))
+        if miejsce.zamien:
+            zastap_wskazany(miejsce, zasady, tymczasowy)
+        try:
+            przemianuj_bez_nadpisania(tymczasowy, miejsce.dostep)
+        except OSError as blad:
+            _usun_na_stale(tymczasowy, LIMIT_SPRZATANIA_S)
+            raise eksplorator._odmowa_systemu(blad, miejsce.sciezka) from blad
+        return {"status": "skopiowano", "sciezka": zrodlo.sciezka, "cel": miejsce.sciezka, **({"zastapiono": True} if miejsce.zamien else {})}
 
 
 def wykonaj(operacja: str, parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korzen]) -> dict[str, Any]:
