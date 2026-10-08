@@ -494,3 +494,11 @@ Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez w�
   „connection quota exceeded” tenanta przy jednoczesnym starcie); na obu serwerach `[blksnap] diffStorageMinimum = 20971520`
   w `/etc/veeam/veeam.ini`, moduł przeładowany. Do zrobienia w portalu OVH: rozsunąć harmonogramy, włączyć ponowienia.
   W toku: poprawki odwiedzin (druga runda), G (ponowna weryfikacja), F (poprawki po weryfikacji), pomiar B (czeka na `/haslo`).
+- 08.10.2026 ok. 01:01 UTC, sesja `3c30ede6` (e-kancelaria): wydanie `e042a68` (gałąź `funkcja-alarmy-zewnetrzne`) na obu
+  serwerach przez przedsionek (42/42, `--bez-przegladarki`): kontrole aplikacji z `dane/kontrole/*.json` (alarmy obszaru
+  `kontrola`), push od razu dla alarmów stron i kontroli, powiadomienie „wraca do normy”. Żywe `ustawienia.json` obu serwerów
+  uzupełnione jak pliki startowe (`strony.co_ile_s` 60, zakresy Cloudflare w `dopuszczone_sieci_dns`, na danaco-server cele
+  e-kancelaria.app w `strony.dodatkowe`), usługa uruchomiona ponownie. Próba na żywo 01:03–01:08 UTC (plik
+  `proba-e-kancelaria.json`, cel 127.0.0.1:3999): alarm krytyczny 01:03:15, e-mail i push 01:04:10, „wraca do normy”
+  po 3 min, plik próby usunięty. Kopia ustawień w danaco-serwer-config (`diagnostic/*/diagnostic-config`) jest nieaktualna
+  od wcześniejszych wydań — nie wdrażać jej `danaco-config-wdroz` bez uzgodnienia.
