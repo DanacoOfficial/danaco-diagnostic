@@ -157,7 +157,7 @@ class TestUslugi(PodstawaUslugi):
         usluga = self.nowa("a", wolny_port())
         usluga.start()
         watki = list(usluga._watki)
-        self.assertEqual({w.name.rsplit(":", 1)[0] for w in watki}, {"http-127.0.0.1", "zbieranie", "sasiedzi", "strona"})
+        self.assertEqual({w.name.rsplit(":", 1)[0] for w in watki}, {"http-127.0.0.1", "zbieranie", "sasiedzi", "strony-sprawdzanie", "strona"})
         usluga.zatrzymaj()
         self.assertEqual([w.name for w in watki if w.is_alive()], [])
 
@@ -175,6 +175,29 @@ class TestUslugi(PodstawaUslugi):
         usluga.start()
         zbiorczy = json.loads(self.pobierz(port, "/api/stan")[2])
         self.assertEqual((zbiorczy["akcje_mozliwe"], zbiorczy["akcje_powod"]), (True, None))
+
+    def test_sekcja_stron_i_jej_alarmy_trafiaja_do_stanu_serwera(self) -> None:
+        from danaco_diagnostic.strony_sondy import Wynik
+        caddy = self.katalog / "Caddyfile"
+        caddy.write_text("a.test {\n\treverse_proxy 127.0.0.1:3000\n}\n", encoding="utf-8")
+        strony = {"wlaczone": True, "adresy_wlasne": ["203.0.113.10"], "pliki_caddy": [str(caddy)], "ponowienia": 0, "potwierdzenia": 1}
+        usluga = self.nowa("a", wolny_port(), strony=strony)
+        usluga.monitor_stron._sonda = lambda cel, resolwer, ust, ehlo: Wynik(blad="odmowa")
+        usluga.monitor_stron._resolwer = (usluga.ustawienia.strony.resolwery, mock.Mock(rozwiaz=lambda nazwa, typ: []))
+        usluga.monitor_stron.cykl()
+        usluga._probka()
+        lokalny = usluga._lokalny
+        self.assertTrue(lokalny["strony"]["dostepne"])
+        self.assertEqual([c["id"] for c in lokalny["strony"]["cele"]], ["https:a.test"])
+        alarm = next(a for a in lokalny["alarmy"] if a["obszar"] == "strony")
+        self.assertEqual((alarm["poziom"], alarm["cel"], alarm["id"]), ("krytyczny", "https:a.test", "strony:https:a.test:krytyczny"))
+
+    def test_bez_ustawien_stron_sekcja_mowi_ze_sprawdzanie_jest_wylaczone(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        usluga._probka()
+        self.assertFalse(usluga._lokalny["strony"]["dostepne"])
+        self.assertIn("wyłączone", usluga._lokalny["strony"]["powod"])
+        self.assertFalse([a for a in usluga._lokalny["alarmy"] if a["obszar"] == "strony"])
 
 
 class TestDwochSerwerow(PodstawaUslugi):

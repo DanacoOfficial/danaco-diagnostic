@@ -4,7 +4,7 @@ import time
 from typing import Any
 
 from . import WERSJA_KONTRAKTU, aktualizacje, alarmy, kontenery, kopie, kosz, maszyny, procesy, sesje, siec, system, uslugi, wersja_programu, zadania
-from .kontekst import Kontekst, bezpiecznie, czas_lokalny, iso
+from .kontekst import Kontekst, bezpiecznie, czas_lokalny, iso, niedostepne
 from .sasiedzi import StanSasiada
 from .trend import KROK_S, Trend
 from .ustawienia import Ustawienia
@@ -48,6 +48,7 @@ def zbierz_serwer(k: Kontekst, trend: Trend | None = None) -> dict[str, Any]:
         "sesje": sesje.zbierz(k),
         "kosz": kosz.zbierz(k),
         "kopie": kopie.zbierz(k),
+        "strony": k.sekcja_stron() if k.sekcja_stron is not None else niedostepne("Sprawdzanie stron i usług nie jest uruchomione."),
         "zadania": zadania.zbierz(k),
         "aktualizacje": bezpiecznie("aktualizacje", "Nie udało się odczytać stanu aktualizacji systemu.", lambda: aktualizacje.zbierz(k)),
     }

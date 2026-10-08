@@ -9,8 +9,10 @@ const crypto = require("crypto");
 
 const nasluch = process.argv[2];
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+// Szczegóły stron (szereg czasów odpowiedzi i przerwy) leżą obok pliku stanu: identyfikator celu → serwer sprawdzający → lista dróg.
+const szczegolyStron = JSON.parse(fs.readFileSync(path.join(path.dirname(process.argv[3]), "szczegoly-stron.json"), "utf8"));
 let scenariusz = { przygotuj: "ok", wykonaj: "ok", stan: "ok", sesja: "ok", wygasa_s: 120, dostep: "roznice" };
-let licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
+let licznik = { przygotuj: 0, wykonaj: 0, stan: 0, szczegoly: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
 let numerTokenu = 0;
 // Dostęp: gotowe odpowiedzi „sprawdź dostęp” (wariant wybiera scenariusz.dostep), zapisane z prawdziwego kodu i pilnowane przez test Pythona.
 const DOSTEP_PROBNY = JSON.parse(fs.readFileSync(path.join(__dirname, "dostep-probny.json"), "utf8"));
@@ -285,6 +287,12 @@ http.createServer((zadanie, wynik) => {
     let cialo = null;
     try { cialo = tresc ? JSON.parse(tresc) : null; } catch (blad) { cialo = null; }
     const [adresBezZapytania, zapytanie] = zadanie.url.split("?");
+    if (adresBezZapytania === "/api/strony/szczegoly") {
+      licznik.szczegoly += 1;
+      if (scenariusz.sesja === "wygasla") return odpowiedz(zadanie, wynik, 401, { ok: false, kod: "sesja-wygasla", komunikat: "Zaloguj się, żeby zobaczyć stan serwerów." });
+      if (scenariusz.szczegoly === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Wewnętrzny błąd." });
+      return odpowiedz(zadanie, wynik, 200, { ok: true, szczegoly: szczegolyStron[new URLSearchParams(zapytanie).get("cel")] || {} });
+    }
     if (adresBezZapytania.startsWith("/api/odwiedziny/")) return odwiedzinyStub(zadanie, wynik, adresBezZapytania.slice("/api/odwiedziny/".length), new URLSearchParams(zapytanie || ""));
     if (adresBezZapytania === "/api/pliki/wyslij") {
       const p2 = new URLSearchParams(zapytanie);
@@ -333,7 +341,7 @@ http.createServer((zadanie, wynik) => {
         noweStareKatalogi();
         urzadzeniaPush = [];
         kluczeUrzadzen = [];
-        licznik = { przygotuj: 0, wykonaj: 0, stan: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
+        licznik = { przygotuj: 0, wykonaj: 0, stan: 0, szczegoly: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_stan":
         stan = cialo;

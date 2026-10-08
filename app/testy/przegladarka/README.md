@@ -25,7 +25,7 @@ Konto `admin` przy weryfikacji strony; test jest pomijany w środowisku bez prze
 | `README.md` | ten opis | admin | tak |
 | `scenariusze.cjs` | scenariusze Playwright: trasy, przejścia, listy, układ, jasny wygląd, kroje, okna napraw, dymki, klawiatura, dane, dostępność | admin | tak |
 | `dostep-probny.json` | odpowiedzi „sprawdź dostęp” (warianty nie-zapisany, zgodny, roznice) zapisane z prawdziwego kodu; kształt pilnuje `test_dostep.py` | admin | tak |
-| `stub-api.cjs` | atrapa API usługi (`/api/zdrowie`, `/api/stan`, `/api/akcje/dziennik`, `/api/zadania/szczegoly`, akcje, pliki, kosz, powiadomienia, pakiet edytora `/edytor.js` i `/_plik` do zmiany pliku poza stroną) dla testu na żywo bez prawdziwej usługi; serwuje też stronę i pliki aplikacji, żeby service worker miał kontekst bezpieczny | admin | tak |
+| `stub-api.cjs` | atrapa API usługi (pakiet edytora `/edytor.js` i `/_plik` do zmiany pliku poza stroną, `/api/zdrowie`, `/api/stan`, `/api/akcje/dziennik`, `/api/zadania/szczegoly`, `/api/strony/szczegoly` z pliku `szczegoly-stron.json` obok stanu, akcje, pliki, kosz, powiadomienia) dla testu na żywo bez prawdziwej usługi; serwuje też stronę i pliki aplikacji, żeby service worker miał kontekst bezpieczny | admin | tak |
 | `service-worker.cjs` | test skryptu service workera (push, kliknięcie w powiadomienie, brak połączenia) w Node.js bez przeglądarki; uruchamia go `../test_service_worker.py` | admin | tak |
 
 ## Sprzątanie
