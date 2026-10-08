@@ -19,6 +19,7 @@ import secrets
 import stat
 import subprocess
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -379,24 +380,27 @@ def _usun_na_stale(sciezka: str) -> None:
         _uruchom(["/usr/bin/rm", "-rf", "--", sciezka], LIMIT_USUWANIA_S)
 
 
-def _skopiuj(wpis: Wpis, katalog_docelowy: str, nazwa: str) -> str:
-    """Kopia wpisu obok miejsca docelowego pod nazwą tymczasową (właściciel, prawa, czasy i atrybuty zachowane);
-    zwraca jej ścieżkę. Kopiuje dopiero po sprawdzeniu miejsca i po kopii porównuje drzewo ze źródłem."""
-    st = os.lstat(wpis.sciezka)
+def skopiuj_obok(zrodlo: str, katalog_docelowy: str, nazwa: str, *, czynnosc: str, prefiks: str, zniknelo: Callable[[], BladPliku],
+                 porownaj: bool = True, jeden_system: bool = False, limit_s: int = LIMIT_KOPIOWANIA_S) -> str:
+    """Kopia drzewa obok miejsca docelowego pod nazwą tymczasową (właściciel, prawa, czasy i atrybuty zachowane); zwraca jej
+    ścieżkę. Kopiuje dopiero po sprawdzeniu miejsca; z `porownaj` po kopii porównuje drzewo ze źródłem (niepełna kopia to błąd),
+    z `jeden_system` nie wchodzi na inne systemy plików. `czynnosc` (np. „przywrócić”) trafia do komunikatu o braku miejsca."""
+    st = os.lstat(zrodlo)
     widziane: set[tuple[int, int]] = set()
     potrzeba = zajetosc(st, widziane)
     if stat.S_ISDIR(st.st_mode):
-        potrzeba += rozmiar_drzewa(wpis.sciezka, time.monotonic() + LIMIT_KOPIOWANIA_S, widziane)
+        potrzeba += rozmiar_drzewa(zrodlo, time.monotonic() + limit_s, widziane)
     wolne = os.statvfs(katalog_docelowy)
     if potrzeba + ZAPAS_MIEJSCA_B > wolne.f_bavail * wolne.f_frsize:
-        raise BladPliku("brak-miejsca", f"Za mało miejsca na dysku w {katalog_docelowy}, żeby przywrócić {nazwa}. Zwolnij miejsce i spróbuj jeszcze raz.")
-    tymczasowy = os.path.join(katalog_docelowy, f".danaco-przywracanie-{os.getpid()}-{secrets.token_hex(4)}")
+        raise BladPliku("brak-miejsca", f"Za mało miejsca na dysku w {katalog_docelowy}, żeby {czynnosc} {nazwa}. Zwolnij miejsce i spróbuj jeszcze raz.")
+    tymczasowy = os.path.join(katalog_docelowy, f"{prefiks}-{os.getpid()}-{secrets.token_hex(4)}")
+    polecenie = ["/usr/bin/cp", "-a", "--reflink=auto", *(["--one-file-system"] if jeden_system else []), "--", zrodlo, tymczasowy]
     try:
-        wynik = _uruchom(["/usr/bin/cp", "-a", "--reflink=auto", "--", wpis.sciezka, tymczasowy], LIMIT_KOPIOWANIA_S)
-        if not os.path.lexists(wpis.sciezka):
-            raise _wpis_zniknal()
-        if wynik.returncode != 0 or _odcisk(tymczasowy) != _odcisk(wpis.sciezka):
-            raise BladPliku("kopiowanie-nieudane", f"Nie udało się skopiować {nazwa} na miejsce źródłowe.")
+        wynik = _uruchom(polecenie, limit_s)
+        if not os.path.lexists(zrodlo):
+            raise zniknelo()
+        if wynik.returncode != 0 or (porownaj and _odcisk(tymczasowy) != _odcisk(zrodlo)):
+            raise BladPliku("kopiowanie-nieudane", f"Nie udało się skopiować {nazwa}.")
     except subprocess.TimeoutExpired as blad:
         _usun_na_stale(tymczasowy)
         raise BladPliku("kopiowanie-nieudane", f"Kopiowanie {nazwa} trwa zbyt długo.") from blad
@@ -404,6 +408,10 @@ def _skopiuj(wpis: Wpis, katalog_docelowy: str, nazwa: str) -> str:
         _usun_na_stale(tymczasowy)
         raise
     return tymczasowy
+
+
+def _skopiuj(wpis: Wpis, katalog_docelowy: str, nazwa: str) -> str:
+    return skopiuj_obok(wpis.sciezka, katalog_docelowy, nazwa, czynnosc="przywrócić", prefiks=".danaco-przywracanie", zniknelo=_wpis_zniknal)
 
 
 def _utworz_katalogi(katalog: str, wpis: os.stat_result) -> None:
@@ -442,13 +450,14 @@ def _podziel_nazwe(nazwa: str, jest_plikiem: bool) -> tuple[str, str]:
     return baza, rozszerzenie
 
 
-def nowa_nazwa(nazwa: str, katalog: str, jest_plikiem: bool, teraz: datetime) -> str:
-    """`nazwa (przywrócone 2026-10-07 12-30).ext` w czasie lokalnym Polski; przy zajętej nazwie dopisuje kolejny numer."""
+def nowa_nazwa(nazwa: str, katalog: str, jest_plikiem: bool, teraz: datetime, slowo: str = "przywrócone") -> str:
+    """`nazwa (przywrócone 2026-10-07 12-30).ext` w czasie lokalnym Polski (`slowo` zmienia pierwsze słowo w nawiasie);
+    przy zajętej nazwie dopisuje kolejny numer."""
     znacznik = teraz.astimezone(STREFA_NAZW).strftime("%Y-%m-%d %H-%M")
     baza, rozszerzenie = _podziel_nazwe(nazwa, jest_plikiem)
     numer = 1
     while True:
-        dopisek = f" (przywrócone {znacznik}{'' if numer == 1 else f' {numer}'})"
+        dopisek = f" ({slowo} {znacznik}{'' if numer == 1 else f' {numer}'})"
         wolne_bajty = eksplorator.MAKS_DLUGOSC_NAZWY - len((dopisek + rozszerzenie).encode("utf-8"))
         kandydat = baza.encode("utf-8")[:max(wolne_bajty, 1)].decode("utf-8", "ignore") + dopisek + rozszerzenie
         if not os.path.lexists(os.path.join(katalog, kandydat)):
@@ -481,7 +490,7 @@ def _przywroc_wpis(wpis: Wpis, konflikt: str, zasady: ZasadyKosza, korzenie: lis
     else:
         zrodlo_ruchu, cel_ruchu = pary
     if zamiana:
-        _zastap_obecny(cel, zasady, tymczasowy)
+        zastap_obecny(cel, zasady, tymczasowy)
     try:
         przemianuj_bez_nadpisania(zrodlo_ruchu, cel_ruchu)
     except OSError as blad:
@@ -515,7 +524,7 @@ def _przywroc_kopiujac(wpis: Wpis, cel: str) -> dict[str, Any]:
     return {"status": "przywrocono", "cel": cel}
 
 
-def _zastap_obecny(cel: str, zasady: ZasadyKosza, tymczasowy: str | None) -> None:
+def zastap_obecny(cel: str, zasady: ZasadyKosza, tymczasowy: str | None, podpowiedz: str = "Przywróć wpis pod nową nazwą.") -> None:
     """Obecny plik trafia do kosza (nie jest kasowany); gdyby nakładka nie przeniosła go do kosza, nic nie jest zamieniane."""
     try:
         eksplorator.usun(cel, zasady)
@@ -523,7 +532,7 @@ def _zastap_obecny(cel: str, zasady: ZasadyKosza, tymczasowy: str | None) -> Non
         if tymczasowy is not None:
             _usun_na_stale(tymczasowy)
         if blad.kod == "bez-kosza":
-            raise BladPliku("bez-kosza", f"{cel} nie trafiłby do kosza, więc nie zostanie zamieniony. Przywróć wpis pod nową nazwą.") from blad
+            raise BladPliku("bez-kosza", f"{cel} nie trafiłby do kosza, więc nie zostanie zamieniony. {podpowiedz}") from blad
         raise
 
 
