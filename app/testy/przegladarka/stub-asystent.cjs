@@ -34,7 +34,8 @@ function zdarzenie(wynik, dane) {
 function strumien(zadanie, wynik, naglowki, scenariusz, licznik, cialo) {
   wynik.writeHead(200, Object.assign(naglowki(zadanie), { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" }));
   let zamkniete = false;
-  zadanie.on("close", () => { if (!zamkniete) { zamkniete = true; licznik.przerwano += 1; } });
+  // Zamknięcie odpowiedzi, a nie żądania: w Node żądanie zgłasza „close“ zaraz po odczytaniu treści, a nie przy zerwaniu połączenia.
+  wynik.on("close", () => { if (!zamkniete) { zamkniete = true; licznik.przerwano += 1; } });
   const opoznione = (ms, dzialanie) => setTimeout(() => { if (!zamkniete) dzialanie(); }, ms);
   zdarzenie(wynik, { typ: "start", rozmowa: cialo.rozmowa || "0123456789abcdef" });
   zdarzenie(wynik, { typ: "konto", nazwa: "konto-1" });

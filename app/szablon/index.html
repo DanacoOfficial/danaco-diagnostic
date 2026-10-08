@@ -204,6 +204,11 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
 }
 .przycisk-ikona:hover { border-color: var(--tekst-silny); background: var(--powierzchnia-2); }
 .przycisk-ikona .ikona { width: 18px; height: 18px; }
+/* Na telefonie w nagłówku mieszczą się cztery przyciski (asystent, wylogowanie, odświeżenie, menu) bez przewijania w poziomie. */
+@media (max-width: 479px) {
+  .gora-prawa { gap: 4px; }
+  .gora-prawa .przycisk-ikona { width: 38px; height: 38px; }
+}
 body.niezalogowany #tresc, body.niezalogowany #stopka, body.niezalogowany #baner, body.niezalogowany .nawigacja-glowna,
 body.niezalogowany .gora-prawa, body.niezalogowany #menu { display: none !important; }
 .logowanie { min-height: calc(100vh - var(--wysokosc-gory)); display: flex; align-items: center; padding-block: clamp(32px, 6vw, 72px); background: var(--tlo-pasma); }
@@ -12424,7 +12429,10 @@ function asystRysujMikrofony() {
     przycisk.disabled = ASYST.trwa && !nagrywa;
   }
   for (const przycisk of document.querySelectorAll("[data-asystent-wyslij]")) przycisk.hidden = ASYST.trwa;
-  for (const przycisk of document.querySelectorAll("[data-asystent-zatrzymaj]")) przycisk.hidden = !ASYST.trwa;
+  for (const przycisk of document.querySelectorAll("[data-asystent-zatrzymaj]")) {
+    przycisk.hidden = !ASYST.trwa;
+    przycisk.setAttribute("aria-disabled", ASYST.trwa ? "false" : "true");
+  }
 }
 function asystGlosAudio() {
   if (!ASYST.audio) {
@@ -12802,7 +12810,7 @@ function asystBudujPanel() {
       h("textarea", { id: "asystent-pole", rows: "1", maxlength: String(ASYST_LIMITY.pytanie), placeholder: "Zapytaj o stan serwerów…", enterkeyhint: "send" }),
       h("div", { klasa: "asystent-przyciski" },
         h("button", { type: "button", klasa: "przycisk-ikona asystent-ikona", "data-asystent-mikrofon": "", etykieta: "Powiedz pytanie przez mikrofon", hidden: true, onclick: asystPrzelaczRozmoweGlosowa }, ikona("mikrofon")),
-        h("button", { type: "button", klasa: "przycisk przycisk-obrys", "data-asystent-zatrzymaj": "", hidden: true, onclick: asystZatrzymajOdpowiedz, opis: "Przerywa odpowiedź asystenta. To, co zdążył napisać, zostaje." }, ikona("stop"), "Zatrzymaj"),
+        h("button", { type: "button", klasa: "przycisk przycisk-obrys", "data-asystent-zatrzymaj": "", hidden: true, "aria-disabled": "true", onclick: asystZatrzymajOdpowiedz, opis: "Przerywa odpowiedź asystenta. To, co zdążył napisać, zostaje." }, ikona("stop"), "Zatrzymaj"),
         h("button", { type: "submit", klasa: "przycisk", "data-asystent-wyslij": "", opis: "Wysyła pytanie razem z opisem tego, co masz teraz na ekranie. Enter wysyła, Shift+Enter dodaje nowy wiersz." }, ikona("wyslij"), "Wyślij"))));
   asystPrzygotujFormularz(id("asystent-pole"), id("asystent-formularz"));
   asystPrzygotujUchwyt();
@@ -12826,7 +12834,7 @@ function asystBudujZnaczek() {
       h("div", { klasa: "asystent-przyciski" },
         h("button", { type: "button", klasa: "przycisk-ikona asystent-ikona", "data-asystent-mikrofon": "", etykieta: "Powiedz pytanie przez mikrofon", hidden: true, onclick: asystPrzelaczRozmoweGlosowa }, ikona("mikrofon")),
         asystPrzyciskIkona("panel", "Otwórz panel", "Otwiera pełny panel rozmowy przy prawej krawędzi ekranu.", () => asystZmienTryb("panel", true)),
-        h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", "data-asystent-zatrzymaj": "", hidden: true, onclick: asystZatrzymajOdpowiedz, opis: "Przerywa odpowiedź asystenta." }, "Zatrzymaj"),
+        h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", "data-asystent-zatrzymaj": "", hidden: true, "aria-disabled": "true", onclick: asystZatrzymajOdpowiedz, opis: "Przerywa odpowiedź asystenta." }, "Zatrzymaj"),
         h("button", { type: "submit", klasa: "przycisk przycisk-maly", "data-asystent-wyslij": "", opis: "Wysyła pytanie razem z opisem tego, co masz teraz na ekranie." }, "Wyślij"))));
   asystPrzygotujFormularz(id("asystent-mini-pole"), id("asystent-mini"));
   asystPrzygotujZnaczek();
