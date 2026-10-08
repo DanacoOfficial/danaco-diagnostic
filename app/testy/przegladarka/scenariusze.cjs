@@ -3766,16 +3766,18 @@ async function scenariuszNaglowka(przegladarka) {
       witryny: witryny ? witryny.innerText.replace(/\d+$/, "").trim() : null, tekstStanuWidoczny: !!tekstStanu && tekstStanu.getBoundingClientRect().width > 2,
     };
   });
-  for (const szerokosc of [1024, 1100, 1279, 1280, 1319, 1366, 1920]) {
+  for (const szerokosc of [1024, 1100, 1279, 1280, 1319, 1366, 1399, 1400, 1920]) {
     const ctx = await otworz(przegladarka, { szerokosc });
     await ctx.strona.goto(plik("zywa.html", "#/"));
     await naZywo(ctx.strona);
+    // Najdłuższy napis stanu połączenia, żeby sprawdzić najgorszy przypadek (po minucie przebiegu strona sama pokazuje „Dane nieaktualne”).
+    await ctx.strona.evaluate(() => { document.querySelector("#stan-polaczenia .plakietka-tekst").textContent = "Dane nieaktualne"; });
     const o = await opisProgow(ctx.strona);
     const problemy = await ctx.strona.evaluate(problemyUkladu);
     const kompaktowy = szerokosc < 1280;
     wynik(`nagłówek (${szerokosc} px): siedem tematów w pasku, bez nakładania i przepełnienia, ${kompaktowy ? "wariant kompaktowy" : "pełny wariant"}`,
-      o.tematy === 7 && o.przepelnienie <= 0 && problemy.length === 0 && o.witryny.toLowerCase() === (kompaktowy ? "witryny" : "witryny i ruch") && o.tekstStanuWidoczny === !kompaktowy, JSON.stringify({ o, problemy }));
-    if (szerokosc === 1024 || szerokosc === 1366) await zrzut(ctx.strona, "naglowek-zamkniety-" + szerokosc);
+      o.tematy === 7 && o.przepelnienie <= 0 && problemy.length === 0 && o.witryny.toLowerCase() === (kompaktowy ? "witryny" : "witryny i ruch") && o.tekstStanuWidoczny === (szerokosc >= 1400), JSON.stringify({ o, problemy }));
+    if ([1024, 1280, 1366].includes(szerokosc)) await zrzut(ctx.strona, "naglowek-zamkniety-" + szerokosc);
     await ctx.kontekst.close();
   }
   const waski = await otworz(przegladarka, { szerokosc: 1000 });

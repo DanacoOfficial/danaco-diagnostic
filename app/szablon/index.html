@@ -920,7 +920,8 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 
 /* ---------- Szerokości ---------- */
 /* Progi nagłówka liczą się od jego szerokości, a nie od okna: panel asystenta zawęża stronę o swoją szerokość. Od 1280 px pełny pasek,
-   od 1024 do 1279 px wariant kompaktowy, poniżej 1024 px tylko przycisk panelu. */
+   od 1024 do 1279 px wariant kompaktowy, poniżej 1024 px tylko przycisk panelu; stan połączenia jest samym znaczkiem do 1399 px
+   (długie „Dane nieaktualne” nie mieści się obok siedmiu tematów). */
 .temat-krotki { display: none; }
 @container gora (max-width: 1519px) { .stan-polaczenia-opis { display: none; } }
 @container gora (min-width: 1024px) and (max-width: 1279px) {
@@ -931,6 +932,8 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
   .temat-pelny { display: none; }
   .temat-krotki { display: inline; }
   .gora-prawa { gap: 4px; }
+}
+@container gora (min-width: 1024px) and (max-width: 1399px) {
   .stan-polaczenia .plakietka { padding: 2px 6px; }
   .stan-polaczenia .plakietka-tekst { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
