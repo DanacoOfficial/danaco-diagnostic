@@ -730,6 +730,19 @@ Operacje wykonuje `danaco-diagnostic pliki wlasciwosci-odczyt|wlasciwosci-rozmia
 eksploratora (lokalnie `systemd-run`, na innych serwerach SSH, parametry na standardowym wejściu); serwer docelowy musi mieć wersję programu
 z tą funkcją. Zmiany trafiają do dziennika akcji jako `pliki-przenies`, `pliki-kopiuj`, `pliki-spakuj` (z miejscem docelowym w polu `do`);
 odczyty właściwości i konflikty nazw nie są zapisywane.
+- Katalogi bez wyścigu: katalog źródła i katalog docelowy są otwierane raz (`O_PATH|O_DIRECTORY|O_NOFOLLOW` po rozwinięciu dowiązań), a
+  sprawdzenia (chronione, kosz, cel w źródle) i operacje (`renameat2`, `cp`, liczenie rozmiaru) idą przez `/proc/<pid>/fd/<fd>/…`, więc
+  podmiana katalogu na dowiązanie po otwarciu nie przekieruje operacji. Pakowanie czyta drzewo przez `openat` z `O_NOFOLLOW` na każdym
+  członie; podmiana podkatalogu w trakcie to odmowa. Przed zastąpieniem (wysłaniem obecnego wpisu do kosza przez nakładkę rm, która
+  dostaje ścieżkę nazwaną) program sprawdza, że ścieżka katalogu nadal prowadzi do otwartego katalogu (`plik-zmieniony` w razie różnicy).
+  Kopia nie ma bitów SUID i SGID (zdejmowane z plików i katalogów kopii); przeniesienie zachowuje je, bo to ten sam wpis. Punkt montowania
+  nie jest przenoszony (`punkt-montowania`).
+- Termin: jeden `time.monotonic()` na całą operację (1800 s dla kopiowania i przenoszenia, 900 s dla ZIP) obejmuje liczenie rozmiaru, `cp` i
+  porównanie drzew; po przekroczeniu plik tymczasowy jest usuwany, a odmowa ma kod `limit-czasu`. Na tym serwerze jednostka `systemd-run`
+  dla operacji `przenies`, `kopiuj`, `spakuj`, `wlasciwosci-rozmiar` i `wlasciwosci-suma` dostaje `RuntimeMaxSec` równe limitowi usługi
+  (zabicie klienta `systemd-run` nie zatrzymuje jednostki); na innych serwerach operacja kończy się po własnym terminie.
+- Starsza wersja programu na serwerze docelowym, która nie zna operacji (argparse `invalid choice`), daje odmowę `program-przestarzaly` z
+  komunikatem „Na serwerze X jest starsza wersja programu, która nie zna tej operacji.”
 - Ochrona: przeniesienie i zastąpienie nie dotyczą wpisów chronionych eksploratora (`sciezka-chroniona`); kosz jest tylko do odczytu w obie
   strony (`kosz-tylko-odczyt`, także przez dowiązanie do kosza); katalogu nie da się przenieść ani skopiować do jego wnętrza ani zastąpić
   katalogu, w którym leży (`cel-w-zrodle`); wpis nie zastąpi sam siebie (`to-samo-miejsce`); systemy `/proc`, `/sys`, `/dev` i `/run` nie są

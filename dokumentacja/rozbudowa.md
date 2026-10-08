@@ -396,6 +396,12 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 - Pułapki: `PodstawaSerwera` w testach daje `Dziennik` bez katalogu akcji (historię testuje się po `ustaw_katalog_akcji`); atrapa
   przeglądarkowa musi przesuwać potomków przy zmianie nazwy katalogu, inaczej okno właściwości nie znajdzie plików; `innerText` zamienia
   etykiety przycisków na wielkie litery, więc wyrażenia w scenariuszach na teksty przycisków są bez rozróżniania wielkości.
+- Poprawki po weryfikacji Opus (08.10.2026): archiwum ZIP zawsze 0600 (wcześniej dziedziczyło prawa źródła i właściciela katalogu, co
+  ujawniało pliki 0600 roota); operacje przenoszenia, kopiowania i pakowania przez deskryptory katalogów (TOCTOU); jeden termin operacji i
+  `RuntimeMaxSec`; kopie bez SUID i SGID; odmowa przeniesienia punktu montowania; komunikat o starszej wersji programu; pasek zakładek w
+  telefonie i nazwa w przycisku konfliktu. Do osobnej poprawki zostają istniejące operacje oparte na ścieżkach: `zmien_nazwe`, `wyslij`,
+  `usun` (nakładka rm dostaje ścieżkę), `zapisz`, `katalog` i przywracanie z kosza (`_przywroc_wpis`, `_utworz_katalogi`), a także
+  przypadek zamiany w kopiowaniu (rm i tak rozwiązuje ścieżkę nazwaną; zostaje wąskie okno po sprawdzeniu zgodności).
 - Miejsce na „Otwórz terminal tutaj” (osobna gałąź): zakładka Operacje składa się z listy funkcji sekcji (`SEKCJE_OPERACJI_WL`), więc nowa
   sekcja to jedna funkcja dopisana do listy; przycisku nie ma, dopóki terminal nie istnieje.
 
