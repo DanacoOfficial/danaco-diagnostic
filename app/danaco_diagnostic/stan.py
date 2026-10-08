@@ -3,7 +3,7 @@
 import time
 from typing import Any
 
-from . import WERSJA_KONTRAKTU, aktualizacje, alarmy, kontenery, kontrole_zewnetrzne, kopie, kosz, maszyny, procesy, sesje, siec, system, uslugi, wersja_programu, zadania
+from . import WERSJA_KONTRAKTU, aktualizacje, alarmy, kontenery, kontrole_zewnetrzne, kopie, kosz, maszyny, porzadek, procesy, sesje, siec, system, uslugi, wersja_programu, zadania
 from .kontekst import Kontekst, bezpiecznie, czas_lokalny, iso, niedostepne
 from .sasiedzi import StanSasiada
 from .trend import KROK_S, Trend
@@ -53,6 +53,7 @@ def zbierz_serwer(k: Kontekst, trend: Trend | None = None) -> dict[str, Any]:
         "kontrole": kontrole_zewnetrzne.zbierz(k),
         "aktualizacje": bezpiecznie("aktualizacje", "Nie udało się odczytać stanu aktualizacji systemu.", lambda: aktualizacje.zbierz(k)),
     }
+    bezpiecznie("porzadek", "Nie udało się powiązać procesów z sesjami.", lambda: porzadek.dolacz(k, stan))
     stan["alarmy"] = alarmy.zbierz(k, stan)
     if trend is not None:
         trend.dodaj_jesli_czas(stan)
