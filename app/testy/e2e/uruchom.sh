@@ -6,7 +6,11 @@
 # serwerach i jednostka systemd są usuwane na końcu.
 # Użycie: testy/e2e/uruchom.sh [katalog-na-zrzuty]
 set -euo pipefail
-APLIKACJA=${DANACO_E2E_APLIKACJA:-/danaco-services/danaco-diagnostic/app}
+# Domyślnie wersja zainstalowana: w katalogu głównym serwera (/<serwer>/danaco-services), a na serwerach w układzie
+# sprzed przeprowadzki w /danaco-services.
+ZAINSTALOWANA=/$(hostname -s)/danaco-services/danaco-diagnostic/app
+[ -d "$ZAINSTALOWANA" ] || ZAINSTALOWANA=/danaco-services/danaco-diagnostic/app
+APLIKACJA=${DANACO_E2E_APLIKACJA:-$ZAINSTALOWANA}
 ZRZUTY=${1:-${TMPDIR:-/tmp}}
 PORT=9195
 JEDNOSTKA=danaco-diagnostic-e2e
