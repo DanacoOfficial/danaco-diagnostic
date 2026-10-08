@@ -52,11 +52,21 @@ async function otworz(przegladarka, opcje = {}) {
     viewport: { width: opcje.szerokosc || 1366, height: opcje.wysokosc || 900 }, locale: "pl-PL", timezoneId: "Europe/Warsaw",
     colorScheme: opcje.schemat || "light", reducedMotion: opcje.ruch || "no-preference",
     ...(opcje.userAgent ? { userAgent: opcje.userAgent } : {}),
+    ...(opcje.dotyk ? { hasTouch: true, isMobile: opcje.szerokosc < 800 } : {}),
   });
   if (!opcje.bezSesji) {
     await kontekst.addInitScript(() => { try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ } });
   }
   const strona = await kontekst.newPage();
+  // Po wczytaniu strony przeglądarka zgłasza kursor w punkcie (0, 0), czyli nad nagłówkiem, więc panel nawigacji wysuwa się nad treść; po każdym wczytaniu kursor wraca na margines.
+  for (const nazwa of ["goto", "reload"]) {
+    const oryginal = strona[nazwa].bind(strona);
+    strona[nazwa] = async (...argumenty) => {
+      const odpowiedz = await oryginal(...argumenty);
+      await strona.mouse.move(4, 300);
+      return odpowiedz;
+    };
+  }
   const bledy = [];
   strona.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !IGNOROWANE_BLEDY.test(m.text())) bledy.push(m.text()); });
   strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
@@ -255,22 +265,14 @@ function problemyUkladu() {
     const naglowekWidoczny = glowna && widoczny(glowna) && glowna.closest("thead").getBoundingClientRect().height > 1;
     if (naglowekWidoczny && glowna.getBoundingClientRect().width < 150) wynik0.push("ściśnięta kolumna główna " + idTabeli + " " + Math.round(glowna.getBoundingClientRect().width) + " px");
   }
-  const gora = [...document.querySelectorAll("#gora .logo, #gora .gora-nazwa, #gora .nawigacja-link, #gora .stan-polaczenia .plakietka, #gora .stan-polaczenia-opis, #gora .przycisk-ikona")].filter(widoczny);
-  // Pozycje przewijanej nawigacji, które wystają poza jej ramkę, są przycięte i niewidoczne, więc nie mogą nakładać się na sąsiadów.
-  const nawigacja = document.querySelector("#gora .nawigacja-glowna");
-  const widocznyProstokat = (el) => {
-    const r = el.getBoundingClientRect();
-    if (!nawigacja || !nawigacja.contains(el)) return r;
-    const n = nawigacja.getBoundingClientRect();
-    return { left: Math.max(r.left, n.left), right: Math.min(r.right, n.right), top: Math.max(r.top, n.top), bottom: Math.min(r.bottom, n.bottom) };
-  };
+  const gora = [...document.querySelectorAll("#gora .logo, #gora .nawigacja-link, #gora .stan-polaczenia .plakietka, #gora .stan-polaczenia-opis, #gora .przycisk-ikona")].filter(widoczny);
   for (let i = 0; i < gora.length; i += 1) {
     for (let j = i + 1; j < gora.length; j += 1) {
-      const a = widocznyProstokat(gora[i]);
-      const b = widocznyProstokat(gora[j]);
+      const a = gora[i].getBoundingClientRect();
+      const b = gora[j].getBoundingClientRect();
       if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) wynik0.push("nakładanie w nagłówku: " + gora[i].className + " i " + gora[j].className);
     }
-    if (widocznyProstokat(gora[i]).right > window.innerWidth) wynik0.push("nagłówek poza ekranem: " + gora[i].className);
+    if (gora[i].getBoundingClientRect().right > window.innerWidth) wynik0.push("nagłówek poza ekranem: " + gora[i].className);
   }
   return wynik0;
 }
@@ -401,10 +403,10 @@ async function scenariuszDymkowIKlawiatury(przegladarka) {
   await czekajNaTytul(strona, /Jak czytać/);
   wynik("klawiatura: znak zapytania otwiera pomoc", (await strona.evaluate(() => location.hash)) === "#/pomoc");
   await strona.setViewportSize({ width: 820, height: 900 });
-  await strona.locator("#przycisk-menu").click();
-  wynik("menu: przycisk menu otwiera listę stron", await strona.locator("#menu").isVisible() && (await strona.locator("#przycisk-menu").getAttribute("aria-expanded")) === "true");
+  await strona.locator("#przycisk-panelu").click();
+  wynik("panel stron: przycisk otwiera panel ze wszystkimi stronami", await strona.locator("#panel-nawigacji").isVisible() && (await strona.locator("#przycisk-panelu").getAttribute("aria-expanded")) === "true");
   await strona.keyboard.press("Escape");
-  wynik("menu: Esc zamyka menu i oddaje fokus", (await strona.locator("#menu").isHidden()) && (await strona.evaluate(() => document.activeElement.id)) === "przycisk-menu");
+  wynik("panel stron: Esc zamyka panel i oddaje fokus", (await strona.locator("#panel-nawigacji").isHidden()) && (await strona.evaluate(() => document.activeElement.id)) === "przycisk-panelu");
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/pamiec"));
   await naZywo(strona);
   await strona.setViewportSize({ width: 400, height: 900 });
@@ -2402,7 +2404,8 @@ async function scenariuszEdytora(przegladarka) {
   wynik("edytor: Zamknij z niezapisanymi zmianami pyta o decyzję", /Masz niezapisane zmiany/.test(await strona.locator("#okno-edytora").innerText()) && (await strona.locator("#okno-edytora button").count()) === 4);
   await strona.locator("#okno-edytora button", { hasText: "Wróć do edycji" }).click();
   wynik("edytor: „Wróć do edycji” zostaje w edytorze z zachowaną treścią", (await strona.locator(".cm-content").count()) === 1 && /zmiana/.test(await trescEdytora(strona)));
-  await strona.locator("#nawigacja-glowna a", { hasText: "Pomoc" }).click();
+  await strona.locator("#przycisk-panelu").click();
+  await strona.locator("#panel-nawigacji a", { hasText: /^Pomoc/ }).click();
   await strona.locator("#okno-edytora[open]").waitFor({ timeout: 4000 });
   wynik("edytor: przejście do innej strony aplikacji też pyta", /\/edycja\//.test(decodeURIComponent(await strona.evaluate(() => location.hash))));
   await strona.keyboard.press("Escape");
@@ -3026,8 +3029,8 @@ async function scenariuszStron(przegladarka) {
   await naZywo(strona);
   const kafelek = (await strona.locator(".kafelek-stron").innerText()).replace(/\s+/g, " ");
   wynik("strony: kafelek na pulpicie mówi, co nie działa", /Strony i usługi/.test(kafelek) && /1 nie działa/.test(kafelek) && /e-kancelaria\.app/.test(kafelek), kafelek);
-  const pozycja = strona.locator(".nawigacja-link", { hasText: /^Strony/ });
-  wynik("strony: pozycja w nawigacji ma znacznik z liczbą niedziałających", /1/.test(await pozycja.innerText()), await pozycja.innerText());
+  const pozycja = strona.locator(".nawigacja-link", { hasText: /^Witryny i ruch/ });
+  wynik("strony: temat „Witryny i ruch” w nawigacji ma znacznik z liczbą niedziałających", /1/.test(await pozycja.innerText()), await pozycja.innerText());
   const alarm = strona.locator("ul.alarmy li.alarm", { hasText: "e-kancelaria.app" }).first();
   wynik("strony: alarm o stronie jest w „Co wymaga uwagi” z linkiem do szczegółów", (await alarm.locator('a[href^="#/strony/"]').count()) === 1, await alarm.innerText());
   await pozycja.click();
@@ -3093,7 +3096,7 @@ async function scenariuszStronBezAwarii(przegladarka) {
   await strona.click("#przycisk-odswiez");
   await strona.waitForFunction(() => /Wszystko działa/.test((document.querySelector(".kafelek-stron") || {}).textContent || ""), null, { timeout: 6000 });
   wynik("strony bez awarii: kafelek mówi, że wszystko działa", /Wszystko działa/.test(await strona.locator(".kafelek-stron").innerText()));
-  wynik("strony bez awarii: pozycja w nawigacji bez znacznika", (await strona.locator(".nawigacja-link", { hasText: /^Strony/ }).locator(".znacznik-liczby").count()) === 0);
+  wynik("strony bez awarii: temat „Witryny i ruch” w nawigacji bez znacznika", (await strona.locator(".nawigacja-link", { hasText: /^Witryny i ruch/ }).locator(".znacznik-liczby").count()) === 0);
   await przejdz(strona, "#/strony");
   wynik("strony bez awarii: nagłówek mówi, że wszystko działa", /Wszystkie strony i usługi firmy działają/.test(await strona.locator("#widok").innerText()));
 
@@ -3134,8 +3137,9 @@ async function scenariuszOdwiedzin(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/"));
   await naZywo(strona);
-  wynik("odwiedziny: pozycja „Odwiedziny” w nawigacji głównej", (await strona.locator("#nawigacja-glowna a", { hasText: "Odwiedziny" }).count()) === 1);
-  await strona.locator("#nawigacja-glowna a", { hasText: "Odwiedziny" }).click();
+  await strona.locator("#przycisk-panelu").click();
+  wynik("odwiedziny: pozycja „Odwiedziny” w panelu stron", (await strona.locator("#panel-nawigacji a", { hasText: /^Odwiedziny/ }).count()) === 1);
+  await strona.locator("#panel-nawigacji a", { hasText: /^Odwiedziny/ }).click();
   await czekajNaTytul(strona, /^Odwiedziny$/);
   await strona.locator(".statystyka").first().waitFor({ timeout: 8000 });
   await strona.locator("#tabela-odw-teraz").waitFor({ timeout: 8000 });
@@ -3146,7 +3150,9 @@ async function scenariuszOdwiedzin(przegladarka) {
   const zmiany = (await strona.locator(".statystyka .zmiana-okresu").allTextContents()).map((t) => t.replace(/\s/g, " "));
   wynik("odwiedziny: liczby pokazują zmianę względem poprzedniego okresu", zmiany.length === 7 && zmiany[0] === "+23% wobec poprzedniego okresu" && zmiany[1] === "+20% wobec poprzedniego okresu" && zmiany[3] === "+15% wobec poprzedniego okresu"
     && zmiany[4] === "+56% wobec poprzedniego okresu" && zmiany[5] === "−8 p.p. wobec poprzedniego okresu" && zmiany[6] === "+23% wobec poprzedniego okresu", zmiany.join(" | "));
-  wynik("odwiedziny: nawigacja zaznacza bieżącą pozycję", (await strona.locator('#nawigacja-glowna a[aria-current="page"]').innerText()).trim().toLowerCase() === "odwiedziny");
+  await strona.locator("#przycisk-panelu").click();
+  wynik("odwiedziny: nawigacja zaznacza bieżący temat i pozycję panelu", (await strona.locator('#nawigacja-glowna a[aria-current="page"]').innerText()).trim().toLowerCase().startsWith("witryny i ruch") && (await strona.locator('#panel-nawigacji .panel-link[aria-current="page"]').innerText()).trim().toLowerCase().startsWith("odwiedziny"));
+  await strona.keyboard.press("Escape");
   const teraz = await strona.locator("#blok-odw-teraz").locator("xpath=ancestor::section[1]").innerText();
   wynik("odwiedziny: „Teraz na stronach” pokazuje wizyty z ostatnich 30 minut", /W ostatnich 30 minutach: wizyt 2, gości 2\./.test(teraz) && (await strona.locator("#tabela-odw-teraz tbody tr").count()) === 2 && /Warszawa, Polska/.test(teraz) && /\/cennik/.test(teraz), teraz.replace(/\s+/g, " "));
   const fakty = await strona.evaluate(() => Object.fromEntries([...document.querySelectorAll(".karta-wazne dl > div")].map((d) => [d.querySelector("dt").textContent, d.querySelector("dd").textContent])));
@@ -3491,6 +3497,408 @@ async function scenariuszOdwiedzinWTelefonie(przegladarka) {
   wynik("telefon: tabele zestawień przechodzą w karty", (await strona.locator('#widok [data-dopasowanie="karty"]').count()) > 0);
   wynik("telefon: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
+}
+
+/* ---------- Nagłówek: tematy główne i panel ze wszystkimi stronami ---------- */
+
+const TEMATY_PASKA = [["pulpit", "Pulpit"], ["serwery", "Serwery"], ["pliki", "Pliki"], ["witryny", "Witryny i ruch"], ["poczta", "Poczta"], ["bezpieczenstwo", "Bezpieczeństwo"], ["narzedzia", "Narzędzia"]];
+const OBSZARY_SERWERA = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "dzienniki", "witryny", "trend", "naprawy"];
+const ZRZUTY = process.env.DANACO_ZRZUTY || null;
+const zrzut = async (strona, nazwa) => { if (ZRZUTY) await strona.screenshot({ path: path.join(ZRZUTY, nazwa + ".png") }); };
+
+// Chwile wejścia kursora, otwarcia, wyjścia i zamknięcia panelu mierzone w przeglądarce, bo opóźnienia to dziesiątki milisekund.
+const zmierzCzasyPanelu = (strona) => strona.evaluate(() => {
+  const gora = document.getElementById("gora");
+  const panel = document.getElementById("panel-nawigacji");
+  window.__czasyPanelu = { wejscie: null, otwarty: null, wyjscie: null, zamkniety: null };
+  gora.addEventListener("pointerenter", () => { window.__czasyPanelu.wejscie = performance.now(); });
+  gora.addEventListener("pointerleave", () => { window.__czasyPanelu.wyjscie = performance.now(); });
+  new MutationObserver(() => { window.__czasyPanelu[panel.hidden ? "zamkniety" : "otwarty"] = performance.now(); }).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+});
+const ukladPanelu = (strona) => strona.evaluate(() => {
+  const panel = document.getElementById("panel-nawigacji");
+  const okno = document.documentElement.clientWidth;
+  const problemy = [];
+  if (document.documentElement.scrollWidth > window.innerWidth) problemy.push("strona " + document.documentElement.scrollWidth + " > " + window.innerWidth);
+  if (panel.scrollWidth > panel.clientWidth + 1) problemy.push("panel " + panel.scrollWidth + " > " + panel.clientWidth);
+  for (const el of panel.querySelectorAll("*")) {
+    if (el.getClientRects().length && el.getBoundingClientRect().right > okno + 1) { problemy.push("poza oknem: " + el.className + " «" + el.textContent.trim().slice(0, 30) + "»"); break; }
+  }
+  const r = panel.getBoundingClientRect();
+  return { problemy, lewy: Math.round(r.left), szerokosc: Math.round(r.width), okno, wysokosc: Math.round(r.height), tlo: getComputedStyle(panel).backgroundColor, animacja: getComputedStyle(panel).animationName };
+});
+
+async function scenariuszNaglowka(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  const panel = strona.locator("#panel-nawigacji");
+  const przycisk = strona.locator("#przycisk-panelu");
+  await strona.goto(plik("zywa.html", "#/"));
+  await naZywo(strona);
+  const serwery = stanBazowy().kolejnosc;
+  const [pierwszy, drugi] = serwery;
+  const tematy = await strona.evaluate(() => [...document.querySelectorAll("#nawigacja-glowna a")].map((a) => [a.getAttribute("data-temat"), a.firstChild.textContent.trim()]));
+  wynik("nagłówek: w pasku tylko tematy główne w ustalonej kolejności", JSON.stringify(tematy) === JSON.stringify(TEMATY_PASKA), JSON.stringify(tematy));
+  wynik("nagłówek: panel jest domyślnie zamknięty, przycisk ma aria-expanded i aria-controls", (await panel.isHidden()) && (await przycisk.getAttribute("aria-expanded")) === "false" && (await przycisk.getAttribute("aria-controls")) === "panel-nawigacji");
+  wynik("nagłówek: na pulpicie bieżący jest temat Pulpit", (await strona.locator('#nawigacja-glowna a[aria-current="page"]').allInnerTexts()).map((t) => t.trim().toLowerCase()).join("|") === "pulpit");
+  await zrzut(strona, "naglowek-1366-zamkniety");
+
+  // Najechanie kursorem na pasek wysuwa panel po ok. 150 ms, zjechanie zamyka go po ok. 250 ms.
+  await zmierzCzasyPanelu(strona);
+  await strona.mouse.move(700, 700);
+  await strona.mouse.move(600, 36);
+  await panel.waitFor({ state: "visible", timeout: 3000 });
+  const czasy1 = await strona.evaluate(() => window.__czasyPanelu);
+  const opoznienieOtwarcia = czasy1.otwarty - czasy1.wejscie;
+  wynik("nagłówek: najechanie na pasek wysuwa panel po krótkim opóźnieniu (ok. 150 ms)", opoznienieOtwarcia >= 100 && opoznienieOtwarcia <= 500, Math.round(opoznienieOtwarcia) + " ms");
+  wynik("nagłówek: otwarty panel ustawia aria-expanded na true", (await przycisk.getAttribute("aria-expanded")) === "true");
+  const uklad = await ukladPanelu(strona);
+  wynik("nagłówek: panel zajmuje całą szerokość okna, ma pełne tło i nie wywołuje przewijania w poziomie", uklad.lewy === 0 && uklad.szerokosc === uklad.okno && !/rgba\(0, 0, 0, 0\)/.test(uklad.tlo) && uklad.problemy.length === 0, JSON.stringify(uklad));
+  wynik("nagłówek: panel mieści się w oknie wysokości 900 px bez własnego przewijania", await panel.evaluate((el) => el.scrollHeight <= el.clientHeight), uklad.wysokosc + " px");
+  await zrzut(strona, "naglowek-1366-otwarty");
+
+  const tresc = await strona.evaluate(() => ({
+    adresy: [...document.querySelectorAll("#panel-nawigacji a[href]")].map((a) => a.getAttribute("href")),
+    bezOpisu: [...document.querySelectorAll("#panel-nawigacji .panel-link")].filter((a) => !a.querySelector(".panel-link-opis").textContent.trim()).map((a) => a.textContent),
+    etykiety: [...document.querySelectorAll("#panel-nawigacji .k-etykieta")].map((e) => e.textContent.trim()),
+    naglowki: [...document.querySelectorAll("#panel-nawigacji .panel-temat-link")].map((a) => a.firstChild.textContent.trim()),
+    serwery: [...document.querySelectorAll("#panel-nawigacji .panel-serwer")].map((b) => [b.querySelector(".panel-serwer-nazwa").textContent.trim(), b.getAttribute("aria-pressed")]),
+  }));
+  const oczekiwane = [...OBSZARY_SERWERA.map((o) => "#/serwer/" + pierwszy + "/" + o), "#/serwer/" + pierwszy, "#/serwer/" + pierwszy + "/pliki", "#/dodaj-serwer", "#/", "#/strony", "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/poczta", "#/pomoc", "#/profil"];
+  const brakujace = oczekiwane.filter((a) => !tresc.adresy.includes(a));
+  wynik("nagłówek: panel zawiera wszystkie 21 obszarów serwera i pozostałe strony programu", brakujace.length === 0, "brakuje: " + brakujace.join(", "));
+  wynik("nagłówek: każda pozycja panelu ma jednozdaniowy opis", tresc.bezOpisu.length === 0, tresc.bezOpisu.join(" | "));
+  wynik("nagłówek: panel grupuje serwer na Stan, Usługi i Utrzymanie, a tematy mają nagłówki-skróty", ["Stan", "Usługi", "Utrzymanie"].every((g) => tresc.etykiety.includes(g)) && tresc.naglowki.join("|") === "Pulpit|Serwery|Pliki|Witryny i ruch|Poczta|Bezpieczeństwo|Narzędzia", JSON.stringify([tresc.etykiety, tresc.naglowki]));
+  wynik("nagłówek: wybór serwera w panelu ma wszystkie serwery, domyślnie pierwszy", JSON.stringify(tresc.serwery) === JSON.stringify(serwery.map((n, i) => [n, i === 0 ? "true" : "false"])), JSON.stringify(tresc.serwery));
+  wynik("nagłówek: pozycje Stan zawierają procesor, pamięć, dyski, sieć i ostatnią godzinę", await panel.locator(".panel-grupa", { has: strona.locator(".k-etykieta", { hasText: /^Stan$/ }) }).locator(".panel-link-gora").allInnerTexts().then((t) => t.map((x) => x.trim()).join("|") === "Procesor|Pamięć|Dyski|Sieć|Ostatnia godzina"));
+
+  // Przejście kursora z paska do panelu nie zamyka go.
+  await strona.mouse.move(600, 300, { steps: 6 });
+  await strona.waitForTimeout(500);
+  wynik("nagłówek: przejście kursora z paska do panelu nie zamyka panelu", await panel.isVisible());
+
+  // Wybór serwera zmienia obszary, ale nie zamyka panelu.
+  await panel.locator(".panel-serwer", { hasText: drugi }).click();
+  const poWyborze = await strona.evaluate(() => [...document.querySelectorAll("#panel-nawigacji a[href]")].map((a) => a.getAttribute("href")));
+  wynik("nagłówek: wybór serwera przełącza adresy obszarów i zostawia panel otwarty", poWyborze.includes("#/serwer/" + drugi + "/dyski") && !poWyborze.includes("#/serwer/" + pierwszy + "/dyski") && (await panel.isVisible()) && (await panel.locator(".panel-serwer[aria-pressed=true]").innerText()).includes(drugi));
+  wynik("nagłówek: skrót Pliki w pasku prowadzi do serwera wybranego w panelu", (await strona.locator('#nawigacja-glowna a[data-temat="pliki"]').getAttribute("href")) === "#/serwer/" + drugi + "/pliki");
+
+  // Wybór pozycji przechodzi do trasy i zamyka panel.
+  await panel.locator('a[href="#/serwer/' + drugi + '/dyski"]').click();
+  await panel.waitFor({ state: "hidden", timeout: 3000 });
+  await czekajNaTytul(strona, /Dyski/);
+  wynik("nagłówek: wybór pozycji przechodzi do trasy i zamyka panel", (await strona.evaluate(() => location.hash)) === "#/serwer/" + drugi + "/dyski" && (await przycisk.getAttribute("aria-expanded")) === "false");
+  await strona.waitForTimeout(500);
+  wynik("nagłówek: po wyborze pozycji panel nie otwiera się sam, choć kursor jest nad paskiem lub panelem", await panel.isHidden());
+  wynik("nagłówek: na stronie obszaru bieżący jest temat Serwery", (await strona.locator('#nawigacja-glowna a[aria-current="page"]').allInnerTexts()).map((t) => t.replace(/\d+$/, "").trim().toLowerCase()).join("|") === "serwery");
+
+  await strona.mouse.move(700, 700);
+  await strona.mouse.move(600, 36);
+  await panel.waitFor({ state: "visible", timeout: 3000 });
+  wynik("nagłówek: w panelu bieżąca pozycja ma aria-current, a serwer trasy jest wybrany", (await panel.locator('a[aria-current="page"]').evaluateAll((a) => a.map((x) => x.getAttribute("href")))).includes("#/serwer/" + drugi + "/dyski") && (await panel.locator(".panel-serwer[aria-pressed=true]").innerText()).includes(drugi));
+  await strona.mouse.move(700, 880);
+  await panel.waitFor({ state: "hidden", timeout: 3000 });
+  const czasy2 = await strona.evaluate(() => window.__czasyPanelu);
+  const opoznienieZamkniecia = czasy2.zamkniety - czasy2.wyjscie;
+  wynik("nagłówek: zjechanie kursorem z nagłówka zamyka panel po krótkim opóźnieniu (ok. 250 ms)", opoznienieZamkniecia >= 200 && opoznienieZamkniecia <= 800, Math.round(opoznienieZamkniecia) + " ms");
+  const poZamknieciu = await strona.evaluate(() => ({ display: getComputedStyle(document.getElementById("panel-nawigacji")).display, nad: !!document.elementFromPoint(683, 200).closest("#panel-nawigacji") }));
+  wynik("nagłówek: zamknięty panel nie przykrywa treści", poZamknieciu.display === "none" && !poZamknieciu.nad, JSON.stringify(poZamknieciu));
+
+  // Skróty tematów w pasku.
+  await strona.locator('#nawigacja-glowna a[data-temat="serwery"]').click();
+  await czekajNaTytul(strona, new RegExp(drugi));
+  wynik("nagłówek: temat Serwery w pasku jest skrótem do bieżącego serwera", (await strona.evaluate(() => location.hash)) === "#/serwer/" + drugi);
+  await strona.locator('#nawigacja-glowna a[data-temat="witryny"]').click();
+  await czekajNaTytul(strona, /^Strony i usługi$/);
+  wynik("nagłówek: temat Witryny i ruch w pasku prowadzi do stron i ma znacznik niedziałających", (await strona.evaluate(() => location.hash)) === "#/strony" && /1/.test(await strona.locator('#nawigacja-glowna a[data-temat="witryny"]').innerText()));
+  await strona.locator('#nawigacja-glowna a[data-temat="pulpit"]').click();
+  await czekajNaTytul(strona, /./);
+  wynik("nagłówek: temat Pulpit w pasku prowadzi na pulpit", (await strona.evaluate(() => location.hash)) === "#/");
+  await strona.mouse.move(700, 700);
+  await strona.waitForTimeout(500);
+
+  // Klawiatura: strzałka w dół na temacie otwiera panel w jego kolumnie, Esc zamyka i oddaje fokus.
+  await strona.locator('#nawigacja-glowna a[data-temat="poczta"]').focus();
+  await strona.keyboard.press("ArrowDown");
+  await panel.waitFor({ state: "visible", timeout: 3000 });
+  wynik("nagłówek: strzałka w dół na temacie otwiera panel i ustawia fokus w jego kolumnie", await strona.evaluate(() => { const k = document.activeElement.closest("[data-temat]"); return !!k && k.getAttribute("data-temat") === "poczta" && document.getElementById("panel-nawigacji").contains(document.activeElement); }));
+  await strona.keyboard.press("Escape");
+  wynik("nagłówek: Esc zamyka panel i oddaje fokus na temat, z którego go otwarto", (await panel.isHidden()) && (await strona.evaluate(() => document.activeElement.getAttribute("data-temat"))) === "poczta" && (await przycisk.getAttribute("aria-expanded")) === "false");
+  await przycisk.focus();
+  await strona.keyboard.press("Enter");
+  await panel.waitFor({ state: "visible", timeout: 3000 });
+  const pierwszyFokus = await strona.evaluate(() => document.activeElement.getAttribute("href"));
+  await strona.keyboard.press("Tab");
+  const drugiFokus = await strona.evaluate(() => ({ href: document.activeElement.getAttribute("href"), wPanelu: document.getElementById("panel-nawigacji").contains(document.activeElement) }));
+  wynik("nagłówek: Enter na przycisku otwiera panel, a Tab przechodzi po jego pozycjach", (await przycisk.getAttribute("aria-expanded")) === "true" && !!pierwszyFokus && drugiFokus.wPanelu && drugiFokus.href !== pierwszyFokus, pierwszyFokus + " -> " + drugiFokus.href);
+  await strona.keyboard.press("Escape");
+  wynik("nagłówek: Esc po otwarciu przyciskiem oddaje fokus przyciskowi", (await panel.isHidden()) && (await strona.evaluate(() => document.activeElement.id)) === "przycisk-panelu");
+  await strona.keyboard.press("Enter");
+  await panel.waitFor({ state: "visible", timeout: 3000 });
+  await panel.locator("a[href]").last().focus();
+  await strona.keyboard.press("Tab");
+  wynik("nagłówek: Tab za ostatnią pozycją wyprowadza z panelu i zamyka go", await panel.isHidden());
+
+  // Kliknięcie poza nagłówkiem zamyka panel otwarty przyciskiem; przycisk działa też jako przełącznik.
+  await przycisk.click();
+  await panel.waitFor({ state: "visible", timeout: 3000 });
+  await strona.mouse.move(700, 700);
+  await strona.waitForTimeout(500);
+  wynik("nagłówek: panel otwarty przyciskiem nie zamyka się po zjechaniu kursorem", await panel.isVisible());
+  await strona.evaluate(() => document.getElementById("tresc").click());
+  wynik("nagłówek: kliknięcie poza nagłówkiem zamyka panel", await panel.isHidden());
+  await przycisk.click();
+  await panel.waitFor({ state: "visible", timeout: 3000 });
+  await przycisk.click();
+  wynik("nagłówek: przycisk działa jak przełącznik", await panel.isHidden());
+
+  await strona.mouse.move(700, 700);
+  await strona.locator("#gora .logo").hover();
+  await panel.waitFor({ state: "visible", timeout: 3000 });
+  await strona.keyboard.press("Escape");
+  wynik("nagłówek: Esc zamyka także panel otwarty najechaniem", await panel.isHidden());
+  // Najechanie na przyciski po prawej (odśwież, wyloguj, stan) nie otwiera panelu; logo i pasek tematów tak.
+  await strona.mouse.move(700, 700);
+  const odswiez = await strona.locator("#przycisk-odswiez").boundingBox();
+  await strona.mouse.move(odswiez.x + odswiez.width / 2, odswiez.y + odswiez.height / 2, { steps: 4 });
+  await strona.mouse.move(odswiez.x + 3 + odswiez.width / 2, odswiez.y + odswiez.height / 2, { steps: 4 });
+  await strona.waitForTimeout(500);
+  wynik("nagłówek: najechanie na przyciski po prawej nie otwiera panelu", await panel.isHidden());
+  const temat = await strona.locator('#nawigacja-glowna a[data-temat="poczta"]').boundingBox();
+  await strona.mouse.move(temat.x + temat.width / 2, temat.y + temat.height / 2, { steps: 6 });
+  await panel.waitFor({ state: "visible", timeout: 3000 });
+  wynik("nagłówek: dojechanie z przycisków po prawej na pasek tematów otwiera panel", true);
+  await strona.mouse.move(700, 880);
+  await panel.waitFor({ state: "hidden", timeout: 3000 });
+
+  // Dostępność: tematy i grupy jako nagłówki, sekcje z nazwami, opis pozycji poza nazwą linku.
+  await przycisk.click();
+  await panel.waitFor({ state: "visible", timeout: 3000 });
+  const dostepnosc = await strona.evaluate(() => {
+    const p = document.getElementById("panel-nawigacji");
+    const ids = [...p.querySelectorAll("[id]")].map((e) => e.id);
+    return {
+      naglowki: [...p.querySelectorAll("h2, h3")].map((n) => n.tagName.toLowerCase() + ":" + n.textContent.trim().replace(/\d+$/, "")),
+      landmarkiTematow: p.querySelectorAll("section").length,
+      grupyBezNazwy: [...p.querySelectorAll('[role="group"]')].filter((g) => !document.getElementById(g.getAttribute("aria-labelledby"))).length,
+      opisyZleOdwolane: [...p.querySelectorAll("a.panel-link")].filter((a) => { const d = document.getElementById(a.getAttribute("aria-describedby")); return !d || !d.textContent.trim(); }).length,
+      powtorzoneId: ids.length - new Set(ids).size,
+    };
+  });
+  wynik("nagłówek: tematy (h2) i grupy (h3) panelu są nagłówkami, tematy nie są dodatkowymi landmarkami, grupy mają nazwy, opisy i identyfikatory są poprawne",
+    dostepnosc.naglowki.filter((n) => n.startsWith("h2:")).length === 7 && ["h3:Serwer", "h3:Stan", "h3:Usługi", "h3:Utrzymanie"].every((n) => dostepnosc.naglowki.includes(n))
+    && dostepnosc.landmarkiTematow === 0 && dostepnosc.grupyBezNazwy === 0 && dostepnosc.opisyZleOdwolane === 0 && dostepnosc.powtorzoneId === 0, JSON.stringify(dostepnosc));
+  wynik("nagłówek: nazwa linku pozycji to sam tytuł, a opis jest opisem dostępnościowym", (await panel.getByRole("link", { name: "Dyski", exact: true }).count()) === 1
+    && (await panel.getByRole("link", { name: "Dyski", exact: true }).first().getAttribute("aria-describedby")) !== null);
+  const strony = await strona.evaluate(() => {
+    const a = [...document.querySelectorAll("#panel-nawigacji a.panel-link")].find((x) => x.getAttribute("href") === "#/strony");
+    const t = a.querySelector(".panel-link-gora");
+    const tytul = t.firstChild;
+    const r = document.createRange();
+    r.selectNodeContents(tytul);
+    return { tytulPrawy: Math.round(r.getBoundingClientRect().right), znacznikLewy: Math.round(t.querySelector(".znacznik-liczby").getBoundingClientRect().left) };
+  });
+  wynik("nagłówek: znacznik przy pozycji Strony leży tuż obok tytułu", strony.znacznikLewy - strony.tytulPrawy < 24, JSON.stringify(strony));
+  const sumaPlakietek = await strona.evaluate(() => [...document.querySelectorAll("#panel-nawigacji .panel-serwer .znacznik-liczby")].reduce((a, e) => a + (e.textContent === "!" ? 1 : Number(e.textContent)), 0));
+  wynik("nagłówek: plakietka tematu Serwery to suma plakietek serwerów w panelu", Number(await strona.locator('#nawigacja-glowna a[data-temat="serwery"] .znacznik-liczby').innerText()) === sumaPlakietek && sumaPlakietek > 0, String(sumaPlakietek));
+
+  // Ctrl i inne modyfikatory nie zamykają panelu; wybór serwera bez przejścia nie zmienia skrótu po zamknięciu.
+  await strona.evaluate(() => document.addEventListener("click", (e) => e.preventDefault(), { once: true }));
+  await panel.locator('a[href="#/serwer/' + pierwszy + '/dyski"]').dispatchEvent("click", { ctrlKey: true, bubbles: true, cancelable: true });
+  wynik("nagłówek: kliknięcie pozycji z Ctrl nie zamyka panelu", await panel.isVisible());
+  await panel.locator(".panel-serwer", { hasText: drugi }).click();
+  await strona.keyboard.press("Escape");
+  wynik("nagłówek: wybór serwera w panelu bez przejścia nie zmienia skrótu Serwery po zamknięciu", (await panel.isHidden()) && (await strona.locator('#nawigacja-glowna a[data-temat="serwery"]').getAttribute("href")) === "#/serwer/" + pierwszy);
+  wynik("nagłówek: brak błędów skryptu (kursor i klawiatura)", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+
+  for (const schemat of ["light", "dark"]) {
+    const ctx = await otworz(przegladarka, { schemat });
+    await ctx.strona.goto(plik("zywa.html", "#/serwer/" + pierwszy + "/uslugi"));
+    await naZywo(ctx.strona);
+    await ctx.strona.locator("#przycisk-panelu").click();
+    await ctx.strona.locator("#panel-nawigacji").waitFor({ state: "visible" });
+    const u = await ukladPanelu(ctx.strona);
+    // Kontrast liczy się dopiero po zakończeniu animacji wejścia, bo w jej trakcie panel jest półprzezroczysty.
+    await ctx.strona.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    wynik(`nagłówek (${schemat === "dark" ? "system ciemny" : "system jasny"}): panel bez przepełnienia, z pełnym tłem i animacją wejścia`, u.problemy.length === 0 && !/rgba\(0, 0, 0, 0\)/.test(u.tlo) && u.animacja === "panel-wejscie", JSON.stringify(u));
+    await zrzut(ctx.strona, "naglowek-1366-" + schemat);
+    const axe = zrodloAxe();
+    if (axe !== null) {
+      await ctx.strona.evaluate(axe);
+      const naruszenia = await ctx.strona.evaluate(async () => {
+        const w = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } });
+        return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
+      });
+      wynik(`nagłówek (${schemat === "dark" ? "system ciemny" : "system jasny"}): otwarty panel bez naruszeń axe-core`, naruszenia.length === 0, naruszenia.join("; "));
+    }
+    await ctx.kontekst.close();
+  }
+
+  const ruch = await otworz(przegladarka, { ruch: "reduce" });
+  await ruch.strona.goto(plik("zywa.html", "#/"));
+  await naZywo(ruch.strona);
+  await ruch.strona.locator("#przycisk-panelu").click();
+  await ruch.strona.locator("#panel-nawigacji").waitFor({ state: "visible" });
+  wynik("nagłówek: przy ograniczonym ruchu panel pojawia się bez animacji", (await ukladPanelu(ruch.strona)).animacja === "none");
+  await ruch.kontekst.close();
+
+  // Telefon: panel jako pełnoekranowa lista ze zwijanymi grupami.
+  const tel = await otworz(przegladarka, { szerokosc: 400, wysokosc: 800, dotyk: true });
+  const p2 = tel.strona.locator("#panel-nawigacji");
+  const przycisk2 = tel.strona.locator("#przycisk-panelu");
+  await tel.strona.goto(plik("zywa.html", "#/"));
+  await naZywo(tel.strona);
+  wynik("nagłówek (400 px): pasek tematów jest ukryty, a przycisk panelu widoczny", (await tel.strona.locator("#nawigacja-glowna").isHidden()) && (await przycisk2.isVisible()));
+  await przycisk2.tap();
+  await p2.waitFor({ state: "visible" });
+  const u2 = await ukladPanelu(tel.strona);
+  wynik("nagłówek (400 px): dotknięcie przycisku otwiera panel na cały ekran bez przewijania w poziomie", (await przycisk2.getAttribute("aria-expanded")) === "true" && u2.problemy.length === 0 && u2.szerokosc === 400 && u2.wysokosc >= 800 - 60 - 2, JSON.stringify(u2));
+  const przyciskiTematow = tel.strona.locator(".panel-temat-przycisk");
+  wynik("nagłówek (400 px): tematy z podstronami to zwijane grupy, Pulpit i Poczta to zwykłe pozycje", (await przyciskiTematow.count()) === 5 && (await p2.locator(".panel-temat > a.panel-link").allInnerTexts()).length === 2);
+  const stanGrup = () => przyciskiTematow.evaluateAll((b) => b.map((x) => x.getAttribute("aria-expanded")).join(","));
+  wynik("nagłówek (400 px): domyślnie rozwinięta jest grupa Serwery", (await stanGrup()) === "true,false,false,false,false" && (await p2.getByRole("link", { name: /^Dyski/ }).isVisible()) && !(await p2.getByRole("link", { name: /^Eksplorator/ }).isVisible()));
+  await zrzut(tel.strona, "naglowek-400-otwarty");
+  await przyciskiTematow.nth(1).tap();
+  wynik("nagłówek (400 px): dotknięcie nagłówka grupy rozwija ją", (await stanGrup()) === "true,true,false,false,false" && (await p2.getByRole("link", { name: /^Eksplorator/ }).isVisible()));
+  await przyciskiTematow.nth(1).tap();
+  await przyciskiTematow.nth(0).tap();
+  wynik("nagłówek (400 px): ponowne dotknięcie zwija grupę", (await stanGrup()) === "false,false,false,false,false" && !(await p2.getByRole("link", { name: /^Dyski/ }).isVisible()));
+  await przyciskiTematow.nth(0).tap();
+  await zrzut(tel.strona, "naglowek-400-serwery");
+  const wTele = await ukladPanelu(tel.strona);
+  wynik("nagłówek (400 px): rozwinięta grupa Serwery mieści się bez przewijania w poziomie", wTele.problemy.length === 0, JSON.stringify(wTele));
+  await p2.getByRole("link", { name: /^Dyski/ }).tap();
+  await p2.waitFor({ state: "hidden", timeout: 3000 });
+  wynik("nagłówek (400 px): dotknięcie pozycji przechodzi do trasy i zamyka panel", (await tel.strona.evaluate(() => location.hash)) === "#/serwer/" + pierwszy + "/dyski");
+  await przycisk2.tap();
+  await p2.waitFor({ state: "visible" });
+  await przycisk2.tap();
+  wynik("nagłówek (400 px): dotknięcie przycisku zamyka otwarty panel", await p2.isHidden());
+  wynik("nagłówek (400 px): brak błędów skryptu", tel.bledy.length === 0, JSON.stringify(tel.bledy));
+  await tel.kontekst.close();
+
+  // Ekran dotykowy z szerokim oknem: dotknięcie tematu w pasku tylko otwiera panel, a nagłówek kolumny prowadzi do skrótu.
+  const tablet = await otworz(przegladarka, { szerokosc: 1366, wysokosc: 900, dotyk: true });
+  const p3 = tablet.strona.locator("#panel-nawigacji");
+  await tablet.strona.goto(plik("zywa.html", "#/"));
+  await naZywo(tablet.strona);
+  const bezNajechania = await tablet.strona.evaluate(() => window.matchMedia("(hover: none)").matches);
+  if (bezNajechania) {
+    await tablet.strona.locator('#nawigacja-glowna a[data-temat="pliki"]').tap();
+    await p3.waitFor({ state: "visible" });
+    wynik("nagłówek (ekran dotykowy 1366 px): dotknięcie tematu w pasku otwiera panel zamiast przechodzić", (await tablet.strona.evaluate(() => location.hash)) === "#/");
+    await tablet.strona.locator('#nawigacja-glowna a[data-temat="pliki"]').tap();
+    wynik("nagłówek (ekran dotykowy 1366 px): kolejne dotknięcie zamyka panel", await p3.isHidden());
+    await tablet.strona.locator('#nawigacja-glowna a[data-temat="pliki"]').tap();
+    await p3.waitFor({ state: "visible" });
+    await p3.locator(".panel-temat-link", { hasText: "Pliki" }).tap();
+    await czekajNaTytul(tablet.strona, /Pliki|Eksplorator|\//);
+    wynik("nagłówek (ekran dotykowy 1366 px): nagłówek kolumny jest skrótem do tematu", (await tablet.strona.evaluate(() => location.hash)) === "#/serwer/" + pierwszy + "/pliki" && (await p3.isHidden()));
+  } else {
+    console.log("POMIN  nagłówek: emulacja dotyku nie ustawia hover: none, pominięto sprawdzenie dotknięcia w szerokim oknie");
+  }
+  wynik("nagłówek (ekran dotykowy 1366 px): brak błędów skryptu", tablet.bledy.length === 0, JSON.stringify(tablet.bledy));
+  await tablet.kontekst.close();
+
+  // Progi nagłówka liczą się od jego szerokości: pełny pasek od 1280 px, wariant kompaktowy od 1024 px, a otwarty panel asystenta zawęża nagłówek.
+  const opisProgow = async (strona) => strona.evaluate(() => {
+    const widoczny = (el) => el.getClientRects().length > 0 && getComputedStyle(el).display !== "none";
+    const nav = document.getElementById("nawigacja-glowna");
+    const linki = [...nav.querySelectorAll("a")].filter(widoczny);
+    const witryny = nav.querySelector('[data-temat="witryny"]');
+    const tekstStanu = document.querySelector("#stan-polaczenia .plakietka-tekst");
+    return {
+      gora: Math.round(document.getElementById("gora").getBoundingClientRect().width), tematy: linki.length, przepelnienie: nav.scrollWidth - nav.clientWidth,
+      witryny: witryny ? witryny.innerText.replace(/\d+$/, "").trim() : null, tekstStanuWidoczny: !!tekstStanu && tekstStanu.getBoundingClientRect().width > 2,
+    };
+  });
+  for (const szerokosc of [1024, 1100, 1279, 1280, 1319, 1366, 1399, 1400, 1920]) {
+    const ctx = await otworz(przegladarka, { szerokosc });
+    await ctx.strona.goto(plik("zywa.html", "#/"));
+    await naZywo(ctx.strona);
+    // Najdłuższy napis stanu połączenia, żeby sprawdzić najgorszy przypadek (po minucie przebiegu strona sama pokazuje „Dane nieaktualne”).
+    await ctx.strona.evaluate(() => { document.querySelector("#stan-polaczenia .plakietka-tekst").textContent = "Dane nieaktualne"; });
+    const o = await opisProgow(ctx.strona);
+    const problemy = await ctx.strona.evaluate(problemyUkladu);
+    const kompaktowy = szerokosc < 1280;
+    wynik(`nagłówek (${szerokosc} px): siedem tematów w pasku, bez nakładania i przepełnienia, ${kompaktowy ? "wariant kompaktowy" : "pełny wariant"}`,
+      o.tematy === 7 && o.przepelnienie <= 0 && problemy.length === 0 && o.witryny.toLowerCase() === (kompaktowy ? "witryny" : "witryny i ruch") && o.tekstStanuWidoczny === (szerokosc >= 1400), JSON.stringify({ o, problemy }));
+    const wyrownanie = await ctx.strona.evaluate(() => ({ logo: Math.round(document.querySelector("#gora .logo").getBoundingClientRect().left), tresc: Math.round((() => { const o = document.querySelector("#widok .opakowanie"); return o.getBoundingClientRect().left + parseFloat(getComputedStyle(o).paddingLeft); })()) }));
+    wynik(`nagłówek (${szerokosc} px): logo leży w osi lewej krawędzi treści strony`, Math.abs(wyrownanie.logo - wyrownanie.tresc) <= 1, JSON.stringify(wyrownanie));
+    if ([1024, 1280, 1366].includes(szerokosc)) await zrzut(ctx.strona, "naglowek-zamkniety-" + szerokosc);
+    await ctx.kontekst.close();
+  }
+  const waski = await otworz(przegladarka, { szerokosc: 1000 });
+  await waski.strona.goto(plik("zywa.html", "#/"));
+  await naZywo(waski.strona);
+  wynik("nagłówek (1000 px): poniżej 1024 px zostaje tylko przycisk panelu", (await opisProgow(waski.strona)).tematy === 0 && (await waski.strona.locator("#przycisk-panelu").isVisible()));
+  await waski.kontekst.close();
+
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, edytor: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0, poczta: null, porzadek: "ok", zarzadzanie: "ok", zapora: "ok", asystent: "ok", asystent_odpowiedz: "zwykla", sesja: "ok" });
+  const asyst = await otworz(przegladarka);
+  await asyst.strona.goto(plik("zywa.html", "#/"));
+  await naZywo(asyst.strona);
+  await asyst.strona.locator("#przycisk-asystent").waitFor({ state: "visible", timeout: 10000 });
+  await asyst.strona.locator("#przycisk-asystent").click();
+  await asyst.strona.waitForFunction(() => document.body.classList.contains("asystent-panel-otwarty") && document.getElementById("gora").getBoundingClientRect().width < 1024, null, { timeout: 5000 });
+  await asyst.strona.waitForTimeout(500);
+  const zAsystentem = await opisProgow(asyst.strona);
+  const nakladanie = await asyst.strona.evaluate(problemyUkladu);
+  const przyciski = await asyst.strona.evaluate(() => ["przycisk-asystent", "przycisk-wyloguj", "przycisk-odswiez", "przycisk-panelu"].map((idp) => {
+    const el = document.getElementById(idp);
+    const r = el.getBoundingClientRect();
+    const nad = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return [idp, !!nad && el.contains(nad)];
+  }));
+  wynik("nagłówek (1366 px, otwarty panel asystenta): nagłówek ma poniżej 1024 px, tematy ustępują, a przyciski są klikalne i nie nakładają się", zAsystentem.tematy === 0 && nakladanie.length === 0 && przyciski.every((x) => x[1]), JSON.stringify({ zAsystentem, nakladanie, przyciski }));
+  await zrzut(asyst.strona, "naglowek-1366-z-asystentem");
+  const axeAsyst = zrodloAxe();
+  if (axeAsyst !== null) {
+    await asyst.strona.evaluate(axeAsyst);
+    const naruszeniaAsyst = await asyst.strona.evaluate(async () => {
+      const w = await window.axe.run(document.getElementById("gora"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } });
+      return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
+    });
+    wynik("nagłówek (1366 px, otwarty panel asystenta): nagłówek bez naruszeń axe-core, w tym rozmiaru celu", naruszeniaAsyst.length === 0, naruszeniaAsyst.join("; "));
+  }
+  await asyst.strona.locator("#przycisk-panelu").click();
+  await asyst.strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 3000 });
+  wynik("nagłówek (1366 px, otwarty panel asystenta): panel stron otwiera się przyciskiem i nie wychodzi poza okno", (await ukladPanelu(asyst.strona)).problemy.length === 0);
+  await asyst.strona.keyboard.press("Escape");
+  wynik("nagłówek (1366 px, otwarty panel asystenta): brak błędów skryptu", asyst.bledy.length === 0, JSON.stringify(asyst.bledy));
+  await asyst.kontekst.close();
+
+  // Przemiatanie szerokości okna 1000–2000 px bez asystenta i z panelem asystenta w najwęższej, domyślnej i najszerszej postaci:
+  // żaden element nagłówka nie może się nakładać ani wychodzić poza ekran, a tematy w pasku nie mogą się przelewać.
+  const szerokosciPanelu = [null, 320, 400, 720];
+  const wazne = [1440, 1680, 1700, 1920];
+  const przemiatane = [...new Set([...Array.from({ length: 26 }, (_, i) => 1000 + i * 40), ...wazne])].sort((x, y) => x - y);
+  for (const panelAsystenta of szerokosciPanelu) {
+    const sw = await otworz(przegladarka, { szerokosc: 1000, wysokosc: 900 });
+    await sw.strona.goto(plik("zywa.html", "#/"));
+    await naZywo(sw.strona);
+    if (panelAsystenta !== null) {
+      await sw.strona.locator("#przycisk-asystent").waitFor({ state: "visible", timeout: 10000 });
+      await sw.strona.locator("#przycisk-asystent").click();
+      await sw.strona.waitForFunction(() => document.body.classList.contains("asystent-panel-otwarty"), null, { timeout: 5000 });
+      await sw.strona.evaluate((px) => document.documentElement.style.setProperty("--asystent-szerokosc", px + "px"), panelAsystenta);
+      if (panelAsystenta === 400) for (const sz of [1440, 1680]) { await sw.strona.setViewportSize({ width: sz, height: 900 }); await zrzut(sw.strona, "naglowek-" + sz + "-z-asystentem"); }
+    }
+    // Najgorszy przypadek: najdłuższy napis stanu i trzycyfrowe plakietki w pasku.
+    await sw.strona.evaluate(() => {
+      document.querySelector("#stan-polaczenia .plakietka-tekst").textContent = "Dane nieaktualne";
+      for (const z of document.querySelectorAll("#nawigacja-glowna .znacznik-liczby")) z.textContent = "100";
+    });
+    const zle = [];
+    for (const szerokosc of przemiatane) {
+      await sw.strona.setViewportSize({ width: szerokosc, height: 900 });
+      const wynikUkladu = (await sw.strona.evaluate(problemyUkladu)).filter((x) => /nagłówk/.test(x));
+      const opis = await opisProgow(sw.strona);
+      if (wynikUkladu.length || opis.przepelnienie > 0) zle.push(szerokosc + " (nagłówek " + opis.gora + "): " + wynikUkladu.concat(opis.przepelnienie > 0 ? ["przepełnienie paska " + opis.przepelnienie] : []).join(", "));
+    }
+    wynik(`nagłówek: brak nakładania i przepełnienia w przemiataniu 1000–2000 px, ${panelAsystenta === null ? "bez asystenta" : "panel asystenta " + panelAsystenta + " px"}`, zle.length === 0, zle.slice(0, 4).join(" | "));
+    await sw.kontekst.close();
+  }
 }
 
 async function czekajNaSerwerProbny() {

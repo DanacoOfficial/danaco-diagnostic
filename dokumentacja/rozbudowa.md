@@ -588,3 +588,41 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
 - 08.10.2026, funkcja A, druga poprawka po weryfikacji: ciąg dalszy starej wizyty po północy jest pomijany aż do jej końca z przerwą (nie tylko przez pierwsze 30 minut doby),
   a kompletność dnia dziennika mierzy odsetek par adres + nagłówek z bazy, które mają wpis w dzienniku (próg 95%), zamiast liczby żądań wg reguł odsłon; łańcuch aliasów a → b → c
   jest doliczany do celu ostatecznego. Kopie obu serwerów: przy pełnych dziennikach pomijane są tylko pierwsze dni hostów w dzienniku, przy skróconych także dni niepełne.
+
+- 08.10.2026, funkcja „Nagłówek” (gałąź `funkcja-naglowek`, start z `main` `fdab0a9`, agent Sonnet 5.5): górny pasek ma tylko tematy główne
+  (Pulpit, Serwery, Pliki, Witryny i ruch, Poczta, Bezpieczeństwo, Narzędzia), a najechanie na cały nagłówek wysuwa pod nim panel na całą
+  szerokość okna ze wszystkimi stronami w kolumnach tematów (opis jednym zdaniem przy każdej pozycji). Zastępuje menu `#menu`; usunięte
+  przewijanie paska kółkiem i przeciąganiem. Zmienione funkcje `index.html`: `pozycjeNawigacji`, `rysujNawigacje`, `przesunNawigacje`,
+  `rysujMenu`, `otworzMenu`, `zamknijMenu` zastąpione przez `modelNawigacji`, `rysujNawigacje`, `rysujPanel`, `otworzPanel`, `zamknijPanel`,
+  `przygotujPanelNawigacji` (blok „Nawigacja główna, panel ze wszystkimi stronami”), dalej `przygotujPrzyciskiGorne`, `poZmianieAdresu`
+  i dwa nasłuchy w `uruchom`.
+  Decyzje: temat w pasku jest skrótem (Serwery → przegląd wybranego serwera, Pliki → eksplorator, Bezpieczeństwo → dostęp, Witryny i ruch →
+  Strony, Narzędzia → pomoc); serwer, którego obszary pokazuje panel, to wybrany w panelu, inaczej serwer trasy, inaczej pierwszy, a wybór
+  jest zapominany przy zmianie trasy. Kopie zapasowe są w panelu dwa razy (Pliki i Utrzymanie, tak jak chciał właściciel), a temat bieżącej
+  strony kopii to Pliki. Hover otwiera dopiero po ruchu kursora po wejściu na nagłówek, bo przeglądarka zgłasza wejście także bez ruchu (po
+  wczytaniu strony pod kursorem w (0, 0) panel zakrywałby treść i testy Playwright czekałyby na klikalność bez końca). Panel otwarty
+  przyciskiem, klawiaturą albo dotykiem nie zamyka się po zjechaniu kursorem; panel otwarty najechaniem zostaje, dopóki fokus jest w nim.
+  Enter na temacie w pasku przechodzi do jego skrótu (zwykły link), a strzałka w dół otwiera panel w kolumnie tematu; przycisk panelu jest
+  widoczny zawsze. Na ekranie bez najeżdżania (`hover: none`) dotknięcie tematu w pasku otwiera i zamyka panel, a skrót daje nagłówek kolumny.
+  Telefon (do 767 px): panel jest listą na cały ekran, tematy z podstronami to zwijane grupy (domyślnie bieżący, na pulpicie Serwery),
+  Pulpit i Poczta zwykłe pozycje. Progi nagłówka liczą się od jego szerokości (`container: gora / inline-size`), nie od okna, bo otwarty panel
+  asystenta (`padding-right`) zawęża stronę: pełny pasek od 1280 px, wariant kompaktowy 1024–1279 px (bez wersalików, „Witryny”, stan połączenia
+  jako sam znaczek), poniżej 1024 px tylko przycisk panelu. Żeby tematy się zmieściły, usunięto napis „Stan serwerów” obok logo, a opis
+  „dane z …” przy stanie połączenia ukrywa się poniżej 1520 px.
+  Pułapki: `backdrop-filter` nagłówka tworzy blok zawierający także dla `position: fixed`, więc panel jest `absolute` pod nagłówkiem;
+  `innerText` elementów z `text-transform: uppercase` zwraca wersaliki i dołącza plakietkę, więc testy porównują po zmniejszeniu liter;
+  `otworz` w scenariuszach odsuwa kursor na margines po każdym `goto` i `reload` (patrz wyżej). Testy: scenariusz `scenariuszNaglowka`
+  (opóźnienia 150 i 250 ms mierzone w przeglądarce, klawiatura, aria, dotyk, 400 i 1366 px, motyw jasny i ciemny, ograniczony ruch, axe-core);
+  zrzuty zapisuje zmienna `DANACO_ZRZUTY`.
+- 08.10.2026, funkcja „Nagłówek”, poprawki po niezależnej weryfikacji: progi z container query (usterka z otwartym panelem asystenta: tematy
+  wchodziły na przyciski), wariant kompaktowy od 1024 px, tematy i grupy panelu jako nagłówki (h2, h3) z nazwanymi sekcjami, opis pozycji
+  przez `aria-describedby` (poza nazwą linku), panel otwierają tylko logo i pasek tematów (nie przyciski po prawej), reguły forced-colors,
+  skrót Serwery wraca do serwera trasy po zamknięciu panelu, Ctrl i inne modyfikatory nie zamykają panelu, plakietka tematu Serwery liczy
+  alarmy tak jak plakietki serwerów. Test układu nie przycina już prostokątów do ramki paska.
+- 08.10.2026, funkcja „Nagłówek”, druga poprawka po weryfikacji: wcięcie i odstęp nagłówka liczone w `cqi` (od szerokości nagłówka, nie okna),
+  bo przy oknie 1680–1715 px z asystentem pełny pasek nachodził na znacznik stanu; lista tematów nie kurczy się (`flex: none`); zapasowe
+  progi okna w `@supports not (container-type: inline-size)`; tematy panelu to `div` z nagłówkami (bez dodatkowych landmarków); nazwy dostępne
+  Chromium bierze z tekstu w HTML (zwykła wielkość liter), nie z `text-transform`, więc `aria-label` nie jest potrzebny; w wariancie
+  kompaktowym logo leży w osi treści strony. Test: przemiatanie 1000–2000 px co 40 px bez asystenta i z panelem 320, 400 i 720 px,
+  z najdłuższym napisem stanu i trzycyfrowymi plakietkami.
+
