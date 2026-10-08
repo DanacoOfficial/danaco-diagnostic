@@ -1,10 +1,13 @@
 """Adresy, z których właściciel zalogował się do diagnostyki: ich wizyty na witrynach to ruch własny, a nie odwiedziny.
 
 Adresy trzymane są w osobnym pliku obok bazy odwiedzin, bo drugi serwer nie ma logowań we własnym dzienniku akcji: serwer
-naprawczy przekazuje mu listę przy zapytaniach o odwiedziny. Plik ma prawa 0600, najwyżej 500 adresów i wpisy do 180 dni.
+naprawczy przekazuje mu listę przy zapytaniach o odwiedziny. Plik ma prawa 0600, najwyżej 500 adresów, przy każdym
+najwyżej 30 czasów logowań, a wpisy do 180 dni. Stary format (jeden czas przy adresie) jest odczytywany jako lista
+z jednym czasem.
 """
 
 import json
+import math
 import os
 import threading
 from datetime import datetime, timezone
@@ -14,6 +17,9 @@ NAZWA_PLIKU = "adresy-wlasciciela.json"
 PREFIKS_DZIENNIKA = "akcje-"
 MAKS_WPISOW = 500
 MAKS_WIEK_DNI = 180
+MAKS_LOGOWAN_ADRESU = 30
+# Logowania bliższe niż godzina tworzą jeden wpis: liczy się rozpiętość czasu, w której adres był używany, a nie liczba logowań.
+SCALANIE_LOGOWAN_S = 3600
 MAKS_ROZMIAR_DZIENNIKA_B = 64 * 1024 * 1024
 _BLOKADA = threading.Lock()
 
@@ -28,23 +34,54 @@ def _poprawny_adres(tekst: object) -> str | None:
     return str(wynik) if wynik is not None else None
 
 
-def _odczytaj(katalog: Path) -> tuple[dict[str, float], bool]:
+Logowania = dict[str, list[float]]
+
+
+def _czas_liczbowy(czas: object) -> float | None:
+    if isinstance(czas, bool) or not isinstance(czas, (int, float)) or not math.isfinite(czas):
+        return None
+    return float(czas)
+
+
+def czasy_logowan(wartosc: object) -> list[float]:
+    """Posortowana lista czasów z pojedynczej liczby (stary format) albo z listy; niepoprawne wartości są pomijane."""
+    surowe = wartosc if isinstance(wartosc, (list, tuple)) else [wartosc]
+    return sorted(c for c in (_czas_liczbowy(x) for x in surowe) if c is not None)
+
+
+def _dodaj_czas(czasy: list[float], czas: float) -> list[float]:
+    for i, istniejacy in enumerate(czasy):
+        if abs(istniejacy - czas) < SCALANIE_LOGOWAN_S:
+            czasy[i] = max(istniejacy, czas)
+            return sorted(czasy)
+    return sorted([*czasy, czas])[-MAKS_LOGOWAN_ADRESU:]
+
+
+def _polacz(czasy: list[float], dodatkowe: list[float]) -> list[float]:
+    for czas in dodatkowe:
+        czasy = _dodaj_czas(czasy, czas)
+    return czasy
+
+
+def _odczytaj(katalog: Path) -> tuple[Logowania, bool]:
     try:
         dane = json.loads((katalog / NAZWA_PLIKU).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}, False
     adresy = dane.get("adresy") if isinstance(dane, dict) else None
-    wynik: dict[str, float] = {}
-    for tekst, czas in (adresy.items() if isinstance(adresy, dict) else ()):
+    wynik: Logowania = {}
+    for tekst, wartosc in (adresy.items() if isinstance(adresy, dict) else ()):
         ip = _poprawny_adres(tekst)
-        if ip is not None and isinstance(czas, (int, float)) and not isinstance(czas, bool):
-            wynik[ip] = float(czas)
+        czasy = czasy_logowan(wartosc)
+        if ip is not None and czasy:
+            wynik[ip] = _polacz(wynik.get(ip, []), czasy)
     return wynik, bool(dane.get("historia_zaimportowana")) if isinstance(dane, dict) else False
 
 
-def _zapisz(katalog: Path, adresy: dict[str, float], historia: bool, teraz: float) -> None:
+def _zapisz(katalog: Path, adresy: Logowania, historia: bool, teraz: float) -> None:
     granica = teraz - MAKS_WIEK_DNI * 86400
-    zachowane = sorted(((a, c) for a, c in adresy.items() if c >= granica), key=lambda x: x[1], reverse=True)[:MAKS_WPISOW]
+    aktualne = {a: [c for c in czasy if c >= granica] for a, czasy in adresy.items()}
+    zachowane = sorted(((a, c) for a, c in aktualne.items() if c), key=lambda x: x[1][-1], reverse=True)[:MAKS_WPISOW]
     katalog.mkdir(mode=0o700, parents=True, exist_ok=True)
     cel = katalog / NAZWA_PLIKU
     tymczasowy = katalog / (NAZWA_PLIKU + ".nowy")
@@ -54,8 +91,8 @@ def _zapisz(katalog: Path, adresy: dict[str, float], historia: bool, teraz: floa
     os.replace(tymczasowy, cel)
 
 
-def wczytaj(katalog: Path) -> dict[str, float]:
-    """Adres → czas ostatniego udanego logowania (sekundy Unix)."""
+def wczytaj(katalog: Path) -> Logowania:
+    """Adres → rosnąca lista czasów udanych logowań (sekundy Unix)."""
     with _BLOKADA:
         return _odczytaj(katalog)[0]
 
@@ -68,23 +105,27 @@ def dopisz(katalog: Path, ip: str, czas: float | None = None) -> None:
     teraz = _teraz() if czas is None else czas
     with _BLOKADA:
         adresy, historia = _odczytaj(katalog)
-        adresy[adres] = max(teraz, adresy.get(adres, 0.0))
+        adresy[adres] = _dodaj_czas(adresy.get(adres, []), teraz)
         _zapisz(katalog, adresy, historia, _teraz())
 
 
 def scal(katalog: Path, nadeslane: object) -> None:
-    """Dopisuje adresy nadesłane przez serwer naprawczy (adres → czas); niepoprawne wpisy są pomijane."""
+    """Dopisuje adresy nadesłane przez serwer naprawczy (adres → czas albo lista czasów); niepoprawne wpisy są pomijane."""
     if not isinstance(nadeslane, dict):
         return
     with _BLOKADA:
         adresy, historia = _odczytaj(katalog)
         zmieniono = False
-        for tekst, czas in nadeslane.items():
+        for tekst, wartosc in nadeslane.items():
             ip = _poprawny_adres(tekst)
-            if ip is None or not isinstance(czas, (int, float)) or isinstance(czas, bool) or czas <= adresy.get(ip, 0.0):
+            czasy = czasy_logowan(wartosc)
+            if ip is None or not czasy:
                 continue
-            adresy[ip] = float(czas)
-            zmieniono = True
+            obecne = adresy.get(ip, [])
+            polaczone = _polacz(list(obecne), czasy)
+            if polaczone != obecne:
+                adresy[ip] = polaczone
+                zmieniono = True
         if zmieniono:
             _zapisz(katalog, adresy, historia, _teraz())
 
@@ -120,5 +161,5 @@ def importuj_historie(katalog: Path, katalog_logow: Path | None) -> None:
                     continue
                 ip, czas = _poprawny_adres(wpis.get("zrodlo")), _czas_wpisu(wpis.get("czas"))
                 if ip is not None and czas is not None:
-                    adresy[ip] = max(czas, adresy.get(ip, 0.0))
+                    adresy[ip] = _dodaj_czas(adresy.get(ip, []), czas)
         _zapisz(katalog, adresy, True, _teraz())

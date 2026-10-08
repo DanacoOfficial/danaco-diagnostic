@@ -6,10 +6,11 @@ temu ta sama wizyta dostaje ten sam rodzaj niezależnie od tego, którędy do ni
 """
 
 import ipaddress
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from . import agenci
+from .adresy_wlasciciela import czasy_logowan
 
 Adres = ipaddress.IPv4Address | ipaddress.IPv6Address
 Siec = ipaddress.IPv4Network | ipaddress.IPv6Network
@@ -23,12 +24,18 @@ ZAKRESY_NIEPUBLICZNE = tuple(ipaddress.ip_network(z) for z in (
     "::/128", "::1/128", "fc00::/7", "fe80::/10",
 ))
 # Operatorzy komórkowi (i Orange, którego sieć jest też stacjonarna) przydzielają ten sam adres wielu osobom, więc adres
-# zalogowania wyklucza tylko wizyty z okna wokół logowania.
+# zalogowania wyklucza tylko wizyty z okna wokół któregoś z logowań. Adres, z którego właściciel logował się w odstępie
+# co najmniej trzech dni, jest łączem stacjonarnym (adres komórkowy tak długo się nie utrzymuje) i wyklucza całą swoją historię.
 ASN_MOBILNE = frozenset({8374, 12912, 39603, 9141, 201019, 5617, 21395})
 OKNO_ADRESU_MOBILNEGO_S = 86400
+ROZPIETOSC_ADRESU_STALEGO_S = 3 * 86400
 MAKS_ODSLON_AUTOMATU = 3
+# Człowiek nie otwiera setek dokumentów w jednej wizycie ani kilkudziesięciu w ciągu kilku minut, nawet z adresu domowego.
+MAKS_ODSLON_WIZYTY_LUDZKIEJ = 150
+MIN_ODSLON_DO_OCENY_TEMPA = 40
+MAKS_ODSLON_NA_MINUTE = 10
 # Zmiana reguł rozstrzygania rodzaju wymaga podniesienia numeru, żeby zapisane wizyty zostały przeklasyfikowane.
-WERSJA_REGUL = 1
+WERSJA_REGUL = 2
 
 
 def adres(tekst: str) -> Adres | None:
@@ -64,30 +71,47 @@ class SiecWlasna:
         return any(a.version == s.version and a in s for s in (*ZAKRESY_NIEPUBLICZNE, *self.sieci))
 
 
-def _adres_wlasciciela(ip: Adres | None, asn: int | None, poczatek: float, adresy: Mapping[str, float]) -> bool:
-    czas = adresy.get(str(ip)) if ip is not None else None
-    if czas is None:
+def _adres_wlasciciela(ip: Adres | None, asn: int | None, poczatek: float, adresy: Mapping[str, Sequence[float] | float]) -> bool:
+    if ip is None or str(ip) not in adresy:
         return False
-    return asn not in ASN_MOBILNE or abs(poczatek - czas) <= OKNO_ADRESU_MOBILNEGO_S
+    czasy = czasy_logowan(adresy[str(ip)])
+    if not czasy:
+        return False
+    if asn not in ASN_MOBILNE or czasy[-1] - czasy[0] >= ROZPIETOSC_ADRESU_STALEGO_S:
+        return True
+    return any(abs(poczatek - czas) <= OKNO_ADRESU_MOBILNEGO_S for czas in czasy)
+
+
+def _masowe_pobieranie(odslon: int, poczatek: float, koniec: float) -> bool:
+    if odslon >= MAKS_ODSLON_WIZYTY_LUDZKIEJ:
+        return True
+    czas_min = max((koniec - poczatek) / 60, 1.0)
+    return odslon >= MIN_ODSLON_DO_OCENY_TEMPA and odslon / czas_min > MAKS_ODSLON_NA_MINUTE
 
 
 def ustal_robota(
     *, ip: str, asn: int | None, odslon: int, zasoby: bool, skaner: bool, robot_agenta: Ruch | None,
-    wlasna: SiecWlasna, adresy_wlasciciela: Mapping[str, float], poczatek: float = 0.0,
+    wlasna: SiecWlasna, adresy_wlasciciela: Mapping[str, Sequence[float] | float], poczatek: float = 0.0, koniec: float = 0.0,
+    aplikacja: bool = False, rotacja_przegladarek: bool = False,
 ) -> Ruch | None:
     """(nazwa, rodzaj) wizyty, która nie jest zwykłym człowiekiem, albo None dla człowieka.
 
     Kolejność ma znaczenie: ruch własny wygrywa ze wszystkim (monitoring i skrypty serwera nie są statystyką robotów),
-    potem robot z nagłówka albo skaner, potem sieć centrum danych, a na końcu przeglądarka, która otworzyła najwyżej trzy
-    strony i nie dała żadnego dowodu przeglądarki (plik CSS, JS, obraz, font, odpowiedź 304, nagłówki Sec-Fetch, pomiar).
+    potem robot z nagłówka albo skaner, potem zachowanie automatu (wiele przeglądarek z jednego adresu, setki odsłon),
+    potem sieć centrum danych, a na końcu przeglądarka, która otworzyła najwyżej trzy strony i nie dała żadnego dowodu
+    przeglądarki (plik CSS, JS, obraz, font, odpowiedź 304, nagłówki Sec-Fetch, pomiar).
     """
     znormalizowany = adres(ip)
-    if wlasna.zawiera(ip) or _adres_wlasciciela(znormalizowany, asn, poczatek, adresy_wlasciciela):
+    if aplikacja or wlasna.zawiera(ip) or _adres_wlasciciela(znormalizowany, asn, poczatek, adresy_wlasciciela):
         return agenci.NAZWA_RUCH_WEWNETRZNY, agenci.RODZAJ_RUCH_WEWNETRZNY
     if skaner and (robot_agenta is None or robot_agenta[1] == agenci.RODZAJ_INNY):
         return NAZWA_SKANERA, agenci.RODZAJ_SKANER
     if robot_agenta is not None:
         return robot_agenta
+    if rotacja_przegladarek:
+        return agenci.NAZWA_ROTACJA_PRZEGLADAREK, agenci.RODZAJ_PRAWDOPODOBNY_AUTOMAT
+    if _masowe_pobieranie(odslon, poczatek, koniec):
+        return agenci.NAZWA_MASOWE_POBIERANIE, agenci.RODZAJ_PRAWDOPODOBNY_AUTOMAT
     centrum = agenci.ruch_z_centrum_danych(asn, zasoby)
     if centrum is not None:
         return centrum

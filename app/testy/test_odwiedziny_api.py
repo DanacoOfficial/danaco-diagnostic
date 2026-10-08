@@ -1,7 +1,6 @@
 import contextlib
 import io
 import json
-import shlex
 import subprocess
 import time
 import unittest
@@ -243,7 +242,7 @@ class TestPolecenia(PodstawaOdwiedzinApi):
         teraz = time.time()
         kod, _ = self.uruchom_polecenie(plik, "witryny", json.dumps({"adresy_wlasciciela": {"178.43.1.1": teraz, "zly": 1}}))
         self.assertEqual(kod, 0)
-        self.assertEqual(adresy_wlasciciela.wczytaj(ust.katalog_odwiedzin), {"178.43.1.1": teraz})
+        self.assertEqual(adresy_wlasciciela.wczytaj(ust.katalog_odwiedzin), {"178.43.1.1": [teraz]})
         self.assertEqual((ust.katalog_odwiedzin / adresy_wlasciciela.NAZWA_PLIKU).stat().st_mode & 0o777, 0o600)
 
     def test_fasada_dolacza_adresy_wlasciciela_do_zapytania_drugiego_serwera(self) -> None:

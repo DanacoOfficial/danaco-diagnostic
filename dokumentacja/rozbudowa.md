@@ -516,3 +516,13 @@ Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez w�
   `~/.ssh/config` (ich IPv6 nie udało się odczytać: SSH do danaco-web przekroczył czas). Pierwsze uruchomienie nowej wersji zbiera bazę od zera.
   Indeks `wizyty(koniec)`, zestawienie witryn jednym zapytaniem, karta „Najważniejsze w tym okresie”, wyliczenie, kogo liczymy jako ludzi,
   zwijane filtry na telefonie, zestawienie „Ruch do sprawdzenia”. Brak bramy Caddy dla `/_o` zapisany w README pomiaru.
+- 08.10.2026, funkcja A, trzecia runda poprawek (gałąź `funkcja-odwiedziny-poprawki`): parametry zapytania do drugiego serwera idą pierwszym
+  wierszem standardowego wejścia (`odwiedziny <zestawienie> -`), nie argumentem polecenia, bo argumenty trafiają do dziennika sudo i na listę
+  procesów (adresy właściciela, filtry `ip` i `q`). Adresy właściciela mają listę czasów logowań (do 30 na adres), okno ±1 dzień dla sieci
+  komórkowych liczone wokół każdego z nich, a adres z logowaniami w odstępie 3 dni jest stały (Orange ma też łącza stacjonarne). Aplikacja
+  właściciela (`NexusDesktop/`, `Claude/`, `/api/auth/me` na `danaco-nexus.pl`) to ruch własny. Do sieci centrów danych dopisano GTT, Level 3,
+  Solid Systems, aurologic, Quintex, Internet Archive, AviationAI, Charles River, Miteflux oraz centra danych i łącza zagraniczne China Unicom i
+  China Telecom (numery ASN sprawdzone w bazie DB-IP Lite ASN; całych krajowych sieci Chinanet i China169 nie dopisano). Adres z więcej niż 6
+  przeglądarkami w godzinę oraz wizyta z 150 odsłonami (albo 40 w tempie ponad 10 na minutę) to automat. Pomiar `/_o` dla wizyty jednej strony
+  może wyprzedzić jej żądanie najwyżej o 5 minut. Wpisy dziennika z czasem nieskończonym, z przyszłości (ponad godzinę) i sprzed 2000 roku są
+  pomijane. Wersja zbierania 3: baza zbierana od zera przy pierwszym uruchomieniu.

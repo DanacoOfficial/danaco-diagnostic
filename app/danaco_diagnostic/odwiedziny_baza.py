@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS wizyty (
     odslon INTEGER NOT NULL DEFAULT 0, bledow INTEGER NOT NULL DEFAULT 0, pierwsza_odslona INTEGER, ostatnia_odslona INTEGER,
     wiersze_odslon INTEGER NOT NULL DEFAULT 0, wiersze_bledow INTEGER NOT NULL DEFAULT 0,
     robot TEXT, rodzaj_robota TEXT, weryfikacja INTEGER, skaner INTEGER NOT NULL DEFAULT 0, zasoby INTEGER NOT NULL DEFAULT 0,
-    pomiar_ms INTEGER NOT NULL DEFAULT 0, pomiar_n INTEGER NOT NULL DEFAULT 0
+    pomiar_ms INTEGER NOT NULL DEFAULT 0, pomiar_n INTEGER NOT NULL DEFAULT 0,
+    aplikacja INTEGER NOT NULL DEFAULT 0, rotacja_przegladarek INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS wizyty_poczatek ON wizyty (poczatek);
 CREATE INDEX IF NOT EXISTS wizyty_witryna_poczatek ON wizyty (witryna, poczatek);
@@ -130,9 +131,10 @@ class Baza:
 
     def _dodaj_brakujace_kolumny(self) -> None:
         """Baza założona przed dodaniem kolumn `zasoby` (pobranie plików CSS i JS strony przez wizytę) oraz `pomiar_ms` i
-        `pomiar_n` (czas na stronach zmierzony skryptem w przeglądarce) dostaje je przy otwarciu."""
+        `pomiar_n` (czas na stronach zmierzony skryptem w przeglądarce) oraz `aplikacja` (sygnatura aplikacji właściciela) i `rotacja_przegladarek`
+        (adres, z którego w ciągu godziny przyszło wiele różnych nagłówków przeglądarki) dostaje je przy otwarciu."""
         istniejace = {kolumna["name"] for kolumna in self.polaczenie.execute("PRAGMA table_info(wizyty)")}
-        for nazwa in ("zasoby", "pomiar_ms", "pomiar_n"):
+        for nazwa in ("zasoby", "pomiar_ms", "pomiar_n", "aplikacja", "rotacja_przegladarek"):
             if nazwa not in istniejace:
                 self.polaczenie.execute(f"ALTER TABLE wizyty ADD COLUMN {nazwa} INTEGER NOT NULL DEFAULT 0")
 

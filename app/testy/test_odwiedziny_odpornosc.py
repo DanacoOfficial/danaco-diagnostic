@@ -122,7 +122,7 @@ class TestWiarygodnosciPomiaru(PodstawaOdwiedzin):
         self.assertEqual(self.wizyta(baza)["pomiar_n"], 4)
 
     def test_suma_pomiaru_nie_przekracza_czasu_wizyty_z_przerwa(self) -> None:
-        dopisz(self.dziennik, linia(POCZATEK), pomiar(POCZATEK + 1700, "v=1&e=k&i=aaa&c=1700000"), pomiar(POCZATEK + 1790, "v=1&e=k&i=bbb&c=500000"))
+        dopisz(self.dziennik, linia(POCZATEK), linia(POCZATEK + 10, uri="/cennik"), pomiar(POCZATEK + 1700, "v=1&e=k&i=aaa&c=1700000"), pomiar(POCZATEK + 1790, "v=1&e=k&i=bbb&c=500000"))
         baza = self.baza()
         self.zbieracz(baza).cykl()
         self.assertEqual((self.wizyta(baza)["pomiar_n"], self.wizyta(baza)["pomiar_ms"]), (1, 1_700_000))

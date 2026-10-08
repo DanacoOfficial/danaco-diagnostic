@@ -9,6 +9,7 @@ import glob
 import gzip
 import hashlib
 import json
+import math
 import os
 import re
 from collections.abc import Iterable
@@ -81,7 +82,7 @@ def parsuj_wiersz(wiersz: bytes) -> Wpis | None:
         return None
     t = dane.get("ts", czas_konsolowy)
     status = dane.get("status")
-    if isinstance(t, bool) or not isinstance(t, (int, float)) or isinstance(status, bool) or not isinstance(status, int):
+    if isinstance(t, bool) or not isinstance(t, (int, float)) or not math.isfinite(t) or isinstance(status, bool) or not isinstance(status, int):
         return None
     ip = zadanie.get("client_ip") or zadanie.get("remote_ip")
     host = zadanie.get("host")

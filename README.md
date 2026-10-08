@@ -673,19 +673,23 @@ Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
   każdej zmianie wizyty, przy uzupełnieniu lokalizacji i przy zmianie reguł, w tej kolejności: (1) **ruch wewnętrzny** — zakresy
   prywatne, pętli zwrotnej, link-local i współdzielone, `adresy_wewnetrzne` (domyślnie tunel, adresy IPv4 pięciu serwerów Danaco i
   trzy sieci IPv6 danaco-nexus i danaco-server; adresów IPv6 trzech pozostałych serwerów nie udało się odczytać) oraz adresy pełnych
-  logowań właściciela (wygrywa ze wszystkim, nawet z robotem w User-Agent); (2) skaner — po ścieżce (`/.env`, `/.aws/…`, `/wp-login.php`…)
+  logowań właściciela oraz sygnatury jego aplikacji (User-Agent z `NexusDesktop/` lub `Claude/`, wizyta z zapytaniem `/api/auth/me` na
+  `danaco-nexus.pl`) — wygrywa ze wszystkim, nawet z robotem w User-Agent; (2) skaner — po ścieżce (`/.env`, `/.aws/…`, `/wp-login.php`…)
   niezależnie od statusu, bo aplikacja z odpowiedzią zastępczą oddaje 200; (3) robot z User-Agent (sam `Mozilla/5.0` to „inny robot”), a robot
-  wyszukiwarki jest potwierdzany odwrotnym DNS (`niepotwierdzony` = podszywka); (4) **centrum danych** po numerze ASN
+  wyszukiwarki jest potwierdzany odwrotnym DNS (`niepotwierdzony` = podszywka); (3a) **zachowanie automatu** — adres, z którego w ciągu godziny
+  przyszło więcej niż 6 różnych nagłówków przeglądarki (20 w sieciach komórkowych), albo wizyta z co najmniej 150 odsłonami lub z 40 i więcej
+  odsłonami w tempie ponad 10 na minutę; (4) **centrum danych** po numerze ASN
   (`sieci_centrow_danych.py`) — z dowodem przeglądarki ma rodzaj „możliwy człowiek przez VPN”; (5) **prawdopodobny automat** — wizyta z
   najwyżej trzema odsłonami bez dowodu przeglądarki. Dowodem (kolumna `zasoby`) jest pobranie pliku CSS, JS, obrazu, fontu albo manifestu,
   odpowiedź 304, nagłówki `Sec-Fetch-Dest: document` i `Sec-Fetch-Mode: navigate` w żądaniu strony albo pomiar z czasem większym od zera.
   Wejścia bez odsyłacza spoza Polski i Unii, po których gość nie wrócił, trafiają do zestawienia „Ruch do sprawdzenia” (ludzie, bez wykluczania).
 - **Adresy właściciela**: każde pełne logowanie do diagnostyki (drugi krok kluczem albo kodem; samo hasło nie liczy się) dopisuje adres do
-  `dane/odwiedziny/adresy-wlasciciela.json` (0600, najwyżej 500 adresów, wpisy do 180 dni z czasem ostatniego logowania). Przy pierwszym
+  `dane/odwiedziny/adresy-wlasciciela.json` (0600, najwyżej 500 adresów, przy każdym do 30 czasów logowań, wpisy do 180 dni; stary format z jednym czasem jest odczytywany). Przy pierwszym
   uruchomieniu zbieracz wczytuje jednorazowo wszystkie `logs/akcje-*.jsonl` (pliki do 64 MiB). Serwer naprawczy dołącza listę do zapytań o
   odwiedziny wysyłanych drugiemu serwerowi, a ten dopisuje ją do swojego pliku (zbieracz drugiego serwera czyta ją w następnym przebiegu).
-  Adresy sieci komórkowych (Polkomtel, T-Mobile, P4, Orange) wykluczają tylko wizyty z okna ±1 dzień od logowania, bo ten sam adres dostają
-  różni ludzie. Opcja `pomijaj_adresy_logowania` wyłącza całość.
+  Adresy sieci komórkowych (Polkomtel, T-Mobile, P4, Orange) wykluczają tylko wizyty z okna ±1 dzień wokół któregokolwiek zapisanego
+  logowania, bo ten sam adres dostają różni ludzie; adres z logowaniami w odstępie co najmniej 3 dni uchodzi za stały (łącze stacjonarne,
+  także w Orange) i wyklucza wszystkie swoje wizyty. Opcja `pomijaj_adresy_logowania` wyłącza całość.
 - **Wersja zbierania** (`WERSJA_ZBIERANIA`, znacznik w `meta`): po jej zmianie pierwsze uruchomienie czyści wizyty, odsłony, agregaty i pozycje
   plików i zbiera bazę od zera z dzienników Caddy (kilka–kilkanaście sekund); zostają Search Console, bazy lokalizacji i ustawienia.
 - **Lokalizacja**: bazy DB-IP Lite (miasto i ASN, CC BY 4.0, podpis „IP geolocation by DB-IP” na stronie) pobierane raz w miesiącu do

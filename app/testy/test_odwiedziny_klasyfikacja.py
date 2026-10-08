@@ -78,6 +78,40 @@ class TestUstalaniaRodzaju(unittest.TestCase):
         self.assertIsNone(ruch(asn=12912, adresy_wlasciciela=logowanie, poczatek=1_000_000.0 + 3 * 86400))
         self.assertEqual(ruch(asn=64999, adresy_wlasciciela=logowanie, poczatek=1_000_000.0 + 30 * 86400), wlasny)
 
+    def test_okno_adresu_komorkowego_jest_wokol_kazdego_logowania(self) -> None:
+        wlasny = (agenci.NAZWA_RUCH_WEWNETRZNY, agenci.RODZAJ_RUCH_WEWNETRZNY)
+        logowania = {"91.201.1.1": [1_000_000.0, 1_000_000.0 + 2.5 * 86400]}
+        self.assertEqual(ruch(asn=12912, adresy_wlasciciela=logowania, poczatek=1_000_000.0 + 2.5 * 86400 + 3600), wlasny)
+        self.assertEqual(ruch(asn=12912, adresy_wlasciciela=logowania, poczatek=1_000_000.0 + 3600), wlasny)
+        self.assertIsNone(ruch(asn=12912, adresy_wlasciciela=logowania, poczatek=1_000_000.0 + 1.25 * 86400))
+
+    def test_orange_z_adresem_stalym_jest_ruchem_wlasnym_a_z_przydzielanym_tylko_w_oknie(self) -> None:
+        wlasny = (agenci.NAZWA_RUCH_WEWNETRZNY, agenci.RODZAJ_RUCH_WEWNETRZNY)
+        stale = {"178.43.1.1": [1_000_000.0, 1_000_000.0 + 4 * 86400]}
+        self.assertEqual(ruch(ip="178.43.1.1", asn=5617, adresy_wlasciciela=stale, poczatek=1_000_000.0 + 40 * 86400), wlasny)
+        przydzielany = {"178.43.1.1": [1_000_000.0, 1_000_000.0 + 86400]}
+        self.assertIsNone(ruch(ip="178.43.1.1", asn=5617, adresy_wlasciciela=przydzielany, poczatek=1_000_000.0 + 40 * 86400))
+        self.assertEqual(ruch(ip="178.43.1.1", asn=5617, adresy_wlasciciela=przydzielany, poczatek=1_000_000.0 + 3600), wlasny)
+        inny_adres = {"178.43.9.9": [1_000_000.0]}
+        self.assertIsNone(ruch(ip="178.43.1.1", asn=5617, adresy_wlasciciela=inny_adres, poczatek=1_000_000.0))
+
+    def test_znaczniki_zachowania_i_aplikacji_wylaczaja_wizyte_z_ludzi(self) -> None:
+        automat = agenci.RODZAJ_PRAWDOPODOBNY_AUTOMAT
+        self.assertEqual(ruch(aplikacja=True), (agenci.NAZWA_RUCH_WEWNETRZNY, agenci.RODZAJ_RUCH_WEWNETRZNY))
+        self.assertEqual(ruch(rotacja_przegladarek=True), (agenci.NAZWA_ROTACJA_PRZEGLADAREK, automat))
+        self.assertEqual(ruch(aplikacja=True, rotacja_przegladarek=True)[1], agenci.RODZAJ_RUCH_WEWNETRZNY)
+        robot = ("Googlebot", agenci.RODZAJ_WYSZUKIWARKA)
+        self.assertEqual(ruch(rotacja_przegladarek=True, robot_agenta=robot), robot)
+        self.assertEqual(ruch(rotacja_przegladarek=True, asn=20473, zasoby=True)[1], automat)
+
+    def test_masowe_pobieranie_wedlug_liczby_odslon_i_tempa(self) -> None:
+        automat = (agenci.NAZWA_MASOWE_POBIERANIE, agenci.RODZAJ_PRAWDOPODOBNY_AUTOMAT)
+        self.assertEqual(ruch(odslon=150, poczatek=0.0, koniec=86400.0), automat)
+        self.assertEqual(ruch(odslon=45, poczatek=0.0, koniec=120.0), automat)
+        self.assertIsNone(ruch(odslon=45, poczatek=0.0, koniec=3600.0))
+        self.assertIsNone(ruch(odslon=39, poczatek=0.0, koniec=60.0))
+        self.assertIsNone(ruch(odslon=149, poczatek=0.0, koniec=86400.0))
+
     def test_robot_z_naglowka_i_skaner(self) -> None:
         robot = ("Googlebot", agenci.RODZAJ_WYSZUKIWARKA)
         self.assertEqual(ruch(robot_agenta=robot, asn=20473), robot)
@@ -94,7 +128,7 @@ class TestAdresowLogowania(PodstawaOdwiedzin):
         adresy.dopisz(katalog, "::ffff:178.43.1.2", teraz - 10)
         adresy.dopisz(katalog, "nie-adres", teraz)
         adresy.dopisz(katalog, "178.43.1.3", teraz - 181 * 86400)
-        self.assertEqual(adresy.wczytaj(katalog), {"178.43.1.1": teraz, "178.43.1.2": teraz - 10})
+        self.assertEqual(adresy.wczytaj(katalog), {"178.43.1.1": [teraz], "178.43.1.2": [teraz - 10]})
         self.assertEqual((katalog / adresy.NAZWA_PLIKU).stat().st_mode & 0o777, 0o600)
 
     def test_najwyzej_500_najnowszych_adresow(self) -> None:
@@ -112,7 +146,27 @@ class TestAdresowLogowania(PodstawaOdwiedzin):
         adresy.dopisz(katalog, "178.43.1.1", teraz)
         adresy.scal(katalog, {"178.43.1.1": teraz - 100, "178.43.1.2": teraz - 5, "zly": teraz, "178.43.1.4": "dawno", "178.43.1.5": True})
         adresy.scal(katalog, ["to nie słownik"])
-        self.assertEqual(adresy.wczytaj(katalog), {"178.43.1.1": teraz, "178.43.1.2": teraz - 5})
+        self.assertEqual(adresy.wczytaj(katalog), {"178.43.1.1": [teraz], "178.43.1.2": [teraz - 5]})
+
+    def test_adres_trzyma_liste_czasow_logowan_z_limitem_i_scala_bliskie(self) -> None:
+        katalog = self.katalog / "dane-adresow"
+        teraz = adresy._teraz()
+        for i in range(adresy.MAKS_LOGOWAN_ADRESU + 10):
+            adresy.dopisz(katalog, "178.43.1.1", teraz - i * 7200)
+        adresy.dopisz(katalog, "178.43.1.1", teraz - 60)
+        czasy = adresy.wczytaj(katalog)["178.43.1.1"]
+        self.assertEqual(len(czasy), adresy.MAKS_LOGOWAN_ADRESU)
+        self.assertEqual(czasy, sorted(czasy))
+        self.assertEqual(czasy[-1], teraz)
+
+    def test_stary_format_z_jednym_czasem_jest_odczytywany(self) -> None:
+        katalog = self.katalog / "dane-adresow"
+        katalog.mkdir()
+        teraz = adresy._teraz()
+        (katalog / adresy.NAZWA_PLIKU).write_text(json.dumps({"adresy": {"178.43.1.1": teraz, "178.43.1.2": [teraz - 5, "x", True, float("inf")]}, "historia_zaimportowana": True}), encoding="utf-8")
+        self.assertEqual(adresy.wczytaj(katalog), {"178.43.1.1": [teraz], "178.43.1.2": [teraz - 5]})
+        adresy.scal(katalog, {"178.43.1.1": [teraz - 3 * 86400, teraz]})
+        self.assertEqual(adresy.wczytaj(katalog)["178.43.1.1"], [teraz - 3 * 86400, teraz])
 
     def test_historia_ze_wszystkich_dziennikow_akcji_tylko_udane_pelne_logowania(self) -> None:
         logi = self.katalog / "logs"
@@ -126,7 +180,7 @@ class TestAdresowLogowania(PodstawaOdwiedzin):
         adresy.importuj_historie(katalog, logi)
         wczytane = adresy.wczytaj(katalog)
         self.assertEqual(set(wczytane), {"178.43.1.1"})
-        self.assertEqual(wczytane["178.43.1.1"], 1790848800.0)
+        self.assertEqual(wczytane["178.43.1.1"], [1787220000.0, 1790848800.0])
         (logi / "akcje-2026-10.jsonl").write_text(wpis("2026-10-03T10:00:00Z", "178.43.1.9"), encoding="utf-8")
         adresy.importuj_historie(katalog, logi)
         self.assertEqual(set(adresy.wczytaj(katalog)), {"178.43.1.1"})
@@ -419,11 +473,25 @@ class TestPomiaruCzasu(PodstawaOdwiedzin):
         self.assertEqual((wynik.odslony, wynik.bledy), (1, 0))
 
     def test_czas_dluzszy_niz_wizyta_z_przerwa_jest_odrzucany(self) -> None:
-        dopisz(self.dziennik, linia(POCZATEK), self.pomiar(POCZATEK + 1500, "aaa", "k", 1_500_000), self.pomiar(POCZATEK + 1700, "bbb", "k", 1_700_000))
+        dopisz(self.dziennik, linia(POCZATEK), linia(POCZATEK + 10, uri="/cennik"), self.pomiar(POCZATEK + 1500, "aaa", "k", 1_500_000), self.pomiar(POCZATEK + 1700, "bbb", "k", 1_700_000))
         baza = self.baza()
         self.zbieracz(baza).cykl()
         wizyta = self.wizyty(baza)[0]
         self.assertEqual((wizyta["pomiar_n"], wizyta["pomiar_ms"]), (1, 1_500_000))
+
+    def test_wizyta_jednej_strony_ma_kilkuminutowy_limit_czasu_z_pomiaru(self) -> None:
+        dopisz(self.dziennik, linia(POCZATEK), self.pomiar(POCZATEK + 250, "aaa", "k", 250_000), self.pomiar(POCZATEK + 290, "bbb", "k", 200_000),
+               self.pomiar(POCZATEK + 1500, "aaa", "k", 1_500_000))
+        baza = self.baza()
+        self.zbieracz(baza).cykl()
+        wizyta = self.wizyty(baza)[0]
+        self.assertEqual((wizyta["pomiar_n"], wizyta["pomiar_ms"]), (1, 250_000))
+
+    def test_wizyta_jednej_strony_nie_przyjmuje_pomiaru_po_limicie(self) -> None:
+        dopisz(self.dziennik, linia(POCZATEK), self.pomiar(POCZATEK + 1700, "aaa", "k", 1_700_000))
+        baza = self.baza()
+        self.zbieracz(baza).cykl()
+        self.assertEqual((self.wizyty(baza)[0]["pomiar_n"], self.wizyty(baza)[0]["zasoby"]), (0, 0))
 
     def test_pomiar_dluzszy_niz_czas_od_wejscia_na_strone_jest_pomijany(self) -> None:
         dopisz(self.dziennik, linia(POCZATEK), self.pomiar(POCZATEK + 100, "aaa", "k", 5_000_000))
