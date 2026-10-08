@@ -793,6 +793,37 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
   .okno-odliczanie { margin-right: 0; }
 }
 
+/* ---------- Okno uprawnień ---------- */
+.okno-uprawnien { width: min(46rem, calc(100vw - 24px)); }
+.upr-sekcja { display: grid; gap: 12px; margin: 0; padding: 14px 16px 16px; border: 1px solid var(--linia); border-radius: var(--promien-pola); min-width: 0; }
+.upr-sekcja > legend { padding: 0 6px; font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }
+.upr-dwa { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 12px 20px; }
+.upr-pole { display: grid; gap: 4px; font-size: 0.8125rem; color: var(--tekst-2); }
+.upr-pole .pole-plikow { width: 100%; min-width: 0; }
+.upr-prawa { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 28px; }
+.upr-siatka { border-collapse: collapse; }
+.upr-siatka th { text-align: left; padding: 6px 14px 6px 0; font: 600 0.8125rem/1.3 var(--kroj-tresci); color: var(--tekst-silny); }
+.upr-siatka thead th { color: var(--tekst-2); font-weight: 500; text-align: center; padding-inline: 10px; }
+.upr-siatka td { text-align: center; padding: 6px 10px; }
+.upr-siatka input[type="checkbox"], .upr-przelacznik input, .upr-tabela input { width: 20px; height: 20px; accent-color: var(--przycisk-tlo); }
+.upr-oktalnie { width: 8rem; }
+.upr-przelacznik { display: flex; align-items: center; gap: 10px; font-size: 0.9375rem; color: var(--tekst-silny); }
+.upr-bity { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.upr-dodawanie { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 10px 16px; margin: 0; padding: 10px 14px 14px; border: 1px dashed var(--linia-mocna); border-radius: var(--promien-pola); min-width: 0; }
+.upr-dodawanie > .upr-bity, .upr-dodawanie > .rzad-przyciskow { grid-column: 1 / -1; }
+.upr-dodawanie > legend { padding: 0 6px; font-size: 0.8125rem; color: var(--tekst-2); }
+.upr-zawartosc { display: grid; gap: 12px; }
+.upr-tabela th[scope="row"] { text-align: left; text-transform: none; letter-spacing: normal; font: 600 0.875rem/1.3 var(--kroj-tresci); color: var(--tekst-silny); white-space: normal; padding: 8px 12px; overflow-wrap: anywhere; border-bottom: 1px solid var(--linia); }
+.upr-tabela td { text-align: center; }
+.upr-tabela td.kol-akcje { text-align: right; }
+.upr-usuniety th, .upr-usuniety td:not(.kol-akcje) { opacity: 0.6; text-decoration: line-through; }
+.upr-tytul { overflow-wrap: anywhere; }
+.upr-bez-lamania { white-space: nowrap; }
+.upr-karta { display: grid; gap: 10px; }
+.upr-karta h3 { font: 600 1rem/1.3 var(--kroj-tresci); color: var(--tekst-silny); overflow-wrap: anywhere; }
+.upr-pytanie { display: grid; gap: 12px; padding: 0 24px 12px; }
+@media (max-width: 599px) { .upr-prawa { flex-direction: column; align-items: flex-start; } .upr-oktalnie { width: 100%; } }
+
 /* ---------- Pomoc ---------- */
 .pomoc-uklad { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 48px; }
 @media (min-width: 1024px) { .pomoc-uklad { grid-template-columns: var(--szerokosc-panelu) minmax(0, 1fr); } .pomoc-uklad > .obszary { position: sticky; top: calc(var(--wysokosc-gory) + 24px); align-self: start; margin-top: 32px; } }
@@ -1010,6 +1041,7 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 <dialog class="okno" id="okno-akcji" aria-labelledby="okno-akcji-tytul"></dialog>
 <dialog class="okno" id="okno-kosza" aria-labelledby="okno-kosza-tytul"></dialog>
 <dialog class="okno" id="okno-edytora" aria-labelledby="okno-edytora-tytul"></dialog>
+<dialog class="okno okno-uprawnien" id="okno-uprawnien" aria-labelledby="okno-uprawnien-tytul"></dialog>
 <div id="dymek" role="tooltip" hidden></div>
 <div class="powiadomienia" id="powiadomienia" role="status" aria-live="polite"></div>
 <div class="tylko-czytnik" id="ogloszenie" aria-live="polite"></div>
@@ -1064,6 +1096,7 @@ const app = {
   zarzadzanie: {},
   formularze: {},
   zadania: { klucz: null, dane: null, blad: null, trwa: false, pobrano: 0 },
+  porzadek: { klucz: null, dane: null, blad: null, trwa: false, pobrano: 0 },
   hasloZablokowane: false,
   biletResetu: null,
   sesja: null,
@@ -2038,6 +2071,37 @@ const OPISY = {
   },
 };
 
+/* Opisy kolumn, stanów i ważności dla opisu usług i porządku procesów. */
+Object.assign(OPISY.kolumny.uslugi, {
+  projekt: "Którego projektu dotyczy usługa: Nexus 1.0, Nexus 2.0, danaco-lex, e-kancelaria, danaco-group, poczta, diagnostyka, Claude Code albo sam system lub infrastruktura Danaco. Projekt wynika z nazwy usługi i katalogu, z którego działa.",
+  waznosc: "Jak ważna jest usługa. System: nie ruszać. Projekt: działa dla klientów. Narzędzie: można zatrzymać. Pozostałość: można zakończyć. To ocena pomocnicza, wynikająca z nazwy i katalogu usługi.",
+});
+Object.assign(OPISY.kolumny.sesje, {
+  stan: "Czy w sesji coś się dzieje. Aktywna: w ostatnich 10 minutach zapisała rozmowę albo zużywała procesor. Bezczynna: proces Claude działa, ale od podanego czasu nic się w nim nie dzieje; sesja czeka na użytkownika.",
+});
+OPISY.kolumny.porzadek = {
+  grupa: "Grupa powiązanych procesów liczona jako jedna pozycja (np. przeglądarka sesji Claude to pomocnik Playwright, wszystkie procesy Chrome i uchwyt zgłaszania awarii), a pod nazwą sesja Claude, do której grupa należy, i jej stan. Zakończona albo rozłączona sesja oznacza, że grupa została po niej sama.",
+  stan: "Czy grupa pracuje, czy jest bezczynna (od jak dawna prawie nie używa procesora), czy jest pozostałością po zakończonej sesji.",
+  pamiec: "Ile pamięci RAM zajmują wszystkie procesy grupy razem i ile ich jest.",
+  projekt: "Którego projektu dotyczy grupa.",
+  waznosc: "Jak ważna jest grupa. Pozostałość można zakończyć.",
+  akcja: "Przycisk kończy procesy pozostałości. Najpierw pokaże, co dokładnie zostanie zakończone, i poprosi o wpisanie słowa potwierdzenia. Procesy żywych sesji i chronionych usług nigdy nie są kończone.",
+};
+OPISY.stanyGrup = {
+  pozostalosc: "Pozostałość po zakończonej sesji: procesy działają dalej, choć nikt na nie nie czeka. Zwykle można je zakończyć.",
+  pracuje: "Grupa pracuje: sesja jest aktywna albo procesy zużywają procesor.",
+  bezczynna: "Grupa jest bezczynna: w ostatnim czasie prawie nie używała procesora. Jeśli jej sesja żyje, grupa może jeszcze posłużyć, więc strona jej nie kończy zbiorczo.",
+  obserwowana: "Za krótko obserwowana, żeby ocenić: potrzeba co najmniej 10 minut pomiarów albo kilku godzin działania z bardzo małym zużyciem procesora.",
+};
+OPISY.stanySesjiClaude = {
+  aktywna: "Sesja jest aktywna: w ostatnich 10 minutach zapisała rozmowę albo jej proces zużywał procesor.",
+  bezczynna: "Proces Claude działa, ale sesja od dłuższego czasu czeka na użytkownika.",
+  zakonczona: "Procesu Claude tej sesji już nie ma.",
+  ssh: "Grupę uruchomiło żywe połączenie SSH bez terminala: to pomocnik sesji Claude z innego serwera albo komputera. Dopóki połączenie trwa, grupa nie jest pozostałością.",
+  reczna: "Grupę uruchomił człowiek z powłoki albo z terminala, a nie sesja Claude, więc nie jest pozostałością.",
+  nieznana: "Nie ma dowodu ani na to, że sesja żyje, ani że się zakończyła, więc strona nie pozwala zakończyć tej grupy.",
+};
+
 /* ---------- Trasy: adresy w części # ---------- */
 
 const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "dzienniki", "witryny", "trend", "naprawy"];
@@ -2487,6 +2551,10 @@ function zmienFiltr(klucz, listy, zmiana) {
   zapiszMiejscePozniej();
   rysujWidok({ nowaStrona: false });
 }
+/* Dodatkowe wymiary filtra (np. projekt, ważność) mają własne pola w stanie filtra i własny rząd przycisków. */
+function wartoscWymiaru(f, pole) {
+  return f[pole] || "wszystkie";
+}
 function filtry(o) {
   const f = filtrListy(o.klucz);
   return h("div", { klasa: "filtry", klucz: o.klucz + "|filtry" },
@@ -2494,6 +2562,10 @@ function filtry(o) {
       type: "button", klucz: o.klucz + "|g|" + g.wartosc, "aria-pressed": f.grupa === g.wartosc ? "true" : "false", opis: g.opis || OPISY.przyciski.filtr,
       onclick: () => zmienFiltr(o.klucz, o.listy, { grupa: g.wartosc }),
     }, g.tekst + (Number.isFinite(g.liczba) ? " (" + g.liczba + ")" : "")))),
+    (o.wymiary || []).map((w) => h("div", { klasa: "grupa-przyciskow", rola: "group", "aria-label": w.etykieta, klucz: o.klucz + "|w|" + w.pole }, w.opcje.map((op) => h("button", {
+      type: "button", klucz: o.klucz + "|w|" + w.pole + "|" + op.wartosc, "aria-pressed": wartoscWymiaru(f, w.pole) === op.wartosc ? "true" : "false", opis: op.opis || OPISY.przyciski.filtr,
+      onclick: () => zmienFiltr(o.klucz, o.listy, { [w.pole]: op.wartosc }),
+    }, op.tekst + (Number.isFinite(op.liczba) ? " (" + op.liczba + ")" : ""))))),
     o.szukaj ? h("div", { klasa: "pole-szukaj-opakowanie", klucz: o.klucz + "|szukaj-opak" }, ikona("lupa"),
       h("input", {
         type: "search", klasa: "pole-szukaj", klucz: o.klucz + "|szukaj", placeholder: o.szukaj, "aria-label": o.szukaj, opis: OPISY.przyciski.szukaj,
@@ -2504,7 +2576,7 @@ function filtry(o) {
 function pustyPoFiltrze(klucz, listy, tekst) {
   return [tekst + " ", h("button", {
     type: "button", klasa: "link-strzalka", opis: OPISY.przyciski.wyczyscFiltr,
-    onclick: () => zmienFiltr(klucz, listy, { grupa: "wszystkie", tekst: "" }),
+    onclick: () => zmienFiltr(klucz, listy, { grupa: "wszystkie", tekst: "", projekt: "wszystkie", waznosc: "wszystkie" }),
   }, "Wyczyść filtr")];
 }
 function pasujeDoTekstu(tekst, wzorzec) {
@@ -2682,7 +2754,7 @@ const ETYKIETY_ALARMOW = { krytyczny: "Krytyczny", ostrzezenie: "Ostrzeżenie", 
 const POZIOM_PLAKIETKI = { krytyczny: "krytyczne", ostrzezenie: "uwaga", informacja: "info" };
 const OBSZARY_ALARMOW = {
   dysk: "Dysk", pamiec: "Pamięć", procesor: "Procesor", usluga: "Usługa", kontener: "Kontener", proces: "Proces",
-  maszyna: "Maszyna wirtualna", siec: "Sieć", sasiad: "Drugi serwer", kosz: "Kosz", kopie: "Kopie zapasowe", strony: "Strony i usługi", aktualizacje: "Aktualizacje", powiadomienie: "Powiadomienie", zadanie: "Zadanie zaplanowane",
+  maszyna: "Maszyna wirtualna", siec: "Sieć", sasiad: "Drugi serwer", kosz: "Kosz", kopie: "Kopie zapasowe", strony: "Strony i usługi", kontrola: "Kontrola aplikacji", aktualizacje: "Aktualizacje", powiadomienie: "Powiadomienie", zadanie: "Zadanie zaplanowane",
 };
 const ETYKIETY_RYZYKA = { niskie: "niskie", srednie: "średnie", wysokie: "wysokie" };
 const IKONY_RYZYKA = { niskie: "ok", srednie: "uwaga", wysokie: "krytyczne" };
@@ -2836,6 +2908,15 @@ function przyciskProcesu(p, ctx, nadrzedny, klucz, opcje) {
     dziala: () => otworzOknoAkcji(kontekstZakonczProces(p, ctx.nazwa, nadrzedny)),
   });
 }
+/* Znacznik procesu, który należy do grupy ocenionej przez porządek procesów (pozostałość po sesji albo bezczynna grupa). */
+function znacznikPorzadku(p) {
+  const z = p && p.porzadek;
+  if (!z || typeof z !== "object") return null;
+  const sesja = z.sesja ? " Sesja: " + z.sesja + "." : "";
+  if (z.stan === "pozostalosc") return plakietka("uwaga", "Pozostałość po sesji", OPISY.stanyGrup.pozostalosc + " Grupa: " + tekstLub(z.nazwa, "procesy") + "." + sesja);
+  if (z.stan === "bezczynna") return plakietka("neutralna", "Bezczynny", OPISY.stanyGrup.bezczynna + " Grupa: " + tekstLub(z.nazwa, "procesy") + "." + sesja);
+  return null;
+}
 function komorkaProcesu(p, nazwa, bezStanu) {
   const polecenie = typeof p.polecenie === "string" && p.polecenie && p.polecenie !== p.nazwa && p.polecenie !== "[" + p.nazwa + "]" ? p.polecenie : null;
   const druga = "PID " + p.pid + (polecenie ? " · " + polecenie : "");
@@ -2846,6 +2927,7 @@ function komorkaProcesu(p, nazwa, bezStanu) {
     tresc: [
       p.start !== undefined && p.start !== null ? linkWiersza(tekstLub(p.nazwa, "proces"), adresProcesu(nazwa, p), null) : h("span", { klasa: "nazwa-wiersza" }, tekstLub(p.nazwa, "proces")),
       znacznikStanu ? " " : null, znacznikStanu,
+      znacznikPorzadku(p) ? " " : null, znacznikPorzadku(p),
       drugaLinia(druga, true, polecenie ? "Polecenie: " + (p.polecenie_pelne || polecenie) : null),
     ],
   };
@@ -3164,6 +3246,68 @@ function trescDyski(ctx) {
 
 /* ---------- Usługi ---------- */
 
+/* ---------- Opis usług i porządek procesów: projekty, ważność, stany sesji ---------- */
+
+const NAZWY_PROJEKTOW = {
+  system: "System", infrastruktura: "Infrastruktura Danaco", "nexus-1.0": "Nexus 1.0", "nexus-2.0": "Nexus 2.0", "danaco-lex": "danaco-lex",
+  "e-kancelaria": "e-kancelaria", "danaco-group": "danaco-group", poczta: "Poczta", diagnostyka: "Diagnostyka", claude: "Claude Code",
+};
+const WAZNOSCI = {
+  system: { tekst: "System", haslo: "System — nie ruszać", poziom: "neutralna", opis: "System — nie ruszać. Część systemu albo infrastruktury, od której zależy działanie serwera." },
+  projekt: { tekst: "Projekt", haslo: "Projekt — działa dla klientów", poziom: "info", opis: "Projekt — działa dla klientów. Zatrzymanie będzie zauważalne." },
+  narzedzie: { tekst: "Narzędzie", haslo: "Narzędzie — można zatrzymać", poziom: "neutralna", opis: "Narzędzie — można zatrzymać. Usługa pomocnicza albo środowisko testowe; klienci tego nie odczują." },
+  pozostalosc: { tekst: "Pozostałość", haslo: "Pozostałość — można zakończyć", poziom: "uwaga", opis: "Pozostałość — można zakończyć. Procesy zostały po zakończonej sesji i nikt na nie nie czeka." },
+};
+const WAZNOSCI_NA_LISCIE = ["system", "projekt", "narzedzie", "pozostalosc"];
+function nazwaProjektu(idProjektu) {
+  return idProjektu ? (NAZWY_PROJEKTOW[idProjektu] || String(idProjektu)) : null;
+}
+function plakietkaWaznosci(w) {
+  const m = WAZNOSCI[w];
+  return m ? plakietka(m.poziom, m.tekst, m.opis) : h("span", { klasa: "brak", opis: "Ta pozycja nie ma jeszcze oceny ważności." }, "Bez oceny");
+}
+function komorkaProjektu(idProjektu) {
+  const nazwa = nazwaProjektu(idProjektu);
+  return nazwa ? h("span", { klasa: "pigulka-roli", opis: "Projekt: " + nazwa + "." }, nazwa) : h("span", { klasa: "brak" }, "—");
+}
+/* Przyciski filtra „projekt” i „ważność” z liczbą pozycji; pozycja bez projektu albo oceny ma wartość „brak”. */
+function wymiaryProjektuIWaznosci(lista) {
+  const projekty = new Map();
+  const waznosci = new Map();
+  for (const x of lista) {
+    const p = x.projekt || "brak";
+    projekty.set(p, (projekty.get(p) || 0) + 1);
+    const w = WAZNOSCI[x.waznosc] ? x.waznosc : "brak";
+    waznosci.set(w, (waznosci.get(w) || 0) + 1);
+  }
+  const nazwaDoSortu = (p) => String(nazwaProjektu(p === "brak" ? null : p) || "￿");
+  const opcjeProjektow = [{ wartosc: "wszystkie", tekst: "Wszystkie projekty", liczba: lista.length }]
+    .concat([...projekty.entries()].sort((a, b) => nazwaDoSortu(a[0]).localeCompare(nazwaDoSortu(b[0]))).map(([p, n]) => ({
+      wartosc: p, tekst: nazwaProjektu(p === "brak" ? null : p) || "Bez projektu", liczba: n,
+      opis: "Pokazuje tylko pozycje: " + (nazwaProjektu(p === "brak" ? null : p) || "bez przypisanego projektu") + ".",
+    })));
+  const opcjeWaznosci = [{ wartosc: "wszystkie", tekst: "Każda ważność", liczba: lista.length }]
+    .concat(WAZNOSCI_NA_LISCIE.concat(["brak"]).filter((w) => waznosci.has(w)).map((w) => ({
+      wartosc: w, tekst: w === "brak" ? "Bez oceny" : WAZNOSCI[w].tekst, liczba: waznosci.get(w), opis: w === "brak" ? "Pozycje bez oceny ważności." : WAZNOSCI[w].opis,
+    })));
+  return [{ pole: "projekt", etykieta: "Filtr według projektu", opcje: opcjeProjektow }, { pole: "waznosc", etykieta: "Filtr według ważności", opcje: opcjeWaznosci }];
+}
+function zgodneZWymiarami(x, f) {
+  const projekt = wartoscWymiaru(f, "projekt");
+  const waznosc = wartoscWymiaru(f, "waznosc");
+  return (projekt === "wszystkie" || (x.projekt || "brak") === projekt) && (waznosc === "wszystkie" || (WAZNOSCI[x.waznosc] ? x.waznosc : "brak") === waznosc);
+}
+const STANY_SESJI_CLAUDE = {
+  aktywna: ["ok", "Aktywna"], bezczynna: ["neutralna", "Bezczynna"], zakonczona: ["uwaga", "Zakończona"], ssh: ["info", "Z innego serwera"],
+  reczna: ["neutralna", "Uruchomiona ręcznie"], nieznana: ["neutralna", "Sesja nieznana"],
+};
+function plakietkaStanuSesji(stan, bezczynnaOd) {
+  const m = STANY_SESJI_CLAUDE[stan];
+  if (!m) return h("span", { klasa: "brak" }, "—");
+  const dodatek = stan === "bezczynna" && Number.isFinite(bezczynnaOd) ? " od " + wiek(bezczynnaOd) : "";
+  return plakietka(m[0], m[1] + dodatek, OPISY.stanySesjiClaude[stan] || null);
+}
+
 const STANY_USLUG = {
   dziala: ["ok", "Działa"], zatrzymana: ["neutralna", "Zatrzymana"], awaria: ["krytyczne", "Błąd"], uruchamia: ["info", "Uruchamia się"], zatrzymuje: ["info", "Zatrzymuje się"],
 };
@@ -3258,7 +3402,8 @@ function trescUslugi(ctx) {
   const filtrGrupy = FILTRY_USLUG[f.grupa] || FILTRY_USLUG.wszystkie;
   const widoczne = wszystkie
     .filter(filtrGrupy)
-    .filter((u) => pasujeDoTekstu(u.jednostka + " " + (u.opis || ""), f.tekst))
+    .filter((u) => zgodneZWymiarami(u, f))
+    .filter((u) => pasujeDoTekstu(u.jednostka + " " + (u.opis || "") + " " + (u.opis_prosty || "") + " " + (nazwaProjektu(u.projekt) || ""), f.tekst))
     .sort((a, b) => (a.dodatkowa ? 1 : 0) - (b.dodatkowa ? 1 : 0) || (a.stan === "awaria" ? 0 : 1) - (b.stan === "awaria" ? 0 : 1) || (problemUslugi(b) ? 1 : 0) - (problemUslugi(a) ? 1 : 0) || String(a.jednostka).localeCompare(String(b.jednostka)));
   const wiersze = widoczne.map((u) => {
     const m = STANY_USLUG[u.stan] || ["neutralna", String(u.stan)];
@@ -3266,7 +3411,9 @@ function trescUslugi(ctx) {
     return {
       klucz: u.jednostka, klasa: u.stan === "awaria" && !u.dodatkowa ? "blad" : (problem ? "problem" : null),
       komorki: {
-        jednostka: { tresc: [linkWiersza(u.jednostka, adresUslugi(ctx.nazwa, u.jednostka)), drugaLinia(tekstLub(u.opis, null))] },
+        jednostka: { tresc: [linkWiersza(u.jednostka, adresUslugi(ctx.nazwa, u.jednostka)), drugaLinia(tekstLub(u.opis_prosty || u.opis, null))] },
+        projekt: { tresc: komorkaProjektu(u.projekt) },
+        waznosc: { tresc: plakietkaWaznosci(u.waznosc) },
         stan: { tresc: [plakietka(m[0], m[1], OPISY.stany.usluga[u.stan] || null), u.uwaga ? h("span", { klasa: "tylko-czytnik" }, " " + u.uwaga) : null], opis: u.uwaga || null },
         od: { tresc: wiekOd(u.od), opis: u.od ? "Usługa jest w tym stanie od " + dataGodzina(u.od) + "." : null },
         pamiec: bajty(u.pamiec_b),
@@ -3283,10 +3430,11 @@ function trescUslugi(ctx) {
       { etykieta: "W innym stanie", wartosc: String(glowne.length - bledy - dziala) },
       { etykieta: "Częste restarty", wartosc: String(glowne.filter((u) => liczbaLub(u.restarty, 0) >= 3).length), kontekst: "co najmniej 3 samoczynne", opis: OPISY.kolumny.uslugi.restarty },
       { etykieta: "Można zatrzymać", wartosc: String(wszystkie.filter((u) => akcjeUslugi(u).includes("zatrzymaj-usluge")).length), kontekst: "z " + wszystkie.length, opis: OPISY.kolumny.uslugi.akcja },
+      { etykieta: "Działają dla klientów", wartosc: String(wszystkie.filter((u) => u.waznosc === "projekt" && u.stan === "dziala").length), kontekst: "usługi projektów", opis: WAZNOSCI.projekt.opis },
     ],
     tresc: [brak, notatkaNapraw(ctx), blok({ klucz: "uslugi" },
       filtry({
-        klucz, listy, etykieta: "Filtr usług", szukaj: "Szukaj usługi",
+        klucz, listy, etykieta: "Filtr usług", szukaj: "Szukaj usługi", wymiary: wymiaryProjektuIWaznosci(wszystkie),
         grupy: [
           { wartosc: "wszystkie", tekst: "Wszystkie", liczba: wszystkie.length },
           { wartosc: "danaco", tekst: "Danaco", liczba: wszystkie.filter(FILTRY_USLUG.danaco).length, opis: "Pokazuje usługi Danaco: te, których nazwa zaczyna się od „danaco-”, i inne usługi firmy." },
@@ -3298,7 +3446,8 @@ function trescUslugi(ctx) {
       h("div", { klucz: "lista|tabela-uslugi", "data-lista": "tabela-uslugi" }, tabelaStopniowa({
         id: "tabela-uslugi", rejestr: "uslugi", etykieta: "Usługi systemowe serwera", start: 15, krok: 25,
         kolumny: [
-          { id: "jednostka", naglowek: "Usługa", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "od", naglowek: "Od kiedy", priorytet: 2 },
+          { id: "jednostka", naglowek: "Usługa", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "waznosc", naglowek: "Ważność", priorytet: 2 },
+          { id: "projekt", naglowek: "Projekt", priorytet: 2 }, { id: "od", naglowek: "Od kiedy", priorytet: 3 },
           { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 3 }, { id: "restarty", naglowek: "Restarty", liczba: true, priorytet: 3 }, { id: "akcja", naglowek: "Działanie", akcja: true },
         ],
         wiersze, pusty: f.grupa === "wszystkie" && !f.tekst ? "Brak danych o usługach." : pustyPoFiltrze(klucz, listy, "Żadna usługa nie pasuje do filtra."),
@@ -3419,6 +3568,168 @@ function ocenaObszaruProcesy(ctx) {
     znacznik: lista.length ? { tekst: String(lista.length), poziom: "uwaga", etykieta: ilosc(lista.length, "proces do przejrzenia", "procesy do przejrzenia", "procesów do przejrzenia") } : null,
   };
 }
+/* ---------- Porządek procesów i sesji: grupy, sesje, pozostałości ---------- */
+
+const ODSWIEZANIE_PORZADKU_MS = 15000;
+const FILTRY_PORZADKU = {
+  wszystkie: () => true,
+  pozostalosci: (g) => g.pozostalosc === true,
+  bezczynne: (g) => g.stan === "bezczynna" && g.pozostalosc !== true,
+  przegladarki: (g) => g.rodzaj === "przegladarka",
+  sesje: (g) => g.rodzaj === "sesja" || g.rodzaj === "procesy-sesji",
+  uslugi: (g) => g.rodzaj === "usluga" || g.rodzaj === "kontener",
+};
+const STANY_GRUP = { pozostalosc: ["uwaga", "Pozostałość"], pracuje: ["ok", "Pracuje"], bezczynna: ["neutralna", "Bezczynna"], obserwowana: ["info", "Za krótko obserwowana"] };
+function podsumowaniePorzadku(st) {
+  const p = pobierz(st, "procesy", "porzadek", "pozostalosci");
+  return p && typeof p === "object" ? { grupy: liczbaLub(p.grupy, 0), procesy: liczbaLub(p.procesy, 0), pamiec_b: liczbaLub(p.pamiec_b, 0) } : null;
+}
+function pobierzPorzadekGdyPotrzebny(t) {
+  if (t.widok !== "obszar" || t.obszar !== "procesy" || app.tryb !== "na-zywo" || !app.adres || !app.sesja) return;
+  const po = app.porzadek;
+  if (po.klucz !== t.serwer) Object.assign(po, { klucz: t.serwer, dane: null, blad: null, pobrano: 0, trwa: false });
+  if (po.trwa || Date.now() - po.pobrano < ODSWIEZANIE_PORZADKU_MS) return;
+  const serwer = t.serwer;
+  po.trwa = true;
+  zapytaniePlikow("/api/procesy/porzadek", { serwer }, CZAS.limitStan * 5).then((w) => {
+    po.trwa = false;
+    if (po.klucz !== serwer) return;
+    po.pobrano = Date.now();
+    if (w.ok) { po.dane = w.dane; po.blad = null; } else po.blad = w.blad || "Nie udało się pobrać porządku procesów.";
+    const biezaca = app.trasa;
+    if (biezaca && biezaca.widok === "obszar" && biezaca.obszar === "procesy" && biezaca.serwer === serwer) odswiezWidok();
+  });
+}
+function kontekstZakonczPozostalosci(g, serwer) {
+  const wszystkie = !g;
+  return {
+    serwer, akcja: "zakoncz-pozostalosci", cel: wszystkie ? { wszystkie: true } : { grupa: g.id },
+    tytul: wszystkie ? "Zakończyć wszystkie pozostałości?" : "Zakończyć pozostałość?", przycisk: "Zakończ pozostałości",
+    fakty: [["Serwer", serwer], ["Co", wszystkie ? "wszystkie pozostałości po sesjach" : g.nazwa], ["Procesów", g ? String(g.procesy) : null], ["Pamięć", g ? bajty(g.pamiec_b) : null]],
+    coSieStanie: ["Każdy proces pozostałości dostanie prośbę o zakończenie, a po 10 sekundach — jeśli nadal działa — zostanie zakończony siłą.", "Strona jeszcze raz sprawdzi, że to te same procesy i że nadal są pozostałością. Procesów żywej sesji nie ruszy."],
+    ryzyko: { poziom: "niskie", powod: "To procesy po zakończonej sesji i nikt na nie nie czeka." },
+    cofniecie: "Nie. Zakończonych procesów nie da się przywrócić.",
+    ostrzezenia: [],
+  };
+}
+function przyciskPozostalosci(g, ctx, duzy) {
+  if (!g.pozostalosc) return h("span", { klasa: "brak" }, "—");
+  if (!g.mozna_zakonczyc) {
+    return h("span", { klasa: "blokada", klucz: "porzadek|" + g.id + "|blokada", opis: tekstLub(g.blokada, "Procesów tej grupy nie można zakończyć z tej strony.") }, ikona("blokada"), "Chroniona");
+  }
+  return przyciskAkcji({
+    klucz: "porzadek|" + g.id + "|akcja", tekst: "Zakończ pozostałość", maly: !duzy, wSiatce: !duzy, wariant: duzy ? "przycisk-niebezpieczny" : null,
+    dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: "Zakończ pozostałość: " + g.nazwa + ", " + ilosc(g.procesy, "proces", "procesy", "procesów"),
+    opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : "Pokaże, co dokładnie zostanie zakończone (numery procesów i pamięć), a potem poprosi o wpisanie słowa potwierdzenia.",
+    dziala: () => otworzOknoAkcji(kontekstZakonczPozostalosci(g, ctx.nazwa)),
+  });
+}
+/* Druga linia komórki grupy: sesja, do której grupa należy, i jej stan; dla grup bez sesji (usługi, kontenery) opis grupy. */
+function opisSesjiGrupy(g) {
+  const sesja = g.sesja;
+  const stan = g.stan_sesji;
+  if (!stan) return { tekst: tekstLub(g.opis, null), opis: tekstLub(g.opis, null) };
+  const bezSesji = {
+    ssh: g.serwer_sesji ? "Sesja z serwera " + g.serwer_sesji + " (połączenie SSH)" : "Sesja z innego serwera lub komputera (połączenie SSH)",
+    reczna: "Uruchomiona ręcznie", nieznana: "Sesja nieznana",
+  }[stan];
+  let tekst = bezSesji;
+  if (!tekst) {
+    const ostatni = sesja && sesja.ostatnia_aktywnosc ? wiekOd(sesja.ostatnia_aktywnosc) : null;
+    const stanTekst = stan === "bezczynna" && Number.isFinite(sesja && sesja.bezczynna_od_s) ? "bezczynna od " + wiek(sesja.bezczynna_od_s)
+      : (stan === "zakonczona" ? "zakończona" + (ostatni ? " " + ostatni + " temu" : "") : (STANY_SESJI_CLAUDE[stan] || [null, ""])[1].toLowerCase());
+    tekst = "Sesja " + stanTekst + (sesja && sesja.nazwa ? " · „" + sesja.nazwa + "”" : "");
+  }
+  const pelny = [tekstLub(g.opis, null), (OPISY.stanySesjiClaude[stan] || null), sesja && sesja.cel ? "Cel sesji: " + sesja.cel : null].filter(Boolean).join(" ");
+  return { tekst, opis: pelny };
+}
+function nazwaGrupyZLinkiem(g, ctx) {
+  if (g.rodzaj === "usluga") return linkWiersza(g.nazwa, adresUslugi(ctx.nazwa, g.nazwa));
+  if (g.rodzaj === "sesja" && g.sesja && Number.isFinite(g.sesja.pid) && g.sesja.start !== undefined && g.sesja.start !== null) return linkWiersza(g.nazwa, adresSesji(ctx.nazwa, { pid: g.sesja.pid, start: g.sesja.start }));
+  return h("span", { klasa: "nazwa-wiersza" }, tekstLub(g.nazwa, "Grupa"));
+}
+function plakietkaStanuGrupy(g) {
+  const m = STANY_GRUP[g.stan] || ["neutralna", String(g.stan)];
+  let tekst = m[1];
+  if (g.stan === "bezczynna" && Number.isFinite(g.bezczynna_od_s)) tekst += " od " + (g.bezczynna_co_najmniej ? "co najmniej " : "") + wiek(g.bezczynna_od_s);
+  const dodatek = g.stan === "pozostalosc" && g.powod ? " " + g.powod : "";
+  const zuzycie = Number.isFinite(g.cpu_od_startu_proc) ? " Średnio " + procent(g.cpu_od_startu_proc, 2) + " procesora od uruchomienia." : "";
+  return plakietka(m[0], tekst, (OPISY.stanyGrup[g.stan] || "") + dodatek + zuzycie);
+}
+function wierszGrupyProcesow(g, ctx) {
+  const sesja = opisSesjiGrupy(g);
+  return {
+    klucz: g.id, klasa: g.pozostalosc ? "problem" : null,
+    komorki: {
+      grupa: { tresc: [nazwaGrupyZLinkiem(g, ctx), drugaLinia(sesja.tekst, false, sesja.opis), g.powod && g.rodzaj !== "usluga" && g.rodzaj !== "kontener" ? drugaLinia(g.powod, false, g.powod) : null] },
+      stan: { tresc: plakietkaStanuGrupy(g) },
+      pamiec: { tresc: [bajty(g.pamiec_b) || "—", h("span", { klasa: "pod-wartoscia" }, ilosc(liczbaLub(g.procesy, 0), "proces", "procesy", "procesów"))] },
+      projekt: { tresc: komorkaProjektu(g.projekt) },
+      waznosc: { tresc: plakietkaWaznosci(g.waznosc) },
+      akcja: przyciskPozostalosci(g, ctx, false),
+    },
+  };
+}
+function blokPorzadku(ctx) {
+  const naglowek = {
+    klucz: "porzadek", tytul: "Porządek procesów i sesji", klasaTytulu: "k-tytul-karty",
+    podtytul: "Procesy pogrupowane tak, żeby było widać, do której sesji należą, czy pracują, czy są bezczynne i które zostały po zakończonej sesji.",
+  };
+  const po = app.porzadek;
+  if (app.tryb !== "na-zywo") return blok(naglowek, pustyKomunikat("Ta lista jest dostępna, gdy strona ma połączenie z usługą diagnostyki.", "info"));
+  if (!app.sesja) return blok(naglowek, pustyKomunikat("Zaloguj się, żeby zobaczyć grupy procesów i ich sesje.", "info"));
+  const dane = po.klucz === ctx.nazwa ? po.dane : null;
+  if (!dane) {
+    return blok(naglowek, po.blad
+      ? komunikat("uwaga", po.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { po.pobrano = 0; odswiezWidok(); } }, "Spróbuj ponownie"))
+      : h("p", { klasa: "ladowanie", rola: "status", klucz: "porzadek-ladowanie" }, h("span", { klasa: "kreci" }), "Pobieram grupy procesów…"));
+  }
+  const grupy = tablica(dane.grupy).filter((g) => g && typeof g === "object" && typeof g.id === "string");
+  const klucz = ctx.nazwa + "|porzadek";
+  const listy = ["tabela-porzadek"];
+  const f = filtrListy(klucz);
+  const filtr = FILTRY_PORZADKU[f.grupa] || FILTRY_PORZADKU.wszystkie;
+  const widoczne = grupy.filter(filtr).filter((g) => zgodneZWymiarami(g, f))
+    .filter((g) => pasujeDoTekstu([g.nazwa, g.opis, nazwaProjektu(g.projekt), g.sesja && g.sesja.nazwa, g.sesja && g.sesja.cel].filter(Boolean).join(" "), f.tekst));
+  const pozostalosci = grupy.filter(FILTRY_PORZADKU.pozostalosci);
+  const doZakonczenia = pozostalosci.filter((g) => g.mozna_zakonczyc);
+  const procesyPozostalosci = pozostalosci.reduce((a, g) => a + liczbaLub(g.procesy, 0), 0);
+  const pamiecPozostalosci = pozostalosci.reduce((a, g) => a + liczbaLub(g.pamiec_b, 0), 0);
+  const zbiorczo = doZakonczenia.length
+    ? przyciskAkcji({
+      klucz: "porzadek|wszystkie|akcja", tekst: "Zakończ wszystkie pozostałości (" + doZakonczenia.length + ")", maly: false, wSiatce: false, wariant: "przycisk-niebezpieczny",
+      dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: "Zakończ wszystkie pozostałości po sesjach: " + ilosc(doZakonczenia.length, "grupa", "grupy", "grup"),
+      opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : "Pokaże listę wszystkich procesów pozostałości, a potem poprosi o wpisanie słowa potwierdzenia.",
+      dziala: () => otworzOknoAkcji(kontekstZakonczPozostalosci(null, ctx.nazwa)),
+    }) : null;
+  return blok(naglowek,
+    po.blad ? komunikat("uwaga", po.blad + " Pokazuję dane sprzed chwili.") : null,
+    pozostalosci.length
+      ? h("p", { klasa: "uwaga-naprawy", klucz: "porzadek-podsumowanie" }, ikona("uwaga"), "Pozostałości po sesjach: " + ilosc(pozostalosci.length, "grupa", "grupy", "grup") + ", " + ilosc(procesyPozostalosci, "proces", "procesy", "procesów") + ", " + (bajty(pamiecPozostalosci) || "—") + " pamięci.")
+      : pustyKomunikat("Żaden proces nie został po zakończonej sesji.", "ok"),
+    zbiorczo ? h("p", { klasa: "akcje-pasma", klucz: "porzadek-zbiorczo" }, zbiorczo) : null,
+    filtry({
+      klucz, listy, etykieta: "Rodzaj grup", szukaj: "Szukaj grupy, sesji albo projektu", wymiary: wymiaryProjektuIWaznosci(grupy),
+      grupy: [
+        { wartosc: "wszystkie", tekst: "Wszystkie", liczba: grupy.length },
+        { wartosc: "pozostalosci", tekst: "Pozostałości", liczba: pozostalosci.length, opis: OPISY.stanyGrup.pozostalosc },
+        { wartosc: "bezczynne", tekst: "Bezczynne", liczba: grupy.filter(FILTRY_PORZADKU.bezczynne).length, opis: OPISY.stanyGrup.bezczynna },
+        { wartosc: "przegladarki", tekst: "Przeglądarki", liczba: grupy.filter(FILTRY_PORZADKU.przegladarki).length, opis: "Przeglądarki bez okna uruchamiane przez Playwright dla sesji Claude." },
+        { wartosc: "sesje", tekst: "Sesje i ich procesy", liczba: grupy.filter(FILTRY_PORZADKU.sesje).length },
+        { wartosc: "uslugi", tekst: "Usługi i kontenery", liczba: grupy.filter(FILTRY_PORZADKU.uslugi).length },
+      ],
+    }),
+    h("div", { klucz: "lista|tabela-porzadek", "data-lista": "tabela-porzadek" }, tabelaStopniowa({
+      id: "tabela-porzadek", rejestr: "porzadek", etykieta: "Grupy procesów i ich sesje", start: 10, krok: 20,
+      kolumny: [
+        { id: "grupa", naglowek: "Grupa i sesja", glowna: true, opisRef: "kolumny.porzadek.grupa" }, { id: "stan", naglowek: "Stan" },
+        { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2 }, { id: "waznosc", naglowek: "Ważność", priorytet: 3 }, { id: "projekt", naglowek: "Projekt", priorytet: 3 },
+        { id: "akcja", naglowek: "Działanie", akcja: true },
+      ],
+      wiersze: widoczne.map((g) => wierszGrupyProcesow(g, ctx)), pusty: grupy.length ? pustyPoFiltrze(klucz, listy, "Żadna grupa nie pasuje do filtra.") : "Brak grup procesów.",
+    })));
+}
+
 function trescProcesy(ctx) {
   const st = ctx.st;
   const p = st.procesy;
@@ -3458,11 +3769,15 @@ function trescProcesy(ctx) {
     statystyki: [
       { etykieta: "Procesów", wartosc: liczba(p.liczba, 0) },
       { etykieta: "Wątków", wartosc: liczba(p.watki, 0), opis: OPISY.zasoby.watkiProcesow },
+      ...(podsumowaniePorzadku(st) ? [{
+        etykieta: "Pozostałości po sesjach", wartosc: String(podsumowaniePorzadku(st).grupy), kontekst: podsumowaniePorzadku(st).grupy ? ilosc(podsumowaniePorzadku(st).procesy, "proces", "procesy", "procesów") + ", " + (bajty(podsumowaniePorzadku(st).pamiec_b) || "—") : "nic nie zostało",
+        plakietka: podsumowaniePorzadku(st).grupy ? plakietka("uwaga", "Do zakończenia") : null, opis: OPISY.stanyGrup.pozostalosc,
+      }] : []),
     ].concat(KATEGORIE_PROCESOW.map((k) => ({
       etykieta: k.mnoga, wartosc: String(liczby[k.id]), opis: OPISY.procesy[k.id],
       adres: liczby[k.id] ? adresObszaru(ctx.nazwa, "procesy") : null, dziala: liczby[k.id] ? () => zmienFiltr(klucz, listy, { grupa: k.id }) : null,
     }))),
-    tresc: [notatkaNapraw(ctx), blok({ klucz: "procesy" },
+    tresc: [notatkaNapraw(ctx), blokPorzadku(ctx), blok({ klucz: "procesy", tytul: "Procesy wymagające uwagi", klasaTytulu: "k-tytul-karty" },
       filtry({
         klucz, listy, etykieta: "Rodzaj procesów",
         grupy: [{ wartosc: "wszystkie", tekst: "Wszystkie do przejrzenia", liczba: wszystkie.length }].concat(KATEGORIE_PROCESOW.map((k) => ({ wartosc: k.id, tekst: k.mnoga, liczba: liczby[k.id], opis: OPISY.procesy[k.id] }))),
@@ -3736,7 +4051,8 @@ function trescSesje(ctx) {
   const wiersze = lista.map((x) => ({
     klucz: x.pid + ":" + x.start,
     komorki: {
-      nazwa: { tresc: [linkWiersza(nazwaSesji(x), adresSesji(ctx.nazwa, x)), drugaLinia(tekstLub(x.katalog_roboczy, null), true, x.katalog_roboczy ? "Katalog roboczy: " + x.katalog_roboczy : null)] },
+      nazwa: { tresc: [linkWiersza(nazwaSesji(x), adresSesji(ctx.nazwa, x)), x.cel ? drugaLinia(x.cel, false, x.cel + (x.katalog_roboczy ? " Katalog roboczy: " + x.katalog_roboczy : "")) : drugaLinia(tekstLub(x.katalog_roboczy, null), true, x.katalog_roboczy ? "Katalog roboczy: " + x.katalog_roboczy : null)] },
+      stan: { tresc: plakietkaStanuSesji(x.stan_sesji, x.bezczynna_od_s) },
       pamiec: bajty(x.pamiec_b),
       aktywnosc: { tresc: x.ostatnia_aktywnosc ? (wiekOd(x.ostatnia_aktywnosc) || "chwilę") + " temu" : h("span", { klasa: "brak" }, "brak śladów"), opis: x.ostatnia_aktywnosc ? "Ostatnia aktywność: " + dataGodzina(x.ostatnia_aktywnosc) + "." : "Sesja nie zostawiła na dysku śladów pracy." },
       konto: x.konto,
@@ -3752,6 +4068,11 @@ function trescSesje(ctx) {
     statystyki: [
       { etykieta: "Sesje", wartosc: String(lista.length) },
       { etykieta: "Pamięć razem", wartosc: bajty(razem), slowna: true, opis: OPISY.kolumny.sesje.pamiec },
+      { etykieta: "Bezczynne", wartosc: String(lista.filter((x) => x.stan_sesji === "bezczynna").length), kontekst: "proces działa, sesja czeka", opis: OPISY.stanySesjiClaude.bezczynna },
+      ...(podsumowaniePorzadku(ctx.st) ? [{
+        etykieta: "Pozostałości po sesjach", wartosc: String(podsumowaniePorzadku(ctx.st).grupy), kontekst: "grupy procesów bez sesji", opis: OPISY.stanyGrup.pozostalosc,
+        adres: adresObszaru(ctx.nazwa, "procesy"), plakietka: podsumowaniePorzadku(ctx.st).grupy ? plakietka("uwaga", "Do zakończenia") : null,
+      }] : []),
       { etykieta: "W użyciu (chronione)", wartosc: String(lista.filter((x) => !tablica(x.akcje).includes("zakoncz-proces")).length), opis: OPISY.kolumny.sesje.akcja },
       { etykieta: "Bez śladów aktywności", wartosc: String(lista.filter((x) => !x.ostatnia_aktywnosc).length), opis: OPISY.kolumny.sesje.aktywnosc },
       { etykieta: "Podagenci", wartosc: String(lista.filter((x) => x.rodzaj === "podagent").length), opis: OPISY.stany.rodzajSesji.podagent },
@@ -3760,7 +4081,7 @@ function trescSesje(ctx) {
       h("div", { klucz: "lista|tabela-sesje", "data-lista": "tabela-sesje" }, tabelaStopniowa({
         id: "tabela-sesje", rejestr: "sesje", etykieta: "Sesje Claude Code i agenci", start: 10, krok: 20,
         kolumny: [
-          { id: "nazwa", naglowek: "Sesja", glowna: true }, { id: "pamiec", naglowek: "Pamięć", liczba: true }, { id: "aktywnosc", naglowek: "Ostatnia aktywność", priorytet: 2 },
+          { id: "nazwa", naglowek: "Sesja", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "pamiec", naglowek: "Pamięć", liczba: true }, { id: "aktywnosc", naglowek: "Ostatnia aktywność", priorytet: 2 },
           { id: "konto", naglowek: "Konto", priorytet: 2 }, { id: "od", naglowek: "Działa od", priorytet: 3 }, { id: "cpu", naglowek: "CPU", liczba: true, priorytet: 3 },
           { id: "rodzaj", naglowek: "Rodzaj", priorytet: 4 }, { id: "wersja", naglowek: "Wersja", priorytet: 4 }, { id: "akcja", naglowek: "Działanie", akcja: true },
         ],
@@ -4693,14 +5014,14 @@ const NAZWY_AKCJI = {
   "sprawdz-aktualizacje": "Sprawdzenie aktualizacji", "aktualizuj-bezpieczenstwa": "Instalacja poprawek bezpieczeństwa", "aktualizuj-wszystkie": "Instalacja wszystkich aktualizacji",
   "dodanie-serwera": "Dodanie serwera", "usuniecie-serwera": "Usunięcie serwera", "wylaczenie-serwera": "Oznaczenie serwera jako wyłączonego", "wlaczenie-serwera": "Przywrócenie kontroli serwera",
   "pliki-zapisz": "Zapis pliku", "pliki-katalog": "Nowy katalog", "pliki-nazwa": "Zmiana nazwy", "pliki-usun": "Usunięcie do kosza",
-  "pliki-wyslij": "Wysłanie pliku", "pliki-pobierz": "Pobranie pliku",
+  "pliki-wyslij": "Wysłanie pliku", "pliki-pobierz": "Pobranie pliku", "pliki-uprawnienia-ustaw": "Zmiana uprawnień",
   "zapamietaj-wzorzec-dostepu": "Zapamiętanie wzorca dostępu", "przywroc-dostep": "Przywrócenie dostępu", "przywroc-klucze-ssh": "Przywrócenie kluczy SSH",
   "uruchom-ponownie-tunel": "Ponowne uruchomienie tunelu", "usun-obcy-klucz": "Usunięcie obcego klucza",
   "utworz-konto": "Założenie konta", "zablokuj-konto": "Zablokowanie konta", "odblokuj-konto": "Odblokowanie konta", "dodaj-konto-do-grupy": "Dodanie konta do grupy", "usun-konto-z-grupy": "Usunięcie konta z grupy",
   "przeladuj-caddy": "Przeładowanie Caddy", "pomiar-katalogu": "Pomiar katalogu", "uruchom-kontener": "Uruchomienie kontenera", "zatrzymaj-kontener": "Zatrzymanie kontenera", "restartuj-kontener": "Ponowne uruchomienie kontenera",
   "dodaj-regule-zapory": "Dodanie reguły zapory", "usun-regule-zapory": "Usunięcie reguły zapory",
   "uruchom-zadanie-teraz": "Uruchomienie zadania", "wlacz-zadanie": "Włączenie zadania", "wylacz-zadanie": "Wyłączenie zadania",
-  "kosz-przywroc": "Przywrócenie z kosza", "kosz-usun": "Usunięcie z kosza na stałe",
+  "zakoncz-pozostalosci": "Zakończenie pozostałości po sesjach", "kosz-przywroc": "Przywrócenie z kosza", "kosz-usun": "Usunięcie z kosza na stałe",
   "poczta-konto-utworz": "Utworzenie konta pocztowego", "poczta-konto-haslo": "Zmiana hasła konta pocztowego", "poczta-konto-limit": "Zmiana limitu skrzynki",
   "poczta-alias-dodaj": "Dodanie aliasu", "poczta-alias-usun": "Usunięcie aliasu", "poczta-konto-wlacz": "Włączenie lub wyłączenie konta pocztowego",
   "poczta-konto-usun": "Usunięcie konta pocztowego", "poczta-domena-dodaj": "Dodanie domeny pocztowej", "poczta-domena-usun": "Usunięcie domeny pocztowej",
@@ -4717,6 +5038,8 @@ function opisCelu(cel) {
   if (typeof cel.adres === "string") return cel.alias ? cel.adres + " (alias " + cel.alias + ")" : cel.adres;
   if (typeof cel.nazwa === "string") return cel.nazwa;
   if (cel.pid !== undefined) return "PID " + cel.pid;
+  if (cel.wszystkie === true) return "wszystkie pozostałości";
+  if (cel.grupa !== undefined) return "grupa " + cel.grupa;
   if (cel.wpis !== undefined) return String(cel.do || cel.zrodlo || cel.wpis);
   if (cel.strefa !== undefined) return "maszyna " + cel.strefa + ", gniazdo " + cel.gniazdo;
   if (cel.kontener !== undefined) return "kontener " + cel.kontener;
@@ -6466,6 +6789,10 @@ function widokProces(t) {
       sekcjaSzczegolow("skutek", "Co się stanie po zakończeniu", h("p", null, tekstLub(p.skutek, ryzyko.powod))),
       nadrzedny && zombieZPotomkiem.length ? sekcjaSzczegolow("zombie", "Zakończone procesy, które czekają na ten program",
         h("p", null, "Ten proces jest programem nadrzędnym dla " + ilosc(zombieZPotomkiem.length, "zakończonego procesu", "zakończonych procesów", "zakończonych procesów") + " (" + zombieZPotomkiem.map((x) => tekstLub(x.nazwa, "?") + ", PID " + x.pid).join("; ") + "). Wpisy znikną dopiero po zakończeniu tego programu.")) : null,
+      p.porzadek && typeof p.porzadek === "object" ? sekcjaSzczegolow("sesja-procesu", "Sesja i grupa", faktySzczegolow([
+        ["Grupa", tekstLub(p.porzadek.nazwa, null), OPISY.kolumny.porzadek.grupa], ["Stan grupy", STANY_GRUP[p.porzadek.stan] ? STANY_GRUP[p.porzadek.stan][1] : null, OPISY.stanyGrup[p.porzadek.stan] || null],
+        ["Sesja Claude", tekstLub(p.porzadek.sesja, null), "Sesja Claude, do której należy grupa tego procesu."], ["Stan sesji", STANY_SESJI_CLAUDE[p.porzadek.stan_sesji] ? STANY_SESJI_CLAUDE[p.porzadek.stan_sesji][1] : null, OPISY.stanySesjiClaude[p.porzadek.stan_sesji] || null],
+      ]), h("p", { klasa: "k-maly" }, linkStrzalka("Porządek procesów i sesji", adresObszaru(t.serwer, "procesy")))) : null,
       sekcjaSzczegolow("gdzie", "Gdzie działa", faktySzczegolow([
         ["Należy do", grupaLink ? h("a", { href: grupaLink.adres }, etykietaGrupy(p.grupa)) : (etykietaGrupy(p.grupa) || null), p.grupa ? "Pełna nazwa grupy: " + p.grupa : null],
         ["Katalog roboczy", tekstLub(p.katalog_roboczy, null), null, "mono"],
@@ -6506,17 +6833,22 @@ function widokUsluga(t) {
   const procesy = tablica(grupa && grupa.procesy_lista).filter((p) => p && typeof p === "object");
   const stanZdanie = u.stan === "dziala" ? zKropka("Działa od " + (wiekOd(u.od) || "chwili")) : (u.stan === "awaria" ? "Nie działa: zatrzymała się z błędem." : OPISY.stany.usluga[u.stan] || "");
   return szkieletSzczegolow(t, {
-    ctx, kicker: "Usługa", h1: u.jednostka, lead: [tekstLub(u.opis, null), stanZdanie].filter(Boolean).join(". ").replace(/\.\./g, "."), uwaga: z ? z.uwaga : null,
+    ctx, kicker: "Usługa", h1: u.jednostka, lead: [tekstLub(u.opis_prosty || u.opis, null), stanZdanie].filter(Boolean).join(". ").replace(/\.\./g, "."), uwaga: z ? z.uwaga : null,
     plakietka: plakietka(m[0], m[1], OPISY.stany.usluga[u.stan] || null),
     skrot: kartaSkrotu([
       ["Stan", m[1]], ["Od kiedy", u.od ? dataGodzina(u.od) : null], ["Główny proces (PID)", Number.isFinite(u.pid) ? String(u.pid) : null],
       ["Pamięć", bajty(u.pamiec_b)], ["Restarty automatyczne", Number.isFinite(u.restarty) ? String(u.restarty) : null, OPISY.kolumny.uslugi.restarty],
       ["Uruchamiana przy starcie", ETYKIETY_PLIKU_USLUGI[u.plik_jednostki] || (u.autostart === true ? "tak" : (u.autostart === false ? "nie" : null))],
       ["Zarządzanie stąd", Object.keys(blokadyUslugi(u)).some((a) => ["zatrzymaj-usluge", "restart-uslugi", "wylacz-usluge-przy-starcie"].includes(a)) ? "ograniczone (usługa chroniona)" : "pełne"],
+      ["Projekt", nazwaProjektu(u.projekt), OPISY.kolumny.uslugi.projekt], ["Ważność", WAZNOSCI[u.waznosc] ? WAZNOSCI[u.waznosc].haslo : null, OPISY.kolumny.uslugi.waznosc],
     ]),
     akcja: z ? null : panelUslugi(u, ctx),
     sekcje: [
       u.uwaga ? sekcjaSzczegolow("dzieje", "Co się dzieje", h("p", null, u.uwaga)) : null,
+      u.opis_prosty || u.projekt || WAZNOSCI[u.waznosc] ? sekcjaSzczegolow("do-czego", "Do czego służy", faktySzczegolow([
+        ["Opis", tekstLub(u.opis_prosty, null)], ["Opis systemowy", u.opis_prosty && u.opis && u.opis !== u.opis_prosty ? u.opis : null],
+        ["Projekt", nazwaProjektu(u.projekt), OPISY.kolumny.uslugi.projekt], ["Ważność", WAZNOSCI[u.waznosc] ? WAZNOSCI[u.waznosc].opis : null],
+      ])) : null,
       u.zakonczono || u.wynik ? sekcjaSzczegolow("zakonczenie", "Ostatnie zakończenie", faktySzczegolow([
         ["Wynik", OPISY_WYNIKU_USLUGI[u.wynik] || tekstLub(u.wynik, null)],
         ["Kod wyjścia", Number.isFinite(u.kod_wyjscia) ? String(u.kod_wyjscia) + (u.kod_wyjscia === 0 ? " (bez błędu)" : " (błąd)") : null],
@@ -6724,6 +7056,8 @@ function trescPomocy(rozdzial) {
       h("dt", null, "Proces czekający na dysk"), h("dd", null, OPISY.procesy.wiszace),
       h("dt", null, "Proces bezczynny po próbach"), h("dd", null, OPISY.procesy.zapomniane),
       h("dt", null, "Proces wstrzymany"), h("dd", null, OPISY.procesy.zatrzymane),
+      h("dt", null, "Pozostałość po sesji"), h("dd", null, OPISY.stanyGrup.pozostalosc),
+      h("dt", null, "Ważność usługi"), h("dd", null, OPISY.kolumny.uslugi.waznosc),
       h("dt", null, "Program nadrzędny"), h("dd", null, OPISY.procesy.nadrzedny),
       h("dt", null, "Pamięć podręczna"), h("dd", null, OPISY.zasoby.ramPodreczna),
       h("dt", null, "Pamięć zapasowa (swap)"), h("dd", null, OPISY.zasoby.swapZajety),
@@ -8177,6 +8511,7 @@ function wierszPliku(t, w, tylkoOdczyt) {
     akcje = h("span", { klasa: "akcje-pliku", klucz: "akcje" },
       mozeBycEdytowany(w) ? h("a", { href: adresEdycji(t.serwer, sciezka), klasa: "link-akcji", "aria-label": "Edytuj " + w.nazwa }, "Edytuj") : null,
       w.typ === "plik" ? h("button", { type: "button", klasa: "link-akcji", onclick: () => pobierzPlik(t.serwer, sciezka) }, "Pobierz") : null,
+      w.typ === "plik" || w.typ === "katalog" ? h("button", { type: "button", klasa: "link-akcji", klucz: "uprawnienia", onclick: () => otworzUprawnienia(t.serwer, t.sciezka, [w.nazwa]) }, "Uprawnienia") : null,
       h("button", { type: "button", klasa: "link-akcji", onclick: () => { pl.zmianaNazwy = { nazwa: w.nazwa, nowa: w.nazwa }; pl.usuwany = null; odswiezWidok(); } }, "Zmień nazwę"),
       h("button", { type: "button", klasa: "link-akcji niebezpieczny", onclick: () => { pl.usuwany = w.nazwa; pl.zmianaNazwy = null; odswiezWidok(); } }, "Usuń"));
   }
@@ -8231,6 +8566,7 @@ function widokPliki(t) {
         h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = false; odswiezWidok(); } }, "Anuluj")]
       : [zaznaczone.length === 1 && mozeBycEdytowany(zaznaczone[0]) ? h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresEdycji(t.serwer, polaczSciezke(t.sciezka, zaznaczone[0].nazwa)) }, tylkoOdczyt ? "Podgląd" : "Edytuj") : null,
         zaznaczone.some((w) => w.typ === "plik") ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzZaznaczone(t.serwer, t.sciezka, zaznaczone.filter((w) => w.typ === "plik").map((w) => w.nazwa)) }, "Pobierz zaznaczone") : null,
+        tylkoOdczyt || !zaznaczone.some((w) => w.typ === "plik" || w.typ === "katalog") ? null : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => otworzUprawnienia(t.serwer, t.sciezka, zaznaczone.filter((w) => w.typ === "plik" || w.typ === "katalog").map((w) => w.nazwa)) }, "Uprawnienia zaznaczonych"),
         tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = true; odswiezWidok(); } }, "Usuń zaznaczone"),
         h("button", { type: "button", klasa: "link-akcji", onclick: () => { pl.zaznaczone = new Set(); odswiezWidok(); } }, "Odznacz")]) : null;
   const idzDo = h("div", { klasa: "rzad-przyciskow idz-do", klucz: "idz-do" },
@@ -8792,6 +9128,371 @@ function widokEdycji(t) {
       pole)],
   });
 }
+/* ---------- Uprawnienia plików i katalogów ---------- */
+
+const oknoUprawnien = id("okno-uprawnien");
+const CZAS_PODGLADU_UPRAWNIEN_MS = 140000;
+const CZAS_ZMIANY_UPRAWNIEN_MS = 1200000;
+const KLASY_PRAW = [["w", "Właściciel"], ["g", "Grupa"], ["i", "Pozostali"]];
+const BITY_PRAW = [[4, "Odczyt"], [2, "Zapis"], [1, "Wykonanie"]];
+const OPCJE_BITU_GRUPY = [["", "Bez zmian"], ["wlacz", "Włącz"], ["wylacz", "Wyłącz"]];
+const POKAZANE_NAZWY_UPRAWNIEN = 6;
+let upr = null;
+
+function oktalnie(b) { return "" + b.w + b.g + b.i; }
+function zOktalnego(t) { return /^[0-7]{3}$/.test(t) ? { w: +t[0], g: +t[1], i: +t[2] } : null; }
+function bityRowne(a, b) { return a.w === b.w && a.g === b.g && a.i === b.i; }
+function bityWpisu(w) { return { w: w.prawa.wlasciciel, g: w.prawa.grupa, i: w.prawa.inni }; }
+
+function nowyStanUprawnien(serwer, katalog, sciezki) {
+  return {
+    serwer, katalog, sciezki, krok: "edycja", laduje: true, blad: null, wpisy: [], odmowy: [], konta: [], grupy: [],
+    wlasciciel: "", grupa: "", zmienPrawa: false, prawa: { w: 6, g: 4, i: 4 }, setgid: "", rekurencja: false,
+    zmienPliki: false, prawaPlikow: { w: 6, g: 4, i: 4 }, zmienKatalogi: false, prawaKatalogow: { w: 7, g: 5, i: 5 }, setgidKatalogow: "",
+    acl: [], nowyAcl: [{ rodzaj: "konto", nazwa: "", prawa: 4 }, { rodzaj: "konto", nazwa: "", prawa: 4 }],
+    podglad: null, wynik: null, zajete: false,
+  };
+}
+function jedenWpisUpr(u) { return u.wpisy.length === 1; }
+function jestKatalog(u) { return u.wpisy.some((w) => w.typ === "katalog"); }
+function czyZmianaPrawUpr(u) { return jedenWpisUpr(u) ? !bityRowne(u.prawa, bityWpisu(u.wpisy[0])) : u.zmienPrawa; }
+
+function parametryUprawnien(u, wpis) {
+  const jeden = jedenWpisUpr(u);
+  const p = { serwer: u.serwer, sciezka: wpis.sciezka };
+  if (u.wlasciciel && (!jeden || u.wlasciciel !== wpis.wlasciciel)) p.wlasciciel = u.wlasciciel;
+  if (u.grupa && (!jeden || u.grupa !== wpis.grupa)) p.grupa = u.grupa;
+  if (czyZmianaPrawUpr(u)) p.prawa = oktalnie(u.prawa);
+  const katalog = wpis.typ === "katalog";
+  if (katalog && u.setgid) p.setgid = u.setgid === "wlacz";
+  if (katalog && u.rekurencja) {
+    const zawartosc = {};
+    if (u.zmienPliki) zawartosc.prawa_plikow = oktalnie(u.prawaPlikow);
+    if (u.zmienKatalogi) zawartosc.prawa_katalogow = oktalnie(u.prawaKatalogow);
+    if (u.setgidKatalogow) zawartosc.setgid_katalogow = u.setgidKatalogow === "wlacz";
+    p.rekurencja = true;
+    if (Object.keys(zawartosc).length) p.zawartosc = zawartosc;
+  }
+  const operacje = u.acl.filter((o) => katalog || !o.domyslne);
+  if (operacje.length) p.acl = operacje;
+  return p;
+}
+function maZmianyUpr(u) {
+  return u.wpisy.some((w) => { const p = parametryUprawnien(u, w); return ["wlasciciel", "grupa", "prawa", "setgid", "zawartosc", "acl"].some((k) => k in p); });
+}
+
+/* ACL: istniejące wpisy (tylko przy jednym wpisie) nałożone na zmiany oczekujące na zapis */
+function istniejaceAcl(u, domyslne) {
+  if (!jedenWpisUpr(u)) return [];
+  const acl = u.wpisy[0].acl;
+  return domyslne ? (acl.domyslne ? acl.domyslne.wpisy : []) : acl.wpisy;
+}
+function bezOperacjiAcl(u, rodzaj, nazwa, domyslne) {
+  u.acl = u.acl.filter((o) => !(o.domyslne === domyslne && o.rodzaj === rodzaj && o.nazwa === nazwa));
+}
+function wierszeAcl(u, domyslne) {
+  const wiersze = new Map();
+  for (const e of istniejaceAcl(u, domyslne)) wiersze.set(e.rodzaj + "|" + e.nazwa, { rodzaj: e.rodzaj, nazwa: e.nazwa, prawa: e.prawa, istnieje: true, usuniety: false });
+  for (const o of u.acl.filter((x) => x.domyslne === domyslne)) {
+    const k = o.rodzaj + "|" + o.nazwa;
+    const w = wiersze.get(k) || { rodzaj: o.rodzaj, nazwa: o.nazwa, prawa: 0, istnieje: false, usuniety: false };
+    if (o.dzialanie === "usun") w.usuniety = true;
+    else { w.prawa = o.prawa; w.usuniety = false; }
+    wiersze.set(k, w);
+  }
+  return Array.from(wiersze.values());
+}
+function ustawWpisAcl(u, rodzaj, nazwa, prawa, domyslne) {
+  bezOperacjiAcl(u, rodzaj, nazwa, domyslne);
+  const istnieje = istniejaceAcl(u, domyslne).find((e) => e.rodzaj === rodzaj && e.nazwa === nazwa);
+  if (!istnieje || istnieje.prawa !== prawa) u.acl.push({ dzialanie: "ustaw", rodzaj, nazwa, prawa, domyslne });
+}
+function usunWpisAcl(u, rodzaj, nazwa, domyslne) {
+  bezOperacjiAcl(u, rodzaj, nazwa, domyslne);
+  const istnieje = istniejaceAcl(u, domyslne).some((e) => e.rodzaj === rodzaj && e.nazwa === nazwa);
+  if (istnieje || !jedenWpisUpr(u)) u.acl.push({ dzialanie: "usun", rodzaj, nazwa, domyslne });
+}
+
+async function otworzUprawnienia(serwer, katalog, nazwy) {
+  const sciezki = nazwy.map((n) => polaczSciezke(katalog, n));
+  upr = nowyStanUprawnien(serwer, katalog, sciezki);
+  const moje = upr;
+  rysujUprawnienia();
+  if (!oknoUprawnien.open) oknoUprawnien.showModal();
+  const w = await zapytaniePlikow("/api/pliki/uprawnienia/odczyt", { serwer, sciezki }, CZAS.limitStan * 5);
+  if (upr !== moje) return;
+  moje.laduje = false;
+  if (!w.ok) moje.blad = w.blad || "Nie udało się odczytać uprawnień.";
+  else {
+    moje.konta = tablica(w.dane.konta);
+    moje.grupy = tablica(w.dane.grupy);
+    moje.wpisy = tablica(w.dane.wpisy).filter((x) => !x.odmowa);
+    moje.odmowy = tablica(w.dane.wpisy).filter((x) => x.odmowa);
+    if (jedenWpisUpr(moje)) {
+      const wpis = moje.wpisy[0];
+      Object.assign(moje, { wlasciciel: wpis.wlasciciel, grupa: wpis.grupa, prawa: bityWpisu(wpis) });
+    }
+  }
+  rysujUprawnienia();
+}
+function zamknijUprawnienia() {
+  if (upr && upr.zajete && !upr.zamykanieMimoPracy) {
+    upr.pytanieOZamkniecie = true;
+    rysujUprawnienia();
+    return;
+  }
+  if (oknoUprawnien.open) oknoUprawnien.close();
+}
+oknoUprawnien.addEventListener("cancel", (e) => {
+  if (upr && upr.zajete && !upr.zamykanieMimoPracy) { e.preventDefault(); zamknijUprawnienia(); }
+});
+oknoUprawnien.addEventListener("close", () => {
+  upr = null;
+  oknoUprawnien.replaceChildren();
+});
+
+async function policzUprawnienia() {
+  const u = upr;
+  u.zajete = true; u.blad = null;
+  rysujUprawnienia();
+  const wyniki = [];
+  for (const wpis of u.wpisy) {
+    const w = await zapytaniePlikow("/api/pliki/uprawnienia/podglad", parametryUprawnien(u, wpis), CZAS_PODGLADU_UPRAWNIEN_MS);
+    if (upr !== u) return;
+    wyniki.push({ wpis, ok: w.ok, wynik: w.ok ? w.dane : null, token: w.ok ? w.dane.token_podgladu : null, blad: w.ok ? null : (w.blad || "Nie udało się policzyć zmian.") });
+  }
+  u.zajete = false;
+  u.podglad = wyniki;
+  u.krok = "podglad";
+  rysujUprawnienia();
+}
+async function zastosujUprawnienia() {
+  const u = upr;
+  u.zajete = true; u.blad = null;
+  rysujUprawnienia();
+  const wyniki = [];
+  for (const podglad of u.podglad) {
+    if (!podglad.ok) { wyniki.push({ wpis: podglad.wpis, ok: false, wynik: null, blad: podglad.blad }); continue; }
+    const p = { ...parametryUprawnien(u, podglad.wpis), token_podgladu: podglad.token };
+    const w = await zapytaniePlikow("/api/pliki/uprawnienia/ustaw", p, CZAS_ZMIANY_UPRAWNIEN_MS);
+    if (upr !== u) return;
+    wyniki.push({ wpis: podglad.wpis, ok: w.ok, wynik: w.ok ? w.dane : null, blad: w.ok ? null : (w.blad || "Nie udało się zmienić uprawnień.") });
+  }
+  u.zajete = false;
+  u.wynik = wyniki;
+  u.krok = "wynik";
+  rysujUprawnienia();
+  odswiezListe();
+}
+function dalejUprawnienia() {
+  policzUprawnienia();
+}
+
+function rysujUprawnienia() {
+  if (!upr) { oknoUprawnien.replaceChildren(); return; }
+  const aktywny = oknoUprawnien.querySelector(":focus");
+  const klucz = aktywny ? aktywny.getAttribute("data-klucz") : null;
+  const przewiniecie = oknoUprawnien.querySelector(".okno-tresc");
+  const przesuniecie = przewiniecie ? przewiniecie.scrollTop : 0;
+  const u = upr;
+  const jeden = jedenWpisUpr(u);
+  const tytul = jeden ? u.wpisy[0].nazwa : (u.sciezki.length > 1 ? ilosc(u.sciezki.length, "wpis", "wpisy", "wpisów") : "Uprawnienia");
+  oknoUprawnien.setAttribute("aria-busy", u.laduje || u.zajete ? "true" : "false");
+  oknoUprawnien.replaceChildren(h("div", { klasa: "okno-wnetrze" },
+    h("div", { klasa: "okno-naglowek" },
+      h("div", null, h("p", { klasa: "k-kicker" }, h("span", { klasa: "upr-bez-lamania" }, "Uprawnienia ·"), " ", h("span", { klasa: "upr-bez-lamania" }, u.serwer)), h("h2", { id: "okno-uprawnien-tytul", klasa: "upr-tytul" }, tytul)),
+      h("button", { type: "button", klasa: "przycisk-ikona", "aria-label": "Zamknij okno", klucz: "upr|zamknij", onclick: zamknijUprawnienia }, ikona("zamknij"))),
+    u.pytanieOZamkniecie ? pytanieOZamknieciuUpr(u) : null,
+    u.krok === "podglad" ? widokPodgladuUpr(u) : (u.krok === "wynik" ? widokWynikuUpr(u) : widokEdycjiUpr(u))));
+  const nowaTresc = oknoUprawnien.querySelector(".okno-tresc");
+  if (nowaTresc) nowaTresc.scrollTop = przesuniecie;
+  if (klucz) {
+    const el = Array.from(oknoUprawnien.querySelectorAll("[data-klucz]")).find((x) => x.getAttribute("data-klucz") === klucz);
+    if (el) el.focus();
+  }
+}
+function pytanieOZamknieciuUpr(u) {
+  return h("div", { klasa: "upr-pytanie", rola: "alert" },
+    komunikat("uwaga", "Zmiana " + ilosc(u.wpisy.length, "wpisu", "wpisów", "wpisów") + " trwa. Zamknięcie okna jej nie przerwie, ale nie zobaczysz wyniku."),
+    h("div", { klasa: "rzad-przyciskow" },
+      przyciskUpr("Zostań", () => { u.pytanieOZamkniecie = false; rysujUprawnienia(); }, { obrys: true }),
+      przyciskUpr("Zamknij mimo to", () => { u.zamykanieMimoPracy = true; zamknijUprawnienia(); })));
+}
+function odmowyUpr(u) {
+  return u.odmowy.map((o) => komunikat("uwaga", (o.sciezka ? o.sciezka + ": " : "") + o.odmowa.komunikat));
+}
+function stopkaUpr(...przyciski) {
+  return h("div", { klasa: "okno-stopka" }, przyciski);
+}
+function przyciskUpr(tekst, dzialanie, o) {
+  return h("button", { type: "button", klasa: ["przycisk", o && o.obrys ? "przycisk-obrys" : null, o && o.niebezpieczny ? "przycisk-niebezpieczny" : null],
+    klucz: "upr|przycisk|" + tekst, disabled: o && o.wylaczony ? true : null, onclick: dzialanie }, tekst);
+}
+
+function wyborUpr(klucz, etykieta, opcje, wartosc, zmiana, wylaczony) {
+  return h("label", { klasa: "upr-pole" }, h("span", null, etykieta),
+    h("select", { klasa: "pole-plikow", klucz, disabled: wylaczony ? true : null, onchange: (e) => { zmiana(e.target.value); rysujUprawnienia(); } },
+      opcje.map(([wart, tekst]) => h("option", { value: wart, selected: wart === wartosc ? true : null }, tekst))));
+}
+function opcjeKont(lista, obecne, bezZmian) {
+  const nazwy = obecne && !lista.includes(obecne) ? [obecne, ...lista] : lista;
+  return [...(bezZmian ? [["", "Bez zmian"]] : []), ...nazwy.map((n) => [n, n === obecne && !lista.includes(n) ? n + " (obecne)" : n])];
+}
+function siatkaPraw(klucz, opis, bity, zmiana, wylaczona) {
+  const ustaw = (b) => { zmiana(b); rysujUprawnienia(); };
+  return h("div", { klasa: "upr-prawa" },
+    h("table", { klasa: "upr-siatka" },
+      h("caption", { klasa: "tylko-czytnik" }, opis),
+      h("thead", null, h("tr", null, h("th", { scope: "col" }, h("span", { klasa: "tylko-czytnik" }, "Dla")), BITY_PRAW.map(([, nazwa]) => h("th", { scope: "col" }, nazwa)))),
+      h("tbody", null, KLASY_PRAW.map(([k, nazwaKlasy]) => h("tr", null, h("th", { scope: "row" }, nazwaKlasy),
+        BITY_PRAW.map(([bit, nazwa]) => h("td", null, h("input", { type: "checkbox", klucz: klucz + "|" + k + bit, checked: bity[k] & bit ? true : null, disabled: wylaczona ? true : null,
+          "aria-label": nazwaKlasy + ": " + nazwa.toLowerCase(), onchange: (e) => ustaw({ ...bity, [k]: e.target.checked ? bity[k] | bit : bity[k] & ~bit }) }))))))),
+    h("label", { klasa: "upr-pole upr-oktalnie" }, h("span", null, "Zapis ósemkowy"),
+      h("input", { type: "text", klasa: "pole-plikow", klucz: klucz + "|oktalnie", wartosc: oktalnie(bity), maxlength: 3, inputmode: "numeric", autocomplete: "off", spellcheck: "false",
+        disabled: wylaczona ? true : null, onchange: (e) => { const b = zOktalnego(e.target.value.trim()); if (b) zmiana(b); rysujUprawnienia(); } })));
+}
+function przelacznikUpr(klucz, tekst, wlaczony, zmiana) {
+  return h("label", { klasa: "upr-przelacznik" }, h("input", { type: "checkbox", klucz, checked: wlaczony ? true : null, onchange: (e) => { zmiana(e.target.checked); rysujUprawnienia(); } }), h("span", null, tekst));
+}
+function opisObecnych(w) {
+  const specjalne = [w.setuid ? "setuid" : null, w.setgid ? "setgid" : null, w.sticky ? "sticky" : null].filter(Boolean);
+  return w.wlasciciel + ":" + w.grupa + " · " + w.oktalnie + (specjalne.length ? " · bity: " + specjalne.join(", ") : "") + (w.acl.wpisy.length ? " · ACL" : "");
+}
+function opisMigawki(m) {
+  return m.wlasciciel + ":" + m.grupa + " · " + m.prawa + (m.acl ? " · ACL: " + m.acl.join(", ") : "") + (m.acl_domyslne ? " · domyślne: " + m.acl_domyslne.join(", ") : "");
+}
+const OSTRZEZENIA_UPRAWNIEN = {
+  "bity-specjalne-zdjete": (n) => "Zdejmę bity setuid i setgid z " + ilosc(n, "pliku", "plików", "plików") + ", bo dostaną zapis dla grupy lub pozostałych.",
+  "root-wykonywalny-zapisywalny": (n) => ilosc(n, "plik wykonywalny", "pliki wykonywalne", "plików wykonywalnych") + " będzie należeć do roota i być zapisywalnych dla innych.",
+};
+function ostrzezeniaUpr(uwagi) {
+  return tablica(uwagi).filter((x) => OSTRZEZENIA_UPRAWNIEN[x.kod]).map((x) => komunikat("uwaga", OSTRZEZENIA_UPRAWNIEN[x.kod](x.liczba),
+    x.przyklady && x.przyklady.length ? h("p", { klasa: "mono" }, "Np. " + x.przyklady.join(", ")) : null));
+}
+
+function sekcjaAcl(u, domyslne) {
+  const nowy = u.nowyAcl[domyslne ? 1 : 0];
+  const wiersze = wierszeAcl(u, domyslne);
+  const lista = nowy.rodzaj === "konto" ? u.konta : u.grupy;
+  if (!lista.includes(nowy.nazwa)) nowy.nazwa = lista[0] || "";
+  const klucz = "upr|acl" + (domyslne ? "d" : "");
+  const tabela = wiersze.length ? h("div", { klasa: "tabela-plikow-ramka" }, h("table", { klasa: "tabela-plikow upr-tabela" },
+    h("caption", { klasa: "tylko-czytnik" }, domyslne ? "Domyślne wpisy ACL" : "Wpisy ACL"),
+    h("thead", null, h("tr", null, h("th", { scope: "col" }, "Dla"), BITY_PRAW.map(([, nazwa]) => h("th", { scope: "col" }, nazwa)), h("th", { scope: "col" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
+    h("tbody", null, wiersze.map((w) => h("tr", { klucz: klucz + "|w|" + w.rodzaj + "|" + w.nazwa, klasa: w.usuniety ? "upr-usuniety" : null },
+      h("th", { scope: "row" }, (w.rodzaj === "konto" ? "Konto " : "Grupa ") + w.nazwa, w.usuniety ? h("span", { klasa: "przyciszone" }, " — do usunięcia") : (w.istnieje ? null : h("span", { klasa: "przyciszone" }, " — nowy"))),
+      BITY_PRAW.map(([bit, nazwa]) => h("td", null, h("input", { type: "checkbox", klucz: klucz + "|" + w.rodzaj + "|" + w.nazwa + "|" + bit, checked: w.prawa & bit ? true : null, disabled: w.usuniety ? true : null,
+        "aria-label": (w.rodzaj === "konto" ? "Konto " : "Grupa ") + w.nazwa + ": " + nazwa.toLowerCase(),
+        onchange: (e) => { ustawWpisAcl(u, w.rodzaj, w.nazwa, e.target.checked ? w.prawa | bit : w.prawa & ~bit, domyslne); rysujUprawnienia(); } }))),
+      h("td", { klasa: "kol-akcje" }, w.usuniety || !w.istnieje
+        ? h("button", { type: "button", klasa: "link-akcji", klucz: klucz + "|cofnij|" + w.rodzaj + "|" + w.nazwa, onclick: () => { bezOperacjiAcl(u, w.rodzaj, w.nazwa, domyslne); rysujUprawnienia(); } }, w.usuniety ? "Przywróć" : "Cofnij")
+        : h("button", { type: "button", klasa: "link-akcji niebezpieczny", klucz: klucz + "|usun|" + w.rodzaj + "|" + w.nazwa, onclick: () => { usunWpisAcl(u, w.rodzaj, w.nazwa, domyslne); rysujUprawnienia(); } }, "Usuń")))))))
+    : h("p", { klasa: "przyciszone" }, "Brak wpisów.");
+  const dodawanie = h("fieldset", { klasa: "upr-dodawanie" },
+    h("legend", null, domyslne ? "Dodaj wpis domyślny" : "Dodaj wpis"),
+    wyborUpr(klucz + "|rodzaj", "Dla", [["konto", "Konta"], ["grupa", "Grupy"]], nowy.rodzaj, (v) => { nowy.rodzaj = v; nowy.nazwa = ""; }),
+    wyborUpr(klucz + "|nazwa", nowy.rodzaj === "konto" ? "Konto" : "Grupa", lista.map((n) => [n, n]), nowy.nazwa, (v) => { nowy.nazwa = v; }),
+    h("div", { klasa: "upr-bity" }, BITY_PRAW.map(([bit, nazwa]) => przelacznikUpr(klucz + "|nowy|" + bit, nazwa, nowy.prawa & bit, (zaznaczony) => { nowy.prawa = zaznaczony ? nowy.prawa | bit : nowy.prawa & ~bit; }))),
+    h("div", { klasa: "rzad-przyciskow" },
+      h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: klucz + "|dodaj", disabled: nowy.nazwa ? null : true, onclick: () => { ustawWpisAcl(u, nowy.rodzaj, nowy.nazwa, nowy.prawa, domyslne); rysujUprawnienia(); } }, "Dodaj wpis"),
+      jedenWpisUpr(u) ? null : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: klucz + "|usun-wpis", disabled: nowy.nazwa ? null : true, onclick: () => { usunWpisAcl(u, nowy.rodzaj, nowy.nazwa, domyslne); rysujUprawnienia(); } }, "Usuń wpis tego konta lub grupy")));
+  return h("fieldset", { klasa: "upr-sekcja" }, h("legend", null, domyslne ? "Domyślne prawa nowych wpisów w katalogu (ACL)" : "Dodatkowe prawa dla kont i grup (ACL)"), tabela, dodawanie);
+}
+
+function sekcjaZawartosci(u) {
+  const bityPlikow = (b) => { u.prawaPlikow = b; };
+  const bityKatalogow = (b) => { u.prawaKatalogow = b; };
+  return h("div", { klasa: "upr-zawartosc" },
+    przelacznikUpr("upr|zmien-pliki", "Zmień prawa plików", u.zmienPliki, (z) => { u.zmienPliki = z; }),
+    u.zmienPliki ? siatkaPraw("upr|pliki", "Prawa plików w zawartości", u.prawaPlikow, bityPlikow, false) : null,
+    przelacznikUpr("upr|zmien-katalogi", "Zmień prawa katalogów", u.zmienKatalogi, (z) => { u.zmienKatalogi = z; }),
+    u.zmienKatalogi ? siatkaPraw("upr|katalogi", "Prawa katalogów w zawartości", u.prawaKatalogow, bityKatalogow, false) : null,
+    h("div", { klasa: "rzad-przyciskow" }, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "upr|typowe",
+      onclick: () => { u.zmienPliki = true; u.zmienKatalogi = true; u.prawaPlikow = { w: 6, g: 4, i: 4 }; u.prawaKatalogow = { w: 7, g: 5, i: 5 }; rysujUprawnienia(); } },
+    "Pliki 644, katalogi 755 (wykonanie tylko w katalogach)")),
+    wyborUpr("upr|setgid-katalogow", "Bit grupy w katalogach zawartości", OPCJE_BITU_GRUPY, u.setgidKatalogow, (v) => { u.setgidKatalogow = v; }));
+}
+
+function widokEdycjiUpr(u) {
+  if (u.laduje) return h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Odczytuję uprawnienia…"));
+  if (u.blad) return [h("div", { klasa: "okno-tresc" }, komunikat("krytyczne", u.blad)), stopkaUpr(przyciskUpr("Zamknij", zamknijUprawnienia, { obrys: true }))];
+  if (!u.wpisy.length) return [h("div", { klasa: "okno-tresc" }, odmowyUpr(u)), stopkaUpr(przyciskUpr("Zamknij", zamknijUprawnienia, { obrys: true }))];
+  const jeden = jedenWpisUpr(u);
+  const katalogi = jestKatalog(u);
+  const nazwy = u.wpisy.slice(0, POKAZANE_NAZWY_UPRAWNIEN).map((w) => w.nazwa).join(", ") + (u.wpisy.length > POKAZANE_NAZWY_UPRAWNIEN ? " i " + (u.wpisy.length - POKAZANE_NAZWY_UPRAWNIEN) + " innych" : "");
+  const obsluguje = jeden ? u.wpisy[0].acl.obsluga : true;
+  const tresc = h("div", { klasa: "okno-tresc" },
+    odmowyUpr(u),
+    jeden
+      ? h("dl", { klasa: "fakty" }, h("dt", null, "Ścieżka"), h("dd", { klasa: "mono" }, u.wpisy[0].sciezka), h("dt", null, "Obecnie"), h("dd", null, opisObecnych(u.wpisy[0])))
+      : h("p", null, h("strong", null, "Zaznaczone: "), nazwy),
+    u.wpisy.some((w) => w.typ === "plik" && (w.setuid || w.setgid))
+      ? komunikat("uwaga", "Wpis ma bit setuid lub setgid. Nadanie zapisu grupie lub pozostałym go zdejmie: " + u.wpisy.filter((w) => w.typ === "plik" && (w.setuid || w.setgid)).map((w) => w.nazwa).join(", ") + ".") : null,
+    h("fieldset", { klasa: "upr-sekcja" }, h("legend", null, "Właściciel i grupa"),
+      h("div", { klasa: "upr-dwa" },
+        wyborUpr("upr|wlasciciel", "Właściciel", opcjeKont(u.konta, jeden ? u.wpisy[0].wlasciciel : "", !jeden), u.wlasciciel, (v) => { u.wlasciciel = v; }),
+        wyborUpr("upr|grupa", "Grupa", opcjeKont(u.grupy, jeden ? u.wpisy[0].grupa : "", !jeden), u.grupa, (v) => { u.grupa = v; }))),
+    h("fieldset", { klasa: "upr-sekcja" }, h("legend", null, "Prawa dostępu"),
+      jeden ? null : przelacznikUpr("upr|zmien-prawa", "Zmień prawa wybranych wpisów", u.zmienPrawa, (z) => { u.zmienPrawa = z; }),
+      jeden || u.zmienPrawa ? siatkaPraw("upr|prawa", "Prawa dostępu", u.prawa, (b) => { u.prawa = b; }, false) : null,
+      katalogi ? wyborUpr("upr|setgid", "Bit grupy (setgid) w katalogach", OPCJE_BITU_GRUPY.map(([v, t]) => [v, v === "" && jeden && u.wpisy[0].setgid ? "Bez zmian (włączony)" : t]), u.setgid, (v) => { u.setgid = v; }) : null),
+    katalogi ? h("fieldset", { klasa: "upr-sekcja" }, h("legend", null, "Zawartość katalogu"),
+      przelacznikUpr("upr|rekurencja", "Także zawartość katalogu", u.rekurencja, (z) => { u.rekurencja = z; }),
+      u.rekurencja ? sekcjaZawartosci(u) : null) : null,
+    obsluguje ? [sekcjaAcl(u, false), katalogi ? sekcjaAcl(u, true) : null] : komunikat("info", "System plików tego wpisu nie obsługuje list ACL."));
+  return [tresc, stopkaUpr(przyciskUpr("Anuluj", zamknijUprawnienia, { obrys: true }),
+    przyciskUpr(u.zajete ? "Chwileczkę…" : "Pokaż zmiany", dalejUprawnienia, { wylaczony: u.zajete || !maZmianyUpr(u) }))];
+}
+
+function sumaPodgladu(u, pole) {
+  return u.podglad.reduce((s, x) => s + (x.wynik ? x.wynik[pole].pliki + x.wynik[pole].katalogi : 0), 0);
+}
+function opisPominietychUpr(p) {
+  return [[p.dowiazania, "dowiązanie", "dowiązania", "dowiązań"], [p.twarde_dowiazania, "plik z twardym dowiązaniem", "pliki z twardym dowiązaniem", "plików z twardym dowiązaniem"],
+    [p.inne_systemy, "wpis na innym systemie plików lub montowaniu", "wpisy na innym systemie plików lub montowaniu", "wpisów na innym systemie plików lub montowaniu"],
+    [p.chronione, "wpis chroniony", "wpisy chronione", "wpisów chronionych"], [p.specjalne, "plik specjalny", "pliki specjalne", "plików specjalnych"],
+    [p.zbyt_gleboko, "wpis zbyt głęboko", "wpisy zbyt głęboko", "wpisów zbyt głęboko"]]
+    .filter(([n]) => n > 0).map(([n, a, b, c]) => ilosc(n, a, b, c)).join(", ");
+}
+function widokPodgladuUpr(u) {
+  const doZmiany = sumaPodgladu(u, "do_zmiany");
+  const rekurencja = u.podglad.some((x) => x.wynik && x.wynik.rekurencja);
+  const niepelny = u.podglad.some((x) => x.wynik && x.wynik.niepelny);
+  const sprawne = u.podglad.filter((x) => x.ok).length;
+  const pytanie = rekurencja ? (doZmiany ? "Zmienisz " + ilosc(doZmiany, "wpis", "wpisy", "wpisów") + ". Sprawdź i potwierdź." : "Nic nie wymaga zmiany.") : (doZmiany ? "Sprawdź zmiany przed zapisem." : "Nic nie wymaga zmiany.");
+  const karta = (x) => h("section", { klasa: "upr-karta", klucz: "upr|podglad|" + x.wpis.sciezka },
+    h("h3", null, x.wpis.nazwa),
+    x.ok ? [
+      h("dl", { klasa: "fakty" },
+        h("dt", null, "Było"), h("dd", null, opisMigawki(x.wynik.bylo)), h("dt", null, "Będzie"), h("dd", null, opisMigawki(x.wynik.bedzie)),
+        x.wynik.rekurencja ? [h("dt", null, "Zawartość"), h("dd", null, ilosc(x.wynik.wpisy.pliki, "plik", "pliki", "plików") + " i " + ilosc(x.wynik.wpisy.katalogi, "katalog", "katalogi", "katalogów") + ", do zmiany: " + (x.wynik.do_zmiany.pliki + x.wynik.do_zmiany.katalogi)),
+          h("dt", null, "Pominięte"), h("dd", null, opisPominietychUpr(x.wynik.pominiete) || "nic")] : null),
+      ostrzezeniaUpr(x.wynik.uwagi)] : komunikat("krytyczne", x.blad));
+  return [h("div", { klasa: "okno-tresc" },
+    h("p", { klasa: "okno-pytanie-w-tresci" }, pytanie),
+    u.podglad.map(karta),
+    niepelny ? komunikat("uwaga", "Drzewo jest za duże, żeby policzyć je w całości. Zmień mniejszy katalog.") : null,
+    u.blad ? komunikat("krytyczne", u.blad) : null),
+  stopkaUpr(przyciskUpr("Wróć", () => { u.krok = "edycja"; u.podglad = null; rysujUprawnienia(); }, { obrys: true }),
+    przyciskUpr(u.zajete ? "Zapisuję…" : (rekurencja ? "Zmień " + ilosc(doZmiany, "wpis", "wpisy", "wpisów") : "Zapisz zmiany"), zastosujUprawnienia,
+      { niebezpieczny: rekurencja, wylaczony: u.zajete || !doZmiany || niepelny || !sprawne }))];
+}
+function widokWynikuUpr(u) {
+  return [h("div", { klasa: "okno-tresc", rola: "status" },
+    u.wynik.map((x) => {
+      if (!x.ok) return komunikat("krytyczne", x.wpis.nazwa + ": " + x.blad);
+      const z = x.wynik.zmieniono;
+      const razem = z.pliki + z.katalogi;
+      const opis = razem ? "zmieniono " + ilosc(razem, "wpis", "wpisy", "wpisów") : "bez zmian";
+      return h("div", { klucz: "upr|wynik|" + x.wpis.sciezka, klasa: "upr-karta" },
+        h("p", { klasa: x.wynik.liczba_bledow ? "blad-pola" : "sukces-okna" }, ikona(x.wynik.liczba_bledow ? "uwaga" : "ok"), h("span", null, x.wpis.nazwa + ": " + opis + (x.wynik.liczba_bledow ? ", z błędami: " + x.wynik.liczba_bledow : "") + ".")),
+        ostrzezeniaUpr(x.wynik.uwagi),
+        x.wynik.bledy.length ? h("ul", { klasa: "lista-konfliktow" }, x.wynik.bledy.map((b) => h("li", null, h("span", { klasa: "mono" }, b.sciezka), h("span", { klasa: "przyciszone" }, b.komunikat + (b.kod ? " (" + b.kod + ")" : ""))))) : null,
+        x.wynik.dziennik_cofania ? h("p", { klasa: "przyciszone" }, "Stan sprzed zmiany zapisano w pliku ", h("span", { klasa: "mono" }, x.wynik.dziennik_cofania), ".") : null);
+    })),
+  stopkaUpr(przyciskUpr("Zamknij", zamknijUprawnienia))];
+}
+
 /* ---------- Kosz: przeglądanie i przywracanie ---------- */
 
 const oknoKosza = id("okno-kosza");
@@ -9830,6 +10531,7 @@ function rysujWidok(o) {
   pobierzDostepGdyPotrzebny(t);
   pobierzSzczegolyZadania(t);
   pobierzObszarZarzadzania(t);
+  pobierzPorzadekGdyPotrzebny(t);
 }
 function odswiezWidok() {
   rysujWidok({ nowaStrona: false });
@@ -10149,6 +10851,7 @@ const ETYKIETY_ODWRACALNOSCI = { nie: "Nie", czesciowo: "Częściowo", tak: "Tak
 const ETYKIETY_SZCZEGOLOW = {
   dostepne_przed_b: "Pamięć dostępna przed", dostepne_po_b: "Pamięć dostępna po", podreczna_przed_b: "Pamięć podręczna przed", podreczna_po_b: "Pamięć podręczna po",
   sygnal: "Sposób zakończenia", czas_s: "Czas", jednostka: "Usługa", stan: "Stan po zmianie", pod_stan: "Stan szczegółowy", strefa: "Strefa", gniazdo: "Gniazdo", za_s: "Ponowne uruchomienie za",
+  grupy: "Grupy", zakonczone: "Zakończone procesy", po_prosbie: "Po prośbie o zakończenie", silowo: "Zakończone siłą", nadal_dzialaja: "Nadal działają", pominiete: "Pominięte",
 };
 const OPISY_SYGNALOW = { SIGTERM: "prośba o zamknięcie", SIGKILL: "wymuszone zakończenie" };
 const NAZWY_STANOW_SYSTEMD = {
@@ -10334,6 +11037,7 @@ async function wykonajAkcje() {
   for (const wpis of Object.values(app.dostep)) wpis.pobrano = 0;
   for (const wpis of Object.values(app.zarzadzanie)) wpis.pobrano = 0;
   app.zadania.pobrano = 0;
+  app.porzadek.pobrano = 0;
   if (!oknoAkcji.open) return;
   if (odp.siec && odp.dane && odp.dane.ok === true) {
     rysujOkno("sukces", odp.dane);
@@ -10430,6 +11134,7 @@ function wylogujLokalnie(powod) {
   app.zarzadzanie = {};
   app.formularze = {};
   app.zadania = { klucz: null, dane: null, blad: null, trwa: false, pobrano: 0 };
+  app.porzadek = { klucz: null, dane: null, blad: null, trwa: false, pobrano: 0 };
   app.profil = { dane: null, trwa: false, blad: null, pobrano: 0, formularz: {}, komunikaty: {}, zajete: null };
   app.odwiedziny = { zasoby: new Map(), ostatnie: {} };
   app.telefon = { dane: null, trwa: false, blad: null, pobrano: 0, biezacy: null, zajete: null };

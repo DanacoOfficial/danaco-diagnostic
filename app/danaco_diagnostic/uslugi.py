@@ -1,17 +1,18 @@
 """Usługi systemd: stan, od kiedy, główny proces, pamięć, restarty i to, czy stronie wolno je zrestartować."""
 
 import json
+import re
 from fnmatch import fnmatchcase
 from typing import Any
 
-from . import jednostki, zarzadzanie_uslugami
+from . import jednostki, opisy_uslug, zarzadzanie_uslugami
 from .kontekst import BladPolecenia, Kontekst, bezpiecznie, iso
 from .ustawienia import Ustawienia
 
 WLASCIWOSCI = (
     "Id", "Description", "LoadState", "ActiveState", "SubState", "ActiveEnterTimestamp", "InactiveEnterTimestamp",
     "MainPID", "NRestarts", "Type", "UnitFileState", "Result", "TriggeredBy", "ConditionResult",
-    "ExecMainCode", "ExecMainStatus", "ExecMainStartTimestamp", "ExecMainExitTimestamp", "Restart",
+    "ExecMainCode", "ExecMainStatus", "ExecMainStartTimestamp", "ExecMainExitTimestamp", "Restart", "WorkingDirectory", "ExecStart",
 )
 # Rodzaje pliku jednostki, którym `systemctl enable` i `disable` mogą coś zmienić: tylko takie usługi dochodzą do wykazu jako „dodatkowe”.
 PLIKI_Z_USTAWIENIEM_STARTU = ("enabled", "enabled-runtime", "disabled")
@@ -72,6 +73,15 @@ def _zakonczenie(w: dict[str, str]) -> dict[str, Any]:
         "uruchomiono": czas_systemd(w.get("ExecMainStartTimestamp")),
         "zakonczono": zakonczono,
     }
+
+
+def katalog_uslugi(w: dict[str, str]) -> str | None:
+    """Katalog, z którego usługa pochodzi: WorkingDirectory albo pierwsza ścieżka w katalogu projektów lub usług z ExecStart."""
+    katalog = w.get("WorkingDirectory", "").lstrip("!-")
+    if katalog.startswith("/"):
+        return katalog
+    wiersz = w.get("ExecStart", "")
+    return next((s for s in re.findall(r"/[^\s;{}]+", wiersz) if opisy_uslug.projekt_z_katalogu(s) is not None), None)
 
 
 def _uwaga(stan: str, w: dict[str, str], autostart: bool | None) -> str | None:
@@ -136,6 +146,7 @@ def _usluga(k: Kontekst, w: dict[str, str], dodatkowa: bool) -> dict[str, Any]:
     nazwa = w["Id"]
     akcje, blokady = zarzadzanie_uslugami.ocen_akcje(k.ustawienia, w)
     grupa = k.pamiec_grup.get(("usluga", nazwa))
+    opis = opisy_uslug.opisz_usluge(nazwa, w.get("Description"), katalog_uslugi(w), w.get("UnitFileState") == "transient")
     return {
         "jednostka": nazwa,
         "opis": w.get("Description") or None,
@@ -159,6 +170,9 @@ def _usluga(k: Kontekst, w: dict[str, str], dodatkowa: bool) -> dict[str, Any]:
         "wyzwalacze": w.get("TriggeredBy", "").split(),
         "typ": w.get("Type") or None,
         "restart_polityka": w.get("Restart") or None,
+        "projekt": opis.projekt,
+        "waznosc": opis.waznosc,
+        "opis_prosty": opis.tekst,
     }
 
 

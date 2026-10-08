@@ -453,6 +453,32 @@ class Zbieracz:
         for alarm in sekcja.get("alarmy") or []:
             self.dodaj(alarm["poziom"], "strony", alarm["klucz"], alarm["tekst"], alarm.get("cel"), alarm.get("od"), alarm.get("rada"))
 
+    def kontrole(self) -> None:
+        """Wyniki strażników aplikacji (`kontrole_zewnetrzne`): błąd kontroli to alarm krytyczny, uwaga to ostrzeżenie; plik
+        nieczytelny albo starszy niż jego ważność to alarm krytyczny, bo bez świeżego wyniku awaria aplikacji przeszłaby bez echa."""
+        sekcja = _slownik(self.stan.get("kontrole"))
+        if sekcja.get("dostepne") is False:
+            return
+        teraz = self.k.teraz_unix()
+        for z in _lista(sekcja.get("zrodla")):
+            zrodlo, nazwa = z["zrodlo"], z.get("nazwa") or z["zrodlo"]
+            rada_strazy = f"Sprawdź na tym serwerze zadanie strażnika, który zapisuje plik {z.get('plik')} (dziennik zadania pokaże przyczynę)."
+            if z.get("blad"):
+                self.dodaj("krytyczny", "kontrola", f"{zrodlo}:plik", f"Wynik kontroli {nazwa} jest nieczytelny ({z['blad']}), więc awarie {nazwa} nie są wykrywane.",
+                           zrodlo, rada=rada_strazy)
+                continue
+            if z.get("nieswieze"):
+                od = z.get("zmierzono")
+                self.dodaj("krytyczny", "kontrola", f"{zrodlo}:brak-wyniku",
+                           f"Strażnik {nazwa} nie przysłał wyniku kontroli od {czas_trwania(teraz - _czas(od))}, więc awarie {nazwa} nie są wykrywane.",
+                           zrodlo, od, rada=rada_strazy)
+                continue
+            for kontrola in z.get("kontrole") or []:
+                poziom = {"blad": "krytyczny", "uwaga": "ostrzezenie"}.get(kontrola["stan"])
+                if poziom:
+                    self.dodaj(poziom, "kontrola", f"{zrodlo}:{kontrola['klucz']}", f"{nazwa}: {kontrola['tekst']}", zrodlo, kontrola.get("od"),
+                               rada=kontrola.get("rada") or f"Sprawdź {kontrola['nazwa']} na tym serwerze.")
+
     def zadania(self) -> None:
         """Przebieg zakończony błędem: ostrzeżenie, a dla zadań kopii zapasowej (nazwa z „kopia” lub „backup”) alarm krytyczny.
         Zadanie włączone, które nie uruchomiło się dłużej niż dwa swoje okresy: ostrzeżenie. Alarmy znikają, gdy kolejny
@@ -534,7 +560,7 @@ class Zbieracz:
             self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"], rada=rada)
 
     def zbierz(self) -> list[dict[str, Any]]:
-        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.strony, self.zadania, self.aktualizacje, self.powiadomienia):
+        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.strony, self.kontrole, self.zadania, self.aktualizacje, self.powiadomienia):
             try:
                 regula()
             except Exception as blad:  # noqa: BLE001 — błąd jednej reguły nie może zgasić pozostałych alarmów
