@@ -34,7 +34,8 @@ const SKRYPT_URZADZEN = () => {
   try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ }
   const wypowiedzi = [];
   window.__mowaPrzegladarki = wypowiedzi;
-  window.speechSynthesis = { speak: (w) => { wypowiedzi.push(w.text); setTimeout(() => w.onend && w.onend(), 30); }, cancel: () => {} };
+  // speechSynthesis jest w Chromium atrybutem tylko do odczytu: zwykłe przypisanie zostałoby po cichu pominięte.
+  Object.defineProperty(window, "speechSynthesis", { configurable: true, value: { speak: (w) => { wypowiedzi.push(w.text); setTimeout(() => w.onend && w.onend(), 30); }, cancel: () => {} } });
   window.SpeechSynthesisUtterance = function (tekst) { this.text = tekst; };
   const mikrofon = { prosby: 0, odmowa: null, ton: null };
   window.__mikrofon = mikrofon;
@@ -74,10 +75,15 @@ async function otworz(przegladarka, opcje = {}) {
   });
   strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
   await strona.goto(plik("zywa.html", opcje.trasa || "#/"));
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  if (opcje.bezSesji) await strona.locator("#logowanie").waitFor({ state: "visible", timeout: 15000 });
+  else await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   return { kontekst, strona, bledy, naruszeniaCsp };
 }
-const czekajNaOdpowiedz = (strona, selektor) => strona.waitForFunction((s) => { const el = document.querySelector(s); return el && /Proponuję ją uruchomić ponownie/.test(el.textContent) && !el.querySelector(".kreci"); }, selektor, { timeout: 8000 });
+const czekajNaOdpowiedz = (strona, selektor) => strona.waitForFunction((s) => {
+  const el = document.querySelector(s);
+  const trwa = Array.from(document.querySelectorAll("[data-asystent-zatrzymaj]")).some((p) => !p.hidden);
+  return el && /Proponuję ją uruchomić ponownie/.test(el.textContent) && !el.querySelector(".kreci") && !trwa;
+}, selektor, { timeout: 8000 });
 const faza = (strona) => strona.evaluate(() => document.querySelector("#asystent-znaczek").getAttribute("data-faza"));
 const czekajNaFaze = (strona, f, limit) => strona.waitForFunction((x) => document.querySelector("#asystent-znaczek").getAttribute("data-faza") === x, f, { timeout: limit || 10000 });
 
@@ -120,7 +126,7 @@ async function scenariuszZnaczka(przegladarka) {
   wynik("znaczek: pytanie niesie sesję zalogowanego", z.autoryzacja === "Bearer sesja-testowa");
   wynik("znaczek: zaznaczony tekst jest w kontekście, a hasła i tokeny zasłonięte", !!z.ekran.zaznaczenie && !/tajnehaslo123|abcdefghijklmnop123456/.test(z.ekran.zaznaczenie) && /•••/.test(z.ekran.zaznaczenie), z.ekran.zaznaczenie);
   const odpowiedz = strona.locator("#asystent-mini-odpowiedz");
-  wynik("znaczek: Markdown z modelu jest bezpiecznie wyrenderowany (pogrubienie, kod, lista)", (await odpowiedz.locator("strong").innerText()) === "Caddy" && (await odpowiedz.locator("code").first().innerText()) === "4" && (await odpowiedz.locator("li").count()) === 2);
+  wynik("znaczek: Markdown z modelu jest bezpiecznie wyrenderowany (pogrubienie, kod, lista)", (await odpowiedz.locator("strong").innerText()) === "Caddy" && (await odpowiedz.locator("code").first().innerText()) === "4" && (await odpowiedz.locator(".asystent-tresc li").count()) === 2);
   wynik("znaczek: znaczniki HTML z modelu pozostają tekstem", (await odpowiedz.locator("b").count()) === 0 && /<b>to nie jest znacznik<\/b>/.test(await odpowiedz.innerText()));
   wynik("znaczek: częściowy blok akcji nie miga w trakcie strumienia", !/```|akcja/.test(await odpowiedz.innerText()));
   wynik("znaczek: kroki asystenta są dostępne po odpowiedzi", /Co sprawdziłem \(1\)/.test(await odpowiedz.innerText()));
@@ -131,7 +137,7 @@ async function scenariuszZnaczka(przegladarka) {
   await strona.locator("#okno-wykonaj").waitFor({ timeout: 8000 });
   const okno = (await strona.locator("#okno-akcji").innerText()).replace(/\s+/g, " ");
   const po = await licznik();
-  wynik("znaczek: przycisk otwiera zwykłe okno potwierdzenia naprawy", /Propozycja asystenta · danaco-nexus/.test(okno) && /danaco-caddy/.test(okno) && po.przygotuj === 1 && po.wykonaj === 0, okno.slice(0, 160));
+  wynik("znaczek: przycisk otwiera zwykłe okno potwierdzenia naprawy", /Propozycja asystenta · danaco-nexus/i.test(okno) && /danaco-caddy/.test(okno) && po.przygotuj === 1 && po.wykonaj === 0, JSON.stringify({ przygotuj: po.przygotuj, wykonaj: po.wykonaj, caddy: /danaco-caddy/.test(okno) }));
   wynik("znaczek: okno pokazuje powód podany przez asystenta", /Powód podany przez asystenta/.test(okno));
   await strona.keyboard.press("Escape");
   wynik("znaczek: bez potwierdzenia nic nie zostaje wykonane", (await licznik()).wykonaj === 0);
@@ -188,7 +194,9 @@ async function scenariuszPanelu(przegladarka) {
   wynik("panel: odpowiedź napływa strumieniem, a przycisk „Wyślij” ustępuje „Zatrzymaj”", await strona.locator("[data-asystent-wyslij]:visible").count() === 0);
   await strona.locator("[data-asystent-zatrzymaj]:visible").click();
   await strona.locator("[data-asystent-wyslij]:visible").waitFor({ timeout: 5000 });
-  const po = await licznik();
+  // Powiadomienie usługi i zamknięcie strumienia docierają do atrapy chwilę po tym, jak strona odcięła odpowiedź.
+  let po = await licznik();
+  for (let i = 0; i < 30 && !(po.asystent.zatrzymano === 1 && po.asystent.przerwano >= 1); i += 1) { await pauza(100); po = await licznik(); }
   wynik("panel: „Zatrzymaj” przerywa odpowiedź i powiadamia usługę", po.asystent.zatrzymano === 1 && po.asystent.przerwano >= 1);
   wynik("panel: tekst napisany przed zatrzymaniem zostaje", /Sprawdzam dalej/.test(await strona.locator("#asystent-rozmowa").innerText()));
   await strona.locator("button[aria-label='Nowa rozmowa']").click();
@@ -201,8 +209,8 @@ async function scenariuszPanelu(przegladarka) {
   await ustaw({ asystent_odpowiedz: "blad" });
   await strona.locator("#asystent-pole").fill("Trzecie pytanie");
   await strona.keyboard.press("Enter");
-  await strona.locator(".asystent-blad").last().waitFor({ timeout: 5000 });
-  wynik("panel: błąd asystenta jest pokazany jako alert po polsku", /nie dokończył odpowiedzi/.test(await strona.locator(".asystent-blad").last().innerText()) && (await strona.locator(".asystent-blad").last().getAttribute("role")) === "alert");
+  await strona.locator("#asystent-rozmowa .asystent-blad", { hasText: /nie dokończył odpowiedzi/ }).waitFor({ timeout: 5000 });
+  wynik("panel: błąd asystenta jest pokazany jako alert po polsku", (await strona.locator("#asystent-rozmowa .asystent-blad", { hasText: /nie dokończył odpowiedzi/ }).getAttribute("role")) === "alert");
   await strona.locator("#asystent-uchwyt").focus();
   await strona.keyboard.press("ArrowLeft");
   const szerokosc = await strona.evaluate(() => Math.round(document.querySelector("#asystent-panel").getBoundingClientRect().width));
@@ -262,8 +270,8 @@ async function scenariuszGlosu(przegladarka) {
   await czekajNaFaze(strona, "slucha");
   wynik("głos: stan „Słucham…” jest widoczny i ogłaszany", /Słucham/.test(await strona.locator("#asystent-faza").innerText()) && (await mikrofon.getAttribute("aria-pressed")) === "true");
   await strona.evaluate(() => window.__mikrofon.mow(1200));
-  await czekajNaFaze(strona, "rozpoznaje", 8000);
-  await strona.waitForFunction(() => document.querySelector("#asystent-znaczek").getAttribute("data-faza") !== "rozpoznaje", null, { timeout: 8000 });
+  // Atrapa rozpoznaje od razu, więc faza „rozpoznaje” trwa milisekundy; pewniejszym znakiem jest nagranie odebrane przez atrapę.
+  for (let i = 0; i < 80 && (await licznik()).asystent.rozpoznane.length === 0; i += 1) await pauza(100);
   await pauza(1500);
   const l = (await licznik()).asystent;
   wynik("głos: nagranie trafia do rozpoznawania w niewielkim rozmiarze", l.rozpoznane.length === 1 && /audio\/(webm|mp4|ogg)/.test(l.rozpoznane[0].typ) && l.rozpoznane[0].rozmiar > 100 && l.rozpoznane[0].rozmiar < 200000, JSON.stringify(l.rozpoznane));

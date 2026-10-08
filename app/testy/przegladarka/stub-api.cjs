@@ -415,7 +415,7 @@ function przygotowanie(cialo) {
   return {
     ok: true,
     token,
-    opis: `Wykonać akcję ${cialo && cialo.akcja} na serwerze ${cialo && cialo.serwer}?`,
+    opis: `Wykonać akcję ${cialo && cialo.akcja}${cialo && cialo.cel && cialo.cel.jednostka ? " na jednostce " + cialo.cel.jednostka : ""} na serwerze ${cialo && cialo.serwer}?`,
     skutek: "Skutek próbny.",
     ostrzezenia: zatrzymanie
       ? ["Usługa zostanie zatrzymana.", "Razem z nią zostaną zatrzymane usługi, które jej wymagają: danaco-worker-probny.service."]

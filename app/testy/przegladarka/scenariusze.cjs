@@ -2671,7 +2671,8 @@ async function scenariuszEdytoraWTelefonie(przegladarka) {
   const wysokosc = await strona.locator(".cm-panel.cm-search").evaluate((p) => p.getBoundingClientRect().height);
   wynik("edytor w telefonie: pola szukaj i zamień na całą szerokość panelu", szerPola > szerPanelu * 0.8, `${szerPola} z ${szerPanelu}`);
   wynik("edytor w telefonie: panel szukaj i zamień zajmuje niewiele miejsca", wysokosc < 230, String(wysokosc));
-  wynik("edytor w telefonie: strona nie przewija się poziomo", await strona.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+  const szerokosci = await strona.evaluate(() => ({ strona: document.documentElement.scrollWidth, okno: document.documentElement.clientWidth }));
+  wynik("edytor w telefonie: strona nie przewija się poziomo", szerokosci.strona <= szerokosci.okno, JSON.stringify(szerokosci));
   wynik("edytor w telefonie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
   await kontekst.close();

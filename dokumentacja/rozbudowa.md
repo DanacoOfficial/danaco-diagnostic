@@ -552,3 +552,11 @@ Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez w�
   produkcyjnej), Piper 0,9 s i rozpoznanie `faster-whisper` ze zdaniem odczytanym poprawnie (3,5 s). Scenariusze przeglądarkowe asystenta
   (`app/testy/przegladarka/asystent.cjs`, `test_asystent_przegladarka.py`) napisane, ale nieuruchomione: pora w oknie kopii Veeam — do
   wykonania przy weryfikacji przed wydaniem (`DANACO_TESTY_PRZEGLADARKA=1`).
+  Weryfikacja przeglądarkowa 08.10.2026 (po scaleniu main, 980a05a): scenariusze ujawniły usterki strony — małe pole poza ekranem
+  (leży w znaczku przesuniętym przez `transform`, więc współrzędne liczy się od znaczka), panel z tekstem „[object HTMLDivElement]”
+  (`replaceChildren` z tablicą), zaznaczenie kasowane wpisaniem pytania (zapamiętane ostatnie zaznaczenie spoza asystenta, czyszczone
+  przy zmianie widoku), `form` z rolą `dialog` (teraz `div` z formularzem w środku), dymek zasłaniający przyciski okienka i łapiący
+  kliknięcia (dymek bez zdarzeń wskaźnika, bez dymka przy `aria-expanded="true"`), nagłówek szerszy niż 400 px (także na main:
+  logo zwęża się do 72 px). Test asystenta: wszystkie sprawdzenia przechodzą. Test strony: niestabilny scenariusz szkicu edytora
+  (`scenariuszEdytoraPoprawek`, pamięć karty znika przy przeładowaniu strony `file://` bez wywołania `removeItem`) pada też na main
+  — do osobnej naprawy.
