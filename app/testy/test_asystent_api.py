@@ -96,6 +96,17 @@ class TestStanuIZapytania(PodstawaApiAsystenta):
         _, _, tresc = self.zapytanie("POST", "/api/asystent/zapytanie", {"pytanie": "a"}, self.naglowki)
         self.assertEqual(self.zdarzenia(tresc)[-1]["propozycje"], [])
 
+    def test_wyjatek_w_trakcie_strumienia_konczy_sie_zdarzeniem_bledu(self) -> None:
+        def zepsuta(self_: Any) -> Any:
+            yield {"typ": "start", "rozmowa": "0123456789abcdef"}
+            raise RuntimeError("awaria wewnętrzna")
+        with mock.patch.object(asystent.Przebieg, "zdarzenia", zepsuta), mock.patch("danaco_diagnostic.serwer.dziennik", Dziennik(wyslij=lambda p, t: None)):
+            status, _, tresc = self.zapytanie("POST", "/api/asystent/zapytanie", {"pytanie": "a"}, self.naglowki)
+        zdarzenia = self.zdarzenia(tresc)
+        self.assertEqual((status, zdarzenia[-1]["typ"], zdarzenia[-1]["kod"]), (200, "blad", "blad-asystenta"))
+        self.assertNotIn("awaria wewnętrzna", tresc.decode("utf-8"))
+        self.assertFalse(self.usluga.asystent.widok_stanu()["aktywny"])
+
     def test_druga_odpowiedz_naraz_to_409(self) -> None:
         przebieg = self.usluga.asystent.rozpocznij(asystent.przygotuj_zapytanie({"pytanie": "zajmuje"}))
         try:

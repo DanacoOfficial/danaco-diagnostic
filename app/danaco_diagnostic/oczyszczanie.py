@@ -153,3 +153,19 @@ def oczysc_tekst(tekst: str, maks: int = MAKS_DLUGOSC) -> str:
     tekst = _maskuj_pozostale(tekst)
     tekst = WARTOSC_PO_NAZWIE_SEKRETU.sub(lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}{MASKA}", tekst)
     return tekst if len(tekst) <= maks else tekst[: maks - 1] + "…"
+
+
+KLUCZ_PRYWATNY = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\Z)", re.DOTALL)
+
+
+def maskuj_tekst(tekst: str) -> str:
+    """Zasłania sekrety w dłuższym tekście (widok strony, plik stanu), zachowując podział na wiersze i długość; klucz prywatny znika w całości."""
+    tekst = KLUCZ_PRYWATNY.sub(MASKA, tekst)
+    wiersze = []
+    for wiersz in tekst.split("\n"):
+        for wzorzec, zamiana in WZORCE_SEKRETOW_W_TEKSCIE:
+            if not wzorzec.flags & re.DOTALL:
+                wiersz = wzorzec.sub(zamiana, wiersz)
+        wiersz = _maskuj_pozostale(wiersz)
+        wiersze.append(WARTOSC_PO_NAZWIE_SEKRETU.sub(lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}{MASKA}", wiersz))
+    return "\n".join(wiersze)

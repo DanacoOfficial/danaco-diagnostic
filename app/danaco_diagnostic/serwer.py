@@ -1,5 +1,6 @@
 """Serwer HTTP usługi: trasy API (kontrakt, rozdz. 5), CORS dla strony otwartej z dysku, nagłówki bezpieczeństwa."""
 
+import contextlib
 import grp
 import json
 import os
@@ -777,12 +778,19 @@ class Obsluga(BaseHTTPRequestHandler):
                 self.send_header(nazwa, wartosc)
             self.end_headers()
             for zdarzenie in przebieg.zdarzenia():
-                self.wfile.write(b"data: " + json.dumps(zdarzenie, ensure_ascii=False).encode("utf-8") + b"\n\n")
-                self.wfile.flush()
+                self._zdarzenie_strumienia(zdarzenie)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             pass
+        except Exception as blad:  # noqa: BLE001 — nagłówki poszły już do strony, więc błąd trafia do niej jako zdarzenie
+            dziennik.blad_zrodla("http:/api/asystent/zapytanie", blad)
+            with contextlib.suppress(OSError):
+                self._zdarzenie_strumienia({"typ": "blad", "kod": "blad-asystenta", "komunikat": "Wystąpił nieoczekiwany błąd asystenta."})
         finally:
             przebieg.zakoncz()
+
+    def _zdarzenie_strumienia(self, zdarzenie: dict[str, Any]) -> None:
+        self.wfile.write(b"data: " + json.dumps(zdarzenie, ensure_ascii=False).encode("utf-8") + b"\n\n")
+        self.wfile.flush()
 
     def _asystent_zatrzymaj(self) -> None:
         self._zadanie_akcji("asystent")

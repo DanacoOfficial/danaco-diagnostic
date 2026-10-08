@@ -1141,7 +1141,7 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 <dialog class="okno" id="okno-edytora" aria-labelledby="okno-edytora-tytul"></dialog>
 <dialog class="okno okno-uprawnien" id="okno-uprawnien" aria-labelledby="okno-uprawnien-tytul"></dialog>
 <aside class="asystent-panel" id="asystent-panel" aria-labelledby="asystent-tytul" hidden></aside>
-<div class="asystent-znaczek" id="asystent-znaczek" hidden></div>
+<aside class="asystent-znaczek" id="asystent-znaczek" aria-label="Pływający znaczek asystenta" hidden></aside>
 <div id="dymek" role="tooltip" hidden></div>
 <div class="powiadomienia" id="powiadomienia" role="status" aria-live="polite"></div>
 <div class="tylko-czytnik" id="ogloszenie" aria-live="polite"></div>
@@ -10863,6 +10863,7 @@ function wiekStanuS() {
   return t === null ? null : Math.max(0, (Date.now() - t) / 1000);
 }
 function rysujPolaczenie() {
+  asystPobierzStanGdyPotrzebny();
   const kontener = id("stan-polaczenia");
   let plakietkaWezel;
   let opis = null;
@@ -10969,12 +10970,12 @@ const ASYST_BLEDY = {
   "mowa-wylaczona": "Rozmowa głosowa nie jest włączona na tym serwerze.",
 };
 const ASYST_WZORCE_SEKRETOW = [
-  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, "[klucz prywatny ukryty]"],
-  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/g, "[token ukryty]"],
-  [/\bsk-ant-[A-Za-z0-9_-]{10,}/g, "[token ukryty]"],
-  [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,}/gi, "$1 [ukryte]"],
-  [/\b(hasło|haslo|password|passwd|secret|token|api[_-]?key)(\s*[:=]\s*)\S+/gi, "$1$2[ukryte]"],
-  [/\b[A-Fa-f0-9]{48,}\b/g, "[ciąg szesnastkowy ukryty]"],
+  [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g, "•••"],
+  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g, "•••"],
+  [/\bsk-[A-Za-z0-9_-]{16,}/g, "•••"],
+  [/\b[Bb]earer\s+[A-Za-z0-9._~+/=-]{8,}/g, "•••"],
+  [/\b([A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|apikey|api_key|credential|hasło|haslo)[A-Za-z0-9_.-]*)(\s*[:=]\s*)\S+/gi, "$1$2•••"],
+  [/\b[0-9a-fA-F]{33,}\b/g, "•••"],
 ];
 const ASYST_WYKLUCZENIA = "textarea, input, select, script, style, canvas, .cm-editor, [data-bez-asystenta]";
 
@@ -10995,6 +10996,8 @@ const ASYST = {
   przerwanieMowy: null,
   numerPytania: 0,
   gotowy: false,
+  pobieranie: false,
+  ostatniaProba: 0,
 };
 
 /* --- pamięć ustawień wyglądu (tylko ta przeglądarka) --- */
@@ -11120,14 +11123,22 @@ async function asystBlad(odp) {
   return { kod, komunikat: ASYST_BLEDY[kod] || (dane && dane.komunikat) || KOMUNIKATY_BLEDOW[kod] || "Asystent nie odpowiedział. Spróbuj jeszcze raz." };
 }
 async function asystPobierzStan() {
-  if (!app.sesja || !app.adres) return;
+  if (!app.sesja || !app.adres || ASYST.pobieranie) return;
+  ASYST.pobieranie = true;
   try {
     const odp = await zadanieJson(app.adres, "/api/asystent/stan", { limit: CZAS.limitStan });
     ASYST.stan = odp.siec && odp.status === 200 && odp.dane && odp.dane.ok === true ? odp.dane : null;
   } catch (_) {
     ASYST.stan = null;
   }
+  ASYST.pobieranie = false;
   asystUstawWidocznosc();
+}
+/* Adres usługi jest znany dopiero po pierwszym połączeniu, a odmowa stanu nie ma blokować ponownej próby. */
+function asystPobierzStanGdyPotrzebny() {
+  if (!app.sesja || !app.adres || ASYST.stan || ASYST.trwa || Date.now() - ASYST.ostatniaProba < 15000) return;
+  ASYST.ostatniaProba = Date.now();
+  asystPobierzStan();
 }
 
 /* --- widoczność i układ --- */

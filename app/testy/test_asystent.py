@@ -167,6 +167,11 @@ class TestMaskowania(unittest.TestCase):
             for niebezpieczne in ("eyJhbGci", "AAAAAAAAAA", "abcdefghijklmnop123", "tajne123", "inne456", "a" * 48, "OPENSSH"):
                 self.assertNotIn(niebezpieczne, wynik, nazwa)
 
+    def test_podzial_na_wiersze_zostaje_a_klucz_znika_w_calosci(self) -> None:
+        tekst = "pierwszy wiersz\ntoken: tajnytokenabc\n-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\n-----END PRIVATE KEY-----\nostatni wiersz"
+        wynik = zamaskuj(tekst)
+        self.assertEqual(wynik.split("\n"), ["pierwszy wiersz", "token: •••", "•••", "ostatni wiersz"])
+
     def test_zwykly_tekst_zostaje(self) -> None:
         tekst = "Usługa danaco-caddy.service działa od 3 dni, pamięć 12%."
         self.assertEqual(zamaskuj(tekst), tekst)
@@ -239,6 +244,10 @@ class TestPropozycji(PodstawaAsystenta):
         for akcja in asystent.NIEPROPONOWANE:
             self.assertNotIn(akcja, tresc)
         self.assertIn("/x/stan.json", tresc)
+        self.assertIn("jq '.serwery[\"danaco-nexus\"].procesy.liczba'", tresc)
+        self.assertIn('{"serwer": "danaco-nexus", "akcja": "restart-uslugi", "cel": {"jednostka": "nazwa.service"}', tresc)
+        self.assertNotIn("{plik_stanu}", tresc)
+        self.assertNotIn("{lista_napraw}", tresc)
         self.assertNotIn("Rozmowa głosowa.", tresc)
         self.assertIn("Rozmowa głosowa.", asystent.instrukcja(True, Path("/x/stan.json")))
 
@@ -455,6 +464,14 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertEqual((zdarzenia[-1]["typ"], zdarzenia[-1]["kod"]), ("blad", "limit-czasu"))
         self.assertTrue(blokada.is_set())
 
+    def test_brak_systemd_run_daje_blad_a_nie_wyjatek(self) -> None:
+        def zepsuty(*_: Any, **__: Any) -> None:
+            raise FileNotFoundError(2, "Nie ma takiego pliku")
+        self.asystent._uruchom = zepsuty
+        zdarzenia = self.zdarzenia()
+        self.assertEqual((zdarzenia[-1]["typ"], zdarzenia[-1]["kod"]), ("blad", "blad-asystenta"))
+        self.assertFalse(self.asystent.widok_stanu()["aktywny"])
+
     def test_puls_przy_ciszy(self) -> None:
         blokada = threading.Event()
         self.uruchamiacz.procesy = [ProcesProbny([wiersz(type="system", subtype="init", session_id="s")], blokuj=blokada)]
@@ -506,7 +523,7 @@ class TestMowy(PodstawaAsystenta):
         self.uruchamiacz.procesy = [proces]
         nagranie = b"RIFFnagranie-probne-" + bytes(range(50))
         tekst = self.asystent.rozpoznaj(nagranie)
-        self.assertEqual(tekst, "Jak się ma serwer? password=[ukryte]")
+        self.assertEqual(tekst, "Jak się ma serwer? password=•••")
         polecenie = self.uruchamiacz.polecenia[0]
         self.assertEqual(polecenie[polecenie.index(str(self.python_mowy)):][:2], [str(self.python_mowy), "-I"])
         self.assertTrue(any(p.endswith("mowa_rozpoznawanie.py") for p in polecenie))

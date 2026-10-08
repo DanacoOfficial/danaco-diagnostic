@@ -66,6 +66,14 @@ nie katalog projektu); nikt go nie czyści. Instalator usuwa dawną regułę tmp
    „Usuń”. Powiadomienie o alarmie krytycznym albo braku łączności z serwerem przychodzi niezależnie od e-maila i
    dociera także wtedy, gdy nie działa danaco-server (tam jest skrzynka właściciela). Dotknięcie otwiera właściwy alarm.
 
+9. Asystent AI (tylko po zalogowaniu, na serwerze naprawczym): ikona w nagłówku otwiera panel rozmowy przy prawej krawędzi
+   (szerokość 320–720 px zmieniana uchwytem albo strzałkami, na telefonie cały ekran), a „Zwiń do znaczka” zostawia pływający
+   znaczek. Znaczek przeciąga się myszą, palcem albo Shift ze strzałkami (miejsce jest zapamiętane w tej przeglądarce);
+   kliknięcie otwiera małe pole pytania, przytrzymanie włącza mikrofon do puszczenia, a przycisk mikrofonu w polu włącza rozmowę
+   głosową (mówisz, asystent odpowiada głosem po polsku, kliknięcie znaczka przerywa). Z każdym pytaniem asystent dostaje opis ekranu:
+   adres widoku, tytuł, tekst widoku, zaznaczenie i otwarte okno (hasła i tokeny zasłonięte), oraz skrót stanu serwera z adresu. Naprawę
+   proponuje przyciskiem, który otwiera zwykłe okno potwierdzenia — asystent niczego sam nie wykonuje.
+
 ### Co widać na stronie
 Wygląd strony powtarza stronę firmową danaco-group.pl (paleta, kroje Plus Jakarta Sans, Manrope i DM Sans osadzone w pliku,
 logo, granatowe przyciski, złote nadtytuły). Strona ma podstrony z adresem w części `#`, okruszkami nad tytułem i działającym
@@ -317,6 +325,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `zapomniane` | `wiek_min_h`, `cpu_maks_proc`, `wzorce` (wyrażenia regularne) procesów prób |
 | `progi` | pary [ostrzeżenie, krytyczny] dla alarmów (`dysk_proc`, `inody_proc`, `pamiec_dostepna_proc`, `swap_proc`, `psi_*`, `obciazenie_na_watek`, `wymiana_strony_na_s`, `sasiad_brak_s`, `wg_uzgodnienie_s`) |
 | `co_ile_s` | `probka`, `strona`, `sasiedzi`, `kosz` |
+| `asystent` | asystent AI (domyślnie wyłączony; tylko serwer naprawczy): `wlaczony`, `uzytkownik` (konto bez uprawnień administratora, domyślnie `danaco-nexus`; `root` jest odrzucane), `claude` (program Claude Code), `tokeny` (katalog plików z tokenami kont Claude właściciela, po jednym na plik; usługa czyta tylko ich nazwy i treść wybranego), `katalog_roboczy` (`/run/danaco-diagnostic/asystent`), `model` (`claude-sonnet-5`), `wysilek` (`low`), `limit_czasu_s` (300), `maks_krokow` (20), `program` (nakładka uruchamiana na koncie asystenta), `ukryte` (ścieżki niedostępne dla procesów asystenta: dane Nexusa, `/danaco-nexus/danaco-user`, `/root`), `mowa` (`wlaczona`, `python_rozpoznawania`, `model_rozpoznawania`, `piper`, `glos`, `limit_czasu_s` 90) |
 | `odwiedziny` | statystyki odwiedzin (domyślnie wyłączone): `wlaczone`, `katalog_danych` (domyślnie `<wyjscie>/dane/odwiedziny`), `katalogi_dziennikow` (`/<serwer>/danaco-services/logs`), `konfiguracje_caddy` (`/etc/caddy/Caddyfile`), `witryny` (adresy z grupy „witryny”; reszta to usługi), `testowe` (wzorce adresów) i `etapy_testowe` (nazwy etapów dzienników) dla grupy „testowe”, `przerwa_wizyty_min` (30), `retencja_dni` (90), `co_ile_s` (120), `geolokalizacja` (true), `search_console` (`klucz`, `wlasciwosci`, `uzupelnienie_dni` 486, `opoznienie_dni` 3; tylko serwer naprawczy) |
 
 ### Stan serwera
@@ -385,6 +394,11 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `GET /api/strony/szczegoly/lokalne?cel=` | to samo tylko dla tego serwera, wyłącznie dla drugiego serwera (jak `/api/stan/lokalny`) |
 | `GET /api/akcje/dziennik` | 30 ostatnich wpisów dziennika akcji (`wpisy[]`: `czas`, `akcja`, `serwer`, `cel`, `zrodlo`, `wynik`, `zdarzenie`, `komunikat`); strona pobiera je na pulpicie i w obszarze Naprawy (co 60 s, gdy widok jest otwarty) |
 | `POST /api/procesy/porzadek` | `{"serwer"}` (wymaga sesji, nie przedłuża jej) → `grupy[]` (`id`, `rodzaj`, `nazwa`, `opis`, `projekt`, `waznosc`, `stan` `pozostalosc`/`pracuje`/`bezczynna`/`obserwowana`, `stan_sesji`, `sesja`, `procesy`, `pamiec_b`, `cpu_proc`, `bezczynna_od_s`, `pozostalosc`, `powod`, `mozna_zakonczyc`, `blokada`, `czlonkowie`), `sesje[]`, `podsumowanie`, `progi`, `projekty[]`; dane z ostatniej próbki usługi |
+| `GET /api/asystent/stan` | (sesja, nie przedłuża jej) `dostepny`, `powod`, `aktywny`, `model`, `konta[]` (`nazwa`, `odpoczywa_do`, `limit`: `rodzaj`, `uzycie_proc`, `reset`), `mowa` (`rozpoznawanie`, `synteza`), `limity` |
+| `POST /api/asystent/zapytanie` | (sesja) `{"pytanie", "rozmowa"?, "glos"?, "ekran": {"trasa", "tytul", "tekst", "zaznaczenie", "okno"}}`, najwyżej 60 000 B; odpowiedź `text/event-stream`: zdarzenia `start`, `konto`, `limit`, `narzedzie`, `tekst`, `nowa-sesja`, `puls` i na końcu `koniec` (`tekst`, `propozycje[]`: `serwer`, `akcja`, `cel`, `powod`) albo `blad` (`kod`, `komunikat`); 409 `asystent-zajety`, 503 `asystent-niedostepny` |
+| `POST /api/asystent/zatrzymaj` | (sesja) przerywa trwającą odpowiedź → `zatrzymano` |
+| `POST /api/asystent/rozpoznaj` | (sesja) treść = nagranie (`audio/webm`, `audio/mp4`, `audio/ogg`, `audio/wav`), najwyżej 60 000 B → `tekst`; 409 `mowa-zajeta`, 502 `mowa-blad` |
+| `POST /api/asystent/mowa` | (sesja) `{"tekst"}` → dźwięk `audio/wav` (głos Piper); 502 `mowa-blad` |
 | `POST /api/zadania/szczegoly` | `{"serwer", "zadanie"}` (wymaga sesji, nie przedłuża jej) → `przebiegi[]` (do 10, od najnowszego: `id`, `poczatek`, `koniec`, `czas_trwania_s`, `wynik` `sukces`/`blad`/`trwa`/`nieznany`, `opis`), `dziennik[]` (do 80 wierszy ostatniego przebiegu z maskowaniem sekretów: `czas`, `tekst`, `poziom`, `zrodlo`), `dziennik_przebieg`; na drugim serwerze przez SSH: `sudo danaco-diagnostic zadania-szczegoly '{"zadanie": …}'` |
 | `GET /` | ten sam `index.html` co w katalogu wyjścia (kroje i obrazy z `app/szablon/zasoby/` są w nim jako `data:`; polityka treści dopuszcza `img-src 'self' data:`, `font-src data:`, `manifest-src 'self'` i `worker-src 'self'`) |
 | `GET /manifest.webmanifest`, `GET /service-worker.js`, `GET /ikony/<plik>.png` | jawne pliki aplikacji instalowanej z `app/szablon/aplikacja/` (bez sesji, `no-store`); `service-worker.js` ma w pierwszym wierszu wersję programu, więc każde wydanie instaluje go na nowo |
@@ -776,6 +790,44 @@ Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 `usuwanie-nieudane`, `przerwane`, `blad-systemu`; kosz: `poza-koszem`, `kosz-tylko-odczyt`, `sciezka-w-koszu`, `wpis-zniknal`,
 `brak-miejsca`, `kopiowanie-nieudane`; powiadomienia: `push-niedostepny` (503), `subskrypcja-niepoprawna`, `limit-subskrypcji`.
 
+## Asystent AI
+Moduły: `asystent.py` (konta, rozmowy, strumień, propozycje, mowa), `asystent_proces.py` (proces uruchamiany na koncie asystenta),
+`mowa_rozpoznawanie.py` (skrypt środowiska `python-mowa`). Całość działa tylko na serwerze naprawczym i tylko przy `asystent.wlaczony`.
+
+**Jak działa pytanie.** Strona wysyła pytanie i opis ekranu. Usługa (root) wybiera konto Claude z katalogu `asystent.tokeny` (kolejność
+`konto-1`, `konto-2`, … `konto-10`; konto, które zgłosiło limit albo błąd logowania, odpoczywa do chwili odnowienia limitu podanej przez
+Claude Code, a bez niej 30 minut / 6 godzin, i rozmowa przechodzi na następne), zapisuje w katalogu roboczym instrukcję, ustawienia i
+`stan.json` (pełny stan wszystkich serwerów po zasłonięciu sekretów, do czytania przez asystenta), po czym startuje jednostkę
+`danaco-diagnostic-asystent` (`systemd-run`, jedna naraz) i przekazuje strumień zdarzeń Claude Code (`stream-json`) stronie jako
+`text/event-stream`. Kolejne pytania rozmowy wznawiają sesję (`--resume`); sesje leżą w `/run/danaco-diagnostic/asystent` i znikają przy
+restarcie serwera (strona wtedy zaczyna rozmowę od nowa). Przycisk „Zatrzymaj” zatrzymuje jednostkę; odpowiedź ma też limit czasu
+(`limit_czasu_s`) i puls co 15 s, żeby brama nie zerwała połączenia.
+
+**Na jakim koncie i z jakimi uprawnieniami.** Claude Code (`/danaco-nexus/danaco-services/claude-code/bin/claude`, jedna instalacja serwera) działa
+na koncie `danaco-nexus` — bez sudo i SSH, bez uprawnień administratora — w jednostce z `NoNewPrivileges`, `ProtectSystem=strict` (zapis tylko
+w katalogu roboczym), `PrivateTmp`, `PrivateDevices`, pustym `CapabilityBoundingSet`, limitem pamięci i czasu oraz niedostępnymi ścieżkami
+`asystent.ukryte` (dane produkcyjne Nexusa, a z nimi katalog z tokenami, `/danaco-nexus/danaco-user`, `/root`). Dodatkowa grupa `systemd-journal`
+pozwala czytać dzienniki. Narzędzia: `Read`, `Grep`, `Glob` i `Bash` ograniczony listą poleceń odczytu (`journalctl`, `systemctl status|show|list-*|is-*`,
+`df`, `du`, `free`, `uptime`, `ps`, `ss`, `ls`, `stat`, `wc`, `head`, `tail`, `cat`, `grep`, `jq`, `date`, `hostname`, `id`, `lsblk`, `findmnt`, `ip addr|route|link`);
+tryb `dontAsk` odrzuca resztę (zapis plików, `sudo`, `curl`, zmiany usług). Zapisu i sieci poza Anthropic nie ma. Token wybranego konta idzie do Claude Code
+potokiem (`CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR`) z drugiego wiersza wejścia procesu, a treść rozmowy z pierwszego — nie ma ich w argumentach, zmiennych środowiska,
+dzienniku systemd ani dzienniku usługi (usługa loguje tylko liczby znaków, rozmowę, konto i nazwy zaproponowanych akcji).
+Proces ma `DANACO_KATALOG=/nieistnieje`: hook obowiązku opisu programów z konfiguracji zarządzanej wymaga narzędzia MCP, którego asystent nie ma, a bez katalogu
+programów niczego nie blokuje (opisuje to sam hook); zakres poleceń ogranicza lista odczytu. Plik `CLAUDE.md` i pamięć kont administracyjnych nie są wczytywane
+(`CLAUDE_CODE_DISABLE_CLAUDE_MDS`).
+
+**Propozycje napraw.** Asystent kończy odpowiedź blokiem ```` ```akcja ```` z JSON (`serwer`, `akcja`, `cel`, `powod`). Usługa przyjmuje tylko
+akcje z listy napraw (bez `sprawdz-dostep`, kluczy SSH i wzorca dostępu), tylko dla znanych serwerów i z celem sprawdzonym walidatorem tej akcji; reszta jest
+odrzucana po cichu. Strona pokazuje przycisk (najwyżej trzy), który otwiera okno potwierdzenia naprawy (`/api/akcje/przygotuj`, potwierdzenie, wykonanie tą samą
+drogą co zwykły przycisk). Sam asystent nie ma żadnej drogi do wykonania naprawy.
+
+**Rozmowa głosowa.** Nagranie (MediaRecorder, Opus 16 kb/s, do 25 s, żeby zmieściło się w 64 KB bramy) rozpoznaje `faster-whisper` z modelem
+`whisper-large-v3-turbo` (jednostka `danaco-diagnostic-mowa-rozpoznawanie` na koncie asystenta, ten sam silnik co w Nexusie), odpowiedź czyta Piper (`pl_PL-gosia-medium`)
+zdanie po zdaniu; gdy usługa nie czyta, odpowiedź czyta `speechSynthesis` przeglądarki. Koniec wypowiedzi wykrywa strona po ciszy (0,8 s).
+**Wymagania bramy HTTPS** (`/etc/caddy/witryny/diagnostyka.caddy`): `Permissions-Policy` musi zawierać `microphone=(self)` (dziś `microphone=()` blokuje mikrofon);
+limit treści żądania 64 KB wystarcza (pytanie z opisem ekranu do 60 000 B, nagranie do 60 000 B); odpowiedź strumieniowa nie ma `Content-Length`, więc Caddy przekazuje ją bez buforowania.
+Polityka treści strony ma tylko jeden nowy wpis: `media-src blob:` (odtwarzanie przeczytanej odpowiedzi); `connect-src` bez zmian.
+
 ## Bezpieczeństwo i ryzyka
 - Stan nie zawiera sekretów: polecenia procesów są maskowane (`--token`, `--password`, adresy z hasłem, tokeny `sk-…`, `ghp_…`, długie ciągi
   base64 i szesnastkowe), a ze środowiska procesów czytane są tylko cztery nazwane zmienne (`CLAUDE_PID`, `CLAUDECODE`,
@@ -785,6 +837,8 @@ Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 - Konto `agent` ma sudo bez hasła, więc może przeczytać klucz serwerów i wysłać podpisane polecenie do danaco-server z pominięciem hasła.
   Zamknięcie tej drogi wymaga zawężenia sudo agenta (decyzja właściciela).
 - Kod i ustawienia leżą w katalogu wyjścia, więc muszą należeć do roota (instalator to ustawia, `sprawdz` kontroluje).
+- Asystent AI wysyła do Anthropic opis ekranu i wyniki poleceń odczytu (po zasłonięciu haseł, tokenów i kluczy); lista poleceń, konto bez uprawnień i ukryte ścieżki
+  ograniczają, co może zobaczyć, a zmiany wykonuje wyłącznie właściciel w oknie potwierdzenia. Tokeny kont Claude czyta tylko usługa (root).
 
 ## Rozwiązywanie problemów
 | Objaw | Co sprawdzić |

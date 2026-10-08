@@ -84,5 +84,6 @@
   "odwiedziny": {
     "wlaczone": true,
     "search_console": {"klucz": "/etc/danaco/danaco-diagnostic/search-console.json"}
-  }
+  },
+  "asystent": {"wlaczony": true}
 }

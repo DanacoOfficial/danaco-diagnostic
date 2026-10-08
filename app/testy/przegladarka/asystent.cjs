@@ -118,7 +118,7 @@ async function scenariuszZnaczka(przegladarka) {
   const z = l.zapytania[0] || {};
   wynik("znaczek: pytanie trafia do usługi z kontekstem ekranu", z.pytanie === "Dlaczego Caddy się restartuje?" && z.ekran && z.ekran.trasa === "#/serwer/danaco-nexus/uslugi" && /Usługi/.test(z.ekran.tytul) && z.ekran.tekst.length > 200, JSON.stringify({ trasa: z.ekran && z.ekran.trasa, tytul: z.ekran && z.ekran.tytul }));
   wynik("znaczek: pytanie niesie sesję zalogowanego", z.autoryzacja === "Bearer sesja-testowa");
-  wynik("znaczek: zaznaczony tekst jest w kontekście, a hasła i tokeny zasłonięte", !!z.ekran.zaznaczenie && !/tajnehaslo123|abcdefghijklmnop123456/.test(z.ekran.zaznaczenie) && /\[ukryte\]/.test(z.ekran.zaznaczenie), z.ekran.zaznaczenie);
+  wynik("znaczek: zaznaczony tekst jest w kontekście, a hasła i tokeny zasłonięte", !!z.ekran.zaznaczenie && !/tajnehaslo123|abcdefghijklmnop123456/.test(z.ekran.zaznaczenie) && /•••/.test(z.ekran.zaznaczenie), z.ekran.zaznaczenie);
   const odpowiedz = strona.locator("#asystent-mini-odpowiedz");
   wynik("znaczek: Markdown z modelu jest bezpiecznie wyrenderowany (pogrubienie, kod, lista)", (await odpowiedz.locator("strong").innerText()) === "Caddy" && (await odpowiedz.locator("code").first().innerText()) === "4" && (await odpowiedz.locator("li").count()) === 2);
   wynik("znaczek: znaczniki HTML z modelu pozostają tekstem", (await odpowiedz.locator("b").count()) === 0 && /<b>to nie jest znacznik<\/b>/.test(await odpowiedz.innerText()));

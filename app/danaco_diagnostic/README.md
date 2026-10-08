@@ -7,7 +7,7 @@ w `README.md` katalogu diagnostyki.
 
 ## Kto korzysta
 `danaco-diagnostic.service` (`python3 -m danaco_diagnostic usluga`), polecenie `danaco-diagnostic` (`stan`, `strona`,
-`wykonaj-podpisane`, `pliki`, `zadania-szczegoly`, `sprawdz`), testy w `../testy/`.
+`wykonaj-podpisane`, `pliki`, `zadania-szczegoly`, `sprawdz`, `asystent`), testy w `../testy/`.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
@@ -16,6 +16,9 @@ w `README.md` katalogu diagnostyki.
 | `__init__.py` | stałe programu, wersja programu i kontraktu | admin | tak |
 | `__main__.py` | polecenia: `usluga`, `stan`, `strona`, `wykonaj-podpisane`, `sprawdz`, `pliki`, `zadania-szczegoly` | admin | tak |
 | `ustawienia.py` | wczytanie i walidacja `ustawienia.json` z wartościami domyślnymi | admin | tak |
+| `asystent.py` | asystent AI: konta Claude, rozmowy, strumień zdarzeń, kontekst ekranu, propozycje napraw, mowa (rozpoznawanie i synteza) | admin | tak |
+| `asystent_proces.py` | proces asystenta na koncie bez uprawnień administratora: Claude Code tylko do odczytu, token potokiem (polecenie `asystent`) | admin | tak |
+| `mowa_rozpoznawanie.py` | rozpoznawanie mowy w środowisku `python-mowa` (faster-whisper), parametry i nagranie ze standardowego wejścia | admin | tak |
 | `kontekst.py` | kontekst zbierania, uruchamianie poleceń bez powłoki, pomocnicze formatowanie (czas, rozmiary, liczby po polsku) | admin | tak |
 | `dziennik.py` | wpisy do dziennika systemowego (`danaco-diagnostic`) i dziennik akcji w `logs/` | admin | tak |
 | `pliki.py` | zapis plików stanu atomowo (plik tymczasowy i podmiana) | admin | tak |
