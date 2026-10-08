@@ -136,6 +136,24 @@ i zamaskowane usługi z `list-units`; statyczne, nieustawialne i nie-Danaco usł
   pośrednie, wygenerowane, przejściowe i zamaskowane jednostki nie mają przycisku włączania/wyłączania (powód w oknie i na stronie).
 - Zakończenie procesu (`zakoncz-proces`) jest zablokowane dla procesów obu poziomów ochrony, żeby nie było obejścia.
 
+## Poczta
+Zakładka „Poczta” (`#/poczta`) zarządza serwerem pocztowym Stalwart 0.16 (usługa `danaco-hotmail` na danaco-server) i przekazywaniem w Cloudflare.
+- Strony: przegląd domen z kontami (rozmiar, limit, aliasy, stan, szukanie), konto (`#/poczta/konto/<id>`: hasło, limit, aliasy, wyłączenie, usunięcie),
+  domena (`#/poczta/domena/<id>`: rekordy DNS MX, SPF, DKIM, DMARC do ustawienia u dostawcy domeny, usunięcie) i skrzynka (`#/poczta/skrzynka/<id>`: foldery,
+  wiadomości, treść, załączniki; tylko do odczytu, treść HTML w ramce `sandbox` bez skryptów i bez obrazów z internetu).
+- Hasło nowego konta albo zmienione generuje program (20 znaków) i pokazuje raz do skopiowania; hasło wpisane przez właściciela (pole ukryte, z przyciskiem „Pokaż hasło”) nie wraca na stronę.
+  Hasła nie trafiają do dziennika akcji, dzienników systemowych ani odpowiedzi poza tą jedną. Usunięcie konta i domeny wymaga wpisania adresu albo nazwy.
+  Konto administracyjne serwera pocztowego jest chronione przed każdą zmianą, a domenę z kontami albo aliasami można usunąć dopiero po ich usunięciu.
+  Wyłączone konto nie może się zalogować (uprawnienie `authenticate`), ale nadal przyjmuje pocztę. Rekordów DNS program nie zmienia.
+- Architektura: API Stalwarta (JMAP z obiektami `x:Domain`, `x:Account`, port 2580) słucha tylko na pętli zwrotnej danaco-server. Serwer naprawczy zleca operacje
+  poleceniem `danaco-diagnostic poczta <operacja> -` (parametry, także hasła, tylko na standardowym wejściu: argumenty trafiłyby do dziennika sudo i systemd oraz na listę procesów) tym samym mechanizmem co eksplorator plików (lokalnie `systemd-run`, na drugim serwerze SSH i `sudo -n`);
+  żaden nowy port nie jest otwarty. Konto `admin` Stalwarta i jego hasło (`plik_hasla`, 0600) czyta tylko to polecenie. Każda trasa `/api/poczta/*` wymaga sesji,
+  a każda zmiana trafia do dziennika akcji (adresy i identyfikatory, bez haseł).
+- Ustawienia: sekcja `zarzadzanie_poczta` (`serwer`, `adres_api`, `uzytkownik`, `plik_hasla`, `plik_tokenu_cloudflare`); instalator dopisuje ją do żywych ustawień z pliku startowego.
+- Cloudflare Email Routing (domeny bez skrzynek, np. e-kancelaria.app): reguły przekazywania (lista, dodanie, usunięcie) i adresy docelowe w strefach widocznych dla tokenu.
+  Token leży w pliku `plik_tokenu_cloudflare` (0600, root) i musi mieć uprawnienia „Zone: Read”, „Email Routing Rules: Edit” (strefa) i „Email Routing Addresses: Edit” (konto).
+  Bez tokenu strona pokazuje, gdzie go wpisać; konta pocztowe działają niezależnie.
+
 ## Pomiar czasu na stronie witryn
 Katalog `app/pomiar/` zawiera skrypt `o.js`, który witryny firmy (www.danaco-group.pl, danaco-lex.pl, e-kancelaria.app,
 danaco-nexus.pl, nexus.danaco-nexus.pl) ładują z własnej domeny pod `/_o.js`. Skrypt mierzy czas widoczności karty i
@@ -395,15 +413,44 @@ akcji (`dodanie-serwera`, `usuniecie-serwera`).
 „Pliki” na stronie serwera; wymaga sesji, także od narzędzi lokalnych): `POST /api/pliki/lista|tekst|zapisz|katalog|nazwa|usun
 {"serwer","sciezka",…}`, `POST /api/pliki/pobierz` → jednorazowy token (60 s, ten sam adres) → `GET /api/pliki/plik?t=…`
 (strumień z `Content-Disposition`), `POST /api/pliki/wyslij?serwer=&katalog=&nazwa=&nadpisz=0|1` (surowa treść, do 4 GB).
-Operacje wykonuje `danaco-diagnostic pliki <operacja> '<JSON>'` (moduł `eksplorator.py`) jako root: na serwerze naprawczym
+Operacje wykonuje `danaco-diagnostic pliki <operacja> -` (parametry JSON w pierwszym wierszu standardowego wejścia, nie w argumentach) (moduł `eksplorator.py`) jako root: na serwerze naprawczym
 przez `systemd-run --pipe` (poza piaskownicą usługi), na pozostałych przez SSH i `sudo -n`. Edycja: pliki UTF-8 do 2 MiB,
-zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns`), zachowuje prawa i właściciela. Usuwanie przez
+zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns` to wersja pliku: `mtime`-`ctime`-`i-węzeł`-`rozmiar`, jako tekst), zachowuje prawa, właściciela, ACL i atrybuty rozszerzone (kolejność `fchown` przed `fchmod`, żeby nie zgubić setuid i setgid); plik z kilkoma twardymi dowiązaniami jest zapisywany w miejscu, żeby wszystkie nazwy widziały nową treść. Usuwanie przez
 nakładkę rm serwera (`rm_kosz` w ustawieniach; bez niej każde usunięcie jest trwałe i wymaga „Usuń na stałe”); gdzie nakładka naprawdę
 przenosi do kosza, program odczytuje z samej nakładki (tablice `WYJATKI`, `ZAKRES` i wzorce `case … POMIN=1`; nakładki
 nie da się odczytać — każde usunięcie wymaga potwierdzenia trwałego) — poza koszem
 odmowa `bez-kosza`, a strona pyta osobno o „Usuń na stałe” (`trwale: true`); `/`, `/etc`, `/usr`, `/danaco` i inne
 katalogi główne, katalogi w katalogu głównym serwera (`/danaco-nexus/danaco-services`, `/danaco-server/danaco-trash`…) i
 katalogi usług (`/danaco-nexus/danaco-services/<usługa>`, w tym katalog tej usługi) są chronione przed usunięciem i zmianą nazwy.
+**Edytor plików** (widok `#/serwer/<serwer>/edycja/<ścieżka>`): w liście eksploratora każdy plik tekstowy ma przycisk „Edytuj” (w koszu „Podgląd”),
+a zaznaczony pojedynczy plik ma go także na pasku zaznaczonych; „Nowy plik” pyta o nazwę i prowadzi od razu do edytora („Utwórz i edytuj”).
+Kliknięcie nazwy pliku też go otwiera. Pliki binarne, obrazy i pliki powyżej 2 MiB nie mają „Edytuj” (strona proponuje pobranie).
+Edytor to CodeMirror 6 (MIT), zbudowany lokalnie do `app/szablon/edytor/edytor.js` (źródło, przypięte wersje i licencje obok; budowa
+`app/szablon/edytor/zrodlo/zbuduj.sh` w `$TMPDIR`) i podawany przez usługę pod `GET /edytor.js` (jawny, `ETag`, `Cache-Control: no-cache`).
+Strona ładuje go dopiero przy otwarciu pliku i wstawia jako skrypt; polityka treści zawiera jego skrót SHA-256, liczony przy generowaniu
+strony (`strona.py`), więc `script-src` nadal przepuszcza wyłącznie dwa znane skróty, bez zewnętrznych CDN. Edytor działa w cieniu DOM
+(style trafiają do arkuszy konstruowanych, bo `style-src` ze skrótem nie przepuszcza elementów `style`). Gdy pakiet się nie wczyta,
+strona pokazuje komunikat i prosty edytor tekstu (dawne pole `textarea`) z tym samym zapisem, konfliktem i ostrzeżeniem.
+Możliwości: kolorowanie składni (Python, JavaScript, TypeScript, JSON, YAML, TOML, INI i conf, Bash, Caddyfile, Markdown, HTML, CSS, SQL, XML, nginx,
+Dockerfile, jednostki systemd; język z nazwy pliku lub pierwszego wiersza z `#!`), numery wierszy, zwijanie bloków, szukaj (Ctrl+F) i zamień
+(Ctrl+H) z polskimi napisami, przejdź do wiersza (Ctrl+G), cofnij i ponów, Tab wcina, zawijanie wierszy (pamiętane w przeglądarce), Ctrl+S zapis,
+pasek stanu (wiersz, kolumna, wierszy, język, UTF-8). Zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns`); przy konflikcie strona
+wstrzymuje zapis, zostawia zmiany w edytorze i proponuje „Nadpisz plik moją wersją”, „Wczytaj wersję z serwera” albo „Zapisz kopię na
+komputerze”. Tekst powyżej 2 MiB nie jest wysyłany, a komunikat podaje kopię na komputerze albo skrócenie treści. Przy niezapisanych
+zmianach przycisk „Zamknij”, odnośniki aplikacji, „Wstecz” i zamknięcie karty pytają: „Zapisz i wyjdź”, „Odrzuć zmiany” albo „Wróć do edycji”.
+Kosz otwiera plik tylko do odczytu (bez wpisywania i zapisu); sprawdzany jest pełny `realpath` celu, więc dowiązanie do pliku w koszu też jest tylko do odczytu.
+Zakończenia wierszy: pliki z samymi CRLF albo samymi CR wracają z zapisu bajt w bajt (edytor kodu przez `lineSeparator`, prosty edytor przez przywrócenie
+rozpoznanego separatora); plik z mieszanymi zakończeniami ma ostrzeżenie, a zapis (ujednolicony do LF) wymaga potwierdzenia.
+Pliki krytyczne (`/etc/sudoers`, `/etc/sudoers.d/*`, `/etc/ssh/sshd_config` i `sshd_config.d/*`, `/etc/fstab`, `/etc/caddy/**`,
+`/etc/systemd/system/*.service|timer`, także przez dowiązanie): odpowiedź `tekst` ma `krytyczny: true`, strona ostrzega i przy zapisie otwiera okno
+potwierdzenia, a serwer wymaga `potwierdzam_plik_krytyczny` równego dokładnej ścieżce (`plik-krytyczny` bez niego) i przed podmianą sprawdza treść
+w katalogu tymczasowym: `visudo -cf`, `sshd -t -f` (dla `.d` pełna konfiguracja z podmienionym plikiem), `findmnt --verify --tab-file` (kod 64, same ostrzeżenia, przechodzi),
+`caddy validate` na kopii drzewa `/etc/caddy`, `systemd-analyze verify`. Błąd to `walidacja-nieudana` z wynikiem programu (zmiany zostają w edytorze), brak programu
+to `walidator-niedostepny` i zapis jest wstrzymany. Nowe pliki w `/etc/danaco/**` i `*.env`, `*.token`, `*.key` dostają prawa 0600.
+Szkic: przy ukryciu karty (`visibilitychange`, `pagehide`) niezapisane zmiany trafiają do `sessionStorage` (klucz na serwer i ścieżkę), a po ponownym otwarciu
+pliku strona proponuje „Przywróć szkic”; gdy plik zmienił się od zapisania szkicu, ostrzega, a zapis przywróconego szkicu zgłasza konflikt zamiast nadpisać cudze zmiany.
+Wyjście z edytora przez „Wstecz” i „Odrzuć zmiany” albo „Zapisz i wyjdź” podmienia adres bieżącego wpisu historii zamiast dodawać nowy.
+Licencje bibliotek pakietu: `GET /edytor-licencje.txt`; pierwszy wiersz pakietu ma na nie odnośnik.
 **Kosz w eksploratorze** (obszar `#/serwer/<serwer>/kosz`, blok „Usunięte wpisy”, moduł `kosz_wpisy.py`; przycisk „Kosz” w pasku eksploratora):
 lista wpisów kosza serwera z nazwą, katalogiem źródłowym, czasem usunięcia (czas Polski), rozmiarem (katalogi liczone osobno,
 w ograniczonym czasie), terminem zniknięcia i filtrami (nazwa lub ścieżka, katalog źródłowy, daty), sortowaniem i zaznaczaniem
@@ -424,9 +471,8 @@ z `..` albo z dowiązaniem w drodze są odrzucane (`poza-koszem`), a kosz jest d
 21:45 UTC), daje komunikat `wpis-zniknal`, a niepełna kopia jest odrzucana. Termin zniknięcia to pierwsze czyszczenie po dobie
 od wrzucenia (wiek ze skryptu `danaco-kosz-czysc`, godzina z `danaco-kosz-czysc.timer`). Kto usunął — nie da się ustalić,
 bo nakładka nie zapisuje metadanych, więc strony tego nie pokazuje.
-Szukanie w katalogu (`POST /api/pliki/szukaj`), zaznaczanie kilku plików (pobranie albo usunięcie), podgląd obrazów i PDF,
-numery wierszy w edytorze. Każda zmiana i pobranie trafiają do dziennika akcji (`pliki-<operacja>`). Na serwerze dodanym
-przyciskiem „Dodaj serwer” nie ma pola `rm_kosz`, więc usuwanie jest tam zawsze trwałe, po osobnym potwierdzeniu. Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB).
+Szukanie w katalogu (`POST /api/pliki/szukaj`), zaznaczanie kilku plików (pobranie albo usunięcie), podgląd obrazów i PDF. Każda zmiana i pobranie trafiają do dziennika akcji (`pliki-<operacja>`). Na serwerze dodanym
+przyciskiem „Dodaj serwer” nie ma pola `rm_kosz`, więc usuwanie jest tam zawsze trwałe, po osobnym potwierdzeniu. Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB = 12 000 000 B); limit usługi dla zapisu to 11 000 000 B, więc odmowę zawsze daje usługa z czytelnym komunikatem.
 
 **Uprawnienia plików i katalogów** (przycisk „Uprawnienia” przy wpisie eksploratora i „Uprawnienia zaznaczonych”, okno na
 stronie, moduły `uprawnienia.py`, `acl_posix.py` i `podglady_uprawnien.py`): zmiana właściciela (konto), grupy, praw (odczyt, zapis,

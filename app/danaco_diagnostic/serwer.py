@@ -8,6 +8,7 @@ import socket
 import socketserver
 import threading
 from collections.abc import Callable
+from functools import partial
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -15,6 +16,7 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
 from . import WERSJA_KONTRAKTU, wersja_programu
+from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
 from .dziennik import dziennik
 from .pliki_serwerow import zamknij_wyjscia
@@ -23,7 +25,8 @@ from .uwierzytelnianie import BladAkcji
 
 MAKS_TRESC_B = 16 * 1024
 # Zapis pliku tekstowego z eksploratora: do 2 MiB tekstu, w JSON nawet kilka razy więcej przez znaki ucieczki.
-MAKS_TRESC_ZAPISU_B = 12 * 1024 * 1024
+# Brama Caddy przepuszcza w tej trasie 12 MB (12 000 000 B); limit usługi jest mniejszy, więc odmowę zawsze daje usługa z czytelnym komunikatem.
+MAKS_TRESC_ZAPISU_B = 11 * 1000 * 1000
 LIMIT_WYSYLANIA_S = 600
 LIMIT_SZUKANIA_S = 60
 LIMIT_KOSZA_S = 60
@@ -83,6 +86,9 @@ STATUSY_BLEDOW = {
     "nie-plik": HTTPStatus.CONFLICT,
     "istnieje": HTTPStatus.CONFLICT,
     "plik-zmieniony": HTTPStatus.CONFLICT,
+    "plik-krytyczny": HTTPStatus.CONFLICT,
+    "walidacja-nieudana": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "walidator-niedostepny": HTTPStatus.SERVICE_UNAVAILABLE,
     "plik-binarny": HTTPStatus.CONFLICT,
     "za-duzy": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
     "brak-dostepu": HTTPStatus.FORBIDDEN,
@@ -107,7 +113,6 @@ STATUSY_BLEDOW = {
     "podglad-niewazny": HTTPStatus.CONFLICT,
     "uprawnienia-rodzaj": HTTPStatus.CONFLICT,
     "konto-niedozwolone": HTTPStatus.BAD_REQUEST,
-    "konto-nieznane": HTTPStatus.BAD_REQUEST,
     "brak-zmian": HTTPStatus.BAD_REQUEST,
     "brak-podgladu": HTTPStatus.CONFLICT,
     "zmiana-drzewa": HTTPStatus.CONFLICT,
@@ -115,7 +120,28 @@ STATUSY_BLEDOW = {
     "acl-niedostepne": HTTPStatus.CONFLICT,
     "limit-wpisow": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
     "limit-czasu": HTTPStatus.GATEWAY_TIMEOUT,
+    "poczta-nieskonfigurowana": HTTPStatus.SERVICE_UNAVAILABLE,
+    "stalwart-niedostepny": HTTPStatus.BAD_GATEWAY,
+    "stalwart-odmowa": HTTPStatus.BAD_GATEWAY,
+    "stalwart-blad": HTTPStatus.BAD_GATEWAY,
+    "konto-nieznane": HTTPStatus.NOT_FOUND,
+    "domena-nieznana": HTTPStatus.NOT_FOUND,
+    "alias-nieznany": HTTPStatus.NOT_FOUND,
+    "wiadomosc-nieznana": HTTPStatus.NOT_FOUND,
+    "zalacznik-nieznany": HTTPStatus.NOT_FOUND,
+    "konto-chronione": HTTPStatus.CONFLICT,
+    "domena-niepusta": HTTPStatus.CONFLICT,
+    "cloudflare-brak-tokenu": HTTPStatus.SERVICE_UNAVAILABLE,
+    "cloudflare-odmowa": HTTPStatus.BAD_GATEWAY,
+    "cloudflare-blad": HTTPStatus.BAD_GATEWAY,
+    "cloudflare-niedostepny": HTTPStatus.BAD_GATEWAY,
 }
+OPERACJE_POCZTY_ODCZYTU = ("przeglad", "domena-dns", "foldery", "wiadomosci", "wiadomosc")
+OPERACJE_ODCZYTU_CUDZEJ_POCZTY = frozenset({"foldery", "wiadomosci", "wiadomosc"})
+OPERACJE_POCZTY_ZMIANY = ("konto-utworz", "konto-haslo", "konto-limit", "alias-dodaj", "alias-usun", "konto-wlacz", "konto-usun", "domena-dodaj", "domena-usun")
+OPERACJE_CLOUDFLARE = ("regula-dodaj", "regula-usun", "adres-dodaj", "adres-usun")
+POLA_CELU_POCZTY = ("id", "nazwa", "domena_id", "limit_b", "wlaczone", "konto")
+POLA_CELU_CLOUDFLARE = ("strefa_id", "regula_id", "konto_id", "adres_id", "adres", "email", "cele")
 NAGLOWKI_STALE = (
     ("Cache-Control", "no-store"),
     ("X-Content-Type-Options", "nosniff"),
@@ -210,8 +236,10 @@ class Obsluga(BaseHTTPRequestHandler):
             self.send_header("Content-Type", typ)
             self.send_header("Content-Length", str(len(tresc)))
             self.send_header("Connection", "close")
+            nadpisane = {nazwa.lower() for nazwa, _ in dodatkowe or []}
             for nazwa, wartosc in NAGLOWKI_STALE:
-                self.send_header(nazwa, wartosc)
+                if nazwa.lower() not in nadpisane:
+                    self.send_header(nazwa, wartosc)
             for nazwa, wartosc in (self._naglowki_cors() if cors else []) + (dodatkowe or []):
                 self.send_header(nazwa, wartosc)
             self.end_headers()
@@ -334,6 +362,25 @@ class Obsluga(BaseHTTPRequestHandler):
             return
         tresc, typ = wpis
         self._wyslij(HTTPStatus.OK, tresc, typ, cors=False)
+
+    def _edytor_licencje(self) -> None:
+        self._edytor(licencje=True)
+
+    def _edytor(self, licencje: bool = False) -> None:
+        """Pakiet edytora kodu: jawny; polityka treści strony zna jego skrót, więc przeglądarka zawsze pyta o ETag (no-cache), a nieaktualnej kopii nie użyje."""
+        try:
+            tresc, skrot = self.usluga.aplikacja.edytor(licencje)
+        except OSError as blad:
+            dziennik.blad_zrodla("edytor", blad)
+            self._blad("stan-niegotowy", "Edytor nie jest dostępny. Spróbuj za kilka sekund.")
+            return
+        typ = TYP_LICENCJI_EDYTORA if licencje else TYP_EDYTORA
+        etag = f'"{skrot[:32]}"'
+        naglowki = [("Cache-Control", "no-cache"), ("ETag", etag)]
+        if self.headers.get("If-None-Match") == etag:
+            self._wyslij(HTTPStatus.NOT_MODIFIED, b"", typ, naglowki)
+            return
+        self._wyslij(HTTPStatus.OK, tresc, typ, naglowki)
 
     def _dziennik_akcji(self) -> None:
         self._zalogowany(aktywnosc=False)
@@ -461,6 +508,8 @@ class Obsluga(BaseHTTPRequestHandler):
         if not isinstance(tresc, str):
             raise BladAkcji("dane-niepoprawne", "Brak treści pliku.")
         parametry = {"sciezka": zadanie.get("sciezka"), "zmieniono_ns": zadanie.get("zmieniono_ns")}
+        if isinstance(zadanie.get("potwierdzam_plik_krytyczny"), str):
+            parametry["potwierdzam_plik_krytyczny"] = zadanie["potwierdzam_plik_krytyczny"]
         self._json({"ok": True, **self._pliki_zmiana("zapisz", parametry, serwer, tresc.encode("utf-8"))})
 
     def _pliki_katalog(self) -> None:
@@ -557,7 +606,7 @@ class Obsluga(BaseHTTPRequestHandler):
         sciezka = zadanie.get("sciezka")
         if not isinstance(sciezka, str) or not sciezka.startswith("/"):
             raise BladAkcji("sciezka-niepoprawna", "Niepoprawna ścieżka.")
-        self.usluga.pliki.polecenie(serwer, "pobierz", {"sciezka": sciezka})  # nieznany serwer: odmowa od razu
+        self.usluga.pliki.polecenie(serwer, "pobierz")  # nieznany serwer: odmowa od razu
         podglad = zadanie.get("podglad") is True
         self._json({"ok": True, "token": self.usluga.pliki.token_pobrania(serwer, sciezka, self.zrodlo(), podglad)})
 
@@ -567,11 +616,14 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, **wynik})
 
     def _pliki_plik(self) -> None:
+        self._przeslij_pobranie(self.usluga.pliki, "pliki-pobierz")
+
+    def _przeslij_pobranie(self, pobrania: Any, akcja: str) -> None:
         """Pobranie pliku linkiem z jednorazowym tokenem (przeglądarka otwiera go bez nagłówka Authorization)."""
         token = (parse_qs(urlsplit(self.path).query).get("t") or [""])[0]
-        pobranie = self.usluga.pliki.odbierz_pobranie(token, self.zrodlo())
-        proces, naglowek = self.usluga.pliki.otworz_pobranie(pobranie)
-        dziennik.akcja("info", akcja="pliki-pobierz", serwer=pobranie.serwer, cel={"sciezka": pobranie.sciezka}, zrodlo=self.zrodlo(),
+        pobranie = pobrania.odbierz_pobranie(token, self.zrodlo())
+        proces, naglowek = pobrania.otworz_pobranie(pobranie)
+        dziennik.akcja("info", akcja=akcja, serwer=pobranie.serwer, cel={"sciezka": pobranie.sciezka}, zrodlo=self.zrodlo(),
                        wynik="ok", zdarzenie="wykonanie")
         nazwa = naglowek["nazwa"]
         typ = naglowek.get("typ") if pobranie.podglad else None
@@ -615,6 +667,84 @@ class Obsluga(BaseHTTPRequestHandler):
                            wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
             raise
         dziennik.akcja("info", akcja="pliki-wyslij", serwer=serwer, cel=parametry, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
+        self._json({"ok": True, **wynik})
+
+    # --- poczta ------------------------------------------------------------------------------------------------
+
+    def _poczta_odczyt(self, operacja: str) -> None:
+        """Odczyt z serwera pocztowego (domeny, konta, DNS, skrzynki); sam odczyt, więc nie przedłuża sesji."""
+        zadanie = self._zadanie_akcji("poczta")
+        self._wymagaj_sesji(aktywnosc=False)
+        if operacja not in OPERACJE_ODCZYTU_CUDZEJ_POCZTY:
+            self._json({"ok": True, **self.usluga.zarzadzanie_poczta.wykonaj(operacja, zadanie)})
+            return
+        # Odczyt cudzej skrzynki zostawia ślad: konto i identyfikator wiadomości, nigdy temat ani treść.
+        cel = {k: zadanie[k] for k in ("konto", "folder") if isinstance(zadanie.get(k), str)}
+        if isinstance(zadanie.get("id"), str):
+            cel["wiadomosc"] = zadanie["id"]
+        try:
+            wynik = self.usluga.zarzadzanie_poczta.wykonaj(operacja, zadanie)
+        except BladAkcji as blad:
+            self._dziennik_poczty(operacja, cel, blad)
+            raise
+        self._dziennik_poczty(operacja, cel, None)
+        self._json({"ok": True, **wynik})
+
+    def _dziennik_poczty(self, operacja: str, cel: dict[str, Any], blad: BladAkcji | None) -> None:
+        """Wpis o zmianie poczty; w celu są tylko adresy i identyfikatory, nigdy hasła ani wpisane potwierdzenia."""
+        if blad is None:
+            dziennik.akcja("info", akcja="poczta-" + operacja, cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
+        else:
+            dziennik.akcja("ostrzezenie", akcja="poczta-" + operacja, cel=cel, zrodlo=self.zrodlo(), wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
+
+    def _poczta_zmiana(self, operacja: str) -> None:
+        zadanie = self._zadanie_akcji("poczta")
+        self._wymagaj_sesji(aktywnosc=True)
+        cel = {k: zadanie[k] for k in POLA_CELU_POCZTY if k in zadanie}
+        try:
+            wynik = self.usluga.zarzadzanie_poczta.wykonaj(operacja, zadanie)
+        except BladAkcji as blad:
+            self._dziennik_poczty(operacja, cel, blad)
+            raise
+        self._dziennik_poczty(operacja, {**cel, **{k: wynik[k] for k in ("adres", "alias", "nazwa") if k in wynik}}, None)
+        self._json({"ok": True, **wynik})
+
+    def _poczta_zalacznik(self) -> None:
+        zadanie = self._zadanie_akcji("poczta")
+        self._wymagaj_sesji(aktywnosc=False)
+        konto, blob = zadanie.get("konto"), zadanie.get("blob")
+        if not isinstance(konto, str) or not isinstance(blob, str):
+            raise BladAkcji("dane-niepoprawne", "Nie wskazano załącznika.")
+        nazwa, typ = zadanie.get("nazwa"), zadanie.get("typ")
+        token = self.usluga.zarzadzanie_poczta.token_zalacznika(self.zrodlo(), konto, blob, nazwa if isinstance(nazwa, str) else "", typ if isinstance(typ, str) else "")
+        self._json({"ok": True, "token": token})
+
+    def _poczta_zalacznik_plik(self) -> None:
+        self._przeslij_pobranie(self.usluga.zarzadzanie_poczta, "poczta-zalacznik")
+
+    def _cloudflare_odczyt(self) -> None:
+        self._zadanie_akcji("poczta")
+        self._wymagaj_sesji(aktywnosc=False)
+        self._json({"ok": True, **self.usluga.zarzadzanie_poczta.przeglad_cloudflare()})
+
+    def _cloudflare_zmiana(self, operacja: str) -> None:
+        zadanie = self._zadanie_akcji("poczta")
+        self._wymagaj_sesji(aktywnosc=True)
+        cel = {k: zadanie[k] for k in POLA_CELU_CLOUDFLARE if k in zadanie}
+        try:
+            cf = self.usluga.zarzadzanie_poczta.cloudflare()
+            if operacja == "regula-dodaj":
+                wynik = cf.regula_dodaj(zadanie.get("strefa_id"), zadanie.get("adres"), zadanie.get("cele"), zadanie.get("nazwa"))
+            elif operacja == "regula-usun":
+                wynik = cf.regula_usun(zadanie.get("strefa_id"), zadanie.get("regula_id"))
+            elif operacja == "adres-dodaj":
+                wynik = cf.adres_dodaj(zadanie.get("konto_id"), zadanie.get("email"))
+            else:
+                wynik = cf.adres_usun(zadanie.get("konto_id"), zadanie.get("adres_id"))
+        except BladAkcji as blad:
+            self._dziennik_poczty("cloudflare-" + operacja, cel, blad)
+            raise
+        self._dziennik_poczty("cloudflare-" + operacja, cel, None)
         self._json({"ok": True, **wynik})
 
     # --- odwiedziny ------------------------------------------------------------------------------
@@ -703,6 +833,8 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/strony/szczegoly"): self._strony_szczegoly,
             ("GET", "/api/strony/szczegoly/lokalne"): self._strony_szczegoly_lokalne,
             ("GET", "/"): self._strona,
+            ("GET", ADRES_EDYTORA): self._edytor,
+            ("GET", ADRES_LICENCJI_EDYTORA): self._edytor_licencje,
             ("POST", "/api/akcje/przygotuj"): self._przygotuj,
             ("POST", "/api/akcje/wykonaj"): self._wykonaj,
             ("POST", "/api/sesja/zaloguj"): self._zaloguj,
@@ -744,6 +876,12 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/kosz/usun"): self._kosz_usun,
             ("GET", "/api/pliki/plik"): self._pliki_plik,
             ("POST", "/api/pliki/wyslij"): self._pliki_wyslij,
+            **{("POST", "/api/poczta/" + o): partial(self._poczta_odczyt, o) for o in OPERACJE_POCZTY_ODCZYTU},
+            **{("POST", "/api/poczta/" + o): partial(self._poczta_zmiana, o) for o in OPERACJE_POCZTY_ZMIANY},
+            ("POST", "/api/poczta/zalacznik"): self._poczta_zalacznik,
+            ("GET", "/api/poczta/zalacznik/plik"): self._poczta_zalacznik_plik,
+            ("POST", "/api/poczta/cloudflare"): self._cloudflare_odczyt,
+            **{("POST", "/api/poczta/cloudflare/" + o): partial(self._cloudflare_zmiana, o) for o in OPERACJE_CLOUDFLARE},
             ("POST", "/api/serwery/dodaj"): self._dodaj_serwer,
             ("POST", "/api/serwery/usun"): self._usun_serwer,
             ("POST", "/api/serwery/wylacz"): self._wylacz_serwer,
