@@ -74,6 +74,13 @@ nie katalog projektu); nikt go nie czyści. Instalator usuwa dawną regułę tmp
    głosową (mówisz, asystent odpowiada głosem po polsku, kliknięcie znaczka przerywa). Z każdym pytaniem asystent dostaje opis ekranu:
    adres widoku, tytuł, tekst widoku, zaznaczenie i otwarte okno (hasła i tokeny zasłonięte), oraz skrót stanu serwera z adresu. Naprawę
    proponuje przyciskiem, który otwiera zwykłe okno potwierdzenia — asystent niczego sam nie wykonuje.
+10. Nawigacja: górny pasek ma tylko tematy główne (Pulpit, Serwery, Pliki, Witryny i ruch, Poczta, Bezpieczeństwo,
+   Narzędzia), każdy jest skrótem do swojej głównej strony. Najechanie na pasek wysuwa pod nim panel na całą szerokość okna
+   ze wszystkimi stronami programu w kolumnach tematów, z jednozdaniowym opisem każdej pozycji. W kolumnie Serwery wybiera się
+   serwer (domyślnie z bieżącej strony), którego obszary — Stan, Usługi, Utrzymanie — pokazuje panel; obszary Pliki
+   i Bezpieczeństwo dotyczą tego samego serwera. Panel otwiera się po 150 ms i zamyka po 250 ms od zjechania kursorem, zamyka
+   się też po wyborze pozycji i po Esc. Bez myszy: przycisk z trzema kreskami (na telefonie panel jest listą na cały ekran
+   ze zwijanymi grupami), na szerokim ekranie dotykowym dotknięcie tematu w pasku, z klawiatury strzałka w dół na temacie.
 
 ### Co widać na stronie
 Wygląd strony powtarza stronę firmową danaco-group.pl (paleta, kroje Plus Jakarta Sans, Manrope i DM Sans osadzone w pliku,

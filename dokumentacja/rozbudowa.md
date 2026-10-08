@@ -566,3 +566,27 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   przetrwa tylko dlatego, że skrypt startowy testu wstawia go w każdym dokumencie). Strona działa poprawnie. Scenariusz przeładowuje kartę
   przez `przeladujZPamieciaKarty`: pamięć karty przechodzi przez `window.name` i wraca raz, na starcie nowego dokumentu. Trzy przebiegi
   z rzędu bez błędu.
+
+- 08.10.2026, funkcja „Nagłówek” (gałąź `funkcja-naglowek`, start z `main` `fdab0a9`, agent Sonnet 5.5): górny pasek ma tylko tematy główne
+  (Pulpit, Serwery, Pliki, Witryny i ruch, Poczta, Bezpieczeństwo, Narzędzia), a najechanie na cały nagłówek wysuwa pod nim panel na całą
+  szerokość okna ze wszystkimi stronami w kolumnach tematów (opis jednym zdaniem przy każdej pozycji). Zastępuje menu `#menu`; usunięte
+  przewijanie paska kółkiem i przeciąganiem. Zmienione funkcje `index.html`: `pozycjeNawigacji`, `rysujNawigacje`, `przesunNawigacje`,
+  `rysujMenu`, `otworzMenu`, `zamknijMenu` zastąpione przez `modelNawigacji`, `rysujNawigacje`, `rysujPanel`, `otworzPanel`, `zamknijPanel`,
+  `przygotujPanelNawigacji` (blok „Nawigacja główna, panel ze wszystkimi stronami”), dalej `przygotujPrzyciskiGorne`, `poZmianieAdresu`
+  i dwa nasłuchy w `uruchom`.
+  Decyzje: temat w pasku jest skrótem (Serwery → przegląd wybranego serwera, Pliki → eksplorator, Bezpieczeństwo → dostęp, Witryny i ruch →
+  Strony, Narzędzia → pomoc); serwer, którego obszary pokazuje panel, to wybrany w panelu, inaczej serwer trasy, inaczej pierwszy, a wybór
+  jest zapominany przy zmianie trasy. Kopie zapasowe są w panelu dwa razy (Pliki i Utrzymanie, tak jak chciał właściciel), a temat bieżącej
+  strony kopii to Pliki. Hover otwiera dopiero po ruchu kursora po wejściu na nagłówek, bo przeglądarka zgłasza wejście także bez ruchu (po
+  wczytaniu strony pod kursorem w (0, 0) panel zakrywałby treść i testy Playwright czekałyby na klikalność bez końca). Panel otwarty
+  przyciskiem, klawiaturą albo dotykiem nie zamyka się po zjechaniu kursorem; panel otwarty najechaniem zostaje, dopóki fokus jest w nim.
+  Enter na temacie w pasku przechodzi do jego skrótu (zwykły link), a strzałka w dół otwiera panel w kolumnie tematu; przycisk panelu jest
+  widoczny zawsze. Na ekranie bez najeżdżania (`hover: none`) dotknięcie tematu w pasku otwiera i zamyka panel, a skrót daje nagłówek kolumny.
+  Telefon (do 767 px): panel jest listą na cały ekran, tematy z podstronami to zwijane grupy (domyślnie bieżący, na pulpicie Serwery),
+  Pulpit i Poczta zwykłe pozycje. Pasek tematów jest widoczny od 1320 px (siedem tematów z plakietkami zajmuje ok. 680 px); żeby się
+  zmieścił, usunięto napis „Stan serwerów” obok logo, a opis „dane z …” przy stanie połączenia ukrywa się poniżej 1520 px.
+  Pułapki: `backdrop-filter` nagłówka tworzy blok zawierający także dla `position: fixed`, więc panel jest `absolute` pod nagłówkiem;
+  `innerText` elementów z `text-transform: uppercase` zwraca wersaliki i dołącza plakietkę, więc testy porównują po zmniejszeniu liter;
+  `otworz` w scenariuszach odsuwa kursor na margines po każdym `goto` i `reload` (patrz wyżej). Testy: scenariusz `scenariuszNaglowka`
+  (opóźnienia 150 i 250 ms mierzone w przeglądarce, klawiatura, aria, dotyk, 400 i 1366 px, motyw jasny i ciemny, ograniczony ruch, axe-core);
+  zrzuty zapisuje zmienna `DANACO_ZRZUTY`.
