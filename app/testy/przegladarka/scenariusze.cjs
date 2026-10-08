@@ -3140,28 +3140,28 @@ async function scenariuszOdwiedzin(przegladarka) {
   await strona.locator(".statystyka").first().waitFor({ timeout: 8000 });
   await strona.locator("#tabela-odw-teraz").waitFor({ timeout: 8000 });
   const etykiety = await strona.locator(".statystyka .k-etykieta").allTextContents();
-  wynik("odwiedziny: liczby u góry", ["Odwiedziny", "Unikalni goście", "Odsłony stron", "Średni czas", "Odsetek odrzuceń", "Roboty"].every((e) => etykiety.includes(e)), etykiety.join(", "));
+  wynik("odwiedziny: liczby u góry", ["Odwiedziny", "Niepewni", "Unikalni goście", "Odsłony stron", "Średni czas", "Odsetek odrzuceń", "Roboty"].every((e) => etykiety.includes(e)), etykiety.join(", "));
   const liczby = (await strona.locator(".statystyka .k-liczba").allTextContents()).map((t) => t.replace(/\s/g, " "));
-  wynik("odwiedziny: wartości liczb (odwiedziny, goście, średni czas, odrzucenia)", /^1234$/.test(liczby[0]) && /^987$/.test(liczby[1]) && /^2 min$/.test(liczby[3]) && /^37/.test(liczby[4]), liczby.join(" | "));
+  wynik("odwiedziny: wartości liczb (odwiedziny, goście, średni czas, odrzucenia)", /^1234$/.test(liczby[0]) && /^300$/.test(liczby[1]) && /^987$/.test(liczby[2]) && /^2 min$/.test(liczby[4]) && /^37/.test(liczby[5]), liczby.join(" | "));
   const zmiany = (await strona.locator(".statystyka .zmiana-okresu").allTextContents()).map((t) => t.replace(/\s/g, " "));
-  wynik("odwiedziny: liczby pokazują zmianę względem poprzedniego okresu", zmiany.length === 6 && zmiany[0] === "+23% wobec poprzedniego okresu" && zmiany[2] === "+15% wobec poprzedniego okresu"
-    && zmiany[3] === "+56% wobec poprzedniego okresu" && zmiany[4] === "−8 p.p. wobec poprzedniego okresu" && zmiany[5] === "+23% wobec poprzedniego okresu", zmiany.join(" | "));
+  wynik("odwiedziny: liczby pokazują zmianę względem poprzedniego okresu", zmiany.length === 7 && zmiany[0] === "+23% wobec poprzedniego okresu" && zmiany[1] === "+20% wobec poprzedniego okresu" && zmiany[3] === "+15% wobec poprzedniego okresu"
+    && zmiany[4] === "+56% wobec poprzedniego okresu" && zmiany[5] === "−8 p.p. wobec poprzedniego okresu" && zmiany[6] === "+23% wobec poprzedniego okresu", zmiany.join(" | "));
   wynik("odwiedziny: nawigacja zaznacza bieżącą pozycję", (await strona.locator('#nawigacja-glowna a[aria-current="page"]').innerText()).trim().toLowerCase() === "odwiedziny");
   const teraz = await strona.locator("#blok-odw-teraz").locator("xpath=ancestor::section[1]").innerText();
   wynik("odwiedziny: „Teraz na stronach” pokazuje wizyty z ostatnich 30 minut", /W ostatnich 30 minutach: wizyt 2, gości 2\./.test(teraz) && (await strona.locator("#tabela-odw-teraz tbody tr").count()) === 2 && /Warszawa, Polska/.test(teraz) && /\/cennik/.test(teraz), teraz.replace(/\s+/g, " "));
   const fakty = await strona.evaluate(() => Object.fromEntries([...document.querySelectorAll(".karta-wazne dl > div")].map((d) => [d.querySelector("dt").textContent, d.querySelector("dd").textContent])));
-  wynik("odwiedziny: karta „Najważniejsze w tym okresie” odpowiada na skąd, kto, co i czego szukali", fakty["Najczęstsze źródło"] === "Wejście bezpośrednie · 600 odwiedzin" && fakty["Najczęstsza kampania"] === "Google Ads (kampania) · 20 odwiedzin"
+  wynik("odwiedziny: karta „Najważniejsze w tym okresie” odpowiada na skąd, kto, co i czego szukali", fakty["Najczęstsze źródło"] === "Wejście bezpośrednie · 600 odwiedzin" && fakty["Najczęstsza kampania"] === "wiosna (Google Ads) · 15 odwiedzin"
     && fakty["Najczęstsze miasto"] === "Warszawa, Polska · 300 odwiedzin" && fakty["Najczęstszy kraj"] === "Polska · 900 odwiedzin" && fakty["Najczęściej oglądana strona"] === "/instytucje/jednostka/1000 · 40 odsłon"
     && fakty["Najczęstsza fraza z Google"] === "kancelaria online · 10 kliknięć" && fakty["Odsetek telefonów"] === "42%", JSON.stringify(fakty));
   wynik("odwiedziny: karta stoi nad liczbami", await strona.evaluate(() => document.querySelector(".karta-wazne").getBoundingClientRect().top < document.querySelector(".statystyki").getBoundingClientRect().top));
   const opisLiczby = await strona.locator(".statystyka").first().getAttribute("data-opis");
-  wynik("odwiedziny: dymek liczby „Odwiedziny” wylicza, czego nie liczymy", /Nie liczymy: ruch własny 40, centra danych 0, możliwy człowiek przez vpn 0, prawdopodobne automaty 0, pozostałe roboty i programy 9\s?836/i.test(opisLiczby), opisLiczby);
+  wynik("odwiedziny: dymek liczby „Odwiedziny” wylicza, czego nie liczymy", /Niepewne wizyty \(300\) są osobno\. Nie liczymy: ruch własny 40, zalogowani użytkownicy aplikacji 7, centra danych 0, automaty z chmury z przeglądarką 120, prawdopodobne automaty 0, pozostałe roboty i programy 9\s?709/i.test(opisLiczby), opisLiczby);
   await strona.locator(".co-liczymy summary").click();
-  wynik("odwiedziny: rozwinięcie „Co liczymy jako ludzi?” pokazuje liczby każdej grupy", (await strona.locator(".co-liczymy li").count()) === 5 && /Ruch własny[^:]*: 40 wizyt/.test(await strona.locator(".co-liczymy").innerText()));
+  wynik("odwiedziny: rozwinięcie „Co liczymy jako ludzi?” pokazuje liczby każdej grupy", (await strona.locator(".co-liczymy li").count()) === 6 && /Ruch własny[^:]*: 40 wizyt/.test(await strona.locator(".co-liczymy").innerText()) && /Niepewne, osobno: 300 wizyt/.test(await strona.locator(".co-liczymy").innerText()));
   wynik("odwiedziny: na szerokim ekranie filtry nie są zwinięte", (await strona.locator(".filtry-zwijane").count()) === 0);
   const tabelaWitryn = (await strona.locator("#tabela-odw-witryny tbody tr").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
   wynik("odwiedziny: zestawienie witryn pokazuje odwiedziny, gości i odsłony obok siebie", tabelaWitryn.length === 3 && /danaco-nexus\.pl.*800.*600.*2.?400/.test(tabelaWitryn[0]) && /e-kancelaria\.app.*434.*387/.test(tabelaWitryn[1]), tabelaWitryn.join(" || "));
-  wynik("odwiedziny: witryna bez dziennika ma informację zamiast zer", /bez-ruchu\.example\.pl brak dziennika dla tej witryny/.test(tabelaWitryn[2]) && !/\b0\b/.test(tabelaWitryn[2]), tabelaWitryn[2]);
+  wynik("odwiedziny: witryna bez dziennika jest ukryta w zestawieniu witryn", !tabelaWitryn.join().includes("bez-ruchu.example.pl"), tabelaWitryn.join(" || "));
   const svg = strona.locator("svg[data-wykres]").first();
   wynik("odwiedziny: wykres z opisem dla czytników ekranu", /Odwiedziny/.test((await svg.getAttribute("aria-label")) || ""));
   await svg.hover({ position: { x: 60, y: 40 } });
@@ -3315,7 +3315,8 @@ async function scenariuszOdwiedzinEksportu(przegladarka) {
   wynik("eksport: zestawienie trafia do pliku CSV z nagłówkiem i polskimi nazwami", /^odwiedziny-zrodla-2026-10-01_2026-10-07\.csv$/.test(zestawienie.nazwa) && zestawienie.tresc.startsWith("\ufeffŹródło;Odwiedziny;Odsłony")
     && wierszeZestawienia.includes("Google (wyszukiwarka);400;1200") && wierszeZestawienia.length === 5, zestawienie.nazwa + " " + JSON.stringify(wierszeZestawienia));
   const witryny = await pobierz(() => strona.locator("#blok-odw-witryny").locator("xpath=ancestor::section[1]").getByRole("button", { name: "Pobierz CSV" }).click());
-  wynik("eksport: zestawienie witryn zaznacza brak dziennika", /Witryna;Odwiedziny;Goście;Odsłony;Roboty;Dziennik Caddy/.test(witryny.tresc) && /bez-ruchu\.example\.pl;;;;;brak/.test(witryny.tresc) && /danaco-nexus\.pl;800;600;2400;5000;jest/.test(witryny.tresc), witryny.tresc);
+  wynik("eksport: zestawienie hostów ma grupę i domenę nadrzędną oraz zaznacza brak dziennika", /Host;Grupa;Domena nadrzędna;Odwiedziny;Goście;Odsłony;Niepewni;Roboty;Dziennik Caddy/.test(witryny.tresc) && /bez-ruchu\.example\.pl;witryny;;;;;;;brak/.test(witryny.tresc)
+    && /danaco-nexus\.pl;witryny;;800;600;2400;20;5000;jest/.test(witryny.tresc) && /panel\.example\.pl;uslugi;danaco-nexus\.pl;12;10;30;1;40;jest/.test(witryny.tresc), witryny.tresc);
   await stub("/_scenariusz", { odwiedziny: "wiele" });
   await strona.goto("about:blank");
   await strona.goto(plik("zywa.html", "#/odwiedziny/wizyty"));
@@ -3386,7 +3387,7 @@ async function scenariuszOdwiedzinStanow(przegladarka) {
   wynik("stany: ładowanie pokazuje wskaźnik i komunikat", true);
   await strona.locator(".statystyka").first().waitFor({ timeout: 8000 });
   await strona.waitForFunction(() => document.querySelectorAll(".ladowanie").length === 0, null, { timeout: 8000 });
-  wynik("stany: po wczytaniu pojawiają się liczby", (await strona.locator(".statystyka").count()) === 6);
+  wynik("stany: po wczytaniu pojawiają się liczby", (await strona.locator(".statystyka").count()) === 7);
   await stub("/_scenariusz", { odwiedziny: "blad", odwiedzinyOpoznienie_ms: 0 });
   await odswiez("#/odwiedziny?okres=90");
   await naZywo(strona);
@@ -3418,6 +3419,48 @@ async function scenariuszOdwiedzinStanow(przegladarka) {
   await strona.waitForFunction(() => /dostępne, gdy strona ma połączenie/.test(document.querySelector("#widok").textContent), null, { timeout: 15000 });
   wynik("stany: strona otwarta z pliku mówi, że statystyki wymagają połączenia", true);
   wynik("stany: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszOdwiedzinHierarchii(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/odwiedziny"));
+  await naZywo(strona);
+  await strona.locator("#tabela-odw-witryny").waitFor({ timeout: 8000 });
+  const wiersze = (await strona.locator("#tabela-odw-witryny tbody tr").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
+  wynik("hierarchia: główna tabela ma tylko witryny z dziennikiem i domenę usług bez witryny", wiersze.length === 3 && /^danaco-nexus\.pl/.test(wiersze[0]) && /^e-kancelaria\.app/.test(wiersze[1]) && /^example\.org domena bez witryny, tylko usługi/.test(wiersze[2]), wiersze.join(" || "));
+  wynik("hierarchia: alias jest doliczony do witryny głównej i nie ma własnego wiersza", /razem z: www\.danaco-nexus\.pl/.test(wiersze[0]) && !wiersze.some((w) => /^www\.danaco-nexus\.pl/.test(w)) && /800/.test(wiersze[0]), wiersze[0]);
+  wynik("hierarchia: usługi domeny są zwiniętym wierszem pod domeną", (await strona.locator("#tabela-odw-witryny details.uslugi-domeny").count()) === 2 && (await strona.locator("#tabela-odw-witryny details.uslugi-domeny[open]").count()) === 0);
+  await strona.locator("#tabela-odw-witryny details.uslugi-domeny summary").first().click();
+  const uslugi = await strona.locator("#tabela-odw-witryny details.uslugi-domeny").first().innerText();
+  wynik("hierarchia: rozwinięte usługi pokazują nazwę, odwiedziny, gości i odsłony", /Usługi: 1/.test(uslugi) && /panel\.example\.pl · 12 odwiedzin, goście 10, 30 odsłon/.test(uslugi.replace(/\s+/g, " ")), uslugi);
+  const sekcje = await strona.locator("details.sekcja-hostow summary").allInnerTexts();
+  wynik("hierarchia: sekcje testowe, techniczne, zaparkowane i hosty bez dziennika są zwinięte", sekcje.length === 4 && /^Testowe: 1$/.test(sekcje[0].trim()) && /^Techniczne: 1 z dziennikiem, 2 razem$/.test(sekcje[1].trim())
+    && /^Zaparkowane: 0 z dziennikiem, 1 razem$/.test(sekcje[2].trim()) && /^Hosty bez dziennika: 3$/.test(sekcje[3].trim()) && (await strona.locator("details.sekcja-hostow[open]").count()) === 0, sekcje.join(" | "));
+  await strona.locator("details.sekcja-hostow summary", { hasText: "Testowe" }).click();
+  wynik("hierarchia: rozwinięta sekcja testowa pokazuje hosty testowe", /test\.example\.pl/.test(await strona.locator("#tabela-odw-hosty-testowe").innerText()));
+  await strona.locator("details.sekcja-hostow summary", { hasText: "Hosty bez dziennika" }).click();
+  const brak = (await strona.locator("details.sekcja-hostow", { hasText: "Hosty bez dziennika" }).innerText()).replace(/\s+/g, " ");
+  wynik("hierarchia: lista hostów bez dziennika wymienia grupę każdego hosta", /bez-ruchu\.example\.pl \(witryna\)/.test(brak) && /autoconfig\.example\.pl \(techniczny\)/.test(brak) && /parkowana\.example\.pl \(zaparkowany\)/.test(brak), brak);
+  const kpi = (await strona.locator(".statystyka .k-etykieta").allTextContents());
+  wynik("hierarchia: niepewni są osobną liczbą obok odwiedzin", kpi[0] === "Odwiedziny" && kpi[1] === "Niepewni" && (await strona.locator(".statystyka .k-liczba").nth(1).innerText()).trim() === "300");
+  const uwaga = await strona.locator("#widok").innerText();
+  wynik("hierarchia: zmiana źródła danych (Cloudflare) jest opisana nad liczbami", /Uwaga do porównania okresów \(e-kancelaria\.app, od 7 paź\)[^.]*: Od 7 października witryna jest za Cloudflare/.test(uwaga.replace(/\s+/g, " ")), uwaga.slice(0, 300));
+  wynik("hierarchia: próby błędnych adresów robotów są osobno od wizyt robotów", /Skaner podatności/.test(await strona.locator("#tabela-odw-proby").innerText()) && /7\s?000/.test(await strona.locator("#tabela-odw-proby").innerText())
+    && /Wizyty niepewne/.test(await strona.locator("#widok").innerText()) && /Zagraniczne wejście bezpośrednie/.test(await strona.locator("#tabela-odw-niepewni").innerText()));
+  wynik("hierarchia: kampania Google Ads ma rozbicie na kampanie", /wiosna \(Google Ads\)/.test(await strona.locator("#tabela-odw-kampanie").innerText()));
+  const przyciski = await strona.locator('[aria-label="Grupa witryn"] button').allTextContents();
+  wynik("hierarchia: przełącznik zakresu zawiera grupy techniczne i zaparkowane", przyciski.join("|") === "Witryny|Usługi|Witryny i usługi|Testowe|Techniczne|Zaparkowane", przyciski.join("|"));
+  await strona.getByRole("button", { name: "Techniczne", exact: true }).click();
+  await czekajNaPytanie(strona, "grupa=techniczne");
+  wynik("hierarchia: zakres „Techniczne” trafia do zapytania", /grupa=techniczne/.test(await ostatniePytanie("przeglad?")));
+  const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#widok button, #widok select, #widok input, #widok summary")].filter((e) => !e.closest("[data-opis]") && !e.closest("[data-opis-ref]")).map((e) => e.id || e.textContent.trim()));
+  wynik("hierarchia: każdy nowy przełącznik ma opis w dymku", bezOpisu.length === 0, bezOpisu.join(" | "));
+  await przejdz(strona, "#/odwiedziny/wizyty");
+  await strona.locator("#tabela-wizyty").waitFor({ timeout: 8000 });
+  const kto = await strona.locator('[aria-label="Kto"] button').allTextContents();
+  wynik("hierarchia: lista wizyt ma filtry „Niepewni” i „Próby”", kto.join("|") === "Ludzie|Niepewni|Roboty|Próby|Wszyscy", kto.join("|"));
+  wynik("hierarchia: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
@@ -3474,7 +3517,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszUprawnien, scenariuszUprawnienWTelefonie, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszPorzadkuProcesow, scenariuszOpisuUslugISesji, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci, scenariuszOdwiedzinEksportu };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszUprawnien, scenariuszUprawnienWTelefonie, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszPorzadkuProcesow, scenariuszOpisuUslugISesji, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszOdwiedzinHierarchii, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci, scenariuszOdwiedzinEksportu };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, edytor: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0, poczta: null, porzadek: "ok", zarzadzanie: "ok", zapora: "ok" });

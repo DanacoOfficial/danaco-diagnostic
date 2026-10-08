@@ -57,15 +57,21 @@ def witryna_domeny(domena: str, ustawienia: Odwiedziny) -> str | None:
 
 
 def nadrzedna_witryny(host: str, grupa: str, ustawienia: Odwiedziny) -> str | None:
-    """Host, na który prowadzi alias, a dla usług, hostów testowych i technicznych domena nadrzędna: strona główna domeny albo sama domena.
+    """Host, na który prowadzi alias, a dla usług, hostów testowych i technicznych domena nadrzędna.
 
-    Jawny wpis w `odwiedziny.uslugi` ma pierwszeństwo, bo nazwa nie zdradza domeny produktu (np. `nexus.mail.pl` to poczta Nexusa).
+    Szukamy od najdłuższego sufiksu nazwy: wpis w `odwiedziny.uslugi` (nazwa nie zdradza domeny produktu, np. `nexus.mail.pl` to poczta
+    Nexusa) albo witryna z listy; w ostateczności strona główna domeny rejestrowej albo sama domena (np. danaco-core.pl).
     """
     if grupa == GRUPA_WITRYNY:
         return None
     if grupa == GRUPA_ALIASY:
         return ustawienia.aliasy.get(host)
-    if host in ustawienia.uslugi:
-        return ustawienia.uslugi[host]
+    czlony = host.split(".")
+    for i in range(len(czlony)):
+        sufiks = ".".join(czlony[i:])
+        if sufiks in ustawienia.uslugi:
+            return ustawienia.uslugi[sufiks]
+        if i and sufiks in ustawienia.witryny:
+            return sufiks
     domena = domena_rejestrowa(host)
     return witryna_domeny(domena, ustawienia) or domena

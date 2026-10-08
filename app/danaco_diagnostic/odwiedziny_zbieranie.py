@@ -776,13 +776,14 @@ class Zbieracz:
     def _zapisz_witryny(self) -> None:
         """Lista hostów z konfiguracji i z dzienników z grupą i domeną nadrzędną; hosty bez ruchu zostają na liście z pustymi datami.
 
-        Grupa jest liczona przy każdym zapisie, więc zmiana list w ustawieniach działa bez ponownego zbierania danych.
+        Grupa jest liczona od nowa dla wszystkich zapisanych hostów, więc zmiana list w ustawieniach działa bez ponownego zbierania danych.
         """
         with self.baza.blokada:
             polaczenie = self.baza.polaczenie
-            hosty = self._znane_witryny | set(self._widziane_witryny)
+            zapisane = {w["host"]: w["etap"] for w in polaczenie.execute("SELECT host, etap FROM witryny")}
+            hosty = self._znane_witryny | set(self._widziane_witryny) | set(zapisane)
             for host in sorted(hosty):
-                grupa = grupa_witryny(host, self._etapy.get(host), self.ustawienia)
+                grupa = grupa_witryny(host, self._etapy.get(host) or zapisane.get(host), self.ustawienia)
                 zakres = self._widziane_witryny.get(host)
                 polaczenie.execute(
                     "INSERT INTO witryny (host, grupa, etap, pierwszy, ostatni, nadrzedna) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (host) DO UPDATE SET "

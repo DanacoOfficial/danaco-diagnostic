@@ -125,7 +125,8 @@ function przegladOdwiedzin(p) {
   return {
     ok: true, od: "2026-10-01", do: "2026-10-07", witryny: pusto ? [] : ["danaco-nexus.pl", "e-kancelaria.app"],
     ludzie: pusto ? zero : { wizyty: 1234, odslony: 3456, goscie: 987, odbicia: 456, czas_s: 31200, czas_n: 200, bledy: 12 },
-    roboty: pusto ? zero : { wizyty: 9876, odslony: 20000, goscie: 3000, odbicia: 100, czas_s: 1, czas_n: 1, bledy: 700 },
+    roboty: pusto ? zero : { wizyty: 9876, odslony: 20000, goscie: 3000, odbicia: 100, czas_s: 1, czas_n: 1, bledy: 700, proby: { wizyty: 2100, bledy: 12000 } },
+    niepewni: pusto ? zero : { wizyty: 300, odslony: 450, goscie: 280, odbicia: 200, czas_s: 0, czas_n: 0, bledy: 0 },
     szereg: { krok: godzinowo ? "godzina" : "dzien", punkty: pusto ? [] : punktyOdwiedzin(godzinowo) },
     listy: {
       zrodlo: lista(poz("bezpośrednio|", "Wejście bezpośrednie", 600, 900), poz("wyszukiwarka|Google", "Google (wyszukiwarka)", 400, 1200), poz("serwis społecznościowy|Facebook", "Facebook (serwis społecznościowy)", 50, 70), poz("kampania|Google Ads", "Google Ads (kampania)", 20, 30)),
@@ -133,11 +134,13 @@ function przegladOdwiedzin(p) {
       firma: lista(poz("5617|Orange Polska", "Orange Polska (AS5617)", 400, 900)), zrodlo_typ: lista(poz("bezpośrednio", "Wejście bezpośrednie", 600, 900)),
       urzadzenie: lista(poz("komputer", "Komputer", 700, 2000), poz("telefon", "Telefon", 500, 1400)), system: lista(poz("Windows", "Windows", 600, 1500)),
       przegladarka: lista(poz("Chrome", "Chrome", 900, 2400)), jezyk: lista(poz("pl", "polski", 1000, 3000)), wejscie: lista(poz("/", "/", 800, 800)), wyjscie: lista(poz("/cennik", "/cennik", 300, 300)),
+      kampania: lista(poz("Google Ads|wiosna", "wiosna (Google Ads)", 15, 22), poz("Google Ads|lato", "lato (Google Ads)", 5, 8)),
       podejrzany: lista(poz("CN", "Chiny", 5, 5)), blad404: lista(poz("/nie-ma", "/nie-ma", 12, 12)), blad_status: lista(poz("404", "404 — nie znaleziono", 12, 12)),
     },
     poprzedni: pusto ? null : {
       od: "2026-09-24", do: "2026-09-30", ludzie: { wizyty: 1000, odslony: 3000, goscie: 800, odbicia: 450, czas_s: 20000, czas_n: 200, bledy: 3 },
       roboty: { wizyty: 8000, odslony: 16000, goscie: 2500, odbicia: 90, czas_s: 1, czas_n: 1, bledy: 600 },
+      niepewni: { wizyty: 250, odslony: 300, goscie: 230, odbicia: 150, czas_s: 0, czas_n: 0, bledy: 0 },
       szereg: { krok: godzinowo ? "godzina" : "dzien", punkty: punktyOdwiedzin(godzinowo).map((p, i) => ({ ...p, ludzie: { wizyty: (i * 5) % 9 + 2, odslony: p.ludzie.odslony } })) },
     },
     po_witrynach: pusto ? [] : [
@@ -145,7 +148,24 @@ function przegladOdwiedzin(p) {
       { host: "e-kancelaria.app", wizyty: 434, goscie: 387, odslony: 1056, roboty: 4876, ma_dane: true },
       { host: "bez-ruchu.example.pl", wizyty: 0, goscie: 0, odslony: 0, roboty: 0, ma_dane: false },
     ],
-    listy_roboty: { robot: lista(poz("Googlebot", "Googlebot", 300, 900), poz("Meta (AI)", "Meta (AI)", 900, 2700)), rodzaj_robota: lista(poz("wyszukiwarka", "wyszukiwarka", 300, 900), poz("ruch wewnętrzny", "ruch wewnętrzny", 40, 80)), kraj: [] },
+    hierarchia: pusto ? [] : [
+      { host: "danaco-nexus.pl", grupa: "witryny", nadrzedna: null, wizyty: 800, goscie: 600, odslony: 2400, roboty: 5000, niepewni: 20, ma_dane: true, dolaczone: ["www.danaco-nexus.pl"] },
+      { host: "e-kancelaria.app", grupa: "witryny", nadrzedna: null, wizyty: 434, goscie: 387, odslony: 1056, roboty: 4876, niepewni: 280, ma_dane: true, dolaczone: [] },
+      { host: "panel.example.pl", grupa: "uslugi", nadrzedna: "danaco-nexus.pl", wizyty: 12, goscie: 10, odslony: 30, roboty: 40, niepewni: 1, ma_dane: true, dolaczone: [] },
+      { host: "cloud.example.org", grupa: "uslugi", nadrzedna: "example.org", wizyty: 5, goscie: 4, odslony: 9, roboty: 3, niepewni: 0, ma_dane: true, dolaczone: [] },
+      { host: "bez-ruchu.example.pl", grupa: "witryny", nadrzedna: null, wizyty: 0, goscie: 0, odslony: 0, roboty: 0, niepewni: 0, ma_dane: false, dolaczone: [] },
+      { host: "test.example.pl", grupa: "testowe", nadrzedna: "danaco-nexus.pl", wizyty: 3, goscie: 3, odslony: 4, roboty: 1, niepewni: 0, ma_dane: true, dolaczone: [] },
+      { host: "api.example.pl", grupa: "techniczne", nadrzedna: "danaco-nexus.pl", wizyty: 0, goscie: 0, odslony: 0, roboty: 30, niepewni: 0, ma_dane: true, dolaczone: [] },
+      { host: "autoconfig.example.pl", grupa: "techniczne", nadrzedna: "danaco-nexus.pl", wizyty: 0, goscie: 0, odslony: 0, roboty: 0, niepewni: 0, ma_dane: false, dolaczone: [] },
+      { host: "parkowana.example.pl", grupa: "zaparkowane", nadrzedna: "parkowana.example.pl", wizyty: 0, goscie: 0, odslony: 0, roboty: 0, niepewni: 0, ma_dane: false, dolaczone: [] },
+    ],
+    zmiany_zrodla: pusto ? [] : [{ witryna: "e-kancelaria.app", od: "2026-10-07", opis: "Od 7 października witryna jest za Cloudflare: roboty blokowane na brzegu i pliki z pamięci podręcznej nie docierają do dziennika." }],
+    listy_roboty: {
+      robot: lista(poz("Googlebot", "Googlebot", 300, 900), poz("Meta (AI)", "Meta (AI)", 900, 2700)),
+      rodzaj_robota: lista(poz("wyszukiwarka", "wyszukiwarka", 300, 900), poz("ruch wewnętrzny", "ruch wewnętrzny", 40, 80), poz("automat z chmury z przeglądarką", "automat z chmury z przeglądarką", 120, 300), poz("zalogowany użytkownik aplikacji", "zalogowany użytkownik aplikacji", 7, 9)),
+      kraj: [], proby_robot: pusto ? [] : [{ klucz: "Skaner podatności", nazwa: "Skaner podatności", wizyty: 900, odslony: 0, bledy: 7000 }], blad404: lista(poz("/wp-login.php", "/wp-login.php", 50, 50)), blad_status: lista(poz("404", "404 — nie znaleziono", 6000, 6000)),
+    },
+    listy_niepewni: { robot: lista(poz("Zagraniczne wejście bezpośrednie", "Zagraniczne wejście bezpośrednie", 280, 420), poz("Tylko nagłówek nawigacji", "Tylko nagłówek nawigacji", 20, 30)), kraj: lista(poz("US", "Stany Zjednoczone", 120, 200)), zrodlo_typ: [] },
     serwery_bez_danych: scenariusz.odwiedziny === "brak-serwera" ? [{ serwer: "danaco-server", powod: "Serwer danaco-server nie odpowiedział na czas." }] : [], powody: [],
     licencja_geolokalizacji: "IP geolocation by DB-IP",
   };
@@ -169,6 +189,7 @@ function odwiedzinyStub(zadanie, wynik, nazwa, p) {
           { host: "danaco-nexus.pl", grupa: "witryny", serwer: "danaco-nexus", ma_dane: true }, { host: "e-kancelaria.app", grupa: "witryny", serwer: "danaco-server", ma_dane: true },
           { host: "panel.example.pl", grupa: "uslugi", serwer: "danaco-nexus", ma_dane: true }, { host: "test.example.pl", grupa: "testowe", serwer: "danaco-nexus", ma_dane: true },
           { host: "bez-ruchu.example.pl", grupa: "witryny", serwer: "danaco-nexus", ma_dane: false },
+          { host: "api.example.pl", grupa: "techniczne", serwer: "danaco-nexus", ma_dane: true }, { host: "parkowana.example.pl", grupa: "zaparkowane", serwer: "danaco-nexus", ma_dane: false },
         ],
         serwery: [], serwery_bez_danych: [],
       });

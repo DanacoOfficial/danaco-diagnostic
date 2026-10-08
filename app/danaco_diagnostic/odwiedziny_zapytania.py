@@ -431,7 +431,7 @@ def dodaj_nazwy(wynik: dict[str, Any]) -> None:
 
 
 def _suma_liczb(wyniki: list[dict[str, Any]], grupa: str) -> dict[str, int]:
-    return {k: sum(w[grupa].get(k, 0) for w in wyniki) for k in LICZBY}
+    return {k: sum(w.get(grupa, {}).get(k, 0) for w in wyniki) for k in LICZBY}
 
 
 def _suma_prob(wyniki: list[dict[str, Any]]) -> dict[str, int]:
@@ -487,12 +487,13 @@ def scal_przeglad(wyniki: list[dict[str, Any]]) -> dict[str, Any]:
     scalone["po_witrynach"] = _scal_po_witrynach([w for wynik in wyniki for w in wynik.get("po_witrynach", [])])
     scalone["hierarchia"] = _scal_po_witrynach([w for wynik in wyniki for w in wynik.get("hierarchia", [])])
     scalone["zmiany_zrodla"] = [z for wynik in wyniki for z in wynik.get("zmiany_zrodla", [])]
-    for nazwa_listy in ("listy", "listy_roboty", "listy_niepewni"):
+    # Serwer ze starszą wersją programu nie zna części zestawień (np. wizyt niepewnych), więc brakujące traktujemy jak puste.
+    for nazwa_listy, wymiary in (("listy", WYMIARY_LUDZI), ("listy_roboty", WYMIARY_ROBOTOW), ("listy_niepewni", WYMIARY_NIEPEWNYCH)):
         scalone[nazwa_listy] = {}
-        for wymiar in pierwszy[nazwa_listy]:
+        for wymiar in wymiary:
             suma: dict[str, dict[str, int]] = defaultdict(lambda: {"wizyty": 0, "odslony": 0, "bledy": 0})
             for w in wyniki:
-                for pozycja in w[nazwa_listy].get(wymiar, []):
+                for pozycja in w.get(nazwa_listy, {}).get(wymiar, []):
                     for pole in ("wizyty", "odslony", "bledy"):
                         suma[pozycja["klucz"]][pole] += pozycja.get(pole, 0)
             posortowane = sorted(suma.items(), key=lambda x: (*klucz_sortowania(wymiar, x[1]), x[0]))[:WIERSZY_NA_LISTE]
