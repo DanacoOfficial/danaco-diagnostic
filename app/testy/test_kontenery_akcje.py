@@ -1,3 +1,4 @@
+import hashlib
 import json
 import socketserver
 import struct
@@ -58,8 +59,8 @@ class FalszywyDocker:
                     projekt = filtry["label"][0].split("=", 1)[1]
                     wynik = [{"Names": ["/" + n]} for n, k in falszywy.kontenery.items() if k["Config"]["Labels"].get("com.docker.compose.project") == projekt and k["State"]["Running"]]
                     return self.odpowiedz(200, json.dumps(wynik).encode())
-                nazwa = czesci[1]
-                if nazwa not in falszywy.kontenery:
+                nazwa = falszywy.rozwiaz(czesci[1])
+                if nazwa is None:
                     return self.odpowiedz(404, b'{"message":"No such container"}')
                 if czesci[2] == "json":
                     return self.odpowiedz(200, json.dumps(falszywy.kontenery[nazwa]).encode())
@@ -68,8 +69,8 @@ class FalszywyDocker:
             def do_POST(self) -> None:
                 falszywy.zadania.append(("POST", self.path))
                 _, czesci, _ = self._rozbierz()
-                nazwa, polecenie = czesci[1], czesci[2]
-                if nazwa not in falszywy.kontenery:
+                nazwa, polecenie = falszywy.rozwiaz(czesci[1]), czesci[2]
+                if nazwa is None:
                     return self.odpowiedz(404, b"{}")
                 if falszywy.kod_zmiany != 204:
                     return self.odpowiedz(falszywy.kod_zmiany, json.dumps({"message": "driver failed: password=sekret123"}).encode())
@@ -88,6 +89,13 @@ class FalszywyDocker:
         self.watek = threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
         self.watek.start()
 
+    def rozwiaz(self, odwolanie: str) -> str | None:
+        """Jak Docker: nazwa, pełny identyfikator albo jednoznaczny prefiks identyfikatora."""
+        if odwolanie in self.kontenery:
+            return odwolanie
+        trafione = [n for n, k in self.kontenery.items() if k["Id"].startswith(odwolanie)]
+        return trafione[0] if len(trafione) == 1 else None
+
     def zatrzymaj(self) -> None:
         self.serwer.shutdown()
         self.serwer.server_close()
@@ -95,6 +103,7 @@ class FalszywyDocker:
     def dodaj(self, nazwa: str, dziala: bool = True, projekt: str | None = None, **pola: Any) -> None:
         etykiety = {"com.docker.compose.project": projekt} if projekt else {}
         self.kontenery[nazwa] = {
+            "Id": hashlib.sha256(nazwa.encode()).hexdigest(), "Name": "/" + nazwa,
             "State": {"Running": dziala, "StartedAt": "2026-10-07T10:00:00Z"}, "Config": {"Image": "obraz:1", "Labels": etykiety, "Tty": pola.get("tty", False)},
             "HostConfig": {"RestartPolicy": {"Name": "unless-stopped"}},
             "NetworkSettings": {"Ports": {"80/tcp": [{"HostIp": "0.0.0.0", "HostPort": "8080"}], "443/tcp": None}},
@@ -224,6 +233,25 @@ class TestKontenerowChronionych(PodstawaKontenerow):
                 self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
                 self.assertIn("można go tylko uruchomić ponownie", kontekst.exception.komunikat)
         self.assertEqual([z for z in self.docker.zadania if z[0] == "POST"], [])
+
+    def test_zatrzymanie_chronionego_po_identyfikatorze_albo_prefiksie_jest_odrzucone(self) -> None:
+        identyfikator = self.docker.kontenery["postgres-glowny"]["Id"]
+        for odwolanie in (identyfikator, identyfikator[:12], identyfikator[:20]):
+            with self.subTest(odwolanie=odwolanie):
+                for krok in (self.przygotuj, lambda akcja, cel: ka.wykonaj(Kontekst(self.u), self.u, akcja, cel)):
+                    self.assertEqual(self.kod_bledu(krok, ka.ZATRZYMAJ, {"kontener": odwolanie}), "cel-niedozwolony")
+        self.assertEqual([z for z in self.docker.zadania if z[0] == "POST"], [])
+        self.assertTrue(self.docker.kontenery["postgres-glowny"]["State"]["Running"])
+
+    def test_restart_chronionego_po_identyfikatorze_wymaga_wpisania_nazwy(self) -> None:
+        opis = self.przygotuj(ka.RESTART, {"kontener": self.docker.kontenery["postgres-glowny"]["Id"][:12]})
+        self.assertEqual(opis["potwierdzenie_dodatkowe"]["wpisz"], self.docker.kontenery["postgres-glowny"]["Id"][:12])
+        self.assertEqual(opis["ryzyko"], "wysokie")
+        self.assertIn("chroniony", " ".join(opis["ostrzezenia"]))
+
+    def test_zatrzymanie_bez_nazwy_w_inspekcji_jest_odrzucone(self) -> None:
+        del self.docker.kontenery["samotny-1"]["Name"]
+        self.assertEqual(self.kod_bledu(self.przygotuj, ka.ZATRZYMAJ, {"kontener": "samotny-1"}), "cel-niedozwolony")
 
     def test_restart_chronionego_wymaga_wpisania_nazwy_i_ma_wysokie_ryzyko(self) -> None:
         opis = self.przygotuj(ka.RESTART, {"kontener": "postgres-glowny"})
