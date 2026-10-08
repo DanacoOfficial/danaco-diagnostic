@@ -83,29 +83,6 @@
   "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900},
   "odwiedziny": {
     "wlaczone": true,
-    "witryny": ["www.danaco-group.pl", "e-kancelaria.app", "danaco-lex.pl", "danaco-nexus.pl", "nexus.danaco-nexus.pl"],
-    "aliasy": {
-      "danaco-group.pl": "www.danaco-group.pl",
-      "danacogroup.com.pl": "www.danaco-group.pl",
-      "www.danacogroup.com.pl": "www.danaco-group.pl",
-      "www.e-kancelaria.app": "e-kancelaria.app",
-      "e-kancelaria.online": "e-kancelaria.app",
-      "www.e-kancelaria.online": "e-kancelaria.app",
-      "www.danaco-lex.pl": "danaco-lex.pl",
-      "www.danaco-nexus.pl": "danaco-nexus.pl",
-      "www.nexus.mail.pl": "nexus.mail.pl",
-      "aio.danaco-group.pl": "admin.danaco-group.pl"
-    },
-    "uslugi": {"nexus.mail.pl": "danaco-nexus.pl"},
-    "techniczne": ["autoconfig.*", "autodiscover.*", "mta-sts.*", "api.*", "mcp.*", "diagnostyka.*"],
-    "zaparkowane": ["naharnowicz.*", "www.naharnowicz.*", "sip-lex.pl", "www.sip-lex.pl"],
-    "zmiany_zrodla": [
-      {
-        "witryna": "e-kancelaria.app",
-        "od": "2026-10-07",
-        "opis": "Od 7 października witryna jest za Cloudflare: roboty blokowane na brzegu i pliki z pamięci podręcznej nie docierają do dziennika, więc liczby robotów i dowodów przeglądarki sprzed i po tej dacie nie są wprost porównywalne."
-      }
-    ],
     "search_console": {"klucz": "/etc/danaco/danaco-diagnostic/search-console.json"}
   },
   "asystent": {"wlaczony": true}

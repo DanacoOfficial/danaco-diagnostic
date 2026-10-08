@@ -271,20 +271,37 @@ def zainstaluj(wersja: Path, wyjscie: str | None = None) -> None:
         blad(f"Instalacja wersji {wersja.name} nie powiodła się.")
 
 
+# Pola ustawień znane danej wersji: najwyższy poziom oraz zbiory `X_POLA` i `POLA_X` (pola zagnieżdżonego obiektu `x`; `POLA_STRON` dotyczy `strony`).
+ZNANE_POLA = (
+    "import json,sys; sys.path.insert(0, sys.argv[1]); import danaco_diagnostic.ustawienia as u; m={'': sorted(u.POLA_NAJWYZSZEGO_POZIOMU)}; "
+    "alias={'stron': 'strony'}\n"
+    "for n,v in vars(u).items():\n"
+    "    if n != 'POLA_NAJWYZSZEGO_POZIOMU' and isinstance(v,(set,frozenset)) and v and all(isinstance(x,str) for x in v):\n"
+    "        k = n[:-5] if n.endswith('_POLA') else (n[5:] if n.startswith('POLA_') else None)\n"
+    "        if k: m[alias.get(k.lower(), k.lower())] = sorted(v)\n"
+    "print(json.dumps(m))"
+)
+# Usuwa z pliku ustawień (argv[1]) pola, których nie ma na liście znanych (argv[2]): na najwyższym poziomie i w każdym zagnieżdżonym obiekcie o znanej nazwie.
 PRZYCINANIE = (
-    "import json,os,sys; p=os.path.realpath(sys.argv[1]); znane=set(json.loads(sys.argv[2])); d=json.load(open(p, encoding='utf-8')); "
-    "obce=sorted(k for k in d if k not in znane); [d.pop(k) for k in obce]; "
-    "open(p+'.nowy','w',encoding='utf-8').write(json.dumps(d,indent=2,ensure_ascii=False)+'\\n') if obce else None; "
-    "obce and (os.chmod(p+'.nowy',0o644), os.replace(p+'.nowy',p)); print(','.join(obce))"
+    "import json,os,sys\n"
+    "p=os.path.realpath(sys.argv[1]); znane=json.loads(sys.argv[2]); d=json.load(open(p, encoding='utf-8')); obce=[]\n"
+    "def przytnij(o, klucz, sciezka):\n"
+    "    for k in list(o):\n"
+    "        if klucz in znane and k not in znane[klucz]:\n"
+    "            obce.append(sciezka + k); del o[k]\n"
+    "        elif isinstance(o[k], dict):\n"
+    "            przytnij(o[k], k, sciezka + k + '.')\n"
+    "przytnij(d, '', '')\n"
+    "if obce:\n"
+    "    open(p+'.nowy','w',encoding='utf-8').write(json.dumps(d,indent=2,ensure_ascii=False)+'\\n'); os.chmod(p+'.nowy',0o644); os.replace(p+'.nowy',p)\n"
+    "print(','.join(sorted(obce)))"
 )
 
 
 def przytnij_ustawienia(wersja: Path) -> None:
-    """Starsza wersja odrzuca pola ustawień, których nie zna (dodane później), i usługa by nie wstała. Przed cofnięciem
-    takie pola znikają z żywych ustawień; następne wydanie nowszej wersji dopisze je z plików startowych."""
-    znane = subprocess.run([PYTHON, "-I", "-c", "import json,sys; sys.path.insert(0, sys.argv[1]); "
-                            "from danaco_diagnostic.ustawienia import POLA_NAJWYZSZEGO_POZIOMU as p; print(json.dumps(sorted(p)))",
-                            str(wersja / "app")], check=True, capture_output=True, text=True).stdout.strip()
+    """Starsza wersja odrzuca pola ustawień, których nie zna (dodane później) także w obiektach zagnieżdżonych, i usługa by nie wstała.
+    Przed cofnięciem takie pola znikają z żywych ustawień; następne wydanie nowszej wersji dopisze brakujące pola najwyższego poziomu z plików startowych."""
+    znane = subprocess.run([PYTHON, "-I", "-c", ZNANE_POLA, str(wersja / "app")], check=True, capture_output=True, text=True).stdout.strip()
     zywe = str(USTAWIENIA_PRODUKCJI)
     wyniki = {"danaco-nexus": subprocess.run(["sudo", "-n", PYTHON, "-I", "-c", PRZYCINANIE, zywe, znane], capture_output=True, text=True)}
     for alias in serwery_produkcji():

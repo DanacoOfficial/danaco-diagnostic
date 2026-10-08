@@ -79,14 +79,13 @@ class TestUstawienHierarchii(unittest.TestCase):
             with self.subTest(dane=dane), self.assertRaises(BladUstawien):
                 _odwiedziny(dane)
 
-    def test_pliki_startowe_serwerow_zgadzaja_sie_z_wartosciami_domyslnymi(self) -> None:
-        domyslne = Odwiedziny()
+    def test_pliki_startowe_serwerow_nie_zawieraja_pol_hierarchii_bo_domyslne_sa_w_kodzie(self) -> None:
+        # Starsza wersja programu odrzuca nieznane pola, więc pliki startowe ich nie powtarzają; wartości domyślne pilnuje test hostów z audytu.
         for plik in ("ustawienia-danaco-nexus.json", "ustawienia-danaco-server.json"):
             with self.subTest(plik=plik):
                 dane = json.loads((KATALOG_KONFIGURACJI / plik).read_text(encoding="utf-8"))["odwiedziny"]
-                ustawienia = _odwiedziny(dane)
-                for pole in ("witryny", "aliasy", "uslugi", "techniczne", "zaparkowane", "zmiany_zrodla"):
-                    self.assertEqual(getattr(ustawienia, pole), getattr(domyslne, pole), pole)
+                self.assertFalse({"aliasy", "uslugi", "techniczne", "zaparkowane", "zmiany_zrodla", "witryny"} & set(dane))
+                self.assertEqual(_odwiedziny(dane).aliasy, Odwiedziny().aliasy)
 
 
 class TestHierarchiiWZapytaniach(PodstawaOdwiedzin):
