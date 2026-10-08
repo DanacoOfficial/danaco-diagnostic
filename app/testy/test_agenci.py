@@ -85,12 +85,12 @@ class TestAgentow(unittest.TestCase):
         przypadki = {
             "The Constant Company (Vultr)": 20473, "Clouvider": 62240, "ColocaTel": 213438, "QuickPacket": 46261, "GleSYS": 42708, "HostPapa": 36352,
             "Google Ireland Limited": 43515, "Google Singapore": 45566, "Google LLC": 15169, "Omniline": 58215, "OVH": 16276, "Amazon": 16509,
-            "Hetzner": 24940, "DigitalOcean": 14061, "Microsoft": 8075,
+            "Hetzner": 24940, "DigitalOcean": 14061, "Microsoft": 8075, "Level 3": 3356, "GTT": 3257,
         }
         for nazwa, asn in przypadki.items():
             with self.subTest(nazwa=nazwa):
                 self.assertTrue(sieci_centrow_danych.z_centrum_danych(asn))
-        for asn in (5617, 39603, 12912, 8374, 3356, 0, None):
+        for asn in (5617, 39603, 12912, 8374, 4134, 4837, 0, None):
             with self.subTest(asn=asn):
                 self.assertFalse(sieci_centrow_danych.z_centrum_danych(asn))
 
