@@ -69,6 +69,7 @@ const PLIKI_APLIKACJI = {
   "/ikony/apple-touch-ikona.png": ["ikony/apple-touch-ikona.png", "image/png"],
   "/ikony/znaczek-96.png": ["ikony/znaczek-96.png", "image/png"],
 };
+const PAKIET_EDYTORA = path.join(__dirname, "..", "..", "szablon", "edytor", "edytor.js");
 const czasPliku = {};
 function wpisPliku(katalog, nazwa) {
   const s = (katalog === "/" ? "" : katalog) + "/" + nazwa;
@@ -486,7 +487,18 @@ http.createServer((zadanie, wynik) => {
       wynik.writeHead(200, { "Content-Type": typ, "Cache-Control": "no-store" });
       return wynik.end(fs.readFileSync(zrodlo));
     }
+    if (zadanie.method === "GET" && zadanie.url === "/edytor.js") {
+      licznik.pakietEdytora = (licznik.pakietEdytora || 0) + 1;
+      if (scenariusz.edytor === "brak") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "stan-niegotowy", komunikat: "Edytor nie jest dostępny." });
+      wynik.writeHead(200, Object.assign(naglowki(zadanie), { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" }));
+      return wynik.end(fs.readFileSync(PAKIET_EDYTORA));
+    }
     switch (zadanie.url) {
+      case "/_plik":
+        // Zmiana pliku „na serwerze” poza stroną: nowa treść i nowy czas zmiany.
+        pliki.pliki[cialo.sciezka] = cialo.tresc;
+        czasPliku[cialo.sciezka] = (czasPliku[cialo.sciezka] || 1) + 1;
+        return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_scenariusz":
         scenariusz = Object.assign(scenariusz, cialo);
         dodawanie = null;
@@ -625,10 +637,15 @@ http.createServer((zadanie, wynik) => {
         const s = cialo && cialo.sciezka;
         if (pliki.pliki[s] === null) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-binarny", komunikat: "To nie jest plik tekstowy. Możesz go pobrać." });
         if (typeof pliki.pliki[s] !== "string") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
-        return odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {}));
+        return odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {}, s.startsWith("/etc/sudoers") ? { krytyczny: true } : {}));
       }
       case "/api/pliki/zapisz": {
         const s = cialo.sciezka;
+        licznik.proby = (licznik.proby || 0) + 1;
+        if (s.startsWith("/etc/sudoers")) {
+          if (cialo.potwierdzam_plik_krytyczny !== s) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-krytyczny", komunikat: `${s} to plik krytyczny dla serwera. Potwierdź zapis dokładną ścieżką pliku.` });
+          if (/BŁĄD/.test(cialo.tresc)) return odpowiedz(zadanie, wynik, 422, { ok: false, kod: "walidacja-nieudana", komunikat: "Program visudo odrzucił zmianę (kod 1); plik nie został zapisany.\n/tmp/sudoers: błąd składni w wierszu 1" });
+        }
         if (cialo.zmieniono_ns !== null && cialo.zmieniono_ns !== String(czasPliku[s] || 1)) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-zmieniony", komunikat: "Plik zmienił się po otwarciu. Otwórz go ponownie, żeby nie nadpisać zmian." });
         const nowy = !(s in pliki.pliki);
         pliki.pliki[s] = cialo.tresc;

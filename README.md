@@ -415,13 +415,42 @@ akcji (`dodanie-serwera`, `usuniecie-serwera`).
 (strumień z `Content-Disposition`), `POST /api/pliki/wyslij?serwer=&katalog=&nazwa=&nadpisz=0|1` (surowa treść, do 4 GB).
 Operacje wykonuje `danaco-diagnostic pliki <operacja> -` (parametry JSON w pierwszym wierszu standardowego wejścia, nie w argumentach) (moduł `eksplorator.py`) jako root: na serwerze naprawczym
 przez `systemd-run --pipe` (poza piaskownicą usługi), na pozostałych przez SSH i `sudo -n`. Edycja: pliki UTF-8 do 2 MiB,
-zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns`), zachowuje prawa i właściciela. Usuwanie przez
+zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns` to wersja pliku: `mtime`-`ctime`-`i-węzeł`-`rozmiar`, jako tekst), zachowuje prawa, właściciela, ACL i atrybuty rozszerzone (kolejność `fchown` przed `fchmod`, żeby nie zgubić setuid i setgid); plik z kilkoma twardymi dowiązaniami jest zapisywany w miejscu, żeby wszystkie nazwy widziały nową treść. Usuwanie przez
 nakładkę rm serwera (`rm_kosz` w ustawieniach; bez niej każde usunięcie jest trwałe i wymaga „Usuń na stałe”); gdzie nakładka naprawdę
 przenosi do kosza, program odczytuje z samej nakładki (tablice `WYJATKI`, `ZAKRES` i wzorce `case … POMIN=1`; nakładki
 nie da się odczytać — każde usunięcie wymaga potwierdzenia trwałego) — poza koszem
 odmowa `bez-kosza`, a strona pyta osobno o „Usuń na stałe” (`trwale: true`); `/`, `/etc`, `/usr`, `/danaco` i inne
 katalogi główne, katalogi w katalogu głównym serwera (`/danaco-nexus/danaco-services`, `/danaco-server/danaco-trash`…) i
 katalogi usług (`/danaco-nexus/danaco-services/<usługa>`, w tym katalog tej usługi) są chronione przed usunięciem i zmianą nazwy.
+**Edytor plików** (widok `#/serwer/<serwer>/edycja/<ścieżka>`): w liście eksploratora każdy plik tekstowy ma przycisk „Edytuj” (w koszu „Podgląd”),
+a zaznaczony pojedynczy plik ma go także na pasku zaznaczonych; „Nowy plik” pyta o nazwę i prowadzi od razu do edytora („Utwórz i edytuj”).
+Kliknięcie nazwy pliku też go otwiera. Pliki binarne, obrazy i pliki powyżej 2 MiB nie mają „Edytuj” (strona proponuje pobranie).
+Edytor to CodeMirror 6 (MIT), zbudowany lokalnie do `app/szablon/edytor/edytor.js` (źródło, przypięte wersje i licencje obok; budowa
+`app/szablon/edytor/zrodlo/zbuduj.sh` w `$TMPDIR`) i podawany przez usługę pod `GET /edytor.js` (jawny, `ETag`, `Cache-Control: no-cache`).
+Strona ładuje go dopiero przy otwarciu pliku i wstawia jako skrypt; polityka treści zawiera jego skrót SHA-256, liczony przy generowaniu
+strony (`strona.py`), więc `script-src` nadal przepuszcza wyłącznie dwa znane skróty, bez zewnętrznych CDN. Edytor działa w cieniu DOM
+(style trafiają do arkuszy konstruowanych, bo `style-src` ze skrótem nie przepuszcza elementów `style`). Gdy pakiet się nie wczyta,
+strona pokazuje komunikat i prosty edytor tekstu (dawne pole `textarea`) z tym samym zapisem, konfliktem i ostrzeżeniem.
+Możliwości: kolorowanie składni (Python, JavaScript, TypeScript, JSON, YAML, TOML, INI i conf, Bash, Caddyfile, Markdown, HTML, CSS, SQL, XML, nginx,
+Dockerfile, jednostki systemd; język z nazwy pliku lub pierwszego wiersza z `#!`), numery wierszy, zwijanie bloków, szukaj (Ctrl+F) i zamień
+(Ctrl+H) z polskimi napisami, przejdź do wiersza (Ctrl+G), cofnij i ponów, Tab wcina, zawijanie wierszy (pamiętane w przeglądarce), Ctrl+S zapis,
+pasek stanu (wiersz, kolumna, wierszy, język, UTF-8). Zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns`); przy konflikcie strona
+wstrzymuje zapis, zostawia zmiany w edytorze i proponuje „Nadpisz plik moją wersją”, „Wczytaj wersję z serwera” albo „Zapisz kopię na
+komputerze”. Tekst powyżej 2 MiB nie jest wysyłany, a komunikat podaje kopię na komputerze albo skrócenie treści. Przy niezapisanych
+zmianach przycisk „Zamknij”, odnośniki aplikacji, „Wstecz” i zamknięcie karty pytają: „Zapisz i wyjdź”, „Odrzuć zmiany” albo „Wróć do edycji”.
+Kosz otwiera plik tylko do odczytu (bez wpisywania i zapisu); sprawdzany jest pełny `realpath` celu, więc dowiązanie do pliku w koszu też jest tylko do odczytu.
+Zakończenia wierszy: pliki z samymi CRLF albo samymi CR wracają z zapisu bajt w bajt (edytor kodu przez `lineSeparator`, prosty edytor przez przywrócenie
+rozpoznanego separatora); plik z mieszanymi zakończeniami ma ostrzeżenie, a zapis (ujednolicony do LF) wymaga potwierdzenia.
+Pliki krytyczne (`/etc/sudoers`, `/etc/sudoers.d/*`, `/etc/ssh/sshd_config` i `sshd_config.d/*`, `/etc/fstab`, `/etc/caddy/**`,
+`/etc/systemd/system/*.service|timer`, także przez dowiązanie): odpowiedź `tekst` ma `krytyczny: true`, strona ostrzega i przy zapisie otwiera okno
+potwierdzenia, a serwer wymaga `potwierdzam_plik_krytyczny` równego dokładnej ścieżce (`plik-krytyczny` bez niego) i przed podmianą sprawdza treść
+w katalogu tymczasowym: `visudo -cf`, `sshd -t -f` (dla `.d` pełna konfiguracja z podmienionym plikiem), `findmnt --verify --tab-file` (kod 64, same ostrzeżenia, przechodzi),
+`caddy validate` na kopii drzewa `/etc/caddy`, `systemd-analyze verify`. Błąd to `walidacja-nieudana` z wynikiem programu (zmiany zostają w edytorze), brak programu
+to `walidator-niedostepny` i zapis jest wstrzymany. Nowe pliki w `/etc/danaco/**` i `*.env`, `*.token`, `*.key` dostają prawa 0600.
+Szkic: przy ukryciu karty (`visibilitychange`, `pagehide`) niezapisane zmiany trafiają do `sessionStorage` (klucz na serwer i ścieżkę), a po ponownym otwarciu
+pliku strona proponuje „Przywróć szkic”; gdy plik zmienił się od zapisania szkicu, ostrzega, a zapis przywróconego szkicu zgłasza konflikt zamiast nadpisać cudze zmiany.
+Wyjście z edytora przez „Wstecz” i „Odrzuć zmiany” albo „Zapisz i wyjdź” podmienia adres bieżącego wpisu historii zamiast dodawać nowy.
+Licencje bibliotek pakietu: `GET /edytor-licencje.txt`; pierwszy wiersz pakietu ma na nie odnośnik.
 **Kosz w eksploratorze** (obszar `#/serwer/<serwer>/kosz`, blok „Usunięte wpisy”, moduł `kosz_wpisy.py`; przycisk „Kosz” w pasku eksploratora):
 lista wpisów kosza serwera z nazwą, katalogiem źródłowym, czasem usunięcia (czas Polski), rozmiarem (katalogi liczone osobno,
 w ograniczonym czasie), terminem zniknięcia i filtrami (nazwa lub ścieżka, katalog źródłowy, daty), sortowaniem i zaznaczaniem
@@ -442,9 +471,8 @@ z `..` albo z dowiązaniem w drodze są odrzucane (`poza-koszem`), a kosz jest d
 21:45 UTC), daje komunikat `wpis-zniknal`, a niepełna kopia jest odrzucana. Termin zniknięcia to pierwsze czyszczenie po dobie
 od wrzucenia (wiek ze skryptu `danaco-kosz-czysc`, godzina z `danaco-kosz-czysc.timer`). Kto usunął — nie da się ustalić,
 bo nakładka nie zapisuje metadanych, więc strony tego nie pokazuje.
-Szukanie w katalogu (`POST /api/pliki/szukaj`), zaznaczanie kilku plików (pobranie albo usunięcie), podgląd obrazów i PDF,
-numery wierszy w edytorze. Każda zmiana i pobranie trafiają do dziennika akcji (`pliki-<operacja>`). Na serwerze dodanym
-przyciskiem „Dodaj serwer” nie ma pola `rm_kosz`, więc usuwanie jest tam zawsze trwałe, po osobnym potwierdzeniu. Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB).
+Szukanie w katalogu (`POST /api/pliki/szukaj`), zaznaczanie kilku plików (pobranie albo usunięcie), podgląd obrazów i PDF. Każda zmiana i pobranie trafiają do dziennika akcji (`pliki-<operacja>`). Na serwerze dodanym
+przyciskiem „Dodaj serwer” nie ma pola `rm_kosz`, więc usuwanie jest tam zawsze trwałe, po osobnym potwierdzeniu. Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB = 12 000 000 B); limit usługi dla zapisu to 11 000 000 B, więc odmowę zawsze daje usługa z czytelnym komunikatem.
 
 danaco-server nie loguje i nie pokazuje stanu przeglądarce. Plik `index.html` nie zawiera danych serwerów — tylko adresy
 usługi.

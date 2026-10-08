@@ -82,6 +82,21 @@ class TestGenerowania(unittest.TestCase):
         self.assertIn("img-src 'self' data:; font-src data:;", polityka)
         self.assertIn("manifest-src 'self'; worker-src 'self';", polityka)
 
+    def test_polityka_zna_skrot_pakietu_edytora_i_nie_zawiera_nic_wiecej(self) -> None:
+        pakiet = (SZABLON.parent / "edytor" / "edytor.js").read_bytes().decode("utf-8")
+        polityka = re.search(r'id="polityka-tresci" content="([^"]*)"', wygeneruj(STAN_PROBNY, SZABLON)).group(1)
+        skrypty = re.search(r"script-src ([^;]*)", polityka).group(1).split(" ")
+        self.assertEqual(len(skrypty), 2)
+        self.assertEqual(skrypty[1], _skrot(pakiet))
+
+    def test_bez_pakietu_edytora_polityka_ma_tylko_skrot_programu(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            szablon = Path(tmp) / "index.html"
+            szablon.write_text(SZABLON.read_text(encoding="utf-8"), encoding="utf-8")
+            shutil.copytree(ZASOBY, Path(tmp) / "zasoby")
+            polityka = re.search(r'id="polityka-tresci" content="([^"]*)"', wygeneruj(STAN_PROBNY, szablon)).group(1)
+        self.assertEqual(len(re.search(r"script-src ([^;]*)", polityka).group(1).split(" ")), 1)
+
     def test_niepoprawne_adresy_nie_trafiaja_do_polityki(self) -> None:
         polityka = zbuduj_polityke(["http://ok.example:8960", "http://zly'; script-src *", "javascript:alert(1)", 5, "http://[fd00::1]:8960"], "'sha256-a'", "'sha256-b'")
         self.assertIn("connect-src 'self' http://ok.example:8960 http://[fd00::1]:8960;", polityka + ";")

@@ -1,3 +1,4 @@
+import dataclasses
 import io
 import json
 import os
@@ -6,12 +7,14 @@ import stat
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import eksplorator as e
 from danaco_diagnostic.eksplorator import BladPliku
 from danaco_diagnostic.pliki_serwerow import PlikiSerwerow, zamknij_wyjscia
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
+from danaco_diagnostic.ustawienia import Sasiad
 
 from .podstawa import FalszywyZegar, PrzypadekZKatalogiem, ustawienia_probne
 
@@ -75,6 +78,115 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         e.zapisz(self.k + "/nowy.txt", b"nowy\n", None)
         self.assertEqual(stat.S_IMODE(os.stat(self.k + "/nowy.txt").st_mode), 0o644)
         self.assertEqual([p.name for p in self.katalog.iterdir() if "danaco-zapis" in p.name], [])
+
+    def test_wersja_pliku_widzi_podmiane_o_tym_samym_czasie_zmiany(self) -> None:
+        sciezka = self.k + "/b.txt"
+        odczyt = e.tekst(sciezka)
+        self.assertRegex(odczyt["zmieniono_ns"], r"^\d+-\d+-\d+-\d+$")
+        przed = os.stat(sciezka)
+        zastepca = self.k + "/zastepca"
+        Path(zastepca).write_text("zażółć\n", encoding="utf-8")
+        os.utime(zastepca, ns=(przed.st_atime_ns, przed.st_mtime_ns))
+        os.replace(zastepca, sciezka)
+        self.assertEqual(os.stat(sciezka).st_mtime_ns, przed.st_mtime_ns)
+        self.assertEqual(self.kod(e.zapisz, sciezka, b"x", odczyt["zmieniono_ns"]), "plik-zmieniony")
+        self.assertEqual(self.kod(e.zapisz, sciezka, b"x", "123"), "plik-zmieniony")
+
+    def test_wykonaj_odrzuca_wersje_w_zlym_formacie(self) -> None:
+        with self.assertRaises(BladPliku) as kontekst:
+            e.wykonaj("zapisz", {"sciezka": self.k + "/b.txt", "zmieniono_ns": "12; rm"}, e.ZasadyKosza(None), io.BytesIO(b"x"), io.BytesIO())
+        self.assertEqual(kontekst.exception.kod, "dane-niepoprawne")
+
+    def test_zapis_zachowuje_setuid_i_atrybuty_rozszerzone(self) -> None:
+        sciezka = self.k + "/b.txt"
+        os.chmod(sciezka, 0o2755)
+        try:
+            os.setxattr(sciezka, "user.danaco-probny", b"wartosc")
+        except OSError:
+            atrybuty = False
+        else:
+            atrybuty = True
+        e.zapisz(sciezka, b"nowa\n", e.tekst(sciezka)["zmieniono_ns"])
+        self.assertEqual(stat.S_IMODE(os.stat(sciezka).st_mode), 0o2755)
+        if atrybuty:
+            self.assertEqual(os.getxattr(sciezka, "user.danaco-probny"), b"wartosc")
+
+    def test_zapis_pliku_z_twardym_dowiazaniem_jest_w_miejscu(self) -> None:
+        sciezka = self.k + "/b.txt"
+        os.link(sciezka, self.k + "/twarde")
+        i_wezel = os.stat(sciezka).st_ino
+        e.zapisz(sciezka, b"nowa tresc\n", e.tekst(sciezka)["zmieniono_ns"])
+        self.assertEqual(os.stat(sciezka).st_ino, i_wezel)
+        self.assertEqual(Path(self.k, "twarde").read_text(encoding="utf-8"), "nowa tresc\n")
+        e.zapisz(sciezka, b"x", e.tekst(sciezka)["zmieniono_ns"])
+        self.assertEqual(Path(self.k, "twarde").read_bytes(), b"x")
+
+    def test_nowe_pliki_z_sekretami_maja_prawa_0600(self) -> None:
+        for nazwa in ("a.env", "a.token", "a.key"):
+            e.zapisz(f"{self.k}/{nazwa}", b"x\n", None)
+            self.assertEqual(stat.S_IMODE(os.stat(f"{self.k}/{nazwa}").st_mode), 0o600, nazwa)
+        e.zapisz(self.k + "/zwykly.txt", b"x\n", None)
+        self.assertEqual(stat.S_IMODE(os.stat(self.k + "/zwykly.txt").st_mode), 0o644)
+
+    def krytyczne(self):
+        import re
+        return mock.patch.object(e, "KRYTYCZNE", ((("sudoers"), re.compile(re.escape(self.k) + r"/krytyczny\.conf$")),))
+
+    def test_plik_krytyczny_wymaga_potwierdzenia_dokladna_sciezka(self) -> None:
+        sciezka = self.k + "/krytyczny.conf"
+        Path(sciezka).write_text("stare\n", encoding="utf-8")
+        wersja = e.tekst(sciezka)
+        with self.krytyczne(), mock.patch.object(e, "_sprawdz_krytyczny") as sprawdz:
+            self.assertTrue(e.tekst(sciezka)["krytyczny"])
+            for zle in (None, "", self.k + "/inny", sciezka + "/"):
+                self.assertEqual(self.kod(e.zapisz, sciezka, b"nowe\n", wersja["zmieniono_ns"], zle), "plik-krytyczny")
+            self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "stare\n")
+            sprawdz.assert_not_called()
+            e.zapisz(sciezka, b"nowe\n", wersja["zmieniono_ns"], sciezka)
+            sprawdz.assert_called_once()
+        self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "nowe\n")
+
+    def test_plik_krytyczny_przez_dowiazanie_tez_wymaga_potwierdzenia(self) -> None:
+        sciezka = self.k + "/krytyczny.conf"
+        Path(sciezka).write_text("stare\n", encoding="utf-8")
+        os.symlink(sciezka, self.k + "/skrot.conf")
+        with self.krytyczne():
+            wersja = e.tekst(self.k + "/skrot.conf")
+            self.assertTrue(wersja["krytyczny"])
+            self.assertEqual(self.kod(e.zapisz, self.k + "/skrot.conf", b"x", wersja["zmieniono_ns"]), "plik-krytyczny")
+
+    def test_blad_walidatora_zostawia_plik_bez_zmian_i_podaje_wynik(self) -> None:
+        sciezka = self.k + "/krytyczny.conf"
+        Path(sciezka).write_text("stare\n", encoding="utf-8")
+        wersja = e.tekst(sciezka)["zmieniono_ns"]
+        with self.krytyczne(), mock.patch.object(e, "_sprawdz_krytyczny", side_effect=BladPliku("walidacja-nieudana", "Program visudo odrzucił zmianę\nwiersz 1")):
+            with self.assertRaises(BladPliku) as kontekst:
+                e.zapisz(sciezka, b"zle\n", wersja, sciezka)
+        self.assertEqual((kontekst.exception.kod, "wiersz 1" in kontekst.exception.komunikat), ("walidacja-nieudana", True))
+        self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "stare\n")
+
+    def test_rozpoznawanie_plikow_krytycznych(self) -> None:
+        oczekiwane = {
+            "/etc/sudoers": "sudoers", "/etc/sudoers.d/admin": "sudoers", "/etc/ssh/sshd_config": "sshd", "/etc/ssh/sshd_config.d/10-x.conf": "sshd",
+            "/etc/fstab": "fstab", "/etc/caddy/Caddyfile": "caddy", "/etc/caddy/witryny/a.caddy": "caddy",
+            "/etc/systemd/system/a.service": "systemd", "/etc/systemd/system/a.timer": "systemd",
+            "/etc/systemd/system/a.service.d/x.conf": None, "/etc/hosts": None, "/etc/sudoers.bak": None, "/etc/caddy": None,
+        }
+        for sciezka, rodzaj in oczekiwane.items():
+            self.assertEqual(e.rodzaj_pliku_krytycznego(sciezka), rodzaj, sciezka)
+
+    def test_sudoers_sprawdzany_visudo(self) -> None:
+        if not Path("/usr/sbin/visudo").exists():
+            self.skipTest("Brak visudo.")
+        e._sprawdz_krytyczny("sudoers", "/etc/sudoers.d/probny", b"# komentarz\nadmin ALL=(ALL) NOPASSWD: ALL\n")
+        with self.assertRaises(BladPliku) as kontekst:
+            e._sprawdz_krytyczny("sudoers", "/etc/sudoers.d/probny", b"to nie jest poprawna skladnia @@@\n")
+        self.assertEqual(kontekst.exception.kod, "walidacja-nieudana")
+        self.assertIn("visudo", kontekst.exception.komunikat)
+
+    def test_brak_walidatora_wstrzymuje_zapis(self) -> None:
+        with mock.patch.object(e, "KATALOGI_PROGRAMOW", ()), mock.patch.dict(os.environ, {"PATH": ""}):
+            self.assertEqual(self.kod(e._sprawdz_krytyczny, "systemd", "/etc/systemd/system/a.service", b"[Service]\n"), "walidator-niedostepny")
 
     def test_katalog_nazwa_i_ochrona(self) -> None:
         e.katalog(self.k + "/nowy")
@@ -344,3 +456,50 @@ WYJATKI=()
         with self.assertRaises(BladPliku) as kontekst:
             e.zmien_nazwe("/lib/x86_64-linux-gnu", "x")
         self.assertEqual(kontekst.exception.kod, "sciezka-chroniona")
+
+
+class TestTresciZapisuPozaArgumentami(PrzypadekZKatalogiem):
+    """Argumenty procesu widać w `ps`, w dzienniku `sudo` (SSH) i w opisie jednostki `systemd-run`, więc treść pliku musi iść stdin."""
+
+    def uruchom_zapis(self, serwer: str, sasiad_ssh: bool = False) -> tuple[list[str], bytes]:
+        u = ustawienia_probne(self.katalog)
+        if sasiad_ssh:
+            u = dataclasses.replace(u, sasiedzi=(Sasiad("danaco-server", ("10.77.0.3",), ssh="10.77.0.3"),))
+        p = PlikiSerwerow(lambda: u, mock.Mock())
+        zarejestrowane: dict[str, Any] = {}
+
+        class Wejscie:
+            def write(self, dane: bytes) -> None:
+                zarejestrowane["parametry"] = dane
+
+        class Proces:
+            returncode = 0
+            stdin = Wejscie()
+
+            def communicate(self, wejscie: bytes | None = None, timeout: float | None = None) -> tuple[bytes, bytes]:
+                zarejestrowane["stdin"] = wejscie
+                return b'{"sciezka": "/etc/x", "zmieniono_ns": "1-2-3-4", "rozmiar": 6}', b""
+
+        def uruchom(polecenie: list[str], **opcje: Any) -> Proces:
+            zarejestrowane["polecenie"] = polecenie
+            zarejestrowane["stdin_opcja"] = opcje.get("stdin")
+            return Proces()
+
+        p._uruchom = uruchom
+        p.json(serwer, "zapisz", {"sciezka": "/etc/x", "zmieniono_ns": "1-2-3-4"}, "TAJNA-TRESC".encode())
+        self.assertEqual(zarejestrowane["stdin_opcja"], subprocess.PIPE)
+        self.assertEqual(json.loads(zarejestrowane["parametry"])["sciezka"], "/etc/x")
+        return zarejestrowane["polecenie"], zarejestrowane["stdin"]
+
+    def test_tresc_zapisu_idzie_przez_stdin_lokalnie(self) -> None:
+        polecenie, stdin = self.uruchom_zapis(ustawienia_probne(self.katalog).serwer)
+        self.assertEqual(stdin, b"TAJNA-TRESC")
+        self.assertNotIn("TAJNA-TRESC", " ".join(polecenie))
+        self.assertNotIn("/etc/x", " ".join(polecenie))
+
+    def test_tresc_zapisu_idzie_przez_stdin_przez_ssh(self) -> None:
+        polecenie, stdin = self.uruchom_zapis("danaco-server", sasiad_ssh=True)
+        self.assertEqual(stdin, b"TAJNA-TRESC")
+        self.assertNotIn("TAJNA-TRESC", " ".join(polecenie))
+        self.assertNotIn("/etc/x", " ".join(polecenie))
+        self.assertIn("sudo -n", " ".join(polecenie))

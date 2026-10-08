@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
 from . import WERSJA_KONTRAKTU, wersja_programu
+from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
 from .dziennik import dziennik
 from .pliki_serwerow import zamknij_wyjscia
@@ -22,7 +23,8 @@ from .uwierzytelnianie import BladAkcji
 
 MAKS_TRESC_B = 16 * 1024
 # Zapis pliku tekstowego z eksploratora: do 2 MiB tekstu, w JSON nawet kilka razy więcej przez znaki ucieczki.
-MAKS_TRESC_ZAPISU_B = 12 * 1024 * 1024
+# Brama Caddy przepuszcza w tej trasie 12 MB (12 000 000 B); limit usługi jest mniejszy, więc odmowę zawsze daje usługa z czytelnym komunikatem.
+MAKS_TRESC_ZAPISU_B = 11 * 1000 * 1000
 LIMIT_WYSYLANIA_S = 600
 LIMIT_SZUKANIA_S = 60
 LIMIT_KOSZA_S = 60
@@ -73,6 +75,9 @@ STATUSY_BLEDOW = {
     "nie-plik": HTTPStatus.CONFLICT,
     "istnieje": HTTPStatus.CONFLICT,
     "plik-zmieniony": HTTPStatus.CONFLICT,
+    "plik-krytyczny": HTTPStatus.CONFLICT,
+    "walidacja-nieudana": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "walidator-niedostepny": HTTPStatus.SERVICE_UNAVAILABLE,
     "plik-binarny": HTTPStatus.CONFLICT,
     "za-duzy": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
     "brak-dostepu": HTTPStatus.FORBIDDEN,
@@ -207,8 +212,10 @@ class Obsluga(BaseHTTPRequestHandler):
             self.send_header("Content-Type", typ)
             self.send_header("Content-Length", str(len(tresc)))
             self.send_header("Connection", "close")
+            nadpisane = {nazwa.lower() for nazwa, _ in dodatkowe or []}
             for nazwa, wartosc in NAGLOWKI_STALE:
-                self.send_header(nazwa, wartosc)
+                if nazwa.lower() not in nadpisane:
+                    self.send_header(nazwa, wartosc)
             for nazwa, wartosc in (self._naglowki_cors() if cors else []) + (dodatkowe or []):
                 self.send_header(nazwa, wartosc)
             self.end_headers()
@@ -331,6 +338,25 @@ class Obsluga(BaseHTTPRequestHandler):
             return
         tresc, typ = wpis
         self._wyslij(HTTPStatus.OK, tresc, typ, cors=False)
+
+    def _edytor_licencje(self) -> None:
+        self._edytor(licencje=True)
+
+    def _edytor(self, licencje: bool = False) -> None:
+        """Pakiet edytora kodu: jawny; polityka treści strony zna jego skrót, więc przeglądarka zawsze pyta o ETag (no-cache), a nieaktualnej kopii nie użyje."""
+        try:
+            tresc, skrot = self.usluga.aplikacja.edytor(licencje)
+        except OSError as blad:
+            dziennik.blad_zrodla("edytor", blad)
+            self._blad("stan-niegotowy", "Edytor nie jest dostępny. Spróbuj za kilka sekund.")
+            return
+        typ = TYP_LICENCJI_EDYTORA if licencje else TYP_EDYTORA
+        etag = f'"{skrot[:32]}"'
+        naglowki = [("Cache-Control", "no-cache"), ("ETag", etag)]
+        if self.headers.get("If-None-Match") == etag:
+            self._wyslij(HTTPStatus.NOT_MODIFIED, b"", typ, naglowki)
+            return
+        self._wyslij(HTTPStatus.OK, tresc, typ, naglowki)
 
     def _dziennik_akcji(self) -> None:
         self._zalogowany(aktywnosc=False)
@@ -458,6 +484,8 @@ class Obsluga(BaseHTTPRequestHandler):
         if not isinstance(tresc, str):
             raise BladAkcji("dane-niepoprawne", "Brak treści pliku.")
         parametry = {"sciezka": zadanie.get("sciezka"), "zmieniono_ns": zadanie.get("zmieniono_ns")}
+        if isinstance(zadanie.get("potwierdzam_plik_krytyczny"), str):
+            parametry["potwierdzam_plik_krytyczny"] = zadanie["potwierdzam_plik_krytyczny"]
         self._json({"ok": True, **self._pliki_zmiana("zapisz", parametry, serwer, tresc.encode("utf-8"))})
 
     def _pliki_katalog(self) -> None:
@@ -739,6 +767,8 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/strony/szczegoly"): self._strony_szczegoly,
             ("GET", "/api/strony/szczegoly/lokalne"): self._strony_szczegoly_lokalne,
             ("GET", "/"): self._strona,
+            ("GET", ADRES_EDYTORA): self._edytor,
+            ("GET", ADRES_LICENCJI_EDYTORA): self._edytor_licencje,
             ("POST", "/api/akcje/przygotuj"): self._przygotuj,
             ("POST", "/api/akcje/wykonaj"): self._wykonaj,
             ("POST", "/api/sesja/zaloguj"): self._zaloguj,

@@ -7,6 +7,7 @@ na stdout; pobranie wypisuje wiersz JSON z nazwą i rozmiarem, a po nim surowe b
 `{"kod", "komunikat"}` na stderr i kod wyjścia 2. Usuwanie idzie wyłącznie przez nakładkę rm serwera (`rm_kosz`).
 """
 
+import errno
 import fnmatch
 import grp
 import json
@@ -15,9 +16,11 @@ import os
 import pwd
 import re
 import shlex
+import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -244,6 +247,16 @@ def _plik_zwykly(p: str) -> os.stat_result:
     return st
 
 
+WZORZEC_WERSJI = re.compile(r"^[0-9]+-[0-9]+-[0-9]+-[0-9]+$")
+
+
+def wersja_pliku(st: os.stat_result) -> str:
+    """Wersja pliku do wykrywania konfliktów: czas zmiany treści, czas zmiany metadanych, i-węzeł i rozmiar. Sam czas zmiany
+    treści nie widzi podmiany pliku o tym samym czasie (np. po `cp -p` albo przywróceniu kopii); tekst, bo liczby w JSON
+    traciłyby dokładność w przeglądarce (powyżej 2^53)."""
+    return f"{st.st_mtime_ns}-{st.st_ctime_ns}-{st.st_ino}-{st.st_size}"
+
+
 def tekst(p: str) -> dict[str, Any]:
     st = _plik_zwykly(p)
     if st.st_size > MAKS_TEKST_B:
@@ -259,7 +272,10 @@ def tekst(p: str) -> dict[str, Any]:
         tresc = dane.decode("utf-8")
     except UnicodeDecodeError as blad:
         raise BladPliku("plik-binarny", "To nie jest plik tekstowy. Możesz go pobrać.") from blad
-    return {"sciezka": p, "tresc": tresc, "zmieniono_ns": str(st.st_mtime_ns), "rozmiar": st.st_size}
+    wynik = {"sciezka": p, "tresc": tresc, "zmieniono_ns": wersja_pliku(st), "rozmiar": st.st_size}
+    if rodzaj_pliku_krytycznego(os.path.realpath(p)) is not None or rodzaj_pliku_krytycznego(p) is not None:
+        wynik["krytyczny"] = True
+    return wynik
 
 
 def _wlasciciel_katalogu(katalog: str) -> tuple[int, int]:
@@ -267,9 +283,55 @@ def _wlasciciel_katalogu(katalog: str) -> tuple[int, int]:
     return st.st_uid, st.st_gid
 
 
-def _zapisz_obok(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.stat_result | None, przyrostek: str) -> None:
-    """Zapis do pliku tymczasowego w tym samym katalogu i podmiana; prawa i właściciel jak w nadpisywanym pliku,
-    a dla nowego pliku 0644 i właściciel katalogu."""
+ATRYBUTY_POMIJANE_BLEDY = frozenset({errno.ENOTSUP, errno.ENODATA})
+
+
+def _kopiuj_atrybuty_rozszerzone(zrodlo: str, deskryptor: int) -> None:
+    """ACL (`system.posix_acl_*`), `security.*` i pozostałe atrybuty rozszerzone nadpisywanego pliku trafiają do nowego;
+    systemy plików bez atrybutów rozszerzonych są pomijane, każdy inny błąd przerywa zapis (nie zgubimy po cichu ograniczeń)."""
+    try:
+        nazwy = os.listxattr(zrodlo)
+    except OSError as blad:
+        if blad.errno in ATRYBUTY_POMIJANE_BLEDY:
+            return
+        raise
+    for nazwa in nazwy:
+        try:
+            wartosc = os.getxattr(zrodlo, nazwa)
+            os.setxattr(deskryptor, nazwa, wartosc)
+        except OSError as blad:
+            if blad.errno not in ATRYBUTY_POMIJANE_BLEDY:
+                raise
+
+
+def _zapisz_w_miejscu(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.stat_result) -> None:
+    """Plik z więcej niż jednym twardym dowiązaniem jest zapisywany w tym samym i-węźle (podmiana przez `os.replace` zerwałaby
+    dowiązania i pozostałe nazwy widziałyby starą treść); kosztem jest brak atomowości przy awarii w trakcie zapisu."""
+    deskryptor = os.open(cel, os.O_WRONLY)
+    with os.fdopen(deskryptor, "r+b") as plik:
+        aktualny = os.fstat(plik.fileno())
+        if (aktualny.st_ino, aktualny.st_dev) != (wzor.st_ino, wzor.st_dev):
+            raise BladPliku("plik-zmieniony", "Plik został w międzyczasie podmieniony. Otwórz go ponownie.")
+        zapisane = 0
+        while rozmiar is None or zapisane < rozmiar:
+            kawalek = zrodlo.read(KAWALEK_B if rozmiar is None else min(KAWALEK_B, rozmiar - zapisane))
+            if not kawalek:
+                break
+            plik.write(kawalek)
+            zapisane += len(kawalek)
+        if rozmiar is not None and zapisane != rozmiar:
+            raise BladPliku("przerwane", "Przesyłanie zostało przerwane.")
+        plik.flush()
+        plik.truncate(zapisane)
+        os.fsync(plik.fileno())
+
+
+def _zapisz_obok(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.stat_result | None, przyrostek: str, prawa_nowego: int = 0o644) -> None:
+    """Zapis do pliku tymczasowego w tym samym katalogu i podmiana; prawa, właściciel, ACL i atrybuty rozszerzone jak w nadpisywanym
+    pliku, a dla nowego pliku `prawa_nowego` i właściciel katalogu. Plik z twardymi dowiązaniami jest zapisywany w miejscu."""
+    if wzor is not None and wzor.st_nlink > 1:
+        _zapisz_w_miejscu(cel, zrodlo, rozmiar, wzor)
+        return
     katalog, nazwa = os.path.split(cel)
     tymczasowy = os.path.join(katalog, f".{nazwa}.{przyrostek}-{os.getpid()}")
     try:
@@ -285,13 +347,16 @@ def _zapisz_obok(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.stat_
             if rozmiar is not None and zapisane != rozmiar:
                 raise BladPliku("przerwane", "Przesyłanie zostało przerwane.")
             plik.flush()
-            # Prawa i właściciel na deskryptorze, nie na ścieżce: ścieżki nie da się w tym czasie podmienić na dowiązanie.
+            # Właściciel i prawa na deskryptorze, nie na ścieżce: ścieżki nie da się w tym czasie podmienić na dowiązanie.
+            # Kolejność ma znaczenie: zmiana właściciela zdejmuje bity setuid i setgid, więc prawa ustawiamy na końcu, a atrybuty
+            # rozszerzone po zapisie treści (zapis kasuje `security.capability`).
             if wzor is not None:
-                os.fchmod(plik.fileno(), stat.S_IMODE(wzor.st_mode))
                 os.fchown(plik.fileno(), wzor.st_uid, wzor.st_gid)
+                _kopiuj_atrybuty_rozszerzone(cel, plik.fileno())
+                os.fchmod(plik.fileno(), stat.S_IMODE(wzor.st_mode))
             else:
-                os.fchmod(plik.fileno(), 0o644)
                 os.fchown(plik.fileno(), *_wlasciciel_katalogu(katalog))
+                os.fchmod(plik.fileno(), prawa_nowego)
             os.fsync(plik.fileno())
         os.replace(tymczasowy, cel)
     except BaseException:
@@ -300,10 +365,124 @@ def _zapisz_obok(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.stat_
         raise
 
 
-def zapisz(p: str, tresc: bytes, zmieniono_ns: str | None) -> dict[str, Any]:
+# --- pliki krytyczne: dodatkowe potwierdzenie i sprawdzenie programem narzędziowym przed podmianą --------------------
+
+LIMIT_WALIDATORA_S = 30
+LIMIT_KOMUNIKATU_WALIDATORA = 1500
+KATALOGI_PROGRAMOW = ("/usr/sbin", "/usr/bin", "/sbin", "/bin", "/usr/local/sbin", "/usr/local/bin")
+KRYTYCZNE = (
+    ("sudoers", re.compile(r"^/etc/sudoers(\.d/[^/]+)?$")),
+    ("sshd", re.compile(r"^/etc/ssh/sshd_config(\.d/[^/]+)?$")),
+    ("fstab", re.compile(r"^/etc/fstab$")),
+    ("caddy", re.compile(r"^/etc/caddy/.+")),
+    ("systemd", re.compile(r"^/etc/systemd/system/[^/]+\.(service|timer)$")),
+)
+# Nowe pliki z sekretami i konfiguracją programów Danaco dostają 0600.
+WZORZEC_SEKRETU = re.compile(r"^/etc/danaco/|\.(env|token|key)$")
+
+
+def rodzaj_pliku_krytycznego(cel: str) -> str | None:
+    for rodzaj, wzorzec in KRYTYCZNE:
+        if wzorzec.search(cel):
+            return rodzaj
+    return None
+
+
+def _program(nazwa: str) -> str:
+    sciezka = shutil.which(nazwa, path=os.pathsep.join(KATALOGI_PROGRAMOW) + os.pathsep + os.environ.get("PATH", ""))
+    if sciezka is None:
+        raise BladPliku("walidator-niedostepny", f"Nie można sprawdzić poprawności pliku: na serwerze nie ma programu {nazwa}. Zapis wstrzymano.")
+    return sciezka
+
+
+def _uruchom_walidator(polecenie: list[str], dozwolone_kody: tuple[int, ...] = (0,), katalog: str | None = None) -> None:
+    try:
+        wynik = subprocess.run(polecenie, capture_output=True, text=True, timeout=LIMIT_WALIDATORA_S, check=False, cwd=katalog,
+                               stdin=subprocess.DEVNULL, errors="replace")
+    except subprocess.TimeoutExpired as blad:
+        raise BladPliku("walidacja-nieudana", f"Sprawdzenie programem {os.path.basename(polecenie[0])} trwało ponad {LIMIT_WALIDATORA_S} s. Zapis wstrzymano.") from blad
+    if wynik.returncode not in dozwolone_kody:
+        wyjscie = ((wynik.stdout or "") + (wynik.stderr or "")).strip()[-LIMIT_KOMUNIKATU_WALIDATORA:]
+        raise BladPliku("walidacja-nieudana", f"Program {os.path.basename(polecenie[0])} odrzucił zmianę (kod {wynik.returncode}); plik nie został zapisany.\n{wyjscie}")
+
+
+def _udostepnij_do_zapisu(korzen: str) -> None:
+    """Kopia drzewa zachowuje prawa oryginału (często tylko do odczytu); w katalogu tymczasowym walidacja musi móc ją zmienić."""
+    for katalog, podkatalogi, _ in os.walk(korzen):
+        os.chmod(katalog, 0o700)
+        for podkatalog in podkatalogi:
+            if not os.path.islink(os.path.join(katalog, podkatalog)):
+                os.chmod(os.path.join(katalog, podkatalog), 0o700)
+
+
+def _zapisz_kopie(sciezka: str, tresc: bytes, prawa: int = 0o600) -> None:
+    os.makedirs(os.path.dirname(sciezka), exist_ok=True)
+    if os.path.lexists(sciezka):
+        os.unlink(sciezka)
+    deskryptor = os.open(sciezka, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, prawa)
+    with os.fdopen(deskryptor, "wb") as plik:
+        plik.write(tresc)
+
+
+def _sprawdz_krytyczny(rodzaj: str, cel: str, tresc: bytes) -> None:
+    """Sprawdza nową treść w katalogu tymczasowym, zanim cokolwiek zostanie podmienione."""
+    with tempfile.TemporaryDirectory(prefix="danaco-walidacja-") as tmp:
+        nazwa = os.path.basename(cel)
+        if rodzaj == "sudoers":
+            kopia = os.path.join(tmp, nazwa)
+            _zapisz_kopie(kopia, tresc, 0o440)
+            _uruchom_walidator([_program("visudo"), "-cf", kopia])
+        elif rodzaj == "sshd":
+            katalog_d = "/etc/ssh/sshd_config.d"
+            kopia_d = os.path.join(tmp, "sshd_config.d")
+            if os.path.isdir(katalog_d):
+                shutil.copytree(katalog_d, kopia_d, symlinks=True)
+                _udostepnij_do_zapisu(kopia_d)
+            if os.path.dirname(cel) == katalog_d:
+                _zapisz_kopie(os.path.join(kopia_d, nazwa), tresc)
+                with open("/etc/ssh/sshd_config", encoding="utf-8", errors="replace") as plik:
+                    glowny = plik.read()
+                kopia = os.path.join(tmp, "sshd_config")
+                _zapisz_kopie(kopia, glowny.replace(katalog_d + "/", kopia_d + "/").encode("utf-8"))
+            else:
+                kopia = os.path.join(tmp, "sshd_config")
+                _zapisz_kopie(kopia, tresc.replace(katalog_d.encode() + b"/", kopia_d.encode() + b"/"))
+            _uruchom_walidator([_program("sshd"), "-t", "-f", kopia])
+        elif rodzaj == "fstab":
+            kopia = os.path.join(tmp, "fstab")
+            _zapisz_kopie(kopia, tresc, 0o644)
+            # Kod 64 to tylko ostrzeżenia (np. nieosiągalne źródło); błędy kończą się kodem 1.
+            _uruchom_walidator([_program("findmnt"), "--verify", "--tab-file", kopia], (0, 64))
+        elif rodzaj == "caddy":
+            korzen = "/etc/caddy"
+            kopia_drzewa = os.path.join(tmp, "caddy")
+            if os.path.isdir(korzen):
+                shutil.copytree(korzen, kopia_drzewa, symlinks=True)
+                _udostepnij_do_zapisu(kopia_drzewa)
+            wzgledna = os.path.relpath(cel, korzen)
+            _zapisz_kopie(os.path.join(kopia_drzewa, wzgledna), tresc, 0o644)
+            for katalog, _, pliki in os.walk(kopia_drzewa):
+                for plik in pliki:
+                    sciezka = os.path.join(katalog, plik)
+                    if os.path.islink(sciezka) or os.path.getsize(sciezka) > 1024 * 1024:
+                        continue
+                    with open(sciezka, "rb") as p:
+                        zawartosc = p.read()
+                    if korzen.encode() + b"/" in zawartosc:
+                        with open(sciezka, "wb") as p:
+                            p.write(zawartosc.replace(korzen.encode() + b"/", kopia_drzewa.encode() + b"/"))
+            _uruchom_walidator([_program("caddy"), "validate", "--config", os.path.join(kopia_drzewa, "Caddyfile")])
+        elif rodzaj == "systemd":
+            kopia = os.path.join(tmp, nazwa)
+            _zapisz_kopie(kopia, tresc, 0o644)
+            _uruchom_walidator([_program("systemd-analyze"), "verify", kopia])
+
+
+def zapisz(p: str, tresc: bytes, zmieniono_ns: str | None, potwierdzenie_krytycznego: str | None = None) -> dict[str, Any]:
     """Zapis pliku tekstowego. Istniejący plik nadpisuje tylko, gdy nie zmienił się od odczytu (`zmieniono_ns`);
     bez `zmieniono_ns` tworzy nowy plik i nie nadpisuje istniejącego. Dowiązanie zostaje, zmienia się plik docelowy.
-    Czas zmiany w nanosekundach jest tekstem: jako liczba w JSON straciłby dokładność w przeglądarce (powyżej 2^53)."""
+    `zmieniono_ns` to wersja pliku (`wersja_pliku`). Plik krytyczny (sudoers, sshd, fstab, Caddy, jednostki systemd) wymaga
+    `potwierdzenie_krytycznego` równego dokładnej ścieżce z żądania i przechodzi sprawdzenie programem narzędziowym przed podmianą."""
     if len(tresc) > MAKS_TEKST_B:
         raise BladPliku("za-duzy", "Tekst jest za duży (limit 2 MiB).")
     cel = os.path.realpath(p)
@@ -319,16 +498,22 @@ def zapisz(p: str, tresc: bytes, zmieniono_ns: str | None) -> dict[str, Any]:
         raise BladPliku("istnieje", f"{p} już istnieje.")
     if st is None and zmieniono_ns is not None:
         raise BladPliku("plik-zmieniony", f"{p} został w międzyczasie usunięty.")
-    if st is not None and str(st.st_mtime_ns) != zmieniono_ns:
+    if st is not None and wersja_pliku(st) != zmieniono_ns:
         raise BladPliku("plik-zmieniony", "Plik zmienił się po otwarciu. Otwórz go ponownie, żeby nie nadpisać zmian.")
     if not os.path.isdir(os.path.dirname(cel)):
         raise BladPliku("nie-ma", f"Nie ma katalogu {os.path.dirname(cel)}.")
+    rodzaj = rodzaj_pliku_krytycznego(cel) or rodzaj_pliku_krytycznego(p)
+    if rodzaj is not None:
+        if potwierdzenie_krytycznego != p:
+            raise BladPliku("plik-krytyczny", f"{p} to plik krytyczny dla serwera. Potwierdź zapis dokładną ścieżką pliku.")
+        _sprawdz_krytyczny(rodzaj, cel, tresc)
+    prawa_nowego = 0o600 if WZORZEC_SEKRETU.search(cel) else 0o644
     try:
-        _zapisz_obok(cel, _Bajty(tresc), len(tresc), st, "danaco-zapis")
+        _zapisz_obok(cel, _Bajty(tresc), len(tresc), st, "danaco-zapis", prawa_nowego)
         nowy = os.stat(cel)
     except OSError as blad:
         raise _odmowa_systemu(blad, p) from blad
-    return {"sciezka": p, "zmieniono_ns": str(nowy.st_mtime_ns), "rozmiar": nowy.st_size}
+    return {"sciezka": p, "zmieniono_ns": wersja_pliku(nowy), "rozmiar": nowy.st_size}
 
 
 class _Bajty:
@@ -472,9 +657,10 @@ def wykonaj(operacja: str, parametry: Any, kosz: ZasadyKosza, wejscie: BinaryIO,
         return tekst(p)
     if operacja == "zapisz":
         zmieniono = parametry.get("zmieniono_ns")
-        if zmieniono is not None and not (isinstance(zmieniono, str) and zmieniono.isascii() and zmieniono.isdigit()):
-            raise BladPliku("dane-niepoprawne", "Niepoprawny czas zmiany pliku.")
-        return zapisz(p, wejscie.read(MAKS_TEKST_B + 1), zmieniono)
+        if zmieniono is not None and not (isinstance(zmieniono, str) and WZORZEC_WERSJI.match(zmieniono)):
+            raise BladPliku("dane-niepoprawne", "Niepoprawna wersja pliku.")
+        potwierdzenie = parametry.get("potwierdzam_plik_krytyczny")
+        return zapisz(p, wejscie.read(MAKS_TEKST_B + 1), zmieniono, potwierdzenie if isinstance(potwierdzenie, str) else None)
     if operacja == "katalog":
         return katalog(p)
     if operacja == "nazwa":
