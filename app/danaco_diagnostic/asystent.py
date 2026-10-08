@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .akcje import AKCJE, AKCJE_ODCZYTU, WALIDATORY_CELU
+from .akcje import AKCJE, WALIDATORY_CELU
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN, polecenie_systemowe
 from .oczyszczanie import maskuj_tekst
@@ -52,8 +52,14 @@ WZOR_ROZMOWY = re.compile(r"^[0-9a-f]{16}$")
 WZOR_TRASY_SERWERA = re.compile(r"^#?/serwer/([a-z][a-z0-9-]{1,40})(?:/|$)")
 WZOR_BLOKU_AKCJI = re.compile(r"```akcja[ \t]*\r?\n(.*?)\r?\n```", re.DOTALL)
 WZOR_NIEDOKONCZONEGO_BLOKU = re.compile(r"```akcja.*\Z", re.DOTALL)
-NIEPROPONOWANE = frozenset({*AKCJE_ODCZYTU, "zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "usun-obcy-klucz"})
-PROPONOWANE = tuple(a for a in AKCJE if a not in NIEPROPONOWANE)
+# Naprawy, które asystent może zaproponować. Konta, grupy i zapora, klucze SSH i wzorzec dostępu zostają poza listą: właściciel
+# robi to sam, świadomie, a asystent nie ma o tych sprawach faktów, na których mógłby oprzeć propozycję.
+PROPONOWANE = (
+    "zakoncz-proces", "restart-uslugi", "zatrzymaj-usluge", "uruchom-usluge", "wlacz-usluge-przy-starcie", "wylacz-usluge-przy-starcie",
+    "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera", "uruchom-ponownie-tunel", "uruchom-zadanie-teraz", "wlacz-zadanie", "wylacz-zadanie",
+    "sprawdz-aktualizacje", "aktualizuj-bezpieczenstwa", "aktualizuj-wszystkie", "uruchom-kontener", "zatrzymaj-kontener", "restartuj-kontener", "przeladuj-caddy",
+)
+NIEPROPONOWANE = frozenset(AKCJE) - frozenset(PROPONOWANE)
 WZORCE_LIMITU = ("session limit", "usage limit", "weekly limit", "rate limit", "rate_limit", '"api_error_status":429')
 WZORCE_LOGOWANIA = ("could not be refreshed", "failed to authenticate", "invalid api key", "not logged in", "please run /login", "authentication_failed", "oauth token", "oauth_org_not_allowed")
 PRZERWA_LIMIT_S = 30 * 60
@@ -114,6 +120,10 @@ OPISY_NAPRAW = {
     "sprawdz-aktualizacje": "{} — odświeżenie listy aktualizacji",
     "aktualizuj-bezpieczenstwa": "{} — instalacja poprawek bezpieczeństwa",
     "aktualizuj-wszystkie": "{} — instalacja wszystkich aktualizacji",
+    "uruchom-kontener": '{"kontener": "nazwa kontenera ze stanu"} — uruchomienie zatrzymanego kontenera',
+    "zatrzymaj-kontener": '{"kontener": "nazwa kontenera ze stanu"} — zatrzymanie kontenera',
+    "restartuj-kontener": '{"kontener": "nazwa kontenera ze stanu"} — ponowne uruchomienie kontenera',
+    "przeladuj-caddy": "{} — przeładowanie ustawień bramy Caddy po sprawdzeniu ich poprawności",
 }
 USTAWIENIA_CLAUDE = {
     "attribution": False,

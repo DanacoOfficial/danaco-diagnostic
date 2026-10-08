@@ -211,7 +211,8 @@ class TestPropozycji(PodstawaAsystenta):
         self.assertEqual(lista, [{"serwer": "danaco-nexus", "akcja": "restart-uslugi", "cel": {"jednostka": "danaco-caddy.service"}, "powod": "Usługa się zawiesza."}])
 
     def test_odrzuca_akcje_nieznane_odczytu_i_dostepu(self) -> None:
-        for akcja in ("usun-wszystko", "sprawdz-dostep", "przywroc-klucze-ssh", "usun-obcy-klucz", "zapamietaj-wzorzec-dostepu"):
+        for akcja in ("usun-wszystko", "sprawdz-dostep", "przywroc-klucze-ssh", "usun-obcy-klucz", "zapamietaj-wzorzec-dostepu", "utworz-konto", "zablokuj-konto",
+                      "dodaj-regule-zapory", "porzadek-procesow", "zakoncz-pozostalosci"):
             blok = f'```akcja\n{{"serwer": "danaco-nexus", "akcja": "{akcja}", "cel": {{}}}}\n```'
             self.assertEqual(self.propozycje(blok)[1], [], akcja)
 
@@ -703,6 +704,12 @@ class TestSzablonuStrony(unittest.TestCase):
         for niebezpieczne in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function", "DOMParser", "srcdoc"):
             self.assertNotIn(niebezpieczne, kod)
         self.assertNotIn("href:", re.sub(r"href: \"#i-", "", kod), "odpowiedź modelu nie może tworzyć odnośników")
+
+    def test_etykiety_przyciskow_obejmuja_wszystkie_proponowane_naprawy(self) -> None:
+        blok = re.search(r"const ASYST_ETYKIETY_NAPRAW = \{(.*?)\n\};", self.TRESC, re.DOTALL).group(1)
+        etykiety = set(re.findall(r'"([a-z-]+)":', blok))
+        self.assertEqual(etykiety, set(asystent.PROPONOWANE))
+        self.assertEqual(set(asystent.OPISY_NAPRAW), set(asystent.PROPONOWANE))
 
     def test_polityka_tresci_dopuszcza_tylko_odtwarzanie_mowy_z_adresu_blob(self) -> None:
         from danaco_diagnostic.strona import zbuduj_polityke

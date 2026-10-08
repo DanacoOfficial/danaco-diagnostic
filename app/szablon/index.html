@@ -11917,6 +11917,7 @@ const ASYST_ETYKIETY_NAPRAW = {
   "zatrzymaj-maszyne": "Zatrzymaj maszynę wirtualną", "restart-serwera": "Uruchom serwer ponownie", "uruchom-ponownie-tunel": "Uruchom ponownie tunel",
   "uruchom-zadanie-teraz": "Uruchom zadanie teraz", "wlacz-zadanie": "Włącz zadanie", "wylacz-zadanie": "Wyłącz zadanie",
   "sprawdz-aktualizacje": "Sprawdź aktualizacje", "aktualizuj-bezpieczenstwa": "Zainstaluj poprawki bezpieczeństwa", "aktualizuj-wszystkie": "Zainstaluj wszystkie aktualizacje",
+  "uruchom-kontener": "Uruchom kontener", "zatrzymaj-kontener": "Zatrzymaj kontener", "restartuj-kontener": "Uruchom ponownie kontener", "przeladuj-caddy": "Przeładuj Caddy",
 };
 const ASYST_BLEDY = {
   "brak-kont": "Wszystkie konta Claude chwilowo odpoczywają po limicie.",
@@ -12344,17 +12345,19 @@ function asystKontekstNaprawy(p) {
       kontekst = kontekstAkcjiSerwera(p.akcja, p.serwer);
     }
   } catch (_) { kontekst = null; }
+  const fakty = [["Serwer", p.serwer]].concat(Object.keys(p.cel).map((k) => [k === "jednostka" ? "Nazwa" : pierwszaWielka(k), String(p.cel[k]), "mono"]));
+  if (!kontekst && KONTEKSTY_ZARZADZANIA[p.akcja]) kontekst = kontekstZarzadzania(p.akcja, p.serwer, p.cel, "Propozycja asystenta", fakty);
   if (!kontekst) {
     const etykieta = ASYST_ETYKIETY_NAPRAW[p.akcja] || p.akcja;
     kontekst = {
       serwer: p.serwer, akcja: p.akcja, cel: p.cel, tytul: etykieta + "?", przycisk: etykieta,
-      fakty: [["Serwer", p.serwer]].concat(Object.keys(p.cel).map((k) => [k === "jednostka" ? "Nazwa" : pierwszaWielka(k), String(p.cel[k]), "mono"])),
+      fakty,
       coSieStanie: [p.powod || "Naprawa zaproponowana przez asystenta."], ryzyko: { poziom: "srednie", powod: "Ocenę ryzyka poda usługa diagnostyki po otwarciu okna." },
       cofniecie: "Usługa diagnostyki poda to po otwarciu okna.", ostrzezenia: [],
     };
   }
   kontekst.kicker = "Propozycja asystenta";
-  if (p.powod) kontekst.ostrzezenia = [].concat(kontekst.ostrzezenia || [], ["Powód podany przez asystenta: " + p.powod]);
+  if (p.powod) kontekst.dodatkowe = [].concat(kontekst.dodatkowe || [], ["Powód podany przez asystenta: " + p.powod]);
   return kontekst;
 }
 function asystOtworzNaprawe(p) {
