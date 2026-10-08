@@ -64,6 +64,24 @@ async function otworz(przegladarka, opcje = {}) {
 }
 // Połączenie z usługą: „Na żywo”, a gdy dane próbne zestarzeją się w długim przebiegu — „Dane nieaktualne”.
 const naZywo = (strona) => strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+// Chromium nie zachowuje pewnie sessionStorage stron file:// przy przeładowaniu (raz zostaje, raz znika), choć pod https
+// karta go zachowuje. Pamięć karty przechodzi więc przez window.name i wraca do sessionStorage raz, na starcie nowego dokumentu.
+const PREFIKS_PAMIECI_KARTY = "danaco-test-pamiec-karty:";
+const stronyZOdtwarzaniemPamieci = new WeakSet();
+async function przeladujZPamieciaKarty(strona) {
+  if (!stronyZOdtwarzaniemPamieci.has(strona)) {
+    stronyZOdtwarzaniemPamieci.add(strona);
+    await strona.addInitScript((prefiks) => {
+      if (!window.name.startsWith(prefiks)) return;
+      const wpisy = JSON.parse(window.name.slice(prefiks.length));
+      window.name = "";
+      sessionStorage.clear();
+      for (const [klucz, wartosc] of wpisy) sessionStorage.setItem(klucz, wartosc);
+    }, PREFIKS_PAMIECI_KARTY);
+  }
+  await strona.evaluate((prefiks) => { window.name = prefiks + JSON.stringify(Object.entries(sessionStorage)); }, PREFIKS_PAMIECI_KARTY);
+  await strona.reload();
+}
 const tytul = (strona) => strona.locator("#tytul-widoku").innerText();
 const czekajNaTytul = (strona, wzor) => strona.waitForFunction((w) => new RegExp(w).test((document.querySelector("#tytul-widoku") || {}).textContent || ""), wzor.source, { timeout: 8000 });
 async function przejdz(strona, trasa, czekajNaKosz) {
@@ -2632,7 +2650,7 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("moj szkic");
   await strona.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
-  await strona.reload();
+  await przeladujZPamieciaKarty(strona);
   await naZywo(strona);
   await strona.locator("button", { hasText: "Przywróć szkic" }).waitFor({ timeout: 10000 });
   wynik("edytor: po ponownym otwarciu pliku strona proponuje przywrócenie szkicu", /niezapisane zmiany z poprzedniego otwarcia/.test(await komunikatStrony()) && !/zmienił się na serwerze/.test(await komunikatStrony()));
@@ -2640,7 +2658,7 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   wynik("edytor: przywrócony szkic wraca do edytora jako niezapisana zmiana", /moj szkic/.test(await trescEdytora(strona)) && (await strona.locator(".plakietka-niezapisane").count()) === 1 && (await strona.locator("button", { hasText: "Przywróć szkic" }).count()) === 0);
   await strona.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
   await stub("/_plik", { sciezka: "/etc/szkic.txt", tresc: "ktos zmienil\n" });
-  await strona.reload();
+  await przeladujZPamieciaKarty(strona);
   await naZywo(strona);
   await strona.locator("button", { hasText: "Przywróć szkic" }).waitFor({ timeout: 10000 });
   wynik("edytor: szkic starszy od wersji pliku ostrzega o zmianie na serwerze", /zmienił się na serwerze od zapisania szkicu/.test(await komunikatStrony()));
@@ -2651,7 +2669,7 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   wynik("edytor: zapis przywróconego szkicu starszej wersji zgłasza konflikt", true);
   await strona.locator("button", { hasText: "Wczytaj wersję z serwera" }).click();
   await strona.waitForFunction(() => /Wczytano wersję z serwera/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  await strona.reload();
+  await przeladujZPamieciaKarty(strona);
   await naZywo(strona);
   await poleEdytora(strona).waitFor({ timeout: 8000 });
   wynik("edytor: po zapisie lub wczytaniu wersji szkic nie wraca", (await strona.locator("button", { hasText: "Przywróć szkic" }).count()) === 0);

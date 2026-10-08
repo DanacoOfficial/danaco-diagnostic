@@ -319,14 +319,14 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | 3 | Usługi: zatrzymaj, uruchom, restart, włącz/wyłącz przy starcie; chronione SSH, Caddy, diagnostyka | wdrożone 952167e (07.10.2026) |
 | 5 | Zadania zaplanowane (timery): ostatnie i następne uruchomienie, wynik, „uruchom teraz” | wdrożone 952167e (07.10.2026) |
 | 6 | Kosz w eksploratorze: przeglądanie i przywracanie | wdrożone 3802298 (07.10.2026) |
-| C | Edycja plików z poziomu aplikacji (zgłoszenie właściciela 07.10 19:32: „nie ma edytora”): przycisk „Edytuj”, pełny edytor kodu (kolorowanie, szukaj i zamień, Ctrl+S, ostrzeżenie o niezapisanych) | w budowie, gałąź `funkcja-edytor` (agent Sonnet 5.5, od 07.10 ok. 22:35 UTC) |
-| D | Poczta moich kont: danaco-group.pl, danacogroup.com.pl, danaco-core.pl, naharnowicz.com.pl, e-kancelaria.app i inne; pełne zarządzanie (konta, tworzenie, usuwanie, hasła, aliasy, domeny, podgląd skrzynek) — Stalwart `danaco-hotmail` na danaco-server, e-kancelaria.app przez Cloudflare Email Routing | w budowie, gałąź `funkcja-poczta` |
-| E | Uprawnienia plików i katalogów w eksploratorze (właściciel, grupa, prawa, ACL, rekurencyjnie), tylko pliki i katalogi niesystemowe | w budowie, gałąź `funkcja-uprawnienia` |
+| C | Edycja plików z poziomu aplikacji (zgłoszenie właściciela 07.10 19:32: „nie ma edytora”): przycisk „Edytuj”, pełny edytor kodu (kolorowanie, szukaj i zamień, Ctrl+S, ostrzeżenie o niezapisanych) | wydane 08.10 (`3502961`) |
+| D | Poczta moich kont: danaco-group.pl, danacogroup.com.pl, danaco-core.pl, naharnowicz.com.pl, e-kancelaria.app i inne; pełne zarządzanie (konta, tworzenie, usuwanie, hasła, aliasy, domeny, podgląd skrzynek) — Stalwart `danaco-hotmail` na danaco-server, e-kancelaria.app przez Cloudflare Email Routing | wydane 08.10 (`eb02cc4`) |
+| E | Uprawnienia plików i katalogów w eksploratorze (właściciel, grupa, prawa, ACL, rekurencyjnie), tylko pliki i katalogi niesystemowe | wydane 08.10 (`a1eeeb5`) |
 | F | Więcej opcji zarządzania (zatwierdzone 07.10): konta i klucze SSH, zapora UFW, dzienniki systemowe, kontenery, certyfikaty i witryny Caddy, dyski; bez procesów | wydane 08.10 (gałąź `funkcja-zarzadzanie`, trzy weryfikacje Opus; ochrona kontenerów po nazwie kanonicznej) |
 | G | Opis i porządek usług oraz procesów (zgłoszenie 07.10 ok. 22:40): do czego służy, którego projektu dotyczy, jak ważna; grupowanie powtórzeń (np. dziesiątki procesów Chrome z sesji Claude jako jedna pozycja), oznaczanie pozostałości po zamkniętych sesjach z „Zakończ pozostałości” | wydane 08.10 (gałąź `funkcja-procesy-sesji`, trzy weryfikacje Opus; zakończenie tylko przy dowodzie końca sesji) |
 | L | Logowanie twarzą: rejestracja kluczem tego urządzenia (Windows Hello) zamiast menedżera haseł, pochodzenie klucza w profilu; decyzja właściciela 07.10: wymóg potwierdzenia tożsamości zostaje, właściciel usuwa stary klucz i dodaje urządzenie ponownie | na produkcji od 08.10 (`7fd6668`); właściciel usuwa stary klucz i dodaje urządzenie ponownie |
-| H | Asystent Claude w diagnostyce (zgłoszenie właściciela 08.10): Claude Code na kontach właściciela, widzi to, co właściciel na ekranie (trasa, widok, zaznaczenie, skrót stanu), boczny panel rozmowy i pływający znaczek bez tła do pisania i rozmowy głosowej (mikrofon → mowa na tekst, odpowiedź głosem po polsku, jak w Nexusie); domyślnie tylko odczyt, naprawy jako zwykłe akcje z potwierdzeniem | w budowie, gałąź `funkcja-asystent` |
-| 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | zbudowane na gałęzi `funkcja-dostep`, poprawki po weryfikacji naniesione; „odblokuj Claude” celowo niezbudowane (hasło tylko z czatu); ponowne uruchomienie dysków sieciowych celowo niezbudowane (tylko diagnoza, patrz dziennik); po wydaniu właściciel zapamiętuje wzorzec na każdym serwerze |
+| H | Asystent Claude w diagnostyce (zgłoszenie właściciela 08.10): Claude Code na kontach właściciela, widzi to, co właściciel na ekranie (trasa, widok, zaznaczenie, skrót stanu), boczny panel rozmowy i pływający znaczek bez tła do pisania i rozmowy głosowej (mikrofon → mowa na tekst, odpowiedź głosem po polsku, jak w Nexusie); domyślnie tylko odczyt, naprawy jako zwykłe akcje z potwierdzeniem | zbudowane i scalone do `main` (`6f725ef`), testy jednostkowe i przeglądarkowe przechodzą; czeka na wydanie |
+| 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | na produkcji (w `4b4b4a5`), poprawki po weryfikacji naniesione; „odblokuj Claude” celowo niezbudowane (hasło tylko z czatu); ponowne uruchomienie dysków sieciowych celowo niezbudowane (tylko diagnoza, patrz dziennik); po wydaniu właściciel zapamiętuje wzorzec na każdym serwerze |
 
 - 07.10.2026, funkcja 3 (gałąź `funkcja-uslugi`): zarządzanie usługami systemd ze strony (`zarzadzanie_uslugami.py`; akcje
   `zatrzymaj-usluge`, `uruchom-usluge`, `wlacz-usluge-przy-starcie`, `wylacz-usluge-przy-starcie` i dotychczasowe
@@ -430,11 +430,12 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 - Formaty wyjścia `veeamconfig session list` i `point list` sprawdzić po pierwszej kopii (po 22:00 UTC).
 
 ## Następny krok
-Najpierw scalić do `main` gałąź `funkcja-logowanie-klucz` (ikona z logo Danaco Group, logowanie kluczem, poprawka testu stref); wydano ją
-bezpośrednio z jej commitu, a drzewo `wydanie` (`main`) miało wtedy cudze niezatwierdzone zmiany ścieżek z przeprowadzki katalogów, więc
-`main` nie mógł być przesunięty. Wydanie z `main` bez tego scalenia cofnie ikonę i obsługę ponownego dodania urządzenia.
+Stan 08.10.2026 ok. 20:00 UTC: wszystkie funkcje planu z 07.10 są na produkcji (`4b4b4a5`) poza H (asystent), która jest w `main`
+(niewypchniętym) i czeka na wydanie przez `app/danaco-diagnostic-wydanie wydaj`, potem push `main` na GitHub. Po wydaniu: usunąć drzewa
+robocze scalonych gałęzi w `galezie/`, `wydanie-logowanie` i `$TMPDIR/asystent-przed-scaleniem`.
 
-Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026”, od A. Potem etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii), gdy będzie pierwsza udana kopia Veeam. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
+Potem etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii), gdy będzie pierwsza udana kopia Veeam (kopie 06.10 i 07.10
+nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
 
 - 07.10.2026, funkcja 9 (gałąź `funkcja-strony`): sprawdzanie stron i usług firmy z zewnątrz. Opis w README (sekcja „Strony i usługi
   firmy”). Pułapki: Stalwart odrzuca nazwę EHLO bez kropki (ustawienie `strony.nazwa_ehlo`) i dławi więcej niż 5 połączeń na sekundę
@@ -560,3 +561,8 @@ Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez w�
   logo zwęża się do 72 px). Test asystenta: wszystkie sprawdzenia przechodzą. Test strony: niestabilny scenariusz szkicu edytora
   (`scenariuszEdytoraPoprawek`, pamięć karty znika przy przeładowaniu strony `file://` bez wywołania `removeItem`) pada też na main
   — do osobnej naprawy.
+- 08.10.2026, sesja `3c1783df`: scenariusz szkicu edytora naprawiony. Przyczyna: Chromium nie zachowuje pewnie `sessionStorage` stron
+  `file://` przy przeładowaniu (wpis zapisany w bieżącym dokumencie znika bez `removeItem`, także po 1,5 s czekania; wpis sesji testu
+  przetrwa tylko dlatego, że skrypt startowy testu wstawia go w każdym dokumencie). Strona działa poprawnie. Scenariusz przeładowuje kartę
+  przez `przeladujZPamieciaKarty`: pamięć karty przechodzi przez `window.name` i wraca raz, na starcie nowego dokumentu. Trzy przebiegi
+  z rzędu bez błędu.
