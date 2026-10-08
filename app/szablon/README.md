@@ -16,6 +16,7 @@ Szablon strony `index.html`: jeden plik z HTML, CSS i JavaScriptem, bez zasobów
 | `zasoby/` | kroje pisma z licencjami i obrazy strony (opis: `zasoby/README.md`) | admin | tak |
 | `aplikacja/` | manifest, service worker i ikony aplikacji instalowanej na telefonie i komputerze (opis: `aplikacja/README.md`) | admin | tak |
 | `edytor/` | pakiet edytora kodu (CodeMirror 6) podawany pod `/edytor.js`, jego źródło i licencje (opis: `edytor/README.md`) | admin | tak |
+| `terminal/` | pakiet terminala w przeglądarce (xterm.js 6.0.0) podawany pod `/terminal.js`, jego źródło i licencje (opis: `terminal/README.md`) | admin | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie.

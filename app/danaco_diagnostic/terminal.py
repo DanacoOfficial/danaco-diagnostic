@@ -238,7 +238,7 @@ class Terminale:
         """Wiersz polecenia terminala i nazwa jednostki systemd (tylko na tym serwerze); nieznany albo wyłączony serwer to odmowa."""
         ustawienia = self._ustawienia()
         if serwer == ustawienia.serwer:
-            jednostka = PREFIKS_JEDNOSTKI + identyfikator
+            jednostka = self._prefiks() + identyfikator
             return ["systemd-run", "--pty", "--quiet", "--collect", "--service-type=exec", f"--unit={jednostka}",
                     "--description=danaco-diagnostic: terminal w przegladarce", f"--setenv=LANG={JEZYK_TERMINALA}", f"--setenv=TERM={TYP_TERMINALA}",
                     "--setenv=COLORTERM=truecolor", "-p", f"User={KONTO_TERMINALA}", "-p", "WorkingDirectory=~", "-p", "TimeoutStopSec=5", "-p", "SendSIGHUP=yes",
@@ -251,6 +251,10 @@ class Terminale:
             raise BladAkcji("serwer-wylaczony", f"Serwer {serwer} jest oznaczony jako wyłączony, więc terminal jest niedostępny.")
         opcje = ("-tt", "-o", "ControlPath=none", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3")
         return ssh_jako(sasiad.ssh_konto, sasiad.ssh, opcje=opcje), None
+
+    def _prefiks(self) -> str:
+        """Nazwy jednostek niosą port usługi, żeby usługa próbna (inny port) nie zatrzymała terminali usługi produkcyjnej przy starcie."""
+        return f"{PREFIKS_JEDNOSTKI}{self._ustawienia().port}-"
 
     def _srodowisko(self, lokalnie: bool) -> dict[str, str]:
         srodowisko = {"PATH": SRODOWISKO_POLECEN["PATH"], "TERM": TYP_TERMINALA}
@@ -510,10 +514,10 @@ class Terminale:
 
     def zakoncz_pozostalosci(self) -> int:
         """Zatrzymuje jednostki terminali z poprzedniego uruchomienia usługi (po awarii zostają bez przeglądarki)."""
-        kod, wyjscie = self._uruchom_polecenie(["systemctl", "list-units", PREFIKS_JEDNOSTKI + "*", "--plain", "--no-legend", "--all"], LIMIT_ZATRZYMANIA_JEDNOSTKI_S)
+        kod, wyjscie = self._uruchom_polecenie(["systemctl", "list-units", self._prefiks() + "*", "--plain", "--no-legend", "--all"], LIMIT_ZATRZYMANIA_JEDNOSTKI_S)
         if kod != 0:
             return 0
-        jednostki = [w.split()[0] for w in wyjscie.splitlines() if w.split() and w.split()[0].startswith(PREFIKS_JEDNOSTKI)]
+        jednostki = [w.split()[0] for w in wyjscie.splitlines() if w.split() and w.split()[0].startswith(self._prefiks())]
         for jednostka in jednostki:
             self._uruchom_polecenie(["systemctl", "stop", jednostka], LIMIT_ZATRZYMANIA_JEDNOSTKI_S)
         return len(jednostki)

@@ -364,11 +364,11 @@ class TestSprzatania(PodstawaTerminala):
         self.assertEqual(p.master, -1)
 
     def test_pozostalosci_po_poprzednim_uruchomieniu_sa_zatrzymywane(self) -> None:
-        wyjscie = "danaco-diagnostic-terminal-aaa.service loaded active running x\ndanaco-diagnostic-terminal-bbb.service loaded failed failed x\ninny.service loaded active running y\n"
+        wyjscie = "danaco-diagnostic-terminal-18999-aaa.service loaded active running x\ndanaco-diagnostic-terminal-18999-bbb.service loaded failed failed x\ndanaco-diagnostic-terminal-9180-ccc.service loaded active running x\ninny.service loaded active running y\n"
         terminale = Terminale(lambda: self.u, self.uw, polecenie=lambda s, i: (POWLOKA, None),
                               uruchom_polecenie=lambda argv, limit: (self.polecenia.append(argv) or (0, wyjscie if argv[1] == "list-units" else "")))
         self.assertEqual(terminale.zakoncz_pozostalosci(), 2)
-        self.assertEqual([a for a in self.polecenia if a[1] == "stop"], [["systemctl", "stop", "danaco-diagnostic-terminal-aaa.service"], ["systemctl", "stop", "danaco-diagnostic-terminal-bbb.service"]])
+        self.assertEqual([a for a in self.polecenia if a[1] == "stop"], [["systemctl", "stop", "danaco-diagnostic-terminal-18999-aaa.service"], ["systemctl", "stop", "danaco-diagnostic-terminal-18999-bbb.service"]])
 
 
 class TestDziennikaAkcji(PodstawaTerminala):
@@ -412,9 +412,9 @@ class TestPolecenTerminala(PrzypadekZKatalogiem):
 
     def test_ten_serwer_dziala_w_jednostce_przejsciowej_konta_admin(self) -> None:
         argv, jednostka = self.terminale.polecenie_terminala("danaco-nexus", "abc123")
-        self.assertEqual(jednostka, "danaco-diagnostic-terminal-abc123")
+        self.assertEqual(jednostka, "danaco-diagnostic-terminal-18999-abc123")
         self.assertEqual(argv[:2], ["systemd-run", "--pty"])
-        self.assertIn("--unit=danaco-diagnostic-terminal-abc123", argv)
+        self.assertIn("--unit=danaco-diagnostic-terminal-18999-abc123", argv)
         self.assertEqual(argv[-2:], ["/bin/bash", "-l"])
         self.assertIn("User=admin", argv)
         self.assertNotIn("runuser", argv)

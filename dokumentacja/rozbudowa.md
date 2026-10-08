@@ -566,3 +566,17 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   przetrwa tylko dlatego, że skrypt startowy testu wstawia go w każdym dokumencie). Strona działa poprawnie. Scenariusz przeładowuje kartę
   przez `przeladujZPamieciaKarty`: pamięć karty przechodzi przez `window.name` i wraca raz, na starcie nowego dokumentu. Trzy przebiegi
   z rzędu bez błędu.
+- 08.10.2026, sesja `3c1783df` (funkcja terminal, gałąź `funkcja-terminal`, niewydana): terminal w przeglądarce dla każdego serwera z samouczkiem poleceń.
+  Decyzje właściciela z 08.10: odwrócenie decyzji z 06.10 („bez terminala w przeglądarce”); otwarcie terminala bez dodatkowego zabezpieczenia (wejście do programu
+  jest już zabezpieczone; wystarczy ważna sesja logowania, jej koniec zamyka terminale); konto `admin`, lokalnie na danaco-nexus, na pozostałych serwerach przez SSH
+  (`ssh -tt`), serwery wyłączone bez terminala; samouczek (krótkie etykiety i polecenia, kliknięcie wstawia bez Entera, polecenia serwera ze stanu); wpis w dzienniku
+  o otwarciu i zamknięciu bez treści sesji. Moje decyzje: (1) transport SSE + POST zamiast WebSocket (serwer `http.server` nie zna WebSocket, wzorzec jak asystent,
+  brama Caddy bez zmian); wejście z numerem bajtu (powtórzenie nie dubluje znaków), wyjście wznawiane od bajtu z buforem 256 KiB; (2) lokalnie `systemd-run --pty` z
+  `User=admin` i `bash -l`, bo `runuser -l` przenosił procesy do `session-N.scope` poza jednostkę (sprawdzone: `sleep` w tle przeżywał zamknięcie), a bez PAM `$TMPDIR` i PATH
+  daje `profile.d`; zamknięcie to SIGHUP/SIGKILL grupie i sesji oraz `systemctl stop` jednostki; nazwy jednostek niosą port usługi, żeby usługa próbna nie zatrzymała terminali produkcyjnych;
+  (3) limity: 3 na sesję, 6 ogółem, 60 min bez wpisywania, 120 s bez połączenia strony, 12 h; (4) xterm.js 6.0.0 + addon-fit 0.11.0 + addon-unicode11 0.9.0 (22.12.2025), zbudowany esbuildem do
+  `szablon/terminal/terminal.js`; polityka treści blokuje elementy `style` i `setAttribute("style")`, więc budowa zamienia je na arkusze konstruowane w cieniu DOM i `style.cssText`
+  (z kontrolą liczby zamian); (5) opis sesji logowania niesie teraz nazwę klucza dostępu albo „Kod z e-maila” (dotąd był pusty), bo dziennik terminala ma pokazać urządzenie; (6) stan kosza
+  niesie `sciezka`, bo samouczek pokazuje polecenia kosza właściwe dla serwera; (7) terminal przetrwa przejście do innego widoku i odświeżenie strony (identyfikator w pamięci karty).
+  Weryfikacja: testy jednostkowe (w tym 51 terminala), `ruff check app` czysty, scenariusze przeglądarkowe terminala (axe-core bez uwag, 400 i 1366 px, brak naruszeń polityki treści), próba na żywo
+  usługi próbnej z tego drzewa (lokalnie i na danaco-server: `sudo -n true`, polskie znaki, `htop`, `less`, Ctrl+C, wylogowanie, bez osieroconych procesów i jednostek).

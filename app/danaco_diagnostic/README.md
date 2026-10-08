@@ -18,6 +18,7 @@ w `README.md` katalogu diagnostyki.
 | `ustawienia.py` | wczytanie i walidacja `ustawienia.json` z wartościami domyślnymi | admin | tak |
 | `asystent.py` | asystent AI: konta Claude, rozmowy, strumień zdarzeń, kontekst ekranu, propozycje napraw, mowa (rozpoznawanie i synteza) | admin | tak |
 | `asystent_proces.py` | proces asystenta na koncie bez uprawnień administratora: Claude Code tylko do odczytu, token potokiem (polecenie `asystent`) | admin | tak |
+| `terminal.py` | terminal w przeglądarce: PTY z powłoką admina (`systemd-run --pty` na tym serwerze, `ssh -tt` na innych), bufor wyjścia z wznawianiem, limity, nadzór sesji, bezczynności i rozłączenia | admin | tak |
 | `mowa_rozpoznawanie.py` | rozpoznawanie mowy w środowisku `python-mowa` (faster-whisper), parametry i nagranie ze standardowego wejścia | admin | tak |
 | `kontekst.py` | kontekst zbierania, uruchamianie poleceń bez powłoki, pomocnicze formatowanie (czas, rozmiary, liczby po polsku) | admin | tak |
 | `dziennik.py` | wpisy do dziennika systemowego (`danaco-diagnostic`) i dziennik akcji w `logs/` | admin | tak |
