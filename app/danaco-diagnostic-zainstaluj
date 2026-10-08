@@ -178,6 +178,7 @@ krok_synchronizacja() {
 		rsync -a --delete --chmod=D0755,F0644 --exclude='/ustawienia.json' "$ZRODLO/diagnostic-config/" "$WYJSCIE/diagnostic-config/"
 		install -m 0644 "$ZRODLO/logs/README.md" "$WYJSCIE/logs/README.md"
 		install -m 0644 "$ZRODLO/dane/README.md" "$WYJSCIE/dane/README.md"
+		install -D -m 0644 "$ZRODLO/dane/kontrole/README.md" "$WYJSCIE/dane/kontrole/README.md"
 		install -m 0644 "$ZRODLO/README.md" "$WYJSCIE/README.md"
 	fi
 	[ -n "$WERSJA" ] || WERSJA=$(wersja_z_repozytorium)
@@ -190,9 +191,12 @@ krok_prawa() {
 	# Reszta dane/ (historia stron) należy do usługi: instalator zmienia tylko sam katalog i jego opis.
 	install -d -m 0755 "$WYJSCIE/dane"
 	install -d -m 0700 "$WYJSCIE/dane/odwiedziny"
+	# Wyniki strażników aplikacji (pliki JSON zapisywane przez root); usługa tylko je czyta.
+	install -d -m 0755 "$WYJSCIE/dane/kontrole"
 	if [ -z "$KORZEN" ]; then
 		chown -R root:root "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs" "$WYJSCIE/README.md"
-		chown root:root "$WYJSCIE" "$WYJSCIE/dane" "$WYJSCIE/dane/odwiedziny"
+		chown root:root "$WYJSCIE" "$WYJSCIE/dane" "$WYJSCIE/dane/odwiedziny" "$WYJSCIE/dane/kontrole"
+		[ ! -e "$WYJSCIE/dane/kontrole/README.md" ] || chown root:root "$WYJSCIE/dane/kontrole/README.md"
 		[ ! -e "$WYJSCIE/dane/README.md" ] || chown root:root "$WYJSCIE/dane/README.md"
 	fi
 	chmod 0700 "$WYJSCIE/dane/odwiedziny"

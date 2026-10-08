@@ -8,6 +8,10 @@ starcie (zanim usługa odpyta pozostałe serwery) nie dawały powiadomień; ten 
 pomijane. Każdy kanał (poczta, push) ma własny plik z wysłanymi alarmami obok profilu właściciela (0600), więc restart
 nie wysyła ich ponownie, a awaria jednego kanału nie wstrzymuje drugiego. Push jest jedynym kanałem, który dociera,
 gdy nie działa serwer z pocztą właściciela. Nowy rodzaj alarmu krytycznego trafia do obu kanałów przez `_aktualne`.
+
+Alarmy stron i usług oraz kontroli strażników aplikacji źródło potwierdza samo kilkoma kolejnymi próbami, więc idą od razu,
+bez `MIN_CZAS_TRWANIA_S`. Gdy taki alarm (albo brak łączności z serwerem) zniknie na cały czas karencji, właściciel dostaje
+osobne powiadomienie „wraca do normy”. Alarm serwera, z którym nie ma łączności, nie jest wtedy uznawany za miniony.
 """
 
 import hashlib
@@ -34,16 +38,33 @@ BRAK_LACZNOSCI = "brak-lacznosci"
 MAKS_TRESC_PUSH = 240
 CZAS_ZYCIA_PUSH_S = 12 * 3600
 
+# Obszary, w których awarię potwierdza już źródło alarmu (kolejne nieudane próby), i obszary z powiadomieniem o powrocie.
+OBSZARY_POTWIERDZONE = ("strony", "kontrola")
+OBSZARY_Z_POWROTEM = ("strony", "kontrola", BRAK_LACZNOSCI)
+PREFIKS_ZBIORCZEGO_STRON = "strony:serwer-"
+
 Alarm = tuple[str, str, str, str | None]
+
+
+def _obszar(klucz: str) -> str:
+    """Obszar alarmu z klucza `serwer|obszar:klucz:poziom` (dla braku łączności: `brak-lacznosci`)."""
+    _, _, alarm = klucz.partition("|")
+    return alarm if alarm == BRAK_LACZNOSCI else alarm.split(":", 1)[0]
+
+
+def _serwer(klucz: str) -> str:
+    return klucz.partition("|")[0]
 
 
 class _Kanal:
     """Jeden sposób powiadamiania z własnym stanem wysłanych alarmów (plik JSON 0600) i karencją zniknięcia alarmu."""
 
-    def __init__(self, plik: Path, dostepny: Callable[[], bool], wyslij: Callable[[list[Alarm], float], None]) -> None:
+    def __init__(self, plik: Path, dostepny: Callable[[], bool], wyslij: Callable[[list[Alarm], float], None],
+                 wyslij_powrot: Callable[[list[tuple[str, str, str]], float], None]) -> None:
         self.plik = plik
         self.dostepny = dostepny
         self.wyslij = wyslij
+        self.wyslij_powrot = wyslij_powrot
         self.zniknelo_od: dict[str, float] = {}
 
     def wczytaj(self) -> dict[str, float]:
@@ -69,11 +90,12 @@ class PowiadomieniaAlarmow:
         self._email = email
         self._zegar = zegar
         self._widziane_od: dict[str, float] = {}
-        self._kanaly = [_Kanal(plik, lambda: bool(self._email()) and self.poczta.dostepna, self._wyslij_poczte)]
+        self._teksty: dict[str, tuple[str, str]] = {}
+        self._kanaly = [_Kanal(plik, lambda: bool(self._email()) and self.poczta.dostepna, self._wyslij_poczte, self._wyslij_powrot_poczta)]
         if push is not None:
             self.push = push
             self._kanaly.append(_Kanal(plik_push or plik.with_name(plik.stem + "-push" + plik.suffix),
-                                       lambda: push.dostepne and bool(push.profil.subskrypcje()), self._wyslij_push))
+                                       lambda: push.dostepne and bool(push.profil.subskrypcje()), self._wyslij_push, self._wyslij_powrot_push))
 
     @staticmethod
     def _aktualne(zbiorczy: dict[str, Any]) -> dict[str, tuple[str, str, str | None]]:
@@ -97,20 +119,53 @@ class PowiadomieniaAlarmow:
         teraz = self._zegar()
         wszystkie = self._aktualne(zbiorczy)
         self._widziane_od = {k: self._widziane_od.get(k, teraz) for k in wszystkie}
-        aktualne = {k: v for k, v in wszystkie.items() if teraz - self._widziane_od[k] >= MIN_CZAS_TRWANIA_S}
+        self._teksty.update({k: (v[0], v[1]) for k, v in wszystkie.items()})
+        aktualne = {k: v for k, v in wszystkie.items()
+                    if _obszar(k) in OBSZARY_POTWIERDZONE or teraz - self._widziane_od[k] >= MIN_CZAS_TRWANIA_S}
+        zawieszone = self._bez_rozstrzygniecia(zbiorczy, wszystkie)
         powiadomione: list[str] = []
         for kanal in self._kanaly:
-            powiadomione += [k for k in self._rozeslij(kanal, wszystkie, aktualne, teraz) if k not in powiadomione]
+            powiadomione += [k for k in self._rozeslij(kanal, wszystkie, aktualne, teraz, zawieszone, self._teksty) if k not in powiadomione]
+        self._teksty = {k: v for k, v in self._teksty.items() if k in wszystkie or any(k in kanal.zniknelo_od for kanal in self._kanaly)}
         return powiadomione
 
     @staticmethod
+    def _bez_rozstrzygniecia(zbiorczy: dict[str, Any], wszystkie: dict[str, tuple[str, str, str | None]]) -> Callable[[str], bool]:
+        """Czy brak alarmu nic nie mówi: serwer bez łączności (jego alarmów po prostu nie widać), alarmy stron zastąpione
+        alarmem zbiorczym tego samego serwera sprawdzającego albo kontrole strażnika, którego wynik jest nieświeży lub nieczytelny."""
+        serwery = zbiorczy.get("serwery") if isinstance(zbiorczy.get("serwery"), dict) else {}
+        nieosiagalne = {s for s, w in serwery.items() if not isinstance(w, dict) or w.get("osiagalny") is False}
+        ze_zbiorczym = {_serwer(k) for k in wszystkie if k.partition("|")[2].startswith(PREFIKS_ZBIORCZEGO_STRON)}
+        bez_wyniku = {(_serwer(k), czesci[1]) for k in wszystkie if _obszar(k) == "kontrola"
+                      and len(czesci := k.partition("|")[2].split(":")) >= 3 and czesci[2] in ("brak-wyniku", "plik")}
+
+        def zawieszony(klucz: str) -> bool:
+            obszar, czesci = _obszar(klucz), klucz.partition("|")[2].split(":")
+            if obszar != BRAK_LACZNOSCI and _serwer(klucz) in nieosiagalne:
+                return True
+            if obszar == "strony":
+                return _serwer(klucz) in ze_zbiorczym
+            return obszar == "kontrola" and len(czesci) >= 2 and (_serwer(klucz), czesci[1]) in bez_wyniku
+
+        return zawieszony
+
+    @staticmethod
     def _rozeslij(kanal: _Kanal, wszystkie: dict[str, tuple[str, str, str | None]], aktualne: dict[str, tuple[str, str, str | None]],
-                  teraz: float) -> list[str]:
+                  teraz: float, zawieszone: Callable[[str], bool] = lambda _k: False,
+                  teksty: dict[str, tuple[str, str]] | None = None) -> list[str]:
         poprzednie = kanal.wczytaj()
         # Alarm, który minął, może wrócić z nowym powiadomieniem — ale dopiero gdy nie było go przez cały czas karencji w tej
         # usłudze. Po restarcie (zanim usługa odpyta pozostałe serwery) brak alarmu nie kasuje więc wpisu o wysłanym powiadomieniu.
         kanal.zniknelo_od = {k: kanal.zniknelo_od.get(k, teraz) for k in poprzednie if k not in wszystkie}
-        wyslane = {k: v for k, v in poprzednie.items() if k in wszystkie or teraz - kanal.zniknelo_od[k] < MIN_CZAS_TRWANIA_S}
+        wyslane = {k: v for k, v in poprzednie.items()
+                   if k in wszystkie or zawieszone(k) or teraz - kanal.zniknelo_od[k] < MIN_CZAS_TRWANIA_S}
+        minione = sorted(k for k in poprzednie if k not in wyslane and _obszar(k) in OBSZARY_Z_POWROTEM)
+        if minione and kanal.dostepny():
+            opisy = [(k, *(teksty or {}).get(k, (_serwer(k), f"Alarm {k.partition('|')[2]}."))) for k in minione]
+            try:
+                kanal.wyslij_powrot(opisy, teraz)
+            except BladAkcji as blad:
+                dziennik.blad(f"zrodlo=powiadomienia-alarmow opis=powrót do normy: {blad.komunikat}")
         nowe = [k for k in aktualne if k not in wyslane or teraz - wyslane[k] >= PRZYPOMNIENIE_S]
         if nowe and kanal.dostepny():
             try:
@@ -136,6 +191,30 @@ class PowiadomieniaAlarmow:
         wynik = self.push.wyslij(self._tresc_push(alarmy), ttl_s=CZAS_ZYCIA_PUSH_S)
         if wynik["wyslano"] == 0 and wynik["bledy"]:
             raise BladAkcji("push-niedostepny", "Żadne urządzenie nie przyjęło powiadomienia push.")
+
+    def _wyslij_powrot_poczta(self, minione: list[tuple[str, str, str]], teraz: float) -> None:
+        serwery = sorted({serwer for _, serwer, _ in minione})
+        kiedy = czas_lokalny(teraz, "%Y-%m-%d o %H:%M") or ""
+        akapity = [f"{serwer}: minął alarm — {tekst}" for _, serwer, tekst in minione]
+        self.poczta.wyslij(self._email(), zbuduj(f"Wróciło do normy na serwerze {', '.join(serwery)}", "Wraca do normy", akapity,
+                                                 uwaga=f"Stan z {kiedy}. Szczegóły: {ADRES_STRONY}"))
+
+    def _wyslij_powrot_push(self, minione: list[tuple[str, str, str]], _teraz: float) -> None:
+        wynik = self.push.wyslij(self._tresc_powrotu(minione), ttl_s=CZAS_ZYCIA_PUSH_S)
+        if wynik["wyslano"] == 0 and wynik["bledy"]:
+            raise BladAkcji("push-niedostepny", "Żadne urządzenie nie przyjęło powiadomienia push.")
+
+    @staticmethod
+    def _tresc_powrotu(minione: list[tuple[str, str, str]]) -> dict[str, str]:
+        """Powiadomienie o powrocie do normy; ma inny znacznik niż alarm, więc nie zastępuje go na telefonie po cichu."""
+        serwery = sorted({serwer for _, serwer, _ in minione})
+        tytul = f"Wraca do normy: {serwery[0]}" if len(serwery) == 1 else f"Wraca do normy: {len(minione)} alarmy"
+        tresc = "\n".join(f"Minął alarm: {tekst}" if len(serwery) == 1 else f"{serwer}: minął alarm — {tekst}" for _, serwer, tekst in minione)
+        if len(tresc) > MAKS_TRESC_PUSH:
+            tresc = tresc[:MAKS_TRESC_PUSH - 1].rstrip() + "…"
+        adres = f"/#/serwer/{quote(serwery[0], safe='')}" if len(serwery) == 1 else "/#/"
+        znacznik = hashlib.sha256("\n".join(sorted(k for k, _, _ in minione)).encode("utf-8")).hexdigest()[:12]
+        return {"tytul": tytul, "tresc": tresc, "adres": adres, "tag": "norma-" + znacznik}
 
     @staticmethod
     def _tresc_push(alarmy: list[Alarm]) -> dict[str, str]:

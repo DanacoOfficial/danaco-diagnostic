@@ -58,12 +58,13 @@ w `README.md` katalogu diagnostyki.
 | `zarzadzanie_poczta.py` | operacje poczty na serwerze pocztowym (`danaco-diagnostic poczta …`): domeny, konta, aliasy, limity, hasła, rekordy DNS, podgląd skrzynek | admin | tak |
 | `poczta_serwerow.py` | poczta po stronie serwera naprawczego: zlecanie operacji serwerowi pocztowemu (`systemd-run` albo SSH), tokeny pobrań załączników, Cloudflare | admin | tak |
 | `cloudflare_poczta.py` | klient Cloudflare Email Routing: strefy, reguły przekazywania, adresy docelowe (token z pliku 0600) | admin | tak |
+| `kontrole_zewnetrzne.py` | wyniki strażników aplikacji z `dane/kontrole/*.json` (sekcja `kontrole` stanu; alarmy w obszarze `kontrola`) | admin | tak |
 | `kopie.py` | kopie zapasowe Veeam: zadania, sesje, ostatnia udana kopia | admin | tak |
 | `zadania.py` | zadania zaplanowane (timery systemd): odczyt, wynik ostatniego przebiegu, zaległość, ochrona, teksty alarmów | admin | tak |
 | `harmonogram.py` | opis harmonogramu timera po polsku z `OnCalendar` i `On…USec` oraz okres między uruchomieniami | admin | tak |
 | `zadania_szczegoly.py` | historia przebiegów i dziennik zadania z `journalctl`; odczyt na tym serwerze albo przez SSH | admin | tak |
 | `akcje_zadan.py` | akcje `uruchom-zadanie-teraz`, `wlacz-zadanie`, `wylacz-zadanie`: walidacja celu, opis okna, wykonanie | admin | tak |
-| `powiadomienia_alarmow.py` | e-mail i push do właściciela przy alarmie krytycznym albo braku łączności z serwerem (osobny stan wysyłek każdego kanału) | admin | tak |
+| `powiadomienia_alarmow.py` | e-mail i push do właściciela przy alarmie krytycznym albo braku łączności z serwerem (osobny stan wysyłek każdego kanału); alarmy stron i kontroli od razu, osobne powiadomienie „wraca do normy” | admin | tak |
 | `powiadomienia_push.py` | powiadomienia push (Web Push): klucz VAPID, szyfrowanie aes128gcm, wysyłka do usługi push, subskrypcje urządzeń | admin | tak |
 | `aplikacja.py` | pliki aplikacji instalowanej (manifest, service worker, ikony) z `szablon/aplikacja/` | admin | tak |
 | `odwiedziny.py` | statystyki odwiedzin w usłudze: wątek zbierania (dzienniki, Search Console), osobny wątek pobierania baz lokalizacji, zapytania obu serwerów (SSH) i ich scalanie | admin | tak |
