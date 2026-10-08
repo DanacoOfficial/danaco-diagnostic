@@ -809,7 +809,7 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 
 /* ---------- Okno uprawnień ---------- */
 .okno-wlasciwosci { width: min(46rem, calc(100vw - 24px)); }
-.wl-zakladki { display: flex; gap: 4px; padding: 0 24px; border-bottom: 1px solid var(--linia); overflow-x: auto; }
+.wl-zakladki { display: flex; flex: none; gap: 4px; padding: 0 24px; border-bottom: 1px solid var(--linia); overflow-x: auto; }
 .wl-zakladka { appearance: none; margin: 0 0 -1px; padding: 10px 12px; min-height: 44px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--tekst-2); font: 600 0.875rem/1.3 var(--kroj-tresci); white-space: nowrap; cursor: pointer; }
 .wl-zakladka:hover { color: var(--tekst-silny); }
 .wl-zakladka[aria-selected="true"] { color: var(--tekst-silny); border-bottom-color: var(--niebieski); }
@@ -823,6 +823,7 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 .wl-uwaga { color: var(--uwaga); }
 .wl-blad { color: var(--krytyczne); }
 .wl-uwaga .ikona { margin-top: 2px; flex: none; }
+.wl-przycisk-nazwa { text-transform: none; letter-spacing: normal; white-space: normal; text-align: left; height: auto; }
 .wl-schowek { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; }
 .wl-wynik, .wl-konflikt { display: grid; gap: 12px; }
 .wl-historia { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
@@ -9583,7 +9584,7 @@ function przyciskKopiowania(klucz, tekst, etykieta) {
     h("span", { klasa: "przyciszone", rola: "status" }, og.skopiowano === klucz ? "Skopiowano" : (og.bladKopiowania === klucz ? "Nie udało się skopiować" : "")));
 }
 function przyciskMalyWl(tekst, dzialanie, klucz, o) {
-  return h("button", { type: "button", klasa: ["przycisk przycisk-maly", o && o.obrys === false ? null : "przycisk-obrys", o && o.niebezpieczny ? "przycisk-niebezpieczny" : null], klucz,
+  return h("button", { type: "button", klasa: ["przycisk przycisk-maly", o && o.obrys === false ? null : "przycisk-obrys", o && o.niebezpieczny ? "przycisk-niebezpieczny" : null, o && o.klasa], klucz,
     disabled: (o && o.wylaczony) || wl.praca ? true : null, onclick: dzialanie }, tekst);
 }
 async function policzRozmiar() {
@@ -9860,7 +9861,7 @@ function widokKonfliktuWl() {
   return h("div", { klasa: "wl-konflikt", rola: "alert", klucz: "wl|konflikt" },
     komunikat("uwaga", "W katalogu docelowym jest już " + (k.typ === "katalog" ? "katalog" : "wpis") + " „" + nazwaCelu + "”."),
     h("div", { klasa: "rzad-przyciskow" },
-      przyciskMalyWl("Zapisz jako „" + k.proponowana + "”", () => rozwiazKonfliktWl("nowa-nazwa"), "wl|konflikt-nowa", { obrys: false }),
+      przyciskMalyWl("Zapisz jako „" + k.proponowana + "”", () => rozwiazKonfliktWl("nowa-nazwa"), "wl|konflikt-nowa", { obrys: false, klasa: "wl-przycisk-nazwa" }),
       przyciskMalyWl("Zastąp — obecny trafi do kosza", () => rozwiazKonfliktWl("zamien"), "wl|konflikt-zamien", { niebezpieczny: true }),
       przyciskMalyWl("Anuluj", () => { wl.op.konflikt = null; rysujWlasciwosci(); }, "wl|konflikt-anuluj")));
 }

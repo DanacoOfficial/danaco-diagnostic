@@ -1903,6 +1903,8 @@ async function scenariuszWlasciwosciOperacji(przegladarka) {
   await okno.getByText(/W katalogu docelowym jest już wpis/).waitFor({ timeout: 8000 });
   const konflikt = await tekst();
   wynik("operacje: konflikt nazwy pyta i proponuje nową nazwę", /„glowny\.txt”/.test(konflikt) && /Zapisz jako „glowny \(kopia 2026-10-08 12-00\)\.txt”/i.test(konflikt) && /Zastąp — obecny trafi do kosza/i.test(konflikt), konflikt.slice(-400));
+  const przyciskNazwy = okno.getByRole("button", { name: /Zapisz jako/i });
+  wynik("operacje: przycisk „Zapisz jako” pokazuje nazwę dosłownie, bez wielkich liter", (await przyciskNazwy.innerText()) === "Zapisz jako „glowny (kopia 2026-10-08 12-00).txt”" && (await przyciskNazwy.evaluate((e) => getComputedStyle(e).textTransform)) === "none", await przyciskNazwy.innerText());
   await sprawdzAxe("konflikt nazwy na zakładce Operacje");
   await zrzut("operacje-konflikt");
   await okno.getByRole("button", { name: "Anuluj", exact: true }).click();
@@ -2071,6 +2073,8 @@ async function scenariuszWlasciwosciWTelefonie(przegladarka) {
     if (pole) await okno.getByLabel(pole).waitFor({ timeout: 8000 });
     else await okno.locator(".okno-tresc").waitFor({ timeout: 8000 });
     const m = await miary();
+    const pasek = await okno.locator(".wl-zakladki").evaluate((e) => e.getBoundingClientRect().height);
+    wynik("właściwości (telefon): pasek zakładek w zakładce " + nazwa + " nie jest ściśnięty", pasek >= 44, String(pasek));
     wynik("właściwości (telefon): zakładka " + nazwa + " mieści się w ekranie", m.okno && m.tresc && m.szerokosc <= 400, JSON.stringify(m));
     await zrzut("telefon-" + nazwa.toLowerCase());
   }
