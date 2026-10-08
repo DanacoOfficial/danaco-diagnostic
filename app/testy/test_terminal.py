@@ -129,7 +129,7 @@ class TestPracyTerminala(PodstawaTerminala):
         self.assertEqual(self.wpisz(identyfikator, "echo jeden-raz-$((40+2))\n", 0), len(b"echo jeden-raz-$((40+2))\n"))
         self.wpisz(identyfikator, "echo koniec-znacznik\n", len(b"echo jeden-raz-$((40+2))\n"))
         self.assertTrue(zbieracz.czekaj_na_wynik(b"koniec-znacznik"))
-        self.assertEqual(bytes(zbieracz.dane).count(b"\r\njeden-raz-42\r\n"), 1)
+        self.assertEqual(len(re.findall(rb"(?<!echo )jeden-raz-42\r\n", bytes(zbieracz.dane))), 1, bytes(zbieracz.dane))
 
     def test_luka_w_wejsciu_jest_odrzucona(self) -> None:
         identyfikator = self.otworz()

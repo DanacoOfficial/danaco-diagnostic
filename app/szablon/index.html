@@ -9381,7 +9381,7 @@ function terminalZapamietaj() {
 function nowyTerminal(serwer, zapamietany) {
   return {
     serwer, id: zapamietany || null, stan: "start", komunikat: null, pakiet: null, instancja: null, polaczony: false, odtwarzanie: !!zapamietany,
-    wyslane: 0, odebrane: 0, oczekujace: new Uint8Array(0), zsynchronizowany: false, wstrzymany: false, wysylanie: false, kontroler: null, zakonczony: false, usuniety: false, czasRozmiaru: 0,
+    wyslane: 0, odebrane: 0, oczekujace: new Uint8Array(0), zsynchronizowany: false, wstrzymany: 0, wysylanie: false, kontroler: null, zakonczony: false, usuniety: false, czasRozmiaru: 0,
   };
 }
 function terminalSerwera(serwer) {
@@ -9492,8 +9492,6 @@ function terminalObsluzZdarzenie(ts, z) {
       }
       ts.odtwarzanie = false;
       ts.koniecPowtorki = Number.isFinite(z.do) ? z.do : 0;
-      // Odpowiedzi xterm.js na zapytania z powtarzanych bajtów (np. atrybuty urządzenia) nie mogą trafić do powłoki jako wpisany tekst.
-      ts.wstrzymany = ts.koniecPowtorki > ts.odebrane;
       if (ts.stan !== "dziala") { ts.stan = "dziala"; terminalOdswiez(); }
       terminalWysylaj(ts);
       break;
@@ -9502,9 +9500,16 @@ function terminalObsluzZdarzenie(ts, z) {
       const bajty = terminalBytyZBase64(z.b);
       if (z.o + bajty.length > ts.odebrane) {
         const nowe = z.o < ts.odebrane ? bajty.subarray(ts.odebrane - z.o) : bajty;
+        const przed = ts.odebrane;
         ts.odebrane += nowe.length;
-        if (ts.wstrzymany && ts.odebrane >= ts.koniecPowtorki) ts.instancja.zapisz(nowe, () => { ts.wstrzymany = false; });
-        else ts.instancja.zapisz(nowe);
+        // Odpowiedzi xterm.js na zapytania z powtarzanych bajtów (np. atrybuty urządzenia) nie mogą trafić do powłoki jako wpisany tekst,
+        // więc odpowiedzi xterm.js na zapytania z tych bajtów są odfiltrowywane, a wpisane znaki przechodzą.
+        if (przed < ts.koniecPowtorki) {
+          ts.wstrzymany += 1;
+          ts.instancja.zapisz(nowe, () => { ts.wstrzymany -= 1; });
+        } else {
+          ts.instancja.zapisz(nowe);
+        }
       }
       break;
     }
@@ -9602,8 +9607,17 @@ function terminalSynchronizujWejscie(ts, przyjete) {
   }
   ts.zsynchronizowany = true;
 }
-function terminalWejscie(ts, bajty) {
-  if (ts.zakonczony || ts.wstrzymany || !bajty.length) return;
+// Odpowiedzi terminala na zapytania programów: atrybuty urządzenia, położenie kursora, tryby DEC, kolory (OSC) i ciągi DCS.
+const TERMINAL_ODPOWIEDZI = /\x1b(?:\[[?>=]?[\d;:]*[cRnx]|\[[?]?[\d;:]*\$y|\][^\x07\x1b]*(?:\x07|\x1b\\)|P[^\x1b]*\x1b\\)/g;
+function terminalBezOdpowiedzi(bajty) {
+  const tekst = new TextDecoder().decode(bajty);
+  const reszta = tekst.replace(TERMINAL_ODPOWIEDZI, "");
+  return reszta === tekst ? bajty : new TextEncoder().encode(reszta);
+}
+function terminalWejscie(ts, wejscie) {
+  // Na czas przetwarzania powtórki odpowiedzi xterm.js na zapytania z odtwarzanego ekranu nie trafiają do powłoki jako wpisany tekst; znaki użytkownika przechodzą.
+  const bajty = ts.wstrzymany > 0 ? terminalBezOdpowiedzi(wejscie) : wejscie;
+  if (ts.zakonczony || !bajty.length) return;
   if (ts.oczekujace.length + bajty.length > TERMINAL_OCZEKUJACE_B) {
     powiadom("Za dużo znaków czeka na wysłanie do terminala. Poczekaj chwilę i spróbuj jeszcze raz.", "blad");
     return;

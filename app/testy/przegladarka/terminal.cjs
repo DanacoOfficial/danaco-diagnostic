@@ -74,9 +74,32 @@ const czekajNaEkran = async (strona, wzorzec, limit) => {
   }
 };
 const ETYKIETY_STANOW = { dziala: /Połączono/, wznawianie: /Wznawiam/, zamkniety: /Zamknięty/, blad: /Nie otwarto/, laczenie: /Łączę/ };
-const czekajNaStan = (strona, stan, limit) => strona.waitForFunction(([x, w]) => { const el = document.querySelector(".terminal-stan .plakietka"); return !!el && new RegExp(w).test(el.textContent); }, [stan, ETYKIETY_STANOW[stan].source], { timeout: limit || 10000 });
+const czekajNaStan = async (strona, stan, limit) => {
+  try {
+    await strona.waitForFunction(([x, w]) => { const el = document.querySelector(".terminal-stan .plakietka"); return !!el && new RegExp(w).test(el.textContent); }, [stan, ETYKIETY_STANOW[stan].source], { timeout: limit || 10000 });
+  } catch (blad) {
+    throw new Error(`terminal nie przeszedł w stan „${stan}”; plakietka: ${JSON.stringify(await strona.locator(".terminal-stan").innerText().catch(() => null))}`);
+  }
+};
 const identyfikatory = async () => (await licznik()).terminal.wyjscie.map((w) => w.id);
 const tekstPlakietki = (strona) => strona.locator(".terminal-stan .plakietka").innerText();
+// Chromium nie zachowuje pewnie sessionStorage stron file:// przy przeładowaniu, więc pamięć karty przechodzi przez window.name (jak w scenariusze.cjs).
+const PREFIKS_PAMIECI_KARTY = "danaco-test-pamiec-karty:";
+const stronyZOdtwarzaniemPamieci = new WeakSet();
+async function przeladujZPamieciaKarty(strona) {
+  if (!stronyZOdtwarzaniemPamieci.has(strona)) {
+    stronyZOdtwarzaniemPamieci.add(strona);
+    await strona.addInitScript((prefiks) => {
+      if (!window.name.startsWith(prefiks)) return;
+      const wpisy = JSON.parse(window.name.slice(prefiks.length));
+      window.name = "";
+      sessionStorage.clear();
+      for (const [klucz, wartosc] of wpisy) sessionStorage.setItem(klucz, wartosc);
+    }, PREFIKS_PAMIECI_KARTY);
+  }
+  await strona.evaluate((prefiks) => { window.name = prefiks + JSON.stringify(Object.entries(sessionStorage)); }, PREFIKS_PAMIECI_KARTY);
+  await strona.reload();
+}
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
 async function wejdzDoTerminala(przegladarka, opcje = {}) {
@@ -316,6 +339,7 @@ async function scenariuszBledowIZamkniecia(przegladarka) {
   wynik("koniec powłoki: nowy terminal to nowe żądanie otwarcia, z pustym ekranem", l.terminal.otworz.length === 2 && !/exit/.test(await ekran(strona)));
   await strona.locator("button", { hasText: "Zamknij terminal" }).click();
   await czekajNaStan(strona, "zamkniety");
+  await czekajNaEkran(strona, /Terminal został zamknięty/);
   wynik("zamknięcie przyciskiem: usługa dostaje żądanie, ekran pokazuje komunikat", (await licznik()).terminal.zamknij.length === 1 && /Terminal został zamknięty/.test(await ekran(strona)));
   await otwarta.kontekst.close();
 }
@@ -356,7 +380,7 @@ async function scenariuszWznowienia(przegladarka) {
   wynik("powrót do terminala: pisanie działa od razu", true);
 
   const idPrzedOdswiezeniem = potem;
-  await strona.reload();
+  await przeladujZPamieciaKarty(strona);
   await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await czekajNaStan(strona, "dziala");
   await czekajNaEkran(strona, /po-powrocie/);
@@ -425,6 +449,8 @@ async function scenariuszDostepnosci(przegladarka) {
   for (const szerokosc of [1366, 400]) {
     const { kontekst, strona } = await wejdzDoTerminala(przegladarka, { szerokosc, wysokosc: szerokosc === 400 ? 800 : 900 });
     await czekajNaEkran(strona, /\$/);
+    await strona.waitForFunction(() => !/wejscie-/.test(document.querySelector("#widok").className));
+    await pauza(600);
     await strona.evaluate(axe);
     const naruszenia = await strona.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v) => v.id + " " + v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")));
     wynik(`terminal ${szerokosc} px: dostępność (axe-core)`, naruszenia.length === 0, naruszenia.join("; "));
