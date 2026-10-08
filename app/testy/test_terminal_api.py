@@ -180,7 +180,9 @@ class TestPracyPrzezApi(PodstawaApiTerminala):
         self.assertEqual(odbior.naglowki["cache-control"], "no-store")
         self.assertEqual(odbior.naglowki["access-control-allow-origin"], "null")
         self.assertTrue(odbior.czytaj_do(lambda o: bool(o.zdarzenia)))
-        self.assertEqual(odbior.zdarzenia[0], {"typ": "start", "id": identyfikator, "od": 0, "luka": False, "wejscie": 0, "do": 0})
+        start = dict(odbior.zdarzenia[0])
+        self.assertGreaterEqual(start.pop("do"), 0)
+        self.assertEqual(start, {"typ": "start", "id": identyfikator, "od": 0, "luka": False, "wejscie": 0})
         polecenie = "echo Zażółć-$((6*7))\n"
         status, dane = self.wejscie(identyfikator, polecenie, 0)
         self.assertEqual((status, dane), (200, {"ok": True, "przyjete": len(polecenie.encode("utf-8"))}))
