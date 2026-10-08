@@ -3,7 +3,8 @@
 Działa jak reszta eksploratora (`danaco-diagnostic pliki <operacja> -`, jako root). Archiwum powstaje pod nazwą tymczasową w
 katalogu docelowym i dopiero gotowe trafia na swoje miejsce, więc nie powstaje nigdy niepełny plik pod docelową nazwą. Dowiązania
 są zapisywane jako dowiązania (bez podążania za nimi), pliki specjalne są pomijane, a katalogi na innych systemach plików
-zapisują się jako puste. Limity: rozmiar danych źródłowych, liczba wpisów i czas. Konflikt nazwy jak przy kopiowaniu.
+zapisują się jako puste. Archiwum zawsze należy do konta, na którym działa program (root), z prawami 0600: zawiera treść plików
+niezależnie od ich praw, więc nie dziedziczy ani praw źródła, ani właściciela katalogu docelowego. Limity: rozmiar danych źródłowych, liczba wpisów i czas. Konflikt nazwy jak przy kopiowaniu.
 """
 
 import os
@@ -36,8 +37,7 @@ ROZSZERZENIE = ".zip"
 PIERWSZY_ROK_ZIP = 1980
 CO_ILE_SPRAWDZAC_CZAS = 64
 TYP_KATALOGU_ZIP = 0x10
-PRAWA_PRYWATNE = 0o600
-PRAWA_ZWYKLE = 0o644
+PRAWA_ARCHIWUM = 0o600
 
 
 @dataclass(frozen=True)
@@ -184,16 +184,12 @@ def spakuj(parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korzen
     wolne = os.statvfs(katalog)
     if razem + ZAPAS_MIEJSCA_B > wolne.f_bavail * wolne.f_frsize:
         raise BladPliku("brak-miejsca", f"Za mało miejsca na dysku w {katalog}, żeby spakować {os.path.basename(zrodlo)}.")
-    prawa = PRAWA_ZWYKLE if st.st_mode & 0o004 else PRAWA_PRYWATNE
     termin = time.monotonic() + LIMIT_PAKOWANIA_S
     try:
-        deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, PRAWA_PRYWATNE)
+        deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, PRAWA_ARCHIWUM)
         with os.fdopen(deskryptor, "wb") as plik:
             _zapisz_archiwum(plik, wpisy, termin)
             plik.flush()
-            wlasciciel = os.stat(katalog)
-            os.fchown(plik.fileno(), wlasciciel.st_uid, wlasciciel.st_gid)
-            os.fchmod(plik.fileno(), prawa)
             os.fsync(plik.fileno())
             rozmiar = os.fstat(plik.fileno()).st_size
         if miejsce.zamien:

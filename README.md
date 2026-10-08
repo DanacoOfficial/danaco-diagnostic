@@ -742,7 +742,7 @@ odczyty właściwości i konflikty nazw nie są zapisywane.
 - ZIP: tylko pliki i katalogi (nie dowiązania), do 2 GiB danych źródłowych, 100 000 wpisów i 15 min; limit przekroczony to odmowa (`za-duzy`,
   `limit-wpisow`, `limit-czasu`), nie archiwum obcięte. Pliki specjalne są pomijane, katalogi z innych systemów plików trafiają jako puste
   (liczone w `pominiete`). Archiwum powstaje jako `.<nazwa>.danaco-pakowanie-*` i dopiero gotowe dostaje nazwę (rozszerzenie `.zip` jest
-  dopisywane); właścicielem jest właściciel katalogu docelowego, prawa 0644, a 0600, gdy źródło nie ma odczytu dla pozostałych.
+  dopisywane); archiwum zawsze należy do konta, na którym działa program (root), z prawami 0600, bo zawiera treść plików niezależnie od ich praw; pobranie przez stronę działa nadal, bo usługa jest rootem.
 
 danaco-server nie loguje i nie pokazuje stanu przeglądarce. Plik `index.html` nie zawiera danych serwerów — tylko adresy
 usługi.

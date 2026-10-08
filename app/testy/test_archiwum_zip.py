@@ -100,12 +100,16 @@ class TestPakowaniaDoZip(PrzypadekZKatalogiem):
         self.assertEqual(drugi["wpisy"], 9)
         self.assertEqual(self.tymczasowe(), [])
 
-    def test_prawa_archiwum_zaleza_od_dostepu_zrodla(self) -> None:
-        self.spakuj(self.k + "/projekt")
-        self.assertEqual(stat.S_IMODE(os.stat(self.katalog / "projekt.zip").st_mode), 0o644)
-        os.chmod(self.zrodlo, 0o750)
-        self.spakuj(self.k + "/projekt", nazwa="prywatne.zip")
-        self.assertEqual(stat.S_IMODE(os.stat(self.katalog / "prywatne.zip").st_mode), 0o600)
+    def test_archiwum_ma_zawsze_prawa_0600_i_wlasciciela_procesu(self) -> None:
+        # Źródło i katalog docelowy czytelne dla wszystkich nie mogą otworzyć treści plików, które same chronią.
+        os.chmod(self.zrodlo, 0o755)
+        os.chmod(self.cel, 0o777)
+        os.chmod(self.zrodlo / "README.txt", 0o600)
+        self.spakuj(self.k + "/projekt", katalog=self.k + "/cel")
+        st = os.stat(self.cel / "projekt.zip")
+        self.assertEqual((stat.S_IMODE(st.st_mode), st.st_uid, st.st_gid), (0o600, os.geteuid(), os.getegid()))
+        wynik = self.spakuj(self.k + "/projekt/README.txt", nazwa="plik")
+        self.assertEqual(stat.S_IMODE(os.stat(wynik["cel"]).st_mode), 0o600)
 
     def test_konflikt_nazwy_pyta_zamienia_i_dopisuje_nazwe(self) -> None:
         (self.katalog / "projekt.zip").write_text("stare")
