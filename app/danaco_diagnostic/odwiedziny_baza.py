@@ -190,13 +190,14 @@ def polaczenie_odczytu(sciezka: Path) -> sqlite3.Connection:
 # Wizyta bez żadnej odsłony (same błędy, skanowanie ukrytych plików) to próba: nie wchodzi do wizyt żadnej klasy, a jej żądania są
 # w sumie błędów oraz w zestawieniu `proby` (liczba wizyt-prób i błędnych żądań) i `proby_robot` (to samo według nazwy programu).
 # Klasy wizyt w agregatach (kolumna `ludzie`): 1 to ludzie (wizyty bez rozpoznanego robota), 2 to wizyty niepewne (osobna liczba, nigdy
-# w sumie ludzi), 0 to roboty i reszta ruchu niebędącego ludźmi. Wizyta liczy się od pierwszej odsłony strony w każdej klasie:
+# w sumie ludzi), 3 to zalogowani użytkownicy aplikacji (osobna liczba, nie roboty), 0 to roboty i reszta ruchu niebędącego ludźmi. Wizyta liczy się od pierwszej odsłony strony w każdej klasie:
 # wizyta z samymi błędami (skaner, błędny odnośnik) to próba, a nie odwiedziny.
-KLASA_ROBOTY, KLASA_LUDZIE, KLASA_NIEPEWNI = 0, 1, 2
+KLASA_ROBOTY, KLASA_LUDZIE, KLASA_NIEPEWNI, KLASA_UZYTKOWNICY = 0, 1, 2, 3
 _FILTR_LUDZIE = {
     KLASA_LUDZIE: "w.robot IS NULL",
-    KLASA_ROBOTY: f"w.robot IS NOT NULL AND COALESCE(w.rodzaj_robota, '') <> '{agenci.RODZAJ_NIEPEWNY}'",
+    KLASA_ROBOTY: f"w.robot IS NOT NULL AND COALESCE(w.rodzaj_robota, '') NOT IN ('{agenci.RODZAJ_NIEPEWNY}', '{agenci.RODZAJ_UZYTKOWNIK_APLIKACJI}')",
     KLASA_NIEPEWNI: f"w.rodzaj_robota = '{agenci.RODZAJ_NIEPEWNY}'",
+    KLASA_UZYTKOWNICY: f"w.rodzaj_robota = '{agenci.RODZAJ_UZYTKOWNIK_APLIKACJI}'",
 }
 _GOSC = "COUNT(DISTINCT CASE WHEN w.odslon >= 1 THEN w.ip || '|' || w.agent_id END)"
 _WIZYTY = "COALESCE(SUM(CASE WHEN w.odslon >= 1 THEN 1 ELSE 0 END), 0)"
@@ -240,6 +241,7 @@ _WYMIARY_WIZYT: dict[str, tuple[str, bool]] = {
 _WYMIARY_LUDZI = ("kraj", "miasto", "firma", "zrodlo_typ", "zrodlo", "kampania", "jezyk", "wejscie", "wyjscie", "urzadzenie", "system", "przegladarka", "podejrzany")
 _WYMIARY_ROBOTOW = ("kraj", "miasto", "firma", "robot", "rodzaj_robota")
 _WYMIARY_NIEPEWNYCH = ("kraj", "miasto", "firma", "zrodlo_typ", "jezyk", "robot")
+_WYMIARY_UZYTKOWNIKOW = ("kraj", "firma")
 
 
 def przelicz_dzien(polaczenie: sqlite3.Connection, dzien: str, witryna: str) -> None:
@@ -250,7 +252,7 @@ def przelicz_dzien(polaczenie: sqlite3.Connection, dzien: str, witryna: str) -> 
         return
     polaczenie.execute("DELETE FROM agregaty WHERE dzien = ? AND witryna = ?", (dzien, witryna))
     parametry = {"od": od, "do": do, "witryna": witryna}
-    for ludzie in (KLASA_LUDZIE, KLASA_ROBOTY, KLASA_NIEPEWNI):
+    for ludzie in (KLASA_LUDZIE, KLASA_ROBOTY, KLASA_NIEPEWNI, KLASA_UZYTKOWNICY):
         filtr = f"w.witryna = :witryna AND w.poczatek >= :od AND w.poczatek < :do AND {_FILTR_LUDZIE[ludzie]}"
         liczby = f"{_WIZYTY} AS wizyty, " + _RESZTA_LICZB.format(gosc=_GOSC)
         liczby_wymiaru = "COUNT(*) AS wizyty, " + _RESZTA_LICZB.format(gosc=_GOSC)
@@ -271,7 +273,7 @@ def przelicz_dzien(polaczenie: sqlite3.Connection, dzien: str, witryna: str) -> 
                 f"FROM wizyty w WHERE {filtr} AND w.odslon = 0 GROUP BY wartosc ORDER BY bledy DESC LIMIT {MAKS_WIERSZY_NA_WYMIAR['proby_robot']}", parametry,
             ).fetchall():
                 _wstaw(polaczenie, (dzien, witryna, ludzie, "proby_robot", w["wartosc"]), w)
-        for wymiar in {KLASA_LUDZIE: _WYMIARY_LUDZI, KLASA_ROBOTY: _WYMIARY_ROBOTOW, KLASA_NIEPEWNI: _WYMIARY_NIEPEWNYCH}[ludzie]:
+        for wymiar in {KLASA_LUDZIE: _WYMIARY_LUDZI, KLASA_ROBOTY: _WYMIARY_ROBOTOW, KLASA_NIEPEWNI: _WYMIARY_NIEPEWNYCH, KLASA_UZYTKOWNICY: _WYMIARY_UZYTKOWNIKOW}[ludzie]:
             wyrazenie, z_agentem = _WYMIARY_WIZYT[wymiar]
             zlaczenie = "JOIN agenci a ON a.id = w.agent_id" if z_agentem else ""
             niepuste = f" AND {wyrazenie} IS NOT NULL" if wymiar in ("wejscie", "wyjscie", "podejrzany", "kampania") else ""

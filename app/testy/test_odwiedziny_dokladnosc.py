@@ -1,5 +1,6 @@
 """Dokładność statystyk odwiedzin: wizyty niepewne, odsłony, próby robotów, ochrona historii, źródła kampanii i właściciel."""
 
+import json
 from typing import Any
 
 from danaco_diagnostic import adresy_wlasciciela as modul_adresow
@@ -345,3 +346,36 @@ class TestRuchuWlasciciela(PodstawaDokladnosci):
         self.zbieracz(baza).cykl()
         self.assertEqual(self.rodzaje(baza), [agenci.RODZAJ_UZYTKOWNIK_APLIKACJI])
         self.assertEqual(modul_adresow.wczytaj(baza.katalog), {})
+
+
+class TestKlasZalogowanychIMaskowaniaKampanii(PodstawaDokladnosci):
+    def test_zalogowani_w_aplikacji_to_osobna_liczba_a_nie_roboty(self) -> None:
+        self.caddyfile.write_text(self.caddyfile.read_text(encoding="utf-8") + '\ndanaco-nexus.pl {\n\trespond "ok"\n}\n', encoding="utf-8")
+        t = POCZATEK
+        dopisz(self.dziennik, linia(t, ip="91.201.1.9", host="danaco-nexus.pl", uri="/api/auth/me", status=200, typ="application/json"),
+               *czlowiek(t + 1, ip="91.201.1.9", host="danaco-nexus.pl"), linia(t + 5, ip="198.51.100.7", host="danaco-nexus.pl", uri="/.env", status=404, typ=""),
+               linia(t + 6, ip="66.249.66.1", host="danaco-nexus.pl", agent="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"))
+        baza = self.baza()
+        self.zbieracz(baza, witryny=("danaco-nexus.pl",)).cykl()
+        self.zegar.teraz = float(t + 3600)
+        wynik = zapytania.przeglad(baza.polaczenie, zapytania.normalizuj({"okres": "dzis", "grupa": "wszystkie"}, self.zegar.teraz), self.zegar.teraz, 90)
+        self.assertEqual((wynik["ludzie"]["wizyty"], wynik["uzytkownicy"]["wizyty"], wynik["roboty"]["wizyty"]), (0, 1, 1))
+        self.assertNotIn(agenci.RODZAJ_UZYTKOWNIK_APLIKACJI, {p["klucz"] for p in wynik["listy_roboty"]["rodzaj_robota"]})
+        self.assertEqual(sum(p["roboty"]["wizyty"] for p in wynik["szereg"]["punkty"]), 1)
+        lista = zapytania.wizyty(baza.polaczenie, zapytania.normalizuj({"okres": "dzis", "grupa": "wszystkie", "kto": "uzytkownicy"}, self.zegar.teraz), "serwer")
+        self.assertEqual([w["ip"] for w in lista["wizyty"]], ["91.201.1.9"])
+        roboty = zapytania.wizyty(baza.polaczenie, zapytania.normalizuj({"okres": "dzis", "grupa": "wszystkie", "kto": "roboty"}, self.zegar.teraz), "serwer")
+        self.assertEqual([w["robot"] for w in roboty["wizyty"]], ["Googlebot"])
+
+    def test_nazwa_kampanii_z_adresem_email_albo_tokenem_jest_maskowana(self) -> None:
+        t = POCZATEK
+        baza = self.zbierz(
+            *czlowiek(t, ip="91.201.1.1", uri="/?utm_source=newsletter&utm_campaign=jan.kowalski%40example.pl"),
+            *czlowiek(t + 1, ip="91.201.1.2", uri="/?utm_source=<script>alert(1)</script>&utm_campaign=Ab3dE5gH7jK9mN1pQ3"),
+            *czlowiek(t + 2, ip="91.201.1.3", uri="/?utm_campaign=wiosna-2026"),
+        )
+        wizyty = {w["ip"]: (w["zrodlo"], w["kampania"]) for w in self.wizyty(baza)}
+        self.assertEqual(wizyty["91.201.1.1"], ("newsletter", ":id"))
+        self.assertEqual(wizyty["91.201.1.2"][1], ":id")
+        self.assertEqual(wizyty["91.201.1.3"], ("wiosna-2026", "wiosna-2026"))
+        self.assertNotIn("example.pl", json.dumps([tuple(w) for w in baza.polaczenie.execute("SELECT wartosc FROM agregaty")]))

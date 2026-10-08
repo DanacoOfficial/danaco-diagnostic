@@ -582,4 +582,6 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   zwijanymi pod domeną, zwinięte sekcje i lista hostów bez dziennika; `zmiany_zrodla` (Cloudflare przed e-kancelaria.app od 07.10) jako uwaga przy porównaniu okresów.
   Przebudowa na kopiach prawdziwych baz i dzienników (08.10): ludzie e-kancelaria.app 436 → 349 (szacunek audytu 340–350), danaco-lex.pl 9 → 0,
   www.danaco-group.pl 5 → 1, danaco-nexus.pl 20 → 4, nexus.mail.pl 8 → 0; migracja istniejącej bazy i zbieranie od zera dają te same agregaty. Poza repozytorium zostaje
-  dołączenie `/_o.js` do stron witryn (pomiar czasu nie działa, bo strony go nie ładują) i `format json` w Caddy dla `test.danaco-lex.pl`.
+  Poprawki po weryfikacji: dzień z dziennikiem zaczynającym się w środku doby nie jest przebudowywany (utrata danych po rotacji), dowód pośredni z kliknięcia reklamy za Cloudflare,
+  pola hierarchii tylko w kodzie (starsza wersja odrzuca nieznane pola) i przycinanie ustawień w narzędziu wydań także w obiektach zagnieżdżonych, domena nadrzędna bez aliasów,
+  walidacja aliasów i zmian źródła z pełną ścieżką pola, osobna klasa zalogowanych w aplikacji, maskowanie nazw kampanii. Poza repozytorium zostaje dołączenie `/_o.js` do stron witryn (pomiar czasu nie działa, bo strony go nie ładują) i `format json` w Caddy dla `test.danaco-lex.pl`.

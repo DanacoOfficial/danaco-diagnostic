@@ -146,6 +146,16 @@ def wyglada_na_identyfikator(segment: str) -> bool:
     )
 
 
+def maskuj_nazwe_kampanii(nazwa: str | None) -> str | None:
+    """Nazwa kampanii z adresu wejścia jest daną od osoby trzeciej: e-mail, token albo identyfikator w niej jest zastępowany znacznikiem jak w ścieżkach."""
+    return ZNACZNIK_IDENTYFIKATORA if nazwa and wyglada_na_identyfikator(nazwa) else nazwa
+
+
+def zrodlo_wizyty(odsylacz: str, uri: str, host: str) -> tuple[str, str]:
+    typ, nazwa = zrodla_ruchu.zrodlo(odsylacz, uri, host)
+    return (typ, maskuj_nazwe_kampanii(nazwa) or "") if typ == zrodla_ruchu.ZRODLO_KAMPANIA else (typ, nazwa)
+
+
 def sciezka_zadania(uri: str) -> str:
     """Ścieżka bez zapytania (wartości parametrów mogą nieść dane osobowe i tokeny), z identyfikatorami zamienionymi na „:id”."""
     sciezka = uri.split("?", 1)[0].split("#", 1)[0]
@@ -537,8 +547,8 @@ class Zbieracz:
             return
         wynik.odslony += 1
         if sesja.odslon == 0 and not sesja.zrodlo_ustawione:
-            sesja.zrodlo_typ, sesja.zrodlo = zrodla_ruchu.zrodlo(wpis.odsylacz, wpis.uri, wpis.host)
-            sesja.kampania = zrodla_ruchu.nazwa_kampanii(wpis.uri)
+            sesja.zrodlo_typ, sesja.zrodlo = zrodlo_wizyty(wpis.odsylacz, wpis.uri, wpis.host)
+            sesja.kampania = maskuj_nazwe_kampanii(zrodla_ruchu.nazwa_kampanii(wpis.uri))
             sesja.klik_reklamy = int(sesja.klik_reklamy or zrodla_ruchu.klik_reklamy(wpis.uri))
             sesja.zrodlo_ustawione = True
         sesja.odslon += 1
@@ -715,14 +725,14 @@ class Zbieracz:
 
     def _nowa_sesja(self, wpis: dzienniki.Wpis, agent: modul_agentow.Agent, agent_id: int, t: int) -> Sesja:
         lokalizacja = self.geolokalizacja.szukaj(wpis.ip) if self.geolokalizacja is not None and self.geolokalizacja.dostepna else None
-        typ_zrodla, zrodlo = zrodla_ruchu.zrodlo(wpis.odsylacz, wpis.uri, wpis.host)
+        typ_zrodla, zrodlo = zrodlo_wizyty(wpis.odsylacz, wpis.uri, wpis.host)
         robot = agent.robot
         weryfikacja = self._weryfikacja_z_pamieci(wpis.ip, robot.domeny) if robot is not None and robot.domeny else None
         sesja = Sesja(
             id=0, witryna=wpis.host, ip=wpis.ip, agent_id=agent_id, poczatek=t, koniec=t, zrodlo_ustawione=False,
             robot_agenta=(robot.nazwa, robot.rodzaj) if robot else None, asn=lokalizacja.asn if lokalizacja else None,
             zrodlo_typ=typ_zrodla, zrodlo=zrodlo, dzien_poczatku=dzien_z_czasu(t), kraj=lokalizacja.kraj if lokalizacja else None,
-            jezyk=zrodla_ruchu.jezyk(wpis.jezyk), kampania=zrodla_ruchu.nazwa_kampanii(wpis.uri), klik_reklamy=int(zrodla_ruchu.klik_reklamy(wpis.uri)),
+            jezyk=zrodla_ruchu.jezyk(wpis.jezyk), kampania=maskuj_nazwe_kampanii(zrodla_ruchu.nazwa_kampanii(wpis.uri)), klik_reklamy=int(zrodla_ruchu.klik_reklamy(wpis.uri)),
         )
         # Pobrania CSS i JS przychodzą po dokumencie, więc wizyta zaczyna jako ruch bez zasobów, a `_oznacz_zasoby` to poprawia.
         self._ustal_rodzaj(sesja)

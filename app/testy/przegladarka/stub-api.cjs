@@ -126,6 +126,7 @@ function przegladOdwiedzin(p) {
     ok: true, od: "2026-10-01", do: "2026-10-07", witryny: pusto ? [] : ["danaco-nexus.pl", "e-kancelaria.app"],
     ludzie: pusto ? zero : { wizyty: 1234, odslony: 3456, goscie: 987, odbicia: 456, czas_s: 31200, czas_n: 200, bledy: 12 },
     roboty: pusto ? zero : { wizyty: 9876, odslony: 20000, goscie: 3000, odbicia: 100, czas_s: 1, czas_n: 1, bledy: 700, proby: { wizyty: 2100, bledy: 12000 } },
+    uzytkownicy: pusto ? zero : { wizyty: 7, odslony: 9, goscie: 6, odbicia: 1, czas_s: 0, czas_n: 0, bledy: 0 },
     niepewni: pusto ? zero : { wizyty: 300, odslony: 450, goscie: 280, odbicia: 200, czas_s: 0, czas_n: 0, bledy: 0 },
     szereg: { krok: godzinowo ? "godzina" : "dzien", punkty: pusto ? [] : punktyOdwiedzin(godzinowo) },
     listy: {
@@ -141,6 +142,7 @@ function przegladOdwiedzin(p) {
       od: "2026-09-24", do: "2026-09-30", ludzie: { wizyty: 1000, odslony: 3000, goscie: 800, odbicia: 450, czas_s: 20000, czas_n: 200, bledy: 3 },
       roboty: { wizyty: 8000, odslony: 16000, goscie: 2500, odbicia: 90, czas_s: 1, czas_n: 1, bledy: 600 },
       niepewni: { wizyty: 250, odslony: 300, goscie: 230, odbicia: 150, czas_s: 0, czas_n: 0, bledy: 0 },
+      uzytkownicy: { wizyty: 5, odslony: 6, goscie: 4, odbicia: 1, czas_s: 0, czas_n: 0, bledy: 0 },
       szereg: { krok: godzinowo ? "godzina" : "dzien", punkty: punktyOdwiedzin(godzinowo).map((p, i) => ({ ...p, ludzie: { wizyty: (i * 5) % 9 + 2, odslony: p.ludzie.odslony } })) },
     },
     po_witrynach: pusto ? [] : [
@@ -162,7 +164,7 @@ function przegladOdwiedzin(p) {
     zmiany_zrodla: pusto ? [] : [{ witryna: "e-kancelaria.app", od: "2026-10-07", opis: "Od 7 października witryna jest za Cloudflare: roboty blokowane na brzegu i pliki z pamięci podręcznej nie docierają do dziennika." }],
     listy_roboty: {
       robot: lista(poz("Googlebot", "Googlebot", 300, 900), poz("Meta (AI)", "Meta (AI)", 900, 2700)),
-      rodzaj_robota: lista(poz("wyszukiwarka", "wyszukiwarka", 300, 900), poz("ruch wewnętrzny", "ruch wewnętrzny", 40, 80), poz("automat z chmury z przeglądarką", "automat z chmury z przeglądarką", 120, 300), poz("zalogowany użytkownik aplikacji", "zalogowany użytkownik aplikacji", 7, 9)),
+      rodzaj_robota: lista(poz("wyszukiwarka", "wyszukiwarka", 300, 900), poz("ruch wewnętrzny", "ruch wewnętrzny", 40, 80), poz("automat z chmury z przeglądarką", "automat z chmury z przeglądarką", 120, 300)),
       kraj: [], proby_robot: pusto ? [] : [{ klucz: "Skaner podatności", nazwa: "Skaner podatności", wizyty: 900, odslony: 0, bledy: 7000 }], blad404: lista(poz("/wp-login.php", "/wp-login.php", 50, 50)), blad_status: lista(poz("404", "404 — nie znaleziono", 6000, 6000)),
     },
     listy_niepewni: { robot: lista(poz("Zagraniczne wejście bezpośrednie", "Zagraniczne wejście bezpośrednie", 280, 420), poz("Tylko nagłówek nawigacji", "Tylko nagłówek nawigacji", 20, 30)), kraj: lista(poz("US", "Stany Zjednoczone", 120, 200)), zrodlo_typ: [] },

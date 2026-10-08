@@ -13,13 +13,13 @@ from typing import Any
 
 from . import agenci
 from .kraje import NAZWY_JEZYKOW, NAZWY_KRAJOW, NAZWY_MIAST_POLSKICH, nazwa_kraju, nazwa_miasta
-from .odwiedziny_baza import KLASA_LUDZIE, KLASA_NIEPEWNI, KLASA_ROBOTY, dni_zakresu, dzien_z_czasu, granica_szczegolow, poczatek_dnia
+from .odwiedziny_baza import KLASA_LUDZIE, KLASA_NIEPEWNI, KLASA_ROBOTY, KLASA_UZYTKOWNICY, dni_zakresu, dzien_z_czasu, granica_szczegolow, poczatek_dnia
 from .odwiedziny_domeny import GRUPA_ALIASY, GRUPA_TECHNICZNE, GRUPA_TESTOWE, GRUPA_USLUGI, GRUPA_WITRYNY, GRUPA_ZAPARKOWANE
 from .uwierzytelnianie import BladAkcji
 
 OKRESY = ("dzis", "wczoraj", "7", "30", "90", "wlasny")
 GRUPY_WIDOKU = ("witryny", "uslugi", "testowe", "techniczne", "zaparkowane", "wszystkie")
-KTO = ("ludzie", "niepewni", "roboty", "proby", "wszyscy")
+KTO = ("ludzie", "niepewni", "uzytkownicy", "roboty", "proby", "wszyscy")
 # Grupy hostów objęte liczbami zbiorczymi wybranego zakresu: witryny razem z aliasami, a „wszystkie” to witryny i usługi (bez testowych i technicznych).
 GRUPY_ZAKRESU = {
     "witryny": (GRUPA_WITRYNY, GRUPA_ALIASY), "uslugi": (GRUPA_USLUGI,), "testowe": (GRUPA_TESTOWE,), "techniczne": (GRUPA_TECHNICZNE,),
@@ -218,7 +218,7 @@ def szereg(polaczenie: sqlite3.Connection | None, lista: list[str], od: str, do:
         for w in polaczenie.execute(zapytanie, ("godzina" if godzinowy else "razem", od, do, *lista)).fetchall():
             klucz = f"{w['dzien']} {w['wartosc']}" if godzinowy else w["dzien"]
             if klucz in punkty:
-                if w["ludzie"] == KLASA_NIEPEWNI:
+                if w["ludzie"] in (KLASA_NIEPEWNI, KLASA_UZYTKOWNICY):
                     continue
                 cel = punkty[klucz]["ludzie" if w["ludzie"] else "roboty"]
                 cel["wizyty"] += int(w["wizyty"])
@@ -235,10 +235,12 @@ def poprzedni_okres(od: str, do: str) -> tuple[str, str]:
     return (koniec - timedelta(days=dni - 1)).isoformat(), koniec.isoformat()
 
 
-def _liczby_okresu(polaczenie: sqlite3.Connection, lista: list[str], od: str, do: str, teraz: float, retencja_dni: int) -> tuple[dict[str, int], dict[str, int], dict[str, int]]:
+def _liczby_okresu(
+    polaczenie: sqlite3.Connection, lista: list[str], od: str, do: str, teraz: float, retencja_dni: int,
+) -> tuple[dict[str, int], dict[str, int], dict[str, int], dict[str, int]]:
     ludzie = _sumy_razem(polaczenie, lista, od, do, KLASA_LUDZIE)
     ludzie["goscie"] = _unikalni_ludzie(polaczenie, lista, od, do, teraz, retencja_dni)
-    return ludzie, _sumy_razem(polaczenie, lista, od, do, KLASA_ROBOTY), _sumy_razem(polaczenie, lista, od, do, KLASA_NIEPEWNI)
+    return ludzie, _sumy_razem(polaczenie, lista, od, do, KLASA_ROBOTY), _sumy_razem(polaczenie, lista, od, do, KLASA_NIEPEWNI), _sumy_razem(polaczenie, lista, od, do, KLASA_UZYTKOWNICY)
 
 
 def _proby(polaczenie: sqlite3.Connection, lista: list[str], od: str, do: str) -> dict[str, int]:
@@ -329,17 +331,17 @@ def zmiany_zrodla_okresu(zmiany: tuple[tuple[str, ...], ...], lista: list[str], 
 def przeglad(polaczenie: sqlite3.Connection, parametry: dict[str, Any], teraz: float, retencja_dni: int, zmiany_zrodla: tuple[tuple[str, ...], ...] = ()) -> dict[str, Any]:
     lista = hosty(polaczenie, parametry)
     od, do = parametry["od"], parametry["do"]
-    ludzie, roboty, niepewni = _liczby_okresu(polaczenie, lista, od, do, teraz, retencja_dni)
+    ludzie, roboty, niepewni, uzytkownicy = _liczby_okresu(polaczenie, lista, od, do, teraz, retencja_dni)
     roboty["proby"] = _proby(polaczenie, lista, od, do)
     pod, pdo = poprzedni_okres(od, do)
-    poprzedni_ludzie, poprzednie_roboty, poprzedni_niepewni = _liczby_okresu(polaczenie, lista, pod, pdo, teraz, retencja_dni)
+    poprzedni_ludzie, poprzednie_roboty, poprzedni_niepewni, poprzedni_uzytkownicy = _liczby_okresu(polaczenie, lista, pod, pdo, teraz, retencja_dni)
     wszystkie = po_witrynach(polaczenie, [w["host"] for w in polaczenie.execute("SELECT host FROM witryny ORDER BY host")], od, do, teraz, retencja_dni)
     w_zakresie = set(lista)
     return {
-        "ok": True, "od": od, "do": do, "witryny": lista, "ludzie": ludzie, "roboty": roboty, "niepewni": niepewni,
+        "ok": True, "od": od, "do": do, "witryny": lista, "ludzie": ludzie, "roboty": roboty, "niepewni": niepewni, "uzytkownicy": uzytkownicy,
         "szereg": szereg(polaczenie, lista, od, do),
         "poprzedni": {
-            "od": pod, "do": pdo, "ludzie": poprzedni_ludzie, "roboty": poprzednie_roboty, "niepewni": poprzedni_niepewni,
+            "od": pod, "do": pdo, "ludzie": poprzedni_ludzie, "roboty": poprzednie_roboty, "niepewni": poprzedni_niepewni, "uzytkownicy": poprzedni_uzytkownicy,
             "szereg": szereg(polaczenie, lista, pod, pdo),
         },
         "po_witrynach": [w for w in wszystkie if w["host"] in w_zakresie],
@@ -457,7 +459,7 @@ def _scal_poprzedni(wyniki: list[dict[str, Any]]) -> dict[str, Any] | None:
     roboty["proby"] = _suma_prob(wyniki)
     return {
         "od": pierwszy["od"], "do": pierwszy["do"], "ludzie": _suma_liczb(wyniki, "ludzie"), "roboty": roboty,
-        "niepewni": _suma_liczb(wyniki, "niepewni"), "szereg": _scal_szereg(wyniki),
+        "niepewni": _suma_liczb(wyniki, "niepewni"), "uzytkownicy": _suma_liczb(wyniki, "uzytkownicy"), "szereg": _scal_szereg(wyniki),
     }
 
 
@@ -479,7 +481,7 @@ def scal_przeglad(wyniki: list[dict[str, Any]]) -> dict[str, Any]:
     """Sumuje przeglądy z kilku serwerów; goście z różnych serwerów są różnymi gośćmi (witryna leży na jednym serwerze)."""
     pierwszy = wyniki[0]
     scalone: dict[str, Any] = {"ok": True, "od": pierwszy["od"], "do": pierwszy["do"], "witryny": sorted({h for w in wyniki for h in w["witryny"]})}
-    for grupa in ("ludzie", "roboty", "niepewni"):
+    for grupa in ("ludzie", "roboty", "niepewni", "uzytkownicy"):
         scalone[grupa] = _suma_liczb(wyniki, grupa)
     scalone["roboty"]["proby"] = _suma_prob(wyniki)
     scalone["szereg"] = _scal_szereg(wyniki)
@@ -528,7 +530,8 @@ def _warunki_wizyt(lista: list[str], parametry: dict[str, Any]) -> tuple[str, li
     argumenty: list[Any] = [*lista, poczatek_dnia(parametry["od"]), poczatek_dnia(_nastepny(parametry["do"]))]
     warunki.append({
         "ludzie": "w.robot IS NULL AND w.odslon >= 1", "niepewni": f"w.rodzaj_robota = '{agenci.RODZAJ_NIEPEWNY}' AND w.odslon >= 1",
-        "roboty": f"w.robot IS NOT NULL AND COALESCE(w.rodzaj_robota, '') <> '{agenci.RODZAJ_NIEPEWNY}' AND w.odslon >= 1",
+        "uzytkownicy": f"w.rodzaj_robota = '{agenci.RODZAJ_UZYTKOWNIK_APLIKACJI}' AND w.odslon >= 1",
+        "roboty": f"w.robot IS NOT NULL AND COALESCE(w.rodzaj_robota, '') NOT IN ('{agenci.RODZAJ_NIEPEWNY}', '{agenci.RODZAJ_UZYTKOWNIK_APLIKACJI}') AND w.odslon >= 1",
         "proby": "w.robot IS NOT NULL AND w.odslon = 0", "wszyscy": "(w.robot IS NOT NULL OR w.odslon >= 1)",
     }[parametry["kto"]])
     if parametry.get("kraj"):
@@ -663,7 +666,7 @@ def pusty_przeglad(od: str, do: str, powod: str) -> dict[str, Any]:
     """Przegląd serwera, który nie zbiera odwiedzin albo jeszcze nie ma bazy: same zera w tym samym kształcie."""
     return {
         "ok": True, "od": od, "do": do, "witryny": [], "ludzie": dict.fromkeys(LICZBY, 0),
-        "roboty": {**dict.fromkeys(LICZBY, 0), "proby": {"wizyty": 0, "bledy": 0}}, "niepewni": dict.fromkeys(LICZBY, 0),
+        "roboty": {**dict.fromkeys(LICZBY, 0), "proby": {"wizyty": 0, "bledy": 0}}, "niepewni": dict.fromkeys(LICZBY, 0), "uzytkownicy": dict.fromkeys(LICZBY, 0),
         "szereg": szereg(None, [], od, do), "listy": {w: [] for w in WYMIARY_LUDZI}, "listy_roboty": {w: [] for w in WYMIARY_ROBOTOW},
         "listy_niepewni": {w: [] for w in WYMIARY_NIEPEWNYCH}, "poprzedni": None, "po_witrynach": [], "hierarchia": [], "zmiany_zrodla": [], "powod": powod,
     }

@@ -3155,9 +3155,10 @@ async function scenariuszOdwiedzin(przegladarka) {
     && fakty["Najczęstsza fraza z Google"] === "kancelaria online · 10 kliknięć" && fakty["Odsetek telefonów"] === "42%", JSON.stringify(fakty));
   wynik("odwiedziny: karta stoi nad liczbami", await strona.evaluate(() => document.querySelector(".karta-wazne").getBoundingClientRect().top < document.querySelector(".statystyki").getBoundingClientRect().top));
   const opisLiczby = await strona.locator(".statystyka").first().getAttribute("data-opis");
-  wynik("odwiedziny: dymek liczby „Odwiedziny” wylicza, czego nie liczymy", /Niepewne wizyty \(300\) są osobno\. Nie liczymy: ruch własny 40, zalogowani użytkownicy aplikacji 7, centra danych 0, automaty z chmury z przeglądarką 120, prawdopodobne automaty 0, pozostałe roboty i programy 9\s?709/i.test(opisLiczby), opisLiczby);
+  wynik("odwiedziny: dymek liczby „Odwiedziny” wylicza, czego nie liczymy", /Niepewne wizyty \(300\) są osobno\. Zalogowani w aplikacji \(7\) też\. Nie liczymy: ruch własny 40, centra danych 0, automaty z chmury z przeglądarką 120, prawdopodobne automaty 0, pozostałe roboty i programy 9\s?716/i.test(opisLiczby), opisLiczby);
   await strona.locator(".co-liczymy summary").click();
-  wynik("odwiedziny: rozwinięcie „Co liczymy jako ludzi?” pokazuje liczby każdej grupy", (await strona.locator(".co-liczymy li").count()) === 6 && /Ruch własny[^:]*: 40 wizyt/.test(await strona.locator(".co-liczymy").innerText()) && /Niepewne, osobno: 300 wizyt/.test(await strona.locator(".co-liczymy").innerText()));
+  wynik("odwiedziny: rozwinięcie „Co liczymy jako ludzi?” pokazuje liczby każdej grupy", (await strona.locator(".co-liczymy li").count()) === 5 && /Ruch własny[^:]*: 40 wizyt/.test(await strona.locator(".co-liczymy").innerText()) && /Niepewne, osobno: 300 wizyt/.test(await strona.locator(".co-liczymy").innerText())
+    && /Zalogowani w aplikacji, osobno: 7 wizyt/.test(await strona.locator(".co-liczymy").innerText()));
   wynik("odwiedziny: na szerokim ekranie filtry nie są zwinięte", (await strona.locator(".filtry-zwijane").count()) === 0);
   const tabelaWitryn = (await strona.locator("#tabela-odw-witryny tbody tr").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
   wynik("odwiedziny: zestawienie witryn pokazuje odwiedziny, gości i odsłony obok siebie", tabelaWitryn.length === 3 && /danaco-nexus\.pl.*800.*600.*2.?400/.test(tabelaWitryn[0]) && /e-kancelaria\.app.*434.*387/.test(tabelaWitryn[1]), tabelaWitryn.join(" || "));
@@ -3428,7 +3429,7 @@ async function scenariuszOdwiedzinHierarchii(przegladarka) {
   await naZywo(strona);
   await strona.locator("#tabela-odw-witryny").waitFor({ timeout: 8000 });
   const wiersze = (await strona.locator("#tabela-odw-witryny tbody tr").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
-  wynik("hierarchia: główna tabela ma tylko witryny z dziennikiem i domenę usług bez witryny", wiersze.length === 3 && /^danaco-nexus\.pl/.test(wiersze[0]) && /^e-kancelaria\.app/.test(wiersze[1]) && /^example\.org domena bez witryny, tylko usługi/.test(wiersze[2]), wiersze.join(" || "));
+  wynik("hierarchia: główna tabela ma tylko witryny z dziennikiem i domenę usług bez witryny", wiersze.length === 3 && /^danaco-nexus\.pl/.test(wiersze[0]) && /^e-kancelaria\.app/.test(wiersze[1]) && /^example\.org domena bez witryny, tylko usługi Usługi: 1\s*$/.test(wiersze[2]), wiersze.join(" || "));
   wynik("hierarchia: alias jest doliczony do witryny głównej i nie ma własnego wiersza", /razem z: www\.danaco-nexus\.pl/.test(wiersze[0]) && !wiersze.some((w) => /^www\.danaco-nexus\.pl/.test(w)) && /800/.test(wiersze[0]), wiersze[0]);
   wynik("hierarchia: usługi domeny są zwiniętym wierszem pod domeną", (await strona.locator("#tabela-odw-witryny details.uslugi-domeny").count()) === 2 && (await strona.locator("#tabela-odw-witryny details.uslugi-domeny[open]").count()) === 0);
   await strona.locator("#tabela-odw-witryny details.uslugi-domeny summary").first().click();
@@ -3459,7 +3460,7 @@ async function scenariuszOdwiedzinHierarchii(przegladarka) {
   await przejdz(strona, "#/odwiedziny/wizyty");
   await strona.locator("#tabela-wizyty").waitFor({ timeout: 8000 });
   const kto = await strona.locator('[aria-label="Kto"] button').allTextContents();
-  wynik("hierarchia: lista wizyt ma filtry „Niepewni” i „Próby”", kto.join("|") === "Ludzie|Niepewni|Roboty|Próby|Wszyscy", kto.join("|"));
+  wynik("hierarchia: lista wizyt ma filtry „Niepewni” i „Próby”", kto.join("|") === "Ludzie|Niepewni|Zalogowani|Roboty|Próby|Wszyscy", kto.join("|"));
   wynik("hierarchia: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
