@@ -17,6 +17,10 @@ TYP_EDYTORA = "text/javascript; charset=utf-8"
 PLIK_LICENCJI_EDYTORA = Path("szablon") / "edytor" / "licencje.txt"
 ADRES_LICENCJI_EDYTORA = "/edytor-licencje.txt"
 TYP_LICENCJI_EDYTORA = "text/plain; charset=utf-8"
+PLIK_TERMINALA = Path("szablon") / "terminal" / "terminal.js"
+ADRES_TERMINALA = "/terminal.js"
+PLIK_LICENCJI_TERMINALA = Path("szablon") / "terminal" / "licencje.txt"
+ADRES_LICENCJI_TERMINALA = "/terminal-licencje.txt"
 ZNACZNIK_WERSJI = "{{WERSJA}}"
 PLIKI = {
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
@@ -34,11 +38,18 @@ class Aplikacja:
         self.katalog = katalog_aplikacji / KATALOG
         self.plik_edytora = katalog_aplikacji / PLIK_EDYTORA
         self.plik_licencji = katalog_aplikacji / PLIK_LICENCJI_EDYTORA
+        self.plik_terminala = katalog_aplikacji / PLIK_TERMINALA
+        self.plik_licencji_terminala = katalog_aplikacji / PLIK_LICENCJI_TERMINALA
 
     def edytor(self, licencje: bool = False) -> tuple[bytes, str]:
         """Pakiet edytora kodu (albo teksty licencji bibliotek w nim zawartych), ładowany przez stronę dopiero przy otwarciu pliku;
         treść i skrót SHA-256 do nagłówka ETag."""
         tresc = (self.plik_licencji if licencje else self.plik_edytora).read_bytes()
+        return tresc, hashlib.sha256(tresc).hexdigest()
+
+    def terminal(self, licencje: bool = False) -> tuple[bytes, str]:
+        """Pakiet terminala (xterm.js) albo teksty licencji jego bibliotek; ładowany przez stronę dopiero przy otwarciu terminala."""
+        tresc = (self.plik_licencji_terminala if licencje else self.plik_terminala).read_bytes()
         return tresc, hashlib.sha256(tresc).hexdigest()
 
     def odczytaj(self, sciezka: str) -> tuple[bytes, str] | None:

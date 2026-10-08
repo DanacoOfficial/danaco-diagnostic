@@ -790,6 +790,19 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
         pakiet = self.zapytanie("GET", "/edytor.js")[2].decode("utf-8")
         self.assertIn("/edytor-licencje.txt", pakiet[:400])
 
+    def test_pakiet_terminala_jawny_z_etagiem_i_licencjami(self) -> None:
+        status, naglowki, tresc = self.zapytanie("GET", "/terminal.js")
+        self.assertEqual(status, 200)
+        self.assertTrue(naglowki["content-type"].startswith("text/javascript"), naglowki["content-type"])
+        self.assertEqual((naglowki["cache-control"], naglowki["x-content-type-options"]), ("no-cache", "nosniff"))
+        self.assertEqual(tresc, (KATALOG_APLIKACJI / "szablon" / "terminal" / "terminal.js").read_bytes())
+        self.assertIn("DanacoTerminal", tresc.decode("utf-8"))
+        self.assertIn("/terminal-licencje.txt", tresc.decode("utf-8")[:400])
+        self.assertEqual(self.zapytanie("GET", "/terminal.js", naglowki={"If-None-Match": naglowki["etag"]})[0], 304)
+        status, naglowki, licencje = self.zapytanie("GET", "/terminal-licencje.txt")
+        self.assertEqual((status, naglowki["cache-control"]), (200, "no-cache"))
+        self.assertIn(b"@xterm/xterm 6.0.0 (MIT)", licencje)
+
     def test_limit_zapisu_jest_mniejszy_niz_limit_bramy(self) -> None:
         self.assertLess(serwer.MAKS_TRESC_ZAPISU_B, 12 * 1000 * 1000)
 

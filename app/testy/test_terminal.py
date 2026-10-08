@@ -1,0 +1,436 @@
+"""Terminal w przeglądarce: prawdziwe PTY z powłoką próbną, limity, wznawianie wyjścia, nadzór sesji, bezczynności i rozłączenia."""
+
+import base64
+import os
+import re
+import threading
+import time
+from typing import Any
+from unittest import mock
+
+from danaco_diagnostic import terminal
+from danaco_diagnostic.dziennik import Dziennik
+from danaco_diagnostic.terminal import Terminale
+from danaco_diagnostic.uwierzytelnianie import BladAkcji
+
+from .podstawa import FalszywyZegar, PrzypadekZKatalogiem, ustawienia_probne
+from .test_uwierzytelnianie import PodstawaUwierzytelniania, zaloguj
+
+POWLOKA = ["/bin/sh"]
+
+
+class Zbieracz:
+    """Czyta strumień terminala w osobnym wątku, tak jak robi to połączenie ze stroną."""
+
+    def __init__(self, strumien: Any) -> None:
+        self.strumien = strumien
+        self.zdarzenia: list[dict[str, Any]] = []
+        self.dane = bytearray()
+        self.zmiana = threading.Condition()
+        self.watek = threading.Thread(target=self._czytaj, daemon=True)
+        self.watek.start()
+
+    def _czytaj(self) -> None:
+        for zdarzenie in self.strumien:
+            if zdarzenie is None:
+                continue
+            with self.zmiana:
+                self.zdarzenia.append(zdarzenie)
+                if zdarzenie["typ"] == "dane":
+                    self.dane += base64.b64decode(zdarzenie["b"])
+                self.zmiana.notify_all()
+
+    def czekaj(self, warunek: Any, limit_s: float = 10.0) -> bool:
+        koniec = time.monotonic() + limit_s
+        with self.zmiana:
+            while not warunek(self):
+                pozostalo = koniec - time.monotonic()
+                if pozostalo <= 0:
+                    return False
+                self.zmiana.wait(pozostalo)
+        return True
+
+    def czekaj_na(self, bajty: bytes, limit_s: float = 10.0) -> bool:
+        return self.czekaj(lambda z: bajty in z.dane, limit_s)
+
+    def czekaj_na_wynik(self, tekst: bytes, limit_s: float = 10.0) -> bool:
+        """Wynik polecenia w osobnym wierszu, a nie jego odbicie ze wpisanej linii (`echo <tekst>`)."""
+        wzorzec = re.compile(rb"(?<!echo )" + re.escape(tekst) + rb"\r\n")
+        return self.czekaj(lambda z: wzorzec.search(z.dane) is not None, limit_s)
+
+    def typy(self) -> list[str]:
+        return [z["typ"] for z in self.zdarzenia]
+
+
+class PodstawaTerminala(PodstawaUwierzytelniania):
+    def setUp(self) -> None:
+        super().setUp()
+        self.wpisy: list[tuple[int, str]] = []
+        zalozenie = mock.patch.object(terminal, "dziennik", Dziennik(wyslij=lambda p, t: self.wpisy.append((p, t))))
+        zalozenie.start()
+        self.addCleanup(zalozenie.stop)
+        self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul))
+        self.uw = self.uwierzytelnianie()
+        self.zegar_terminali = FalszywyZegar(5000.0)
+        self.polecenia: list[list[str]] = []
+        self.terminale = Terminale(lambda: self.u, self.uw, self.zegar_terminali,
+                                   polecenie=lambda serwer, identyfikator: (POWLOKA, "danaco-diagnostic-terminal-" + identyfikator),
+                                   uruchom_polecenie=lambda argv, limit: (self.polecenia.append(argv) or (0, "")))
+        self.addCleanup(self.terminale.zatrzymaj)
+        self.sesja = zaloguj(self.uw)
+
+    def otworz(self, sesja: str | None = None, kolumny: int = 100, wiersze: int = 30) -> str:
+        return self.terminale.otworz("danaco-nexus", kolumny, wiersze, sesja or self.sesja, "10.0.0.1")["id"]
+
+    def zbieraj(self, identyfikator: str, od: int = 0) -> Zbieracz:
+        zbieracz = Zbieracz(self.terminale.strumien(identyfikator, self.sesja, od))
+        self.addCleanup(zbieracz.strumien.close)
+        return zbieracz
+
+    def wpisz(self, identyfikator: str, tekst: str, polozenie: int) -> int:
+        return self.terminale.wejscie(identyfikator, self.sesja, polozenie, tekst.encode("utf-8"))
+
+    def kod(self, funkcja: Any, *argumenty: Any) -> str:
+        with self.assertRaises(BladAkcji) as kontekst:
+            funkcja(*argumenty)
+        return kontekst.exception.kod
+
+    def koniec(self, identyfikator: str) -> dict[str, Any]:
+        p = self.terminale._przebiegi[identyfikator]
+        with p.warunek:
+            self.assertTrue(p.warunek.wait_for(lambda: p.koniec is not None, 10), "terminal nie zakończył się na czas")
+            wynik = dict(p.koniec or {})
+        koniec = time.monotonic() + 5
+        while time.monotonic() < koniec and not p.zapisano_zamkniecie:
+            time.sleep(0.02)
+        return wynik
+
+    def proces_zyje(self, pid: int) -> bool:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        return True
+
+
+class TestPracyTerminala(PodstawaTerminala):
+    def test_polecenie_i_polskie_znaki_przechodza_przez_pty(self) -> None:
+        identyfikator = self.otworz()
+        zbieracz = self.zbieraj(identyfikator)
+        przyjete = self.wpisz(identyfikator, "echo Zażółć gęślą jaźń\n", 0)
+        self.assertEqual(przyjete, len("echo Zażółć gęślą jaźń\n".encode("utf-8")))
+        self.assertTrue(zbieracz.czekaj_na_wynik("Zażółć gęślą jaźń".encode("utf-8")), bytes(zbieracz.dane))
+        self.assertEqual(zbieracz.zdarzenia[0]["typ"], "start")
+
+    def test_powtorzone_wejscie_nie_wpisuje_sie_drugi_raz(self) -> None:
+        identyfikator = self.otworz()
+        zbieracz = self.zbieraj(identyfikator)
+        self.wpisz(identyfikator, "echo jeden-raz-$((40+2))\n", 0)
+        self.assertEqual(self.wpisz(identyfikator, "echo jeden-raz-$((40+2))\n", 0), len(b"echo jeden-raz-$((40+2))\n"))
+        self.wpisz(identyfikator, "echo koniec-znacznik\n", len(b"echo jeden-raz-$((40+2))\n"))
+        self.assertTrue(zbieracz.czekaj_na_wynik(b"koniec-znacznik"))
+        self.assertEqual(bytes(zbieracz.dane).count(b"\r\njeden-raz-42\r\n"), 1)
+
+    def test_luka_w_wejsciu_jest_odrzucona(self) -> None:
+        identyfikator = self.otworz()
+        self.assertEqual(self.kod(self.terminale.wejscie, identyfikator, self.sesja, 5, b"x"), "zle-zadanie")
+        self.assertEqual(self.kod(self.terminale.wejscie, identyfikator, self.sesja, -1, b"x"), "zle-zadanie")
+        self.assertEqual(self.kod(self.terminale.wejscie, identyfikator, self.sesja, 0, b"x" * (terminal.MAKS_WEJSCIE_B + 1)), "zle-zadanie")
+
+    def test_zmiana_rozmiaru_dochodzi_do_powloki(self) -> None:
+        identyfikator = self.otworz(kolumny=100, wiersze=30)
+        zbieracz = self.zbieraj(identyfikator)
+        przyjete = self.wpisz(identyfikator, "stty size\n", 0)
+        self.assertTrue(zbieracz.czekaj_na_wynik(b"30 100"), bytes(zbieracz.dane))
+        self.terminale.rozmiar(identyfikator, self.sesja, 132, 41)
+        self.wpisz(identyfikator, "stty size\n", przyjete)
+        self.assertTrue(zbieracz.czekaj_na_wynik(b"41 132"), bytes(zbieracz.dane))
+        self.assertEqual(self.kod(self.terminale.rozmiar, identyfikator, self.sesja, 10, 30), "zle-zadanie")
+        self.assertEqual(self.kod(self.terminale.rozmiar, identyfikator, self.sesja, 100, 500), "zle-zadanie")
+        self.assertEqual(self.kod(self.terminale.rozmiar, identyfikator, self.sesja, "100", 30), "zle-zadanie")
+
+    def test_ctrl_c_przerywa_dzialajace_polecenie(self) -> None:
+        identyfikator = self.otworz()
+        zbieracz = self.zbieraj(identyfikator)
+        przyjete = self.wpisz(identyfikator, "sleep 300\n", 0)
+        time.sleep(0.3)
+        przyjete = self.wpisz(identyfikator, "\x03", przyjete)
+        self.wpisz(identyfikator, "echo po-przerwaniu\n", przyjete)
+        self.assertTrue(zbieracz.czekaj_na_wynik(b"po-przerwaniu"), bytes(zbieracz.dane))
+
+    def test_wyjscie_powloki_konczy_terminal_z_kodem(self) -> None:
+        identyfikator = self.otworz()
+        zbieracz = self.zbieraj(identyfikator)
+        self.wpisz(identyfikator, "exit 3\n", 0)
+        self.assertTrue(zbieracz.czekaj(lambda z: "koniec" in z.typy()))
+        koniec = zbieracz.zdarzenia[-1]
+        self.assertEqual((koniec["powod"], koniec["kod"]), ("zakonczony", 3))
+        self.assertIn("kod 3", koniec["komunikat"])
+        self.assertEqual(self.kod(self.terminale.wejscie, identyfikator, self.sesja, 0, b"x"), "terminal-zamkniety")
+
+
+class TestWznawianiaWyjscia(PodstawaTerminala):
+    def test_nowy_strumien_wznawia_od_podanego_bajtu(self) -> None:
+        identyfikator = self.otworz()
+        pierwszy = self.zbieraj(identyfikator)
+        self.wpisz(identyfikator, "echo pierwsza-czesc\n", 0)
+        self.assertTrue(pierwszy.czekaj_na_wynik(b"pierwsza-czesc"))
+        odebrane = len(pierwszy.dane)
+        pierwszy.strumien.close()
+        self.wpisz(identyfikator, "echo druga-czesc\n", len(b"echo pierwsza-czesc\n"))
+        drugi = self.zbieraj(identyfikator, odebrane)
+        self.assertTrue(drugi.czekaj_na_wynik(b"druga-czesc"))
+        self.assertNotIn(b"\r\npierwsza-czesc\r\n", bytes(drugi.dane))
+        self.assertEqual((drugi.zdarzenia[0]["typ"], drugi.zdarzenia[0]["od"], drugi.zdarzenia[0]["luka"]), ("start", odebrane, False))
+
+    def test_nowy_strumien_zastepuje_poprzedni(self) -> None:
+        identyfikator = self.otworz()
+        stary = self.zbieraj(identyfikator)
+        self.assertTrue(stary.czekaj(lambda z: bool(z.zdarzenia)))
+        nowy = self.zbieraj(identyfikator)
+        self.assertTrue(nowy.czekaj(lambda z: bool(z.zdarzenia)))
+        self.assertTrue(stary.czekaj(lambda z: "zastapiony" in z.typy()))
+
+    def test_odlegly_poczatek_daje_luke_gdy_bufor_przepelniony(self) -> None:
+        with mock.patch.object(terminal, "BUFOR_WYJSCIA_B", 2048), mock.patch.object(terminal, "KAWALEK_WYJSCIA_B", 512):
+            identyfikator = self.otworz()
+            self.wpisz(identyfikator, "head -c 20000 /dev/zero | tr '\\0' 'x'; echo\n", 0)
+            p = self.terminale._przebiegi[identyfikator]
+            koniec = time.monotonic() + 20
+            while time.monotonic() < koniec and p.razem < 20000:
+                time.sleep(0.05)
+            self.assertGreaterEqual(p.razem, 20000)
+            self.assertGreater(p.poczatek_bufora, 0)
+            self.assertLessEqual(len(p.bufor), 2048)
+            zbieracz = self.zbieraj(identyfikator, 0)
+            self.assertTrue(zbieracz.czekaj(lambda z: len(z.zdarzenia) > 1))
+            self.assertEqual((zbieracz.zdarzenia[0]["typ"], zbieracz.zdarzenia[0]["luka"], zbieracz.zdarzenia[0]["od"]), ("start", True, p.poczatek_bufora))
+            self.assertTrue(zbieracz.zdarzenia[1].get("luka") or zbieracz.zdarzenia[1]["o"] == p.poczatek_bufora)
+
+    def test_bledne_polozenie_wyjscia(self) -> None:
+        identyfikator = self.otworz()
+        for od in (-1, "0", None, True):
+            self.assertEqual(self.kod(self.terminale.strumien, identyfikator, self.sesja, od), "zle-zadanie", od)
+
+
+class TestLimitowIDostepu(PodstawaTerminala):
+    def test_najwyzej_trzy_terminale_na_sesje(self) -> None:
+        for _ in range(terminal.MAKS_NA_SESJE):
+            self.otworz()
+        self.assertEqual(self.kod(self.otworz), "terminal-limit")
+        self.assertEqual(self.terminale.liczba(), terminal.MAKS_NA_SESJE)
+
+    def test_zamkniecie_zwalnia_miejsce(self) -> None:
+        identyfikatory = [self.otworz() for _ in range(terminal.MAKS_NA_SESJE)]
+        self.terminale.zamknij(identyfikatory[0], self.sesja)
+        self.koniec(identyfikatory[0])
+        self.otworz()
+
+    def test_najwyzej_szesc_terminali_ogolem(self) -> None:
+        sesje = [self.sesja] + [zaloguj(self.uw, f"10.0.0.{n}") for n in range(2, 4)]
+        for numer in range(terminal.MAKS_OGOLEM):
+            self.otworz(sesje[numer // terminal.MAKS_NA_SESJE])
+        self.assertEqual(self.kod(self.otworz, sesje[2]), "terminal-limit")
+
+    def test_cudzy_terminal_jest_nieznany(self) -> None:
+        identyfikator = self.otworz()
+        inna = zaloguj(self.uw, "10.0.0.2")
+        for funkcja, argumenty in ((self.terminale.wejscie, (0, b"x")), (self.terminale.rozmiar, (100, 30)), (self.terminale.strumien, (0,)), (self.terminale.zamknij, ())):
+            self.assertEqual(self.kod(funkcja, identyfikator, inna, *argumenty), "terminal-nieznany")
+        self.assertEqual(self.kod(self.terminale.zamknij, "nie-ma-takiego", self.sesja), "terminal-nieznany")
+        self.assertEqual(self.kod(self.terminale.zamknij, None, self.sesja), "terminal-nieznany")
+
+    def test_zle_dane_otwarcia(self) -> None:
+        for serwer, kolumny, wiersze in (("", 100, 30), (None, 100, 30), ("danaco-nexus", "100", 30), ("danaco-nexus", 5, 30), ("danaco-nexus", 100, 1000), ("danaco-nexus", True, 30)):
+            with self.subTest(serwer=serwer, kolumny=kolumny, wiersze=wiersze):
+                kod = self.kod(self.terminale.otworz, serwer, kolumny, wiersze, self.sesja, "10.0.0.1")
+                self.assertIn(kod, ("zle-zadanie", "serwer-nieznany"))
+        self.assertEqual(self.kod(self.terminale.otworz, "danaco-nexus", 100, 30, None, "10.0.0.1"), "sesja-wygasla")
+        self.assertEqual(self.terminale.liczba(), 0)
+
+
+class TestNadzoru(PodstawaTerminala):
+    def test_wylogowanie_zamyka_terminal_sesji_a_cudzy_zostaje(self) -> None:
+        inna = zaloguj(self.uw, "10.0.0.2")
+        moj, cudzy = self.otworz(), self.otworz(inna)
+        zbieracz = self.zbieraj(moj)
+        self.uw.wyloguj(self.sesja)
+        self.terminale.nadzoruj()
+        self.assertEqual(self.koniec(moj)["powod"], "wylogowanie")
+        self.assertTrue(zbieracz.czekaj(lambda z: "koniec" in z.typy()))
+        self.assertIsNone(self.terminale._przebiegi[cudzy].koniec)
+
+    def test_wygasniecie_sesji_zamyka_terminal(self) -> None:
+        identyfikator = self.otworz()
+        self.zegar.przesun(3601)
+        self.zegar_terminali.przesun(3601)
+        self.terminale.nadzoruj()
+        self.assertEqual(self.koniec(identyfikator)["powod"], "wylogowanie")
+
+    def test_bezczynnosc_zamyka_terminal_a_wpisywanie_ja_odsuwa(self) -> None:
+        identyfikator = self.otworz()
+        self.zbieraj(identyfikator)
+        przyjete = 0
+        for _ in range(3):
+            self.zegar_terminali.przesun(terminal.BEZCZYNNOSC_S - 60)
+            przyjete = self.wpisz(identyfikator, "\n", przyjete)
+            self.uw.sprawdz_sesje(self.sesja, "10.0.0.1", aktywnosc=True)
+            self.zegar.przesun(terminal.BEZCZYNNOSC_S - 60)
+            self.terminale.nadzoruj()
+        self.assertIsNone(self.terminale._przebiegi[identyfikator].koniec)
+        self.zegar_terminali.przesun(terminal.BEZCZYNNOSC_S + 1)
+        self.zegar.przesun(10)
+        self.terminale.nadzoruj()
+        self.assertEqual(self.koniec(identyfikator)["powod"], "bezczynnosc")
+
+    def test_brak_polaczenia_ze_strona_zamyka_terminal_po_czasie_na_wznowienie(self) -> None:
+        identyfikator = self.otworz()
+        zbieracz = self.zbieraj(identyfikator)
+        self.assertTrue(zbieracz.czekaj(lambda z: bool(z.zdarzenia)))
+        zbieracz.strumien.close()
+        self.zegar_terminali.przesun(terminal.PONOWNE_POLACZENIE_S - 1)
+        self.terminale.nadzoruj()
+        self.assertIsNone(self.terminale._przebiegi[identyfikator].koniec)
+        nowy = self.zbieraj(identyfikator)
+        self.assertTrue(nowy.czekaj(lambda z: bool(z.zdarzenia)))
+        self.zegar_terminali.przesun(terminal.PONOWNE_POLACZENIE_S + 1)
+        self.uw.sprawdz_sesje(self.sesja, "10.0.0.1", aktywnosc=True)
+        self.terminale.nadzoruj()
+        self.assertIsNone(self.terminale._przebiegi[identyfikator].koniec, "połączony terminal nie może się zamknąć z powodu rozłączenia")
+        nowy.strumien.close()
+        self.zegar_terminali.przesun(terminal.PONOWNE_POLACZENIE_S + 1)
+        self.terminale.nadzoruj()
+        self.assertEqual(self.koniec(identyfikator)["powod"], "rozlaczenie")
+
+    def test_terminal_bez_pierwszego_polaczenia_tez_jest_zamykany(self) -> None:
+        identyfikator = self.otworz()
+        self.zegar_terminali.przesun(terminal.PONOWNE_POLACZENIE_S + 1)
+        self.terminale.nadzoruj()
+        self.assertEqual(self.koniec(identyfikator)["powod"], "rozlaczenie")
+
+    def test_dobowy_limit_czasu(self) -> None:
+        identyfikator = self.otworz()
+        self.zbieraj(identyfikator)
+        self.zegar_terminali.przesun(terminal.MAKS_CZAS_S + 1)
+        self.terminale.nadzoruj()
+        self.assertEqual(self.koniec(identyfikator)["powod"], "limit-czasu")
+
+    def test_zakonczony_terminal_znika_z_pamieci_po_czasie_zachowania(self) -> None:
+        identyfikator = self.otworz()
+        self.terminale.zamknij(identyfikator, self.sesja)
+        self.koniec(identyfikator)
+        self.zegar_terminali.przesun(terminal.ZAKONCZONY_ZACHOWANY_S + 1)
+        self.terminale.nadzoruj()
+        self.assertEqual(self.kod(self.terminale.strumien, identyfikator, self.sesja, 0), "terminal-nieznany")
+
+    def test_zatrzymanie_uslugi_zamyka_wszystkie_terminale(self) -> None:
+        identyfikatory = [self.otworz(), self.otworz()]
+        self.terminale.zatrzymaj()
+        for identyfikator in identyfikatory:
+            self.assertEqual(self.koniec(identyfikator)["powod"], "zatrzymanie-uslugi")
+
+
+class TestSprzatania(PodstawaTerminala):
+    def test_zamkniecie_konczy_powloke_i_procesy_w_tle(self) -> None:
+        identyfikator = self.otworz()
+        zbieracz = self.zbieraj(identyfikator)
+        self.wpisz(identyfikator, "sleep 301 & echo pid-tla=$!; echo pid-powloki=$$\n", 0)
+        self.assertTrue(zbieracz.czekaj(lambda z: re.search(rb"pid-powloki=\d+\r\n", z.dane) is not None), bytes(zbieracz.dane))
+        pid_tla = int(re.search(rb"pid-tla=(\d+)", zbieracz.dane).group(1))
+        pid_powloki = int(re.search(rb"pid-powloki=(\d+)", zbieracz.dane).group(1))
+        self.assertTrue(self.proces_zyje(pid_tla) and self.proces_zyje(pid_powloki))
+        self.terminale.zamknij(identyfikator, self.sesja)
+        self.koniec(identyfikator)
+        koniec = time.monotonic() + 5
+        while time.monotonic() < koniec and (self.proces_zyje(pid_tla) or self.proces_zyje(pid_powloki)):
+            time.sleep(0.05)
+        self.assertFalse(self.proces_zyje(pid_powloki), "powłoka została")
+        self.assertFalse(self.proces_zyje(pid_tla), "proces w tle został")
+
+    def test_zamkniecie_na_tym_serwerze_zatrzymuje_jednostke(self) -> None:
+        identyfikator = self.otworz()
+        self.terminale.zamknij(identyfikator, self.sesja)
+        self.koniec(identyfikator)
+        self.assertIn(["systemctl", "stop", "danaco-diagnostic-terminal-" + identyfikator + ".service"], self.polecenia)
+
+    def test_deskryptor_pty_jest_zamykany_po_zakonczeniu(self) -> None:
+        identyfikator = self.otworz()
+        p = self.terminale._przebiegi[identyfikator]
+        self.terminale.zamknij(identyfikator, self.sesja)
+        self.koniec(identyfikator)
+        koniec = time.monotonic() + 5
+        while time.monotonic() < koniec and p.master >= 0:
+            time.sleep(0.05)
+        self.assertEqual(p.master, -1)
+
+    def test_pozostalosci_po_poprzednim_uruchomieniu_sa_zatrzymywane(self) -> None:
+        wyjscie = "danaco-diagnostic-terminal-aaa.service loaded active running x\ndanaco-diagnostic-terminal-bbb.service loaded failed failed x\ninny.service loaded active running y\n"
+        terminale = Terminale(lambda: self.u, self.uw, polecenie=lambda s, i: (POWLOKA, None),
+                              uruchom_polecenie=lambda argv, limit: (self.polecenia.append(argv) or (0, wyjscie if argv[1] == "list-units" else "")))
+        self.assertEqual(terminale.zakoncz_pozostalosci(), 2)
+        self.assertEqual([a for a in self.polecenia if a[1] == "stop"], [["systemctl", "stop", "danaco-diagnostic-terminal-aaa.service"], ["systemctl", "stop", "danaco-diagnostic-terminal-bbb.service"]])
+
+
+class TestDziennikaAkcji(PodstawaTerminala):
+    def test_otwarcie_i_zamkniecie_trafiaja_do_dziennika_bez_tresci_sesji(self) -> None:
+        self.uw._sesje[self.sesja].opis = "Klucz dostępu: Laptop"
+        identyfikator = self.otworz()
+        zbieracz = self.zbieraj(identyfikator)
+        self.wpisz(identyfikator, "echo tajny-wpis-123\n", 0)
+        self.assertTrue(zbieracz.czekaj_na_wynik(b"tajny-wpis-123"))
+        self.terminale.zamknij(identyfikator, self.sesja)
+        self.koniec(identyfikator)
+        wpisy = " | ".join(tekst for _, tekst in self.wpisy)
+        self.assertNotIn("tajny-wpis-123", wpisy)
+        self.assertEqual(wpisy.count("akcja=terminal-otwarcie"), 1)
+        self.assertEqual(wpisy.count("akcja=terminal-zamkniecie"), 1)
+        self.assertIn("serwer=danaco-nexus", wpisy)
+        self.assertIn("Laptop", wpisy)
+        self.assertIn("zdarzenie=wykonanie", wpisy)
+        self.assertIn("powod", wpisy)
+        self.assertIn("czas_s", wpisy)
+        self.assertIn("zrodlo=10.0.0.1", wpisy)
+
+    def test_zamkniecie_jest_zapisane_raz_mimo_powtorzonych_zamkniec(self) -> None:
+        identyfikator = self.otworz()
+        self.terminale.zamknij(identyfikator, self.sesja)
+        self.terminale.zamknij(identyfikator, self.sesja)
+        self.koniec(identyfikator)
+        time.sleep(0.2)
+        self.assertEqual(" ".join(t for _, t in self.wpisy).count("akcja=terminal-zamkniecie"), 1)
+
+
+class TestPolecenTerminala(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        self.u = ustawienia_probne(self.katalog, sasiedzi=[
+            {"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "admin"},
+            {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin", "wylaczony": True},
+            {"serwer": "danaco-bez-ssh", "adresy": ["http://10.77.0.9:9180"]},
+        ])
+        self.terminale = Terminale(lambda: self.u, mock.Mock())
+
+    def test_ten_serwer_dziala_w_jednostce_przejsciowej_konta_admin(self) -> None:
+        argv, jednostka = self.terminale.polecenie_terminala("danaco-nexus", "abc123")
+        self.assertEqual(jednostka, "danaco-diagnostic-terminal-abc123")
+        self.assertEqual(argv[:2], ["systemd-run", "--pty"])
+        self.assertIn("--unit=danaco-diagnostic-terminal-abc123", argv)
+        self.assertEqual(argv[-5:], ["runuser", "-l", "admin", "-w", "LANG,TERM,COLORTERM"])
+        self.assertIn("--setenv=LANG=pl_PL.UTF-8", argv)
+        self.assertNotIn("sudo", argv)
+
+    def test_inny_serwer_dziala_przez_ssh_z_wymuszonym_pty(self) -> None:
+        argv, jednostka = self.terminale.polecenie_terminala("danaco-server", "abc123")
+        self.assertIsNone(jednostka)
+        self.assertEqual(argv[:6], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups"])
+        self.assertIn("-tt", argv)
+        self.assertEqual(argv[-1], "danaco-server")
+
+    def test_wylaczony_nieznany_i_bez_ssh_serwer_jest_odrzucony(self) -> None:
+        for serwer, kod in (("danaco-web", "serwer-wylaczony"), ("nie-ma-takiego", "serwer-nieznany"), ("danaco-bez-ssh", "serwer-nieznany")):
+            with self.assertRaises(BladAkcji) as kontekst:
+                self.terminale.polecenie_terminala(serwer, "abc")
+            self.assertEqual(kontekst.exception.kod, kod, serwer)
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.terminale.otworz("danaco-web", 100, 30, "klucz", "10.0.0.1")
+        self.assertEqual(kontekst.exception.kod, "serwer-wylaczony")

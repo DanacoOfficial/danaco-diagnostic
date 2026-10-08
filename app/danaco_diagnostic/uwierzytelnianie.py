@@ -538,6 +538,18 @@ class Uwierzytelnianie:
                 wpis.wygasa = teraz + BEZCZYNNOSC_SESJI_S
                 wpis.ostatnio = self._zegar_unix()
 
+    def sesja_wazna(self, klucz: str | None) -> bool:
+        """Czy sesja istnieje i nie wygasła; niczego nie przedłuża i nie sprawdza adresu (dla wątków, które pilnują sesji w tle)."""
+        with self._blokada:
+            wpis = self._sesje.get(klucz) if isinstance(klucz, str) else None
+            return wpis is not None and wpis.wygasa > self._zegar()
+
+    def opis_sesji(self, klucz: str | None) -> str:
+        """Opis urządzenia, z którego założono sesję (np. przeglądarka i system), albo pusty tekst."""
+        with self._blokada:
+            wpis = self._sesje.get(klucz) if isinstance(klucz, str) else None
+            return wpis.opis if wpis is not None else ""
+
     def wyzwanie_rejestracji(self, klucz: str | None, zrodlo: str) -> bytes:
         """Wyzwanie dodania klucza dostępu dla zalogowanej sesji."""
         self.sprawdz_sesje(klucz, zrodlo, aktywnosc=True)

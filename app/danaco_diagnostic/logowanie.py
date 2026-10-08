@@ -122,7 +122,7 @@ class Logowanie:
                 raise BladAkcji("klucz-niepoprawny", "To urządzenie nie jest dodane do profilu. Zaloguj się kodem z e-maila.")
             licznik = klucze_dostepu.zweryfikuj_logowanie(odpowiedz, wyzwanie, self.ustawienia.rp_id, self.ustawienia.adres_publiczny, zapisany)
             self.profil.uzyto(zapisany["id"], licznik)
-            sesja = self.uw.zakoncz_logowanie(token, zrodlo)
+            sesja = self.uw.zakoncz_logowanie(token, zrodlo, f"Klucz dostępu: {zapisany['nazwa']}")
         except BladAkcji as blad:
             self._zdarzenie("ostrzezenie", "logowanie", zrodlo, f"odmowa:{blad.kod}", self._opis_odmowy(blad, odpowiedz))
             raise
@@ -159,7 +159,7 @@ class Logowanie:
         token = zadanie.get("logowanie")
         try:
             self.uw.sprawdz_kod(token, zrodlo, zadanie.get("kod"))
-            sesja = self.uw.zakoncz_logowanie(token, zrodlo)
+            sesja = self.uw.zakoncz_logowanie(token, zrodlo, "Kod z e-maila")
         except BladAkcji as blad:
             self._zdarzenie("ostrzezenie", "logowanie", zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
             raise

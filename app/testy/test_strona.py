@@ -82,14 +82,24 @@ class TestGenerowania(unittest.TestCase):
         self.assertIn("img-src 'self' data:; font-src data:;", polityka)
         self.assertIn("manifest-src 'self'; worker-src 'self';", polityka)
 
-    def test_polityka_zna_skrot_pakietu_edytora_i_nie_zawiera_nic_wiecej(self) -> None:
-        pakiet = (SZABLON.parent / "edytor" / "edytor.js").read_bytes().decode("utf-8")
+    def test_polityka_zna_skroty_pakietow_edytora_i_terminala_i_nie_zawiera_nic_wiecej(self) -> None:
+        edytor = (SZABLON.parent / "edytor" / "edytor.js").read_bytes().decode("utf-8")
+        terminal = (SZABLON.parent / "terminal" / "terminal.js").read_bytes().decode("utf-8")
         polityka = re.search(r'id="polityka-tresci" content="([^"]*)"', wygeneruj(STAN_PROBNY, SZABLON)).group(1)
         skrypty = re.search(r"script-src ([^;]*)", polityka).group(1).split(" ")
-        self.assertEqual(len(skrypty), 2)
-        self.assertEqual(skrypty[1], _skrot(pakiet))
+        self.assertEqual(len(skrypty), 3)
+        self.assertEqual(skrypty[1:], [_skrot(edytor), _skrot(terminal)])
+        self.assertNotIn("unsafe-inline", polityka)
+        self.assertNotIn("unsafe-eval", polityka)
 
-    def test_bez_pakietu_edytora_polityka_ma_tylko_skrot_programu(self) -> None:
+    def test_pakiet_terminala_nie_tworzy_elementow_style_ani_atrybutu_style(self) -> None:
+        pakiet = (SZABLON.parent / "terminal" / "terminal.js").read_text(encoding="utf-8")
+        self.assertNotIn('createElement("style")', pakiet)
+        self.assertNotIn('setAttribute("style"', pakiet)
+        self.assertNotIn("eval(", pakiet)
+        self.assertNotIn("new Function", pakiet)
+
+    def test_bez_pakietow_edytora_i_terminala_polityka_ma_tylko_skrot_programu(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             szablon = Path(tmp) / "index.html"
             szablon.write_text(SZABLON.read_text(encoding="utf-8"), encoding="utf-8")

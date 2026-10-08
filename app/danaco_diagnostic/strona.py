@@ -20,6 +20,7 @@ WZORZEC_ADRESU = re.compile(r"^https?://([A-Za-z0-9.\-]+|\[[0-9A-Fa-f:]+\])(:[0-
 WZORZEC_ZASOBU = re.compile(r"zasob:([a-z0-9-]+\.(woff2|png))")
 KATALOG_ZASOBOW = "zasoby"
 NAZWA_PAKIETU_EDYTORA = Path("edytor") / "edytor.js"
+NAZWA_PAKIETU_TERMINALA = Path("terminal") / "terminal.js"
 TYPY_ZASOBOW = {"woff2": "font/woff2", "png": "image/png"}
 _pamiec_zasobow: dict[tuple[str, int, int], str] = {}
 
@@ -73,11 +74,11 @@ def wstaw_zasoby(tekst: str, katalog: Path) -> str:
     return WZORZEC_ZASOBU.sub(lambda m: _adres_zasobu(katalog, m.group(1), m.group(2)), tekst)
 
 
-def zbuduj_polityke(adresy, skrot_skryptu, skrot_stylu, skrot_edytora=None):
-    """Składa politykę treści strony: skrypt i styl tylko ze skrótem (skrypt edytora też, gdy pakiet jest w wydaniu),
+def zbuduj_polityke(adresy, skrot_skryptu, skrot_stylu, skrot_edytora=None, skrot_terminala=None):
+    """Składa politykę treści strony: skrypt i styl tylko ze skrótem (skrypty edytora i terminala też, gdy pakiety są w wydaniu),
     połączenia tylko z adresami usługi."""
     zrodla = ["'self'"] + [adres for adres in adresy if isinstance(adres, str) and WZORZEC_ADRESU.match(adres)]
-    skrypty = " ".join(s for s in (skrot_skryptu, skrot_edytora) if s)
+    skrypty = " ".join(s for s in (skrot_skryptu, skrot_edytora, skrot_terminala) if s)
     return "; ".join([
         "default-src 'none'",
         f"script-src {skrypty}",
@@ -93,21 +94,30 @@ def zbuduj_polityke(adresy, skrot_skryptu, skrot_stylu, skrot_edytora=None):
     ])
 
 
-_pamiec_edytora: dict[tuple[str, int, int], str] = {}
+_pamiec_pakietow: dict[str, tuple[tuple[int, int], str]] = {}
 
 
-def skrot_edytora(katalog_szablonu: Path) -> str | None:
-    """Skrót SHA-256 pakietu edytora (jako źródło CSP) albo None, gdy pakietu nie ma; liczony raz na zmianę pliku."""
-    sciezka = katalog_szablonu / NAZWA_PAKIETU_EDYTORA
+def skrot_pakietu(katalog_szablonu: Path, nazwa_pakietu: Path) -> str | None:
+    """Skrót SHA-256 pakietu skryptu (jako źródło CSP) albo None, gdy pakietu nie ma; liczony raz na zmianę pliku."""
+    sciezka = katalog_szablonu / nazwa_pakietu
     try:
         opis = sciezka.stat()
     except FileNotFoundError:
         return None
-    klucz = (str(sciezka), opis.st_size, opis.st_mtime_ns)
-    if klucz not in _pamiec_edytora:
-        _pamiec_edytora.clear()
-        _pamiec_edytora[klucz] = _skrot_sha256(sciezka.read_bytes().decode("utf-8"))
-    return _pamiec_edytora[klucz]
+    klucz = (opis.st_size, opis.st_mtime_ns)
+    wpis = _pamiec_pakietow.get(str(sciezka))
+    if wpis is None or wpis[0] != klucz:
+        wpis = (klucz, _skrot_sha256(sciezka.read_bytes().decode("utf-8")))
+        _pamiec_pakietow[str(sciezka)] = wpis
+    return wpis[1]
+
+
+def skrot_edytora(katalog_szablonu: Path) -> str | None:
+    return skrot_pakietu(katalog_szablonu, NAZWA_PAKIETU_EDYTORA)
+
+
+def skrot_terminala(katalog_szablonu: Path) -> str | None:
+    return skrot_pakietu(katalog_szablonu, NAZWA_PAKIETU_TERMINALA)
 
 
 def _jedno_dopasowanie(wzorzec, tekst, opis):
@@ -128,7 +138,7 @@ def wygeneruj(stan, sciezka_szablonu):
     styl = _jedno_dopasowanie(WZORZEC_STYLU, tekst, "arkusz stylów")
     polityka = _jedno_dopasowanie(WZORZEC_POLITYKI, tekst, "polityka treści")
     adresy = stan.get("adresy_strony", []) if isinstance(stan, dict) else []
-    nowa_polityka = zbuduj_polityke(adresy, _skrot_sha256(program.group(1)), _skrot_sha256(styl.group(1)), skrot_edytora(sciezka.parent))
+    nowa_polityka = zbuduj_polityke(adresy, _skrot_sha256(program.group(1)), _skrot_sha256(styl.group(1)), skrot_edytora(sciezka.parent), skrot_terminala(sciezka.parent))
     zamiany = sorted([
         (miejsce.start(2), miejsce.end(2), osadz_json(stan)),
         (polityka.start(2), polityka.end(2), nowa_polityka),

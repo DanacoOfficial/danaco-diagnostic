@@ -32,6 +32,7 @@ from .sasiedzi import Sasiedzi
 from .serwer import SerwerHTTP, SerwerHTTPGniazdo
 from .strona import Strona
 from .strony import MonitorStron, SekcjeSasiadow
+from .terminal import Terminale
 from .trend import Trend
 from .ustawienia import SCIEZKA_USTAWIEN, Ustawienia
 from .uwierzytelnianie import Uwierzytelnianie
@@ -78,6 +79,7 @@ class Usluga:
         self.odwiedziny = Odwiedziny(lambda: self.ustawienia)
         self.asystent = Asystent(lambda: self.ustawienia, self.stan_zbiorczy_json)
         self.podglady_uprawnien = PodgladyUprawnien()
+        self.terminale = Terminale(lambda: self.ustawienia, self.uwierzytelnianie)
         self.zarzadzanie_poczta = PocztaSerwerow(lambda: self.ustawienia, self.sasiedzi)
         self.zadania_serwerow = ZadaniaSerwerow(lambda: self.ustawienia)
         self.odczyty = OdczytySerwerow(lambda: self.ustawienia)
@@ -217,6 +219,8 @@ class Usluga:
         dziennik.usun_stare_pliki_akcji()
         if self.ustawienia.serwer_wydaje_polecenia:
             self.push.przygotuj()
+            if (pozostalosci := self.terminale.zakoncz_pozostalosci()):
+                dziennik.info(f"zatrzymane terminale po poprzednim uruchomieniu usługi: {pozostalosci}")
         nasluchy = [(adres, self.ustawienia.port, False) for adres in self.ustawienia.nasluch]
         for adres, port, brama in nasluchy:
             serwer = SerwerHTTP((adres, port), self, brama=brama)
@@ -243,6 +247,7 @@ class Usluga:
         """Zatrzymuje serwery, połączenia z sąsiadami i wątki; czeka (do 5 s), aż wątki skończą rozpoczętą pracę,
         żeby po powrocie nie zapisywały już plików stanu ani strony."""
         self._zatrzymaj.set()
+        self.terminale.zatrzymaj()
         self.asystent.zatrzymaj()
         self.odwiedziny.zatrzymaj()
         for serwer in self._serwery:
