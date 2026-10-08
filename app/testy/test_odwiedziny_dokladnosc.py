@@ -11,7 +11,7 @@ from danaco_diagnostic import odwiedziny_zbieranie as zbieranie_modul
 from danaco_diagnostic.odwiedziny_klasyfikacja import NAZWA_SKANERA
 from danaco_diagnostic.odwiedziny_zbieranie import czy_dokument, czy_dowod_przegladarki
 
-from .odwiedziny_pomoc import CHROME, POCZATEK, PodstawaOdwiedzin, czlowiek, dopisz, linia, wpis_z_poczatku_doby, z_naglowkami
+from .odwiedziny_pomoc import CHROME, POCZATEK, POCZATEK_DOBY, PodstawaOdwiedzin, czlowiek, dopisz, linia, wpis_z_poczatku_doby, z_naglowkami
 
 DZIEN = baza_modul.dzien_z_czasu(POCZATEK)
 OBCY_ADRES = "8.8.8.8"
@@ -255,17 +255,35 @@ class TestHistoriiPrzyZmianieWersji(PodstawaDokladnosci):
         self.assertEqual([tuple(w) for w in self.agregaty(baza, DZIEN)], przed)
         self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 1)
 
-    def test_dzien_z_dziennika_bez_wizyt_po_nowych_regulach_traci_stary_agregat(self) -> None:
+    def test_dzien_w_ktorym_dziennik_ma_wyraznie_mniej_zadan_niz_zapisala_baza_zostaje_ze_starymi_danymi(self) -> None:
+        # Dziennik ma tylko żądanie, które nowe reguły pomijają, a baza zapisała z tego dnia odsłonę: to dziura w dzienniku albo zmiana reguł; dane z bazy zostają.
         dopisz(self.dziennik, wpis_z_poczatku_doby(), linia(POCZATEK, uri="/robots.txt"))
         baza = self.baza()
         agent = baza.polaczenie.execute("INSERT INTO agenci (tekst, urzadzenie, system, przegladarka) VALUES (?, 'komputer', 'Windows', 'Chrome')", (CHROME,)).lastrowid
-        baza.polaczenie.execute("INSERT INTO wizyty (witryna, poczatek, koniec, ip, agent_id, odslon) VALUES ('example.pl', ?, ?, '203.0.113.10', ?, 1)", (POCZATEK, POCZATEK, agent))
+        baza.polaczenie.execute("INSERT INTO wizyty (witryna, poczatek, koniec, ip, agent_id, odslon, zasoby) VALUES ('example.pl', ?, ?, '203.0.113.10', ?, 1, 1)", (POCZATEK, POCZATEK, agent))
         baza_modul.przelicz_dzien(baza.polaczenie, DZIEN, "example.pl")
+        przed = [tuple(w) for w in self.agregaty(baza, DZIEN)]
         baza.polaczenie.execute("INSERT OR REPLACE INTO meta (klucz, wartosc) VALUES ('wersja_zbierania', '1')")
         baza.polaczenie.commit()
         self.zbieracz(baza).cykl()
-        self.assertEqual(self.agregaty(baza, DZIEN), [])
-        self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 0)
+        self.assertEqual([tuple(w) for w in self.agregaty(baza, DZIEN)], przed)
+        self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 1)
+
+    def test_dziura_w_dzienniku_w_srodku_dnia_nie_kasuje_dnia_z_bazy(self) -> None:
+        # Początek doby jest w dzienniku, ale reszty dnia (brak pliku) nie ma: żądań jest mniej niż 70% zapisanych w bazie.
+        granica = POCZATEK_DOBY
+        wpisy = [wpis_z_poczatku_doby(), *[w for i in range(10) for w in czlowiek(granica + 3600 + i * 600, ip=f"91.201.2.{i}")]]
+        dopisz(self.dziennik, *wpisy)
+        baza = self.baza()
+        self.zbieracz(baza).cykl()
+        przed = [tuple(w) for w in self.agregaty(baza, DZIEN)]
+        self.assertEqual(self.razem(baza, 1), 10)
+        self.dziennik.write_bytes(b"".join([wpisy[0], *wpisy[1:5]]))
+        baza.polaczenie.execute("INSERT OR REPLACE INTO meta (klucz, wartosc) VALUES ('wersja_zbierania', '1')")
+        baza.polaczenie.commit()
+        self.zbieracz(baza).cykl()
+        self.assertEqual([tuple(w) for w in self.agregaty(baza, DZIEN)], przed)
+        self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 10)
 
     def test_dzien_ktorego_dziennik_zaczyna_sie_w_srodku_dnia_zostaje_ze_starymi_danymi(self) -> None:
         dzien2 = POCZATEK + 86400
@@ -287,6 +305,22 @@ class TestHistoriiPrzyZmianieWersji(PodstawaDokladnosci):
         self.assertEqual({d: [tuple(w) for w in self.agregaty(baza, d)] for d in (pierwszy, drugi)}, przed)
         self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 5)
         self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM przebudowane_dni").fetchone()[0], 0)
+
+    def test_wizyta_z_pominietego_dnia_przechodzaca_przez_polnoc_nie_dubluje_sie_w_nastepnym_dniu(self) -> None:
+        granica = POCZATEK_DOBY + 86400
+        wpisy = [*czlowiek(granica - 7200, ip="91.201.1.1"), *czlowiek(granica - 120, ip="91.201.1.2"), *czlowiek(granica + 120, ip="91.201.1.2"), *czlowiek(granica + 3600, ip="91.201.1.3")]
+        dopisz(self.dziennik, *wpisy)
+        baza = self.baza()
+        self.zbieracz(baza).cykl()
+        nastepny = baza_modul.dzien_z_czasu(granica + 3600)
+        przed = [tuple(w) for w in self.agregaty(baza, nastepny)]
+        self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 3)
+        self.dziennik.write_bytes(b"".join(wpisy[4:]))
+        baza.polaczenie.execute("INSERT OR REPLACE INTO meta (klucz, wartosc) VALUES ('wersja_zbierania', '1')")
+        baza.polaczenie.commit()
+        self.zbieracz(baza).cykl()
+        self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 3)
+        self.assertEqual([tuple(w) for w in self.agregaty(baza, nastepny)], przed)
 
     def test_niepelny_dzien_bez_danych_w_bazie_jest_przebudowywany(self) -> None:
         dopisz(self.dziennik, *czlowiek(POCZATEK + 10 * 3600, ip="91.201.1.3"))
