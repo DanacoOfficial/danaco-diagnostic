@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 from . import WERSJA_KONTRAKTU, wersja_programu
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
+from . import asystent
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
 from .pliki_serwerow import zamknij_wyjscia
@@ -29,9 +30,10 @@ MAKS_TRESC_B = 16 * 1024
 # Zapis pliku tekstowego z eksploratora: do 2 MiB tekstu, w JSON nawet kilka razy więcej przez znaki ucieczki.
 # Brama Caddy przepuszcza w tej trasie 12 MB (12 000 000 B); limit usługi jest mniejszy, więc odmowę zawsze daje usługa z czytelnym komunikatem.
 MAKS_TRESC_ZAPISU_B = 11 * 1000 * 1000
-# Brama Caddy przepuszcza w pozostałych trasach 64 KB (65 536 B), więc pytania i nagrania asystenta mieszczą się poniżej tej granicy.
+# Brama Caddy przepuszcza w trasach asystenta pytania i mowy 64 KB (65 536 B), więc pytanie z opisem ekranu musi się w tym zmieścić;
+# nagranie do rozpoznania ma w bramie osobny limit 8 MB (8 000 000 B), a usługa przyjmuje mniej, żeby odmowę dawała ona, a nie brama.
 MAKS_TRESC_ASYSTENTA_B = 60 * 1000
-MAKS_NAGRANIA_ASYSTENTA_B = 60 * 1000
+MAKS_NAGRANIA_ASYSTENTA_B = asystent.MAKS_NAGRANIA_B
 LIMIT_WYSYLANIA_S = 600
 LIMIT_SZUKANIA_S = 60
 LIMIT_KOSZA_S = 60

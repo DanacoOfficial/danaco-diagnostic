@@ -44,7 +44,7 @@ PULS_S = 15.0
 PROBY_KONT = 6
 NAZWA_JEDNOSTKI_ASYSTENTA = "danaco-diagnostic-asystent"
 NAZWA_JEDNOSTKI_ROZPOZNAWANIA = "danaco-diagnostic-mowa-rozpoznawanie"
-MAKS_NAGRANIA_B = 8 * 1024 * 1024
+MAKS_NAGRANIA_B = 7 * 1000 * 1000
 MAKS_TEKSTU_MOWY = 1200
 MAKS_SYNTEZ_NARAZ = 2
 GRUPA_DZIENNIKA = "systemd-journal"
@@ -546,7 +546,7 @@ class Asystent:
         return {
             "ok": True, "dostepny": dostepny, "powod": powod, "aktywny": aktywny, "model": u.asystent.model, "konta": konta,
             "ostatnie_konto": self._ostatnie_konto, "mowa": {"rozpoznawanie": mowa and u.asystent.mowa.python_rozpoznawania.exists(), "synteza": mowa and u.asystent.mowa.piper.exists()},
-            "limity": {"pytanie": MAKS_PYTANIA, "tekst_ekranu": MAKS_TEKSTU_EKRANU, "nagranie_b": 60000, "tekst_mowy": MAKS_TEKSTU_MOWY},
+            "limity": {"pytanie": MAKS_PYTANIA, "tekst_ekranu": MAKS_TEKSTU_EKRANU, "nagranie_b": MAKS_NAGRANIA_B, "tekst_mowy": MAKS_TEKSTU_MOWY},
         }
 
     # --- konta Claude --------------------------------------------------------------------------------

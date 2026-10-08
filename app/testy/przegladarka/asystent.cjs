@@ -266,7 +266,7 @@ async function scenariuszGlosu(przegladarka) {
   await strona.waitForFunction(() => document.querySelector("#asystent-znaczek").getAttribute("data-faza") !== "rozpoznaje", null, { timeout: 8000 });
   await pauza(1500);
   const l = (await licznik()).asystent;
-  wynik("głos: nagranie trafia do rozpoznawania w niewielkim rozmiarze", l.rozpoznane.length === 1 && /audio\/(webm|mp4|ogg)/.test(l.rozpoznane[0].typ) && l.rozpoznane[0].rozmiar > 100 && l.rozpoznane[0].rozmiar < 60000, JSON.stringify(l.rozpoznane));
+  wynik("głos: nagranie trafia do rozpoznawania w niewielkim rozmiarze", l.rozpoznane.length === 1 && /audio\/(webm|mp4|ogg)/.test(l.rozpoznane[0].typ) && l.rozpoznane[0].rozmiar > 100 && l.rozpoznane[0].rozmiar < 200000, JSON.stringify(l.rozpoznane));
   wynik("głos: rozpoznany tekst idzie jako pytanie głosowe", l.zapytania.length === 1 && l.zapytania[0].pytanie === "Jak się ma serwer?" && l.zapytania[0].glos === true);
   wynik("głos: odpowiedź jest czytana zdanie po zdaniu głosem usługi", l.mowa.length >= 1 && l.mowa.every((t) => !/\*\*|`|<b>|akcja/.test(t)), JSON.stringify(l.mowa));
   await czekajNaFaze(strona, "slucha", 10000);

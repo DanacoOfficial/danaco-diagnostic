@@ -6,6 +6,7 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import asystent
+from danaco_diagnostic import serwer as serwer_modul
 from danaco_diagnostic.asystent import Asystent
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.ustawienia import Asystent as UstawieniaAsystenta
@@ -168,9 +169,12 @@ class TestMowyWApi(PodstawaApiAsystenta):
         self.assertTrue(proces.stdin.getvalue().endswith(b"RIFF-nagranie"))
 
     def test_rozpoznawanie_odrzuca_puste_i_za_duze_nagranie(self) -> None:
-        for tresc in (b"", b"x" * (60 * 1000 + 1)):
-            status, _, dane = self.json("POST", "/api/asystent/rozpoznaj", surowe=tresc, naglowki={**self.naglowki, "Content-Type": "audio/webm"})
-            self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+        self.assertEqual(asystent.MAKS_NAGRANIA_B, serwer_modul.MAKS_NAGRANIA_ASYSTENTA_B)
+        self.assertLess(asystent.MAKS_NAGRANIA_B, 8_000_000, "limit bramy dla tej trasy to 8 MB")
+        with mock.patch.object(serwer_modul, "MAKS_NAGRANIA_ASYSTENTA_B", 100):
+            for tresc in (b"", b"x" * 101):
+                status, _, dane = self.json("POST", "/api/asystent/rozpoznaj", surowe=tresc, naglowki={**self.naglowki, "Content-Type": "audio/webm"})
+                self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
         self.assertEqual(self.uruchamiacz.uzyte, [])
 
     def test_rozpoznawanie_z_obcego_zrodla_jest_odrzucone(self) -> None:

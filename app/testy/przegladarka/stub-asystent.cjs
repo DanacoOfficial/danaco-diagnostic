@@ -23,7 +23,7 @@ function stanAsystenta(scenariusz) {
     ok: true, dostepny, powod: dostepny ? null : "Asystent nie jest włączony na tym serwerze.", aktywny: false, model: "claude-sonnet-5",
     konta: [{ nazwa: "konto-1", odpoczywa_do: null, limit: { rodzaj: "seven_day", status: "allowed_warning", uzycie_proc: 97, reset: null } }, { nazwa: "konto-2", odpoczywa_do: null, limit: null }],
     ostatnie_konto: "konto-1", mowa: { rozpoznawanie: mowa, synteza: mowa },
-    limity: { pytanie: 4000, tekst_ekranu: 14000, nagranie_b: 60000, tekst_mowy: 1200 },
+    limity: { pytanie: 4000, tekst_ekranu: 14000, nagranie_b: 7000000, tekst_mowy: 1200 },
   };
 }
 

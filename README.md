@@ -472,7 +472,7 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `GET /api/asystent/stan` | (sesja, nie przedłuża jej) `dostepny`, `powod`, `aktywny`, `model`, `konta[]` (`nazwa`, `odpoczywa_do`, `limit`: `rodzaj`, `uzycie_proc`, `reset`), `mowa` (`rozpoznawanie`, `synteza`), `limity` |
 | `POST /api/asystent/zapytanie` | (sesja) `{"pytanie", "rozmowa"?, "glos"?, "ekran": {"trasa", "tytul", "tekst", "zaznaczenie", "okno"}}`, najwyżej 60 000 B; odpowiedź `text/event-stream`: zdarzenia `start`, `konto`, `limit`, `narzedzie`, `tekst`, `nowa-sesja`, `puls` i na końcu `koniec` (`tekst`, `propozycje[]`: `serwer`, `akcja`, `cel`, `powod`) albo `blad` (`kod`, `komunikat`); 409 `asystent-zajety`, 503 `asystent-niedostepny` |
 | `POST /api/asystent/zatrzymaj` | (sesja) przerywa trwającą odpowiedź → `zatrzymano` |
-| `POST /api/asystent/rozpoznaj` | (sesja) treść = nagranie (`audio/webm`, `audio/mp4`, `audio/ogg`, `audio/wav`), najwyżej 60 000 B → `tekst`; 409 `mowa-zajeta`, 502 `mowa-blad` |
+| `POST /api/asystent/rozpoznaj` | (sesja) treść = nagranie (`audio/webm`, `audio/mp4`, `audio/ogg`, `audio/wav`), najwyżej 7 000 000 B (brama: 8 MB) → `tekst`; 409 `mowa-zajeta`, 502 `mowa-blad` |
 | `POST /api/asystent/mowa` | (sesja) `{"tekst"}` → dźwięk `audio/wav` (głos Piper); 502 `mowa-blad` |
 | `POST /api/zadania/szczegoly` | `{"serwer", "zadanie"}` (wymaga sesji, nie przedłuża jej) → `przebiegi[]` (do 10, od najnowszego: `id`, `poczatek`, `koniec`, `czas_trwania_s`, `wynik` `sukces`/`blad`/`trwa`/`nieznany`, `opis`), `dziennik[]` (do 80 wierszy ostatniego przebiegu z maskowaniem sekretów: `czas`, `tekst`, `poziom`, `zrodlo`), `dziennik_przebieg`; na drugim serwerze przez SSH: `sudo danaco-diagnostic zadania-szczegoly '{"zadanie": …}'` |
 | `POST /api/zarzadzanie/odczyt` | `{"serwer", "odczyt", "parametry"}` (wymaga sesji, nie przedłuża jej) → dane obszaru zarządzania (`odczyt`: `konta`, `zapora`, `dziennik`, `kontener-dziennik`, `witryny`, `montowania`, `pomiar-start`, `pomiar-wynik`); na drugim serwerze przez SSH: `sudo -n danaco-diagnostic zarzadzanie-odczyt -` ze zleceniem `{"odczyt": …, "parametry": …}` na standardowym wejściu (parametry, np. szukany tekst, nie trafiają do argumentów ani dziennika sudo); `pomiar-start` trafia do dziennika akcji |
@@ -904,11 +904,13 @@ akcje z listy napraw (bez `sprawdz-dostep`, kluczy SSH i wzorca dostępu), tylko
 odrzucana po cichu. Strona pokazuje przycisk (najwyżej trzy), który otwiera okno potwierdzenia naprawy (`/api/akcje/przygotuj`, potwierdzenie, wykonanie tą samą
 drogą co zwykły przycisk). Sam asystent nie ma żadnej drogi do wykonania naprawy.
 
-**Rozmowa głosowa.** Nagranie (MediaRecorder, Opus 16 kb/s, do 25 s, żeby zmieściło się w 64 KB bramy) rozpoznaje `faster-whisper` z modelem
+**Rozmowa głosowa.** Nagranie (MediaRecorder, Opus 24 kb/s, do 60 s, około 180 KB) rozpoznaje `faster-whisper` z modelem
 `whisper-large-v3-turbo` (jednostka `danaco-diagnostic-mowa-rozpoznawanie` na koncie asystenta, ten sam silnik co w Nexusie), odpowiedź czyta Piper (`pl_PL-gosia-medium`)
 zdanie po zdaniu; gdy usługa nie czyta, odpowiedź czyta `speechSynthesis` przeglądarki. Koniec wypowiedzi wykrywa strona po ciszy (0,8 s).
-**Wymagania bramy HTTPS** (`/etc/caddy/witryny/diagnostyka.caddy`): `Permissions-Policy` musi zawierać `microphone=(self)` (dziś `microphone=()` blokuje mikrofon);
-limit treści żądania 64 KB wystarcza (pytanie z opisem ekranu do 60 000 B, nagranie do 60 000 B); odpowiedź strumieniowa nie ma `Content-Length`, więc Caddy przekazuje ją bez buforowania.
+**Wymagania bramy HTTPS** (`diagnostyka.caddy`, repozytorium `danaco-serwer-config`): `Permissions-Policy` zawiera `microphone=(self)` (bez tego przeglądarka blokuje mikrofon);
+trasa `/api/asystent/rozpoznaj` ma limit treści 8 MB (nagranie do 60 s ma ok. 180 KB; usługa przyjmuje do 7 000 000 B), a pytania i mowa (`/api/asystent/zapytanie`, `/api/asystent/mowa`)
+zostają przy 64 KB bramy: pytanie z opisem ekranu usługa przyjmuje do 60 000 B, a strona skraca tekst ekranu, aż całość się zmieści. Odpowiedź strumieniowa nie ma `Content-Length`,
+więc Caddy przekazuje ją bez buforowania (sprawdzone na prawdziwym Caddy).
 Polityka treści strony ma tylko jeden nowy wpis: `media-src blob:` (odtwarzanie przeczytanej odpowiedzi); `connect-src` bez zmian.
 
 ## Bezpieczeństwo i ryzyka

@@ -9,7 +9,7 @@ import json
 import sys
 
 MAKS_PARAMETROW_B = 4096
-MAKS_NAGRANIA_B = 8 * 1024 * 1024
+MAKS_NAGRANIA_B = 8 * 1024 * 1024  # zapas ponad limit usługi (asystent.MAKS_NAGRANIA_B): ten skrypt nie zna ustawień usługi
 
 
 def main() -> int:
