@@ -17,7 +17,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import akcje_zadan, aktualizacje, kontenery, maszyny, procesy, sesje, system, zarzadzanie_uslugami
+from . import akcje_zadan, akcje_zarzadzania, aktualizacje, kontenery, maszyny, porzadek, procesy, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
 from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, Dostep, etykieta_klucza
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
@@ -28,12 +28,12 @@ from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
 RODZAJE_AKTUALIZACJI = {akcja: rodzaj for rodzaj, akcja in aktualizacje.AKCJE_ZADAN.items()}
 AKCJE = (
-    "zakoncz-proces", *zarzadzanie_uslugami.AKCJE_USLUG, "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera",
-    "sprawdz-dostep", "zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz",
-    *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI,
+    "zakoncz-proces", "zakoncz-pozostalosci", *zarzadzanie_uslugami.AKCJE_USLUG, "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera",
+    "sprawdz-dostep", "porzadek-procesow", "zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz",
+    *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, *akcje_zarzadzania.AKCJE,
 )
-AKCJE_ODCZYTU = ("sprawdz-dostep",)
-AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel")
+AKCJE_ODCZYTU = ("sprawdz-dostep", "porzadek-procesow")
+AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", "zakoncz-pozostalosci", "przeladuj-caddy")
 POTWIERDZENIE_KLUCZY = {"wpisz": "klucze", "tekst": "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze"}
 POTWIERDZENIE_USUNIECIA_KLUCZA = {"wpisz": "usuń klucz", "tekst": "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz"}
 JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"
@@ -87,6 +87,15 @@ def _cel_proces(cel: Any) -> dict[str, Any]:
     return {"pid": pid, "start": start}
 
 
+def _cel_pozostalosci(cel: Any) -> dict[str, Any]:
+    if isinstance(cel, dict) and cel == {"wszystkie": True}:
+        return {"wszystkie": True}
+    grupa = cel.get("grupa") if isinstance(cel, dict) and set(cel) == {"grupa"} else None
+    if not isinstance(grupa, str) or not re.fullmatch(r"[A-Za-z0-9_.:@-]{1,160}", grupa):
+        raise _zle_zadanie("Pozostałości trzeba wskazać identyfikatorem grupy (grupa) albo wszystkie naraz (wszystkie: true).")
+    return {"grupa": grupa}
+
+
 def _cel_usluga(cel: Any) -> dict[str, Any]:
     if not isinstance(cel, dict) or set(cel) != {"jednostka"}:
         raise _zle_zadanie("Usługę trzeba wskazać nazwą jednostki (jednostka).")
@@ -120,6 +129,8 @@ def _cel_obcy_klucz(cel: Any) -> dict[str, Any]:
 
 WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     "zakoncz-proces": _cel_proces,
+    "zakoncz-pozostalosci": _cel_pozostalosci,
+    "porzadek-procesow": _cel_pusty,
     **dict.fromkeys(zarzadzanie_uslugami.AKCJE_USLUG, _cel_usluga),
     "zwolnij-pamiec-podreczna": _cel_pusty,
     "zatrzymaj-maszyne": _cel_maszyna,
@@ -132,6 +143,7 @@ WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     "usun-obcy-klucz": _cel_obcy_klucz,
     **dict.fromkeys(akcje_zadan.AKCJE_ZADAN, akcje_zadan.waliduj_cel),
     **dict.fromkeys(RODZAJE_AKTUALIZACJI, _cel_pusty),
+    **akcje_zarzadzania.WALIDATORY,
 }
 
 
@@ -309,6 +321,7 @@ class Akcje:
     def przygotuj_lokalnie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         przygotowanie = {
             "zakoncz-proces": self._przygotuj_proces,
+            "zakoncz-pozostalosci": self._przygotuj_pozostalosci,
             **{akcja: self._przygotowanie_uslugi(akcja) for akcja in zarzadzanie_uslugami.AKCJE_USLUG},
             "zwolnij-pamiec-podreczna": self._przygotuj_pamiec,
             "zatrzymaj-maszyne": self._przygotuj_maszyne,
@@ -320,6 +333,7 @@ class Akcje:
             "usun-obcy-klucz": self._przygotuj_usuniecie_obcego_klucza,
             **{a: partial(self._przygotuj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
             **{a: (lambda _, a=a: self._przygotuj_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
+            **{a: partial(self._przygotuj_zarzadzanie, a) for a in akcje_zarzadzania.AKCJE},
         }[akcja]
         try:
             return przygotowanie(cel)
@@ -331,6 +345,8 @@ class Akcje:
     def wykonaj_lokalnie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         wykonanie = {
             "zakoncz-proces": self._zakoncz_proces,
+            "zakoncz-pozostalosci": self._zakoncz_pozostalosci,
+            "porzadek-procesow": lambda _: {"komunikat": "Odczytano porządek procesów.", "szczegoly": self.porzadek_procesow()},
             **{akcja: self._wykonanie_uslugi(akcja) for akcja in zarzadzanie_uslugami.AKCJE_USLUG},
             "zwolnij-pamiec-podreczna": lambda _: self._zwolnij_pamiec(),
             "zatrzymaj-maszyne": self._zatrzymaj_maszyne,
@@ -343,6 +359,7 @@ class Akcje:
             "usun-obcy-klucz": lambda cel: {"komunikat": self.dostep.usun_obcy_klucz(cel["konto"], cel["odcisk"])},
             **{a: partial(self._wykonaj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
             **{a: (lambda _, a=a: self._rozpocznij_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
+            **{a: partial(self._wykonaj_zarzadzanie, a) for a in akcje_zarzadzania.AKCJE},
         }[akcja]
         blokada = self._w_toku.get(akcja)
         if blokada is not None and not blokada.acquire(blocking=False):
@@ -422,6 +439,55 @@ class Akcje:
             return _wyslij_sygnaly(uchwyt, proces)
         finally:
             os.close(uchwyt)
+
+    # --- pozostałości po sesjach ---------------------------------------------------------------
+
+    def porzadek_procesow(self) -> dict[str, Any]:
+        """Grupy procesów z powiązaniem z sesjami na tym serwerze (ostatnia próbka usługi albo świeże obliczenie)."""
+        return porzadek.szczegoly(self._kontekst())
+
+    def porzadek_serwera(self, serwer: str) -> dict[str, Any]:
+        """Odczyt porządku procesów wskazanego serwera (bez tokenu i potwierdzenia, bez wpisu w dzienniku napraw)."""
+        if serwer == self.ustawienia.serwer:
+            try:
+                return self.porzadek_procesow()
+            except BladZrodla as blad:
+                raise BladAkcji("blad-wykonania", str(blad)) from blad
+        if not isinstance(serwer, str) or self.ustawienia.sasiad(serwer) is None:
+            raise BladAkcji("serwer-nieznany", f"Nie znam serwera {serwer}.")
+        odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "porzadek-procesow", "cel": {}, "tryb": "wykonaj"}, LIMIT_SPRAWDZENIA_DOSTEPU_S)
+        return _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"))["szczegoly"]
+
+    def _przygotuj_pozostalosci(self, cel: dict[str, Any]) -> dict[str, Any]:
+        k = self._kontekst(z_kontenerami=True)
+        plan = zakonczenie_grup.zbuduj_plan(k, cel)
+        podglad = zakonczenie_grup.opis_podgladu(k, plan)
+        zakonczenie_grup.zapisz_plan(k, zakonczenie_grup.klucz_celu(cel), plan.klucze)
+        liczba = liczba_z_nazwa(len(plan.procesy), "proces", "procesy", "procesów")
+        ostrzezenia = [
+            "Każdy proces dostanie najpierw prośbę o zakończenie. Jeśli nie zareaguje w ciągu 10 sekund, zostanie zakończony siłą i nie zapisze swoich danych.",
+            "Przed wykonaniem strona jeszcze raz sprawdzi, że to nadal te same procesy (numer i czas startu) i że nadal są pozostałością. Procesów żywej sesji ani chronionych usług nie ruszy.",
+        ]
+        powod_ryzyka = "to procesy po zakończonej sesji (koniec udowodniony) i nikt na nie nie czeka."
+        nazwa_celu = plan.grupy[0]["nazwa"] if len(plan.grupy) == 1 else f"{len(plan.grupy)} grup"
+        return _opis_przygotowania(
+            f"Zakończyć {liczba} ({nazwa_celu}) na serwerze {self.ustawienia.serwer}?",
+            ostrzezenia, "niskie", powod_ryzyka, "nie",
+            "Zakończonych procesów nie da się wznowić. Jeśli któryś był jednak potrzebny, trzeba uruchomić go od nowa.",
+            podglad["szczegoly"], zakonczenie_grup.potwierdzenie(len(plan.procesy)),
+        )
+
+    def _zakoncz_pozostalosci(self, cel: dict[str, Any]) -> dict[str, Any]:
+        k = self._kontekst(z_kontenerami=True)
+        zapamietany = zakonczenie_grup.pobierz_plan(k, zakonczenie_grup.klucz_celu(cel))
+        if zapamietany is None:
+            raise BladAkcji("cel-zmienil-sie", "Podgląd pozostałości wygasł albo usługa została uruchomiona od nowa. Przygotuj zakończenie jeszcze raz.")
+        plan = zakonczenie_grup.zbuduj_plan(k, cel)
+        wspolne = [p for p in plan.procesy if (p.pid, p.start) in zapamietany]
+        if not wspolne:
+            raise BladAkcji("cel-zmienil-sie", "Procesy z podglądu już nie są pozostałością albo zniknęły. Odśwież stronę.")
+        wynik = zakonczenie_grup.zakoncz_zestaw(k, wspolne)
+        return zakonczenie_grup.opis_wyniku(wynik, plan, len(plan.procesy) - len(wspolne))
 
     # --- usługi systemd ------------------------------------------------------------------------
 
@@ -561,6 +627,14 @@ class Akcje:
 
     def _wykonaj_zadanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         return akcje_zadan.wykonaj(self._kontekst(), akcja, cel)
+
+    # --- zarządzanie serwerem: konta, zapora, kontenery, Caddy ---------------------------------
+
+    def _przygotuj_zarzadzanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
+        return _opis_przygotowania(*akcje_zarzadzania.przygotuj(self._kontekst(), self.ustawienia, akcja, cel))
+
+    def _wykonaj_zarzadzanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
+        return akcje_zarzadzania.wykonaj(self._kontekst(), self.ustawienia, akcja, cel)
 
     # --- aktualizacje systemu ------------------------------------------------------------------
 

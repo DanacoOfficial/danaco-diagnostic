@@ -19,6 +19,7 @@ Konto `admin` i weryfikacja przed commitem: `cd <danaco-diagnostic>/app && /usr/
 | `podstawa.py` | wspólne pomoce: ustawienia próbne, fałszywy `/proc`, fałszywy zegar, moduł hasła z katalogu testu | admin | tak |
 | `atrapa_stalwart.py` | atrapa API Stalwarta (JMAP w pamięci) dla testów poczty bez prawdziwego serwera | admin | tak |
 | `stan_probny.py` | stan zbiorczy w kształcie kontraktu (z przypadkami brzegowymi) dla testów strony, bez zbierania z systemu | admin | tak |
+| `pomoce_zarzadzania.py` | rozpakowanie poleceń poza piaskownicą i podstawa testów obszarów zarządzania z atrapą systemu | admin | tak |
 | `test_*.py` | testy modułów pakietu `danaco_diagnostic` (jeden plik na moduł albo obszar) | admin | tak |
 | `odwiedziny_pomoc.py`, `mmdb_probny.py` | pomoce testów odwiedzin: wpisy dziennika Caddy, katalogi, baza lokalizacji próbna (zapis MMDB) | admin | tak |
 | `test_agenci.py`, `test_zrodla_ruchu.py`, `test_mmdb.py`, `test_dzienniki_caddy.py`, `test_odwiedziny_*.py`, `test_search_console.py` | testy statystyk odwiedzin: parser User-Agent, źródła i kampanie reklamowe, MMDB i aktualizacja baz, dzienniki i rotacja, wizyty, roboty, rodzaje ruchu (sieci centrów danych, ruch wewnętrzny, adresy logowania, przeglądarka bez zasobów), czas z pomiaru, czyszczenie 90 dni i skracanie WAL, zapytania (poprzedni okres, witryny, teraz na stronach), API (401 bez sesji), drugi serwer, Search Console | admin | tak |

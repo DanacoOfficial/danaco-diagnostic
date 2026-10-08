@@ -9,7 +9,9 @@ systemd: ostatni i następny przebieg, wynik, historia, dziennik), aktualizacje 
 ostatniej godziny. Po zalogowaniu (hasło właściciela i drugi krok) strona daje też naprawy z zamkniętej listy (zakończenie
 procesu, zarządzanie usługami systemd: zatrzymanie, uruchomienie, ponowne uruchomienie, start przy starcie serwera, zwolnienie pamięci podręcznej,
 zatrzymanie maszyny wirtualnej, sprawdzenie i instalacja aktualizacji, restart serwera, uruchomienie i włączanie albo wyłączanie zadań zaplanowanych),
-eksplorator plików, profil właściciela oraz dodawanie i usuwanie serwerów. Alarmy krytyczne przychodzą e-mailem.
+eksplorator plików, zarządzanie serwerem (konta i grupy, zapora UFW, przeglądarka dzienników systemowych, kontenery,
+witryny i certyfikaty Caddy, montowania i największe katalogi), profil właściciela oraz dodawanie i usuwanie serwerów. Alarmy krytyczne przychodzą e-mailem i powiadomieniem push.
+Strażnicy aplikacji (np. e-kancelaria.app) przekazują wyniki swoich kontroli przez katalog `dane/kontrole/` (rozdział „Kontrole aplikacji”).
 
 ## Kto korzysta
 - Właściciel: strona `https://diagnostyka.danaco-group.pl` z każdego urządzenia.
@@ -76,7 +78,7 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 | `#/strony/<identyfikator>` | szczegóły pozycji: stan, wykres czasu odpowiedzi, sprawdzenia z zewnątrz i z własnego serwera, przerwy z 30 dni |
 | `#/` | pulpit: kafelki serwerów z oceną („Wszystko w porządku”, „Wymaga uwagi”, „Wymaga reakcji”, „Brak łączności”), mini-miernikami i wstęgą ostatniej godziny, lista „Co wymaga uwagi” z radą, ostatnie naprawy |
 | `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 15 kafelków obszarów |
-| `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, zadania, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `aktualizacje`, `dostep`, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
+| `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, zadania, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `aktualizacje`, `dostep`, `konta`, `zapora`, `dzienniki`, `witryny`, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
 | `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `zadania/<timer>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
 | `#/odwiedziny`, `#/odwiedziny/wizyty`, `#/odwiedziny/wizyty/<serwer>:<numer>`, `#/odwiedziny/google` | statystyki odwiedzin: przegląd („Teraz na stronach” z ostatnich 30 minut, liczby ze zmianą względem poprzedniego okresu, wykres z drugim przebiegiem poprzedniego okresu, zestawienie witryn obok siebie, zestawienia z przyciskiem „Pobierz CSV”), lista wizyt z filtrami, eksportem CSV i karta wizyty, wyniki Google; filtry okresu, grupy i witryny są w adresie po `?` (np. `?okres=30&grupa=uslugi`) |
 | `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
@@ -106,18 +108,77 @@ i znaczkiem) oraz czy da się to cofnąć. Te same treści przychodzą z usługi
 | Włącz / Wyłącz przy starcie (usługa) | zmienia, czy usługa wstaje razem z serwerem; nie zmienia tego, co działa teraz | niskie; średnie przy wyłączaniu działającej usługi | tak: drugi z tych przycisków |
 | Uruchom teraz (zadanie) | uruchamia zadanie zaplanowane od razu przez systemd; krótkie kończy się w oknie, dłuższe zostaje w tle, a wynik widać na stronie zadania | niskie, średnie dla kopii zapasowych i czyszczenia kosza | nie da się zatrzymać z tej strony; harmonogram się nie zmienia |
 | Włącz zadanie, Wyłącz zadanie | `enable --now` albo `disable --now` timera; wyłączyć nie można zadań chronionych (`zadania_chronione`) ani tymczasowych | niskie (włączenie), średnie (wyłączenie) | tak: tym samym przyciskiem |
+| Zakończ pozostałość (grupa) / Zakończ wszystkie pozostałości (obszar Procesy) | pokazuje listę procesów (PID, nazwa, pamięć), prosi o wpisanie słowa „zakończ”, potem prosi o zamknięcie, po 10 s wymusza; tylko dla grup oznaczonych jako pozostałość | niskie (grupa po zakończonej sesji), średnie dla grupy z połączenia SSH | nie; zakończonych procesów nie da się wznowić |
 | Zwolnij pamięć podręczną | zapisuje dane na dysk i opróżnia pamięć podręczną plików | niskie | nie ma czego cofać; przez kilka minut wolniejsze odczyty |
 | Zatrzymaj maszynę | wymusza koniec sesji maszyny wirtualnej | niskie dla zawieszonej, średnie dla działającej | nie; zawartość maszyny znika |
 | Uruchom serwer ponownie | restart całego serwera po 15 s; odmowa, gdy trwa instalacja aktualizacji albo inny program trzyma blokadę apt | wysokie | nie; wymaga wpisania nazwy serwera |
 | Zainstaluj poprawki bezpieczeństwa (obszar Aktualizacje) | `unattended-upgrade` w tle, tylko archiwa `*-security` | niskie | nie; paczek nie wycofuje się z tej strony |
 | Zainstaluj wszystkie (obszar Aktualizacje) | `apt-get --with-new-pkgs upgrade` w tle, bez usuwania pakietów | średnie | nie |
 | Sprawdź teraz (obszar Aktualizacje) | `apt-get update` w tle, potem nowa lista | niskie | nie ma czego cofać |
+| Zablokuj konto, Odblokuj konto (obszar Konta) | blokada ustawia kontu datę wygaśnięcia w przeszłości (`chage`), więc nie zaloguje się hasłem ani kluczem SSH; odblokowanie ją zdejmuje | średnie przy blokadzie, niskie przy odblokowaniu | tak: drugi z tych przycisków |
+| Załóż konto | `useradd` z własną grupą i katalogiem domowym, bez hasła i kluczy SSH | niskie | częściowo: konto można zablokować, usunięcie robi się ręcznie na serwerze |
+| Dodaj do grupy, Usuń z grupy | `gpasswd` na koncie niechronionym; grupy z wpisem w sudoers są zablokowane, pozostałe grupy wrażliwe wymagają wpisania nazwy konta | niskie albo wysokie (grupy `sudo`, `docker`, `adm` i podobne), usunięcie średnie | tak: drugi z tych przycisków |
+| Dodaj regułę (obszar Zapora) | `ufw allow in …` z portem, protokołem, źródłem, interfejsem i komentarzem; wymaga wpisania numeru portu | średnie, wysokie przy regule bez źródła i interfejsu (także ze źródłem obejmującym cały internet) | tak: usunięcie reguły |
+| Usuń regułę (obszar Zapora) | `ufw --force delete` dla wiersza IPv4 i IPv6 reguły; wymaga wpisania „usuń regułę”; reguły obejmujące port SSH albo diagnostyki, reguły bez portu i reguły na łączach WireGuard i sieci prywatnej są chronione | średnie, wysokie dla portów 80 i 443 | tak: dodanie reguły z tymi samymi parametrami |
+| Uruchom, Zatrzymaj, Uruchom ponownie (obszar Kontenery) | polecenie do Dockera (`start`, `stop` z 10 s na zamknięcie, `restart`) i sprawdzenie stanu po zmianie | niskie przy uruchomieniu, średnie przy zatrzymaniu i restarcie (zatrzymanie z wpisaniem nazwy), wysokie, gdy w tym samym projekcie działają inne kontenery albo kontener jest chroniony (restart z wpisaniem nazwy, zatrzymanie zablokowane) | tak: zatrzymanie i uruchomienie cofają się wzajemnie; restart wraca sam |
+| Przeładuj Caddy (obszar Witryny) | `caddy validate` na koncie usługi Caddy, potem `systemctl reload`; przy błędzie w plikach niczego nie przeładowuje | niskie | częściowo: poprzednich ustawień nie przywraca żaden przycisk |
 
 Procesy krytyczne (PID 1, wątki jądra, usługa diagnostyki, procesy chronionych usług takich jak SSH, systemd, Docker, procesy
 wiszące w stanie D, zombie oraz aktywne sesje Claude) nie mają przycisku: zamiast niego strona pokazuje, dlaczego ich nie wolno
 kończyć. Sesja Claude Code jest aktywna, dopóki używa procesora (ponad 0,5% w ostatnich 10 minutach) albo w ostatnich
 30 minutach zapisała transkrypt lub zdarzenie niezakończonej sesji; sesja bez śladów na dysku jest uznawana za aktywną
 przez pierwszą godzinę działania.
+
+### Opis usług i porządek procesów (powiązanie z sesjami)
+Strona odpowiada na pytania „co to jest, do którego projektu należy, czy to ważne i czy ktoś jeszcze tego używa”.
+
+**Opis i ważność usług** (`opisy_uslug.py`). Każda usługa ma w stanie `opis_prosty` (do czego służy, po polsku), `projekt`
+(Nexus 1.0, Nexus 2.0, danaco-lex, e-kancelaria, danaco-group, Poczta, Diagnostyka, Claude Code, Infrastruktura Danaco, System
+albo nazwa katalogu projektu) i `waznosc`: **system** — nie ruszać, **projekt** — działa dla klientów, **narzędzie** — można
+zatrzymać, **pozostalosc** — można zakończyć. Źródła, od najpewniejszego: słownik znanych usług systemowych (np. `chrony` to
+synchronizacja czasu serwera, a nie przeglądarka Chrome), wzorce nazw usług Danaco (`danaco-nexus-2-*`, `danaco-poczta*`, `*-przedsionek`
+jako środowisko testowe), katalog z jednostki systemd (`WorkingDirectory` albo ścieżka programu w `ExecStart`, np.
+`/danaco-nexus/danaco-projects/<projekt>/…`) i projekt compose kontenera. Usługa bez żadnej wskazówki nie ma oceny. Lista usług ma
+kolumny „Ważność” i „Projekt” oraz filtry po obu.
+
+**Sesja procesu** (`porzadek.py`). Proces należy do sesji, gdy wśród jego przodków jest proces Claude Code (`ccd-cli`). Identyfikator
+sesji pochodzi, w tej kolejności, z `--resume`/`--session-id` w wierszu poleceń, ze zmiennych `CLAUDE_CODE_SESSION_ID` i `DANACO_SESJA`
+(z `/proc/<pid>/environ` czytane są tylko nazwane zmienne), z otwartego katalogu zadań sesji
+(`…/.claude/sesje/…/<identyfikator>/tasks`, odczyt `/proc/<pid>/fd` wymaga roota) i z dopasowania po nazwie albo czasie startu. Katalog
+sesji (`/danaco-nexus/danaco-user/sessions/<konto>/<data>-<id>/`) daje nazwę, cel (pierwszy wiersz sekcji „Cel” z `README.md`, z maskowaniem
+sekretów) i ostatni ślad (czas zmiany `transkrypt.jsonl`). Stan sesji:
+
+| Stan | Znaczenie |
+|---|---|
+| aktywna | w ostatnich 10 minutach zapisała transkrypt albo jej proces zużywał procesor (ponad 0,5% w 10 minut) |
+| bezczynna od X | proces Claude żyje, ale od X nie ma śladów pracy |
+| zakończona | procesu Claude już nie ma, a grupa została (rodzicem jest init albo menedżer usług konta) |
+| rozłączona | rodzicem grupy jest połączenie SSH bez terminala (`sshd-session: …@notty`) i bez żywego Claude |
+| uruchomiona ręcznie | rodzicem jest powłoka, terminal albo SSH z terminalem — to nie jest pozostałość |
+
+**Grupy** (jedna pozycja zamiast kilkudziesięciu procesów): przeglądarka sesji Claude (pomocnik `playwright mcp`, wszystkie procesy Chrome
+i uchwyty zgłaszania awarii, razem z pamięcią i liczbą procesów), procesy żywej sesji, procesy po zakończonej sesji (`CLAUDE_PID`), procesy
+jednej usługi i procesy jednego kontenera (z opisem, projektem i ważnością jak wyżej). **Bezczynność** grupy to średnie zużycie
+procesora z migawek zapisywanych co minutę (do 31 minut): bezczynna, gdy od co najmniej 10 minut nie miała przedziału z pracą (ponad 2%
+rdzenia); bez historii (po restarcie usługi) grupa starsza niż godzina i średnio poniżej 0,3% od uruchomienia jest bezczynna, a młodsza
+— „za krótko obserwowana”. Progi są stałymi w `porzadek.py` z uzasadnieniem w komentarzach.
+
+**Pozostałość** to grupa, której sesja jest zakończona i która działa dłużej niż 15 minut, albo grupa z połączenia SSH bez Claude,
+bezczynna i starsza niż 6 godzin (połączenie SSH nie dowodzi śmierci sesji, bo pomocnik może obsługiwać sesję z komputera właściciela).
+Grupa żywej sesji (aktywnej albo bezczynnej) nigdy nie jest pozostałością. Zbiorcza lista „zapomnianych” procesów prób (`zapomniane`)
+nie wchodzi do pozostałości — są tylko przesłanką, a nie dowodem, więc kończy się je pojedynczo.
+
+**Zakończenie pozostałości** (`zakoncz-pozostalosci`, cel `{"grupa": identyfikator}` albo `{"wszystkie": true}`): przygotowanie
+buduje plan z żywych danych (tylko grupy-pozostałości i tylko procesy, które wolno zakończyć jak przy `zakoncz-proces`: nigdy PID 1,
+wątki jądra, usługa diagnostyki, procesy chronionych usług, procesy w stanie D, procesy Claude), zapamiętuje numery i czasy startu
+procesów z podglądu (ważne 10 minut), a okno pokazuje je z pamięcią i prosi o wpisanie słowa „zakończ” (drugie potwierdzenie obok hasła
+albo sesji). Wykonanie liczy plan od nowa, bierze część wspólną z podglądem (nowych procesów nie rusza, inny program pod tym samym PID
+jest pomijany), wysyła `SIGTERM` wszystkim naraz przez `pidfd`, po 10 s `SIGKILL` tym, które jeszcze żyją, i sprawdza wynik; komunikat z
+numerami procesów trafia do dziennika akcji. Obszar „Procesy” ma blok „Porządek procesów i sesji” (grupy ze stanem, sesją, pamięcią,
+projektem i ważnością, filtry po rodzaju, projekcie i ważności), obszar „Sesje Claude” — kolumnę „Stan” z celem sesji, a procesy z
+list pamięci i procesora — znacznik „Pozostałość po sesji” oraz sekcję „Sesja i grupa” na stronie procesu. Szczegóły grup nie są częścią
+`/api/stan` (dochodzi tylko krótkie podsumowanie `procesy.porzadek` i znaczniki przy procesach): strona pobiera je na żądanie trasą
+`POST /api/procesy/porzadek` (odczyt z drugiego serwera idzie podpisanym poleceniem `porzadek-procesow`).
 
 ### Zarządzanie usługami
 Logika leży w `zarzadzanie_uslugami.py` (ochrona, działania według stanu, zależności, dziennik, wykonanie) i nie zna listy ani
@@ -135,6 +196,91 @@ i zamaskowane usługi z `list-units`; statyczne, nieustawialne i nie-Danaco usł
 - Chronione usługi można uruchomić (jeśli stoją) i włączyć przy starcie; nie wolno ich zatrzymać ani wyłączyć. Statyczne,
   pośrednie, wygenerowane, przejściowe i zamaskowane jednostki nie mają przycisku włączania/wyłączania (powód w oknie i na stronie).
 - Zakończenie procesu (`zakoncz-proces`) jest zablokowane dla procesów obu poziomów ochrony, żeby nie było obejścia.
+
+### Zarządzanie serwerem
+Obszary `konta`, `zapora`, `dzienniki`, `kontenery`, `witryny` i `dyski` pokazują dane pobierane na żądanie (`POST /api/zarzadzanie/odczyt`, osobno od
+stanu głównego, z sesją, bez przedłużania jej), a zmiany idą przez te same okna potwierdzenia co inne naprawy i trafiają do dziennika akcji. Na drugim
+serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt -` (zlecenie JSON na standardowym wejściu), a akcja jako polecenie podpisane na standardowym wejściu `wykonaj-podpisane`; żadne parametry (szukany tekst, nazwa konta, komentarz reguły) nie trafiają do argumentów polecenia ani opisu jednostki `systemd-run`, który jest stały. Logika leży w osobnych modułach
+(`konta_serwera.py`, `zapora.py`, `dziennik_systemowy.py`, `kontenery_akcje.py`, `witryny_caddy.py`, `dyski_szczegoly.py`); rejestr odczytów to
+`odczyty_zarzadzania.py`, a akcji `akcje_zarzadzania.py`. Zmiany zapisujące /etc idą przez `systemd-run` poza piaskownicą usługi (`poza_piaskownica.py`).
+
+#### Konta
+- Lista: konto root i konta od UID 1000 z `/etc/passwd`: UID, grupa główna i dodatkowe, powłoka, stan (aktywne, zablokowane: data wygaśnięcia w
+  przeszłości w `/etc/shadow`), ostatnie logowanie i jego źródło (`/var/log/lastlog`), liczba kluczy w `~/.ssh/authorized_keys`.
+- Chronione, bez blokady i zmian grup: root, admin, agent, każde konto z UID 0 (także o innej nazwie), konta usług (`danaco-*`, `nexus-*`) i konto, przez które serwery
+  łączą się ze sobą (`ssh_konto` sąsiada). Klucze kont root, admin i agent zostają w obszarze Dostęp; wiersz konta kieruje do niego.
+- Zakładanie konta: nazwa `[a-z_][a-z0-9_-]{0,30}`, bez prefiksów `danaco-` i `nexus-`, powłoka z `/etc/shells` (`useradd --create-home --home-dir
+  <katalog domów>/<konto> --user-group`); katalog domów to `HOME` z `/etc/default/useradd` (domyślnie `/home`), a nazwa, która jest już wpisem w tym katalogu
+  (np. `sessions`), jest odrzucana, żeby nowe konto nie przejęło cudzych plików; konto nie dostaje hasła ani kluczy. Blokada to `chage --expiredate 0` (nie zaloguje się hasłem ani kluczem; trwające sesje
+  zostają), odblokowanie `chage --expiredate -1`. Grupy: `gpasswd --add` i `--delete`. Wrażliwość grup jest liczona na żywo, a nie z samej listy
+  nazw. Grupy z wpisem `%grupa` (albo `%#gid`) w `/etc/sudoers` i `/etc/sudoers.d/*`, także przez `User_Alias` i dyrektywy `include`, dają roota, więc ich członkostwa
+  nie zmienia się z tej strony wcale (`sudo`, `admin`, `wheel` i każda inna z wpisem w sudoers). Pozostałe grupy wrażliwe: grupa główna konta chronionego, każda o GID poniżej 1000
+  oraz `docker`, `adm`, `disk`, `shadow`, `kvm`, `libvirt`, `programy-zapis`, `ekran`, `srodowiska-klienci` i podobne; mają wysokie ryzyko i wymagają wpisania nazwy konta.
+
+#### Zapora
+- Lista z `ufw status numbered` i domyślną polityką z `ufw status verbose`; wiersz IPv4 i jego odpowiednik IPv6 to jedna pozycja z numerami obu wierszy.
+- Chronione, bez przycisku usunięcia, są reguły wybrane po tym, czego dotyczą, a nie po komentarzu: zakres albo lista portów (`22,80`, `20:30`) zawierająca port SSH
+  (z `sshd -T`, nie stałe 22; przy awarii polecenia 22) albo port diagnostyki z ustawień; reguły bez portu („Każdy port na łączu …”, tylko źródło); reguły na łączu `wg*`,
+  łączu sieci prywatnej i łączu WireGuard z ustawień `siec` oraz port 51820. Komentarz „ssh” przy innym porcie nie czyni reguły nieusuwalną.
+- Dodanie: przepuszczanie ruchu przychodzącego z portem (lub zakresem z protokołem), protokołem (TCP, UDP, dowolny), źródłem (puste: każdy adres), interfejsem
+  i komentarzem do 80 znaków bez apostrofu i znaków sterujących (nazwa interfejsu nie może zaczynać się od myślnika). Podwójne potwierdzenie: okno z ryzykiem i wpisanie numeru portu;
+  port otwarty dla każdego adresu i interfejsu, także ze źródłem `0.0.0.0/0` albo `::/0` („cały internet”), ma wysokie ryzyko. Usunięcie: okno z ryzykiem i wpisanie słów „usuń regułę”; przed wykonaniem usługa porównuje numery i opis
+  reguły z bieżącą listą, więc zmiana listy w międzyczasie kończy się odmową „stan się zmienił”.
+
+#### Dzienniki
+- Przeglądarka `journalctl -o json -r`: jednostka (puste: cały system), przedział (15 minut, godzina, 6 godzin, doba, 7 dni albo dowolny z datą początku i końca),
+  poziom (priorytet 0–7: wpisy o wybranej ważności i ważniejsze), szukany tekst (bez rozróżniania wielkości liter, filtrowany w programie po treści już zamaskowanej, a nie przez `journalctl -g`: filtr po surowej treści pozwalałby odgadywać zamaskowane sekrety znak po znaku; przy szukaniu przeglądane jest 5000 najnowszych wpisów przedziału i strona o tym informuje).
+- Strony po 100 wpisów, najwyżej 20. Pierwsza odpowiedź ustala kotwicę czasu (`kotwica`), a kolejne strony ją powtarzają, więc nowe wpisy nie przesuwają stron.
+  Treść wpisów przechodzi przez `oczysc_tekst` (hasła, klucze i tokeny zasłonięte, wiersz najwyżej 700 znaków). Odczyt `dziennik`.
+
+#### Kontenery
+- Obsługiwany jest Docker (przez gniazdo `/var/run/docker.sock`, jak lista kontenerów w stanie). Podman nie działa na serwerach jako usługa systemowa, więc jego
+  kontenerów ta usługa nie widzi.
+- Lista kontenerów i strona kontenera mają przyciski Uruchom, Zatrzymaj i Uruchom ponownie zależnie od stanu (wstrzymany kontener nie ma działań). Zatrzymanie każdego
+  kontenera wymaga wpisania jego nazwy. Kontenery pasujące do wzorców `kontenery_chronione` (domyślnie `*postgres*`, `*mariadb*`, `*mysql*`, `*valkey*`, `*redis*`,
+  `*stalwart*`, `*caddy*`, `*clamav*`) można tylko uruchomić (gdy stoją) albo uruchomić ponownie, i to z wysokim ryzykiem oraz wpisaniem nazwy; kontener z etykietą
+  Compose dostaje ostrzeżenie o projekcie, bo ręczna zmiana jego stanu nie zmienia konfiguracji projektu. Okno
+  potwierdzenia pokazuje obraz, politykę restartu, porty i inne kontenery projektu Compose, które mogą zależeć od wybranego. Przycisk „Zakończ główny proces”
+  na stronie kontenera zastąpiły te działania.
+- Dziennik kontenera na jego stronie: ostatnie 50, 200, 500 albo 1000 wierszy z `GET /containers/<nazwa>/logs` (strumienie stdout i stderr rozdzielone,
+  kontenery z TTY obsługiwane), szukanie w ostatnich 3000 wierszach, maskowanie sekretów `oczysc_tekst`. Odczyt `kontener-dziennik`.
+
+#### Witryny
+- Lista z plików z ustawienia `strony.pliki_caddy` (tych samych, z których `strony` ustala cele sprawdzania; `caddy_odczyt` rozwija `import` i snippety): adresy, plik, cel
+  (usługa, pliki, stała odpowiedź, przekierowanie). Plik ustawień dla walidacji bierze jednostka Caddy (`danaco-caddy.service` albo `caddy.service`), więc różnice
+  między serwerami (ścieżka programu, konto Caddy) nie mają znaczenia.
+- Ważność certyfikatu bierze się z wyniku sprawdzania stron tego serwera (`strony`), a gdy go nie ma (drugi serwer, host spoza celów) z połączenia TLS z `127.0.0.1:443` z nazwą
+  witryny; witryny `http://`, z adresem IP, wildcardem albo nietypowym portem nie mają sprawdzenia. Próg ostrzeżenia to `strony.certyfikat_dni_ostrzezenie`. Stan serwera nie ma
+  sekcji witryn i nie ma osobnego alarmu o certyfikatach: alarm zgłasza wyłącznie `strony`, więc jeden certyfikat to jeden alarm.
+- „Przeładuj Caddy”: `caddy validate` na koncie usługi Caddy (to samo sprawdzenie, co przed restartem w obszarze Usługi), dopiero potem `systemctl reload`. Gdy programu nie da się
+  rozpoznać jako Caddy albo w poleceniu jednostki nie ma pliku ustawień, sprawdzenie nie może się odbyć i przeładowanie jest odrzucone (nie uznaje się go za poprawne).
+
+#### Dyski
+- Do tabeli zajętości doszły „Montowania” (`findmnt`: punkt, źródło, system plików, opcje z oznaczeniem „Tylko odczyt” i „Bez uruchamiania”, miejsce; domyślnie bez
+  systemów wirtualnych jądra, montowania kontenerów i sesji są pominięte i policzone) oraz „Największe katalogi”.
+- Pomiar katalogu (`du -x -B1 --max-depth=1`) działa w tle jako osobna jednostka `danaco-diagnostic-du-<id>` (stały opis, bez ścieżki) z `Nice=19`, `IOSchedulingClass=idle`, limitem 90 s (`timeout`)
+  i `RuntimeMaxSec`; wynik zapisuje do `/run/danaco-diagnostic/du/<id>.txt`, a strona odpytuje o niego co 2,5 s (`pomiar-start`, `pomiar-wynik`). Katalog wyników ma prawa 0700 (zawiera ścieżki katalogów serwera). Naraz trwa jeden pomiar
+  na serwer: sprawdzenie i zapis opisu idą pod wspólnym zamkiem (`flock`), więc dwa jednoczesne starty nie uruchomią dwóch pomiarów. Pliki starsze niż godzina są
+  sprzątane przy starcie pomiaru, przy pierwszej próbce stanu po starcie usługi i co 10 minut. Przerwany pomiar jest oznaczony jako niepełny. Start pomiaru trafia do dziennika akcji (`pomiar-katalogu`).
+
+## Kontrole aplikacji i powiadomienia push
+- **Kiedy przychodzi push.** Alarm krytyczny dowolnego serwera i brak łączności z serwerem idą e-mailem i pushem z serwera
+  naprawczego (danaco-nexus), więc push dociera także przy niedziałającym danaco-server. Zwykły alarm musi trwać 3 minuty;
+  alarmy stron i usług (obszar `strony`) oraz kontroli aplikacji (obszar `kontrola`) są już potwierdzone u źródła
+  kilkoma kolejnymi nieudanymi próbami, więc idą od razu. Ten sam alarm przypomina się najwyżej raz na dobę.
+- **Wraca do normy.** Gdy alarm stron, kontroli albo brak łączności zniknie na 3 minuty, przychodzi osobne powiadomienie
+  „Wraca do normy: <serwer>” (push ze znacznikiem `norma-…` i e-mail „Wróciło do normy…”). Alarmy serwera bez łączności,
+  alarmy stron zastąpione alarmem zbiorczym i kontrole strażnika bez świeżego wyniku nie są wtedy uznawane za minione.
+- **Kontrole aplikacji.** Strażnik aplikacji zapisuje wynik do `dane/kontrole/<źródło>.json` (format i zasady:
+  `dane/kontrole/README.md`); usługa robi z niego alarmy w obszarze `kontrola` („Kontrola aplikacji” na stronie).
+- **e-kancelaria.app** (od 08.10.2026). Strony i usługi sprawdzane z danaco-nexus z zewnątrz co 60 s (`strony.co_ile_s`
+  na obu serwerach), alarm po 2 kolejnych nieudanych cyklach (każdy z dwiema powtórkami po 5 s): `https://e-kancelaria.app`
+  (cel z Caddy), `…/api/health`, `…/cennik`, `…/przepisy`, `…/silnik/stan` (most analiz przez bramę) i
+  `https://api.e-kancelaria.app/health` (Worker z bazą D1) — wpisy `strony.dodatkowe` w ustawieniach danaco-server.
+  Zakresy adresów Cloudflare są w `strony.dopuszczone_sieci_dns` obu serwerów, bo domeny e-kancelarii są za jego proxy.
+  Usługi na pętli zwrotnej (mosty 3100, 3200, 3400, generator PDF 3500, silnik 8792), kolejkę silnika, błędy biegów i
+  próbny bieg `/asystent` sprawdza strażnik `ekancelaria-alarm-szybki.timer` (co minutę, repozytorium e-kancelarii,
+  `infrastruktura/monitoring/README.md`) i przekazuje przez `dane/kontrole/e-kancelaria.json` (ważność 5 min).
 
 ## Poczta
 Zakładka „Poczta” (`#/poczta`) zarządza serwerem pocztowym Stalwart 0.16 (usługa `danaco-hotmail` na danaco-server) i przekazywaniem w Cloudflare.
@@ -241,6 +387,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `siec` | `publiczny`, `vrack`, `wireguard` (nazwy interfejsów), `monitoring_json`, `nazwy_peerow` (adres → nazwa) |
 | `uslugi_restart` | wzorce `fnmatch` usług własnych (np. `danaco-*.service`): pokazywane na liście także wtedy, gdy są zatrzymane |
 | `uslugi_chronione`, `uslugi_bez_zatrzymania` | wzorce `fnmatch` ochrony usług. `uslugi_chronione`: nie wolno ich zatrzymać, wyłączyć ani uruchomić ponownie (SSH, systemd, dbus, sieć, Docker; też zakończenia ich procesów). `uslugi_bez_zatrzymania`: wolno uruchomić ponownie (z ostrzeżeniem), nie wolno zatrzymać ani wyłączyć (Caddy, diagnostyka, cron, DNS, zapora, fail2ban, konsola awaryjna, Veeam). Wartości domyślne z kodu są minimum, ustawienia mogą listy tylko rozszerzać |
+| `kontenery_chronione` | wzorce `fnmatch` nazw kontenerów (bez rozróżniania wielkości liter), które można tylko uruchomić ponownie, po wpisaniu nazwy. Wartości domyślne z kodu są minimum: `*postgres*`, `*mariadb*`, `*mysql*`, `*valkey*`, `*redis*`, `*stalwart*`, `*caddy*`, `*clamav*`; ustawienia mogą listę tylko rozszerzać |
 | `zadania_chronione` | wzorce `fnmatch` nazw timerów, których nie wolno wyłączyć ze strony (domyślnie: kosz, kopie, certyfikaty, rotacja dzienników, aktualizacje i sprzątanie systemu, kontrole i strażnicy Danaco, sama diagnostyka; uruchomić je można). Wartości domyślne z kodu są minimum, ustawienia mogą listę tylko rozszerzać |
 | `zapomniane` | `wiek_min_h`, `cpu_maks_proc`, `wzorce` (wyrażenia regularne) procesów prób |
 | `progi` | pary [ostrzeżenie, krytyczny] dla alarmów (`dysk_proc`, `inody_proc`, `pamiec_dostepna_proc`, `swap_proc`, `psi_*`, `obciazenie_na_watek`, `wymiana_strony_na_s`, `sasiad_brak_s`, `wg_uzgodnienie_s`) |
@@ -260,15 +407,16 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 | `procesor` | `watki`, `uzycie_proc`, `obciazenie` [1, 5, 15 min], `psi` (`cpu_some10/60`, `pamiec_some10/full10`, `io_some10/full10`), `najwiecej` (10 procesów) |
 | `pamiec` | `razem_b`, `dostepne_b`, `uzyte_b`, `podreczna_b`, `wolne_b`, swap (`swap_razem_b`, `swap_uzyte_b`, `swap_procesow_b`), `wymiana_we_na_s`, `wymiana_wy_na_s` (strony na sekundę), `oom_od_rozruchu`, `grupy` (co zajmuje pamięć: usługa, kontener, sesja, maszyna, użytkownik; z uwagą o procesach do przejrzenia i `procesy_lista` — do 5 największych procesów grupy: `pid`, `start`, `nazwa`, `pamiec_b`, `swap_b`, `cpu_proc`), `najwieksze` (30), `najwieksze_swap` (10) |
 | `dyski` | `punkt`, `urzadzenie`, `system_plikow`, `razem_b`, `wolne_b`, `uzycie_proc`, `inody_proc` |
-| `uslugi` | `jednostka`, `opis`, `stan` (`dziala`, `zatrzymana`, `awaria` — na stronie „Błąd”, `uruchamia`, `zatrzymuje`), `pod_stan`, `od`, `pid`, `pamiec_b`, `restarty`, `restart_dozwolony`, `autostart`, `plik_jednostki` (`UnitFileState`), `akcje` (działania dostępne w tym stanie, nazwy akcji napraw), `blokady` (działania zablokowane ochroną albo rodzajem jednostki → powód po polsku), `dodatkowa` (usługa spoza głównej listy: zatrzymana z ustawieniem startu, własna zatrzymana albo zamaskowana — bez alarmów i liczników problemów), `wlasna` (usługa Danaco), `zamaskowana`, `uwaga`; ostatnie zakończenie głównego procesu z tego samego `systemctl show`: `wynik` (`Result`, np. `success`, `exit-code`), `kod_wyjscia` (gdy proces zakończył się sam), `sygnal` (gdy został przerwany), `uruchomiono`, `zakonczono`; `wyzwalacze` (`TriggeredBy`, np. `x.timer`), `typ` (`Type`), `restart_polityka` (`Restart`); zakończone jednorazowe jednostki `systemd-run` (przejściowe, w awarii albo zatrzymane) są pomijane |
+| `uslugi` | `jednostka`, `opis`, `stan` (`dziala`, `zatrzymana`, `awaria` — na stronie „Błąd”, `uruchamia`, `zatrzymuje`), `pod_stan`, `od`, `pid`, `pamiec_b`, `restarty`, `restart_dozwolony`, `autostart`, `plik_jednostki` (`UnitFileState`), `akcje` (działania dostępne w tym stanie, nazwy akcji napraw), `blokady` (działania zablokowane ochroną albo rodzajem jednostki → powód po polsku), `dodatkowa` (usługa spoza głównej listy: zatrzymana z ustawieniem startu, własna zatrzymana albo zamaskowana — bez alarmów i liczników problemów), `wlasna` (usługa Danaco), `zamaskowana`, `uwaga`; ostatnie zakończenie głównego procesu z tego samego `systemctl show`: `wynik` (`Result`, np. `success`, `exit-code`), `kod_wyjscia` (gdy proces zakończył się sam), `sygnal` (gdy został przerwany), `uruchomiono`, `zakonczono`; `wyzwalacze` (`TriggeredBy`, np. `x.timer`), `typ` (`Type`), `restart_polityka` (`Restart`), `projekt`, `waznosc` (`system`/`projekt`/`narzedzie`/`pozostalosc` albo `null`) i `opis_prosty` (do czego służy); zakończone jednorazowe jednostki `systemd-run` (przejściowe, w awarii albo zatrzymane) są pomijane |
 | `kontenery` | `lista[]`: `nazwa`, `obraz`, `stan`, `zdrowie`, `od`, `pamiec_b`, `kod_wyjscia`, `restarty`, `projekt`, `porty` (`adres:port→port/protokół` albo `port/protokół`), `restart_polityka`, `utworzono`, `oom` (zamknięty z braku pamięci), `blad` (komunikat Dockera, sekrety zamaskowane, do 300 znaków), `polecenie` (sekrety zamaskowane, do 300 znaków) |
-| `procesy` | `liczba`, `watki`, `zombie` (z `rodzic`), `sieroty`, `zapomniane`, `wiszace`, `zatrzymane` |
+| `procesy` | `liczba`, `watki`, `zombie` (z `rodzic`), `sieroty`, `zapomniane`, `wiszace`, `zatrzymane`, `porzadek` (`grupy`, `pozostalosci`: `grupy`/`procesy`/`pamiec_b`, `bezczynne`); procesy z pozostałych list mają przy sobie `porzadek` (`id`, `nazwa`, `stan`, `stan_sesji`, `sesja`), gdy należą do przeglądarki, sesji albo pozostałości |
 | `maszyny` | `strefy[]`: `strefa`, `gniazda`, `wolne_gb`, `kolejka`, `maszyny[]` (`gniazdo`, `stan`, `sesja`, `wlasciciel`, `rola`, `od`, `podejrzenie_zawieszenia`, `powod_podejrzenia`, `trwa_s`, `bezczynna_s`, `akcje`) |
 | `siec` | `interfejsy`, `wireguard` (`jest`, `port`, `peery[]` z uzgodnieniem i licznikami), `sasiedzi` (droga: `wireguard`, `ssh`, `brak`), `monitoring_sieci` |
-| `sesje` | `claude[]` (proces, nazwa, katalog, pamięć, procesor, wersja, podprocesy, rodzaj `sesja`/`podagent`/`nexus`, `ostatnia_aktywnosc`), `katalogi[]` |
+| `sesje` | `claude[]` (proces, nazwa, katalog, pamięć, procesor, wersja, podprocesy, rodzaj `sesja`/`podagent`/`nexus`, `ostatnia_aktywnosc`, `stan_sesji` `aktywna`/`bezczynna`, `bezczynna_od_s`, `cel`, `identyfikator`), `katalogi[]` |
 | `zadania` | `lista[]` timerów systemowych (bez użytkowników): `zadanie` (nazwa timera), `usluga`, `opis`, `grupa` (`danaco` — nazwa `danaco-*` albo plik jednostki w `/etc/systemd/system`/`/run/systemd`; `systemowe`), `harmonogram` (po polsku, z czasem polskim przy UTC), `okres_s`, `wlaczone` (timer aktywny), `timer_awaria`, `autostart`, `zmiana_mozliwa`, `chronione`, `uruchom_mozliwe`, `dziala_teraz`, `ostatnie`, `nastepne`, `wynik` (`sukces`, `blad`, `trwa`, `brak` — usługa nie ma wpisu od startu serwera), `wynik_systemd`, `kod_wyjscia`, `sygnal`, `komunikat`, `uruchomiono`, `zakonczono`, `czas_trwania_s`, `zalegle`, `zalegle_od`, `kopia`, `przejsciowe`; liczniki `z_bledem` i `zalegle`; zadania z błędem są pierwsze |
 | `kosz` | `rozmiar_b` (miejsce zajęte na dysku, w blokach, jak `du`), `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono` |
 | `aktualizacje` | `pakiety[]` (`nazwa`, `obecna` — `null` dla nowego pakietu, `nowa`, `archiwum`, `bezpieczenstwa`, `nowy`, `wstrzymany`, `powod_wstrzymania`: `etapowe` albo `zaleznosci`), `liczby` (`wszystkie`, `bezpieczenstwa` — bez wstrzymanych — i `wstrzymane`), `obcieto`, `pierwsza_poprawka_od`, `zmierzono`, `listy_sprawdzono`, `restart` (`potrzebny`, `od`, `pakiety`), `apt` (`zajety`, `proces`), `zadanie` (`stan`: `brak`/`trwa`/`gotowe`/`blad`, `rodzaj`, `start`, `koniec`, `przyczyna`, `wiersze` — ostatnie 12 wierszy dziennika), `automatyczne` (ostatni przebieg `unattended-upgrades`: `ostatni_przebieg`, `wynik`, `pakietow`, `blad`, `ostatnia_instalacja`, `ostatnia_instalacja_pakietow`) |
+| `kontrole` | `dostepne`, `katalog`, `zrodla[]` (wyniki strażników aplikacji z `dane/kontrole/*.json`): `zrodlo`, `nazwa`, `plik`, `zmierzono`, `waznosc_s`, `nieswieze`, `blad` (plik nieczytelny albo niebezpieczny), `kontrole[]` (`klucz`, `nazwa`, `stan` `ok`/`uwaga`/`blad`, `tekst`, `rada`, `od`) |
 | `alarmy` | `id` (stały identyfikator `obszar:klucz:poziom`, adres strony alarmu), `poziom` (`krytyczny`, `ostrzezenie`, `informacja`), `obszar`, `tekst`, `od`, `cel`, `rada` („Co zrobić”) |
 | `trend` | `krok_s` (60), `punkty[]`: `t`, `cpu_proc`, `pamiec_uzyta_proc`, `swap_uzyte_b`, `obciazenie`, `psi_cpu`, `psi_pamiec`, `psi_io` |
 
@@ -297,7 +445,7 @@ restartujący się, chory albo zakończony kodem błędu; **proces** zombie star
 zapomniany, zatrzymany; **maszyna** podejrzana o zawieszenie; **sieć**: publiczny interfejs (krytyczny), vRack OVH i tunel danaco-vrack
 (ostrzeżenie), brak połączeń przez tunel danaco-vrack z drugim serwerem (`wg_uzgodnienie_s`) — komputer właściciela tylko jako informacja,
 bo łączy się, gdy jest włączony; **drugi serwer** dopiero po `sasiad_brak_s` sekundach bez kontaktu (pojedyncze nieudane
-odpytanie nie jest alarmem); **zadanie zaplanowane** (obszar `zadanie`, identyfikator `zadanie:<timer>:blad|zaleglosc|timer:<poziom>`): przebieg zakończony błędem to ostrzeżenie, a dla nazwy zawierającej „kopia” albo „backup” (bez względu na wielkość liter; poza `dpkg-db-backup`, kopią bazy pakietów systemu) — alarm krytyczny; włączony timer, którego zadanie nie uruchomiło się dłużej niż 2 okresy harmonogramu (plus zapas na losowe opóźnienie, co najmniej 2 min), to ostrzeżenie; timer w stanie `failed` to ostrzeżenie; wyłączone zadanie nie daje alarmów, a alarmy znikają same po udanym przebiegu; awaria usługi uruchamianej przez timer nie daje już osobnego alarmu usługi (byłby powtórzeniem); **powiadomienie** z dziennika `danaco-powiadom` z ostatnich 24 h; **aktualizacje** (tylko ostrzeżenie): poprawki bezpieczeństwa czekające
+odpytanie nie jest alarmem); **zadanie zaplanowane** (obszar `zadanie`, identyfikator `zadanie:<timer>:blad|zaleglosc|timer:<poziom>`): przebieg zakończony błędem to ostrzeżenie, a dla nazwy zawierającej „kopia” albo „backup” (bez względu na wielkość liter; poza `dpkg-db-backup`, kopią bazy pakietów systemu) — alarm krytyczny; włączony timer, którego zadanie nie uruchomiło się dłużej niż 2 okresy harmonogramu (plus zapas na losowe opóźnienie, co najmniej 2 min), to ostrzeżenie; timer w stanie `failed` to ostrzeżenie; wyłączone zadanie nie daje alarmów, a alarmy znikają same po udanym przebiegu; awaria usługi uruchamianej przez timer nie daje już osobnego alarmu usługi (byłby powtórzeniem); **powiadomienie** z dziennika `danaco-powiadom` z ostatnich 24 h; **kontrola** aplikacji (identyfikator `kontrola:<źródło>:<klucz>:<poziom>`): kontrola strażnika w stanie `blad` — alarm krytyczny, `uwaga` — ostrzeżenie, wynik starszy niż jego `waznosc_s` (`<źródło>:brak-wyniku`) albo nieczytelny (`<źródło>:plik`) — alarm krytyczny; **aktualizacje** (tylko ostrzeżenie): poprawki bezpieczeństwa czekające
 ponad 3 dni albo restart po aktualizacji czekający ponad 7 dni.
 
 ### API HTTP
@@ -311,7 +459,9 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `GET /api/strony/szczegoly?cel=<identyfikator>` | szereg czasów odpowiedzi i przerwy celu z 30 dni: `szczegoly` = serwer sprawdzający → lista dróg (`droga`, `szereg`, `przerwy`); drugi serwer jest dopytywany tylko na to żądanie (przez sieć prywatną); wymaga sesji jak `/api/stan`; strona pobiera to przy wejściu w `#/strony/<identyfikator>` i odświeża co 60 s |
 | `GET /api/strony/szczegoly/lokalne?cel=` | to samo tylko dla tego serwera, wyłącznie dla drugiego serwera (jak `/api/stan/lokalny`) |
 | `GET /api/akcje/dziennik` | 30 ostatnich wpisów dziennika akcji (`wpisy[]`: `czas`, `akcja`, `serwer`, `cel`, `zrodlo`, `wynik`, `zdarzenie`, `komunikat`); strona pobiera je na pulpicie i w obszarze Naprawy (co 60 s, gdy widok jest otwarty) |
+| `POST /api/procesy/porzadek` | `{"serwer"}` (wymaga sesji, nie przedłuża jej) → `grupy[]` (`id`, `rodzaj`, `nazwa`, `opis`, `projekt`, `waznosc`, `stan` `pozostalosc`/`pracuje`/`bezczynna`/`obserwowana`, `stan_sesji`, `sesja`, `procesy`, `pamiec_b`, `cpu_proc`, `bezczynna_od_s`, `pozostalosc`, `powod`, `mozna_zakonczyc`, `blokada`, `czlonkowie`), `sesje[]`, `podsumowanie`, `progi`, `projekty[]`; dane z ostatniej próbki usługi |
 | `POST /api/zadania/szczegoly` | `{"serwer", "zadanie"}` (wymaga sesji, nie przedłuża jej) → `przebiegi[]` (do 10, od najnowszego: `id`, `poczatek`, `koniec`, `czas_trwania_s`, `wynik` `sukces`/`blad`/`trwa`/`nieznany`, `opis`), `dziennik[]` (do 80 wierszy ostatniego przebiegu z maskowaniem sekretów: `czas`, `tekst`, `poziom`, `zrodlo`), `dziennik_przebieg`; na drugim serwerze przez SSH: `sudo danaco-diagnostic zadania-szczegoly '{"zadanie": …}'` |
+| `POST /api/zarzadzanie/odczyt` | `{"serwer", "odczyt", "parametry"}` (wymaga sesji, nie przedłuża jej) → dane obszaru zarządzania (`odczyt`: `konta`, `zapora`, `dziennik`, `kontener-dziennik`, `witryny`, `montowania`, `pomiar-start`, `pomiar-wynik`); na drugim serwerze przez SSH: `sudo -n danaco-diagnostic zarzadzanie-odczyt -` ze zleceniem `{"odczyt": …, "parametry": …}` na standardowym wejściu (parametry, np. szukany tekst, nie trafiają do argumentów ani dziennika sudo); `pomiar-start` trafia do dziennika akcji |
 | `GET /` | ten sam `index.html` co w katalogu wyjścia (kroje i obrazy z `app/szablon/zasoby/` są w nim jako `data:`; polityka treści dopuszcza `img-src 'self' data:`, `font-src data:`, `manifest-src 'self'` i `worker-src 'self'`) |
 | `GET /manifest.webmanifest`, `GET /service-worker.js`, `GET /ikony/<plik>.png` | jawne pliki aplikacji instalowanej z `app/szablon/aplikacja/` (bez sesji, `no-store`); `service-worker.js` ma w pierwszym wierszu wersję programu, więc każde wydanie instaluje go na nowo |
 | `GET /api/profil/powiadomienia` | (sesja) `dostepne`, `klucz_publiczny` (VAPID), `urzadzenia[]` (`id`, `nazwa`, `dodano`, `ostatnio`) |
@@ -335,10 +485,19 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `uruchom-usluge` | `{"jednostka"}` | `*.service`, załadowana (także zamaskowana → odmowa z powodem), zatrzymana albo w awarii; chronione też wolno uruchomić | `systemctl start --no-block`, do 30 s czekania na `active` (usługa jednorazowa: `inactive` z wynikiem `success`); przy błędzie 12 ostatnich wierszy dziennika (`journalctl`, zamaskowane hasła) |
 | `wlacz-usluge-przy-starcie` | `{"jednostka"}` | plik jednostki w stanie `disabled`; `static`, `indirect`, `generated`, `transient`, `alias`, `linked` i zamaskowane → odmowa z powodem | `systemctl enable` (nie uruchamia usługi); sprawdzenie stanu pliku po zmianie |
 | `wylacz-usluge-przy-starcie` | `{"jednostka"}` | plik jednostki w stanie `enabled` albo `enabled-runtime`, poza obiema listami ochrony | `systemctl disable` (`--runtime` dla `enabled-runtime`; nie zatrzymuje usługi); sprawdzenie stanu pliku po zmianie |
+| `zakoncz-pozostalosci` | `{"grupa"}` albo `{"wszystkie": true}` | jak w „Opis usług i porządek procesów”: tylko grupy-pozostałości i procesy, które wolno zakończyć; drugie potwierdzenie — słowo „zakończ”; jedna naraz | `SIGTERM` wszystkim naraz, po 10 s `SIGKILL`, przez `pidfd`, tylko część wspólna z podglądem |
+| `porzadek-procesow` | `{}` | tylko odczyt, bez tokenu; polecenie podpisane do drugiego serwera | grupy procesów z powiązaniem z sesjami (jak `POST /api/procesy/porzadek`) |
 | `zwolnij-pamiec-podreczna` | `{}` | jedna naraz | `sync`, `3` do `/proc/sys/vm/drop_caches`; wynik: pamięć przed i po |
 | `zatrzymaj-maszyne` | `{"strefa", "gniazdo"}` | tylko serwer z maszynami; strefa i gniazdo istnieją; gniazdo ma sesję (pośrednik kończy tylko sesje — maszynę działającą bez sesji wyłącza restart usługi `danaco-srodowiska`) | pośrednik stref: koniec sesji z wymuszeniem; odpowiedź bez zakończonej sesji jest błędem |
 | `uruchom-zadanie-teraz` | `{"jednostka"}` (nazwa `*.timer`) | timer istnieje, ma załadowaną usługę, usługa nie trwa teraz, zadanie nie uruchamia ponownie ani nie wyłącza serwera (`danaco-diagnostic-restart*`, `*reboot*`, `*poweroff*`, `*shutdown*`) | `systemctl start --no-block <usługa>` (albo `restart` dla `active (exited)`), do 6 s czekania na wynik; błąd krótkiego zadania wraca jako odmowa z przyczyną |
 | `wlacz-zadanie`, `wylacz-zadanie` | `{"jednostka"}` | timer ma plik jednostki w stanie `enabled`/`disabled` (nie tymczasowy, nie wbudowany); wyłączenie: nie pasuje do `zadania_chronione`; nie wykonuje, gdy stan już jest taki | `systemd-run … systemctl enable|disable --now <timer>` poza piaskownicą usługi (zapis w `/etc/systemd`), potem sprawdzenie stanu |
+| `utworz-konto` | `{"konto", "powloka"}` | nazwa wolna (konto, grupa i katalog domowy), bez prefiksów `danaco-` i `nexus-`, powłoka z `/etc/shells` | `useradd --create-home --home-dir <katalog domów>/<konto> --user-group --shell` poza piaskownicą, sprawdzenie w `/etc/passwd`; odmowa, gdy w katalogu domów (`HOME` z `/etc/default/useradd`, domyślnie `/home`) jest już wpis o tej nazwie |
+| `zablokuj-konto`, `odblokuj-konto` | `{"konto"}` | konto istnieje, nie jest chronione (root, admin, agent, każde konto z UID 0, konta usług, konto łączące serwery); stan jeszcze się nie zgadza | `chage --expiredate 0` albo `-1` poza piaskownicą, sprawdzenie daty wygaśnięcia w `/etc/shadow` |
+| `dodaj-konto-do-grupy`, `usun-konto-z-grupy` | `{"konto", "grupa"}` | konto niechronione, grupa istnieje i nie ma wpisu w sudoers (takie grupy, np. `sudo`, `admin`, `wheel`, są zablokowane dla dodania i usunięcia); dodanie: konto nie jest jeszcze członkiem i to nie jego grupa główna; usunięcie: konto jest członkiem dodatkowym; pozostałe grupy wrażliwe: wysokie ryzyko i wpisanie nazwy konta | `gpasswd --add` albo `--delete` poza piaskownicą, sprawdzenie w `/etc/group` |
+| `dodaj-regule-zapory` | `{"port", "protokol", "zrodlo", "interfejs", "komentarz"}` | zapora włączona; port 1–65535 albo zakres (z protokołem); źródło puste albo adres IP lub sieć; komentarz do 80 znaków bez apostrofu i znaków sterujących; interfejs nie zaczyna się od myślnika; źródło `0.0.0.0/0` albo `::/0` to „cały internet” (ryzyko wysokie); drugie potwierdzenie: numer portu | `ufw allow in [on interfejs] from źródło to any port port [proto protokół] [comment …]` poza piaskownicą; „taka reguła już istnieje” to odmowa |
+| `usun-regule-zapory` | `{"numery", "regula"}` | numery i opis reguły zgadzają się z bieżącą listą (zmiana listy: „stan się zmienił”); reguła nie jest chroniona (zakres albo lista portów z portem SSH z `sshd -T` lub diagnostyki, reguła bez portu, reguła na łączu `wg*`, łączu sieci prywatnej i WireGuard z ustawień); drugie potwierdzenie: „usuń regułę” | `ufw --force delete` dla każdego numeru od najwyższego, sprawdzenie, że reguły nie ma na liście |
+| `uruchom-kontener`, `zatrzymaj-kontener`, `restartuj-kontener` | `{"kontener"}` | nazwa `[A-Za-z0-9][A-Za-z0-9_.-]{0,127}`; kontener istnieje; uruchomienie: nie działa; zatrzymanie i restart: działa; zatrzymanie każdego kontenera wymaga wpisania jego nazwy, a kontenerów z `kontenery_chronione` (bazy danych, poczta, brama) jest odmową; restart kontenera chronionego: wysokie ryzyko i wpisanie nazwy; ryzyko wysokie także, gdy działają inne kontenery tego samego projektu Compose; kontener z etykietą Compose dostaje ostrzeżenie o projekcie | Docker przez gniazdo: `POST /containers/<nazwa>/start`, `stop?t=10`, `restart?t=10`, do 20 s czekania na stan (przy restarcie na nowy czas startu) |
+| `przeladuj-caddy` | `{}` | usługa `danaco-caddy.service` albo `caddy.service` działa i ma plik ustawień w poleceniu; `caddy validate --config` na koncie usługi Caddy (nie roota) kończy się powodzeniem, przed opisem i jeszcze raz przed wykonaniem | `systemctl reload`, sprawdzenie, że usługa nadal jest aktywna |
 | `restart-serwera` | `{}` | brak zaplanowanego restartu; nie trwa instalacja aktualizacji ani inny program nie trzyma blokady apt; drugie potwierdzenie: wpisanie nazwy serwera | `systemd-run --unit=danaco-diagnostic-restart --on-active=15 systemctl reboot` |
 | `sprawdz-aktualizacje` | `{}` | nie trwa instalacja, apt nie jest zajęty | zadanie `danaco-diagnostic-aktualizacja`: `apt-get -q update` |
 | `aktualizuj-bezpieczenstwa` | `{}` | jak wyżej; są poprawki bezpieczeństwa do zainstalowania | to samo zadanie: `unattended-upgrade -v` |

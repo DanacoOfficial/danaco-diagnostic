@@ -6,13 +6,13 @@ otwarty z dysku i w trybie na żywo na wszystkich trasach (`#/…`), przejścia 
 filtr, liczba wierszy), stopniowe „Pokaż więcej”, brak poziomego przewijania, wystających tabel, przyciętych komórek,
 ściśniętej kolumny z nazwą i nakładania w nagłówku przy 400, 820, 1366 i 1920 px przy jasnym i ciemnym ustawieniu systemu (strona ma tylko jasny wygląd) oraz przy szerokościach
 pośrednich 560–1460 px (stan próbny ma długie nazwy kontenerów jak na danaco-nexus), osadzone kroje, okna potwierdzenia
-wszystkich napraw, historię napraw, zadania zaplanowane (lista z filtrami, szczegóły z historią przebiegów i dziennikiem, uruchomienie, włączanie i wyłączanie), dymki z opisami,
+wszystkich napraw, historię napraw, zadania zaplanowane (lista z filtrami, szczegóły z historią przebiegów i dziennikiem, uruchomienie, włączanie i wyłączanie), dymki z opisami, zarządzanie serwerem (konta, zapora, dzienniki, kontenery, witryny i dyski z odczytami na żądanie),
 kosz w eksploratorze (lista, sortowanie, filtry, przywracanie, konflikt nazw, usuwanie na stałe, podgląd tylko do odczytu, układ w telefonie),
 okno uprawnień (odczyt, prawa i zapis ósemkowy, ACL, rekurencja z podglądem i drugim potwierdzeniem, wiele wpisów, odmowa dla plików systemowych, telefon, dostępność),
 edytor plików (przycisk „Edytuj”, nowy plik, kolorowanie składni, szukaj i zamień, cofnij, Ctrl+S, ostrzeżenie o niezapisanych zmianach, konflikt, limit 2 MiB, tryb awaryjny bez pakietu, dostępność),
 zakładkę Odwiedziny (przegląd ze zmianą względem poprzedniego okresu, wykresem z drugim przebiegiem, „Teraz na stronach” i zestawieniem witryn z informacją o braku dziennika, wizyty, karta wizyty, eksport CSV listy wizyt i zestawień, Google, filtry, stany ładowania, pusty i błędu, telefon, zwijane filtry, karta najważniejszych wniosków i „Co liczymy jako ludzi?”),
 obsługę klawiatury i menu, aplikację na telefon (manifest, rejestracja service workera, sekcja „Telefon i powiadomienia” z atrapą subskrypcji push, instrukcja dla iPhone'a),
-zakładka Poczta (domeny, konta, hasła pokazywane raz, usuwanie z wpisaniem adresu, skrzynka z treścią HTML w piaskownicy, załączniki, przekazywanie Cloudflare, brak tokenu, telefon), dane zatrute (XSS), niepełne i znikające, odporność na uszkodzony stan oraz audyt
+zakładka Poczta (domeny, konta, hasła pokazywane raz, usuwanie z wpisaniem adresu, skrzynka z treścią HTML w piaskownicy, załączniki, przekazywanie Cloudflare, brak tokenu, telefon), porządek procesów i sesji (grupy, pozostałości z dowodem końca sesji, filtry projektu i ważności, zakończenie z podglądem i słowem potwierdzenia), opis usług i stan sesji, dane zatrute (XSS), niepełne i znikające, odporność na uszkodzony stan oraz audyt
 dostępności axe-core. Uruchamia je `test_strona_przegladarka.py`, pomijany, gdy brak Node.js, modułu Playwright albo
 przeglądarki Chromium (scenariusze kończą się wtedy kodem wyjścia 3). Zmienna `DANACO_SCENARIUSZE` (nazwy funkcji
 scenariuszy rozdzielone przecinkami) ogranicza przebieg do wybranych scenariuszy.
@@ -26,7 +26,7 @@ Konto `admin` przy weryfikacji strony; test jest pomijany w środowisku bez prze
 | `README.md` | ten opis | admin | tak |
 | `scenariusze.cjs` | scenariusze Playwright: trasy, przejścia, listy, układ, jasny wygląd, kroje, okna napraw, dymki, klawiatura, dane, dostępność | admin | tak |
 | `dostep-probny.json` | odpowiedzi „sprawdź dostęp” (warianty nie-zapisany, zgodny, roznice) zapisane z prawdziwego kodu; kształt pilnuje `test_dostep.py` | admin | tak |
-| `stub-api.cjs` | atrapa API usługi (pakiet edytora `/edytor.js` i `/_plik` do zmiany pliku poza stroną, `/api/zdrowie`, `/api/stan`, `/api/akcje/dziennik`, `/api/zadania/szczegoly`, `/api/strony/szczegoly` z pliku `szczegoly-stron.json` obok stanu, akcje, pliki, uprawnienia, kosz, powiadomienia, poczta i Cloudflare) dla testu na żywo bez prawdziwej usługi; serwuje też stronę i pliki aplikacji, żeby service worker miał kontekst bezpieczny | admin | tak |
+| `stub-api.cjs` | atrapa API usługi (pakiet edytora `/edytor.js` i `/_plik` do zmiany pliku poza stroną, `/api/procesy/porzadek` z odpowiedzią z `porzadek.json` zapisanego przez test, `/api/zdrowie`, `/api/stan`, `/api/akcje/dziennik`, `/api/zadania/szczegoly`, `/api/strony/szczegoly` z pliku `szczegoly-stron.json` obok stanu, akcje, pliki, uprawnienia, kosz, powiadomienia, poczta, Cloudflare i odczyty zarządzania serwerem) dla testu na żywo bez prawdziwej usługi; serwuje też stronę i pliki aplikacji, żeby service worker miał kontekst bezpieczny | admin | tak |
 | `service-worker.cjs` | test skryptu service workera (push, kliknięcie w powiadomienie, brak połączenia) w Node.js bez przeglądarki; uruchamia go `../test_service_worker.py` | admin | tak |
 
 ## Sprzątanie

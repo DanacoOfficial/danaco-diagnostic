@@ -2,7 +2,7 @@
 
 Klasyfikacja: zombie (stan Z), sieroty (reguły skryptu danaco-sieroty-ubij), wiszące (stan D w dwóch kolejnych
 próbkach), zapomniane (bezczynne procesy prób), zatrzymane (stan T). Z environ procesu czytane są wyłącznie
-cztery nazwane zmienne; pozostałe wartości są odrzucane od razu po dopasowaniu.
+kilka nazwanych zmiennych; pozostałe wartości są odrzucane od razu po dopasowaniu.
 """
 
 import os
@@ -21,7 +21,9 @@ from .oczyszczanie import oczysc_polecenie
 JEDNOSTKA_DIAGNOSTYKI = f"{NAZWA_USLUGI}.service"
 CLK_TCK = os.sysconf("SC_CLK_TCK")
 PF_KTHREAD = 0x00200000
-ZMIENNE_SRODOWISKA = (b"CLAUDE_PID", b"CLAUDECODE", b"CLAUDE_CODE_SESSION_NAME", b"DANACO_ZOSTAW")
+ZMIENNE_SRODOWISKA = (
+    b"CLAUDE_PID", b"CLAUDECODE", b"CLAUDE_CODE_SESSION_NAME", b"CLAUDE_CODE_SESSION_ID", b"DANACO_SESJA", b"DANACO_ZOSTAW", b"SSH_CONNECTION",
+)
 WZOR_CLAUDE = re.compile(r"(/\.claude/remote/ccd-cli/|/claude-code/|(^|/)claude( |$))")
 WZOR_KONTENERA = re.compile(r"docker-([0-9a-f]{64})\.scope")
 WZOR_WERSJI = re.compile(r"^\d+(\.\d+)+$")
@@ -274,7 +276,7 @@ def odczytaj_tabele(k: Kontekst, z_pamiecia: bool = True) -> list[Proces]:
 
 
 def zmienne_procesu(k: Kontekst, p: Proces) -> dict[str, str]:
-    """Cztery nazwane zmienne środowiska procesu (reszta environ jest odrzucana); wynik zapamiętany do końca procesu."""
+    """Nazwane zmienne środowiska procesu (reszta environ jest odrzucana); wynik zapamiętany do końca procesu."""
     stan = k.pamiec("procesy", StanProcesow)
     klucz = _klucz(p)
     if klucz in stan.zmienne:

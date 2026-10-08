@@ -1,0 +1,78 @@
+"""Odczyty obszarów zarządzania serwerem pobierane na żądanie (konta, zapora, dziennik, kontenery, witryny, dyski).
+
+Ciężkie dane nie wchodzą do stanu serwera: strona prosi o nie osobnym zapytaniem. Na tym serwerze odczyt idzie w procesie
+usługi, na pozostałych przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt` (ten sam kod, wynik JSON).
+"""
+
+import json
+import shlex
+import subprocess
+from collections.abc import Callable
+from typing import Any
+
+from . import dyski_szczegoly, dziennik_systemowy, konta_serwera, kontenery_akcje, witryny_caddy, zapora
+from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
+from .sasiedzi import ssh_jako
+from .ustawienia import Ustawienia
+from .uwierzytelnianie import BladAkcji
+from .zadania_szczegoly import NAKLADKA, _odmowa
+
+ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] = {
+    "konta": konta_serwera.odczytaj,
+    "zapora": zapora.odczytaj,
+    "dziennik": dziennik_systemowy.odczytaj,
+    "kontener-dziennik": kontenery_akcje.odczytaj_dziennik,
+    "witryny": witryny_caddy.odczytaj,
+    "montowania": dyski_szczegoly.odczytaj_montowania,
+    "pomiar-start": dyski_szczegoly.rozpocznij_pomiar,
+    "pomiar-wynik": dyski_szczegoly.odczytaj_wynik_pomiaru,
+}
+LIMIT_ZDALNY_S = 90.0
+ARGUMENT_PARAMETROW = "-"
+
+
+def odczytaj(k: Kontekst, nazwa: Any, parametry: Any) -> dict[str, Any]:
+    if not isinstance(nazwa, str) or nazwa not in ODCZYTY:
+        raise BladAkcji("zle-zadanie", "Nieznany odczyt.")
+    if parametry is not None and not isinstance(parametry, dict):
+        raise BladAkcji("zle-zadanie", "Parametry odczytu muszą być obiektem JSON.")
+    try:
+        return ODCZYTY[nazwa](k, parametry)
+    except BladZrodla as blad:
+        raise BladAkcji("blad-wykonania", str(blad)) from blad
+
+
+class OdczytySerwerow:
+    def __init__(self, ustawienia: Callable[[], Ustawienia], uruchom: Callable[..., subprocess.CompletedProcess[bytes]] = subprocess.run) -> None:
+        self._ustawienia = ustawienia
+        self._uruchom = uruchom
+        self.program_zdalny: list[str] = [NAKLADKA]
+
+    def odczytaj(self, serwer: Any, nazwa: Any, parametry: Any) -> dict[str, Any]:
+        ustawienia = self._ustawienia()
+        if serwer == ustawienia.serwer:
+            return odczytaj(Kontekst(ustawienia), nazwa, parametry)
+        sasiad = ustawienia.sasiad(serwer) if isinstance(serwer, str) else None
+        if sasiad is None or not sasiad.ssh or sasiad.wylaczony:
+            raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście albo jest wyłączony.")
+        if not isinstance(nazwa, str) or nazwa not in ODCZYTY:
+            raise BladAkcji("zle-zadanie", "Nieznany odczyt.")
+        # Parametry (szukany tekst, nazwa kontenera) idą na standardowe wejście: argumenty trafiłyby do dziennika sudo i na listę procesów.
+        zlecenie = json.dumps({"odczyt": nazwa, "parametry": parametry}, ensure_ascii=False).encode("utf-8") + b"\n"
+        polecenie = ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, "zarzadzanie-odczyt", ARGUMENT_PARAMETROW]))
+        try:
+            wynik = self._uruchom(polecenie, capture_output=True, timeout=LIMIT_ZDALNY_S, env=SRODOWISKO_POLECEN, input=zlecenie, check=False)
+        except subprocess.TimeoutExpired as blad:
+            raise BladAkcji("blad-wykonania", f"Serwer {serwer} nie odpowiedział na czas.") from blad
+        except OSError as blad:
+            raise BladAkcji("serwer-niedostepny", f"Nie udało się połączyć z serwerem {serwer} przez SSH.") from blad
+        if wynik.returncode != 0:
+            raise _odmowa(wynik.returncode, wynik.stderr, serwer)
+        try:
+            dane = json.loads(wynik.stdout)
+        except ValueError as blad:
+            raise BladAkcji("blad-wykonania", f"Serwer {serwer} zwrócił niepoprawną odpowiedź.") from blad
+        if not isinstance(dane, dict):
+            raise BladAkcji("blad-wykonania", f"Serwer {serwer} zwrócił niepoprawną odpowiedź.")
+        return dane
+

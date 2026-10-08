@@ -583,6 +583,46 @@ class TestZadanWApi(PodstawaSerwera):
         self.usluga.zadania_serwerow.szczegoly.assert_not_called()
 
 
+class TestOdczytowZarzadzaniaWApi(PodstawaSerwera):
+    def setUp(self) -> None:
+        super().setUp()
+        self.usluga.odczyty = mock.Mock()
+        self.usluga.odczyty.odczytaj.return_value = {"konta": []}
+        self.zlecenie = {"serwer": "danaco-nexus", "odczyt": "konta", "parametry": {"a": 1}}
+
+    def test_odczyt_wymaga_sesji_takze_od_narzedzi_lokalnych(self) -> None:
+        for naglowki in ({}, {"Origin": "null"}):
+            with self.subTest(naglowki=naglowki):
+                status, _, dane = self.json("POST", "/api/zarzadzanie/odczyt", self.zlecenie, naglowki)
+                self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        self.usluga.odczyty.odczytaj.assert_not_called()
+
+    def test_odczyt_zalogowanego_nie_przedluza_sesji(self) -> None:
+        sesja = self.zaloguj()
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + sesja}
+        przed = self.uw._sesje[sesja].wygasa
+        self.zegar.przesun(120)
+        status, _, dane = self.json("POST", "/api/zarzadzanie/odczyt", self.zlecenie, naglowki)
+        self.assertEqual((status, dane), (200, {"ok": True, "konta": []}))
+        self.usluga.odczyty.odczytaj.assert_called_once_with("danaco-nexus", "konta", {"a": 1})
+        self.assertEqual(self.uw._sesje[sesja].wygasa, przed)
+
+    def test_odmowy_sa_przekazane_z_wlasciwym_statusem(self) -> None:
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        for kod, status_oczekiwany in (("serwer-nieznany", 404), ("serwer-niedostepny", 502), ("zle-zadanie", 400), ("nie-ma", 404), ("cel-niedozwolony", 409)):
+            with self.subTest(kod=kod):
+                self.usluga.odczyty.odczytaj.side_effect = BladAkcji(kod, "Odmowa.")
+                status, _, dane = self.json("POST", "/api/zarzadzanie/odczyt", self.zlecenie, naglowki)
+                self.assertEqual((status, dane["kod"]), (status_oczekiwany, kod))
+
+    def test_pomiar_katalogu_trafia_do_dziennika_akcji(self) -> None:
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        self.usluga.odczyty.odczytaj.return_value = {"id": "a" * 12, "sciezka": "/etc", "limit_s": 90}
+        status, _, _ = self.json("POST", "/api/zarzadzanie/odczyt", {**self.zlecenie, "odczyt": "pomiar-start"}, naglowki)
+        self.assertEqual(status, 200)
+        self.assertTrue(any("akcja=pomiar-katalogu" in tekst and "wynik=ok" in tekst for _, tekst in self.wpisy))
+
+
 class TestKoszaWApi(PodstawaSerwera):
     def setUp(self) -> None:
         super().setUp()
@@ -648,6 +688,7 @@ class TestNarzedziLokalnychBezSesji(PodstawaSerwera):
             ("POST", "/api/profil/email/kod", {"email": "a@example.pl"}), ("POST", "/api/sesja/aktywnosc", {}),
             ("POST", "/api/pliki/lista", {"serwer": "danaco-nexus", "sciezka": "/"}),
             ("POST", "/api/zadania/szczegoly", {"serwer": "danaco-nexus", "zadanie": "danaco-x.timer"}),
+            ("POST", "/api/zarzadzanie/odczyt", {"serwer": "danaco-nexus", "odczyt": "konta"}),
             ("GET", "/api/profil/powiadomienia", None), ("POST", "/api/profil/powiadomienia/subskrypcja", {"subskrypcja": {}}),
             ("POST", "/api/profil/powiadomienia/usun", {"id": "x"}), ("POST", "/api/profil/powiadomienia/proba", {}),
         ]
