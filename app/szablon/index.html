@@ -165,11 +165,12 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
   container: gora / inline-size;
 }
 .gora.przewiniety { box-shadow: var(--cien-naglowka); }
-.gora-wnetrze { display: flex; align-items: center; gap: clamp(8px, 1.6vw, 28px); min-height: var(--wysokosc-gory); }
+/* Wcięcie i odstęp liczą się od szerokości nagłówka (cqi), a nie okna: panel asystenta zawęża stronę, a okno nadal rośnie. */
+.gora-wnetrze { display: flex; align-items: center; gap: clamp(8px, 1.6cqi, 28px); padding-inline: clamp(16px, 4cqi, 72px); min-height: var(--wysokosc-gory); }
 .logo { display: flex; align-items: center; flex: none; }
 .logo img { height: 32px; width: auto; }
 /* Pasek zawiera tylko tematy główne; najechanie na cały nagłówek wysuwa panel-nawigacji ze wszystkimi stronami. */
-.nawigacja-glowna { display: flex; align-self: stretch; flex: 0 1 auto; min-width: 0; }
+.nawigacja-glowna { display: flex; align-self: stretch; flex: none; }
 .nawigacja-glowna ul { display: flex; align-items: stretch; gap: clamp(4px, 1vw, 18px); }
 .nawigacja-glowna li { display: flex; }
 .nawigacja-link {
@@ -228,7 +229,7 @@ body.niezalogowany .gora-prawa, body.niezalogowany #panel-nawigacji { display: n
 }
 .panel-nawigacji { animation: panel-wejscie var(--czas-zwykly) var(--ruch-wyjscie); }
 @keyframes panel-wejscie { from { opacity: 0; transform: translateY(-8px); } }
-.panel-wnetrze { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px 32px; padding-block: 16px 24px; }
+.panel-wnetrze { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px 32px; padding-block: 16px 24px; padding-inline: clamp(16px, 4cqi, 72px); }
 .panel-temat { display: grid; align-content: start; gap: 10px; min-width: 0; }
 .panel-temat-serwery { grid-column: 1 / -1; }
 .panel-temat-gora { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: inherit; }
@@ -925,7 +926,7 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 .temat-krotki { display: none; }
 @container gora (max-width: 1519px) { .stan-polaczenia-opis { display: none; } }
 @container gora (min-width: 1024px) and (max-width: 1279px) {
-  .gora-wnetrze { padding-inline: 16px; gap: 12px; }
+  .gora-wnetrze { gap: 12px; }
   .nawigacja-glowna ul { gap: 12px; }
   .nawigacja-link { padding: 0 2px; font: 600 0.8125rem/1.2 var(--kroj-tresci); letter-spacing: 0; text-transform: none; }
   .nawigacja-link::after { left: 2px; right: 2px; }
@@ -938,6 +939,11 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
   .stan-polaczenia .plakietka-tekst { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @container gora (max-width: 1023px) { .nawigacja-glowna { display: none; } }
+/* Przeglądarka bez zapytań o kontener: progi od szerokości okna. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 1319px) { .nawigacja-glowna { display: none; } }
+  @media (max-width: 1519px) { .stan-polaczenia-opis { display: none; } }
+}
 @media (max-width: 767px) {
   .panel-nawigacji { height: calc(100vh - var(--wysokosc-gory)); height: calc(100dvh - var(--wysokosc-gory)); }
   .panel-wnetrze { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 8px 24px; }
@@ -11182,7 +11188,7 @@ function rysujPanel(model) {
       ? h("button", { type: "button", klasa: "panel-temat-przycisk", "aria-expanded": otwarty ? "true" : "false", "aria-controls": "panel-tresc-" + tm.id, onclick: () => przelaczTematPanelu(tm.id) },
         h("span", { klasa: "panel-link-gora" }, tm.tekst, wezelZnacznika(tm.znacznik)), ikona("szewron"))
       : h("a", { klasa: "panel-temat-link", href: tm.adres, "aria-current": tm.biezaca ? "page" : null }, tm.tekst, wezelZnacznika(tm.znacznik));
-    return h("section", { klasa: ["panel-temat", tm.id === "serwery" && "panel-temat-serwery"], klucz: "temat|" + tm.id, "data-temat": tm.id, "aria-labelledby": idNaglowka },
+    return h("div", { klasa: ["panel-temat", tm.id === "serwery" && "panel-temat-serwery"], klucz: "temat|" + tm.id, "data-temat": tm.id },
       h("h2", { klasa: "panel-temat-gora", id: idNaglowka }, zawartosc),
       h("div", { klasa: "panel-temat-tresc", id: "panel-tresc-" + tm.id, klucz: "tresc|" + tm.id, hidden: telefon && !otwarty ? true : null }, trescTematuPanelu(tm)));
   }))]);

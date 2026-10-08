@@ -3632,15 +3632,15 @@ async function scenariuszNaglowka(przegladarka) {
     const ids = [...p.querySelectorAll("[id]")].map((e) => e.id);
     return {
       naglowki: [...p.querySelectorAll("h2, h3")].map((n) => n.tagName.toLowerCase() + ":" + n.textContent.trim().replace(/\d+$/, "")),
-      sekcjeBezNazwy: [...p.querySelectorAll("section")].filter((s) => !document.getElementById(s.getAttribute("aria-labelledby"))).length,
+      landmarkiTematow: p.querySelectorAll("section").length,
       grupyBezNazwy: [...p.querySelectorAll('[role="group"]')].filter((g) => !document.getElementById(g.getAttribute("aria-labelledby"))).length,
       opisyZleOdwolane: [...p.querySelectorAll("a.panel-link")].filter((a) => { const d = document.getElementById(a.getAttribute("aria-describedby")); return !d || !d.textContent.trim(); }).length,
       powtorzoneId: ids.length - new Set(ids).size,
     };
   });
-  wynik("nagłówek: tematy (h2) i grupy (h3) panelu są nagłówkami, sekcje i grupy mają nazwy, opisy i identyfikatory są poprawne",
+  wynik("nagłówek: tematy (h2) i grupy (h3) panelu są nagłówkami, tematy nie są dodatkowymi landmarkami, grupy mają nazwy, opisy i identyfikatory są poprawne",
     dostepnosc.naglowki.filter((n) => n.startsWith("h2:")).length === 7 && ["h3:Serwer", "h3:Stan", "h3:Usługi", "h3:Utrzymanie"].every((n) => dostepnosc.naglowki.includes(n))
-    && dostepnosc.sekcjeBezNazwy === 0 && dostepnosc.grupyBezNazwy === 0 && dostepnosc.opisyZleOdwolane === 0 && dostepnosc.powtorzoneId === 0, JSON.stringify(dostepnosc));
+    && dostepnosc.landmarkiTematow === 0 && dostepnosc.grupyBezNazwy === 0 && dostepnosc.opisyZleOdwolane === 0 && dostepnosc.powtorzoneId === 0, JSON.stringify(dostepnosc));
   wynik("nagłówek: nazwa linku pozycji to sam tytuł, a opis jest opisem dostępnościowym", (await panel.getByRole("link", { name: "Dyski", exact: true }).count()) === 1
     && (await panel.getByRole("link", { name: "Dyski", exact: true }).first().getAttribute("aria-describedby")) !== null);
   const strony = await strona.evaluate(() => {
@@ -3777,6 +3777,8 @@ async function scenariuszNaglowka(przegladarka) {
     const kompaktowy = szerokosc < 1280;
     wynik(`nagłówek (${szerokosc} px): siedem tematów w pasku, bez nakładania i przepełnienia, ${kompaktowy ? "wariant kompaktowy" : "pełny wariant"}`,
       o.tematy === 7 && o.przepelnienie <= 0 && problemy.length === 0 && o.witryny.toLowerCase() === (kompaktowy ? "witryny" : "witryny i ruch") && o.tekstStanuWidoczny === (szerokosc >= 1400), JSON.stringify({ o, problemy }));
+    const wyrownanie = await ctx.strona.evaluate(() => ({ logo: Math.round(document.querySelector("#gora .logo").getBoundingClientRect().left), tresc: Math.round((() => { const o = document.querySelector("#widok .opakowanie"); return o.getBoundingClientRect().left + parseFloat(getComputedStyle(o).paddingLeft); })()) }));
+    wynik(`nagłówek (${szerokosc} px): logo leży w osi lewej krawędzi treści strony`, Math.abs(wyrownanie.logo - wyrownanie.tresc) <= 1, JSON.stringify(wyrownanie));
     if ([1024, 1280, 1366].includes(szerokosc)) await zrzut(ctx.strona, "naglowek-zamkniety-" + szerokosc);
     await ctx.kontekst.close();
   }
@@ -3819,6 +3821,38 @@ async function scenariuszNaglowka(przegladarka) {
   await asyst.strona.keyboard.press("Escape");
   wynik("nagłówek (1366 px, otwarty panel asystenta): brak błędów skryptu", asyst.bledy.length === 0, JSON.stringify(asyst.bledy));
   await asyst.kontekst.close();
+
+  // Przemiatanie szerokości okna 1000–2000 px bez asystenta i z panelem asystenta w najwęższej, domyślnej i najszerszej postaci:
+  // żaden element nagłówka nie może się nakładać ani wychodzić poza ekran, a tematy w pasku nie mogą się przelewać.
+  const szerokosciPanelu = [null, 320, 400, 720];
+  const wazne = [1440, 1680, 1700, 1920];
+  const przemiatane = [...new Set([...Array.from({ length: 26 }, (_, i) => 1000 + i * 40), ...wazne])].sort((x, y) => x - y);
+  for (const panelAsystenta of szerokosciPanelu) {
+    const sw = await otworz(przegladarka, { szerokosc: 1000, wysokosc: 900 });
+    await sw.strona.goto(plik("zywa.html", "#/"));
+    await naZywo(sw.strona);
+    if (panelAsystenta !== null) {
+      await sw.strona.locator("#przycisk-asystent").waitFor({ state: "visible", timeout: 10000 });
+      await sw.strona.locator("#przycisk-asystent").click();
+      await sw.strona.waitForFunction(() => document.body.classList.contains("asystent-panel-otwarty"), null, { timeout: 5000 });
+      await sw.strona.evaluate((px) => document.documentElement.style.setProperty("--asystent-szerokosc", px + "px"), panelAsystenta);
+      if (panelAsystenta === 400) for (const sz of [1440, 1680]) { await sw.strona.setViewportSize({ width: sz, height: 900 }); await zrzut(sw.strona, "naglowek-" + sz + "-z-asystentem"); }
+    }
+    // Najgorszy przypadek: najdłuższy napis stanu i trzycyfrowe plakietki w pasku.
+    await sw.strona.evaluate(() => {
+      document.querySelector("#stan-polaczenia .plakietka-tekst").textContent = "Dane nieaktualne";
+      for (const z of document.querySelectorAll("#nawigacja-glowna .znacznik-liczby")) z.textContent = "100";
+    });
+    const zle = [];
+    for (const szerokosc of przemiatane) {
+      await sw.strona.setViewportSize({ width: szerokosc, height: 900 });
+      const wynikUkladu = (await sw.strona.evaluate(problemyUkladu)).filter((x) => /nagłówk/.test(x));
+      const opis = await opisProgow(sw.strona);
+      if (wynikUkladu.length || opis.przepelnienie > 0) zle.push(szerokosc + " (nagłówek " + opis.gora + "): " + wynikUkladu.concat(opis.przepelnienie > 0 ? ["przepełnienie paska " + opis.przepelnienie] : []).join(", "));
+    }
+    wynik(`nagłówek: brak nakładania i przepełnienia w przemiataniu 1000–2000 px, ${panelAsystenta === null ? "bez asystenta" : "panel asystenta " + panelAsystenta + " px"}`, zle.length === 0, zle.slice(0, 4).join(" | "));
+    await sw.kontekst.close();
+  }
 }
 
 async function czekajNaSerwerProbny() {

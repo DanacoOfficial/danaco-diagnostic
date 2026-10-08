@@ -597,3 +597,10 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   przez `aria-describedby` (poza nazwą linku), panel otwierają tylko logo i pasek tematów (nie przyciski po prawej), reguły forced-colors,
   skrót Serwery wraca do serwera trasy po zamknięciu panelu, Ctrl i inne modyfikatory nie zamykają panelu, plakietka tematu Serwery liczy
   alarmy tak jak plakietki serwerów. Test układu nie przycina już prostokątów do ramki paska.
+- 08.10.2026, funkcja „Nagłówek”, druga poprawka po weryfikacji: wcięcie i odstęp nagłówka liczone w `cqi` (od szerokości nagłówka, nie okna),
+  bo przy oknie 1680–1715 px z asystentem pełny pasek nachodził na znacznik stanu; lista tematów nie kurczy się (`flex: none`); zapasowe
+  progi okna w `@supports not (container-type: inline-size)`; tematy panelu to `div` z nagłówkami (bez dodatkowych landmarków); nazwy dostępne
+  Chromium bierze z tekstu w HTML (zwykła wielkość liter), nie z `text-transform`, więc `aria-label` nie jest potrzebny; w wariancie
+  kompaktowym logo leży w osi treści strony. Test: przemiatanie 1000–2000 px co 40 px bez asystenta i z panelem 320, 400 i 720 px,
+  z najdłuższym napisem stanu i trzycyfrowymi plakietkami.
+
