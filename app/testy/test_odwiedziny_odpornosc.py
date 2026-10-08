@@ -9,7 +9,7 @@ from danaco_diagnostic import dzienniki_caddy as dzienniki
 from danaco_diagnostic import odwiedziny_zbieranie as zbieranie_modul
 from danaco_diagnostic.odwiedziny_zbieranie import czy_dowod_przegladarki, sciezka_zadania
 
-from .odwiedziny_pomoc import POCZATEK, PodstawaOdwiedzin, czlowiek, dopisz, linia
+from .odwiedziny_pomoc import POCZATEK, PodstawaOdwiedzin, czlowiek, dopisz, linia, wpis_z_poczatku_doby
 
 SMIECI = ["%C2%B2", "²", "١٢٣", "-5", "1e3", "0x10", "", " 12", "12 ", "9" * 40, "NaN", "%00", "😀", "1.5", "+7", "٣"]
 
@@ -76,7 +76,7 @@ class TestOdpornosciNaSmieci(PodstawaOdwiedzin):
 
 class TestMigracjiWersji(PodstawaOdwiedzin):
     def test_zmiana_wersji_zbierania_odbudowuje_baze_z_dziennikow_i_zostawia_search_console(self) -> None:
-        dopisz(self.dziennik, *czlowiek(POCZATEK, ip="91.201.1.1", uri="/s/abcdefghijklmno"), *czlowiek(POCZATEK + 5, ip="91.201.1.2"))
+        dopisz(self.dziennik, wpis_z_poczatku_doby(), *czlowiek(POCZATEK, ip="91.201.1.1", uri="/s/abcdefghijklmno"), *czlowiek(POCZATEK + 5, ip="91.201.1.2"))
         baza = self.baza()
         self.zbieracz(baza).cykl()
         polaczenie = baza.polaczenie

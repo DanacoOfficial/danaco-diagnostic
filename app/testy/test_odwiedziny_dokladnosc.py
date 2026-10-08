@@ -10,12 +10,10 @@ from danaco_diagnostic import odwiedziny_zbieranie as zbieranie_modul
 from danaco_diagnostic.odwiedziny_klasyfikacja import NAZWA_SKANERA
 from danaco_diagnostic.odwiedziny_zbieranie import czy_dokument, czy_dowod_przegladarki
 
-from .odwiedziny_pomoc import CHROME, POCZATEK, PodstawaOdwiedzin, czlowiek, dopisz, linia, z_naglowkami
+from .odwiedziny_pomoc import CHROME, POCZATEK, PodstawaOdwiedzin, czlowiek, dopisz, linia, wpis_z_poczatku_doby, z_naglowkami
 
 DZIEN = baza_modul.dzien_z_czasu(POCZATEK)
 OBCY_ADRES = "8.8.8.8"
-# Wpis z początku doby: dziennik obejmuje cały dzień, więc przebudowa go nie pomija jako niepełnego.
-POCZATEK_DNIA = linia(baza_modul.poczatek_dnia(DZIEN) + 5, uri="/robots.txt")
 NAWIGACJA = {"Sec_Fetch_Dest": "document", "Sec_Fetch_Mode": "navigate"}
 
 
@@ -208,7 +206,7 @@ class TestHistoriiPrzyZmianieWersji(PodstawaDokladnosci):
         self.assertEqual(baza.polaczenie.execute("SELECT wartosc FROM meta WHERE klucz = 'wersja_zbierania'").fetchone()[0], zbieranie_modul.WERSJA_ZBIERANIA)
 
     def test_dni_z_dziennika_sa_przeliczane_od_nowa_bez_podwajania(self) -> None:
-        dopisz(self.dziennik, POCZATEK_DNIA, *czlowiek(POCZATEK, ip="91.201.1.1"))
+        dopisz(self.dziennik, wpis_z_poczatku_doby(), *czlowiek(POCZATEK, ip="91.201.1.1"))
         baza = self.baza()
         self.zbieracz(baza).cykl()
         przed = [tuple(w) for w in self.agregaty(baza, DZIEN)]
@@ -220,7 +218,7 @@ class TestHistoriiPrzyZmianieWersji(PodstawaDokladnosci):
         self.assertEqual(baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty").fetchone()[0], 1)
 
     def test_dzien_z_dziennika_bez_wizyt_po_nowych_regulach_traci_stary_agregat(self) -> None:
-        dopisz(self.dziennik, POCZATEK_DNIA, linia(POCZATEK, uri="/robots.txt"))
+        dopisz(self.dziennik, wpis_z_poczatku_doby(), linia(POCZATEK, uri="/robots.txt"))
         baza = self.baza()
         agent = baza.polaczenie.execute("INSERT INTO agenci (tekst, urzadzenie, system, przegladarka) VALUES (?, 'komputer', 'Windows', 'Chrome')", (CHROME,)).lastrowid
         baza.polaczenie.execute("INSERT INTO wizyty (witryna, poczatek, koniec, ip, agent_id, odslon) VALUES ('example.pl', ?, ?, '203.0.113.10', ?, 1)", (POCZATEK, POCZATEK, agent))

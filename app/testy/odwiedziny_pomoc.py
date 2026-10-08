@@ -65,6 +65,7 @@ GEO_ASN = {
     "185.10.0.0/16": {"autonomous_system_number": 58215, "autonomous_system_organization": "Omniline Investment s.r.o."},
 }
 POCZATEK = 1791000000  # 2026-10-03 03:20:00 UTC
+POCZATEK_DOBY = 1790978400  # 2026-10-03 00:00:00 czasu polskiego
 
 
 def linia(t: float, ip: str = "91.201.1.1", host: str = "example.pl", uri: str = "/", status: int = 200, agent: str = CHROME, odsylacz: str = "",
@@ -81,6 +82,11 @@ def linia(t: float, ip: str = "91.201.1.1", host: str = "example.pl", uri: str =
         "resp_headers": {"Content-Type": [typ]} if typ else {},
     }
     return json.dumps(wpis, ensure_ascii=False).encode("utf-8") + b"\n"
+
+
+def wpis_z_poczatku_doby() -> bytes:
+    """Wpis niebędący odsłoną, który sprawia, że dziennik obejmuje całą dobę z `POCZATEK`: przebudowa nie uzna jej za niepełną."""
+    return linia(POCZATEK_DOBY, uri="/robots.txt")
 
 
 def z_naglowkami(wiersz: bytes, **naglowki: str) -> bytes:
