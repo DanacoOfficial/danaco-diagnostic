@@ -1589,7 +1589,7 @@ async function scenariuszUprawnien(przegladarka) {
     await strona.evaluate((t) => { location.hash = t; }, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent(sciezka));
     await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
   };
-  const okno = strona.locator("#okno-uprawnien");
+  const okno = strona.locator("#okno-wlasciwosci");
   const zapisane = async () => (await licznik()).uprawnienia || [];
   const zrzut = async (nazwa) => { if (process.env.DANACO_ZRZUTY_UPRAWNIEN) await okno.screenshot({ path: path.join(process.env.DANACO_ZRZUTY_UPRAWNIEN, nazwa + ".png") }); };
   await katalog("/srv/dane");
@@ -1692,7 +1692,7 @@ async function scenariuszUprawnien(przegladarka) {
     await okno.locator("select").first().waitFor({ timeout: 8000 });
     await okno.getByLabel("Także zawartość katalogu").check();
     await strona.evaluate(axe);
-    const naruszenia = await strona.evaluate(async () => (await window.axe.run(document.querySelector("#okno-uprawnien"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v) => v.id + " (" + v.nodes.length + ")"));
+    const naruszenia = await strona.evaluate(async () => (await window.axe.run(document.querySelector("#okno-wlasciwosci"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v) => v.id + " (" + v.nodes.length + ")"));
     wynik("uprawnienia: okno bez naruszeń dostępności axe-core", naruszenia.length === 0, naruszenia.join(", "));
     await zrzut("zawartosc");
     await strona.keyboard.press("Escape");
@@ -1707,7 +1707,7 @@ async function scenariuszUprawnienWTelefonie(przegladarka) {
   await naZywo(strona);
   await strona.evaluate((t) => { location.hash = t; }, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/srv/dane"));
   await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  const okno = strona.locator("#okno-uprawnien");
+  const okno = strona.locator("#okno-wlasciwosci");
   await strona.locator(".tabela-plikow tr", { hasText: "projekt" }).locator("button", { hasText: "Uprawnienia" }).click();
   await okno.locator("select").first().waitFor({ timeout: 8000 });
   await okno.getByLabel("Także zawartość katalogu").check();
@@ -1717,6 +1717,362 @@ async function scenariuszUprawnienWTelefonie(przegladarka) {
   wynik("uprawnienia (telefon): okno mieści się w ekranie bez przewijania w poziomie", miary.okno && miary.tresc && miary.szerokosc <= 400, JSON.stringify(miary));
   if (process.env.DANACO_ZRZUTY_UPRAWNIEN) await okno.screenshot({ path: path.join(process.env.DANACO_ZRZUTY_UPRAWNIEN, "telefon.png") });
   wynik("uprawnienia (telefon): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+/* ---------- Właściwości plików i katalogów ---------- */
+
+async function przygotujWlasciwosci(przegladarka, opcje) {
+  const otwarte = await otworz(przegladarka, opcje);
+  const { strona } = otwarte;
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus"));
+  await naZywo(strona);
+  const katalog = async (sciezka) => {
+    await strona.evaluate((t) => { location.hash = t; }, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent(sciezka));
+    await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  };
+  const okno = strona.locator("#okno-wlasciwosci");
+  const wiersz = (nazwa) => strona.locator(".tabela-plikow tbody tr").filter({ has: strona.locator(".nazwa-pliku span", { hasText: new RegExp("^" + nazwa.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$") }) });
+  const otworzOkno = async (nazwa) => {
+    await wiersz(nazwa).getByRole("button", { name: "Właściwości" }).click();
+    await okno.getByRole("tab").first().waitFor({ timeout: 8000 });
+  };
+  const zakladka = (nazwa) => okno.getByRole("tab", { name: nazwa, exact: true });
+  const wybierz = async (nazwa) => { await zakladka(nazwa).click(); };
+  const tekst = async () => (await okno.innerText()).replace(/\s+/g, " ");
+  const miary = () => okno.evaluate((o) => { const t = o.querySelector(".okno-tresc"); const p = o.querySelector(".wl-zakladki"); return { okno: o.scrollWidth <= o.clientWidth, tresc: !t || t.scrollWidth <= t.clientWidth, zakladki: !p || p.scrollWidth <= p.clientWidth + 1 || getComputedStyle(p).overflowX === "auto", szerokosc: o.getBoundingClientRect().width, wysokosc: o.getBoundingClientRect().height }; });
+  const axe = zrodloAxe();
+  const sprawdzAxe = async (opis) => {
+    if (axe === null) return;
+    await strona.evaluate(axe);
+    const naruszenia = await strona.evaluate(async () => (await window.axe.run(document.querySelector("#okno-wlasciwosci"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v) => v.id + ": " + v.nodes.map((n) => n.target.join(" ")).join(" | ")));
+    wynik("właściwości: " + opis + " bez naruszeń dostępności axe-core", naruszenia.length === 0, naruszenia.join("; "));
+  };
+  const zrzut = async (nazwa) => { if (process.env.DANACO_ZRZUTY_WLASCIWOSCI) await okno.screenshot({ path: path.join(process.env.DANACO_ZRZUTY_WLASCIWOSCI, nazwa + ".png") }); };
+  return { ...otwarte, katalog, okno, wiersz, otworzOkno, zakladka, wybierz, tekst, miary, sprawdzAxe, zrzut };
+}
+
+async function scenariuszWlasciwosci(przegladarka) {
+  const { kontekst, strona, bledy, katalog, okno, otworzOkno, zakladka, wybierz, tekst, miary, sprawdzAxe, zrzut } = await przygotujWlasciwosci(przegladarka);
+  await strona.evaluate(() => {
+    window.__schowek = null;
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__schowek = t; } }, configurable: true });
+  });
+  await katalog("/srv/dane");
+  await otworzOkno("projekt");
+  await okno.getByText("Zawartość", { exact: true }).waitFor({ timeout: 8000 });
+  wynik("właściwości: okno z nazwą wpisu i serwerem", (await okno.locator("h2").innerText()) === "projekt" && /Właściwości\s*·\s*danaco-nexus/i.test(await okno.locator(".k-kicker").innerText()));
+  wynik("właściwości: cztery zakładki, pierwsza wybrana", (await okno.getByRole("tab").count()) === 4 && (await zakladka("Ogólne").getAttribute("aria-selected")) === "true"
+    && (await okno.getByRole("tabpanel").getAttribute("aria-labelledby")) === "wl-zakladka-ogolne");
+  const ogolne = await tekst();
+  wynik("właściwości: typ, ścieżka, właściciel, grupa i prawa", /Typ Katalog/.test(ogolne) && /Ścieżka \/srv\/dane\/projekt/.test(ogolne) && /Właściciel admin \(1001\)/.test(ogolne) && /Grupa danaco-projekty \(1001\)/.test(ogolne)
+    && /Prawa drwxr-xr-x · 0755/.test(ogolne), ogolne.slice(0, 400));
+  wynik("właściwości: daty w pełnym zapisie (czas Polski)", /Zmieniono 6 października 2026[ ,]+22:00:00/.test(ogolne) && /Ostatni dostęp 7 października 2026/.test(ogolne), ogolne.slice(0, 500));
+  wynik("właściwości: katalog liczy wpisy bezpośrednie, rozmiar tylko na żądanie", /Zawartość 2 wpisy bezpośrednio: 1 plik, 1 katalog/.test(ogolne) && /Rozmiar Nie policzono/.test(ogolne) && ((await licznik()).rozmiarKatalogu || 0) === 0, ogolne);
+  wynik("właściwości: system plików z miejscem", /System plików ext4 · \/dev\/sda1 · zamontowany w \/ · wolne 50 GiB z 100 GiB/.test(ogolne), ogolne.slice(-200));
+  await okno.getByRole("button", { name: "Policz rozmiar" }).click();
+  await okno.getByText("W całym drzewie", { exact: false }).waitFor({ timeout: 8000 });
+  const poRozmiarze = await tekst();
+  wynik("właściwości: rozmiar katalogu liczony po kliknięciu, z liczbą plików", /Rozmiar 121 KiB \(123 458 B\), na dysku 256 KiB/.test(poRozmiarze) && /W całym drzewie: 2 pliki, 1 katalog, 1 dowiązanie/.test(poRozmiarze) && !/Wynik częściowy/.test(poRozmiarze), poRozmiarze.slice(300, 700));
+  await okno.locator('[data-klucz="wl|kopiuj|sciezka"]').click();
+  await okno.getByText("Skopiowano", { exact: true }).waitFor({ timeout: 4000 });
+  wynik("właściwości: przycisk kopiowania wkłada ścieżkę do schowka", (await strona.evaluate(() => window.__schowek)) === "/srv/dane/projekt");
+  await strona.evaluate(() => { Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }); window.__polecenia = []; document.execCommand = (k) => { window.__polecenia.push(k); return true; }; });
+  await okno.locator('[data-klucz="wl|kopiuj|sciezka"]').click();
+  await okno.getByText("Skopiowano", { exact: true }).waitFor({ timeout: 4000 });
+  wynik("właściwości: bez API schowka działa zaznaczenie i kopiowanie poleceniem", (await strona.evaluate(() => window.__polecenia)).includes("copy") && (await okno.locator(".wl-schowek").count()) === 0);
+  await sprawdzAxe("zakładka Ogólne");
+  await zrzut("ogolne-katalog");
+  wynik("właściwości: okno mieści się w ekranie", Object.values(await miary()).every((v) => v === true || typeof v === "number"), JSON.stringify(await miary()));
+  await strona.keyboard.press("Escape");
+  wynik("właściwości: Esc zamyka okno, fokus wraca do przycisku w wierszu", !(await okno.evaluate((o) => o.open)) && (await strona.evaluate(() => document.activeElement && document.activeElement.textContent)) === "Właściwości");
+
+  // Klawiatura na zakładkach.
+  await otworzOkno("projekt");
+  await zakladka("Ogólne").focus();
+  await strona.keyboard.press("ArrowRight");
+  await okno.locator("select").first().waitFor({ timeout: 8000 });
+  wynik("właściwości: strzałka w prawo otwiera Uprawnienia i przenosi fokus", (await zakladka("Uprawnienia").getAttribute("aria-selected")) === "true" && (await strona.evaluate(() => document.activeElement.id)) === "wl-zakladka-uprawnienia"
+    && (await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').inputValue()) === "755");
+  await strona.keyboard.press("ArrowRight");
+  await okno.getByText("Zmień nazwę", { exact: true }).first().waitFor({ timeout: 8000 });
+  wynik("właściwości: strzałka w prawo otwiera Operacje", (await zakladka("Operacje").getAttribute("aria-selected")) === "true");
+  await strona.keyboard.press("End");
+  await okno.getByText("Brak zapisanych zmian tej ścieżki.").waitFor({ timeout: 8000 });
+  wynik("właściwości: End otwiera Historię, pusta historia ma komunikat", (await zakladka("Historia").getAttribute("aria-selected")) === "true" && (await licznik()).historia === 1);
+  await strona.keyboard.press("ArrowRight");
+  wynik("właściwości: strzałka za ostatnią zakładką wraca na pierwszą", (await zakladka("Ogólne").getAttribute("aria-selected")) === "true");
+  await strona.keyboard.press("Home");
+  wynik("właściwości: Home wybiera pierwszą zakładkę", (await zakladka("Ogólne").getAttribute("aria-selected")) === "true");
+  await strona.keyboard.press("Escape");
+
+  // Link „Uprawnienia” otwiera okno od razu na zakładce uprawnień; edytowane prawa zostają po przełączeniu zakładek.
+  await strona.locator(".tabela-plikow tr", { hasText: "projekt" }).getByRole("button", { name: "Uprawnienia", exact: true }).click();
+  await okno.locator("select").first().waitFor({ timeout: 8000 });
+  wynik("właściwości: link „Uprawnienia” otwiera okno na zakładce uprawnień", (await zakladka("Uprawnienia").getAttribute("aria-selected")) === "true" && /projekt/.test(await okno.locator("h2").innerText()));
+  await okno.locator('input[aria-label="Pozostali: odczyt"]').uncheck();
+  await wybierz("Ogólne");
+  await wybierz("Uprawnienia");
+  wynik("właściwości: niezapisane zmiany uprawnień przetrwają zmianę zakładki", (await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').inputValue()) === "751");
+  await sprawdzAxe("zakładka Uprawnienia");
+  await zrzut("uprawnienia");
+  await strona.keyboard.press("Escape");
+
+  // Zaznaczenie jednego wpisu: przycisk na pasku, wiele wpisów: tylko uprawnienia.
+  await strona.locator(".tabela-plikow tr", { hasText: "notatki.txt" }).locator("input[type=checkbox]").check();
+  await strona.locator(".pasek-zaznaczonych").getByRole("button", { name: "Właściwości" }).click();
+  await okno.getByRole("tab").first().waitFor({ timeout: 8000 });
+  wynik("właściwości: przycisk na pasku zaznaczonych otwiera okno wpisu", (await okno.locator("h2").innerText()) === "notatki.txt");
+  await strona.keyboard.press("Escape");
+  await strona.locator(".tabela-plikow tr", { hasText: "projekt" }).locator("input[type=checkbox]").check();
+  wynik("właściwości: przy dwóch zaznaczonych nie ma przycisku właściwości", (await strona.locator(".pasek-zaznaczonych").getByRole("button", { name: "Właściwości" }).count()) === 0);
+  await strona.locator(".pasek-zaznaczonych").getByRole("button", { name: "Uprawnienia zaznaczonych" }).click();
+  await okno.locator("select").first().waitFor({ timeout: 8000 });
+  wynik("właściwości: wiele wpisów otwiera same uprawnienia, bez zakładek", (await okno.getByRole("tab").count()) === 0 && /2 wpisy/.test(await okno.locator("h2").innerText()) && /Uprawnienia\s*·/i.test(await okno.locator(".k-kicker").innerText()));
+  await strona.keyboard.press("Escape");
+
+  // Plik: rozmiar, typ zawartości, suma SHA-256 policzona na żądanie.
+  await katalog("/srv/dane/projekt");
+  await otworzOkno("glowny.txt");
+  await okno.getByText("SHA-256", { exact: true }).waitFor({ timeout: 8000 });
+  const plik1 = await tekst();
+  wynik("właściwości: plik ma rozmiar bajtowy, typ zawartości i zajęte miejsce", /Rozmiar 2 B \(2 B\)/.test(plik1) && /Typ zawartości text\/plain · Tekst UTF-8/.test(plik1) && /Zajmuje na dysku 4 KiB/.test(plik1), plik1.slice(0, 400));
+  wynik("właściwości: suma SHA-256 nie jest liczona bez kliknięcia", ((await licznik()).suma || 0) === 0);
+  await okno.getByRole("button", { name: "Policz sumę SHA-256" }).click();
+  const oczekiwana = require("crypto").createHash("sha256").update("g\n").digest("hex");
+  await okno.getByText(oczekiwana).waitFor({ timeout: 8000 });
+  await okno.locator('[data-klucz="wl|kopiuj|sha"]').click();
+  await zrzut("ogolne-plik");
+  wynik("właściwości: suma SHA-256 po kliknięciu, z kopiowaniem", (await okno.locator(".wl-suma").innerText()) === oczekiwana, oczekiwana);
+  await strona.keyboard.press("Escape");
+
+  // Dowiązanie symboliczne.
+  await katalog("/srv/dane");
+  await otworzOkno("skrot");
+  await okno.getByText("Cel dowiązania").waitFor({ timeout: 8000 });
+  const link = await tekst();
+  wynik("właściwości: dowiązanie pokazuje cel i rodzaj celu", /Typ Dowiązanie symboliczne do katalogu/.test(link) && /Cel dowiązania \/etc/.test(link), link.slice(0, 300));
+  await strona.keyboard.press("Escape");
+  wynik("właściwości: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszWlasciwosciOperacji(przegladarka) {
+  const { kontekst, strona, bledy, katalog, okno, otworzOkno, wybierz, tekst, sprawdzAxe, zrzut } = await przygotujWlasciwosci(przegladarka);
+  const operacje = async () => (await licznik()).operacjeNaWpisie || [];
+  await katalog("/srv/dane");
+
+  // Zmiana nazwy: okno i lista idą za nową nazwą, historia pokazuje zmianę.
+  await otworzOkno("projekt");
+  await wybierz("Operacje");
+  await okno.getByLabel("Nowa nazwa").waitFor({ timeout: 8000 });
+  await okno.getByLabel("Nowa nazwa").fill("");
+  await okno.getByRole("button", { name: "Zmień nazwę", exact: true }).click();
+  wynik("operacje: pusta nazwa daje komunikat zamiast żądania", /Wpisz nową nazwę\./.test(await tekst()));
+  await okno.getByLabel("Nowa nazwa").fill("projekt-nowy");
+  await okno.getByLabel("Nowa nazwa").press("Enter");
+  await okno.getByText("Zmieniono nazwę na projekt-nowy.").waitFor({ timeout: 8000 });
+  await strona.waitForFunction(() => /projekt-nowy/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
+  wynik("operacje: zmiana nazwy przestawia okno i listę", (await okno.locator("h2").innerText()) === "projekt-nowy" && (await okno.getByLabel("Nowa nazwa").inputValue()) === "projekt-nowy");
+  await wybierz("Historia");
+  await okno.getByText("Zmiana nazwy").waitFor({ timeout: 8000 });
+  const historia = await tekst();
+  wynik("operacje: historia pokazuje zmianę nazwy z miejscem przed i po", /Zmiana nazwy Wykonano/.test(historia) && /Z \/srv\/dane\/projekt Do \/srv\/dane\/projekt-nowy/.test(historia), historia);
+  await sprawdzAxe("zakładka Historia");
+  await zrzut("historia");
+
+  // Przeniesienie pliku do innego katalogu, kopiowanie z konfliktem nazwy.
+  await strona.keyboard.press("Escape");
+  await otworzOkno("notatki.txt");
+  await wybierz("Operacje");
+  await okno.getByLabel("Katalog docelowy").first().fill("/srv/dane/projekt-nowy");
+  await okno.getByRole("button", { name: "Przenieś", exact: true }).click();
+  await okno.getByText("Przeniesiono do /srv/dane/projekt-nowy/notatki.txt.").waitFor({ timeout: 8000 });
+  const przeniesienie = (await operacje())[0];
+  wynik("operacje: przeniesienie wysyła ścieżkę, katalog i nazwę", przeniesienie.rodzaj === "przenies" && przeniesienie.sciezka === "/srv/dane/notatki.txt" && przeniesienie.katalog === "/srv/dane/projekt-nowy" && przeniesienie.nazwa === "notatki.txt" && !("konflikt" in przeniesienie), JSON.stringify(przeniesienie));
+  await strona.waitForFunction(() => !/notatki\.txt/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
+  await wybierz("Ogólne");
+  await okno.getByText("/srv/dane/projekt-nowy/notatki.txt").first().waitFor({ timeout: 8000 });
+  wynik("operacje: po przeniesieniu okno pokazuje nową ścieżkę, a lista traci wpis", /Ścieżka \/srv\/dane\/projekt-nowy\/notatki\.txt/.test(await tekst()));
+  await strona.keyboard.press("Escape");
+  await katalog("/srv/dane/projekt-nowy");
+  await otworzOkno("glowny.txt");
+  await wybierz("Operacje");
+  await okno.getByLabel("Katalog docelowy").first().fill("/srv/dane/projekt-nowy");
+  await okno.getByRole("button", { name: "Kopiuj", exact: true }).click();
+  await okno.getByText(/W katalogu docelowym jest już wpis/).waitFor({ timeout: 8000 });
+  const konflikt = await tekst();
+  wynik("operacje: konflikt nazwy pyta i proponuje nową nazwę", /„glowny\.txt”/.test(konflikt) && /Zapisz jako „glowny \(kopia 2026-10-08 12-00\)\.txt”/i.test(konflikt) && /Zastąp — obecny trafi do kosza/i.test(konflikt), konflikt.slice(-400));
+  await sprawdzAxe("konflikt nazwy na zakładce Operacje");
+  await zrzut("operacje-konflikt");
+  await okno.getByRole("button", { name: "Anuluj", exact: true }).click();
+  wynik("operacje: Anuluj zamyka pytanie o konflikt", (await okno.locator(".wl-konflikt").count()) === 0);
+  await okno.getByRole("button", { name: "Kopiuj", exact: true }).click();
+  await okno.getByRole("button", { name: /Zapisz jako/ }).click();
+  await okno.getByText(/Skopiowano do \/srv\/dane\/projekt-nowy\/glowny \(kopia 2026-10-08 12-00\)\.txt\./).waitFor({ timeout: 8000 });
+  const kopia = (await operacje()).filter((o) => o.rodzaj === "kopiuj");
+  wynik("operacje: kopia z nową nazwą wysyła wybrany sposób rozwiązania konfliktu", kopia.length === 3 && !("konflikt" in kopia[0]) && !("konflikt" in kopia[1]) && kopia[2].konflikt === "nowa-nazwa", JSON.stringify(kopia));
+  wynik("operacje: po kopii jest link do katalogu z kopią", (await okno.getByRole("link", { name: "Pokaż w katalogu" }).count()) === 1);
+  await okno.getByRole("button", { name: "Kopiuj", exact: true }).click();
+  await okno.getByRole("button", { name: /Zastąp/ }).click();
+  await okno.getByText("Nie można zastąpić wpisu nim samym.").waitFor({ timeout: 8000 });
+  wynik("operacje: zastąpienie wpisu nim samym kończy się odmową", (await operacje()).filter((o) => o.rodzaj === "kopiuj").pop().konflikt === "zamien" && (await okno.locator("p.blad-pola").count()) === 1);
+  await okno.getByLabel("Nazwa w katalogu docelowym").fill("notatki.txt");
+  await okno.getByRole("button", { name: "Kopiuj", exact: true }).click();
+  await okno.getByRole("button", { name: /Zastąp/ }).click();
+  await okno.getByText("Skopiowano do /srv/dane/projekt-nowy/notatki.txt.").waitFor({ timeout: 8000 });
+  wynik("operacje: zastąpienie innego wpisu wysyła konflikt „zamien” i nazwę", (await operacje()).filter((o) => o.rodzaj === "kopiuj").pop().nazwa === "notatki.txt");
+
+  // Pakowanie do ZIP.
+  await strona.keyboard.press("Escape");
+  await katalog("/srv/dane");
+  await otworzOkno("projekt-nowy");
+  await wybierz("Operacje");
+  await okno.getByLabel("Nazwa archiwum").waitFor({ timeout: 8000 });
+  wynik("operacje: nazwa archiwum jest domyślnie nazwą wpisu z .zip", (await okno.getByLabel("Nazwa archiwum").inputValue()) === "projekt-nowy.zip");
+  await okno.getByLabel("Nazwa archiwum").fill("za-duze.zip");
+  await okno.getByRole("button", { name: "Spakuj", exact: true }).click();
+  await okno.getByText(/przekraczają limit 2 GiB/).waitFor({ timeout: 8000 });
+  wynik("operacje: przekroczony limit rozmiaru daje czytelny komunikat", (await okno.locator("p.blad-pola").count()) === 1);
+  await okno.getByLabel("Nazwa archiwum").fill("projekt-nowy.zip");
+  await okno.getByRole("button", { name: "Spakuj", exact: true }).click();
+  await okno.getByText(/Utworzono \/srv\/dane\/projekt-nowy\.zip \(2\sKiB, \d+ wpis[a-zó]*\)/).waitFor({ timeout: 8000 });
+  const pobranie = strona.waitForEvent("download", { timeout: 8000 });
+  await okno.getByRole("button", { name: "Pobierz archiwum" }).click();
+  await pobranie;
+  wynik("operacje: archiwum powstaje obok i można je od razu pobrać", (await licznik()).pobierany === "/srv/dane/projekt-nowy.zip");
+  await strona.waitForFunction(() => /projekt-nowy\.zip/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
+
+  // Zamknięcie okna w trakcie długiej operacji.
+  await stub("/_ustaw", { opoznienieOperacji: 1500 });
+  await okno.getByRole("button", { name: "Spakuj", exact: true }).click();
+  await okno.getByRole("button", { name: "Pakuję…" }).waitFor({ timeout: 4000 });
+  wynik("operacje: w trakcie pracy przyciski są wyłączone", await okno.getByRole("button", { name: "Przenieś", exact: true }).isDisabled());
+  await strona.keyboard.press("Escape");
+  await okno.getByText("Operacja trwa. Zamknięcie okna jej nie przerwie").waitFor({ timeout: 4000 });
+  wynik("operacje: Esc w trakcie pracy pyta o zamknięcie, okno zostaje", await okno.evaluate((o) => o.open));
+  await okno.getByRole("button", { name: "Zostań" }).click();
+  await okno.getByText(/W katalogu docelowym jest już wpis/).waitFor({ timeout: 8000 });
+  wynik("operacje: po „Zostań” widać wynik operacji", await okno.evaluate((o) => o.open));
+  await stub("/_ustaw", { opoznienieOperacji: 0 });
+  await strona.keyboard.press("Escape");
+  await katalog("/srv/dane");
+  await otworzOkno("projekt-nowy");
+  await wybierz("Operacje");
+
+  // Usunięcie do kosza z potwierdzeniem.
+  await okno.getByRole("button", { name: "Usuń do kosza", exact: true }).click();
+  await okno.getByText("zostanie przeniesiony do kosza").waitFor({ timeout: 4000 });
+  await okno.getByRole("button", { name: "Anuluj", exact: true }).click();
+  wynik("operacje: usunięcie wymaga potwierdzenia, Anuluj je cofa", (await okno.getByRole("button", { name: "Usuń do kosza", exact: true }).count()) === 1 && (await licznik()).usunietyPlik === undefined);
+  await okno.getByRole("button", { name: "Usuń do kosza", exact: true }).click();
+  await okno.getByRole("button", { name: "Usuń do kosza", exact: true }).click();
+  await okno.getByText("Przeniesiono do kosza: projekt-nowy.").waitFor({ timeout: 8000 });
+  wynik("operacje: usunięcie przenosi do kosza i zamyka możliwość dalszych operacji", (await licznik()).usunietyPlik === "/srv/dane/projekt-nowy" && (await okno.getByLabel("Nowa nazwa").count()) === 0);
+  await strona.waitForFunction(() => !/projekt-nowy(?!\.zip)/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
+  await strona.keyboard.press("Escape");
+  wynik("operacje: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszWlasciwosciWyjatkow(przegladarka) {
+  const { kontekst, strona, bledy, katalog, okno, otworzOkno, zakladka, wybierz, tekst } = await przygotujWlasciwosci(przegladarka);
+
+  // Wpis chroniony: kopiowanie i pakowanie tak, usunięcie, przeniesienie i zmiana nazwy nie.
+  await katalog("/etc");
+  await otworzOkno("caddy");
+  wynik("wyjątki: wpis chroniony ma informację w zakładce Ogólne", /Ten wpis jest chroniony/.test(await tekst()));
+  await wybierz("Operacje");
+  await okno.getByLabel("Nowa nazwa").waitFor({ timeout: 8000 });
+  wynik("wyjątki: dla wpisu chronionego wyłączone są zmiana nazwy, przeniesienie i usunięcie", await okno.getByLabel("Nowa nazwa").isDisabled() && await okno.getByRole("button", { name: "Zmień nazwę", exact: true }).isDisabled()
+    && await okno.getByRole("button", { name: "Przenieś", exact: true }).isDisabled() && await okno.getByRole("button", { name: "Usuń do kosza", exact: true }).isDisabled());
+  wynik("wyjątki: kopiowanie i pakowanie chronionego wpisu zostają dostępne", await okno.getByRole("button", { name: "Kopiuj", exact: true }).isEnabled() && await okno.getByRole("button", { name: "Spakuj", exact: true }).isEnabled());
+  await strona.keyboard.press("Escape");
+
+  // Odmowy serwera na każdej zakładce.
+  await stub("/_scenariusz", { wlasciwosci: "blad" });
+  await katalog("/srv/dane");
+  await otworzOkno("projekt");
+  await okno.getByText("Brak dostępu do /srv/dane/projekt.").waitFor({ timeout: 8000 });
+  wynik("wyjątki: błąd odczytu ma komunikat i przycisk ponowienia", (await okno.getByRole("button", { name: "Spróbuj ponownie" }).count()) === 1);
+  await stub("/_scenariusz", { wlasciwosci: null });
+  await okno.getByRole("button", { name: "Spróbuj ponownie" }).click();
+  await okno.getByText("Zawartość", { exact: true }).waitFor({ timeout: 8000 });
+  await strona.keyboard.press("Escape");
+
+  // Wynik częściowy rozmiaru i błąd liczenia.
+  await stub("/_scenariusz", { rozmiar: "czesciowy", suma: "zmieniony", historia: "blad" });
+  await katalog("/srv/dane");
+  await otworzOkno("projekt");
+  await okno.getByRole("button", { name: "Policz rozmiar" }).click();
+  await okno.getByText(/Wynik częściowy/).waitFor({ timeout: 8000 });
+  const czesciowy = await tekst();
+  wynik("wyjątki: przerwane liczenie rozmiaru jest oznaczone jako częściowe", /Co najmniej 121 KiB/.test(czesciowy) && /Wynik częściowy: liczenie przerwano po 30 s \(limit czasu\)/.test(czesciowy) && /Pominięto 1 katalog z innego systemu plików/.test(czesciowy), czesciowy.slice(300, 800));
+  await wybierz("Historia");
+  await okno.getByText("Wewnętrzny błąd.").waitFor({ timeout: 8000 });
+  wynik("wyjątki: błąd historii ma komunikat i ponowienie", (await okno.getByRole("button", { name: "Spróbuj ponownie" }).count()) === 1);
+  await strona.keyboard.press("Escape");
+  await katalog("/srv/dane/projekt");
+  await otworzOkno("glowny.txt");
+  await okno.getByRole("button", { name: "Policz sumę SHA-256" }).click();
+  await okno.getByText(/zmieniał się w trakcie liczenia/).waitFor({ timeout: 8000 });
+  wynik("wyjątki: plik zmieniony w trakcie liczenia sumy ma ostrzeżenie", true);
+  await strona.keyboard.press("Escape");
+  await stub("/_scenariusz", { rozmiar: "blad", suma: "blad", historia: null });
+  await katalog("/srv/dane");
+  await otworzOkno("projekt");
+  await okno.getByRole("button", { name: "Policz rozmiar" }).click();
+  await okno.getByText("Serwer danaco-nexus nie odpowiedział na czas.").waitFor({ timeout: 8000 });
+  wynik("wyjątki: błąd liczenia rozmiaru można ponowić", (await okno.getByRole("button", { name: "Spróbuj ponownie" }).count()) === 1);
+  await strona.keyboard.press("Escape");
+
+  // Kosz: tylko do odczytu, bez zakładki uprawnień i bez zmian.
+  await stub("/_scenariusz", { rozmiar: null, suma: null });
+  await katalog("/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt");
+  await otworzOkno("a.txt");
+  await okno.getByText("To wpis z kosza, tylko do odczytu.").waitFor({ timeout: 8000 });
+  wynik("wyjątki: wpis z kosza nie ma zakładki uprawnień", (await okno.getByRole("tab").count()) === 3 && (await zakladka("Uprawnienia").count()) === 0);
+  await wybierz("Operacje");
+  await okno.getByRole("button", { name: "Pobierz plik" }).waitFor({ timeout: 8000 });
+  wynik("wyjątki: wpis z kosza ma w operacjach tylko pobranie", (await okno.locator("fieldset").count()) === 1 && (await okno.getByLabel("Nowa nazwa").count()) === 0 && (await okno.getByRole("button", { name: "Usuń do kosza" }).count()) === 0);
+  await strona.keyboard.press("Escape");
+
+  // Edytor: przycisk właściwości obok pobierania.
+  await katalog("/srv/dane/projekt");
+  await strona.locator(".tabela-plikow a", { hasText: "glowny.txt" }).click();
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  await strona.getByRole("button", { name: "Właściwości" }).click();
+  await okno.getByText("Zmieniono", { exact: true }).waitFor({ timeout: 8000 });
+  wynik("wyjątki: edytor ma przycisk właściwości otwartego pliku", (await okno.locator("h2").innerText()) === "glowny.txt");
+  await strona.keyboard.press("Escape");
+  wynik("wyjątki: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszWlasciwosciWTelefonie(przegladarka) {
+  const { kontekst, strona, bledy, katalog, okno, otworzOkno, wybierz, miary, sprawdzAxe, zrzut } = await przygotujWlasciwosci(przegladarka, { szerokosc: 400, wysokosc: 800 });
+  await katalog("/srv/dane");
+  await otworzOkno("projekt");
+  await okno.getByText("Zawartość", { exact: true }).waitFor({ timeout: 8000 });
+  await okno.getByRole("button", { name: "Policz rozmiar" }).click();
+  await okno.getByText("W całym drzewie", { exact: false }).waitFor({ timeout: 8000 });
+  const ogolne = await miary();
+  wynik("właściwości (telefon): zakładka Ogólne mieści się w ekranie", ogolne.okno && ogolne.tresc && ogolne.szerokosc <= 400, JSON.stringify(ogolne));
+  await sprawdzAxe("zakładka Ogólne w telefonie");
+  await zrzut("telefon-ogolne");
+  const kolejnosc = [["Operacje", "Nowa nazwa"], ["Historia", null], ["Uprawnienia", null]];
+  for (const [nazwa, pole] of kolejnosc) {
+    await wybierz(nazwa);
+    if (pole) await okno.getByLabel(pole).waitFor({ timeout: 8000 });
+    else await okno.locator(".okno-tresc").waitFor({ timeout: 8000 });
+    const m = await miary();
+    wynik("właściwości (telefon): zakładka " + nazwa + " mieści się w ekranie", m.okno && m.tresc && m.szerokosc <= 400, JSON.stringify(m));
+    await zrzut("telefon-" + nazwa.toLowerCase());
+  }
+  const przyciski = await okno.getByRole("tab").evaluateAll((el) => el.map((e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; }));
+  wynik("właściwości (telefon): zakładki mają co najmniej 44 px wysokości", przyciski.every((p) => p.h >= 44), JSON.stringify(przyciski));
+  await strona.keyboard.press("Escape");
+  wynik("właściwości (telefon): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
@@ -3474,15 +3830,15 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszUprawnien, scenariuszUprawnienWTelefonie, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszPorzadkuProcesow, scenariuszOpisuUslugISesji, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci, scenariuszOdwiedzinEksportu };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszUprawnien, scenariuszUprawnienWTelefonie, scenariuszWlasciwosci, scenariuszWlasciwosciOperacji, scenariuszWlasciwosciWyjatkow, scenariuszWlasciwosciWTelefonie, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszPorzadkuProcesow, scenariuszOpisuUslugISesji, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci, scenariuszOdwiedzinEksportu };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
-      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, edytor: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0, poczta: null, porzadek: "ok", zarzadzanie: "ok", zapora: "ok" });
+      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, edytor: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0, wlasciwosci: null, rozmiar: null, suma: null, historia: null, opoznienieOperacji: 0, poczta: null, porzadek: "ok", zarzadzanie: "ok", zapora: "ok" });
       await stub("/_stan", stanBazowy());
       try {
         await scenariusz(przegladarka);
       } catch (blad) {
-        wynik(nazwa + ": scenariusz przerwany wyjątkiem", false, String(blad.message).split("\n")[0]);
+        wynik(nazwa + ": scenariusz przerwany wyjątkiem", false, String(blad.stack).split("\n").slice(0, 8).join(" / "));
       }
     }
   } finally {

@@ -31,10 +31,10 @@ const ETAPY_DODAWANIA = ["dostep", "instalacja", "polaczenie"];
 function nowePliki() {
   return {
     "/": ["etc", "danaco", "srv"], "/etc": ["caddy", "hosts", "obraz.bin", "logo.png"], "/etc/caddy": ["Caddyfile"], "/danaco": [],
-    "/srv": ["dane"], "/srv/dane": ["projekt", "notatki.txt"], "/srv/dane/projekt": ["glowny.txt", "wspolny"], "/srv/dane/projekt/wspolny": ["a.txt"],
+    "/srv": ["dane"], "/srv/dane": ["projekt", "notatki.txt", "skrot"], "/srv/dane/projekt": ["glowny.txt", "wspolny"], "/srv/dane/projekt/wspolny": ["a.txt"],
     pliki: { "/etc/hosts": "127.0.0.1 localhost\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null, "/etc/logo.png": null,
       "/srv/dane/notatki.txt": "n\n", "/srv/dane/projekt/glowny.txt": "g\n", "/srv/dane/projekt/wspolny/a.txt": "a\n" },
-    uprawnienia: {}, tokenyUprawnien: {},
+    uprawnienia: {}, tokenyUprawnien: {}, dowiazania: { "/srv/dane/skrot": "/etc" }, historia: [],
   };
 }
 let pliki = nowePliki();
@@ -81,6 +81,7 @@ const PAKIET_EDYTORA = path.join(__dirname, "..", "..", "szablon", "edytor", "ed
 const czasPliku = {};
 function wpisPliku(katalog, nazwa) {
   const s = (katalog === "/" ? "" : katalog) + "/" + nazwa;
+  if (s in pliki.dowiazania) return { nazwa, typ: "dowiazanie", rozmiar: null, zmieniono: "2026-10-06T20:00:00Z", prawa: "lrwxrwxrwx", wlasciciel: "root", grupa: "root", cel: pliki.dowiazania[s], cel_katalog: Array.isArray(pliki[pliki.dowiazania[s]]) };
   const katalogowy = Array.isArray(pliki[s]);
   return { nazwa, typ: katalogowy ? "katalog" : "plik", rozmiar: katalogowy ? null : (pliki.pliki[s] || "").length, zmieniono: "2026-10-06T20:00:00Z", prawa: katalogowy ? "drwxr-xr-x" : "-rw-r--r--", wlasciciel: "root", grupa: "root" };
 }
@@ -92,6 +93,90 @@ function opisUprawnien(s) {
   const [w, g, i] = stan.oktalnie.split("").map(Number);
   return { sciezka: s, nazwa: s.slice(s.lastIndexOf("/") + 1), typ: katalogowy ? "katalog" : "plik", wlasciciel: stan.wlasciciel, grupa: stan.grupa, prawa: { wlasciciel: w, grupa: g, inni: i },
     oktalnie: stan.oktalnie, setgid: false, sticky: false, setuid: false, acl: { obsluga: true, wpisy: stan.acl, domyslne: null } };
+}
+// Właściwości, operacje na wpisie i historia: te same dane co lista, w kształcie odpowiedzi usługi.
+function nazwaSciezki(s) { return s.slice(s.lastIndexOf("/") + 1); }
+function rodzicSciezki(s) { return s.slice(0, s.lastIndexOf("/")) || "/"; }
+function polaczSciezki(katalog, nazwa) { return (katalog === "/" ? "" : katalog) + "/" + nazwa; }
+function dopiszHistorie(sciezki, akcja, szczegoly, wynikAkcji, komunikat) {
+  pliki.historia.unshift({ sciezki, czas: new Date().toISOString().replace(/\.\d+Z$/, "Z"), akcja, wynik: wynikAkcji || "ok", zdarzenie: "wykonanie", komunikat: komunikat || null, szczegoly: szczegoly || {} });
+}
+function opisWlasciwosci(s) {
+  const wspolne = { sciezka: s, nazwa: nazwaSciezki(s) || "/", rodzaj_specjalny: null, na_dysku_b: 4096, zmieniono: "2026-10-06T20:00:00Z", dostep: "2026-10-07T08:30:00Z", zmieniono_wezel: "2026-10-06T20:00:01Z",
+    wlasciciel: "admin", uid: 1001, grupa: "danaco-projekty", gid: 1001, dowiazania_twarde: 1, wezel: 1234, urzadzenie: "2049", chroniony: rodzicSciezki(s) === "/" || s === "/etc/caddy", kosz: s.startsWith("/danaco/kosz/"),
+    system_plikow: { typ: "ext4", zrodlo: "/dev/sda1", punkt: "/", calkowity_b: 107374182400, wolne_b: 53687091200 } };
+  if (s in pliki.dowiazania) {
+    return Object.assign(wspolne, { typ: "dowiazanie", rozmiar_b: pliki.dowiazania[s].length, prawa_tekst: "lrwxrwxrwx", prawa_oktalnie: "0777", cel: pliki.dowiazania[s], cel_istnieje: true, cel_katalog: true,
+      cel_sciezka: pliki.dowiazania[s].startsWith("/") ? pliki.dowiazania[s] : polaczSciezki(rodzicSciezki(s), pliki.dowiazania[s]) });
+  }
+  if (Array.isArray(pliki[s])) {
+    const katalogi = pliki[s].filter((n) => Array.isArray(pliki[polaczSciezki(s, n)])).length;
+    return Object.assign(wspolne, { typ: "katalog", rozmiar_b: null, prawa_tekst: "drwxr-xr-x", prawa_oktalnie: "0755", zawartosc: { wpisy: pliki[s].length, katalogi, pliki: pliki[s].length - katalogi, inne: 0, obcieto: false } });
+  }
+  if (pliki.pliki[s] === undefined) return null;
+  const tresc = pliki.pliki[s];
+  const binarny = tresc === null;
+  return Object.assign(wspolne, { typ: "plik", rozmiar_b: binarny ? 6 : tresc.length, prawa_tekst: "-rw-r--r--", prawa_oktalnie: "0644", mime: binarny ? "image/png" : "text/plain",
+    rozpoznanie: binarny ? "Obraz PNG" : "Tekst UTF-8", mime_z_nazwy: binarny ? "application/octet-stream" : "text/plain" });
+}
+function kopiujDrzewo(z, doCelu) {
+  if (Array.isArray(pliki[z])) {
+    pliki[doCelu] = [];
+    for (const n of pliki[z]) { kopiujDrzewo(polaczSciezki(z, n), polaczSciezki(doCelu, n)); pliki[doCelu].push(n); }
+  } else pliki.pliki[doCelu] = pliki.pliki[z];
+}
+function usunBezRodzica(s) {
+  if (Array.isArray(pliki[s])) { for (const n of pliki[s]) usunBezRodzica(polaczSciezki(s, n)); delete pliki[s]; } else delete pliki.pliki[s];
+}
+function usunDrzewo(s) {
+  usunBezRodzica(s);
+  const rodzic = rodzicSciezki(s);
+  if (Array.isArray(pliki[rodzic])) pliki[rodzic] = pliki[rodzic].filter((n) => n !== nazwaSciezki(s));
+}
+function istniejeWpis(s) { return Array.isArray(pliki[s]) || s in pliki.pliki; }
+function proponowanaNazwa(nazwa, slowo) {
+  const kropka = nazwa.lastIndexOf(".");
+  const dopisek = ` (${slowo} 2026-10-08 12-00)`;
+  return kropka > 0 ? nazwa.slice(0, kropka) + dopisek + nazwa.slice(kropka) : nazwa + dopisek;
+}
+// Przeniesienie, kopiowanie i pakowanie: wynik w kształcie usługi, konflikt nazwy rozwiązywany jak w kodzie (zapytaj, nowa-nazwa, zamien).
+function operacjaNaWpisie(rodzaj, cialo) {
+  const zrodlo = cialo.sciezka;
+  const slowa = { przenies: "przeniesione", kopiuj: "kopia", spakuj: "spakowane" };
+  if (!istniejeWpis(zrodlo)) return [404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${zrodlo}.` }];
+  const katalog = cialo.katalog || rodzicSciezki(zrodlo);
+  if (!Array.isArray(pliki[katalog])) return [404, { ok: false, kod: "nie-ma", komunikat: `Nie ma katalogu ${katalog}.` }];
+  let nazwa = cialo.nazwa || (rodzaj === "spakuj" ? nazwaSciezki(zrodlo) + ".zip" : nazwaSciezki(zrodlo));
+  if (rodzaj === "spakuj" && !nazwa.toLowerCase().endsWith(".zip")) nazwa += ".zip";
+  if (rodzaj === "przenies" && rodzicSciezki(zrodlo) === "/") return [403, { ok: false, kod: "sciezka-chroniona", komunikat: `Katalogu ${zrodlo} nie można usunąć ani zmienić jego nazwy.` }];
+  if (rodzaj === "przenies" && zrodlo === "/etc/caddy") return [403, { ok: false, kod: "sciezka-chroniona", komunikat: `Katalogu ${zrodlo} nie można usunąć ani zmienić jego nazwy.` }];
+  if (katalog === zrodlo || katalog.startsWith(zrodlo + "/")) return [409, { ok: false, kod: "cel-w-zrodle", komunikat: "Katalogu nie można umieścić w nim samym ani w jego podkatalogu." }];
+  let cel = polaczSciezki(katalog, nazwa);
+  if (rodzaj === "przenies" && cel === zrodlo) return [409, { ok: false, kod: "to-samo-miejsce", komunikat: "Ten wpis już jest w tym katalogu pod tą nazwą." }];
+  let zastapiono = false;
+  if (istniejeWpis(cel)) {
+    const konflikt = cialo.konflikt || "zapytaj";
+    const proponowana = proponowanaNazwa(nazwa, slowa[rodzaj]);
+    if (konflikt === "zapytaj") return [200, { ok: true, status: "konflikt", sciezka: zrodlo, cel, cel_typ: Array.isArray(pliki[cel]) ? "katalog" : "plik", proponowana_nazwa: proponowana }];
+    if (konflikt === "nowa-nazwa") { nazwa = proponowana; cel = polaczSciezki(katalog, nazwa); }
+    else {
+      if (cel === zrodlo) return [409, { ok: false, kod: "to-samo-miejsce", komunikat: "Nie można zastąpić wpisu nim samym. Wybierz inną nazwę." }];
+      if (cel.startsWith("/srv/dane/bez-kosza")) return [409, { ok: false, kod: "bez-kosza", komunikat: `${cel} nie trafiłby do kosza, więc nie zostanie zamieniony. Wybierz inną nazwę.` }];
+      usunDrzewo(cel);
+      zastapiono = true;
+    }
+  }
+  if (rodzaj === "spakuj") {
+    if (cialo.nazwa === "za-duze.zip") return [413, { ok: false, kod: "za-duzy", komunikat: "Dane do spakowania przekraczają limit 2 GiB. Spakuj mniejszy katalog albo pobierz pliki osobno." }];
+    pliki.pliki[cel] = "PK-archiwum";
+    pliki[katalog].push(nazwa);
+    const liczby = Array.isArray(pliki[zrodlo]) ? policzDrzewo(zrodlo) : { pliki: 1, katalogi: 0 };
+    return [200, { ok: true, status: "spakowano", sciezka: zrodlo, cel, rozmiar_b: 2048, wpisy: liczby.pliki + liczby.katalogi, dane_zrodlowe_b: 4096, pominiete: { montowania: 0, specjalne: 0 }, ...(zastapiono ? { zastapiono: true } : {}) }];
+  }
+  kopiujDrzewo(zrodlo, cel);
+  pliki[katalog].push(nazwa);
+  if (rodzaj === "przenies") usunDrzewo(zrodlo);
+  return [200, { ok: true, status: rodzaj === "przenies" ? "przeniesiono" : "skopiowano", sciezka: zrodlo, cel, ...(zastapiono ? { zastapiono: true } : {}) }];
 }
 function policzDrzewo(s) {
   const liczby = { pliki: 0, katalogi: 1 };
@@ -701,6 +786,9 @@ http.createServer((zadanie, wynik) => {
         poczta = nowyStanPoczty();
         licznik = { przygotuj: 0, wykonaj: 0, stan: 0, szczegoly: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
+      case "/_ustaw":
+        scenariusz = Object.assign(scenariusz, cialo);
+        return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/_stan":
         stan = cialo;
         return odpowiedz(zadanie, wynik, 200, { ok: true });
@@ -872,8 +960,9 @@ http.createServer((zadanie, wynik) => {
         const stara = s.slice(s.lastIndexOf("/") + 1);
         pliki[katalog] = pliki[katalog].map((n) => (n === stara ? cialo.nowa : n));
         const nowa = (katalog === "/" ? "" : katalog) + "/" + cialo.nowa;
-        if (s in pliki.pliki) { pliki.pliki[nowa] = pliki.pliki[s]; delete pliki.pliki[s]; }
-        if (Array.isArray(pliki[s])) { pliki[nowa] = pliki[s]; delete pliki[s]; }
+        kopiujDrzewo(s, nowa);
+        usunBezRodzica(s);
+        dopiszHistorie([s, nowa], "pliki-nazwa", { z: s, do: nowa });
         return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: nowa });
       }
       case "/api/pliki/usun": {
@@ -882,12 +971,51 @@ http.createServer((zadanie, wynik) => {
         const katalog = s.slice(0, s.lastIndexOf("/")) || "/";
         pliki[katalog] = pliki[katalog].filter((n) => n !== s.slice(s.lastIndexOf("/") + 1));
         licznik.usunietyPlik = s;
-        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s });
+        dopiszHistorie([s], "pliki-usun", { z: s, trwale: !!cialo.trwale });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: s, kosz: !cialo.trwale });
       }
       case "/api/pliki/pobierz":
         if (cialo.podglad) { licznik.podglad = cialo.sciezka; return odpowiedz(zadanie, wynik, 200, { ok: true, token: "token-podgladu" }); }
         licznik.pobierany = cialo.sciezka;
         return odpowiedz(zadanie, wynik, 200, { ok: true, token: "token-pobrania" });
+      case "/api/pliki/wlasciwosci": {
+        (licznik.wlasciwosci = licznik.wlasciwosci || []).push(cialo.sciezka);
+        const opis = opisWlasciwosci(cialo.sciezka);
+        if (scenariusz.wlasciwosci === "blad") return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "brak-dostepu", komunikat: `Brak dostępu do ${cialo.sciezka}.` });
+        return opis ? odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true }, opis)) : odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${cialo.sciezka}.` });
+      }
+      case "/api/pliki/wlasciwosci/rozmiar": {
+        licznik.rozmiarKatalogu = (licznik.rozmiarKatalogu || 0) + 1;
+        if (scenariusz.rozmiar === "blad") return odpowiedz(zadanie, wynik, 504, { ok: false, kod: "blad-wykonania", komunikat: "Serwer danaco-nexus nie odpowiedział na czas." });
+        const liczby = policzDrzewo(cialo.sciezka);
+        const czesciowy = scenariusz.rozmiar === "czesciowy";
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, rozmiar_b: 123456 + liczby.pliki, na_dysku_b: 262144, pliki: liczby.pliki, katalogi: liczby.katalogi - 1, dowiazania: 1, inne: 0,
+          pominiete_montowania: czesciowy ? 1 : 0, bledy: 0, przerwane: czesciowy, powod: czesciowy ? "limit-czasu" : null, czas_s: czesciowy ? 30 : 0.1 });
+      }
+      case "/api/pliki/wlasciwosci/suma": {
+        licznik.suma = (licznik.suma || 0) + 1;
+        if (scenariusz.suma === "blad") return odpowiedz(zadanie, wynik, 413, { ok: false, kod: "za-duzy", komunikat: "Plik jest za duży, żeby policzyć sumę na stronie (limit 4 GiB)." });
+        const tresc = pliki.pliki[cialo.sciezka] || "";
+        return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, sha256: require("crypto").createHash("sha256").update(tresc).digest("hex"), rozmiar_b: tresc.length, czas_s: 0.1, zmienil_sie: scenariusz.suma === "zmieniony" });
+      }
+      case "/api/pliki/historia": {
+        licznik.historia = (licznik.historia || 0) + 1;
+        if (scenariusz.historia === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Wewnętrzny błąd." });
+        const wpisy = pliki.historia.filter((w) => w.sciezki.includes(cialo.sciezka)).map(({ sciezki: _pomijane, ...reszta }) => reszta);
+        return odpowiedz(zadanie, wynik, 200, { ok: true, wpisy });
+      }
+      case "/api/pliki/przenies":
+      case "/api/pliki/kopiuj":
+      case "/api/pliki/spakuj": {
+        const rodzaj = adresBezZapytania.slice(adresBezZapytania.lastIndexOf("/") + 1);
+        (licznik.operacjeNaWpisie = licznik.operacjeNaWpisie || []).push(Object.assign({ rodzaj }, cialo));
+        const wykonaj = () => {
+          const [status, tresc] = operacjaNaWpisie(rodzaj, cialo);
+          if (status === 200 && tresc.status !== "konflikt") dopiszHistorie([cialo.sciezka, tresc.cel], "pliki-" + rodzaj, { z: cialo.sciezka, do: tresc.cel });
+          odpowiedz(zadanie, wynik, status, tresc);
+        };
+        return scenariusz.opoznienieOperacji ? setTimeout(wykonaj, scenariusz.opoznienieOperacji) : wykonaj();
+      }
       case "/api/pliki/uprawnienia/odczyt":
         return odpowiedz(zadanie, wynik, 200, { ok: true, wpisy: cialo.sciezki.map(opisUprawnien), konta: ["root", "admin", "agent"], grupy: ["root", "danaco-projekty", "danaco-admini"] });
       case "/api/pliki/uprawnienia/podglad": {
