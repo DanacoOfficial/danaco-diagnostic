@@ -106,7 +106,7 @@ def ustal_robota(
     *, ip: str, asn: int | None, odslon: int, zasoby: bool, skaner: bool, robot_agenta: Ruch | None,
     wlasna: SiecWlasna, adresy_wlasciciela: Mapping[str, Sequence[float] | float], poczatek: float = 0.0, koniec: float = 0.0,
     aplikacja: bool = False, rotacja_przegladarek: bool = False, nawigacja: bool = False, pomiar: bool = False,
-    kraj: str | None = None, jezyk: str | None = None, zrodlo_typ: str | None = None, powrot: bool = False,
+    kraj: str | None = None, jezyk: str | None = None, zrodlo_typ: str | None = None, powrot: bool = False, dowod_posredni: bool = False,
 ) -> Ruch | None:
     """(nazwa, rodzaj) wizyty, która nie jest zwykłym człowiekiem, albo None dla człowieka.
 
@@ -116,6 +116,8 @@ def ustal_robota(
     font lub manifest, odpowiedź 304 na taki plik, pomiar `/_o`) czyni człowieka, a słaby (sam nagłówek nawigacji albo 304 na
     dokument) i jego brak przy więcej niż trzech odsłonach dają wizytę niepewną, którą statystyki pokazują osobno.
     Zagraniczne wejście bezpośrednie bez polskiego języka jest niepewne także wtedy, gdy ma mocny dowód, chyba że ma pomiar.
+    `dowod_posredni` zastępuje mocny dowód, gdy plików strony nie widać w dzienniku z przyczyn niezależnych od odwiedzającego (pamięć podręczna CDN):
+    wywołujący ustala go z kliknięcia reklamy, polskiej sieci i polskiego języka.
     """
     znormalizowany = adres(ip)
     if wlasna.zawiera(ip) or _adres_wlasciciela(znormalizowany, asn, poczatek, adresy_wlasciciela):
@@ -139,7 +141,7 @@ def ustal_robota(
         return None
     if _zagraniczne_wejscie_bezposrednie(kraj, jezyk, zrodlo_typ, powrot):
         return agenci.NAZWA_NIEPEWNY_ZAGRANICZNY, agenci.RODZAJ_NIEPEWNY
-    if zasoby:
+    if zasoby or dowod_posredni:
         return None
     if nawigacja:
         return agenci.NAZWA_NIEPEWNY_NAWIGACJA, agenci.RODZAJ_NIEPEWNY

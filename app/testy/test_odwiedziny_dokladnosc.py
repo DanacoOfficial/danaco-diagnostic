@@ -111,6 +111,43 @@ class TestWizytNiepewnych(PodstawaDokladnosci):
         self.assertEqual({w["ip"] for w in ludzie["wizyty"]}, {"91.201.1.1"})
 
 
+class TestDowoduZKampaniiZaPamiecia(PodstawaDokladnosci):
+    """Za pamięcią podręczną CDN pliki CSS i JS nie trafiają do dziennika, więc kliknięcie reklamy z polskiej sieci z polskim językiem jest dowodem człowieka."""
+
+    CDN = (("example.pl", "2026-10-01", "Witryna jest za CDN.", True),)
+
+    def rodzaje_dla(self, *wpisy: bytes, zmiany: tuple = CDN) -> list[str | None]:
+        baza = self.zbierz(*wpisy, zmiany_zrodla=zmiany)
+        return self.rodzaje(baza)
+
+    def test_klikniecie_reklamy_z_polskiej_sieci_i_polskim_jezykiem_to_czlowiek_bez_plikow_strony(self) -> None:
+        self.assertEqual(self.rodzaje_dla(z_naglowkami(linia(POCZATEK, uri="/?gclid=Cj0"), **NAWIGACJA)), [None])
+        self.setUp()
+        self.assertEqual(self.rodzaje_dla(linia(POCZATEK, uri="/?gbraid=0AAA")), [None])
+
+    def test_bez_ktoregokolwiek_warunku_wizyta_zostaje_niepewna_albo_automatem(self) -> None:
+        przypadki = {
+            "bez kliknięcia reklamy": (z_naglowkami(linia(POCZATEK, uri="/?utm_source=google&utm_medium=cpc"), **NAWIGACJA),),
+            "język angielski": (z_naglowkami(linia(POCZATEK, uri="/?gclid=Cj0", jezyk="en-US"), **NAWIGACJA),),
+            "kraj spoza Polski": (z_naglowkami(linia(POCZATEK, ip=OBCY_ADRES, uri="/?gclid=Cj0", jezyk="pl-PL"), **NAWIGACJA),),
+            "centrum danych": (z_naglowkami(linia(POCZATEK, ip="45.32.1.1", uri="/?gclid=Cj0"), **NAWIGACJA),),
+        }
+        for nazwa, wpisy in przypadki.items():
+            with self.subTest(nazwa=nazwa):
+                self.setUp()
+                self.assertNotEqual(self.rodzaje_dla(*wpisy), [None], nazwa)
+
+    def test_dowod_dotyczy_tylko_witryn_z_wpisem_i_czasu_od_jego_daty(self) -> None:
+        wpis = z_naglowkami(linia(POCZATEK, uri="/?gclid=Cj0"), **NAWIGACJA)
+        self.assertEqual(self.rodzaje_dla(wpis, zmiany=()), [agenci.RODZAJ_NIEPEWNY])
+        self.setUp()
+        self.assertEqual(self.rodzaje_dla(wpis, zmiany=(("example.pl", "2026-10-04", "Później.", True),)), [agenci.RODZAJ_NIEPEWNY])
+        self.setUp()
+        self.assertEqual(self.rodzaje_dla(wpis, zmiany=(("example.pl", "2026-10-01", "Bez wpływu na pliki.", False),)), [agenci.RODZAJ_NIEPEWNY])
+        self.setUp()
+        self.assertEqual(self.rodzaje_dla(wpis, zmiany=(("inna.pl", "2026-10-01", "Inna witryna.", True),)), [agenci.RODZAJ_NIEPEWNY])
+
+
 class TestOdslonITechnicznychZadan(PodstawaDokladnosci):
     def test_plik_techniczny_zwracajacy_html_nie_jest_dokumentem(self) -> None:
         for sciezka in ("/robots.txt", "/favicon.ico", "/sitemap.xml", "/.env", "/.git/config", "/manifest.json", "/ads.txt", "/api/x", "/wp-json/wp/v2/users"):

@@ -46,7 +46,7 @@ WERSJA_ZBIERANIA = "4"
 WYBOR_DO_KLASYFIKACJI = (
     "SELECT w.id AS id, w.ip AS ip, w.asn AS asn, w.odslon AS odslon, w.zasoby AS zasoby, w.skaner AS skaner, w.poczatek AS poczatek, "
     "w.koniec AS koniec, w.aplikacja AS aplikacja, w.rotacja_przegladarek AS rotacja_przegladarek, w.nawigacja AS nawigacja, w.pomiar_n AS pomiar_n, "
-    "w.kraj AS kraj, w.jezyk AS jezyk, w.zrodlo_typ AS zrodlo_typ, w.powrot AS powrot, "
+    "w.kraj AS kraj, w.jezyk AS jezyk, w.zrodlo_typ AS zrodlo_typ, w.powrot AS powrot, w.klik_reklamy AS klik_reklamy, "
     "w.witryna AS witryna, w.robot AS robot, w.rodzaj_robota AS rodzaj_robota, a.robot AS robot_agenta, a.rodzaj_robota AS rodzaj_agenta "
     "FROM wizyty w JOIN agenci a ON a.id = w.agent_id"
 )
@@ -240,6 +240,7 @@ class Sesja:
     asn: int | None = None
     zasoby: bool = False
     nawigacja: bool = False
+    klik_reklamy: int = 0
     powrot: int = 0
     kraj: str | None = None
     jezyk: str = ""
@@ -307,6 +308,8 @@ class Zbieracz:
         self.ostatnie_czyszczenie = 0.0
         self._maks_t = 0.0
         self._przebudowa = False
+        # Witryny, w których pliki strony nie docierają do dziennika (np. za pamięcią podręczną CDN), z początkiem doby, od której to obowiązuje.
+        self._bez_zasobow = [(host, poczatek_dnia(od)) for host, od, _, bez_zasobow in ustawienia.zmiany_zrodla if bez_zasobow]
         self._przebudowane: set[tuple[str, str]] = set()
         self._pominiete_dni: set[tuple[str, str]] = set()
         self._pierwsze_wpisy: dict[str, float] = {}
@@ -536,6 +539,7 @@ class Zbieracz:
         if sesja.odslon == 0 and not sesja.zrodlo_ustawione:
             sesja.zrodlo_typ, sesja.zrodlo = zrodla_ruchu.zrodlo(wpis.odsylacz, wpis.uri, wpis.host)
             sesja.kampania = zrodla_ruchu.nazwa_kampanii(wpis.uri)
+            sesja.klik_reklamy = int(sesja.klik_reklamy or zrodla_ruchu.klik_reklamy(wpis.uri))
             sesja.zrodlo_ustawione = True
         sesja.odslon += 1
         if sesja.wejscie is None:
@@ -555,8 +559,20 @@ class Zbieracz:
             wlasna=self._wlasna, adresy_wlasciciela=self._adresy_wlasciciela, poczatek=sesja.poczatek, koniec=sesja.koniec,
             aplikacja=bool(sesja.aplikacja), rotacja_przegladarek=bool(sesja.rotacja_przegladarek), nawigacja=sesja.nawigacja,
             pomiar=sesja.pomiar_n > 0, kraj=sesja.kraj, jezyk=sesja.jezyk, zrodlo_typ=sesja.zrodlo_typ, powrot=bool(sesja.powrot),
+            dowod_posredni=self._dowod_posredni(sesja.witryna, sesja.poczatek, bool(sesja.klik_reklamy), sesja.kraj, sesja.jezyk),
         )
         sesja.robot, sesja.rodzaj_robota = ruch if ruch is not None else (None, None)
+
+    def _dowod_posredni(self, host: str, poczatek: float, klik_reklamy: bool, kraj: str | None, jezyk: str | None) -> bool:
+        """Kliknięcie reklamy, polski kraj i polski język na witrynie, której pliki strony nie trafiają do dziennika, zastępują mocny dowód przeglądarki.
+
+        Poza centrami danych (te klasyfikacja rozstrzyga wcześniej) taki odwiedzający jest prawdziwą osobą: robot nie klika reklamy z polskiej sieci
+        z polskim językiem, a brak plików CSS i JS w dzienniku wynika z pamięci podręcznej, a nie z automatu.
+        """
+        if not (klik_reklamy and kraj == klasyfikacja.KRAJ_WITRYN and jezyk == klasyfikacja.JEZYK_WITRYN):
+            return False
+        cel = self.ustawienia.aliasy.get(host, host)
+        return any(cel == witryna and poczatek >= od for witryna, od in self._bez_zasobow)
 
     def _otwarta_sesja(self, wpis: dzienniki.Wpis) -> Sesja | None:
         tekst = wpis.agent[:500]
@@ -706,7 +722,7 @@ class Zbieracz:
             id=0, witryna=wpis.host, ip=wpis.ip, agent_id=agent_id, poczatek=t, koniec=t, zrodlo_ustawione=False,
             robot_agenta=(robot.nazwa, robot.rodzaj) if robot else None, asn=lokalizacja.asn if lokalizacja else None,
             zrodlo_typ=typ_zrodla, zrodlo=zrodlo, dzien_poczatku=dzien_z_czasu(t), kraj=lokalizacja.kraj if lokalizacja else None,
-            jezyk=zrodla_ruchu.jezyk(wpis.jezyk), kampania=zrodla_ruchu.nazwa_kampanii(wpis.uri),
+            jezyk=zrodla_ruchu.jezyk(wpis.jezyk), kampania=zrodla_ruchu.nazwa_kampanii(wpis.uri), klik_reklamy=int(zrodla_ruchu.klik_reklamy(wpis.uri)),
         )
         # Pobrania CSS i JS przychodzą po dokumencie, więc wizyta zaczyna jako ruch bez zasobów, a `_oznacz_zasoby` to poprawia.
         self._ustal_rodzaj(sesja)
@@ -715,11 +731,11 @@ class Zbieracz:
             lokalizacja.kraj if lokalizacja else None, lokalizacja.miasto if lokalizacja else None,
             lokalizacja.asn if lokalizacja else None, lokalizacja.firma if lokalizacja else None, 1 if lokalizacja else 0,
             sesja.jezyk, typ_zrodla, zrodlo,
-            sesja.robot, sesja.rodzaj_robota, weryfikacja, sesja.kampania,
+            sesja.robot, sesja.rodzaj_robota, weryfikacja, sesja.kampania, sesja.klik_reklamy,
         )
         kursor = self.baza.polaczenie.execute(
-            "INSERT INTO wizyty (witryna, poczatek, koniec, ip, agent_id, kraj, miasto, asn, firma, geo, jezyk, zrodlo_typ, zrodlo, robot, rodzaj_robota, weryfikacja, kampania) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", kolumny,
+            "INSERT INTO wizyty (witryna, poczatek, koniec, ip, agent_id, kraj, miasto, asn, firma, geo, jezyk, zrodlo_typ, zrodlo, robot, rodzaj_robota, weryfikacja, kampania, klik_reklamy) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", kolumny,
         )
         sesja.id = int(kursor.lastrowid or 0)
         self.otwarte[(wpis.host, wpis.ip, agent_id)] = sesja
@@ -759,10 +775,10 @@ class Zbieracz:
             polaczenie.executemany(
                 "UPDATE wizyty SET poczatek = ?, koniec = ?, odslon = ?, bledow = ?, wejscie = ?, wyjscie = ?, pierwsza_odslona = ?, ostatnia_odslona = ?, "
                 "wiersze_odslon = ?, wiersze_bledow = ?, robot = ?, rodzaj_robota = ?, skaner = ?, zasoby = ?, zrodlo_typ = ?, zrodlo = ?, "
-                "pomiar_ms = ?, pomiar_n = ?, aplikacja = ?, rotacja_przegladarek = ?, nawigacja = ?, powrot = ?, kampania = ? WHERE id = ?",
+                "pomiar_ms = ?, pomiar_n = ?, aplikacja = ?, rotacja_przegladarek = ?, nawigacja = ?, powrot = ?, kampania = ?, klik_reklamy = ? WHERE id = ?",
                 [(s.poczatek, s.koniec, s.odslon, s.bledow, s.wejscie, s.wyjscie, s.pierwsza_odslona, s.ostatnia_odslona, s.wiersze_odslon,
                   s.wiersze_bledow, s.robot, s.rodzaj_robota, s.skaner, int(s.zasoby), s.zrodlo_typ, s.zrodlo, s.pomiar_ms, s.pomiar_n, s.aplikacja, s.rotacja_przegladarek,
-                  int(s.nawigacja), s.powrot, s.kampania, s.id)
+                  int(s.nawigacja), s.powrot, s.kampania, s.klik_reklamy, s.id)
                  for s in self._zmienione.values()],
             )
             for s in self._zmienione.values():
@@ -885,6 +901,7 @@ class Zbieracz:
             wlasna=self._wlasna, adresy_wlasciciela=self._adresy_wlasciciela, poczatek=wiersz["poczatek"], koniec=wiersz["koniec"],
             aplikacja=bool(wiersz["aplikacja"]), rotacja_przegladarek=bool(wiersz["rotacja_przegladarek"]), nawigacja=bool(wiersz["nawigacja"]),
             pomiar=wiersz["pomiar_n"] > 0, kraj=kraj or wiersz["kraj"], jezyk=wiersz["jezyk"], zrodlo_typ=wiersz["zrodlo_typ"], powrot=bool(wiersz["powrot"]),
+            dowod_posredni=self._dowod_posredni(wiersz["witryna"], wiersz["poczatek"], bool(wiersz["klik_reklamy"]), kraj or wiersz["kraj"], wiersz["jezyk"]),
         )
         nowy = ruch if ruch is not None else (None, None)
         if nowy == (wiersz["robot"], wiersz["rodzaj_robota"]):

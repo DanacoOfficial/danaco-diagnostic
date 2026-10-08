@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS wizyty (
     robot TEXT, rodzaj_robota TEXT, weryfikacja INTEGER, skaner INTEGER NOT NULL DEFAULT 0, zasoby INTEGER NOT NULL DEFAULT 0,
     pomiar_ms INTEGER NOT NULL DEFAULT 0, pomiar_n INTEGER NOT NULL DEFAULT 0,
     aplikacja INTEGER NOT NULL DEFAULT 0, rotacja_przegladarek INTEGER NOT NULL DEFAULT 0,
-    nawigacja INTEGER NOT NULL DEFAULT 0, powrot INTEGER NOT NULL DEFAULT 0, kampania TEXT
+    nawigacja INTEGER NOT NULL DEFAULT 0, powrot INTEGER NOT NULL DEFAULT 0, kampania TEXT, klik_reklamy INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS wizyty_poczatek ON wizyty (poczatek);
 CREATE INDEX IF NOT EXISTS wizyty_witryna_poczatek ON wizyty (witryna, poczatek);
@@ -139,7 +139,7 @@ class Baza:
         (adres, z którego w ciągu godziny przyszło wiele różnych nagłówków przeglądarki), `nawigacja` (słaby dowód: sam nagłówek
         nawigacji albo 304 na dokument), `powrot` (ta sama przeglądarka wróciła) i `kampania` (nazwa kampanii) dostaje je przy otwarciu."""
         istniejace = {kolumna["name"] for kolumna in self.polaczenie.execute("PRAGMA table_info(wizyty)")}
-        for nazwa in ("zasoby", "pomiar_ms", "pomiar_n", "aplikacja", "rotacja_przegladarek", "nawigacja", "powrot"):
+        for nazwa in ("zasoby", "pomiar_ms", "pomiar_n", "aplikacja", "rotacja_przegladarek", "nawigacja", "powrot", "klik_reklamy"):
             if nazwa not in istniejace:
                 self.polaczenie.execute(f"ALTER TABLE wizyty ADD COLUMN {nazwa} INTEGER NOT NULL DEFAULT 0")
         if "kampania" not in istniejace:

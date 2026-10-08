@@ -110,6 +110,12 @@ def kampania(uri: str) -> str | None:
     return None
 
 
+def klik_reklamy(uri: str) -> bool:
+    """Czy adres wejścia ma identyfikator kliknięcia reklamy Google (`gclid`, `gbraid`, `wbraid`): ktoś naprawdę kliknął reklamę."""
+    parametry = _parametry(uri)
+    return any(_wartosc(parametry, nazwa) for nazwa, system in IDENTYFIKATORY_KLIKNIECIA if system == "Google Ads")
+
+
 def nazwa_kampanii(uri: str) -> str | None:
     """Nazwa kampanii (`utm_campaign`) jako szczegół źródła; osobna od nazwy systemu reklamowego, żeby jedno źródło miało jedną pozycję."""
     wartosc = _wartosc(_parametry(uri), "utm_campaign")
