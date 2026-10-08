@@ -3628,6 +3628,8 @@ async function scenariuszNaglowka(przegladarka) {
     await ctx.strona.locator("#przycisk-panelu").click();
     await ctx.strona.locator("#panel-nawigacji").waitFor({ state: "visible" });
     const u = await ukladPanelu(ctx.strona);
+    // Kontrast liczy się dopiero po zakończeniu animacji wejścia, bo w jej trakcie panel jest półprzezroczysty.
+    await ctx.strona.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
     wynik(`nagłówek (${schemat === "dark" ? "system ciemny" : "system jasny"}): panel bez przepełnienia, z pełnym tłem i animacją wejścia`, u.problemy.length === 0 && !/rgba\(0, 0, 0, 0\)/.test(u.tlo) && u.animacja === "panel-wejscie", JSON.stringify(u));
     await zrzut(ctx.strona, "naglowek-1366-" + schemat);
     const axe = zrodloAxe();
