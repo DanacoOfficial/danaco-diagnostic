@@ -700,6 +700,50 @@ polecenie, a przed każdą zmianą wpisu jego ścieżkę, i-węzeł i stan sprze
 przerwana praca (czas, awaria) zostawia więc listę już zmienionych wpisów. Gdy pliku nie da się zapisać, nic nie jest zmieniane
 (`dziennik-cofania`).
 
+**Właściwości plików i katalogów** (przycisk „Właściwości” w wierszu eksploratora, na pasku jednego zaznaczonego wpisu i w widoku edycji
+pliku; moduły `wlasciwosci.py`, `kopiowanie.py`, `archiwum_zip.py`, `historia_sciezki.py`): okno z zakładkami Ogólne, Uprawnienia, Operacje
+i Historia (klawiatura: strzałki, Home i End; Esc zamyka okno; wpis z kosza ma tylko Ogólne, Operacje z samym pobraniem i Historię).
+Link „Uprawnienia” i „Uprawnienia zaznaczonych” otwierają to samo okno: pierwszy od razu na zakładce uprawnień, drugi (kilka wpisów)
+tylko z uprawnieniami. Zakładka Uprawnienia to dotychczasowa funkcja bez zmian logiki; niezapisane zmiany zostają po przełączeniu zakładek.
+- Ogólne: nazwa, ścieżka z przyciskiem „Kopiuj”, typ (plik, katalog, dowiązanie z celem, plik specjalny), rozmiar i miejsce na dysku, daty
+  zmiany, dostępu i zmiany i-węzła, właściciel i grupa, prawa tekstem i ósemkowo, typ zawartości (MIME rozpoznany po początku pliku, obok typu
+  z rozszerzenia), liczba nazw twardych dowiązań, i-węzeł, system plików z punktem montowania i wolnym miejscem. Dla katalogu liczba wpisów
+  bezpośrednich jest od razu (do 100 000 wpisów i 5 s), a rozmiar całego drzewa dopiero po „Policz rozmiar” (limit 30 s i 2 000 000 wpisów;
+  przerwane liczenie daje wynik częściowy oznaczony powodem, bez dowiązań i bez wchodzenia na inne systemy plików). „Policz sumę SHA-256”
+  dotyczy tylko zwykłych plików do 4 GiB (limit 240 s); plik zmieniony w trakcie liczenia jest oznaczony ostrzeżeniem.
+- Operacje: zmiana nazwy, przeniesienie i kopiowanie do wskazanego katalogu na tym samym serwerze (z własną nazwą w miejscu docelowym),
+  pobranie pliku, spakowanie do ZIP obok źródła albo do wskazanego katalogu (z linkiem „Pobierz archiwum” do powstałego pliku) i usunięcie
+  do kosza z potwierdzeniem (poza koszem osobne „Usuń na stałe”, jak w liście). Wpis chroniony nie ma zmiany nazwy, przeniesienia i
+  usunięcia, ale można go kopiować i pakować. Konflikt nazwy w katalogu docelowym rozwiązuje się jak przy przywracaniu z kosza:
+  odpowiedź `status: konflikt` z proponowaną nazwą, potem „Zapisz jako…” (`nowa-nazwa`, dopisek `(przeniesione|kopia|spakowane RRRR-MM-DD gg-mm)`)
+  albo „Zastąp” (`zamien`: obecny wpis trafia do kosza; gdy nakładka rm nie przeniesie go do kosza, nic nie jest zamieniane).
+  Zamknięcie okna w trakcie operacji pyta o potwierdzenie.
+- Historia: zmiany tej ścieżki zapisane przez stronę w dzienniku akcji (zapis, nazwa, uprawnienia, usunięcie, przywrócenie z kosza,
+  przeniesienie, kopiowanie, pakowanie, wysłanie, nowy katalog), od najnowszej, z miejscem przed i po, stanem uprawnień i błędami. Dziennik
+  prowadzi ta usługa, więc zmiany zrobione w terminalu nie są w nim widoczne; wpis „start” zmiany uprawnień bez wyniku oznacza zmianę
+  trwającą albo przerwaną.
+
+API (wymaga sesji; `serwer` w każdym żądaniu): `POST /api/pliki/wlasciwosci`, `…/wlasciwosci/rozmiar`, `…/wlasciwosci/suma` z polem `sciezka`;
+`POST /api/pliki/przenies`, `…/kopiuj`, `…/spakuj` z polami `sciezka`, `katalog`, `nazwa` (opcjonalna) i `konflikt` (`zapytaj` domyślnie,
+`nowa-nazwa`, `zamien`) → `status` `przeniesiono`, `skopiowano`, `spakowano` albo `konflikt`; `POST /api/pliki/historia` z polem `sciezka`.
+Operacje wykonuje `danaco-diagnostic pliki wlasciwosci-odczyt|wlasciwosci-rozmiar|wlasciwosci-suma|przenies|kopiuj|spakuj -` jak reszta
+eksploratora (lokalnie `systemd-run`, na innych serwerach SSH, parametry na standardowym wejściu); serwer docelowy musi mieć wersję programu
+z tą funkcją. Zmiany trafiają do dziennika akcji jako `pliki-przenies`, `pliki-kopiuj`, `pliki-spakuj` (z miejscem docelowym w polu `do`);
+odczyty właściwości i konflikty nazw nie są zapisywane.
+- Ochrona: przeniesienie i zastąpienie nie dotyczą wpisów chronionych eksploratora (`sciezka-chroniona`); kosz jest tylko do odczytu w obie
+  strony (`kosz-tylko-odczyt`, także przez dowiązanie do kosza); katalogu nie da się przenieść ani skopiować do jego wnętrza ani zastąpić
+  katalogu, w którym leży (`cel-w-zrodle`); wpis nie zastąpi sam siebie (`to-samo-miejsce`); systemy `/proc`, `/sys`, `/dev` i `/run` nie są
+  kopiowane, pakowane ani sumowane. Dowiązania są przenoszone, kopiowane (`cp -a`) i pakowane jako dowiązania, bez rozwijania. Ścieżki i
+  nazwy przechodzą tę samą walidację co reszta eksploratora (`..` jest normalizowane, nazwa bez ukośnika).
+- Przeniesienie: `renameat2` bez nadpisania; między dwoma montowaniami jednego dysku przez wspólne montowanie, a na inny dysk jako kopia z
+  porównaniem drzewa i dopiero potem usunięcie źródła (rozbieżność przerywa bez kasowania). Kopiowanie (`cp -a --reflink=auto
+  --one-file-system`, więc zawartość innych montowań wewnątrz katalogu nie jest kopiowana) idzie pod nazwą tymczasową
+  `.danaco-kopiowanie-*` w katalogu docelowym, po sprawdzeniu miejsca (zapas 1 GiB), i dopiero gotowa trafia na miejsce; limit czasu 30 min.
+- ZIP: tylko pliki i katalogi (nie dowiązania), do 2 GiB danych źródłowych, 100 000 wpisów i 15 min; limit przekroczony to odmowa (`za-duzy`,
+  `limit-wpisow`, `limit-czasu`), nie archiwum obcięte. Pliki specjalne są pomijane, katalogi z innych systemów plików trafiają jako puste
+  (liczone w `pominiete`). Archiwum powstaje jako `.<nazwa>.danaco-pakowanie-*` i dopiero gotowe dostaje nazwę (rozszerzenie `.zip` jest
+  dopisywane); właścicielem jest właściciel katalogu docelowego, prawa 0644, a 0600, gdy źródło nie ma odczytu dla pozostałych.
+
 danaco-server nie loguje i nie pokazuje stanu przeglądarce. Plik `index.html` nie zawiera danych serwerów — tylko adresy
 usługi.
 
@@ -898,7 +942,7 @@ Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 `poczta-niedostepna`, `dane-niepoprawne`, `nazwa-niepoprawna`, `adres-niepoprawny`, `konto-niepoprawne`,
 `nazwa-zajeta`, `dodawanie-trwa`, `serwer-chroniony`, `zadanie-nieznane`; eksplorator: `sciezka-niepoprawna`, `nazwa-niepoprawna`, `nie-ma`,
 `nie-katalog`, `nie-plik`, `istnieje`, `plik-zmieniony`, `plik-binarny`, `za-duzy`, `brak-dostepu`, `sciezka-chroniona`,
-`usuwanie-nieudane`, `przerwane`, `blad-systemu`; kosz: `poza-koszem`, `kosz-tylko-odczyt`, `sciezka-w-koszu`, `wpis-zniknal`,
+`usuwanie-nieudane`, `przerwane`, `blad-systemu`, `to-samo-miejsce`, `cel-w-zrodle`, `limit-wpisow`, `limit-czasu`; kosz: `poza-koszem`, `kosz-tylko-odczyt`, `sciezka-w-koszu`, `wpis-zniknal`,
 `brak-miejsca`, `kopiowanie-nieudane`; powiadomienia: `push-niedostepny` (503), `subskrypcja-niepoprawna`, `limit-subskrypcji`.
 
 ## Asystent AI

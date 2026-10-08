@@ -181,7 +181,7 @@ def _system_plikow(p: str, st: os.stat_result) -> dict[str, Any] | None:
 
 def _probka_zawartosci(p: str) -> bytes | None:
     """Początek zwykłego pliku (po rozwinięciu dowiązania); `None` dla plików specjalnych i systemów pseudoplików."""
-    if kopiowanie.jest_pseudosystemem(p):
+    if kopiowanie.jest_pseudosystemem(p) or kopiowanie.jest_pseudosystemem(os.path.realpath(p)):
         return None
     try:
         deskryptor = os.open(p, os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY)

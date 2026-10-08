@@ -134,6 +134,12 @@ class TestRozpoznawaniaZawartosci(PodstawaWlasciwosci):
         wynik = w.odczyt({"sciezka": "/proc/self/status"}, [])
         self.assertNotIn("mime", wynik)
 
+    def test_dowiazanie_do_systemu_pseudoplikow_nie_jest_czytane(self) -> None:
+        os.symlink("/proc/self/status", self.katalog / "do-proc")
+        with mock.patch.object(w.os, "open", side_effect=AssertionError("pseudoplik nie może być otwarty")):
+            wynik = w.odczyt({"sciezka": self.k + "/do-proc"}, [])
+        self.assertNotIn("mime", wynik)
+
 
 class TestRozmiaruKatalogu(PodstawaWlasciwosci):
     def test_suma_po_drzewie_bez_dowiazan(self) -> None:

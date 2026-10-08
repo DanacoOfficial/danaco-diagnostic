@@ -1942,6 +1942,11 @@ async function scenariuszWlasciwosciOperacji(przegladarka) {
   await pobranie;
   wynik("operacje: archiwum powstaje obok i można je od razu pobrać", (await licznik()).pobierany === "/srv/dane/projekt-nowy.zip");
   await strona.waitForFunction(() => /projekt-nowy\.zip/.test(document.querySelector(".tabela-plikow")?.textContent || ""), null, { timeout: 8000 });
+  await okno.getByRole("link", { name: "Pokaż w katalogu" }).click();
+  wynik("operacje: „Pokaż w katalogu” zamyka okno i otwiera katalog z archiwum", !(await okno.evaluate((o) => o.open)) && decodeURIComponent(await strona.evaluate(() => location.hash)).endsWith("/pliki//srv/dane"));
+  await otworzOkno("projekt-nowy");
+  await wybierz("Operacje");
+  await okno.getByLabel("Nazwa archiwum").waitFor({ timeout: 8000 });
 
   // Zamknięcie okna w trakcie długiej operacji.
   await stub("/_ustaw", { opoznienieOperacji: 1500 });

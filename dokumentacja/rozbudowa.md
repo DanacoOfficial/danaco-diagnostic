@@ -325,6 +325,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | F | Więcej opcji zarządzania (zatwierdzone 07.10): konta i klucze SSH, zapora UFW, dzienniki systemowe, kontenery, certyfikaty i witryny Caddy, dyski; bez procesów | wydane 08.10 (gałąź `funkcja-zarzadzanie`, trzy weryfikacje Opus; ochrona kontenerów po nazwie kanonicznej) |
 | G | Opis i porządek usług oraz procesów (zgłoszenie 07.10 ok. 22:40): do czego służy, którego projektu dotyczy, jak ważna; grupowanie powtórzeń (np. dziesiątki procesów Chrome z sesji Claude jako jedna pozycja), oznaczanie pozostałości po zamkniętych sesjach z „Zakończ pozostałości” | wydane 08.10 (gałąź `funkcja-procesy-sesji`, trzy weryfikacje Opus; zakończenie tylko przy dowodzie końca sesji) |
 | L | Logowanie twarzą: rejestracja kluczem tego urządzenia (Windows Hello) zamiast menedżera haseł, pochodzenie klucza w profilu; decyzja właściciela 07.10: wymóg potwierdzenia tożsamości zostaje, właściciel usuwa stary klucz i dodaje urządzenie ponownie | na produkcji od 08.10 (`7fd6668`); właściciel usuwa stary klucz i dodaje urządzenie ponownie |
+| W | Właściwości plików i katalogów w eksploratorze (zgłoszenie właściciela 08.10: „funkcja ustawienia dla każdego katalogu/pliku z właściwościami i innymi opcjami zarządzania”): okno z zakładkami Ogólne (dane pliku, rozmiar katalogu i suma SHA-256 na żądanie), Uprawnienia (funkcja E), Operacje (nazwa, przeniesienie, kopiowanie, ZIP, kosz) i Historia | zbudowane w gałęzi `funkcja-wlasciwosci`; czeka na weryfikację Opus i scalenie |
 | H | Asystent Claude w diagnostyce (zgłoszenie właściciela 08.10): Claude Code na kontach właściciela, widzi to, co właściciel na ekranie (trasa, widok, zaznaczenie, skrót stanu), boczny panel rozmowy i pływający znaczek bez tła do pisania i rozmowy głosowej (mikrofon → mowa na tekst, odpowiedź głosem po polsku, jak w Nexusie); domyślnie tylko odczyt, naprawy jako zwykłe akcje z potwierdzeniem | zbudowane i scalone do `main` (`6f725ef`), testy jednostkowe i przeglądarkowe przechodzą; czeka na wydanie |
 | 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | na produkcji (w `4b4b4a5`), poprawki po weryfikacji naniesione; „odblokuj Claude” celowo niezbudowane (hasło tylko z czatu); ponowne uruchomienie dysków sieciowych celowo niezbudowane (tylko diagnoza, patrz dziennik); po wydaniu właściciel zapamiętuje wzorzec na każdym serwerze |
 
@@ -382,6 +383,22 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
   `cross-platform`, wartość z przeglądarki ograniczona do dwóch słów), żeby po następnej próbie było widać, co urządzenie przekazało.
   Wymóg potwierdzenia tożsamości zostaje bez zmian (zmiana należy do właściciela). Ikona aplikacji wymieniona na znak Danaco Group
   (`aplikacja/ikony/znak-zrodlo.png`, opis w README katalogu); zainstalowana aplikacja odświeża ikonę po jakimś czasie albo po ponownej instalacji.
+## Funkcja W: właściwości plików i katalogów (gałąź `funkcja-wlasciwosci`)
+- Stan 08.10.2026 (agent Sonnet 5.5, start z `main` `fdab0a9`): nowe moduły `wlasciwosci.py`, `kopiowanie.py`, `archiwum_zip.py`,
+  `historia_sciezki.py`; okno `#okno-wlasciwosci` zastąpiło `#okno-uprawnien` (logika uprawnień bez zmian, tylko osadzona w zakładce i
+  rysowana przez `rysujWlasciwosci`). Opis w README, rozdział eksploratora („Właściwości plików i katalogów”).
+- Decyzje agenta: ZIP powstaje obok źródła albo w wybranym katalogu jako nowy plik, a pobranie to zwykłe „Pobierz” tego pliku (bez
+  strumieniowania archiwum do przeglądarki, bo token pobrania zakłada znany rozmiar); przeniesienie i kopiowanie tylko na tym samym
+  serwerze; konflikt nazw jak w koszu (`zapytaj`, `nowa-nazwa`, `zamien`), z `kosz_wpisy.nowa_nazwa` (nowy parametr `slowo`),
+  `skopiuj_obok` i `zastap_obecny` (wydzielone z przywracania, bez zmiany jego działania); historia z dziennika akcji usługi
+  (zmiany z terminala niewidoczne); kopiowanie z `--one-file-system`; limity ZIP: 2 GiB, 100 000 wpisów, 15 min; suma SHA-256 do 4 GiB;
+  rozmiar katalogu 30 s i 2 000 000 wpisów.
+- Pułapki: `PodstawaSerwera` w testach daje `Dziennik` bez katalogu akcji (historię testuje się po `ustaw_katalog_akcji`); atrapa
+  przeglądarkowa musi przesuwać potomków przy zmianie nazwy katalogu, inaczej okno właściwości nie znajdzie plików; `innerText` zamienia
+  etykiety przycisków na wielkie litery, więc wyrażenia w scenariuszach na teksty przycisków są bez rozróżniania wielkości.
+- Miejsce na „Otwórz terminal tutaj” (osobna gałąź): zakładka Operacje składa się z listy funkcji sekcji (`SEKCJE_OPERACJI_WL`), więc nowa
+  sekcja to jedna funkcja dopisana do listy; przycisku nie ma, dopóki terminal nie istnieje.
+
 ## Funkcja B: pomiar czasu na stronie (gałąź `funkcja-pomiar`)
 - Stan 07.10.2026 (faza 1, bez wdrożenia): `app/pomiar/o.js` (format `/_o?v=1&e=<w|k>&i&s&r&c&p&w&h`), testy statyczne
   `test_pomiar.py` i przeglądarkowe `test_pomiar_przegladarka.py` (scenariusze w `app/testy/pomiar/`), kontrola pliku w
