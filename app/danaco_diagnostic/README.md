@@ -58,6 +58,7 @@ w `README.md` katalogu diagnostyki.
 | `eksplorator.py` | operacje na plikach serwera (`danaco-diagnostic pliki …`): lista, tekst, zapis, katalog, nazwa, kosz, pobranie, wysłanie, szukanie | admin | tak |
 | `uprawnienia.py` | uprawnienia plików i katalogów w eksploratorze: zasady drzew danych, otwieranie bez dowiązań, podgląd i zmiana (także rekurencyjna) właściciela, grupy, praw i ACL (`uprawnienia-odczyt`, `-podglad`, `-ustaw`) | admin | tak |
 | `wlasciwosci.py` | właściwości pliku i katalogu: dane z `lstat`, typ zawartości po początku pliku, system plików, rozmiar katalogu na żądanie z limitami, suma SHA-256 (`wlasciwosci-odczyt`, `-rozmiar`, `-suma`) oraz wykonawca łączący operacje przenoszenia, kopiowania i pakowania | admin | tak |
+| `historia_sciezki.py` | historia jednej ścieżki z dziennika akcji: zmiany zapisane przez stronę, wpisy „start” bez wyniku | admin | tak |
 | `kopiowanie.py` | przenoszenie i kopiowanie wpisu do katalogu na tym samym serwerze (`przenies`, `kopiuj`): konflikt nazwy jak przy przywracaniu z kosza, ochrona katalogów chronionych, kosz tylko do odczytu | admin | tak |
 | `archiwum_zip.py` | pakowanie pliku lub katalogu do ZIP obok źródła (`spakuj`): limity rozmiaru, wpisów i czasu, dowiązania bez rozwijania, archiwum składane pod nazwą tymczasową | admin | tak |
 | `podglady_uprawnien.py` | jednorazowe tokeny podglądu zmiany uprawnień (HMAC, 5 minut, zużywane raz) | admin | tak |
