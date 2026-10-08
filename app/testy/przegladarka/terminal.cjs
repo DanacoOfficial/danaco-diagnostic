@@ -187,7 +187,8 @@ async function scenariuszSamouczka(przegladarka) {
 
   const polecenia = await strona.evaluate(() => Array.from(document.querySelectorAll(".samouczek-polecenie code")).map((c) => c.textContent));
   wynik("samouczek: polecenia ogólne (systemctl, journalctl, df, docker, kosz)", ["systemctl --failed", "journalctl --disk-usage", "df -h", "ss -tulpn"].every((p) => polecenia.some((x) => x.includes(p))), `${polecenia.length} pozycji`);
-  wynik("samouczek: polecenia właściwe dla serwera z jego stanu (usługi z błędem, kontenery, kosz)", polecenia.some((p) => /^systemctl status \S+ --no-pager$/.test(p)) && polecenia.some((p) => /^docker logs --tail 100 \S+$/.test(p)) && polecenia.some((p) => /^ls -lat \/\S+ \| head -20$/.test(p)) && polecenia.some((p) => /^caddy validate/.test(p)), polecenia.slice(0, 12).join(" | "));
+  wynik("samouczek: polecenia właściwe dla serwera z jego stanu (usługi z błędem, kontenery, kosz)", polecenia.some((p) => /^systemctl status \S+ --no-pager$/.test(p)) && polecenia.some((p) => /^docker logs --tail 100 \S+$/.test(p)) && polecenia.some((p) => /^ls -lat \/\S+ \| head -20$/.test(p)) && polecenia.some((p) => /^sudo -u ".*systemctl show -p User.*validate --config/.test(p)), polecenia.slice(0, 12).join(" | "));
+  wynik("samouczek: bez poleceń programów, których nie ma na serwerach (wg)", !polecenia.some((p) => /\bwg\b/.test(p)) && polecenia.some((p) => /^ip -br address show dev /.test(p)), polecenia.filter((p) => /\bwg\b|show dev/.test(p)).join(" | "));
   wynik("samouczek: polecenia zmieniające stan mają znacznik", (await strona.locator(".samouczek-znacznik").count()) > 5);
   wynik("samouczek: etykiety bez długich opisów", (await strona.locator(".samouczek-etykieta").allInnerTexts()).every((e) => e.length < 90));
 

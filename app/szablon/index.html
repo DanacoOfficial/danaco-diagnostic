@@ -9734,10 +9734,17 @@ function terminalPolecenieSerwera(st) {
   }
   return pozycje;
 }
+function terminalSprawdzenieCaddy(jednostka) {
+  // Program, plik ustawień i konto Caddy pochodzą z jednostki tego serwera, tak jak w akcji przeładowania Caddy.
+  const wlasciwosc = (nazwa) => "$(systemctl show -p " + nazwa + " --value " + jednostka + ")";
+  const wycinek = (wzor) => "$(systemctl show -p ExecStart --value " + jednostka + " | sed 's/" + wzor + "/\\1/')";
+  return "sudo -u \"" + wlasciwosc("User") + "\" \"" + wycinek(".*path=\\([^ ]*\\) ;.*") + "\" validate --config \"" + wycinek(".*--config \\([^ ]*\\) ;.*") + "\"";
+}
 function terminalGrupySamouczka(st) {
   const koszOk = !!(st && st.kosz && st.kosz.dostepne !== false);
   const sciezkaKosza = koszOk ? terminalCytuj(st.kosz.sciezka) : null;
   const kontenerySa = !!(st && st.kontenery && st.kontenery.dostepne !== false);
+  const tunele = tablica(pobierz(st, "siec", "interfejsy")).filter((i) => i && i.rola === "wireguard").map((i) => ({ etykieta: "Tunel WireGuard " + i.nazwa, polecenie: terminalCytuj(i.nazwa) ? "ip -br address show dev " + terminalCytuj(i.nazwa) : null })).filter((p) => p.polecenie);
   const caddy = st ? uslugi(st).find((u) => /^(danaco-)?caddy\.service$/.test(u.jednostka)) : null;
   const grupy = [];
   const naSerwerze = terminalPolecenieSerwera(st);
@@ -9780,7 +9787,7 @@ function terminalGrupySamouczka(st) {
   grupy.push({ id: "siec", tytul: "Sieć", pozycje: [
     { etykieta: "Adresy interfejsów", polecenie: "ip -br address" }, { etykieta: "Nasłuchujące porty", polecenie: "sudo ss -tulpn" }, { etykieta: "Trasa i brama", polecenie: "ip route" },
     { etykieta: "Sprawdź połączenie", polecenie: "ping -c 3 1.1.1.1" }, { etykieta: "Nagłówki strony", polecenie: "curl -sI https://adres" }, { etykieta: "Zapytanie DNS", polecenie: "dig +short domena" },
-    { etykieta: "Reguły zapory", polecenie: "sudo ufw status numbered" }, { etykieta: "Tunel WireGuard", polecenie: "sudo wg show" }] });
+    { etykieta: "Reguły zapory", polecenie: "sudo ufw status numbered" }].concat(tunele) });
   if (kontenerySa) {
     grupy.push({ id: "docker", tytul: "Docker", pozycje: [
       { etykieta: "Działające kontenery", polecenie: "docker ps" }, { etykieta: "Wszystkie kontenery", polecenie: "docker ps -a" }, { etykieta: "Zużycie zasobów", polecenie: "docker stats --no-stream" },
@@ -9790,7 +9797,7 @@ function terminalGrupySamouczka(st) {
   if (caddy) {
     const jednostka = terminalCytuj(caddy.jednostka);
     grupy.push({ id: "caddy", tytul: "Caddy", pozycje: [
-      { etykieta: "Sprawdź konfigurację", polecenie: "caddy validate --config /etc/caddy/Caddyfile" }, { etykieta: "Pliki konfiguracji", polecenie: "ls -la /etc/caddy" },
+      { etykieta: "Sprawdź konfigurację (jak przed przeładowaniem w diagnostyce)", polecenie: terminalSprawdzenieCaddy(jednostka) }, { etykieta: "Pliki konfiguracji", polecenie: "ls -la /etc/caddy" },
       { etykieta: "Dziennik Caddy", polecenie: "journalctl -u " + jednostka + " -n 100 --no-pager" }, { etykieta: "Przeładuj konfigurację", polecenie: "sudo systemctl reload " + jednostka, zmienia: true }] });
   }
   return grupy;

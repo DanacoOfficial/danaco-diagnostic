@@ -958,7 +958,7 @@ Moduł `terminal.py`, pakiet strony `szablon/terminal/` (xterm.js 6.0.0, `@xterm
 **Transport.** Wyjście to strumień `text/event-stream` (`POST /api/terminal/wyjscie`, bajty w base64 z numerem pierwszego bajtu), wejście i zmiana rozmiaru
 to osobne żądania POST. Wybrano ten wzorzec zamiast WebSocket, bo serwer HTTP usługi (`http.server`) nie obsługuje WebSocket, a strumień zdarzeń asystenta
 przechodzi przez Caddy bez zmian w bramie (Caddy sam nie buforuje `text/event-stream`, bez limitu czasu odpowiedzi; wejście mieści się w 64 KB bramy,
-usługa przyjmuje do 32 KiB bajtów na żądanie). Wejście niesie położenie w strumieniu bajtów, więc powtórzone żądanie nie wpisuje znaków drugi raz;
+usługa przyjmuje do 32 KiB bajtów na żądanie). Wejście niesie położenie w strumieniu bajtów, więc powtórzone żądanie nie wpisuje znaków drugi raz (deskryptor PTY jest nieblokujący: zapis częściowy od razu liczy się do `przyjete`, a gdy powłoka nie czyta wejścia, usługa odpowiada w kilka sekund 409 `terminal-zajety` z liczbą przyjętych bajtów; zmiana rozmiaru nie czeka na zapis); zdarzenie `start` niesie koniec bufora (`do`), a strona nie wysyła danych z xterm.js do przetworzenia powtórki (odpowiedzi na zapytania terminala z odtwarzanego ekranu nie trafiają do powłoki) ani wejścia przed `start`;
 wyjście wznawia się od bajtu, który strona ma (bufor 256 KiB; przy większej luce strona wstawia „[pominięto część wyniku]”). Nowy strumień tego samego
 terminala zastępuje poprzedni (drugie okno przeglądarki). Strona trzyma terminal przy przejściu do innych widoków i po odświeżeniu (identyfikator w pamięci karty,
 ekran odtwarzany z bufora usługi).
@@ -971,6 +971,8 @@ poza jednostkę i procesy w tle przeżywały zamknięcie. Zamknięcie: SIGHUP i 
 Inne serwery: `ssh -tt` kontem `ssh_konto` serwera (jak sąsiedzi w `sasiedzi.py`, `setpriv`, bez wspólnego połączenia, `ServerAliveInterval=15`); po zamknięciu zdalny
 sshd wysyła SIGHUP do powłoki i jej zadań (bash przekazuje go dalej; procesy odłączone przez `nohup` lub `disown` przeżywają, jak w każdej sesji SSH).
 
+Wszystkie polecenia samouczka sprawdzono na danaco-nexus i danaco-server (tylko odczyt).
+
 **Limity** (stałe w `terminal.py`): 3 terminale na sesję i 6 ogółem (jeden właściciel, dwa urządzenia); zamknięcie po 60 min bez wpisywania i bez wyjścia programu (długie zadania, np. aktualizacja systemu, nie są zabijane; decyzja koordynatora z 08.10), po 120 s bez
 połączenia strony (uśpiony komputer, restart bramy), po 12 h od otwarcia oraz po wylogowaniu; zakończony terminal zostaje w pamięci 30 s, żeby strona zdążyła pokazać powód.
 Wpisywanie i zmiana rozmiaru przedłużają sesję logowania jak inne czynności strony, samo czytanie wyjścia nie.
@@ -980,7 +982,7 @@ albo „Kod z e-maila”), czas trwania, powód i kod wyjścia. Treści sesji ni
 
 **Samouczek.** Grupy: poruszanie się, pliki, kosz, procesy, usługi systemd, dzienniki, dyski, sieć, Docker, Caddy i skróty klawiszowe. Kliknięcie polecenia wstawia je do terminala bez
 Entera (znacznik „zmienia” oznacza polecenia zmieniające stan). Grupa „Na tym serwerze” bierze ze stanu serwera usługi z błędem, kontenery (z problemami najpierw), dyski zajęte w co najmniej
-70 %, ścieżkę kosza (`kosz.sciezka`) i usługę Caddy; nazwy ze stanu są cytowane, a z znakami sterującymi pomijane.
+70 %, ścieżkę kosza (`kosz.sciezka`), tunele WireGuard (interfejsy ze stanu sieci, bez `wg`, którego serwery nie mają) i usługę Caddy; sprawdzenie konfiguracji Caddy czyta konto, program i plik ustawień z jednostki danego serwera (`systemctl show`), tak jak akcja przeładowania Caddy; nazwy ze stanu są cytowane, a z znakami sterującymi pomijane.
 **Klawiatura i schowek:** Ctrl+Shift+C / Ctrl+Insert kopiuje, Ctrl+Shift+V / Shift+Insert wkleja, przyciski „Kopiuj” i „Wklej”, klawisze pomocnicze (Esc, Tab, Ctrl+C, Ctrl+D, Ctrl+L, strzałki) dla telefonu.
 **Polityka treści strony:** pakiet terminala ma własny skrót w `script-src`, a style xterm.js trafiają do arkuszy konstruowanych w cieniu DOM (`szablon/terminal/zrodlo/zbuduj.mjs` zamienia trzy
 elementy `style` i jedno `setAttribute("style")` biblioteki; budowa przerywa się, gdy nowa wersja ma inne liczby tych miejsc).
