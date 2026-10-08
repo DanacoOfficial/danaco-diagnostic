@@ -30,10 +30,15 @@ LIMIT_TEKSTU = 100
 
 WYMIARY_LUDZI = (
     "kraj", "miasto", "firma", "zrodlo_typ", "zrodlo", "urzadzenie", "system", "przegladarka", "jezyk", "strona", "wejscie", "wyjscie",
-    "blad404", "blad_status",
+    "blad404", "blad_status", "podejrzany",
 )
 WYMIARY_ROBOTOW = ("robot", "rodzaj_robota", "kraj")
 LICZBY = ("wizyty", "odslony", "goscie", "odbicia", "czas_s", "czas_n", "bledy")
+# Zestawienia, których strona pokazuje liczbę odsłon (albo razy), a nie odwiedzin, więc po niej się sortują.
+WYMIARY_PO_ODSLONACH = ("strona", "blad404", "blad_status")
+WYMIARY_ADRESOW = ("strona", "wejscie", "wyjscie", "blad404")
+OKNO_TERAZ_S = 30 * 60
+MAKS_WIZYT_TERAZ = 20
 
 
 def _blad(komunikat: str) -> BladAkcji:
@@ -153,15 +158,31 @@ def _nastepny(dzien: str) -> str:
     return (date.fromisoformat(dzien) + timedelta(days=1)).isoformat()
 
 
+# Agregaty sprzed scalenia `/index.html` z `/` mają obie pozycje, więc zestawienia adresów łączą je przy odczycie.
+_ADRES_BEZ_INDEKSU = (
+    "CASE WHEN wartosc LIKE '%/index.html' THEN substr(wartosc, 1, length(wartosc) - 10) "
+    "WHEN wartosc LIKE '%/index.htm' THEN substr(wartosc, 1, length(wartosc) - 9) ELSE wartosc END"
+)
+
+
+def klucz_sortowania(wymiar: str, pozycja: dict[str, Any]) -> tuple[int, int]:
+    """Kolejność pozycji zestawienia: malejąco po liczbie pokazywanej na stronie (odsłony lub odwiedziny), potem po drugiej."""
+    if wymiar in WYMIARY_PO_ODSLONACH:
+        return -pozycja["odslony"], -pozycja["wizyty"]
+    return -pozycja["wizyty"], -pozycja["odslony"]
+
+
 def _lista(polaczenie: sqlite3.Connection, lista: list[str], od: str, do: str, ludzie: int, wymiar: str, limit: int = WIERSZY_NA_LISTE) -> list[dict[str, Any]]:
     if not lista:
         return []
+    klucz = _ADRES_BEZ_INDEKSU if wymiar in WYMIARY_ADRESOW else "wartosc"
+    kolejnosc = "SUM(odslony) DESC, SUM(wizyty) DESC" if wymiar in WYMIARY_PO_ODSLONACH else "SUM(wizyty) DESC, SUM(odslony) DESC"
     wiersze = polaczenie.execute(
-        "SELECT wartosc, SUM(wizyty) AS wizyty, SUM(odslony) AS odslony, SUM(odbicia) AS odbicia, SUM(bledy) AS bledy FROM agregaty "
-        f"WHERE wymiar = ? AND ludzie = ? AND dzien BETWEEN ? AND ? AND witryna IN ({_znaki(len(lista))}) GROUP BY wartosc "
-        "ORDER BY SUM(wizyty) DESC, SUM(odslony) DESC LIMIT ?", (wymiar, ludzie, od, do, *lista, limit),
+        f"SELECT {klucz} AS klucz, SUM(wizyty) AS wizyty, SUM(odslony) AS odslony FROM agregaty "
+        f"WHERE wymiar = ? AND ludzie = ? AND dzien BETWEEN ? AND ? AND witryna IN ({_znaki(len(lista))}) GROUP BY klucz "
+        f"ORDER BY {kolejnosc}, klucz LIMIT ?", (wymiar, ludzie, od, do, *lista, limit),
     ).fetchall()
-    return [{"klucz": w["wartosc"], "wizyty": int(w["wizyty"]), "odslony": int(w["odslony"])} for w in wiersze]
+    return [{"klucz": w["klucz"], "wizyty": int(w["wizyty"]), "odslony": int(w["odslony"])} for w in wiersze]
 
 
 def szereg(polaczenie: sqlite3.Connection | None, lista: list[str], od: str, do: str) -> dict[str, Any]:
@@ -190,17 +211,100 @@ def szereg(polaczenie: sqlite3.Connection | None, lista: list[str], od: str, do:
     return {"krok": "godzina" if godzinowy else "dzien", "punkty": [{"t": k, **v} for k, v in punkty.items()]}
 
 
+def poprzedni_okres(od: str, do: str) -> tuple[str, str]:
+    """Okres tej samej długości tuż przed `od`–`do` (dla jednego dnia: dzień wcześniej)."""
+    dni = (date.fromisoformat(do) - date.fromisoformat(od)).days + 1
+    koniec = date.fromisoformat(od) - timedelta(days=1)
+    return (koniec - timedelta(days=dni - 1)).isoformat(), koniec.isoformat()
+
+
+def _liczby_okresu(polaczenie: sqlite3.Connection, lista: list[str], od: str, do: str, teraz: float, retencja_dni: int) -> tuple[dict[str, int], dict[str, int]]:
+    ludzie = _sumy_razem(polaczenie, lista, od, do, 1)
+    ludzie["goscie"] = _unikalni_ludzie(polaczenie, lista, od, do, teraz, retencja_dni)
+    return ludzie, _sumy_razem(polaczenie, lista, od, do, 0)
+
+
+def po_witrynach(polaczenie: sqlite3.Connection, lista: list[str], od: str, do: str, teraz: float, retencja_dni: int) -> list[dict[str, Any]]:
+    """Odwiedziny, goście i odsłony ludzi każdej witryny z osobna (po jednym zapytaniu na rodzaj liczby, a nie na witrynę).
+
+    `ma_dane` mówi, czy w dziennikach Caddy pojawiła się kiedykolwiek ta witryna. Goście liczą się jak w `_unikalni_ludzie`:
+    z wizyt z pełnym adresem IP, a dla dni starszych niż okres przechowywania z sumy dziennych liczb.
+    """
+    if not lista:
+        return []
+    znane = {w["host"]: w["pierwszy"] is not None for w in polaczenie.execute("SELECT host, pierwszy FROM witryny")}
+    witryny_sql = _znaki(len(lista))
+    ludzie = {w["witryna"]: w for w in polaczenie.execute(
+        f"SELECT witryna, SUM(wizyty) AS wizyty, SUM(odslony) AS odslony FROM agregaty WHERE wymiar = 'razem' AND ludzie = 1 AND dzien BETWEEN ? AND ? AND witryna IN ({witryny_sql}) GROUP BY witryna",
+        (od, do, *lista),
+    )}
+    roboty = {w["witryna"]: int(w["wizyty"]) for w in polaczenie.execute(
+        f"SELECT witryna, SUM(wizyty) AS wizyty FROM agregaty WHERE wymiar = 'razem' AND ludzie = 0 AND dzien BETWEEN ? AND ? AND witryna IN ({witryny_sql}) GROUP BY witryna",
+        (od, do, *lista),
+    )}
+    goscie: dict[str, int] = {}
+    granica = dzien_z_czasu(granica_szczegolow(teraz, retencja_dni))
+    if do >= granica:
+        poczatek = max(od, granica)
+        for w in polaczenie.execute(
+            "SELECT witryna, COUNT(*) AS goscie FROM (SELECT DISTINCT witryna, ip, agent_id FROM wizyty WHERE robot IS NULL AND odslon >= 1 AND poczatek >= ? AND poczatek < ? "
+            f"AND witryna IN ({witryny_sql})) GROUP BY witryna", (poczatek_dnia(poczatek), poczatek_dnia(_nastepny(do)), *lista),
+        ):
+            goscie[w["witryna"]] = int(w["goscie"])
+    if od < granica:
+        koniec_starych = min(do, (date.fromisoformat(granica) - timedelta(days=1)).isoformat())
+        for w in polaczenie.execute(
+            f"SELECT witryna, SUM(goscie) AS goscie FROM agregaty WHERE wymiar = 'razem' AND ludzie = 1 AND dzien BETWEEN ? AND ? AND witryna IN ({witryny_sql}) GROUP BY witryna",
+            (od, koniec_starych, *lista),
+        ):
+            goscie[w["witryna"]] = goscie.get(w["witryna"], 0) + int(w["goscie"] or 0)
+    wynik = [
+        {
+            "host": host, "wizyty": int(ludzie[host]["wizyty"]) if host in ludzie else 0, "goscie": goscie.get(host, 0),
+            "odslony": int(ludzie[host]["odslony"]) if host in ludzie else 0, "roboty": roboty.get(host, 0), "ma_dane": znane.get(host, False),
+        }
+        for host in lista
+    ]
+    return sorted(wynik, key=lambda w: (-w["wizyty"], -w["odslony"], w["host"]))
+
+
 def przeglad(polaczenie: sqlite3.Connection, parametry: dict[str, Any], teraz: float, retencja_dni: int) -> dict[str, Any]:
     lista = hosty(polaczenie, parametry)
     od, do = parametry["od"], parametry["do"]
-    ludzie = _sumy_razem(polaczenie, lista, od, do, 1)
-    ludzie["goscie"] = _unikalni_ludzie(polaczenie, lista, od, do, teraz, retencja_dni)
-    roboty = _sumy_razem(polaczenie, lista, od, do, 0)
+    ludzie, roboty = _liczby_okresu(polaczenie, lista, od, do, teraz, retencja_dni)
+    pod, pdo = poprzedni_okres(od, do)
+    poprzedni_ludzie, poprzednie_roboty = _liczby_okresu(polaczenie, lista, pod, pdo, teraz, retencja_dni)
     return {
         "ok": True, "od": od, "do": do, "witryny": lista, "ludzie": ludzie, "roboty": roboty,
         "szereg": szereg(polaczenie, lista, od, do),
+        "poprzedni": {"od": pod, "do": pdo, "ludzie": poprzedni_ludzie, "roboty": poprzednie_roboty, "szereg": szereg(polaczenie, lista, pod, pdo)},
+        "po_witrynach": po_witrynach(polaczenie, lista, od, do, teraz, retencja_dni),
         "listy": {w: _lista(polaczenie, lista, od, do, 1, w) for w in WYMIARY_LUDZI},
         "listy_roboty": {w: _lista(polaczenie, lista, od, do, 0, w) for w in WYMIARY_ROBOTOW},
+    }
+
+
+def teraz_na_stronach(polaczenie: sqlite3.Connection, parametry: dict[str, Any], teraz: float, serwer: str) -> dict[str, Any]:
+    """Ludzie, których wizyta trwała jeszcze w ostatnich 30 minutach: liczba, goście i najświeższe wizyty."""
+    lista = hosty(polaczenie, parametry)
+    puste = {"ok": True, "okno_min": OKNO_TERAZ_S // 60, "razem": 0, "goscie": 0, "wizyty": []}
+    if not lista:
+        return puste
+    warunek = f"w.witryna IN ({_znaki(len(lista))}) AND w.koniec >= ? AND w.robot IS NULL AND w.odslon >= 1"
+    argumenty = (*lista, int(teraz) - OKNO_TERAZ_S)
+    sumy = polaczenie.execute(f"SELECT COUNT(*) AS razem, COUNT(DISTINCT w.ip || '|' || w.agent_id) AS goscie FROM wizyty w WHERE {warunek}", argumenty).fetchone()
+    wiersze = polaczenie.execute(
+        f"SELECT {POLA_WIZYTY} FROM wizyty w JOIN agenci a ON a.id = w.agent_id WHERE {warunek} ORDER BY w.koniec DESC, w.id DESC LIMIT ?",
+        (*argumenty, MAKS_WIZYT_TERAZ),
+    ).fetchall()
+    return {**puste, "razem": int(sumy["razem"]), "goscie": int(sumy["goscie"]), "wizyty": [_wiersz_wizyty(w, serwer) for w in wiersze]}
+
+
+def scal_teraz(wyniki: list[dict[str, Any]]) -> dict[str, Any]:
+    wizyty = sorted((w for wynik in wyniki for w in wynik["wizyty"]), key=lambda w: (-w["koniec"], w["id"]))
+    return {
+        "ok": True, "okno_min": OKNO_TERAZ_S // 60, "razem": sum(w["razem"] for w in wyniki), "goscie": sum(w["goscie"] for w in wyniki),
+        "wizyty": wizyty[:MAKS_WIZYT_TERAZ], "powody": [w["powod"] for w in wyniki if w.get("powod")],
     }
 
 
@@ -216,7 +320,7 @@ OPISY_KODOW_HTTP = {
 
 def nazwa_pozycji(wymiar: str, klucz: str) -> str:
     """Nazwa pozycji zestawienia do pokazania na stronie (po polsku) z klucza zapisanego w agregatach."""
-    if wymiar == "kraj":
+    if wymiar in ("kraj", "podejrzany"):
         return nazwa_kraju(None if klucz == "?" else klucz)
     if wymiar == "miasto":
         kraj, _, miasto = klucz.partition("|")
@@ -252,6 +356,34 @@ def dodaj_nazwy(wynik: dict[str, Any]) -> None:
                 pozycja["nazwa"] = nazwa_pozycji(wymiar, pozycja["klucz"])
 
 
+def _scal_poprzedni(wyniki: list[dict[str, Any]]) -> dict[str, Any] | None:
+    if not wyniki:
+        return None
+    pierwszy = wyniki[0]
+    punkty: dict[str, dict[str, dict[str, int]]] = {}
+    for w in wyniki:
+        for p in w["szereg"]["punkty"]:
+            cel = punkty.setdefault(p["t"], {"ludzie": {"wizyty": 0, "odslony": 0}, "roboty": {"wizyty": 0, "odslony": 0}})
+            for grupa in ("ludzie", "roboty"):
+                cel[grupa]["wizyty"] += p[grupa]["wizyty"]
+                cel[grupa]["odslony"] += p[grupa]["odslony"]
+    return {
+        "od": pierwszy["od"], "do": pierwszy["do"],
+        "ludzie": {k: sum(w["ludzie"].get(k, 0) for w in wyniki) for k in LICZBY}, "roboty": {k: sum(w["roboty"].get(k, 0) for w in wyniki) for k in LICZBY},
+        "szereg": {"krok": pierwszy["szereg"]["krok"], "punkty": [{"t": k, **v} for k, v in sorted(punkty.items())]},
+    }
+
+
+def _scal_po_witrynach(wiersze: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    suma: dict[str, dict[str, Any]] = {}
+    for w in wiersze:
+        cel = suma.setdefault(w["host"], {"host": w["host"], "wizyty": 0, "goscie": 0, "odslony": 0, "roboty": 0, "ma_dane": False})
+        for pole in ("wizyty", "goscie", "odslony", "roboty"):
+            cel[pole] += w[pole]
+        cel["ma_dane"] = cel["ma_dane"] or w["ma_dane"]
+    return sorted(suma.values(), key=lambda w: (-w["wizyty"], -w["odslony"], w["host"]))
+
+
 def scal_przeglad(wyniki: list[dict[str, Any]]) -> dict[str, Any]:
     """Sumuje przeglądy z kilku serwerów; goście z różnych serwerów są różnymi gośćmi (witryna leży na jednym serwerze)."""
     pierwszy = wyniki[0]
@@ -266,6 +398,8 @@ def scal_przeglad(wyniki: list[dict[str, Any]]) -> dict[str, Any]:
                 cel[grupa]["wizyty"] += p[grupa]["wizyty"]
                 cel[grupa]["odslony"] += p[grupa]["odslony"]
     scalone["szereg"] = {"krok": pierwszy["szereg"]["krok"], "punkty": [{"t": k, **v} for k, v in sorted(punkty.items())]}
+    scalone["poprzedni"] = _scal_poprzedni([w["poprzedni"] for w in wyniki if w.get("poprzedni")])
+    scalone["po_witrynach"] = _scal_po_witrynach([w for wynik in wyniki for w in wynik.get("po_witrynach", [])])
     for nazwa_listy in ("listy", "listy_roboty"):
         scalone[nazwa_listy] = {}
         for wymiar in pierwszy[nazwa_listy]:
@@ -274,7 +408,7 @@ def scal_przeglad(wyniki: list[dict[str, Any]]) -> dict[str, Any]:
                 for pozycja in w[nazwa_listy].get(wymiar, []):
                     suma[pozycja["klucz"]]["wizyty"] += pozycja["wizyty"]
                     suma[pozycja["klucz"]]["odslony"] += pozycja["odslony"]
-            posortowane = sorted(suma.items(), key=lambda x: (-x[1]["wizyty"], -x[1]["odslony"], x[0]))[:WIERSZY_NA_LISTE]
+            posortowane = sorted(suma.items(), key=lambda x: (*klucz_sortowania(wymiar, x[1]), x[0]))[:WIERSZY_NA_LISTE]
             scalone[nazwa_listy][wymiar] = [{"klucz": k, **v} for k, v in posortowane]
     scalone["powody"] = [w["powod"] for w in wyniki if w.get("powod")]
     dodaj_nazwy(scalone)
@@ -340,12 +474,16 @@ def _warunki_wizyt(lista: list[str], parametry: dict[str, Any]) -> tuple[str, li
 
 
 def _wiersz_wizyty(w: sqlite3.Row, serwer: str) -> dict[str, Any]:
-    czas = int(w["ostatnia_odslona"] - w["pierwsza_odslona"]) if w["odslon"] >= 2 and w["ostatnia_odslona"] is not None else None
+    zmierzony = int(w["pomiar_n"]) > 0
+    if zmierzony:
+        czas = round(int(w["pomiar_ms"]) / 1000)
+    else:
+        czas = int(w["ostatnia_odslona"] - w["pierwsza_odslona"]) if w["odslon"] >= 2 and w["ostatnia_odslona"] is not None else None
     return {
         "id": f"{serwer}:{w['id']}", "serwer": serwer, "poczatek": int(w["poczatek"]), "koniec": int(w["koniec"]), "witryna": w["witryna"], "ip": w["ip"],
         "kraj": w["kraj"] or "", "kraj_nazwa": nazwa_kraju(w["kraj"]) if w["kraj"] else "", "miasto": w["miasto"] or "",
         "miasto_nazwa": nazwa_miasta(w["miasto"]) if w["miasto"] else "", "firma": w["firma"] or "", "zrodlo_typ": w["zrodlo_typ"] or "", "zrodlo": w["zrodlo"] or "",
-        "odslon": int(w["odslon"]), "bledow": int(w["bledow"]), "czas_s": czas, "wejscie": w["wejscie"], "wyjscie": w["wyjscie"], "jezyk": w["jezyk"] or "",
+        "odslon": int(w["odslon"]), "bledow": int(w["bledow"]), "czas_s": czas, "czas_zmierzony": zmierzony, "wejscie": w["wejscie"], "wyjscie": w["wyjscie"], "jezyk": w["jezyk"] or "",
         "jezyk_nazwa": NAZWY_JEZYKOW.get(w["jezyk"], w["jezyk"]) if w["jezyk"] else "",
         "urzadzenie": w["urzadzenie"], "system": w["system"], "przegladarka": w["przegladarka"], "robot": w["robot"], "rodzaj_robota": w["rodzaj_robota"],
         "robot_potwierdzony": None if w["weryfikacja"] is None else bool(w["weryfikacja"]),
@@ -354,7 +492,7 @@ def _wiersz_wizyty(w: sqlite3.Row, serwer: str) -> dict[str, Any]:
 
 POLA_WIZYTY = (
     "w.id, w.witryna, w.poczatek, w.koniec, w.ip, w.kraj, w.miasto, w.firma, w.asn, w.zrodlo_typ, w.zrodlo, w.odslon, w.bledow, w.pierwsza_odslona, "
-    "w.ostatnia_odslona, w.wejscie, w.wyjscie, w.jezyk, w.robot, w.rodzaj_robota, w.weryfikacja, a.urzadzenie, a.system, a.przegladarka, a.tekst"
+    "w.ostatnia_odslona, w.wejscie, w.wyjscie, w.jezyk, w.robot, w.rodzaj_robota, w.weryfikacja, w.pomiar_ms, w.pomiar_n, a.urzadzenie, a.system, a.przegladarka, a.tekst"
 )
 
 
@@ -432,8 +570,13 @@ def pusty_przeglad(od: str, do: str, powod: str) -> dict[str, Any]:
     """Przegląd serwera, który nie zbiera odwiedzin albo jeszcze nie ma bazy: same zera w tym samym kształcie."""
     return {
         "ok": True, "od": od, "do": do, "witryny": [], "ludzie": dict.fromkeys(LICZBY, 0), "roboty": dict.fromkeys(LICZBY, 0),
-        "szereg": szereg(None, [], od, do), "listy": {w: [] for w in WYMIARY_LUDZI}, "listy_roboty": {w: [] for w in WYMIARY_ROBOTOW}, "powod": powod,
+        "szereg": szereg(None, [], od, do), "listy": {w: [] for w in WYMIARY_LUDZI}, "listy_roboty": {w: [] for w in WYMIARY_ROBOTOW},
+        "poprzedni": None, "po_witrynach": [], "powod": powod,
     }
+
+
+def puste_teraz(powod: str) -> dict[str, Any]:
+    return {"ok": True, "okno_min": OKNO_TERAZ_S // 60, "razem": 0, "goscie": 0, "wizyty": [], "powod": powod}
 
 
 def puste_wizyty(powod: str) -> dict[str, Any]:

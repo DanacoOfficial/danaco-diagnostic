@@ -145,7 +145,7 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
 .k-tytul-strony { font: 300 clamp(2rem, 1.35rem + 2.4vw, 3.25rem)/1.08 var(--kroj-naglowka); letter-spacing: -0.025em; color: var(--tekst-silny); }
 .k-tytul-strony.dlugi { font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); line-height: 1.2; letter-spacing: -0.015em; }
 .k-h2 { font: 400 clamp(1.5rem, 1.2rem + 1vw, 2rem)/1.15 var(--kroj-naglowka); letter-spacing: -0.015em; color: var(--naglowek); }
-.k-tytul-karty { font: 500 1.25rem/1.25 var(--kroj-naglowka); letter-spacing: -0.01em; color: var(--naglowek); }
+.k-tytul-karty { font: 500 1.25rem/1.25 var(--kroj-naglowka); letter-spacing: -0.01em; word-spacing: 0.12em; color: var(--naglowek); }
 .k-h3 { font: 600 1.0625rem/1.3 var(--kroj-naglowka); color: var(--naglowek); }
 .k-liczba { font: 300 clamp(2rem, 1.5rem + 1.6vw, 2.75rem)/1 var(--kroj-naglowka); letter-spacing: -0.02em; color: var(--tekst-silny); font-variant-numeric: tabular-nums; }
 .k-lead { font: 400 clamp(1.0625rem, 1rem + 0.3vw, 1.25rem)/1.55 var(--kroj-tresci); color: var(--tekst-2); max-width: 64ch; }
@@ -739,6 +739,15 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 .udzial-odwiedzin { display: grid; gap: 4px; min-width: 5rem; justify-items: end; }
 .udzial-odwiedzin .miernik { width: 100%; }
 .stopka-odwiedzin { margin-top: 32px; }
+.karta-wazne { display: grid; gap: 16px; padding: 20px; margin: 24px 0; border: 1px solid var(--linia); background: var(--powierzchnia); }
+.karta-wazne dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 16px 24px; margin: 0; }
+.karta-wazne dt { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tekst-2); }
+.karta-wazne dd { margin: 4px 0 0; font-weight: 500; color: var(--tekst-silny); overflow-wrap: anywhere; }
+.co-liczymy summary, .filtry-zwijane > summary { cursor: pointer; font-weight: 600; width: fit-content; max-width: 100%; min-height: 44px; display: flex; align-items: center; }
+.co-liczymy ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.filtry-zwijane > .sterowanie-reszta { margin-top: 12px; display: grid; gap: 16px; }
+.sterowanie-reszta { display: grid; gap: 16px; }
+.blok-opis { margin-bottom: 12px; }
 .sciezka-wizyty { display: grid; }
 .sciezka-wizyty li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--linia); }
 .sciezka-wizyty li:first-child { border-top: 1px solid var(--linia-tusz); }
@@ -1228,7 +1237,7 @@ const app = {
   poczta: nowaPoczta(),
   edycja: { klucz: null, dane: null, blad: null, trwa: false, tresc: "", zapisywanie: false, komunikat: null, podglad: null, pakiet: null, instancja: null, zmienione: false, konflikt: false, wyjscie: null, pytanieZapisu: null, separator: "\n", zgodaSeparator: false, szkic: null },
   serwery: { formularz: { konto: "admin" }, dodawanie: null, blad: null, zajete: false, pobrano: false, czasomierz: null, usuwany: null, bladUsuwania: null },
-  odwiedziny: { zasoby: new Map(), ostatnie: {} },
+  odwiedziny: { zasoby: new Map(), ostatnie: {}, eksport: { trwa: false, wynik: "", blad: "" } },
   petla: null,
 };
 
@@ -2063,7 +2072,7 @@ const OPISY = {
     wlasciwosc: "Zawęża wyniki Google do jednej witryny zarejestrowanej w Search Console.",
     kto: {
       ludzie: "Odwiedziny osób; roboty i programy automatyczne są liczone osobno.",
-      roboty: "Roboty wyszukiwarek, programy automatyczne, skanery i ruch z centrów danych.",
+      roboty: "Roboty wyszukiwarek, programy automatyczne, skanery, ruch z centrów danych i ruch własny.",
       wszyscy: "Ludzie i roboty razem, także samo skanowanie bez oglądania stron.",
     },
     szukaj: "Wpisz fragment adresu IP, miasta, kraju, firmy, źródła, strony wejścia albo nazwy robota. Niczego nie zmienia na serwerach.",
@@ -2076,18 +2085,28 @@ const OPISY = {
     ponow: "Próbuje jeszcze raz pobrać statystyki. Niczego nie zmienia na serwerach.",
     strona: "Przechodzi do innej strony listy wizyt.",
     otworzWizyte: "Otwiera kartę wizyty: kto, skąd, kiedy, jak długo i co oglądał.",
-    roboty: "Roboty to programy, nie ludzie: wyszukiwarki, narzędzia SEO, skanery, programy do pobierania stron i ruch z centrów danych. Nie zawyżają liczby odwiedzin.",
+    roboty: "Roboty to programy, nie ludzie: wyszukiwarki, narzędzia SEO, skanery, programy do pobierania stron, ruch z centrów danych, przeglądarki, które nie pobrały plików strony, i ruch własny (serwery Danaco oraz adresy, z których właściciel loguje się do diagnostyki). Nie zawyżają liczby odwiedzin.",
     robot: "Program automatyczny rozpoznany po nazwie albo sieci, z której przyszedł.",
     robotPodszywka: "Przedstawia się jako robot wyszukiwarki, ale jego adres nie należy do tej wyszukiwarki (sprawdzenie odwrotnym DNS).",
     blad: "Odpowiedź serwera z błędem, np. 404 (nie ma takiej strony).",
     wykres: "Odwiedziny ludzi w czasie: słupki to liczba odwiedzin, linia to liczba obejrzanych stron. Najedź na wykres albo użyj strzałek, żeby zobaczyć wartości.",
     wykresSuma: "Liczba odwiedzin ludzi w całym okresie.",
+    zmiana: "Zmiana względem poprzedniego okresu o tej samej długości, który kończy się dzień przed początkiem wybranego okresu.",
+    karta: "Skrót okresu: skąd przyszli goście, kto i skąd, co oglądali, czego szukali w Google i jak często używali telefonu.",
+    teraz: "Osoby, które w ostatnich 30 minutach jeszcze oglądały strony. Roboty i ruch własny nie są wliczone. Lista odświeża się razem z widokiem.",
+    witryny: "Odwiedziny, goście i odsłony ludzi każdej witryny z wybranej grupy obok siebie. Nazwa witryny prowadzi do jej przeglądu.",
+    otworzWitryne: "Pokazuje przegląd tylko tej witryny.",
+    brakDziennika: "Caddy nie zapisał dla tej witryny żadnego żądania, więc nie ma z czego liczyć odwiedzin.",
+    filtry: "Pokazuje albo ukrywa filtry: okres, grupę witryn, witrynę i szukanie. Niczego nie zmienia na serwerach.",
+    coLiczymy: "Wyjaśnia, kogo liczymy jako ludzi i ile wizyt odrzuciliśmy w każdej grupie.",
+    pobierzZestawienie: "Pobiera to zestawienie jako plik CSV (średniki, kodowanie UTF-8) do otwarcia w arkuszu kalkulacyjnym. Niczego nie zmienia na serwerach.",
+    pobierzWizyty: "Pobiera wszystkie wizyty pasujące do filtrów (najwyżej 5100) jako plik CSV z adresami IP, miejscem, źródłem i stronami. Niczego nie zmienia na serwerach.",
     licencja: "Miasto, kraj i firmę odczytujemy z bazy DB-IP Lite (licencja CC BY 4.0). Baza jest odświeżana raz w miesiącu.",
     statystyki: {
       wizyty: "Ile razy ktoś wszedł na stronę i obejrzał co najmniej jedną podstronę. Kolejne wejścia tej samej osoby po przerwie krótszej niż 30 minut to jedna wizyta. Roboty nie są wliczone.",
       goscie: "Ile różnych odwiedzających (adres IP i przeglądarka) było w okresie. Dla dni starszych niż 90 dni suma dziennych liczb gości.",
       odslony: "Ile podstron obejrzeli ludzie. Obrazy, skrypty i zapytania techniczne nie są liczone.",
-      czas: "Średni czas między pierwszą a ostatnią stroną wizyty. Wizyty z jedną stroną nie mają znanego czasu i nie wchodzą do średniej.",
+      czas: "Średni czas spędzony na stronach, zmierzony skryptem w przeglądarce (także przy wizytach z jedną stroną). Tam, gdzie pomiaru nie ma, liczy się czas między pierwszą a ostatnią stroną wizyty, a wizyty z jedną stroną nie wchodzą do średniej.",
       odrzucenia: "Jaka część wizyt kończy się na jednej stronie.",
       roboty: "Liczba wizyt robotów i programów automatycznych; są liczone osobno, żeby nie zawyżać wyniku.",
     },
@@ -2116,16 +2135,20 @@ const OPISY = {
     blad: "Kod odpowiedzi serwera z błędem.",
     adres404: "Adres, którego nie ma na witrynie, a ktoś o niego prosił.",
     robot: "Nazwa robota albo programu automatycznego.",
-    rodzajRobota: "Rodzaj robota: wyszukiwarka, analiza SEO, skaner, sztuczna inteligencja, narzędzie, monitoring, podgląd linków, centrum danych albo możliwy człowiek przez VPN.",
+    rodzajRobota: "Rodzaj robota: wyszukiwarka, analiza SEO, skaner, sztuczna inteligencja, narzędzie, monitoring, podgląd linków, centrum danych, możliwy człowiek przez VPN, prawdopodobny automat (przeglądarka, która otworzyła jedną stronę i nie pobrała jej plików) albo ruch wewnętrzny (serwery Danaco i adresy właściciela).",
     jezyk: "Język ustawiony w przeglądarce odwiedzającego.",
     razy: "Ile razy to się zdarzyło w wybranym okresie.",
     wizyty: "Liczba wizyt, w których to wystąpiło.",
+    goscie: "Ile różnych odwiedzających (adres IP i przeglądarka) było na tej witrynie w okresie.",
+    podejrzany: "Kraj spoza Polski i Unii Europejskiej, z którego ktoś wszedł bez odsyłacza i nie wrócił. Te wizyty są liczone jako ludzie; to tylko podpowiedź do sprawdzenia.",
+    ostatniaAktywnosc: "Kiedy w ostatnich 30 minutach gość otworzył ostatnią stronę. Nazwa prowadzi do karty wizyty.",
+    stronaTeraz: "Ostatnia strona, którą gość obejrzał.",
     odslony: "Liczba obejrzanych podstron.",
     udzial: "Jaką część całości stanowi ta pozycja.",
     czasWizyty: "Kiedy zaczęła się wizyta. Nazwa prowadzi do karty wizyty.",
     witryna: "Witryna albo usługa, którą odwiedzono.",
     kto: "Adres IP odwiedzającego, a pod nim miejsce i firma.",
-    czasTrwania: "Czas między pierwszą a ostatnią stroną wizyty; przy jednej stronie nieznany.",
+    czasTrwania: "Czas spędzony na stronach wizyty zmierzony w przeglądarce; bez pomiaru czas między pierwszą a ostatnią stroną, a przy jednej stronie nieznany.",
     urzadzenieWizyty: "Urządzenie, system i przeglądarka odwiedzającego; przy robocie jego nazwa.",
     klikniecia: "Ile razy ktoś kliknął wynik z tą pozycją.",
     wyswietlenia: "Ile razy ta pozycja pojawiła się w wynikach.",
@@ -2736,6 +2759,7 @@ function statystyka(x) {
     h("span", { klasa: "k-etykieta" }, x.etykieta),
     x.plakietka || null,
     x.kontekst ? h("span", { klasa: "k-maly" }, x.kontekst) : null,
+    x.zmiana ? h("span", { klasa: "k-maly zmiana-okresu", opis: OPISY.odwiedziny.zmiana }, x.zmiana + " wobec poprzedniego okresu") : null,
   ];
   if (x.adres) {
     return h("a", {
@@ -2752,12 +2776,12 @@ function statystyki(lista, etykieta) {
 function blok(o, ...tresc) {
   const idNaglowka = o.klucz ? "blok-" + o.klucz.replace(/[^a-z0-9-]/gi, "-") : null;
   return h("section", { klasa: "blok", klucz: "blok|" + o.klucz, "aria-labelledby": o.tytul ? idNaglowka : null },
-    o.tytul || o.kicker || o.link ? h("div", { klasa: "blok-naglowek" },
+    o.tytul || o.kicker || o.link || o.akcja ? h("div", { klasa: "blok-naglowek" },
       h("div", null,
         o.kicker ? h("p", { klasa: "k-kicker" }, o.kicker) : null,
         o.tytul ? h(o.poziom || "h2", { klasa: o.klasaTytulu || "k-h2", id: idNaglowka, opis: o.opis || null }, o.tytul) : null,
         o.podtytul ? h("p", { klasa: "blok-opis" }, o.podtytul) : null),
-      o.link ? linkStrzalka(o.link.tekst, o.link.adres) : null) : null,
+      o.link ? linkStrzalka(o.link.tekst, o.link.adres) : (o.akcja || null)) : null,
     tresc);
 }
 function linkStrzalka(tekst, adres, klucz) {
@@ -9999,6 +10023,13 @@ const LIMIT_ODWIEDZIN_MS = 70000;
 const WZOR_DATY = /^\d{4}-\d{2}-\d{2}$/;
 let czasFiltruOdwiedzin = 0;
 
+function otwarteOdwiedziny(klucz) {
+  return !!(app.ui.odwOtwarte && app.ui.odwOtwarte[klucz]);
+}
+function ustawOtwarteOdwiedziny(klucz, wartosc) {
+  if (!app.ui.odwOtwarte) app.ui.odwOtwarte = {};
+  app.ui.odwOtwarte[klucz] = !!wartosc;
+}
 function filtrZAdresu(zapytanie) {
   const p = new URLSearchParams(zapytanie || "");
   const f = Object.assign({}, FILTR_PUSTY_ODWIEDZIN);
@@ -10150,14 +10181,22 @@ function listaWyboruWitryny(t) {
   const zasob = witrynyOdwiedzin();
   const f = t.filtr;
   const grupy = { witryny: ["witryny"], uslugi: ["uslugi"], testowe: ["testowe"], wszystkie: ["witryny", "uslugi"] }[f.grupa] || ["witryny"];
-  const hosty = tablica(pobierz(daneZasobu(zasob), "witryny")).filter((w) => w && w.ma_dane && grupy.includes(w.grupa)).map((w) => w.host);
+  const wpisy = tablica(pobierz(daneZasobu(zasob), "witryny")).filter((w) => w && grupy.includes(w.grupa));
+  const hosty = wpisy.map((w) => w.host);
   if (f.witryna && !hosty.includes(f.witryna)) hosty.push(f.witryna);
+  const bezDziennika = new Set(wpisy.filter((w) => !w.ma_dane).map((w) => w.host));
   return h("div", { klasa: "pole pole-odwiedzin", klucz: "odw|pole|witryna" },
     h("label", { for: "odw-witryna" }, "Witryna"),
     h("select", {
       id: "odw-witryna", klucz: "odw|wybor|witryna", opis: OPISY.odwiedziny.witryna, onchange: (e) => zmienFiltrOdwiedzin({ witryna: e.target.value }),
     }, h("option", { value: "", selected: f.witryna === "" ? true : null }, "Wszystkie w grupie"),
-    hosty.map((host) => h("option", { value: host, selected: f.witryna === host ? true : null }, host))));
+    hosty.map((host) => h("option", { value: host, selected: f.witryna === host ? true : null }, bezDziennika.has(host) ? host + " — brak dziennika" : host))));
+}
+function witrynaBezDziennika(t) {
+  const host = t.filtr.witryna;
+  if (!host) return false;
+  const wpis = tablica(pobierz(daneZasobu(witrynyOdwiedzin()), "witryny")).find((w) => w && w.host === host);
+  return !!wpis && wpis.ma_dane === false;
 }
 function listaWyboruWlasciwosci(t) {
   const f = t.filtr;
@@ -10201,10 +10240,92 @@ function sterowanieOdwiedzin(t) {
       poleOdwiedzin({ id: "ip", etykieta: "Adres IP", wartosc: f.ip, opis: OPISY.odwiedziny.ip }),
       poleOdwiedzin({ id: "zrodlo", etykieta: "Źródło", wartosc: f.zrodlo, opis: OPISY.odwiedziny.zrodlo }),
       poleOdwiedzin({ id: "sciezka", etykieta: "Strona", wartosc: f.sciezka, opis: OPISY.odwiedziny.sciezka }))) : null;
-  return h("div", { klasa: "sterowanie-odwiedzin", klucz: "odw|sterowanie" },
-    pasekPodwidokow(t),
+  const reszta = h("div", { klasa: "sterowanie-reszta", klucz: "odw|reszta" },
     h("div", { klasa: "filtry", klucz: "odw|filtry" }, okres, grupa, t.podwidok === "google" ? listaWyboruWlasciwosci(t) : listaWyboruWitryny(t), kto),
     daty, szukaj, dodatkowe);
+  const waski = window.matchMedia && window.matchMedia("(max-width: 700px)").matches;
+  const nazwaOkresu = (OKRESY_ODWIEDZIN.find((o) => o[0] === f.okres) || [null, ""])[1];
+  const podsumowanie = [nazwaOkresu, t.podwidok === "google" ? null : (f.witryna || (GRUPY_ODWIEDZIN.find((g) => g[0] === f.grupa) || [null, ""])[1])].filter(Boolean).join(", ");
+  return h("div", { klasa: "sterowanie-odwiedzin", klucz: "odw|sterowanie" },
+    pasekPodwidokow(t),
+    waski
+      ? h("details", { klasa: "filtry-zwijane", klucz: "odw|filtry-zwijane", open: otwarteOdwiedziny("filtry") ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny("filtry", e.target.open) },
+        h("summary", { opis: OPISY.odwiedziny.filtry }, "Filtry" + (podsumowanie ? ": " + podsumowanie : "")), reszta)
+      : reszta);
+}
+
+/* Eksport do pliku CSV: średniki i UTF-8 z BOM, żeby polski arkusz kalkulacyjny otworzył plik bez importu. */
+
+const LIMIT_WIZYT_W_EKSPORCIE = 5100;
+const WIZYT_NA_STRONE_EKSPORTU = 100;
+function komorkaCsv(wartosc) {
+  if (wartosc === null || wartosc === undefined) return "";
+  let tekst = String(wartosc);
+  if (typeof wartosc === "string" && /^[=+\-@\t\r]/.test(tekst)) tekst = "'" + tekst;
+  return /[";\r\n]/.test(tekst) ? '"' + tekst.replace(/"/g, '""') + '"' : tekst;
+}
+function tekstCsv(wiersze) {
+  return "\ufeff" + wiersze.map((w) => w.map(komorkaCsv).join(";")).join("\r\n") + "\r\n";
+}
+function zapiszPlikCsv(nazwa, wiersze) {
+  const adres = URL.createObjectURL(new Blob([tekstCsv(wiersze)], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = adres;
+  a.download = nazwa;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(adres), 10000);
+}
+function przyciskCsv(o) {
+  return h("button", {
+    type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: o.klucz, disabled: o.wylaczony ? true : null, opis: o.opis, onclick: o.dziala,
+  }, o.tekst || "Pobierz CSV");
+}
+function czasWizytyCsv(sekundy) {
+  const t = sekundy * 1000;
+  return fDzien.format(t) + " " + fCzasSek.format(t);
+}
+const NAGLOWEK_CSV_WIZYT = [
+  "Początek", "Witryna", "Adres IP", "Kraj", "Miasto", "Firma", "Skąd", "Odsłony", "Błędy", "Czas trwania (s)", "Czas zmierzony w przeglądarce",
+  "Strona wejścia", "Strona wyjścia", "Język", "Urządzenie", "System", "Przeglądarka", "Robot", "Rodzaj robota", "Serwer",
+];
+function wierszCsvWizyty(w) {
+  return [
+    czasWizytyCsv(w.poczatek), w.witryna, w.ip, w.kraj_nazwa, w.miasto_nazwa, w.firma, opisZrodlaWizyty(w), w.odslon, w.bledow, w.czas_s,
+    w.czas_s === null ? "" : (w.czas_zmierzony ? "tak" : "nie"), w.wejscie, w.wyjscie, w.jezyk_nazwa || w.jezyk, w.urzadzenie, w.system, w.przegladarka,
+    w.robot || "", w.rodzaj_robota || "", w.serwer,
+  ];
+}
+async function eksportujWizyty(t) {
+  const eksport = app.odwiedziny.eksport;
+  if (eksport.trwa || !app.adres) return;
+  Object.assign(eksport, { trwa: true, wynik: "", blad: "" });
+  odswiezWidok();
+  const wiersze = [NAGLOWEK_CSV_WIZYT];
+  let razem = 0;
+  let strona = 1;
+  while (wiersze.length - 1 < Math.min(razem || 1, LIMIT_WIZYT_W_EKSPORCIE)) {
+    const parametry = new URLSearchParams(Object.entries({ ...parametryFiltru(t.filtr, POLA_FILTRU.wizyty), strona: String(strona), na_stronie: String(WIZYT_NA_STRONE_EKSPORTU) }));
+    const r = await zadanieJson(app.adres, "/api/odwiedziny/wizyty?" + parametry.toString(), { limit: LIMIT_ODWIEDZIN_MS });
+    if (!(r.siec && r.dane && r.dane.ok === true)) {
+      eksport.blad = "Nie udało się pobrać pełnej listy wizyt, więc plik nie powstał. Spróbuj jeszcze raz.";
+      break;
+    }
+    razem = r.dane.razem;
+    const porcja = tablica(r.dane.wizyty);
+    if (!porcja.length) break;
+    for (const w of porcja) wiersze.push(wierszCsvWizyty(w));
+    strona += 1;
+  }
+  eksport.trwa = false;
+  if (!eksport.blad) {
+    zapiszPlikCsv("odwiedziny-wizyty-" + fDzien.format(Date.now()) + ".csv", wiersze);
+    const pobrano = wiersze.length - 1;
+    eksport.wynik = "Pobrano plik z wizytami. Wizyt w pliku: " + liczba(pobrano, 0) + (razem > pobrano ? " (z " + liczba(razem, 0) + ", najstarsze pominięto)" : "") + ".";
+  }
+  if (app.trasa && app.trasa.widok === "odwiedziny") odswiezWidok();
 }
 
 /* Tabele zestawień */
@@ -10228,7 +10349,14 @@ function tabelaZestawienia(o) {
       udzial: h("span", { klasa: "udzial-odwiedzin" }, procentOdwiedzin(p[liczbaPole], razem), miernik({ wartosc: p[liczbaPole], maks: razem, poziom: "info", etykieta: "Udział " + procentOdwiedzin(p[liczbaPole], razem) })),
     },
   }));
-  return blok({ klucz: "odw-" + o.id, tytul: o.tytul, klasaTytulu: "k-tytul-karty", opis: o.opisTytulu },
+  const csv = o.plik ? przyciskCsv({
+    klucz: "odw|csv|" + o.id, opis: OPISY.odwiedziny.pobierzZestawienie, wylaczony: !lista.length,
+    dziala: () => zapiszPlikCsv(o.plik + ".csv", [
+      [o.naglowek, o.naglowekLiczby || "Odwiedziny", ...(o.pokazOdslony === false ? [] : ["Odsłony"])],
+      ...lista.map((p) => [p.nazwa || p.klucz, p[liczbaPole], ...(o.pokazOdslony === false ? [] : [p.odslony])]),
+    ]),
+  }) : null;
+  return blok({ klucz: "odw-" + o.id, tytul: o.tytul, klasaTytulu: "k-tytul-karty", opis: o.opisTytulu, akcja: csv },
     tabelaStopniowa({ id: "tabela-odw-" + o.id, rejestr: "odwiedziny", etykieta: o.tytul, kolumny, wiersze, start: 10, krok: 20, pusty: "Brak danych w tym okresie." }));
 }
 function dwieKolumny(klucz, a, b) {
@@ -10244,15 +10372,18 @@ function wykresOdwiedzin(szereg, o) {
   const H = 150;
   const wartosci = punkty.map((p) => (o.wartosc ? o.wartosc(p) : 0));
   const dodatkowe = o.dodatkowa ? punkty.map((p) => o.dodatkowa(p)) : [];
-  const maks = ladnyMaks(Math.max(0, ...wartosci, ...dodatkowe) * 1.1, 4, 4);
+  const poprzednie = o.poprzednia ? punkty.map((_, i) => o.poprzednia(i)) : [];
+  const maks = ladnyMaks(Math.max(0, ...wartosci, ...dodatkowe, ...poprzednie.filter((v) => v !== null)) * 1.1, 4, 4);
   const szerokoscSlotu = n > 0 ? W / n : W;
   const y = (v) => H - 2 - (zakres(v / maks, 0, 1) * (H - 8));
   const slupki = punkty.map((_, i) => s("rect", {
     class: "slupek", x: (i * szerokoscSlotu + szerokoscSlotu * 0.15).toFixed(2), width: Math.max(1, szerokoscSlotu * 0.7).toFixed(2), y: y(wartosci[i]).toFixed(2), height: (H - 2 - y(wartosci[i])).toFixed(2),
   }));
   const linia = dodatkowe.length ? s("polyline", { class: "linia-wykresu linia-2", points: dodatkowe.map((v, i) => ((i + 0.5) * szerokoscSlotu).toFixed(1) + "," + y(v).toFixed(1)).join(" ") }) : null;
+  const punktyPoprzedniego = poprzednie.map((v, i) => (v === null ? null : ((i + 0.5) * szerokoscSlotu).toFixed(1) + "," + y(v).toFixed(1))).filter(Boolean);
+  const liniaPoprzedniego = punktyPoprzedniego.length > 1 ? s("polyline", { class: "linia-wykresu linia-3", points: punktyPoprzedniego.join(" ") }) : null;
   const znacznik = s("line", { class: "znacznik", x1: 0, x2: 0, y1: 0, y2: H, visibility: "hidden" });
-  const opisPunktu = (i) => etykietaPunktu(punkty[i], szereg.krok) + ": " + o.opisPunktu(punkty[i]);
+  const opisPunktu = (i) => etykietaPunktu(punkty[i], szereg.krok) + ": " + o.opisPunktu(punkty[i], i);
   const pokaz = (svg, i, xPointer) => {
     const znak = svg.querySelector("line.znacznik");
     const x = ((i + 0.5) * szerokoscSlotu).toFixed(1);
@@ -10267,20 +10398,22 @@ function wykresOdwiedzin(szereg, o) {
     "aria-label": o.tytul + ": razem " + suma + ". Strzałki przeglądają kolejne punkty.", "data-opis": o.opis,
   },
     [0, 0.5, 1].map((u) => s("line", { class: "siatka", x1: 0, x2: W, y1: (H - 2 - u * (H - 8)).toFixed(1), y2: (H - 2 - u * (H - 8)).toFixed(1) })),
-    slupki, linia, znacznik);
+    slupki, linia, liniaPoprzedniego, znacznik);
   svg.daneWykresu = { n, pokaz, ukryj: (el) => el.querySelector("line.znacznik").setAttribute("visibility", "hidden") };
+  // Odświeżenie widoku przenosi te funkcje na wykres już obecny w dokumencie, więc działają na wykresie z zdarzenia, a nie z tej budowy.
   svg.onpointermove = (e) => {
     if (e.pointerType !== "mouse" || n < 1) return;
-    const r = svg.getBoundingClientRect();
+    const wykres = e.currentTarget;
+    const r = wykres.getBoundingClientRect();
     const i = Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * n)));
     dymek.zFokusa = false;
     clearTimeout(dymek.czasUkryj);
-    pokaz(svg, i, e.clientX);
+    pokaz(wykres, i, e.clientX);
     app.ui.wykresy.set(o.klucz, i);
   };
   svg.onpointerleave = (e) => {
     if (e.pointerType !== "mouse") return;
-    svg.daneWykresu.ukryj(svg);
+    e.currentTarget.daneWykresu.ukryj(e.currentTarget);
     ukryjDymek();
   };
   svg.onkeydown = (e) => {
@@ -10295,18 +10428,20 @@ function wykresOdwiedzin(szereg, o) {
     e.preventDefault();
     app.ui.wykresy.set(o.klucz, nowy);
     dymek.zFokusa = true;
-    pokaz(svg, nowy, null);
+    pokaz(e.currentTarget, nowy, null);
   };
-  svg.onblur = () => {
+  svg.onblur = (e) => {
     app.ui.wykresy.delete(o.klucz);
-    svg.daneWykresu.ukryj(svg);
+    e.currentTarget.daneWykresu.ukryj(e.currentTarget);
   };
   const probkaLinii = s("svg", { viewBox: "0 0 22 6", "aria-hidden": "true", focusable: "false" }, s("line", { class: "l2", x1: 0, x2: 22, y1: 3, y2: 3 }));
+  const probkaPoprzedniego = s("svg", { viewBox: "0 0 22 6", "aria-hidden": "true", focusable: "false" }, s("line", { class: "l3", x1: 0, x2: 22, y1: 3, y2: 3 }));
   return h("figure", { klasa: "wykres wykres-szeroki", klucz: o.klucz + "|figura", "data-klucz": o.klucz + "|figura" },
     h("figcaption", { klasa: "wykres-tytul" }, h("span", { klasa: "k-etykieta" }, o.tytul), h("span", { klasa: "wykres-teraz", opis: o.opisSumy }, o.suma)),
     svg,
     h("div", { klasa: "wykres-os" }, h("span", null, n ? etykietaPunktu(punkty[0], szereg.krok) : "—"), h("span", null, n ? etykietaPunktu(punkty[n - 1], szereg.krok) : "—")),
-    h("div", { klasa: "wykres-legenda" }, h("span", null, h("i", { klasa: "probka-slupek" }), o.nazwaSlupkow), o.nazwaLinii ? h("span", null, probkaLinii, o.nazwaLinii) : null));
+    h("div", { klasa: "wykres-legenda" }, h("span", null, h("i", { klasa: "probka-slupek" }), o.nazwaSlupkow), o.nazwaLinii ? h("span", null, probkaLinii, o.nazwaLinii) : null,
+      liniaPoprzedniego ? h("span", null, probkaPoprzedniego, o.nazwaPoprzedniej || "Poprzedni okres") : null));
 }
 
 /* Przegląd */
@@ -10325,6 +10460,117 @@ function ostrzezenieHistorii(zasobWitryn) {
   if (d && d.historia_wczytana === false) return komunikat("info", "Trwa wczytywanie historii z dzienników. Liczby będą rosły, aż skończy.");
   return null;
 }
+function podzialRuchu(d) {
+  const rodzaje = tablica(pobierz(d, "listy_roboty", "rodzaj_robota"));
+  const ile = (klucz) => (rodzaje.find((p) => p.klucz === klucz) || { wizyty: 0 }).wizyty;
+  const grupy = [
+    ["Ruch własny (adresy właściciela i serwery Danaco)", ile("ruch wewnętrzny")],
+    ["Centra danych", ile("centrum danych")],
+    ["Możliwy człowiek przez VPN", ile("możliwy człowiek przez VPN")],
+    ["Prawdopodobne automaty (przeglądarka, która nie pobrała plików strony)", ile("prawdopodobny automat")],
+  ];
+  grupy.push(["Pozostałe roboty i programy", Math.max(0, d.roboty.wizyty - grupy.reduce((suma, g) => suma + g[1], 0))]);
+  return grupy;
+}
+function opisLudzi(d) {
+  return OPISY.odwiedziny.statystyki.wizyty + " Nie liczymy: " + podzialRuchu(d).map(([nazwa, n]) => nazwa.replace(/ \(.*\)$/, "").toLowerCase() + " " + liczba(n, 0)).join(", ") + ".";
+}
+function blokCoLiczymy(d) {
+  return h("details", { klasa: "co-liczymy", klucz: "odw|co-liczymy", open: otwarteOdwiedziny("coLiczymy") ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny("coLiczymy", e.target.open) },
+    h("summary", { opis: OPISY.odwiedziny.coLiczymy }, "Co liczymy jako ludzi?"),
+    h("p", { klasa: "k-maly" }, "Ludzie: " + ilosc(d.ludzie.wizyty, "odwiedzina", "odwiedziny", "odwiedzin") + ". Nie wliczamy:"),
+    h("ul", { klasa: "k-maly" }, podzialRuchu(d).map(([nazwa, n]) => h("li", null, nazwa + ": " + ilosc(n, "wizyta", "wizyty", "wizyt")))));
+}
+function kartaNajwazniejsze(d, t) {
+  const lista = (wymiar) => tablica(pobierz(d, "listy", wymiar));
+  const wpis = (p, jednostki) => (p ? p.nazwa + " · " + jednostki(p) : "brak danych");
+  const odwiedzin = (p) => ilosc(p.wizyty, "odwiedzina", "odwiedziny", "odwiedzin");
+  const zrodla = lista("zrodlo");
+  const urzadzenia = lista("urzadzenie");
+  const sumaUrzadzen = urzadzenia.reduce((suma, p) => suma + p.wizyty, 0);
+  const telefony = urzadzenia.find((p) => p.klucz === "telefon");
+  let fraza = "Google niedostępne";
+  if (pobierz(daneZasobu(witrynyOdwiedzin()), "google", "dostepne") !== false) {
+    const zg = zasobOdwiedzin("google", parametryFiltru(t.filtr, POLA_FILTRU.google));
+    const dg = daneZasobu(zg);
+    fraza = dg ? wpis(tablica(pobierz(dg, "listy", "zapytanie"))[0], (p) => ilosc(p.klikniecia, "kliknięcie", "kliknięcia", "kliknięć")) : (zg.blad ? "brak danych z Google" : "wczytuję…");
+  }
+  const fakty = [
+    ["Najczęstsze źródło", wpis(zrodla[0], odwiedzin)],
+    ["Najczęstsza kampania", wpis(zrodla.find((p) => String(p.klucz).startsWith("kampania|")), odwiedzin).replace("brak danych", "brak kampanii")],
+    ["Najczęstsze miasto", wpis(lista("miasto")[0], odwiedzin)],
+    ["Najczęstszy kraj", wpis(lista("kraj")[0], odwiedzin)],
+    ["Najczęściej oglądana strona", wpis(lista("strona")[0], (p) => ilosc(p.odslony, "odsłona", "odsłony", "odsłon"))],
+    ["Najczęstsza fraza z Google", fraza],
+    ["Odsetek telefonów", sumaUrzadzen ? procentOdwiedzin(telefony ? telefony.wizyty : 0, sumaUrzadzen) : "brak danych"],
+  ];
+  return h("section", { klasa: "karta-wazne", klucz: "odw|karta", "aria-labelledby": "odw-karta-naglowek" },
+    h("h2", { klasa: "k-tytul-karty", id: "odw-karta-naglowek", opis: OPISY.odwiedziny.karta }, "Najważniejsze w tym okresie"),
+    h("dl", { klucz: "odw|karta|lista" }, fakty.map(([nazwa, wartosc]) => h("div", { klucz: "odw|karta|" + nazwa }, h("dt", null, nazwa), h("dd", null, wartosc)))),
+    blokCoLiczymy(d));
+}
+function tabelaWitrynOdwiedzin(d, t, plik) {
+  const lista = tablica(d.po_witrynach);
+  const wiersze = lista.map((w) => ({
+    klucz: w.host,
+    komorki: {
+      nazwa: h("span", null,
+        h("a", { klasa: "nazwa-wiersza", href: adresOdwiedzin("przeglad", Object.assign({}, t.filtr, { witryna: w.host })), tabindex: "-1", opis: OPISY.odwiedziny.otworzWitryne }, w.host),
+        w.ma_dane ? null : h("span", { klasa: "pod-wartoscia", opis: OPISY.odwiedziny.brakDziennika }, "brak dziennika dla tej witryny")),
+      wizyty: w.ma_dane ? liczba(w.wizyty, 0) : brakDanych(),
+      goscie: w.ma_dane ? liczba(w.goscie, 0) : brakDanych(),
+      odslony: w.ma_dane ? liczba(w.odslony, 0) : brakDanych(),
+    },
+  }));
+  const kolumny = [
+    { id: "nazwa", naglowek: "Witryna", glowna: true, priorytet: 1, opisRef: "odwiedzinyKolumny.witryna" },
+    { id: "wizyty", naglowek: "Odwiedziny", liczba: true, priorytet: 1, opisRef: "odwiedzinyKolumny.wizyty" },
+    { id: "goscie", naglowek: "Goście", liczba: true, priorytet: 2, opisRef: "odwiedzinyKolumny.goscie" },
+    { id: "odslony", naglowek: "Odsłony", liczba: true, priorytet: 2, opisRef: "odwiedzinyKolumny.odslony" },
+  ];
+  const csv = przyciskCsv({
+    klucz: "odw|csv|witryny", opis: OPISY.odwiedziny.pobierzZestawienie, wylaczony: !lista.length,
+    dziala: () => zapiszPlikCsv(plik + ".csv", [
+      ["Witryna", "Odwiedziny", "Goście", "Odsłony", "Roboty", "Dziennik Caddy"],
+      ...lista.map((w) => [w.host, w.ma_dane ? w.wizyty : "", w.ma_dane ? w.goscie : "", w.ma_dane ? w.odslony : "", w.ma_dane ? w.roboty : "", w.ma_dane ? "jest" : "brak"]),
+    ]),
+  });
+  return blok({ klucz: "odw-witryny", tytul: "Witryny", klasaTytulu: "k-tytul-karty", opis: OPISY.odwiedziny.witryny, akcja: csv },
+    tabelaStopniowa({ id: "tabela-odw-witryny", rejestr: "odwiedziny", etykieta: "Witryny", kolumny, wiersze, start: 10, krok: 20, pusty: "Brak witryn w tej grupie." }));
+}
+function blokTeraz(t) {
+  const z = zasobOdwiedzin("teraz", parametryFiltru(t.filtr, ["grupa", "witryna"]));
+  const d = daneZasobu(z);
+  let tresc;
+  let podtytul = null;
+  if (!d) {
+    tresc = z.blad ? komunikat("uwaga", zKropka(z.blad)) : h("p", { klasa: "ladowanie", rola: "status", klucz: "odw|teraz|ladowanie" }, h("span", { klasa: "kreci" }), "Wczytuję dane…");
+  } else {
+    const wizyty = tablica(d.wizyty);
+    podtytul = d.razem
+      ? "W ostatnich " + d.okno_min + " minutach: wizyt " + liczba(d.razem, 0) + ", gości " + liczba(d.goscie, 0) + "."
+      : "Nikogo na stronach w ostatnich " + d.okno_min + " minutach.";
+    const wiersze = wizyty.map((w) => ({
+      klucz: w.id,
+      komorki: {
+        czas: h("a", { klasa: "nazwa-wiersza", href: "#/odwiedziny/wizyty/" + segment(w.id), tabindex: "-1", opis: OPISY.odwiedziny.otworzWizyte }, godzina(new Date(w.koniec * 1000).toISOString(), true) || "—"),
+        witryna: w.witryna,
+        kto: komorkaKtoOdwiedzin(w),
+        strona: h("span", { klasa: "mono" }, w.wyjscie || "—"),
+        urzadzenie: opisUrzadzeniaWizyty(w),
+      },
+    }));
+    const kolumny = [
+      { id: "czas", naglowek: "Ostatnio", glowna: true, priorytet: 1, opisRef: "odwiedzinyKolumny.ostatniaAktywnosc" },
+      { id: "witryna", naglowek: "Witryna", priorytet: 2, opisRef: "odwiedzinyKolumny.witryna" },
+      { id: "kto", naglowek: "Kto", priorytet: 1, opisRef: "odwiedzinyKolumny.kto" },
+      { id: "strona", naglowek: "Strona", priorytet: 2, opisRef: "odwiedzinyKolumny.stronaTeraz" },
+      { id: "urzadzenie", naglowek: "Urządzenie", priorytet: 3, opisRef: "odwiedzinyKolumny.urzadzenieWizyty" },
+    ];
+    tresc = wizyty.length ? tabela({ id: "tabela-odw-teraz", rejestr: "odwiedziny", etykieta: "Teraz na stronach", kolumny, wiersze }) : null;
+  }
+  return blok({ klucz: "odw-teraz", tytul: "Teraz na stronach", klasaTytulu: "k-tytul-karty", opis: OPISY.odwiedziny.teraz, podtytul }, tresc);
+}
 function trescPrzegladuOdwiedzin(d, t) {
   const l = d.ludzie;
   const r = d.roboty;
@@ -10332,50 +10578,76 @@ function trescPrzegladuOdwiedzin(d, t) {
   const nazwaOkresu = (OKRESY_ODWIEDZIN.find((o) => o[0] === t.filtr.okres) || [null, ""])[1].toLowerCase();
   const lista = (wymiar) => tablica(pobierz(d, "listy", wymiar));
   const listaRobotow = (wymiar) => tablica(pobierz(d, "listy_roboty", wymiar));
+  const plik = (nazwa) => "odwiedziny-" + nazwa + "-" + d.od + "_" + d.do;
+  const tz = (o) => tabelaZestawienia(Object.assign({}, o, { plik: plik(o.id) }));
+  const poprzedni = d.poprzedni && tablica(pobierz(d, "poprzedni", "szereg", "punkty"));
+  if (witrynaBezDziennika(t)) {
+    return [...komunikatyZasobu(d), komunikat("info", "Brak dziennika dla tej witryny: Caddy nie zapisał dla niej żadnych żądań, więc nie ma z czego liczyć odwiedzin.")];
+  }
   return [
     ...komunikatyZasobu(d),
+    blokTeraz(t),
     bez ? pustyKomunikat("W tym okresie nie ma odwiedzin w wybranych witrynach.", "info") : null,
     blok({ klucz: "odw-wykres", tytul: "Odwiedziny w czasie", klasaTytulu: "k-tytul-karty" },
       wykresOdwiedzin(d.szereg, {
         klucz: "wykres|odwiedziny", tytul: "Odwiedziny" + (nazwaOkresu ? " · " + nazwaOkresu : ""), opis: OPISY.odwiedziny.wykres, wartosc: (p) => p.ludzie.wizyty, dodatkowa: (p) => p.ludzie.odslony,
-        opisPunktu: (p) => ilosc(p.ludzie.wizyty, "odwiedzina", "odwiedziny", "odwiedzin") + ", " + ilosc(p.ludzie.odslony, "odsłona", "odsłony", "odsłon") + (p.roboty.wizyty ? ", roboty: " + p.roboty.wizyty : "") + ".",
-        suma: liczba(l.wizyty, 0) + " odwiedzin", opisSumy: OPISY.odwiedziny.wykresSuma, nazwaSlupkow: "Odwiedziny", nazwaLinii: "Odsłony",
+        poprzednia: poprzedni ? (i) => (poprzedni[i] ? poprzedni[i].ludzie.wizyty : null) : null,
+        opisPunktu: (p, i) => ilosc(p.ludzie.wizyty, "odwiedzina", "odwiedziny", "odwiedzin") + ", " + ilosc(p.ludzie.odslony, "odsłona", "odsłony", "odsłon") + (p.roboty.wizyty ? ", roboty: " + p.roboty.wizyty : "")
+          + (poprzedni && poprzedni[i] ? ", poprzednio: " + poprzedni[i].ludzie.wizyty : "") + ".",
+        suma: liczba(l.wizyty, 0) + " odwiedzin", opisSumy: OPISY.odwiedziny.wykresSuma, nazwaSlupkow: "Odwiedziny", nazwaLinii: "Odsłony", nazwaPoprzedniej: "Poprzedni okres (odwiedziny)",
       })),
+    tabelaWitrynOdwiedzin(d, t, plik("witryny")),
     dwieKolumny("zrodla-strony",
-      tabelaZestawienia({ id: "zrodla", tytul: "Skąd przyszli", naglowek: "Źródło", opisNazwy: "zrodlo", lista: lista("zrodlo") }),
-      tabelaZestawienia({ id: "strony", tytul: "Najczęściej oglądane", naglowek: "Strona", opisNazwy: "strona", lista: lista("strona"), mono: true, liczba: "odslony", naglowekLiczby: "Odsłony", opisLiczby: "odslony", pokazOdslony: false })),
+      tz({ id: "zrodla", tytul: "Skąd przyszli", naglowek: "Źródło", opisNazwy: "zrodlo", lista: lista("zrodlo") }),
+      tz({ id: "strony", tytul: "Najczęściej oglądane", naglowek: "Strona", opisNazwy: "strona", lista: lista("strona"), mono: true, liczba: "odslony", naglowekLiczby: "Odsłony", opisLiczby: "odslony", pokazOdslony: false })),
     dwieKolumny("kraje-miasta",
-      tabelaZestawienia({ id: "kraje", tytul: "Kraje", naglowek: "Kraj", opisNazwy: "kraj", lista: lista("kraj") }),
-      tabelaZestawienia({ id: "miasta", tytul: "Miasta", naglowek: "Miasto", opisNazwy: "miasto", lista: lista("miasto") })),
+      tz({ id: "kraje", tytul: "Kraje", naglowek: "Kraj", opisNazwy: "kraj", lista: lista("kraj") }),
+      tz({ id: "miasta", tytul: "Miasta", naglowek: "Miasto", opisNazwy: "miasto", lista: lista("miasto") })),
     dwieKolumny("firmy-urzadzenia",
-      tabelaZestawienia({ id: "firmy", tytul: "Firmy i dostawcy internetu", naglowek: "Firma", opisNazwy: "firma", lista: lista("firma") }),
-      tabelaZestawienia({ id: "urzadzenia", tytul: "Urządzenia", naglowek: "Urządzenie", opisNazwy: "urzadzenie", lista: lista("urzadzenie") })),
+      tz({ id: "firmy", tytul: "Firmy i dostawcy internetu", naglowek: "Firma", opisNazwy: "firma", lista: lista("firma") }),
+      tz({ id: "urzadzenia", tytul: "Urządzenia", naglowek: "Urządzenie", opisNazwy: "urzadzenie", lista: lista("urzadzenie") })),
     dwieKolumny("systemy-przegladarki",
-      tabelaZestawienia({ id: "systemy", tytul: "Systemy", naglowek: "System", opisNazwy: "system", lista: lista("system") }),
-      tabelaZestawienia({ id: "przegladarki", tytul: "Przeglądarki", naglowek: "Przeglądarka", opisNazwy: "przegladarka", lista: lista("przegladarka") })),
+      tz({ id: "systemy", tytul: "Systemy", naglowek: "System", opisNazwy: "system", lista: lista("system") }),
+      tz({ id: "przegladarki", tytul: "Przeglądarki", naglowek: "Przeglądarka", opisNazwy: "przegladarka", lista: lista("przegladarka") })),
     dwieKolumny("wejscia-wyjscia",
-      tabelaZestawienia({ id: "wejscia", tytul: "Strony wejścia", naglowek: "Strona", opisNazwy: "wejscie", lista: lista("wejscie"), mono: true }),
-      tabelaZestawienia({ id: "wyjscia", tytul: "Strony wyjścia", naglowek: "Strona", opisNazwy: "wyjscie", lista: lista("wyjscie"), mono: true })),
+      tz({ id: "wejscia", tytul: "Strony wejścia", naglowek: "Strona", opisNazwy: "wejscie", lista: lista("wejscie"), mono: true }),
+      tz({ id: "wyjscia", tytul: "Strony wyjścia", naglowek: "Strona", opisNazwy: "wyjscie", lista: lista("wyjscie"), mono: true })),
     dwieKolumny("bledy",
-      tabelaZestawienia({ id: "bledy", tytul: "Błędy", naglowek: "Kod", opisNazwy: "blad", lista: lista("blad_status"), liczba: "odslony", naglowekLiczby: "Razy", opisLiczby: "razy", pokazOdslony: false }),
-      tabelaZestawienia({ id: "nie-ma", tytul: "Nieistniejące strony (404)", naglowek: "Adres", opisNazwy: "adres404", lista: lista("blad404"), mono: true, liczba: "odslony", naglowekLiczby: "Razy", opisLiczby: "razy", pokazOdslony: false })),
+      tz({ id: "bledy", tytul: "Błędy", naglowek: "Kod", opisNazwy: "blad", lista: lista("blad_status"), liczba: "odslony", naglowekLiczby: "Razy", opisLiczby: "razy", pokazOdslony: false }),
+      tz({ id: "nie-ma", tytul: "Nieistniejące strony (404)", naglowek: "Adres", opisNazwy: "adres404", lista: lista("blad404"), mono: true, liczba: "odslony", naglowekLiczby: "Razy", opisLiczby: "razy", pokazOdslony: false })),
     dwieKolumny("roboty",
-      tabelaZestawienia({ id: "roboty", tytul: "Roboty", naglowek: "Robot", opisNazwy: "robot", lista: listaRobotow("robot"), opisTytulu: OPISY.odwiedziny.roboty }),
-      tabelaZestawienia({ id: "rodzaje-robotow", tytul: "Rodzaje robotów", naglowek: "Rodzaj", opisNazwy: "rodzajRobota", lista: listaRobotow("rodzaj_robota") })),
-    tabelaZestawienia({ id: "jezyki", tytul: "Języki przeglądarek", naglowek: "Język", opisNazwy: "jezyk", lista: lista("jezyk") }),
+      tz({ id: "roboty", tytul: "Roboty", naglowek: "Robot", opisNazwy: "robot", lista: listaRobotow("robot"), opisTytulu: OPISY.odwiedziny.roboty }),
+      tz({ id: "rodzaje-robotow", tytul: "Rodzaje robotów", naglowek: "Rodzaj", opisNazwy: "rodzajRobota", lista: listaRobotow("rodzaj_robota") })),
+    tz({ id: "podejrzany", tytul: "Ruch do sprawdzenia", naglowek: "Kraj", opisNazwy: "podejrzany", lista: lista("podejrzany"), opisTytulu: OPISY.odwiedzinyKolumny.podejrzany }),
+    tz({ id: "jezyki", tytul: "Języki przeglądarek", naglowek: "Język", opisNazwy: "jezyk", lista: lista("jezyk") }),
     stopkaGeolokalizacji(),
   ];
+}
+function zmianaOkresu(biezaca, poprzednia, punktyProcentowe) {
+  if (!Number.isFinite(biezaca) || !Number.isFinite(poprzednia)) return null;
+  const znak = (x) => (x > 0 ? "+" : "−");
+  if (punktyProcentowe) {
+    const roznica = Math.round(biezaca - poprzednia);
+    return roznica === 0 ? "bez zmian" : znak(roznica) + Math.abs(roznica) + " p.p.";
+  }
+  if (poprzednia === 0) return biezaca === 0 ? null : "poprzednio brak odwiedzin";
+  const procent = Math.round((100 * (biezaca - poprzednia)) / poprzednia);
+  return procent === 0 ? "bez zmian" : znak(procent) + liczba(Math.abs(procent), 0) + "%";
 }
 function statystykiPrzegladu(d) {
   const l = d.ludzie;
   const sredni = l.czas_n ? l.czas_s / l.czas_n : null;
+  const p = d.poprzedni && d.poprzedni.ludzie;
+  const rob = d.poprzedni && d.poprzedni.roboty;
+  const sredniPoprzedni = p && p.czas_n ? p.czas_s / p.czas_n : null;
+  const odrzucenia = (x) => (x && x.wizyty ? (100 * x.odbicia) / x.wizyty : null);
   return [
-    { etykieta: "Odwiedziny", wartosc: liczba(l.wizyty, 0), kontekst: "bez robotów", opis: OPISY.odwiedziny.statystyki.wizyty },
-    { etykieta: "Unikalni goście", wartosc: liczba(l.goscie, 0), opis: OPISY.odwiedziny.statystyki.goscie },
-    { etykieta: "Odsłony stron", wartosc: liczba(l.odslony, 0), opis: OPISY.odwiedziny.statystyki.odslony },
-    { etykieta: "Średni czas", wartosc: czasTrwaniaOdwiedzin(sredni), slowna: true, opis: OPISY.odwiedziny.statystyki.czas },
-    { etykieta: "Odsetek odrzuceń", wartosc: l.wizyty ? liczba((100 * l.odbicia) / l.wizyty, 0) : null, jednostka: "%", opis: OPISY.odwiedziny.statystyki.odrzucenia },
-    { etykieta: "Roboty", wartosc: liczba(d.roboty.wizyty, 0), kontekst: "osobno", opis: OPISY.odwiedziny.statystyki.roboty },
+    { etykieta: "Odwiedziny", wartosc: liczba(l.wizyty, 0), kontekst: "bez robotów", zmiana: p ? zmianaOkresu(l.wizyty, p.wizyty) : null, opis: opisLudzi(d) },
+    { etykieta: "Unikalni goście", wartosc: liczba(l.goscie, 0), zmiana: p ? zmianaOkresu(l.goscie, p.goscie) : null, opis: OPISY.odwiedziny.statystyki.goscie },
+    { etykieta: "Odsłony stron", wartosc: liczba(l.odslony, 0), zmiana: p ? zmianaOkresu(l.odslony, p.odslony) : null, opis: OPISY.odwiedziny.statystyki.odslony },
+    { etykieta: "Średni czas", wartosc: czasTrwaniaOdwiedzin(sredni), slowna: true, zmiana: p ? zmianaOkresu(sredni, sredniPoprzedni) : null, opis: OPISY.odwiedziny.statystyki.czas },
+    { etykieta: "Odsetek odrzuceń", wartosc: l.wizyty ? liczba((100 * l.odbicia) / l.wizyty, 0) : null, jednostka: "%", zmiana: p ? zmianaOkresu(odrzucenia(l), odrzucenia(p), true) : null, opis: OPISY.odwiedziny.statystyki.odrzucenia },
+    { etykieta: "Roboty", wartosc: liczba(d.roboty.wizyty, 0), kontekst: "osobno", zmiana: rob ? zmianaOkresu(d.roboty.wizyty, rob.wizyty) : null, opis: OPISY.odwiedziny.statystyki.roboty },
   ];
 }
 
@@ -10428,9 +10700,19 @@ function trescWizyt(d, t) {
     type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz, disabled: docelowa < 1 || docelowa > stron ? true : null, opis: OPISY.odwiedziny.strona,
     onclick: () => { zmienFiltrOdwiedzin({ strona: String(docelowa) }, true); window.scrollTo(0, 0); },
   }, tekst);
+  const eksport = app.odwiedziny.eksport;
+  const przyciskEksportu = przyciskCsv({
+    klucz: "odw|csv|wizyty", opis: OPISY.odwiedziny.pobierzWizyty, wylaczony: eksport.trwa || !razem, tekst: eksport.trwa ? "Przygotowuję plik…" : "Pobierz CSV",
+    dziala: () => eksportujWizyty(t),
+  });
+  if (witrynaBezDziennika(t)) {
+    return [...komunikatyZasobu(d), komunikat("info", "Brak dziennika dla tej witryny: Caddy nie zapisał dla niej żadnych żądań, więc nie ma wizyt do pokazania.")];
+  }
   return [
     ...komunikatyZasobu(d),
-    blok({ klucz: "odw-wizyty", tytul: "Lista wizyt", klasaTytulu: "k-tytul-karty" },
+    blok({ klucz: "odw-wizyty", tytul: "Lista wizyt", klasaTytulu: "k-tytul-karty", akcja: przyciskEksportu },
+      eksport.blad ? komunikat("uwaga", eksport.blad) : null,
+      eksport.wynik ? h("p", { klasa: "k-maly", rola: "status", klucz: "odw|csv|wynik" }, eksport.wynik) : null,
       tabela({ id: "tabela-wizyty", rejestr: "odwiedziny", etykieta: "Wizyty", kolumny, wiersze, pusty: "Brak wizyt dla tych filtrów." }),
       razem ? h("div", { klasa: "wiecej", klucz: "odw|stronicowanie" },
         h("p", { klasa: "stan-listy", "aria-live": "polite" }, "Wizyty " + od + "–" + (od + wiersze.length - 1) + " z " + razem),
@@ -10554,8 +10836,12 @@ function widokOdwiedziny(t) {
   const witryny = witrynyOdwiedzin();
   if (t.podwidok === "przeglad") {
     const z = zasobOdwiedzin("przeglad", parametryFiltru(f, POLA_FILTRU.przeglad));
-    naglowek.statystyki = daneZasobu(z) ? statystykiPrzegladu(daneZasobu(z)) : [];
-    naglowek.tresc = [ostrzezenieHistorii(witryny), ...trescZasobu(z, (d) => trescPrzegladuOdwiedzin(d, t))];
+    naglowek.statystyki = daneZasobu(z) && !witrynaBezDziennika(t) ? statystykiPrzegladu(daneZasobu(z)) : [];
+    const karta = daneZasobu(z) && !witrynaBezDziennika(t) && daneZasobu(z).ludzie.wizyty > 0 ? kartaNajwazniejsze(daneZasobu(z), t) : null;
+    // Na telefonie liczby mają być na górze, więc karta stoi pod nimi; na szerokim ekranie jest nad liczbami.
+    const wTelefonie = window.matchMedia && window.matchMedia("(max-width: 700px)").matches;
+    naglowek.przedLiczbami = wTelefonie ? null : karta;
+    naglowek.tresc = [ostrzezenieHistorii(witryny), wTelefonie ? karta : null, ...trescZasobu(z, (d) => trescPrzegladuOdwiedzin(d, t))];
   } else if (t.podwidok === "wizyty") {
     const z = zasobOdwiedzin("wizyty", { ...parametryFiltru(f, POLA_FILTRU.wizyty), na_stronie: String(WIERSZY_NA_STRONIE_WIZYT) });
     naglowek.tresc = [ostrzezenieHistorii(witryny), ...trescZasobu(z, (d) => trescWizyt(d, t))];
@@ -10575,7 +10861,7 @@ function widokOdwiedziny(t) {
 function zlozWidok(w) {
   const pasmo = naglowekStrony(w);
   const stat = statystyki(w.statystyki);
-  const tresc = [stat].concat(w.tresc || []);
+  const tresc = [w.przedLiczbami || null, stat].concat(w.tresc || []);
   let cialo;
   if (w.panel) {
     cialo = h("div", { klasa: ["opakowanie", w.uklad === "pomoc" ? "pomoc-uklad" : "uklad-obszaru", "tresc-strony"], klucz: "uklad|" + (w.uklad || "obszar") },

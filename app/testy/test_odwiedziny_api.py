@@ -1,26 +1,27 @@
 import contextlib
 import io
 import json
-import shlex
 import subprocess
+import time
 import unittest
 from typing import Any
 from unittest import mock
 from urllib.parse import urlencode
 
 from danaco_diagnostic import __main__ as glowny
+from danaco_diagnostic import adresy_wlasciciela
 from danaco_diagnostic.odwiedziny import Odwiedziny, wykonaj_na_bazie
 from danaco_diagnostic.odwiedziny_baza import Baza
 from danaco_diagnostic.odwiedziny_zbieranie import Zbieracz
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .odwiedziny_pomoc import CADDYFILE, POCZATEK, dopisz, linia
+from .odwiedziny_pomoc import CADDYFILE, POCZATEK, czlowiek, dopisz
 from .podstawa import ustawienia_probne
 from .test_odwiedziny_zapytania import wypelnij
 from .test_serwer import PodstawaSerwera
 
 TERAZ = float(POCZATEK + 3600)
-TRASY = ("witryny", "przeglad", "wizyty", "wizyta", "google")
+TRASY = ("witryny", "przeglad", "wizyty", "wizyta", "teraz", "google")
 
 
 class PodstawaOdwiedzinApi(PodstawaSerwera):
@@ -80,6 +81,19 @@ class TestApiOdwiedzin(PodstawaOdwiedzinApi):
         self.assertEqual(dane["licencja_geolokalizacji"], "IP geolocation by DB-IP")
         self.assertEqual(dane["listy"]["strona"][0]["klucz"], "/")
 
+    def test_teraz_na_stronach(self) -> None:
+        status, dane = self.zapytanie_api("teraz", {"grupa": "wszystkie"}, self.sesja)
+        self.assertEqual((status, dane["ok"], dane["okno_min"], dane["razem"]), (200, True, 30, 1))
+        self.assertEqual([w["ip"] for w in dane["wizyty"]], ["91.201.1.2"])
+        status, dane = self.zapytanie_api("teraz", {"grupa": "wszystkie", "witryna": "panel.example.pl"}, self.sesja)
+        self.assertEqual((status, dane["razem"]), (200, 0))
+
+    def test_przeglad_ma_zestawienie_witryn_i_poprzedni_okres(self) -> None:
+        status, dane = self.zapytanie_api("przeglad", {"okres": "dzis", "grupa": "wszystkie"}, self.sesja)
+        self.assertEqual(status, 200)
+        self.assertEqual({w["host"] for w in dane["po_witrynach"]}, {"example.pl", "www.example.pl", "panel.example.pl"})
+        self.assertEqual(dane["poprzedni"]["do"], "2026-10-02")
+
     def test_niepoprawne_parametry_daja_400(self) -> None:
         for trasa, parametry in (("przeglad", {"okres": "zawsze"}), ("wizyty", {"strona": "x"}), ("wizyty", {"na_stronie": "7"}), ("przeglad", {"witryna": "a b"}),
                                  ("wizyty", {"kto": "wszyscy-i-nikt"}), ("wizyta", {"id": "bez-numeru"}), ("google", {"okres": "zawsze"})):
@@ -133,7 +147,7 @@ class TestObuSerwerow(PodstawaOdwiedzinApi):
         super().setUp()
         self.ust_nexus = self.zbierz("serwer-a", wypelnij)
         self.ust_server = self.zbierz("serwer-b", lambda dziennik: dopisz(
-            dziennik, linia(POCZATEK + 5, ip="91.201.9.9", uri="/inna"), linia(POCZATEK + 6, ip="91.201.9.8", uri="/", odsylacz="https://duckduckgo.com/"),
+            dziennik, *czlowiek(POCZATEK + 5, ip="91.201.9.9", uri="/inna"), *czlowiek(POCZATEK + 6, ip="91.201.9.8", uri="/", odsylacz="https://duckduckgo.com/"),
         ), serwer="danaco-server")
         self.ust_nexus = ustawienia_probne(self.katalog / "serwer-a", odwiedziny={
             "wlaczone": True, "katalog_danych": str(self.katalog / "serwer-a" / "dane"), "geolokalizacja": False,
@@ -159,6 +173,18 @@ class TestObuSerwerow(PodstawaOdwiedzinApi):
         self.assertEqual({p["klucz"]: p["wizyty"] for p in dane["listy"]["zrodlo"]}["wyszukiwarka|DuckDuckGo"], 1)
         self.assertEqual(self.zdalnie.call_args.args[3]["okres"], "wlasny")
         self.assertEqual((self.zdalnie.call_args.args[3]["od"], self.zdalnie.call_args.args[3]["do"]), ("2026-10-03", "2026-10-03"))
+
+    def test_teraz_scala_oba_serwery(self) -> None:
+        status, dane = self.zapytanie_api("teraz", {"grupa": "wszystkie"}, self.sesja)
+        self.assertEqual((status, dane["razem"]), (200, 1))
+        self.assertEqual(self.zdalnie.call_args.args[2], "teraz")
+
+    def test_przeglad_scala_zestawienie_witryn_i_poprzedni_okres(self) -> None:
+        status, dane = self.zapytanie_api("przeglad", {"okres": "dzis", "grupa": "wszystkie"}, self.sesja)
+        self.assertEqual(status, 200)
+        po = {w["host"]: w["wizyty"] for w in dane["po_witrynach"]}
+        self.assertEqual(po["example.pl"], 4 + 2)
+        self.assertEqual(dane["poprzedni"]["ludzie"]["wizyty"], 0)
 
     def test_lista_wizyt_scala_i_nazywa_serwery(self) -> None:
         status, dane = self.zapytanie_api("wizyty", {"okres": "dzis", "na_stronie": "25"}, self.sesja)
@@ -201,8 +227,34 @@ class TestPolecenia(PodstawaOdwiedzinApi):
         self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
         self.assertIn("danaco-server", polecenie)
         zdalne = polecenie[-1]
-        self.assertTrue(zdalne.startswith("sudo -n /usr/local/sbin/danaco-diagnostic odwiedziny wizyty "))
-        self.assertEqual(json.loads(shlex.split(zdalne)[-1]), {"okres": "wlasny", "q": "a'b"})
+        self.assertEqual(zdalne, "sudo -n /usr/local/sbin/danaco-diagnostic odwiedziny wizyty -")
+        self.assertNotIn("a'b", " ".join(polecenie))
+        wejscie = uruchom.call_args.kwargs["input"]
+        self.assertTrue(wejscie.endswith(b"\n"))
+        self.assertEqual(json.loads(wejscie), {"okres": "wlasny", "q": "a'b", "adresy_wlasciciela": {}})
+
+    def test_adresy_wlasciciela_z_zapytania_trafiaja_do_pliku_drugiego_serwera(self) -> None:
+        ust = self.zbierz("serwer-a", wypelnij)
+        plik = self.katalog / "ustawienia.json"
+        plik.write_text(json.dumps({
+            "serwer": "danaco-server", "wyjscie": str(self.katalog / "wyjscie"), "odwiedziny": {"wlaczone": True, "katalog_danych": str(ust.katalog_odwiedzin)},
+        }), encoding="utf-8")
+        teraz = time.time()
+        kod, _ = self.uruchom_polecenie(plik, "witryny", json.dumps({"adresy_wlasciciela": {"178.43.1.1": teraz, "zly": 1}}))
+        self.assertEqual(kod, 0)
+        self.assertEqual(adresy_wlasciciela.wczytaj(ust.katalog_odwiedzin), {"178.43.1.1": [teraz]})
+        self.assertEqual((ust.katalog_odwiedzin / adresy_wlasciciela.NAZWA_PLIKU).stat().st_mode & 0o777, 0o600)
+
+    def test_fasada_dolacza_adresy_wlasciciela_do_zapytania_drugiego_serwera(self) -> None:
+        ust = ustawienia_probne(self.katalog / "a", sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server"}], odwiedziny={"wlaczone": True})
+        adresy_wlasciciela.dopisz(ust.katalog_odwiedzin, "178.43.1.1", time.time())
+        fasada = Odwiedziny(lambda: ust, zegar=lambda: TERAZ)
+        wynik = subprocess.CompletedProcess([], 0, stdout=json.dumps({"ok": True, "razem": 0, "wizyty": []}).encode(), stderr=b"")
+        with mock.patch("danaco_diagnostic.odwiedziny.subprocess.run", return_value=wynik) as uruchom:
+            fasada._zdalnie("danaco-server", "wizyty", {"okres": "wlasny"})
+        przekazane = json.loads(uruchom.call_args.kwargs["input"])
+        self.assertEqual(list(przekazane["adresy_wlasciciela"]), ["178.43.1.1"])
+        self.assertNotIn("178.43.1.1", " ".join(uruchom.call_args.args[0]))
 
     def test_blad_ssh_i_zla_odpowiedz_to_serwer_niedostepny(self) -> None:
         ust = ustawienia_probne(self.katalog / "a", sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server"}])
@@ -217,10 +269,11 @@ class TestPolecenia(PodstawaOdwiedzinApi):
             fasada._zdalnie("nieznany", "przeglad", {})
         self.assertEqual(kontekst.exception.kod, "serwer-nieznany")
 
-    def uruchom_polecenie(self, plik, *argumenty: str) -> tuple[int, Any]:
+    def uruchom_polecenie(self, plik, zestawienie: str, parametry: str) -> tuple[int, Any]:
         wyjscie = io.StringIO()
-        with contextlib.redirect_stdout(wyjscie):
-            kod = glowny.main(["--ustawienia", str(plik), "odwiedziny", *argumenty])
+        wejscie = mock.Mock(buffer=io.BytesIO((parametry + "\n").encode("utf-8")))
+        with contextlib.redirect_stdout(wyjscie), mock.patch.object(glowny.sys, "stdin", wejscie):
+            kod = glowny.main(["--ustawienia", str(plik), "odwiedziny", zestawienie, "-"])
         return kod, json.loads(wyjscie.getvalue())
 
     def test_polecenie_odwiedziny_drugiego_serwera(self) -> None:
@@ -245,6 +298,15 @@ class TestPolecenia(PodstawaOdwiedzinApi):
         self.assertEqual((kod, wynik["kod"]), (1, "zle-zadanie"))
         kod, wynik = self.uruchom_polecenie(plik, "przeglad", json.dumps({"okres": "kiedys"}))
         self.assertEqual((kod, wynik["kod"]), (1, "dane-niepoprawne"))
+
+    def test_polecenie_odwiedziny_odrzuca_parametry_w_argumentach_i_puste_wejscie(self) -> None:
+        ust = self.zbierz("serwer-a", wypelnij)
+        plik = self.katalog / "ustawienia.json"
+        plik.write_text(json.dumps({"serwer": "danaco-server", "wyjscie": str(self.katalog / "wyjscie"), "odwiedziny": {"wlaczone": True, "katalog_danych": str(ust.katalog_odwiedzin)}}), encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            glowny.main(["--ustawienia", str(plik), "odwiedziny", "witryny", "{}"])
+        kod, wynik = self.uruchom_polecenie(plik, "witryny", "")
+        self.assertEqual((kod, wynik["kod"]), (1, "zle-zadanie"))
 
 
 if __name__ == "__main__":

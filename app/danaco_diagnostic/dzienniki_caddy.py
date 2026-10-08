@@ -9,6 +9,7 @@ import glob
 import gzip
 import hashlib
 import json
+import math
 import os
 import re
 from collections.abc import Iterable
@@ -42,6 +43,7 @@ class Wpis:
     odsylacz: str
     jezyk: str
     typ_tresci: str
+    sec_fetch: str = ""
 
 
 def _pierwszy(naglowki: Any, nazwa: str) -> str:
@@ -80,7 +82,7 @@ def parsuj_wiersz(wiersz: bytes) -> Wpis | None:
         return None
     t = dane.get("ts", czas_konsolowy)
     status = dane.get("status")
-    if isinstance(t, bool) or not isinstance(t, (int, float)) or isinstance(status, bool) or not isinstance(status, int):
+    if isinstance(t, bool) or not isinstance(t, (int, float)) or not math.isfinite(t) or isinstance(status, bool) or not isinstance(status, int):
         return None
     ip = zadanie.get("client_ip") or zadanie.get("remote_ip")
     host = zadanie.get("host")
@@ -95,6 +97,7 @@ def parsuj_wiersz(wiersz: bytes) -> Wpis | None:
         agent=_pierwszy(naglowki, "User-Agent"), odsylacz=_pierwszy(naglowki, "Referer"),
         jezyk=_pierwszy(naglowki, "Accept-Language"),
         typ_tresci=_pierwszy(dane.get("resp_headers"), "Content-Type").lower(),
+        sec_fetch=(_pierwszy(naglowki, "Sec-Fetch-Dest") + "|" + _pierwszy(naglowki, "Sec-Fetch-Mode")).lower(),
     )
 
 

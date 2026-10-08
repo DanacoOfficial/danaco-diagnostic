@@ -981,6 +981,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/odwiedziny/przeglad"): lambda: self._odwiedziny("przeglad"),
             ("GET", "/api/odwiedziny/wizyty"): lambda: self._odwiedziny("wizyty"),
             ("GET", "/api/odwiedziny/wizyta"): lambda: self._odwiedziny("wizyta"),
+            ("GET", "/api/odwiedziny/teraz"): lambda: self._odwiedziny("teraz"),
             ("GET", "/api/odwiedziny/google"): lambda: self._odwiedziny("google"),
             ("GET", "/api/asystent/stan"): self._asystent_stan,
             ("POST", "/api/asystent/zapytanie"): self._asystent_zapytanie,

@@ -10,6 +10,7 @@ from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
 from . import aktualizacje, asystent_proces, eksplorator, kosz_wpisy, odczyty_zarzadzania, uprawnienia, zadania_szczegoly, zarzadzanie_poczta
+from . import adresy_wlasciciela as modul_adresow
 from . import odwiedziny as modul_odwiedzin
 from . import stan as modul_stanu
 from .akcje import Akcje
@@ -164,9 +165,12 @@ def polecenie_zarzadzanie_odczyt(ustawienia: Ustawienia, argumenty: argparse.Nam
 def polecenie_odwiedziny(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
     """Zestawienie z bazy odwiedzin tego serwera na prośbę serwera naprawczego (droga SSH); wynik JSON na stdout."""
     try:
-        parametry = json.loads(argumenty.parametry)
+        parametry = json.loads(_parametry_z_wejscia())
         if not isinstance(parametry, dict):
             raise ValueError("parametry muszą być obiektem JSON")
+        nadeslane = parametry.pop("adresy_wlasciciela", None)
+        if nadeslane is not None and ustawienia.odwiedziny.wlaczone and ustawienia.odwiedziny.pomijaj_adresy_logowania:
+            modul_adresow.scal(ustawienia.katalog_odwiedzin, nadeslane)
         wynik = modul_odwiedzin.wykonaj_na_bazie(ustawienia, argumenty.zestawienie, parametry, time.time())
         kod = 0
     except BladAkcji as blad:
@@ -214,8 +218,8 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     aktualizuj = polecenia.add_parser("aktualizuj", help="zadanie aktualizacji systemu uruchamiane przez usługę (sprawdzenie listy albo instalacja)")
     aktualizuj.add_argument("rodzaj", choices=aktualizacje.RODZAJE_ZADAN)
     odwiedziny = polecenia.add_parser("odwiedziny", help="zestawienie z bazy odwiedzin tego serwera (JSON z parametrami; wynik JSON na stdout)")
-    odwiedziny.add_argument("zestawienie", choices=("witryny", "przeglad", "wizyty", "wizyta"))
-    odwiedziny.add_argument("parametry", help="parametry zestawienia jako obiekt JSON")
+    odwiedziny.add_argument("zestawienie", choices=("witryny", "przeglad", "wizyty", "wizyta", "teraz"))
+    odwiedziny.add_argument("parametry", choices=("-",), help="myślnik: parametry zestawienia (obiekt JSON) są pierwszym wierszem standardowego wejścia")
     asystent = polecenia.add_parser("asystent", help="proces asystenta AI (Claude Code, tylko odczyt); uruchamia go usługa na koncie bez uprawnień administratora")
     asystent.add_argument("parametry", choices=("-",), help="myślnik: parametry są pierwszym wierszem standardowego wejścia, token drugim")
     return parser

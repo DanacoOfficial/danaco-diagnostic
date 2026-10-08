@@ -54,7 +54,9 @@ def ustawienia_odwiedzin_probnych(katalog: Path) -> dict:
     ]):
         wpisy.append({
             "ts": teraz - opoznienie, "request": {"client_ip": ip, "remote_ip": ip, "host": "probna.example.invalid", "method": "GET", "uri": uri,
-                                                  "headers": {"User-Agent": ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0 Safari/537.36"], "Accept-Language": ["pl-PL"], **({"Referer": [odsylacz]} if odsylacz else {})}},
+                                                  "headers": {"User-Agent": ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0 Safari/537.36"], "Accept-Language": ["pl-PL"],
+                                                              # Nagłówki nawigacji prawdziwej przeglądarki: bez nich wizyta jest automatem bez zasobów strony.
+                                                              "Sec-Fetch-Dest": ["document"], "Sec-Fetch-Mode": ["navigate"], **({"Referer": [odsylacz]} if odsylacz else {})}},
             "status": 200, "size": 100 + numer, "resp_headers": {"Content-Type": ["text/html; charset=utf-8"]},
         })
     dziennik.write_text("".join(json.dumps(w) + "\n" for w in wpisy), encoding="utf-8")
