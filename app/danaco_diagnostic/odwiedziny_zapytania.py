@@ -1,0 +1,444 @@
+"""Zapytania do bazy odwiedzin: przegląd (liczby, wykres, zestawienia), lista wizyt, szczegóły wizyty i lista witryn.
+
+Każde zapytanie liczy się na jednym serwerze i zwraca wynik, który da się zsumować z wynikiem drugiego serwera
+(`scal_*`): zestawienia to listy klucz–liczby, a wykres to punkty czasu. Okres i witryny rozstrzyga strona wywołująca
+(serwer, który odpowiada przeglądarce), dzięki czemu oba serwery liczą dokładnie ten sam zakres dni.
+"""
+
+import re
+import sqlite3
+from collections import defaultdict
+from datetime import date, timedelta
+from typing import Any
+
+from .kraje import NAZWY_JEZYKOW, NAZWY_KRAJOW, NAZWY_MIAST_POLSKICH, nazwa_kraju, nazwa_miasta
+from .odwiedziny_baza import dni_zakresu, dzien_z_czasu, granica_szczegolow, poczatek_dnia
+from .odwiedziny_zbieranie import GRUPA_TESTOWE, GRUPA_USLUGI, GRUPA_WITRYNY
+from .uwierzytelnianie import BladAkcji
+
+OKRESY = ("dzis", "wczoraj", "7", "30", "90", "wlasny")
+GRUPY_WIDOKU = ("witryny", "uslugi", "testowe", "wszystkie")
+KTO = ("ludzie", "roboty", "wszyscy")
+MAKS_ZAKRES_DNI = 3700
+NA_STRONIE = (25, 50, 100)
+MAKS_ODSUNIECIE = 5000
+WIERSZY_NA_LISTE = 50
+DATA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+HOST = re.compile(r"^[a-z0-9.-]{1,253}$")
+KRAJ_KOD = re.compile(r"^[A-Za-z]{2}$")
+LIMIT_TEKSTU = 100
+
+WYMIARY_LUDZI = (
+    "kraj", "miasto", "firma", "zrodlo_typ", "zrodlo", "urzadzenie", "system", "przegladarka", "jezyk", "strona", "wejscie", "wyjscie",
+    "blad404", "blad_status",
+)
+WYMIARY_ROBOTOW = ("robot", "rodzaj_robota", "kraj")
+LICZBY = ("wizyty", "odslony", "goscie", "odbicia", "czas_s", "czas_n", "bledy")
+
+
+def _blad(komunikat: str) -> BladAkcji:
+    return BladAkcji("dane-niepoprawne", komunikat)
+
+
+def _tekst(dane: dict[str, Any], pole: str) -> str | None:
+    wartosc = dane.get(pole)
+    if wartosc is None or wartosc == "":
+        return None
+    if not isinstance(wartosc, str):
+        raise _blad(f"Pole „{pole}” musi być tekstem.")
+    return wartosc.strip()[:LIMIT_TEKSTU] or None
+
+
+def okres_dni(okres: str, od: str | None, do: str | None, teraz: float) -> tuple[str, str]:
+    """Pierwszy i ostatni dzień (czas polski, włącznie) dla nazwy okresu albo własnego zakresu."""
+    dzis = date.fromisoformat(dzien_z_czasu(teraz))
+    if okres == "dzis":
+        return dzis.isoformat(), dzis.isoformat()
+    if okres == "wczoraj":
+        wczoraj = dzis - timedelta(days=1)
+        return wczoraj.isoformat(), wczoraj.isoformat()
+    if okres in ("7", "30", "90"):
+        return (dzis - timedelta(days=int(okres) - 1)).isoformat(), dzis.isoformat()
+    if okres == "wlasny":
+        if not od or not do or not DATA.match(od) or not DATA.match(do):
+            raise _blad("Podaj daty początku i końca w formacie RRRR-MM-DD.")
+        try:
+            poczatek, koniec = date.fromisoformat(od), date.fromisoformat(do)
+        except ValueError as blad:
+            raise _blad("Niepoprawna data.") from blad
+        if poczatek > koniec:
+            raise _blad("Data początku jest późniejsza niż data końca.")
+        if (koniec - poczatek).days >= MAKS_ZAKRES_DNI:
+            raise _blad("Zakres jest za długi.")
+        return poczatek.isoformat(), koniec.isoformat()
+    raise _blad("Nieznany okres.")
+
+
+def normalizuj(dane: dict[str, Any], teraz: float) -> dict[str, Any]:
+    """Sprawdza parametry zapytania i zamienia okres na konkretne dni; wynik idzie bez zmian także do drugiego serwera."""
+    okres = _tekst(dane, "okres") or "7"
+    if okres not in OKRESY:
+        raise _blad("Nieznany okres.")
+    od, do = okres_dni(okres, _tekst(dane, "od"), _tekst(dane, "do"), teraz)
+    grupa = _tekst(dane, "grupa") or "witryny"
+    if grupa not in GRUPY_WIDOKU:
+        raise _blad("Nieznana grupa witryn.")
+    witryna = _tekst(dane, "witryna")
+    if witryna is not None and not HOST.match(witryna):
+        raise _blad("Niepoprawna nazwa witryny.")
+    kto = _tekst(dane, "kto") or "ludzie"
+    if kto not in KTO:
+        raise _blad("Nieznany rodzaj odwiedzających.")
+    na_stronie = dane.get("na_stronie", 25)
+    if isinstance(na_stronie, bool) or na_stronie not in NA_STRONIE:
+        raise _blad("Niepoprawna liczba pozycji na stronie.")
+    strona = dane.get("strona", 1)
+    if isinstance(strona, bool) or not isinstance(strona, int) or strona < 1 or (strona - 1) * na_stronie > MAKS_ODSUNIECIE:
+        raise _blad("Niepoprawny numer strony.")
+    return {
+        "okres": okres, "od": od, "do": do, "grupa": grupa, "witryna": witryna, "kto": kto, "strona": strona, "na_stronie": na_stronie,
+        "kraj": _tekst(dane, "kraj"), "miasto": _tekst(dane, "miasto"), "ip": _tekst(dane, "ip"), "zrodlo": _tekst(dane, "zrodlo"),
+        "sciezka": _tekst(dane, "sciezka"), "q": _tekst(dane, "q"), "id": _tekst(dane, "id"),
+    }
+
+
+def hosty(polaczenie: sqlite3.Connection, parametry: dict[str, Any]) -> list[str]:
+    """Witryny objęte zapytaniem: wskazana albo wszystkie z wybranej grupy (testowe tylko na wyraźne żądanie)."""
+    if parametry.get("witryna"):
+        return [parametry["witryna"]]
+    grupy = {"witryny": (GRUPA_WITRYNY,), "uslugi": (GRUPA_USLUGI,), "testowe": (GRUPA_TESTOWE,), "wszystkie": (GRUPA_WITRYNY, GRUPA_USLUGI)}[parametry["grupa"]]
+    return [w["host"] for w in polaczenie.execute(f"SELECT host FROM witryny WHERE grupa IN ({','.join('?' * len(grupy))}) ORDER BY host", grupy)]
+
+
+def _znaki(liczba: int) -> str:
+    return ",".join("?" * liczba)
+
+
+def _suma(wiersz: sqlite3.Row | None) -> dict[str, int]:
+    return {k: int((wiersz[k] if wiersz is not None else 0) or 0) for k in LICZBY}
+
+
+def _sumy_razem(polaczenie: sqlite3.Connection, lista: list[str], od: str, do: str, ludzie: int) -> dict[str, int]:
+    if not lista:
+        return _suma(None)
+    wiersz = polaczenie.execute(
+        "SELECT " + ", ".join(f"SUM({k}) AS {k}" for k in LICZBY) + f" FROM agregaty WHERE wymiar = 'razem' AND ludzie = ? AND dzien BETWEEN ? AND ? "
+        f"AND witryna IN ({_znaki(len(lista))})", (ludzie, od, do, *lista),
+    ).fetchone()
+    return _suma(wiersz)
+
+
+def _unikalni_ludzie(polaczenie: sqlite3.Connection, lista: list[str], od: str, do: str, teraz: float, retencja_dni: int) -> int:
+    """Goście z wizyt, które jeszcze mają pełny adres IP, a dla starszych dni suma dziennych liczb gości (zawyżona o powracających)."""
+    if not lista:
+        return 0
+    granica = dzien_z_czasu(granica_szczegolow(teraz, retencja_dni))
+    razem = 0
+    if do >= granica:
+        poczatek = max(od, granica)
+        razem += polaczenie.execute(
+            "SELECT COUNT(*) FROM (SELECT DISTINCT ip, agent_id FROM wizyty WHERE robot IS NULL AND odslon >= 1 AND poczatek >= ? AND poczatek < ? "
+            f"AND witryna IN ({_znaki(len(lista))}))", (poczatek_dnia(poczatek), poczatek_dnia(_nastepny(do)), *lista),
+        ).fetchone()[0]
+    if od < granica:
+        koniec_starych = min(do, (date.fromisoformat(granica) - timedelta(days=1)).isoformat())
+        razem += int(polaczenie.execute(
+            f"SELECT COALESCE(SUM(goscie), 0) FROM agregaty WHERE wymiar = 'razem' AND ludzie = 1 AND dzien BETWEEN ? AND ? AND witryna IN ({_znaki(len(lista))})",
+            (od, koniec_starych, *lista),
+        ).fetchone()[0])
+    return int(razem)
+
+
+def _nastepny(dzien: str) -> str:
+    return (date.fromisoformat(dzien) + timedelta(days=1)).isoformat()
+
+
+def _lista(polaczenie: sqlite3.Connection, lista: list[str], od: str, do: str, ludzie: int, wymiar: str, limit: int = WIERSZY_NA_LISTE) -> list[dict[str, Any]]:
+    if not lista:
+        return []
+    wiersze = polaczenie.execute(
+        "SELECT wartosc, SUM(wizyty) AS wizyty, SUM(odslony) AS odslony, SUM(odbicia) AS odbicia, SUM(bledy) AS bledy FROM agregaty "
+        f"WHERE wymiar = ? AND ludzie = ? AND dzien BETWEEN ? AND ? AND witryna IN ({_znaki(len(lista))}) GROUP BY wartosc "
+        "ORDER BY SUM(wizyty) DESC, SUM(odslony) DESC LIMIT ?", (wymiar, ludzie, od, do, *lista, limit),
+    ).fetchall()
+    return [{"klucz": w["wartosc"], "wizyty": int(w["wizyty"]), "odslony": int(w["odslony"])} for w in wiersze]
+
+
+def szereg(polaczenie: sqlite3.Connection | None, lista: list[str], od: str, do: str) -> dict[str, Any]:
+    """Wykres: godziny dla jednego dnia, dni dla dłuższego okresu; brakujące punkty mają zera."""
+    godzinowy = od == do
+    punkty: dict[str, dict[str, dict[str, int]]] = {}
+    if godzinowy:
+        for godzina in range(25):
+            punkty[f"{od} {godzina:02d}"] = {"ludzie": {"wizyty": 0, "odslony": 0}, "roboty": {"wizyty": 0, "odslony": 0}}
+    else:
+        for dzien in dni_zakresu(od, do):
+            punkty[dzien] = {"ludzie": {"wizyty": 0, "odslony": 0}, "roboty": {"wizyty": 0, "odslony": 0}}
+    if lista and polaczenie is not None:
+        zapytanie = (
+            "SELECT dzien, wartosc, ludzie, SUM(wizyty) AS wizyty, SUM(odslony) AS odslony FROM agregaty "
+            f"WHERE wymiar = ? AND dzien BETWEEN ? AND ? AND witryna IN ({_znaki(len(lista))}) GROUP BY dzien, wartosc, ludzie"
+        )
+        for w in polaczenie.execute(zapytanie, ("godzina" if godzinowy else "razem", od, do, *lista)).fetchall():
+            klucz = f"{w['dzien']} {w['wartosc']}" if godzinowy else w["dzien"]
+            if klucz in punkty:
+                cel = punkty[klucz]["ludzie" if w["ludzie"] else "roboty"]
+                cel["wizyty"] += int(w["wizyty"])
+                cel["odslony"] += int(w["odslony"])
+    if godzinowy and not any(p["ludzie"]["wizyty"] or p["roboty"]["wizyty"] for k, p in punkty.items() if k.endswith(" 24")):
+        punkty.pop(f"{od} 24", None)
+    return {"krok": "godzina" if godzinowy else "dzien", "punkty": [{"t": k, **v} for k, v in punkty.items()]}
+
+
+def przeglad(polaczenie: sqlite3.Connection, parametry: dict[str, Any], teraz: float, retencja_dni: int) -> dict[str, Any]:
+    lista = hosty(polaczenie, parametry)
+    od, do = parametry["od"], parametry["do"]
+    ludzie = _sumy_razem(polaczenie, lista, od, do, 1)
+    ludzie["goscie"] = _unikalni_ludzie(polaczenie, lista, od, do, teraz, retencja_dni)
+    roboty = _sumy_razem(polaczenie, lista, od, do, 0)
+    return {
+        "ok": True, "od": od, "do": do, "witryny": lista, "ludzie": ludzie, "roboty": roboty,
+        "szereg": szereg(polaczenie, lista, od, do),
+        "listy": {w: _lista(polaczenie, lista, od, do, 1, w) for w in WYMIARY_LUDZI},
+        "listy_roboty": {w: _lista(polaczenie, lista, od, do, 0, w) for w in WYMIARY_ROBOTOW},
+    }
+
+
+NAZWY_TYPOW_ZRODEL = {
+    "bezpośrednio": "Wejście bezpośrednie", "wyszukiwarka": "Wyszukiwarki", "serwis społecznościowy": "Serwisy społecznościowe", "kampania": "Kampanie", "inna strona": "Inne strony",
+}
+NAZWY_URZADZEN = {"komputer": "Komputer", "telefon": "Telefon", "tablet": "Tablet", "inne": "Inne"}
+OPISY_KODOW_HTTP = {
+    "400": "złe żądanie", "401": "brak logowania", "403": "brak dostępu", "404": "nie znaleziono", "405": "niedozwolona metoda", "408": "przekroczony czas żądania",
+    "410": "usunięte", "413": "za duże żądanie", "429": "za dużo żądań", "500": "błąd serwera", "502": "błąd bramy", "503": "usługa niedostępna", "504": "brama bez odpowiedzi",
+}
+
+
+def nazwa_pozycji(wymiar: str, klucz: str) -> str:
+    """Nazwa pozycji zestawienia do pokazania na stronie (po polsku) z klucza zapisanego w agregatach."""
+    if wymiar == "kraj":
+        return nazwa_kraju(None if klucz == "?" else klucz)
+    if wymiar == "miasto":
+        kraj, _, miasto = klucz.partition("|")
+        if kraj == "?" and miasto == "?":
+            return "Nieznane miejsce"
+        return f"{nazwa_miasta(None if miasto == '?' else miasto)}, {nazwa_kraju(None if kraj == '?' else kraj)}"
+    if wymiar == "firma":
+        numer, _, nazwa = klucz.partition("|")
+        if not nazwa:
+            return "Nieznany dostawca"
+        return f"{nazwa} (AS{numer})" if numer not in ("", "0") else nazwa
+    if wymiar == "zrodlo_typ":
+        return NAZWY_TYPOW_ZRODEL.get(klucz, klucz or "Nieznane")
+    if wymiar == "zrodlo":
+        typ, _, nazwa = klucz.partition("|")
+        if typ == "bezpośrednio" or not nazwa:
+            return NAZWY_TYPOW_ZRODEL.get(typ, typ or "Nieznane")
+        return f"{nazwa} ({typ})"
+    if wymiar == "urzadzenie":
+        return NAZWY_URZADZEN.get(klucz, klucz)
+    if wymiar == "jezyk":
+        return "Nieznany" if klucz == "?" else NAZWY_JEZYKOW.get(klucz, klucz)
+    if wymiar == "blad_status":
+        opis = OPISY_KODOW_HTTP.get(klucz)
+        return f"{klucz} — {opis}" if opis else klucz
+    return klucz
+
+
+def dodaj_nazwy(wynik: dict[str, Any]) -> None:
+    for nazwa_listy in ("listy", "listy_roboty"):
+        for wymiar, pozycje in wynik[nazwa_listy].items():
+            for pozycja in pozycje:
+                pozycja["nazwa"] = nazwa_pozycji(wymiar, pozycja["klucz"])
+
+
+def scal_przeglad(wyniki: list[dict[str, Any]]) -> dict[str, Any]:
+    """Sumuje przeglądy z kilku serwerów; goście z różnych serwerów są różnymi gośćmi (witryna leży na jednym serwerze)."""
+    pierwszy = wyniki[0]
+    scalone: dict[str, Any] = {"ok": True, "od": pierwszy["od"], "do": pierwszy["do"], "witryny": sorted({h for w in wyniki for h in w["witryny"]})}
+    for grupa in ("ludzie", "roboty"):
+        scalone[grupa] = {k: sum(w[grupa].get(k, 0) for w in wyniki) for k in LICZBY}
+    punkty: dict[str, dict[str, dict[str, int]]] = {}
+    for w in wyniki:
+        for p in w["szereg"]["punkty"]:
+            cel = punkty.setdefault(p["t"], {"ludzie": {"wizyty": 0, "odslony": 0}, "roboty": {"wizyty": 0, "odslony": 0}})
+            for grupa in ("ludzie", "roboty"):
+                cel[grupa]["wizyty"] += p[grupa]["wizyty"]
+                cel[grupa]["odslony"] += p[grupa]["odslony"]
+    scalone["szereg"] = {"krok": pierwszy["szereg"]["krok"], "punkty": [{"t": k, **v} for k, v in sorted(punkty.items())]}
+    for nazwa_listy in ("listy", "listy_roboty"):
+        scalone[nazwa_listy] = {}
+        for wymiar in pierwszy[nazwa_listy]:
+            suma: dict[str, dict[str, int]] = defaultdict(lambda: {"wizyty": 0, "odslony": 0})
+            for w in wyniki:
+                for pozycja in w[nazwa_listy].get(wymiar, []):
+                    suma[pozycja["klucz"]]["wizyty"] += pozycja["wizyty"]
+                    suma[pozycja["klucz"]]["odslony"] += pozycja["odslony"]
+            posortowane = sorted(suma.items(), key=lambda x: (-x[1]["wizyty"], -x[1]["odslony"], x[0]))[:WIERSZY_NA_LISTE]
+            scalone[nazwa_listy][wymiar] = [{"klucz": k, **v} for k, v in posortowane]
+    scalone["powody"] = [w["powod"] for w in wyniki if w.get("powod")]
+    dodaj_nazwy(scalone)
+    return scalone
+
+
+# --- lista wizyt ---------------------------------------------------------------------------------
+
+
+def _kody_krajow(tekst: str) -> list[str]:
+    szukany = tekst.strip().lower()
+    if KRAJ_KOD.match(tekst.strip()):
+        return [tekst.strip().upper()]
+    return [kod for kod, nazwa in NAZWY_KRAJOW.items() if szukany in nazwa.lower()]
+
+
+def _nazwy_miasta(tekst: str) -> list[str]:
+    szukany = tekst.strip().lower()
+    return [tekst.strip(), *[angielska for angielska, polska in NAZWY_MIAST_POLSKICH.items() if szukany in polska.lower() and angielska.lower() != szukany]]
+
+
+def _like(tekst: str) -> str:
+    return "%" + tekst.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def _warunki_wizyt(lista: list[str], parametry: dict[str, Any]) -> tuple[str, list[Any]]:
+    warunki = [f"w.witryna IN ({_znaki(len(lista))})", "w.poczatek >= ?", "w.poczatek < ?"]
+    argumenty: list[Any] = [*lista, poczatek_dnia(parametry["od"]), poczatek_dnia(_nastepny(parametry["do"]))]
+    warunki.append({"ludzie": "w.robot IS NULL AND w.odslon >= 1", "roboty": "w.robot IS NOT NULL", "wszyscy": "(w.robot IS NOT NULL OR w.odslon >= 1)"}[parametry["kto"]])
+    if parametry.get("kraj"):
+        kody = _kody_krajow(parametry["kraj"]) or ["?"]
+        warunki.append(f"w.kraj IN ({_znaki(len(kody))})")
+        argumenty += kody
+    if parametry.get("miasto"):
+        nazwy = _nazwy_miasta(parametry["miasto"])
+        warunki.append("(" + " OR ".join("w.miasto LIKE ? ESCAPE '\\'" for _ in nazwy) + ")")
+        argumenty += [_like(n) for n in nazwy]
+    if parametry.get("ip"):
+        warunki.append("w.ip LIKE ? ESCAPE '\\'")
+        argumenty.append(_like(parametry["ip"]).removeprefix("%"))
+    if parametry.get("zrodlo"):
+        warunki.append("(w.zrodlo LIKE ? ESCAPE '\\' OR w.zrodlo_typ LIKE ? ESCAPE '\\')")
+        argumenty += [_like(parametry["zrodlo"])] * 2
+    if parametry.get("sciezka"):
+        warunki.append("EXISTS (SELECT 1 FROM odslony o WHERE o.wizyta_id = w.id AND o.blad = 0 AND o.sciezka LIKE ? ESCAPE '\\')")
+        argumenty.append(_like(parametry["sciezka"]))
+    if parametry.get("q"):
+        q = parametry["q"]
+        alternatywy = [
+            "w.ip LIKE ? ESCAPE '\\'", "w.firma LIKE ? ESCAPE '\\'", "w.zrodlo LIKE ? ESCAPE '\\'", "w.wejscie LIKE ? ESCAPE '\\'",
+            "w.robot LIKE ? ESCAPE '\\'", "w.witryna LIKE ? ESCAPE '\\'",
+        ]
+        argumenty += [_like(q).removeprefix("%"), *[_like(q)] * 5]
+        nazwy = _nazwy_miasta(q)
+        alternatywy += ["w.miasto LIKE ? ESCAPE '\\'"] * len(nazwy)
+        argumenty += [_like(n) for n in nazwy]
+        kody = _kody_krajow(q)
+        if kody:
+            alternatywy.append(f"w.kraj IN ({_znaki(len(kody))})")
+            argumenty += kody
+        warunki.append("(" + " OR ".join(alternatywy) + ")")
+    return " AND ".join(warunki), argumenty
+
+
+def _wiersz_wizyty(w: sqlite3.Row, serwer: str) -> dict[str, Any]:
+    czas = int(w["ostatnia_odslona"] - w["pierwsza_odslona"]) if w["odslon"] >= 2 and w["ostatnia_odslona"] is not None else None
+    return {
+        "id": f"{serwer}:{w['id']}", "serwer": serwer, "poczatek": int(w["poczatek"]), "koniec": int(w["koniec"]), "witryna": w["witryna"], "ip": w["ip"],
+        "kraj": w["kraj"] or "", "kraj_nazwa": nazwa_kraju(w["kraj"]) if w["kraj"] else "", "miasto": w["miasto"] or "",
+        "miasto_nazwa": nazwa_miasta(w["miasto"]) if w["miasto"] else "", "firma": w["firma"] or "", "zrodlo_typ": w["zrodlo_typ"] or "", "zrodlo": w["zrodlo"] or "",
+        "odslon": int(w["odslon"]), "bledow": int(w["bledow"]), "czas_s": czas, "wejscie": w["wejscie"], "wyjscie": w["wyjscie"], "jezyk": w["jezyk"] or "",
+        "jezyk_nazwa": NAZWY_JEZYKOW.get(w["jezyk"], w["jezyk"]) if w["jezyk"] else "",
+        "urzadzenie": w["urzadzenie"], "system": w["system"], "przegladarka": w["przegladarka"], "robot": w["robot"], "rodzaj_robota": w["rodzaj_robota"],
+        "robot_potwierdzony": None if w["weryfikacja"] is None else bool(w["weryfikacja"]),
+    }
+
+
+POLA_WIZYTY = (
+    "w.id, w.witryna, w.poczatek, w.koniec, w.ip, w.kraj, w.miasto, w.firma, w.asn, w.zrodlo_typ, w.zrodlo, w.odslon, w.bledow, w.pierwsza_odslona, "
+    "w.ostatnia_odslona, w.wejscie, w.wyjscie, w.jezyk, w.robot, w.rodzaj_robota, w.weryfikacja, a.urzadzenie, a.system, a.przegladarka, a.tekst"
+)
+
+
+def wizyty(polaczenie: sqlite3.Connection, parametry: dict[str, Any], serwer: str) -> dict[str, Any]:
+    """Jedna strona listy wizyt od najnowszej; pierwsze `strona * na_stronie` pozycji, żeby serwery dało się scalić."""
+    lista = hosty(polaczenie, parametry)
+    if not lista:
+        return {"ok": True, "razem": 0, "wizyty": []}
+    warunek, argumenty = _warunki_wizyt(lista, parametry)
+    razem = int(polaczenie.execute(f"SELECT COUNT(*) FROM wizyty w WHERE {warunek}", argumenty).fetchone()[0])
+    wiersze = polaczenie.execute(
+        f"SELECT {POLA_WIZYTY} FROM wizyty w JOIN agenci a ON a.id = w.agent_id WHERE {warunek} ORDER BY w.poczatek DESC, w.id DESC LIMIT ?",
+        (*argumenty, parametry["strona"] * parametry["na_stronie"]),
+    ).fetchall()
+    return {"ok": True, "razem": razem, "wizyty": [_wiersz_wizyty(w, serwer) for w in wiersze]}
+
+
+def scal_wizyty(wyniki: list[dict[str, Any]], strona: int, na_stronie: int) -> dict[str, Any]:
+    wszystkie = sorted((w for wynik in wyniki for w in wynik["wizyty"]), key=lambda w: (-w["poczatek"], w["id"]))
+    poczatek = (strona - 1) * na_stronie
+    return {"ok": True, "razem": sum(w["razem"] for w in wyniki), "strona": strona, "na_stronie": na_stronie, "wizyty": wszystkie[poczatek:poczatek + na_stronie]}
+
+
+def wizyta(polaczenie: sqlite3.Connection, numer: int, serwer: str) -> dict[str, Any]:
+    wiersz = polaczenie.execute(f"SELECT {POLA_WIZYTY} FROM wizyty w JOIN agenci a ON a.id = w.agent_id WHERE w.id = ?", (numer,)).fetchone()
+    if wiersz is None:
+        raise BladAkcji("nie-ma", "Tej wizyty nie ma już w bazie (szczegóły są przechowywane ograniczony czas).")
+    odslony = polaczenie.execute("SELECT t, sciezka, status, blad FROM odslony WHERE wizyta_id = ? ORDER BY t, rowid", (numer,)).fetchall()
+    opis = _wiersz_wizyty(wiersz, serwer)
+    opis.update({
+        "asn": wiersz["asn"], "agent": wiersz["tekst"],
+        "odslony": [{"t": int(o["t"]), "sciezka": o["sciezka"], "status": int(o["status"]), "blad": bool(o["blad"])} for o in odslony],
+        "ucieto": len(odslony) < int(wiersz["odslon"]) + int(wiersz["bledow"]),
+    })
+    return {"ok": True, "wizyta": opis}
+
+
+# --- witryny i stan ------------------------------------------------------------------------------
+
+
+def witryny(polaczenie: sqlite3.Connection, serwer: str) -> dict[str, Any]:
+    wiersze = polaczenie.execute(
+        "SELECT w.host, w.grupa, w.etap, w.pierwszy, w.ostatni, "
+        "(SELECT COALESCE(SUM(a.wizyty), 0) FROM agregaty a WHERE a.witryna = w.host AND a.wymiar = 'razem' AND a.ludzie = 1) AS wizyty "
+        "FROM witryny w ORDER BY w.host",
+    ).fetchall()
+    meta = {m["klucz"]: m["wartosc"] for m in polaczenie.execute("SELECT klucz, wartosc FROM meta")}
+    return {
+        "ok": True, "serwer": serwer, "historia_wczytana": "historia_wczytana" in meta, "ostatni_cykl": meta.get("ostatni_cykl"),
+        "witryny": [
+            {"host": w["host"], "grupa": w["grupa"], "serwer": serwer, "pierwszy": w["pierwszy"], "ostatni": w["ostatni"], "ma_dane": w["pierwszy"] is not None}
+            for w in wiersze
+        ],
+    }
+
+
+def scal_witryny(wyniki: list[dict[str, Any]]) -> dict[str, Any]:
+    wszystkie: dict[str, dict[str, Any]] = {}
+    for wynik in wyniki:
+        for w in wynik["witryny"]:
+            obecna = wszystkie.get(w["host"])
+            if obecna is None or (w["ma_dane"] and not obecna["ma_dane"]):
+                wszystkie[w["host"]] = w
+    return {
+        "ok": True, "witryny": sorted(wszystkie.values(), key=lambda w: w["host"]),
+        "historia_wczytana": all(w["historia_wczytana"] for w in wyniki),
+        "serwery": [{"serwer": w["serwer"], "historia_wczytana": w["historia_wczytana"], "ostatni_cykl": w["ostatni_cykl"]} for w in wyniki],
+    }
+
+
+# --- wyniki serwera bez danych ---------------------------------------------------------------------
+
+
+def pusty_przeglad(od: str, do: str, powod: str) -> dict[str, Any]:
+    """Przegląd serwera, który nie zbiera odwiedzin albo jeszcze nie ma bazy: same zera w tym samym kształcie."""
+    return {
+        "ok": True, "od": od, "do": do, "witryny": [], "ludzie": dict.fromkeys(LICZBY, 0), "roboty": dict.fromkeys(LICZBY, 0),
+        "szereg": szereg(None, [], od, do), "listy": {w: [] for w in WYMIARY_LUDZI}, "listy_roboty": {w: [] for w in WYMIARY_ROBOTOW}, "powod": powod,
+    }
+
+
+def puste_wizyty(powod: str) -> dict[str, Any]:
+    return {"ok": True, "razem": 0, "wizyty": [], "powod": powod}
+
+
+def puste_witryny(serwer: str, powod: str) -> dict[str, Any]:
+    return {"ok": True, "serwer": serwer, "witryny": [], "historia_wczytana": False, "ostatni_cykl": None, "powod": powod}

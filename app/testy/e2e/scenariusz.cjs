@@ -13,6 +13,8 @@ const PROBA = "/tmp/danaco-e2e-" + Date.now();
 fs.writeFileSync(path.join(katalog, "katalog-probny"), PROBA);
 // Katalog próbny kosza leży tam, gdzie nakładka rm serwera naprawdę przenosi do kosza (/tmp jest od kosza wyłączony).
 const KATALOGI_KOSZA = { "danaco-nexus": "/danaco-nexus/danaco-cache", "danaco-server": "/danaco-server/danaco-user" };
+// Kosz zapisuje ścieżkę źródłową tak, jak podała ją nakładka rm; na danaco-server /danaco-user to ten sam katalog co /danaco-server/danaco-user.
+const NAZWY_KATALOGU_KOSZA = { "danaco-nexus": ["/danaco-nexus/danaco-cache"], "danaco-server": ["/danaco-server/danaco-user", "/danaco-user"] };
 const NAZWA_KOSZA = "danaco-e2e-kosz-" + Date.now();
 let nieudane = 0;
 
@@ -176,7 +178,7 @@ async function kosz(strona, serwer) {
     await wiersz.first().waitFor({ timeout: 30000 });
     await strona.waitForFunction((n) => !/liczę…/.test([...document.querySelectorAll(".tabela-kosza tbody tr")].find((r) => r.textContent.includes(n))?.textContent || "liczę…"), nazwa, { timeout: 60000 });
     const opis = (await wiersz.first().innerText()).replace(/\s+/g, " ");
-    wynik(serwer + ": kosz pokazuje wpis ze ścieżką źródłową, rozmiarem i terminem zniknięcia", (await wiersz.count()) === 1 && opis.includes(rodzic) && /\d\s?(B|KiB)/.test(opis) && /za \d+/.test(opis), opis);
+    wynik(serwer + ": kosz pokazuje wpis ze ścieżką źródłową, rozmiarem i terminem zniknięcia", (await wiersz.count()) === 1 && NAZWY_KATALOGU_KOSZA[serwer].some((k) => opis.includes(k)) && /\d\s?(B|KiB)/.test(opis) && /za \d+/.test(opis), opis);
 
     await wiersz.first().locator("a.nazwa-pliku").click();
     await strona.locator(".tabela-plikow a", { hasText: "do-kosza.txt" }).waitFor({ timeout: 30000 });
@@ -252,6 +254,14 @@ async function kosz(strona, serwer) {
       wynik(serwer + ": obszar kopii zapasowych z ostatnią próbą", /Ostatnia próba/.test(tekstKopii) && /Ostatnie kopie/.test(tekstKopii), tekstKopii.replace(/\s+/g, " ").slice(0, 200));
       await strona.screenshot({ path: path.join(zrzuty, "e2e-kopie-" + serwer + ".png"), fullPage: true });
     }
+    await strona.evaluate(() => { location.hash = "#/odwiedziny?grupa=wszystkie&okres=7"; });
+    await czekajNaTekst(strona, /Google \(wyszukiwarka\)/, "#widok", 90000);
+    const liczbyOdwiedzin = (await strona.locator(".statystyka .k-liczba").allTextContents()).map((t) => t.trim());
+    wynik("odwiedziny: trzy wizyty z dziennika próbnego, jedna z Google", liczbyOdwiedzin[0] === "3" && liczbyOdwiedzin[1] === "3", liczbyOdwiedzin.join(" | "));
+    await strona.screenshot({ path: path.join(zrzuty, "e2e-odwiedziny.png"), fullPage: true });
+    await strona.evaluate(() => { location.hash = "#/odwiedziny/wizyty?grupa=wszystkie&okres=7"; });
+    await strona.locator("#tabela-wizyty tbody tr").first().waitFor({ timeout: 60000 });
+    wynik("odwiedziny: lista wizyt z adresami IP", (await strona.locator("#tabela-wizyty tbody tr").count()) === 3 && /203\.0\.113\./.test(await strona.locator("#tabela-wizyty").innerText()));
     await strona.evaluate(() => { location.hash = "#/dodaj-serwer"; });
     await strona.locator("#serwer-nowy-nazwa").fill("e2e-proba");
     await strona.locator("#serwer-nowy-adres").fill("192.0.2.10");

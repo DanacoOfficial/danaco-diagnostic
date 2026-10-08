@@ -1,0 +1,323 @@
+"""Baza odwiedzin (SQLite): schemat, dzienne agregaty i czyszczenie po okresie przechowywania pełnych adresów IP.
+
+Wizyty i odsłony z pełnym adresem IP żyją tyle, ile wynosi `retencja_dni` (domyślnie 90); wcześniej każdy dzień jest
+przeliczany do agregatów (`agregaty`), które zostają bezterminowo. Agregat dnia zawiera sumy (odwiedziny, odsłony,
+goście, odbicia, czas) oraz podziały po kraju, mieście, dostawcy, źródle, urządzeniu, stronie itd.
+"""
+
+import sqlite3
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+NAZWA_PLIKU = "odwiedziny.sqlite"
+WERSJA_SCHEMATU = 1
+STREFA = "Europe/Warsaw"
+MAKS_WIERSZY_NA_WYMIAR = {
+    "miasto": 300, "firma": 200, "zrodlo": 150, "jezyk": 40, "wejscie": 200, "wyjscie": 200, "robot": 100, "strona": 300,
+    "blad404": 200, "kraj": 300, "system": 40, "przegladarka": 40,
+}
+PORCJA_USUWANIA = 20000
+
+SCHEMAT = """
+CREATE TABLE IF NOT EXISTS meta (klucz TEXT PRIMARY KEY, wartosc TEXT NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS pliki_dziennikow (
+    odcisk TEXT PRIMARY KEY, sciezka TEXT NOT NULL, pozycja INTEGER NOT NULL, rozmiar INTEGER NOT NULL, zmieniono REAL NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS witryny (
+    host TEXT PRIMARY KEY, grupa TEXT NOT NULL, etap TEXT, pierwszy INTEGER, ostatni INTEGER
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS agenci (
+    id INTEGER PRIMARY KEY, tekst TEXT NOT NULL UNIQUE, urzadzenie TEXT NOT NULL, system TEXT NOT NULL, przegladarka TEXT NOT NULL,
+    robot TEXT, rodzaj_robota TEXT, domeny TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS wizyty (
+    id INTEGER PRIMARY KEY, witryna TEXT NOT NULL, poczatek INTEGER NOT NULL, koniec INTEGER NOT NULL,
+    ip TEXT NOT NULL, agent_id INTEGER NOT NULL, kraj TEXT, miasto TEXT, asn INTEGER, firma TEXT, geo INTEGER NOT NULL DEFAULT 0,
+    jezyk TEXT, zrodlo_typ TEXT, zrodlo TEXT, wejscie TEXT, wyjscie TEXT,
+    odslon INTEGER NOT NULL DEFAULT 0, bledow INTEGER NOT NULL DEFAULT 0, pierwsza_odslona INTEGER, ostatnia_odslona INTEGER,
+    wiersze_odslon INTEGER NOT NULL DEFAULT 0, wiersze_bledow INTEGER NOT NULL DEFAULT 0,
+    robot TEXT, rodzaj_robota TEXT, weryfikacja INTEGER, skaner INTEGER NOT NULL DEFAULT 0, zasoby INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS wizyty_poczatek ON wizyty (poczatek);
+CREATE INDEX IF NOT EXISTS wizyty_witryna_poczatek ON wizyty (witryna, poczatek);
+CREATE INDEX IF NOT EXISTS wizyty_ip ON wizyty (ip);
+CREATE INDEX IF NOT EXISTS wizyty_bez_geo ON wizyty (geo) WHERE geo = 0;
+CREATE TABLE IF NOT EXISTS odslony (
+    wizyta_id INTEGER NOT NULL, t INTEGER NOT NULL, sciezka TEXT NOT NULL, status INTEGER NOT NULL, blad INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS odslony_wizyta ON odslony (wizyta_id);
+CREATE TABLE IF NOT EXISTS dns_roboty (
+    ip TEXT PRIMARY KEY, nazwa_hosta TEXT NOT NULL, zgodny INTEGER NOT NULL, sprawdzono INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS agregaty (
+    dzien TEXT NOT NULL, witryna TEXT NOT NULL, ludzie INTEGER NOT NULL, wymiar TEXT NOT NULL, wartosc TEXT NOT NULL,
+    wizyty INTEGER NOT NULL DEFAULT 0, odslony INTEGER NOT NULL DEFAULT 0, goscie INTEGER NOT NULL DEFAULT 0,
+    odbicia INTEGER NOT NULL DEFAULT 0, czas_s INTEGER NOT NULL DEFAULT 0, czas_n INTEGER NOT NULL DEFAULT 0,
+    bledy INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (dzien, witryna, ludzie, wymiar, wartosc)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS dni_do_przeliczenia (dzien TEXT NOT NULL, witryna TEXT NOT NULL, PRIMARY KEY (dzien, witryna)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS gsc (
+    dzien TEXT NOT NULL, wlasciwosc TEXT NOT NULL, wymiar TEXT NOT NULL, wartosc TEXT NOT NULL,
+    klikniecia INTEGER NOT NULL, wyswietlenia INTEGER NOT NULL, pozycja_razy_wyswietlenia REAL NOT NULL,
+    PRIMARY KEY (wlasciwosc, wymiar, dzien, wartosc)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS gsc_stan (
+    wlasciwosc TEXT PRIMARY KEY, dostep INTEGER NOT NULL, od TEXT, do_dnia TEXT, sprawdzono INTEGER NOT NULL, blad TEXT
+) WITHOUT ROWID;
+"""
+
+
+def strefa() -> ZoneInfo | None:
+    try:
+        return ZoneInfo(STREFA)
+    except ZoneInfoNotFoundError:
+        return None
+
+
+_STREFA = strefa()
+
+
+def dzien_z_czasu(t: float) -> str:
+    """Data w czasie polskim (RRRR-MM-DD) dla chwili `t` (sekundy Unix)."""
+    return datetime.fromtimestamp(t, _STREFA).strftime("%Y-%m-%d") if _STREFA else datetime.fromtimestamp(t).astimezone().strftime("%Y-%m-%d")
+
+
+def poczatek_dnia(dzien: str) -> int:
+    """Chwila (sekundy Unix) początku dnia w czasie polskim."""
+    data = datetime.strptime(dzien, "%Y-%m-%d")
+    return int((data.replace(tzinfo=_STREFA) if _STREFA else data.astimezone()).timestamp())
+
+
+def nastepny_dzien(dzien: str) -> str:
+    return (date.fromisoformat(dzien) + timedelta(days=1)).isoformat()
+
+
+def granica_szczegolow(teraz: float, retencja_dni: int) -> int:
+    """Początek najstarszego dnia z wizytami i pełnymi adresami IP; starsze dni mają tylko agregaty.
+
+    Szczegóły znikają całymi dniami (czasu polskiego) i najpóźniej po `retencja_dni`; częściowo usunięty dzień dawałby
+    zaniżone liczby gości i zaniżony agregat przy ponownym przeliczeniu.
+    """
+    return poczatek_dnia(nastepny_dzien(dzien_z_czasu(teraz - retencja_dni * 86400)))
+
+
+def dni_zakresu(od: str, do: str) -> list[str]:
+    poczatek, koniec = date.fromisoformat(od), date.fromisoformat(do)
+    return [(poczatek + timedelta(days=i)).isoformat() for i in range((koniec - poczatek).days + 1)]
+
+
+class Baza:
+    """Połączenie zapisu (jedno, pod blokadą) i krótkotrwałe połączenia odczytu; plik SQLite w trybie WAL."""
+
+    def __init__(self, katalog: Path) -> None:
+        self.katalog = katalog
+        self.sciezka = katalog / NAZWA_PLIKU
+        self.blokada = threading.RLock()
+        katalog.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.polaczenie = self._otworz(zapis=True)
+        self.polaczenie.executescript(SCHEMAT)
+        self._dodaj_kolumne_zasoby()
+        self.polaczenie.execute("INSERT OR IGNORE INTO meta (klucz, wartosc) VALUES ('wersja_schematu', ?)", (str(WERSJA_SCHEMATU),))
+        self.polaczenie.commit()
+
+    def _dodaj_kolumne_zasoby(self) -> None:
+        """Baza założona przed dodaniem kolumny `zasoby` (pobranie plików CSS i JS strony przez wizytę) dostaje ją przy otwarciu."""
+        if not any(kolumna["name"] == "zasoby" for kolumna in self.polaczenie.execute("PRAGMA table_info(wizyty)")):
+            self.polaczenie.execute("ALTER TABLE wizyty ADD COLUMN zasoby INTEGER NOT NULL DEFAULT 0")
+
+    def _otworz(self, zapis: bool) -> sqlite3.Connection:
+        polaczenie = sqlite3.connect(self.sciezka if zapis else f"file:{self.sciezka}?mode=ro", uri=not zapis, timeout=30, check_same_thread=False)
+        polaczenie.row_factory = sqlite3.Row
+        if zapis:
+            # auto_vacuum działa tylko przy tworzeniu pliku; bez niego usunięte dane nie zmniejszałyby bazy.
+            if polaczenie.execute("PRAGMA auto_vacuum").fetchone()[0] != 2 and not polaczenie.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
+                polaczenie.execute("PRAGMA auto_vacuum = INCREMENTAL")
+            polaczenie.execute("PRAGMA journal_mode = WAL")
+            polaczenie.execute("PRAGMA synchronous = NORMAL")
+            # Usunięte po okresie przechowywania adresy IP mają zniknąć z pliku, a nie zostać w wolnych stronach.
+            polaczenie.execute("PRAGMA secure_delete = ON")
+        polaczenie.execute("PRAGMA cache_size = -16000")
+        polaczenie.execute("PRAGMA temp_store = MEMORY")
+        return polaczenie
+
+    @contextmanager
+    def odczyt(self) -> Iterator[sqlite3.Connection]:
+        """Osobne połączenie tylko do odczytu (odczyt nie czeka na zapis dzięki WAL)."""
+        polaczenie = self._otworz(zapis=False)
+        try:
+            yield polaczenie
+        finally:
+            polaczenie.close()
+
+    def zamknij(self) -> None:
+        with self.blokada:
+            self.polaczenie.close()
+
+
+def polaczenie_odczytu(sciezka: Path) -> sqlite3.Connection:
+    """Połączenie tylko do odczytu z bazą innego procesu; brak pliku to FileNotFoundError (serwer bez zebranych danych)."""
+    if not sciezka.exists():
+        raise FileNotFoundError(sciezka)
+    polaczenie = sqlite3.connect(f"file:{sciezka}?mode=ro", uri=True, timeout=30)
+    polaczenie.row_factory = sqlite3.Row
+    return polaczenie
+
+
+# --- agregaty dzienne --------------------------------------------------------------------------
+
+# „Ludzie” to wizyty bez rozpoznanego robota; wizyta człowieka liczy się od pierwszej odsłony strony.
+_FILTR_LUDZIE = {1: "w.robot IS NULL", 0: "w.robot IS NOT NULL"}
+_GOSC = {
+    1: "COUNT(DISTINCT CASE WHEN w.odslon >= 1 THEN w.ip || '|' || w.agent_id END)",
+    0: "COUNT(DISTINCT w.ip || '|' || w.agent_id)",
+}
+_WIZYTY = {1: "COALESCE(SUM(CASE WHEN w.odslon >= 1 THEN 1 ELSE 0 END), 0)", 0: "COUNT(*)"}
+_RESZTA_LICZB = (
+    "COALESCE(SUM(w.odslon), 0) AS odslony, {gosc} AS goscie, "
+    "COALESCE(SUM(CASE WHEN w.odslon = 1 THEN 1 ELSE 0 END), 0) AS odbicia, "
+    "COALESCE(SUM(CASE WHEN w.odslon >= 2 THEN w.ostatnia_odslona - w.pierwsza_odslona END), 0) AS czas_s, "
+    "COALESCE(SUM(CASE WHEN w.odslon >= 2 THEN 1 ELSE 0 END), 0) AS czas_n, COALESCE(SUM(w.bledow), 0) AS bledy"
+)
+# wymiar → (wyrażenie wartości, czy potrzebne złączenie z tabelą agentów)
+_WYMIARY_WIZYT: dict[str, tuple[str, bool]] = {
+    "kraj": ("COALESCE(NULLIF(w.kraj, ''), '?')", False),
+    "miasto": ("COALESCE(NULLIF(w.kraj, ''), '?') || '|' || COALESCE(NULLIF(w.miasto, ''), '?')", False),
+    "firma": ("COALESCE(w.asn, 0) || '|' || COALESCE(w.firma, '')", False),
+    "zrodlo_typ": ("COALESCE(w.zrodlo_typ, '')", False),
+    "zrodlo": ("COALESCE(w.zrodlo_typ, '') || '|' || COALESCE(w.zrodlo, '')", False),
+    "jezyk": ("COALESCE(NULLIF(w.jezyk, ''), '?')", False),
+    "wejscie": ("w.wejscie", False),
+    "wyjscie": ("w.wyjscie", False),
+    "urzadzenie": ("a.urzadzenie", True),
+    "system": ("a.system", True),
+    "przegladarka": ("a.przegladarka", True),
+    "robot": ("COALESCE(w.robot, '') || CASE WHEN w.weryfikacja = 0 THEN ' (niepotwierdzony)' ELSE '' END", False),
+    "rodzaj_robota": ("COALESCE(w.rodzaj_robota, '')", False),
+}
+_WYMIARY_LUDZI = ("kraj", "miasto", "firma", "zrodlo_typ", "zrodlo", "jezyk", "wejscie", "wyjscie", "urzadzenie", "system", "przegladarka")
+_WYMIARY_ROBOTOW = ("kraj", "miasto", "firma", "robot", "rodzaj_robota")
+
+
+def przelicz_dzien(polaczenie: sqlite3.Connection, dzien: str, witryna: str) -> None:
+    """Przelicza od zera agregaty jednego dnia jednej witryny z wizyt, które zaczęły się tego dnia (czasu polskiego)."""
+    od, do = poczatek_dnia(dzien), poczatek_dnia(nastepny_dzien(dzien))
+    if polaczenie.execute("SELECT 1 FROM wizyty WHERE witryna = ? AND poczatek >= ? AND poczatek < ? LIMIT 1", (witryna, od, do)).fetchone() is None:
+        # Wizyty dnia usunięto po okresie przechowywania (innej drogi usuwania nie ma): agregat jest już jedynym zapisem tego dnia.
+        return
+    polaczenie.execute("DELETE FROM agregaty WHERE dzien = ? AND witryna = ?", (dzien, witryna))
+    parametry = {"od": od, "do": do, "witryna": witryna}
+    for ludzie in (1, 0):
+        filtr = f"w.witryna = :witryna AND w.poczatek >= :od AND w.poczatek < :do AND {_FILTR_LUDZIE[ludzie]}"
+        liczby = f"{_WIZYTY[ludzie]} AS wizyty, " + _RESZTA_LICZB.format(gosc=_GOSC[ludzie])
+        liczby_wymiaru = "COUNT(*) AS wizyty, " + _RESZTA_LICZB.format(gosc=_GOSC[0])
+        wiersz = polaczenie.execute(f"SELECT {liczby} FROM wizyty w WHERE {filtr}", parametry).fetchone()
+        if not (wiersz["wizyty"] or wiersz["bledy"]):
+            continue
+        _wstaw(polaczenie, (dzien, witryna, ludzie, "razem", ""), wiersz)
+        for godzina in polaczenie.execute(
+            f"SELECT printf('%02d', (w.poczatek - :od) / 3600) AS wartosc, {liczby} FROM wizyty w WHERE {filtr} GROUP BY wartosc", parametry,
+        ).fetchall():
+            _wstaw(polaczenie, (dzien, witryna, ludzie, "godzina", godzina["wartosc"]), godzina)
+        filtr_wymiarow = filtr + (" AND w.odslon >= 1" if ludzie else "")
+        for wymiar in _WYMIARY_LUDZI if ludzie else _WYMIARY_ROBOTOW:
+            wyrazenie, z_agentem = _WYMIARY_WIZYT[wymiar]
+            zlaczenie = "JOIN agenci a ON a.id = w.agent_id" if z_agentem else ""
+            niepuste = f" AND {wyrazenie} IS NOT NULL" if wymiar in ("wejscie", "wyjscie") else ""
+            for w in polaczenie.execute(
+                f"SELECT {wyrazenie} AS wartosc, {liczby_wymiaru} FROM wizyty w {zlaczenie} WHERE {filtr_wymiarow}{niepuste} "
+                f"GROUP BY wartosc ORDER BY wizyty DESC, odslony DESC LIMIT {MAKS_WIERSZY_NA_WYMIAR.get(wymiar, 100)}", parametry,
+            ).fetchall():
+                _wstaw(polaczenie, (dzien, witryna, ludzie, wymiar, w["wartosc"]), w)
+        _strony(polaczenie, (dzien, witryna, ludzie), filtr, parametry)
+
+
+def _strony(polaczenie: sqlite3.Connection, klucz: tuple[str, str, int], filtr: str, parametry: dict[str, object]) -> None:
+    """Najczęściej oglądane strony, adresy z błędem 404 i podział błędów po kodzie; dla robotów z zapisanych odsłon (próbki)."""
+    wspolne = (
+        "COUNT(DISTINCT w.id) AS wizyty, COUNT(*) AS odslony, COUNT(DISTINCT w.ip || '|' || w.agent_id) AS goscie "
+        f"FROM odslony o JOIN wizyty w ON w.id = o.wizyta_id WHERE {filtr}"
+    )
+    for wymiar, warunek in (("strona", "o.blad = 0"), ("blad404", "o.blad = 1 AND o.status = 404")):
+        for w in polaczenie.execute(
+            f"SELECT o.sciezka AS wartosc, {wspolne} AND {warunek} GROUP BY o.sciezka ORDER BY odslony DESC LIMIT {MAKS_WIERSZY_NA_WYMIAR[wymiar]}",
+            parametry,
+        ).fetchall():
+            _wstaw(polaczenie, (*klucz, wymiar, w["wartosc"]), w)
+    for w in polaczenie.execute(f"SELECT CAST(o.status AS TEXT) AS wartosc, {wspolne} AND o.blad = 1 GROUP BY o.status", parametry).fetchall():
+        _wstaw(polaczenie, (*klucz, "blad_status", w["wartosc"]), w)
+
+
+def _wstaw(polaczenie: sqlite3.Connection, klucz: tuple[str, str, int, str, str], wiersz: sqlite3.Row) -> None:
+    kolumny = set(wiersz.keys())
+    liczby = [(wiersz[k] or 0) if k in kolumny else 0 for k in ("wizyty", "odslony", "goscie", "odbicia", "czas_s", "czas_n", "bledy")]
+    dzien, witryna, ludzie, wymiar, wartosc = klucz
+    polaczenie.execute(
+        "INSERT OR REPLACE INTO agregaty (dzien, witryna, ludzie, wymiar, wartosc, wizyty, odslony, goscie, odbicia, czas_s, czas_n, bledy) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (dzien, witryna, ludzie, wymiar, "" if wartosc is None else str(wartosc), *liczby),
+    )
+
+
+def przelicz_zalegle(polaczenie: sqlite3.Connection, limit: int | None = None) -> int:
+    """Przelicza dni oznaczone jako zmienione (nowe wizyty, poprawione dane) i zdejmuje oznaczenia; zwraca liczbę par dzień–witryna."""
+    wiersze = polaczenie.execute("SELECT dzien, witryna FROM dni_do_przeliczenia ORDER BY dzien DESC" + (f" LIMIT {int(limit)}" if limit else "")).fetchall()
+    for wiersz in wiersze:
+        przelicz_dzien(polaczenie, wiersz["dzien"], wiersz["witryna"])
+        polaczenie.execute("DELETE FROM dni_do_przeliczenia WHERE dzien = ? AND witryna = ?", (wiersz["dzien"], wiersz["witryna"]))
+        polaczenie.commit()
+    return len(wiersze)
+
+
+def oznacz_do_przeliczenia(polaczenie: sqlite3.Connection, dni_witryny: set[tuple[str, str]]) -> None:
+    polaczenie.executemany("INSERT OR IGNORE INTO dni_do_przeliczenia (dzien, witryna) VALUES (?, ?)", sorted(dni_witryny))
+
+
+# --- czyszczenie -------------------------------------------------------------------------------
+
+
+def usun_stare_wizyty(polaczenie: sqlite3.Connection, teraz: float, retencja_dni: int) -> int:
+    """Usuwa wizyty i odsłony (a z nimi pełne adresy IP) starsze niż `retencja_dni`; ich dni muszą mieć już agregaty.
+
+    Zwraca liczbę usuniętych wizyt. Dni, które jeszcze czekają na przeliczenie, są najpierw przeliczane, żeby nic nie przepadło.
+    """
+    granica = granica_szczegolow(teraz, retencja_dni)
+    przelicz_dni_przed_granica(polaczenie, granica)
+    usunieto = 0
+    while True:
+        identyfikatory = [w[0] for w in polaczenie.execute("SELECT id FROM wizyty WHERE poczatek < ? LIMIT ?", (granica, PORCJA_USUWANIA)).fetchall()]
+        if not identyfikatory:
+            break
+        polaczenie.executemany("DELETE FROM odslony WHERE wizyta_id = ?", [(i,) for i in identyfikatory])
+        polaczenie.executemany("DELETE FROM wizyty WHERE id = ?", [(i,) for i in identyfikatory])
+        polaczenie.commit()
+        usunieto += len(identyfikatory)
+    polaczenie.execute("DELETE FROM dns_roboty WHERE sprawdzono < ?", (granica,))
+    polaczenie.execute("DELETE FROM agenci WHERE id NOT IN (SELECT DISTINCT agent_id FROM wizyty)")
+    polaczenie.commit()
+    if usunieto:
+        polaczenie.execute("PRAGMA incremental_vacuum")
+        polaczenie.commit()
+        # Plik WAL nie maleje sam i zachowuje stare kopie stron z usuniętymi adresami IP aż do nadpisania.
+        polaczenie.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    return usunieto
+
+
+def przelicz_dni_przed_granica(polaczenie: sqlite3.Connection, granica: int) -> None:
+    """Dni z wizytami przed granicą, które nie mają jeszcze agregatu, są przeliczane przed usunięciem szczegółów."""
+    dzien_graniczny = dzien_z_czasu(granica)
+    wiersze = polaczenie.execute(
+        "SELECT DISTINCT w.witryna AS witryna, w.poczatek AS poczatek FROM wizyty w WHERE w.poczatek < ?", (granica,),
+    ).fetchall()
+    para = {(dzien_z_czasu(w["poczatek"]), w["witryna"]) for w in wiersze if dzien_z_czasu(w["poczatek"]) <= dzien_graniczny}
+    brakujace = [
+        (dzien, witryna) for dzien, witryna in sorted(para)
+        if polaczenie.execute("SELECT 1 FROM agregaty WHERE dzien = ? AND witryna = ? LIMIT 1", (dzien, witryna)).fetchone() is None
+    ]
+    for dzien, witryna in brakujace:
+        przelicz_dzien(polaczenie, dzien, witryna)
+    polaczenie.commit()

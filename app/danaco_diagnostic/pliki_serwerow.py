@@ -1,6 +1,6 @@
 """Eksplorator plików po stronie serwera naprawczego: zleca operacje (moduł eksplorator) na tym albo innym serwerze.
 
-Ten serwer: `systemd-run --pipe` uruchamia `danaco-diagnostic pliki …` poza piaskownicą usługi (ProtectSystem=full
+Ten serwer: `systemd-run --pipe` uruchamia `danaco-diagnostic pliki <operacja> -` poza piaskownicą usługi (ProtectSystem=full
 zablokowałby zapis w /etc i /usr). Inne serwery: osobne połączenie SSH (konto `ssh_konto`) i `sudo -n danaco-diagnostic
 pliki …`; trwałe połączenie odczytu stanu nie jest używane, bo usługa zamyka je, gdy działa tunel, także w trakcie
 operacji na pliku. Operacje tylko do odczytu po zerwanym połączeniu (kod 255) są ponawiane raz. Pobieranie idzie przez jednorazowy token (link otwierany w przeglądarce),
@@ -26,6 +26,7 @@ from .uwierzytelnianie import BladAkcji
 
 NAKLADKA = "/usr/local/sbin/danaco-diagnostic"
 URUCHOM_POZA_PIASKOWNICA = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec")
+ARGUMENT_PARAMETROW = "-"
 LIMIT_OPERACJI_S = 120
 LIMIT_TEKSTU_S = 60
 WAZNOSC_TOKENU_S = 60
@@ -43,9 +44,11 @@ class Pobranie:
     zrodlo: str
     wygasa: float
     podglad: bool = False
+    operacja: str = "pobierz"
+    parametry: dict[str, Any] | None = None
 
 
-def _odmowa(kod_wyjscia: int, bledy: bytes, serwer: str) -> BladAkcji:
+def odmowa_modulu(kod_wyjscia: int, bledy: bytes, serwer: str) -> BladAkcji:
     """Odmowa modułu eksplorator (kod 2, JSON na stderr) albo brak łączności z serwerem."""
     if kod_wyjscia == KOD_ODMOWY:
         try:
@@ -67,6 +70,10 @@ def zamknij_wyjscia(proces: subprocess.Popen[bytes]) -> None:
 
 
 class PlikiSerwerow:
+    # Polecenie programu na serwerze, które wykonuje operacje, i operacje bezpieczne do ponowienia po zerwaniu połączenia.
+    grupa = "pliki"
+    operacje_do_odczytu = OPERACJE_DO_ODCZYTU
+
     def __init__(self, ustawienia: Callable[[], Ustawienia], sasiedzi: Sasiedzi, zegar: Callable[[], float] = time.monotonic,
                  uruchom: Callable[..., subprocess.Popen] = subprocess.Popen) -> None:
         self._ustawienia = ustawienia
@@ -79,39 +86,47 @@ class PlikiSerwerow:
         self.program_lokalny: list[str] = [NAKLADKA]
         self.program_zdalny: list[str] = [NAKLADKA]
 
-    def polecenie(self, serwer: str, operacja: str, parametry: dict[str, Any]) -> list[str]:
+    def polecenie(self, serwer: str, operacja: str) -> list[str]:
+        """Wiersz polecenia bez danych: parametry operacji (hasła, treść plików) idą na standardowe wejście, bo argumenty
+        trafiają do dziennika sudo i systemd oraz są widoczne na liście procesów."""
         ustawienia = self._ustawienia()
-        argumenty = ["pliki", operacja, json.dumps(parametry, ensure_ascii=False)]
+        argumenty = [self.grupa, operacja, ARGUMENT_PARAMETROW]
         if serwer == ustawienia.serwer:
-            return [*URUCHOM_POZA_PIASKOWNICA, *self.program_lokalny, *argumenty]
+            return [*URUCHOM_POZA_PIASKOWNICA, f"--description=danaco-diagnostic-{self.grupa}", *self.program_lokalny, *argumenty]
         sasiad = ustawienia.sasiad(serwer)
         if sasiad is None or not sasiad.ssh:
             raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście.")
         return ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, *argumenty]))
 
-    def _proces(self, serwer: str, operacja: str, parametry: dict[str, Any], wejscie: bool) -> subprocess.Popen:
-        return self._uruchom(self.polecenie(serwer, operacja, parametry), stdin=subprocess.PIPE if wejscie else subprocess.DEVNULL,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=SRODOWISKO_POLECEN)
+    def _proces(self, serwer: str, operacja: str, parametry: dict[str, Any]) -> subprocess.Popen:
+        """Uruchamia operację i wysyła jej parametry jako pierwszy wiersz wejścia; dalsze bajty wejścia to dane operacji."""
+        proces = self._uruchom(self.polecenie(serwer, operacja), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=SRODOWISKO_POLECEN)
+        assert proces.stdin is not None
+        try:
+            proces.stdin.write(json.dumps(parametry, ensure_ascii=False).encode("utf-8") + b"\n")
+        except (BrokenPipeError, OSError):
+            pass  # program zakończył się od razu; jego odmowa jest w kodzie wyjścia i na stderr
+        return proces
 
     def json(self, serwer: str, operacja: str, parametry: dict[str, Any], wejscie: bytes | None = None,
              czas_s: float = LIMIT_OPERACJI_S) -> dict[str, Any]:
         try:
             return self._json(serwer, operacja, parametry, wejscie, czas_s)
         except BladAkcji as blad:
-            if blad.kod != "serwer-niedostepny" or operacja not in OPERACJE_DO_ODCZYTU:
+            if blad.kod != "serwer-niedostepny" or operacja not in self.operacje_do_odczytu:
                 raise
         return self._json(serwer, operacja, parametry, wejscie, czas_s)
 
     def _json(self, serwer: str, operacja: str, parametry: dict[str, Any], wejscie: bytes | None, czas_s: float) -> dict[str, Any]:
-        proces = self._proces(serwer, operacja, parametry, wejscie is not None)
+        proces = self._proces(serwer, operacja, parametry)
         try:
-            wyjscie, bledy = proces.communicate(wejscie, timeout=czas_s)
+            wyjscie, bledy = proces.communicate(wejscie or b"", timeout=czas_s)
         except subprocess.TimeoutExpired as blad:
             proces.kill()
             proces.communicate()
             raise BladAkcji("blad-wykonania", f"Serwer {serwer} nie odpowiedział na czas.") from blad
         if proces.returncode != 0:
-            raise _odmowa(proces.returncode, bledy, serwer)
+            raise odmowa_modulu(proces.returncode, bledy, serwer)
         try:
             dane = json.loads(wyjscie)
         except ValueError as blad:
@@ -122,7 +137,8 @@ class PlikiSerwerow:
 
     # --- pobieranie ----------------------------------------------------------------------------
 
-    def token_pobrania(self, serwer: str, sciezka: str, zrodlo: str, podglad: bool = False) -> str:
+    def token_pobrania(self, serwer: str, sciezka: str, zrodlo: str, podglad: bool = False, operacja: str = "pobierz",
+                       parametry: dict[str, Any] | None = None) -> str:
         token = secrets.token_urlsafe(24)
         with self._blokada:
             teraz = self._zegar()
@@ -130,7 +146,7 @@ class PlikiSerwerow:
                 del self._pobrania[stary]
             while len(self._pobrania) >= MAKS_TOKENOW:
                 self._pobrania.popitem(last=False)
-            self._pobrania[token] = Pobranie(serwer, sciezka, zrodlo, teraz + WAZNOSC_TOKENU_S, podglad)
+            self._pobrania[token] = Pobranie(serwer, sciezka, zrodlo, teraz + WAZNOSC_TOKENU_S, podglad, operacja, parametry)
         return token
 
     def odbierz_pobranie(self, token: str, zrodlo: str) -> Pobranie:
@@ -142,9 +158,11 @@ class PlikiSerwerow:
 
     def otworz_pobranie(self, pobranie: Pobranie) -> tuple[subprocess.Popen, dict[str, Any]]:
         """Proces wypisujący plik i jego nagłówek (nazwa, rozmiar); dane czyta się dalej z `proces.stdout`."""
-        parametry: dict[str, Any] = {"sciezka": pobranie.sciezka, **({"podglad": True} if pobranie.podglad else {})}
-        proces = self._proces(pobranie.serwer, "pobierz", parametry, wejscie=False)
-        assert proces.stdout is not None and proces.stderr is not None
+        parametry = pobranie.parametry or {"sciezka": pobranie.sciezka, **({"podglad": True} if pobranie.podglad else {})}
+        proces = self._proces(pobranie.serwer, pobranie.operacja, parametry)
+        assert proces.stdin is not None and proces.stdout is not None and proces.stderr is not None
+        with contextlib.suppress(OSError):
+            proces.stdin.close()
         naglowek = proces.stdout.readline(MAKS_BLAD_B)
         try:
             dane = json.loads(naglowek)
@@ -159,7 +177,7 @@ class PlikiSerwerow:
             proces.kill()
             proces.wait()
         zamknij_wyjscia(proces)
-        raise _odmowa(proces.returncode, bledy, pobranie.serwer)
+        raise odmowa_modulu(proces.returncode, bledy, pobranie.serwer)
 
     # --- wysyłanie -----------------------------------------------------------------------------
 
@@ -168,7 +186,7 @@ class PlikiSerwerow:
         """Przekazuje `rozmiar` bajtów ze `zrodlo` (treść żądania HTTP) do operacji `wyslij` na serwerze."""
         if rozmiar < 0 or rozmiar > MAKS_WYSYLANIE_B:
             raise BladAkcji("za-duzy", "Plik jest za duży (limit 4 GB).")
-        proces = self._proces(serwer, "wyslij", {"katalog": katalog, "nazwa": nazwa, "rozmiar": rozmiar, "nadpisz": nadpisz}, wejscie=True)
+        proces = self._proces(serwer, "wyslij", {"katalog": katalog, "nazwa": nazwa, "rozmiar": rozmiar, "nadpisz": nadpisz})
         assert proces.stdin is not None and proces.stdout is not None and proces.stderr is not None
         bledy: list[bytes] = []
         czytnik = threading.Thread(target=lambda: bledy.append(proces.stderr.read()), daemon=True)  # type: ignore[union-attr]
@@ -211,7 +229,7 @@ class PlikiSerwerow:
         zamknij_wyjscia(proces)
         wyjscie = b"".join(wyniki)
         if proces.returncode != 0:
-            raise _odmowa(proces.returncode, b"".join(bledy), serwer)
+            raise odmowa_modulu(proces.returncode, b"".join(bledy), serwer)
         if pozostalo > 0:
             raise BladAkcji("przerwane", "Przesyłanie zostało przerwane.")
         try:

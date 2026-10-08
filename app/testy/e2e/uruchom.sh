@@ -45,10 +45,11 @@ sprzatanie() {
 }
 trap sprzatanie EXIT
 
+# Kopia na drugim serwerze ma własną, pustą bazę odwiedzin: z produkcyjną test widziałby prawdziwe wizyty zamiast próbnych.
 for alias in "${SERWERY[@]}"; do
 	ssh -o BatchMode=yes "$alias" "sudo -n install -d -m 0700 $ZDALNY"
 	tar -C "$APLIKACJA/.." --exclude='__pycache__' -c app diagnostic-config | ssh -o BatchMode=yes "$alias" "sudo -n tar -x --no-same-owner -C $ZDALNY"
-	ssh -o BatchMode=yes "$alias" "sudo -n python3 -I -c 'import json,sys; d=json.load(open(\"/etc/danaco/danaco-diagnostic/ustawienia.json\")); s=sys.argv[1]+\"/diagnostic-config/ustawienia-\"+d[\"serwer\"]+\".json\"; import os; [d.setdefault(k,v) for k,v in (json.load(open(s)).items() if os.path.exists(s) else [])]; json.dump(d,open(sys.argv[1]+\"/ustawienia.json\",\"w\"))' $ZDALNY"
+	ssh -o BatchMode=yes "$alias" "sudo -n python3 -I -c 'import json,sys; d=json.load(open(\"/etc/danaco/danaco-diagnostic/ustawienia.json\")); s=sys.argv[1]+\"/diagnostic-config/ustawienia-\"+d[\"serwer\"]+\".json\"; import os; [d.setdefault(k,v) for k,v in (json.load(open(s)).items() if os.path.exists(s) else [])]; d.setdefault(\"odwiedziny\",{})[\"katalog_danych\"]=sys.argv[1]+\"/odwiedziny\"; json.dump(d,open(sys.argv[1]+\"/ustawienia.json\",\"w\"))' $ZDALNY"
 done
 
 sudo -n systemd-run --quiet --unit="$JEDNOSTKA" --collect --working-directory="$APLIKACJA" \

@@ -15,7 +15,7 @@ konto `admin` (instalacja, testy).
 | `danaco-diagnostic-wydanie` | wydania: wersja przyrostowa, przedsionek z testem od początku do końca, produkcja, cofnięcie (`wydaj`, `cofnij`, `lista`) | admin | tak |
 | `danaco-diagnostic-zainstaluj` | instalator: wdrożenie programu, ustawienia, klucz serwerów, jednostka, nakładka, reguła zapory, wdrożenie zdalne, sprawdzenie, odinstalowanie | admin | tak |
 | `danaco_diagnostic/` | pakiet Pythona usługi (zbieranie stanu, API, akcje, generator strony) | admin | tak |
-| `szablon/` | szablon `index.html` (HTML, CSS i JS w jednym pliku) | admin | tak |
+| `szablon/` | szablon `index.html` (HTML, CSS i JS w jednym pliku), zasoby, pliki aplikacji i pakiet edytora kodu (`szablon/edytor`) | admin | tak |
 | `pomiar/` | skrypt `o.js` pomiaru czasu na stronie witryn firmy (serwowany przez Caddy pod `/_o.js`) — opis w `pomiar/README.md` | admin | tak |
 | `systemd/` | szablony jednostki i nakładki | admin | tak |
 | `testy/` | testy automatyczne (`cd app && /usr/bin/python3 -m unittest discover -s testy -t .`) | admin | tak |
