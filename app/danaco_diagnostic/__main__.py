@@ -1,4 +1,4 @@
-"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, zadania-szczegoly, sprawdz, aktualizuj."""
+"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, zadania-szczegoly, sprawdz, aktualizuj, odwiedziny."""
 
 import argparse
 import functools
@@ -10,6 +10,7 @@ from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
 from . import aktualizacje, eksplorator, kosz_wpisy, uprawnienia, zadania_szczegoly
+from . import odwiedziny as modul_odwiedzin
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .dziennik import dziennik
@@ -125,6 +126,23 @@ def polecenie_zadania_szczegoly(ustawienia: Ustawienia, argumenty: argparse.Name
     return 0
 
 
+def polecenie_odwiedziny(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """Zestawienie z bazy odwiedzin tego serwera na prośbę serwera naprawczego (droga SSH); wynik JSON na stdout."""
+    try:
+        parametry = json.loads(argumenty.parametry)
+        if not isinstance(parametry, dict):
+            raise ValueError("parametry muszą być obiektem JSON")
+        wynik = modul_odwiedzin.wykonaj_na_bazie(ustawienia, argumenty.zestawienie, parametry, time.time())
+        kod = 0
+    except BladAkcji as blad:
+        wynik, kod = {"ok": False, "kod": blad.kod, "komunikat": blad.komunikat}, 1
+    except ValueError:
+        wynik, kod = {"ok": False, "kod": "zle-zadanie", "komunikat": "Parametry zestawienia są niepoprawne."}, 1
+    json.dump(wynik, sys.stdout, ensure_ascii=False)
+    sys.stdout.write("\n")
+    return kod
+
+
 def polecenie_sprawdz(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
     bledy = 0
     for poziom, tekst in sprawdz_instalacje(ustawienia):
@@ -155,6 +173,9 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     szczegoly.add_argument("parametry", help="parametry jako obiekt JSON: {\"zadanie\": \"nazwa.timer\"}")
     aktualizuj = polecenia.add_parser("aktualizuj", help="zadanie aktualizacji systemu uruchamiane przez usługę (sprawdzenie listy albo instalacja)")
     aktualizuj.add_argument("rodzaj", choices=aktualizacje.RODZAJE_ZADAN)
+    odwiedziny = polecenia.add_parser("odwiedziny", help="zestawienie z bazy odwiedzin tego serwera (JSON z parametrami; wynik JSON na stdout)")
+    odwiedziny.add_argument("zestawienie", choices=("witryny", "przeglad", "wizyty", "wizyta"))
+    odwiedziny.add_argument("parametry", help="parametry zestawienia jako obiekt JSON")
     return parser
 
 
@@ -167,6 +188,7 @@ POLECENIA = {
     "pliki": polecenie_pliki,
     "zadania-szczegoly": polecenie_zadania_szczegoly,
     "aktualizuj": polecenie_aktualizuj,
+    "odwiedziny": polecenie_odwiedziny,
 }
 
 

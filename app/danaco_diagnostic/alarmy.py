@@ -445,6 +445,14 @@ class Zbieracz:
         elif nieudana:
             self.dodaj("ostrzezenie", "kopie", "nieudana", nieudana.strip(), rada=rada)
 
+    def strony(self) -> None:
+        """Alarmy wyliczone przez sprawdzanie stron i usług (po potwierdzeniu awarii); znikają same, gdy cel znów działa."""
+        sekcja = self.stan.get("strony")
+        if not isinstance(sekcja, dict) or sekcja.get("dostepne") is False:
+            return
+        for alarm in sekcja.get("alarmy") or []:
+            self.dodaj(alarm["poziom"], "strony", alarm["klucz"], alarm["tekst"], alarm.get("cel"), alarm.get("od"), alarm.get("rada"))
+
     def zadania(self) -> None:
         """Przebieg zakończony błędem: ostrzeżenie, a dla zadań kopii zapasowej (nazwa z „kopia” lub „backup”) alarm krytyczny.
         Zadanie włączone, które nie uruchomiło się dłużej niż dwa swoje okresy: ostrzeżenie. Alarmy znikają, gdy kolejny
@@ -526,7 +534,7 @@ class Zbieracz:
             self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"], rada=rada)
 
     def zbierz(self) -> list[dict[str, Any]]:
-        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.zadania, self.aktualizacje, self.powiadomienia):
+        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.strony, self.zadania, self.aktualizacje, self.powiadomienia):
             try:
                 regula()
             except Exception as blad:  # noqa: BLE001 — błąd jednej reguły nie może zgasić pozostałych alarmów

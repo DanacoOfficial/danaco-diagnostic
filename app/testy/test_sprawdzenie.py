@@ -13,7 +13,7 @@ class TestSamokontroli(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         self.u = ustawienia_probne(self.katalog, nasluch=["127.0.0.1", "10.77.0.2"])
-        for nazwa in ("app", "logs"):
+        for nazwa in ("app", "logs", "dane"):
             (self.u.wyjscie / nazwa).mkdir(parents=True)
 
     def wyniki(self) -> list[tuple[str, str]]:
