@@ -149,7 +149,7 @@ def polecenie_zadania_szczegoly(ustawienia: Ustawienia, argumenty: argparse.Name
 def polecenie_odwiedziny(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
     """Zestawienie z bazy odwiedzin tego serwera na prośbę serwera naprawczego (droga SSH); wynik JSON na stdout."""
     try:
-        parametry = json.loads(argumenty.parametry)
+        parametry = json.loads(_parametry_z_wejscia())
         if not isinstance(parametry, dict):
             raise ValueError("parametry muszą być obiektem JSON")
         nadeslane = parametry.pop("adresy_wlasciciela", None)
@@ -201,7 +201,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     aktualizuj.add_argument("rodzaj", choices=aktualizacje.RODZAJE_ZADAN)
     odwiedziny = polecenia.add_parser("odwiedziny", help="zestawienie z bazy odwiedzin tego serwera (JSON z parametrami; wynik JSON na stdout)")
     odwiedziny.add_argument("zestawienie", choices=("witryny", "przeglad", "wizyty", "wizyta", "teraz"))
-    odwiedziny.add_argument("parametry", help="parametry zestawienia jako obiekt JSON")
+    odwiedziny.add_argument("parametry", choices=("-",), help="myślnik: parametry zestawienia (obiekt JSON) są pierwszym wierszem standardowego wejścia")
     return parser
 
 

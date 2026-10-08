@@ -128,9 +128,11 @@ class Odwiedziny:
         if ustawienia.odwiedziny.pomijaj_adresy_logowania:
             # Drugi serwer nie ma logowań we własnym dzienniku, więc dostaje adresy właściciela przy zapytaniu i dopisuje je do swojego pliku.
             parametry = {**parametry, "adresy_wlasciciela": modul_adresow.wczytaj(ustawienia.katalog_odwiedzin)}
-        polecenie = ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, "odwiedziny", nazwa, json.dumps(parametry, ensure_ascii=False)]))
+        # Parametry idą pierwszym wierszem standardowego wejścia: argumenty widać w dzienniku sudo i na liście procesów, a zawierają adresy właściciela i frazy z filtrów.
+        polecenie = ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, "odwiedziny", nazwa, "-"]))
+        wejscie = (json.dumps(parametry, ensure_ascii=False) + "\n").encode("utf-8")
         try:
-            wynik = subprocess.run(polecenie, capture_output=True, timeout=LIMIT_ZDALNY_S, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL, check=False)
+            wynik = subprocess.run(polecenie, input=wejscie, capture_output=True, timeout=LIMIT_ZDALNY_S, env=SRODOWISKO_POLECEN, check=False)
         except (OSError, subprocess.TimeoutExpired) as blad:
             raise BladAkcji("serwer-niedostepny", f"Serwer {serwer} nie odpowiedział na czas.") from blad
         try:

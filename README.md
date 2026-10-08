@@ -710,8 +710,8 @@ Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 | `GET /api/odwiedziny/google?okres=&od=&do=&wlasciwosc=` | wyniki Search Console: `razem`, `szereg`, `listy` (zapytania, strony, kraje, urządzenia), stan właściwości |
 
 `okres`: `dzis`, `wczoraj`, `7`, `30`, `90`, `wlasny` (z `od` i `do`); `grupa`: `witryny`, `uslugi`, `wszystkie`, `testowe`; `kto`: `ludzie`,
-`roboty`, `wszyscy`. Dane drugiego serwera przychodzą przez SSH poleceniem `sudo danaco-diagnostic odwiedziny <zestawienie> '<JSON>'`
-(bez nowego portu); gdy nie odpowie, odpowiedź zawiera `serwery_bez_danych`.
+`roboty`, `wszyscy`. Dane drugiego serwera przychodzą przez SSH poleceniem `sudo danaco-diagnostic odwiedziny <zestawienie> -`
+(parametry jako JSON w pierwszym wierszu standardowego wejścia, nie w argumentach; bez nowego portu); gdy nie odpowie, odpowiedź zawiera `serwery_bez_danych`.
 
 ### Kody błędów
 `zle-haslo`, `haslo-nieustawione`, `haslo-zablokowane` (423), `bilet-niewazny` (410), `token-niewazny`, `potwierdzenie-niezgodne`, `cel-niedozwolony` (komunikat

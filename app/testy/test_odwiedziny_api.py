@@ -228,8 +228,11 @@ class TestPolecenia(PodstawaOdwiedzinApi):
         self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
         self.assertIn("danaco-server", polecenie)
         zdalne = polecenie[-1]
-        self.assertTrue(zdalne.startswith("sudo -n /usr/local/sbin/danaco-diagnostic odwiedziny wizyty "))
-        self.assertEqual(json.loads(shlex.split(zdalne)[-1]), {"okres": "wlasny", "q": "a'b", "adresy_wlasciciela": {}})
+        self.assertEqual(zdalne, "sudo -n /usr/local/sbin/danaco-diagnostic odwiedziny wizyty -")
+        self.assertNotIn("a'b", " ".join(polecenie))
+        wejscie = uruchom.call_args.kwargs["input"]
+        self.assertTrue(wejscie.endswith(b"\n"))
+        self.assertEqual(json.loads(wejscie), {"okres": "wlasny", "q": "a'b", "adresy_wlasciciela": {}})
 
     def test_adresy_wlasciciela_z_zapytania_trafiaja_do_pliku_drugiego_serwera(self) -> None:
         ust = self.zbierz("serwer-a", wypelnij)
@@ -250,8 +253,9 @@ class TestPolecenia(PodstawaOdwiedzinApi):
         wynik = subprocess.CompletedProcess([], 0, stdout=json.dumps({"ok": True, "razem": 0, "wizyty": []}).encode(), stderr=b"")
         with mock.patch("danaco_diagnostic.odwiedziny.subprocess.run", return_value=wynik) as uruchom:
             fasada._zdalnie("danaco-server", "wizyty", {"okres": "wlasny"})
-        przekazane = json.loads(shlex.split(uruchom.call_args.args[0][-1])[-1])
+        przekazane = json.loads(uruchom.call_args.kwargs["input"])
         self.assertEqual(list(przekazane["adresy_wlasciciela"]), ["178.43.1.1"])
+        self.assertNotIn("178.43.1.1", " ".join(uruchom.call_args.args[0]))
 
     def test_blad_ssh_i_zla_odpowiedz_to_serwer_niedostepny(self) -> None:
         ust = ustawienia_probne(self.katalog / "a", sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server"}])
@@ -266,10 +270,11 @@ class TestPolecenia(PodstawaOdwiedzinApi):
             fasada._zdalnie("nieznany", "przeglad", {})
         self.assertEqual(kontekst.exception.kod, "serwer-nieznany")
 
-    def uruchom_polecenie(self, plik, *argumenty: str) -> tuple[int, Any]:
+    def uruchom_polecenie(self, plik, zestawienie: str, parametry: str) -> tuple[int, Any]:
         wyjscie = io.StringIO()
-        with contextlib.redirect_stdout(wyjscie):
-            kod = glowny.main(["--ustawienia", str(plik), "odwiedziny", *argumenty])
+        wejscie = mock.Mock(buffer=io.BytesIO((parametry + "\n").encode("utf-8")))
+        with contextlib.redirect_stdout(wyjscie), mock.patch.object(glowny.sys, "stdin", wejscie):
+            kod = glowny.main(["--ustawienia", str(plik), "odwiedziny", zestawienie, "-"])
         return kod, json.loads(wyjscie.getvalue())
 
     def test_polecenie_odwiedziny_drugiego_serwera(self) -> None:
@@ -294,6 +299,15 @@ class TestPolecenia(PodstawaOdwiedzinApi):
         self.assertEqual((kod, wynik["kod"]), (1, "zle-zadanie"))
         kod, wynik = self.uruchom_polecenie(plik, "przeglad", json.dumps({"okres": "kiedys"}))
         self.assertEqual((kod, wynik["kod"]), (1, "dane-niepoprawne"))
+
+    def test_polecenie_odwiedziny_odrzuca_parametry_w_argumentach_i_puste_wejscie(self) -> None:
+        ust = self.zbierz("serwer-a", wypelnij)
+        plik = self.katalog / "ustawienia.json"
+        plik.write_text(json.dumps({"serwer": "danaco-server", "wyjscie": str(self.katalog / "wyjscie"), "odwiedziny": {"wlaczone": True, "katalog_danych": str(ust.katalog_odwiedzin)}}), encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            glowny.main(["--ustawienia", str(plik), "odwiedziny", "witryny", "{}"])
+        kod, wynik = self.uruchom_polecenie(plik, "witryny", "")
+        self.assertEqual((kod, wynik["kod"]), (1, "zle-zadanie"))
 
 
 if __name__ == "__main__":
