@@ -194,6 +194,14 @@ _RESZTA_LICZB = (
     f"COALESCE(SUM({_CZAS_WIZYTY}), 0) AS czas_s, "
     "COALESCE(SUM(CASE WHEN w.pomiar_n > 0 OR w.odslon >= 2 THEN 1 ELSE 0 END), 0) AS czas_n, COALESCE(SUM(w.bledow), 0) AS bledy"
 )
+# Kraje Polski i Unii Europejskiej: ruch spoza nich, bez odsyłacza i bez powrotu trafia do zestawienia „do sprawdzenia” (nie jest wykluczany).
+KRAJE_UE = (
+    "PL", "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PT", "RO", "SK", "SI", "ES", "SE",
+)
+_PODEJRZANY = (
+    "CASE WHEN COALESCE(w.kraj, '') <> '' AND w.kraj NOT IN (" + ", ".join(f"'{k}'" for k in KRAJE_UE) + ") AND COALESCE(w.zrodlo_typ, '') = 'bezpośrednio' "
+    "AND NOT EXISTS (SELECT 1 FROM wizyty z WHERE z.ip = w.ip AND z.agent_id = w.agent_id AND z.id <> w.id) THEN w.kraj END"
+)
 # wymiar → (wyrażenie wartości, czy potrzebne złączenie z tabelą agentów)
 _WYMIARY_WIZYT: dict[str, tuple[str, bool]] = {
     "kraj": ("COALESCE(NULLIF(w.kraj, ''), '?')", False),
@@ -209,8 +217,9 @@ _WYMIARY_WIZYT: dict[str, tuple[str, bool]] = {
     "przegladarka": ("a.przegladarka", True),
     "robot": ("COALESCE(w.robot, '') || CASE WHEN w.weryfikacja = 0 THEN ' (niepotwierdzony)' ELSE '' END", False),
     "rodzaj_robota": ("COALESCE(w.rodzaj_robota, '')", False),
+    "podejrzany": (_PODEJRZANY, False),
 }
-_WYMIARY_LUDZI = ("kraj", "miasto", "firma", "zrodlo_typ", "zrodlo", "jezyk", "wejscie", "wyjscie", "urzadzenie", "system", "przegladarka")
+_WYMIARY_LUDZI = ("kraj", "miasto", "firma", "zrodlo_typ", "zrodlo", "jezyk", "wejscie", "wyjscie", "urzadzenie", "system", "przegladarka", "podejrzany")
 _WYMIARY_ROBOTOW = ("kraj", "miasto", "firma", "robot", "rodzaj_robota")
 
 
@@ -238,7 +247,7 @@ def przelicz_dzien(polaczenie: sqlite3.Connection, dzien: str, witryna: str) -> 
         for wymiar in _WYMIARY_LUDZI if ludzie else _WYMIARY_ROBOTOW:
             wyrazenie, z_agentem = _WYMIARY_WIZYT[wymiar]
             zlaczenie = "JOIN agenci a ON a.id = w.agent_id" if z_agentem else ""
-            niepuste = f" AND {wyrazenie} IS NOT NULL" if wymiar in ("wejscie", "wyjscie") else ""
+            niepuste = f" AND {wyrazenie} IS NOT NULL" if wymiar in ("wejscie", "wyjscie", "podejrzany") else ""
             for w in polaczenie.execute(
                 f"SELECT {wyrazenie} AS wartosc, {liczby_wymiaru} FROM wizyty w {zlaczenie} WHERE {filtr_wymiarow}{niepuste} "
                 f"GROUP BY wartosc ORDER BY wizyty DESC, odslony DESC LIMIT {MAKS_WIERSZY_NA_WYMIAR.get(wymiar, 100)}", parametry,

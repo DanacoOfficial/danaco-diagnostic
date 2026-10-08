@@ -100,12 +100,12 @@ function przegladOdwiedzin(p) {
     roboty: pusto ? zero : { wizyty: 9876, odslony: 20000, goscie: 3000, odbicia: 100, czas_s: 1, czas_n: 1, bledy: 700 },
     szereg: { krok: godzinowo ? "godzina" : "dzien", punkty: pusto ? [] : punktyOdwiedzin(godzinowo) },
     listy: {
-      zrodlo: lista(poz("bezpośrednio|", "Wejście bezpośrednie", 600, 900), poz("wyszukiwarka|Google", "Google (wyszukiwarka)", 400, 1200), poz("serwis społecznościowy|Facebook", "Facebook (serwis społecznościowy)", 50, 70)),
+      zrodlo: lista(poz("bezpośrednio|", "Wejście bezpośrednie", 600, 900), poz("wyszukiwarka|Google", "Google (wyszukiwarka)", 400, 1200), poz("serwis społecznościowy|Facebook", "Facebook (serwis społecznościowy)", 50, 70), poz("kampania|Google Ads", "Google Ads (kampania)", 20, 30)),
       strona: pusto ? [] : dluga, kraj: lista(poz("PL", "Polska", 900, 2500), poz("US", "Stany Zjednoczone", 100, 150)), miasto: lista(poz("PL|Warsaw", "Warszawa, Polska", 300, 800)),
       firma: lista(poz("5617|Orange Polska", "Orange Polska (AS5617)", 400, 900)), zrodlo_typ: lista(poz("bezpośrednio", "Wejście bezpośrednie", 600, 900)),
       urzadzenie: lista(poz("komputer", "Komputer", 700, 2000), poz("telefon", "Telefon", 500, 1400)), system: lista(poz("Windows", "Windows", 600, 1500)),
       przegladarka: lista(poz("Chrome", "Chrome", 900, 2400)), jezyk: lista(poz("pl", "polski", 1000, 3000)), wejscie: lista(poz("/", "/", 800, 800)), wyjscie: lista(poz("/cennik", "/cennik", 300, 300)),
-      blad404: lista(poz("/nie-ma", "/nie-ma", 12, 12)), blad_status: lista(poz("404", "404 — nie znaleziono", 12, 12)),
+      podejrzany: lista(poz("CN", "Chiny", 5, 5)), blad404: lista(poz("/nie-ma", "/nie-ma", 12, 12)), blad_status: lista(poz("404", "404 — nie znaleziono", 12, 12)),
     },
     poprzedni: pusto ? null : {
       od: "2026-09-24", do: "2026-09-30", ludzie: { wizyty: 1000, odslony: 3000, goscie: 800, odbicia: 450, czas_s: 20000, czas_n: 200, bledy: 3 },

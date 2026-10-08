@@ -299,6 +299,25 @@ class TestKlasyfikacjiWZbieraczu(PodstawaOdwiedzin):
         self.assertEqual(wiersze, {"kampania|Google Ads": 2})
 
 
+class TestRuchuDoSprawdzenia(PodstawaOdwiedzin):
+    def test_zestawienie_nie_wyklucza_a_liczy_wejscia_spoza_ue_bez_odsylacza_i_bez_powrotu(self) -> None:
+        t = POCZATEK
+        dopisz(self.dziennik,
+               *czlowiek(t, ip="8.8.8.8"),
+               *czlowiek(t + 1, ip="8.8.8.9", odsylacz="https://www.google.com/"),
+               *czlowiek(t + 2, ip="91.201.1.1"),
+               *czlowiek(t + 3, ip="8.8.8.7"), *czlowiek(t + 3 * 3600, ip="8.8.8.7", uri="/cennik"))
+        baza = self.baza()
+        self.zbieracz(baza, self.geo()).cykl()
+        dzien = "2026-10-03"
+        wiersze = {w["wartosc"]: w["wizyty"] for w in baza.polaczenie.execute("SELECT wartosc, wizyty FROM agregaty WHERE dzien = ? AND wymiar = 'podejrzany' AND ludzie = 1", (dzien,))}
+        self.assertEqual(wiersze, {"US": 1})
+        self.assertEqual(self.ludzie(baza), 5)
+
+    def ludzie(self, baza) -> int:
+        return baza.polaczenie.execute("SELECT COUNT(*) FROM wizyty WHERE robot IS NULL AND odslon >= 1").fetchone()[0]
+
+
 class TestPomiaruCzasu(PodstawaOdwiedzin):
     @staticmethod
     def pomiar(t: float, identyfikator: str, zdarzenie: str, czas_ms: int, ip: str = "91.201.1.1", status: int = 204, wersja: str = "1", **pola: Any) -> bytes:

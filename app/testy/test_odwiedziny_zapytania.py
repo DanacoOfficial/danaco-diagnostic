@@ -264,6 +264,20 @@ class TestZapytan(PodstawaOdwiedzin):
         self.assertEqual([w["host"] for w in wynik["po_witrynach"]], ["example.pl", "panel.example.pl", "www.example.pl"])
         self.assertEqual(po["example.pl"]["roboty"], 2)
 
+    def test_zestawienie_witryn_robi_stala_liczbe_zapytan_i_zgadza_sie_z_liczeniem_osobnym(self) -> None:
+        zapytania = []
+        polaczenie = self.baza_wiz.polaczenie
+        lista = ["example.pl", "www.example.pl", "panel.example.pl", "test.example.pl", "nie-ma.example.pl"]
+        polaczenie.set_trace_callback(zapytania.append)
+        wynik = q.po_witrynach(polaczenie, lista, DZIEN, DZIEN, self.zegar.teraz, 90)
+        polaczenie.set_trace_callback(None)
+        self.assertLessEqual(len(zapytania), 6)
+        for w in wynik:
+            ludzie = q._sumy_razem(polaczenie, [w["host"]], DZIEN, DZIEN, 1)
+            self.assertEqual((w["wizyty"], w["odslony"], w["goscie"]), (ludzie["wizyty"], ludzie["odslony"], q._unikalni_ludzie(polaczenie, [w["host"]], DZIEN, DZIEN, self.zegar.teraz, 90)), w["host"])
+        starsze = q.po_witrynach(polaczenie, ["example.pl"], DZIEN, DZIEN, self.zegar.teraz + 120 * 86400, 90)
+        self.assertEqual((starsze[0]["wizyty"], starsze[0]["goscie"]), (4, 3))
+
     def test_scalanie_witryn_dwoch_serwerow_sumuje_i_zachowuje_znacznik_dziennika(self) -> None:
         a = {**q.pusty_przeglad(DZIEN, DZIEN, "x"), "po_witrynach": [
             {"host": "a.pl", "wizyty": 2, "goscie": 1, "odslony": 3, "roboty": 0, "ma_dane": False}, {"host": "b.pl", "wizyty": 5, "goscie": 4, "odslony": 6, "roboty": 1, "ma_dane": True}]}

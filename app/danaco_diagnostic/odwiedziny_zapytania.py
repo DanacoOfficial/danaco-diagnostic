@@ -30,7 +30,7 @@ LIMIT_TEKSTU = 100
 
 WYMIARY_LUDZI = (
     "kraj", "miasto", "firma", "zrodlo_typ", "zrodlo", "urzadzenie", "system", "przegladarka", "jezyk", "strona", "wejscie", "wyjscie",
-    "blad404", "blad_status",
+    "blad404", "blad_status", "podejrzany",
 )
 WYMIARY_ROBOTOW = ("robot", "rodzaj_robota", "kraj")
 LICZBY = ("wizyty", "odslony", "goscie", "odbicia", "czas_s", "czas_n", "bledy")
@@ -225,15 +225,46 @@ def _liczby_okresu(polaczenie: sqlite3.Connection, lista: list[str], od: str, do
 
 
 def po_witrynach(polaczenie: sqlite3.Connection, lista: list[str], od: str, do: str, teraz: float, retencja_dni: int) -> list[dict[str, Any]]:
-    """Odwiedziny, goście i odsłony ludzi każdej witryny z osobna; `ma_dane` mówi, czy w dziennikach Caddy pojawiła się kiedykolwiek ta witryna."""
+    """Odwiedziny, goście i odsłony ludzi każdej witryny z osobna (po jednym zapytaniu na rodzaj liczby, a nie na witrynę).
+
+    `ma_dane` mówi, czy w dziennikach Caddy pojawiła się kiedykolwiek ta witryna. Goście liczą się jak w `_unikalni_ludzie`:
+    z wizyt z pełnym adresem IP, a dla dni starszych niż okres przechowywania z sumy dziennych liczb.
+    """
+    if not lista:
+        return []
     znane = {w["host"]: w["pierwszy"] is not None for w in polaczenie.execute("SELECT host, pierwszy FROM witryny")}
-    wynik = []
-    for host in lista:
-        ludzie, roboty = _liczby_okresu(polaczenie, [host], od, do, teraz, retencja_dni)
-        wynik.append({
-            "host": host, "wizyty": ludzie["wizyty"], "goscie": ludzie["goscie"], "odslony": ludzie["odslony"], "roboty": roboty["wizyty"],
-            "ma_dane": znane.get(host, False),
-        })
+    witryny_sql = _znaki(len(lista))
+    ludzie = {w["witryna"]: w for w in polaczenie.execute(
+        f"SELECT witryna, SUM(wizyty) AS wizyty, SUM(odslony) AS odslony FROM agregaty WHERE wymiar = 'razem' AND ludzie = 1 AND dzien BETWEEN ? AND ? AND witryna IN ({witryny_sql}) GROUP BY witryna",
+        (od, do, *lista),
+    )}
+    roboty = {w["witryna"]: int(w["wizyty"]) for w in polaczenie.execute(
+        f"SELECT witryna, SUM(wizyty) AS wizyty FROM agregaty WHERE wymiar = 'razem' AND ludzie = 0 AND dzien BETWEEN ? AND ? AND witryna IN ({witryny_sql}) GROUP BY witryna",
+        (od, do, *lista),
+    )}
+    goscie: dict[str, int] = {}
+    granica = dzien_z_czasu(granica_szczegolow(teraz, retencja_dni))
+    if do >= granica:
+        poczatek = max(od, granica)
+        for w in polaczenie.execute(
+            "SELECT witryna, COUNT(*) AS goscie FROM (SELECT DISTINCT witryna, ip, agent_id FROM wizyty WHERE robot IS NULL AND odslon >= 1 AND poczatek >= ? AND poczatek < ? "
+            f"AND witryna IN ({witryny_sql})) GROUP BY witryna", (poczatek_dnia(poczatek), poczatek_dnia(_nastepny(do)), *lista),
+        ):
+            goscie[w["witryna"]] = int(w["goscie"])
+    if od < granica:
+        koniec_starych = min(do, (date.fromisoformat(granica) - timedelta(days=1)).isoformat())
+        for w in polaczenie.execute(
+            f"SELECT witryna, SUM(goscie) AS goscie FROM agregaty WHERE wymiar = 'razem' AND ludzie = 1 AND dzien BETWEEN ? AND ? AND witryna IN ({witryny_sql}) GROUP BY witryna",
+            (od, koniec_starych, *lista),
+        ):
+            goscie[w["witryna"]] = goscie.get(w["witryna"], 0) + int(w["goscie"] or 0)
+    wynik = [
+        {
+            "host": host, "wizyty": int(ludzie[host]["wizyty"]) if host in ludzie else 0, "goscie": goscie.get(host, 0),
+            "odslony": int(ludzie[host]["odslony"]) if host in ludzie else 0, "roboty": roboty.get(host, 0), "ma_dane": znane.get(host, False),
+        }
+        for host in lista
+    ]
     return sorted(wynik, key=lambda w: (-w["wizyty"], -w["odslony"], w["host"]))
 
 
@@ -289,7 +320,7 @@ OPISY_KODOW_HTTP = {
 
 def nazwa_pozycji(wymiar: str, klucz: str) -> str:
     """Nazwa pozycji zestawienia do pokazania na stronie (po polsku) z klucza zapisanego w agregatach."""
-    if wymiar == "kraj":
+    if wymiar in ("kraj", "podejrzany"):
         return nazwa_kraju(None if klucz == "?" else klucz)
     if wymiar == "miasto":
         kraj, _, miasto = klucz.partition("|")

@@ -1616,6 +1616,16 @@ async function scenariuszOdwiedzin(przegladarka) {
   wynik("odwiedziny: nawigacja zaznacza bieżącą pozycję", (await strona.locator('#nawigacja-glowna a[aria-current="page"]').innerText()).trim().toLowerCase() === "odwiedziny");
   const teraz = await strona.locator("#blok-odw-teraz").locator("xpath=ancestor::section[1]").innerText();
   wynik("odwiedziny: „Teraz na stronach” pokazuje wizyty z ostatnich 30 minut", /W ostatnich 30 minutach: wizyt 2, gości 2\./.test(teraz) && (await strona.locator("#tabela-odw-teraz tbody tr").count()) === 2 && /Warszawa, Polska/.test(teraz) && /\/cennik/.test(teraz), teraz.replace(/\s+/g, " "));
+  const fakty = await strona.evaluate(() => Object.fromEntries([...document.querySelectorAll(".karta-wazne dl > div")].map((d) => [d.querySelector("dt").textContent, d.querySelector("dd").textContent])));
+  wynik("odwiedziny: karta „Najważniejsze w tym okresie” odpowiada na skąd, kto, co i czego szukali", fakty["Najczęstsze źródło"] === "Wejście bezpośrednie · 600 odwiedzin" && fakty["Najczęstsza kampania"] === "Google Ads (kampania) · 20 odwiedzin"
+    && fakty["Najczęstsze miasto"] === "Warszawa, Polska · 300 odwiedzin" && fakty["Najczęstszy kraj"] === "Polska · 900 odwiedzin" && fakty["Najczęściej oglądana strona"] === "/instytucje/jednostka/1000 · 40 odsłon"
+    && fakty["Najczęstsza fraza z Google"] === "kancelaria online · 10 kliknięć" && fakty["Odsetek telefonów"] === "42%", JSON.stringify(fakty));
+  wynik("odwiedziny: karta stoi nad liczbami", await strona.evaluate(() => document.querySelector(".karta-wazne").getBoundingClientRect().top < document.querySelector(".statystyki").getBoundingClientRect().top));
+  const opisLiczby = await strona.locator(".statystyka").first().getAttribute("data-opis");
+  wynik("odwiedziny: dymek liczby „Odwiedziny” wylicza, czego nie liczymy", /Nie liczymy: ruch własny 40, centra danych 0, możliwy człowiek przez vpn 0, prawdopodobne automaty 0, pozostałe roboty i programy 9\s?836/i.test(opisLiczby), opisLiczby);
+  await strona.locator(".co-liczymy summary").click();
+  wynik("odwiedziny: rozwinięcie „Co liczymy jako ludzi?” pokazuje liczby każdej grupy", (await strona.locator(".co-liczymy li").count()) === 5 && /Ruch własny[^:]*: 40 wizyt/.test(await strona.locator(".co-liczymy").innerText()));
+  wynik("odwiedziny: na szerokim ekranie filtry nie są zwinięte", (await strona.locator(".filtry-zwijane").count()) === 0);
   const tabelaWitryn = (await strona.locator("#tabela-odw-witryny tbody tr").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
   wynik("odwiedziny: zestawienie witryn pokazuje odwiedziny, gości i odsłony obok siebie", tabelaWitryn.length === 3 && /danaco-nexus\.pl.*800.*600.*2.?400/.test(tabelaWitryn[0]) && /e-kancelaria\.app.*434.*387/.test(tabelaWitryn[1]), tabelaWitryn.join(" || "));
   wynik("odwiedziny: witryna bez dziennika ma informację zamiast zer", /bez-ruchu\.example\.pl brak dziennika dla tej witryny/.test(tabelaWitryn[2]) && !/\b0\b/.test(tabelaWitryn[2]), tabelaWitryn[2]);
@@ -1635,6 +1645,7 @@ async function scenariuszOdwiedzin(przegladarka) {
   })());
   const wiersze = async (id) => strona.locator(`#tabela-odw-${id} tbody tr`).allInnerTexts();
   wynik("odwiedziny: tabela „Skąd przyszli” z polskimi nazwami", (await wiersze("zrodla")).some((w) => /Google \(wyszukiwarka\)/.test(w)) && (await wiersze("zrodla")).some((w) => /Wejście bezpośrednie/.test(w)));
+  wynik("odwiedziny: zestawienie „Ruch do sprawdzenia” pokazuje kraj", /Chiny/.test((await wiersze("podejrzany")).join()));
   wynik("odwiedziny: kraje i miasta po polsku", /Polska/.test((await wiersze("kraje")).join()) && /Warszawa, Polska/.test((await wiersze("miasta")).join()));
   wynik("odwiedziny: roboty osobno", /Googlebot/.test((await wiersze("roboty")).join()) && /wyszukiwarka/.test((await wiersze("rodzaje-robotow")).join()));
   wynik("odwiedziny: ruch wewnętrzny jest osobnym rodzajem poza ludźmi", /ruch wewnętrzny/.test((await wiersze("rodzaje-robotow")).join()));
@@ -1769,7 +1780,7 @@ async function scenariuszOdwiedzinEksportu(przegladarka) {
   const zestawienie = await pobierz(() => strona.locator("#blok-odw-zrodla").locator("xpath=ancestor::section[1]").getByRole("button", { name: "Pobierz CSV" }).click());
   const wierszeZestawienia = zestawienie.tresc.split("\r\n").filter(Boolean);
   wynik("eksport: zestawienie trafia do pliku CSV z nagłówkiem i polskimi nazwami", /^odwiedziny-zrodla-2026-10-01_2026-10-07\.csv$/.test(zestawienie.nazwa) && zestawienie.tresc.startsWith("\ufeffŹródło;Odwiedziny;Odsłony")
-    && wierszeZestawienia.includes("Google (wyszukiwarka);400;1200") && wierszeZestawienia.length === 4, zestawienie.nazwa + " " + JSON.stringify(wierszeZestawienia));
+    && wierszeZestawienia.includes("Google (wyszukiwarka);400;1200") && wierszeZestawienia.length === 5, zestawienie.nazwa + " " + JSON.stringify(wierszeZestawienia));
   const witryny = await pobierz(() => strona.locator("#blok-odw-witryny").locator("xpath=ancestor::section[1]").getByRole("button", { name: "Pobierz CSV" }).click());
   wynik("eksport: zestawienie witryn zaznacza brak dziennika", /Witryna;Odwiedziny;Goście;Odsłony;Roboty;Dziennik Caddy/.test(witryny.tresc) && /bez-ruchu\.example\.pl;;;;;brak/.test(witryny.tresc) && /danaco-nexus\.pl;800;600;2400;5000;jest/.test(witryny.tresc), witryny.tresc);
   await stub("/_scenariusz", { odwiedziny: "wiele" });
@@ -1894,6 +1905,10 @@ async function scenariuszOdwiedzinWTelefonie(przegladarka) {
   await strona.goto(plik("zywa.html", "#/odwiedziny"));
   await naZywo(strona);
   await strona.locator("#tabela-odw-zrodla").waitFor({ timeout: 8000 });
+  const zwiniete = await strona.evaluate(() => { const d = document.querySelector("details.filtry-zwijane"); return d ? { otwarte: d.open, tekst: d.querySelector("summary").textContent, licznik: document.querySelector(".statystyka").getBoundingClientRect().top } : null; });
+  wynik("telefon: filtry są zwinięte w jeden przycisk „Filtry”, a liczby zaczynają się wysoko", !!zwiniete && !zwiniete.otwarte && /^Filtry/.test(zwiniete.tekst) && zwiniete.licznik < 700, JSON.stringify(zwiniete));
+  await strona.locator("details.filtry-zwijane summary").click();
+  wynik("telefon: przycisk „Filtry” rozwija okres, grupę i witrynę", (await strona.getByRole("button", { name: "30 dni", exact: true }).isVisible()) && (await strona.locator("#odw-witryna").isVisible()));
   wynik("telefon: tabele zestawień przechodzą w karty", (await strona.locator('#widok [data-dopasowanie="karty"]').count()) > 0);
   wynik("telefon: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
