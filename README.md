@@ -474,6 +474,59 @@ bo nakładka nie zapisuje metadanych, więc strony tego nie pokazuje.
 Szukanie w katalogu (`POST /api/pliki/szukaj`), zaznaczanie kilku plików (pobranie albo usunięcie), podgląd obrazów i PDF. Każda zmiana i pobranie trafiają do dziennika akcji (`pliki-<operacja>`). Na serwerze dodanym
 przyciskiem „Dodaj serwer” nie ma pola `rm_kosz`, więc usuwanie jest tam zawsze trwałe, po osobnym potwierdzeniu. Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB = 12 000 000 B); limit usługi dla zapisu to 11 000 000 B, więc odmowę zawsze daje usługa z czytelnym komunikatem.
 
+**Uprawnienia plików i katalogów** (przycisk „Uprawnienia” przy wpisie eksploratora i „Uprawnienia zaznaczonych”, okno na
+stronie, moduły `uprawnienia.py`, `acl_posix.py` i `podglady_uprawnien.py`): zmiana właściciela (konto), grupy, praw (odczyt, zapis,
+wykonanie dla właściciela, grupy i pozostałych z podglądem ósemkowym, bit grupy setgid dla katalogów), wpisów ACL dla kont i grup
+oraz domyślnych ACL katalogu, także dla zawartości katalogu. API (wymaga sesji): `POST /api/pliki/uprawnienia/odczyt
+{"serwer","sciezki":[…]}` → `wpisy[]` (`typ`, `wlasciciel`, `grupa`, `prawa`, `oktalnie`, `setuid`, `setgid`, `sticky`, `acl`; wpis
+odrzucony zasadami ma `odmowa`) oraz listy `konta` i `grupy` do wyboru; `POST …/podglad` i `POST …/ustaw` z polami `sciezka`,
+`wlasciciel`, `grupa`, `prawa` (trzy cyfry ósemkowe), `setgid`, `rekurencja`, `zawartosc` (`prawa_plikow`, `prawa_katalogow`,
+`setgid_katalogow`) i `acl` (lista `{"dzialanie":"ustaw"|"usun","rodzaj":"konto"|"grupa","nazwa","prawa":0–7,"domyslne"}`). Pole
+pominięte oznacza „bez zmian”; wymagana jest co najmniej jedna zmiana. Wykonuje je `danaco-diagnostic pliki
+uprawnienia-odczyt|uprawnienia-podglad|uprawnienia-ustaw '<JSON>'` jako root, na drugim serwerze przez ten sam SSH co reszta
+eksploratora (serwer docelowy musi mieć wersję programu z tą funkcją).
+- Zakres: tylko drzewa danych: `/danaco-*/danaco-projects/*`, `/danaco-*/danaco-cloud/*`, `/danaco-*/danaco-user/<konto>/*`,
+`/home/<konto>/*`, `/srv/*`, `/tmp/*` i `/var/www/*` (strony WWW mają tam własnych właścicieli, a to dane, nie system). Odmowa
+`uprawnienia-systemowe` dla wszystkiego innego (`/`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib*`, `/boot`, `/proc`, `/sys`, `/dev`, `/run`,
+`/var` poza `/var/www`, `/root`, `/snap`, `/opt`, `/danaco-*/danaco-services`, `-programs`, `-cache`, `-trash`, `-config`, `-mail`…), dla
+katalogów głównych drzew, katalogów chronionych eksploratora (`_chroniona`), katalogu usługi diagnostyki (`wyjscie` z ustawień), koszy,
+`.ssh` i `authorized_keys*`. W katalogu konta (`danaco-user/<konto>`, `/home/<konto>`) dozwolone są tylko katalogi projektów (nazwa
+zaczyna się od litery lub cyfry, poza `klucze`, `sekrety`, `secrets` i `CLAUDE.md`) oraz `danaco-user/sessions`; żaden wpis z kropką na
+żadnej głębokości (`.claude`, `.config`, `.bashrc`, `.profile`, `.erlang.cookie`, `.env`, `.git`…). W `/tmp` odmowa dla wpisów z kropką
+na najwyższym poziomie (`.X11-unix`, `.ICE-unix`) i dla `systemd-private-*` na każdej głębokości, w `/var/www` dla `acme`. Te same
+reguły wycinają wpisy z rekurencji.
+- Ścieżka jest otwierana składnik po składniku bez podążania za dowiązaniami (`O_NOFOLLOW`, kontrola `st_dev`/`st_ino`): dowiązanie
+w drodze albo na końcu to odmowa `uprawnienia-dowiazanie`, pliki specjalne to `uprawnienia-rodzaj`, a zwykły plik z `st_nlink > 1`
+(twarde dowiązanie, np. pliki współdzielone z `danaco-programs`) to odmowa `uprawnienia-twarde-dowiazanie`. Zmiany idą na
+deskryptorze (`fchown`, `fchmod`, atrybuty `system.posix_acl_access` i `system.posix_acl_default`), więc `getfacl` i `setfacl` nie są
+potrzebne. Rekurencja nie wchodzi w dowiązania, pomija pliki z twardymi dowiązaniami (`pominiete.twarde_dowiazania`), wpisy na innym
+systemie plików i na innym montowaniu (porównanie `mnt_id` z `/proc/self/fdinfo`, więc także montowania wiązane tego samego dysku),
+`.ssh`, kosze i katalog usługi; działa do 300 000 wpisów i 15 minut, a błędy pojedynczych wpisów w środku trafiają do `bledy` (ścieżka,
+kod, komunikat) bez przerywania pracy.
+- Bity specjalne: setuid i sticky nie są ustawiane ze strony (zostają, jak były), setgid tylko dla katalogów. Plik, który po zmianie
+ma zapis dla grupy, pozostałych albo wpis ACL z zapisem, traci setuid i setgid (wynik: `uwagi` z kodem `bity-specjalne-zdjete`);
+podgląd ostrzega też, gdy plik wykonywalny trafia do roota i jest zapisywalny dla innych (`root-wykonywalny-zapisywalny`). Maska ACL
+jest przeliczana tylko po zmianie praw albo wpisów; w plikach z zawartości katalogu prawo wykonania we wpisie ACL zostaje tylko tam, gdzie
+plik jest wykonywalny (jak `X` w `chmod`).
+- Konta i grupy do wyboru: `root`, konta od UID 1000 i konta `danaco-…` poniżej 1000 (bez `danaco-nexus`, konta piaskownicy
+klientów), grupy od GID 1000, grupy `danaco-…` oraz grupy poniżej 1000, do których należy konto zwykłe (na danaco-nexus wspólne grupy
+pracy mają GID poniżej 1000), bez grup uprzywilejowanych i technicznych (`sudo`, `docker`, `adm`, `disk`, `kvm`, `systemd-journal`…).
+Nazwa spoza listy daje `konto-niedozwolone`.
+- Podgląd jest warunkiem każdej zmiany, także bez rekurencji: `podglad` zwraca `bylo` i `bedzie` celu, przy rekurencji `wpisy`,
+`do_zmiany` i `pominiete`, oraz jednorazowy `token_podgladu` (ważny 5 minut, `wazny_s`). Usługa wiąże token (HMAC kluczem losowanym przy
+starcie) z serwerem, ścieżką, i-węzłem celu, parametrami zmiany i liczbą wpisów; `ustaw` wymaga pola `token_podgladu`, zużywa token przy
+pierwszej próbie, a zmiana któregokolwiek parametru, serwera albo wygaśnięcie to odmowa `podglad-niewazny`. Usługa przekazuje na serwer
+docelowy `oczekiwany_ino`/`oczekiwany_dev` (podmiana wpisu po podglądzie to `zmiana-w-trakcie`) i `podglad_wpisow` (zmiana, gdy drzewo
+urosło o ponad 25% i 50 wpisów: `zmiana-drzewa`). Strona pokazuje „było → będzie” i przy rekurencji „Zmienisz N wpisów”; podgląd
+większy od limitu jest niepełny i zmiany nie da się potwierdzić. Zamknięcie okna w trakcie pracy wymaga potwierdzenia.
+- Dziennik akcji: wpis `pliki-uprawnienia-ustaw` z `zdarzenie=start` (przed wykonaniem, z identyfikatorem operacji), potem wynik osobno dla
+każdego wpisu z `bylo` i `jest` (właściciel, grupa, prawa ósemkowo, ACL jako tekst `u:agent:rw-`), liczbą zmienionych plików i
+katalogów, uwagami, listą błędów (ścieżka i kod) i nazwą pliku cofania; odmowy też trafiają do dziennika. Plik cofania
+`uprawnienia-cofanie-RRRR-MM-DD-<id>.jsonl` (0600, w katalogu dziennika serwera docelowego, rotowany: do 300 plików i 90 dni) dostaje
+polecenie, a przed każdą zmianą wpisu jego ścieżkę, i-węzeł i stan sprzed zmiany (właściciel, grupa, prawa, ACL w postaci szesnastkowej);
+przerwana praca (czas, awaria) zostawia więc listę już zmienionych wpisów. Gdy pliku nie da się zapisać, nic nie jest zmieniane
+(`dziennik-cofania`).
+
 danaco-server nie loguje i nie pokazuje stanu przeglądarce. Plik `index.html` nie zawiera danych serwerów — tylko adresy
 usługi.
 
