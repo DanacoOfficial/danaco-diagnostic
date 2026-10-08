@@ -69,6 +69,17 @@ class TestPolityki(PrzypadekZKatalogiem):
             with self.subTest(sciezka=sciezka):
                 self.assertIsNone(self.kod(sciezka))
 
+    def test_warianty_nazw_zakazanych_sa_odrzucane(self) -> None:
+        for sciezka in ("/danaco-nexus/danaco-user/admin/Klucze", "/danaco-nexus/danaco-user/admin/KLUCZE/x", "/danaco-nexus/danaco-user/admin/Sekrety",
+                        "/danaco-nexus/danaco-user/admin/Secrets", "/danaco-nexus/danaco-user/admin/claude.md", "/danaco-nexus/danaco-user/admin/CLAUDE.MD",
+                        "/danaco-nexus/danaco-user/admin/klucze.", "/home/agent/klucze ", "/home/agent/Klucze./x", "/srv/dane/.SSH/x", "/srv/dane/.Ssh",
+                        "/srv/dane/Authorized_Keys/plik", "/srv/dane/authorized_keys2/x", "/srv/dane/a/AUTHORIZED_KEYS.bak/b", "/srv/dane/.DANACO-KOSZ/x",
+                        "/danaco-nexus/danaco-user/admin/Kl\u0075cze", "/danaco-nexus/danaco-user/admin/sekrety.."):
+            with self.subTest(sciezka=sciezka):
+                self.assertEqual(self.kod(sciezka), "uprawnienia-systemowe")
+        self.assertIsNone(self.kod("/danaco-nexus/danaco-user/admin/klucze-projektu/x"))
+        self.assertIsNone(self.kod("/srv/dane/authorized/x"))
+
     def test_komunikat_dla_wpisow_systemowych_tmp_i_kont(self) -> None:
         for sciezka, fragment in (("/tmp/.X11-unix", "/tmp"), ("/danaco-nexus/danaco-user/admin/.claude", "ukryty wpis konta"),
                                   ("/danaco-nexus/danaco-user/admin/klucze", "wpis konta"), ("/var/www/acme", "certyfikat")):

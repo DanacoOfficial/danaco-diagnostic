@@ -18,6 +18,7 @@ import re
 import secrets
 import stat
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -44,7 +45,7 @@ BIT_SETGID = 0o2000
 BITY_WYKONANIA_JAKO_WLASCICIEL = 0o6000
 OPERACJE = ("uprawnienia-odczyt", "uprawnienia-podglad", "uprawnienia-ustaw")
 DRZEWA_DANACO = frozenset({"danaco-projects", "danaco-cloud", "danaco-user"})
-KONTO_ZABRONIONE = frozenset({"klucze", "sekrety", "secrets", "CLAUDE.md"})
+KONTO_ZABRONIONE = frozenset({"klucze", "sekrety", "secrets", "claude.md"})
 WZOR_PROJEKTU = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 KONTO_USLUG_KLIENTOW = "danaco-nexus"
 PREFIKS_DANACO = "danaco-"
@@ -85,6 +86,11 @@ def _odmowa_systemu(p: str, powod: str) -> BladPliku:
     return BladPliku("uprawnienia-systemowe", f"{p}: {powod}")
 
 
+def _norm(nazwa: str) -> str:
+    """Postać do porównań z listami zakazów: NFC, bez wielkości liter, bez końcowych kropek i spacji."""
+    return unicodedata.normalize("NFC", nazwa).casefold().rstrip(". ")
+
+
 def _podzial(czesci: list[str]) -> tuple[str, list[str]] | None:
     """(drzewo, składniki poniżej jego korzenia) albo None, gdy ścieżka leży poza drzewami danych."""
     c = list(czesci)
@@ -110,13 +116,13 @@ def powod_odmowy(czesci: list[str]) -> str | None:
     konto = drzewo in ("danaco-user", "home")
     if len(reszta) < (2 if konto else 1):
         return "to katalog główny drzewa danych albo katalog konta. Zmień uprawnienia wpisów w środku."
-    if any(c in KATALOGI_ZABRONIONE for c in czesci) or czesci[-1].startswith(PREFIKS_KLUCZY_SSH):
+    if any(_norm(c) in KATALOGI_ZABRONIONE or _norm(c).startswith(PREFIKS_KLUCZY_SSH) for c in czesci):
         return "klucze SSH i kosz mają własne zasady dostępu."
     if konto:
         pod = reszta[1:]
         if any(c.startswith(".") for c in pod):
             return "to ukryty wpis konta (konfiguracja, klucze, sekrety). W katalogach kont zmieniasz tylko projekty."
-        if (drzewo == "home" or reszta[0] != "sessions") and (pod[0] in KONTO_ZABRONIONE or not WZOR_PROJEKTU.match(pod[0])):
+        if (drzewo == "home" or reszta[0] != "sessions") and (_norm(pod[0]) in KONTO_ZABRONIONE or not WZOR_PROJEKTU.match(pod[0])):
             return "to wpis konta (konfiguracja, sekrety, instrukcja). W katalogach kont zmieniasz tylko projekty i sessions."
     if drzewo == "tmp" and (reszta[0].startswith(".") or any(c.startswith("systemd-private-") for c in reszta)):
         return "to wpis systemowy /tmp (gniazda i dane prywatne usług)."
