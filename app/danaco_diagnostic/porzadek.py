@@ -8,6 +8,7 @@ albo rodzicem jest połączenie SSH bez Claude, a grupa działa dłużej niż `M
 
 import os
 import re
+import socket
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -16,7 +17,7 @@ from urllib.parse import urlsplit
 
 from . import kontenery as modul_kontenerow
 from . import opisy_uslug, procesy, sesje
-from .kontekst import Kontekst, czas_trwania, iso, zaokraglij
+from .kontekst import BladZrodla, Kontekst, czas_trwania, iso, zaokraglij
 from .oczyszczanie import oczysc_tekst
 from .procesy import CLK_TCK, Proces
 
@@ -57,6 +58,7 @@ WZOR_KATALOGU_SESJI_W_FD = re.compile(r"/\.claude/[^\0]*?/(" + WZOR_UUID.pattern
 WZOR_POMOCNIKA_PRZEGLADARKI = re.compile(r"(^|/)playwright\s+mcp(\s|$)")
 PROGRAMY_PRZEGLADAREK = {"chrome", "chromium", "chromium-browser", "headless_shell", "chrome-headless-shell"}
 NAZWY_UCHWYTU_AWARII = "chrome_crashpad_handler"
+PROGRAMY_KONTENEROW_BEZ_ROOTA = {"catatonit", "conmon", "podman"}
 
 
 @dataclass
@@ -68,6 +70,7 @@ class StanPorzadku:
     cele: dict[str, tuple[float, str | None]] = field(default_factory=dict)
     szczegoly: dict[str, Any] | None = None
     czas_szczegolow: float = 0.0
+    hosty: dict[str, str | None] = field(default_factory=dict)
 
 
 def stan_porzadku(k: Kontekst) -> StanPorzadku:
@@ -264,10 +267,35 @@ class Wlasnosc:
     serwer: str | None = None
 
 
+def _adres_aliasu_ssh(k: Kontekst, alias: str, konto: str) -> str | None:
+    """Adres, pod który wskazuje alias SSH sąsiada: `ssh -G` z konfiguracją konta sąsiada (jak przy odpytywaniu), a gdy to nie wystarcza — DNS;
+    wynik zapamiętany do końca życia usługi."""
+    pamiec = stan_porzadku(k).hosty
+    if alias not in pamiec:
+        adres = None
+        for polecenie in (["setpriv", "--reuid", konto, "--regid", konto, "--init-groups", "ssh", "-G", alias], ["ssh", "-G", alias]):
+            try:
+                kod, wyjscie = k.uruchom(polecenie, 3.0)
+            except BladZrodla:
+                continue
+            adres = next((w.split()[1] for w in wyjscie.splitlines() if kod == 0 and w.startswith("hostname ")), None)
+            if adres is not None:
+                break
+        if adres is None:
+            try:
+                adres = socket.gethostbyname(alias)
+            except OSError:
+                adres = None
+        pamiec[alias] = adres
+    return pamiec[alias]
+
+
 def _nazwa_hosta(k: Kontekst, adres: str) -> str:
-    """Nazwa serwera z ustawień (sąsiedzi, nazwy peerów sieci prywatnej) dla adresu IP klienta SSH; gdy nieznana — sam adres."""
+    """Nazwa serwera z ustawień dla adresu IP klienta SSH (adresy sąsiada, jego alias SSH po rozwiązaniu, nazwy peerów sieci prywatnej); gdy nieznana — sam adres."""
     for sasiad in k.ustawienia.sasiedzi:
-        hosty = {urlsplit(a).hostname for a in sasiad.adresy} | {sasiad.ssh}
+        hosty = {urlsplit(a).hostname for a in sasiad.adresy}
+        if sasiad.ssh:
+            hosty |= {sasiad.ssh, _adres_aliasu_ssh(k, sasiad.ssh, sasiad.ssh_konto)}
         if adres in hosty:
             return sasiad.serwer
     return k.ustawienia.siec.nazwy_peerow.get(adres, adres)
@@ -284,6 +312,7 @@ class Sesje:
         self.po_id = po_id
         self.zywe: dict[int, dict[str, Any]] = {}
         self.po_uuid: dict[str, dict[str, Any]] = {}
+        self._oceny: dict[int, Wlasnosc] = {}
         for p in drzewo.tabela:
             if not p.claude or p.stan == "Z" or self.najwyzszy_claude(p) is not p:
                 continue
@@ -327,10 +356,19 @@ class Sesje:
                 return Wlasnosc(None, STAN_SSH, f"Pomocnik sesji uruchomiony {skad} przez żywe połączenie SSH (PID {przodek.pid}); dopóki ono trwa, grupa nie jest pozostałością.", serwer)
             if _program(przodek) == "systemd" or przodek.comm == "systemd" or "/.claude/remote/" in tekst:
                 continue
+            # Żywy przodek: jego własna ocena przechodzi na proces (drzewo po zakończonej sesji ma jeden dowód; powłoka użytkownika — żaden).
+            ocena = self.ocen(przodek)
+            if ocena.stan in (STAN_ZAKONCZONA, STAN_AKTYWNA, STAN_BEZCZYNNA, STAN_SSH):
+                return ocena
             return Wlasnosc(None, STAN_RECZNA, f"Uruchomiono z programu {przodek.nazwa} (PID {przodek.pid}), który działa; to nie jest pozostałość po sesji Claude.")
         return None
 
     def ocen(self, korzen: Proces) -> Wlasnosc:
+        if korzen.pid not in self._oceny:
+            self._oceny[korzen.pid] = self._ocen(korzen)
+        return self._oceny[korzen.pid]
+
+    def _ocen(self, korzen: Proces) -> Wlasnosc:
         """Do której sesji należy proces i czy jej koniec jest udowodniony.
 
         Dowód życia: Claude wśród przodków (także w usłudze), `CLAUDE_PID` żywego Claude z wcześniejszym czasem startu albo identyfikator żywej
@@ -364,9 +402,9 @@ class Sesje:
         if z_przodkow is not None:
             return z_przodkow
         dowody = []
-        if numer is not None and (proces_wlasciciela is None or not proces_wlasciciela.claude):
+        if numer is not None and proces_wlasciciela is None:
             dowody.append(f"Proces Claude (PID {numer}), który uruchomił te procesy, już nie działa.")
-        elif numer is not None and proces_wlasciciela is not None and int(proces_wlasciciela.start) > int(korzen.start):
+        elif numer is not None and proces_wlasciciela is not None and (not proces_wlasciciela.claude or int(proces_wlasciciela.start) > int(korzen.start)):
             dowody.append(f"PID {numer}, pod którym działał uruchamiający Claude, należy już do innego programu.")
         rekord = self.po_id.get(uuid) if uuid else None
         if rekord is not None and _zapisana_jako_zakonczona(rekord):
@@ -520,24 +558,36 @@ def _grupy_przegladarek(k: Kontekst, drzewo: Drzewo, sesje_: Sesje, zajete: set[
     return grupy
 
 
+def _chroniony_przez_srodowisko(p: Proces) -> bool:
+    """Proces menedżera kontenerów (catatonit, conmon, podman) albo usługi konta użytkownika (`user@*.service`): nigdy pozostałość."""
+    return _program(p) in PROGRAMY_KONTENEROW_BEZ_ROOTA or "/user@" in p.cgroup
+
+
 def _grupy_sieroty(k: Kontekst, drzewo: Drzewo, sesje_: Sesje, zajete: set[int]) -> list[dict[str, Any]]:
-    """Procesy rozpoznane jako pozostawione po sesjach (zmienne CLAUDE_PID, CLAUDECODE), po jednej grupie na zakończoną sesję."""
-    zbiory: dict[str, list[Proces]] = {}
+    """Procesy rozpoznane jako pozostawione po sesjach, każdy oceniany osobno; grupa powstaje dla jednego klucza (`CLAUDE_PID`,
+    identyfikator sesji albo „nieznany”) i jednego stanu, więc członek z dowodem końca nie trafia razem z członkiem bez dowodu."""
+    zbiory: dict[tuple[str, str], list[tuple[Proces, Wlasnosc]]] = {}
     for p in drzewo.tabela:
-        if "sierota" not in p.powody or p.pid in zajete:
+        if "sierota" not in p.powody or p.pid in zajete or _chroniony_przez_srodowisko(p):
             continue
-        wlasciciel = procesy.zmienne_procesu(k, p).get("CLAUDE_PID", "")
-        zbiory.setdefault(wlasciciel if wlasciciel.isdigit() else "nieznany", []).append(p)
-    grupy = []
-    for wlasciciel, czlonkowie in sorted(zbiory.items()):
-        ocena = sesje_.ocen(czlonkowie[0])
+        ocena = sesje_.ocen(p)
         if ocena.stan in (STAN_AKTYWNA, STAN_BEZCZYNNA):
             continue
+        zmienne = procesy.zmienne_procesu(k, p)
+        klucz = zmienne.get("CLAUDE_PID", "")
+        if not klucz.isdigit():
+            klucz = (ocena.sesja or {}).get("id") or zmienne.get("CLAUDE_CODE_SESSION_ID") or os.path.basename(zmienne.get("DANACO_SESJA", "").rstrip("/")) or "nieznany"
+        zbiory.setdefault((str(klucz), ocena.stan), []).append((p, ocena))
+    grupy = []
+    for (klucz, stan), wpisy in sorted(zbiory.items()):
+        czlonkowie = [p for p, _ in wpisy]
+        ocena = wpisy[0][1]
         zajete.update(p.pid for p in czlonkowie)
         opis = "Programy uruchomione przez sesję Claude Code (serwery prób, powłoki, narzędzia), której koniec ustala się po zmiennych procesu."
-        nazwa = "Procesy zakończonej sesji" if ocena.stan == STAN_ZAKONCZONA else "Procesy bez ustalonej sesji"
+        nazwa = "Procesy zakończonej sesji" if stan == STAN_ZAKONCZONA else "Procesy bez ustalonej sesji"
+        identyfikator = f"sieroty:{klucz}" if stan == STAN_ZAKONCZONA else f"sieroty:{klucz}:{stan}"
         grupy.append(_grupa(
-            k, f"sieroty:{wlasciciel}", "procesy-sesji", nazwa, opis, czlonkowie, ocena.sesja, "claude", opisy_uslug.WAZNOSC_NARZEDZIE, ocena.stan, ocena.dowod, ocena.serwer,
+            k, identyfikator, "procesy-sesji", nazwa, opis, czlonkowie, ocena.sesja, "claude", opisy_uslug.WAZNOSC_NARZEDZIE, stan, ocena.dowod, ocena.serwer,
         ))
     return grupy
 
@@ -588,8 +638,20 @@ def _grupy_kontenerow(k: Kontekst, drzewo: Drzewo, kontenery: dict[str, dict[str
     return grupy
 
 
-def _oznacz_zakonczalnosc(k: Kontekst, grupa: dict[str, Any], drzewo: Drzewo) -> None:
-    """Dla pozostałości: które procesy wolno zakończyć ze strony (te same reguły co przy pojedynczym procesie) i dlaczego grupa jest pozostałością."""
+def _powod_blokady_czlonka(p: Proces, grupa: dict[str, Any], sesje_: Sesje) -> str | None:
+    """Dlaczego członka grupy-pozostałości nie wolno kończyć mimo oceny grupy; ocena sesji liczona osobno dla każdego procesu."""
+    if _chroniony_przez_srodowisko(p):
+        return "Proces menedżera kontenerów albo usługi konta użytkownika (user@*.service) nigdy nie jest pozostałością."
+    stan = sesje_.ocen(p).stan
+    if stan in (STAN_AKTYWNA, STAN_BEZCZYNNA, STAN_SSH, STAN_RECZNA):
+        return "Ten proces należy do żywej sesji albo został uruchomiony ręcznie, więc nie jest pozostałością."
+    if grupa["rodzaj"] == "procesy-sesji" and stan != STAN_ZAKONCZONA:
+        return "Dla tego procesu nie ma dowodu, że jego sesja się zakończyła."
+    return None
+
+
+def _oznacz_zakonczalnosc(k: Kontekst, grupa: dict[str, Any], drzewo: Drzewo, sesje_: Sesje) -> None:
+    """Dla pozostałości: które procesy wolno zakończyć (reguły pojedynczego procesu plus osobna ocena sesji każdego PID)."""
     if not grupa["pozostalosc"]:
         return
     dozwolone, zablokowane = [], []
@@ -597,11 +659,16 @@ def _oznacz_zakonczalnosc(k: Kontekst, grupa: dict[str, Any], drzewo: Drzewo) ->
         ocena = procesy.ocen_zakonczenie(k, p, drzewo.po_pid)
         if procesy.zmienne_procesu(k, p).get("DANACO_ZOSTAW") == "1":
             ocena = procesy.Ocena("Proces ma ustawione DANACO_ZOSTAW=1, czyli właściciel kazał go zostawić.", None, "niskie", "zostaw")
+        powod = _powod_blokady_czlonka(p, grupa, sesje_)
+        if powod is not None:
+            ocena = procesy.Ocena(powod, None, "niskie", "sesja")
         (dozwolone if ocena.dozwolone and not p.claude else zablokowane).append((p, ocena))
     grupa["mozna_zakonczyc"] = bool(dozwolone)
     grupa["blokada"] = next((o.blokada for _, o in zablokowane if o.blokada), None) if zablokowane and not dozwolone else None
     grupa["pominiete"] = len(zablokowane)
     grupa["_do_zakonczenia"] = [p for p, _ in dozwolone]
+    if not dozwolone and all(o.rodzaj_blokady in ("sesja", "zostaw") for _, o in zablokowane):
+        grupa.update({"pozostalosc": False, "stan": "obserwowana", "waznosc": opisy_uslug.WAZNOSC_NARZEDZIE, "blokada": None, "mozna_zakonczyc": False})
 
 
 def oblicz(k: Kontekst, tabela: list[Proces] | None = None, uslugi: list[dict[str, Any]] | None = None, kontenery: list[dict[str, Any]] | None = None) -> dict[str, Any]:
@@ -617,7 +684,7 @@ def oblicz(k: Kontekst, tabela: list[Proces] | None = None, uslugi: list[dict[st
     grupy += _grupy_uslug(k, drzewo, uslugi_po_nazwie, zajete)
     grupy += _grupy_kontenerow(k, drzewo, kontenery_po_nazwie, zajete)
     for grupa in grupy:
-        _oznacz_zakonczalnosc(k, grupa, drzewo)
+        _oznacz_zakonczalnosc(k, grupa, drzewo, sesje_)
     grupy.sort(key=lambda g: (not g["pozostalosc"], -(g["pamiec_b"] + g["swap_b"])))
     return {"grupy": grupy, "sesje": list(sesje_.zywe.values()), "drzewo": drzewo}
 

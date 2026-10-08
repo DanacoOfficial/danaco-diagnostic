@@ -237,8 +237,9 @@ class TestPozostalosci(PodstawaPorzadku):
             grupa = self.grupa(wynik, pomocnik)
             self.assertEqual((grupa["stan_sesji"], grupa["pozostalosc"]), ("aktywna", False), pomocnik)
             self.assertEqual(grupa["sesja"]["id"], UUID_A)
-        # przodek żyje i nie jest ani Claude, ani SSH: uruchomienie ręczne, nigdy pozostałość
-        self.assertFalse(self.grupa(wynik, "przegladarka:41")["pozostalosc"])
+        # przodek (powłoka) niesie zmienną zakończonej sesji: dowód końca przechodzi na dziecko
+        grupa_martwa = self.grupa(wynik, "przegladarka:41")
+        self.assertEqual((grupa_martwa["stan_sesji"], grupa_martwa["pozostalosc"]), ("zakonczona", True))
 
     def test_danaco_zostaw_chroni_cala_grupe_i_pojedyncze_procesy(self) -> None:
         self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA, srodowisko={**MARTWY_WLASCICIEL, "DANACO_ZOSTAW": "1"})
@@ -279,6 +280,56 @@ class TestPozostalosci(PodstawaPorzadku):
         self.assertTrue(grupa["pozostalosc"])
         self.assertEqual(grupa["procesy"], 2)
         self.assertEqual(grupa["rodzaj"], "procesy-sesji")
+
+    def test_sieroty_o_wspolnym_kluczu_sa_oceniane_osobno_i_plan_obejmuje_tylko_dowod_konca(self) -> None:
+        self.sesja("2026-10-06-aaaaaaaa", UUID_B, "Zamknięta", stan="zakończona (other)", ostatni_slad_s=20 * GODZINA)
+        self.sesja("2026-10-07-6d66cf5f", UUID_A, "Żywa")
+        self.dodaj(10, "2.1.286", [*CLAUDE, f"--resume={UUID_A}"], wiek_s=20 * GODZINA)
+        wspolne = {"CLAUDECODE": "1"}
+        self.dodaj(80, "node", ["node", "a.js"], ppid=1, wiek_s=5 * GODZINA, srodowisko={**wspolne, "CLAUDE_CODE_SESSION_ID": UUID_B})
+        self.dodaj(81, "node", ["node", "b.js"], ppid=1, wiek_s=5 * GODZINA, srodowisko={**wspolne, "CLAUDE_CODE_SESSION_ID": UUID_A})
+        self.dodaj(82, "node", ["node", "c.js"], ppid=1, wiek_s=5 * GODZINA, srodowisko=wspolne)
+        k, wynik = self.policz()
+        pozostalosci = [g for g in wynik["grupy"] if g["pozostalosc"]]
+        self.assertEqual([[p.pid for p in g["_do_zakonczenia"]] for g in pozostalosci], [[80]])
+        wszystkie_sieroty = {p: g for g in wynik["grupy"] if g["id"].startswith("sieroty") for p in [x["pid"] for x in g["czlonkowie"]]}
+        self.assertNotIn(81, wszystkie_sieroty)  # żywa sesja: poza grupami sierot
+        self.assertFalse(wszystkie_sieroty[82]["pozostalosc"])
+        self.assertEqual(wszystkie_sieroty[82]["stan_sesji"], "nieznana")
+        self.assertNotEqual(wszystkie_sieroty[82]["id"], wszystkie_sieroty[80]["id"])
+
+    def test_procesy_menedzera_kontenerow_i_uslugi_konta_nigdy_nie_sa_pozostaloscia(self) -> None:
+        srodowisko = {**MARTWY_WLASCICIEL, "CLAUDECODE": "1"}
+        self.dodaj(90, "catatonit", ["catatonit", "-P"], ppid=1, wiek_s=5 * GODZINA, srodowisko=srodowisko)
+        self.dodaj(91, "conmon", ["/usr/bin/conmon", "--api-version"], ppid=1, wiek_s=5 * GODZINA, srodowisko=srodowisko)
+        self.dodaj(92, "podman", ["podman", "run"], ppid=1, wiek_s=5 * GODZINA, srodowisko=srodowisko)
+        self.dodaj(93, "node", ["node", "x.js"], ppid=1, wiek_s=5 * GODZINA, srodowisko=srodowisko, cgroup="/user.slice/user-1001.slice/user@1001.service/app.slice/x.scope")
+        self.dodaj(94, "node", ["node", "y.js"], ppid=1, wiek_s=5 * GODZINA, srodowisko=srodowisko)
+        _, wynik = self.policz()
+        objete = {x["pid"] for g in wynik["grupy"] if g["pozostalosc"] for x in g["czlonkowie"]}
+        self.assertEqual(objete, {94})
+        self.dodaj(95, "node", ["node", "z.js"], ppid=1, wiek_s=5 * GODZINA, srodowisko=MARTWY_WLASCICIEL)
+        self.przegladarka(100, ppid=1, wiek_s=5 * GODZINA, srodowisko=MARTWY_WLASCICIEL)
+        self.dodaj(104, "conmon", ["conmon"], ppid=101, wiek_s=5 * GODZINA)
+        _, wynik = self.policz()
+        przegladarka = self.grupa(wynik, "przegladarka:100")
+        self.assertNotIn(104, [p.pid for p in przegladarka["_do_zakonczenia"]])
+
+    def test_numer_wlasciciela_przejety_przez_inny_program_ma_osobny_komunikat(self) -> None:
+        self.dodaj(60, "bash", ["bash"], ppid=1, wiek_s=5 * GODZINA)
+        self.przegladarka(70, ppid=1, wiek_s=16 * GODZINA, srodowisko={"CLAUDE_PID": "60"})
+        self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA, srodowisko=MARTWY_WLASCICIEL, pid_uchwytu=502)
+        _, wynik = self.policz()
+        self.assertIn("należy już do innego programu", self.grupa(wynik, "przegladarka:70")["powod"])
+        self.assertIn("już nie działa", self.grupa(wynik, "przegladarka:40")["powod"])
+
+    def test_nazwa_serwera_ssh_z_rozwiazanego_aliasu(self) -> None:
+        def wykonawca(argv, czas_s):
+            return (0, "user admin\nhostname 193.70.46.37\nport 22\n") if "-G" in argv else (1, "")
+        k = self.kontekst(ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server"}]), self.proc, wykonawca=wykonawca)
+        self.assertEqual(porzadek._nazwa_hosta(k, "193.70.46.37"), "danaco-server")
+        self.assertEqual(porzadek._nazwa_hosta(k, "10.77.0.1"), "danaco-server")
+        self.assertEqual(porzadek._nazwa_hosta(k, "203.0.113.5"), "203.0.113.5")
 
     def test_proces_czekajacy_na_dysk_jest_pomijany_w_planie(self) -> None:
         self.sesja("2026-10-06-aaaaaaaa", UUID_B, "Zamknięta", stan="zakończona (other)", ostatni_slad_s=20 * GODZINA)
