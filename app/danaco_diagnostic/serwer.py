@@ -124,6 +124,8 @@ STATUSY_BLEDOW = {
     "uprawnienia-twarde-dowiazanie": HTTPStatus.FORBIDDEN,
     "to-samo-miejsce": HTTPStatus.CONFLICT,
     "cel-w-zrodle": HTTPStatus.CONFLICT,
+    "punkt-montowania": HTTPStatus.CONFLICT,
+    "program-przestarzaly": HTTPStatus.BAD_GATEWAY,
     "podglad-niewazny": HTTPStatus.CONFLICT,
     "uprawnienia-rodzaj": HTTPStatus.CONFLICT,
     "konto-niedozwolone": HTTPStatus.BAD_REQUEST,

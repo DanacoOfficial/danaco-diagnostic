@@ -344,6 +344,25 @@ class TestPlikowSerwerow(PrzypadekZKatalogiem):
             p.odbierz_pobranie(token, "10.77.0.10")
         self.assertEqual(kontekst.exception.kod, "token-niewazny")
 
+    def test_starsza_wersja_programu_nie_zna_nowej_operacji(self) -> None:
+        p = self.pliki()
+        argparse = (b"usage: danaco-diagnostic pliki [-h] {lista,tekst} -\n"
+                    b"danaco-diagnostic pliki: error: argument operacja: invalid choice: 'przenies' (choose from lista, tekst)\n")
+        for serwer in ("danaco-nexus", "danaco-web"):
+            proces = mock.Mock(returncode=2)
+            proces.communicate.return_value = (b"", argparse)
+            p._uruchom = mock.Mock(return_value=proces)
+            with self.subTest(serwer=serwer), self.assertRaises(BladAkcji) as kontekst:
+                p.json(serwer, "przenies", {"sciezka": "/x", "katalog": "/y"})
+            self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat),
+                             ("program-przestarzaly", f"Na serwerze {serwer} jest starsza wersja programu, która nie zna tej operacji."))
+        proces = mock.Mock(returncode=2)
+        proces.communicate.return_value = (b"", b"Traceback ... ValueError")
+        p._uruchom = mock.Mock(return_value=proces)
+        with self.assertRaises(BladAkcji) as kontekst:
+            p.json("danaco-web", "lista", {"sciezka": "/x"})
+        self.assertEqual(kontekst.exception.kod, "blad-wykonania")
+
     def test_odmowa_modulu_i_brak_polaczenia(self) -> None:
         p = self.pliki()
         for kod, bledy, oczekiwany in ((2, b'{"kod": "nie-ma", "komunikat": "Nie ma /x."}', "nie-ma"), (255, b"", "serwer-niedostepny"), (1, b"", "blad-wykonania")):

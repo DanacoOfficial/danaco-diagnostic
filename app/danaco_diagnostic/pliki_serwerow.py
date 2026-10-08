@@ -36,6 +36,7 @@ KOD_ODMOWY = 2
 OPERACJE_DO_ODCZYTU = frozenset({"lista", "tekst", "szukaj", "kosz-lista", "kosz-rozmiar", "uprawnienia-odczyt", "uprawnienia-podglad",
                                  "wlasciwosci-odczyt", "wlasciwosci-rozmiar", "wlasciwosci-suma"})
 MAKS_BLAD_B = 4096
+ZNACZNIK_NIEZNANEJ_OPERACJI = b"invalid choice"
 # Operacje długie i przerywane przez usługę po czasie: zabicie klienta `systemd-run` nie zatrzymuje jednostki, więc na tym serwerze
 # jednostka dostaje `RuntimeMaxSec` równe limitowi usługi i systemd kończy ją sam. Na innych serwerach operacja przerywa się po
 # własnym terminie (krótszym od limitu usługi), bo połączenie SSH zamknięte przez usługę nie kończy programu na drugim końcu.
@@ -61,6 +62,9 @@ def odmowa_modulu(kod_wyjscia: int, bledy: bytes, serwer: str) -> BladAkcji:
             return BladAkcji(str(dane["kod"]), str(dane["komunikat"]))
         except (ValueError, KeyError, TypeError):
             pass
+        # Starsza wersja programu nie zna nowej operacji: argparse odpowiada kodem 2 i tekstem „invalid choice”, nie JSON-em.
+        if ZNACZNIK_NIEZNANEJ_OPERACJI in bledy[:MAKS_BLAD_B]:
+            return BladAkcji("program-przestarzaly", f"Na serwerze {serwer} jest starsza wersja programu, która nie zna tej operacji.")
     if kod_wyjscia == 255:
         return BladAkcji("serwer-niedostepny", f"Brak połączenia SSH z serwerem {serwer}.")
     return BladAkcji("blad-wykonania", f"Operacja na serwerze {serwer} nie powiodła się.")
