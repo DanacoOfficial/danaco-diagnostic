@@ -10,9 +10,11 @@ from typing import Any
 from unittest import mock
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from danaco_diagnostic import kontenery, ustawienia
 from danaco_diagnostic import kontenery_akcje as ka
 from danaco_diagnostic.akcje import Akcje
 from danaco_diagnostic.kontekst import Kontekst
+from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import ustawienia_probne
 from .pomoce_zarzadzania import PodstawaZarzadzania
@@ -150,7 +152,7 @@ class TestAkcjiKontenerow(PodstawaKontenerow):
         self.assertEqual((opis["ryzyko"], opis["odwracalne"]), ("niskie", "tak"))
 
     def test_zatrzymanie_i_uruchomienie(self) -> None:
-        wynik = self.wykonaj(self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"])
+        wynik = self.wykonaj(self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"], potwierdzenie="samotny-1")
         self.assertEqual(wynik["komunikat"], "Kontener samotny-1 został zatrzymany.")
         self.assertIn(("POST", "/containers/samotny-1/stop?t=10"), self.docker.zadania)
         self.assertFalse(self.docker.kontenery["samotny-1"]["State"]["Running"])
@@ -173,12 +175,12 @@ class TestAkcjiKontenerow(PodstawaKontenerow):
         self.assertEqual(self.kod_bledu(self.przygotuj, ka.ZATRZYMAJ, {"kontener": "nie-ma"}), "cel-zmienil-sie")
         token = self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"]
         del self.docker.kontenery["samotny-1"]
-        self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-zmienil-sie")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="samotny-1"), "cel-zmienil-sie")
 
     def test_stan_zmienil_sie_po_przygotowaniu(self) -> None:
         token = self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"]
         self.docker.kontenery["samotny-1"]["State"]["Running"] = False
-        self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-niedozwolony")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="samotny-1"), "cel-niedozwolony")
 
     def test_odmowa_dockera_ma_zamaskowany_komunikat(self) -> None:
         token = self.przygotuj(ka.RESTART, {"kontener": "samotny-1"})["token"]
@@ -200,8 +202,75 @@ class TestAkcjiKontenerow(PodstawaKontenerow):
             self.assertEqual(self.kod_bledu(self.przygotuj, ka.ZATRZYMAJ, {"kontener": "samotny-1"}), "blad-wykonania")
 
     def test_wpis_w_dzienniku_akcji(self) -> None:
-        self.wykonaj(self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"])
+        self.wykonaj(self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"], potwierdzenie="samotny-1")
         self.assertTrue(any(w["akcja"] == ka.ZATRZYMAJ and w["cel"] == {"kontener": "samotny-1"} and w["wynik"] == "ok" for w in self.dziennik.ostatnie_akcje(10)))
+
+
+class TestKontenerowChronionych(PodstawaKontenerow):
+    NAZWY = ("postgres-glowny", "app-MariaDB-1", "mysql", "valkey-cache", "redis-1", "danaco-hotmail-stalwart", "Caddy-proxy", "clamav")
+
+    def setUp(self) -> None:
+        super().setUp()
+        for nazwa in self.NAZWY:
+            self.docker.dodaj(nazwa)
+        self.docker.dodaj("postgres-stop", dziala=False)
+
+    def test_chronione_kontenery_mozna_tylko_uruchomic_ponownie(self) -> None:
+        for nazwa in self.NAZWY:
+            with self.subTest(nazwa=nazwa):
+                self.assertTrue(kontenery.chroniony(self.u, nazwa))
+                with self.assertRaises(BladAkcji) as kontekst:
+                    self.przygotuj(ka.ZATRZYMAJ, {"kontener": nazwa})
+                self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+                self.assertIn("można go tylko uruchomić ponownie", kontekst.exception.komunikat)
+        self.assertEqual([z for z in self.docker.zadania if z[0] == "POST"], [])
+
+    def test_restart_chronionego_wymaga_wpisania_nazwy_i_ma_wysokie_ryzyko(self) -> None:
+        opis = self.przygotuj(ka.RESTART, {"kontener": "postgres-glowny"})
+        self.assertEqual((opis["ryzyko"], opis["potwierdzenie_dodatkowe"]["wpisz"]), ("wysokie", "postgres-glowny"))
+        self.assertIn("chroniony", " ".join(opis["ostrzezenia"]))
+        token = opis["token"]
+        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="inna-nazwa"), "potwierdzenie-niezgodne")
+        self.assertEqual([z for z in self.docker.zadania if z[0] == "POST"], [])
+        wynik = self.wykonaj(self.przygotuj(ka.RESTART, {"kontener": "postgres-glowny"})["token"], potwierdzenie="postgres-glowny")
+        self.assertIn("uruchomiony ponownie", wynik["komunikat"])
+
+    def test_restart_zwyklego_kontenera_nie_wymaga_wpisania_nazwy(self) -> None:
+        opis = self.przygotuj(ka.RESTART, {"kontener": "samotny-1"})
+        self.assertEqual((opis["potwierdzenie_dodatkowe"], opis["ryzyko"]), (None, "srednie"))
+
+    def test_zatrzymanie_kazdego_kontenera_wymaga_wpisania_nazwy(self) -> None:
+        opis = self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})
+        self.assertEqual(opis["potwierdzenie_dodatkowe"]["wpisz"], "samotny-1")
+        self.assertEqual(self.kod_bledu(self.wykonaj, opis["token"], potwierdzenie="samotny"), "potwierdzenie-niezgodne")
+        self.assertTrue(self.docker.kontenery["samotny-1"]["State"]["Running"])
+
+    def test_uruchomienie_zatrzymanego_chronionego_kontenera_jest_dozwolone(self) -> None:
+        opis = self.przygotuj(ka.URUCHOM, {"kontener": "postgres-stop"})
+        self.assertEqual((opis["ryzyko"], opis["potwierdzenie_dodatkowe"]), ("niskie", None))
+        self.assertIn("uruchomiony", self.wykonaj(opis["token"])["komunikat"])
+
+    def test_odmowa_takze_przy_wykonaniu_gdy_wzorzec_dopisano_miedzy_krokami(self) -> None:
+        self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})
+        zmienione = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), kontenery_chronione=["samotny-*"])
+        with self.assertRaises(BladAkcji) as kontekst:
+            ka.wykonaj(Kontekst(zmienione), zmienione, ka.ZATRZYMAJ, {"kontener": "samotny-1"})
+        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+
+    def test_wzorce_z_ustawien_rozszerzaja_domyslne_a_nie_zastepuja(self) -> None:
+        u = ustawienia_probne(self.katalog, kontenery_chronione=["moj-*"])
+        self.assertTrue(kontenery.chroniony(u, "MOJ-kontener"))
+        self.assertTrue(kontenery.chroniony(u, "postgres-1"))
+        self.assertFalse(kontenery.chroniony(u, "samotny-1"))
+        self.assertEqual(ustawienia_probne(self.katalog).kontenery_chronione, ustawienia.KONTENERY_CHRONIONE_DOMYSLNE)
+
+    def test_ostrzezenie_o_projekcie_compose_przy_zatrzymaniu_i_restarcie(self) -> None:
+        for akcja in (ka.ZATRZYMAJ, ka.RESTART):
+            with self.subTest(akcja=akcja):
+                tekst = " ".join(self.przygotuj(akcja, {"kontener": "aplikacja-1"})["ostrzezenia"])
+                self.assertIn("projektu Docker Compose „sklep”", tekst)
+                self.assertIn("docker compose up", tekst)
+        self.assertNotIn("Docker Compose", " ".join(self.przygotuj(ka.RESTART, {"kontener": "samotny-1"})["ostrzezenia"]))
 
 
 class TestDziennikaKontenera(PodstawaKontenerow):

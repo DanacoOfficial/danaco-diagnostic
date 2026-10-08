@@ -13,7 +13,7 @@ from urllib.parse import quote
 
 from . import kontenery
 from .kontekst import Kontekst, iso
-from .opis_akcji import OpisAkcji
+from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
 from .oczyszczanie import oczysc_tekst
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -113,6 +113,11 @@ def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
     return {"kontener": cel["kontener"]}
 
 
+def _sprawdz_ochrone(ustawienia: Ustawienia, akcja: str, nazwa: str) -> None:
+    if akcja == ZATRZYMAJ and kontenery.chroniony(ustawienia, nazwa):
+        raise BladAkcji("cel-niedozwolony", f"Kontener {nazwa} jest chroniony (baza danych, poczta albo brama), więc z tej strony można go tylko uruchomić ponownie. Zatrzymanie odcięłoby od niego inne usługi.")
+
+
 def _sprawdz_stan(akcja: str, nazwa: str, szczegoly: dict[str, Any]) -> None:
     dziala = _dziala(szczegoly)
     if akcja == URUCHOM and dziala:
@@ -143,6 +148,7 @@ def _towarzysze(nazwa: str, szczegoly: dict[str, Any]) -> list[str]:
 
 def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
     nazwa = cel["kontener"]
+    _sprawdz_ochrone(ustawienia, akcja, nazwa)
     szczegoly = _inspekcja(nazwa)
     _sprawdz_stan(akcja, nazwa, szczegoly)
     polityka = ((szczegoly.get("HostConfig") or {}).get("RestartPolicy") or {}).get("Name") or "brak"
@@ -158,17 +164,26 @@ def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         return OpisAkcji(f"Uruchomić kontener {nazwa} na serwerze {serwer}?", ["Kontener ruszy z tą samą konfiguracją, z jaką został utworzony."],
                          "niskie", "uruchamia kontener zatrzymany wcześniej.", "tak", "Przycisk „Zatrzymaj” kończy jego pracę.", fakty)
     towarzysze = _towarzysze(nazwa, szczegoly)
+    chroniony = kontenery.chroniony(ustawienia, nazwa)
     ostrzezenia = ["Połączenia z kontenerem zostaną przerwane, a procesy w nim dostaną prośbę o zakończenie."]
+    if chroniony:
+        ostrzezenia.append("To kontener chroniony (baza danych, poczta albo brama): korzystają z niego inne usługi, które na czas restartu stracą połączenie.")
     if porty:
         ostrzezenia.append("Usługi korzystające z wystawionych portów przestaną odpowiadać na czas przerwy.")
+    if projekt:
+        ostrzezenia.append(
+            f"Kontener należy do projektu Docker Compose „{projekt}”. Ręczna zmiana jego stanu nie zmienia konfiguracji projektu: kolejne wdrożenie albo `docker compose up` może go uruchomić ponownie lub odtworzyć."
+        )
     if towarzysze:
         ostrzezenia.append(f"W tym samym projekcie działają: {', '.join(towarzysze[:6])}{' i inne' if len(towarzysze) > 6 else ''}. Mogą zależeć od tego kontenera.")
     if akcja == ZATRZYMAJ:
         return OpisAkcji(f"Zatrzymać kontener {nazwa} na serwerze {serwer}?", ostrzezenia + ["Po zatrzymaniu kontener nie wstanie sam, dopóki go nie uruchomisz."],
-                         "wysokie" if towarzysze else "srednie", "zatrzymanie przerywa pracę usługi w kontenerze.", "tak", "Przycisk „Uruchom” startuje kontener ponownie; dane w wolumenach zostają.", fakty)
+                         "wysokie" if towarzysze else "srednie", "zatrzymanie przerywa pracę usługi w kontenerze.", "tak", "Przycisk „Uruchom” startuje kontener ponownie; dane w wolumenach zostają.", fakty,
+                         potwierdzenie_wpisem(nazwa, "Aby potwierdzić zatrzymanie kontenera, wpisz jego nazwę"))
     return OpisAkcji(f"Uruchomić ponownie kontener {nazwa} na serwerze {serwer}?", ostrzezenia,
-                     "wysokie" if towarzysze else "srednie", "restart na chwilę przerywa pracę usługi w kontenerze.", "czesciowo",
-                     "Kontener wraca do pracy sam po restarcie; przepada tylko to, co trzymał w pamięci.", fakty)
+                     "wysokie" if towarzysze or chroniony else "srednie", "restart chronionego kontenera przerywa pracę usług, które z niego korzystają." if chroniony else "restart na chwilę przerywa pracę usługi w kontenerze.", "czesciowo",
+                     "Kontener wraca do pracy sam po restarcie; przepada tylko to, co trzymał w pamięci.", fakty,
+                     potwierdzenie_wpisem(nazwa, "Aby potwierdzić restart chronionego kontenera, wpisz jego nazwę") if chroniony else None)
 
 
 def _poczekaj(nazwa: str, gotowy: Any) -> dict[str, Any]:
@@ -182,6 +197,7 @@ def _poczekaj(nazwa: str, gotowy: Any) -> dict[str, Any]:
 
 def wykonaj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     nazwa = cel["kontener"]
+    _sprawdz_ochrone(ustawienia, akcja, nazwa)
     przed = _inspekcja(nazwa)
     _sprawdz_stan(akcja, nazwa, przed)
     polecenie = {URUCHOM: "start", ZATRZYMAJ: f"stop?t={CZAS_NA_ZAMKNIECIE_S}", RESTART: f"restart?t={CZAS_NA_ZAMKNIECIE_S}"}[akcja]
