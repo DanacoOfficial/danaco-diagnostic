@@ -297,6 +297,23 @@ class TestPlikowSerwerow(PrzypadekZKatalogiem):
             p.polecenie("obcy", "lista")
         self.assertEqual(kontekst.exception.kod, "serwer-nieznany")
 
+    def test_dlugie_operacje_na_tym_serwerze_dostaja_limit_zycia_jednostki(self) -> None:
+        # Zabicie klienta systemd-run nie zatrzymuje jednostki, więc limit musi być w samej jednostce.
+        p = self.pliki()
+        for operacja in ("przenies", "kopiuj", "spakuj", "wlasciwosci-rozmiar", "wlasciwosci-suma"):
+            with self.subTest(operacja=operacja):
+                self.assertIn("--property=RuntimeMaxSec=1900", p.polecenie("danaco-nexus", operacja, 1900.4))
+                self.assertNotIn("--property=RuntimeMaxSec", " ".join(p.polecenie("danaco-nexus", operacja)))
+        for operacja in ("lista", "usun", "zapisz", "nazwa"):
+            with self.subTest(operacja=operacja):
+                self.assertNotIn("--property=RuntimeMaxSec", " ".join(p.polecenie("danaco-nexus", operacja, 120)))
+        self.assertNotIn("RuntimeMaxSec", " ".join(p.polecenie("danaco-web", "kopiuj", 1900)))
+        proces = mock.Mock(returncode=0)
+        proces.communicate.return_value = (b"{}", b"")
+        p._uruchom = mock.Mock(return_value=proces)
+        p.json("danaco-nexus", "kopiuj", {"sciezka": "/a", "katalog": "/b"}, czas_s=1900)
+        self.assertIn("--property=RuntimeMaxSec=1900", p._uruchom.call_args.args[0])
+
     def test_parametry_i_tresc_pliku_trafiaja_na_wejscie_a_nie_do_argumentow(self) -> None:
         for serwer in ("danaco-nexus", "danaco-web"):
             with self.subTest(serwer=serwer):

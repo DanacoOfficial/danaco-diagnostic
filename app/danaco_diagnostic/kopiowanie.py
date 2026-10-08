@@ -12,6 +12,7 @@ import errno
 import os
 import stat
 import subprocess
+import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -138,7 +139,7 @@ def _zniknelo(zrodlo: str) -> BladPliku:
 
 def _przenies_kopiujac(zrodlo: str, miejsce: Miejsce, zasady: ZasadyKosza) -> dict[str, Any]:
     tymczasowy = skopiuj_obok(zrodlo, miejsce.katalog, miejsce.nazwa, czynnosc="przenieść", prefiks=".danaco-przenoszenie",
-                              zniknelo=lambda: _zniknelo(zrodlo), jeden_system=True, limit_s=LIMIT_KOPIOWANIA_S)
+                              zniknelo=lambda: _zniknelo(zrodlo), jeden_system=True, termin=time.monotonic() + LIMIT_KOPIOWANIA_S)
     if miejsce.zamien:
         zastap_obecny(miejsce.sciezka, zasady, tymczasowy, PODPOWIEDZ_ZAMIANY)
     try:
@@ -215,7 +216,7 @@ def kopiuj(parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korzen
     if miejsce.zamien:
         sprawdz_zamiane(zrodlo, miejsce)
     tymczasowy = skopiuj_obok(zrodlo, katalog, miejsce.nazwa, czynnosc="skopiować", prefiks=".danaco-kopiowanie",
-                              zniknelo=lambda: _zniknelo(zrodlo), porownaj=False, jeden_system=True, limit_s=LIMIT_KOPIOWANIA_S)
+                              zniknelo=lambda: _zniknelo(zrodlo), porownaj=False, jeden_system=True, termin=time.monotonic() + LIMIT_KOPIOWANIA_S)
     if miejsce.zamien:
         zastap_obecny(miejsce.sciezka, zasady, tymczasowy, PODPOWIEDZ_ZAMIANY)
     try:

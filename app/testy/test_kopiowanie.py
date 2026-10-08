@@ -3,6 +3,8 @@ import io
 import os
 import shlex
 import stat
+import subprocess
+import time
 from pathlib import Path
 from unittest import mock
 
@@ -286,6 +288,59 @@ class TestKopiowania(PodstawaKopiowania):
         self.assertEqual(wynik["cel"], self.k + "/cel/plik.txt")
         self.assertEqual(self.kod(self.kopiuj, self.k + "/zrodlo/plik.txt", self.k + "/cel", nazwa="../ucieczka"), "nazwa-niepoprawna")
         self.assertFalse((self.katalog / "ucieczka").exists())
+
+
+class TestTerminuOperacji(PodstawaKopiowania):
+    def test_jeden_termin_obejmuje_cala_operacje(self) -> None:
+        from danaco_diagnostic import kosz_wpisy
+        przekazane = []
+        prawdziwa = kosz_wpisy.skopiuj_obok
+
+        def zapamietaj(*a, **kw):
+            przekazane.append(kw["termin"])
+            return prawdziwa(*a, **kw)
+
+        przed = time.monotonic()
+        with mock.patch.object(k, "skopiuj_obok", zapamietaj):
+            self.kopiuj(self.k + "/zrodlo/plik.txt", self.k + "/cel")
+        self.assertEqual(len(przekazane), 1)
+        self.assertTrue(przed + k.LIMIT_KOPIOWANIA_S <= przekazane[0] <= time.monotonic() + k.LIMIT_KOPIOWANIA_S)
+
+    def test_limit_kopiowania_jest_krotszy_od_limitu_uslugi(self) -> None:
+        from danaco_diagnostic import serwer
+        self.assertLess(k.LIMIT_KOPIOWANIA_S, serwer.LIMIT_KOPIOWANIA_PLIKOW_S)
+
+    def test_przekroczony_termin_przerywa_przed_kopiowaniem(self) -> None:
+        with mock.patch.object(k, "LIMIT_KOPIOWANIA_S", -1):
+            self.assertEqual(self.kod(self.kopiuj, self.k + "/zrodlo", self.k + "/cel"), "limit-czasu")
+        self.assertEqual((os.listdir(self.cel), self.tymczasowe()), ([], []))
+
+    def test_termin_przekroczony_w_porownaniu_drzew_sprzata_plik_tymczasowy(self) -> None:
+        with mock.patch.object(k, "_na_innym_dysku", return_value=True), \
+                mock.patch("danaco_diagnostic.kosz_wpisy._odcisk", side_effect=TimeoutError()):
+            self.assertEqual(self.kod(self.przenies, self.k + "/zrodlo/katalog", self.k + "/cel"), "limit-czasu")
+        self.assertTrue((self.zrodlo / "katalog").exists())
+        self.assertEqual((os.listdir(self.cel), self.tymczasowe()), ([], []))
+
+    def test_termin_przekroczony_w_programie_cp_sprzata_plik_tymczasowy(self) -> None:
+        from danaco_diagnostic import kosz_wpisy
+        prawdziwe = kosz_wpisy._uruchom
+
+        def cp_trwa_za_dlugo(polecenie, limit):
+            if polecenie[0].endswith("/rm"):
+                return prawdziwe(polecenie, limit)
+            os.makedirs(polecenie[-1])
+            raise subprocess.TimeoutExpired(polecenie, limit)
+
+        with mock.patch("danaco_diagnostic.kosz_wpisy._uruchom", side_effect=cp_trwa_za_dlugo):
+            self.assertEqual(self.kod(self.kopiuj, self.k + "/zrodlo/katalog", self.k + "/cel"), "limit-czasu")
+        self.assertEqual((os.listdir(self.cel), self.tymczasowe()), ([], []))
+
+    def test_porownanie_drzew_respektuje_termin(self) -> None:
+        from danaco_diagnostic import kosz_wpisy
+        self.assertEqual(kosz_wpisy._odcisk(self.k + "/zrodlo")[0] > 3, True)
+        with self.assertRaises(TimeoutError):
+            kosz_wpisy._odcisk(self.k + "/zrodlo", time.monotonic() - 1)
 
 
 class TestWykonawcyKopiowania(PodstawaKopiowania):

@@ -39,6 +39,7 @@ MAKS_WPISOW_AKCJI = 100
 MAKS_ROZMIARY = 40
 LIMIT_KOPIOWANIA_S = 3600
 LIMIT_USUWANIA_S = 600
+LIMIT_SPRZATANIA_S = 60
 ZAPAS_MIEJSCA_B = 1024 ** 3
 WIEK_DOMYSLNY_MIN = 1440
 OKRES_CZYSZCZENIA_S = 86400
@@ -355,11 +356,14 @@ def przemianuj_bez_nadpisania(zrodlo: str, cel: str) -> None:
     os.rename(zrodlo, cel)
 
 
-def _odcisk(sciezka: str) -> tuple[int, int]:
-    """(liczba elementów, suma rozmiarów plików) drzewa; służy do wykrycia niepełnej kopii."""
+def _odcisk(sciezka: str, termin: float | None = None) -> tuple[int, int]:
+    """(liczba elementów, suma rozmiarów plików) drzewa; służy do wykrycia niepełnej kopii. Po `termin` (czas `time.monotonic()`)
+    przerywa przez `TimeoutError`."""
     liczba, suma = 0, 0
     stos = [sciezka]
     while stos:
+        if termin is not None and time.monotonic() > termin:
+            raise TimeoutError("porównanie drzew trwa zbyt długo")
         biezaca = stos.pop()
         st = os.lstat(biezaca)
         liczba += 1
@@ -371,41 +375,55 @@ def _odcisk(sciezka: str) -> tuple[int, int]:
     return liczba, suma
 
 
-def _uruchom(argumenty: list[str], limit_s: int) -> subprocess.CompletedProcess[bytes]:
+def _uruchom(argumenty: list[str], limit_s: float) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(argumenty, capture_output=True, timeout=limit_s, check=False, stdin=subprocess.DEVNULL, env=SRODOWISKO_POLECEN)
 
 
-def _usun_na_stale(sciezka: str) -> None:
+def _usun_na_stale(sciezka: str, limit_s: float = LIMIT_USUWANIA_S) -> None:
     if os.path.lexists(sciezka):
-        _uruchom(["/usr/bin/rm", "-rf", "--", sciezka], LIMIT_USUWANIA_S)
+        _uruchom(["/usr/bin/rm", "-rf", "--", sciezka], limit_s)
 
 
 def skopiuj_obok(zrodlo: str, katalog_docelowy: str, nazwa: str, *, czynnosc: str, prefiks: str, zniknelo: Callable[[], BladPliku],
-                 porownaj: bool = True, jeden_system: bool = False, limit_s: int = LIMIT_KOPIOWANIA_S) -> str:
+                 porownaj: bool = True, jeden_system: bool = False, termin: float | None = None, katalog_opis: str | None = None,
+                 po_kopii: Callable[[str], None] | None = None) -> str:
     """Kopia drzewa obok miejsca docelowego pod nazwą tymczasową (właściciel, prawa, czasy i atrybuty zachowane); zwraca jej
     ścieżkę. Kopiuje dopiero po sprawdzeniu miejsca; z `porownaj` po kopii porównuje drzewo ze źródłem (niepełna kopia to błąd),
-    z `jeden_system` nie wchodzi na inne systemy plików. `czynnosc` (np. „przywrócić”) trafia do komunikatu o braku miejsca."""
+    z `jeden_system` nie wchodzi na inne systemy plików. `czynnosc` (np. „przywrócić”) i `katalog_opis` (ścieżka do pokazania
+    zamiast `katalog_docelowy`, np. gdy ten jest ścieżką przez deskryptor) trafiają do komunikatów. Jeden `termin` (czas
+    `time.monotonic()`, domyślnie godzina od teraz) obejmuje liczenie rozmiaru, `cp` i porównanie drzew; po jego przekroczeniu
+    plik tymczasowy jest usuwany, a odmowa ma kod `limit-czasu`. `po_kopii` dostaje ścieżkę kopii przed porównaniem drzew."""
+    termin = time.monotonic() + LIMIT_KOPIOWANIA_S if termin is None else termin
+    if time.monotonic() > termin:
+        raise BladPliku("limit-czasu", f"Kopiowanie {nazwa} trwa zbyt długo.")
     st = os.lstat(zrodlo)
     widziane: set[tuple[int, int]] = set()
     potrzeba = zajetosc(st, widziane)
-    if stat.S_ISDIR(st.st_mode):
-        potrzeba += rozmiar_drzewa(zrodlo, time.monotonic() + limit_s, widziane)
+    try:
+        if stat.S_ISDIR(st.st_mode):
+            potrzeba += rozmiar_drzewa(zrodlo, termin, widziane)
+    except TimeoutError as blad:
+        raise BladPliku("limit-czasu", f"Kopiowanie {nazwa} trwa zbyt długo.") from blad
     wolne = os.statvfs(katalog_docelowy)
     if potrzeba + ZAPAS_MIEJSCA_B > wolne.f_bavail * wolne.f_frsize:
-        raise BladPliku("brak-miejsca", f"Za mało miejsca na dysku w {katalog_docelowy}, żeby {czynnosc} {nazwa}. Zwolnij miejsce i spróbuj jeszcze raz.")
+        raise BladPliku("brak-miejsca", f"Za mało miejsca na dysku w {katalog_opis or katalog_docelowy}, żeby {czynnosc} {nazwa}. Zwolnij miejsce i spróbuj jeszcze raz.")
     tymczasowy = os.path.join(katalog_docelowy, f"{prefiks}-{os.getpid()}-{secrets.token_hex(4)}")
     polecenie = ["/usr/bin/cp", "-a", "--reflink=auto", *(["--one-file-system"] if jeden_system else []), "--", zrodlo, tymczasowy]
     try:
-        wynik = _uruchom(polecenie, limit_s)
+        wynik = _uruchom(polecenie, max(1.0, termin - time.monotonic()))
         if not os.path.lexists(zrodlo):
             raise zniknelo()
-        if wynik.returncode != 0 or (porownaj and _odcisk(tymczasowy) != _odcisk(zrodlo)):
+        if wynik.returncode != 0:
             raise BladPliku("kopiowanie-nieudane", f"Nie udało się skopiować {nazwa}.")
-    except subprocess.TimeoutExpired as blad:
-        _usun_na_stale(tymczasowy)
-        raise BladPliku("kopiowanie-nieudane", f"Kopiowanie {nazwa} trwa zbyt długo.") from blad
+        if po_kopii is not None:
+            po_kopii(tymczasowy)
+        if porownaj and _odcisk(tymczasowy, termin) != _odcisk(zrodlo, termin):
+            raise BladPliku("kopiowanie-nieudane", f"Nie udało się skopiować {nazwa}.")
+    except (subprocess.TimeoutExpired, TimeoutError) as blad:
+        _usun_na_stale(tymczasowy, LIMIT_SPRZATANIA_S)
+        raise BladPliku("limit-czasu", f"Kopiowanie {nazwa} trwa zbyt długo.") from blad
     except BaseException:
-        _usun_na_stale(tymczasowy)
+        _usun_na_stale(tymczasowy, LIMIT_SPRZATANIA_S)
         raise
     return tymczasowy
 
