@@ -671,15 +671,23 @@ Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
   odstęp między pierwszą a ostatnią odsłoną (tylko wizyty z co najmniej dwiema stronami). Pomiar jest przyjmowany tylko z poprawnym `v`, liczbami zapisanymi cyframi (`[0-9]{1,12}`), nie później niż przerwa po końcu wizyty, w liczbie najwyżej `odsłony + 3` na wizytę i w sumie nie dłuższy niż wizyta z przerwą; pomiar z czasem większym od zera jest też dowodem przeglądarki, samo wejście `e=w&c=0` nim nie jest. Wpis, który nie daje się przetworzyć, jest pomijany i liczony w `bledne_wpisy`, nigdy nie wycofuje porcji.
 - **Roboty i ruch niebędący ludźmi** są liczone osobno. Rodzaj wizyty ustala jedna funkcja (`odwiedziny_klasyfikacja.ustal_robota`) przy
   każdej zmianie wizyty, przy uzupełnieniu lokalizacji i przy zmianie reguł, w tej kolejności: (1) **ruch wewnętrzny** — zakresy
-  prywatne, pętli zwrotnej, link-local i współdzielone, `adresy_wewnetrzne` oraz adresy udanych logowań właściciela z dziennika akcji
-  `logs/akcje-*.jsonl` (wygrywa ze wszystkim, nawet z robotem w User-Agent); (2) skaner (po ścieżkach `/.env`, `/wp-login.php` z błędem);
-  (3) robot z User-Agent (wyszukiwarki, SEO, sztuczna inteligencja, narzędzia, monitoring, podglądy; sam `Mozilla/5.0` to „inny robot”),
-  a robot wyszukiwarki jest potwierdzany odwrotnym DNS z pamięcią wyników (`niepotwierdzony` = podszywka); (4) **centrum danych** po numerze
-  ASN z bazy DB-IP Lite ASN (lista `sieci_centrow_danych.py`: chmury, hostingi, VPN, proxy, skanery internetu) — przeglądarka, która pobrała
-  też pliki CSS i JS strony albo wykonała skrypt pomiaru (kolumna `zasoby`), ma rodzaj „możliwy człowiek przez VPN”; (5) **prawdopodobny
-  automat** — przeglądarka z jedną odsłoną i bez pobranych plików CSS i JS (prawdziwa przeglądarka je pobiera; wyjątek to gość z
-  w pełni zapisanymi w pamięci podręcznej plikami, który nie wyśle nawet zapytania o ich ważność). Po zmianie reguł albo ustawień
-  zapisane wizyty z ostatnich 90 dni dostają nowy rodzaj, a ich dni są przeliczane; agregaty starszych dni zostają, bo nie mają już adresów.
+  prywatne, pętli zwrotnej, link-local i współdzielone, `adresy_wewnetrzne` (domyślnie tunel, adresy IPv4 pięciu serwerów Danaco i
+  trzy sieci IPv6 danaco-nexus i danaco-server; adresów IPv6 trzech pozostałych serwerów nie udało się odczytać) oraz adresy pełnych
+  logowań właściciela (wygrywa ze wszystkim, nawet z robotem w User-Agent); (2) skaner — po ścieżce (`/.env`, `/.aws/…`, `/wp-login.php`…)
+  niezależnie od statusu, bo aplikacja z odpowiedzią zastępczą oddaje 200; (3) robot z User-Agent (sam `Mozilla/5.0` to „inny robot”), a robot
+  wyszukiwarki jest potwierdzany odwrotnym DNS (`niepotwierdzony` = podszywka); (4) **centrum danych** po numerze ASN
+  (`sieci_centrow_danych.py`) — z dowodem przeglądarki ma rodzaj „możliwy człowiek przez VPN”; (5) **prawdopodobny automat** — wizyta z
+  najwyżej trzema odsłonami bez dowodu przeglądarki. Dowodem (kolumna `zasoby`) jest pobranie pliku CSS, JS, obrazu, fontu albo manifestu,
+  odpowiedź 304, nagłówki `Sec-Fetch-Dest: document` i `Sec-Fetch-Mode: navigate` w żądaniu strony albo pomiar z czasem większym od zera.
+  Wejścia bez odsyłacza spoza Polski i Unii, po których gość nie wrócił, trafiają do zestawienia „Ruch do sprawdzenia” (ludzie, bez wykluczania).
+- **Adresy właściciela**: każde pełne logowanie do diagnostyki (drugi krok kluczem albo kodem; samo hasło nie liczy się) dopisuje adres do
+  `dane/odwiedziny/adresy-wlasciciela.json` (0600, najwyżej 500 adresów, wpisy do 180 dni z czasem ostatniego logowania). Przy pierwszym
+  uruchomieniu zbieracz wczytuje jednorazowo wszystkie `logs/akcje-*.jsonl` (pliki do 64 MiB). Serwer naprawczy dołącza listę do zapytań o
+  odwiedziny wysyłanych drugiemu serwerowi, a ten dopisuje ją do swojego pliku (zbieracz drugiego serwera czyta ją w następnym przebiegu).
+  Adresy sieci komórkowych (Polkomtel, T-Mobile, P4, Orange) wykluczają tylko wizyty z okna ±1 dzień od logowania, bo ten sam adres dostają
+  różni ludzie. Opcja `pomijaj_adresy_logowania` wyłącza całość.
+- **Wersja zbierania** (`WERSJA_ZBIERANIA`, znacznik w `meta`): po jej zmianie pierwsze uruchomienie czyści wizyty, odsłony, agregaty i pozycje
+  plików i zbiera bazę od zera z dzienników Caddy (kilka–kilkanaście sekund); zostają Search Console, bazy lokalizacji i ustawienia.
 - **Lokalizacja**: bazy DB-IP Lite (miasto i ASN, CC BY 4.0, podpis „IP geolocation by DB-IP” na stronie) pobierane raz w miesiącu do
   `dane/odwiedziny/geo/` w osobnym wątku `odwiedziny-geolokalizacja` (pobranie trwa minuty i nie wstrzymuje zbierania); całe pobranie ma
   limit 15 minut, a rozpakowanie jest ograniczone do 2 GiB. Nowy plik jest sprawdzany i dopiero potem podmieniany, przy błędzie zostaje

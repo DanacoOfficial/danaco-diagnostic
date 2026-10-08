@@ -69,6 +69,7 @@ w `README.md` katalogu diagnostyki.
 | `odwiedziny.py` | statystyki odwiedzin w usłudze: wątek zbierania (dzienniki, Search Console), osobny wątek pobierania baz lokalizacji, zapytania obu serwerów (SSH) i ich scalanie | admin | tak |
 | `odwiedziny_zbieranie.py` | zbieranie z dzienników Caddy: wizyty, odsłony, błędy, roboty, skanery, pobrania plików CSS i JS strony, czas na stronie z żądań pomiaru `/_o`, maskowanie identyfikatorów w ścieżkach, przeklasyfikowanie zapisanych wizyt | admin | tak |
 | `odwiedziny_klasyfikacja.py` | rodzaj ruchu wizyty w jednym miejscu: ruch wewnętrzny (zakresy niepubliczne, adresy serwerów, adresy logowania właściciela), skaner, robot z nagłówka, centrum danych, prawdopodobny automat | admin | tak |
+| `adresy_wlasciciela.py` | plik z adresami pełnych logowań właściciela (zapis, odczyt, scalanie z drugiego serwera, jednorazowy import historii dzienników akcji) | admin | tak |
 | `sieci_centrow_danych.py` | numery ASN hostingów, chmur, VPN, proxy i skanerów internetu | admin | tak |
 | `odwiedziny_baza.py` | baza SQLite odwiedzin: schemat, dzienne agregaty, usuwanie wizyt z pełnym IP po 90 dniach | admin | tak |
 | `odwiedziny_zapytania.py` | zestawienia: przegląd (z poprzednim okresem i zestawieniem witryn), „teraz na stronach”, lista i szczegóły wizyt, witryny; scalanie wyników serwerów; nazwy po polsku | admin | tak |

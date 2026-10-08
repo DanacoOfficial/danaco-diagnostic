@@ -507,3 +507,12 @@ Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez w�
   wypadnie, o ile witryna nie ładuje `/_o.js`); „brak dziennika” oznacza, że witryna nie pojawiła się nigdy w dziennikach Caddy; agregaty dni starszych niż
   90 dni nie są zmieniane, bo nie mają już adresów IP. Przy okazji naprawiono wykres odwiedzin: po odświeżeniu widoku dymek przestawał działać, bo
   funkcje wykresu trzymały odwołanie do nieobecnego w dokumencie elementu.
+- 08.10.2026, funkcja A, druga runda poprawek po weryfikacji (gałąź `funkcja-odwiedziny-poprawki`): pomiar `/_o` czytany przez `re.fullmatch` na cyfrach
+  ASCII (wejście `c=%C2%B2` zatrzymywało zbieranie na zawsze), wyjątek przy jednym wpisie pomija wpis i nie wycofuje porcji; pomiar
+  przyjmowany tylko wiarygodny wobec wizyty, a `e=w&c=0` nie jest dowodem przeglądarki. Dowodem przeglądarki są też obraz, font, manifest,
+  304 i nagłówki `Sec-Fetch`; automat to wizyta z najwyżej trzema odsłonami bez dowodu; skaner po ścieżce także przy 200. Maskowanie
+  tokenów Nextcloud, ciągów mieszanych od 12 znaków i JWT z prefiksem `eyJ`. Adresy pełnych logowań w `adresy-wlasciciela.json` przekazywane drugiemu
+  serwerowi, import historii dzienników akcji, okno ±1 dzień dla sieci komórkowych, adresy IPv4 danaco-system, danaco-web i danaco-data z
+  `~/.ssh/config` (ich IPv6 nie udało się odczytać: SSH do danaco-web przekroczył czas). Pierwsze uruchomienie nowej wersji zbiera bazę od zera.
+  Indeks `wizyty(koniec)`, zestawienie witryn jednym zapytaniem, karta „Najważniejsze w tym okresie”, wyliczenie, kogo liczymy jako ludzi,
+  zwijane filtry na telefonie, zestawienie „Ruch do sprawdzenia”. Brak bramy Caddy dla `/_o` zapisany w README pomiaru.
