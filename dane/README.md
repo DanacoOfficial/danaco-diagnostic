@@ -24,6 +24,7 @@ i bazy lokalizacji adresów IP.
 | `odwiedziny/` | dane odwiedzin, prawa 0700 root (zawierają pełne adresy IP z ostatnich 90 dni) | instalator (katalog), usługa (zawartość) | tak |
 | `odwiedziny/odwiedziny.sqlite` | baza: wizyty i odsłony z pełnym adresem IP (90 dni), dzienne agregaty (bezterminowo), wyniki Search Console, pozycje odczytu dzienników; tryb WAL | usługa | tak |
 | `odwiedziny/odwiedziny.sqlite-wal`, `odwiedziny/odwiedziny.sqlite-shm` | pliki pomocnicze trybu WAL, znikają po zamknięciu bazy | SQLite | nie |
+| `odwiedziny/adresy-wlasciciela.json` | adresy pełnych logowań właściciela do diagnostyki (0600, najwyżej 500 adresów, przy każdym do 30 czasów logowań, do 180 dni): ich wizyty to ruch własny; drugi serwer dostaje listę w zapytaniach serwera naprawczego | usługa | tak |
 | `odwiedziny/geo/` | bazy lokalizacji DB-IP Lite (miasto, ASN), pobierane raz w miesiącu | usługa | tak |
 | `odwiedziny/geo/dbip-city-lite.mmdb`, `odwiedziny/geo/dbip-asn-lite.mmdb` | bieżące bazy (CC BY 4.0, „IP geolocation by DB-IP”, https://db-ip.com); poprzednia wersja zostaje do chwili podmiany | usługa | tak |
 | `odwiedziny/geo/geo-stan.json` | miesiąc ostatniej udanej aktualizacji, czas ostatniej próby i błąd | usługa | tak |

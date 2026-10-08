@@ -78,23 +78,59 @@
     return wynik;
   }
 
-  // Segment ścieżki w postaci UUID, długiego ciągu szesnastkowego albo losowego ciągu liter z cyframi bywa kluczem dostępu
-  // (np. /wynik/<uuid>), więc do pomiaru trafia jako ":id". Zwykłe adresy z małych liter, cyfr i myślników zostają bez zmian.
+  // Segment ścieżki zawierający UUID, ciąg co najmniej 16 znaków szesnastkowych (także po przedrostku) albo długi losowy ciąg
+  // base64url bywa kluczem dostępu (np. /wynik/<uuid>), więc do pomiaru trafia jako ":id". Zwykłe słowa połączone myślnikami
+  // zostają: o tokenie świadczy mieszanie wielkich i małych liter oraz cyfr, a nie sama długość. Te same reguły stosuje zbieracz.
+  var MIN_PRZEJSC_W_TOKENIE = 3;
+
+  function liczbaPrzejsc(ciag) {
+    var przejscia = 0;
+    for (var i = 1; i < ciag.length; i++) {
+      var poprzedni = ciag.charAt(i - 1);
+      var znak = ciag.charAt(i);
+      if (!/[A-Za-z0-9]/.test(poprzedni) || !/[A-Za-z0-9]/.test(znak)) {
+        continue;
+      }
+      if ((/[a-z]/.test(poprzedni) && /[A-Z0-9]/.test(znak)) || (/[A-Z]/.test(poprzedni) && /[0-9]/.test(znak)) || (/[0-9]/.test(poprzedni) && /[A-Za-z]/.test(znak))) {
+        przejscia++;
+      }
+    }
+    return przejscia;
+  }
+
+  function ciagWygladaNaToken(ciag) {
+    return /[0-9]/.test(ciag) && /[A-Z_]/.test(ciag) && liczbaPrzejsc(ciag) >= MIN_PRZEJSC_W_TOKENIE;
+  }
+
+  function ciagMieszanyWygladaNaToken(ciag) {
+    return ciag.length >= 12 && /[A-Z]/.test(ciag) && /[a-z]/.test(ciag) && /[0-9]/.test(ciag);
+  }
+
   function wygladaNaIdentyfikator(segment) {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(segment) ||
-      /^[0-9a-f]{16,}$/i.test(segment) ||
+      /[0-9a-f]{16,}/i.test(segment) ||
       (/^[A-Za-z0-9_]{16,}$/.test(segment) && /[0-9]/.test(segment) && /[A-Za-z]/.test(segment)) ||
-      (/^[A-Za-z0-9_-]{22,}$/.test(segment) && /[0-9]/.test(segment) && /[A-Z_]/.test(segment));
+      (segment.match(/[A-Za-z0-9_-]{20,}/g) || []).some(ciagWygladaNaToken) ||
+      (segment.match(/[A-Za-z0-9]+/g) || []).some(ciagMieszanyWygladaNaToken);
+  }
+
+  // Segment po /s/, /index.php/s/ i /public.php/dav/files/ (udostępnienia Nextcloud) to zawsze klucz dostępu.
+  function poPrefiksieTokenu(segmenty, i) {
+    if (i >= 1 && segmenty[i - 1] === "s" && (i === 1 || segmenty[i - 2] === "" || segmenty[i - 2] === "index.php")) {
+      return true;
+    }
+    return i >= 4 && segmenty[i - 3] === "public.php" && segmenty[i - 2] === "dav" && segmenty[i - 1] === "files";
   }
 
   function sciezkaBezIdentyfikatorow(sciezka) {
     var segmenty = sciezka.split("/");
+    var wynik = segmenty.slice();
     for (var i = 0; i < segmenty.length; i++) {
-      if (wygladaNaIdentyfikator(segmenty[i])) {
-        segmenty[i] = ":id";
+      if (segmenty[i] && (wygladaNaIdentyfikator(segmenty[i]) || poPrefiksieTokenu(segmenty, i))) {
+        wynik[i] = ":id";
       }
     }
-    return segmenty.join("/");
+    return wynik.join("/");
   }
 
   function stronaPomijana() {

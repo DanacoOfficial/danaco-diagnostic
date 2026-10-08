@@ -15,6 +15,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from . import adresy_wlasciciela as modul_adresow
 from . import odwiedziny_zapytania as zapytania
 from .dziennik import dziennik
 from .geolokalizacja import AktualizacjaGeolokalizacji, Geolokalizacja
@@ -31,8 +32,8 @@ NAKLADKA = "/usr/local/sbin/danaco-diagnostic"
 LIMIT_ZDALNY_S = 45
 WAZNOSC_PODRECZNA_S = 15.0
 MAKS_PODRECZNYCH = 64
-NAZWY_ZAPYTAN = ("witryny", "przeglad", "wizyty", "wizyta", "google")
-ZAPYTANIA_SERWEROW = ("witryny", "przeglad", "wizyty", "wizyta")
+NAZWY_ZAPYTAN = ("witryny", "przeglad", "wizyty", "wizyta", "teraz", "google")
+ZAPYTANIA_SERWEROW = ("witryny", "przeglad", "wizyty", "wizyta", "teraz")
 LICENCJA_GEOLOKALIZACJI = "IP geolocation by DB-IP"
 
 
@@ -60,7 +61,7 @@ class Odwiedziny:
             return
         self._baza = Baza(ustawienia.katalog_odwiedzin)
         self._geo = Geolokalizacja(ustawienia.katalog_odwiedzin / "geo") if ustawienia.odwiedziny.geolokalizacja else None
-        self._zbieracz = Zbieracz(self._baza, ustawienia.odwiedziny, self._geo, self._zegar)
+        self._zbieracz = Zbieracz(self._baza, ustawienia.odwiedziny, self._geo, self._zegar, katalog_logow=ustawienia.katalog_logow)
         if ustawienia.odwiedziny.search_console is not None:
             self._pobieranie_gsc = Pobieranie(self._baza, ustawienia.odwiedziny.search_console, zegar=self._zegar)
         self._watek = threading.Thread(target=self._petla, name="odwiedziny", daemon=True)
@@ -124,9 +125,14 @@ class Odwiedziny:
         sasiad = ustawienia.sasiad(serwer)
         if sasiad is None or not sasiad.ssh:
             raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście.")
-        polecenie = ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, "odwiedziny", nazwa, json.dumps(parametry, ensure_ascii=False)]))
+        if ustawienia.odwiedziny.pomijaj_adresy_logowania:
+            # Drugi serwer nie ma logowań we własnym dzienniku, więc dostaje adresy właściciela przy zapytaniu i dopisuje je do swojego pliku.
+            parametry = {**parametry, "adresy_wlasciciela": modul_adresow.wczytaj(ustawienia.katalog_odwiedzin)}
+        # Parametry idą pierwszym wierszem standardowego wejścia: argumenty widać w dzienniku sudo i na liście procesów, a zawierają adresy właściciela i frazy z filtrów.
+        polecenie = ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, "odwiedziny", nazwa, "-"]))
+        wejscie = (json.dumps(parametry, ensure_ascii=False) + "\n").encode("utf-8")
         try:
-            wynik = subprocess.run(polecenie, capture_output=True, timeout=LIMIT_ZDALNY_S, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL, check=False)
+            wynik = subprocess.run(polecenie, input=wejscie, capture_output=True, timeout=LIMIT_ZDALNY_S, env=SRODOWISKO_POLECEN, check=False)
         except (OSError, subprocess.TimeoutExpired) as blad:
             raise BladAkcji("serwer-niedostepny", f"Serwer {serwer} nie odpowiedział na czas.") from blad
         try:
@@ -191,6 +197,8 @@ class Odwiedziny:
             wynik = zapytania.scal_przeglad(wyniki)
         elif nazwa == "wizyty":
             wynik = zapytania.scal_wizyty(wyniki, parametry["strona"], parametry["na_stronie"])
+        elif nazwa == "teraz":
+            wynik = zapytania.scal_teraz(wyniki)
         else:
             wynik = zapytania.scal_witryny(wyniki)
             wynik["geolokalizacja"] = self._stan_geolokalizacji()
@@ -229,6 +237,8 @@ def wykonaj_na_bazie(ustawienia: Ustawienia, nazwa: str, parametry: dict[str, An
             return zapytania.przeglad(polaczenie, zapytania.normalizuj(parametry, teraz), teraz, ustawienia.odwiedziny.retencja_dni)
         if nazwa == "wizyty":
             return zapytania.wizyty(polaczenie, zapytania.normalizuj(parametry, teraz), ustawienia.serwer)
+        if nazwa == "teraz":
+            return zapytania.teraz_na_stronach(polaczenie, zapytania.normalizuj(parametry, teraz), teraz, ustawienia.serwer)
         if nazwa == "wizyta":
             numer = parametry.get("id")
             if isinstance(numer, bool) or not isinstance(numer, (int, str)) or not str(numer).isdigit():
@@ -251,4 +261,6 @@ def pusty_wynik_dla(ustawienia: Ustawienia, nazwa: str, parametry: dict[str, Any
     if nazwa == "witryny":
         return zapytania.puste_witryny(ustawienia.serwer, powod)
     normalne = zapytania.normalizuj(parametry, time.time())
+    if nazwa == "teraz":
+        return zapytania.puste_teraz(powod)
     return zapytania.pusty_przeglad(normalne["od"], normalne["do"], powod) if nazwa == "przeglad" else zapytania.puste_wizyty(powod)

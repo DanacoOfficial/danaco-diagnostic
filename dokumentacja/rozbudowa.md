@@ -494,6 +494,39 @@ Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez w�
   „connection quota exceeded” tenanta przy jednoczesnym starcie); na obu serwerach `[blksnap] diffStorageMinimum = 20971520`
   w `/etc/veeam/veeam.ini`, moduł przeładowany. Do zrobienia w portalu OVH: rozsunąć harmonogramy, włączyć ponowienia.
   W toku: poprawki odwiedzin (druga runda), G (ponowna weryfikacja), F (poprawki po weryfikacji), pomiar B (czeka na `/haslo`).
+- 07.10.2026, funkcja A, poprawki po weryfikacji statystyk (gałąź `funkcja-odwiedziny-poprawki`): centra danych rozpoznawane po numerach
+  ASN z bazy DB-IP Lite ASN (`sieci_centrow_danych.py`, lista uzupełniona o sieci widoczne w prawdziwych danych) zamiast wzorca nazwy firmy;
+  jedna funkcja `odwiedziny_klasyfikacja.ustal_robota` rozstrzyga rodzaj ruchu: ruch wewnętrzny (zakresy niepubliczne, ustawienie
+  `odwiedziny.adresy_wewnetrzne` z adresami serwerów Danaco, adresy udanych logowań właściciela, opcja `pomijaj_adresy_logowania`), skaner, robot z
+  nagłówka (sam `Mozilla/5.0` to robot), centrum danych, prawdopodobny automat (jedna odsłona bez plików CSS i JS). Zapisane wizyty są raz
+  przeklasyfikowane po zmianie reguł lub ustawień. Kampanie `gclid`/`gbraid`/`wbraid` (Google Ads), `fbclid`, `msclkid` i odsyłacz aplikacji Google z
+  Androida; maskowanie tokenów w ścieżkach (ciąg szesnastkowy po przedrostku, długi base64url) w zbieraczu i w `o.js`; `/` i `/index.html` scalone;
+  zestawienia stron i błędów sortowane po odsłonach; `incremental_vacuum` dokończone; skracanie WAL ponawiane do skutku bez czekania na czytnika;
+  pamięć agentów czyszczona po retencji; czas na stronie z żądań `/_o`. Zakładka: „Teraz na stronach”, zestawienie witryn, zmiana względem
+  poprzedniego okresu i jego przebieg na wykresie, eksport CSV listy wizyt i zestawień, informacja „brak dziennika dla tej witryny”. Decyzje agenta:
+  „prawdopodobny automat” wynika z samej liczby odsłon i plików (gość z pełną pamięcią podręczną przeglądarki bez żadnego zapytania o pliki też tak
+  wypadnie, o ile witryna nie ładuje `/_o.js`); „brak dziennika” oznacza, że witryna nie pojawiła się nigdy w dziennikach Caddy; agregaty dni starszych niż
+  90 dni nie są zmieniane, bo nie mają już adresów IP. Przy okazji naprawiono wykres odwiedzin: po odświeżeniu widoku dymek przestawał działać, bo
+  funkcje wykresu trzymały odwołanie do nieobecnego w dokumencie elementu.
+- 08.10.2026, funkcja A, druga runda poprawek po weryfikacji (gałąź `funkcja-odwiedziny-poprawki`): pomiar `/_o` czytany przez `re.fullmatch` na cyfrach
+  ASCII (wejście `c=%C2%B2` zatrzymywało zbieranie na zawsze), wyjątek przy jednym wpisie pomija wpis i nie wycofuje porcji; pomiar
+  przyjmowany tylko wiarygodny wobec wizyty, a `e=w&c=0` nie jest dowodem przeglądarki. Dowodem przeglądarki są też obraz, font, manifest,
+  304 i nagłówki `Sec-Fetch`; automat to wizyta z najwyżej trzema odsłonami bez dowodu; skaner po ścieżce także przy 200. Maskowanie
+  tokenów Nextcloud, ciągów mieszanych od 12 znaków i JWT z prefiksem `eyJ`. Adresy pełnych logowań w `adresy-wlasciciela.json` przekazywane drugiemu
+  serwerowi, import historii dzienników akcji, okno ±1 dzień dla sieci komórkowych, adresy IPv4 danaco-system, danaco-web i danaco-data z
+  `~/.ssh/config` (ich IPv6 nie udało się odczytać: SSH do danaco-web przekroczył czas). Pierwsze uruchomienie nowej wersji zbiera bazę od zera.
+  Indeks `wizyty(koniec)`, zestawienie witryn jednym zapytaniem, karta „Najważniejsze w tym okresie”, wyliczenie, kogo liczymy jako ludzi,
+  zwijane filtry na telefonie, zestawienie „Ruch do sprawdzenia”. Brak bramy Caddy dla `/_o` zapisany w README pomiaru.
+- 08.10.2026, funkcja A, trzecia runda poprawek (gałąź `funkcja-odwiedziny-poprawki`): parametry zapytania do drugiego serwera idą pierwszym
+  wierszem standardowego wejścia (`odwiedziny <zestawienie> -`), nie argumentem polecenia, bo argumenty trafiają do dziennika sudo i na listę
+  procesów (adresy właściciela, filtry `ip` i `q`). Adresy właściciela mają listę czasów logowań (do 30 na adres), okno ±1 dzień dla sieci
+  komórkowych liczone wokół każdego z nich, a adres z logowaniami w odstępie 3 dni jest stały (Orange ma też łącza stacjonarne). Aplikacja
+  właściciela (`NexusDesktop/`, `Claude/`, `/api/auth/me` na `danaco-nexus.pl`) to ruch własny. Do sieci centrów danych dopisano GTT, Level 3,
+  Solid Systems, aurologic, Quintex, Internet Archive, AviationAI, Charles River, Miteflux oraz centra danych i łącza zagraniczne China Unicom i
+  China Telecom (numery ASN sprawdzone w bazie DB-IP Lite ASN; całych krajowych sieci Chinanet i China169 nie dopisano). Adres z więcej niż 6
+  przeglądarkami w godzinę oraz wizyta z 150 odsłonami (albo 40 w tempie ponad 10 na minutę) to automat. Pomiar `/_o` dla wizyty jednej strony
+  może wyprzedzić jej żądanie najwyżej o 5 minut. Wpisy dziennika z czasem nieskończonym, z przyszłości (ponad godzinę) i sprzed 2000 roku są
+  pomijane. Wersja zbierania 3: baza zbierana od zera przy pierwszym uruchomieniu.
 - 08.10.2026 ok. 01:01 UTC, sesja `3c30ede6` (e-kancelaria): wydanie `e042a68` (gałąź `funkcja-alarmy-zewnetrzne`) na obu
   serwerach przez przedsionek (42/42, `--bez-przegladarki`): kontrole aplikacji z `dane/kontrole/*.json` (alarmy obszaru
   `kontrola`), push od razu dla alarmów stron i kontroli, powiadomienie „wraca do normy”. Żywe `ustawienia.json` obu serwerów

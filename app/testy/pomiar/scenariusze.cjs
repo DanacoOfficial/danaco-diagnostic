@@ -239,11 +239,20 @@ async function scenariuszStronPomijanychIIdentyfikatorow(przegladarka) {
   await pauza(200);
   await strona.evaluate(() => history.pushState({}, "", "/przepisy/kodeks-cywilny-2026/art-10"));
   await pauza(200);
+  await strona.evaluate(() => history.pushState({}, "", "/api/strony/sklep-i-katalog-produktow/podglad/1790767275.5x7Ze3Fyoe18jlgS-DBEGhhywhT8V5o0/"));
+  await pauza(200);
+  await strona.evaluate(() => history.pushState({}, "", "/chmura/remote.php/dav/files/nexus-a4452b3a6781469f96353df116f0e333/"));
+  await pauza(200);
+  await strona.evaluate(() => history.pushState({}, "", "/aktualnosci/jak-wybrac-program-do-ksiegowosci-2026-roku"));
+  await pauza(200);
   p = zapis.wywolania.map(parametry).filter((x) => x.e === "w");
   wynik("UUID w ścieżce zastąpiony przez :id", p[1] && p[1].s === "/wynik/:id", p[1] && p[1].s);
   wynik("token i ciąg szesnastkowy w ścieżce zastąpione przez :id, poprzednik też bez identyfikatora",
     p[2] && p[2].s === "/s/:id/:id" && p[2].r === `danaco-nexus.pl:${zapis.port}/wynik/:id`, p[2] && p[2].s + " r=" + p[2].r);
   wynik("zwykły adres z cyframi i myślnikami bez zmian", p[3] && p[3].s === "/przepisy/kodeks-cywilny-2026/art-10", p[3] && p[3].s);
+  wynik("token z kropką i myślnikiem oraz ciąg szesnastkowy po przedrostku zastąpione przez :id, zwykłe słowa z myślnikami bez zmian",
+    p[4] && p[4].s === "/api/strony/sklep-i-katalog-produktow/podglad/:id/" && p[5] && p[5].s === "/chmura/remote.php/dav/files/:id/"
+    && p[6] && p[6].s === "/aktualnosci/jak-wybrac-program-do-ksiegowosci-2026-roku", [4, 5, 6].map((i) => p[i] && p[i].s).join(" | "));
   wynik("strony pomijane i identyfikatory: bez błędów", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }

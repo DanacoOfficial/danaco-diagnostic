@@ -51,12 +51,18 @@ GEO_MIASTA = {
     "91.200.0.0/14": {"city": {"names": {"en": "Warsaw"}}, "country": {"iso_code": "PL"}},
     "8.8.8.0/24": {"city": {"names": {"en": "Mountain View"}}, "country": {"iso_code": "US"}},
     "66.249.64.0/19": {"city": {"names": {"en": "Mountain View"}}, "country": {"iso_code": "US"}},
+    "45.32.0.0/16": {"city": {"names": {"en": "Frankfurt am Main"}}, "country": {"iso_code": "DE"}},
+    "74.125.0.0/16": {"city": {"names": {"en": "Dublin"}}, "country": {"iso_code": "IE"}},
+    "185.10.0.0/16": {"city": {"names": {"en": "Prague"}}, "country": {"iso_code": "CZ"}},
 }
 GEO_ASN = {
     "5.39.0.0/16": {"autonomous_system_number": 16276, "autonomous_system_organization": "OVH SAS"},
     "91.200.0.0/14": {"autonomous_system_number": 5617, "autonomous_system_organization": "Orange Polska Spolka Akcyjna"},
     "8.8.8.0/24": {"autonomous_system_number": 7922, "autonomous_system_organization": "Comcast Cable Communications, LLC"},
     "66.249.64.0/19": {"autonomous_system_number": 15169, "autonomous_system_organization": "Google LLC"},
+    "45.32.0.0/16": {"autonomous_system_number": 20473, "autonomous_system_organization": "The Constant Company, LLC"},
+    "74.125.0.0/16": {"autonomous_system_number": 43515, "autonomous_system_organization": "Google Ireland Limited"},
+    "185.10.0.0/16": {"autonomous_system_number": 58215, "autonomous_system_organization": "Omniline Investment s.r.o."},
 }
 POCZATEK = 1791000000  # 2026-10-03 03:20:00 UTC
 
@@ -75,6 +81,11 @@ def linia(t: float, ip: str = "91.201.1.1", host: str = "example.pl", uri: str =
         "resp_headers": {"Content-Type": [typ]} if typ else {},
     }
     return json.dumps(wpis, ensure_ascii=False).encode("utf-8") + b"\n"
+
+
+def czlowiek(t: float, ip: str = "91.201.1.1", host: str = "example.pl", agent: str = CHROME, **argumenty: Any) -> tuple[bytes, bytes]:
+    """Odsłona razem z pobraniem pliku CSS strony: wizyta przeglądarki, która wczytała stronę naprawdę, a nie skryptu z nagłówkiem przeglądarki."""
+    return linia(t, ip=ip, host=host, agent=agent, **argumenty), linia(t, ip=ip, host=host, agent=agent, uri="/styl.css", typ="text/css")
 
 
 def dopisz(sciezka: Path, *linie: bytes) -> None:
@@ -138,7 +149,7 @@ class PodstawaOdwiedzin(PrzypadekZKatalogiem):
         self.geolokalizacje.append(geo)
         return geo
 
-    def zbieracz(self, baza: Baza | None = None, geo: Geolokalizacja | None = None, rozwiaz: Any = None, **pola: Any) -> Zbieracz:
+    def zbieracz(self, baza: Baza | None = None, geo: Geolokalizacja | None = None, rozwiaz: Any = None, katalog_logow: Path | None = None, **pola: Any) -> Zbieracz:
         # Bez podanego rozwiązywacza testy nie odpytują prawdziwego DNS.
-        argumenty: dict[str, Any] = {"zegar": self.zegar, "rozwiaz": rozwiaz or (lambda ip: None)}
+        argumenty: dict[str, Any] = {"zegar": self.zegar, "rozwiaz": rozwiaz or (lambda ip: None), "katalog_logow": katalog_logow}
         return Zbieracz(baza or self.baza(), self.ustawienia(**pola), geo, **argumenty)

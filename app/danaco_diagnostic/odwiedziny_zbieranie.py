@@ -2,25 +2,29 @@
 
 Wizyta to ten sam adres IP, ten sam User-Agent i ta sama witryna z przerwami krótszymi niż `przerwa_wizyty_min`.
 Odsłona to żądanie GET dokumentu HTML zakończone sukcesem (2xx albo 304); zasoby statyczne, odpowiedzi API i
-żądania pomiaru z witryn (ścieżka `/_o`, część B) nie są odsłonami. Odpowiedzi 4xx i 5xx są liczone osobno jako błędy.
+żądania pomiaru z witryn (ścieżka `/_o`) nie są odsłonami, ale z pomiaru liczy się rzeczywisty czas na stronie. Odpowiedzi 4xx i 5xx są liczone osobno jako błędy.
 Wizyty bez odsłon (same błędy) tworzą skanery i błędne odnośniki; liczą się jako ruch robotów albo jako błędy.
 """
 
 import fnmatch
+import hashlib
 import json
 import re
+import sqlite3
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlsplit
 
+from . import adresy_wlasciciela as modul_adresow
 from . import agenci as modul_agentow
 from . import dzienniki_caddy as dzienniki
+from . import odwiedziny_klasyfikacja as klasyfikacja
 from . import zrodla_ruchu
 from .dziennik import dziennik
 from .geolokalizacja import Geolokalizacja
-from .odwiedziny_baza import Baza, dzien_z_czasu, oznacz_do_przeliczenia, przelicz_zalegle, usun_stare_wizyty
+from .odwiedziny_baza import Baza, dzien_z_czasu, oznacz_do_przeliczenia, przelicz_zalegle, skroc_wal, usun_stare_wizyty
 from .ustawienia import Odwiedziny
 from .weryfikacja_robotow import Rozwiazywacz, nazwa_w_domenie, rozwiaz_dns, rozwiaz_wiele
 
@@ -33,22 +37,51 @@ MAKS_OTWARTYCH_WIZYT = 20000
 MAKS_AGENTOW_W_PAMIECI = 20000
 PORCJA_WERYFIKACJI_DNS = 120
 PORCJA_UZUPELNIANIA_GEO = 5000
+PORCJA_PRZEKLASYFIKOWANIA = 5000
+# Zmiana tej liczby powoduje jednorazowe zebranie bazy od zera: stare wizyty mogą mieć niezamaskowane ścieżki i dawny rodzaj ruchu.
+WERSJA_ZBIERANIA = "3"
+WYBOR_DO_KLASYFIKACJI = (
+    "SELECT w.id AS id, w.ip AS ip, w.asn AS asn, w.odslon AS odslon, w.zasoby AS zasoby, w.skaner AS skaner, w.poczatek AS poczatek, "
+    "w.koniec AS koniec, w.aplikacja AS aplikacja, w.rotacja_przegladarek AS rotacja_przegladarek, "
+    "w.witryna AS witryna, w.robot AS robot, w.rodzaj_robota AS rodzaj_robota, a.robot AS robot_agenta, a.rodzaj_robota AS rodzaj_agenta "
+    "FROM wizyty w JOIN agenci a ON a.id = w.agent_id"
+)
 ODSTEP_CZYSZCZENIA_S = 6 * 3600
 WAZNOSC_DNS_S = 30 * 86400
-# Ścieżka żądań pomiaru z witryn (część B): nie jest odsłoną ani błędem; tu dopisze się obsługę dokładnego czasu na stronie.
+# Ścieżka żądań pomiaru z witryn (skrypt `app/pomiar/o.js`): nie jest odsłoną ani błędem, niesie czas widoczności strony.
 PREFIKS_POMIARU = "/_o"
+WERSJA_FORMATU_POMIARU = "1"
+IDENTYFIKATOR_ODSLONY = re.compile(r"[a-z0-9]{1,32}")
+LICZBA_POMIARU = re.compile(r"[0-9]{1,12}")
+MAKS_CZAS_ODSLONY_MS = 2 * 3600 * 1000
+TOLERANCJA_POCZATKU_POMIARU_S = 60
+# Pomiar czasu wizyty jednej strony nie może sięgać dalej niż kilka minut po jej żądaniu: dłuższą wizytę tworzą kolejne strony.
+DOPUSZCZALNY_CZAS_PO_OSTATNIEJ_ODSLONIE_S = 300
+# Aplikacja właściciela odpytuje ten adres o stan logowania; przeglądarka, która go odpytała, jest zalogowana, a nie jest przypadkowym gościem.
+SCIEZKA_SESJI_APLIKACJI = "/api/auth/me"
+HOST_APLIKACJI_WLASCICIELA = "danaco-nexus.pl"
+OKNO_ROTACJI_PRZEGLADAREK_S = 3600
+MAKS_PRZEGLADAREK_Z_ADRESU = 6
+MAKS_PRZEGLADAREK_Z_ADRESU_MOBILNEGO = 20
+# Znacznik czasu wpisu z przyszłości (lub sprzed ery internetu) jest błędem dziennika i nie może przesuwać stanu zbierania.
+TOLERANCJA_CZASU_Z_PRZYSZLOSCI_S = 3600
+NAJWCZESNIEJSZY_CZAS_WPISU = 946684800
+PLIKI_INDEKSU = ("index.html", "index.htm")
 PREFIKSY_NIE_DOKUMENTOW = ("/_next/", "/_nuxt/", "/api/", "/static/", "/assets/", "/.well-known/", "/silnik/", "/wp-json/")
 ROZSZERZENIA_DOKUMENTOW = ("", ".html", ".htm", ".php", ".aspx")
 TYPY_DOKUMENTOW = ("text/html", "application/xhtml")
 TYPY_ZASOBOW_STRONY = ("text/css", "text/javascript", "application/javascript")
 ROZSZERZENIA_ZASOBOW_STRONY = (".css", ".js", ".mjs")
+TYPY_DOWODOW_PRZEGLADARKI = (*TYPY_ZASOBOW_STRONY, "image/", "font/", "application/font", "application/x-font", "application/manifest+json", "application/vnd.ms-fontobject")
+ROZSZERZENIA_DOWODOW_PRZEGLADARKI = (
+    *ROZSZERZENIA_ZASOBOW_STRONY, ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg", ".ico", ".bmp", ".woff", ".woff2", ".ttf", ".otf", ".webmanifest",
+)
+NAGLOWKI_NAWIGACJI_PRZEGLADARKI = "document|navigate"
 SKANER = re.compile(
     r"^/(\.env|\.git|\.svn|\.aws|\.ssh|\.ds_store|wp-(admin|login|content|includes|json)|wordpress|xmlrpc\.php|phpmyadmin|pma/|myadmin|"
     r"cgi-bin|vendor/phpunit|boaform|actuator|solr/|manager/html|admin\.php|setup\.php|eval-stdin\.php|server-status|\.vscode|"
     r"config\.(php|json|yml|yaml)|backup|owa/|ecp/|hudson|jenkins)", re.IGNORECASE,
 )
-NAZWA_SKANERA = "Skaner podatności"
-
 GRUPA_WITRYNY = "witryny"
 GRUPA_USLUGI = "uslugi"
 GRUPA_TESTOWE = "testowe"
@@ -65,23 +98,52 @@ def grupa_witryny(host: str, etap: str | None, ustawienia: Odwiedziny) -> str:
 
 
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
-CIAG_SZESNASTKOWY = re.compile(r"^[0-9a-f]{16,}$", re.IGNORECASE)
+CIAG_SZESNASTKOWY = re.compile(r"[0-9a-f]{16,}", re.IGNORECASE)
 CIAG_LOSOWY = re.compile(r"^[A-Za-z0-9_]{16,}$")
-CIAG_BASE64 = re.compile(r"^[A-Za-z0-9_-]{22,}$")
-TOKEN_JWT = re.compile(r"^[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$")
+CIAG_BASE64 = re.compile(r"[A-Za-z0-9_-]{20,}")
+PRZEJSCIE_ZNAKOW = re.compile(r"(?<=[a-z])(?=[A-Z0-9])|(?<=[A-Z])(?=[0-9])|(?<=[0-9])(?=[A-Za-z])")
+MIN_PRZEJSC_W_TOKENIE = 3
+TOKEN_JWT = re.compile(r"^eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$")
+CIAG_ALFANUMERYCZNY = re.compile(r"[A-Za-z0-9]+")
+MIN_DLUGOSC_MIESZANEGO_TOKENU = 12
+# Segment po tych ścieżkach to zawsze klucz dostępu (udostępnienia Nextcloud: `/s/<token>`, `/index.php/s/<token>`, `/public.php/dav/files/<token>`).
 ADRES_EMAIL = re.compile(r"[^@/\s]@[^@/\s]+\.[A-Za-z]{2,}")
 ZNACZNIK_IDENTYFIKATORA = ":id"
 
 
+def _ciag_tokenu(ciag: str) -> bool:
+    """Ciąg base64url długi jak token: cyfry i wielkie litery wymieszane z małymi, a nie zwykłe słowa połączone myślnikami."""
+    if not (any(z.isdigit() for z in ciag) and any(z.isupper() or z == "_" for z in ciag)):
+        return False
+    return sum(len(PRZEJSCIE_ZNAKOW.findall(kawalek)) for kawalek in re.split(r"[-_]", ciag)) >= MIN_PRZEJSC_W_TOKENIE
+
+
+def _mieszany_token(ciag: str) -> bool:
+    return len(ciag) >= MIN_DLUGOSC_MIESZANEGO_TOKENU and any(z.isupper() for z in ciag) and any(z.islower() for z in ciag) and any(z.isdigit() for z in ciag)
+
+
+def _po_prefiksie_tokenu(segmenty: list[str], i: int) -> bool:
+    """Czy segment `i` stoi tuż po prefiksie, po którym zawsze następuje klucz dostępu."""
+    if i >= 1 and segmenty[i - 1] == "s" and (i == 1 or i == 2 and segmenty[0] == "" or segmenty[i - 2] in ("", "index.php")):
+        return True
+    return i >= 4 and segmenty[i - 3:i] == ["public.php", "dav", "files"]
+
+
 def wyglada_na_identyfikator(segment: str) -> bool:
-    """Segment ścieżki będący UUID, długim ciągiem szesnastkowym albo losowym (litery z cyframi) bywa kluczem dostępu;
-    token JWT i adres e-mail (np. w linku wypisania z listy) to dane, których statystyki nie mogą przechowywać."""
+    """Segment ścieżki zawierający UUID, ciąg co najmniej 16 znaków szesnastkowych (także po przedrostku, np.
+    `nexus-a4452b3a…`) albo ciąg co najmniej 20 znaków base64url wyglądający na losowy bywa kluczem dostępu; token JWT
+    i adres e-mail (np. w linku wypisania z listy) to dane, których statystyki nie mogą przechowywać.
+
+    Zwykłe słowa połączone myślnikami (`sklep-i-katalog-produktow`) zostają: o tokenie świadczy mieszanie wielkich i małych
+    liter oraz cyfr, a nie sama długość.
+    """
     ma_cyfre = any(z.isdigit() for z in segment)
     ma_litere = any(z.isalpha() for z in segment)
     return bool(
-        UUID.match(segment) or CIAG_SZESNASTKOWY.match(segment)
+        UUID.match(segment) or CIAG_SZESNASTKOWY.search(segment)
         or (CIAG_LOSOWY.match(segment) and ma_cyfre and ma_litere)
-        or (CIAG_BASE64.match(segment) and ma_cyfre and any(z.isupper() or z == "_" for z in segment))
+        or any(_ciag_tokenu(ciag) for ciag in CIAG_BASE64.findall(segment))
+        or any(_mieszany_token(ciag) for ciag in CIAG_ALFANUMERYCZNY.findall(segment))
         or TOKEN_JWT.match(segment) or ADRES_EMAIL.search(segment)
     )
 
@@ -93,7 +155,11 @@ def sciezka_zadania(uri: str) -> str:
         sciezka = unquote(sciezka, errors="replace")
     except ValueError:
         pass
-    segmenty = [ZNACZNIK_IDENTYFIKATORA if wyglada_na_identyfikator(s) else s for s in sciezka.split("/")]
+    czesci = sciezka.split("/")
+    segmenty = [ZNACZNIK_IDENTYFIKATORA if s and (wyglada_na_identyfikator(s) or _po_prefiksie_tokenu(czesci, i)) else s for i, s in enumerate(czesci)]
+    if len(segmenty) > 1 and segmenty[-1].lower() in PLIKI_INDEKSU:
+        # `/` i `/index.html` to ta sama strona, więc w zestawieniach mają być jedną pozycją.
+        segmenty[-1] = ""
     return ("/".join(segmenty) or "/")[:MAKS_DLUGOSC_SCIEZKI]
 
 
@@ -115,6 +181,13 @@ def czy_zasob_strony(sciezka: str, typ_tresci: str) -> bool:
     return sciezka.rsplit("/", 1)[-1].lower().endswith(ROZSZERZENIA_ZASOBOW_STRONY)
 
 
+def czy_dowod_przegladarki(sciezka: str, typ_tresci: str) -> bool:
+    """Plik, który pobiera przeglądarka ładująca stronę, a nie skrypt: CSS, JS, obraz, font albo manifest; bez typu odpowiedzi (np. 304) rozstrzyga rozszerzenie."""
+    if typ_tresci:
+        return typ_tresci.startswith(TYPY_DOWODOW_PRZEGLADARKI)
+    return sciezka.rsplit("/", 1)[-1].lower().endswith(ROZSZERZENIA_DOWODOW_PRZEGLADARKI)
+
+
 @dataclass
 class Sesja:
     id: int
@@ -134,9 +207,15 @@ class Sesja:
     wiersze_bledow: int = 0
     robot: str | None = None
     rodzaj_robota: str | None = None
+    robot_agenta: klasyfikacja.Ruch | None = None
     skaner: int = 0
-    firma: str | None = None
+    aplikacja: int = 0
+    rotacja_przegladarek: int = 0
+    asn: int | None = None
     zasoby: bool = False
+    pomiary: dict[str, int] = field(default_factory=dict)
+    pomiar_ms: int = 0
+    pomiar_n: int = 0
     zrodlo_typ: str = ""
     zrodlo: str = ""
     dzien_poczatku: str = ""
@@ -152,12 +231,13 @@ class Statystyki:
     nowe_wizyty: int = 0
     pominiete_wiersze: int = 0
     pominiete_hosty: int = 0
+    bledne_wpisy: int = 0
     czas_s: float = 0.0
     zakonczono_wczytywanie: bool = False
     pierwsze_wczytywanie: bool = False
 
     def dodaj(self, inne: "Statystyki") -> None:
-        for pole in ("pliki", "wiersze", "wpisy", "odslony", "bledy", "nowe_wizyty", "pominiete_wiersze", "pominiete_hosty"):
+        for pole in ("pliki", "wiersze", "wpisy", "odslony", "bledy", "nowe_wizyty", "pominiete_wiersze", "pominiete_hosty", "bledne_wpisy"):
             setattr(self, pole, getattr(self, pole) + getattr(inne, pole))
 
 
@@ -170,15 +250,22 @@ class StanPlikow:
 
 class Zbieracz:
     def __init__(self, baza: Baza, ustawienia: Odwiedziny, geolokalizacja: Geolokalizacja | None = None,
-                 zegar: Callable[[], float] = time.time, rozwiaz: Rozwiazywacz = rozwiaz_dns) -> None:
+                 zegar: Callable[[], float] = time.time, rozwiaz: Rozwiazywacz = rozwiaz_dns, katalog_logow: Path | None = None) -> None:
         self.baza = baza
         self.ustawienia = ustawienia
         self.geolokalizacja = geolokalizacja
         self._zegar = zegar
         self._rozwiaz = rozwiaz
+        self._katalog_logow = katalog_logow
+        self._wlasna = klasyfikacja.SiecWlasna.z_ustawien(ustawienia.adresy_wewnetrzne)
+        self._adresy_wlasciciela: dict[str, list[float]] = {}
+        self._wal_do_skrocenia = False
         self.przerwa_s = ustawienia.przerwa_wizyty_min * 60
         self.otwarte: dict[tuple[str, str, int], Sesja] = {}
         self._agenci: dict[str, int] = {}
+        self._zalogowane: dict[tuple[str, str, int], int] = {}
+        self._sygnaly_wlasciciela: dict[str, int] = {}
+        self._sygnaly_do_zapisu: list[tuple[str, int]] = []
         self._dns: dict[str, tuple[str, bool]] = {}
         self._do_weryfikacji: set[str] = set()
         self._znane_witryny: set[str] = set()
@@ -200,10 +287,14 @@ class Zbieracz:
         self._znane_witryny = dzienniki.witryny_z_konfiguracji(self.ustawienia.konfiguracje_caddy)
         pierwsze = self._meta("historia_wczytana") is None
         wynik.pierwsze_wczytywanie = pierwsze
+        self._zbierz_od_zera_po_zmianie_wersji()
+        self._przeklasyfikuj_po_zmianie_regul()
+        self._odswiez_adresy_wlasciciela()
         pliki = self._pliki_do_przetworzenia()
         for _, sciezka, odcisk in pliki:
             wynik.dodaj(self._przetworz_plik(sciezka, odcisk))
             wynik.pliki += 1
+        self._zapisz_sygnaly_wlasciciela()
         self._zapisz_witryny()
         if self.geolokalizacja is not None:
             self.geolokalizacja.otworz()
@@ -214,8 +305,14 @@ class Zbieracz:
             if self._zegar() - self.ostatnie_czyszczenie >= ODSTEP_CZYSZCZENIA_S:
                 usunieto = usun_stare_wizyty(self.baza.polaczenie, self._zegar(), self.ustawienia.retencja_dni)
                 self.ostatnie_czyszczenie = self._zegar()
+                # Agenci bez wizyt zniknęli z bazy, a zapamiętany identyfikator wskazywałby nieistniejący wiersz.
+                self._agenci.clear()
                 if usunieto:
+                    self._wal_do_skrocenia = True
                     dziennik.info(f"odwiedziny: usunięto {usunieto} wizyt starszych niż {self.ustawienia.retencja_dni} dni (agregaty zostają)")
+            if self._wal_do_skrocenia:
+                # Czytnik trzymający bazę blokuje skrócenie, więc próba wraca w kolejnych przebiegach, aż się uda.
+                self._wal_do_skrocenia = not skroc_wal(self.baza.polaczenie)
             if pierwsze:
                 self._ustaw_meta("historia_wczytana", str(int(self._zegar())))
                 wynik.zakonczono_wczytywanie = True
@@ -305,6 +402,9 @@ class Zbieracz:
         self.baza.polaczenie.rollback()
         self.otwarte.clear()
         self._agenci.clear()
+        self._zalogowane.clear()
+        self._sygnaly_wlasciciela.clear()
+        self._sygnaly_do_zapisu.clear()
         self._zmienione.clear()
         self._nowe_wiersze.clear()
         self._dni.clear()
@@ -323,10 +423,19 @@ class Zbieracz:
             if self._znane_witryny and wpis.host not in self._znane_witryny:
                 wynik.pominiete_hosty += 1
                 continue
+            if not NAJWCZESNIEJSZY_CZAS_WPISU <= wpis.t <= self._zegar() + TOLERANCJA_CZASU_Z_PRZYSZLOSCI_S:
+                wynik.pominiete_wiersze += 1
+                continue
             wynik.wpisy += 1
             self._maks_t = max(self._maks_t, wpis.t)
             self._etapy[wpis.host] = etap
-            self._przetworz_wpis(wpis, wynik)
+            try:
+                self._przetworz_wpis(wpis, wynik)
+            except (sqlite3.Error, OSError):
+                raise
+            except Exception as blad:  # noqa: BLE001 — jeden niepoprawny wpis nie może zatrzymać zbierania na zawsze
+                wynik.bledne_wpisy += 1
+                dziennik.blad_zrodla("odwiedziny-wpis", blad)
         if len(self.otwarte) > MAKS_OTWARTYCH_WIZYT:
             granica = self._maks_t - self.przerwa_s
             self.otwarte = {k: s for k, s in self.otwarte.items() if s.koniec >= granica}
@@ -337,6 +446,12 @@ class Zbieracz:
     def _przetworz_wpis(self, wpis: dzienniki.Wpis, wynik: Statystyki) -> None:
         sciezka = sciezka_zadania(wpis.uri)
         if sciezka == PREFIKS_POMIARU or sciezka.startswith(PREFIKS_POMIARU + "/"):
+            self._zanotuj_pomiar(wpis)
+            return
+        if sciezka == SCIEZKA_SESJI_APLIKACJI and (wpis.host == HOST_APLIKACJI_WLASCICIELA or wpis.host.endswith("." + HOST_APLIKACJI_WLASCICIELA)):
+            # Strona pyta o stan logowania u każdego gościa; zalogowanego wskazuje dopiero odpowiedź udana (bez sesji jest 401).
+            if 200 <= wpis.status < 300:
+                self._zanotuj_sprawdzenie_logowania(wpis)
             return
         udane_pobranie = wpis.metoda == "GET" and (200 <= wpis.status < 300 or wpis.status == 304)
         if wpis.status >= 400 and wpis.metoda != "OPTIONS":
@@ -344,12 +459,14 @@ class Zbieracz:
         elif udane_pobranie and czy_dokument(sciezka, wpis.typ_tresci):
             blad = False
         else:
-            if udane_pobranie and czy_zasob_strony(sciezka, wpis.typ_tresci):
+            if (udane_pobranie and czy_dowod_przegladarki(sciezka, wpis.typ_tresci)) or (wpis.metoda == "GET" and wpis.status == 304):
                 self._zanotuj_zasob_strony(wpis, int(wpis.t))
             return
         agent = modul_agentow.rozpoznaj(wpis.agent)
         agent_id = self._id_agenta(wpis.agent, agent)
         t = int(wpis.t)
+        if agent.robot is not None and agent.robot.rodzaj == modul_agentow.RODZAJ_RUCH_WEWNETRZNY:
+            self._zanotuj_sygnal_wlasciciela(wpis.ip, t)
         sesja = self.otwarte.get((wpis.host, wpis.ip, agent_id))
         if sesja is not None and not (sesja.poczatek - self.przerwa_s <= t <= sesja.koniec + self.przerwa_s):
             sesja = None
@@ -359,13 +476,18 @@ class Zbieracz:
         self._zmienione[sesja.id] = sesja
         sesja.koniec = max(sesja.koniec, t)
         sesja.poczatek = min(sesja.poczatek, t)
+        if not sesja.aplikacja and self._sprawdzono_logowanie(wpis.host, wpis.ip, agent_id, t):
+            sesja.aplikacja = 1
+            self._ustal_rodzaj(sesja)
+        if SKANER.match(sciezka) and not sesja.skaner:
+            # Aplikacja z odpowiedzią zastępczą oddaje 200 także dla `/.env`, więc skanera poznaje się po ścieżce, a nie po statusie.
+            sesja.skaner = 1
+            self._ustal_rodzaj(sesja)
+        if not sesja.zasoby and (wpis.status == 304 or (not blad and wpis.sec_fetch == NAGLOWKI_NAWIGACJI_PRZEGLADARKI)):
+            sesja.zasoby = True
         if blad:
             sesja.bledow += 1
             wynik.bledy += 1
-            if SKANER.match(sciezka) and wpis.status >= 400:
-                sesja.skaner = 1
-                if sesja.robot is None or sesja.rodzaj_robota == modul_agentow.RODZAJ_INNY:
-                    sesja.robot, sesja.rodzaj_robota = NAZWA_SKANERA, modul_agentow.RODZAJ_SKANER
             if sesja.wiersze_bledow < MAKS_WIERSZY_BLEDOW_NA_WIZYTE:
                 sesja.wiersze_bledow += 1
                 self._nowe_wiersze.append((sesja.id, t, sciezka, wpis.status, 1))
@@ -380,56 +502,196 @@ class Zbieracz:
         sesja.wyjscie = sciezka
         sesja.pierwsza_odslona = t if sesja.pierwsza_odslona is None else min(sesja.pierwsza_odslona, t)
         sesja.ostatnia_odslona = t if sesja.ostatnia_odslona is None else max(sesja.ostatnia_odslona, t)
+        self._ustal_rodzaj(sesja)
         if sesja.wiersze_odslon < MAKS_WIERSZY_ODSLON_NA_WIZYTE:
             sesja.wiersze_odslon += 1
             self._nowe_wiersze.append((sesja.id, t, sciezka, wpis.status, 0))
+
+    def _ustal_rodzaj(self, sesja: Sesja) -> None:
+        """Rodzaj ruchu otwartej wizyty (robot, ruch własny, centrum danych, przeglądarka bez zasobów) po każdej jej zmianie."""
+        ruch = klasyfikacja.ustal_robota(
+            ip=sesja.ip, asn=sesja.asn, odslon=sesja.odslon, zasoby=sesja.zasoby, skaner=bool(sesja.skaner), robot_agenta=sesja.robot_agenta,
+            wlasna=self._wlasna, adresy_wlasciciela=self._adresy_wlasciciela, poczatek=sesja.poczatek, koniec=sesja.koniec,
+            aplikacja=bool(sesja.aplikacja), rotacja_przegladarek=bool(sesja.rotacja_przegladarek),
+        )
+        sesja.robot, sesja.rodzaj_robota = ruch if ruch is not None else (None, None)
+
+    def _otwarta_sesja(self, wpis: dzienniki.Wpis) -> Sesja | None:
+        tekst = wpis.agent[:500]
+        agent_id = self._agenci.get(tekst)
+        if agent_id is None:
+            # Pamięć agentów jest czyszczona po usunięciu starych wizyt, a otwarta wizyta może należeć do agenta spoza niej.
+            wiersz = self.baza.polaczenie.execute("SELECT id FROM agenci WHERE tekst = ?", (tekst,)).fetchone()
+            if wiersz is None:
+                return None
+            agent_id = self._agenci[tekst] = int(wiersz["id"])
+        return self.otwarte.get((wpis.host, wpis.ip, agent_id))
 
     def _zanotuj_zasob_strony(self, wpis: dzienniki.Wpis, t: int) -> None:
         """Przeglądarka, która pobrała też pliki CSS i JS strony, wczytała ją naprawdę; z sieci centrum danych to możliwy człowiek przez VPN.
 
         Zasoby nie zakładają wizyt ani nie wydłużają ich: liczy się tylko pobranie w obrębie wizyty, którą otworzył dokument.
         """
-        agent_id = self._agenci.get(wpis.agent[:500])
-        sesja = self.otwarte.get((wpis.host, wpis.ip, agent_id)) if agent_id is not None else None
+        sesja = self._otwarta_sesja(wpis)
         if sesja is None or sesja.zasoby or not (sesja.poczatek - self.przerwa_s <= t <= sesja.koniec + self.przerwa_s):
             return
+        self._oznacz_zasoby(sesja)
+
+    def _oznacz_zasoby(self, sesja: Sesja) -> None:
         sesja.zasoby = True
         self._zmienione[sesja.id] = sesja
-        if sesja.rodzaj_robota == modul_agentow.RODZAJ_CENTRUM_DANYCH:
-            ruch = modul_agentow.ruch_z_centrum_danych(sesja.firma, True)
-            if ruch is not None:
-                sesja.robot, sesja.rodzaj_robota = ruch
+        self._ustal_rodzaj(sesja)
+
+    def _zanotuj_pomiar(self, wpis: dzienniki.Wpis) -> None:
+        """Żądanie `/_o` ze skryptu pomiaru: największy zmierzony czas każdej odsłony (identyfikator `i`) dolicza się do wizyty.
+
+        Pomiar zakłada się tylko dla wpisu zgodnego z formatem i wiarygodnego wobec wizyty, którą otworzył dokument: nie dłuższego
+        niż wizyta (z przerwą), nie liczniejszego niż jej strony i nie przychodzącego długo po jej końcu. Samo wejście `e=w` z czasem 0
+        niczego nie dowodzi, więc nie zmienia rodzaju wizyty; dowodem przeglądarki jest dopiero pomiar z czasem większym od zera.
+        """
+        if not 200 <= wpis.status < 300:
+            return
+        parametry = parse_qs(urlsplit(wpis.uri).query)
+
+        def pole(nazwa: str) -> str:
+            return (parametry.get(nazwa) or [""])[0]
+
+        identyfikator, czas_tekst = pole("i"), pole("c")
+        if pole("v") != WERSJA_FORMATU_POMIARU or not IDENTYFIKATOR_ODSLONY.fullmatch(identyfikator) or not LICZBA_POMIARU.fullmatch(czas_tekst):
+            return
+        czas_ms = min(int(czas_tekst), MAKS_CZAS_ODSLONY_MS)
+        sesja = self._otwarta_sesja(wpis)
+        if sesja is None:
+            return
+        zapas_s = self._zapas_pomiaru_s(sesja)
+        if wpis.t > sesja.koniec + zapas_s or wpis.t - czas_ms / 1000 < sesja.poczatek - TOLERANCJA_POCZATKU_POMIARU_S:
+            return
+        if czas_ms == 0 and pole("e") != "k":
+            return
+        if identyfikator not in sesja.pomiary and len(sesja.pomiary) >= max(sesja.odslon, 1) + 3:
+            return
+        poprzedni = sesja.pomiary.get(identyfikator, 0)
+        if czas_ms <= poprzedni:
+            return
+        if sesja.pomiar_ms - poprzedni + czas_ms > (sesja.koniec - sesja.poczatek + zapas_s) * 1000:
+            return
+        if not sesja.zasoby:
+            self._oznacz_zasoby(sesja)
+        sesja.pomiary[identyfikator] = czas_ms
+        sesja.pomiar_ms, sesja.pomiar_n = sum(sesja.pomiary.values()), len(sesja.pomiary)
+        self._zmienione[sesja.id] = sesja
+
+    def _zapas_pomiaru_s(self, sesja: Sesja) -> int:
+        """Czas, o jaki pomiar może wyprzedzić ostatnie żądanie wizyty: wizyta jednej strony ma tylko kilka minut, wizyta wielu stron przerwę wizyty."""
+        return min(self.przerwa_s, DOPUSZCZALNY_CZAS_PO_OSTATNIEJ_ODSLONIE_S) if sesja.odslon <= 1 else self.przerwa_s
+
+    def _zanotuj_sprawdzenie_logowania(self, wpis: dzienniki.Wpis) -> None:
+        """Zapytanie o stan logowania nie jest odsłoną ani błędem; wizyta, w której padło, jest ruchem zalogowanego, czyli własnym."""
+        agent_id = self._id_agenta(wpis.agent, modul_agentow.rozpoznaj(wpis.agent))
+        t = int(wpis.t)
+        klucz = (wpis.host, wpis.ip, agent_id)
+        if len(self._zalogowane) >= MAKS_OTWARTYCH_WIZYT:
+            self._zalogowane.clear()
+        self._zalogowane[klucz] = t
+        self._zanotuj_sygnal_wlasciciela(wpis.ip, t)
+        sesja = self.otwarte.get(klucz)
+        if sesja is not None and not sesja.aplikacja and sesja.poczatek - self.przerwa_s <= t <= sesja.koniec + self.przerwa_s:
+            sesja.aplikacja = 1
+            self._zmienione[sesja.id] = sesja
+            self._ustal_rodzaj(sesja)
+
+    def _zanotuj_sygnal_wlasciciela(self, ip: str, t: int) -> None:
+        """Adres, z którego działa aplikacja właściciela albo jego zalogowana przeglądarka, jest jego adresem w tej chwili.
+
+        Czas trafia do pliku adresów właściciela tak jak logowanie do diagnostyki, więc reguła okna wokół logowania i reguła
+        adresu stałego obejmują też wizyty tego adresu bez sygnału (ta sama osoba na innej stronie albo przed zalogowaniem).
+        """
+        if not self.ustawienia.pomijaj_adresy_logowania or self._wlasna.zawiera(ip):
+            return
+        ostatni = self._sygnaly_wlasciciela.get(ip)
+        if ostatni is not None and abs(t - ostatni) < modul_adresow.SCALANIE_LOGOWAN_S:
+            return
+        if len(self._sygnaly_wlasciciela) >= MAKS_OTWARTYCH_WIZYT:
+            self._sygnaly_wlasciciela.clear()
+        self._sygnaly_wlasciciela[ip] = t
+        self._sygnaly_do_zapisu.append((ip, t))
+
+    def _zapisz_sygnaly_wlasciciela(self) -> None:
+        if not self._sygnaly_do_zapisu:
+            return
+        sygnaly, self._sygnaly_do_zapisu = self._sygnaly_do_zapisu, []
+        try:
+            for ip, t in sygnaly:
+                modul_adresow.dopisz(self.baza.katalog, ip, t)
+        except OSError as blad:
+            dziennik.blad_zrodla("odwiedziny-adresy-wlasciciela", blad)
+            return
+        self._odswiez_adresy_wlasciciela()
+
+    def _sprawdzono_logowanie(self, host: str, ip: str, agent_id: int, t: int) -> bool:
+        zapamietane = self._zalogowane.get((host, ip, agent_id))
+        return zapamietane is not None and abs(t - zapamietane) <= self.przerwa_s
+
+    def _sprawdz_rotacje_przegladarek(self, sesja: Sesja, t: int) -> None:
+        """Adres, z którego w ciągu godziny przyszło wiele różnych nagłówków przeglądarki, to jeden automat, a nie wielu ludzi."""
+        polaczenie = self.baza.polaczenie
+        wiersze = polaczenie.execute(
+            "SELECT w.id AS id, w.agent_id AS agent_id, w.rotacja_przegladarek AS rotacja FROM wizyty w JOIN agenci a ON a.id = w.agent_id "
+            "WHERE w.ip = ? AND w.poczatek BETWEEN ? AND ? AND a.robot IS NULL", (sesja.ip, t - OKNO_ROTACJI_PRZEGLADAREK_S, t + OKNO_ROTACJI_PRZEGLADAREK_S),
+        ).fetchall()
+        prog = MAKS_PRZEGLADAREK_Z_ADRESU_MOBILNEGO if sesja.asn in klasyfikacja.ASN_MOBILNE else MAKS_PRZEGLADAREK_Z_ADRESU
+        if len({w["agent_id"] for w in wiersze}) <= prog:
+            return
+        w_pamieci = {s.id: s for s in (*self.otwarte.values(), *self._zmienione.values())}
+        w_bazie = []
+        for wiersz in wiersze:
+            otwarta = w_pamieci.get(wiersz["id"])
+            if otwarta is not None:
+                if not otwarta.rotacja_przegladarek:
+                    otwarta.rotacja_przegladarek = 1
+                    self._zmienione[otwarta.id] = otwarta
+                    self._ustal_rodzaj(otwarta)
+            elif not wiersz["rotacja"]:
+                w_bazie.append(wiersz["id"])
+        dni = set()
+        for poczatek in range(0, len(w_bazie), 500):
+            porcja = w_bazie[poczatek:poczatek + 500]
+            znaki = ",".join("?" * len(porcja))
+            polaczenie.execute(f"UPDATE wizyty SET rotacja_przegladarek = 1 WHERE id IN ({znaki})", porcja)
+            for wiersz in polaczenie.execute(f"{WYBOR_DO_KLASYFIKACJI} WHERE w.id IN ({znaki})", porcja).fetchall():
+                if self._zapisz_rodzaj(wiersz, wiersz["asn"]):
+                    dni.add((dzien_z_czasu(wiersz["poczatek"]), wiersz["witryna"]))
+        oznacz_do_przeliczenia(polaczenie, dni)
 
     def _nowa_sesja(self, wpis: dzienniki.Wpis, agent: modul_agentow.Agent, agent_id: int, t: int) -> Sesja:
         lokalizacja = self.geolokalizacja.szukaj(wpis.ip) if self.geolokalizacja is not None and self.geolokalizacja.dostepna else None
         typ_zrodla, zrodlo = zrodla_ruchu.zrodlo(wpis.odsylacz, wpis.uri, wpis.host)
         robot = agent.robot
         weryfikacja = self._weryfikacja_z_pamieci(wpis.ip, robot.domeny) if robot is not None and robot.domeny else None
-        nazwa_robota, rodzaj_robota = (robot.nazwa, robot.rodzaj) if robot else (None, None)
-        if robot is None and lokalizacja is not None:
-            # Pobrania CSS i JS przychodzą po dokumencie, więc wizyta zaczyna jako ruch z centrum danych, a `_zanotuj_zasob_strony` to poprawia.
-            ruch = modul_agentow.ruch_z_centrum_danych(lokalizacja.firma, False)
-            if ruch is not None:
-                nazwa_robota, rodzaj_robota = ruch
+        sesja = Sesja(
+            id=0, witryna=wpis.host, ip=wpis.ip, agent_id=agent_id, poczatek=t, koniec=t, zrodlo_ustawione=False,
+            robot_agenta=(robot.nazwa, robot.rodzaj) if robot else None, asn=lokalizacja.asn if lokalizacja else None,
+            zrodlo_typ=typ_zrodla, zrodlo=zrodlo, dzien_poczatku=dzien_z_czasu(t),
+        )
+        # Pobrania CSS i JS przychodzą po dokumencie, więc wizyta zaczyna jako ruch bez zasobów, a `_oznacz_zasoby` to poprawia.
+        self._ustal_rodzaj(sesja)
         kolumny = (
             wpis.host, t, t, wpis.ip, agent_id,
             lokalizacja.kraj if lokalizacja else None, lokalizacja.miasto if lokalizacja else None,
             lokalizacja.asn if lokalizacja else None, lokalizacja.firma if lokalizacja else None, 1 if lokalizacja else 0,
             zrodla_ruchu.jezyk(wpis.jezyk), typ_zrodla, zrodlo,
-            nazwa_robota, rodzaj_robota, weryfikacja,
+            sesja.robot, sesja.rodzaj_robota, weryfikacja,
         )
         kursor = self.baza.polaczenie.execute(
             "INSERT INTO wizyty (witryna, poczatek, koniec, ip, agent_id, kraj, miasto, asn, firma, geo, jezyk, zrodlo_typ, zrodlo, robot, rodzaj_robota, weryfikacja) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", kolumny,
         )
-        sesja = Sesja(
-            id=int(kursor.lastrowid or 0), witryna=wpis.host, ip=wpis.ip, agent_id=agent_id, poczatek=t, koniec=t, zrodlo_ustawione=False,
-            robot=nazwa_robota, rodzaj_robota=rodzaj_robota, firma=lokalizacja.firma if lokalizacja else None, zrodlo_typ=typ_zrodla, zrodlo=zrodlo,
-            dzien_poczatku=dzien_z_czasu(t),
-        )
+        sesja.id = int(kursor.lastrowid or 0)
         self.otwarte[(wpis.host, wpis.ip, agent_id)] = sesja
         if robot is not None and robot.domeny and weryfikacja is None:
             self._do_weryfikacji.add(wpis.ip)
+        if robot is None:
+            self._sprawdz_rotacje_przegladarek(sesja, t)
         return sesja
 
     def _id_agenta(self, tekst: str, agent: modul_agentow.Agent) -> int:
@@ -460,9 +722,11 @@ class Zbieracz:
         if self._zmienione:
             polaczenie.executemany(
                 "UPDATE wizyty SET poczatek = ?, koniec = ?, odslon = ?, bledow = ?, wejscie = ?, wyjscie = ?, pierwsza_odslona = ?, ostatnia_odslona = ?, "
-                "wiersze_odslon = ?, wiersze_bledow = ?, robot = ?, rodzaj_robota = ?, skaner = ?, zasoby = ?, zrodlo_typ = ?, zrodlo = ? WHERE id = ?",
+                "wiersze_odslon = ?, wiersze_bledow = ?, robot = ?, rodzaj_robota = ?, skaner = ?, zasoby = ?, zrodlo_typ = ?, zrodlo = ?, "
+                "pomiar_ms = ?, pomiar_n = ?, aplikacja = ?, rotacja_przegladarek = ? WHERE id = ?",
                 [(s.poczatek, s.koniec, s.odslon, s.bledow, s.wejscie, s.wyjscie, s.pierwsza_odslona, s.ostatnia_odslona, s.wiersze_odslon,
-                  s.wiersze_bledow, s.robot, s.rodzaj_robota, s.skaner, int(s.zasoby), s.zrodlo_typ, s.zrodlo, s.id) for s in self._zmienione.values()],
+                  s.wiersze_bledow, s.robot, s.rodzaj_robota, s.skaner, int(s.zasoby), s.zrodlo_typ, s.zrodlo, s.pomiar_ms, s.pomiar_n, s.aplikacja, s.rotacja_przegladarek, s.id)
+                 for s in self._zmienione.values()],
             )
             for s in self._zmienione.values():
                 self._dni.add((dzien_z_czasu(s.poczatek), s.witryna))
@@ -544,8 +808,11 @@ class Zbieracz:
             return
         with self.baza.blokada:
             polaczenie = self.baza.polaczenie
-            wiersze = polaczenie.execute("SELECT id, ip, poczatek, witryna, robot, zasoby FROM wizyty WHERE geo = 0 LIMIT ?", (PORCJA_UZUPELNIANIA_GEO,)).fetchall()
+            wiersze = polaczenie.execute(
+                f"{WYBOR_DO_KLASYFIKACJI} WHERE w.geo = 0 LIMIT ?", (PORCJA_UZUPELNIANIA_GEO,),
+            ).fetchall()
             dni = set()
+            asn_wizyt: dict[int, int | None] = {}
             for wiersz in wiersze:
                 lokalizacja = geo.szukaj(wiersz["ip"])
                 if lokalizacja is None:
@@ -554,12 +821,117 @@ class Zbieracz:
                     "UPDATE wizyty SET kraj = ?, miasto = ?, asn = ?, firma = ?, geo = 1 WHERE id = ?",
                     (lokalizacja.kraj, lokalizacja.miasto, lokalizacja.asn, lokalizacja.firma, wiersz["id"]),
                 )
-                ruch = modul_agentow.ruch_z_centrum_danych(lokalizacja.firma, bool(wiersz["zasoby"])) if wiersz["robot"] is None else None
-                if ruch is not None:
-                    polaczenie.execute("UPDATE wizyty SET robot = ?, rodzaj_robota = ? WHERE id = ?", (*ruch, wiersz["id"]))
+                asn_wizyt[wiersz["id"]] = lokalizacja.asn
+                self._zapisz_rodzaj(wiersz, lokalizacja.asn)
                 dni.add((dzien_z_czasu(wiersz["poczatek"]), wiersz["witryna"]))
             oznacz_do_przeliczenia(polaczenie, dni)
             polaczenie.commit()
+            for sesja in self.otwarte.values():
+                if sesja.id in asn_wizyt:
+                    sesja.asn = asn_wizyt[sesja.id]
+
+    # --- rodzaj ruchu zapisanych wizyt ---------------------------------------------------------
+
+    def _zapisz_rodzaj(self, wiersz: sqlite3.Row, asn: int | None) -> bool:
+        """Ustala rodzaj ruchu zapisanej wizyty i zapisuje go, gdy się zmienił; True, gdy wizyta zmieniła rodzaj."""
+        agent = (wiersz["robot_agenta"], wiersz["rodzaj_agenta"]) if wiersz["robot_agenta"] is not None else None
+        ruch = klasyfikacja.ustal_robota(
+            ip=wiersz["ip"], asn=asn, odslon=wiersz["odslon"], zasoby=bool(wiersz["zasoby"]), skaner=bool(wiersz["skaner"]), robot_agenta=agent,
+            wlasna=self._wlasna, adresy_wlasciciela=self._adresy_wlasciciela, poczatek=wiersz["poczatek"], koniec=wiersz["koniec"],
+            aplikacja=bool(wiersz["aplikacja"]), rotacja_przegladarek=bool(wiersz["rotacja_przegladarek"]),
+        )
+        nowy = ruch if ruch is not None else (None, None)
+        if nowy == (wiersz["robot"], wiersz["rodzaj_robota"]):
+            return False
+        self.baza.polaczenie.execute("UPDATE wizyty SET robot = ?, rodzaj_robota = ? WHERE id = ?", (*nowy, wiersz["id"]))
+        return True
+
+    def _przeklasyfikuj(self, warunek: str, argumenty: tuple[object, ...]) -> int:
+        """Ponownie ustala rodzaj ruchu wizyt spełniających warunek, partiami; dni zmienionych wizyt idą do przeliczenia agregatów."""
+        zmieniono = 0
+        ostatni_id = 0
+        while True:
+            with self.baza.blokada:
+                polaczenie = self.baza.polaczenie
+                wiersze = polaczenie.execute(
+                    f"{WYBOR_DO_KLASYFIKACJI} WHERE w.id > ? AND ({warunek}) ORDER BY w.id LIMIT ?", (ostatni_id, *argumenty, PORCJA_PRZEKLASYFIKOWANIA),
+                ).fetchall()
+                if not wiersze:
+                    return zmieniono
+                dni = set()
+                for wiersz in wiersze:
+                    if self._zapisz_rodzaj(wiersz, wiersz["asn"]):
+                        zmieniono += 1
+                        dni.add((dzien_z_czasu(wiersz["poczatek"]), wiersz["witryna"]))
+                oznacz_do_przeliczenia(polaczenie, dni)
+                polaczenie.commit()
+            ostatni_id = wiersze[-1]["id"]
+
+    def _zbierz_od_zera_po_zmianie_wersji(self) -> None:
+        """Po zmianie wersji zbierania baza powstaje od nowa z dzienników (wizyty, odsłony, agregaty i pozycje plików); zostają Search Console i ustawienia.
+
+        Wizyty zapisane starszą wersją mogą mieć niezamaskowane ścieżki i dawny rodzaj ruchu, a dzienniki Caddy są pełniejszym źródłem niż baza.
+        """
+        with self.baza.blokada:
+            if self._meta("wersja_zbierania") == WERSJA_ZBIERANIA:
+                return
+            polaczenie = self.baza.polaczenie
+            for tabela in ("odslony", "wizyty", "agenci", "agregaty", "dni_do_przeliczenia", "pliki_dziennikow", "dns_roboty", "witryny"):
+                polaczenie.execute(f"DELETE FROM {tabela}")
+            polaczenie.execute("DELETE FROM meta WHERE klucz IN ('historia_wczytana', 'klasyfikacja', 'ostatni_cykl')")
+            polaczenie.commit()
+            polaczenie.execute("PRAGMA incremental_vacuum").fetchall()
+            self._ustaw_meta("wersja_zbierania", WERSJA_ZBIERANIA)
+        self.otwarte.clear()
+        self._agenci.clear()
+        self._zalogowane.clear()
+        self._sygnaly_wlasciciela.clear()
+        self._sygnaly_do_zapisu.clear()
+        self._dns.clear()
+        self._do_weryfikacji.clear()
+        self._zmienione.clear()
+        self._nowe_wiersze.clear()
+        self._dni.clear()
+        self._widziane_witryny.clear()
+        self._stan_plikow.podpisy.clear()
+        self._wal_do_skrocenia = True
+        dziennik.info("odwiedziny: nowa wersja zbierania, baza odbudowywana od zera z dzienników Caddy")
+
+    def _przeklasyfikuj_po_zmianie_regul(self) -> None:
+        """Wizyty zapisane według dawnych reguł (albo dawnej listy adresów własnych) dostają nowy rodzaj ruchu raz po zmianie reguł."""
+        ustawienia = self.ustawienia
+        odcisk = hashlib.sha256(json.dumps([ustawienia.adresy_wewnetrzne, ustawienia.pomijaj_adresy_logowania], sort_keys=True).encode()).hexdigest()[:16]
+        podpis = f"{klasyfikacja.WERSJA_REGUL}:{odcisk}"
+        with self.baza.blokada:
+            if self._meta("klasyfikacja") == podpis:
+                return
+        zmieniono = self._przeklasyfikuj("1=1", ())
+        with self.baza.blokada:
+            self._ustaw_meta("klasyfikacja", podpis)
+        if zmieniono:
+            dziennik.info(f"odwiedziny: zmieniono rodzaj ruchu {zmieniono} zapisanych wizyt według aktualnych reguł")
+
+    def _odswiez_adresy_wlasciciela(self) -> None:
+        """Adresy, z których właściciel loguje się do diagnostyki, są ruchem własnym; zapisane wcześniej wizyty z nowych adresów też."""
+        if not self.ustawienia.pomijaj_adresy_logowania:
+            nowe: dict[str, list[float]] = {}
+        else:
+            try:
+                modul_adresow.importuj_historie(self.baza.katalog, self._katalog_logow)
+                nowe = modul_adresow.wczytaj(self.baza.katalog)
+            except OSError as blad:
+                dziennik.blad_zrodla("odwiedziny-adresy-wlasciciela", blad)
+                return
+        if nowe == self._adresy_wlasciciela:
+            return
+        zmienione = sorted({ip for ip in nowe.keys() | self._adresy_wlasciciela.keys() if nowe.get(ip) != self._adresy_wlasciciela.get(ip)})
+        self._adresy_wlasciciela = nowe
+        for sesja in self.otwarte.values():
+            if sesja.ip in zmienione:
+                self._ustal_rodzaj(sesja)
+        for poczatek in range(0, len(zmienione), 100):
+            porcja = zmienione[poczatek:poczatek + 100]
+            self._przeklasyfikuj(f"w.ip IN ({','.join('?' * len(porcja))})", tuple(porcja))
 
     # --- stan ----------------------------------------------------------------------------------
 

@@ -1,6 +1,6 @@
 import unittest
 
-from danaco_diagnostic import agenci
+from danaco_diagnostic import agenci, sieci_centrow_danych
 from danaco_diagnostic.weryfikacja_robotow import nazwa_w_domenie, rozwiaz_wiele
 
 CHROME_WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
@@ -72,26 +72,38 @@ class TestAgentow(unittest.TestCase):
         self.assertEqual(agenci.rozpoznaj("Claude-User (claude-code/2.1.286; +https://support.anthropic.com/)").robot.rodzaj, agenci.RODZAJ_SZTUCZNA_INTELIGENCJA)
         self.assertIsNone(agenci.rozpoznaj("Opera/9.80 (Windows NT 6.1; U; pl) Presto/2.12.388 Version/12.18").robot)
 
-    def test_centrum_danych_po_nazwie_sieci(self) -> None:
-        for firma in ("OVH SAS", "Amazon.com, Inc.", "M247 Europe SRL", "DigitalOcean, LLC", "Hetzner Online GmbH", "Contabo GmbH",
-                      "Colocation America Corporation", "ColoCrossing", "Virtua Cloud SAS", "HUAWEI INTERNATIONAL PTE. LTD.", "Internet Vikings International AB"):
-            self.assertTrue(agenci.z_centrum_danych(firma), firma)
-        for firma in ("Orange Polska Spolka Akcyjna", "Play", "Vectra S.A.", "", None):
-            self.assertFalse(agenci.z_centrum_danych(firma), firma)
+    def test_sam_naglowek_mozilla_to_robot(self) -> None:
+        for ua in ("Mozilla/5.0", "mozilla/5.0", "  Mozilla/5.0 "):
+            with self.subTest(ua=ua):
+                robot = agenci.rozpoznaj(ua).robot
+                self.assertIsNotNone(robot)
+                self.assertEqual(robot.rodzaj, agenci.RODZAJ_INNY)
+        self.assertIsNone(agenci.rozpoznaj(CHROME_WINDOWS).robot)
+        self.assertIsNone(agenci.rozpoznaj("Mozilla/5.0 (Windows NT 10.0)").robot)
 
-    def test_krotkie_fragmenty_nazw_nie_robia_z_dostawcy_internetu_centrum_danych(self) -> None:
-        for firma in ("Colombia Telecomunicaciones S.A.", "Virtua Telecom Ltda"):
-            self.assertFalse(agenci.z_centrum_danych(firma), firma)
+    def test_centrum_danych_po_numerze_sieci(self) -> None:
+        przypadki = {
+            "The Constant Company (Vultr)": 20473, "Clouvider": 62240, "ColocaTel": 213438, "QuickPacket": 46261, "GleSYS": 42708, "HostPapa": 36352,
+            "Google Ireland Limited": 43515, "Google Singapore": 45566, "Google LLC": 15169, "Omniline": 58215, "OVH": 16276, "Amazon": 16509,
+            "Hetzner": 24940, "DigitalOcean": 14061, "Microsoft": 8075, "Level 3": 3356, "GTT": 3257,
+        }
+        for nazwa, asn in przypadki.items():
+            with self.subTest(nazwa=nazwa):
+                self.assertTrue(sieci_centrow_danych.z_centrum_danych(asn))
+        for asn in (5617, 39603, 12912, 8374, 4134, 4837, 0, None):
+            with self.subTest(asn=asn):
+                self.assertFalse(sieci_centrow_danych.z_centrum_danych(asn))
 
     def test_ruch_z_centrum_danych_zalezy_od_pobranych_plikow_strony(self) -> None:
-        self.assertEqual(agenci.ruch_z_centrum_danych("OVH SAS", False), ("Automat z centrum danych", "centrum danych"))
-        self.assertEqual(agenci.ruch_z_centrum_danych("OVH SAS", True), ("Możliwy człowiek przez VPN", "możliwy człowiek przez VPN"))
-        self.assertEqual(agenci.ruch_z_centrum_danych("Amazon.com, Inc.", True)[1], agenci.RODZAJ_MOZLIWY_CZLOWIEK_VPN)
+        self.assertEqual(agenci.ruch_z_centrum_danych(16276, False), ("Automat z centrum danych", "centrum danych"))
+        self.assertEqual(agenci.ruch_z_centrum_danych(16276, True), ("Możliwy człowiek przez VPN", "możliwy człowiek przez VPN"))
+        self.assertEqual(agenci.ruch_z_centrum_danych(16509, True)[1], agenci.RODZAJ_MOZLIWY_CZLOWIEK_VPN)
         for zasoby in (False, True):
-            for firma in ("Orange Polska Spolka Akcyjna", "", None):
-                with self.subTest(firma=firma, zasoby=zasoby):
-                    self.assertIsNone(agenci.ruch_z_centrum_danych(firma, zasoby))
-        self.assertIn(agenci.RODZAJ_MOZLIWY_CZLOWIEK_VPN, agenci.RODZAJE_ROBOTOW)
+            for asn in (5617, 0, None):
+                with self.subTest(asn=asn, zasoby=zasoby):
+                    self.assertIsNone(agenci.ruch_z_centrum_danych(asn, zasoby))
+        for rodzaj in (agenci.RODZAJ_MOZLIWY_CZLOWIEK_VPN, agenci.RODZAJ_PRAWDOPODOBNY_AUTOMAT, agenci.RODZAJ_RUCH_WEWNETRZNY):
+            self.assertIn(rodzaj, agenci.RODZAJE_ROBOTOW)
 
 
 class TestWeryfikacjiRobotow(unittest.TestCase):

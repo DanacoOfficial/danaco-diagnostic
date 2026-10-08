@@ -8,7 +8,7 @@ powiadomienie — to sygnał, gdyby ktoś inny znał hasło.
 import time
 from typing import Any
 
-from . import klucze_dostepu
+from . import adresy_wlasciciela, klucze_dostepu
 from .dziennik import dziennik
 from .kontekst import czas_lokalny
 from .poczta import Poczta
@@ -52,6 +52,15 @@ class Logowanie:
     @staticmethod
     def _kiedy() -> str:
         return czas_lokalny(time.time(), "%d.%m.%Y, godz. %H:%M") or ""
+
+    def _zapamietaj_adres(self, zrodlo: str) -> None:
+        """Adres pełnego logowania to ruch własny w statystykach odwiedzin; błąd zapisu nie przerywa logowania."""
+        if not self.ustawienia.odwiedziny.pomijaj_adresy_logowania:
+            return
+        try:
+            adresy_wlasciciela.dopisz(self.ustawienia.katalog_odwiedzin, zrodlo)
+        except OSError as blad:
+            dziennik.blad_zrodla("odwiedziny-adresy-wlasciciela", blad)
 
     def _powiadom(self, wiadomosc: Wiadomosc, email: str | None = None) -> None:
         """Powiadomienie bezpieczeństwa; jego błąd nie blokuje logowania (zostaje wpis w dzienniku)."""
@@ -118,6 +127,7 @@ class Logowanie:
             self._zdarzenie("ostrzezenie", "logowanie", zrodlo, f"odmowa:{blad.kod}", self._opis_odmowy(blad, odpowiedz))
             raise
         self._zdarzenie("info", "logowanie", zrodlo, "ok", f"Zalogowano kluczem dostępu „{zapisany['nazwa']}”.")
+        self._zapamietaj_adres(zrodlo)
         return {"ok": True, "sesja": sesja, "bezczynnosc_s": BEZCZYNNOSC_SESJI_S}
 
     # --- krok 2b: kod z e-maila --------------------------------------------------------------------
@@ -154,6 +164,7 @@ class Logowanie:
             self._zdarzenie("ostrzezenie", "logowanie", zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
             raise
         self._zdarzenie("info", "logowanie", zrodlo, "ok", "Zalogowano kodem z e-maila.")
+        self._zapamietaj_adres(zrodlo)
         self._powiadom(zbuduj("Logowanie kodem z e-maila", "Nowe logowanie",
                               [f"Zalogowano się hasłem i kodem z e-maila: {self._kiedy()}, adres {zrodlo}."], uwaga=UWAGA_OBCY))
         return {"ok": True, "sesja": sesja, "bezczynnosc_s": BEZCZYNNOSC_SESJI_S}

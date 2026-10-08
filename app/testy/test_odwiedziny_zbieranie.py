@@ -12,7 +12,7 @@ from danaco_diagnostic.odwiedziny import Odwiedziny
 from danaco_diagnostic.ustawienia import Odwiedziny as UstawieniaOdwiedzin
 
 from .podstawa import ustawienia_probne
-from .odwiedziny_pomoc import CHROME_TELEFON, GOOGLEBOT, POCZATEK, PodstawaOdwiedzin, dopisz, linia, spakuj
+from .odwiedziny_pomoc import CHROME_TELEFON, GOOGLEBOT, POCZATEK, PodstawaOdwiedzin, czlowiek, dopisz, linia, spakuj
 
 
 class TestKlasyfikacji(unittest.TestCase):
@@ -57,6 +57,21 @@ class TestKlasyfikacji(unittest.TestCase):
             "/potwierdz/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U": "/potwierdz/:id",
             "/blog/wersja-2.0.1": "/blog/wersja-2.0.1",
             "/kontakt@firma": "/kontakt@firma",
+            "/api/strony/sklep-i-katalog-produktow/podglad/1790767275.5x7Ze3Fyoe18jlgS-DBEGhhywhT8V5o0/": "/api/strony/sklep-i-katalog-produktow/podglad/:id/",
+            "/chmura/remote.php/dav/files/nexus-a4452b3a6781469f96353df116f0e333/": "/chmura/remote.php/dav/files/:id/",
+            "/pliki/zestaw-A4452B3A6781469F/podglad": "/pliki/:id/podglad",
+            "/sklep-i-katalog-produktow/": "/sklep-i-katalog-produktow/",
+            "/aktualnosci/jak-wybrac-program-do-ksiegowosci-2026-roku": "/aktualnosci/jak-wybrac-program-do-ksiegowosci-2026-roku",
+            "/Nowe-Zasady-2026-dla-Klientow-i-Partnerow": "/Nowe-Zasady-2026-dla-Klientow-i-Partnerow",
+            "/wersja-2-0-1-dla-klientow-nowych": "/wersja-2-0-1-dla-klientow-nowych",
+        }
+        for wejscie, oczekiwane in przypadki.items():
+            self.assertEqual(sciezka_zadania(wejscie), oczekiwane, wejscie)
+
+    def test_strona_glowna_i_index_html_to_jedna_pozycja(self) -> None:
+        przypadki = {
+            "/index.html": "/", "/index.htm": "/", "/INDEX.HTML": "/", "/blog/index.html": "/blog/", "/": "/", "/blog/": "/blog/",
+            "/index.html?utm_source=x": "/", "/regulamin.html": "/regulamin.html", "/index.php": "/index.php",
         }
         for wejscie, oczekiwane in przypadki.items():
             self.assertEqual(sciezka_zadania(wejscie), oczekiwane, wejscie)
@@ -136,7 +151,7 @@ class TestWizyt(PodstawaOdwiedzin):
     def test_bledy_liczone_osobno_a_404_ma_liste(self) -> None:
         t = POCZATEK
         dopisz(self.dziennik,
-               linia(t, uri="/"), linia(t + 1, uri="/nie-ma", status=404, typ=""), linia(t + 2, uri="/nie-ma", status=404, typ=""),
+               *czlowiek(t, uri="/"), linia(t + 1, uri="/nie-ma", status=404, typ=""), linia(t + 2, uri="/nie-ma", status=404, typ=""),
                linia(t + 3, uri="/blad", status=500), linia(t + 4, uri="/ikona.png", status=404, typ="image/png"))
         baza = self.baza()
         wynik = self.zbieracz(baza).cykl()
@@ -166,7 +181,7 @@ class TestWizyt(PodstawaOdwiedzin):
         self.assertEqual(urzadzenia[CHROME_TELEFON], "telefon")
 
     def test_lokalizacja_i_firma_oraz_automat_z_centrum_danych(self) -> None:
-        dopisz(self.dziennik, linia(POCZATEK, ip="91.201.1.1"), linia(POCZATEK + 1, ip="5.39.1.1"), linia(POCZATEK + 2, ip="203.0.113.9"))
+        dopisz(self.dziennik, *czlowiek(POCZATEK, ip="91.201.1.1"), linia(POCZATEK + 1, ip="5.39.1.1"), linia(POCZATEK + 2, ip="203.0.113.9"))
         baza = self.baza()
         self.zbieracz(baza, self.geo()).cykl()
         wizyty = {w["ip"]: w for w in self.wizyty(baza)}
@@ -177,7 +192,7 @@ class TestWizyt(PodstawaOdwiedzin):
         self.assertEqual((wizyty["203.0.113.9"]["kraj"], wizyty["203.0.113.9"]["geo"]), ("", 1))
 
     def test_wizyty_sprzed_pobrania_bazy_lokalizacji_sa_uzupelniane(self) -> None:
-        dopisz(self.dziennik, linia(POCZATEK, ip="91.201.1.1"), linia(POCZATEK + 1, ip="5.39.1.1"))
+        dopisz(self.dziennik, *czlowiek(POCZATEK, ip="91.201.1.1"), linia(POCZATEK + 1, ip="5.39.1.1"))
         baza = self.baza()
         zbieracz = self.zbieracz(baza, self.geo("brak-geo", zapisz=False))
         zbieracz.cykl()
@@ -252,7 +267,8 @@ class TestWizyt(PodstawaOdwiedzin):
         zbieracz = self.zbieracz(baza, self.geo("brak-geo", zapisz=False))
         zbieracz.cykl()
         wizyty = {w["ip"]: w for w in self.wizyty(baza)}
-        self.assertEqual([(w["geo"], w["robot"]) for w in wizyty.values()], [(0, None), (0, None)])
+        self.assertEqual((wizyty["5.39.1.1"]["geo"], wizyty["5.39.1.1"]["robot"]), (0, None))
+        self.assertEqual((wizyty["5.39.1.2"]["geo"], wizyty["5.39.1.2"]["rodzaj_robota"]), (0, "prawdopodobny automat"))
         self.assertEqual((wizyty["5.39.1.1"]["zasoby"], wizyty["5.39.1.2"]["zasoby"]), (1, 0))
         zbieracz.geolokalizacja = self.geo("geo-prawdziwe")
         zbieracz.cykl()
@@ -292,7 +308,7 @@ class TestWizyt(PodstawaOdwiedzin):
         self.assertEqual(wynik.wpisy, 1)
 
     def test_agregaty_dnia(self) -> None:
-        dopisz(self.dziennik, linia(POCZATEK, ip="91.201.1.1", uri="/"), linia(POCZATEK + 100, ip="91.201.1.1", uri="/cennik"), linia(POCZATEK + 5, ip="91.201.1.2", uri="/"),
+        dopisz(self.dziennik, *czlowiek(POCZATEK, ip="91.201.1.1", uri="/"), linia(POCZATEK + 100, ip="91.201.1.1", uri="/cennik"), *czlowiek(POCZATEK + 5, ip="91.201.1.2", uri="/"),
                linia(POCZATEK + 6, ip="66.249.66.1", agent=GOOGLEBOT, uri="/"))
         baza = self.baza()
         self.zbieracz(baza, self.geo()).cykl()
@@ -510,7 +526,7 @@ class TestSchematuBazy(PodstawaOdwiedzin):
 class TestCzyszczenia(PodstawaOdwiedzin):
     def test_po_90_dniach_znika_adres_ip_a_agregaty_zostaja(self) -> None:
         stare = POCZATEK - 100 * 86400
-        dopisz(self.dziennik, linia(stare, ip="91.201.6.1", uri="/stara"), linia(stare + 60, ip="91.201.6.1", uri="/stara2"), linia(self.zegar.teraz - 5 * 86400, ip="91.201.6.2", uri="/nowa"))
+        dopisz(self.dziennik, *czlowiek(stare, ip="91.201.6.1", uri="/stara"), linia(stare + 60, ip="91.201.6.1", uri="/stara2"), linia(self.zegar.teraz - 5 * 86400, ip="91.201.6.2", uri="/nowa"))
         baza = self.baza()
         zbieracz = self.zbieracz(baza, self.geo())
         zbieracz.ostatnie_czyszczenie = self.zegar.teraz
@@ -533,7 +549,7 @@ class TestCzyszczenia(PodstawaOdwiedzin):
         poczatek_dnia = baza_modul.poczatek_dnia(dzien)
         przed, po = max(poczatek_dnia + 60, granica - 3600), granica + 60
         self.assertEqual(baza_modul.dzien_z_czasu(po), dzien)
-        dopisz(self.dziennik, linia(przed, ip="91.201.7.1"), linia(po, ip="91.201.7.2"), linia(self.zegar.teraz - 86400, ip="91.201.7.3"))
+        dopisz(self.dziennik, *czlowiek(przed, ip="91.201.7.1"), *czlowiek(po, ip="91.201.7.2"), *czlowiek(self.zegar.teraz - 86400, ip="91.201.7.3"))
         baza = self.baza()
         zbieracz = self.zbieracz(baza)
         zbieracz.ostatnie_czyszczenie = self.zegar.teraz
@@ -546,12 +562,13 @@ class TestCzyszczenia(PodstawaOdwiedzin):
 
     def test_usuniete_adresy_ip_nie_zostaja_w_plikach_bazy(self) -> None:
         stare = POCZATEK - 100 * 86400
-        dopisz(self.dziennik, *[linia(stare + i, ip=f"91.201.8.{i}") for i in range(1, 50)], linia(self.zegar.teraz - 86400, ip="91.201.9.9"))
+        dopisz(self.dziennik, *[linia(stare + i, ip=f"91.201.8.{i}") for i in range(1, 50)], *czlowiek(self.zegar.teraz - 86400, ip="91.201.9.9"))
         baza = self.baza()
         zbieracz = self.zbieracz(baza)
         zbieracz.ostatnie_czyszczenie = self.zegar.teraz
         zbieracz.cykl()
         self.assertEqual(baza_modul.usun_stare_wizyty(baza.polaczenie, self.zegar.teraz, 90), 49)
+        self.assertTrue(baza_modul.skroc_wal(baza.polaczenie))
         pliki = [p for p in baza.katalog.iterdir() if p.name.startswith(baza_modul.NAZWA_PLIKU)]
         tresc = b"".join(p.read_bytes() for p in pliki)
         self.assertIn(b"91.201.9.9", tresc)
@@ -559,7 +576,7 @@ class TestCzyszczenia(PodstawaOdwiedzin):
 
     def test_czyszczenie_przelicza_dni_bez_agregatu_przed_usunieciem(self) -> None:
         stare = POCZATEK - 100 * 86400
-        dopisz(self.dziennik, linia(stare, ip="91.201.6.1"))
+        dopisz(self.dziennik, *czlowiek(stare, ip="91.201.6.1"))
         baza = self.baza()
         zbieracz = self.zbieracz(baza)
         zbieracz.ostatnie_czyszczenie = self.zegar.teraz
@@ -601,7 +618,7 @@ class TestWatku(PodstawaOdwiedzin):
         raise AssertionError(f"Nie doczekano się: {opis}")
 
     def test_watek_zbiera_odwiedziny_i_konczy_prace(self) -> None:
-        dopisz(self.dziennik, linia(POCZATEK), linia(POCZATEK + 5, uri="/a"))
+        dopisz(self.dziennik, *czlowiek(POCZATEK), linia(POCZATEK + 5, uri="/a"))
         ustawienia = self.ustawienia_uslugi(wlaczone=True)
         odwiedziny = Odwiedziny(lambda: ustawienia, zegar=self.zegar)
         odwiedziny.uruchom()

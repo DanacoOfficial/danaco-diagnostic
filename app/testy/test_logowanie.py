@@ -133,6 +133,13 @@ class TestLogowaniaKodem(PodstawaLogowania):
         self.assertIn(kod["Subject"].rsplit(" ", 1)[-1], html)
         self.assertIn('src="cid:logo-danaco"', html)
 
+    def test_pelne_logowanie_zapamietuje_adres_jako_ruch_wlasny_a_samo_haslo_nie(self) -> None:
+        from danaco_diagnostic import adresy_wlasciciela
+        self.logowanie.zaloguj({"haslo": HASLO_PROBNE}, "178.43.1.9", PUBLICZNY)
+        self.assertEqual(adresy_wlasciciela.wczytaj(self.u.katalog_odwiedzin), {})
+        self.sesja_kodem("178.43.1.1")
+        self.assertEqual(set(adresy_wlasciciela.wczytaj(self.u.katalog_odwiedzin)), {"178.43.1.1"})
+
     def test_bez_urzadzen_nie_ma_opcji_klucza(self) -> None:
         wynik = self.logowanie.zaloguj({"haslo": HASLO_PROBNE}, "10.0.0.1", PUBLICZNY)
         self.assertEqual((wynik["krok"], wynik["klucz_dostepu"], wynik["kod_email"], wynik["email"]), ("drugi", None, True, "w***l@example.pl"))

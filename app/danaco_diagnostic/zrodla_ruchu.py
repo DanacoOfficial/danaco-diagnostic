@@ -42,6 +42,20 @@ _SPOLECZNOSCI: tuple[tuple[re.Pattern[str], str], ...] = tuple((re.compile(wzor)
     (r"(^|\.)t\.me$|(^|\.)telegram\.org$", "Telegram"),
 ))
 PARAMETRY_KAMPANII = ("utm_source", "utm_medium", "utm_campaign")
+# Identyfikatory kliknięcia dopisywane do adresu przez systemy reklamowe: wystarczy ich obecność, wartości nie są zapisywane.
+IDENTYFIKATORY_KLIKNIECIA: tuple[tuple[str, str], ...] = (
+    ("gclid", "Google Ads"), ("gbraid", "Google Ads"), ("wbraid", "Google Ads"), ("fbclid", "Facebook"), ("msclkid", "Microsoft Ads"),
+)
+# Aplikacje na Androidzie podają jako odsyłacz `android-app://<pakiet>`.
+_APLIKACJE_ANDROID: dict[str, tuple[str, str]] = {
+    "com.google.android.googlequicksearchbox": (ZRODLO_WYSZUKIWARKA, "Google"),
+    "com.facebook.katana": (ZRODLO_SPOLECZNOSC, "Facebook"),
+    "com.instagram.android": (ZRODLO_SPOLECZNOSC, "Instagram"),
+    "com.linkedin.android": (ZRODLO_SPOLECZNOSC, "LinkedIn"),
+    "com.twitter.android": (ZRODLO_SPOLECZNOSC, "X"),
+    "org.telegram.messenger": (ZRODLO_SPOLECZNOSC, "Telegram"),
+    "com.whatsapp": (ZRODLO_SPOLECZNOSC, "WhatsApp"),
+}
 _JEZYK = re.compile(r"^\s*([A-Za-z]{2,3})(?:[-_][A-Za-z0-9]{2,8})*\s*(?:;|,|$)")
 
 
@@ -58,16 +72,32 @@ def _bez_www(host: str) -> str:
 
 
 def kampania(uri: str) -> str | None:
-    """Nazwa kampanii z parametrów `utm_*` adresu wejścia (źródło, a bez niego kampania); None bez parametrów."""
-    zapytanie = urlsplit(uri).query
-    if "utm_" not in zapytanie:
+    """Nazwa kampanii z parametrów `utm_*` adresu wejścia (źródło, a bez niego kampania), a bez nich nazwa systemu reklamowego
+    wskazana przez identyfikator kliknięcia (`gclid`, `fbclid`, `msclkid`); None, gdy adres nie niesie informacji o kampanii."""
+    try:
+        zapytanie = urlsplit(uri).query
+    except ValueError:
+        return None
+    if not zapytanie:
         return None
     parametry = parse_qs(zapytanie)
     for nazwa in PARAMETRY_KAMPANII:
         wartosc = (parametry.get(nazwa) or [""])[0].strip()
         if wartosc:
             return wartosc[:60]
+    for nazwa, system in IDENTYFIKATORY_KLIKNIECIA:
+        if (parametry.get(nazwa) or [""])[0].strip():
+            return system
     return None
+
+
+def _aplikacja_android(odsylacz: str) -> tuple[str, str] | None:
+    if not odsylacz.lower().startswith("android-app://"):
+        return None
+    pakiet = odsylacz[len("android-app://"):].split("/", 1)[0].split("?", 1)[0].lower()
+    if not pakiet:
+        return None
+    return _APLIKACJE_ANDROID.get(pakiet, (ZRODLO_STRONA, pakiet[:100]))
 
 
 def zrodlo(referer: str, uri_wejscia: str, host_witryny: str) -> tuple[str, str]:
@@ -78,6 +108,9 @@ def zrodlo(referer: str, uri_wejscia: str, host_witryny: str) -> tuple[str, str]
     nazwa_kampanii = kampania(uri_wejscia)
     if nazwa_kampanii:
         return ZRODLO_KAMPANIA, nazwa_kampanii
+    aplikacja = _aplikacja_android(referer) if referer else None
+    if aplikacja is not None:
+        return aplikacja
     host = _host(referer) if referer else ""
     if not host or host == _bez_www(host_witryny):
         return ZRODLO_BEZPOSREDNIO, ""

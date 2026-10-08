@@ -913,6 +913,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/odwiedziny/przeglad"): lambda: self._odwiedziny("przeglad"),
             ("GET", "/api/odwiedziny/wizyty"): lambda: self._odwiedziny("wizyty"),
             ("GET", "/api/odwiedziny/wizyta"): lambda: self._odwiedziny("wizyta"),
+            ("GET", "/api/odwiedziny/teraz"): lambda: self._odwiedziny("teraz"),
             ("GET", "/api/odwiedziny/google"): lambda: self._odwiedziny("google"),
             ("POST", "/api/sesja/aktywnosc"): self._aktywnosc,
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,

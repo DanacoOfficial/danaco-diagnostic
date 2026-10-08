@@ -80,7 +80,7 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 | `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 15 kafelków obszarów |
 | `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, zadania, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `aktualizacje`, `dostep`, `konta`, `zapora`, `dzienniki`, `witryny`, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
 | `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `zadania/<timer>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
-| `#/odwiedziny`, `#/odwiedziny/wizyty`, `#/odwiedziny/wizyty/<serwer>:<numer>`, `#/odwiedziny/google` | statystyki odwiedzin: przegląd (liczby, wykres, zestawienia), lista wizyt z filtrami i karta wizyty, wyniki Google; filtry okresu, grupy i witryny są w adresie po `?` (np. `?okres=30&grupa=uslugi`) |
+| `#/odwiedziny`, `#/odwiedziny/wizyty`, `#/odwiedziny/wizyty/<serwer>:<numer>`, `#/odwiedziny/google` | statystyki odwiedzin: przegląd („Teraz na stronach” z ostatnich 30 minut, liczby ze zmianą względem poprzedniego okresu, wykres z drugim przebiegiem poprzedniego okresu, zestawienie witryn obok siebie, zestawienia z przyciskiem „Pobierz CSV”), lista wizyt z filtrami, eksportem CSV i karta wizyty, wyniki Google; filtry okresu, grupy i witryny są w adresie po `?` (np. `?okres=30&grupa=uslugi`) |
 | `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
 
 - Długie listy pokazują na start 10 pozycji (usługi i kontenery 15) i dokładają po 20 (25) przyciskiem „Pokaż kolejne”;
@@ -392,7 +392,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `zapomniane` | `wiek_min_h`, `cpu_maks_proc`, `wzorce` (wyrażenia regularne) procesów prób |
 | `progi` | pary [ostrzeżenie, krytyczny] dla alarmów (`dysk_proc`, `inody_proc`, `pamiec_dostepna_proc`, `swap_proc`, `psi_*`, `obciazenie_na_watek`, `wymiana_strony_na_s`, `sasiad_brak_s`, `wg_uzgodnienie_s`) |
 | `co_ile_s` | `probka`, `strona`, `sasiedzi`, `kosz` |
-| `odwiedziny` | statystyki odwiedzin (domyślnie wyłączone): `wlaczone`, `katalog_danych` (domyślnie `<wyjscie>/dane/odwiedziny`), `katalogi_dziennikow` (`/<serwer>/danaco-services/logs`), `konfiguracje_caddy` (`/etc/caddy/Caddyfile`), `witryny` (adresy z grupy „witryny”; reszta to usługi), `testowe` (wzorce adresów) i `etapy_testowe` (nazwy etapów dzienników) dla grupy „testowe”, `przerwa_wizyty_min` (30), `retencja_dni` (90), `co_ile_s` (120), `geolokalizacja` (true), `search_console` (`klucz`, `wlasciwosci`, `uzupelnienie_dni` 486, `opoznienie_dni` 3; tylko serwer naprawczy) |
+| `odwiedziny` | statystyki odwiedzin (domyślnie wyłączone): `wlaczone`, `katalog_danych` (domyślnie `<wyjscie>/dane/odwiedziny`), `katalogi_dziennikow` (`/<serwer>/danaco-services/logs`), `konfiguracje_caddy` (`/etc/caddy/Caddyfile`), `witryny` (adresy z grupy „witryny”; reszta to usługi), `testowe` (wzorce adresów) i `etapy_testowe` (nazwy etapów dzienników) dla grupy „testowe”, `przerwa_wizyty_min` (30), `retencja_dni` (90), `co_ile_s` (120), `geolokalizacja` (true), `search_console` (`klucz`, `wlasciwosci`, `uzupelnienie_dni` 486, `opoznienie_dni` 3; tylko serwer naprawczy), `adresy_wewnetrzne` (sieci i adresy ruchu własnego: domyślnie tunel 10.77.0.0/24 oraz publiczne IPv4 i IPv6 serwerów Danaco; zakresy prywatne i pętli zwrotnej są rozpoznawane zawsze), `pomijaj_adresy_logowania` (domyślnie true: adresy, z których właściciel zalogował się do diagnostyki w ostatnich 30 dniach, to ruch własny) |
 
 ### Stan serwera
 `GET /api/stan/lokalny` (serwer), `GET /api/stan` (zbiorczy: `serwery` + `kolejnosc`, `akcje_mozliwe`, `akcje_powod`, `progi`,
@@ -817,13 +817,40 @@ Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 
 - **Wizyta**: ten sam adres IP, User-Agent i witryna z przerwami krótszymi niż 30 minut. **Odsłona**: GET dokumentu HTML (typ odpowiedzi
   `text/html`, a bez typu — ścieżka bez rozszerzenia poza `/_next/`, `/api/` itp.) z odpowiedzią 2xx albo 304. Odpowiedzi 4xx i 5xx to
-  błędy (osobna lista, 404 z adresami). Żądania `/_o…` (pomiar z witryn, część B) są pomijane. Ścieżki zapisują się bez zapytania
-  i z identyfikatorami (UUID, ciągi szesnastkowe i losowe, tokeny JWT, adresy e-mail) jako `:id`.
-- **Roboty** są liczone osobno: po User-Agent (wyszukiwarki, SEO, sztuczna inteligencja, skanery, narzędzia, monitoring, podglądy),
-  po ścieżkach skanerów (`/.env`, `/wp-login.php` z błędem), po sieci z centrum danych (hostingi, chmury, VPN) oraz robot wyszukiwarki
-  podany w User-Agent jest potwierdzany odwrotnym DNS z pamięcią wyników (`niepotwierdzony` = podszywka). Przeglądarka z sieci centrum
-  danych, która pobrała też pliki CSS i JS strony (kolumna `zasoby` wizyty), ma rodzaj „możliwy człowiek przez VPN” zamiast „centrum danych”:
-  nadal liczy się jako robot, ale jest oznaczona osobno.
+  błędy (osobna lista, 404 z adresami). Żądania `/_o…` (pomiar z witryn) nie są odsłonami, ale liczą czas (niżej). Ścieżki zapisują się
+  bez zapytania, a `/` i `/index.html` są jedną stroną. Segment ścieżki z UUID, z ciągiem co najmniej 16 znaków szesnastkowych
+  (także po przedrostku, np. `nexus-a4452b3a…`), z długim losowym ciągiem base64url (co najmniej 20 znaków z cyframi i wymieszanymi
+  wielkimi i małymi literami), tokenem JWT albo adresem e-mail zapisuje się jako `:id`; zwykłe słowa połączone myślnikami zostają.
+  Z zapytania zostaje tylko informacja o kampanii: `utm_*` albo, gdy ich brak, system reklamowy wskazany przez `gclid`, `gbraid`, `wbraid`
+  („Google Ads”), `fbclid` („Facebook”) lub `msclkid` („Microsoft Ads”); wartości identyfikatorów nie są zapisywane. Odsyłacz
+  `android-app://com.google.android.googlequicksearchbox` to wyszukiwarka Google.
+- **Czas na stronie**: po wdrożeniu bramy Caddy (`/_o.js` i odpowiedź 204 na `/_o`; do tego czasu nie jest wdrożona, opis: `app/pomiar/README.md`) zbieracz czyta wpisy `/_o` i dolicza
+  do otwartej wizyty największy zmierzony czas każdej odsłony (identyfikator `i`, czas `c` w ms, najwyżej 2 godziny na odsłonę i nie
+  więcej niż czas od wejścia na stronę). „Średni czas” liczy wtedy rzeczywisty czas także dla wizyt z jedną stroną; bez pomiaru zostaje
+  odstęp między pierwszą a ostatnią odsłoną (tylko wizyty z co najmniej dwiema stronami). Pomiar jest przyjmowany tylko z poprawnym `v`, liczbami zapisanymi cyframi (`[0-9]{1,12}`), nie później niż przerwa po końcu wizyty, w liczbie najwyżej `odsłony + 3` na wizytę i w sumie nie dłuższy niż wizyta z przerwą; pomiar z czasem większym od zera jest też dowodem przeglądarki, samo wejście `e=w&c=0` nim nie jest. Wpis, który nie daje się przetworzyć, jest pomijany i liczony w `bledne_wpisy`, nigdy nie wycofuje porcji.
+- **Roboty i ruch niebędący ludźmi** są liczone osobno. Rodzaj wizyty ustala jedna funkcja (`odwiedziny_klasyfikacja.ustal_robota`) przy
+  każdej zmianie wizyty, przy uzupełnieniu lokalizacji i przy zmianie reguł, w tej kolejności: (1) **ruch wewnętrzny** — zakresy
+  prywatne, pętli zwrotnej, link-local i współdzielone, `adresy_wewnetrzne` (domyślnie tunel, adresy IPv4 pięciu serwerów Danaco i
+  trzy sieci IPv6 danaco-nexus i danaco-server; adresów IPv6 trzech pozostałych serwerów nie udało się odczytać) oraz adresy pełnych
+  logowań właściciela oraz sygnatury jego aplikacji (User-Agent z `NexusDesktop/` lub `Claude/`, wizyta z zapytaniem `/api/auth/me` na
+  `danaco-nexus.pl`) — wygrywa ze wszystkim, nawet z robotem w User-Agent; (2) skaner — po ścieżce (`/.env`, `/.aws/…`, `/wp-login.php`…)
+  niezależnie od statusu, bo aplikacja z odpowiedzią zastępczą oddaje 200; (3) robot z User-Agent (sam `Mozilla/5.0` to „inny robot”), a robot
+  wyszukiwarki jest potwierdzany odwrotnym DNS (`niepotwierdzony` = podszywka); (3a) **zachowanie automatu** — adres, z którego w ciągu godziny
+  przyszło więcej niż 6 różnych nagłówków przeglądarki (20 w sieciach komórkowych), albo wizyta z co najmniej 150 odsłonami lub z 40 i więcej
+  odsłonami w tempie ponad 10 na minutę; (4) **centrum danych** po numerze ASN
+  (`sieci_centrow_danych.py`) — z dowodem przeglądarki ma rodzaj „możliwy człowiek przez VPN”; (5) **prawdopodobny automat** — wizyta z
+  najwyżej trzema odsłonami bez dowodu przeglądarki. Dowodem (kolumna `zasoby`) jest pobranie pliku CSS, JS, obrazu, fontu albo manifestu,
+  odpowiedź 304, nagłówki `Sec-Fetch-Dest: document` i `Sec-Fetch-Mode: navigate` w żądaniu strony albo pomiar z czasem większym od zera.
+  Wejścia bez odsyłacza spoza Polski i Unii, po których gość nie wrócił, trafiają do zestawienia „Ruch do sprawdzenia” (ludzie, bez wykluczania).
+- **Adresy właściciela**: każde pełne logowanie do diagnostyki (drugi krok kluczem albo kodem; samo hasło nie liczy się) dopisuje adres do
+  `dane/odwiedziny/adresy-wlasciciela.json` (0600, najwyżej 500 adresów, przy każdym do 30 czasów logowań, wpisy do 180 dni; stary format z jednym czasem jest odczytywany). Przy pierwszym
+  uruchomieniu zbieracz wczytuje jednorazowo wszystkie `logs/akcje-*.jsonl` (pliki do 64 MiB). Serwer naprawczy dołącza listę do zapytań o
+  odwiedziny wysyłanych drugiemu serwerowi, a ten dopisuje ją do swojego pliku (zbieracz drugiego serwera czyta ją w następnym przebiegu).
+  Adresy sieci komórkowych (Polkomtel, T-Mobile, P4, Orange) wykluczają tylko wizyty z okna ±1 dzień wokół któregokolwiek zapisanego
+  logowania, bo ten sam adres dostają różni ludzie; adres z logowaniami w odstępie co najmniej 3 dni uchodzi za stały (łącze stacjonarne,
+  także w Orange) i wyklucza wszystkie swoje wizyty. Opcja `pomijaj_adresy_logowania` wyłącza całość.
+- **Wersja zbierania** (`WERSJA_ZBIERANIA`, znacznik w `meta`): po jej zmianie pierwsze uruchomienie czyści wizyty, odsłony, agregaty i pozycje
+  plików i zbiera bazę od zera z dzienników Caddy (kilka–kilkanaście sekund); zostają Search Console, bazy lokalizacji i ustawienia.
 - **Lokalizacja**: bazy DB-IP Lite (miasto i ASN, CC BY 4.0, podpis „IP geolocation by DB-IP” na stronie) pobierane raz w miesiącu do
   `dane/odwiedziny/geo/` w osobnym wątku `odwiedziny-geolokalizacja` (pobranie trwa minuty i nie wstrzymuje zbierania); całe pobranie ma
   limit 15 minut, a rozpakowanie jest ograniczone do 2 GiB. Nowy plik jest sprawdzany i dopiero potem podmieniany, przy błędzie zostaje
@@ -839,14 +866,15 @@ Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 | Metoda i ścieżka (wymaga sesji, także od narzędzi lokalnych) | Odpowiedź |
 |---|---|
 | `GET /api/odwiedziny/witryny` | witryny z grupą (`witryny`, `uslugi`, `testowe`), serwerem i znacznikiem `ma_dane`, `historia_wczytana`, `geolokalizacja`, `google` |
-| `GET /api/odwiedziny/przeglad?okres=&od=&do=&grupa=&witryna=` | `ludzie` i `roboty` (wizyty, odsłony, goście, odbicia, czas, błędy), `szereg` (godziny albo dni), `listy` i `listy_roboty` z polami `klucz`, `nazwa`, `wizyty`, `odslony` |
-| `GET /api/odwiedziny/wizyty?…&kto=&q=&kraj=&miasto=&ip=&zrodlo=&sciezka=&strona=&na_stronie=` | strona listy wizyt (`razem`, `wizyty[]`) |
+| `GET /api/odwiedziny/przeglad?okres=&od=&do=&grupa=&witryna=` | `ludzie` i `roboty` (wizyty, odsłony, goście, odbicia, czas, błędy), `szereg` (godziny albo dni), `poprzedni` (te same liczby i `szereg` dla okresu tej samej długości tuż przed wybranym), `po_witrynach` (wizyty, goście, odsłony, roboty każdej witryny i `ma_dane`: czy w dziennikach Caddy pojawiła się kiedykolwiek ta witryna), `listy` i `listy_roboty` z polami `klucz`, `nazwa`, `wizyty`, `odslony`; strony, błędy 404 i kody błędów są sortowane po odsłonach |
+| `GET /api/odwiedziny/teraz?grupa=&witryna=` | ludzie z wizytą aktywną w ostatnich 30 minutach: `razem`, `goscie`, `wizyty[]` (najwyżej 20, najświeższe pierwsze) |
+| `GET /api/odwiedziny/wizyty?…&kto=&q=&kraj=&miasto=&ip=&zrodlo=&sciezka=&strona=&na_stronie=` | strona listy wizyt (`razem`, `wizyty[]`; `czas_s` z pomiaru, gdy `czas_zmierzony`) |
 | `GET /api/odwiedziny/wizyta?id=<serwer>:<numer>` | szczegóły wizyty z odsłonami i godzinami |
 | `GET /api/odwiedziny/google?okres=&od=&do=&wlasciwosc=` | wyniki Search Console: `razem`, `szereg`, `listy` (zapytania, strony, kraje, urządzenia), stan właściwości |
 
 `okres`: `dzis`, `wczoraj`, `7`, `30`, `90`, `wlasny` (z `od` i `do`); `grupa`: `witryny`, `uslugi`, `wszystkie`, `testowe`; `kto`: `ludzie`,
-`roboty`, `wszyscy`. Dane drugiego serwera przychodzą przez SSH poleceniem `sudo danaco-diagnostic odwiedziny <zestawienie> '<JSON>'`
-(bez nowego portu); gdy nie odpowie, odpowiedź zawiera `serwery_bez_danych`.
+`roboty`, `wszyscy`. Dane drugiego serwera przychodzą przez SSH poleceniem `sudo danaco-diagnostic odwiedziny <zestawienie> -`
+(parametry jako JSON w pierwszym wierszu standardowego wejścia, nie w argumentach; bez nowego portu); gdy nie odpowie, odpowiedź zawiera `serwery_bez_danych`.
 
 ### Kody błędów
 `zle-haslo`, `haslo-nieustawione`, `haslo-zablokowane` (423), `bilet-niewazny` (410), `token-niewazny`, `potwierdzenie-niezgodne`, `cel-niedozwolony` (komunikat

@@ -85,7 +85,7 @@ POLA_STRON = {
 }
 ODWIEDZINY_POLA = {
     "wlaczone", "katalog_danych", "katalogi_dziennikow", "konfiguracje_caddy", "witryny", "testowe", "etapy_testowe", "przerwa_wizyty_min",
-    "retencja_dni", "co_ile_s", "geolokalizacja", "search_console",
+    "retencja_dni", "co_ile_s", "geolokalizacja", "search_console", "adresy_wewnetrzne", "pomijaj_adresy_logowania",
 }
 SEARCH_CONSOLE_POLA = {"klucz", "wlasciwosci", "uzupelnienie_dni", "opoznienie_dni"}
 WITRYNY_DOMYSLNE = (
@@ -94,6 +94,12 @@ WITRYNY_DOMYSLNE = (
 )
 TESTOWE_DOMYSLNE = ("test.*", "test-*", "*.test.*", "www.test.*")
 ETAPY_TESTOWE_DOMYSLNE = ("test", "przedsionek", "staging", "previews", "pipeline", "budowa")
+# Publiczne adresy serwerów Danaco i sieć tunelu między nimi; zakresy prywatne i pętli zwrotnej są rozpoznawane zawsze.
+# Adresy IPv4 danaco-system, danaco-web i danaco-data pochodzą z `~/.ssh/config` (HostName); ich adresów IPv6 nie udało się odczytać.
+ADRESY_WEWNETRZNE_DOMYSLNE = (
+    "10.77.0.0/24", "5.39.69.152", "193.70.46.37", "57.128.253.74", "137.74.41.149", "162.19.226.145",
+    "2001:41d0:303:c25::/64", "2001:41d0:8:8798::/64", "2001:41d0:601:1100::/64",
+)
 EMAIL = re.compile(r"^[^@\s]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,}$")
 
 
@@ -232,6 +238,8 @@ class Odwiedziny:
     co_ile_s: int = 120
     geolokalizacja: bool = True
     search_console: SearchConsole | None = None
+    adresy_wewnetrzne: tuple[str, ...] = ADRESY_WEWNETRZNE_DOMYSLNE
+    pomijaj_adresy_logowania: bool = True
 
 
 @dataclass(frozen=True)
@@ -343,6 +351,16 @@ def _lista_tekstow(dane: dict[str, Any], pole: str, domyslna: tuple[str, ...]) -
     if not isinstance(wartosc, list) or not all(isinstance(x, str) and x.strip() for x in wartosc):
         raise _blad(pole, "musi być listą niepustych tekstów")
     return tuple(x.strip() for x in wartosc)
+
+
+def _adresy_sieci(dane: dict[str, Any], pole: str, domyslna: tuple[str, ...]) -> tuple[str, ...]:
+    wartosci = _lista_tekstow(dane, pole, domyslna)
+    for wartosc in wartosci:
+        try:
+            ipaddress.ip_network(wartosc, strict=False)
+        except ValueError:
+            raise _blad(f"odwiedziny.{pole}", f"zawiera niepoprawny adres albo sieć: {wartosc}") from None
+    return wartosci
 
 
 def _z_minimum(dane: dict[str, Any], pole: str, minimum: tuple[str, ...]) -> tuple[str, ...]:
@@ -692,7 +710,7 @@ def _odwiedziny(dane: Any) -> Odwiedziny:
         nieznane = ", ".join(sorted(set(dane) - ODWIEDZINY_POLA)) if isinstance(dane, dict) else ""
         raise _blad("odwiedziny", "musi być obiektem ze znanymi polami" + (f" (nieznane: {nieznane})" if nieznane else ""))
     domyslne = Odwiedziny()
-    for pole in ("wlaczone", "geolokalizacja"):
+    for pole in ("wlaczone", "geolokalizacja", "pomijaj_adresy_logowania"):
         if not isinstance(dane.get(pole, True), bool):
             raise _blad(f"odwiedziny.{pole}", "musi być wartością true albo false")
     return Odwiedziny(
@@ -708,6 +726,8 @@ def _odwiedziny(dane: Any) -> Odwiedziny:
         co_ile_s=int(_liczba(dane, "co_ile_s", domyslne.co_ile_s, 10, 86400)),
         geolokalizacja=dane.get("geolokalizacja", domyslne.geolokalizacja),
         search_console=_search_console(dane.get("search_console")),
+        adresy_wewnetrzne=_adresy_sieci(dane, "adresy_wewnetrzne", domyslne.adresy_wewnetrzne),
+        pomijaj_adresy_logowania=dane.get("pomijaj_adresy_logowania", domyslne.pomijaj_adresy_logowania),
     )
 
 
