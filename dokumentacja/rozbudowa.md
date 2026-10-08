@@ -585,3 +585,6 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   Poprawki po weryfikacji: dzień z dziennikiem zaczynającym się w środku doby nie jest przebudowywany (utrata danych po rotacji), dowód pośredni z kliknięcia reklamy za Cloudflare,
   pola hierarchii tylko w kodzie (starsza wersja odrzuca nieznane pola) i przycinanie ustawień w narzędziu wydań także w obiektach zagnieżdżonych, domena nadrzędna bez aliasów,
   walidacja aliasów i zmian źródła z pełną ścieżką pola, osobna klasa zalogowanych w aplikacji, maskowanie nazw kampanii. Poza repozytorium zostaje dołączenie `/_o.js` do stron witryn (pomiar czasu nie działa, bo strony go nie ładują) i `format json` w Caddy dla `test.danaco-lex.pl`.
+- 08.10.2026, funkcja A, druga poprawka po weryfikacji: ciąg dalszy starej wizyty po północy jest pomijany aż do jej końca z przerwą (nie tylko przez pierwsze 30 minut doby),
+  a kompletność dnia dziennika mierzy odsetek par adres + nagłówek z bazy, które mają wpis w dzienniku (próg 95%), zamiast liczby żądań wg reguł odsłon; łańcuch aliasów a → b → c
+  jest doliczany do celu ostatecznego. Kopie obu serwerów: przy pełnych dziennikach pomijane są tylko pierwsze dni hostów w dzienniku, przy skróconych także dni niepełne.

@@ -38,7 +38,7 @@ MAKS_WIERSZY_BLEDOW_NA_WIZYTE = 20
 MAKS_OTWARTYCH_WIZYT = 20000
 MAKS_AGENTOW_W_PAMIECI = 20000
 # Dzień z dziennika, w którym tylko mniejsza część odwiedzających (adres + nagłówek) zapisanych w bazie z tego dnia ma jakikolwiek wpis, uchodzi za niepełny.
-PROG_KOMPLETNOSCI_DNIA = 0.7
+PROG_KOMPLETNOSCI_DNIA = 0.95
 PORCJA_WERYFIKACJI_DNS = 120
 PORCJA_UZUPELNIANIA_GEO = 5000
 PORCJA_PRZEKLASYFIKOWANIA = 5000
