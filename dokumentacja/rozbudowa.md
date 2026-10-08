@@ -323,8 +323,9 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | D | Poczta moich kont: danaco-group.pl, danacogroup.com.pl, danaco-core.pl, naharnowicz.com.pl, e-kancelaria.app i inne; pełne zarządzanie (konta, tworzenie, usuwanie, hasła, aliasy, domeny, podgląd skrzynek) — Stalwart `danaco-hotmail` na danaco-server, e-kancelaria.app przez Cloudflare Email Routing | w budowie, gałąź `funkcja-poczta` |
 | E | Uprawnienia plików i katalogów w eksploratorze (właściciel, grupa, prawa, ACL, rekurencyjnie), tylko pliki i katalogi niesystemowe | w budowie, gałąź `funkcja-uprawnienia` |
 | F | Więcej opcji zarządzania (zatwierdzone 07.10): konta i klucze SSH, zapora UFW, dzienniki systemowe, kontenery, certyfikaty i witryny Caddy, dyski; bez procesów | w budowie, gałąź `funkcja-zarzadzanie` |
-| G | Opis i porządek usług oraz procesów (zgłoszenie 07.10 ok. 22:40): do czego służy, którego projektu dotyczy, jak ważna; grupowanie powtórzeń (np. dziesiątki procesów Chrome z sesji Claude jako jedna pozycja), oznaczanie pozostałości po zamkniętych sesjach z „Zakończ pozostałości” | do zrobienia (pierwszy wolny agent) |
+| G | Opis i porządek usług oraz procesów (zgłoszenie 07.10 ok. 22:40): do czego służy, którego projektu dotyczy, jak ważna; grupowanie powtórzeń (np. dziesiątki procesów Chrome z sesji Claude jako jedna pozycja), oznaczanie pozostałości po zamkniętych sesjach z „Zakończ pozostałości” | wydane 08.10 (gałąź `funkcja-procesy-sesji`, trzy weryfikacje Opus; zakończenie tylko przy dowodzie końca sesji) |
 | L | Logowanie twarzą: rejestracja kluczem tego urządzenia (Windows Hello) zamiast menedżera haseł, pochodzenie klucza w profilu; decyzja właściciela 07.10: wymóg potwierdzenia tożsamości zostaje, właściciel usuwa stary klucz i dodaje urządzenie ponownie | na produkcji od 08.10 (`7fd6668`); właściciel usuwa stary klucz i dodaje urządzenie ponownie |
+| H | Asystent Claude w diagnostyce (zgłoszenie właściciela 08.10): Claude Code na kontach właściciela, widzi to, co właściciel na ekranie (trasa, widok, zaznaczenie, skrót stanu), boczny panel rozmowy i pływający znaczek bez tła do pisania i rozmowy głosowej (mikrofon → mowa na tekst, odpowiedź głosem po polsku, jak w Nexusie); domyślnie tylko odczyt, naprawy jako zwykłe akcje z potwierdzeniem | w budowie, gałąź `funkcja-asystent` |
 | 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | zbudowane na gałęzi `funkcja-dostep`, poprawki po weryfikacji naniesione; „odblokuj Claude” celowo niezbudowane (hasło tylko z czatu); ponowne uruchomienie dysków sieciowych celowo niezbudowane (tylko diagnoza, patrz dziennik); po wydaniu właściciel zapamiętuje wzorzec na każdym serwerze |
 
 - 07.10.2026, funkcja 3 (gałąź `funkcja-uslugi`): zarządzanie usługami systemd ze strony (`zarzadzanie_uslugami.py`; akcje
@@ -493,3 +494,11 @@ Potem nowe funkcje według tabeli „Nowe funkcje — plan zatwierdzony przez w�
   „connection quota exceeded” tenanta przy jednoczesnym starcie); na obu serwerach `[blksnap] diffStorageMinimum = 20971520`
   w `/etc/veeam/veeam.ini`, moduł przeładowany. Do zrobienia w portalu OVH: rozsunąć harmonogramy, włączyć ponowienia.
   W toku: poprawki odwiedzin (druga runda), G (ponowna weryfikacja), F (poprawki po weryfikacji), pomiar B (czeka na `/haslo`).
+- 08.10.2026 ok. 01:01 UTC, sesja `3c30ede6` (e-kancelaria): wydanie `e042a68` (gałąź `funkcja-alarmy-zewnetrzne`) na obu
+  serwerach przez przedsionek (42/42, `--bez-przegladarki`): kontrole aplikacji z `dane/kontrole/*.json` (alarmy obszaru
+  `kontrola`), push od razu dla alarmów stron i kontroli, powiadomienie „wraca do normy”. Żywe `ustawienia.json` obu serwerów
+  uzupełnione jak pliki startowe (`strony.co_ile_s` 60, zakresy Cloudflare w `dopuszczone_sieci_dns`, na danaco-server cele
+  e-kancelaria.app w `strony.dodatkowe`), usługa uruchomiona ponownie. Próba na żywo 01:03–01:08 UTC (plik
+  `proba-e-kancelaria.json`, cel 127.0.0.1:3999): alarm krytyczny 01:03:15, e-mail i push 01:04:10, „wraca do normy”
+  po 3 min, plik próby usunięty. Kopia ustawień w danaco-serwer-config (`diagnostic/*/diagnostic-config`) jest nieaktualna
+  od wcześniejszych wydań — nie wdrażać jej `danaco-config-wdroz` bez uzgodnienia.

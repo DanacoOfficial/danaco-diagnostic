@@ -14,7 +14,7 @@ from pathlib import Path
 
 from danaco_diagnostic.strona import wygeneruj
 
-from .stan_probny import stan_zbiorczy, szczegoly_stron
+from .stan_probny import porzadek_probny, stan_zbiorczy, szczegoly_stron
 
 KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
 SZABLON = KATALOG_APLIKACJI / "szablon" / "index.html"
@@ -67,6 +67,7 @@ class TestStronyWPrzegladarce(unittest.TestCase):
             katalog = Path(tmp)
             stan = stan_zbiorczy([f"http://127.0.0.1:{port}"])
             (katalog / "stan.json").write_text(json.dumps(stan, ensure_ascii=False), encoding="utf-8")
+            (katalog / "porzadek.json").write_text(json.dumps(porzadek_probny(), ensure_ascii=False), encoding="utf-8")
             (katalog / "szczegoly-stron.json").write_text(json.dumps(szczegoly_stron(datetime.now(timezone.utc)), ensure_ascii=False), encoding="utf-8")
             (katalog / "zywa.html").write_text(wygeneruj(stan, SZABLON), encoding="utf-8")
             martwy = stan_zbiorczy(["http://127.0.0.1:1"])

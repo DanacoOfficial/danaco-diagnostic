@@ -19,6 +19,10 @@ const DOSTEP_PROBNY = JSON.parse(fs.readFileSync(path.join(__dirname, "dostep-pr
 const AKCJE_DOSTEPU = ["zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz"];
 const AKCJE_Z_KLUCZAMI = ["zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "usun-obcy-klucz"];
 const akcjeTokenow = {};
+const celeTokenow = {};
+// Porządek procesów: odpowiedź trasy /api/procesy/porzadek zapisana przez test obok stanu (porzadek.json), z kształtem z kodu usługi.
+const PLIK_PORZADKU = path.join(path.dirname(process.argv[3]), "porzadek.json");
+const porzadekProbny = fs.existsSync(PLIK_PORZADKU) ? JSON.parse(fs.readFileSync(PLIK_PORZADKU, "utf8")) : null;
 // Dodawanie serwera: każde odpytanie przesuwa etap; scenariusz.dodawanie "ok" kończy sukcesem, "brak-dostepu" błędem SSH.
 let dodawanie = null;
 const ETAPY_DODAWANIA = ["dostep", "instalacja", "polaczenie"];
@@ -388,6 +392,8 @@ function przygotowanie(cialo) {
   const zKluczami = cialo && AKCJE_Z_KLUCZAMI.includes(cialo.akcja);
   const token = "token-" + (++numerTokenu);
   akcjeTokenow[token] = cialo && cialo.akcja;
+  celeTokenow[token] = cialo && cialo.cel;
+  if (cialo && cialo.akcja === "zakoncz-pozostalosci") return przygotowaniePozostalosci(cialo, token);
   const zatrzymanie = cialo && cialo.akcja === "zatrzymaj-usluge";
   return {
     ok: true,
@@ -407,6 +413,20 @@ function przygotowanie(cialo) {
     potwierdzenie_dodatkowe: restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" }
       : (cialo && cialo.akcja === "usun-obcy-klucz" ? { wpisz: "usuń klucz", tekst: "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz" }
         : (zKluczami ? { wpisz: "klucze", tekst: "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze" } : null)),
+    wygasa_s: scenariusz.wygasa_s,
+  };
+}
+
+function przygotowaniePozostalosci(cialo, token) {
+  const grupy = porzadekProbny.grupy.filter((g) => g.pozostalosc && g.mozna_zakonczyc && (cialo.cel.wszystkie === true || g.id === cialo.cel.grupa));
+  const procesy = grupy.reduce((a, g) => a + g.procesy, 0);
+  return {
+    ok: true, token, opis: `Zakończyć ${procesy} procesów (${grupy.length === 1 ? grupy[0].nazwa : grupy.length + " grup"}) na serwerze ${cialo.serwer}?`, skutek: "Procesy zostaną zakończone.",
+    ostrzezenia: ["Każdy proces dostanie najpierw prośbę o zakończenie. Jeśli nie zareaguje w ciągu 10 sekund, zostanie zakończony siłą i nie zapisze swoich danych."],
+    ryzyko: "niskie", ryzyko_opis: "Niskie ryzyko — to procesy po zakończonej sesji i nikt na nie nie czeka.", odwracalne: "nie", cofniecie: "Zakończonych procesów nie da się wznowić.",
+    szczegoly: [{ etykieta: "Grupy", wartosc: grupy.map((g) => g.nazwa).join("; ") }, { etykieta: "Procesów razem", wartosc: `${procesy}, pamięć 520,0 MiB` },
+      ...grupy.flatMap((g) => g.czlonkowie.map((c) => ({ etykieta: "PID " + c.pid, wartosc: c.nazwa + ", pamięć 90,0 MiB, działa od 16 godz." })))],
+    potwierdzenie_dodatkowe: { wpisz: "zakończ", tekst: `Aby potwierdzić zakończenie ${procesy} procesów, wpisz słowo: zakończ` },
     wygasa_s: scenariusz.wygasa_s,
   };
 }
@@ -448,6 +468,10 @@ function wykonanie(zadanie, wynik, cialo) {
   if (s === "ok" && AKCJE_DOSTEPU.includes(akcja)) {
     licznik.wykonanieDostepu = { akcja, potwierdzenie: cialo.potwierdzenie };
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Dostęp przywrócony (2 zmiany).", szczegoly: {}, wiersze: ["Konto admin: dodano klucz danaco-admin@danaco-pc.", "Przywrócono plik ustawień sshd 40-danaco-root-sftp.conf."] });
+  }
+  if (s === "ok" && akcja === "zakoncz-pozostalosci") {
+    licznik.zakonczPozostalosci = { cel: celeTokenow[cialo.token], potwierdzenie: cialo.potwierdzenie };
+    return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Zakończono 11 procesów z 11 — PID 4100, 4101, 4200.", szczegoly: { grupy: 2, zakonczone: 11, po_prosbie: 10, silowo: 1, nadal_dzialaja: 0, pominiete: 0 } });
   }
   if (s === "ok") {
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Akcja została wykonana.", szczegoly: { jednostka: "danaco-caddy.service", stan: "active", pod_stan: "running" } });
@@ -547,6 +571,13 @@ http.createServer((zadanie, wynik) => {
         if (scenariusz.stan === "smieci") return odpowiedz(zadanie, wynik, 200, "<html>to nie jest JSON</html>");
         if (scenariusz.stan === "zerwij") return zadanie.socket.destroy();
         return odpowiedz(zadanie, wynik, 200, stan);
+      case "/api/procesy/porzadek":
+        licznik.porzadek = (licznik.porzadek || 0) + 1;
+        licznik.ostatniePorzadek = cialo;
+        if (scenariusz.porzadek === "blad") return odpowiedz(zadanie, wynik, 502, { ok: false, kod: "serwer-niedostepny", komunikat: "Brak połączenia SSH z serwerem danaco-server." });
+        if (scenariusz.porzadek === "zerwij") return zadanie.socket.destroy();
+        if (scenariusz.porzadek === "pusty") return odpowiedz(zadanie, wynik, 200, Object.assign({}, porzadekProbny, { grupy: [], projekty: [], podsumowanie: { grupy: 0, pozostalosci: { grupy: 0, procesy: 0, pamiec_b: 0 }, bezczynne: 0 } }));
+        return odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true }, porzadekProbny));
       case "/api/dostep/sprawdz":
         licznik.dostep = (licznik.dostep || 0) + 1;
         if (scenariusz.dostep === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Nie udało się sprawdzić dostępu." });

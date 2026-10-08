@@ -20,6 +20,7 @@ i bazy lokalizacji adresów IP.
 | `README.md` | ten opis | admin | tak |
 | `strony-historia.json` | dla każdego celu i drogi sprawdzania (`zewnatrz`, `lokalnie`): liczniki prób i prób udanych w każdej godzinie z 30 dni, przerwy z czasem trwania, ostatnie czasy odpowiedzi, stan potwierdzania awarii | usługa | tak (zapis atomowy co 10 min i od razu po zmianie stanu celu, wpisy starsze niż 30 dni usuwa usługa) |
 | `strony-cele-sasiadow.json` | ostatnia lista celów drugiego serwera (potrzebna zaraz po restarcie, zanim usługa pobierze jego stan) | usługa | tak (odnawiana przy każdej zmianie listy) |
+| `kontrole/` | punkt przyjmowania wyników strażników aplikacji (np. e-kancelaria.app): pliki JSON zapisywane przez root, z których usługa robi alarmy krytyczne z powiadomieniem push (opis i format: `kontrole/README.md`) | instalator (katalog), strażnicy aplikacji (zawartość) | tak |
 | `odwiedziny/` | dane odwiedzin, prawa 0700 root (zawierają pełne adresy IP z ostatnich 90 dni) | instalator (katalog), usługa (zawartość) | tak |
 | `odwiedziny/odwiedziny.sqlite` | baza: wizyty i odsłony z pełnym adresem IP (90 dni), dzienne agregaty (bezterminowo), wyniki Search Console, pozycje odczytu dzienników; tryb WAL | usługa | tak |
 | `odwiedziny/odwiedziny.sqlite-wal`, `odwiedziny/odwiedziny.sqlite-shm` | pliki pomocnicze trybu WAL, znikają po zamknięciu bazy | SQLite | nie |
