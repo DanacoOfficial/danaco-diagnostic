@@ -118,7 +118,7 @@ export function utworz({ rodzic, przyDanych, przyRozmiarze, przyTytule }) {
 
   return {
     element: gospodarz,
-    zapisz: (bajty) => terminal.write(bajty),
+    zapisz: (bajty, poZapisie) => terminal.write(bajty, poZapisie),
     fokus: () => terminal.focus(),
     dopasuj,
     rozmiar: () => ({ kolumny: terminal.cols, wiersze: terminal.rows }),

@@ -54,7 +54,9 @@ PING_STRUMIENIA_S = 15.0
 BUFOR_WYJSCIA_B = 256 * 1024
 KAWALEK_WYJSCIA_B = 16 * 1024
 MAKS_WEJSCIE_B = 32 * 1024
-LIMIT_ZAPISU_S = 5.0
+LIMIT_ZAPISU_S = 3.0
+LIMIT_OCZEKIWANIA_NA_ZAPIS_S = 1.0
+KROK_ZAPISU_S = 0.02
 CZAS_SIGHUP_S = 2.0
 CZAS_KONCA_PROCESU_S = 5.0
 LIMIT_ZATRZYMANIA_JEDNOSTKI_S = 15.0
@@ -93,6 +95,7 @@ class Przebieg:
     odlaczono: float | None
     warunek: threading.Condition = field(default_factory=threading.Condition)
     zapis: threading.Lock = field(default_factory=threading.Lock)
+    deskryptor: threading.Lock = field(default_factory=threading.Lock)
     bufor: bytearray = field(default_factory=bytearray)
     poczatek_bufora: int = 0
     przyjete_wejscie: int = 0
@@ -176,7 +179,7 @@ class StrumienWyjscia:
                 p.odlaczono = None
                 self._pozycja = max(self._od, p.poczatek_bufora)
                 p.warunek.notify_all()
-                return {"typ": "start", "id": p.identyfikator, "od": self._pozycja, "luka": self._od < p.poczatek_bufora, "wejscie": p.przyjete_wejscie}
+                return {"typ": "start", "id": p.identyfikator, "od": self._pozycja, "luka": self._od < p.poczatek_bufora, "wejscie": p.przyjete_wejscie, "do": p.razem}
             while True:
                 if self._zamkniety:
                     raise StopIteration
@@ -290,6 +293,7 @@ class Terminale:
     def _uruchom(self, argv: list[str], jednostka: str | None, identyfikator: str, serwer: str, klucz_sesji: str, zrodlo: str,
                  urzadzenie: str, kolumny: int, wiersze: int) -> Przebieg:
         master, podrzedny = os.openpty()
+        os.set_blocking(master, False)
         try:
             _ustaw_rozmiar(master, kolumny, wiersze)
             proces = subprocess.Popen(["setsid", "--ctty", *argv], stdin=podrzedny, stdout=podrzedny, stderr=podrzedny,
@@ -313,6 +317,8 @@ class Terminale:
                 if gotowe:
                     try:
                         dane = os.read(p.master, KAWALEK_WYJSCIA_B)
+                    except BlockingIOError:
+                        continue
                     except OSError as blad:
                         if blad.errno == errno.EIO:
                             break
@@ -352,7 +358,7 @@ class Terminale:
                 p.koniec = {"typ": "koniec", "powod": powod, "kod": kod if powod == "zakonczony" else None, "komunikat": komunikat}
                 p.zakonczono = self._zegar()
             p.warunek.notify_all()
-        with p.zapis:
+        with p.deskryptor:
             if p.master >= 0:
                 with contextlib.suppress(OSError):
                     os.close(p.master)
@@ -419,7 +425,9 @@ class Terminale:
             raise BladAkcji("zle-zadanie", "Brakuje położenia wejścia.")
         if len(dane) > MAKS_WEJSCIE_B:
             raise BladAkcji("zle-zadanie", f"Jednorazowo można wpisać najwyżej {MAKS_WEJSCIE_B // 1024} KiB.")
-        with p.zapis:
+        if not p.zapis.acquire(timeout=LIMIT_OCZEKIWANIA_NA_ZAPIS_S):
+            raise BladAkcji("terminal-zajety", "Terminal nie nadąża z przyjmowaniem znaków. Poczekaj chwilę.", przyjete=p.przyjete_wejscie)
+        try:
             if p.koniec is not None or p.zamykanie is not None or p.master < 0:
                 raise BladAkcji("terminal-zamkniety", "Terminal jest już zamknięty.")
             if polozenie > p.przyjete_wejscie:
@@ -427,29 +435,41 @@ class Terminale:
             nowe = dane[p.przyjete_wejscie - polozenie:]
             if nowe:
                 self._zapisz_do_pty(p, nowe)
-                p.przyjete_wejscie += len(nowe)
-                p.ostatnie_wpisanie = self._zegar()
             return p.przyjete_wejscie
+        finally:
+            p.zapis.release()
 
     def _zapisz_do_pty(self, p: Przebieg, dane: bytes) -> None:
+        """Wpisuje, ile PTY przyjmie w `LIMIT_ZAPISU_S`; przyjęte bajty od razu liczą się do `przyjete_wejscie`, więc ponowienie żądania
+        wpisuje tylko resztę. Brak postępu w całym limicie to odmowa `terminal-zajety` (powłoka nie czyta wejścia)."""
         koniec = time.monotonic() + LIMIT_ZAPISU_S
         widok = memoryview(dane)
+        poczatkowe = p.przyjete_wejscie
         while widok:
-            _, gotowe, _ = select.select([], [p.master], [], max(0.0, koniec - time.monotonic()))
-            if not gotowe:
-                raise BladAkcji("terminal-zajety", "Terminal nie przyjmuje znaków. Poczekaj chwilę albo zamknij go i otwórz nowy.")
-            try:
-                napisano = os.write(p.master, widok[:4096])
-            except BlockingIOError:
+            with p.deskryptor:
+                if p.master < 0:
+                    raise BladAkcji("terminal-zamkniety", "Terminal jest już zamknięty.")
+                try:
+                    napisano = os.write(p.master, widok[:4096])
+                except BlockingIOError:
+                    napisano = 0
+                except OSError as blad:
+                    raise BladAkcji("terminal-zamkniety", "Terminal jest już zamknięty.") from blad
+            if napisano:
+                widok = widok[napisano:]
+                p.przyjete_wejscie += napisano
+                p.ostatnie_wpisanie = self._zegar()
                 continue
-            except OSError as blad:
-                raise BladAkcji("terminal-zamkniety", "Terminal jest już zamknięty.") from blad
-            widok = widok[napisano:]
+            if time.monotonic() >= koniec:
+                if p.przyjete_wejscie == poczatkowe:
+                    raise BladAkcji("terminal-zajety", "Terminal nie przyjmuje znaków. Poczekaj chwilę albo zamknij go i otwórz nowy.", przyjete=p.przyjete_wejscie)
+                return
+            time.sleep(KROK_ZAPISU_S)
 
     def rozmiar(self, identyfikator: Any, klucz_sesji: str | None, kolumny: Any, wiersze: Any) -> None:
         p = self._pobierz(identyfikator, klucz_sesji)
         kolumny, wiersze = _rozmiar(kolumny, wiersze)
-        with p.zapis:
+        with p.deskryptor:
             if p.koniec is not None or p.zamykanie is not None or p.master < 0:
                 raise BladAkcji("terminal-zamkniety", "Terminal jest już zamknięty.")
             try:

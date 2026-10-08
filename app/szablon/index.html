@@ -9381,7 +9381,7 @@ function terminalZapamietaj() {
 function nowyTerminal(serwer, zapamietany) {
   return {
     serwer, id: zapamietany || null, stan: "start", komunikat: null, pakiet: null, instancja: null, polaczony: false, odtwarzanie: !!zapamietany,
-    wyslane: 0, odebrane: 0, oczekujace: new Uint8Array(0), wysylanie: false, kontroler: null, zakonczony: false, usuniety: false, czasRozmiaru: 0,
+    wyslane: 0, odebrane: 0, oczekujace: new Uint8Array(0), zsynchronizowany: false, wstrzymany: false, wysylanie: false, kontroler: null, zakonczony: false, usuniety: false, czasRozmiaru: 0,
   };
 }
 function terminalSerwera(serwer) {
@@ -9485,21 +9485,26 @@ function terminalZdarzenia(blok) {
 function terminalObsluzZdarzenie(ts, z) {
   switch (z.typ) {
     case "start":
-      if (Number.isFinite(z.wejscie) && z.wejscie > ts.wyslane && ts.oczekujace.length === 0) ts.wyslane = z.wejscie;
+      terminalSynchronizujWejscie(ts, z.wejscie);
       if (Number.isFinite(z.od) && z.od > ts.odebrane) {
         if (z.luka || ts.odebrane > 0) ts.instancja.zapisz(TERMINAL_POMINIETO);
         ts.odebrane = z.od;
       }
       ts.odtwarzanie = false;
+      ts.koniecPowtorki = Number.isFinite(z.do) ? z.do : 0;
+      // Odpowiedzi xterm.js na zapytania z powtarzanych bajtów (np. atrybuty urządzenia) nie mogą trafić do powłoki jako wpisany tekst.
+      ts.wstrzymany = ts.koniecPowtorki > ts.odebrane;
       if (ts.stan !== "dziala") { ts.stan = "dziala"; terminalOdswiez(); }
+      terminalWysylaj(ts);
       break;
     case "dane": {
       if (Number.isFinite(z.o) && z.o > ts.odebrane) { ts.instancja.zapisz(TERMINAL_POMINIETO); ts.odebrane = z.o; }
       const bajty = terminalBytyZBase64(z.b);
       if (z.o + bajty.length > ts.odebrane) {
         const nowe = z.o < ts.odebrane ? bajty.subarray(ts.odebrane - z.o) : bajty;
-        ts.instancja.zapisz(nowe);
         ts.odebrane += nowe.length;
+        if (ts.wstrzymany && ts.odebrane >= ts.koniecPowtorki) ts.instancja.zapisz(nowe, () => { ts.wstrzymany = false; });
+        else ts.instancja.zapisz(nowe);
       }
       break;
     }
@@ -9539,6 +9544,7 @@ async function terminalStrumien(ts) {
   let stracono = 0;
   while (!ts.zakonczony && !ts.usuniety) {
     ts.kontroler = new AbortController();
+    ts.zsynchronizowany = false;
     try {
       const odp = await fetch(app.adres + "/api/terminal/wyjscie", {
         method: "POST", headers: naglowkiZadania({ cialo: true }), body: JSON.stringify({ id: ts.id, od: ts.odebrane }),
@@ -9588,8 +9594,16 @@ async function terminalStrumien(ts) {
   }
 }
 
+function terminalSynchronizujWejscie(ts, przyjete) {
+  if (Number.isFinite(przyjete)) {
+    const poprzednie = ts.wyslane;
+    if (!ts.odtwarzanie && przyjete > poprzednie) ts.oczekujace = ts.oczekujace.slice(Math.min(przyjete - poprzednie, ts.oczekujace.length));
+    ts.wyslane = ts.odtwarzanie ? przyjete : Math.max(przyjete, poprzednie);
+  }
+  ts.zsynchronizowany = true;
+}
 function terminalWejscie(ts, bajty) {
-  if (ts.zakonczony || !bajty.length) return;
+  if (ts.zakonczony || ts.wstrzymany || !bajty.length) return;
   if (ts.oczekujace.length + bajty.length > TERMINAL_OCZEKUJACE_B) {
     powiadom("Za dużo znaków czeka na wysłanie do terminala. Poczekaj chwilę i spróbuj jeszcze raz.", "blad");
     return;
@@ -9600,19 +9614,28 @@ function terminalWejscie(ts, bajty) {
   ts.oczekujace = razem;
   terminalWysylaj(ts);
 }
+function terminalPrzyjeteWejscie(ts, przyjete, wyslano) {
+  const nowe = Number.isFinite(przyjete) ? Math.max(przyjete - ts.wyslane, 0) : wyslano;
+  const zdjete = Math.min(nowe, ts.oczekujace.length);
+  ts.wyslane += zdjete;
+  ts.oczekujace = ts.oczekujace.slice(zdjete);
+}
 async function terminalWysylaj(ts) {
   if (ts.wysylanie) return;
   ts.wysylanie = true;
   let przerwa = TERMINAL_PRZERWA_MIN_MS;
   try {
     while (ts.oczekujace.length && !ts.zakonczony && !ts.usuniety) {
-      if (!ts.id) { await terminalPoczekaj(100); continue; }
+      if (!ts.id || !ts.zsynchronizowany) return;
       const paczka = ts.oczekujace.subarray(0, TERMINAL_PACZKA_B);
       const r = await zadanieJson(app.adres, "/api/terminal/wejscie", { metoda: "POST", cialo: { id: ts.id, o: ts.wyslane, d: terminalBase64ZBajtow(paczka) }, limit: 15000 });
       if (r.siec && r.dane && r.dane.ok === true) {
-        ts.wyslane += paczka.length;
-        ts.oczekujace = ts.oczekujace.slice(paczka.length);
+        terminalPrzyjeteWejscie(ts, r.dane.przyjete, paczka.length);
         przerwa = TERMINAL_PRZERWA_MIN_MS;
+      } else if (r.siec && r.dane && r.dane.kod === "terminal-zajety") {
+        terminalPrzyjeteWejscie(ts, r.dane.przyjete, 0);
+        await terminalPoczekaj(przerwa);
+        przerwa = Math.min(przerwa * 2, TERMINAL_PRZERWA_MAKS_MS);
       } else if (r.siec && r.dane && r.dane.kod === "sesja-wygasla") {
         wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]);
         return;

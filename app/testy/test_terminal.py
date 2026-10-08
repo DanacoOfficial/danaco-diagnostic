@@ -169,6 +169,73 @@ class TestPracyTerminala(PodstawaTerminala):
         self.assertEqual(self.kod(self.terminale.wejscie, identyfikator, self.sesja, 0, b"x"), "terminal-zamkniety")
 
 
+class TestZablokowanegoOdbiorcy(PodstawaTerminala):
+    def test_ponowienia_nie_wieszaja_watkow_i_nie_wpisuja_bajtow_drugi_raz(self) -> None:
+        identyfikator = self.otworz()
+        zbieracz = self.zbieraj(identyfikator)
+        polecenie = "stty raw -echo; echo gotowy-1; sleep 8; timeout --foreground 3 cat | wc -c; echo gotowy-2\n"
+        przyjete = self.wpisz(identyfikator, polecenie, 0)
+        self.assertTrue(zbieracz.czekaj_na(b"gotowy-1\n"))
+        dlugosc_polecenia = przyjete
+        ladunek = b"x" * terminal.MAKS_WEJSCIE_B
+        watki_przed = threading.active_count()
+        czasy = []
+        polozenie = dlugosc_polecenia
+        zablokowano = False
+        for _ in range(12):
+            poczatek = time.monotonic()
+            try:
+                przyjete = self.terminale.wejscie(identyfikator, self.sesja, polozenie, ladunek)
+            except BladAkcji as blad:
+                self.assertEqual(blad.kod, "terminal-zajety")
+                przyjete = blad.dodatkowe["przyjete"]
+            czasy.append(time.monotonic() - poczatek)
+            if przyjete < polozenie + len(ladunek):
+                zablokowano = True
+                break
+            polozenie = przyjete
+        self.assertTrue(zablokowano, "PTY bez czytelnika musi w końcu przestać przyjmować bajty")
+        for _ in range(3):
+            poczatek = time.monotonic()
+            try:
+                self.assertLessEqual(self.terminale.wejscie(identyfikator, self.sesja, polozenie, ladunek), polozenie + len(ladunek))
+            except BladAkcji as blad:
+                self.assertEqual(blad.kod, "terminal-zajety")
+            czasy.append(time.monotonic() - poczatek)
+        p = self.terminale._przebiegi[identyfikator]
+        przyjete_razem = p.przyjete_wejscie - dlugosc_polecenia
+        self.assertGreater(przyjete_razem, 0)
+        self.assertLess(max(czasy), terminal.LIMIT_ZAPISU_S + 1.5, czasy)
+        self.assertLessEqual(threading.active_count(), watki_przed)
+        poczatek = time.monotonic()
+        self.terminale.rozmiar(identyfikator, self.sesja, 90, 25)
+        self.assertLess(time.monotonic() - poczatek, 0.5, "zmiana rozmiaru nie może czekać za zablokowanym wejściem")
+        self.assertTrue(zbieracz.czekaj(lambda z: re.search(rb"\n\s*(\d+)\s*\r?\ngotowy-2", z.dane) is not None, 20), bytes(zbieracz.dane))
+        policzone = int(re.search(rb"\n\s*(\d+)\s*\r?\ngotowy-2", zbieracz.dane).group(1))
+        self.assertEqual(policzone, przyjete_razem, "każdy przyjęty bajt dokładnie raz")
+
+    def test_wspolbiezne_ponowienia_wygrywa_jedno_a_reszta_dostaje_odmowe_bez_wiszenia(self) -> None:
+        identyfikator = self.otworz()
+        self.wpisz(identyfikator, "stty raw -echo; sleep 5\n", 0)
+        time.sleep(0.5)
+        wyniki: list[str] = []
+        def wpisuj() -> None:
+            try:
+                self.terminale.wejscie(identyfikator, self.sesja, 24, b"y" * terminal.MAKS_WEJSCIE_B)
+                wyniki.append("ok")
+            except BladAkcji as blad:
+                wyniki.append(blad.kod)
+        watki = [threading.Thread(target=wpisuj) for _ in range(12)]
+        poczatek = time.monotonic()
+        for w in watki:
+            w.start()
+        for w in watki:
+            w.join(terminal.LIMIT_ZAPISU_S + 3)
+        self.assertFalse(any(w.is_alive() for w in watki))
+        self.assertLess(time.monotonic() - poczatek, terminal.LIMIT_ZAPISU_S + 3)
+        self.assertEqual(len(wyniki), 12)
+
+
 class TestWznawianiaWyjscia(PodstawaTerminala):
     def test_nowy_strumien_wznawia_od_podanego_bajtu(self) -> None:
         identyfikator = self.otworz()

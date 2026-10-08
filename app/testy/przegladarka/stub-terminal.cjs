@@ -4,7 +4,7 @@
 const rejestry = new WeakMap();
 
 function nowyLicznik() {
-  return { otworz: [], wyjscie: [], wejscie: [], rozmiar: [], zamknij: [], zerwania: 0 };
+  return { otworz: [], wyjscie: [], wejscie: [], rozmiar: [], zamknij: [], zerwania: 0, numer: 0, starty: [] };
 }
 
 function zdarzenie(wynik, dane) {
@@ -30,6 +30,7 @@ function wykonaj(t, linia) {
   if (!polecenie) return "";
   if (polecenie.startsWith("echo ")) return polecenie.slice(5) + "\r\n";
   if (polecenie === "stty size") return t.wiersze + " " + t.kolumny + "\r\n";
+  if (polecenie === "zapytanie") return "\x1b[c";
   if (polecenie === "kolory") return "\x1b[31mczerwony\x1b[0m \x1b[38;2;20;60;160mrgb\x1b[0m \x1b[48;5;196mtlo\x1b[0m\r\n";
   if (polecenie === "duzo") return Array.from({ length: 300 }, (_, i) => "wiersz " + (i + 1)).join("\r\n") + "\r\n";
   if (polecenie === "exit") { zakoncz(t, "zakonczony", "Powłoka zakończyła pracę."); return null; }
@@ -62,11 +63,16 @@ function strumien(zadanie, wynik, naglowki, scenariusz, licznik, t, od) {
   for (const stary of t.odbiorcy) { zdarzenie(stary, { typ: "zastapiony" }); stary.end(); }
   t.odbiorcy.clear();
   const poczatek = Math.min(od, t.bufor.length);
-  zdarzenie(wynik, { typ: "start", id: t.id, od: poczatek, luka: false, wejscie: t.przyjete });
-  if (poczatek < t.bufor.length) zdarzenie(wynik, { typ: "dane", o: poczatek, b: t.bufor.subarray(poczatek).toString("base64") });
-  if (t.koniec) { zdarzenie(wynik, t.koniec); wynik.end(); return; }
-  t.odbiorcy.add(wynik);
-  wynik.on("close", () => t.odbiorcy.delete(wynik));
+  const rozpocznij = () => {
+    licznik.numer = (licznik.numer || 0) + 1;
+    licznik.starty.push(licznik.numer);
+    zdarzenie(wynik, { typ: "start", id: t.id, od: poczatek, luka: false, wejscie: t.przyjete, do: t.bufor.length });
+    if (poczatek < t.bufor.length) zdarzenie(wynik, { typ: "dane", o: poczatek, b: t.bufor.subarray(poczatek).toString("base64") });
+    if (t.koniec) { zdarzenie(wynik, t.koniec); wynik.end(); return; }
+    t.odbiorcy.add(wynik);
+    wynik.on("close", () => t.odbiorcy.delete(wynik));
+  };
+  if (scenariusz.terminal_wyjscie === "opozniony") setTimeout(rozpocznij, 1200); else rozpocznij();
   if (scenariusz.terminal_wyjscie === "zerwij-raz" && !t.zerwano) {
     t.zerwano = true;
     setTimeout(() => { licznik.zerwania += 1; zadanie.socket.destroy(); }, 600);
@@ -99,7 +105,7 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
     const identyfikator = String(terminale.size + 1).padStart(32, "0");
     const t = { id: identyfikator, serwer: c.serwer, kolumny: c.kolumny, wiersze: c.wiersze, bufor: Buffer.alloc(0), odbiorcy: new Set(), przyjete: 0, linia: "", zamkniety: false, koniec: null, zerwano: false };
     terminale.set(identyfikator, t);
-    dopisz(t, "Powłoka próbna na " + c.serwer + " (Zażółć gęślą jaźń)\r\n$ ");
+    dopisz(t, "Powłoka próbna na " + c.serwer + " (Zażółć gęślą jaźń)\x1b[c\r\n$ ");
     odpowiedz(zadanie, wynik, 200, { ok: true, id: identyfikator, serwer: c.serwer, bezczynnosc_s: 3600, ponowne_polaczenie_s: 120, maks_czas_s: 43200 });
     return true;
   }
@@ -115,7 +121,8 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
       return true;
     case "/api/terminal/wejscie": {
       const surowe = Buffer.from(String(c.d || ""), "base64");
-      l.wejscie.push({ o: c.o, tekst: surowe.toString("utf8") });
+      l.numer = (l.numer || 0) + 1;
+      l.wejscie.push({ o: c.o, tekst: surowe.toString("utf8"), n: l.numer });
       if (c.o > t.przyjete) {
         odpowiedz(zadanie, wynik, 400, { ok: false, kod: "zle-zadanie", komunikat: "Brakuje wcześniejszych znaków wejścia." });
         return true;

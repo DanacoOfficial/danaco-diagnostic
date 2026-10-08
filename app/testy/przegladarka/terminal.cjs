@@ -23,6 +23,11 @@ const stub = (sciezka, tresc) => fetch(STUB + sciezka, { method: "POST", headers
 const licznik = () => fetch(STUB + "/_licznik").then((r) => r.json());
 const plik = (nazwa, trasa) => "file://" + path.join(katalog, nazwa) + (trasa || "");
 const ustaw = (scenariusz) => stub("/_scenariusz", Object.assign({ przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", terminal_otwarcie: null, terminal_wyjscie: null, terminal_pakiet: null }, scenariusz || {}));
+const czekajAz = async (warunek, limit = 15000) => {
+  const koniec = Date.now() + limit;
+  while (Date.now() < koniec) { if (await warunek()) return true; await pauza(50); }
+  return false;
+};
 const pauza = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function zrodloAxe() {
@@ -51,10 +56,11 @@ async function otworz(przegladarka, opcje = {}) {
   const bledy = [];
   const naruszeniaCsp = [];
   strona.on("console", (m) => {
+    if (process.env.DANACO_KONSOLA === "1") console.log("KONSOLA " + m.type() + ": " + m.text().slice(0, 300));
     if (/Content Security Policy/i.test(m.text())) naruszeniaCsp.push(m.text().slice(0, 200));
     else if (["error", "warning"].includes(m.type()) && !IGNOROWANE_BLEDY.test(m.text())) bledy.push(m.text());
   });
-  strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
+  strona.on("pageerror", (blad) => { if (process.env.DANACO_KONSOLA === "1") console.log("WYJATEK " + blad.message); bledy.push("wyjątek: " + blad.message); });
   await strona.goto(plik("zywa.html", opcje.trasa || "#/"));
   await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   return { kontekst, strona, bledy, naruszeniaCsp };
@@ -322,7 +328,7 @@ async function scenariuszWznowienia(przegladarka) {
   await strona.keyboard.type("echo przed-zerwaniem");
   await strona.keyboard.press("Enter");
   await czekajNaEkran(strona, /\nprzed-zerwaniem\s*\n\$/);
-  for (let i = 0; i < 100 && (await licznik()).terminal.wyjscie.length < 2; i += 1) await pauza(100);
+  await czekajAz(async () => { const k = (await licznik()).terminal; return k.zerwania === 1 && k.wyjscie.length >= 2; }, 20000);
   await czekajNaStan(strona, "dziala", 15000);
   let l = await licznik();
   wynik("zerwanie: strumień połączył się ponownie", l.terminal.wyjscie.length === 2 && l.terminal.zerwania === 1, JSON.stringify(l.terminal));
@@ -361,7 +367,28 @@ async function scenariuszWznowienia(przegladarka) {
   await strona.keyboard.press("Enter");
   await czekajNaEkran(strona, /\npo-odswiezeniu\s*\n\$/);
   l = await licznik();
+  wynik("odświeżenie strony: odpowiedzi terminala na zapytania z powtarzanych bajtów nie trafiają do powłoki", !wpisanoWSzczegolach(l).includes("\x1b[?") && !/\x1b/.test(wpisanoWSzczegolach(l)), JSON.stringify(wpisanoWSzczegolach(l)));
+  await strona.keyboard.type("zapytanie");
+  await strona.keyboard.press("Enter");
+  await czekajAz(async () => wpisanoWSzczegolach(await licznik()).includes("\x1b[?"), 5000);
+  wynik("żywe zapytanie terminala jest nadal obsługiwane (odpowiedź idzie do powłoki)", wpisanoWSzczegolach(await licznik()).includes("\x1b[?"));
   wynik("odświeżenie strony: wejście zaczyna od położenia znanego usłudze", l.terminal.wejscie.every((w, i, tab) => i === 0 ? w.o === 0 : w.o <= tab[i - 1].o + Buffer.byteLength(tab[i - 1].tekst)) && l.terminal.wejscie[l.terminal.wejscie.length - 1].o > 0);
+  await kontekst.close();
+}
+
+/* ---------- Wejście przed rozpoczęciem strumienia ---------- */
+
+async function scenariuszPrzedStartem(przegladarka) {
+  await ustaw({ terminal_wyjscie: "opozniony" });
+  const { kontekst, strona } = await otworz(przegladarka, { trasa: `#/serwer/${SERWER}` });
+  await strona.locator(`a[href="${ADRES_TERMINALA}"]`).click();
+  await strona.locator("#terminal-gospodarz .terminal-gospodarz").waitFor({ timeout: 10000 });
+  await strona.waitForFunction(() => { const g = document.querySelector("#terminal-gospodarz .terminal-gospodarz"); return !!g && !!g.shadowRoot && !!g.shadowRoot.querySelector(".xterm-helper-textarea"); });
+  await strona.keyboard.type("echo przed-startem");
+  await strona.keyboard.press("Enter");
+  await czekajNaEkran(strona, /\nprzed-startem\s*\n\$/, 15000);
+  const l = await licznik();
+  wynik("wejście przed startem strumienia: wysłane dopiero po zdarzeniu start i bez strat", l.terminal.wejscie.length >= 1 && l.terminal.wejscie[0].n > l.terminal.starty[0] && l.terminal.wejscie[0].o === 0 && wpisanoWSzczegolach(l) === "echo przed-startem\r", JSON.stringify(l.terminal));
   await kontekst.close();
 }
 
@@ -426,7 +453,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszPracy, scenariuszSamouczka, scenariuszSchowka, scenariuszRozmiaru, scenariuszBledowIZamkniecia, scenariuszWznowienia, scenariuszSesji, scenariuszDostepnosci };
+    const wszystkie = { scenariuszPracy, scenariuszSamouczka, scenariuszSchowka, scenariuszRozmiaru, scenariuszBledowIZamkniecia, scenariuszWznowienia, scenariuszPrzedStartem, scenariuszSesji, scenariuszDostepnosci };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       const stanBazowy = JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
