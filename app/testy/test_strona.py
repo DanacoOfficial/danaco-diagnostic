@@ -10,7 +10,8 @@ import unittest
 from pathlib import Path
 
 from danaco_diagnostic import strona
-from danaco_diagnostic.strona import MIEJSCE_NA_STAN, Strona, osadz_json, wstaw_zasoby, wygeneruj, zbuduj_polityke
+from danaco_diagnostic import wersja_programu
+from danaco_diagnostic.strona import MIEJSCE_NA_STAN, ZNACZNIK_WERSJI, Strona, osadz_json, wstaw_zasoby, wygeneruj, zbuduj_polityke
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
 from .stan_probny import stan_zbiorczy
@@ -29,6 +30,11 @@ STAN_PROBNY = {
     "akcje_powod": None,
     "serwery": {"danaco-nexus": {"serwer": "danaco-nexus", "osiagalny": True, "alarmy": []}},
 }
+
+
+def _szablon_z_wersja(wersja: str | None = None) -> str:
+    tekst = wstaw_zasoby(SZABLON.read_text(encoding="utf-8"), ZASOBY)
+    return tekst.replace(ZNACZNIK_WERSJI, wersja_programu() if wersja is None else wersja)
 
 
 def _skrot(tekst: str) -> str:
@@ -59,7 +65,7 @@ class TestGenerowania(unittest.TestCase):
         self.assertEqual(json.loads(dopasowanie.group(2)), STAN_PROBNY)
 
     def test_poza_stanem_i_polityka_szablon_zostaje_bez_zmian(self) -> None:
-        szablon = wstaw_zasoby(SZABLON.read_text(encoding="utf-8"), ZASOBY)
+        szablon = _szablon_z_wersja()
         html = wygeneruj(STAN_PROBNY, SZABLON)
         def bez_stanu(t: str) -> str:
             return re.sub(r"(<script id=\"stan-poczatkowy\" type=\"application/json\">).*?(</script>)", r"\1\2", t, flags=re.S)
@@ -69,8 +75,23 @@ class TestGenerowania(unittest.TestCase):
 
         self.assertEqual(bez_polityki(bez_stanu(html)), bez_polityki(bez_stanu(szablon)))
 
+    def test_wersja_programu_trafia_do_skryptu_strony_i_jego_skrotu(self) -> None:
+        html = wygeneruj(STAN_PROBNY, SZABLON, "a1b2c3d")
+        self.assertIn('const WERSJA_STRONY = "a1b2c3d";', html)
+        self.assertNotIn(ZNACZNIK_WERSJI, html)
+        skrypt = re.search(r'<script id="program">(.*?)</script>', html, re.S).group(1)
+        self.assertIn(f"script-src {_skrot(skrypt)}", re.search(r'id="polityka-tresci" content="([^"]*)"', html).group(1))
+
+    def test_wersja_programu_domyslnie_pochodzi_z_pliku_wydania(self) -> None:
+        self.assertIn(f'const WERSJA_STRONY = "{wersja_programu()}";', wygeneruj(STAN_PROBNY, SZABLON))
+
+    def test_wersja_ze_znakami_spoza_skrotu_wydania_nie_psuje_skryptu(self) -> None:
+        html = wygeneruj(STAN_PROBNY, SZABLON, '";alert(1);"')
+        self.assertIn('const WERSJA_STRONY = "nieznana";', html)
+        self.assertNotIn("alert(1)", html)
+
     def test_polityka_ma_skroty_skryptu_i_stylu_oraz_adresy_uslugi(self) -> None:
-        szablon = wstaw_zasoby(SZABLON.read_text(encoding="utf-8"), ZASOBY)
+        szablon = _szablon_z_wersja()
         skrypt = re.search(r'<script id="program">(.*?)</script>', szablon, re.S).group(1)
         styl = re.search(r"<style>(.*?)</style>", szablon, re.S).group(1)
         polityka = re.search(r'id="polityka-tresci" content="([^"]*)"', wygeneruj(STAN_PROBNY, SZABLON)).group(1)

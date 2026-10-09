@@ -959,6 +959,10 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 .powiadomienie.ok { border-left-color: var(--ok-wyp); }
 .powiadomienie.blad { border-left-color: var(--krytyczne-wyp); }
 .powiadomienie .ikona { margin-top: 4px; }
+.komunikaty-aplikacji { position: fixed; left: 16px; bottom: 16px; z-index: 1500; display: grid; gap: 8px; max-width: min(26rem, calc(100vw - 32px)); }
+.komunikat-aplikacji { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; background: var(--powierzchnia); border: 1px solid var(--linia); border-left: 3px solid var(--info-wyp); box-shadow: var(--cien-2); font-weight: 600; color: var(--tekst-silny); }
+.komunikat-aplikacji[hidden] { display: none; }
+.komunikat-aplikacji-przyciski { display: flex; flex-wrap: wrap; gap: 8px; }
 .baner { border-bottom: 1px solid var(--linia); }
 .baner-wnetrze { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-block: 12px; }
 .baner-tresc { flex: 1 1 24rem; min-width: 0; }
@@ -1357,6 +1361,19 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 <aside class="asystent-okno" id="asystent-okno" aria-label="Asystent głosowy" hidden></aside>
 <div id="dymek" role="tooltip" hidden></div>
 <div class="powiadomienia" id="powiadomienia" role="status" aria-live="polite"></div>
+<div class="komunikaty-aplikacji" id="komunikaty-aplikacji">
+  <div class="komunikat-aplikacji" id="nowa-wersja" role="status" hidden>
+    <span>Jest nowa wersja programu.</span>
+    <div class="komunikat-aplikacji-przyciski"><button type="button" class="przycisk przycisk-maly" id="nowa-wersja-odswiez">Odśwież teraz</button></div>
+  </div>
+  <div class="komunikat-aplikacji" id="propozycja-powiadomien" role="status" hidden>
+    <span>Włączyć powiadomienia o alarmach na tym urządzeniu?</span>
+    <div class="komunikat-aplikacji-przyciski">
+      <button type="button" class="przycisk przycisk-maly" id="propozycja-powiadomien-wlacz">Włącz</button>
+      <button type="button" class="przycisk przycisk-maly przycisk-obrys" id="propozycja-powiadomien-pomin">Nie teraz</button>
+    </div>
+  </div>
+</div>
 <div class="tylko-czytnik" id="ogloszenie" aria-live="polite"></div>
 <noscript><p class="bez-js">Do wyświetlenia stanu serwerów potrzebny jest włączony JavaScript.</p></noscript>
 
@@ -7570,6 +7587,161 @@ async function dodajUrzadzenieProfil() {
   await pobierzProfil(true);
   odswiezWidok();
 }
+/* ---------- Nowa wersja programu ---------- */
+
+const WERSJA_STRONY = "{{WERSJA}}";
+const KLUCZ_PRZELADOWANIA = "danaco-diagnostic-przeladowanie";
+const ODSTEP_SPRAWDZEN_WERSJI_MS = 30000;
+const ODSTEP_SPRAWDZEN_PO_POWROCIE_MS = 2000;
+const POKOJ_PO_DZIALANIU_MS = 1000;
+const AKTUALIZACJA = { docelowa: null, trwa: false, sprawdzono: 0, powrot: 0, zegar: 0, ostatniaAkcja: 0, rejestracja: null };
+
+function wersjaStronyZnana() {
+  return WERSJA_STRONY !== "nieznana" && /^[A-Za-z0-9._-]{1,64}$/.test(WERSJA_STRONY);
+}
+/* Czynności, których przeładowanie by zniszczyło: niezapisany plik, otwarte okno, trwające wysyłanie, terminal i rozmowa z asystentem. */
+function czynnoscBlokujacaPrzeladowanie() {
+  if (edycjaNiezapisana() || document.querySelector("dialog[open]")) return true;
+  if (app.pliki.wysylanie || app.pliki.zajete || app.kosz.zajete || app.edycja.zapisywanie || app.profil.zajete || app.telefon.zajete || app.serwery.zajete || app.poczta.zajete || app.logowanieTrwa) return true;
+  for (const ts of TERMINALE.mapa.values()) if (!ts.zakonczony && !ts.usuniety) return true;
+  if (ASYST.trwa || ASYST.glos.faza || ASYST.glos.ciagla || (ASYST.audio && !ASYST.audio.paused && !ASYST.audio.ended)) return true;
+  if (ASYST.wiadomosci.length && ASYST.widok !== "znaczek") return true;
+  const pole = document.activeElement;
+  return !!(pole && pole.matches && pole.matches("textarea, input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])") && pole.value);
+}
+function pokazNowaWersje(widoczna) {
+  id("nowa-wersja").hidden = !widoczna;
+}
+/* Jedno samoczynne przeładowanie na wersję: jeśli po nim strona nadal ma starą wersję, dalej decyduje przycisk, a pętli nie ma. */
+function zapamietajProbePrzeladowania(wersja) {
+  try {
+    if (sessionStorage.getItem(KLUCZ_PRZELADOWANIA) === wersja) return false;
+    sessionStorage.setItem(KLUCZ_PRZELADOWANIA, wersja);
+    return sessionStorage.getItem(KLUCZ_PRZELADOWANIA) === wersja;
+  } catch (_) {
+    // Bez pamięci karty nie da się odróżnić pierwszej próby od kolejnej, więc samoczynnego przeładowania nie ma.
+    return false;
+  }
+}
+function przeladujNaNowaWersje() {
+  zapiszMiejsce();
+  location.reload();
+}
+function sprobujPrzeladowac(przyciskiem) {
+  const wersja = AKTUALIZACJA.docelowa;
+  if (!wersja) { pokazNowaWersje(false); return; }
+  if (przyciskiem) {
+    zapamietajProbePrzeladowania(wersja);
+    przeladujNaNowaWersje();
+    return;
+  }
+  if (czynnoscBlokujacaPrzeladowanie()) { pokazNowaWersje(true); return; }
+  if (Date.now() - AKTUALIZACJA.ostatniaAkcja < POKOJ_PO_DZIALANIU_MS) { pokazNowaWersje(false); return; }
+  if (!zapamietajProbePrzeladowania(wersja)) { pokazNowaWersje(true); return; }
+  przeladujNaNowaWersje();
+}
+function odswiezSkryptAplikacji() {
+  if (!skryptPowiadomienPrzegladarki()) return;
+  const rejestracja = AKTUALIZACJA.rejestracja ? Promise.resolve(AKTUALIZACJA.rejestracja) : navigator.serviceWorker.getRegistration("/");
+  // Bez sieci sprawdzenie się nie uda; kolejne nastąpi przy następnym powrocie na pierwszy plan.
+  rejestracja.then((r) => (r ? r.update() : null)).catch(() => null);
+}
+function ustawNowaWersje(wersja) {
+  if (wersja === AKTUALIZACJA.docelowa) return;
+  AKTUALIZACJA.docelowa = wersja;
+  if (!wersja) {
+    clearInterval(AKTUALIZACJA.zegar);
+    AKTUALIZACJA.zegar = 0;
+    pokazNowaWersje(false);
+    return;
+  }
+  odswiezSkryptAplikacji();
+  if (!AKTUALIZACJA.zegar) AKTUALIZACJA.zegar = setInterval(() => sprobujPrzeladowac(false), 1000);
+  sprobujPrzeladowac(false);
+}
+/* Wersję programu porównuje z tą, którą zwraca usługa ze strony, z której pochodzi ta strona (lekka trasa /api/zdrowie). */
+async function sprawdzWersjeProgramu(poPowrocie) {
+  if (AKTUALIZACJA.trwa || !wersjaStronyZnana() || !/^https?:$/.test(location.protocol)) return;
+  const teraz = Date.now();
+  if (teraz - AKTUALIZACJA.sprawdzono < (poPowrocie ? ODSTEP_SPRAWDZEN_PO_POWROCIE_MS : ODSTEP_SPRAWDZEN_WERSJI_MS)) return;
+  AKTUALIZACJA.trwa = true;
+  AKTUALIZACJA.sprawdzono = teraz;
+  const r = await zadanieJson(location.origin, "/api/zdrowie", { limit: CZAS.limitZdrowie });
+  AKTUALIZACJA.trwa = false;
+  const wersja = r.status === 200 && r.dane && r.dane.ok === true ? r.dane.wersja_programu : null;
+  if (typeof wersja !== "string" || !wersja || wersja === "nieznana") return;
+  ustawNowaWersje(wersja === WERSJA_STRONY ? null : wersja);
+}
+function poPowrocieNaPierwszyPlan() {
+  if (document.visibilityState === "hidden") return;
+  const teraz = Date.now();
+  if (teraz - AKTUALIZACJA.powrot < ODSTEP_SPRAWDZEN_PO_POWROCIE_MS) return;
+  AKTUALIZACJA.powrot = teraz;
+  odswiezSkryptAplikacji();
+  sprawdzWersjeProgramu(true);
+}
+function przygotujSprawdzanieWersji() {
+  try {
+    if (sessionStorage.getItem(KLUCZ_PRZELADOWANIA) === WERSJA_STRONY) sessionStorage.removeItem(KLUCZ_PRZELADOWANIA);
+  } catch (_) {
+    // Bez pamięci karty strona nie przeładowuje się sama, więc nie ma czego czyścić.
+  }
+  document.addEventListener("visibilitychange", poPowrocieNaPierwszyPlan);
+  window.addEventListener("pageshow", (zdarzenie) => { if (zdarzenie.persisted) poPowrocieNaPierwszyPlan(); });
+  window.addEventListener("focus", poPowrocieNaPierwszyPlan);
+  for (const zdarzenie of ["pointerdown", "keydown", "touchstart"]) document.addEventListener(zdarzenie, () => { AKTUALIZACJA.ostatniaAkcja = Date.now(); }, { passive: true, capture: true });
+  id("nowa-wersja-odswiez").addEventListener("click", () => sprobujPrzeladowac(true));
+}
+
+/* ---------- Propozycja powiadomień po instalacji aplikacji ---------- */
+
+const KLUCZ_PROPOZYCJI = "danaco-diagnostic-propozycja-powiadomien";
+const ODSTEP_PROPOZYCJI_MS = 60000;
+const PROPOZYCJA = { sprawdzona: false, proba: 0 };
+
+function propozycjaOdrzucona() {
+  try {
+    return localStorage.getItem(KLUCZ_PROPOZYCJI) === "nie";
+  } catch (_) {
+    // Bez pamięci przeglądarki nie da się zapamiętać odmowy, więc lepiej nie proponować wcale niż przy każdym uruchomieniu.
+    return true;
+  }
+}
+function ustawOdrzuceniePropozycji(odrzucona) {
+  try {
+    if (odrzucona) localStorage.setItem(KLUCZ_PROPOZYCJI, "nie"); else localStorage.removeItem(KLUCZ_PROPOZYCJI);
+  } catch (_) {
+    // Brak pamięci przeglądarki: propozycja i tak się nie pokaże (patrz propozycjaOdrzucona).
+  }
+}
+/* Tylko w zainstalowanej aplikacji, raz na uruchomienie, gdy ten sprzęt nie ma jeszcze powiadomień i nie zablokowano ich w przeglądarce. */
+async function zaproponujPowiadomienia() {
+  if (PROPOZYCJA.sprawdzona || !app.sesja || !app.adres || app.tryb !== "na-zywo" || Date.now() - PROPOZYCJA.proba < ODSTEP_PROPOZYCJI_MS) return;
+  if (!uruchomionoJakoAplikacje() || !powiadomieniaWPrzegladarce() || Notification.permission === "denied" || propozycjaOdrzucona()) { PROPOZYCJA.sprawdzona = true; return; }
+  PROPOZYCJA.proba = Date.now();
+  await pobierzTelefon(true);
+  const t = app.telefon;
+  if (!t.dane) return;
+  PROPOZYCJA.sprawdzona = true;
+  const wTymUrzadzeniu = tablica(t.dane.urzadzenia).some((u) => u.id === t.biezacy);
+  if (!t.dane.dostepne || !t.dane.klucz_publiczny || wTymUrzadzeniu || (app.trasa && app.trasa.widok === "profil")) return;
+  id("propozycja-powiadomien").hidden = false;
+}
+async function przyjmijPropozycjePowiadomien() {
+  id("propozycja-powiadomien").hidden = true;
+  await wlaczPowiadomienia();
+  const wynik = app.profil.komunikaty.powiadomienia;
+  if (wynik) powiadom(wynik.tekst, wynik.ok ? "ok" : "blad");
+}
+function odrzucPropozycjePowiadomien() {
+  id("propozycja-powiadomien").hidden = true;
+  ustawOdrzuceniePropozycji(true);
+}
+function przygotujPropozycjePowiadomien() {
+  id("propozycja-powiadomien-wlacz").addEventListener("click", przyjmijPropozycjePowiadomien);
+  id("propozycja-powiadomien-pomin").addEventListener("click", odrzucPropozycjePowiadomien);
+}
+
 /* ---------- Telefon i powiadomienia ---------- */
 
 const APLIKACJA = { zdarzenieInstalacji: null };
@@ -7592,7 +7764,11 @@ function zarejestrujSkryptPowiadomien() {
     const dane = zdarzenie.data;
     if (dane && dane.typ === "otworz-adres" && typeof dane.adres === "string" && dane.adres.startsWith("#/")) nawiguj(dane.adres);
   });
-  navigator.serviceWorker.register("/service-worker.js", { scope: "/" }).catch((blad) => {
+  // Nowy skrypt przejmuje stronę sam (skipWaiting i claim); zmiana kontrolera tylko wywołuje sprawdzenie wersji, nigdy przeładowania.
+  navigator.serviceWorker.addEventListener("controllerchange", () => { sprawdzWersjeProgramu(true); });
+  navigator.serviceWorker.register("/service-worker.js", { scope: "/", updateViaCache: "none" }).then((rejestracja) => {
+    AKTUALIZACJA.rejestracja = rejestracja;
+  }).catch((blad) => {
     app.telefon.blad = "Nie udało się przygotować powiadomień w tej przeglądarce.";
     console.warn("service worker", blad);
   });
@@ -7605,6 +7781,7 @@ function przygotujInstalacjeAplikacji() {
   });
   window.addEventListener("appinstalled", () => {
     APLIKACJA.zdarzenieInstalacji = null;
+    ustawOdrzuceniePropozycji(false);
     if (app.trasa && app.trasa.widok === "profil") odswiezWidok();
   });
 }
@@ -7631,6 +7808,7 @@ async function pobierzTelefon(sila) {
     const subskrypcja = await subskrypcjaTegoUrzadzenia();
     t.biezacy = subskrypcja ? await identyfikatorSubskrypcji(subskrypcja.endpoint) : null;
     t.dane = r.dane;
+    if (tablica(r.dane.urzadzenia).some((u) => u.id === t.biezacy)) id("propozycja-powiadomien").hidden = true;
     t.blad = null;
     t.pobrano = Date.now();
   } else {
@@ -13200,6 +13378,8 @@ function wylogujLokalnie(powod) {
   app.profil = { dane: null, trwa: false, blad: null, pobrano: 0, formularz: {}, komunikaty: {}, zajete: null };
   app.odwiedziny = { zasoby: new Map(), ostatnie: {} };
   app.telefon = { dane: null, trwa: false, blad: null, pobrano: 0, biezacy: null, zajete: null };
+  PROPOZYCJA.sprawdzona = false;
+  id("propozycja-powiadomien").hidden = true;
   app.poczta = nowaPoczta();
   app.bladLogowania = powod || null;
   app.logowanie = { krok: "haslo" };
@@ -13757,6 +13937,8 @@ async function cykl() {
     if (app.sesja && (app.tryb === "na-zywo" || (app.tryb === "blad" && app.adres))) await pobierzStan();
     else await polacz();
     if (!app.sesja) rysujLogowanie();
+    sprawdzWersjeProgramu(false);
+    zaproponujPowiadomienia();
   } finally {
     app.cyklTrwa = false;
     zaplanujCykl(odstepCyklu());
@@ -15048,7 +15230,9 @@ function uruchom() {
   app.sesja = wczytajSesje();
   app.ostatniaAktywnosc = Date.now();
   zarejestrujSkryptPowiadomien();
+  przygotujSprawdzanieWersji();
   przygotujInstalacjeAplikacji();
+  przygotujPropozycjePowiadomien();
   przygotujPrzyciskiGorne();
   asystUruchom();
   przygotujPrzyciskWylogowania();
