@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import asystent, asystent_mowa, asystent_proces
+from danaco_diagnostic import asystent, asystent_mowa, asystent_proces, asystent_rozmowy
 from danaco_diagnostic.asystent_mowa import MAKS_TEKSTU_MOWY, tekst_do_czytania
 from danaco_diagnostic.asystent import Asystent, Tlumacz, nazwy_kont, przygotuj_zapytanie, skrot_stanu, wyciagnij_propozycje, zamaskuj
 from danaco_diagnostic.dziennik import Dziennik
@@ -164,7 +164,7 @@ class PodstawaAsystenta(unittest.TestCase):
         self.google = KlientGooglePodstawiony()
         self.wpisy: list[tuple[int, str]] = []
         dziennik_probny = Dziennik(wyslij=lambda p, t: self.wpisy.append((p, t)))
-        for modul in (asystent, asystent_mowa):
+        for modul in (asystent, asystent_mowa, asystent_rozmowy):
             zalozenie = mock.patch.object(modul, "dziennik", dziennik_probny)
             zalozenie.start()
             self.addCleanup(zalozenie.stop)
@@ -807,6 +807,115 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertEqual(widok["limity"]["pytanie"], 4000)
         self.u = self.ustawienia(wlaczony=False)
         self.assertEqual(self.asystent.widok_stanu()["konta"], [])
+
+
+class TestPamieciRozmow(PodstawaAsystenta):
+    """Historia rozmów na serwerze: zapis po każdym pytaniu i odpowiedzi, odczyt po restarcie usługi, retencja i odporność na uszkodzony plik."""
+
+    def plik(self) -> Path:
+        return self.u.katalog_danych_asystenta / asystent_rozmowy.PLIK_ROZMOW
+
+    def zapisane(self) -> list[dict[str, Any]]:
+        return json.loads(self.plik().read_text(encoding="utf-8"))["rozmowy"]
+
+    def test_rozmowa_przetrwa_restart_uslugi_i_wznawia_te_sama_sesje(self) -> None:
+        rozmowa = self.zdarzenia()[0]["rozmowa"]
+        po_restarcie = self.nowy_asystent()
+        self.asystent = po_restarcie
+        historia = po_restarcie.historia(rozmowa)
+        self.assertEqual([(w["rola"], w["tekst"]) for w in historia], [("uzytkownik", TAJNE_PYTANIE), ("asystent", "Wszystko działa.")])
+        self.assertEqual(self.zdarzenia("drugie pytanie", rozmowa=rozmowa)[0]["rozmowa"], rozmowa)
+        pierwsze, drugie = (json.loads(p.stdin.getvalue().split(b"\n")[0]) for p in self.uruchamiacz.uzyte)
+        self.assertEqual((pierwsze["wznow"], drugie["wznow"], pierwsze["sesja"]), (False, True, drugie["sesja"]))
+        self.assertEqual(len(po_restarcie.historia(rozmowa)), 4)
+
+    def test_plik_tylko_dla_roota_bez_sekretow_i_bez_plikow_tymczasowych(self) -> None:
+        self.zdarzenia("Czy hasło password=TAJNEHASLO123 działa?")
+        self.assertEqual(self.plik().stat().st_mode & 0o777, 0o600)
+        tresc = self.plik().read_text(encoding="utf-8")
+        self.assertNotIn("TAJNEHASLO123", tresc)
+        self.assertIn("Czy hasło", tresc)
+        self.assertEqual(sorted(p.name for p in self.plik().parent.iterdir() if p.name.startswith(".")), [])
+
+    def test_historia_ma_pytanie_glosowe_wtracenia_kroki_i_propozycje(self) -> None:
+        tekst = "Zalecam restart.\n\n" + BLOK_AKCJI
+        wiersze = [wiersz(type="system", subtype="init", session_id="s"), tekst_delta("Sprawdzam dzienniki."),
+                   wiersz(type="assistant", message={"content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "journalctl -u danaco-caddy -n 5"}}]}),
+                   tekst_delta("Zalecam restart."), wynik_ok(tekst)]
+        self.uruchamiacz.procesy = [ProcesProbny(wiersze)]
+        rozmowa = self.zdarzenia("Co z Caddy?", glos=True)[0]["rozmowa"]
+        pytanie, odpowiedz = self.asystent.historia(rozmowa)
+        self.assertEqual(pytanie, {"rola": "uzytkownik", "tekst": "Co z Caddy?", "zalaczniki": []})
+        self.assertEqual((odpowiedz["tekst"], odpowiedz["wtracenia"], len(odpowiedz["kroki"]), odpowiedz["blad"]), ("Zalecam restart.", ["Sprawdzam dzienniki."], 1, None))
+        self.assertEqual(odpowiedz["propozycje"][0]["akcja"], "restart-uslugi")
+
+    def test_przerwana_odpowiedz_zostaje_w_historii_jak_na_stronie(self) -> None:
+        for tekst, oczekiwany_blad in (("Zaczynam", None), ("", asystent_rozmowy.KOMUNIKAT_ZATRZYMANIA)):
+            blokada = threading.Event()
+            wiersze = [wiersz(type="system", subtype="init", session_id="s")] + ([tekst_delta(tekst)] if tekst else [])
+            self.uruchamiacz.procesy = [ProcesProbny(wiersze, blokuj=blokada)]
+            przebieg = self.asystent.rozpocznij(przygotuj_zapytanie({"pytanie": "długie"}))
+            with mock.patch.object(asystent, "PULS_S", 0.02):
+                for zdarzenie in przebieg.zdarzenia():
+                    if zdarzenie["typ"] in ("tekst", "puls"):
+                        self.asystent.zatrzymaj()
+            odpowiedz = self.asystent.historia(przebieg.rozmowa)[-1]
+            self.assertEqual((odpowiedz["tekst"], odpowiedz["blad"]), (tekst, oczekiwany_blad))
+
+    def test_sesja_jest_zapisana_jako_rozpoczeta_juz_przy_zalozeniu(self) -> None:
+        blokada = threading.Event()
+        self.uruchamiacz.procesy = [ProcesProbny([wiersz(type="system", subtype="init", session_id="s"), tekst_delta("Zaczynam")], blokuj=blokada)]
+        przebieg = self.asystent.rozpocznij(przygotuj_zapytanie({"pytanie": "długie"}))
+        strumien = przebieg.zdarzenia()
+        for zdarzenie in strumien:
+            if zdarzenie["typ"] == "tekst":
+                break
+        self.assertTrue(self.zapisane()[0]["rozpoczeta"])
+        self.assertEqual([w["rola"] for w in self.zapisane()[0]["wiadomosci"]], ["uzytkownik"])
+        strumien.close()
+        self.assertTrue(blokada.is_set())
+        self.assertEqual([w["rola"] for w in self.zapisane()[0]["wiadomosci"]], ["uzytkownik", "asystent"])
+
+    def test_najwyzej_maks_rozmow_a_zapomniana_nie_jest_znana(self) -> None:
+        pierwsza = self.zdarzenia()[0]["rozmowa"]
+        for _ in range(asystent.MAKS_ROZMOW):
+            self.zdarzenia()
+        self.assertEqual(len(self.zapisane()), asystent.MAKS_ROZMOW)
+        self.assertIsNone(self.asystent.historia(pierwsza))
+        self.assertIsNone(self.nowy_asystent().historia(pierwsza))
+
+    def test_rozmowy_starsze_niz_30_dni_sa_usuwane_przy_zapisie_i_odczycie(self) -> None:
+        stara = self.asystent.dodaj_zalacznik(None, "a.log", b"x")["rozmowa"]
+        self.zdarzenia(rozmowa=stara)
+        self.zegar[0] += asystent_rozmowy.WIEK_ROZMOWY_S + 1
+        self.assertIsNone(self.asystent.historia(stara))
+        self.assertIsNone(self.nowy_asystent().historia(stara))
+        nowa = self.zdarzenia()[0]["rozmowa"]
+        self.assertEqual([r["id"] for r in self.zapisane()], [nowa])
+        self.assertFalse((self.katalog / "asystent" / "zalaczniki" / stara).exists())
+
+    def test_uszkodzony_plik_daje_nowa_mape_z_ostrzezeniem_bez_awarii(self) -> None:
+        self.plik().parent.mkdir(parents=True, exist_ok=True)
+        for zawartosc in ('{"rozmowy": [', "[1, 2]", '{"rozmowy": [{"id": "../x", "sesja": 1}, 7]}'):
+            with self.subTest(zawartosc=zawartosc):
+                self.plik().write_text(zawartosc, encoding="utf-8")
+                self.wpisy.clear()
+                self.asystent = self.nowy_asystent()
+                self.assertIsNone(self.asystent.historia("0123456789abcdef"))
+                self.assertEqual(self.zdarzenia()[-1]["typ"], "koniec")
+                self.assertEqual(len(self.zapisane()), 1)
+        self.asystent = self.nowy_asystent()
+        self.plik().write_text('{"rozmowy": [', encoding="utf-8")
+        self.asystent.historia("0123456789abcdef")
+        self.assertIn("plik rozmów", "\n".join(t for _, t in self.wpisy))
+
+    def test_blad_zapisu_trafia_do_dziennika_a_odpowiedz_dochodzi(self) -> None:
+        self.plik().parent.parent.mkdir(parents=True, exist_ok=True)
+        self.plik().parent.write_text("to nie katalog", encoding="utf-8")
+        with mock.patch.object(asystent, "instrukcja", lambda plik, u: "instrukcja"), mock.patch.object(Asystent, "przygotuj_dane", lambda self_, u: {"konfiguracja": self.katalog / "k"}):
+            zdarzenia = self.zdarzenia()
+        self.assertEqual(zdarzenia[-1]["typ"], "koniec")
+        self.assertIn("zrodlo=asystent-rozmowy", "\n".join(t for _, t in self.wpisy))
 
 
 class TestMowy(PodstawaAsystenta):

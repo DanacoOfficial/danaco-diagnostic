@@ -889,6 +889,7 @@ class Obsluga(BaseHTTPRequestHandler):
         zadanie = self._zadanie_akcji("asystent", MAKS_TRESC_ASYSTENTA_B)
         self._wymagaj_sesji(aktywnosc=True)
         przebieg = self.usluga.asystent.rozpocznij(przygotuj_zapytanie(zadanie))
+        strumien = przebieg.zdarzenia()
         try:
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -897,7 +898,7 @@ class Obsluga(BaseHTTPRequestHandler):
             for nazwa, wartosc in NAGLOWKI_STALE + tuple(self._naglowki_cors()):
                 self.send_header(nazwa, wartosc)
             self.end_headers()
-            for zdarzenie in przebieg.zdarzenia():
+            for zdarzenie in strumien:
                 self._zdarzenie_strumienia(zdarzenie)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             pass
@@ -906,11 +907,22 @@ class Obsluga(BaseHTTPRequestHandler):
             with contextlib.suppress(OSError):
                 self._zdarzenie_strumienia({"typ": "blad", "kod": "blad-asystenta", "komunikat": "Wystąpił nieoczekiwany błąd asystenta."})
         finally:
+            # Zamknięcie strumienia od razu (np. po zerwaniu połączenia) zapisuje przerwaną odpowiedź w historii rozmowy.
+            strumien.close()
             przebieg.zakoncz()
 
     def _zdarzenie_strumienia(self, zdarzenie: dict[str, Any]) -> None:
         self.wfile.write(b"data: " + json.dumps(zdarzenie, ensure_ascii=False).encode("utf-8") + b"\n\n")
         self.wfile.flush()
+
+    def _asystent_rozmowa(self) -> None:
+        """Historia rozmowy do odtworzenia panelu po przeładowaniu strony; nieznany, zapomniany albo przeterminowany identyfikator daje `rozmowa: null`."""
+        self._wymagaj_sesji(aktywnosc=False)
+        identyfikator = (parse_qs(urlsplit(self.path).query).get("id") or [""])[0]
+        if not asystent.WZOR_ROZMOWY.match(identyfikator):
+            raise BladAkcji("zle-zadanie", "Identyfikator rozmowy jest niepoprawny.")
+        wiadomosci = self.usluga.asystent.historia(identyfikator)
+        self._json({"ok": True, "rozmowa": identyfikator if wiadomosci is not None else None, "wiadomosci": wiadomosci or []})
 
     def _asystent_zatrzymaj(self) -> None:
         self._zadanie_akcji("asystent")
@@ -1203,6 +1215,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/odwiedziny/teraz"): lambda: self._odwiedziny("teraz"),
             ("GET", "/api/odwiedziny/google"): lambda: self._odwiedziny("google"),
             ("GET", "/api/asystent/stan"): self._asystent_stan,
+            ("GET", "/api/asystent/rozmowa"): self._asystent_rozmowa,
             ("POST", "/api/asystent/zapytanie"): self._asystent_zapytanie,
             ("POST", "/api/asystent/zatrzymaj"): self._asystent_zatrzymaj,
             ("POST", "/api/asystent/rozpoznaj"): self._asystent_rozpoznaj,
