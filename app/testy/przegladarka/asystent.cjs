@@ -860,9 +860,10 @@ async function scenariuszRuchuIKolorow(przegladarka) {
     const k = getComputedStyle(document.querySelector("#asystent-karta"));
     return { ramka: k.borderTopWidth, pierscien: getComputedStyle(document.querySelector("#asystent-karta .asystent-pierscien")).stroke, kolorSystemowy };
   };
-  // Zmiana trybu kolorów dociera do stylów po chwili, więc pomiar czeka na zgodność, a przy braku zgodności pokazuje ostatnią wartość.
-  await strona.waitForFunction(`(() => { const p = (${pomiar})(); return p.ramka === "1px" && p.pierscien === p.kolorSystemowy; })()`, null, { timeout: 3000 }).catch(() => undefined);
-  const kolory = await strona.evaluate(pomiar);
+  // Zmiana trybu kolorów dociera do stylów po chwili, więc pomiar jest powtarzany do zgodności (najwyżej 3 s), a przy braku zgodności pokazuje ostatnią wartość.
+  // Pętla w Node, nie waitForFunction ze źródłem tekstowym: polityka treści strony zabrania wykonywania tekstu jako kodu.
+  let kolory = await strona.evaluate(pomiar);
+  for (let i = 0; i < 30 && !(kolory.ramka === "1px" && kolory.pierscien === kolory.kolorSystemowy); i += 1) { await pauza(100); kolory = await strona.evaluate(pomiar); }
   wynik("kolory wymuszone: karta ma obramowanie, a pierścień stanu kolor systemowy", kolory.ramka === "1px" && kolory.pierscien === kolory.kolorSystemowy, JSON.stringify(kolory));
   await strona.locator(MIKROFON_OKNA).click();
   await kontekst.close();
