@@ -61,11 +61,19 @@ nie katalog projektu); nikt go nie czyści. Instalator usuwa dawną regułę tmp
    „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”; iPhone (Safari, iOS 16.4 lub nowszy): „Udostępnij” →
    „Dodaj do ekranu początkowego”; komputer (Chrome, Edge): ikona instalacji w pasku adresu albo przycisk „Zainstaluj
    aplikację” w profilu. Logowanie w aplikacji jest takie samo jak w przeglądarce (ten sam adres, więc ten sam klucz
-   dostępu): sesja trwa do godziny bez aktywności, po powrocie ekran logowania z odciskiem palca.
+   dostępu): sesja trwa do godziny bez aktywności, po powrocie ekran logowania z odciskiem palca. Aplikację instaluje się
+   raz: po każdym wydaniu przechodzi na nową wersję sama. Strona zna wersję programu, z której powstała, i co 30 s oraz przy
+   powrocie na pierwszy plan porównuje ją z wersją usługi (`/api/zdrowie`). Gdy się różnią, przeładowuje się na ten sam adres
+   `#/…` od razu, jeśli nic nie robisz. W trakcie edycji niezapisanego pliku, otwartego okna potwierdzenia, wysyłania, działającego
+   terminala i rozmowy z asystentem pokazuje „Jest nowa wersja programu” z przyciskiem „Odśwież teraz” i przeładowuje się
+   po zakończeniu czynności. Raz na wersję: jeśli po przeładowaniu strona nadal jest stara, zostaje sam komunikat.
 8. Powiadomienia push o alarmach: w profilu, sekcja „Telefon i powiadomienia” → „Włącz powiadomienia na tym urządzeniu”
    (na iPhonie tylko z aplikacji z ekranu początkowego), „Wyślij próbne powiadomienie”, lista urządzeń z przyciskiem
    „Usuń”. Powiadomienie o alarmie krytycznym albo braku łączności z serwerem przychodzi niezależnie od e-maila i
    dociera także wtedy, gdy nie działa danaco-server (tam jest skrzynka właściciela). Dotknięcie otwiera właściwy alarm.
+   Subskrypcja należy do przeglądarki i adresu strony, więc przeładowanie i nowy service worker jej nie gubią. Zainstalowana
+   aplikacja, która nie ma jeszcze powiadomień, raz na uruchomienie pyta „Włączyć powiadomienia o alarmach na tym urządzeniu?”
+   („Włącz” / „Nie teraz”; po „Nie teraz” nie pyta, dopóki aplikacja nie zostanie zainstalowana od nowa).
 
 9. Asystent AI (tylko po zalogowaniu, na serwerze naprawczym): dwa tryby z jednym przełącznikiem („Tryb głosowy” w panelu, „Panel
    boczny” w oknie głosowym) i znaczek jako stan zwinięty. Ikona w nagłówku otwiera ostatnio używany tryb (a otwarty asystent zwija

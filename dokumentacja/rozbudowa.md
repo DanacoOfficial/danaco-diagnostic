@@ -723,3 +723,23 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   kompaktowym logo leży w osi treści strony. Test: przemiatanie 1000–2000 px co 40 px bez asystenta i z panelem 320, 400 i 720 px,
   z najdłuższym napisem stanu i trzycyfrowymi plakietkami.
 
+- 09.10.2026, funkcja „Aktualizacja aplikacji” (gałąź `funkcja-aktualizacja-aplikacji`): zainstalowana aplikacja sama przechodzi na każde wydanie.
+  Przyczyna: serwer i service worker nie trzymają niczego w pamięci podręcznej (`no-store`, `fetch` zawsze z sieci), więc pełne otwarcie ładowało
+  najnowszą wersję, ale zainstalowana aplikacja nie jest zamykana przez system, a strona jest aplikacją jednostronicową, która odpytywała
+  `/api/stan` i nigdy się nie przeładowywała; do tego rejestracja service workera bez `updateViaCache` i bez `registration.update()`.
+  Zrobione: (1) `strona.wygeneruj` wpisuje wersję programu (`wersja_programu()`, ten sam skrót co w stopce i service workerze) w `WERSJA_STRONY`
+  przed liczeniem skrótu skryptu dla polityki treści; (2) strona porównuje ją z `wersja_programu` z `GET /api/zdrowie` usługi, z której
+  pochodzi (nie z `app.adres`, żeby wydanie rozłożone w czasie na dwa serwery nie dawało pętli), co 30 s w pętli odświeżania i od razu przy
+  `visibilitychange` (widoczna), `pageshow` z `persisted` oraz `focus` (odstęp 2 s); (3) bezpieczny moment: przeładowanie nie następuje przy
+  niezapisanym pliku, otwartym `dialog`, wysyłaniu i innych trwających operacjach, działającym terminalu, odpowiedzi lub rozmowie głosowej
+  asystenta, otwartym panelu asystenta z rozmową ani przy pisaniu w polu; wtedy komunikat „Jest nowa wersja programu” z „Odśwież teraz”, a po
+  zakończeniu czynności (sprawdzanie co 1 s, 1 s spokoju po ostatnim dotknięciu) przeładowanie `location.reload()` z zachowanym `#/…`;
+  (4) pętla: jedna samoczynna próba na wersję (`sessionStorage`), potem tylko komunikat; `controllerchange` wywołuje wyłącznie sprawdzenie
+  wersji, nigdy przeładowania; bez `sessionStorage` strona nie przeładowuje się sama; (5) service worker rejestrowany z `updateViaCache: "none"`
+  i odświeżany (`registration.update()`) przy powrocie na pierwszy plan i wykryciu nowej wersji; (6) subskrypcja push należy do rejestracji
+  (zakres `/`), więc przeładowanie i nowy skrypt jej nie ruszają (test: po aktualizacji ta sama subskrypcja i to samo urządzenie na liście);
+  zainstalowana aplikacja (tryb `standalone`), która nie ma urządzenia na liście usługi i nie ma zablokowanych powiadomień, raz na uruchomienie
+  pyta „Włączyć powiadomienia o alarmach na tym urządzeniu?”; „Nie teraz” zapisuje odmowę w `localStorage`, a zdarzenie `appinstalled` ją czyści.
+  Pułapki: wersje to skróty bez porządku, więc „nowsza” znaczy „inna” (cofnięcie wydania też przeładowuje); strona z `file://` i wersja
+  „nieznana” (brak pliku `WERSJA`) nie sprawdzają wersji; komunikat leży pod otwartym `dialog` (warstwa najwyższa), ale po zamknięciu okna
+  przeładowanie następuje od razu. Testy: `testy/przegladarka/aktualizacja.cjs` (uruchamia `test_aktualizacja_przegladarka.py`).
