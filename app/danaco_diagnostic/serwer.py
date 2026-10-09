@@ -870,15 +870,23 @@ class Obsluga(BaseHTTPRequestHandler):
         dlugosc = self.headers.get("Content-Length", "")
         if not _liczba_ascii(dlugosc) or not 0 < int(dlugosc) <= MAKS_NAGRANIA_ASYSTENTA_B:
             raise BladAkcji("zle-zadanie", "Nagranie jest puste albo za długie.")
-        self._json({"ok": True, "tekst": self.usluga.asystent.rozpoznaj(self.rfile.read(int(dlugosc)))})
+        tekst, silnik = self.usluga.asystent.mowa.rozpoznaj(self.rfile.read(int(dlugosc)))
+        self._json({"ok": True, "tekst": tekst, "silnik": silnik})
 
     def _asystent_mowa(self) -> None:
         zadanie = self._zadanie_akcji("asystent", MAKS_TRESC_ASYSTENTA_B)
         self._wymagaj_sesji(aktywnosc=True)
-        tekst = zadanie.get("tekst")
+        tekst, glos, tempo = zadanie.get("tekst"), zadanie.get("glos", ""), zadanie.get("tempo", 1.0)
         if not isinstance(tekst, str):
             raise BladAkcji("zle-zadanie", "Brakuje tekstu do przeczytania.")
-        self._wyslij(HTTPStatus.OK, self.usluga.asystent.syntezuj(tekst), "audio/wav")
+        if not isinstance(glos, str) or isinstance(tempo, bool) or not isinstance(tempo, (int, float)) or not 0.5 <= tempo <= 2.0:
+            raise BladAkcji("zle-zadanie", "Głos albo tempo mowy jest niepoprawne.")
+        dzwiek, typ = self.usluga.asystent.mowa.syntezuj(tekst, glos, float(tempo))
+        self._wyslij(HTTPStatus.OK, dzwiek, typ)
+
+    def _asystent_glosy(self) -> None:
+        self._wymagaj_sesji(aktywnosc=False)
+        self._json({"ok": True, **self.usluga.asystent.mowa.konfiguracja()})
 
     # --- terminal w przeglądarce -------------------------------------------------------------------
 
@@ -1112,6 +1120,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/asystent/zapytanie"): self._asystent_zapytanie,
             ("POST", "/api/asystent/zatrzymaj"): self._asystent_zatrzymaj,
             ("POST", "/api/asystent/rozpoznaj"): self._asystent_rozpoznaj,
+            ("GET", "/api/asystent/glosy"): self._asystent_glosy,
             ("POST", "/api/asystent/mowa"): self._asystent_mowa,
             ("POST", "/api/terminal/otworz"): self._terminal_otworz,
             ("POST", "/api/terminal/wyjscie"): self._terminal_wyjscie,

@@ -12,10 +12,10 @@ from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.ustawienia import Asystent as UstawieniaAsystenta
 from danaco_diagnostic.ustawienia import Mowa
 
-from .test_asystent import BLOK_AKCJI, ProcesProbny, Uruchamiacz, strumien_prosty, tekst_delta, wiersz, wynik_ok
+from .test_asystent import BLOK_AKCJI, KlientGooglePodstawiony, ProcesProbny, Uruchamiacz, strumien_prosty, tekst_delta, wiersz, wynik_ok
 from .test_serwer import PodstawaSerwera
 
-TRASY_Z_SESJA = (("GET", "/api/asystent/stan", None), ("POST", "/api/asystent/zapytanie", {"pytanie": "a"}), ("POST", "/api/asystent/zatrzymaj", {}),
+TRASY_Z_SESJA = (("GET", "/api/asystent/stan", None), ("GET", "/api/asystent/glosy", None), ("POST", "/api/asystent/zapytanie", {"pytanie": "a"}), ("POST", "/api/asystent/zatrzymaj", {}),
                  ("POST", "/api/asystent/mowa", {"tekst": "Dzień dobry."}))
 
 
@@ -29,15 +29,18 @@ class PodstawaApiAsystenta(PodstawaSerwera):
             (self.katalog / nazwa).write_text("#!/bin/sh\n", encoding="utf-8")
         ustawienia_asystenta = UstawieniaAsystenta(
             wlaczony=True, claude=self.katalog / "claude", tokeny=tokeny, katalog_roboczy=self.katalog / "asystent", program=("/opt/program",),
-            mowa=Mowa(piper=self.katalog / "piper", python_rozpoznawania=self.katalog / "python-mowy", google_klucz=self.katalog / "brak-klucza-google"),
+            mowa=Mowa(piper=self.katalog / "piper", python_rozpoznawania=self.katalog / "python-mowy", model_rozpoznawania=self.katalog / "model", google_klucz=self.katalog / "brak-klucza-google"),
         )
+        (self.katalog / "model").mkdir()
+        self.google = KlientGooglePodstawiony()
         self.u_asystenta = dataclasses.replace(self.u, asystent=ustawienia_asystenta)
         self.uruchamiacz = Uruchamiacz()
         self.polecenia: list[list[str]] = []
         zalozenie = mock.patch.object(asystent, "dziennik", Dziennik(wyslij=lambda p, t: None))
         zalozenie.start()
         self.addCleanup(zalozenie.stop)
-        self.usluga.asystent = Asystent(lambda: self.u_asystenta, lambda: b'{"serwery": {}}', uruchom=self.uruchamiacz, polecenie=lambda argv, czas: (self.polecenia.append(argv) or (0, "")))
+        self.usluga.asystent = Asystent(lambda: self.u_asystenta, lambda: b'{"serwery": {}}', uruchom=self.uruchamiacz, polecenie=lambda argv, czas: (self.polecenia.append(argv) or (0, "")),
+                                       fabryka_klienta_google=lambda klucz, ffmpeg: self.google)
         self.sesja = self.zaloguj()
         self.naglowki = {"Origin": "null", "Authorization": "Bearer " + self.sesja}
 
@@ -165,8 +168,30 @@ class TestMowyWApi(PodstawaApiAsystenta):
         proces.wyjscie_binarne = json.dumps({"tekst": "Jak się ma serwer?"}).encode()
         self.uruchamiacz.procesy = [proces]
         status, _, dane = self.json("POST", "/api/asystent/rozpoznaj", surowe=b"RIFF-nagranie", naglowki={**self.naglowki, "Content-Type": "audio/webm"})
-        self.assertEqual((status, dane), (200, {"ok": True, "tekst": "Jak się ma serwer?"}))
+        self.assertEqual((status, dane), (200, {"ok": True, "tekst": "Jak się ma serwer?", "silnik": "lokalnie"}))
         self.assertTrue(proces.stdin.getvalue().endswith(b"RIFF-nagranie"))
+
+    def test_rozpoznawanie_google_zwraca_silnik(self) -> None:
+        self.google.dostepny_ = True
+        status, _, dane = self.json("POST", "/api/asystent/rozpoznaj", surowe=b"RIFF-nagranie", naglowki={**self.naglowki, "Content-Type": "audio/webm"})
+        self.assertEqual((status, dane), (200, {"ok": True, "tekst": "Jak się ma serwer?", "silnik": "google"}))
+        self.assertEqual(self.uruchamiacz.uzyte, [])
+
+    def test_glosy_i_domyslny_glos(self) -> None:
+        self.google.dostepny_ = True
+        status, naglowki, dane = self.json("GET", "/api/asystent/glosy", None, self.naglowki)
+        self.assertEqual(status, 200)
+        self.assertEqual(naglowki["cache-control"], "no-store")
+        self.assertEqual([g["id"] for g in dane["glosy"]], ["google:pl-PL-Chirp3-HD-Achernar", "google:pl-PL-Chirp3-HD-Aoede", "lokalny:pl_PL-gosia-medium"])
+        self.assertEqual((dane["dostepna"], dane["glos_domyslny"]), (True, "google:pl-PL-Chirp3-HD-Achernar"))
+
+    def test_synteza_google_zwraca_mp3_z_wybranym_glosem_i_tempem(self) -> None:
+        self.google.dostepny_ = True
+        status, naglowki, tresc = self.zapytanie("POST", "/api/asystent/mowa", {"tekst": "Dzień dobry.", "glos": "google:pl-PL-Chirp3-HD-Aoede", "tempo": 1.1}, self.naglowki)
+        self.assertEqual((status, naglowki["content-type"], tresc[:2]), (200, "audio/mpeg", b"\xff\xf3"))
+        self.assertEqual(self.google.wywolania, [("syntezuj", "Dzień dobry.", "google:pl-PL-Chirp3-HD-Aoede", 1.1)])
+        for zle in ({"tekst": "a", "glos": 5}, {"tekst": "a", "tempo": 5}, {"tekst": "a", "tempo": "szybko"}, {"tekst": "a", "tempo": True}, {"tekst": "a", "glos": "../x"}):
+            self.assertEqual(self.json("POST", "/api/asystent/mowa", zle, self.naglowki)[0], 400, zle)
 
     def test_rozpoznawanie_odrzuca_puste_i_za_duze_nagranie(self) -> None:
         self.assertEqual(asystent.MAKS_NAGRANIA_B, serwer_modul.MAKS_NAGRANIA_ASYSTENTA_B)
@@ -187,6 +212,7 @@ class TestMowyWApi(PodstawaApiAsystenta):
         self.uruchamiacz.procesy = [proces]
         status, naglowki, tresc = self.zapytanie("POST", "/api/asystent/mowa", {"tekst": "Dzień dobry."}, self.naglowki)
         self.assertEqual((status, naglowki["content-type"], tresc[:4]), (200, "audio/wav", b"RIFF"))
+        self.assertEqual(self.google.wywolania, [])
         self.assertEqual(self.zapytanie("POST", "/api/asystent/mowa", {"tekst": 5}, self.naglowki)[0], 400)
 
     def test_blad_syntezy_to_502(self) -> None:

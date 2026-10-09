@@ -26,10 +26,12 @@ from pathlib import Path
 from typing import Any
 
 from .akcje import AKCJE, WALIDATORY_CELU
+from .asystent_mowa import MAKS_NAGRANIA_B, MAKS_TEKSTU_MOWY, MowaAsystenta
 from .asystent_polecenia import opis_kroku, polecenie_zmienia, serwer_polecenia
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN, polecenie_systemowe
-from .oczyszczanie import maskuj_json, maskuj_tekst
+from .mowa_google import KlientGoogle
+from .oczyszczanie import maskuj_json, maskuj_tekst, skroc
 from .ustawienia import Asystent as UstawieniaAsystenta
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -46,10 +48,6 @@ MAKS_WYNIKU_W_DZIENNIKU = 200
 PULS_S = 15.0
 PROBY_KONT = 6
 NAZWA_JEDNOSTKI_ASYSTENTA = "danaco-diagnostic-asystent"
-NAZWA_JEDNOSTKI_ROZPOZNAWANIA = "danaco-diagnostic-mowa-rozpoznawanie"
-MAKS_NAGRANIA_B = 7 * 1000 * 1000
-MAKS_TEKSTU_MOWY = 1200
-MAKS_SYNTEZ_NARAZ = 2
 JEZYK_ASYSTENTA = "pl_PL.UTF-8"
 KATALOG_ZARZADZANY_CLAUDE = "/etc/claude-code"
 PAMIEC_ASYSTENTA = "4G"
@@ -112,21 +110,6 @@ def zamaskuj(tekst: str) -> str:
     return maskuj_tekst(tekst)
 
 
-def _skroc(tekst: str, maks: int) -> str:
-    return tekst if len(tekst) <= maks else tekst[: maks - 1] + "…"
-
-
-def tekst_do_czytania(tekst: str) -> str:
-    """Odpowiedź asystenta w postaci do czytania na głos: bez bloków kodu, znaczników Markdown i adresów."""
-    tekst = re.sub(r"```.*?(?:```|\Z)", " ", tekst, flags=re.DOTALL)
-    tekst = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", tekst)
-    tekst = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", tekst)
-    tekst = re.sub(r"https?://\S+", "link", tekst)
-    tekst = re.sub(r"[*_`#>|]", " ", tekst)
-    tekst = re.sub(r"^\s*[-+]\s+", "", tekst, flags=re.MULTILINE)
-    return re.sub(r"\s+", " ", tekst).strip()
-
-
 @dataclass
 class Zapytanie:
     pytanie: str
@@ -145,9 +128,9 @@ def przygotuj_zapytanie(dane: dict[str, Any]) -> Zapytanie:
     if rozmowa is not None and (not isinstance(rozmowa, str) or not WZOR_ROZMOWY.match(rozmowa)):
         raise BladAkcji("zle-zadanie", "Identyfikator rozmowy jest niepoprawny.")
     surowy = dane.get("ekran") if isinstance(dane.get("ekran"), dict) else {}
-    ekran = {pole: _skroc(zamaskuj(surowy[pole]), maks) for pole, maks in LIMITY_POL_EKRANU.items() if isinstance(surowy.get(pole), str) and surowy[pole].strip()}
+    ekran = {pole: skroc(zamaskuj(surowy[pole]), maks) for pole, maks in LIMITY_POL_EKRANU.items() if isinstance(surowy.get(pole), str) and surowy[pole].strip()}
     if isinstance(surowy.get("tekst"), str) and surowy["tekst"].strip():
-        ekran["tekst"] = _skroc(zamaskuj(surowy["tekst"]), MAKS_TEKSTU_EKRANU)
+        ekran["tekst"] = skroc(zamaskuj(surowy["tekst"]), MAKS_TEKSTU_EKRANU)
     return Zapytanie(zamaskuj(pytanie.strip()), rozmowa, ekran, dane.get("glos") is True)
 
 
@@ -173,7 +156,7 @@ def skrot_serwera(nazwa: str, stan: dict[str, Any]) -> str:
         wiersze.append(f"- usługi z awarią ({len(awarie)}): " + ", ".join(str(a) for a in awarie[:15]))
     alarmy = [a for a in stan.get("alarmy") or [] if isinstance(a, dict)]
     for alarm in alarmy[:12]:
-        wiersze.append(f"- alarm [{alarm.get('poziom')}] {alarm.get('obszar')}: {_skroc(str(alarm.get('tekst')), 260)}")
+        wiersze.append(f"- alarm [{alarm.get('poziom')}] {alarm.get('obszar')}: {skroc(str(alarm.get('tekst')), 260)}")
     if len(alarmy) > 12:
         wiersze.append(f"- … i jeszcze {len(alarmy) - 12} alarmów")
     if not alarmy:
@@ -252,13 +235,13 @@ def _propozycja(tresc: str, ustawienia: Ustawienia) -> dict[str, Any] | None:
     except BladAkcji:
         return None
     powod = dane.get("powod")
-    return {"serwer": serwer, "akcja": akcja, "cel": cel, "powod": _skroc(zamaskuj(powod), MAKS_POWODU) if isinstance(powod, str) else ""}
+    return {"serwer": serwer, "akcja": akcja, "cel": cel, "powod": skroc(zamaskuj(powod), MAKS_POWODU) if isinstance(powod, str) else ""}
 
 
 def opis_narzedzia(nazwa: str, dane: Any, znane: tuple[str, ...] = ()) -> tuple[str, str]:
     """Opis kroku asystenta dla panelu (np. „Sprawdzam dzienniki: journalctl …”) i krótkie zdanie do powiedzenia na głos."""
     etykieta, mowa, szczegol = opis_kroku(nazwa, dane, znane)
-    return _skroc(zamaskuj(f"{etykieta}: {szczegol}" if szczegol else etykieta), MAKS_KROKOW_NARZEDZI_W_OPISIE), zamaskuj(mowa)
+    return skroc(zamaskuj(f"{etykieta}: {szczegol}" if szczegol else etykieta), MAKS_KROKOW_NARZEDZI_W_OPISIE), zamaskuj(mowa)
 
 
 def rodzaj_bledu_konta(tekst: str) -> str | None:
@@ -352,9 +335,9 @@ class Tlumacz:
             if not polecenie_zmienia(polecenie):
                 return
             wpis = {"akcja": "asystent-polecenie", "serwer": serwer_polecenia(polecenie, self._znane_serwery),
-                    "cel": {"polecenie": _skroc(zamaskuj(polecenie), MAKS_POLECENIA_W_DZIENNIKU)}}
+                    "cel": {"polecenie": skroc(zamaskuj(polecenie), MAKS_POLECENIA_W_DZIENNIKU)}}
         elif nazwa in NARZEDZIA_ZAPISU:
-            wpis = {"akcja": "asystent-zapis", "serwer": None, "cel": {"plik": _skroc(zamaskuj(str(dane.get("file_path") or dane.get("notebook_path") or "")), MAKS_POLECENIA_W_DZIENNIKU)}}
+            wpis = {"akcja": "asystent-zapis", "serwer": None, "cel": {"plik": skroc(zamaskuj(str(dane.get("file_path") or dane.get("notebook_path") or "")), MAKS_POLECENIA_W_DZIENNIKU)}}
         else:
             return
         self._oczekujace[identyfikator] = wpis
@@ -367,7 +350,7 @@ class Tlumacz:
             wpis = self._oczekujace.pop(str(blok.get("tool_use_id") or ""), None)
             if wpis is not None:
                 blad = blok.get("is_error") is True
-                self._wpisy.append({**wpis, "wynik": "blad" if blad else "ok", "komunikat": _skroc(zamaskuj(_tekst_wyniku(blok.get("content"))), MAKS_WYNIKU_W_DZIENNIKU)})
+                self._wpisy.append({**wpis, "wynik": "blad" if blad else "ok", "komunikat": skroc(zamaskuj(_tekst_wyniku(blok.get("content"))), MAKS_WYNIKU_W_DZIENNIKU)})
 
     def odbierz_wpisy(self, koniec: bool = False) -> list[dict[str, Any]]:
         """Wpisy do dziennika akcji, które się zakończyły; przy `koniec` także te bez wyniku (proces przerwany)."""
@@ -539,7 +522,8 @@ def _czytaj_wiersze(proces: subprocess.Popen, kolejka: "queue.Queue[str | None]"
 
 class Asystent:
     def __init__(self, ustawienia: Callable[[], Ustawienia], stan_json: Callable[[], bytes | None], zegar: Callable[[], float] = time.time,
-                 uruchom: Callable[..., subprocess.Popen] = subprocess.Popen, polecenie: Callable[[list[str], float], tuple[int, str]] = polecenie_systemowe) -> None:
+                 uruchom: Callable[..., subprocess.Popen] = subprocess.Popen, polecenie: Callable[[list[str], float], tuple[int, str]] = polecenie_systemowe,
+                 fabryka_klienta_google: Callable[[Path, str], KlientGoogle] = KlientGoogle) -> None:
         self.ustawienia = ustawienia
         self._stan_json = stan_json
         self._zegar = zegar
@@ -551,9 +535,7 @@ class Asystent:
         self._przerwy: dict[str, float] = {}
         self._limity: dict[str, dict[str, Any]] = {}
         self._ostatnie_konto: str | None = None
-        self._rozpoznawanie = threading.Semaphore(1)
-        self._synteza = threading.Semaphore(MAKS_SYNTEZ_NARAZ)
-        self.program_mowy: list[str] = [str(Path(__file__).with_name("mowa_rozpoznawanie.py"))]
+        self.mowa = MowaAsystenta(ustawienia, self.dostepnosc, self._katalog_mowy, uruchom, fabryka_klienta_google)
 
     # --- dostępność i stan dla strony ----------------------------------------------------------------
 
@@ -577,10 +559,9 @@ class Asystent:
             konta = [{"nazwa": n, "odpoczywa_do": self._przerwy[n] if self._przerwy.get(n, 0) > teraz else None, "limit": self._limity.get(n)}
                      for n in (nazwy_kont(u.asystent.tokeny) if dostepny else [])]
             aktywny = self._aktywny is not None
-        mowa = u.asystent.mowa.wlaczona and dostepny
         return {
             "ok": True, "dostepny": dostepny, "powod": powod, "aktywny": aktywny, "model": u.asystent.model, "konta": konta,
-            "ostatnie_konto": self._ostatnie_konto, "mowa": {"rozpoznawanie": mowa and u.asystent.mowa.python_rozpoznawania.exists(), "synteza": mowa and u.asystent.mowa.piper.exists()},
+            "ostatnie_konto": self._ostatnie_konto, "mowa": self.mowa.mozliwosci(),
             "limity": {"pytanie": MAKS_PYTANIA, "tekst_ekranu": MAKS_TEKSTU_EKRANU, "nagranie_b": MAKS_NAGRANIA_B, "tekst_mowy": MAKS_TEKSTU_MOWY},
         }
 
@@ -725,6 +706,10 @@ class Asystent:
         self._zapisz(plik, json.dumps({"mcpServers": {"danaco-programy": {"type": "stdio", "command": "/usr/bin/python3", "args": [str(u.mcp_programy)]}}}), u.uzytkownik, 0o640)
         return plik
 
+    def _katalog_mowy(self) -> Path:
+        u = self.ustawienia().asystent
+        return self.przygotuj_katalog(u.katalog_roboczy, u.uzytkownik)
+
     def przygotuj_katalog(self, katalog: Path, uzytkownik: str) -> Path:
         katalog.mkdir(parents=True, exist_ok=True, mode=0o700)
         if os.geteuid() == 0:
@@ -738,22 +723,6 @@ class Asystent:
         os.chmod(plik, tryb)
         if os.geteuid() == 0:
             os.chown(plik, 0, pwd.getpwnam(uzytkownik).pw_gid)
-
-    def polecenie_izolowane(self, jednostka: str, czas_max_s: int, zapis: list[Path], program: list[str], pamiec: str = "2G") -> list[str]:
-        """`systemd-run` programu mowy z ograniczeniami: konto bez uprawnień, system plików tylko do odczytu, ukryte dane Nexusa i tokeny."""
-        u = self.ustawienia().asystent
-        ukryte = [f"-{sciezka}" for sciezka in (*u.mowa.ukryte, u.tokeny)]
-        wlasciwosci = [
-            "NoNewPrivileges=yes", "ProtectSystem=strict", "PrivateTmp=yes", "PrivateDevices=yes", "ProtectKernelTunables=yes", "ProtectKernelModules=yes",
-            "ProtectControlGroups=yes", "RestrictSUIDSGID=yes", "LockPersonality=yes", "RestrictRealtime=yes", "CapabilityBoundingSet=",
-            f"MemoryMax={pamiec}", "TasksMax=256", f"RuntimeMaxSec={czas_max_s}", "ReadWritePaths=" + " ".join(str(s) for s in zapis),
-            "InaccessiblePaths=" + " ".join(ukryte),
-        ]
-        polecenie = ["systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", f"--unit={jednostka}", f"--description=danaco-diagnostic: {jednostka}",
-                     f"--uid={u.mowa.uzytkownik}", f"--gid={u.mowa.uzytkownik}"]
-        for wlasciwosc in wlasciwosci:
-            polecenie += ["-p", wlasciwosc]
-        return [*polecenie, *program]
 
     def polecenie_asystenta(self, katalog: Path, zarzadzane: Path) -> list[str]:
         """`systemd-run` procesu asystenta jak w terminalu usługi: konto właściciela, powłoka logowania (`bash -l`), bez piaskownicy.
@@ -782,67 +751,3 @@ class Asystent:
 
     def program_asystenta(self) -> list[str]:
         return list(self.ustawienia().asystent.program)
-
-    # --- mowa ------------------------------------------------------------------------------------------
-
-    def _mowa_wlaczona(self) -> None:
-        dostepny, powod = self.dostepnosc()
-        if not dostepny:
-            raise BladAkcji("asystent-niedostepny", powod or "Asystent jest niedostępny.")
-        if not self.ustawienia().asystent.mowa.wlaczona:
-            raise BladAkcji("mowa-wylaczona", "Rozmowa głosowa nie jest włączona na tym serwerze.")
-
-    def rozpoznaj(self, nagranie: bytes) -> str:
-        """Zamienia nagranie (WebM/Opus, MP4, WAV) na tekst; model faster-whisper jako osobna jednostka bez uprawnień."""
-        self._mowa_wlaczona()
-        if not nagranie or len(nagranie) > MAKS_NAGRANIA_B:
-            raise BladAkcji("zle-zadanie", "Nagranie jest puste albo za długie.")
-        if not self._rozpoznawanie.acquire(blocking=False):
-            raise BladAkcji("mowa-zajeta", "Poprzednia wypowiedź jest jeszcze rozpoznawana.")
-        try:
-            u = self.ustawienia().asystent
-            katalog = self.przygotuj_katalog(u.katalog_roboczy, u.uzytkownik)
-            program = [str(u.mowa.python_rozpoznawania), "-I", *self.program_mowy]
-            polecenie = self.polecenie_izolowane(NAZWA_JEDNOSTKI_ROZPOZNAWANIA, u.mowa.limit_czasu_s, [katalog], program, pamiec="3G")
-            parametry = json.dumps({"model": str(u.mowa.model_rozpoznawania), "jezyk": "pl", "watki": 8}).encode("utf-8")
-            kod, wyjscie = self._uruchom_z_wejsciem(polecenie, parametry + b"\n" + nagranie, u.mowa.limit_czasu_s + 15)
-            try:
-                tekst = json.loads(wyjscie.splitlines()[-1])["tekst"] if kod == 0 and wyjscie.strip() else None
-            except (ValueError, KeyError, IndexError, TypeError):
-                tekst = None
-            if not isinstance(tekst, str):
-                raise BladAkcji("mowa-blad", "Nie udało się rozpoznać mowy. Spróbuj jeszcze raz albo wpisz pytanie.")
-            return zamaskuj(tekst.strip())
-        finally:
-            self._rozpoznawanie.release()
-
-    def syntezuj(self, tekst: str) -> bytes:
-        """Czyta tekst po polsku głosem Piper; zwraca dźwięk WAV."""
-        self._mowa_wlaczona()
-        do_czytania = _skroc(tekst_do_czytania(tekst), MAKS_TEKSTU_MOWY)
-        if not do_czytania:
-            raise BladAkcji("zle-zadanie", "Nie ma tekstu do przeczytania.")
-        if not self._synteza.acquire(blocking=False):
-            raise BladAkcji("mowa-zajeta", "Poprzednie zdanie jest jeszcze czytane.")
-        try:
-            u = self.ustawienia().asystent
-            katalog = self.przygotuj_katalog(u.katalog_roboczy, u.uzytkownik)
-            jednostka = f"danaco-diagnostic-mowa-synteza-{secrets.token_hex(4)}"
-            program = [str(u.mowa.piper), "-q", "-m", str(u.mowa.glos), "--sentence_silence", "0.15", "-f", "-"]
-            polecenie = self.polecenie_izolowane(jednostka, u.mowa.limit_czasu_s, [katalog], program, pamiec="1G")
-            kod, wyjscie = self._uruchom_z_wejsciem(polecenie, do_czytania.encode("utf-8") + b"\n", u.mowa.limit_czasu_s + 15, binarnie=True)
-            if kod != 0 or not wyjscie.startswith(b"RIFF"):
-                raise BladAkcji("mowa-blad", "Nie udało się przeczytać odpowiedzi na głos. Odpowiedź jest dostępna w tekście.")
-            return wyjscie
-        finally:
-            self._synteza.release()
-
-    def _uruchom_z_wejsciem(self, polecenie: list[str], wejscie: bytes, limit_s: float, binarnie: bool = False) -> tuple[int, Any]:
-        proces = self._uruchom(polecenie, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=SRODOWISKO_POLECEN)
-        try:
-            wyjscie, _ = proces.communicate(wejscie, timeout=limit_s)
-        except subprocess.TimeoutExpired:
-            proces.kill()
-            proces.communicate()
-            raise BladAkcji("mowa-blad", "Przetwarzanie mowy trwało zbyt długo.") from None
-        return proces.returncode, wyjscie if binarnie else wyjscie.decode("utf-8", errors="replace")

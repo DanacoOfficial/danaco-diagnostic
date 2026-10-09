@@ -11,9 +11,11 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import asystent, asystent_proces
+from danaco_diagnostic import asystent, asystent_mowa, asystent_proces
+from danaco_diagnostic.asystent_mowa import tekst_do_czytania
 from danaco_diagnostic.asystent import Asystent, Tlumacz, nazwy_kont, przygotuj_zapytanie, skrot_stanu, wyciagnij_propozycje, zamaskuj
 from danaco_diagnostic.dziennik import Dziennik
+from danaco_diagnostic.mowa_google import BladGoogle
 from danaco_diagnostic.ustawienia import Sasiad
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -100,6 +102,36 @@ class Uruchamiacz:
         return proces
 
 
+class KlientGooglePodstawiony:
+    """Zastępuje klienta Google Cloud: zapamiętuje wywołania i zwraca ustawione wyniki albo zgłasza błąd."""
+
+    def __init__(self) -> None:
+        self.dostepny_ = False
+        self.lista_glosow = [{"id": "google:pl-PL-Chirp3-HD-Achernar", "nazwa": "Achernar (kobieta)"}, {"id": "google:pl-PL-Chirp3-HD-Aoede", "nazwa": "Aoede (kobieta)"}]
+        self.rozpoznanie: tuple[str, float] = ("Jak się ma serwer?", 2.0)
+        self.blad_rozpoznawania = False
+        self.blad_syntezy = False
+        self.wywolania: list[tuple[Any, ...]] = []
+
+    def dostepny(self) -> bool:
+        return self.dostepny_
+
+    def glosy(self) -> list[dict[str, str]]:
+        return self.lista_glosow
+
+    def rozpoznaj(self, nagranie: bytes, jezyk: str = "pl") -> tuple[str, float]:
+        self.wywolania.append(("rozpoznaj", nagranie))
+        if self.blad_rozpoznawania:
+            raise BladGoogle("Google Cloud HTTP 403: brak uprawnień klucz=AIzaTAJNYKLUCZ")
+        return self.rozpoznanie
+
+    def syntezuj(self, tekst: str, glos: str, tempo: float = 1.0) -> bytes:
+        self.wywolania.append(("syntezuj", tekst, glos, tempo))
+        if self.blad_syntezy:
+            raise BladGoogle("Google Cloud HTTP 429: limit")
+        return b"\xff\xf3mp3-" + tekst.encode("utf-8")
+
+
 class PodstawaAsystenta(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -116,10 +148,14 @@ class PodstawaAsystenta(unittest.TestCase):
         self.piper.write_text("#!/bin/sh\n", encoding="utf-8")
         self.python_mowy = self.katalog / "python-mowy"
         self.python_mowy.write_text("#!/bin/sh\n", encoding="utf-8")
+        (self.katalog / "model").mkdir()
+        self.google = KlientGooglePodstawiony()
         self.wpisy: list[tuple[int, str]] = []
-        zalozenie = mock.patch.object(asystent, "dziennik", Dziennik(wyslij=lambda p, t: self.wpisy.append((p, t))))
-        zalozenie.start()
-        self.addCleanup(zalozenie.stop)
+        dziennik_probny = Dziennik(wyslij=lambda p, t: self.wpisy.append((p, t)))
+        for modul in (asystent, asystent_mowa):
+            zalozenie = mock.patch.object(modul, "dziennik", dziennik_probny)
+            zalozenie.start()
+            self.addCleanup(zalozenie.stop)
         self.u = self.ustawienia()
         self.stan = {"serwery": {"danaco-nexus": {"osiagalny": True, "zebrano": "2026-10-08T00:00:00Z", "procesor": {"uzycie_proc": 12.5, "obciazenie": [1, 2, 3], "watki": 8},
                      "pamiec": {"dostepne_b": 8 * 1024 ** 3, "razem_b": 16 * 1024 ** 3, "swap_uzyte_b": 0, "swap_razem_b": 1024 ** 3},
@@ -137,12 +173,12 @@ class PodstawaAsystenta(unittest.TestCase):
         asystent_dane = {"wlaczony": True, "claude": str(self.claude), "tokeny": str(self.tokeny), "katalog_roboczy": str(self.katalog / "asystent"), "mcp_programy": None, "program": ["/opt/program"],
                          "mowa": {"piper": str(self.piper), "python_rozpoznawania": str(self.python_mowy), "glos": str(self.katalog / "glos.onnx"), "model_rozpoznawania": str(self.katalog / "model"),
                                   "ukryte": [str(self.katalog / "ukryte")], "google_klucz": str(self.katalog / "brak-klucza-google")}}
-        asystent_dane.update(zmiany)
+        asystent_dane.update({**zmiany, **({"mowa": {**asystent_dane["mowa"], **zmiany["mowa"]}} if "mowa" in zmiany else {})})
         return ustawienia_probne(self.katalog, asystent=asystent_dane)
 
     def nowy_asystent(self) -> Asystent:
         return Asystent(lambda: self.u, lambda: json.dumps(self.stan).encode("utf-8"), zegar=lambda: self.zegar[0], uruchom=self.uruchamiacz,
-                        polecenie=lambda argv, czas: (self.polecenia_systemowe.append(argv) or (0, "")))
+                        polecenie=lambda argv, czas: (self.polecenia_systemowe.append(argv) or (0, "")), fabryka_klienta_google=lambda klucz, ffmpeg: self.google)
 
     def zdarzenia(self, pytanie: str = TAJNE_PYTANIE, **pola: Any) -> list[dict[str, Any]]:
         zapytanie = przygotuj_zapytanie({"pytanie": pytanie, **pola})
@@ -634,62 +670,150 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         widok = self.asystent.widok_stanu()
         self.assertTrue(widok["dostepny"])
         self.assertEqual([k["nazwa"] for k in widok["konta"]], ["konto-1", "konto-2", "konto-10"])
-        self.assertEqual(widok["mowa"], {"rozpoznawanie": True, "synteza": True})
+        self.assertEqual(widok["mowa"], {"rozpoznawanie": True, "synteza": True, "google": False})
         self.assertEqual(widok["limity"]["pytanie"], 4000)
         self.u = self.ustawienia(wlaczony=False)
         self.assertEqual(self.asystent.widok_stanu()["konta"], [])
 
 
 class TestMowy(PodstawaAsystenta):
-    def test_rozpoznawanie_ma_audio_na_wejsciu_i_nie_ma_go_w_argumentach(self) -> None:
+    def proces_rozpoznania(self, tekst: str = "Jak się ma serwer?") -> ProcesProbny:
         proces = ProcesProbny([])
-        proces.wyjscie_binarne = json.dumps({"tekst": "Jak się ma serwer? password=tajne1234", "czas_nagrania_s": 2.0}).encode()
+        proces.wyjscie_binarne = json.dumps({"tekst": tekst, "czas_nagrania_s": 2.0}).encode()
         self.uruchamiacz.procesy = [proces]
+        return proces
+
+    def test_rozpoznawanie_lokalne_ma_audio_na_wejsciu_i_nie_ma_go_w_argumentach(self) -> None:
+        proces = self.proces_rozpoznania("Jak się ma serwer? password=tajne1234")
         nagranie = b"RIFFnagranie-probne-" + bytes(range(50))
-        tekst = self.asystent.rozpoznaj(nagranie)
-        self.assertEqual(tekst, "Jak się ma serwer? password=•••")
+        tekst, silnik = self.asystent.mowa.rozpoznaj(nagranie)
+        self.assertEqual((tekst, silnik), ("Jak się ma serwer? password=•••", "lokalnie"))
         polecenie = self.uruchamiacz.polecenia[0]
         self.assertEqual(polecenie[polecenie.index(str(self.python_mowy)):][:2], [str(self.python_mowy), "-I"])
         self.assertTrue(any(p.endswith("mowa_rozpoznawanie.py") for p in polecenie))
         self.assertIn("--unit=danaco-diagnostic-mowa-rozpoznawanie", polecenie)
+        self.assertIn("--uid=danaco-nexus", polecenie)
         self.assertNotIn(b"nagranie-probne", " ".join(polecenie).encode())
         wejscie = proces.stdin.getvalue()
         self.assertEqual(json.loads(wejscie.split(b"\n")[0])["jezyk"], "pl")
         self.assertTrue(wejscie.endswith(nagranie))
+        self.assertEqual(self.google.wywolania, [])
+
+    def test_rozpoznawanie_google_ma_pierwszenstwo_i_nie_uruchamia_procesu(self) -> None:
+        self.google.dostepny_ = True
+        self.google.rozpoznanie = ("Sprawdź dzienniki usługi. token=abcdef123456", 3.0)
+        tekst, silnik = self.asystent.mowa.rozpoznaj(b"RIFFx")
+        self.assertEqual((tekst, silnik), ("Sprawdź dzienniki usługi. token=•••", "google"))
+        self.assertEqual(self.uruchamiacz.polecenia, [])
+        self.assertEqual(self.google.wywolania, [("rozpoznaj", b"RIFFx")])
+
+    def test_blad_google_przechodzi_na_model_lokalny_i_trafia_do_dziennika_bez_klucza(self) -> None:
+        self.google.dostepny_ = True
+        self.google.blad_rozpoznawania = True
+        self.proces_rozpoznania("Dzień dobry")
+        self.assertEqual(self.asystent.mowa.rozpoznaj(b"RIFFx"), ("Dzień dobry", "lokalnie"))
+        wpisy = "\n".join(t for _, t in self.wpisy)
+        self.assertIn("rozpoznawanie Google niedostępne", wpisy)
+        self.assertNotIn("AIzaTAJNYKLUCZ", wpisy)
+
+    def test_pusty_wynik_google_przy_dluzszym_nagraniu_jest_sprawdzany_modelem_lokalnym(self) -> None:
+        self.google.dostepny_ = True
+        self.google.rozpoznanie = ("", 4.0)
+        self.proces_rozpoznania("Coś powiedziałem")
+        self.assertEqual(self.asystent.mowa.rozpoznaj(b"RIFFx"), ("Coś powiedziałem", "lokalnie"))
+        self.google.rozpoznanie = ("", 0.4)
+        self.assertEqual(self.asystent.mowa.rozpoznaj(b"RIFFx"), ("", "google"))
+        self.assertEqual(len(self.uruchamiacz.uzyte), 1)
+
+    def test_pusty_wynik_google_bez_modelu_lokalnego_zwraca_pusty_tekst(self) -> None:
+        self.google.dostepny_ = True
+        self.google.rozpoznanie = ("", 4.0)
+        self.u = self.ustawienia(mowa={"python_rozpoznawania": str(self.katalog / "brak")})
+        self.assertEqual(self.asystent.mowa.rozpoznaj(b"RIFFx"), ("", "google"))
+
+    def test_rozpoznawanie_bez_zadnego_silnika_daje_czytelny_blad(self) -> None:
+        self.google.dostepny_ = True
+        self.google.blad_rozpoznawania = True
+        self.u = self.ustawienia(mowa={"python_rozpoznawania": str(self.katalog / "brak")})
+        with self.assertRaises(BladAkcji) as blad:
+            self.asystent.mowa.rozpoznaj(b"RIFFx")
+        self.assertEqual(blad.exception.kod, "mowa-blad")
 
     def test_rozpoznawanie_odrzuca_puste_za_duze_i_bledy(self) -> None:
         for nagranie in (b"", b"x" * (asystent.MAKS_NAGRANIA_B + 1)):
             with self.assertRaises(BladAkcji) as blad:
-                self.asystent.rozpoznaj(nagranie)
+                self.asystent.mowa.rozpoznaj(nagranie)
             self.assertEqual(blad.exception.kod, "zle-zadanie")
         zepsuty = ProcesProbny([], kod=1)
         zepsuty.wyjscie_binarne = b"nie json"
         self.uruchamiacz.procesy = [zepsuty]
         with self.assertRaises(BladAkcji) as blad:
-            self.asystent.rozpoznaj(b"RIFFx")
+            self.asystent.mowa.rozpoznaj(b"RIFFx")
         self.assertEqual(blad.exception.kod, "mowa-blad")
 
-    def test_rozpoznawanie_jedno_naraz(self) -> None:
-        self.assertTrue(self.asystent._rozpoznawanie.acquire(blocking=False))
+    def test_rozpoznawanie_lokalne_jedno_naraz_a_google_najwyzej_dwa(self) -> None:
+        self.assertTrue(self.asystent.mowa._rozpoznawanie.acquire(blocking=False))
         with self.assertRaises(BladAkcji) as blad:
-            self.asystent.rozpoznaj(b"RIFFx")
+            self.asystent.mowa.rozpoznaj(b"RIFFx")
+        self.assertEqual(blad.exception.kod, "mowa-zajeta")
+        self.google.dostepny_ = True
+        for _ in range(2):
+            self.assertTrue(self.asystent.mowa._rozpoznawanie_google.acquire(blocking=False))
+        with self.assertRaises(BladAkcji) as blad:
+            self.asystent.mowa.rozpoznaj(b"RIFFx")
         self.assertEqual(blad.exception.kod, "mowa-zajeta")
 
     def test_wylaczona_mowa(self) -> None:
         self.u = self.ustawienia(mowa={"wlaczona": False})
-        for dzialanie in (lambda: self.asystent.rozpoznaj(b"RIFFx"), lambda: self.asystent.syntezuj("Dzień dobry.")):
+        for dzialanie in (lambda: self.asystent.mowa.rozpoznaj(b"RIFFx"), lambda: self.asystent.mowa.syntezuj("Dzień dobry."), self.asystent.mowa.konfiguracja):
             with self.assertRaises(BladAkcji) as blad:
                 dzialanie()
             self.assertEqual(blad.exception.kod, "mowa-wylaczona")
 
-    def test_synteza_czyta_oczyszczony_tekst_przez_standardowe_wejscie(self) -> None:
+    def test_synteza_google_zwraca_mp3_wybranym_glosem_z_tempem(self) -> None:
+        self.google.dostepny_ = True
+        dzwiek, typ = self.asystent.mowa.syntezuj("**Usługa** działa — bez błędów. https://x.pl/a", "google:pl-PL-Chirp3-HD-Aoede", 1.25)
+        self.assertEqual(typ, "audio/mpeg")
+        self.assertEqual(self.google.wywolania, [("syntezuj", "Usługa działa , bez błędów. link", "google:pl-PL-Chirp3-HD-Aoede", 1.25)])
+        self.assertTrue(dzwiek.startswith(b"\xff\xf3"))
+        self.assertEqual(self.uruchamiacz.polecenia, [])
+
+    def test_synteza_bez_glosu_bierze_domyslny_kobiecy_glos_google(self) -> None:
+        self.google.dostepny_ = True
+        self.asystent.mowa.syntezuj("Dzień dobry.")
+        self.assertEqual(self.google.wywolania[0][2], "google:pl-PL-Chirp3-HD-Achernar")
+        self.u = self.ustawienia(mowa={"glos_domyslny": "google:pl-PL-Chirp3-HD-Aoede"})
+        self.asystent.mowa.syntezuj("Dzień dobry.")
+        self.assertEqual(self.google.wywolania[1][2], "google:pl-PL-Chirp3-HD-Aoede")
+
+    def test_synteza_odrzuca_zly_glos_i_pusty_tekst(self) -> None:
+        self.google.dostepny_ = True
+        for glos in ("../../etc/passwd", "google:", "google:a b", "inny:glos", "x" * 100):
+            with self.assertRaises(BladAkcji) as blad:
+                self.asystent.mowa.syntezuj("Dzień dobry.", glos)
+            self.assertEqual(blad.exception.kod, "zle-zadanie", glos)
+        with self.assertRaises(BladAkcji) as blad:
+            self.asystent.mowa.syntezuj("```kod```")
+        self.assertEqual(blad.exception.kod, "zle-zadanie")
+        self.assertEqual(self.google.wywolania, [])
+
+    def test_blad_syntezy_google_przechodzi_na_piper(self) -> None:
+        self.google.dostepny_ = True
+        self.google.blad_syntezy = True
         proces = ProcesProbny([])
         proces.wyjscie_binarne = b"RIFF....WAVEdane"
         self.uruchamiacz.procesy = [proces]
-        dzwiek = self.asystent.syntezuj("**Usługa** działa. Zobacz [raport](https://x.pl/a) `kod` ```akcja\n{}\n```")
-        self.assertTrue(dzwiek.startswith(b"RIFF"))
-        czytane = proces.stdin.getvalue().decode()
-        self.assertEqual(czytane.strip(), "Usługa działa. Zobacz raport kod")
+        dzwiek, typ = self.asystent.mowa.syntezuj("Dzień dobry.", "google:pl-PL-Chirp3-HD-Aoede")
+        self.assertEqual((typ, dzwiek[:4]), ("audio/wav", b"RIFF"))
+        self.assertIn("synteza Google niedostępna", "\n".join(t for _, t in self.wpisy))
+
+    def test_synteza_lokalna_czyta_oczyszczony_tekst_przez_standardowe_wejscie(self) -> None:
+        proces = ProcesProbny([])
+        proces.wyjscie_binarne = b"RIFF....WAVEdane"
+        self.uruchamiacz.procesy = [proces]
+        dzwiek, typ = self.asystent.mowa.syntezuj("**Usługa** działa. Zobacz [raport](https://x.pl/a) `kod` ```akcja\n{}\n```", "lokalny:glos")
+        self.assertEqual((typ, dzwiek[:4]), ("audio/wav", b"RIFF"))
+        self.assertEqual(proces.stdin.getvalue().decode().strip(), "Usługa działa. Zobacz raport kod")
         polecenie = self.uruchamiacz.polecenia[0]
         self.assertEqual(polecenie[polecenie.index(str(self.piper)):][:2], [str(self.piper), "-q"])
         self.assertNotIn("Usługa", " ".join(polecenie))
@@ -699,14 +823,38 @@ class TestMowy(PodstawaAsystenta):
         zly.wyjscie_binarne = b"nie wav"
         self.uruchamiacz.procesy = [zly]
         with self.assertRaises(BladAkcji) as blad:
-            self.asystent.syntezuj("Dzień dobry.")
+            self.asystent.mowa.syntezuj("Dzień dobry.")
         self.assertEqual(blad.exception.kod, "mowa-blad")
+        self.u = self.ustawienia(mowa={"piper": str(self.katalog / "brak")})
         with self.assertRaises(BladAkcji) as blad:
-            self.asystent.syntezuj("```kod```")
-        self.assertEqual(blad.exception.kod, "zle-zadanie")
+            self.asystent.mowa.syntezuj("Dzień dobry.")
+        self.assertEqual(blad.exception.kod, "mowa-blad")
+
+    def test_konfiguracja_glosow(self) -> None:
+        self.google.dostepny_ = True
+        konfiguracja = self.asystent.mowa.konfiguracja()
+        self.assertEqual([g["id"] for g in konfiguracja["glosy"]], ["google:pl-PL-Chirp3-HD-Achernar", "google:pl-PL-Chirp3-HD-Aoede", "lokalny:glos"])
+        self.assertEqual(konfiguracja["glosy"][-1]["nazwa"], "glos (lokalny)")
+        self.assertEqual((konfiguracja["dostepna"], konfiguracja["glos_domyslny"]), (True, "google:pl-PL-Chirp3-HD-Achernar"))
+        self.u = self.ustawienia(mowa={"glos_domyslny": "nie-ma-takiego"})
+        self.assertEqual(self.asystent.mowa.konfiguracja()["glos_domyslny"], "google:pl-PL-Chirp3-HD-Achernar")
+        self.google.dostepny_ = False
+        self.assertEqual([g["id"] for g in self.asystent.mowa.konfiguracja()["glosy"]], ["lokalny:glos"])
+        self.u = self.ustawienia(mowa={"piper": str(self.katalog / "brak")})
+        self.assertEqual(self.asystent.mowa.konfiguracja(), {"dostepna": False, "glosy": [], "glos_domyslny": ""})
+
+    def test_stan_mowy_dla_strony(self) -> None:
+        self.assertEqual(self.asystent.widok_stanu()["mowa"], {"rozpoznawanie": True, "synteza": True, "google": False})
+        self.google.dostepny_ = True
+        self.assertEqual(self.asystent.widok_stanu()["mowa"], {"rozpoznawanie": True, "synteza": True, "google": True})
+        self.u = self.ustawienia(mowa={"piper": str(self.katalog / "brak"), "python_rozpoznawania": str(self.katalog / "brak")})
+        self.assertEqual(self.asystent.widok_stanu()["mowa"], {"rozpoznawanie": True, "synteza": True, "google": True})
+        self.google.dostepny_ = False
+        self.assertEqual(self.asystent.widok_stanu()["mowa"], {"rozpoznawanie": False, "synteza": False, "google": False})
 
     def test_tekst_do_czytania(self) -> None:
-        self.assertEqual(asystent.tekst_do_czytania("# Tytuł\n- punkt **pierwszy**\n- punkt drugi\nhttps://x.pl/abc"), "Tytuł punkt pierwszy punkt drugi link")
+        self.assertEqual(tekst_do_czytania("# Tytuł\n- punkt **pierwszy**\n- punkt drugi\nhttps://x.pl/abc"), "Tytuł punkt pierwszy punkt drugi link")
+        self.assertEqual(tekst_do_czytania("Działa – bez błędów — sprawdzone."), "Działa , bez błędów , sprawdzone.")
 
 
 class TestProcesuAsystenta(unittest.TestCase):

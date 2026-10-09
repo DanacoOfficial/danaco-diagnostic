@@ -75,6 +75,11 @@ WZORCE_SEKRETOW_W_TEKSCIE = (
 )
 
 
+def skroc(tekst: str, maks: int) -> str:
+    """Tekst skrócony do `maks` znaków (ostatni zastąpiony wielokropkiem)."""
+    return tekst if len(tekst) <= maks else tekst[: maks - 1] + "…"
+
+
 def _normalizuj(nazwa: str) -> str:
     return re.sub(r"[-_.]", "", nazwa).lower()
 
