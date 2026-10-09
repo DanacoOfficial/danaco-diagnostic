@@ -956,7 +956,17 @@ async function scenariuszKosza(przegladarka) {
 
   await wiersze.filter({ hasText: "dziennik-tygodnia.log" }).locator("button", { hasText: "Przywróć" }).click();
   await strona.waitForFunction(() => /Przywrócono „dziennik-tygodnia\.log”: \/srv\/dane\/dziennik-tygodnia\.log/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("kosz: przywrócenie jednym kliknięciem", (await licznik()).przywroc.konflikt === "zapytaj" && (await wiersze.count()) === 3);
+  // Komunikat pojawia się przed odświeżeniem listy, więc liczba wierszy jest sprawdzana po odczekaniu na ponowne wczytanie.
+  const liczbaWierszyPo = async (oczekiwana) => {
+    const koniec = Date.now() + 8000;
+    let liczba = await wiersze.count();
+    while (liczba !== oczekiwana && Date.now() < koniec) {
+      await strona.waitForTimeout(100);
+      liczba = await wiersze.count();
+    }
+    return liczba;
+  };
+  wynik("kosz: przywrócenie jednym kliknięciem", (await licznik()).przywroc.konflikt === "zapytaj" && (await liczbaWierszyPo(3)) === 3);
 
   await wiersze.filter({ hasText: "raport.txt" }).locator("button", { hasText: "Przywróć" }).click();
   await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
@@ -972,12 +982,12 @@ async function scenariuszKosza(przegladarka) {
   await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
   await strona.locator("#okno-kosza button", { hasText: "Przywróć pod nową nazwą" }).click();
   await strona.waitForFunction(() => /Przywrócono „raport\.txt”: \/danaco\/projekty\/x\/raport \(przywrócone/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("kosz: przywrócenie pod nową nazwą", (await licznik()).przywroc.konflikt === "nowa-nazwa" && (await wiersze.count()) === 2);
+  wynik("kosz: przywrócenie pod nową nazwą", (await licznik()).przywroc.konflikt === "nowa-nazwa" && (await liczbaWierszyPo(2)) === 2);
   await wiersze.filter({ hasText: "Caddyfile" }).locator("button", { hasText: "Przywróć" }).click();
   await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
   await strona.locator("#okno-kosza button", { hasText: "Zamień — obecny trafi do kosza" }).click();
   await strona.waitForFunction(() => /Przywrócono „Caddyfile”/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("kosz: zamiana istniejącego pliku", (await licznik()).przywroc.konflikt === "zamien" && (await wiersze.count()) === 1);
+  wynik("kosz: zamiana istniejącego pliku", (await licznik()).przywroc.konflikt === "zamien" && (await liczbaWierszyPo(1)) === 1);
 
   await strona.locator("button", { hasText: "Usuń z kosza" }).first().click();
   wynik("kosz: usunięcie na stałe wymaga osobnego potwierdzenia", (await strona.locator("button", { hasText: "Usuń na stałe" }).count()) === 1 && (await licznik()).usunietoZKosza === undefined);
