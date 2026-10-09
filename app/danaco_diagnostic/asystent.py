@@ -250,10 +250,10 @@ def _propozycja(tresc: str, ustawienia: Ustawienia) -> dict[str, Any] | None:
     return {"serwer": serwer, "akcja": akcja, "cel": cel, "powod": skroc(zamaskuj(powod), MAKS_POWODU) if isinstance(powod, str) else ""}
 
 
-def opis_narzedzia(nazwa: str, dane: Any, znane: tuple[str, ...] = ()) -> tuple[str, str]:
-    """Opis kroku asystenta dla panelu (np. „Sprawdzam dzienniki: journalctl …”) i krótkie zdanie do powiedzenia na głos."""
-    etykieta, mowa, szczegol = opis_kroku(nazwa, dane, znane)
-    return skroc(zamaskuj(f"{etykieta}: {szczegol}" if szczegol else etykieta), MAKS_KROKOW_NARZEDZI_W_OPISIE), zamaskuj(mowa)
+def opis_narzedzia(nazwa: str, dane: Any, znane: tuple[str, ...] = ()) -> str:
+    """Opis kroku asystenta dla panelu, np. „Sprawdzam dzienniki: journalctl …”."""
+    etykieta, szczegol = opis_kroku(nazwa, dane, znane)
+    return skroc(zamaskuj(f"{etykieta}: {szczegol}" if szczegol else etykieta), MAKS_KROKOW_NARZEDZI_W_OPISIE)
 
 
 def rodzaj_bledu_konta(tekst: str) -> str | None:
@@ -339,8 +339,7 @@ class Tlumacz:
         for blok in (wiadomosc or {}).get("content") or []:
             if isinstance(blok, dict) and blok.get("type") == "tool_use":
                 nazwa, wejscie = str(blok.get("name")), blok.get("input")
-                opis, mowa = opis_narzedzia(nazwa, wejscie, self._znane_serwery)
-                zdarzenia.append({"typ": "narzedzie", "opis": opis, "mowa": mowa})
+                zdarzenia.append({"typ": "narzedzie", "opis": opis_narzedzia(nazwa, wejscie, self._znane_serwery)})
                 self._zapamietaj_zmiane(str(blok.get("id") or ""), nazwa, wejscie)
         return zdarzenia
 

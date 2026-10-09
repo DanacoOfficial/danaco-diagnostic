@@ -59,35 +59,35 @@ ZAPIS_AWK = re.compile(r"system\s*\(|getline|\|&?|\bprint[f]?\b[^;{}]*>|\bclose\
 KONFIGURACJA = frozenset({"caddy", "nginx", "sed", "tee", "install", "cp", "mv", "ln", "chmod", "chown"})
 
 ETYKIETY_POLECEN = (
-    ("journalctl", "Sprawdzam dzienniki", "Sprawdzam dzienniki"),
-    ("systemctl", "Sprawdzam usługi", "Sprawdzam stan usług"),
-    ("docker", "Sprawdzam kontenery", "Sprawdzam kontenery"),
-    ("caddy", "Sprawdzam Caddy", "Sprawdzam bramę Caddy"),
-    ("nginx", "Sprawdzam serwer WWW", "Sprawdzam serwer WWW"),
-    ("df", "Sprawdzam dyski", "Sprawdzam miejsce na dyskach"),
-    ("du", "Sprawdzam dyski", "Sprawdzam miejsce na dyskach"),
-    ("lsblk", "Sprawdzam dyski", "Sprawdzam dyski"),
-    ("findmnt", "Sprawdzam montowania", "Sprawdzam montowanie dysków"),
-    ("mount", "Sprawdzam montowania", "Sprawdzam montowanie dysków"),
-    ("free", "Sprawdzam pamięć", "Sprawdzam pamięć"),
-    ("uptime", "Sprawdzam obciążenie", "Sprawdzam obciążenie serwera"),
-    ("top", "Sprawdzam procesy", "Sprawdzam procesy"),
-    ("ps", "Sprawdzam procesy", "Sprawdzam procesy"),
-    ("pgrep", "Sprawdzam procesy", "Sprawdzam procesy"),
-    ("vmstat", "Sprawdzam obciążenie", "Sprawdzam obciążenie serwera"),
-    ("iostat", "Sprawdzam dyski", "Sprawdzam obciążenie dysków"),
-    ("ss", "Sprawdzam sieć", "Sprawdzam połączenia sieciowe"),
-    ("ip", "Sprawdzam sieć", "Sprawdzam sieć"),
-    ("ping", "Sprawdzam łączność", "Sprawdzam łączność"),
-    ("dig", "Sprawdzam DNS", "Sprawdzam DNS"),
-    ("nslookup", "Sprawdzam DNS", "Sprawdzam DNS"),
-    ("curl", "Sprawdzam połączenie", "Sprawdzam połączenie"),
-    ("wg", "Sprawdzam tunel", "Sprawdzam tunel między serwerami"),
-    ("apt", "Sprawdzam pakiety", "Sprawdzam pakiety"),
-    ("dpkg", "Sprawdzam pakiety", "Sprawdzam pakiety"),
-    ("git", "Sprawdzam repozytorium", "Sprawdzam repozytorium"),
-    ("jq", "Czytam stan serwerów", "Czytam stan serwerów"),
-    ("veeamconfig", "Sprawdzam kopie", "Sprawdzam kopie zapasowe"),
+    ("journalctl", "Sprawdzam dzienniki"),
+    ("systemctl", "Sprawdzam usługi"),
+    ("docker", "Sprawdzam kontenery"),
+    ("caddy", "Sprawdzam Caddy"),
+    ("nginx", "Sprawdzam serwer WWW"),
+    ("df", "Sprawdzam dyski"),
+    ("du", "Sprawdzam dyski"),
+    ("lsblk", "Sprawdzam dyski"),
+    ("findmnt", "Sprawdzam montowania"),
+    ("mount", "Sprawdzam montowania"),
+    ("free", "Sprawdzam pamięć"),
+    ("uptime", "Sprawdzam obciążenie"),
+    ("top", "Sprawdzam procesy"),
+    ("ps", "Sprawdzam procesy"),
+    ("pgrep", "Sprawdzam procesy"),
+    ("vmstat", "Sprawdzam obciążenie"),
+    ("iostat", "Sprawdzam dyski"),
+    ("ss", "Sprawdzam sieć"),
+    ("ip", "Sprawdzam sieć"),
+    ("ping", "Sprawdzam łączność"),
+    ("dig", "Sprawdzam DNS"),
+    ("nslookup", "Sprawdzam DNS"),
+    ("curl", "Sprawdzam połączenie"),
+    ("wg", "Sprawdzam tunel"),
+    ("apt", "Sprawdzam pakiety"),
+    ("dpkg", "Sprawdzam pakiety"),
+    ("git", "Sprawdzam repozytorium"),
+    ("jq", "Czytam stan serwerów"),
+    ("veeamconfig", "Sprawdzam kopie"),
 )
 CZASOWNIKI_ZMIANY = {
     "restart": "Uruchamiam ponownie", "reload": "Przeładowuję", "start": "Uruchamiam", "stop": "Zatrzymuję", "enable": "Włączam", "disable": "Wyłączam",
@@ -97,10 +97,10 @@ CZASOWNIKI_ZMIANY = {
 
 PREFIKS_MCP_PROGRAMOW = "mcp__danaco-programy__"
 OPISY_PROGRAMOW = {
-    "opis": ("Czytam opis programu", "Czytam opis programu"), "szukaj": ("Szukam programu w katalogu", "Szukam programu w katalogu"),
-    "lista": ("Przeglądam katalog programów", "Przeglądam katalog programów"), "dzialy": ("Przeglądam katalog programów", "Przeglądam katalog programów"),
-    "maszyny": ("Sprawdzam maszyny wirtualne", "Sprawdzam maszyny wirtualne"), "maszyna": ("Sprawdzam maszynę wirtualną", "Sprawdzam maszynę wirtualną"),
-    "uruchom": ("Uruchamiam program Danaco", "Uruchamiam program"),
+    "opis": "Czytam opis programu", "szukaj": "Szukam programu w katalogu",
+    "lista": "Przeglądam katalog programów", "dzialy": "Przeglądam katalog programów",
+    "maszyny": "Sprawdzam maszyny wirtualne", "maszyna": "Sprawdzam maszynę wirtualną",
+    "uruchom": "Uruchamiam program Danaco",
 }
 
 
@@ -301,47 +301,39 @@ def _pierwsze_polecenie(polecenie: str) -> tuple[str, list[str]]:
     return "", []
 
 
-def etykiety_kroku(polecenie: str, znane: Iterable[str] = ()) -> tuple[str, str]:
-    """Para (opis dla panelu, krótkie zdanie do powiedzenia) dla polecenia powłoki, np. „Sprawdzam dzienniki”."""
+def etykiety_kroku(polecenie: str, znane: Iterable[str] = ()) -> str:
+    """Opis polecenia powłoki dla panelu, np. „Sprawdzam dzienniki”."""
     nazwa, argumenty = _pierwsze_polecenie(polecenie)
-    zmienia = polecenie_zmienia(polecenie)
-    serwer = serwer_polecenia(polecenie, znane)
     pierwszy = next((a for a in argumenty if not a.startswith("-")), "")
-    if zmienia:
+    if polecenie_zmienia(polecenie):
         czasownik = CZASOWNIKI_ZMIANY.get(pierwszy)
         if czasownik and nazwa == "systemctl":
-            etykieta = f"{czasownik} usługę"
-        elif czasownik and nazwa == "docker":
-            etykieta = f"{czasownik} kontener"
-        else:
-            etykieta = "Zmieniam konfigurację" if nazwa in KONFIGURACJA else "Wprowadzam zmianę w systemie"
-        mowa = etykieta
-    else:
-        etykieta, mowa = next(((e, m) for n, e, m in ETYKIETY_POLECEN if n == nazwa), ("Sprawdzam w systemie", "Sprawdzam w systemie"))
-    if serwer:
-        mowa = f"{mowa} na serwerze {serwer}"
-    return etykieta, mowa
+            return f"{czasownik} usługę"
+        if czasownik and nazwa == "docker":
+            return f"{czasownik} kontener"
+        return "Zmieniam konfigurację" if nazwa in KONFIGURACJA else "Wprowadzam zmianę w systemie"
+    return next((e for n, e in ETYKIETY_POLECEN if n == nazwa), "Sprawdzam w systemie")
 
 
-def opis_kroku(nazwa: str, wejscie: Any, znane: Iterable[str] = ()) -> tuple[str, str, str]:
-    """(opis dla panelu, zdanie do powiedzenia, szczegół) dla wywołania narzędzia Claude Code."""
+def opis_kroku(nazwa: str, wejscie: Any, znane: Iterable[str] = ()) -> tuple[str, str]:
+    """(opis dla panelu, szczegół) dla wywołania narzędzia Claude Code."""
     dane = wejscie if isinstance(wejscie, dict) else {}
     szczegol = str(dane.get("command") or dane.get("file_path") or dane.get("notebook_path") or dane.get("pattern") or dane.get("path") or dane.get("query") or "")
     if nazwa == "Bash":
-        etykieta, mowa = etykiety_kroku(szczegol, znane)
+        etykieta = etykiety_kroku(szczegol, znane)
     elif nazwa in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
-        etykieta, mowa = "Zapisuję plik", "Zmieniam plik"
+        etykieta = "Zapisuję plik"
     elif nazwa == "Read":
-        etykieta, mowa = "Czytam plik", "Czytam pliki"
+        etykieta = "Czytam plik"
     elif nazwa in ("Grep", "Glob"):
-        etykieta, mowa = ("Przeszukuję pliki", "Przeszukuję pliki") if nazwa == "Grep" else ("Szukam plików", "Szukam plików")
+        etykieta = "Przeszukuję pliki" if nazwa == "Grep" else "Szukam plików"
     elif nazwa == "WebSearch":
-        etykieta, mowa = "Szukam w internecie", "Szukam informacji w internecie"
+        etykieta = "Szukam w internecie"
     elif nazwa == "ToolSearch":
-        etykieta, mowa, szczegol = "Ładuję narzędzia", "", ""
+        etykieta, szczegol = "Ładuję narzędzia", ""
     elif nazwa.startswith(PREFIKS_MCP_PROGRAMOW):
-        etykieta, mowa = OPISY_PROGRAMOW.get(nazwa.removeprefix(PREFIKS_MCP_PROGRAMOW), ("Korzystam z katalogu programów", "Korzystam z katalogu programów"))
+        etykieta = OPISY_PROGRAMOW.get(nazwa.removeprefix(PREFIKS_MCP_PROGRAMOW), "Korzystam z katalogu programów")
         szczegol = str(dane.get("polecenie") or dane.get("nazwa") or dane.get("zapytanie") or dane.get("dzial") or dane.get("strefa") or "")
     else:
-        etykieta, mowa = "Sprawdzam", "Sprawdzam"
-    return etykieta, mowa, szczegol
+        etykieta = "Sprawdzam"
+    return etykieta, szczegol

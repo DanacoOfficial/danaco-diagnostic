@@ -1,5 +1,5 @@
 // Asystent w serwerze próbnym API: stan, strumień odpowiedzi (text/event-stream), zatrzymanie, rozpoznawanie i synteza mowy.
-// Wariant odpowiedzi wybiera scenariusz.asystent_odpowiedz: zwykla, praca (kroki narzędzi z krótkim komunikatem do powiedzenia), wolna (pierwszy tekst po 5,5 s),
+// Wariant odpowiedzi wybiera scenariusz.asystent_odpowiedz: zwykla, praca (wtrącenia modelu między narzędziami i szybka odpowiedź), powtorki (to samo wtrącenie dwa razy), wolna (narzędzia bez tekstu, pierwszy tekst po 5,5 s),
 // dluga (strumień trwa, dopóki strona go nie przerwie), blad, zajety, wygasla; scenariusz.asystent: ok, niedostepny (domyślnie, żeby pozostałe scenariusze strony
 // nie widziały asystenta), bez-mowy; scenariusz.asystent_mowa: blad; scenariusz.asystent_dlugosc_mowy_ms: długość dźwięku jednego zdania (domyślnie 200);
 // scenariusz.asystent_rozpoznawanie: wolne (rozpoznawanie odpowiada po 3 s); scenariusz.asystent_plik: za-duzy (odmowa 413); scenariusz.asystent_glosy: brak.
@@ -55,20 +55,26 @@ function strumien(zadanie, wynik, naglowki, scenariusz, licznik, cialo) {
     }, 120);
     return;
   }
-  if (scenariusz.asystent_odpowiedz === "praca") {
-    opoznione(100, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam dzienniki: sudo journalctl -u danaco-caddy -n 100", mowa: "Sprawdzam dzienniki" }));
-    opoznione(300, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam usługi: ssh danaco-server 'systemctl status caddy'", mowa: "Sprawdzam stan usług na serwerze danaco-server" }));
+  if (scenariusz.asystent_odpowiedz === "praca" || scenariusz.asystent_odpowiedz === "powtorki") {
+    // Wtrącenia modelu między narzędziami (jak na czacie): zdanie, narzędzie, zdanie, narzędzie, odpowiedź.
+    const drugie = scenariusz.asystent_odpowiedz === "powtorki" ? "Sprawdzam dzienniki usługi Caddy, bo brama zgłasza błąd. " : "Dziennik pokazuje błąd połączenia, sprawdzam stan usługi. ";
+    opoznione(100, () => zdarzenie(wynik, { typ: "tekst", t: "Sprawdzam dzienniki usługi Caddy, bo brama zgłasza błąd. " }));
+    opoznione(150, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam dzienniki: sudo journalctl -u danaco-caddy -n 100" }));
+    opoznione(300, () => zdarzenie(wynik, { typ: "tekst", t: drugie }));
+    opoznione(350, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam usługi: ssh danaco-server 'systemctl status caddy'" }));
     opoznione(500, () => zdarzenie(wynik, { typ: "tekst", t: "Caddy ma tymczasowe błędy połączenia z serwerem aplikacji. " }));
     opoznione(600, () => zdarzenie(wynik, { typ: "tekst", t: "Zrestartowałem ją i teraz działa poprawnie.\n" }));
     opoznione(700, () => { zdarzenie(wynik, { typ: "koniec", konto: "konto-1", tekst: "Caddy ma tymczasowe błędy połączenia z serwerem aplikacji. Zrestartowałem ją i teraz działa poprawnie.", propozycje: [] }); zamkniete = true; wynik.end(); });
     return;
   }
   if (scenariusz.asystent_odpowiedz === "wolna") {
+    opoznione(100, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam dzienniki: sudo journalctl -u danaco-caddy -n 100" }));
+    opoznione(300, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam usługi: ssh danaco-server 'systemctl status caddy'" }));
     opoznione(5500, () => zdarzenie(wynik, { typ: "tekst", t: "Odpowiadam po dłuższym namyśle, ale z pełnym zdaniem. " }));
     opoznione(5600, () => { zdarzenie(wynik, { typ: "koniec", konto: "konto-1", tekst: "Odpowiadam po dłuższym namyśle, ale z pełnym zdaniem.", propozycje: [] }); zamkniete = true; wynik.end(); });
     return;
   }
-  opoznione(20, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam w systemie: systemctl status danaco-caddy", mowa: "" }));
+  opoznione(20, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam w systemie: systemctl status danaco-caddy" }));
   if (scenariusz.asystent_odpowiedz === "blad") {
     opoznione(60, () => { zdarzenie(wynik, { typ: "blad", kod: "blad-asystenta", komunikat: "Asystent nie dokończył odpowiedzi." }); zamkniete = true; wynik.end(); });
     return;

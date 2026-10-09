@@ -1151,6 +1151,7 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 .asystent-uzytkownik { align-self: flex-end; max-width: 92%; padding: 8px 12px; background: var(--granat-2); color: #FFFFFF; border-radius: var(--promien-faktow) var(--promien-faktow) 2px var(--promien-faktow); }
 .asystent-uzytkownik p { white-space: pre-wrap; }
 .asystent-asystent { align-self: stretch; }
+.asystent-wtracenie { margin: 0; font-size: 0.8125rem; color: var(--tekst-2); }
 .asystent-tresc { display: grid; gap: 8px; color: var(--tekst-silny); }
 .asystent-tresc p { margin: 0; }
 .asystent-lista { display: grid; gap: 4px; padding-left: 1.25rem; list-style: revert; }
@@ -13926,7 +13927,7 @@ const ASYST_SZEROKOSC = { min: 320, max: 720, domyslna: 400 };
 /* Rozmowa głosowa jak w Nexusie (VoiceMode.tsx): ramka 40 ms, początek mowy po 200 ms, koniec po 700 ms ciszy, przerywanie głosem po 180 ms, wypełniacz po 4,5 s. */
 const ASYST_GLOS = {
   klatkaMs: 40, startMowyMs: 200, koniecCiszyMs: 700, minMowyMs: 350, maksNagraniaMs: 60000, restartBezMowyMs: 20000, wylaczBezMowyMs: 180000,
-  przerwanieMs: 180, wypelniaczPoMs: 4500, odstepKrokowMs: 8000, maksOczekiwaniaMs: 900000, wyprzedzenie: 2, minProg: 0.018, minProgPrzerwania: 0.05, bitrate: 24000, ruchPx: 6,
+  przerwanieMs: 180, wypelniaczPoMs: 4500, maksOczekiwaniaMs: 900000, minDlugoscPowtorki: 12, wyprzedzenie: 2, minProg: 0.018, minProgPrzerwania: 0.05, bitrate: 24000, ruchPx: 6,
 };
 const ASYST_WYPELNIACZ = "Odpowiem za moment.";
 const ASYST_DYKTOWANIE_MIN_B = 1200;
@@ -14332,7 +14333,7 @@ function asystPrzypnijWRogu() {
 /* --- wiadomości --- */
 
 function asystNowaWiadomosc(rola, tekst) {
-  const w = { rola, tekst, trwa: false, kroki: [], propozycje: [], zalaczniki: [], blad: null, el: null };
+  const w = { rola, tekst, trwa: false, kroki: [], wtracenia: [], propozycje: [], zalaczniki: [], blad: null, el: null };
   ASYST.wiadomosci.push(w);
   return w;
 }
@@ -14342,7 +14343,7 @@ function asystEtykietaNaprawy(p) {
 function asystZbudujWiadomosc(w) {
   if (w.rola === "uzytkownik") return h("div", { klasa: "asystent-wiadomosc asystent-uzytkownik" }, h("p", null, w.tekst), w.zalaczniki.length ? h("p", { klasa: "asystent-zalaczniki-wiadomosci" }, "Załączniki: " + w.zalaczniki.join(", ")) : null);
   const tresc = asystTekstDoPokazania(w.tekst);
-  const dzieci = [];
+  const dzieci = w.wtracenia.map((t) => h("p", { klasa: "asystent-wtracenie" }, asystTekstDoPokazania(t)));
   if (tresc) dzieci.push(h("div", { klasa: "asystent-tresc" }, asystMarkdown(tresc)));
   if (w.trwa) {
     const krok = w.kroki.length ? w.kroki[w.kroki.length - 1] : "Myślę…";
@@ -14411,8 +14412,14 @@ function asystObsluzZdarzenie(w, z) {
     case "konto": ASYST.konto = Object.assign({}, ASYST.konto, { nazwa: z.nazwa }); asystRysujNaglowek(); break;
     case "limit": ASYST.konto = Object.assign({}, ASYST.konto, { limit: z }); asystRysujNaglowek(); break;
     case "tekst": w.tekst += z.t; if (ASYST.mowca) asystMowcaTekst(z.t); break;
-    case "narzedzie": w.tekst = ""; w.kroki.push(z.opis); if (ASYST.mowca) asystMowcaKrok(z.mowa); break;
-    case "nowa-sesja": w.tekst = ""; if (ASYST.mowca) asystMowcaZeruj(); break;
+    case "narzedzie":
+      // Zdanie napisane przed wywołaniem narzędzia to wtrącenie: zostaje na ekranie i jest czytane do końca, a etykieta kroku to tylko wskaźnik na ekranie.
+      if (w.tekst.trim()) w.wtracenia.push(w.tekst.trim());
+      w.tekst = "";
+      w.kroki.push(z.opis);
+      if (ASYST.mowca) asystMowcaDokoncz();
+      break;
+    case "nowa-sesja": w.tekst = ""; w.wtracenia = []; if (ASYST.mowca) asystMowcaZeruj(); break;
     case "koniec":
       w.tekst = z.tekst; w.propozycje = tablica(z.propozycje); w.trwa = false;
       if (z.konto) ASYST.konto = Object.assign({}, ASYST.konto, { nazwa: z.konto });
@@ -14782,15 +14789,23 @@ function asystWezZdania(tekst, od, koniec) {
 
 function asystNowaMowca() {
   asystPrzerwijMowe();
-  const m = { kontroler: new AbortController(), bufor: "", kursor: 0, kolejka: [], wLocie: [], gra: false, koniecTekstu: false, wypowiedziano: false, wypelniacz: false, bladPokazany: false, start: performance.now(), ostatniaMowaMs: 0, ostatniKrok: "" };
+  const m = { kontroler: new AbortController(), bufor: "", kursor: 0, kolejka: [], wLocie: [], gra: false, koniecTekstu: false, wypowiedziano: false, wypelniacz: false, bladPokazany: false, start: performance.now(), przeczytane: new Set() };
   m.gotowa = new Promise((rozwiaz) => { m.zakoncz = rozwiaz; });
   ASYST.mowca = m;
   return m;
 }
 function asystMowcaDodaj(zdania) {
   const m = ASYST.mowca;
-  if (!m || m.kontroler.signal.aborted || !zdania.length) return;
-  m.kolejka.push(...zdania);
+  if (!m || m.kontroler.signal.aborted) return;
+  // Zdanie (albo jego człon) już przeczytane w tej odpowiedzi nie jest czytane drugi raz, np. powtórzone przed i po narzędziu.
+  const nowe = zdania.filter((z) => {
+    const bez = z.trim().toLowerCase();
+    if (bez.length >= ASYST_GLOS.minDlugoscPowtorki && m.przeczytane.has(bez)) return false;
+    m.przeczytane.add(bez);
+    return true;
+  });
+  if (!nowe.length) return;
+  m.kolejka.push(...nowe);
   m.wypowiedziano = true;
   asystMowcaGraj();
 }
@@ -14802,28 +14817,17 @@ function asystMowcaTekst(delta) {
   m.kursor = wynik.dalej;
   asystMowcaDodaj(wynik.zdania);
 }
-/* Reszta tekstu bieżącej tury (przed wywołaniem narzędzia albo na koniec); zwraca liczbę dołożonych zdań. */
+/* Reszta tekstu bieżącej tury: przed wywołaniem narzędzia albo na końcu odpowiedzi. */
 function asystMowcaDokoncz() {
   const m = ASYST.mowca;
   const wynik = asystWezZdania(asystCzytelny(m.bufor), m.kursor, true);
   m.bufor = "";
   m.kursor = 0;
   asystMowcaDodaj(wynik.zdania);
-  return wynik.zdania.length;
 }
 function asystMowcaZeruj() {
   const m = ASYST.mowca;
   if (m) { m.bufor = ""; m.kursor = 0; }
-}
-/* Krótki komunikat o kroku pracy („Sprawdzam dzienniki”): tylko gdy nic innego nie jest czytane, bez powtórzeń i nie częściej niż co kilka sekund. */
-function asystMowcaKrok(zdanie) {
-  const m = ASYST.mowca;
-  if (!m || m.kontroler.signal.aborted) return;
-  const powiedziano = asystMowcaDokoncz();
-  const teraz = performance.now();
-  if (powiedziano || !zdanie || zdanie === m.ostatniKrok || m.gra || m.kolejka.length || (m.ostatniaMowaMs && teraz - m.ostatniaMowaMs < ASYST_GLOS.odstepKrokowMs)) return;
-  m.ostatniKrok = zdanie;
-  asystMowcaDodaj([zdanie + "."]);
 }
 function asystMowcaKoniec(tekst, zamiast) {
   const m = ASYST.mowca;
@@ -14859,7 +14863,6 @@ async function asystMowcaGraj() {
       if (dane) {
         asystUstawFazeGlosu("mowi");
         await asystOdtworz(dane, sygnal);
-        m.ostatniaMowaMs = performance.now();
       }
     }
   } catch (blad) {

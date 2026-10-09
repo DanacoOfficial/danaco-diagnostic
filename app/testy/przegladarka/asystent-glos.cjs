@@ -89,23 +89,38 @@ async function scenariuszWyboruGlosu(przegladarka) {
   await kontekst.close();
 }
 
-async function scenariuszKrokowIWypelniacza(przegladarka) {
-  // Szybka praca: komunikat z kroku i zdania odpowiedzi, wypełniacz nie jest potrzebny.
+async function scenariuszWtraceniaIWypelniacza(przegladarka) {
+  // Szybka praca: na głos idą wtrącenia modelu między narzędziami i odpowiedź (kolejno, bez gotowych etykiet kroków i bez wypełniacza), a na ekranie te same wtrącenia są tekstem.
   await ustaw({ asystent_tekst: "Sprawdź Caddy", asystent_odpowiedz: "praca" });
   let { kontekst, strona } = await otworz(przegladarka, { widok: "okno" });
   await strona.locator(GLOS_OKNA).click();
   await pytanieGlosowe(strona);
   await czekajNaZapytania(1, 8000);
-  for (let i = 0; i < 100 && (await licznik()).asystent.mowa.length < 3; i += 1) await pauza(100);
+  for (let i = 0; i < 100 && (await licznik()).asystent.mowa.length < 6; i += 1) await pauza(100);
+  await pauza(600);
   let l = (await licznik()).asystent;
-  wynik("kroki: pierwszy krok pracy jest powiedziany krótko, jeszcze zanim będzie tekst odpowiedzi", l.mowa[0] === "Sprawdzam dzienniki.", JSON.stringify(l.mowa));
-  wynik("kroki: zdania odpowiedzi są czytane osobno, w kolejności", l.mowa.includes("Caddy ma tymczasowe błędy połączenia z serwerem aplikacji.") && l.mowa.indexOf("Zrestartowałem ją i teraz działa poprawnie.") > l.mowa.indexOf("Caddy ma tymczasowe błędy połączenia z serwerem aplikacji."), JSON.stringify(l.mowa));
-  wynik("kroki: kolejny krok w krótkim odstępie nie jest powtarzany jako komunikat", !l.mowa.some((t) => /stan usług na serwerze/.test(t)), JSON.stringify(l.mowa));
-  wynik("kroki: wypełniacz nie pada, gdy asystent odezwał się wcześniej", !l.mowa.includes(WYPELNIACZ));
+  const oczekiwane = "Sprawdzam dzienniki usługi Caddy, bo brama zgłasza błąd. Dziennik pokazuje błąd połączenia, sprawdzam stan usługi. Caddy ma tymczasowe błędy połączenia z serwerem aplikacji. Zrestartowałem ją i teraz działa poprawnie.";
+  wynik("wtrącenia: na głos idą kolejno wtrącenia modelu i odpowiedź, każde zdanie raz", l.mowa.join(" ") === oczekiwane, JSON.stringify(l.mowa));
+  wynik("wtrącenia: w mowie nie ma gotowych etykiet kroków", l.mowa.every((t) => !/^(Sprawdzam dzienniki|Sprawdzam usługi|Wprowadzam|Czytam)\.?$/.test(t)));
+  wynik("wtrącenia: wypełniacz nie pada, gdy zdanie padło przed 4,5 s", !l.mowa.includes(WYPELNIACZ));
+  const transkrypcja = await strona.locator("#asystent-transkrypcja").innerText();
+  wynik("wtrącenia: te same wtrącenia są na ekranie jako tekst, a etykiety kroków tylko jako wskaźnik", /Sprawdzam dzienniki usługi Caddy, bo brama zgłasza błąd\./.test(transkrypcja) && /Dziennik pokazuje błąd połączenia/.test(transkrypcja) && /Co sprawdziłem \(2\)/.test(transkrypcja), transkrypcja.slice(0, 300));
   await zrzut(strona, "asystent-1366-okno-kroki");
   await zakonczRozmowe(strona);
   await kontekst.close();
-  // Wolna odpowiedź: po 4,5 s ciszy asystent mówi „Odpowiem za moment.” dokładnie raz, a potem czyta odpowiedź.
+  // To samo wtrącenie dwa razy z rzędu jest czytane raz.
+  await ustaw({ asystent_tekst: "Sprawdź Caddy", asystent_odpowiedz: "powtorki" });
+  ({ kontekst, strona } = await otworz(przegladarka, { widok: "okno" }));
+  await strona.locator(GLOS_OKNA).click();
+  await pytanieGlosowe(strona);
+  await czekajNaZapytania(1, 8000);
+  for (let i = 0; i < 100 && (await licznik()).asystent.mowa.length < 4; i += 1) await pauza(100);
+  await pauza(1200);
+  l = (await licznik()).asystent;
+  wynik("wtrącenia: powtórzone zdanie nie jest czytane drugi raz", l.mowa.filter((t) => /Sprawdzam dzienniki usługi Caddy/.test(t)).length === 1 && l.mowa.filter((t) => /bo brama zgłasza błąd/.test(t)).length === 1, JSON.stringify(l.mowa));
+  await zakonczRozmowe(strona);
+  await kontekst.close();
+  // Cisza: są narzędzia, ale model nic nie napisał; po 4,5 s pada „Odpowiem za moment.” raz na pytanie, potem czytana jest odpowiedź.
   await ustaw({ asystent_tekst: "Opisz dokładnie", asystent_odpowiedz: "wolna" });
   ({ kontekst, strona } = await otworz(przegladarka, { widok: "okno" }));
   await strona.locator(GLOS_OKNA).click();
@@ -113,7 +128,7 @@ async function scenariuszKrokowIWypelniacza(przegladarka) {
   await czekajNaZapytania(1, 8000);
   await pauza(3500);
   l = (await licznik()).asystent;
-  wynik("wypełniacz: przed upływem 4,5 s asystent jeszcze milczy", l.mowa.length === 0, JSON.stringify(l.mowa));
+  wynik("wypełniacz: mimo kroków pracy (bez zdania) asystent przed upływem 4,5 s milczy", l.mowa.length === 0, JSON.stringify(l.mowa));
   for (let i = 0; i < 40 && !(await licznik()).asystent.mowa.includes(WYPELNIACZ); i += 1) await pauza(100);
   l = (await licznik()).asystent;
   wynik("wypełniacz: po 4,5 s ciszy pada „Odpowiem za moment.”", l.mowa[0] === WYPELNIACZ, JSON.stringify(l.mowa));
@@ -235,5 +250,5 @@ async function scenariuszBrakuMikrofonuISyntezy(przegladarka) {
 }
 
 module.exports = {
-  scenariusze: { scenariuszGlosuPelnego, scenariuszGlosuZPaskaIPigulki, scenariuszWyboruGlosu, scenariuszKrokowIWypelniacza, scenariuszPrzerwaniaGlosem, scenariuszPrzerwaniaGlosemWTrakcieOdpowiedzi, scenariuszZatrzymaniaWFazach, scenariuszBrakuMikrofonuISyntezy },
+  scenariusze: { scenariuszGlosuPelnego, scenariuszGlosuZPaskaIPigulki, scenariuszWyboruGlosu, scenariuszWtraceniaIWypelniacza, scenariuszPrzerwaniaGlosem, scenariuszPrzerwaniaGlosemWTrakcieOdpowiedzi, scenariuszZatrzymaniaWFazach, scenariuszBrakuMikrofonuISyntezy },
 };

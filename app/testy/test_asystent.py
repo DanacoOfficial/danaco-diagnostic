@@ -332,7 +332,7 @@ class TestTlumacza(unittest.TestCase):
         self.assertEqual(zdarzenia[2]["opis"].split(":")[0], "Sprawdzam usługi")
         self.assertIn("systemctl status caddy", zdarzenia[2]["opis"])
         self.assertNotIn("abcdef", zdarzenia[2]["opis"])
-        self.assertEqual(zdarzenia[2]["mowa"], "Sprawdzam stan usług")
+        self.assertNotIn("mowa", zdarzenia[2])
         self.assertTrue(tlumacz.sesja_utworzona and tlumacz.tekst_wypisany)
         self.assertEqual(tlumacz.tekst_odpowiedzi(), "Gotowe.")
 
@@ -676,10 +676,11 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertEqual(wpisy[0]["cel"]["polecenie"], "rm /danaco-nexus/danaco-cache/x")
         self.assertNotIn("journalctl", json.dumps(wpisy))
 
-    def test_zdarzenia_narzedzi_maja_opis_do_panelu_i_zdanie_do_powiedzenia(self) -> None:
+    def test_zdarzenia_narzedzi_maja_tylko_opis_do_panelu(self) -> None:
         self.uruchamiacz.procesy = [ProcesProbny(self.strumien_z_narzedziami())]
         narzedzia = [z for z in self.zdarzenia() if z["typ"] == "narzedzie"]
-        self.assertEqual([z["mowa"] for z in narzedzia], ["Sprawdzam dzienniki", "Uruchamiam ponownie usługę na serwerze danaco-server", "Zmieniam plik", "Wprowadzam zmianę w systemie", "Uruchamiam program", "Czytam opis programu"])
+        self.assertTrue(all("mowa" not in z for z in narzedzia))
+        self.assertEqual([z["opis"].split(":")[0] for z in narzedzia], ["Sprawdzam dzienniki", "Uruchamiam ponownie usługę", "Zapisuję plik", "Wprowadzam zmianę w systemie", "Uruchamiam program Danaco", "Czytam opis programu"])
         self.assertTrue(narzedzia[0]["opis"].startswith("Sprawdzam dzienniki: sudo journalctl"))
         self.assertNotIn("hasloABC123", json.dumps(narzedzia))
 
