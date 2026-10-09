@@ -829,6 +829,19 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
         apple = self.zapytanie("GET", "/ikony/apple-touch-ikona.png")[2]
         self.assertEqual((int.from_bytes(apple[16:20], "big"), int.from_bytes(apple[20:24], "big")), (180, 180))
 
+    def test_skrot_aplikacji_otwiera_strone_z_rozmowa_glosowa(self) -> None:
+        manifest = json.loads(self.zapytanie("GET", "/manifest.webmanifest")[2])
+        self.assertEqual([(s["name"], s["url"]) for s in manifest["shortcuts"]], [("Rozmowa głosowa", "/?rozmowa=glosowa")])
+        skrot = manifest["shortcuts"][0]
+        self.assertTrue(skrot["url"].startswith(manifest["scope"]))
+        self.assertGreater(len(skrot["description"]), 20)
+        for ikona in skrot["icons"]:
+            tresc = self.zapytanie("GET", ikona["src"])[2]
+            self.assertEqual(f"{int.from_bytes(tresc[16:20], 'big')}x{int.from_bytes(tresc[20:24], 'big')}", ikona["sizes"])
+        self.usluga.html = "<!doctype html><p>strona</p>".encode()
+        status, _, tresc = self.zapytanie("GET", skrot["url"])
+        self.assertEqual((status, tresc), (200, self.usluga.html))
+
     def test_service_worker_dostaje_wersje_programu(self) -> None:
         tresc = self.zapytanie("GET", "/service-worker.js")[2].decode("utf-8")
         self.assertNotIn("{{WERSJA}}", tresc)

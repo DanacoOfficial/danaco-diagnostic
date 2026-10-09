@@ -1260,7 +1260,7 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 .asystent-pole-wiersz textarea { flex: 1 1 auto; min-width: 0; }
 .asystent-pole-wiersz .asystent-menu-opakowanie { align-self: flex-end; }
 .asystent-zalaczniki-wiadomosci { margin: 0; font-size: 0.8125rem; color: rgba(255, 255, 255, 0.85); }
-/* Stan rozmowy głosowej na przycisku pasków i na wskaźniku okna: pierścień w kolorze fazy (czerwony: słucham, turkusowy: przetwarzam, zielony: mówię). */
+/* Stan rozmowy głosowej na przycisku pasków i na wskaźniku okna: pierścień w kolorze fazy (czerwony: słucham, turkusowy: przetwarzam, zielony: mówię, żółty przerywany: wyciszony). */
 .asystent-glos { position: relative; }
 .asystent-glos::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid transparent; pointer-events: none; }
 .asystent-glos[data-faza="start"]::after { border-color: rgba(255, 255, 255, 0.6); border-style: dotted; }
@@ -1268,6 +1268,10 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 .asystent-glos[data-faza="slyszy"]::after { border-color: var(--krytyczne-wyp); border-width: 4px; }
 .asystent-glos[data-faza="rozpoznaje"]::after, .asystent-glos[data-faza="mysli"]::after { border-color: var(--brand-cyan) transparent var(--brand-cyan) transparent; animation: asystent-obrot 1.2s linear infinite; }
 .asystent-glos[data-faza="mowi"]::after { border-color: var(--ok-wyp); animation: asystent-fala 1.4s ease-out infinite; }
+.asystent-glos[data-faza="wyciszony"]::after { border-color: var(--uwaga-wyp); border-style: dashed; }
+.asystent-pasek-przycisk[data-asystent-wycisz][aria-pressed="true"] { background: var(--uwaga-wyp); }
+.asystent-zacznij-glos { display: grid; gap: 6px; flex: none; padding: 0 12px 10px; }
+.asystent-zacznij-glos p { margin: 0; font-size: 0.8125rem; line-height: 1.4; color: var(--tekst-2); }
 @keyframes asystent-puls { 0%, 100% { opacity: 0.45; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08); } }
 @keyframes asystent-obrot { to { transform: rotate(360deg); } }
 @keyframes asystent-fala { 0% { transform: scale(0.96); opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
@@ -1295,6 +1299,7 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 .asystent-sterowanie .przycisk-ikona { cursor: pointer; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 .asystent-sterowanie .przycisk-ikona:disabled { opacity: 0.45; cursor: default; }
 .asystent-sterowanie .przycisk-ikona[aria-pressed="true"] { background: var(--krytyczne); border-color: var(--krytyczne); color: #FFFFFF; }
+.asystent-sterowanie .przycisk-ikona[data-asystent-wycisz][aria-pressed="true"] { background: var(--uwaga); border-color: var(--uwaga); }
 .asystent-szczegoly { display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--linia); }
 .asystent-transkrypcja {
   display: grid; gap: 8px; align-content: start; min-height: 3.5rem; max-height: clamp(5rem, 24vh, 12rem); overflow-y: auto; padding: 10px 12px;
@@ -1379,6 +1384,7 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
     <symbol id="i-blokada" viewBox="0 0 16 16"><rect x="3.8" y="7.2" width="8.4" height="6.2" rx="1.2"/><path d="M5.6 7.2V5.4a2.4 2.4 0 0 1 4.8 0v1.8"/></symbol>
     <symbol id="i-pasek-asystenta" viewBox="0 0 16 16"><path d="M4.5 8.6h7a2.7 2.7 0 010 5.4h-7a2.7 2.7 0 010-5.4z"/><path d="M5.6 11.3h2.6M11 11.3h.01M4 3.6h8"/></symbol>
     <symbol id="i-mikrofon" viewBox="0 0 16 16"><rect x="5.8" y="1.8" width="4.4" height="7.2" rx="2.2"/><path d="M3.4 7.6a4.6 4.6 0 0 0 9.2 0M8 12.2v2"/></symbol>
+    <symbol id="i-mikrofon-wyciszony" viewBox="0 0 16 16"><rect x="5.8" y="1.8" width="4.4" height="7.2" rx="2.2"/><path d="M3.4 7.6a4.6 4.6 0 0 0 9.2 0M8 12.2v2M2.2 2.2l11.6 11.6"/></symbol>
     <symbol id="i-wyslij" viewBox="0 0 16 16"><path d="M2.2 8L13.8 2.6 10.4 13.4 8 9z"/><path d="M13.8 2.6L8 9"/></symbol>
     <symbol id="i-stop" viewBox="0 0 16 16"><rect x="3.8" y="3.8" width="8.4" height="8.4" rx="1.2"/></symbol>
     <symbol id="i-nowa" viewBox="0 0 16 16"><path d="M12.4 9.2V13H3V3.6h3.8M10.8 2.2l3 3-5.6 5.6H5.2v-3z"/></symbol>
@@ -7537,7 +7543,8 @@ function trescPomocy(rozdzial) {
       h("li", null, "Enter na nazwie w tabeli otwiera szczegóły."),
       h("li", null, "Alt+strzałka w lewo (wstecz przeglądarki) wraca do poprzedniej strony z tym samym przewinięciem i filtrami."),
       h("li", null, "W górnym pasku strzałka w dół na temacie otwiera panel ze wszystkimi stronami, a Enter przechodzi do głównej strony tematu. Przycisk z trzema kreskami też otwiera panel, a Tab przechodzi po jego pozycjach."),
-      h("li", null, "Znak zapytania (?) otwiera tę pomoc, a Esc zamyka okno, panel stron albo podpowiedź."))],
+      h("li", null, "Znak zapytania (?) otwiera tę pomoc, a Esc zamyka okno, panel stron albo podpowiedź."),
+      h("li", null, "Ctrl+Shift+Spacja włącza i kończy rozmowę głosową z asystentem (zwinięty asystent otwiera okno głosowe), a Ctrl+Alt+Spacja w trakcie rozmowy wycisza mikrofon i włącza go z powrotem. Esc w czasie czytania odpowiedzi przerywa czytanie, a rozmowa trwa dalej. Skróty działają też w polu pytania, ale nie w terminalu, bo te klawisze trafiają tam do powłoki; w edytorze plików Esc nie przerywa czytania."))],
   };
   const lista = rozdzial ? ROZDZIALY_POMOCY.filter((r) => r.id === rozdzial) : ROZDZIALY_POMOCY;
   return lista.map((r) => blok({ klucz: "pomoc-" + r.id, tytul: r.tytul, klasaTytulu: "k-h2" }, h("div", { klasa: "pomoc-tresc" }, czesci[r.id])));
@@ -14545,7 +14552,11 @@ const ASYST_ZALACZNIKI = {
   obrazy: ["png", "jpg", "jpeg", "gif", "webp"],
   tekst: ["txt", "md", "log", "json", "csv", "tsv", "yaml", "yml", "conf", "cfg", "ini", "xml", "html", "htm", "css", "js", "ts", "py", "sh", "sql", "toml", "service", "timer"],
 };
-const ASYST_ETYKIETY_STANU = { start: "Przygotowuję mikrofon…", slucha: "Słucham…", slyszy: "Słucham…", rozpoznaje: "Przetwarzam…", mysli: "Przetwarzam…", mowi: "Mówię — możesz przerwać" };
+const ASYST_ETYKIETY_STANU = { start: "Przygotowuję mikrofon…", slucha: "Słucham…", slyszy: "Słucham…", wyciszony: "Wyciszony", rozpoznaje: "Przetwarzam…", mysli: "Przetwarzam…", mowi: "Mówię — możesz przerwać" };
+/* W terminalu skróty rozmowy nie działają: xterm.js wysyła Ctrl+Shift+Spację, Ctrl+Alt+Spację i Esc do powłoki (NUL, ESC NUL, ESC). W edytorze plików Esc zamyka szukanie i zaznaczenie. */
+const ASYST_BEZ_SKROTOW = "#terminal-gospodarz";
+const ASYST_BEZ_ESC = "#terminal-gospodarz, #edytor-gospodarz, #edytor-pliku, .cm-editor";
+const ASYST_PARAMETR_ROZMOWY = "rozmowa";
 const ASYST_ETYKIETY_NAPRAW = {
   "zakoncz-proces": "Zakończ proces", "restart-uslugi": "Uruchom ponownie usługę", "zatrzymaj-usluge": "Zatrzymaj usługę", "uruchom-usluge": "Uruchom usługę",
   "wlacz-usluge-przy-starcie": "Włącz usługę przy starcie", "wylacz-usluge-przy-starcie": "Wyłącz usługę przy starcie", "zwolnij-pamiec-podreczna": "Zwolnij pamięć podręczną",
@@ -14597,7 +14608,7 @@ const ASYST = {
   ostatnieDrukowanePytanie: null,
   zalaczniki: [],
   menuPole: null,
-  glos: { faza: null, aktywna: false, strumien: null, kontekst: null, analizator: null, nagrywarka: null, kawalki: [], zegar: 0, prog: 0.01, odTa: 0, ostatniGlos: 0, poczatekMowy: 0, startNagrania: 0, rozpoznawanie: null },
+  glos: { faza: null, aktywna: false, wyciszony: false, startZAdresu: false, czekaNaGest: false, strumien: null, kontekst: null, analizator: null, nagrywarka: null, kawalki: [], zegar: 0, prog: 0.01, odTa: 0, ostatniGlos: 0, poczatekMowy: 0, startNagrania: 0, rozpoznawanie: null },
   mowca: null,
   dyktowanie: { stan: "bezczynne", strumien: null, nagrywarka: null, kawalki: [], pole: null, kontroler: null },
   audio: null,
@@ -14831,6 +14842,7 @@ function asystUstawWidocznosc() {
   if (dymek.cel && dymek.cel.getClientRects().length === 0) ukryjDymek();
   asystRysujNaglowek();
   asystRysujSterowanie();
+  asystZacznijZAdresuGdyGotowy();
 }
 function asystZmienWidok(widok, fokus) {
   ASYST.widok = widok;
@@ -15216,7 +15228,8 @@ function asystUstawFazeGlosu(faza) {
   ASYST.glos.faza = faza;
   const okno = id("asystent-okno");
   if (faza) okno.setAttribute("data-faza", faza); else okno.removeAttribute("data-faza");
-  const tekst = faza ? ASYST_ETYKIETY_STANU[faza] : "Gotowy";
+  // Wyciszonemu mikrofonowi nie da się przerwać głosem, więc stan czytania tego nie obiecuje.
+  const tekst = !faza ? "Gotowy" : (faza === "mowi" && ASYST.glos.wyciszony ? "Mówię — mikrofon wyciszony" : ASYST_ETYKIETY_STANU[faza]);
   id("asystent-stan-tekst").textContent = tekst;
   // „Słucham” (słyszę mowę) i „Przetwarzam” (rozpoznawanie, myślenie) to dla słuchającego po jednym stanie, więc kolejne przejścia nie są ogłaszane po raz drugi.
   const ogloszenie = faza ? tekst : "";
@@ -15230,10 +15243,10 @@ function asystRysujSterowanie() {
   const g = ASYST.glos;
   const dyktuje = ASYST.dyktowanie.stan !== "bezczynne";
   let etykieta = "Rozmowa głosowa";
-  let opis = "Włącza rozmowę na żywo: mówisz, asystent odpowiada na głos i można mu przerwać. Przeglądarka poprosi o zgodę na mikrofon.";
+  let opis = "Włącza rozmowę na żywo: mówisz, asystent odpowiada na głos i można mu przerwać. Przeglądarka poprosi o zgodę na mikrofon. Skrót: Ctrl+Shift+Spacja.";
   if (g.aktywna) {
-    etykieta = g.faza === "mowi" ? "Przerwij odpowiedź i słuchaj" : "Zakończ rozmowę głosową";
-    opis = g.faza === "mowi" ? "Przerywa czytanie odpowiedzi; rozmowa trwa i mikrofon słucha dalej." : "Kończy rozmowę głosową i wyłącza mikrofon.";
+    etykieta = g.faza !== "mowi" ? "Zakończ rozmowę głosową" : (g.wyciszony ? "Przerwij odpowiedź" : "Przerwij odpowiedź i słuchaj");
+    opis = g.faza === "mowi" ? "Przerywa czytanie odpowiedzi; rozmowa trwa, a mikrofon " + (g.wyciszony ? "zostaje wyciszony" : "słucha dalej") + ". Esc robi to samo, a Ctrl+Shift+Spacja kończy rozmowę." : "Kończy rozmowę głosową i wyłącza mikrofon. Skrót: Ctrl+Shift+Spacja.";
   } else if (dyktuje) {
     opis = "Niedostępne w trakcie dyktowania. Zakończ dyktowanie, żeby zacząć rozmowę głosową.";
   }
@@ -15247,6 +15260,13 @@ function asystRysujSterowanie() {
   }
   const wskaznik = id("asystent-wskaznik");
   if (g.faza) wskaznik.setAttribute("data-faza", g.faza); else wskaznik.removeAttribute("data-faza");
+  for (const przycisk of document.querySelectorAll("[data-asystent-wycisz]")) {
+    przycisk.hidden = !g.aktywna;
+    przycisk.setAttribute("aria-pressed", g.wyciszony ? "true" : "false");
+    przycisk.setAttribute("data-opis", g.wyciszony ? "Włącza mikrofon z powrotem; asystent znów słucha. Skrót: Ctrl+Alt+Spacja."
+      : "Wycisza mikrofon: rozmowa trwa, ale asystent nic nie słyszy i nie da się mu przerwać głosem; odpowiedź jest czytana dalej. Skrót: Ctrl+Alt+Spacja.");
+  }
+  id("asystent-zacznij-glos-wiersz").hidden = !(g.czekaNaGest && !g.aktywna && moze);
   for (const przycisk of document.querySelectorAll("[data-asystent-tryb-glosowy]")) przycisk.hidden = !moze;
   const dyktowanie = ASYST.dyktowanie.stan;
   for (const przycisk of document.querySelectorAll("[data-asystent-dyktuj]")) {
@@ -15548,12 +15568,16 @@ async function asystOtworzMikrofon() {
   g.kontekst.createMediaStreamSource(g.strumien).connect(g.analizator);
   return true;
 }
+function asystPorzucNagranie() {
+  const g = ASYST.glos;
+  if (g.nagrywarka && g.nagrywarka.state !== "inactive") { g.nagrywarka.ondataavailable = null; g.nagrywarka.onstop = null; try { g.nagrywarka.stop(); } catch (_) { /* już zatrzymana */ } }
+  g.nagrywarka = null;
+}
 function asystZwolnijMikrofon() {
   const g = ASYST.glos;
   if (g.zegar) clearInterval(g.zegar);
   g.zegar = 0;
-  if (g.nagrywarka && g.nagrywarka.state !== "inactive") { g.nagrywarka.ondataavailable = null; g.nagrywarka.onstop = null; try { g.nagrywarka.stop(); } catch (_) { /* już zatrzymana */ } }
-  g.nagrywarka = null;
+  asystPorzucNagranie();
   if (g.strumien) g.strumien.getTracks().forEach((sciezka) => sciezka.stop());
   g.strumien = null;
   if (g.kontekst) { const k = g.kontekst; g.kontekst = null; k.close().catch(() => undefined); }
@@ -15565,12 +15589,15 @@ async function asystZacznijRozmoweGlosowa() {
   if (g.aktywna || ASYST.dyktowanie.stan !== "bezczynne") return;
   asystOdblokujAudio();
   g.aktywna = true;
+  g.wyciszony = false;
+  g.czekaNaGest = false;
   // Poziom szumu liczy się od nowa w każdej rozmowie: poziom z poprzedniej (echo odpowiedzi, hałas) podnosił próg tak, że mowa przestawała być słyszana.
   g.prog = ASYST_GLOS.progPoczatkowy;
   asystUstawFazeGlosu("start");
   asystWczytajGlosy();
   if (!(await asystOtworzMikrofon())) { asystZakonczRozmoweGlosowa(); return; }
   if (!g.aktywna) { asystZwolnijMikrofon(); return; }
+  asystZastosujWyciszenie();
   g.zegar = setInterval(asystKlatkaGlosu, ASYST_GLOS.klatkaMs);
   asystSluchaj();
 }
@@ -15581,6 +15608,7 @@ function asystZakonczRozmoweGlosowa() {
   asystZwolnijMikrofon();
   const byla = g.aktywna || g.faza !== null;
   g.aktywna = false;
+  g.wyciszony = false;
   g.poczatekMowy = 0;
   g.odTa = 0;
   if (byla) asystUstawFazeGlosu(null);
@@ -15598,15 +15626,33 @@ function asystZacznijNagranie() {
   g.odTa = 0;
 }
 function asystRestartNagrania() {
-  const g = ASYST.glos;
-  if (g.nagrywarka && g.nagrywarka.state !== "inactive") { g.nagrywarka.ondataavailable = null; g.nagrywarka.onstop = null; try { g.nagrywarka.stop(); } catch (_) { /* już zatrzymana */ } }
+  asystPorzucNagranie();
   asystZacznijNagranie();
 }
 function asystSluchaj() {
   const g = ASYST.glos;
   if (!g.aktywna || !g.strumien) return;
+  if (g.wyciszony) { asystPorzucNagranie(); asystUstawFazeGlosu("wyciszony"); return; }
   asystRestartNagrania();
   asystUstawFazeGlosu("slucha");
+}
+/* Wyciszenie: rozmowa trwa, ale ścieżki mikrofonu nic nie przekazują, więc nie ma nagrywania, wykrywania mowy ani przerywania głosem; odpowiedź jest czytana dalej. */
+function asystZastosujWyciszenie() {
+  const g = ASYST.glos;
+  if (g.strumien) g.strumien.getAudioTracks().forEach((sciezka) => { sciezka.enabled = !g.wyciszony; });
+}
+function asystPrzelaczWyciszenie() {
+  const g = ASYST.glos;
+  if (!g.aktywna) return;
+  g.wyciszony = !g.wyciszony;
+  asystZastosujWyciszenie();
+  if (g.wyciszony && (g.faza === "slucha" || g.faza === "slyszy")) asystSluchaj();
+  else if (!g.wyciszony && g.faza === "wyciszony") asystSluchaj();
+  else {
+    const ogloszone = ASYST.ostatnieOgloszenie;
+    asystUstawFazeGlosu(g.faza);
+    if (ASYST.ostatnieOgloszenie === ogloszone) oglos(g.wyciszony ? "Mikrofon wyciszony." : "Mikrofon włączony.");
+  }
 }
 function asystKlatkaGlosu() {
   const g = ASYST.glos;
@@ -15637,7 +15683,7 @@ function asystKlatkaGlosu() {
       // Rozmowa głosowa trwa, dopóki właściciel jej nie zakończy; cisza tylko odświeża nagranie, żeby nie rosło bez końca.
       asystRestartNagrania();
     }
-  } else if (faza === "mowi") {
+  } else if (faza === "mowi" && !g.wyciszony) {
     // Przerwanie głosem: wyraźnie głośniej niż echo odtwarzanej odpowiedzi.
     if (rms > Math.max(ASYST_GLOS.minProgPrzerwania, g.prog * 6)) {
       if (!g.odTa) g.odTa = teraz;
@@ -15724,10 +15770,64 @@ async function asystRozpoznajIWyslij(nagranie) {
 async function asystPrzelaczRozmoweGlosowa() {
   const g = ASYST.glos;
   if (g.aktywna && g.faza === "mowi") { asystPrzerwijMowe(); asystSluchaj(); return; }
+  g.czekaNaGest = false;
   if (g.aktywna) { asystZakonczRozmoweGlosowa(); return; }
   if (ASYST.dyktowanie.stan !== "bezczynne") return;
   if (asystWidok() !== "okno") asystZmienWidok("okno", false);
   await asystZacznijRozmoweGlosowa();
+}
+/* Ctrl+Shift+Spacja: zaczyna rozmowę (z każdego widoku, jak przycisk paska) albo ją kończy, także w czasie czytania odpowiedzi. */
+function asystSkrotRozmowy() {
+  if (!asystDostepny() || !asystMikrofonMozliwy()) return;
+  if (ASYST.glos.aktywna) { asystZakonczRozmoweGlosowa(); oglos("Rozmowa głosowa zakończona."); return; }
+  asystPrzelaczRozmoweGlosowa();
+  // Pole paska, w którym stał kursor, znika razem z paskiem; fokus przechodzi wtedy na przycisk rozmowy w oknie.
+  const aktywny = document.activeElement;
+  if (!aktywny || aktywny === document.body || !aktywny.getClientRects().length) { const przycisk = id("asystent-glos-okna"); if (!przycisk.hidden) przycisk.focus(); }
+}
+function asystSkrotyKlawiatury(e) {
+  const cel = e.target instanceof Element ? e.target : document.body;
+  if (e.repeat || e.isComposing || e.metaKey || cel.closest(ASYST_BEZ_SKROTOW)) return;
+  // AltGr to w Windows Ctrl+Alt, a w polskim układzie AltGr+Spacja nie daje litery; skrót zawsze blokuje wstawienie znaku.
+  if (e.code === "Space" && e.ctrlKey && e.shiftKey !== e.altKey) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.shiftKey) asystSkrotRozmowy(); else asystPrzelaczWyciszenie();
+    return;
+  }
+  const g = ASYST.glos;
+  if (e.key !== "Escape" || e.ctrlKey || e.altKey || e.shiftKey || !g.aktywna || g.faza !== "mowi") return;
+  if (ASYST.menuPole || document.querySelector("dialog[open]") || cel.closest(ASYST_BEZ_ESC)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  asystPrzerwijMowe();
+  asystSluchaj();
+}
+/* Skrót aplikacji „Rozmowa głosowa” otwiera stronę z ?rozmowa=glosowa. Mikrofon i dźwięk wymagają gestu, gdy przeglądarka blokuje dźwięk bez kliknięcia:
+   wtedy okno pokazuje przycisk „Zacznij rozmowę głosową” zamiast cichego błędu. */
+function asystDzwiekZablokowany() {
+  const Kontekst = window.AudioContext || window.webkitAudioContext;
+  if (!Kontekst) return false;
+  const kontekst = new Kontekst();
+  const zablokowany = kontekst.state !== "running";
+  kontekst.close().catch(() => undefined);
+  return zablokowany;
+}
+function asystZacznijZAdresuGdyGotowy() {
+  const g = ASYST.glos;
+  if (!g.startZAdresu || !asystDostepny()) return;
+  g.startZAdresu = false;
+  if (!asystMikrofonMozliwy()) { powiadom(ASYST_BLEDY["mowa-wylaczona"], "info"); return; }
+  if (g.aktywna) return;
+  if (!asystDzwiekZablokowany()) { asystPrzelaczRozmoweGlosowa(); return; }
+  g.czekaNaGest = true;
+  asystZmienWidok("okno", false);
+  id("asystent-zacznij-glos").focus();
+  oglos("Naciśnij „Zacznij rozmowę głosową”, żeby włączyć mikrofon.");
+}
+function asystZacznijPoGescie() {
+  asystPrzelaczRozmoweGlosowa();
+  id("asystent-glos-okna").focus();
 }
 /* Przycisk „Zatrzymaj” okna: przerywa odpowiedź i czytanie, rozmowa trwa i mikrofon słucha dalej. */
 async function asystZatrzymajRozmowe() {
@@ -16047,7 +16147,8 @@ function asystBudujPanel() {
 /* Pasek: jedna pływająca forma (ciemna pigułka). Rozwinięty ma uchwyt, menu „+”, pole pytania, dyktowanie, wysłanie i rozmowę głosową; zwinięty to pigułka z przyciskiem pola i rozmowy głosowej. */
 function asystBudujPasek() {
   const pole = h("textarea", { id: "asystent-pole-pasek", rows: "1", maxlength: String(ASYST_LIMITY.pytanie), placeholder: "Napisz do asystenta…", enterkeyhint: "send", "aria-label": "Pytanie do asystenta" });
-  const przyciskGlosu = (atrybuty) => h("button", Object.assign({ type: "button", klasa: "asystent-pasek-przycisk asystent-glos", "data-asystent-glos": "", etykieta: "Rozmowa głosowa", hidden: true, onclick: asystPrzelaczRozmoweGlosowa }, atrybuty || {}), ikona("fala"));
+  const przyciskGlosu = (atrybuty) => h("button", Object.assign({ type: "button", klasa: "asystent-pasek-przycisk asystent-glos", "data-asystent-glos": "", etykieta: "Rozmowa głosowa", "aria-keyshortcuts": "Control+Shift+Space", hidden: true, onclick: asystPrzelaczRozmoweGlosowa }, atrybuty || {}), ikona("fala"));
+  const przyciskWyciszenia = () => h("button", { type: "button", klasa: "asystent-pasek-przycisk", "data-asystent-wycisz": "", etykieta: "Wycisz mikrofon", "aria-pressed": "false", "aria-keyshortcuts": "Control+Alt+Space", hidden: true, onclick: asystPrzelaczWyciszenie }, ikona("mikrofon-wyciszony"));
   const pasek = h("div", { klasa: "asystent-pasek", id: "asystent-pasek", rola: "group", "aria-label": "Pasek asystenta", hidden: true },
     h("div", { klasa: "asystent-zalaczniki", "data-asystent-zalaczniki": "", hidden: true }),
     h("div", { klasa: "asystent-pasek-wiersz" },
@@ -16057,11 +16158,13 @@ function asystBudujPasek() {
       h("button", { type: "button", klasa: "asystent-pasek-przycisk", "data-asystent-dyktuj": "", etykieta: "Dyktuj pytanie", hidden: true, onclick: () => asystPrzelaczDyktowanie(pole) }, ikona("mikrofon")),
       h("button", { type: "button", klasa: "asystent-pasek-przycisk", id: "asystent-wyslij-pasek", "data-asystent-wyslij-pasek": "", etykieta: "Wyślij pytanie", opis: "Wysyła pytanie razem z opisem ekranu; odpowiedź pojawia się w panelu bocznym. Enter wysyła, Shift+Enter dodaje nowy wiersz.", hidden: true, onclick: asystWyslijZPaska }, ikona("wyslij")),
       h("span", { klasa: "asystent-pasek-linia", "aria-hidden": "true" }),
-      przyciskGlosu()));
+      przyciskGlosu(),
+      przyciskWyciszenia()));
   const zwiniety = h("div", { klasa: "asystent-pasek-zwiniety", id: "asystent-pasek-zwiniety", rola: "group", "aria-label": "Asystent", hidden: true },
     h("button", { type: "button", klasa: "asystent-pasek-przycisk", id: "asystent-pasek-rozwin", etykieta: "Napisz do asystenta", opis: "Rozwija pasek z polem pytania. Przeciągnij, żeby przesunąć pigułkę.", onclick: () => asystZwinPasek(false, true) }, ikona("nowa")),
     h("span", { klasa: "asystent-pasek-linia", "aria-hidden": "true" }),
-    przyciskGlosu());
+    przyciskGlosu(),
+    przyciskWyciszenia());
   asystPrzygotujPole(pole, asystWyslijZPaska);
   for (const element of [pasek, zwiniety]) {
     asystPrzygotujPrzeciaganie(element, { pomin: "textarea, .asystent-menu" });
@@ -16084,7 +16187,7 @@ function asystBudujOkno() {
     asystPrzyciskIkona("przypnij", "Przypnij w rogu", "Przenosi okno do kolejnego rogu ekranu: prawy dolny, lewy dolny, lewy górny, prawy górny.", asystPrzypnijWRogu, { "data-asystent-przypnij": "" }),
     asystPrzyciskIkona("szewron", "Pokaż szczegóły", "", asystPrzelaczSzczegolyPaska, { id: "asystent-przelacznik-szczegolow", klasa: "przycisk-ikona asystent-ikona asystent-przelacznik-szczegolow", "aria-expanded": "false", "aria-controls": "asystent-szczegoly" }),
     asystPrzyciskIkona("panel", "Panel boczny", "Wraca do panelu z rozmową tekstową i pełną historią.", asystPrzelaczTryb),
-    asystPrzyciskIkona("zamknij", "Zwiń do paska", "Chowa okno i zostawia pływający pasek; rozmowa głosowa trwa dalej. Escape robi to samo.", () => asystZmienWidok("pasek", true)));
+    asystPrzyciskIkona("zamknij", "Zwiń do paska", "Chowa okno i zostawia pływający pasek; rozmowa głosowa trwa dalej. Escape robi to samo (w czasie czytania odpowiedzi najpierw je przerywa).", () => asystZmienWidok("pasek", true)));
   okno.replaceChildren(
     pasek,
     zwiniety,
@@ -16093,9 +16196,13 @@ function asystBudujOkno() {
       h("div", { klasa: "asystent-sterowanie" },
         h("div", { klasa: "asystent-wskaznik asystent-glos", id: "asystent-wskaznik", "aria-hidden": "true" }, ikona("fala")),
         h("p", { klasa: "asystent-stan-tekst", id: "asystent-stan-tekst" }, "Gotowy"),
-        h("button", { type: "button", klasa: "przycisk-ikona asystent-glos", id: "asystent-glos-okna", "data-asystent-glos": "", etykieta: "Rozmowa głosowa", hidden: true, onclick: asystPrzelaczRozmoweGlosowa }, ikona("mikrofon")),
+        h("button", { type: "button", klasa: "przycisk-ikona asystent-glos", id: "asystent-glos-okna", "data-asystent-glos": "", etykieta: "Rozmowa głosowa", "aria-keyshortcuts": "Control+Shift+Space", hidden: true, onclick: asystPrzelaczRozmoweGlosowa }, ikona("mikrofon")),
+        h("button", { type: "button", klasa: "przycisk-ikona", id: "asystent-wycisz-okna", "data-asystent-wycisz": "", etykieta: "Wycisz mikrofon", "aria-pressed": "false", "aria-keyshortcuts": "Control+Alt+Space", hidden: true, onclick: asystPrzelaczWyciszenie }, ikona("mikrofon-wyciszony")),
         h("button", { type: "button", klasa: "przycisk-ikona", "data-asystent-stop": "", disabled: true, etykieta: "Zatrzymaj odpowiedź", onclick: asystZatrzymajRozmowe,
           opis: "Przerywa przetwarzanie pytania albo czytanie odpowiedzi; rozmowa głosowa trwa i mikrofon słucha dalej." }, ikona("stop"))),
+      h("div", { klasa: "asystent-zacznij-glos", id: "asystent-zacznij-glos-wiersz", hidden: true },
+        h("p", null, "Przeglądarka włącza mikrofon i dźwięk dopiero po kliknięciu."),
+        h("button", { type: "button", klasa: "przycisk", id: "asystent-zacznij-glos", onclick: asystZacznijPoGescie }, ikona("mikrofon"), "Zacznij rozmowę głosową")),
       h("div", { klasa: "asystent-glos-wybor", id: "asystent-glos-wybor-wiersz", hidden: true },
         h("label", { for: "asystent-glos-wybor" }, "Głos"),
         h("select", { id: "asystent-glos-wybor", etykieta: "Głos asystenta", opis: "Głos, którym asystent czyta odpowiedzi (Google Chirp 3 HD; wybór zapamiętuje ta przeglądarka).",
@@ -16171,6 +16278,7 @@ function asystUruchom() {
   window.addEventListener("resize", () => { asystUstawSzerokosc(ASYST.szerokosc, false); asystUmiescOkno(); });
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(asystUmiescOkno).observe(id("asystent-okno"));
   window.addEventListener("pagehide", () => { asystZwolnijMikrofon(); asystAnulujDyktowanie(); });
+  document.addEventListener("keydown", asystSkrotyKlawiatury, true);
   setInterval(() => { if (app.sesja && !ASYST.trwa) asystPobierzStan(); }, 60 * 1000);
   ASYST.gotowy = true;
   asystPoZmianieSesji();
@@ -16204,6 +16312,11 @@ function uruchom() {
   if (parametry.get("reset")) {
     app.biletResetu = parametry.get("reset");
     history.replaceState(history.state, "", location.pathname + location.hash);
+  }
+  if (parametry.get(ASYST_PARAMETR_ROZMOWY) === "glosowa") {
+    ASYST.glos.startZAdresu = true;
+    history.replaceState(history.state, "", location.pathname + location.hash);
+    asystZacznijZAdresuGdyGotowy();
   }
   app.trasa = rozbierzAdres(location.hash);
   rysujWidok({ nowaStrona: true, przewinDo: st && st.odwiedzony ? liczbaLub(st.przewiniecie, 0) : 0 });

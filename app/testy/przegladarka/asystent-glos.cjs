@@ -262,6 +262,125 @@ async function scenariuszBrakuMikrofonuISyntezy(przegladarka) {
   await kontekst.close();
 }
 
+const sciezkaMikrofonuWlaczona = (strona) => strona.evaluate(() => window.__mikrofon.ton.strumien.getAudioTracks()[0].enabled);
+const przyciskiWyciszenia = (strona) => strona.locator("[data-asystent-wycisz]").evaluateAll((e) => e.map((x) => ({ ukryty: x.hidden, wcisniety: x.getAttribute("aria-pressed"), etykieta: x.getAttribute("aria-label"), skrot: x.getAttribute("aria-keyshortcuts") })));
+// Ogłoszenie dla czytnika ekranu pojawia się z krótkim opóźnieniem (strona najpierw czyści region, żeby powtórka też była przeczytana).
+const ogloszenie = (strona, wzorzec) => strona.waitForFunction((w) => new RegExp(w).test(document.querySelector("#ogloszenie").textContent), wzorzec.source, { timeout: 2000 }).then(() => true, () => false);
+
+async function scenariuszSkrotowIWyciszenia(przegladarka) {
+  await ustaw({ asystent_tekst: "Pytanie po wyciszeniu" });
+  const { kontekst, strona, bledy } = await otworz(przegladarka, {});
+  const pole = strona.locator("#asystent-pole-pasek");
+  await pole.click();
+  await pole.fill("szkic");
+  await strona.keyboard.press("Control+Alt+Space");
+  await pauza(200);
+  wynik("skróty: Ctrl+Alt+Spacja bez rozmowy nic nie robi i nie wstawia znaku", (await faza(strona)) === null && (await strona.evaluate(() => window.__mikrofon.prosby)) === 0 && (await pole.inputValue()) === "szkic");
+  await strona.keyboard.press("Control+Shift+Space");
+  await czekajNaFaze(strona, "slucha", 8000);
+  wynik("skróty: Ctrl+Shift+Spacja w polu paska otwiera okno głosowe i włącza rozmowę", await strona.locator("#asystent-karta").isVisible() && (await strona.evaluate(() => document.activeElement.id)) === "asystent-glos-okna");
+  wynik("skróty: pole paska zostaje bez dopisanej spacji", (await pole.inputValue()) === "szkic");
+  let przyciski = await przyciskiWyciszenia(strona);
+  wynik("wyciszenie: przyciski w oknie, na pasku i w pigułce mają etykietę, skrót i stan niewciśnięty", przyciski.length === 3 && przyciski.every((x) => x.etykieta === "Wycisz mikrofon" && x.skrot === "Control+Alt+Space" && x.wcisniety === "false") && await strona.locator("#asystent-wycisz-okna").isVisible(), JSON.stringify(przyciski));
+  wynik("skróty: przycisk rozmowy podaje skrót w opisie i w aria-keyshortcuts", /Ctrl\+Shift\+Spacja/.test(await strona.locator(GLOS_OKNA).getAttribute("data-opis")) && (await strona.locator(GLOS_OKNA).getAttribute("aria-keyshortcuts")) === "Control+Shift+Space");
+  await strona.keyboard.press("Control+Alt+Space");
+  await czekajNaFaze(strona, "wyciszony", 3000);
+  przyciski = await przyciskiWyciszenia(strona);
+  wynik("wyciszenie: Ctrl+Alt+Spacja pokazuje „Wyciszony”, wciska przyciski i ogłasza stan", /Wyciszony/.test(await tekstStanu(strona)) && przyciski.every((x) => x.wcisniety === "true") && await ogloszenie(strona, /Wyciszony/), JSON.stringify(przyciski));
+  wynik("wyciszenie: ścieżka mikrofonu nic nie przekazuje, a rozmowa trwa", (await sciezkaMikrofonuWlaczona(strona)) === false && (await strona.evaluate(() => window.__mikrofon.otwarte)) === 1);
+  await zrzut(strona, "asystent-1366-okno-wyciszony");
+  await strona.evaluate(() => window.__mikrofon.mow(1200));
+  await pauza(2000);
+  wynik("wyciszenie: mowa nie jest wykrywana ani wysyłana do rozpoznawania", (await licznik()).asystent.rozpoznane.length === 0 && (await faza(strona)) === "wyciszony");
+  await strona.locator("#asystent-wycisz-okna").click();
+  await czekajNaFaze(strona, "slucha", 3000);
+  wynik("wyciszenie: przycisk włącza mikrofon i wraca do „Słucham…”", /Słucham/.test(await tekstStanu(strona)) && (await sciezkaMikrofonuWlaczona(strona)) === true && (await strona.locator("#asystent-wycisz-okna").getAttribute("aria-pressed")) === "false");
+  await strona.keyboard.press("Control+Alt+Space");
+  await czekajNaFaze(strona, "wyciszony", 3000);
+  await strona.keyboard.press("Control+Shift+Space");
+  await czekajNaKoniecFazy(strona);
+  przyciski = await przyciskiWyciszenia(strona);
+  wynik("skróty: Ctrl+Shift+Spacja kończy rozmowę, zwalnia mikrofon i kasuje wyciszenie", /Gotowy/.test(await tekstStanu(strona)) && (await strona.evaluate(() => window.__mikrofon.otwarte)) === 0 && przyciski.every((x) => x.ukryty && x.wcisniety === "false"), JSON.stringify(przyciski));
+  await strona.locator(GLOS_OKNA).click();
+  await czekajNaFaze(strona, "slucha", 8000);
+  wynik("wyciszenie: nowa rozmowa zaczyna z włączonym mikrofonem", (await sciezkaMikrofonuWlaczona(strona)) === true);
+  await strona.keyboard.press("Escape");
+  await pauza(300);
+  wynik("Esc: poza czytaniem dalej zwija okno do paska, a rozmowa trwa", await strona.locator("#asystent-karta").isHidden() && (await faza(strona)) === "slucha" && await strona.locator("#asystent-pasek [data-asystent-wycisz]").isVisible());
+  await strona.locator("#asystent-pasek [data-asystent-wycisz]").click();
+  await czekajNaFaze(strona, "wyciszony", 3000);
+  wynik("wyciszenie: przycisk na pasku wycisza mikrofon", (await strona.locator("#asystent-pasek [data-asystent-wycisz]").getAttribute("aria-pressed")) === "true" && (await sciezkaMikrofonuWlaczona(strona)) === false);
+  await strona.keyboard.press("Control+Shift+Space");
+  await czekajNaKoniecFazy(strona);
+  await strona.evaluate(() => { const el = document.createElement("div"); el.id = "terminal-gospodarz"; el.tabIndex = 0; document.body.append(el); el.focus(); });
+  await strona.keyboard.press("Control+Shift+Space");
+  await pauza(400);
+  wynik("skróty: w terminalu nie działają (trafiają do powłoki)", (await faza(strona)) === null && (await strona.evaluate(() => window.__mikrofon.prosby)) === 2);
+  await strona.evaluate(() => document.getElementById("terminal-gospodarz").remove());
+  wynik("skróty: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+  await kontekst.close();
+}
+
+async function scenariuszWyciszeniaWCzasieCzytania(przegladarka) {
+  await ustaw({ asystent_tekst: "Pytanie z wyciszeniem", asystent_dlugosc_mowy_ms: 4000 });
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { widok: "okno" });
+  await strona.locator(GLOS_OKNA).click();
+  await pytanieGlosowe(strona);
+  await czekajNaFaze(strona, "mowi", 15000);
+  await strona.keyboard.press("Control+Alt+Space");
+  await pauza(200);
+  wynik("wyciszenie w czasie czytania: czytanie trwa, a stan mówi o wyciszonym mikrofonie", (await faza(strona)) === "mowi" && /Mówię — mikrofon wyciszony/.test(await tekstStanu(strona)) && await ogloszenie(strona, /Mówię — mikrofon wyciszony/));
+  const pauzyPrzed = await strona.evaluate(() => window.__odtwarzanie.pauzy);
+  await strona.evaluate(() => window.__mikrofon.glosno(true));
+  await pauza(800);
+  await strona.evaluate(() => window.__mikrofon.glosno(false));
+  wynik("wyciszenie w czasie czytania: głos nie przerywa czytania", (await faza(strona)) === "mowi" && (await strona.evaluate(() => window.__odtwarzanie.pauzy)) === pauzyPrzed);
+  await strona.keyboard.press("Escape");
+  await czekajNaFaze(strona, "wyciszony", 3000);
+  wynik("Esc: w czasie czytania przerywa czytanie, okno zostaje, a rozmowa trwa (wyciszona)", (await strona.evaluate(() => window.__odtwarzanie.pauzy)) > pauzyPrzed && await strona.locator("#asystent-karta").isVisible());
+  await strona.keyboard.press("Control+Alt+Space");
+  await czekajNaFaze(strona, "slucha", 3000);
+  wynik("wyciszenie: po czytaniu włączenie mikrofonu wraca do słuchania", /Słucham/.test(await tekstStanu(strona)));
+  await zakonczRozmowe(strona);
+  wynik("wyciszenie w czasie czytania: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+  await kontekst.close();
+}
+
+// Przeglądarka bez gestu użytkownika zostawia AudioContext wstrzymany; atrapa odtwarza to, dopóki ktoś nie kliknie albo nie naciśnie klawisza.
+const SKRYPT_BLOKADY_DZWIEKU = () => {
+  let gest = false;
+  for (const zdarzenie of ["pointerdown", "keydown"]) window.addEventListener(zdarzenie, () => { gest = true; }, true);
+  const opis = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, "state");
+  Object.defineProperty(BaseAudioContext.prototype, "state", { configurable: true, get() { return gest ? opis.get.call(this) : "suspended"; } });
+};
+
+async function scenariuszStartuZAdresu(przegladarka) {
+  await ustaw({ asystent_tekst: "Pytanie ze skrótu" });
+  let { kontekst, strona, bledy } = await otworz(przegladarka, { trasa: "?rozmowa=glosowa#/" });
+  await czekajNaFaze(strona, "slucha", 8000);
+  wynik("skrót aplikacji: adres ?rozmowa=glosowa otwiera okno głosowe i od razu słucha", await strona.locator("#asystent-karta").isVisible());
+  wynik("skrót aplikacji: parametr znika z adresu, więc odświeżenie nie zaczyna rozmowy od nowa", (await strona.evaluate(() => location.search)) === "");
+  await strona.evaluate(() => window.__mikrofon.mow(1100));
+  await czekajNaZapytania(1, 8000);
+  wynik("skrót aplikacji: rozpoznane pytanie idzie jako głosowe", (await licznik()).asystent.zapytania[0].pytanie === "Pytanie ze skrótu");
+  await zakonczRozmowe(strona);
+  wynik("skrót aplikacji: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+  await kontekst.close();
+  ({ kontekst, strona, bledy } = await otworz(przegladarka, { trasa: "?rozmowa=glosowa#/", skrypt: SKRYPT_BLOKADY_DZWIEKU }));
+  const przycisk = strona.locator("#asystent-zacznij-glos");
+  await przycisk.waitFor({ state: "visible", timeout: 8000 });
+  wynik("skrót aplikacji bez gestu: okno pokazuje „Zacznij rozmowę głosową” z fokusem, a mikrofon nie jest otwierany", (await przycisk.textContent()).trim() === "Zacznij rozmowę głosową" && (await strona.evaluate(() => document.activeElement.id)) === "asystent-zacznij-glos" && (await faza(strona)) === null && (await strona.evaluate(() => window.__mikrofon.prosby)) === 0,
+    JSON.stringify(await strona.evaluate(() => [document.activeElement.id, document.querySelector("#asystent-okno").getAttribute("data-faza"), window.__mikrofon.prosby])));
+  await zrzut(strona, "asystent-1366-okno-zacznij-glos");
+  await przycisk.click();
+  await czekajNaFaze(strona, "slucha", 8000);
+  wynik("skrót aplikacji bez gestu: kliknięcie zaczyna rozmowę i chowa przycisk", await przycisk.isHidden() && (await strona.evaluate(() => document.activeElement.id)) === "asystent-glos-okna");
+  await zakonczRozmowe(strona);
+  wynik("skrót aplikacji bez gestu: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+  await kontekst.close();
+}
+
 module.exports = {
-  scenariusze: { scenariuszGlosuPelnego, scenariuszGlosuZPaskaIPigulki, scenariuszWyboruGlosu, scenariuszWtraceniaIWypelniacza, scenariuszPelnejTresciWMowie, scenariuszPrzerwaniaGlosem, scenariuszPrzerwaniaGlosemWTrakcieOdpowiedzi, scenariuszZatrzymaniaWFazach, scenariuszBrakuMikrofonuISyntezy },
+  scenariusze: { scenariuszGlosuPelnego, scenariuszGlosuZPaskaIPigulki, scenariuszWyboruGlosu, scenariuszWtraceniaIWypelniacza, scenariuszPelnejTresciWMowie, scenariuszPrzerwaniaGlosem, scenariuszPrzerwaniaGlosemWTrakcieOdpowiedzi, scenariuszZatrzymaniaWFazach, scenariuszBrakuMikrofonuISyntezy,
+    scenariuszSkrotowIWyciszenia, scenariuszWyciszeniaWCzasieCzytania, scenariuszStartuZAdresu },
 };

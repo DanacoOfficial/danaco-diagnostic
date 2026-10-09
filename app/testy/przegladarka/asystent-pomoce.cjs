@@ -77,12 +77,13 @@ const SKRYPT_URZADZEN = () => {
 };
 
 // opcje.widok ("okno", "panel" albo "pasek"), opcje.zwiniety i opcje.glos ustawiają zapamiętane wybory asystenta przed pierwszym wczytaniem strony;
-// późniejsze odświeżenia zachowują zmiany. Bez opcji asystent startuje jako rozwinięty pasek.
+// późniejsze odświeżenia zachowują zmiany. Bez opcji asystent startuje jako rozwinięty pasek. opcje.skrypt to dodatkowy skrypt przed wczytaniem strony.
 async function otworz(przegladarka, opcje = {}) {
   const kontekst = await przegladarka.newContext({
     viewport: { width: opcje.szerokosc || 1366, height: opcje.wysokosc || 900 }, locale: "pl-PL", timezoneId: "Europe/Warsaw", colorScheme: "light", reducedMotion: opcje.ruch || "no-preference",
   });
   if (!opcje.bezSesji) await kontekst.addInitScript(SKRYPT_URZADZEN);
+  if (opcje.skrypt) await kontekst.addInitScript(opcje.skrypt);
   if (opcje.widok || opcje.zwiniety !== undefined || opcje.glos) {
     await kontekst.addInitScript(([klucz, widok, zwiniety, kluczGlosu, glos]) => {
       try {
