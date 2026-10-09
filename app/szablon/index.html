@@ -14535,7 +14535,7 @@ const ASYST_LIMITY = { tekstEkranu: 14000, zaznaczenie: 1000, okno: 3000, pytani
 const ASYST_SZEROKOSC = { min: 320, max: 720, domyslna: 400 };
 /* Rozmowa głosowa jak w Nexusie (VoiceMode.tsx): ramka 40 ms, początek mowy po 200 ms, koniec po 700 ms ciszy, przerywanie głosem po 180 ms, wypełniacz po 4,5 s. */
 const ASYST_GLOS = {
-  klatkaMs: 40, startMowyMs: 200, koniecCiszyMs: 700, minMowyMs: 350, maksNagraniaMs: 60000, restartBezMowyMs: 20000, wylaczBezMowyMs: 180000,
+  klatkaMs: 40, startMowyMs: 200, koniecCiszyMs: 700, minMowyMs: 350, maksNagraniaMs: 60000, restartBezMowyMs: 20000,
   przerwanieMs: 180, wypelniaczPoMs: 4500, progPoczatkowy: 0.01, maksProg: 0.02, podpowiedzMikrofonuMs: 5000, maksOczekiwaniaMs: 900000, maksZnakowZadania: 1000, wyprzedzenie: 2, minProg: 0.018, minProgPrzerwania: 0.05, bitrate: 24000, ruchPx: 6,
 };
 const ASYST_WYPELNIACZ = "Odpowiem za moment.";
@@ -14597,7 +14597,7 @@ const ASYST = {
   ostatnieDrukowanePytanie: null,
   zalaczniki: [],
   menuPole: null,
-  glos: { faza: null, aktywna: false, strumien: null, kontekst: null, analizator: null, nagrywarka: null, kawalki: [], zegar: 0, prog: 0.01, odTa: 0, ostatniGlos: 0, poczatekMowy: 0, startNagrania: 0, odCiszy: 0, rozpoznawanie: null },
+  glos: { faza: null, aktywna: false, strumien: null, kontekst: null, analizator: null, nagrywarka: null, kawalki: [], zegar: 0, prog: 0.01, odTa: 0, ostatniGlos: 0, poczatekMowy: 0, startNagrania: 0, rozpoznawanie: null },
   mowca: null,
   dyktowanie: { stan: "bezczynne", strumien: null, nagrywarka: null, kawalki: [], pole: null, kontroler: null },
   audio: null,
@@ -15571,7 +15571,6 @@ async function asystZacznijRozmoweGlosowa() {
   asystWczytajGlosy();
   if (!(await asystOtworzMikrofon())) { asystZakonczRozmoweGlosowa(); return; }
   if (!g.aktywna) { asystZwolnijMikrofon(); return; }
-  g.odCiszy = performance.now();
   g.zegar = setInterval(asystKlatkaGlosu, ASYST_GLOS.klatkaMs);
   asystSluchaj();
 }
@@ -15607,7 +15606,6 @@ function asystSluchaj() {
   const g = ASYST.glos;
   if (!g.aktywna || !g.strumien) return;
   asystRestartNagrania();
-  g.odCiszy = performance.now();
   asystUstawFazeGlosu("slucha");
 }
 function asystKlatkaGlosu() {
@@ -15627,7 +15625,7 @@ function asystKlatkaGlosu() {
     if (rms > progStartu) {
       if (!g.odTa) g.odTa = teraz;
       g.ostatniGlos = teraz;
-      if (faza === "slucha" && teraz - g.odTa > ASYST_GLOS.startMowyMs) { g.poczatekMowy = g.odTa; g.odCiszy = teraz; asystUstawFazeGlosu("slyszy"); }
+      if (faza === "slucha" && teraz - g.odTa > ASYST_GLOS.startMowyMs) { g.poczatekMowy = g.odTa; asystUstawFazeGlosu("slyszy"); }
     } else {
       g.odTa = 0;
     }
@@ -15635,10 +15633,8 @@ function asystKlatkaGlosu() {
       const cisza = teraz - g.ostatniGlos;
       const dlugosc = teraz - g.poczatekMowy;
       if ((cisza > ASYST_GLOS.koniecCiszyMs && dlugosc > ASYST_GLOS.minMowyMs) || dlugosc > ASYST_GLOS.maksNagraniaMs) asystZakonczNagranie();
-    } else if (teraz - g.odCiszy > ASYST_GLOS.wylaczBezMowyMs) {
-      powiadom("Nic nie usłyszałem, więc wyłączyłem mikrofon.", "info");
-      asystZakonczRozmoweGlosowa();
     } else if (teraz - g.startNagrania > ASYST_GLOS.restartBezMowyMs) {
+      // Rozmowa głosowa trwa, dopóki właściciel jej nie zakończy; cisza tylko odświeża nagranie, żeby nie rosło bez końca.
       asystRestartNagrania();
     }
   } else if (faza === "mowi") {
@@ -15678,7 +15674,6 @@ function asystPrzerwijPrzezGlos(teraz) {
   asystZacznijNagranie();
   g.poczatekMowy = poczatek;
   g.ostatniGlos = teraz;
-  g.odCiszy = teraz;
   asystUstawFazeGlosu("slyszy");
 }
 function asystZakonczNagranie() {
