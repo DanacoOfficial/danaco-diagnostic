@@ -45,6 +45,17 @@ PODPOLECENIA_ODCZYTU: dict[str, frozenset[str]] = {
 }
 FLAGI_ZAPISU_CURL = {"-X", "--request", "-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "-F", "--form", "-T", "--upload-file", "-O", "-K", "--config"}
 FLAGI_ZAPISU_FIND = {"-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"}
+SLOWA_ZMIAN_IP = frozenset({"set", "add", "del", "delete", "flush", "change", "replace", "append", "prepend", "save", "restore", "exec", "monitor"})
+FLAGI_HOSTNAME_ODCZYTU = frozenset({"-f", "--fqdn", "--long", "-i", "--ip-address", "-I", "--all-ip-addresses", "-s", "--short", "-d", "--domain", "-A", "--all-fqdns", "-a", "--alias", "-y", "--yp", "--nis"})
+OPCJE_JOURNALCTL_ZMIAN = ("--vacuum", "--rotate", "--flush", "--sync", "--relinquish-var", "--smart-relinquish-var", "--setup-keys", "--update-catalog")
+OPCJE_ETHTOOL_ODCZYTU = frozenset({"-i", "-S", "-k", "-g", "-a", "-c", "-l", "-n", "-x", "-e", "-m", "-T", "-h", "-P", "-u", "--version", "--help"})
+LITERY_SMARTCTL_ZMIAN = frozenset("tsXCoS")
+OPCJE_SMARTCTL_ZMIAN = ("--test", "--smart", "--abort", "--captive", "--offlineauto", "--saveauto", "--set")
+OPCJE_GIT_CONFIG_ZMIAN = frozenset({"--unset", "--unset-all", "--add", "--replace-all", "--edit", "-e", "--rename-section", "--remove-section"})
+OPCJE_GIT_CONFIG_ODCZYTU = frozenset({"--get", "--get-all", "--get-regexp", "--get-urlmatch", "-l", "--list"})
+OPCJE_GIT_BRANCH_ZMIAN = frozenset({"-d", "-D", "--delete", "-m", "-M", "--move", "-c", "-C", "--copy", "-u", "--set-upstream-to", "--unset-upstream", "--edit-description", "-f", "--force"})
+OPCJE_GIT_BRANCH_LISTY = frozenset({"-l", "--list", "--contains", "--no-contains", "--merged", "--no-merged", "--points-at", "--show-current"})
+ZAPIS_AWK = re.compile(r"system\s*\(|getline|\|&?|\bprint[f]?\b[^;{}]*>|\bclose\s*\(|-i\s+inplace|\bENVIRON\b|@include|@load")
 KONFIGURACJA = frozenset({"caddy", "nginx", "sed", "tee", "install", "cp", "mv", "ln", "chmod", "chown"})
 
 ETYKIETY_POLECEN = (
@@ -151,6 +162,68 @@ def _przekierowanie_do_pliku(segment: list[str]) -> bool:
     return False
 
 
+def _date_zmienia(argumenty: list[str]) -> bool:
+    """`date` ustawia zegar po `-s`, `--set` i po gołym argumencie czasu; `-d`, `-r`, `-f` biorą wartość, a `+format` jest odczytem."""
+    i = 0
+    while i < len(argumenty):
+        a = argumenty[i]
+        if a.startswith("--set") or (a.startswith("-") and not a.startswith("--") and "s" in a[1:]):
+            return True
+        if a in ("-d", "-r", "-f", "--date", "--reference", "--file"):
+            i += 2
+            continue
+        if not a.startswith(("-", "+")):
+            return True
+        i += 1
+    return False
+
+
+def _git_config_zmienia(argumenty: list[str]) -> bool:
+    opcje = [a for a in argumenty if a.startswith("-")]
+    if OPCJE_GIT_CONFIG_ZMIAN.intersection(opcje):
+        return True
+    pozycyjne = [a for a in argumenty if not a.startswith("-")]
+    if OPCJE_GIT_CONFIG_ODCZYTU.intersection(opcje):
+        return False
+    return len(pozycyjne) > 1
+
+
+def _git_branch_zmienia(argumenty: list[str]) -> bool:
+    if OPCJE_GIT_BRANCH_ZMIAN.intersection(argumenty) or any(a.startswith(("--set-upstream-to=", "--delete=")) for a in argumenty):
+        return True
+    return any(not a.startswith("-") for a in argumenty) and not OPCJE_GIT_BRANCH_LISTY.intersection(a.split("=", 1)[0] for a in argumenty)
+
+
+def _zmiana_poleceniem_odczytu(nazwa: str, argumenty: list[str]) -> bool:
+    """Polecenia z listy odczytów, które z niektórymi opcjami zmieniają system albo wykonują cudze polecenia."""
+    if nazwa == "ip":
+        return bool(SLOWA_ZMIAN_IP.intersection(argumenty))
+    if nazwa == "hostname":
+        return any(a not in FLAGI_HOSTNAME_ODCZYTU for a in argumenty)
+    if nazwa == "date":
+        return _date_zmienia(argumenty)
+    if nazwa == "journalctl":
+        return any(a.startswith(OPCJE_JOURNALCTL_ZMIAN) for a in argumenty)
+    if nazwa == "dmesg":
+        return any(a in ("--clear", "--read-clear", "--console-on", "--console-off", "--console-level") or (a.startswith("-") and not a.startswith("--") and set(a[1:]) & set("cCDEn")) for a in argumenty)
+    if nazwa == "ethtool":
+        return any(a.startswith("-") and a not in OPCJE_ETHTOOL_ODCZYTU and not a.startswith("--show-") for a in argumenty)
+    if nazwa == "smartctl":
+        return any((a.startswith("-") and not a.startswith("--") and LITERY_SMARTCTL_ZMIAN.intersection(a[1:])) or a.startswith(OPCJE_SMARTCTL_ZMIAN) for a in argumenty)
+    if nazwa == "sort":
+        return any(a in ("-o", "--output") or a.startswith(("--output=", "--compress-program")) or (a.startswith("-o") and not a.startswith("--")) for a in argumenty)
+    if nazwa == "awk" or nazwa in ("gawk", "mawk"):
+        return any(a == "-f" or a.startswith(("-f", "--file")) for a in argumenty) or bool(ZAPIS_AWK.search(" ".join(argumenty)))
+    if nazwa == "git":
+        podpolecenie = next((a for a in argumenty if not a.startswith("-")), None)
+        reszta = argumenty[argumenty.index(podpolecenie) + 1:] if podpolecenie else []
+        if podpolecenie == "config":
+            return _git_config_zmienia(reszta)
+        if podpolecenie == "branch":
+            return _git_branch_zmienia(reszta)
+    return False
+
+
 def _segment_odczytuje(segment: list[str]) -> bool:
     if _przekierowanie_do_pliku(segment):
         return False
@@ -178,6 +251,8 @@ def _segment_odczytuje(segment: list[str]) -> bool:
     if nazwa == "git" and "-C" in argumenty[:-1]:
         i = argumenty.index("-C")
         argumenty = argumenty[:i] + argumenty[i + 2:]
+    if _zmiana_poleceniem_odczytu(nazwa, argumenty):
+        return False
     if nazwa in PODPOLECENIA_ODCZYTU:
         pierwszy = next((a for a in argumenty if not a.startswith("-") or nazwa in ("dpkg", "nginx")), None)
         return pierwszy in PODPOLECENIA_ODCZYTU[nazwa]
@@ -188,6 +263,8 @@ def _segment_odczytuje(segment: list[str]) -> bool:
 
 def polecenie_zmienia(polecenie: str) -> bool:
     """Czy polecenie powłoki może zmieniać system (zapis, usługi, pakiety, nieznane polecenie); odczyty stanu nie."""
+    if "`" in polecenie or "$(" in polecenie or "<(" in polecenie or ">(" in polecenie:
+        return True
     tokeny = _tokeny(polecenie)
     if tokeny is None or not tokeny:
         return True

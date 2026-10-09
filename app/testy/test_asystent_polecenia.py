@@ -27,6 +27,34 @@ class TestRozpoznaniaZmian(unittest.TestCase):
         ):
             self.assertTrue(polecenie_zmienia(polecenie), polecenie)
 
+    def test_polecenia_odczytu_z_opcjami_zmieniajacymi_sa_zmianami(self) -> None:
+        zmiany = {
+            "ip": ("ip link set wg0 down", "ip addr add 10.0.0.1/24 dev eth0", "ip route del default", "ip neigh flush all", "ip route replace default via 1.1.1.1",
+                   "ip addr change 10.0.0.1/24 dev eth0", "ssh danaco-server \"ip link set wg0 down\"", "sudo ip -6 route add ::/0 dev eth0"),
+            "hostname": ("hostname nowa-nazwa", "sudo hostname -F /etc/hostname"),
+            "date": ("date -s '2026-01-01 12:00'", "date --set=12:00", "date 010112002026"),
+            "journalctl": ("journalctl --vacuum-size=100M", "journalctl --vacuum-time=2d", "journalctl --rotate", "journalctl --flush"),
+            "dmesg": ("dmesg -c", "dmesg -C", "dmesg -cT", "dmesg --clear", "dmesg --read-clear"),
+            "ethtool": ("ethtool -s eth0 speed 100 duplex full", "ethtool -K eth0 tso off", "ethtool -G eth0 rx 512"),
+            "smartctl": ("smartctl -t short /dev/sda", "smartctl -s off /dev/sda", "smartctl --test=long /dev/sda"),
+            "git config": ("git config user.name Jan", "git config --global user.email a@b.pl", "git config --unset user.name"),
+            "git branch": ("git branch -d stara", "git branch -D stara", "git branch nowa", "git branch -m a b"),
+            "sort": ("sort -o wynik.txt dane.txt", "sort --output=wynik.txt dane.txt"),
+            "awk": ("awk 'BEGIN{system(\"rm /x\")}'", "awk '{print > \"plik\"}' dane", "awk '{print | \"sh\"}' dane", "awk -f program.awk dane", "awk 'BEGIN{\"id\" | getline x}'"),
+            "podstawienie": ("echo `id`", "echo $(rm /x)", "cat <(sudo reboot)"),
+        }
+        for rodzina, polecenia in zmiany.items():
+            for polecenie in polecenia:
+                self.assertTrue(polecenie_zmienia(polecenie), f"{rodzina}: {polecenie}")
+
+    def test_te_same_polecenia_w_odczycie_nie_sa_zmianami(self) -> None:
+        for polecenie in (
+            "ip addr", "ip -s link", "ip route show", "hostname", "hostname -f", "date", "date +%s", "date -u", "date -d 'yesterday'", "journalctl -u x -n 5", "journalctl --since today",
+            "dmesg", "dmesg -T", "ethtool eth0", "ethtool -S eth0", "smartctl -a /dev/sda", "smartctl -H /dev/sda", "git config user.name", "git config --get a.b", "git config --list",
+            "git branch", "git branch -a", "git branch --show-current", "git branch --contains abc", "sort plik", "sort -u -k2 plik", "awk '{print $1}' plik", "awk -F: '{print $1,$3}' /etc/passwd",
+        ):
+            self.assertFalse(polecenie_zmienia(polecenie), polecenie)
+
     def test_przekierowanie_stderr_i_dev_null_nie_jest_zapisem(self) -> None:
         self.assertFalse(polecenie_zmienia("ls /x 2>/dev/null"))
         self.assertFalse(polecenie_zmienia("ls /x 2>&1"))
