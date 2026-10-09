@@ -1,6 +1,7 @@
 """Maskowanie sekretów w poleceniach procesów, zanim trafią do stanu, dziennika albo strony."""
 
 import re
+from typing import Any
 
 MASKA = "•••"
 MAKS_DLUGOSC = 200
@@ -169,3 +170,17 @@ def maskuj_tekst(tekst: str) -> str:
         wiersz = _maskuj_pozostale(wiersz)
         wiersze.append(WARTOSC_PO_NAZWIE_SEKRETU.sub(lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}{MASKA}", wiersz))
     return "\n".join(wiersze)
+
+
+CZESCI_NAZW_POLSKICH = ("haslo", "hasło", "sekret", "klucz")
+
+
+def maskuj_json(wartosc: Any) -> Any:
+    """Zasłania sekrety w strukturze JSON (plik stanu dla asystenta) tak, że wynik zostaje poprawnym JSON-em: wartości tekstowe pod nazwami
+    sekretów znikają w całości, pozostałe teksty przechodzą przez `maskuj_tekst`."""
+    if isinstance(wartosc, dict):
+        return {nazwa: MASKA if isinstance(dalej, str) and (_nazwa_sekretna(nazwa) or any(c in nazwa.lower() for c in CZESCI_NAZW_POLSKICH)) else maskuj_json(dalej)
+                for nazwa, dalej in wartosc.items()}
+    if isinstance(wartosc, list):
+        return [maskuj_json(element) for element in wartosc]
+    return maskuj_tekst(wartosc) if isinstance(wartosc, str) else wartosc

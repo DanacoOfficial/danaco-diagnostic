@@ -60,12 +60,20 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         claude.chmod(0o755)
         dane = {"wlaczony": True, "claude": str(claude), "tokeny": str(tokeny), "program": [str(claude)], "uzytkownik": "nobody",
                 "mowa": {"wlaczona": False}}
+        (self.katalog / "dom" / ".ssh").mkdir(parents=True, exist_ok=True)
+        (self.katalog / "dom" / ".ssh" / "config").write_text("Host x\n", encoding="utf-8")
         dane.update(asystent)
         return sprawdzenie._asystent(ustawienia_probne(self.katalog, asystent=dane))
 
     def test_poprawna_instalacja(self) -> None:
-        wyniki = self.wyniki()
+        with mock.patch.object(sprawdzenie.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=1001, pw_dir=str(self.katalog / "dom"))):
+            wyniki = self.wyniki()
         self.assertEqual({poziom for poziom, _ in wyniki}, {"OK"}, wyniki)
+
+    def test_brak_konfiguracji_ssh_konta_to_uwaga(self) -> None:
+        with mock.patch.object(sprawdzenie.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=1001, pw_dir=str(self.katalog / "pusty-dom"))):
+            wyniki = self.wyniki()
+        self.assertTrue(any(p == "UWAGA" and "konfiguracji" in t.lower() or p == "UWAGA" and "nie ma" in t for p, t in wyniki), wyniki)
 
     def test_brak_konta_programu_i_kont_claude(self) -> None:
         wyniki = self.wyniki(uzytkownik="konto-ktorego-nie-ma", claude=str(self.katalog / "brak"), tokeny=str(self.katalog / "pusty"))
@@ -75,12 +83,17 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         self.assertTrue(any("Brak kont Claude" in t for t in bledy), bledy)
 
     def test_root_nie_moze_byc_kontem_asystenta(self) -> None:
-        with mock.patch.object(sprawdzenie.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=0)):
-            self.assertTrue(any(p == "BŁĄD" and "uprawnienia administratora" in t for p, t in self.wyniki()))
+        with mock.patch.object(sprawdzenie.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=0, pw_dir="/root")):
+            self.assertTrue(any(p == "BŁĄD" and "to root" in t for p, t in self.wyniki()))
 
     def test_brak_programow_mowy_to_uwaga(self) -> None:
         wyniki = self.wyniki(mowa={"wlaczona": True, "piper": str(self.katalog / "brak-pipera")})
         self.assertTrue(any(p == "UWAGA" and "Piper" in t for p, t in wyniki), wyniki)
+
+    def test_brak_klucza_google_i_ffmpeg_to_uwaga(self) -> None:
+        wyniki = self.wyniki(mowa={"wlaczona": True, "google_klucz": str(self.katalog / "brak-klucza"), "ffmpeg": "ffmpeg-ktorego-nie-ma"})
+        self.assertTrue(any(p == "UWAGA" and "klucza Google" in t for p, t in wyniki), wyniki)
+        self.assertTrue(any(p == "UWAGA" and "ffmpeg" in t for p, t in wyniki), wyniki)
 
 
 class TestNasluchu(PrzypadekZKatalogiem):

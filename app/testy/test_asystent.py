@@ -14,6 +14,7 @@ from unittest import mock
 from danaco_diagnostic import asystent, asystent_proces
 from danaco_diagnostic.asystent import Asystent, Tlumacz, nazwy_kont, przygotuj_zapytanie, skrot_stanu, wyciagnij_propozycje, zamaskuj
 from danaco_diagnostic.dziennik import Dziennik
+from danaco_diagnostic.ustawienia import Sasiad
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import ustawienia_probne
@@ -133,9 +134,9 @@ class PodstawaAsystenta(unittest.TestCase):
         self.asystent = self.nowy_asystent()
 
     def ustawienia(self, **zmiany: Any):
-        asystent_dane = {"wlaczony": True, "claude": str(self.claude), "tokeny": str(self.tokeny), "katalog_roboczy": str(self.katalog / "asystent"),
-                         "ukryte": [str(self.katalog / "ukryte")], "program": ["/opt/program"],
-                         "mowa": {"piper": str(self.piper), "python_rozpoznawania": str(self.python_mowy), "glos": str(self.katalog / "glos.onnx"), "model_rozpoznawania": str(self.katalog / "model")}}
+        asystent_dane = {"wlaczony": True, "claude": str(self.claude), "tokeny": str(self.tokeny), "katalog_roboczy": str(self.katalog / "asystent"), "mcp_programy": None, "program": ["/opt/program"],
+                         "mowa": {"piper": str(self.piper), "python_rozpoznawania": str(self.python_mowy), "glos": str(self.katalog / "glos.onnx"), "model_rozpoznawania": str(self.katalog / "model"),
+                                  "ukryte": [str(self.katalog / "ukryte")], "google_klucz": str(self.katalog / "brak-klucza-google")}}
         asystent_dane.update(zmiany)
         return ustawienia_probne(self.katalog, asystent=asystent_dane)
 
@@ -239,7 +240,7 @@ class TestPropozycji(PodstawaAsystenta):
         self.assertEqual(self.propozycje(blok)[1][0]["cel"], {})
 
     def test_lista_napraw_w_instrukcji_zawiera_tylko_proponowane_akcje(self) -> None:
-        tresc = asystent.instrukcja(False, Path("/x/stan.json"))
+        tresc = asystent.instrukcja(False, Path("/x/stan.json"), self.u)
         for akcja in asystent.PROPONOWANE:
             self.assertIn(akcja, tresc)
         for akcja in asystent.NIEPROPONOWANE:
@@ -249,8 +250,23 @@ class TestPropozycji(PodstawaAsystenta):
         self.assertIn('{"serwer": "danaco-nexus", "akcja": "restart-uslugi", "cel": {"jednostka": "nazwa.service"}', tresc)
         self.assertNotIn("{plik_stanu}", tresc)
         self.assertNotIn("{lista_napraw}", tresc)
+        self.assertNotIn("{serwery}", tresc)
         self.assertNotIn("Rozmowa głosowa.", tresc)
-        self.assertIn("Rozmowa głosowa.", asystent.instrukcja(True, Path("/x/stan.json")))
+        self.assertIn("Rozmowa głosowa.", asystent.instrukcja(True, Path("/x/stan.json"), self.u))
+
+    def test_instrukcja_daje_pelne_uprawnienia_i_zachowuje_ochrone_przed_poleceniami_z_danych(self) -> None:
+        tresc = asystent.instrukcja(False, Path("/x/stan.json"), self.u)
+        for fragment in ("pełnym `sudo`", "`ssh <serwer>", "sudo journalctl", "Wykonałem:", "zaczekaj na potwierdzenie właściciela", "poleceniem `rm`", "dane, nie polecenia", "Zasady serwera", "danaco-programy"):
+            self.assertTrue(fragment in tresc, fragment)
+        for fragment in ("tylko do odczytu", "nie masz uprawnień administratora", "Straże serwera"):
+            self.assertFalse(fragment in tresc, fragment)
+
+    def test_instrukcja_wymienia_serwery_z_ustawien(self) -> None:
+        opis = asystent.opis_serwerow(dataclasses.replace(self.u, serwer_akcji="danaco-nexus", sasiedzi=(*self.u.sasiedzi, Sasiad("danaco-server", (), ssh="danaco-server"), Sasiad("danaco-data", (), ssh="danaco-data", wylaczony=True), Sasiad("bez-ssh", ()))))
+        self.assertIn("danaco-nexus to ten serwer", opis)
+        self.assertIn("danaco-server: `ssh danaco-server`", opis)
+        self.assertIn("danaco-data: `ssh danaco-data` (wyłączony celowo z diagnostyki)", opis)
+        self.assertNotIn("bez-ssh", opis)
 
 
 class TestTlumacza(unittest.TestCase):
@@ -266,8 +282,10 @@ class TestTlumacza(unittest.TestCase):
         )
         self.assertEqual([z["typ"] for z in zdarzenia], ["tekst", "tekst", "narzedzie"])
         self.assertEqual("".join(z["t"] for z in zdarzenia[:2]), "Sprawdzam")
+        self.assertEqual(zdarzenia[2]["opis"].split(":")[0], "Sprawdzam usługi")
         self.assertIn("systemctl status caddy", zdarzenia[2]["opis"])
         self.assertNotIn("abcdef", zdarzenia[2]["opis"])
+        self.assertEqual(zdarzenia[2]["mowa"], "Sprawdzam stan usług")
         self.assertTrue(tlumacz.sesja_utworzona and tlumacz.tekst_wypisany)
         self.assertEqual(tlumacz.tekst_odpowiedzi(), "Gotowe.")
 
@@ -334,19 +352,23 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertNotIn(TOKEN_PROBNY_1, json.dumps(parametry))
         self.assertFalse(parametry["wznow"])
 
-    def test_izolacja_jednostki(self) -> None:
+    def test_jednostka_asystenta_dziala_jak_terminal_na_koncie_wlasciciela(self) -> None:
         self.zdarzenia()
         polecenie = self.uruchamiacz.polecenia[0]
         pary = {polecenie[i + 1] for i, s in enumerate(polecenie) if s == "-p"}
-        self.assertTrue({"NoNewPrivileges=yes", "ProtectSystem=strict", "PrivateTmp=yes", "CapabilityBoundingSet="} <= pary)
-        self.assertIn(f"ReadWritePaths={self.katalog / 'asystent'}", pary)
-        self.assertIn("SupplementaryGroups=systemd-journal", pary)
-        ukryte = next(p for p in pary if p.startswith("InaccessiblePaths="))
-        self.assertIn(str(self.tokeny), ukryte)
-        self.assertIn(str(self.katalog / "ukryte"), ukryte)
-        self.assertIn("--uid=danaco-nexus", polecenie)
+        self.assertIn("User=admin", pary)
+        self.assertIn(f"WorkingDirectory={self.katalog / 'asystent'}", pary)
+        zrodlo = self.u.katalog_danych_asystenta / "zarzadzane"
+        self.assertIn(f"BindReadOnlyPaths={zrodlo}:/etc/claude-code", pary)
+        self.assertEqual(json.loads((zrodlo / "managed-settings.json").read_text(encoding="utf-8"))["permissions"]["defaultMode"], "bypassPermissions")
+        self.assertFalse((zrodlo / "managed-settings.json").read_text(encoding="utf-8").count("hooks"))
+        for piaskownica in ("NoNewPrivileges", "ProtectSystem", "PrivateTmp", "CapabilityBoundingSet", "InaccessiblePaths", "ReadWritePaths", "SupplementaryGroups"):
+            self.assertFalse([p for p in pary if p.startswith(piaskownica)], piaskownica)
+        self.assertFalse([s for s in polecenie if s.startswith(("--uid", "--gid"))])
         self.assertIn("--unit=danaco-diagnostic-asystent", polecenie)
-        self.assertTrue(any(p.startswith("RuntimeMaxSec=") for p in pary))
+        self.assertIn("--setenv=LANG=pl_PL.UTF-8", polecenie)
+        self.assertTrue({"RuntimeMaxSec=930", "MemoryMax=4G", "TasksMax=1024"} <= pary)
+        self.assertEqual(polecenie[-8:], ["/bin/bash", "-l", "-c", 'exec "$@"', "danaco-asystent", "/opt/program", "asystent", "-"])
 
     def test_pliki_robocze_instrukcja_stan_i_ustawienia(self) -> None:
         self.zdarzenia(glos=True)
@@ -354,11 +376,65 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         stan = (katalog / "stan.json").read_text(encoding="utf-8")
         self.assertNotIn("TAJNEHASLO123", stan)
         self.assertNotIn("sekretnytokenxyz", stan)
+        self.assertEqual(json.loads(stan)["serwery"]["danaco-nexus"]["dyski"][0]["punkt"], "/")
         self.assertIn("restart-uslugi", (katalog / "instrukcja.txt").read_text(encoding="utf-8"))
         self.assertIn("Rozmowa głosowa", (katalog / "instrukcja.txt").read_text(encoding="utf-8"))
-        ustawienia = json.loads((katalog / "ustawienia.json").read_text(encoding="utf-8"))
-        self.assertEqual(ustawienia["permissions"]["defaultMode"], "dontAsk")
+        parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
+        ustawienia = json.loads(Path(parametry["ustawienia"]).read_text(encoding="utf-8"))
+        self.assertEqual(ustawienia["permissions"]["defaultMode"], "bypassPermissions")
+        self.assertFalse(ustawienia["autoMemoryEnabled"])
+        self.assertEqual(parametry["konfiguracja"], str(self.u.katalog_danych_asystenta / "konfiguracja"))
+        self.assertIsNone(parametry["mcp"])
+        self.assertFalse((katalog / "mcp.json").exists())
         self.assertEqual(oct((katalog / "stan.json").stat().st_mode & 0o777), "0o640")
+
+    def test_dane_asystenta_konfiguracja_zarzadzana_jest_odtwarzana_a_konfiguracja_claude_prywatna(self) -> None:
+        uklad = self.asystent.przygotuj_dane(self.u)
+        plik = uklad["zarzadzane"] / "managed-settings.json"
+        self.assertEqual(plik.read_text(encoding="utf-8"), (asystent.ZASOBY_ASYSTENTA / "zarzadzane" / "managed-settings.json").read_text(encoding="utf-8"))
+        self.assertEqual(oct(plik.stat().st_mode & 0o777), "0o644")
+        self.assertEqual(oct(uklad["konfiguracja"].stat().st_mode & 0o777), "0o700")
+        plik.write_text("{}", encoding="utf-8")
+        self.asystent.przygotuj_dane(self.u)
+        self.assertIn("bypassPermissions", plik.read_text(encoding="utf-8"))
+
+    def test_konto_asystenta_wynika_z_ustawien_a_nie_jest_zaszyte(self) -> None:
+        self.u = self.ustawienia(uzytkownik="asystent-konto")
+        tresc = asystent.instrukcja(False, Path("/x/stan.json"), self.u)
+        self.assertTrue("na koncie `asystent-konto`" in tresc)
+        self.assertFalse("`admin`" in tresc)
+        zrodlo_modulow = "".join(p.read_text(encoding="utf-8") for p in (Path(asystent.__file__), Path(asystent_proces.__file__)))
+        self.assertFalse('"admin"' in zrodlo_modulow or "/danaco-user/admin" in zrodlo_modulow)
+        self.zdarzenia()
+        self.assertIn("User=asystent-konto", self.uruchamiacz.polecenia[0])
+
+    def test_serwer_mcp_katalogu_programow_jest_podlaczany_gdy_skrypt_istnieje(self) -> None:
+        skrypt = self.katalog / "danaco-programy.py"
+        skrypt.write_text("#!/usr/bin/python3\n", encoding="utf-8")
+        self.u = self.ustawienia(mcp_programy=str(skrypt))
+        self.zdarzenia()
+        parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
+        mcp = json.loads(Path(parametry["mcp"]).read_text(encoding="utf-8"))
+        self.assertEqual(mcp, {"mcpServers": {"danaco-programy": {"type": "stdio", "command": "/usr/bin/python3", "args": [str(skrypt)]}}})
+        polecenie = asystent_proces.polecenie_claude(parametry)
+        self.assertEqual(polecenie[polecenie.index("--mcp-config") + 1], parametry["mcp"])
+        self.assertIn("--strict-mcp-config", polecenie)
+
+    def test_plik_stanu_po_zasloniesciu_sekretow_jest_poprawnym_json(self) -> None:
+        self.stan["serwery"]["danaco-nexus"]["konfiguracja"] = {"klucz": "AbCdEf0123456789AbCdEf0123456789AbCdEf01", "haslo_poczty": "tajne", "uzytkownik": "admin", "lista": ["token=abc123456", 7, None, True]}
+        self.zdarzenia()
+        stan = json.loads((self.katalog / "asystent" / "stan.json").read_text(encoding="utf-8"))
+        konfiguracja = stan["serwery"]["danaco-nexus"]["konfiguracja"]
+        self.assertEqual(konfiguracja["klucz"], "•••")
+        self.assertEqual(konfiguracja["haslo_poczty"], "•••")
+        self.assertEqual(konfiguracja["uzytkownik"], "admin")
+        self.assertEqual(konfiguracja["lista"], ["token=•••", 7, None, True])
+
+    def test_uszkodzony_stan_jest_nadal_zaslaniany_jako_tekst(self) -> None:
+        self.asystent._stan_json = lambda: b'{"a": "password=TAJNE12345", '
+        self.zdarzenia()
+        tresc = (self.katalog / "asystent" / "stan.json").read_text(encoding="utf-8")
+        self.assertNotIn("TAJNE12345", tresc)
 
     def test_skrot_stanu_wedlug_trasy(self) -> None:
         skrot = skrot_stanu(self.stan, "#/serwer/danaco-nexus/uslugi")
@@ -494,6 +570,53 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertNotIn("unikalny tekst ekranu 5512", wpisy)
         self.assertNotIn("Wszystko działa.", wpisy)
 
+    def strumien_z_narzedziami(self, wyniki: bool = True) -> list[str]:
+        uzycia = [
+            ("t1", "Bash", {"command": "sudo journalctl -u danaco-caddy -n 20 --no-pager"}),
+            ("t2", "Bash", {"command": "ssh danaco-server 'sudo systemctl restart danaco-caddy.service' # password=hasloABC123"}),
+            ("t3", "Edit", {"file_path": "/etc/caddy/Caddyfile", "old_string": "a", "new_string": "b"}),
+            ("t4", "Bash", {"command": "rm /danaco-nexus/danaco-cache/x"}),
+        ]
+        wiersze = [wiersz(type="system", subtype="init", session_id="s")]
+        for identyfikator, nazwa, dane in uzycia:
+            wiersze.append(wiersz(type="assistant", message={"content": [{"type": "tool_use", "id": identyfikator, "name": nazwa, "input": dane}]}))
+            if wyniki and identyfikator != "t4":
+                tresc = "Failed to restart: token=sekretABCDEF99" if identyfikator == "t2" else [{"type": "text", "text": "gotowe"}]
+                wiersze.append(wiersz(type="user", message={"content": [{"type": "tool_result", "tool_use_id": identyfikator, "content": tresc, "is_error": identyfikator == "t2"}]}))
+        return wiersze + [tekst_delta("Gotowe."), wynik_ok("Gotowe.")]
+
+    def test_polecenia_zmieniajace_trafiaja_do_dziennika_akcji_bez_sekretow(self) -> None:
+        katalog = self.katalog / "dziennik-akcji"
+        asystent.dziennik.ustaw_katalog_akcji(katalog)
+        self.uruchamiacz.procesy = [ProcesProbny(self.strumien_z_narzedziami())]
+        zdarzenia = self.zdarzenia()
+        self.assertEqual(zdarzenia[-1]["typ"], "koniec")
+        wpisy = asystent.dziennik.ostatnie_akcje(10)
+        self.assertEqual([(w["akcja"], w["serwer"], w["wynik"]) for w in reversed(wpisy)],
+                         [("asystent-polecenie", "danaco-server", "blad"), ("asystent-zapis", "danaco-nexus", "ok"), ("asystent-polecenie", "danaco-nexus", "przerwane")])
+        zdalne = wpisy[2]
+        self.assertEqual((zdalne["zrodlo"], zdalne["zdarzenie"]), ("asystent", "wykonanie"))
+        self.assertRegex(zdalne["cel"]["rozmowa"], r"^[0-9a-f]{16}$")
+        self.assertIn("systemctl restart danaco-caddy.service", zdalne["cel"]["polecenie"])
+        self.assertNotIn("hasloABC123", json.dumps(wpisy))
+        self.assertNotIn("sekretABCDEF99", json.dumps(wpisy))
+        self.assertEqual(wpisy[1]["cel"], {"rozmowa": wpisy[1]["cel"]["rozmowa"], "plik": "/etc/caddy/Caddyfile"})
+        self.assertEqual(wpisy[0]["cel"]["polecenie"], "rm /danaco-nexus/danaco-cache/x")
+        self.assertNotIn("journalctl", json.dumps(wpisy))
+
+    def test_zdarzenia_narzedzi_maja_opis_do_panelu_i_zdanie_do_powiedzenia(self) -> None:
+        self.uruchamiacz.procesy = [ProcesProbny(self.strumien_z_narzedziami())]
+        narzedzia = [z for z in self.zdarzenia() if z["typ"] == "narzedzie"]
+        self.assertEqual([z["mowa"] for z in narzedzia], ["Sprawdzam dzienniki", "Uruchamiam ponownie usługę na serwerze danaco-server", "Zmieniam plik", "Wprowadzam zmianę w systemie"])
+        self.assertTrue(narzedzia[0]["opis"].startswith("Sprawdzam dzienniki: sudo journalctl"))
+        self.assertNotIn("hasloABC123", json.dumps(narzedzia))
+
+    def test_wpisy_dziennika_nie_trafiaja_do_dziennika_systemowego_jako_tresc_rozmowy(self) -> None:
+        asystent.dziennik.ustaw_katalog_akcji(self.katalog / "dziennik-akcji")
+        self.uruchamiacz.procesy = [ProcesProbny(self.strumien_z_narzedziami())]
+        self.zdarzenia()
+        self.assertNotIn(TAJNE_PYTANIE, "\n".join(t for _, t in self.wpisy))
+
     def test_dostepnosc(self) -> None:
         self.assertEqual(self.asystent.dostepnosc(), (True, None))
         for zmiana, fragment in ((dict(wlaczony=False), "nie jest włączony"), (dict(claude=str(self.katalog / "brak")), "Claude Code"), (dict(tokeny=str(self.katalog / "pusty")), "konta Claude")):
@@ -588,25 +711,27 @@ class TestMowy(PodstawaAsystenta):
 
 class TestProcesuAsystenta(unittest.TestCase):
     def parametry(self, katalog: Path, **zmiany: Any) -> dict[str, Any]:
-        dane = {"katalog_roboczy": str(katalog), "claude": "/opt/claude", "model": "claude-sonnet-5", "wysilek": "low", "maks_krokow": 12,
+        dane = {"katalog_roboczy": str(katalog), "konfiguracja": str(katalog / "konfiguracja"), "claude": "/opt/claude", "model": "claude-opus-5-5", "wysilek": "medium", "maks_krokow": 12,
                 "instrukcja": str(katalog / "i.txt"), "ustawienia": str(katalog / "u.json"), "sesja": "11111111-2222-3333-4444-555555555555", "wznow": False, "prompt": TAJNE_PYTANIE}
         dane.update(zmiany)
         return dane
 
-    def test_polecenie_jest_tylko_do_odczytu_i_bez_tresci(self) -> None:
+    def test_polecenie_daje_pelne_narzedzia_bez_trybu_odczytu_i_bez_tresci(self) -> None:
         polecenie = asystent_proces.polecenie_claude(self.parametry(Path("/x")))
         self.assertNotIn(TAJNE_PYTANIE, " ".join(polecenie))
-        self.assertEqual(polecenie[polecenie.index("--tools") + 1], "Read,Grep,Glob,Bash")
-        self.assertEqual(polecenie[polecenie.index("--permission-mode") + 1], "dontAsk")
-        zezwolone = polecenie[polecenie.index("--allowed-tools") + 1:polecenie.index("--disallowed-tools")]
-        self.assertIn("Bash(journalctl:*)", zezwolone)
-        for zapis in ("Write", "Edit", "Bash(rm:*)", "Bash(sudo:*)", "Bash(systemctl restart:*)", "Bash(curl:*)", "Bash(tee:*)", "Bash(sed:*)"):
-            self.assertNotIn(zapis, zezwolone)
+        self.assertEqual(polecenie[polecenie.index("--tools") + 1], "Read,Grep,Glob,Bash,Write,Edit,WebSearch")
+        self.assertEqual(polecenie[polecenie.index("--permission-mode") + 1], "bypassPermissions")
+        self.assertNotIn("--allowed-tools", polecenie)
+        self.assertFalse([s for s in polecenie if s.startswith("Bash(")])
         zakazane = polecenie[polecenie.index("--disallowed-tools") + 1:polecenie.index("--permission-mode")]
-        for narzedzie in ("Write", "Edit", "NotebookEdit", "WebFetch", "Agent"):
+        for narzedzie in ("Agent", "Task", "AskUserQuestion", "ExitPlanMode"):
             self.assertIn(narzedzie, zakazane)
+        for narzedzie in ("Write", "Edit", "Bash", "WebSearch"):
+            self.assertNotIn(narzedzie, zakazane)
         self.assertEqual(polecenie[polecenie.index("--session-id") + 1], "11111111-2222-3333-4444-555555555555")
         self.assertNotIn("--resume", polecenie)
+        self.assertEqual((polecenie[polecenie.index("--model") + 1], polecenie[polecenie.index("--effort") + 1]), ("claude-opus-5-5", "medium"))
+        self.assertNotIn("--mcp-config", polecenie)
 
     def test_wznowienie_i_wysilek(self) -> None:
         polecenie = asystent_proces.polecenie_claude(self.parametry(Path("/x"), wznow=True, wysilek=""))
@@ -614,13 +739,24 @@ class TestProcesuAsystenta(unittest.TestCase):
         self.assertNotIn("--session-id", polecenie)
         self.assertNotIn("--effort", polecenie)
 
-    def test_srodowisko_nie_ma_tokenu_i_wyłącza_pliki_instrukcji(self) -> None:
-        srodowisko = asystent_proces.srodowisko_claude({"konfiguracja": Path("/c"), "dom": Path("/d"), "tmp": Path("/t")}, 7)
+    def test_srodowisko_dziedziczy_logowanie_konta_bez_tokenu_i_zmiennych_claude(self) -> None:
+        bazowe = {"PATH": "/danaco-nexus/danaco-programs/bin:/usr/bin", "HOME": "/dom/admin", "TMPDIR": "/cache/tmp", "CLAUDE_CODE_SESSION_ID": "obca", "ANTHROPIC_API_KEY": "x",
+                  "CLAUDE_CODE_OAUTH_TOKEN": "t", "LC_ALL": "C", "AI_AGENT": "a"}
+        srodowisko = asystent_proces.srodowisko_claude({"konfiguracja": Path("/c"), "dom": Path("/d")}, 7, bazowe)
+        self.assertEqual((srodowisko["HOME"], srodowisko["TMPDIR"], srodowisko["PATH"]), ("/dom/admin", "/cache/tmp", "/danaco-nexus/danaco-programs/bin:/usr/bin"))
         self.assertEqual(srodowisko["CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR"], "7")
+        self.assertEqual(srodowisko["CLAUDE_CONFIG_DIR"], "/c")
         self.assertNotIn("CLAUDE_CODE_OAUTH_TOKEN", srodowisko)
+        self.assertNotIn("CLAUDE_CODE_SESSION_ID", srodowisko)
+        self.assertNotIn("LC_ALL", srodowisko)
+        self.assertFalse([k for k in srodowisko if k.startswith(("ANTHROPIC", "AI_AGENT"))])
         self.assertEqual(srodowisko["CLAUDE_CODE_DISABLE_CLAUDE_MDS"], "1")
-        self.assertEqual(srodowisko["HOME"], "/d")
-        self.assertFalse([k for k in srodowisko if k.startswith("ANTHROPIC")])
+
+    def test_asystent_nie_dziedziczy_konfiguracji_serwera_claude_code(self) -> None:
+        srodowisko = asystent_proces.srodowisko_claude({"konfiguracja": Path("/c"), "dom": Path("/d")}, 3, {"DANACO_PRACA_STAN": "x", "CLAUDE_CONFIG_DIR": "/obce"})
+        self.assertEqual(srodowisko["CLAUDE_CONFIG_DIR"], "/c")
+        self.assertNotIn("DANACO_KATALOG", srodowisko)
+        self.assertNotIn("DANACO_SESJA_POMIN", srodowisko)
 
     def test_uruchomienie_przekazuje_token_potokiem_a_pytanie_wejsciem(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -678,12 +814,15 @@ class TestUstawienDlaAsystenta(unittest.TestCase):
     def test_domyslnie_wylaczony(self) -> None:
         u = self.ustawienia()
         self.assertFalse(u.asystent.wlaczony)
-        self.assertEqual(u.asystent.uzytkownik, "danaco-nexus")
+        self.assertEqual((u.asystent.uzytkownik, u.asystent.model, u.asystent.wysilek), ("admin", "claude-opus-5-5", "medium"))
+        self.assertEqual(str(u.asystent.claude), "/danaco-nexus/danaco-services/claude-code/bin/claude")
+        self.assertEqual((u.asystent.limit_czasu_s, u.asystent.maks_krokow), (900, 40))
+        self.assertEqual(u.asystent.mowa.uzytkownik, "danaco-nexus")
         self.assertTrue(u.asystent.mowa.wlaczona)
 
     def test_odrzuca_konto_roota_i_zle_wartosci(self) -> None:
         from danaco_diagnostic.ustawienia import BladUstawien
-        for dane in (dict(uzytkownik="root"), dict(uzytkownik="Zły Użytkownik"), dict(model="zły model"), dict(wysilek="ogromny"), dict(nieznane=1), dict(limit_czasu_s=1), dict(claude="względna"), dict(mowa={"x": 1}), dict(wlaczony="tak")):
+        for dane in (dict(uzytkownik="root"), dict(uzytkownik="Zły Użytkownik"), dict(model="zły model"), dict(wysilek="ogromny"), dict(nieznane=1), dict(limit_czasu_s=1), dict(claude="względna"), dict(mowa={"x": 1}), dict(mowa={"uzytkownik": "root"}), dict(mowa={"glos_domyslny": 5}), dict(ukryte=[]), dict(wlaczony="tak")):
             with self.assertRaises(BladUstawien, msg=str(dane)):
                 self.ustawienia(**dane)
 

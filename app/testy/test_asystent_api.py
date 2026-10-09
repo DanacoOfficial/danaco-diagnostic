@@ -28,8 +28,8 @@ class PodstawaApiAsystenta(PodstawaSerwera):
         for nazwa in ("claude", "piper", "python-mowy"):
             (self.katalog / nazwa).write_text("#!/bin/sh\n", encoding="utf-8")
         ustawienia_asystenta = UstawieniaAsystenta(
-            wlaczony=True, claude=self.katalog / "claude", tokeny=tokeny, katalog_roboczy=self.katalog / "asystent", program=("/opt/program",), ukryte=(),
-            mowa=Mowa(piper=self.katalog / "piper", python_rozpoznawania=self.katalog / "python-mowy"),
+            wlaczony=True, claude=self.katalog / "claude", tokeny=tokeny, katalog_roboczy=self.katalog / "asystent", program=("/opt/program",),
+            mowa=Mowa(piper=self.katalog / "piper", python_rozpoznawania=self.katalog / "python-mowy", google_klucz=self.katalog / "brak-klucza-google"),
         )
         self.u_asystenta = dataclasses.replace(self.u, asystent=ustawienia_asystenta)
         self.uruchamiacz = Uruchamiacz()

@@ -1,0 +1,12 @@
+{
+  "attribution": false,
+  "includeGitInstructions": false,
+  "language": "polski",
+  "autoMemoryEnabled": false,
+  "disableClaudeAiConnectors": true,
+  "disableAgentView": true,
+  "enableArtifact": false,
+  "disableRemoteControl": true,
+  "cleanupPeriodDays": 30,
+  "permissions": {"defaultMode": "bypassPermissions"}
+}

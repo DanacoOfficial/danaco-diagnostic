@@ -91,8 +91,10 @@ ODWIEDZINY_POLA = {
     "retencja_dni", "co_ile_s", "geolokalizacja", "search_console", "adresy_wewnetrzne", "pomijaj_adresy_logowania",
 }
 SEARCH_CONSOLE_POLA = {"klucz", "wlasciwosci", "uzupelnienie_dni", "opoznienie_dni"}
-ASYSTENT_POLA = {"wlaczony", "uzytkownik", "claude", "tokeny", "katalog_roboczy", "model", "wysilek", "limit_czasu_s", "maks_krokow", "program", "ukryte", "mowa"}
-MOWA_POLA = {"wlaczona", "python_rozpoznawania", "model_rozpoznawania", "piper", "glos", "limit_czasu_s"}
+ASYSTENT_POLA = {"wlaczony", "uzytkownik", "claude", "mcp_programy", "tokeny", "katalog_roboczy", "model", "wysilek", "limit_czasu_s", "maks_krokow", "program", "mowa"}
+MOWA_POLA = {"wlaczona", "uzytkownik", "ukryte", "google_klucz", "glos_domyslny", "ffmpeg", "python_rozpoznawania", "model_rozpoznawania", "piper", "glos", "limit_czasu_s"}
+MCP_PROGRAMY_DOMYSLNY = Path("/danaco-nexus/danaco-config/danaco-claude-code-config/mcp/danaco-programy.py")
+KLUCZ_GOOGLE_DOMYSLNY = Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/produkcja/konfiguracja/google-api-key")
 KATALOG_PROGRAMOW = Path("/danaco-nexus/danaco-programs")
 TOKENY_ASYSTENTA_DOMYSLNE = Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/produkcja/dane/claude-profil/oauth-tokeny")
 WYSILKI_ASYSTENTA = ("low", "medium", "high", "xhigh", "max")
@@ -248,9 +250,16 @@ class SearchConsole:
 
 @dataclass(frozen=True)
 class Mowa:
-    """Rozpoznawanie mowy (faster-whisper) i synteza (Piper) dla asystenta; programy Danaco uruchamiane na koncie asystenta."""
+    """Mowa asystenta jak w Nexusie: Google Cloud (klucz API z pliku), a zapasowo lokalnie faster-whisper i Piper.
+
+    Programy lokalne działają w osobnych jednostkach na koncie `uzytkownik` (bez uprawnień administratora), z ukrytymi ścieżkami `ukryte`."""
 
     wlaczona: bool = True
+    uzytkownik: str = "danaco-nexus"
+    ukryte: tuple[Path, ...] = (Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/produkcja"), Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/przedsionek"), Path("/danaco-nexus/danaco-user"), Path("/root"))
+    google_klucz: Path = KLUCZ_GOOGLE_DOMYSLNY
+    glos_domyslny: str = ""
+    ffmpeg: str = "ffmpeg"
     python_rozpoznawania: Path = KATALOG_PROGRAMOW / "dzwiek" / "mowa" / "srodowisko" / "bin" / "python"
     model_rozpoznawania: Path = KATALOG_PROGRAMOW / "modele" / "whisper-large-v3-turbo"
     piper: Path = KATALOG_PROGRAMOW / "dzwiek" / "lektor" / "piper" / "program" / "piper"
@@ -260,22 +269,24 @@ class Mowa:
 
 @dataclass(frozen=True)
 class Asystent:
-    """Asystent AI: Claude Code uruchamiany przez usługę na koncie bez uprawnień administratora, tylko do odczytu.
+    """Asystent AI: Claude Code (`claude`, wspólna instalacja serwera) uruchamiany przez usługę na koncie `uzytkownik` (na razie `admin`: pełne `sudo`
+    i SSH jak u właściciela; ścieżki domowe, klucze i `sudo` pochodzą z tego konta), z własną konfiguracją w `dane/asystent` i serwerem MCP
+    katalogu programów Danaco (`mcp_programy`, null = bez katalogu).
 
     `tokeny` to katalog plików z tokenami kont Claude właściciela (po jednym na plik); usługa czyta tylko ich nazwy,
     a token przekazuje procesowi asystenta przez wejście, nie przez argumenty ani zmienne środowiska."""
 
     wlaczony: bool = False
-    uzytkownik: str = "danaco-nexus"
+    uzytkownik: str = "admin"
     claude: Path = Path("/danaco-nexus/danaco-services/claude-code/bin/claude")
+    mcp_programy: Path | None = MCP_PROGRAMY_DOMYSLNY
     tokeny: Path = TOKENY_ASYSTENTA_DOMYSLNE
     katalog_roboczy: Path = Path("/run/danaco-diagnostic/asystent")
-    model: str = "claude-sonnet-5"
-    wysilek: str = "low"
-    limit_czasu_s: int = 300
-    maks_krokow: int = 20
+    model: str = "claude-opus-5-5"
+    wysilek: str = "medium"
+    limit_czasu_s: int = 900
+    maks_krokow: int = 40
     program: tuple[str, ...] = ("/usr/local/sbin/danaco-diagnostic",)
-    ukryte: tuple[Path, ...] = (Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/produkcja"), Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/przedsionek"), Path("/danaco-nexus/danaco-user"), Path("/root"))
     mowa: Mowa = field(default_factory=Mowa)
 
 
@@ -356,6 +367,11 @@ class Ustawienia:
     @property
     def katalog_aplikacji(self) -> Path:
         return self.wyjscie / "app"
+
+    @property
+    def katalog_danych_asystenta(self) -> Path:
+        """Konfiguracja asystenta (`zarzadzane/` montowane na `/etc/claude-code` w jego jednostce, `konfiguracja/` Claude Code) leży poza `app/`."""
+        return self.wyjscie / "dane" / "asystent"
 
     @property
     def katalog_logow(self) -> Path:
@@ -855,8 +871,19 @@ def _mowa(dane: Any) -> Mowa:
     domyslna = Mowa()
     if not isinstance(dane.get("wlaczona", True), bool):
         raise _blad("asystent.mowa.wlaczona", "musi być wartością true albo false")
+    uzytkownik = _tekst(dane, "uzytkownik", domyslna.uzytkownik)
+    if not WZOR_UZYTKOWNIKA.match(uzytkownik) or uzytkownik == "root":
+        raise _blad("asystent.mowa.uzytkownik", "musi być nazwą konta bez uprawnień administratora (nie root)")
+    glos_domyslny = dane.get("glos_domyslny", domyslna.glos_domyslny)
+    if not isinstance(glos_domyslny, str) or len(glos_domyslny) > 80:
+        raise _blad("asystent.mowa.glos_domyslny", "musi być tekstem (identyfikatorem głosu) albo pustym tekstem")
     return Mowa(
         wlaczona=dane.get("wlaczona", domyslna.wlaczona),
+        uzytkownik=uzytkownik,
+        ukryte=_sciezki(dane, "ukryte", domyslna.ukryte, "asystent.mowa"),
+        google_klucz=_sciezka(dane, "google_klucz", domyslna.google_klucz),
+        glos_domyslny=glos_domyslny,
+        ffmpeg=_tekst(dane, "ffmpeg", domyslna.ffmpeg),
         python_rozpoznawania=_sciezka(dane, "python_rozpoznawania", domyslna.python_rozpoznawania),
         model_rozpoznawania=_sciezka(dane, "model_rozpoznawania", domyslna.model_rozpoznawania),
         piper=_sciezka(dane, "piper", domyslna.piper),
@@ -885,10 +912,10 @@ def _asystent(dane: Any) -> Asystent:
         raise _blad("asystent.wysilek", f"musi być jedną z wartości: {', '.join(WYSILKI_ASYSTENTA)}")
     program = _lista_tekstow(dane, "program", domyslny.program)
     return Asystent(
-        ukryte=_sciezki(dane, "ukryte", domyslny.ukryte, "asystent"),
         wlaczony=dane.get("wlaczony", domyslny.wlaczony),
         uzytkownik=uzytkownik,
         claude=_sciezka(dane, "claude", domyslny.claude),
+        mcp_programy=_sciezka(dane, "mcp_programy", domyslny.mcp_programy) if dane.get("mcp_programy", "") is not None else None,
         tokeny=_sciezka(dane, "tokeny", domyslny.tokeny),
         katalog_roboczy=_sciezka(dane, "katalog_roboczy", domyslny.katalog_roboczy),
         model=model,
