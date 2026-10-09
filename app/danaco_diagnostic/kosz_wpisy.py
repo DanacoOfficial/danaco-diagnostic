@@ -12,6 +12,7 @@ bez dowiązań w drodze i bez `..`. Zwykłe operacje zmieniające pliki są wobe
 
 import contextlib
 import ctypes
+import dataclasses
 import errno
 import math
 import os
@@ -28,7 +29,7 @@ from typing import Any, BinaryIO
 from zoneinfo import ZoneInfo
 
 from . import eksplorator
-from .eksplorator import BladPliku, ZasadyKosza
+from .eksplorator import FLAGI_KATALOGU, KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU, BladPliku, Tozsamosc, ZasadyKosza
 from .kosz import czas_z_nazwy, rozmiar_drzewa, termin_z_czasomierza, zajetosc
 
 NAZWA_WPISU = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d+-\d+_(?P<nazwa>.+)$", re.S)
@@ -44,7 +45,6 @@ LIMIT_SPRZATANIA_S = 60
 NAZWA_KATALOGU_ROBOCZEGO = ".danaco-diagnostic-robocze"
 TRYB_KATALOGU_ROBOCZEGO = 0o700
 FLAGI_KATALOGU_ROBOCZEGO = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
-FLAGI_KATALOGU = os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 SYSTEMY_PLIKOW_BEZ_KATALOGU_ROBOCZEGO = frozenset({"tmpfs", "ramfs", "devtmpfs", "overlay"})
 PROBY_KATALOGU_ROBOCZEGO = 3
 ZAPAS_MIEJSCA_B = 1024 ** 3
@@ -129,14 +129,28 @@ def znajdz_korzenie(glowny: Path | None) -> list[Korzen]:
     return korzenie
 
 
+def tozsamosci_koszy(korzenie: list[Korzen]) -> frozenset[Tozsamosc]:
+    """Tożsamości katalogów koszy: ten sam kosz bywa dostępny pod kilkoma ścieżkami (montowania wiązane, dowiązania)."""
+    wynik = set()
+    for korzen in korzenie:
+        for baza in {korzen.sciezka, os.path.realpath(korzen.sciezka)}:
+            try:
+                wynik.add(eksplorator.tozsamosc(os.stat(baza)))
+            except OSError:
+                continue
+    return frozenset(wynik)
+
+
 def w_koszu(sciezka: str, korzenie: list[Korzen]) -> bool:
-    """Czy ścieżka leży wewnątrz któregoś kosza (z rozwiniętymi dowiązaniami w katalogu nadrzędnym)."""
+    """Czy ścieżka leży wewnątrz któregoś kosza: po tekście (z rozwiniętymi dowiązaniami w katalogu nadrzędnym) i po obiekcie,
+    więc także pod innym aliasem tego samego katalogu. To sprawdzenie wstępne; operacje zmieniające pytają o kosz na
+    deskryptorze katalogu, na którym działają."""
     rzeczywista = os.path.join(os.path.realpath(os.path.dirname(sciezka)), os.path.basename(sciezka))
     for korzen in korzenie:
         for baza in {korzen.sciezka.rstrip("/"), os.path.realpath(korzen.sciezka).rstrip("/")}:
             if any(p == baza or p.startswith(baza + "/") for p in (sciezka, rzeczywista)):
                 return True
-    return False
+    return eksplorator.w_poddrzewie_sciezki(sciezka, tozsamosci_koszy(korzenie))
 
 
 def odczytaj_wpis(tekst: Any, korzenie: list[Korzen]) -> Wpis:
@@ -794,12 +808,12 @@ def wykonaj(operacja: str, parametry: Any, zasady: ZasadyKosza, wejscie: BinaryI
         if pole is not None or operacja in ("lista", "tekst"):
             korzenie = znajdz_korzenie(glowny_kosz)
         if pole is not None and isinstance(parametry.get(pole), str) and w_koszu(eksplorator.sciezka(parametry[pole]), korzenie or []):
-            raise BladPliku("kosz-tylko-odczyt", "Kosz jest tylko do odczytu. Przywróć wpis, żeby go zmienić.")
+            raise BladPliku("kosz-tylko-odczyt", KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU)
         # Zapis idzie przez dowiązanie do pliku docelowego, więc zwykła kontrola ścieżki z żądania nie wystarcza.
         for cel in _cele_zapisu_przez_dowiazanie(operacja, parametry):
             if w_koszu(os.path.realpath(cel), korzenie or []):
-                raise BladPliku("kosz-tylko-odczyt", "Kosz jest tylko do odczytu. Przywróć wpis, żeby go zmienić.")
-    wynik = eksplorator.wykonaj(operacja, parametry, zasady, wejscie, wyjscie)
+                raise BladPliku("kosz-tylko-odczyt", KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU)
+    wynik = eksplorator.wykonaj(operacja, parametry, dataclasses.replace(zasady, korzenie_kosza=tozsamosci_koszy(korzenie or [])), wejscie, wyjscie)
     if wynik is not None and operacja in ("lista", "tekst") and (w_koszu(wynik["sciezka"], korzenie or []) or w_koszu(os.path.realpath(wynik["sciezka"]), korzenie or [])):
         wynik["kosz"] = True
     return wynik

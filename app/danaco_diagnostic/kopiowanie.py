@@ -23,9 +23,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import eksplorator
-from .eksplorator import BladPliku, ZasadyKosza
+from .eksplorator import KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU, BladPliku, Katalog, ZasadyKosza, otworz_katalog
 from .kosz_wpisy import (
-    FLAGI_KATALOGU,
     KONFLIKTY,
     Korzen,
     LIMIT_SPRZATANIA_S,
@@ -37,6 +36,7 @@ from .kosz_wpisy import (
     przemianuj_przez_wspolne_montowanie as przemianuj_przez_wspolne_montowanie_katalogow,
     przemianuj_z_obejsciem_exdev,
     skopiuj_obok,
+    tozsamosci_koszy,
     w_koszu,
     zastap_obecny,
 )
@@ -47,29 +47,6 @@ LIMIT_USUNIECIA_ZRODLA_S = 90
 PODPOWIEDZ_ZAMIANY = "Wybierz inną nazwę."
 SLOWA_NOWEJ_NAZWY = {"przenies": "przeniesione", "kopiuj": "kopia"}
 MASKA_BITOW_SPECJALNYCH = stat.S_ISUID | stat.S_ISGID
-SUFIKS_USUNIETEGO = " (deleted)"
-
-
-@dataclass(frozen=True)
-class Katalog:
-    """Otwarty katalog: `rzeczywista` to jego ścieżka bez dowiązań w chwili otwarcia, `dostep` to ścieżki przez deskryptor."""
-
-    fd: int
-    rzeczywista: str
-
-    def dostep(self, nazwa: str | None = None) -> str:
-        podstawa = f"/proc/{os.getpid()}/fd/{self.fd}"
-        return podstawa if nazwa is None else f"{podstawa}/{nazwa}"
-
-    def opis(self, nazwa: str) -> str:
-        return os.path.join(self.rzeczywista, nazwa)
-
-    def zgodny_ze_sciezka(self) -> bool:
-        """Czy ścieżka katalogu nadal prowadzi do tego samego katalogu (przed krokiem, który rozwiązuje ją od nowa)."""
-        try:
-            return os.path.realpath(self.rzeczywista) == self.rzeczywista and os.path.samestat(os.stat(self.rzeczywista), os.fstat(self.fd))
-        except OSError:
-            return False
 
 
 @dataclass(frozen=True)
@@ -104,24 +81,6 @@ class Miejsce:
         return self.katalog.dostep(self.nazwa)
 
 
-def otworz_katalog(stos: contextlib.ExitStack, sciezka: str) -> Katalog:
-    """Otwiera katalog (po rozwinięciu dowiązań) jako stały uchwyt i zamyka go razem ze `stos`."""
-    rozwiazana = os.path.realpath(sciezka)
-    try:
-        fd = os.open(rozwiazana, FLAGI_KATALOGU)
-    except NotADirectoryError as blad:
-        raise BladPliku("nie-katalog", f"{sciezka} nie jest katalogiem.") from blad
-    except FileNotFoundError as blad:
-        raise BladPliku("nie-ma", f"Nie ma katalogu {sciezka}.") from blad
-    except OSError as blad:
-        raise eksplorator._odmowa_systemu(blad, sciezka) from blad
-    stos.callback(os.close, fd)
-    rzeczywista = os.readlink(f"/proc/{os.getpid()}/fd/{fd}")
-    if rzeczywista.endswith(SUFIKS_USUNIETEGO):
-        raise BladPliku("nie-ma", f"Nie ma katalogu {sciezka}.")
-    return Katalog(fd, rzeczywista)
-
-
 def otworz_wpis(stos: contextlib.ExitStack, sciezka: str) -> Wpis:
     """Wpis (bez rozwijania dowiązania na końcu) razem z otwartym katalogiem nadrzędnym."""
     katalog = otworz_katalog(stos, os.path.dirname(sciezka))
@@ -141,7 +100,14 @@ def jest_pseudosystemem(p: str) -> bool:
 
 def poza_koszem(p: str, korzenie: list[Korzen]) -> None:
     if w_koszu(p, korzenie) or w_koszu(os.path.realpath(p), korzenie):
-        raise BladPliku("kosz-tylko-odczyt", "Kosz jest tylko do odczytu. Przywróć wpis, żeby go zmienić.")
+        raise BladPliku("kosz-tylko-odczyt", KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU)
+
+
+def poza_koszem_na_deskryptorze(katalog: Katalog, st: os.stat_result | None, korzenie: list[Korzen]) -> None:
+    """Jak `poza_koszem`, ale po obiekcie i na otwartym katalogu: odpowiada na to, czy ten katalog (i wpis `st` w nim) jest koszem
+    albo leży w koszu, bez względu na ścieżkę, którą go otwarto."""
+    if eksplorator.w_poddrzewie(katalog.fd, st, tozsamosci_koszy(korzenie)):
+        raise BladPliku("kosz-tylko-odczyt", KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU)
 
 
 def konflikt_z_parametrow(parametry: dict[str, Any]) -> str:
@@ -162,6 +128,7 @@ def zrodlo_wpisu(stos: contextlib.ExitStack, parametry: dict[str, Any], korzenie
     wpis = otworz_wpis(stos, podane)
     poza_koszem(podane, korzenie)
     poza_koszem(wpis.sciezka, korzenie)
+    poza_koszem_na_deskryptorze(wpis.katalog, wpis.st, korzenie)
     return wpis
 
 
@@ -170,6 +137,7 @@ def katalog_docelowy(stos: contextlib.ExitStack, tekst: Any, korzenie: list[Korz
     katalog = otworz_katalog(stos, podany)
     poza_koszem(podany, korzenie)
     poza_koszem(katalog.rzeczywista, korzenie)
+    poza_koszem_na_deskryptorze(katalog, None, korzenie)
     return katalog
 
 
@@ -312,12 +280,19 @@ def _przenies_wpis(stos: contextlib.ExitStack, zrodlo: Wpis, miejsce: Miejsce, z
     return wynik
 
 
+def _potwierdz_zrodlo_przed_ruchem(zrodlo: Wpis) -> None:
+    """Tuż przed przeniesieniem źródło jest sprawdzane jeszcze raz na tym samym katalogu: nadal ten sam wpis i nadal niechroniony."""
+    obecny = eksplorator.odmow_chronionemu(zrodlo.katalog, zrodlo.nazwa)
+    if obecny is None or not os.path.samestat(obecny, zrodlo.st):
+        raise BladPliku("plik-zmieniony", f"{zrodlo.sciezka} zmienił się w trakcie operacji. Spróbuj jeszcze raz.")
+
+
 def przenies(parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korzen]) -> dict[str, Any]:
     termin = time.monotonic() + LIMIT_KOPIOWANIA_S
     eksplorator._chroniona(eksplorator.sciezka(parametry.get("sciezka")))
     with contextlib.ExitStack() as stos:
         zrodlo = zrodlo_wpisu(stos, parametry, korzenie)
-        eksplorator._chroniona(zrodlo.sciezka)
+        eksplorator.odmow_chronionemu(zrodlo.katalog, zrodlo.nazwa)
         sprawdz_punkt_montowania(zrodlo)
         katalog = katalog_docelowy(stos, parametry.get("katalog"), korzenie)
         nazwa = nazwa_z_parametrow(parametry, zrodlo.nazwa)
@@ -330,6 +305,7 @@ def przenies(parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korz
             return {"sciezka": zrodlo.sciezka, **miejsce}
         if miejsce.zamien:
             sprawdz_zamiane(zrodlo, miejsce)
+        _potwierdz_zrodlo_przed_ruchem(zrodlo)
         return _przenies_wpis(stos, zrodlo, miejsce, zasady, termin) | ({"zastapiono": True} if miejsce.zamien else {})
 
 

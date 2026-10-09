@@ -81,6 +81,25 @@ class Zasady:
         rzeczywista = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
         return any(s == k or s.startswith(k + "/") for s in (p, rzeczywista) for k in (*self.wylaczone, *self.kosze) if k)
 
+    def tozsamosci_wylaczonych(self) -> frozenset[eksplorator.Tozsamosc]:
+        """Tożsamości katalogów z `wylaczone` i `kosze`: ten sam katalog bywa dostępny pod kilkoma ścieżkami."""
+        wynik = set()
+        for katalog in (*self.wylaczone, *self.kosze):
+            for baza in {katalog, os.path.realpath(katalog)} if katalog else ():
+                try:
+                    wynik.add(eksplorator.tozsamosc(os.stat(baza)))
+                except OSError:
+                    continue
+        return frozenset(wynik)
+
+    def powod_ochrony(self, rodzic_fd: int, st: os.stat_result) -> str | None:
+        """Powód odmowy dla wpisu `st` w otwartym katalogu `rodzic_fd`, ustalony po obiekcie, a nie po ścieżce."""
+        if eksplorator.obiekt_chroniony(rodzic_fd, st):
+            return "to katalog główny serwera albo usługi."
+        if eksplorator.w_poddrzewie(rodzic_fd, st, self.tozsamosci_wylaczonych()):
+            return "to kosz albo katalog usługi diagnostyki."
+        return None
+
 
 def _odmowa_systemu(p: str, powod: str) -> BladPliku:
     return BladPliku("uprawnienia-systemowe", f"{p}: {powod}")
@@ -402,8 +421,10 @@ def id_montowania(deskryptor: int) -> int | None:
     return None
 
 
-def otworz_cel(p: str) -> tuple[int, os.stat_result]:
-    """Deskryptor celu (plik zwykły albo katalog) otwarty składnik po składniku bez podążania za dowiązaniami."""
+def otworz_cel(p: str, zasady: Zasady | None = None) -> tuple[int, os.stat_result]:
+    """Deskryptor celu (plik zwykły albo katalog) otwarty składnik po składniku bez podążania za dowiązaniami. Z `zasady`
+    ostatni składnik jest sprawdzany po obiekcie na katalogu, z którego zostanie otwarty, więc alias chronionego katalogu
+    (montowanie wiązane) jest odrzucany tak samo jak jego główna ścieżka."""
     czesci = [c for c in p.split("/") if c]
     deskryptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
     try:
@@ -419,6 +440,8 @@ def otworz_cel(p: str) -> tuple[int, os.stat_result]:
                 raise BladPliku("uprawnienia-rodzaj", f"{p}: uprawnienia zmieniam tylko plikom zwykłym i katalogom.")
             if ostatni and not katalog and st.st_nlink > 1:
                 raise _twarde_dowiazanie(p)
+            if ostatni and zasady is not None and (powod := zasady.powod_ochrony(deskryptor, st)) is not None:
+                raise _odmowa_systemu(p, powod)
             flagi = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | (os.O_DIRECTORY if katalog else os.O_NONBLOCK)
             nowy = os.open(nazwa, flagi, dir_fd=deskryptor)
             os.close(deskryptor)
@@ -735,7 +758,7 @@ def odczyt(parametry: dict[str, Any], zasady: Zasady) -> dict[str, Any]:
         try:
             p = eksplorator.sciezka(tekst)
             sprawdz_polityke(p, zasady)
-            deskryptor, _ = otworz_cel(p)
+            deskryptor, _ = otworz_cel(p, zasady)
             try:
                 wpisy.append(_opis_wpisu(p, wczytaj_stan(deskryptor)))
             finally:
@@ -748,7 +771,7 @@ def odczyt(parametry: dict[str, Any], zasady: Zasady) -> dict[str, Any]:
 def _przejdz(parametry: dict[str, Any], zasady: Zasady, zmieniaj: bool) -> tuple[Plan, Przejscie, str, int, Stan]:
     p = _sciezka_celu(parametry, zasady)
     plan = plan_z_parametrow(parametry)
-    deskryptor, _ = otworz_cel(p)
+    deskryptor, _ = otworz_cel(p, zasady)
     try:
         stan_przed = wczytaj_stan(deskryptor)
         if not stan_przed.katalog:

@@ -21,9 +21,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import eksplorator
-from .eksplorator import BladPliku, ZasadyKosza
+from .eksplorator import FLAGI_KATALOGU, BladPliku, ZasadyKosza
 from .kopiowanie import (
-    FLAGI_KATALOGU,
     Wpis,
     jest_pseudosystemem,
     katalog_docelowy,
