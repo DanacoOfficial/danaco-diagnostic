@@ -147,6 +147,25 @@ def _montowania_pod(katalog: str) -> list[str]:
     return sorted(set(punkty), key=len, reverse=True)
 
 
+def _montowania_punktu(miejsca: Miejsca) -> list[str]:
+    """Montowania samego punktu: wszystko pod katalogiem montażu oprócz niego samego (jego własne montowanie to tylko osłona)."""
+    return [m for m in _montowania_pod(miejsca.korzen) if m != miejsca.korzen]
+
+
+def _wydziel_katalog_montazu(miejsca: Miejsca) -> None:
+    """Katalog montażu staje się własnym, prywatnym montowaniem. Bez tego montowania wykonane pod nim propagowałyby się do każdej
+    innej nazwy tego samego dysku (na danaco-nexus `/danaco` obok `/danaco-nexus`) i punkt byłby dostępny tam poza ochroną tego modułu."""
+    if miejsca.korzen in _montowania_pod(miejsca.korzen):
+        return
+    for polecenie in (["mount", "--bind", miejsca.korzen, miejsca.korzen], ["mount", "--make-rprivate", miejsca.korzen]):
+        try:
+            wynik = subprocess.run(polecenie, capture_output=True, timeout=LIMIT_ODMONTOWANIA_S, check=False, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired) as blad:
+            raise BladPliku("blad-montowania", "Nie udało się przygotować katalogu na kopię.") from blad
+        if wynik.returncode != 0:
+            raise BladPliku("blad-montowania", "Nie udało się przygotować katalogu na kopię.")
+
+
 def _umount(punkt: str, leniwie: bool) -> int:
     try:
         return subprocess.run(["umount", *(["-l"] if leniwie else []), "--", punkt], capture_output=True, timeout=LIMIT_ODMONTOWANIA_S, check=False,
@@ -217,7 +236,7 @@ def _ostatnia_czynnosc(miejsca: Miejsca, wpis: dict[str, Any]) -> float:
 def _zamontowany(miejsca: Miejsca) -> dict[str, Any] | None:
     """Wpis rejestru, o ile punkt faktycznie jest zamontowany; rejestr bez montowania w systemie uchodzi za nieaktualny."""
     wpis = _odczytaj_rejestr(miejsca)
-    return wpis if wpis is not None and _montowania_pod(miejsca.korzen) else None
+    return wpis if wpis is not None and _montowania_punktu(miejsca) else None
 
 
 def _iso(czas: float) -> str:
@@ -272,8 +291,9 @@ def montuj(miejsca: Miejsca, parametry: dict[str, Any], wykonaj: Wykonawca = wyw
         miejsca.montaz.chmod(0o700)
         poczatek = time.monotonic()
         try:
+            _wydziel_katalog_montazu(miejsca)
             kod, tekst = wykonaj([PROGRAM, "point", "mount", "--id", id_punktu, "--mountDir", str(miejsca.montaz)], LIMIT_MONTOWANIA_S)
-            blad = None if kod == 0 and _montowania_pod(miejsca.korzen) else (
+            blad = None if kod == 0 and _montowania_punktu(miejsca) else (
                 _blad_montowania(tekst) if kod != 0 else BladPliku("blad-montowania", "Agent Veeam nie zgłosił błędu, ale nic nie zostało zamontowane."))
         except BladPliku as wyjatek:
             blad = wyjatek
@@ -291,8 +311,14 @@ def montuj(miejsca: Miejsca, parametry: dict[str, Any], wykonaj: Wykonawca = wyw
 
 
 def _zwolnij(miejsca: Miejsca) -> None:
+    """Odmontowuje wszystko i usuwa puste katalogi po montowaniu. Katalogi usuwa się pojedynczo `rmdir` (bez rekursywnego kasowania):
+    pusty katalog znika, a niepusty albo wciąż zamontowany zostaje."""
     _odmontuj_wszystko(miejsca)
     _usun_rejestr(miejsca)
+    for katalog, podkatalogi, _ in os.walk(miejsca.montaz, topdown=False):
+        for podkatalog in podkatalogi:
+            with contextlib.suppress(OSError):
+                os.rmdir(os.path.join(katalog, podkatalog))
     with contextlib.suppress(OSError):
         miejsca.montaz.rmdir()
 
@@ -321,10 +347,10 @@ def sprzatnij(miejsca: Miejsca, teraz: float | None = None) -> dict[str, Any]:
     try:
         with _zamek(miejsca, wylaczny=True):
             wpis = _odczytaj_rejestr(miejsca)
-            zamontowane = bool(_montowania_pod(miejsca.korzen))
+            zamontowane = bool(_montowania_punktu(miejsca))
             if wpis is not None and zamontowane and teraz - _ostatnia_czynnosc(miejsca, wpis) < BEZCZYNNOSC_S:
                 return {"odmontowano": False}
-            if wpis is None and not zamontowane:
+            if wpis is None and not _montowania_pod(miejsca.korzen):
                 return {"odmontowano": False}
             _zwolnij(miejsca)
             return {"odmontowano": zamontowane, "punkt": wpis["id"] if wpis else None, "utworzono": wpis.get("utworzono") if wpis else None, "powod": "bezczynnosc"}
@@ -359,7 +385,11 @@ def _normalna(sciezka: str) -> str | None:
 
 
 def _opis_daty(wpis: dict[str, Any]) -> str:
-    return str(wpis.get("utworzono") or "nieznanej daty")
+    """Data kopii do komunikatów: czas UTC w zapisie dzień.miesiąc.rok, bo odmowa nie zna strefy przeglądarki."""
+    try:
+        return datetime.strptime(str(wpis.get("utworzono")), "%Y-%m-%dT%H:%M:%SZ").strftime("%d.%m.%Y %H:%M UTC")
+    except ValueError:
+        return "nieznanej daty"
 
 
 def _wolumin_i_reszta(miejsca: Miejsca, rzeczywista: str) -> tuple[str, str]:
@@ -369,8 +399,9 @@ def _wolumin_i_reszta(miejsca: Miejsca, rzeczywista: str) -> tuple[str, str]:
 
 def zywa_sciezka(miejsca: Miejsca, rzeczywista: str) -> str | None:
     """Gdzie na tym serwerze leży odpowiednik ścieżki z punktu. Agent montuje każdy wolumin w osobnym podkatalogu o nazwie urządzenia
-    (np. `md5`); odpowiednik to główny punkt montowania tego urządzenia. Gdy nie da się go ustalić, wynik to `None` i miejsce
-    przywrócenia wskazuje właściciel."""
+    (np. `md5`); odpowiednik to punkt montowania całego systemu plików tego urządzenia. Gdy ten sam system plików jest zamontowany pod kilkoma
+    nazwami (na danaco-nexus `/danaco` i `/danaco-nexus`), wybierana jest dłuższa: tylko pod nią działa ochrona katalogów usług i projektów
+    eksploratora. Gdy odpowiednika nie da się ustalić, wynik to `None` i miejsce przywrócenia wskazuje właściciel."""
     wolumin, reszta = _wolumin_i_reszta(miejsca, rzeczywista)
     if not reszta:
         return None
@@ -386,7 +417,7 @@ def zywa_sciezka(miejsca: Miejsca, rzeczywista: str) -> str | None:
                 if _w_katalogu(punkt, str(miejsca.baza)) or _w_katalogu(punkt, os.path.realpath(miejsca.baza)):
                     continue
                 for nazwa in {os.path.basename(dalej[1]), os.path.basename(os.path.realpath(dalej[1]))}:
-                    if nazwa not in punkty or len(punkt) < len(punkty[nazwa]):
+                    if nazwa not in punkty or len(punkt) > len(punkty[nazwa]):
                         punkty[nazwa] = punkt
     except OSError:
         return None

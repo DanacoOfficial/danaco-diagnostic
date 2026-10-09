@@ -34,16 +34,23 @@ class PodstawaPunktow(PodstawaKopiowania):
         self.ustawienia = ustawienia_probne(self.katalog, kosz=str(self.kosz))
         self.miejsca = Miejsca.z_ustawien(self.ustawienia)
         self.montowania: list[str] = []
+        self.wydzielenia = 0
         self.polecenia_agenta: list[list[str]] = []
         self.odpowiedz_montowania: tuple[int, str] = (0, "")
         self.umount = mock.Mock(side_effect=self._umount)
         for atrapa in (mock.patch.object(punkty_kopii, "_montowania_pod", side_effect=self._montowania_pod),
+                       mock.patch.object(punkty_kopii, "_wydziel_katalog_montazu", side_effect=self._wydziel),
                        mock.patch.object(punkty_kopii, "_umount", self.umount)):
             atrapa.start()
             self.addCleanup(atrapa.stop)
 
     def _montowania_pod(self, katalog: str) -> list[str]:
         return sorted((m for m in self.montowania if punkty_kopii._w_katalogu(m, katalog)), key=len, reverse=True)
+
+    def _wydziel(self, miejsca: Miejsca) -> None:
+        self.wydzielenia += 1
+        if miejsca.korzen not in self.montowania:
+            self.montowania.append(miejsca.korzen)
 
     def _umount(self, punkt: str, leniwie: bool) -> int:
         self.montowania = [m for m in self.montowania if m != punkt]
@@ -122,6 +129,26 @@ class TestMontowania(PodstawaPunktow):
         self.assertEqual(oct(self.miejsca.baza.stat().st_mode & 0o777), "0o700")
         self.assertEqual(punkty_kopii.stan(self.miejsca)["zamontowany"]["id"], ID_PUNKTU)
 
+    def test_katalog_montazu_jest_prywatnym_montowaniem_przed_montowaniem_punktu(self) -> None:
+        self.montuj()
+        self.assertEqual(self.wydzielenia, 1)
+        self.assertIn(self.miejsca.korzen, self.montowania)
+        self.assertEqual(punkty_kopii._montowania_punktu(self.miejsca), [str(self.miejsca.montaz / "md5")])
+        punkty_kopii.odmontuj(self.miejsca)
+        self.assertEqual(self.montowania, [])
+
+    def test_samo_wydzielenie_katalogu_bez_punktu_nie_jest_zamontowanym_punktem(self) -> None:
+        self.miejsca.montaz.mkdir(parents=True)
+        self.montowania.append(self.miejsca.korzen)
+        self.assertEqual(punkty_kopii._montowania_punktu(self.miejsca), [])
+        self.assertIsNone(punkty_kopii.stan(self.miejsca)["zamontowany"])
+
+    def test_nieudane_wydzielenie_katalogu_przerywa_montowanie_bez_wywolania_agenta(self) -> None:
+        with mock.patch.object(punkty_kopii, "_wydziel_katalog_montazu", side_effect=BladPliku("blad-montowania", "Nie udało się przygotować katalogu na kopię.")):
+            self.assertEqual(self.kod(self.montuj), "blad-montowania")
+        self.assertFalse(any(p[2] == "mount" for p in self.polecenia_agenta))
+        self.assertFalse(self.miejsca.rejestr.exists())
+
     def test_ponowne_montowanie_tego_samego_punktu_niczego_nie_montuje_drugi_raz(self) -> None:
         self.montuj()
         wywolania = len(self.polecenia_agenta)
@@ -131,7 +158,7 @@ class TestMontowania(PodstawaPunktow):
     def test_limit_jednego_punktu_na_serwer(self) -> None:
         self.montuj()
         self.assertEqual(self.kod(self.montuj, ID_INNEGO), "inny-punkt-zamontowany")
-        self.assertEqual(len([m for m in self.montowania]), 1)
+        self.assertEqual(len(punkty_kopii._montowania_punktu(self.miejsca)), 1)
         self.assertEqual(punkty_kopii.stan(self.miejsca)["zamontowany"]["id"], ID_PUNKTU)
         punkty_kopii.odmontuj(self.miejsca)
         self.assertEqual(self.montuj(ID_INNEGO)["zamontowany"]["id"], ID_INNEGO)
@@ -143,6 +170,15 @@ class TestMontowania(PodstawaPunktow):
         self.assertFalse(self.miejsca.rejestr.exists())
         self.assertIsNone(punkty_kopii.stan(self.miejsca)["zamontowany"])
         self.assertEqual(punkty_kopii.odmontuj(self.miejsca)["status"], "nie-bylo")
+
+    def test_odmontowanie_usuwa_puste_katalogi_po_montowaniu_ale_nie_niepuste(self) -> None:
+        self.montuj()
+        (self.miejsca.montaz / "md5" / "pusty").mkdir()
+        (self.miejsca.montaz / "inny").mkdir()
+        (self.miejsca.montaz / "inny" / "ocalaly.txt").write_text("x", encoding="utf-8")
+        punkty_kopii.odmontuj(self.miejsca)
+        self.assertTrue((self.miejsca.montaz / "inny" / "ocalaly.txt").exists())
+        self.assertFalse((self.miejsca.montaz / "md5" / "pusty").exists())
 
     def test_rejestr_bez_montowania_w_systemie_uchodzi_za_nieaktualny(self) -> None:
         self.montuj()
@@ -183,7 +219,7 @@ class TestMontowania(PodstawaPunktow):
         self.montuj()
         with punkty_kopii._zamek(self.miejsca, wylaczny=False):
             self.assertEqual(self.kod(punkty_kopii.odmontuj, self.miejsca), "punkt-zajety")
-        self.assertEqual(len(self.montowania), 1)
+        self.assertEqual(len(punkty_kopii._montowania_punktu(self.miejsca)), 1)
 
     def test_osierocone_montowanie_bez_rejestru_jest_zdejmowane_przed_nowym(self) -> None:
         self.miejsca.montaz.mkdir(parents=True)
@@ -197,7 +233,7 @@ class TestSprzatania(PodstawaPunktow):
         self.montuj()
         teraz = time.time()
         self.assertFalse(punkty_kopii.sprzatnij(self.miejsca, teraz + BEZCZYNNOSC_S - 60)["odmontowano"])
-        self.assertEqual(len(self.montowania), 1)
+        self.assertEqual(len(punkty_kopii._montowania_punktu(self.miejsca)), 1)
         wynik = punkty_kopii.sprzatnij(self.miejsca, teraz + BEZCZYNNOSC_S + 60)
         self.assertEqual((wynik["odmontowano"], wynik["punkt"], wynik["powod"]), (True, ID_PUNKTU, "bezczynnosc"))
         self.assertEqual(self.montowania, [])
@@ -212,14 +248,14 @@ class TestSprzatania(PodstawaPunktow):
         self.miejsca.rejestr.write_text(json.dumps(rejestr), encoding="utf-8")
         self.wykonaj("lista", {"sciezka": str(self.miejsca.montaz / "md5")})
         self.assertFalse(punkty_kopii.sprzatnij(self.miejsca)["odmontowano"])
-        self.assertEqual(len(self.montowania), 1)
+        self.assertEqual(len(punkty_kopii._montowania_punktu(self.miejsca)), 1)
 
     def test_trwajaca_operacja_wstrzymuje_sprzatanie(self) -> None:
         self.montuj()
         with punkty_kopii._zamek(self.miejsca, wylaczny=False):
             wynik = punkty_kopii.sprzatnij(self.miejsca, time.time() + 10 * BEZCZYNNOSC_S)
         self.assertEqual((wynik["odmontowano"], wynik["zajety"]), (False, True))
-        self.assertEqual(len(self.montowania), 1)
+        self.assertEqual(len(punkty_kopii._montowania_punktu(self.miejsca)), 1)
 
     def test_osierocone_montowanie_i_rejestr_bez_montowania_sa_sprzatane(self) -> None:
         self.montuj()
@@ -229,6 +265,12 @@ class TestSprzatania(PodstawaPunktow):
         self.miejsca.montaz.mkdir(parents=True, exist_ok=True)
         self.montowania.append(str(self.miejsca.montaz / "stary"))
         self.assertTrue(punkty_kopii.sprzatnij(self.miejsca)["odmontowano"])
+        self.assertEqual(self.montowania, [])
+
+    def test_sama_oslona_katalogu_bez_rejestru_jest_zdejmowana(self) -> None:
+        self.miejsca.montaz.mkdir(parents=True, exist_ok=True)
+        self.montowania.append(self.miejsca.korzen)
+        self.assertFalse(punkty_kopii.sprzatnij(self.miejsca)["odmontowano"])
         self.assertEqual(self.montowania, [])
 
     def test_bez_katalogu_danych_nic_do_zrobienia(self) -> None:
@@ -252,6 +294,11 @@ class TestOchronyPunktu(PodstawaPunktow):
         self.assertEqual((tresc["tresc"], tresc["kopia"]["id"]), ("wersja z kopii\n", ID_PUNKTU))
         opis = self.wykonaj("wlasciwosci-odczyt", {"sciezka": self.wolumin + "/etc/konfiguracja.conf"})
         self.assertEqual(opis["kopia"]["id"], ID_PUNKTU)
+
+    def test_komunikat_odmowy_ma_czytelna_date_kopii(self) -> None:
+        with self.assertRaises(BladPliku) as kontekst:
+            self.wykonaj("usun", {"sciezka": self.wolumin + "/etc/konfiguracja.conf"})
+        self.assertRegex(kontekst.exception.komunikat, r"^To kopia z \d\d\.\d\d\.\d{4} \d\d:\d\d UTC, tylko do odczytu\.")
 
     def test_zmiany_w_punkcie_sa_odrzucane(self) -> None:
         plik = self.wolumin + "/etc/konfiguracja.conf"
@@ -445,10 +492,11 @@ class TestPrzywracania(PodstawaPunktow):
             return {"status": "skopiowano", "sciezka": self.zrodlo_pliku, "cel": str(self.docelowy / "konfiguracja.conf")}
         with mock.patch.object(punkty_kopii.kopiowanie, "kopiuj", side_effect=odmontuj_w_trakcie):
             self.assertEqual(self.przywroc()["status"], "przywrocono")
-        self.assertEqual(len(self.montowania), 1)
+        self.assertEqual(len(punkty_kopii._montowania_punktu(self.miejsca)), 1)
 
     def test_zywa_sciezka_z_urzadzenia_woluminu(self) -> None:
         mountinfo = (
+            "20 1 9:5 / /danaco rw,relatime shared:1 - ext4 /dev/md5 rw\n"
             "21 1 9:5 / /danaco-nexus rw,relatime shared:1 - ext4 /dev/md5 rw\n"
             "40 21 9:5 /danaco-user /danaco-user rw,relatime shared:1 - ext4 /dev/md5 rw\n"
             "22 1 9:3 / / rw,relatime shared:2 - ext4 /dev/md3 rw\n"

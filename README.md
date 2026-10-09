@@ -811,6 +811,28 @@ usługi.
 sesje, punkty przywracania) przez `systemd-run`, bo usługa ma `PrivateTmp`. Alarm krytyczny, gdy nie ma udanej kopii typu
 Backup od ponad 36 h; nieudana ostatnia próba daje ostrzeżenie z opisem błędu po polsku.
 
+**Przywracanie plików z kopii** (ten sam obszar, moduł `punkty_kopii.py`, operacje `punkt-*` eksploratora):
+- Lista punktów przywracania (`backup list`, `point list`) jest w sekcji kopii każdego serwera; strona pokazuje datę, rodzaj, stan
+  (uszkodzony punkt nie da się zamontować) i uwagę o retencji („dziś dostępny 1 punkt; po 14 dniach będzie ich 14”, retencja z `job info`).
+- „Przeglądaj” montuje punkt (`veeamconfig point mount`) w katalogu `dane/punkty-kopii/montaz` i otwiera go w zwykłym eksploratorze,
+  oznaczonym jako „kopia z <data>”: tylko odczyt (zapis, zmiana nazwy, usunięcie, wysyłanie, przenoszenie i zmiana uprawnień są odrzucane
+  w `punkty_kopii.wykonawca`), dowiązania wskazujące poza punkt nie są otwierane. Na serwer najwyżej jeden punkt; kolejny wymaga odmontowania.
+  Punkt odmontowuje się przyciskiem albo sam po 15 minutach bez czynności (stała `BEZCZYNNOSC_S`; pętla usługi sprawdza co minutę,
+  także po restarcie usługi). Katalog montażu jest własnym, prywatnym montowaniem, żeby punkt nie propagował się pod inną nazwą tego samego
+  dysku (`/danaco` obok `/danaco-nexus`). Montowanie, odmontowanie (także automatyczne) i przywrócenie są w dzienniku akcji.
+- „Przywróć” (przy wpisie w podglądzie kopii, w widoku pliku i w oknie Właściwości, zakładka Operacje) otwiera okno: co, skąd (data
+  kopii), dokąd (domyślnie dawne miejsce wyliczone z urządzenia woluminu; można wskazać inny katalog) i co stanie się z obecną wersją.
+  Obecna wersja nigdy nie jest nadpisywana: „Zastąp” wysyła ją do kosza serwera (gdy nakładka `rm` nie przeniosłaby jej do kosza, albo
+  wpis jest chroniony, zastąpienie jest odrzucane), „Zachowaj obie” zapisuje wersję z kopii pod nową nazwą. Pliki krytyczne (sudoers, sshd,
+  fstab, Caddy, jednostki systemd) wymagają osobnego potwierdzenia. Kopiowanie idzie przez `kopiowanie.kopiuj` (deskryptory katalogów,
+  zdjęcie bitów SUID i SGID z kopii). „Porównaj z obecną wersją” pokazuje różnicę wiersz po wierszu (plik tekstowy do 2 MiB).
+- Z agenta Veeam strona używa wyłącznie `backup list`, `point list` i `point mount`; `wywolaj_veeamconfig` odrzuca każde inne polecenie
+  (`point restore`, `backup restore`, `job start`, `session stop`, `backup delete`, `mode reset`), więc nie da się ich wywołać ze strony.
+- Montowanie wymaga na serwerze biblioteki FUSE zgodnej z agentem: Veeam 13.1.1.4 oczekuje libfuse3 3.16, a Ubuntu 26.04 ma 3.18.2
+  (błąd „FUSE version mismatch: got 318, expected 316”; strona pokazuje go jako „serwer ma bibliotekę FUSE w wersji 3.18, a agent oczekuje
+  3.16”). Agent szuka biblioteki w `/opt/veeam/transport/libfuse3.so`; po jej dostarczeniu (zbudowanej z libfuse 3.16.x) montowanie działa
+  bez zmian w programie ani restartu usług Veeam.
+
 **Strony i usługi firmy** (widok `#/strony`, moduły `strony.py`, `strony_cele.py`, `strony_sondy.py`, `strony_historia.py`,
 `caddy_odczyt.py`, `dns_publiczny.py`; ustawienie `strony`, domyślnie wyłączone, włączone w plikach startowych danaco-nexus
 i danaco-server):

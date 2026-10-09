@@ -70,7 +70,8 @@ w `README.md` katalogu diagnostyki.
 | `poczta_serwerow.py` | poczta po stronie serwera naprawczego: zlecanie operacji serwerowi pocztowemu (`systemd-run` albo SSH), tokeny pobrań załączników, Cloudflare | admin | tak |
 | `cloudflare_poczta.py` | klient Cloudflare Email Routing: strefy, reguły przekazywania, adresy docelowe (token z pliku 0600) | admin | tak |
 | `kontrole_zewnetrzne.py` | wyniki strażników aplikacji z `dane/kontrole/*.json` (sekcja `kontrole` stanu; alarmy w obszarze `kontrola`) | admin | tak |
-| `kopie.py` | kopie zapasowe Veeam: zadania, sesje, ostatnia udana kopia | admin | tak |
+| `kopie.py` | kopie zapasowe Veeam: zadania z retencją, sesje, ostatnia udana kopia, punkty przywracania | admin | tak |
+| `punkty_kopii.py` | podgląd punktu przywracania Veeam i przywracanie z niego plików: montowanie tylko do odczytu (`point mount`), ochrona ścieżek w punkcie, odmontowanie po bezczynności, przywracanie z koszem zamiast nadpisania, porównanie wersji (operacje `punkt-*`) | admin | tak |
 | `zadania.py` | zadania zaplanowane (timery systemd): odczyt, wynik ostatniego przebiegu, zaległość, ochrona, teksty alarmów | admin | tak |
 | `harmonogram.py` | opis harmonogramu timera po polsku z `OnCalendar` i `On…USec` oraz okres między uruchomieniami | admin | tak |
 | `zadania_szczegoly.py` | historia przebiegów i dziennik zadania z `journalctl`; odczyt na tym serwerze albo przez SSH | admin | tak |

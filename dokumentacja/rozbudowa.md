@@ -29,7 +29,7 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
 | 2 | Profil właściciela: hasło, e-mail, reset przez e-mail, urządzenia | gotowe, wdrożone (`f691d00`) |
 | 3 | Serwery danaco-system, danaco-web, danaco-data i „Dodaj serwer” | gotowe; produkcja na danaco-nexus i danaco-server (VPS wyłączone) |
 | 4 | Eksplorator plików | gotowe; produkcja na danaco-nexus i danaco-server |
-| 5 | Kopie zapasowe i przywracanie | stan kopii i alarm gotowe; przywracanie plików czeka na pierwszą udaną kopię Veeam |
+| 5 | Kopie zapasowe i przywracanie | stan kopii i alarm gotowe; lista punktów, podgląd kopii i przywracanie plików zbudowane (gałąź `funkcja-przywracanie-kopii`, 09.10.2026), montowanie czeka na zgodną bibliotekę FUSE dla agenta Veeam |
 
 ## Dziennik
 - 06.10.2026 ok. 19:20 UTC: repozytorium wysłane na GitHub (`main`, tag `danaco-diagnostic-v1.0.0`);
@@ -467,6 +467,21 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
   serwera dedykowanego z Veeam wymaga nośnika odzyskiwania — poza stroną.
 - Formaty wyjścia `veeamconfig session list` i `point list` sprawdzić po pierwszej kopii (po 22:00 UTC).
 
+## Przywracanie z kopii (etap 5, punkt 2), 09.10.2026
+Gałąź `funkcja-przywracanie-kopii` (start z `79286a6`), nie wdrożona. Opis działania: README, rozdział „Przywracanie plików z kopii”.
+- Rozpoznanie 09.10: `point list --backupId` podaje kolumny `Job name`, `OIB ID` (to jest `--id` dla `point mount`), `Type`, `Created at`, `Is corrupt`,
+  `Retention` (pusta); rozmiaru punktu agent nie podaje. Retencja (`Max days: 14`) jest w `job info`. `veeamconfig` nie ma `point unmount`: punkt
+  odmontowuje się zwykłym `umount`. Agent montuje punkt przez usługę `veeamworker` (nie przez klienta), z `readonly=false` (zapisy idą do pamięci
+  podręcznej, nie do kopii), więc tylko odczyt wymusza strona.
+- BLOKADA: `point mount` kończy się „FUSE version mismatch: got 318, expected 316” na obu serwerach (libfuse3 3.18.2 z Ubuntu 26.04; agent szuka
+  `/opt/veeam/transport/libfuse3.so`, którego nie ma, i bierze biblioteki systemowe). Obejścia bez zmiany systemu nie ma: montowanie robi usługa
+  `veeamworker`, więc zmienna `LD_LIBRARY_PATH` klienta nie pomaga (sprawdzone na bibliotece 3.16.2 zbudowanej w katalogu tymczasowym). Rozwiązanie:
+  libfuse 3.16.x zbudowana z źródeł (`meson setup … -Dutils=false -Dexamples=false -Dtests=false`) i wskazana jako `/opt/veeam/transport/libfuse3.so`
+  (zapis na `/` i w `/opt` wymaga zgody właściciela). Do tego czasu strona pokazuje czytelny błąd, a lista punktów i cała reszta działają.
+- Zaprojektowane tak, żeby nie zależało od układu katalogów punktu: oczekiwany układ to podkatalog na wolumin o nazwie urządzenia (`md5`);
+  odpowiednik pliku na serwerze liczony z urządzenia woluminu, a gdy się nie da, strona prosi o katalog docelowy. Do sprawdzenia po pierwszym
+  udanym montowaniu: układ katalogów, czas montowania i odmontowanie (`umount` kończy sesję agenta?).
+
 ## Następny krok
 Stan 09.10.2026 ok. 03:40 UTC: na produkcji obu serwerów `0fdbe6f` (przedsionek 42/42, `main` na GitHubie): asystent H z panelem bocznym
 i trybem głosowym, nowy nagłówek z panelem stron, okno Właściwości, terminal, odwiedziny po audycie (niepewni, hierarchia domen, ochrona
@@ -476,8 +491,8 @@ wyścigu z dowiązaniami, co poprawiona we Właściwościach); niestabilne scena
 przerwę”; na danaco-server montowanie `/danaco-user` nieaktywne od 08.10 03:39 UTC (decyzja właściciela: uruchomić albo usunąć wpis
 z `/etc/fstab`); pomiar `/_o.js` nie jest dołączony na stronach witryn (repozytoria witryn).
 
-Potem etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii), gdy będzie pierwsza udana kopia Veeam (kopie 06.10 i 07.10
-nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
+Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudowany 09.10.2026 w gałęzi `funkcja-przywracanie-kopii` (sekcja
+„Przywracanie z kopii” wyżej); do wydania i do próby montowania brakuje zgodnej biblioteki FUSE dla agenta Veeam. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
 
 - 07.10.2026, funkcja 9 (gałąź `funkcja-strony`): sprawdzanie stron i usług firmy z zewnątrz. Opis w README (sekcja „Strony i usługi
   firmy”). Pułapki: Stalwart odrzuca nazwę EHLO bez kropki (ustawienie `strony.nazwa_ehlo`) i dławi więcej niż 5 połączeń na sekundę
