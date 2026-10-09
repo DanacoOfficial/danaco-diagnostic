@@ -468,9 +468,13 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 - Formaty wyjścia `veeamconfig session list` i `point list` sprawdzić po pierwszej kopii (po 22:00 UTC).
 
 ## Następny krok
-Stan 08.10.2026 ok. 20:00 UTC: wszystkie funkcje planu z 07.10 są na produkcji (`4b4b4a5`) poza H (asystent), która jest w `main`
-(niewypchniętym) i czeka na wydanie przez `app/danaco-diagnostic-wydanie wydaj`, potem push `main` na GitHub. Po wydaniu: usunąć drzewa
-robocze scalonych gałęzi w `galezie/`, `wydanie-logowanie` i `$TMPDIR/asystent-przed-scaleniem`.
+Stan 09.10.2026 ok. 03:40 UTC: na produkcji obu serwerów `0fdbe6f` (przedsionek 42/42, `main` na GitHubie): asystent H z panelem bocznym
+i trybem głosowym, nowy nagłówek z panelem stron, okno Właściwości, terminal, odwiedziny po audycie (niepewni, hierarchia domen, ochrona
+agregatów; produkcja przeliczona do wersji zbierania 4 bez utraty historii). Drzewa robocze gałęzi usunięte. Do osobnej poprawki:
+operacje eksploratora oparte na ścieżkach (zmiana nazwy, wysyłanie, usuwanie, zapis, nowy katalog, przywracanie z kosza — ta sama klasa
+wyścigu z dowiązaniami, co poprawiona we Właściwościach); niestabilne scenariusze „konto poczty: wyłączenie” i „strony: … trwającą
+przerwę”; na danaco-server montowanie `/danaco-user` nieaktywne od 08.10 03:39 UTC (decyzja właściciela: uruchomić albo usunąć wpis
+z `/etc/fstab`); pomiar `/_o.js` nie jest dołączony na stronach witryn (repozytoria witryn).
 
 Potem etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii), gdy będzie pierwsza udana kopia Veeam (kopie 06.10 i 07.10
 nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
@@ -604,6 +608,13 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   przetrwa tylko dlatego, że skrypt startowy testu wstawia go w każdym dokumencie). Strona działa poprawnie. Scenariusz przeładowuje kartę
   przez `przeladujZPamieciaKarty`: pamięć karty przechodzi przez `window.name` i wraca raz, na starcie nowego dokumentu. Trzy przebiegi
   z rzędu bez błędu.
+- 09.10.2026, sesja `3c1783df`: wydanie `0fdbe6f` (przedsionek 42/42) z gałęziami `funkcja-odwiedziny-dokladnosc`, `funkcja-naglowek`,
+  `funkcja-wlasciwosci`, `funkcja-terminal`, `funkcja-asystent-glos` (każda po niezależnej weryfikacji Opus, od jednej do trzech rund).
+  Pierwsze dwie próby wydania przerwały: niestabilny test kosza (liczył wiersze przed odświeżeniem listy), w przedsionku przywracanie z
+  kosza na danaco-server (nieaktywne montowanie `/danaco-user` — przywracanie zamienia teraz ścieżkę widoku na ścieżkę na dysku), test
+  kolorów wymuszonych asystenta (`waitForFunction` z tekstem blokowany przez CSP, błąd był połykany) i dane próbne E2E odwiedzin (bez
+  pobrania zasobów strony wizyty są teraz „niepewne”). Przy scalaniu nagłówka koordynator zgubił rejestrację `scenariuszNaglowka`
+  (wstawienie po ostatnim elemencie listy bez przecinka) — przywrócona. Limit rozmiaru strony w teście: 1,5 MB.
 - 08.10.2026, sesja `3c1783df` (funkcja terminal, gałąź `funkcja-terminal`, niewydana): terminal w przeglądarce dla każdego serwera z samouczkiem poleceń.
   Decyzje właściciela z 08.10: odwrócenie decyzji z 06.10 („bez terminala w przeglądarce”); otwarcie terminala bez dodatkowego zabezpieczenia (wejście do programu
   jest już zabezpieczone; wystarczy ważna sesja logowania, jej koniec zamyka terminale); konto `admin`, lokalnie na danaco-nexus, na pozostałych serwerach przez SSH
