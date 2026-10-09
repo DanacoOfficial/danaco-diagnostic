@@ -14531,6 +14531,9 @@ function przygotujPrzyciskiGorne() {
 
 const KLUCZ_ASYSTENTA = "danaco-diagnostic-asystent";
 const KLUCZ_GLOSU = "danaco-diagnostic-asystent-glos";
+/* W przeglądarce tylko identyfikator ostatniej rozmowy; treść leży na serwerze i wraca przez API z sesją właściciela. */
+const KLUCZ_ROZMOWY_ASYSTENTA = "danaco-diagnostic-asystent-rozmowa";
+const ASYST_WZOR_ROZMOWY = /^[0-9a-f]{16}$/;
 const ASYST_WIDOKI = ["panel", "okno", "pasek"];
 const ASYST_ROGI = ["pd", "ld", "lg", "pg"];
 const ASYST_NAZWY_ROGOW = { pd: "prawy dolny róg", ld: "lewy dolny róg", lg: "lewy górny róg", pg: "prawy górny róg" };
@@ -14597,6 +14600,7 @@ const ASYST = {
   rog: "pd",
   pozycja: null,
   rozmowa: null,
+  przywrocona: false,
   wiadomosci: [],
   trwa: false,
   kontroler: null,
@@ -14789,6 +14793,48 @@ async function asystPobierzStan() {
   }
   ASYST.pobieranie = false;
   asystUstawWidocznosc();
+  if (asystDostepny() && !ASYST.przywrocona) asystPrzywrocRozmowe();
+}
+
+/* --- ostatnia rozmowa po przeładowaniu strony --- */
+
+function asystZapamietajRozmowe(rozmowa) {
+  ASYST.rozmowa = rozmowa;
+  try {
+    if (rozmowa) window.localStorage.setItem(KLUCZ_ROZMOWY_ASYSTENTA, rozmowa); else window.localStorage.removeItem(KLUCZ_ROZMOWY_ASYSTENTA);
+  } catch (_) { /* bez pamięci przeglądarki rozmowa trwa do odświeżenia strony */ }
+}
+function asystZapamietanaRozmowa() {
+  try {
+    const rozmowa = window.localStorage.getItem(KLUCZ_ROZMOWY_ASYSTENTA) || "";
+    return ASYST_WZOR_ROZMOWY.test(rozmowa) ? rozmowa : null;
+  } catch (_) { return null; }
+}
+function asystWiadomoscZHistorii(d) {
+  return {
+    rola: d.rola === "uzytkownik" ? "uzytkownik" : "asystent", tekst: tekstLub(d.tekst, ""), trwa: false, kroki: tablica(d.kroki), wtracenia: tablica(d.wtracenia),
+    propozycje: tablica(d.propozycje), zalaczniki: tablica(d.zalaczniki), blad: d.blad || d.kod ? ASYST_BLEDY[d.kod] || d.blad || "Asystent nie dokończył odpowiedzi." : null, el: null,
+  };
+}
+/* Identyfikator obowiązuje od razu (pytanie wysłane w trakcie pobierania kontynuuje rozmowę); nieznany albo zapomniany po cichu zaczyna nową. */
+async function asystPrzywrocRozmowe() {
+  ASYST.przywrocona = true;
+  const rozmowa = asystZapamietanaRozmowa();
+  if (!rozmowa || ASYST.rozmowa || ASYST.wiadomosci.length) return;
+  ASYST.rozmowa = rozmowa;
+  let dane = null;
+  try {
+    const odp = await asystZadanie("/api/asystent/rozmowa?id=" + rozmowa, undefined, { metoda: "GET" });
+    if (!odp.ok) return;
+    dane = await odp.json();
+  } catch (_) {
+    if (ASYST.rozmowa === rozmowa && !ASYST.wiadomosci.length) { ASYST.rozmowa = null; ASYST.przywrocona = false; }
+    return;
+  }
+  if (ASYST.rozmowa !== rozmowa) return;
+  if (!dane || dane.rozmowa !== rozmowa) { asystZapamietajRozmowe(null); return; }
+  ASYST.wiadomosci = tablica(dane.wiadomosci).map(asystWiadomoscZHistorii).concat(ASYST.wiadomosci);
+  asystRysujRozmowe();
 }
 /* Adres usługi jest znany dopiero po pierwszym połączeniu, a odmowa stanu nie ma blokować ponownej próby. */
 function asystPobierzStanGdyPotrzebny() {
@@ -15029,7 +15075,7 @@ function asystZdarzeniaZBloku(blok) {
 }
 function asystObsluzZdarzenie(w, z) {
   switch (z.typ) {
-    case "start": ASYST.rozmowa = z.rozmowa; break;
+    case "start": asystZapamietajRozmowe(z.rozmowa); break;
     case "konto": ASYST.konto = Object.assign({}, ASYST.konto, { nazwa: z.nazwa }); asystRysujNaglowek(); break;
     case "limit": ASYST.konto = Object.assign({}, ASYST.konto, { limit: z }); asystRysujNaglowek(); break;
     case "tekst": w.tekst += z.t; if (ASYST.mowca) asystMowcaTekst(z.t); break;
@@ -15132,7 +15178,8 @@ async function asystZatrzymajOdpowiedz() {
 function asystNowaRozmowa() {
   asystZatrzymajOdpowiedz();
   asystZakonczRozmoweGlosowa();
-  ASYST.rozmowa = null;
+  asystZapamietajRozmowe(null);
+  ASYST.przywrocona = true;
   ASYST.wiadomosci = [];
   ASYST.zalaczniki = [];
   asystRysujZalaczniki();
@@ -15928,7 +15975,7 @@ async function asystDolaczPliki(pliki) {
       const odp = await asystZadanie(adres, undefined, { surowe: plik, naglowki: { "Content-Type": plik.type || "application/octet-stream" } });
       if (!odp.ok) { const b = await asystBlad(odp); throw Object.assign(new Error(b.komunikat), { komunikatAsystenta: true }); }
       const dane = await odp.json();
-      ASYST.rozmowa = dane.rozmowa;
+      asystZapamietajRozmowe(dane.rozmowa);
       Object.assign(wpis, { stan: "gotowy", serwerowa: dane.nazwa });
     } catch (b) {
       ASYST.zalaczniki = ASYST.zalaczniki.filter((z) => z !== wpis);
@@ -16252,7 +16299,9 @@ function asystPoZmianieSesji() {
     asystAnulujDyktowanie();
     ASYST.stan = null;
     ASYST.glosy = null;
+    // Identyfikator zostaje w przeglądarce: po ponownym zalogowaniu ten sam właściciel wraca do ostatniej rozmowy.
     ASYST.rozmowa = null;
+    ASYST.przywrocona = false;
     ASYST.wiadomosci = [];
     ASYST.zalaczniki = [];
     ASYST.konto = null;

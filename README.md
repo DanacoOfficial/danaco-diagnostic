@@ -508,6 +508,7 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `POST /api/procesy/porzadek` | `{"serwer"}` (wymaga sesji, nie przedłuża jej) → `grupy[]` (`id`, `rodzaj`, `nazwa`, `opis`, `projekt`, `waznosc`, `stan` `pozostalosc`/`pracuje`/`bezczynna`/`obserwowana`, `stan_sesji`, `sesja`, `procesy`, `pamiec_b`, `cpu_proc`, `bezczynna_od_s`, `pozostalosc`, `powod`, `mozna_zakonczyc`, `blokada`, `czlonkowie`), `sesje[]`, `podsumowanie`, `progi`, `projekty[]`; dane z ostatniej próbki usługi |
 | `GET /api/asystent/stan` | (sesja, nie przedłuża jej) `dostepny`, `powod`, `aktywny`, `model`, `konta[]` (`nazwa`, `odpoczywa_do`, `limit`: `rodzaj`, `uzycie_proc`, `reset`), `mowa` (`rozpoznawanie`, `synteza`, `google`), `limity` |
 | `POST /api/asystent/zapytanie` | (sesja) `{"pytanie", "rozmowa"?, "glos"?, "zalaczniki"?, "ekran": {"trasa", "tytul", "tekst", "zaznaczenie", "okno"}}`, najwyżej 60 000 B; odpowiedź `text/event-stream`: zdarzenia `start`, `konto`, `limit`, `narzedzie` (`opis`, w rozmowie głosowej krótkie `mowa`), `tekst`, `nowa-sesja`, `puls` i na końcu `koniec` (`tekst`, `propozycje[]`: `serwer`, `akcja`, `cel`, `powod`) albo `blad` (`kod`, `komunikat`); 409 `asystent-zajety`, 503 `asystent-niedostepny` |
+| `GET /api/asystent/rozmowa?id=<16 znaków hex>` | (sesja, nie przedłuża jej) historia rozmowy do odtworzenia panelu: `rozmowa` (identyfikator albo `null`, gdy rozmowa jest nieznana, zapomniana lub starsza niż 30 dni), `wiadomosci[]` (`rola` `uzytkownik`: `tekst`, `zalaczniki`; `rola` `asystent`: `tekst`, `wtracenia`, `kroki`, `propozycje`, `blad`, `kod`); 400 `zle-zadanie` przy złym identyfikatorze |
 | `POST /api/asystent/zatrzymaj` | (sesja) przerywa trwającą odpowiedź → `zatrzymano` |
 | `POST /api/asystent/rozpoznaj` | (sesja) treść = nagranie (`audio/webm`, `audio/mp4`, `audio/ogg`, `audio/wav`), najwyżej 7 000 000 B (brama: 8 MB) → `tekst`, `silnik` (`google` albo `lokalnie`); 409 `mowa-zajeta`, 502 `mowa-blad` |
 | `POST /api/asystent/plik?nazwa=…&rozmowa=…` | (sesja) treść = bajty pliku (obraz do 5 MB albo tekst UTF-8 do 1 MB; typ po rozszerzeniu i zawartości) → `nazwa` zapisanego pliku, `rodzaj`, `rozmiar`, `rozmowa`; 415 `zalacznik-niedozwolony`, 413 `zalacznik-za-duzy`, 429 `zalacznik-limit` |
@@ -1084,7 +1085,7 @@ Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 
 ## Asystent AI
 Moduły: `asystent.py` (konta, rozmowy, strumień, jednostka, propozycje), `asystent_proces.py` (polecenie i środowisko Code CLI), `asystent_polecenia.py`
-(klasyfikacja poleceń: zmieniające i odczyt), `asystent_zalaczniki.py` (pliki dołączone do rozmowy), `asystent_mowa.py` i `mowa_google.py` (mowa),
+(klasyfikacja poleceń: zmieniające i odczyt), `asystent_rozmowy.py` (historia rozmów na serwerze), `asystent_zalaczniki.py` (pliki dołączone do rozmowy), `asystent_mowa.py` i `mowa_google.py` (mowa),
 `mowa_rozpoznawanie.py` (zapas lokalny). Zasoby (instrukcja, profil Code CLI, konfiguracja zarządzana) są w `app/asystent`. Całość działa tylko
 na serwerze naprawczym i tylko przy `asystent.wlaczony`.
 
@@ -1125,6 +1126,15 @@ leżą w `dane/asystent/konfiguracja` (`CLAUDE_CONFIG_DIR`). Własna polityka za
 w jednostce asystenta na `/etc/claude-code` (`BindReadOnlyPaths`), więc hooki, straż pakietów i instrukcja właściciela serwera nie obowiązują procesu
 asystenta, a prawdziwy katalog serwera zostaje bez zmian. Transkrypty Code CLI w `dane/asystent/konfiguracja` (katalog 0700 konta asystenta) są przechowywane 2 dni (`cleanupPeriodDays`), bo CLI zapisuje wyniki poleceń bez zasłaniania; wznowienie rozmowy po ich usunięciu rozpoczyna nową sesję. Model i wysiłek to `claude-opus-5-5` i `medium` z ustawień usługi; po starcie usługa sprawdza je
 w zdarzeniu `init` (model, tryb uprawnień, liczba narzędzi).
+
+**Pamięć rozmowy.** Mapa rozmowa → sesja Code CLI i historia wiadomości (pytania, także głosowe, i odpowiedzi z wtrąceniami, krokami, propozycjami
+i błędem, już zamaskowane) leżą w `dane/asystent/rozmowy.json` (root, 0600; zapis atomowy przez plik tymczasowy i zamianę nazwy po każdym pytaniu,
+odpowiedzi i założeniu sesji), więc rozmowa przetrwa przeładowanie strony, wydanie i restart serwera. Przechowywane jest najwyżej `MAKS_ROZMOW` (8)
+rozmów, a rozmowy nieużywane od 30 dni znikają przy zapisie i odczycie (razem z załącznikami). Uszkodzony plik daje pustą mapę i ostrzeżenie
+w dzienniku. Przeglądarka trzyma w `localStorage` (`danaco-diagnostic-asystent-rozmowa`) tylko identyfikator ostatniej rozmowy, a treść pobiera
+`GET /api/asystent/rozmowa` z sesją właściciela; nieznany identyfikator po cichu zaczyna nową rozmowę, „Nowa rozmowa” zapomina identyfikator,
+a wylogowanie go zostawia (po zalogowaniu wraca ta sama rozmowa). Model pamięta kontekst, dopóki Code CLI trzyma transkrypt (2 dni, wyżej);
+potem kolejne pytanie zaczyna nową sesję, a historia na ekranie zostaje.
 
 **Propozycje napraw.** Asystent może zakończyć odpowiedź blokiem ```` ```akcja ```` z JSON (`serwer`, `akcja`, `cel`, `powod`). Usługa przyjmuje tylko
 akcje z listy napraw (bez `sprawdz-dostep`, kluczy SSH i wzorca dostępu), tylko dla znanych serwerów i z celem sprawdzonym walidatorem tej akcji; reszta jest

@@ -3,6 +3,7 @@
 // dluga (strumień trwa, dopóki strona go nie przerwie), blad, zajety, wygasla; scenariusz.asystent: ok, niedostepny (domyślnie, żeby pozostałe scenariusze strony
 // nie widziały asystenta), bez-mowy; scenariusz.asystent_mowa: blad; scenariusz.asystent_dlugosc_mowy_ms: długość dźwięku jednego zdania (domyślnie 200);
 // scenariusz.asystent_rozpoznawanie: wolne (rozpoznawanie odpowiada po 3 s); scenariusz.asystent_plik: za-duzy (odmowa 413); scenariusz.asystent_glosy: brak.
+// Historia rozmów jak w usłudze: pytanie i zakończona odpowiedź (`koniec` albo `blad`) trafiają do licznik.asystent.historia, a GET /api/asystent/rozmowa ją oddaje.
 // Krótki poprawny plik WAV (mono, 8 kHz, 16 bitów) z ciszą, żeby przeglądarka go odtworzyła i zakończyła zdarzeniem „ended”.
 function cisza(ms) {
   const probki = Math.round(8 * ms);
@@ -19,7 +20,7 @@ const GLOSY_PROBNE = [
 ];
 
 function nowyLicznik() {
-  return { zapytania: [], zatrzymano: 0, przerwano: 0, rozpoznane: [], mowa: [], stan: 0, glosy: 0, pliki: [] };
+  return { zapytania: [], zatrzymano: 0, przerwano: 0, rozpoznane: [], mowa: [], stan: 0, glosy: 0, pliki: [], historia: {}, odczytyRozmow: [] };
 }
 
 function stanAsystenta(scenariusz) {
@@ -35,15 +36,22 @@ function stanAsystenta(scenariusz) {
 
 function zdarzenie(wynik, dane) {
   wynik.write("data: " + JSON.stringify(dane) + "\n\n");
+  if (wynik.historia && (dane.typ === "koniec" || dane.typ === "blad")) {
+    wynik.historia.push({ rola: "asystent", tekst: dane.tekst || "", wtracenia: [], kroki: [], propozycje: dane.propozycje || [], blad: dane.komunikat || null, kod: dane.kod || null });
+  }
 }
 
 function strumien(zadanie, wynik, naglowki, scenariusz, licznik, cialo) {
   wynik.writeHead(200, Object.assign(naglowki(zadanie), { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" }));
+  const rozmowa = cialo.rozmowa && licznik.historia[cialo.rozmowa] ? cialo.rozmowa : "0123456789abcdef";
+  licznik.historia[rozmowa] = licznik.historia[rozmowa] || [];
+  licznik.historia[rozmowa].push({ rola: "uzytkownik", tekst: cialo.pytanie || "", zalaczniki: cialo.zalaczniki || [] });
+  wynik.historia = licznik.historia[rozmowa];
   let zamkniete = false;
   // Zamknięcie odpowiedzi, a nie żądania: w Node żądanie zgłasza „close“ zaraz po odczytaniu treści, a nie przy zerwaniu połączenia.
   wynik.on("close", () => { if (!zamkniete) { zamkniete = true; licznik.przerwano += 1; } });
   const opoznione = (ms, dzialanie) => setTimeout(() => { if (!zamkniete) dzialanie(); }, ms);
-  zdarzenie(wynik, { typ: "start", rozmowa: cialo.rozmowa || "0123456789abcdef" });
+  zdarzenie(wynik, { typ: "start", rozmowa });
   zdarzenie(wynik, { typ: "konto", nazwa: "konto-1" });
   zdarzenie(wynik, { typ: "limit", rodzaj: "seven_day", status: "allowed_warning", uzycie_proc: 97, reset: null });
   if (scenariusz.asystent_odpowiedz === "dluga") {
@@ -137,6 +145,17 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
       }
       const obraz = /\.(png|jpe?g|gif|webp)$/i.test(parametry.get("nazwa") || "");
       odpowiedz(zadanie, wynik, 200, { ok: true, nazwa: String(l.pliki.length).padStart(2, "0") + "-" + String(parametry.get("nazwa")).replace(/[^\w.-]+/g, "_"), rodzaj: obraz ? "obraz" : "tekst", rozmiar: tresc.length, rozmowa: parametry.get("rozmowa") || "0123456789abcdef" });
+      return true;
+    }
+    case "/api/asystent/rozmowa": {
+      const rozmowa = new URL(zadanie.url, "http://x").searchParams.get("id") || "";
+      l.odczytyRozmow.push({ rozmowa, autoryzacja: zadanie.headers.authorization || null });
+      if (!zadanie.headers.authorization) {
+        odpowiedz(zadanie, wynik, 401, { ok: false, kod: "sesja-wygasla", komunikat: "Zaloguj się, żeby zobaczyć stan serwerów." });
+        return true;
+      }
+      const znana = Object.prototype.hasOwnProperty.call(l.historia, rozmowa);
+      odpowiedz(zadanie, wynik, 200, { ok: true, rozmowa: znana ? rozmowa : null, wiadomosci: znana ? l.historia[rozmowa] : [] });
       return true;
     }
     case "/api/asystent/stan":

@@ -815,6 +815,13 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   rozmowa głosowa `glos.aktywna`, czytanie odpowiedzi, dyktowanie, niewysłane załączniki, niewysłane pytanie w polu paska lub panelu także bez fokusu);
   komunikat o nowej wersji nie znika w sekundzie po dotknięciu (znikał spod palca między `pointerdown` a `click`). Limit rozmiaru strony w teście
   podniesiony z 1,5 do 1,55 MB: po scaleniu strona ma ok. 1,503 MB (main 1,493 MB, funkcja dodaje ok. 10 KB).
+- 09.10.2026, funkcja „Pamięć rozmowy asystenta” (gałąź `funkcja-pamiec-rozmowy`, start z `main` 0997278, niewydana). Zgłoszenie właściciela:
+  „po przeładowaniu nowa rozmowa nie zachowuje pamięci”. Przyczyna: identyfikator i wiadomości były tylko w pamięci strony, a mapa rozmowa → sesja
+  Code CLI tylko w pamięci procesu usługi (znikała przy każdym wydaniu); sesje Code CLI już były trwałe (`dane/asystent/konfiguracja`, nie `/run`).
+  Teraz historia i mapa leżą w `dane/asystent/rozmowy.json` (root, 0600, zapis atomowy, treść zamaskowana), najwyżej 8 rozmów, nieużywane 30 dni
+  usuwane przy zapisie; uszkodzony plik → pusta mapa i ostrzeżenie. Przeglądarka trzyma w `localStorage` tylko identyfikator ostatniej rozmowy,
+  treść wraca przez `GET /api/asystent/rozmowa` (sesja właściciela). Model pamięta kontekst tak długo, jak Code CLI trzyma transkrypt (2 dni,
+  `cleanupPeriodDays`); później usługa sama zaczyna nową sesję, a historia na ekranie zostaje.
 - 09.10.2026, funkcja H (gałąź `funkcja-skroty-glosu`, start z `main` e4b1ff8, niewydana): szybkie wybieranie i skróty rozmowy głosowej (zlecenie
   właściciela: „skróty klawiszowe na włączanie i wyłączanie rozmowy głosowej + wyciszenie”). (1) Wyciszenie: przycisk z przekreślonym mikrofonem
   (`[data-asystent-wycisz]`, `aria-pressed`) obok przycisku rozmowy w oknie, na pasku i w pigułce, widoczny tylko w trakcie rozmowy; wyłącza ścieżki

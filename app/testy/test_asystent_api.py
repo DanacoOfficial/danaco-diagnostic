@@ -7,7 +7,7 @@ from unittest import mock
 
 from urllib.parse import quote
 
-from danaco_diagnostic import asystent, asystent_zalaczniki
+from danaco_diagnostic import asystent, asystent_rozmowy, asystent_zalaczniki
 from danaco_diagnostic import serwer as serwer_modul
 from danaco_diagnostic.asystent import Asystent
 from danaco_diagnostic.dziennik import Dziennik
@@ -17,7 +17,7 @@ from danaco_diagnostic.ustawienia import Mowa
 from .test_asystent import BLOK_AKCJI, KlientGooglePodstawiony, ProcesProbny, Uruchamiacz, strumien_prosty, tekst_delta, wiersz, wynik_ok
 from .test_serwer import PodstawaSerwera
 
-TRASY_Z_SESJA = (("GET", "/api/asystent/stan", None), ("POST", "/api/asystent/plik?nazwa=a.log", None), ("GET", "/api/asystent/glosy", None), ("POST", "/api/asystent/zapytanie", {"pytanie": "a"}), ("POST", "/api/asystent/zatrzymaj", {}),
+TRASY_Z_SESJA = (("GET", "/api/asystent/stan", None), ("GET", "/api/asystent/rozmowa?id=0123456789abcdef", None), ("POST", "/api/asystent/plik?nazwa=a.log", None), ("GET", "/api/asystent/glosy", None), ("POST", "/api/asystent/zapytanie", {"pytanie": "a"}), ("POST", "/api/asystent/zatrzymaj", {}),
                  ("POST", "/api/asystent/mowa", {"tekst": "Dzień dobry."}))
 
 
@@ -38,9 +38,10 @@ class PodstawaApiAsystenta(PodstawaSerwera):
         self.u_asystenta = dataclasses.replace(self.u, asystent=ustawienia_asystenta)
         self.uruchamiacz = Uruchamiacz()
         self.polecenia: list[list[str]] = []
-        zalozenie = mock.patch.object(asystent, "dziennik", Dziennik(wyslij=lambda p, t: None))
-        zalozenie.start()
-        self.addCleanup(zalozenie.stop)
+        for modul in (asystent, asystent_rozmowy):
+            zalozenie = mock.patch.object(modul, "dziennik", Dziennik(wyslij=lambda p, t: None))
+            zalozenie.start()
+            self.addCleanup(zalozenie.stop)
         self.usluga.asystent = Asystent(lambda: self.u_asystenta, lambda: b'{"serwery": {}}', uruchom=self.uruchamiacz, polecenie=lambda argv, czas: (self.polecenia.append(argv) or (0, "")),
                                        fabryka_klienta_google=lambda klucz, ffmpeg: self.google)
         self.sesja = self.zaloguj()
@@ -135,6 +136,36 @@ class TestStanuIZapytania(PodstawaApiAsystenta):
             self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"), tresc)
         status, _, dane = self.json("POST", "/api/asystent/zapytanie", None, {**self.naglowki, "Content-Type": "text/plain"}, surowe=b"pytanie")
         self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+
+    def test_historia_rozmowy_po_przeladowaniu_i_po_restarcie_uslugi(self) -> None:
+        _, _, tresc = self.zapytanie("POST", "/api/asystent/zapytanie", {"pytanie": "Co z Caddy?"}, self.naglowki)
+        rozmowa = self.zdarzenia(tresc)[0]["rozmowa"]
+        self.usluga.asystent = Asystent(lambda: self.u_asystenta, lambda: b'{"serwery": {}}', uruchom=self.uruchamiacz, polecenie=lambda argv, czas: (0, ""))
+        status, naglowki, dane = self.json("GET", "/api/asystent/rozmowa?id=" + rozmowa, None, self.naglowki)
+        self.assertEqual((status, dane["rozmowa"], naglowki["cache-control"]), (200, rozmowa, "no-store"))
+        self.assertEqual([(w["rola"], w["tekst"]) for w in dane["wiadomosci"]], [("uzytkownik", "Co z Caddy?"), ("asystent", "Wszystko działa.")])
+
+    def test_historia_nieznanej_rozmowy_jest_pusta_a_zly_identyfikator_odrzucony(self) -> None:
+        status, _, dane = self.json("GET", "/api/asystent/rozmowa?id=ffffffffffffffff", None, self.naglowki)
+        self.assertEqual((status, dane["rozmowa"], dane["wiadomosci"]), (200, None, []))
+        for zly in ("", "?id=../../etc", "?id=FFFFFFFFFFFFFFFF"):
+            status, _, dane = self.json("GET", "/api/asystent/rozmowa" + zly, None, self.naglowki)
+            self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"), zly)
+
+    def test_odczyt_historii_nie_przedluza_sesji(self) -> None:
+        wygasa = lambda: self.uw._sesje[self.sesja].wygasa  # noqa: E731
+        przed = wygasa()
+        self.zegar.przesun(600)
+        self.json("GET", "/api/asystent/rozmowa?id=0123456789abcdef", None, self.naglowki)
+        self.assertEqual(wygasa(), przed)
+
+    def test_zerwane_polaczenie_zapisuje_przerwana_odpowiedz_i_zwalnia_asystenta(self) -> None:
+        self.uruchamiacz.procesy = [ProcesProbny([wiersz(type="system", subtype="init", session_id="s"), tekst_delta("Zaczynam")])]
+        with mock.patch.object(serwer_modul.Obsluga, "_zdarzenie_strumienia", side_effect=[None, BrokenPipeError()]):
+            self.zapytanie("POST", "/api/asystent/zapytanie", {"pytanie": "długie"}, self.naglowki)
+        rozmowa = next(iter(self.usluga.asystent._rozmowy))
+        self.assertEqual([w["rola"] for w in self.usluga.asystent.historia(rozmowa)], ["uzytkownik", "asystent"])
+        self.assertFalse(self.usluga.asystent.widok_stanu()["aktywny"])
 
     def test_limit_rozmiaru_zapytania_miesci_sie_w_granicy_bramy(self) -> None:
         self.assertLess(serwer_limit(), 64 * 1024)
