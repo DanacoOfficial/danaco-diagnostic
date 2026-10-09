@@ -12,11 +12,12 @@ okno uprawnień (odczyt, prawa i zapis ósemkowy, ACL, rekurencja z podglądem i
 okno właściwości (zakładki z klawiaturą, dane pliku i katalogu, rozmiar i suma SHA-256 na żądanie z wynikiem częściowym i błędem, kopiowanie ścieżki z awaryjnym zaznaczeniem, uprawnienia w zakładce, zmiana nazwy, przeniesienie, kopiowanie z konfliktem nazwy, ZIP, usunięcie do kosza, zamknięcie w trakcie operacji, historia, wpis chroniony i z kosza, telefon, dostępność; zrzuty do katalogu z `DANACO_ZRZUTY_WLASCIWOSCI`),
 edytor plików (przycisk „Edytuj”, nowy plik, kolorowanie składni, szukaj i zamień, cofnij, Ctrl+S, ostrzeżenie o niezapisanych zmianach, konflikt, limit 2 MiB, tryb awaryjny bez pakietu, dostępność),
 zakładkę Odwiedziny (przegląd ze zmianą względem poprzedniego okresu, wykresem z drugim przebiegiem, „Teraz na stronach” i zestawieniem witryn z informacją o braku dziennika, wizyty, karta wizyty, eksport CSV listy wizyt i zestawień, Google, filtry, stany ładowania, pusty i błędu, telefon, zwijane filtry, karta najważniejszych wniosków i „Co liczymy jako ludzi?”),
-obsługę klawiatury i menu, aplikację na telefon (manifest, rejestracja service workera, sekcja „Telefon i powiadomienia” z atrapą subskrypcji push, instrukcja dla iPhone'a),
+hierarchię domen w odwiedzinach (witryny z aliasami, zwijane usługi pod domeną, sekcje testowe, techniczne i zaparkowane, hosty bez dziennika, wizyty niepewne, próby robotów, przypis o zmianie źródła danych),
+obsługę klawiatury, nagłówek (tematy główne w pasku i panel ze wszystkimi stronami: najechanie z opóźnieniami, dotyk, klawiatura, aria, telefon, ograniczony ruch, axe-core), aplikację na telefon (manifest, rejestracja service workera, sekcja „Telefon i powiadomienia” z atrapą subskrypcji push, instrukcja dla iPhone'a),
 zakładka Poczta (domeny, konta, hasła pokazywane raz, usuwanie z wpisaniem adresu, skrzynka z treścią HTML w piaskownicy, załączniki, przekazywanie Cloudflare, brak tokenu, telefon), porządek procesów i sesji (grupy, pozostałości z dowodem końca sesji, filtry projektu i ważności, zakończenie z podglądem i słowem potwierdzenia), opis usług i stan sesji, dane zatrute (XSS), niepełne i znikające, odporność na uszkodzony stan oraz audyt
 dostępności axe-core. Uruchamia je `test_strona_przegladarka.py`, pomijany, gdy brak Node.js, modułu Playwright albo
 przeglądarki Chromium (scenariusze kończą się wtedy kodem wyjścia 3). Zmienna `DANACO_SCENARIUSZE` (nazwy funkcji
-scenariuszy rozdzielone przecinkami) ogranicza przebieg do wybranych scenariuszy.
+scenariuszy rozdzielone przecinkami) ogranicza przebieg do wybranych scenariuszy. Zmienna `DANACO_ZRZUTY` (katalog) włącza zapis zrzutów ekranu nagłówka ze scenariusza nagłówka.
 
 ## Kto korzysta
 Konto `admin` przy weryfikacji strony; test jest pomijany w środowisku bez przeglądarki.

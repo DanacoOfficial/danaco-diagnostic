@@ -91,5 +91,7 @@
     ]
   },
   "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900},
-  "odwiedziny": {"wlaczone": true}
+  "odwiedziny": {
+    "wlaczone": true
+  }
 }

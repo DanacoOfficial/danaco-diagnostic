@@ -4,11 +4,12 @@ import string
 import unittest
 from unittest import mock
 
+from danaco_diagnostic import agenci
 from danaco_diagnostic import dzienniki_caddy as dzienniki
 from danaco_diagnostic import odwiedziny_zbieranie as zbieranie_modul
 from danaco_diagnostic.odwiedziny_zbieranie import czy_dowod_przegladarki, sciezka_zadania
 
-from .odwiedziny_pomoc import POCZATEK, PodstawaOdwiedzin, czlowiek, dopisz, linia
+from .odwiedziny_pomoc import POCZATEK, PodstawaOdwiedzin, czlowiek, dopisz, linia, wpis_z_poczatku_doby
 
 SMIECI = ["%C2%B2", "²", "١٢٣", "-5", "1e3", "0x10", "", " 12", "12 ", "9" * 40, "NaN", "%00", "😀", "1.5", "+7", "٣"]
 
@@ -75,7 +76,7 @@ class TestOdpornosciNaSmieci(PodstawaOdwiedzin):
 
 class TestMigracjiWersji(PodstawaOdwiedzin):
     def test_zmiana_wersji_zbierania_odbudowuje_baze_z_dziennikow_i_zostawia_search_console(self) -> None:
-        dopisz(self.dziennik, *czlowiek(POCZATEK, ip="91.201.1.1", uri="/s/abcdefghijklmno"), *czlowiek(POCZATEK + 5, ip="91.201.1.2"))
+        dopisz(self.dziennik, wpis_z_poczatku_doby(), *czlowiek(POCZATEK, ip="91.201.1.1", uri="/s/abcdefghijklmno"), *czlowiek(POCZATEK + 5, ip="91.201.1.2"))
         baza = self.baza()
         self.zbieracz(baza).cykl()
         polaczenie = baza.polaczenie
@@ -146,20 +147,28 @@ class TestDowodowPrzegladarki(PodstawaOdwiedzin):
         przypadki = {
             "obraz": linia(POCZATEK + 1, uri="/logo.png", typ="image/png"), "font": linia(POCZATEK + 1, uri="/f.woff2", typ="font/woff2"),
             "manifest": linia(POCZATEK + 1, uri="/manifest.webmanifest", typ="application/manifest+json"),
-            "304 bez typu": linia(POCZATEK + 1, uri="/obraz", status=304, typ=""), "obraz 304": linia(POCZATEK + 1, uri="/a.jpg", status=304, typ=""),
+            "obraz 304": linia(POCZATEK + 1, uri="/a.jpg", status=304, typ=""), "skrypt 304": linia(POCZATEK + 1, uri="/_next/static/a.js", status=304, typ=""),
         }
         for nazwa, wpis in przypadki.items():
             with self.subTest(nazwa=nazwa):
                 self.setUp()
                 self.assertIsNone(self.rodzaj(linia(POCZATEK), wpis))
 
-    def test_dokument_z_odpowiedzia_304_albo_naglowkami_sec_fetch_to_dowod_przegladarki(self) -> None:
-        self.assertIsNone(self.rodzaj(linia(POCZATEK, status=304, typ="")))
+    def test_dokument_z_odpowiedzia_304_albo_naglowkami_sec_fetch_to_tylko_slaby_dowod(self) -> None:
+        niepewny = agenci.RODZAJ_NIEPEWNY
+        self.assertEqual(self.rodzaj(linia(POCZATEK, status=304, typ="")), niepewny)
         self.setUp()
-        wpis = json.loads(linia(POCZATEK))
+        self.assertEqual(self.rodzaj(linia(POCZATEK), linia(POCZATEK + 1, uri="/obraz", status=304, typ="")), niepewny)
+        self.setUp()
+        self.assertEqual(self.rodzaj(self.z_naglowkami_nawigacji(linia(POCZATEK))), niepewny)
+        self.setUp()
+        self.assertIsNone(self.rodzaj(self.z_naglowkami_nawigacji(linia(POCZATEK)), linia(POCZATEK + 1, uri="/styl.css", typ="text/css")))
+
+    def z_naglowkami_nawigacji(self, wiersz: bytes) -> bytes:
+        wpis = json.loads(wiersz)
         wpis["request"]["headers"]["Sec-Fetch-Dest"] = ["document"]
         wpis["request"]["headers"]["Sec-Fetch-Mode"] = ["navigate"]
-        self.assertIsNone(self.rodzaj(json.dumps(wpis).encode() + b"\n"))
+        return json.dumps(wpis).encode() + b"\n"
 
     def test_skrypt_bez_dowodu_zostaje_automatem(self) -> None:
         self.assertEqual(self.rodzaj(linia(POCZATEK), linia(POCZATEK + 1, uri="/api/x", typ="application/json"), linia(POCZATEK + 2, uri="/a.zip", typ="application/zip")), "prawdopodobny automat")

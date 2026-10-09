@@ -21,12 +21,17 @@ RODZAJ_PODGLAD = "podgląd linków"
 RODZAJ_MONITORING = "monitoring"
 RODZAJ_INNY = "inny robot"
 RODZAJ_CENTRUM_DANYCH = "centrum danych"
-RODZAJ_MOZLIWY_CZLOWIEK_VPN = "możliwy człowiek przez VPN"
+RODZAJ_AUTOMAT_Z_CHMURY = "automat z chmury z przeglądarką"
 RODZAJ_PRAWDOPODOBNY_AUTOMAT = "prawdopodobny automat"
 RODZAJ_RUCH_WEWNETRZNY = "ruch wewnętrzny"
+RODZAJ_UZYTKOWNIK_APLIKACJI = "zalogowany użytkownik aplikacji"
+# Wizyta, której nie da się uznać ani za człowieka, ani za automat; liczona osobno i nigdy nie wchodzi do liczby ludzi.
+RODZAJ_NIEPEWNY = "niepewny"
+# Rodzaje zapisane dawniej w agregatach dni, których wizyt już nie ma, pokazywane pod obecną nazwą.
+ZASTAPIONE_RODZAJE = {"możliwy człowiek przez VPN": RODZAJ_AUTOMAT_Z_CHMURY, "Możliwy człowiek przez VPN": "Automat z chmury z przeglądarką"}
 RODZAJE_ROBOTOW = (
     RODZAJ_WYSZUKIWARKA, RODZAJ_SZTUCZNA_INTELIGENCJA, RODZAJ_SEO, RODZAJ_SKANER, RODZAJ_NARZEDZIE, RODZAJ_PODGLAD,
-    RODZAJ_MONITORING, RODZAJ_CENTRUM_DANYCH, RODZAJ_MOZLIWY_CZLOWIEK_VPN, RODZAJ_PRAWDOPODOBNY_AUTOMAT, RODZAJ_RUCH_WEWNETRZNY, RODZAJ_INNY,
+    RODZAJ_MONITORING, RODZAJ_CENTRUM_DANYCH, RODZAJ_AUTOMAT_Z_CHMURY, RODZAJ_PRAWDOPODOBNY_AUTOMAT, RODZAJ_RUCH_WEWNETRZNY, RODZAJ_UZYTKOWNIK_APLIKACJI, RODZAJ_INNY,
 )
 
 URZADZENIE_KOMPUTER = "komputer"
@@ -53,8 +58,9 @@ class Agent:
 
 # Kolejność ma znaczenie: pierwszy pasujący wzorzec (małe litery) wygrywa, więc nazwy szczegółowe stoją przed ogólnymi.
 _ROBOTY: tuple[tuple[str, Robot], ...] = (
-    # Programy właściciela (aplikacja pulpitowa Nexusa i klient Claude) wpisują swoją nazwę w User-Agent: ich ruch nie jest odwiedzinami ludzi.
-    ("nexusdesktop/", Robot("Aplikacja właściciela", RODZAJ_RUCH_WEWNETRZNY)),
+    # Aplikacja pulpitowa Nexusa i klient Claude wpisują swoją nazwę w User-Agent: ich ruch nie jest odwiedzinami ludzi. Klient Claude to program
+    # właściciela, a aplikację Nexusa mogą mieć też klienci, więc nie jest ruchem własnym.
+    ("nexusdesktop/", Robot("Aplikacja Nexus", RODZAJ_UZYTKOWNIK_APLIKACJI)),
     ("claude/", Robot("Aplikacja właściciela", RODZAJ_RUCH_WEWNETRZNY)),
     ("googlebot", Robot("Googlebot", RODZAJ_WYSZUKIWARKA, ("googlebot.com", "google.com"))),
     ("adsbot-google", Robot("Google Ads", RODZAJ_WYSZUKIWARKA, ("googlebot.com", "google.com"))),
@@ -258,21 +264,26 @@ def rozpoznaj(user_agent: str) -> Agent:
 
 
 NAZWA_CENTRUM_DANYCH = "Automat z centrum danych"
-NAZWA_MOZLIWY_CZLOWIEK_VPN = "Możliwy człowiek przez VPN"
+NAZWA_AUTOMAT_Z_CHMURY = "Automat z chmury z przeglądarką"
 NAZWA_PRAWDOPODOBNY_AUTOMAT = "Przeglądarka bez pobranych zasobów strony"
 NAZWA_RUCH_WEWNETRZNY = "Ruch własny"
 NAZWA_ROTACJA_PRZEGLADAREK = "Automat zmieniający przeglądarki"
 NAZWA_MASOWE_POBIERANIE = "Automat pobierający setki stron"
+NAZWA_UZYTKOWNIK_APLIKACJI = "Zalogowany użytkownik aplikacji"
+NAZWA_NIEPEWNY_ZAGRANICZNY = "Zagraniczne wejście bezpośrednie"
+NAZWA_NIEPEWNY_NAWIGACJA = "Tylko nagłówek nawigacji"
+NAZWA_NIEPEWNY_BEZ_DOWODU = "Wiele odsłon bez dowodu przeglądarki"
 
 
 def ruch_z_centrum_danych(asn: int | None, zasoby: bool) -> tuple[str, str] | None:
     """(nazwa, rodzaj) wizyty przeglądarki z sieci centrum danych albo None, gdy sieć nie jest centrum danych.
 
-    Przeglądarka, która pobrała też pliki CSS i JS strony, wczytała ją naprawdę, więc za adresem może siedzieć człowiek
-    korzystający z VPN; sam nagłówek przeglądarki nie wystarcza, bo wpisuje go każdy skrypt.
+    Przeglądarka z sieci chmury, która pobrała też pliki strony, to w praktyce automat z prawdziwą przeglądarką
+    (sprawdzanie stron, skanowanie po wydaniu certyfikatu, pobieranie podglądów); ma osobny rodzaj, ale nie jest liczona
+    jako człowiek. Sam nagłówek przeglądarki nie wystarcza, bo wpisuje go każdy skrypt.
     """
     if not sieci_centrow_danych.z_centrum_danych(asn):
         return None
     if zasoby:
-        return NAZWA_MOZLIWY_CZLOWIEK_VPN, RODZAJ_MOZLIWY_CZLOWIEK_VPN
+        return NAZWA_AUTOMAT_Z_CHMURY, RODZAJ_AUTOMAT_Z_CHMURY
     return NAZWA_CENTRUM_DANYCH, RODZAJ_CENTRUM_DANYCH

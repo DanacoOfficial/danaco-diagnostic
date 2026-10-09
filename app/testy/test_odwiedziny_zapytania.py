@@ -66,7 +66,10 @@ class TestZapytan(PodstawaOdwiedzin):
         # Ludzie: trzy wizyty z odsłonami (91.201.1.1 z dwiema stronami, dwie wizyty telefonu po przerwie, gość z USA).
         self.assertEqual({k: wynik["ludzie"][k] for k in ("wizyty", "odslony", "goscie", "odbicia", "bledy")}, {"wizyty": 4, "odslony": 5, "goscie": 3, "odbicia": 3, "bledy": 1})
         self.assertEqual((wynik["ludzie"]["czas_s"], wynik["ludzie"]["czas_n"]), (120, 1))
-        self.assertEqual({k: wynik["roboty"][k] for k in ("wizyty", "odslony", "bledy")}, {"wizyty": 2, "odslony": 1, "bledy": 1})
+        self.assertEqual({k: wynik["roboty"][k] for k in ("wizyty", "odslony", "bledy")}, {"wizyty": 1, "odslony": 1, "bledy": 1})
+        # Skaner z samymi błędami to próba, a nie wizyta robota.
+        self.assertEqual(wynik["roboty"]["proby"], {"wizyty": 1, "bledy": 1})
+        self.assertEqual(wynik["niepewni"]["wizyty"], 0)
 
     def test_zestawienia(self) -> None:
         wynik = self.przeglad()
@@ -79,14 +82,16 @@ class TestZapytan(PodstawaOdwiedzin):
         self.assertEqual([p["klucz"] for p in listy["strona"]][:2], ["/", "/cennik"])
         self.assertEqual(listy["blad404"], [{"klucz": "/nie-ma", "wizyty": 1, "odslony": 1}])
         self.assertEqual([p["klucz"] for p in listy["jezyk"]], ["pl", "en"])
-        self.assertEqual({p["klucz"] for p in wynik["listy_roboty"]["robot"]}, {"Googlebot", "Skaner podatności"})
+        self.assertEqual({p["klucz"] for p in wynik["listy_roboty"]["robot"]}, {"Googlebot"})
+        self.assertEqual(wynik["listy_roboty"]["proby_robot"], [{"klucz": "Skaner podatności", "wizyty": 1, "odslony": 0, "bledy": 1}])
+        self.assertEqual(wynik["listy_roboty"]["blad404"], [{"klucz": "/.env", "wizyty": 1, "odslony": 1}])
 
     def test_wykres_godzinowy_i_dzienny(self) -> None:
         godzinowy = self.przeglad()["szereg"]
         self.assertEqual(godzinowy["krok"], "godzina")
         self.assertEqual(len(godzinowy["punkty"]), 24)
         self.assertEqual(sum(p["ludzie"]["wizyty"] for p in godzinowy["punkty"]), 4)
-        self.assertEqual(sum(p["roboty"]["wizyty"] for p in godzinowy["punkty"]), 2)
+        self.assertEqual(sum(p["roboty"]["wizyty"] for p in godzinowy["punkty"]), 1)
         dzienny = self.przeglad(okres="7")["szereg"]
         self.assertEqual((dzienny["krok"], len(dzienny["punkty"])), ("dzien", 7))
         self.assertEqual(dzienny["punkty"][-1]["t"], DZIEN)
@@ -130,7 +135,9 @@ class TestZapytan(PodstawaOdwiedzin):
         self.assertEqual(lista(q="Mountain View")["razem"], 1)
         self.assertEqual(lista(q="Stany")["razem"], 1)
         roboty = lista(kto="roboty")
-        self.assertEqual((roboty["razem"], {w["robot"] for w in roboty["wizyty"]}), (2, {"Googlebot", "Skaner podatności"}))
+        self.assertEqual((roboty["razem"], {w["robot"] for w in roboty["wizyty"]}), (1, {"Googlebot"}))
+        proby = lista(kto="proby")
+        self.assertEqual((proby["razem"], {w["robot"] for w in proby["wizyty"]}), (1, {"Skaner podatności"}))
         self.assertEqual(lista(kto="wszyscy")["razem"], 6)
         self.assertEqual(lista(witryna="panel.example.pl")["razem"], 1)
         self.assertEqual(lista(na_stronie=25, q="%")["razem"], 0)
@@ -262,7 +269,7 @@ class TestZapytan(PodstawaOdwiedzin):
         self.assertEqual({k: po["panel.example.pl"][k] for k in ("wizyty", "goscie", "odslony", "ma_dane")}, {"wizyty": 1, "goscie": 1, "odslony": 1, "ma_dane": True})
         self.assertEqual({k: po["www.example.pl"][k] for k in ("wizyty", "goscie", "odslony", "ma_dane")}, {"wizyty": 0, "goscie": 0, "odslony": 0, "ma_dane": False})
         self.assertEqual([w["host"] for w in wynik["po_witrynach"]], ["example.pl", "panel.example.pl", "www.example.pl"])
-        self.assertEqual(po["example.pl"]["roboty"], 2)
+        self.assertEqual(po["example.pl"]["roboty"], 1)
 
     def test_zestawienie_witryn_robi_stala_liczbe_zapytan_i_zgadza_sie_z_liczeniem_osobnym(self) -> None:
         zapytania = []
@@ -284,8 +291,8 @@ class TestZapytan(PodstawaOdwiedzin):
         b = {**q.pusty_przeglad(DZIEN, DZIEN, "x"), "po_witrynach": [{"host": "a.pl", "wizyty": 1, "goscie": 1, "odslony": 1, "roboty": 2, "ma_dane": True}]}
         scalone = q.scal_przeglad([a, b])["po_witrynach"]
         self.assertEqual(scalone, [
-            {"host": "b.pl", "wizyty": 5, "goscie": 4, "odslony": 6, "roboty": 1, "ma_dane": True},
-            {"host": "a.pl", "wizyty": 3, "goscie": 2, "odslony": 4, "roboty": 2, "ma_dane": True},
+            {"host": "b.pl", "wizyty": 5, "goscie": 4, "odslony": 6, "roboty": 1, "niepewni": 0, "ma_dane": True, "grupa": "uslugi", "nadrzedna": None, "dolaczone": []},
+            {"host": "a.pl", "wizyty": 3, "goscie": 2, "odslony": 4, "roboty": 2, "niepewni": 0, "ma_dane": True, "grupa": "uslugi", "nadrzedna": None, "dolaczone": []},
         ])
 
     def test_poprzedni_okres_ma_te_sama_dlugosc_i_konczy_sie_dzien_przed_poczatkiem(self) -> None:

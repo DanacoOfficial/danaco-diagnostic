@@ -46,6 +46,12 @@ PARAMETRY_KAMPANII = ("utm_source", "utm_medium", "utm_campaign")
 IDENTYFIKATORY_KLIKNIECIA: tuple[tuple[str, str], ...] = (
     ("gclid", "Google Ads"), ("gbraid", "Google Ads"), ("wbraid", "Google Ads"), ("fbclid", "Facebook"), ("msclkid", "Microsoft Ads"),
 )
+# Wartości `utm_medium` oznaczające ruch z płatnej reklamy; tylko przy nich `utm_source` jest nazwą systemu reklamowego.
+MEDIA_PLATNE = ("cpc", "ppc", "paid", "paidsearch", "paid_search", "paid-search", "cpm", "display", "paid_social", "paidsocial")
+SYSTEMY_REKLAMOWE = {
+    "google": "Google Ads", "googleads": "Google Ads", "google_ads": "Google Ads", "google-ads": "Google Ads", "adwords": "Google Ads", "google.com": "Google Ads",
+    "facebook": "Facebook", "fb": "Facebook", "meta": "Facebook", "instagram": "Facebook", "bing": "Microsoft Ads", "microsoft": "Microsoft Ads", "msn": "Microsoft Ads",
+}
 # Aplikacje na Androidzie podają jako odsyłacz `android-app://<pakiet>`.
 _APLIKACJE_ANDROID: dict[str, tuple[str, str]] = {
     "com.google.android.googlequicksearchbox": (ZRODLO_WYSZUKIWARKA, "Google"),
@@ -71,24 +77,49 @@ def _bez_www(host: str) -> str:
     return host.lower().removeprefix("www.")
 
 
-def kampania(uri: str) -> str | None:
-    """Nazwa kampanii z parametrów `utm_*` adresu wejścia (źródło, a bez niego kampania), a bez nich nazwa systemu reklamowego
-    wskazana przez identyfikator kliknięcia (`gclid`, `fbclid`, `msclkid`); None, gdy adres nie niesie informacji o kampanii."""
+def _parametry(uri: str) -> dict[str, list[str]]:
     try:
-        zapytanie = urlsplit(uri).query
+        return parse_qs(urlsplit(uri).query)
     except ValueError:
+        return {}
+
+
+def _wartosc(parametry: dict[str, list[str]], nazwa: str) -> str:
+    return (parametry.get(nazwa) or [""])[0].strip()
+
+
+def kampania(uri: str) -> str | None:
+    """Nazwa źródła kampanii z adresu wejścia: system reklamowy wskazany przez identyfikator kliknięcia (`gclid`, `fbclid`,
+    `msclkid`), a bez niego `utm_source` (przy płatnym `utm_medium` sprowadzony do nazwy systemu reklamowego, żeby kampania
+    nie rozpadała się na „Google Ads” i „google”), potem `utm_medium` i `utm_campaign`; None, gdy adres nie niesie informacji o kampanii.
+    """
+    parametry = _parametry(uri)
+    if not parametry:
         return None
-    if not zapytanie:
-        return None
-    parametry = parse_qs(zapytanie)
-    for nazwa in PARAMETRY_KAMPANII:
-        wartosc = (parametry.get(nazwa) or [""])[0].strip()
+    for nazwa, system in IDENTYFIKATORY_KLIKNIECIA:
+        if _wartosc(parametry, nazwa):
+            return system
+    zrodlo_utm = _wartosc(parametry, "utm_source")
+    if zrodlo_utm:
+        platne = _wartosc(parametry, "utm_medium").lower() in MEDIA_PLATNE
+        return (SYSTEMY_REKLAMOWE.get(zrodlo_utm.lower()) if platne else None) or zrodlo_utm[:60]
+    for nazwa in PARAMETRY_KAMPANII[1:]:
+        wartosc = _wartosc(parametry, nazwa)
         if wartosc:
             return wartosc[:60]
-    for nazwa, system in IDENTYFIKATORY_KLIKNIECIA:
-        if (parametry.get(nazwa) or [""])[0].strip():
-            return system
     return None
+
+
+def klik_reklamy(uri: str) -> bool:
+    """Czy adres wejścia ma identyfikator kliknięcia reklamy Google (`gclid`, `gbraid`, `wbraid`): ktoś naprawdę kliknął reklamę."""
+    parametry = _parametry(uri)
+    return any(_wartosc(parametry, nazwa) for nazwa, system in IDENTYFIKATORY_KLIKNIECIA if system == "Google Ads")
+
+
+def nazwa_kampanii(uri: str) -> str | None:
+    """Nazwa kampanii (`utm_campaign`) jako szczegół źródła; osobna od nazwy systemu reklamowego, żeby jedno źródło miało jedną pozycję."""
+    wartosc = _wartosc(_parametry(uri), "utm_campaign")
+    return wartosc[:60] or None
 
 
 def _aplikacja_android(odsylacz: str) -> tuple[str, str] | None:
