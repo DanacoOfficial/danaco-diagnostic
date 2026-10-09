@@ -6,6 +6,7 @@ dwa osobne katalogi, którym podmieniona `tozsamosc` przypisuje tę samą tożsa
 """
 
 import contextlib
+import io
 import json
 import os
 import shutil
@@ -282,6 +283,19 @@ class TestBrakuWyscigu(PodstawaAliasow):
             e.zapisz(str(self.a / "nowy.txt"), "treść".encode(), None)
         self.assertTrue((self.katalog / "a.stary" / "nowy.txt").exists())
         self.assertFalse((self.b / "nowy.txt").exists())
+
+    def test_zapis_w_miejscu_nie_idzie_przez_podmieniona_nazwe(self) -> None:
+        plik = self.a / "plik"
+        os.link(plik, self.katalog / "druga-nazwa")
+        wzor = os.stat(plik)
+        os.rename(plik, self.a / "plik.stary")
+        os.symlink(self.b / "plik", plik)
+        self.assertEqual(_kod(e._zapisz_obok, str(plik), io.BytesIO(b"x"), 1, wzor, "proba"), "plik-zmieniony")
+        os.unlink(plik)
+        os.mkfifo(plik)
+        self.assertEqual(_kod(e._zapisz_obok, str(plik), io.BytesIO(b"x"), 1, wzor, "proba"), "plik-zmieniony")
+        self.assertEqual((self.b / "plik").read_text(), "b")
+        self.assertEqual((self.a / "plik.stary").read_text(), "a")
 
     def test_nowy_katalog_powstaje_w_otwartym_katalogu(self) -> None:
         oryginal = e._katalog_lub_brak

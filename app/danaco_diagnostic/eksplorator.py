@@ -562,8 +562,14 @@ def _kopiuj_atrybuty_rozszerzone(zrodlo: str, deskryptor: int) -> None:
 
 def _zapisz_w_miejscu(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.stat_result) -> None:
     """Plik z więcej niż jednym twardym dowiązaniem jest zapisywany w tym samym i-węźle (podmiana przez `os.replace` zerwałaby
-    dowiązania i pozostałe nazwy widziałyby starą treść); kosztem jest brak atomowości przy awarii w trakcie zapisu."""
-    deskryptor = os.open(cel, os.O_WRONLY)
+    dowiązania i pozostałe nazwy widziałyby starą treść); kosztem jest brak atomowości przy awarii w trakcie zapisu.
+    Nazwa podmieniona po sprawdzeniu na dowiązanie, kolejkę FIFO albo urządzenie nie zostanie otwarta ani nie zablokuje zapisu."""
+    try:
+        deskryptor = os.open(cel, os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
+    except OSError as blad:
+        if blad.errno in (errno.ELOOP, errno.ENXIO):
+            raise BladPliku("plik-zmieniony", "Plik został w międzyczasie podmieniony. Otwórz go ponownie.") from blad
+        raise
     with os.fdopen(deskryptor, "r+b") as plik:
         aktualny = os.fstat(plik.fileno())
         if (aktualny.st_ino, aktualny.st_dev) != (wzor.st_ino, wzor.st_dev):
