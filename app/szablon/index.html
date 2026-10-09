@@ -14690,6 +14690,7 @@ function asystRysujWyborGlosu() {
   pole.replaceChildren(...lista.map((g) => h("option", { value: g.id }, g.nazwa)));
   pole.value = asystWybranyGlos();
   id("asystent-glos-wybor-wiersz").hidden = lista.length < 2;
+  asystUmiescOkno();
 }
 function asystZapamietajGlos(glos) {
   try { window.localStorage.setItem(KLUCZ_GLOSU, glos); } catch (_) { /* wybór obowiązuje do odświeżenia strony */ }

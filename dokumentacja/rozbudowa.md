@@ -326,7 +326,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | G | Opis i porządek usług oraz procesów (zgłoszenie 07.10 ok. 22:40): do czego służy, którego projektu dotyczy, jak ważna; grupowanie powtórzeń (np. dziesiątki procesów Chrome z sesji Claude jako jedna pozycja), oznaczanie pozostałości po zamkniętych sesjach z „Zakończ pozostałości” | wydane 08.10 (gałąź `funkcja-procesy-sesji`, trzy weryfikacje Opus; zakończenie tylko przy dowodzie końca sesji) |
 | L | Logowanie twarzą: rejestracja kluczem tego urządzenia (Windows Hello) zamiast menedżera haseł, pochodzenie klucza w profilu; decyzja właściciela 07.10: wymóg potwierdzenia tożsamości zostaje, właściciel usuwa stary klucz i dodaje urządzenie ponownie | na produkcji od 08.10 (`7fd6668`); właściciel usuwa stary klucz i dodaje urządzenie ponownie |
 | W | Właściwości plików i katalogów w eksploratorze (zgłoszenie właściciela 08.10: „funkcja ustawienia dla każdego katalogu/pliku z właściwościami i innymi opcjami zarządzania”): okno z zakładkami Ogólne (dane pliku, rozmiar katalogu i suma SHA-256 na żądanie), Uprawnienia (funkcja E), Operacje (nazwa, przeniesienie, kopiowanie, ZIP, kosz) i Historia | zbudowane w gałęzi `funkcja-wlasciwosci`; czeka na weryfikację Opus i scalenie |
-| H | Asystent Claude w diagnostyce (zgłoszenie właściciela 08.10): Claude Code na kontach właściciela, widzi to, co właściciel na ekranie (trasa, widok, zaznaczenie, skrót stanu), dwa tryby z jednym przełącznikiem: boczny panel rozmowy tekstowej oraz tryb głosowy z pływającym oknem kontekstu, zwijanym do znaczka bez tła (mikrofon → mowa na tekst, odpowiedź głosem po polsku, jak w Nexusie; wpis z 09.10 niżej); domyślnie tylko odczyt, naprawy jako zwykłe akcje z potwierdzeniem | zbudowane i scalone do `main` (`6f725ef`), testy jednostkowe i przeglądarkowe przechodzą; czeka na wydanie |
+| H | Asystent Claude w diagnostyce (zgłoszenie właściciela 08.10): Claude Code na kontach właściciela, widzi to, co właściciel na ekranie (trasa, widok, zaznaczenie, skrót stanu), dwa tryby z jednym przełącznikiem: boczny panel rozmowy tekstowej oraz tryb głosowy z pływającym oknem kontekstu, zwijanym do znaczka bez tła (mikrofon → mowa na tekst, odpowiedź głosem po polsku, jak w Nexusie; wpis z 09.10 niżej); domyślnie tylko odczyt, naprawy jako zwykłe akcje z potwierdzeniem | zbudowane i scalone do `main` (`6f725ef`); przebudowa (pełne uprawnienia, mowa Google, jedna forma) w gałęzi `funkcja-asystent-pelny`, niewydana |
 | 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | na produkcji (w `4b4b4a5`), poprawki po weryfikacji naniesione; „odblokuj Claude” celowo niezbudowane (hasło tylko z czatu); ponowne uruchomienie dysków sieciowych celowo niezbudowane (tylko diagnoza, patrz dziennik); po wydaniu właściciel zapamiętuje wzorzec na każdym serwerze |
 
 - 07.10.2026, funkcja 3 (gałąź `funkcja-uslugi`): zarządzanie usługami systemd ze strony (`zarzadzanie_uslugami.py`; akcje
@@ -722,4 +722,34 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   Chromium bierze z tekstu w HTML (zwykła wielkość liter), nie z `text-transform`, więc `aria-label` nie jest potrzebny; w wariancie
   kompaktowym logo leży w osi treści strony. Test: przemiatanie 1000–2000 px co 40 px bez asystenta i z panelem 320, 400 i 720 px,
   z najdłuższym napisem stanu i trzycyfrowymi plakietkami.
-
+- 09.10.2026, funkcja H (gałąź `funkcja-asystent-pelny`, start z `main` 79286a6, niewydana): przebudowa asystenta po zgłoszeniu właściciela („zły moduł głosowy,
+  czemu nie jak w Nexus 1.0 i głosy Google; asystent nie może nic ani naprawić, ani dokładnie zdiagnozować; dwa pływające znaczki, potrzebna jedna forma,
+  lepsza jest dolna”). Decyzje właściciela: asystent ma być jak właściciel (uprawnienia nieograniczone), konto z ustawień (`asystent.uzytkownik`, dziś `admin`), model
+  `claude-opus-5-5` z wysiłkiem `medium`, Code CLI według `danaco-code-cli-config`.
+  Zbudowane: (1) praca na koncie z ustawień z pełnymi narzędziami, `bypassPermissions`, `sudo` i SSH, bez piaskownicy; własna konfiguracja zarządzana podłączana na
+  `/etc/claude-code` tylko w jednostce asystenta (bez hooków i straży serwera), konfiguracja Claude Code w `dane/asystent`, MCP `danaco-programy`, instrukcja
+  „diagnozuj samodzielnie, napraw, zgłoś, przed nieodwracalnym zaczekaj na potwierdzenie”, dziennik poleceń zmieniających w dzienniku akcji, kroki pracy w panelu
+  i w głosie, limit 15 min. (2) Profil Code CLI z generatora (`app/asystent/konfiguracja-cli`: nakładka z uzasadnieniami, walidacja, lista kontrolna; `generuj.sh`
+  odtwarza wynik bez różnic); przypięcie `claude-produkcja` (przedsionek `claude-przedsionek`), bez pobierania nowych wersji. (3) Mowa jak w Nexusie:
+  Google Cloud (TTS Chirp 3 HD, STT) przez bibliotekę standardową z kluczem z pliku Nexusa, zapas lokalny (faster-whisper, Piper), wybór głosu, nazwy serwerów jako
+  podpowiedzi rozpoznawania; strona: wykrywanie mowy i ciszy, przerwanie głosem (barge-in), zdania odczytywane z wyprzedzeniem dwóch, krótki komunikat kroku,
+  wypełniacz „Odpowiem za moment.” raz na pytanie po 4,5 s, bez `speechSynthesis`. (4) Jedna forma na ekranie: ciemny pasek (uchwyt, „+”, pole, dyktowanie, rozmowa
+  głosowa) zwijany do pigułki, na telefonie u dołu na całą szerokość; panel boczny i okno głosowe zostają jako widoki rozmowy; załączniki (obrazy i pliki
+  tekstowe, `POST /api/asystent/plik`). (5) Testy: jednostkowe (2135 w całym programie) i przeglądarkowe (jedna forma, pasek, załączniki, dyktowanie, panel, tryby,
+  kontekst, przeciąganie, telefon 400 px, 1366 i 1920 px, rozmowa głosowa z atrapą mikrofonu, axe-core).
+  Usterki znalezione przez testy i naprawione: przeciąganie paska gubiło ruch po opuszczeniu go kursorem (nasłuch przeniesiony na dokument), menu „+” na telefonie
+  otwierało się poniżej ekranu, lista głosów ładowała się dopiero po starcie rozmowy, okno głosowe nie przeliczało położenia po zmianie wysokości (teraz
+  `ResizeObserver`), rozmowa przerwana w czasie czytania nie kończyła się jednym kliknięciem (kliknięcie przerywa czytanie, drugie kończy rozmowę).
+  Próby na żywo (usługa próbna z kodem gałęzi, prawdziwy Claude Code, prawdziwy Google, Chromium z plikiem jako mikrofonem): pytanie głosowe „Ile wolnego miejsca jest
+  na dysku głównym serwera danaco-nexus?” — koniec wypowiedzi do pierwszego dźwięku 5,7 s (0,7 s wykrycie ciszy, 1,0 s rozpoznanie, 3,6 s do pierwszego kroku Claude,
+  0,4 s synteza), odpowiedź z liczbami odczytana zdanie po zdaniu; pytanie tekstowe z załącznikiem (dziennik) o usłudze próbnej z błędnym `ExecStart`: diagnoza,
+  naprawa (`sed`, `daemon-reload`, `start`), sprawdzenie skutku i podsumowanie w 33 s, wpisy w dzienniku akcji; jednostka próbna i usługa próbna usunięte.
+  Pomiary Google z tego serwera: lista głosów 0,13 s, synteza zdania 0,4–1,0 s, rozpoznanie 7 s nagrania 1,6 s.
+  Odstępstwa od wzorca `danaco-code-cli-config` (skutki pełnych uprawnień, w `kontrola/raport.md` jako BRAK: U01, U02, U05, U06, S01, S04): tryb `bypassPermissions`
+  bez `disableBypassPermissionsMode`, brak odmów sekretów i `sudo`, brak piaskownicy i zakazu sieci, brak `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`; konto asystenta ma
+  własny katalog domowy, więc `HOME` jest kontem, nie katalogiem dzierżawcy; zamiast `--input-format stream-json` i `interrupt` zatrzymanie to zatrzymanie jednostki;
+  zdarzenia narzędzi czytane są ze strumienia, bez hooka dziennika zdarzeń; MCP bez `alwaysLoad`; zamiast maskowania `bwrap` izolacja od `/etc/claude-code`
+  serwera przez `BindReadOnlyPaths`.
+  Do zrobienia poza tą gałęzią (decyzje właściciela): brama Caddy (`danaco-serwer-config`) potrzebuje limitu treści co najmniej 5 MB dla `/api/asystent/plik`
+  (bez niego pliki powyżej 64 KB są odrzucane); instalator dopisuje pole `asystent` do żywych ustawień przy wydaniu (nic nie zmieniano w żywych ustawieniach);
+  znaczące dla wydania: kod asystenta działa na koncie `admin`, więc zmiany w jego uprawnieniach to zmiana ustawienia `asystent.uzytkownik`.
