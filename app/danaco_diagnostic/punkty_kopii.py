@@ -2,8 +2,11 @@
 
 Operacje działają jak reszta eksploratora (`danaco-diagnostic pliki <operacja> -`, jako root, parametry w pierwszym wierszu wejścia),
 czyli poza piaskownicą usługi, gdzie `veeamconfig` widzi swoje gniazdo. Z agenta Veeam używane są wyłącznie `backup list`, `point list`
-i `point mount` (`wywolaj_veeamconfig` odmawia każdego innego polecenia); dane z punktu czyta się jak zwykły katalog, bez
-`point restore`, który nadpisywałby woluminy. Punkt jest montowany w jednym katalogu (`montaz`), na serwer najwyżej jeden naraz.
+i `point mount`, a do zamknięcia montowania `session list` i `session stop` wyłącznie sesji typu Mount (`wywolaj_veeamconfig` odmawia
+każdego innego polecenia); dane z punktu czyta się jak zwykły katalog, bez `point restore`, który nadpisywałby woluminy. Punkt jest
+montowany w jednym katalogu (`montaz`), na serwer najwyżej jeden naraz. Agent montuje w nim całe drzewo systemu jak `/` (z woluminami
+`boot`, `danaco` itd. jako podmontowaniami) z prawem zapisu, więc moduł przemontowuje każde z tych montowań tylko do odczytu.
+Samo `umount` nie kończy sesji montowania (zostają FUSE w `/tmp/veeamflr` i urządzenia pętli), dlatego odmontowanie zamyka też sesję.
 
 Stan montowania leży w rejestrze obok katalogu montażu; czas ostatniej czynności w punkcie to czas modyfikacji osobnego pliku, bo
 dotyka go każda operacja przeglądania, a rejestr zmienia się tylko przy montowaniu i odmontowaniu. Czynności na punkcie trzymają
@@ -45,7 +48,11 @@ ODCZYT_W_PUNKCIE = frozenset({"lista", "tekst", "pobierz", "szukaj", "wlasciwosc
 # Operacje, które nie podążają za dowiązaniem na końcu ścieżki (opisują sam wpis albo kopiują go jako dowiązanie).
 BEZ_PODAZANIA_ZA_DOWIAZANIEM = frozenset({"wlasciwosci-odczyt", "kopiuj"})
 OPERACJE_Z_WYNIKIEM_KOPII = frozenset({"lista", "tekst", "wlasciwosci-odczyt"})
-POLECENIA_VEEAMCONFIG = frozenset({("backup", "list"), ("point", "list"), ("point", "mount")})
+POLECENIA_VEEAMCONFIG = frozenset({("backup", "list"), ("point", "list"), ("point", "mount"), ("session", "list"), ("session", "stop")})
+# `session stop` (decyzja właściciela z 09.10) tylko w postaci `session stop --id <id>` i tylko dla sesji typu Mount.
+TYP_SESJI_MONTOWANIA = "Mount"
+STAN_SESJI_TRWA = "Running"
+WZORZEC_SESJI_MONTOWANIA = re.compile(r"Session ID:\s*\[?\{?([0-9a-fA-F-]{36})")
 PROGRAM = "veeamconfig"
 NAZWA_KATALOGU = "punkty-kopii"
 KATALOG_MONTAZU = "montaz"
@@ -55,6 +62,7 @@ PLIK_ZAMKA = "montowanie.zamek"
 # Agent łączy się z repozytorium w chmurze i otwiera obraz dysku; nieudane montowanie na danaco-nexus trwało 20 s.
 LIMIT_MONTOWANIA_S = 300.0
 LIMIT_ODMONTOWANIA_S = 60.0
+LIMIT_POLECENIA_AGENTA_S = 60.0
 # Punkt zajmuje agenta Veeam (połączenie z repozytorium, pamięć podręczna zapisów). Kwadrans bez żadnej czynności w punkcie to dłużej niż
 # przerwa między kliknięciami przy przeglądaniu, a krótko wobec czasu, który montowanie mogłoby po cichu trzymać zasoby.
 BEZCZYNNOSC_S = 900
@@ -66,6 +74,8 @@ BITY_SPECJALNE = stat.S_ISUID | stat.S_ISGID
 # nadrzędne którejś z nich podmienia plik krytyczny tak samo jak przywrócenie samego pliku.
 PRZYKLADY_KRYTYCZNYCH = ("/etc/sudoers", "/etc/sudoers.d/x", "/etc/ssh/sshd_config", "/etc/ssh/sshd_config.d/x", "/etc/fstab", "/etc/caddy/x",
                          "/etc/systemd/system/x.service")
+STAN_MONTOWANIA = "montowanie"
+STAN_ZAMONTOWANY = "zamontowany"
 KOMUNIKAT_NIEZAMONTOWANY = "Ten punkt kopii nie jest już zamontowany (odmontowano go po bezczynności). Zamontuj go ponownie."
 
 Wykonawca = Callable[[list[str], float], tuple[int, str]]
@@ -101,12 +111,22 @@ class Miejsca:
 
 # --- agent Veeam ---------------------------------------------------------------------------------------------------
 
+def _zabronione(argv: list[str]) -> BladPliku:
+    return BladPliku("polecenie-zabronione", f"Polecenie agenta kopii „{' '.join(argv[1:3])}” jest zabronione na tej stronie.")
+
+
 def wywolaj_veeamconfig(argv: list[str], czas_s: float) -> tuple[int, str]:
-    """Jedyne miejsce, z którego ten moduł uruchamia agenta. Dozwolone są tylko polecenia odczytu listy i `point mount`; zmieniające
-    kopie, zadania i repozytorium (m.in. `point restore`, `backup restore`, `backup delete`, `job start`, `session stop`, `mode reset`) są
-    odrzucane tutaj, niezależnie od tego, kto wywołał funkcję."""
+    """Jedyne miejsce, z którego ten moduł uruchamia agenta. Dozwolone są odczyty list, `point mount` i `session stop --id` sesji typu Mount
+    (typ sprawdzany w `session list` tuż przed zatrzymaniem); zmieniające kopie, zadania i repozytorium (m.in. `point restore`, `backup restore`,
+    `backup delete`, `job start`, `mode reset`) oraz zatrzymanie każdej innej sesji są odrzucane tutaj, niezależnie od tego, kto wywołał funkcję."""
     if argv[0] != PROGRAM or tuple(argv[1:3]) not in POLECENIA_VEEAMCONFIG:
-        raise BladPliku("polecenie-zabronione", f"Polecenie agenta kopii „{' '.join(argv[1:3])}” jest zabronione na tej stronie.")
+        raise _zabronione(argv)
+    if tuple(argv[1:3]) == ("session", "stop"):
+        if len(argv) != 5 or argv[3] != "--id" or kopie.identyfikator(argv[4]) != argv[4]:
+            raise _zabronione(argv)
+        sesja = next((w for w in _sesje(wywolaj_veeamconfig) if w["id"] == argv[4]), None)
+        if sesja is None or sesja["typ"] != TYP_SESJI_MONTOWANIA:
+            raise _zabronione(argv)
     sciezka = shutil.which(PROGRAM, path=SRODOWISKO_POLECEN["PATH"])
     if sciezka is None:
         raise BladPliku("brak-agenta", "Na tym serwerze nie ma agenta kopii Veeam.")
@@ -127,14 +147,47 @@ def _punkty(wykonaj: Wykonawca) -> list[dict[str, Any]]:
     return punkty
 
 
+def _sesje(wykonaj: Wykonawca) -> list[dict[str, str]]:
+    """Sesje agenta z `session list`: identyfikator, typ i stan."""
+    kod, tekst = wykonaj([PROGRAM, "session", "list"], LIMIT_POLECENIA_AGENTA_S)
+    if kod != 0:
+        raise BladPliku("agent-niedostepny", "Agent kopii Veeam nie podał listy sesji.")
+    wynik = []
+    for wiersz in kopie._tabela(tekst):
+        identyfikator = kopie.identyfikator(wiersz.get("ID"))
+        if identyfikator is not None:
+            wynik.append({"id": identyfikator, "typ": (wiersz.get("Type") or "").strip(), "stan": (wiersz.get("State") or "").strip()})
+    return wynik
+
+
+def _trwajace_sesje_montowania(wykonaj: Wykonawca) -> list[str]:
+    return [s["id"] for s in _sesje(wykonaj) if s["typ"] == TYP_SESJI_MONTOWANIA and s["stan"] == STAN_SESJI_TRWA]
+
+
+def _zamknij_sesje(wykonaj: Wykonawca, sesje: list[str]) -> None:
+    """Zatrzymuje trwające sesje montowania z listy (zwalnia FUSE i urządzenia pętli agenta); zakończone pomija."""
+    if not sesje:
+        return
+    trwajace = set(_trwajace_sesje_montowania(wykonaj))
+    for sesja in sesje:
+        if sesja in trwajace:
+            kod, tekst = wykonaj([PROGRAM, "session", "stop", "--id", sesja], LIMIT_POLECENIA_AGENTA_S)
+            if kod != 0:
+                raise BladPliku("odmontowanie-nieudane", f"Agent Veeam nie zamknął sesji montowania: {_pierwszy_wiersz(tekst)}")
+
+
+def _pierwszy_wiersz(tekst: str) -> str:
+    wiersze = [w.strip() for w in tekst.splitlines() if w.strip()]
+    return (wiersze[0] if wiersze else "brak komunikatu")[:MAKS_ZNAKOW_KOMUNIKATU]
+
+
 def _blad_montowania(tekst: str) -> BladPliku:
     niezgodnosc = WZORZEC_NIEZGODNOSCI_FUSE.search(tekst)
     if niezgodnosc:
         mamy, oczekiwana = (f"{int(w) // 100}.{int(w) % 100}" for w in niezgodnosc.groups())
         return BladPliku("fuse-niezgodny", f"Agent Veeam nie zamontuje punktu: serwer ma bibliotekę FUSE w wersji {mamy}, a agent oczekuje {oczekiwana}. "
                          "Potrzebna jest zgodna biblioteka FUSE dla agenta Veeam; do tego czasu punktu nie da się przeglądać.")
-    wiersze = [w.strip() for w in tekst.splitlines() if w.strip()]
-    return BladPliku("blad-montowania", f"Agent Veeam nie zamontował punktu: {(wiersze[0] if wiersze else 'brak komunikatu')[:MAKS_ZNAKOW_KOMUNIKATU]}")
+    return BladPliku("blad-montowania", f"Agent Veeam nie zamontował punktu: {_pierwszy_wiersz(tekst)}")
 
 
 # --- montowania w systemie -----------------------------------------------------------------------------------------
@@ -143,23 +196,32 @@ def _w_katalogu(sciezka: str, katalog: str) -> bool:
     return sciezka == katalog or sciezka.startswith(katalog.rstrip("/") + "/")
 
 
-def _montowania_pod(katalog: str) -> list[str]:
-    """Punkty montowania leżące w katalogu (łącznie z nim), od najgłębszego, odczytane z /proc/self/mountinfo."""
-    punkty = []
+def _montowania_z_opcjami(katalog: str) -> list[tuple[str, str]]:
+    """Montowania w katalogu (łącznie z nim) z opcjami montowania, w kolejności /proc/self/mountinfo (rodzic przed dzieckiem)."""
+    wynik = []
     try:
         with open("/proc/self/mountinfo", encoding="utf-8", errors="replace") as plik:
             for wiersz in plik:
                 pola = wiersz.split()
-                if len(pola) >= 5 and _w_katalogu(punkt := _odkoduj_montowanie(pola[4]), katalog):
-                    punkty.append(punkt)
+                if len(pola) >= 6 and _w_katalogu(punkt := _odkoduj_montowanie(pola[4]), katalog):
+                    wynik.append((punkt, pola[5]))
     except OSError:
         return []
-    return sorted(set(punkty), key=len, reverse=True)
+    return wynik
+
+
+def _montowania_pod(katalog: str) -> list[str]:
+    """Punkty montowania w katalogu (łącznie z nim), od najgłębszego. Punkt zamontowany na innym (agent montuje drzewo kopii wprost
+    na osłonie katalogu montażu) występuje tyle razy, ile montowań leży w tym miejscu, w kolejności od spodu."""
+    return sorted((punkt for punkt, _ in _montowania_z_opcjami(katalog)), key=len, reverse=True)
 
 
 def _montowania_punktu(miejsca: Miejsca) -> list[str]:
-    """Montowania samego punktu: wszystko pod katalogiem montażu oprócz niego samego (jego własne montowanie to tylko osłona)."""
-    return [m for m in _montowania_pod(miejsca.korzen) if m != miejsca.korzen]
+    """Montowania samego punktu: wszystko w katalogu montażu bez osłony (pierwszego montowania w samym katalogu)."""
+    montowania = _montowania_pod(miejsca.korzen)
+    if miejsca.korzen in montowania:
+        montowania.remove(miejsca.korzen)
+    return montowania
 
 
 def _wydziel_katalog_montazu(miejsca: Miejsca) -> None:
@@ -176,6 +238,23 @@ def _wydziel_katalog_montazu(miejsca: Miejsca) -> None:
             raise BladPliku("blad-montowania", "Nie udało się przygotować katalogu na kopię.")
 
 
+def _tylko_do_odczytu(miejsca: Miejsca) -> None:
+    """Przemontowuje każde montowanie punktu tylko do odczytu (`remount,bind,ro` zmienia flagę tego montowania, nie system plików)
+    i sprawdza wynik w mountinfo. Agent montuje kopię z prawem zapisu, a ochrona ścieżek w module nie obejmuje programów spoza strony."""
+    for punkt in sorted(set(_montowania_punktu(miejsca)), key=len):
+        try:
+            wynik = subprocess.run(["mount", "-o", "remount,bind,ro", "--", punkt], capture_output=True, timeout=LIMIT_ODMONTOWANIA_S, check=False,
+                                   env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired) as blad:
+            raise BladPliku("blad-montowania", "Nie udało się ustawić kopii tylko do odczytu.") from blad
+        if wynik.returncode != 0:
+            raise BladPliku("blad-montowania", "Nie udało się ustawić kopii tylko do odczytu.")
+    montowania = _montowania_z_opcjami(miejsca.korzen)
+    oslona = next((i for i, (punkt, _) in enumerate(montowania) if punkt == miejsca.korzen), None)
+    if any(i != oslona and "ro" not in opcje.split(",") for i, (_, opcje) in enumerate(montowania)):
+        raise BladPliku("blad-montowania", "Nie udało się ustawić kopii tylko do odczytu.")
+
+
 def _umount(punkt: str, leniwie: bool) -> int:
     try:
         return subprocess.run(["umount", *(["-l"] if leniwie else []), "--", punkt], capture_output=True, timeout=LIMIT_ODMONTOWANIA_S, check=False,
@@ -185,10 +264,15 @@ def _umount(punkt: str, leniwie: bool) -> int:
 
 
 def _odmontuj_wszystko(miejsca: Miejsca) -> None:
-    """Odmontowuje wszystko pod katalogiem montażu; zajęty punkt montowania odłącza się leniwie dopiero po nieudanej zwykłej próbie."""
-    for punkt in _montowania_pod(miejsca.korzen):
-        if _umount(punkt, leniwie=False) != 0:
-            _umount(punkt, leniwie=True)
+    """Odmontowuje wszystko pod katalogiem montażu (także montowania ułożone jedno na drugim); zajęty punkt montowania odłącza się
+    leniwie dopiero po nieudanej zwykłej próbie."""
+    for _ in range(3):
+        montowania = _montowania_pod(miejsca.korzen)
+        if not montowania:
+            return
+        for punkt in montowania:
+            if _umount(punkt, leniwie=False) != 0:
+                _umount(punkt, leniwie=True)
     if _montowania_pod(miejsca.korzen):
         raise BladPliku("odmontowanie-nieudane", "Nie udało się odmontować punktu kopii. Spróbuj jeszcze raz za chwilę.")
 
@@ -244,9 +328,10 @@ def _ostatnia_czynnosc(miejsca: Miejsca, wpis: dict[str, Any]) -> float:
 
 
 def _zamontowany(miejsca: Miejsca) -> dict[str, Any] | None:
-    """Wpis rejestru, o ile punkt faktycznie jest zamontowany; rejestr bez montowania w systemie uchodzi za nieaktualny."""
+    """Wpis rejestru, o ile punkt faktycznie jest zamontowany i ustawiony tylko do odczytu; rejestr bez montowania w systemie albo
+    z przerwanego montowania uchodzi za nieaktualny."""
     wpis = _odczytaj_rejestr(miejsca)
-    return wpis if wpis is not None and _montowania_punktu(miejsca) else None
+    return wpis if wpis is not None and wpis.get("stan") == STAN_ZAMONTOWANY and _montowania_punktu(miejsca) else None
 
 
 def _iso(czas: float) -> str:
@@ -279,7 +364,14 @@ def stan(miejsca: Miejsca) -> dict[str, Any]:
         return _stan_punktu(miejsca, _zamontowany(miejsca))
 
 
-def montuj(miejsca: Miejsca, parametry: dict[str, Any], wykonaj: Wykonawca = wywolaj_veeamconfig) -> dict[str, Any]:
+def _agent(wykonaj: Wykonawca | None) -> Wykonawca:
+    return wykonaj if wykonaj is not None else wywolaj_veeamconfig
+
+
+def montuj(miejsca: Miejsca, parametry: dict[str, Any], wykonaj: Wykonawca | None = None) -> dict[str, Any]:
+    """Montuje punkt: przed wywołaniem agenta zapisuje w rejestrze trwające sesje montowania (żeby po przerwanym montowaniu sprzątanie
+    zamknęło tylko nową sesję), po nim przemontowuje drzewo tylko do odczytu i dopiero wtedy udostępnia punkt operacjom."""
+    wykonaj = _agent(wykonaj)
     id_punktu = kopie.identyfikator(parametry["id"]) if isinstance(parametry.get("id"), str) else None
     if id_punktu is None:
         raise BladPliku("dane-niepoprawne", "Niepoprawny identyfikator punktu przywracania.")
@@ -290,40 +382,55 @@ def montuj(miejsca: Miejsca, parametry: dict[str, Any], wykonaj: Wykonawca = wyw
                 raise BladPliku("inny-punkt-zamontowany", "Na tym serwerze jest już zamontowany inny punkt kopii. Odmontuj go, żeby zamontować ten.")
             _dotknij(miejsca)
             return {"status": "zamontowany", **_stan_punktu(miejsca, wpis)}
-        _usun_rejestr(miejsca)
         punkt = next((p for p in _punkty(wykonaj) if p["id"] == id_punktu), None)
         if punkt is None:
             raise BladPliku("nie-ma-punktu", "Takiego punktu przywracania już nie ma. Odśwież listę.")
         if punkt["uszkodzony"]:
             raise BladPliku("punkt-uszkodzony", "Ten punkt przywracania jest oznaczony jako uszkodzony, więc nie można go zamontować.")
-        _odmontuj_wszystko(miejsca)
+        _zwolnij(miejsca, _odczytaj_rejestr(miejsca), wykonaj)
         miejsca.montaz.mkdir(parents=True, exist_ok=True)
         miejsca.montaz.chmod(0o700)
+        nowy = {"id": id_punktu, "kopia": punkt["kopia"], "zadanie": punkt["zadanie"], "utworzono": punkt["utworzono"], "rodzaj": punkt["rodzaj"],
+                "zamontowano": time.time(), "stan": STAN_MONTOWANIA, "sesje_przed": _trwajace_sesje_montowania(wykonaj), "sesja": None}
+        zapisz_atomowo(miejsca.rejestr, json.dumps(nowy, ensure_ascii=False), 0o600)
         poczatek = time.monotonic()
         try:
             _wydziel_katalog_montazu(miejsca)
             kod, tekst = wykonaj([PROGRAM, "point", "mount", "--id", id_punktu, "--mountDir", str(miejsca.montaz)], LIMIT_MONTOWANIA_S)
-            blad = None if kod == 0 and _montowania_punktu(miejsca) else (
-                _blad_montowania(tekst) if kod != 0 else BladPliku("blad-montowania", "Agent Veeam nie zgłosił błędu, ale nic nie zostało zamontowane."))
-        except BladPliku as wyjatek:
-            blad = wyjatek
-        if blad is not None:
+            sesja = WZORZEC_SESJI_MONTOWANIA.search(tekst)
+            nowy["sesja"] = sesja.group(1).lower() if sesja else None
+            if kod != 0:
+                raise _blad_montowania(tekst)
+            if not _montowania_punktu(miejsca):
+                raise BladPliku("blad-montowania", "Agent Veeam nie zgłosił błędu, ale nic nie zostało zamontowane.")
+            _tylko_do_odczytu(miejsca)
+        except BladPliku:
             with contextlib.suppress(BladPliku):
-                _odmontuj_wszystko(miejsca)
-            with contextlib.suppress(OSError):
-                miejsca.montaz.rmdir()
-            raise blad
-        nowy = {"id": id_punktu, "kopia": punkt["kopia"], "zadanie": punkt["zadanie"], "utworzono": punkt["utworzono"], "rodzaj": punkt["rodzaj"],
-                "zamontowano": time.time()}
+                _zwolnij(miejsca, nowy, wykonaj)
+            raise
+        nowy["stan"] = STAN_ZAMONTOWANY
         zapisz_atomowo(miejsca.rejestr, json.dumps(nowy, ensure_ascii=False), 0o600)
         _dotknij(miejsca)
         return {"status": "zamontowano", "czas_montowania_s": round(time.monotonic() - poczatek, 1), **_stan_punktu(miejsca, nowy)}
 
 
-def _zwolnij(miejsca: Miejsca) -> None:
-    """Odmontowuje wszystko i usuwa puste katalogi po montowaniu. Katalogi usuwa się pojedynczo `rmdir` (bez rekursywnego kasowania):
+def _sesje_do_zamkniecia(wpis: dict[str, Any] | None, wykonaj: Wykonawca) -> list[str]:
+    """Sesja montowania z rejestru, a gdy jej nie znamy (montowanie przerwane przed odpowiedzią agenta), każda trwająca sesja
+    montowania, której nie było przed montowaniem."""
+    if wpis is None:
+        return []
+    if isinstance(wpis.get("sesja"), str):
+        return [wpis["sesja"]]
+    przed = set(wpis.get("sesje_przed") or [])
+    return [s for s in _trwajace_sesje_montowania(wykonaj) if s not in przed]
+
+
+def _zwolnij(miejsca: Miejsca, wpis: dict[str, Any] | None, wykonaj: Wykonawca) -> None:
+    """Odmontowuje wszystko, zamyka sesję montowania agenta i usuwa puste katalogi po montowaniu. Rejestr znika dopiero po zamknięciu
+    sesji, więc nieudane zamknięcie ponowi następne sprzątanie. Katalogi usuwa się pojedynczo `rmdir` (bez rekursywnego kasowania):
     pusty katalog znika, a niepusty albo wciąż zamontowany zostaje."""
     _odmontuj_wszystko(miejsca)
+    _zamknij_sesje(wykonaj, _sesje_do_zamkniecia(wpis, wykonaj))
     _usun_rejestr(miejsca)
     for katalog, podkatalogi, _ in os.walk(miejsca.montaz, topdown=False):
         for podkatalog in podkatalogi:
@@ -333,12 +440,12 @@ def _zwolnij(miejsca: Miejsca) -> None:
         miejsca.montaz.rmdir()
 
 
-def odmontuj(miejsca: Miejsca) -> dict[str, Any]:
+def odmontuj(miejsca: Miejsca, wykonaj: Wykonawca | None = None) -> dict[str, Any]:
     if not miejsca.baza.is_dir():
         return {"status": "nie-bylo", "punkt": None, "utworzono": None}
     with _zamek(miejsca, wylaczny=True):
         wpis = _odczytaj_rejestr(miejsca)
-        _zwolnij(miejsca)
+        _zwolnij(miejsca, wpis, _agent(wykonaj))
     return {"status": "odmontowano" if wpis is not None else "nie-bylo", "punkt": wpis["id"] if wpis else None, "utworzono": wpis.get("utworzono") if wpis else None}
 
 
@@ -348,9 +455,9 @@ def wymaga_sprzatania(ustawienia: Ustawienia) -> bool:
     return miejsca.rejestr.exists() or miejsca.montaz.exists()
 
 
-def sprzatnij(miejsca: Miejsca, teraz: float | None = None) -> dict[str, Any]:
-    """Odmontowuje punkt po `BEZCZYNNOSC_S` bez czynności, a także montowanie bez rejestru (po przerwanym montowaniu) i rejestr bez montowania.
-    Gdy na punkcie trwa operacja (zamek wspólny), sprzątanie czeka na następny przebieg."""
+def sprzatnij(miejsca: Miejsca, teraz: float | None = None, wykonaj: Wykonawca | None = None) -> dict[str, Any]:
+    """Odmontowuje punkt po `BEZCZYNNOSC_S` bez czynności, a od razu montowanie przerwane (rejestr w stanie montowania bez trwającej
+    operacji), montowanie bez rejestru i rejestr bez montowania. Gdy na punkcie trwa operacja (zamek), sprzątanie czeka na następny przebieg."""
     teraz = time.time() if teraz is None else teraz
     if not miejsca.baza.is_dir():
         return {"odmontowano": False}
@@ -358,11 +465,12 @@ def sprzatnij(miejsca: Miejsca, teraz: float | None = None) -> dict[str, Any]:
         with _zamek(miejsca, wylaczny=True):
             wpis = _odczytaj_rejestr(miejsca)
             zamontowane = bool(_montowania_punktu(miejsca))
-            if wpis is not None and zamontowane and teraz - _ostatnia_czynnosc(miejsca, wpis) < BEZCZYNNOSC_S:
+            if (wpis is not None and wpis.get("stan") == STAN_ZAMONTOWANY and zamontowane
+                    and teraz - _ostatnia_czynnosc(miejsca, wpis) < BEZCZYNNOSC_S):
                 return {"odmontowano": False}
             if wpis is None and not _montowania_pod(miejsca.korzen):
                 return {"odmontowano": False}
-            _zwolnij(miejsca)
+            _zwolnij(miejsca, wpis, _agent(wykonaj))
             return {"odmontowano": zamontowane, "punkt": wpis["id"] if wpis else None, "utworzono": wpis.get("utworzono") if wpis else None, "powod": "bezczynnosc"}
     except BladPliku as blad:
         if blad.kod == "punkt-zajety":
@@ -408,31 +516,36 @@ def _wolumin_i_reszta(miejsca: Miejsca, rzeczywista: str) -> tuple[str, str]:
 
 
 def zywa_sciezka(miejsca: Miejsca, rzeczywista: str) -> str | None:
-    """Gdzie na tym serwerze leży odpowiednik ścieżki z punktu. Agent montuje każdy wolumin w osobnym podkatalogu o nazwie urządzenia
-    (np. `md5`); odpowiednik to punkt montowania całego systemu plików tego urządzenia. Gdy ten sam system plików jest zamontowany pod kilkoma
-    nazwami (na danaco-nexus `/danaco` i `/danaco-nexus`), wybierana jest dłuższa: tylko pod nią działa ochrona katalogów usług i projektów
-    eksploratora. Gdy odpowiednika nie da się ustalić, wynik to `None` i miejsce przywrócenia wskazuje właściciel."""
-    wolumin, reszta = _wolumin_i_reszta(miejsca, rzeczywista)
-    if not reszta:
+    """Gdzie na tym serwerze leży odpowiednik ścieżki z punktu. Agent montuje całe drzewo systemu jak `/`, więc odpowiednikiem jest
+    ta sama ścieżka bezwzględna. Gdy ten sam system plików jest zamontowany pod kilkoma nazwami (na danaco-nexus `/danaco`
+    i `/danaco-nexus`), wybierana jest dłuższa: tylko pod nią działa ochrona katalogów usług i projektów eksploratora."""
+    wzgledna = os.path.relpath(rzeczywista, miejsca.korzen)
+    if wzgledna == "." or wzgledna.startswith(".."):
         return None
-    punkty: dict[str, str] = {}
+    zywa = "/" + wzgledna
+    montowania: list[tuple[str, str, str]] = []
     try:
         with open("/proc/self/mountinfo", encoding="utf-8", errors="replace") as plik:
             for wiersz in plik:
-                przed, _, po = wiersz.partition(" - ")
-                pola, dalej = przed.split(), po.split()
-                if len(pola) < 5 or len(dalej) < 2 or pola[3] != "/" or not dalej[1].startswith("/dev/"):
+                pola = wiersz.split()
+                if len(pola) < 5:
                     continue
                 punkt = _odkoduj_montowanie(pola[4])
-                if _w_katalogu(punkt, str(miejsca.baza)) or _w_katalogu(punkt, os.path.realpath(miejsca.baza)):
-                    continue
-                for nazwa in {os.path.basename(dalej[1]), os.path.basename(os.path.realpath(dalej[1]))}:
-                    if nazwa not in punkty or len(punkt) > len(punkty[nazwa]):
-                        punkty[nazwa] = punkt
+                if not (_w_katalogu(punkt, str(miejsca.baza)) or _w_katalogu(punkt, os.path.realpath(miejsca.baza))):
+                    montowania.append((pola[2], _odkoduj_montowanie(pola[3]), punkt))
     except OSError:
         return None
-    korzen = punkty.get(wolumin)
-    return os.path.normpath(os.path.join(korzen, reszta)) if korzen else None
+    zawierajace = [m for m in montowania if _w_katalogu(zywa, m[2])]
+    if not zawierajace:
+        return None
+    urzadzenie, korzen, punkt = max(zawierajace, key=lambda m: len(m[2]))
+    reszta = os.path.relpath(zywa, punkt)
+    aliasy = [m[2] for m in montowania if m[0] == urzadzenie and m[1] == korzen and m[2] != punkt]
+    # Inna nazwa pasuje tylko wtedy, gdy nie przesłania jej w tym miejscu głębsze montowanie (wtedy pod aliasem jest co innego).
+    aliasy = [a for a in aliasy if not any(m[2] != a and _w_katalogu(m[2], a) and _w_katalogu(os.path.normpath(os.path.join(a, reszta)), m[2])
+                                           for m in montowania)]
+    wybrany = max([punkt, *aliasy], key=len)
+    return os.path.normpath(os.path.join(wybrany, reszta))
 
 
 # --- wykonawca: ochrona punktu ----------------------------------------------------------------------------------------
@@ -500,8 +613,8 @@ def _zrodlo_przywracania(miejsca: Miejsca, parametry: dict[str, Any]) -> tuple[s
     if not miejsca.zawiera(zrodlo):
         raise BladPliku("poza-punktem", "Przywrócić można tylko wpis z zamontowanego punktu kopii.")
     rzeczywiste = _wymagaj_w_punkcie(miejsca, zrodlo, podazaj=False)
-    if not _wolumin_i_reszta(miejsca, rzeczywiste)[1]:
-        raise BladPliku("caly-wolumin", "Całego woluminu nie da się przywrócić ze strony. Wybierz plik albo katalog w środku.")
+    if not _wolumin_i_reszta(miejsca, rzeczywiste)[1] or rzeczywiste in _montowania_punktu(miejsca):
+        raise BladPliku("caly-wolumin", "Całego woluminu ani katalogu najwyższego poziomu nie da się przywrócić ze strony. Wybierz plik albo katalog w środku.")
     try:
         return zrodlo, rzeczywiste, os.lstat(zrodlo)
     except OSError as blad:

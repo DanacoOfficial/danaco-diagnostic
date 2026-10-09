@@ -829,23 +829,30 @@ Backup od ponad 36 h; nieudana ostatnia próba daje ostrzeżenie z opisem błęd
 - Lista punktów przywracania (`backup list`, `point list`) jest w sekcji kopii każdego serwera; strona pokazuje datę, rodzaj, stan
   (uszkodzony punkt nie da się zamontować) i uwagę o retencji („dziś dostępny 1 punkt; po 14 dniach będzie ich 14”, retencja z `job info`).
 - „Przeglądaj” montuje punkt (`veeamconfig point mount`) w katalogu `dane/punkty-kopii/montaz` i otwiera go w zwykłym eksploratorze,
-  oznaczonym jako „kopia z <data>”: tylko odczyt (zapis, zmiana nazwy, usunięcie, wysyłanie, przenoszenie i zmiana uprawnień są odrzucane
+  oznaczonym jako „kopia z <data>”. Agent montuje całe drzewo systemu jak `/` (plik `/etc/hostname` jest w `montaz/etc/hostname`),
+  z woluminami `boot`, `danaco` itd. jako podmontowaniami i z prawem zapisu, więc program przemontowuje każde z nich tylko do odczytu
+  (`mount -o remount,bind,ro`, sprawdzane w mountinfo) zanim udostępni punkt. Tylko odczyt (zapis, zmiana nazwy, usunięcie, wysyłanie, przenoszenie i zmiana uprawnień są odrzucane
   w `punkty_kopii.wykonawca`), dowiązania wskazujące poza punkt nie są otwierane. Na serwer najwyżej jeden punkt; kolejny wymaga odmontowania.
   Punkt odmontowuje się przyciskiem, sam po 15 minutach bez czynności (stała `BEZCZYNNOSC_S`; pętla usługi sprawdza co minutę,
   także po restarcie usługi) i przy zatrzymaniu usługi. Ochrona obejmuje też ścieżki prowadzące do punktu przez dowiązanie spoza niego. Katalog montażu jest własnym, prywatnym montowaniem, żeby punkt nie propagował się pod inną nazwą tego samego
   dysku (`/danaco` obok `/danaco-nexus`). Montowanie, odmontowanie (także automatyczne) i przywrócenie są w dzienniku akcji.
 - „Przywróć” (przy wpisie w podglądzie kopii, w widoku pliku i w oknie Właściwości, zakładka Operacje) otwiera okno: co, skąd (data
-  kopii), dokąd (domyślnie dawne miejsce wyliczone z urządzenia woluminu; można wskazać inny katalog) i co stanie się z obecną wersją.
+  kopii), dokąd (domyślnie dawne miejsce: ta sama ścieżka bezwzględna, a dla dysku zamontowanego pod kilkoma nazwami dłuższa z nich,
+  np. `/danaco-nexus` zamiast `/danaco`; można wskazać inny katalog) i co stanie się z obecną wersją.
   Obecna wersja nigdy nie jest nadpisywana: „Zastąp” wysyła ją do kosza serwera (gdy nakładka `rm` nie przeniosłaby jej do kosza, albo
   wpis jest chroniony, zastąpienie jest odrzucane), „Zachowaj obie” zapisuje wersję z kopii pod nową nazwą. Pliki krytyczne (sudoers, sshd,
   fstab, Caddy, jednostki systemd) i katalogi, w których leżą, wymagają osobnego potwierdzenia, także przy „Zachowaj obie”. Kopiowanie idzie przez `kopiowanie.kopiuj` (deskryptory katalogów,
   zdjęcie bitów SUID i SGID z kopii). „Porównaj z obecną wersją” pokazuje różnicę wiersz po wierszu (plik tekstowy do 2 MiB).
-- Z agenta Veeam strona używa wyłącznie `backup list`, `point list` i `point mount`; `wywolaj_veeamconfig` odrzuca każde inne polecenie
-  (`point restore`, `backup restore`, `job start`, `session stop`, `backup delete`, `mode reset`), więc nie da się ich wywołać ze strony.
-- Montowanie wymaga na serwerze biblioteki FUSE zgodnej z agentem: Veeam 13.1.1.4 oczekuje libfuse3 3.16, a Ubuntu 26.04 ma 3.18.2
-  (błąd „FUSE version mismatch: got 318, expected 316”; strona pokazuje go jako „serwer ma bibliotekę FUSE w wersji 3.18, a agent oczekuje
-  3.16”). Agent szuka biblioteki w `/opt/veeam/transport/libfuse3.so`; po jej dostarczeniu (zbudowanej z libfuse 3.16.x) montowanie powinno
-  działać bez zmian w programie ani restartu usług Veeam (niesprawdzone do czasu dostarczenia biblioteki).
+- Z agenta Veeam strona używa wyłącznie `backup list`, `point list`, `point mount`, `session list` i `session stop --id` sesji typu Mount
+  (decyzja właściciela z 09.10; typ sprawdzany w `session list` tuż przed zatrzymaniem). `wywolaj_veeamconfig` odrzuca każde inne polecenie
+  (`point restore`, `backup restore`, `job start`, `backup delete`, `mode reset`, zatrzymanie sesji kopii), zanim cokolwiek uruchomi.
+  Samo `umount` nie kończy sesji montowania (zostaje FUSE w `/tmp/veeamflr` i urządzenia pętli), więc odmontowanie (przycisk, po
+  bezczynności, przy zatrzymaniu usługi) zamyka też sesję montowania zapisaną w rejestrze; po przerwanym montowaniu sprzątanie zamyka
+  tylko sesję montowania, której nie było przed nim.
+- Montowanie wymaga na serwerze biblioteki FUSE zgodnej z agentem: Veeam 13.1.1.4 oczekuje libfuse3 3.16, a Ubuntu 26.04 ma 3.18.2.
+  Od 09.10 obie maszyny mają libfuse 3.16.2 w `/opt/veeam/transport/libfuse3.so` (zwykły plik; dowiązania poza `/opt/veeam` agent
+  odrzuca). Bez niej agent zgłasza „FUSE version mismatch: got 318, expected 316”, a strona pokazuje to jako „serwer ma bibliotekę FUSE
+  w wersji 3.18, a agent oczekuje 3.16”. Aktualizacja agenta Veeam może zmienić oczekiwaną wersję.
 
 **Strony i usługi firmy** (widok `#/strony`, moduły `strony.py`, `strony_cele.py`, `strony_sondy.py`, `strony_historia.py`,
 `caddy_odczyt.py`, `dns_publiczny.py`; ustawienie `strony`, domyślnie wyłączone, włączone w plikach startowych danaco-nexus

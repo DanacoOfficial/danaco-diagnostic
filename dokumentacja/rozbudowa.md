@@ -29,7 +29,7 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
 | 2 | Profil właściciela: hasło, e-mail, reset przez e-mail, urządzenia | gotowe, wdrożone (`f691d00`) |
 | 3 | Serwery danaco-system, danaco-web, danaco-data i „Dodaj serwer” | gotowe; produkcja na danaco-nexus i danaco-server (VPS wyłączone) |
 | 4 | Eksplorator plików | gotowe; produkcja na danaco-nexus i danaco-server |
-| 5 | Kopie zapasowe i przywracanie | stan kopii i alarm gotowe; lista punktów, podgląd kopii i przywracanie plików zbudowane (gałąź `funkcja-przywracanie-kopii`, 09.10.2026), montowanie czeka na zgodną bibliotekę FUSE dla agenta Veeam |
+| 5 | Kopie zapasowe i przywracanie | stan kopii i alarm gotowe; lista punktów, podgląd kopii i przywracanie plików zbudowane (gałąź `funkcja-przywracanie-kopii`, 09.10.2026), montowanie sprawdzone na prawdziwym punkcie na danaco-nexus 09.10 (libfuse 3.16.2 dla agenta Veeam), do wydania |
 
 ## Dziennik
 - 06.10.2026 ok. 19:20 UTC: repozytorium wysłane na GitHub (`main`, tag `danaco-diagnostic-v1.0.0`);
@@ -473,14 +473,17 @@ Gałąź `funkcja-przywracanie-kopii` (start z `79286a6`), nie wdrożona. Opis d
   `Retention` (pusta); rozmiaru punktu agent nie podaje. Retencja (`Max days: 14`) jest w `job info`. `veeamconfig` nie ma `point unmount`: punkt
   odmontowuje się zwykłym `umount`. Agent montuje punkt przez usługę `veeamworker` (nie przez klienta), z `readonly=false` (zapisy idą do pamięci
   podręcznej, nie do kopii), więc tylko odczyt wymusza strona.
-- BLOKADA: `point mount` kończy się „FUSE version mismatch: got 318, expected 316” na obu serwerach (libfuse3 3.18.2 z Ubuntu 26.04; agent szuka
-  `/opt/veeam/transport/libfuse3.so`, którego nie ma, i bierze biblioteki systemowe). Obejścia bez zmiany systemu nie ma: montowanie robi usługa
-  `veeamworker`, więc zmienna `LD_LIBRARY_PATH` klienta nie pomaga (sprawdzone na bibliotece 3.16.2 zbudowanej w katalogu tymczasowym). Rozwiązanie:
-  libfuse 3.16.x zbudowana z źródeł (`meson setup … -Dutils=false -Dexamples=false -Dtests=false`) i wskazana jako `/opt/veeam/transport/libfuse3.so`
-  (zapis na `/` i w `/opt` wymaga zgody właściciela). Do tego czasu strona pokazuje czytelny błąd, a lista punktów i cała reszta działają.
-- Zaprojektowane tak, żeby nie zależało od układu katalogów punktu: oczekiwany układ to podkatalog na wolumin o nazwie urządzenia (`md5`);
-  odpowiednik pliku na serwerze liczony z urządzenia woluminu, a gdy się nie da, strona prosi o katalog docelowy. Do sprawdzenia po pierwszym
-  udanym montowaniu: układ katalogów, czas montowania i odmontowanie (`umount` kończy sesję agenta?).
+- FUSE (rozwiązane 09.10 decyzją właściciela): `point mount` kończył się „FUSE version mismatch: got 318, expected 316” (libfuse3 3.18.2
+  z Ubuntu 26.04). Koordynator wgrał na obu serwerach libfuse 3.16.2 jako zwykły plik `/opt/veeam/transport/libfuse3.so` (dowiązanie
+  wskazujące poza `/opt/veeam` agent odrzuca: „Directory […] is not allowed”).
+- Układ punktu (rozpoznany 09.10): agent montuje całe drzewo systemu jak `/` wprost na katalogu montażu (ext4 z `/dev/loopN`),
+  z podmontowaniami `boot`, `boot/efi`, `danaco` (ext4/vfat, wszystkie `rw`) i `nvme0n1p6` (iso9660, `ro`); dane trzyma FUSE
+  `/tmp/veeamflr/{…}` z urządzeniami pętli. Ścieżka w kopii = `<montaż>/<ścieżka bezwzględna>`; dysk danych jest w kopii pod `danaco`,
+  a `danaco-nexus` to pusty katalog. Samo `umount -R` nie kończy sesji Mount (stan Running, pętle i FUSE zostają); `session stop --id`
+  sesji Mount zwalnia je i kończy sesję stanem Success.
+- Dawne miejsce pliku: ta sama ścieżka bezwzględna; gdy żywy system plików jest zamontowany pod kilkoma nazwami (`/danaco`
+  i `/danaco-nexus` na md5), wybierana jest dłuższa, o ile w tym miejscu nie przesłania jej inne montowanie. Gdy się nie da, strona prosi
+  o katalog docelowy. Przywrócić nie można korzenia punktu, katalogów najwyższego poziomu ani korzeni podmontowań (`caly-wolumin`).
 - Weryfikacja 09.10 (po scaleniu `main` c41aad5): (1) plik krytyczny wymaga potwierdzenia także przy „Zachowaj obie” (nowa nazwa
   w `sudoers.d` albo `sshd_config.d/*.conf` jest wczytywana jak stara), a katalog zawierający plik krytyczny (np. `/etc/systemd/system`,
   `/etc/ssh/sshd_config.d`) tak samo jak sam plik; (2) ochrona punktu rozpoznaje też ścieżki prowadzące do niego przez dowiązanie spoza
@@ -488,6 +491,19 @@ Gałąź `funkcja-przywracanie-kopii` (start z `79286a6`), nie wdrożona. Opis d
   odmontowuje punkt (wpis w dzienniku akcji z powodem „przy zatrzymaniu usługi”). Limit rozmiaru strony w teście podniesiony z 1,5 do
   1,55 MB: po scaleniu przebudowanego asystenta z przywracaniem strona ma 1 522 392 B (każda z gałęzi osobno ok. 1 491 000 B); zmniejszenie
   przewiduje planowana przebudowa interfejsu na komponenty.
+- Po rozpoznaniu układu (09.10, weryfikacja): każde montowanie punktu jest przemontowywane `remount,bind,ro` i sprawdzane w mountinfo
+  przed udostępnieniem (stan rejestru `montowanie` → `zamontowany`; w stanie `montowanie` operacje są odrzucane); `session stop`
+  dopuszczone w białej liście tylko jako `session stop --id <id>` sesji typu Mount (typ z `session list` tuż przed wywołaniem); sesja
+  z odpowiedzi `point mount` („Session ID: […]”) zapisana w rejestrze i zamykana przy każdym odmontowaniu; rejestr znika dopiero po
+  zamknięciu sesji (nieudane zamknięcie ponawia sprzątanie).
+- Próba na żywo 09.10 ok. 20:32 UTC (danaco-nexus, kod z gałęzi jako root, katalog danych i cel w `$TMPDIR`, punkt z 08.10 22:03 UTC,
+  poza oknem kopii nocnej): montowanie 23,8 s (z listą punktów i sesji 24,7 s; ręcznie wcześniej 33 s); wszystkie 5 montowań punktu `ro`,
+  osłona `rw`, alias `/danaco/…` pusty; bezpośredni `touch` w punkcie → „Read-only file system”; lista korzenia punktu 1,3 s; odczyt
+  `etc/hostname` 0,13 s; podgląd przywrócenia `README.md` repozytorium 3,1 s (dawne miejsce `/danaco-nexus/danaco-projects/…`, nie
+  `/danaco/…`); porównanie z obecną 0,7 s (bez różnic); przywrócenie 44 KB do katalogu próbnego < 0,01 s (właściciel i prawa jak
+  w kopii: `admin:admin 664`), „Zachowaj obie” z nową nazwą, „Zastąp” poza zasięgiem kosza odrzucone (`bez-kosza`), wolumin `danaco`
+  odrzucony (`caly-wolumin`); odmontowanie z zamknięciem sesji 2,2 s, sesja Mount w stanie Success, bez montowań, FUSE `veeamflr`
+  i urządzeń pętli. Próba na danaco-server nie była wykonywana (program nie jest tam wdrożony).
 
 ## Następny krok
 Stan 09.10.2026 ok. 03:40 UTC: na produkcji obu serwerów `0fdbe6f` (przedsionek 42/42, `main` na GitHubie): asystent H z panelem bocznym
@@ -499,7 +515,7 @@ przerwę”; na danaco-server montowanie `/danaco-user` nieaktywne od 08.10 03:3
 z `/etc/fstab`); pomiar `/_o.js` nie jest dołączony na stronach witryn (repozytoria witryn).
 
 Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudowany 09.10.2026 w gałęzi `funkcja-przywracanie-kopii` (sekcja
-„Przywracanie z kopii” wyżej); do wydania i do próby montowania brakuje zgodnej biblioteki FUSE dla agenta Veeam. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
+„Przywracanie z kopii” wyżej); montowanie sprawdzone na prawdziwym punkcie 09.10 po dostarczeniu libfuse 3.16.2; do wydania. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
 
 - 07.10.2026, funkcja 9 (gałąź `funkcja-strony`): sprawdzanie stron i usług firmy z zewnątrz. Opis w README (sekcja „Strony i usługi
   firmy”). Pułapki: Stalwart odrzuca nazwę EHLO bez kropki (ustawienie `strony.nazwa_ehlo`) i dławi więcej niż 5 połączeń na sekundę

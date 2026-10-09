@@ -23,6 +23,10 @@ vspc-tenant-14d_retention - danaco-nexus  {{{ID_PUNKTU}}}  Full       2026-10-08
 vspc-tenant-14d_retention - danaco-nexus  {{{ID_INNEGO}}}  Increment  2026-10-09 22:01  false
 vspc-tenant-14d_retention - danaco-nexus  {{{ID_USZKODZONEGO}}}  Full       2026-10-07 22:00  true
 """
+ID_SESJI = "4d02a7d6-fcde-40d7-b296-1779b95b6417"
+ID_SESJI_CUDZEJ = "77777777-fcde-40d7-b296-1779b95b6417"
+ID_SESJI_KOPII = "94f2a449-b5d7-4b6c-a88a-f50f3e5e66c4"
+NAGLOWEK_SESJI = "Job name                                           Type    ID                                      State    Created at        Started at        Finished at       "
 NIEZGODNOSC_FUSE = "FUSE version mismatch: got 318, expected 316\nAgent failed to process method {Mount.FuseLoopMount}.\n"
 
 
@@ -36,10 +40,14 @@ class PodstawaPunktow(PodstawaKopiowania):
         self.montowania: list[str] = []
         self.wydzielenia = 0
         self.polecenia_agenta: list[list[str]] = []
-        self.odpowiedz_montowania: tuple[int, str] = (0, "")
+        self.odpowiedz_montowania: tuple[int, str] = (0, f"Restore point is mounted.\nSession ID: [{{{ID_SESJI}}}].\n")
+        self.sesje: dict[str, tuple[str, str]] = {ID_SESJI_KOPII: ("Backup", "Success")}
         self.umount = mock.Mock(side_effect=self._umount)
+        self.tylko_do_odczytu = mock.Mock()
         for atrapa in (mock.patch.object(punkty_kopii, "_montowania_pod", side_effect=self._montowania_pod),
                        mock.patch.object(punkty_kopii, "_wydziel_katalog_montazu", side_effect=self._wydziel),
+                       mock.patch.object(punkty_kopii, "_tylko_do_odczytu", self.tylko_do_odczytu),
+                       mock.patch.object(punkty_kopii, "wywolaj_veeamconfig", side_effect=self.agent),
                        mock.patch.object(punkty_kopii, "_umount", self.umount)):
             atrapa.start()
             self.addCleanup(atrapa.stop)
@@ -53,8 +61,13 @@ class PodstawaPunktow(PodstawaKopiowania):
             self.montowania.append(miejsca.korzen)
 
     def _umount(self, punkt: str, leniwie: bool) -> int:
-        self.montowania = [m for m in self.montowania if m != punkt]
+        """Jak `umount`: zdejmuje najwyższe montowanie w tym miejscu."""
+        if punkt in self.montowania:
+            del self.montowania[len(self.montowania) - 1 - self.montowania[::-1].index(punkt)]
         return 0
+
+    def zatrzymane_sesje(self) -> list[str]:
+        return [p[4] for p in self.polecenia_agenta if p[1:3] == ["session", "stop"]]
 
     def agent(self, argv: list[str], czas_s: float) -> tuple[int, str]:
         self.polecenia_agenta.append(argv)
@@ -63,16 +76,24 @@ class PodstawaPunktow(PodstawaKopiowania):
             return 0, KOPIE
         if polecenie == ("point", "list"):
             return 0, PUNKTY
+        if polecenie == ("session", "list"):
+            return 0, "\n".join([NAGLOWEK_SESJI, *(f"Mount  {typ}  {{{i}}}  {stan}  2026-10-09 20:26  2026-10-09 20:26" for i, (typ, stan) in self.sesje.items()),
+                                  f"Total amount: {len(self.sesje)}"]) + "\n"
+        if polecenie == ("session", "stop"):
+            self.sesje[argv[4]] = (self.sesje[argv[4]][0], "Success")
+            return 0, "Session has stopped.\n"
         if polecenie == ("point", "mount"):
             kod, tekst = self.odpowiedz_montowania
             if kod == 0:
+                self.sesje[ID_SESJI] = ("Mount", "Running")
+                # Agent montuje całe drzewo kopii wprost na osłonie katalogu montażu; `md5` udaje katalog najwyższego poziomu.
+                self.montowania.append(self.miejsca.korzen)
                 wolumin = self.miejsca.montaz / "md5"
                 (wolumin / "etc").mkdir(parents=True, exist_ok=True)
                 (wolumin / "etc" / "konfiguracja.conf").write_text("wersja z kopii\n", encoding="utf-8")
                 (wolumin / "etc" / "tylko-w-kopii.txt").write_text("dawny plik\n", encoding="utf-8")
                 (wolumin / "dane").mkdir(exist_ok=True)
                 (wolumin / "dane" / "a.txt").write_text("a\n", encoding="utf-8")
-                self.montowania.append(str(wolumin))
             return kod, tekst
         raise AssertionError(f"niedozwolone polecenie agenta: {argv}")
 
@@ -98,8 +119,22 @@ class TestPolecenAgenta(PodstawaKopiowania):
             self.assertEqual(self.kod(punkty_kopii.wywolaj_veeamconfig, ["rm", "point", "list"], 5.0), "polecenie-zabronione")
             uruchom.assert_not_called()
 
+    def test_zatrzymanie_dozwolone_tylko_dla_trwajacej_sesji_typu_mount(self) -> None:
+        lista = "\n".join([NAGLOWEK_SESJI, f"Mount  Mount  {{{ID_SESJI}}}  Running  2026-10-09 20:26  2026-10-09 20:26",
+                           f"x-14d_retention  Backup  {{{ID_SESJI_KOPII}}}  Running  2026-10-09 22:00  2026-10-09 22:00"]) + "\n"
+        odpowiedzi = {"list": subprocess.CompletedProcess([], 0, lista.encode(), b""), "stop": subprocess.CompletedProcess([], 0, b"Session has stopped.", b"")}
+        with mock.patch.object(punkty_kopii.subprocess, "run", side_effect=lambda argv, **_: odpowiedzi[argv[2]]) as uruchom, \
+                mock.patch.object(punkty_kopii.shutil, "which", return_value="/usr/bin/veeamconfig"):
+            for argumenty in (["session", "stop", "--id", ID_SESJI_KOPII], ["session", "stop", "--id", ID_SESJI_CUDZEJ], ["session", "stop", "--force", "--id", ID_SESJI],
+                              ["session", "stop", "--id", "{" + ID_SESJI + "}"], ["session", "stop"]):
+                with self.subTest(polecenie=" ".join(argumenty)):
+                    self.assertEqual(self.kod(punkty_kopii.wywolaj_veeamconfig, ["veeamconfig", *argumenty], 5.0), "polecenie-zabronione")
+            self.assertFalse(any(w.args[0][2] == "stop" for w in uruchom.call_args_list))
+            self.assertEqual(punkty_kopii.wywolaj_veeamconfig(["veeamconfig", "session", "stop", "--id", ID_SESJI], 5.0)[0], 0)
+            self.assertEqual(uruchom.call_args.args[0], ["/usr/bin/veeamconfig", "session", "stop", "--id", ID_SESJI])
+
     def test_dozwolone_sa_tylko_lista_kopii_lista_punktow_i_montowanie(self) -> None:
-        self.assertEqual(punkty_kopii.POLECENIA_VEEAMCONFIG, {("backup", "list"), ("point", "list"), ("point", "mount")})
+        self.assertEqual(punkty_kopii.POLECENIA_VEEAMCONFIG, {("backup", "list"), ("point", "list"), ("point", "mount"), ("session", "list"), ("session", "stop")})
         with mock.patch.object(punkty_kopii.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"ok", b"")) as uruchom, \
                 mock.patch.object(punkty_kopii.shutil, "which", return_value="/usr/bin/veeamconfig"):
             for argumenty in (["backup", "list"], ["point", "list", "--backupId", "x"], ["point", "mount", "--id", "x", "--mountDir", "/tmp/m"]):
@@ -113,8 +148,26 @@ class TestPolecenAgenta(PodstawaKopiowania):
     def test_modul_nie_zawiera_zadnego_polecenia_zmieniajacego(self) -> None:
         with open(punkty_kopii.__file__, encoding="utf-8") as plik:
             zrodlo = plik.read()
-        for slowo in ('"restore"', '"start"', '"stop"', '"delete"', '"reset"', '"export"', '"activeFull"'):
+        for slowo in ('"restore"', '"start"', '"delete"', '"reset"', '"export"', '"activeFull"', '"--force"'):
             self.assertNotIn(slowo, zrodlo)
+        # `session stop` tylko na sesji montowania (decyzja właściciela z 09.10): biała lista, warunek typu sesji i jedno wywołanie.
+        self.assertEqual(zrodlo.count('"session", "stop"'), 3)
+
+
+class TestTylkoDoOdczytu(PodstawaKopiowania):
+    def test_kazde_montowanie_punktu_przemontowane_tylko_do_odczytu_bez_oslony(self) -> None:
+        miejsca = Miejsca.z_ustawien(ustawienia_probne(self.katalog))
+        k = miejsca.korzen
+        przed = [(k, "rw,relatime"), (k, "rw,relatime"), (k + "/boot", "rw,relatime"), (k + "/boot/efi", "rw")]
+        po = [(k, "rw,relatime"), (k, "ro,relatime"), (k + "/boot", "ro,relatime"), (k + "/boot/efi", "ro")]
+        with mock.patch.object(punkty_kopii, "_montowania_z_opcjami", side_effect=[przed, po]), \
+                mock.patch.object(punkty_kopii.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as uruchom:
+            punkty_kopii._tylko_do_odczytu(miejsca)
+        self.assertEqual([w.args[0] for w in uruchom.call_args_list],
+                         [["mount", "-o", "remount,bind,ro", "--", p] for p in (k, k + "/boot", k + "/boot/efi")])
+        with mock.patch.object(punkty_kopii, "_montowania_z_opcjami", side_effect=[przed, [*po[:2], (k + "/boot", "rw")]]), \
+                mock.patch.object(punkty_kopii.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)):
+            self.assertEqual(self.kod(punkty_kopii._tylko_do_odczytu, miejsca), "blad-montowania")
 
 
 class TestMontowania(PodstawaPunktow):
@@ -133,7 +186,8 @@ class TestMontowania(PodstawaPunktow):
         self.montuj()
         self.assertEqual(self.wydzielenia, 1)
         self.assertIn(self.miejsca.korzen, self.montowania)
-        self.assertEqual(punkty_kopii._montowania_punktu(self.miejsca), [str(self.miejsca.montaz / "md5")])
+        self.assertEqual(punkty_kopii._montowania_punktu(self.miejsca), [self.miejsca.korzen])
+        self.tylko_do_odczytu.assert_called_once_with(self.miejsca)
         punkty_kopii.odmontuj(self.miejsca)
         self.assertEqual(self.montowania, [])
 
@@ -162,11 +216,15 @@ class TestMontowania(PodstawaPunktow):
         self.assertEqual(punkty_kopii.stan(self.miejsca)["zamontowany"]["id"], ID_PUNKTU)
         punkty_kopii.odmontuj(self.miejsca)
         self.assertEqual(self.montuj(ID_INNEGO)["zamontowany"]["id"], ID_INNEGO)
+        self.assertEqual(self.montowania.count(self.miejsca.korzen), 2)
 
     def test_odmontowanie_zdejmuje_montowania_rejestr_i_katalog(self) -> None:
         self.montuj()
+        self.assertEqual(punkty_kopii._odczytaj_rejestr(self.miejsca)["sesja"], ID_SESJI)
         self.assertEqual(punkty_kopii.odmontuj(self.miejsca)["status"], "odmontowano")
         self.assertEqual(self.montowania, [])
+        self.assertEqual(self.zatrzymane_sesje(), [ID_SESJI])
+        self.assertEqual(self.sesje[ID_SESJI], ("Mount", "Success"))
         self.assertFalse(self.miejsca.rejestr.exists())
         self.assertIsNone(punkty_kopii.stan(self.miejsca)["zamontowany"])
         self.assertEqual(punkty_kopii.odmontuj(self.miejsca)["status"], "nie-bylo")
@@ -196,6 +254,46 @@ class TestMontowania(PodstawaPunktow):
         self.assertNotIn("Mount.FuseLoopMount", kontekst.exception.komunikat)
         self.assertFalse(self.miejsca.rejestr.exists())
         self.assertFalse(self.miejsca.montaz.exists())
+        self.assertEqual(self.zatrzymane_sesje(), [])
+
+    def test_nieudane_ustawienie_tylko_do_odczytu_odmontowuje_i_zamyka_sesje(self) -> None:
+        self.tylko_do_odczytu.side_effect = BladPliku("blad-montowania", "Nie udało się ustawić kopii tylko do odczytu.")
+        self.assertEqual(self.kod(self.montuj), "blad-montowania")
+        self.assertEqual((self.montowania, self.zatrzymane_sesje()), ([], [ID_SESJI]))
+        self.assertFalse(self.miejsca.rejestr.exists())
+
+    def test_w_trakcie_montowania_punkt_nie_jest_dostepny(self) -> None:
+        def montowanie(argv, czas_s):
+            wynik = PodstawaPunktow.agent(self, argv, czas_s)
+            if argv[1:3] == ["point", "mount"]:
+                self.assertEqual(punkty_kopii._odczytaj_rejestr(self.miejsca)["stan"], "montowanie")
+                self.assertIsNone(punkty_kopii._zamontowany(self.miejsca))
+            return wynik
+        self.assertEqual(punkty_kopii.montuj(self.miejsca, {"id": ID_PUNKTU}, montowanie)["status"], "zamontowano")
+
+    def test_przerwane_montowanie_zamyka_tylko_nowa_sesje_montowania(self) -> None:
+        self.sesje[ID_SESJI_CUDZEJ] = ("Mount", "Running")
+        with mock.patch.object(punkty_kopii, "_tylko_do_odczytu", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self.montuj()
+        rejestr = punkty_kopii._odczytaj_rejestr(self.miejsca)
+        self.assertEqual((rejestr["stan"], rejestr["sesje_przed"]), ("montowanie", [ID_SESJI_CUDZEJ]))
+        rejestr["sesja"] = None
+        self.miejsca.rejestr.write_text(json.dumps(rejestr), encoding="utf-8")
+        self.assertIsNone(punkty_kopii.stan(self.miejsca)["zamontowany"])
+        self.assertEqual(self.kod(self.wykonaj, "lista", {"sciezka": str(self.miejsca.montaz / "md5")}), "punkt-niezamontowany")
+        self.assertTrue(punkty_kopii.sprzatnij(self.miejsca)["odmontowano"])
+        self.assertEqual((self.zatrzymane_sesje(), self.sesje[ID_SESJI_CUDZEJ][1], self.montowania), ([ID_SESJI], "Running", []))
+
+    def test_nieudane_zamkniecie_sesji_zostawia_rejestr_do_ponowienia(self) -> None:
+        self.montuj()
+        agent = self.agent
+        with mock.patch.object(punkty_kopii, "wywolaj_veeamconfig", side_effect=lambda argv, czas_s: (1, "Failed to stop\n") if argv[2] == "stop" else agent(argv, czas_s)):
+            self.assertEqual(self.kod(punkty_kopii.odmontuj, self.miejsca), "odmontowanie-nieudane")
+        self.assertTrue(self.miejsca.rejestr.exists())
+        self.assertEqual(self.montowania, [])
+        punkty_kopii.sprzatnij(self.miejsca)
+        self.assertEqual((self.zatrzymane_sesje(), self.miejsca.rejestr.exists()), ([ID_SESJI], False))
 
     def test_inny_blad_montowania_pokazuje_pierwszy_wiersz_komunikatu_agenta(self) -> None:
         self.odpowiedz_montowania = (255, "Failed to connect to repository\nDalsze szczegóły\n")
@@ -499,7 +597,8 @@ class TestPrzywracania(PodstawaPunktow):
         self.assertEqual(sorted(os.listdir(self.wolumin / "dane")), ["a.txt"])
 
     def test_calego_woluminu_i_korzenia_nie_da_sie_przywrocic(self) -> None:
-        for sciezka in (str(self.wolumin), str(self.miejsca.montaz)):
+        self.montowania.append(str(self.wolumin / "dane"))
+        for sciezka in (str(self.wolumin), str(self.miejsca.montaz), str(self.wolumin / "dane")):
             with self.subTest(sciezka=sciezka):
                 self.assertEqual(self.kod(self.wykonaj, "punkt-przywroc", {"sciezka": sciezka, "katalog": str(self.docelowy)}), "caly-wolumin")
 
@@ -522,18 +621,23 @@ class TestPrzywracania(PodstawaPunktow):
             self.assertEqual(self.przywroc()["status"], "przywrocono")
         self.assertEqual(len(punkty_kopii._montowania_punktu(self.miejsca)), 1)
 
-    def test_zywa_sciezka_z_urzadzenia_woluminu(self) -> None:
+    def test_zywa_sciezka_to_ta_sama_sciezka_bezwzgledna_z_dluzsza_nazwa_dysku(self) -> None:
         mountinfo = (
-            "20 1 9:5 / /danaco rw,relatime shared:1 - ext4 /dev/md5 rw\n"
-            "21 1 9:5 / /danaco-nexus rw,relatime shared:1 - ext4 /dev/md5 rw\n"
-            "40 21 9:5 /danaco-user /danaco-user rw,relatime shared:1 - ext4 /dev/md5 rw\n"
             "22 1 9:3 / / rw,relatime shared:2 - ext4 /dev/md3 rw\n"
-            "30 1 0:40 / " + str(self.miejsca.montaz / "md5") + " rw - fuse.veeam veeam rw\n"
+            "20 22 9:5 / /danaco rw,relatime shared:1 - ext4 /dev/md5 rw\n"
+            "21 22 9:5 / /danaco-nexus rw,relatime shared:1 - ext4 /dev/md5 rw\n"
+            "23 20 9:5 /danaco-mail/server /danaco/poczta rw,relatime shared:1 - ext4 /dev/md5 rw\n"
+            "24 21 7:1 / /danaco-nexus/danaco-vm rw,relatime shared:1 - ext4 /dev/loop1 rw\n"
+            "30 1 7:5 / " + self.miejsca.korzen + " ro - ext4 /dev/loop5 rw\n"
+            "31 30 7:6 / " + self.miejsca.korzen + "/danaco ro - ext4 /dev/loop6 rw\n"
         )
+        k = self.miejsca.korzen
         with mock.patch("builtins.open", mock.mock_open(read_data=mountinfo)):
-            self.assertEqual(punkty_kopii.zywa_sciezka(self.miejsca, str(self.wolumin / "projekty" / "a.txt")), "/danaco-nexus/projekty/a.txt")
-            self.assertIsNone(punkty_kopii.zywa_sciezka(self.miejsca, str(self.miejsca.montaz / "sdz9" / "a.txt")))
-            self.assertIsNone(punkty_kopii.zywa_sciezka(self.miejsca, str(self.wolumin)))
+            for w_kopii, zywa in (("etc/hostname", "/etc/hostname"), ("danaco/danaco-projects/a.txt", "/danaco-nexus/danaco-projects/a.txt"),
+                                  ("danaco/poczta/x", "/danaco/poczta/x"), ("danaco/danaco-vm/obraz", "/danaco/danaco-vm/obraz")):
+                with self.subTest(w_kopii=w_kopii):
+                    self.assertEqual(punkty_kopii.zywa_sciezka(self.miejsca, k + "/" + w_kopii), zywa)
+            self.assertIsNone(punkty_kopii.zywa_sciezka(self.miejsca, k))
 
     def test_domyslny_cel_to_dawne_miejsce_pliku(self) -> None:
         with mock.patch.object(punkty_kopii, "zywa_sciezka", return_value=str(self.docelowy / "konfiguracja.conf")):
