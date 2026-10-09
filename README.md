@@ -67,13 +67,22 @@ nie katalog projektu); nikt go nie czyści. Instalator usuwa dawną regułę tmp
    „Usuń”. Powiadomienie o alarmie krytycznym albo braku łączności z serwerem przychodzi niezależnie od e-maila i
    dociera także wtedy, gdy nie działa danaco-server (tam jest skrzynka właściciela). Dotknięcie otwiera właściwy alarm.
 
-9. Asystent AI (tylko po zalogowaniu, na serwerze naprawczym): ikona w nagłówku otwiera panel rozmowy przy prawej krawędzi
-   (szerokość 320–720 px zmieniana uchwytem albo strzałkami, na telefonie cały ekran), a „Zwiń do znaczka” zostawia pływający
-   znaczek. Znaczek przeciąga się myszą, palcem albo Shift ze strzałkami (miejsce jest zapamiętane w tej przeglądarce);
-   kliknięcie otwiera małe pole pytania, przytrzymanie włącza mikrofon do puszczenia, a przycisk mikrofonu w polu włącza rozmowę
-   głosową (mówisz, asystent odpowiada głosem po polsku, kliknięcie znaczka przerywa). Z każdym pytaniem asystent dostaje opis ekranu:
-   adres widoku, tytuł, tekst widoku, zaznaczenie i otwarte okno (hasła i tokeny zasłonięte), oraz skrót stanu serwera z adresu. Naprawę
-   proponuje przyciskiem, który otwiera zwykłe okno potwierdzenia — asystent niczego sam nie wykonuje.
+9. Asystent AI (tylko po zalogowaniu, na serwerze naprawczym): dwa tryby z jednym przełącznikiem („Tryb głosowy” w panelu, „Panel
+   boczny” w oknie głosowym) i znaczek jako stan zwinięty. Ikona w nagłówku otwiera ostatnio używany tryb (a otwarty asystent zwija
+   do znaczka); kliknięcie znaczka robi to samo, a jego przytrzymanie włącza mikrofon do puszczenia.
+   - Panel boczny: rozmowa tekstowa z pełną historią przy prawej krawędzi (szerokość 320–720 px zmieniana uchwytem albo strzałkami,
+     na telefonie cały ekran); treść strony i nagłówek są wtedy węższe o szerokość panelu.
+   - Tryb głosowy: panel się chowa (nagłówek i treść mają całą szerokość), zostaje małe okno kontekstu. Ma wskaźnik stanu
+     (Słucham / Przetwarzam / Mówię), mikrofon (kliknięcie to rozmowa ciągła, przytrzymanie nagrywa do puszczenia), „Zatrzymaj”,
+     ostatnie pytanie z odpowiedzią (przewijane, z przyciskami propozycji napraw) i sekcję „Kontekst”: widok, adres, serwer,
+     zaznaczenie, otwarte okno i liczbę znaków tekstu widoku — to dokładnie pola obiektu, który strona wysyła do usługi. Okno
+     przeciąga się myszą, palcem albo Shift ze strzałkami na przycisku „Przesuń okno”, „Przypnij w rogu” przenosi je po kolei do rogów,
+     Escape zwija do znaczka. Leży pod nagłówkiem i panelem stron (nigdy ich nie zasłania); na telefonie jest paskiem u dołu ekranu
+     z przyciskiem rozwijającym transkrypcję i kontekst. Położenie i tryb zapamiętuje przeglądarka. Bez rozpoznawania mowy na serwerze
+     zostaje sam panel.
+   Z każdym pytaniem asystent dostaje opis ekranu: adres widoku, tytuł, tekst widoku, zaznaczenie i otwarte okno (hasła i tokeny
+   zasłonięte); skrót stanu serwera z adresu dołącza usługa, strona go nie wysyła. Naprawę asystent proponuje przyciskiem (w obu trybach),
+   który otwiera zwykłe okno potwierdzenia — asystent niczego sam nie wykonuje.
 10. Nawigacja: górny pasek ma tylko tematy główne (Pulpit, Serwery, Pliki, Witryny i ruch, Poczta, Bezpieczeństwo,
    Narzędzia), każdy jest skrótem do swojej głównej strony. Najechanie na pasek wysuwa pod nim panel na całą szerokość okna
    ze wszystkimi stronami programu w kolumnach tematów, z jednozdaniowym opisem każdej pozycji. W kolumnie Serwery wybiera się
@@ -963,6 +972,8 @@ drogą co zwykły przycisk). Sam asystent nie ma żadnej drogi do wykonania napr
 **Rozmowa głosowa.** Nagranie (MediaRecorder, Opus 24 kb/s, do 60 s, około 180 KB) rozpoznaje `faster-whisper` z modelem
 `whisper-large-v3-turbo` (jednostka `danaco-diagnostic-mowa-rozpoznawanie` na koncie asystenta, ten sam silnik co w Nexusie), odpowiedź czyta Piper (`pl_PL-gosia-medium`)
 zdanie po zdaniu; gdy usługa nie czyta, odpowiedź czyta `speechSynthesis` przeglądarki. Koniec wypowiedzi wykrywa strona po ciszy (0,8 s).
+Mowa działa w obu trybach strony; stan rozmowy ogłasza jeden region `aria-live` (po jednym komunikacie na zmianę stanu, bez powtórzeń), a okno
+głosowe pokazuje go też słowami (w trybie ograniczonego ruchu i wymuszonych kolorów pierścień wskaźnika jest statyczny).
 **Wymagania bramy HTTPS** (`diagnostyka.caddy`, repozytorium `danaco-serwer-config`): `Permissions-Policy` zawiera `microphone=(self)` (bez tego przeglądarka blokuje mikrofon);
 trasa `/api/asystent/rozpoznaj` ma limit treści 8 MB (nagranie do 60 s ma ok. 180 KB; usługa przyjmuje do 7 000 000 B), a pytania i mowa (`/api/asystent/zapytanie`, `/api/asystent/mowa`)
 zostają przy 64 KB bramy: pytanie z opisem ekranu usługa przyjmuje do 60 000 B, a strona skraca tekst ekranu, aż całość się zmieści. Odpowiedź strumieniowa nie ma `Content-Length`,

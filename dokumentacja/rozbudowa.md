@@ -325,7 +325,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
 | F | Więcej opcji zarządzania (zatwierdzone 07.10): konta i klucze SSH, zapora UFW, dzienniki systemowe, kontenery, certyfikaty i witryny Caddy, dyski; bez procesów | wydane 08.10 (gałąź `funkcja-zarzadzanie`, trzy weryfikacje Opus; ochrona kontenerów po nazwie kanonicznej) |
 | G | Opis i porządek usług oraz procesów (zgłoszenie 07.10 ok. 22:40): do czego służy, którego projektu dotyczy, jak ważna; grupowanie powtórzeń (np. dziesiątki procesów Chrome z sesji Claude jako jedna pozycja), oznaczanie pozostałości po zamkniętych sesjach z „Zakończ pozostałości” | wydane 08.10 (gałąź `funkcja-procesy-sesji`, trzy weryfikacje Opus; zakończenie tylko przy dowodzie końca sesji) |
 | L | Logowanie twarzą: rejestracja kluczem tego urządzenia (Windows Hello) zamiast menedżera haseł, pochodzenie klucza w profilu; decyzja właściciela 07.10: wymóg potwierdzenia tożsamości zostaje, właściciel usuwa stary klucz i dodaje urządzenie ponownie | na produkcji od 08.10 (`7fd6668`); właściciel usuwa stary klucz i dodaje urządzenie ponownie |
-| H | Asystent Claude w diagnostyce (zgłoszenie właściciela 08.10): Claude Code na kontach właściciela, widzi to, co właściciel na ekranie (trasa, widok, zaznaczenie, skrót stanu), boczny panel rozmowy i pływający znaczek bez tła do pisania i rozmowy głosowej (mikrofon → mowa na tekst, odpowiedź głosem po polsku, jak w Nexusie); domyślnie tylko odczyt, naprawy jako zwykłe akcje z potwierdzeniem | zbudowane i scalone do `main` (`6f725ef`), testy jednostkowe i przeglądarkowe przechodzą; czeka na wydanie |
+| H | Asystent Claude w diagnostyce (zgłoszenie właściciela 08.10): Claude Code na kontach właściciela, widzi to, co właściciel na ekranie (trasa, widok, zaznaczenie, skrót stanu), dwa tryby z jednym przełącznikiem: boczny panel rozmowy tekstowej oraz tryb głosowy z pływającym oknem kontekstu, zwijanym do znaczka bez tła (mikrofon → mowa na tekst, odpowiedź głosem po polsku, jak w Nexusie; wpis z 09.10 niżej); domyślnie tylko odczyt, naprawy jako zwykłe akcje z potwierdzeniem | zbudowane i scalone do `main` (`6f725ef`), testy jednostkowe i przeglądarkowe przechodzą; czeka na wydanie |
 | 1 | Przywracanie dostępu jednym przyciskiem: klucze SSH ze wzorca, tunel danaco-vrack i dyski sieciowe, odblokowanie Claude | na produkcji (w `4b4b4a5`), poprawki po weryfikacji naniesione; „odblokuj Claude” celowo niezbudowane (hasło tylko z czatu); ponowne uruchomienie dysków sieciowych celowo niezbudowane (tylko diagnoza, patrz dziennik); po wydaniu właściciel zapamiętuje wzorzec na każdym serwerze |
 
 - 07.10.2026, funkcja 3 (gałąź `funkcja-uslugi`): zarządzanie usługami systemd ze strony (`zarzadzanie_uslugami.py`; akcje
@@ -619,6 +619,29 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   przez `aria-describedby` (poza nazwą linku), panel otwierają tylko logo i pasek tematów (nie przyciski po prawej), reguły forced-colors,
   skrót Serwery wraca do serwera trasy po zamknięciu panelu, Ctrl i inne modyfikatory nie zamykają panelu, plakietka tematu Serwery liczy
   alarmy tak jak plakietki serwerów. Test układu nie przycina już prostokątów do ramki paska.
+- 09.10.2026, funkcja H (gałąź `funkcja-asystent-glos`, start z `main` e0aaf50, niewydana): asystent w formie dwóch trybów z jednym przełącznikiem.
+  Wymaganie właściciela: „asystent diagnostyczny Claude w formie bocznego okna dodatkowego, zamienianego na asystenta głosowego z pływającym
+  oknem kontekstu”. Panel boczny zostaje (rozmowa tekstowa, historia); tryb głosowy chowa panel (nagłówek liczy miejsce od pełnej szerokości)
+  i zostawia jedno pływające okno kontekstu, które po zwinięciu jest dotychczasowym znaczkiem (zamiast znaczka z osobnym małym polem pytania —
+  pole pytania i `asystent-mini` usunięto). Okno: wskaźnik stanu rozmowy, mikrofon (kliknięcie = rozmowa ciągła, przytrzymanie = nagrywanie do
+  puszczenia, czyli możliwości, które już istniały), „Zatrzymaj”, ostatnie pytanie i odpowiedź (z przyciskami propozycji napraw, tymi samymi oknami
+  potwierdzenia), sekcja „Kontekst”. Przycisk w nagłówku otwiera ostatnio używany tryb (stan: `widok` = panel | okno | znaczek, `ostatni` = panel | okno,
+  w `localStorage`, wraz z `rog` albo `x`, `y` i szerokością panelu); tryb głosowy bez rozpoznawania mowy na serwerze wraca do panelu.
+  Decyzje własne: (1) „Kontekst” pokazuje wyłącznie pola obiektu `ekran` budowanego przez `zrzutEkranu()` (ta sama funkcja buduje podgląd i treść
+  pytania): widok, adres, serwer z adresu, zaznaczenie (po zasłonięciu sekretów), otwarte okno, liczba znaków tekstu; „kluczowych liczb ze skrótu stanu”
+  nie ma, bo skrót stanu serwera buduje po stronie usługi `asystent.skrot_stanu` z `stan.json` — strona go nie wysyła, więc pokazanie liczb z własnego
+  stanu nie byłoby prawdą o wysyłanym kontekście (wiersz „Serwer” mówi, którego serwera skrót dołączy usługa). (2) Podgląd odświeża się z opóźnieniem
+  300 ms po zmianie adresu, zaznaczenia, treści widoku (`MutationObserver`) i otwarcia okien (`open`), tylko gdy okno jest rozwinięte. (3) Warstwy:
+  okno `z-index: 30` pod nagłówkiem (40, z panelem stron), położenie dodatkowo nie wchodzi pod dolną krawędź nagłówka; róg albo swobodne `x`, `y`
+  (nigdy oba). (4) Na telefonie (do 640 px) rozwinięte okno to pasek u dołu bez przeciągania i przypinania, z przyciskiem „Pokaż szczegóły”; strona
+  dostaje dolny zapas. (5) Ogłaszanie: jeden region `aria-live` na zmianę stanu, „Rozpoznaję” i „Myślę” to jedno „Przetwarzam…” (bez powtórzeń); bąbel
+  stanu przy znaczku przestał być drugim regionem `role="status"`. (6) Przy okazji: znak asystenta był czarny (reguły CSS zależały od przodka, którego
+  nie ma w symbolu wstawianym przez `use`), przycisk „Zatrzymaj” przerywa też trwające rozpoznawanie nagrania (wcześniej pytanie szło mimo zatrzymania),
+  dymek znikającego przycisku nie zostaje na ekranie.
+  Testy: `asystent.cjs` przepisany (panel, tryby, kontekst równy wysłanemu, przeciąganie znaczka i okna, róg, klawiatura, telefon 400, 1366 i 1920 px,
+  ogłaszanie stanu, ruch ograniczony i kolory wymuszone, axe-core), sprawdzenia nakładania w `scenariuszNaglowka`, który — jak się okazało — nie był
+  w ogóle zarejestrowany na liście scenariuszy (od 5d8ba20); teraz jest i przechodzi. Obserwacja poza zakresem: `#dymek` (podpowiedzi) leży poza
+  obszarami strony, więc axe zgłasza `region`, gdy podpowiedź jest widoczna (testy asystenta wykluczają ten element).
 - 08.10.2026, funkcja „Nagłówek”, druga poprawka po weryfikacji: wcięcie i odstęp nagłówka liczone w `cqi` (od szerokości nagłówka, nie okna),
   bo przy oknie 1680–1715 px z asystentem pełny pasek nachodził na znacznik stanu; lista tematów nie kurczy się (`flex: none`); zapasowe
   progi okna w `@supports not (container-type: inline-size)`; tematy panelu to `div` z nagłówkami (bez dodatkowych landmarków); nazwy dostępne
