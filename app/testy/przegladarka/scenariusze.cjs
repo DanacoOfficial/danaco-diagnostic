@@ -871,10 +871,10 @@ async function scenariuszEksploratora(przegladarka) {
   await doUsuniecia.locator("button.przycisk-niebezpieczny").click();
   await strona.waitForFunction(() => /do kosza/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("pliki: usunięcie po potwierdzeniu", (await licznik()).usunietyPlik === "/etc/hosts.stary");
-  await strona.locator('input[type="file"]').setInputFiles({ name: "notatka.txt", mimeType: "text/plain", buffer: Buffer.from("treść notatki") });
+  await strona.locator('input[type="file"][data-klucz^="wyslij-pole"]').setInputFiles({ name: "notatka.txt", mimeType: "text/plain", buffer: Buffer.from("treść notatki") });
   await strona.waitForFunction(() => /Wysłano notatka\.txt/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("pliki: wysłanie pliku do bieżącego katalogu", (await licznik()).wyslany.sciezka === "/etc/notatka.txt");
-  await strona.locator('input[type="file"]').setInputFiles({ name: "notatka.txt", mimeType: "text/plain", buffer: Buffer.from("druga") });
+  await strona.locator('input[type="file"][data-klucz^="wyslij-pole"]').setInputFiles({ name: "notatka.txt", mimeType: "text/plain", buffer: Buffer.from("druga") });
   await strona.locator("button", { hasText: "Zastąp notatka.txt" }).click();
   await strona.waitForFunction(() => /Wysłano notatka\.txt/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("pliki: istniejący plik zastępowany dopiero po potwierdzeniu", (await licznik()).wyslany.nadpisz === "1");

@@ -222,7 +222,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     odwiedziny = polecenia.add_parser("odwiedziny", help="zestawienie z bazy odwiedzin tego serwera (JSON z parametrami; wynik JSON na stdout)")
     odwiedziny.add_argument("zestawienie", choices=("witryny", "przeglad", "wizyty", "wizyta", "teraz"))
     odwiedziny.add_argument("parametry", choices=("-",), help="myślnik: parametry zestawienia (obiekt JSON) są pierwszym wierszem standardowego wejścia")
-    asystent = polecenia.add_parser("asystent", help="proces asystenta AI (Claude Code, tylko odczyt); uruchamia go usługa na koncie bez uprawnień administratora")
+    asystent = polecenia.add_parser("asystent", help="proces asystenta AI (Claude Code na koncie właściciela); uruchamia go usługa przez systemd-run")
     asystent.add_argument("parametry", choices=("-",), help="myślnik: parametry są pierwszym wierszem standardowego wejścia, token drugim")
     return parser
 
@@ -245,7 +245,7 @@ POLECENIA = {
 def main(argv: list[str] | None = None) -> int:
     argumenty = zbuduj_parser().parse_args(argv)
     if argumenty.polecenie == "asystent":
-        # Proces asystenta działa na koncie, które nie czyta ustawień usługi, więc obchodzi ich wczytanie.
+        # Proces asystenta nie wczytuje ustawień usługi i nie ma wglądu w katalog z tokenami.
         return asystent_proces.main()
     ustawienia = _wczytaj_ustawienia(argumenty.ustawienia)
     return POLECENIA[argumenty.polecenie](ustawienia, argumenty)

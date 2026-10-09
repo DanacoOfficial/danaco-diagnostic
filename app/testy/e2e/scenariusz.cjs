@@ -89,7 +89,7 @@ async function eksplorator(strona, serwer) {
   await strona.locator(".tabela-plikow input.pole-plikow").press("Enter");
   await czekajNaTekst(strona, /notatka-2\.txt/, ".tabela-plikow");
   wynik(serwer + ": zmiana nazwy", true);
-  await strona.locator('input[type="file"]').setInputFiles({ name: "wyslany.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(3 * 1024 * 1024, 7) });
+  await strona.locator('input[type="file"][data-klucz^="wyslij-pole"]').setInputFiles({ name: "wyslany.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(3 * 1024 * 1024, 7) });
   await czekajNaTekst(strona, /Wysłano wyslany\.bin/, "#widok", 120000);
   const wiersz3 = await strona.locator(".tabela-plikow tr", { hasText: "wyslany.bin" }).innerText();
   wynik(serwer + ": wysłanie pliku 3 MiB", /\b3([,.]0+)?\s*MiB/.test(wiersz3), wiersz3.replace(/\s+/g, " "));
@@ -99,7 +99,7 @@ async function eksplorator(strona, serwer) {
   const dane = fs.readFileSync(plik);
   wynik(serwer + ": pobranie zwraca te same bajty", dane.length === 3 * 1024 * 1024 && dane.every((b) => b === 7), "rozmiar " + dane.length);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC", "base64");
-  await strona.locator('input[type="file"]').setInputFiles({ name: "obrazek.png", mimeType: "image/png", buffer: png });
+  await strona.locator('input[type="file"][data-klucz^="wyslij-pole"]').setInputFiles({ name: "obrazek.png", mimeType: "image/png", buffer: png });
   await czekajNaTekst(strona, /Wysłano obrazek\.png/, "#widok", 60000);
   await strona.locator(".tabela-plikow a", { hasText: "obrazek.png" }).click();
   const obraz = await strona.locator("img.podglad-obrazu").waitFor({ timeout: 30000 }).then(() => strona.locator("img.podglad-obrazu").evaluate((i) => i.naturalWidth), () => 0);
