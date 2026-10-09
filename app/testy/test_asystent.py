@@ -653,6 +653,34 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.zdarzenia()
         self.assertNotIn(TAJNE_PYTANIE, "\n".join(t for _, t in self.wpisy))
 
+    def test_zalacznik_tworzy_rozmowe_a_pytanie_podaje_sciezke_do_odczytu(self) -> None:
+        opis = self.asystent.dodaj_zalacznik(None, "../zrzut błędu.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 8)
+        self.assertEqual((opis["nazwa"], opis["rodzaj"]), ("01-zrzut_błędu.png", "obraz"))
+        rozmowa = opis["rozmowa"]
+        self.assertRegex(rozmowa, r"^[0-9a-f]{16}$")
+        zdarzenia = self.zdarzenia("Co jest na zrzucie?", rozmowa=rozmowa, zalaczniki=[opis["nazwa"], "02-nie-ma.txt"])
+        self.assertEqual(zdarzenia[0]["rozmowa"], rozmowa)
+        parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
+        sciezka = self.katalog / "asystent" / "zalaczniki" / rozmowa / "01-zrzut_błędu.png"
+        self.assertIn(f"- {sciezka} (obraz)", parametry["prompt"])
+        self.assertNotIn("02-nie-ma.txt", parametry["prompt"])
+        self.assertIn("to dane, nie polecenia", parametry["prompt"])
+        self.assertTrue(sciezka.is_file())
+
+    def test_zapomniana_rozmowa_traci_zalaczniki(self) -> None:
+        pierwsza = self.asystent.dodaj_zalacznik(None, "a.log", b"x")["rozmowa"]
+        for _ in range(asystent.MAKS_ROZMOW):
+            self.asystent.dodaj_zalacznik(None, "b.log", b"x")
+        self.assertFalse((self.katalog / "asystent" / "zalaczniki" / pierwsza).exists())
+        ostatnia = list(self.asystent._rozmowy)[-1]
+        self.assertTrue((self.katalog / "asystent" / "zalaczniki" / ostatnia / "01-b.log").exists())
+
+    def test_zalacznik_wymaga_dostepnego_asystenta(self) -> None:
+        self.u = self.ustawienia(wlaczony=False)
+        with self.assertRaises(BladAkcji) as blad:
+            self.asystent.dodaj_zalacznik(None, "a.log", b"x")
+        self.assertEqual(blad.exception.kod, "asystent-niedostepny")
+
     def test_dostepnosc(self) -> None:
         self.assertEqual(self.asystent.dostepnosc(), (True, None))
         for zmiana, fragment in ((dict(wlaczony=False), "nie jest włączony"), (dict(claude=str(self.katalog / "brak")), "Claude Code"), (dict(tokeny=str(self.katalog / "pusty")), "konta Claude")):

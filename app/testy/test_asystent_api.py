@@ -5,7 +5,9 @@ import json
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import asystent
+from urllib.parse import quote
+
+from danaco_diagnostic import asystent, asystent_zalaczniki
 from danaco_diagnostic import serwer as serwer_modul
 from danaco_diagnostic.asystent import Asystent
 from danaco_diagnostic.dziennik import Dziennik
@@ -15,7 +17,7 @@ from danaco_diagnostic.ustawienia import Mowa
 from .test_asystent import BLOK_AKCJI, KlientGooglePodstawiony, ProcesProbny, Uruchamiacz, strumien_prosty, tekst_delta, wiersz, wynik_ok
 from .test_serwer import PodstawaSerwera
 
-TRASY_Z_SESJA = (("GET", "/api/asystent/stan", None), ("GET", "/api/asystent/glosy", None), ("POST", "/api/asystent/zapytanie", {"pytanie": "a"}), ("POST", "/api/asystent/zatrzymaj", {}),
+TRASY_Z_SESJA = (("GET", "/api/asystent/stan", None), ("POST", "/api/asystent/plik?nazwa=a.log", None), ("GET", "/api/asystent/glosy", None), ("POST", "/api/asystent/zapytanie", {"pytanie": "a"}), ("POST", "/api/asystent/zatrzymaj", {}),
                  ("POST", "/api/asystent/mowa", {"tekst": "Dzień dobry."}))
 
 
@@ -57,6 +59,8 @@ class TestAutoryzacji(PodstawaApiAsystenta):
                 status, _, dane = self.json(metoda, sciezka, tresc, {"Authorization": "Bearer zla-sesja"})
                 self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
         status, _, dane = self.json("POST", "/api/asystent/rozpoznaj", surowe=b"RIFFx", naglowki={"Content-Type": "audio/webm"})
+        self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+        status, _, dane = self.json("POST", "/api/asystent/plik?nazwa=a.log", surowe=b"x", naglowki={"Content-Type": "text/plain"})
         self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
 
     def test_obce_zrodlo_zadania_jest_odrzucone(self) -> None:
@@ -160,6 +164,45 @@ class TestStanuIZapytania(PodstawaApiAsystenta):
 def serwer_limit() -> int:
     from danaco_diagnostic import serwer
     return serwer.MAKS_TRESC_ASYSTENTA_B
+
+
+class TestZalacznikowWApi(PodstawaApiAsystenta):
+    def wyslij(self, nazwa: str, tresc: bytes, rozmowa: str = "", naglowki: dict[str, str] | None = None) -> tuple[int, dict[str, Any]]:
+        adres = f"/api/asystent/plik?nazwa={quote(nazwa)}" + (f"&rozmowa={rozmowa}" if rozmowa else "")
+        status, _, dane = self.json("POST", adres, surowe=tresc, naglowki={**(naglowki or self.naglowki), "Content-Type": "application/octet-stream"})
+        return status, dane
+
+    def test_plik_tekstowy_trafia_do_nowej_rozmowy_a_potem_do_pytania(self) -> None:
+        status, dane = self.wyslij("../dziennik błędów.log", "Błąd: brak miejsca\n".encode())
+        self.assertEqual((status, dane["ok"], dane["nazwa"], dane["rodzaj"]), (200, True, "01-dziennik_błędów.log", "tekst"))
+        status, drugi = self.wyslij("zrzut.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 8, dane["rozmowa"])
+        self.assertEqual((status, drugi["nazwa"], drugi["rozmowa"]), (200, "02-zrzut.png", dane["rozmowa"]))
+        _, _, tresc = self.zapytanie("POST", "/api/asystent/zapytanie", {"pytanie": "Co z tym?", "rozmowa": dane["rozmowa"], "zalaczniki": [dane["nazwa"], drugi["nazwa"]]}, self.naglowki)
+        self.assertEqual(self.zdarzenia(tresc)[0]["rozmowa"], dane["rozmowa"])
+        prompt = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])["prompt"]
+        self.assertIn("01-dziennik_błędów.log (tekst)", prompt)
+        self.assertIn("02-zrzut.png (obraz)", prompt)
+
+    def test_zle_pliki_i_zadania(self) -> None:
+        for nazwa, tresc, status, kod in (
+            ("program.exe", b"MZ", 415, "zalacznik-niedozwolony"), ("a.png", b"to nie obraz", 415, "zalacznik-niedozwolony"), ("a.txt", b"\x00\x01", 415, "zalacznik-niedozwolony"),
+            ("a.txt", b"x" * (asystent_zalaczniki.MAKS_TEKSTU_ZALACZNIKA_B + 1), 413, "zalacznik-za-duzy"),
+        ):
+            self.assertEqual(self.wyslij(nazwa, tresc)[0], status, nazwa)
+            self.assertEqual(self.wyslij(nazwa, tresc)[1]["kod"], kod, nazwa)
+        self.assertEqual(self.wyslij("a.txt", b"")[1]["kod"], "zle-zadanie")
+        self.assertEqual(self.wyslij("a.txt", b"x", "../../x")[1]["kod"], "zle-zadanie")
+        status, _, dane = self.json("POST", "/api/asystent/plik", surowe=b"x", naglowki={**self.naglowki, "Content-Type": "text/plain"})
+        self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+        with mock.patch.object(serwer_modul, "MAKS_ZALACZNIKA_ASYSTENTA_B", 10):
+            self.assertEqual(self.wyslij("a.txt", b"x" * 11)[1]["kod"], "zalacznik-za-duzy")
+
+    def test_obce_zrodlo_jest_odrzucone(self) -> None:
+        status, dane = self.wyslij("a.txt", b"x", naglowki={"Origin": "http://zly.example", "Authorization": "Bearer " + self.sesja})
+        self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
+
+    def test_limit_pliku_miesci_sie_w_granicy_bramy_dla_nagran(self) -> None:
+        self.assertLess(asystent_zalaczniki.MAKS_ZALACZNIKA_B, 8_000_000, "trasa wymaga w bramie limitu co najmniej tak dużego jak trasa nagrań (8 MB)")
 
 
 class TestMowyWApi(PodstawaApiAsystenta):
