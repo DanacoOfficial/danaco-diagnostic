@@ -2000,6 +2000,7 @@ async function scenariuszWlasciwosciWyjatkow(przegladarka) {
   // Wpis chroniony: kopiowanie i pakowanie tak, usunięcie, przeniesienie i zmiana nazwy nie.
   await katalog("/etc");
   await otworzOkno("caddy");
+  await okno.getByText("Zawartość", { exact: true }).waitFor({ timeout: 8000 });
   wynik("wyjątki: wpis chroniony ma informację w zakładce Ogólne", /Ten wpis jest chroniony/.test(await tekst()));
   await wybierz("Operacje");
   await okno.getByLabel("Nowa nazwa").waitFor({ timeout: 8000 });
