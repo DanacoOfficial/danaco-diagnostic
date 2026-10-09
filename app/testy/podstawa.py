@@ -9,6 +9,7 @@ import time
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.ustawienia import Ustawienia, z_slownika
@@ -162,6 +163,11 @@ class PrzypadekZKatalogiem(unittest.TestCase):
         self._katalog = tempfile.TemporaryDirectory(prefix="diag-test-", dir=os.environ.get("TMPDIR") or None)
         self.addCleanup(self._katalog.cleanup)
         self.katalog = Path(self._katalog.name)
+        # Testy nie mają prawa zapisu w korzeniach prawdziwych montowań, więc prywatny katalog roboczy kopii zakłada się w katalogu testu.
+        zalozenie = mock.patch("danaco_diagnostic.kosz_wpisy._korzen_systemu_plikow",
+                               side_effect=lambda rzeczywisty, _urzadzenie: str(self.katalog) if rzeczywisty.startswith(str(self.katalog)) else None)
+        zalozenie.start()
+        self.addCleanup(zalozenie.stop)
 
     def kontekst(self, ustawienia: Ustawienia | None = None, proc: FalszywyProc | None = None, poprzednia: dict | None = None, **pola: Any) -> Kontekst:
         wybrane = ustawienia or ustawienia_probne(self.katalog)
