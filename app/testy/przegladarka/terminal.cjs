@@ -187,6 +187,25 @@ async function scenariuszPracy(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- Panel stron nagłówka: pozycja „Terminal” w temacie Serwery ---------- */
+
+async function scenariuszPaneluStron(przegladarka) {
+  await ustaw();
+  const { kontekst, strona } = await otworz(przegladarka, { trasa: `#/serwer/${SERWER}` });
+  await strona.locator("#przycisk-panelu").click();
+  await strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 5000 });
+  const wpis = strona.locator(`#panel-nawigacji a.panel-link[href="${ADRES_TERMINALA}"]`);
+  await wpis.waitFor({ timeout: 5000 });
+  wynik("panel stron: „Terminal” stoi w temacie Serwery, w grupie Narzędzia, z opisem", /Terminal/.test(await wpis.innerText()) && (await strona.locator("#panel-nawigacji .panel-grupa", { has: strona.locator(".k-etykieta", { hasText: /^Narzędzia$/ }) }).locator(`a[href="${ADRES_TERMINALA}"]`).count()) === 1 && (await wpis.locator(".panel-link-opis").innerText()).length > 10);
+  await wpis.click();
+  await czekajNaStan(strona, "dziala");
+  wynik("panel stron: kliknięcie otwiera terminal serwera", (await strona.evaluate(() => location.hash)) === ADRES_TERMINALA);
+  await strona.locator("#przycisk-panelu").click();
+  await strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 5000 });
+  wynik("panel stron: na stronie terminala pozycja jest bieżąca, a bieżący temat to Serwery", (await wpis.getAttribute("aria-current")) === "page" && /^serwery/i.test((await strona.locator('#nawigacja-glowna a[aria-current="page"]').innerText()).trim()));
+  await kontekst.close();
+}
+
 /* ---------- Samouczek: wstawianie bez Entera, grupy, polecenia dla serwera ---------- */
 
 async function scenariuszSamouczka(przegladarka) {
@@ -500,7 +519,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszPracy, scenariuszSamouczka, scenariuszSchowka, scenariuszCtrlCPrzyZapchaniu, scenariuszRozmiaru, scenariuszBledowIZamkniecia, scenariuszWznowienia, scenariuszPrzedStartem, scenariuszSesji, scenariuszDostepnosci };
+    const wszystkie = { scenariuszPaneluStron, scenariuszPracy, scenariuszSamouczka, scenariuszSchowka, scenariuszCtrlCPrzyZapchaniu, scenariuszRozmiaru, scenariuszBledowIZamkniecia, scenariuszWznowienia, scenariuszPrzedStartem, scenariuszSesji, scenariuszDostepnosci };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       const stanBazowy = JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));

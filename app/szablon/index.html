@@ -11785,6 +11785,12 @@ function znacznikSerwerow() {
   if (!alarmy) return null;
   return { tekst: String(alarmy), poziom: krytyczne ? "krytyczne" : "uwaga", etykieta: ilosc(alarmy, "alarm na serwerach", "alarmy na serwerach", "alarmów na serwerach") };
 }
+/* Terminal działa na wybranym w panelu serwerze, więc stoi w temacie „Serwery” obok jego obszarów; nie ma go przy serwerach wyłączonych. */
+function terminalDlaPanelu(serwer, poz, biezacy) {
+  const wpis = pobierz(app.stan, "serwery", serwer);
+  if (!terminalDostepny() || (serwer !== app.stan.serwer_akcji && wylaczony(wpis))) return [];
+  return [{ tytul: "Narzędzia", pozycje: [poz("Terminal", "Powłoka admina z samouczkiem poleceń.", adresTerminala(serwer), biezacy)] }];
+}
 function modelNawigacji() {
   const t = app.trasa || {};
   const biezacy = tematTrasy(t);
@@ -11799,7 +11805,7 @@ function modelNawigacji() {
     wybor: kolejnoscSerwerow().map((n) => ({ nazwa: n, znacznik: znacznikSerwera(n), wybrany: n === serwer })),
     przeglad: serwer ? poz("Przegląd serwera", "Stan i alarmy tego serwera.", adresSerwera(serwer), naSerwerze && t.widok === "serwer") : null,
     dodaj: moznaZmieniacSerwery() ? poz("Dodaj serwer", "Podłącz kolejny serwer.", adresDodawaniaSerwera(), t.widok === "dodaj-serwer") : null,
-    grupy: serwer ? PODGRUPY_SERWERA.map((g) => ({ tytul: g.tytul, pozycje: g.obszary.map(obszar) })) : [],
+    grupy: serwer ? PODGRUPY_SERWERA.map((g) => ({ tytul: g.tytul, pozycje: g.obszary.map(obszar) })).concat(terminalDlaPanelu(serwer, poz, naSerwerze && t.widok === "terminal")) : [],
   };
   model.pliki = {
     adres: serwer ? adresPlikow(serwer) : adresPulpitu(), podpis: serwer ? "Serwer " + serwer : null,
