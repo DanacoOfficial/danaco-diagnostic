@@ -7,7 +7,8 @@ from unittest import mock
 from danaco_diagnostic import odwiedziny as odwiedziny_modul
 from danaco_diagnostic import odwiedziny_baza as baza_modul
 from danaco_diagnostic import odwiedziny_zbieranie as zbieranie_modul
-from danaco_diagnostic.odwiedziny_zbieranie import GRUPA_TESTOWE, GRUPA_USLUGI, GRUPA_WITRYNY, czy_dokument, czy_zasob_strony, grupa_witryny, sciezka_zadania
+from danaco_diagnostic.odwiedziny_domeny import GRUPA_TESTOWE, GRUPA_USLUGI, GRUPA_WITRYNY, grupa_witryny
+from danaco_diagnostic.odwiedziny_zbieranie import czy_dokument, czy_zasob_strony, sciezka_zadania
 from danaco_diagnostic.odwiedziny import Odwiedziny
 from danaco_diagnostic.ustawienia import Odwiedziny as UstawieniaOdwiedzin
 
@@ -214,7 +215,7 @@ class TestWizyt(PodstawaOdwiedzin):
         wiersze = baza.polaczenie.execute("SELECT wartosc, wizyty FROM agregaty WHERE dzien = ? AND wymiar = 'rodzaj_robota' AND ludzie = 0", (dzien,))
         return {w["wartosc"]: w["wizyty"] for w in wiersze}
 
-    def test_przegladarka_z_centrum_danych_z_plikami_strony_to_mozliwy_czlowiek_przez_vpn(self) -> None:
+    def test_przegladarka_z_centrum_danych_z_plikami_strony_to_automat_z_chmury_z_przegladarka(self) -> None:
         t = POCZATEK
         dopisz(self.dziennik,
                linia(t, ip="5.39.1.1"), linia(t + 1, ip="5.39.1.1", uri="/styl.css", typ="text/css"), linia(t + 2, ip="5.39.1.1", uri="/_next/static/a.js", status=304, typ=""),
@@ -227,12 +228,12 @@ class TestWizyt(PodstawaOdwiedzin):
         self.assertEqual(sorted(wizyty), ["5.39.1.1", "5.39.1.2", "91.201.1.1"])
         self.assertEqual((wynik.odslony, wynik.nowe_wizyty), (3, 3))
         vpn = wizyty["5.39.1.1"]
-        self.assertEqual((vpn["robot"], vpn["rodzaj_robota"], vpn["zasoby"], vpn["odslon"]), ("Możliwy człowiek przez VPN", "możliwy człowiek przez VPN", 1, 1))
+        self.assertEqual((vpn["robot"], vpn["rodzaj_robota"], vpn["zasoby"], vpn["odslon"]), ("Automat z chmury z przeglądarką", "automat z chmury z przeglądarką", 1, 1))
         automat = wizyty["5.39.1.2"]
         self.assertEqual((automat["robot"], automat["rodzaj_robota"], automat["zasoby"]), ("Automat z centrum danych", "centrum danych", 0))
         czlowiek = wizyty["91.201.1.1"]
         self.assertEqual((czlowiek["robot"], czlowiek["rodzaj_robota"]), (None, None))
-        self.assertEqual(self.rodzaje_robotow_dnia(baza), {"centrum danych": 1, "możliwy człowiek przez VPN": 1})
+        self.assertEqual(self.rodzaje_robotow_dnia(baza), {"centrum danych": 1, "automat z chmury z przeglądarką": 1})
 
     def test_pliki_strony_pobrane_w_kolejnym_przebiegu_poprawiaja_rodzaj_otwartej_wizyty(self) -> None:
         dopisz(self.dziennik, linia(POCZATEK, ip="5.39.1.1"))
@@ -244,8 +245,8 @@ class TestWizyt(PodstawaOdwiedzin):
         dopisz(self.dziennik, linia(POCZATEK + 2, ip="5.39.1.1", uri="/styl.css", typ="text/css"))
         zbieracz.cykl()
         wizyty = self.wizyty(baza)
-        self.assertEqual((len(wizyty), wizyty[0]["rodzaj_robota"], wizyty[0]["zasoby"], wizyty[0]["koniec"]), (1, "możliwy człowiek przez VPN", 1, POCZATEK))
-        self.assertEqual(self.rodzaje_robotow_dnia(baza), {"możliwy człowiek przez VPN": 1})
+        self.assertEqual((len(wizyty), wizyty[0]["rodzaj_robota"], wizyty[0]["zasoby"], wizyty[0]["koniec"]), (1, "automat z chmury z przeglądarką", 1, POCZATEK))
+        self.assertEqual(self.rodzaje_robotow_dnia(baza), {"automat z chmury z przeglądarką": 1})
 
     def test_pliki_strony_innej_przegladarki_lub_po_przerwie_nie_zmieniaja_wizyty(self) -> None:
         t = POCZATEK
@@ -273,9 +274,9 @@ class TestWizyt(PodstawaOdwiedzin):
         zbieracz.geolokalizacja = self.geo("geo-prawdziwe")
         zbieracz.cykl()
         wizyty = {w["ip"]: w for w in self.wizyty(baza)}
-        self.assertEqual(wizyty["5.39.1.1"]["rodzaj_robota"], "możliwy człowiek przez VPN")
+        self.assertEqual(wizyty["5.39.1.1"]["rodzaj_robota"], "automat z chmury z przeglądarką")
         self.assertEqual(wizyty["5.39.1.2"]["rodzaj_robota"], "centrum danych")
-        self.assertEqual(self.rodzaje_robotow_dnia(baza), {"centrum danych": 1, "możliwy człowiek przez VPN": 1})
+        self.assertEqual(self.rodzaje_robotow_dnia(baza), {"centrum danych": 1, "automat z chmury z przeglądarką": 1})
 
     def test_skaner_z_naglowkiem_przegladarki_jest_robotem(self) -> None:
         dopisz(self.dziennik, linia(POCZATEK, ip="198.51.100.7", uri="/wp-login.php", status=404, typ=""), linia(POCZATEK + 1, ip="198.51.100.7", uri="/.env", status=404, typ=""),

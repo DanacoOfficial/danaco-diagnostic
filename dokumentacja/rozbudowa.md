@@ -581,3 +581,64 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   Poprawki po weryfikacji niezależnej (08.10): nieblokujący zapis do PTY z zapisem częściowym i limitem oczekiwania; synchronizacja wejścia i wstrzymanie danych xterm.js na czas powtórki (`start.do`); bezczynność liczona także od wyjścia programu (decyzja koordynatora); samouczek bez `wg` (tunele ze stanu sieci), sprawdzenie Caddy z jednostki serwera (sprawdzone na obu serwerach); opis sesji po resecie hasła.
   Weryfikacja: testy jednostkowe (w tym 51 terminala), `ruff check app` czysty, scenariusze przeglądarkowe terminala (axe-core bez uwag, 400 i 1366 px, brak naruszeń polityki treści), próba na żywo
   usługi próbnej z tego drzewa (lokalnie i na danaco-server: `sudo -n true`, polskie znaki, `htop`, `less`, Ctrl+C, wylogowanie, bez osieroconych procesów i jednostek).
+
+- 08.10.2026, funkcja A, dokładność statystyk według niezależnego audytu (gałąź `funkcja-odwiedziny-dokladnosc`, agent Sonnet 5.5, niewydana): liczba ludzi
+  zawyżona o zagraniczne wejścia bezpośrednie bez polskiego języka i wizyty z samym nagłówkiem nawigacji. Dowód przeglądarki rozdzielony na mocny (plik CSS, JS,
+  obraz, font, 304 na taki plik, pomiar `/_o`) i słaby (sam nagłówek nawigacji, 304 na dokument); nowa klasa **wizyt niepewnych** (`ludzie = 2` w agregatach,
+  rodzaj `niepewny`, kafel „Niepewni” obok odwiedzin, filtr „Niepewni”, zestawienie „Wizyty niepewne”): zagraniczne wejście bezpośrednie (kraj inny niż Polska,
+  bez odsyłacza i kampanii, pierwszy język inny niż polski, bez pomiaru i powrotu), słaby dowód bez mocnego i ponad trzy odsłony bez dowodu. Ludzie to tylko
+  mocny dowód. „Możliwy człowiek przez VPN” zmienił nazwę na „Automat z chmury z przeglądarką” (zasada niewliczania bez zmian). Wizyty robotów bez odsłony nie są
+  wizytami, tylko próbami („Próby błędnych adresów”, filtr „Próby”). Odsłonami nie są pliki techniczne zwracane jako HTML (`/robots.txt`, `/favicon.ico`,
+  `/sitemap.xml`, `/.env`, `/.git/config`…) ani żądania `fetch`/XHR (`Sec-Fetch-Dest` inny niż dokument i ramka, `Accept: application/json`); prośba o ukryty plik z
+  odpowiedzią zastępczą 200 to błąd. Zmiana `WERSJA_ZBIERANIA` (4) nie kasuje już agregatów: dzień witryny jest czyszczony i przeliczany dopiero po pierwszym wpisie
+  tego dnia w dzienniku, dni bez dziennika zostają (tabela `przebudowane_dni`). Źródło „Google Ads” i „google” z tej samej kampanii to jedna pozycja, a `utm_campaign`
+  jest osobnym zestawieniem „Kampanie”. Adres z udanego `/api/auth/me` i z `NexusDesktop/` nie trafia do adresów właściciela (rodzaj „zalogowany użytkownik aplikacji”);
+  właściciela wskazują tylko logowania do diagnostyki. Hierarchia domen: grupy `witryny`, `aliasy`, `uslugi`, `testowe`, `techniczne`, `zaparkowane` z reguł i list
+  `odwiedziny.{witryny,aliasy,uslugi,techniczne,zaparkowane}`, domena nadrzędna każdego hosta, liczby zbiorcze domyślnie tylko z witryn z aliasami, tabela z usługami
+  zwijanymi pod domeną, zwinięte sekcje i lista hostów bez dziennika; `zmiany_zrodla` (Cloudflare przed e-kancelaria.app od 07.10) jako uwaga przy porównaniu okresów.
+  Przebudowa na kopiach prawdziwych baz i dzienników (08.10): ludzie e-kancelaria.app 436 → 349 (szacunek audytu 340–350), danaco-lex.pl 9 → 0,
+  www.danaco-group.pl 5 → 1, danaco-nexus.pl 20 → 4, nexus.mail.pl 8 → 0; migracja istniejącej bazy i zbieranie od zera dają te same agregaty. Poza repozytorium zostaje
+  Poprawki po weryfikacji: dzień z dziennikiem zaczynającym się w środku doby nie jest przebudowywany (utrata danych po rotacji), dowód pośredni z kliknięcia reklamy za Cloudflare,
+  pola hierarchii tylko w kodzie (starsza wersja odrzuca nieznane pola) i przycinanie ustawień w narzędziu wydań także w obiektach zagnieżdżonych, domena nadrzędna bez aliasów,
+  walidacja aliasów i zmian źródła z pełną ścieżką pola, osobna klasa zalogowanych w aplikacji, maskowanie nazw kampanii. Poza repozytorium zostaje dołączenie `/_o.js` do stron witryn (pomiar czasu nie działa, bo strony go nie ładują) i `format json` w Caddy dla `test.danaco-lex.pl`.
+- 08.10.2026, funkcja A, druga poprawka po weryfikacji: ciąg dalszy starej wizyty po północy jest pomijany aż do jej końca z przerwą (nie tylko przez pierwsze 30 minut doby),
+  a kompletność dnia dziennika mierzy odsetek par adres + nagłówek z bazy, które mają wpis w dzienniku (próg 95%), zamiast liczby żądań wg reguł odsłon; łańcuch aliasów a → b → c
+  jest doliczany do celu ostatecznego. Kopie obu serwerów: przy pełnych dziennikach pomijane są tylko pierwsze dni hostów w dzienniku, przy skróconych także dni niepełne.
+
+- 08.10.2026, funkcja „Nagłówek” (gałąź `funkcja-naglowek`, start z `main` `fdab0a9`, agent Sonnet 5.5): górny pasek ma tylko tematy główne
+  (Pulpit, Serwery, Pliki, Witryny i ruch, Poczta, Bezpieczeństwo, Narzędzia), a najechanie na cały nagłówek wysuwa pod nim panel na całą
+  szerokość okna ze wszystkimi stronami w kolumnach tematów (opis jednym zdaniem przy każdej pozycji). Zastępuje menu `#menu`; usunięte
+  przewijanie paska kółkiem i przeciąganiem. Zmienione funkcje `index.html`: `pozycjeNawigacji`, `rysujNawigacje`, `przesunNawigacje`,
+  `rysujMenu`, `otworzMenu`, `zamknijMenu` zastąpione przez `modelNawigacji`, `rysujNawigacje`, `rysujPanel`, `otworzPanel`, `zamknijPanel`,
+  `przygotujPanelNawigacji` (blok „Nawigacja główna, panel ze wszystkimi stronami”), dalej `przygotujPrzyciskiGorne`, `poZmianieAdresu`
+  i dwa nasłuchy w `uruchom`.
+  Decyzje: temat w pasku jest skrótem (Serwery → przegląd wybranego serwera, Pliki → eksplorator, Bezpieczeństwo → dostęp, Witryny i ruch →
+  Strony, Narzędzia → pomoc); serwer, którego obszary pokazuje panel, to wybrany w panelu, inaczej serwer trasy, inaczej pierwszy, a wybór
+  jest zapominany przy zmianie trasy. Kopie zapasowe są w panelu dwa razy (Pliki i Utrzymanie, tak jak chciał właściciel), a temat bieżącej
+  strony kopii to Pliki. Hover otwiera dopiero po ruchu kursora po wejściu na nagłówek, bo przeglądarka zgłasza wejście także bez ruchu (po
+  wczytaniu strony pod kursorem w (0, 0) panel zakrywałby treść i testy Playwright czekałyby na klikalność bez końca). Panel otwarty
+  przyciskiem, klawiaturą albo dotykiem nie zamyka się po zjechaniu kursorem; panel otwarty najechaniem zostaje, dopóki fokus jest w nim.
+  Enter na temacie w pasku przechodzi do jego skrótu (zwykły link), a strzałka w dół otwiera panel w kolumnie tematu; przycisk panelu jest
+  widoczny zawsze. Na ekranie bez najeżdżania (`hover: none`) dotknięcie tematu w pasku otwiera i zamyka panel, a skrót daje nagłówek kolumny.
+  Telefon (do 767 px): panel jest listą na cały ekran, tematy z podstronami to zwijane grupy (domyślnie bieżący, na pulpicie Serwery),
+  Pulpit i Poczta zwykłe pozycje. Progi nagłówka liczą się od jego szerokości (`container: gora / inline-size`), nie od okna, bo otwarty panel
+  asystenta (`padding-right`) zawęża stronę: pełny pasek od 1280 px, wariant kompaktowy 1024–1279 px (bez wersalików, „Witryny”, stan połączenia
+  jako sam znaczek), poniżej 1024 px tylko przycisk panelu. Żeby tematy się zmieściły, usunięto napis „Stan serwerów” obok logo, a opis
+  „dane z …” przy stanie połączenia ukrywa się poniżej 1520 px.
+  Pułapki: `backdrop-filter` nagłówka tworzy blok zawierający także dla `position: fixed`, więc panel jest `absolute` pod nagłówkiem;
+  `innerText` elementów z `text-transform: uppercase` zwraca wersaliki i dołącza plakietkę, więc testy porównują po zmniejszeniu liter;
+  `otworz` w scenariuszach odsuwa kursor na margines po każdym `goto` i `reload` (patrz wyżej). Testy: scenariusz `scenariuszNaglowka`
+  (opóźnienia 150 i 250 ms mierzone w przeglądarce, klawiatura, aria, dotyk, 400 i 1366 px, motyw jasny i ciemny, ograniczony ruch, axe-core);
+  zrzuty zapisuje zmienna `DANACO_ZRZUTY`.
+- 08.10.2026, funkcja „Nagłówek”, poprawki po niezależnej weryfikacji: progi z container query (usterka z otwartym panelem asystenta: tematy
+  wchodziły na przyciski), wariant kompaktowy od 1024 px, tematy i grupy panelu jako nagłówki (h2, h3) z nazwanymi sekcjami, opis pozycji
+  przez `aria-describedby` (poza nazwą linku), panel otwierają tylko logo i pasek tematów (nie przyciski po prawej), reguły forced-colors,
+  skrót Serwery wraca do serwera trasy po zamknięciu panelu, Ctrl i inne modyfikatory nie zamykają panelu, plakietka tematu Serwery liczy
+  alarmy tak jak plakietki serwerów. Test układu nie przycina już prostokątów do ramki paska.
+- 08.10.2026, funkcja „Nagłówek”, druga poprawka po weryfikacji: wcięcie i odstęp nagłówka liczone w `cqi` (od szerokości nagłówka, nie okna),
+  bo przy oknie 1680–1715 px z asystentem pełny pasek nachodził na znacznik stanu; lista tematów nie kurczy się (`flex: none`); zapasowe
+  progi okna w `@supports not (container-type: inline-size)`; tematy panelu to `div` z nagłówkami (bez dodatkowych landmarków); nazwy dostępne
+  Chromium bierze z tekstu w HTML (zwykła wielkość liter), nie z `text-transform`, więc `aria-label` nie jest potrzebny; w wariancie
+  kompaktowym logo leży w osi treści strony. Test: przemiatanie 1000–2000 px co 40 px bez asystenta i z panelem 320, 400 i 720 px,
+  z najdłuższym napisem stanu i trzycyfrowymi plakietkami.
+

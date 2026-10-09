@@ -162,25 +162,20 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
   position: sticky; top: 0; z-index: 40; background: var(--naglowek-aplikacji-tlo);
   -webkit-backdrop-filter: saturate(180%) blur(14px); backdrop-filter: saturate(180%) blur(14px);
   border-bottom: 1px solid var(--linia); transition: box-shadow var(--czas-zwykly) var(--ruch-standard);
+  container: gora / inline-size;
 }
 .gora.przewiniety { box-shadow: var(--cien-naglowka); }
-.gora-wnetrze { display: flex; align-items: center; gap: clamp(8px, 1.6vw, 28px); min-height: var(--wysokosc-gory); }
+/* Wcięcie i odstęp liczą się od szerokości nagłówka (cqi), a nie okna: panel asystenta zawęża stronę, a okno nadal rośnie. */
+.gora-wnetrze { display: flex; align-items: center; gap: clamp(8px, 1.6cqi, 28px); padding-inline: clamp(16px, 4cqi, 72px); min-height: var(--wysokosc-gory); }
 .logo { display: flex; align-items: center; flex: none; }
 .logo img { height: 32px; width: auto; }
-.gora-nazwa {
-  display: flex; align-items: center; gap: clamp(8px, 1.6vw, 24px); flex: none;
-  font: 500 0.9375rem/1.2 var(--kroj-tresci); color: var(--tekst-2);
-}
-.gora-nazwa::after { content: ""; width: 1px; height: 28px; background: var(--linia-mocna); }
-/* Nazwy serwerów, które się nie mieszczą, przesuwa się kółkiem myszy albo przeciągnięciem (przesunNawigacje). */
-.nawigacja-glowna { display: flex; align-self: stretch; flex: 0 1 auto; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; cursor: grab; }
-.nawigacja-glowna.przeciaganie { cursor: grabbing; user-select: none; }
-.nawigacja-glowna.przeciaganie a { pointer-events: none; }
-.nawigacja-glowna ul { display: flex; align-items: stretch; gap: clamp(4px, 1.2vw, 20px); }
+/* Pasek zawiera tylko tematy główne; najechanie na cały nagłówek wysuwa panel-nawigacji ze wszystkimi stronami. */
+.nawigacja-glowna { display: flex; align-self: stretch; flex: none; }
+.nawigacja-glowna ul { display: flex; align-items: stretch; gap: clamp(4px, 1vw, 18px); }
 .nawigacja-glowna li { display: flex; }
 .nawigacja-link {
   position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0 4px;
-  font: 600 0.8125rem/1.2 var(--kroj-etykiety); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tekst); text-decoration: none; white-space: nowrap;
+  font: 600 0.75rem/1.2 var(--kroj-etykiety); letter-spacing: 0.07em; text-transform: uppercase; color: var(--tekst); text-decoration: none; white-space: nowrap;
 }
 .nawigacja-link:hover, .nawigacja-link[aria-current="page"] { color: var(--tekst-silny); }
 .nawigacja-link::after {
@@ -204,13 +199,13 @@ td:focus-visible, th:focus-visible { outline-offset: -3px; }
 }
 .przycisk-ikona:hover { border-color: var(--tekst-silny); background: var(--powierzchnia-2); }
 .przycisk-ikona .ikona { width: 18px; height: 18px; }
-/* Na telefonie w nagłówku mieszczą się cztery przyciski (asystent, wylogowanie, odświeżenie, menu) bez przewijania w poziomie. */
+/* Na telefonie w nagłówku mieszczą się cztery przyciski (asystent, wylogowanie, odświeżenie, panel stron) bez przewijania w poziomie. */
 @media (max-width: 479px) {
   .gora-prawa { gap: 4px; }
   .gora-prawa .przycisk-ikona { width: 38px; height: 38px; }
 }
 body.niezalogowany #tresc, body.niezalogowany #stopka, body.niezalogowany #baner, body.niezalogowany .nawigacja-glowna,
-body.niezalogowany .gora-prawa, body.niezalogowany #menu { display: none !important; }
+body.niezalogowany .gora-prawa, body.niezalogowany #panel-nawigacji { display: none !important; }
 .logowanie { min-height: calc(100vh - var(--wysokosc-gory)); display: flex; align-items: center; padding-block: clamp(32px, 6vw, 72px); background: var(--tlo-pasma); }
 .logowanie-wnetrze { display: flex; justify-content: center; }
 .logowanie-karta {
@@ -226,20 +221,51 @@ body.niezalogowany .gora-prawa, body.niezalogowany #menu { display: none !import
 .lista-profilu li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 0; border-bottom: 1px solid var(--linia); }
 .logowanie-stan { display: flex; gap: 10px; align-items: flex-start; color: var(--tekst-2); font-size: 0.875rem; }
 .logowanie-stan .ikona { margin-top: 3px; flex: none; }
-#przycisk-menu { display: none; }
-.menu {
+/* ---------- Panel nawigacji: wysuwa się pod nagłówkiem na całą szerokość okna ---------- */
+.panel-nawigacji {
   position: absolute; left: 0; right: 0; top: 100%; background: var(--powierzchnia); border-bottom: 1px solid var(--linia);
-  box-shadow: var(--cien-okna); max-height: calc(100vh - var(--wysokosc-gory)); overflow-y: auto;
+  box-shadow: var(--cien-okna); max-height: calc(100vh - var(--wysokosc-gory)); max-height: calc(100dvh - var(--wysokosc-gory));
+  overflow-y: auto; overscroll-behavior: contain;
 }
-.menu-wnetrze { display: grid; gap: 20px; padding-block: 20px 28px; }
-.menu-sekcja { display: grid; gap: 8px; }
-.menu-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
-.menu-link {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 12px;
-  color: var(--tekst-silny); text-decoration: none; font-weight: 600; border-left: 2px solid transparent;
+.panel-nawigacji { animation: panel-wejscie var(--czas-zwykly) var(--ruch-wyjscie); }
+@keyframes panel-wejscie { from { opacity: 0; transform: translateY(-8px); } }
+.panel-wnetrze { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px 32px; padding-block: 16px 24px; padding-inline: clamp(16px, 4cqi, 72px); }
+.panel-temat { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.panel-temat-serwery { grid-column: 1 / -1; }
+.panel-temat-gora { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: inherit; }
+.panel-temat-link {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font: 600 0.75rem/1.4 var(--kroj-etykiety); letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--naglowek); text-decoration: none; border-bottom: 1px solid var(--zloto-linia);
 }
-.menu-link:hover { background: var(--powierzchnia-2); }
-.menu-link[aria-current="page"] { background: var(--powierzchnia-2); border-left-color: var(--zloto-linia); }
+.panel-temat-link:hover, .panel-temat-link[aria-current="page"] { color: var(--tekst-silny); }
+.panel-temat-przycisk { display: none; }
+.panel-temat-tresc { display: grid; gap: 14px; min-width: 0; }
+.panel-podpis { font-size: 0.8125rem; line-height: 1.45; color: var(--tekst-2); }
+.panel-serwery { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px 32px; }
+.panel-wybor { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.panel-serwer {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 0 12px;
+  border: 1px solid var(--linia); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); font-weight: 600; text-align: left;
+}
+.panel-serwer:hover { border-color: var(--zloto-linia); }
+.panel-serwer[aria-pressed="true"] { background: var(--powierzchnia-3); border-color: var(--zloto-linia); }
+.panel-serwer-nazwa { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.panel-grupa { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.panel-lista { display: grid; gap: 0; }
+.panel-link {
+  display: grid; gap: 1px; padding: 6px 12px; color: var(--tekst-silny); text-decoration: none; border-left: 2px solid transparent;
+}
+.panel-link:hover { background: var(--powierzchnia-2); }
+.panel-link[aria-current="page"] { background: var(--powierzchnia-2); border-left-color: var(--zloto-linia); }
+.panel-link-gora { display: flex; align-items: center; justify-content: flex-start; gap: 8px; font-weight: 600; font-size: 0.9375rem; line-height: 1.3; }
+.panel-link-opis { font-size: 0.8125rem; line-height: 1.35; color: var(--tekst-2); }
+/* Tytuły pozycji leżą w osi nagłówków kolumn; podświetlenie wystaje w odstęp między kolumnami. */
+@media (min-width: 768px) { .panel-lista { margin-inline: -14px; } }
+@media (min-width: 1100px) {
+  .panel-wnetrze { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .panel-temat-serwery { grid-column: span 4; }
+  .panel-serwery { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 
 /* ---------- Pasmo nagłówka strony ---------- */
 .naglowek-strony { position: relative; overflow: hidden; background: var(--tlo-pasma); border-bottom: 1px solid var(--linia); }
@@ -778,6 +804,11 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 .karta-wazne dd { margin: 4px 0 0; font-weight: 500; color: var(--tekst-silny); overflow-wrap: anywhere; }
 .co-liczymy summary, .filtry-zwijane > summary { cursor: pointer; font-weight: 600; width: fit-content; max-width: 100%; min-height: 44px; display: flex; align-items: center; }
 .co-liczymy ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.uslugi-domeny { margin-top: 6px; }
+.uslugi-domeny summary, .sekcja-hostow > summary { cursor: pointer; font-weight: 600; width: fit-content; max-width: 100%; min-height: 32px; display: flex; align-items: center; }
+.sekcja-hostow > summary { min-height: 44px; }
+.uslugi-domeny ul, .sekcja-hostow > ul { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.sekcja-hostow { margin-top: 8px; }
 .filtry-zwijane > .sterowanie-reszta { margin-top: 12px; display: grid; gap: 16px; }
 .sterowanie-reszta { display: grid; gap: 16px; }
 .blok-opis { margin-bottom: 12px; }
@@ -927,10 +958,44 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 .wejscie-obok { animation: wejscie-obok var(--czas-zwykly) var(--ruch-wyjscie); }
 
 /* ---------- Szerokości ---------- */
-@media (max-width: 1439px) { .gora-nazwa { display: none; } }
-@media (max-width: 1279px) {
-  .nawigacja-glowna { display: none; }
-  #przycisk-menu { display: inline-flex; }
+/* Progi nagłówka liczą się od jego szerokości, a nie od okna: panel asystenta zawęża stronę o swoją szerokość. Od 1280 px pełny pasek,
+   od 1024 do 1279 px wariant kompaktowy, poniżej 1024 px tylko przycisk panelu; stan połączenia jest samym znaczkiem do 1399 px
+   (długie „Dane nieaktualne” nie mieści się obok siedmiu tematów). */
+.temat-krotki { display: none; }
+@container gora (max-width: 1519px) { .stan-polaczenia-opis { display: none; } }
+@container gora (min-width: 1024px) and (max-width: 1279px) {
+  .gora-wnetrze { gap: 12px; }
+  .nawigacja-glowna ul { gap: 12px; }
+  .nawigacja-link { padding: 0 2px; font: 600 0.8125rem/1.2 var(--kroj-tresci); letter-spacing: 0; text-transform: none; }
+  .nawigacja-link::after { left: 2px; right: 2px; }
+  .temat-pelny { display: none; }
+  .temat-krotki { display: inline; }
+  .gora-prawa { gap: 4px; }
+}
+@container gora (min-width: 1024px) and (max-width: 1399px) {
+  .stan-polaczenia .plakietka { padding: 2px 6px; }
+  .stan-polaczenia .plakietka-tekst { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@container gora (max-width: 1023px) { .nawigacja-glowna { display: none; } }
+/* Przeglądarka bez zapytań o kontener: progi od szerokości okna. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 1319px) { .nawigacja-glowna { display: none; } }
+  @media (max-width: 1519px) { .stan-polaczenia-opis { display: none; } }
+}
+@media (max-width: 767px) {
+  .panel-nawigacji { height: calc(100vh - var(--wysokosc-gory)); height: calc(100dvh - var(--wysokosc-gory)); }
+  .panel-wnetrze { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 8px 24px; }
+  .panel-temat { gap: 0; border-bottom: 1px solid var(--linia); }
+  .panel-temat-serwery { grid-column: auto; }
+  .panel-temat-przycisk {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 52px; padding: 0; border: 0; background: transparent;
+    font: 600 0.75rem/1.4 var(--kroj-etykiety); letter-spacing: 0.14em; text-transform: uppercase; color: var(--naglowek); text-align: left;
+  }
+  .panel-temat-przycisk .ikona { width: 16px; height: 16px; transition: transform var(--czas-krotki) var(--ruch-standard); }
+  .panel-temat-przycisk[aria-expanded="true"] .ikona { transform: rotate(180deg); }
+  .panel-temat-tresc { padding-bottom: 16px; }
+  .panel-link { min-height: 44px; }
+  .panel-serwery { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 819px) {
   :root { --wysokosc-gory: 60px; }
@@ -938,8 +1003,7 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
   .gora-wnetrze { gap: 8px; }
 }
 @media (max-width: 599px) {
-  .gora-nazwa, .stan-polaczenia-opis { display: none; }
-  .menu-lista { grid-template-columns: minmax(0, 1fr); }
+  .stan-polaczenia-opis { display: none; }
 }
 @media (max-width: 479px) {
   /* Logo ustępuje miejsca przyciskom i stanowi połączenia, gdy ten ma dłuższą treść (np. „Dane nieaktualne”). */
@@ -954,12 +1018,15 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
-  .wejscie-glebiej, .wejscie-wstecz, .wejscie-obok, .nowy-wiersz { animation: none !important; }
+  .wejscie-glebiej, .wejscie-wstecz, .wejscie-obok, .nowy-wiersz, .panel-nawigacji { animation: none !important; }
   a.kafelek:hover, a.kafelek:focus-visible { transform: none; }
   .kreci { animation: none; border-top-color: var(--linia-mocna); border-right-color: var(--niebieski); }
 }
 @media (forced-colors: active) {
-  .plakietka, .ryzyko, .miernik, .kafelek, .alarm, .panel-akcji, .tabela-opakowanie, .przycisk-ikona { border: 1px solid CanvasText; }
+  .panel-link { border-left-color: Canvas; }
+  .panel-link[aria-current] { border-left-color: Highlight; }
+  .panel-serwer[aria-pressed="true"] { outline: 2px solid Highlight; }
+  .plakietka, .ryzyko, .miernik, .kafelek, .alarm, .panel-akcji, .tabela-opakowanie, .przycisk-ikona, .panel-nawigacji, .panel-serwer { border: 1px solid CanvasText; }
   .miernik .wyp-ok, .miernik .wyp-uwaga, .miernik .wyp-krytyczne, .miernik .wyp-neutralne, .miernik .wyp-info { fill: Highlight; }
   .wstega rect { fill: CanvasText; }
 }
@@ -1162,17 +1229,16 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
     <a class="logo" href="#/" id="logo">
       <img src="zasob:logo-jasny-motyw.png" width="480" height="80" alt="Danaco Group — pulpit stanu serwerów">
     </a>
-    <span class="gora-nazwa">Stan serwerów</span>
     <nav class="nawigacja-glowna" id="nawigacja-glowna" aria-label="Główna"></nav>
     <div class="gora-prawa">
       <div class="stan-polaczenia" id="stan-polaczenia"></div>
       <button type="button" class="przycisk-ikona" id="przycisk-asystent" aria-pressed="false" hidden></button>
       <button type="button" class="przycisk-ikona" id="przycisk-wyloguj"></button>
       <button type="button" class="przycisk-ikona" id="przycisk-odswiez"></button>
-      <button type="button" class="przycisk-ikona" id="przycisk-menu" aria-expanded="false" aria-controls="menu"></button>
+      <button type="button" class="przycisk-ikona" id="przycisk-panelu" aria-expanded="false" aria-controls="panel-nawigacji"></button>
     </div>
   </div>
-  <div class="menu" id="menu" hidden></div>
+  <div class="panel-nawigacji" id="panel-nawigacji" hidden></div>
 </header>
 
 <section class="logowanie" id="logowanie" hidden aria-labelledby="logowanie-tytul">
@@ -1245,7 +1311,7 @@ const app = {
   nieudane: 0,
   ui: {
     filtry: {}, listy: {}, siatki: new Map(), wstega: new Map(), wykresy: new Map(), przegladanie: new Map(),
-    ostatnioWidziane: new Map(), obszaryRozwiniete: false, fokusPo: null,
+    ostatnioWidziane: new Map(), obszaryRozwiniete: false, panelSerwer: null, panelRozwiniete: null, fokusPo: null,
   },
   trasa: null,
   narysowanaTrasa: null,
@@ -1756,7 +1822,7 @@ const OPISY = {
   },
   przyciski: {
     odswiez: "Pobiera najnowszy stan z usługi od razu, bez czekania na następne odświeżenie. Niczego nie zmienia na serwerach.",
-    menu: "Otwiera listę stron: pulpit, serwery, obszary bieżącego serwera i pomoc.",
+    panel: "Otwiera panel ze wszystkimi stronami: tematami, obszarami wybranego serwera i narzędziami.",
     wyloguj: "Wylogowuje ze strony. Ponowne wejście wymaga hasła właściciela.",
     zaloguj: "Sprawdza hasło na serwerze danaco-nexus i otwiera stronę ze wszystkimi funkcjami.",
     kluczDostepu: "Potwierdza tożsamość Windows Hello na komputerze albo odciskiem palca w telefonie.",
@@ -2100,17 +2166,22 @@ const OPISY = {
     od: "Pierwszy dzień okresu.",
     do: "Ostatni dzień okresu (włącznie).",
     grupa: {
-      witryny: "Strony firmowe i produktowe, np. danaco-group.pl, e-kancelaria.app, danaco-lex.pl i danaco-nexus.pl.",
+      witryny: "Strony firmowe i produktowe razem z ich aliasami (przekierowania www i dawne domeny): danaco-group.pl, e-kancelaria.app, danaco-lex.pl i danaco-nexus.pl. Tylko one wchodzą do liczb zbiorczych.",
       uslugi: "Usługi dla klientów: panele, chmury, poczta, konsole i tej strony diagnostyki.",
-      wszystkie: "Witryny i usługi razem. Strony testowe nie są wliczane.",
+      wszystkie: "Witryny i usługi razem. Strony testowe, techniczne i zaparkowane nie są wliczane.",
       testowe: "Strony testowe i przedsionki wydań; domyślnie ukryte, bo nie dotyczą klientów.",
+      techniczne: "Adresy techniczne: konfiguracja poczty (autoconfig, autodiscover, mta-sts), API, MCP i diagnostyka. Odwiedziny ludzi nic tu nie mówią.",
+      zaparkowane: "Domeny zaparkowane, które nie pokazują żadnej treści.",
     },
-    witryna: "Zawęża zestawienie do jednej witryny albo usługi z wybranej grupy.",
+    witryna: "Zawęża zestawienie do jednej witryny (razem z jej aliasami) albo usługi z wybranej grupy.",
     wlasciwosc: "Zawęża wyniki Google do jednej witryny zarejestrowanej w Search Console.",
     kto: {
       ludzie: "Odwiedziny osób; roboty i programy automatyczne są liczone osobno.",
+      niepewni: "Wizyty, o których nie wiemy, czy to ludzie: zagraniczne wejścia bezpośrednie bez polskiego języka, wizyty z samym nagłówkiem nawigacji albo ponad trzema stronami bez pobrania plików strony.",
+      uzytkownicy: "Wizyty zalogowanych użytkowników aplikacji Nexus (udane sprawdzenie logowania albo aplikacja pulpitowa). To nie są roboty ani odwiedziny witryn.",
       roboty: "Roboty wyszukiwarek, programy automatyczne, skanery, ruch z centrów danych i ruch własny.",
-      wszyscy: "Ludzie i roboty razem, także samo skanowanie bez oglądania stron.",
+      proby: "Wizyty robotów bez ani jednej obejrzanej strony: same błędne adresy i skanowanie ukrytych plików. Nie są liczone jako wizyty.",
+      wszyscy: "Ludzie, niepewni i roboty razem, także samo skanowanie bez oglądania stron.",
     },
     szukaj: "Wpisz fragment adresu IP, miasta, kraju, firmy, źródła, strony wejścia albo nazwy robota. Niczego nie zmienia na serwerach.",
     wiecejFiltrow: "Pokazuje pola do zawężenia listy po kraju, mieście, adresie IP, źródle i stronie.",
@@ -2122,7 +2193,12 @@ const OPISY = {
     ponow: "Próbuje jeszcze raz pobrać statystyki. Niczego nie zmienia na serwerach.",
     strona: "Przechodzi do innej strony listy wizyt.",
     otworzWizyte: "Otwiera kartę wizyty: kto, skąd, kiedy, jak długo i co oglądał.",
-    roboty: "Roboty to programy, nie ludzie: wyszukiwarki, narzędzia SEO, skanery, programy do pobierania stron, ruch z centrów danych, przeglądarki, które nie pobrały plików strony, i ruch własny (serwery Danaco oraz adresy, z których właściciel loguje się do diagnostyki). Nie zawyżają liczby odwiedzin.",
+    roboty: "Roboty to programy, nie ludzie: wyszukiwarki, narzędzia SEO, skanery, programy do pobierania stron, ruch z centrów danych, przeglądarki z chmury, przeglądarki, które nie pobrały plików strony i ruch własny (serwery Danaco oraz adresy, z których właściciel loguje się do diagnostyki). Nie zawyżają liczby odwiedzin.",
+    niepewni: "Wizyty niepewne nie wchodzą do liczby ludzi: nie da się rozstrzygnąć, czy to osoba, czy program. Pokazujemy je osobno, żeby było widać skalę wątpliwości.",
+    uslugiDomeny: "Usługi tej domeny (aplikacje, chmura, poczta, konsole) z odwiedzinami ludzi. Nie wchodzą do liczb zbiorczych witryn.",
+    sekcjaHostow: "Hosty tej grupy, które mają dziennik Caddy. Nie wchodzą do liczb zbiorczych witryn.",
+    bezDziennika: "Hosty, dla których Caddy nie zapisał żadnego żądania (przekierowania, poczta, domeny zaparkowane), więc nie ma z czego liczyć odwiedzin.",
+    zmianaZrodla: "Sposób zbierania danych zmienił się w trakcie porównywanych okresów, więc zmiany liczb nie trzeba przypisywać ruchowi.",
     robot: "Program automatyczny rozpoznany po nazwie albo sieci, z której przyszedł.",
     robotPodszywka: "Przedstawia się jako robot wyszukiwarki, ale jego adres nie należy do tej wyszukiwarki (sprawdzenie odwrotnym DNS).",
     blad: "Odpowiedź serwera z błędem, np. 404 (nie ma takiej strony).",
@@ -2131,7 +2207,7 @@ const OPISY = {
     zmiana: "Zmiana względem poprzedniego okresu o tej samej długości, który kończy się dzień przed początkiem wybranego okresu.",
     karta: "Skrót okresu: skąd przyszli goście, kto i skąd, co oglądali, czego szukali w Google i jak często używali telefonu.",
     teraz: "Osoby, które w ostatnich 30 minutach jeszcze oglądały strony. Roboty i ruch własny nie są wliczone. Lista odświeża się razem z widokiem.",
-    witryny: "Odwiedziny, goście i odsłony ludzi każdej witryny z wybranej grupy obok siebie. Nazwa witryny prowadzi do jej przeglądu.",
+    witryny: "Odwiedziny, goście i odsłony ludzi każdej witryny obok siebie, razem z jej aliasami. Usługi domeny są pod nią w zwijanym wierszu, a hosty testowe, techniczne i zaparkowane w zwiniętych sekcjach. Nazwa witryny prowadzi do jej przeglądu.",
     otworzWitryne: "Pokazuje przegląd tylko tej witryny.",
     brakDziennika: "Caddy nie zapisał dla tej witryny żadnego żądania, więc nie ma z czego liczyć odwiedzin.",
     filtry: "Pokazuje albo ukrywa filtry: okres, grupę witryn, witrynę i szukanie. Niczego nie zmienia na serwerach.",
@@ -2145,7 +2221,8 @@ const OPISY = {
       odslony: "Ile podstron obejrzeli ludzie. Obrazy, skrypty i zapytania techniczne nie są liczone.",
       czas: "Średni czas spędzony na stronach, zmierzony skryptem w przeglądarce (także przy wizytach z jedną stroną). Tam, gdzie pomiaru nie ma, liczy się czas między pierwszą a ostatnią stroną wizyty, a wizyty z jedną stroną nie wchodzą do średniej.",
       odrzucenia: "Jaka część wizyt kończy się na jednej stronie.",
-      roboty: "Liczba wizyt robotów i programów automatycznych; są liczone osobno, żeby nie zawyżać wyniku.",
+      roboty: "Liczba wizyt robotów i programów automatycznych z co najmniej jedną obejrzaną stroną; są liczone osobno, żeby nie zawyżać wyniku. Same próby błędnych adresów są w osobnym zestawieniu.",
+      niepewni: "Wizyty, których nie da się uznać ani za ludzi, ani za automaty. Są osobną liczbą obok odwiedzin i nie wchodzą do nich.",
     },
     google: {
       klikniecia: "Ile razy ktoś kliknął wynik z Twoją stroną w Google.",
@@ -2172,12 +2249,16 @@ const OPISY = {
     blad: "Kod odpowiedzi serwera z błędem.",
     adres404: "Adres, którego nie ma na witrynie, a ktoś o niego prosił.",
     robot: "Nazwa robota albo programu automatycznego.",
-    rodzajRobota: "Rodzaj robota: wyszukiwarka, analiza SEO, skaner, sztuczna inteligencja, narzędzie, monitoring, podgląd linków, centrum danych, możliwy człowiek przez VPN, prawdopodobny automat (przeglądarka, która otworzyła jedną stronę i nie pobrała jej plików) albo ruch wewnętrzny (serwery Danaco i adresy właściciela).",
+    rodzajRobota: "Rodzaj robota: wyszukiwarka, analiza SEO, skaner, sztuczna inteligencja, narzędzie, monitoring, podgląd linków, centrum danych, automat z chmury z przeglądarką (przeglądarka z sieci chmury, która pobrała pliki strony), prawdopodobny automat (przeglądarka, która otworzyła najwyżej trzy strony i nie pobrała jej plików) albo ruch wewnętrzny (serwery Danaco i adresy właściciela).",
+    kampania: "Kampania reklamowa (nazwa z adresu wejścia) i system, z którego przyszła; ta sama kampania Google Ads jest jedną pozycją, bez względu na to, czy adres miał identyfikator kliknięcia, czy parametry utm.",
+    powodNiepewnosci: "Dlaczego wizyty nie uznano za ludzką: zagraniczne wejście bezpośrednie bez polskiego języka, sam nagłówek nawigacji bez pobranych plików strony albo ponad trzy strony bez dowodu przeglądarki.",
+    probyRobot: "Program, który próbował wejść na nieistniejące albo ukryte adresy i nie obejrzał żadnej strony.",
+    probyLiczba: "Ile żądań z błędem wysłały takie wizyty-próby w wybranym okresie.",
     jezyk: "Język ustawiony w przeglądarce odwiedzającego.",
     razy: "Ile razy to się zdarzyło w wybranym okresie.",
     wizyty: "Liczba wizyt, w których to wystąpiło.",
     goscie: "Ile różnych odwiedzających (adres IP i przeglądarka) było na tej witrynie w okresie.",
-    podejrzany: "Kraj spoza Polski i Unii Europejskiej, z którego ktoś wszedł bez odsyłacza i nie wrócił. Te wizyty są liczone jako ludzie; to tylko podpowiedź do sprawdzenia.",
+    podejrzany: "Kraj spoza Polski i Unii Europejskiej, z którego ktoś wszedł bez odsyłacza i nie wrócił, choć miał polski język przeglądarki albo pomiar czasu. Te wizyty są liczone jako ludzie; to tylko podpowiedź do sprawdzenia.",
     ostatniaAktywnosc: "Kiedy w ostatnich 30 minutach gość otworzył ostatnią stronę. Nazwa prowadzi do karty wizyty.",
     stronaTeraz: "Ostatnia strona, którą gość obejrzał.",
     odslony: "Liczba obejrzanych podstron.",
@@ -2399,7 +2480,7 @@ function poZmianieAdresu() {
   const poprzednia = app.trasa;
   const nowa = rozbierzAdres(location.hash);
   if (edycjaNiezapisana() && !(nowa.widok === "edycja" && nowa.serwer === poprzednia.serwer && nowa.sciezka === poprzednia.sciezka)) {
-    // Przycisk „Wstecz”, menu albo zmiana adresu: adres wraca do edytora, a decyzję o zmianach podejmuje użytkownik.
+    // Przycisk „Wstecz”, panel stron albo zmiana adresu: adres wraca do edytora, a decyzję o zmianach podejmuje użytkownik.
     const cel = location.hash;
     history.replaceState(history.state, "", ostatniAdresStrony || "#");
     zapytajOWyjscieZEdytora(cel, true);
@@ -2420,7 +2501,8 @@ function poZmianieAdresu() {
   }
   const roznica = glebokosc(nowa) - glebokosc(poprzednia);
   const kierunek = roznica > 0 ? "glebiej" : (roznica < 0 ? "wstecz" : "obok");
-  zamknijMenu(false);
+  zamknijPanel(false);
+  app.ui.panelSerwer = null;
   ukryjDymek();
   app.ui.obszaryRozwiniete = false;
   app.trasa = nowa;
@@ -7266,7 +7348,8 @@ function trescPomocy(rozdzial) {
       h("li", null, "Strzałki, Home i End poruszają się po tabelach, wykresach, wstędze ostatniej godziny i liczbach na górze strony; PageUp i PageDown przewijają tabelę o 10 wierszy."),
       h("li", null, "Enter na nazwie w tabeli otwiera szczegóły."),
       h("li", null, "Alt+strzałka w lewo (wstecz przeglądarki) wraca do poprzedniej strony z tym samym przewinięciem i filtrami."),
-      h("li", null, "Znak zapytania (?) otwiera tę pomoc, a Esc zamyka okno, menu albo podpowiedź."))],
+      h("li", null, "W górnym pasku strzałka w dół na temacie otwiera panel ze wszystkimi stronami, a Enter przechodzi do głównej strony tematu. Przycisk z trzema kreskami też otwiera panel, a Tab przechodzi po jego pozycjach."),
+      h("li", null, "Znak zapytania (?) otwiera tę pomoc, a Esc zamyka okno, panel stron albo podpowiedź."))],
   };
   const lista = rozdzial ? ROZDZIALY_POMOCY.filter((r) => r.id === rozdzial) : ROZDZIALY_POMOCY;
   return lista.map((r) => blok({ klucz: "pomoc-" + r.id, tytul: r.tytul, klasaTytulu: "k-h2" }, h("div", { klasa: "pomoc-tresc" }, czesci[r.id])));
@@ -10624,8 +10707,10 @@ function zbudujWidok(t) {
 /* ---------- Odwiedziny: statystyki witryn i usług firmy oraz wyniki w Google ---------- */
 
 const OKRESY_ODWIEDZIN = [["dzis", "Dziś"], ["wczoraj", "Wczoraj"], ["7", "7 dni"], ["30", "30 dni"], ["90", "90 dni"], ["wlasny", "Własny"]];
-const GRUPY_ODWIEDZIN = [["witryny", "Witryny"], ["uslugi", "Usługi"], ["wszystkie", "Witryny i usługi"], ["testowe", "Testowe"]];
-const KTO_ODWIEDZIN = [["ludzie", "Ludzie"], ["roboty", "Roboty"], ["wszyscy", "Wszyscy"]];
+const GRUPY_ODWIEDZIN = [["witryny", "Witryny"], ["uslugi", "Usługi"], ["wszystkie", "Witryny i usługi"], ["testowe", "Testowe"], ["techniczne", "Techniczne"], ["zaparkowane", "Zaparkowane"]];
+const KTO_ODWIEDZIN = [["ludzie", "Ludzie"], ["niepewni", "Niepewni"], ["uzytkownicy", "Zalogowani"], ["roboty", "Roboty"], ["proby", "Próby"], ["wszyscy", "Wszyscy"]];
+const SEKCJE_HOSTOW = [["testowe", "Testowe"], ["techniczne", "Techniczne"], ["zaparkowane", "Zaparkowane"]];
+const NAZWY_GRUP_HOSTOW = { witryny: "witryna", aliasy: "alias", uslugi: "usługa", testowe: "testowy", techniczne: "techniczny", zaparkowane: "zaparkowany" };
 const PODWIDOKI_ODWIEDZIN = [["przeglad", "Przegląd"], ["wizyty", "Wizyty"], ["google", "Google"]];
 const FILTR_PUSTY_ODWIEDZIN = { okres: "7", od: "", do: "", grupa: "witryny", witryna: "", kto: "ludzie", q: "", kraj: "", miasto: "", ip: "", zrodlo: "", sciezka: "", strona: "1", wlasciwosc: "" };
 const POLA_FILTRU = {
@@ -10796,7 +10881,7 @@ function poleOdwiedzin(o) {
 function listaWyboruWitryny(t) {
   const zasob = witrynyOdwiedzin();
   const f = t.filtr;
-  const grupy = { witryny: ["witryny"], uslugi: ["uslugi"], testowe: ["testowe"], wszystkie: ["witryny", "uslugi"] }[f.grupa] || ["witryny"];
+  const grupy = { witryny: ["witryny"], uslugi: ["uslugi"], testowe: ["testowe"], techniczne: ["techniczne"], zaparkowane: ["zaparkowane"], wszystkie: ["witryny", "uslugi"] }[f.grupa] || ["witryny"];
   const wpisy = tablica(pobierz(daneZasobu(zasob), "witryny")).filter((w) => w && grupy.includes(w.grupa));
   const hosty = wpisy.map((w) => w.host);
   if (f.witryna && !hosty.includes(f.witryna)) hosty.push(f.witryna);
@@ -11078,23 +11163,25 @@ function ostrzezenieHistorii(zasobWitryn) {
 }
 function podzialRuchu(d) {
   const rodzaje = tablica(pobierz(d, "listy_roboty", "rodzaj_robota"));
-  const ile = (klucz) => (rodzaje.find((p) => p.klucz === klucz) || { wizyty: 0 }).wizyty;
+  const ile = (...klucze) => rodzaje.filter((p) => klucze.includes(p.klucz)).reduce((suma, p) => suma + p.wizyty, 0);
   const grupy = [
     ["Ruch własny (adresy właściciela i serwery Danaco)", ile("ruch wewnętrzny")],
     ["Centra danych", ile("centrum danych")],
-    ["Możliwy człowiek przez VPN", ile("możliwy człowiek przez VPN")],
+    ["Automaty z chmury z przeglądarką", ile("automat z chmury z przeglądarką", "możliwy człowiek przez VPN")],
     ["Prawdopodobne automaty (przeglądarka, która nie pobrała plików strony)", ile("prawdopodobny automat")],
   ];
   grupy.push(["Pozostałe roboty i programy", Math.max(0, d.roboty.wizyty - grupy.reduce((suma, g) => suma + g[1], 0))]);
   return grupy;
 }
 function opisLudzi(d) {
-  return OPISY.odwiedziny.statystyki.wizyty + " Nie liczymy: " + podzialRuchu(d).map(([nazwa, n]) => nazwa.replace(/ \(.*\)$/, "").toLowerCase() + " " + liczba(n, 0)).join(", ") + ".";
+  const niepewni = d.niepewni ? " Niepewne wizyty (" + liczba(d.niepewni.wizyty, 0) + ") są osobno." : "";
+  const zalogowani = d.uzytkownicy ? " Zalogowani w aplikacji (" + liczba(d.uzytkownicy.wizyty, 0) + ") też." : "";
+  return OPISY.odwiedziny.statystyki.wizyty + niepewni + zalogowani + " Nie liczymy: " + podzialRuchu(d).map(([nazwa, n]) => nazwa.replace(/ \(.*\)$/, "").toLowerCase() + " " + liczba(n, 0)).join(", ") + ".";
 }
 function blokCoLiczymy(d) {
   return h("details", { klasa: "co-liczymy", klucz: "odw|co-liczymy", open: otwarteOdwiedziny("coLiczymy") ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny("coLiczymy", e.target.open) },
     h("summary", { opis: OPISY.odwiedziny.coLiczymy }, "Co liczymy jako ludzi?"),
-    h("p", { klasa: "k-maly" }, "Ludzie: " + ilosc(d.ludzie.wizyty, "odwiedzina", "odwiedziny", "odwiedzin") + ". Nie wliczamy:"),
+    h("p", { klasa: "k-maly" }, "Ludzie: " + ilosc(d.ludzie.wizyty, "odwiedzina", "odwiedziny", "odwiedzin") + (d.niepewni ? ". Niepewne, osobno: " + ilosc(d.niepewni.wizyty, "wizyta", "wizyty", "wizyt") : "") + (d.uzytkownicy ? ". Zalogowani w aplikacji, osobno: " + ilosc(d.uzytkownicy.wizyty, "wizyta", "wizyty", "wizyt") : "") + ". Nie wliczamy:"),
     h("ul", { klasa: "k-maly" }, podzialRuchu(d).map(([nazwa, n]) => h("li", null, nazwa + ": " + ilosc(n, "wizyta", "wizyty", "wizyt")))));
 }
 function kartaNajwazniejsze(d, t) {
@@ -11113,7 +11200,7 @@ function kartaNajwazniejsze(d, t) {
   }
   const fakty = [
     ["Najczęstsze źródło", wpis(zrodla[0], odwiedzin)],
-    ["Najczęstsza kampania", wpis(zrodla.find((p) => String(p.klucz).startsWith("kampania|")), odwiedzin).replace("brak danych", "brak kampanii")],
+    ["Najczęstsza kampania", wpis(lista("kampania")[0] || zrodla.find((p) => String(p.klucz).startsWith("kampania|")), odwiedzin).replace("brak danych", "brak kampanii")],
     ["Najczęstsze miasto", wpis(lista("miasto")[0], odwiedzin)],
     ["Najczęstszy kraj", wpis(lista("kraj")[0], odwiedzin)],
     ["Najczęściej oglądana strona", wpis(lista("strona")[0], (p) => ilosc(p.odslony, "odsłona", "odsłony", "odsłon"))],
@@ -11125,34 +11212,88 @@ function kartaNajwazniejsze(d, t) {
     h("dl", { klucz: "odw|karta|lista" }, fakty.map(([nazwa, wartosc]) => h("div", { klucz: "odw|karta|" + nazwa }, h("dt", null, nazwa), h("dd", null, wartosc)))),
     blokCoLiczymy(d));
 }
-function tabelaWitrynOdwiedzin(d, t, plik) {
-  const lista = tablica(d.po_witrynach);
-  const wiersze = lista.map((w) => ({
-    klucz: w.host,
-    komorki: {
-      nazwa: h("span", null,
-        h("a", { klasa: "nazwa-wiersza", href: adresOdwiedzin("przeglad", Object.assign({}, t.filtr, { witryna: w.host })), tabindex: "-1", opis: OPISY.odwiedziny.otworzWitryne }, w.host),
-        w.ma_dane ? null : h("span", { klasa: "pod-wartoscia", opis: OPISY.odwiedziny.brakDziennika }, "brak dziennika dla tej witryny")),
-      wizyty: w.ma_dane ? liczba(w.wizyty, 0) : brakDanych(),
-      goscie: w.ma_dane ? liczba(w.goscie, 0) : brakDanych(),
-      odslony: w.ma_dane ? liczba(w.odslony, 0) : brakDanych(),
-    },
-  }));
-  const kolumny = [
-    { id: "nazwa", naglowek: "Witryna", glowna: true, priorytet: 1, opisRef: "odwiedzinyKolumny.witryna" },
+function odnosnikHosta(w, t) {
+  return h("a", { klasa: "nazwa-wiersza", href: adresOdwiedzin("przeglad", Object.assign({}, t.filtr, { witryna: w.host })), tabindex: "-1", opis: OPISY.odwiedziny.otworzWitryne }, w.host);
+}
+function liczbyHosta(w) {
+  const wartosc = (x) => (w.ma_dane ? liczba(x, 0) : brakDanych());
+  // Wiersz domeny, która ma tylko usługi, jest nagłówkiem: liczby usług są pod nim, a nie w jego własnych komórkach.
+  if (w.bezWitryny) return { wizyty: "", goscie: "", odslony: "" };
+  return { wizyty: wartosc(w.wizyty), goscie: wartosc(w.goscie), odslony: wartosc(w.odslony) };
+}
+function uslugiDomeny(klucz, uslugi, t) {
+  if (!uslugi.length) return null;
+  const pelny = "dom|" + klucz;
+  return h("details", { klasa: "uslugi-domeny", klucz: "odw|" + pelny, open: otwarteOdwiedziny(pelny) ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny(pelny, e.target.open) },
+    h("summary", { opis: OPISY.odwiedziny.uslugiDomeny }, "Usługi: " + liczba(uslugi.length, 0)),
+    h("ul", { klasa: "k-maly" }, uslugi.map((u) => h("li", { klucz: "odw|usluga|" + u.host },
+      odnosnikHosta(u, t), " · " + ilosc(u.wizyty, "odwiedzina", "odwiedziny", "odwiedzin") + ", goście " + liczba(u.goscie, 0) + ", " + ilosc(u.odslony, "odsłona", "odsłony", "odsłon")))));
+}
+function kolumnyHostow(nazwa) {
+  return [
+    { id: "nazwa", naglowek: nazwa, glowna: true, priorytet: 1, opisRef: "odwiedzinyKolumny.witryna" },
     { id: "wizyty", naglowek: "Odwiedziny", liczba: true, priorytet: 1, opisRef: "odwiedzinyKolumny.wizyty" },
     { id: "goscie", naglowek: "Goście", liczba: true, priorytet: 2, opisRef: "odwiedzinyKolumny.goscie" },
     { id: "odslony", naglowek: "Odsłony", liczba: true, priorytet: 2, opisRef: "odwiedzinyKolumny.odslony" },
   ];
+}
+function tabelaWitrynOdwiedzin(d, t, plik) {
+  const hierarchia = tablica(d.hierarchia);
+  const witryny = hierarchia.filter((w) => w.grupa === "witryny" && w.ma_dane);
+  const uslugi = hierarchia.filter((w) => w.grupa === "uslugi" && w.ma_dane);
+  const stronyGlowne = new Set(witryny.map((w) => w.host));
+  // Usługi domeny, która nie ma własnej witryny w statystykach (np. danaco-core.pl), stoją pod wierszem samej domeny.
+  const domenyUslug = new Map();
+  for (const u of uslugi.filter((x) => !stronyGlowne.has(x.nadrzedna))) {
+    const klucz = u.nadrzedna || u.host;
+    if (!domenyUslug.has(klucz)) domenyUslug.set(klucz, { host: klucz, wizyty: 0, goscie: 0, odslony: 0, ma_dane: true, dolaczone: [], uslugi: [], bezWitryny: true });
+    const wiersz = domenyUslug.get(klucz);
+    for (const pole of ["wizyty", "goscie", "odslony"]) wiersz[pole] += u[pole];
+    wiersz.uslugi.push(u);
+  }
+  const glowne = witryny.map((w) => ({ ...w, uslugi: uslugi.filter((u) => u.nadrzedna === w.host) })).concat([...domenyUslug.values()]);
+  const wiersze = glowne.map((w) => ({
+    klucz: w.host,
+    komorki: {
+      nazwa: h("span", null,
+        w.bezWitryny ? h("span", { klasa: "nazwa-wiersza" }, w.host) : odnosnikHosta(w, t),
+        w.bezWitryny ? h("span", { klasa: "pod-wartoscia", opis: OPISY.odwiedziny.uslugiDomeny }, "domena bez witryny, tylko usługi") : null,
+        w.dolaczone.length ? h("span", { klasa: "pod-wartoscia", opis: OPISY.odwiedziny.witryny }, "razem z: " + w.dolaczone.join(", ")) : null,
+        uslugiDomeny(w.host, w.uslugi, t)),
+      ...liczbyHosta(w),
+    },
+  }));
+  const bezDziennika = hierarchia.filter((w) => !w.ma_dane);
   const csv = przyciskCsv({
-    klucz: "odw|csv|witryny", opis: OPISY.odwiedziny.pobierzZestawienie, wylaczony: !lista.length,
+    klucz: "odw|csv|witryny", opis: OPISY.odwiedziny.pobierzZestawienie, wylaczony: !hierarchia.length,
     dziala: () => zapiszPlikCsv(plik + ".csv", [
-      ["Witryna", "Odwiedziny", "Goście", "Odsłony", "Roboty", "Dziennik Caddy"],
-      ...lista.map((w) => [w.host, w.ma_dane ? w.wizyty : "", w.ma_dane ? w.goscie : "", w.ma_dane ? w.odslony : "", w.ma_dane ? w.roboty : "", w.ma_dane ? "jest" : "brak"]),
+      ["Host", "Grupa", "Domena nadrzędna", "Odwiedziny", "Goście", "Odsłony", "Niepewni", "Roboty", "Dziennik Caddy"],
+      ...hierarchia.map((w) => [w.host, w.grupa, w.nadrzedna || "", w.ma_dane ? w.wizyty : "", w.ma_dane ? w.goscie : "", w.ma_dane ? w.odslony : "", w.ma_dane ? w.niepewni : "", w.ma_dane ? w.roboty : "", w.ma_dane ? "jest" : "brak"]),
     ]),
   });
-  return blok({ klucz: "odw-witryny", tytul: "Witryny", klasaTytulu: "k-tytul-karty", opis: OPISY.odwiedziny.witryny, akcja: csv },
-    tabelaStopniowa({ id: "tabela-odw-witryny", rejestr: "odwiedziny", etykieta: "Witryny", kolumny, wiersze, start: 10, krok: 20, pusty: "Brak witryn w tej grupie." }));
+  const sekcja = ([grupa, nazwa]) => {
+    const hosty = hierarchia.filter((w) => w.grupa === grupa && w.ma_dane);
+    const razem = hierarchia.filter((w) => w.grupa === grupa).length;
+    const pelny = "sekcja|" + grupa;
+    return h("details", { klasa: "sekcja-hostow", klucz: "odw|" + pelny, open: otwarteOdwiedziny(pelny) ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny(pelny, e.target.open) },
+      h("summary", { opis: OPISY.odwiedziny.sekcjaHostow }, nazwa + ": " + liczba(hosty.length, 0) + (razem > hosty.length ? " z dziennikiem, " + liczba(razem, 0) + " razem" : "")),
+      tabelaStopniowa({
+        id: "tabela-odw-hosty-" + grupa, rejestr: "odwiedziny", etykieta: nazwa, kolumny: kolumnyHostow("Host"), start: 10, krok: 20, pusty: "Żaden host tej grupy nie ma dziennika.",
+        wiersze: hosty.map((w) => ({ klucz: w.host, komorki: { nazwa: odnosnikHosta(w, t), ...liczbyHosta(w) } })),
+      }));
+  };
+  const zlozone = bezDziennika.length ? h("details", { klasa: "sekcja-hostow", klucz: "odw|bez-dziennika", open: otwarteOdwiedziny("bez-dziennika") ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny("bez-dziennika", e.target.open) },
+    h("summary", { opis: OPISY.odwiedziny.bezDziennika }, "Hosty bez dziennika: " + liczba(bezDziennika.length, 0)),
+    h("ul", { klasa: "k-maly", klucz: "odw|bez-dziennika|lista" }, bezDziennika.map((w) => h("li", { klucz: "odw|bez|" + w.host }, w.host + " (" + (NAZWY_GRUP_HOSTOW[w.grupa] || w.grupa) + ")")))) : null;
+  return [
+    blok({ klucz: "odw-witryny", tytul: "Witryny", klasaTytulu: "k-tytul-karty", opis: OPISY.odwiedziny.witryny, akcja: csv },
+      tabelaStopniowa({ id: "tabela-odw-witryny", rejestr: "odwiedziny", etykieta: "Witryny", kolumny: kolumnyHostow("Witryna"), wiersze, start: 10, krok: 20, pusty: "Brak witryn z ruchem w tym okresie." })),
+    blok({ klucz: "odw-hosty", tytul: "Pozostałe hosty", klasaTytulu: "k-tytul-karty", opis: OPISY.odwiedziny.sekcjaHostow }, SEKCJE_HOSTOW.map(sekcja), zlozone),
+  ];
+}
+function uwagiOZmianieZrodla(d) {
+  return tablica(d.zmiany_zrodla).map((z) => h("div", { klasa: "komunikat info", klucz: "odw|zmiana-zrodla|" + z.witryna + "|" + z.od, opis: OPISY.odwiedziny.zmianaZrodla },
+    ikona("info"), h("div", null, h("p", null, "Uwaga do porównania okresów (" + z.witryna + ", od " + fDataKrotka.format(Date.parse(z.od + "T12:00:00Z")) + "): " + z.opis))));
 }
 function blokTeraz(t) {
   const z = zasobOdwiedzin("teraz", parametryFiltru(t.filtr, ["grupa", "witryna"]));
@@ -11194,6 +11335,7 @@ function trescPrzegladuOdwiedzin(d, t) {
   const nazwaOkresu = (OKRESY_ODWIEDZIN.find((o) => o[0] === t.filtr.okres) || [null, ""])[1].toLowerCase();
   const lista = (wymiar) => tablica(pobierz(d, "listy", wymiar));
   const listaRobotow = (wymiar) => tablica(pobierz(d, "listy_roboty", wymiar));
+  const listaNiepewnych = (wymiar) => tablica(pobierz(d, "listy_niepewni", wymiar));
   const plik = (nazwa) => "odwiedziny-" + nazwa + "-" + d.od + "_" + d.do;
   const tz = (o) => tabelaZestawienia(Object.assign({}, o, { plik: plik(o.id) }));
   const poprzedni = d.poprzedni && tablica(pobierz(d, "poprzedni", "szereg", "punkty"));
@@ -11202,6 +11344,7 @@ function trescPrzegladuOdwiedzin(d, t) {
   }
   return [
     ...komunikatyZasobu(d),
+    ...uwagiOZmianieZrodla(d),
     blokTeraz(t),
     bez ? pustyKomunikat("W tym okresie nie ma odwiedzin w wybranych witrynach.", "info") : null,
     blok({ klucz: "odw-wykres", tytul: "Odwiedziny w czasie", klasaTytulu: "k-tytul-karty" },
@@ -11212,10 +11355,11 @@ function trescPrzegladuOdwiedzin(d, t) {
           + (poprzedni && poprzedni[i] ? ", poprzednio: " + poprzedni[i].ludzie.wizyty : "") + ".",
         suma: liczba(l.wizyty, 0) + " odwiedzin", opisSumy: OPISY.odwiedziny.wykresSuma, nazwaSlupkow: "Odwiedziny", nazwaLinii: "Odsłony", nazwaPoprzedniej: "Poprzedni okres (odwiedziny)",
       })),
-    tabelaWitrynOdwiedzin(d, t, plik("witryny")),
+    ...tabelaWitrynOdwiedzin(d, t, plik("witryny")),
     dwieKolumny("zrodla-strony",
       tz({ id: "zrodla", tytul: "Skąd przyszli", naglowek: "Źródło", opisNazwy: "zrodlo", lista: lista("zrodlo") }),
       tz({ id: "strony", tytul: "Najczęściej oglądane", naglowek: "Strona", opisNazwy: "strona", lista: lista("strona"), mono: true, liczba: "odslony", naglowekLiczby: "Odsłony", opisLiczby: "odslony", pokazOdslony: false })),
+    tz({ id: "kampanie", tytul: "Kampanie", naglowek: "Kampania", opisNazwy: "kampania", lista: lista("kampania") }),
     dwieKolumny("kraje-miasta",
       tz({ id: "kraje", tytul: "Kraje", naglowek: "Kraj", opisNazwy: "kraj", lista: lista("kraj") }),
       tz({ id: "miasta", tytul: "Miasta", naglowek: "Miasto", opisNazwy: "miasto", lista: lista("miasto") })),
@@ -11234,6 +11378,12 @@ function trescPrzegladuOdwiedzin(d, t) {
     dwieKolumny("roboty",
       tz({ id: "roboty", tytul: "Roboty", naglowek: "Robot", opisNazwy: "robot", lista: listaRobotow("robot"), opisTytulu: OPISY.odwiedziny.roboty }),
       tz({ id: "rodzaje-robotow", tytul: "Rodzaje robotów", naglowek: "Rodzaj", opisNazwy: "rodzajRobota", lista: listaRobotow("rodzaj_robota") })),
+    dwieKolumny("proby-robotow",
+      tz({ id: "proby", tytul: "Próby błędnych adresów", naglowek: "Program", opisNazwy: "probyRobot", lista: listaRobotow("proby_robot"), liczba: "bledy", naglowekLiczby: "Żądania z błędem", opisLiczby: "probyLiczba", pokazOdslony: false, opisTytulu: OPISY.odwiedziny.kto.proby }),
+      tz({ id: "bledy-robotow", tytul: "Błędy robotów", naglowek: "Kod", opisNazwy: "blad", lista: listaRobotow("blad_status"), liczba: "odslony", naglowekLiczby: "Razy", opisLiczby: "razy", pokazOdslony: false })),
+    dwieKolumny("niepewni",
+      tz({ id: "niepewni", tytul: "Wizyty niepewne", naglowek: "Powód", opisNazwy: "powodNiepewnosci", lista: listaNiepewnych("robot"), opisTytulu: OPISY.odwiedziny.niepewni }),
+      tz({ id: "niepewni-kraje", tytul: "Kraje wizyt niepewnych", naglowek: "Kraj", opisNazwy: "kraj", lista: listaNiepewnych("kraj") })),
     tz({ id: "podejrzany", tytul: "Ruch do sprawdzenia", naglowek: "Kraj", opisNazwy: "podejrzany", lista: lista("podejrzany"), opisTytulu: OPISY.odwiedzinyKolumny.podejrzany }),
     tz({ id: "jezyki", tytul: "Języki przeglądarek", naglowek: "Język", opisNazwy: "jezyk", lista: lista("jezyk") }),
     stopkaGeolokalizacji(),
@@ -11255,16 +11405,19 @@ function statystykiPrzegladu(d) {
   const sredni = l.czas_n ? l.czas_s / l.czas_n : null;
   const p = d.poprzedni && d.poprzedni.ludzie;
   const rob = d.poprzedni && d.poprzedni.roboty;
+  const n = d.niepewni;
+  const pn = d.poprzedni && d.poprzedni.niepewni;
   const sredniPoprzedni = p && p.czas_n ? p.czas_s / p.czas_n : null;
   const odrzucenia = (x) => (x && x.wizyty ? (100 * x.odbicia) / x.wizyty : null);
   return [
     { etykieta: "Odwiedziny", wartosc: liczba(l.wizyty, 0), kontekst: "bez robotów", zmiana: p ? zmianaOkresu(l.wizyty, p.wizyty) : null, opis: opisLudzi(d) },
+    n ? { etykieta: "Niepewni", wartosc: liczba(n.wizyty, 0), kontekst: "osobno, poza odwiedzinami", zmiana: pn ? zmianaOkresu(n.wizyty, pn.wizyty) : null, opis: OPISY.odwiedziny.statystyki.niepewni } : null,
     { etykieta: "Unikalni goście", wartosc: liczba(l.goscie, 0), zmiana: p ? zmianaOkresu(l.goscie, p.goscie) : null, opis: OPISY.odwiedziny.statystyki.goscie },
     { etykieta: "Odsłony stron", wartosc: liczba(l.odslony, 0), zmiana: p ? zmianaOkresu(l.odslony, p.odslony) : null, opis: OPISY.odwiedziny.statystyki.odslony },
     { etykieta: "Średni czas", wartosc: czasTrwaniaOdwiedzin(sredni), slowna: true, zmiana: p ? zmianaOkresu(sredni, sredniPoprzedni) : null, opis: OPISY.odwiedziny.statystyki.czas },
     { etykieta: "Odsetek odrzuceń", wartosc: l.wizyty ? liczba((100 * l.odbicia) / l.wizyty, 0) : null, jednostka: "%", zmiana: p ? zmianaOkresu(odrzucenia(l), odrzucenia(p), true) : null, opis: OPISY.odwiedziny.statystyki.odrzucenia },
     { etykieta: "Roboty", wartosc: liczba(d.roboty.wizyty, 0), kontekst: "osobno", zmiana: rob ? zmianaOkresu(d.roboty.wizyty, rob.wizyty) : null, opis: OPISY.odwiedziny.statystyki.roboty },
-  ];
+  ].filter(Boolean);
 }
 
 /* Lista wizyt */
@@ -11282,6 +11435,7 @@ function opisUrzadzeniaWizyty(w) {
 }
 function plakietkaRobotaWizyty(w) {
   if (!w.robot) return null;
+  if (w.rodzaj_robota === "niepewny") return plakietka("neutralna", w.robot, OPISY.odwiedziny.niepewni);
   const poziom = w.robot_potwierdzony === false ? "krytyczne" : "neutralna";
   return plakietka(poziom, w.robot + (w.robot_potwierdzony === false ? " (niepotwierdzony)" : ""), w.robot_potwierdzony === false ? OPISY.odwiedziny.robotPodszywka : OPISY.odwiedziny.robot);
 }
@@ -11554,80 +11708,316 @@ function odswiezWidok() {
   rysujWidok({ nowaStrona: false });
 }
 
-/* ---------- Nawigacja główna, menu, stopka ---------- */
+/* ---------- Nawigacja główna, panel ze wszystkimi stronami, stopka ---------- */
 
-function pozycjeNawigacji() {
+const TEMATY_NAWIGACJI = [
+  { id: "pulpit", tekst: "Pulpit", opis: "Stan wszystkich serwerów." },
+  { id: "serwery", tekst: "Serwery" },
+  { id: "pliki", tekst: "Pliki" },
+  { id: "witryny", tekst: "Witryny i ruch", krotki: "Witryny" },
+  { id: "poczta", tekst: "Poczta", opis: "Domeny, konta i skrzynki." },
+  { id: "bezpieczenstwo", tekst: "Bezpieczeństwo" },
+  { id: "narzedzia", tekst: "Narzędzia" },
+];
+/* Temat obszaru serwera w pasku; obszary spoza tej mapy należą do tematu „Serwery”. */
+const TEMAT_OBSZARU = { kosz: "pliki", kopie: "pliki", witryny: "witryny", dostep: "bezpieczenstwo", konta: "bezpieczenstwo", zapora: "bezpieczenstwo", dzienniki: "bezpieczenstwo" };
+const PODGRUPY_SERWERA = [
+  { tytul: "Stan", obszary: ["procesor", "pamiec", "dyski", "siec", "trend"] },
+  { tytul: "Usługi", obszary: ["uslugi", "zadania", "kontenery", "maszyny", "procesy", "sesje"] },
+  { tytul: "Utrzymanie", obszary: ["aktualizacje", "kopie", "naprawy", "alarmy"] },
+];
+const OPISY_OBSZAROW_PANELU = {
+  procesor: "Obciążenie i najcięższe procesy.",
+  pamiec: "Pamięć, swap i grupy procesów.",
+  dyski: "Miejsce, montowania i stan dysków.",
+  siec: "Interfejsy i ruch sieciowy.",
+  trend: "Procesor i pamięć co minutę.",
+  uslugi: "Stan, start i restart usług.",
+  zadania: "Harmonogram i historia zadań.",
+  kontenery: "Stan i kontrola kontenerów.",
+  maszyny: "Działające maszyny wirtualne.",
+  procesy: "Procesy, procesor i pamięć.",
+  sesje: "Sesje Claude na serwerze.",
+  aktualizacje: "Poprawki systemu i instalacja.",
+  kopie: "Ostatnie przebiegi i zadania kopii.",
+  naprawy: "Bezpieczne naprawy i ich historia.",
+  alarmy: "Co na serwerze wymaga uwagi.",
+  kosz: "Usunięte pliki i ich przywracanie.",
+  dostep: "Prawa dostępu i wzorzec do przywrócenia.",
+  konta: "Konta systemowe i grupy.",
+  zapora: "Stan zapory i jej reguły.",
+  dzienniki: "Dziennik systemowy z filtrami.",
+  witryny: "Brama HTTPS i witryny serwera.",
+};
+const PANEL_TELEFON = window.matchMedia("(max-width: 767px)");
+const BRAK_NAJECHANIA = window.matchMedia("(hover: none)");
+const OPOZNIENIE_OTWARCIA_PANELU_MS = 150;
+const OPOZNIENIE_ZAMKNIECIA_PANELU_MS = 250;
+const stanPanelu = { zegar: null, przypiety: false, zrodlo: null };
+
+function tematTrasy(t) {
+  const w = String(t.widok);
+  if (w === "pulpit") return "pulpit";
+  if (w === "brak") return null;
+  if (w.startsWith("poczta")) return "poczta";
+  if (w === "strony" || w === "cel-strony" || w.startsWith("odwiedziny")) return "witryny";
+  if (w === "pomoc" || w === "profil") return "narzedzia";
+  if (w === "pliki" || w === "edycja") return "pliki";
+  return TEMAT_OBSZARU[t.obszar] || "serwery";
+}
+/* Serwer, którego obszary pokazuje panel: wybrany w panelu, inaczej z bieżącej trasy, inaczej pierwszy. */
+function serwerPanelu() {
+  const lista = kolejnoscSerwerow();
+  const wybrany = app.ui.panelSerwer;
+  if (wybrany && lista.includes(wybrany)) return wybrany;
   const t = app.trasa || {};
-  const pozycje = [{ tekst: "Pulpit", adres: adresPulpitu(), biezaca: t.widok === "pulpit" }];
-  pozycje.push({ tekst: "Strony", adres: adresStron(), biezaca: t.widok === "strony" || t.widok === "cel-strony", znacznik: znacznikStron() });
-  for (const n of kolejnoscSerwerow()) pozycje.push({ tekst: n, adres: adresSerwera(n), biezaca: t.serwer === n && t.widok !== "brak", znacznik: znacznikSerwera(n) });
-  pozycje.push({ tekst: "Poczta", adres: adresPoczty(), biezaca: String(t.widok).startsWith("poczta") });
-  pozycje.push({ tekst: "Odwiedziny", adres: adresOdwiedzin("przeglad"), biezaca: t.widok === "odwiedziny" || t.widok === "odwiedziny-wizyta" });
-  pozycje.push({ tekst: "Pomoc", adres: adresPomocy(), biezaca: t.widok === "pomoc" });
-  pozycje.push({ tekst: "Profil", adres: adresProfilu(), biezaca: t.widok === "profil" });
-  return pozycje;
+  return t.serwer && lista.includes(t.serwer) ? t.serwer : (lista[0] || null);
+}
+function znacznikSerwerow() {
+  let alarmy = 0;
+  let krytyczne = false;
+  for (const n of kolejnoscSerwerow()) {
+    const z = znacznikSerwera(n);
+    if (!z) continue;
+    alarmy += z.tekst === "!" ? 1 : Number(z.tekst);
+    if (z.poziom === "krytyczne") krytyczne = true;
+  }
+  if (!alarmy) return null;
+  return { tekst: String(alarmy), poziom: krytyczne ? "krytyczne" : "uwaga", etykieta: ilosc(alarmy, "alarm na serwerach", "alarmy na serwerach", "alarmów na serwerach") };
+}
+function modelNawigacji() {
+  const t = app.trasa || {};
+  const biezacy = tematTrasy(t);
+  const serwer = serwerPanelu();
+  const naSerwerze = !!serwer && t.serwer === serwer;
+  const poz = (tekst, opis, adres, biezaca, znacznik) => ({ tekst, opis, adres, biezaca: !!biezaca, znacznik: znacznik || null });
+  const obszar = (idObszaru) => poz(obszarPoId(idObszaru).tytul, OPISY_OBSZAROW_PANELU[idObszaru], adresObszaru(serwer, idObszaru), naSerwerze && t.widok === "obszar" && t.obszar === idObszaru);
+  const model = {};
+  model.pulpit = { adres: adresPulpitu(), znacznik: null };
+  model.serwery = {
+    adres: serwer ? adresSerwera(serwer) : adresPulpitu(), znacznik: znacznikSerwerow(),
+    wybor: kolejnoscSerwerow().map((n) => ({ nazwa: n, znacznik: znacznikSerwera(n), wybrany: n === serwer })),
+    przeglad: serwer ? poz("Przegląd serwera", "Stan i alarmy tego serwera.", adresSerwera(serwer), naSerwerze && t.widok === "serwer") : null,
+    dodaj: moznaZmieniacSerwery() ? poz("Dodaj serwer", "Podłącz kolejny serwer.", adresDodawaniaSerwera(), t.widok === "dodaj-serwer") : null,
+    grupy: serwer ? PODGRUPY_SERWERA.map((g) => ({ tytul: g.tytul, pozycje: g.obszary.map(obszar) })) : [],
+  };
+  model.pliki = {
+    adres: serwer ? adresPlikow(serwer) : adresPulpitu(), podpis: serwer ? "Serwer " + serwer : null,
+    grupy: serwer ? [{ tytul: null, pozycje: [
+      poz("Eksplorator", "Przeglądanie i edycja plików.", adresPlikow(serwer), naSerwerze && (t.widok === "pliki" || t.widok === "edycja")),
+      obszar("kosz"), obszar("kopie")] }] : [],
+  };
+  model.witryny = {
+    adres: adresStron(), znacznik: znacznikStron(),
+    grupy: [{ tytul: null, pozycje: [
+      poz("Strony", "Czy strony firmy działają.", adresStron(), t.widok === "strony" || t.widok === "cel-strony", znacznikStron()),
+      poz("Odwiedziny", "Ilu gości i skąd przychodzą.", adresOdwiedzin("przeglad"), t.widok === "odwiedziny" && t.podwidok === "przeglad"),
+      poz("Wizyty", "Pojedyncze wizyty i eksport.", adresOdwiedzin("wizyty"), (t.widok === "odwiedziny" && t.podwidok === "wizyty") || t.widok === "odwiedziny-wizyta"),
+      poz("Google", "Wyniki wyszukiwania Google.", adresOdwiedzin("google"), t.widok === "odwiedziny" && t.podwidok === "google"),
+      ...(serwer ? [Object.assign(obszar("witryny"), { tekst: "Witryny Caddy", opis: "Brama HTTPS i witryny serwera." })] : [])] }],
+  };
+  model.poczta = { adres: adresPoczty(), znacznik: null };
+  model.bezpieczenstwo = {
+    adres: serwer ? adresObszaru(serwer, "dostep") : adresPulpitu(), podpis: serwer ? "Serwer " + serwer : null,
+    grupy: serwer ? [{ tytul: null, pozycje: ["dostep", "konta", "zapora", "dzienniki"].map(obszar) }] : [],
+  };
+  model.narzedzia = {
+    adres: adresPomocy(),
+    grupy: [{ tytul: null, pozycje: [
+      poz("Pomoc", "Jak czytać tę stronę.", adresPomocy(), t.widok === "pomoc"),
+      poz("Profil", "Hasło, e-mail i logowanie.", adresProfilu(), t.widok === "profil")] }],
+  };
+  return TEMATY_NAWIGACJI.map((tm) => Object.assign({ grupy: [], znacznik: null, podpis: null }, tm, model[tm.id], { biezaca: biezacy === tm.id }));
+}
+function wezelZnacznika(z) {
+  return z ? h("span", { klasa: ["znacznik-liczby", z.poziom], etykieta: z.etykieta }, z.tekst) : null;
+}
+let licznikOpisowPanelu = 0;
+function idPanelu(klucz) {
+  return "panel-" + klucz.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+}
+/* Opis leży poza nazwą linku: czytnik odczytuje go jako opis, a nie jako część nazwy. */
+function linkPanelu(p) {
+  licznikOpisowPanelu += 1;
+  const idOpisu = "panel-opis-" + licznikOpisowPanelu;
+  return h("a", { klasa: "panel-link", href: p.adres, "aria-current": p.biezaca ? "page" : null, "aria-describedby": idOpisu },
+    h("span", { klasa: "panel-link-gora" }, p.tekst, wezelZnacznika(p.znacznik)),
+    h("span", { klasa: "panel-link-opis", id: idOpisu, "aria-hidden": "true" }, p.opis));
+}
+function grupaPanelu(g, klucz) {
+  const idg = idPanelu(klucz);
+  return h("div", { klasa: "panel-grupa", klucz, role: g.tytul ? "group" : null, "aria-labelledby": g.tytul ? idg : null },
+    g.tytul ? h("h3", { klasa: "k-etykieta", id: idg }, g.tytul) : null,
+    h("ul", { klasa: "panel-lista" }, g.pozycje.map((p) => h("li", { klucz: klucz + "|" + p.adres }, linkPanelu(p)))));
+}
+function trescSerwerowPanelu(tm) {
+  const wybor = h("div", { klasa: "panel-wybor", klucz: "serwery|wybor", role: "group", "aria-labelledby": "panel-serwer-etykieta" },
+    h("h3", { klasa: "k-etykieta", id: "panel-serwer-etykieta" }, "Serwer"),
+    tm.wybor.length ? tm.wybor.map((s0) => h("button", {
+      type: "button", klasa: "panel-serwer", klucz: "serwery|s|" + s0.nazwa, "aria-pressed": s0.wybrany ? "true" : "false",
+      onclick: () => { app.ui.panelSerwer = s0.nazwa; rysujNawigacje(); },
+    }, h("span", { klasa: "panel-serwer-nazwa" }, ikona("serwer"), s0.nazwa), wezelZnacznika(s0.znacznik)))
+      : h("p", { klasa: "panel-podpis", klucz: "serwery|brak" }, "Lista serwerów jeszcze się nie wczytała."),
+    tm.przeglad ? h("ul", { klasa: "panel-lista", klucz: "serwery|przeglad" }, h("li", null, linkPanelu(tm.przeglad))) : null,
+    tm.dodaj ? h("ul", { klasa: "panel-lista", klucz: "serwery|dodaj" }, h("li", null, linkPanelu(tm.dodaj))) : null);
+  return h("div", { klasa: "panel-serwery", klucz: "serwery|siatka" }, wybor, tm.grupy.map((g) => grupaPanelu(g, "serwery|g|" + g.tytul)));
+}
+function trescTematuPanelu(tm) {
+  if (tm.id === "serwery") return trescSerwerowPanelu(tm);
+  if (tm.opis) return h("p", { klasa: "panel-podpis", klucz: tm.id + "|opis" }, tm.opis);
+  if (!tm.grupy.length) return h("p", { klasa: "panel-podpis", klucz: tm.id + "|brak" }, "Lista serwerów jeszcze się nie wczytała.");
+  return h("div", { klasa: "panel-temat-grupy", klucz: tm.id + "|grupy" },
+    tm.podpis ? h("p", { klasa: "panel-podpis" }, tm.podpis) : null,
+    tm.grupy.map((g) => grupaPanelu(g, tm.id + "|g|" + (g.tytul || ""))));
+}
+function rozwinieteTematyPanelu(model) {
+  if (!app.ui.panelRozwiniete) app.ui.panelRozwiniete = new Set([(model.find((tm) => tm.biezaca && !tm.opis) || model[1]).id]);
+  return app.ui.panelRozwiniete;
+}
+function przelaczTematPanelu(idTematu) {
+  const rozwiniete = rozwinieteTematyPanelu(modelNawigacji());
+  if (rozwiniete.has(idTematu)) rozwiniete.delete(idTematu); else rozwiniete.add(idTematu);
+  rysujNawigacje();
+}
+function rysujPanel(model) {
+  const telefon = PANEL_TELEFON.matches;
+  const rozwiniete = rozwinieteTematyPanelu(model);
+  licznikOpisowPanelu = 0;
+  uzgodnijZawartosc(id("panel-nawigacji"), [h("nav", { klasa: "opakowanie panel-wnetrze", "aria-label": "Wszystkie strony", klucz: "panel" }, model.map((tm) => {
+    if (telefon && tm.opis) {
+      return h("div", { klasa: "panel-temat", klucz: "temat|" + tm.id, "data-temat": tm.id }, linkPanelu({ tekst: tm.tekst, opis: tm.opis, adres: tm.adres, biezaca: tm.biezaca }));
+    }
+    const otwarty = rozwiniete.has(tm.id);
+    const idNaglowka = "panel-temat-" + tm.id;
+    const zawartosc = telefon
+      ? h("button", { type: "button", klasa: "panel-temat-przycisk", "aria-expanded": otwarty ? "true" : "false", "aria-controls": "panel-tresc-" + tm.id, onclick: () => przelaczTematPanelu(tm.id) },
+        h("span", { klasa: "panel-link-gora" }, tm.tekst, wezelZnacznika(tm.znacznik)), ikona("szewron"))
+      : h("a", { klasa: "panel-temat-link", href: tm.adres, "aria-current": tm.biezaca ? "page" : null }, tm.tekst, wezelZnacznika(tm.znacznik));
+    return h("div", { klasa: ["panel-temat", tm.id === "serwery" && "panel-temat-serwery"], klucz: "temat|" + tm.id, "data-temat": tm.id },
+      h("h2", { klasa: "panel-temat-gora", id: idNaglowka }, zawartosc),
+      h("div", { klasa: "panel-temat-tresc", id: "panel-tresc-" + tm.id, klucz: "tresc|" + tm.id, hidden: telefon && !otwarty ? true : null }, trescTematuPanelu(tm)));
+  }))]);
 }
 function rysujNawigacje() {
-  uzgodnijZawartosc(id("nawigacja-glowna"), [h("ul", { klucz: "nawigacja" }, pozycjeNawigacji().map((p) => h("li", { klucz: "nav|" + p.adres },
-    h("a", { klasa: "nawigacja-link", href: p.adres, "aria-current": p.biezaca ? "page" : null },
-      p.tekst, p.znacznik ? h("span", { klasa: ["znacznik-liczby", p.znacznik.poziom], etykieta: p.znacznik.etykieta }, p.znacznik.tekst) : null))))]);
-  if (!id("menu").hidden) rysujMenu();
+  const model = modelNawigacji();
+  uzgodnijZawartosc(id("nawigacja-glowna"), [h("ul", { klucz: "nawigacja" }, model.map((tm) => h("li", { klucz: "nav|" + tm.id },
+    h("a", { klasa: "nawigacja-link", href: tm.adres, "data-temat": tm.id, "aria-current": tm.biezaca ? "page" : null },
+      tm.krotki ? [h("span", { klasa: "temat-pelny" }, tm.tekst), h("span", { klasa: "temat-krotki" }, tm.krotki)] : tm.tekst, wezelZnacznika(tm.znacznik)))))]);
+  if (panelOtwarty()) rysujPanel(model);
 }
-function przesunNawigacje() {
-  const nav = id("nawigacja-glowna");
-  nav.addEventListener("wheel", (e) => {
-    if (nav.scrollWidth <= nav.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    nav.scrollLeft += e.deltaY;
+function panelOtwarty() {
+  return !id("panel-nawigacji").hidden;
+}
+function ustawPrzyciskPanelu() {
+  const przycisk = id("przycisk-panelu");
+  const otwarty = panelOtwarty();
+  przycisk.setAttribute("aria-expanded", otwarty ? "true" : "false");
+  przycisk.replaceChildren(ikona(otwarty ? "zamknij" : "menu"));
+}
+/* opcje: przypiety (nie zamyka się po zjechaniu kursorem), fokus (przenosi fokus do panelu), temat (kolumna, do której trafia fokus), zrodlo (element, do którego wraca fokus po Esc). */
+function otworzPanel(opcje) {
+  const o = opcje || {};
+  clearTimeout(stanPanelu.zegar);
+  if (document.body.classList.contains("niezalogowany")) return;
+  const kontener = id("panel-nawigacji");
+  if (kontener.hidden) {
+    app.ui.panelRozwiniete = null;
+    kontener.hidden = false;
+    rysujNawigacje();
+    ustawPrzyciskPanelu();
+  }
+  if (o.przypiety) stanPanelu.przypiety = true;
+  if (o.zrodlo) stanPanelu.zrodlo = o.zrodlo;
+  if (!o.fokus) return;
+  const kolumna = o.temat ? kontener.querySelector('[data-temat="' + o.temat + '"]') : null;
+  const cel = (kolumna && kolumna.querySelector("a[href], button")) || kontener.querySelector("a[href], button");
+  if (cel) cel.focus();
+}
+function zamknijPanel(zFokusem) {
+  clearTimeout(stanPanelu.zegar);
+  const kontener = id("panel-nawigacji");
+  if (kontener.hidden) return;
+  kontener.hidden = true;
+  stanPanelu.przypiety = false;
+  ustawPrzyciskPanelu();
+  if (app.ui.panelSerwer) {
+    app.ui.panelSerwer = null;
+    rysujNawigacje();
+  }
+  if (zFokusem) {
+    const cel = stanPanelu.zrodlo && stanPanelu.zrodlo.isConnected && stanPanelu.zrodlo.getClientRects().length ? stanPanelu.zrodlo : id("przycisk-panelu");
+    cel.focus();
+  }
+  stanPanelu.zrodlo = null;
+}
+function zaplanujPanel(otworz) {
+  clearTimeout(stanPanelu.zegar);
+  stanPanelu.zegar = setTimeout(() => {
+    if (otworz) otworzPanel({});
+    else if (!id("panel-nawigacji").contains(document.activeElement)) zamknijPanel(false);
+  }, otworz ? OPOZNIENIE_OTWARCIA_PANELU_MS : OPOZNIENIE_ZAMKNIECIA_PANELU_MS);
+}
+function przygotujPanelNawigacji() {
+  const gora = id("gora");
+  const przycisk = id("przycisk-panelu");
+  przycisk.replaceChildren(ikona("menu"));
+  przycisk.setAttribute("aria-label", "Wszystkie strony");
+  przycisk.setAttribute("data-opis", OPISY.przyciski.panel);
+  przycisk.onclick = () => { if (panelOtwarty()) zamknijPanel(true); else otworzPanel({ przypiety: true, fokus: true, zrodlo: przycisk }); };
+  // Panel otwiera dopiero ruch kursora nad logo albo paskiem tematów (nie nad przyciskami po prawej): przeglądarka zgłasza wejście także bez ruchu,
+  // np. po wczytaniu strony pod spoczywającym kursorem.
+  let czekaNaRuch = false;
+  gora.addEventListener("pointerenter", (e) => {
+    if (e.pointerType !== "mouse") return;
+    czekaNaRuch = true;
+    if (panelOtwarty()) clearTimeout(stanPanelu.zegar);
+  });
+  gora.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse" || panelOtwarty()) return;
+    if (!e.target.closest || !e.target.closest(".logo, #nawigacja-glowna")) {
+      clearTimeout(stanPanelu.zegar);
+      return;
+    }
+    if (!czekaNaRuch) return;
+    czekaNaRuch = false;
+    zaplanujPanel(true);
+  });
+  gora.addEventListener("pointerleave", (e) => {
+    if (e.pointerType !== "mouse") return;
+    czekaNaRuch = false;
+    if (!panelOtwarty()) clearTimeout(stanPanelu.zegar);
+    else if (!stanPanelu.przypiety) zaplanujPanel(false);
+  });
+  gora.addEventListener("focusout", (e) => {
+    if (panelOtwarty() && e.relatedTarget && !gora.contains(e.relatedTarget)) zamknijPanel(false);
+  });
+  id("nawigacja-glowna").addEventListener("keydown", (e) => {
+    const a = e.target.closest ? e.target.closest("a.nawigacja-link") : null;
+    if (!a || e.key !== "ArrowDown" || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
-  }, { passive: false });
-  let start = null;
-  nav.addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "mouse" || e.button !== 0 || nav.scrollWidth <= nav.clientWidth) return;
-    start = { x: e.clientX, przewiniecie: nav.scrollLeft, przesuniete: false };
+    otworzPanel({ przypiety: true, fokus: true, temat: a.getAttribute("data-temat"), zrodlo: a });
   });
-  nav.addEventListener("pointermove", (e) => {
-    if (!start) return;
-    const dx = e.clientX - start.x;
-    if (!start.przesuniete && Math.abs(dx) < 5) return;
-    start.przesuniete = true;
-    nav.classList.add("przeciaganie");
-    nav.scrollLeft = start.przewiniecie - dx;
+  // Pierwsze w kolejności (przed obsługą odejścia od edytora), żeby dotknięcie tematu na ekranie bez najeżdżania tylko otwierało panel.
+  document.addEventListener("click", (e) => {
+    const cel = e.target;
+    const temat = cel.closest ? cel.closest("#nawigacja-glowna a.nawigacja-link") : null;
+    if (temat && BRAK_NAJECHANIA.matches && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (panelOtwarty()) zamknijPanel(false); else otworzPanel({ przypiety: true, zrodlo: temat });
+      return;
+    }
+    if (!panelOtwarty() || !cel.closest || przycisk.contains(cel)) return;
+    if (id("panel-nawigacji").contains(cel)) {
+      if (cel.closest("a[href]") && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) zamknijPanel(false);
+    } else {
+      zamknijPanel(false);
+    }
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && panelOtwarty()) zamknijPanel(gora.contains(document.activeElement));
   });
-  const koniec = () => { if (start && start.przesuniete) setTimeout(() => nav.classList.remove("przeciaganie"), 0); start = null; };
-  window.addEventListener("pointerup", koniec);
-  window.addEventListener("pointercancel", koniec);
-  // Bieżąca pozycja (otwarty serwer) ma być widoczna także wtedy, gdy leży poza widocznym fragmentem paska.
-  new MutationObserver(() => {
-    const biezaca = nav.querySelector('[aria-current="page"]');
-    if (biezaca && !start) biezaca.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }).observe(nav, { subtree: true, attributes: true, attributeFilter: ["aria-current"] });
-}
-przesunNawigacje();
-function rysujMenu() {
-  const t = app.trasa || {};
-  const serwer = t.serwer && kolejnoscSerwerow().includes(t.serwer) ? t.serwer : null;
-  uzgodnijZawartosc(id("menu"), [h("div", { klasa: "opakowanie menu-wnetrze", klucz: "menu" },
-    h("nav", { klasa: "menu-sekcja", "aria-label": "Strony", klucz: "menu|strony" },
-      h("p", { klasa: "k-etykieta" }, "Strony"),
-      h("ul", { klasa: "menu-lista" }, pozycjeNawigacji().map((p) => h("li", { klucz: "menu|" + p.adres }, h("a", { klasa: "menu-link", href: p.adres, "aria-current": p.biezaca ? "page" : null }, p.tekst, p.znacznik ? h("span", { klasa: ["znacznik-liczby", p.znacznik.poziom], etykieta: p.znacznik.etykieta }, p.znacznik.tekst) : null))))),
-    serwer ? h("nav", { klasa: "menu-sekcja", "aria-label": "Obszary serwera " + serwer, klucz: "menu|obszary" },
-      h("p", { klasa: "k-etykieta" }, "Obszary serwera " + serwer),
-      h("ul", { klasa: "menu-lista" }, OBSZARY.map((ob) => h("li", { klucz: "menu|o|" + ob.id }, h("a", { klasa: "menu-link", href: adresObszaru(serwer, ob.id), "aria-current": t.obszar === ob.id && t.widok === "obszar" ? "page" : null }, ob.tytul))))) : null)]);
-}
-function otworzMenu() {
-  const menu = id("menu");
-  menu.hidden = false;
-  id("przycisk-menu").setAttribute("aria-expanded", "true");
-  rysujMenu();
-  const pierwszy = menu.querySelector("a");
-  if (pierwszy) pierwszy.focus();
-}
-function zamknijMenu(zFokusem) {
-  const menu = id("menu");
-  if (menu.hidden) return;
-  menu.hidden = true;
-  id("przycisk-menu").setAttribute("aria-expanded", "false");
-  if (zFokusem) id("przycisk-menu").focus();
+  PANEL_TELEFON.addEventListener("change", () => { if (panelOtwarty()) rysujNawigacje(); });
 }
 function rysujStopke() {
   const kontener = id("stopka-teksty");
@@ -12760,6 +13150,10 @@ function rysujPolaczenie() {
     opis = godz ? (app.zrodloStanu === "usluga" ? "ostatnie dane z " + godz : "stan zapisany o " + godz) : "brak zapisanych danych";
   }
   plakietkaWezel.setAttribute("tabindex", "0");
+  // Tekst w osobnym elemencie, żeby w wąskim nagłówku został sam znaczek (tekst zostaje dla czytnika ekranu).
+  for (const wezel of Array.from(plakietkaWezel.childNodes)) {
+    if (wezel.nodeType === 3) wezel.replaceWith(h("span", { klasa: "plakietka-tekst" }, wezel.textContent));
+  }
   uzgodnijZawartosc(kontener, [plakietkaWezel, opis ? h("span", { klasa: "stan-polaczenia-opis", klucz: "polaczenie|opis" }, opis) : null]);
 }
 function rysujBaner() {
@@ -12806,15 +13200,11 @@ function wczytajStanPoczatkowy() {
 }
 function przygotujPrzyciskiGorne() {
   const odswiez = id("przycisk-odswiez");
-  const menu = id("przycisk-menu");
   odswiez.replaceChildren(ikona("odswiez"));
-  menu.replaceChildren(ikona("menu"));
   odswiez.setAttribute("aria-label", "Odśwież");
-  menu.setAttribute("aria-label", "Menu");
   odswiez.setAttribute("data-opis", OPISY.przyciski.odswiez);
-  menu.setAttribute("data-opis", OPISY.przyciski.menu);
   odswiez.onclick = () => { powiadom("Pobieram najnowszy stan…", "info"); app.dziennik.pobrano = 0; cyklTeraz(); };
-  menu.onclick = () => { if (id("menu").hidden) otworzMenu(); else zamknijMenu(true); };
+  przygotujPanelNawigacji();
 }
 /* ---------- Asystent AI: panel boczny, pływający znaczek i rozmowa głosowa ---------- */
 
@@ -13855,11 +14245,8 @@ function uruchom() {
       return;
     }
     if (a && a.getAttribute("href").startsWith("#/") && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) zapiszMiejsce();
-    const menu = id("menu");
-    if (!menu.hidden && !menu.contains(e.target) && !id("przycisk-menu").contains(e.target)) zamknijMenu(false);
   }, true);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !id("menu").hidden) { zamknijMenu(true); return; }
     if (e.key !== "?" || e.ctrlKey || e.altKey || e.metaKey) return;
     const t = e.target;
     if (t && t.matches && t.matches("input, textarea, select")) return;

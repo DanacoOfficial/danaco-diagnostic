@@ -44,6 +44,7 @@ class Wpis:
     jezyk: str
     typ_tresci: str
     sec_fetch: str = ""
+    akceptuje: str = ""
 
 
 def _pierwszy(naglowki: Any, nazwa: str) -> str:
@@ -98,6 +99,7 @@ def parsuj_wiersz(wiersz: bytes) -> Wpis | None:
         jezyk=_pierwszy(naglowki, "Accept-Language"),
         typ_tresci=_pierwszy(dane.get("resp_headers"), "Content-Type").lower(),
         sec_fetch=(_pierwszy(naglowki, "Sec-Fetch-Dest") + "|" + _pierwszy(naglowki, "Sec-Fetch-Mode")).lower(),
+        akceptuje=_pierwszy(naglowki, "Accept")[:200].lower(),
     )
 
 

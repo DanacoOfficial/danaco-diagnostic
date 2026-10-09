@@ -85,14 +85,15 @@ w `README.md` katalogu diagnostyki.
 | `dyski_szczegoly.py` | montowania (`findmnt`) i pomiar największych katalogów (`du`) w tle jako osobna jednostka systemd | admin | tak |
 | `aplikacja.py` | pliki aplikacji instalowanej (manifest, service worker, ikony) z `szablon/aplikacja/` | admin | tak |
 | `odwiedziny.py` | statystyki odwiedzin w usłudze: wątek zbierania (dzienniki, Search Console), osobny wątek pobierania baz lokalizacji, zapytania obu serwerów (SSH) i ich scalanie | admin | tak |
-| `odwiedziny_zbieranie.py` | zbieranie z dzienników Caddy: wizyty, odsłony, błędy, roboty, skanery, pobrania plików CSS i JS strony, czas na stronie z żądań pomiaru `/_o`, maskowanie identyfikatorów w ścieżkach, przeklasyfikowanie zapisanych wizyt | admin | tak |
-| `odwiedziny_klasyfikacja.py` | rodzaj ruchu wizyty w jednym miejscu: ruch wewnętrzny (zakresy niepubliczne, adresy serwerów, adresy logowania właściciela), skaner, robot z nagłówka, centrum danych, prawdopodobny automat | admin | tak |
+| `odwiedziny_zbieranie.py` | zbieranie z dzienników Caddy: wizyty, odsłony (bez plików technicznych i żądań z kodu strony), błędy, roboty, skanery, dowód przeglądarki mocny i słaby, czas na stronie z żądań pomiaru `/_o`, maskowanie identyfikatorów w ścieżkach, przeklasyfikowanie zapisanych wizyt, przebudowa dni z dzienników po zmianie wersji zbierania bez kasowania starszej historii | admin | tak |
+| `odwiedziny_domeny.py` | hierarchia domen: grupa hosta (witryny, aliasy, usługi, testowe, techniczne, zaparkowane) i domena nadrzędna z reguł i list w ustawieniach | admin | tak |
+| `odwiedziny_klasyfikacja.py` | rodzaj ruchu wizyty w jednym miejscu: ruch wewnętrzny (zakresy niepubliczne, adresy serwerów, adresy logowania właściciela), skaner, robot z nagłówka, centrum danych, prawdopodobny automat, zalogowany użytkownik aplikacji oraz wizyty niepewne (osobna klasa poza ludźmi) | admin | tak |
 | `adresy_wlasciciela.py` | plik z adresami pełnych logowań właściciela (zapis, odczyt, scalanie z drugiego serwera, jednorazowy import historii dzienników akcji) | admin | tak |
 | `sieci_centrow_danych.py` | numery ASN hostingów, chmur, VPN, proxy i skanerów internetu | admin | tak |
-| `odwiedziny_baza.py` | baza SQLite odwiedzin: schemat, dzienne agregaty, usuwanie wizyt z pełnym IP po 90 dniach | admin | tak |
-| `odwiedziny_zapytania.py` | zestawienia: przegląd (z poprzednim okresem i zestawieniem witryn), „teraz na stronach”, lista i szczegóły wizyt, witryny; scalanie wyników serwerów; nazwy po polsku | admin | tak |
+| `odwiedziny_baza.py` | baza SQLite odwiedzin: schemat, dzienne agregaty trzech klas (ludzie, roboty, niepewni) z próbami robotów, usuwanie wizyt z pełnym IP po 90 dniach | admin | tak |
+| `odwiedziny_zapytania.py` | zestawienia: przegląd (z poprzednim okresem, niepewnymi, próbami robotów, hierarchią hostów i przypisami o zmianie źródła danych), „teraz na stronach”, lista i szczegóły wizyt, witryny; scalanie wyników serwerów; nazwy po polsku | admin | tak |
 | `dzienniki_caddy.py` | witryny z konfiguracji Caddy, odnajdywanie i parsowanie dzienników dostępu, czytanie przyrostowe jednym strumieniem (pozycja, rotacja, `.gz`, rozmiar `.gz` z rozpakowanego strumienia) | admin | tak |
-| `agenci.py` | rozpoznanie User-Agent: urządzenie, system, przeglądarka, rodzaje robotów oraz rodzaje ruchu „centrum danych”, „możliwy człowiek przez VPN”, „prawdopodobny automat” i „ruch wewnętrzny” | admin | tak |
+| `agenci.py` | rozpoznanie User-Agent: urządzenie, system, przeglądarka, rodzaje robotów oraz rodzaje ruchu „centrum danych”, „automat z chmury z przeglądarką”, „prawdopodobny automat”, „zalogowany użytkownik aplikacji”, „niepewny” i „ruch wewnętrzny” | admin | tak |
 | `zrodla_ruchu.py` | źródło wizyty (wyszukiwarka, serwis, kampania, strona) i język przeglądarki | admin | tak |
 | `weryfikacja_robotow.py` | potwierdzanie robotów wyszukiwarek odwrotnym DNS | admin | tak |
 | `mmdb.py` | czytnik baz MMDB (DB-IP) na bibliotece standardowej | admin | tak |
