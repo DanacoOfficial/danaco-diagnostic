@@ -9618,6 +9618,8 @@ function terminalWejscie(ts, wejscie) {
   // Na czas przetwarzania powtórki odpowiedzi xterm.js na zapytania z odtwarzanego ekranu nie trafiają do powłoki jako wpisany tekst; znaki użytkownika przechodzą.
   const bajty = ts.wstrzymany > 0 ? terminalBezOdpowiedzi(wejscie) : wejscie;
   if (ts.zakonczony || !bajty.length) return;
+  // Ctrl+C porzuca niewysłaną resztę wklejenia, żeby znak przerwania nie czekał za nią w kolejce.
+  if (bajty.includes(3) && ts.oczekujace.length) ts.oczekujace = new Uint8Array(0);
   if (ts.oczekujace.length + bajty.length > TERMINAL_OCZEKUJACE_B) {
     powiadom("Za dużo znaków czeka na wysłanie do terminala. Poczekaj chwilę i spróbuj jeszcze raz.", "blad");
     return;

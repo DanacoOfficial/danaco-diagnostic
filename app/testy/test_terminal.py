@@ -226,6 +226,39 @@ class TestZablokowanegoOdbiorcy(PodstawaTerminala):
         self.assertLess(time.monotonic() - poczatek, 1.0)
         self.assertTrue(zbieracz.czekaj_na(b"przerwany-sleep", 10), bytes(zbieracz.dane)[-200:])
 
+    def test_ctrl_c_w_zapchanym_trybie_raw_przerywa_polecenie_sygnalem_do_grupy_pierwszoplanowej(self) -> None:
+        self.terminale.korzen_cgroup = str(self.katalog / "cgroup")
+        identyfikator = self.otworz()
+        p = self.terminale._przebiegi[identyfikator]
+        katalog_jednostki = self.katalog / "cgroup" / f"{p.jednostka}.service"
+        katalog_jednostki.mkdir(parents=True)
+        zbieracz = self.zbieraj(identyfikator)
+        polozenie = self.wpisz(identyfikator, "stty raw -echo; sleep 60; echo przerwano-sygnalem\n", 0)
+        time.sleep(0.5)
+        (katalog_jednostki / "cgroup.procs").write_text("\n".join(str(x) for x in terminal._procesy_sesji(p.proces.pid)), encoding="ascii")
+        zablokowano = False
+        for _ in range(12):
+            try:
+                przyjete = self.terminale.wejscie(identyfikator, self.sesja, polozenie, b"z" * terminal.MAKS_WEJSCIE_B)
+            except BladAkcji:
+                zablokowano = True
+                break
+            if przyjete < polozenie + terminal.MAKS_WEJSCIE_B:
+                zablokowano = True
+                break
+            polozenie = przyjete
+        self.assertTrue(zablokowano)
+        poczatek = time.monotonic()
+        self.terminale.wejscie(identyfikator, self.sesja, self.terminale._przebiegi[identyfikator].przyjete_wejscie, b"\x03")
+        self.assertLess(time.monotonic() - poczatek, terminal.LIMIT_ZAPISU_S + 1.5)
+        self.assertTrue(zbieracz.czekaj_na(b"przerwano-sygnalem", 10), bytes(zbieracz.dane)[-200:])
+
+    def test_grupy_pierwszoplanowe_pomijaja_procesy_bez_terminala_i_w_tle(self) -> None:
+        import subprocess
+        bez_terminala = subprocess.Popen(["sleep", "5"], stdin=subprocess.DEVNULL, start_new_session=True)
+        self.addCleanup(bez_terminala.kill)
+        self.assertEqual(terminal._grupy_pierwszoplanowe([bez_terminala.pid, 999999999]), set())
+
     def test_wspolbiezne_ponowienia_wygrywa_jedno_a_reszta_dostaje_odmowe_bez_wiszenia(self) -> None:
         identyfikator = self.otworz()
         self.wpisz(identyfikator, "stty raw -echo; sleep 5\n", 0)

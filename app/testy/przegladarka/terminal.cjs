@@ -22,7 +22,7 @@ function wynik(nazwa, ok, szczegoly) {
 const stub = (sciezka, tresc) => fetch(STUB + sciezka, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tresc) });
 const licznik = () => fetch(STUB + "/_licznik").then((r) => r.json());
 const plik = (nazwa, trasa) => "file://" + path.join(katalog, nazwa) + (trasa || "");
-const ustaw = (scenariusz) => stub("/_scenariusz", Object.assign({ przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", terminal_otwarcie: null, terminal_wyjscie: null, terminal_pakiet: null }, scenariusz || {}));
+const ustaw = (scenariusz) => stub("/_scenariusz", Object.assign({ przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", terminal_otwarcie: null, terminal_wyjscie: null, terminal_wejscie: null, terminal_pakiet: null }, scenariusz || {}));
 const czekajAz = async (warunek, limit = 15000) => {
   const koniec = Date.now() + limit;
   while (Date.now() < koniec) { if (await warunek()) return true; await pauza(50); }
@@ -256,6 +256,26 @@ async function scenariuszSchowka(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- Ctrl+C przy zapchanym wejściu ---------- */
+
+async function scenariuszCtrlCPrzyZapchaniu(przegladarka) {
+  await ustaw({ terminal_wejscie: "zapchane" });
+  const { kontekst, strona } = await wejdzDoTerminala(przegladarka);
+  await strona.evaluate(() => navigator.clipboard.writeText("w".repeat(20000)));
+  await strona.locator("button", { hasText: /^Wklej$/ }).click();
+  await pauza(1500);
+  wynik("zapchane wejście: wklejenie czeka w kolejce, usługa niczego nie przyjęła", wpisanoWSzczegolach(await licznik()) === "");
+  await strona.keyboard.press("Control+C");
+  await czekajAz(async () => wpisanoWSzczegolach(await licznik()).includes("\x03"), 8000);
+  const l = await licznik();
+  wynik("zapchane wejście: Ctrl+C dociera do usługi mimo nieprzyjętego wklejenia", wpisanoWSzczegolach(l) === "\x03", JSON.stringify(wpisanoWSzczegolach(l).length));
+  const odrzucone = (await licznik()).terminal.odrzucone;
+  await pauza(3500);
+  const po = await licznik();
+  wynik("zapchane wejście: niewysłana reszta wklejenia została porzucona (usługa nie dostaje już ponowień)", po.terminal.odrzucone === odrzucone && wpisanoWSzczegolach(po) === "\x03", JSON.stringify([odrzucone, po.terminal.odrzucone]));
+  await kontekst.close();
+}
+
 /* ---------- Rozmiar okna, 400 i 1366 px ---------- */
 
 async function scenariuszRozmiaru(przegladarka) {
@@ -480,7 +500,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszPracy, scenariuszSamouczka, scenariuszSchowka, scenariuszRozmiaru, scenariuszBledowIZamkniecia, scenariuszWznowienia, scenariuszPrzedStartem, scenariuszSesji, scenariuszDostepnosci };
+    const wszystkie = { scenariuszPracy, scenariuszSamouczka, scenariuszSchowka, scenariuszCtrlCPrzyZapchaniu, scenariuszRozmiaru, scenariuszBledowIZamkniecia, scenariuszWznowienia, scenariuszPrzedStartem, scenariuszSesji, scenariuszDostepnosci };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       const stanBazowy = JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));

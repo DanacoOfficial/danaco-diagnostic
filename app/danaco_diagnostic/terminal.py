@@ -57,6 +57,8 @@ MAKS_WEJSCIE_B = 32 * 1024
 LIMIT_ZAPISU_S = 3.0
 LIMIT_OCZEKIWANIA_NA_ZAPIS_S = 1.0
 KROK_ZAPISU_S = 0.02
+KORZEN_CGROUP = "/sys/fs/cgroup/system.slice"
+BAJT_PRZERWANIA = b"\x03"
 CZAS_SIGHUP_S = 2.0
 CZAS_KONCA_PROCESU_S = 5.0
 LIMIT_ZATRZYMANIA_JEDNOSTKI_S = 15.0
@@ -138,6 +140,21 @@ def _procesy_sesji(identyfikator_sesji: int) -> list[int]:
         if int(reszta[3]) == identyfikator_sesji:
             wynik.append(int(wpis))
     return wynik
+
+
+def _grupy_pierwszoplanowe(pidy: list[int]) -> set[int]:
+    """Grupy procesów, które są pierwszoplanowe na swoim terminalu (grupa równa grupie pierwszoplanowej terminala, który mają)."""
+    grupy = set()
+    for pid in pidy:
+        try:
+            with open(f"/proc/{pid}/stat", "rb") as plik:
+                reszta = plik.read().rsplit(b")", 1)[1].split()
+            grupa, terminal, pierwszoplanowa = int(reszta[2]), int(reszta[4]), int(reszta[5])
+        except (OSError, IndexError, ValueError):
+            continue
+        if terminal != 0 and pierwszoplanowa > 0 and grupa == pierwszoplanowa:
+            grupy.add(grupa)
+    return grupy
 
 
 def _uruchom_polecenie(argv: list[str], limit_s: float) -> tuple[int, str]:
@@ -234,6 +251,7 @@ class Terminale:
         self._zatrzymane = threading.Event()
         self._nadzor: threading.Thread | None = None
         self.okres_nadzoru_s = OKRES_NADZORU_S
+        self.korzen_cgroup = KORZEN_CGROUP
 
     # --- polecenia ---------------------------------------------------------------------------------
 
@@ -427,6 +445,8 @@ class Terminale:
         if len(dane) > MAKS_WEJSCIE_B:
             raise BladAkcji("zle-zadanie", f"Jednorazowo można wpisać najwyżej {MAKS_WEJSCIE_B // 1024} KiB.")
         if not p.zapis.acquire(timeout=LIMIT_OCZEKIWANIA_NA_ZAPIS_S):
+            if BAJT_PRZERWANIA in dane:
+                self._przerwij_pierwszoplanowe(p)
             raise BladAkcji("terminal-zajety", "Terminal nie nadąża z przyjmowaniem znaków. Poczekaj chwilę.", przyjete=p.przyjete_wejscie)
         try:
             if p.koniec is not None or p.zamykanie is not None or p.master < 0:
@@ -462,10 +482,32 @@ class Terminale:
                 p.ostatnia_aktywnosc = self._zegar()
                 continue
             if time.monotonic() >= koniec:
+                if BAJT_PRZERWANIA in widok.tobytes() and self._przerwij_pierwszoplanowe(p):
+                    p.przyjete_wejscie += len(widok)
+                    return
                 if p.przyjete_wejscie == poczatkowe:
                     raise BladAkcji("terminal-zajety", "Terminal nie przyjmuje znaków. Poczekaj chwilę albo zamknij go i otwórz nowy.", przyjete=p.przyjete_wejscie)
                 return
             time.sleep(KROK_ZAPISU_S)
+
+    def _przerwij_pierwszoplanowe(self, p: Przebieg) -> bool:
+        """Ctrl+C przy zapchanym PTY: SIGINT do grupy pierwszoplanowej terminala powłoki, bo znak nie zmieści się w kolejce wejścia.
+
+        Tylko na tym serwerze: procesy jednostki (cgroup) mają własny terminal, którego grupę pierwszoplanową widać w /proc. Przy `ssh -tt` terminal
+        jest po drugiej stronie połączenia i poza kolejką wejścia nie ma drogi, więc zostaje zwykłe wpisanie znaku, gdy PTY znów przyjmuje dane."""
+        if p.jednostka is None:
+            return False
+        try:
+            with open(f"{self.korzen_cgroup}/{p.jednostka}.service/cgroup.procs", encoding="ascii") as plik:
+                pidy = [int(w) for w in plik.read().split()]
+        except (OSError, ValueError):
+            return False
+        wyslano = False
+        for grupa in _grupy_pierwszoplanowe(pidy):
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(grupa, signal.SIGINT)
+                wyslano = True
+        return wyslano
 
     def rozmiar(self, identyfikator: Any, klucz_sesji: str | None, kolumny: Any, wiersze: Any) -> None:
         p = self._pobierz(identyfikator, klucz_sesji)

@@ -121,12 +121,17 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
       return true;
     case "/api/terminal/wejscie": {
       const surowe = Buffer.from(String(c.d || ""), "base64");
-      l.numer = (l.numer || 0) + 1;
-      l.wejscie.push({ o: c.o, tekst: surowe.toString("utf8"), n: l.numer });
       if (c.o > t.przyjete) {
         odpowiedz(zadanie, wynik, 400, { ok: false, kod: "zle-zadanie", komunikat: "Brakuje wcześniejszych znaków wejścia." });
         return true;
       }
+      if (scenariusz.terminal_wejscie === "zapchane" && !surowe.includes(3)) {
+        l.odrzucone = (l.odrzucone || 0) + 1;
+        odpowiedz(zadanie, wynik, 409, { ok: false, kod: "terminal-zajety", komunikat: "Terminal nie przyjmuje znaków.", przyjete: t.przyjete });
+        return true;
+      }
+      l.numer = (l.numer || 0) + 1;
+      l.wejscie.push({ o: c.o, tekst: surowe.toString("utf8"), n: l.numer });
       const nowe = surowe.subarray(t.przyjete - c.o);
       t.przyjete += nowe.length;
       przetworzWejscie(t, nowe.toString("utf8"));
