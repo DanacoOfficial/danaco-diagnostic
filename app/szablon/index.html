@@ -14536,7 +14536,7 @@ const ASYST_SZEROKOSC = { min: 320, max: 720, domyslna: 400 };
 /* Rozmowa głosowa jak w Nexusie (VoiceMode.tsx): ramka 40 ms, początek mowy po 200 ms, koniec po 700 ms ciszy, przerywanie głosem po 180 ms, wypełniacz po 4,5 s. */
 const ASYST_GLOS = {
   klatkaMs: 40, startMowyMs: 200, koniecCiszyMs: 700, minMowyMs: 350, maksNagraniaMs: 60000, restartBezMowyMs: 20000, wylaczBezMowyMs: 180000,
-  przerwanieMs: 180, wypelniaczPoMs: 4500, progPoczatkowy: 0.01, maksProg: 0.02, maksOczekiwaniaMs: 900000, maksZnakowZadania: 1000, wyprzedzenie: 2, minProg: 0.018, minProgPrzerwania: 0.05, bitrate: 24000, ruchPx: 6,
+  przerwanieMs: 180, wypelniaczPoMs: 4500, progPoczatkowy: 0.01, maksProg: 0.02, podpowiedzMikrofonuMs: 5000, maksOczekiwaniaMs: 900000, maksZnakowZadania: 1000, wyprzedzenie: 2, minProg: 0.018, minProgPrzerwania: 0.05, bitrate: 24000, ruchPx: 6,
 };
 const ASYST_WYPELNIACZ = "Odpowiem za moment.";
 const ASYST_DYKTOWANIE_MIN_B = 1200;
@@ -15621,6 +15621,7 @@ function asystKlatkaGlosu() {
   const teraz = performance.now();
   const faza = g.faza;
   const progStartu = Math.max(ASYST_GLOS.minProg, g.prog * 3);
+  asystPodpowiedzMikrofonu(faza, rms, progStartu, teraz);
   if (faza === "slucha" || faza === "slyszy") {
     if (faza === "slucha" && rms < progStartu) g.prog = Math.min(ASYST_GLOS.maksProg, g.prog * 0.97 + rms * 0.03);
     if (rms > progStartu) {
@@ -15652,6 +15653,23 @@ function asystKlatkaGlosu() {
     const m = ASYST.mowca;
     if (m && !m.wypelniacz && !m.wypowiedziano && teraz - m.start > ASYST_GLOS.wypelniaczPoMs) { m.wypelniacz = true; asystMowcaDodaj([ASYST_WYPELNIACZ]); }
   }
+}
+/* Gdy po kilku sekundach słuchania mowa nie przekroczyła progu, stan pokazuje nazwę mikrofonu i najwyższy poziom dźwięku:
+   bez tego nie widać, czy przeglądarka wzięła niewłaściwe urządzenie (np. „Miks stereo”), czy mikrofon jest za cichy. */
+function asystPodpowiedzMikrofonu(faza, rms, progStartu, teraz) {
+  const g = ASYST.glos;
+  if (faza !== "slucha") { g.szczytRms = 0; g.odSluchania = 0; return; }
+  if (!g.odSluchania) g.odSluchania = teraz;
+  g.szczytRms = Math.max(g.szczytRms || 0, rms);
+  if (teraz - g.odSluchania < ASYST_GLOS.podpowiedzMikrofonuMs) return;
+  const sciezka = g.strumien && g.strumien.getAudioTracks()[0];
+  const nazwa = (sciezka && sciezka.label) || "nieznany";
+  const poziom = Math.round(Math.min(1, g.szczytRms / progStartu) * 100);
+  const tekst = poziom < 5
+    ? `Nie słyszę dźwięku z mikrofonu „${nazwa}”. Sprawdź, czy to właściwy mikrofon i czy nie jest wyciszony.`
+    : `Słucham… mikrofon „${nazwa}”, najgłośniej ${poziom}% progu mowy.`;
+  const pole = id("asystent-stan-tekst");
+  if (pole.textContent !== tekst) pole.textContent = tekst;
 }
 function asystPrzerwijPrzezGlos(teraz) {
   const g = ASYST.glos;
