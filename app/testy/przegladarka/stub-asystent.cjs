@@ -1,7 +1,8 @@
 // Asystent w serwerze próbnym API: stan, strumień odpowiedzi (text/event-stream), zatrzymanie, rozpoznawanie i synteza mowy.
-// Wariant odpowiedzi wybiera scenariusz.asystent_odpowiedz: zwykla, dluga (strumień trwa, dopóki strona go nie przerwie), blad,
-// zajety, wygasla; scenariusz.asystent: ok, niedostepny (domyślnie, żeby pozostałe scenariusze strony nie widziały asystenta), bez-mowy; scenariusz.asystent_mowa: blad;
-// scenariusz.asystent_rozpoznawanie: wolne (rozpoznawanie odpowiada po 3 s).
+// Wariant odpowiedzi wybiera scenariusz.asystent_odpowiedz: zwykla, praca (kroki narzędzi z krótkim komunikatem do powiedzenia), wolna (pierwszy tekst po 5,5 s),
+// dluga (strumień trwa, dopóki strona go nie przerwie), blad, zajety, wygasla; scenariusz.asystent: ok, niedostepny (domyślnie, żeby pozostałe scenariusze strony
+// nie widziały asystenta), bez-mowy; scenariusz.asystent_mowa: blad; scenariusz.asystent_dlugosc_mowy_ms: długość dźwięku jednego zdania (domyślnie 200);
+// scenariusz.asystent_rozpoznawanie: wolne (rozpoznawanie odpowiada po 3 s); scenariusz.asystent_plik: za-duzy (odmowa 413); scenariusz.asystent_glosy: brak.
 // Krótki poprawny plik WAV (mono, 8 kHz, 16 bitów) z ciszą, żeby przeglądarka go odtworzyła i zakończyła zdarzeniem „ended”.
 function cisza(ms) {
   const probki = Math.round(8 * ms);
@@ -11,19 +12,23 @@ function cisza(ms) {
   naglowek.writeUInt16LE(2, 32); naglowek.writeUInt16LE(16, 34); naglowek.write("data", 36); naglowek.writeUInt32LE(probki * 2, 40);
   return Buffer.concat([naglowek, Buffer.alloc(probki * 2)]);
 }
-const CISZA_WAV = cisza(200);
+const dzwiekZdania = (scenariusz) => cisza(Number(scenariusz.asystent_dlugosc_mowy_ms) || 200);
+const GLOSY_PROBNE = [
+  { id: "google:pl-PL-Chirp3-HD-Achernar", nazwa: "Achernar (kobieta)" }, { id: "google:pl-PL-Chirp3-HD-Aoede", nazwa: "Aoede (kobieta)" },
+  { id: "lokalny:pl_PL-gosia-medium", nazwa: "Gosia (lokalny)" },
+];
 
 function nowyLicznik() {
-  return { zapytania: [], zatrzymano: 0, przerwano: 0, rozpoznane: [], mowa: [], stan: 0 };
+  return { zapytania: [], zatrzymano: 0, przerwano: 0, rozpoznane: [], mowa: [], stan: 0, glosy: 0, pliki: [] };
 }
 
 function stanAsystenta(scenariusz) {
   const dostepny = scenariusz.asystent === "ok" || scenariusz.asystent === "bez-mowy";
   const mowa = dostepny && scenariusz.asystent !== "bez-mowy";
   return {
-    ok: true, dostepny, powod: dostepny ? null : "Asystent nie jest włączony na tym serwerze.", aktywny: false, model: "claude-sonnet-5",
+    ok: true, dostepny, powod: dostepny ? null : "Asystent nie jest włączony na tym serwerze.", aktywny: false, model: "claude-opus-5-5",
     konta: [{ nazwa: "konto-1", odpoczywa_do: null, limit: { rodzaj: "seven_day", status: "allowed_warning", uzycie_proc: 97, reset: null } }, { nazwa: "konto-2", odpoczywa_do: null, limit: null }],
-    ostatnie_konto: "konto-1", mowa: { rozpoznawanie: mowa, synteza: mowa },
+    ostatnie_konto: "konto-1", mowa: { rozpoznawanie: mowa, synteza: mowa, google: mowa },
     limity: { pytanie: 4000, tekst_ekranu: 14000, nagranie_b: 7000000, tekst_mowy: 1200 },
   };
 }
@@ -50,7 +55,20 @@ function strumien(zadanie, wynik, naglowki, scenariusz, licznik, cialo) {
     }, 120);
     return;
   }
-  opoznione(20, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam w systemie: systemctl status danaco-caddy" }));
+  if (scenariusz.asystent_odpowiedz === "praca") {
+    opoznione(100, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam dzienniki: sudo journalctl -u danaco-caddy -n 100", mowa: "Sprawdzam dzienniki" }));
+    opoznione(300, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam usługi: ssh danaco-server 'systemctl status caddy'", mowa: "Sprawdzam stan usług na serwerze danaco-server" }));
+    opoznione(500, () => zdarzenie(wynik, { typ: "tekst", t: "Caddy ma tymczasowe błędy połączenia z serwerem aplikacji. " }));
+    opoznione(600, () => zdarzenie(wynik, { typ: "tekst", t: "Zrestartowałem ją i teraz działa poprawnie.\n" }));
+    opoznione(700, () => { zdarzenie(wynik, { typ: "koniec", konto: "konto-1", tekst: "Caddy ma tymczasowe błędy połączenia z serwerem aplikacji. Zrestartowałem ją i teraz działa poprawnie.", propozycje: [] }); zamkniete = true; wynik.end(); });
+    return;
+  }
+  if (scenariusz.asystent_odpowiedz === "wolna") {
+    opoznione(5500, () => zdarzenie(wynik, { typ: "tekst", t: "Odpowiadam po dłuższym namyśle, ale z pełnym zdaniem. " }));
+    opoznione(5600, () => { zdarzenie(wynik, { typ: "koniec", konto: "konto-1", tekst: "Odpowiadam po dłuższym namyśle, ale z pełnym zdaniem.", propozycje: [] }); zamkniete = true; wynik.end(); });
+    return;
+  }
+  opoznione(20, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam w systemie: systemctl status danaco-caddy", mowa: "" }));
   if (scenariusz.asystent_odpowiedz === "blad") {
     opoznione(60, () => { zdarzenie(wynik, { typ: "blad", kod: "blad-asystenta", komunikat: "Asystent nie dokończył odpowiedzi." }); zamkniete = true; wynik.end(); });
     return;
@@ -78,13 +96,28 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
     odpowiedz(zadanie, wynik, 401, { ok: false, kod: "sesja-wygasla", komunikat: "Zaloguj się, żeby zobaczyć stan serwerów." });
     return true;
   }
-  switch (adres) {
+  switch (adres.split("?")[0]) {
+    case "/api/asystent/glosy":
+      l.glosy += 1;
+      odpowiedz(zadanie, wynik, 200, scenariusz.asystent_glosy === "brak" ? { ok: true, dostepna: false, glosy: [], glos_domyslny: "" } : { ok: true, dostepna: true, glosy: GLOSY_PROBNE, glos_domyslny: GLOSY_PROBNE[0].id });
+      return true;
+    case "/api/asystent/plik": {
+      const parametry = new URL(zadanie.url, "http://x").searchParams;
+      l.pliki.push({ nazwa: parametry.get("nazwa"), rozmowa: parametry.get("rozmowa"), typ: zadanie.headers["content-type"], rozmiar: tresc.length });
+      if (scenariusz.asystent_plik === "za-duzy") {
+        odpowiedz(zadanie, wynik, 413, { ok: false, kod: "zalacznik-za-duzy", komunikat: "Plik jest za duży." });
+        return true;
+      }
+      const obraz = /\.(png|jpe?g|gif|webp)$/i.test(parametry.get("nazwa") || "");
+      odpowiedz(zadanie, wynik, 200, { ok: true, nazwa: String(l.pliki.length).padStart(2, "0") + "-" + String(parametry.get("nazwa")).replace(/[^\w.-]+/g, "_"), rodzaj: obraz ? "obraz" : "tekst", rozmiar: tresc.length, rozmowa: parametry.get("rozmowa") || "0123456789abcdef" });
+      return true;
+    }
     case "/api/asystent/stan":
       l.stan += 1;
       odpowiedz(zadanie, wynik, 200, stanAsystenta(scenariusz));
       return true;
     case "/api/asystent/zapytanie":
-      l.zapytania.push({ pytanie: cialo && cialo.pytanie, rozmowa: cialo && cialo.rozmowa, glos: cialo && cialo.glos, ekran: cialo && cialo.ekran, autoryzacja: zadanie.headers.authorization || null });
+      l.zapytania.push({ pytanie: cialo && cialo.pytanie, rozmowa: cialo && cialo.rozmowa, glos: cialo && cialo.glos, ekran: cialo && cialo.ekran, zalaczniki: cialo && cialo.zalaczniki, autoryzacja: zadanie.headers.authorization || null });
       if (scenariusz.asystent_odpowiedz === "zajety") {
         odpowiedz(zadanie, wynik, 409, { ok: false, kod: "asystent-zajety", komunikat: "Asystent odpowiada jeszcze na poprzednie pytanie." });
         return true;
@@ -100,15 +133,18 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
       // Wariant „wolne” trzyma rozpoznawanie przez 3 s, żeby test zdążył nacisnąć „Zatrzymaj” w fazie „Przetwarzam”.
       setTimeout(() => odpowiedz(zadanie, wynik, 200, { ok: true, tekst: scenariusz.asystent_tekst || "Jak się ma serwer?" }), scenariusz.asystent_rozpoznawanie === "wolne" ? 3000 : 0);
       return true;
-    case "/api/asystent/mowa":
+    case "/api/asystent/mowa": {
       l.mowa.push(cialo && cialo.tekst);
+      l.glosMowy = cialo && cialo.glos;
       if (scenariusz.asystent_mowa === "blad") {
         odpowiedz(zadanie, wynik, 502, { ok: false, kod: "mowa-blad", komunikat: "Nie udało się przeczytać odpowiedzi na głos." });
         return true;
       }
-      wynik.writeHead(200, Object.assign(naglowki(zadanie), { "Content-Type": "audio/wav", "Content-Length": CISZA_WAV.length }));
-      wynik.end(CISZA_WAV);
+      const dzwiek = dzwiekZdania(scenariusz);
+      wynik.writeHead(200, Object.assign(naglowki(zadanie), { "Content-Type": "audio/wav", "Content-Length": dzwiek.length }));
+      wynik.end(dzwiek);
       return true;
+    }
     default:
       return false;
   }

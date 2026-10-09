@@ -1123,8 +1123,8 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
   .tabela-poczty td.wartosc-dns { max-width: none; }
 }
 
-/* ---------- Asystent: panel boczny albo tryb głosowy z pływającym oknem kontekstu (zwija się do znaczka) ---------- */
-:root { --asystent-szerokosc: 400px; --asystent-znak: 56px; --asystent-okno: 340px; }
+/* ---------- Asystent: panel boczny, jeden pływający pasek (pole pytania, dyktowanie, rozmowa głosowa) i okno głosowe z kontekstem ---------- */
+:root { --asystent-szerokosc: 400px; --asystent-okno: 340px; --asystent-pasek: 440px; }
 body.niezalogowany .asystent-panel, body.niezalogowany .asystent-okno { display: none !important; }
 .asystent-panel {
   position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; width: min(var(--asystent-szerokosc), 100vw);
@@ -1174,34 +1174,81 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 .asystent-formularz textarea:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
 .asystent-przyciski { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .asystent-przyciski .przycisk-ikona[aria-pressed="true"] { background: var(--krytyczne); border-color: var(--krytyczne); color: #FFFFFF; }
+
 /* Okno leży pod nagłówkiem (z-index 40) i jego panelem stron, więc nigdy ich nie zasłania; położenie dodatkowo ogranicza skrypt. */
 .asystent-okno { position: fixed; left: 0; top: 0; z-index: 30; max-width: 100vw; }
-.asystent-znaczek-przycisk {
-  display: block; width: var(--asystent-znak); height: var(--asystent-znak); padding: 0; border: 0; border-radius: 50%; background: none; color: inherit;
-  cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
-  filter: drop-shadow(0 3px 8px rgba(19, 29, 51, 0.38)); transition: transform var(--czas-krotki) var(--ruch-standard);
+.asystent-pasek {
+  position: relative; display: flex; flex-direction: column; gap: 4px; width: min(var(--asystent-pasek), calc(100vw - 16px)); padding: 5px 6px;
+  background: var(--blue-950); color: #FFFFFF; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 26px; box-shadow: var(--cien-okna); touch-action: none;
 }
-.asystent-znaczek-przycisk:hover { transform: scale(1.06); }
-.asystent-okno.przeciaganie .asystent-znaczek-przycisk { cursor: grabbing; transform: scale(1.1); }
-.asystent-okno.przeciaganie .asystent-karta-naglowek { cursor: grabbing; }
-.asystent-znak { width: 100%; height: 100%; overflow: visible; }
-/* Znak jest wstawiany przez <use>, więc reguły nie mogą zależeć od przodka .asystent-znak: element z symbolu dopasowuje się w swoim pierwotnym miejscu. */
-.znak-babelek { fill: var(--blue-950); stroke: #FFFFFF; stroke-width: 2.5; paint-order: stroke; stroke-linejoin: round; }
-.znak-iskra { fill: var(--brand-yellow); }
-.asystent-pierscien { fill: none; stroke: transparent; stroke-width: 3; stroke-linecap: round; transform-origin: 28px 28px; }
-.asystent-okno[data-faza="slucha"] .asystent-pierscien { stroke: var(--krytyczne-wyp); animation: asystent-puls 1.1s ease-in-out infinite; }
-.asystent-okno[data-faza="rozpoznaje"] .asystent-pierscien, .asystent-okno[data-faza="mysli"] .asystent-pierscien { stroke: var(--brand-cyan); stroke-dasharray: 40 124; animation: asystent-obrot 1.2s linear infinite; }
-.asystent-okno[data-faza="mowi"] .asystent-pierscien { stroke: var(--ok-wyp); animation: asystent-fala 1.4s ease-out infinite; }
-@keyframes asystent-puls { 0%, 100% { stroke-width: 2; opacity: 0.55; } 50% { stroke-width: 5; opacity: 1; } }
+.asystent-pasek-wiersz { display: flex; align-items: flex-end; gap: 2px; }
+.asystent-pasek textarea {
+  flex: 1 1 auto; min-width: 0; min-height: 40px; max-height: 120px; padding: 9px 6px; resize: none; border: 0; border-radius: 12px; background: transparent;
+  color: #FFFFFF; font: 0.9375rem/1.4 var(--kroj-tresci); touch-action: pan-y;
+}
+.asystent-pasek textarea::placeholder { color: #B4BED4; opacity: 1; }
+.asystent-pasek textarea:focus-visible { outline: 2px solid var(--brand-yellow); outline-offset: -2px; }
+.asystent-pasek-przycisk {
+  position: relative; display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent;
+  color: #FFFFFF; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
+  transition: background-color var(--czas-krotki);
+}
+.asystent-pasek-przycisk:hover { background: rgba(255, 255, 255, 0.16); }
+.asystent-pasek-przycisk:focus-visible { outline: 2px solid var(--brand-yellow); outline-offset: 1px; }
+.asystent-pasek-przycisk:disabled, .asystent-pasek-przycisk[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.asystent-pasek-przycisk .ikona { width: 20px; height: 20px; }
+.asystent-pasek-przycisk[data-asystent-przesun] { width: 24px; cursor: grab; touch-action: none; }
+.asystent-okno.przeciaganie .asystent-pasek, .asystent-okno.przeciaganie .asystent-pasek-przycisk, .asystent-okno.przeciaganie .asystent-karta-naglowek { cursor: grabbing; }
+.asystent-pasek-przycisk[aria-pressed="true"] { background: rgba(255, 255, 255, 0.2); }
+.asystent-pasek-przycisk[data-asystent-dyktuj][aria-pressed="true"] { background: var(--krytyczne-wyp); }
+.asystent-pasek-przycisk[data-asystent-dyktuj][aria-busy="true"] { background: rgba(255, 255, 255, 0.2); }
+.asystent-pasek-przycisk[data-asystent-wyslij-pasek] { background: var(--brand-yellow); color: var(--blue-950); }
+.asystent-pasek-przycisk[data-asystent-wyslij-pasek]:hover { background: #FFE04D; }
+.asystent-pasek-linia { align-self: center; flex: none; width: 1px; height: 22px; margin-inline: 2px; background: rgba(255, 255, 255, 0.28); }
+.asystent-pasek-zwiniety { display: flex; align-items: center; gap: 0; width: max-content; padding: 4px 6px; background: var(--blue-950); color: #FFFFFF; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px; box-shadow: var(--cien-okna); touch-action: none; }
+.asystent-menu-opakowanie { position: relative; flex: none; }
+.asystent-menu {
+  position: absolute; left: 0; top: calc(100% + 10px); z-index: 2; display: grid; gap: 2px; min-width: 250px; padding: 6px; background: var(--powierzchnia); color: var(--tekst-silny);
+  border: 1px solid var(--linia-mocna); border-radius: var(--promien-faktow); box-shadow: var(--cien-okna); touch-action: auto;
+}
+.asystent-okno[data-dymek-nad] .asystent-menu, .asystent-formularz .asystent-menu { top: auto; bottom: calc(100% + 10px); }
+.asystent-menu button {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: inherit; text-align: left; font: 0.9375rem var(--kroj-tresci); cursor: pointer;
+}
+.asystent-menu button:hover:not(:disabled) { background: var(--powierzchnia-3); }
+.asystent-menu button:disabled { opacity: 0.5; cursor: default; }
+.asystent-menu .ikona { width: 18px; height: 18px; flex: none; }
+.asystent-zalaczniki { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 6px 0; }
+.asystent-zalacznik {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 28px; padding: 0 4px 0 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); color: inherit; font-size: 0.8125rem; line-height: 1.3;
+}
+.asystent-zalacznik-nazwa { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asystent-zalacznik button { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.asystent-zalacznik button:hover { background: rgba(255, 255, 255, 0.2); }
+.asystent-zalacznik button:focus-visible { outline: 2px solid var(--brand-yellow); outline-offset: 1px; }
+.asystent-zalacznik .ikona { width: 12px; height: 12px; }
+.asystent-zalacznik[data-stan="wysyla"] { opacity: 0.75; }
+.asystent-formularz .asystent-zalaczniki { padding: 0; }
+.asystent-formularz .asystent-zalacznik { background: var(--powierzchnia-3); color: var(--tekst-silny); }
+.asystent-formularz .asystent-zalacznik button:hover { background: var(--linia); }
+.asystent-pole-wiersz { display: flex; align-items: flex-end; gap: 6px; }
+.asystent-pole-wiersz textarea { flex: 1 1 auto; min-width: 0; }
+.asystent-pole-wiersz .asystent-menu-opakowanie { align-self: flex-end; }
+.asystent-zalaczniki-wiadomosci { margin: 0; font-size: 0.8125rem; color: rgba(255, 255, 255, 0.85); }
+/* Stan rozmowy głosowej na przycisku pasków i na wskaźniku okna: pierścień w kolorze fazy (czerwony: słucham, turkusowy: przetwarzam, zielony: mówię). */
+.asystent-glos { position: relative; }
+.asystent-glos::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid transparent; pointer-events: none; }
+.asystent-glos[data-faza="start"]::after { border-color: rgba(255, 255, 255, 0.6); border-style: dotted; }
+.asystent-glos[data-faza="slucha"]::after { border-color: var(--krytyczne-wyp); animation: asystent-puls 1.1s ease-in-out infinite; }
+.asystent-glos[data-faza="slyszy"]::after { border-color: var(--krytyczne-wyp); border-width: 4px; }
+.asystent-glos[data-faza="rozpoznaje"]::after, .asystent-glos[data-faza="mysli"]::after { border-color: var(--brand-cyan) transparent var(--brand-cyan) transparent; animation: asystent-obrot 1.2s linear infinite; }
+.asystent-glos[data-faza="mowi"]::after { border-color: var(--ok-wyp); animation: asystent-fala 1.4s ease-out infinite; }
+@keyframes asystent-puls { 0%, 100% { opacity: 0.45; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08); } }
 @keyframes asystent-obrot { to { transform: rotate(360deg); } }
-@keyframes asystent-fala { 0% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1.22); opacity: 0; } }
-.asystent-faza {
-  position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); margin: 0; padding: 4px 10px; white-space: nowrap;
-  border-radius: var(--promien-pigulki); background: var(--blue-950); color: #FFFFFF; font: 600 0.75rem/1.3 var(--kroj-tresci); box-shadow: var(--cien-2);
-}
-.asystent-okno[data-stan="rozwiniete"] .asystent-faza { display: none; }
-.asystent-okno[data-dymek-nad] .asystent-faza { top: auto; bottom: calc(100% + 6px); }
-.asystent-okno[data-dymek-przy-prawej] .asystent-faza { left: auto; right: 0; transform: none; }
+@keyframes asystent-fala { 0% { transform: scale(0.96); opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
+.asystent-glos-wybor { display: flex; align-items: center; gap: 8px; flex: none; padding: 0 12px 10px; }
+.asystent-glos-wybor label { flex: none; font: 600 0.75rem/1.3 var(--kroj-tresci); color: var(--tekst-2); }
+.asystent-glos-wybor select { flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 0 10px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); font: 0.875rem var(--kroj-tresci); }
 @media (min-width: 641px) {
   body.asystent-okno-po-prawej .powiadomienia { right: auto; left: 16px; }
 }
@@ -1217,7 +1264,8 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 .asystent-karta-naglowek .przycisk-ikona { width: 36px; height: 36px; cursor: pointer; }
 .asystent-karta-naglowek [data-asystent-przesun] { cursor: inherit; border-color: transparent; }
 .asystent-sterowanie { display: flex; align-items: center; gap: 10px; flex: none; padding: 10px 12px; }
-.asystent-wskaznik { width: 44px; height: 44px; flex: none; }
+.asystent-wskaznik { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--blue-950); color: #FFFFFF; }
+.asystent-wskaznik .ikona { width: 22px; height: 22px; }
 .asystent-stan-tekst { flex: 1 1 auto; min-width: 0; margin: 0; font: 600 0.9375rem/1.3 var(--kroj-tresci); color: var(--tekst-silny); }
 .asystent-sterowanie .przycisk-ikona { cursor: pointer; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 .asystent-sterowanie .przycisk-ikona:disabled { opacity: 0.45; cursor: default; }
@@ -1250,25 +1298,33 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 }
 @media (max-width: 640px) {
   .asystent-panel { width: 100vw; border-left: 0; }
-  /* Na telefonie okno jest paskiem u dołu ekranu; transkrypcja i kontekst rozwija przycisk w nagłówku paska. */
-  .asystent-okno[data-stan="rozwiniete"] { left: 0; right: 0; top: auto; bottom: 0; width: auto; transform: none !important; }
-  .asystent-okno[data-stan="rozwiniete"] .asystent-karta { width: 100%; max-height: 80vh; max-height: 80dvh; border-width: 1px 0 0; border-radius: var(--promien-karty) var(--promien-karty) 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
-  .asystent-okno[data-stan="rozwiniete"] [data-asystent-przesun], .asystent-okno[data-stan="rozwiniete"] [data-asystent-przypnij] { display: none; }
+  /* Na telefonie rozwinięty pasek i okno głosowe to pasek u dołu ekranu na całą szerokość, bez przeciągania; zwinięta pigułka zostaje pływająca. */
+  .asystent-okno[data-stan="karta"], .asystent-okno[data-stan="pasek"]:not([data-zwiniety]) { left: 0; right: 0; top: auto; bottom: 0; width: auto; transform: none !important; }
+  .asystent-okno[data-stan="pasek"]:not([data-zwiniety]) .asystent-pasek { width: 100%; border-width: 1px 0 0; border-radius: 22px 22px 0 0; padding-bottom: calc(5px + env(safe-area-inset-bottom, 0px)); }
+  .asystent-okno[data-stan="pasek"] [data-asystent-przesun] { display: none; }
+  .asystent-okno[data-stan="karta"] .asystent-karta { width: 100%; max-height: 80vh; max-height: 80dvh; border-width: 1px 0 0; border-radius: var(--promien-karty) var(--promien-karty) 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .asystent-okno[data-stan="karta"] [data-asystent-przesun], .asystent-okno[data-stan="karta"] [data-asystent-przypnij] { display: none; }
   .asystent-karta:not(.ze-szczegolami) .asystent-szczegoly { display: none; }
   .asystent-przelacznik-szczegolow[aria-expanded="true"] .ikona { transform: rotate(180deg); }
   body.asystent-okno-otwarte { padding-bottom: 7.5rem; }
   body.asystent-okno-otwarte .powiadomienia { bottom: 7.5rem; }
+  body.asystent-pasek-dol { padding-bottom: 5.5rem; }
+  body.asystent-pasek-dol .powiadomienia { bottom: 5.5rem; }
+  body.asystent-pasek-maly { padding-bottom: 4.5rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .asystent-pierscien { animation: none !important; stroke-opacity: 1; }
-  .asystent-znaczek-przycisk { transition: none; }
+  .asystent-glos::after { animation: none !important; }
+  .asystent-pasek-przycisk { transition: none; }
 }
 @media (forced-colors: active) {
-  .asystent-panel, .asystent-karta, .asystent-propozycja, .asystent-blad { border: 1px solid CanvasText; }
-  .znak-babelek { fill: Canvas; stroke: CanvasText; }
-  .znak-iskra { fill: Highlight; }
-  .asystent-okno[data-faza] .asystent-pierscien { stroke: Highlight; }
-  .asystent-sterowanie .przycisk-ikona[aria-pressed="true"] { background: Highlight; border-color: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .asystent-panel, .asystent-karta, .asystent-propozycja, .asystent-blad, .asystent-menu { border: 1px solid CanvasText; }
+  .asystent-pasek, .asystent-pasek-zwiniety { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
+  .asystent-pasek textarea, .asystent-pasek-przycisk, .asystent-zalacznik { color: CanvasText; }
+  .asystent-pasek textarea::placeholder { color: GrayText; }
+  .asystent-pasek-linia { background: CanvasText; }
+  .asystent-glos[data-faza]::after { border-color: Highlight; }
+  .asystent-wskaznik { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
+  .asystent-pasek-przycisk[aria-pressed="true"], .asystent-pasek-przycisk[data-asystent-wyslij-pasek], .asystent-sterowanie .przycisk-ikona[aria-pressed="true"] { background: Highlight; border-color: Highlight; color: HighlightText; forced-color-adjust: none; }
 }
 </style>
 </head>
@@ -1297,13 +1353,13 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
     <symbol id="i-lupa" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4l3.2 3.2"/></symbol>
     <symbol id="i-blokada" viewBox="0 0 16 16"><rect x="3.8" y="7.2" width="8.4" height="6.2" rx="1.2"/><path d="M5.6 7.2V5.4a2.4 2.4 0 0 1 4.8 0v1.8"/></symbol>
     <symbol id="i-asystent" viewBox="0 0 16 16"><path d="M3.2 2.6h9.6c.7 0 1.2.5 1.2 1.2v6.2c0 .7-.5 1.2-1.2 1.2H8.4L5.2 13.6v-2.4H3.2c-.7 0-1.2-.5-1.2-1.2V3.8c0-.7.5-1.2 1.2-1.2z"/><path d="M8 4.6l.8 1.6 1.6.8-1.6.8L8 9.4l-.8-1.6L5.6 7l1.6-.8z"/></symbol>
-    <symbol id="i-asystent-znak" viewBox="0 0 56 56"><path class="znak-babelek" d="M14 7h28a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8H29l-12 9.5V43h-3a8 8 0 0 1-8-8V15a8 8 0 0 1 8-8z"/><path class="znak-iskra" d="M28 14.5l3.1 8.4 8.4 3.1-8.4 3.1-3.1 8.4-3.1-8.4-8.4-3.1 8.4-3.1z"/></symbol>
     <symbol id="i-mikrofon" viewBox="0 0 16 16"><rect x="5.8" y="1.8" width="4.4" height="7.2" rx="2.2"/><path d="M3.4 7.6a4.6 4.6 0 0 0 9.2 0M8 12.2v2"/></symbol>
     <symbol id="i-wyslij" viewBox="0 0 16 16"><path d="M2.2 8L13.8 2.6 10.4 13.4 8 9z"/><path d="M13.8 2.6L8 9"/></symbol>
     <symbol id="i-stop" viewBox="0 0 16 16"><rect x="3.8" y="3.8" width="8.4" height="8.4" rx="1.2"/></symbol>
     <symbol id="i-nowa" viewBox="0 0 16 16"><path d="M12.4 9.2V13H3V3.6h3.8M10.8 2.2l3 3-5.6 5.6H5.2v-3z"/></symbol>
-    <symbol id="i-znaczek" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4"/><path d="M8 5.8l.6 1.6 1.6.6-1.6.6L8 10.2l-.6-1.6L5.8 8l1.6-.6z"/></symbol>
     <symbol id="i-panel" viewBox="0 0 16 16"><rect x="2" y="2.6" width="12" height="10.8" rx="1.2"/><path d="M9.6 2.6v10.8"/></symbol>
+    <symbol id="i-zalacznik" viewBox="0 0 16 16"><path d="M12.6 7.4L7.8 12.2a3 3 0 0 1-4.2-4.2l5-5a2 2 0 0 1 2.8 2.8L6.5 10.5a1 1 0 0 1-1.4-1.4L9.6 4.6"/></symbol>
+    <symbol id="i-zaznaczenie" viewBox="0 0 16 16"><path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h5.5M11 10.5v3.5M9.6 10.5h2.8M9.6 14h2.8"/></symbol>
     <symbol id="i-przesun" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12M6.2 3.8L8 2l1.8 1.8M6.2 12.2L8 14l1.8-1.8M3.8 6.2L2 8l1.8 1.8M12.2 6.2L14 8l-1.8 1.8"/></symbol>
     <symbol id="i-fala" viewBox="0 0 16 16"><path d="M2 7v2M5 4.5v7M8 2.5v11M11 4.5v7M14 7v2"/></symbol>
     <symbol id="i-przypnij" viewBox="0 0 16 16"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="1.2"/><rect x="8.4" y="8.4" width="3.8" height="3.8" rx=".6"/></symbol>
@@ -1354,7 +1410,8 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 <dialog class="okno" id="okno-edytora" aria-labelledby="okno-edytora-tytul"></dialog>
 <dialog class="okno okno-wlasciwosci" id="okno-wlasciwosci" aria-labelledby="okno-wlasciwosci-tytul"></dialog>
 <aside class="asystent-panel" id="asystent-panel" aria-labelledby="asystent-tytul" hidden></aside>
-<aside class="asystent-okno" id="asystent-okno" aria-label="Asystent głosowy" hidden></aside>
+<aside class="asystent-okno" id="asystent-okno" aria-label="Asystent" hidden></aside>
+<input type="file" id="asystent-plik-wejscie" multiple hidden>
 <div id="dymek" role="tooltip" hidden></div>
 <div class="powiadomienia" id="powiadomienia" role="status" aria-live="polite"></div>
 <div class="tylko-czytnik" id="ogloszenie" aria-live="polite"></div>
@@ -13853,10 +13910,11 @@ function przygotujPrzyciskiGorne() {
   odswiez.onclick = () => { powiadom("Pobieram najnowszy stan…", "info"); app.dziennik.pobrano = 0; cyklTeraz(); };
   przygotujPanelNawigacji();
 }
-/* ---------- Asystent AI: panel boczny albo tryb głosowy z oknem kontekstu (zwija się do znaczka) ---------- */
+/* ---------- Asystent AI: panel boczny, jeden pływający pasek (pole pytania, dyktowanie, rozmowa głosowa) i okno głosowe z kontekstem ---------- */
 
 const KLUCZ_ASYSTENTA = "danaco-diagnostic-asystent";
-const ASYST_WIDOKI = ["panel", "okno", "znaczek"];
+const KLUCZ_GLOSU = "danaco-diagnostic-asystent-glos";
+const ASYST_WIDOKI = ["panel", "okno", "pasek"];
 const ASYST_ROGI = ["pd", "ld", "lg", "pg"];
 const ASYST_NAZWY_ROGOW = { pd: "prawy dolny róg", ld: "lewy dolny róg", lg: "lewy górny róg", pg: "prawy górny róg" };
 const ASYST_MARGINES = 16;
@@ -13865,12 +13923,19 @@ const ASYST_WASKI_EKRAN = "(max-width: 640px)";
 const ASYST_TRASA_SERWERA = /^#?\/serwer\/([a-z][a-z0-9-]{1,40})(?:\/|$)/;
 const ASYST_LIMITY = { tekstEkranu: 14000, zaznaczenie: 1000, okno: 3000, pytanie: 4000, cialoB: 58000 };
 const ASYST_SZEROKOSC = { min: 320, max: 720, domyslna: 400 };
+/* Rozmowa głosowa jak w Nexusie (VoiceMode.tsx): ramka 40 ms, początek mowy po 200 ms, koniec po 700 ms ciszy, przerywanie głosem po 180 ms, wypełniacz po 4,5 s. */
 const ASYST_GLOS = {
-  klatkaMs: 40, startMowyMs: 200, koniecCiszyMs: 800, minMowyMs: 350, maksNagraniaMs: 60000, bezMowyMs: 20000,
-  przytrzymanieMs: 450, ruchPx: 6, bitrate: 24000, minProg: 0.018,
+  klatkaMs: 40, startMowyMs: 200, koniecCiszyMs: 700, minMowyMs: 350, maksNagraniaMs: 60000, restartBezMowyMs: 20000, wylaczBezMowyMs: 180000,
+  przerwanieMs: 180, wypelniaczPoMs: 4500, odstepKrokowMs: 8000, wyprzedzenie: 2, minProg: 0.018, minProgPrzerwania: 0.05, bitrate: 24000, ruchPx: 6,
 };
-const ASYST_ETYKIETY_STANU = { slucha: "Słucham…", rozpoznaje: "Rozpoznaję…", mysli: "Myślę…", mowi: "Mówię — kliknij, żeby przerwać" };
-const ASYST_STAN_OKNA = { slucha: "Słucham…", rozpoznaje: "Przetwarzam…", mysli: "Przetwarzam…", mowi: "Mówię…" };
+const ASYST_WYPELNIACZ = "Odpowiem za moment.";
+const ASYST_DYKTOWANIE_MIN_B = 1200;
+const ASYST_ZALACZNIKI = {
+  obrazMaksB: 5000000, tekstMaksB: 1000000, maksSztuk: 5,
+  obrazy: ["png", "jpg", "jpeg", "gif", "webp"],
+  tekst: ["txt", "md", "log", "json", "csv", "tsv", "yaml", "yml", "conf", "cfg", "ini", "xml", "html", "htm", "css", "js", "ts", "py", "sh", "sql", "toml", "service", "timer"],
+};
+const ASYST_ETYKIETY_STANU = { start: "Przygotowuję mikrofon…", slucha: "Słucham…", slyszy: "Słucham…", rozpoznaje: "Przetwarzam…", mysli: "Przetwarzam…", mowi: "Mówię — możesz przerwać" };
 const ASYST_ETYKIETY_NAPRAW = {
   "zakoncz-proces": "Zakończ proces", "restart-uslugi": "Uruchom ponownie usługę", "zatrzymaj-usluge": "Zatrzymaj usługę", "uruchom-usluge": "Uruchom usługę",
   "wlacz-usluge-przy-starcie": "Włącz usługę przy starcie", "wylacz-usluge-przy-starcie": "Wyłącz usługę przy starcie", "zwolnij-pamiec-podreczna": "Zwolnij pamięć podręczną",
@@ -13888,6 +13953,9 @@ const ASYST_BLEDY = {
   "mowa-blad": "Nie udało się rozpoznać albo przeczytać mowy. Spróbuj jeszcze raz albo użyj tekstu.",
   "mowa-zajeta": "Poprzednia wypowiedź jest jeszcze przetwarzana. Poczekaj chwilę.",
   "mowa-wylaczona": "Rozmowa głosowa nie jest włączona na tym serwerze.",
+  "zalacznik-niedozwolony": "Dołączyć można obrazy (PNG, JPEG, GIF, WebP) i pliki tekstowe (np. TXT, LOG, JSON, YAML, CSV).",
+  "zalacznik-za-duzy": "Plik jest za duży (obraz do 5 MB, plik tekstowy do 1 MB).",
+  "zalacznik-limit": "W tej rozmowie jest już najwięcej załączników. Zacznij nową rozmowę.",
 };
 const ASYST_WZORCE_SEKRETOW = [
   [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g, "•••"],
@@ -13901,8 +13969,9 @@ const ASYST_WYKLUCZENIA = "textarea, input, select, script, style, canvas, .cm-e
 
 const ASYST = {
   stan: null,
-  widok: "znaczek",
+  widok: "pasek",
   ostatni: "panel",
+  zwiniety: false,
   szerokosc: ASYST_SZEROKOSC.domyslna,
   rog: "pd",
   pozycja: null,
@@ -13916,10 +13985,15 @@ const ASYST = {
   zegarKontekstu: 0,
   ostatnieOgloszenie: "",
   ostatnieDrukowanePytanie: null,
-  glos: { faza: null, ciagla: false, strumien: null, kontekst: null, analizator: null, nagrywarka: null, kawalki: [], zegar: 0, prog: 0.01, odTa: 0, ostatniGlos: 0, poczatekMowy: 0, startNagrania: 0, nacisk: false, rozpoznawanie: null },
+  zalaczniki: [],
+  menuPole: null,
+  glos: { faza: null, aktywna: false, strumien: null, kontekst: null, analizator: null, nagrywarka: null, kawalki: [], zegar: 0, prog: 0.01, odTa: 0, ostatniGlos: 0, poczatekMowy: 0, startNagrania: 0, odCiszy: 0, rozpoznawanie: null },
+  mowca: null,
+  dyktowanie: { stan: "bezczynne", strumien: null, nagrywarka: null, kawalki: [], pole: null, kontroler: null },
   audio: null,
   adresAudio: "",
-  przerwanieMowy: null,
+  glosy: null,
+  glosyPobieranie: false,
   numerPytania: 0,
   gotowy: false,
   pobieranie: false,
@@ -13934,6 +14008,7 @@ function asystWczytajUstawienia() {
     if (!dane || typeof dane !== "object") return;
     if (ASYST_WIDOKI.includes(dane.widok)) ASYST.widok = dane.widok;
     if (dane.ostatni === "panel" || dane.ostatni === "okno") ASYST.ostatni = dane.ostatni;
+    if (typeof dane.zwiniety === "boolean") ASYST.zwiniety = dane.zwiniety;
     if (Number.isFinite(dane.szerokosc)) ASYST.szerokosc = zakres(Math.round(dane.szerokosc), ASYST_SZEROKOSC.min, ASYST_SZEROKOSC.max);
     if (Number.isFinite(dane.x) && Number.isFinite(dane.y)) { ASYST.pozycja = { x: dane.x, y: dane.y }; ASYST.rog = null; }
     if (ASYST_ROGI.includes(dane.rog)) { ASYST.rog = dane.rog; ASYST.pozycja = null; }
@@ -13942,7 +14017,7 @@ function asystWczytajUstawienia() {
 function asystZapiszUstawienia() {
   try {
     window.localStorage.setItem(KLUCZ_ASYSTENTA, JSON.stringify({
-      widok: ASYST.widok, ostatni: ASYST.ostatni, szerokosc: ASYST.szerokosc, rog: ASYST.rog, x: ASYST.pozycja && ASYST.pozycja.x, y: ASYST.pozycja && ASYST.pozycja.y,
+      widok: ASYST.widok, ostatni: ASYST.ostatni, zwiniety: ASYST.zwiniety, szerokosc: ASYST.szerokosc, rog: ASYST.rog, x: ASYST.pozycja && ASYST.pozycja.x, y: ASYST.pozycja && ASYST.pozycja.y,
     }));
   } catch (_) { /* zob. wyżej */ }
 }
@@ -14106,7 +14181,7 @@ function asystPobierzStanGdyPotrzebny() {
 function asystDostepny() {
   return !!(app.sesja && ASYST.stan && ASYST.stan.dostepny);
 }
-/* Tryb głosowy bez rozpoznawania mowy nie ma sensu, więc takiemu serwerowi zostaje panel boczny. */
+/* Okno głosowe bez rozpoznawania mowy nie ma sensu, więc takiemu serwerowi zostaje panel boczny. */
 function asystWidok() {
   return ASYST.widok === "okno" && !asystMikrofonMozliwy() ? "panel" : ASYST.widok;
 }
@@ -14116,49 +14191,65 @@ function asystOstatniTryb() {
 function asystUstawWidocznosc() {
   const dostepny = asystDostepny();
   const widok = asystWidok();
-  const przycisk = id("przycisk-asystent");
-  const okno = id("asystent-okno");
   const wPanelu = dostepny && widok === "panel";
   const wOknie = dostepny && widok === "okno";
+  const wPasku = dostepny && widok === "pasek";
+  const okno = id("asystent-okno");
   const karta = id("asystent-karta");
   const kartaDopieroSiePokazuje = wOknie && karta.hidden;
-  przycisk.hidden = !dostepny;
+  id("przycisk-asystent").hidden = !dostepny;
   id("asystent-panel").hidden = !wPanelu;
   okno.hidden = !dostepny || wPanelu;
   karta.hidden = !wOknie;
+  id("asystent-pasek").hidden = !(wPasku && !ASYST.zwiniety);
+  id("asystent-pasek-zwiniety").hidden = !(wPasku && ASYST.zwiniety);
   if (kartaDopieroSiePokazuje) id("asystent-transkrypcja").scrollTop = id("asystent-transkrypcja").scrollHeight;
-  id("asystent-przycisk-znaczka").hidden = wOknie;
-  okno.setAttribute("data-stan", wOknie ? "rozwiniete" : "zwiniete");
-  id("asystent-przycisk-znaczka").setAttribute("aria-expanded", wPanelu || wOknie ? "true" : "false");
+  okno.setAttribute("data-stan", wOknie ? "karta" : "pasek");
+  okno.toggleAttribute("data-zwiniety", wPasku && ASYST.zwiniety);
   document.body.classList.toggle("asystent-panel-otwarty", wPanelu);
   document.body.classList.toggle("asystent-okno-otwarte", wOknie);
+  document.body.classList.toggle("asystent-pasek-dol", wPasku && !ASYST.zwiniety);
+  document.body.classList.toggle("asystent-pasek-maly", wPasku && ASYST.zwiniety);
   document.documentElement.style.setProperty("--asystent-szerokosc", ASYST.szerokosc + "px");
-  przycisk.setAttribute("aria-pressed", wPanelu || wOknie ? "true" : "false");
-  if (!dostepny) asystZatrzymajGlos();
-  if (wOknie) asystOdswiezKontekst();
+  const przycisk = id("przycisk-asystent");
+  przycisk.setAttribute("aria-pressed", wPanelu || wOknie || (wPasku && !ASYST.zwiniety) ? "true" : "false");
+  if (!dostepny) asystZakonczRozmoweGlosowa();
+  if (!wPasku && !wPanelu) asystZamknijMenu();
+  if (wOknie) { asystOdswiezKontekst(); asystWczytajGlosy(); }
   asystUmiescOkno();
   // Dymek przycisku, który właśnie zniknął (np. „Tryb głosowy” w panelu), nie może zostać na ekranie.
   if (dymek.cel && dymek.cel.getClientRects().length === 0) ukryjDymek();
   asystRysujNaglowek();
-  asystRysujMikrofony();
+  asystRysujSterowanie();
 }
 function asystZmienWidok(widok, fokus) {
   ASYST.widok = widok;
-  if (widok !== "znaczek") ASYST.ostatni = widok;
+  if (widok !== "pasek") ASYST.ostatni = widok;
   asystZapiszUstawienia();
   asystUstawWidocznosc();
   asystRysujRozmowe();
   if (fokus) {
-    const cel = { panel: id("asystent-pole"), okno: document.querySelector("#asystent-karta [data-asystent-mikrofon]:not([hidden]):not([aria-disabled=true])") || id("asystent-karta"), znaczek: id("asystent-przycisk-znaczka") }[asystWidok()];
+    const cel = {
+      panel: id("asystent-pole"),
+      okno: document.querySelector("#asystent-karta [data-asystent-glos]:not([hidden])") || id("asystent-karta"),
+      pasek: ASYST.zwiniety ? id("asystent-pasek-rozwin") : id("asystent-pole-pasek"),
+    }[asystWidok()];
     if (cel) cel.focus();
   }
 }
-/* Przycisk w nagłówku: otwarty asystent zwija się do znaczka, a zwinięty wraca do ostatnio używanego trybu. */
+/* Przycisk w nagłówku: otwarty asystent zwija się do paska, a pasek wraca do ostatnio używanego trybu. */
 function asystPrzelaczObecnosc() {
-  asystZmienWidok(asystWidok() === "znaczek" ? asystOstatniTryb() : "znaczek", true);
+  asystZmienWidok(asystWidok() === "pasek" ? asystOstatniTryb() : "pasek", true);
 }
 function asystPrzelaczTryb() {
   asystZmienWidok(asystWidok() === "panel" ? "okno" : "panel", true);
+}
+function asystZwinPasek(zwiniety, fokus) {
+  ASYST.zwiniety = zwiniety;
+  asystZamknijMenu();
+  asystZapiszUstawienia();
+  asystUstawWidocznosc();
+  if (fokus) (zwiniety ? id("asystent-pasek-rozwin") : id("asystent-pole-pasek")).focus();
 }
 function asystPrzelaczSzczegolyPaska() {
   ASYST.szczegolyPaska = !ASYST.szczegolyPaska;
@@ -14174,8 +14265,10 @@ function asystRysujSzczegolyPaska() {
 
 /* --- położenie okna: swobodne, przypięte do rogu i zawsze pod nagłówkiem --- */
 
-function asystWaskiPasek() {
-  return window.matchMedia(ASYST_WASKI_EKRAN).matches && id("asystent-okno").getAttribute("data-stan") === "rozwiniete";
+/* Na telefonie okno głosowe i rozwinięty pasek stoją u dołu ekranu na całą szerokość i nie dają się przesuwać. */
+function asystPelnaSzerokosc() {
+  const okno = id("asystent-okno");
+  return window.matchMedia(ASYST_WASKI_EKRAN).matches && (okno.getAttribute("data-stan") === "karta" || (okno.getAttribute("data-stan") === "pasek" && !okno.hasAttribute("data-zwiniety")));
 }
 function asystGranicaOkna() {
   const naglowek = id("gora");
@@ -14196,12 +14289,14 @@ function asystPolozenieOkna(szer, wys) {
 }
 function asystUmiescOkno() {
   const okno = id("asystent-okno");
-  if (okno.hidden || asystWaskiPasek()) document.body.classList.remove("asystent-okno-po-prawej");
+  if (okno.hidden || asystPelnaSzerokosc()) document.body.classList.remove("asystent-okno-po-prawej");
   if (okno.hidden) return;
-  if (asystWaskiPasek()) {
+  if (asystPelnaSzerokosc()) {
     okno.style.transform = "";
     okno.removeAttribute("data-x");
     okno.removeAttribute("data-y");
+    okno.setAttribute("data-dymek-nad", "");
+    okno.removeAttribute("data-dymek-przy-prawej");
     return;
   }
   const ramka = okno.getBoundingClientRect();
@@ -14209,11 +14304,11 @@ function asystUmiescOkno() {
   okno.style.transform = "translate(" + p.x + "px, " + p.y + "px)";
   okno.setAttribute("data-x", String(p.x));
   okno.setAttribute("data-y", String(p.y));
-  // Dymek stanu przy znaczku wybiera stronę, po której jest miejsce; powiadomienia ustępują rozwiniętemu oknu stojącemu po prawej.
+  // Menu pasku otwiera się w stronę, w którą jest miejsce; powiadomienia ustępują rozwiniętemu oknu albo paskowi stojącemu po prawej.
   const poPrawej = p.x + ramka.width / 2 > window.innerWidth / 2;
   okno.toggleAttribute("data-dymek-nad", p.y + ramka.height / 2 > window.innerHeight / 2);
   okno.toggleAttribute("data-dymek-przy-prawej", poPrawej);
-  document.body.classList.toggle("asystent-okno-po-prawej", poPrawej && okno.getAttribute("data-stan") === "rozwiniete");
+  document.body.classList.toggle("asystent-okno-po-prawej", poPrawej && (okno.getAttribute("data-stan") === "karta" || !okno.hasAttribute("data-zwiniety")));
 }
 function asystPolozenieBiezace() {
   const okno = id("asystent-okno");
@@ -14237,7 +14332,7 @@ function asystPrzypnijWRogu() {
 /* --- wiadomości --- */
 
 function asystNowaWiadomosc(rola, tekst) {
-  const w = { rola, tekst, trwa: false, kroki: [], propozycje: [], blad: null, el: null };
+  const w = { rola, tekst, trwa: false, kroki: [], propozycje: [], zalaczniki: [], blad: null, el: null };
   ASYST.wiadomosci.push(w);
   return w;
 }
@@ -14245,7 +14340,7 @@ function asystEtykietaNaprawy(p) {
   return (ASYST_ETYKIETY_NAPRAW[p.akcja] || p.akcja) + " — " + p.serwer;
 }
 function asystZbudujWiadomosc(w) {
-  if (w.rola === "uzytkownik") return h("div", { klasa: "asystent-wiadomosc asystent-uzytkownik" }, h("p", null, w.tekst));
+  if (w.rola === "uzytkownik") return h("div", { klasa: "asystent-wiadomosc asystent-uzytkownik" }, h("p", null, w.tekst), w.zalaczniki.length ? h("p", { klasa: "asystent-zalaczniki-wiadomosci" }, "Załączniki: " + w.zalaczniki.join(", ")) : null);
   const tresc = asystTekstDoPokazania(w.tekst);
   const dzieci = [];
   if (tresc) dzieci.push(h("div", { klasa: "asystent-tresc" }, asystMarkdown(tresc)));
@@ -14279,7 +14374,7 @@ function asystRysujRozmowe() {
   const lista = id("asystent-rozmowa");
   const pusto = ASYST.wiadomosci.length === 0;
   lista.replaceChildren(...(pusto
-    ? [h("div", { klasa: "asystent-pusto" }, h("p", null, "Zapytaj o stan serwerów. Widzę to, co masz teraz na ekranie."), h("p", { klasa: "przyciszone" }, "Mogę sprawdzać dzienniki i stan usług, ale niczego sam nie zmieniam. Naprawę zaproponuję przyciskiem, a potwierdzasz ją Ty."))]
+    ? [h("div", { klasa: "asystent-pusto" }, h("p", null, "Zapytaj o stan serwerów. Widzę to, co masz teraz na ekranie."), h("p", { klasa: "przyciszone" }, "Diagnozuję i naprawiam samodzielnie: sprawdzam dzienniki i usługi na tym serwerze i na pozostałych, a każdą zmianę opisuję w odpowiedzi. Przed operacją nieodwracalną zapytam Cię o zgodę."))]
     : ASYST.wiadomosci.map((w) => { w.el = asystZbudujWiadomosc(w); return w.el; })));
   lista.scrollTop = lista.scrollHeight;
   asystRysujTranskrypcje();
@@ -14315,21 +14410,25 @@ function asystObsluzZdarzenie(w, z) {
     case "start": ASYST.rozmowa = z.rozmowa; break;
     case "konto": ASYST.konto = Object.assign({}, ASYST.konto, { nazwa: z.nazwa }); asystRysujNaglowek(); break;
     case "limit": ASYST.konto = Object.assign({}, ASYST.konto, { limit: z }); asystRysujNaglowek(); break;
-    case "tekst": w.tekst += z.t; break;
-    case "narzedzie": w.tekst = ""; w.kroki.push(z.opis); break;
-    case "nowa-sesja": w.tekst = ""; break;
+    case "tekst": w.tekst += z.t; if (ASYST.mowca) asystMowcaTekst(z.t); break;
+    case "narzedzie": w.tekst = ""; w.kroki.push(z.opis); if (ASYST.mowca) asystMowcaKrok(z.mowa); break;
+    case "nowa-sesja": w.tekst = ""; if (ASYST.mowca) asystMowcaZeruj(); break;
     case "koniec":
       w.tekst = z.tekst; w.propozycje = tablica(z.propozycje); w.trwa = false;
       if (z.konto) ASYST.konto = Object.assign({}, ASYST.konto, { nazwa: z.konto });
+      if (ASYST.mowca) asystMowcaKoniec(z.tekst, false);
       break;
-    case "blad": w.blad = ASYST_BLEDY[z.kod] || z.komunikat || "Asystent nie dokończył odpowiedzi."; w.trwa = false; break;
+    case "blad":
+      w.blad = ASYST_BLEDY[z.kod] || z.komunikat || "Asystent nie dokończył odpowiedzi."; w.trwa = false;
+      if (ASYST.mowca) asystMowcaKoniec(w.blad, true);
+      break;
     default: break;
   }
 }
 /* Brama przed usługą przepuszcza żądania do 64 KB, więc tekst ekranu jest skracany, aż całość się zmieści. */
-function asystTrescZapytania(pytanie, glos) {
+function asystTrescZapytania(pytanie, glos, zalaczniki) {
   const ekran = zrzutEkranu();
-  const zbuduj = () => JSON.stringify({ pytanie, rozmowa: ASYST.rozmowa, glos, ekran });
+  const zbuduj = () => JSON.stringify({ pytanie, rozmowa: ASYST.rozmowa, glos, ekran, zalaczniki });
   let tresc = zbuduj();
   while (new Blob([tresc]).size > ASYST_LIMITY.cialoB && ekran.tekst.length > 200) {
     ekran.tekst = ekran.tekst.slice(0, Math.floor(ekran.tekst.length * 0.8));
@@ -14337,24 +14436,34 @@ function asystTrescZapytania(pytanie, glos) {
   }
   return tresc;
 }
+/* Czy pytanie można teraz wysłać; gdy nie, wyjaśnia dlaczego (pole z tekstem zostaje wtedy nietknięte). */
+function asystMoznaWyslac(tresc) {
+  if (!tresc || ASYST.trwa) return false;
+  if (ASYST.zalaczniki.some((z) => z.stan === "wysyla")) { powiadom("Poczekaj, aż plik zostanie wysłany.", "info"); return false; }
+  if (tresc.length > ASYST_LIMITY.pytanie) { powiadom("Pytanie jest za długie (najwyżej " + ASYST_LIMITY.pytanie + " znaków).", "blad"); return false; }
+  return true;
+}
 async function asystWyslij(pytanie, opcje) {
   const o = opcje || {};
   const tresc = pytanie.trim();
-  if (!tresc || ASYST.trwa) return false;
-  if (tresc.length > ASYST_LIMITY.pytanie) { powiadom("Pytanie jest za długie (najwyżej " + ASYST_LIMITY.pytanie + " znaków).", "blad"); return false; }
-  asystNowaWiadomosc("uzytkownik", tresc);
+  if (!asystMoznaWyslac(tresc)) return false;
+  const zalaczniki = ASYST.zalaczniki.filter((z) => z.stan === "gotowy");
+  const pytanieWiadomosc = asystNowaWiadomosc("uzytkownik", tresc);
+  pytanieWiadomosc.zalaczniki = zalaczniki.map((z) => z.nazwa);
   const odpowiedz = asystNowaWiadomosc("asystent", "");
   odpowiedz.trwa = true;
+  ASYST.zalaczniki = [];
   ASYST.trwa = true;
   ASYST.numerPytania += 1;
   ASYST.kontroler = new AbortController();
+  asystRysujZalaczniki();
   asystRysujRozmowe();
-  asystRysujMikrofony();
-  if (o.glos) asystUstawFazeGlosu("mysli");
-  if (!o.glos) oglos("Asystent myśli nad odpowiedzią.");
+  if (o.glos) { asystNowaMowca(); asystUstawFazeGlosu("mysli"); }
+  else oglos("Asystent myśli nad odpowiedzią.");
+  asystRysujSterowanie();
   let zakonczone = false;
   try {
-    const odp = await asystZadanie("/api/asystent/zapytanie", undefined, { surowe: asystTrescZapytania(tresc, !!o.glos), naglowki: { "Content-Type": "application/json" }, sygnal: ASYST.kontroler.signal });
+    const odp = await asystZadanie("/api/asystent/zapytanie", undefined, { surowe: asystTrescZapytania(tresc, !!o.glos, zalaczniki.map((z) => z.serwerowa)), naglowki: { "Content-Type": "application/json" }, sygnal: ASYST.kontroler.signal });
     if (!odp.ok) {
       const b = await asystBlad(odp);
       odpowiedz.blad = b.komunikat;
@@ -14381,11 +14490,10 @@ async function asystWyslij(pytanie, opcje) {
     ASYST.trwa = false;
     ASYST.kontroler = null;
     asystAktualizujOdpowiedz(odpowiedz);
-    asystRysujMikrofony();
+    asystRysujSterowanie();
     if (zakonczone && !o.glos) oglos("Asystent odpowiedział.");
   }
-  if (zakonczone && o.glos && odpowiedz.tekst) await asystMow(odpowiedz.tekst);
-  else if (o.glos) asystKoniecGlosu();
+  if (o.glos) await asystKoniecOdpowiedziGlosowej(zakonczone);
   return zakonczone;
 }
 async function asystZatrzymajOdpowiedz() {
@@ -14395,9 +14503,11 @@ async function asystZatrzymajOdpowiedz() {
 }
 function asystNowaRozmowa() {
   asystZatrzymajOdpowiedz();
-  asystZatrzymajGlos();
+  asystZakonczRozmoweGlosowa();
   ASYST.rozmowa = null;
   ASYST.wiadomosci = [];
+  ASYST.zalaczniki = [];
+  asystRysujZalaczniki();
   asystRysujRozmowe();
   oglos("Nowa rozmowa.");
 }
@@ -14468,7 +14578,7 @@ function asystRysujNaglowek() {
   miejsce.setAttribute("data-opis", opis || "Asystent odpowiada na podstawie stanu serwerów i tego, co jest na ekranie.");
 }
 
-/* --- mowa: nagrywanie, rozpoznawanie i czytanie odpowiedzi --- */
+/* --- mowa: rozmowa głosowa jak w Nexusie (wykrywanie mowy, przerywanie głosem, czytanie odpowiedzi zdanie po zdaniu) i dyktowanie --- */
 
 function asystBladMikrofonu(blad) {
   const nazwa = blad && blad.name ? blad.name : "";
@@ -14481,48 +14591,112 @@ function asystBladMikrofonu(blad) {
 function asystMikrofonMozliwy() {
   return !!(ASYST.stan && ASYST.stan.mowa && ASYST.stan.mowa.rozpoznawanie && typeof MediaRecorder !== "undefined");
 }
+function asystTypNagrania() {
+  for (const typ of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"]) if (MediaRecorder.isTypeSupported(typ)) return typ;
+  return "";
+}
 function asystUstawFazeGlosu(faza) {
+  if (faza !== ASYST.glos.faza) ASYST.glos.odTa = 0;
   ASYST.glos.faza = faza;
   const okno = id("asystent-okno");
   if (faza) okno.setAttribute("data-faza", faza); else okno.removeAttribute("data-faza");
-  document.body.classList.toggle("asystent-slucha", faza === "slucha");
-  const etykieta = faza ? ASYST_ETYKIETY_STANU[faza] : "";
-  id("asystent-faza").textContent = etykieta;
-  id("asystent-faza").hidden = !etykieta;
-  id("asystent-stan-tekst").textContent = faza ? ASYST_STAN_OKNA[faza] : "Gotowy";
-  // Rozpoznawanie i myślenie to dla słuchającego jeden stan „Przetwarzam”, więc kolejne przejścia nie są ogłaszane po raz drugi.
-  const ogloszenie = faza ? ASYST_STAN_OKNA[faza] : "";
+  const tekst = faza ? ASYST_ETYKIETY_STANU[faza] : "Gotowy";
+  id("asystent-stan-tekst").textContent = tekst;
+  // „Słucham” (słyszę mowę) i „Przetwarzam” (rozpoznawanie, myślenie) to dla słuchającego po jednym stanie, więc kolejne przejścia nie są ogłaszane po raz drugi.
+  const ogloszenie = faza ? tekst : "";
   if (ogloszenie && ogloszenie !== ASYST.ostatnieOgloszenie) oglos(ogloszenie);
   ASYST.ostatnieOgloszenie = ogloszenie;
-  asystRysujMikrofony();
+  asystRysujSterowanie();
 }
-function asystRysujMikrofony() {
+/* Stan przycisków: rozmowa głosowa (pasek, pigułka, okno), dyktowanie, wysyłanie i zatrzymanie. */
+function asystRysujSterowanie() {
   const moze = asystMikrofonMozliwy();
-  const faza = ASYST.glos.faza;
-  const nagrywa = faza === "slucha";
-  // Przy przetwarzaniu mikrofon jest „wyłączony” przez aria-disabled (zostaje fokusowalny i ma dymek z wyjaśnieniem, czego disabled by nie dał).
-  const zajety = (ASYST.trwa && !nagrywa) || faza === "rozpoznaje" || faza === "mysli";
-  let etykieta = "Powiedz pytanie przez mikrofon";
-  let opis = "Kliknięcie włącza rozmowę ciągłą, a przytrzymanie nagrywa do puszczenia. Przeglądarka poprosi o zgodę na mikrofon.";
-  if (nagrywa) { etykieta = "Zakończ rozmowę głosową"; opis = "Kończy rozmowę głosową i wyłącza mikrofon."; }
-  else if (faza === "mowi") { etykieta = "Przerwij czytanie odpowiedzi"; opis = "Przerywa czytanie odpowiedzi i kończy rozmowę głosową."; }
-  else if (zajety) opis = "Mikrofon jest wyłączony, dopóki trwa przetwarzanie. Poczekaj na odpowiedź albo naciśnij „Zatrzymaj”.";
-  for (const przycisk of document.querySelectorAll("[data-asystent-mikrofon]")) {
+  const g = ASYST.glos;
+  const dyktuje = ASYST.dyktowanie.stan !== "bezczynne";
+  let etykieta = "Rozmowa głosowa";
+  let opis = "Włącza rozmowę na żywo: mówisz, asystent odpowiada na głos i można mu przerwać. Przeglądarka poprosi o zgodę na mikrofon.";
+  if (g.aktywna) {
+    etykieta = g.faza === "mowi" ? "Przerwij odpowiedź i słuchaj" : "Zakończ rozmowę głosową";
+    opis = g.faza === "mowi" ? "Przerywa czytanie odpowiedzi; rozmowa trwa i mikrofon słucha dalej." : "Kończy rozmowę głosową i wyłącza mikrofon.";
+  } else if (dyktuje) {
+    opis = "Niedostępne w trakcie dyktowania. Zakończ dyktowanie, żeby zacząć rozmowę głosową.";
+  }
+  for (const przycisk of document.querySelectorAll("[data-asystent-glos]")) {
     przycisk.hidden = !moze;
-    przycisk.setAttribute("aria-pressed", nagrywa ? "true" : "false");
+    przycisk.setAttribute("aria-pressed", g.aktywna ? "true" : "false");
     przycisk.setAttribute("aria-label", etykieta);
     przycisk.setAttribute("data-opis", opis);
-    przycisk.setAttribute("aria-disabled", zajety ? "true" : "false");
+    przycisk.setAttribute("aria-disabled", dyktuje ? "true" : "false");
+    if (g.faza) przycisk.setAttribute("data-faza", g.faza); else przycisk.removeAttribute("data-faza");
   }
+  const wskaznik = id("asystent-wskaznik");
+  if (g.faza) wskaznik.setAttribute("data-faza", g.faza); else wskaznik.removeAttribute("data-faza");
   for (const przycisk of document.querySelectorAll("[data-asystent-tryb-glosowy]")) przycisk.hidden = !moze;
+  const dyktowanie = ASYST.dyktowanie.stan;
+  for (const przycisk of document.querySelectorAll("[data-asystent-dyktuj]")) {
+    przycisk.hidden = !moze;
+    przycisk.setAttribute("aria-pressed", dyktowanie === "nagrywanie" ? "true" : "false");
+    przycisk.setAttribute("aria-busy", dyktowanie === "rozpoznawanie" ? "true" : "false");
+    przycisk.setAttribute("aria-disabled", g.aktywna || dyktowanie === "rozpoznawanie" ? "true" : "false");
+    przycisk.setAttribute("aria-label", dyktowanie === "nagrywanie" ? "Zakończ dyktowanie" : "Dyktuj pytanie");
+    przycisk.setAttribute("data-opis", dyktowanie === "nagrywanie" ? "Kończy nagrywanie; rozpoznany tekst trafi do pola, gdzie możesz go poprawić przed wysłaniem."
+      : (g.aktywna ? "Niedostępne w trakcie rozmowy głosowej." : "Nagrywa wypowiedź i wpisuje rozpoznany tekst do pola; niczego nie wysyła, więc możesz go poprawić. Przeglądarka poprosi o zgodę na mikrofon."));
+  }
   for (const przycisk of document.querySelectorAll("[data-asystent-wyslij]")) przycisk.hidden = ASYST.trwa;
   for (const przycisk of document.querySelectorAll("[data-asystent-zatrzymaj]")) {
     przycisk.hidden = !ASYST.trwa;
     przycisk.setAttribute("aria-disabled", ASYST.trwa ? "false" : "true");
   }
-  const mozeZatrzymac = ASYST.trwa || ["slucha", "rozpoznaje", "mysli", "mowi"].includes(faza);
+  const mozeZatrzymac = ASYST.trwa || g.aktywna;
   for (const przycisk of document.querySelectorAll("[data-asystent-stop]")) przycisk.disabled = !mozeZatrzymac;
+  asystOdswiezPrzyciskWyslij();
 }
+function asystAktywnePole() {
+  return !id("asystent-panel").hidden ? id("asystent-pole") : id("asystent-pole-pasek");
+}
+function asystOdswiezPrzyciskWyslij() {
+  const gotowe = ASYST.zalaczniki.some((z) => z.stan === "gotowy");
+  const pole = id("asystent-pole-pasek");
+  const przycisk = id("asystent-wyslij-pasek");
+  if (pole && przycisk) przycisk.hidden = ASYST.trwa || (!pole.value.trim() && !gotowe);
+}
+
+/* --- głosy: lista z usługi (Google Chirp 3 HD i zapasowy lokalny), wybór zapamiętany w tej przeglądarce --- */
+
+async function asystWczytajGlosy() {
+  if (ASYST.glosy || ASYST.glosyPobieranie || !app.sesja || !app.adres) return;
+  ASYST.glosyPobieranie = true;
+  try {
+    const odp = await asystZadanie("/api/asystent/glosy", undefined, { metoda: "GET" });
+    if (odp.ok) {
+      const dane = await odp.json();
+      ASYST.glosy = { lista: tablica(dane.glosy), domyslny: String(dane.glos_domyslny || "") };
+    }
+  } catch (_) { /* bez listy czytanie użyje głosu domyślnego usługi */ }
+  ASYST.glosyPobieranie = false;
+  asystRysujWyborGlosu();
+}
+function asystWybranyGlos() {
+  let zapamietany = "";
+  try { zapamietany = window.localStorage.getItem(KLUCZ_GLOSU) || ""; } catch (_) { /* wybór obowiązuje do odświeżenia strony */ }
+  const lista = ASYST.glosy ? ASYST.glosy.lista : [];
+  if (zapamietany && lista.some((g) => g.id === zapamietany)) return zapamietany;
+  return ASYST.glosy ? ASYST.glosy.domyslny : "";
+}
+function asystRysujWyborGlosu() {
+  const pole = id("asystent-glos-wybor");
+  if (!pole) return;
+  const lista = ASYST.glosy ? ASYST.glosy.lista : [];
+  pole.replaceChildren(...lista.map((g) => h("option", { value: g.id }, g.nazwa)));
+  pole.value = asystWybranyGlos();
+  id("asystent-glos-wybor-wiersz").hidden = lista.length < 2;
+}
+function asystZapamietajGlos(glos) {
+  try { window.localStorage.setItem(KLUCZ_GLOSU, glos); } catch (_) { /* wybór obowiązuje do odświeżenia strony */ }
+}
+
+/* --- odtwarzanie: jeden element audio (dopasowuje się do zmiany urządzenia wyjściowego, na iOS odblokowany dotknięciem) --- */
+
 function asystGlosAudio() {
   if (!ASYST.audio) {
     ASYST.audio = new Audio();
@@ -14539,20 +14713,9 @@ function asystOdblokujAudio() {
   if (p && p.catch) p.catch(() => undefined);
   setTimeout(() => URL.revokeObjectURL(adres), 2000);
 }
-function asystPodzielNaZdania(tekst) {
-  const czysty = tekst.replace(/```[\s\S]*?(```|$)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "link").replace(/[*_`#>|]/g, " ").replace(/^\s*[-+]\s+/gm, "").replace(/\s+/g, " ").trim();
-  const zdania = czysty.match(/[^.!?…]+[.!?…]*\s*/g) || [czysty];
-  const kawalki = [];
-  let biezacy = "";
-  for (const z of zdania) {
-    biezacy += z;
-    if (biezacy.trim().length >= 24) { kawalki.push(biezacy.trim()); biezacy = ""; }
-  }
-  if (biezacy.trim()) kawalki.push(biezacy.trim());
-  return kawalki.map((k) => asystSkroc(k, 600));
-}
 async function asystPobierzMowe(tekst, sygnal) {
-  const odp = await asystZadanie("/api/asystent/mowa", { tekst }, { sygnal });
+  const glos = asystWybranyGlos();
+  const odp = await asystZadanie("/api/asystent/mowa", glos ? { tekst, glos } : { tekst }, { sygnal });
   if (!odp.ok) throw new Error("synteza");
   return odp.blob();
 }
@@ -14572,81 +14735,161 @@ function asystOdtworz(dane, sygnal) {
     if (p && p.catch) p.catch((blad) => koniec(blad));
   });
 }
-function asystMowPrzegladarka(tekst, sygnal) {
-  return new Promise((rozwiaz, odrzuc) => {
-    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") { odrzuc(new Error("brak syntezy")); return; }
-    const wypowiedz = new SpeechSynthesisUtterance(tekst);
-    wypowiedz.lang = "pl-PL";
-    const przerwij = () => { window.speechSynthesis.cancel(); rozwiaz(); };
-    sygnal.addEventListener("abort", przerwij, { once: true });
-    wypowiedz.onend = () => rozwiaz();
-    wypowiedz.onerror = () => odrzuc(new Error("synteza przeglądarki"));
-    window.speechSynthesis.speak(wypowiedz);
-  });
+
+/* --- podział odpowiedzi na zdania do czytania (jak sentences.ts w Nexusie): pierwszy kawałek od przecinka po 30 znakach, krótkie zdania łączone --- */
+
+function asystCzytelny(tekst) {
+  return tekst.replace(/```[\s\S]*?(```|$)/g, " ").replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`#>|]/g, " ");
 }
-async function asystMow(tekst) {
-  const kontroler = new AbortController();
-  ASYST.przerwanieMowy = kontroler;
-  const kawalki = asystPodzielNaZdania(tekst);
-  asystUstawFazeGlosu("mowi");
-  let wBrowser = !(ASYST.stan && ASYST.stan.mowa && ASYST.stan.mowa.synteza);
+function asystPierwszyKawalek(tekst) {
+  const koniecZdania = /[.!?…](?=["'”)\]]?(\s|$))|\n+/.exec(tekst);
+  const przecinek = /[,;:–—](?=\s)/g;
+  przecinek.lastIndex = 30;
+  const kawalek = przecinek.exec(tekst);
+  if (!kawalek || (koniecZdania && koniecZdania.index <= kawalek.index)) return null;
+  const dalej = kawalek.index + kawalek[0].length;
+  return { kawalek: tekst.slice(0, dalej).trim(), dalej };
+}
+function asystWezZdania(tekst, od, koniec) {
+  if (od === 0 && !koniec) {
+    const wczesny = asystPierwszyKawalek(tekst);
+    if (wczesny) {
+      const reszta = asystWezZdania(tekst, wczesny.dalej, false);
+      return { zdania: [wczesny.kawalek, ...reszta.zdania], dalej: reszta.dalej };
+    }
+  }
+  const zdania = [];
+  const granica = /[.!?…](?=["'”)\]]?(\s|$))|\n+/g;
+  granica.lastIndex = od;
+  let poczatek = od;
+  let oczekujace = "";
+  for (let m = granica.exec(tekst); m; m = granica.exec(tekst)) {
+    const koniecKawalka = m.index + m[0].length;
+    oczekujace += tekst.slice(poczatek, koniecKawalka);
+    poczatek = koniecKawalka;
+    if (oczekujace.trim().length >= 24) { zdania.push(oczekujace.trim()); oczekujace = ""; }
+  }
+  if (koniec) {
+    oczekujace += tekst.slice(poczatek);
+    if (oczekujace.trim()) zdania.push(oczekujace.trim());
+    return { zdania, dalej: tekst.length };
+  }
+  return { zdania, dalej: poczatek - oczekujace.length };
+}
+
+/* --- czytanie odpowiedzi na żywo: zdania z kolejki, synteza z wyprzedzeniem dwóch zdań, krok pracy asystenta jako krótki komunikat --- */
+
+function asystNowaMowca() {
+  asystPrzerwijMowe();
+  const m = { kontroler: new AbortController(), bufor: "", kursor: 0, kolejka: [], wLocie: [], gra: false, koniecTekstu: false, wypowiedziano: false, wypelniacz: false, bladPokazany: false, start: performance.now(), ostatniaMowaMs: 0, ostatniKrok: "" };
+  m.gotowa = new Promise((rozwiaz) => { m.zakoncz = rozwiaz; });
+  ASYST.mowca = m;
+  return m;
+}
+function asystMowcaDodaj(zdania) {
+  const m = ASYST.mowca;
+  if (!m || m.kontroler.signal.aborted || !zdania.length) return;
+  m.kolejka.push(...zdania);
+  m.wypowiedziano = true;
+  asystMowcaGraj();
+}
+function asystMowcaTekst(delta) {
+  const m = ASYST.mowca;
+  if (!m || m.kontroler.signal.aborted) return;
+  m.bufor += delta;
+  const wynik = asystWezZdania(asystCzytelny(m.bufor), m.kursor, false);
+  m.kursor = wynik.dalej;
+  asystMowcaDodaj(wynik.zdania);
+}
+/* Reszta tekstu bieżącej tury (przed wywołaniem narzędzia albo na koniec); zwraca liczbę dołożonych zdań. */
+function asystMowcaDokoncz() {
+  const m = ASYST.mowca;
+  const wynik = asystWezZdania(asystCzytelny(m.bufor), m.kursor, true);
+  m.bufor = "";
+  m.kursor = 0;
+  asystMowcaDodaj(wynik.zdania);
+  return wynik.zdania.length;
+}
+function asystMowcaZeruj() {
+  const m = ASYST.mowca;
+  if (m) { m.bufor = ""; m.kursor = 0; }
+}
+function asystMowcaKrok(zdanie) {
+  const m = ASYST.mowca;
+  if (!m || m.kontroler.signal.aborted) return;
+  const powiedziano = asystMowcaDokoncz();
+  const teraz = performance.now();
+  if (powiedziano || !zdanie || zdanie === m.ostatniKrok || m.gra || m.kolejka.length || (m.ostatniaMowaMs && teraz - m.ostatniaMowaMs < ASYST_GLOS.odstepKrokowMs)) return;
+  m.ostatniKrok = zdanie;
+  asystMowcaDodaj([zdanie + "."]);
+}
+function asystMowcaKoniec(tekst, zamiast) {
+  const m = ASYST.mowca;
+  if (!m || m.kontroler.signal.aborted) return;
+  if (zamiast || (!m.bufor.trim() && !m.wypowiedziano)) { m.bufor = tekst || ""; m.kursor = 0; }
+  asystMowcaDokoncz();
+  m.koniecTekstu = true;
+  asystMowcaGraj();
+}
+async function asystMowcaGraj() {
+  const m = ASYST.mowca;
+  if (!m || m.gra || m.kontroler.signal.aborted) return;
+  m.gra = true;
+  const sygnal = m.kontroler.signal;
+  const napelnij = () => {
+    while (m.wLocie.length < ASYST_GLOS.wyprzedzenie && m.kolejka.length) {
+      const zadanie = asystPobierzMowe(m.kolejka.shift(), sygnal).catch((blad) => {
+        if (blad && blad.name === "AbortError") throw blad;
+        if (!m.bladPokazany) { m.bladPokazany = true; powiadom("Nie udało się odczytać odpowiedzi na głos. Jest dostępna w tekście.", "info"); }
+        return null;
+      });
+      zadanie.catch(() => undefined);
+      m.wLocie.push(zadanie);
+    }
+  };
   try {
-    let nastepny = wBrowser ? null : asystPobierzMowe(kawalki[0], kontroler.signal);
-    for (let i = 0; i < kawalki.length; i += 1) {
-      if (kontroler.signal.aborted) break;
-      if (!wBrowser) {
-        let dane = null;
-        try { dane = await nastepny; } catch (blad) { if (blad && blad.name === "AbortError") break; wBrowser = true; }
-        if (dane) {
-          nastepny = i + 1 < kawalki.length ? asystPobierzMowe(kawalki[i + 1], kontroler.signal) : null;
-          if (nastepny) nastepny.catch(() => undefined);
-          await asystOdtworz(dane, kontroler.signal);
-          continue;
-        }
+    for (;;) {
+      napelnij();
+      if (!m.wLocie.length) break;
+      const dane = await m.wLocie.shift();
+      napelnij();
+      if (sygnal.aborted) return;
+      if (dane) {
+        asystUstawFazeGlosu("mowi");
+        await asystOdtworz(dane, sygnal);
+        m.ostatniaMowaMs = performance.now();
       }
-      await asystMowPrzegladarka(kawalki[i], kontroler.signal);
     }
   } catch (blad) {
-    if (!(blad && blad.name === "AbortError")) powiadom("Nie udało się odczytać odpowiedzi na głos. Jest dostępna w tekście.", "info");
+    if (!(blad && blad.name === "AbortError")) { powiadom("Nie udało się odczytać odpowiedzi na głos. Jest dostępna w tekście.", "info"); m.zakoncz(); }
+    return;
+  } finally {
+    m.gra = false;
   }
-  if (ASYST.przerwanieMowy === kontroler) ASYST.przerwanieMowy = null;
-  if (kontroler.signal.aborted) { asystKoniecGlosu(); return; }
-  if (ASYST.glos.ciagla) asystSluchaj(); else asystKoniecGlosu();
+  if (sygnal.aborted) return;
+  if (m.koniecTekstu && !m.kolejka.length && !m.wLocie.length) m.zakoncz();
+  else if (m.kolejka.length) asystMowcaGraj();
+  else if (ASYST.trwa) asystUstawFazeGlosu("mysli");
 }
 function asystPrzerwijMowe() {
-  if (ASYST.przerwanieMowy) ASYST.przerwanieMowy.abort();
-  ASYST.przerwanieMowy = null;
-  const audio = ASYST.audio;
-  if (audio) audio.pause();
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  const m = ASYST.mowca;
+  ASYST.mowca = null;
+  if (m) { m.kontroler.abort(); m.zakoncz(); }
+  if (ASYST.audio) ASYST.audio.pause();
 }
-function asystKoniecGlosu() {
-  ASYST.glos.ciagla = false;
-  asystUstawFazeGlosu(null);
-}
-function asystZwolnijMikrofon() {
+/* Po odpowiedzi głosowej: poczekaj, aż skończy się czytanie, i wróć do słuchania (chyba że użytkownik już zaczął mówić albo zakończył rozmowę). */
+async function asystKoniecOdpowiedziGlosowej(zakonczone) {
+  const m = ASYST.mowca;
+  if (m && zakonczone && !m.kontroler.signal.aborted) await m.gotowa;
+  else if (m && !zakonczone) asystPrzerwijMowe();
+  if (ASYST.mowca === m) ASYST.mowca = null;
   const g = ASYST.glos;
-  if (g.zegar) clearInterval(g.zegar);
-  g.zegar = 0;
-  if (g.nagrywarka && g.nagrywarka.state !== "inactive") { g.nagrywarka.ondataavailable = null; g.nagrywarka.onstop = null; try { g.nagrywarka.stop(); } catch (_) { /* już zatrzymana */ } }
-  g.nagrywarka = null;
-  if (g.strumien) g.strumien.getTracks().forEach((sciezka) => sciezka.stop());
-  g.strumien = null;
-  if (g.kontekst) { const k = g.kontekst; g.kontekst = null; k.close().catch(() => undefined); }
-  g.analizator = null;
-  g.kawalki = [];
+  if (g.aktywna && ["start", "mysli", "mowi"].includes(g.faza)) asystSluchaj();
+  else if (!g.aktywna) asystUstawFazeGlosu(null);
 }
-function asystZatrzymajGlos() {
-  asystPrzerwijMowe();
-  if (ASYST.glos.rozpoznawanie) ASYST.glos.rozpoznawanie.abort();
-  asystZwolnijMikrofon();
-  ASYST.glos.nacisk = false;
-  if (ASYST.glos.faza) asystKoniecGlosu();
-}
-function asystTypNagrania() {
-  for (const typ of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"]) if (MediaRecorder.isTypeSupported(typ)) return typ;
-  return "";
-}
+
+/* --- sesja rozmowy głosowej: mikrofon otwarty na czas rozmowy, wykrywanie początku i końca wypowiedzi, przerywanie głosem --- */
+
 async function asystOtworzMikrofon() {
   const g = ASYST.glos;
   if (g.strumien) return true;
@@ -14665,6 +14908,42 @@ async function asystOtworzMikrofon() {
   g.kontekst.createMediaStreamSource(g.strumien).connect(g.analizator);
   return true;
 }
+function asystZwolnijMikrofon() {
+  const g = ASYST.glos;
+  if (g.zegar) clearInterval(g.zegar);
+  g.zegar = 0;
+  if (g.nagrywarka && g.nagrywarka.state !== "inactive") { g.nagrywarka.ondataavailable = null; g.nagrywarka.onstop = null; try { g.nagrywarka.stop(); } catch (_) { /* już zatrzymana */ } }
+  g.nagrywarka = null;
+  if (g.strumien) g.strumien.getTracks().forEach((sciezka) => sciezka.stop());
+  g.strumien = null;
+  if (g.kontekst) { const k = g.kontekst; g.kontekst = null; k.close().catch(() => undefined); }
+  g.analizator = null;
+  g.kawalki = [];
+}
+async function asystZacznijRozmoweGlosowa() {
+  const g = ASYST.glos;
+  if (g.aktywna || ASYST.dyktowanie.stan !== "bezczynne") return;
+  asystOdblokujAudio();
+  g.aktywna = true;
+  asystUstawFazeGlosu("start");
+  asystWczytajGlosy();
+  if (!(await asystOtworzMikrofon())) { asystZakonczRozmoweGlosowa(); return; }
+  if (!g.aktywna) { asystZwolnijMikrofon(); return; }
+  g.odCiszy = performance.now();
+  g.zegar = setInterval(asystKlatkaGlosu, ASYST_GLOS.klatkaMs);
+  asystSluchaj();
+}
+function asystZakonczRozmoweGlosowa() {
+  const g = ASYST.glos;
+  asystPrzerwijMowe();
+  if (g.rozpoznawanie) g.rozpoznawanie.abort();
+  asystZwolnijMikrofon();
+  const byla = g.aktywna || g.faza !== null;
+  g.aktywna = false;
+  g.poczatekMowy = 0;
+  g.odTa = 0;
+  if (byla) asystUstawFazeGlosu(null);
+}
 function asystZacznijNagranie() {
   const g = ASYST.glos;
   g.kawalki = [];
@@ -14677,144 +14956,285 @@ function asystZacznijNagranie() {
   g.poczatekMowy = 0;
   g.odTa = 0;
 }
-async function asystSluchaj() {
+function asystRestartNagrania() {
   const g = ASYST.glos;
-  if (!(await asystOtworzMikrofon())) { asystKoniecGlosu(); return; }
+  if (g.nagrywarka && g.nagrywarka.state !== "inactive") { g.nagrywarka.ondataavailable = null; g.nagrywarka.onstop = null; try { g.nagrywarka.stop(); } catch (_) { /* już zatrzymana */ } }
   asystZacznijNagranie();
+}
+function asystSluchaj() {
+  const g = ASYST.glos;
+  if (!g.aktywna || !g.strumien) return;
+  asystRestartNagrania();
+  g.odCiszy = performance.now();
   asystUstawFazeGlosu("slucha");
-  if (g.zegar) clearInterval(g.zegar);
-  g.prog = 0.01;
-  g.zegar = setInterval(asystKlatkaGlosu, ASYST_GLOS.klatkaMs);
 }
 function asystKlatkaGlosu() {
   const g = ASYST.glos;
-  if (!g.analizator || g.faza !== "slucha") return;
+  if (!g.analizator) return;
   const probki = new Float32Array(g.analizator.fftSize);
   g.analizator.getFloatTimeDomainData(probki);
   let suma = 0;
   for (const v of probki) suma += v * v;
   const rms = Math.sqrt(suma / probki.length);
   const teraz = performance.now();
-  const prog = Math.max(ASYST_GLOS.minProg, g.prog * 3);
-  if (!g.poczatekMowy && rms < prog) g.prog = g.prog * 0.97 + rms * 0.03;
-  if (rms > prog) {
-    if (!g.odTa) g.odTa = teraz;
-    g.ostatniGlos = teraz;
-    if (!g.poczatekMowy && teraz - g.odTa > ASYST_GLOS.startMowyMs) g.poczatekMowy = g.odTa;
-  } else {
-    g.odTa = 0;
+  const faza = g.faza;
+  const progStartu = Math.max(ASYST_GLOS.minProg, g.prog * 3);
+  if (faza === "slucha" || faza === "slyszy") {
+    if (faza === "slucha" && rms < progStartu) g.prog = g.prog * 0.97 + rms * 0.03;
+    if (rms > progStartu) {
+      if (!g.odTa) g.odTa = teraz;
+      g.ostatniGlos = teraz;
+      if (faza === "slucha" && teraz - g.odTa > ASYST_GLOS.startMowyMs) { g.poczatekMowy = g.odTa; g.odCiszy = teraz; asystUstawFazeGlosu("slyszy"); }
+    } else {
+      g.odTa = 0;
+    }
+    if (faza === "slyszy") {
+      const cisza = teraz - g.ostatniGlos;
+      const dlugosc = teraz - g.poczatekMowy;
+      if ((cisza > ASYST_GLOS.koniecCiszyMs && dlugosc > ASYST_GLOS.minMowyMs) || dlugosc > ASYST_GLOS.maksNagraniaMs) asystZakonczNagranie();
+    } else if (teraz - g.odCiszy > ASYST_GLOS.wylaczBezMowyMs) {
+      powiadom("Nic nie usłyszałem, więc wyłączyłem mikrofon.", "info");
+      asystZakonczRozmoweGlosowa();
+    } else if (teraz - g.startNagrania > ASYST_GLOS.restartBezMowyMs) {
+      asystRestartNagrania();
+    }
+  } else if (faza === "mowi") {
+    // Przerwanie głosem: wyraźnie głośniej niż echo odtwarzanej odpowiedzi.
+    if (rms > Math.max(ASYST_GLOS.minProgPrzerwania, g.prog * 6)) {
+      if (!g.odTa) g.odTa = teraz;
+      if (teraz - g.odTa > ASYST_GLOS.przerwanieMs) asystPrzerwijPrzezGlos(teraz);
+    } else {
+      g.odTa = 0;
+    }
+  } else if (faza === "mysli") {
+    const m = ASYST.mowca;
+    if (m && !m.wypelniacz && !m.wypowiedziano && teraz - m.start > ASYST_GLOS.wypelniaczPoMs) { m.wypelniacz = true; asystMowcaDodaj([ASYST_WYPELNIACZ]); }
   }
-  if (g.nacisk) return;
-  const dlugosc = g.poczatekMowy ? teraz - g.poczatekMowy : 0;
-  if (g.poczatekMowy && ((teraz - g.ostatniGlos > ASYST_GLOS.koniecCiszyMs && dlugosc > ASYST_GLOS.minMowyMs) || teraz - g.startNagrania > ASYST_GLOS.maksNagraniaMs)) asystZakonczNagranie();
-  else if (!g.poczatekMowy && teraz - g.startNagrania > ASYST_GLOS.bezMowyMs) { powiadom("Nic nie usłyszałem, więc wyłączyłem mikrofon.", "info"); asystZatrzymajGlos(); }
+}
+function asystPrzerwijPrzezGlos(teraz) {
+  const g = ASYST.glos;
+  const poczatek = g.odTa;
+  asystPrzerwijMowe();
+  if (ASYST.trwa) asystZatrzymajOdpowiedz();
+  asystZacznijNagranie();
+  g.poczatekMowy = poczatek;
+  g.ostatniGlos = teraz;
+  g.odCiszy = teraz;
+  asystUstawFazeGlosu("slyszy");
 }
 function asystZakonczNagranie() {
   const g = ASYST.glos;
   const nagrywarka = g.nagrywarka;
   if (!nagrywarka) return;
-  if (g.zegar) clearInterval(g.zegar);
-  g.zegar = 0;
   asystUstawFazeGlosu("rozpoznaje");
   const typ = nagrywarka.mimeType || "audio/webm";
   nagrywarka.onstop = async () => {
     g.nagrywarka = null;
     const nagranie = new Blob(g.kawalki, { type: typ });
     g.kawalki = [];
-    if (!g.ciagla) asystZwolnijMikrofon();
     await asystRozpoznajIWyslij(nagranie);
   };
   try { nagrywarka.stop(); } catch (_) { nagrywarka.onstop(); }
 }
+async function asystRozpoznaj(nagranie, kontroler) {
+  const odp = await asystZadanie("/api/asystent/rozpoznaj", undefined, { surowe: nagranie, naglowki: { "Content-Type": nagranie.type || "audio/webm" }, sygnal: kontroler.signal });
+  if (!odp.ok) { const b = await asystBlad(odp); const blad = new Error(b.komunikat); blad.komunikatAsystenta = true; throw blad; }
+  return String((await odp.json()).tekst || "").trim();
+}
 async function asystRozpoznajIWyslij(nagranie) {
-  let tekst = "";
+  const g = ASYST.glos;
   const kontroler = new AbortController();
-  ASYST.glos.rozpoznawanie = kontroler;
+  g.rozpoznawanie = kontroler;
+  let tekst = "";
   try {
-    const odp = await asystZadanie("/api/asystent/rozpoznaj", undefined, { surowe: nagranie, naglowki: { "Content-Type": nagranie.type || "audio/webm" }, sygnal: kontroler.signal });
-    if (!odp.ok) { const b = await asystBlad(odp); powiadom(b.komunikat, "blad"); asystZatrzymajGlos(); return; }
-    tekst = String((await odp.json()).tekst || "").trim();
+    tekst = await asystRozpoznaj(nagranie, kontroler);
   } catch (blad) {
-    // Przerwane przyciskiem „Zatrzymaj” rozpoznawanie nie wysyła już pytania.
+    // Przerwane przyciskiem „Zatrzymaj” albo zakończeniem rozmowy rozpoznawanie nie wysyła już pytania.
     if (blad && blad.name === "AbortError") return;
-    powiadom("Nie udało się wysłać nagrania. Sprawdź połączenie i spróbuj jeszcze raz.", "blad");
-    asystZatrzymajGlos();
+    powiadom(blad && blad.komunikatAsystenta ? blad.message : "Nie udało się wysłać nagrania. Sprawdź połączenie i spróbuj jeszcze raz.", "blad");
+    asystSluchaj();
     return;
   } finally {
-    if (ASYST.glos.rozpoznawanie === kontroler) ASYST.glos.rozpoznawanie = null;
+    if (g.rozpoznawanie === kontroler) g.rozpoznawanie = null;
   }
-  if (tekst.length < 2) {
-    powiadom("Nie usłyszałem nic wyraźnego.", "info");
-    if (ASYST.glos.ciagla) asystSluchaj(); else asystKoniecGlosu();
-    return;
-  }
-  id("asystent-pole").value = "";
+  if (!g.aktywna) return;
+  if (tekst.length < 2) { asystSluchaj(); return; }
+  for (let proba = 0; ASYST.trwa && proba < 60; proba += 1) await new Promise((r) => setTimeout(r, 50));
   await asystWyslij(tekst, { glos: true });
 }
+/* Przycisk rozmowy głosowej: przy czytaniu przerywa je i wraca do słuchania, w trakcie rozmowy ją kończy, poza nią zaczyna (i pokazuje okno głosowe). */
 async function asystPrzelaczRozmoweGlosowa() {
-  if (ASYST.glos.faza === "mowi") { asystPrzerwijMowe(); return; }
-  if (ASYST.glos.faza === "rozpoznaje" || ASYST.glos.faza === "mysli") return;
-  if (ASYST.glos.faza) { asystZatrzymajGlos(); return; }
-  if (ASYST.trwa) return;
-  asystOdblokujAudio();
-  ASYST.glos.ciagla = true;
-  await asystSluchaj();
-}
-async function asystZacznijNacisk() {
-  if (ASYST.glos.faza === "mowi") { asystPrzerwijMowe(); return; }
-  if (ASYST.glos.faza || ASYST.trwa || !asystMikrofonMozliwy()) return;
-  asystOdblokujAudio();
-  ASYST.glos.ciagla = false;
-  ASYST.glos.nacisk = true;
-  await asystSluchaj();
-  // Przycisk puszczony, zanim mikrofon ruszył (np. przy pytaniu o zgodę): nie ma czego wysyłać.
-  if (!ASYST.glos.nacisk && ASYST.glos.faza === "slucha") asystZatrzymajGlos();
-}
-function asystPuscNacisk() {
   const g = ASYST.glos;
-  if (!g.nacisk) return;
-  g.nacisk = false;
-  if (g.faza === "slucha" && g.nagrywarka) {
-    if (performance.now() - g.startNagrania < 500) asystZatrzymajGlos(); else asystZakonczNagranie();
+  if (g.aktywna && g.faza === "mowi") { asystPrzerwijMowe(); if (ASYST.trwa) await asystZatrzymajOdpowiedz(); asystSluchaj(); return; }
+  if (g.aktywna) { asystZakonczRozmoweGlosowa(); return; }
+  if (ASYST.dyktowanie.stan !== "bezczynne") return;
+  if (asystWidok() !== "okno") asystZmienWidok("okno", false);
+  await asystZacznijRozmoweGlosowa();
+}
+/* Przycisk „Zatrzymaj” okna: przerywa odpowiedź i czytanie, rozmowa trwa i mikrofon słucha dalej. */
+async function asystZatrzymajRozmowe() {
+  const g = ASYST.glos;
+  asystPrzerwijMowe();
+  if (g.rozpoznawanie) g.rozpoznawanie.abort();
+  if (ASYST.trwa) await asystZatrzymajOdpowiedz();
+  if (g.aktywna) asystSluchaj();
+}
+
+/* --- dyktowanie do pola (jak useDyktowanie.ts w Nexusie): nagranie, rozpoznanie tym samym silnikiem co rozmowa, tekst do poprawienia przed wysłaniem --- */
+
+function asystUstawDyktowanie(stan) {
+  ASYST.dyktowanie.stan = stan;
+  asystRysujSterowanie();
+}
+function asystZwolnijDyktowanie() {
+  const d = ASYST.dyktowanie;
+  if (d.strumien) d.strumien.getTracks().forEach((sciezka) => sciezka.stop());
+  d.strumien = null;
+  d.nagrywarka = null;
+}
+async function asystPrzelaczDyktowanie(pole) {
+  const d = ASYST.dyktowanie;
+  if (d.stan === "nagrywanie") { d.nagrywarka.stop(); return; }
+  if (d.stan !== "bezczynne" || ASYST.glos.aktywna || !asystMikrofonMozliwy()) return;
+  d.pole = pole;
+  try {
+    d.strumien = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (blad) {
+    powiadom(asystBladMikrofonu(blad), "blad");
+    return;
+  }
+  const typ = asystTypNagrania();
+  const nagrywarka = new MediaRecorder(d.strumien, typ ? { mimeType: typ } : undefined);
+  d.kawalki = [];
+  nagrywarka.ondataavailable = (e) => { if (e.data && e.data.size) d.kawalki.push(e.data); };
+  nagrywarka.onstop = async () => {
+    const nagranie = new Blob(d.kawalki, { type: typ || "audio/webm" });
+    asystZwolnijDyktowanie();
+    // Stuknięcie zamiast wypowiedzi: nie ma czego rozpoznawać.
+    if (nagranie.size < ASYST_DYKTOWANIE_MIN_B) { asystUstawDyktowanie("bezczynne"); return; }
+    asystUstawDyktowanie("rozpoznawanie");
+    d.kontroler = new AbortController();
+    try {
+      const tekst = await asystRozpoznaj(nagranie, d.kontroler);
+      if (tekst) asystWstawTekst(d.pole, tekst);
+      else powiadom("Nic nie usłyszałem — spróbuj jeszcze raz.", "info");
+    } catch (blad) {
+      if (!(blad && blad.name === "AbortError")) powiadom(blad && blad.komunikatAsystenta ? blad.message : "Nie udało się rozpoznać wypowiedzi.", "blad");
+    }
+    d.kontroler = null;
+    asystUstawDyktowanie("bezczynne");
+  };
+  d.nagrywarka = nagrywarka;
+  nagrywarka.start();
+  asystUstawDyktowanie("nagrywanie");
+}
+function asystAnulujDyktowanie() {
+  const d = ASYST.dyktowanie;
+  if (d.kontroler) d.kontroler.abort();
+  if (d.nagrywarka && d.nagrywarka.state !== "inactive") { d.nagrywarka.onstop = null; try { d.nagrywarka.stop(); } catch (_) { /* już zatrzymana */ } }
+  asystZwolnijDyktowanie();
+  if (d.stan !== "bezczynne") asystUstawDyktowanie("bezczynne");
+}
+/* Tekst z dyktowania i zaznaczenia ekranu dopisuje się do tego, co już jest w polu. */
+function asystWstawTekst(pole, tekst) {
+  if (!pole) return;
+  pole.value = (pole.value.trim() ? pole.value.replace(/\s*$/, " ") : "") + tekst;
+  pole.dispatchEvent(new Event("input"));
+  pole.focus();
+}
+
+/* --- załączniki: pliki wysyłane do katalogu rozmowy na serwerze, asystent czyta je narzędziem Read --- */
+
+function asystRozszerzenie(nazwa) {
+  const kropka = nazwa.lastIndexOf(".");
+  return kropka > 0 ? nazwa.slice(kropka + 1).toLowerCase() : "";
+}
+function asystSprawdzPlik(plik) {
+  const rozszerzenie = asystRozszerzenie(plik.name);
+  const obraz = ASYST_ZALACZNIKI.obrazy.includes(rozszerzenie);
+  if (!obraz && !ASYST_ZALACZNIKI.tekst.includes(rozszerzenie)) return ASYST_BLEDY["zalacznik-niedozwolony"];
+  if (plik.size === 0) return "Plik „" + plik.name + "” jest pusty.";
+  if (plik.size > (obraz ? ASYST_ZALACZNIKI.obrazMaksB : ASYST_ZALACZNIKI.tekstMaksB)) return ASYST_BLEDY["zalacznik-za-duzy"];
+  return "";
+}
+async function asystDolaczPliki(pliki) {
+  for (const plik of Array.from(pliki)) {
+    if (ASYST.zalaczniki.length >= ASYST_ZALACZNIKI.maksSztuk) { powiadom("Do jednego pytania można dołączyć najwyżej " + ASYST_ZALACZNIKI.maksSztuk + " plików.", "info"); break; }
+    const blad = asystSprawdzPlik(plik);
+    if (blad) { powiadom(blad, "blad"); continue; }
+    const wpis = { nazwa: plik.name, stan: "wysyla", serwerowa: "" };
+    ASYST.zalaczniki.push(wpis);
+    asystRysujZalaczniki();
+    try {
+      const adres = "/api/asystent/plik?nazwa=" + encodeURIComponent(plik.name) + (ASYST.rozmowa ? "&rozmowa=" + ASYST.rozmowa : "");
+      const odp = await asystZadanie(adres, undefined, { surowe: plik, naglowki: { "Content-Type": plik.type || "application/octet-stream" } });
+      if (!odp.ok) { const b = await asystBlad(odp); throw Object.assign(new Error(b.komunikat), { komunikatAsystenta: true }); }
+      const dane = await odp.json();
+      ASYST.rozmowa = dane.rozmowa;
+      Object.assign(wpis, { stan: "gotowy", serwerowa: dane.nazwa });
+    } catch (b) {
+      ASYST.zalaczniki = ASYST.zalaczniki.filter((z) => z !== wpis);
+      powiadom(b && b.komunikatAsystenta ? b.message : "Nie udało się wysłać pliku „" + plik.name + "”. Sprawdź połączenie i spróbuj jeszcze raz.", "blad");
+    }
+    asystRysujZalaczniki();
   }
 }
+function asystUsunZalacznik(wpis) {
+  ASYST.zalaczniki = ASYST.zalaczniki.filter((z) => z !== wpis);
+  asystRysujZalaczniki();
+}
+function asystRysujZalaczniki() {
+  for (const miejsce of document.querySelectorAll("[data-asystent-zalaczniki]")) {
+    miejsce.hidden = ASYST.zalaczniki.length === 0;
+    miejsce.replaceChildren(...ASYST.zalaczniki.map((z) => h("span", { klasa: "asystent-zalacznik", "data-stan": z.stan },
+      h("span", { klasa: "asystent-zalacznik-nazwa" }, z.stan === "wysyla" ? z.nazwa + " (wysyłam…)" : z.nazwa),
+      h("button", { type: "button", etykieta: "Usuń załącznik " + z.nazwa, opis: "Usuwa plik z tego pytania.", onclick: () => asystUsunZalacznik(z) }, ikona("zamknij")))));
+  }
+  asystOdswiezPrzyciskWyslij();
+}
 
-/* --- okno i znaczek: przeciąganie, kliknięcie i przytrzymanie --- */
+/* --- pasek i okno: przeciąganie, menu „+”, klawiatura --- */
 
-/* Wspólne przeciąganie okna za znaczek albo za nagłówek karty; przytrzymanie i kliknięcie dotyczą tylko znaczka. */
+/* Przeciąganie okna za dowolne miejsce uchwytu poza elementami z `pomin`; ruch dalej niż kilka pikseli to przeciąganie i wtedy kliknięcie na końcu jest połykane. */
 function asystPrzygotujPrzeciaganie(uchwyt, opcje) {
   const okno = id("asystent-okno");
   let stan = null;
-  uchwyt.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || (opcje.pomin && e.target.closest(opcje.pomin)) || asystWaskiPasek()) return;
-    stan = { x0: e.clientX, y0: e.clientY, poz0: asystPolozenieBiezace(), przesuniety: false, nacisk: false, czas: 0 };
-    uchwyt.setPointerCapture(e.pointerId);
-    if (opcje.przytrzymanie) stan.czas = setTimeout(() => { if (stan && !stan.przesuniety) { stan.nacisk = true; asystZacznijNacisk(); } }, ASYST_GLOS.przytrzymanieMs);
-  });
-  uchwyt.addEventListener("pointermove", (e) => {
-    if (!stan) return;
+  const ruch = (e) => {
+    if (!stan || e.pointerId !== stan.wskaznik) return;
     const dx = e.clientX - stan.x0;
     const dy = e.clientY - stan.y0;
-    if (!stan.przesuniety && Math.hypot(dx, dy) > ASYST_GLOS.ruchPx && !stan.nacisk) { stan.przesuniety = true; clearTimeout(stan.czas); okno.classList.add("przeciaganie"); }
+    if (!stan.przesuniety && Math.hypot(dx, dy) > ASYST_GLOS.ruchPx) {
+      stan.przesuniety = true;
+      okno.classList.add("przeciaganie");
+    }
     if (stan.przesuniety) asystPrzesunOkno({ x: stan.poz0.x + dx, y: stan.poz0.y + dy }, false);
-  });
+  };
   const zakoncz = (e) => {
-    if (!stan) return;
-    clearTimeout(stan.czas);
-    okno.classList.remove("przeciaganie");
+    if (!stan || e.pointerId !== stan.wskaznik) return;
     const s = stan;
     stan = null;
-    try { uchwyt.releasePointerCapture(e.pointerId); } catch (_) { /* wskaźnik już zwolniony */ }
-    if (s.przesuniety) { asystZapiszUstawienia(); return; }
-    if (s.nacisk) { asystPuscNacisk(); return; }
-    if (e.type === "pointercancel" || !opcje.poKliknieciu) return;
-    opcje.poKliknieciu();
+    document.removeEventListener("pointermove", ruch);
+    document.removeEventListener("pointerup", zakoncz);
+    document.removeEventListener("pointercancel", zakoncz);
+    okno.classList.remove("przeciaganie");
+    if (!s.przesuniety) return;
+    // Puszczenie po przeciągnięciu nie jest kliknięciem przycisku, za który chwycono.
+    const pomin = (zdarzenie) => { zdarzenie.preventDefault(); zdarzenie.stopPropagation(); };
+    document.addEventListener("click", pomin, { capture: true, once: true });
+    setTimeout(() => document.removeEventListener("click", pomin, true), 0);
+    asystZapiszUstawienia();
   };
-  uchwyt.addEventListener("pointerup", zakoncz);
-  uchwyt.addEventListener("pointercancel", zakoncz);
+  uchwyt.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || (opcje.pomin && e.target.closest(opcje.pomin)) || asystPelnaSzerokosc()) return;
+    stan = { x0: e.clientX, y0: e.clientY, poz0: asystPolozenieBiezace(), przesuniety: false, wskaznik: e.pointerId };
+    document.addEventListener("pointermove", ruch);
+    document.addEventListener("pointerup", zakoncz);
+    document.addEventListener("pointercancel", zakoncz);
+  });
 }
-/* Przesuwanie z klawiatury: Shift ze strzałkami na znaczku i na przycisku „Przesuń okno”. */
+/* Przesuwanie z klawiatury: Shift ze strzałkami na pasku, pigułce i przycisku „Przesuń”; w polu tekstowym Shift ze strzałkami zaznacza tekst, więc tam nie działa. */
 function asystPrzesunKlawiatura(e) {
+  if (e.target.closest && e.target.closest("textarea, select")) return false;
   const krok = ASYST_KROK_PRZESUNIECIA;
   const kroki = { ArrowLeft: [-krok, 0], ArrowRight: [krok, 0], ArrowUp: [0, -krok], ArrowDown: [0, krok] }[e.key];
   if (!kroki || !e.shiftKey) return false;
@@ -14823,54 +15243,86 @@ function asystPrzesunKlawiatura(e) {
   asystPrzesunOkno({ x: p.x + kroki[0], y: p.y + kroki[1] }, true);
   return true;
 }
-function asystPrzygotujZnaczek() {
-  const przycisk = id("asystent-przycisk-znaczka");
-  asystPrzygotujPrzeciaganie(przycisk, { przytrzymanie: true, poKliknieciu: asystKlikniecieZnaczka });
-  przycisk.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); asystKlikniecieZnaczka(); return; }
-    asystPrzesunKlawiatura(e);
-  });
-  przycisk.addEventListener("contextmenu", (e) => e.preventDefault());
+function asystZamknijMenu() {
+  if (!ASYST.menuPole) return;
+  ASYST.menuPole = null;
+  for (const menu of document.querySelectorAll("[data-asystent-menu]")) menu.hidden = true;
+  for (const przycisk of document.querySelectorAll("[data-asystent-plus]")) przycisk.setAttribute("aria-expanded", "false");
 }
-/* Przycisk mikrofonu w oknie: krótkie kliknięcie włącza rozmowę ciągłą, przytrzymanie nagrywa do puszczenia (jak na znaczku). */
-function asystPrzygotujMikrofonOkna(przycisk) {
-  let stan = null;
-  let pominKlikniecie = false;
-  przycisk.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || przycisk.getAttribute("aria-disabled") === "true") return;
-    stan = { przytrzymano: false, czas: 0 };
-    przycisk.setPointerCapture(e.pointerId);
-    stan.czas = setTimeout(() => { if (stan) { stan.przytrzymano = true; asystZacznijNacisk(); } }, ASYST_GLOS.przytrzymanieMs);
-  });
-  const zakoncz = (e) => {
-    if (!stan) return;
-    clearTimeout(stan.czas);
-    const s = stan;
-    stan = null;
-    try { przycisk.releasePointerCapture(e.pointerId); } catch (_) { /* wskaźnik już zwolniony */ }
-    if (!s.przytrzymano) return;
-    asystPuscNacisk();
-    // Po przytrzymaniu przeglądarka zgłasza jeszcze zwykłe kliknięcie, które nie może przełączyć rozmowy ciągłej.
-    pominKlikniecie = true;
-    setTimeout(() => { pominKlikniecie = false; }, 300);
-  };
-  przycisk.addEventListener("pointerup", zakoncz);
-  przycisk.addEventListener("pointercancel", zakoncz);
-  przycisk.addEventListener("click", () => { if (!pominKlikniecie) asystPrzelaczRozmoweGlosowa(); });
-  przycisk.addEventListener("contextmenu", (e) => e.preventDefault());
+function asystZaznaczenieEkranu() {
+  return (window.getSelection ? String(window.getSelection()).trim() : "") || ASYST.zaznaczenie;
 }
-function asystKlikniecieZnaczka() {
-  if (ASYST.glos.faza === "mowi") { asystPrzerwijMowe(); return; }
-  if (ASYST.glos.faza) {
-    if (ASYST.glos.faza === "mysli") asystZatrzymajOdpowiedz();
-    asystZatrzymajGlos();
-    return;
+function asystWstawZaznaczenie(pole) {
+  const zaznaczenie = asystZaznaczenieEkranu();
+  if (!zaznaczenie) return;
+  const cytat = asystSkroc(zamaskujTekst(zaznaczenie), ASYST_LIMITY.zaznaczenie).split("\n").map((w) => "> " + w).join("\n");
+  asystWstawTekst(pole, (pole.value.trim() ? "\n" : "") + cytat + "\n");
+}
+function asystOtworzMenu(przycisk, nazwaPola) {
+  const otwarte = ASYST.menuPole === nazwaPola;
+  asystZamknijMenu();
+  if (otwarte) return;
+  const menu = przycisk.parentElement.querySelector("[data-asystent-menu]");
+  menu.hidden = false;
+  przycisk.setAttribute("aria-expanded", "true");
+  ASYST.menuPole = nazwaPola;
+  const zaznaczenie = menu.querySelector("[data-asystent-menu-zaznaczenie]");
+  if (zaznaczenie) zaznaczenie.disabled = !asystZaznaczenieEkranu();
+  const pierwszy = menu.querySelector("button:not(:disabled)");
+  if (pierwszy) pierwszy.focus();
+}
+/* Przycisk „+” z menu funkcji dodatkowych: w pasku komplet, w panelu tylko załączniki. */
+function asystBudujPlus(nazwaPola, pole, pelne) {
+  const przycisk = h("button", { type: "button", klasa: nazwaPola === "pasek" ? "asystent-pasek-przycisk" : "przycisk-ikona asystent-ikona", "data-asystent-plus": "",
+    "aria-haspopup": "menu", "aria-expanded": "false", etykieta: "Dodatkowe funkcje", opis: "Menu: dołącz plik albo zaznaczenie z ekranu" + (pelne ? ", nowa rozmowa, panel boczny, zwinięcie paska." : "."),
+    onclick: () => asystOtworzMenu(przycisk, nazwaPola) }, ikona("plus"));
+  const pozycje = [
+    ["zalacznik", "Dołącz plik", "Wysyła obraz albo plik tekstowy (np. log, JSON, YAML) do tej rozmowy; asystent przeczyta go przy następnym pytaniu.", () => id("asystent-plik-wejscie").click(), {}],
+    ["zaznaczenie", "Dołącz zaznaczenie z ekranu", "Wstawia do pola jako cytat tekst, który zaznaczyłeś na stronie.", () => asystWstawZaznaczenie(pole()), { "data-asystent-menu-zaznaczenie": "" }],
+  ];
+  if (pelne) {
+    pozycje.push(
+      ["nowa", "Nowa rozmowa", "Czyści rozmowę i załączniki; asystent nie pamięta wtedy wcześniejszych pytań.", asystNowaRozmowa, {}],
+      ["panel", "Otwórz panel", "Otwiera panel boczny z pełną historią rozmowy.", () => asystZmienWidok("panel", true), {}],
+      ["szewron", "Zwiń pasek", "Zostawia małą pigułkę z przyciskiem pola i rozmowy głosowej.", () => asystZwinPasek(true, true), {}],
+    );
   }
-  asystZmienWidok(asystOstatniTryb(), true);
+  const menu = h("div", { klasa: "asystent-menu", rola: "menu", "data-asystent-menu": "", "aria-label": "Dodatkowe funkcje asystenta", hidden: true,
+    onkeydown: (e) => {
+      const aktywne = Array.from(menu.querySelectorAll("button:not(:disabled)"));
+      const i = aktywne.indexOf(document.activeElement);
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); asystZamknijMenu(); przycisk.focus(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); aktywne[(i + 1) % aktywne.length].focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); aktywne[(i - 1 + aktywne.length) % aktywne.length].focus(); }
+      else if (e.key === "Tab") asystZamknijMenu();
+    } },
+  pozycje.map(([ikonka, etykieta, opis, akcja, atrybuty]) => h("button", Object.assign({ type: "button", rola: "menuitem", opis, onclick: () => { asystZamknijMenu(); akcja(); } }, atrybuty), ikona(ikonka), etykieta)));
+  return h("div", { klasa: "asystent-menu-opakowanie" }, przycisk, menu);
 }
-function asystZatrzymajRozmowe() {
-  if (ASYST.trwa) asystZatrzymajOdpowiedz();
-  asystZatrzymajGlos();
+function asystPrzygotujPole(pole, wyslij) {
+  const dopasuj = () => { pole.style.height = "auto"; pole.style.height = Math.min(pole.scrollHeight, 140) + "px"; asystOdswiezPrzyciskWyslij(); };
+  pole.addEventListener("input", dopasuj);
+  pole.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); wyslij(); }
+  });
+}
+/* Wysłanie z paska: odpowiedź płynie do panelu bocznego (ma historię, kroki pracy i przyciski napraw), więc panel otwiera się sam. */
+async function asystWyslijZPaska() {
+  const pole = id("asystent-pole-pasek");
+  const tresc = pole.value.trim();
+  if (!asystMoznaWyslac(tresc)) return;
+  pole.value = "";
+  pole.style.height = "auto";
+  asystZmienWidok("panel", true);
+  await asystWyslij(tresc, { glos: false });
+}
+async function asystWyslijZPanelu() {
+  const pole = id("asystent-pole");
+  const tresc = pole.value.trim();
+  if (!asystMoznaWyslac(tresc)) return;
+  pole.value = "";
+  pole.style.height = "auto";
+  await asystWyslij(tresc, { glos: false });
 }
 
 /* --- panel: zmiana szerokości i budowa --- */
@@ -14904,26 +15356,12 @@ function asystPrzygotujUchwyt() {
     asystUstawSzerokosc(ASYST.szerokosc + zmiana, true);
   });
 }
-function asystPrzygotujFormularz(pole, formularz) {
-  const dopasuj = () => { pole.style.height = "auto"; pole.style.height = Math.min(pole.scrollHeight, 140) + "px"; };
-  pole.addEventListener("input", dopasuj);
-  pole.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); formularz.requestSubmit(); }
-  });
-  formularz.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const tresc = pole.value;
-    if (!tresc.trim() || ASYST.trwa) return;
-    pole.value = "";
-    dopasuj();
-    await asystWyslij(tresc, { glos: false });
-  });
-}
 function asystPrzyciskIkona(nazwa, etykieta, opis, onclick, atrybuty) {
   return h("button", Object.assign({ type: "button", klasa: "przycisk-ikona asystent-ikona", etykieta, opis, onclick }, atrybuty || {}), ikona(nazwa));
 }
 function asystBudujPanel() {
   const panel = id("asystent-panel");
+  const pole = h("textarea", { id: "asystent-pole", rows: "1", maxlength: String(ASYST_LIMITY.pytanie), placeholder: "Zapytaj o stan serwerów…", enterkeyhint: "send", "aria-label": "Pytanie do asystenta" });
   panel.replaceChildren(
     h("div", { klasa: "asystent-uchwyt", id: "asystent-uchwyt", rola: "separator", "aria-orientation": "vertical", tabindex: "0", etykieta: "Szerokość panelu asystenta",
       "aria-valuenow": String(ASYST.szerokosc), opis: "Przeciągnij, żeby zmienić szerokość panelu. Na klawiaturze użyj strzałek w lewo i w prawo." }),
@@ -14931,29 +15369,54 @@ function asystBudujPanel() {
       h("div", { klasa: "asystent-tytuly" }, h("h2", { id: "asystent-tytul" }, "Asystent"), h("p", { klasa: "asystent-konto", id: "asystent-konto", tabindex: "0" })),
       h("div", { klasa: "asystent-narzedzia" },
         asystPrzyciskIkona("nowa", "Nowa rozmowa", "Czyści rozmowę i zaczyna od początku. Asystent nie pamięta wtedy wcześniejszych pytań.", asystNowaRozmowa),
-        asystPrzyciskIkona("fala", "Tryb głosowy", "Chowa panel i zostawia małe okno z rozmową głosową oraz podglądem tego, co asystent widzi na ekranie. Historia zostaje w panelu.", asystPrzelaczTryb, { "data-asystent-tryb-glosowy": "", hidden: true }),
-        asystPrzyciskIkona("znaczek", "Zwiń do znaczka", "Chowa panel i zostawia pływający znaczek, który można przeciągnąć w dowolne miejsce ekranu.", () => asystZmienWidok("znaczek", true)),
-        asystPrzyciskIkona("zamknij", "Zamknij panel", "Chowa panel. Rozmowa zostaje do wylogowania.", () => asystZmienWidok("znaczek", true)))),
+        asystPrzyciskIkona("fala", "Rozmowa głosowa", "Chowa panel, otwiera małe okno z rozmową głosową i podglądem tego, co asystent widzi na ekranie, i od razu włącza mikrofon. Historia zostaje w panelu.", asystPrzelaczRozmoweGlosowa, { "data-asystent-tryb-glosowy": "", hidden: true }),
+        asystPrzyciskIkona("zamknij", "Zamknij panel", "Chowa panel i zostawia pływający pasek asystenta. Rozmowa zostaje do wylogowania.", () => asystZmienWidok("pasek", true)))),
     h("div", { klasa: "asystent-rozmowa", id: "asystent-rozmowa", rola: "log", "aria-live": "polite", "aria-label": "Rozmowa z asystentem", tabindex: "0" }),
     h("form", { klasa: "asystent-formularz", id: "asystent-formularz", novalidate: true, autocomplete: "off" },
-      h("label", { klasa: "tylko-czytnik", for: "asystent-pole" }, "Pytanie do asystenta"),
-      h("textarea", { id: "asystent-pole", rows: "1", maxlength: String(ASYST_LIMITY.pytanie), placeholder: "Zapytaj o stan serwerów…", enterkeyhint: "send" }),
+      h("div", { klasa: "asystent-zalaczniki", "data-asystent-zalaczniki": "", hidden: true }),
+      h("div", { klasa: "asystent-pole-wiersz" }, asystBudujPlus("panel", () => pole, false), pole),
       h("div", { klasa: "asystent-przyciski" },
-        h("button", { type: "button", klasa: "przycisk-ikona asystent-ikona", "data-asystent-mikrofon": "", etykieta: "Powiedz pytanie przez mikrofon", hidden: true, onclick: asystPrzelaczRozmoweGlosowa }, ikona("mikrofon")),
+        h("button", { type: "button", klasa: "przycisk-ikona asystent-ikona", "data-asystent-dyktuj": "", etykieta: "Dyktuj pytanie", hidden: true, onclick: () => asystPrzelaczDyktowanie(pole) }, ikona("mikrofon")),
         h("button", { type: "button", klasa: "przycisk przycisk-obrys", "data-asystent-zatrzymaj": "", hidden: true, "aria-disabled": "true", onclick: asystZatrzymajOdpowiedz, opis: "Przerywa odpowiedź asystenta. To, co zdążył napisać, zostaje." }, ikona("stop"), "Zatrzymaj"),
         h("button", { type: "submit", klasa: "przycisk", "data-asystent-wyslij": "", opis: "Wysyła pytanie razem z opisem tego, co masz teraz na ekranie. Enter wysyła, Shift+Enter dodaje nowy wiersz." }, ikona("wyslij"), "Wyślij"))));
-  asystPrzygotujFormularz(id("asystent-pole"), id("asystent-formularz"));
+  asystPrzygotujPole(pole, asystWyslijZPanelu);
+  id("asystent-formularz").addEventListener("submit", (e) => { e.preventDefault(); asystWyslijZPanelu(); });
   asystPrzygotujUchwyt();
   panel.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !document.querySelector("dialog[open]")) { e.preventDefault(); asystZmienWidok("znaczek", true); }
+    if (e.key === "Escape" && !ASYST.menuPole && !document.querySelector("dialog[open]")) { e.preventDefault(); asystZmienWidok("pasek", true); }
   });
+}
+/* Pasek: jedna pływająca forma (ciemna pigułka). Rozwinięty ma uchwyt, menu „+”, pole pytania, dyktowanie, wysłanie i rozmowę głosową; zwinięty to pigułka z przyciskiem pola i rozmowy głosowej. */
+function asystBudujPasek() {
+  const pole = h("textarea", { id: "asystent-pole-pasek", rows: "1", maxlength: String(ASYST_LIMITY.pytanie), placeholder: "Napisz do asystenta…", enterkeyhint: "send", "aria-label": "Pytanie do asystenta" });
+  const przyciskGlosu = (atrybuty) => h("button", Object.assign({ type: "button", klasa: "asystent-pasek-przycisk asystent-glos", "data-asystent-glos": "", etykieta: "Rozmowa głosowa", hidden: true, onclick: asystPrzelaczRozmoweGlosowa }, atrybuty || {}), ikona("fala"));
+  const pasek = h("div", { klasa: "asystent-pasek", id: "asystent-pasek", rola: "group", "aria-label": "Pasek asystenta", hidden: true },
+    h("div", { klasa: "asystent-zalaczniki", "data-asystent-zalaczniki": "", hidden: true }),
+    h("div", { klasa: "asystent-pasek-wiersz" },
+      h("button", { type: "button", klasa: "asystent-pasek-przycisk", "data-asystent-przesun": "", etykieta: "Przesuń pasek", opis: "Przeciągnij pasek albo naciśnij Shift ze strzałkami, żeby go przesunąć.", "aria-keyshortcuts": "Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown" }, ikona("przesun")),
+      asystBudujPlus("pasek", () => pole, true),
+      pole,
+      h("button", { type: "button", klasa: "asystent-pasek-przycisk", "data-asystent-dyktuj": "", etykieta: "Dyktuj pytanie", hidden: true, onclick: () => asystPrzelaczDyktowanie(pole) }, ikona("mikrofon")),
+      h("button", { type: "button", klasa: "asystent-pasek-przycisk", id: "asystent-wyslij-pasek", "data-asystent-wyslij-pasek": "", etykieta: "Wyślij pytanie", opis: "Wysyła pytanie razem z opisem ekranu; odpowiedź pojawia się w panelu bocznym. Enter wysyła, Shift+Enter dodaje nowy wiersz.", hidden: true, onclick: asystWyslijZPaska }, ikona("wyslij")),
+      h("span", { klasa: "asystent-pasek-linia", "aria-hidden": "true" }),
+      przyciskGlosu()));
+  const zwiniety = h("div", { klasa: "asystent-pasek-zwiniety", id: "asystent-pasek-zwiniety", rola: "group", "aria-label": "Asystent", hidden: true },
+    h("button", { type: "button", klasa: "asystent-pasek-przycisk", id: "asystent-pasek-rozwin", etykieta: "Napisz do asystenta", opis: "Rozwija pasek z polem pytania. Przeciągnij, żeby przesunąć pigułkę.", onclick: () => asystZwinPasek(false, true) }, ikona("nowa")),
+    h("span", { klasa: "asystent-pasek-linia", "aria-hidden": "true" }),
+    przyciskGlosu());
+  asystPrzygotujPole(pole, asystWyslijZPaska);
+  for (const element of [pasek, zwiniety]) {
+    asystPrzygotujPrzeciaganie(element, { pomin: "textarea, .asystent-menu" });
+    element.addEventListener("keydown", asystPrzesunKlawiatura);
+  }
+  pasek.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && ASYST.menuPole) { e.preventDefault(); const plus = pasek.querySelector("[data-asystent-plus]"); asystZamknijMenu(); plus.focus(); }
+  });
+  return [pasek, zwiniety];
 }
 function asystBudujOkno() {
   const okno = id("asystent-okno");
-  const znak = (klasa) => s("svg", { class: klasa, viewBox: "0 0 56 56", "aria-hidden": "true", focusable: "false" },
-    s("circle", { class: "asystent-pierscien", cx: "28", cy: "28", r: "26" }),
-    s("use", { href: "#i-asystent-znak" }));
-  const mikrofon = h("button", { type: "button", klasa: "przycisk-ikona", id: "asystent-mikrofon-okna", "data-asystent-mikrofon": "", etykieta: "Powiedz pytanie przez mikrofon", hidden: true }, ikona("mikrofon"));
+  const [pasek, zwiniety] = asystBudujPasek();
   const przesun = h("button", { type: "button", klasa: "przycisk-ikona", "data-asystent-przesun": "", etykieta: "Przesuń okno",
     opis: "Przeciągnij nagłówek okna albo naciśnij Shift ze strzałkami, żeby je przesunąć. „Przypnij w rogu” przenosi okno do rogu ekranu.",
     onkeydown: (e) => { asystPrzesunKlawiatura(e); } }, ikona("przesun"));
@@ -14961,34 +15424,41 @@ function asystBudujOkno() {
     przesun,
     h("h2", { id: "asystent-okno-tytul" }, "Asystent głosowy"),
     asystPrzyciskIkona("przypnij", "Przypnij w rogu", "Przenosi okno do kolejnego rogu ekranu: prawy dolny, lewy dolny, lewy górny, prawy górny.", asystPrzypnijWRogu, { "data-asystent-przypnij": "" }),
-    asystPrzyciskIkona("szewron", "Pokaż szczegóły", "", asystPrzelaczSzczegolyPaska, { id: "asystent-przelacznik-szczegolow", klasa: "przycisk-ikona asystent-przelacznik-szczegolow", "aria-expanded": "false", "aria-controls": "asystent-szczegoly" }),
+    asystPrzyciskIkona("szewron", "Pokaż szczegóły", "", asystPrzelaczSzczegolyPaska, { id: "asystent-przelacznik-szczegolow", klasa: "przycisk-ikona asystent-ikona asystent-przelacznik-szczegolow", "aria-expanded": "false", "aria-controls": "asystent-szczegoly" }),
     asystPrzyciskIkona("panel", "Panel boczny", "Wraca do panelu z rozmową tekstową i pełną historią.", asystPrzelaczTryb),
-    asystPrzyciskIkona("znaczek", "Zwiń do znaczka", "Chowa okno i zostawia pływający znaczek. Escape robi to samo.", () => asystZmienWidok("znaczek", true)));
+    asystPrzyciskIkona("zamknij", "Zwiń do paska", "Chowa okno i zostawia pływający pasek; rozmowa głosowa trwa dalej. Escape robi to samo.", () => asystZmienWidok("pasek", true)));
   okno.replaceChildren(
-    h("button", { type: "button", klasa: "asystent-znaczek-przycisk", id: "asystent-przycisk-znaczka", etykieta: "Asystent", "aria-expanded": "false",
-      opis: "Asystent: kliknij, żeby otworzyć go w ostatnio używanym trybie. Przytrzymaj, żeby mówić do mikrofonu. Przeciągnij, żeby przesunąć znaczek." }, znak("asystent-znak")),
-    h("p", { klasa: "asystent-faza", id: "asystent-faza", hidden: true }),
+    pasek,
+    zwiniety,
     h("div", { klasa: "asystent-karta", id: "asystent-karta", rola: "dialog", "aria-modal": "false", "aria-labelledby": "asystent-okno-tytul", tabindex: "-1", hidden: true },
       naglowekKarty,
       h("div", { klasa: "asystent-sterowanie" },
-        h("div", { klasa: "asystent-wskaznik" }, znak("asystent-znak")),
+        h("div", { klasa: "asystent-wskaznik asystent-glos", id: "asystent-wskaznik", "aria-hidden": "true" }, ikona("fala")),
         h("p", { klasa: "asystent-stan-tekst", id: "asystent-stan-tekst" }, "Gotowy"),
-        mikrofon,
+        h("button", { type: "button", klasa: "przycisk-ikona asystent-glos", id: "asystent-glos-okna", "data-asystent-glos": "", etykieta: "Rozmowa głosowa", hidden: true, onclick: asystPrzelaczRozmoweGlosowa }, ikona("mikrofon")),
         h("button", { type: "button", klasa: "przycisk-ikona", "data-asystent-stop": "", disabled: true, etykieta: "Zatrzymaj odpowiedź", onclick: asystZatrzymajRozmowe,
-          opis: "Przerywa przetwarzanie pytania albo czytanie odpowiedzi na głos." }, ikona("stop"))),
+          opis: "Przerywa przetwarzanie pytania albo czytanie odpowiedzi; rozmowa głosowa trwa i mikrofon słucha dalej." }, ikona("stop"))),
+      h("div", { klasa: "asystent-glos-wybor", id: "asystent-glos-wybor-wiersz", hidden: true },
+        h("label", { for: "asystent-glos-wybor" }, "Głos"),
+        h("select", { id: "asystent-glos-wybor", etykieta: "Głos asystenta", opis: "Głos, którym asystent czyta odpowiedzi (Google Chirp 3 HD; wybór zapamiętuje ta przeglądarka).",
+          onchange: (e) => asystZapamietajGlos(e.target.value) })),
       h("div", { klasa: "asystent-szczegoly", id: "asystent-szczegoly" },
         h("div", { klasa: "asystent-transkrypcja", id: "asystent-transkrypcja", rola: "region", etykieta: "Ostatnie pytanie i odpowiedź", tabindex: "0" }),
         h("details", { klasa: "asystent-kontekst", open: true },
           h("summary", null, "Kontekst"),
           h("dl", { id: "asystent-kontekst-lista" })))));
   asystPrzygotujPrzeciaganie(id("asystent-karta-naglowek"), { pomin: "button:not([data-asystent-przesun])" });
-  asystPrzygotujMikrofonOkna(mikrofon);
-  asystPrzygotujZnaczek();
+  // Wysokość okna zmienia się, gdy dochodzi lista głosów albo transkrypcja, więc położenie liczy się od nowa.
+  new ResizeObserver(() => asystUmiescOkno()).observe(okno);
   asystRysujSzczegolyPaska();
   asystRysujTranskrypcje();
   okno.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !id("asystent-karta").hidden && !document.querySelector("dialog[open]")) { e.preventDefault(); asystZmienWidok("znaczek", true); }
+    if (e.key === "Escape" && !id("asystent-karta").hidden && !document.querySelector("dialog[open]")) { e.preventDefault(); asystZmienWidok("pasek", true); }
   });
+  const plik = id("asystent-plik-wejscie");
+  plik.setAttribute("accept", ASYST_ZALACZNIKI.obrazy.concat(ASYST_ZALACZNIKI.tekst).map((r) => "." + r).join(","));
+  plik.addEventListener("change", () => { const pliki = Array.from(plik.files); plik.value = ""; asystDolaczPliki(pliki); });
+  document.addEventListener("pointerdown", (e) => { if (ASYST.menuPole && !(e.target.closest && e.target.closest(".asystent-menu-opakowanie"))) asystZamknijMenu(); }, true);
 }
 /* Podgląd kontekstu odświeża się po zmianie widoku, zaznaczenia i otwartych okien; zaznaczenie jest zapamiętywane, bo wpisanie pytania kasuje je na stronie. */
 function asystSledzZmianyKontekstu() {
@@ -15013,11 +15483,15 @@ function asystPoZmianieSesji() {
   if (!ASYST.gotowy) return;
   if (!app.sesja) {
     if (ASYST.kontroler) ASYST.kontroler.abort();
-    asystZatrzymajGlos();
+    asystZakonczRozmoweGlosowa();
+    asystAnulujDyktowanie();
     ASYST.stan = null;
+    ASYST.glosy = null;
     ASYST.rozmowa = null;
     ASYST.wiadomosci = [];
+    ASYST.zalaczniki = [];
     ASYST.konto = null;
+    asystRysujZalaczniki();
     asystRysujRozmowe();
     asystUstawWidocznosc();
     return;
@@ -15034,11 +15508,11 @@ function asystUruchom() {
   const przycisk = id("przycisk-asystent");
   przycisk.replaceChildren(ikona("asystent"));
   przycisk.setAttribute("aria-label", "Asystent");
-  przycisk.setAttribute("data-opis", "Otwiera asystenta AI w ostatnio używanym trybie (panel boczny albo okno głosowe) i chowa go do znaczka. Asystent widzi to samo co Ty na ekranie.");
+  przycisk.setAttribute("data-opis", "Otwiera asystenta AI w ostatnio używanym trybie (panel boczny albo okno głosowe); otwarty asystent zwija się do pływającego paska. Asystent widzi to samo co Ty na ekranie.");
   przycisk.onclick = asystPrzelaczObecnosc;
   window.addEventListener("resize", () => { asystUstawSzerokosc(ASYST.szerokosc, false); asystUmiescOkno(); });
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(asystUmiescOkno).observe(id("asystent-okno"));
-  window.addEventListener("pagehide", asystZwolnijMikrofon);
+  window.addEventListener("pagehide", () => { asystZwolnijMikrofon(); asystAnulujDyktowanie(); });
   setInterval(() => { if (app.sesja && !ASYST.trwa) asystPobierzStan(); }, 60 * 1000);
   ASYST.gotowy = true;
   asystPoZmianieSesji();
