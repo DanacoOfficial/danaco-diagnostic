@@ -1,5 +1,5 @@
 // Asystent w serwerze próbnym API: stan, strumień odpowiedzi (text/event-stream), zatrzymanie, rozpoznawanie i synteza mowy.
-// Wariant odpowiedzi wybiera scenariusz.asystent_odpowiedz: zwykla, praca (wtrącenia modelu między narzędziami i szybka odpowiedź), powtorki (to samo wtrącenie dwa razy), wolna (narzędzia bez tekstu, pierwszy tekst po 5,5 s),
+// Wariant odpowiedzi wybiera scenariusz.asystent_odpowiedz: zwykla, praca (wtrącenia modelu między narzędziami i szybka odpowiedź), dluga-tresc (wtrącenia i odpowiedź na kilka tysięcy znaków z Markdownem, adresami i kodem), wolna (narzędzia bez tekstu, pierwszy tekst po 5,5 s),
 // dluga (strumień trwa, dopóki strona go nie przerwie), blad, zajety, wygasla; scenariusz.asystent: ok, niedostepny (domyślnie, żeby pozostałe scenariusze strony
 // nie widziały asystenta), bez-mowy; scenariusz.asystent_mowa: blad; scenariusz.asystent_dlugosc_mowy_ms: długość dźwięku jednego zdania (domyślnie 200);
 // scenariusz.asystent_rozpoznawanie: wolne (rozpoznawanie odpowiada po 3 s); scenariusz.asystent_plik: za-duzy (odmowa 413); scenariusz.asystent_glosy: brak.
@@ -55,16 +55,34 @@ function strumien(zadanie, wynik, naglowki, scenariusz, licznik, cialo) {
     }, 120);
     return;
   }
-  if (scenariusz.asystent_odpowiedz === "praca" || scenariusz.asystent_odpowiedz === "powtorki") {
+  if (scenariusz.asystent_odpowiedz === "praca") {
     // Wtrącenia modelu między narzędziami (jak na czacie): zdanie, narzędzie, zdanie, narzędzie, odpowiedź.
-    const drugie = scenariusz.asystent_odpowiedz === "powtorki" ? "Sprawdzam dzienniki usługi Caddy, bo brama zgłasza błąd. " : "Dziennik pokazuje błąd połączenia, sprawdzam stan usługi. ";
     opoznione(100, () => zdarzenie(wynik, { typ: "tekst", t: "Sprawdzam dzienniki usługi Caddy, bo brama zgłasza błąd. " }));
     opoznione(150, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam dzienniki: sudo journalctl -u danaco-caddy -n 100" }));
-    opoznione(300, () => zdarzenie(wynik, { typ: "tekst", t: drugie }));
+    opoznione(300, () => zdarzenie(wynik, { typ: "tekst", t: "Dziennik pokazuje błąd połączenia, sprawdzam stan usługi. " }));
     opoznione(350, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam usługi: ssh danaco-server 'systemctl status caddy'" }));
     opoznione(500, () => zdarzenie(wynik, { typ: "tekst", t: "Caddy ma tymczasowe błędy połączenia z serwerem aplikacji. " }));
     opoznione(600, () => zdarzenie(wynik, { typ: "tekst", t: "Zrestartowałem ją i teraz działa poprawnie.\n" }));
     opoznione(700, () => { zdarzenie(wynik, { typ: "koniec", konto: "konto-1", tekst: "Caddy ma tymczasowe błędy połączenia z serwerem aplikacji. Zrestartowałem ją i teraz działa poprawnie.", propozycje: [] }); zamkniete = true; wynik.end(); });
+    return;
+  }
+  if (scenariusz.asystent_odpowiedz === "dluga-tresc") {
+    // Wtrącenia i długa odpowiedź z Markdownem, adresami, kodem, nazwami plików i blokiem akcji, strumieniowane małymi kawałkami.
+    const wtracenia = ["Sprawdzam usługę **Caddy** w pliku `danaco_diagnostic.service`, bo brama zgłasza błąd. ", "Dziennik pokazuje błąd certyfikatu pod adresem https://diagnostyka.example.pl/stan, więc sprawdzam termin ważności. "];
+    const akapit = "Certyfikat wygasł 3 października, a odnowienie przez `certbot_odnow` nie ruszyło, bo plik /etc/caddy/Caddyfile ma błąd w linii 12. ";
+    const bezKropek = Array.from({ length: 150 }, (_, n) => "krok numer " + (n + 1)).join(", ");
+    const odpowiedz = "## Podsumowanie\n\nZnalazłem trzy problemy:\n\n- Certyfikat wygasł 3 października 2026, godz. 14:05.\n- Plik /etc/caddy/Caddyfile ma błąd w linii 12.\n- Usługa danaco-caddy.service restartowała się 4 razy.\n\n"
+      + "1. Najpierw odnowiłem certyfikat:\n\n```bash\nsudo systemctl restart danaco-caddy.service\njournalctl -u danaco-caddy -n 20 --no-pager\n```\n\n"
+      + "Potem **dokumentacja** Caddy pod adresem https://caddyserver.com/docs/caddyfile potwierdziła składnię.\n\n" + akapit.repeat(12) + "\n\n" + bezKropek + ".\n\nWykonałem: sudo systemctl restart danaco-caddy.service, usługa działa.";
+    const blok = "\n```akcja\n{\"serwer\":\"danaco-nexus\",\"akcja\":\"restart-uslugi\",\"cel\":{\"jednostka\":\"danaco-caddy.service\"},\"powod\":\"Test.\"}\n```";
+    const kawalki = (tekst, od) => { for (let i = 0; i * 80 < tekst.length; i += 1) opoznione(od + i * 3, () => zdarzenie(wynik, { typ: "tekst", t: tekst.slice(i * 80, i * 80 + 80) })); return od + Math.ceil(tekst.length / 80) * 3; };
+    opoznione(200, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Czytam plik: /etc/caddy/Caddyfile" }));
+    kawalki(wtracenia[0], 100);
+    opoznione(260, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam dzienniki: sudo journalctl -u danaco-caddy -n 100" }));
+    const po = kawalki(wtracenia[1], 280);
+    opoznione(po + 40, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam usługi: systemctl status danaco-caddy" }));
+    const koniecKawalkow = kawalki(odpowiedz + blok, po + 80);
+    opoznione(koniecKawalkow + 40, () => { zdarzenie(wynik, { typ: "koniec", konto: "konto-1", tekst: odpowiedz + blok, propozycje: [] }); zamkniete = true; wynik.end(); });
     return;
   }
   if (scenariusz.asystent_odpowiedz === "wolna") {

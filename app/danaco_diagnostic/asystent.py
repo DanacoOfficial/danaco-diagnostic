@@ -212,10 +212,31 @@ def opis_serwerow(ustawienia: Ustawienia) -> str:
     return "; ".join(wiersze) + ". Nie każdy serwer odpowiada na SSH z tego serwera; brak odpowiedzi zgłoś, nie ponawiaj bez końca."
 
 
+def szablon_instrukcji(ustawienia: Ustawienia) -> str:
+    """Instrukcja systemowa edytowana przez właściciela: plik w danych asystenta powstaje z instrukcji domyślnej przy pierwszej rozmowie, wydanie programu go nie nadpisuje,
+    a zmiana działa od następnej rozmowy. Pusty albo nieczytelny plik zastępuje instrukcja domyślna z programu."""
+    domyslna = (ZASOBY_ASYSTENTA / "instrukcja.txt").read_text(encoding="utf-8")
+    plik = ustawienia.katalog_danych_asystenta / "instrukcja.txt"
+    if not plik.exists():
+        try:
+            plik.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+            plik.write_text(domyslna, encoding="utf-8")
+            os.chmod(plik, 0o644)
+        except OSError as blad:
+            dziennik.blad_zrodla("asystent-instrukcja", blad)
+        return domyslna
+    try:
+        tekst = plik.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as blad:
+        dziennik.blad_zrodla("asystent-instrukcja", blad)
+        return domyslna
+    return tekst if tekst.strip() else domyslna
+
+
 def instrukcja(plik_stanu: Path, ustawienia: Ustawienia) -> str:
     """Instrukcja systemowa; rozmowa głosowa dostaje tę samą (asystent pisze tak samo, a głos tylko czyta jego tekst)."""
     opisy = "\n".join(f"- {akcja}: cel {OPISY_NAPRAW.get(akcja, '{}')}" for akcja in PROPONOWANE)
-    szablon = (ZASOBY_ASYSTENTA / "instrukcja.txt").read_text(encoding="utf-8").rstrip("\n")
+    szablon = szablon_instrukcji(ustawienia).rstrip("\n")
     return szablon.replace("{plik_stanu}", str(plik_stanu)).replace("{konto}", ustawienia.asystent.uzytkownik).replace("{serwery}", opis_serwerow(ustawienia)).replace("{lista_napraw}", opisy)
 
 

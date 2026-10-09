@@ -84,10 +84,11 @@ nie katalog projektu); nikt go nie czyści. Instalator usuwa dawną regułę tmp
      (widok, adres, serwer, zaznaczenie, otwarte okno, liczba znaków tekstu widoku — dokładnie pola obiektu wysyłanego do usługi).
      Okno przeciąga się myszą, palcem albo Shift ze strzałkami, „Przypnij w rogu” przenosi je po rogach, Escape zwija do paska; leży pod
      nagłówkiem i panelem stron. Na telefonie jest paskiem u dołu z przyciskiem rozwijającym transkrypcję i kontekst.
-   - Rozmowa głosowa jak w Nexusie: strona wykrywa początek i koniec wypowiedzi (700 ms ciszy), nagranie rozpoznaje Google, odpowiedź czyta
-     się zdanie po zdaniu głosem usługi z wyprzedzeniem dwóch zdań, a krótki komunikat o kroku pracy („Sprawdzam dzienniki”) pada, zanim
-     będzie tekst. Gdy po 4,5 s nic jeszcze nie padło, asystent mówi „Odpowiem za moment.” (raz na pytanie). Głos użytkownika w czasie
-     czytania (180 ms wyraźnie głośniej niż echo) przerywa czytanie i od razu nagrywa nowe pytanie. Bez rozpoznawania mowy na serwerze
+   - Rozmowa głosowa jak w Nexusie: strona wykrywa początek i koniec wypowiedzi (700 ms ciszy), nagranie rozpoznaje Google, a na głos idzie dokładnie to,
+     co asystent pisze na ekranie: wtrącenia między narzędziami i odpowiedź końcowa, w całości i po kolei, zdanie po zdaniu głosem usługi z wyprzedzeniem dwóch
+     zdań (gotowe etykiety kroków są tylko wskaźnikiem na ekranie). Gdy po 4,5 s nie padło jeszcze żadne zdanie, asystent mówi „Odpowiem za moment.” (raz na
+     pytanie). Głos użytkownika w czasie czytania (180 ms wyraźnie głośniej niż echo) tylko wycisza czytanie i od razu nagrywa nowe pytanie; trwająca praca
+     (np. naprawa) nie jest przerywana, a nowe pytanie czeka na jej koniec (przycisk „Zatrzymaj” przerywa pracę jawnie). Bez rozpoznawania mowy na serwerze
      zostaje sam tekst. `speechSynthesis` przeglądarki nie jest używany.
    - Załączniki: obrazy (PNG, JPEG, GIF, WebP do 5 MB) i pliki tekstowe UTF-8 do 1 MB (najwyżej 5 w pytaniu, 20 w rozmowie); asystent czyta
      je narzędziem Read.
@@ -1054,6 +1055,14 @@ Claude Code, a bez niej 30 minut / 6 godzin, i rozmowa przechodzi na następne),
 restarcie serwera (strona wtedy zaczyna rozmowę od nowa). Przycisk „Zatrzymaj” zatrzymuje jednostkę; odpowiedź ma też limit czasu
 (`limit_czasu_s`, domyślnie 15 min) i puls co 15 s, żeby brama nie zerwała połączenia. Kroki narzędzi (polecenie, odczyt, zapis pliku) idą do
 strony jako zdarzenia `narzedzie` i do głosu jako krótkie komunikaty.
+
+**Instrukcja systemowa i sposób wypowiedzi.** Instrukcja to zwykły plik tekstowy `<wyjscie>/dane/asystent/instrukcja.txt` (na produkcji `/danaco-nexus/danaco-services/danaco-diagnostic/dane/asystent/instrukcja.txt`).
+Powstaje z domyślnej `app/asystent/instrukcja.txt` przy pierwszej rozmowie, wydanie programu go nie nadpisuje, a po edycji działa od następnej rozmowy, bez wydania.
+To jedyne miejsce, w którym zmienia się sposób wypowiedzi asystenta (długość, szczegółowość, styl, także w rozmowie głosowej); późniejsza edycja z zakładki Danaco Config ma zmieniać właśnie ten plik.
+Program niczego nie skraca ani nie streszcza: tryb głosowy czyta na głos całą treść, którą model napisał (wtrącenia w trakcie pracy i odpowiedź końcową, w kolejności powstawania), po zamianie zapisu
+na mówiony jak w Nexusie (znaczniki Markdown znikają, adres to „link”, treść zostaje), w żądaniach do 1000 znaków (dłuższe zdania są dzielone, nie ucinane). Pusty albo nieczytelny plik zastępuje instrukcja domyślna.
+Program zastępuje w pliku tylko cztery znaczniki: `{konto}` (konto asystenta), `{serwery}` (opis serwerów i dostępu SSH), `{plik_stanu}` (ścieżka pliku stanu) i `{lista_napraw}` (dozwolone naprawy do przycisku).
+Wiersz `__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__` dzieli instrukcję na część stałą (buforowaną) i zależną od rozmowy; znaczniki umieszcza się po nim.
 
 **Konto i uprawnienia (decyzja właściciela z 09.10.2026: asystent ma uprawnienia nieograniczone jak właściciel).** Asystent działa na koncie
 `asystent.uzytkownik` (dziś `admin`) przez `bash -l`, z pełnym `sudo` bez hasła i SSH do pozostałych serwerów, wszystkimi narzędziami Claude Code

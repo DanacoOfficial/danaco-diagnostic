@@ -13927,7 +13927,7 @@ const ASYST_SZEROKOSC = { min: 320, max: 720, domyslna: 400 };
 /* Rozmowa głosowa jak w Nexusie (VoiceMode.tsx): ramka 40 ms, początek mowy po 200 ms, koniec po 700 ms ciszy, przerywanie głosem po 180 ms, wypełniacz po 4,5 s. */
 const ASYST_GLOS = {
   klatkaMs: 40, startMowyMs: 200, koniecCiszyMs: 700, minMowyMs: 350, maksNagraniaMs: 60000, restartBezMowyMs: 20000, wylaczBezMowyMs: 180000,
-  przerwanieMs: 180, wypelniaczPoMs: 4500, maksOczekiwaniaMs: 900000, minDlugoscPowtorki: 12, wyprzedzenie: 2, minProg: 0.018, minProgPrzerwania: 0.05, bitrate: 24000, ruchPx: 6,
+  przerwanieMs: 180, wypelniaczPoMs: 4500, maksOczekiwaniaMs: 900000, maksZnakowZadania: 1000, wyprzedzenie: 2, minProg: 0.018, minProgPrzerwania: 0.05, bitrate: 24000, ruchPx: 6,
 };
 const ASYST_WYPELNIACZ = "Odpowiem za moment.";
 const ASYST_DYKTOWANIE_MIN_B = 1200;
@@ -14746,8 +14746,37 @@ function asystOdtworz(dane, sygnal) {
 
 /* --- podział odpowiedzi na zdania do czytania (jak sentences.ts w Nexusie): pierwszy kawałek od przecinka po 30 znakach, krótkie zdania łączone --- */
 
+/* Zamiana zapisu na mówiony, jak `spoken_text()` w Nexusie: znaczniki Markdown i adresy znikają (adres to „link”), a cała treść (zdania, nazwy plików, polecenia, liczby) zostaje.
+   Blok `akcja` jest pomijany tak samo jak w panelu. */
 function asystCzytelny(tekst) {
-  return tekst.replace(/```[\s\S]*?(```|$)/g, " ").replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`#>|]/g, " ");
+  return asystTekstDoPokazania(tekst)
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/https?:\/\/\S*[^\s.,;:!?)\]]/g, "link")
+    .replace(/```[\w-]*/g, " ")
+    .replace(/`/g, "")
+    .replace(/\*\*|__/g, "")
+    .replace(/^[ \t]*#{1,6}[ \t]*/gm, "")
+    .replace(/^[ \t]*>[ \t]?/gm, "")
+    .replace(/^[ \t]*([-*+]|\d+[.)])[ \t]+/gm, "")
+    .replace(/^[ \t]*\|?[ \t]*:?-{2,}:?[ \t]*(\|[ \t]*:?-{2,}:?[ \t]*)*\|?[ \t]*$/gm, "")
+    .replace(/\|/g, " ")
+    .replace(/[–—]/g, ", ")
+    .replace(/(^|\s)[*_]+(?=\S)/g, "$1")
+    .replace(/(\S)[*_]+(?=\s|$|[.,;:!?])/g, "$1");
+}
+/* Jedno żądanie syntezy ma limit długości (`limity.tekst_mowy` z usługi), więc dłuższy kawałek jest dzielony na części przy spacji, a nie ucinany. */
+function asystPodzielDlugie(zdanie) {
+  const czesci = [];
+  let reszta = zdanie.trim();
+  while (reszta.length > ASYST_GLOS.maksZnakowZadania) {
+    const okno = reszta.slice(0, ASYST_GLOS.maksZnakowZadania);
+    const miejsce = Math.max(okno.lastIndexOf(". "), okno.lastIndexOf("; "), okno.lastIndexOf(", "), okno.lastIndexOf(" "));
+    const koniec = miejsce > ASYST_GLOS.maksZnakowZadania / 2 ? miejsce + 1 : ASYST_GLOS.maksZnakowZadania;
+    czesci.push(reszta.slice(0, koniec).trim());
+    reszta = reszta.slice(koniec).trim();
+  }
+  if (reszta) czesci.push(reszta);
+  return czesci;
 }
 function asystPierwszyKawalek(tekst) {
   const koniecZdania = /[.!?…](?=["'”)\]]?(\s|$))|\n+/.exec(tekst);
@@ -14789,7 +14818,7 @@ function asystWezZdania(tekst, od, koniec) {
 
 function asystNowaMowca() {
   asystPrzerwijMowe();
-  const m = { kontroler: new AbortController(), bufor: "", kursor: 0, kolejka: [], wLocie: [], gra: false, koniecTekstu: false, wypowiedziano: false, wypelniacz: false, bladPokazany: false, start: performance.now(), przeczytane: new Set() };
+  const m = { kontroler: new AbortController(), bufor: "", kursor: 0, kolejka: [], wLocie: [], gra: false, koniecTekstu: false, wypowiedziano: false, wypelniacz: false, bladPokazany: false, start: performance.now(), znakiTury: 0 };
   m.gotowa = new Promise((rozwiaz) => { m.zakoncz = rozwiaz; });
   ASYST.mowca = m;
   return m;
@@ -14797,13 +14826,7 @@ function asystNowaMowca() {
 function asystMowcaDodaj(zdania) {
   const m = ASYST.mowca;
   if (!m || m.kontroler.signal.aborted) return;
-  // Zdanie (albo jego człon) już przeczytane w tej odpowiedzi nie jest czytane drugi raz, np. powtórzone przed i po narzędziu.
-  const nowe = zdania.filter((z) => {
-    const bez = z.trim().toLowerCase();
-    if (bez.length >= ASYST_GLOS.minDlugoscPowtorki && m.przeczytane.has(bez)) return false;
-    m.przeczytane.add(bez);
-    return true;
-  });
+  const nowe = zdania.flatMap(asystPodzielDlugie);
   if (!nowe.length) return;
   m.kolejka.push(...nowe);
   m.wypowiedziano = true;
@@ -14813,6 +14836,7 @@ function asystMowcaTekst(delta) {
   const m = ASYST.mowca;
   if (!m || m.kontroler.signal.aborted) return;
   m.bufor += delta;
+  m.znakiTury += delta.length;
   const wynik = asystWezZdania(asystCzytelny(m.bufor), m.kursor, false);
   m.kursor = wynik.dalej;
   asystMowcaDodaj(wynik.zdania);
@@ -14820,6 +14844,7 @@ function asystMowcaTekst(delta) {
 /* Reszta tekstu bieżącej tury: przed wywołaniem narzędzia albo na końcu odpowiedzi. */
 function asystMowcaDokoncz() {
   const m = ASYST.mowca;
+  m.znakiTury = 0;
   const wynik = asystWezZdania(asystCzytelny(m.bufor), m.kursor, true);
   m.bufor = "";
   m.kursor = 0;
@@ -14827,12 +14852,12 @@ function asystMowcaDokoncz() {
 }
 function asystMowcaZeruj() {
   const m = ASYST.mowca;
-  if (m) { m.bufor = ""; m.kursor = 0; }
+  if (m) { m.bufor = ""; m.kursor = 0; m.znakiTury = 0; }
 }
 function asystMowcaKoniec(tekst, zamiast) {
   const m = ASYST.mowca;
   if (!m || m.kontroler.signal.aborted) return;
-  if (zamiast || (!m.bufor.trim() && !m.wypowiedziano)) { m.bufor = tekst || ""; m.kursor = 0; }
+  if (zamiast || !m.znakiTury) { m.bufor = tekst || ""; m.kursor = 0; }
   asystMowcaDokoncz();
   m.koniecTekstu = true;
   asystMowcaGraj();

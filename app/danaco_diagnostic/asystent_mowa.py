@@ -16,7 +16,7 @@ from typing import Any
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN
 from .mowa_google import PRZEDROSTEK_GLOSU, BladGoogle, KlientGoogle
-from .oczyszczanie import maskuj_tekst, skroc
+from .oczyszczanie import maskuj_tekst
 from .ustawienia import Mowa, Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -33,14 +33,14 @@ NAZWY_GLOSOW_LOKALNYCH = {"pl_PL-gosia-medium": "Gosia", "pl_PL-mc_speech-medium
 
 
 def tekst_do_czytania(tekst: str) -> str:
-    """Odpowiedź asystenta w postaci do czytania na głos: bez bloków kodu, znaczników Markdown i adresów."""
-    tekst = re.sub(r"```.*?(?:```|\Z)", " ", tekst, flags=re.DOTALL)
-    tekst = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", tekst)
-    tekst = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", tekst)
-    tekst = re.sub(r"https?://\S+", "link", tekst)
-    tekst = re.sub(r"[*_`#>|]", " ", tekst)
-    tekst = tekst.replace("–", ", ").replace("—", ", ")
-    tekst = re.sub(r"^\s*[-+]\s+", "", tekst, flags=re.MULTILINE)
+    """Zamiana zapisu na mówiony, jak `spoken_text()` w Nexusie: znaczniki Markdown i adresy znikają (adres to „link”), a cała treść zostaje.
+
+    Strona zamienia zapis przed podziałem na zdania, więc tu zostają tylko zamiany bezpieczne dla fragmentu (bez reguł początku wiersza, które zjadłyby np. „12.”)."""
+    tekst = re.sub(r"```akcja.*", " ", tekst, flags=re.DOTALL)
+    tekst = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", tekst)
+    tekst = re.sub(r"https?://\S*[^\s.,;:!?)\]]", "link", tekst)
+    tekst = re.sub(r"```[\w-]*", " ", tekst).replace("`", "").replace("**", "").replace("__", "")
+    tekst = tekst.replace("|", " ").replace("–", ", ").replace("—", ", ")
     return re.sub(r"\s+", " ", tekst).strip()
 
 
@@ -174,9 +174,11 @@ class MowaAsystenta:
     def syntezuj(self, tekst: str, glos: str = "", tempo: float = 1.0) -> tuple[bytes, str]:
         """Czyta tekst po polsku wybranym głosem; zwraca dźwięk i jego typ (MP3 z Google, WAV z Piper)."""
         self._wlaczona()
-        do_czytania = skroc(tekst_do_czytania(tekst), MAKS_TEKSTU_MOWY)
+        do_czytania = tekst_do_czytania(tekst)
         if not do_czytania:
             raise BladAkcji("zle-zadanie", "Nie ma tekstu do przeczytania.")
+        if len(do_czytania) > MAKS_TEKSTU_MOWY:
+            raise BladAkcji("zle-zadanie", f"Tekst do przeczytania jest za długi (najwyżej {MAKS_TEKSTU_MOWY} znaków). Podziel go na części.")
         if glos and not WZOR_GLOSU.match(glos):
             raise BladAkcji("zle-zadanie", "Nieznany głos.")
         glos = glos or self.konfiguracja()["glos_domyslny"]

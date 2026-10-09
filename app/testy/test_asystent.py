@@ -13,7 +13,7 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import asystent, asystent_mowa, asystent_proces
-from danaco_diagnostic.asystent_mowa import tekst_do_czytania
+from danaco_diagnostic.asystent_mowa import MAKS_TEKSTU_MOWY, tekst_do_czytania
 from danaco_diagnostic.asystent import Asystent, Tlumacz, nazwy_kont, przygotuj_zapytanie, skrot_stanu, wyciagnij_propozycje, zamaskuj
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.mowa_google import BladGoogle
@@ -454,6 +454,21 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.asystent.przygotuj_dane(self.u)
         self.assertIn("bypassPermissions", plik.read_text(encoding="utf-8"))
 
+    def test_instrukcja_jest_plikiem_wlasciciela_czytanym_przy_kazdej_rozmowie(self) -> None:
+        plik = self.u.katalog_danych_asystenta / "instrukcja.txt"
+        domyslna = (asystent.ZASOBY_ASYSTENTA / "instrukcja.txt").read_text(encoding="utf-8")
+        self.assertFalse(plik.exists())
+        asystent.instrukcja(Path("/x/stan.json"), self.u)
+        self.assertEqual(plik.read_text(encoding="utf-8"), domyslna)
+        self.assertEqual(oct(plik.stat().st_mode & 0o777), "0o644")
+        plik.write_text("Mów bardzo szczegółowo. Konto {konto}. Stan: {plik_stanu}.\n__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__\n{lista_napraw}\n", encoding="utf-8")
+        tresc = asystent.instrukcja(Path("/x/stan.json"), self.u)
+        self.assertTrue(tresc.startswith("Mów bardzo szczegółowo. Konto admin. Stan: /x/stan.json."))
+        self.assertIn("restart-uslugi", tresc)
+        self.assertNotIn("{konto}", tresc)
+        plik.write_text("  \n", encoding="utf-8")
+        self.assertIn("Jesteś asystentem w programie diagnostyki", asystent.instrukcja(Path("/x/stan.json"), self.u))
+
     def test_konto_asystenta_wynika_z_ustawien_a_nie_jest_zaszyte(self) -> None:
         self.u = self.ustawienia(uzytkownik="asystent-konto")
         tresc = asystent.instrukcja(Path("/x/stan.json"), self.u)
@@ -888,7 +903,7 @@ class TestMowy(PodstawaAsystenta):
                 self.asystent.mowa.syntezuj("Dzień dobry.", glos)
             self.assertEqual(blad.exception.kod, "zle-zadanie", glos)
         with self.assertRaises(BladAkcji) as blad:
-            self.asystent.mowa.syntezuj("```kod```")
+            self.asystent.mowa.syntezuj("``` ```")
         self.assertEqual(blad.exception.kod, "zle-zadanie")
         self.assertEqual(self.google.wywolania, [])
 
@@ -947,8 +962,24 @@ class TestMowy(PodstawaAsystenta):
         self.google.dostepny_ = False
         self.assertEqual(self.asystent.widok_stanu()["mowa"], {"rozpoznawanie": False, "synteza": False, "google": False})
 
+    def test_tekst_do_czytania_zachowuje_cala_tresc(self) -> None:
+        self.assertEqual(tekst_do_czytania("Wykonałem:\n```bash\nsudo systemctl restart danaco_caddy.service\n```\nPlik `/etc/caddy/Caddyfile`, 12 linii, 3.5 GB."),
+                         "Wykonałem: sudo systemctl restart danaco_caddy.service Plik /etc/caddy/Caddyfile, 12 linii, 3.5 GB.")
+        self.assertEqual(tekst_do_czytania("Zobacz https://x.pl/abc. Potem [raport](https://x.pl/r)."), "Zobacz link. Potem raport.")
+        self.assertEqual(tekst_do_czytania("Tak.\n```akcja\n{\"serwer\": \"x\"}\n```"), "Tak.")
+
+    def test_synteza_nie_ucina_tekstu_tylko_odrzuca_za_dlugi(self) -> None:
+        self.google.dostepny_ = True
+        pelny = "a" * MAKS_TEKSTU_MOWY
+        self.asystent.mowa.syntezuj(pelny, "google:pl-PL-Chirp3-HD-Aoede")
+        self.assertEqual(self.google.wywolania[-1][1], pelny)
+        with self.assertRaises(BladAkcji) as blad:
+            self.asystent.mowa.syntezuj(pelny + "b", "google:pl-PL-Chirp3-HD-Aoede")
+        self.assertEqual(blad.exception.kod, "zle-zadanie")
+        self.assertIn("Podziel", blad.exception.komunikat)
+        self.assertEqual(len(self.google.wywolania), 1)
+
     def test_tekst_do_czytania(self) -> None:
-        self.assertEqual(tekst_do_czytania("# Tytuł\n- punkt **pierwszy**\n- punkt drugi\nhttps://x.pl/abc"), "Tytuł punkt pierwszy punkt drugi link")
         self.assertEqual(tekst_do_czytania("Działa – bez błędów — sprawdzone."), "Działa , bez błędów , sprawdzone.")
 
 

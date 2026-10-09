@@ -108,18 +108,6 @@ async function scenariuszWtraceniaIWypelniacza(przegladarka) {
   await zrzut(strona, "asystent-1366-okno-kroki");
   await zakonczRozmowe(strona);
   await kontekst.close();
-  // To samo wtrącenie dwa razy z rzędu jest czytane raz.
-  await ustaw({ asystent_tekst: "Sprawdź Caddy", asystent_odpowiedz: "powtorki" });
-  ({ kontekst, strona } = await otworz(przegladarka, { widok: "okno" }));
-  await strona.locator(GLOS_OKNA).click();
-  await pytanieGlosowe(strona);
-  await czekajNaZapytania(1, 8000);
-  for (let i = 0; i < 100 && (await licznik()).asystent.mowa.length < 4; i += 1) await pauza(100);
-  await pauza(1200);
-  l = (await licznik()).asystent;
-  wynik("wtrącenia: powtórzone zdanie nie jest czytane drugi raz", l.mowa.filter((t) => /Sprawdzam dzienniki usługi Caddy/.test(t)).length === 1 && l.mowa.filter((t) => /bo brama zgłasza błąd/.test(t)).length === 1, JSON.stringify(l.mowa));
-  await zakonczRozmowe(strona);
-  await kontekst.close();
   // Cisza: są narzędzia, ale model nic nie napisał; po 4,5 s pada „Odpowiem za moment.” raz na pytanie, potem czytana jest odpowiedź.
   await ustaw({ asystent_tekst: "Opisz dokładnie", asystent_odpowiedz: "wolna" });
   ({ kontekst, strona } = await otworz(przegladarka, { widok: "okno" }));
@@ -136,6 +124,30 @@ async function scenariuszWtraceniaIWypelniacza(przegladarka) {
   await pauza(600);
   l = (await licznik()).asystent;
   wynik("wypełniacz: pada raz na pytanie, a po nim jest czytana właściwa odpowiedź", l.mowa.filter((t) => t === WYPELNIACZ).length === 1 && l.mowa.some((t) => /Odpowiadam po dłuższym namyśle/.test(t)), JSON.stringify(l.mowa));
+  await zakonczRozmowe(strona);
+  await kontekst.close();
+}
+
+async function scenariuszPelnejTresciWMowie(przegladarka) {
+  // Mowa to dokładnie to, co jest w panelu: wtrącenia i długa odpowiedź (kilka tysięcy znaków) czytane w całości i po kolei, w żądaniach do limitu długości, bez skracania.
+  await ustaw({ asystent_tekst: "Zrób pełną diagnozę", asystent_odpowiedz: "dluga-tresc" });
+  const { kontekst, strona } = await otworz(przegladarka, { widok: "okno" });
+  await strona.locator(GLOS_OKNA).click();
+  await pytanieGlosowe(strona);
+  await czekajNaZapytania(1, 8000);
+  await strona.waitForFunction(() => /Wykonałem: sudo systemctl restart/.test(document.querySelector("#asystent-transkrypcja").textContent) && !document.querySelector("#asystent-transkrypcja .kreci"), null, { timeout: 15000 });
+  let l = (await licznik()).asystent;
+  let poprzednio = -1;
+  for (let i = 0; i < 400 && l.mowa.length !== poprzednio; i += 1) { poprzednio = l.mowa.length; await pauza(500); l = (await licznik()).asystent; }
+  const panel = await strona.evaluate(() => Array.from(document.querySelectorAll("#asystent-transkrypcja .asystent-wtracenie, #asystent-transkrypcja .asystent-tresc")).map((e) => e.innerText).join(" "));
+  const jednolite = (t) => t.replace(/https?:\/\/\S+/g, "link").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
+  const mowa = l.mowa.join(" ");
+  wynik("pełna treść: panel ma kilka tysięcy znaków, a mowa idzie w wielu żądaniach", panel.length > 3500 && l.mowa.length >= 10, JSON.stringify({ panel: panel.length, zadan: l.mowa.length }));
+  wynik("pełna treść: mowa jest identyczna z panelem (po zamianie zapisu na mówiony: bez znaczników i adresów)", jednolite(mowa) === jednolite(panel), JSON.stringify({ mowa: mowa.length, panel: panel.length, poczatekMowy: mowa.slice(0, 120), poczatekPanelu: panel.slice(0, 120) }));
+  wynik("pełna treść: żadne żądanie nie przekracza limitu długości, a nic nie jest ucinane", l.mowa.every((t) => t.length <= 1000) && jednolite(mowa).length === jednolite(panel).length, JSON.stringify({ najdluzsze: Math.max(...l.mowa.map((t) => t.length)) }));
+  wynik("pełna treść: kolejność to wtrącenia, potem odpowiedź końcowa", mowa.indexOf("Sprawdzam usługę") < mowa.indexOf("Dziennik pokazuje") && mowa.indexOf("Dziennik pokazuje") < mowa.indexOf("Podsumowanie") && mowa.indexOf("Podsumowanie") < mowa.indexOf("Wykonałem: sudo systemctl restart"));
+  wynik("pełna treść: nazwy plików, polecenia i liczby zostają, znaczniki i adresy nie", /danaco_diagnostic\.service/.test(mowa) && /\/etc\/caddy\/Caddyfile/.test(mowa) && /journalctl -u danaco-caddy -n 20 --no-pager/.test(mowa) && /14:05/.test(mowa) && /krok numer 150/.test(mowa) && !/https?:|```|\*\*|akcja|restart-uslugi/.test(mowa) && /link/.test(mowa));
+  wynik("pełna treść: wypełniacz nie pada, bo zdania padają od razu", !l.mowa.includes(WYPELNIACZ));
   await zakonczRozmowe(strona);
   await kontekst.close();
 }
@@ -250,5 +262,5 @@ async function scenariuszBrakuMikrofonuISyntezy(przegladarka) {
 }
 
 module.exports = {
-  scenariusze: { scenariuszGlosuPelnego, scenariuszGlosuZPaskaIPigulki, scenariuszWyboruGlosu, scenariuszWtraceniaIWypelniacza, scenariuszPrzerwaniaGlosem, scenariuszPrzerwaniaGlosemWTrakcieOdpowiedzi, scenariuszZatrzymaniaWFazach, scenariuszBrakuMikrofonuISyntezy },
+  scenariusze: { scenariuszGlosuPelnego, scenariuszGlosuZPaskaIPigulki, scenariuszWyboruGlosu, scenariuszWtraceniaIWypelniacza, scenariuszPelnejTresciWMowie, scenariuszPrzerwaniaGlosem, scenariuszPrzerwaniaGlosemWTrakcieOdpowiedzi, scenariuszZatrzymaniaWFazach, scenariuszBrakuMikrofonuISyntezy },
 };
