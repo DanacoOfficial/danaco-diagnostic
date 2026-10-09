@@ -84,6 +84,15 @@ CZASOWNIKI_ZMIANY = {
 }
 
 
+PREFIKS_MCP_PROGRAMOW = "mcp__danaco-programy__"
+OPISY_PROGRAMOW = {
+    "opis": ("Czytam opis programu", "Czytam opis programu"), "szukaj": ("Szukam programu w katalogu", "Szukam programu w katalogu"),
+    "lista": ("Przeglądam katalog programów", "Przeglądam katalog programów"), "dzialy": ("Przeglądam katalog programów", "Przeglądam katalog programów"),
+    "maszyny": ("Sprawdzam maszyny wirtualne", "Sprawdzam maszyny wirtualne"), "maszyna": ("Sprawdzam maszynę wirtualną", "Sprawdzam maszynę wirtualną"),
+    "uruchom": ("Uruchamiam program Danaco", "Uruchamiam program"),
+}
+
+
 def _tokeny(polecenie: str) -> list[str] | None:
     lekser = shlex.shlex(polecenie.replace("\n", " ; "), posix=True, punctuation_chars=True)
     lekser.whitespace_split = True
@@ -251,6 +260,11 @@ def opis_kroku(nazwa: str, wejscie: Any, znane: Iterable[str] = ()) -> tuple[str
         etykieta, mowa = ("Przeszukuję pliki", "Przeszukuję pliki") if nazwa == "Grep" else ("Szukam plików", "Szukam plików")
     elif nazwa == "WebSearch":
         etykieta, mowa = "Szukam w internecie", "Szukam informacji w internecie"
+    elif nazwa == "ToolSearch":
+        etykieta, mowa, szczegol = "Ładuję narzędzia", "", ""
+    elif nazwa.startswith(PREFIKS_MCP_PROGRAMOW):
+        etykieta, mowa = OPISY_PROGRAMOW.get(nazwa.removeprefix(PREFIKS_MCP_PROGRAMOW), ("Korzystam z katalogu programów", "Korzystam z katalogu programów"))
+        szczegol = str(dane.get("polecenie") or dane.get("nazwa") or dane.get("zapytanie") or dane.get("dzial") or dane.get("strefa") or "")
     else:
         etykieta, mowa = "Sprawdzam", "Sprawdzam"
     return etykieta, mowa, szczegol

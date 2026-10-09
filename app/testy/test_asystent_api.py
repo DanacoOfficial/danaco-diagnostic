@@ -158,7 +158,7 @@ class TestStanuIZapytania(PodstawaApiAsystenta):
             self.assertTrue(proces.zabity)
         finally:
             przebieg.zakoncz()
-        self.assertIn(["systemctl", "stop", "danaco-diagnostic-asystent.service"], self.polecenia)
+        self.assertIn(["systemctl", "stop", f"danaco-diagnostic-asystent-{self.u.port}.service"], self.polecenia)
 
 
 def serwer_limit() -> int:

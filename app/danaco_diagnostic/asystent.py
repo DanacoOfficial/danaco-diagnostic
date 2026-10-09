@@ -1,9 +1,10 @@
-"""Asystent AI w diagnostyce: rozmowa z Claude Code na koncie właściciela, kontekst ekranu, naprawy i mowa.
+"""Asystent AI w diagnostyce: rozmowa z Code CLI na koncie właściciela, kontekst ekranu, naprawy i mowa.
 
-Claude Code działa na koncie `admin` (pełne `sudo`, SSH na pozostałe serwery) w osobnej jednostce systemd uruchamianej tak jak
-powłoka terminala usługi: poza piaskownicą usługi, w środowisku powłoki logowania. Asystent diagnozuje i naprawia sam; każde
-polecenie zmieniające (Bash z efektem, Write, Edit) trafia do dziennika akcji usługi. Tokeny kont Claude czyta tylko usługa i
-przekazuje je procesowi przez wejście, nie przez argumenty ani środowisko; treść rozmowy też idzie wejściem.
+Code CLI (przypięcie z danaco-code-cli-config) działa na koncie z ustawień (domyślnie `admin`: pełne `sudo`, SSH na pozostałe serwery) w osobnej
+jednostce systemd uruchamianej tak jak powłoka terminala usługi: poza piaskownicą usługi, w środowisku powłoki logowania, z własną konfiguracją
+zarządzaną na `/etc/claude-code`. Asystent diagnozuje i naprawia sam; każde polecenie zmieniające (Bash z efektem, Write, Edit, uruchomienie
+programu Danaco) trafia do dziennika akcji usługi. Tokeny kont Claude czyta tylko usługa i przekazuje je procesowi przez wejście, nie przez
+argumenty ani środowisko; treść rozmowy też idzie wejściem.
 
 Bloki ```akcja zostają jako dodatek: asystent może zamiast prosić o potwierdzenie dać przycisk z listy napraw diagnostyki,
 a usługa sprawdza propozycję tymi samymi regułami co żądanie ze strony.
@@ -48,7 +49,7 @@ MAKS_POLECENIA_W_DZIENNIKU = 300
 MAKS_WYNIKU_W_DZIENNIKU = 200
 PULS_S = 15.0
 PROBY_KONT = 6
-NAZWA_JEDNOSTKI_ASYSTENTA = "danaco-diagnostic-asystent"
+PREFIKS_JEDNOSTKI_ASYSTENTA = "danaco-diagnostic-asystent"
 JEZYK_ASYSTENTA = "pl_PL.UTF-8"
 KATALOG_ZARZADZANY_CLAUDE = "/etc/claude-code"
 PAMIEC_ASYSTENTA = "4G"
@@ -70,7 +71,9 @@ PRZERWA_LIMIT_S = 30 * 60
 PRZERWA_LOGOWANIE_S = 6 * 3600
 PRZERWA_LIMIT_MAX_S = 7 * 24 * 3600
 NARZEDZIA_ZAPISU = ("Write", "Edit", "MultiEdit", "NotebookEdit")
+NARZEDZIE_URUCHOM_PROGRAM = "mcp__danaco-programy__uruchom"
 ZASOBY_ASYSTENTA = Path(__file__).resolve().parent.parent / "asystent"
+KONFIGURACJA_CLI = ZASOBY_ASYSTENTA / "konfiguracja-cli"
 OPISY_NAPRAW = {
     "zakoncz-proces": '{"pid": liczba, "start": "tekst z pola start procesu w stanie"} — zakończenie procesu',
     "restart-uslugi": '{"jednostka": "nazwa.service"} — ponowne uruchomienie usługi',
@@ -273,6 +276,7 @@ class Tlumacz:
         self.stderr = ""
         self.brak_sesji = False
         self.nie_uruchomiono = False
+        self.init: dict[str, Any] | None = None
         self._znane_serwery = znane_serwery
         self._oczekujace: dict[str, dict[str, Any]] = {}
         self._wpisy: list[dict[str, Any]] = []
@@ -289,6 +293,7 @@ class Tlumacz:
         rodzaj = dane.get("type")
         if rodzaj == "system" and dane.get("subtype") == "init":
             self.sesja_utworzona = True
+            self.init = dane
         elif rodzaj == "stream_event":
             return self._z_zdarzenia(dane.get("event"))
         elif rodzaj == "assistant":
@@ -344,6 +349,8 @@ class Tlumacz:
                 return
             wpis = {"akcja": "asystent-polecenie", "serwer": serwer_polecenia(polecenie, self._znane_serwery),
                     "cel": {"polecenie": skroc(zamaskuj(polecenie), MAKS_POLECENIA_W_DZIENNIKU)}}
+        elif nazwa == NARZEDZIE_URUCHOM_PROGRAM:
+            wpis = {"akcja": "asystent-program", "serwer": None, "cel": {"program": skroc(zamaskuj(str(dane.get("polecenie") or "")), MAKS_POLECENIA_W_DZIENNIKU)}}
         elif nazwa in NARZEDZIA_ZAPISU:
             wpis = {"akcja": "asystent-zapis", "serwer": None, "cel": {"plik": skroc(zamaskuj(str(dane.get("file_path") or dane.get("notebook_path") or "")), MAKS_POLECENIA_W_DZIENNIKU)}}
         else:
@@ -440,6 +447,7 @@ class Przebieg:
             watek = threading.Thread(target=_czytaj_wiersze, args=(self._proces, kolejka), daemon=True)
             watek.start()
             koniec_czasu = time.monotonic() + ustawienia.asystent.limit_czasu_s
+            sprawdzono_init = False
             try:
                 while True:
                     if self._zakonczony.is_set() or self.przerwany:
@@ -459,14 +467,18 @@ class Przebieg:
                         if zdarzenie["typ"] == "limit":
                             asystent.zapamietaj_limit(nazwa, zdarzenie)
                         yield zdarzenie
+                    if tlumacz.init is not None and not sprawdzono_init:
+                        sprawdzono_init = True
+                        sprawdz_init(tlumacz.init, ustawienia.asystent.model)
                     asystent.zapisz_wpisy(self.rozmowa, tlumacz.odbierz_wpisy())
             finally:
                 asystent.zapisz_wpisy(self.rozmowa, tlumacz.odbierz_wpisy(koniec=True))
+                # Sesja istnieje od zdarzenia init, także gdy przebieg przerwano: kolejne pytanie ma ją wznowić, a nie zakładać od nowa (CLI odmówi: „Session ID … is already in use”).
+                if tlumacz.sesja_utworzona or tlumacz.wynik is not None:
+                    stan_rozmowy["rozpoczeta"] = True
             self._proces.wait()
             if self.przerwany:
                 return
-            if tlumacz.sesja_utworzona or tlumacz.wynik is not None:
-                stan_rozmowy["rozpoczeta"] = True
             if tlumacz.brak_sesji and not ponowiono_sesje:
                 ponowiono_sesje = True
                 stan_rozmowy.update(sesja=str(uuid.uuid4()), rozpoczeta=False)
@@ -509,6 +521,16 @@ def _stan_dla_asystenta(stan: bytes | None) -> str:
         return json.dumps(maskuj_json(json.loads(stan)), ensure_ascii=False, separators=(",", ":"))
     except ValueError:
         return zamaskuj(stan.decode("utf-8", errors="replace"))
+
+
+def sprawdz_init(init: dict[str, Any], oczekiwany_model: str) -> None:
+    """Bramka zdarzenia `system/init`: model spoza listy `availableModels` CLI zastępuje po cichu domyślnym, a serwer MCP bez połączenia to brak katalogu programów."""
+    model = init.get("model")
+    if isinstance(model, str) and model != oczekiwany_model:
+        dziennik.ostrzezenie(f"asystent: proces działa na modelu {zamaskuj(model)}, a ustawienia wskazują {zamaskuj(oczekiwany_model)}")
+    for serwer in init.get("mcp_servers") or []:
+        if isinstance(serwer, dict) and serwer.get("status") != "connected":
+            dziennik.ostrzezenie(f"asystent: serwer MCP {zamaskuj(str(serwer.get('name')))} ma stan {zamaskuj(str(serwer.get('status')))}")
 
 
 def _tekst_wyniku(tresc: Any) -> str:
@@ -682,8 +704,12 @@ class Asystent:
         przebieg.zatrzymaj_proces()
         return True
 
+    def nazwa_jednostki(self) -> str:
+        """Nazwa jednostki asystenta niesie port usługi, więc usługa próbna (inny port) nie zatrzyma rozmowy usługi produkcyjnej."""
+        return f"{PREFIKS_JEDNOSTKI_ASYSTENTA}-{self.ustawienia().port}"
+
     def zatrzymaj_jednostke(self) -> None:
-        self._polecenie(["systemctl", "stop", f"{NAZWA_JEDNOSTKI_ASYSTENTA}.service"], 15.0)
+        self._polecenie(["systemctl", "stop", f"{self.nazwa_jednostki()}.service"], 15.0)
 
     def zapisz_wpisy(self, rozmowa: str, wpisy: list[dict[str, Any]]) -> None:
         """Polecenia zmieniające i zapisy plików wykonane przez asystenta trafiają do dziennika akcji usługi (bez sekretów: tekst już zasłonięty)."""
@@ -707,7 +733,7 @@ class Asystent:
         zalaczniki = self._zalaczniki().sciezki(rozmowa, zapytanie.zalaczniki)
         parametry = {
             "katalog_roboczy": str(katalog), "konfiguracja": str(dane["konfiguracja"]), "claude": str(u.claude), "model": u.model, "wysilek": u.wysilek, "maks_krokow": u.maks_krokow,
-            "instrukcja": str(katalog / "instrukcja.txt"), "ustawienia": str(ZASOBY_ASYSTENTA / "ustawienia-claude.json"), "mcp": str(mcp) if mcp else None,
+            "instrukcja": str(katalog / "instrukcja.txt"), "ustawienia": str(KONFIGURACJA_CLI / "ustawienia.json"), "zmienne": str(KONFIGURACJA_CLI / "zmienne.txt"), "mcp": str(mcp) if mcp else None,
             "sesja": stan_rozmowy["sesja"], "wznow": bool(stan_rozmowy["rozpoczeta"]), "prompt": tresc_dla_modelu(zapytanie, skrot, zalaczniki),
         }
         return parametry, str(katalog)
@@ -761,7 +787,7 @@ class Asystent:
         Jedyna różnica to własna przestrzeń montowań, w której `/etc/claude-code` jest katalogiem z minimalnymi ustawieniami asystenta,
         więc hooki, straże i instrukcje serwera nie działają w procesie asystenta (prawdziwy katalog serwera zostaje bez zmian)."""
         u = self.ustawienia().asystent
-        polecenie = ["systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", f"--unit={NAZWA_JEDNOSTKI_ASYSTENTA}",
+        polecenie = ["systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", f"--unit={self.nazwa_jednostki()}",
                      "--description=danaco-diagnostic: asystent", f"--setenv=LANG={JEZYK_ASYSTENTA}"]
         for wlasciwosc in (f"User={u.uzytkownik}", f"WorkingDirectory={katalog}", f"BindReadOnlyPaths={zarzadzane}:{KATALOG_ZARZADZANY_CLAUDE}",
                            "TimeoutStopSec=10", f"RuntimeMaxSec={u.limit_czasu_s + 30}", f"MemoryMax={PAMIEC_ASYSTENTA}", f"TasksMax={ZADANIA_ASYSTENTA}"):

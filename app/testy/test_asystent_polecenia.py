@@ -57,6 +57,10 @@ class TestSerweraIOpisow(unittest.TestCase):
         self.assertEqual(opis_kroku("Grep", {"pattern": "błąd"})[2], "błąd")
         self.assertEqual(opis_kroku("WebSearch", {"query": "caddy 502"})[:3], ("Szukam w internecie", "Szukam informacji w internecie", "caddy 502"))
         self.assertEqual(opis_kroku("Nieznane", None), ("Sprawdzam", "Sprawdzam", ""))
+        self.assertEqual(opis_kroku("ToolSearch", {"query": "select:mcp__danaco-programy__opis"}), ("Ładuję narzędzia", "", ""))
+        self.assertEqual(opis_kroku("mcp__danaco-programy__opis", {"nazwa": "ssh"}), ("Czytam opis programu", "Czytam opis programu", "ssh"))
+        self.assertEqual(opis_kroku("mcp__danaco-programy__uruchom", {"polecenie": "ffmpeg9 -i a.mov"})[0], "Uruchamiam program Danaco")
+        self.assertEqual(opis_kroku("mcp__danaco-programy__nowe", {})[0], "Korzystam z katalogu programów")
         self.assertEqual(opis_kroku("Bash", {"command": "uptime"}, SERWERY)[2], "uptime")
 
 

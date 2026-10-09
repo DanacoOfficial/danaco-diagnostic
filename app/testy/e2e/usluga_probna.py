@@ -23,6 +23,7 @@ from danaco_diagnostic.usluga import Usluga  # noqa: E402
 from testy.podstawa import zapisz_modul_hasla  # noqa: E402
 
 USTAWIENIA_PRODUKCYJNE = Path("/etc/danaco/danaco-diagnostic/ustawienia.json")
+PRZYPIECIE_CLI_PRZEDSIONKA = "/danaco-nexus/danaco-services/code-cli/bin/claude-przedsionek"
 
 
 def ustawienia_wersji() -> dict:
@@ -87,6 +88,9 @@ def przygotuj(katalog: Path, port: int) -> Path:
     for sciezka in (katalog / "haslo-probne", katalog / "poczta"):
         os.chown(sciezka, *wlasciciel(katalog))
     dane = ustawienia_wersji()
+    if isinstance(dane.get("asystent"), dict):
+        # Przedsionek używa przypięcia Code CLI przedsionka (wersję produkcji zmienia dopiero udane sprawdzenie), a rozmowy próbne leżą w katalogu testu.
+        dane["asystent"] = {**dane["asystent"], "claude": PRZYPIECIE_CLI_PRZEDSIONKA, "katalog_roboczy": str(katalog / "asystent")}
     dane["odwiedziny"] = ustawienia_odwiedzin_probnych(katalog)
     dane.update({
         "wyjscie": str(katalog / "wyjscie"), "port": port, "nasluch": ["127.0.0.1"], "adresy_strony": [f"http://127.0.0.1:{port}"],

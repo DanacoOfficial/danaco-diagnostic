@@ -1,5 +1,5 @@
-"""Proces asystenta uruchamiany na koncie właściciela (`admin`, przez `systemd-run` i `bash -l`): startuje osobną instalację
-Claude Code w trybie nieinteraktywnym i przekazuje jego strumień zdarzeń na standardowe wyjście.
+"""Proces asystenta uruchamiany na koncie z ustawień (przez `systemd-run` i `bash -l`): startuje Code CLI w trybie nieinteraktywnym
+i przekazuje jego strumień zdarzeń na standardowe wyjście.
 
 Parametry to pierwszy wiersz standardowego wejścia, a token wybranego konta Claude — drugi; nie ma ich w argumentach polecenia
 (widać je w dzienniku systemd i na liście procesów), a token trafia do Claude Code przez potok, więc nie ma go też w środowisku.
@@ -20,24 +20,21 @@ MAKS_TOKENU_B = 512
 MAKS_BLEDU_B = 2000
 ZNACZNIK = "danaco"
 
-ZMIENNE_CLAUDE = {
-    "DISABLE_AUTOUPDATER": "1",
-    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
-    "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
-    "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
-    "CLAUDE_CODE_DISABLE_FAST_MODE": "1",
-    "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
-    "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
-    "CLAUDE_CODE_DISABLE_CRON": "1",
-    "CLAUDE_CODE_STARTUP_FAILURE_RESULTS": "1",
-    "CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS": "1",
-    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "0",
-}
+# Zmienne procesu Code CLI pochodzą z pliku `zmienne.txt` profilu asystenta (generator danaco-code-cli-config i nakładka asystenta);
+# tu są tylko te, które zależą od uruchomienia: katalogi konfiguracji i projektu oraz deskryptor tokenu.
 PREFIKSY_POMIJANE = ("CLAUDE", "ANTHROPIC", "AI_AGENT")
-NARZEDZIA = "Read,Grep,Glob,Bash,Write,Edit,WebSearch"
-NARZEDZIA_ZAKAZANE = (
-    "Task", "Agent", "Skill", "Workflow", "TodoWrite", "AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "PowerShell", "Monitor",
-)
+NAZWA_PROJEKTU_CLI = "asystent"
+NARZEDZIA = "Read,Edit,Write,Glob,Grep,Bash,WebSearch,ToolSearch"
+
+
+def zmienne_z_pliku(plik: Path) -> dict[str, str]:
+    """Zmienne z wierszy `NAZWA=wartość` pliku `zmienne.txt`; wartości w nawiasach ostrych (`<…>`) to miejsca, które ustawia uruchomienie."""
+    wynik = {}
+    for wiersz in plik.read_text(encoding="utf-8").splitlines():
+        nazwa, rowna, wartosc = wiersz.strip().partition("=")
+        if rowna and nazwa and not wartosc.startswith("<"):
+            wynik[nazwa] = wartosc
+    return wynik
 
 
 def katalogi_robocze(korzen: Path, konfiguracja: Path) -> dict[str, Path]:
@@ -48,38 +45,43 @@ def katalogi_robocze(korzen: Path, konfiguracja: Path) -> dict[str, Path]:
 
 
 def polecenie_claude(parametry: dict[str, Any]) -> list[str]:
-    """Wiersz polecenia Claude Code; treść pytania idzie przez standardowe wejście, instrukcja i ustawienia przez pliki."""
+    """Wiersz polecenia Code CLI według profilu asystenta (`flagi.txt`); treść pytania idzie standardowym wejściem, instrukcja i ustawienia plikami."""
     polecenie = [
         str(parametry["claude"]), "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
         "--model", str(parametry["model"]),
-        "--system-prompt-file", str(parametry["instrukcja"]),
-        "--settings", str(parametry["ustawienia"]),
         "--setting-sources", "",
-        "--strict-mcp-config",
-        *(["--mcp-config", str(parametry["mcp"])] if parametry.get("mcp") else []),
+        "--settings", str(parametry["ustawienia"]),
         "--tools", NARZEDZIA,
-        "--disallowed-tools", *NARZEDZIA_ZAKAZANE,
         "--permission-mode", "bypassPermissions",
         "--permission-prompts", "none",
+        "--disable-slash-commands",
+        "--system-prompt-file", str(parametry["instrukcja"]),
+        "--system-prompt-snapshot", "off",
         "--max-turns", str(int(parametry["maks_krokow"])),
     ]
+    if parametry.get("mcp"):
+        polecenie += ["--mcp-config", str(parametry["mcp"])]
+    polecenie.append("--strict-mcp-config")
     if parametry.get("wysilek"):
         polecenie += ["--effort", str(parametry["wysilek"])]
     polecenie += ["--resume" if parametry.get("wznow") else "--session-id", str(parametry["sesja"])]
     return polecenie
 
 
-def srodowisko_claude(katalogi: dict[str, Path], deskryptor: int, bazowe: Mapping[str, str] | None = None) -> dict[str, str]:
-    """Środowisko logowania konta bez zmiennych Claude rodzica; `HOME` zostaje domem konta (konfiguracja SSH), a konfiguracja Claude Code ma własny, trwały katalog."""
+def srodowisko_claude(katalogi: dict[str, Path], deskryptor: int, zmienne: Mapping[str, str], bazowe: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Środowisko logowania konta bez zmiennych Claude rodzica, zmienne profilu asystenta i zmienne uruchomienia.
+
+    `HOME` zostaje domem konta (konfiguracja SSH); konfiguracja Code CLI ma własny, trwały katalog (`CLAUDE_CONFIG_DIR` z `CLAUDE_CODE_PROJECT_DIR_NAME`)."""
     srodowisko = {nazwa: wartosc for nazwa, wartosc in (os.environ if bazowe is None else bazowe).items() if not nazwa.startswith(PREFIKSY_POMIJANE)}
+    srodowisko.update(zmienne)
     srodowisko.update({
         "LANG": "pl_PL.UTF-8",
         "CLAUDE_CONFIG_DIR": str(katalogi["konfiguracja"]),
+        "CLAUDE_CODE_PROJECT_DIR_NAME": NAZWA_PROJEKTU_CLI,
         "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR": str(deskryptor),
         "SYSTEMD_COLORS": "0",
         "SYSTEMD_PAGER": "",
         "NO_COLOR": "1",
-        **ZMIENNE_CLAUDE,
     })
     srodowisko.pop("LC_ALL", None)
     return srodowisko
@@ -102,7 +104,7 @@ def uruchom(parametry: dict[str, Any], token: str, wyjscie: IO[str], uruchamiacz
     try:
         proces = uruchamiacz(
             polecenie_claude(parametry), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-            env=srodowisko_claude(katalogi, odczyt), cwd=katalogi["dom"], pass_fds=(odczyt,), close_fds=True,
+            env=srodowisko_claude(katalogi, odczyt, zmienne_z_pliku(Path(parametry["zmienne"]))), cwd=katalogi["dom"], pass_fds=(odczyt,), close_fds=True,
         )
     except OSError as blad:
         zdarzenie(wyjscie, rodzaj="nie-uruchomiono", opis=blad.strerror or "błąd uruchomienia")
@@ -136,7 +138,7 @@ def main(wejscie: IO[bytes] | None = None, wyjscie: IO[str] | None = None) -> in
         token = wejscie.readline(MAKS_TOKENU_B).decode("utf-8").strip()
         if not isinstance(parametry, dict) or not token:
             raise ValueError("brak parametrów albo tokenu")
-        for pole in ("katalog_roboczy", "konfiguracja", "claude", "model", "instrukcja", "ustawienia", "sesja", "maks_krokow", "prompt"):
+        for pole in ("katalog_roboczy", "konfiguracja", "claude", "model", "instrukcja", "ustawienia", "zmienne", "sesja", "maks_krokow", "prompt"):
             if pole not in parametry:
                 raise KeyError(pole)
     except (ValueError, KeyError, TypeError):

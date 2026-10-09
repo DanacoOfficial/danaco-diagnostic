@@ -269,7 +269,7 @@ class Mowa:
 
 @dataclass(frozen=True)
 class Asystent:
-    """Asystent AI: Claude Code (`claude`, wspólna instalacja serwera) uruchamiany przez usługę na koncie `uzytkownik` (na razie `admin`: pełne `sudo`
+    """Asystent AI: Code CLI (`claude`: przypięcie `claude-produkcja`, w przedsionku `claude-przedsionek`) uruchamiany przez usługę na koncie `uzytkownik` (na razie `admin`: pełne `sudo`
     i SSH jak u właściciela; ścieżki domowe, klucze i `sudo` pochodzą z tego konta), z własną konfiguracją w `dane/asystent` i serwerem MCP
     katalogu programów Danaco (`mcp_programy`, null = bez katalogu).
 
@@ -278,7 +278,7 @@ class Asystent:
 
     wlaczony: bool = False
     uzytkownik: str = "admin"
-    claude: Path = Path("/danaco-nexus/danaco-services/claude-code/bin/claude")
+    claude: Path = Path("/danaco-nexus/danaco-services/code-cli/bin/claude-produkcja")
     mcp_programy: Path | None = MCP_PROGRAMY_DOMYSLNY
     tokeny: Path = TOKENY_ASYSTENTA_DOMYSLNE
     katalog_roboczy: Path = Path("/run/danaco-diagnostic/asystent")
