@@ -18,6 +18,7 @@ from pathlib import Path
 KATALOG_APLIKACJI = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(KATALOG_APLIKACJI))
 
+from danaco_diagnostic.dziennik import dziennik  # noqa: E402
 from danaco_diagnostic.ustawienia import wczytaj  # noqa: E402
 from danaco_diagnostic.usluga import Usluga  # noqa: E402
 from testy.podstawa import zapisz_modul_hasla  # noqa: E402
@@ -72,6 +73,13 @@ def ustawienia_odwiedzin_probnych(katalog: Path) -> dict:
             "geolokalizacja": False, "search_console": None, "co_ile_s": 10}
 
 
+def ustawienia_asystenta_probnego(asystent: dict, katalog: Path) -> dict:
+    """Przedsionek używa przypięcia Code CLI przedsionka (wersję produkcji zmienia dopiero udane sprawdzenie), rozmowy próbne leżą w katalogu testu,
+    a proces asystenta uruchamia testowany kod (jak `pliki.program_lokalny`), nie program zainstalowany na produkcji."""
+    return {**asystent, "claude": PRZYPIECIE_CLI_PRZEDSIONKA, "katalog_roboczy": str(katalog / "asystent"),
+            "program": ["/usr/bin/env", f"PYTHONPATH={KATALOG_APLIKACJI}", "PYTHONDONTWRITEBYTECODE=1", "/usr/bin/python3", "-s", "-m", "danaco_diagnostic"]}
+
+
 def przygotuj(katalog: Path, port: int) -> Path:
     """Ustawienia testu: kopia ustawień tego serwera z własnym portem, katalogami i hasłem próbnym."""
     for podkatalog in ("wyjscie", "stan", "poczta"):
@@ -89,8 +97,7 @@ def przygotuj(katalog: Path, port: int) -> Path:
         os.chown(sciezka, *wlasciciel(katalog))
     dane = ustawienia_wersji()
     if isinstance(dane.get("asystent"), dict):
-        # Przedsionek używa przypięcia Code CLI przedsionka (wersję produkcji zmienia dopiero udane sprawdzenie), a rozmowy próbne leżą w katalogu testu.
-        dane["asystent"] = {**dane["asystent"], "claude": PRZYPIECIE_CLI_PRZEDSIONKA, "katalog_roboczy": str(katalog / "asystent")}
+        dane["asystent"] = ustawienia_asystenta_probnego(dane["asystent"], katalog)
     dane["odwiedziny"] = ustawienia_odwiedzin_probnych(katalog)
     dane.update({
         "wyjscie": str(katalog / "wyjscie"), "port": port, "nasluch": ["127.0.0.1"], "adresy_strony": [f"http://127.0.0.1:{port}"],
@@ -113,6 +120,8 @@ def plik_ustawien_lokalnych(katalog: Path) -> Path:
 def main() -> int:
     katalog, port = Path(sys.argv[1]).resolve(), int(sys.argv[2])
     plik_ustawien = przygotuj(katalog, port)
+    # Pakiet `testy` wycisza dziennik (importuje go moduł hasła); usługa próbna ma pokazywać błędy w dzienniku swojej jednostki, nie pod identyfikatorem produkcji.
+    dziennik.ustaw_odbiorce(lambda poziom, tekst: print(f"[{poziom}] {tekst}", file=sys.stderr, flush=True))
     usluga = Usluga(wczytaj(plik_ustawien), plik_ustawien)
     licznik = iter(range(1, 1_000_000))
 
