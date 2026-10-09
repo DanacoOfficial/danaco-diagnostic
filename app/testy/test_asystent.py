@@ -4,6 +4,7 @@ import dataclasses
 import importlib.util
 import io
 import json
+import os
 import re
 import tempfile
 import threading
@@ -223,6 +224,29 @@ class TestMaskowania(unittest.TestCase):
     def test_zwykly_tekst_zostaje(self) -> None:
         tekst = "Usługa danaco-caddy.service działa od 3 dni, pamięć 12%."
         self.assertEqual(zamaskuj(tekst), tekst)
+
+
+class TestPozostalosciKonta(unittest.TestCase):
+    def test_wpisy_innego_konta_przechodza_na_konto_asystenta_a_rootowe_zostaja(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            korzen = Path(tmp)
+            (korzen / "dom").mkdir()
+            (korzen / "claude" / "sesje").mkdir(parents=True)
+            (korzen / "claude" / "sesje" / "rozmowa.jsonl").write_text("{}", encoding="utf-8")
+            (korzen / "instrukcja.txt").write_text("x", encoding="utf-8")
+            wlasciciele = {"dom": 998, "claude": 998, "sesje": 998, "rozmowa.jsonl": 998, "instrukcja.txt": 0}
+            prawdziwy_lstat = asystent.os.lstat
+
+            def lstat(sciezka: Any) -> Any:
+                wynik = prawdziwy_lstat(sciezka)
+                uid = wlasciciele.get(Path(sciezka).name)
+                return wynik if uid is None else os.stat_result((*wynik[:4], uid, *wynik[5:]))
+
+            zmienione: list[str] = []
+            with mock.patch.object(asystent.os, "lstat", lstat), \
+                    mock.patch.object(asystent.os, "lchown", lambda sciezka, uid, gid: zmienione.append(Path(sciezka).name)):
+                asystent.przejmij_pozostalosci(korzen, 1001, 1001)
+            self.assertEqual(sorted(zmienione), ["claude", "dom", "rozmowa.jsonl", "sesje"])
 
 
 class TestZapytania(unittest.TestCase):

@@ -110,6 +110,18 @@ def nazwy_kont(katalog: Path) -> list[str]:
     return [p.name for p in sorted(pliki, key=lambda p: _klucz_naturalny(p.name))]
 
 
+def przejmij_pozostalosci(katalog: Path, uid: int, gid: int) -> None:
+    """Przekazuje kontu asystenta wpisy katalogu roboczego należące do innego konta (np. po zmianie `asystent.uzytkownik`
+    bez restartu serwera katalog w /run zostaje po poprzednim koncie i proces nie może do niego wejść). Pliki roota zostają
+    rootowe; dowiązań nie śledzi."""
+    for korzen, katalogi, pliki in os.walk(katalog):
+        for nazwa in (*katalogi, *pliki):
+            sciezka = os.path.join(korzen, nazwa)
+            st = os.lstat(sciezka)
+            if st.st_uid not in (0, uid):
+                os.lchown(sciezka, uid, gid)
+
+
 def zamaskuj(tekst: str) -> str:
     """Zastępuje w tekście hasła, tokeny i klucze znacznikami; stosowane do wszystkiego, co opuszcza serwer (tak samo jak w reszcie programu)."""
     return maskuj_tekst(tekst)
@@ -799,6 +811,7 @@ class Asystent:
         if os.geteuid() == 0:
             konto = pwd.getpwnam(uzytkownik)
             os.chown(katalog, konto.pw_uid, konto.pw_gid)
+            przejmij_pozostalosci(katalog, konto.pw_uid, konto.pw_gid)
         os.chmod(katalog, 0o750)
         return katalog
 
