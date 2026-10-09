@@ -164,7 +164,7 @@ class PrzypadekZKatalogiem(unittest.TestCase):
         self.addCleanup(self._katalog.cleanup)
         self.katalog = Path(self._katalog.name)
         # Testy nie mają prawa zapisu w korzeniach prawdziwych montowań, więc prywatny katalog roboczy kopii zakłada się w katalogu testu.
-        zalozenie = mock.patch("danaco_diagnostic.kosz_wpisy._punkt_montowania_katalogu",
+        zalozenie = mock.patch("danaco_diagnostic.kosz_wpisy._korzen_systemu_plikow",
                                side_effect=lambda rzeczywisty, _urzadzenie: str(self.katalog) if rzeczywisty.startswith(str(self.katalog)) else None)
         zalozenie.start()
         self.addCleanup(zalozenie.stop)

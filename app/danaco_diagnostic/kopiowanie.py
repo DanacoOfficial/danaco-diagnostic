@@ -25,15 +25,17 @@ from typing import Any
 from . import eksplorator
 from .eksplorator import BladPliku, ZasadyKosza
 from .kosz_wpisy import (
+    FLAGI_KATALOGU,
     KONFLIKTY,
     Korzen,
     LIMIT_SPRZATANIA_S,
-    _na_systemie_plikow,
     _odczyt_montowan,
     _teraz,
     _usun_na_stale,
     nowa_nazwa,
     przemianuj_bez_nadpisania,
+    przemianuj_przez_wspolne_montowanie as przemianuj_przez_wspolne_montowanie_katalogow,
+    przemianuj_z_obejsciem_exdev,
     skopiuj_obok,
     w_koszu,
     zastap_obecny,
@@ -44,7 +46,6 @@ LIMIT_KOPIOWANIA_S = 1800
 LIMIT_USUNIECIA_ZRODLA_S = 90
 PODPOWIEDZ_ZAMIANY = "Wybierz inną nazwę."
 SLOWA_NOWEJ_NAZWY = {"przenies": "przeniesione", "kopiuj": "kopia"}
-FLAGI_KATALOGU = os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 MASKA_BITOW_SPECJALNYCH = stat.S_ISUID | stat.S_ISGID
 SUFIKS_USUNIETEGO = " (deleted)"
 
@@ -274,7 +275,7 @@ def _przenies_kopiujac(stos: contextlib.ExitStack, zrodlo: Wpis, miejsce: Miejsc
     if miejsce.zamien:
         zastap_wskazany(miejsce, zasady, tymczasowy)
     try:
-        przemianuj_bez_nadpisania(tymczasowy, miejsce.dostep)
+        przemianuj_z_obejsciem_exdev(tymczasowy, miejsce.dostep)
     except OSError as blad:
         _usun_na_stale(tymczasowy, LIMIT_SPRZATANIA_S)
         raise eksplorator._odmowa_systemu(blad, miejsce.sciezka) from blad
@@ -289,48 +290,9 @@ def _przenies_kopiujac(stos: contextlib.ExitStack, zrodlo: Wpis, miejsce: Miejsc
     return wynik
 
 
-def _zejdz(stos: contextlib.ExitStack, korzen_fd: int, czesci: list[str]) -> int:
-    """Schodzi z `korzen_fd` do podkatalogu przez `openat` z `O_NOFOLLOW` na każdym członie; deskryptory zamyka `stos`."""
-    fd = korzen_fd
-    for czesc in czesci:
-        fd = os.open(czesc, FLAGI_KATALOGU, dir_fd=fd)
-        stos.callback(os.close, fd)
-    return fd
-
-
 def przemianuj_przez_wspolne_montowanie(zrodlo: Wpis, miejsce: Miejsce) -> bool:
-    """Przeniesienie między dwoma montowaniami wiązanymi jednego dysku (np. `/danaco-server` i osobno `/danaco-projects`): zwykłe
-    `renameat2` daje wtedy `EXDEV`, choć dane leżą na jednym dysku. Otwieram montowanie obejmujące oba katalogi, schodzę do ich
-    odpowiedników przez `openat` z `O_NOFOLLOW`, sprawdzam, że to te same katalogi co już otwarte (`samestat`), i dopiero wtedy
-    przemianowuję między nimi. Zwraca False, gdy takiego montowania nie ma albo coś się nie zgadza (wtedy zostaje kopia)."""
-    urzadzenie = zrodlo.st.st_dev
-    if os.fstat(miejsce.katalog.fd).st_dev != urzadzenie:
-        return False
-    montowania = _odczyt_montowan()
-    w_zrodle = _na_systemie_plikow(zrodlo.katalog.rzeczywista, urzadzenie, montowania)
-    w_celu = _na_systemie_plikow(miejsce.katalog.rzeczywista, urzadzenie, montowania)
-    if w_zrodle is None or w_celu is None:
-        return False
-    for dev, korzen, punkt in sorted(montowania, key=lambda m: len(m[1])):
-        podstawa = korzen.rstrip("/")
-        if dev != urzadzenie or not all(p == podstawa or p.startswith(podstawa + "/") for p in (w_zrodle, w_celu)):
-            continue
-        try:
-            with contextlib.ExitStack() as lokalny:
-                montowanie_fd = os.open(punkt, FLAGI_KATALOGU)
-                lokalny.callback(os.close, montowanie_fd)
-                if os.fstat(montowanie_fd).st_dev != urzadzenie:
-                    continue
-                zrodlowy = _zejdz(lokalny, montowanie_fd, [c for c in os.path.relpath(w_zrodle, podstawa or "/").split("/") if c != "."])
-                docelowy = _zejdz(lokalny, montowanie_fd, [c for c in os.path.relpath(w_celu, podstawa or "/").split("/") if c != "."])
-                if not (os.path.samestat(os.fstat(zrodlowy), os.fstat(zrodlo.katalog.fd)) and os.path.samestat(os.fstat(docelowy), os.fstat(miejsce.katalog.fd))):
-                    continue
-                przemianuj_bez_nadpisania(f"/proc/{os.getpid()}/fd/{zrodlowy}/{zrodlo.nazwa}", f"/proc/{os.getpid()}/fd/{docelowy}/{miejsce.nazwa}")
-                return True
-        except OSError as blad:
-            if blad.errno not in (errno.EXDEV, errno.ENOENT, errno.ELOOP, errno.ENOTDIR, errno.EACCES):
-                raise eksplorator._odmowa_systemu(blad, miejsce.sciezka) from blad
-    return False
+    """Przeniesienie między montowaniami wiązanymi jednego dysku: patrz `kosz_wpisy.przemianuj_przez_wspolne_montowanie`."""
+    return przemianuj_przez_wspolne_montowanie_katalogow(zrodlo.katalog.dostep(), zrodlo.nazwa, miejsce.katalog.dostep(), miejsce.nazwa)
 
 
 def _przenies_wpis(stos: contextlib.ExitStack, zrodlo: Wpis, miejsce: Miejsce, zasady: ZasadyKosza, termin: float) -> dict[str, Any]:
@@ -392,7 +354,7 @@ def kopiuj(parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korzen
         if miejsce.zamien:
             zastap_wskazany(miejsce, zasady, tymczasowy)
         try:
-            przemianuj_bez_nadpisania(tymczasowy, miejsce.dostep)
+            przemianuj_z_obejsciem_exdev(tymczasowy, miejsce.dostep)
         except OSError as blad:
             _usun_na_stale(tymczasowy, LIMIT_SPRZATANIA_S)
             raise eksplorator._odmowa_systemu(blad, miejsce.sciezka) from blad

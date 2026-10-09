@@ -44,6 +44,9 @@ LIMIT_SPRZATANIA_S = 60
 NAZWA_KATALOGU_ROBOCZEGO = ".danaco-diagnostic-robocze"
 TRYB_KATALOGU_ROBOCZEGO = 0o700
 FLAGI_KATALOGU_ROBOCZEGO = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+FLAGI_KATALOGU = os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+SYSTEMY_PLIKOW_BEZ_KATALOGU_ROBOCZEGO = frozenset({"tmpfs", "ramfs", "devtmpfs", "overlay"})
+PROBY_KATALOGU_ROBOCZEGO = 3
 ZAPAS_MIEJSCA_B = 1024 ** 3
 WIEK_DOMYSLNY_MIN = 1440
 OKRES_CZYSZCZENIA_S = 86400
@@ -287,19 +290,25 @@ def _lista_tekstow(wartosc: Any, maks: int) -> list[str]:
 
 # --- przywracanie ------------------------------------------------------------------------------------------------
 
-def _odczyt_montowan() -> list[tuple[int, str, str]]:
-    """(urządzenie, korzeń w systemie plików, punkt montowania) z /proc/self/mountinfo."""
+def _odczyt_montowan_z_typem() -> list[tuple[int, str, str, str]]:
+    """(urządzenie, korzeń w systemie plików, punkt montowania, typ systemu plików) z /proc/self/mountinfo."""
     wynik = []
     try:
         with open("/proc/self/mountinfo", encoding="utf-8", errors="replace") as plik:
             for wiersz in plik:
-                pola = wiersz.split(" - ")[0].split()
+                przed, _, po = wiersz.partition(" - ")
+                pola, dalej = przed.split(), po.split()
                 if len(pola) >= 5:
                     glowne, _, poboczne = pola[2].partition(":")
-                    wynik.append((os.makedev(int(glowne), int(poboczne)), _odkoduj_montowanie(pola[3]), _odkoduj_montowanie(pola[4])))
+                    wynik.append((os.makedev(int(glowne), int(poboczne)), _odkoduj_montowanie(pola[3]), _odkoduj_montowanie(pola[4]), dalej[0] if dalej else ""))
     except (OSError, ValueError):
         return []
     return wynik
+
+
+def _odczyt_montowan() -> list[tuple[int, str, str]]:
+    """(urządzenie, korzeń w systemie plików, punkt montowania) z /proc/self/mountinfo."""
+    return [(dev, korzen, punkt) for dev, korzen, punkt, _ in _odczyt_montowan_z_typem()]
 
 
 def _na_systemie_plikow(rzeczywisty: str, urzadzenie: int, montowania: list[tuple[int, str, str]]) -> str | None:
@@ -360,6 +369,63 @@ def przemianuj_bez_nadpisania(zrodlo: str, cel: str) -> None:
     os.rename(zrodlo, cel)
 
 
+def _zejdz(stos: contextlib.ExitStack, korzen_fd: int, czesci: list[str]) -> int:
+    """Schodzi z `korzen_fd` do podkatalogu przez `openat` z `O_NOFOLLOW` na każdym członie; deskryptory zamyka `stos`."""
+    fd = korzen_fd
+    for czesc in czesci:
+        fd = os.open(czesc, FLAGI_KATALOGU, dir_fd=fd)
+        stos.callback(os.close, fd)
+    return fd
+
+
+def przemianuj_przez_wspolne_montowanie(katalog_zrodla: str, nazwa_zrodla: str, katalog_celu: str, nazwa_celu: str) -> bool:
+    """Przemianowanie między dwoma montowaniami jednego dysku (wiązanymi, np. `/danaco-server` i osobno `/danaco-projects`): zwykłe
+    `renameat2` daje wtedy `EXDEV`. Otwieram montowanie obejmujące oba katalogi (`O_PATH`), schodzę do ich odpowiedników przez
+    `openat` z `O_NOFOLLOW`, sprawdzam `samestat` z katalogami podanymi (mogą być ścieżkami przez deskryptory) i dopiero wtedy
+    przemianowuję. Zwraca False, gdy takiego montowania nie ma albo coś się nie zgadza."""
+    try:
+        st_zrodla, st_celu = os.stat(katalog_zrodla), os.stat(katalog_celu)
+    except OSError:
+        return False
+    urzadzenie = st_zrodla.st_dev
+    if st_celu.st_dev != urzadzenie:
+        return False
+    montowania = _odczyt_montowan()
+    w_zrodle = _na_systemie_plikow(os.path.realpath(katalog_zrodla), urzadzenie, montowania)
+    w_celu = _na_systemie_plikow(os.path.realpath(katalog_celu), urzadzenie, montowania)
+    if w_zrodle is None or w_celu is None:
+        return False
+    for dev, korzen, punkt in sorted(montowania, key=lambda m: len(m[1])):
+        podstawa = korzen.rstrip("/")
+        if dev != urzadzenie or not all(p == podstawa or p.startswith(podstawa + "/") for p in (w_zrodle, w_celu)):
+            continue
+        try:
+            with contextlib.ExitStack() as lokalny:
+                montowanie_fd = os.open(punkt, FLAGI_KATALOGU)
+                lokalny.callback(os.close, montowanie_fd)
+                if os.fstat(montowanie_fd).st_dev != urzadzenie:
+                    continue
+                zrodlowy = _zejdz(lokalny, montowanie_fd, [c for c in os.path.relpath(w_zrodle, podstawa or "/").split("/") if c != "."])
+                docelowy = _zejdz(lokalny, montowanie_fd, [c for c in os.path.relpath(w_celu, podstawa or "/").split("/") if c != "."])
+                if not (os.path.samestat(os.fstat(zrodlowy), st_zrodla) and os.path.samestat(os.fstat(docelowy), st_celu)):
+                    continue
+                przemianuj_bez_nadpisania(f"/proc/{os.getpid()}/fd/{zrodlowy}/{nazwa_zrodla}", f"/proc/{os.getpid()}/fd/{docelowy}/{nazwa_celu}")
+                return True
+        except OSError as blad:
+            if blad.errno not in (errno.EXDEV, errno.ENOENT, errno.ELOOP, errno.ENOTDIR, errno.EACCES):
+                raise
+    return False
+
+
+def przemianuj_z_obejsciem_exdev(zrodlo: str, cel: str) -> None:
+    """`przemianuj_bez_nadpisania`, a przy `EXDEV` (kopia w katalogu roboczym na innym montowaniu niż cel) przez wspólne montowanie."""
+    try:
+        przemianuj_bez_nadpisania(zrodlo, cel)
+    except OSError as blad:
+        if blad.errno != errno.EXDEV or not przemianuj_przez_wspolne_montowanie(os.path.dirname(zrodlo), os.path.basename(zrodlo), os.path.dirname(cel), os.path.basename(cel)):
+            raise
+
+
 def _odcisk(sciezka: str, termin: float | None = None) -> tuple[int, int]:
     """(liczba elementów, suma rozmiarów plików) drzewa; służy do wykrycia niepełnej kopii. Po `termin` (czas `time.monotonic()`)
     przerywa przez `TimeoutError`."""
@@ -388,50 +454,86 @@ def _usun_na_stale(sciezka: str, limit_s: float = LIMIT_USUWANIA_S) -> None:
         _uruchom(["/usr/bin/rm", "-rf", "--", sciezka], limit_s)
 
 
-def _punkt_montowania_katalogu(rzeczywisty: str, urzadzenie: int) -> str | None:
-    """Punkt montowania, na którym leży `rzeczywisty` (najgłębszy z tego samego urządzenia), albo None."""
-    wybrany: str | None = None
-    for dev, _, punkt in _odczyt_montowan():
-        if dev == urzadzenie and (rzeczywisty == punkt or rzeczywisty.startswith(punkt.rstrip("/") + "/")) and (wybrany is None or len(punkt) >= len(wybrany)):
-            wybrany = punkt
-    return wybrany
+def _korzen_systemu_plikow(rzeczywisty: str, urzadzenie: int) -> str | None:
+    """Punkt montowania, w którym leży korzeń systemu plików urządzenia (korzeń w mountinfo to `/`), albo None. Katalog roboczy
+    nie powstaje w montowaniu wiązanym (np. w katalogu `_data` wolumenu Dockera), na systemie plików `/` ani na systemach w pamięci
+    (tmpfs). Gdy korzeń jest zamontowany kilka razy, wybieram ten, który zawiera `rzeczywisty`, a w razie braku najkrótszy punkt."""
+    try:
+        if urzadzenie == os.stat("/").st_dev:
+            return None
+    except OSError:
+        return None
+    punkty = [punkt for dev, korzen, punkt, typ in _odczyt_montowan_z_typem()
+              if dev == urzadzenie and korzen == "/" and typ not in SYSTEMY_PLIKOW_BEZ_KATALOGU_ROBOCZEGO]
+    zawierajace = [p for p in punkty if rzeczywisty == p or rzeczywisty.startswith(p.rstrip("/") + "/")]
+    if zawierajace:
+        return max(zawierajace, key=len)
+    return min(punkty, key=len) if punkty else None
+
+
+def _sprzatnij_katalog_roboczy(punkt_fd: int) -> None:
+    """Usuwa pusty katalog roboczy po operacji; niepusty (inna operacja trwa albo zostały pozostałości) i już usunięty zostają."""
+    try:
+        os.rmdir(NAZWA_KATALOGU_ROBOCZEGO, dir_fd=punkt_fd)
+    except OSError:
+        # Sprzątanie jest dodatkiem do udanej operacji (ENOTEMPTY, ENOENT, brak praw): jego błąd nie może jej unieważnić.
+        return
 
 
 def prywatny_katalog_roboczy(stos: contextlib.ExitStack, katalog_docelowy: str) -> str | None:
-    """Prywatny katalog roboczy (`<punkt montowania>/.danaco-diagnostic-robocze`, 0700, właściciel proces) na tym samym montowaniu co
-    `katalog_docelowy`; zwraca ścieżkę przez otwarty deskryptor (zamykany ze `stos`) albo None, gdy nie da się go bezpiecznie
-    mieć. Kopia powstaje tu, a nie w katalogu docelowym, bo tam konto z zapisem mogłoby w trakcie `cp` podmienić katalog
-    tymczasowy na dowiązanie. Katalog, który istnieje, ale nie jest naszym katalogiem 0700 (albo jest dowiązaniem), nie jest używany."""
+    """Prywatny katalog roboczy (`<korzeń systemu plików>/.danaco-diagnostic-robocze`, 0700, właściciel proces) na tym samym systemie
+    plików co `katalog_docelowy`; zwraca ścieżkę przez otwarty deskryptor albo None, gdy nie da się go bezpiecznie mieć. Pusty
+    katalog jest usuwany przy zamknięciu `stos`. Kopia powstaje tu, a nie w katalogu docelowym, bo tam konto z zapisem mogłoby w
+    trakcie `cp` podmienić katalog tymczasowy na dowiązanie. Nie powstaje w korzeniu zapisywalnym dla innych kont (np. /tmp),
+    a istniejący katalog, który jest dowiązaniem albo ma inne prawa lub właściciela, nie jest używany."""
     try:
         rzeczywisty = os.path.realpath(katalog_docelowy)
         urzadzenie = os.stat(rzeczywisty).st_dev
-        punkt = _punkt_montowania_katalogu(rzeczywisty, urzadzenie)
+        punkt = _korzen_systemu_plikow(rzeczywisty, urzadzenie)
         if punkt is None:
             return None
-        with contextlib.ExitStack() as lokalny:
-            punkt_fd = os.open(punkt, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
-            lokalny.callback(os.close, punkt_fd)
-            if os.fstat(punkt_fd).st_dev != urzadzenie:
-                return None
-            with contextlib.suppress(FileExistsError):
-                os.mkdir(NAZWA_KATALOGU_ROBOCZEGO, TRYB_KATALOGU_ROBOCZEGO, dir_fd=punkt_fd)
-            roboczy_fd = os.open(NAZWA_KATALOGU_ROBOCZEGO, FLAGI_KATALOGU_ROBOCZEGO, dir_fd=punkt_fd)
-            st = os.fstat(roboczy_fd)
-            if st.st_uid != os.geteuid() or stat.S_IMODE(st.st_mode) != TRYB_KATALOGU_ROBOCZEGO or st.st_dev != urzadzenie:
-                os.close(roboczy_fd)
-                return None
-            stos.callback(os.close, roboczy_fd)
-            return f"/proc/{os.getpid()}/fd/{roboczy_fd}"
+        for _ in range(PROBY_KATALOGU_ROBOCZEGO):
+            with contextlib.ExitStack() as lokalny:
+                punkt_fd = os.open(punkt, FLAGI_KATALOGU)
+                lokalny.callback(os.close, punkt_fd)
+                st_korzenia = os.fstat(punkt_fd)
+                if st_korzenia.st_dev != urzadzenie or st_korzenia.st_uid not in (0, os.geteuid()) or st_korzenia.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+                    return None
+                with contextlib.suppress(FileExistsError):
+                    os.mkdir(NAZWA_KATALOGU_ROBOCZEGO, TRYB_KATALOGU_ROBOCZEGO, dir_fd=punkt_fd)
+                try:
+                    roboczy_fd = os.open(NAZWA_KATALOGU_ROBOCZEGO, FLAGI_KATALOGU_ROBOCZEGO, dir_fd=punkt_fd)
+                except FileNotFoundError:
+                    continue  # inna operacja usunęła pusty katalog między założeniem a otwarciem
+                st = os.fstat(roboczy_fd)
+                if st.st_uid != os.geteuid() or stat.S_IMODE(st.st_mode) != TRYB_KATALOGU_ROBOCZEGO or st.st_dev != urzadzenie:
+                    os.close(roboczy_fd)
+                    return None
+                # Zamykanie `stos` od końca: usunięcie pustego katalogu, zamknięcie jego deskryptora, zamknięcie deskryptora korzenia.
+                korzen_dla_stosu = os.dup(punkt_fd)
+                stos.callback(os.close, korzen_dla_stosu)
+                stos.callback(os.close, roboczy_fd)
+                stos.callback(_sprzatnij_katalog_roboczy, korzen_dla_stosu)
+                return f"/proc/{os.getpid()}/fd/{roboczy_fd}"
     except OSError:
         return None
+    return None
+
+
+def _katalogi_do_sprawdzenia(rzeczywisty: str) -> list[str]:
+    katalogi = [rzeczywisty]
+    while katalogi[-1] != "/":
+        katalogi.append(os.path.dirname(katalogi[-1]))
+    return katalogi
 
 
 def _wymagaj_zapisu_tylko_dla_wlasciciela(katalog_docelowy: str, opis: str) -> None:
-    """Bez prywatnego katalogu roboczego kopia powstaje w katalogu docelowym, co jest bezpieczne tylko wtedy, gdy nikt poza
-    kontem procesu nie może w nim zapisywać."""
-    st = os.stat(katalog_docelowy)
-    if st.st_uid != os.geteuid() or st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
-        raise BladPliku("katalog-niebezpieczny", f"Nie można bezpiecznie skopiować do {opis}: katalog jest zapisywalny dla innych kont, a na tym dysku nie da się założyć prywatnego katalogu roboczego.")
+    """Bez prywatnego katalogu roboczego kopia powstaje w katalogu docelowym, co jest bezpieczne tylko wtedy, gdy ani on, ani żaden
+    jego przodek nie jest zapisywalny dla nikogo poza kontem procesu i rootem (przodek mógłby zostać podmieniony)."""
+    for katalog in _katalogi_do_sprawdzenia(os.path.realpath(katalog_docelowy)):
+        st = os.stat(katalog)
+        if st.st_uid not in (0, os.geteuid()) or st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            raise BladPliku("katalog-niebezpieczny", f"Nie można bezpiecznie skopiować do {opis}: ten katalog albo jego nadrzędny {katalog} jest zapisywalny dla innych kont, a na tym dysku nie ma prywatnego katalogu roboczego.")
 
 
 def skopiuj_obok(zrodlo: str, katalog_docelowy: str, nazwa: str, *, czynnosc: str, prefiks: str, zniknelo: Callable[[], BladPliku],
@@ -567,7 +669,7 @@ def _przywroc_wpis(wpis: Wpis, konflikt: str, zasady: ZasadyKosza, korzenie: lis
     if zamiana:
         zastap_obecny(cel, zasady, tymczasowy)
     try:
-        przemianuj_bez_nadpisania(zrodlo_ruchu, cel_ruchu)
+        (przemianuj_z_obejsciem_exdev if tymczasowy is not None else przemianuj_bez_nadpisania)(zrodlo_ruchu, cel_ruchu)
     except OSError as blad:
         if tymczasowy is not None:
             _usun_na_stale(tymczasowy)
@@ -591,7 +693,7 @@ def _przywroc_kopiujac(wpis: Wpis, cel: str, stos: contextlib.ExitStack) -> dict
     """Droga awaryjna: przemianowanie zgłosiło EXDEV mimo wspólnego dysku, więc wpis jest kopiowany."""
     tymczasowy = _skopiuj(wpis, os.path.dirname(cel), os.path.basename(cel), stos)
     try:
-        przemianuj_bez_nadpisania(tymczasowy, cel)
+        przemianuj_z_obejsciem_exdev(tymczasowy, cel)
     except OSError as blad:
         _usun_na_stale(tymczasowy)
         raise eksplorator._odmowa_systemu(blad, cel) from blad

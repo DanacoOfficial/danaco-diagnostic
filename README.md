@@ -754,15 +754,21 @@ odczyty właściwości i konflikty nazw nie są zapisywane.
   dopiero wtedy przemianowuje (ten sam i-węzeł, bez kopiowania). Gdy takiego montowania nie ma albo coś się nie zgadza, a także na inny
   dysk, przeniesienie to kopia z porównaniem drzewa i dopiero potem usunięcie źródła (rozbieżność przerywa bez kasowania).
 - Kopiowanie (`cp -a --reflink=auto --one-file-system`, więc zawartość innych montowań wewnątrz katalogu nie jest kopiowana), przeniesienie
-  na inny dysk i przywracanie z kosza kopiują do prywatnego katalogu roboczego `<punkt montowania>/.danaco-diagnostic-robocze` (0700,
-  właściciel proces, zakładany przez deskryptor na tym samym montowaniu co katalog docelowy; istniejący katalog, który jest dowiązaniem,
-  ma inne prawa albo innego właściciela, nie jest używany). Kopia leży więc poza katalogiem docelowym, do którego mogą zapisywać inne konta
-  i w którym podmieniłyby w trakcie `cp` katalog tymczasowy na dowiązanie. Po kopii sprawdzany jest jej typ, zdejmowane są SUID i SGID
-  (każdy błąd, także `ELOOP`, przerywa operację i usuwa kopię), a dopiero potem następuje `renameat2` przez deskryptory do celu. Gdy
-  prywatnego katalogu nie da się założyć (np. system plików tylko do odczytu), kopia powstaje w katalogu docelowym, ale tylko jeśli zapis
-  do niego ma wyłącznie konto procesu; inaczej odmowa `katalog-niebezpieczny`. Katalog roboczy zostaje pusty na każdym montowaniu, na którym
-  kopiowano (na dysku systemowym `/` także); kopie z przerwanych operacji są usuwane od razu, a przy zabiciu procesu zostają w nim do
-  ręcznego usunięcia. Limit czasu 30 min, miejsce sprawdzane z zapasem 1 GiB.
+  na inny dysk i przywracanie z kosza kopiują do prywatnego katalogu roboczego `.danaco-diagnostic-robocze` (0700, właściciel proces,
+  zakładany przez deskryptor). Kopia leży więc poza katalogiem docelowym, do którego mogą zapisywać inne konta i w którym podmieniłyby
+  w trakcie `cp` katalog tymczasowy na dowiązanie. Po kopii sprawdzany jest jej typ, zdejmowane są SUID i SGID (każdy błąd, także `ELOOP`,
+  przerywa operację i usuwa kopię), a dopiero potem następuje `renameat2` przez deskryptory do celu (między montowaniami jednego dysku
+  przez wspólne montowanie, jak przy przeniesieniu). Katalog roboczy:
+  - **gdzie:** w korzeniu systemu plików celu, czyli w montowaniu, którego korzeń w mountinfo to `/` danego urządzenia (np. `/danaco-server`,
+    `/danaco-nexus`), a nie w montowaniu wiązanym (katalogi `_data` wolumenów Dockera, `/danaco-projects` itp.); gdy korzeń jest
+    zamontowany kilka razy, wybierany jest ten zawierający cel;
+  - **kiedy znika:** po zakończeniu operacji (udanej i nieudanej) program usuwa go, jeśli jest pusty (`rmdir` względem deskryptora korzenia);
+    niepusty (trwa inna operacja albo zostały pozostałości po zabitym procesie) zostaje do ręcznego usunięcia;
+  - **kiedy nie powstaje:** na systemie plików `/` (dysk systemowy), na tmpfs, ramfs i overlay, w korzeniu zapisywalnym dla grupy lub
+    innych kont (np. `/tmp`, `/var/tmp`) ani gdy istniejący `.danaco-diagnostic-robocze` jest dowiązaniem, ma inne prawa niż 0700
+    albo innego właściciela. Wtedy kopia powstaje wprost w katalogu docelowym, ale tylko jeśli ani on, ani żaden jego przodek nie jest
+    zapisywalny dla nikogo poza rootem i kontem procesu; inaczej odmowa `katalog-niebezpieczny`.
+  Limit czasu kopiowania 30 min, miejsce sprawdzane z zapasem 1 GiB.
 - „Zastąp” (`zamien`) zostaje oparte na ścieżce nazwanej: nakładka rm ocenia, czy wpis trafi do kosza, po ścieżce, więc program tuż przed
   wysłaniem obecnego wpisu do kosza sprawdza, że ścieżka katalogu nadal prowadzi do otwartego katalogu (`plik-zmieniony` w razie różnicy).
   Wąskie okno między tym sprawdzeniem a `rm` zostaje i jest zaakceptowane; sama kopia i jej przemianowanie na miejsce idą przez deskryptory.

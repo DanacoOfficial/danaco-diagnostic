@@ -407,6 +407,10 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
   kopia w prywatnym katalogu roboczym 0700 na montowaniu celu, wspólne `skopiuj_obok` także dla przywracania z kosza); błędy zdejmowania
   SUID/SGID przerywają operację; przywrócone przemianowanie przez wspólne montowanie dla montowań wiązanych jednego dysku (na
   deskryptorach). Próby na żywo jako root na własnych plikach i własnych montowaniach `bind` w `$TMPDIR`, po próbach posprzątane.
+- Trzecia weryfikacja (09.10.2026): katalog roboczy kopii powstaje tylko w korzeniu systemu plików (nie w montowaniu wiązanym, nie na `/`
+  ani tmpfs, nie w korzeniu zapisywalnym dla innych), jest usuwany po operacji, gdy pusty, a przemianowanie kopii do celu na innym montowaniu
+  idzie przez wspólne montowanie (`przemianuj_z_obejsciem_exdev`). Bez katalogu roboczego kopia wprost do celu tylko przy celu i
+  przodkach niezapisywalnych dla innych (inaczej `katalog-niebezpieczny`).
 - Miejsce na „Otwórz terminal tutaj” (osobna gałąź): zakładka Operacje składa się z listy funkcji sekcji (`SEKCJE_OPERACJI_WL`), więc nowa
   sekcja to jedna funkcja dopisana do listy; przycisku nie ma, dopóki terminal nie istnieje.
 
