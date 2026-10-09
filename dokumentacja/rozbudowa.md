@@ -791,3 +791,27 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   Do zrobienia poza tą gałęzią (decyzje właściciela): brama Caddy (`danaco-serwer-config`) potrzebuje limitu treści co najmniej 5 MB dla `/api/asystent/plik`
   (bez niego pliki powyżej 64 KB są odrzucane); instalator dopisuje pole `asystent` do żywych ustawień przy wydaniu (nic nie zmieniano w żywych ustawieniach);
   znaczące dla wydania: kod asystenta działa na koncie `admin`, więc zmiany w jego uprawnieniach to zmiana ustawienia `asystent.uzytkownik`.
+- 09.10.2026, funkcja „Aktualizacja aplikacji” (gałąź `funkcja-aktualizacja-aplikacji`): zainstalowana aplikacja sama przechodzi na każde wydanie.
+  Przyczyna: serwer i service worker nie trzymają niczego w pamięci podręcznej (`no-store`, `fetch` zawsze z sieci), więc pełne otwarcie ładowało
+  najnowszą wersję, ale zainstalowana aplikacja nie jest zamykana przez system, a strona jest aplikacją jednostronicową, która odpytywała
+  `/api/stan` i nigdy się nie przeładowywała; do tego rejestracja service workera bez `updateViaCache` i bez `registration.update()`.
+  Zrobione: (1) `strona.wygeneruj` wpisuje wersję programu (`wersja_programu()`, ten sam skrót co w stopce i service workerze) w `WERSJA_STRONY`
+  przed liczeniem skrótu skryptu dla polityki treści; (2) strona porównuje ją z `wersja_programu` z `GET /api/zdrowie` usługi, z której
+  pochodzi (nie z `app.adres`, żeby wydanie rozłożone w czasie na dwa serwery nie dawało pętli), co 30 s w pętli odświeżania i od razu przy
+  `visibilitychange` (widoczna), `pageshow` z `persisted` oraz `focus` (odstęp 2 s); (3) bezpieczny moment: przeładowanie nie następuje przy
+  niezapisanym pliku, otwartym `dialog`, wysyłaniu i innych trwających operacjach, działającym terminalu, odpowiedzi lub rozmowie głosowej
+  asystenta, otwartym panelu asystenta z rozmową ani przy pisaniu w polu; wtedy komunikat „Jest nowa wersja programu” z „Odśwież teraz”, a po
+  zakończeniu czynności (sprawdzanie co 1 s, 1 s spokoju po ostatnim dotknięciu) przeładowanie `location.reload()` z zachowanym `#/…`;
+  (4) pętla: jedna samoczynna próba na wersję (`sessionStorage`), potem tylko komunikat; `controllerchange` wywołuje wyłącznie sprawdzenie
+  wersji, nigdy przeładowania; bez `sessionStorage` strona nie przeładowuje się sama; (5) service worker rejestrowany z `updateViaCache: "none"`
+  i odświeżany (`registration.update()`) przy powrocie na pierwszy plan i wykryciu nowej wersji; (6) subskrypcja push należy do rejestracji
+  (zakres `/`), więc przeładowanie i nowy skrypt jej nie ruszają (test: po aktualizacji ta sama subskrypcja i to samo urządzenie na liście);
+  zainstalowana aplikacja (tryb `standalone`), która nie ma urządzenia na liście usługi i nie ma zablokowanych powiadomień, raz na uruchomienie
+  pyta „Włączyć powiadomienia o alarmach na tym urządzeniu?”; „Nie teraz” zapisuje odmowę w `localStorage`, a zdarzenie `appinstalled` ją czyści.
+  Pułapki: wersje to skróty bez porządku, więc „nowsza” znaczy „inna” (cofnięcie wydania też przeładowuje); strona z `file://` i wersja
+  „nieznana” (brak pliku `WERSJA`) nie sprawdzają wersji; komunikat leży pod otwartym `dialog` (warstwa najwyższa), ale po zamknięciu okna
+  przeładowanie następuje od razu. Testy: `testy/przegladarka/aktualizacja.cjs` (uruchamia `test_aktualizacja_przegladarka.py`).
+  Poprawki po weryfikacji (09.10, po scaleniu z przebudowanym asystentem): warunek blokady dopasowany do nowego asystenta (pasek zamiast znaczka,
+  rozmowa głosowa `glos.aktywna`, czytanie odpowiedzi, dyktowanie, niewysłane załączniki, niewysłane pytanie w polu paska lub panelu także bez fokusu);
+  komunikat o nowej wersji nie znika w sekundzie po dotknięciu (znikał spod palca między `pointerdown` a `click`). Limit rozmiaru strony w teście
+  podniesiony z 1,5 do 1,55 MB: po scaleniu strona ma ok. 1,503 MB (main 1,493 MB, funkcja dodaje ok. 10 KB).

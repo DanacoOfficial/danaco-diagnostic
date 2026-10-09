@@ -7,6 +7,7 @@ import math
 import re
 from pathlib import Path
 
+from . import wersja_programu
 from .pliki import zapisz_atomowo
 
 NAZWA_SZABLONU = Path("szablon") / "index.html"
@@ -17,6 +18,8 @@ WZORZEC_PROGRAMU = re.compile(r'<script id="program">(.*?)</script>', re.DOTALL)
 WZORZEC_STYLU = re.compile(r"<style>(.*?)</style>", re.DOTALL)
 WZORZEC_POLITYKI = re.compile(r'(<meta http-equiv="Content-Security-Policy" id="polityka-tresci" content=")([^"]*)(">)')
 WZORZEC_ADRESU = re.compile(r"^https?://([A-Za-z0-9.\-]+|\[[0-9A-Fa-f:]+\])(:[0-9]{1,5})?$")
+ZNACZNIK_WERSJI = "{{WERSJA}}"
+WZORZEC_WERSJI = re.compile(r"[A-Za-z0-9._-]{1,64}")
 WZORZEC_ZASOBU = re.compile(r"zasob:([a-z0-9-]+\.(woff2|png))")
 KATALOG_ZASOBOW = "zasoby"
 NAZWA_PAKIETU_EDYTORA = Path("edytor") / "edytor.js"
@@ -127,12 +130,18 @@ def _jedno_dopasowanie(wzorzec, tekst, opis):
     return dopasowania[0]
 
 
-def wygeneruj(stan, sciezka_szablonu):
-    """Zwraca treść index.html: szablon z zasobami jako data:, osadzonym stanem zbiorczym i polityką treści.
+def _wersja_do_skryptu(wersja):
+    """Wersja trafia do tekstu w cudzysłowie w skrypcie strony, więc tylko znaki skrótu wydania; inaczej „nieznana”."""
+    return wersja if WZORZEC_WERSJI.fullmatch(wersja) else "nieznana"
 
-    Zasoby są wstawiane przed liczeniem skrótu stylu, bo kroje leżą w arkuszu stylów."""
+
+def wygeneruj(stan, sciezka_szablonu, wersja=None):
+    """Zwraca treść index.html: szablon z zasobami jako data:, osadzonym stanem zbiorczym, wersją programu i polityką treści.
+
+    Zasoby i wersja są wstawiane przed liczeniem skrótów skryptu i stylu, bo leżą w skrypcie i w arkuszu stylów."""
     sciezka = Path(sciezka_szablonu)
     tekst = wstaw_zasoby(sciezka.read_text(encoding="utf-8"), sciezka.parent / KATALOG_ZASOBOW)
+    tekst = tekst.replace(ZNACZNIK_WERSJI, _wersja_do_skryptu(wersja_programu() if wersja is None else wersja))
     miejsce = _jedno_dopasowanie(MIEJSCE_NA_STAN, tekst, "element ze stanem początkowym")
     program = _jedno_dopasowanie(WZORZEC_PROGRAMU, tekst, "skrypt programu")
     styl = _jedno_dopasowanie(WZORZEC_STYLU, tekst, "arkusz stylów")

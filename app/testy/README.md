@@ -28,6 +28,7 @@ Konto `admin` i weryfikacja przed commitem: `cd <danaco-diagnostic>/app && /usr/
 | `test_terminal.py`, `test_terminal_api.py`, `test_terminal_przegladarka.py` | terminal: prawdziwe PTY z powłoką próbną (wejście, wyjście, rozmiar, wznawianie, limity, wylogowanie, bezczynność, rozłączenie, sprzątanie procesów), trasy API i scenariusze Chromium | admin | tak |
 | `dane/` | dane próbne (szablon strony używany w testach usługi) — opis w `dane/README.md` | admin | tak |
 | `pomiar/` | scenariusze skryptu pomiaru czasu na stronie w przeglądarce (Playwright) — opis w `pomiar/README.md` | admin | tak |
+| `test_aktualizacja_przegladarka.py` | samoczynna aktualizacja strony i propozycja powiadomień w Chromium (scenariusze `przegladarka/aktualizacja.cjs`, wolny, tylko z `DANACO_TESTY_PRZEGLADARKA=1`) | admin | tak |
 | `przegladarka/` | scenariusze testu strony w przeglądarce (Playwright), w tym makieta „sprawdź dostęp” `dostep-probny.json` — opis w `przegladarka/README.md` | admin | tak |
 | `e2e/` | test od początku do końca na prawdziwych serwerach (przedsionek) — opis w `e2e/README.md` | admin | tak |
 
