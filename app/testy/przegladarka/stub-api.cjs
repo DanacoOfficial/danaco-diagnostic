@@ -782,10 +782,14 @@ http.createServer((zadanie, wynik) => {
       return wynik.end("zawartosc");
     }
     if (zadanie.method === "GET" && (zadanie.url === "/" || zadanie.url in PLIKI_APLIKACJI)) {
-      const [zrodlo, typ] = zadanie.url === "/" ? [path.join(path.dirname(process.argv[3]), "zywa.html"), "text/html; charset=utf-8"]
+      const [zrodlo, typ] = zadanie.url === "/" ? [path.join(path.dirname(process.argv[3]), scenariusz.plik_strony || "zywa.html"), "text/html; charset=utf-8"]
         : [path.join(KATALOG_APLIKACJI, PLIKI_APLIKACJI[zadanie.url][0]), PLIKI_APLIKACJI[zadanie.url][1]];
+      licznik.pobrania = licznik.pobrania || {};
+      licznik.pobrania[zadanie.url] = (licznik.pobrania[zadanie.url] || 0) + 1;
       wynik.writeHead(200, { "Content-Type": typ, "Cache-Control": "no-store" });
-      return wynik.end(fs.readFileSync(zrodlo));
+      const tresc = fs.readFileSync(zrodlo);
+      // Jak w usłudze: wersja programu wpisana w skrypt zmienia jego bajty, więc przeglądarka instaluje go na nowo.
+      return wynik.end(zadanie.url === "/service-worker.js" ? tresc.toString("utf8").replace("{{WERSJA}}", scenariusz.wersja || "stub") : tresc);
     }
     if (zadanie.method === "GET" && zadanie.url === "/edytor.js") {
       licznik.pakietEdytora = (licznik.pakietEdytora || 0) + 1;
@@ -829,7 +833,8 @@ http.createServer((zadanie, wynik) => {
       case "/_licznik":
         return odpowiedz(zadanie, wynik, 200, licznik);
       case "/api/zdrowie":
-        return odpowiedz(zadanie, wynik, 200, { ok: true, serwer: "danaco-nexus", wersja_programu: "stub", wersja_kontraktu: 1, akcje_mozliwe: true, akcje_powod: null });
+        licznik.zdrowie = (licznik.zdrowie || 0) + 1;
+        return odpowiedz(zadanie, wynik, 200, { ok: true, serwer: "danaco-nexus", wersja_programu: scenariusz.wersja || "stub", wersja_kontraktu: 1, akcje_mozliwe: true, akcje_powod: null });
       case "/api/stan":
         licznik.stan += 1;
         licznik.autoryzacja = zadanie.headers.authorization || null;

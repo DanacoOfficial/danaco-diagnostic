@@ -14,7 +14,7 @@ testy (`testy/test_serwer.py`, `testy/test_service_worker.py`, scenariusz przegl
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
 | `manifest.webmanifest` | nazwa „Danaco Diagnostyka”, tryb `standalone`, adres startowy, kolory jasnego motywu, ikony | admin | tak |
-| `service-worker.js` | service worker: tylko push, kliknięcie w powiadomienie i strona „Brak połączenia”; bez pamięci podręcznej; w pierwszym wierszu wersja programu wstawiana przy podawaniu | admin | tak |
+| `service-worker.js` | service worker: tylko push, kliknięcie w powiadomienie i strona „Brak połączenia”; bez pamięci podręcznej; w pierwszym wierszu wersja programu wstawiana przy podawaniu, więc każde wydanie zmienia jego bajty; strona rejestruje go z `updateViaCache: "none"` i odświeża przy powrocie na pierwszy plan | admin | tak |
 | `ikony/` | ikony PNG i ich źródła SVG (opis: `ikony/README.md`) | admin | tak |
 
 ## Sprzątanie
