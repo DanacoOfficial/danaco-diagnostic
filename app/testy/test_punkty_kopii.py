@@ -335,6 +335,14 @@ class TestOchronyPunktu(PodstawaPunktow):
         self.assertTrue(os.path.islink(self.cel / "wyjscie"))
         self.assertEqual(wynik["status"], "skopiowano")
 
+    def test_zmiana_przez_dowiazanie_spoza_punktu_jest_odrzucona(self) -> None:
+        os.symlink(self.wolumin, self.katalog / "skrot-do-kopii")
+        plik = self.k + "/skrot-do-kopii/etc/konfiguracja.conf"
+        self.assertEqual(self.kod(self.wykonaj, "usun", {"sciezka": plik}), "kopia-tylko-odczyt")
+        self.assertEqual(self.kod(self.wykonaj, "zapisz", {"sciezka": plik}), "kopia-tylko-odczyt")
+        self.assertEqual(self.kod(self.wykonaj, "kopiuj", {"sciezka": self.k + "/zrodlo/plik.txt", "katalog": self.k + "/skrot-do-kopii/etc"}), "kopia-tylko-odczyt")
+        self.assertEqual(sorted(os.listdir(self.wolumin + "/etc")), ["konfiguracja.conf", "tylko-w-kopii.txt"])
+
     def test_po_odmontowaniu_sciezki_w_punkcie_sa_odrzucane(self) -> None:
         punkty_kopii.odmontuj(self.miejsca)
         self.assertEqual(self.kod(self.wykonaj, "lista", {"sciezka": self.wolumin}), "punkt-niezamontowany")
@@ -440,6 +448,26 @@ class TestPrzywracania(PodstawaPunktow):
             self.assertFalse((self.docelowy / "konfiguracja.conf").exists())
             self.assertEqual(self.kod(self.przywroc, potwierdzam_plik_krytyczny="sshd"), "plik-krytyczny")
             self.assertEqual(self.przywroc(potwierdzam_plik_krytyczny="fstab")["status"], "przywrocono")
+
+    def test_plik_krytyczny_pod_nowa_nazwa_tez_wymaga_potwierdzenia(self) -> None:
+        # Nowa nazwa w sudoers.d albo sshd_config.d/*.conf jest wczytywana tak samo jak stara.
+        (self.docelowy / "konfiguracja.conf").write_text("obecna\n", encoding="utf-8")
+        with mock.patch.object(eksplorator, "rodzaj_pliku_krytycznego", return_value="sshd"):
+            self.assertEqual(self.kod(self.przywroc, konflikt="nowa-nazwa"), "plik-krytyczny")
+            self.assertEqual(sorted(os.listdir(self.docelowy)), ["konfiguracja.conf"])
+            self.assertEqual(self.przywroc(konflikt="nowa-nazwa", potwierdzam_plik_krytyczny="sshd")["status"], "przywrocono")
+
+    def test_katalog_z_plikiem_krytycznym_wymaga_potwierdzenia(self) -> None:
+        for cel, rodzaj in (("/etc/ssh/sshd_config.d", "sshd"), ("/etc/systemd/system", "systemd"), ("/etc", "sudoers"), ("/etc/caddy", "caddy")):
+            with self.subTest(cel=cel):
+                self.assertEqual(punkty_kopii.rodzaj_krytyczny(cel, katalog=True), rodzaj)
+        self.assertIsNone(punkty_kopii.rodzaj_krytyczny("/etc/ssh/sshd_config.d", katalog=False))
+        self.assertIsNone(punkty_kopii.rodzaj_krytyczny("/var/www", katalog=True))
+        with mock.patch.object(punkty_kopii, "rodzaj_krytyczny", side_effect=lambda cel, katalog: "systemd" if katalog else None):
+            parametry = {"sciezka": str(self.wolumin / "etc"), "katalog": str(self.docelowy)}
+            self.assertEqual(self.wykonaj("punkt-przywroc-podglad", parametry)["krytyczny"], "systemd")
+            self.assertEqual(self.kod(self.wykonaj, "punkt-przywroc", parametry), "plik-krytyczny")
+            self.assertFalse((self.docelowy / "etc").exists())
 
     def test_katalog_przywracany_w_calosci(self) -> None:
         wynik = self.wykonaj("punkt-przywroc", {"sciezka": str(self.wolumin / "etc"), "katalog": str(self.docelowy)})
@@ -579,7 +607,10 @@ class TestStanuBezMontowania(PodstawaPunktow):
 class TestPetliUslugi(PodstawaPunktow):
     def usluga(self):
         from types import SimpleNamespace
-        return SimpleNamespace(ustawienia=self.ustawienia, pliki=mock.Mock())
+        from danaco_diagnostic.usluga import Usluga
+        usluga = SimpleNamespace(ustawienia=self.ustawienia, pliki=mock.Mock())
+        usluga._zapisz_odmontowanie = lambda *argumenty: Usluga._zapisz_odmontowanie(usluga, *argumenty)
+        return usluga
 
     def test_bez_sladu_montowania_usluga_nie_uruchamia_niczego(self) -> None:
         from danaco_diagnostic.usluga import Usluga
@@ -612,3 +643,19 @@ class TestPetliUslugi(PodstawaPunktow):
         argumenty = dziennik.akcja.call_args
         self.assertEqual((argumenty.args[0], argumenty.kwargs["akcja"], argumenty.kwargs["zrodlo"], argumenty.kwargs["wynik"]), ("info", "kopie-punkt-odmontuj", "automat", "ok"))
         self.assertEqual(argumenty.kwargs["cel"]["powod"], "bezczynnosc")
+
+    def test_zatrzymanie_uslugi_odmontowuje_punkt(self) -> None:
+        from danaco_diagnostic.usluga import Usluga
+        usluga = self.usluga()
+        Usluga._odmontuj_punkt_kopii(usluga)
+        usluga.pliki.json.assert_not_called()
+        self.montuj()
+        usluga.pliki.json.return_value = {"status": "odmontowano", "punkt": ID_PUNKTU, "utworzono": "2026-10-08T22:03:00Z"}
+        with mock.patch("danaco_diagnostic.usluga.dziennik") as dziennik:
+            Usluga._odmontuj_punkt_kopii(usluga)
+        self.assertEqual(usluga.pliki.json.call_args.args, ("danaco-nexus", "punkt-odmontuj", {}))
+        self.assertEqual(dziennik.akcja.call_args.kwargs["cel"]["powod"], "zatrzymanie-uslugi")
+        usluga.pliki.json.side_effect = OSError("brak systemd")
+        with mock.patch("danaco_diagnostic.usluga.dziennik") as dziennik:
+            Usluga._odmontuj_punkt_kopii(usluga)
+        dziennik.blad_zrodla.assert_called_once()

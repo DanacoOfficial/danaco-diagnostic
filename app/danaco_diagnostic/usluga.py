@@ -48,6 +48,8 @@ ODSTEP_ZAMYKANIA_SERWERA_S = 0.1
 LIMIT_KONCZENIA_WATKOW_S = 5.0
 # Odmontowanie punktu kopii po bezczynności sprawdza się co minutę: ma być dokładne co do minuty wobec kwadransa bezczynności.
 CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S = 60
+# Odmontowanie przy zatrzymaniu mieści się w domyślnym TimeoutStopSec (90 s) razem z kończeniem wątków.
+LIMIT_ODMONTOWANIA_PRZY_ZATRZYMANIU_S = 30.0
 
 
 def powiadom_systemd(tekst: str) -> None:
@@ -212,8 +214,23 @@ class Usluga:
             return
         wynik = self.pliki.json(self.ustawienia.serwer, "punkt-sprzatnij", {})
         if wynik.get("odmontowano"):
-            dziennik.akcja("info", akcja="kopie-punkt-odmontuj", serwer=self.ustawienia.serwer, cel={"punkt": wynik.get("punkt"), "utworzono": wynik.get("utworzono"), "powod": wynik.get("powod")},
-                           zrodlo="automat", wynik="ok", zdarzenie="wykonanie")
+            self._zapisz_odmontowanie(wynik.get("punkt"), wynik.get("utworzono"), wynik.get("powod"))
+
+    def _zapisz_odmontowanie(self, punkt: Any, utworzono: Any, powod: Any) -> None:
+        dziennik.akcja("info", akcja="kopie-punkt-odmontuj", serwer=self.ustawienia.serwer, cel={"punkt": punkt, "utworzono": utworzono, "powod": powod},
+                       zrodlo="automat", wynik="ok", zdarzenie="wykonanie")
+
+    def _odmontuj_punkt_kopii(self) -> None:
+        """Przy zatrzymaniu usługi punkt kopii jest odmontowywany: bez usługi nikt nie pilnowałby odmontowania po bezczynności."""
+        if not punkty_kopii.wymaga_sprzatania(self.ustawienia):
+            return
+        try:
+            wynik = self.pliki.json(self.ustawienia.serwer, "punkt-odmontuj", {}, czas_s=LIMIT_ODMONTOWANIA_PRZY_ZATRZYMANIU_S)
+        except Exception as blad:  # noqa: BLE001 — zatrzymanie usługi trwa dalej; ślad zostaje dla pętli po ponownym starcie
+            dziennik.blad_zrodla("punkty-kopii", blad)
+            return
+        if wynik.get("status") == "odmontowano":
+            self._zapisz_odmontowanie(wynik.get("punkt"), wynik.get("utworzono"), "zatrzymanie-uslugi")
 
     def _petla_punktow_kopii(self) -> None:
         while not self._zatrzymaj.is_set():
@@ -284,6 +301,7 @@ class Usluga:
             if watek is not threading.current_thread():
                 watek.join(max(0.0, koniec - time.monotonic()))
         self._watki.clear()
+        self._odmontuj_punkt_kopii()
 
     def uruchom(self) -> int:
         # Sygnał budzi pętlę przez gniazdo (set_wakeup_fd), a nie przez obsługę w Pythonie, która ustawiałaby zdarzenie

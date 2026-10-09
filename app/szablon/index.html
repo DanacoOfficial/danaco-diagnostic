@@ -5475,7 +5475,7 @@ function opisCeluTerminala(cel) {
 function opisCelu(cel) {
   if (!cel || typeof cel !== "object") return null;
   if (cel.punkt && typeof cel.punkt === "object" && typeof cel.do === "string") return cel.do + " (z kopii z " + (dataKopii(cel.punkt.utworzono) || "nieznanej daty") + ")";
-  if (cel.punkt !== undefined && !cel.sciezka) return "kopia z " + (dataKopii(cel.utworzono) || "nieznanej daty") + (cel.powod === "bezczynnosc" ? ", po bezczynności" : "");
+  if (cel.punkt !== undefined && !cel.sciezka) return "kopia z " + (dataKopii(cel.utworzono) || "nieznanej daty") + ({ bezczynnosc: ", po bezczynności", "zatrzymanie-uslugi": ", przy zatrzymaniu usługi" }[cel.powod] || "");
   if (typeof cel.terminal === "string") return opisCeluTerminala(cel);
   if (cel.jednostka) return String(cel.jednostka);
   if (typeof cel.adres === "string") return cel.alias ? cel.adres + " (alias " + cel.alias + ")" : cel.adres;
@@ -11067,7 +11067,7 @@ function widokPlanuPrzywracania() {
   const cel = celPrzywracania(p);
   const pole = poleWl("prz|katalog", "Katalog docelowy", p.katalog, (v) => { p.katalog = v; }, () => wczytajPlanPrzywracania((p.katalog || "").trim() || null), p.praca);
   const zastepuje = istnieje && p.konflikt === "zamien";
-  const wymagaPotwierdzenia = !!plan.krytyczny && !(istnieje && p.konflikt === "nowa-nazwa");
+  const wymagaPotwierdzenia = !!plan.krytyczny;
   const zablokowane = p.praca || p.laduje || !katalogOk || (istnieje && !p.konflikt) || (wymagaPotwierdzenia && !p.krytyczne);
   const tresc = [
     p.blad ? h("p", { klasa: "blad-pola", rola: "alert", klucz: "prz|blad" }, ikona("krytyczne"), h("span", null, p.blad)) : null,
@@ -11082,9 +11082,9 @@ function widokPlanuPrzywracania() {
     katalogOk && !istnieje ? komunikat("info", "W tym miejscu nic teraz nie ma. Wpis zostanie utworzony z wersji z kopii.") : null,
     istnieje ? komunikat("uwaga", "W tym miejscu jest teraz " + opisWpisuPrzywracania(plan.cel) + ".") : null,
     istnieje ? wyborKonfliktuPrzywracania(plan) : null,
-    plan.krytyczny ? komunikat("uwaga", "To plik krytyczny dla serwera (konfiguracja systemu albo usługi). Błędna wersja może uniemożliwić zalogowanie albo uruchomienie usługi.",
+    plan.krytyczny ? komunikat("uwaga", (plan.zrodlo.typ === "katalog" ? "W tym katalogu jest plik krytyczny dla serwera" : "To plik krytyczny dla serwera") + " (konfiguracja systemu albo usługi). Błędna wersja może uniemożliwić zalogowanie albo uruchomienie usługi.",
       h("label", { klasa: "prz-opcja", klucz: "prz|krytyczny" }, h("input", { type: "checkbox", checked: p.krytyczne ? true : null, disabled: p.praca ? true : null, onchange: (e) => { p.krytyczne = e.target.checked; rysujPrzywracanie(); } }),
-        h("span", null, "Rozumiem i chcę przywrócić ten plik"))) : null,
+        h("span", null, plan.zrodlo.typ === "katalog" ? "Rozumiem i chcę przywrócić ten katalog" : "Rozumiem i chcę przywrócić ten plik"))) : null,
     tablica(plan.uwagi).map((u, i) => h("div", { klucz: "prz|uwaga|" + i }, komunikat("info", u))),
     katalogOk ? h("p", { klasa: "przyciszone", klucz: "prz|podsumowanie" }, zastepuje
       ? "Po potwierdzeniu: „" + plan.nazwa + "” w katalogu " + plan.katalog + " zostanie zastąpiony wersją z kopii z " + etykietaKopii(plan.punkt) + ", a obecna wersja trafi do kosza."

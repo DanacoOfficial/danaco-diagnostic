@@ -62,6 +62,10 @@ MAKS_LINII_ROZNICY = 5000
 MAKS_ZNAKOW_KOMUNIKATU = 300
 WZORZEC_NIEZGODNOSCI_FUSE = re.compile(r"FUSE version mismatch: got (\d+), expected (\d+)")
 BITY_SPECJALNE = stat.S_ISUID | stat.S_ISGID
+# Położenia, które czyta system albo usługa (po jednym na wzorzec `eksplorator.KRYTYCZNE`): katalog przywracany na miejsce
+# nadrzędne którejś z nich podmienia plik krytyczny tak samo jak przywrócenie samego pliku.
+PRZYKLADY_KRYTYCZNYCH = ("/etc/sudoers", "/etc/sudoers.d/x", "/etc/ssh/sshd_config", "/etc/ssh/sshd_config.d/x", "/etc/fstab", "/etc/caddy/x",
+                         "/etc/systemd/system/x.service")
 KOMUNIKAT_NIEZAMONTOWANY = "Ten punkt kopii nie jest już zamontowany (odmontowano go po bezczynności). Zamontuj go ponownie."
 
 Wykonawca = Callable[[list[str], float], tuple[int, str]]
@@ -87,6 +91,12 @@ class Miejsca:
 
     def zawiera(self, sciezka: str) -> bool:
         return any(_w_katalogu(sciezka, k) for k in (str(self.montaz), self.korzen))
+
+    def zawiera_po_rozwinieciu(self, sciezka: str) -> bool:
+        """Jak `zawiera`, ale także dla ścieżki prowadzącej do punktu przez dowiązanie (np. `/proc/self/root/…` albo dowiązanie
+        poza punktem), żeby operacja zmieniająca nie ominęła ochrony inną nazwą tego samego miejsca."""
+        nadrzedny = os.path.join(os.path.realpath(os.path.dirname(sciezka)), os.path.basename(sciezka))
+        return self.zawiera(sciezka) or self.zawiera(nadrzedny) or self.zawiera(os.path.realpath(sciezka))
 
 
 # --- agent Veeam ---------------------------------------------------------------------------------------------------
@@ -437,7 +447,7 @@ def wykonawca(dalej: Callable[..., dict[str, Any] | None], ustawienia: Ustawieni
             return dalej(operacja, parametry, zasady, wejscie, wyjscie)
         if operacja in OPERACJE:
             return _operacja_punktu(miejsca, operacja, parametry, zasady, ustawienia)
-        w_punkcie = [s for s in map(_normalna, _sciezki_z_parametrow(parametry)) if s is not None and miejsca.zawiera(s)]
+        w_punkcie = [s for s in map(_normalna, _sciezki_z_parametrow(parametry)) if s is not None and miejsca.zawiera_po_rozwinieciu(s)]
         if not w_punkcie:
             return dalej(operacja, parametry, zasady, wejscie, wyjscie)
         with _zamek(miejsca, wylaczny=False):
@@ -447,7 +457,7 @@ def wykonawca(dalej: Callable[..., dict[str, Any] | None], ustawienia: Ustawieni
             if operacja not in ODCZYT_W_PUNKCIE:
                 raise BladPliku("kopia-tylko-odczyt", f"To kopia z {_opis_daty(wpis)}, tylko do odczytu. Przywróć z niej plik, żeby go zmienić.")
             katalog = _normalna(parametry["katalog"]) if isinstance(parametry.get("katalog"), str) else None
-            if operacja in ("kopiuj", "spakuj") and katalog is not None and miejsca.zawiera(katalog):
+            if operacja in ("kopiuj", "spakuj") and katalog is not None and miejsca.zawiera_po_rozwinieciu(katalog):
                 raise BladPliku("kopia-tylko-odczyt", f"To kopia z {_opis_daty(wpis)}, tylko do odczytu. Nie można w niej zapisywać.")
             for sciezka in w_punkcie:
                 _wymagaj_w_punkcie(miejsca, sciezka, podazaj=operacja not in BEZ_PODAZANIA_ZA_DOWIAZANIEM)
@@ -498,6 +508,14 @@ def _zrodlo_przywracania(miejsca: Miejsca, parametry: dict[str, Any]) -> tuple[s
         raise eksplorator._odmowa_systemu(blad, zrodlo) from blad
 
 
+def rodzaj_krytyczny(cel: str, katalog: bool) -> str | None:
+    """Rodzaj pliku krytycznego, który przywrócenie podmieni: sam cel albo (dla katalogu) plik krytyczny w jego wnętrzu."""
+    rodzaj = eksplorator.rodzaj_pliku_krytycznego(cel)
+    if rodzaj is not None or not katalog:
+        return rodzaj
+    return next((eksplorator.rodzaj_pliku_krytycznego(p) for p in PRZYKLADY_KRYTYCZNYCH if p != cel and _w_katalogu(p, cel)), None)
+
+
 def _typ(st: os.stat_result) -> str:
     return "katalog" if stat.S_ISDIR(st.st_mode) else "dowiazanie" if stat.S_ISLNK(st.st_mode) else "plik"
 
@@ -526,7 +544,7 @@ def _plan_przywracania(miejsca: Miejsca, wpis: dict[str, Any], parametry: dict[s
         plan["uwagi"].append("Bity SUID i SGID tego pliku nie zostaną przywrócone.")
     if katalog is None:
         return plan
-    if miejsca.zawiera(katalog) or miejsca.zawiera(os.path.realpath(katalog)):
+    if miejsca.zawiera_po_rozwinieciu(katalog):
         raise BladPliku("kopia-tylko-odczyt", f"To kopia z {_opis_daty(wpis)}, tylko do odczytu. Nie można w niej zapisywać.")
     plan["katalog_istnieje"] = os.path.isdir(katalog)
     if not plan["katalog_istnieje"]:
@@ -534,7 +552,7 @@ def _plan_przywracania(miejsca: Miejsca, wpis: dict[str, Any], parametry: dict[s
     cel = os.path.join(os.path.realpath(katalog), nazwa_celu)
     obecny = _opis_wpisu(cel)
     plan["cel"] = obecny or {"sciezka": cel, "typ": None, "rozmiar": None, "zmieniono": None}
-    plan["krytyczny"] = eksplorator.rodzaj_pliku_krytycznego(cel)
+    plan["krytyczny"] = rodzaj_krytyczny(cel, stat.S_ISDIR(st.st_mode))
     if obecny is not None:
         plan["do_kosza"] = zasady.program is not None and os.access(zasady.program, os.X_OK) and zasady.do_kosza(cel)
         try:
@@ -555,8 +573,9 @@ def przywroc(miejsca: Miejsca, wpis: dict[str, Any], parametry: dict[str, Any], 
     konflikt = kopiowanie.konflikt_z_parametrow(parametry)
     istnieje = plan["cel"]["typ"] is not None
     krytyczny = plan["krytyczny"]
-    if krytyczny is not None and not (istnieje and konflikt == "nowa-nazwa") and parametry.get("potwierdzam_plik_krytyczny") != krytyczny:
-        raise BladPliku("plik-krytyczny", "To plik krytyczny dla serwera (konfiguracja systemu albo usługi). Przywrócenie wymaga dodatkowego potwierdzenia.")
+    # Także przy „zachowaj obie”: nowa nazwa w katalogu konfiguracji (np. `sudoers.d`, `sshd_config.d/*.conf`) jest czytana tak samo jak stara.
+    if krytyczny is not None and parametry.get("potwierdzam_plik_krytyczny") != krytyczny:
+        raise BladPliku("plik-krytyczny", "Przywrócenie podmieni plik krytyczny dla serwera (konfiguracja systemu albo usługi). Wymaga dodatkowego potwierdzenia.")
     if istnieje and konflikt == "zamien":
         if plan["chroniony"]:
             raise BladPliku("sciezka-chroniona", f"{plan['cel']['sciezka']} jest chroniony: nie można go zastąpić. Przywróć pod inną nazwą.")
@@ -579,7 +598,7 @@ def porownaj(miejsca: Miejsca, wpis: dict[str, Any], parametry: dict[str, Any]) 
     zywa = eksplorator.sciezka(parametry["cel"]) if parametry.get("cel") else zywa_sciezka(miejsca, rzeczywiste)
     if zywa is None:
         raise BladPliku("brak-celu", "Nie wiadomo, z którym plikiem porównać. Wskaż jego położenie.")
-    if miejsca.zawiera(zywa):
+    if miejsca.zawiera_po_rozwinieciu(zywa):
         raise BladPliku("poza-punktem", "Obecną wersją nie może być wpis z tej samej kopii.")
     stara = eksplorator.tekst(zrodlo)["tresc"].splitlines()
     wynik: dict[str, Any] = {"zrodlo": zrodlo, "cel": zywa, "cel_istnieje": True, "obcieto": False}

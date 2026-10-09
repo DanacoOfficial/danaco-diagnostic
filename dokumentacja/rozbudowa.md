@@ -481,6 +481,13 @@ Gałąź `funkcja-przywracanie-kopii` (start z `79286a6`), nie wdrożona. Opis d
 - Zaprojektowane tak, żeby nie zależało od układu katalogów punktu: oczekiwany układ to podkatalog na wolumin o nazwie urządzenia (`md5`);
   odpowiednik pliku na serwerze liczony z urządzenia woluminu, a gdy się nie da, strona prosi o katalog docelowy. Do sprawdzenia po pierwszym
   udanym montowaniu: układ katalogów, czas montowania i odmontowanie (`umount` kończy sesję agenta?).
+- Weryfikacja 09.10 (po scaleniu `main` c41aad5): (1) plik krytyczny wymaga potwierdzenia także przy „Zachowaj obie” (nowa nazwa
+  w `sudoers.d` albo `sshd_config.d/*.conf` jest wczytywana jak stara), a katalog zawierający plik krytyczny (np. `/etc/systemd/system`,
+  `/etc/ssh/sshd_config.d`) tak samo jak sam plik; (2) ochrona punktu rozpoznaje też ścieżki prowadzące do niego przez dowiązanie spoza
+  punktu albo `/proc/self/root` (agent montuje punkt z `readonly=false`, więc zapis inną nazwą by przeszedł); (3) zatrzymanie usługi
+  odmontowuje punkt (wpis w dzienniku akcji z powodem „przy zatrzymaniu usługi”). Limit rozmiaru strony w teście podniesiony z 1,5 do
+  1,55 MB: po scaleniu przebudowanego asystenta z przywracaniem strona ma 1 522 392 B (każda z gałęzi osobno ok. 1 491 000 B); zmniejszenie
+  przewiduje planowana przebudowa interfejsu na komponenty.
 
 ## Następny krok
 Stan 09.10.2026 ok. 03:40 UTC: na produkcji obu serwerów `0fdbe6f` (przedsionek 42/42, `main` na GitHubie): asystent H z panelem bocznym
