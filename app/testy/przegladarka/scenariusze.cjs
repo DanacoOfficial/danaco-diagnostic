@@ -4642,11 +4642,13 @@ async function czekajNaSerwerProbny() {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, edytor: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0, wlasciwosci: null, rozmiar: null, suma: null, historia: null, opoznienieOperacji: 0, kopie: null, opoznienieMontowania: 0, opoznieniePrzywracania: 0, kopiaBezMiejsca: false, poczta: null, porzadek: "ok", zarzadzanie: "ok", zapora: "ok" });
       await stub("/_stan", stanBazowy());
+      const poczatek = performance.now();
       try {
         await scenariusz(przegladarka);
       } catch (blad) {
         wynik(nazwa + ": scenariusz przerwany wyjątkiem", false, String(blad.stack).split("\n").slice(0, 8).join(" / "));
       }
+      console.log(`CZAS  ${nazwa} ${((performance.now() - poczatek) / 1000).toFixed(1)} s`);
     }
   } finally {
     await przegladarka.close();

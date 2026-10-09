@@ -899,11 +899,13 @@ async function czekajNaSerwerProbny() {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       const stanBazowy = JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
       await p.stub("/_stan", stanBazowy);
+      const poczatek = performance.now();
       try {
         await scenariusz(przegladarka);
       } catch (blad) {
         wynik(nazwa + ": scenariusz przerwany wyjątkiem", false, String(blad.message).split("\n")[0] + " @ " + (String(blad.stack).match(/asystent[\w-]*\.cjs:\d+/) || [""])[0]);
       }
+      console.log(`CZAS  ${nazwa} ${((performance.now() - poczatek) / 1000).toFixed(1)} s`);
     }
   } finally {
     serwerProbny.kill();
