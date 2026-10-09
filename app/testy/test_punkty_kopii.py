@@ -587,6 +587,17 @@ class TestPetliUslugi(PodstawaPunktow):
         Usluga._sprzatnij_punkty_kopii(usluga)
         usluga.pliki.json.assert_not_called()
 
+    def test_blad_jednego_przebiegu_nie_zatrzymuje_petli(self) -> None:
+        from danaco_diagnostic.usluga import Usluga
+        usluga = self.usluga()
+        usluga._zatrzymaj = mock.Mock()
+        usluga._zatrzymaj.is_set.side_effect = [False, True]
+        usluga._sprzatnij_punkty_kopii = mock.Mock(side_effect=OSError("brak dostępu"))
+        with mock.patch("danaco_diagnostic.usluga.dziennik") as dziennik:
+            Usluga._petla_punktow_kopii(usluga)
+        dziennik.blad_zrodla.assert_called_once()
+        usluga._zatrzymaj.wait.assert_called_once_with(60)
+
     def test_ze_sladem_usluga_zleca_sprzatanie_na_swoim_serwerze_i_zapisuje_odmontowanie(self) -> None:
         from danaco_diagnostic.usluga import Usluga
         self.montuj()

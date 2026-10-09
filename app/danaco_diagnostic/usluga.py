@@ -35,7 +35,7 @@ from .strony import MonitorStron, SekcjeSasiadow
 from .terminal import Terminale
 from .trend import Trend
 from .ustawienia import SCIEZKA_USTAWIEN, Ustawienia
-from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from .uwierzytelnianie import Uwierzytelnianie
 from .odczyty_zarzadzania import OdczytySerwerow
 from .zadania_szczegoly import ZadaniaSerwerow
 
@@ -219,7 +219,7 @@ class Usluga:
         while not self._zatrzymaj.is_set():
             try:
                 self._sprzatnij_punkty_kopii()
-            except BladAkcji as blad:
+            except Exception as blad:  # noqa: BLE001 — błąd jednego przebiegu nie zatrzymuje sprzątania
                 dziennik.blad_zrodla("punkty-kopii", blad)
             self._zatrzymaj.wait(CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S)
 
