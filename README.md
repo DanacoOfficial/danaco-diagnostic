@@ -67,22 +67,33 @@ nie katalog projektu); nikt go nie czyści. Instalator usuwa dawną regułę tmp
    „Usuń”. Powiadomienie o alarmie krytycznym albo braku łączności z serwerem przychodzi niezależnie od e-maila i
    dociera także wtedy, gdy nie działa danaco-server (tam jest skrzynka właściciela). Dotknięcie otwiera właściwy alarm.
 
-9. Asystent AI (tylko po zalogowaniu, na serwerze naprawczym): dwa tryby z jednym przełącznikiem („Tryb głosowy” w panelu, „Panel
-   boczny” w oknie głosowym) i znaczek jako stan zwinięty. Ikona w nagłówku otwiera ostatnio używany tryb (a otwarty asystent zwija
-   do znaczka); kliknięcie znaczka robi to samo, a jego przytrzymanie włącza mikrofon do puszczenia.
+9. Asystent AI (tylko po zalogowaniu, na serwerze naprawczym): asystent jest Claude Code działającym jak właściciel na jego serwerach
+   (konto z `asystent.uzytkownik`, pełne `sudo` i SSH, tryb `bypassPermissions`), więc sam diagnozuje i naprawia; operacje nieodwracalne i mogące
+   odciąć dostęp wykonuje dopiero po potwierdzeniu w rozmowie, a polecenia zmieniające trafiają do dziennika akcji. Na ekranie jest tylko
+   jedna pływająca forma (ciemny pasek, zwijany do małej pigułki) oraz panel boczny z historią i okno głosowe.
+   - Pasek (domyślnie w prawym dolnym rogu): uchwyt, przycisk „+” (dołącz plik, dołącz zaznaczenie z ekranu, nowa rozmowa, otwórz panel,
+     zwiń pasek), pole pytania rosnące do 140 px (Enter wysyła, Shift+Enter dodaje wiersz), dyktowanie (mowa na tekst w polu, do poprawienia
+     przed wysłaniem) i rozmowa głosowa. Wysłane z paska pytanie otwiera panel, w którym płynie odpowiedź. Pigułka ma tylko przycisk pola
+     i rozmowy głosowej. Pasek i pigułkę przesuwa się myszą, palcem albo Shift ze strzałkami; położenie i zwinięcie zapamiętuje przeglądarka.
+     Na telefonie pasek stoi u dołu na całą szerokość, a pigułka pływa.
    - Panel boczny: rozmowa tekstowa z pełną historią przy prawej krawędzi (szerokość 320–720 px zmieniana uchwytem albo strzałkami,
-     na telefonie cały ekran); treść strony i nagłówek są wtedy węższe o szerokość panelu.
-   - Tryb głosowy: panel się chowa (nagłówek i treść mają całą szerokość), zostaje małe okno kontekstu. Ma wskaźnik stanu
-     (Słucham / Przetwarzam / Mówię), mikrofon (kliknięcie to rozmowa ciągła, przytrzymanie nagrywa do puszczenia), „Zatrzymaj”,
-     ostatnie pytanie z odpowiedzią (przewijane, z przyciskami propozycji napraw) i sekcję „Kontekst”: widok, adres, serwer,
-     zaznaczenie, otwarte okno i liczbę znaków tekstu widoku — to dokładnie pola obiektu, który strona wysyła do usługi. Okno
-     przeciąga się myszą, palcem albo Shift ze strzałkami na przycisku „Przesuń okno”, „Przypnij w rogu” przenosi je po kolei do rogów,
-     Escape zwija do znaczka. Leży pod nagłówkiem i panelem stron (nigdy ich nie zasłania); na telefonie jest paskiem u dołu ekranu
-     z przyciskiem rozwijającym transkrypcję i kontekst. Położenie i tryb zapamiętuje przeglądarka. Bez rozpoznawania mowy na serwerze
-     zostaje sam panel.
+     na telefonie cały ekran), kroki pracy asystenta, przyciski propozycji napraw, załączniki (menu „+”); treść strony i nagłówek są
+     wtedy węższe o szerokość panelu.
+   - Okno głosowe: wskaźnik stanu (Słucham / Przetwarzam / Mówię), przycisk rozmowy (w czasie czytania przerywa je i wraca do słuchania),
+     „Zatrzymaj”, wybór głosu (lista z usługi: Google Chirp 3 HD, zapasowo lokalny), ostatnie pytanie z odpowiedzią i sekcja „Kontekst”
+     (widok, adres, serwer, zaznaczenie, otwarte okno, liczba znaków tekstu widoku — dokładnie pola obiektu wysyłanego do usługi).
+     Okno przeciąga się myszą, palcem albo Shift ze strzałkami, „Przypnij w rogu” przenosi je po rogach, Escape zwija do paska; leży pod
+     nagłówkiem i panelem stron. Na telefonie jest paskiem u dołu z przyciskiem rozwijającym transkrypcję i kontekst.
+   - Rozmowa głosowa jak w Nexusie: strona wykrywa początek i koniec wypowiedzi (700 ms ciszy), nagranie rozpoznaje Google, odpowiedź czyta
+     się zdanie po zdaniu głosem usługi z wyprzedzeniem dwóch zdań, a krótki komunikat o kroku pracy („Sprawdzam dzienniki”) pada, zanim
+     będzie tekst. Gdy po 4,5 s nic jeszcze nie padło, asystent mówi „Odpowiem za moment.” (raz na pytanie). Głos użytkownika w czasie
+     czytania (180 ms wyraźnie głośniej niż echo) przerywa czytanie i od razu nagrywa nowe pytanie. Bez rozpoznawania mowy na serwerze
+     zostaje sam tekst. `speechSynthesis` przeglądarki nie jest używany.
+   - Załączniki: obrazy (PNG, JPEG, GIF, WebP do 5 MB) i pliki tekstowe UTF-8 do 1 MB (najwyżej 5 w pytaniu, 20 w rozmowie); asystent czyta
+     je narzędziem Read.
    Z każdym pytaniem asystent dostaje opis ekranu: adres widoku, tytuł, tekst widoku, zaznaczenie i otwarte okno (hasła i tokeny
-   zasłonięte); skrót stanu serwera z adresu dołącza usługa, strona go nie wysyła. Naprawę asystent proponuje przyciskiem (w obu trybach),
-   który otwiera zwykłe okno potwierdzenia — asystent niczego sam nie wykonuje.
+   zasłonięte); skrót stanu serwera z adresu dołącza usługa, strona go nie wysyła. Naprawę asystent może wykonać sam albo zaproponować
+   przyciskiem, który otwiera zwykłe okno potwierdzenia.
 10. Nawigacja: górny pasek ma tylko tematy główne (Pulpit, Serwery, Pliki, Witryny i ruch, Poczta, Bezpieczeństwo,
    Narzędzia), każdy jest skrótem do swojej głównej strony. Najechanie na pasek wysuwa pod nim panel na całą szerokość okna
    ze wszystkimi stronami programu w kolumnach tematów, z jednozdaniowym opisem każdej pozycji. W kolumnie Serwery wybiera się
@@ -417,7 +428,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `zapomniane` | `wiek_min_h`, `cpu_maks_proc`, `wzorce` (wyrażenia regularne) procesów prób |
 | `progi` | pary [ostrzeżenie, krytyczny] dla alarmów (`dysk_proc`, `inody_proc`, `pamiec_dostepna_proc`, `swap_proc`, `psi_*`, `obciazenie_na_watek`, `wymiana_strony_na_s`, `sasiad_brak_s`, `wg_uzgodnienie_s`) |
 | `co_ile_s` | `probka`, `strona`, `sasiedzi`, `kosz` |
-| `asystent` | asystent AI (domyślnie wyłączony; tylko serwer naprawczy): `wlaczony`, `uzytkownik` (konto bez uprawnień administratora, domyślnie `danaco-nexus`; `root` jest odrzucane), `claude` (program Claude Code), `tokeny` (katalog plików z tokenami kont Claude właściciela, po jednym na plik; usługa czyta tylko ich nazwy i treść wybranego), `katalog_roboczy` (`/run/danaco-diagnostic/asystent`), `model` (`claude-sonnet-5`), `wysilek` (`low`), `limit_czasu_s` (300), `maks_krokow` (20), `program` (nakładka uruchamiana na koncie asystenta), `ukryte` (ścieżki niedostępne dla procesów asystenta: dane Nexusa, `/danaco-nexus/danaco-user`, `/root`), `mowa` (`wlaczona`, `python_rozpoznawania`, `model_rozpoznawania`, `piper`, `glos`, `limit_czasu_s` 90) |
+| `asystent` | asystent AI (domyślnie wyłączony; tylko serwer naprawczy): `wlaczony`, `uzytkownik` (konto, na którym działa asystent; domyślnie `admin`, `root` jest odrzucane; ścieżki domowe, klucze, `sudo` i SSH pochodzą z tego konta), `claude` (przypięcie Code CLI, domyślnie `claude-produkcja`, w przedsionku `claude-przedsionek`), `mcp_programy` (serwer MCP katalogu programów Danaco; `null` = bez katalogu), `tokeny` (katalog plików z tokenami kont Claude właściciela, po jednym na plik; usługa czyta tylko ich nazwy i treść wybranego), `katalog_roboczy` (`/run/danaco-diagnostic/asystent`), `model` (`claude-opus-5-5`), `wysilek` (`medium`), `limit_czasu_s` (900), `maks_krokow` (40), `program` (nakładka uruchamiana na koncie asystenta), `mowa` (`wlaczona`, `uzytkownik` konto lokalnych programów mowy bez uprawnień administratora, `google_klucz` plik klucza API Google Cloud z Nexusa, `glos_domyslny`, `ffmpeg`, `python_rozpoznawania`, `model_rozpoznawania`, `piper`, `glos`, `ukryte`, `limit_czasu_s` 90) |
 | `odwiedziny` | statystyki odwiedzin (domyślnie wyłączone): `wlaczone`, `katalog_danych` (domyślnie `<wyjscie>/dane/odwiedziny`), `katalogi_dziennikow` (`/<serwer>/danaco-services/logs`), `konfiguracje_caddy` (`/etc/caddy/Caddyfile`), hierarchia domen: `witryny` (wzorce hostów grupy „witryny”: www.danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl), `aliasy` (obiekt alias → host docelowy: przekierowania `www` i dawne domeny), `uslugi` (obiekt host → domena nadrzędna dla usług, których domeny nie widać w nazwie, np. nexus.mail.pl), `techniczne` (wzorce: autoconfig, autodiscover, mta-sts, api, mcp, diagnostyka), `zaparkowane`, `testowe` (wzorce adresów) i `etapy_testowe` (nazwy etapów dzienników) dla grupy „testowe”; host spoza tych list to usługa, `zmiany_zrodla` (lista obiektów `witryna`, `od`, `opis`: zmiany sposobu zbierania danych, np. Cloudflare przed e-kancelaria.app od 2026-10-07, pokazywane jako uwaga przy porównaniu okresów przez tę datę; wartości domyślne są w kodzie, a pliki startowe serwerów tych pól nie powtarzają, bo starsza wersja programu odrzuca nieznane pola), `przerwa_wizyty_min` (30), `retencja_dni` (90), `co_ile_s` (120), `geolokalizacja` (true), `search_console` (`klucz`, `wlasciwosci`, `uzupelnienie_dni` 486, `opoznienie_dni` 3; tylko serwer naprawczy), `adresy_wewnetrzne` (sieci i adresy ruchu własnego: domyślnie tunel 10.77.0.0/24 oraz publiczne IPv4 i IPv6 serwerów Danaco; zakresy prywatne i pętli zwrotnej są rozpoznawane zawsze), `pomijaj_adresy_logowania` (domyślnie true: adresy, z których właściciel zalogował się do diagnostyki w ostatnich 30 dniach, to ruch własny) |
 
 ### Stan serwera
@@ -486,11 +497,13 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `GET /api/strony/szczegoly/lokalne?cel=` | to samo tylko dla tego serwera, wyłącznie dla drugiego serwera (jak `/api/stan/lokalny`) |
 | `GET /api/akcje/dziennik` | 30 ostatnich wpisów dziennika akcji (`wpisy[]`: `czas`, `akcja`, `serwer`, `cel`, `zrodlo`, `wynik`, `zdarzenie`, `komunikat`); strona pobiera je na pulpicie i w obszarze Naprawy (co 60 s, gdy widok jest otwarty) |
 | `POST /api/procesy/porzadek` | `{"serwer"}` (wymaga sesji, nie przedłuża jej) → `grupy[]` (`id`, `rodzaj`, `nazwa`, `opis`, `projekt`, `waznosc`, `stan` `pozostalosc`/`pracuje`/`bezczynna`/`obserwowana`, `stan_sesji`, `sesja`, `procesy`, `pamiec_b`, `cpu_proc`, `bezczynna_od_s`, `pozostalosc`, `powod`, `mozna_zakonczyc`, `blokada`, `czlonkowie`), `sesje[]`, `podsumowanie`, `progi`, `projekty[]`; dane z ostatniej próbki usługi |
-| `GET /api/asystent/stan` | (sesja, nie przedłuża jej) `dostepny`, `powod`, `aktywny`, `model`, `konta[]` (`nazwa`, `odpoczywa_do`, `limit`: `rodzaj`, `uzycie_proc`, `reset`), `mowa` (`rozpoznawanie`, `synteza`), `limity` |
-| `POST /api/asystent/zapytanie` | (sesja) `{"pytanie", "rozmowa"?, "glos"?, "ekran": {"trasa", "tytul", "tekst", "zaznaczenie", "okno"}}`, najwyżej 60 000 B; odpowiedź `text/event-stream`: zdarzenia `start`, `konto`, `limit`, `narzedzie`, `tekst`, `nowa-sesja`, `puls` i na końcu `koniec` (`tekst`, `propozycje[]`: `serwer`, `akcja`, `cel`, `powod`) albo `blad` (`kod`, `komunikat`); 409 `asystent-zajety`, 503 `asystent-niedostepny` |
+| `GET /api/asystent/stan` | (sesja, nie przedłuża jej) `dostepny`, `powod`, `aktywny`, `model`, `konta[]` (`nazwa`, `odpoczywa_do`, `limit`: `rodzaj`, `uzycie_proc`, `reset`), `mowa` (`rozpoznawanie`, `synteza`, `google`), `limity` |
+| `POST /api/asystent/zapytanie` | (sesja) `{"pytanie", "rozmowa"?, "glos"?, "zalaczniki"?, "ekran": {"trasa", "tytul", "tekst", "zaznaczenie", "okno"}}`, najwyżej 60 000 B; odpowiedź `text/event-stream`: zdarzenia `start`, `konto`, `limit`, `narzedzie` (`opis`, w rozmowie głosowej krótkie `mowa`), `tekst`, `nowa-sesja`, `puls` i na końcu `koniec` (`tekst`, `propozycje[]`: `serwer`, `akcja`, `cel`, `powod`) albo `blad` (`kod`, `komunikat`); 409 `asystent-zajety`, 503 `asystent-niedostepny` |
 | `POST /api/asystent/zatrzymaj` | (sesja) przerywa trwającą odpowiedź → `zatrzymano` |
-| `POST /api/asystent/rozpoznaj` | (sesja) treść = nagranie (`audio/webm`, `audio/mp4`, `audio/ogg`, `audio/wav`), najwyżej 7 000 000 B (brama: 8 MB) → `tekst`; 409 `mowa-zajeta`, 502 `mowa-blad` |
-| `POST /api/asystent/mowa` | (sesja) `{"tekst"}` → dźwięk `audio/wav` (głos Piper); 502 `mowa-blad` |
+| `POST /api/asystent/rozpoznaj` | (sesja) treść = nagranie (`audio/webm`, `audio/mp4`, `audio/ogg`, `audio/wav`), najwyżej 7 000 000 B (brama: 8 MB) → `tekst`, `silnik` (`google` albo `lokalnie`); 409 `mowa-zajeta`, 502 `mowa-blad` |
+| `POST /api/asystent/plik?nazwa=…&rozmowa=…` | (sesja) treść = bajty pliku (obraz do 5 MB albo tekst UTF-8 do 1 MB; typ po rozszerzeniu i zawartości) → `nazwa` zapisanego pliku, `rodzaj`, `rozmiar`, `rozmowa`; 415 `zalacznik-niedozwolony`, 413 `zalacznik-za-duzy`, 429 `zalacznik-limit` |
+| `GET /api/asystent/glosy` | (sesja, nie przedłuża jej) `dostepna`, `glosy[]` (`id`, `nazwa`: Google `google:pl-PL-Chirp3-HD-…`, zapasowo `lokalny:…`), `glos_domyslny` |
+| `POST /api/asystent/mowa` | (sesja) `{"tekst", "glos"?, "tempo"?}` → dźwięk (`audio/mpeg` z Google albo `audio/wav` z Piper); 502 `mowa-blad` |
 | `POST /api/terminal/otworz` | (sesja, przedłuża ją) `{"serwer", "kolumny", "wiersze"}` → `id`, `serwer`, `bezczynnosc_s`, `ponowne_polaczenie_s`, `maks_czas_s`; 404 `serwer-nieznany`, 409 `serwer-wylaczony`, 429 `terminal-limit`, 503 `terminal-niedostepny`; tylko na serwerze naprawczym |
 | `POST /api/terminal/wyjscie` | (sesja, nie przedłuża jej) `{"id", "od"}` → `text/event-stream`: `start` (`od`, `luka`, `wejscie`), `dane` (`o`, `b` w base64, `luka`), `koniec` (`powod`, `kod`, `komunikat`), `zastapiony`; komentarz `: zycie` co 15 s; 404 `terminal-nieznany` |
 | `POST /api/terminal/wejscie` | (sesja, przedłuża ją) `{"id", "o", "d"}` (`o` — liczba bajtów wejścia wysłanych wcześniej, `d` — base64, do 32 KiB) → `przyjete`; 410 `terminal-zamkniety`, 409 `terminal-zajety` |
@@ -1027,46 +1040,61 @@ Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 `brak-miejsca`, `kopiowanie-nieudane`; powiadomienia: `push-niedostepny` (503), `subskrypcja-niepoprawna`, `limit-subskrypcji`.
 
 ## Asystent AI
-Moduły: `asystent.py` (konta, rozmowy, strumień, propozycje, mowa), `asystent_proces.py` (proces uruchamiany na koncie asystenta),
-`mowa_rozpoznawanie.py` (skrypt środowiska `python-mowa`). Całość działa tylko na serwerze naprawczym i tylko przy `asystent.wlaczony`.
+Moduły: `asystent.py` (konta, rozmowy, strumień, jednostka, propozycje), `asystent_proces.py` (polecenie i środowisko Code CLI), `asystent_polecenia.py`
+(klasyfikacja poleceń: zmieniające i odczyt), `asystent_zalaczniki.py` (pliki dołączone do rozmowy), `asystent_mowa.py` i `mowa_google.py` (mowa),
+`mowa_rozpoznawanie.py` (zapas lokalny). Zasoby (instrukcja, profil Code CLI, konfiguracja zarządzana) są w `app/asystent`. Całość działa tylko
+na serwerze naprawczym i tylko przy `asystent.wlaczony`.
 
 **Jak działa pytanie.** Strona wysyła pytanie i opis ekranu. Usługa (root) wybiera konto Claude z katalogu `asystent.tokeny` (kolejność
 `konto-1`, `konto-2`, … `konto-10`; konto, które zgłosiło limit albo błąd logowania, odpoczywa do chwili odnowienia limitu podanej przez
 Claude Code, a bez niej 30 minut / 6 godzin, i rozmowa przechodzi na następne), zapisuje w katalogu roboczym instrukcję, ustawienia i
 `stan.json` (pełny stan wszystkich serwerów po zasłonięciu sekretów, do czytania przez asystenta), po czym startuje jednostkę
-`danaco-diagnostic-asystent` (`systemd-run`, jedna naraz) i przekazuje strumień zdarzeń Claude Code (`stream-json`) stronie jako
+`danaco-diagnostic-asystent-<port>` (`systemd-run`, jedna naraz na usługę) i przekazuje strumień zdarzeń Claude Code (`stream-json`) stronie jako
 `text/event-stream`. Kolejne pytania rozmowy wznawiają sesję (`--resume`); sesje leżą w `/run/danaco-diagnostic/asystent` i znikają przy
 restarcie serwera (strona wtedy zaczyna rozmowę od nowa). Przycisk „Zatrzymaj” zatrzymuje jednostkę; odpowiedź ma też limit czasu
-(`limit_czasu_s`) i puls co 15 s, żeby brama nie zerwała połączenia.
+(`limit_czasu_s`, domyślnie 15 min) i puls co 15 s, żeby brama nie zerwała połączenia. Kroki narzędzi (polecenie, odczyt, zapis pliku) idą do
+strony jako zdarzenia `narzedzie` i do głosu jako krótkie komunikaty.
 
-**Na jakim koncie i z jakimi uprawnieniami.** Claude Code (`/danaco-nexus/danaco-services/claude-code/bin/claude`, jedna instalacja serwera) działa
-na koncie `danaco-nexus` — bez sudo i SSH, bez uprawnień administratora — w jednostce z `NoNewPrivileges`, `ProtectSystem=strict` (zapis tylko
-w katalogu roboczym), `PrivateTmp`, `PrivateDevices`, pustym `CapabilityBoundingSet`, limitem pamięci i czasu oraz niedostępnymi ścieżkami
-`asystent.ukryte` (dane produkcyjne Nexusa, a z nimi katalog z tokenami, `/danaco-nexus/danaco-user`, `/root`). Dodatkowa grupa `systemd-journal`
-pozwala czytać dzienniki. Narzędzia: `Read`, `Grep`, `Glob` i `Bash` ograniczony listą poleceń odczytu (`journalctl`, `systemctl status|show|list-*|is-*`,
-`df`, `du`, `free`, `uptime`, `ps`, `ss`, `ls`, `stat`, `wc`, `head`, `tail`, `cat`, `grep`, `jq`, `date`, `hostname`, `id`, `lsblk`, `findmnt`, `ip addr|route|link`);
-tryb `dontAsk` odrzuca resztę (zapis plików, `sudo`, `curl`, zmiany usług). Zapisu i sieci poza Anthropic nie ma. Token wybranego konta idzie do Claude Code
-potokiem (`CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR`) z drugiego wiersza wejścia procesu, a treść rozmowy z pierwszego — nie ma ich w argumentach, zmiennych środowiska,
-dzienniku systemd ani dzienniku usługi (usługa loguje tylko liczby znaków, rozmowę, konto i nazwy zaproponowanych akcji).
-Proces ma `DANACO_KATALOG=/nieistnieje`: hook obowiązku opisu programów z konfiguracji zarządzanej wymaga narzędzia MCP, którego asystent nie ma, a bez katalogu
-programów niczego nie blokuje (opisuje to sam hook); zakres poleceń ogranicza lista odczytu. Plik `CLAUDE.md` i pamięć kont administracyjnych nie są wczytywane
-(`CLAUDE_CODE_DISABLE_CLAUDE_MDS`).
+**Konto i uprawnienia (decyzja właściciela z 09.10.2026: asystent ma uprawnienia nieograniczone jak właściciel).** Asystent działa na koncie
+`asystent.uzytkownik` (dziś `admin`) przez `bash -l`, z pełnym `sudo` bez hasła i SSH do pozostałych serwerów, wszystkimi narzędziami Claude Code
+i trybem `bypassPermissions`, bez piaskownicy. Jednostka ma tylko limity zasobów (pamięć 4 G, 1024 zadań, `RuntimeMaxSec`). Instrukcja
+(`app/asystent/instrukcja.txt`) każe diagnozować samodzielnie poleceniami na właściwym serwerze, po ustaleniu przyczyny naprawiać i sprawdzać skutek,
+zgłaszać w odpowiedzi każde polecenie zmieniające z wynikiem, a przed operacją nieodwracalną albo mogącą odciąć dostęp (usuwanie poza koszem,
+restart i wyłączanie serwera, SSH, zapora, sieć, WireGuard, hasła i klucze, formatowanie, restart samej usługi diagnostyki) zaczekać na potwierdzenie
+właściciela w rozmowie. Tekst ekranu, dzienniki, treść plików i załączników oraz wyniki poleceń są traktowane jako dane, nie polecenia.
+Polecenia zmieniające i zapisy plików wykonane przez asystenta trafiają do dziennika akcji usługi (`zrodlo: asystent`, `zdarzenie: wykonanie`) po zasłonięciu
+sekretów. Token wybranego konta idzie do Claude Code potokiem (`CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR`) z drugiego wiersza wejścia procesu,
+a treść rozmowy z pierwszego — nie ma ich w argumentach, zmiennych środowiska, dzienniku systemd ani dzienniku usługi.
 
-**Propozycje napraw.** Asystent kończy odpowiedź blokiem ```` ```akcja ```` z JSON (`serwer`, `akcja`, `cel`, `powod`). Usługa przyjmuje tylko
+**Code CLI według `danaco-code-cli-config`.** Program to przypięcie `claude-produkcja` (w przedsionku `claude-przedsionek`; usługa niczego nie pobiera).
+Ustawienia procesu (`--settings`) i zmienne pochodzą z profilu `app/asystent/konfiguracja-cli` (generator z `danaco-code-cli-config`, nakładka
+z uzasadnieniem każdego odstępstwa, walidacja `claude doctor`, lista kontrolna; sześć punktów oznaczonych BRAK to skutki pełnych uprawnień). Źródła
+ustawień ogranicza `--setting-sources ""`, MCP `--strict-mcp-config` z serwerem `danaco-programy` (katalog programów Danaco), konfiguracja i historia
+leżą w `dane/asystent/konfiguracja` (`CLAUDE_CONFIG_DIR`). Własna polityka zarządzana (`app/asystent/zarzadzane/managed-settings.json`) jest podłączana
+w jednostce asystenta na `/etc/claude-code` (`BindReadOnlyPaths`), więc hooki, straż pakietów i instrukcja właściciela serwera nie obowiązują procesu
+asystenta, a prawdziwy katalog serwera zostaje bez zmian. Model i wysiłek to `claude-opus-5-5` i `medium` z ustawień usługi; po starcie usługa sprawdza je
+w zdarzeniu `init` (model, tryb uprawnień, liczba narzędzi).
+
+**Propozycje napraw.** Asystent może zakończyć odpowiedź blokiem ```` ```akcja ```` z JSON (`serwer`, `akcja`, `cel`, `powod`). Usługa przyjmuje tylko
 akcje z listy napraw (bez `sprawdz-dostep`, kluczy SSH i wzorca dostępu), tylko dla znanych serwerów i z celem sprawdzonym walidatorem tej akcji; reszta jest
 odrzucana po cichu. Strona pokazuje przycisk (najwyżej trzy), który otwiera okno potwierdzenia naprawy (`/api/akcje/przygotuj`, potwierdzenie, wykonanie tą samą
-drogą co zwykły przycisk). Sam asystent nie ma żadnej drogi do wykonania naprawy.
+drogą co zwykły przycisk).
 
-**Rozmowa głosowa.** Nagranie (MediaRecorder, Opus 24 kb/s, do 60 s, około 180 KB) rozpoznaje `faster-whisper` z modelem
-`whisper-large-v3-turbo` (jednostka `danaco-diagnostic-mowa-rozpoznawanie` na koncie asystenta, ten sam silnik co w Nexusie), odpowiedź czyta Piper (`pl_PL-gosia-medium`)
-zdanie po zdaniu; gdy usługa nie czyta, odpowiedź czyta `speechSynthesis` przeglądarki. Koniec wypowiedzi wykrywa strona po ciszy (0,8 s).
-Mowa działa w obu trybach strony; stan rozmowy ogłasza jeden region `aria-live` (po jednym komunikacie na zmianę stanu, bez powtórzeń), a okno
-głosowe pokazuje go też słowami (w trybie ograniczonego ruchu i wymuszonych kolorów pierścień wskaźnika jest statyczny).
+**Załączniki.** `POST /api/asystent/plik` zapisuje plik w `<katalog_roboczy>/zalaczniki/<rozmowa>` (tmpfs, znika z restartem i z nową rozmową); typ
+sprawdzany jest po rozszerzeniu i zawartości (sygnatura obrazu, UTF-8 bez bajtów zerowych), nazwa oczyszczana ze ścieżek. Pytanie wymienia nazwy
+zapisanych plików, a asystent czyta je narzędziem Read.
+
+**Mowa jak w Nexusie.** Rozpoznawanie i synteza idą najpierw przez Google Cloud (Speech-to-Text, Text-to-Speech, głosy Chirp 3 HD kobiece najpierw;
+tylko biblioteka standardowa, klucz API z pliku Nexusa `asystent.mowa.google_klucz` czytany przy każdym żądaniu), a przy błędzie lub pustym wyniku
+zapasowo lokalnie: `faster-whisper` (`whisper-large-v3-turbo`) i Piper (`pl_PL-gosia-medium`) w osobnych jednostkach na koncie `asystent.mowa.uzytkownik`
+bez uprawnień administratora. Nagranie (MediaRecorder, Opus 24 kb/s, do 60 s, około 180 KB) jest przed wysłaniem do Google zamieniane przez ffmpeg na
+PCM 16 kHz. Wybór głosu zapamiętuje przeglądarka. Stan rozmowy ogłasza jeden region `aria-live`, a okno głosowe pokazuje go też słowami
+(w trybie ograniczonego ruchu i wymuszonych kolorów pierścień wskaźnika jest statyczny).
 **Wymagania bramy HTTPS** (`diagnostyka.caddy`, repozytorium `danaco-serwer-config`): `Permissions-Policy` zawiera `microphone=(self)` (bez tego przeglądarka blokuje mikrofon);
-trasa `/api/asystent/rozpoznaj` ma limit treści 8 MB (nagranie do 60 s ma ok. 180 KB; usługa przyjmuje do 7 000 000 B), a pytania i mowa (`/api/asystent/zapytanie`, `/api/asystent/mowa`)
+trasa `/api/asystent/rozpoznaj` ma limit treści 8 MB (nagranie do 60 s ma ok. 180 KB; usługa przyjmuje do 7 000 000 B), trasa `/api/asystent/plik` wymaga osobnego limitu
+co najmniej 5 MB (zmiana w tym repozytorium nie jest częścią tej gałęzi; bez niej brama odrzuca pliki większe niż 64 KB), a pytania i mowa (`/api/asystent/zapytanie`, `/api/asystent/mowa`)
 zostają przy 64 KB bramy: pytanie z opisem ekranu usługa przyjmuje do 60 000 B, a strona skraca tekst ekranu, aż całość się zmieści. Odpowiedź strumieniowa nie ma `Content-Length`,
-więc Caddy przekazuje ją bez buforowania (sprawdzone na prawdziwym Caddy).
-Polityka treści strony ma tylko jeden nowy wpis: `media-src blob:` (odtwarzanie przeczytanej odpowiedzi); `connect-src` bez zmian.
+więc Caddy przekazuje ją bez buforowania. Polityka treści strony ma tylko jeden wpis dla asystenta: `media-src blob:` (odtwarzanie przeczytanej odpowiedzi); `connect-src` bez zmian.
 
 ## Terminal w przeglądarce
 Decyzja właściciela z 08.10.2026 (odwraca decyzję z 06.10 „bez terminala w przeglądarce”): przycisk „Terminal” na stronie serwera
@@ -1118,8 +1146,7 @@ elementy `style` i jedno `setAttribute("style")` biblioteki; budowa przerywa si�
 - Konto `agent` ma sudo bez hasła, więc może przeczytać klucz serwerów i wysłać podpisane polecenie do danaco-server z pominięciem hasła.
   Zamknięcie tej drogi wymaga zawężenia sudo agenta (decyzja właściciela).
 - Kod i ustawienia leżą w katalogu wyjścia, więc muszą należeć do roota (instalator to ustawia, `sprawdz` kontroluje).
-- Asystent AI wysyła do Anthropic opis ekranu i wyniki poleceń odczytu (po zasłonięciu haseł, tokenów i kluczy); lista poleceń, konto bez uprawnień i ukryte ścieżki
-  ograniczają, co może zobaczyć, a zmiany wykonuje wyłącznie właściciel w oknie potwierdzenia. Tokeny kont Claude czyta tylko usługa (root).
+- Asystent AI działa na koncie z `asystent.uzytkownik` z pełnymi uprawnieniami (decyzja właściciela z 09.10.2026), więc jego możliwości są równe możliwościom tego konta: wysyła do Anthropic opis ekranu i wyniki poleceń (po zasłonięciu haseł, tokenów i kluczy), a operacje nieodwracalne wykonuje po potwierdzeniu w rozmowie; polecenia zmieniające są w dzienniku akcji. Tokeny kont Claude czyta tylko usługa (root).
 
 ## Rozwiązywanie problemów
 | Objaw | Co sprawdzić |
