@@ -33,8 +33,14 @@ WAZNOSC_TOKENU_S = 60
 MAKS_TOKENOW = 20
 MAKS_WYSYLANIE_B = 4 * 1000 ** 3  # tyle samo przepuszcza brama Caddy (request_body max_size 4GB)
 KOD_ODMOWY = 2
-OPERACJE_DO_ODCZYTU = frozenset({"lista", "tekst", "szukaj", "kosz-lista", "kosz-rozmiar", "uprawnienia-odczyt", "uprawnienia-podglad"})
+OPERACJE_DO_ODCZYTU = frozenset({"lista", "tekst", "szukaj", "kosz-lista", "kosz-rozmiar", "uprawnienia-odczyt", "uprawnienia-podglad",
+                                 "wlasciwosci-odczyt", "wlasciwosci-rozmiar", "wlasciwosci-suma"})
 MAKS_BLAD_B = 4096
+ZNACZNIK_NIEZNANEJ_OPERACJI = b"invalid choice"
+# Operacje długie i przerywane przez usługę po czasie: zabicie klienta `systemd-run` nie zatrzymuje jednostki, więc na tym serwerze
+# jednostka dostaje `RuntimeMaxSec` równe limitowi usługi i systemd kończy ją sam. Na innych serwerach operacja przerywa się po
+# własnym terminie (krótszym od limitu usługi), bo połączenie SSH zamknięte przez usługę nie kończy programu na drugim końcu.
+OPERACJE_Z_LIMITEM_JEDNOSTKI = frozenset({"przenies", "kopiuj", "spakuj", "wlasciwosci-rozmiar", "wlasciwosci-suma"})
 
 
 @dataclass
@@ -56,6 +62,9 @@ def odmowa_modulu(kod_wyjscia: int, bledy: bytes, serwer: str) -> BladAkcji:
             return BladAkcji(str(dane["kod"]), str(dane["komunikat"]))
         except (ValueError, KeyError, TypeError):
             pass
+        # Starsza wersja programu nie zna nowej operacji: argparse odpowiada kodem 2 i tekstem „invalid choice”, nie JSON-em.
+        if ZNACZNIK_NIEZNANEJ_OPERACJI in bledy[:MAKS_BLAD_B]:
+            return BladAkcji("program-przestarzaly", f"Na serwerze {serwer} jest starsza wersja programu, która nie zna tej operacji.")
     if kod_wyjscia == 255:
         return BladAkcji("serwer-niedostepny", f"Brak połączenia SSH z serwerem {serwer}.")
     return BladAkcji("blad-wykonania", f"Operacja na serwerze {serwer} nie powiodła się.")
@@ -86,21 +95,23 @@ class PlikiSerwerow:
         self.program_lokalny: list[str] = [NAKLADKA]
         self.program_zdalny: list[str] = [NAKLADKA]
 
-    def polecenie(self, serwer: str, operacja: str) -> list[str]:
+    def polecenie(self, serwer: str, operacja: str, limit_s: float | None = None) -> list[str]:
         """Wiersz polecenia bez danych: parametry operacji (hasła, treść plików) idą na standardowe wejście, bo argumenty
-        trafiają do dziennika sudo i systemd oraz są widoczne na liście procesów."""
+        trafiają do dziennika sudo i systemd oraz są widoczne na liście procesów. `limit_s` dla operacji z
+        `OPERACJE_Z_LIMITEM_JEDNOSTKI` ogranicza życie jednostki na tym serwerze."""
         ustawienia = self._ustawienia()
         argumenty = [self.grupa, operacja, ARGUMENT_PARAMETROW]
         if serwer == ustawienia.serwer:
-            return [*URUCHOM_POZA_PIASKOWNICA, f"--description=danaco-diagnostic-{self.grupa}", *self.program_lokalny, *argumenty]
+            limit = [f"--property=RuntimeMaxSec={max(1, int(limit_s))}"] if limit_s is not None and operacja in OPERACJE_Z_LIMITEM_JEDNOSTKI else []
+            return [*URUCHOM_POZA_PIASKOWNICA, f"--description=danaco-diagnostic-{self.grupa}", *limit, *self.program_lokalny, *argumenty]
         sasiad = ustawienia.sasiad(serwer)
         if sasiad is None or not sasiad.ssh:
             raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście.")
         return ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, *argumenty]))
 
-    def _proces(self, serwer: str, operacja: str, parametry: dict[str, Any]) -> subprocess.Popen:
+    def _proces(self, serwer: str, operacja: str, parametry: dict[str, Any], limit_s: float | None = None) -> subprocess.Popen:
         """Uruchamia operację i wysyła jej parametry jako pierwszy wiersz wejścia; dalsze bajty wejścia to dane operacji."""
-        proces = self._uruchom(self.polecenie(serwer, operacja), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=SRODOWISKO_POLECEN)
+        proces = self._uruchom(self.polecenie(serwer, operacja, limit_s), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=SRODOWISKO_POLECEN)
         assert proces.stdin is not None
         try:
             proces.stdin.write(json.dumps(parametry, ensure_ascii=False).encode("utf-8") + b"\n")
@@ -118,7 +129,7 @@ class PlikiSerwerow:
         return self._json(serwer, operacja, parametry, wejscie, czas_s)
 
     def _json(self, serwer: str, operacja: str, parametry: dict[str, Any], wejscie: bytes | None, czas_s: float) -> dict[str, Any]:
-        proces = self._proces(serwer, operacja, parametry)
+        proces = self._proces(serwer, operacja, parametry, czas_s)
         try:
             wyjscie, bledy = proces.communicate(wejscie or b"", timeout=czas_s)
         except subprocess.TimeoutExpired as blad:

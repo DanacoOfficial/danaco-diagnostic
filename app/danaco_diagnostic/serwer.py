@@ -21,10 +21,10 @@ from urllib.parse import parse_qs, quote, urlsplit
 from . import WERSJA_KONTRAKTU, wersja_programu
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from . import asystent
+from . import archiwum_zip, asystent, historia_sciezki, kopiowanie, wlasciwosci
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
-from .pliki_serwerow import zamknij_wyjscia
+from .pliki_serwerow import LIMIT_OPERACJI_S, zamknij_wyjscia
 from .podglady_uprawnien import POLA_ZMIANY, WAZNOSC_S
 from .uwierzytelnianie import BladAkcji
 
@@ -43,6 +43,11 @@ LIMIT_SZUKANIA_S = 60
 LIMIT_KOSZA_S = 60
 LIMIT_PRZYWRACANIA_S = 3700
 LIMIT_PODGLADU_UPRAWNIEN_S = 130
+# Limity usługi są większe od limitów operacji na serwerze docelowym o czas na połączenie SSH i odpowiedź.
+LIMIT_ROZMIARU_KATALOGU_S = wlasciwosci.LIMIT_ROZMIARU_S + 40
+LIMIT_SUMY_PLIKU_S = wlasciwosci.LIMIT_SUMY_S + 60
+LIMIT_KOPIOWANIA_PLIKOW_S = kopiowanie.LIMIT_KOPIOWANIA_S + 100
+LIMIT_PAKOWANIA_PLIKOW_S = archiwum_zip.LIMIT_PAKOWANIA_S + 100
 LIMIT_ZMIANY_UPRAWNIEN_S = 1100
 POLA_UPRAWNIEN = POLA_ZMIANY
 WAZNOSC_PODGLADU_S = WAZNOSC_S
@@ -121,6 +126,11 @@ STATUSY_BLEDOW = {
     "uprawnienia-systemowe": HTTPStatus.FORBIDDEN,
     "uprawnienia-dowiazanie": HTTPStatus.FORBIDDEN,
     "uprawnienia-twarde-dowiazanie": HTTPStatus.FORBIDDEN,
+    "to-samo-miejsce": HTTPStatus.CONFLICT,
+    "cel-w-zrodle": HTTPStatus.CONFLICT,
+    "punkt-montowania": HTTPStatus.CONFLICT,
+    "katalog-niebezpieczny": HTTPStatus.FORBIDDEN,
+    "program-przestarzaly": HTTPStatus.BAD_GATEWAY,
     "podglad-niewazny": HTTPStatus.CONFLICT,
     "uprawnienia-rodzaj": HTTPStatus.CONFLICT,
     "konto-niedozwolone": HTTPStatus.BAD_REQUEST,
@@ -527,15 +537,21 @@ class Obsluga(BaseHTTPRequestHandler):
             raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
         return zadanie, serwer
 
-    def _pliki_zmiana(self, operacja: str, parametry: dict[str, Any], serwer: str, wejscie: bytes | None = None) -> dict[str, Any]:
-        """Operacja zmieniająca pliki: wynik albo odmowa trafia do dziennika akcji."""
-        cel = {k: v for k, v in parametry.items() if k in ("sciezka", "katalog", "nazwa", "nowa", "trwale")}
+    def _pliki_zmiana(self, operacja: str, parametry: dict[str, Any], serwer: str, wejscie: bytes | None = None,
+                      czas_s: float = LIMIT_OPERACJI_S) -> dict[str, Any]:
+        """Operacja zmieniająca pliki: wynik albo odmowa trafia do dziennika akcji. Konflikt nazwy (`status: konflikt`) niczego nie
+        zmienia, więc nie jest zapisywany; miejsce po zmianie (`cel` w wyniku) trafia do dziennika jako `do`."""
+        cel = {k: v for k, v in parametry.items() if k in ("sciezka", "katalog", "nazwa", "nowa", "trwale", "konflikt")}
         try:
-            wynik = self.usluga.pliki.json(serwer, operacja, parametry, wejscie)
+            wynik = self.usluga.pliki.json(serwer, operacja, parametry, wejscie, czas_s=czas_s)
         except BladAkcji as blad:
             dziennik.akcja("ostrzezenie", akcja="pliki-" + operacja, serwer=serwer, cel=cel, zrodlo=self.zrodlo(),
                            wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
             raise
+        if wynik.get("status") == "konflikt":
+            return wynik
+        if isinstance(wynik.get("cel"), str):
+            cel["do"] = wynik["cel"]
         dziennik.akcja("info", akcja="pliki-" + operacja, serwer=serwer, cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
         return wynik
 
@@ -569,6 +585,23 @@ class Obsluga(BaseHTTPRequestHandler):
         zadanie, serwer = self._pliki_zalogowany("pliki")
         parametry = {"sciezka": zadanie.get("sciezka"), **({"trwale": True} if zadanie.get("trwale") is True else {})}
         self._json({"ok": True, **self._pliki_zmiana("usun", parametry, serwer)})
+
+    def _pliki_wpis(self, operacja: str, czas_s: float, zmiana: bool = False) -> None:
+        """Właściwości wpisu i operacje na nim: `sciezka` oraz (dla przeniesienia, kopiowania i pakowania) `katalog`, `nazwa`, `konflikt`."""
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        parametry = {k: zadanie[k] for k in ("sciezka", "katalog", "nazwa", "konflikt") if k in zadanie}
+        if zmiana:
+            self._json({"ok": True, **self._pliki_zmiana(operacja, parametry, serwer, czas_s=czas_s)})
+        else:
+            self._json({"ok": True, **self.usluga.pliki.json(serwer, operacja, {"sciezka": zadanie.get("sciezka")}, czas_s=czas_s)})
+
+    def _pliki_historia(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        sciezka = zadanie.get("sciezka")
+        if not isinstance(sciezka, str) or not sciezka.startswith("/"):
+            raise BladAkcji("sciezka-niepoprawna", "Niepoprawna ścieżka.")
+        akcje = dziennik.ostatnie_akcje(historia_sciezki.MAKS_PRZEGLADANYCH_WPISOW)
+        self._json({"ok": True, "wpisy": historia_sciezki.wpisy_dla_sciezki(akcje, serwer, sciezka)})
 
     def _uprawnienia_odczyt(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("pliki")
@@ -1042,6 +1075,13 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/pliki/usun"): self._pliki_usun,
             ("POST", "/api/pliki/pobierz"): self._pliki_pobierz,
             ("POST", "/api/pliki/szukaj"): self._pliki_szukaj,
+            ("POST", "/api/pliki/wlasciwosci"): partial(self._pliki_wpis, "wlasciwosci-odczyt", LIMIT_OPERACJI_S),
+            ("POST", "/api/pliki/wlasciwosci/rozmiar"): partial(self._pliki_wpis, "wlasciwosci-rozmiar", LIMIT_ROZMIARU_KATALOGU_S),
+            ("POST", "/api/pliki/wlasciwosci/suma"): partial(self._pliki_wpis, "wlasciwosci-suma", LIMIT_SUMY_PLIKU_S),
+            ("POST", "/api/pliki/historia"): self._pliki_historia,
+            ("POST", "/api/pliki/przenies"): partial(self._pliki_wpis, "przenies", LIMIT_KOPIOWANIA_PLIKOW_S, True),
+            ("POST", "/api/pliki/kopiuj"): partial(self._pliki_wpis, "kopiuj", LIMIT_KOPIOWANIA_PLIKOW_S, True),
+            ("POST", "/api/pliki/spakuj"): partial(self._pliki_wpis, "spakuj", LIMIT_PAKOWANIA_PLIKOW_S, True),
             ("POST", "/api/pliki/uprawnienia/odczyt"): self._uprawnienia_odczyt,
             ("POST", "/api/pliki/uprawnienia/podglad"): self._uprawnienia_podglad,
             ("POST", "/api/pliki/uprawnienia/ustaw"): self._uprawnienia_ustaw,

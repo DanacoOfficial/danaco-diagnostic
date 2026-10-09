@@ -297,6 +297,23 @@ class TestPlikowSerwerow(PrzypadekZKatalogiem):
             p.polecenie("obcy", "lista")
         self.assertEqual(kontekst.exception.kod, "serwer-nieznany")
 
+    def test_dlugie_operacje_na_tym_serwerze_dostaja_limit_zycia_jednostki(self) -> None:
+        # Zabicie klienta systemd-run nie zatrzymuje jednostki, więc limit musi być w samej jednostce.
+        p = self.pliki()
+        for operacja in ("przenies", "kopiuj", "spakuj", "wlasciwosci-rozmiar", "wlasciwosci-suma"):
+            with self.subTest(operacja=operacja):
+                self.assertIn("--property=RuntimeMaxSec=1900", p.polecenie("danaco-nexus", operacja, 1900.4))
+                self.assertNotIn("--property=RuntimeMaxSec", " ".join(p.polecenie("danaco-nexus", operacja)))
+        for operacja in ("lista", "usun", "zapisz", "nazwa"):
+            with self.subTest(operacja=operacja):
+                self.assertNotIn("--property=RuntimeMaxSec", " ".join(p.polecenie("danaco-nexus", operacja, 120)))
+        self.assertNotIn("RuntimeMaxSec", " ".join(p.polecenie("danaco-web", "kopiuj", 1900)))
+        proces = mock.Mock(returncode=0)
+        proces.communicate.return_value = (b"{}", b"")
+        p._uruchom = mock.Mock(return_value=proces)
+        p.json("danaco-nexus", "kopiuj", {"sciezka": "/a", "katalog": "/b"}, czas_s=1900)
+        self.assertIn("--property=RuntimeMaxSec=1900", p._uruchom.call_args.args[0])
+
     def test_parametry_i_tresc_pliku_trafiaja_na_wejscie_a_nie_do_argumentow(self) -> None:
         for serwer in ("danaco-nexus", "danaco-web"):
             with self.subTest(serwer=serwer):
@@ -326,6 +343,25 @@ class TestPlikowSerwerow(PrzypadekZKatalogiem):
         with self.assertRaises(BladAkcji) as kontekst:
             p.odbierz_pobranie(token, "10.77.0.10")
         self.assertEqual(kontekst.exception.kod, "token-niewazny")
+
+    def test_starsza_wersja_programu_nie_zna_nowej_operacji(self) -> None:
+        p = self.pliki()
+        argparse = (b"usage: danaco-diagnostic pliki [-h] {lista,tekst} -\n"
+                    b"danaco-diagnostic pliki: error: argument operacja: invalid choice: 'przenies' (choose from lista, tekst)\n")
+        for serwer in ("danaco-nexus", "danaco-web"):
+            proces = mock.Mock(returncode=2)
+            proces.communicate.return_value = (b"", argparse)
+            p._uruchom = mock.Mock(return_value=proces)
+            with self.subTest(serwer=serwer), self.assertRaises(BladAkcji) as kontekst:
+                p.json(serwer, "przenies", {"sciezka": "/x", "katalog": "/y"})
+            self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat),
+                             ("program-przestarzaly", f"Na serwerze {serwer} jest starsza wersja programu, która nie zna tej operacji."))
+        proces = mock.Mock(returncode=2)
+        proces.communicate.return_value = (b"", b"Traceback ... ValueError")
+        p._uruchom = mock.Mock(return_value=proces)
+        with self.assertRaises(BladAkcji) as kontekst:
+            p.json("danaco-web", "lista", {"sciezka": "/x"})
+        self.assertEqual(kontekst.exception.kod, "blad-wykonania")
 
     def test_odmowa_modulu_i_brak_polaczenia(self) -> None:
         p = self.pliki()
