@@ -14536,7 +14536,7 @@ const ASYST_SZEROKOSC = { min: 320, max: 720, domyslna: 400 };
 /* Rozmowa głosowa jak w Nexusie (VoiceMode.tsx): ramka 40 ms, początek mowy po 200 ms, koniec po 700 ms ciszy, przerywanie głosem po 180 ms, wypełniacz po 4,5 s. */
 const ASYST_GLOS = {
   klatkaMs: 40, startMowyMs: 200, koniecCiszyMs: 700, minMowyMs: 350, maksNagraniaMs: 60000, restartBezMowyMs: 20000, wylaczBezMowyMs: 180000,
-  przerwanieMs: 180, wypelniaczPoMs: 4500, maksOczekiwaniaMs: 900000, maksZnakowZadania: 1000, wyprzedzenie: 2, minProg: 0.018, minProgPrzerwania: 0.05, bitrate: 24000, ruchPx: 6,
+  przerwanieMs: 180, wypelniaczPoMs: 4500, progPoczatkowy: 0.01, maksProg: 0.02, maksOczekiwaniaMs: 900000, maksZnakowZadania: 1000, wyprzedzenie: 2, minProg: 0.018, minProgPrzerwania: 0.05, bitrate: 24000, ruchPx: 6,
 };
 const ASYST_WYPELNIACZ = "Odpowiem za moment.";
 const ASYST_DYKTOWANIE_MIN_B = 1200;
@@ -15565,6 +15565,8 @@ async function asystZacznijRozmoweGlosowa() {
   if (g.aktywna || ASYST.dyktowanie.stan !== "bezczynne") return;
   asystOdblokujAudio();
   g.aktywna = true;
+  // Poziom szumu liczy się od nowa w każdej rozmowie: poziom z poprzedniej (echo odpowiedzi, hałas) podnosił próg tak, że mowa przestawała być słyszana.
+  g.prog = ASYST_GLOS.progPoczatkowy;
   asystUstawFazeGlosu("start");
   asystWczytajGlosy();
   if (!(await asystOtworzMikrofon())) { asystZakonczRozmoweGlosowa(); return; }
@@ -15620,7 +15622,7 @@ function asystKlatkaGlosu() {
   const faza = g.faza;
   const progStartu = Math.max(ASYST_GLOS.minProg, g.prog * 3);
   if (faza === "slucha" || faza === "slyszy") {
-    if (faza === "slucha" && rms < progStartu) g.prog = g.prog * 0.97 + rms * 0.03;
+    if (faza === "slucha" && rms < progStartu) g.prog = Math.min(ASYST_GLOS.maksProg, g.prog * 0.97 + rms * 0.03);
     if (rms > progStartu) {
       if (!g.odTa) g.odTa = teraz;
       g.ostatniGlos = teraz;

@@ -122,11 +122,11 @@ class MowaAsystenta:
         if not nagranie or len(nagranie) > MAKS_NAGRANIA_B:
             raise BladAkcji("zle-zadanie", "Nagranie jest puste albo za długie.")
         klient = self.klient_google()
-        if klient is not None:
-            wynik = self._rozpoznaj_google(klient, nagranie)
-            if wynik is not None:
-                return maskuj_tekst(wynik.strip()), "google"
-        return maskuj_tekst(self._rozpoznaj_lokalnie(nagranie).strip()), "lokalnie"
+        wynik = self._rozpoznaj_google(klient, nagranie) if klient is not None else None
+        tekst, silnik = (wynik, "google") if wynik is not None else (self._rozpoznaj_lokalnie(nagranie), "lokalnie")
+        # Bez tego wpisu nie da się odróżnić „strona nie wysłała nagrania” od „mowa nie została rozpoznana”.
+        dziennik.info(f"asystent: rozpoznano nagranie bajtow={len(nagranie)} silnik={silnik} znakow={len(tekst.strip())}")
+        return maskuj_tekst(tekst.strip()), silnik
 
     def _rozpoznaj_google(self, klient: KlientGoogle, nagranie: bytes) -> str | None:
         """Tekst z Google albo None, gdy trzeba spróbować lokalnie (błąd usługi albo pusty wynik przy dłuższym nagraniu)."""
