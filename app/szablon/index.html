@@ -1132,6 +1132,11 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
   border-radius: var(--promien-pigulki); background: var(--blue-950); color: #FFFFFF; font: 600 0.75rem/1.3 var(--kroj-tresci); box-shadow: var(--cien-2);
 }
 .asystent-okno[data-stan="rozwiniete"] .asystent-faza { display: none; }
+.asystent-okno[data-dymek-nad] .asystent-faza { top: auto; bottom: calc(100% + 6px); }
+.asystent-okno[data-dymek-przy-prawej] .asystent-faza { left: auto; right: 0; transform: none; }
+@media (min-width: 641px) {
+  body.asystent-okno-po-prawej .powiadomienia { right: auto; left: 16px; }
+}
 .asystent-karta {
   display: flex; flex-direction: column; width: min(var(--asystent-okno), calc(100vw - 16px)); max-height: calc(100vh - var(--wysokosc-gory) - 24px); max-height: calc(100dvh - var(--wysokosc-gory) - 24px);
   overflow: hidden; background: var(--powierzchnia); border: 1px solid var(--linia-mocna); border-radius: var(--promien-karty); box-shadow: var(--cien-okna);
@@ -1231,6 +1236,7 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
     <symbol id="i-znaczek" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4"/><path d="M8 5.8l.6 1.6 1.6.6-1.6.6L8 10.2l-.6-1.6L5.8 8l1.6-.6z"/></symbol>
     <symbol id="i-panel" viewBox="0 0 16 16"><rect x="2" y="2.6" width="12" height="10.8" rx="1.2"/><path d="M9.6 2.6v10.8"/></symbol>
     <symbol id="i-przesun" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12M6.2 3.8L8 2l1.8 1.8M6.2 12.2L8 14l1.8-1.8M3.8 6.2L2 8l1.8 1.8M12.2 6.2L14 8l-1.8 1.8"/></symbol>
+    <symbol id="i-fala" viewBox="0 0 16 16"><path d="M2 7v2M5 4.5v7M8 2.5v11M11 4.5v7M14 7v2"/></symbol>
     <symbol id="i-przypnij" viewBox="0 0 16 16"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="1.2"/><rect x="8.4" y="8.4" width="3.8" height="3.8" rx=".6"/></symbol>
     <symbol id="i-serwer" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="4.2" rx="1"/><rect x="2" y="9.3" width="12" height="4.2" rx="1"/><path d="M4.6 4.6h.01M4.6 11.4h.01"/></symbol>
   </defs>
@@ -12641,7 +12647,7 @@ const ASYST_MARGINES = 16;
 const ASYST_KROK_PRZESUNIECIA = 12;
 const ASYST_WASKI_EKRAN = "(max-width: 640px)";
 const ASYST_TRASA_SERWERA = /^#?\/serwer\/([a-z][a-z0-9-]{1,40})(?:\/|$)/;
-const ASYST_LIMITY = { tekstEkranu: 14000, zaznaczenie: 1000, okno: 3000, pozycja: 400, pytanie: 4000, cialoB: 58000 };
+const ASYST_LIMITY = { tekstEkranu: 14000, zaznaczenie: 1000, okno: 3000, pytanie: 4000, cialoB: 58000 };
 const ASYST_SZEROKOSC = { min: 320, max: 720, domyslna: 400 };
 const ASYST_GLOS = {
   klatkaMs: 40, startMowyMs: 200, koniecCiszyMs: 800, minMowyMs: 350, maksNagraniaMs: 60000, bezMowyMs: 20000,
@@ -12746,14 +12752,14 @@ function asystTekstElementu(el) {
 function zrzutEkranu() {
   const otwarte = document.querySelector("dialog[open]");
   const zaznaczenie = (window.getSelection ? String(window.getSelection()).trim() : "") || ASYST.zaznaczenie;
-  const aktywny = document.activeElement && document.activeElement.closest ? document.activeElement.closest("tr, li, .kafelek, .alarm") : null;
   const ekran = {
     trasa: location.hash || "#/",
     tytul: (id("tytul-widoku") && id("tytul-widoku").textContent.trim()) || document.title,
     tekst: asystSkroc(zamaskujTekst(asystTekstElementu(id("widok"))), ASYST_LIMITY.tekstEkranu),
   };
-  const wybrane = zaznaczenie || (aktywny && !aktywny.closest("#asystent-panel, #asystent-okno") ? aktywny.innerText.trim() : "");
-  if (wybrane) ekran.zaznaczenie = asystSkroc(zamaskujTekst(wybrane), zaznaczenie ? ASYST_LIMITY.zaznaczenie : ASYST_LIMITY.pozycja);
+  // Zaznaczeniem jest tylko tekst wybrany przez użytkownika. Fokus klawiatury nie jest wyborem (stoi np. na przycisku nagłówka,
+  // a kliknięcie mikrofonu asystenta i tak by go przeniosło), więc nie trafia do kontekstu i podgląd nie musi go śledzić.
+  if (zaznaczenie) ekran.zaznaczenie = asystSkroc(zamaskujTekst(zaznaczenie), ASYST_LIMITY.zaznaczenie);
   if (otwarte) ekran.okno = asystSkroc(zamaskujTekst(asystTekstElementu(otwarte)), ASYST_LIMITY.okno);
   return ekran;
 }
@@ -12907,6 +12913,7 @@ function asystUstawWidocznosc() {
   if (kartaDopieroSiePokazuje) id("asystent-transkrypcja").scrollTop = id("asystent-transkrypcja").scrollHeight;
   id("asystent-przycisk-znaczka").hidden = wOknie;
   okno.setAttribute("data-stan", wOknie ? "rozwiniete" : "zwiniete");
+  id("asystent-przycisk-znaczka").setAttribute("aria-expanded", wPanelu || wOknie ? "true" : "false");
   document.body.classList.toggle("asystent-panel-otwarty", wPanelu);
   document.body.classList.toggle("asystent-okno-otwarte", wOknie);
   document.documentElement.style.setProperty("--asystent-szerokosc", ASYST.szerokosc + "px");
@@ -12926,7 +12933,7 @@ function asystZmienWidok(widok, fokus) {
   asystUstawWidocznosc();
   asystRysujRozmowe();
   if (fokus) {
-    const cel = { panel: id("asystent-pole"), okno: document.querySelector("#asystent-karta [data-asystent-mikrofon]:not([hidden]):not(:disabled)") || id("asystent-karta"), znaczek: id("asystent-przycisk-znaczka") }[asystWidok()];
+    const cel = { panel: id("asystent-pole"), okno: document.querySelector("#asystent-karta [data-asystent-mikrofon]:not([hidden]):not([aria-disabled=true])") || id("asystent-karta"), znaczek: id("asystent-przycisk-znaczka") }[asystWidok()];
     if (cel) cel.focus();
   }
 }
@@ -12973,6 +12980,7 @@ function asystPolozenieOkna(szer, wys) {
 }
 function asystUmiescOkno() {
   const okno = id("asystent-okno");
+  if (okno.hidden || asystWaskiPasek()) document.body.classList.remove("asystent-okno-po-prawej");
   if (okno.hidden) return;
   if (asystWaskiPasek()) {
     okno.style.transform = "";
@@ -12985,6 +12993,11 @@ function asystUmiescOkno() {
   okno.style.transform = "translate(" + p.x + "px, " + p.y + "px)";
   okno.setAttribute("data-x", String(p.x));
   okno.setAttribute("data-y", String(p.y));
+  // Dymek stanu przy znaczku wybiera stronę, po której jest miejsce; powiadomienia ustępują rozwiniętemu oknu stojącemu po prawej.
+  const poPrawej = p.x + ramka.width / 2 > window.innerWidth / 2;
+  okno.toggleAttribute("data-dymek-nad", p.y + ramka.height / 2 > window.innerHeight / 2);
+  okno.toggleAttribute("data-dymek-przy-prawej", poPrawej);
+  document.body.classList.toggle("asystent-okno-po-prawej", poPrawej && okno.getAttribute("data-stan") === "rozwiniete");
 }
 function asystPolozenieBiezace() {
   const okno = id("asystent-okno");
@@ -13269,13 +13282,21 @@ function asystUstawFazeGlosu(faza) {
 }
 function asystRysujMikrofony() {
   const moze = asystMikrofonMozliwy();
-  const nagrywa = ASYST.glos.faza === "slucha";
+  const faza = ASYST.glos.faza;
+  const nagrywa = faza === "slucha";
+  // Przy przetwarzaniu mikrofon jest „wyłączony” przez aria-disabled (zostaje fokusowalny i ma dymek z wyjaśnieniem, czego disabled by nie dał).
+  const zajety = (ASYST.trwa && !nagrywa) || faza === "rozpoznaje" || faza === "mysli";
+  let etykieta = "Powiedz pytanie przez mikrofon";
+  let opis = "Kliknięcie włącza rozmowę ciągłą, a przytrzymanie nagrywa do puszczenia. Przeglądarka poprosi o zgodę na mikrofon.";
+  if (nagrywa) { etykieta = "Zakończ rozmowę głosową"; opis = "Kończy rozmowę głosową i wyłącza mikrofon."; }
+  else if (faza === "mowi") { etykieta = "Przerwij czytanie odpowiedzi"; opis = "Przerywa czytanie odpowiedzi i kończy rozmowę głosową."; }
+  else if (zajety) opis = "Mikrofon jest wyłączony, dopóki trwa przetwarzanie. Poczekaj na odpowiedź albo naciśnij „Zatrzymaj”.";
   for (const przycisk of document.querySelectorAll("[data-asystent-mikrofon]")) {
     przycisk.hidden = !moze;
     przycisk.setAttribute("aria-pressed", nagrywa ? "true" : "false");
-    przycisk.setAttribute("aria-label", nagrywa ? "Zakończ rozmowę głosową" : "Powiedz pytanie przez mikrofon");
-    przycisk.setAttribute("data-opis", nagrywa ? "Kończy rozmowę głosową i wyłącza mikrofon." : "Kliknięcie włącza rozmowę ciągłą, a przytrzymanie nagrywa do puszczenia. Przeglądarka poprosi o zgodę na mikrofon.");
-    przycisk.disabled = ASYST.trwa && !nagrywa;
+    przycisk.setAttribute("aria-label", etykieta);
+    przycisk.setAttribute("data-opis", opis);
+    przycisk.setAttribute("aria-disabled", zajety ? "true" : "false");
   }
   for (const przycisk of document.querySelectorAll("[data-asystent-tryb-glosowy]")) przycisk.hidden = !moze;
   for (const przycisk of document.querySelectorAll("[data-asystent-wyslij]")) przycisk.hidden = ASYST.trwa;
@@ -13283,7 +13304,7 @@ function asystRysujMikrofony() {
     przycisk.hidden = !ASYST.trwa;
     przycisk.setAttribute("aria-disabled", ASYST.trwa ? "false" : "true");
   }
-  const mozeZatrzymac = ASYST.trwa || ["rozpoznaje", "mysli", "mowi"].includes(ASYST.glos.faza);
+  const mozeZatrzymac = ASYST.trwa || ["slucha", "rozpoznaje", "mysli", "mowi"].includes(faza);
   for (const przycisk of document.querySelectorAll("[data-asystent-stop]")) przycisk.disabled = !mozeZatrzymac;
 }
 function asystGlosAudio() {
@@ -13516,6 +13537,7 @@ async function asystRozpoznajIWyslij(nagranie) {
 }
 async function asystPrzelaczRozmoweGlosowa() {
   if (ASYST.glos.faza === "mowi") { asystPrzerwijMowe(); return; }
+  if (ASYST.glos.faza === "rozpoznaje" || ASYST.glos.faza === "mysli") return;
   if (ASYST.glos.faza) { asystZatrzymajGlos(); return; }
   if (ASYST.trwa) return;
   asystOdblokujAudio();
@@ -13599,7 +13621,7 @@ function asystPrzygotujMikrofonOkna(przycisk) {
   let stan = null;
   let pominKlikniecie = false;
   przycisk.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || przycisk.disabled) return;
+    if (e.button !== 0 || przycisk.getAttribute("aria-disabled") === "true") return;
     stan = { przytrzymano: false, czas: 0 };
     przycisk.setPointerCapture(e.pointerId);
     stan.czas = setTimeout(() => { if (stan) { stan.przytrzymano = true; asystZacznijNacisk(); } }, ASYST_GLOS.przytrzymanieMs);
@@ -13693,7 +13715,7 @@ function asystBudujPanel() {
       h("div", { klasa: "asystent-tytuly" }, h("h2", { id: "asystent-tytul" }, "Asystent"), h("p", { klasa: "asystent-konto", id: "asystent-konto", tabindex: "0" })),
       h("div", { klasa: "asystent-narzedzia" },
         asystPrzyciskIkona("nowa", "Nowa rozmowa", "Czyści rozmowę i zaczyna od początku. Asystent nie pamięta wtedy wcześniejszych pytań.", asystNowaRozmowa),
-        asystPrzyciskIkona("mikrofon", "Tryb głosowy", "Chowa panel i zostawia małe okno z rozmową głosową oraz podglądem tego, co asystent widzi na ekranie. Historia zostaje w panelu.", asystPrzelaczTryb, { "data-asystent-tryb-glosowy": "", hidden: true }),
+        asystPrzyciskIkona("fala", "Tryb głosowy", "Chowa panel i zostawia małe okno z rozmową głosową oraz podglądem tego, co asystent widzi na ekranie. Historia zostaje w panelu.", asystPrzelaczTryb, { "data-asystent-tryb-glosowy": "", hidden: true }),
         asystPrzyciskIkona("znaczek", "Zwiń do znaczka", "Chowa panel i zostawia pływający znaczek, który można przeciągnąć w dowolne miejsce ekranu.", () => asystZmienWidok("znaczek", true)),
         asystPrzyciskIkona("zamknij", "Zamknij panel", "Chowa panel. Rozmowa zostaje do wylogowania.", () => asystZmienWidok("znaczek", true)))),
     h("div", { klasa: "asystent-rozmowa", id: "asystent-rozmowa", rola: "log", "aria-live": "polite", "aria-label": "Rozmowa z asystentem", tabindex: "0" }),
@@ -13727,7 +13749,7 @@ function asystBudujOkno() {
     asystPrzyciskIkona("panel", "Panel boczny", "Wraca do panelu z rozmową tekstową i pełną historią.", asystPrzelaczTryb),
     asystPrzyciskIkona("znaczek", "Zwiń do znaczka", "Chowa okno i zostawia pływający znaczek. Escape robi to samo.", () => asystZmienWidok("znaczek", true)));
   okno.replaceChildren(
-    h("button", { type: "button", klasa: "asystent-znaczek-przycisk", id: "asystent-przycisk-znaczka", etykieta: "Asystent", "aria-haspopup": "dialog", "aria-expanded": "false",
+    h("button", { type: "button", klasa: "asystent-znaczek-przycisk", id: "asystent-przycisk-znaczka", etykieta: "Asystent", "aria-expanded": "false",
       opis: "Asystent: kliknij, żeby otworzyć go w ostatnio używanym trybie. Przytrzymaj, żeby mówić do mikrofonu. Przeciągnij, żeby przesunąć znaczek." }, znak("asystent-znak")),
     h("p", { klasa: "asystent-faza", id: "asystent-faza", hidden: true }),
     h("div", { klasa: "asystent-karta", id: "asystent-karta", rola: "dialog", "aria-modal": "false", "aria-labelledby": "asystent-okno-tytul", tabindex: "-1", hidden: true },

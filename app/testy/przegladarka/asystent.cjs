@@ -48,18 +48,17 @@ const SKRYPT_URZADZEN = () => {
   navigator.mediaDevices.getUserMedia = async () => {
     mikrofon.prosby += 1;
     if (mikrofon.odmowa) throw new DOMException("zablokowane", mikrofon.odmowa);
-    if (!mikrofon.ton) {
-      const ac = new Kontekst();
-      await ac.resume();
-      const oscylator = ac.createOscillator();
-      const wzmocnienie = ac.createGain();
-      const cel = ac.createMediaStreamDestination();
-      wzmocnienie.gain.value = 0;
-      oscylator.frequency.value = 330;
-      oscylator.connect(wzmocnienie).connect(cel);
-      oscylator.start();
-      mikrofon.ton = { wzmocnienie, strumien: cel.stream };
-    }
+    // Strona zatrzymuje ścieżki strumienia przy kończeniu rozmowy, więc każde otwarcie mikrofonu dostaje świeży strumień.
+    const ac = new Kontekst();
+    await ac.resume();
+    const oscylator = ac.createOscillator();
+    const wzmocnienie = ac.createGain();
+    const cel = ac.createMediaStreamDestination();
+    wzmocnienie.gain.value = 0;
+    oscylator.frequency.value = 330;
+    oscylator.connect(wzmocnienie).connect(cel);
+    oscylator.start();
+    mikrofon.ton = { wzmocnienie, strumien: cel.stream };
     return mikrofon.ton.strumien;
   };
   mikrofon.mow = (ms) => { mikrofon.ton.wzmocnienie.gain.value = 0.6; setTimeout(() => { mikrofon.ton.wzmocnienie.gain.value = 0; }, ms); };
@@ -238,10 +237,15 @@ async function scenariuszTrybow(przegladarka) {
   const zrodlo = (s) => JSON.stringify(s);
   let s = await stan();
   wynik("tryby: domyślnie widać sam znaczek", s.znaczek && !s.panel && !s.karta && s.nacisk === "false", zrodlo(s));
+  const ariaZnaczka = () => strona.evaluate(() => { const z = document.querySelector("#asystent-przycisk-znaczka"); return { rozwiniety: z.getAttribute("aria-expanded"), okienko: z.getAttribute("aria-haspopup") }; });
+  wynik("tryby: zwinięty znaczek ma aria-expanded=false i nie obiecuje okienka (aria-haspopup)", JSON.stringify(await ariaZnaczka()) === JSON.stringify({ rozwiniety: "false", okienko: null }), JSON.stringify(await ariaZnaczka()));
   await strona.locator("#przycisk-asystent").click();
+  wynik("tryby: po otwarciu asystenta aria-expanded znaczka to true", (await ariaZnaczka()).rozwiniety === "true");
   s = await stan();
   wynik("tryby: przycisk w nagłówku otwiera ostatnio używany tryb (domyślnie panel boczny)", s.panel && !s.karta && !s.znaczek && s.klasaPanelu && s.nacisk === "true" && s.dopelnienie === 400, zrodlo(s));
   wynik("tryby: panel ma przełącznik trybu głosowego z opisem", (await strona.locator("[data-asystent-tryb-glosowy]").getAttribute("aria-label")) === "Tryb głosowy" && (await strona.locator("[data-asystent-tryb-glosowy]").getAttribute("data-opis")).length > 30);
+  const ikony = await strona.evaluate(() => ({ tryb: document.querySelector("[data-asystent-tryb-glosowy] use").getAttribute("href"), mikrofon: document.querySelector("#asystent-panel [data-asystent-mikrofon] use").getAttribute("href") }));
+  wynik("tryby: „Tryb głosowy” i „Powiedz pytanie” mają różne ikony", ikony.tryb !== ikony.mikrofon && ikony.mikrofon === "#i-mikrofon", JSON.stringify(ikony));
   const wPanelu = await naglowek();
   await strona.locator("#asystent-pole").fill("Dlaczego Caddy się restartuje?");
   await strona.keyboard.press("Enter");
@@ -360,6 +364,30 @@ async function scenariuszKontekstu(przegladarka) {
   wynik("kontekst: po zamknięciu okna podgląd wraca do „brak”", true);
   wynik("kontekst: okno nie wykonało żadnej naprawy", (await licznik()).wykonaj === 0);
   wynik("kontekst: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+  await kontekst.close();
+}
+
+/* ---------- Fokus klawiatury nie jest zaznaczeniem: podgląd i wysłany kontekst zgadzają się także z fokusem na elemencie ---------- */
+
+async function scenariuszFokusu(przegladarka) {
+  await ustaw({ asystent_tekst: "Co z usługami?" });
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { trasa: "#/serwer/danaco-nexus/uslugi", widok: "okno" });
+  await strona.locator("#asystent-karta").waitFor({ state: "visible", timeout: 8000 });
+  const pole = (nazwa) => strona.evaluate((n) => Array.from(document.querySelectorAll("#asystent-kontekst-lista > div")).find((d) => d.querySelector("dt").textContent === n).querySelector("dd").textContent, nazwa);
+  await strona.locator("#nawigacja-glowna a").first().focus();
+  await pauza(700);
+  wynik("fokus: fokus na łączu nagłówka nie jest zaznaczeniem w podglądzie", (await pole("Zaznaczenie")) === "brak");
+  await strona.locator("#widok tr button").first().focus();
+  await pauza(700);
+  wynik("fokus: fokus na przycisku w wierszu tabeli nie jest zaznaczeniem w podglądzie", (await pole("Zaznaczenie")) === "brak");
+  await strona.locator(MIKROFON_OKNA).click();
+  await czekajNaFaze(strona, "slucha");
+  await strona.evaluate(() => window.__mikrofon.mow(1200));
+  for (let i = 0; i < 80 && (await licznik()).asystent.zapytania.length === 0; i += 1) await pauza(100);
+  const wyslane = (await licznik()).asystent.zapytania[0].ekran;
+  wynik("fokus: wysłany kontekst też nie ma zaznaczenia, więc zgadza się z podglądem", wyslane.zaznaczenie === undefined && (await pole("Zaznaczenie")) === "brak", JSON.stringify(wyslane.zaznaczenie));
+  await strona.locator(STOP_OKNA).click();
+  wynik("fokus: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
   await kontekst.close();
 }
 
@@ -597,6 +625,9 @@ async function scenariuszPrzytrzymania(przegladarka) {
   await strona.mouse.down();
   await czekajNaFaze(strona, "slucha", 4000);
   wynik("przytrzymanie: przytrzymany znaczek włącza nagrywanie i pokazuje dymek stanu", /Słucham/.test(await strona.locator("#asystent-faza").innerText()));
+  const dymek = await ramka(strona, "#asystent-faza");
+  const okienko = await strona.evaluate(() => ({ szer: innerWidth, wys: innerHeight }));
+  wynik("przytrzymanie: dymek stanu przy znaczku w prawym dolnym rogu mieści się na ekranie", dymek.x >= 0 && dymek.y >= 0 && dymek.x + dymek.width <= okienko.szer && dymek.y + dymek.height <= okienko.wys, JSON.stringify({ dymek, okienko }));
   await strona.evaluate(() => window.__mikrofon.glosno(true));
   await pauza(900);
   await strona.mouse.up();
@@ -639,6 +670,7 @@ async function scenariuszPrzerwaniaMowy(przegladarka) {
   await strona.evaluate(() => window.__mikrofon.mow(1100));
   await czekajNaFaze(strona, "mowi", 15000);
   wynik("przerwanie: w czasie czytania okno pokazuje „Mówię”, a „Zatrzymaj” jest dostępne", /Mówię/.test(await strona.locator("#asystent-stan-tekst").innerText()) && await strona.locator(STOP_OKNA).isEnabled());
+  wynik("przerwanie: w czasie czytania mikrofon ma nazwę i opis przerwania czytania", (await strona.locator(MIKROFON_OKNA).getAttribute("aria-label")) === "Przerwij czytanie odpowiedzi" && /Przerywa czytanie odpowiedzi/.test(await strona.locator(MIKROFON_OKNA).getAttribute("data-opis")));
   await zrzut(strona, "asystent-1366-okno-mowie");
   await strona.locator(STOP_OKNA).click();
   await czekajNaKoniecFazy(strona);
@@ -669,6 +701,12 @@ async function scenariuszZatrzymaniaPrzetwarzania(przegladarka) {
   const { kontekst, strona } = await otworz(przegladarka, { widok: "okno" });
   await strona.locator(MIKROFON_OKNA).click();
   await czekajNaFaze(strona, "slucha");
+  wynik("zatrzymanie: w czasie słuchania „Zatrzymaj” jest dostępne i kończy słuchanie", await strona.locator(STOP_OKNA).isEnabled());
+  await strona.locator(STOP_OKNA).click();
+  await czekajNaKoniecFazy(strona);
+  wynik("zatrzymanie: po „Zatrzymaj” w słuchaniu okno wraca do „Gotowy”, a mikrofon nic nie wysłał", /Gotowy/.test(await strona.locator("#asystent-stan-tekst").innerText()) && (await licznik()).asystent.rozpoznane.length === 0 && await strona.locator(STOP_OKNA).isDisabled());
+  await strona.locator(MIKROFON_OKNA).click();
+  await czekajNaFaze(strona, "slucha");
   await strona.evaluate(() => window.__mikrofon.mow(1100));
   await czekajNaFaze(strona, "mysli", 15000);
   wynik("zatrzymanie: w czasie przetwarzania okno pokazuje „Przetwarzam”, a „Zatrzymaj” jest dostępne", /Przetwarzam/.test(await strona.locator("#asystent-stan-tekst").innerText()) && await strona.locator(STOP_OKNA).isEnabled());
@@ -680,6 +718,27 @@ async function scenariuszZatrzymaniaPrzetwarzania(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszZatrzymaniaRozpoznawania(przegladarka) {
+  await ustaw({ asystent_tekst: "To pytanie nie powinno pójść", asystent_rozpoznawanie: "wolne" });
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { widok: "okno" });
+  await strona.locator(MIKROFON_OKNA).click();
+  await czekajNaFaze(strona, "slucha");
+  await strona.evaluate(() => window.__mikrofon.mow(1100));
+  await czekajNaFaze(strona, "rozpoznaje", 15000);
+  const mikrofon = strona.locator(MIKROFON_OKNA);
+  wynik("rozpoznawanie: w fazie „Przetwarzam” mikrofon jest wyłączony i ma opis, dlaczego", (await mikrofon.getAttribute("aria-disabled")) === "true" && /wyłączony/.test(await mikrofon.getAttribute("data-opis")) && /Przetwarzam/.test(await strona.locator("#asystent-stan-tekst").innerText()));
+  await mikrofon.click({ force: true });
+  wynik("rozpoznawanie: kliknięcie wyłączonego mikrofonu niczego nie zmienia", (await faza(strona)) === "rozpoznaje");
+  wynik("rozpoznawanie: „Zatrzymaj” jest dostępne", await strona.locator(STOP_OKNA).isEnabled());
+  await strona.locator(STOP_OKNA).click();
+  await czekajNaKoniecFazy(strona);
+  await pauza(3600);
+  const l = (await licznik()).asystent;
+  wynik("rozpoznawanie: „Zatrzymaj” kończy rozmowę, a rozpoznany po czasie tekst nie jest wysyłany jako pytanie", l.zapytania.length === 0 && (await faza(strona)) === null && /Gotowy/.test(await strona.locator("#asystent-stan-tekst").innerText()), JSON.stringify({ zapytania: l.zapytania.length }));
+  wynik("rozpoznawanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+  await kontekst.close();
+}
+
 async function scenariuszBrakuMikrofonuISyntezy(przegladarka) {
   await ustaw({ asystent_mowa: "blad", asystent_tekst: "Zapytanie z błędem syntezy" });
   const { kontekst, strona } = await otworz(przegladarka, { widok: "okno" });
@@ -687,6 +746,11 @@ async function scenariuszBrakuMikrofonuISyntezy(przegladarka) {
   await strona.locator(MIKROFON_OKNA).click();
   await strona.waitForFunction(() => /Brak zgody na mikrofon/.test(document.querySelector("#powiadomienia").textContent), null, { timeout: 5000 });
   wynik("brak zgody: komunikat po polsku podpowiada, co zrobić", /Zezwól na mikrofon w ustawieniach przeglądarki/.test(await strona.locator("#powiadomienia").innerText()));
+  const nakladanie = await strona.evaluate(() => {
+    const k = document.querySelector("#asystent-karta").getBoundingClientRect();
+    return Array.from(document.querySelectorAll("#powiadomienia .powiadomienie")).map((el) => el.getBoundingClientRect()).filter((r) => Math.min(r.right, k.right) - Math.max(r.left, k.left) > 1 && Math.min(r.bottom, k.bottom) - Math.max(r.top, k.top) > 1).length;
+  });
+  wynik("brak zgody: powiadomienie nie zasłania rozwiniętego okna w prawym dolnym rogu", nakladanie === 0, String(nakladanie));
   wynik("brak zgody: okno wraca do stanu spoczynku", (await faza(strona)) === null && /Gotowy/.test(await strona.locator("#asystent-stan-tekst").innerText()));
   await strona.evaluate(() => { window.__mikrofon.odmowa = null; });
   await strona.locator(MIKROFON_OKNA).click();
@@ -821,8 +885,8 @@ async function czekajNaSerwerProbny() {
   try {
     await czekajNaSerwerProbny();
     const wszystkie = {
-      scenariuszPanelu, scenariuszPaneluStrumien, scenariuszTrybow, scenariuszKontekstu, scenariuszPrzeciaganiaZnaczka, scenariuszPolozeniaOkna, scenariuszTelefonu, scenariuszSzerokosci,
-      scenariuszGlosu, scenariuszPrzytrzymania, scenariuszPrzerwaniaMowy, scenariuszZatrzymaniaPrzetwarzania, scenariuszBrakuMikrofonuISyntezy, scenariuszBezMowyINiedostepnego,
+      scenariuszPanelu, scenariuszPaneluStrumien, scenariuszTrybow, scenariuszKontekstu, scenariuszFokusu, scenariuszPrzeciaganiaZnaczka, scenariuszPolozeniaOkna, scenariuszTelefonu, scenariuszSzerokosci,
+      scenariuszGlosu, scenariuszPrzytrzymania, scenariuszPrzerwaniaMowy, scenariuszZatrzymaniaPrzetwarzania, scenariuszZatrzymaniaRozpoznawania, scenariuszBrakuMikrofonuISyntezy, scenariuszBezMowyINiedostepnego,
       scenariuszSesji, scenariuszRuchuIKolorow, scenariuszDostepnosci,
     };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {

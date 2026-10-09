@@ -638,6 +638,10 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   stanu przy znaczku przestał być drugim regionem `role="status"`. (6) Przy okazji: znak asystenta był czarny (reguły CSS zależały od przodka, którego
   nie ma w symbolu wstawianym przez `use`), przycisk „Zatrzymaj” przerywa też trwające rozpoznawanie nagrania (wcześniej pytanie szło mimo zatrzymania),
   dymek znikającego przycisku nie zostaje na ekranie.
+  Poprawki po weryfikacji (09.10): fokus klawiatury przestał być „zaznaczeniem” (`zrzutEkranu()` wysyła tylko tekst wybrany przez użytkownika;
+  dotychczasowy wiersz z fokusem znikał i tak po kliknięciu mikrofonu, a podgląd go nie śledził), dymek stanu przy znaczku wybiera stronę z miejscem,
+  powiadomienia ustępują rozwiniętemu oknu po prawej, „Zatrzymaj” działa także w słuchaniu, mikrofon ma opis zależny od fazy (w przetwarzaniu
+  `aria-disabled`), osobna ikona „Trybu głosowego”, znaczek bez `aria-haspopup` i z `aria-expanded` zgodnym ze stanem.
   Testy: `asystent.cjs` przepisany (panel, tryby, kontekst równy wysłanemu, przeciąganie znaczka i okna, róg, klawiatura, telefon 400, 1366 i 1920 px,
   ogłaszanie stanu, ruch ograniczony i kolory wymuszone, axe-core), sprawdzenia nakładania w `scenariuszNaglowka`, który — jak się okazało — nie był
   w ogóle zarejestrowany na liście scenariuszy (od 5d8ba20); teraz jest i przechodzi. Obserwacja poza zakresem: `#dymek` (podpowiedzi) leży poza

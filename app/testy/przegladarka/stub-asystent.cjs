@@ -1,6 +1,7 @@
 // Asystent w serwerze próbnym API: stan, strumień odpowiedzi (text/event-stream), zatrzymanie, rozpoznawanie i synteza mowy.
 // Wariant odpowiedzi wybiera scenariusz.asystent_odpowiedz: zwykla, dluga (strumień trwa, dopóki strona go nie przerwie), blad,
-// zajety, wygasla; scenariusz.asystent: ok, niedostepny (domyślnie, żeby pozostałe scenariusze strony nie widziały asystenta), bez-mowy; scenariusz.asystent_mowa: blad.
+// zajety, wygasla; scenariusz.asystent: ok, niedostepny (domyślnie, żeby pozostałe scenariusze strony nie widziały asystenta), bez-mowy; scenariusz.asystent_mowa: blad;
+// scenariusz.asystent_rozpoznawanie: wolne (rozpoznawanie odpowiada po 3 s).
 // Krótki poprawny plik WAV (mono, 8 kHz, 16 bitów) z ciszą, żeby przeglądarka go odtworzyła i zakończyła zdarzeniem „ended”.
 function cisza(ms) {
   const probki = Math.round(8 * ms);
@@ -96,7 +97,8 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
       return true;
     case "/api/asystent/rozpoznaj":
       l.rozpoznane.push({ typ: zadanie.headers["content-type"], rozmiar: tresc.length });
-      odpowiedz(zadanie, wynik, 200, { ok: true, tekst: scenariusz.asystent_tekst || "Jak się ma serwer?" });
+      // Wariant „wolne” trzyma rozpoznawanie przez 3 s, żeby test zdążył nacisnąć „Zatrzymaj” w fazie „Przetwarzam”.
+      setTimeout(() => odpowiedz(zadanie, wynik, 200, { ok: true, tekst: scenariusz.asystent_tekst || "Jak się ma serwer?" }), scenariusz.asystent_rozpoznawanie === "wolne" ? 3000 : 0);
       return true;
     case "/api/asystent/mowa":
       l.mowa.push(cialo && cialo.tekst);
