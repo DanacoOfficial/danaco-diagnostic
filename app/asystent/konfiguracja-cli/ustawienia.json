@@ -17,7 +17,7 @@
   "disableRemoteControl": true,
   "fastMode": false,
   "maxEffortLevel": "high",
-  "cleanupPeriodDays": 30,
+  "cleanupPeriodDays": 2,
   "promptCacheTtl": "1h",
   "model": "claude-opus-5-5",
   "availableModels": [

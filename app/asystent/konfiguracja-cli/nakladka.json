@@ -3,10 +3,17 @@
     "includeGitInstructions": false,
     "permissions": {
       "defaultMode": "bypassPermissions",
-      "allow": ["mcp__danaco-programy", "ToolSearch", "WebSearch"]
-    }
+      "allow": [
+        "mcp__danaco-programy",
+        "ToolSearch",
+        "WebSearch"
+      ]
+    },
+    "cleanupPeriodDays": 2
   },
-  "usun": ["sandbox"],
+  "usun": [
+    "sandbox"
+  ],
   "zmienne_ustaw": {
     "CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS": "1",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
@@ -19,6 +26,7 @@
     "includeGitInstructions": "Asystent niczego nie zatwierdza w gicie; instrukcje commitów i PR byłyby zbędnym kontekstem w opisie narzędzia Bash.",
     "CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS": "Jak w profilu czat Nexusa: bez wbudowanych agentów z instrukcjami dostawcy; asystent nie ma narzędzia Agent.",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "Instrukcje serwera danaco-programy mają ok. 5,6 tys. znaków; limit domyślny (2048) je ucina (tak samo ustawia to konfiguracja zarządzana serwera).",
-    "MCP_TOOL_TIMEOUT": "Programy Danaco uruchamiane przez MCP (`uruchom`) liczą nawet kilka minut; limit 10 min zamiast domyślnego."
+    "MCP_TOOL_TIMEOUT": "Programy Danaco uruchamiane przez MCP (`uruchom`) liczą nawet kilka minut; limit 10 min zamiast domyślnego.",
+    "cleanupPeriodDays": "Transkrypty Code CLI zapisują wyniki poleceń bez zasłaniania (asystent czyta dzienniki i konfiguracje, w których mogą być sekrety), a rozmowy trwają godziny, nie tygodnie, więc retencja jest skrócona z 30 do 2 dni (zamiast maskowania, którego CLI nie oferuje). Katalog konfiguracji należy do konta asystenta (0700). Po usunięciu transkryptu wznowienie rozmowy kończy się „No conversation found”, co usługa obsługuje zaczynając nową sesję."
   }
 }

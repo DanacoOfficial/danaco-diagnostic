@@ -20,6 +20,7 @@ from .oczyszczanie import maskuj_tekst
 from .ustawienia import Mowa, Ustawienia
 from .uwierzytelnianie import BladAkcji
 
+# Nazwa jednostki niesie port usługi (jak w terminalu i asystencie), więc usługa próbna na innym porcie nie koliduje z produkcyjną.
 NAZWA_JEDNOSTKI_ROZPOZNAWANIA = "danaco-diagnostic-mowa-rozpoznawanie"
 MAKS_NAGRANIA_B = 7 * 1000 * 1000
 MAKS_TEKSTU_MOWY = 1200
@@ -156,7 +157,7 @@ class MowaAsystenta:
         try:
             m = self._ustawienia_mowy()
             program = [str(m.python_rozpoznawania), "-I", *self.program_mowy]
-            polecenie = self.polecenie_izolowane(NAZWA_JEDNOSTKI_ROZPOZNAWANIA, m.limit_czasu_s, program, pamiec="3G")
+            polecenie = self.polecenie_izolowane(f"{NAZWA_JEDNOSTKI_ROZPOZNAWANIA}-{self._ustawienia().port}", m.limit_czasu_s, program, pamiec="3G")
             parametry = json.dumps({"model": str(m.model_rozpoznawania), "jezyk": "pl", "watki": 8}).encode("utf-8")
             kod, wyjscie = self._uruchom_z_wejsciem(polecenie, parametry + b"\n" + nagranie, m.limit_czasu_s + 15)
             try:

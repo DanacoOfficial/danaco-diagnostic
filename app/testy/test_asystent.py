@@ -800,7 +800,7 @@ class TestMowy(PodstawaAsystenta):
         polecenie = self.uruchamiacz.polecenia[0]
         self.assertEqual(polecenie[polecenie.index(str(self.python_mowy)):][:2], [str(self.python_mowy), "-I"])
         self.assertTrue(any(p.endswith("mowa_rozpoznawanie.py") for p in polecenie))
-        self.assertIn("--unit=danaco-diagnostic-mowa-rozpoznawanie", polecenie)
+        self.assertIn(f"--unit=danaco-diagnostic-mowa-rozpoznawanie-{self.u.port}", polecenie)
         self.assertIn("--uid=danaco-nexus", polecenie)
         self.assertNotIn(b"nagranie-probne", " ".join(polecenie).encode())
         wejscie = proces.stdin.getvalue()
@@ -967,6 +967,19 @@ class TestMowy(PodstawaAsystenta):
                          "Wykonałem: sudo systemctl restart danaco_caddy.service Plik /etc/caddy/Caddyfile, 12 linii, 3.5 GB.")
         self.assertEqual(tekst_do_czytania("Zobacz https://x.pl/abc. Potem [raport](https://x.pl/r)."), "Zobacz link. Potem raport.")
         self.assertEqual(tekst_do_czytania("Tak.\n```akcja\n{\"serwer\": \"x\"}\n```"), "Tak.")
+
+    def test_jednostki_mowy_maja_ograniczenia_konta_bez_uprawnien_i_ukryte_sciezki(self) -> None:
+        polecenie = self.asystent.mowa.polecenie_izolowane("danaco-diagnostic-mowa-probna", 90, ["/opt/program", "arg"], pamiec="3G")
+        wlasciwosci = [polecenie[i + 1] for i, a in enumerate(polecenie) if a == "-p"]
+        for wymagana in ("NoNewPrivileges=yes", "ProtectSystem=strict", "PrivateTmp=yes", "PrivateDevices=yes", "CapabilityBoundingSet=", "RestrictSUIDSGID=yes", "MemoryMax=3G", "TasksMax=256", "RuntimeMaxSec=90"):
+            self.assertIn(wymagana, wlasciwosci)
+        self.assertIn(f"ReadWritePaths={self.katalog / 'asystent'}", wlasciwosci)
+        ukryte = next(w for w in wlasciwosci if w.startswith("InaccessiblePaths="))
+        for sciezka in (*self.u.asystent.mowa.ukryte, self.u.asystent.tokeny):
+            self.assertIn(f"-{sciezka}", ukryte)
+        self.assertEqual((polecenie[polecenie.index("--unit=danaco-diagnostic-mowa-probna")], f"--uid={self.u.asystent.mowa.uzytkownik}" in polecenie, f"--gid={self.u.asystent.mowa.uzytkownik}" in polecenie), ("--unit=danaco-diagnostic-mowa-probna", True, True))
+        self.assertEqual(polecenie[-2:], ["/opt/program", "arg"])
+        self.assertNotIn("--uid=root", polecenie)
 
     def test_synteza_nie_ucina_tekstu_tylko_odrzuca_za_dlugi(self) -> None:
         self.google.dostepny_ = True

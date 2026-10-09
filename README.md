@@ -1081,7 +1081,7 @@ z uzasadnieniem każdego odstępstwa, walidacja `claude doctor`, lista kontrolna
 ustawień ogranicza `--setting-sources ""`, MCP `--strict-mcp-config` z serwerem `danaco-programy` (katalog programów Danaco), konfiguracja i historia
 leżą w `dane/asystent/konfiguracja` (`CLAUDE_CONFIG_DIR`). Własna polityka zarządzana (`app/asystent/zarzadzane/managed-settings.json`) jest podłączana
 w jednostce asystenta na `/etc/claude-code` (`BindReadOnlyPaths`), więc hooki, straż pakietów i instrukcja właściciela serwera nie obowiązują procesu
-asystenta, a prawdziwy katalog serwera zostaje bez zmian. Model i wysiłek to `claude-opus-5-5` i `medium` z ustawień usługi; po starcie usługa sprawdza je
+asystenta, a prawdziwy katalog serwera zostaje bez zmian. Transkrypty Code CLI w `dane/asystent/konfiguracja` (katalog 0700 konta asystenta) są przechowywane 2 dni (`cleanupPeriodDays`), bo CLI zapisuje wyniki poleceń bez zasłaniania; wznowienie rozmowy po ich usunięciu rozpoczyna nową sesję. Model i wysiłek to `claude-opus-5-5` i `medium` z ustawień usługi; po starcie usługa sprawdza je
 w zdarzeniu `init` (model, tryb uprawnień, liczba narzędzi).
 
 **Propozycje napraw.** Asystent może zakończyć odpowiedź blokiem ```` ```akcja ```` z JSON (`serwer`, `akcja`, `cel`, `powod`). Usługa przyjmuje tylko

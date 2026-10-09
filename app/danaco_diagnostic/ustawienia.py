@@ -903,7 +903,7 @@ def _asystent(dane: Any) -> Asystent:
         raise _blad("asystent.wlaczony", "musi być wartością true albo false")
     uzytkownik = _tekst(dane, "uzytkownik", domyslny.uzytkownik)
     if not WZOR_UZYTKOWNIKA.match(uzytkownik) or uzytkownik == "root":
-        raise _blad("asystent.uzytkownik", "musi być nazwą konta bez uprawnień administratora (nie root)")
+        raise _blad("asystent.uzytkownik", "musi być nazwą konta, na którym działa asystent (nie root)")
     model = _tekst(dane, "model", domyslny.model)
     if not WZOR_MODELU.match(model):
         raise _blad("asystent.model", "musi być nazwą modelu Claude")
