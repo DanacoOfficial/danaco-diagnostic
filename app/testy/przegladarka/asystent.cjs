@@ -391,6 +391,44 @@ async function scenariuszFokusu(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- Terminal i okno Właściwości: znaczek i okno głosowe ich nie zasłaniają ---------- */
+
+const przecinaSie = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+
+async function scenariuszTerminalaIWlasciwosci(przegladarka) {
+  await ustaw();
+  for (const szerokosc of [1366, 1920]) {
+    for (const widok of ["okno", "znaczek"]) {
+      const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc, wysokosc: 900, widok, trasa: "#/serwer/danaco-nexus/terminal" });
+      await strona.locator("#terminal-gospodarz").waitFor({ timeout: 10000 });
+      await pauza(500);
+      const m = await strona.evaluate(() => {
+        const r = (el) => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
+        const rusza = document.querySelector("#asystent-karta").hidden ? document.querySelector("#asystent-przycisk-znaczka") : document.querySelector("#asystent-karta");
+        const samouczek = document.querySelector(".samouczek");
+        return { okno: r(rusza), terminal: r(document.querySelector("#terminal-gospodarz")), samouczek: samouczek ? r(samouczek) : null, poczatekSamouczka: samouczek ? r(samouczek.querySelector("summary") || samouczek.firstElementChild) : null };
+      });
+      wynik(`terminal (${szerokosc} px, ${widok}): okno asystenta nie zasłania pola terminala`, !przecinaSie(m.okno, m.terminal), JSON.stringify(m));
+      // Samouczek to wysoka kolumna przewijana razem ze stroną, więc pływające okno może zakryć jego dolny kawałek (okno można przesunąć albo zwinąć); początek kolumny musi zostać odsłonięty.
+      wynik(`terminal (${szerokosc} px, ${widok}): okno asystenta zostawia odsłonięty początek samouczka`, !m.poczatekSamouczka || !przecinaSie(m.okno, m.poczatekSamouczka), JSON.stringify(m));
+      if (szerokosc === 1366) await zrzut(strona, `asystent-1366-terminal-${widok}`);
+      wynik(`terminal (${szerokosc} px, ${widok}): brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+      await kontekst.close();
+    }
+  }
+  const { kontekst, strona } = await otworz(przegladarka, { widok: "okno", trasa: "#/serwer/danaco-nexus/pliki" });
+  await strona.evaluate(() => document.querySelector("#okno-wlasciwosci").showModal());
+  const nad = await strona.evaluate(() => {
+    const k = document.querySelector("#asystent-karta").getBoundingClientRect();
+    const dialog = document.querySelector("#okno-wlasciwosci").getBoundingClientRect();
+    const punkt = document.elementFromPoint(k.left + 20, k.top + 20);
+    return { punktWOknie: !!punkt && !punkt.closest("#asystent-okno"), dialogPrzecina: Math.min(k.right, dialog.right) - Math.max(k.left, dialog.left) > 1 && Math.min(k.bottom, dialog.bottom) - Math.max(k.top, dialog.top) > 1 };
+  });
+  wynik("właściwości: okno modalne (warstwa najwyższa) jest nad oknem głosowym, a okno głosowe nie przechwytuje kliknięć", nad.punktWOknie || !nad.dialogPrzecina, JSON.stringify(nad));
+  await strona.evaluate(() => document.querySelector("#okno-wlasciwosci").close());
+  await kontekst.close();
+}
+
 /* ---------- Znaczek: przeciąganie, klawiatura i zapamiętanie miejsca ---------- */
 
 async function scenariuszPrzeciaganiaZnaczka(przegladarka) {
@@ -885,7 +923,7 @@ async function czekajNaSerwerProbny() {
   try {
     await czekajNaSerwerProbny();
     const wszystkie = {
-      scenariuszPanelu, scenariuszPaneluStrumien, scenariuszTrybow, scenariuszKontekstu, scenariuszFokusu, scenariuszPrzeciaganiaZnaczka, scenariuszPolozeniaOkna, scenariuszTelefonu, scenariuszSzerokosci,
+      scenariuszPanelu, scenariuszPaneluStrumien, scenariuszTrybow, scenariuszKontekstu, scenariuszFokusu, scenariuszTerminalaIWlasciwosci, scenariuszPrzeciaganiaZnaczka, scenariuszPolozeniaOkna, scenariuszTelefonu, scenariuszSzerokosci,
       scenariuszGlosu, scenariuszPrzytrzymania, scenariuszPrzerwaniaMowy, scenariuszZatrzymaniaPrzetwarzania, scenariuszZatrzymaniaRozpoznawania, scenariuszBrakuMikrofonuISyntezy, scenariuszBezMowyINiedostepnego,
       scenariuszSesji, scenariuszRuchuIKolorow, scenariuszDostepnosci,
     };

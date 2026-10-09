@@ -688,6 +688,9 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   stanu przy znaczku przestał być drugim regionem `role="status"`. (6) Przy okazji: znak asystenta był czarny (reguły CSS zależały od przodka, którego
   nie ma w symbolu wstawianym przez `use`), przycisk „Zatrzymaj” przerywa też trwające rozpoznawanie nagrania (wcześniej pytanie szło mimo zatrzymania),
   dymek znikającego przycisku nie zostaje na ekranie.
+  Limit rozmiaru strony w teście podniesiony z 1,45 do 1,5 MB: po scaleniu z terminalem strona ma 1 461 396 B; tryb głosowy dodaje do szablonu netto
+  ok. 17 KB (30 KB nowego kodu i stylów, 13 KB usuniętego znaczka z polem pytania), a main miał ok. 6 KB zapasu. Oszczędności w samym kodzie
+  (komentarze, opisy) dałyby najwyżej kilka KB, więc nie wystarczają bez wycinania funkcji.
   Poprawki po weryfikacji (09.10): fokus klawiatury przestał być „zaznaczeniem” (`zrzutEkranu()` wysyła tylko tekst wybrany przez użytkownika;
   dotychczasowy wiersz z fokusem znikał i tak po kliknięciu mikrofonu, a podgląd go nie śledził), dymek stanu przy znaczku wybiera stronę z miejscem,
   powiadomienia ustępują rozwiniętemu oknu po prawej, „Zatrzymaj” działa także w słuchaniu, mikrofon ma opis zależny od fazy (w przetwarzaniu
