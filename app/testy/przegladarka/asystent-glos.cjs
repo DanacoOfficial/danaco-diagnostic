@@ -148,6 +148,33 @@ async function scenariuszPrzerwaniaGlosem(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszPrzerwaniaGlosemWTrakcieOdpowiedzi(przegladarka) {
+  // Odpowiedź (np. naprawa z sudo) trwa i jest czytana; głos użytkownika wycisza czytanie, ale nie przerywa żądania ani nie zatrzymuje asystenta.
+  await ustaw({ asystent_tekst: "Pytanie w trakcie odpowiedzi", asystent_odpowiedz: "dluga", asystent_dlugosc_mowy_ms: 4000 });
+  const { kontekst, strona } = await otworz(przegladarka, { widok: "okno" });
+  await strona.locator(GLOS_OKNA).click();
+  await pytanieGlosowe(strona);
+  await czekajNaFaze(strona, "mowi", 15000);
+  const odtworzeniaPrzed = await strona.evaluate(() => window.__odtwarzanie.pauzy);
+  await strona.evaluate(() => window.__mikrofon.mow(1500));
+  await czekajNaFaze(strona, "slyszy", 3000);
+  await pauza(500);
+  let l = (await licznik()).asystent;
+  wynik("barge-in w trakcie odpowiedzi: czytanie jest wyciszone, ale usługa nie dostaje „zatrzymaj”, a strumień nie jest zrywany", (await strona.evaluate(() => window.__odtwarzanie.pauzy)) > odtworzeniaPrzed && l.zatrzymano === 0 && l.przerwano === 0, JSON.stringify({ zatrzymano: l.zatrzymano, przerwano: l.przerwano }));
+  const tekstPrzed = await strona.locator("#asystent-transkrypcja").innerText();
+  await pauza(800);
+  wynik("barge-in w trakcie odpowiedzi: odpowiedź dalej płynie na ekran, a reszta nie jest czytana", (await strona.locator("#asystent-transkrypcja").innerText()).length > tekstPrzed.length && (await licznik()).asystent.mowa.length <= l.mowa.length + 1, JSON.stringify({ przed: l.mowa.length, po: (await licznik()).asystent.mowa.length }));
+  await czekajNaFaze(strona, "mysli", 10000);
+  wynik("barge-in w trakcie odpowiedzi: nowe pytanie czeka na koniec poprzedniej odpowiedzi i nie idzie do usługi", (await licznik()).asystent.zapytania.length === 1);
+  await strona.locator(STOP_OKNA).click();
+  l = (await licznik()).asystent;
+  for (let i = 0; i < 30 && l.zatrzymano < 1; i += 1) { await pauza(100); l = (await licznik()).asystent; }
+  await pauza(400);
+  wynik("barge-in w trakcie odpowiedzi: jawne „Zatrzymaj” przerywa odpowiedź i odrzuca oczekujące pytanie", l.zatrzymano === 1 && (await licznik()).asystent.zapytania.length === 1);
+  await zakonczRozmowe(strona);
+  await kontekst.close();
+}
+
 async function scenariuszZatrzymaniaWFazach(przegladarka) {
   await ustaw({ asystent_tekst: "Opisz stan", asystent_odpowiedz: "dluga" });
   let { kontekst, strona } = await otworz(przegladarka, { widok: "okno" });
@@ -208,5 +235,5 @@ async function scenariuszBrakuMikrofonuISyntezy(przegladarka) {
 }
 
 module.exports = {
-  scenariusze: { scenariuszGlosuPelnego, scenariuszGlosuZPaskaIPigulki, scenariuszWyboruGlosu, scenariuszKrokowIWypelniacza, scenariuszPrzerwaniaGlosem, scenariuszZatrzymaniaWFazach, scenariuszBrakuMikrofonuISyntezy },
+  scenariusze: { scenariuszGlosuPelnego, scenariuszGlosuZPaskaIPigulki, scenariuszWyboruGlosu, scenariuszKrokowIWypelniacza, scenariuszPrzerwaniaGlosem, scenariuszPrzerwaniaGlosemWTrakcieOdpowiedzi, scenariuszZatrzymaniaWFazach, scenariuszBrakuMikrofonuISyntezy },
 };

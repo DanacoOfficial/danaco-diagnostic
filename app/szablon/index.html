@@ -13926,7 +13926,7 @@ const ASYST_SZEROKOSC = { min: 320, max: 720, domyslna: 400 };
 /* Rozmowa głosowa jak w Nexusie (VoiceMode.tsx): ramka 40 ms, początek mowy po 200 ms, koniec po 700 ms ciszy, przerywanie głosem po 180 ms, wypełniacz po 4,5 s. */
 const ASYST_GLOS = {
   klatkaMs: 40, startMowyMs: 200, koniecCiszyMs: 700, minMowyMs: 350, maksNagraniaMs: 60000, restartBezMowyMs: 20000, wylaczBezMowyMs: 180000,
-  przerwanieMs: 180, wypelniaczPoMs: 4500, odstepKrokowMs: 8000, wyprzedzenie: 2, minProg: 0.018, minProgPrzerwania: 0.05, bitrate: 24000, ruchPx: 6,
+  przerwanieMs: 180, wypelniaczPoMs: 4500, odstepKrokowMs: 8000, maksOczekiwaniaMs: 900000, wyprzedzenie: 2, minProg: 0.018, minProgPrzerwania: 0.05, bitrate: 24000, ruchPx: 6,
 };
 const ASYST_WYPELNIACZ = "Odpowiem za moment.";
 const ASYST_DYKTOWANIE_MIN_B = 1200;
@@ -14815,6 +14815,7 @@ function asystMowcaZeruj() {
   const m = ASYST.mowca;
   if (m) { m.bufor = ""; m.kursor = 0; }
 }
+/* Krótki komunikat o kroku pracy („Sprawdzam dzienniki”): tylko gdy nic innego nie jest czytane, bez powtórzeń i nie częściej niż co kilka sekund. */
 function asystMowcaKrok(zdanie) {
   const m = ASYST.mowca;
   if (!m || m.kontroler.signal.aborted) return;
@@ -15016,7 +15017,6 @@ function asystPrzerwijPrzezGlos(teraz) {
   const g = ASYST.glos;
   const poczatek = g.odTa;
   asystPrzerwijMowe();
-  if (ASYST.trwa) asystZatrzymajOdpowiedz();
   asystZacznijNagranie();
   g.poczatekMowy = poczatek;
   g.ostatniGlos = teraz;
@@ -15049,6 +15049,13 @@ async function asystRozpoznajIWyslij(nagranie) {
   let tekst = "";
   try {
     tekst = await asystRozpoznaj(nagranie, kontroler);
+    if (!g.aktywna || kontroler.signal.aborted) return;
+    if (tekst.length < 2) { asystSluchaj(); return; }
+    // Przerwanie głosem tylko wycisza czytanie, więc poprzednia odpowiedź (np. naprawa) może jeszcze trwać; „Zatrzymaj” przerywa to oczekiwanie.
+    if (ASYST.trwa) { asystUstawFazeGlosu("mysli"); oglos("Czekam, aż asystent skończy poprzednią odpowiedź."); }
+    for (let czekano = 0; ASYST.trwa && g.aktywna && !kontroler.signal.aborted && czekano < ASYST_GLOS.maksOczekiwaniaMs; czekano += 50) await new Promise((r) => setTimeout(r, 50));
+    if (!g.aktywna || kontroler.signal.aborted) return;
+    if (ASYST.trwa) { powiadom("Poprzednia odpowiedź nadal trwa. Naciśnij „Zatrzymaj”, jeśli chcesz ją przerwać.", "info"); asystSluchaj(); return; }
   } catch (blad) {
     // Przerwane przyciskiem „Zatrzymaj” albo zakończeniem rozmowy rozpoznawanie nie wysyła już pytania.
     if (blad && blad.name === "AbortError") return;
@@ -15058,15 +15065,12 @@ async function asystRozpoznajIWyslij(nagranie) {
   } finally {
     if (g.rozpoznawanie === kontroler) g.rozpoznawanie = null;
   }
-  if (!g.aktywna) return;
-  if (tekst.length < 2) { asystSluchaj(); return; }
-  for (let proba = 0; ASYST.trwa && proba < 60; proba += 1) await new Promise((r) => setTimeout(r, 50));
   await asystWyslij(tekst, { glos: true });
 }
 /* Przycisk rozmowy głosowej: przy czytaniu przerywa je i wraca do słuchania, w trakcie rozmowy ją kończy, poza nią zaczyna (i pokazuje okno głosowe). */
 async function asystPrzelaczRozmoweGlosowa() {
   const g = ASYST.glos;
-  if (g.aktywna && g.faza === "mowi") { asystPrzerwijMowe(); if (ASYST.trwa) await asystZatrzymajOdpowiedz(); asystSluchaj(); return; }
+  if (g.aktywna && g.faza === "mowi") { asystPrzerwijMowe(); asystSluchaj(); return; }
   if (g.aktywna) { asystZakonczRozmoweGlosowa(); return; }
   if (ASYST.dyktowanie.stan !== "bezczynne") return;
   if (asystWidok() !== "okno") asystZmienWidok("okno", false);
