@@ -111,6 +111,7 @@ class KlientGooglePodstawiony:
         self.lista_glosow = [{"id": "google:pl-PL-Chirp3-HD-Achernar", "nazwa": "Achernar (kobieta)"}, {"id": "google:pl-PL-Chirp3-HD-Aoede", "nazwa": "Aoede (kobieta)"}]
         self.rozpoznanie: tuple[str, float] = ("Jak się ma serwer?", 2.0)
         self.blad_rozpoznawania = False
+        self.frazy: tuple[str, ...] = ()
         self.blad_syntezy = False
         self.wywolania: list[tuple[Any, ...]] = []
 
@@ -120,8 +121,9 @@ class KlientGooglePodstawiony:
     def glosy(self) -> list[dict[str, str]]:
         return self.lista_glosow
 
-    def rozpoznaj(self, nagranie: bytes, jezyk: str = "pl") -> tuple[str, float]:
+    def rozpoznaj(self, nagranie: bytes, jezyk: str = "pl", frazy: tuple[str, ...] = ()) -> tuple[str, float]:
         self.wywolania.append(("rozpoznaj", nagranie))
+        self.frazy = frazy
         if self.blad_rozpoznawania:
             raise BladGoogle("Google Cloud HTTP 403: brak uprawnień klucz=AIzaTAJNYKLUCZ")
         return self.rozpoznanie
@@ -767,6 +769,7 @@ class TestMowy(PodstawaAsystenta):
         self.assertEqual((tekst, silnik), ("Sprawdź dzienniki usługi. token=•••", "google"))
         self.assertEqual(self.uruchamiacz.polecenia, [])
         self.assertEqual(self.google.wywolania, [("rozpoznaj", b"RIFFx")])
+        self.assertIn(self.u.serwer, self.google.frazy)
 
     def test_blad_google_przechodzi_na_model_lokalny_i_trafia_do_dziennika_bez_klucza(self) -> None:
         self.google.dostepny_ = True

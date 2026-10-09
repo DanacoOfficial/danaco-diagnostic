@@ -132,7 +132,7 @@ class MowaAsystenta:
         if not self._rozpoznawanie_google.acquire(blocking=False):
             raise BladAkcji("mowa-zajeta", "Poprzednie wypowiedzi są jeszcze rozpoznawane.")
         try:
-            tekst, czas = klient.rozpoznaj(nagranie)
+            tekst, czas = klient.rozpoznaj(nagranie, frazy=self._frazy_rozpoznawania())
         except BladGoogle as blad:
             dziennik.ostrzezenie(f"asystent: rozpoznawanie Google niedostępne, próba modelem lokalnym ({maskuj_tekst(str(blad))})")
             return None
@@ -142,6 +142,11 @@ class MowaAsystenta:
             return tekst
         dziennik.info(f"asystent: Google nie rozpoznał mowy ({czas:.1f} s), próba modelem lokalnym")
         return None
+
+    def _frazy_rozpoznawania(self) -> tuple[str, ...]:
+        """Nazwy serwerów z ustawień: bez podpowiedzi rozpoznawanie rozbija „danaco-nexus” na zwykłe słowa."""
+        u = self._ustawienia()
+        return tuple(dict.fromkeys([u.serwer, *(s.serwer for s in u.sasiedzi if not s.wylaczony)]))
 
     def _rozpoznaj_lokalnie(self, nagranie: bytes) -> str:
         if not self.lokalne_rozpoznawanie():

@@ -141,6 +141,13 @@ class TestRozpoznawania(PodstawaKlienta):
         self.assertEqual(tresc["config"], {"encoding": "LINEAR16", "sampleRateHertz": 16000, "languageCode": "pl-PL", "model": "default", "enableAutomaticPunctuation": True})
         self.assertEqual(base64.b64decode(tresc["audio"]["content"]), self.pcm)
 
+    def test_frazy_trafiaja_do_kontekstu_rozpoznawania_z_limitem(self) -> None:
+        self.odpowiedzi = [{}, {}]
+        self.klient.rozpoznaj(b"nagranie", frazy=("danaco-nexus", "danaco-server"))
+        self.assertEqual(json.loads(self.zadania[0].data)["config"]["speechContexts"], [{"phrases": ["danaco-nexus", "danaco-server"], "boost": 15}])
+        self.klient.rozpoznaj(b"nagranie", frazy=tuple(f"serwer-{n}" for n in range(150)))
+        self.assertEqual(len(json.loads(self.zadania[1].data)["config"]["speechContexts"][0]["phrases"]), 100)
+
     def test_zbyt_krotkie_nagranie_nie_jest_wysylane(self) -> None:
         self.pcm = b"\x00\x00" * 100
         self.assertEqual(self.klient.rozpoznaj(b"nagranie"), ("", 0.00625))

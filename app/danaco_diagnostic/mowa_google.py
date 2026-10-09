@@ -30,6 +30,8 @@ LIMIT_FFMPEG_S = 60.0
 MIN_NAGRANIE_S = 0.2
 BAJTY_NA_SEKUNDE_PCM = 32000
 PLEC = {"FEMALE": "kobieta", "MALE": "mężczyzna"}
+MAKS_FRAZ = 100
+WZMOCNIENIE_FRAZ = 15
 
 
 class BladGoogle(RuntimeError):
@@ -129,16 +131,18 @@ class KlientGoogle:
             raise BladGoogle("Nie udało się odczytać nagrania.")
         return wynik.stdout
 
-    def rozpoznaj(self, nagranie: bytes, jezyk: str = "pl") -> tuple[str, float]:
-        """Rozpoznanie krótkiej wypowiedzi (do minuty): tekst z interpunkcją i czas nagrania w sekundach."""
+    def rozpoznaj(self, nagranie: bytes, jezyk: str = "pl", frazy: tuple[str, ...] = ()) -> tuple[str, float]:
+        """Rozpoznanie krótkiej wypowiedzi (do minuty): tekst z interpunkcją i czas nagrania w sekundach.
+
+        `frazy` (np. nazwy serwerów) podpowiadają rozpoznawaniu słowa spoza słownika: bez nich „danaco-nexus” wychodzi jako „dana Connect”."""
         pcm = self._pcm_16k(nagranie)
         czas = len(pcm) / BAJTY_NA_SEKUNDE_PCM
         if czas < MIN_NAGRANIE_S:
             return "", czas
-        dane = self._zadanie(ADRES_STT, {
-            "config": {"encoding": "LINEAR16", "sampleRateHertz": 16000, "languageCode": JEZYK if jezyk in ("pl", "auto") else jezyk, "model": "default",
-                       "enableAutomaticPunctuation": True},
-            "audio": {"content": base64.b64encode(pcm).decode("ascii")},
-        })
+        konfiguracja: dict[str, Any] = {"encoding": "LINEAR16", "sampleRateHertz": 16000, "languageCode": JEZYK if jezyk in ("pl", "auto") else jezyk, "model": "default",
+                                        "enableAutomaticPunctuation": True}
+        if frazy:
+            konfiguracja["speechContexts"] = [{"phrases": list(frazy)[:MAKS_FRAZ], "boost": WZMOCNIENIE_FRAZ}]
+        dane = self._zadanie(ADRES_STT, {"config": konfiguracja, "audio": {"content": base64.b64encode(pcm).decode("ascii")}})
         tekst = " ".join(w["alternatives"][0].get("transcript", "").strip() for w in dane.get("results", []) if w.get("alternatives")).strip()
         return tekst, czas
