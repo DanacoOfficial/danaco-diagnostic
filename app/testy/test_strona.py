@@ -92,6 +92,18 @@ class TestGenerowania(unittest.TestCase):
         self.assertNotIn("unsafe-inline", polityka)
         self.assertNotIn("unsafe-eval", polityka)
 
+    def test_filtr_odpowiedzi_terminala_usuwa_odpowiedzi_i_zdarzenia_fokusu_a_zostawia_klawisze(self) -> None:
+        tekst = SZABLON.read_text(encoding="utf-8")
+        wzorzec = re.search(r"const TERMINAL_ODPOWIEDZI = /(.*)/g;", tekst).group(1)
+        regex = re.compile(wzorzec)
+        odpowiedzi = ["\x1b[I", "\x1b[O", "\x1b[?1;2c", "\x1b[>0;276;0c", "\x1b[12;5R", "\x1b[0n", "\x1b[?2026;2$y", "\x1b]11;rgb:1818/1818/1818\x07", "\x1bP1$r0m\x1b\\"]
+        klawisze = ["\x1b[A", "\x1b[1;5C", "a", "\x1bOP", "\x1b[3~", "\x1b[<0;10;5M", "\x03", "echo\r"]
+        for tresc in odpowiedzi:
+            self.assertEqual(regex.sub("", tresc), "", repr(tresc))
+        for tresc in klawisze:
+            self.assertEqual(regex.sub("", tresc), tresc, repr(tresc))
+        self.assertEqual(regex.sub("", "ec\x1b[I\x1b[?1;2cho"), "echo")
+
     def test_pakiet_terminala_nie_tworzy_elementow_style_ani_atrybutu_style(self) -> None:
         pakiet = (SZABLON.parent / "terminal" / "terminal.js").read_text(encoding="utf-8")
         self.assertNotIn('createElement("style")', pakiet)

@@ -9607,8 +9607,8 @@ function terminalSynchronizujWejscie(ts, przyjete) {
   }
   ts.zsynchronizowany = true;
 }
-// Odpowiedzi terminala na zapytania programów: atrybuty urządzenia, położenie kursora, tryby DEC, kolory (OSC) i ciągi DCS.
-const TERMINAL_ODPOWIEDZI = /\x1b(?:\[[?>=]?[\d;:]*[cRnx]|\[[?]?[\d;:]*\$y|\][^\x07\x1b]*(?:\x07|\x1b\\)|P[^\x1b]*\x1b\\)/g;
+// Odpowiedzi terminala na zapytania programów: atrybuty urządzenia, położenie kursora, tryby DEC, kolory (OSC), ciągi DCS i zdarzenia fokusu (tryb 1004).
+const TERMINAL_ODPOWIEDZI = /\x1b(?:\[[IO]|\[[?>=]?[\d;:]*[cRnx]|\[[?]?[\d;:]*\$y|\][^\x07\x1b]*(?:\x07|\x1b\\)|P[^\x1b]*\x1b\\)/g;
 function terminalBezOdpowiedzi(bajty) {
   const tekst = new TextDecoder().decode(bajty);
   const reszta = tekst.replace(TERMINAL_ODPOWIEDZI, "");
