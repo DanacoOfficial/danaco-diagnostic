@@ -103,6 +103,14 @@ class Uruchamiacz:
         return proces
 
 
+# Prawdziwy wiersz `result` Code CLI 2.1.289 przy `--resume` nieistniejącej sesji (bez klucza `result`; przyczyna w `errors`, ta sama treść na stderr).
+WYNIK_BRAKU_SESJI_CLI = {
+    "type": "result", "subtype": "error_during_execution", "duration_ms": 0, "duration_api_ms": 0, "is_error": True, "num_turns": 0, "stop_reason": None,
+    "session_id": "00000000-0000-4000-8000-000000000000", "total_cost_usd": 0, "permission_denials": [], "uuid": "ce54edf1-2adc-4a94-a2f1-e77f430708e7",
+    "errors": ["No conversation found with session ID: 00000000-0000-4000-8000-000000000000"], "result_index": 0,
+}
+
+
 class KlientGooglePodstawiony:
     """Zastępuje klienta Google Cloud: zapamiętuje wywołania i zwraca ustawione wyniki albo zgłasza błąd."""
 
@@ -342,9 +350,17 @@ class TestTlumacza(unittest.TestCase):
         self.assertEqual(tlumacz.blad_konta, "logowanie")
 
     def test_brak_sesji_przy_wznowieniu(self) -> None:
-        tlumacz, _ = self.przetworz(wiersz(type="result", subtype="error_during_execution", is_error=True, result="No conversation found with session ID: x"))
+        tlumacz, _ = self.przetworz(wiersz(**WYNIK_BRAKU_SESJI_CLI))
         self.assertTrue(tlumacz.brak_sesji)
         self.assertIsNone(tlumacz.blad_konta)
+
+    def test_brak_sesji_rozpoznany_tez_po_samym_stderr_i_starym_formacie(self) -> None:
+        tlumacz, _ = self.przetworz(wiersz(danaco="stderr", tekst="No conversation found with session ID: x"))
+        self.assertTrue(tlumacz.brak_sesji)
+        tlumacz, _ = self.przetworz(wiersz(type="result", subtype="error_during_execution", is_error=True, result="No conversation found with session ID: x"))
+        self.assertTrue(tlumacz.brak_sesji)
+        tlumacz, _ = self.przetworz(wiersz(type="result", subtype="error_during_execution", is_error=True, errors=["inny błąd"]))
+        self.assertFalse(tlumacz.brak_sesji)
 
     def test_smieci_i_nieznane_zdarzenia_sa_pomijane(self) -> None:
         _, zdarzenia = self.przetworz("to nie json\n", "[1,2]\n", wiersz(type="system", subtype="hook_started"), wiersz(type="stream_event", event="x"))
@@ -512,7 +528,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
 
     def test_brak_sesji_przy_wznowieniu_zaczyna_nowa(self) -> None:
         rozmowa = self.zdarzenia()[0]["rozmowa"]
-        self.uruchamiacz.procesy = [ProcesProbny([wiersz(type="result", subtype="error_during_execution", is_error=True, result="No conversation found with session ID: x")]), ProcesProbny(strumien_prosty())]
+        self.uruchamiacz.procesy = [ProcesProbny([wiersz(danaco="stderr", tekst="No conversation found with session ID: x"), wiersz(**WYNIK_BRAKU_SESJI_CLI)]), ProcesProbny(strumien_prosty())]
         zdarzenia = self.zdarzenia("jeszcze raz", rozmowa=rozmowa)
         self.assertIn("nowa-sesja", [z["typ"] for z in zdarzenia])
         self.assertEqual(zdarzenia[-1]["typ"], "koniec")

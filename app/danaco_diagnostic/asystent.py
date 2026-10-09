@@ -71,6 +71,7 @@ PRZERWA_LIMIT_S = 30 * 60
 PRZERWA_LOGOWANIE_S = 6 * 3600
 PRZERWA_LIMIT_MAX_S = 7 * 24 * 3600
 NARZEDZIA_ZAPISU = ("Write", "Edit", "MultiEdit", "NotebookEdit")
+WZORZEC_BRAKU_SESJI = "no conversation found"
 NARZEDZIE_URUCHOM_PROGRAM = "mcp__danaco-programy__uruchom"
 ZASOBY_ASYSTENTA = Path(__file__).resolve().parent.parent / "asystent"
 KONFIGURACJA_CLI = ZASOBY_ASYSTENTA / "konfiguracja-cli"
@@ -306,15 +307,18 @@ class Tlumacz:
         elif rodzaj == "result":
             self.wynik = dane
             if dane.get("is_error"):
-                tekst = str(dane.get("result") or "")
+                # Code CLI 2.1.289 przy błędzie wykonania pomija `result` i opisuje przyczynę w `errors`.
+                bledy = dane.get("errors")
+                tekst = " ".join([str(dane.get("result") or ""), *(str(b) for b in bledy if isinstance(b, (str, int, float)))] if isinstance(bledy, list) else [str(dane.get("result") or "")])
                 self.blad_konta = self.blad_konta or rodzaj_bledu_konta(tekst + " " + str(dane.get("subtype") or ""))
-                self.brak_sesji = "no conversation found" in tekst.lower()
+                self.brak_sesji = self.brak_sesji or WZORZEC_BRAKU_SESJI in tekst.lower()
         return []
 
     def _z_procesu(self, dane: dict[str, Any]) -> list[dict[str, Any]]:
         if dane["danaco"] == "stderr":
             self.stderr = str(dane.get("tekst") or "")
             self.blad_konta = self.blad_konta or rodzaj_bledu_konta(self.stderr)
+            self.brak_sesji = self.brak_sesji or WZORZEC_BRAKU_SESJI in self.stderr.lower()
         elif dane["danaco"] == "nie-uruchomiono":
             self.nie_uruchomiono = True
         return []
