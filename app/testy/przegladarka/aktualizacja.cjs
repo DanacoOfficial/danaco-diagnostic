@@ -249,7 +249,7 @@ async function scenariuszRozmowyZAsystentem(przegladarka) {
 async function scenariuszRozmowyGlosowej(przegladarka) {
   await ustaw({ asystent_tekst: "Jak się ma serwer?" });
   const { kontekst, strona, bledy } = await otworz(przegladarka, { mikrofon: true, widokAsystenta: "okno" });
-  const mikrofon = strona.locator("#asystent-mikrofon-okna");
+  const mikrofon = strona.locator("#asystent-glos-okna");
   await mikrofon.waitFor({ state: "visible" });
   await mikrofon.click();
   await strona.waitForFunction(() => !!document.querySelector("#asystent-okno").getAttribute("data-faza"), null, { timeout: 10000 });
@@ -258,6 +258,21 @@ async function scenariuszRozmowyGlosowej(przegladarka) {
   await strona.waitForFunction(() => !document.querySelector("#asystent-okno").getAttribute("data-faza"), null, { timeout: 15000 });
   await przeladowanoPo(strona, "asystent głosowy", przed);
   wynik("asystent głosowy: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszPytaniaWPasku(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { widokAsystenta: "pasek" });
+  const pole = strona.locator("#asystent-pole-pasek");
+  await pole.waitFor({ state: "visible" });
+  await pole.fill("Pytanie jeszcze niewysłane");
+  await pole.evaluate((e) => e.blur());
+  const przed = await zablokowana(strona, "pasek asystenta (niewysłane pytanie bez fokusu)");
+  await pole.fill("");
+  await pole.evaluate((e) => e.blur());
+  await przeladowanoPo(strona, "pasek asystenta", przed);
+  wynik("pasek asystenta: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
@@ -411,7 +426,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszBezczynnej, scenariuszBezPetli, scenariuszEdytora, scenariuszOkna, scenariuszTerminala, scenariuszRozmowyZAsystentem, scenariuszRozmowyGlosowej, scenariuszPowrotuNaPierwszyPlan, scenariuszSkryptuAplikacji, scenariuszPowiadomienPoAktualizacji, scenariuszPropozycji };
+    const wszystkie = { scenariuszBezczynnej, scenariuszBezPetli, scenariuszEdytora, scenariuszOkna, scenariuszTerminala, scenariuszRozmowyZAsystentem, scenariuszRozmowyGlosowej, scenariuszPytaniaWPasku, scenariuszPowrotuNaPierwszyPlan, scenariuszSkryptuAplikacji, scenariuszPowiadomienPoAktualizacji, scenariuszPropozycji };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_stan", JSON.parse(require("fs").readFileSync(path.join(katalog, "stan.json"), "utf8")));

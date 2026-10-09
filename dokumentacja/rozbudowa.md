@@ -773,3 +773,7 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   Pułapki: wersje to skróty bez porządku, więc „nowsza” znaczy „inna” (cofnięcie wydania też przeładowuje); strona z `file://` i wersja
   „nieznana” (brak pliku `WERSJA`) nie sprawdzają wersji; komunikat leży pod otwartym `dialog` (warstwa najwyższa), ale po zamknięciu okna
   przeładowanie następuje od razu. Testy: `testy/przegladarka/aktualizacja.cjs` (uruchamia `test_aktualizacja_przegladarka.py`).
+  Poprawki po weryfikacji (09.10, po scaleniu z przebudowanym asystentem): warunek blokady dopasowany do nowego asystenta (pasek zamiast znaczka,
+  rozmowa głosowa `glos.aktywna`, czytanie odpowiedzi, dyktowanie, niewysłane załączniki, niewysłane pytanie w polu paska lub panelu także bez fokusu);
+  komunikat o nowej wersji nie znika w sekundzie po dotknięciu (znikał spod palca między `pointerdown` a `click`). Limit rozmiaru strony w teście
+  podniesiony z 1,5 do 1,55 MB: po scaleniu strona ma ok. 1,503 MB (main 1,493 MB, funkcja dodaje ok. 10 KB).
