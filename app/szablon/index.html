@@ -12372,11 +12372,11 @@ function znacznikSerwerow() {
   if (!alarmy) return null;
   return { tekst: String(alarmy), poziom: krytyczne ? "krytyczne" : "uwaga", etykieta: ilosc(alarmy, "alarm na serwerach", "alarmy na serwerach", "alarmów na serwerach") };
 }
-/* Terminal działa na wybranym w panelu serwerze, więc stoi w temacie „Serwery” obok jego obszarów; nie ma go przy serwerach wyłączonych. */
+/* Terminal działa na wybranym w panelu serwerze, więc stoi w temacie „Serwery” w kolumnie wyboru serwera (pod przeglądem, nie wydłuża najwyższej kolumny); nie ma go przy serwerach wyłączonych. */
 function terminalDlaPanelu(serwer, poz, biezacy) {
   const wpis = pobierz(app.stan, "serwery", serwer);
-  if (!terminalDostepny() || (serwer !== app.stan.serwer_akcji && wylaczony(wpis))) return [];
-  return [{ tytul: "Narzędzia", pozycje: [poz("Terminal", "Powłoka admina z samouczkiem poleceń.", adresTerminala(serwer), biezacy)] }];
+  if (!terminalDostepny() || (serwer !== app.stan.serwer_akcji && wylaczony(wpis))) return null;
+  return poz("Terminal", "Powłoka admina z samouczkiem poleceń.", adresTerminala(serwer), biezacy);
 }
 function modelNawigacji() {
   const t = app.trasa || {};
@@ -12391,8 +12391,9 @@ function modelNawigacji() {
     adres: serwer ? adresSerwera(serwer) : adresPulpitu(), znacznik: znacznikSerwerow(),
     wybor: kolejnoscSerwerow().map((n) => ({ nazwa: n, znacznik: znacznikSerwera(n), wybrany: n === serwer })),
     przeglad: serwer ? poz("Przegląd serwera", "Stan i alarmy tego serwera.", adresSerwera(serwer), naSerwerze && t.widok === "serwer") : null,
+    terminal: serwer ? terminalDlaPanelu(serwer, poz, naSerwerze && t.widok === "terminal") : null,
     dodaj: moznaZmieniacSerwery() ? poz("Dodaj serwer", "Podłącz kolejny serwer.", adresDodawaniaSerwera(), t.widok === "dodaj-serwer") : null,
-    grupy: serwer ? PODGRUPY_SERWERA.map((g) => ({ tytul: g.tytul, pozycje: g.obszary.map(obszar) })).concat(terminalDlaPanelu(serwer, poz, naSerwerze && t.widok === "terminal")) : [],
+    grupy: serwer ? PODGRUPY_SERWERA.map((g) => ({ tytul: g.tytul, pozycje: g.obszary.map(obszar) })) : [],
   };
   model.pliki = {
     adres: serwer ? adresPlikow(serwer) : adresPulpitu(), podpis: serwer ? "Serwer " + serwer : null,
@@ -12452,6 +12453,7 @@ function trescSerwerowPanelu(tm) {
     }, h("span", { klasa: "panel-serwer-nazwa" }, ikona("serwer"), s0.nazwa), wezelZnacznika(s0.znacznik)))
       : h("p", { klasa: "panel-podpis", klucz: "serwery|brak" }, "Lista serwerów jeszcze się nie wczytała."),
     tm.przeglad ? h("ul", { klasa: "panel-lista", klucz: "serwery|przeglad" }, h("li", null, linkPanelu(tm.przeglad))) : null,
+    tm.terminal ? h("ul", { klasa: "panel-lista", klucz: "serwery|terminal" }, h("li", null, linkPanelu(tm.terminal))) : null,
     tm.dodaj ? h("ul", { klasa: "panel-lista", klucz: "serwery|dodaj" }, h("li", null, linkPanelu(tm.dodaj))) : null);
   return h("div", { klasa: "panel-serwery", klucz: "serwery|siatka" }, wybor, tm.grupy.map((g) => grupaPanelu(g, "serwery|g|" + g.tytul)));
 }

@@ -196,7 +196,7 @@ async function scenariuszPaneluStron(przegladarka) {
   await strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 5000 });
   const wpis = strona.locator(`#panel-nawigacji a.panel-link[href="${ADRES_TERMINALA}"]`);
   await wpis.waitFor({ timeout: 5000 });
-  wynik("panel stron: „Terminal” stoi w temacie Serwery, w grupie Narzędzia, z opisem", /Terminal/.test(await wpis.innerText()) && (await strona.locator("#panel-nawigacji .panel-grupa", { has: strona.locator(".k-etykieta", { hasText: /^Narzędzia$/ }) }).locator(`a[href="${ADRES_TERMINALA}"]`).count()) === 1 && (await wpis.locator(".panel-link-opis").innerText()).length > 10);
+  wynik("panel stron: „Terminal” stoi w temacie Serwery, w kolumnie wyboru serwera, z opisem", /Terminal/.test(await wpis.innerText()) && (await strona.locator("#panel-nawigacji .panel-wybor").locator(`a[href="${ADRES_TERMINALA}"]`).count()) === 1 && (await wpis.locator(".panel-link-opis").innerText()).length > 10);
   await wpis.click();
   await czekajNaStan(strona, "dziala");
   wynik("panel stron: kliknięcie otwiera terminal serwera", (await strona.evaluate(() => location.hash)) === ADRES_TERMINALA);
