@@ -1,5 +1,7 @@
 """Serwer HTTP usługi: trasy API (kontrakt, rozdz. 5), CORS dla strony otwartej z dysku, nagłówki bezpieczeństwa."""
 
+import base64
+import binascii
 import contextlib
 import grp
 import json
@@ -17,7 +19,7 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
 from . import WERSJA_KONTRAKTU, wersja_programu
-from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
+from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
 from . import archiwum_zip, asystent, historia_sciezki, kopiowanie, wlasciwosci
 from .asystent import przygotuj_zapytanie
@@ -33,6 +35,8 @@ MAKS_TRESC_ZAPISU_B = 11 * 1000 * 1000
 # Brama Caddy przepuszcza w trasach asystenta pytania i mowy 64 KB (65 536 B), więc pytanie z opisem ekranu musi się w tym zmieścić;
 # nagranie do rozpoznania ma w bramie osobny limit 8 MB (8 000 000 B), a usługa przyjmuje mniej, żeby odmowę dawała ona, a nie brama.
 MAKS_TRESC_ASYSTENTA_B = 60 * 1000
+# Wpisanie do terminala: do 32 KiB bajtów w base64 w JSON, czyli poniżej 64 KB bramy Caddy.
+MAKS_TRESC_TERMINALA_B = 60 * 1000
 MAKS_NAGRANIA_ASYSTENTA_B = asystent.MAKS_NAGRANIA_B
 LIMIT_WYSYLANIA_S = 600
 LIMIT_SZUKANIA_S = 60
@@ -158,6 +162,12 @@ STATUSY_BLEDOW = {
     "mowa-wylaczona": HTTPStatus.SERVICE_UNAVAILABLE,
     "mowa-zajeta": HTTPStatus.CONFLICT,
     "mowa-blad": HTTPStatus.BAD_GATEWAY,
+    "serwer-wylaczony": HTTPStatus.CONFLICT,
+    "terminal-limit": HTTPStatus.TOO_MANY_REQUESTS,
+    "terminal-nieznany": HTTPStatus.NOT_FOUND,
+    "terminal-zamkniety": HTTPStatus.GONE,
+    "terminal-zajety": HTTPStatus.CONFLICT,
+    "terminal-niedostepny": HTTPStatus.SERVICE_UNAVAILABLE,
 }
 OPERACJE_POCZTY_ODCZYTU = ("przeglad", "domena-dns", "foldery", "wiadomosci", "wiadomosc")
 OPERACJE_ODCZYTU_CUDZEJ_POCZTY = frozenset({"foldery", "wiadomosci", "wiadomosc"})
@@ -387,15 +397,25 @@ class Obsluga(BaseHTTPRequestHandler):
         self._wyslij(HTTPStatus.OK, tresc, typ, cors=False)
 
     def _edytor_licencje(self) -> None:
-        self._edytor(licencje=True)
+        self._pakiet_strony(self.usluga.aplikacja.edytor, "edytor", "Edytor", licencje=True)
 
-    def _edytor(self, licencje: bool = False) -> None:
-        """Pakiet edytora kodu: jawny; polityka treści strony zna jego skrót, więc przeglądarka zawsze pyta o ETag (no-cache), a nieaktualnej kopii nie użyje."""
+    def _edytor(self) -> None:
+        self._pakiet_strony(self.usluga.aplikacja.edytor, "edytor", "Edytor")
+
+    def _terminal_licencje(self) -> None:
+        self._pakiet_strony(self.usluga.aplikacja.terminal, "terminal", "Terminal", licencje=True)
+
+    def _terminal_pakiet(self) -> None:
+        self._pakiet_strony(self.usluga.aplikacja.terminal, "terminal", "Terminal")
+
+    def _pakiet_strony(self, odczyt: Callable[[bool], tuple[bytes, str]], nazwa: str, tytul: str, licencje: bool = False) -> None:
+        """Pakiet skryptu strony (edytor kodu, terminal): jawny; polityka treści strony zna jego skrót, więc przeglądarka zawsze pyta
+        o ETag (no-cache), a nieaktualnej kopii nie użyje."""
         try:
-            tresc, skrot = self.usluga.aplikacja.edytor(licencje)
+            tresc, skrot = odczyt(licencje)
         except OSError as blad:
-            dziennik.blad_zrodla("edytor", blad)
-            self._blad("stan-niegotowy", "Edytor nie jest dostępny. Spróbuj za kilka sekund.")
+            dziennik.blad_zrodla(nazwa, blad)
+            self._blad("stan-niegotowy", f"{tytul} nie jest dostępny. Spróbuj za kilka sekund.")
             return
         typ = TYP_LICENCJI_EDYTORA if licencje else TYP_EDYTORA
         etag = f'"{skrot[:32]}"'
@@ -860,6 +880,69 @@ class Obsluga(BaseHTTPRequestHandler):
             raise BladAkcji("zle-zadanie", "Brakuje tekstu do przeczytania.")
         self._wyslij(HTTPStatus.OK, self.usluga.asystent.syntezuj(tekst), "audio/wav")
 
+    # --- terminal w przeglądarce -------------------------------------------------------------------
+
+    def _terminal_zadanie(self, aktywnosc: bool = True) -> dict[str, Any]:
+        zadanie = self._zadanie_akcji("terminal", MAKS_TRESC_TERMINALA_B)
+        self._wymagaj_sesji(aktywnosc=aktywnosc)
+        return zadanie
+
+    def _terminal_otworz(self) -> None:
+        zadanie = self._terminal_zadanie()
+        serwer = zadanie.get("serwer")
+        try:
+            wynik = self.usluga.terminale.otworz(serwer, zadanie.get("kolumny"), zadanie.get("wiersze"), self._klucz_sesji(), self.zrodlo())
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", akcja="terminal-otwarcie", serwer=serwer if isinstance(serwer, str) else None, zrodlo=self.zrodlo(),
+                           wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
+            raise
+        self._json({"ok": True, **wynik})
+
+    def _terminal_wyjscie(self) -> None:
+        """Wyjście terminala jako strumień zdarzeń (text/event-stream) od podanego bajtu; kończy się zdarzeniem `koniec` albo `zastapiony`."""
+        zadanie = self._terminal_zadanie(aktywnosc=False)
+        strumien = self.usluga.terminale.strumien(zadanie.get("id"), self._klucz_sesji(), zadanie.get("od", 0))
+        try:
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Connection", "close")
+            self.send_header("X-Accel-Buffering", "no")
+            for nazwa, wartosc in NAGLOWKI_STALE + tuple(self._naglowki_cors()):
+                self.send_header(nazwa, wartosc)
+            self.end_headers()
+            for zdarzenie in strumien:
+                if zdarzenie is None:
+                    self.wfile.write(b": zycie\n\n")
+                else:
+                    self.wfile.write(b"data: " + json.dumps(zdarzenie, ensure_ascii=False).encode("utf-8") + b"\n\n")
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            pass
+        finally:
+            strumien.close()
+
+    def _terminal_wejscie(self) -> None:
+        zadanie = self._terminal_zadanie()
+        dane = zadanie.get("d")
+        try:
+            surowe = base64.b64decode(dane, validate=True) if isinstance(dane, str) else None
+        except (binascii.Error, ValueError):
+            surowe = None
+        if surowe is None:
+            raise BladAkcji("zle-zadanie", "Wpisywane znaki muszą być zakodowane w base64.")
+        przyjete = self.usluga.terminale.wejscie(zadanie.get("id"), self._klucz_sesji(), zadanie.get("o"), surowe)
+        self._json({"ok": True, "przyjete": przyjete})
+
+    def _terminal_rozmiar(self) -> None:
+        zadanie = self._terminal_zadanie()
+        self.usluga.terminale.rozmiar(zadanie.get("id"), self._klucz_sesji(), zadanie.get("kolumny"), zadanie.get("wiersze"))
+        self._json({"ok": True})
+
+    def _terminal_zamknij(self) -> None:
+        zadanie = self._terminal_zadanie()
+        self.usluga.terminale.zamknij(zadanie.get("id"), self._klucz_sesji())
+        self._json({"ok": True})
+
     # --- odwiedziny ------------------------------------------------------------------------------
 
     def _odwiedziny(self, nazwa: str) -> None:
@@ -957,6 +1040,8 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/"): self._strona,
             ("GET", ADRES_EDYTORA): self._edytor,
             ("GET", ADRES_LICENCJI_EDYTORA): self._edytor_licencje,
+            ("GET", ADRES_TERMINALA): self._terminal_pakiet,
+            ("GET", ADRES_LICENCJI_TERMINALA): self._terminal_licencje,
             ("POST", "/api/akcje/przygotuj"): self._przygotuj,
             ("POST", "/api/akcje/wykonaj"): self._wykonaj,
             ("POST", "/api/sesja/zaloguj"): self._zaloguj,
@@ -1028,6 +1113,11 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/asystent/zatrzymaj"): self._asystent_zatrzymaj,
             ("POST", "/api/asystent/rozpoznaj"): self._asystent_rozpoznaj,
             ("POST", "/api/asystent/mowa"): self._asystent_mowa,
+            ("POST", "/api/terminal/otworz"): self._terminal_otworz,
+            ("POST", "/api/terminal/wyjscie"): self._terminal_wyjscie,
+            ("POST", "/api/terminal/wejscie"): self._terminal_wejscie,
+            ("POST", "/api/terminal/rozmiar"): self._terminal_rozmiar,
+            ("POST", "/api/terminal/zamknij"): self._terminal_zamknij,
             ("POST", "/api/sesja/aktywnosc"): self._aktywnosc,
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,
             **{("GET", sciezka): lambda sciezka=sciezka: self._plik_aplikacji(sciezka) for sciezka in PLIKI_APLIKACJI},

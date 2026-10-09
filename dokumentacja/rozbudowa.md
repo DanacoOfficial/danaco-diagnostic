@@ -598,6 +598,24 @@ nieudane). Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyz
   przetrwa tylko dlatego, że skrypt startowy testu wstawia go w każdym dokumencie). Strona działa poprawnie. Scenariusz przeładowuje kartę
   przez `przeladujZPamieciaKarty`: pamięć karty przechodzi przez `window.name` i wraca raz, na starcie nowego dokumentu. Trzy przebiegi
   z rzędu bez błędu.
+- 08.10.2026, sesja `3c1783df` (funkcja terminal, gałąź `funkcja-terminal`, niewydana): terminal w przeglądarce dla każdego serwera z samouczkiem poleceń.
+  Decyzje właściciela z 08.10: odwrócenie decyzji z 06.10 („bez terminala w przeglądarce”); otwarcie terminala bez dodatkowego zabezpieczenia (wejście do programu
+  jest już zabezpieczone; wystarczy ważna sesja logowania, jej koniec zamyka terminale); konto `admin`, lokalnie na danaco-nexus, na pozostałych serwerach przez SSH
+  (`ssh -tt`), serwery wyłączone bez terminala; samouczek (krótkie etykiety i polecenia, kliknięcie wstawia bez Entera, polecenia serwera ze stanu); wpis w dzienniku
+  o otwarciu i zamknięciu bez treści sesji. Moje decyzje: (1) transport SSE + POST zamiast WebSocket (serwer `http.server` nie zna WebSocket, wzorzec jak asystent,
+  brama Caddy bez zmian); wejście z numerem bajtu (powtórzenie nie dubluje znaków), wyjście wznawiane od bajtu z buforem 256 KiB; (2) lokalnie `systemd-run --pty` z
+  `User=admin` i `bash -l`, bo `runuser -l` przenosił procesy do `session-N.scope` poza jednostkę (sprawdzone: `sleep` w tle przeżywał zamknięcie), a bez PAM `$TMPDIR` i PATH
+  daje `profile.d`; zamknięcie to SIGHUP/SIGKILL grupie i sesji oraz `systemctl stop` jednostki; nazwy jednostek niosą port usługi, żeby usługa próbna nie zatrzymała terminali produkcyjnych;
+  (3) limity: 3 na sesję, 6 ogółem, 60 min bez wpisywania, 120 s bez połączenia strony, 12 h; (4) xterm.js 6.0.0 + addon-fit 0.11.0 + addon-unicode11 0.9.0 (22.12.2025), zbudowany esbuildem do
+  `szablon/terminal/terminal.js`; polityka treści blokuje elementy `style` i `setAttribute("style")`, więc budowa zamienia je na arkusze konstruowane w cieniu DOM i `style.cssText`
+  (z kontrolą liczby zamian); (5) opis sesji logowania niesie teraz nazwę klucza dostępu albo „Kod z e-maila” (dotąd był pusty), bo dziennik terminala ma pokazać urządzenie; (6) stan kosza
+  niesie `sciezka`, bo samouczek pokazuje polecenia kosza właściwe dla serwera; (7) terminal przetrwa przejście do innego widoku i odświeżenie strony (identyfikator w pamięci karty).
+  Scalenie `main` (nowy nagłówek z panelem stron, e0aaf50): pozycja „Terminal” w panelu stron stoi w temacie Serwery, w kolumnie wyboru serwera (osobna grupa „Narzędzia” wydłużała panel o tyle, że kursor na y=880 px nadal był nad nim i `scenariuszNaglowka` nie mógł go zamknąć; scenariusz kosza padał wtórnie po przerwanym scenariuszu nagłówka) (terminal należy do wybranego serwera, więc leży obok jego obszarów, a nie w ogólnych Narzędziach z Pomocą i Profilem); trasa terminala należy do tematu Serwery. Ctrl+C przy zapchanym PTY: strona porzuca resztę wklejenia, usługa wysyła SIGINT do grupy pierwszoplanowej terminala powłoki (tylko ten serwer; przez SSH znak idzie zwykłą kolejką); filtr odpowiedzi xterm.js obejmuje zdarzenia fokusu.
+  Limit rozmiaru strony w teście podniesiony do 1,45 MB (po scaleniu z nagłówkiem i asystentem strona z terminalem ma 1,41 MB; pakiet xterm.js jest poza stroną).
+  Poprawki po weryfikacji niezależnej (08.10): nieblokujący zapis do PTY z zapisem częściowym i limitem oczekiwania; synchronizacja wejścia i wstrzymanie danych xterm.js na czas powtórki (`start.do`); bezczynność liczona także od wyjścia programu (decyzja koordynatora); samouczek bez `wg` (tunele ze stanu sieci), sprawdzenie Caddy z jednostki serwera (sprawdzone na obu serwerach); opis sesji po resecie hasła.
+  Weryfikacja: testy jednostkowe (w tym 51 terminala), `ruff check app` czysty, scenariusze przeglądarkowe terminala (axe-core bez uwag, 400 i 1366 px, brak naruszeń polityki treści), próba na żywo
+  usługi próbnej z tego drzewa (lokalnie i na danaco-server: `sudo -n true`, polskie znaki, `htop`, `less`, Ctrl+C, wylogowanie, bez osieroconych procesów i jednostek).
+
 - 08.10.2026, funkcja A, dokładność statystyk według niezależnego audytu (gałąź `funkcja-odwiedziny-dokladnosc`, agent Sonnet 5.5, niewydana): liczba ludzi
   zawyżona o zagraniczne wejścia bezpośrednie bez polskiego języka i wizyty z samym nagłówkiem nawigacji. Dowód przeglądarki rozdzielony na mocny (plik CSS, JS,
   obraz, font, 304 na taki plik, pomiar `/_o`) i słaby (sam nagłówek nawigacji, 304 na dokument); nowa klasa **wizyt niepewnych** (`ludzie = 2` w agregatach,

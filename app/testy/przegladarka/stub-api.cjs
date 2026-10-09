@@ -7,6 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const asystentStub = require("./stub-asystent.cjs");
+const terminalStub = require("./stub-terminal.cjs");
 
 const nasluch = process.argv[2];
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
@@ -78,6 +79,8 @@ const PLIKI_APLIKACJI = {
   "/ikony/znaczek-96.png": ["ikony/znaczek-96.png", "image/png"],
 };
 const PAKIET_EDYTORA = path.join(__dirname, "..", "..", "szablon", "edytor", "edytor.js");
+const PAKIET_TERMINALA = path.join(__dirname, "..", "..", "szablon", "terminal", "terminal.js");
+const LICENCJE_TERMINALA = path.join(__dirname, "..", "..", "szablon", "terminal", "licencje.txt");
 const czasPliku = {};
 function wpisPliku(katalog, nazwa) {
   const s = (katalog === "/" ? "" : katalog) + "/" + nazwa;
@@ -746,6 +749,7 @@ http.createServer((zadanie, wynik) => {
     try { cialo = tresc ? JSON.parse(tresc) : null; } catch (blad) { cialo = null; }
     const [adresBezZapytania, zapytanie] = zadanie.url.split("?");
     if (asystentStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
+    if (terminalStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (adresBezZapytania === "/api/strony/szczegoly") {
       licznik.szczegoly += 1;
       if (scenariusz.sesja === "wygasla") return odpowiedz(zadanie, wynik, 401, { ok: false, kod: "sesja-wygasla", komunikat: "Zaloguj się, żeby zobaczyć stan serwerów." });
@@ -788,6 +792,13 @@ http.createServer((zadanie, wynik) => {
       if (scenariusz.edytor === "brak") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "stan-niegotowy", komunikat: "Edytor nie jest dostępny." });
       wynik.writeHead(200, Object.assign(naglowki(zadanie), { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" }));
       return wynik.end(fs.readFileSync(PAKIET_EDYTORA));
+    }
+    if (zadanie.method === "GET" && (zadanie.url === "/terminal.js" || zadanie.url === "/terminal-licencje.txt")) {
+      licznik.pakietTerminala = (licznik.pakietTerminala || 0) + 1;
+      if (scenariusz.terminal_pakiet === "brak") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "stan-niegotowy", komunikat: "Terminal nie jest dostępny." });
+      const licencje = zadanie.url === "/terminal-licencje.txt";
+      wynik.writeHead(200, Object.assign(naglowki(zadanie), { "Content-Type": licencje ? "text/plain; charset=utf-8" : "text/javascript; charset=utf-8", "Cache-Control": "no-cache" }));
+      return wynik.end(fs.readFileSync(licencje ? LICENCJE_TERMINALA : PAKIET_TERMINALA));
     }
     switch (zadanie.url) {
       case "/_plik":

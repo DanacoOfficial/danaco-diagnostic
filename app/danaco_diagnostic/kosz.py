@@ -154,8 +154,10 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
             stan.watek = threading.Thread(target=_odswiez, args=(stan, k.ustawienia.kosz), name="kosz", daemon=True)
             stan.watek.start()
         wynik = dict(stan.wynik) if stan.wynik is not None else None
+    sciezka = str(k.ustawienia.kosz)
     if wynik is None:
-        return {"dostepne": True, "rozmiar_b": None, "wpisy": None, "najstarszy": None, "nastepne_czyszczenie": None, "zmierzono": None}
+        return {"dostepne": True, "sciezka": sciezka, "rozmiar_b": None, "wpisy": None, "najstarszy": None, "nastepne_czyszczenie": None, "zmierzono": None}
+    wynik["sciezka"] = sciezka
     if wynik.get("dostepne"):
         wynik["nastepne_czyszczenie"] = _nastepne_czyszczenie(k)
     return wynik

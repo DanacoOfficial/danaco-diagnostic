@@ -102,6 +102,7 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 | `#/strony/<identyfikator>` | szczegóły pozycji: stan, wykres czasu odpowiedzi, sprawdzenia z zewnątrz i z własnego serwera, przerwy z 30 dni |
 | `#/` | pulpit: kafelki serwerów z oceną („Wszystko w porządku”, „Wymaga uwagi”, „Wymaga reakcji”, „Brak łączności”), mini-miernikami i wstęgą ostatniej godziny, lista „Co wymaga uwagi” z radą, ostatnie naprawy |
 | `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 15 kafelków obszarów |
+| `#/serwer/<serwer>/terminal` | terminal w przeglądarce z samouczkiem poleceń (rozdział „Terminal w przeglądarce”); przycisk „Terminal” na stronie serwera i pozycja „Terminal” w panelu stron nagłówka (temat Serwery, w kolumnie wyboru serwera pod „Przeglądem serwera”, dla serwera wybranego w panelu; temat wynika z tego, że terminal jest narzędziem jednego serwera, jak jego obszary, a nie ogólnym narzędziem jak Pomoc i Profil; nie ma jej przy serwerach wyłączonych) |
 | `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, zadania, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `aktualizacje`, `dostep`, `konta`, `zapora`, `dzienniki`, `witryny`, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
 | `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `zadania/<timer>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
 | `#/odwiedziny`, `#/odwiedziny/wizyty`, `#/odwiedziny/wizyty/<serwer>:<numer>`, `#/odwiedziny/google` | statystyki odwiedzin: przegląd („Teraz na stronach” z ostatnich 30 minut, liczby ze zmianą względem poprzedniego okresu, wykres z drugim przebiegiem poprzedniego okresu, zestawienie witryn obok siebie, zestawienia z przyciskiem „Pobierz CSV”), lista wizyt z filtrami, eksportem CSV i karta wizyty, wyniki Google; filtry okresu, grupy i witryny są w adresie po `?` (np. `?okres=30&grupa=uslugi`) |
@@ -439,7 +440,7 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 | `siec` | `interfejsy`, `wireguard` (`jest`, `port`, `peery[]` z uzgodnieniem i licznikami), `sasiedzi` (droga: `wireguard`, `ssh`, `brak`), `monitoring_sieci` |
 | `sesje` | `claude[]` (proces, nazwa, katalog, pamięć, procesor, wersja, podprocesy, rodzaj `sesja`/`podagent`/`nexus`, `ostatnia_aktywnosc`, `stan_sesji` `aktywna`/`bezczynna`, `bezczynna_od_s`, `cel`, `identyfikator`), `katalogi[]` |
 | `zadania` | `lista[]` timerów systemowych (bez użytkowników): `zadanie` (nazwa timera), `usluga`, `opis`, `grupa` (`danaco` — nazwa `danaco-*` albo plik jednostki w `/etc/systemd/system`/`/run/systemd`; `systemowe`), `harmonogram` (po polsku, z czasem polskim przy UTC), `okres_s`, `wlaczone` (timer aktywny), `timer_awaria`, `autostart`, `zmiana_mozliwa`, `chronione`, `uruchom_mozliwe`, `dziala_teraz`, `ostatnie`, `nastepne`, `wynik` (`sukces`, `blad`, `trwa`, `brak` — usługa nie ma wpisu od startu serwera), `wynik_systemd`, `kod_wyjscia`, `sygnal`, `komunikat`, `uruchomiono`, `zakonczono`, `czas_trwania_s`, `zalegle`, `zalegle_od`, `kopia`, `przejsciowe`; liczniki `z_bledem` i `zalegle`; zadania z błędem są pierwsze |
-| `kosz` | `rozmiar_b` (miejsce zajęte na dysku, w blokach, jak `du`), `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono` |
+| `kosz` | `sciezka` (katalog kosza serwera, dla samouczka terminala), `rozmiar_b` (miejsce zajęte na dysku, w blokach, jak `du`), `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono` |
 | `aktualizacje` | `pakiety[]` (`nazwa`, `obecna` — `null` dla nowego pakietu, `nowa`, `archiwum`, `bezpieczenstwa`, `nowy`, `wstrzymany`, `powod_wstrzymania`: `etapowe` albo `zaleznosci`), `liczby` (`wszystkie`, `bezpieczenstwa` — bez wstrzymanych — i `wstrzymane`), `obcieto`, `pierwsza_poprawka_od`, `zmierzono`, `listy_sprawdzono`, `restart` (`potrzebny`, `od`, `pakiety`), `apt` (`zajety`, `proces`), `zadanie` (`stan`: `brak`/`trwa`/`gotowe`/`blad`, `rodzaj`, `start`, `koniec`, `przyczyna`, `wiersze` — ostatnie 12 wierszy dziennika), `automatyczne` (ostatni przebieg `unattended-upgrades`: `ostatni_przebieg`, `wynik`, `pakietow`, `blad`, `ostatnia_instalacja`, `ostatnia_instalacja_pakietow`) |
 | `kontrole` | `dostepne`, `katalog`, `zrodla[]` (wyniki strażników aplikacji z `dane/kontrole/*.json`): `zrodlo`, `nazwa`, `plik`, `zmierzono`, `waznosc_s`, `nieswieze`, `blad` (plik nieczytelny albo niebezpieczny), `kontrole[]` (`klucz`, `nazwa`, `stan` `ok`/`uwaga`/`blad`, `tekst`, `rada`, `od`) |
 | `alarmy` | `id` (stały identyfikator `obszar:klucz:poziom`, adres strony alarmu), `poziom` (`krytyczny`, `ostrzezenie`, `informacja`), `obszar`, `tekst`, `od`, `cel`, `rada` („Co zrobić”) |
@@ -490,6 +491,12 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `POST /api/asystent/zatrzymaj` | (sesja) przerywa trwającą odpowiedź → `zatrzymano` |
 | `POST /api/asystent/rozpoznaj` | (sesja) treść = nagranie (`audio/webm`, `audio/mp4`, `audio/ogg`, `audio/wav`), najwyżej 7 000 000 B (brama: 8 MB) → `tekst`; 409 `mowa-zajeta`, 502 `mowa-blad` |
 | `POST /api/asystent/mowa` | (sesja) `{"tekst"}` → dźwięk `audio/wav` (głos Piper); 502 `mowa-blad` |
+| `POST /api/terminal/otworz` | (sesja, przedłuża ją) `{"serwer", "kolumny", "wiersze"}` → `id`, `serwer`, `bezczynnosc_s`, `ponowne_polaczenie_s`, `maks_czas_s`; 404 `serwer-nieznany`, 409 `serwer-wylaczony`, 429 `terminal-limit`, 503 `terminal-niedostepny`; tylko na serwerze naprawczym |
+| `POST /api/terminal/wyjscie` | (sesja, nie przedłuża jej) `{"id", "od"}` → `text/event-stream`: `start` (`od`, `luka`, `wejscie`), `dane` (`o`, `b` w base64, `luka`), `koniec` (`powod`, `kod`, `komunikat`), `zastapiony`; komentarz `: zycie` co 15 s; 404 `terminal-nieznany` |
+| `POST /api/terminal/wejscie` | (sesja, przedłuża ją) `{"id", "o", "d"}` (`o` — liczba bajtów wejścia wysłanych wcześniej, `d` — base64, do 32 KiB) → `przyjete`; 410 `terminal-zamkniety`, 409 `terminal-zajety` |
+| `POST /api/terminal/rozmiar` | (sesja, przedłuża ją) `{"id", "kolumny", "wiersze"}` (20–500 × 5–200) |
+| `POST /api/terminal/zamknij` | (sesja, przedłuża ją) `{"id"}` |
+| `GET /terminal.js`, `GET /terminal-licencje.txt` | jawny pakiet terminala i licencje (`ETag`, `no-cache`) |
 | `POST /api/zadania/szczegoly` | `{"serwer", "zadanie"}` (wymaga sesji, nie przedłuża jej) → `przebiegi[]` (do 10, od najnowszego: `id`, `poczatek`, `koniec`, `czas_trwania_s`, `wynik` `sukces`/`blad`/`trwa`/`nieznany`, `opis`), `dziennik[]` (do 80 wierszy ostatniego przebiegu z maskowaniem sekretów: `czas`, `tekst`, `poziom`, `zrodlo`), `dziennik_przebieg`; na drugim serwerze przez SSH: `sudo danaco-diagnostic zadania-szczegoly '{"zadanie": …}'` |
 | `POST /api/zarzadzanie/odczyt` | `{"serwer", "odczyt", "parametry"}` (wymaga sesji, nie przedłuża jej) → dane obszaru zarządzania (`odczyt`: `konta`, `zapora`, `dziennik`, `kontener-dziennik`, `witryny`, `montowania`, `pomiar-start`, `pomiar-wynik`); na drugim serwerze przez SSH: `sudo -n danaco-diagnostic zarzadzanie-odczyt -` ze zleceniem `{"odczyt": …, "parametry": …}` na standardowym wejściu (parametry, np. szukany tekst, nie trafiają do argumentów ani dziennika sudo); `pomiar-start` trafia do dziennika akcji |
 | `GET /` | ten sam `index.html` co w katalogu wyjścia (kroje i obrazy z `app/szablon/zasoby/` są w nim jako `data:`; polityka treści dopuszcza `img-src 'self' data:`, `font-src data:`, `manifest-src 'self'` i `worker-src 'self'`) |
@@ -1057,7 +1064,48 @@ zostają przy 64 KB bramy: pytanie z opisem ekranu usługa przyjmuje do 60 000 B
 więc Caddy przekazuje ją bez buforowania (sprawdzone na prawdziwym Caddy).
 Polityka treści strony ma tylko jeden nowy wpis: `media-src blob:` (odtwarzanie przeczytanej odpowiedzi); `connect-src` bez zmian.
 
+## Terminal w przeglądarce
+Decyzja właściciela z 08.10.2026 (odwraca decyzję z 06.10 „bez terminala w przeglądarce”): przycisk „Terminal” na stronie serwera
+otwiera `#/serwer/<serwer>/terminal` — powłokę konta `admin` (sudo bez hasła) z samouczkiem poleceń obok. Wejście do programu jest już
+zabezpieczone, więc terminal nie wymaga dodatkowego potwierdzenia (bez Windows Hello i hasła): wystarczy ważna sesja logowania, a jej koniec
+(wylogowanie, wygaśnięcie, wylogowanie przez profil) zamyka terminale tej sesji w ciągu 2 s. Serwery oznaczone jako wyłączone nie mają terminala.
+Moduł `terminal.py`, pakiet strony `szablon/terminal/` (xterm.js 6.0.0, `@xterm/addon-fit` 0.11.0, `@xterm/addon-unicode11` 0.9.0, licencja MIT w `/terminal-licencje.txt`).
+
+**Transport.** Wyjście to strumień `text/event-stream` (`POST /api/terminal/wyjscie`, bajty w base64 z numerem pierwszego bajtu), wejście i zmiana rozmiaru
+to osobne żądania POST. Wybrano ten wzorzec zamiast WebSocket, bo serwer HTTP usługi (`http.server`) nie obsługuje WebSocket, a strumień zdarzeń asystenta
+przechodzi przez Caddy bez zmian w bramie (Caddy sam nie buforuje `text/event-stream`, bez limitu czasu odpowiedzi; wejście mieści się w 64 KB bramy,
+usługa przyjmuje do 32 KiB bajtów na żądanie). Wejście niesie położenie w strumieniu bajtów, więc powtórzone żądanie nie wpisuje znaków drugi raz (deskryptor PTY jest nieblokujący: zapis częściowy od razu liczy się do `przyjete`, a gdy powłoka nie czyta wejścia, usługa odpowiada w kilka sekund 409 `terminal-zajety` z liczbą przyjętych bajtów; zmiana rozmiaru nie czeka na zapis); Ctrl+C przy zapchanym PTY: strona porzuca niewysłaną resztę wklejenia, a usługa (tylko ten serwer) wysyła SIGINT do grupy pierwszoplanowej terminala powłoki, odczytanej z procesów jednostki (`cgroup.procs`, `/proc/<pid>/stat`); przy `ssh -tt` terminal jest po drugiej stronie połączenia, więc znak przerwania idzie zwykłą kolejką wejścia i dociera, gdy PTY znów przyjmuje dane; zdarzenie `start` niesie koniec bufora (`do`), a strona odfiltrowuje odpowiedzi xterm.js na zapytania z przetwarzanej powtórki (atrybuty urządzenia, położenie kursora, tryby DEC, kolory), nie ruszając wpisanych znaków (odpowiedzi na zapytania terminala z odtwarzanego ekranu nie trafiają do powłoki) ani wejścia przed `start`;
+wyjście wznawia się od bajtu, który strona ma (bufor 256 KiB; przy większej luce strona wstawia „[pominięto część wyniku]”). Nowy strumień tego samego
+terminala zastępuje poprzedni (drugie okno przeglądarki). Strona trzyma terminal przy przejściu do innych widoków i po odświeżeniu (identyfikator w pamięci karty,
+ekran odtwarzany z bufora usługi).
+
+**Uruchamianie PTY i piaskownica.** Usługa jest rootem w jednostce z `ProtectSystem=full`. Ten serwer: `systemd-run --pty` (w PTY usługi, `setsid --ctty`) uruchamia
+`/bin/bash -l` z `User=admin` w osobnej jednostce przejściowej `danaco-diagnostic-terminal-<port>-<id>`, poza piaskownicą usługi, więc `sudo` działa, a powłoka logowania
+czyta `/etc/profile` i `profile.d` (PATH, `$TMPDIR` konta, `LANG=pl_PL.UTF-8`). Celowo bez `runuser -l`: jego sesja PAM/logind przenosiła powłokę do `session-N.scope`
+poza jednostkę i procesy w tle przeżywały zamknięcie. Zamknięcie: SIGHUP i SIGKILL grupie, SIGKILL reszcie sesji, `systemctl stop` jednostki (cgroup), limity jednostki:
+`MemoryMax=4G`, `TasksMax=1024`, `RuntimeMaxSec` 12 h + 10 min. Start usługi zatrzymuje jednostki terminali swojego portu po awarii poprzedniego uruchomienia.
+Inne serwery: `ssh -tt` kontem `ssh_konto` serwera (jak sąsiedzi w `sasiedzi.py`, `setpriv`, bez wspólnego połączenia, `ServerAliveInterval=15`); po zamknięciu zdalny
+sshd wysyła SIGHUP do powłoki i jej zadań (bash przekazuje go dalej; procesy odłączone przez `nohup` lub `disown` przeżywają, jak w każdej sesji SSH).
+
+Wszystkie polecenia samouczka sprawdzono na danaco-nexus i danaco-server (tylko odczyt).
+
+**Limity** (stałe w `terminal.py`): 3 terminale na sesję i 6 ogółem (jeden właściciel, dwa urządzenia); zamknięcie po 60 min bez wpisywania i bez wyjścia programu (długie zadania, np. aktualizacja systemu, nie są zabijane; decyzja koordynatora z 08.10), po 120 s bez
+połączenia strony (uśpiony komputer, restart bramy), po 12 h od otwarcia oraz po wylogowaniu; zakończony terminal zostaje w pamięci 30 s, żeby strona zdążyła pokazać powód.
+Wpisywanie i zmiana rozmiaru przedłużają sesję logowania jak inne czynności strony, samo czytanie wyjścia nie.
+
+**Dziennik.** Dziennik akcji (obszar „Naprawy”, historia napraw) dostaje wpisy `terminal-otwarcie` i `terminal-zamkniecie`: serwer, źródło (adres), urządzenie sesji (nazwa klucza dostępu
+albo „Kod z e-maila”), czas trwania, powód i kod wyjścia. Treści sesji nie zapisuje nic.
+
+**Samouczek.** Grupy: poruszanie się, pliki, kosz, procesy, usługi systemd, dzienniki, dyski, sieć, Docker, Caddy i skróty klawiszowe. Kliknięcie polecenia wstawia je do terminala bez
+Entera (znacznik „zmienia” oznacza polecenia zmieniające stan). Grupa „Na tym serwerze” bierze ze stanu serwera usługi z błędem, kontenery (z problemami najpierw), dyski zajęte w co najmniej
+70 %, ścieżkę kosza (`kosz.sciezka`), tunele WireGuard (interfejsy ze stanu sieci, bez `wg`, którego serwery nie mają) i usługę Caddy; sprawdzenie konfiguracji Caddy czyta konto, program i plik ustawień z jednostki danego serwera (`systemctl show`), tak jak akcja przeładowania Caddy; nazwy ze stanu są cytowane, a z znakami sterującymi pomijane.
+**Klawiatura i schowek:** Ctrl+Shift+C / Ctrl+Insert kopiuje, Ctrl+Shift+V / Shift+Insert wkleja, przyciski „Kopiuj” i „Wklej”, klawisze pomocnicze (Esc, Tab, Ctrl+C, Ctrl+D, Ctrl+L, strzałki) dla telefonu.
+**Polityka treści strony:** pakiet terminala ma własny skrót w `script-src`, a style xterm.js trafiają do arkuszy konstruowanych w cieniu DOM (`szablon/terminal/zrodlo/zbuduj.mjs` zamienia trzy
+elementy `style` i jedno `setAttribute("style")` biblioteki; budowa przerywa się, gdy nowa wersja ma inne liczby tych miejsc).
+**Brama Caddy:** bez zmian. Gdyby zerwania połączeń zdarzały się przy bezczynności, dopisać `flush_interval -1` w `reverse_proxy` (dziś niepotrzebne, strumień ma znak życia co 15 s).
+
 ## Bezpieczeństwo i ryzyka
+- Terminal to powłoka admina z sudo: dostęp ma tylko ważna sesja logowania, żądania wymagają `Origin` strony, terminal należy do sesji, która go otworzyła (inna sesja dostaje 404), a koniec sesji zamyka go w 2 s; treści sesji nie zapisuje nic, dziennik akcji ma tylko otwarcie i zamknięcie.
 - Stan nie zawiera sekretów: polecenia procesów są maskowane (`--token`, `--password`, adresy z hasłem, tokeny `sk-…`, `ghp_…`, długie ciągi
   base64 i szesnastkowe), a ze środowiska procesów czytane są tylko cztery nazwane zmienne (`CLAUDE_PID`, `CLAUDECODE`,
   `CLAUDE_CODE_SESSION_NAME`, `DANACO_ZOSTAW`); klucze tunelu danaco-vrack nie są odczytywane.
