@@ -34,13 +34,13 @@ MAKS_TOKENOW = 20
 MAKS_WYSYLANIE_B = 4 * 1000 ** 3  # tyle samo przepuszcza brama Caddy (request_body max_size 4GB)
 KOD_ODMOWY = 2
 OPERACJE_DO_ODCZYTU = frozenset({"lista", "tekst", "szukaj", "kosz-lista", "kosz-rozmiar", "uprawnienia-odczyt", "uprawnienia-podglad",
-                                 "wlasciwosci-odczyt", "wlasciwosci-rozmiar", "wlasciwosci-suma"})
+                                 "wlasciwosci-odczyt", "wlasciwosci-rozmiar", "wlasciwosci-suma", "punkt-stan", "punkt-przywroc-podglad", "punkt-porownaj"})
 MAKS_BLAD_B = 4096
 ZNACZNIK_NIEZNANEJ_OPERACJI = b"invalid choice"
 # Operacje długie i przerywane przez usługę po czasie: zabicie klienta `systemd-run` nie zatrzymuje jednostki, więc na tym serwerze
 # jednostka dostaje `RuntimeMaxSec` równe limitowi usługi i systemd kończy ją sam. Na innych serwerach operacja przerywa się po
 # własnym terminie (krótszym od limitu usługi), bo połączenie SSH zamknięte przez usługę nie kończy programu na drugim końcu.
-OPERACJE_Z_LIMITEM_JEDNOSTKI = frozenset({"przenies", "kopiuj", "spakuj", "wlasciwosci-rozmiar", "wlasciwosci-suma"})
+OPERACJE_Z_LIMITEM_JEDNOSTKI = frozenset({"przenies", "kopiuj", "spakuj", "wlasciwosci-rozmiar", "wlasciwosci-suma", "punkt-montuj", "punkt-przywroc"})
 
 
 @dataclass

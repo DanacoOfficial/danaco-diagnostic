@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import dyski_szczegoly
+from . import dyski_szczegoly, punkty_kopii
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .aplikacja import Aplikacja
@@ -35,7 +35,7 @@ from .strony import MonitorStron, SekcjeSasiadow
 from .terminal import Terminale
 from .trend import Trend
 from .ustawienia import SCIEZKA_USTAWIEN, Ustawienia
-from .uwierzytelnianie import Uwierzytelnianie
+from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
 from .odczyty_zarzadzania import OdczytySerwerow
 from .zadania_szczegoly import ZadaniaSerwerow
 
@@ -46,6 +46,8 @@ PRZERWA_STRAZNIKA_S = 10
 WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S = 1.0
 ODSTEP_ZAMYKANIA_SERWERA_S = 0.1
 LIMIT_KONCZENIA_WATKOW_S = 5.0
+# Odmontowanie punktu kopii po bezczynności sprawdza się co minutę: ma być dokładne co do minuty wobec kwadransa bezczynności.
+CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S = 60
 
 
 def powiadom_systemd(tekst: str) -> None:
@@ -204,6 +206,23 @@ class Usluga:
                 dziennik.blad_zrodla("strona", blad)
             self._zatrzymaj.wait(max(1.0, self.ustawienia.co_ile_s["strona"] - (time.monotonic() - poczatek)))
 
+    def _sprzatnij_punkty_kopii(self) -> None:
+        """Odmontowuje punkt kopii po bezczynności (i po przerwanym montowaniu); odmontowanie trafia do dziennika akcji."""
+        if not punkty_kopii.wymaga_sprzatania(self.ustawienia):
+            return
+        wynik = self.pliki.json(self.ustawienia.serwer, "punkt-sprzatnij", {})
+        if wynik.get("odmontowano"):
+            dziennik.akcja("info", akcja="kopie-punkt-odmontuj", serwer=self.ustawienia.serwer, cel={"punkt": wynik.get("punkt"), "utworzono": wynik.get("utworzono"), "powod": wynik.get("powod")},
+                           zrodlo="automat", wynik="ok", zdarzenie="wykonanie")
+
+    def _petla_punktow_kopii(self) -> None:
+        while not self._zatrzymaj.is_set():
+            try:
+                self._sprzatnij_punkty_kopii()
+            except BladAkcji as blad:
+                dziennik.blad_zrodla("punkty-kopii", blad)
+            self._zatrzymaj.wait(CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S)
+
     def _uruchom_watek(self, cel: Any, nazwa: str) -> threading.Thread:
         watek = threading.Thread(target=cel, name=nazwa, daemon=True)
         watek.start()
@@ -232,6 +251,7 @@ class Usluga:
             self._uruchom_watek(lambda: gniazdo.serve_forever(poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S), "http-brama-gniazdo")
         self._uruchom_watek(self._petla_zbierania, "zbieranie")
         self._uruchom_watek(self._petla_sasiadow, "sasiedzi")
+        self._uruchom_watek(self._petla_punktow_kopii, "punkty-kopii")
         self._uruchom_watek(self.monitor_stron.petla, "strony-sprawdzanie")
         self.odwiedziny.uruchom()
         self._czekaj_na_pierwsza_probke()

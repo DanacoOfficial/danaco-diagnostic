@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 from . import WERSJA_KONTRAKTU, wersja_programu
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from . import archiwum_zip, asystent, historia_sciezki, kopiowanie, wlasciwosci
+from . import archiwum_zip, asystent, historia_sciezki, kopiowanie, punkty_kopii, wlasciwosci
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
 from .pliki_serwerow import LIMIT_OPERACJI_S, zamknij_wyjscia
@@ -49,6 +49,8 @@ LIMIT_SUMY_PLIKU_S = wlasciwosci.LIMIT_SUMY_S + 60
 LIMIT_KOPIOWANIA_PLIKOW_S = kopiowanie.LIMIT_KOPIOWANIA_S + 100
 LIMIT_PAKOWANIA_PLIKOW_S = archiwum_zip.LIMIT_PAKOWANIA_S + 100
 LIMIT_ZMIANY_UPRAWNIEN_S = 1100
+LIMIT_MONTOWANIA_PUNKTU_S = punkty_kopii.LIMIT_MONTOWANIA_S + 60
+LIMIT_ODCZYTU_PUNKTU_S = 120
 POLA_UPRAWNIEN = POLA_ZMIANY
 WAZNOSC_PODGLADU_S = WAZNOSC_S
 
@@ -168,6 +170,21 @@ STATUSY_BLEDOW = {
     "terminal-zamkniety": HTTPStatus.GONE,
     "terminal-zajety": HTTPStatus.CONFLICT,
     "terminal-niedostepny": HTTPStatus.SERVICE_UNAVAILABLE,
+    "kopia-tylko-odczyt": HTTPStatus.FORBIDDEN,
+    "poza-punktem": HTTPStatus.FORBIDDEN,
+    "polecenie-zabronione": HTTPStatus.FORBIDDEN,
+    "punkt-niezamontowany": HTTPStatus.CONFLICT,
+    "punkt-zajety": HTTPStatus.CONFLICT,
+    "inny-punkt-zamontowany": HTTPStatus.CONFLICT,
+    "punkt-uszkodzony": HTTPStatus.CONFLICT,
+    "nie-ma-punktu": HTTPStatus.NOT_FOUND,
+    "caly-wolumin": HTTPStatus.BAD_REQUEST,
+    "brak-celu": HTTPStatus.BAD_REQUEST,
+    "fuse-niezgodny": HTTPStatus.BAD_GATEWAY,
+    "blad-montowania": HTTPStatus.BAD_GATEWAY,
+    "agent-niedostepny": HTTPStatus.BAD_GATEWAY,
+    "brak-agenta": HTTPStatus.SERVICE_UNAVAILABLE,
+    "odmontowanie-nieudane": HTTPStatus.INTERNAL_SERVER_ERROR,
 }
 OPERACJE_POCZTY_ODCZYTU = ("przeglad", "domena-dns", "foldery", "wiadomosci", "wiadomosc")
 OPERACJE_ODCZYTU_CUDZEJ_POCZTY = frozenset({"foldery", "wiadomosci", "wiadomosc"})
@@ -552,6 +569,8 @@ class Obsluga(BaseHTTPRequestHandler):
             return wynik
         if isinstance(wynik.get("cel"), str):
             cel["do"] = wynik["cel"]
+        if isinstance(wynik.get("punkt"), dict):
+            cel["punkt"] = {k: wynik["punkt"].get(k) for k in ("id", "utworzono")}
         dziennik.akcja("info", akcja="pliki-" + operacja, serwer=serwer, cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
         return wynik
 
@@ -594,6 +613,33 @@ class Obsluga(BaseHTTPRequestHandler):
             self._json({"ok": True, **self._pliki_zmiana(operacja, parametry, serwer, czas_s=czas_s)})
         else:
             self._json({"ok": True, **self.usluga.pliki.json(serwer, operacja, {"sciezka": zadanie.get("sciezka")}, czas_s=czas_s)})
+
+    # --- punkty przywracania Veeam -----------------------------------------------------------------
+
+    def _punkt_odczyt(self, operacja: str) -> None:
+        zadanie, serwer = self._pliki_zalogowany("kopie")
+        parametry = {k: zadanie[k] for k in ("sciezka", "katalog", "nazwa", "cel") if k in zadanie}
+        self._json({"ok": True, **self.usluga.pliki.json(serwer, operacja, parametry, czas_s=LIMIT_ODCZYTU_PUNKTU_S)})
+
+    def _punkt_zmiana(self, operacja: str, czas_s: float) -> None:
+        """Montowanie i odmontowanie punktu kopii: wynik albo odmowa trafia do dziennika akcji."""
+        zadanie, serwer = self._pliki_zalogowany("kopie")
+        parametry = {k: zadanie[k] for k in ("id",) if k in zadanie}
+        akcja = "kopie-" + operacja
+        try:
+            wynik = self.usluga.pliki.json(serwer, operacja, parametry, czas_s=czas_s)
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", akcja=akcja, serwer=serwer, cel={"punkt": parametry.get("id")}, zrodlo=self.zrodlo(), wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
+            raise
+        punkt = wynik.get("zamontowany") or {}
+        dziennik.akcja("info", akcja=akcja, serwer=serwer, cel={"punkt": parametry.get("id") or wynik.get("punkt"), "utworzono": punkt.get("utworzono") or wynik.get("utworzono"),
+                                                                  "czas_s": wynik.get("czas_montowania_s")}, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
+        self._json({"ok": True, **wynik})
+
+    def _punkt_przywroc(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("kopie")
+        parametry = {k: zadanie[k] for k in ("sciezka", "katalog", "nazwa", "konflikt", "potwierdzam_plik_krytyczny") if k in zadanie}
+        self._json({"ok": True, **self._pliki_zmiana("punkt-przywroc", parametry, serwer, czas_s=LIMIT_KOPIOWANIA_PLIKOW_S)})
 
     def _pliki_historia(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("pliki")
@@ -1082,6 +1128,12 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/pliki/przenies"): partial(self._pliki_wpis, "przenies", LIMIT_KOPIOWANIA_PLIKOW_S, True),
             ("POST", "/api/pliki/kopiuj"): partial(self._pliki_wpis, "kopiuj", LIMIT_KOPIOWANIA_PLIKOW_S, True),
             ("POST", "/api/pliki/spakuj"): partial(self._pliki_wpis, "spakuj", LIMIT_PAKOWANIA_PLIKOW_S, True),
+            ("POST", "/api/kopie/punkt/stan"): partial(self._punkt_odczyt, "punkt-stan"),
+            ("POST", "/api/kopie/punkt/montuj"): partial(self._punkt_zmiana, "punkt-montuj", LIMIT_MONTOWANIA_PUNKTU_S),
+            ("POST", "/api/kopie/punkt/odmontuj"): partial(self._punkt_zmiana, "punkt-odmontuj", LIMIT_ODCZYTU_PUNKTU_S),
+            ("POST", "/api/kopie/punkt/przywroc/podglad"): partial(self._punkt_odczyt, "punkt-przywroc-podglad"),
+            ("POST", "/api/kopie/punkt/przywroc"): self._punkt_przywroc,
+            ("POST", "/api/kopie/punkt/porownaj"): partial(self._punkt_odczyt, "punkt-porownaj"),
             ("POST", "/api/pliki/uprawnienia/odczyt"): self._uprawnienia_odczyt,
             ("POST", "/api/pliki/uprawnienia/podglad"): self._uprawnienia_podglad,
             ("POST", "/api/pliki/uprawnienia/ustaw"): self._uprawnienia_ustaw,

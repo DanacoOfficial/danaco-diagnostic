@@ -22,22 +22,53 @@ DZIENNIK = """2026-10-06 22:05:48 UTC [error] Backing up md5 24.3 GB at 29.4 MB/
 """
 
 
+JOB_INFO = "ID: {bf18ec1c-b859-49c7-9d86-10b274dd7ec0}\nName: vspc-tenant-cc1-878952-danaco-nexus-14d_retention\nOptions:\n   Compression: Lz4\n   Max days: 14\n   Block size: 1024 KB\n"
+KOPIE = """Job name                                                          Backup ID                               Repository                                          Created at
+vspc-tenant-cc1-878952-danaco-nexus-14d_retention - danaco-nexus  {b4fa9aed-5ae7-4157-963d-43d8603ce3c8}  [VSPC-CGW71.PROD01][vspc-tenant-cc1-878952]repo  2026-10-06 22:00
+"""
+PUNKTY = """Job name                                                          OIB ID                                  Type       Created at        Is corrupt  Retention
+vspc-tenant-cc1-878952-danaco-nexus-14d_retention - danaco-nexus  {f90b2d6b-9679-4a79-938e-2e8b3bc149fc}  Full       2026-10-08 22:03  false
+vspc-tenant-cc1-878952-danaco-nexus-14d_retention - danaco-nexus  {a1b2c3d4-9679-4a79-938e-2e8b3bc149fc}  Increment  2026-10-09 22:01  true
+"""
+
+
 def wykonawca(argv, _czas_s):
     assert argv[:3] == ["systemd-run", "--quiet", "--pipe"] and "veeamconfig" in argv, argv
     argv = argv[argv.index("veeamconfig"):]
     polecenie = " ".join(argv[1:3])
-    return {"job list": (0, JOB_LIST), "schedule show": (0, HARMONOGRAM), "session list": (0, SESJE), "session log": (0, DZIENNIK)}.get(polecenie, (1, ""))
+    return {"job list": (0, JOB_LIST), "schedule show": (0, HARMONOGRAM), "session list": (0, SESJE), "session log": (0, DZIENNIK),
+            "job info": (0, JOB_INFO), "backup list": (0, KOPIE), "point list": (0, PUNKTY)}.get(polecenie, (1, ""))
 
 
 class TestOdczytuKopii(PrzypadekZKatalogiem):
     def test_zadania_sesje_i_blad_ostatniej_nieudanej(self) -> None:
         wynik = kopie.zmierz(wykonawca)
-        self.assertEqual(wynik["zadania"], [{"nazwa": "vspc-tenant-cc1-878952-danaco-nexus-14d_retention", "harmonogram": "codziennie o 22:00", "automatycznie": True}])
+        self.assertEqual(wynik["zadania"], [{"nazwa": "vspc-tenant-cc1-878952-danaco-nexus-14d_retention", "harmonogram": "codziennie o 22:00", "automatycznie": True, "retencja_dni": 14}])
         self.assertEqual([s["stan"] for s in wynik["sesje"]], ["running", "failed", "success"])
         self.assertIsNone(wynik["sesje"][0]["zakonczono"])
         self.assertEqual(wynik["sesje"][1]["blad"], "Snapshot overflow")
         self.assertIsNone(wynik["sesje"][2]["blad"])
         self.assertEqual(wynik["ostatnia_udana"], wynik["sesje"][2]["zakonczono"])
+
+    def test_punkty_przywracania_od_najnowszego_z_rodzajem_i_uszkodzeniem(self) -> None:
+        wynik = kopie.zmierz(wykonawca)
+        self.assertTrue(wynik["punkty_odczytane"])
+        self.assertEqual([p["id"] for p in wynik["punkty"]], ["a1b2c3d4-9679-4a79-938e-2e8b3bc149fc", "f90b2d6b-9679-4a79-938e-2e8b3bc149fc"])
+        najnowszy, najstarszy = wynik["punkty"]
+        self.assertEqual((najnowszy["rodzaj"], najnowszy["uszkodzony"], najstarszy["rodzaj"], najstarszy["uszkodzony"]), ("increment", True, "full", False))
+        self.assertEqual((najstarszy["kopia"], najstarszy["zadanie"]), ("b4fa9aed-5ae7-4157-963d-43d8603ce3c8", "vspc-tenant-cc1-878952-danaco-nexus-14d_retention"))
+        self.assertTrue(najstarszy["utworzono"].startswith("2026-10-08") or najstarszy["utworzono"].startswith("2026-10-07"))
+
+    def test_punkty_nieodczytane_nie_psuja_reszty_stanu(self) -> None:
+        def bez_punktow(argv, czas_s):
+            return (1, "") if "backup" in argv or "point" in argv else wykonawca(argv, czas_s)
+        wynik = kopie.zmierz(bez_punktow)
+        self.assertEqual((wynik["dostepne"], wynik["punkty"], wynik["punkty_odczytane"]), (True, [], False))
+        self.assertEqual(len(wynik["sesje"]), 3)
+
+    def test_retencja_nieznana_gdy_job_info_nie_odpowiada(self) -> None:
+        wynik = kopie.zmierz(lambda argv, czas_s: (1, "") if "info" in argv else wykonawca(argv, czas_s))
+        self.assertIsNone(wynik["zadania"][0]["retencja_dni"])
 
     def test_wiersz_z_inna_liczba_kolumn(self) -> None:
         naglowek = ["Job name", "Type", "State", "Error"]

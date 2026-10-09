@@ -2,7 +2,8 @@
 
 `veeamconfig` odpowiada kilka sekund, więc dane odświeża osobny wątek co `CO_ILE_S`, a próbka bierze ostatni wynik.
 Czasy w wyjściu veeamconfig są czasem lokalnym serwera („2026-10-06 22:00”). Przy nieudanej sesji wynik zawiera
-ostatni wiersz błędu z jej dziennika (np. „Snapshot overflow”). veeamconfig łączy się z gniazdem
+ostatni wiersz błędu z jej dziennika (np. „Snapshot overflow”). Wynik zawiera też punkty przywracania (`backup list`
+i `point list`, tylko odczyt), z których strona montuje podgląd w module punkty_kopii. veeamconfig łączy się z gniazdem
 /var/tmp/veeam/socket, którego usługa nie widzi (PrivateTmp), więc polecenia idą przez `systemd-run --pipe`.
 """
 
@@ -23,6 +24,10 @@ MAKS_SESJI = 10
 PROGRAM = "veeamconfig"
 ODSTEP_KOLUMN = re.compile(r"\s{2,}")
 WIERSZ_BLEDU = re.compile(r"\[error\]\s+(.*)$")
+RETENCJA_DNI = re.compile(r"Max days:\s*(\d+)")
+IDENTYFIKATOR = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+# Kolumna „Job name” punktów i kopii ma postać „nazwa zadania - nazwa komputera”.
+ROZDZIELACZ_ZADANIA = " - "
 # Wiersze dziennika sesji, które tylko podsumowują błąd i nie mówią, co się stało.
 BLEDY_OGOLNE = ("Failed to perform backup", "Processing finished with errors")
 
@@ -81,6 +86,45 @@ def _blad_sesji(wykonaj: Wykonawca, identyfikator: str) -> str | None:
     return (konkretne or bledy or [None])[-1]
 
 
+def identyfikator(tekst: str | None) -> str | None:
+    """ID z nawiasami klamrowymi („{f90b2d6b-…}”) jako sam identyfikator; cokolwiek innego to brak."""
+    dopasowanie = IDENTYFIKATOR.search(tekst or "")
+    return dopasowanie.group(0).lower() if dopasowanie else None
+
+
+def _retencja_dni(wykonaj: Wykonawca, nazwa: str) -> int | None:
+    kod, tekst = wykonaj(["veeamconfig", "job", "info", "--name", nazwa], LIMIT_POLECENIA_S)
+    dopasowanie = RETENCJA_DNI.search(tekst) if kod == 0 else None
+    return int(dopasowanie.group(1)) if dopasowanie else None
+
+
+def punkty_przywracania(wykonaj: Wykonawca) -> list[dict[str, Any]] | None:
+    """Punkty przywracania wszystkich kopii, od najnowszego; `None`, gdy nie udało się odczytać listy kopii."""
+    kod, tekst = wykonaj(["veeamconfig", "backup", "list"], LIMIT_POLECENIA_S)
+    if kod != 0:
+        return None
+    punkty: list[dict[str, Any]] = []
+    for kopia in _tabela(tekst):
+        id_kopii = identyfikator(kopia.get("Backup ID"))
+        if id_kopii is None:
+            continue
+        kod, lista = wykonaj(["veeamconfig", "point", "list", "--backupId", id_kopii], LIMIT_POLECENIA_S)
+        if kod != 0:
+            return None
+        for wiersz in _tabela(lista):
+            id_punktu = identyfikator(wiersz.get("OIB ID"))
+            utworzono = _czas(wiersz.get("Created at"))
+            if id_punktu is None or utworzono is None:
+                continue
+            zadanie = (wiersz.get("Job name") or "").rsplit(ROZDZIELACZ_ZADANIA, 1)[0] or None
+            punkty.append({
+                "id": id_punktu, "kopia": id_kopii, "zadanie": zadanie, "utworzono": utworzono,
+                "rodzaj": (wiersz.get("Type") or "").strip().lower() or None, "uszkodzony": (wiersz.get("Is corrupt") or "").strip().lower() == "true",
+            })
+    punkty.sort(key=lambda p: p["utworzono"], reverse=True)
+    return punkty
+
+
 def zmierz(wykonaj_w_piaskownicy: Wykonawca) -> dict[str, Any]:
     def wykonaj(argv: list[str], czas_s: float) -> tuple[int, str]:
         return wykonaj_w_piaskownicy([*POZA_PIASKOWNICA, *argv], czas_s)
@@ -95,7 +139,7 @@ def zmierz(wykonaj_w_piaskownicy: Wykonawca) -> dict[str, Any]:
             continue
         kod, harmonogram = wykonaj(["veeamconfig", "schedule", "show", "--jobName", nazwa], LIMIT_POLECENIA_S)
         opis, automatycznie = _harmonogram(harmonogram) if kod == 0 else (None, None)
-        zadania.append({"nazwa": nazwa, "harmonogram": opis, "automatycznie": automatycznie})
+        zadania.append({"nazwa": nazwa, "harmonogram": opis, "automatycznie": automatycznie, "retencja_dni": _retencja_dni(wykonaj, nazwa)})
     kod, tekst = wykonaj(["veeamconfig", "session", "list"], LIMIT_POLECENIA_S)
     sesje = []
     for wiersz in _tabela(tekst) if kod == 0 else []:
@@ -112,9 +156,11 @@ def zmierz(wykonaj_w_piaskownicy: Wykonawca) -> dict[str, Any]:
         if sesja["stan"] == "failed" and sesja["id"]:
             sesja["blad"] = _blad_sesji(wykonaj, sesja["id"])
             break  # błąd czytany tylko dla najnowszej nieudanej sesji
+    punkty = punkty_przywracania(wykonaj)
     return {
         "dostepne": True, "zadania": zadania, "sesje": sesje,
         "ostatnia_udana": udane[0]["zakonczono"] if udane else None,
+        "punkty": punkty or [], "punkty_odczytane": punkty is not None,
     }
 
 
@@ -141,4 +187,4 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
             stan.watek = threading.Thread(target=_odswiez, args=(stan, k.wykonawca), name="kopie", daemon=True)
             stan.watek.start()
         wynik = dict(stan.wynik) if stan.wynik is not None else None
-    return wynik if wynik is not None else {"dostepne": True, "zadania": [], "sesje": [], "ostatnia_udana": None, "zmierzono": None}
+    return wynik if wynik is not None else {"dostepne": True, "zadania": [], "sesje": [], "ostatnia_udana": None, "punkty": [], "punkty_odczytane": False, "zmierzono": None}
