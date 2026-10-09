@@ -3868,6 +3868,66 @@ async function scenariuszNaglowka(przegladarka) {
   wynik("nagłówek (1366 px, otwarty panel asystenta): brak błędów skryptu", asyst.bledy.length === 0, JSON.stringify(asyst.bledy));
   await asyst.kontekst.close();
 
+  // Tryb głosowy asystenta: panel boczny się chowa, nagłówek liczy miejsce od pełnej szerokości, a pływające okno nie zasłania nagłówka ani panelu stron.
+  const przyciskiNaglowka = (strona) => strona.evaluate(() => ["przycisk-asystent", "przycisk-wyloguj", "przycisk-odswiez", "przycisk-panelu"].map((idp) => {
+    const el = document.getElementById(idp);
+    const r = el.getBoundingClientRect();
+    const nad = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return [idp, !!nad && el.contains(nad)];
+  }));
+  const oknoPodNaglowkiem = (strona) => strona.evaluate(() => {
+    const k = document.getElementById("asystent-karta").getBoundingClientRect();
+    return { gora: Math.round(k.top), dolNaglowka: Math.ceil(document.getElementById("gora").getBoundingClientRect().bottom), szer: Math.round(k.width) };
+  });
+  const glos = await otworz(przegladarka);
+  await glos.strona.goto(plik("zywa.html", "#/"));
+  await naZywo(glos.strona);
+  await glos.strona.locator("#przycisk-asystent").waitFor({ state: "visible", timeout: 10000 });
+  await glos.strona.locator("#przycisk-asystent").click();
+  await glos.strona.locator("[data-asystent-tryb-glosowy]").click();
+  await glos.strona.locator("#asystent-karta").waitFor({ state: "visible", timeout: 5000 });
+  await glos.strona.waitForTimeout(500);
+  const wTrybieGlosowym = await opisProgow(glos.strona);
+  const naglowekGlos = await glos.strona.evaluate(() => ({ szer: Math.round(document.getElementById("gora").getBoundingClientRect().width), okno: document.documentElement.clientWidth, panel: document.body.classList.contains("asystent-panel-otwarty"), dopelnienie: parseFloat(getComputedStyle(document.body).paddingRight) }));
+  wynik("nagłówek (1366 px, tryb głosowy): panel boczny nie zabiera miejsca, nagłówek ma całą szerokość i siedem tematów, bez nakładania", !naglowekGlos.panel && naglowekGlos.dopelnienie === 0 && naglowekGlos.szer === naglowekGlos.okno && wTrybieGlosowym.tematy === 7 && (await glos.strona.evaluate(problemyUkladu)).length === 0, JSON.stringify({ naglowekGlos, wTrybieGlosowym }));
+  wynik("nagłówek (1366 px, tryb głosowy): przyciski nagłówka są klikalne, a okno kontekstu leży pod nagłówkiem", (await przyciskiNaglowka(glos.strona)).every((x) => x[1]) && (await oknoPodNaglowkiem(glos.strona)).gora >= (await oknoPodNaglowkiem(glos.strona)).dolNaglowka);
+  await zrzut(glos.strona, "naglowek-1366-tryb-glosowy");
+  for (let i = 0; i < 3; i += 1) await glos.strona.locator("#asystent-karta [data-asystent-przypnij]").click();
+  const wRogu = await oknoPodNaglowkiem(glos.strona);
+  wynik("nagłówek (1366 px, tryb głosowy): okno przypięte w prawym górnym rogu zostaje pod nagłówkiem i nie zasłania jego przycisków", wRogu.gora >= wRogu.dolNaglowka && wRogu.gora - wRogu.dolNaglowka <= 12 && (await przyciskiNaglowka(glos.strona)).every((x) => x[1]), JSON.stringify(wRogu));
+  await zrzut(glos.strona, "naglowek-1366-tryb-glosowy-prawy-gorny");
+  await glos.strona.locator("#przycisk-panelu").click();
+  await glos.strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 3000 });
+  wynik("nagłówek (1366 px, tryb głosowy): panel stron otwiera się nad oknem, mieści się w oknie i go zasłania", (await ukladPanelu(glos.strona)).problemy.length === 0 && await glos.strona.evaluate(() => {
+    const k = document.getElementById("asystent-karta").getBoundingClientRect();
+    const nad = document.elementFromPoint(k.left + k.width / 2, k.top + 24);
+    return !!nad && !!nad.closest("#panel-nawigacji");
+  }));
+  await glos.strona.keyboard.press("Escape");
+  const axeGlos = zrodloAxe();
+  if (axeGlos !== null) {
+    await glos.strona.evaluate(axeGlos);
+    const naruszeniaGlos = await glos.strona.evaluate(async () => {
+      const w = await window.axe.run(document.getElementById("gora"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } });
+      return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
+    });
+    wynik("nagłówek (1366 px, tryb głosowy): nagłówek bez naruszeń axe-core", naruszeniaGlos.length === 0, naruszeniaGlos.join("; "));
+  }
+  wynik("nagłówek (1366 px, tryb głosowy): brak błędów skryptu", glos.bledy.length === 0, JSON.stringify(glos.bledy));
+  await glos.kontekst.close();
+
+  const glosTel = await otworz(przegladarka, { szerokosc: 400, wysokosc: 800, dotyk: true });
+  await glosTel.strona.goto(plik("zywa.html", "#/"));
+  await naZywo(glosTel.strona);
+  await glosTel.strona.locator("#przycisk-asystent").tap();
+  await glosTel.strona.locator("[data-asystent-tryb-glosowy]").tap();
+  await glosTel.strona.locator("#asystent-karta").waitFor({ state: "visible", timeout: 5000 });
+  const pasek = await oknoPodNaglowkiem(glosTel.strona);
+  const przewiniecieTel = await glosTel.strona.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  wynik("nagłówek (400 px, tryb głosowy): okno jest paskiem u dołu pod nagłówkiem, a przyciski nagłówka są klikalne i się nie nakładają", pasek.szer === 400 && pasek.gora > pasek.dolNaglowka && przewiniecieTel <= 0 && (await przyciskiNaglowka(glosTel.strona)).every((x) => x[1]) && (await glosTel.strona.evaluate(problemyUkladu)).length === 0, JSON.stringify({ pasek, przewiniecieTel }));
+  await zrzut(glosTel.strona, "naglowek-400-tryb-glosowy");
+  await glosTel.kontekst.close();
+
   // Przemiatanie szerokości okna 1000–2000 px bez asystenta i z panelem asystenta w najwęższej, domyślnej i najszerszej postaci:
   // żaden element nagłówka nie może się nakładać ani wychodzić poza ekran, a tematy w pasku nie mogą się przelewać.
   const szerokosciPanelu = [null, 320, 400, 720];
@@ -3928,7 +3988,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszUprawnien, scenariuszUprawnienWTelefonie, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszPorzadkuProcesow, scenariuszOpisuUslugISesji, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszOdwiedzinHierarchii, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci, scenariuszOdwiedzinEksportu };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszUprawnien, scenariuszUprawnienWTelefonie, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszPorzadkuProcesow, scenariuszOpisuUslugISesji, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszOdwiedzinHierarchii, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci, scenariuszOdwiedzinEksportu, scenariuszNaglowka };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, edytor: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0, poczta: null, porzadek: "ok", zarzadzanie: "ok", zapora: "ok" });
