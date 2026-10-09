@@ -29,6 +29,7 @@ from typing import Any
 from .akcje import AKCJE, WALIDATORY_CELU
 from .asystent_mowa import MAKS_NAGRANIA_B, MAKS_TEKSTU_MOWY, MowaAsystenta
 from .asystent_polecenia import liczba_polecen, opis_kroku, polecenie_zmienia, serwer_polecenia
+from .asystent_rozmowy import MAKS_WIADOMOSCI_W_ROZMOWIE, PLIK_ROZMOW, ZapisOdpowiedzi, oczysc_wiadomosc, przeterminowana, tresc_pliku, wczytaj_rozmowy, wiadomosc_pytania, zapisz_rozmowy
 from .asystent_zalaczniki import MAKS_ZALACZNIKOW_W_PYTANIU, WZOR_NAZWY_ZALACZNIKA, Zalaczniki
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN, polecenie_systemowe
@@ -454,10 +455,21 @@ class Przebieg:
             proces.kill()
 
     def zdarzenia(self) -> Iterator[dict[str, Any]]:
+        """Strumień dla strony; pytanie i odpowiedź (także przerwana) trafiają do historii rozmowy na serwerze."""
+        self._asystent.dopisz_wiadomosc(self.rozmowa, wiadomosc_pytania(self._zapytanie.pytanie, self._zapytanie.zalaczniki))
+        odpowiedz = ZapisOdpowiedzi()
+        przebieg = self._przebieg()
         try:
-            yield from self._przebieg()
+            for zdarzenie in przebieg:
+                odpowiedz.dodaj(zdarzenie)
+                yield zdarzenie
         finally:
-            self.zakoncz()
+            przebieg.close()
+            try:
+                # Odpowiedź trafia do historii przed zwolnieniem asystenta, więc następne pytanie nie wejdzie w historii przed nią.
+                self._asystent.dopisz_wiadomosc(self.rozmowa, odpowiedz.wiadomosc(self.przerwany))
+            finally:
+                self.zakoncz()
 
     def _przebieg(self) -> Iterator[dict[str, Any]]:
         asystent = self._asystent
@@ -508,6 +520,9 @@ class Przebieg:
                     if tlumacz.init is not None and not sprawdzono_init:
                         sprawdzono_init = True
                         sprawdz_init(tlumacz.init, ustawienia.asystent.model)
+                        # Zapis od razu po założeniu sesji: po restarcie usługi w trakcie odpowiedzi kolejne pytanie ją wznowi, a nie założy drugi raz.
+                        stan_rozmowy["rozpoczeta"] = True
+                        asystent.zapisz_rozmowy()
                     asystent.zapisz_wpisy(self.rozmowa, tlumacz.odbierz_wpisy())
             finally:
                 asystent.zapisz_wpisy(self.rozmowa, tlumacz.odbierz_wpisy(koniec=True))
@@ -600,6 +615,8 @@ class Asystent:
         self._blokada = threading.Lock()
         self._aktywny: Przebieg | None = None
         self._rozmowy: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        self._rozmowy_wczytane = False
+        self._blokada_zapisu = threading.Lock()
         self._przerwy: dict[str, float] = {}
         self._limity: dict[str, dict[str, Any]] = {}
         self._ostatnie_konto: str | None = None
@@ -688,16 +705,62 @@ class Asystent:
         with self._blokada:
             return self._rozmowy[identyfikator]
 
+    def _plik_rozmow(self) -> Path:
+        return self.ustawienia().katalog_danych_asystenta / PLIK_ROZMOW
+
+    def _wczytaj_rozmowy(self) -> None:
+        """Rozmowy zapisane przed restartem usługi, wczytywane przy pierwszym użyciu; wołać pod blokadą."""
+        if not self._rozmowy_wczytane:
+            self._rozmowy_wczytane = True
+            self._rozmowy = wczytaj_rozmowy(self._plik_rozmow(), self._zegar(), MAKS_ROZMOW, WZOR_ROZMOWY)
+
     def _rozmowa_lub_nowa(self, identyfikator: str | None) -> str:
         """Identyfikator istniejącej rozmowy albo nowej (najstarsza ponad limit jest zapominana razem ze swoimi załącznikami); wołać pod blokadą."""
+        self._wczytaj_rozmowy()
         if identyfikator not in self._rozmowy:
             identyfikator = secrets.token_hex(8)
-            self._rozmowy[identyfikator] = {"sesja": str(uuid.uuid4()), "rozpoczeta": False}
+            self._rozmowy[identyfikator] = {"sesja": str(uuid.uuid4()), "rozpoczeta": False, "zmieniona": self._zegar(), "wiadomosci": []}
             while len(self._rozmowy) > MAKS_ROZMOW:
                 zapomniana, _ = self._rozmowy.popitem(last=False)
                 self._zalaczniki().usun_rozmowe(zapomniana)
+        self._rozmowy[identyfikator]["zmieniona"] = self._zegar()
         self._rozmowy.move_to_end(identyfikator)
         return identyfikator
+
+    def historia(self, identyfikator: str) -> list[dict[str, Any]] | None:
+        """Wiadomości rozmowy do odtworzenia panelu; `None`, gdy rozmowa jest nieznana, zapomniana albo starsza niż okres przechowywania."""
+        with self._blokada:
+            self._wczytaj_rozmowy()
+            stan = self._rozmowy.get(identyfikator)
+            if stan is None or przeterminowana(stan, self._zegar()):
+                return None
+            return [w for w in (oczysc_wiadomosc(d) for d in stan["wiadomosci"]) if w is not None]
+
+    def dopisz_wiadomosc(self, identyfikator: str, wiadomosc: dict[str, Any]) -> None:
+        with self._blokada:
+            stan = self._rozmowy.get(identyfikator)
+            if stan is None:
+                return
+            stan["wiadomosci"] = [*stan["wiadomosci"], wiadomosc][-MAKS_WIADOMOSCI_W_ROZMOWIE:]
+            stan["zmieniona"] = self._zegar()
+        self.zapisz_rozmowy()
+
+    def zapisz_rozmowy(self) -> None:
+        """Zapisuje mapę rozmów bez przeterminowanych (ich załączniki też znikają); błąd zapisu trafia do dziennika i nie przerywa odpowiedzi."""
+        with self._blokada_zapisu:
+            with self._blokada:
+                self._wczytaj_rozmowy()
+                teraz = self._zegar()
+                stare = [i for i, stan in self._rozmowy.items() if przeterminowana(stan, teraz)]
+                for identyfikator in stare:
+                    del self._rozmowy[identyfikator]
+                tresc = tresc_pliku(self._rozmowy)
+            for identyfikator in stare:
+                self._zalaczniki().usun_rozmowe(identyfikator)
+            try:
+                zapisz_rozmowy(self._plik_rozmow(), tresc)
+            except OSError as blad:
+                dziennik.blad_zrodla("asystent-rozmowy", blad)
 
     def rozpocznij(self, zapytanie: Zapytanie) -> Przebieg:
         dostepny, powod = self.dostepnosc()
@@ -723,6 +786,7 @@ class Asystent:
             raise BladAkcji("asystent-niedostepny", powod or "Asystent jest niedostępny.")
         with self._blokada:
             identyfikator = self._rozmowa_lub_nowa(rozmowa)
+        self.zapisz_rozmowy()
         self._katalog_roboczy_asystenta()
         wynik = self._zalaczniki().zapisz(identyfikator, nazwa, tresc)
         dziennik.info(f"asystent: załącznik rozmowa={identyfikator} rodzaj={wynik['rodzaj']} bajtow={wynik['rozmiar']}")

@@ -338,6 +338,67 @@ async function scenariuszPaneluStrumien(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- Ostatnia rozmowa wraca po przeładowaniu, wylogowaniu i ponownym zalogowaniu; „Nowa rozmowa” ją zastępuje ---------- */
+
+const KLUCZ_ROZMOWY = "danaco-diagnostic-asystent-rozmowa";
+const zapamietanaRozmowa = (strona) => strona.evaluate((k) => localStorage.getItem(k), KLUCZ_ROZMOWY);
+async function przeladuj(strona) {
+  await strona.reload();
+  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+}
+const pytaniaWPanelu = (strona) => strona.locator("#asystent-rozmowa .asystent-uzytkownik").allInnerTexts();
+
+async function scenariuszPamieciRozmowy(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { trasa: "#/serwer/danaco-nexus/uslugi" });
+  await strona.locator(POLE_PASKA).fill("Pierwsze pytanie o Caddy");
+  await strona.keyboard.press("Enter");
+  await strona.locator("#asystent-panel").waitFor({ state: "visible", timeout: 8000 });
+  await czekajNaOdpowiedz(strona, "#asystent-rozmowa");
+  const pamiec = await strona.evaluate(() => Object.keys(localStorage).map((k) => localStorage.getItem(k)).join("\n"));
+  wynik("pamięć rozmowy: przeglądarka trzyma tylko identyfikator rozmowy, bez treści pytań i odpowiedzi",
+    (await zapamietanaRozmowa(strona)) === "0123456789abcdef" && !/Pierwsze pytanie|Proponuję/.test(pamiec), pamiec.slice(0, 200));
+  await przeladuj(strona);
+  await czekajNaOdpowiedz(strona, "#asystent-rozmowa");
+  let pytania = await pytaniaWPanelu(strona);
+  const l = (await licznik()).asystent;
+  wynik("pamięć rozmowy: po przeładowaniu panel pokazuje dotychczasowe pytanie, odpowiedź i przycisk naprawy",
+    pytania.length === 1 && /Pierwsze pytanie o Caddy/.test(pytania[0]) && await strona.locator("#asystent-rozmowa button", { hasText: "Uruchom ponownie usługę" }).isVisible(), JSON.stringify(pytania));
+  wynik("pamięć rozmowy: historia jest czytana z usługi z sesją właściciela", l.odczytyRozmow.length === 1 && l.odczytyRozmow[0].rozmowa === "0123456789abcdef" && l.odczytyRozmow[0].autoryzacja === "Bearer sesja-testowa", JSON.stringify(l.odczytyRozmow));
+  await strona.locator("#asystent-pole").fill("Drugie pytanie po przeładowaniu");
+  await strona.keyboard.press("Enter");
+  await strona.waitForFunction(() => document.querySelectorAll("#asystent-rozmowa .asystent-uzytkownik").length === 2 && !document.querySelector("#asystent-rozmowa .kreci"), null, { timeout: 8000 });
+  const zapytania = (await licznik()).asystent.zapytania;
+  wynik("pamięć rozmowy: kolejne pytanie po przeładowaniu kontynuuje tę samą rozmowę", zapytania.length === 2 && zapytania[1].rozmowa === "0123456789abcdef", JSON.stringify(zapytania.map((q) => q.rozmowa)));
+  await strona.locator("#przycisk-wyloguj").click();
+  await strona.locator("#logowanie").waitFor({ state: "visible" });
+  wynik("pamięć rozmowy: wylogowanie czyści rozmowę na ekranie, ale zostawia jej identyfikator", (await zapamietanaRozmowa(strona)) === "0123456789abcdef" && (await strona.locator("#asystent-rozmowa").innerText()).indexOf("Pierwsze pytanie") === -1);
+  // Skrypt próbny wpisuje sesję przy każdym wczytaniu strony, więc przeładowanie to ponowne zalogowanie tego samego właściciela.
+  await przeladuj(strona);
+  await strona.locator("#asystent-panel").waitFor({ state: "visible", timeout: 8000 });
+  await strona.waitForFunction(() => document.querySelectorAll("#asystent-rozmowa .asystent-uzytkownik").length === 2, null, { timeout: 8000 });
+  pytania = await pytaniaWPanelu(strona);
+  wynik("pamięć rozmowy: po ponownym zalogowaniu wraca ta sama rozmowa", /Pierwsze pytanie/.test(pytania[0]) && /Drugie pytanie/.test(pytania[1]), JSON.stringify(pytania));
+  await strona.locator("button[aria-label='Nowa rozmowa']").click();
+  wynik("pamięć rozmowy: „Nowa rozmowa” czyści panel i zapomina identyfikator w przeglądarce", /Zapytaj o stan serwerów/.test(await strona.locator("#asystent-rozmowa").innerText()) && (await zapamietanaRozmowa(strona)) === null);
+  const odczytyPrzed = (await licznik()).asystent.odczytyRozmow.length;
+  await przeladuj(strona);
+  await strona.locator("#asystent-panel").waitFor({ state: "visible", timeout: 8000 });
+  await pauza(600);
+  wynik("pamięć rozmowy: po „Nowej rozmowie” i przeładowaniu stara rozmowa nie wraca", /Zapytaj o stan serwerów/.test(await strona.locator("#asystent-rozmowa").innerText()) && (await licznik()).asystent.odczytyRozmow.length === odczytyPrzed);
+  await strona.evaluate((k) => localStorage.setItem(k, "ffffffffffffffff"), KLUCZ_ROZMOWY);
+  await przeladuj(strona);
+  await strona.waitForFunction((k) => localStorage.getItem(k) === null, KLUCZ_ROZMOWY, { timeout: 8000 });
+  wynik("pamięć rozmowy: nieznany identyfikator po cichu daje pustą, nową rozmowę", /Zapytaj o stan serwerów/.test(await strona.locator("#asystent-rozmowa").innerText()));
+  await strona.locator("#asystent-pole").fill("Pytanie w nowej rozmowie");
+  await strona.keyboard.press("Enter");
+  await czekajNaOdpowiedz(strona, "#asystent-rozmowa");
+  const ostatnie = (await licznik()).asystent.zapytania.at(-1);
+  wynik("pamięć rozmowy: pierwsze pytanie nowej rozmowy nie niesie starego identyfikatora", !ostatnie.rozmowa, JSON.stringify(ostatnie.rozmowa));
+  wynik("pamięć rozmowy: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+  await kontekst.close();
+}
+
 /* ---------- Tryby i jeden przełącznik: pasek, panel boczny, okno głosowe ---------- */
 
 async function scenariuszTrybow(przegladarka) {
@@ -892,7 +953,7 @@ async function czekajNaSerwerProbny() {
   try {
     await czekajNaSerwerProbny();
     const wszystkie = Object.assign({
-      scenariuszJednejFormy, scenariuszPaska, scenariuszZalacznikow, scenariuszDyktowania, scenariuszPanelu, scenariuszPaneluStrumien, scenariuszTrybow, scenariuszKontekstu, scenariuszFokusu,
+      scenariuszJednejFormy, scenariuszPaska, scenariuszZalacznikow, scenariuszDyktowania, scenariuszPanelu, scenariuszPaneluStrumien, scenariuszPamieciRozmowy, scenariuszTrybow, scenariuszKontekstu, scenariuszFokusu,
       scenariuszTerminalaIWlasciwosci, scenariuszPrzeciaganiaPaska, scenariuszPolozeniaOkna, scenariuszTelefonu, scenariuszSzerokosci,
     }, glos.scenariusze, { scenariuszBezMowyINiedostepnego, scenariuszSesji, scenariuszRuchuIKolorow, scenariuszDostepnosci });
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
