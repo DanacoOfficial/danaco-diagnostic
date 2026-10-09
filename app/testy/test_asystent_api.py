@@ -197,6 +197,10 @@ class TestZalacznikowWApi(PodstawaApiAsystenta):
         with mock.patch.object(serwer_modul, "MAKS_ZALACZNIKA_ASYSTENTA_B", 10):
             self.assertEqual(self.wyslij("a.txt", b"x" * 11)[1]["kod"], "zalacznik-za-duzy")
 
+    def test_plik_o_bajt_za_duzy_dostaje_413_a_nie_zerwanie_polaczenia(self) -> None:
+        status, dane = self.wyslij("a.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * (asystent_zalaczniki.MAKS_ZALACZNIKA_B - 7))
+        self.assertEqual((status, dane["kod"]), (413, "zalacznik-za-duzy"))
+
     def test_obce_zrodlo_jest_odrzucone(self) -> None:
         status, dane = self.wyslij("a.txt", b"x", naglowki={"Origin": "http://zly.example", "Authorization": "Bearer " + self.sesja})
         self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))

@@ -33,4 +33,3 @@ Plik stanu wszystkich serwerów: {plik_stanu}
 
 Dozwolone naprawy do przycisku i ich cel:
 {lista_napraw}
-{styl_glosowy}

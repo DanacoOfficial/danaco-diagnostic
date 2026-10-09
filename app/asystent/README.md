@@ -13,8 +13,7 @@ w jednostce asystenta). `danaco_diagnostic/asystent_proces.py`: czyta `konfigura
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
-| `instrukcja.txt` | instrukcja systemowa asystenta: część stała, wiersz `__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__` i część zależna od rozmowy (`{konto}`, `{serwery}`, `{plik_stanu}`, `{lista_napraw}`, `{styl_glosowy}`) | admin | tak |
-| `instrukcja-glos.txt` | dopisek instrukcji dla rozmowy głosowej | admin | tak |
+| `instrukcja.txt` | instrukcja systemowa asystenta: część stała, wiersz `__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__` i część zależna od rozmowy (`{konto}`, `{serwery}`, `{plik_stanu}`, `{lista_napraw}`) | admin | tak |
 | `konfiguracja-cli/` | profil Code CLI asystenta: nakładka, generator, wynik (`ustawienia.json`, `zmienne.txt`), szablon flag i raport listy kontrolnej — opis w `konfiguracja-cli/README.md` | admin | tak |
 | `zarzadzane/managed-settings.json` | konfiguracja zarządzana asystenta, montowana tylko do odczytu na `/etc/claude-code` w jednostce asystenta | admin | tak |
 

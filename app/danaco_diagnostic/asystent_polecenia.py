@@ -271,6 +271,16 @@ def polecenie_zmienia(polecenie: str) -> bool:
     return not all(_segment_odczytuje(segment) for segment in _segmenty(tokeny))
 
 
+def liczba_polecen(polecenie: str) -> int:
+    """Ile poleceń składa się na wiersz (łańcuch `;`, `&&`, `||`, potok); wynik łańcucha to kod wyjścia tylko jego ostatniego polecenia."""
+    liczba = 0
+    for segment in _segmenty(_tokeny(polecenie) or []):
+        rdzen = _bez_opakowan(segment)
+        zdalne = _cel_ssh(rdzen[1:])[1] if rdzen and rdzen[0].rsplit("/", 1)[-1] == "ssh" else []
+        liczba += liczba_polecen(" ".join(zdalne)) if zdalne else 1
+    return liczba
+
+
 def serwer_polecenia(polecenie: str, znane: Iterable[str] = ()) -> str | None:
     """Nazwa serwera z pierwszego `ssh <serwer>` w poleceniu; None, gdy polecenie działa lokalnie."""
     tokeny = _tokeny(polecenie)

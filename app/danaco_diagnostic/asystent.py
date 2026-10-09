@@ -28,7 +28,7 @@ from typing import Any
 
 from .akcje import AKCJE, WALIDATORY_CELU
 from .asystent_mowa import MAKS_NAGRANIA_B, MAKS_TEKSTU_MOWY, MowaAsystenta
-from .asystent_polecenia import opis_kroku, polecenie_zmienia, serwer_polecenia
+from .asystent_polecenia import liczba_polecen, opis_kroku, polecenie_zmienia, serwer_polecenia
 from .asystent_zalaczniki import MAKS_ZALACZNIKOW_W_PYTANIU, WZOR_NAZWY_ZALACZNIKA, Zalaczniki
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN, polecenie_systemowe
@@ -212,11 +212,11 @@ def opis_serwerow(ustawienia: Ustawienia) -> str:
     return "; ".join(wiersze) + ". Nie każdy serwer odpowiada na SSH z tego serwera; brak odpowiedzi zgłoś, nie ponawiaj bez końca."
 
 
-def instrukcja(glos: bool, plik_stanu: Path, ustawienia: Ustawienia) -> str:
+def instrukcja(plik_stanu: Path, ustawienia: Ustawienia) -> str:
+    """Instrukcja systemowa; rozmowa głosowa dostaje tę samą (asystent pisze tak samo, a głos tylko czyta jego tekst)."""
     opisy = "\n".join(f"- {akcja}: cel {OPISY_NAPRAW.get(akcja, '{}')}" for akcja in PROPONOWANE)
     szablon = (ZASOBY_ASYSTENTA / "instrukcja.txt").read_text(encoding="utf-8").rstrip("\n")
-    styl_glosowy = (ZASOBY_ASYSTENTA / "instrukcja-glos.txt").read_text(encoding="utf-8").rstrip("\n") if glos else ""
-    return szablon.replace("{plik_stanu}", str(plik_stanu)).replace("{konto}", ustawienia.asystent.uzytkownik).replace("{serwery}", opis_serwerow(ustawienia)).replace("{lista_napraw}", opisy).replace("{styl_glosowy}", styl_glosowy)
+    return szablon.replace("{plik_stanu}", str(plik_stanu)).replace("{konto}", ustawienia.asystent.uzytkownik).replace("{serwery}", opis_serwerow(ustawienia)).replace("{lista_napraw}", opisy)
 
 
 def wyciagnij_propozycje(tekst: str, ustawienia: Ustawienia) -> tuple[str, list[dict[str, Any]]]:
@@ -351,7 +351,7 @@ class Tlumacz:
             if not polecenie_zmienia(polecenie):
                 return
             wpis = {"akcja": "asystent-polecenie", "serwer": serwer_polecenia(polecenie, self._znane_serwery),
-                    "cel": {"polecenie": skroc(zamaskuj(polecenie), MAKS_POLECENIA_W_DZIENNIKU)}}
+                    "cel": {"polecenie": skroc(zamaskuj(polecenie), MAKS_POLECENIA_W_DZIENNIKU)}, "lancuch": liczba_polecen(polecenie) > 1}
         elif nazwa == NARZEDZIE_URUCHOM_PROGRAM:
             wpis = {"akcja": "asystent-program", "serwer": None, "cel": {"program": skroc(zamaskuj(str(dane.get("polecenie") or "")), MAKS_POLECENIA_W_DZIENNIKU)}}
         elif nazwa in NARZEDZIA_ZAPISU:
@@ -368,7 +368,9 @@ class Tlumacz:
             wpis = self._oczekujace.pop(str(blok.get("tool_use_id") or ""), None)
             if wpis is not None:
                 blad = blok.get("is_error") is True
-                self._wpisy.append({**wpis, "wynik": "blad" if blad else "ok", "komunikat": skroc(zamaskuj(_tekst_wyniku(blok.get("content"))), MAKS_WYNIKU_W_DZIENNIKU)})
+                # Błąd łańcucha poleceń to kod wyjścia całego wiersza (np. nieudane `grep` po udanym `rm`), więc nie przypisuje się go poleceniu zmieniającemu.
+                lancuch = wpis.pop("lancuch", False)
+                self._wpisy.append({**wpis, "wynik": ("niejednoznaczny" if lancuch else "blad") if blad else "ok", "komunikat": skroc(zamaskuj(_tekst_wyniku(blok.get("content"))), MAKS_WYNIKU_W_DZIENNIKU)})
 
     def odbierz_wpisy(self, koniec: bool = False) -> list[dict[str, Any]]:
         """Wpisy do dziennika akcji, które się zakończyły; przy `koniec` także te bez wyniku (proces przerwany)."""
@@ -729,7 +731,7 @@ class Asystent:
         plik_stanu = katalog / "stan.json"
         stan = self._stan_json()
         self._zapisz(plik_stanu, _stan_dla_asystenta(stan), u.uzytkownik, 0o640)
-        self._zapisz(katalog / "instrukcja.txt", instrukcja(zapytanie.glos, plik_stanu, ustawienia), u.uzytkownik, 0o640)
+        self._zapisz(katalog / "instrukcja.txt", instrukcja(plik_stanu, ustawienia), u.uzytkownik, 0o640)
         mcp = self._zapisz_mcp(katalog, u)
         dane = self.przygotuj_dane(ustawienia)
         skrot = skrot_stanu(_dane_stanu(stan), zapytanie.ekran.get("trasa"))

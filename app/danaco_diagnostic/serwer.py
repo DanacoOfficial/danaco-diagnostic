@@ -41,6 +41,7 @@ MAKS_TRESC_TERMINALA_B = 60 * 1000
 MAKS_NAGRANIA_ASYSTENTA_B = asystent.MAKS_NAGRANIA_B
 # Plik dołączony do rozmowy z asystentem: do 5 MB; trasa wymaga w bramie Caddy osobnego limitu treści (jak nagranie), bo pozostałe mają 64 KB.
 MAKS_ZALACZNIKA_ASYSTENTA_B = MAKS_ZALACZNIKA_B
+MAKS_ODRZUCANEJ_TRESCI_B = 3 * MAKS_ZALACZNIKA_B
 LIMIT_WYSYLANIA_S = 600
 LIMIT_SZUKANIA_S = 60
 LIMIT_KOSZA_S = 60
@@ -879,13 +880,27 @@ class Obsluga(BaseHTTPRequestHandler):
         tekst, silnik = self.usluga.asystent.mowa.rozpoznaj(self.rfile.read(int(dlugosc)))
         self._json({"ok": True, "tekst": tekst, "silnik": silnik})
 
+    def _odrzuc_tresc(self, dlugosc: int) -> None:
+        """Czyta i porzuca treść odrzuconego żądania, żeby klient dostał odpowiedź 413, a nie zerwanie połączenia przy dalszym wysyłaniu; przy bardzo dużej treści zamyka połączenie."""
+        do_odczytu = min(dlugosc, MAKS_ODRZUCANEJ_TRESCI_B)
+        while do_odczytu > 0:
+            kawalek = self.rfile.read(min(do_odczytu, 65536))
+            if not kawalek:
+                break
+            do_odczytu -= len(kawalek)
+        if dlugosc > MAKS_ODRZUCANEJ_TRESCI_B:
+            self.close_connection = True
+
     def _asystent_plik(self) -> None:
         """Plik dołączony do rozmowy (treść żądania to bajty pliku; nazwa i rozmowa w adresie): zapis w katalogu roboczym rozmowy."""
         self._sprawdz_zrodlo_post()
         self._wymagaj_sesji(aktywnosc=True)
         dlugosc = self.headers.get("Content-Length", "")
         if not _liczba_ascii(dlugosc) or not 0 < int(dlugosc) <= MAKS_ZALACZNIKA_ASYSTENTA_B:
-            raise BladAkcji("zalacznik-za-duzy" if _liczba_ascii(dlugosc) and int(dlugosc) > 0 else "zle-zadanie", "Plik jest pusty albo za duży.")
+            za_duzy = _liczba_ascii(dlugosc) and int(dlugosc) > 0
+            if za_duzy:
+                self._odrzuc_tresc(int(dlugosc))
+            raise BladAkcji("zalacznik-za-duzy" if za_duzy else "zle-zadanie", "Plik jest pusty albo za duży.")
         parametry = parse_qs(urlsplit(self.path).query)
         nazwa, rozmowa = (parametry.get("nazwa") or [""])[0], (parametry.get("rozmowa") or [""])[0] or None
         if not nazwa or (rozmowa is not None and not asystent.WZOR_ROZMOWY.match(rozmowa)):

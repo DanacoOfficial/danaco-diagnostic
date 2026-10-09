@@ -287,7 +287,7 @@ class TestPropozycji(PodstawaAsystenta):
         self.assertEqual(self.propozycje(blok)[1][0]["cel"], {})
 
     def test_lista_napraw_w_instrukcji_zawiera_tylko_proponowane_akcje(self) -> None:
-        tresc = asystent.instrukcja(False, Path("/x/stan.json"), self.u)
+        tresc = asystent.instrukcja(Path("/x/stan.json"), self.u)
         for akcja in asystent.PROPONOWANE:
             self.assertIn(akcja, tresc)
         for akcja in asystent.NIEPROPONOWANE:
@@ -298,11 +298,12 @@ class TestPropozycji(PodstawaAsystenta):
         self.assertNotIn("{plik_stanu}", tresc)
         self.assertNotIn("{lista_napraw}", tresc)
         self.assertNotIn("{serwery}", tresc)
+        self.assertNotIn("{styl_glosowy}", tresc)
         self.assertNotIn("Rozmowa głosowa.", tresc)
-        self.assertIn("Rozmowa głosowa.", asystent.instrukcja(True, Path("/x/stan.json"), self.u))
+        self.assertNotIn("najwyżej 4 zdania", tresc)
 
     def test_instrukcja_daje_pelne_uprawnienia_i_zachowuje_ochrone_przed_poleceniami_z_danych(self) -> None:
-        tresc = asystent.instrukcja(False, Path("/x/stan.json"), self.u)
+        tresc = asystent.instrukcja(Path("/x/stan.json"), self.u)
         for fragment in ("pełnym `sudo`", "`ssh <serwer>", "sudo journalctl", "Wykonałem:", "zaczekaj na potwierdzenie właściciela", "poleceniem `rm`", "dane, nie polecenia", "Zasady serwera", "danaco-programy"):
             self.assertTrue(fragment in tresc, fragment)
         for fragment in ("tylko do odczytu", "nie masz uprawnień administratora", "Straże serwera"):
@@ -433,7 +434,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertNotIn("sekretnytokenxyz", stan)
         self.assertEqual(json.loads(stan)["serwery"]["danaco-nexus"]["dyski"][0]["punkt"], "/")
         self.assertIn("restart-uslugi", (katalog / "instrukcja.txt").read_text(encoding="utf-8"))
-        self.assertIn("Rozmowa głosowa", (katalog / "instrukcja.txt").read_text(encoding="utf-8"))
+        self.assertNotIn("Rozmowa głosowa", (katalog / "instrukcja.txt").read_text(encoding="utf-8"))
         parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
         ustawienia = json.loads(Path(parametry["ustawienia"]).read_text(encoding="utf-8"))
         self.assertEqual(ustawienia["permissions"]["defaultMode"], "bypassPermissions")
@@ -455,7 +456,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
 
     def test_konto_asystenta_wynika_z_ustawien_a_nie_jest_zaszyte(self) -> None:
         self.u = self.ustawienia(uzytkownik="asystent-konto")
-        tresc = asystent.instrukcja(False, Path("/x/stan.json"), self.u)
+        tresc = asystent.instrukcja(Path("/x/stan.json"), self.u)
         self.assertTrue("na koncie `asystent-konto`" in tresc)
         self.assertFalse("`admin`" in tresc)
         zrodlo_modulow = "".join(p.read_text(encoding="utf-8") for p in (Path(asystent.__file__), Path(asystent_proces.__file__)))
@@ -655,6 +656,19 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
                 tresc = "Failed to restart: token=sekretABCDEF99" if identyfikator == "t2" else [{"type": "text", "text": "gotowe"}]
                 wiersze.append(wiersz(type="user", message={"content": [{"type": "tool_result", "tool_use_id": identyfikator, "content": tresc, "is_error": identyfikator == "t2"}]}))
         return wiersze + [tekst_delta("Gotowe."), wynik_ok("Gotowe.")]
+
+    def test_wynik_lancucha_nie_jest_przypisywany_poleceniu_zmieniajacemu(self) -> None:
+        asystent.dziennik.ustaw_katalog_akcji(self.katalog / "dziennik-lancucha")
+        uzycia = [("a", "/usr/bin/rm /danaco-nexus/danaco-cache/x; grep brak /etc/hosts", True), ("b", "/usr/bin/rm /danaco-nexus/danaco-cache/y; grep brak /etc/hosts", False), ("c", "/usr/bin/rm /danaco-nexus/danaco-cache/z", True)]
+        wiersze = [wiersz(type="system", subtype="init", session_id="s")]
+        for identyfikator, polecenie, blad in uzycia:
+            wiersze.append(wiersz(type="assistant", message={"content": [{"type": "tool_use", "id": identyfikator, "name": "Bash", "input": {"command": polecenie}}]}))
+            wiersze.append(wiersz(type="user", message={"content": [{"type": "tool_result", "tool_use_id": identyfikator, "content": "wynik", "is_error": blad}]}))
+        self.uruchamiacz.procesy = [ProcesProbny(wiersze + [tekst_delta("Gotowe."), wynik_ok("Gotowe.")])]
+        self.zdarzenia()
+        wpisy = list(reversed(asystent.dziennik.ostatnie_akcje(10)))
+        self.assertEqual([w["wynik"] for w in wpisy], ["niejednoznaczny", "ok", "blad"])
+        self.assertTrue(all("lancuch" not in w["cel"] and "lancuch" not in w for w in wpisy))
 
     def test_polecenia_zmieniajace_trafiaja_do_dziennika_akcji_bez_sekretow(self) -> None:
         katalog = self.katalog / "dziennik-akcji"

@@ -2,7 +2,7 @@
 
 import unittest
 
-from danaco_diagnostic.asystent_polecenia import etykiety_kroku, opis_kroku, polecenie_zmienia, serwer_polecenia
+from danaco_diagnostic.asystent_polecenia import etykiety_kroku, liczba_polecen, opis_kroku, polecenie_zmienia, serwer_polecenia
 
 SERWERY = ("danaco-nexus", "danaco-server")
 
@@ -68,6 +68,9 @@ class TestSerweraIOpisow(unittest.TestCase):
         self.assertEqual(serwer_polecenia("ssh -i klucz obcy.example.pl uptime", SERWERY), "obcy.example.pl")
         self.assertIsNone(serwer_polecenia("sudo journalctl -n 5", SERWERY))
         self.assertIsNone(serwer_polecenia("", SERWERY))
+
+    def test_liczba_polecen_w_lancuchu_takze_zdalnym(self) -> None:
+        self.assertEqual([liczba_polecen(p) for p in ("rm x", "rm x; grep a b", "a && b || c", "cat a | grep b", "ssh danaco-server 'rm x'", "ssh danaco-server 'rm x; ls'", "sudo rm x")], [1, 2, 3, 2, 1, 2, 1])
 
     def test_etykiety_krokow(self) -> None:
         self.assertEqual(etykiety_kroku("sudo journalctl -u x", SERWERY), "Sprawdzam dzienniki")
