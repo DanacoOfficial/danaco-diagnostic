@@ -644,8 +644,8 @@ def nowa_nazwa(nazwa: str, katalog: str, jest_plikiem: bool, teraz: datetime, sl
 
 def _przywroc_wpis(wpis: Wpis, konflikt: str, zasady: ZasadyKosza, korzenie: list[Korzen], stos: contextlib.ExitStack) -> dict[str, Any]:
     st = os.lstat(wpis.sciezka)
-    katalog = wpis.katalog_zrodlowy
-    cel = wpis.zrodlo
+    katalog = zasady.sciezka_na_dysku(wpis.katalog_zrodlowy)
+    cel = zasady.sciezka_na_dysku(wpis.zrodlo)
     if w_koszu(cel, korzenie):
         raise BladPliku("sciezka-w-koszu", "Miejsce źródłowe leży w koszu, więc nie można tam przywrócić pliku.")
     zamiana = False

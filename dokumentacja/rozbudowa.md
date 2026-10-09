@@ -411,6 +411,12 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
   ani tmpfs, nie w korzeniu zapisywalnym dla innych), jest usuwany po operacji, gdy pusty, a przemianowanie kopii do celu na innym montowaniu
   idzie przez wspólne montowanie (`przemianuj_z_obejsciem_exdev`). Bez katalogu roboczego kopia wprost do celu tylko przy celu i
   przodkach niezapisywalnych dla innych (inaczej `katalog-niebezpieczny`).
+- Przedsionek 09.10.2026 (kosz na danaco-server, „przywrócenie pod nową nazwą”, `#okno-kosza[open]` nie pojawiło się): przyczyna to nie
+  kod Właściwości. Montowanie wiązane `/danaco-user` → `/danaco-server/danaco-user` (fstab `bind,nofail`) było nieaktywne od 08.10 03:39
+  UTC (`danaco-user.mount` „Deactivated”); `/danaco-user` było zwykłym katalogiem na `/`, więc przywrócenie wpisu zapisanego jako
+  `/danaco-user/x` nie widziało konfliktu (`lexists` fałszywe), bez pytania odtworzyło katalog na dysku systemowym, a test czekał na okno,
+  które się nie otworzyło. Zainstalowana wersja produkcyjna zachowuje się tak samo. Poprawka: `ZasadyKosza.sciezka_na_dysku` zamienia
+  widok na ścieżkę na dysku (z `ZAKRES` `widok|dysk`), gdy widok nie jest tym samym katalogiem co dysk.
 - Miejsce na „Otwórz terminal tutaj” (osobna gałąź): zakładka Operacje składa się z listy funkcji sekcji (`SEKCJE_OPERACJI_WL`), więc nowa
   sekcja to jedna funkcja dopisana do listy; przycisku nie ma, dopóki terminal nie istnieje.
 

@@ -313,6 +313,55 @@ class TestPrzywracania(PodstawaKosza):
         self.assertEqual(b.read_text(encoding="utf-8"), "b")
 
 
+class TestWidokuKoszaBezMontowania(PodstawaKosza):
+    """Układ danaco-server: kosz zapisuje `/danaco-user/x`, a `/danaco-user` to montowanie wiązane `/danaco-server/danaco-user`, które
+    bywa odmontowane (wtedy jest pustym katalogiem na dysku systemowym)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.widok = self.katalog / "danaco-user"
+        self.dysk = self.katalog / "serwer" / "danaco-user"
+        self.dysk.mkdir(parents=True)
+        self.zasady = ZasadyKosza(self.nakladka, zakres=(f"{self.widok}|{self.dysk}",))
+
+    def test_odmontowany_widok_nie_zamienia_przywracania_w_zapis_na_zly_dysk(self) -> None:
+        self.widok.mkdir()
+        (self.dysk / "x").mkdir()
+        wpis = self.wpis(self.widok, "x", None)
+        konflikt = self.przywroc(wpis)[0]
+        self.assertEqual((konflikt["status"], konflikt["cel"]), ("konflikt", str(self.dysk / "x")))
+        wynik = self.przywroc(wpis, konflikt="nowa-nazwa")[0]
+        self.assertEqual(wynik["status"], "przywrocono")
+        self.assertEqual(Path(wynik["cel"]).parent, self.dysk)
+        self.assertEqual(os.listdir(self.widok), [])
+
+    def test_brak_katalogu_widoku_tez_przywraca_na_dysk(self) -> None:
+        wpis = self.wpis(self.widok, "x", "treść")
+        wynik = self.przywroc(wpis)[0]
+        self.assertEqual((wynik["status"], wynik["cel"]), ("przywrocono", str(self.dysk / "x")))
+        self.assertEqual((self.dysk / "x").read_text(encoding="utf-8"), "treść")
+        self.assertFalse(self.widok.exists())
+
+    def test_dzialajace_montowanie_wiazane_zostawia_sciezke_widoku(self) -> None:
+        os.symlink(self.dysk, self.widok)
+        (self.dysk / "x").write_text("obecny")
+        wpis = self.wpis(self.dysk, "x", "z kosza")
+        wynik = self.przywroc(wpis)[0]
+        self.assertEqual((wynik["status"], wynik["cel"]), ("konflikt", str(self.dysk / "x")))
+
+    def test_sciezka_na_dysku(self) -> None:
+        zasady = ZasadyKosza(self.nakladka, zakres=(f"{self.widok}|{self.dysk}", str(self.katalog / "bez-pary")))
+        self.widok.mkdir()
+        self.assertEqual(zasady.sciezka_na_dysku(f"{self.widok}/a/b"), f"{self.dysk}/a/b")
+        self.assertEqual(zasady.sciezka_na_dysku(str(self.widok)), str(self.dysk))
+        self.assertEqual(zasady.sciezka_na_dysku(f"{self.widok}-inny/a"), f"{self.widok}-inny/a")
+        self.assertEqual(zasady.sciezka_na_dysku(str(self.katalog / "bez-pary" / "a")), str(self.katalog / "bez-pary" / "a"))
+        self.assertEqual(ZasadyKosza(None).sciezka_na_dysku("/danaco-user/x"), "/danaco-user/x")
+        self.widok.rmdir()
+        os.symlink(self.dysk, self.widok)
+        self.assertEqual(zasady.sciezka_na_dysku(f"{self.widok}/a"), f"{self.widok}/a")
+
+
 class TestInnegoSystemuPlikow(PodstawaKosza):
     def setUp(self) -> None:
         super().setUp()

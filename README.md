@@ -655,6 +655,10 @@ wiązanymi jednego dysku, jak widoki /danaco-trash i /danaco-projects na danaco-
 przy innym dysku kopią z kontrolą miejsca i porównaniem drzewa, dopiero potem usunięciem z kosza; brakujące katalogi
 nadrzędne należą do właściciela wpisu (grupa i jej prawa z najbliższego istniejącego katalogu, gdy ma bit setgid, inaczej 0755),
 właściciel i prawa wpisu zostają. Wiele zaznaczonych wpisów strona wysyła paczkami (do 100 wpisów i 12 kB na żądanie).
+Kosz zapisuje ścieżki w „widoku” nakładki rm (na danaco-server `/danaco-user` to montowanie wiązane `/danaco-server/danaco-user`, według
+tablicy `ZAKRES`); gdy takiego widoku nie ma jako działającego montowania (po restarcie, odmontowaniu `danaco-user.mount`), przywrócenie
+idzie pod odpowiadającą ścieżkę na dysku, a nie pod pusty katalog `/danaco-user` na dysku systemowym, dzięki czemu konflikty z istniejącymi
+wpisami są wykrywane.
 Gdy na miejscu coś już jest, strona pyta: „Przywróć pod nową nazwą” (`nazwa (przywrócone RRRR-MM-DD gg-mm).rozszerzenie`),
 „Zamień — obecny trafi do kosza” (tylko gdy nakładka rm naprawdę przeniesie obecny plik do kosza i nie jest chroniony) albo
 „Anuluj”. „Usuń z kosza na stałe” wymaga osobnego potwierdzenia; opróżniania całego kosza jednym kliknięciem nie ma.

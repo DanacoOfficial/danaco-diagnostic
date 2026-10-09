@@ -105,6 +105,23 @@ class ZasadyKosza:
         return cls(program, zakres_sciezek, tuple(w for w in wyjatki if w.startswith(("/", "*"))),
                    bez_symlinkow="realpath -s" in tekst)
 
+    def sciezka_na_dysku(self, p: str) -> str:
+        """Ścieżka widoku zapisana w koszu (np. `/danaco-user/x`) na ścieżkę na dysku (`/danaco-server/danaco-user/x`), gdy widok nie
+        jest teraz tym samym katalogiem co jego katalog na dysku: montowanie wiązane widoku zniknęło (po restarcie, odmontowaniu), więc
+        `/danaco-user` jest zwykłym pustym katalogiem na dysku systemowym albo go nie ma. Przywrócenie pod ścieżkę widoku wylądowałoby
+        wtedy na złym dysku i omijało konflikty z istniejącymi wpisami. Gdy widok działa, ścieżka zostaje bez zmian."""
+        for para in self.zakres or ():
+            widok, _, dysk = para.partition("|")
+            widok, dysk = widok.rstrip("/"), dysk.rstrip("/")
+            if not dysk or widok == dysk or not (p == widok or p.startswith(widok + "/")):
+                continue
+            try:
+                ten_sam = os.path.samestat(os.stat(widok), os.stat(dysk))
+            except OSError:
+                ten_sam = False
+            return p if ten_sam else dysk + p[len(widok):]
+        return p
+
     def do_kosza(self, p: str) -> bool:
         if not self.rozpoznane:
             return False
