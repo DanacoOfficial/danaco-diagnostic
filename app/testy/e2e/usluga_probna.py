@@ -59,6 +59,13 @@ def ustawienia_odwiedzin_probnych(katalog: Path) -> dict:
                                                               "Sec-Fetch-Dest": ["document"], "Sec-Fetch-Mode": ["navigate"], **({"Referer": [odsylacz]} if odsylacz else {})}},
             "status": 200, "size": 100 + numer, "resp_headers": {"Content-Type": ["text/html; charset=utf-8"]},
         })
+        # Arkusz stylów pobrany przez stronę: mocny dowód przeglądarki, bez którego wizyta jest liczona jako niepewna.
+        wpisy.append({
+            "ts": teraz - opoznienie + 1, "request": {"client_ip": ip, "remote_ip": ip, "host": "probna.example.invalid", "method": "GET", "uri": "/styl.css",
+                                                      "headers": {"User-Agent": ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0 Safari/537.36"], "Accept-Language": ["pl-PL"],
+                                                                  "Sec-Fetch-Dest": ["style"], "Sec-Fetch-Mode": ["no-cors"], "Referer": ["https://probna.example.invalid" + uri]}},
+            "status": 200, "size": 2000, "resp_headers": {"Content-Type": ["text/css; charset=utf-8"]},
+        })
     dziennik.write_text("".join(json.dumps(w) + "\n" for w in wpisy), encoding="utf-8")
     return {"wlaczone": True, "katalogi_dziennikow": [str(katalog / "logi")], "konfiguracje_caddy": [str(caddyfile)], "witryny": ["probna.example.invalid"],
             "geolokalizacja": False, "search_console": None, "co_ile_s": 10}

@@ -282,8 +282,10 @@ async function kosz(strona, serwer) {
     }
     await strona.evaluate(() => { location.hash = "#/odwiedziny?grupa=wszystkie&okres=7"; });
     await czekajNaTekst(strona, /Google \(wyszukiwarka\)/, "#widok", 90000);
-    const liczbyOdwiedzin = (await strona.locator(".statystyka .k-liczba").allTextContents()).map((t) => t.trim());
-    wynik("odwiedziny: trzy wizyty z dziennika próbnego, jedna z Google", liczbyOdwiedzin[0] === "3" && liczbyOdwiedzin[1] === "3", liczbyOdwiedzin.join(" | "));
+    const liczbyOdwiedzin = Object.fromEntries(await strona.locator(".statystyka").evaluateAll((kafle) => kafle.map((k) => [
+      (k.querySelector(".k-etykieta")?.textContent || "").trim(), (k.querySelector(".k-liczba")?.textContent || "").trim()])));
+    wynik("odwiedziny: trzy wizyty ludzi z dziennika próbnego, jedna z Google, żadnej niepewnej",
+      liczbyOdwiedzin["Odwiedziny"] === "3" && liczbyOdwiedzin["Unikalni goście"] === "3" && liczbyOdwiedzin["Niepewni"] === "0", JSON.stringify(liczbyOdwiedzin));
     await strona.screenshot({ path: path.join(zrzuty, "e2e-odwiedziny.png"), fullPage: true });
     await strona.evaluate(() => { location.hash = "#/odwiedziny/wizyty?grupa=wszystkie&okres=7"; });
     await strona.locator("#tabela-wizyty tbody tr").first().waitFor({ timeout: 60000 });
