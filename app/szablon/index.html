@@ -877,6 +877,26 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 .wl-zakladka { appearance: none; margin: 0 0 -1px; padding: 10px 12px; min-height: 44px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--tekst-2); font: 600 0.875rem/1.3 var(--kroj-tresci); white-space: nowrap; cursor: pointer; }
 .wl-zakladka:hover { color: var(--tekst-silny); }
 .wl-zakladka[aria-selected="true"] { color: var(--tekst-silny); border-bottom-color: var(--niebieski); }
+.prz-opcja { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.prz-opcja input { margin-top: 4px; flex: none; }
+.prz-opcja > span { display: grid; gap: 2px; min-width: 0; }
+.panel-zamontowanej-kopii { margin-bottom: 16px; }
+.tabela-punktow .rodzaj-w-dacie { display: none; }
+.tabela-punktow td.kol-data-kopii { min-width: 8rem; }
+@media (max-width: 599px) {
+  .tabela-punktow .kol-rodzaj { display: none; }
+  .tabela-punktow .rodzaj-w-dacie { display: block; }
+  .tabela-punktow .plakietka { white-space: normal; }
+  .tabela-punktow th, .tabela-punktow td { padding-inline: 6px; }
+  .tabela-punktow td.kol-data-kopii { min-width: 0; }
+  .tabela-punktow .kol-akcje { white-space: normal; }
+}
+.roznica { margin: 0; max-height: 50vh; overflow: auto; border: 1px solid var(--linia); background: var(--powierzchnia-2); font-family: var(--kroj-mono); font-size: 0.8125rem; line-height: 1.5; }
+.roznica-wiersz { padding: 0 12px; white-space: pre; }
+.roznica-dodano { background: var(--ok-tlo); color: var(--ok); }
+.roznica-usunieto { background: var(--krytyczne-tlo); color: var(--krytyczne); }
+.roznica-blok { background: var(--info-tlo); color: var(--info); }
+.roznica-naglowek { color: var(--tekst-2); font-weight: 600; }
 .wl-panel { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
 .wl-fakty { align-items: start; }
 .wl-w-wierszu { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
@@ -1353,6 +1373,7 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 <dialog class="okno" id="okno-kosza" aria-labelledby="okno-kosza-tytul"></dialog>
 <dialog class="okno" id="okno-edytora" aria-labelledby="okno-edytora-tytul"></dialog>
 <dialog class="okno okno-wlasciwosci" id="okno-wlasciwosci" aria-labelledby="okno-wlasciwosci-tytul"></dialog>
+<dialog class="okno okno-wlasciwosci" id="okno-przywracania" aria-labelledby="okno-przywracania-tytul"></dialog>
 <aside class="asystent-panel" id="asystent-panel" aria-labelledby="asystent-tytul" hidden></aside>
 <aside class="asystent-okno" id="asystent-okno" aria-label="Asystent głosowy" hidden></aside>
 <div id="dymek" role="tooltip" hidden></div>
@@ -1424,6 +1445,7 @@ const app = {
     zaznaczone: new Set(), usuwanieZaznaczonych: false, bezKosza: null, szukanie: { wzor: "", trwa: false, wynik: null, blad: null } },
   kosz: { klucz: null, dane: null, blad: null, trwa: false, zajete: null, komunikat: null, wzor: "", skad: "", od: "", do: "", sortuj: "usunieto", malejaco: null, limit: 100,
     zaznaczone: new Set(), usuwany: null, usuwanieZaznaczonych: false, rozmiary: {}, rozmiaryTrwa: false, konflikt: null },
+  kopie: { serwer: null, stan: null, blad: null, trwa: false, pobrano: 0, zajete: null, komunikat: null },
   poczta: nowaPoczta(),
   edycja: { klucz: null, dane: null, blad: null, trwa: false, tresc: "", zapisywanie: false, komunikat: null, podglad: null, pakiet: null, instancja: null, zmienione: false, konflikt: false, wyjscie: null, pytanieZapisu: null, separator: "\n", zgodaSeparator: false, szkic: null },
   serwery: { formularz: { konto: "admin" }, dodawanie: null, blad: null, zajete: false, pobrano: false, czasomierz: null, usuwany: null, bladUsuwania: null },
@@ -4499,7 +4521,7 @@ function trescKopie(ctx) {
       alarmy.length ? h("ul", { klasa: "alarmy", klucz: "alarmy-kopii" }, alarmy.map((a, i) => kartaAlarmu(a, ctx.nazwa, ctx.st, { pozycja: i }))) : null,
       blok({ klucz: "sesje-kopii", tytul: "Ostatnie kopie", klasaTytulu: "k-tytul-karty" },
         sesje.length
-          ? h("div", { klasa: "tabela-plikow-ramka", klucz: "sesje-kopii-tabela" }, h("table", { klasa: "tabela-plikow" },
+          ? h("div", { klasa: "tabela-plikow-ramka", klucz: "sesje-kopii-tabela", tabindex: "0", rola: "group", "aria-label": "Ostatnie kopie" }, h("table", { klasa: "tabela-plikow" },
             h("thead", null, h("tr", null, h("th", { scope: "col" }, "Rozpoczęta"), h("th", { scope: "col" }, "Zakończona"), h("th", { scope: "col" }, "Wynik"), h("th", { scope: "col" }, "Błąd"))),
             h("tbody", null, sesje.map((s) => {
               const [poziom, tekst] = STANY_SESJI_KOPII[s.stan] || ["neutralna", s.stan || "—"];
@@ -4509,6 +4531,7 @@ function trescKopie(ctx) {
             }))))
           : pustyKomunikat("Nie było jeszcze żadnej kopii.", "info"),
         k.zmierzono ? h("p", { klasa: "przyciszone", klucz: "zadanie-kopii" }, "Sprawdzono " + dataGodzina(k.zmierzono)) : null),
+      blokPunktowKopii(ctx),
     ],
   };
 }
@@ -5361,6 +5384,7 @@ const NAZWY_AKCJI = {
   "dodanie-serwera": "Dodanie serwera", "usuniecie-serwera": "Usunięcie serwera", "wylaczenie-serwera": "Oznaczenie serwera jako wyłączonego", "wlaczenie-serwera": "Przywrócenie kontroli serwera",
   "pliki-zapisz": "Zapis pliku", "pliki-katalog": "Nowy katalog", "pliki-nazwa": "Zmiana nazwy", "pliki-usun": "Usunięcie do kosza",
   "pliki-wyslij": "Wysłanie pliku", "pliki-pobierz": "Pobranie pliku", "pliki-uprawnienia-ustaw": "Zmiana uprawnień",
+  "kopie-punkt-montuj": "Zamontowanie punktu kopii", "kopie-punkt-odmontuj": "Odmontowanie punktu kopii", "pliki-punkt-przywroc": "Przywrócenie z kopii",
   "terminal-otwarcie": "Otwarcie terminala", "terminal-zamkniecie": "Zamknięcie terminala",
   "zapamietaj-wzorzec-dostepu": "Zapamiętanie wzorca dostępu", "przywroc-dostep": "Przywrócenie dostępu", "przywroc-klucze-ssh": "Przywrócenie kluczy SSH",
   "uruchom-ponownie-tunel": "Ponowne uruchomienie tunelu", "usun-obcy-klucz": "Usunięcie obcego klucza",
@@ -5392,6 +5416,8 @@ function opisCeluTerminala(cel) {
 }
 function opisCelu(cel) {
   if (!cel || typeof cel !== "object") return null;
+  if (cel.punkt && typeof cel.punkt === "object" && typeof cel.do === "string") return cel.do + " (z kopii z " + (dataKopii(cel.punkt.utworzono) || "nieznanej daty") + ")";
+  if (cel.punkt !== undefined && !cel.sciezka) return "kopia z " + (dataKopii(cel.utworzono) || "nieznanej daty") + (cel.powod === "bezczynnosc" ? ", po bezczynności" : "");
   if (typeof cel.terminal === "string") return opisCeluTerminala(cel);
   if (cel.jednostka) return String(cel.jednostka);
   if (typeof cel.adres === "string") return cel.alias ? cel.adres + " (alias " + cel.alias + ")" : cel.adres;
@@ -8845,6 +8871,10 @@ function mozeBycEdytowany(w) {
 function przyciskWlasciwosciWiersza(t, w, tylkoOdczyt) {
   return h("button", { type: "button", klasa: "link-akcji", klucz: "wlasciwosci", "aria-label": "Właściwości " + w.nazwa, onclick: () => otworzWlasciwosci(t.serwer, t.sciezka, [w.nazwa], "ogolne", tylkoOdczyt) }, "Właściwości");
 }
+function mozeBycPrzywrocony(t, w) {
+  const kopia = app.pliki.dane && app.pliki.dane.kopia;
+  return !!kopia && t.sciezka !== kopia.katalog && (w.typ === "plik" || w.typ === "katalog" || w.typ === "dowiazanie");
+}
 function wierszPliku(t, w, tylkoOdczyt) {
   const pl = app.pliki;
   const sciezka = polaczSciezke(t.sciezka, w.nazwa);
@@ -8869,7 +8899,8 @@ function wierszPliku(t, w, tylkoOdczyt) {
     akcje = h("span", { klasa: "akcje-pliku", klucz: "akcje" },
       mozeBycEdytowany(w) ? h("a", { href: adresEdycji(t.serwer, sciezka), klasa: "link-akcji", "aria-label": "Podgląd " + w.nazwa }, "Podgląd") : null,
       w.typ === "plik" ? h("button", { type: "button", klasa: "link-akcji", onclick: () => pobierzPlik(t.serwer, sciezka) }, "Pobierz") : null,
-      przyciskWlasciwosciWiersza(t, w, true));
+      przyciskWlasciwosciWiersza(t, w, true),
+      mozeBycPrzywrocony(t, w) ? h("button", { type: "button", klasa: "link-akcji", klucz: "przywroc", "aria-label": "Przywróć " + w.nazwa, onclick: () => otworzPrzywracanie(t.serwer, sciezka, pl.dane.kopia) }, "Przywróć") : null);
   } else if (pl.usuwany === w.nazwa) {
     const trwale = pl.bezKosza === w.nazwa;
     akcje = h("span", { klasa: "rzad-przyciskow", klucz: "akcje-usun" + (trwale ? "-trwale" : "") },
@@ -8907,7 +8938,7 @@ function widokPliki(t) {
     if (pl.trwa !== klucz) pobierzListe(t.serwer, t.sciezka);
   }
   const d = pl.klucz === klucz ? pl.dane : null;
-  const tylkoOdczyt = !!(d && d.kosz);
+  const tylkoOdczyt = !!(d && (d.kosz || d.kopia));
   const przejdz = () => {
     const cel = (pl.przejdz || "").trim();
     if (cel.startsWith("/")) { pl.przejdz = null; location.hash = adresPlikow(t.serwer, cel.replace(/\/+$/, "") || "/"); }
@@ -8936,6 +8967,7 @@ function widokPliki(t) {
         h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = false; odswiezWidok(); } }, "Anuluj")]
       : [zaznaczone.length === 1 && mozeBycEdytowany(zaznaczone[0]) ? h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresEdycji(t.serwer, polaczSciezke(t.sciezka, zaznaczone[0].nazwa)) }, tylkoOdczyt ? "Podgląd" : "Edytuj") : null,
         zaznaczone.length === 1 ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "wlasciwosci-zaznaczonego", onclick: () => otworzWlasciwosci(t.serwer, t.sciezka, [zaznaczone[0].nazwa], "ogolne", tylkoOdczyt) }, "Właściwości") : null,
+        zaznaczone.length === 1 && mozeBycPrzywrocony(t, zaznaczone[0]) ? h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "przywroc-zaznaczonego", onclick: () => otworzPrzywracanie(t.serwer, polaczSciezke(t.sciezka, zaznaczone[0].nazwa), d.kopia) }, "Przywróć") : null,
         zaznaczone.some((w) => w.typ === "plik") ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzZaznaczone(t.serwer, t.sciezka, zaznaczone.filter((w) => w.typ === "plik").map((w) => w.nazwa)) }, "Pobierz zaznaczone") : null,
         tylkoOdczyt || !zaznaczone.some((w) => w.typ === "plik" || w.typ === "katalog") ? null : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => otworzUprawnienia(t.serwer, t.sciezka, zaznaczone.filter((w) => w.typ === "plik" || w.typ === "katalog").map((w) => w.nazwa)) }, "Uprawnienia zaznaczonych"),
         tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = true; odswiezWidok(); } }, "Usuń zaznaczone"),
@@ -8970,7 +9002,7 @@ function widokPliki(t) {
   } else if (!d.wpisy.length) {
     lista = pustyKomunikat("Katalog jest pusty.", "info");
   } else {
-    lista = h("div", { klasa: "tabela-plikow-ramka", klucz: "ramka|" + klucz },
+    lista = h("div", { klasa: "tabela-plikow-ramka", klucz: "ramka|" + klucz, tabindex: "0", rola: "group", "aria-label": "Zawartość katalogu" },
       h("table", { klasa: "tabela-plikow" },
         h("thead", null, h("tr", null, h("th", { scope: "col", klasa: "kol-wybor" }, h("input", { type: "checkbox", klucz: "wybor-wszystkie|" + klucz, "aria-label": "Zaznacz wszystkie",
           checked: d.wpisy.length && pl.zaznaczone.size === d.wpisy.length ? true : null,
@@ -8985,7 +9017,7 @@ function widokPliki(t) {
     ondrop: (e) => { e.preventDefault(); pl.przeciaganie = false; if (!tylkoOdczyt) wyslijPliki(t.serwer, t.sciezka, Array.from(e.dataTransfer.files || []), false); },
   }, lista);
   const wynikiSzukania = sz.blad ? komunikat("krytyczne", sz.blad) : sz.wynik ? trescWynikowSzukania(t, sz.wynik) : null;
-  const infoKosz = tylkoOdczyt ? komunikat("info", "To jest kosz, tylko do odczytu. Żeby coś zmienić, najpierw przywróć wpis.", h("p", null, h("a", { href: adresObszaru(t.serwer, "kosz") }, "Wróć do kosza"))) : null;
+  const infoKosz = d && d.kopia ? infoKopia(t.serwer, d.kopia) : tylkoOdczyt ? komunikat("info", "To jest kosz, tylko do odczytu. Żeby coś zmienić, najpierw przywróć wpis.", h("p", null, h("a", { href: adresObszaru(t.serwer, "kosz") }, "Wróć do kosza"))) : null;
   return Object.assign(baza, { tresc: [h("div", { klasa: "blok", klucz: "eksplorator" }, pasek, infoKosz, idzDo, szukanie, nowy, kom, zastap, wys, wynikiSzukania || pasekZaznaczonych, wynikiSzukania ? null : strefa)] });
 }
 async function szukajPlikow(serwer, sciezka) {
@@ -9180,7 +9212,7 @@ window.addEventListener("pagehide", zapiszSzkic);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") zapiszSzkic(); });
 function edycjaNiezapisana() {
   const ed = app.edycja;
-  return !!(app.trasa && app.trasa.widok === "edycja" && ed.zmienione && ed.dane && !ed.dane.kosz);
+  return !!(app.trasa && app.trasa.widok === "edycja" && ed.zmienione && ed.dane && !ed.dane.kosz && !ed.dane.kopia);
 }
 function komunikatZapisuEdycji(w) {
   if (w.kod === "plik-zmieniony") return "Plik zmienił się na serwerze po otwarciu, więc zapis wstrzymano. Twoje zmiany są nadal w edytorze.";
@@ -9200,7 +9232,7 @@ function pobierzLokalnie(nazwa, tresc) {
 }
 async function zapiszEdycje(t) {
   const ed = app.edycja;
-  if (ed.zapisywanie || !ed.dane || ed.dane.kosz) return false;
+  if (ed.zapisywanie || !ed.dane || ed.dane.kosz || ed.dane.kopia) return false;
   const tresc = trescEdytora();
   ed.tresc = tresc;
   ed.konflikt = false;
@@ -9310,7 +9342,7 @@ function zamontujEdytor(t) {
     return;
   }
   const edytor = window.DanacoEdytor.utworz({
-    rodzic: gospodarz, tresc: ed.tresc, nazwa: t.sciezka, tylkoOdczyt: !!ed.dane.kosz,
+    rodzic: gospodarz, tresc: ed.tresc, nazwa: t.sciezka, tylkoOdczyt: !!(ed.dane.kosz || ed.dane.kopia),
     przyZapisie: () => { if (app.trasa && app.trasa.widok === "edycja") zapiszEdycje(app.trasa); },
     przyZmianie: (zmienione) => { ed.zmienione = zmienione; odswiezWidok(); },
   });
@@ -9460,7 +9492,7 @@ function widokEdycji(t) {
         binarny ? h("button", { type: "button", klasa: ["przycisk", "przycisk-maly", pdf ? "przycisk-obrys" : null], onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
         h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Wróć do katalogu")))] });
   }
-  const tylkoOdczyt = !!ed.dane.kosz;
+  const tylkoOdczyt = !!(ed.dane.kosz || ed.dane.kopia);
   if (ed.pakiet === null) {
     ed.pakiet = "laduje";
     zaladujPakietEdytora().then((ok) => { ed.pakiet = ok ? "gotowy" : "blad"; if (app.trasa && app.trasa.widok === "edycja") odswiezWidok(); });
@@ -9491,10 +9523,12 @@ function widokEdycji(t) {
         h("span", { klasa: "przyciszone" }, ed.dane.nowy ? "Nowy plik" : bajty(ed.dane.rozmiar), ed.zmienione ? [" · ", h("span", { klasa: "plakietka-niezapisane" }, "niezapisane zmiany")] : null),
         h("span", { klasa: "rzad-przyciskow" },
           tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk przycisk-maly", disabled: ed.zapisywanie ? true : null, opis: "Zapisz plik na serwerze (Ctrl+S).", onclick: () => zapiszEdycje(t) }, ed.zapisywanie ? "Zapisuję…" : "Zapisz"),
+          ed.dane.kopia ? h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "przywroc-pliku", onclick: () => otworzPrzywracanie(t.serwer, t.sciezka, ed.dane.kopia) }, "Przywróć") : null,
+          ed.dane.kopia ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "porownaj-pliku", onclick: () => otworzPrzywracanie(t.serwer, t.sciezka, ed.dane.kopia, { porownanie: true }) }, "Porównaj z obecną") : null,
           !ed.dane.nowy ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
           !ed.dane.nowy ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "wlasciwosci-pliku", onclick: () => otworzWlasciwosci(t.serwer, katalog, [nazwa], "ogolne", tylkoOdczyt) }, "Właściwości") : null,
           h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Zamknij"))),
-      tylkoOdczyt ? komunikat("info", "To jest kosz, tylko do odczytu. Żeby zmienić plik, najpierw przywróć go.", h("p", null, h("a", { href: adresObszaru(t.serwer, "kosz") }, "Wróć do kosza"))) : null,
+      ed.dane.kopia ? infoKopia(t.serwer, ed.dane.kopia) : tylkoOdczyt ? komunikat("info", "To jest kosz, tylko do odczytu. Żeby zmienić plik, najpierw przywróć go.", h("p", null, h("a", { href: adresObszaru(t.serwer, "kosz") }, "Wróć do kosza"))) : null,
       ostrzezenia.map((o, i) => h("div", { klucz: "ostrzezenie-edycji|" + i }, o)),
       kom,
       pole)],
@@ -10070,7 +10104,7 @@ const CZAS_KOMUNIKATU_KOPII_MS = 2500;
 const ETYKIETY_AKCJI_HISTORII = {
   "pliki-zapisz": "Zapis treści", "pliki-nazwa": "Zmiana nazwy", "pliki-usun": "Usunięcie", "pliki-katalog": "Utworzenie katalogu", "pliki-wyslij": "Wysłanie pliku",
   "pliki-uprawnienia-ustaw": "Zmiana uprawnień", "pliki-przenies": "Przeniesienie", "pliki-kopiuj": "Kopiowanie", "pliki-spakuj": "Spakowanie do ZIP",
-  "kosz-przywroc": "Przywrócenie z kosza", "kosz-usun": "Usunięcie z kosza",
+  "kosz-przywroc": "Przywrócenie z kosza", "kosz-usun": "Usunięcie z kosza", "pliki-punkt-przywroc": "Przywrócenie z kopii",
 };
 const POWODY_PRZERWANIA_LICZENIA = { "limit-czasu": "limit czasu", "limit-wpisow": "limit liczby wpisów" };
 const fDataPelna = new Intl.DateTimeFormat("pl-PL", { timeZone: STREFA_CZASOWA, dateStyle: "long", timeStyle: "medium" });
@@ -10099,7 +10133,7 @@ function nowyStanWlasciwosci(serwer, katalog, nazwy, zakladka, tylkoOdczyt) {
   };
 }
 function czyTylkoOdczytWl() {
-  return wl.tylkoOdczyt || !!(wl.ogolne.dane && wl.ogolne.dane.kosz);
+  return wl.tylkoOdczyt || !!(wl.ogolne.dane && (wl.ogolne.dane.kosz || wl.ogolne.dane.kopia));
 }
 
 function otworzWlasciwosci(serwer, katalog, nazwy, zakladka, tylkoOdczyt) {
@@ -10432,7 +10466,8 @@ function widokOgolne() {
   ];
   return [h("div", { klasa: "okno-tresc" },
     d.kosz ? komunikat("info", "To wpis z kosza, tylko do odczytu.") : null,
-    d.chroniony && !d.kosz ? komunikat("info", "Ten wpis jest chroniony: nie można go usunąć, przenieść ani zmienić jego nazwy.") : null,
+    d.kopia ? komunikat("info", "To wpis z kopii z " + etykietaKopii(d.kopia) + ", tylko do odczytu. Przywrócenie z kopii jest w zakładce Operacje.") : null,
+    d.chroniony && !d.kosz && !d.kopia ? komunikat("info", "Ten wpis jest chroniony: nie można go usunąć, przenieść ani zmienić jego nazwy.") : null,
     faktyWl(wiersze)), stopkaWl()];
 }
 
@@ -10547,6 +10582,17 @@ async function usunWpisWl(trwale) {
   }
   rysujWlasciwosci();
 }
+function sekcjaPrzywracaniaWl(d) {
+  if (!d.kopia || (d.typ !== "plik" && d.typ !== "katalog" && d.typ !== "dowiazanie")) return null;
+  const przywroc = () => {
+    const { serwer, sciezka } = wl;
+    oknoWlasciwosci.close();
+    otworzPrzywracanie(serwer, sciezka, d.kopia);
+  };
+  return sekcjaWl("przywroc", "Przywróć z kopii",
+    h("p", { klasa: "przyciszone" }, "Kopiuje ten wpis z kopii z " + etykietaKopii(d.kopia) + " na serwer. Przed zmianą zobaczysz, dokąd trafi i co stanie się z obecną wersją. Obecna wersja nigdy nie jest nadpisywana: trafia do kosza serwera."),
+    h("div", { klasa: "rzad-przyciskow" }, przyciskMalyWl("Przywróć…", przywroc, "wl|przywroc", { obrys: false })));
+}
 function sekcjaNazwyWl(d, op, tylko) {
   if (tylko) return null;
   const zablokowane = d.chroniony || !!wl.praca;
@@ -10593,7 +10639,7 @@ function sekcjaUsunieciaWl(d, op, tylko) {
   }
   return sekcjaWl("usun", "Usuń", tresc);
 }
-const SEKCJE_OPERACJI_WL = [sekcjaNazwyWl, sekcjaMiejscaWl, sekcjaPobraniaWl, sekcjaZipWl, sekcjaUsunieciaWl];
+const SEKCJE_OPERACJI_WL = [sekcjaPrzywracaniaWl, sekcjaNazwyWl, sekcjaMiejscaWl, sekcjaPobraniaWl, sekcjaZipWl, sekcjaUsunieciaWl];
 function komunikatOperacjiWl(k) {
   return h("div", { klasa: "wl-wynik", klucz: "wl|wynik" },
     h("p", { klasa: k.ok ? "sukces-okna" : "blad-pola", rola: k.ok ? "status" : "alert" }, ikona(k.ok ? "ok" : "krytyczne"), h("span", null, k.tekst)),
@@ -10620,7 +10666,8 @@ function widokOperacji() {
   const tylko = czyTylkoOdczytWl();
   return [h("div", { klasa: "okno-tresc" },
     d.kosz ? komunikat("info", "To wpis z kosza, tylko do odczytu. Przywróć go, żeby zmieniać.") : null,
-    d.chroniony && !d.kosz ? komunikat("info", "Ten wpis jest chroniony: nie można go usunąć, przenieść ani zmienić jego nazwy. Można go skopiować i spakować.") : null,
+    d.kopia ? komunikat("info", "To wpis z kopii z " + etykietaKopii(d.kopia) + ", tylko do odczytu. Można go pobrać albo przywrócić na serwer.") : null,
+    d.chroniony && !d.kosz && !d.kopia ? komunikat("info", "Ten wpis jest chroniony: nie można go usunąć, przenieść ani zmienić jego nazwy. Można go skopiować i spakować.") : null,
     op.komunikat ? komunikatOperacjiWl(op.komunikat) : null,
     op.konflikt ? widokKonfliktuWl() : null,
     SEKCJE_OPERACJI_WL.map((sekcja) => sekcja(d, op, tylko))), stopkaWl(true)];
@@ -10662,6 +10709,383 @@ function widokHistorii() {
       szczegolyHistoriiWl(w),
       w.komunikat ? h("p", { klasa: "przyciszone" }, w.komunikat) : null);
   }))), stopkaWl()];
+}
+
+/* ---------- Punkty przywracania kopii ---------- */
+
+const CZAS_MONTOWANIA_PUNKTU_MS = 400000;
+const CZAS_PRZYWRACANIA_MS = 1950000;
+const ODSWIEZANIE_STANU_PUNKTU_MS = 15000;
+const BEZCZYNNOSC_DOMYSLNA_S = 900;
+const RODZAJE_PUNKTOW = { full: "Pełna", increment: "Przyrostowa", incremental: "Przyrostowa", reverseincrement: "Przyrostowa" };
+const TYPY_WPISU = { plik: "plik", katalog: "katalog", dowiazanie: "dowiązanie symboliczne" };
+const fDataKopii = new Intl.DateTimeFormat("pl-PL", { timeZone: STREFA_CZASOWA, day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const oknoPrzywracania = id("okno-przywracania");
+let prz = null;
+
+function dataKopii(iso) {
+  const t = ms(iso);
+  return t === null ? null : fDataKopii.format(t);
+}
+function etykietaKopii(p) {
+  return dataKopii(p.utworzono) || "nieznanej daty";
+}
+function rodzajPunktu(rodzaj) {
+  return rodzaj ? (RODZAJE_PUNKTOW[rodzaj] || pierwszaWielka(rodzaj)) : "—";
+}
+function minutyBezczynnosci(s) {
+  const m = Math.max(1, Math.round((Number.isFinite(s) ? s : BEZCZYNNOSC_DOMYSLNA_S) / 60));
+  return ilosc(m, "minucie", "minutach", "minutach");
+}
+function opisDostepnychPunktow(punkty, zadania) {
+  const n = punkty.length;
+  if (!n) return "Nie ma jeszcze żadnego punktu przywracania.";
+  const retencja = zadania.map((z) => z.retencja_dni).find((r) => Number.isFinite(r) && r > 0) || null;
+  const codziennie = zadania.some((z) => typeof z.harmonogram === "string" && z.harmonogram.startsWith("codziennie"));
+  const zakres = n === 1 ? "z " + dataKopii(punkty[0].utworzono) : "z zakresu od " + dataKopii(punkty[n - 1].utworzono) + " do " + dataKopii(punkty[0].utworzono);
+  let tekst = "Dziś " + mnoga(n, "dostępny jest", "dostępne są", "dostępnych jest") + " " + ilosc(n, "punkt", "punkty", "punktów") + " " + zakres + ".";
+  if (retencja && codziennie && n < retencja) {
+    tekst += " Kopia powstaje raz na dobę i jest przechowywana " + ilosc(retencja, "dzień", "dni", "dni") + ", więc po " + (retencja === 1 ? "1 dniu" : retencja + " dniach") + " będzie ich " + retencja + " i będzie można cofnąć się o " + ilosc(retencja, "dzień", "dni", "dni") + ".";
+  } else if (retencja) {
+    tekst += " Punkty są przechowywane " + ilosc(retencja, "dzień", "dni", "dni") + ".";
+  }
+  return tekst;
+}
+async function pobierzStanPunktu(serwer) {
+  const kp = app.kopie;
+  if (kp.trwa === serwer) return;
+  kp.trwa = serwer;
+  const w = await zapytaniePlikow("/api/kopie/punkt/stan", { serwer }, CZAS.limitStan * 5);
+  if (kp.trwa !== serwer) return;
+  kp.trwa = false;
+  kp.serwer = serwer;
+  kp.pobrano = Date.now();
+  kp.stan = w.ok ? w.dane : null;
+  kp.blad = w.ok ? null : w.blad;
+  if (app.trasa && app.trasa.widok === "obszar" && app.trasa.obszar === "kopie") odswiezWidok();
+}
+async function montujPunkt(serwer, punkt) {
+  const kp = app.kopie;
+  if (kp.zajete) return;
+  kp.zajete = "montuj|" + punkt.id;
+  kp.komunikat = { serwer, ok: true, laduje: true, tekst: "Montuję kopię z " + etykietaKopii(punkt) + ". Łączenie z repozytorium może potrwać kilka minut." };
+  odswiezWidok();
+  const w = await zapytaniePlikow("/api/kopie/punkt/montuj", { serwer, id: punkt.id }, CZAS_MONTOWANIA_PUNKTU_MS);
+  kp.zajete = null;
+  if (!w.ok) {
+    kp.komunikat = { serwer, ok: false, tekst: w.blad || "Nie udało się zamontować kopii." };
+    odswiezWidok();
+    return;
+  }
+  kp.stan = w.dane;
+  kp.serwer = serwer;
+  kp.pobrano = Date.now();
+  kp.komunikat = null;
+  const z = w.dane.zamontowany;
+  location.hash = adresPlikow(serwer, z.woluminy.length === 1 ? z.katalog + "/" + z.woluminy[0] : z.katalog);
+  odswiezWidok();
+}
+async function odmontujPunkt(serwer, wracaj) {
+  const kp = app.kopie;
+  if (kp.zajete) return;
+  kp.zajete = "odmontuj";
+  kp.komunikat = { serwer, ok: true, laduje: true, tekst: "Odmontowuję kopię…" };
+  odswiezWidok();
+  const w = await zapytaniePlikow("/api/kopie/punkt/odmontuj", { serwer }, CZAS.limitAkcja);
+  kp.zajete = null;
+  if (!w.ok) {
+    kp.komunikat = { serwer, ok: false, tekst: w.blad || "Nie udało się odmontować kopii." };
+    odswiezWidok();
+    return;
+  }
+  kp.stan = { zamontowany: null, bezczynnosc_s: kp.stan ? kp.stan.bezczynnosc_s : BEZCZYNNOSC_DOMYSLNA_S };
+  kp.serwer = serwer;
+  kp.pobrano = Date.now();
+  kp.komunikat = { serwer, ok: true, tekst: w.dane.status === "odmontowano" ? "Odmontowano kopię z " + (dataKopii(w.dane.utworzono) || "nieznanej daty") + "." : "Żadna kopia nie była zamontowana." };
+  app.pliki.klucz = null;
+  if (wracaj) location.hash = adresObszaru(serwer, "kopie");
+  odswiezWidok();
+}
+function panelZamontowanejKopii(serwer, zam, bezczynnosc) {
+  const kp = app.kopie;
+  const zajete = kp.zajete ? true : null;
+  const za = Number.isFinite(zam.odmontowanie_za_s) ? Math.max(1, Math.round(zam.odmontowanie_za_s / 60)) : null;
+  return h("div", { klasa: "panel-zamontowanej-kopii", klucz: "kopie|zamontowana" },
+    komunikat("info", "Zamontowana jest kopia z " + etykietaKopii(zam) + " (" + rodzajPunktu(zam.rodzaj).toLowerCase() + "), tylko do odczytu. Odmontuje się sama po " + minutyBezczynnosci(bezczynnosc)
+      + " bez czynności" + (za ? " (najwcześniej za " + ilosc(za, "minutę", "minuty", "minut") + ", jeśli nic się nie zmieni)" : "") + ".",
+    h("p", { klasa: "rzad-przyciskow" },
+      h("a", { klasa: "przycisk przycisk-maly", href: adresPlikow(serwer, zam.woluminy && zam.woluminy.length === 1 ? zam.katalog + "/" + zam.woluminy[0] : zam.katalog) }, "Otwórz w eksploratorze"),
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: zajete, onclick: () => odmontujPunkt(serwer, false) }, kp.zajete === "odmontuj" ? "Chwileczkę…" : "Odmontuj"))));
+}
+function wierszPunktuKopii(serwer, p, zam, mozna) {
+  const kp = app.kopie;
+  const jestZamontowany = !!(zam && zam.id === p.id);
+  let akcja = null;
+  if (mozna) {
+    if (jestZamontowany) {
+      akcja = h("a", { klasa: "link-akcji", href: adresPlikow(serwer, zam.woluminy && zam.woluminy.length === 1 ? zam.katalog + "/" + zam.woluminy[0] : zam.katalog) }, "Otwórz");
+    } else {
+      const inny = !!zam;
+      akcja = h("button", { type: "button", klasa: "przycisk przycisk-maly" + (inny ? " przycisk-obrys" : ""), disabled: kp.zajete || p.uszkodzony || inny ? true : null,
+        opis: p.uszkodzony ? "Ten punkt jest uszkodzony, więc nie można go przeglądać." : (inny ? "Najpierw odmontuj kopię, która jest teraz zamontowana." : "Montuje punkt tylko do odczytu i otwiera go w eksploratorze plików."),
+        onclick: () => montujPunkt(serwer, p) }, kp.zajete === "montuj|" + p.id ? "Montuję…" : "Przeglądaj");
+    }
+  }
+  return h("tr", { klucz: "punkt-kopii|" + p.id },
+    h("td", { klasa: "kol-data-kopii" }, dataGodzina(p.utworzono) || "—", h("span", { klasa: "przyciszone rodzaj-w-dacie" }, rodzajPunktu(p.rodzaj))),
+    h("td", { klasa: "kol-rodzaj" }, rodzajPunktu(p.rodzaj)),
+    h("td", null, p.uszkodzony ? plakietka("krytyczne", "Uszkodzony") : plakietka("ok", "Sprawny"), jestZamontowany ? [" ", plakietka("info", "Zamontowany")] : null),
+    h("td", { klasa: "kol-akcje" }, akcja));
+}
+function blokPunktowKopii(ctx) {
+  const k = ctx.st.kopie;
+  const serwer = ctx.nazwa;
+  const kp = app.kopie;
+  const mozna = moznaZmieniacSerwery();
+  if (mozna && kp.trwa !== serwer && (kp.serwer !== serwer || Date.now() - kp.pobrano > ODSWIEZANIE_STANU_PUNKTU_MS)) pobierzStanPunktu(serwer);
+  const punkty = tablica(k.punkty);
+  const zam = kp.serwer === serwer && kp.stan ? kp.stan.zamontowany : null;
+  const bezczynnosc = kp.stan ? kp.stan.bezczynnosc_s : BEZCZYNNOSC_DOMYSLNA_S;
+  const kom = kp.komunikat && kp.komunikat.serwer === serwer ? (kp.komunikat.laduje
+    ? h("p", { klasa: "ladowanie", rola: "status", klucz: "kopie|kom" }, h("span", { klasa: "kreci" }), kp.komunikat.tekst)
+    : h("p", { klasa: kp.komunikat.ok ? "sukces-okna" : "blad-pola", rola: kp.komunikat.ok ? "status" : "alert", klucz: "kopie|kom|" + kp.komunikat.tekst }, ikona(kp.komunikat.ok ? "ok" : "krytyczne"), h("span", null, kp.komunikat.tekst))) : null;
+  let tresc;
+  if (k.punkty_odczytane === false) tresc = komunikat("uwaga", "Nie udało się odczytać listy punktów przywracania. Spróbuj za kilka minut, lista odświeża się co 10 minut.");
+  else if (!punkty.length) tresc = pustyKomunikat("Nie ma jeszcze żadnego punktu przywracania.", "info");
+  else {
+    tresc = h("div", { klasa: "tabela-plikow-ramka", klucz: "punkty-kopii-tabela", tabindex: "0", rola: "group", "aria-label": "Punkty przywracania" }, h("table", { klasa: "tabela-plikow tabela-punktow", "aria-label": "Punkty przywracania" },
+      h("thead", null, h("tr", null, h("th", { scope: "col" }, "Kopia z"), h("th", { scope: "col", klasa: "kol-rodzaj" }, "Rodzaj"), h("th", { scope: "col" }, "Stan"), h("th", { scope: "col", klasa: "kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
+      h("tbody", null, punkty.map((p) => wierszPunktuKopii(serwer, p, zam, mozna)))));
+  }
+  return blok({ klucz: "punkty-kopii", tytul: "Punkty przywracania", klasaTytulu: "k-tytul-karty",
+    podtytul: "Z punktu możesz obejrzeć serwer takim, jaki był w dniu kopii, i przywrócić pojedynczy plik albo katalog. Punkt jest otwierany tylko do odczytu." },
+  h("p", { klucz: "punkty-opis" }, k.punkty_odczytane === false ? "" : opisDostepnychPunktow(punkty, tablica(k.zadania))),
+  mozna && zam ? panelZamontowanejKopii(serwer, zam, bezczynnosc) : null,
+  kom,
+  mozna && kp.blad && kp.serwer === serwer && !kp.stan ? komunikat("uwaga", kp.blad) : null,
+  tresc,
+  mozna ? null : h("p", { klasa: "przyciszone", klucz: "punkty-bez-polaczenia" }, "Przeglądanie i przywracanie jest dostępne, gdy strona ma połączenie z usługą diagnostyki."));
+}
+function infoKopia(serwer, kopia) {
+  const kp = app.kopie;
+  const zajete = kp.zajete ? true : null;
+  return komunikat("info", "To kopia z " + etykietaKopii(kopia) + " (" + rodzajPunktu(kopia.rodzaj).toLowerCase() + "), tylko do odczytu. Widzisz serwer takim, jaki był w dniu kopii; niczego tu nie zmienisz. Żeby cofnąć zmiany, "
+    + "użyj przycisku „Przywróć” przy pliku albo katalogu. Kopia odmontuje się sama po " + minutyBezczynnosci(kopia.bezczynnosc_s) + " bez czynności.",
+  h("p", { klasa: "rzad-przyciskow" },
+    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "kopia|odmontuj", disabled: zajete, onclick: () => odmontujPunkt(serwer, true) }, kp.zajete === "odmontuj" ? "Chwileczkę…" : "Odmontuj kopię"),
+    h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresObszaru(serwer, "kopie"), klucz: "kopia|punkty" }, "Punkty przywracania")));
+}
+
+/* Przywracanie jednego wpisu z zamontowanej kopii */
+
+function otworzPrzywracanie(serwer, sciezka, kopia, opcje) {
+  const o = opcje || {};
+  prz = { serwer, sciezka, nazwa: sciezka.slice(sciezka.lastIndexOf("/") + 1), kopia, krok: "plan", laduje: true, blad: null, plan: null, katalog: "", konflikt: null, krytyczne: false, praca: false, wynik: null,
+    porownanie: null, bezPorownania: !!o.bezPorownania };
+  rysujPrzywracanie();
+  if (!oknoPrzywracania.open) oknoPrzywracania.showModal();
+  wczytajPlanPrzywracania(null).then(() => { if (o.porownanie && prz && prz.plan) porownajZKopia(); });
+}
+function zamknijPrzywracanie() {
+  if (prz && prz.praca) return;
+  if (oknoPrzywracania.open) oknoPrzywracania.close();
+}
+oknoPrzywracania.addEventListener("cancel", (e) => {
+  if (prz && prz.praca) e.preventDefault();
+});
+oknoPrzywracania.addEventListener("close", () => {
+  prz = null;
+  oknoPrzywracania.replaceChildren();
+});
+function celPrzywracania(moje) {
+  const plan = moje.plan;
+  const katalog = (moje.katalog || "").trim() || (plan && plan.katalog) || "";
+  return katalog ? polaczSciezke(katalog, moje.nazwa) : null;
+}
+async function wczytajPlanPrzywracania(katalog) {
+  const moje = prz;
+  moje.laduje = true;
+  moje.blad = null;
+  rysujPrzywracanie();
+  const cialo = { serwer: moje.serwer, sciezka: moje.sciezka };
+  if (katalog) cialo.katalog = katalog;
+  const w = await zapytaniePlikow("/api/kopie/punkt/przywroc/podglad", cialo, CZAS.limitStan * 5);
+  if (prz !== moje) return;
+  moje.laduje = false;
+  if (!w.ok) {
+    moje.blad = w.blad || "Nie udało się sprawdzić miejsca przywrócenia.";
+  } else {
+    moje.plan = w.dane;
+    if (!katalog) moje.katalog = w.dane.katalog || "";
+    const istnieje = !!(w.dane.cel && w.dane.cel.typ);
+    const moznaZastapic = !!(w.dane.do_kosza && !w.dane.chroniony);
+    if (!istnieje) moje.konflikt = null;
+    else if (moje.konflikt !== "zamien" && moje.konflikt !== "nowa-nazwa") moje.konflikt = moznaZastapic ? "zamien" : "nowa-nazwa";
+    else if (moje.konflikt === "zamien" && !moznaZastapic) moje.konflikt = "nowa-nazwa";
+    if (!w.dane.krytyczny) moje.krytyczne = false;
+  }
+  rysujPrzywracanie();
+}
+async function przywrocZKopii() {
+  const moje = prz;
+  const plan = moje.plan;
+  if (moje.praca || !plan || !plan.katalog_istnieje) return;
+  const katalog = (moje.katalog || "").trim() || plan.katalog;
+  const cialo = { serwer: moje.serwer, sciezka: moje.sciezka, katalog, konflikt: moje.konflikt || "zapytaj" };
+  if (plan.krytyczny && moje.krytyczne) cialo.potwierdzam_plik_krytyczny = plan.krytyczny;
+  moje.praca = true;
+  moje.blad = null;
+  rysujPrzywracanie();
+  const w = await zapytaniePlikow("/api/kopie/punkt/przywroc", cialo, CZAS_PRZYWRACANIA_MS);
+  moje.praca = false;
+  if (w.ok) odswiezListe();
+  if (prz !== moje) return;
+  if (w.ok && w.dane.status === "konflikt") {
+    moje.konflikt = null;
+    moje.blad = "W miejscu docelowym pojawił się w międzyczasie inny wpis. Sprawdź miejsce jeszcze raz.";
+    wczytajPlanPrzywracania(katalog);
+    return;
+  }
+  if (w.ok) {
+    moje.krok = "wynik";
+    moje.wynik = w.dane;
+  } else {
+    moje.blad = w.blad || "Nie udało się przywrócić.";
+  }
+  rysujPrzywracanie();
+}
+async function porownajZKopia() {
+  const moje = prz;
+  moje.krok = "porownanie";
+  moje.porownanie = { laduje: true, blad: null, dane: null };
+  rysujPrzywracanie();
+  const cialo = { serwer: moje.serwer, sciezka: moje.sciezka };
+  const cel = celPrzywracania(moje);
+  if (cel) cialo.cel = cel;
+  const w = await zapytaniePlikow("/api/kopie/punkt/porownaj", cialo, CZAS.limitStan * 5);
+  if (prz !== moje) return;
+  moje.porownanie = { laduje: false, blad: w.ok ? null : (w.blad || "Nie udało się porównać wersji."), dane: w.ok ? w.dane : null };
+  rysujPrzywracanie();
+}
+function wierszeRoznicy(tekst) {
+  return tekst.split("\n").map((wiersz, i) => {
+    const klasa = wiersz.startsWith("+++") || wiersz.startsWith("---") ? "roznica-naglowek" : wiersz.startsWith("@@") ? "roznica-blok" : wiersz.startsWith("+") ? "roznica-dodano" : wiersz.startsWith("-") ? "roznica-usunieto" : null;
+    return h("div", { klasa: ["roznica-wiersz", klasa], klucz: "roznica|" + i }, wiersz || " ");
+  });
+}
+function naglowekPrzywracania(tytul) {
+  const p = prz;
+  return h("div", { klasa: "okno-naglowek" },
+    h("div", null,
+      h("p", { klasa: "k-kicker" }, (p.krok === "porownanie" ? "Porównanie wersji" : "Przywracanie z kopii") + " · ", h("span", { klasa: "upr-bez-lamania" }, p.serwer)),
+      h("h2", { id: "okno-przywracania-tytul", klasa: "upr-tytul" }, tytul)),
+    h("button", { type: "button", klasa: "przycisk-ikona", "aria-label": "Zamknij okno", klucz: "prz|zamknij", disabled: p.praca ? true : null, onclick: zamknijPrzywracanie }, ikona("zamknij")));
+}
+function opisWpisuPrzywracania(w) {
+  if (!w || !w.typ) return "—";
+  return TYPY_WPISU[w.typ] + (Number.isFinite(w.rozmiar) ? ", " + bajty(w.rozmiar) : "") + (w.zmieniono ? ", zmieniony " + (dataKopii(w.zmieniono) || "") : "");
+}
+function wyborKonfliktuPrzywracania(plan) {
+  const moje = prz;
+  const moznaZastapic = !!(plan.do_kosza && !plan.chroniony);
+  const powodBrakuZastapienia = plan.chroniony ? "Ten wpis jest chroniony, więc nie można go zastąpić." : "Na tym serwerze obecna wersja nie trafiłaby do kosza, więc nie zostanie zastąpiona.";
+  const opcja = (wartosc, tytul, opis, wylaczone) => h("label", { klasa: "prz-opcja", klucz: "prz|konflikt|" + wartosc },
+    h("input", { type: "radio", name: "prz-konflikt", value: wartosc, checked: moje.konflikt === wartosc ? true : null, disabled: wylaczone || moje.praca ? true : null, onchange: () => { moje.konflikt = wartosc; rysujPrzywracanie(); } }),
+    h("span", null, h("strong", null, tytul), h("span", { klasa: "przyciszone" }, opis)));
+  return h("fieldset", { klasa: "upr-sekcja", klucz: "prz|wybor" },
+    h("legend", null, "Co zrobić z obecną wersją"),
+    opcja("zamien", "Zastąp ją wersją z kopii", moznaZastapic ? "Obecna wersja trafi do kosza serwera i będzie można ją stamtąd przywrócić." : powodBrakuZastapienia, !moznaZastapic),
+    opcja("nowa-nazwa", "Zachowaj obie", "Wersja z kopii dostanie nową nazwę z datą; obecna zostaje bez zmian."));
+}
+function widokPlanuPrzywracania() {
+  const p = prz;
+  const plan = p.plan;
+  if (!plan) {
+    if (p.blad) return [h("div", { klasa: "okno-tresc" }, komunikat("krytyczne", p.blad)), stopkaUpr(przyciskUpr("Zamknij", zamknijPrzywracanie))];
+    return [h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Sprawdzam miejsce przywrócenia…")), stopkaUpr(przyciskUpr("Zamknij", zamknijPrzywracanie))];
+  }
+  const istnieje = !!(plan.cel && plan.cel.typ);
+  const katalogOk = plan.katalog_istnieje === true;
+  const cel = celPrzywracania(p);
+  const pole = poleWl("prz|katalog", "Katalog docelowy", p.katalog, (v) => { p.katalog = v; }, () => wczytajPlanPrzywracania((p.katalog || "").trim() || null), p.praca);
+  const zastepuje = istnieje && p.konflikt === "zamien";
+  const wymagaPotwierdzenia = !!plan.krytyczny && !(istnieje && p.konflikt === "nowa-nazwa");
+  const zablokowane = p.praca || p.laduje || !katalogOk || (istnieje && !p.konflikt) || (wymagaPotwierdzenia && !p.krytyczne);
+  const tresc = [
+    p.blad ? h("p", { klasa: "blad-pola", rola: "alert", klucz: "prz|blad" }, ikona("krytyczne"), h("span", null, p.blad)) : null,
+    faktyWl([
+      ["Co", plan.nazwa + " (" + (TYPY_WPISU[plan.zrodlo.typ] || "wpis") + (Number.isFinite(plan.zrodlo.rozmiar) ? ", " + bajty(plan.zrodlo.rozmiar) : "") + ")"],
+      ["Skąd", "kopia z " + etykietaKopii(plan.punkt) + " (" + rodzajPunktu(plan.punkt.rodzaj).toLowerCase() + ")"],
+      ["Dokąd", cel ? h("span", { klasa: "mono" }, cel) : "wskaż katalog niżej"],
+    ]),
+    pole,
+    plan.proponowany_katalog ? null : komunikat("info", "Nie da się ustalić dawnego miejsca tego wpisu na serwerze. Wpisz katalog, do którego go przywrócić."),
+    plan.katalog && !katalogOk ? komunikat("uwaga", "Nie ma katalogu „" + plan.katalog + "” na tym serwerze. Wpisz istniejący katalog i naciśnij Enter.") : null,
+    katalogOk && !istnieje ? komunikat("info", "W tym miejscu nic teraz nie ma. Wpis zostanie utworzony z wersji z kopii.") : null,
+    istnieje ? komunikat("uwaga", "W tym miejscu jest teraz " + opisWpisuPrzywracania(plan.cel) + ".") : null,
+    istnieje ? wyborKonfliktuPrzywracania(plan) : null,
+    plan.krytyczny ? komunikat("uwaga", "To plik krytyczny dla serwera (konfiguracja systemu albo usługi). Błędna wersja może uniemożliwić zalogowanie albo uruchomienie usługi.",
+      h("label", { klasa: "prz-opcja", klucz: "prz|krytyczny" }, h("input", { type: "checkbox", checked: p.krytyczne ? true : null, disabled: p.praca ? true : null, onchange: (e) => { p.krytyczne = e.target.checked; rysujPrzywracanie(); } }),
+        h("span", null, "Rozumiem i chcę przywrócić ten plik"))) : null,
+    tablica(plan.uwagi).map((u, i) => h("div", { klucz: "prz|uwaga|" + i }, komunikat("info", u))),
+    katalogOk ? h("p", { klasa: "przyciszone", klucz: "prz|podsumowanie" }, zastepuje
+      ? "Po potwierdzeniu: „" + plan.nazwa + "” w katalogu " + plan.katalog + " zostanie zastąpiony wersją z kopii z " + etykietaKopii(plan.punkt) + ", a obecna wersja trafi do kosza."
+      : "Po potwierdzeniu: wersja z kopii z " + etykietaKopii(plan.punkt) + " zostanie skopiowana do katalogu " + plan.katalog + (istnieje ? " pod nową nazwą" : "") + ". Kopia pozostaje nietknięta.") : null,
+  ];
+  const mozePorownac = plan.zrodlo.typ === "plik" && !p.bezPorownania;
+  return [h("div", { klasa: "okno-tresc" }, tresc),
+    stopkaUpr(
+      przyciskUpr("Anuluj", zamknijPrzywracanie, { obrys: true, wylaczony: p.praca }),
+      mozePorownac ? przyciskUpr("Porównaj z obecną wersją", porownajZKopia, { obrys: true, wylaczony: p.praca || !katalogOk }) : null,
+      przyciskUpr(p.praca ? "Przywracam…" : (zastepuje ? "Przywróć i zastąp" : "Przywróć"), przywrocZKopii, { niebezpieczny: zastepuje, wylaczony: zablokowane }))];
+}
+function widokWynikuPrzywracania() {
+  const p = prz;
+  const w = p.wynik;
+  const cel = w.cel;
+  const katalogCelu = cel.slice(0, Math.max(cel.lastIndexOf("/"), 1));
+  return [h("div", { klasa: "okno-tresc", rola: "status" },
+    h("p", { klasa: "sukces-okna" }, ikona("ok"), h("span", null, "Przywrócono „" + p.nazwa + "” z kopii z " + etykietaKopii(p.kopia) + " do " + cel + ".")),
+    w.zastapiono ? komunikat("info", "Poprzednia wersja jest w koszu serwera i można ją stamtąd przywrócić.") : null),
+  stopkaUpr(
+    h("a", { klasa: "przycisk przycisk-obrys", href: adresPlikow(p.serwer, katalogCelu), onclick: zamknijPrzywracanie }, "Pokaż w katalogu"),
+    w.zastapiono ? h("a", { klasa: "przycisk przycisk-obrys", href: adresObszaru(p.serwer, "kosz"), onclick: zamknijPrzywracanie }, "Otwórz kosz") : null,
+    przyciskUpr("Zamknij", zamknijPrzywracanie))];
+}
+function widokPorownania() {
+  const p = prz;
+  const por = p.porownanie;
+  const wroc = p.plan ? przyciskUpr("Wróć do przywracania", () => { p.krok = "plan"; rysujPrzywracanie(); }, { obrys: true }) : null;
+  if (por.laduje) return [h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Porównuję wersje…")), stopkaUpr(przyciskUpr("Zamknij", zamknijPrzywracanie))];
+  if (por.blad) return [h("div", { klasa: "okno-tresc" }, komunikat("krytyczne", por.blad)), stopkaUpr(wroc, przyciskUpr("Zamknij", zamknijPrzywracanie, { obrys: true }))];
+  const d = por.dane;
+  let tresc;
+  if (!d.cel_istnieje) tresc = komunikat("info", "Obecnie nie ma pliku " + d.cel + ". Przywrócenie utworzy go z wersji z kopii.");
+  else if (!d.rozni_sie) tresc = komunikat("info", "Obecna wersja jest taka sama jak w kopii z " + etykietaKopii(p.kopia) + ".");
+  else tresc = [
+    h("p", { klucz: "prz|roznica-opis" }, "Obecny plik różni się od wersji z kopii z " + etykietaKopii(p.kopia) + ": " + ilosc(d.usunieto, "wiersz", "wiersze", "wierszy") + " z kopii, których nie ma teraz (−), i "
+      + ilosc(d.dodano, "wiersz", "wiersze", "wierszy") + " dopisanych od tamtej pory (+). Przywrócenie cofnie te zmiany."),
+    h("pre", { klasa: "roznica", klucz: "prz|roznica", tabindex: "0", "aria-label": "Różnica między wersją z kopii a obecną" }, wierszeRoznicy(d.roznica)),
+    d.obcieto ? h("p", { klasa: "przyciszone" }, "Pokazano początek różnicy; reszta została pominięta.") : null,
+  ];
+  return [h("div", { klasa: "okno-tresc" }, tresc), stopkaUpr(wroc, przyciskUpr("Zamknij", zamknijPrzywracanie, { obrys: true }))];
+}
+function rysujPrzywracanie() {
+  if (!prz) { oknoPrzywracania.replaceChildren(); return; }
+  const przewiniecie = oknoPrzywracania.querySelector(".okno-tresc");
+  const przesuniecie = przewiniecie ? przewiniecie.scrollTop : 0;
+  const aktywny = oknoPrzywracania.querySelector(":focus");
+  const klucz = aktywny ? aktywny.getAttribute("data-klucz") : null;
+  oknoPrzywracania.setAttribute("aria-busy", prz.praca || prz.laduje ? "true" : "false");
+  const tytuly = { plan: prz.nazwa, wynik: "Przywrócono: " + prz.nazwa, porownanie: prz.nazwa };
+  const zawartosc = prz.krok === "wynik" ? widokWynikuPrzywracania() : (prz.krok === "porownanie" ? widokPorownania() : widokPlanuPrzywracania());
+  oknoPrzywracania.replaceChildren(h("div", { klasa: "okno-wnetrze" }, naglowekPrzywracania(tytuly[prz.krok]), zawartosc));
+  const nowa = oknoPrzywracania.querySelector(".okno-tresc");
+  if (nowa) nowa.scrollTop = przesuniecie;
+  if (klucz) {
+    const el = Array.from(oknoPrzywracania.querySelectorAll("[data-klucz]")).find((x) => x.getAttribute("data-klucz") === klucz);
+    if (el) el.focus();
+  }
 }
 
 /* ---------- Uprawnienia plików i katalogów ---------- */

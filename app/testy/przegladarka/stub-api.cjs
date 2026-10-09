@@ -63,6 +63,117 @@ function noweStareKatalogi() {
   pliki["/danaco"] = ["projekty"];
 }
 noweStareKatalogi();
+// Punkty przywracania kopii: zamontowany punkt to katalog w pamięci z jednym woluminem (md5) i odpowiednikami plików „żywego” serwera.
+const KORZEN_KOPII = "/danaco/dane/punkty-kopii/montaz";
+const PLIKI_KOPII = {
+  "/etc/hosts": "127.0.0.1 localhost\n10.0.0.5 stary-host\n", "/etc/fstab": "UUID=abc / ext4 defaults 0 1\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null,
+  "/srv/dane/notatki.txt": "n\nstara linia\n", "/srv/dane/zgubiony.txt": "odzyskany\n", "/srv/dane/program.sh": "#!/bin/sh\n", "/srv/dane/projekt/glowny.txt": "g z kopii\n",
+};
+let zamontowanaKopia = null;
+const wKopii = (s) => s === KORZEN_KOPII || s.startsWith(KORZEN_KOPII + "/");
+const punktKopii = (id) => ((stan.serwery && stan.serwery["danaco-nexus"] && stan.serwery["danaco-nexus"].kopie.punkty) || []).find((p) => p.id === id);
+function opisKopii() {
+  return Object.assign({ katalog: KORZEN_KOPII, bezczynnosc_s: 900 }, zamontowanaKopia);
+}
+function widokZamontowanejKopii() {
+  return zamontowanaKopia ? Object.assign(opisKopii(), { zamontowano: new Date().toISOString(), ostatnia_czynnosc: new Date().toISOString(), odmontowanie_za_s: 900, woluminy: ["md5"] }) : null;
+}
+function zamontujKopie(punkt) {
+  zamontowanaKopia = { id: punkt.id, utworzono: punkt.utworzono, rodzaj: punkt.rodzaj, zadanie: punkt.zadanie };
+  pliki[KORZEN_KOPII] = ["md5"];
+  pliki[KORZEN_KOPII + "/md5"] = [];
+  for (const [zywa, tresc] of Object.entries(PLIKI_KOPII)) {
+    const s = KORZEN_KOPII + "/md5" + zywa;
+    let katalog = rodzicSciezki(s);
+    let nazwa = nazwaSciezki(s);
+    pliki.pliki[s] = tresc;
+    while (katalog.length >= (KORZEN_KOPII + "/md5").length) {
+      pliki[katalog] = pliki[katalog] || [];
+      if (!pliki[katalog].includes(nazwa)) pliki[katalog].push(nazwa);
+      nazwa = nazwaSciezki(katalog);
+      katalog = rodzicSciezki(katalog);
+      if (katalog.length < (KORZEN_KOPII + "/md5").length) break;
+    }
+  }
+}
+function odmontujKopie() {
+  for (const k of Object.keys(pliki)) if (k !== "pliki" && wKopii(k)) delete pliki[k];
+  for (const k of Object.keys(pliki.pliki)) if (wKopii(k)) delete pliki.pliki[k];
+  zamontowanaKopia = null;
+}
+function oznaczKopie(s, tresc) {
+  return wKopii(s) && zamontowanaKopia ? Object.assign(tresc, { kopia: opisKopii() }) : tresc;
+}
+function odmowaKopii(zadanie, wynik, s) {
+  if (!wKopii(s) || zamontowanaKopia) return false;
+  odpowiedz(zadanie, wynik, 409, { ok: false, kod: "punkt-niezamontowany", komunikat: "Ten punkt kopii nie jest już zamontowany (odmontowano go po bezczynności). Zamontuj go ponownie." });
+  return true;
+}
+function planKopii(cialo) {
+  const s = cialo.sciezka;
+  if (!zamontowanaKopia) return [409, { ok: false, kod: "punkt-niezamontowany", komunikat: "Ten punkt kopii nie jest już zamontowany (odmontowano go po bezczynności). Zamontuj go ponownie." }];
+  if (!wKopii(s)) return [403, { ok: false, kod: "poza-punktem", komunikat: "Przywrócić można tylko wpis z zamontowanego punktu kopii." }];
+  const czesci = s.slice(KORZEN_KOPII.length + 1).split("/");
+  if (czesci.length < 2) return [400, { ok: false, kod: "caly-wolumin", komunikat: "Całego woluminu nie da się przywrócić ze strony. Wybierz plik albo katalog w środku." }];
+  const zywa = "/" + czesci.slice(1).join("/");
+  const katalog = cialo.katalog || rodzicSciezki(zywa);
+  const nazwa = cialo.nazwa || nazwaSciezki(s);
+  const cel = polaczSciezki(katalog, nazwa);
+  const katalogowy = Array.isArray(pliki[s]);
+  const istnieje = cel in pliki.pliki || Array.isArray(pliki[cel]);
+  const zmieniono = "2026-10-06T20:00:00Z";
+  const plan = {
+    ok: true, nazwa, punkt: { id: zamontowanaKopia.id, utworzono: zamontowanaKopia.utworzono, rodzaj: zamontowanaKopia.rodzaj },
+    zrodlo: { sciezka: s, typ: katalogowy ? "katalog" : "plik", rozmiar: katalogowy ? null : (pliki.pliki[s] || "").length, zmieniono },
+    proponowany_katalog: scenariusz.kopiaBezMiejsca ? null : rodzicSciezki(zywa), katalog: scenariusz.kopiaBezMiejsca && !cialo.katalog ? null : katalog,
+    katalog_istnieje: scenariusz.kopiaBezMiejsca && !cialo.katalog ? null : Array.isArray(pliki[katalog]),
+    cel: istnieje ? { sciezka: cel, typ: Array.isArray(pliki[cel]) ? "katalog" : "plik", rozmiar: Array.isArray(pliki[cel]) ? null : (pliki.pliki[cel] || "").length, zmieniono } : { sciezka: cel, typ: null, rozmiar: null, zmieniono: null },
+    do_kosza: istnieje ? !cel.startsWith("/etc/caddy/") : null, chroniony: istnieje && cel === "/srv/dane/projekt/wspolny", krytyczny: cel === "/etc/fstab" ? "fstab" : null,
+    uwagi: s.endsWith("/program.sh") ? ["Bity SUID i SGID tego pliku nie zostaną przywrócone."] : [],
+  };
+  if (!plan.katalog_istnieje) { plan.cel = null; plan.do_kosza = null; plan.chroniony = false; plan.krytyczny = null; }
+  return [200, plan];
+}
+function przywrocZKopii(cialo) {
+  const [status, plan] = planKopii(cialo);
+  if (status !== 200) return [status, plan];
+  if (!plan.katalog_istnieje) return [409, { ok: false, kod: "nie-ma", komunikat: `Nie ma katalogu ${plan.katalog}. Wskaż istniejący katalog.` }];
+  const istnieje = plan.cel.typ !== null;
+  if (plan.krytyczny && cialo.potwierdzam_plik_krytyczny !== plan.krytyczny) return [409, { ok: false, kod: "plik-krytyczny", komunikat: "To plik krytyczny dla serwera. Przywrócenie wymaga dodatkowego potwierdzenia." }];
+  let cel = plan.cel.sciezka;
+  let zastapiono = false;
+  if (istnieje) {
+    if (cialo.konflikt === "zapytaj" || !cialo.konflikt) return [200, { ok: true, status: "konflikt", sciezka: plan.zrodlo.sciezka, cel, cel_typ: plan.cel.typ, proponowana_nazwa: plan.nazwa.replace(/(\.[^.]+)?$/, " (kopia 2026-10-09 20-00)$1") }];
+    if (cialo.konflikt === "nowa-nazwa") cel = polaczSciezki(plan.katalog, plan.nazwa.replace(/(\.[^.]+)?$/, " (kopia 2026-10-09 20-00)$1"));
+    else {
+      if (plan.chroniony) return [403, { ok: false, kod: "sciezka-chroniona", komunikat: `${cel} jest chroniony: nie można go zastąpić. Przywróć pod inną nazwą.` }];
+      if (!plan.do_kosza) return [409, { ok: false, kod: "bez-kosza", komunikat: `${cel} nie trafiłby do kosza, więc nie zostanie zastąpiony. Przywróć pod inną nazwą.` }];
+      wpisyKosza.unshift({ sciezka: `/danaco/kosz${plan.katalog}/2026-10-09T20-00-00-1-2_${plan.nazwa}`, nazwa: plan.nazwa, katalog_zrodlowy: plan.katalog, zrodlo: cel, typ: plan.cel.typ, rozmiar: plan.cel.rozmiar,
+        usunieto: new Date().toISOString(), wygasa: new Date(Date.now() + 86400000).toISOString() });
+      zastapiono = true;
+    }
+  }
+  pliki.pliki[cel] = pliki.pliki[plan.zrodlo.sciezka];
+  if (!pliki[plan.katalog].includes(nazwaSciezki(cel))) pliki[plan.katalog].push(nazwaSciezki(cel));
+  dopiszHistorie([cel], "pliki-punkt-przywroc", { z: plan.zrodlo.sciezka, do: cel, konflikt: cialo.konflikt });
+  return [200, Object.assign({ ok: true, status: "przywrocono", sciezka: plan.zrodlo.sciezka, cel, punkt: plan.punkt }, zastapiono ? { zastapiono: true } : {})];
+}
+function porownajZKopia(cialo) {
+  const [status, plan] = planKopii(cialo);
+  if (status !== 200) return [status, plan];
+  const zrodlo = plan.zrodlo.sciezka;
+  const cel = cialo.cel || polaczSciezki(plan.katalog, plan.nazwa);
+  if (pliki.pliki[zrodlo] === null || pliki.pliki[cel] === null) return [409, { ok: false, kod: "plik-binarny", komunikat: "To nie jest plik tekstowy. Możesz go pobrać." }];
+  const baza = { ok: true, zrodlo, cel, obcieto: false };
+  if (typeof pliki.pliki[cel] !== "string") return [200, Object.assign(baza, { cel_istnieje: false, rozni_sie: true, roznica: "", dodano: 0, usunieto: 0 })];
+  const stare = pliki.pliki[zrodlo].split("\n").filter((_, i, t) => i < t.length - 1 || t[i] !== "");
+  const obecne = pliki.pliki[cel].split("\n").filter((_, i, t) => i < t.length - 1 || t[i] !== "");
+  if (stare.join("\n") === obecne.join("\n")) return [200, Object.assign(baza, { cel_istnieje: true, rozni_sie: false, roznica: "", dodano: 0, usunieto: 0 })];
+  const usuniete = stare.filter((w) => !obecne.includes(w));
+  const dodane = obecne.filter((w) => !stare.includes(w));
+  const roznica = ["--- kopia z 8 października 2026, 22:03", "+++ obecny", "@@ -1," + stare.length + " +1," + obecne.length + " @@", ...stare.map((w) => (usuniete.includes(w) ? "-" : " ") + w), ...dodane.map((w) => "+" + w)].join("\n");
+  return [200, Object.assign(baza, { cel_istnieje: true, rozni_sie: true, roznica, dodano: dodane.length, usunieto: usuniete.length })];
+}
 // Powiadomienia push: lista urządzeń w pamięci (identyfikator liczy się jak w usłudze: początek skrótu SHA-256 adresu subskrypcji).
 const KLUCZ_PUBLICZNY_PROBNY = "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
 let urzadzeniaPush = [];
@@ -810,6 +921,7 @@ http.createServer((zadanie, wynik) => {
         scenariusz = Object.assign(scenariusz, cialo);
         dodawanie = null;
         pliki = nowePliki();
+        zamontowanaKopia = null;
         wpisyKosza = noweWpisyKosza();
         pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt"] = ["a.txt"];
         pliki.pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt/a.txt"] = "z kosza\n";
@@ -955,15 +1067,17 @@ http.createServer((zadanie, wynik) => {
         return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/api/pliki/lista": {
         const s = cialo && cialo.sciezka;
+        if (odmowaKopii(zadanie, wynik, s)) return;
         if (!Array.isArray(pliki[s])) return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
         const wpisy = pliki[s].map((n) => wpisPliku(s, n)).sort((a, b) => (a.typ === "katalog" ? 0 : 1) - (b.typ === "katalog" ? 0 : 1) || a.nazwa.localeCompare(b.nazwa));
-        return odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true, sciezka: s, wpisy, razem: wpisy.length, obcieto: false }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {}));
+        return odpowiedz(zadanie, wynik, 200, oznaczKopie(s, Object.assign({ ok: true, sciezka: s, wpisy, razem: wpisy.length, obcieto: false }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {})));
       }
       case "/api/pliki/tekst": {
         const s = cialo && cialo.sciezka;
+        if (odmowaKopii(zadanie, wynik, s)) return;
         if (pliki.pliki[s] === null) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-binarny", komunikat: "To nie jest plik tekstowy. Możesz go pobrać." });
         if (typeof pliki.pliki[s] !== "string") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
-        return odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {}, s.startsWith("/etc/sudoers") ? { krytyczny: true } : {}));
+        return odpowiedz(zadanie, wynik, 200, oznaczKopie(s, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {}, s.startsWith("/etc/sudoers") ? { krytyczny: true } : {})));
       }
       case "/api/pliki/zapisz": {
         const s = cialo.sciezka;
@@ -1014,7 +1128,9 @@ http.createServer((zadanie, wynik) => {
         return odpowiedz(zadanie, wynik, 200, { ok: true, token: "token-pobrania" });
       case "/api/pliki/wlasciwosci": {
         (licznik.wlasciwosci = licznik.wlasciwosci || []).push(cialo.sciezka);
+        if (odmowaKopii(zadanie, wynik, cialo.sciezka)) return;
         const opis = opisWlasciwosci(cialo.sciezka);
+        if (opis) oznaczKopie(cialo.sciezka, opis);
         if (scenariusz.wlasciwosci === "blad") return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "brak-dostepu", komunikat: `Brak dostępu do ${cialo.sciezka}.` });
         return opis ? odpowiedz(zadanie, wynik, 200, Object.assign({ ok: true }, opis)) : odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${cialo.sciezka}.` });
       }
@@ -1097,6 +1213,49 @@ http.createServer((zadanie, wynik) => {
           .map((s) => Object.assign(wpisPliku(s.slice(0, s.lastIndexOf("/")) || "/", s.slice(s.lastIndexOf("/") + 1)), { sciezka: s }));
         return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, wzor: cialo.wzor, wyniki, przerwane: false });
       }
+      case "/api/kopie/punkt/stan":
+        licznik.stanPunktu = (licznik.stanPunktu || 0) + 1;
+        return odpowiedz(zadanie, wynik, 200, { ok: true, zamontowany: widokZamontowanejKopii(), bezczynnosc_s: 900, katalog: KORZEN_KOPII });
+      case "/api/kopie/punkt/montuj": {
+        (licznik.montowania = licznik.montowania || []).push(cialo);
+        const punkt = punktKopii(cialo.id);
+        const wykonaj = () => {
+          if (scenariusz.kopie === "fuse") return odpowiedz(zadanie, wynik, 502, { ok: false, kod: "fuse-niezgodny", komunikat: "Agent Veeam nie zamontuje punktu: serwer ma bibliotekę FUSE w wersji 3.18, a agent oczekuje 3.16. Potrzebna jest zgodna biblioteka FUSE dla agenta Veeam; do tego czasu punktu nie da się przeglądać." });
+          if (!punkt) return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma-punktu", komunikat: "Takiego punktu przywracania już nie ma. Odśwież listę." });
+          if (punkt.uszkodzony) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "punkt-uszkodzony", komunikat: "Ten punkt przywracania jest oznaczony jako uszkodzony, więc nie można go zamontować." });
+          if (zamontowanaKopia && zamontowanaKopia.id !== punkt.id) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "inny-punkt-zamontowany", komunikat: "Na tym serwerze jest już zamontowany inny punkt kopii. Odmontuj go, żeby zamontować ten." });
+          if (!zamontowanaKopia) zamontujKopie(punkt);
+          return odpowiedz(zadanie, wynik, 200, { ok: true, status: "zamontowano", czas_montowania_s: 0.2, zamontowany: widokZamontowanejKopii(), bezczynnosc_s: 900, katalog: KORZEN_KOPII });
+        };
+        return scenariusz.opoznienieMontowania ? setTimeout(wykonaj, scenariusz.opoznienieMontowania) : wykonaj();
+      }
+      case "/api/kopie/punkt/odmontuj": {
+        licznik.odmontowania = (licznik.odmontowania || 0) + 1;
+        const bylo = zamontowanaKopia;
+        odmontujKopie();
+        return odpowiedz(zadanie, wynik, 200, { ok: true, status: bylo ? "odmontowano" : "nie-bylo", punkt: bylo && bylo.id, utworzono: bylo && bylo.utworzono });
+      }
+      case "/api/kopie/punkt/przywroc/podglad": {
+        (licznik.planyPrzywracania = licznik.planyPrzywracania || []).push(cialo);
+        const [status, tresc] = planKopii(cialo);
+        return odpowiedz(zadanie, wynik, status, tresc);
+      }
+      case "/api/kopie/punkt/przywroc": {
+        (licznik.przywracania = licznik.przywracania || []).push(cialo);
+        const wykonaj = () => {
+          const [status, tresc] = przywrocZKopii(cialo);
+          odpowiedz(zadanie, wynik, status, tresc);
+        };
+        return scenariusz.opoznieniePrzywracania ? setTimeout(wykonaj, scenariusz.opoznieniePrzywracania) : wykonaj();
+      }
+      case "/api/kopie/punkt/porownaj": {
+        (licznik.porownania = licznik.porownania || []).push(cialo);
+        const [status, tresc] = porownajZKopia(cialo);
+        return odpowiedz(zadanie, wynik, status, tresc);
+      }
+      case "/_kopia-wygasla":
+        odmontujKopie();
+        return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/api/kosz/lista":
         licznik.listaKosza = (licznik.listaKosza || 0) + 1;
         if (scenariusz.kosz === "brak-kosza") return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: false, wpisy: [], korzenie: [] });

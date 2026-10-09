@@ -2145,6 +2145,280 @@ async function scenariuszDostepnosc(przegladarka) {
   }
 }
 
+/* ---------- Kopie zapasowe: punkty przywracania, podgląd kopii i przywracanie plików ---------- */
+
+const KORZEN_KOPII = "/danaco/dane/punkty-kopii/montaz";
+const WOLUMIN_KOPII = KORZEN_KOPII + "/md5";
+const adresKatalogu = (sciezka) => "#/serwer/danaco-nexus/pliki/" + encodeURIComponent(sciezka);
+
+async function przygotujKopie(przegladarka, opcje) {
+  const otwarte = await otworz(przegladarka, opcje);
+  const { strona } = otwarte;
+  await stub("/_ustaw", { kopie: null, opoznienieMontowania: 0, opoznieniePrzywracania: 0, kopiaBezMiejsca: false });
+  await stub("/_kopia-wygasla", {});
+  await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/kopie"));
+  await naZywo(strona);
+  const okno = strona.locator("#okno-przywracania");
+  const wiersz = (nazwa) => strona.locator(".tabela-plikow tbody tr").filter({ has: strona.locator(".nazwa-pliku span", { hasText: new RegExp("^" + nazwa.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$") }) });
+  const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
+  const zamontuj = async () => {
+    await strona.locator("#widok button", { hasText: "Przeglądaj" }).click();
+    await strona.locator(".sciezka-plikow").waitFor({ timeout: 10000 });
+    await strona.locator(".tabela-plikow").waitFor({ timeout: 10000 });
+  };
+  const otworzPrzywracanie = async (nazwa) => {
+    await wiersz(nazwa).getByRole("button", { name: "Przywróć " + nazwa }).click();
+    await okno.locator("h2").waitFor({ timeout: 8000 });
+    await okno.getByText("Sprawdzam miejsce przywrócenia", { exact: false }).waitFor({ state: "detached", timeout: 8000 });
+  };
+  const axe = zrodloAxe();
+  const sprawdzAxe = async (opis, selektor) => {
+    if (axe === null) return;
+    await strona.evaluate(axe);
+    const naruszenia = await strona.evaluate(async (sel) => (await window.axe.run(document.querySelector(sel), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`), selektor);
+    wynik("kopie: " + opis + " bez naruszeń dostępności axe-core", naruszenia.length === 0, naruszenia.join("; "));
+  };
+  return { ...otwarte, okno, wiersz, tekstOkna, zamontuj, otworzPrzywracanie, sprawdzAxe };
+}
+
+async function scenariuszKopiiPunktow(przegladarka) {
+  const { kontekst, strona, bledy, okno, wiersz, tekstOkna, zamontuj, otworzPrzywracanie, sprawdzAxe } = await przygotujKopie(przegladarka);
+  const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  await strona.locator("#widok button", { hasText: "Przeglądaj" }).waitFor({ timeout: 8000 });
+  const lista = await widok();
+  wynik("kopie: lista punktów z datą, rodzajem i stanem", /Punkty przywracania/.test(lista) && /Pełna/.test(lista) && /Sprawny/.test(lista) && /Kopia z/i.test(lista), lista.slice(0, 600));
+  wynik("kopie: uwaga o retencji (dziś 1 punkt, po 14 dniach 14)", /Dziś dostępny jest 1 punkt z \d+ \S+ 2026/.test(lista) && /po 14 dniach będzie ich 14/.test(lista) && /przechowywana 14 dni/.test(lista), lista.slice(0, 700));
+  await sprawdzAxe("punkty przywracania", "#widok");
+
+  await zamontuj();
+  await strona.locator(".pasek-plikow").waitFor({ timeout: 8000 });
+  const wPunkcie = await widok();
+  wynik("kopie: po zamontowaniu eksplorator otwiera wolumin kopii", strona.url().includes(encodeURIComponent(WOLUMIN_KOPII)) && /etc/.test(wPunkcie) && /srv/.test(wPunkcie), strona.url());
+  wynik("kopie: kopia jest oznaczona i tylko do odczytu, bez zmieniania", /To kopia z .*tylko do odczytu/.test(wPunkcie) && !/Nowy katalog|Nowy plik|Wyślij pliki|Zmień nazwę|Usuń|Uprawnienia/.test(wPunkcie), wPunkcie.slice(0, 400));
+  wynik("kopie: wpisy najwyższego poziomu woluminu da się przywrócić", (await strona.getByRole("button", { name: /^Przywróć / }).count()) === 2);
+  await przejdz(strona, adresKatalogu(KORZEN_KOPII));
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  wynik("kopie: na liście woluminów nie ma przycisku Przywróć (całego woluminu nie przywraca się)", (await strona.getByRole("button", { name: /^Przywróć / }).count()) === 0 && /md5/.test(await widok()));
+  wynik("kopie: montowanie trafiło do usługi z identyfikatorem punktu", ((await licznik()).montowania || []).length === 1 && (await licznik()).montowania[0].id === "f90b2d6b-9679-4a79-938e-2e8b3bc149fc");
+
+  await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc"));
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await otworzPrzywracanie("hosts");
+  const plan = await tekstOkna();
+  wynik("kopie: okno przywracania opisuje co, skąd, dokąd i los obecnej wersji", /Co hosts \(plik/.test(plan) && /Skąd kopia z .*\(pełna\)/.test(plan) && /Dokąd \/etc\/hosts/.test(plan) && /W tym miejscu jest teraz plik/.test(plan)
+    && /Obecna wersja trafi do kosza serwera/.test(plan) && /obecna wersja trafi do kosza/.test(plan), plan);
+  wynik("kopie: zastąpienie jest wybrane domyślnie, przycisk mówi co zrobi", (await okno.getByRole("radio", { name: /Zastąp ją wersją z kopii/ }).isChecked()) && (await okno.getByRole("button", { name: "Przywróć i zastąp" }).isEnabled()));
+  await sprawdzAxe("okno przywracania", "#okno-przywracania");
+  await okno.getByRole("radio", { name: /Zachowaj obie/ }).check();
+  wynik("kopie: wybór „zachowaj obie” zmienia przycisk i opis", (await okno.getByRole("button", { name: "Przywróć", exact: true }).isEnabled()) && /pod nową nazwą/.test(await tekstOkna()));
+  await okno.getByRole("radio", { name: /Zastąp ją wersją z kopii/ }).check();
+
+  await okno.getByRole("button", { name: "Porównaj z obecną wersją" }).click();
+  await okno.locator(".roznica").waitFor({ timeout: 8000 });
+  const roznica = await okno.locator(".roznica").innerText();
+  wynik("kopie: porównanie pokazuje linie z kopii i obecne", /-10\.0\.0\.5 stary-host/.test(roznica) && /obecny/.test(roznica) && /1 wiersz z kopii, których nie ma teraz/.test(await tekstOkna()), roznica);
+  wynik("kopie: różnice oznaczone też znakami, nie tylko kolorem", (await okno.locator(".roznica-usunieto").count()) === 1 && /^-/.test(await okno.locator(".roznica-usunieto").innerText()));
+  await sprawdzAxe("porównanie wersji", "#okno-przywracania");
+  await okno.getByRole("button", { name: "Wróć do przywracania" }).click();
+  await okno.getByRole("button", { name: "Przywróć i zastąp" }).click();
+  await okno.getByText("Przywrócono", { exact: false }).first().waitFor({ timeout: 10000 });
+  const wynikTekst = await tekstOkna();
+  const przywrocenie = (await licznik()).przywracania.at(-1);
+  wynik("kopie: przywrócenie wysyła katalog, decyzję o zastąpieniu i pokazuje wynik z koszem",
+    przywrocenie.sciezka === WOLUMIN_KOPII + "/etc/hosts" && przywrocenie.katalog === "/etc" && przywrocenie.konflikt === "zamien" && /Przywrócono „hosts” z kopii z .* do \/etc\/hosts/.test(wynikTekst) && /Poprzednia wersja jest w koszu/.test(wynikTekst), wynikTekst + JSON.stringify(przywrocenie));
+  await okno.getByRole("link", { name: "Otwórz kosz" }).click();
+  await strona.locator(".tabela-kosza").waitFor({ timeout: 8000 });
+  wynik("kopie: obecna wersja leży w koszu serwera", (await strona.locator(".tabela-kosza").innerText()).includes("hosts"));
+
+  await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc"));
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await otworzPrzywracanie("fstab");
+  const krytyczny = await tekstOkna();
+  wynik("kopie: plik krytyczny wymaga osobnego potwierdzenia", /plik krytyczny dla serwera/.test(krytyczny) && (await okno.getByRole("button", { name: "Przywróć", exact: true }).isDisabled()), krytyczny);
+  await okno.getByRole("checkbox", { name: /Rozumiem i chcę przywrócić ten plik/ }).check();
+  await okno.getByRole("button", { name: "Przywróć", exact: true }).click();
+  await okno.getByText("Przywrócono", { exact: false }).first().waitFor({ timeout: 10000 });
+  wynik("kopie: potwierdzony plik krytyczny jest przywracany z nazwą rodzaju", (await licznik()).przywracania.at(-1).potwierdzam_plik_krytyczny === "fstab");
+  await okno.getByRole("button", { name: "Zamknij" }).last().click();
+
+  await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc/caddy"));
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await otworzPrzywracanie("Caddyfile");
+  const bezKosza = await tekstOkna();
+  wynik("kopie: wpis, który nie trafiłby do kosza, nie może być zastąpiony", /nie trafiłaby do kosza, więc nie zostanie zastąpiona/.test(bezKosza) && (await okno.getByRole("radio", { name: /Zastąp ją wersją z kopii/ }).isDisabled())
+    && (await okno.getByRole("radio", { name: /Zachowaj obie/ }).isChecked()), bezKosza);
+  await okno.getByRole("button", { name: "Przywróć", exact: true }).click();
+  await okno.getByText("Przywrócono", { exact: false }).first().waitFor({ timeout: 10000 });
+  const nowa = (await licznik()).przywracania.at(-1);
+  wynik("kopie: bez kosza przywrócenie idzie pod nową nazwą, obecny plik zostaje", nowa.konflikt === "nowa-nazwa" && /\(kopia 2026-10-09 20-00\)\.?/.test(await tekstOkna()) && !/Poprzednia wersja jest w koszu/.test(await tekstOkna()), await tekstOkna());
+  await okno.getByRole("button", { name: "Zamknij" }).last().click();
+
+  await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/srv/dane"));
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await otworzPrzywracanie("zgubiony.txt");
+  wynik("kopie: wpis, którego nie ma na serwerze, zostanie utworzony", /W tym miejscu nic teraz nie ma/.test(await tekstOkna()) && (await okno.getByRole("button", { name: "Przywróć", exact: true }).isEnabled()));
+  const pole = okno.getByRole("textbox", { name: "Katalog docelowy" });
+  await pole.fill("/nie/ma/takiego");
+  await pole.press("Enter");
+  await okno.getByText("Nie ma katalogu", { exact: false }).waitFor({ timeout: 8000 });
+  wynik("kopie: nieistniejący katalog docelowy blokuje przywrócenie", await okno.getByRole("button", { name: "Przywróć", exact: true }).isDisabled());
+  await pole.fill("/srv/dane/projekt");
+  await pole.press("Enter");
+  await okno.getByText("W tym miejscu nic teraz nie ma", { exact: false }).waitFor({ timeout: 8000 });
+  await okno.getByRole("button", { name: "Przywróć", exact: true }).click();
+  await okno.getByText("Przywrócono", { exact: false }).first().waitFor({ timeout: 10000 });
+  wynik("kopie: przywrócenie do innego katalogu", (await licznik()).przywracania.at(-1).katalog === "/srv/dane/projekt" && /do \/srv\/dane\/projekt\/zgubiony\.txt/.test(await tekstOkna()), await tekstOkna());
+  await okno.getByRole("button", { name: "Zamknij" }).last().click();
+
+  await otworzPrzywracanie("program.sh");
+  wynik("kopie: uwaga o bitach SUID i SGID w oknie przywracania", /Bity SUID i SGID tego pliku nie zostaną przywrócone/.test(await tekstOkna()));
+  await okno.getByRole("button", { name: "Anuluj" }).click();
+  wynik("kopie: anulowanie zamyka okno bez przywracania", !(await okno.evaluate((o) => o.open)) && (await licznik()).przywracania.length === 4);
+
+  await wiersz("notatki.txt").getByRole("button", { name: "Właściwości" }).click();
+  const wl = strona.locator("#okno-wlasciwosci");
+  await wl.getByRole("tab", { name: "Operacje" }).click();
+  await wl.getByText("Przywróć z kopii", { exact: true }).waitFor({ timeout: 8000 });
+  const operacje = (await wl.innerText()).replace(/\s+/g, " ");
+  wynik("kopie: Właściwości kopii: tylko pobranie i przywrócenie, bez zmiany nazwy, usuwania i przenoszenia", !/Zmień nazwę|Usuń do kosza|Przenieś lub kopiuj|Spakuj do ZIP/i.test(operacje) && /Pobierz/i.test(operacje), operacje);
+  await wl.getByRole("button", { name: "Przywróć…" }).click();
+  await okno.getByRole("button", { name: "Porównaj z obecną wersją" }).waitFor({ timeout: 8000 });
+  wynik("kopie: Właściwości przekazują do tego samego okna przywracania", !(await wl.evaluate((o) => o.open)) && /Co notatki\.txt/.test(await tekstOkna()));
+  await okno.getByRole("button", { name: "Porównaj z obecną wersją" }).click();
+  await okno.locator(".roznica").waitFor({ timeout: 8000 });
+  wynik("kopie: porównanie notatek", /-stara linia/.test(await okno.locator(".roznica").innerText()));
+  await okno.getByRole("button", { name: "Zamknij" }).last().click();
+
+  await wiersz("notatki.txt").getByRole("link", { name: "Podgląd notatki.txt" }).click();
+  await poleEdytora(strona).waitFor({ timeout: 8000 });
+  const edycja = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  wynik("kopie: podgląd pliku z kopii bez zapisu, z przyciskami Przywróć i Porównaj", (await strona.locator("button", { hasText: /^Zapisz$/ }).count()) === 0 && /To kopia z .*tylko do odczytu/.test(edycja)
+    && (await strona.getByRole("button", { name: "Przywróć", exact: true }).count()) === 1 && (await strona.getByRole("button", { name: "Porównaj z obecną" }).count()) === 1 && (await trescEdytora(strona)) === "n\nstara linia\n", edycja.slice(0, 300));
+  await strona.getByRole("button", { name: "Porównaj z obecną" }).click();
+  await okno.locator(".roznica").waitFor({ timeout: 8000 });
+  wynik("kopie: porównanie z widoku pliku otwiera się od razu", /-stara linia/.test(await okno.locator(".roznica").innerText()) && (await okno.getByRole("button", { name: "Wróć do przywracania" }).count()) === 1);
+  await okno.getByRole("button", { name: "Zamknij" }).last().click();
+
+  await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc"));
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await wiersz("obraz.bin").getByRole("button", { name: "Przywróć obraz.bin" }).click();
+  await okno.getByText("Sprawdzam miejsce", { exact: false }).waitFor({ state: "detached", timeout: 8000 });
+  await okno.getByRole("button", { name: "Porównaj z obecną wersją" }).click();
+  await okno.getByText("To nie jest plik tekstowy", { exact: false }).waitFor({ timeout: 8000 });
+  wynik("kopie: porównanie pliku binarnego kończy się czytelnym komunikatem", true);
+  await okno.getByRole("button", { name: "Zamknij" }).last().click();
+
+  await strona.locator("#widok button", { hasText: "Odmontuj kopię" }).click();
+  await strona.locator("#widok").getByText("Odmontowano kopię", { exact: false }).waitFor({ timeout: 8000 });
+  const poOdmontowaniu = await widok();
+  wynik("kopie: odmontowanie wraca do punktów, zostawia komunikat i pozwala montować znowu", /Punkty przywracania/.test(poOdmontowaniu) && (await strona.locator("#widok button", { hasText: "Przeglądaj" }).isEnabled()) && (await licznik()).odmontowania === 1, poOdmontowaniu.slice(0, 300));
+  wynik("kopie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszKopiiBledowIWygasniecia(przegladarka) {
+  const { kontekst, strona, bledy } = await przygotujKopie(przegladarka);
+  const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  await strona.locator("#widok button", { hasText: "Przeglądaj" }).waitFor({ timeout: 8000 });
+  await stub("/_ustaw", { kopie: "fuse", opoznienieMontowania: 700 });
+  await strona.locator("#widok button", { hasText: "Przeglądaj" }).click();
+  await strona.getByText("Montuję kopię", { exact: false }).waitFor({ timeout: 4000 });
+  wynik("kopie: w trakcie montowania widać postęp i wyłączone przyciski", await strona.locator("#widok button", { hasText: "Montuję…" }).isDisabled());
+  await strona.locator("#widok .blad-pola").waitFor({ timeout: 8000 });
+  const blad = await widok();
+  wynik("kopie: niezgodna biblioteka FUSE ma zrozumiały komunikat i nie otwiera eksploratora", /serwer ma bibliotekę FUSE w wersji 3\.18, a agent oczekuje 3\.16/.test(blad) && !strona.url().includes("/pliki/") && !/Mount\.FuseLoopMount|veeamconfig/.test(blad), blad.slice(0, 500));
+  wynik("kopie: po błędzie przycisk Przeglądaj znów działa", await strona.locator("#widok button", { hasText: "Przeglądaj" }).isEnabled());
+
+  await stub("/_ustaw", { kopie: null, opoznienieMontowania: 0 });
+  const stanZDrugimPunktem = stanBazowy();
+  stanZDrugimPunktem.serwery[SERWER].kopie.punkty.unshift({ id: "a1b2c3d4-9679-4a79-938e-2e8b3bc149fc", kopia: "b4fa9aed-5ae7-4157-963d-43d8603ce3c8", zadanie: "vspc-danaco-nexus-14d_retention", utworzono: new Date(Date.now() - 3600000).toISOString().replace(/\.\d+Z$/, "Z"), rodzaj: "increment", uszkodzony: false });
+  stanZDrugimPunktem.serwery[SERWER].kopie.punkty.push({ id: "dead0000-9679-4a79-938e-2e8b3bc149fc", kopia: "b4fa9aed-5ae7-4157-963d-43d8603ce3c8", zadanie: "vspc-danaco-nexus-14d_retention", utworzono: new Date(Date.now() - 86400000 * 3).toISOString().replace(/\.\d+Z$/, "Z"), rodzaj: "full", uszkodzony: true });
+  await stub("/_stan", stanZDrugimPunktem);
+  await strona.reload();
+  await naZywo(strona);
+  await strona.locator("#widok button", { hasText: "Przeglądaj" }).first().waitFor({ timeout: 8000 });
+  const kilka = await widok();
+  wynik("kopie: kilka punktów, przyrostowy i uszkodzony", /Przyrostowa/.test(kilka) && /Uszkodzony/.test(kilka) && /Dziś dostępne są 3 punkty z zakresu od/.test(kilka), kilka.slice(0, 600));
+  wynik("kopie: uszkodzonego punktu nie da się zamontować", await strona.locator("tr", { hasText: "Uszkodzony" }).getByRole("button", { name: "Przeglądaj" }).isDisabled());
+  await strona.locator("tr", { hasText: "Przyrostowa" }).getByRole("button", { name: "Przeglądaj" }).click();
+  await strona.locator(".sciezka-plikow").waitFor({ timeout: 8000 });
+  await przejdz(strona, "#/serwer/danaco-nexus/kopie");
+  await strona.locator("#widok .panel-zamontowanej-kopii").waitFor({ timeout: 8000 });
+  const panel = await widok();
+  wynik("kopie: panel zamontowanej kopii mówi o odmontowaniu po bezczynności", /Zamontowana jest kopia z .*przyrostowa.*tylko do odczytu\. Odmontuje się sama po 15 minutach bez czynności/.test(panel), panel.slice(0, 500));
+  wynik("kopie: przy zamontowanej kopii inne punkty są wyłączone (jeden punkt na serwer)", (await strona.locator("tr", { hasText: "Pełna" }).first().getByRole("button", { name: "Przeglądaj" }).isDisabled()) && (await strona.locator("tr", { hasText: "Przyrostowa" }).getByRole("link", { name: "Otwórz" }).count()) === 1);
+
+  await strona.locator("#widok").getByRole("link", { name: "Otwórz w eksploratorze" }).click();
+  await strona.locator(".sciezka-plikow").waitFor({ timeout: 8000 });
+  await stub("/_kopia-wygasla", {});
+  await strona.locator(".pasek-plikow button[aria-label=\"Odśwież\"], .pasek-plikow .przycisk-ikona").first().click();
+  await strona.locator("#widok").getByText("nie jest już zamontowany", { exact: false }).waitFor({ timeout: 8000 });
+  wynik("kopie: po samoczynnym odmontowaniu przeglądanie mówi, że kopia nie jest już zamontowana", true);
+  wynik("kopie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszKopiiBezMiejscaIBezPolaczenia(przegladarka) {
+  const { kontekst, strona, bledy, okno, wiersz, tekstOkna, zamontuj, otworzPrzywracanie } = await przygotujKopie(przegladarka);
+  await stub("/_ustaw", { kopiaBezMiejsca: true });
+  await zamontuj();
+  await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/srv/dane"));
+  await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+  await wiersz("notatki.txt").getByRole("button", { name: "Przywróć notatki.txt" }).click();
+  await okno.getByText("Nie da się ustalić dawnego miejsca", { exact: false }).waitFor({ timeout: 8000 });
+  wynik("kopie: bez ustalonego dawnego miejsca okno prosi o katalog i blokuje przywrócenie", await okno.getByRole("button", { name: "Przywróć", exact: true }).isDisabled() && (await okno.getByRole("button", { name: "Porównaj z obecną wersją" }).isDisabled()));
+  const pole = okno.getByRole("textbox", { name: "Katalog docelowy" });
+  await pole.fill("/srv/dane");
+  await pole.press("Enter");
+  await okno.getByText("W tym miejscu jest teraz plik", { exact: false }).waitFor({ timeout: 8000 });
+  await okno.getByRole("button", { name: "Przywróć i zastąp" }).click();
+  await okno.getByText("Przywrócono", { exact: false }).first().waitFor({ timeout: 10000 });
+  wynik("kopie: katalog wpisany ręcznie jest używany", (await licznik()).przywracania.at(-1).katalog === "/srv/dane");
+  await okno.getByRole("button", { name: "Zamknij" }).last().click();
+  wynik("kopie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+
+  const offline = await otworz(przegladarka);
+  await offline.strona.goto(plik("offline.html", "#/serwer/danaco-nexus/kopie"));
+  await offline.strona.waitForFunction(() => /Bez połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  const tekst = (await offline.strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  wynik("kopie: bez połączenia z usługą lista punktów jest widoczna, a przeglądanie wyłączone", /Punkty przywracania/.test(tekst) && /Dziś dostępny jest 1 punkt/.test(tekst) && (await offline.strona.locator("#widok button", { hasText: "Przeglądaj" }).count()) === 0
+    && /dostępne, gdy strona ma połączenie z usługą diagnostyki/.test(tekst), tekst.slice(0, 500));
+  wynik("kopie (bez połączenia): brak błędów skryptu", offline.bledy.length === 0, JSON.stringify(offline.bledy));
+  await offline.kontekst.close();
+}
+
+async function scenariuszKopiiWTelefonie(przegladarka) {
+  const bezPrzewijaniaStrony = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  for (const szerokosc of [400, 1366]) {
+    const { kontekst, strona, bledy, okno, zamontuj, otworzPrzywracanie, sprawdzAxe } = await przygotujKopie(przegladarka, { szerokosc, dotyk: szerokosc < 800 });
+    const opis = szerokosc + " px";
+    wynik(`kopie (${opis}): strona punktów nie przewija się w poziomie`, await bezPrzewijaniaStrony(strona));
+    wynik(`kopie (${opis}): tabela punktów mieści się w swojej ramce`, await strona.locator('[data-klucz="punkty-kopii-tabela"]').evaluate((r) => r.scrollWidth <= r.clientWidth + 1));
+    await sprawdzAxe(`blok punktów (${opis})`, '[data-klucz="blok|punkty-kopii"]');
+    await zamontuj();
+    await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc"));
+    await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
+    wynik(`kopie (${opis}): podgląd kopii nie przewija strony w poziomie`, await bezPrzewijaniaStrony(strona));
+    const przycisk = strona.getByRole("button", { name: "Przywróć hosts" });
+    await przycisk.scrollIntoViewIfNeeded();
+    const pole = await przycisk.boundingBox();
+    wynik(`kopie (${opis}): przycisk Przywróć jest w obszarze ekranu i ma dość miejsca na dotyk`, pole !== null && pole.x >= 0 && pole.x + pole.width <= szerokosc + 1 && pole.height >= 16, JSON.stringify(pole));
+    await sprawdzAxe(`informacja o kopii (${opis})`, '#widok [data-klucz="kopia|odmontuj"]');
+    await otworzPrzywracanie("hosts");
+    const miary = await okno.evaluate((o) => { const t = o.querySelector(".okno-tresc"); const f = o.querySelector(".okno-stopka"); return { okno: o.scrollWidth <= o.clientWidth, tresc: !t || t.scrollWidth <= t.clientWidth, stopka: !f || f.scrollWidth <= f.clientWidth, szerokosc: o.getBoundingClientRect().width }; });
+    wynik(`kopie (${opis}): okno przywracania mieści się w ekranie`, miary.okno && miary.tresc && miary.stopka && miary.szerokosc <= szerokosc, JSON.stringify(miary));
+    await sprawdzAxe(`okno przywracania (${opis})`, "#okno-przywracania");
+    await okno.getByRole("button", { name: "Porównaj z obecną wersją" }).click();
+    await okno.locator(".roznica").waitFor({ timeout: 8000 });
+    wynik(`kopie (${opis}): porównanie nie rozpycha okna`, await okno.evaluate((o) => o.scrollWidth <= o.clientWidth));
+    await sprawdzAxe(`porównanie wersji (${opis})`, "#okno-przywracania");
+    await okno.getByRole("button", { name: "Zamknij" }).last().click();
+    wynik(`kopie (${opis}): brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy));
+    await kontekst.close();
+  }
+}
+
 /* ---------- Zarządzanie serwerem: konta, zapora, dzienniki, kontenery, witryny, dyski ---------- */
 
 const bezOpisuWWidoku = (strona) => strona.locator("#widok").evaluate((w) => [...w.querySelectorAll("button, select, input")]
@@ -4363,10 +4637,10 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszUprawnien, scenariuszUprawnienWTelefonie, scenariuszWlasciwosci, scenariuszWlasciwosciOperacji, scenariuszWlasciwosciWyjatkow, scenariuszWlasciwosciWTelefonie, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszPorzadkuProcesow, scenariuszOpisuUslugISesji, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszOdwiedzinHierarchii, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci, scenariuszOdwiedzinEksportu, scenariuszNaglowka };
+    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszUprawnien, scenariuszUprawnienWTelefonie, scenariuszWlasciwosci, scenariuszWlasciwosciOperacji, scenariuszWlasciwosciWyjatkow, scenariuszWlasciwosciWTelefonie, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszKopiiPunktow, scenariuszKopiiBledowIWygasniecia, scenariuszKopiiBezMiejscaIBezPolaczenia, scenariuszKopiiWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszPorzadkuProcesow, scenariuszOpisuUslugISesji, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszOdwiedzinHierarchii, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci, scenariuszOdwiedzinEksportu, scenariuszNaglowka };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
-      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, edytor: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0, wlasciwosci: null, rozmiar: null, suma: null, historia: null, opoznienieOperacji: 0, poczta: null, porzadek: "ok", zarzadzanie: "ok", zapora: "ok" });
+      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, edytor: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0, wlasciwosci: null, rozmiar: null, suma: null, historia: null, opoznienieOperacji: 0, kopie: null, opoznienieMontowania: 0, opoznieniePrzywracania: 0, kopiaBezMiejsca: false, poczta: null, porzadek: "ok", zarzadzanie: "ok", zapora: "ok" });
       await stub("/_stan", stanBazowy());
       try {
         await scenariusz(przegladarka);

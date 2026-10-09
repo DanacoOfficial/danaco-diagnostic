@@ -424,7 +424,7 @@ def wykonawca(dalej: Callable[..., dict[str, Any] | None], ustawienia: Ustawieni
             wynik = dalej(operacja, parametry, zasady, wejscie, wyjscie)
             if wynik is not None and operacja in OPERACJE_Z_WYNIKIEM_KOPII:
                 wynik["kopia"] = {"id": wpis["id"], "utworzono": wpis.get("utworzono"), "rodzaj": wpis.get("rodzaj"), "zadanie": wpis.get("zadanie"),
-                                  "katalog": str(miejsca.montaz)}
+                                  "katalog": str(miejsca.montaz), "bezczynnosc_s": BEZCZYNNOSC_S}
             return wynik
 
     return wykonaj
