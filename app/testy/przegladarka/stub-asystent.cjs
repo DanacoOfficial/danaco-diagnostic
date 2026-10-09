@@ -77,7 +77,10 @@ function strumien(zadanie, wynik, naglowki, scenariusz, licznik, cialo) {
     const blok = "\n```akcja\n{\"serwer\":\"danaco-nexus\",\"akcja\":\"restart-uslugi\",\"cel\":{\"jednostka\":\"danaco-caddy.service\"},\"powod\":\"Test.\"}\n```";
     const kawalki = (tekst, od) => { for (let i = 0; i * 80 < tekst.length; i += 1) opoznione(od + i * 3, () => zdarzenie(wynik, { typ: "tekst", t: tekst.slice(i * 80, i * 80 + 80) })); return od + Math.ceil(tekst.length / 80) * 3; };
     opoznione(200, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Czytam plik: /etc/caddy/Caddyfile" }));
-    kawalki(wtracenia[0], 100);
+    // Pierwsze wtrącenie przychodzi w dwóch kawałkach przerwanych po kropce wewnątrz nazwy pliku (nie może to dzielić zdania).
+    const rozcieciePoKropce = wtracenia[0].indexOf("diagnostic.") + "diagnostic.".length;
+    opoznione(100, () => zdarzenie(wynik, { typ: "tekst", t: wtracenia[0].slice(0, rozcieciePoKropce) }));
+    opoznione(110, () => zdarzenie(wynik, { typ: "tekst", t: wtracenia[0].slice(rozcieciePoKropce) }));
     opoznione(260, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam dzienniki: sudo journalctl -u danaco-caddy -n 100" }));
     const po = kawalki(wtracenia[1], 280);
     opoznione(po + 40, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam usługi: systemctl status danaco-caddy" }));

@@ -14779,7 +14779,7 @@ function asystPodzielDlugie(zdanie) {
   return czesci;
 }
 function asystPierwszyKawalek(tekst) {
-  const koniecZdania = /[.!?…](?=["'”)\]]?(\s|$))|\n+/.exec(tekst);
+  const koniecZdania = /[.!?…](?=["'”)\]]?\s)|\n+/.exec(tekst);
   const przecinek = /[,;:–—](?=\s)/g;
   przecinek.lastIndex = 30;
   const kawalek = przecinek.exec(tekst);
@@ -14796,7 +14796,8 @@ function asystWezZdania(tekst, od, koniec) {
     }
   }
   const zdania = [];
-  const granica = /[.!?…](?=["'”)\]]?(\s|$))|\n+/g;
+  // Kropka na końcu odebranego dotąd tekstu nie kończy zdania (następny kawałek może ją kontynuować, np. „danaco-caddy.service”); ostatnie zdanie czytane jest przy końcu tury.
+  const granica = /[.!?…](?=["'”)\]]?\s)|\n+/g;
   granica.lastIndex = od;
   let poczatek = od;
   let oczekujace = "";

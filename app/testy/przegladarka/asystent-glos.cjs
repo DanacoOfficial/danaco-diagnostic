@@ -147,6 +147,7 @@ async function scenariuszPelnejTresciWMowie(przegladarka) {
   wynik("pełna treść: żadne żądanie nie przekracza limitu długości, a nic nie jest ucinane", l.mowa.every((t) => t.length <= 1000) && jednolite(mowa).length === jednolite(panel).length, JSON.stringify({ najdluzsze: Math.max(...l.mowa.map((t) => t.length)) }));
   wynik("pełna treść: kolejność to wtrącenia, potem odpowiedź końcowa", mowa.indexOf("Sprawdzam usługę") < mowa.indexOf("Dziennik pokazuje") && mowa.indexOf("Dziennik pokazuje") < mowa.indexOf("Podsumowanie") && mowa.indexOf("Podsumowanie") < mowa.indexOf("Wykonałem: sudo systemctl restart"));
   wynik("pełna treść: nazwy plików, polecenia i liczby zostają, znaczniki i adresy nie", /danaco_diagnostic\.service/.test(mowa) && /\/etc\/caddy\/Caddyfile/.test(mowa) && /journalctl -u danaco-caddy -n 20 --no-pager/.test(mowa) && /14:05/.test(mowa) && /krok numer 150/.test(mowa) && !/https?:|```|\*\*|akcja|restart-uslugi/.test(mowa) && /link/.test(mowa));
+  wynik("pełna treść: kropka w nazwie pliku na granicy kawałków strumienia nie dzieli zdania", l.mowa.every((t) => !/diagnostic\.$/.test(t)) && l.mowa.some((t) => /danaco_diagnostic\.service/.test(t)), JSON.stringify(l.mowa.slice(0, 3)));
   wynik("pełna treść: wypełniacz nie pada, bo zdania padają od razu", !l.mowa.includes(WYPELNIACZ));
   await zakonczRozmowe(strona);
   await kontekst.close();
