@@ -1,10 +1,8 @@
-"""Proces asystenta uruchamiany na koncie bez uprawnień administratora (przez `systemd-run`): startuje Claude Code w trybie
-nieinteraktywnym i przekazuje jego strumień zdarzeń na standardowe wyjście.
+"""Proces asystenta uruchamiany na koncie z ustawień (przez `systemd-run` i `bash -l`): startuje Code CLI w trybie nieinteraktywnym
+i przekazuje jego strumień zdarzeń na standardowe wyjście.
 
-Parametry to pierwszy wiersz standardowego wejścia, a token wybranego przez usługę konta Claude — drugi; nie ma ich w argumentach
-polecenia, bo argumenty widać w dzienniku systemd i na liście procesów, a w parametrach jest treść rozmowy. Token trafia do
-Claude Code przez potok (`CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR`), więc nie ma go także w zmiennych środowiska procesu.
-Ten moduł nie wczytuje ustawień usługi — ma być uruchamialny przez konto, które ich nie czyta, i nie ma wglądu w katalog z tokenami.
+Parametry to pierwszy wiersz standardowego wejścia, a token wybranego konta Claude — drugi; nie ma ich w argumentach polecenia
+(widać je w dzienniku systemd i na liście procesów), a token trafia do Claude Code przez potok, więc nie ma go też w środowisku.
 """
 
 import json
@@ -12,6 +10,7 @@ import os
 import subprocess
 import sys
 import threading
+from collections.abc import Mapping
 from pathlib import Path
 from typing import IO, Any
 
@@ -21,84 +20,70 @@ MAKS_TOKENU_B = 512
 MAKS_BLEDU_B = 2000
 ZNACZNIK = "danaco"
 
-# Zmienne procesu Claude Code: bez automatycznych aktualizacji, pamięci, plików CLAUDE.md i wtyczek — asystent ma
-# pracować wyłącznie według własnej instrukcji, a nie według instrukcji kont administracyjnych serwera.
-ZMIENNE_CLAUDE = {
-    "DISABLE_AUTOUPDATER": "1",
-    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
-    "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
-    "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
-    "CLAUDE_CODE_DISABLE_FAST_MODE": "1",
-    "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
-    "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
-    "CLAUDE_CODE_DISABLE_CRON": "1",
-    "CLAUDE_CODE_STARTUP_FAILURE_RESULTS": "1",
-    "CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS": "1",
-    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "0",
-    # Hook obowiązku opisu (konfiguracja zarządzana serwera) wymaga przeczytania opisu programu narzędziem MCP, którego asystent
-    # nie ma. Bez katalogu programów hook niczego nie blokuje (tak opisuje to sam hook); zakres poleceń asystenta ogranicza
-    # i tak lista dozwolonych poleceń odczytu, a nie ten hook.
-    "DANACO_KATALOG": "/nieistnieje",
-}
-NARZEDZIA = "Read,Grep,Glob,Bash"
-NARZEDZIA_ZAKAZANE = (
-    "Write", "Edit", "MultiEdit", "NotebookEdit", "WebFetch", "WebSearch", "Task", "Agent", "Skill", "Workflow", "TodoWrite",
-    "AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "PowerShell", "Monitor",
-)
-# Polecenia powłoki dozwolone asystentowi: wyłącznie odczyt stanu systemu. Reszta jest odrzucana w trybie dontAsk.
-POLECENIA_ODCZYTU = (
-    "journalctl:*", "systemctl status:*", "systemctl show:*", "systemctl list-units:*", "systemctl list-timers:*", "systemctl is-active:*",
-    "systemctl is-enabled:*", "systemctl is-failed:*", "df:*", "du:*", "free:*", "uptime:*", "uname:*", "ps:*", "ss:*", "ls:*", "stat:*",
-    "wc:*", "head:*", "tail:*", "cat:*", "grep:*", "jq:*", "date:*", "hostname:*", "id:*", "lsblk:*", "findmnt:*", "ip addr:*",
-    "ip route:*", "ip link:*",
-)
-NARZEDZIA_DOZWOLONE = ("Read", "Grep", "Glob", *(f"Bash({polecenie})" for polecenie in POLECENIA_ODCZYTU))
+# Zmienne procesu Code CLI pochodzą z pliku `zmienne.txt` profilu asystenta (generator danaco-code-cli-config i nakładka asystenta);
+# tu są tylko te, które zależą od uruchomienia: katalogi konfiguracji i projektu oraz deskryptor tokenu.
+PREFIKSY_POMIJANE = ("CLAUDE", "ANTHROPIC", "AI_AGENT")
+NAZWA_PROJEKTU_CLI = "asystent"
+NARZEDZIA = "Read,Edit,Write,Glob,Grep,Bash,WebSearch,ToolSearch"
 
 
-def katalogi_robocze(korzen: Path) -> dict[str, Path]:
-    uklad = {"konfiguracja": korzen / "claude", "dom": korzen / "dom", "tmp": korzen / "tmp"}
+def zmienne_z_pliku(plik: Path) -> dict[str, str]:
+    """Zmienne z wierszy `NAZWA=wartość` pliku `zmienne.txt`; wartości w nawiasach ostrych (`<…>`) to miejsca, które ustawia uruchomienie."""
+    wynik = {}
+    for wiersz in plik.read_text(encoding="utf-8").splitlines():
+        nazwa, rowna, wartosc = wiersz.strip().partition("=")
+        if rowna and nazwa and not wartosc.startswith("<"):
+            wynik[nazwa] = wartosc
+    return wynik
+
+
+def katalogi_robocze(korzen: Path, konfiguracja: Path) -> dict[str, Path]:
+    uklad = {"konfiguracja": konfiguracja, "dom": korzen / "dom"}
     for katalog in uklad.values():
         katalog.mkdir(parents=True, exist_ok=True, mode=0o700)
     return uklad
 
 
 def polecenie_claude(parametry: dict[str, Any]) -> list[str]:
-    """Wiersz polecenia Claude Code; treść pytania idzie przez standardowe wejście, instrukcja i ustawienia przez pliki."""
+    """Wiersz polecenia Code CLI według profilu asystenta (`flagi.txt`); treść pytania idzie standardowym wejściem, instrukcja i ustawienia plikami."""
     polecenie = [
         str(parametry["claude"]), "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
         "--model", str(parametry["model"]),
-        "--system-prompt-file", str(parametry["instrukcja"]),
-        "--settings", str(parametry["ustawienia"]),
         "--setting-sources", "",
-        "--strict-mcp-config",
+        "--settings", str(parametry["ustawienia"]),
         "--tools", NARZEDZIA,
-        "--allowed-tools", *NARZEDZIA_DOZWOLONE,
-        "--disallowed-tools", *NARZEDZIA_ZAKAZANE,
-        "--permission-mode", "dontAsk",
+        "--permission-mode", "bypassPermissions",
         "--permission-prompts", "none",
+        "--disable-slash-commands",
+        "--system-prompt-file", str(parametry["instrukcja"]),
+        "--system-prompt-snapshot", "off",
         "--max-turns", str(int(parametry["maks_krokow"])),
     ]
+    if parametry.get("mcp"):
+        polecenie += ["--mcp-config", str(parametry["mcp"])]
+    polecenie.append("--strict-mcp-config")
     if parametry.get("wysilek"):
         polecenie += ["--effort", str(parametry["wysilek"])]
     polecenie += ["--resume" if parametry.get("wznow") else "--session-id", str(parametry["sesja"])]
     return polecenie
 
 
-def srodowisko_claude(katalogi: dict[str, Path], deskryptor: int) -> dict[str, str]:
-    """Zmienne procesu Claude Code: tylko to, co potrzebne; katalog konfiguracji i dom są w katalogu roboczym asystenta."""
-    srodowisko = {
-        "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+def srodowisko_claude(katalogi: dict[str, Path], deskryptor: int, zmienne: Mapping[str, str], bazowe: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Środowisko logowania konta bez zmiennych Claude rodzica, zmienne profilu asystenta i zmienne uruchomienia.
+
+    `HOME` zostaje domem konta (konfiguracja SSH); konfiguracja Code CLI ma własny, trwały katalog (`CLAUDE_CONFIG_DIR` z `CLAUDE_CODE_PROJECT_DIR_NAME`)."""
+    srodowisko = {nazwa: wartosc for nazwa, wartosc in (os.environ if bazowe is None else bazowe).items() if not nazwa.startswith(PREFIKSY_POMIJANE)}
+    srodowisko.update(zmienne)
+    srodowisko.update({
         "LANG": "pl_PL.UTF-8",
-        "LC_ALL": "pl_PL.UTF-8",
-        "HOME": str(katalogi["dom"]),
-        "TMPDIR": str(katalogi["tmp"]),
         "CLAUDE_CONFIG_DIR": str(katalogi["konfiguracja"]),
+        "CLAUDE_CODE_PROJECT_DIR_NAME": NAZWA_PROJEKTU_CLI,
         "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR": str(deskryptor),
         "SYSTEMD_COLORS": "0",
         "SYSTEMD_PAGER": "",
         "NO_COLOR": "1",
-        **ZMIENNE_CLAUDE,
-    }
+    })
+    srodowisko.pop("LC_ALL", None)
     return srodowisko
 
 
@@ -109,7 +94,7 @@ def zdarzenie(wyjscie: IO[str], **pola: Any) -> None:
 
 def uruchom(parametry: dict[str, Any], token: str, wyjscie: IO[str], uruchamiacz: Any = subprocess.Popen) -> int:
     """Uruchamia Claude Code z tokenem w potoku i przekazuje wiersze jego strumienia; zwraca kod wyjścia Claude Code."""
-    katalogi = katalogi_robocze(Path(parametry["katalog_roboczy"]))
+    katalogi = katalogi_robocze(Path(parametry["katalog_roboczy"]), Path(parametry["konfiguracja"]))
     odczyt, zapis = os.pipe()
     try:
         # Token mieści się w buforze potoku, więc zapis nie czeka na czytelnika.
@@ -119,7 +104,7 @@ def uruchom(parametry: dict[str, Any], token: str, wyjscie: IO[str], uruchamiacz
     try:
         proces = uruchamiacz(
             polecenie_claude(parametry), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-            env=srodowisko_claude(katalogi, odczyt), cwd=katalogi["dom"], pass_fds=(odczyt,), close_fds=True,
+            env=srodowisko_claude(katalogi, odczyt, zmienne_z_pliku(Path(parametry["zmienne"]))), cwd=katalogi["dom"], pass_fds=(odczyt,), close_fds=True,
         )
     except OSError as blad:
         zdarzenie(wyjscie, rodzaj="nie-uruchomiono", opis=blad.strerror or "błąd uruchomienia")
@@ -153,7 +138,7 @@ def main(wejscie: IO[bytes] | None = None, wyjscie: IO[str] | None = None) -> in
         token = wejscie.readline(MAKS_TOKENU_B).decode("utf-8").strip()
         if not isinstance(parametry, dict) or not token:
             raise ValueError("brak parametrów albo tokenu")
-        for pole in ("katalog_roboczy", "claude", "model", "instrukcja", "ustawienia", "sesja", "maks_krokow", "prompt"):
+        for pole in ("katalog_roboczy", "konfiguracja", "claude", "model", "instrukcja", "ustawienia", "zmienne", "sesja", "maks_krokow", "prompt"):
             if pole not in parametry:
                 raise KeyError(pole)
     except (ValueError, KeyError, TypeError):

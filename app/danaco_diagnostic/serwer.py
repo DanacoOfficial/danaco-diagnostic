@@ -22,6 +22,7 @@ from . import WERSJA_KONTRAKTU, wersja_programu
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
 from . import archiwum_zip, asystent, historia_sciezki, kopiowanie, wlasciwosci
+from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
 from .pliki_serwerow import LIMIT_OPERACJI_S, zamknij_wyjscia
@@ -38,6 +39,9 @@ MAKS_TRESC_ASYSTENTA_B = 60 * 1000
 # Wpisanie do terminala: do 32 KiB bajtów w base64 w JSON, czyli poniżej 64 KB bramy Caddy.
 MAKS_TRESC_TERMINALA_B = 60 * 1000
 MAKS_NAGRANIA_ASYSTENTA_B = asystent.MAKS_NAGRANIA_B
+# Plik dołączony do rozmowy z asystentem: do 5 MB; trasa wymaga w bramie Caddy osobnego limitu treści (jak nagranie), bo pozostałe mają 64 KB.
+MAKS_ZALACZNIKA_ASYSTENTA_B = MAKS_ZALACZNIKA_B
+MAKS_ODRZUCANEJ_TRESCI_B = 3 * MAKS_ZALACZNIKA_B
 LIMIT_WYSYLANIA_S = 600
 LIMIT_SZUKANIA_S = 60
 LIMIT_KOSZA_S = 60
@@ -162,6 +166,9 @@ STATUSY_BLEDOW = {
     "mowa-wylaczona": HTTPStatus.SERVICE_UNAVAILABLE,
     "mowa-zajeta": HTTPStatus.CONFLICT,
     "mowa-blad": HTTPStatus.BAD_GATEWAY,
+    "zalacznik-niedozwolony": HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+    "zalacznik-za-duzy": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+    "zalacznik-limit": HTTPStatus.TOO_MANY_REQUESTS,
     "serwer-wylaczony": HTTPStatus.CONFLICT,
     "terminal-limit": HTTPStatus.TOO_MANY_REQUESTS,
     "terminal-nieznany": HTTPStatus.NOT_FOUND,
@@ -870,15 +877,50 @@ class Obsluga(BaseHTTPRequestHandler):
         dlugosc = self.headers.get("Content-Length", "")
         if not _liczba_ascii(dlugosc) or not 0 < int(dlugosc) <= MAKS_NAGRANIA_ASYSTENTA_B:
             raise BladAkcji("zle-zadanie", "Nagranie jest puste albo za długie.")
-        self._json({"ok": True, "tekst": self.usluga.asystent.rozpoznaj(self.rfile.read(int(dlugosc)))})
+        tekst, silnik = self.usluga.asystent.mowa.rozpoznaj(self.rfile.read(int(dlugosc)))
+        self._json({"ok": True, "tekst": tekst, "silnik": silnik})
+
+    def _odrzuc_tresc(self, dlugosc: int) -> None:
+        """Czyta i porzuca treść odrzuconego żądania, żeby klient dostał odpowiedź 413, a nie zerwanie połączenia przy dalszym wysyłaniu; przy bardzo dużej treści zamyka połączenie."""
+        do_odczytu = min(dlugosc, MAKS_ODRZUCANEJ_TRESCI_B)
+        while do_odczytu > 0:
+            kawalek = self.rfile.read(min(do_odczytu, 65536))
+            if not kawalek:
+                break
+            do_odczytu -= len(kawalek)
+        if dlugosc > MAKS_ODRZUCANEJ_TRESCI_B:
+            self.close_connection = True
+
+    def _asystent_plik(self) -> None:
+        """Plik dołączony do rozmowy (treść żądania to bajty pliku; nazwa i rozmowa w adresie): zapis w katalogu roboczym rozmowy."""
+        self._sprawdz_zrodlo_post()
+        self._wymagaj_sesji(aktywnosc=True)
+        dlugosc = self.headers.get("Content-Length", "")
+        if not _liczba_ascii(dlugosc) or not 0 < int(dlugosc) <= MAKS_ZALACZNIKA_ASYSTENTA_B:
+            za_duzy = _liczba_ascii(dlugosc) and int(dlugosc) > 0
+            if za_duzy:
+                self._odrzuc_tresc(int(dlugosc))
+            raise BladAkcji("zalacznik-za-duzy" if za_duzy else "zle-zadanie", "Plik jest pusty albo za duży.")
+        parametry = parse_qs(urlsplit(self.path).query)
+        nazwa, rozmowa = (parametry.get("nazwa") or [""])[0], (parametry.get("rozmowa") or [""])[0] or None
+        if not nazwa or (rozmowa is not None and not asystent.WZOR_ROZMOWY.match(rozmowa)):
+            raise BladAkcji("zle-zadanie", "Brakuje nazwy pliku albo identyfikator rozmowy jest niepoprawny.")
+        self._json({"ok": True, **self.usluga.asystent.dodaj_zalacznik(rozmowa, nazwa, self.rfile.read(int(dlugosc)))})
 
     def _asystent_mowa(self) -> None:
         zadanie = self._zadanie_akcji("asystent", MAKS_TRESC_ASYSTENTA_B)
         self._wymagaj_sesji(aktywnosc=True)
-        tekst = zadanie.get("tekst")
+        tekst, glos, tempo = zadanie.get("tekst"), zadanie.get("glos", ""), zadanie.get("tempo", 1.0)
         if not isinstance(tekst, str):
             raise BladAkcji("zle-zadanie", "Brakuje tekstu do przeczytania.")
-        self._wyslij(HTTPStatus.OK, self.usluga.asystent.syntezuj(tekst), "audio/wav")
+        if not isinstance(glos, str) or isinstance(tempo, bool) or not isinstance(tempo, (int, float)) or not 0.5 <= tempo <= 2.0:
+            raise BladAkcji("zle-zadanie", "Głos albo tempo mowy jest niepoprawne.")
+        dzwiek, typ = self.usluga.asystent.mowa.syntezuj(tekst, glos, float(tempo))
+        self._wyslij(HTTPStatus.OK, dzwiek, typ)
+
+    def _asystent_glosy(self) -> None:
+        self._wymagaj_sesji(aktywnosc=False)
+        self._json({"ok": True, **self.usluga.asystent.mowa.konfiguracja()})
 
     # --- terminal w przeglądarce -------------------------------------------------------------------
 
@@ -1112,6 +1154,8 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/asystent/zapytanie"): self._asystent_zapytanie,
             ("POST", "/api/asystent/zatrzymaj"): self._asystent_zatrzymaj,
             ("POST", "/api/asystent/rozpoznaj"): self._asystent_rozpoznaj,
+            ("POST", "/api/asystent/plik"): self._asystent_plik,
+            ("GET", "/api/asystent/glosy"): self._asystent_glosy,
             ("POST", "/api/asystent/mowa"): self._asystent_mowa,
             ("POST", "/api/terminal/otworz"): self._terminal_otworz,
             ("POST", "/api/terminal/wyjscie"): self._terminal_wyjscie,

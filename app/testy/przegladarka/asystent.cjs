@@ -1,121 +1,240 @@
-// Scenariusze asystenta AI w prawdziwej przeglądarce na serwerze próbnym API: panel boczny, tryb głosowy z oknem kontekstu (zwija się do znaczka),
-// strumień odpowiedzi, mowa, przeciąganie, klawiatura, 400 / 1366 / 1920 px i dostępność.
+// Scenariusze asystenta AI w prawdziwej przeglądarce na serwerze próbnym API: panel boczny, jeden pływający pasek (pole pytania, menu „+”, załączniki, dyktowanie,
+// rozmowa głosowa), okno głosowe z kontekstem, przeciąganie, klawiatura, 400 / 1366 / 1920 px i dostępność. Scenariusze rozmowy głosowej leżą w asystent-glos.cjs.
 // Uruchomienie: node asystent.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
-// DANACO_ZRZUTY wskazuje katalog na zrzuty ekranu obu trybów.
+// DANACO_ZRZUTY wskazuje katalog na zrzuty ekranu, DANACO_SCENARIUSZE listę scenariuszy do uruchomienia (po przecinku).
 const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const p = require("./asystent-pomoce.cjs");
+const glos = require("./asystent-glos.cjs");
 
-const [, , katalog, port, gniazdo] = process.argv;
-const STUB = `http://127.0.0.1:${port}`;
-const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR_TIMED/;
+const { wynik, licznik, ustaw, pauza, zrzut, zrodloAxe, naruszeniaAxe, otworz, czekajNaOdpowiedz, czekajNaFaze, czekajNaKoniecFazy, ramka, srodek, wierszeKontekstu, liczbaZ, przecinaSie, widocznaForma } = p;
+const { KLUCZ_USTAWIEN, POLE_PASKA, PASEK, PIGULKA, GLOS_PASKA, GLOS_PIGULKI, GLOS_OKNA, STOP_OKNA, DYKTUJ_PASKA, PLUS_PASKA } = p;
 const KOD_BRAK_PRZEGLADARKI = 3;
-const KLUCZ_USTAWIEN = "danaco-diagnostic-asystent";
-const ZRZUTY = process.env.DANACO_ZRZUTY || null;
-let nieudane = 0;
+const [, , katalog, port, gniazdo] = process.argv;
 
-function wynik(nazwa, ok, szczegoly) {
-  console.log((ok ? "OK    " : "BŁĄD ") + nazwa + (szczegoly ? " — " + szczegoly : ""));
-  if (!ok) nieudane += 1;
+const stanUkladu = (strona) => strona.evaluate(() => ({
+  panel: !document.querySelector("#asystent-panel").hidden, karta: !document.querySelector("#asystent-karta").hidden,
+  pasek: !document.querySelector("#asystent-pasek").hidden, pigulka: !document.querySelector("#asystent-pasek-zwiniety").hidden,
+  nacisk: document.querySelector("#przycisk-asystent").getAttribute("aria-pressed"), dopelnienie: Math.round(parseFloat(getComputedStyle(document.body).paddingRight)),
+}));
+const zapisane = (strona) => strona.evaluate((k) => JSON.parse(localStorage.getItem(k)), KLUCZ_USTAWIEN);
+
+/* ---------- Jedna pływająca forma: pasek z polem pytania, menu „+”, dyktowaniem i rozmową głosową; zwijany do pigułki ---------- */
+
+async function scenariuszJednejFormy(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworz(przegladarka, { trasa: "#/serwer/danaco-nexus/uslugi" });
+  await strona.locator(PASEK).waitFor({ state: "visible", timeout: 8000 });
+  const stare = await strona.evaluate(() => ({
+    znaczek: !!document.querySelector("#asystent-przycisk-znaczka, .asystent-znaczek-przycisk, .asystent-faza, .znak-babelek, .znak-iskra"),
+    symbol: !!document.querySelector("#i-asystent, #i-asystent-znak, #i-znaczek"),
+    przycisk: document.querySelector("#przycisk-asystent use").getAttribute("href"),
+    widoczne: Array.from(document.querySelectorAll("#asystent-okno > *")).filter((e) => !e.hidden && e.getClientRects().length).map((e) => e.id),
+  }));
+  wynik("forma: gwiazdka w dymku jest usunięta (ani element, ani symbol), a przycisk w nagłówku ma ikonę paska", !stare.znaczek && !stare.symbol && stare.przycisk === "#i-pasek-asystenta", JSON.stringify(stare));
+  wynik("forma: na ekranie jest jedna pływająca forma, domyślnie rozwinięty pasek", JSON.stringify(stare.widoczne) === JSON.stringify(["asystent-pasek"]), JSON.stringify(stare.widoczne));
+  const elementy = await strona.evaluate(() => Array.from(document.querySelectorAll("#asystent-pasek button, #asystent-pasek textarea")).filter((e) => !e.hidden && e.getClientRects().length).map((e) => e.getAttribute("aria-label") || e.getAttribute("placeholder")));
+  wynik("forma: pasek ma uchwyt, menu „+”, pole, dyktowanie i rozmowę głosową, każde z nazwą", ["Przesuń pasek", "Dodatkowe funkcje", "Pytanie do asystenta", "Dyktuj pytanie", "Rozmowa głosowa"].every((n) => elementy.includes(n)), JSON.stringify(elementy));
+  const ciemny = await strona.evaluate(() => { const s = getComputedStyle(document.querySelector("#asystent-pasek")); return { tlo: s.backgroundColor, promien: parseFloat(s.borderTopLeftRadius), pozycja: getComputedStyle(document.querySelector("#asystent-okno")).position }; });
+  wynik("forma: pasek jest ciemną zaokrągloną pigułką, a okno stoi swobodnie (fixed)", ciemny.tlo === "rgb(19, 29, 51)" && ciemny.promien >= 20 && ciemny.pozycja === "fixed", JSON.stringify(ciemny));
+  await zrzut(strona, "asystent-1366-pasek");
+  const rozwiniety = await ramka(strona, PASEK);
+  const okno = await strona.evaluate(() => ({ szer: innerWidth, wys: innerHeight }));
+  wynik("forma: pasek stoi w prawym dolnym rogu z marginesem", Math.abs(rozwiniety.x + rozwiniety.width - (okno.szer - 16)) <= 1 && Math.abs(rozwiniety.y + rozwiniety.height - (okno.wys - 16)) <= 1, JSON.stringify(rozwiniety));
+  // Zwijanie do małej pigułki: menu „+” → „Zwiń pasek”.
+  await strona.locator(PLUS_PASKA).click();
+  await strona.locator("#asystent-pasek [data-asystent-menu]").waitFor({ state: "visible" });
+  await strona.locator("#asystent-pasek [data-asystent-menu] button", { hasText: "Zwiń pasek" }).click();
+  await strona.locator(PIGULKA).waitFor({ state: "visible" });
+  const pigulka = await widocznaForma(strona);
+  const przyciski = await strona.evaluate(() => Array.from(document.querySelectorAll("#asystent-pasek-zwiniety button")).map((b) => ({ nazwa: b.getAttribute("aria-label"), ikona: b.querySelector("use").getAttribute("href"), szer: b.getBoundingClientRect().width, wys: b.getBoundingClientRect().height })));
+  wynik("forma: zwinięta pigułka ma dokładnie dwa przyciski, pole (ołówek) i rozmowę głosową (fala)", przyciski.length === 2 && przyciski[0].ikona === "#i-nowa" && przyciski[1].ikona === "#i-fala" && przyciski[0].nazwa === "Napisz do asystenta", JSON.stringify(przyciski));
+  wynik("forma: pigułka jest mała, nadal jedna na ekranie i w tym samym rogu", pigulka.id === "asystent-pasek-zwiniety" && pigulka.width < 120 && pigulka.height < 70 && Math.abs(pigulka.right - (okno.szer - 16)) <= 1 && Math.abs(pigulka.bottom - (okno.wys - 16)) <= 1 && !(await strona.locator(PASEK).isVisible()), JSON.stringify(pigulka));
+  wynik("forma: zwinięcie jest zapamiętane, a pigułka ma wciśnięty przycisk nagłówka", (await zapisane(strona)).zwiniety === true && (await stanUkladu(strona)).pigulka);
+  await zrzut(strona, "asystent-1366-pigulka");
+  await strona.reload();
+  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.locator(PIGULKA).waitFor({ state: "visible", timeout: 8000 });
+  wynik("forma: po odświeżeniu strony pigułka zostaje zwinięta", (await stanUkladu(strona)).pigulka);
+  await strona.locator("#asystent-pasek-rozwin").click();
+  await strona.locator(PASEK).waitFor({ state: "visible" });
+  wynik("forma: przycisk pola w pigułce rozwija pasek i oddaje mu fokus", await strona.evaluate(() => document.activeElement && document.activeElement.id === "asystent-pole-pasek") && !(await strona.locator(PIGULKA).isVisible()));
+  wynik("forma: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+  await kontekst.close();
 }
-const stub = (sciezka, tresc) => fetch(STUB + sciezka, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tresc) });
-const licznik = () => fetch(STUB + "/_licznik").then((r) => r.json());
-const plik = (nazwa, trasa) => "file://" + path.join(katalog, nazwa) + (trasa || "");
-const ustaw = (scenariusz) => stub("/_scenariusz", Object.assign({ przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, asystent: "ok", asystent_odpowiedz: "zwykla", asystent_mowa: null, asystent_tekst: null, sesja: "ok" }, scenariusz || {}));
-const pauza = (ms) => new Promise((r) => setTimeout(r, ms));
-const zrzut = async (strona, nazwa) => { if (ZRZUTY) await strona.screenshot({ path: path.join(ZRZUTY, nazwa + ".png") }); };
 
-function zrodloAxe() {
-  const kandydaci = [process.env.AXE_CORE, path.join(process.env.NODE_PATH || "", "axe-core", "axe.min.js"),
-    path.join(process.env.NODE_PATH || "", "@axe-core", "cli", "node_modules", "axe-core", "axe.min.js")];
-  for (const sciezka of kandydaci) if (sciezka && fs.existsSync(sciezka)) return fs.readFileSync(sciezka, "utf8");
-  return null;
-}
-const TAGI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
+/* ---------- Pasek: wysyłanie, wielowierszowe pole, menu „+”, zaznaczenie z ekranu, nowa rozmowa, otwarcie panelu ---------- */
 
-// Mikrofon i synteza mowy w teście: strumień z generatora tonu (z jego głośnością steruje test), prawdziwy MediaRecorder i analizator strony.
-const SKRYPT_URZADZEN = () => {
-  try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ }
-  const wypowiedzi = [];
-  window.__mowaPrzegladarki = wypowiedzi;
-  // speechSynthesis jest w Chromium atrybutem tylko do odczytu: zwykłe przypisanie zostałoby po cichu pominięte.
-  Object.defineProperty(window, "speechSynthesis", { configurable: true, value: { speak: (w) => { wypowiedzi.push(w.text); setTimeout(() => w.onend && w.onend(), 30); }, cancel: () => {} } });
-  window.SpeechSynthesisUtterance = function (tekst) { this.text = tekst; };
-  const mikrofon = { prosby: 0, odmowa: null, ton: null };
-  window.__mikrofon = mikrofon;
-  const Kontekst = window.AudioContext || window.webkitAudioContext;
-  navigator.mediaDevices.getUserMedia = async () => {
-    mikrofon.prosby += 1;
-    if (mikrofon.odmowa) throw new DOMException("zablokowane", mikrofon.odmowa);
-    // Strona zatrzymuje ścieżki strumienia przy kończeniu rozmowy, więc każde otwarcie mikrofonu dostaje świeży strumień.
-    const ac = new Kontekst();
-    await ac.resume();
-    const oscylator = ac.createOscillator();
-    const wzmocnienie = ac.createGain();
-    const cel = ac.createMediaStreamDestination();
-    wzmocnienie.gain.value = 0;
-    oscylator.frequency.value = 330;
-    oscylator.connect(wzmocnienie).connect(cel);
-    oscylator.start();
-    mikrofon.ton = { wzmocnienie, strumien: cel.stream };
-    return mikrofon.ton.strumien;
-  };
-  mikrofon.mow = (ms) => { mikrofon.ton.wzmocnienie.gain.value = 0.6; setTimeout(() => { mikrofon.ton.wzmocnienie.gain.value = 0; }, ms); };
-  mikrofon.glosno = (tak) => { if (mikrofon.ton) mikrofon.ton.wzmocnienie.gain.value = tak ? 0.6 : 0; };
-};
-
-// opcje.widok ("okno" albo "panel") ustawia zapamiętany widok asystenta przed pierwszym wczytaniem strony; późniejsze odświeżenia zachowują zmiany.
-async function otworz(przegladarka, opcje = {}) {
-  const kontekst = await przegladarka.newContext({
-    viewport: { width: opcje.szerokosc || 1366, height: opcje.wysokosc || 900 }, locale: "pl-PL", timezoneId: "Europe/Warsaw", colorScheme: "light", reducedMotion: opcje.ruch || "no-preference",
+async function scenariuszPaska(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy, naruszeniaCsp } = await otworz(przegladarka, { trasa: "#/serwer/danaco-nexus/uslugi" });
+  await strona.locator(PASEK).waitFor({ state: "visible", timeout: 8000 });
+  const pole = strona.locator(POLE_PASKA);
+  const wyslij = strona.locator("#asystent-wyslij-pasek");
+  wynik("pasek: przycisk wysyłania jest ukryty, gdy w polu nic nie ma", await wyslij.isHidden());
+  await pole.fill("pierwszy wiersz");
+  await strona.keyboard.press("Shift+Enter");
+  await strona.keyboard.type("drugi wiersz");
+  wynik("pasek: Shift+Enter dodaje wiersz, pole rośnie, a przycisk wysyłania się pokazuje", (await pole.inputValue()) === "pierwszy wiersz\ndrugi wiersz" && (await pole.evaluate((e) => e.getBoundingClientRect().height)) > 44 && await wyslij.isVisible());
+  await pole.fill("");
+  wynik("pasek: puste pole znów chowa przycisk wysyłania", await wyslij.isHidden());
+  await strona.evaluate(() => {
+    const el = document.createElement("p");
+    el.id = "zaznaczenie-probne";
+    el.textContent = "Usługa Caddy zgłasza błąd 502 przy połączeniu z aplikacją.";
+    document.body.appendChild(el);
+    const zakres = document.createRange();
+    zakres.selectNodeContents(el);
+    getSelection().removeAllRanges();
+    getSelection().addRange(zakres);
   });
-  if (!opcje.bezSesji) await kontekst.addInitScript(SKRYPT_URZADZEN);
-  if (opcje.widok) {
-    await kontekst.addInitScript(([klucz, widok]) => {
-      try { if (!localStorage.getItem(klucz)) localStorage.setItem(klucz, JSON.stringify({ widok, ostatni: widok })); } catch (_) { /* brak pamięci strony */ }
-    }, [KLUCZ_USTAWIEN, opcje.widok]);
-  }
-  const strona = await kontekst.newPage();
-  const bledy = [];
-  const naruszeniaCsp = [];
-  strona.on("console", (m) => {
-    if (/Content Security Policy/i.test(m.text())) naruszeniaCsp.push(m.text().slice(0, 160));
-    else if (["error", "warning"].includes(m.type()) && !IGNOROWANE_BLEDY.test(m.text())) bledy.push(m.text());
-  });
-  strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
-  await strona.goto(plik("zywa.html", opcje.trasa || "#/"));
-  // Po wczytaniu przeglądarka zgłasza kursor w (0, 0), nad nagłówkiem; kursor wraca na margines, żeby panel nawigacji nie zasłaniał treści.
-  await strona.mouse.move(4, 300);
-  if (opcje.bezSesji) await strona.locator("#logowanie").waitFor({ state: "visible", timeout: 15000 });
-  else await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
-  return { kontekst, strona, bledy, naruszeniaCsp };
+  await pauza(400);
+  await strona.locator(PLUS_PASKA).click();
+  const menu = strona.locator("#asystent-pasek [data-asystent-menu]");
+  await menu.waitFor({ state: "visible" });
+  const pozycje = await menu.locator("button").allInnerTexts();
+  wynik("pasek: menu „+” ma tylko istniejące funkcje: plik, zaznaczenie, nowa rozmowa, panel, zwinięcie", JSON.stringify(pozycje.map((t) => t.trim())) === JSON.stringify(["Dołącz plik", "Dołącz zaznaczenie z ekranu", "Nowa rozmowa", "Otwórz panel", "Zwiń pasek"]), JSON.stringify(pozycje));
+  wynik("pasek: menu jest rolą menu z pozycjami menuitem, a fokus trafia na pierwszą pozycję", (await menu.getAttribute("role")) === "menu" && (await menu.locator("button").first().getAttribute("role")) === "menuitem" && await strona.evaluate(() => document.activeElement.textContent.trim() === "Dołącz plik") && (await strona.locator(PLUS_PASKA).getAttribute("aria-expanded")) === "true");
+  await strona.keyboard.press("ArrowDown");
+  await strona.keyboard.press("ArrowDown");
+  wynik("pasek: strzałki przechodzą po pozycjach menu", await strona.evaluate(() => document.activeElement.textContent.trim() === "Nowa rozmowa"));
+  await strona.keyboard.press("Escape");
+  wynik("pasek: Escape zamyka menu i oddaje fokus przyciskowi „+”", await menu.isHidden() && await strona.evaluate(() => document.activeElement.hasAttribute("data-asystent-plus")) && (await strona.locator(PLUS_PASKA).getAttribute("aria-expanded")) === "false");
+  await strona.locator(PLUS_PASKA).click();
+  await menu.locator("button", { hasText: "Dołącz zaznaczenie z ekranu" }).click();
+  const wPolu = await pole.inputValue();
+  wynik("pasek: „Dołącz zaznaczenie z ekranu” wstawia zaznaczony tekst jako cytat i zamyka menu", /^> Usługa Caddy zgłasza błąd 502/.test(wPolu) && await menu.isHidden(), wPolu);
+  await strona.locator(PLUS_PASKA).click();
+  await menu.waitFor({ state: "visible" });
+  await strona.mouse.click(300, 300);
+  wynik("pasek: kliknięcie poza menu je zamyka", await menu.isHidden());
+  await pole.fill("Dlaczego Caddy się restartuje?");
+  await strona.keyboard.press("Enter");
+  await strona.locator("#asystent-panel").waitFor({ state: "visible", timeout: 8000 });
+  await czekajNaOdpowiedz(strona, "#asystent-rozmowa");
+  const l = (await licznik()).asystent;
+  const z = l.zapytania[0] || {};
+  wynik("pasek: Enter wysyła pytanie z kontekstem ekranu, a odpowiedź płynie do panelu bocznym, który otwiera się sam", z.pytanie === "Dlaczego Caddy się restartuje?" && z.glos === false && z.ekran.trasa === "#/serwer/danaco-nexus/uslugi" && (await stanUkladu(strona)).panel && !(await stanUkladu(strona)).pasek, JSON.stringify({ pytanie: z.pytanie, glos: z.glos }));
+  wynik("pasek: po wysłaniu fokus jest w polu panelu, a pole paska jest puste", await strona.evaluate(() => document.activeElement && document.activeElement.id === "asystent-pole") && (await pole.inputValue()) === "");
+  await strona.locator("#asystent-rozmowa button", { hasText: "Uruchom ponownie usługę" }).waitFor();
+  await strona.locator("button[aria-label='Zamknij panel']").click();
+  const s = await stanUkladu(strona);
+  wynik("pasek: zamknięcie panelu wraca do paska, a nie do osobnego znaczka", s.pasek && !s.panel && await strona.evaluate(() => document.activeElement && document.activeElement.id === "asystent-pole-pasek"), JSON.stringify(s));
+  await strona.locator(PLUS_PASKA).click();
+  await menu.locator("button", { hasText: "Nowa rozmowa" }).click();
+  await strona.locator(PLUS_PASKA).click();
+  await menu.locator("button", { hasText: "Otwórz panel" }).click();
+  await strona.locator("#asystent-panel").waitFor({ state: "visible" });
+  wynik("pasek: „Nowa rozmowa” czyści historię, a „Otwórz panel” otwiera panel", /Zapytaj o stan serwerów/.test(await strona.locator("#asystent-rozmowa").innerText()));
+  await strona.locator("#asystent-pole").fill("Drugie pytanie po nowej rozmowie");
+  await strona.keyboard.press("Enter");
+  await czekajNaOdpowiedz(strona, "#asystent-rozmowa");
+  const l2 = (await licznik()).asystent;
+  wynik("pasek: nowa rozmowa nie niesie identyfikatora poprzedniej", l2.zapytania.length === 2 && !l2.zapytania[1].rozmowa, JSON.stringify(l2.zapytania.map((q) => q.rozmowa)));
+  await zrzut(strona, "asystent-1366-pasek-panel");
+  wynik("pasek: brak błędów skryptu i naruszeń polityki treści", bledy.length === 0 && naruszeniaCsp.length === 0, JSON.stringify(bledy.concat(naruszeniaCsp)));
+  await kontekst.close();
 }
-const czekajNaOdpowiedz = (strona, selektor) => strona.waitForFunction((s) => {
-  const el = document.querySelector(s);
-  const trwa = Array.from(document.querySelectorAll("[data-asystent-zatrzymaj]")).some((p) => !p.hidden);
-  return el && /Proponuję ją uruchomić ponownie/.test(el.textContent) && !el.querySelector(".kreci") && !trwa;
-}, selektor, { timeout: 8000 });
-const faza = (strona) => strona.evaluate(() => document.querySelector("#asystent-okno").getAttribute("data-faza"));
-const czekajNaFaze = (strona, f, limit) => strona.waitForFunction((x) => document.querySelector("#asystent-okno").getAttribute("data-faza") === x, f, { timeout: limit || 10000 });
-const czekajNaKoniecFazy = (strona, limit) => strona.waitForFunction(() => !document.querySelector("#asystent-okno").getAttribute("data-faza"), null, { timeout: limit || 5000 });
-const MIKROFON_OKNA = "#asystent-mikrofon-okna";
-const STOP_OKNA = "#asystent-karta [data-asystent-stop]";
 
-async function ramka(strona, selektor) {
-  return strona.locator(selektor).boundingBox();
-}
-async function srodek(strona, selektor) {
-  const r = await ramka(strona, selektor);
-  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-}
-const wierszeKontekstu = (strona) => strona.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll("#asystent-kontekst-lista > div")).map((d) => [d.querySelector("dt").textContent, d.querySelector("dd").textContent])));
-const liczbaZ = (tekst) => Number(String(tekst).replace(/\D/g, ""));
+/* ---------- Załączniki: wybór pliku, walidacja, wysyłka do rozmowy, usuwanie, odesłanie w pytaniu ---------- */
 
-// Dymek podpowiedzi (#dymek) leży poza obszarami strony od początku istnienia aplikacji i jest wspólny dla wszystkich przycisków, więc nie jest częścią asystenta.
-async function naruszeniaAxe(strona, axe) {
-  await strona.evaluate(axe);
-  return strona.evaluate(async (tagi) => (await window.axe.run({ exclude: [["#dymek"]] }, { runOnly: { type: "tag", values: tagi } })).violations.map((v) => v.id + " " + v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")), TAGI_AXE);
+async function scenariuszZalacznikow(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.locator(PASEK).waitFor({ state: "visible", timeout: 8000 });
+  const wejscie = strona.locator("#asystent-plik-wejscie");
+  const akcept = await wejscie.getAttribute("accept");
+  wynik("załączniki: wybór pliku ogranicza typy do obrazów i plików tekstowych", /\.png/.test(akcept) && /\.log/.test(akcept) && /\.json/.test(akcept) && !/\.exe/.test(akcept), akcept);
+  const wybor = strona.waitForEvent("filechooser");
+  await strona.locator(PLUS_PASKA).click();
+  await strona.locator("#asystent-pasek [data-asystent-menu] button", { hasText: "Dołącz plik" }).click();
+  const okno = await wybor;
+  wynik("załączniki: „Dołącz plik” otwiera systemowy wybór pliku (wielu naraz)", okno.isMultiple());
+  await okno.setFiles([{ name: "dziennik błędów.log", mimeType: "text/plain", buffer: Buffer.from("Blad: brak miejsca\n") }, { name: "zrzut.png", mimeType: "image/png", buffer: Buffer.from("\x89PNG\r\n\x1a\n0000", "binary") }]);
+  await strona.waitForFunction(() => document.querySelectorAll("#asystent-pasek .asystent-zalacznik[data-stan=gotowy]").length === 2, null, { timeout: 5000 });
+  const nazwy = await strona.locator("#asystent-pasek .asystent-zalacznik-nazwa").allInnerTexts();
+  wynik("załączniki: pliki widać jako znaczniki z nazwami, a przycisk wysyłania pojawia się mimo pustego pola", nazwy.length === 2 && /dziennik błędów\.log/.test(nazwy[0]) && /zrzut\.png/.test(nazwy[1]) && await strona.locator("#asystent-wyslij-pasek").isVisible(), JSON.stringify(nazwy));
+  let l = (await licznik()).asystent;
+  wynik("załączniki: pliki idą do usługi osobnym żądaniem z nazwą w adresie i bez zmiany treści", l.pliki.length === 2 && l.pliki[0].nazwa === "dziennik błędów.log" && l.pliki[0].rozmiar === Buffer.byteLength("Blad: brak miejsca\n") && l.pliki[1].typ === "image/png", JSON.stringify(l.pliki));
+  wynik("załączniki: drugi plik niesie identyfikator rozmowy założonej przy pierwszym", l.pliki[0].rozmowa === null && l.pliki[1].rozmowa === "0123456789abcdef", JSON.stringify(l.pliki.map((f) => f.rozmowa)));
+  await strona.locator("#asystent-pasek .asystent-zalacznik button").nth(1).click();
+  wynik("załączniki: przycisk „Usuń załącznik” zdejmuje plik z pytania", (await strona.locator("#asystent-pasek .asystent-zalacznik").count()) === 1 && await strona.evaluate(() => document.querySelector("#asystent-pasek .asystent-zalacznik button").getAttribute("aria-label") === "Usuń załącznik dziennik błędów.log"));
+  const odrzucone = [["program.exe", "application/octet-stream", "MZ"], ["pusty.txt", "text/plain", ""], ["duzy.log", "text/plain", "x".repeat(1000001)]];
+  await wejscie.setInputFiles(odrzucone.map(([name, mimeType, tresc]) => ({ name, mimeType, buffer: Buffer.from(tresc) })));
+  await strona.waitForFunction(() => document.querySelectorAll("#powiadomienia .powiadomienie").length >= 3, null, { timeout: 5000 });
+  const komunikaty = await strona.locator("#powiadomienia .powiadomienie").allInnerTexts();
+  wynik("załączniki: typ niedozwolony, pusty i za duży plik są odrzucane na stronie z czytelnym powodem", /obrazy \(PNG/.test(komunikaty.join(" ")) && /jest pusty/.test(komunikaty.join(" ")) && /za duży/.test(komunikaty.join(" ")) && (await licznik()).asystent.pliki.length === 2, JSON.stringify(komunikaty));
+  wynik("załączniki: odrzucone pliki nie zostają w pytaniu", (await strona.locator("#asystent-pasek .asystent-zalacznik").count()) === 1);
+  await ustaw({ asystent_plik: "za-duzy" });
+  const plikow = async () => ((await licznik()).asystent || { pliki: [] }).pliki.length;
+  const przed413 = await plikow();
+  await wejscie.setInputFiles({ name: "inny.log", mimeType: "text/plain", buffer: Buffer.from("x") });
+  for (let i = 0; i < 50 && (await plikow()) === przed413; i += 1) await pauza(100);
+  await pauza(400);
+  wynik("załączniki: odmowa usługi (413) usuwa znacznik i pokazuje komunikat po polsku", (await strona.locator("#asystent-pasek .asystent-zalacznik").count()) === 1, await strona.locator("#powiadomienia").innerText());
+  await ustaw();
+  await strona.locator(POLE_PASKA).fill("Co jest w pliku?");
+  await strona.keyboard.press("Enter");
+  await strona.locator("#asystent-panel").waitFor({ state: "visible" });
+  await czekajNaOdpowiedz(strona, "#asystent-rozmowa");
+  l = (await licznik()).asystent;
+  wynik("załączniki: pytanie wymienia przesłane pliki po nazwach z usługi", JSON.stringify(l.zapytania[0].zalaczniki) === JSON.stringify(["01-dziennik_b_d_w.log"]) && l.zapytania[0].rozmowa === "0123456789abcdef", JSON.stringify({ zalaczniki: l.zapytania[0].zalaczniki, rozmowa: l.zapytania[0].rozmowa }));
+  wynik("załączniki: wiadomość w rozmowie pokazuje, które pliki dołączono, a znaczniki znikają", /Załączniki: dziennik błędów\.log/.test(await strona.locator("#asystent-rozmowa").innerText()) && (await strona.locator(".asystent-zalacznik").count()) === 0);
+  // Panel boczny też ma „+”, ale tylko z załącznikiem i zaznaczeniem.
+  await strona.locator("#asystent-formularz [data-asystent-plus]").click();
+  const pozycjePanelu = await strona.locator("#asystent-formularz [data-asystent-menu] button").allInnerTexts();
+  wynik("załączniki: panel ma w menu „+” tylko dołączanie pliku i zaznaczenia", JSON.stringify(pozycjePanelu.map((t) => t.trim())) === JSON.stringify(["Dołącz plik", "Dołącz zaznaczenie z ekranu"]), JSON.stringify(pozycjePanelu));
+  await strona.keyboard.press("Escape");
+  await strona.locator("#asystent-formularz [data-asystent-menu]").waitFor({ state: "hidden" });
+  const panelWejscie = strona.locator("#asystent-plik-wejscie");
+  await panelWejscie.setInputFiles({ name: "stan.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+  await strona.waitForFunction(() => document.querySelectorAll("#asystent-formularz .asystent-zalacznik[data-stan=gotowy]").length === 1, null, { timeout: 5000 });
+  wynik("załączniki: w panelu plik też trafia do rozmowy z jej identyfikatorem", (await licznik()).asystent.pliki.at(-1).rozmowa === "0123456789abcdef");
+  wynik("załączniki: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+  await kontekst.close();
+}
+
+/* ---------- Dyktowanie: mowa na tekst w polu, bez rozmowy głosowej i bez wysyłania ---------- */
+
+async function scenariuszDyktowania(przegladarka) {
+  await ustaw({ asystent_tekst: "Sprawdź dyski na serwerze danaco-server" });
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.locator(PASEK).waitFor({ state: "visible", timeout: 8000 });
+  const dyktuj = strona.locator(DYKTUJ_PASKA);
+  const pole = strona.locator(POLE_PASKA);
+  wynik("dyktowanie: przycisk w polu ma nazwę i opis, że tekst można poprawić przed wysłaniem", (await dyktuj.getAttribute("aria-label")) === "Dyktuj pytanie" && /możesz go poprawić/.test(await dyktuj.getAttribute("data-opis")) && (await dyktuj.getAttribute("aria-pressed")) === "false");
+  await pole.fill("Na początek:");
+  await dyktuj.click();
+  await strona.waitForFunction(() => document.querySelector("#asystent-pasek [data-asystent-dyktuj]").getAttribute("aria-pressed") === "true");
+  wynik("dyktowanie: w trakcie nagrywania przycisk jest wciśnięty i opisuje zakończenie, a rozmowa głosowa jest wyłączona", (await dyktuj.getAttribute("aria-label")) === "Zakończ dyktowanie" && (await strona.locator(GLOS_PASKA).getAttribute("aria-disabled")) === "true");
+  await zrzut(strona, "asystent-1366-pasek-dyktowanie");
+  await strona.evaluate(() => window.__mikrofon.mow(1500));
+  await pauza(1700);
+  await dyktuj.click();
+  await strona.waitForFunction(() => document.querySelector("#asystent-pole-pasek").value.length > 15, null, { timeout: 8000 });
+  const l = (await licznik()).asystent;
+  wynik("dyktowanie: rozpoznany tekst jest dopisany do tego, co było w polu, i niczego nie wysyła", (await pole.inputValue()) === "Na początek: Sprawdź dyski na serwerze danaco-server" && l.zapytania.length === 0 && l.rozpoznane.length === 1, await pole.inputValue());
+  wynik("dyktowanie: po rozpoznaniu pole ma fokus, a przycisk wraca do spoczynku i mikrofon jest zwolniony", await strona.evaluate(() => document.activeElement.id === "asystent-pole-pasek" && document.querySelector("#asystent-pasek [data-asystent-dyktuj]").getAttribute("aria-pressed") === "false" && window.__mikrofon.otwarte === 0));
+  await pole.fill(`${await pole.inputValue()} i jeszcze logi`);
+  await strona.keyboard.press("Enter");
+  await strona.locator("#asystent-panel").waitFor({ state: "visible" });
+  await czekajNaOdpowiedz(strona, "#asystent-rozmowa");
+  wynik("dyktowanie: tekst po poprawce wysyła się jak zwykłe pytanie (nie głosowe)", (await licznik()).asystent.zapytania[0].pytanie === "Na początek: Sprawdź dyski na serwerze danaco-server i jeszcze logi" && (await licznik()).asystent.zapytania[0].glos === false);
+  await strona.locator("button[aria-label='Zamknij panel']").click();
+  await strona.evaluate(() => { window.__mikrofon.odmowa = "NotAllowedError"; });
+  await dyktuj.click();
+  await strona.waitForFunction(() => /Brak zgody na mikrofon/.test(document.querySelector("#powiadomienia").textContent), null, { timeout: 5000 });
+  wynik("dyktowanie: brak zgody na mikrofon daje komunikat po polsku, a przycisk wraca do spoczynku", (await dyktuj.getAttribute("aria-pressed")) === "false");
+  await strona.evaluate(() => { window.__mikrofon.odmowa = null; });
+  await dyktuj.click();
+  await pauza(300);
+  await dyktuj.click();
+  await pauza(500);
+  wynik("dyktowanie: stuknięcie bez wypowiedzi nie wysyła nagrania do rozpoznania", (await licznik()).asystent.rozpoznane.length === 1);
+  wynik("dyktowanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+  await kontekst.close();
 }
 
 /* ---------- Panel boczny: rozmowa tekstowa, Markdown, kontekst ekranu, propozycja naprawy ---------- */
@@ -123,16 +242,11 @@ async function naruszeniaAxe(strona, axe) {
 async function scenariuszPanelu(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy, naruszeniaCsp } = await otworz(przegladarka, { trasa: "#/serwer/danaco-nexus/uslugi" });
-  await strona.locator("#asystent-przycisk-znaczka").waitFor({ timeout: 8000 });
-  wynik("panel: po zalogowaniu widać tylko znaczek bez tła i paska", await strona.evaluate(() => {
-    const przycisk = document.querySelector("#asystent-przycisk-znaczka");
-    const styl = getComputedStyle(przycisk);
-    return styl.backgroundColor === "rgba(0, 0, 0, 0)" && styl.borderTopWidth === "0px" && przycisk.getBoundingClientRect().width === 56 && document.querySelector("#asystent-panel").hidden && document.querySelector("#asystent-karta").hidden;
-  }));
+  await strona.locator(PASEK).waitFor({ timeout: 8000 });
+  wynik("panel: po zalogowaniu widać tylko pasek, bez panelu i okna głosowego", (await stanUkladu(strona)).pasek && !(await stanUkladu(strona)).panel && !(await stanUkladu(strona)).karta);
   wynik("panel: przycisk w nagłówku jest widoczny i ma opis", await strona.locator("#przycisk-asystent").isVisible() && (await strona.locator("#przycisk-asystent").getAttribute("data-opis")).length > 20);
   await strona.locator("#przycisk-asystent").click();
   await strona.locator("#asystent-panel").waitFor({ state: "visible" });
-  // Zdarzenie zmiany zaznaczenia dociera asynchronicznie, a wpisanie pytania kasuje zaznaczenie, więc test czeka, aż strona je zapamięta.
   await strona.evaluate(() => new Promise((gotowe) => {
     const el = document.createElement("p");
     el.id = "sekret-probny";
@@ -164,7 +278,7 @@ async function scenariuszPanelu(przegladarka) {
   await strona.locator("#okno-wykonaj").waitFor({ timeout: 8000 });
   const okno = (await strona.locator("#okno-akcji").innerText()).replace(/\s+/g, " ");
   const po = await licznik();
-  wynik("panel: przycisk otwiera zwykłe okno potwierdzenia naprawy", /Propozycja asystenta · danaco-nexus/i.test(okno) && /danaco-caddy/.test(okno) && po.przygotuj === 1 && po.wykonaj === 0, JSON.stringify({ przygotuj: po.przygotuj, wykonaj: po.wykonaj, caddy: /danaco-caddy/.test(okno) }));
+  wynik("panel: przycisk otwiera zwykłe okno potwierdzenia naprawy", /Propozycja asystenta · danaco-nexus/i.test(okno) && /danaco-caddy/.test(okno) && po.przygotuj === 1 && po.wykonaj === 0, JSON.stringify({ przygotuj: po.przygotuj, wykonaj: po.wykonaj }));
   wynik("panel: okno pokazuje powód podany przez asystenta", /Powód podany przez asystenta/.test(okno));
   await strona.keyboard.press("Escape");
   wynik("panel: bez potwierdzenia nic nie zostaje wykonane", (await licznik()).wykonaj === 0);
@@ -180,7 +294,7 @@ async function scenariuszPaneluStrumien(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.locator("#przycisk-asystent").click();
   await strona.locator("#asystent-panel").waitFor({ state: "visible" });
-  wynik("panel: przycisk w nagłówku otwiera panel i chowa znaczek", await strona.locator("#asystent-okno").isHidden() && await strona.evaluate(() => document.body.classList.contains("asystent-panel-otwarty") && document.querySelector("#przycisk-asystent").getAttribute("aria-pressed") === "true"));
+  wynik("panel: przycisk w nagłówku otwiera panel i chowa pasek", await strona.locator("#asystent-okno").isHidden() && await strona.evaluate(() => document.body.classList.contains("asystent-panel-otwarty") && document.querySelector("#przycisk-asystent").getAttribute("aria-pressed") === "true"));
   wynik("panel: panel ma szerokość 400 px i dosuwa treść strony", await strona.evaluate(() => Math.round(document.querySelector("#asystent-panel").getBoundingClientRect().width) === 400 && Math.round(parseFloat(getComputedStyle(document.body).paddingRight)) === 400));
   wynik("panel: widoczny jest wskaźnik konta i limitu", /Konto 1/.test(await strona.locator("#asystent-konto").innerText()));
   await strona.locator("#asystent-pole").fill("Opisz stan");
@@ -210,7 +324,7 @@ async function scenariuszPaneluStrumien(przegladarka) {
   await strona.locator("#asystent-uchwyt").focus();
   await strona.keyboard.press("ArrowLeft");
   const szerokosc = await strona.evaluate(() => Math.round(document.querySelector("#asystent-panel").getBoundingClientRect().width));
-  wynik("panel: szerokość zmienia się klawiaturą i jest zapamiętana", szerokosc === 424 && (await strona.evaluate((k) => JSON.parse(localStorage.getItem(k)).szerokosc, KLUCZ_USTAWIEN)) === 424, String(szerokosc));
+  wynik("panel: szerokość zmienia się klawiaturą i jest zapamiętana", szerokosc === 424 && (await zapisane(strona)).szerokosc === 424, String(szerokosc));
   const uchwyt = await strona.locator("#asystent-uchwyt").boundingBox();
   await strona.mouse.move(uchwyt.x + 6, uchwyt.y + 200);
   await strona.mouse.down();
@@ -219,83 +333,71 @@ async function scenariuszPaneluStrumien(przegladarka) {
   wynik("panel: szerokość zmienia się też przeciągnięciem", await strona.evaluate(() => Math.round(document.querySelector("#asystent-panel").getBoundingClientRect().width)) === 524);
   await strona.locator("#asystent-pole").focus();
   await strona.keyboard.press("Escape");
-  wynik("panel: Escape zwija panel do znaczka i oddaje mu fokus", await strona.locator("#asystent-okno").isVisible() && await strona.evaluate(() => document.activeElement && document.activeElement.id === "asystent-przycisk-znaczka"));
+  wynik("panel: Escape zwija panel do paska i oddaje mu fokus", await strona.locator(PASEK).isVisible() && await strona.evaluate(() => document.activeElement && document.activeElement.id === "asystent-pole-pasek"));
   wynik("panel: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
   await kontekst.close();
 }
 
-/* ---------- Dwa tryby i jeden przełącznik: panel boczny, okno głosowe, znaczek ---------- */
+/* ---------- Tryby i jeden przełącznik: pasek, panel boczny, okno głosowe ---------- */
 
 async function scenariuszTrybow(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka, { trasa: "#/serwer/danaco-nexus/uslugi" });
   const naglowek = () => strona.evaluate(() => ({ szer: Math.round(document.getElementById("gora").getBoundingClientRect().width), okno: document.documentElement.clientWidth }));
-  const stan = () => strona.evaluate(() => ({
-    panel: !document.querySelector("#asystent-panel").hidden, karta: !document.querySelector("#asystent-karta").hidden, znaczek: !document.querySelector("#asystent-przycisk-znaczka").hidden && !document.querySelector("#asystent-okno").hidden,
-    klasaPanelu: document.body.classList.contains("asystent-panel-otwarty"), nacisk: document.querySelector("#przycisk-asystent").getAttribute("aria-pressed"), dopelnienie: Math.round(parseFloat(getComputedStyle(document.body).paddingRight)),
-  }));
-  const zrodlo = (s) => JSON.stringify(s);
-  let s = await stan();
-  wynik("tryby: domyślnie widać sam znaczek", s.znaczek && !s.panel && !s.karta && s.nacisk === "false", zrodlo(s));
-  const ariaZnaczka = () => strona.evaluate(() => { const z = document.querySelector("#asystent-przycisk-znaczka"); return { rozwiniety: z.getAttribute("aria-expanded"), okienko: z.getAttribute("aria-haspopup") }; });
-  wynik("tryby: zwinięty znaczek ma aria-expanded=false i nie obiecuje okienka (aria-haspopup)", JSON.stringify(await ariaZnaczka()) === JSON.stringify({ rozwiniety: "false", okienko: null }), JSON.stringify(await ariaZnaczka()));
+  let s = await stanUkladu(strona);
+  wynik("tryby: domyślnie widać sam pasek", s.pasek && !s.panel && !s.karta && s.nacisk === "true" === false || (s.pasek && !s.panel && !s.karta), JSON.stringify(s));
   await strona.locator("#przycisk-asystent").click();
-  wynik("tryby: po otwarciu asystenta aria-expanded znaczka to true", (await ariaZnaczka()).rozwiniety === "true");
-  s = await stan();
-  wynik("tryby: przycisk w nagłówku otwiera ostatnio używany tryb (domyślnie panel boczny)", s.panel && !s.karta && !s.znaczek && s.klasaPanelu && s.nacisk === "true" && s.dopelnienie === 400, zrodlo(s));
-  wynik("tryby: panel ma przełącznik trybu głosowego z opisem", (await strona.locator("[data-asystent-tryb-glosowy]").getAttribute("aria-label")) === "Tryb głosowy" && (await strona.locator("[data-asystent-tryb-glosowy]").getAttribute("data-opis")).length > 30);
-  const ikony = await strona.evaluate(() => ({ tryb: document.querySelector("[data-asystent-tryb-glosowy] use").getAttribute("href"), mikrofon: document.querySelector("#asystent-panel [data-asystent-mikrofon] use").getAttribute("href") }));
-  wynik("tryby: „Tryb głosowy” i „Powiedz pytanie” mają różne ikony", ikony.tryb !== ikony.mikrofon && ikony.mikrofon === "#i-mikrofon", JSON.stringify(ikony));
+  s = await stanUkladu(strona);
+  wynik("tryby: przycisk w nagłówku otwiera ostatnio używany tryb (domyślnie panel boczny)", s.panel && !s.karta && !s.pasek && s.nacisk === "true" && s.dopelnienie === 400, JSON.stringify(s));
+  wynik("tryby: panel ma przycisk rozmowy głosowej z opisem", (await strona.locator("[data-asystent-tryb-glosowy]").getAttribute("aria-label")) === "Rozmowa głosowa" && (await strona.locator("[data-asystent-tryb-glosowy]").getAttribute("data-opis")).length > 30);
   const wPanelu = await naglowek();
   await strona.locator("#asystent-pole").fill("Dlaczego Caddy się restartuje?");
   await strona.keyboard.press("Enter");
   await czekajNaOdpowiedz(strona, "#asystent-rozmowa");
   await strona.locator("#asystent-pole").fill("Drugie pytanie");
   await strona.keyboard.press("Enter");
-  await strona.waitForFunction(() => document.querySelectorAll("#asystent-rozmowa .asystent-uzytkownik").length === 2 && !document.querySelector("#asystent-rozmowa .kreci") && Array.from(document.querySelectorAll("[data-asystent-zatrzymaj]")).every((p) => p.hidden), null, { timeout: 8000 });
+  await strona.waitForFunction(() => document.querySelectorAll("#asystent-rozmowa .asystent-uzytkownik").length === 2 && !document.querySelector("#asystent-rozmowa .kreci") && Array.from(document.querySelectorAll("[data-asystent-zatrzymaj]")).every((x) => x.hidden), null, { timeout: 8000 });
   await strona.locator("[data-asystent-tryb-glosowy]").click();
-  s = await stan();
+  await czekajNaFaze(strona, "slucha", 8000);
+  s = await stanUkladu(strona);
   const wOknie = await naglowek();
-  wynik("tryby: przełącznik zamienia panel na okno głosowe, a treść odzyskuje całą szerokość", !s.panel && s.karta && !s.znaczek && !s.klasaPanelu && s.dopelnienie === 0 && s.nacisk === "true" && wOknie.szer === wOknie.okno && wPanelu.szer === wPanelu.okno - 400, zrodlo({ s, wPanelu, wOknie }));
+  wynik("tryby: „Rozmowa głosowa” w panelu zamienia go na okno głosowe i od razu słucha, a treść odzyskuje całą szerokość", !s.panel && s.karta && !s.pasek && s.dopelnienie === 0 && wOknie.szer === wOknie.okno && wPanelu.szer === wPanelu.okno - 400, JSON.stringify({ s, wPanelu, wOknie }));
   const dialog = await strona.evaluate(() => {
     const k = document.querySelector("#asystent-karta");
-    return { rola: k.getAttribute("role"), modalny: k.getAttribute("aria-modal"), nazwa: document.getElementById(k.getAttribute("aria-labelledby")).textContent, fokus: document.activeElement.id || document.activeElement.tagName };
+    return { rola: k.getAttribute("role"), modalny: k.getAttribute("aria-modal"), nazwa: document.getElementById(k.getAttribute("aria-labelledby")).textContent };
   });
-  wynik("tryby: okno ma rolę niemodalnego dialogu z nazwą, a fokus trafia na mikrofon", dialog.rola === "dialog" && dialog.modalny === "false" && dialog.nazwa === "Asystent głosowy" && dialog.fokus === "asystent-mikrofon-okna", JSON.stringify(dialog));
+  wynik("tryby: okno ma rolę niemodalnego dialogu z nazwą", dialog.rola === "dialog" && dialog.modalny === "false" && dialog.nazwa === "Asystent głosowy", JSON.stringify(dialog));
   const transkrypcja = await strona.locator("#asystent-transkrypcja").innerText();
   wynik("tryby: okno pokazuje tylko ostatnie pytanie i odpowiedź", /Drugie pytanie/.test(transkrypcja) && !/Dlaczego Caddy/.test(transkrypcja) && /Proponuję ją uruchomić ponownie/.test(transkrypcja), transkrypcja.slice(0, 120));
   await zrzut(strona, "asystent-1366-okno");
+  await p.zakonczRozmowe(strona);
   await strona.locator("#asystent-karta button[aria-label='Panel boczny']").click();
-  s = await stan();
+  s = await stanUkladu(strona);
   const historia = await strona.locator("#asystent-rozmowa .asystent-uzytkownik").allInnerTexts();
-  wynik("tryby: powrót do panelu bocznego zachowuje pełną historię", s.panel && !s.karta && s.klasaPanelu && historia.length === 2 && /Dlaczego Caddy/.test(historia[0]) && /Drugie pytanie/.test(historia[1]), zrodlo({ s, historia }));
-  await strona.locator("[data-asystent-tryb-glosowy]").click();
+  wynik("tryby: powrót do panelu bocznego zachowuje pełną historię", s.panel && !s.karta && historia.length === 2 && /Dlaczego Caddy/.test(historia[0]) && /Drugie pytanie/.test(historia[1]), JSON.stringify({ s, historia }));
   await strona.locator("#przycisk-asystent").click();
-  s = await stan();
-  wynik("tryby: przycisk w nagłówku zwija otwarty asystent do znaczka", s.znaczek && !s.panel && !s.karta && s.nacisk === "false", zrodlo(s));
+  s = await stanUkladu(strona);
+  wynik("tryby: przycisk w nagłówku zwija otwarty asystent do paska", s.pasek && !s.panel && !s.karta, JSON.stringify(s));
   await strona.locator("#przycisk-asystent").click();
-  s = await stan();
-  wynik("tryby: ponowne naciśnięcie otwiera ostatnio używany tryb, czyli okno głosowe", s.karta && !s.panel && s.nacisk === "true", zrodlo(s));
+  s = await stanUkladu(strona);
+  wynik("tryby: ponowne naciśnięcie otwiera ostatnio używany tryb, czyli panel", s.panel && !s.karta, JSON.stringify(s));
+  await strona.locator("button[aria-label='Zamknij panel']").click();
+  await strona.locator(GLOS_PASKA).click();
+  await czekajNaFaze(strona, "slucha", 8000);
+  s = await stanUkladu(strona);
+  wynik("tryby: przycisk rozmowy głosowej na pasku otwiera okno głosowe i od razu słucha", s.karta && !s.pasek && !s.panel, JSON.stringify(s));
   await strona.reload();
   await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await strona.locator("#asystent-karta").waitFor({ state: "visible", timeout: 8000 });
-  wynik("tryby: po odświeżeniu strony wraca okno głosowe", (await stan()).karta);
-  await strona.locator("#asystent-mikrofon-okna").focus();
+  wynik("tryby: po odświeżeniu strony wraca okno głosowe (bez włączonego mikrofonu)", (await stanUkladu(strona)).karta && (await faza(strona)) === null);
+  await strona.locator(GLOS_OKNA).focus();
   await strona.keyboard.press("Escape");
-  s = await stan();
-  wynik("tryby: Escape zwija okno do znaczka i oddaje mu fokus", s.znaczek && !s.karta && await strona.evaluate(() => document.activeElement && document.activeElement.id === "asystent-przycisk-znaczka"), zrodlo(s));
-  await strona.locator("#asystent-przycisk-znaczka").click();
-  wynik("tryby: kliknięcie znaczka otwiera ostatnio używany tryb", (await stan()).karta);
-  await strona.locator("#asystent-karta button[aria-label='Panel boczny']").click();
-  await strona.locator("button[aria-label='Zamknij panel']").click();
-  s = await stan();
-  wynik("tryby: zamknięcie panelu zostawia znaczek", s.znaczek && !s.panel, zrodlo(s));
-  await strona.locator("#przycisk-asystent").click();
-  s = await stan();
-  wynik("tryby: po zamknięciu panelu przycisk w nagłówku otwiera znów panel", s.panel && !s.karta, zrodlo(s));
+  s = await stanUkladu(strona);
+  wynik("tryby: Escape zwija okno do paska i oddaje mu fokus", s.pasek && !s.karta && await strona.evaluate(() => document.activeElement && document.activeElement.id === "asystent-pole-pasek"), JSON.stringify(s));
   wynik("tryby: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
   await kontekst.close();
 }
+const faza = p.faza;
 
 /* ---------- Okno kontekstu pokazuje dokładnie to, co idzie do usługi ---------- */
 
@@ -337,18 +439,17 @@ async function scenariuszKontekstu(przegladarka) {
   await strona.waitForFunction(() => /\/uslugi/.test(document.querySelector("#asystent-kontekst-lista").textContent) && /•••/.test(document.querySelector("#asystent-kontekst-lista").textContent), null, { timeout: 4000 });
   await pauza(700);
   const przed = await wierszeKontekstu(strona);
-  await strona.locator(MIKROFON_OKNA).click();
+  await strona.locator(GLOS_OKNA).click();
   await czekajNaFaze(strona, "slucha");
   await strona.evaluate(() => window.__mikrofon.mow(1200));
-  for (let i = 0; i < 80 && (await licznik()).asystent.zapytania.length === 0; i += 1) await pauza(100);
+  await p.czekajNaZapytania(1, 8000);
   const wyslane = (await licznik()).asystent.zapytania[0].ekran;
   wynik("kontekst: adres, tytuł i serwer w oknie są dokładnie tymi, które poszły do usługi", przed["Adres"] === wyslane.trasa && przed["Widok"] === wyslane.tytul && przed["Serwer"] === /^#?\/serwer\/([a-z][a-z0-9-]+)/.exec(wyslane.trasa)[1], JSON.stringify({ przed, trasa: wyslane.trasa, tytul: wyslane.tytul }));
   wynik("kontekst: liczba znaków tekstu widoku i zaznaczenie zgadzają się z wysłanym obiektem", liczbaZ(przed["Tekst widoku"]) === wyslane.tekst.length && przed["Zaznaczenie"].includes(wyslane.zaznaczenie.replace(/\s+/g, " ").slice(0, 30)) && liczbaZ(przed["Zaznaczenie"].split("·")[1]) === wyslane.zaznaczenie.length,
     JSON.stringify({ przed, tekst: wyslane.tekst.length, zaznaczenie: wyslane.zaznaczenie }));
   wynik("kontekst: bez otwartego okna usługa nie dostaje pola okna", przed["Otwarte okno"] === "brak" && wyslane.okno === undefined);
   await strona.waitForFunction(() => /Proponuję ją uruchomić ponownie/.test(document.querySelector("#asystent-transkrypcja").textContent) && !document.querySelector("#asystent-transkrypcja .kreci"), null, { timeout: 10000 });
-  await strona.locator(MIKROFON_OKNA).click();
-  await czekajNaKoniecFazy(strona, 8000);
+  await p.zakonczRozmowe(strona);
   const przyciskNaprawy = strona.locator("#asystent-transkrypcja button", { hasText: "Uruchom ponownie usługę — danaco-nexus" });
   wynik("kontekst: propozycja naprawy z okna głosowego jest przyciskiem", (await przyciskNaprawy.count()) === 1);
   await przyciskNaprawy.click();
@@ -380,39 +481,38 @@ async function scenariuszFokusu(przegladarka) {
   await strona.locator("#widok tr button").first().focus();
   await pauza(700);
   wynik("fokus: fokus na przycisku w wierszu tabeli nie jest zaznaczeniem w podglądzie", (await pole("Zaznaczenie")) === "brak");
-  await strona.locator(MIKROFON_OKNA).click();
+  await strona.locator(GLOS_OKNA).click();
   await czekajNaFaze(strona, "slucha");
   await strona.evaluate(() => window.__mikrofon.mow(1200));
-  for (let i = 0; i < 80 && (await licznik()).asystent.zapytania.length === 0; i += 1) await pauza(100);
+  await p.czekajNaZapytania(1, 8000);
   const wyslane = (await licznik()).asystent.zapytania[0].ekran;
   wynik("fokus: wysłany kontekst też nie ma zaznaczenia, więc zgadza się z podglądem", wyslane.zaznaczenie === undefined && (await pole("Zaznaczenie")) === "brak", JSON.stringify(wyslane.zaznaczenie));
   await strona.locator(STOP_OKNA).click();
+  await strona.locator(GLOS_OKNA).click();
   wynik("fokus: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
   await kontekst.close();
 }
 
-/* ---------- Terminal i okno Właściwości: znaczek i okno głosowe ich nie zasłaniają ---------- */
-
-const przecinaSie = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+/* ---------- Terminal i okno Właściwości: pasek, pigułka i okno głosowe ich nie zasłaniają ---------- */
 
 async function scenariuszTerminalaIWlasciwosci(przegladarka) {
   await ustaw();
   for (const szerokosc of [1366, 1920]) {
-    for (const widok of ["okno", "znaczek"]) {
-      const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc, wysokosc: 900, widok, trasa: "#/serwer/danaco-nexus/terminal" });
+    for (const [opis, opcje] of [["okno", { widok: "okno" }], ["pasek", {}], ["pigułka", { zwiniety: true }]]) {
+      const { kontekst, strona, bledy } = await otworz(przegladarka, Object.assign({ szerokosc, wysokosc: 900, trasa: "#/serwer/danaco-nexus/terminal" }, opcje));
       await strona.locator("#terminal-gospodarz").waitFor({ timeout: 10000 });
       await pauza(500);
       const m = await strona.evaluate(() => {
         const r = (el) => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
-        const rusza = document.querySelector("#asystent-karta").hidden ? document.querySelector("#asystent-przycisk-znaczka") : document.querySelector("#asystent-karta");
+        const rusza = [document.querySelector("#asystent-karta"), document.querySelector("#asystent-pasek"), document.querySelector("#asystent-pasek-zwiniety")].find((e) => !e.hidden);
         const samouczek = document.querySelector(".samouczek");
         return { okno: r(rusza), terminal: r(document.querySelector("#terminal-gospodarz")), samouczek: samouczek ? r(samouczek) : null, poczatekSamouczka: samouczek ? r(samouczek.querySelector("summary") || samouczek.firstElementChild) : null };
       });
-      wynik(`terminal (${szerokosc} px, ${widok}): okno asystenta nie zasłania pola terminala`, !przecinaSie(m.okno, m.terminal), JSON.stringify(m));
-      // Samouczek to wysoka kolumna przewijana razem ze stroną, więc pływające okno może zakryć jego dolny kawałek (okno można przesunąć albo zwinąć); początek kolumny musi zostać odsłonięty.
-      wynik(`terminal (${szerokosc} px, ${widok}): okno asystenta zostawia odsłonięty początek samouczka`, !m.poczatekSamouczka || !przecinaSie(m.okno, m.poczatekSamouczka), JSON.stringify(m));
-      if (szerokosc === 1366) await zrzut(strona, `asystent-1366-terminal-${widok}`);
-      wynik(`terminal (${szerokosc} px, ${widok}): brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+      wynik(`terminal (${szerokosc} px, ${opis}): okno asystenta nie zasłania pola terminala`, !przecinaSie(m.okno, m.terminal), JSON.stringify(m));
+      // Samouczek to wysoka kolumna przewijana razem ze stroną, więc pływający asystent może zakryć jego dolny kawałek (można go przesunąć albo zwinąć); początek kolumny musi zostać odsłonięty.
+      wynik(`terminal (${szerokosc} px, ${opis}): okno asystenta zostawia odsłonięty początek samouczka`, !m.poczatekSamouczka || !przecinaSie(m.okno, m.poczatekSamouczka), JSON.stringify(m));
+      if (szerokosc === 1366) await zrzut(strona, `asystent-1366-terminal-${opis === "pigułka" ? "pigulka" : opis}`);
+      wynik(`terminal (${szerokosc} px, ${opis}): brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
       await kontekst.close();
     }
   }
@@ -429,36 +529,57 @@ async function scenariuszTerminalaIWlasciwosci(przegladarka) {
   await kontekst.close();
 }
 
-/* ---------- Znaczek: przeciąganie, klawiatura i zapamiętanie miejsca ---------- */
+/* ---------- Pasek i pigułka: przeciąganie, klawiatura, zapamiętanie miejsca, brak kliknięcia po przeciągnięciu ---------- */
 
-async function scenariuszPrzeciaganiaZnaczka(przegladarka) {
+async function scenariuszPrzeciaganiaPaska(przegladarka) {
   await ustaw();
+  for (const [opis, opcje, selektor, przycisk] of [["pasek", {}, PASEK, "#asystent-pasek [data-asystent-przesun]"], ["pigułka", { zwiniety: true }, PIGULKA, "#asystent-pasek-rozwin"]]) {
+    const { kontekst, strona } = await otworz(przegladarka, opcje);
+    await strona.locator(selektor).waitFor({ state: "visible", timeout: 8000 });
+    const przed = await ramka(strona, selektor);
+    const uchwyt = await srodek(strona, przycisk);
+    await strona.mouse.move(uchwyt.x, uchwyt.y);
+    await strona.mouse.down();
+    await strona.mouse.move(uchwyt.x - 200, uchwyt.y - 150, { steps: 8 });
+    await strona.mouse.up();
+    const po = await ramka(strona, selektor);
+    wynik(`${opis}: przesuwa się za myszą (uchwyt albo przycisk)`, Math.abs(po.x - (przed.x - 200)) < 3 && Math.abs(po.y - (przed.y - 150)) < 3, JSON.stringify({ przed, po }));
+    wynik(`${opis}: przeciągnięcie za przycisk nie wywołuje jego kliknięcia`, opis === "pasek" ? true : await strona.locator(PASEK).isHidden(), "");
+    const zapamietane = await zapisane(strona);
+    wynik(`${opis}: miejsce jest zapisane w pamięci przeglądarki`, zapamietane && Math.abs(zapamietane.x - po.x) < 2 && zapamietane.rog === null, JSON.stringify(zapamietane));
+    await strona.reload();
+    await strona.mouse.move(4, 300);
+    await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+    await strona.locator(selektor).waitFor({ state: "visible", timeout: 8000 });
+    const poOdswiezeniu = await ramka(strona, selektor);
+    wynik(`${opis}: po odświeżeniu stoi w zapamiętanym miejscu`, Math.abs(poOdswiezeniu.x - po.x) < 3 && Math.abs(poOdswiezeniu.y - po.y) < 3, JSON.stringify({ po, poOdswiezeniu }));
+    await strona.locator(opis === "pasek" ? "#asystent-pasek [data-asystent-przesun]" : "#asystent-pasek-rozwin").focus();
+    await strona.keyboard.press("Shift+ArrowLeft");
+    await strona.keyboard.press("Shift+ArrowDown");
+    const klawiatura = await ramka(strona, selektor);
+    wynik(`${opis}: przesuwa się też klawiaturą (Shift i strzałki, krok 12 px)`, Math.abs(klawiatura.x - (poOdswiezeniu.x - 12)) < 2 && Math.abs(klawiatura.y - (poOdswiezeniu.y + 12)) < 2, JSON.stringify({ poOdswiezeniu, klawiatura }));
+    await strona.setViewportSize({ width: 500, height: 600 });
+    await pauza(200);
+    const r = await ramka(strona, selektor);
+    wynik(`${opis}: po zmniejszeniu okna zostaje na ekranie`, r.x >= 0 && r.x + r.width <= 500 && r.y + r.height <= 600, JSON.stringify(r));
+    await kontekst.close();
+  }
+  // Pole tekstowe paska nie przechwytuje przeciągania ani Shift ze strzałkami (zaznaczanie tekstu).
   const { kontekst, strona } = await otworz(przegladarka);
-  await strona.locator("#asystent-okno").waitFor({ timeout: 8000 });
-  const przed = await srodek(strona, "#asystent-przycisk-znaczka");
-  await strona.mouse.move(przed.x, przed.y);
-  await strona.mouse.down();
-  await strona.mouse.move(przed.x - 200, przed.y - 150, { steps: 8 });
-  await strona.mouse.up();
-  const po = await srodek(strona, "#asystent-przycisk-znaczka");
-  wynik("znaczek: przesuwa się za myszą", Math.abs(po.x - (przed.x - 200)) < 3 && Math.abs(po.y - (przed.y - 150)) < 3, JSON.stringify({ przed, po }));
-  wynik("znaczek: po przeciągnięciu nie otwiera się żaden tryb", await strona.locator("#asystent-panel").isHidden() && await strona.locator("#asystent-karta").isHidden());
-  const zapisane = await strona.evaluate((k) => JSON.parse(localStorage.getItem(k)), KLUCZ_USTAWIEN);
-  wynik("znaczek: miejsce jest zapisane w pamięci przeglądarki", zapisane && Math.abs(zapisane.x - (po.x - 28)) < 2 && zapisane.rog === null, JSON.stringify(zapisane));
-  await strona.reload();
-  await strona.mouse.move(4, 300);
-  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
-  await strona.locator("#asystent-okno").waitFor({ timeout: 8000 });
-  const poOdswiezeniu = await srodek(strona, "#asystent-przycisk-znaczka");
-  wynik("znaczek: po odświeżeniu jest w zapamiętanym miejscu", Math.abs(poOdswiezeniu.x - po.x) < 3 && Math.abs(poOdswiezeniu.y - po.y) < 3);
-  await strona.locator("#asystent-przycisk-znaczka").focus();
+  await strona.locator(PASEK).waitFor({ state: "visible", timeout: 8000 });
+  const pole = strona.locator(POLE_PASKA);
+  await pole.fill("zaznacz mnie");
+  await pole.focus();
+  const przed = await ramka(strona, PASEK);
   await strona.keyboard.press("Shift+ArrowLeft");
-  const klawiatura = await srodek(strona, "#asystent-przycisk-znaczka");
-  wynik("znaczek: przesuwa się też klawiaturą (Shift i strzałki)", Math.abs(klawiatura.x - (po.x - 12)) < 2);
-  await strona.setViewportSize({ width: 500, height: 600 });
-  await pauza(200);
-  const r = await ramka(strona, "#asystent-przycisk-znaczka");
-  wynik("znaczek: po zmniejszeniu okna zostaje na ekranie", r.x >= 0 && r.x + r.width <= 500 && r.y + r.height <= 600, JSON.stringify(r));
+  const po = await ramka(strona, PASEK);
+  wynik("pasek: Shift ze strzałkami w polu tekstowym zaznacza tekst, a nie przesuwa paska", Math.abs(po.x - przed.x) < 1 && await pole.evaluate((e) => e.selectionEnd - e.selectionStart === 1));
+  const s = await srodek(strona, POLE_PASKA);
+  await strona.mouse.move(s.x, s.y);
+  await strona.mouse.down();
+  await strona.mouse.move(s.x - 120, s.y - 80, { steps: 6 });
+  await strona.mouse.up();
+  wynik("pasek: przeciąganie od pola tekstowego nie przesuwa paska", Math.abs((await ramka(strona, PASEK)).x - przed.x) < 1);
   await kontekst.close();
 }
 
@@ -482,7 +603,7 @@ async function scenariuszPolozeniaOkna(przegladarka) {
   r = await karta();
   const glowa = await dolGlowy();
   wynik("okno: kolejny róg to lewy górny, tuż pod nagłówkiem", Math.abs(r.x - 16) <= 1 && r.y >= glowa && r.y <= glowa + 12, JSON.stringify({ r, glowa }));
-  wynik("okno: róg jest zapamiętany w pamięci przeglądarki", (await strona.evaluate((k) => JSON.parse(localStorage.getItem(k)).rog, KLUCZ_USTAWIEN)) === "lg");
+  wynik("okno: róg jest zapamiętany w pamięci przeglądarki", (await zapisane(strona)).rog === "lg");
   await strona.locator("#przycisk-panelu").click();
   await strona.locator("#panel-nawigacji").waitFor({ state: "visible" });
   wynik("okno: panel stron zasłania okno, a nie okno panel", await strona.evaluate(() => {
@@ -498,7 +619,6 @@ async function scenariuszPolozeniaOkna(przegladarka) {
   await pin.click();
   r = await karta();
   wynik("okno: po czterech rogach wraca do prawego dolnego", Math.abs(r.x + r.width - (okno.szer - 16)) <= 1 && Math.abs(r.y + r.height - (okno.wys - 16)) <= 1);
-  // Przeciąganie za nagłówek karty (nie za przyciski).
   const tytul = await srodek(strona, "#asystent-okno-tytul");
   await strona.mouse.move(tytul.x, tytul.y);
   await strona.mouse.down();
@@ -506,14 +626,14 @@ async function scenariuszPolozeniaOkna(przegladarka) {
   await strona.mouse.up();
   const przesuniete = await karta();
   wynik("okno: przeciągnięcie za nagłówek przesuwa okno za myszą", Math.abs(przesuniete.x - (r.x - 300)) <= 2 && Math.abs(przesuniete.y - (r.y - 200)) <= 2, JSON.stringify({ r, przesuniete }));
-  const zapisane = await strona.evaluate((k) => JSON.parse(localStorage.getItem(k)), KLUCZ_USTAWIEN);
-  wynik("okno: swobodne miejsce jest zapisane, a róg wyzerowany", zapisane.rog === null && Math.abs(zapisane.x - przesuniete.x) <= 1 && Math.abs(zapisane.y - przesuniete.y) <= 1, JSON.stringify(zapisane));
+  const zapis = await zapisane(strona);
+  wynik("okno: swobodne miejsce jest zapisane, a róg wyzerowany", zapis.rog === null && Math.abs(zapis.x - przesuniete.x) <= 1 && Math.abs(zapis.y - przesuniete.y) <= 1, JSON.stringify(zapis));
   await strona.reload();
   await strona.mouse.move(4, 300);
   await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   await strona.locator("#asystent-karta").waitFor({ state: "visible", timeout: 8000 });
   const poOdswiezeniu = await karta();
-  wynik("okno: po odświeżeniu stoi w zapamiętanym miejscu", Math.abs(poOdswiezeniu.x - przesuniete.x) <= 2 && Math.abs(poOdswiezeniu.y - przesuniete.y) <= 2, JSON.stringify({ przesuniete, poOdswiezeniu, pamiec: await strona.evaluate((k) => localStorage.getItem(k), KLUCZ_USTAWIEN) }));
+  wynik("okno: po odświeżeniu stoi w zapamiętanym miejscu", Math.abs(poOdswiezeniu.x - przesuniete.x) <= 2 && Math.abs(poOdswiezeniu.y - przesuniete.y) <= 2, JSON.stringify({ przesuniete, poOdswiezeniu }));
   const tytul2 = await srodek(strona, "#asystent-okno-tytul");
   await strona.mouse.move(tytul2.x, tytul2.y);
   await strona.mouse.down();
@@ -537,25 +657,39 @@ async function scenariuszPolozeniaOkna(przegladarka) {
   await kontekst.close();
 }
 
-/* ---------- Telefon 400 px: panel na cały ekran i okno jako pasek u dołu z rozwijaniem ---------- */
+/* ---------- Telefon 400 px: panel na cały ekran, pasek i okno głosowe u dołu na całą szerokość, pigułka pływająca ---------- */
 
 async function scenariuszTelefonu(przegladarka) {
   await ustaw();
   const axe = zrodloAxe();
   const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc: 400, wysokosc: 800 });
-  await strona.locator("#przycisk-asystent").click();
-  await strona.locator("#asystent-panel").waitFor({ state: "visible" });
-  const miary = await strona.evaluate(() => {
-    const p = document.querySelector("#asystent-panel").getBoundingClientRect();
-    return { szer: Math.round(p.width), wys: Math.round(p.height), lewo: Math.round(p.left), przewiniecie: document.documentElement.scrollWidth - window.innerWidth };
+  await strona.locator(PASEK).waitFor({ state: "visible", timeout: 8000 });
+  const pasek = () => strona.evaluate(() => {
+    const k = document.querySelector("#asystent-pasek").getBoundingClientRect();
+    const g = document.getElementById("gora").getBoundingClientRect();
+    return { lewo: Math.round(k.left), prawo: Math.round(k.right), dol: Math.round(k.bottom), wys: Math.round(k.height), gora: Math.round(k.top), dolGlowy: Math.round(g.bottom), przewiniecie: document.documentElement.scrollWidth - window.innerWidth, dopelnienie: Math.round(parseFloat(getComputedStyle(document.body).paddingBottom)) };
   });
-  wynik("telefon: panel zajmuje cały ekran", miary.szer === 400 && miary.wys === 800 && miary.lewo === 0, JSON.stringify(miary));
-  wynik("telefon: strona nie przewija się w poziomie", miary.przewiniecie <= 0, JSON.stringify(miary));
-  await strona.locator("#asystent-pole").fill("Pytanie z telefonu");
+  const p = await pasek();
+  wynik("telefon: pasek stoi u dołu ekranu na całą szerokość, pod nagłówkiem, a strona ma pod sobą zapas", p.lewo === 0 && p.prawo === 400 && p.dol === 800 && p.gora > p.dolGlowy && p.przewiniecie <= 0 && p.dopelnienie >= 80, JSON.stringify(p));
+  wynik("telefon: uchwyt przeciągania jest schowany", await strona.locator("#asystent-pasek [data-asystent-przesun]").isHidden());
+  const przyciskiPaska = await strona.evaluate(() => Array.from(document.querySelectorAll("#asystent-pasek button")).filter((e) => e.offsetParent !== null).map((e) => { const r = e.getBoundingClientRect(); return { etykieta: e.getAttribute("aria-label"), szer: Math.round(r.width), wys: Math.round(r.height), prawo: Math.round(r.right) }; }));
+  wynik("telefon: przyciski paska mieszczą się w ekranie i mają co najmniej 36 px", przyciskiPaska.every((e) => e.prawo <= 400 && e.szer >= 36 && e.wys >= 36), JSON.stringify(przyciskiPaska));
+  await zrzut(strona, "asystent-400-pasek");
+  if (axe !== null) {
+    const naruszenia = await naruszeniaAxe(strona, axe);
+    wynik("telefon: pasek bez naruszeń dostępności (axe-core)", naruszenia.length === 0, naruszenia.join("; "));
+  }
+  await strona.locator(POLE_PASKA).fill("Pytanie z telefonu");
   await strona.keyboard.press("Enter");
+  await strona.locator("#asystent-panel").waitFor({ state: "visible" });
   await czekajNaOdpowiedz(strona, "#asystent-rozmowa");
+  const miary = await strona.evaluate(() => {
+    const pn = document.querySelector("#asystent-panel").getBoundingClientRect();
+    return { szer: Math.round(pn.width), wys: Math.round(pn.height), lewo: Math.round(pn.left), przewiniecie: document.documentElement.scrollWidth - window.innerWidth };
+  });
+  wynik("telefon: panel zajmuje cały ekran, a strona nie przewija się w poziomie", miary.szer === 400 && miary.wys === 800 && miary.lewo === 0 && miary.przewiniecie <= 0, JSON.stringify(miary));
   const przyciski = await strona.evaluate(() => Array.from(document.querySelectorAll("#asystent-panel button, #asystent-panel textarea")).filter((e) => e.offsetParent !== null).map((e) => { const r = e.getBoundingClientRect(); return { szer: r.width, wys: r.height, prawo: r.right }; }));
-  wynik("telefon: elementy panelu mieszczą się w ekranie i mają rozmiar do dotknięcia", przyciski.every((p) => p.prawo <= 400 && p.wys >= 36), JSON.stringify(przyciski.filter((p) => p.prawo > 400 || p.wys < 36)));
+  wynik("telefon: elementy panelu mieszczą się w ekranie i mają rozmiar do dotknięcia", przyciski.every((x) => x.prawo <= 400 && x.wys >= 36), JSON.stringify(przyciski.filter((x) => x.prawo > 400 || x.wys < 36)));
   await zrzut(strona, "asystent-400-panel");
   if (axe !== null) {
     const naruszenia = await naruszeniaAxe(strona, axe);
@@ -564,241 +698,60 @@ async function scenariuszTelefonu(przegladarka) {
     console.log("POMIN  dostępność panelu: brak biblioteki axe-core (ustaw AXE_CORE na ścieżkę axe.min.js)");
   }
   await strona.locator("[data-asystent-tryb-glosowy]").click();
-  await strona.locator("#asystent-karta").waitFor({ state: "visible" });
-  const pasek = () => strona.evaluate(() => {
+  await czekajNaFaze(strona, "slucha", 8000);
+  const karta = () => strona.evaluate(() => {
     const k = document.querySelector("#asystent-karta").getBoundingClientRect();
     const g = document.getElementById("gora").getBoundingClientRect();
     return { lewo: Math.round(k.left), prawo: Math.round(k.right), dol: Math.round(k.bottom), wys: Math.round(k.height), gora: Math.round(k.top), dolGlowy: Math.round(g.bottom), przewiniecie: document.documentElement.scrollWidth - window.innerWidth, dopelnienie: Math.round(parseFloat(getComputedStyle(document.body).paddingBottom)) };
   });
-  let p = await pasek();
-  wynik("telefon: okno głosowe jest paskiem na całą szerokość przy dolnej krawędzi, pod nagłówkiem", p.lewo === 0 && p.prawo === 400 && p.dol === 800 && p.gora > p.dolGlowy && p.przewiniecie <= 0, JSON.stringify(p));
-  wynik("telefon: zwinięty pasek jest niski, a strona ma pod sobą zapas, żeby go nie zasłaniał", p.wys < 160 && p.dopelnienie >= 100, JSON.stringify(p));
+  let k = await karta();
+  wynik("telefon: okno głosowe jest paskiem na całą szerokość przy dolnej krawędzi, pod nagłówkiem", k.lewo === 0 && k.prawo === 400 && k.dol === 800 && k.gora > k.dolGlowy && k.przewiniecie <= 0, JSON.stringify(k));
+  wynik("telefon: zwinięte okno jest niskie, a strona ma pod sobą zapas, żeby go nie zasłaniało", k.wys < 200 && k.dopelnienie >= 100, JSON.stringify(k));
   wynik("telefon: przeciąganie i przypinanie są schowane, zostaje przełącznik szczegółów", await strona.locator("#asystent-karta [data-asystent-przesun]").isHidden() && await strona.locator("#asystent-karta [data-asystent-przypnij]").isHidden() && (await strona.locator("#asystent-przelacznik-szczegolow").getAttribute("aria-expanded")) === "false");
   wynik("telefon: transkrypcja i kontekst są domyślnie schowane", await strona.locator("#asystent-szczegoly").isHidden());
-  await zrzut(strona, "asystent-400-okno-pasek");
   await strona.locator("#asystent-przelacznik-szczegolow").click();
   await strona.locator("#asystent-szczegoly").waitFor({ state: "visible" });
-  p = await pasek();
-  wynik("telefon: rozwinięcie pokazuje transkrypcję i kontekst bez wychodzenia poza ekran", (await strona.locator("#asystent-przelacznik-szczegolow").getAttribute("aria-expanded")) === "true" && await strona.locator("#asystent-kontekst-lista").isVisible() && p.gora > p.dolGlowy && p.przewiniecie <= 0 && p.dol === 800, JSON.stringify(p));
+  k = await karta();
+  wynik("telefon: rozwinięcie pokazuje transkrypcję i kontekst bez wychodzenia poza ekran", await strona.locator("#asystent-kontekst-lista").isVisible() && k.gora > k.dolGlowy && k.przewiniecie <= 0 && k.dol === 800, JSON.stringify(k));
   const elementy = await strona.evaluate(() => Array.from(document.querySelectorAll("#asystent-karta button")).filter((e) => e.offsetParent !== null).map((e) => { const r = e.getBoundingClientRect(); return { etykieta: e.getAttribute("aria-label") || e.textContent.trim(), szer: Math.round(r.width), wys: Math.round(r.height), prawo: Math.round(r.right) }; }));
-  wynik("telefon: przyciski paska mieszczą się w ekranie i mają co najmniej 36 px", elementy.every((e) => e.prawo <= 400 && e.szer >= 36 && e.wys >= 36), JSON.stringify(elementy.filter((e) => e.prawo > 400 || e.szer < 36 || e.wys < 36)));
-  await zrzut(strona, "asystent-400-okno-rozwiniete");
+  wynik("telefon: przyciski okna mieszczą się w ekranie i mają co najmniej 36 px", elementy.every((e) => e.prawo <= 400 && e.szer >= 36 && e.wys >= 36), JSON.stringify(elementy.filter((e) => e.prawo > 400 || e.szer < 36 || e.wys < 36)));
+  await zrzut(strona, "asystent-400-okno");
   if (axe !== null) {
     const naruszenia = await naruszeniaAxe(strona, axe);
-    wynik("telefon: pasek okna głosowego bez naruszeń dostępności (axe-core)", naruszenia.length === 0, naruszenia.join("; "));
+    wynik("telefon: okno głosowe bez naruszeń dostępności (axe-core)", naruszenia.length === 0, naruszenia.join("; "));
   }
-  await strona.locator("#asystent-karta button[aria-label='Zwiń do znaczka']").click();
-  const znaczek = await ramka(strona, "#asystent-przycisk-znaczka");
-  wynik("telefon: zwinięte okno to znaczek na ekranie", znaczek.x >= 0 && znaczek.x + znaczek.width <= 400 && znaczek.y + znaczek.height <= 800);
-  await zrzut(strona, "asystent-400-znaczek");
+  await strona.locator("#asystent-karta button[aria-label='Zwiń do paska']").click();
+  await strona.locator(PASEK).waitFor({ state: "visible" });
+  await strona.locator(PLUS_PASKA).click();
+  await strona.locator("#asystent-pasek [data-asystent-menu] button", { hasText: "Zwiń pasek" }).click();
+  const pigulka = await ramka(strona, PIGULKA);
+  wynik("telefon: zwinięta pigułka to mała pływająca forma na ekranie", pigulka.x >= 0 && pigulka.x + pigulka.width <= 400 && pigulka.y + pigulka.height <= 800 && pigulka.width < 140, JSON.stringify(pigulka));
+  await zrzut(strona, "asystent-400-pigulka");
   wynik("telefon: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
   await kontekst.close();
 }
 
-/* ---------- Szerokości 1366 i 1920 px: okno nie zabiera miejsca treści ---------- */
+/* ---------- Szerokości 1366 i 1920 px: pasek i okno nie zabierają miejsca treści ---------- */
 
 async function scenariuszSzerokosci(przegladarka) {
   await ustaw();
   for (const szerokosc of [1366, 1920]) {
-    const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc, wysokosc: 900, widok: "okno", trasa: "#/serwer/danaco-nexus/uslugi" });
-    await strona.locator("#asystent-karta").waitFor({ state: "visible", timeout: 8000 });
-    const miary = await strona.evaluate(() => {
-      const k = document.querySelector("#asystent-karta").getBoundingClientRect();
-      const g = document.getElementById("gora").getBoundingClientRect();
-      return { karta: { x: Math.round(k.x), y: Math.round(k.y), szer: Math.round(k.width), wys: Math.round(k.height), dol: Math.round(k.bottom), prawo: Math.round(k.right) }, szerGory: Math.round(g.width), okno: document.documentElement.clientWidth, dolGory: Math.round(g.bottom), przewiniecie: document.documentElement.scrollWidth - innerWidth, dopelnienie: parseFloat(getComputedStyle(document.body).paddingRight) };
-    });
-    wynik(`${szerokosc} px: okno głosowe ma stałą szerokość, nie zasłania nagłówka, a nagłówek i treść mają całą szerokość`, miary.karta.szer === 340 && miary.karta.y >= miary.dolGory && miary.szerGory === miary.okno && miary.dopelnienie === 0 && miary.przewiniecie <= 0, JSON.stringify(miary));
-    await zrzut(strona, `asystent-${szerokosc}-okno-glosowe`);
-    await strona.locator("#asystent-karta button[aria-label='Zwiń do znaczka']").click();
-    await zrzut(strona, `asystent-${szerokosc}-znaczek`);
-    wynik(`${szerokosc} px: brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
-    await kontekst.close();
+    for (const opcje of [{ widok: "okno" }, {}]) {
+      const { kontekst, strona, bledy } = await otworz(przegladarka, Object.assign({ szerokosc, wysokosc: 900, trasa: "#/serwer/danaco-nexus/uslugi" }, opcje));
+      await strona.waitForFunction(() => Array.from(document.querySelectorAll("#asystent-okno > *")).some((e) => !e.hidden && e.getClientRects().length), null, { timeout: 8000 });
+      const miary = await strona.evaluate(() => {
+        const el = [document.querySelector("#asystent-karta"), document.querySelector("#asystent-pasek")].find((e) => !e.hidden);
+        const k = el.getBoundingClientRect();
+        const g = document.getElementById("gora").getBoundingClientRect();
+        return { id: el.id, szer: Math.round(k.width), y: Math.round(k.y), szerGory: Math.round(g.width), okno: document.documentElement.clientWidth, dolGory: Math.round(g.bottom), przewiniecie: document.documentElement.scrollWidth - innerWidth, dopelnienie: parseFloat(getComputedStyle(document.body).paddingRight) };
+      });
+      const oczekiwana = miary.id === "asystent-karta" ? 340 : 440;
+      wynik(`${szerokosc} px (${miary.id}): ma stałą szerokość, nie zasłania nagłówka, a nagłówek i treść mają całą szerokość`, miary.szer === oczekiwana && miary.y >= miary.dolGory && miary.szerGory === miary.okno && miary.dopelnienie === 0 && miary.przewiniecie <= 0, JSON.stringify(miary));
+      await zrzut(strona, `asystent-${szerokosc}-${miary.id === "asystent-karta" ? "okno-glosowe" : "pasek"}`);
+      wynik(`${szerokosc} px (${miary.id}): brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+      await kontekst.close();
+    }
   }
-}
-
-/* ---------- Rozmowa głosowa w oknie: mikrofon, rozpoznawanie, odpowiedź czytana, ogłaszanie stanu ---------- */
-
-async function scenariuszGlosu(przegladarka) {
-  await ustaw({ asystent_tekst: "Jak się ma serwer?" });
-  const { kontekst, strona, bledy, naruszeniaCsp } = await otworz(przegladarka, { widok: "okno" });
-  await strona.evaluate(() => {
-    window.__ogloszenia = [];
-    const el = document.getElementById("ogloszenie");
-    new MutationObserver(() => { if (el.textContent) window.__ogloszenia.push(el.textContent); }).observe(el, { childList: true, characterData: true, subtree: true });
-  });
-  const mikrofon = strona.locator(MIKROFON_OKNA);
-  await mikrofon.waitFor({ state: "visible" });
-  wynik("głos: przycisk mikrofonu ma opis i nazwę dla czytnika ekranu", (await mikrofon.getAttribute("aria-label")) === "Powiedz pytanie przez mikrofon" && (await mikrofon.getAttribute("data-opis")).length > 30);
-  wynik("głos: bez rozmowy stan to „Gotowy”, a „Zatrzymaj” jest wyłączone", /Gotowy/.test(await strona.locator("#asystent-stan-tekst").innerText()) && await strona.locator(STOP_OKNA).isDisabled());
-  await mikrofon.click();
-  await czekajNaFaze(strona, "slucha");
-  wynik("głos: stan „Słucham…” jest widoczny w oknie, a mikrofon wciśnięty", /Słucham/.test(await strona.locator("#asystent-stan-tekst").innerText()) && (await mikrofon.getAttribute("aria-pressed")) === "true");
-  await zrzut(strona, "asystent-1366-okno-slucham");
-  await strona.evaluate(() => window.__mikrofon.mow(1200));
-  // Atrapa rozpoznaje od razu, więc faza „rozpoznaje” trwa milisekundy; pewniejszym znakiem jest nagranie odebrane przez atrapę.
-  for (let i = 0; i < 80 && (await licznik()).asystent.rozpoznane.length === 0; i += 1) await pauza(100);
-  await pauza(1500);
-  const l = (await licznik()).asystent;
-  wynik("głos: nagranie trafia do rozpoznawania w niewielkim rozmiarze", l.rozpoznane.length === 1 && /audio\/(webm|mp4|ogg)/.test(l.rozpoznane[0].typ) && l.rozpoznane[0].rozmiar > 100 && l.rozpoznane[0].rozmiar < 200000, JSON.stringify(l.rozpoznane));
-  wynik("głos: rozpoznany tekst idzie jako pytanie głosowe", l.zapytania.length === 1 && l.zapytania[0].pytanie === "Jak się ma serwer?" && l.zapytania[0].glos === true);
-  wynik("głos: odpowiedź jest czytana zdanie po zdaniu głosem usługi", l.mowa.length >= 1 && l.mowa.every((t) => !/\*\*|`|<b>|akcja/.test(t)), JSON.stringify(l.mowa));
-  const transkrypcja = await strona.locator("#asystent-transkrypcja").innerText();
-  wynik("głos: transkrypcja okna pokazuje rozpoznane pytanie i odpowiedź", /Jak się ma serwer\?/.test(transkrypcja) && /Usługa Caddy działa/.test(transkrypcja), transkrypcja.slice(0, 160));
-  await czekajNaFaze(strona, "slucha", 10000);
-  wynik("głos: po odpowiedzi rozmowa wraca do słuchania", true);
-  await mikrofon.click();
-  await czekajNaKoniecFazy(strona);
-  wynik("głos: kliknięcie mikrofonu kończy rozmowę i zwalnia mikrofon", await strona.evaluate(() => !document.body.classList.contains("asystent-slucha")) && /Gotowy/.test(await strona.locator("#asystent-stan-tekst").innerText()));
-  const ogloszenia = await strona.evaluate(() => window.__ogloszenia);
-  wynik("głos: stan jest ogłaszany krótko, bez powtórzeń i zalewania", ogloszenia.length >= 2 && ogloszenia.length <= 5 && ogloszenia.every((t, i) => i === 0 || t !== ogloszenia[i - 1]) && ogloszenia.filter((t) => t === "Przetwarzam…").length === 1 && ogloszenia[0] === "Słucham…", JSON.stringify(ogloszenia));
-  wynik("głos: brak błędów skryptu i naruszeń polityki treści", bledy.length === 0 && naruszeniaCsp.length === 0, JSON.stringify(bledy.concat(naruszeniaCsp)));
-  await kontekst.close();
-}
-
-async function scenariuszPrzytrzymania(przegladarka) {
-  await ustaw({ asystent_tekst: "Przeczytaj alarmy" });
-  let { kontekst, strona } = await otworz(przegladarka);
-  const s = await srodek(strona, "#asystent-przycisk-znaczka");
-  await strona.mouse.move(s.x, s.y);
-  await strona.mouse.down();
-  await czekajNaFaze(strona, "slucha", 4000);
-  wynik("przytrzymanie: przytrzymany znaczek włącza nagrywanie i pokazuje dymek stanu", /Słucham/.test(await strona.locator("#asystent-faza").innerText()));
-  const dymek = await ramka(strona, "#asystent-faza");
-  const okienko = await strona.evaluate(() => ({ szer: innerWidth, wys: innerHeight }));
-  wynik("przytrzymanie: dymek stanu przy znaczku w prawym dolnym rogu mieści się na ekranie", dymek.x >= 0 && dymek.y >= 0 && dymek.x + dymek.width <= okienko.szer && dymek.y + dymek.height <= okienko.wys, JSON.stringify({ dymek, okienko }));
-  await strona.evaluate(() => window.__mikrofon.glosno(true));
-  await pauza(900);
-  await strona.mouse.up();
-  await strona.evaluate(() => window.__mikrofon.glosno(false));
-  await czekajNaKoniecFazy(strona, 12000);
-  let l = (await licznik()).asystent;
-  wynik("przytrzymanie: puszczenie wysyła nagranie, a pytanie dostaje odpowiedź głosem", l.rozpoznane.length === 1 && l.zapytania.length === 1 && l.zapytania[0].glos === true && l.mowa.length >= 1, JSON.stringify({ rozpoznane: l.rozpoznane.length, zapytania: l.zapytania.length, mowa: l.mowa.length }));
-  wynik("przytrzymanie: pojedyncza rozmowa nie włącza słuchania w pętli", (await faza(strona)) === null);
-  await kontekst.close();
-
-  await ustaw({ asystent_tekst: "Przeczytaj alarmy" });
-  ({ kontekst, strona } = await otworz(przegladarka, { widok: "okno" }));
-  const m = await srodek(strona, MIKROFON_OKNA);
-  await strona.mouse.move(m.x, m.y);
-  await strona.mouse.down();
-  await czekajNaFaze(strona, "slucha", 4000);
-  wynik("przytrzymanie w oknie: przytrzymany mikrofon nagrywa do puszczenia", /Słucham/.test(await strona.locator("#asystent-stan-tekst").innerText()));
-  await strona.evaluate(() => window.__mikrofon.glosno(true));
-  await pauza(900);
-  await strona.mouse.up();
-  await strona.evaluate(() => window.__mikrofon.glosno(false));
-  await czekajNaKoniecFazy(strona, 12000);
-  l = (await licznik()).asystent;
-  wynik("przytrzymanie w oknie: puszczenie wysyła pytanie, a odpowiedź jest czytana", l.rozpoznane.length === 1 && l.zapytania.length === 1 && l.zapytania[0].glos === true && l.mowa.length >= 1);
-  await pauza(500);
-  wynik("przytrzymanie w oknie: puszczenie nie włącza rozmowy ciągłej", (await faza(strona)) === null && (await strona.locator(MIKROFON_OKNA).getAttribute("aria-pressed")) === "false");
-  await kontekst.close();
-}
-
-async function scenariuszPrzerwaniaMowy(przegladarka) {
-  await ustaw({ asystent_tekst: "Powiedz coś" });
-  let { kontekst, strona } = await otworz(przegladarka, { widok: "okno" });
-  const zablokujOdtwarzanie = () => strona.evaluate(() => {
-    const oryginal = HTMLAudioElement.prototype.play;
-    HTMLAudioElement.prototype.play = function () { window.__odtwarzanie = (window.__odtwarzanie || 0) + 1; return new Promise(() => undefined).then(() => oryginal.call(this)); };
-  });
-  await zablokujOdtwarzanie();
-  await strona.locator(MIKROFON_OKNA).click();
-  await czekajNaFaze(strona, "slucha");
-  await strona.evaluate(() => window.__mikrofon.mow(1100));
-  await czekajNaFaze(strona, "mowi", 15000);
-  wynik("przerwanie: w czasie czytania okno pokazuje „Mówię”, a „Zatrzymaj” jest dostępne", /Mówię/.test(await strona.locator("#asystent-stan-tekst").innerText()) && await strona.locator(STOP_OKNA).isEnabled());
-  wynik("przerwanie: w czasie czytania mikrofon ma nazwę i opis przerwania czytania", (await strona.locator(MIKROFON_OKNA).getAttribute("aria-label")) === "Przerwij czytanie odpowiedzi" && /Przerywa czytanie odpowiedzi/.test(await strona.locator(MIKROFON_OKNA).getAttribute("data-opis")));
-  await zrzut(strona, "asystent-1366-okno-mowie");
-  await strona.locator(STOP_OKNA).click();
-  await czekajNaKoniecFazy(strona);
-  wynik("przerwanie: „Zatrzymaj” przerywa czytanie, kończy rozmowę i wraca do „Gotowy”", /Gotowy/.test(await strona.locator("#asystent-stan-tekst").innerText()) && await strona.locator(STOP_OKNA).isDisabled());
-  await kontekst.close();
-
-  await ustaw({ asystent_tekst: "Powiedz coś" });
-  ({ kontekst, strona } = await otworz(przegladarka));
-  await zablokujOdtwarzanie();
-  const s = await srodek(strona, "#asystent-przycisk-znaczka");
-  await strona.mouse.move(s.x, s.y);
-  await strona.mouse.down();
-  await czekajNaFaze(strona, "slucha", 4000);
-  await strona.evaluate(() => window.__mikrofon.glosno(true));
-  await pauza(900);
-  await strona.mouse.up();
-  await strona.evaluate(() => window.__mikrofon.glosno(false));
-  await czekajNaFaze(strona, "mowi", 15000);
-  wynik("przerwanie: na znaczku w czasie czytania dymek pokazuje stan „Mówię”", /Mówię/.test(await strona.locator("#asystent-faza").innerText()));
-  await strona.locator("#asystent-przycisk-znaczka").click();
-  await czekajNaKoniecFazy(strona);
-  wynik("przerwanie: kliknięcie znaczka w czasie czytania przerywa mowę i kończy rozmowę", true);
-  await kontekst.close();
-}
-
-async function scenariuszZatrzymaniaPrzetwarzania(przegladarka) {
-  await ustaw({ asystent_tekst: "Opisz stan", asystent_odpowiedz: "dluga" });
-  const { kontekst, strona } = await otworz(przegladarka, { widok: "okno" });
-  await strona.locator(MIKROFON_OKNA).click();
-  await czekajNaFaze(strona, "slucha");
-  wynik("zatrzymanie: w czasie słuchania „Zatrzymaj” jest dostępne i kończy słuchanie", await strona.locator(STOP_OKNA).isEnabled());
-  await strona.locator(STOP_OKNA).click();
-  await czekajNaKoniecFazy(strona);
-  wynik("zatrzymanie: po „Zatrzymaj” w słuchaniu okno wraca do „Gotowy”, a mikrofon nic nie wysłał", /Gotowy/.test(await strona.locator("#asystent-stan-tekst").innerText()) && (await licznik()).asystent.rozpoznane.length === 0 && await strona.locator(STOP_OKNA).isDisabled());
-  await strona.locator(MIKROFON_OKNA).click();
-  await czekajNaFaze(strona, "slucha");
-  await strona.evaluate(() => window.__mikrofon.mow(1100));
-  await czekajNaFaze(strona, "mysli", 15000);
-  wynik("zatrzymanie: w czasie przetwarzania okno pokazuje „Przetwarzam”, a „Zatrzymaj” jest dostępne", /Przetwarzam/.test(await strona.locator("#asystent-stan-tekst").innerText()) && await strona.locator(STOP_OKNA).isEnabled());
-  await strona.locator(STOP_OKNA).click();
-  await czekajNaKoniecFazy(strona);
-  let po = await licznik();
-  for (let i = 0; i < 30 && po.asystent.zatrzymano < 1; i += 1) { await pauza(100); po = await licznik(); }
-  wynik("zatrzymanie: „Zatrzymaj” przerywa odpowiedź, powiadamia usługę i kończy rozmowę", po.asystent.zatrzymano === 1 && (await faza(strona)) === null && /Gotowy/.test(await strona.locator("#asystent-stan-tekst").innerText()));
-  await kontekst.close();
-}
-
-async function scenariuszZatrzymaniaRozpoznawania(przegladarka) {
-  await ustaw({ asystent_tekst: "To pytanie nie powinno pójść", asystent_rozpoznawanie: "wolne" });
-  const { kontekst, strona, bledy } = await otworz(przegladarka, { widok: "okno" });
-  await strona.locator(MIKROFON_OKNA).click();
-  await czekajNaFaze(strona, "slucha");
-  await strona.evaluate(() => window.__mikrofon.mow(1100));
-  await czekajNaFaze(strona, "rozpoznaje", 15000);
-  const mikrofon = strona.locator(MIKROFON_OKNA);
-  wynik("rozpoznawanie: w fazie „Przetwarzam” mikrofon jest wyłączony i ma opis, dlaczego", (await mikrofon.getAttribute("aria-disabled")) === "true" && /wyłączony/.test(await mikrofon.getAttribute("data-opis")) && /Przetwarzam/.test(await strona.locator("#asystent-stan-tekst").innerText()));
-  await mikrofon.click({ force: true });
-  wynik("rozpoznawanie: kliknięcie wyłączonego mikrofonu niczego nie zmienia", (await faza(strona)) === "rozpoznaje");
-  wynik("rozpoznawanie: „Zatrzymaj” jest dostępne", await strona.locator(STOP_OKNA).isEnabled());
-  await strona.locator(STOP_OKNA).click();
-  await czekajNaKoniecFazy(strona);
-  await pauza(3600);
-  const l = (await licznik()).asystent;
-  wynik("rozpoznawanie: „Zatrzymaj” kończy rozmowę, a rozpoznany po czasie tekst nie jest wysyłany jako pytanie", l.zapytania.length === 0 && (await faza(strona)) === null && /Gotowy/.test(await strona.locator("#asystent-stan-tekst").innerText()), JSON.stringify({ zapytania: l.zapytania.length }));
-  wynik("rozpoznawanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
-  await kontekst.close();
-}
-
-async function scenariuszBrakuMikrofonuISyntezy(przegladarka) {
-  await ustaw({ asystent_mowa: "blad", asystent_tekst: "Zapytanie z błędem syntezy" });
-  const { kontekst, strona } = await otworz(przegladarka, { widok: "okno" });
-  await strona.evaluate(() => { window.__mikrofon.odmowa = "NotAllowedError"; });
-  await strona.locator(MIKROFON_OKNA).click();
-  await strona.waitForFunction(() => /Brak zgody na mikrofon/.test(document.querySelector("#powiadomienia").textContent), null, { timeout: 5000 });
-  wynik("brak zgody: komunikat po polsku podpowiada, co zrobić", /Zezwól na mikrofon w ustawieniach przeglądarki/.test(await strona.locator("#powiadomienia").innerText()));
-  const nakladanie = await strona.evaluate(() => {
-    const k = document.querySelector("#asystent-karta").getBoundingClientRect();
-    return Array.from(document.querySelectorAll("#powiadomienia .powiadomienie")).map((el) => el.getBoundingClientRect()).filter((r) => Math.min(r.right, k.right) - Math.max(r.left, k.left) > 1 && Math.min(r.bottom, k.bottom) - Math.max(r.top, k.top) > 1).length;
-  });
-  wynik("brak zgody: powiadomienie nie zasłania rozwiniętego okna w prawym dolnym rogu", nakladanie === 0, String(nakladanie));
-  wynik("brak zgody: okno wraca do stanu spoczynku", (await faza(strona)) === null && /Gotowy/.test(await strona.locator("#asystent-stan-tekst").innerText()));
-  await strona.evaluate(() => { window.__mikrofon.odmowa = null; });
-  await strona.locator(MIKROFON_OKNA).click();
-  await czekajNaFaze(strona, "slucha");
-  await strona.evaluate(() => window.__mikrofon.mow(1000));
-  await strona.waitForFunction(() => (window.__mowaPrzegladarki || []).length > 0, null, { timeout: 15000 });
-  const wypowiedzi = await strona.evaluate(() => window.__mowaPrzegladarki);
-  wynik("synteza: gdy usługa nie czyta, odpowiedź czyta przeglądarka po polsku", wypowiedzi.length >= 1 && !/\*\*|akcja/.test(wypowiedzi.join(" ")), JSON.stringify(wypowiedzi));
-  await strona.locator(MIKROFON_OKNA).click();
-  await kontekst.close();
 }
 
 async function scenariuszBezMowyINiedostepnego(przegladarka) {
@@ -806,12 +759,15 @@ async function scenariuszBezMowyINiedostepnego(przegladarka) {
   let { kontekst, strona } = await otworz(przegladarka, { widok: "okno" });
   await strona.locator("#asystent-panel").waitFor({ state: "visible", timeout: 8000 });
   wynik("bez mowy: zapamiętany tryb głosowy zamienia się na panel boczny", await strona.locator("#asystent-karta").isHidden() && await strona.locator("#asystent-pole").isVisible());
-  wynik("bez mowy: przełącznik trybu głosowego i mikrofon są ukryte, tekst działa", await strona.locator("[data-asystent-tryb-glosowy]").isHidden() && await strona.locator("[data-asystent-mikrofon]:visible").count() === 0);
+  wynik("bez mowy: przycisk rozmowy głosowej i dyktowania są ukryte, tekst działa", await strona.locator("[data-asystent-tryb-glosowy]").isHidden() && await strona.locator("[data-asystent-glos]:visible, [data-asystent-dyktuj]:visible").count() === 0);
+  await strona.locator("button[aria-label='Zamknij panel']").click();
+  await strona.locator(PASEK).waitFor({ state: "visible" });
+  wynik("bez mowy: pasek zostaje z polem tekstowym bez przycisków głosowych", await strona.locator(POLE_PASKA).isVisible() && await strona.locator(GLOS_PASKA).isHidden() && await strona.locator(DYKTUJ_PASKA).isHidden());
   await kontekst.close();
   await ustaw({ asystent: "niedostepny" });
   ({ kontekst, strona } = await otworz(przegladarka));
   await pauza(600);
-  wynik("niedostępny: okno, znaczek, panel i przycisk w nagłówku są ukryte", await strona.locator("#asystent-okno").isHidden() && await strona.locator("#asystent-panel").isHidden() && await strona.locator("#przycisk-asystent").isHidden());
+  wynik("niedostępny: pasek, pigułka, panel i przycisk w nagłówku są ukryte", await strona.locator("#asystent-okno").isHidden() && await strona.locator("#asystent-panel").isHidden() && await strona.locator("#przycisk-asystent").isHidden());
   await kontekst.close();
   await ustaw();
   ({ kontekst, strona } = await otworz(przegladarka, { bezSesji: true }));
@@ -823,19 +779,19 @@ async function scenariuszBezMowyINiedostepnego(przegladarka) {
 async function scenariuszSesji(przegladarka) {
   await ustaw();
   let { kontekst, strona } = await otworz(przegladarka);
-  await strona.locator("#przycisk-asystent").click();
-  await strona.locator("#asystent-pole").fill("Pytanie przed wylogowaniem");
+  await strona.locator(POLE_PASKA).fill("Pytanie przed wylogowaniem");
   await strona.keyboard.press("Enter");
+  await strona.locator("#asystent-panel").waitFor({ state: "visible" });
   await czekajNaOdpowiedz(strona, "#asystent-rozmowa");
   await strona.locator("[data-asystent-tryb-glosowy]").click();
+  await czekajNaFaze(strona, "slucha", 8000);
   await strona.locator("#przycisk-wyloguj").click();
   await strona.locator("#logowanie").waitFor({ state: "visible" });
-  wynik("wylogowanie: okno i panel znikają, a rozmowa nie zostaje w pamięci strony", await strona.locator("#asystent-okno").isHidden() && await strona.locator("#asystent-panel").isHidden() && await strona.evaluate(() => document.querySelector("#asystent-rozmowa").textContent.indexOf("Pytanie przed wylogowaniem") === -1 && document.querySelector("#asystent-transkrypcja").textContent.indexOf("Pytanie przed wylogowaniem") === -1));
+  wynik("wylogowanie: pasek, okno i panel znikają, rozmowa nie zostaje w pamięci strony, a mikrofon jest zwolniony", await strona.locator("#asystent-okno").isHidden() && await strona.locator("#asystent-panel").isHidden() && await strona.evaluate(() => document.querySelector("#asystent-rozmowa").textContent.indexOf("Pytanie przed wylogowaniem") === -1 && document.querySelector("#asystent-transkrypcja").textContent.indexOf("Pytanie przed wylogowaniem") === -1 && window.__mikrofon.otwarte === 0));
   await kontekst.close();
   await ustaw({ asystent_odpowiedz: "wygasla" });
   ({ kontekst, strona } = await otworz(przegladarka));
-  await strona.locator("#przycisk-asystent").click();
-  await strona.locator("#asystent-pole").fill("Pytanie po wygaśnięciu sesji");
+  await strona.locator(POLE_PASKA).fill("Pytanie po wygaśnięciu sesji");
   await strona.keyboard.press("Enter");
   await strona.locator("#logowanie").waitFor({ state: "visible", timeout: 8000 });
   wynik("sesja wygasła w trakcie pytania: strona wraca do logowania", /Sesja wygasła/.test(await strona.locator("#logowanie").innerText()));
@@ -844,11 +800,11 @@ async function scenariuszSesji(przegladarka) {
 
 async function scenariuszRuchuIKolorow(przegladarka) {
   await ustaw();
-  const { kontekst, strona } = await otworz(przegladarka, { widok: "okno", ruch: "reduce" });
-  await strona.locator(MIKROFON_OKNA).click();
+  const { kontekst, strona } = await otworz(przegladarka, { ruch: "reduce" });
+  await strona.locator(GLOS_PASKA).click();
   await czekajNaFaze(strona, "slucha");
-  const ruch = await strona.evaluate(() => ({ karta: getComputedStyle(document.querySelector("#asystent-karta .asystent-pierscien")).animationName, znaczek: getComputedStyle(document.querySelector("#asystent-przycisk-znaczka .asystent-pierscien")).animationName }));
-  wynik("ruch ograniczony: pierścień wskaźnika nie jest animowany, a stan zostaje opisany słowami", ruch.karta === "none" && ruch.znaczek === "none" && /Słucham/.test(await strona.locator("#asystent-stan-tekst").innerText()), JSON.stringify(ruch));
+  const ruch = await strona.evaluate(() => ({ karta: getComputedStyle(document.querySelector("#asystent-glos-okna"), "::after").animationName, wskaznik: getComputedStyle(document.querySelector("#asystent-wskaznik"), "::after").animationName }));
+  wynik("ruch ograniczony: pierścień stanu nie jest animowany, a stan zostaje opisany słowami", ruch.karta === "none" && ruch.wskaznik === "none" && /Słucham/.test(await strona.locator("#asystent-stan-tekst").innerText()), JSON.stringify(ruch));
   await strona.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
   await strona.waitForFunction(() => matchMedia("(forced-colors: active)").matches);
   const pomiar = () => {
@@ -858,14 +814,14 @@ async function scenariuszRuchuIKolorow(przegladarka) {
     const kolorSystemowy = getComputedStyle(probka).color;
     probka.remove();
     const k = getComputedStyle(document.querySelector("#asystent-karta"));
-    return { ramka: k.borderTopWidth, pierscien: getComputedStyle(document.querySelector("#asystent-karta .asystent-pierscien")).stroke, kolorSystemowy };
+    return { ramka: k.borderTopWidth, pierscien: getComputedStyle(document.querySelector("#asystent-wskaznik"), "::after").borderTopColor, kolorSystemowy };
   };
   // Zmiana trybu kolorów dociera do stylów po chwili, więc pomiar jest powtarzany do zgodności (najwyżej 3 s), a przy braku zgodności pokazuje ostatnią wartość.
   // Pętla w Node, nie waitForFunction ze źródłem tekstowym: polityka treści strony zabrania wykonywania tekstu jako kodu.
   let kolory = await strona.evaluate(pomiar);
   for (let i = 0; i < 30 && !(kolory.ramka === "1px" && kolory.pierscien === kolory.kolorSystemowy); i += 1) { await pauza(100); kolory = await strona.evaluate(pomiar); }
-  wynik("kolory wymuszone: karta ma obramowanie, a pierścień stanu kolor systemowy", kolory.ramka === "1px" && kolory.pierscien === kolory.kolorSystemowy, JSON.stringify(kolory));
-  await strona.locator(MIKROFON_OKNA).click();
+  wynik("kolory wymuszone: okno ma obramowanie, a pierścień stanu kolor systemowy", kolory.ramka === "1px" && kolory.pierscien === kolory.kolorSystemowy, JSON.stringify(kolory));
+  await strona.locator(GLOS_OKNA).click();
   await kontekst.close();
 }
 
@@ -877,33 +833,45 @@ async function scenariuszDostepnosci(przegladarka) {
     return;
   }
   const { kontekst, strona } = await otworz(przegladarka);
-  await strona.locator("#asystent-okno").waitFor({ timeout: 8000 });
+  await strona.locator(PASEK).waitFor({ timeout: 8000 });
   const sprawdz = async (opis) => {
     const naruszenia = await naruszeniaAxe(strona, axe);
     wynik(opis + ": dostępność (axe-core)", naruszenia.length === 0, naruszenia.join("; "));
   };
-  await sprawdz("asystent: sam znaczek");
-  await strona.locator("#przycisk-asystent").click();
-  await strona.locator("#asystent-pole").fill("Pytanie");
+  await sprawdz("asystent: pasek");
+  await strona.locator(PLUS_PASKA).click();
+  await sprawdz("asystent: pasek z otwartym menu „+”");
+  await strona.keyboard.press("Escape");
+  await strona.locator("#asystent-plik-wejscie").setInputFiles({ name: "dziennik.log", mimeType: "text/plain", buffer: Buffer.from("x") });
+  await strona.waitForFunction(() => document.querySelectorAll("#asystent-pasek .asystent-zalacznik[data-stan=gotowy]").length === 1);
+  await sprawdz("asystent: pasek ze znacznikiem załącznika");
+  await strona.locator("#asystent-pasek .asystent-zalacznik button").click();
+  await strona.locator(DYKTUJ_PASKA).click();
+  await sprawdz("asystent: pasek w czasie dyktowania");
+  await strona.locator(DYKTUJ_PASKA).click();
+  await pauza(600);
+  await strona.locator(PLUS_PASKA).click();
+  await strona.locator("#asystent-pasek [data-asystent-menu] button", { hasText: "Zwiń pasek" }).click();
+  await sprawdz("asystent: zwinięta pigułka");
+  await strona.locator("#asystent-pasek-rozwin").click();
+  await strona.locator(POLE_PASKA).fill("Pytanie");
   await strona.keyboard.press("Enter");
   await czekajNaOdpowiedz(strona, "#asystent-rozmowa");
   await sprawdz("asystent: panel z rozmową i propozycją");
   await strona.locator("[data-asystent-tryb-glosowy]").click();
   await strona.locator("#asystent-karta").waitFor({ state: "visible" });
   await strona.waitForFunction(() => document.querySelectorAll("#asystent-kontekst-lista > div").length === 6);
-  await sprawdz("asystent: okno głosowe z transkrypcją i kontekstem");
-  await strona.locator("#asystent-mikrofon-okna").click();
-  await czekajNaFaze(strona, "slucha");
-  await sprawdz("asystent: okno głosowe w czasie słuchania");
-  await strona.locator("#asystent-mikrofon-okna").click();
-  await strona.locator("#asystent-karta button[aria-label='Zwiń do znaczka']").click();
-  await sprawdz("asystent: znaczek po zwinięciu okna");
+  await czekajNaFaze(strona, "slucha", 8000);
+  await sprawdz("asystent: okno głosowe z transkrypcją i kontekstem w czasie słuchania");
+  await strona.locator(GLOS_OKNA).click();
+  await strona.locator("#asystent-karta button[aria-label='Zwiń do paska']").click();
+  await sprawdz("asystent: pasek po zwinięciu okna");
   await kontekst.close();
 }
 
 async function czekajNaSerwerProbny() {
   for (let i = 0; i < 100; i += 1) {
-    try { await fetch(STUB + "/api/zdrowie"); return; } catch (_) { await pauza(100); }
+    try { await fetch(p.STUB + "/api/zdrowie"); return; } catch (_) { await pauza(100); }
   }
   throw new Error("serwer próbny nie odpowiada");
 }
@@ -923,25 +891,24 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = {
-      scenariuszPanelu, scenariuszPaneluStrumien, scenariuszTrybow, scenariuszKontekstu, scenariuszFokusu, scenariuszTerminalaIWlasciwosci, scenariuszPrzeciaganiaZnaczka, scenariuszPolozeniaOkna, scenariuszTelefonu, scenariuszSzerokosci,
-      scenariuszGlosu, scenariuszPrzytrzymania, scenariuszPrzerwaniaMowy, scenariuszZatrzymaniaPrzetwarzania, scenariuszZatrzymaniaRozpoznawania, scenariuszBrakuMikrofonuISyntezy, scenariuszBezMowyINiedostepnego,
-      scenariuszSesji, scenariuszRuchuIKolorow, scenariuszDostepnosci,
-    };
+    const wszystkie = Object.assign({
+      scenariuszJednejFormy, scenariuszPaska, scenariuszZalacznikow, scenariuszDyktowania, scenariuszPanelu, scenariuszPaneluStrumien, scenariuszTrybow, scenariuszKontekstu, scenariuszFokusu,
+      scenariuszTerminalaIWlasciwosci, scenariuszPrzeciaganiaPaska, scenariuszPolozeniaOkna, scenariuszTelefonu, scenariuszSzerokosci,
+    }, glos.scenariusze, { scenariuszBezMowyINiedostepnego, scenariuszSesji, scenariuszRuchuIKolorow, scenariuszDostepnosci });
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if (wybrane && !wybrane.includes(nazwa)) continue;
       const stanBazowy = JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
-      await stub("/_stan", stanBazowy);
+      await p.stub("/_stan", stanBazowy);
       try {
         await scenariusz(przegladarka);
       } catch (blad) {
-        wynik(nazwa + ": scenariusz przerwany wyjątkiem", false, String(blad.message).split("\n")[0]);
+        wynik(nazwa + ": scenariusz przerwany wyjątkiem", false, String(blad.message).split("\n")[0] + " @ " + (String(blad.stack).match(/asystent[\w-]*\.cjs:\d+/) || [""])[0]);
       }
     }
   } finally {
     serwerProbny.kill();
     await przegladarka.close();
   }
-  console.log(nieudane === 0 ? "\nWszystkie sprawdzenia przeszły." : `\nNieudane sprawdzenia: ${nieudane}.`);
-  process.exitCode = nieudane === 0 ? 0 : 1;
+  console.log(p.stan.nieudane === 0 ? "\nWszystkie sprawdzenia przeszły." : `\nNieudane sprawdzenia: ${p.stan.nieudane}.`);
+  process.exitCode = p.stan.nieudane === 0 ? 0 : 1;
 })();

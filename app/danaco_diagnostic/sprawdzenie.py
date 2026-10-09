@@ -145,20 +145,31 @@ def _haslo(ust: Ustawienia) -> list[tuple[str, str]]:
 
 
 def _asystent(ust: Ustawienia) -> list[tuple[str, str]]:
-    """Asystent AI: konto bez uprawnień administratora, program Claude Code, konta Claude i programy mowy."""
+    """Asystent AI: konto właściciela z SSH, program Claude Code, konta Claude, mowa Google i programy mowy lokalnej."""
     a = ust.asystent
     wyniki: list[tuple[str, str]] = []
     try:
         konto = pwd.getpwnam(a.uzytkownik)
-        wyniki.append(("BŁĄD", f"Konto asystenta {a.uzytkownik} ma uprawnienia administratora.") if konto.pw_uid == 0 else ("OK", f"Konto asystenta {a.uzytkownik} istnieje i nie jest administratorem."))
+        wyniki.append(("BŁĄD", f"Konto asystenta {a.uzytkownik} to root (asystent ma pracować na koncie właściciela, nie jako root).") if konto.pw_uid == 0 else ("OK", f"Konto asystenta {a.uzytkownik} istnieje."))
+        konfiguracja_ssh = Path(konto.pw_dir) / ".ssh" / "config"
+        wyniki.append(("OK", f"Konto asystenta ma konfigurację SSH ({konfiguracja_ssh}).") if konfiguracja_ssh.is_file() else ("UWAGA", f"Konto asystenta nie ma {konfiguracja_ssh}; polecenia na pozostałych serwerach przez SSH mogą nie działać."))
     except KeyError:
-        wyniki.append(("BŁĄD", f"Brak konta asystenta {a.uzytkownik} (asystent uruchamia Claude Code na koncie bez uprawnień administratora)."))
+        wyniki.append(("BŁĄD", f"Brak konta asystenta {a.uzytkownik} (asystent uruchamia Claude Code na tym koncie)."))
     for opis, plik, poziom in (("Program Claude Code", a.claude, "BŁĄD"), ("Nakładka asystenta", Path(a.program[0]), "BŁĄD")):
         wyniki.append(("OK", f"{opis}: {plik}.") if os.access(plik, os.X_OK) else (poziom, f"{opis} ({plik}) nie istnieje albo nie jest wykonywalny."))
     wyniki.append(("OK", "Jest polecenie systemd-run (jednostki asystenta).") if shutil.which("systemd-run") else ("BŁĄD", "Brak polecenia systemd-run, więc asystent nie uruchomi Claude Code."))
     konta = nazwy_kont(a.tokeny)
     wyniki.append(("OK", f"Konta Claude asystenta: {len(konta)}.") if konta else ("BŁĄD", f"Brak kont Claude w katalogu {a.tokeny} (plik z tokenem na konto)."))
     if a.mowa.wlaczona:
+        wyniki.append(("OK", "Klucz Google Cloud do mowy jest czytelny.") if _plik_niepusty(a.mowa.google_klucz) else ("UWAGA", f"Brak klucza Google Cloud ({a.mowa.google_klucz}); mowa działa tylko lokalnie (gorszy głos)."))
+        wyniki.append(("OK", "Jest ffmpeg (nagrania do Google).") if shutil.which(a.mowa.ffmpeg) else ("UWAGA", f"Brak programu {a.mowa.ffmpeg}; rozpoznawanie przez Google nie zadziała."))
         for opis, sciezka in (("Środowisko rozpoznawania mowy", a.mowa.python_rozpoznawania), ("Model rozpoznawania mowy", a.mowa.model_rozpoznawania), ("Program syntezy mowy (Piper)", a.mowa.piper), ("Głos syntezy", a.mowa.glos)):
-            wyniki.append(("OK", f"{opis}: {sciezka}.") if sciezka.exists() else ("UWAGA", f"{opis} ({sciezka}) nie istnieje; rozmowa głosowa nie będzie działać."))
+            wyniki.append(("OK", f"{opis}: {sciezka}.") if sciezka.exists() else ("UWAGA", f"{opis} ({sciezka}) nie istnieje; zapasowa mowa lokalna nie będzie działać."))
     return wyniki
+
+
+def _plik_niepusty(sciezka: Path) -> bool:
+    try:
+        return bool(sciezka.read_text(encoding="utf-8").strip())
+    except OSError:
+        return False
