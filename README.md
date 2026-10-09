@@ -640,6 +640,11 @@ nie da się odczytać — każde usunięcie wymaga potwierdzenia trwałego) — 
 odmowa `bez-kosza`, a strona pyta osobno o „Usuń na stałe” (`trwale: true`); `/`, `/etc`, `/usr`, `/danaco` i inne
 katalogi główne, katalogi w katalogu głównym serwera (`/danaco-nexus/danaco-services`, `/danaco-server/danaco-trash`…) i
 katalogi usług (`/danaco-nexus/danaco-services/<usługa>`, w tym katalog tej usługi) są chronione przed usunięciem i zmianą nazwy.
+Ochrona działa po obiekcie, nie po tekście ścieżki: porównywana jest tożsamość (urządzenie i i-węzeł) wpisu i jego przodków, więc ten sam
+katalog pod aliasem (`/danaco` obok `/danaco-nexus`, dowiązanie symboliczne, montowanie wiązane) jest chroniony tak samo, a kosz jest tylko do odczytu
+pod każdą ścieżką. Sprawdzenie i operacja idą przez ten sam otwarty katalog nadrzędny (`O_PATH|O_NOFOLLOW`, `/proc/<pid>/fd/…`), więc podmiana
+składnika ścieżki w trakcie niczego nie przekieruje. Nie obejmuje to aliasów podkatalogów `/usr` ani kosza utworzonych osobnym montowaniem wiązanym
+w głębi drzewa (na danaco-nexus i danaco-server takich montowań nie ma).
 **Edytor plików** (widok `#/serwer/<serwer>/edycja/<ścieżka>`): w liście eksploratora każdy plik tekstowy ma przycisk „Edytuj” (w koszu „Podgląd”),
 a zaznaczony pojedynczy plik ma go także na pasku zaznaczonych; „Nowy plik” pyta o nazwę i prowadzi od razu do edytora („Utwórz i edytuj”).
 Kliknięcie nazwy pliku też go otwiera. Pliki binarne, obrazy i pliki powyżej 2 MiB nie mają „Edytuj” (strona proponuje pobranie).
