@@ -1353,7 +1353,7 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
     <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
     <symbol id="i-lupa" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4l3.2 3.2"/></symbol>
     <symbol id="i-blokada" viewBox="0 0 16 16"><rect x="3.8" y="7.2" width="8.4" height="6.2" rx="1.2"/><path d="M5.6 7.2V5.4a2.4 2.4 0 0 1 4.8 0v1.8"/></symbol>
-    <symbol id="i-asystent" viewBox="0 0 16 16"><path d="M3.2 2.6h9.6c.7 0 1.2.5 1.2 1.2v6.2c0 .7-.5 1.2-1.2 1.2H8.4L5.2 13.6v-2.4H3.2c-.7 0-1.2-.5-1.2-1.2V3.8c0-.7.5-1.2 1.2-1.2z"/><path d="M8 4.6l.8 1.6 1.6.8-1.6.8L8 9.4l-.8-1.6L5.6 7l1.6-.8z"/></symbol>
+    <symbol id="i-pasek-asystenta" viewBox="0 0 16 16"><path d="M4.5 8.6h7a2.7 2.7 0 010 5.4h-7a2.7 2.7 0 010-5.4z"/><path d="M5.6 11.3h2.6M11 11.3h.01M4 3.6h8"/></symbol>
     <symbol id="i-mikrofon" viewBox="0 0 16 16"><rect x="5.8" y="1.8" width="4.4" height="7.2" rx="2.2"/><path d="M3.4 7.6a4.6 4.6 0 0 0 9.2 0M8 12.2v2"/></symbol>
     <symbol id="i-wyslij" viewBox="0 0 16 16"><path d="M2.2 8L13.8 2.6 10.4 13.4 8 9z"/><path d="M13.8 2.6L8 9"/></symbol>
     <symbol id="i-stop" viewBox="0 0 16 16"><rect x="3.8" y="3.8" width="8.4" height="8.4" rx="1.2"/></symbol>
@@ -15514,7 +15514,7 @@ function asystUruchom() {
   asystUstawSzerokosc(ASYST.szerokosc, false);
   asystRysujRozmowe();
   const przycisk = id("przycisk-asystent");
-  przycisk.replaceChildren(ikona("asystent"));
+  przycisk.replaceChildren(ikona("pasek-asystenta"));
   przycisk.setAttribute("aria-label", "Asystent");
   przycisk.setAttribute("data-opis", "Otwiera asystenta AI w ostatnio używanym trybie (panel boczny albo okno głosowe); otwarty asystent zwija się do pływającego paska. Asystent widzi to samo co Ty na ekranie.");
   przycisk.onclick = asystPrzelaczObecnosc;

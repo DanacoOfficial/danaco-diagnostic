@@ -29,10 +29,11 @@ async function scenariuszJednejFormy(przegladarka) {
   await strona.locator(PASEK).waitFor({ state: "visible", timeout: 8000 });
   const stare = await strona.evaluate(() => ({
     znaczek: !!document.querySelector("#asystent-przycisk-znaczka, .asystent-znaczek-przycisk, .asystent-faza, .znak-babelek, .znak-iskra"),
-    symbol: !!document.querySelector("#i-asystent-znak, #i-znaczek"),
+    symbol: !!document.querySelector("#i-asystent, #i-asystent-znak, #i-znaczek"),
+    przycisk: document.querySelector("#przycisk-asystent use").getAttribute("href"),
     widoczne: Array.from(document.querySelectorAll("#asystent-okno > *")).filter((e) => !e.hidden && e.getClientRects().length).map((e) => e.id),
   }));
-  wynik("forma: gwiazdka w dymku jest usunięta (ani element, ani symbol)", !stare.znaczek && !stare.symbol, JSON.stringify(stare));
+  wynik("forma: gwiazdka w dymku jest usunięta (ani element, ani symbol), a przycisk w nagłówku ma ikonę paska", !stare.znaczek && !stare.symbol && stare.przycisk === "#i-pasek-asystenta", JSON.stringify(stare));
   wynik("forma: na ekranie jest jedna pływająca forma, domyślnie rozwinięty pasek", JSON.stringify(stare.widoczne) === JSON.stringify(["asystent-pasek"]), JSON.stringify(stare.widoczne));
   const elementy = await strona.evaluate(() => Array.from(document.querySelectorAll("#asystent-pasek button, #asystent-pasek textarea")).filter((e) => !e.hidden && e.getClientRects().length).map((e) => e.getAttribute("aria-label") || e.getAttribute("placeholder")));
   wynik("forma: pasek ma uchwyt, menu „+”, pole, dyktowanie i rozmowę głosową, każde z nazwą", ["Przesuń pasek", "Dodatkowe funkcje", "Pytanie do asystenta", "Dyktuj pytanie", "Rozmowa głosowa"].every((n) => elementy.includes(n)), JSON.stringify(elementy));
