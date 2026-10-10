@@ -425,6 +425,30 @@ class TestPowiadomienPrzyWyciszeniu(PrzypadekZKatalogiem):
         self.przesun_i_sprawdz(200, pusty)
         self.assertEqual(len(self.wyslane), 1)
 
+    def test_restart_uslugi_po_zniknieciu_wyciszonego_alarmu_nie_wysyla_powrotu_do_normy(self) -> None:
+        strony = "strony:https:app.example.pl:krytyczny"
+        self.assertEqual(self.p.sprawdz(self.stan(self.alarm(strony))), [f"danaco-nexus|{strony}"])
+        self.przesun_i_sprawdz(10, self.stan(self.alarm(strony, do=TERAZ + 86400)))
+        pusty = self.stan()
+        self.przesun_i_sprawdz(10, pusty)
+        self.p = PowiadomieniaAlarmow(self.p.plik, self.p.poczta, lambda: "wlasciciel@example.pl", zegar=self.zegar)
+        self.przesun_i_sprawdz(10, pusty)
+        self.przesun_i_sprawdz(200, pusty)
+        self.przesun_i_sprawdz(200, pusty)
+        self.assertEqual(len(self.wyslane), 1)
+
+    def test_wyciszenie_zapamietane_w_pliku_wygasa_razem_z_wyciszeniem(self) -> None:
+        strony = "strony:https:app.example.pl:krytyczny"
+        self.p.sprawdz(self.stan(self.alarm(strony)))
+        self.przesun_i_sprawdz(10, self.stan(self.alarm(strony, do=TERAZ + 600)))
+        pusty = self.stan()
+        self.przesun_i_sprawdz(10, pusty)
+        self.p = PowiadomieniaAlarmow(self.p.plik, self.p.poczta, lambda: "wlasciciel@example.pl", zegar=self.zegar)
+        self.przesun_i_sprawdz(700, pusty)
+        self.przesun_i_sprawdz(200, pusty)
+        self.assertEqual(len(self.wyslane), 2)
+        self.assertIn("Wróciło do normy", self.wyslane[1]["Subject"])
+
     def test_bez_wyciszenia_powrot_do_normy_dziala_jak_dotad(self) -> None:
         strony = "strony:https:app.example.pl:krytyczny"
         self.assertEqual(self.p.sprawdz(self.stan(self.alarm(strony))), [f"danaco-nexus|{strony}"])

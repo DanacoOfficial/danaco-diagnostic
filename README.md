@@ -1170,7 +1170,8 @@ błędem z przyczyną „Straż pakietów serwera nie pozwoliła zainstalować n
 brak łączności z serwerem po 3 min trwania daje e-mail do właściciela i push na jego urządzenia, przypomnienie co 24 h. Każdy
 kanał ma własny stan wysyłek (`powiadomienia-alarmow.json` dla poczty, `powiadomienia-alarmow-push.json` dla push, oba w
 `<sekrety>/`), więc restart usługi nie powtarza powiadomień, a awaria jednego kanału nie wstrzymuje
-drugiego. Nowy rodzaj alarmu krytycznego dodaje się tylko w `_aktualne`; trafia wtedy do obu kanałów.
+drugiego. Trwające wyciszenia alarmów są zapisane w `powiadomienia-alarmow-wyciszone.json` (też w `<sekrety>/`), żeby alarm, który zniknął
+w czasie wyciszenia, nie dał po restarcie usługi wiadomości „Wróciło do normy”. Nowy rodzaj alarmu krytycznego dodaje się tylko w `_aktualne`; trafia wtedy do obu kanałów.
 
 **Powiadomienia push** (`powiadomienia_push.py`): Web Push z biblioteką `cryptography` i biblioteką standardową — szyfrowanie
 treści `aes128gcm` (RFC 8291, wektor testowy z dodatku A RFC jest w testach), podpis VAPID (RFC 8292, token ES256 ważny
