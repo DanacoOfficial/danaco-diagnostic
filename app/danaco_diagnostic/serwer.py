@@ -1360,7 +1360,7 @@ class Obsluga(BaseHTTPRequestHandler):
     def _odwiedziny(self, nazwa: str) -> None:
         """Zestawienia odwiedzin obu serwerów (parametry w adresie); wymaga sesji, także od narzędzi lokalnych."""
         self._wymagaj_sesji(aktywnosc=False)
-        parametry = {k: (v[0] if k not in ("strona", "na_stronie") or not v[0].isdigit() else int(v[0])) for k, v in parse_qs(urlsplit(self.path).query).items()}
+        parametry = {k: (v[0] if k not in ("strona", "na_stronie") or not _liczba_ascii(v[0]) else int(v[0])) for k, v in parse_qs(urlsplit(self.path).query).items()}
         self._json({"ok": True, **{k: w for k, w in self.usluga.odwiedziny.wykonaj(nazwa, parametry).items() if k != "ok"}})
 
     def _dostep_sprawdz(self) -> None:

@@ -141,7 +141,7 @@ def _domena_i_adres(adres: str) -> tuple[str, str] | None:
         return None
     host_port = (reszta if separator else adres).partition("/")[0]
     host, _, port = host_port.lower().partition(":")
-    if not WZOR_DOMENY.match(host) or WZOR_ADRESU_LOKALNEGO.match(host) or (port and not port.isdigit()):
+    if not WZOR_DOMENY.match(host) or WZOR_ADRESU_LOKALNEGO.match(host) or (port and not (port.isascii() and port.isdigit())):
         return None
     try:
         ipaddress.ip_address(host)
