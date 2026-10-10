@@ -48,7 +48,7 @@ export function wylogujLokalnie(powod) {
   app.zadania = { klucz: null, dane: null, blad: null, trwa: false, pobrano: 0 };
   app.porzadek = { klucz: null, dane: null, blad: null, trwa: false, pobrano: 0 };
   app.profil = { dane: null, trwa: false, blad: null, pobrano: 0, formularz: {}, komunikaty: {}, zajete: null };
-  app.odwiedziny = { zasoby: new Map(), ostatnie: {} };
+  app.odwiedziny = { zasoby: new Map(), ostatnie: {}, eksport: { trwa: false, wynik: "", blad: "" } };
   app.telefon = { dane: null, trwa: false, blad: null, pobrano: 0, biezacy: null, zajete: null };
   PROPOZYCJA.sprawdzona = false;
   id("propozycja-powiadomien").hidden = true;
