@@ -659,6 +659,16 @@ function przygotowanie(cialo) {
   akcjeTokenow[token] = cialo && cialo.akcja;
   celeTokenow[token] = cialo && cialo.cel;
   if (cialo && cialo.akcja === "zakoncz-pozostalosci") return przygotowaniePozostalosci(cialo, token);
+  if (cialo && cialo.akcja === "usun-katalog") {
+    const nazwaKatalogu = cialo.cel.sciezka.split("/").pop();
+    return {
+      ok: true, token, opis: `Przenieść katalog ${cialo.cel.sciezka} do kosza na serwerze ${cialo.serwer}?`, skutek: "Katalog trafi do kosza.",
+      ostrzezenia: ["Katalog razem z całą zawartością trafi do kosza serwera. Programy, które z niego korzystają, mogą przestać działać.", "Miejsce na dysku zwolni się dopiero po opróżnieniu kosza."],
+      ryzyko: "wysokie", ryzyko_opis: "Wysokie ryzyko — w katalogu mogą być dane i konfiguracja używane przez działające programy.", odwracalne: "tak",
+      cofniecie: "Do czasu czyszczenia kosza katalog można przywrócić w eksploratorze plików (Kosz).", szczegoly: [{ etykieta: "Katalog", wartosc: cialo.cel.sciezka }],
+      potwierdzenie_dodatkowe: { wpisz: nazwaKatalogu, tekst: "Aby potwierdzić przeniesienie katalogu do kosza, wpisz jego nazwę: " + nazwaKatalogu }, wygasa_s: scenariusz.wygasa_s,
+    };
+  }
   const zatrzymanie = cialo && cialo.akcja === "zatrzymaj-usluge";
   return {
     ok: true,
@@ -841,6 +851,8 @@ function witrynyProbne() {
   };
 }
 let pomiarKatalogu = null;
+let usunieteKatalogi = new Set();
+let zakonczoneProcesy = new Set();
 function montowaniaProbne() {
   const GIB = 1024 ** 3;
   const m = (cel, zrodlo, typ, opcje, rozmiar, uzyte, pola) => Object.assign({
@@ -867,9 +879,44 @@ function pomiarProbny(cialo, rodzaj) {
   pomiarKatalogu.wywolania += 1;
   const trwa = pomiarKatalogu.wywolania < 2;
   const GIB = 1024 ** 3;
+  const korzen = pomiarKatalogu.sciezka === "/" ? "" : pomiarKatalogu.sciezka;
+  const wpisy = [{ sciezka: korzen + "/projekty", rozmiar_b: 6 * GIB }, { sciezka: korzen + "/kosz", rozmiar_b: 2.5 * GIB }, { sciezka: korzen + "/pamiec-podreczna", rozmiar_b: 0.5 * GIB }]
+    .filter((w) => !usunieteKatalogi.has(w.sciezka));
   return {
     ok: true, id: pomiarKatalogu.id, sciezka: pomiarKatalogu.sciezka, trwa, przerwany: !trwa && pomiarKatalogu.sciezka === "/dlugi", razem_b: trwa ? null : 10 * GIB, bezposrednio_b: trwa ? null : 1 * GIB,
-    wpisy: trwa ? [] : [{ sciezka: pomiarKatalogu.sciezka + "/projekty", rozmiar_b: 6 * GIB }, { sciezka: pomiarKatalogu.sciezka + "/kosz", rozmiar_b: 2.5 * GIB }, { sciezka: pomiarKatalogu.sciezka + "/pamiec-podreczna", rozmiar_b: 0.5 * GIB }], pobrano: iso0(0),
+    wpisy: trwa ? [] : wpisy, pobrano: iso0(0),
+  };
+}
+// Pełna lista procesów (odczyt „procesy-lista”): kilkadziesiąt procesów z sekretami zasłoniętymi tak jak w usłudze; wyszukiwanie po nazwie, koncie, poleceniu i PID.
+// Wariant scenariusz.procesyLista: "blad" (odmowa odczytu) albo "ucieta" (lista ucięta do limitu).
+function procesyListyProbne() {
+  const GIB0 = 1024 ** 3;
+  const wiersz = (pid, nazwa, uzytkownik, polecenie, pola) => Object.assign({
+    pid, start: String(90000 + pid), uzytkownik, nazwa, polecenie, stan: "S", od: iso0(180), wiek_s: 10800, cpu_proc: null, pamiec_b: (2000 - pid % 1000) * 1024 * 1024, swap_b: 0, grupa: "session-4.scope (" + uzytkownik + ")",
+    powod: null, skutek: "Niezapisane dane tego procesu przepadną.", akcje: ["zakoncz-proces"], krytyczny: false, blokada: null, ryzyko: "srednie", blokada_rodzaj: null, rola: "zwykly",
+    ppid: 1, rodzic_nazwa: "systemd", watki: 2, potomne: 0, cpu_10min_proc: null, katalog_roboczy: "/srv/dane/" + nazwa.replace(/\W+/g, "-"), jadro: false,
+  }, pola);
+  const lista = [
+    wiersz(4001, "nginx", "root", "nginx: master process /usr/sbin/nginx -g daemon on;", { grupa: "nginx.service", rola: "glowny-uslugi", ryzyko: "wysokie", akcje: [], krytyczny: true, blokada: "Proces należy do chronionej usługi nginx.service (dostęp do serwera, system albo kontenery). Jej zakończenie mogłoby odciąć dostęp do serwera.", blokada_rodzaj: "usluga-chroniona", katalog_roboczy: "/" }),
+    wiersz(4002, "node serwer.js", "aplikacja", "/usr/bin/node serwer.js --port 3000 --token •••", { pamiec_b: 3 * GIB0, katalog_roboczy: "/srv/dane/aplikacja" }),
+    wiersz(4003, "psql", "postgres", "psql -h baza.example -U uzytkownik -W •••", { grupa: "postgresql.service" }),
+    wiersz(4004, "python3 skrypt.py", "admin", "/usr/bin/python3 /srv/dane/skrypt.py --klucz ••• " + "--dlugi-parametr-".repeat(14) + "koniec", { polecenie_pelne: "/usr/bin/python3 /srv/dane/skrypt.py --klucz ••• " + "--dlugi-parametr-".repeat(14) + "koniec --jeszcze-dluzej", pamiec_b: 900 * 1024 * 1024 }),
+    ...Array.from({ length: 50 }, (_, i) => wiersz(5000 + i, "pomocnik-" + (i + 1), i % 2 ? "admin" : "agent", "/usr/local/bin/pomocnik-" + (i + 1) + " --tryb szybki", { pamiec_b: (400 - i) * 1024 * 1024 })),
+  ].filter((p) => !zakonczoneProcesy.has(p.pid));
+  const jadro = [wiersz(2, "kthreadd", "root", "[kthreadd]", { grupa: "wątki jądra", akcje: [], krytyczny: true, blokada: "To wątek jądra systemu, a nie zwykły program — nie da się go zakończyć.", blokada_rodzaj: "watek-jadra", ryzyko: "wysokie", pamiec_b: 0, katalog_roboczy: "/", jadro: true })];
+  return { lista: lista.sort((a, b) => b.pamiec_b - a.pamiec_b), jadro };
+}
+function listaProcesowProbna(cialo) {
+  if (scenariusz.procesyLista === "blad") return { ok: false, kod: "blad-wykonania", komunikat: "Nie udało się odczytać listy procesów z systemu." };
+  const p = cialo.parametry || {};
+  const { lista, jadro } = procesyListyProbne();
+  const widoczne = p.jadro === true ? lista.concat(jadro) : lista;
+  const slowa = String(p.szukaj || "").toLowerCase().split(/\s+/).filter(Boolean);
+  const pasujace = widoczne.filter((w) => slowa.every((slowo) => [w.nazwa, w.uzytkownik, w.polecenie, String(w.pid)].join(" ").toLowerCase().includes(slowo)));
+  const ucieta = scenariusz.procesyLista === "ucieta";
+  return {
+    ok: true, szukaj: String(p.szukaj || ""), jadro: p.jadro === true, razem: ucieta ? 604 : widoczne.length, pasuje: ucieta ? 604 : pasujace.length, pokazano: pasujace.length,
+    ucieto: ucieta, procesy: pasujace, pobrano: iso0(0),
   };
 }
 // Sprawdzenie ustawień Caddy (scenariusz.caddySprawdzenie: "ok" | "blad" | "odmowa") i strony na żądanie (scenariusz.stronaTeraz: "ok" | "odmowa").
@@ -901,6 +948,7 @@ function odczytZarzadzania(cialo) {
     case "montowania": return Object.assign({ ok: true }, montowaniaProbne());
     case "pomiar-start": return pomiarProbny(cialo, "start");
     case "pomiar-wynik": return pomiarProbny(cialo, "wynik");
+    case "procesy-lista": return listaProcesowProbna(cialo);
     case "kontener-dziennik": return Object.assign({ ok: true }, dziennikKontenera(cialo.parametry || {}));
     case "dziennik": return Object.assign({ ok: true }, dziennikProbny(cialo.parametry || {}));
     default: return { ok: false, kod: "zle-zadanie", komunikat: "Nieznany odczyt." };
@@ -914,6 +962,18 @@ function wykonanie(zadanie, wynik, cialo) {
   if (s === "ok" && AKCJE_DOSTEPU.includes(akcja)) {
     licznik.wykonanieDostepu = { akcja, potwierdzenie: cialo.potwierdzenie };
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Dostęp przywrócony (2 zmiany).", szczegoly: {}, wiersze: ["Konto admin: dodano klucz danaco-admin@danaco-pc.", "Przywrócono plik ustawień sshd 40-danaco-root-sftp.conf."] });
+  }
+  if (s === "ok" && akcja === "usun-katalog") {
+    const cel = celeTokenow[cialo.token];
+    (licznik.usunKatalog = licznik.usunKatalog || []).push({ cel, potwierdzenie: cialo.potwierdzenie });
+    usunieteKatalogi.add(cel.sciezka);
+    return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: `Katalog ${cel.sciezka} trafił do kosza. Można go przywrócić z kosza przed jego najbliższym czyszczeniem.`, szczegoly: { sciezka: cel.sciezka } });
+  }
+  if (s === "ok" && akcja === "zakoncz-proces") {
+    const cel = celeTokenow[cialo.token];
+    (licznik.zakonczProces = licznik.zakonczProces || []).push(cel);
+    zakonczoneProcesy.add(cel.pid);
+    return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: `Proces został zakończony po prośbie o zakończenie (po 0,3 s).`, szczegoly: { pid: cel.pid, sygnal: "SIGTERM" } });
   }
   if (s === "ok" && akcja === "zakoncz-pozostalosci") {
     licznik.zakonczPozostalosci = { cel: celeTokenow[cialo.token], potwierdzenie: cialo.potwierdzenie };
@@ -1022,6 +1082,8 @@ http.createServer((zadanie, wynik) => {
         urzadzeniaPush = [];
         kluczeUrzadzen = [];
         pomiarKatalogu = null;
+        usunieteKatalogi = new Set();
+        zakonczoneProcesy = new Set();
         poczta = nowyStanPoczty();
         licznik = { przygotuj: 0, wykonaj: 0, stan: 0, szczegoly: 0, dziennik: 0, zaloguj: 0, wyloguj: 0, aktywnosc: 0, autoryzacja: null, ostatnieWykonanie: null, odwiedziny: [] };
         return odpowiedz(zadanie, wynik, 200, { ok: true });
