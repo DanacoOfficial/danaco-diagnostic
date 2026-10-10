@@ -5,7 +5,8 @@ import sys
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import odczyty_zarzadzania, procesy_lista
+from danaco_diagnostic import odczyty_zarzadzania, procesy, procesy_lista
+from danaco_diagnostic.oczyszczanie import oczysc_polecenie
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import FalszywyProc, PrzypadekZKatalogiem
@@ -112,10 +113,25 @@ class TestMaskowaniaPolecen(PodstawaListy):
             self.assertNotIn(sekret, tekst)
 
     def test_zwykle_polecenia_zostaja_bez_zmian(self) -> None:
-        self.assertEqual(procesy_lista.zaslon_polecenie("/usr/bin/python3 -m http.server 8080 /danaco-nexus/danaco-projects/danaco-diagnostic"),
-                         "/usr/bin/python3 -m http.server 8080 /danaco-nexus/danaco-projects/danaco-diagnostic")
-        self.assertEqual(procesy_lista.zaslon_polecenie("danaco-diagnostic-du-0123456789ab.service"), "danaco-diagnostic-du-0123456789ab.service")
-        self.assertEqual(procesy_lista.zaslon_polecenie("start --sesja 2026-10-10-0e4d633b"), "start --sesja 2026-10-10-0e4d633b")
+        for tekst in ("/usr/bin/python3 -m http.server 8080 /danaco-nexus/danaco-projects/danaco-diagnostic", "danaco-diagnostic-du-0123456789ab.service",
+                      "start --sesja 2026-10-10-0e4d633b"):
+            with self.subTest(tekst=tekst):
+                self.assertEqual(oczysc_polecenie(tekst.split(" "), 1000), tekst)
+
+    def test_polecenie_w_stanie_jest_zasloniete_tak_samo_jak_na_liscie(self) -> None:
+        argv = ["sh", "-c", "curl -H 'Authorization: Basic dXNlcjpzZWtyZXQ=' https://x.example && openssl rsa -passin pass:tajneOpenssl"]
+        self.proc.dodaj(500, "sh", uid=61234, argv=argv, pss_kb=60000)
+        z_listy = next(p for p in self.odczyt()["procesy"] if p["pid"] == 500)
+        k = self.kontekst(proc=self.proc)
+        tabela = procesy.odczytaj_tabele(k)
+        po_pid = {x.pid: x for x in tabela}
+        w_stanie = procesy.do_slownika(k, po_pid[500], po_pid)
+        for pole in ("polecenie", "polecenie_pelne"):
+            with self.subTest(pole=pole):
+                self.assertEqual(w_stanie[pole], z_listy.get(pole, z_listy["polecenie"]))
+                self.assertNotIn("dXNlcjpzZWtyZXQ", w_stanie[pole])
+                self.assertNotIn("tajneOpenssl", w_stanie[pole])
+        self.assertEqual(po_pid[500].polecenie, w_stanie["polecenie"])
 
 
 SEKRETY_KROTKIE = [
@@ -133,6 +149,10 @@ SEKRETY_KROTKIE = [
     (["sshpass", "-p", "hasloSsh1", "ssh", "host"], ["hasloSsh1"]),
     (["pracownik", "--secret", "krotkiSekret"], ["krotkiSekret"]),
     (["pracownik", "--db-password", "dbSekret1", "--tryb", "szybki"], ["dbSekret1"]),
+    (["redis-cli", "-u", "redis://:hasloDoBazy7@127.0.0.1:6379"], ["hasloDoBazy7"]),
+    (["curl", "--user=jan:tajneCurl2", "https://x.example"], ["tajneCurl2"]),
+    (["pracownik", "-H", "Private-Token: tokenGitlab1"], ["tokenGitlab1"]),
+    (["env", "HASLO=polskieHaslo1", "pracownik"], ["polskieHaslo1"]),
 ]
 
 

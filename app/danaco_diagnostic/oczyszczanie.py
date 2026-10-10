@@ -30,7 +30,7 @@ WZORCE_TOKENOW = (
     re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*"),
     re.compile(r"\b[Bb]earer\s+[A-Za-z0-9._~+/=-]{8,}"),
 )
-DANE_UWIERZYTELNIAJACE_W_ADRESIE = re.compile(r"(?<=://)[^/\s:@]+:[^/\s@]+(?=@)")
+DANE_UWIERZYTELNIAJACE_W_ADRESIE = re.compile(r"(?<=://)[^/\s:@]*:[^/\s@]+(?=@)")
 CIAG_SZESNASTKOWY = re.compile(r"(?<![0-9A-Za-z])[0-9a-fA-F]{33,}(?![0-9A-Za-z])")
 CIAG_BASE64 = re.compile(
     r"(?<![A-Za-z0-9+/=_-])(?=[A-Za-z0-9+/_-]*[A-Z])(?=[A-Za-z0-9+/_-]*[a-z])(?=[A-Za-z0-9+/_-]*[0-9])"
@@ -43,6 +43,9 @@ PRZYPISANIE_SEKRETU = re.compile(
     r")=(\"[^\"]*\"|'[^']*'|\S+)",
     re.IGNORECASE,
 )
+# Polecenia procesów innych kont bywają pisane z hasłami i kluczami w nietypowych miejscach, więc zasłania się też długie ciągi liter i cyfr,
+# które wyglądają na token albo hasło (ścieżki, nazwy jednostek, adresy i identyfikatory UUID, np. sesji, zostają).
+DLUGI_TOKEN = re.compile(r"(?<![\w/.:@-])(?![0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(?![\w/.@-]))(?=[A-Za-z0-9_-]*[A-Za-z])(?=[A-Za-z0-9_-]*[0-9])[A-Za-z0-9_-]{24,}(?![\w/.@-])")
 
 
 # W dziennikach programy piszą sekrety też jako „nazwa: wartość” i w JSON, a nie tylko jako argumenty polecenia.
@@ -145,6 +148,9 @@ def oczysc_polecenie(argv: list[str], maks: int = MAKS_DLUGOSC) -> str:
         if doklejona:
             wynik.append(f"{doklejona}{MASKA}")
             continue
+        if argument.startswith("-") and argument.partition("=")[0] in flagi_z_wartoscia and "=" in argument:
+            wynik.append(f"{argument.partition('=')[0]}={MASKA}")
+            continue
         if NAGLOWKI_SEKRETNE.match(argument):
             wynik.append(f"{argument.split(':', 1)[0]}: {MASKA}")
             continue
@@ -157,7 +163,9 @@ def oczysc_polecenie(argv: list[str], maks: int = MAKS_DLUGOSC) -> str:
         wynik.append(_maskuj_argument(argument))
     tekst = " ".join(wynik)[:MAKS_DLUGOSC_WEJSCIA]
     tekst = re.sub(r"\s+", " ", "".join(znak if znak.isprintable() else " " for znak in tekst)).strip()
-    tekst = _maskuj_pozostale(tekst)
+    # Wartości wpisane w jednym argumencie (np. całe polecenie w `sh -c`) przechodzą przez te same wzorce co teksty strony, żeby lista
+    # procesów, strona procesu i okno potwierdzenia pokazywały polecenie zasłonięte tak samo.
+    tekst = DLUGI_TOKEN.sub(MASKA, maskuj_tekst(tekst))
     return tekst if len(tekst) <= maks else tekst[: maks - 1] + "…"
 
 

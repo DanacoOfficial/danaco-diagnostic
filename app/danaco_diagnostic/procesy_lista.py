@@ -5,26 +5,17 @@ Strona prosi o pełną listę osobnym odczytem `procesy-lista`; na innym serwerz
 Wiersze mają ten sam kształt co procesy w stanie (w tym ocenę możliwości zakończenia), więc „Zakończ” działa jak dotąd.
 """
 
-import re
 from typing import Any
 
 from . import kontenery, procesy, sesje
 from .kontekst import Kontekst, iso
-from .oczyszczanie import maskuj_tekst, oczysc_polecenie
+from .oczyszczanie import oczysc_polecenie
 from .procesy import Proces
 from .uwierzytelnianie import BladAkcji
 
 DOMYSLNY_LIMIT = 300
 MAKS_LIMIT = 500
 MAKS_DLUGOSC_SZUKANIA = 100
-# Polecenia procesów innych kont bywają pisane z hasłami i kluczami w nietypowych miejscach, więc oprócz reguł z `oczysc_polecenie` stosuje się
-# te same wzorce co dla tekstów asystenta (`maskuj_tekst`), a do tego zasłania się długie ciągi liter i cyfr, które wyglądają na token albo hasło.
-DLUGI_TOKEN = re.compile(r"(?<![\w/.:@-])(?=[A-Za-z0-9_-]*[A-Za-z])(?=[A-Za-z0-9_-]*[0-9])[A-Za-z0-9_-]{24,}(?![\w/.@-])")
-
-
-def zaslon_polecenie(tekst: str) -> str:
-    """Tekst polecenia z zasłoniętymi hasłami, tokenami i ciągami wyglądającymi na sekret (uzupełnienie `oczyszczanie.oczysc_polecenie`)."""
-    return DLUGI_TOKEN.sub("•••", maskuj_tekst(tekst))
 
 
 def _szukany_tekst(wartosc: Any) -> str:
@@ -53,7 +44,7 @@ def _limit(wartosc: Any) -> int:
 
 def _polecenie_do_szukania(p: Proces) -> str:
     """Polecenie tak, jak widzi je strona: zasłonięte sekrety nie mogą wyjść przez szukanie."""
-    return zaslon_polecenie(oczysc_polecenie(p.argv, procesy.MAKS_POLECENIE_PELNE) if p.argv else p.polecenie)
+    return oczysc_polecenie(p.argv, procesy.MAKS_POLECENIE_PELNE) if p.argv else p.polecenie
 
 
 def _pasuje(p: Proces, slowa: list[str]) -> bool:
@@ -65,8 +56,6 @@ def _pasuje(p: Proces, slowa: list[str]) -> bool:
 
 def _wiersz(k: Kontekst, p: Proces, po_pid: dict[int, Proces]) -> dict[str, Any]:
     wiersz = procesy.do_slownika(k, p, po_pid)
-    wiersz["polecenie"] = zaslon_polecenie(wiersz["polecenie"])
-    wiersz["polecenie_pelne"] = zaslon_polecenie(wiersz["polecenie_pelne"])
     if wiersz["polecenie_pelne"] == wiersz["polecenie"]:
         del wiersz["polecenie_pelne"]
     wiersz["jadro"] = p.jadro
