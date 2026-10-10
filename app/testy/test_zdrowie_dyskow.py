@@ -160,6 +160,35 @@ class TestZdrowiaDyskow(PodstawaDyskow):
         self.assertTrue(all("limit czasu" in d["powod"] for d in wynik["lista"][:2]))
         self.assertTrue(all(d["powod"].startswith("Nie sprawdzono") for d in wynik["lista"][2:]))
 
+    def test_jeden_zawieszony_dysk_nie_odbiera_odczytu_zdrowym_dyskom_po_nim(self) -> None:
+        nazwy = [f"/dev/nvme{n}" for n in range(4)]
+        self.odczyty = {nazwa: odczyt_dysku_nvme_probny(nazwa) for nazwa in nazwy}
+        self.dyski_bez_odpowiedzi = {nazwy[0]}
+        self.czas_skanowania_s = 5.0
+        with mock.patch.object(zdrowie_dyskow, "time", SimpleNamespace(monotonic=lambda: self.zegar_s)):
+            dyski = {d["urzadzenie"]: d for d in self.zbierz()["dyski"]["lista"]}
+        self.assertEqual([dyski[n]["dostepny"] for n in nazwy], [False, True, True, True])
+        self.assertIn("limit czasu", dyski[nazwy[0]]["powod"])
+        self.assertEqual(self.limity_dyskow[nazwy[1]], zdrowie_dyskow.LACZNY_BUDZET_ODCZYTU_DYSKOW_S - 5.0 - zdrowie_dyskow.LIMIT_ODCZYTU_DYSKU_S)
+
+    def test_przydzial_rowny_najkrotszemu_jest_jeszcze_odczytywany_a_mniejszy_nie(self) -> None:
+        nazwy = ["/dev/nvme0", "/dev/nvme1"]
+        self.dyski_bez_odpowiedzi = {nazwy[0]}
+        for czas_skanowania_s, odczytany in ((13.0, True), (13.5, False)):
+            with self.subTest(czas_skanowania_s=czas_skanowania_s):
+                self.poprzednia.clear()
+                self.limity_dyskow.clear()
+                self.zegar_s = 0.0
+                self.czas_skanowania_s = czas_skanowania_s
+                with mock.patch.object(zdrowie_dyskow, "time", SimpleNamespace(monotonic=lambda: self.zegar_s)):
+                    dysk = self.dyski()[nazwy[1]]
+                self.assertEqual(dysk["dostepny"], odczytany)
+                self.assertEqual(nazwy[1] in self.limity_dyskow, odczytany)
+                if odczytany:
+                    self.assertEqual(self.limity_dyskow[nazwy[1]], zdrowie_dyskow.NAJKROTSZY_PRZYDZIAL_ODCZYTU_S)
+                else:
+                    self.assertTrue(dysk["powod"].startswith("Nie sprawdzono"))
+
     def test_dysk_z_werdyktem_niezdany_jest_krytyczny(self) -> None:
         odczyt = odczyt_dysku_nvme_probny()
         odczyt["smart_status"]["passed"] = False
