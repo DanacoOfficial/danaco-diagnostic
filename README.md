@@ -1298,7 +1298,7 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 
 ### Repozytorium konfiguracji (`/<serwer>/danaco-config`)
 Podgląd całych plików z różnicami gita, historia, edycja z zatwierdzeniem, cofnięcie i wdrożenie dla repozytorium konfiguracji, które każdy serwer ma
-w `/<serwer>/danaco-config` (jedno repozytorium z katalogami `danaco-serwer-config`, `danaco-claude-code-config`, `danaco-code-cli-config`). Interfejs to widok `#/serwer/<serwer>/konfiguracja` (opis w rozdziale „Danaco Config”, część „Interfejs”); moduły: `git_repozytorium.py` (wspólne operacje git), `repozytorium_konfiguracji.py` (operacje),
+w `/<serwer>/danaco-config` (jedno repozytorium z katalogami `danaco-serwer-config`, `danaco-code-cli-config` i `danaco-mcp-config`; narzędzia wdrożenia i testów obsługiwane są dla dwóch pierwszych). Interfejs to widok `#/serwer/<serwer>/konfiguracja` (opis w rozdziale „Danaco Config”, część „Interfejs”); moduły: `git_repozytorium.py` (wspólne operacje git), `repozytorium_konfiguracji.py` (operacje),
 `kontrola_skladni.py`, `wdrozenie_konfiguracji.py`. Operacje działają jako root na wskazanym serwerze (`danaco-diagnostic pliki konfig-<operacja> -`), każdy serwer ma
 własne repozytorium. Wszystkie żądania: `POST`, JSON, wymagają sesji, pole `serwer`; ścieżki plików są względne wobec katalogu repozytorium
 (np. `danaco-serwer-config/rules/serwer.md`). `secrets/`, `.git/` i pliki ignorowane przez git są niedostępne; ścieżki przez dowiązania symboliczne są odrzucane.

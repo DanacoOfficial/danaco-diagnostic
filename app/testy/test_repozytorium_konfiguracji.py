@@ -512,17 +512,20 @@ class TestWdrozeniaITestowNaZadanie(PodstawaKonfiguracji):
                 self.assertEqual(self.kod("testy", {"katalog": KATALOG, "nazwy": nazwy}), "dane-niepoprawne")
 
     def test_testy_pozostalych_katalogow_buduja_wlasciwe_polecenia(self) -> None:
-        for katalog, skrypt in (("danaco-claude-code-config", "tests/run-tests.sh"), ("danaco-code-cli-config", None)):
-            (self.korzen / katalog).mkdir(exist_ok=True)
-            if skrypt:
-                self.zapisz_plik(f"{katalog}/{skrypt}", "#!/bin/sh\necho \"$@\"\n")
-        with mock.patch.object(wdrozenie_konfiguracji, "_uruchom", return_value={"kod": 0, "wyjscie": "", "polecenie": "", "przekroczono_czas": False, "obcieto": False, "czas_s": 0}) as uruchom:
-            wdrozenie_konfiguracji.testy(str(self.korzen), "danaco-claude-code-config", ["guards", "deploy"])
-            wdrozenie_konfiguracji.testy(str(self.korzen), "danaco-code-cli-config", ["tests.test_deploy"])
+        (self.korzen / "danaco-code-cli-config").mkdir(exist_ok=True)
+        self.zapisz_plik("danaco-code-cli-config/tests/run-tests.sh", "#!/bin/sh\n")
+        wynik_uruchomienia = {"kod": 0, "wyjscie": "", "polecenie": "", "przekroczono_czas": False, "obcieto": False, "czas_s": 0}
+        with mock.patch.object(wdrozenie_konfiguracji, "_uruchom", return_value=wynik_uruchomienia) as uruchom:
+            wdrozenie_konfiguracji.testy(str(self.korzen), "danaco-code-cli-config", ["tests.test_deploy", "standardy"])
+            wdrozenie_konfiguracji.testy(str(self.korzen), KATALOG, ["opisy", "hooki-i-straze"])
+            wdrozenie_konfiguracji.testy(str(self.korzen), KATALOG)
         polecenia = [wywolanie.args[0] for wywolanie in uruchom.call_args_list]
-        self.assertEqual(polecenia[0], ["sh", str(self.korzen / "danaco-claude-code-config/tests/run-tests.sh"), "guards"])
-        self.assertEqual(polecenia[1][-1], "deploy")
-        self.assertEqual(polecenia[2], ["/usr/bin/python3", "-m", "unittest", "tests.test_deploy"])
+        self.assertEqual(polecenia[0], ["/usr/bin/python3", "-m", "unittest", "tests.test_deploy"])
+        self.assertEqual(polecenia[1], ["sh", str(self.korzen / "danaco-code-cli-config/tests/run-tests.sh")])
+        self.assertEqual(polecenia[2], [str(self.korzen / KATALOG / "tests/danaco-config-testy"), "opisy"])
+        self.assertEqual(polecenia[3], ["sh", str(self.korzen / KATALOG / "tests/danaco-hooki-testy")])
+        self.assertEqual(polecenia[4], [str(self.korzen / KATALOG / "tests/danaco-config-testy")])
+        self.assertEqual(polecenia[5], ["sh", str(self.korzen / KATALOG / "tests/danaco-hooki-testy")])
 
     def test_zajeta_blokada_wstrzymuje_wdrozenie_ale_nie_sprawdzenie(self) -> None:
         with mock.patch.object(repozytorium_konfiguracji.git, "blokada", side_effect=BladPliku("zmiana-w-trakcie", "Inna zmiana")):

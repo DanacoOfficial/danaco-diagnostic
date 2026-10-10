@@ -228,7 +228,7 @@ async function scenariuszWdrozenia(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, BAZA);
   const katalogK = strona.locator(".konfiguracja-wdrozenie-katalog", { hasText: S.katalog });
   await katalogK.waitFor({ timeout: 15000 });
-  wynik("wdrożenie: katalog z narzędziem wdrożenia i dziesięcioma testami", /Ma narzędzie wdrożenia · 10 testów/.test(await tekst(katalogK)));
+  wynik("wdrożenie: katalog z narzędziem wdrożenia i trzynastoma testami", /Ma narzędzie wdrożenia · 13 testów/.test(await tekst(katalogK)));
   await katalogK.locator("button", { hasText: "Sprawdź zgodność" }).click();
   await katalogK.locator(".konfiguracja-wdrozenie-wynik").waitFor({ timeout: 15000 });
   wynik("sprawdzenie zgodności: wynik z wyjściem narzędzia", /Zakończone powodzeniem/.test(await tekst(katalogK)) && /Sprawdzenie zgodności/.test(await tekst(katalogK)), await tekst(katalogK));
