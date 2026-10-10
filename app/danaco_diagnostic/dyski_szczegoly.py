@@ -17,7 +17,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from . import eksplorator
+from . import eksplorator, kosz_wpisy
 from .kontekst import BladZrodla, Kontekst, iso
 from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
 from .ustawienia import Ustawienia
@@ -253,8 +253,21 @@ def _sprawdz_katalog_do_usuniecia(ustawienia: Ustawienia, sciezka: str) -> ekspl
         raise BladAkcji("cel-zmienil-sie", "Tego katalogu już nie ma. Zmierz katalog jeszcze raz.")
     if not stat.S_ISDIR(st.st_mode):
         raise BladAkcji("cel-niedozwolony", "To nie jest katalog. Pliki usuwa się w eksploratorze plików.")
-    if os.path.ismount(sciezka):
+    # Montowanie wiązane w obrębie jednego systemu plików (np. wolumeny Dockera) nie zmienia numeru urządzenia, więc `ismount` go nie widzi;
+    # rozstrzyga lista montowań. Katalog z montowaniem w środku trafiłby do kosza razem z cudzymi danymi, które czyszczenie kosza by usunęło.
+    rzeczywista = os.path.realpath(sciezka)
+    punkty = {punkt for _, _, punkt in kosz_wpisy._odczyt_montowan()}
+    if os.path.ismount(sciezka) or rzeczywista in punkty:
         raise BladAkcji("cel-niedozwolony", "To punkt montowania innego dysku albo udziału. Taki katalog nie jest usuwany z tej strony.")
+    if not punkty:
+        raise BladAkcji("blad-wykonania", "Nie udało się odczytać listy montowań, więc katalog nie jest usuwany. Spróbuj jeszcze raz.")
+    w_srodku = sorted(p for p in punkty if p.startswith(rzeczywista + "/"))
+    if w_srodku:
+        raise BladAkcji(
+            "cel-niedozwolony",
+            f"W tym katalogu jest zamontowany inny dysk, udział albo wolumen ({w_srodku[0]}). Usunięcie przeniosłoby jego dane do kosza, "
+            "więc taki katalog nie jest usuwany z tej strony.",
+        )
     ma_kosz = kosz.program is not None and os.access(kosz.program, os.X_OK)
     if not (ma_kosz and kosz.do_kosza(sciezka)):
         raise BladAkcji("cel-niedozwolony", f"{sciezka} nie trafiłby do kosza na serwerze {ustawienia.serwer}, a ta strona usuwa katalogi tylko do kosza.")
