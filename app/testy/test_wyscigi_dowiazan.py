@@ -8,6 +8,7 @@ dotyczy dokładnie tego, co sprawdzono. Testy z `realpath_z_podmiana` dotyczą o
 """
 
 import io
+import json
 import os
 import re
 import stat
@@ -18,7 +19,7 @@ from unittest import mock
 from danaco_diagnostic import archiwum_zip, eksplorator as e, kopiowanie as k, kosz_wpisy
 from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
 
-from .podstawa import PrzypadekZKatalogiem
+from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
 from .test_kosz_wpisy import PodstawaKosza, nazwa_wpisu
 
 PRAWDZIWE_REALPATH = os.path.realpath
@@ -435,3 +436,29 @@ class TestPrzywracaniaNaInnyDysk(PodstawaKosza):
         brakujacy = self.wpis(self.zrodlo / "nowy", "b.txt", "b")
         self.assertEqual(self.przywroc(brakujacy)[0]["status"], "przywrocono")
         self.assertEqual((self.zrodlo / "nowy" / "b.txt").read_text(encoding="utf-8"), "b")
+
+
+class TestZasadKoszaProgramu(PodstawaWyscigow):
+    """`danaco-diagnostic pliki` (ten sam łańcuch wykonawców co na serwerze): zamiana przy przenoszeniu, kopiowaniu, pakowaniu
+    i przywracaniu usuwa obecny wpis przez `usun_wpis`, więc reguły kosza muszą nieść tożsamości koszy także dla tych operacji."""
+
+    def test_zamiana_przy_przenoszeniu_nie_wyniesie_wpisu_poza_kosz(self) -> None:
+        from danaco_diagnostic import __main__ as program
+
+        zrodla = self.katalog / "zrodla"
+        zrodla.mkdir()
+        (zrodla / "plik").write_text("nowy", encoding="utf-8")
+        # Nakładka, której katalog w koszu ktoś przekierował (np. dowiązaniem w katalogu pośrednim kosza) do katalogu obcego.
+        self.nakladka.write_text(f'#!/bin/bash\nWYJATKI=()\nexec mv -- "$3" "{self.obcy}/2026-10-10T00-00-00-$$-1_$(basename "$3")"\n', encoding="utf-8")
+        ustawienia = ustawienia_probne(self.katalog, kosz=str(self.kosz), rm_kosz=str(self.nakladka))
+        argumenty = program.zbuduj_parser().parse_args(["pliki", "przenies", "-"])
+        parametry = {"sciezka": str(zrodla / "plik"), "katalog": str(self.praca), "konflikt": "zamien"}
+        bledy = io.BytesIO()
+        with (mock.patch("sys.stdin", mock.Mock(buffer=io.BytesIO(json.dumps(parametry).encode("utf-8") + b"\n"))),
+              mock.patch("sys.stdout", mock.Mock(buffer=io.BytesIO())), mock.patch("sys.stderr", mock.Mock(buffer=bledy))):
+            kod = program.polecenie_pliki(ustawienia, argumenty)
+        self.assertEqual(kod, e.KOD_ODMOWY)
+        self.assertEqual(json.loads(bledy.getvalue())["kod"], "usuwanie-nieudane")
+        self.assertEqual(_zawartosc(self.obcy), self.obcy_przed)
+        self.assertEqual((self.praca / "plik").read_text(encoding="utf-8"), "mój")
+        self.assertEqual((zrodla / "plik").read_text(encoding="utf-8"), "nowy")

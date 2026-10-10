@@ -1,6 +1,7 @@
 """Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, poczta, zadania-szczegoly, zarzadzanie-odczyt, sprawdz, aktualizuj, odwiedziny, asystent."""
 
 import argparse
+import dataclasses
 import functools
 import json
 import sys
@@ -108,7 +109,10 @@ def _parametry_z_wejscia() -> str:
 
 def polecenie_pliki(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
     """Operacja eksploratora plików zlecona przez serwer naprawczy (opis w module eksplorator)."""
-    kosz = eksplorator.ZasadyKosza.z_nakladki(ustawienia.rm_kosz)
+    # Tożsamości koszy potrzebne są każdej operacji, która może usunąć wpis (także zamianie przy przenoszeniu, kopiowaniu, pakowaniu
+    # i przywracaniu): bez nich usunięcie przez próbkę nie sprawdzi, że wpis trafił do kosza.
+    kosz = dataclasses.replace(eksplorator.ZasadyKosza.z_nakladki(ustawienia.rm_kosz),
+                               korzenie_kosza=kosz_wpisy.tozsamosci_koszy(kosz_wpisy.znajdz_korzenie(ustawienia.kosz)))
     wykonawca = katalog_terminala.wykonawca(punkty_kopii.wykonawca(wlasciwosci.wykonawca(
         uprawnienia.wykonawca(functools.partial(kosz_wpisy.wykonaj, glowny_kosz=ustawienia.kosz), uprawnienia.Zasady.z_ustawien(ustawienia)),
         ustawienia.kosz), ustawienia), ustawienia.kosz)
