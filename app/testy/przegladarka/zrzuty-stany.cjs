@@ -3,6 +3,7 @@
 const DOMYSLNY_SCENARIUSZ = {
   przygotuj: "ok", wykonaj: "ok", stan: "ok", sesja: "ok", wygasa_s: 120, dostep: "roznice", zarzadzanie: "ok", dziennik: null,
   odwiedziny: null, zadania: null, kosz: null, zapora: null, poczta: null, porzadek: null, asystent: null,
+  config_raport: null, config_podglad: null, config_przygotuj: null, config_wykonaj: null, konfiguracja: null, konfiguracja_testy: null, konfiguracja_wdroz: null, konfiguracja_cofnij: null,
 };
 const SCENARIUSZ_ASYSTENTA = { asystent: "ok", asystent_odpowiedz: "zwykla", asystent_mowa: null, asystent_tekst: null, asystent_dlugosc_mowy_ms: null, asystent_plik: null, asystent_glosy: null, asystent_rozmowy: null };
 const SERWER = "#/serwer/danaco-nexus";
@@ -46,6 +47,39 @@ const otworzUstawieniaAsystenta = async (strona) => {
   await strona.waitForFunction(() => !document.querySelector("#ustawienia-asystenta .ladowanie-kolko"), null, { timeout: 8000 });
 };
 
+const MIEJSCE_CONFIG = "#/danaco-config/miejsce/diagnostic%2Fasystent/edycja";
+const KONFIGURACJA = SERWER + "/konfiguracja";
+const PLIK_KRYTYCZNY = encodeURIComponent("danaco-serwer-config/accounts/sudoers.d/admin");
+
+const przygotujPodgladConfig = async (strona) => {
+  await strona.locator("#config-edycja-model").selectOption("claude-sonnet-5-5");
+  await strona.locator("#config-edycja-uprawnienia-tryb").selectOption("plan");
+  await strona.locator("summary", { hasText: "Styl" }).click();
+  await strona.locator("#config-edycja-tresc-styl").fill("Krótko i rzeczowo.");
+  await strona.locator('button[data-klucz="edycja|podglad"]').click();
+  await strona.locator('section[data-klucz="blok|config-edycja-podglad"]').waitFor({ timeout: 15000 });
+};
+const otworzOknoZapisuConfig = async (strona) => {
+  await przygotujPodgladConfig(strona);
+  await strona.locator('[data-klucz="edycja|zapisz|przycisk"]').click();
+  await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
+};
+const otworzOknoCofnieciaWersji = async (strona) => {
+  await strona.locator('section[data-klucz="blok|config-wersje-danaco-server"] button', { hasText: "Wróć do" }).click();
+  await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
+};
+const sprawdzKrytyczny = async (strona) => {
+  await strona.locator("#konfiguracja-edytor").waitFor({ timeout: 15000 });
+  await strona.locator("#konfiguracja-edytor").fill((await strona.locator("#konfiguracja-edytor").inputValue()) + "# komentarz\n");
+  await strona.locator('button[data-opis^="Sprawdza składnię"]').click();
+  await strona.locator(".konfiguracja-edycja-ostrzezenie").waitFor({ timeout: 10000 });
+};
+const sprawdzWdrozenie = async (strona) => {
+  const katalog = strona.locator(".konfiguracja-wdrozenie-katalog").first();
+  await katalog.locator("button", { hasText: "Sprawdź zgodność" }).click();
+  await katalog.locator(".konfiguracja-wdrozenie-wynik").waitFor({ timeout: 15000 });
+};
+
 // Akcje wskazywane w widoki.json polem `akcja` (wspólne dla widoków wyliczanych ze źródeł).
 const AKCJE = { "panel-nawigacji": otworzPanelNawigacji };
 
@@ -72,6 +106,14 @@ const STANY = [
   stan("odwiedziny-blad", "#/odwiedziny", { scenariusz: { odwiedziny: "blad" } }),
   stan("poczta-blad", "#/poczta", { scenariusz: { poczta: "blad" } }),
   stan("poczta-pusta-skrzynka", "#/poczta/skrzynka/j", { scenariusz: { poczta: "pusta-skrzynka" } }),
+  stan("config-blad-raportu", "#/danaco-config", { scenariusz: { config_raport: "blad" }, przygotuj: (strona) => strona.locator("button", { hasText: "Spróbuj ponownie" }).waitFor({ timeout: 15000 }) }),
+  stan("config-pusty-raport", "#/danaco-config/raport", { scenariusz: { config_raport: "pusty" } }),
+  stan("config-podglad", MIEJSCE_CONFIG, { przygotuj: przygotujPodgladConfig }),
+  stan("config-okno-zapisu", MIEJSCE_CONFIG, { przygotuj: otworzOknoZapisuConfig }),
+  stan("config-okno-cofniecia-wersji", "#/danaco-config/wersje", { przygotuj: otworzOknoCofnieciaWersji }),
+  stan("konfiguracja-niedostepna", KONFIGURACJA, { scenariusz: { konfiguracja: "niedostepna" } }),
+  stan("konfiguracja-ryzyko-zapisu", KONFIGURACJA + "/" + PLIK_KRYTYCZNY + "?karta=edycja", { przygotuj: sprawdzKrytyczny }),
+  stan("konfiguracja-wynik-wdrozenia", KONFIGURACJA, { przygotuj: sprawdzWdrozenie }),
   stan("asystent-pasek", SERWER + "/uslugi", { scenariusz: SCENARIUSZ_ASYSTENTA, przygotuj: (strona) => strona.locator("#asystent-pasek").waitFor({ timeout: 8000 }) }),
   stan("asystent-panel", SERWER + "/uslugi", {
     scenariusz: SCENARIUSZ_ASYSTENTA,
