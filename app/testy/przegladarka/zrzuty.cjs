@@ -97,8 +97,10 @@ async function zrobZrzut(przegladarka, widok, nazwaWariantu) {
   const wariant = WARIANTY[nazwaWariantu];
   await stub("/_scenariusz", Object.assign({}, DOMYSLNY_SCENARIUSZ, widok.scenariusz || {}));
   await stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
+  // Bez `serviceWorkers: "block"`: Playwright wstrzykuje wtedy do każdej ramki skrypt czytający navigator.serviceWorker, który w ramce
+  // treści wiadomości (sandbox bez allow-same-origin) zgłasza wyjątek. Strona z file:// i tak nie rejestruje service workera.
   const kontekst = await przegladarka.newContext({
-    ...wariant, locale: "pl-PL", timezoneId: "Europe/Warsaw", reducedMotion: "reduce", serviceWorkers: "block", deviceScaleFactor: 1,
+    ...wariant, locale: "pl-PL", timezoneId: "Europe/Warsaw", reducedMotion: "reduce", deviceScaleFactor: 1,
   });
   try {
     await kontekst.clock.setFixedTime(new Date(CZAS_STALY));

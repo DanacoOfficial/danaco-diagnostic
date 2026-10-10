@@ -29,6 +29,20 @@ class TestZrzutowEkranuWPrzegladarce(unittest.TestCase):
             zestawienie = z.porownaj_katalogi(przebiegi[0], przebiegi[1], procesy=2)
             self.assertTrue(zestawienie.zgodnosc_pelna, z.opisz_raport(zestawienie))
 
+    def test_ramka_tresci_wiadomosci_nie_zglasza_wyjatku_strony(self) -> None:
+        # Ramka z sandbox bez allow-same-origin: skrypty wstrzykiwane przez narzędzie nie mogą w niej czytać navigator.serviceWorker.
+        if os.environ.get(ZMIENNA_WLACZAJACA) != "1":
+            self.skipTest(f"Test przeglądarkowy jest wolny; uruchom z {ZMIENNA_WLACZAJACA}=1.")
+        if shutil.which("node") is None or not (Path(os.environ.get("NODE_PATH") or MODULY_NODE) / "playwright").is_dir():
+            self.skipTest("Brak programu node albo modułu playwright.")
+        with tempfile.TemporaryDirectory() as tmp:
+            raport = z.zrob_zrzuty(Path(tmp) / "wynik", procesy=1, widoki="widok-poczta-skrzynka-j-i1-m1", warianty="jasny-komputer")
+            if raport.brak_przegladarki:
+                self.skipTest("Brak przeglądarki Chromium dla Playwright (sprawdź PLAYWRIGHT_BROWSERS_PATH).")
+            self.assertTrue(z.zrzuty_poprawne(raport), z.opisz_zrzuty(raport))
+            self.assertEqual(raport.plikow, 1)
+            self.assertEqual(raport.bledy_strony, {})
+
 
 if __name__ == "__main__":
     unittest.main()
