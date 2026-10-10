@@ -2,7 +2,7 @@
 """Wydania danaco-diagnostic: strażnik interfejsu → testy jednostkowe → wersja przyrostowa → testy przeglądarkowe i przedsionek
 z testem od początku do końca (równolegle) → produkcja; cofnięcie.
 
-Układ projektu (/danaco-nexus/danaco-projects/danaco-diagnostic):
+Układ projektu (/<serwer>/danaco-projects/danaco-diagnostic; projekt leży na serwerze głównym, dziś danaco-server):
   repositories/danaco-diagnostic/  repozytorium git; drzewa robocze w repositories/worktrees/ (main: wydania); wersja
                   powstaje z drzewa, z którego uruchomiono program
   releases/<wersja>/  wydanie z zatwierdzonego commita (git archive); pliki niezmienione od poprzedniej wersji są twardymi
@@ -19,29 +19,35 @@ Polecenia (konto admin; instalacja i przedsionek przez sudo):
   danaco-diagnostic-wydanie cofnij [<wersja>]            produkcja wraca do poprzedniej (albo wskazanej) wersji
   danaco-diagnostic-wydanie lista                        wersje, wyniki testów i wersja na produkcji
 
-Produkcja to danaco-nexus i każdy niewyłączony serwer z listy, do którego jest dostęp SSH (ustawienia produkcyjne).
+Produkcja to serwer, na którym uruchomiono narzędzie, i każdy niewyłączony sąsiad z jego ustawień, do którego jest dostęp SSH.
 Ustawienia, profil właściciela i dziennik napraw leżą poza wersjami, więc wydanie ani cofnięcie ich nie zmieniają.
+Testy jednostkowe, przeglądarkowe i przedsionek wymagają Chromium i środowiska testów, które są tylko na danaco-nexus (SERWER_TESTOW):
+na innym serwerze narzędzie wysyła tam kod wydanego commita, uruchamia testy przez SSH i zbiera wynik (kopia_na_serwerze_testow).
 """
 
 import argparse
 import concurrent.futures
+import contextlib
 import filecmp
 import io
 import json
 import os
 import shlex
+import socket
 import stat
 import subprocess
 import sys
 import tarfile
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import NoReturn
+from typing import IO, NoReturn
 
 REPOZYTORIUM = Path(__file__).resolve().parents[1]
+NAZWA_SERWERA = socket.gethostname().split(".")[0]
 # Katalog projektu: pierwszy nadrzędny z repositories/ i releases/ (drzewo robocze leży w repositories/worktrees/<nazwa>).
 PROJEKT = next((k for k in REPOZYTORIUM.parents if (k / "repositories").is_dir() and (k / "releases").is_dir()),
-               Path("/danaco-nexus/danaco-projects/danaco-diagnostic"))
+               Path("/") / NAZWA_SERWERA / "danaco-projects" / "danaco-diagnostic")
 WERSJE = PROJEKT / "releases"
 PRZYWRACANIE = WERSJE / "rollback"
 PRZEDSIONEK = PROJEKT / "environments" / "staging"
@@ -54,6 +60,9 @@ KATALOGI_POZA_WERSJAMI = {"rollback"}
 ZACHOWYWANE_WERSJE = 10
 PYTHON = "/usr/bin/python3"
 STRAZNIK_INTERFEJSU = Path("/usr/local/sbin/danaco-straznik-interfejsu")
+# Chromium, Playwright i środowisko testów przeglądarkowych są tylko na tym serwerze (programy Danaco działają wyłącznie na nim).
+SERWER_TESTOW = "danaco-nexus"
+POLECENIE_SSH = ("ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10")
 
 
 def na_ustawieniach(kod: str, *argumenty: str) -> list[str]:
@@ -223,12 +232,41 @@ def kontrola_interfejsu() -> None:
     if wynik.returncode != 0:
         print((wynik.stdout + wynik.stderr)[-8000:], file=sys.stderr)
         blad("Strażnik interfejsu zgłosił naruszenia standardu — wydanie przerwane.")
+def testy_na_tym_serwerze() -> bool:
+    return NAZWA_SERWERA == SERWER_TESTOW
+
+
+def polecenie_na_serwerze_testow(skrypt: str) -> list[str]:
+    """Skrypt wykonany przez SSH w powłoce logowania serwera testów: dopiero jej PATH ma nakładki programów Danaco i kosza."""
+    return [*POLECENIE_SSH, SERWER_TESTOW, "bash -lc " + shlex.quote(skrypt)]
+
+
+@contextlib.contextmanager
+def kopia_na_serwerze_testow(wersja: str) -> Iterator[str]:
+    """Katalog na serwerze testów z kodem zatwierdzonego commita (git archive HEAD) i `app/WERSJA`; po użyciu trafia do kosza."""
+    katalog = subprocess.run(polecenie_na_serwerze_testow('mktemp -d "${TMPDIR:?}/danaco-wydanie.XXXXXX"'), check=True, capture_output=True, text=True).stdout.strip()
+    if not katalog.startswith("/") or "/danaco-wydanie." not in katalog:
+        blad(f"Serwer testów {SERWER_TESTOW} nie zwrócił katalogu roboczego: {katalog!r}")
+    q = shlex.quote(katalog)
+    try:
+        archiwum = subprocess.run(["git", "-C", str(REPOZYTORIUM), "archive", "--format=tar", "HEAD"], check=True, capture_output=True).stdout
+        subprocess.run(polecenie_na_serwerze_testow(f"tar -x --no-same-owner -C {q} && printf '%s\\n' {shlex.quote(wersja)} > {q}/app/WERSJA"),
+                       input=archiwum, check=True, capture_output=True)
+        yield katalog
+    finally:
+        subprocess.run(polecenie_na_serwerze_testow(f"rm -r -- {q}"), capture_output=True)
 
 
 def testy(etap: str) -> tuple[bool, str]:
     """Etap testów z `testy/rownolegle.py` (jednostkowe albo przeglądarkowe); wynik i wyjście (podsumowanie w ostatnim wierszu)."""
-    wynik = subprocess.run([PYTHON, "-m", "testy.rownolegle", etap], cwd=REPOZYTORIUM / "app", env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if testy_na_tym_serwerze():
+        wynik = subprocess.run([PYTHON, "-m", "testy.rownolegle", etap], cwd=REPOZYTORIUM / "app", env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    else:
+        with kopia_na_serwerze_testow(git("rev-parse", "--short", "HEAD")) as katalog:
+            q = shlex.quote(katalog)
+            wynik = subprocess.run(polecenie_na_serwerze_testow(f"cd {q}/app && PYTHONDONTWRITEBYTECODE=1 {PYTHON} -m testy.rownolegle {shlex.quote(etap)}"),
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     return wynik.returncode == 0, wynik.stdout.strip()
 
 
@@ -241,6 +279,25 @@ def testy_jednostkowe() -> None:
     info(wyjscie.splitlines()[-1])
 
 
+def uruchom_przedsionek(wersja: Path, wynik_testu: Path, dziennik: IO[str]) -> int:
+    """Kod wyjścia testu od początku do końca. Test działa na serwerze testów; na innym serwerze kod wersji jedzie tam,
+    a zrzuty ekranu wracają do `wynik_testu`."""
+    if testy_na_tym_serwerze():
+        srodowisko = dict(os.environ, DANACO_E2E_APLIKACJA=str(wersja / "app"), DANACO_E2E_KATALOG=str(PRZEDSIONEK))
+        return subprocess.run([str(wersja / "app" / "testy" / "e2e" / "uruchom.sh"), str(wynik_testu)], env=srodowisko,
+                              stdout=dziennik, stderr=subprocess.STDOUT).returncode
+    with kopia_na_serwerze_testow(wersja.name) as katalog:
+        q = shlex.quote(katalog)
+        kod = subprocess.run(polecenie_na_serwerze_testow(
+            f"mkdir -p {q}/staging {q}/ostatni-test && cd {q} && DANACO_E2E_APLIKACJA={q}/app DANACO_E2E_KATALOG={q}/staging "
+            f"{q}/app/testy/e2e/uruchom.sh {q}/ostatni-test"), stdout=dziennik, stderr=subprocess.STDOUT).returncode
+        zrzuty = subprocess.run(polecenie_na_serwerze_testow(f"tar -C {q}/ostatni-test -c ."), capture_output=True)
+        if zrzuty.returncode == 0:
+            with tarfile.open(fileobj=io.BytesIO(zrzuty.stdout)) as tar:
+                tar.extractall(wynik_testu, filter="data")
+    return kod
+
+
 def przedsionek(wersja: Path) -> bool:
     """Próbna usługa z testowanej wersji i test od początku do końca na prawdziwych serwerach."""
     wynik_testu = PRZEDSIONEK / "ostatni-test"
@@ -248,10 +305,8 @@ def przedsionek(wersja: Path) -> bool:
         subprocess.run(["rm", "-r", "--", str(wynik_testu)], check=True)
     wynik_testu.mkdir(parents=True)
     info(f"Przedsionek: test od początku do końca wersji {wersja.name}…")
-    srodowisko = dict(os.environ, DANACO_E2E_APLIKACJA=str(wersja / "app"), DANACO_E2E_KATALOG=str(PRZEDSIONEK))
     with (wynik_testu / "dziennik.txt").open("w", encoding="utf-8") as dziennik:
-        kod = subprocess.run([str(wersja / "app" / "testy" / "e2e" / "uruchom.sh"), str(wynik_testu)], env=srodowisko,
-                             stdout=dziennik, stderr=subprocess.STDOUT).returncode
+        kod = uruchom_przedsionek(wersja, wynik_testu, dziennik)
     (wynik_testu / "README.md").write_text(f"""# environments/staging/ostatni-test — wynik ostatniego testu przedsionka
 
 ## Cel
@@ -291,7 +346,7 @@ def serwery_produkcji() -> list[str]:
 
 def zainstaluj(wersja: Path, wyjscie: str | None = None) -> None:
     serwery = serwery_produkcji()
-    info(f"Produkcja: wersja {wersja.name} na danaco-nexus" + (" i " + ", ".join(serwery) if serwery else "") + "…")
+    info(f"Produkcja: wersja {wersja.name} na {NAZWA_SERWERA}" + (" i " + ", ".join(serwery) if serwery else "") + "…")
     polecenie = ["sudo", "-n", str(wersja / "app" / "danaco-diagnostic-zainstaluj"), "--wersja", wersja.name]
     if wyjscie:
         polecenie += ["--wyjscie", wyjscie]

@@ -40,6 +40,8 @@ Użycie: danaco-diagnostic-zainstaluj [opcje]
   --zdalnie <alias>     po instalacji tutaj wdraża to samo na inny serwer przez SSH (alias z ~/.ssh/config);
                         opcję można podać kilka razy; postać <nazwa>=<konto@adres> wdraża na serwer bez aliasu
                         i nadaje mu nazwę <nazwa>; klucz serwerów jedzie przez SSH i nie jest nigdzie wypisywany
+  --serwer-akcji <nazwa>  serwer naprawczy wpisywany do nowych ustawień (tylko przy ich pierwszym utworzeniu; istniejących nie zmienia);
+                        wdrożenie zdalne przekazuje tu serwer naprawczy z ustawień serwera, na którym działa instalator
   --tylko-zdalnie       pomija instalację tutaj i tylko wdraża na serwery z --zdalnie (dodawanie serwera ze strony)
   --sprawdz             tylko samokontrola instalacji (danaco-diagnostic sprawdz)
   --odinstaluj          zatrzymuje usługę i przenosi do kosza pliki systemowe; katalog wyjścia zostaje
@@ -55,12 +57,13 @@ EOF
 blad() { echo "BŁĄD: $*" >&2; exit 1; }
 info() { echo "-- $*"; }
 
-WYJSCIE="" SERWER="" ZDALNIE=() TYLKO_ZDALNIE=0 USUN_KATALOG=0 TRYB=zainstaluj KORZEN="" KLUCZ_ZE_STDIN=0 WERSJA="" USUN_ZRODLO=0 BEZ_ZAPORY=0 KONTO_SSH=admin
+WYJSCIE="" SERWER="" ZDALNIE=() TYLKO_ZDALNIE=0 USUN_KATALOG=0 TRYB=zainstaluj KORZEN="" KLUCZ_ZE_STDIN=0 WERSJA="" USUN_ZRODLO=0 BEZ_ZAPORY=0 KONTO_SSH=admin SERWER_AKCJI=""
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--wyjscie) WYJSCIE=${2:?Brak wartości dla --wyjscie}; shift 2 ;;
 		--serwer) SERWER=${2:?Brak wartości dla --serwer}; shift 2 ;;
 		--zdalnie) ZDALNIE+=("${2:?Brak wartości dla --zdalnie}"); shift 2 ;;
+		--serwer-akcji) SERWER_AKCJI=${2:?Brak wartości dla --serwer-akcji}; shift 2 ;;
 		--tylko-zdalnie) TYLKO_ZDALNIE=1; shift ;;
 		--sprawdz) TRYB=sprawdz; shift ;;
 		--odinstaluj) TRYB=odinstaluj; shift ;;
@@ -74,6 +77,7 @@ while [ $# -gt 0 ]; do
 		*) blad "Nieznana opcja: $1 (pomoc: --help)" ;;
 	esac
 done
+[ -z "$SERWER_AKCJI" ] || [[ "$SERWER_AKCJI" =~ ^[a-z][a-z0-9-]{1,40}$ ]] || blad "Niepoprawna nazwa serwera naprawczego: $SERWER_AKCJI"
 # Instalator na drugim serwerze nie dostaje --korzen, więc tryb próbny zainstalowałby tam program naprawdę.
 [ -z "$KORZEN" ] || [ ${#ZDALNIE[@]} -eq 0 ] || blad "Tryb próbny (--korzen) nie działa razem z wdrożeniem zdalnym (--zdalnie)."
 [ "$TYLKO_ZDALNIE" = 0 ] || [ ${#ZDALNIE[@]} -gt 0 ] || blad "--tylko-zdalnie wymaga co najmniej jednej opcji --zdalnie."
@@ -258,10 +262,14 @@ krok_ustawienia() {
 			"$(wybierz_rm)" -f "$ustawienia"
 		fi
 	fi
-	[ -e "$ustawienia" ] || install -m 0600 "$szablon" "$ustawienia"
-	/usr/bin/python3 - "$ustawienia" "$WYJSCIE" "$SERWER" "$szablon" "$DAWNE_SEKRETY" "$KATALOG_SEKRETOW" <<'PY'
+	local serwer_akcji_nowych=""
+	if [ ! -e "$ustawienia" ]; then
+		install -m 0600 "$szablon" "$ustawienia"
+		serwer_akcji_nowych=$SERWER_AKCJI
+	fi
+	/usr/bin/python3 - "$ustawienia" "$WYJSCIE" "$SERWER" "$szablon" "$DAWNE_SEKRETY" "$KATALOG_SEKRETOW" "$serwer_akcji_nowych" <<'PY'
 import json, os, sys
-plik, wyjscie, serwer, szablon, dawne_sekrety, sekrety = sys.argv[1:7]
+plik, wyjscie, serwer, szablon, dawne_sekrety, sekrety, serwer_akcji_nowych = sys.argv[1:8]
 with open(plik, encoding="utf-8") as zrodlo:
     dane = json.load(zrodlo)
 # Pola dodane w nowej wersji programu trafiają do żywych ustawień z pliku startowego serwera (istniejących nie zmienia).
@@ -289,13 +297,17 @@ def przepnij(wartosc, sciezka):
         return sekrety + wartosc[len(dawne_sekrety):]
     return wartosc
 dane = przepnij(dane, "")
+# Serwer naprawczy wskazany wołającym obowiązuje tylko w świeżo utworzonych ustawieniach: wartość startowa nie zna układu floty.
+zmiana_akcji = bool(serwer_akcji_nowych) and dane.get("serwer_akcji") != serwer_akcji_nowych
+if zmiana_akcji:
+    dane["serwer_akcji"] = serwer_akcji_nowych
 siec = dane.get("siec")
 publiczny = None
 if isinstance(siec, dict) and "publiczny" in siec and siec["publiczny"] is None:
     # Interfejs trasy domyślnej (/proc/net/route: cel 00000000) to wyjście do internetu.
     with open("/proc/net/route", encoding="ascii") as trasy:
         publiczny = next((w.split()[0] for w in list(trasy)[1:] if w.split()[1] == "00000000"), None)
-if dane.get("wyjscie") == wyjscie and dane.get("serwer") == serwer and publiczny is None and not brakujace and not wycofane and not wycofane_asystenta and not przeniesione:
+if dane.get("wyjscie") == wyjscie and dane.get("serwer") == serwer and publiczny is None and not brakujace and not wycofane and not wycofane_asystenta and not przeniesione and not zmiana_akcji:
     raise SystemExit(0)
 dane["wyjscie"], dane["serwer"] = wyjscie, serwer
 if publiczny:
@@ -501,6 +513,9 @@ wdroz_zdalnie() {
 	tar -C "$ZRODLO" --exclude='__pycache__' --exclude='.git' -c "${pliki[@]}" \
 		| ssh_zdalnie "$cel" "sudo -n tar -x --no-same-owner -C $q_tymczasowy"
 	local zdalna_komenda="sudo -n $q_tymczasowy/app/danaco-diagnostic-zainstaluj --serwer $q_alias --wyjscie $q_wyjscie --wersja $q_wersja --usun-zrodlo"
+	local serwer_akcji
+	serwer_akcji=$(ustawienie "$USTAWIENIA" serwer_akcji 2>/dev/null || true)
+	[ -z "$serwer_akcji" ] || zdalna_komenda+=" --serwer-akcji $(printf '%q' "$serwer_akcji")"
 	if [ -r "$KLUCZ" ]; then
 		ssh_zdalnie "$cel" "$zdalna_komenda --klucz-ze-stdin" <"$KLUCZ"
 	else

@@ -117,7 +117,7 @@ w `README.md` katalogu diagnostyki.
 | `wstrzymanie_pakietow.py` | akcje `wstrzymaj-pakiet` i `zdejmij-wstrzymanie-pakietu` (`apt-mark hold` i `unhold` poza piaskownicą, z kontrolą stanu w bazie dpkg i blokady apt) | admin | tak |
 | `ochrona_adresow.py` | adresy, których nie wolno zablokować: źródło żądania, logowania właściciela, serwery Danaco (także nazwy rozwiązywane na IPv4 i IPv6), sieć prywatna, pętla zwrotna | admin | tak |
 | `fail2ban.py` | blokady Fail2ban: odczyt więzień z zablokowanymi adresami i zdjęcie blokady jednego adresu | admin | tak |
-| `porty_dockera.py` | porty działających kontenerów opublikowane przez Dockera i ich zasięg (omijają UFW) | admin | tak |
+| `porty_dockera.py` | porty działających kontenerów opublikowane przez Dockera i ich zasięg (omijają UFW) z uwzględnieniem odrzuceń w łańcuchu DOCKER-USER (`danaco-zapora-docker`) | admin | tak |
 | `konta_bezpieczenstwo.py` | usunięcie konta (katalog domowy do kosza) i ustawienie hasła konta (hasło poza celem akcji, plikiem 0600) | admin | tak |
 | `dziennik_systemowy.py` | przeglądarka dziennika systemowego (`journalctl`): jednostka, przedział, poziom, szukanie, strony z kotwicą czasu | admin | tak |
 | `kontenery_akcje.py` | kontenery Docker: uruchomienie, zatrzymanie, restart, usunięcie zatrzymanego kontenera, dziennik i woluminy kontenera przez gniazdo Dockera | admin | tak |
