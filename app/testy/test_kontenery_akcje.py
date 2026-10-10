@@ -79,9 +79,9 @@ class FalszywyDocker:
                     return self.odpowiedz(falszywy.kod_zmiany, json.dumps({"message": "driver failed: password=sekret123"}).encode())
                 stan = falszywy.kontenery[nazwa]["State"]
                 if polecenie == "stop":
-                    stan["Running"] = False
+                    stan.update({"Running": False, "Status": "exited"})
                 else:
-                    stan["Running"] = True
+                    stan.update({"Running": True, "Status": "running"})
                     stan["StartedAt"] = f"2026-10-07T12:00:{len(falszywy.zadania):02d}Z"
                 self.odpowiedz(204)
 
@@ -122,7 +122,7 @@ class FalszywyDocker:
         etykiety = {"com.docker.compose.project": projekt} if projekt else {}
         self.kontenery[nazwa] = {
             "Id": hashlib.sha256(nazwa.encode()).hexdigest(), "Name": "/" + nazwa,
-            "State": {"Running": dziala, "StartedAt": "2026-10-07T10:00:00Z", **({"Status": pola["status"]} if "status" in pola else {}), **({"ExitCode": pola["kod_wyjscia"]} if "kod_wyjscia" in pola else {})},
+            "State": {"Running": dziala, "StartedAt": "2026-10-07T10:00:00Z", "Status": pola.get("status", "running" if dziala else "exited"), **({"ExitCode": pola["kod_wyjscia"]} if "kod_wyjscia" in pola else {})},
             "Config": {"Image": "obraz:1", "Labels": etykiety, "Tty": pola.get("tty", False)}, "Mounts": pola.get("montowania", []),
             "HostConfig": {"RestartPolicy": {"Name": "unless-stopped"}},
             "NetworkSettings": {"Ports": {"80/tcp": [{"HostIp": "0.0.0.0", "HostPort": "8080"}], "443/tcp": None}},
@@ -270,7 +270,8 @@ class TestUsunieciaKontenera(PodstawaKontenerow):
     def test_usuniecie_wysyla_delete_bez_wolumenow_i_bez_wymuszenia(self) -> None:
         wynik = self.wykonaj(self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"], potwierdzenie="sklep-stary-1")
         self.assertEqual(wynik["komunikat"], "Kontener sklep-stary-1 został usunięty. Jego wolumeny i podłączone katalogi zostały na dysku.")
-        self.assertEqual(self.usuniecia(), [("DELETE", "/containers/sklep-stary-1?v=0&force=0&link=0")])
+        identyfikator = hashlib.sha256(b"sklep-stary-1").hexdigest()
+        self.assertEqual(self.usuniecia(), [("DELETE", f"/containers/{identyfikator}?v=0&force=0&link=0")])
         self.assertNotIn("sklep-stary-1", self.docker.kontenery)
         self.assertTrue(any(w["akcja"] == ka.USUN and w["cel"] == {"kontener": "sklep-stary-1"} and w["wynik"] == "ok" for w in self.dziennik.ostatnie_akcje(10)))
 
@@ -314,6 +315,22 @@ class TestUsunieciaKontenera(PodstawaKontenerow):
         token = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"]
         self.docker.kontenery["sklep-stary-1"]["State"].update({"Running": True, "Status": "running"})
         self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="sklep-stary-1"), "cel-niedozwolony")
+        self.assertEqual(self.usuniecia(), [])
+
+    def test_kontener_utworzony_od_nowa_pod_ta_sama_nazwa_nie_jest_usuniety(self) -> None:
+        przed = dict(self.docker.kontenery["sklep-stary-1"])
+        self.docker.kontenery["sklep-stary-1"] = {**przed, "Id": "f" * 64}
+        with self.assertRaises(BladAkcji) as kontekst:
+            ka._usun("sklep-stary-1", przed)
+        self.assertEqual(kontekst.exception.kod, "cel-zmienil-sie")
+        self.assertIn("sklep-stary-1", self.docker.kontenery)
+
+    def test_brak_stanu_albo_identyfikatora_wstrzymuje_usuniecie(self) -> None:
+        self.docker.kontenery["sklep-stary-1"]["State"].pop("Status")
+        self.assertEqual(self.kod_bledu(self.przygotuj, ka.USUN, {"kontener": "sklep-stary-1"}), "cel-niedozwolony")
+        with self.assertRaises(BladAkcji) as kontekst:
+            ka._usun("sklep-stary-1", {"Id": None})
+        self.assertIn("nie podał identyfikatora", kontekst.exception.komunikat)
         self.assertEqual(self.usuniecia(), [])
 
     def test_docker_odmawia_usuniecia(self) -> None:

@@ -165,8 +165,9 @@ def _sprawdz_stan(akcja: str, nazwa: str, szczegoly: dict[str, Any]) -> None:
 
 
 def _status(szczegoly: dict[str, Any]) -> str | None:
-    stan = szczegoly.get("State") or {}
-    return stan["Status"] if isinstance(stan.get("Status"), str) else ("running" if stan.get("Running") else "exited")
+    """Stan z inspekcji; bez pola `Status` kontener nie jest uznawany za zatrzymany (usunięcie zostaje wstrzymane)."""
+    status = (szczegoly.get("State") or {}).get("Status")
+    return status if isinstance(status, str) else None
 
 
 def _sprawdz_stan_do_usuniecia(nazwa: str, szczegoly: dict[str, Any]) -> None:
@@ -278,15 +279,19 @@ def _poczekaj(nazwa: str, gotowy: Any) -> dict[str, Any]:
     return szczegoly
 
 
-def _usun(nazwa: str) -> dict[str, Any]:
-    """Usuwa kontener bez wymuszenia i bez jego wolumenów: Docker odmawia, gdy kontener zdążył ruszyć."""
-    status, tresc = _zapytanie("DELETE", f"/containers/{quote(nazwa, safe='')}?v=0&force=0&link=0", LIMIT_ZMIANY_S)
+def _usun(nazwa: str, szczegoly: dict[str, Any]) -> dict[str, Any]:
+    """Usuwa kontener bez wymuszenia i bez jego wolumenów: Docker odmawia, gdy kontener zdążył ruszyć. Adresem jest identyfikator
+    z inspekcji, żeby usunięty był dokładnie sprawdzony kontener, a nie inny utworzony w międzyczasie pod tą samą nazwą."""
+    identyfikator = szczegoly.get("Id")
+    if not isinstance(identyfikator, str) or not re.fullmatch(r"[0-9a-f]{12,64}", identyfikator):
+        raise BladAkcji("cel-niedozwolony", f"Docker nie podał identyfikatora kontenera {nazwa}. Usunięcie jest wstrzymane.")
+    status, tresc = _zapytanie("DELETE", f"/containers/{identyfikator}?v=0&force=0&link=0", LIMIT_ZMIANY_S)
     if status == 404:
         raise BladAkcji("cel-zmienil-sie", f"Kontenera {nazwa} już nie ma na tym serwerze. Odśwież stronę.")
     if status != 204:
         przyczyna = oczysc_tekst(tresc.decode("utf-8", errors="replace"), 200)
         raise BladAkcji("blad-wykonania", f"Docker odmówił usunięcia kontenera {nazwa}. Odpowiedź: {przyczyna or 'brak opisu'}")
-    if _zapytanie("GET", f"/containers/{quote(nazwa, safe='')}/json", LIMIT_ZAPYTANIA_S)[0] != 404:
+    if _zapytanie("GET", f"/containers/{identyfikator}/json", LIMIT_ZAPYTANIA_S)[0] != 404:
         raise BladAkcji("blad-wykonania", f"Docker przyjął polecenie, ale kontener {nazwa} nadal jest na liście. Odśwież stronę i sprawdź jego stan.")
     return {"komunikat": f"Kontener {nazwa} został usunięty. Jego wolumeny i podłączone katalogi zostały na dysku.", "szczegoly": {"kontener": nazwa}}
 
@@ -298,7 +303,7 @@ def wykonaj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
     _sprawdz_ochrone(ustawienia, akcja, nazwa, przed)
     _sprawdz_stan(akcja, nazwa, przed)
     if akcja == USUN:
-        return _usun(nazwa)
+        return _usun(nazwa, przed)
     polecenie = {URUCHOM: "start", ZATRZYMAJ: f"stop?t={CZAS_NA_ZAMKNIECIE_S}", RESTART: f"restart?t={CZAS_NA_ZAMKNIECIE_S}"}[akcja]
     status, tresc = _zapytanie("POST", f"/containers/{quote(nazwa, safe='')}/{polecenie}", LIMIT_ZMIANY_S)
     if status not in (204, 304):
