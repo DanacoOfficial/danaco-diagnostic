@@ -112,22 +112,12 @@ def _montowania_dyskow() -> list[tuple[str, str]]:
     return wynik
 
 
-_podstawa_kosza = "/"
-
-
-def ustaw_podstawe_kosza(podstawa: Path) -> None:
-    """Podstawa ścieżek kosza serwera (ustawienie `kosz_podstawa`); ustawiana raz przy starcie procesu, bo z kosza korzysta
-    wiele modułów, a każdy dostaje tylko ścieżkę kosza."""
-    global _podstawa_kosza
-    _podstawa_kosza = str(podstawa).rstrip("/") or "/"
-
-
 def znajdz_korzenie(glowny: Path | None) -> list[Korzen]:
     """Kosz serwera i kosze na innych dyskach (`<punkt montowania>/.danaco-kosz`, jeśli istnieją)."""
     korzenie: list[Korzen] = []
     widziane: set[str] = set()
     if glowny is not None and os.path.isdir(glowny):
-        korzenie.append(Korzen(str(glowny).rstrip("/") or "/", _podstawa_kosza))
+        korzenie.append(Korzen(str(glowny).rstrip("/") or "/", "/"))
         widziane.add(os.path.realpath(glowny))
     for _, punkt in _montowania_dyskow():
         katalog = os.path.join(punkt, KATALOG_KOSZA_DYSKU)

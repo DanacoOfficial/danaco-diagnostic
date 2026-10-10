@@ -18,7 +18,6 @@
   "haslo_modul": null,
   "srodowiska_kod": null,
   "kosz": "/danaco-server/danaco-trash",
-  "kosz_podstawa": "/danaco-server",
   "rm_kosz": "/danaco-server/danaco-services/trash-fs/app/bin/rm",
   "sesje": "/danaco-server/danaco-user/sessions",
   "siec": {

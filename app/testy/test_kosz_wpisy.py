@@ -174,16 +174,6 @@ class TestOdczytuWpisu(PodstawaKosza):
     def test_wpis_ktory_zniknal(self) -> None:
         self.assertEqual(self.kod(str(self.kosz / nazwa_wpisu("brak"))), "wpis-zniknal")
 
-    def test_podstawa_kosza_wzgledem_dysku(self) -> None:
-        """Na danaco-server nakładka rm odwzorowuje ścieżkę względem dysku: wpis `danaco-user/a/plik` pochodzi z `/danaco-server/danaco-user/a`."""
-        sciezka = self.wpis(Path("/danaco-user/a"), "plik.txt")
-        self.addCleanup(kosz_wpisy.ustaw_podstawe_kosza, Path("/"))
-        kosz_wpisy.ustaw_podstawe_kosza(Path("/danaco-server/"))
-        wpis = kosz_wpisy.odczytaj_wpis(str(sciezka), kosz_wpisy.znajdz_korzenie(self.kosz))
-        self.assertEqual(wpis.zrodlo, "/danaco-server/danaco-user/a/plik.txt")
-        kosz_wpisy.ustaw_podstawe_kosza(Path("/"))
-        self.assertEqual(kosz_wpisy.odczytaj_wpis(str(sciezka), kosz_wpisy.znajdz_korzenie(self.kosz)).zrodlo, "/danaco-user/a/plik.txt")
-
     def test_samo_dowiazanie_moze_byc_wpisem(self) -> None:
         os.symlink("/etc", self.kosz / nazwa_wpisu("link"))
         wpis = kosz_wpisy.odczytaj_wpis(str(self.kosz / nazwa_wpisu("link")), kosz_wpisy.znajdz_korzenie(self.kosz))
