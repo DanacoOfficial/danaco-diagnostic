@@ -195,6 +195,13 @@ class TestOdczytuSesjiNaZadanie(PrzypadekZKatalogiem):
         self.assertEqual((wszystko["razem"], len(wszystko["wiersze"]), wszystko["wiersze"][-1]["poziom"]), (502, kopie.MAKS_WIERSZY_DZIENNIKA, None))
         self.assertEqual([w["tekst"] for w in problemy["wiersze"]], ["Ostrzeżenie"])
 
+    def test_ostrzezenie_agenta_jako_warn_jest_problemem(self) -> None:
+        def wykonaj(argv, czas_s):
+            return (0, "2026-10-06 22:00:00 UTC [info] Start\n2026-10-06 22:05:00 UTC [warn] Changed block tracking is disabled\n") if "log" in argv else wykonawca(argv, czas_s)
+        with mock.patch.object(kopie.shutil, "which", return_value="/usr/bin/veeamconfig"):
+            wynik = kopie.odczytaj_dziennik_sesji(self.kontekst(wykonawca=wykonaj), {"id": "94f2a449-b5d7-4b6c-a88a-f50f3e5e66c4", "tylko_problemy": True})
+        self.assertEqual([(w["poziom"], w["tekst"]) for w in wynik["wiersze"]], [("warning", "Changed block tracking is disabled")])
+
     def test_dziennik_nie_zdradza_sekretow_z_wiersza(self) -> None:
         def wykonaj(argv, czas_s):
             return (0, "2026-10-06 22:00:00 UTC [error] login failed password=tajne123\n") if "log" in argv else wykonawca(argv, czas_s)

@@ -31,6 +31,8 @@ MAKS_PRZESUNIECIE_SESJI = 100000
 MAKS_WIERSZY_DZIENNIKA = 300
 MAKS_DLUGOSC_WIERSZA_DZIENNIKA = 600
 POZIOMY_PROBLEMOW = ("error", "warning")
+# Agent Veeam zapisuje ostrzeżenia jako „[warn]”; strona zna jedną nazwę poziomu.
+NAZWY_POZIOMOW = {"warn": "warning"}
 PROGRAM = "veeamconfig"
 ODSTEP_KOLUMN = re.compile(r"\s{2,}")
 WIERSZ_BLEDU = re.compile(r"\[error\]\s+(.*)$")
@@ -220,7 +222,7 @@ def _wiersz_dziennika_sesji(wiersz: str) -> dict[str, Any]:
     if dopasowanie is None:
         return {"czas": None, "poziom": None, "tekst": oczysc_tekst(wiersz, MAKS_DLUGOSC_WIERSZA_DZIENNIKA)}
     czas, strefa, poziom, tresc = dopasowanie.groups()
-    return {"czas": f"{czas} {strefa}", "poziom": poziom.lower(), "tekst": oczysc_tekst(tresc, MAKS_DLUGOSC_WIERSZA_DZIENNIKA)}
+    return {"czas": f"{czas} {strefa}", "poziom": NAZWY_POZIOMOW.get(poziom.lower(), poziom.lower()), "tekst": oczysc_tekst(tresc, MAKS_DLUGOSC_WIERSZA_DZIENNIKA)}
 
 
 def odczytaj_dziennik_sesji(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
