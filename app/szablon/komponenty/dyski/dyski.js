@@ -310,7 +310,7 @@ function blokPomiaruKatalogow(ctx, montowania) {
   const f = formularzZarzadzania("pomiar|" + ctx.nazwa, FORMULARZ_POMIARU);
   const sciezka = f.sciezka.trim();
   let powod = powodBlokadyPomiaru(ctx, w);
-  if (!powod && !sciezka.startsWith("/")) powod = "Podaj ścieżkę bezwzględną, np. /danaco.";
+  if (!powod && !sciezka.startsWith("/")) powod = "Podaj ścieżkę bezwzględną, np. /var/log.";
   const punkty = montowania.filter((m) => !m.wirtualny).map((m) => m.cel);
   const d = w.dane;
   zmierzPonowniePoNaprawie(ctx, w, powodBlokadyPomiaru(ctx, w));
