@@ -209,6 +209,8 @@ OPERACJE_POCZTY_ZMIANY = ("konto-utworz", "konto-haslo", "konto-limit", "alias-d
 OPERACJE_CLOUDFLARE = ("regula-dodaj", "regula-usun", "adres-dodaj", "adres-usun")
 WZOR_AKCJI_DZIENNIKA = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 WZOR_SERWERA_DZIENNIKA = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+WZOR_LIMITU_DZIENNIKA = re.compile(r"[0-9]{1,4}")
+LIMIT_SUROWEGO_DZIENNIKA = 30
 POLA_CELU_POCZTY = ("id", "nazwa", "domena_id", "limit_b", "wlaczone", "konto")
 POLA_CELU_CLOUDFLARE = ("strefa_id", "regula_id", "konto_id", "adres_id", "adres", "email", "cele")
 NAGLOWKI_STALE = (
@@ -462,13 +464,22 @@ class Obsluga(BaseHTTPRequestHandler):
         self._wyslij(HTTPStatus.OK, tresc, typ, naglowki)
 
     def _dziennik_akcji(self) -> None:
-        """Historia napraw z filtrami z adresu: `akcja`, `serwer`, `wynik` (`ok`, `nieudane`, `czesciowo`) i `limit`."""
+        """Historia napraw z filtrami z adresu: `akcja`, `serwer`, `wynik` (`ok`, `nieudane`, `czesciowo`) i `limit`.
+
+        `wszystkie=1` daje dawny widok dla agentów: surowe wpisy dziennika akcji od najnowszego (także logowania i przygotowania),
+        bez łączenia serii, `limit` domyślnie 30; filtry historii napraw nie łączą się z tym widokiem."""
         self._zalogowany(aktywnosc=False)
         zapytanie = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
         akcja, serwer, wynik, limit = zapytanie.get("akcja") or None, zapytanie.get("serwer") or None, zapytanie.get("wynik") or None, zapytanie.get("limit")
+        wszystkie = zapytanie.get("wszystkie")
         if (akcja is not None and not WZOR_AKCJI_DZIENNIKA.fullmatch(akcja)) or (serwer is not None and not WZOR_SERWERA_DZIENNIKA.fullmatch(serwer)) \
-                or (wynik is not None and wynik not in historia_napraw.WYNIKI) or (limit is not None and not (limit.isdigit() and 1 <= int(limit) <= historia_napraw.MAKS_LIMIT)):
+                or (wynik is not None and wynik not in historia_napraw.WYNIKI) or (wszystkie not in (None, "0", "1")) \
+                or (wszystkie == "1" and (akcja or serwer or wynik)) \
+                or (limit is not None and not (WZOR_LIMITU_DZIENNIKA.fullmatch(limit) and 1 <= int(limit) <= historia_napraw.MAKS_LIMIT)):
             raise BladAkcji("dane-niepoprawne", "Niepoprawny filtr historii napraw.")
+        if wszystkie == "1":
+            self._json({"ok": True, "wpisy": dziennik.ostatnie_akcje(int(limit or LIMIT_SUROWEGO_DZIENNIKA))})
+            return
         akcje = dziennik.ostatnie_akcje(historia_napraw.MAKS_PRZEGLADANYCH_WPISOW)
         self._json({"ok": True, **historia_napraw.historia(akcje, akcja=akcja, serwer=serwer, wynik=wynik, limit=int(limit or historia_napraw.DOMYSLNY_LIMIT),
                                                             niepelna=len(akcje) >= historia_napraw.MAKS_PRZEGLADANYCH_WPISOW)})

@@ -199,10 +199,26 @@ class TestTras(PodstawaSerwera):
         self.assertEqual((dane["akcje"], dane["serwery"], dane["wiecej"], dane["niepelna"]), ({"kosz-usun": 1}, ["danaco-nexus", "danaco-server"], False, False))
         status, _, dane = self.json("GET", "/api/akcje/dziennik?akcja=restart-uslugi&wynik=ok")
         self.assertEqual([w["serwer"] for w in dane["wpisy"]], ["danaco-server"])
-        for zapytanie in ("akcja=Z%C5%81A", "serwer=..%2Fetc", "wynik=dobry", "limit=0", "limit=5000", "limit=abc"):
+        for zapytanie in ("akcja=Z%C5%81A", "serwer=..%2Fetc", "wynik=dobry", "limit=0", "limit=5000", "limit=abc", "limit=%C2%B2", "limit=%D9%A1",
+                          "wszystkie=tak", "wszystkie=1&akcja=restart-uslugi"):
             with self.subTest(zapytanie=zapytanie):
                 status, _, dane = self.json("GET", "/api/akcje/dziennik?" + zapytanie)
                 self.assertEqual((status, dane["kod"]), (400, "dane-niepoprawne"))
+
+    def test_dziennik_akcji_dawny_widok_ze_wszystkimi_wpisami(self) -> None:
+        dziennik = serwer.dziennik
+        dziennik.ustaw_katalog_akcji(self.katalog / "logs")
+        self.addCleanup(dziennik.ustaw_katalog_akcji, None)
+        dziennik.akcja("info", zdarzenie="logowanie", zrodlo="10.77.0.10", wynik="ok")
+        dziennik.akcja("info", akcja="restart-uslugi", serwer="danaco-nexus", cel={"jednostka": "a.service"}, zrodlo="10.77.0.10", wynik="ok", zdarzenie="przygotuj")
+        for nr in range(2):
+            dziennik.akcja("info", akcja="kosz-usun", serwer="danaco-nexus", cel={"wpis": f"/kosz/{nr}"}, zrodlo="10.77.0.10", wynik="ok", zdarzenie="wykonanie")
+        status, _, dane = self.json("GET", "/api/akcje/dziennik?wszystkie=1")
+        self.assertEqual(status, 200)
+        self.assertEqual([w["zdarzenie"] for w in dane["wpisy"]], ["wykonanie", "wykonanie", "przygotuj", "logowanie"])
+        self.assertNotIn("akcje", dane)
+        self.assertEqual(len(self.json("GET", "/api/akcje/dziennik?wszystkie=1&limit=1")[2]["wpisy"]), 1)
+        self.assertEqual(len(self.json("GET", "/api/akcje/dziennik?wszystkie=0")[2]["wpisy"]), 1)
 
 
 class TestCors(PodstawaSerwera):
