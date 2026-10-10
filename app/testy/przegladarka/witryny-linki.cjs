@@ -218,8 +218,10 @@ async function scenariuszKartyWizyty(przegladarka) {
   await przejdz(strona, "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:7"));
   await strona.locator(".sciezka-wizyty li").nth(3).waitFor({ timeout: 8000 });
   const zamaskowany = strona.locator(".sciezka-wizyty li").nth(3).locator(".adres-kroku");
-  wynik("wizyta: zamaskowana ścieżka zostaje tekstem, bez odnośnika", (await zamaskowany.evaluate((e) => e.tagName)) === "SPAN" && (await zamaskowany.textContent()) === "/reset?token=•••"
-    && (await strona.locator(".sciezka-wizyty a.witryny-linki-krok").count()) === 3);
+  wynik("wizyta: zamaskowana ścieżka zostaje tekstem, bez odnośnika", (await zamaskowany.evaluate((e) => e.tagName)) === "SPAN" && (await zamaskowany.textContent()) === "/s/:id"
+    && (await strona.locator(".sciezka-wizyty a.witryny-linki-krok").count()) === 4);
+  const zakodowany = await strona.locator(".sciezka-wizyty li").nth(4).locator("a.witryny-linki-krok").getAttribute("href");
+  wynik("wizyta: ścieżka z polskimi literami i „#” wraca do adresu zakodowana", zakodowany === "https://danaco-nexus.pl/oferta/zni%C5%BCki%232", zakodowany);
   wynik("wizyta: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }

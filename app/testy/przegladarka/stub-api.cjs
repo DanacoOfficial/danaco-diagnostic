@@ -438,8 +438,9 @@ function odwiedzinyStub(zadanie, wynik, nazwa, p) {
       const t = Math.floor(Date.now() / 1000) - 3600;
       return odpowiedz(zadanie, wynik, 200, { ok: true, serwer: "danaco-nexus", wizyta: { ...wizytaOdwiedzin(numer, false), asn: 5617, agent: "Mozilla/5.0 Chrome/124", ucieto: false, odslony: [
         { t, sciezka: "/", status: 200, blad: false }, { t: t + 30, sciezka: "/nie-ma", status: 404, blad: true }, { t: t + 120, sciezka: "/cennik", status: 200, blad: false },
-        // Wizyta 7: ścieżka zamaskowana przy zbieraniu (token) nie może stać się odnośnikiem.
-        ...(numer === 7 ? [{ t: t + 150, sciezka: "/reset?token=•••", status: 200, blad: false }] : []),
+        // Wizyta 7: ścieżka zamaskowana przy zbieraniu (token zastąpiony „:id”) nie może stać się odnośnikiem, a ścieżka zapisana
+        // po zdekodowaniu (polskie litery, „#”) wraca do adresu zakodowana.
+        ...(numer === 7 ? [{ t: t + 150, sciezka: "/s/:id", status: 200, blad: false }, { t: t + 180, sciezka: "/oferta/zniżki#2", status: 200, blad: false }] : []),
       ] } });
     }
     if (nazwa === "google") {
