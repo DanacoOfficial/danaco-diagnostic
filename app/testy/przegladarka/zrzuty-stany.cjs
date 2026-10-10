@@ -43,7 +43,7 @@ const otworzUstawieniaAsystenta = async (strona) => {
     await strona.locator("#panel-nawigacji a", { hasText: "Ustawienia asystenta" }).click();
   }
   await strona.locator("#ustawienia-asystenta").waitFor({ state: "visible", timeout: 8000 });
-  await strona.waitForFunction(() => !document.querySelector("#ustawienia-asystenta .kreci"), null, { timeout: 8000 });
+  await strona.waitForFunction(() => !document.querySelector("#ustawienia-asystenta .ladowanie-kolko"), null, { timeout: 8000 });
 };
 
 // Akcje wskazywane w widoki.json polem `akcja` (wspólne dla widoków wyliczanych ze źródeł).

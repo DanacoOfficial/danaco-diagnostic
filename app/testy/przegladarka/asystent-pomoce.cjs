@@ -131,7 +131,7 @@ async function otworz(przegladarka, opcje = {}) {
 const czekajNaOdpowiedz = (strona, selektor) => strona.waitForFunction((s) => {
   const el = document.querySelector(s);
   const trwa = Array.from(document.querySelectorAll("[data-asystent-zatrzymaj]")).some((p) => !p.hidden);
-  return el && /Proponuję ją uruchomić ponownie/.test(el.textContent) && !el.querySelector(".kreci") && !trwa;
+  return el && /Proponuję ją uruchomić ponownie/.test(el.textContent) && !el.querySelector(".ladowanie-kolko") && !trwa;
 }, selektor, { timeout: 15000 });
 const faza = (strona) => strona.evaluate(() => document.querySelector("#asystent-okno").getAttribute("data-faza"));
 const czekajNaFaze = (strona, f, limit) => strona.waitForFunction((x) => document.querySelector("#asystent-okno").getAttribute("data-faza") === x, f, { timeout: limit || 10000 });

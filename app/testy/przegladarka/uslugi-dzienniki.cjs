@@ -15,7 +15,7 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const LISTA = "#/serwer/danaco-nexus/uslugi";
 const SSH = "#/serwer/danaco-nexus/uslugi/ssh.service";
 const ZNACZNIKI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const ZAKRES_PACZKI = "#widok [data-lista=\"tabela-uslugi-niewczytane\"], #widok section[aria-labelledby=\"blok-dziennik-uslugi\"], #widok section[aria-labelledby=\"blok-niewczytana\"], #widok .formularz-dziennika, #widok #tabela-dziennik";
+const ZAKRES_PACZKI = "#widok [data-lista=\"tabela-uslugi-niewczytane\"], #widok section[aria-labelledby=\"blok-dziennik-uslugi\"], #widok section[aria-labelledby=\"blok-niewczytana\"], #widok .dzienniki-formularz, #widok #tabela-dziennik";
 let nieudane = 0;
 
 function wynik(nazwa, ok, szczegoly) {
@@ -66,11 +66,11 @@ async function przejdz(strona, trasa) {
 }
 const hash = (strona) => strona.evaluate(() => location.hash);
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-const nazwyWTabeli = (strona, idTabeli) => strona.locator(`#${idTabeli} tbody td.komorka-glowna a`).allInnerTexts().then((l) => l.map((t) => t.trim()));
+const nazwyWTabeli = (strona, idTabeli) => strona.locator(`#${idTabeli} tbody td.tabela-komorka-glowna a`).allInnerTexts().then((l) => l.map((t) => t.trim()));
 const wierszTabeli = (strona, idTabeli, nazwa) => strona.locator(`#${idTabeli} tr`, { has: strona.locator(`a:text-is("${nazwa}")`) });
 const przyciskiWiersza = (strona, idTabeli, nazwa) => wierszTabeli(strona, idTabeli, nazwa).locator("button").allTextContents().then((l) => l.map((t) => t.trim()));
 const sekcjaDziennika = (strona) => strona.locator('#widok section[aria-labelledby="blok-dziennik-uslugi"]');
-const wierszeDziennika = (strona) => sekcjaDziennika(strona).locator(".dziennik-zadania .wiersz-dziennika");
+const wierszeDziennika = (strona) => sekcjaDziennika(strona).locator(".dziennik-zadania .dziennik-zadania-wiersz");
 async function naruszeniaAxe(strona, axe) {
   await strona.mouse.move(4, 300);
   await pauza(400);
@@ -98,15 +98,15 @@ async function scenariuszUslugNiewczytanych(przegladarka) {
   await zrzut(strona, "lista-1366");
 
   await strona.locator(".pole-szukaj").fill("maria");
-  await strona.waitForFunction(() => document.querySelectorAll("#tabela-uslugi-niewczytane tbody td.komorka-glowna a").length === 1, null, { timeout: 5000 });
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-uslugi-niewczytane tbody td.tabela-komorka-glowna a").length === 1, null, { timeout: 5000 });
   wynik("lista: szukanie obejmuje niewczytane", JSON.stringify(await nazwyWTabeli(strona, "tabela-uslugi-niewczytane")) === JSON.stringify(["mariadb.service"]) && (await nazwyWTabeli(strona, "tabela-uslugi")).length === 0);
   await strona.locator(".pole-szukaj").fill("");
-  await strona.locator(".filtry > .grupa-przyciskow:first-child button", { hasText: "Działające" }).click();
+  await strona.locator(".filtry > .filtry-grupa-przyciskow:first-child button", { hasText: "Działające" }).click();
   await pauza(200);
   wynik("lista: filtr „Działające” ukrywa niewczytane z komunikatem i „Wyczyść filtr”", (await nazwyWTabeli(strona, "tabela-uslugi-niewczytane")).length === 0
     && /Żadna usługa niewczytana nie pasuje do filtra/.test(await blok.innerText()) && (await blok.locator("button", { hasText: "Wyczyść filtr" }).count()) === 1);
   await blok.locator("button", { hasText: "Wyczyść filtr" }).click();
-  await strona.waitForFunction(() => document.querySelectorAll("#tabela-uslugi-niewczytane tbody td.komorka-glowna a").length === 3, null, { timeout: 5000 });
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-uslugi-niewczytane tbody td.tabela-komorka-glowna a").length === 3, null, { timeout: 5000 });
 
   const okno = strona.locator("#okno-akcji");
   await wierszTabeli(strona, "tabela-uslugi-niewczytane", "mariadb.service").locator("button", { hasText: "Włącz przy starcie" }).click();
@@ -150,7 +150,7 @@ async function scenariuszDziennikaUslugi(przegladarka) {
   wynik("dziennik: opis liczby i kolejności, bez polecenia do przepisania", /77 wpisów \(ostatnie 7 dni\), od najnowszego/.test(await sekcjaDziennika(strona).innerText()) && !/journalctl/.test(await strona.locator("#widok").innerText()));
   const link = sekcjaDziennika(strona).locator("a", { hasText: "Pełny dziennik" });
   wynik("dziennik: link do zakładki Dzienniki z filtrem jednostki", (await link.getAttribute("href")) === "#/serwer/danaco-nexus/dzienniki?jednostka=ssh.service");
-  const powiazane = await strona.locator("nav.powiazane a").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
+  const powiazane = await strona.locator("nav.szczegoly-powiazane a").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
   wynik("dziennik: „Powiązane” prowadzi do Dzienników z filtrem", powiazane.includes("#/serwer/danaco-nexus/dzienniki?jednostka=ssh.service"), powiazane.join(", "));
   await sekcjaDziennika(strona).scrollIntoViewIfNeeded();
   await zrzut(strona, "dziennik-1366");
@@ -164,7 +164,7 @@ async function scenariuszDziennikaUslugi(przegladarka) {
   wynik("dziennik: zmiana przedziału i „Odśwież dziennik” pobiera ponownie", odczytDziennika(l, "danaco-nexus", "ssh.service") && l.ostatniOdczytZarzadzania.parametry.przedzial === "1h");
 
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi/danaco-kosz-czysc.service");
-  await sekcjaDziennika(strona).locator(".pusty").waitFor({ timeout: 8000 });
+  await sekcjaDziennika(strona).locator(".komunikat-pusty").waitFor({ timeout: 8000 });
   wynik("dziennik: stan pusty po polsku", /nie zapisała żadnego wpisu w dzienniku \(ostatnie 7 dni\)/.test(await sekcjaDziennika(strona).innerText()));
 
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "blad" });
@@ -228,7 +228,7 @@ async function scenariuszPrzejscUslugaZadanie(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/uslugi/danaco-kosz-czysc.service");
   const wyzwalacz = strona.locator("#widok dd a", { hasText: "danaco-kosz-czysc.timer" });
   wynik("usługa: wyzwalacz-timer jest linkiem do zadania", (await wyzwalacz.getAttribute("href")) === "#/serwer/danaco-nexus/zadania/danaco-kosz-czysc.timer");
-  const powiazaneUslugi = await strona.locator("nav.powiazane a").allInnerTexts();
+  const powiazaneUslugi = await strona.locator("nav.szczegoly-powiazane a").allInnerTexts();
   wynik("usługa: „Powiązane” ma zadanie", powiazaneUslugi.some((t) => /Zadanie danaco-kosz-czysc/.test(t)), powiazaneUslugi.join(" | "));
   await wyzwalacz.click();
   await strona.waitForFunction(() => location.hash.includes("/zadania/") && document.querySelector("#tytul-widoku").textContent.trim() === "danaco-kosz-czysc", null, { timeout: 8000 });
@@ -236,7 +236,7 @@ async function scenariuszPrzejscUslugaZadanie(przegladarka) {
   wynik("usługa → zadanie: przejście na stronę zadania", (await hash(strona)) === "#/serwer/danaco-nexus/zadania/danaco-kosz-czysc.timer" && (await strona.locator("#tytul-widoku").innerText()).trim() === "danaco-kosz-czysc", (await hash(strona)) + " " + (await strona.locator("#tytul-widoku").innerText()));
   const uslugaZadania = strona.locator("#widok dd a", { hasText: "danaco-kosz-czysc.service" });
   wynik("zadanie: usługa uruchamiana przez timer jest linkiem", (await uslugaZadania.getAttribute("href")) === "#/serwer/danaco-nexus/uslugi/danaco-kosz-czysc.service");
-  const powiazaneZadania = await strona.locator("nav.powiazane a").evaluateAll((a) => a.map((x) => [x.textContent.trim(), x.getAttribute("href")]));
+  const powiazaneZadania = await strona.locator("nav.szczegoly-powiazane a").evaluateAll((a) => a.map((x) => [x.textContent.trim(), x.getAttribute("href")]));
   wynik("zadanie: „Powiązane” ma usługę i jej dziennik w Dziennikach", powiazaneZadania.some(([t, h]) => /Usługa danaco-kosz-czysc\.service/.test(t) && h === "#/serwer/danaco-nexus/uslugi/danaco-kosz-czysc.service")
     && powiazaneZadania.some(([t, h]) => /Dziennik zadania/.test(t) && h === "#/serwer/danaco-nexus/dzienniki?jednostka=danaco-kosz-czysc.service"), JSON.stringify(powiazaneZadania));
   await uslugaZadania.click();
@@ -247,7 +247,7 @@ async function scenariuszPrzejscUslugaZadanie(przegladarka) {
   await przejdz(strona, "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer");
   wynik("zadanie bez usługi na liście: nazwa usługi jako tekst, dziennik nadal dostępny", (await strona.locator("#widok dd a", { hasText: "danaco-aio-kopia.service" }).count()) === 0
     && /danaco-aio-kopia\.service/.test(await strona.locator("#widok").innerText())
-    && (await strona.locator('nav.powiazane a[href="#/serwer/danaco-nexus/dzienniki?jednostka=danaco-aio-kopia.service"]').count()) === 1);
+    && (await strona.locator('nav.szczegoly-powiazane a[href="#/serwer/danaco-nexus/dzienniki?jednostka=danaco-aio-kopia.service"]').count()) === 1);
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service");
   wynik("usługa z timerem spoza listy zadań: wyzwalacz jako tekst", (await strona.locator("#widok dd a", { hasText: "danaco-zapis-kontrola.timer" }).count()) === 0 && /danaco-zapis-kontrola\.timer/.test(await strona.locator("#widok").innerText()));
   wynik("przejścia: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));

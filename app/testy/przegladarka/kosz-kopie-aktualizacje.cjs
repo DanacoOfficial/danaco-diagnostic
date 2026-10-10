@@ -79,7 +79,7 @@ const tekstWidoku = async (strona) => (await strona.locator("#widok").innerText(
 const trasaKosza = SERWER + "kosz";
 async function otworzKosz(przegladarka, szerokosc) {
   const otwarte = await otworz(przegladarka, trasaKosza, szerokosc);
-  await otwarte.strona.locator(".tabela-kosza").waitFor({ timeout: 8000 });
+  await otwarte.strona.locator(".kosz-tabela").waitFor({ timeout: 8000 });
   return otwarte;
 }
 const przyciskStartuOproznienia = (strona) => strona.getByRole("button", { name: "Opróżnij cały kosz" });
@@ -89,7 +89,7 @@ const przyciskOproznienia = (strona) => panelOproznienia(strona).locator("button
 async function scenariuszOproznieniaKosza(przegladarka) {
   await przygotuj();
   const { kontekst, strona, bledy } = await otworzKosz(przegladarka);
-  const wiersze = strona.locator(".tabela-kosza tbody tr");
+  const wiersze = strona.locator(".kosz-tabela tbody tr");
   wynik("kosz: przycisk opróżnienia jest, a panel potwierdzenia jeszcze nie", (await przyciskStartuOproznienia(strona).count()) === 1 && (await panelOproznienia(strona).count()) === 0);
   await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill("raport");
   wynik("kosz: filtr zawęża listę do jednego wpisu", (await wiersze.count()) === 1);
@@ -124,7 +124,7 @@ async function scenariuszOproznieniaKosza(przegladarka) {
 async function scenariuszAnulowaniaIOdmowyOproznienia(przegladarka) {
   await przygotuj();
   const { kontekst, strona, bledy } = await otworzKosz(przegladarka);
-  const wiersze = strona.locator(".tabela-kosza tbody tr");
+  const wiersze = strona.locator(".kosz-tabela tbody tr");
   await przyciskStartuOproznienia(strona).click();
   await panelOproznienia(strona).locator("input").fill("opróżnij");
   await panelOproznienia(strona).getByRole("button", { name: "Anuluj" }).click();
@@ -148,18 +148,18 @@ async function scenariuszAnulowaniaIOdmowyOproznienia(przegladarka) {
   await panelOproznienia(strona).locator("input").press("Enter");
   await czekajNaTekst(strona, /Usunięto z kosza na stałe: 3\./);
   const czesciowy = await tekstWidoku(strona);
-  wynik("kosz: częściowy wynik mówi, ile usunięto i co się nie udało", /Nie udało się usunąć Caddyfile z kosza\./.test(czesciowy) && (await strona.locator(".blad-pola").count()) === 1, czesciowy.slice(0, 400));
-  await strona.waitForFunction(() => document.querySelectorAll(".tabela-kosza tbody tr").length === 1, null, { timeout: 8000 });
+  wynik("kosz: częściowy wynik mówi, ile usunięto i co się nie udało", /Nie udało się usunąć Caddyfile z kosza\./.test(czesciowy) && (await strona.locator(".pole-blad").count()) === 1, czesciowy.slice(0, 400));
+  await strona.waitForFunction(() => document.querySelectorAll(".kosz-tabela tbody tr").length === 1, null, { timeout: 8000 });
   wynik("kosz: nieusunięty wpis zostaje na liście", (await wiersze.count()) === 1);
 
   await stub("/_scenariusz", { kosz: "oproznij-obcieto" });
   await strona.getByRole("button", { name: "Odśwież listę kosza" }).click();
-  await strona.waitForFunction(() => document.querySelectorAll(".tabela-kosza tbody tr").length === 4, null, { timeout: 8000 });
+  await strona.waitForFunction(() => document.querySelectorAll(".kosz-tabela tbody tr").length === 4, null, { timeout: 8000 });
   await przyciskStartuOproznienia(strona).click();
   await panelOproznienia(strona).locator("input").fill("opróżnij");
   await panelOproznienia(strona).locator("input").press("Enter");
   await czekajNaTekst(strona, /W koszu zostały jeszcze wpisy\. Opróżnij kosz jeszcze raz\./);
-  await strona.waitForFunction(() => document.querySelectorAll(".tabela-kosza tbody tr").length === 1, null, { timeout: 8000 });
+  await strona.waitForFunction(() => document.querySelectorAll(".kosz-tabela tbody tr").length === 1, null, { timeout: 8000 });
   wynik("kosz: przy przekroczonym limicie strona prosi o ponowne opróżnienie, a w koszu zostaje reszta", (await wiersze.count()) === 1);
   wynik("kosz: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();

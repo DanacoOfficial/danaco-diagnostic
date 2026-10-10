@@ -66,7 +66,7 @@ const okno = (strona) => strona.locator("#okno-akcji");
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const pole = (strona, k) => strona.locator(`[data-klucz="zarz|wejscie|${k}"]`);
 async function czekajNaZapore(strona) {
-  await strona.locator("#tabela-zapora tbody tr .nazwa-wiersza").first().waitFor({ timeout: 8000 });
+  await strona.locator("#tabela-zapora tbody tr .tabela-nazwa-wiersza").first().waitFor({ timeout: 8000 });
 }
 async function wpisz(strona, k, tekst) {
   await pole(strona, k).fill(tekst);
@@ -144,7 +144,7 @@ async function scenariuszFail2ban(przegladarka) {
   await czekajNaZapore(strona);
   const tabela = strona.locator("#tabela-fail2ban");
   await tabela.waitFor({ timeout: 8000 });
-  const adresy = await tabela.locator("tbody tr .nazwa-wiersza").allInnerTexts();
+  const adresy = await tabela.locator("tbody tr .tabela-nazwa-wiersza").allInnerTexts();
   wynik("fail2ban: lista pokazuje zablokowane adresy (IPv4 i IPv6) z więzieniem", JSON.stringify(adresy) === JSON.stringify(["203.0.113.7", "2001:db8::5"]) && /sshd/.test(await tabela.locator("tbody tr").first().innerText()), JSON.stringify(adresy));
   await zrzut(strona, "zapora-1366");
   await otworzOknoPrzyciskiem(strona, klucz(strona, "fail2ban|sshd|203.0.113.7|zablokuj").locator("xpath=self::*"));
@@ -195,7 +195,7 @@ async function scenariuszPortowDockera(przegladarka) {
   const wiersze = await tabela.locator("tbody tr").allInnerTexts();
   wynik("docker: trzy porty, od najszerszego zasięgu", wiersze.length === 3 && /nexus-caddy-1/.test(wiersze[0]) && /Cały internet/.test(wiersze[0]) && /Tylko ten serwer/.test(wiersze[2]), JSON.stringify(wiersze));
   wynik("docker: port dostępny z internetu jest oznaczony jako omijający UFW", /Omija UFW/.test(wiersze[0]) && /Poza internetem/.test(wiersze[2]), wiersze[0]);
-  const link = await tabela.locator("tbody tr").first().locator("a.nazwa-wiersza").getAttribute("href");
+  const link = await tabela.locator("tbody tr").first().locator("a.tabela-nazwa-wiersza").getAttribute("href");
   wynik("docker: nazwa kontenera prowadzi do jego strony", link === "#/serwer/danaco-nexus/kontenery/nexus-caddy-1", link);
   const statystyki = await strona.locator("#widok").innerText();
   wynik("docker: statystyka liczy porty dostępne z internetu", /1 porty dockera dostępne z internetu mimo ufw/i.test(statystyki.replace(/\s+/g, " ")), statystyki.replace(/\s+/g, " ").slice(0, 400));
@@ -246,8 +246,8 @@ async function scenariuszDostepu(przegladarka) {
 
 async function scenariuszKont(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, KONTA);
-  await strona.locator("#tabela-konta tbody tr .nazwa-wiersza").first().waitFor({ timeout: 8000 });
-  const wiersz = (nazwa) => strona.locator("#tabela-konta tbody tr", { has: strona.locator(".nazwa-wiersza", { hasText: new RegExp("^" + nazwa + "$") }) });
+  await strona.locator("#tabela-konta tbody tr .tabela-nazwa-wiersza").first().waitFor({ timeout: 8000 });
+  const wiersz = (nazwa) => strona.locator("#tabela-konta tbody tr", { has: strona.locator(".tabela-nazwa-wiersza", { hasText: new RegExp("^" + nazwa + "$") }) });
   const przyciskiWiersza = (nazwa) => wiersz(nazwa).locator("td").last().locator("button").evaluateAll((l) => l.map((b) => b.textContent.trim()));
   wynik("konta: konta właściciela i usług są chronione, bez przycisków zmian", (await przyciskiWiersza("root")).length === 0 && (await przyciskiWiersza("admin")).length === 0
     && (await przyciskiWiersza("danaco-nexus-2-languagetool")).length === 0);
@@ -270,7 +270,7 @@ async function scenariuszKont(przegladarka) {
 
 async function scenariuszHasla(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, KONTA);
-  await strona.locator("#tabela-konta tbody tr .nazwa-wiersza").first().waitFor({ timeout: 8000 });
+  await strona.locator("#tabela-konta tbody tr .tabela-nazwa-wiersza").first().waitFor({ timeout: 8000 });
   const ustaw = klucz(strona, "konta|haslo|ustaw");
   wynik("hasło: bez hasła przycisk jest wyłączony z powodem", (await ustaw.getAttribute("aria-disabled")) === "true" && /co najmniej 12 znaków/.test(await ustaw.getAttribute("data-opis")));
   await wpisz(strona, "nowe-haslo", "Krotkie-1");

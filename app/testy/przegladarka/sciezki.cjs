@@ -87,7 +87,7 @@ async function naruszeniaAxe(strona, axe, zakres) {
   return strona.evaluate(async ([znaczniki, selektor]) => (await window.axe.run({ include: [selektor] }, { runOnly: { type: "tag", values: znaczniki } }))
     .violations.map((v) => v.id + " " + v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")), [ZNACZNIKI_AXE, zakres]);
 }
-const ZAKRES_ELEMENTOW = "#widok .element-sciezki, #widok .pasek-zaznaczonych";
+const ZAKRES_ELEMENTOW = "#widok .element-sciezki, #widok .eksplorator-pasek-zaznaczonych";
 const ETYKIETY_STANOW = { dziala: /Połączono/, blad: /Nie otwarto/ };
 async function czekajNaTerminal(strona, stan) {
   await strona.waitForFunction((w) => { const el = document.querySelector(".terminal-stan .plakietka"); return !!el && new RegExp(w).test(el.textContent); }, ETYKIETY_STANOW[stan].source, { timeout: 10000 });
@@ -99,29 +99,29 @@ const ekranTerminala = (strona) => strona.evaluate(() => {
 async function zaznacz(strona, nazwy) {
   for (const nazwa of nazwy) await strona.locator(`.tabela-plikow tr[data-klucz="plik|${nazwa}"] input[type=checkbox]`).check();
 }
-const komunikatPlikow = (strona) => strona.locator("#widok .sukces-okna, #widok .blad-pola").first().innerText().catch(() => "");
+const komunikatPlikow = (strona) => strona.locator("#widok .okno-sukces, #widok .pole-blad").first().innerText().catch(() => "");
 
 /* ---------- Parametry adresu: rozbiór, budowa i powrót historią ---------- */
 
 async function scenariuszParametrowAdresu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane?plik=notatki.txt");
-  await strona.locator('.tabela-plikow tr.zaznaczony[data-klucz="plik|notatki.txt"]').waitFor({ timeout: 8000 });
-  wynik("adres: ?plik= zaznacza wpis w eksploratorze", (await strona.locator(".tabela-plikow tr.zaznaczony").count()) === 1);
+  await strona.locator('.tabela-plikow tr.tabela-plikow-zaznaczony[data-klucz="plik|notatki.txt"]').waitFor({ timeout: 8000 });
+  wynik("adres: ?plik= zaznacza wpis w eksploratorze", (await strona.locator(".tabela-plikow tr.tabela-plikow-zaznaczony").count()) === 1);
   for (const [opis, zapytanie] of [["„..”", "plik=.."], ["ukośnik w nazwie", "plik=..%2Fetc%2Fhosts"], ["znak sterujący", "plik=notatki.txt%0A"], ["nieznana nazwa parametru", "plk=notatki.txt"]]) {
     await przejdz(strona, "#/serwer/danaco-nexus/pliki/%2Fetc");
     await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
     await przejdz(strona, "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane?" + zapytanie);
     await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
     await pauza(200);
-    wynik("adres: niepoprawny parametr (" + opis + ") jest pomijany bez zaznaczenia i bez komunikatu", (await strona.locator(".tabela-plikow tr.zaznaczony").count()) === 0 && !/W tym katalogu nie ma/.test(await strona.locator("#widok").innerText()));
+    wynik("adres: niepoprawny parametr (" + opis + ") jest pomijany bez zaznaczenia i bez komunikatu", (await strona.locator(".tabela-plikow tr.tabela-plikow-zaznaczony").count()) === 0 && !/W tym katalogu nie ma/.test(await strona.locator("#widok").innerText()));
   }
   await przejdz(strona, "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane?plik=notatki.txt");
-  await strona.locator('.tabela-plikow tr.zaznaczony[data-klucz="plik|notatki.txt"]').waitFor({ timeout: 8000 });
+  await strona.locator('.tabela-plikow tr.tabela-plikow-zaznaczony[data-klucz="plik|notatki.txt"]').waitFor({ timeout: 8000 });
   await przejdz(strona, USLUGA);
   await strona.goBack();
   await czekajNaWidok(strona);
   await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
-  wynik("adres: „wstecz” odtwarza widok z parametrem", (await hash(strona)).endsWith("?plik=notatki.txt") && (await strona.locator('.tabela-plikow tr.zaznaczony[data-klucz="plik|notatki.txt"]').count()) === 1, await hash(strona));
+  wynik("adres: „wstecz” odtwarza widok z parametrem", (await hash(strona)).endsWith("?plik=notatki.txt") && (await strona.locator('.tabela-plikow tr.tabela-plikow-zaznaczony[data-klucz="plik|notatki.txt"]').count()) === 1, await hash(strona));
 
   const specjalny = "/srv/a?b#c&d=e f+g";
   for (const [zapytanie, oczekiwany] of [["katalog=" + encodeURIComponent(specjalny) + "&obcy=1", specjalny], ["katalog=wzgledny", null], ["katalog=%2Fa%0Ab", null]]) {
@@ -194,11 +194,11 @@ async function scenariuszWitrynIDyskow(przegladarka) {
   await strona.waitForFunction(() => document.activeElement && document.activeElement.closest && !!document.activeElement.closest('tr[data-klucz="plik|Caddyfile"]'), null, { timeout: 5000 }).catch(() => null);
   const wiersz = strona.locator('.tabela-plikow tr[data-klucz="plik|Caddyfile"]');
   wynik("eksplorator z ?plik=: plik zaznaczony, w polu widzenia i z fokusem", (await hash(strona)) === "#/serwer/danaco-nexus/pliki/%2Fetc%2Fcaddy?plik=Caddyfile" && /zaznaczony/.test(await wiersz.getAttribute("class"))
-    && await wiersz.locator("input[type=checkbox]").isChecked() && await wiersz.locator("input[type=checkbox]").evaluate((p) => p === document.activeElement) && /Zaznaczono: 1/.test(await strona.locator(".pasek-zaznaczonych").first().innerText()),
+    && await wiersz.locator("input[type=checkbox]").isChecked() && await wiersz.locator("input[type=checkbox]").evaluate((p) => p === document.activeElement) && /Zaznaczono: 1/.test(await strona.locator(".eksplorator-pasek-zaznaczonych").first().innerText()),
     await hash(strona));
   await przejdz(strona, "#/serwer/danaco-nexus/pliki/%2Fetc%2Fcaddy?plik=nie-ma.txt");
   await strona.waitForFunction(() => /W tym katalogu nie ma nie-ma\.txt/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("eksplorator z ?plik=: brakujący plik daje komunikat zamiast zaznaczenia", (await strona.locator(".tabela-plikow tr.zaznaczony").count()) === 0);
+  wynik("eksplorator z ?plik=: brakujący plik daje komunikat zamiast zaznaczenia", (await strona.locator(".tabela-plikow tr.tabela-plikow-zaznaczony").count()) === 0);
   await przejdz(strona, "#/serwer/danaco-nexus/witryny");
   await element(strona, "/etc/caddy/Caddyfile").locator("summary").click();
   await element(strona, "/etc/caddy/Caddyfile").locator('[data-dzialanie-sciezki="podglad"]').click();
@@ -333,7 +333,7 @@ async function scenariuszOperacjiZbiorczych(przegladarka) {
   const kopie = (l.operacjeNaWpisie || []).filter((o) => o.rodzaj === "kopiuj");
   wynik("zbiorcze: kopiowanie wysyła żądanie na każdy wpis do wskazanego katalogu", kopie.length === 2 && kopie.every((o) => o.katalog === "/danaco" && o.konflikt === "zapytaj") && kopie.map((o) => o.sciezka).sort().join(",") === "/srv/dane/notatki.txt,/srv/dane/projekt",
     JSON.stringify(kopie));
-  wynik("zbiorcze: po operacji zaznaczenie i formularz znikają", (await strona.locator(".pasek-zaznaczonych").count()) === 0);
+  wynik("zbiorcze: po operacji zaznaczenie i formularz znikają", (await strona.locator(".eksplorator-pasek-zaznaczonych").count()) === 0);
 
   await zaznacz(strona, ["notatki.txt"]);
   await strona.locator("button", { hasText: "Kopiuj zaznaczone…" }).click();

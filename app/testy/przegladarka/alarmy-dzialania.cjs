@@ -168,7 +168,7 @@ async function scenariuszWyciszaniaAlarmu(przegladarka) {
     await pauza(200);
     return (await strona.locator("#widok li.alarm").count()) === 1 && /Programy stoją/.test(await strona.locator("#widok li.alarm").innerText());
   })());
-  wynik("statystyka „Wyciszone” pokazuje 1", /1/.test(await strona.locator(".statystyka", { hasText: "Wyciszone" }).innerText()), await strona.locator(".statystyka", { hasText: "Wyciszone" }).innerText());
+  wynik("statystyka „Wyciszone” pokazuje 1", /1/.test(await strona.locator(".statystyki-statystyka", { hasText: "Wyciszone" }).innerText()), await strona.locator(".statystyki-statystyka", { hasText: "Wyciszone" }).innerText());
   await zrzut(strona, "wyciszony-1366");
 
   await dysk.locator("button", { hasText: "Zdejmij wyciszenie" }).click();
@@ -178,7 +178,7 @@ async function scenariuszWyciszaniaAlarmu(przegladarka) {
     && (await okno.locator("h2").innerText()).trim() === "Zdjąć wyciszenie alarmu?", JSON.stringify(zdjecie));
   wynik("zdjęcie wyciszenia: wykonanie kończy się wynikiem w oknie", await potwierdzOkno(strona, "Wyciszenie zdjęte"));
   await zdejmij(ID_DYSKU);
-  await strona.waitForFunction(() => !document.querySelector("#widok li.alarm .plakietka.neutralna"), null, { timeout: 12000 });
+  await strona.waitForFunction(() => !document.querySelector("#widok li.alarm .plakietka-neutralna"), null, { timeout: 12000 });
   await strona.locator(".filtry button", { hasText: /^Wszystkie/ }).click();
   await dysk.waitFor({ timeout: 5000 });
   wynik("po zdjęciu wyciszenia alarm wraca do zwykłego widoku", (await dysk.locator("summary").count()) === 1);
@@ -226,7 +226,7 @@ async function scenariuszSzczegolowAlarmu(przegladarka) {
   await strona.waitForFunction(() => /Alarm jest wyciszony do/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   wynik("wyciszony alarm: komunikat z czasem końca i „Zdejmij wyciszenie”", (await przyciski(sekcjaDzialan)).includes("Zdejmij wyciszenie") && (await przyciski(sekcjaDzialan)).includes("Uruchom teraz")
     && !(await przyciski(sekcjaDzialan)).includes("4 godz."));
-  wynik("wyciszony alarm: wiersz „Wyciszony do” w skrócie", /Wyciszony do/.test(await strona.locator("aside.skrot").innerText()));
+  wynik("wyciszony alarm: wiersz „Wyciszony do” w skrócie", /Wyciszony do/.test(await strona.locator("aside.naglowek-strony-skrot").innerText()));
   await zrzut(strona, "szczegoly-1366");
   await przejdz(strona, "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("brak:takiego:krytyczny"));
   wynik("alarm, którego nie ma: komunikat bez działań", /już nie występuje/.test(await strona.locator("#widok").innerText()) && (await strona.locator("#widok section[aria-labelledby=\"blok-alarm-dzialania\"]").count()) === 0);
@@ -236,7 +236,7 @@ async function scenariuszSzczegolowAlarmu(przegladarka) {
 
 /* ---------- Historia minionych alarmów: oba serwery, filtry, stany ---------- */
 
-const wiersze = (strona) => strona.locator("#tabela-historia-alarmow tbody tr:not(.wiersz-pusty)");
+const wiersze = (strona) => strona.locator("#tabela-historia-alarmow tbody tr:not(.tabela-wiersz-pusty)");
 const tekstWiersza = (lokalizator) => lokalizator.evaluate((x) => x.textContent.replace(/\s+/g, " "));
 const kolumny = (strona) => strona.locator("#tabela-historia-alarmow thead th").evaluateAll((l) => l.map((x) => x.textContent.trim()));
 async function czekajNaHistorie(strona) {
@@ -256,7 +256,7 @@ async function scenariuszHistoriiAlarmow(przegladarka) {
   await zrzut(strona, "historia-1366");
 
   await strona.locator("#zarz-alarmy-historia-serwer").selectOption("wszystkie");
-  await strona.waitForFunction(() => document.querySelectorAll("#tabela-historia-alarmow tbody tr:not(.wiersz-pusty)").length === 4, null, { timeout: 5000 });
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-historia-alarmow tbody tr:not(.tabela-wiersz-pusty)").length === 4, null, { timeout: 5000 });
   wynik("historia: „Wszystkie serwery” łączy wpisy i pokazuje kolumnę serwera", (await kolumny(strona)).includes("Serwer") && /danaco-server/.test(await sekcja(strona, "blok-historia-alarmow").innerText()));
   await strona.locator("#zarz-alarmy-historia-rodzaj").selectOption("kopie");
   await pauza(200);

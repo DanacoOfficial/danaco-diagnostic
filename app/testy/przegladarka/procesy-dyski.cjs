@@ -71,7 +71,7 @@ const hash = (strona) => strona.evaluate(() => location.hash);
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const tekst = async (lokator) => (await lokator.innerText()).replace(/\s+/g, " ");
 const blokListy = (strona) => strona.locator('section[data-klucz="blok|procesy-lista"]');
-const wierszeListy = (strona) => strona.locator("#tabela-procesy-lista tbody tr:not(.wiersz-pusty)");
+const wierszeListy = (strona) => strona.locator("#tabela-procesy-lista tbody tr:not(.tabela-wiersz-pusty)");
 const pole = (strona) => strona.locator("#zarz-procesy-lista-szukaj");
 const przyciskSzukaj = (strona) => strona.locator('button[data-klucz="procesy-lista|szukaj"]');
 const odczytListy = async () => (await licznik()).ostatniOdczytZarzadzania;
@@ -123,7 +123,7 @@ async function scenariuszListyProcesow(przegladarka) {
   wynik("lista: szukanie po numerze procesu", (await wierszeListy(strona).count()) === 1 && /psql/.test(await tekst(wierszeListy(strona).first())));
 
   await szukaj(strona, "nie-ma-takiego-procesu");
-  const pusty = strona.locator("#tabela-procesy-lista tbody .wiersz-pusty");
+  const pusty = strona.locator("#tabela-procesy-lista tbody .tabela-wiersz-pusty");
   wynik("lista: brak wyników pokazuje komunikat z „Wyczyść wyszukiwanie”", /Żaden proces nie pasuje do wyszukiwania\./.test(await tekst(pusty)) && (await pusty.locator("button", { hasText: "Wyczyść wyszukiwanie" }).count()) === 1);
   await pusty.locator("button", { hasText: "Wyczyść wyszukiwanie" }).click();
   await czekajNaLicznik((l) => l.ostatniOdczytZarzadzania.parametry.szukaj === "");
@@ -157,7 +157,7 @@ async function scenariuszZakonczeniaZListy(przegladarka) {
   await okno.locator("#okno-zamknij-koncowe").click();
   l = await licznik();
   wynik("zakończenie: usługa dostała numer i czas startu procesu", l.zakonczProces && l.zakonczProces.length === 1 && l.zakonczProces[0].pid === 4002, JSON.stringify(l.zakonczProces));
-  await strona.waitForFunction(() => document.querySelectorAll("#tabela-procesy-lista tbody .wiersz-pusty").length === 1, null, { timeout: 10000 });
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-procesy-lista tbody .tabela-wiersz-pusty").length === 1, null, { timeout: 10000 });
   wynik("zakończenie: lista odświeża się sama i nie ma już zakończonego procesu", (await tekst(strona.locator("#tabela-procesy-lista tbody"))).includes("Żaden proces nie pasuje do wyszukiwania"));
 
   await szukaj(strona, "nginx");
@@ -165,7 +165,7 @@ async function scenariuszZakonczeniaZListy(przegladarka) {
   wynik("zakończenie: proces chronionej usługi ma blokadę zamiast przycisku", (await chroniony.locator("button", { hasText: "Zakończ" }).count()) === 0 && /Usługa chroniona/.test(await tekst(chroniony)));
 
   await szukaj(strona, "psql");
-  await wierszeListy(strona).first().locator("a.nazwa-wiersza").click();
+  await wierszeListy(strona).first().locator("a.tabela-nazwa-wiersza").click();
   // Widok listy też spełnia warunek `czekajNaWidok`, a strona procesu rysuje się chwilę po zmianie adresu.
   await strona.waitForFunction(() => /psql/.test((document.querySelector("#tytul-widoku") || {}).innerText || ""), null, { timeout: 8000 });
   await czekajNaWidok(strona);
@@ -220,7 +220,7 @@ async function scenariuszStanowListy(przegladarka) {
 
 /* ---------- Dyski: pomiar w głąb, otwieranie i usuwanie do kosza ---------- */
 
-const wierszePomiaru = (strona) => strona.locator("#tabela-pomiar tbody tr:not(.wiersz-pusty)");
+const wierszePomiaru = (strona) => strona.locator("#tabela-pomiar tbody tr:not(.tabela-wiersz-pusty)");
 const wierszKatalogu = (strona, sciezka) => strona.locator("#tabela-pomiar tbody tr", { has: strona.locator(`[data-element-sciezki="${sciezka}"]`) });
 async function zmierz(strona, sciezka) {
   const pole0 = strona.locator("#zarz-sciezka-pomiaru");
@@ -232,9 +232,9 @@ async function zmierz(strona, sciezka) {
 async function scenariuszPomiaruWGlab(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, DYSKI);
   await zmierz(strona, "/");
-  wynik("pomiar: wynik ma trzy podkatalogi z działaniami przy wierszu", (await wierszePomiaru(strona).count()) === 3 && (await strona.locator("#tabela-pomiar tbody tr").first().locator(".grupa-akcji > *").count()) === 3);
+  wynik("pomiar: wynik ma trzy podkatalogi z działaniami przy wierszu", (await wierszePomiaru(strona).count()) === 3 && (await strona.locator("#tabela-pomiar tbody tr").first().locator(".przycisk-grupa > *").count()) === 3);
   const wiersz = wierszKatalogu(strona, "/projekty");
-  const nazwyPrzyciskow = await wiersz.locator(".grupa-akcji > *").evaluateAll((l) => l.map((e) => e.textContent.trim()));
+  const nazwyPrzyciskow = await wiersz.locator(".przycisk-grupa > *").evaluateAll((l) => l.map((e) => e.textContent.trim()));
   wynik("pomiar: przy wierszu „Zmierz głębiej”, „Otwórz” i „Usuń do kosza”", JSON.stringify(nazwyPrzyciskow) === JSON.stringify(["Zmierz głębiej", "Otwórz", "Usuń do kosza"]), JSON.stringify(nazwyPrzyciskow));
   const otworz0 = await wiersz.locator("a.przycisk", { hasText: "Otwórz" }).getAttribute("href");
   wynik("pomiar: „Otwórz” prowadzi do katalogu w eksploratorze", otworz0 === "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/projekty"), otworz0);
@@ -299,7 +299,7 @@ async function scenariuszMacierzy(przegladarka) {
   wynik("dyski: dwa dyski NVMe ze stanem, zużyciem, temperaturą i czasem pracy", dyski.length === 2 && dyski.every((d) => /Sprawny/.test(d) && /SAMSUNG MZQL2960HCJR-00A07/.test(d) && /0%/.test(d) && /°C/.test(d)) && /53 dni/.test(dyski[0]), JSON.stringify(dyski));
   wynik("dyski: tekst o odczycie i tylko do odczytu", /Tylko odczyt: strona niczego tu nie zmienia\./.test(await tekst(blok)) && /Stan dysków odczytano/.test(await tekst(blok)));
   wynik("dyski: statystyka macierzy bez plakietki alarmu", /4 macierze raid wszystkie sprawne/i.test(await tekst(strona.locator(".statystyki"))), await tekst(strona.locator(".statystyki")));
-  wynik("dyski: sprawny sprzęt nie zapala znacznika krytycznego obszaru", (await strona.locator('.obszar-link[href$="/dyski"] .znacznik-liczby.krytyczne').count()) === 0);
+  wynik("dyski: sprawny sprzęt nie zapala znacznika krytycznego obszaru", (await strona.locator('.obszary-link[href$="/dyski"] .naglowek-znacznik-liczby-krytyczne').count()) === 0);
   await zrzut(strona, "macierze-1366", blok);
 
   await stub("/_stan", wczytajStan("stan-zdegradowany.json"));
@@ -309,7 +309,7 @@ async function scenariuszMacierzy(przegladarka) {
   wynik("macierze: uszkodzony dysk członka jest opisany", /nvme1n1p1 \(uszkodzony\)/.test(zdegradowana), zdegradowana);
   const krytyczny = await tekst(blok.locator("#tabela-zdrowie-dyskow tbody tr", { hasText: "/dev/nvme1" }));
   wynik("dyski: dysk w stanie krytycznym z powodem", /Krytyczny/.test(krytyczny) && /ostrzeżenie krytyczne/.test(krytyczny) && /Nieusuwalne błędy|nieusuwalne błędy danych: 4/.test(krytyczny), krytyczny);
-  wynik("dyski: obszar Dyski ma znacznik krytyczny w panelu", (await strona.locator('.obszar-link[href$="/dyski"] .znacznik-liczby.krytyczne').count()) === 1);
+  wynik("dyski: obszar Dyski ma znacznik krytyczny w panelu", (await strona.locator('.obszary-link[href$="/dyski"] .naglowek-znacznik-liczby-krytyczne').count()) === 1);
   await zrzut(strona, "macierze-zdegradowana-1366", blok);
   await przejdz(strona, ALARMY);
   const alarmy = await tekst(strona.locator("#widok"));
@@ -335,7 +335,7 @@ async function scenariuszTelefonu(przegladarka) {
   await przejdz(strona, DYSKI);
   await zmierz(strona, "/");
   wynik("telefon: pomiar katalogów bez przewijania w poziomie", await bezNadmiaru(strona));
-  const przyciski = await wierszePomiaru(strona).first().locator(".grupa-akcji > *").evaluateAll((l) => l.map((b) => Math.round(b.getBoundingClientRect().height)));
+  const przyciski = await wierszePomiaru(strona).first().locator(".przycisk-grupa > *").evaluateAll((l) => l.map((b) => Math.round(b.getBoundingClientRect().height)));
   wynik("telefon: działania przy wierszu pomiaru mają co najmniej 44 px", przyciski.length === 3 && przyciski.every((x) => x >= 44), JSON.stringify(przyciski));
   await zrzut(strona, "pomiar-400", strona.locator("#tabela-pomiar"));
   wynik("telefon: macierze i dyski bez przewijania w poziomie", await blokZdrowia(strona).isVisible() && await bezNadmiaru(strona));
