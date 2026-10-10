@@ -293,7 +293,7 @@ class TestZadanNaDrugimSerwerze(PodstawaAkcjiZadan):
         cel = {"jednostka": "danaco-aio-kopia.timer"}
         przygotowanie = self.przygotuj("uruchom-zadanie-teraz", cel, serwer="danaco-server")
         self.assertEqual(przygotowanie["opis"], opis["opis"])
-        self.assertEqual(self.sasiedzi.wyslane[0][:2], ("danaco-server", {"akcja": "uruchom-zadanie-teraz", "cel": cel, "tryb": "przygotuj"}))
+        self.assertEqual(self.sasiedzi.wyslane[0][:2], ("danaco-server", {"akcja": "uruchom-zadanie-teraz", "cel": cel, "tryb": "przygotuj", "zrodlo_wlasciciela": "10.0.0.1"}))
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertIn("trwa", wynik["komunikat"])
         self.assertEqual(self.sasiedzi.wyslane[1][1]["tryb"], "wykonaj")

@@ -483,10 +483,10 @@ class TestAkcjiNaDrugimSerwerze(PodstawaAkcji):
         cel = {"pid": 5, "start": "99"}
         przygotowanie = self.przygotuj("zakoncz-proces", cel, serwer="danaco-server")
         self.assertEqual(przygotowanie["opis"], self.OPIS["opis"])
-        self.assertEqual(self.sasiedzi.wyslane[0][0:2], ("danaco-server", {"akcja": "zakoncz-proces", "cel": cel, "tryb": "przygotuj"}))
+        self.assertEqual(self.sasiedzi.wyslane[0][0:2], ("danaco-server", {"akcja": "zakoncz-proces", "cel": cel, "tryb": "przygotuj", "zrodlo_wlasciciela": "10.0.0.1"}))
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertEqual(wynik["komunikat"], "Proces node (PID 5) został zakończony.")
-        self.assertEqual(self.sasiedzi.wyslane[1][1], {"akcja": "zakoncz-proces", "cel": cel, "tryb": "wykonaj"})
+        self.assertEqual(self.sasiedzi.wyslane[1][1], {"akcja": "zakoncz-proces", "cel": cel, "tryb": "wykonaj", "zrodlo_wlasciciela": "10.0.0.1"})
         self.assertEqual(self.sasiedzi.wyslane[1][2], modul_akcji.LIMIT_POLECENIA_ZDALNEGO_S)
 
     def test_odmowa_drugiego_serwera_jest_przekazana(self) -> None:

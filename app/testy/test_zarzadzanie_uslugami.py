@@ -710,7 +710,7 @@ class TestAkcjiUslugNaDrugimSerwerze(PodstawaUslug):
         }
         self.sasiedzi.odpowiedzi = [opis, {"ok": False, "kod": "blad-wykonania", "komunikat": "Nie udało się.", "dziennik": ["wiersz"]}]
         token = self.przygotuj(zu.ZATRZYMAJ, {"jednostka": "danaco-x.service"}, serwer="danaco-server")["token"]
-        self.assertEqual(self.sasiedzi.wyslane[0][1], {"akcja": zu.ZATRZYMAJ, "cel": {"jednostka": "danaco-x.service"}, "tryb": "przygotuj"})
+        self.assertEqual(self.sasiedzi.wyslane[0][1], {"akcja": zu.ZATRZYMAJ, "cel": {"jednostka": "danaco-x.service"}, "tryb": "przygotuj", "zrodlo_wlasciciela": "10.0.0.1"})
         with self.assertRaises(BladAkcji) as kontekst:
             self.wykonaj(token)
         self.assertEqual(kontekst.exception.dodatkowe, {"dziennik": ["wiersz"]})

@@ -9,8 +9,8 @@ systemd: ostatni i następny przebieg, wynik, historia, dziennik), aktualizacje 
 ostatniej godziny. Po zalogowaniu (hasło właściciela i drugi krok) strona daje też naprawy z zamkniętej listy (zakończenie
 procesu, zarządzanie usługami systemd: zatrzymanie, uruchomienie, ponowne uruchomienie, start przy starcie serwera, zwolnienie pamięci podręcznej,
 zatrzymanie maszyny wirtualnej, sprawdzenie i instalacja aktualizacji, restart serwera, uruchomienie i włączanie albo wyłączanie zadań zaplanowanych),
-eksplorator plików, zarządzanie serwerem (konta i grupy, zapora UFW, przeglądarka dzienników systemowych, kontenery,
-witryny i certyfikaty Caddy, montowania i największe katalogi), profil właściciela oraz dodawanie i usuwanie serwerów. Alarmy krytyczne przychodzą e-mailem i powiadomieniem push.
+eksplorator plików, zarządzanie serwerem (konta i grupy z usuwaniem kont i ustawianiem haseł, zapora UFW z blokowaniem adresów, blokady Fail2ban i porty
+opublikowane przez Docker, dodawanie kluczy SSH, przeglądarka dzienników systemowych, kontenery, witryny i certyfikaty Caddy, montowania i największe katalogi), profil właściciela oraz dodawanie i usuwanie serwerów. Alarmy krytyczne przychodzą e-mailem i powiadomieniem push.
 Strażnicy aplikacji (np. e-kancelaria.app) przekazują wyniki swoich kontroli przez katalog `data/kontrole/` (rozdział „Kontrole aplikacji”).
 
 ## Kto korzysta
@@ -333,7 +333,7 @@ i zamaskowane usługi z `list-units`; statyczne, nieustawialne i nie-Danaco usł
 Obszary `konta`, `zapora`, `dzienniki`, `kontenery`, `witryny` i `dyski` pokazują dane pobierane na żądanie (`POST /api/zarzadzanie/odczyt`, osobno od
 stanu głównego, z sesją, bez przedłużania jej), a zmiany idą przez te same okna potwierdzenia co inne naprawy i trafiają do dziennika akcji. Na drugim
 serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt -` (zlecenie JSON na standardowym wejściu), a akcja jako polecenie podpisane na standardowym wejściu `wykonaj-podpisane`; żadne parametry (szukany tekst, nazwa konta, komentarz reguły) nie trafiają do argumentów polecenia ani opisu jednostki `systemd-run`, który jest stały. Logika leży w osobnych modułach
-(`konta_serwera.py`, `zapora.py`, `dziennik_systemowy.py`, `kontenery_akcje.py`, `witryny_caddy.py`, `dyski_szczegoly.py`); rejestr odczytów to
+(`konta_serwera.py`, `konta_bezpieczenstwo.py`, `zapora.py`, `ochrona_adresow.py`, `fail2ban.py`, `porty_dockera.py`, `dziennik_systemowy.py`, `kontenery_akcje.py`, `witryny_caddy.py`, `dyski_szczegoly.py`); rejestr odczytów to
 `odczyty_zarzadzania.py`, a akcji `akcje_zarzadzania.py`. Zmiany zapisujące /etc idą przez `systemd-run` poza piaskownicą usługi (`poza_piaskownica.py`).
 
 #### Konta
@@ -341,6 +341,14 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   przeszłości w `/etc/shadow`), ostatnie logowanie i jego źródło (`/var/log/lastlog`), liczba kluczy w `~/.ssh/authorized_keys`.
 - Chronione, bez blokady i zmian grup: root, admin, agent, każde konto z UID 0 (także o innej nazwie), konta usług (`danaco-*`, `nexus-*`) i konto, przez które serwery
   łączą się ze sobą (`ssh_konto` sąsiada). Klucze kont root, admin i agent zostają w obszarze Dostęp; wiersz konta kieruje do niego.
+- Usunięcie konta (`usun-konto`, `konta_bezpieczenstwo.py`): `userdel` bez `-r`, a katalog domowy przenosi do kosza nakładka rm serwera (ta sama ścieżka co usuwanie plików;
+  bez kosza na serwerze konta się nie usuwa). Okno wysokiego ryzyka z wpisaniem nazwy konta. Nie da się usunąć: `root`, `admin`, `agent`, `danaco-nexus`, `diagnostic`, kont usług Danaco
+  (`danaco-*`, `nexus-*`), konta łączącego serwery, żadnego konta systemowego (UID poniżej 1000), konta, na którym działa usługa diagnostyki, ani konta z uruchomionymi procesami;
+  katalog domowy musi należeć do konta, nie być dowiązaniem ani katalogiem systemowym. Lista kont niesie `powod_nieusuwalnosci`, więc strona pokazuje powód zamiast przycisku.
+- Hasło (`ustaw-haslo-konta`): nowe hasło (12–128 znaków, bez nazwy konta) przychodzi w polu `sekret` żądania przygotowania, nigdy w `cel`, i czeka w tokenie akcji
+  (`repr` ukryty) do wykonania; nie trafia do dziennika akcji, adresu, odpowiedzi ani komunikatów błędów (wystąpienia w wyniku `chpasswd` są zasłaniane). Do systemu idzie plikiem 0600 w katalogu
+  stanu usługi (`chpasswd` czyta go z wejścia, nie z argumentów polecenia), usuwanym zaraz po użyciu. Konta chronione jak przy blokowaniu. Na drugim serwerze hasło dochodzi dopiero w poleceniu
+  wykonania, podpisanym i wysłanym siecią prywatną (tunel danaco-vrack albo SSH).
 - Zakładanie konta: nazwa `[a-z_][a-z0-9_-]{0,30}`, bez prefiksów `danaco-` i `nexus-`, powłoka z `/etc/shells` (`useradd --create-home --home-dir
   <katalog domów>/<konto> --user-group`); katalog domów to `HOME` z `/etc/default/useradd` (domyślnie `/home`), a nazwa, która jest już wpisem w tym katalogu
   (np. `sessions`), jest odrzucana, żeby nowe konto nie przejęło cudzych plików; konto nie dostaje hasła ani kluczy. Blokada to `chage --expiredate 0` (nie zaloguje się hasłem ani kluczem; trwające sesje
@@ -358,6 +366,16 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   i komentarzem do 80 znaków bez apostrofu i znaków sterujących (nazwa interfejsu nie może zaczynać się od myślnika). Podwójne potwierdzenie: okno z ryzykiem i wpisanie numeru portu;
   port otwarty dla każdego adresu i interfejsu, także ze źródłem `0.0.0.0/0` albo `::/0` („cały internet”), ma wysokie ryzyko. Usunięcie: okno z ryzykiem i wpisanie słów „usuń regułę”; przed wykonaniem usługa porównuje numery i opis
   reguły z bieżącą listą, więc zmiana listy w międzyczasie kończy się odmową „stan się zmienił”.
+- Blokada adresu (`zablokuj-adres-w-zaporze`): `ufw insert … deny in from <adres> to any` na początku listy swojej rodziny adresów (IPv4 przed IPv6; numer pozycji liczony jak w ufw),
+  więc wyprzedza reguły przepuszczające. Adres IP albo sieć nie szersza niż /16 (IPv4) i /48 (IPv6), komentarz do 80 znaków. Wysokie ryzyko dla sieci, średnie dla adresu; wpisanie adresu.
+  Reguły blokujące (DENY, REJECT) są zawsze usuwalne („Zdejmij blokadę”). Po zmianie strona pobiera listę od razu. Nie da się zablokować (`ochrona_adresow.py`): adresu, z którego łączy się
+  właściciel (źródło żądania i logowania z ostatniej doby), adresów serwerów Danaco (sąsiedzi, adresy strony, nasłuch, węzły tunelu, adresy interfejsów tego serwera, także nazwy
+  domenowe i aliasy SSH rozwiązane na IPv4 i IPv6), sieci prywatnej (vRack i tunel) ani pętli zwrotnej. Gdy nazwy serwera nie da się rozwiązać w 3 s, blokada jest wstrzymana (odmowa z nazwą),
+  a nie przepuszczona. Blokada UFW nie obejmuje portów opublikowanych przez Docker.
+- Blokady Fail2ban (`fail2ban.py`): odczyt `fail2ban-client status` i `status <więzienie>` (adresy IPv4 i IPv6, liczniki); brak programu albo usługi to stan z powodem, nie błąd. Zdjęcie blokady
+  (`zdejmij-blokade-fail2ban`, `set <więzienie> unbanip <adres>`) wymaga wpisania adresu i sprawdza, że adres zniknął z listy. Przy adresie także „Zablokuj w zaporze”.
+- Porty Dockera (`porty_dockera.py`): porty działających kontenerów opublikowane na serwerze z zasięgiem (cały internet, sieć prywatna, jeden adres, tylko serwer); porty na `0.0.0.0` i `::`
+  omijają UFW. Odczyt `zapora` niesie sekcje `fail2ban` i `docker`, więc wszystko odświeża się razem z regułami.
 
 #### Dzienniki
 - Przeglądarka `journalctl -o json -r`: jednostka (puste: cały system), przedział (15 minut, godzina, 6 godzin, doba, 7 dni albo dowolny z datą początku i końca),
@@ -1080,7 +1098,11 @@ jednym przyciskiem. Stan: klucze `authorized_keys` kont root, admin i agent (odc
 wzorzec” (plik `<sekrety>/wzorzec-dostepu.json`, root 0600, osobny na każdym serwerze; tylko klucze publiczne i
 ustawienia; podgląd i słowo „klucze” przed zapisem). `POST /api/dostep/sprawdz {"serwer"}` pokazuje różnice (tylko odczyt, bez wpisu w
 dzienniku napraw); akcje `zapamietaj-wzorzec-dostepu`, `przywroc-dostep`, `przywroc-klucze-ssh`, `uruchom-ponownie-tunel` i
-`usun-obcy-klucz` idą zwykłym trybem napraw (token, opis skutków, dziennik). Przywracanie naprawia tylko różnice, zapisuje pliki
+`usun-obcy-klucz` idą zwykłym trybem napraw (token, opis skutków, dziennik). Akcja `dodaj-klucz-ssh` dopisuje wklejony klucz publiczny na koniec pliku
+`authorized_keys` konta root, admin albo agent: jeden wiersz (do 4096 znaków, bez znaków sterujących), rozbiór własny i `ssh-keygen -l -f` na tej samej treści (odcisk musi być zgodny), odmowa dla
+klucza już obecnego; zapis atomowy z zachowaniem właściciela i praw, po zapisie sprawdzenie, że klucz jest w pliku (inaczej plik wraca do poprzedniej treści); wysokie ryzyko, wpisanie nazwy konta.
+Klucz jest poza wzorcem, więc „Sprawdź dostęp” pokazuje go jako obcy do czasu zapamiętania wzorca. Stan niesie ścieżki (`plik`, `katalog_ssh` kont i `sshd.katalog`), z których strona robi elementy
+ścieżki: plik kluczy, katalog `.ssh`, katalog `sshd_config.d` i jego pliki otwierają się w eksploratorze i podglądzie. Przywracanie naprawia tylko różnice, zapisuje pliki
 atomowo (właściciel i prawa 600/700, 644 dla sshd), przed przeładowaniem sshd sprawdza `sshd -t`, używa `reload`, a przy błędzie
 przywraca poprzednią treść z pamięci operacji (bez kopii na dysku). Obcych kluczy nie usuwa; usuwa je wyłącznie `usun-obcy-klucz`
 (z osobnym słowem potwierdzenia „usuń klucz”; odmawia dla klucza ze wzorca, dla jedynego klucza konta, gdy po usunięciu nie zostałby żaden klucz ze wzorca

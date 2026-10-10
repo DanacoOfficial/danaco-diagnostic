@@ -5,6 +5,7 @@ wygaśnięcia, bo wtedy nie zalogują się ani hasłem, ani kluczem SSH.
 """
 
 import os
+import pwd
 import re
 import struct
 import threading
@@ -27,6 +28,7 @@ AKCJE = (UTWORZ, ZABLOKUJ, ODBLOKUJ, DODAJ_DO_GRUPY, USUN_Z_GRUPY)
 PIERWSZY_UID_UZYTKOWNIKA = 1000
 UID_NOBODY = 65534
 KONTA_WLASCICIELA = ("root", "admin", "agent")
+KONTA_NIEUSUWALNE = ("root", "admin", "agent", "danaco-nexus", "diagnostic")
 PREFIKSY_KONT_USLUG = ("danaco-", "nexus-")
 WZOR_NAZWY = re.compile(r"^[a-z_][a-z0-9_-]{0,30}$")
 GRUPY_WRAZLIWE = frozenset({
@@ -210,6 +212,30 @@ def powod_ochrony(ustawienia: Ustawienia, nazwa: str, uid: int | None = None) ->
     return None
 
 
+def konto_uzytkownika(uid: int) -> bool:
+    """Identyfikator z zakresu kont użytkowników (jak lista kont na stronie); nobody i wyższe należą do systemu."""
+    return PIERWSZY_UID_UZYTKOWNIKA <= uid < UID_NOBODY
+
+
+def konto_uslugi() -> str | None:
+    """Nazwa konta, na którym działa ta usługa (właściciel procesu)."""
+    try:
+        return pwd.getpwuid(os.geteuid()).pw_name
+    except KeyError:
+        return None
+
+
+def powod_ochrony_usuniecia(ustawienia: Ustawienia, konto: KontoSerwera) -> str | None:
+    """Dlaczego konta nie wolno usunąć: konta właściciela i usług Danaco, konta systemowe (UID poniżej 1000) i konto usługi diagnostyki."""
+    if konto.nazwa in KONTA_NIEUSUWALNE:
+        return f"Konto {konto.nazwa} jest kontem właściciela albo usługi Danaco, więc jest chronione i nie da się go usunąć."
+    if not konto_uzytkownika(konto.uid_liczba):
+        return "Konta systemowe (identyfikator poniżej 1000 albo od 65534, np. nobody) są chronione i nie da się ich usunąć."
+    if konto.nazwa == konto_uslugi():
+        return "Na tym koncie działa usługa diagnostyki, więc jego usunięcie wyłączyłoby tę stronę. Konto jest chronione."
+    return powod_ochrony(ustawienia, konto.nazwa, konto.uid_liczba)
+
+
 def _zablokowane(pola: list[str] | None, dzis: int) -> bool:
     if not pola or len(pola) < 8 or not pola[7].lstrip("-").isdigit():
         return False
@@ -272,7 +298,7 @@ def odczytaj(k: Kontekst, _: dict[str, Any] | None = None) -> dict[str, Any]:
             "powloka_logowania": bool(c.powloka) and c.powloka not in POWLOKI_BEZ_LOGOWANIA, "zablokowane": _zablokowane(pola, dzis),
             "haslo": _stan_hasla(pola), "ostatnie_logowanie": logowanie, "ostatnie_logowanie_zrodlo": zrodlo,
             "klucze": _liczba_kluczy(k, c.dom), "klucze_w_obszarze_dostep": c.nazwa in dostep.KONTA,
-            "powod_ochrony": powod_ochrony(k.ustawienia, c.nazwa, c.uid_liczba),
+            "powod_ochrony": powod_ochrony(k.ustawienia, c.nazwa, c.uid_liczba), "powod_nieusuwalnosci": powod_ochrony_usuniecia(k.ustawienia, c),
         })
     uzywane = {nazwa for c in konta for nazwa in c["grupy"]}
     # Wszystkie grupy systemowe są wrażliwe, ale lista na stronie ma pokazać tylko te, które ktoś zna i używa.

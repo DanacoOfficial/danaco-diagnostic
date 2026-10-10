@@ -13,6 +13,7 @@ import pwd
 import re
 import socket
 import stat
+import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -39,6 +40,8 @@ ZNACZNIK_PLIKU_DANACO = "danaco"
 WZOR_NAZWY_PLIKU_SSHD = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.conf$")
 WZOR_ODCISKU = re.compile(r"^SHA256:[A-Za-z0-9+/]{43}$")
 MAKS_PLIK_SSHD_B = 64 * 1024
+MAKS_WIERSZ_KLUCZA = 4096
+WZOR_ODCISKU_W_WYJSCIU = re.compile(r"SHA256:[A-Za-z0-9+/]{43}")
 MAKS_WZORZEC_B = 2 * 1024 * 1024
 LIMIT_POLECENIA_S = 20.0
 OKNO_DZIENNIKA_DYSKOW = "-30d"
@@ -375,7 +378,7 @@ class Dostep:
                 zmienione += len(roznica.zmienione)
             problemy_praw += len(stan.prawa)
             konta_opis.append({
-                "konto": nazwa, "plik": str(stan.konto.plik_kluczy), "jest": stan.jest, "prawa": stan.prawa, "klucze": pozycje,
+                "konto": nazwa, "plik": str(stan.konto.plik_kluczy), "katalog_ssh": str(stan.konto.katalog_ssh), "jest": stan.jest, "prawa": stan.prawa, "klucze": pozycje,
             })
         if wzorzec is None:
             poziom, tekst = "uwaga", "wzorzec nie jest jeszcze zapamiętany"
@@ -428,7 +431,7 @@ class Dostep:
         do_naprawy = bool(wzorzec) and bool(roznice["brakujace"] or roznice["zmienione"] or roznice["jednostki"])
         return {
             "poziom": poziom, "tekst": tekst, "skladnia_ok": skladnia_ok, "blad_skladni": blad, "nasluchuje": nasluchuje,
-            "pliki": pliki, "jednostki": [{"nazwa": n, "aktywna": j["aktywna"], "wlaczona": j["wlaczona"]} for n, j in jednostki.items()],
+            "katalog": str(self.katalog_sshd), "pliki": pliki, "jednostki": [{"nazwa": n, "aktywna": j["aktywna"], "wlaczona": j["wlaczona"]} for n, j in jednostki.items()],
             "do_naprawy": do_naprawy,
             "wzorzec_wymaga": roznice,
         }
@@ -721,6 +724,59 @@ class Dostep:
             except OSError as blad:
                 raise BladDostepu(f"Nie udało się zapisać pliku kluczy konta {nazwa_konta} ({_przyczyna(blad)}).") from blad
         return f"Usunięto obcy klucz {etykieta_klucza(klucz)} z konta {nazwa_konta}."
+
+    # --- dodawanie klucza ------------------------------------------------------------------------------
+
+    def _odcisk_ssh_keygen(self, klucz: Klucz) -> str:
+        """Odcisk klucza według `ssh-keygen -l -f`; odmowa, gdy program nie uznaje klucza za poprawny albo podaje inny odcisk niż nasz rozbiór."""
+        czesc_klucza = " ".join(klucz.wiersz[len(klucz.opcje):].split()[:2])
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".pub") as plik:
+            plik.write(czesc_klucza + "\n")
+            plik.flush()
+            kod, wynik = self.wykonawca(["ssh-keygen", "-l", "-f", plik.name], LIMIT_POLECENIA_S)
+        dopasowanie = WZOR_ODCISKU_W_WYJSCIU.search(wynik) if kod == 0 else None
+        if dopasowanie is None:
+            raise BladDostepu("To nie jest poprawny klucz publiczny SSH: ssh-keygen go nie rozpoznaje. Wklej jeden wiersz klucza publicznego (zwykle z pliku .pub).")
+        if dopasowanie.group(0) != klucz.odcisk:
+            raise BladDostepu("Klucz jest uszkodzony: odcisk liczony przez ssh-keygen różni się od odcisku z wklejonego tekstu.")
+        return dopasowanie.group(0)
+
+    def sprawdz_nowy_klucz(self, nazwa_konta: str, wiersz: str) -> tuple[Klucz, StanKonta]:
+        """Klucz do dopisania: jeden wiersz, poprawny dla ssh-keygen, jeszcze nieobecny w pliku konta; w przeciwnym razie odmowa z powodem."""
+        if nazwa_konta not in KONTA:
+            raise BladDostepu("Klucze można dopisywać tylko do kont root, admin i agent.")
+        if not isinstance(wiersz, str) or "\n" in wiersz.strip() or "\r" in wiersz or klucze_ssh.zawiera_znaki_sterujace(wiersz):
+            raise BladDostepu("Wklej dokładnie jeden wiersz klucza publicznego, bez znaków sterujących.")
+        klucz = klucze_ssh.rozbierz_wiersz(wiersz) if 0 < len(wiersz.strip()) <= MAKS_WIERSZ_KLUCZA else None
+        if klucz is None:
+            raise BladDostepu("To nie jest poprawny wiersz klucza publicznego SSH (np. ssh-ed25519 AAAA… komentarz).")
+        self._odcisk_ssh_keygen(klucz)
+        konto = next((k for k in self._konta() if k.nazwa == nazwa_konta), None)
+        if konto is None:
+            raise BladDostepu(f"Na tym serwerze nie ma konta {nazwa_konta}.")
+        stan = self._stan_konta(konto)
+        if any(k.odcisk == klucz.odcisk for k in stan.klucze):
+            raise BladDostepu(f"Ten klucz ({etykieta_klucza(klucz)}) jest już w pliku konta {nazwa_konta}.")
+        if stan.bajty is not None and len(stan.bajty) + len(klucz.wiersz) + 1 > klucze_ssh.MAKS_ROZMIAR_PLIKU_B:
+            raise BladDostepu(f"Plik kluczy konta {nazwa_konta} byłby za duży po dopisaniu klucza.")
+        return klucz, stan
+
+    def dodaj_klucz(self, nazwa_konta: str, wiersz: str) -> str:
+        """Dopisuje klucz na końcu pliku konta (zapis atomowy, prawa i właściciel bez zmian) i sprawdza, że jest widoczny po zapisie."""
+        with self.blokada:
+            klucz, stan = self.sprawdz_nowy_klucz(nazwa_konta, wiersz)
+            poprzednie = stan.bajty or b""
+            tekst = poprzednie.decode("utf-8", "surrogateescape")
+            nowa = tekst + ("" if not tekst or tekst.endswith("\n") else "\n") + klucz.wiersz + "\n"
+            try:
+                self._zapisz_klucze(stan.konto, nowa)
+                zapisano = any(k.odcisk == klucz.odcisk for k in self._stan_konta(stan.konto).klucze)
+            except OSError as blad:
+                raise BladDostepu(f"Nie udało się zapisać pliku kluczy konta {nazwa_konta} ({_przyczyna(blad)}).") from blad
+            if not zapisano:
+                self._cofnij_klucze([(stan.konto, stan.bajty)])
+                raise BladDostepu(f"Po zapisie klucza {etykieta_klucza(klucz)} nie ma w pliku konta {nazwa_konta}. Plik wrócił do poprzedniej treści.")
+        return f"Dodano klucz {etykieta_klucza(klucz)} do konta {nazwa_konta}."
 
     # --- przywracanie sshd -------------------------------------------------------------------------------
 

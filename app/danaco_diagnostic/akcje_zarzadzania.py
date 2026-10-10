@@ -4,7 +4,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from . import dyski_szczegoly, konta_serwera, kontenery_akcje, sesje_claude, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
+from . import dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, sesje_claude, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -18,7 +18,10 @@ MODULY: dict[str, Any] = {
     **dict.fromkeys(wstrzymanie_pakietow.AKCJE, wstrzymanie_pakietow),
     **dict.fromkeys(dyski_szczegoly.AKCJE, dyski_szczegoly),
     **dict.fromkeys(wyciszenia_alarmow.AKCJE, wyciszenia_alarmow),
+    **dict.fromkeys(fail2ban.AKCJE, fail2ban),
+    **dict.fromkeys(konta_bezpieczenstwo.AKCJE, konta_bezpieczenstwo),
 }
+SEKRETY: dict[str, Callable[[dict[str, Any], Any], str]] = {konta_bezpieczenstwo.USTAW_HASLO: konta_bezpieczenstwo.waliduj_sekret}
 AKCJE = tuple(MODULY)
 WALIDATORY: dict[str, Callable[[Any], dict[str, Any]]] = {akcja: partial(modul.waliduj_cel, akcja) for akcja, modul in MODULY.items()}
 
