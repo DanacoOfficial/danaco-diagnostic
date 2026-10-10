@@ -392,7 +392,9 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
 #### Maszyny wirtualne
 - Strefy i gniazda czyta usługa od pośrednika `danaco-srodowiska` (ten sam protokół gniazda uniksowego, którego używa polecenie `danaco-srodowisko`; żadnych maszyn nie stawia
   się obok pośrednika). Sesje założone z tej strony mają identyfikator zadania `danaco-diagnostic` i należą do konta usługi (root); tylko ich właściciel może
-  na nich wykonywać operacje pośrednika, więc tylko takie maszyny usługa uruchamia, obsługuje i pobiera z nich wyniki.
+  na nich wykonywać operacje pośrednika, więc tylko takie maszyny usługa uruchamia, obsługuje i pobiera z nich wyniki. Zatrzymanie (`koniec` z wymuszeniem i numerem
+  gniazda) idzie pod identyfikatorem `danaco-diagnostic-zatrzymanie`: pośrednik najpierw kończy sesję pytającego właściciela bez względu na gniazdo, więc pod
+  `danaco-diagnostic` zatrzymanie cudzej maszyny trafiłoby w maszynę uruchomioną z tej strony.
 - Uruchomienie (`uruchom-maszyne`, przycisk „Uruchom maszynę” w nagłówku strefy i na stronie zatrzymanej maszyny): `start` w trybie `praca` z czekaniem na gniazdo najwyżej
   2 s (zajęta strefa daje odmowę zamiast kolejki). Start trwa do kilku minut, więc usługa odpowiada od razu, a pośrednika pyta wątek w tle (jeden naraz na strefę); maszyna
   pojawia się na liście jako „Uruchamia się”, a potem „Działa”. Nieudany start trafia do dziennika akcji jako błąd (`wykonanie`), udany jako wpis `maszyna-gotowa`. Pracę
