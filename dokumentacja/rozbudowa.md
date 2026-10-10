@@ -837,7 +837,7 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   stanu asystenta zaczyna rozmowę. Gdy przeglądarka blokuje dźwięk bez gestu (`AudioContext` tworzony w stanie innym niż `running`), okno
   pokazuje przycisk „Zacznij rozmowę głosową” z fokusem zamiast cichego błędu. Testy: `testy/przegladarka/asystent-glos.cjs` (scenariusze
   skrótów i wyciszenia, wyciszenia w czasie czytania, startu z adresu z blokadą dźwięku i bez), `testy/test_serwer.py` (skrót w manifeście).
-- 10.10.2026, „Szybsze testy i wydanie” (gałąź `funkcja-szybsze-testy`, start z `main` e4b1ff8, scalony `main` 6fb10db, niewydana). Zgłoszenie
+- 10.10.2026, „Szybsze testy i wydanie” (gałąź `funkcja-szybsze-testy`, start z `main` e4b1ff8, scalony `main` do edbbb36, niewydana). Zgłoszenie
   właściciela: wydanie trwało ok. 15 minut. Pomiar przed zmianą: testy jednostkowe 133 s przy 15% jednego rdzenia (czekanie, nie liczenie;
   98 testów `test_dostep` po 0,5 s, bo `serve_forever` serwera próbnego odpytuje domyślnie co 0,5 s przy zamknięciu, to samo w `test_mmdb` i
   `test_strony_sondy`), testy przeglądarkowe sekwencyjnie w tym samym `unittest discover` ok. 640 s (strona 392, asystent 105, aktualizacja 105,
