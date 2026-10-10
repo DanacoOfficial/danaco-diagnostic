@@ -51,6 +51,7 @@ WIEK_DOMYSLNY_MIN = 1440
 OKRES_CZYSZCZENIA_S = 86400
 MARGINES_CZYSZCZENIA_S = 60
 SKRYPT_CZYSZCZENIA = Path("/usr/local/sbin/danaco-kosz-czysc")
+PLIK_FSTAB = Path("/etc/fstab")
 NAZWA_CZASOMIERZA = "danaco-kosz-czysc.timer"
 KATALOG_KOSZA_DYSKU = ".danaco-kosz"
 STREFA_NAZW = ZoneInfo("Europe/Warsaw")
@@ -322,16 +323,60 @@ def _odczyt_montowan() -> list[tuple[int, str, str]]:
     return [(dev, korzen, punkt) for dev, korzen, punkt, _ in _odczyt_montowan_z_typem()]
 
 
+def _montowanie_sciezki(rzeczywisty: str, urzadzenie: int, montowania: list[tuple[int, str, str]]) -> tuple[int, str, str] | None:
+    """Montowanie (urządzenie, korzeń, punkt), przez które prowadzi ścieżka: najdłuższy pasujący punkt montowania urządzenia."""
+    najlepsze: tuple[int, str, str] | None = None
+    for dev, korzen, punkt in montowania:
+        if dev == urzadzenie and (rzeczywisty == punkt or rzeczywisty.startswith(punkt.rstrip("/") + "/")) and (najlepsze is None or len(punkt) > len(najlepsze[2])):
+            najlepsze = (dev, korzen, punkt)
+    return najlepsze
+
+
 def _na_systemie_plikow(rzeczywisty: str, urzadzenie: int, montowania: list[tuple[int, str, str]]) -> str | None:
     """Ścieżka katalogu wewnątrz jego systemu plików, niezależna od tego, którym montowaniem się do niego dochodzi."""
-    najlepsze: tuple[str, str] | None = None
-    for dev, korzen, punkt in montowania:
-        if dev == urzadzenie and (rzeczywisty == punkt or rzeczywisty.startswith(punkt.rstrip("/") + "/")) and (najlepsze is None or len(punkt) > len(najlepsze[1])):
-            najlepsze = (korzen, punkt)
-    if najlepsze is None:
+    montowanie = _montowanie_sciezki(rzeczywisty, urzadzenie, montowania)
+    if montowanie is None:
         return None
-    korzen, punkt = najlepsze
+    _, korzen, punkt = montowanie
     return os.path.normpath(korzen + "/" + os.path.relpath(rzeczywisty, punkt))
+
+
+def katalog_przez_montowanie_kosza(stos: contextlib.ExitStack, katalog: Katalog, katalogi_koszy: tuple[str, ...]) -> Katalog | None:
+    """Ten sam katalog otwarty przez montowanie kosza, gdy leży na dysku kosza, ale pod innym montowaniem (wiązanym, np. `/danaco` obok
+    `/danaco-nexus`); None, gdy już jest na montowaniu kosza albo przez nie nie da się do niego dojść. Ścieżka przeliczona przez
+    `/proc/self/mountinfo` (`_na_systemie_plikow`, `wspolne_montowanie`), a otwarty katalog musi mieć tę samą tożsamość i montowanie kosza."""
+    st = os.fstat(katalog.fd)
+    montowanie_katalogu = eksplorator._id_montowania(katalog.fd)
+    montowania = _odczyt_montowan()
+    for sciezka_kosza in katalogi_koszy:
+        try:
+            kosz = eksplorator.otworz_katalog(stos, sciezka_kosza)
+        except BladPliku:
+            continue
+        if os.fstat(kosz.fd).st_dev != st.st_dev:
+            continue
+        montowanie_kosza = eksplorator._id_montowania(kosz.fd)
+        if montowanie_kosza == montowanie_katalogu:
+            return None
+        w_katalogu = _na_systemie_plikow(katalog.rzeczywista, st.st_dev, montowania)
+        w_koszu = _na_systemie_plikow(kosz.rzeczywista, st.st_dev, montowania)
+        przez_kosz = _montowanie_sciezki(kosz.rzeczywista, st.st_dev, montowania)
+        pary = None if None in (w_katalogu, w_koszu, przez_kosz) else wspolne_montowanie([przez_kosz], st.st_dev, w_katalogu, w_koszu)
+        if pary is None:
+            continue
+        try:
+            nowy = eksplorator.otworz_katalog(stos, pary[0])
+        except BladPliku:
+            continue
+        if os.path.samestat(os.fstat(nowy.fd), st) and eksplorator._id_montowania(nowy.fd) == montowanie_kosza:
+            return nowy
+    return None
+
+
+def zasady_z_koszami(zasady: ZasadyKosza, korzenie: list[Korzen]) -> ZasadyKosza:
+    """Reguły nakładki z tożsamościami i ścieżkami koszy: bez nich usunięcie przez próbkę nie sprawdzi, że wpis trafił do kosza,
+    a katalog pod innym montowaniem tego samego dysku nie zostanie otwarty przez montowanie kosza."""
+    return dataclasses.replace(zasady, korzenie_kosza=tozsamosci_koszy(korzenie), katalogi_koszy=tuple(k.sciezka for k in korzenie))
 
 
 def wspolne_montowanie(montowania: list[tuple[int, str, str]], urzadzenie: int, zrodlo_ws: str, cel_ws: str) -> tuple[str, str] | None:
@@ -608,6 +653,23 @@ def _urzadzenie(fd: int) -> int:
     return os.fstat(fd).st_dev
 
 
+def _niezamontowany_punkt(katalog: str) -> str | None:
+    """Punkt montowania z /etc/fstab, który nie jest teraz zamontowany, a leży na drodze do `katalog` (on sam albo przodek)."""
+    try:
+        wiersze = PLIK_FSTAB.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    zamontowane = {punkt for _, _, punkt in _odczyt_montowan()}
+    for wiersz in wiersze:
+        pola = wiersz.split("#", 1)[0].split()
+        if len(pola) < 2 or not pola[1].startswith("/") or pola[1] == "/":
+            continue
+        punkt = os.path.normpath(_odkoduj_montowanie(pola[1]))
+        if punkt not in zamontowane and (katalog == punkt or katalog.startswith(punkt + "/")):
+            return punkt
+    return None
+
+
 def _otworz_katalog_docelowy(stos: contextlib.ExitStack, katalog: str, wpis: os.stat_result, kosz: Katalog) -> Katalog:
     """Katalog, do którego wraca wpis, otwarty przez `otworz_katalog`; brakujące katalogi nadrzędne powstają względem otwartego
     rodzica i tylko na systemie plików kosza `kosz` (inaczej odmowa `inny-dysk`: brak katalogu na dysku zwykle znaczy odmontowany
@@ -626,8 +688,12 @@ def _otworz_katalog_docelowy(stos: contextlib.ExitStack, katalog: str, wpis: os.
             raise BladPliku("nie-katalog", f"{istniejacy} nie jest katalogiem, więc nie da się tam przywrócić pliku.") from blad
         raise
     if brakujace and _urzadzenie(biezacy.fd) != _urzadzenie(kosz.fd):
-        raise BladPliku("inny-dysk", f"Katalogu, z którego pochodzi ten wpis ({katalog}), już nie ma, a odtworzenie go trafiłoby na inny dysk "
-                                     f"(najbliższy istniejący katalog {biezacy.rzeczywista} leży na innym dysku niż kosz). Podłącz dysk z tym katalogiem albo utwórz go i przywróć wpis jeszcze raz.")
+        punkt = _niezamontowany_punkt(katalog)
+        if punkt is not None:
+            raise BladPliku("inny-dysk", f"Katalogu, z którego pochodzi ten wpis ({katalog}), nie ma, bo dysk {punkt} nie jest teraz zamontowany. "
+                                         "Podłącz ten dysk i przywróć wpis jeszcze raz.")
+        raise BladPliku("inny-dysk", f"Katalogu, z którego pochodzi ten wpis ({katalog}), już nie ma, a zakładanie go poza dyskiem kosza jest "
+                                     "zablokowane. Utwórz ten katalog i przywróć wpis jeszcze raz.")
     wzor = os.fstat(biezacy.fd)
     if wzor.st_mode & stat.S_ISGID:
         grupa, prawa = wzor.st_gid, stat.S_ISGID | 0o700 | (wzor.st_mode & 0o075)
@@ -867,7 +933,7 @@ def wykonaj(operacja: str, parametry: Any, zasady: ZasadyKosza, wejscie: BinaryI
         for cel in _cele_zapisu_przez_dowiazanie(operacja, parametry):
             if w_koszu(os.path.realpath(cel), korzenie or []):
                 raise BladPliku("kosz-tylko-odczyt", KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU)
-    wynik = eksplorator.wykonaj(operacja, parametry, dataclasses.replace(zasady, korzenie_kosza=tozsamosci_koszy(korzenie or [])), wejscie, wyjscie)
+    wynik = eksplorator.wykonaj(operacja, parametry, zasady_z_koszami(zasady, korzenie or []), wejscie, wyjscie)
     if wynik is not None and operacja in ("lista", "tekst") and (w_koszu(wynik["sciezka"], korzenie or []) or w_koszu(os.path.realpath(wynik["sciezka"]), korzenie or [])):
         wynik["kosz"] = True
     return wynik

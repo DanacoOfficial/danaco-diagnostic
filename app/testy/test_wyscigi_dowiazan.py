@@ -11,8 +11,10 @@ import io
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
+import sys
 from pathlib import Path
 from unittest import mock
 
@@ -425,8 +427,18 @@ class TestPrzywracaniaNaInnyDysk(PodstawaKosza):
         with mock.patch.object(kosz_wpisy, "_urzadzenie", side_effect=self.urzadzenie):
             wynik = self.przywroc(wpis)[0]
         self.assertEqual((wynik["status"], wynik["kod"]), ("blad", "inny-dysk"))
-        self.assertIn("na inny dysk", wynik["komunikat"])
+        self.assertIn("zakładanie go poza dyskiem kosza jest zablokowane. Utwórz ten katalog", wynik["komunikat"])
         self.assertFalse((self.zrodlo / "brak").exists())
+        self.assertTrue(wpis.exists())
+
+    def test_brak_katalogu_pod_niezamontowanym_punktem_montowania_mowi_o_dysku(self) -> None:
+        fstab = self.katalog / "fstab"
+        fstab.write_text(f"# dyski\n/dev/sdz1 {self.zrodlo / 'brak'} ext4 defaults 0 2\n", encoding="utf-8")
+        wpis = self.wpis(self.zrodlo / "brak" / "glebiej", "plik.txt", "z kosza")
+        with mock.patch.object(kosz_wpisy, "_urzadzenie", side_effect=self.urzadzenie), mock.patch.object(kosz_wpisy, "PLIK_FSTAB", fstab):
+            wynik = self.przywroc(wpis)[0]
+        self.assertEqual(wynik["kod"], "inny-dysk")
+        self.assertIn(f"dysk {self.zrodlo / 'brak'} nie jest teraz zamontowany. Podłącz ten dysk", wynik["komunikat"])
         self.assertTrue(wpis.exists())
 
     def test_istniejacy_katalog_na_innym_dysku_i_brakujacy_na_tym_samym(self) -> None:
@@ -462,3 +474,73 @@ class TestZasadKoszaProgramu(PodstawaWyscigow):
         self.assertEqual(_zawartosc(self.obcy), self.obcy_przed)
         self.assertEqual((self.praca / "plik").read_text(encoding="utf-8"), "mój")
         self.assertEqual((zrodla / "plik").read_text(encoding="utf-8"), "nowy")
+
+
+SCENARIUSZ_ALIASU = """
+import json, os, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from danaco_diagnostic import eksplorator as e, kosz_wpisy
+korzen = Path(sys.argv[2])
+subprocess.run(["mount", "--bind", str(korzen / "dysk"), str(korzen / "alias")], check=True)
+zasady = kosz_wpisy.zasady_z_koszami(e.ZasadyKosza(korzen / "rm-kosz"), kosz_wpisy.znajdz_korzenie(korzen / "dysk" / "kosz"))
+wynik = {}
+for nazwa, zaufany in (("probka", False), ("sciezka", True)):
+    e.nazwy_zmienia_tylko_zaufany = (lambda katalog, z=zaufany: z)
+    wynik[nazwa] = e.usun(str(korzen / "alias" / "proj" / nazwa), zasady)
+wynik["kosz"] = sorted(str(p.relative_to(korzen / "dysk" / "kosz")) for p in (korzen / "dysk" / "kosz").rglob("*") if p.is_file())
+wynik["probki"] = [str(p) for p in korzen.rglob(".danaco-kosz-probka-*")] + [str(p) for p in korzen.rglob("*_.danaco-kosz-probka-*")]
+print(json.dumps(wynik))
+"""
+
+
+class TestKoszaPrzezMontowanieKosza(PrzypadekZKatalogiem):
+    """Katalog na dysku kosza pod innym montowaniem (alias `/danaco` obok `/danaco-nexus`): wpis trafia do kosza przemianowaniem przez
+    montowanie kosza, w koszu zapisana jest ścieżka rzeczywista, a pusta próbka nigdzie nie zostaje."""
+
+    def nakladka(self, kosz: Path) -> Path:
+        plik = self.katalog / "rm-kosz"
+        plik.write_text(f'''#!/bin/sh
+[ "$1" = -r ] && [ "$2" = -- ] || exit 9
+PELNA="$(realpath -s -- "$3")"
+CEL="{kosz}$(dirname -- "$PELNA")"
+mkdir -p -- "$CEL" && exec mv -- "$PELNA" "$CEL/2026-10-10T00-00-00-$$-1_$(basename -- "$PELNA")"
+''', encoding="utf-8")
+        plik.chmod(0o755)
+        return plik
+
+    def test_alias_w_prywatnej_przestrzeni_montowan(self) -> None:
+        if shutil.which("unshare") is None or shutil.which("mount") is None:
+            self.skipTest("brak unshare albo mount")
+        if subprocess.run(["unshare", "-Urm", "true"], capture_output=True, check=False, timeout=30).returncode != 0:
+            self.skipTest("system nie pozwala na przestrzeń nazw montowań bez roota")
+        dysk = self.katalog / "dysk"
+        (dysk / "proj").mkdir(parents=True)
+        (dysk / "kosz").mkdir()
+        (self.katalog / "alias").mkdir()
+        for nazwa in ("probka", "sciezka"):
+            (dysk / "proj" / nazwa).write_text(nazwa, encoding="utf-8")
+        self.nakladka(dysk / "kosz")
+        aplikacja = str(Path(__file__).resolve().parent.parent)
+        wynik = subprocess.run(["unshare", "-Urm", sys.executable, "-I", "-c", SCENARIUSZ_ALIASU, aplikacja, str(self.katalog)],
+                               capture_output=True, text=True, check=False, timeout=60)
+        self.assertEqual(wynik.returncode, 0, wynik.stderr)
+        dane = json.loads(wynik.stdout)
+        self.assertEqual((dane["probka"]["kosz"], dane["sciezka"]["kosz"]), (True, True))
+        self.assertEqual(dane["probki"], [])
+        katalog_w_koszu = str(dysk / "proj").lstrip("/")
+        self.assertEqual(dane["kosz"], [f"{katalog_w_koszu}/2026-10-10T00-00-00-{n}" for n in sorted(
+            p.split("2026-10-10T00-00-00-", 1)[1] for p in dane["kosz"])])
+        self.assertEqual(sorted(p.rsplit("_", 1)[1] for p in dane["kosz"]), ["probka", "sciezka"])
+        self.assertEqual(list((dysk / "proj").iterdir()), [])
+
+    def test_bez_montowania_kosza_probka_nie_powstaje(self) -> None:
+        kosz = self.katalog / "kosz"
+        kosz.mkdir()
+        (self.katalog / "plik").write_text("x", encoding="utf-8")
+        zasady = kosz_wpisy.zasady_z_koszami(ZasadyKosza(self.nakladka(kosz)), kosz_wpisy.znajdz_korzenie(kosz))
+        with mock.patch.object(e, "_montowania_koszy", return_value=set()), mock.patch("subprocess.run") as uruchom:
+            self.assertEqual(_kod(e.usun, str(self.katalog / "plik"), zasady), "bez-kosza")
+        uruchom.assert_not_called()
+        self.assertEqual(list(kosz.iterdir()), [])
+        self.assertEqual(sorted(p.name for p in self.katalog.iterdir()), ["kosz", "plik", "rm-kosz"])

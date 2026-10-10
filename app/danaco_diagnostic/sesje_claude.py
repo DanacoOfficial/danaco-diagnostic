@@ -8,7 +8,6 @@ i akcje działają jako root (w usłudze albo przez `zarzadzanie-odczyt` na inny
 serwera (`sesje.claude`), więc ten moduł opisuje tylko to, co leży na dysku.
 """
 
-import dataclasses
 import glob
 import json
 import os
@@ -700,7 +699,7 @@ def zasady_kosza(ustawienia: Ustawienia) -> eksplorator.ZasadyKosza:
     """Reguły nakładki rm razem z tożsamościami koszy: bez nich usuwanie z katalogu, który mogą zmieniać inne konta, nie sprawdzi,
     czy wpis naprawdę trafił do kosza."""
     korzenie = kosz_wpisy.znajdz_korzenie(ustawienia.kosz)
-    return dataclasses.replace(eksplorator.ZasadyKosza.z_nakladki(ustawienia.rm_kosz), korzenie_kosza=kosz_wpisy.tozsamosci_koszy(korzenie))
+    return kosz_wpisy.zasady_z_koszami(eksplorator.ZasadyKosza.z_nakladki(ustawienia.rm_kosz), korzenie)
 
 
 def _w_korzeniach(sciezka: str, sesja: Sesja, ustawienia: Ustawienia) -> bool:

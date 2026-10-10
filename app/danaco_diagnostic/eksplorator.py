@@ -75,7 +75,8 @@ class ZasadyKosza:
     ścieżkę na dysku technicznym nakładka zamienia na ścieżkę widoku i dopiero ją porównuje z wyjątkami. `bez_symlinkow` — nakładka nie rozwija
     dowiązań (`realpath -s`); inaczej rozwija katalog nadrzędny. Reguły czyta się z samej nakładki (`z_nakladki`),
     żeby nie rozjechały się z nią, gdy ktoś ją zmieni. `korzenie_kosza` to tożsamości katalogów koszy (patrz `Tozsamosc`):
-    zwykłe operacje zmieniające nic w nich nie zmieniają, bez względu na ścieżkę, którą do nich dochodzą."""
+    zwykłe operacje zmieniające nic w nich nie zmieniają, bez względu na ścieżkę, którą do nich dochodzą. `katalogi_koszy` to ich
+    ścieżki (przez montowanie kosza nakładka przenosi wpis przemianowaniem, `kosz_wpisy.zasady_z_koszami`)."""
 
     program: Path | None
     zakres: tuple[str, ...] | None = None
@@ -83,6 +84,7 @@ class ZasadyKosza:
     bez_symlinkow: bool = False
     rozpoznane: bool = True
     korzenie_kosza: frozenset[Tozsamosc] = frozenset()
+    katalogi_koszy: tuple[str, ...] = ()
 
     @classmethod
     def z_nakladki(cls, program: Path | None) -> "ZasadyKosza":
@@ -985,6 +987,9 @@ def _do_kosza_przez_probke(katalog: Katalog, nazwa: str, st: os.stat_result, kos
     przeniosła próbki przemianowaniem (kosz na innym dysku albo wyjątek nakładki), więc wpis zostaje na miejscu."""
     if kosz.korzenie_kosza and os.fstat(katalog.fd).st_dev not in {urzadzenie for urzadzenie, _ in kosz.korzenie_kosza}:
         return False
+    # Na innym montowaniu niż kosz nakładka skopiowałaby próbkę (EXDEV) i zostawiła ją w koszu: wtedy bez próbki.
+    if kosz.katalogi_koszy and (os.fstat(katalog.fd).st_dev, _id_montowania(katalog.fd)) not in _montowania_koszy(kosz):
+        return False
     if _punkt_montowania(katalog, nazwa):
         raise BladPliku("usuwanie-nieudane", f"Nie można usunąć {p}: to punkt montowania.")
     probka = PRZEDROSTEK_PROBKI_KOSZA + secrets.token_hex(8)
@@ -1033,6 +1038,20 @@ def _do_kosza_przez_probke(katalog: Katalog, nazwa: str, st: os.stat_result, kos
     return True
 
 
+def _montowania_koszy(kosz: ZasadyKosza) -> set[tuple[int, str | None]]:
+    wynik = set()
+    for sciezka in kosz.katalogi_koszy:
+        try:
+            fd = os.open(sciezka, os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+        except OSError:
+            continue
+        try:
+            wynik.add((os.fstat(fd).st_dev, _id_montowania(fd)))
+        finally:
+            os.close(fd)
+    return wynik
+
+
 def _usun_probke(probka_fd: int) -> None:
     """Pusta próbka usuwana tam, gdzie jest teraz (obok wpisu albo w koszu); próbka już usunięta albo niepusta zostaje."""
     with contextlib.suppress(OSError):
@@ -1052,15 +1071,27 @@ def usun_wpis(katalog: Katalog, nazwa: str, kosz: ZasadyKosza, *, trwale: bool =
     """Usunięcie wpisu `nazwa` z otwartego katalogu: do kosza według reguł nakładki rm serwera (`ZasadyKosza`), a gdy wpis nie trafi
     do kosza, bez `trwale` odmowa `bez-kosza` (strona pyta wtedy osobno o trwałe usunięcie). Ścieżkę tekstową dostaje nakładka tylko
     wtedy, gdy nikt poza rootem nie może podmienić jej członów; inaczej do kosza trafia próbka (`_do_kosza_przez_probke`). `sciezka`
-    to ścieżka z żądania: tuż przed usunięciem sprawdzam, że nadal wskazuje ten sam wpis."""
+    to ścieżka z żądania: tuż przed usunięciem sprawdzam, że nadal wskazuje ten sam wpis. Katalog na tym samym dysku co kosz, ale pod
+    innym montowaniem (alias `/danaco` obok `/danaco-nexus`), jest otwierany przez montowanie kosza: nakładka przenosi wtedy wpis
+    przemianowaniem i zapisuje w koszu ścieżkę rzeczywistą."""
     p = sciezka or katalog.opis(nazwa)
-    rzeczywista = katalog.opis(nazwa)
     st = odmow_chronionemu(katalog, nazwa)
     odmow_kosza(katalog, st, kosz)
     if st is None:
         raise BladPliku("nie-ma", f"Nie ma {p}.")
     # Serwer bez nakładki kosza (np. dodany przyciskiem „Dodaj serwer”): usuwanie tylko trwałe, po osobnym potwierdzeniu.
     ma_kosz = kosz.program is not None and os.access(kosz.program, os.X_OK)
+    with contextlib.ExitStack() as stos:
+        if ma_kosz and kosz.katalogi_koszy:
+            # Import w chwili użycia: kosz_wpisy importuje ten moduł, a przeliczanie ścieżek między montowaniami jest tam.
+            from . import kosz_wpisy
+            katalog = kosz_wpisy.katalog_przez_montowanie_kosza(stos, katalog, kosz.katalogi_koszy) or katalog
+        return _usun_z_katalogu(katalog, nazwa, st, kosz, ma_kosz, trwale, sciezka, p)
+
+
+def _usun_z_katalogu(katalog: Katalog, nazwa: str, st: os.stat_result, kosz: ZasadyKosza, ma_kosz: bool, trwale: bool, sciezka: str | None,
+                     p: str) -> dict[str, Any]:
+    rzeczywista = katalog.opis(nazwa)
     do_kosza = ma_kosz and kosz.do_kosza(rzeczywista)
     if not do_kosza and not trwale:
         powod = "na tym serwerze nie ma kosza" if not ma_kosz else "nie trafi do kosza na tym serwerze"
