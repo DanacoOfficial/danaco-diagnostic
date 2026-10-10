@@ -551,6 +551,13 @@ z kosza to `rm` w otwartym katalogu z samą nazwą (`usun_trwale`); przywracanie
 (brakujące katalogi przez `mkdirat`, i tylko na dysku kosza, z którego pochodzi wpis — inaczej odmowa `inny-dysk`, bo brak katalogu
 zwykle znaczy odmontowany dysk albo widok, jak 10.10 na danaco-server). Testy: `app/testy/test_wyscigi_dowiazan.py`.
 
+10.10.2026, gałąź `poprawka-wyscigi-nowe-operacje` (do wydania): ten sam mechanizm w operacjach paczek P3, P5 i P7. Opróżnianie kosza
+usuwa wpisy jednego katalogu kosza jednym `rm` w tym katalogu otwartym i sprawdzonym raz (`kosz_wpisy._otworz_katalog_wpisu`,
+`eksplorator.usun_trwale` z listą nazw); „Usuń do kosza” z pomiaru i katalog domowy usuwanego konta sprawdzane i przenoszone
+(`eksplorator.usun_wpis`) w jednym otwartym katalogu nadrzędnym (katalog domowy otwierany bez dowiązań), z regułami kosza razem
+z koszami (`kosz_wpisy.zasady_serwera`); katalog `.ssh` konta otwierany przez `eksplorator.otworz_katalog` bez rozwijania dowiązań
+(wcześniej `O_NOFOLLOW` tylko na ostatnim członie ścieżki domu). Testy wyścigów w `app/testy/test_wyscigi_dowiazan.py`.
+
 Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudowany 09.10.2026 w gałęzi `funkcja-przywracanie-kopii` (sekcja
 „Przywracanie z kopii” wyżej); montowanie sprawdzone na prawdziwym punkcie 09.10 po dostarczeniu libfuse 3.16.2; do wydania. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
 
