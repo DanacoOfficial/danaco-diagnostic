@@ -270,6 +270,8 @@ async function scenariuszSchowka(przegladarka) {
   l = await licznik();
   wynik("klawisze pomocnicze: Ctrl+C z przycisku dochodzi do powłoki", wpisanoWSzczegolach(l).endsWith("\x03"));
   await strona.locator(".terminal-klawisze button", { hasText: "↑" }).click();
+  // Wejście idzie do usługi osobnym żądaniem po kliknięciu, a strzałka nie zostawia śladu na ekranie powłoki próbnej.
+  await czekajAz(async () => wpisanoWSzczegolach(await licznik()).endsWith("\x1b[A"), 8000);
   l = await licznik();
   wynik("klawisze pomocnicze: strzałka w górę wysyła sekwencję", wpisanoWSzczegolach(l).endsWith("\x1b[A"));
   await kontekst.close();
