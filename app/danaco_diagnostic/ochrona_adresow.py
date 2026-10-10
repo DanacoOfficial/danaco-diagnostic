@@ -82,15 +82,19 @@ def rozwiaz_nazwy(nazwy: list[str]) -> tuple[dict[str, list[str]], list[str]]:
     return wyniki, nieudane
 
 
-def _alias_ssh_na_host(k: Kontekst, alias: str) -> str | None:
-    """Host z `ssh -G <alias>` (adres z konfiguracji SSH sąsiada); None, gdy polecenie zawiodło."""
-    try:
-        kod, tekst = k.uruchom(["ssh", "-G", alias], LIMIT_POLECENIA_S)
-    except BladZrodla:
-        return None
-    if kod != 0:
-        return None
-    return next((w.split(None, 1)[1].strip() for w in tekst.splitlines() if w.startswith("hostname ") and len(w.split(None, 1)) == 2), None)
+def _alias_ssh_na_host(k: Kontekst, alias: str, konto: str) -> str | None:
+    """Host z `ssh -G <alias>`; None, gdy polecenie zawiodło.
+
+    Alias jest zapisany w konfiguracji SSH konta, którym serwery się łączą (usługa działa jako root, którego konfiguracja aliasów nie zna
+    i zwraca sam alias), więc najpierw czyta się ją z tożsamością tego konta, tak jak `sasiedzi.ssh_jako`."""
+    for polecenie in (["setpriv", "--reuid", konto, "--regid", konto, "--init-groups", "ssh", "-G", alias], ["ssh", "-G", alias]):
+        try:
+            kod, tekst = k.uruchom(polecenie, LIMIT_POLECENIA_S)
+        except BladZrodla:
+            continue
+        if kod == 0:
+            return next((w.split(None, 1)[1].strip() for w in tekst.splitlines() if w.startswith("hostname ") and len(w.split(None, 1)) == 2), None)
+    return None
 
 
 def _interfejsy(k: Kontekst) -> list[dict[str, Any]]:
@@ -131,7 +135,7 @@ def chronione(k: Kontekst, ustawienia: Ustawienia) -> tuple[list[Chroniony], lis
     for sasiad in ustawienia.sasiedzi:
         hosty += list(_hosty(sasiad.adresy))
         if sasiad.ssh:
-            host_ssh = _alias_ssh_na_host(k, sasiad.ssh)
+            host_ssh = _alias_ssh_na_host(k, sasiad.ssh, sasiad.ssh_konto)
             if host_ssh is None:
                 nieustalone.append(sasiad.ssh)
             else:

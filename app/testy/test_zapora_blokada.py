@@ -44,6 +44,7 @@ class PodstawaBlokad(PodstawaZarzadzania):
         self.interfejsy = INTERFEJSY
         self.kod_ufw = 0
         self.hosty_ssh: dict[str, str] = {}
+        self.root_bez_aliasow = False
 
     def uporzadkowane(self) -> list[dict[str, Any]]:
         return [w for w in self.wiersze if not w["v6"]] + [w for w in self.wiersze if w["v6"]]
@@ -61,8 +62,11 @@ class PodstawaBlokad(PodstawaZarzadzania):
             return 0, "port 22\n"
         if argv[:3] == ["ip", "-j", "addr"]:
             return 0, json.dumps(self.interfejsy)
-        if argv[:2] == ["ssh", "-G"]:
-            return (0, f"user admin\nhostname {self.hosty_ssh[argv[2]]}\nport 22\n") if argv[2] in self.hosty_ssh else (1, "")
+        if argv[:2] == ["ssh", "-G"] or (argv[0] == "setpriv" and argv[-3:-1] == ["ssh", "-G"]):
+            alias = argv[-1]
+            if argv[0] == "ssh" and self.root_bez_aliasow:
+                return 0, f"user root\nhostname {alias}\nport 22\n"
+            return (0, f"user admin\nhostname {self.hosty_ssh[alias]}\nport 22\n") if alias in self.hosty_ssh else (1, "")
         if argv[0] != "ufw":
             return None
         if self.kod_ufw:
@@ -350,6 +354,16 @@ class TestNazwSerwerow(PodstawaBlokad):
         self.hosty_ssh = {"danaco-server": "serwer2.example.pl"}
         with mock.patch.object(oa, "_rozwiaz", return_value=["198.51.100.99"]):
             self.assertIn("serwera Danaco", self.odmowa("198.51.100.99"))
+
+    def test_alias_jest_czytany_z_konfiguracji_konta_laczacego_serwery(self) -> None:
+        self.root_bez_aliasow = True
+        self.hosty_ssh = {"danaco-web": "198.51.100.66"}
+        self.ustaw(sasiedzi=[{"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin"}])
+        with mock.patch.object(oa, "_rozwiaz", side_effect=socket.gaierror("brak DNS")):
+            self.assertIn("serwera Danaco", self.odmowa("198.51.100.66"))
+            self.assertTrue(self.blokada("203.0.113.9")["token"])
+        polecenie = next(a for a in self.wewnetrzne() if a[0] == "setpriv")
+        self.assertEqual(polecenie[:3], ["setpriv", "--reuid", "admin"])
 
     def test_nieudane_rozwiazanie_nazwy_wstrzymuje_blokade(self) -> None:
         self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["https://serwer2.example.pl:9180"]}])
