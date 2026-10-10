@@ -185,7 +185,8 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertIsNotNone(glowny.haslo_modul)
         self.assertEqual((glowny.asystent.wlaczony, glowny.asystent.uzytkownik), (True, "diagnostic"))
         self.assertEqual({s.serwer for s in glowny.sasiedzi}, {"danaco-nexus", "danaco-system", "danaco-web", "danaco-data"})
-        self.assertEqual([s.serwer for s in odczyt.sasiedzi], ["danaco-server"])
+        self.assertEqual([(s.serwer, s.wylaczony) for s in odczyt.sasiedzi],
+                         [("danaco-server", False), ("danaco-system", True), ("danaco-web", True), ("danaco-data", True)])
         # Serwer odczytu nie ma strony publicznej, hasła, asystenta, poczty ani powiadomień; jego brama Caddy nie podaje strony.
         self.assertEqual((odczyt.adres_publiczny, odczyt.gniazdo_bramy, odczyt.haslo_modul, odczyt.poczta, odczyt.email_wlasciciela), (None,) * 5)
         self.assertFalse(odczyt.asystent.wlaczony)
