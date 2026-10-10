@@ -282,6 +282,25 @@ async function scenariuszOdmowyKataloguTerminala(przegladarka) {
   await kontekst.close();
 }
 
+// Odnośnik przez dowiązanie: usługa zwraca ścieżkę rzeczywistą. Otwarty terminal nie może uznać własnego odnośnika za „inny katalog”,
+// ani zaraz po otwarciu, ani po odświeżeniu strony (terminal wraca z pamięci karty, a adres nie może otworzyć drugiej powłoki).
+async function scenariuszKataloguPrzezDowiazanie(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/terminal?katalog=%2Fsrv%2Fdowiazanie");
+  await czekajNaTerminal(strona, "dziala");
+  await pauza(300);
+  wynik("terminal przez dowiązanie: pasek pokazuje ścieżkę rzeczywistą, adres jest zużyty i nie ma pytania o inny katalog",
+    /Katalog startowy: \/srv\/dane/.test(await strona.locator(".terminal-stan").innerText()) && (await hash(strona)) === "#/serwer/danaco-nexus/terminal"
+    && !(await strona.locator("#widok", { hasText: "Terminal tego serwera już działa" }).count()), await hash(strona));
+  await strona.reload();
+  await czekajNaTerminal(strona, "dziala");
+  await pauza(300);
+  const l = await licznik();
+  wynik("terminal przez dowiązanie: po odświeżeniu strony ta sama powłoka, bez pytania o inny katalog",
+    l.terminal.otworz.length === 1 && !(await strona.locator("#widok", { hasText: "Terminal tego serwera już działa" }).count()), JSON.stringify(l.terminal.otworz.map((o) => o.katalog)));
+  wynik("terminal przez dowiązanie: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
+  await kontekst.close();
+}
+
 /* ---------- Eksplorator: kopiuj, przenieś i spakuj zaznaczone ---------- */
 
 async function scenariuszOperacjiZbiorczych(przegladarka) {
@@ -416,7 +435,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszParametrowAdresu, scenariuszElementuWUsludze, scenariuszWitrynIDyskow, scenariuszTelefonu, scenariuszTerminalaWKatalogu, scenariuszOdmowyKataloguTerminala, scenariuszOperacjiZbiorczych, scenariuszDostepnosci };
+    const wszystkie = { scenariuszParametrowAdresu, scenariuszElementuWUsludze, scenariuszWitrynIDyskow, scenariuszTelefonu, scenariuszTerminalaWKatalogu, scenariuszOdmowyKataloguTerminala, scenariuszKataloguPrzezDowiazanie, scenariuszOperacjiZbiorczych, scenariuszDostepnosci };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok", opoznienieOperacji: 0, terminal_otwarcie: null, terminal_wyjscie: null, terminal_wejscie: null, terminal_pakiet: null });

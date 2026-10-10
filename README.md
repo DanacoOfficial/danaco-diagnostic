@@ -1227,7 +1227,9 @@ serwerach `ssh_konto`) musi móc do niego wejść (próba `chdir` w procesie pot
 przed sprawdzeniem i po nim. Ten serwer: `WorkingDirectory=<ścieżka>` jednostki (`systemd-run -p` przekazuje wartość dosłownie, bez specyfikatorów
 `%`; sprawdzone z `%`, spacją, cudzysłowem i `$(...)`); inne serwery: `cd -- <ścieżka zacytowana dla powłoki> && exec "${SHELL:-/bin/bash}" -l` jako
 polecenie `ssh -tt`. Gdy terminal serwera już działa, odnośnik z innym katalogiem niczego nie wpisuje sam: strona proponuje „Wstaw polecenie cd” (bez
-Entera), „Zamknij obecny i otwórz w tym katalogu” albo „Zostań w obecnym”; odmowa katalogu daje „Otwórz w katalogu domowym”.
+Entera), „Zamknij obecny i otwórz w tym katalogu” albo „Zostań w obecnym”; odmowa katalogu daje „Otwórz w katalogu domowym”. Po otwarciu
+parametr `?katalog=` znika z adresu (bez nowego wpisu historii), bo pasek pokazuje ścieżkę rzeczywistą, a odświeżona strona nie może wziąć
+przywróconej powłoki za terminal w innym katalogu.
 
 **Dziennik.** Dziennik akcji (obszar „Naprawy”, historia napraw) dostaje wpisy `terminal-otwarcie` i `terminal-zamkniecie`: serwer, źródło (adres), urządzenie sesji (nazwa klucza dostępu
 albo „Kod z e-maila”), katalog startowy (także przy odmowie), czas trwania, powód i kod wyjścia. Treści sesji nie zapisuje nic.

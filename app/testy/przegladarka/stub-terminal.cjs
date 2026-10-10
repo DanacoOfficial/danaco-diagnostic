@@ -7,6 +7,8 @@ const KATALOGI_ODMOWY = {
   "/nie-ma": [404, "nie-ma", "Nie ma katalogu /nie-ma."],
   "/danaco/kosz": [403, "kosz-tylko-odczyt", "Terminala nie otwiera się w koszu, bo kosz jest tylko do odczytu. Przywróć wpis albo otwórz terminal w innym katalogu."],
 };
+// Dowiązania: usługa odpowiada ścieżką rzeczywistą katalogu, a nie tą z odnośnika.
+const KATALOGI_RZECZYWISTE = { "/srv/dowiazanie": "/srv/dane" };
 
 function nowyLicznik() {
   return { otworz: [], wyjscie: [], wejscie: [], rozmiar: [], zamknij: [], zerwania: 0, numer: 0, starty: [] };
@@ -114,8 +116,9 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
     const identyfikator = String(terminale.size + 1).padStart(32, "0");
     const t = { id: identyfikator, serwer: c.serwer, kolumny: c.kolumny, wiersze: c.wiersze, bufor: Buffer.alloc(0), odbiorcy: new Set(), przyjete: 0, linia: "", zamkniety: false, koniec: null, zerwano: false };
     terminale.set(identyfikator, t);
-    dopisz(t, "Powłoka próbna na " + c.serwer + " (Zażółć gęślą jaźń)\x1b[c\r\n" + (typeof c.katalog === "string" ? "Katalog: " + c.katalog + "\r\n" : "") + "$ ");
-    odpowiedz(zadanie, wynik, 200, { ok: true, id: identyfikator, serwer: c.serwer, katalog: typeof c.katalog === "string" ? c.katalog : null, bezczynnosc_s: 3600, ponowne_polaczenie_s: 120, maks_czas_s: 43200 });
+    const katalogStartowy = typeof c.katalog === "string" ? KATALOGI_RZECZYWISTE[c.katalog] || c.katalog : null;
+    dopisz(t, "Powłoka próbna na " + c.serwer + " (Zażółć gęślą jaźń)\x1b[c\r\n" + (katalogStartowy ? "Katalog: " + katalogStartowy + "\r\n" : "") + "$ ");
+    odpowiedz(zadanie, wynik, 200, { ok: true, id: identyfikator, serwer: c.serwer, katalog: katalogStartowy, bezczynnosc_s: 3600, ponowne_polaczenie_s: 120, maks_czas_s: 43200 });
     return true;
   }
   const t = terminale.get(c.id);

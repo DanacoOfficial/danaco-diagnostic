@@ -10266,6 +10266,10 @@ async function terminalPolacz(ts) {
     if (r.siec && r.dane && r.dane.ok === true && typeof r.dane.id === "string") {
       Object.assign(ts, { id: r.dane.id, wyslane: 0, odebrane: 0, limity: r.dane, katalog: sciezkaPoprawna(r.dane.katalog) ? r.dane.katalog : null });
       terminalZapamietaj();
+      // Odnośnik jest zużyty: usługa zwraca ścieżkę rzeczywistą (inną przy dowiązaniu), a po odświeżeniu strony parametr wziąłby
+      // przywróconą powłokę za terminal w innym katalogu.
+      const t = app.trasa;
+      if (cialo.katalog && t && t.widok === "terminal" && t.serwer === ts.serwer && t.parametry && t.parametry.katalog === cialo.katalog) zmienParametryAdresu({ katalog: null });
     } else if (r.siec && r.dane && r.dane.kod === "sesja-wygasla") {
       wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]);
       return;
