@@ -11,9 +11,7 @@ import { kopiujDoSchowka } from "../wlasciwosci/wlasciwosci.js";
    Jedna funkcja dla wszystkich widoków: elementSciezki(serwer, ścieżka, { rodzaj, zwarty, etykieta, klucz }). Działania prowadzą do istniejących
    widoków (eksplorator z ?plik=, podgląd i edytor, terminal z ?katalog=) albo kopiują ścieżkę; ścieżka innego serwera otwiera jego eksplorator.
    Wariant pełny (fakty w szczegółach): cała ścieżka zawija się, działania w rzędzie, a na telefonie w rozwijanym menu. Wariant zwarty (komórka
-   tabeli): skrót z pełną ścieżką w podpowiedzi, a po rozwinięciu cała ścieżka i działania.
-   Etap 16 (komponenty): ten blok przechodzi do modułu „element-sciezki”, a reguły „.element-sciezki-*” do jego pliku stylu; z resztą programu łączą go
-   tylko elementSciezki, ELEMENT_SCIEZKI oraz funkcje wspólne adresPlikow, adresEdycji, adresTerminala, rodzicSciezki, kopiujDoSchowka, powiadom i moznaZmieniacSerwery. */
+   tabeli): skrót z pełną ścieżką w podpowiedzi, a po rozwinięciu cała ścieżka i działania. */
 const ELEMENT_SCIEZKI = { otwarte: new Set() };
 
 const SUFIKS_USUNIETEGO_KATALOGU = " (deleted)";

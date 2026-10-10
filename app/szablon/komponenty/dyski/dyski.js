@@ -253,7 +253,7 @@ function dzialaniaWierszaPomiaru(ctx, w, x) {
       etykietaDostepna: "Zmierz podkatalogi katalogu " + sciezka, opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski.zmierzGlebiej, dziala: () => zmierzKatalog(ctx.nazwa, sciezka),
     }),
     h("a", {
-      klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(ctx.nazwa, sciezka), tabindex: "-1", klucz: "pomiar|otworz|" + sciezka,
+      klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(ctx.nazwa, sciezka), tabindex: "-1", klucz: "pomiar|otworz|" + sciezka,
       opis: OPISY.zarzadzanie.przyciski.otworzZmierzony, "aria-label": "Otwórz katalog " + sciezka + " w eksploratorze",
     }, "Otwórz"),
     przyciskAkcji({
@@ -296,7 +296,7 @@ function nawigacjaPomiaru(ctx, w, d) {
       klucz: "dyski|pomiar|wyzej", tekst: "Wyżej: " + wyzej, maly: true, dostepna: !powod, powodBlokady: powod, etykietaDostepna: "Zmierz katalog nadrzędny " + wyzej,
       opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski.zmierzWyzej, dziala: () => zmierzKatalog(ctx.nazwa, wyzej),
     }) : null,
-    h("a", { klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(ctx.nazwa, d.sciezka), klucz: "dyski|pomiar|otworz", opis: OPISY.zarzadzanie.przyciski.otworzZmierzony, "aria-label": "Otwórz katalog " + d.sciezka + " w eksploratorze" }, "Otwórz ten katalog"));
+    h("a", { klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(ctx.nazwa, d.sciezka), klucz: "dyski|pomiar|otworz", opis: OPISY.zarzadzanie.przyciski.otworzZmierzony, "aria-label": "Otwórz katalog " + d.sciezka + " w eksploratorze" }, "Otwórz ten katalog"));
 }
 
 /* Po naprawie (np. przeniesieniu katalogu do kosza) strona zeruje czas pobrania wpisów zarządzania: zmierzony katalog mógł się zmienić, więc pomiar rusza ponownie. */
@@ -339,7 +339,6 @@ function blokiDyskowZarzadzania(ctx) {
 
 /* ---------- Dyski: macierze RAID i zdrowie dysków (tylko odczyt), przedrostek „zdrowie-dyskow” ---------- */
 /* Dane idą ze stanu serwera (sekcja zdrowie_dyskow), więc blok nie wymaga osobnego pobierania. Strona niczego nie zmienia na dyskach ani w macierzach; wymianę dysku i odbudowę macierzy wykonuje administrator na serwerze. */
-/* Etap 16: blok przechodzi do modułu „zdrowie-dyskow”. Wywołują go blokiDyskowZarzadzania (blokZdrowiaDyskow), ocenaObszaruDyski i trescDyski (poziomZdrowiaDyskow, statystykaMacierzy). Korzysta z elementSciezki, tabela, plakietka, miernik, blok, komunikat. */
 const NAZWY_POZIOMOW_MACIERZY = {
   raid0: "RAID 0", raid1: "RAID 1", raid4: "RAID 4", raid5: "RAID 5", raid6: "RAID 6", raid10: "RAID 10", linear: "macierz liniowa", multipath: "wiele ścieżek", faulty: "macierz testowa",
 };

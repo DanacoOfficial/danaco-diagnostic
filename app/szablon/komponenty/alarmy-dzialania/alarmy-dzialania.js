@@ -21,7 +21,7 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { kontekstAkcjiUslugi, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 
 /* ---------- Alarmy: wyciszanie, szybkie działania, historia i informacje na Pulpicie, przedrostek „alarmy-dzialania-” ----------
-   Wyciszenie trzyma serwer alarmu (pole `wyciszony`), historię zapisuje każdy serwer sam. Etap 16: moduł „alarmy-dzialania”. */
+   Wyciszenie trzyma serwer alarmu (pole `wyciszony`), historię zapisuje każdy serwer sam. */
 const ALARMY_DZIALANIA = { otwarte: new Set(), odczyt: "alarmy-historia", odswiezanieMs: 60000, maksInformacjiNaPulpicie: 3, idTabeli: "tabela-historia-alarmow" };
 
 export const CZASY_WYCISZENIA_ALARMU = [

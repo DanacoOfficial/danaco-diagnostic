@@ -29,14 +29,6 @@ MIEJSCA_NAZW_DYNAMICZNYCH = frozenset({
 })
 
 
-# Akcje zakładki Danaco Config: nazwy do historii napraw dostarczy komponent zakładki (etap 16 planu); do tego czasu strona pokazuje je jako „Inne działanie”.
-# Wyjątek jest zamknięty: test niżej wymaga, żeby każda z tych nazw istniała w kodzie i żeby wyjątek zniknął, gdy nazwa trafi na stronę.
-AKCJE_Z_NAZWAMI_W_KOMPONENCIE = frozenset({
-    "zapisz-konfiguracje-miejsca", "cofnij-zmiane-konfiguracji", "opublikuj-konfiguracje", "wdroz-konfiguracje-miejsca", "wroc-wersje-code-cli",
-    "przypnij-wersje-code-cli", "config-podglad",
-})
-
-
 def nazwy_na_stronie() -> set[str]:
     tekst = zloz_szablon(SZABLON)
     poczatek = tekst.index("const NAZWY_AKCJI = {")
@@ -103,11 +95,13 @@ class TestNazwAkcji(unittest.TestCase):
         self.assertGreater(len(kod), 60)
         for oczekiwana in ("asystent-polecenie", "sprawdz-dostep", "porzadek-procesow", "uruchom-usluge", "kosz-usun", "pliki-spakuj", "kopie-punkt-montuj"):
             self.assertIn(oczekiwana, kod)
-        self.assertEqual(sorted(kod - nazwy_na_stronie() - AKCJE_Z_NAZWAMI_W_KOMPONENCIE), [])
+        self.assertEqual(sorted(kod - nazwy_na_stronie()), [])
 
-    def test_wyjatek_nazw_dotyczy_tylko_nazw_z_kodu_bez_nazwy_na_stronie(self) -> None:
-        self.assertEqual(sorted(AKCJE_Z_NAZWAMI_W_KOMPONENCIE - nazwy_w_kodzie()), [])
-        self.assertEqual(sorted(AKCJE_Z_NAZWAMI_W_KOMPONENCIE & nazwy_na_stronie()), [])
+    def test_akcje_zakladki_danaco_config_maja_nazwy_na_stronie(self) -> None:
+        akcje_config = {"config-podglad", "zapisz-konfiguracje-miejsca", "cofnij-zmiane-konfiguracji", "opublikuj-konfiguracje", "wdroz-konfiguracje-miejsca",
+                        "wroc-wersje-code-cli", "przypnij-wersje-code-cli"}
+        self.assertLessEqual(akcje_config, nazwy_w_kodzie())
+        self.assertLessEqual(akcje_config, nazwy_na_stronie())
 
     def test_nazwa_z_obu_galezi_wyrazenia_warunkowego(self) -> None:
         self.assertTrue({"wylaczenie-serwera", "wlaczenie-serwera"} <= nazwy_w_kodzie())

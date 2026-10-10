@@ -1,6 +1,5 @@
 @layer aplikacja {
-  .formularz-zarzadzania { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 16px; align-items: end; }
-  .formularz-zarzadzania .formularz-zarzadzania-przycisk { justify-self: start; }
+  .formularz-zarzadzania { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 16px; align-items: end; --przycisk-wyrownanie: start; }
   .formularz-zarzadzania-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .formularz-zarzadzania-pole-klucza { display: grid; gap: 6px; grid-column: 1 / -1; }
   .formularz-zarzadzania-pole-klucza label { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }

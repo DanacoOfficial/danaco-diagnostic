@@ -189,8 +189,8 @@ function wierszPliku(t, w, tylkoOdczyt) {
     const zatwierdz = () => dzialaniePliku("nazwa|" + w.nazwa, "/api/pliki/nazwa", { serwer: t.serwer, sciezka, nowa: pl.zmianaNazwy.nowa.trim() }, "Zmieniono nazwę.");
     nazwa = h("span", { klasa: "przycisk-rzad", klucz: "nazwa-edycja" },
       polePlikow("nowa-nazwa|" + w.nazwa, pl.zmianaNazwy.nowa, (v) => { pl.zmianaNazwy.nowa = v; }, zatwierdz, () => { pl.zmianaNazwy = null; odswiezWidok(); }, "Nowa nazwa"),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-maly", onclick: zatwierdz }, "Zapisz"),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.zmianaNazwy = null; odswiezWidok(); } }, "Anuluj"));
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", onclick: zatwierdz }, "Zapisz"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.zmianaNazwy = null; odswiezWidok(); } }, "Anuluj"));
   } else if (katalogowy) {
     nazwa = h("a", { href: adresPlikow(t.serwer, sciezka), klasa: "tabela-plikow-nazwa", klucz: "nazwa" }, ikona(ik), h("span", null, w.nazwa));
   } else if (w.typ === "plik" || w.typ === "dowiazanie") {
@@ -208,9 +208,9 @@ function wierszPliku(t, w, tylkoOdczyt) {
   } else if (pl.usuwany === w.nazwa) {
     const trwale = pl.bezKosza === w.nazwa;
     akcje = h("span", { klasa: "przycisk-rzad", klucz: "akcje-usun" + (trwale ? "-trwale" : "") },
-      h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null,
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null,
         onclick: () => usunPlik(t, w.nazwa, trwale) }, pl.zajete ? "Chwileczkę…" : (trwale ? "Usuń na stałe" : "Usuń")),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwany = null; pl.bezKosza = null; odswiezWidok(); } }, "Anuluj"));
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwany = null; pl.bezKosza = null; odswiezWidok(); } }, "Anuluj"));
   } else {
     akcje = h("span", { klasa: "tabela-plikow-akcje", klucz: "akcje" },
       mozeBycEdytowany(w) ? h("a", { href: adresEdycji(t.serwer, sciezka), klasa: "link-akcji", "aria-label": "Edytuj " + w.nazwa }, "Edytuj") : null,
@@ -252,37 +252,37 @@ export function widokPliki(t) {
   const pasek = h("div", { klasa: "eksplorator-pasek", klucz: "pasek-plikow|" + klucz },
     okruszkiSciezki(t.serwer, t.sciezka),
     h("span", { klasa: "przycisk-rzad", klucz: "narzedzia" },
-      t.sciezka !== "/" ? h("a", { klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, rodzicSciezki(t.sciezka)), klucz: "wyzej" }, "W górę") : null,
-      h("a", { klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", href: adresObszaru(t.serwer, "kosz"), klucz: "kosz" }, "Kosz"),
-      tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "nowy-katalog", onclick: () => { pl.nowy = { rodzaj: "katalog", nazwa: "" }; odswiezWidok(); } }, ikona("plus"), "Nowy katalog"),
-      tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "nowy-plik", onclick: () => { pl.nowy = { rodzaj: "plik", nazwa: "" }; odswiezWidok(); } }, ikona("plus"), "Nowy plik"),
-      tylkoOdczyt ? null : h("label", { klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-maly", klucz: "wyslij", tabindex: "0", onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.querySelector("input").click(); } } },
+      t.sciezka !== "/" ? h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, rodzicSciezki(t.sciezka)), klucz: "wyzej" }, "W górę") : null,
+      h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresObszaru(t.serwer, "kosz"), klucz: "kosz" }, "Kosz"),
+      tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "nowy-katalog", onclick: () => { pl.nowy = { rodzaj: "katalog", nazwa: "" }; odswiezWidok(); } }, ikona("plus"), "Nowy katalog"),
+      tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "nowy-plik", onclick: () => { pl.nowy = { rodzaj: "plik", nazwa: "" }; odswiezWidok(); } }, ikona("plus"), "Nowy plik"),
+      tylkoOdczyt ? null : h("label", { klasa: "przycisk okno-przycisk przycisk-maly", klucz: "wyslij", tabindex: "0", onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.querySelector("input").click(); } } },
         "Wyślij pliki", h("input", { type: "file", multiple: true, hidden: true, klucz: "wyslij-pole|" + klucz, onchange: (e) => { const f = Array.from(e.target.files || []); e.target.value = ""; wyslijPliki(t.serwer, t.sciezka, f, false); } })),
       h("button", { type: "button", klasa: "przycisk-ikona", klucz: "odswiez", etykieta: "Odśwież", onclick: () => pobierzListe(t.serwer, t.sciezka) }, ikona("odswiez"))));
   const sz = pl.szukanie;
   const szukaj = () => szukajPlikow(t.serwer, t.sciezka);
   const szukanie = h("div", { klasa: "przycisk-rzad eksplorator-idz-do", klucz: "szukanie" },
     polePlikow("szukaj-pole|" + klucz, sz.wzor, (v) => { sz.wzor = v; }, szukaj, () => { pl.szukanie = { wzor: "", trwa: false, wynik: null, blad: null }; odswiezWidok(); }, "Szukaj w tym katalogu"),
-    h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", disabled: sz.trwa ? true : null, onclick: szukaj }, ikona("lupa"), sz.trwa ? "Szukam…" : "Szukaj"),
-    sz.wynik || sz.blad ? h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.szukanie = { wzor: "", trwa: false, wynik: null, blad: null }; odswiezWidok(); } }, "Wyczyść wyniki") : null);
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: sz.trwa ? true : null, onclick: szukaj }, ikona("lupa"), sz.trwa ? "Szukam…" : "Szukaj"),
+    sz.wynik || sz.blad ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.szukanie = { wzor: "", trwa: false, wynik: null, blad: null }; odswiezWidok(); } }, "Wyczyść wyniki") : null);
   const zaznaczone = d ? d.wpisy.filter((w) => pl.zaznaczone.has(w.nazwa)) : [];
   const pasekZaznaczonych = zaznaczone.length ? [h("div", { klasa: "przycisk-rzad eksplorator-pasek-zaznaczonych", klucz: "zaznaczone", rola: "region", "aria-label": "Zaznaczone pliki" },
     h("strong", null, "Zaznaczono: " + zaznaczone.length),
     pl.usuwanieZaznaczonych && !tylkoOdczyt
-      ? [h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null, onclick: () => usunZaznaczone(t.serwer, t.sciezka, zaznaczone.map((w) => w.nazwa)) }, pl.zajete ? "Usuwam…" : "Usuń zaznaczone (" + zaznaczone.length + ")"),
-        h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = false; odswiezWidok(); } }, "Anuluj")]
-      : [zaznaczone.length === 1 && mozeBycEdytowany(zaznaczone[0]) ? h("a", { klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", href: adresEdycji(t.serwer, polaczSciezke(t.sciezka, zaznaczone[0].nazwa)) }, tylkoOdczyt ? "Podgląd" : "Edytuj") : null,
-        zaznaczone.length === 1 ? h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "wlasciwosci-zaznaczonego", onclick: () => otworzWlasciwosci(t.serwer, t.sciezka, [zaznaczone[0].nazwa], "ogolne", tylkoOdczyt) }, "Właściwości") : null,
-        zaznaczone.length === 1 && mozeBycPrzywrocony(t, zaznaczone[0]) ? h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-maly", klucz: "przywroc-zaznaczonego", onclick: () => otworzPrzywracanie(t.serwer, polaczSciezke(t.sciezka, zaznaczone[0].nazwa), d.kopia) }, "Przywróć") : null,
-        zaznaczone.some((w) => w.typ === "plik") ? h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzZaznaczone(t.serwer, t.sciezka, zaznaczone.filter((w) => w.typ === "plik").map((w) => w.nazwa)) }, "Pobierz zaznaczone") : null,
-        tylkoOdczyt || !zaznaczone.some((w) => w.typ === "plik" || w.typ === "katalog") ? null : h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: () => otworzUprawnienia(t.serwer, t.sciezka, zaznaczone.filter((w) => w.typ === "plik" || w.typ === "katalog").map((w) => w.nazwa)) }, "Uprawnienia zaznaczonych"),
+      ? [h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null, onclick: () => usunZaznaczone(t.serwer, t.sciezka, zaznaczone.map((w) => w.nazwa)) }, pl.zajete ? "Usuwam…" : "Usuń zaznaczone (" + zaznaczone.length + ")"),
+        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = false; odswiezWidok(); } }, "Anuluj")]
+      : [zaznaczone.length === 1 && mozeBycEdytowany(zaznaczone[0]) ? h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresEdycji(t.serwer, polaczSciezke(t.sciezka, zaznaczone[0].nazwa)) }, tylkoOdczyt ? "Podgląd" : "Edytuj") : null,
+        zaznaczone.length === 1 ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "wlasciwosci-zaznaczonego", onclick: () => otworzWlasciwosci(t.serwer, t.sciezka, [zaznaczone[0].nazwa], "ogolne", tylkoOdczyt) }, "Właściwości") : null,
+        zaznaczone.length === 1 && mozeBycPrzywrocony(t, zaznaczone[0]) ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "przywroc-zaznaczonego", onclick: () => otworzPrzywracanie(t.serwer, polaczSciezke(t.sciezka, zaznaczone[0].nazwa), d.kopia) }, "Przywróć") : null,
+        zaznaczone.some((w) => w.typ === "plik") ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzZaznaczone(t.serwer, t.sciezka, zaznaczone.filter((w) => w.typ === "plik").map((w) => w.nazwa)) }, "Pobierz zaznaczone") : null,
+        tylkoOdczyt || !zaznaczone.some((w) => w.typ === "plik" || w.typ === "katalog") ? null : h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => otworzUprawnienia(t.serwer, t.sciezka, zaznaczone.filter((w) => w.typ === "plik" || w.typ === "katalog").map((w) => w.nazwa)) }, "Uprawnienia zaznaczonych"),
         tylkoOdczyt ? null : przyciskiOperacjiZbiorczych(t),
-        tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = true; pl.zbiorcza = null; odswiezWidok(); } }, "Usuń zaznaczone"),
+        tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = true; pl.zbiorcza = null; odswiezWidok(); } }, "Usuń zaznaczone"),
         h("button", { type: "button", klasa: "link-akcji", onclick: () => { pl.zaznaczone = new Set(); pl.zbiorcza = null; odswiezWidok(); } }, "Odznacz")]),
     pl.zbiorcza && !tylkoOdczyt && !pl.usuwanieZaznaczonych ? formularzOperacjiZbiorczej(t, zaznaczone.map((w) => w.nazwa)) : null] : null;
   const idzDo = h("div", { klasa: "przycisk-rzad eksplorator-idz-do", klucz: "idz-do" },
     polePlikow("idz-do-pole", pl.przejdz === null ? t.sciezka : pl.przejdz, (v) => { pl.przejdz = v; }, przejdz, () => { pl.przejdz = null; odswiezWidok(); }, "Ścieżka katalogu"),
-    h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: przejdz }, "Przejdź"));
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: przejdz }, "Przejdź"));
   let nowy = null;
   if (pl.nowy) {
     const zatwierdz = () => {
@@ -294,13 +294,13 @@ export function widokPliki(t) {
     };
     nowy = h("div", { klasa: "przycisk-rzad eksplorator-nowy-wpis", klucz: "nowy|" + pl.nowy.rodzaj },
       polePlikow("nowy-pole|" + pl.nowy.rodzaj, pl.nowy.nazwa, (v) => { pl.nowy.nazwa = v; }, zatwierdz, () => { pl.nowy = null; odswiezWidok(); }, pl.nowy.rodzaj === "katalog" ? "Nazwa katalogu" : "Nazwa pliku"),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-maly", onclick: zatwierdz }, pl.nowy.rodzaj === "katalog" ? "Utwórz katalog" : "Utwórz i edytuj"),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.nowy = null; odswiezWidok(); } }, "Anuluj"));
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", onclick: zatwierdz }, pl.nowy.rodzaj === "katalog" ? "Utwórz katalog" : "Utwórz i edytuj"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.nowy = null; odswiezWidok(); } }, "Anuluj"));
   }
   const kom = pl.komunikat ? h("p", { klasa: pl.komunikat.ok ? "okno-sukces" : "pole-blad", rola: pl.komunikat.ok ? "status" : "alert", klucz: "kom|" + pl.komunikat.tekst }, ikona(pl.komunikat.ok ? "ok" : "krytyczne"), h("span", null, pl.komunikat.tekst)) : null;
   const zastap = pl.zastap ? h("p", { klasa: "przycisk-rzad", klucz: "zastap" },
-    h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-niebezpieczny przycisk-maly", onclick: () => { const z = pl.zastap; pl.zastap = null; wyslijPliki(z.serwer, z.katalog, z.pliki.slice(0, 1), true).then(() => { if (z.pliki.length > 1) wyslijPliki(z.serwer, z.katalog, z.pliki.slice(1), false); }); } }, "Zastąp " + pl.zastap.pliki[0].name),
-    h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.zastap = null; pl.komunikat = null; odswiezWidok(); } }, "Pomiń")) : null;
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", onclick: () => { const z = pl.zastap; pl.zastap = null; wyslijPliki(z.serwer, z.katalog, z.pliki.slice(0, 1), true).then(() => { if (z.pliki.length > 1) wyslijPliki(z.serwer, z.katalog, z.pliki.slice(1), false); }); } }, "Zastąp " + pl.zastap.pliki[0].name),
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.zastap = null; pl.komunikat = null; odswiezWidok(); } }, "Pomiń")) : null;
   const wys = pl.wysylanie ? h("div", { klasa: "eksplorator-wysylanie", rola: "status", klucz: "wysylanie" },
     h("span", null, "Wysyłanie " + pl.wysylanie.nazwa + (pl.wysylanie.razem > 1 ? " (" + pl.wysylanie.numer + " z " + pl.wysylanie.razem + ")" : "") + " · " + pl.wysylanie.procent + "%"),
     h("progress", { max: "100", value: String(pl.wysylanie.procent) })) : null;
@@ -372,7 +372,7 @@ const NAZWA_ARCHIWUM_KORZENIA = "archiwum";
 function przyciskiOperacjiZbiorczych(t) {
   const pl = app.pliki;
   return Object.entries(OPERACJE_ZBIORCZE).map(([rodzaj, op]) => h("button", {
-    type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "zbiorcza|" + rodzaj, "aria-expanded": pl.zbiorcza && pl.zbiorcza.rodzaj === rodzaj ? "true" : "false",
+    type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "zbiorcza|" + rodzaj, "aria-expanded": pl.zbiorcza && pl.zbiorcza.rodzaj === rodzaj ? "true" : "false",
     onclick: () => {
       const nazwaKatalogu = t.sciezka === "/" ? NAZWA_ARCHIWUM_KORZENIA : t.sciezka.slice(t.sciezka.lastIndexOf("/") + 1);
       pl.zbiorcza = pl.zbiorcza && pl.zbiorcza.rodzaj === rodzaj ? null : { rodzaj, katalog: t.sciezka, nazwa: nazwaKatalogu + ".zip", konflikt: "pomin", potwierdzenie: false, postep: null, konfliktArchiwum: null };
@@ -398,7 +398,7 @@ function formularzOperacjiZbiorczej(t, nazwy) {
   const powod = powodBlokadyZbiorczej(t, z);
   const trwa = !!z.postep;
   const docelowy = z.katalog.trim();
-  const anuluj = h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "zbiorcza|anuluj", disabled: trwa ? true : null, onclick: () => { pl.zbiorcza = null; odswiezWidok(); } }, "Anuluj");
+  const anuluj = h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "zbiorcza|anuluj", disabled: trwa ? true : null, onclick: () => { pl.zbiorcza = null; odswiezWidok(); } }, "Anuluj");
   if (trwa) {
     return h("p", { klasa: "ladowanie eksplorator-pasek-zaznaczonych", rola: "status", klucz: "zbiorcza|postep" }, h("span", { klasa: "ladowanie-kolko" }),
       op.trwa + (z.postep.razem > 1 ? " " + z.postep.numer + " z " + z.postep.razem : "") + "…");
@@ -406,8 +406,8 @@ function formularzOperacjiZbiorczej(t, nazwy) {
   if (z.potwierdzenie) {
     return h("div", { klasa: "przycisk-rzad eksplorator-pasek-zaznaczonych", klucz: "zbiorcza|potwierdzenie", rola: "group", "aria-label": "Potwierdzenie przeniesienia" },
       h("p", { rola: "alert" }, "Przeniesiesz " + liczbaWpisow + " z katalogu " + t.sciezka + " do " + docelowy + ". Znikną z obecnego katalogu."),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-niebezpieczny przycisk-maly", klucz: "zbiorcza|potwierdz", onclick: () => wykonajOperacjeZbiorcza(t, nazwy) }, "Tak, przenieś (" + nazwy.length + ")"),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "zbiorcza|wroc", onclick: () => { z.potwierdzenie = false; odswiezWidok(); } }, "Wróć"));
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", klucz: "zbiorcza|potwierdz", onclick: () => wykonajOperacjeZbiorcza(t, nazwy) }, "Tak, przenieś (" + nazwy.length + ")"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "zbiorcza|wroc", onclick: () => { z.potwierdzenie = false; odswiezWidok(); } }, "Wróć"));
   }
   const zatwierdz = () => {
     if (powod) return;
@@ -416,7 +416,7 @@ function formularzOperacjiZbiorczej(t, nazwy) {
   };
   const konfliktArchiwum = z.konfliktArchiwum ? h("p", { klasa: "przycisk-rzad", klucz: "zbiorcza|konflikt" },
     h("span", null, "W katalogu " + docelowy + " jest już " + z.konfliktArchiwum.cel.slice(z.konfliktArchiwum.cel.lastIndexOf("/") + 1) + "."),
-    h("button", { type: "button", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-maly", klucz: "zbiorcza|nowa-nazwa", onclick: () => wykonajOperacjeZbiorcza(t, nazwy, "nowa-nazwa") }, "Zapisz jako " + z.konfliktArchiwum.proponowana)) : null;
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "zbiorcza|nowa-nazwa", onclick: () => wykonajOperacjeZbiorcza(t, nazwy, "nowa-nazwa") }, "Zapisz jako " + z.konfliktArchiwum.proponowana)) : null;
   return h("form", { klasa: "formularz-zarzadzania eksplorator-pasek-zaznaczonych", klucz: "zbiorcza|" + z.rodzaj, novalidate: true, autocomplete: "off", "aria-label": op.tytul, onsubmit: (e) => { e.preventDefault(); zatwierdz(); } },
     poleTekstowe({ klucz: "zbiorcza-katalog", etykieta: z.rodzaj === "spakuj" ? "Katalog archiwum" : "Katalog docelowy", wartosc: z.katalog, maks: MAKS_DLUGOSC_SCIEZKI,
       zmiana: (v) => { z.katalog = v; z.konfliktArchiwum = null; odswiezWidok(); } }),
@@ -424,7 +424,7 @@ function formularzOperacjiZbiorczej(t, nazwy) {
       ? poleTekstowe({ klucz: "zbiorcza-nazwa", etykieta: "Nazwa archiwum", wartosc: z.nazwa, maks: MAKS_DLUGOSC_NAZWY_PLIKU, zmiana: (v) => { z.nazwa = v; z.konfliktArchiwum = null; odswiezWidok(); } })
       : poleWyboru({ klucz: "zbiorcza-konflikt", etykieta: "Gdy nazwa jest zajęta", wartosc: z.konflikt, opcje: [["pomin", "Pomiń ten wpis"], ["nowa-nazwa", "Zapisz pod nową nazwą"]], zmiana: (v) => { z.konflikt = v; odswiezWidok(); } }),
     h("div", { klasa: "przycisk-rzad", klucz: "zbiorcza|przyciski" },
-      h("button", { type: "submit", klasa: "przycisk okno-przycisk formularz-zarzadzania-przycisk przycisk-maly", klucz: "zbiorcza|wykonaj", "aria-disabled": powod ? "true" : null, opis: powod || null }, op.przycisk + " (" + nazwy.length + ")"),
+      h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "zbiorcza|wykonaj", "aria-disabled": powod ? "true" : null, opis: powod || null }, op.przycisk + " (" + nazwy.length + ")"),
       anuluj),
     powod && docelowy ? h("p", { klasa: "przyciszone", klucz: "zbiorcza|powod" }, powod) : null,
     konfliktArchiwum);

@@ -253,13 +253,7 @@ export function trescUslugi(ctx) {
   };
 }
 
-/* ---------- Usługi niewczytane, dziennik usługi w karcie, przejścia usługa ↔ zadanie, filtr Dzienników z adresu ----------
-   Etap 16 (komponenty): ten blok przechodzi do modułu „uslugi-dzienniki”. Z resztą programu łączą go: wywołania w trescUslugi
-   (blokUslugNiewczytanych), widokUsluga (sekcjaNiewczytanejUslugi, sekcjaDziennikaUslugi, wyzwalaczeUslugi, powiazaniaUslugi),
-   widokZadanie (uslugaZadania, powiazaniaZadania), trescDzienniki i formularzDziennika (jednostkaDziennikaZAdresu, zapamietajJednostkeDziennika,
-   zrodloWpisuDziennika) oraz rysujWidok (pobierzDziennikiUslugGdyPotrzebne). Korzysta ze wspólnych: uslugi, zadaniaZStanu, adresUslugi, adresZadania,
-   adresObszaru, zParametrami, zmienParametryAdresu, wpisZarzadzania, formularzZarzadzania, pobierzOdczytZarzadzania, przyciskDzialaniaUslugi,
-   tabelaStopniowa, poleWyboru, sekcjaSzczegolow i h. Własnych reguł stylu nie ma: używa klas wspólnych (dziennik-zadania, formularz-zarzadzania). */
+/* ---------- Usługi niewczytane, dziennik usługi w karcie, przejścia usługa ↔ zadanie, filtr Dzienników z adresu ---------- */
 const DZIENNIK_USLUGI = { karta: null, zAdresu: new Map() };
 
 const PRZEDZIALY_DZIENNIKA_USLUGI = [["1h", "Ostatnia godzina"], ["24h", "Ostatnia doba"], ["7d", "Ostatnie 7 dni"]];
@@ -364,7 +358,7 @@ export function sekcjaDziennikaUslugi(ctx, u) {
       h("pre", { klasa: "blok-polecenia", klucz: "usluga|dziennik|polecenie" }, "journalctl -u " + u.jednostka + " -n 100")];
   } else if (!w.dane) {
     tresc = w.blad
-      ? komunikat("uwaga", w.blad, h("button", { type: "button", klasa: "przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "usluga|dziennik|ponow", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => pobierzDziennikUslugi(ctx.nazwa, u.jednostka) }, "Spróbuj ponownie"))
+      ? komunikat("uwaga", w.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "usluga|dziennik|ponow", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => pobierzDziennikUslugi(ctx.nazwa, u.jednostka) }, "Spróbuj ponownie"))
       : h("p", { klasa: "ladowanie", rola: "status", klucz: "usluga|dziennik|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram dziennik usługi…");
   } else if (!wpisy.length) {
     tresc = [w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.") : null,
@@ -385,7 +379,7 @@ export function sekcjaDziennikaUslugi(ctx, u) {
     },
     poleWyboru({ klucz: "przedzial-dziennika-uslugi", etykieta: "Przedział czasu", wartosc: f.przedzial, opis: OPISY_DZIENNIKA_USLUGI.przedzial, opcje: PRZEDZIALY_DZIENNIKA_USLUGI, zmiana: (v) => { f.przedzial = v; } }),
     poleWyboru({ klucz: "poziom-dziennika-uslugi", etykieta: "Poziom", wartosc: f.poziom, opis: OPISY.zarzadzanie.pola.poziomDziennika, opcje: POZIOMY_DZIENNIKA.map(([v, t]) => [String(v), t]), zmiana: (v) => { f.poziom = v; } }),
-    h("button", { type: "submit", klasa: "przycisk formularz-zarzadzania-przycisk przycisk-obrys", klucz: "usluga|dziennik|odswiez", "aria-disabled": w.trwa ? "true" : null, opis: OPISY_DZIENNIKA_USLUGI.odswiez }, w.trwa ? "Pobieram…" : "Odśwież dziennik")) : null,
+    h("button", { type: "submit", klasa: "przycisk przycisk-obrys", klucz: "usluga|dziennik|odswiez", "aria-disabled": w.trwa ? "true" : null, opis: OPISY_DZIENNIKA_USLUGI.odswiez }, w.trwa ? "Pobieram…" : "Odśwież dziennik")) : null,
     tresc,
     h("p", { klucz: "usluga|dziennik|pelny" }, linkStrzalka("Pełny dziennik z filtrami i starszymi wpisami w zakładce Dzienniki", adresDziennikow(ctx.nazwa, u.jednostka))));
 }

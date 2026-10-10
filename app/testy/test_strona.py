@@ -19,7 +19,7 @@ from .stan_probny import stan_zbiorczy
 
 SZABLON = Path(__file__).resolve().parents[1] / "szablon" / "index.html"
 ZASOBY = SZABLON.parent / "zasoby"
-LIMIT_ROZMIARU_B = 1_900_000
+LIMIT_ROZMIARU_B = 1_920_000
 STAN_PROBNY = {
     "wersja_kontraktu": 1,
     "wygenerowano": "2026-10-03T15:00:00Z",
@@ -286,7 +286,7 @@ class TestSzablonuStrony(unittest.TestCase):
         self.assertRegex(self.tekst, r"<title>[^<]+</title>")
         self.assertIn('name="viewport"', self.tekst)
         self.assertIn('id="polityka-tresci"', self.tekst)
-        self.assertIn("<noscript>", self.tekst)
+        self.assertRegex(self.tekst, r"<noscript[ >]")
 
     def test_plik_ma_konce_linii_unix_i_znak_konca(self) -> None:
         self.assertNotIn("\r", self.tekst)

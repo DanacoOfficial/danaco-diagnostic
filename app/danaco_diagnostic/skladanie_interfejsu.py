@@ -16,6 +16,9 @@ WZORZEC_KONTENERA = re.compile(r'<(?P<znacznik>[a-z][a-z0-9]*)(?P<atrybuty>(?:\s
 WZORZEC_IMPORTU = re.compile(r'^import\s+(?:\{[^}]*\}\s+from\s+)?"([^"]+)";[ \t]*\n?', re.MULTILINE)
 WZORZEC_EKSPORTU = re.compile(r"^export\s+(?=(?:async\s+)?(?:function|const|let|class)\b)", re.MULTILINE)
 WZORZEC_POZOSTALOSCI = re.compile(r"^(?:import|export)\b", re.MULTILINE)
+WZORZEC_TEKSTU_LUB_KOMENTARZA_CSS = re.compile(r'("(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\')|/\*.*?\*/', re.DOTALL)
+WZORZEC_WCIECIA_CSS = re.compile(r"^[ \t]+|[ \t]+$", re.MULTILINE)
+WZORZEC_PUSTYCH_WIERSZY = re.compile(r"\n{2,}")
 WZORZEC_STANU = re.compile(r'<script id="stan-poczatkowy" type="application/json">')
 ZNACZNIK_STANU = '<script id="stan-poczatkowy" type="application/json">null</script>\n'
 KATALOG_KOMPONENTOW = "komponenty"
@@ -38,6 +41,14 @@ def _czytaj(korzen: Path, sciezka: Path) -> str:
         return rozwiazana.read_text(encoding="utf-8")
     except FileNotFoundError:
         raise ValueError(f"Szablon strony jest uszkodzony: brak pliku {rozwiazana.relative_to(korzen)}.") from None
+
+
+def zwez_css(css: str) -> str:
+    """Arkusz bez komentarzy, wcięć i pustych wierszy: strona jest jednym plikiem, więc każdy bajt arkuszy komponentów liczy się do jej rozmiaru.
+
+    Teksty w cudzysłowach (np. `content: "/*"`) zostają bez zmian."""
+    bez_komentarzy = WZORZEC_TEKSTU_LUB_KOMENTARZA_CSS.sub(lambda m: m.group(1) or "", css)
+    return WZORZEC_PUSTYCH_WIERSZY.sub("\n", WZORZEC_WCIECIA_CSS.sub("", bez_komentarzy)).strip("\n")
 
 
 def zloz_modul_es(korzen: Path, wejscia: list[Path]) -> str:
@@ -89,7 +100,7 @@ def _zloz(index: Path) -> str:
     if not arkusze and not moduly and "data-komponent=" not in tekst:
         return tekst
     if arkusze:
-        css = "\n".join(_czytaj(korzen, korzen / a).strip("\n") for a in arkusze)
+        css = zwez_css("\n".join(_czytaj(korzen, korzen / a).strip("\n") for a in arkusze))
         pierwszy = True
 
         def styl(m: re.Match) -> str:

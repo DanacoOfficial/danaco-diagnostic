@@ -283,7 +283,7 @@ function blokMontowanKontenerow(ctx, nazwy, tekst) {
   return blok({
     klucz: "kontenery-montowania", tytul: "Woluminy i katalogi kontenerów", klasaTytulu: "k-tytul-karty",
     podtytul: "Co jest podłączone do kontenerów z listy powyżej. Ścieżkę woluminu albo katalogu otworzysz w eksploratorze.",
-    akcja: dane ? h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "kontenery|montowania|odswiez", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezMontowania, onclick: () => pobierzMontowania(ctx.nazwa) }, w.trwa ? "Pobieram…" : "Odśwież") : null,
+    akcja: dane ? h("button", { type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", klucz: "kontenery|montowania|odswiez", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezMontowania, onclick: () => pobierzMontowania(ctx.nazwa) }, w.trwa ? "Pobieram…" : "Odśwież") : null,
   }, wstep, dane ? h("div", { klucz: "lista|tabela-montowania", "data-lista": "tabela-montowania" }, tabelaStopniowa({
     id: "tabela-montowania", rejestr: "kontenery", etykieta: "Woluminy i katalogi kontenerów", start: 10, krok: 20,
     kolumny: [
@@ -312,7 +312,7 @@ export function sekcjaMontowanKontenera(ctx, c) {
   }
   return sekcjaSzczegolow("montowania-kontenera", "Woluminy i katalogi", wstep, tresc,
     dane ? h("p", { klucz: "kontener|montowania|odswiez" }, h("button", {
-      type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezMontowania, onclick: () => pobierzMontowania(ctx.nazwa),
+      type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezMontowania, onclick: () => pobierzMontowania(ctx.nazwa),
     }, w.trwa ? "Pobieram…" : "Odśwież")) : null);
 }
 
@@ -392,6 +392,6 @@ export function sekcjaDziennikaKontenera(ctx, c) {
     },
     poleWyboru({ klucz: "wiersze-dziennika-kontenera", etykieta: "Liczba wierszy", wartosc: f.wiersze, opis: OPISY.zarzadzanie.pola.wierszeDziennikaKontenera, opcje: WIERSZE_DZIENNIKA_KONTENERA, zmiana: (v) => { f.wiersze = v; } }),
     poleTekstowe({ klucz: "szukaj-dziennika-kontenera", etykieta: "Szukany tekst", wartosc: f.szukaj, maks: 100, opis: OPISY.zarzadzanie.pola.szukajDziennikaKontenera, zmiana: (v) => { f.szukaj = v; } }),
-    h("button", { type: "submit", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys", klucz: "kontener|dziennik|pobierz", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.pobierzDziennikKontenera }, w.trwa ? "Pobieram…" : "Pobierz dziennik")),
+    h("button", { type: "submit", klasa: "przycisk tabela-przycisk przycisk-obrys", klucz: "kontener|dziennik|pobierz", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.pobierzDziennikKontenera }, w.trwa ? "Pobieram…" : "Pobierz dziennik")),
     tresc);
 }

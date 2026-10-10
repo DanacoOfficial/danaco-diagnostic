@@ -41,9 +41,7 @@ import { zadanieJson } from "../../wspolne/komunikacja.js";
 /* ---------- Naprawy całego serwera i historia napraw, przedrostek klas „historia-napraw-” ----------
    Historię daje /api/akcje/dziennik: usługa wybiera wpisy napraw, filtruje je po akcji, serwerze i wyniku, a serie operacji kosza łączy
    w jeden wpis z listą elementów. Strona pokazuje czytelną nazwę każdej akcji (identyfikator techniczny nie trafia na stronę), cel
-   z przejściem do elementu (element ścieżki, eksplorator, strona usługi, zadania, kontenera, maszyny albo obszaru) i eksport listy do CSV.
-   Etap 16 (komponenty): blok przechodzi do modułu „historia-napraw”, a reguły „.historia-napraw-*” do jego pliku stylu; punkty styku
-   opisuje dokumentacja/rozbudowa.md (historia napraw). */
+   z przejściem do elementu (element ścieżki, eksplorator, strona usługi, zadania, kontenera, maszyny albo obszaru) i eksport listy do CSV. */
 const NAZWY_AKCJI = {
   "zakoncz-proces": "Zakończenie procesu", "restart-uslugi": "Ponowne uruchomienie usługi", "zwolnij-pamiec-podreczna": "Zwolnienie pamięci podręcznej",
   "zatrzymaj-maszyne": "Zatrzymanie maszyny", "restart-serwera": "Ponowne uruchomienie serwera",
@@ -78,6 +76,9 @@ const NAZWY_AKCJI = {
   "wycisz-alarm": "Wyciszenie alarmu", "zdejmij-wyciszenie-alarmu": "Zdjęcie wyciszenia alarmu",
   "zablokuj-adres-w-zaporze": "Zablokowanie adresu w zaporze", "zdejmij-blokade-fail2ban": "Zdjęcie blokady Fail2ban", "dodaj-klucz-ssh": "Dodanie klucza SSH",
   "usun-konto": "Usunięcie konta", "ustaw-haslo-konta": "Ustawienie hasła konta",
+  "config-podglad": "Podgląd konfiguracji miejsca", "zapisz-konfiguracje-miejsca": "Zapis konfiguracji miejsca", "cofnij-zmiane-konfiguracji": "Cofnięcie zmiany konfiguracji",
+  "opublikuj-konfiguracje": "Publikacja konfiguracji", "wdroz-konfiguracje-miejsca": "Wdrożenie konfiguracji miejsca",
+  "wroc-wersje-code-cli": "Powrót do poprzedniej wersji Code CLI", "przypnij-wersje-code-cli": "Przypięcie wersji Code CLI",
 };
 
 const NAPRAWY_SERWERA = [
@@ -404,7 +405,7 @@ export function stanHistoriiNapraw() {
   if (wpisyHistoriiNapraw() !== null) return null;
   if (!d.blad || d.zapytanie !== zapytanieHistoriiNapraw(app.trasa)) return h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram historię napraw…");
   return komunikat("uwaga", d.blad, h("button", {
-    type: "button", klasa: "przycisk tabela-przycisk historia-napraw-przycisk przycisk-obrys przycisk-maly", klucz: "historia-napraw|ponow", opis: OPISY.historiaNapraw.ponow,
+    type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", klucz: "historia-napraw|ponow", opis: OPISY.historiaNapraw.ponow,
     onclick: () => { app.dziennik.pobrano = 0; app.dziennik.blad = null; odswiezWidok(); },
   }, "Spróbuj ponownie"));
 }

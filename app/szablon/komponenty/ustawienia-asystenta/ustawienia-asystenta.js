@@ -60,8 +60,7 @@ import { ASYST_GLOS } from "../../wspolne/asystent-stale.js";
 import { PASEK_WIERZCH_OPIS, pasekWierzchDostepny, pasekWierzchPrzelacz, pasekWierzchZamknij } from "../pasek-wierzch/pasek-wierzch.js";
 
 /* ---------- Ustawienia asystenta: okno z historią i pamięcią, głosem, mikrofonem, instrukcją systemową i podglądem modelu ---------- */
-/* Historia, głos i instrukcja leżą na serwerze i obowiązują od następnego pytania; mikrofon dotyczy urządzenia, więc zostaje w tej przeglądarce.
-   Etap 16: blok przechodzi do modułu „ustawienia-asystenta”; punkty styku opisuje dokumentacja/rozbudowa.md (okno ustawień asystenta). */
+/* Historia, głos i instrukcja leżą na serwerze i obowiązują od następnego pytania; mikrofon dotyczy urządzenia, więc zostaje w tej przeglądarce. */
 const USTAWIENIA_ASYSTENTA_DOMYSLNE = {
   pamietaj_rozmowy: true, retencja_dni: 30, maks_rozmow: 8, pamiec_modelu_dni: 30, glos: "", tempo: 1, czytaj_odpowiedzi: false, wypelniacz: true,
   koniec_po_ciszy_min: 0, pasek_na_wierzchu_automatycznie: true,

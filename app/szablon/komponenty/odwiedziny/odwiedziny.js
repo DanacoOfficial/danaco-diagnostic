@@ -178,7 +178,7 @@ function odswiezZasob(z) {
 }
 
 function przyciskPonowieniaOdwiedzin(z) {
-  return h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "odw|ponow", opis: OPISY.odwiedziny.ponow, onclick: () => odswiezZasob(z) }, "Spróbuj ponownie");
+  return h("button", { type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", klucz: "odw|ponow", opis: OPISY.odwiedziny.ponow, onclick: () => odswiezZasob(z) }, "Spróbuj ponownie");
 }
 
 /* Dopóki nowe zestawienie się wczytuje, na ekranie zostaje poprzednie z tego samego widoku (bez migania pustym ekranem). */
@@ -347,7 +347,7 @@ export function zapiszPlikCsv(nazwa, wiersze) {
 
 export function przyciskCsv(o) {
   return h("button", {
-    type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: o.klucz, disabled: o.wylaczony ? true : null, opis: o.opis, onclick: o.dziala,
+    type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", klucz: o.klucz, disabled: o.wylaczony ? true : null, opis: o.opis, onclick: o.dziala,
   }, o.tekst || "Pobierz CSV");
 }
 
@@ -854,7 +854,7 @@ function trescWizyt(d, t) {
   ];
   const stron = Math.max(1, Math.ceil(razem / WIERSZY_NA_STRONIE_WIZYT));
   const przycisk = (tekst, docelowa, klucz) => h("button", {
-    type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz, disabled: docelowa < 1 || docelowa > stron ? true : null, opis: OPISY.odwiedziny.strona,
+    type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", klucz, disabled: docelowa < 1 || docelowa > stron ? true : null, opis: OPISY.odwiedziny.strona,
     onclick: () => { zmienFiltrOdwiedzin({ strona: String(docelowa) }, true); window.scrollTo(0, 0); },
   }, tekst);
   const eksport = app.odwiedziny.eksport;

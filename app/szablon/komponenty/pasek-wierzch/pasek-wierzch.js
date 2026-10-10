@@ -16,9 +16,7 @@ import {
 /* ---------- Pasek na wierzchu: rozmowa głosowa w osobnym oknie zawsze na wierzchu (Document Picture-in-Picture, Edge i Chrome na komputerze) ----------
    Okno pokazuje stan rozmowy, czytane zdanie i przyciski sterowania. Arkusz stylów i symbole ikon są kopiowane ze strony (jedno źródło; ten sam element <style>
    ma ten sam skrót w polityce treści). Zamknięcie okna nie kończy rozmowy: sterowanie wraca do paska asystenta na stronie. Bez Document PiP rozmowa trwa w tle,
-   a stan widać w powiadomieniu systemowym, jeśli ta przeglądarka ma już zgodę na powiadomienia (strona o nią nie pyta).
-   Etap 16 (komponenty): ten blok przechodzi do modułu „pasek-wierzch”, a reguły „.pasek-wierzch-*” do jego pliku stylu; z resztą programu łączą go tylko
-   pasekWierzchUruchom, pasekWierzchOdswiez, pasekWierzchUstawZdanie, pasekWierzchKomunikat, pasekWierzchPrzelacz, pasekWierzchZamknij i PASEK_WIERZCH.okno. */
+   a stan widać w powiadomieniu systemowym, jeśli ta przeglądarka ma już zgodę na powiadomienia (strona o nią nie pyta). */
 const PASEK_WIERZCH_ROZMIAR = { width: 460, height: 64 };
 
 const PASEK_WIERZCH_TAG_POWIADOMIENIA = "danaco-asystent-rozmowa";

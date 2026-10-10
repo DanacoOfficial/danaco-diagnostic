@@ -1,7 +1,6 @@
 @layer aplikacja {
   .historia-napraw-karty { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 24px; }
-  .historia-napraw-karta { display: grid; gap: 14px; align-content: start; padding: clamp(20px, 2.4vw, 32px); border: 1px solid var(--linia); background: var(--powierzchnia); }
-  .historia-napraw-karta .historia-napraw-przycisk { justify-self: start; }
+  .historia-napraw-karta { display: grid; gap: 14px; align-content: start; padding: clamp(20px, 2.4vw, 32px); border: 1px solid var(--linia); background: var(--powierzchnia); --przycisk-wyrownanie: start; }
   .historia-napraw-filtry {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--odstep-3) var(--odstep-4); align-items: end; margin-bottom: var(--odstep-5);
   }

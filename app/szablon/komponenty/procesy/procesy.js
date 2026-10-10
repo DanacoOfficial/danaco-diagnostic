@@ -312,7 +312,7 @@ function blokPorzadku(ctx) {
   const dane = po.klucz === ctx.nazwa ? po.dane : null;
   if (!dane) {
     return blok(naglowek, po.blad
-      ? komunikat("uwaga", po.blad, h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: () => { po.pobrano = 0; odswiezWidok(); } }, "Spróbuj ponownie"))
+      ? komunikat("uwaga", po.blad, h("button", { type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", onclick: () => { po.pobrano = 0; odswiezWidok(); } }, "Spróbuj ponownie"))
       : h("p", { klasa: "ladowanie", rola: "status", klucz: "porzadek-ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram grupy procesów…"));
   }
   const grupy = tablica(dane.grupy).filter((g) => g && typeof g === "object" && typeof g.id === "string");
@@ -390,7 +390,7 @@ export function trescProcesy(ctx) {
     }
     const w = wierszProcesu(x, ctx, "tabela-procesy");
     w.klucz = kategoria.id + ":" + x.pid + ":" + x.start;
-    w.klasa = kategoria.poziom === "uwaga" ? "problem" : null;
+    w.klasa = kategoria.poziom === "uwaga" ? "tabela-problem" : null;
     w.komorki.proces = komorkaProcesu(x, ctx.nazwa, true);
     w.komorki.rodzaj = { tresc: kat, opis: tekstLub(x.powod, OPISY.procesy[kategoria.id]) };
     return w;
@@ -430,7 +430,6 @@ export function trescProcesy(ctx) {
 
 /* ---------- Procesy: pełna lista na żądanie z wyszukiwaniem, przedrostek „procesy-lista” ---------- */
 /* Stan serwera niesie tylko procesy wymagające uwagi i największe, więc pełną listę strona pobiera osobnym odczytem po kliknięciu „Pokaż procesy”. Wyszukiwanie robi usługa, a polecenia mają zasłonięte sekrety. */
-/* Etap 16: blok przechodzi do modułu „procesy-lista”. Wywołują go trescProcesy (blokListyProcesow) i widokProces (procesZListy). Stan listy: app.zarzadzanie, klucz „<serwer>|procesy-lista”; pola formularza: app.formularze, klucz „procesy-lista|<serwer>”. */
 const ODCZYT_LISTY_PROCESOW = "procesy-lista";
 
 const ID_TABELI_LISTY_PROCESOW = "tabela-procesy-lista";
@@ -524,7 +523,7 @@ function tabelaListyProcesow(ctx, d) {
 
 function wynikListyProcesow(ctx, w) {
   const d = w.dane;
-  const ponow = h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => pobierzListeProcesow(ctx.nazwa) }, "Spróbuj ponownie");
+  const ponow = h("button", { type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => pobierzListeProcesow(ctx.nazwa) }, "Spróbuj ponownie");
   if (!d) {
     if (w.trwa) return h("p", { klasa: "ladowanie", rola: "status", klucz: "procesy-lista|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram listę procesów…");
     if (w.blad) return komunikat("uwaga", w.blad, ponow);

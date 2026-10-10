@@ -381,9 +381,7 @@ function pasekZaznaczonychKosza(serwer) {
 }
 
 /* ---------- Kosz: opróżnianie jednym działaniem, przedrostek klas „kosz-oproznij-” ----------
-   Jedno działanie na cały kosz po wpisaniu słowa; na serwerze to jeden wpis w historii napraw (akcja kosz-oproznij).
-   Etap 16 (komponenty): blok przechodzi do modułu „kosz”, reguły „.kosz-oproznij-*” do jego pliku stylu. Wywołuje go blokPrzegladaniaKosza
-   (panelOproznianiaKosza); korzysta z opisWynikuKosza, zapytaniePlikow, poleTekstowe, pobierzKosz i stanu app.kosz (pole oproznianie). */
+   Jedno działanie na cały kosz po wpisaniu słowa; na serwerze to jeden wpis w historii napraw (akcja kosz-oproznij). */
 const SLOWO_OPROZNIANIA_KOSZA = "opróżnij";
 
 function slowoOproznianiaZgodne(wpisane) {

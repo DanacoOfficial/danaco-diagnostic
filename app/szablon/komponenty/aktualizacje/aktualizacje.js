@@ -114,9 +114,7 @@ function blokZadaniaAktualizacji(z) {
 
 /* ---------- Aktualizacje: wstrzymanie pakietów i historia instalacji, przedrostki klas „wstrzymane-pakiety-” i „historia-apt-” ----------
    Wstrzymanie to apt-mark hold (akcje wstrzymaj-pakiet i zdejmij-wstrzymanie-pakietu, każda z oknem potwierdzenia); historia pochodzi z dzienników
-   apt (odczyt aktualizacje-historia) i jest pobierana po kliknięciu.
-   Etap 16 (komponenty): blok przechodzi do modułu „aktualizacje-wstrzymanie”. Wywołuje go trescAktualizacje (tabela pakietów, blokWstrzymanychPakietow,
-   blokHistoriiApt); korzysta z przyciskAkcji, otworzOknoAkcji, poleTekstowe, formularzZarzadzania, stronaOdczytu i pobierzStroneOdczytu. */
+   apt (odczyt aktualizacje-historia) i jest pobierana po kliknięciu. */
 const WZOR_NAZWY_PAKIETU = /^[a-z0-9][a-z0-9+.-]{1,100}$/;
 
 const LICZBA_WPISOW_HISTORII_APT = 25;
@@ -236,17 +234,17 @@ function blokHistoriiApt(ctx) {
   if (!odczytyNaZadanieDostepne()) return blok({ klucz: "historia-apt", tytul: "Historia instalacji", klasaTytulu: "k-tytul-karty", podtytul: opis }, pustyKomunikat("Historia instalacji jest dostępna po połączeniu z usługą diagnostyki.", "info"));
   if (f.zastosowany === null) {
     return blok({ klucz: "historia-apt", tytul: "Historia instalacji", klasaTytulu: "k-tytul-karty", podtytul: opis },
-      h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "historia-apt-pokaz", onclick: () => { f.zastosowany = ""; wczytajHistorieApt(ctx.nazwa, false); } }, "Pokaż historię instalacji"));
+      h("button", { type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", klucz: "historia-apt-pokaz", onclick: () => { f.zastosowany = ""; wczytajHistorieApt(ctx.nazwa, false); } }, "Pokaż historię instalacji"));
   }
   const filtr = h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "historia-apt|filtr", "aria-label": "Szukanie w historii instalacji",
     onsubmit: (e) => { e.preventDefault(); if (strona.trwa) return; f.zastosowany = f.szukaj.trim(); wczytajHistorieApt(ctx.nazwa, false); } },
   poleTekstowe({ klucz: "historia-apt-szukaj", etykieta: "Szukaj pakietu", wartosc: f.szukaj, maks: 100, podpowiedz: "Część nazwy pakietu. Puste pole pokazuje całą historię.", zmiana: (v) => { f.szukaj = v; } }),
   h("div", { klasa: "przycisk-rzad", klucz: "historia-apt|filtr-przyciski" },
-    h("button", { type: "submit", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", "aria-disabled": strona.trwa ? "true" : null }, "Szukaj"),
-    f.zastosowany ? h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: () => { f.szukaj = ""; f.zastosowany = ""; wczytajHistorieApt(ctx.nazwa, false); } }, "Wyczyść szukanie") : null));
+    h("button", { type: "submit", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", "aria-disabled": strona.trwa ? "true" : null }, "Szukaj"),
+    f.zastosowany ? h("button", { type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", onclick: () => { f.szukaj = ""; f.zastosowany = ""; wczytajHistorieApt(ctx.nazwa, false); } }, "Wyczyść szukanie") : null));
   let tresc;
   if (strona.blad && !strona.wpisy.length) {
-    tresc = komunikat("uwaga", strona.blad, h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: () => wczytajHistorieApt(ctx.nazwa, false) }, "Spróbuj ponownie"));
+    tresc = komunikat("uwaga", strona.blad, h("button", { type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", onclick: () => wczytajHistorieApt(ctx.nazwa, false) }, "Spróbuj ponownie"));
   } else if (strona.razem === null) {
     tresc = h("p", { klasa: "ladowanie", rola: "status", klucz: "historia-apt-ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję historię instalacji…");
   } else if (!strona.wpisy.length) {
@@ -259,7 +257,7 @@ function blokHistoriiApt(ctx) {
         h("tbody", null, strona.wpisy.map(wierszHistoriiApt)))),
       h("p", { klasa: "przyciszone", klucz: "historia-apt|licznik" }, "Pokazano " + strona.wpisy.length + " z " + strona.razem + (f.zastosowany ? " wpisów z tym pakietem." : " wpisów.")),
       strona.blad ? komunikat("uwaga", strona.blad) : null,
-      wiecej ? h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "historia-apt-starsze", disabled: strona.trwa ? true : null, onclick: () => wczytajHistorieApt(ctx.nazwa, true) }, strona.trwa ? "Wczytuję…" : "Pokaż starsze wpisy") : null,
+      wiecej ? h("button", { type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", klucz: "historia-apt-starsze", disabled: strona.trwa ? true : null, onclick: () => wczytajHistorieApt(ctx.nazwa, true) }, strona.trwa ? "Wczytuję…" : "Pokaż starsze wpisy") : null,
     ];
   }
   return blok({ klucz: "historia-apt", tytul: "Historia instalacji", klasaTytulu: "k-tytul-karty", podtytul: opis }, filtr, tresc);

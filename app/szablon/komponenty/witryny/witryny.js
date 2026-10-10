@@ -176,11 +176,7 @@ export function trescWitryny(ctx) {
    Witryny Caddy: przy każdej witrynie strona w nowej karcie, monitoring strony i odwiedziny domeny; „Sprawdź ustawienia” to caddy validate
    bez przeładowania (odczyt caddy-sprawdzenie) z plikiem i wierszem błędu. Szczegóły celu strony: „Sprawdź teraz” (odczyt strona-sprawdzenie
    na serwerze, który sprawdza cel w cyklu; wynik nie zmienia historii ani alarmów) oraz przejścia do Witryn Caddy i odwiedzin. Karta wizyty:
-   wizyty z tego samego adresu, odwiedziny witryny i każda odwiedzona strona w nowej karcie.
-   Etap 16 (komponenty): blok przechodzi do modułu „witryny-linki”, reguły „.witryny-linki-*” do jego pliku stylu. Wywołują go wierszeWitryn,
-   trescWitryny, widokCelStrony i trescKartyWizyty; z resztą programu łączą go funkcje wspólne celeStron, stanCeluStrony, opisDrogi,
-   adresCelu, adresObszaru, adresOdwiedzin, elementSciezki, sciezkaPoprawna, pobierzOdczytZarzadzania, wpisZarzadzania, przyciskAkcji, blok,
-   komunikat, plakietka, faktySzczegolow, kontekstSerwera, kolejnoscSerwerow, odswiezWidok i OPISY.zarzadzanie. */
+   wizyty z tego samego adresu, odwiedziny witryny i każda odwiedzona strona w nowej karcie. */
 const WITRYNY_LINKI_ODCZYT_CADDY = "caddy-sprawdzenie";
 
 const WITRYNY_LINKI_ODCZYT_STRONY = "strona-sprawdzenie";

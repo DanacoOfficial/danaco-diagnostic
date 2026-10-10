@@ -74,7 +74,7 @@ export function kartaAlarmu(a, nazwa, st, opcje) {
   const poziom = POZIOM_PLAKIETKI[a.poziom] || "neutralna";
   const element = adresElementuAlarmu(nazwa, a, st);
   const wyciszenie = wyciszenieAlarmu(a);
-  return h("li", { klasa: ["alarm", KOLEJNOSC_ALARMOW[a.poziom] !== undefined && a.poziom, wyciszenie && "alarmy-dzialania-wyciszony"], klucz: "alarm|" + nazwa + "|" + idAlarmu(a), "data-pozycja": o.pozycja === undefined ? null : String(o.pozycja) },
+  return h("li", { klasa: ["alarm", KOLEJNOSC_ALARMOW[a.poziom] !== undefined && "alarm-" + a.poziom, wyciszenie && "alarmy-dzialania-wyciszony"], klucz: "alarm|" + nazwa + "|" + idAlarmu(a), "data-pozycja": o.pozycja === undefined ? null : String(o.pozycja) },
     plakietka(poziom, ETYKIETY_ALARMOW[a.poziom] || "Alarm", OPISY.stany.alarm[a.poziom] || null),
     h("div", { klasa: "alarm-tresc" },
       h("p", { klasa: "alarm-tekst" }, tekstLub(a.tekst, "Alarm bez opisu.")),

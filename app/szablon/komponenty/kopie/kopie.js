@@ -24,9 +24,7 @@ export function ocenaObszaruKopie(ctx) {
 
 /* ---------- Kopie: starsze sesje i dziennik sesji (tylko odczyt), przedrostek klas „kopie-sesje-” ----------
    Kolejne strony sesji (odczyt kopie-sesje) i dziennik wybranej sesji (kopie-sesja-dziennik). Program niczego nie uruchamia w agencie Veeam.
-   Pomocniki odczytów stronicowanych (stronaOdczytu, pobierzStroneOdczytu) służą też historii instalacji.
-   Etap 16 (komponenty): blok przechodzi do modułu „kopie-sesje”. Wywołuje go trescKopie; korzysta z pobierzOdczytZarzadzania, wpisZarzadzania,
-   formularzZarzadzania, blok, komunikat, pustyKomunikat, dataGodzina i odswiezWidok. */
+   Pomocniki odczytów stronicowanych (stronaOdczytu, pobierzStroneOdczytu) służą też historii instalacji. */
 const SESJI_KOPII_W_STANIE = 10;
 
 const LICZBA_STARSZYCH_SESJI = 25;
