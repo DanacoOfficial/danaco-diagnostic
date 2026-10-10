@@ -1125,3 +1125,11 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   strony 1 296 852 → 1 322 786 B (+25 934 B); strona z pełnym stanem próbnym 1 757 874 → 1 783 808 B.
 - Scalenie P3, P4, P5, P7 i P8 w `scalenie-wydania-3`: rozmiar strony z pełnym stanem próbnym 1 890 799 B (suma przyrostów paczek: P7 +25,8 KB, P3 +33,0 KB,
   P4 +26,1 KB, P5 +26,2 KB, P8 +21,9 KB), limit w `test_strona.py` 1,8 → 1,9 MB.
+- 10.10.2026, etap 13 planu Code CLI, część zaplecza (gałąź `funkcja-etap-13-zaplecze`, start z `scalenie-wydania-3`, niewydana; interfejs zamrożony do etapu 16): API podglądu
+  i edycji repozytorium `/<serwer>/danaco-config` (decyzja Dk2). Eksplorator dawał odczyt i zapis pojedynczego pliku z kontrolą wersji, ale bez gita, więc dobudowano: wspólny moduł
+  `git_repozytorium.py` (otwarcie repozytorium bez dowiązań, stan, historia pliku ze zmianą nazwy i z doklejaniem historii sprzed scalenia poddrzewa, treść w rewizji, różnica
+  `git diff --no-index` jako cały plik z wierszami dodanymi i usuniętymi, zatwierdzenie jednego pliku, cofnięcie rewizji, blokada między procesami; do użycia także przez etap 8),
+  `repozytorium_konfiguracji.py` (operacje `konfig-*`), `kontrola_skladni.py`, `wdrozenie_konfiguracji.py` oraz trasy `/api/konfiguracja/*`. Zmiany w istniejącym kodzie:
+  `eksplorator.zapisz` podzielono na `zapisz` i `zapisz_w_katalogu` (zapis w już otwartym katalogu; zachowanie bez zmian), ustawienie `konfiguracja_git`, operacje w `__main__`
+  i `pliki_serwerow`, kody błędów w `serwer.py`. Dziennik akcji używa istniejącej nazwy `pliki-zapisz` (nazw akcji nie można dopisać do strony zamrożonej do etapu 16;
+  rodzaj w polu celu). Testy: `test_git_repozytorium.py`, `test_kontrola_skladni.py`, `test_repozytorium_konfiguracji.py`, `test_konfiguracja_api.py`.

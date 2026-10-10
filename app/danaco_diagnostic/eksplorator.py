@@ -829,37 +829,45 @@ def zapisz(p: str, tresc: bytes, zmieniono_ns: str | None, potwierdzenie_krytycz
         # Katalog docelowy jest otwarty raz, bez podążania za dowiązaniami: odczyt wersji, kontrola kosza, rozpoznanie pliku
         # krytycznego i sam zapis dotyczą tego samego katalogu, więc podmiana członu ścieżki niczego nie przekieruje.
         katalog = _katalog_lub_brak(stos, os.path.dirname(rozwiazany))
-        nazwa = os.path.basename(rozwiazany)
-        cel = katalog.opis(nazwa)
-        try:
-            st: os.stat_result | None = os.stat(nazwa, dir_fd=katalog.fd, follow_symlinks=False)
-        except FileNotFoundError:
-            st = None
-        except OSError as blad:
-            raise _odmowa_systemu(blad, p) from blad
-        if st is not None and stat.S_ISLNK(st.st_mode):
-            raise BladPliku("plik-zmieniony", f"Ścieżka {p} zmieniła się w trakcie operacji. Spróbuj jeszcze raz.")
-        if st is not None and not stat.S_ISREG(st.st_mode):
-            raise BladPliku("nie-plik", f"{p} nie jest zwykłym plikiem.")
-        if st is not None and zmieniono_ns is None:
-            raise BladPliku("istnieje", f"{p} już istnieje.")
-        if st is None and zmieniono_ns is not None:
-            raise BladPliku("plik-zmieniony", f"{p} został w międzyczasie usunięty.")
-        if st is not None and wersja_pliku(st) != zmieniono_ns:
-            raise BladPliku("plik-zmieniony", "Plik zmienił się po otwarciu. Otwórz go ponownie, żeby nie nadpisać zmian.")
-        odmow_kosza(katalog, st, kosz)
-        rodzaj = rodzaj_pliku_krytycznego(cel) or rodzaj_pliku_krytycznego(p)
-        if rodzaj is not None:
-            if potwierdzenie_krytycznego != p:
-                raise BladPliku("plik-krytyczny", f"{p} to plik krytyczny dla serwera. Potwierdź zapis dokładną ścieżką pliku.")
-            _sprawdz_krytyczny(rodzaj, cel, tresc)
-        prawa_nowego = 0o600 if WZORZEC_SEKRETU.search(cel) else 0o644
-        przez_deskryptor = katalog.dostep(nazwa)
-        try:
-            _zapisz_obok(przez_deskryptor, _Bajty(tresc), len(tresc), st, "danaco-zapis", prawa_nowego)
-            nowy = os.stat(przez_deskryptor)
-        except OSError as blad:
-            raise _odmowa_systemu(blad, p) from blad
+        return zapisz_w_katalogu(katalog, os.path.basename(rozwiazany), p, tresc, zmieniono_ns, potwierdzenie_krytycznego, kosz)
+
+
+def zapisz_w_katalogu(katalog: Katalog, nazwa: str, p: str, tresc: bytes, zmieniono_ns: str | None,
+                      potwierdzenie_krytycznego: str | None = None, kosz: ZasadyKosza | None = None) -> dict[str, Any]:
+    """Zapis `nazwy` w już otwartym katalogu (reguły jak w `zapisz`); `p` to ścieżka z żądania, używana w komunikatach i do
+    rozpoznania pliku krytycznego. Wołający, który sam otworzył katalog bez dowiązań, ma gwarancję, że zapis nie wyjdzie poza niego."""
+    if len(tresc) > MAKS_TEKST_B:
+        raise BladPliku("za-duzy", "Tekst jest za duży (limit 2 MiB).")
+    cel = katalog.opis(nazwa)
+    try:
+        st: os.stat_result | None = os.stat(nazwa, dir_fd=katalog.fd, follow_symlinks=False)
+    except FileNotFoundError:
+        st = None
+    except OSError as blad:
+        raise _odmowa_systemu(blad, p) from blad
+    if st is not None and stat.S_ISLNK(st.st_mode):
+        raise BladPliku("plik-zmieniony", f"Ścieżka {p} zmieniła się w trakcie operacji. Spróbuj jeszcze raz.")
+    if st is not None and not stat.S_ISREG(st.st_mode):
+        raise BladPliku("nie-plik", f"{p} nie jest zwykłym plikiem.")
+    if st is not None and zmieniono_ns is None:
+        raise BladPliku("istnieje", f"{p} już istnieje.")
+    if st is None and zmieniono_ns is not None:
+        raise BladPliku("plik-zmieniony", f"{p} został w międzyczasie usunięty.")
+    if st is not None and wersja_pliku(st) != zmieniono_ns:
+        raise BladPliku("plik-zmieniony", "Plik zmienił się po otwarciu. Otwórz go ponownie, żeby nie nadpisać zmian.")
+    odmow_kosza(katalog, st, kosz)
+    rodzaj = rodzaj_pliku_krytycznego(cel) or rodzaj_pliku_krytycznego(p)
+    if rodzaj is not None:
+        if potwierdzenie_krytycznego != p:
+            raise BladPliku("plik-krytyczny", f"{p} to plik krytyczny dla serwera. Potwierdź zapis dokładną ścieżką pliku.")
+        _sprawdz_krytyczny(rodzaj, cel, tresc)
+    prawa_nowego = 0o600 if WZORZEC_SEKRETU.search(cel) else 0o644
+    przez_deskryptor = katalog.dostep(nazwa)
+    try:
+        _zapisz_obok(przez_deskryptor, _Bajty(tresc), len(tresc), st, "danaco-zapis", prawa_nowego)
+        nowy = os.stat(przez_deskryptor)
+    except OSError as blad:
+        raise _odmowa_systemu(blad, p) from blad
     return {"sciezka": p, "zmieniono_ns": wersja_pliku(nowy), "rozmiar": nowy.st_size}
 
 
