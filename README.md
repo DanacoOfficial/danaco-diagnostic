@@ -1298,8 +1298,7 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 
 ### Repozytorium konfiguracji (`/<serwer>/danaco-config`)
 Podgląd całych plików z różnicami gita, historia, edycja z zatwierdzeniem, cofnięcie i wdrożenie dla repozytorium konfiguracji, które każdy serwer ma
-w `/<serwer>/danaco-config` (jedno repozytorium z katalogami `danaco-serwer-config`, `danaco-claude-code-config`, `danaco-code-cli-config`). Interfejs strony nie
-ma jeszcze zakładki (powstanie jako komponent na tym API); moduły: `git_repozytorium.py` (wspólne operacje git), `repozytorium_konfiguracji.py` (operacje),
+w `/<serwer>/danaco-config` (jedno repozytorium z katalogami `danaco-serwer-config`, `danaco-claude-code-config`, `danaco-code-cli-config`). Interfejs to widok `#/serwer/<serwer>/konfiguracja` (opis w rozdziale „Danaco Config”, część „Interfejs”); moduły: `git_repozytorium.py` (wspólne operacje git), `repozytorium_konfiguracji.py` (operacje),
 `kontrola_skladni.py`, `wdrozenie_konfiguracji.py`. Operacje działają jako root na wskazanym serwerze (`danaco-diagnostic pliki konfig-<operacja> -`), każdy serwer ma
 własne repozytorium. Wszystkie żądania: `POST`, JSON, wymagają sesji, pole `serwer`; ścieżki plików są względne wobec katalogu repozytorium
 (np. `danaco-serwer-config/rules/serwer.md`). `secrets/`, `.git/` i pliki ignorowane przez git są niedostępne; ścieżki przez dowiązania symboliczne są odrzucane.
@@ -1344,8 +1343,7 @@ systemu plików, zewnętrznych programów różnic i konfiguracji użytkownika, 
 
 ## Danaco Config (zaplecze zakładki)
 Zaplecze zakładki Danaco Config (temat Narzędzia): niezależny wykaz uruchomień Claude na obu serwerach, rejestr miejsc Code CLI jako dane,
-porównanie stanu faktycznego z konfiguracją, dane wersji Code CLI oraz odczyt i bezpieczny zapis konfiguracji miejsc. Interfejs (zakładka)
-powstaje jako komponent na tym API (etap 16 planu); moduły mają przedrostek `config_` (opis w `app/danaco_diagnostic/README.md`). Treści
+porównanie stanu faktycznego z konfiguracją, dane wersji Code CLI oraz odczyt i bezpieczny zapis konfiguracji miejsc. Interfejs (zakładka i widok repozytorium) jest zbudowany z komponentów na tym API (opis w części „Interfejs” niżej); moduły mają przedrostek `config_` (opis w `app/danaco_diagnostic/README.md`). Treści
 miejsc (tożsamość, zasady, instrukcje) program nie zawiera: właściciel wpisuje je w polach i sekcjach, a program je zapisuje w repozytorium.
 
 **Źródła prawdy.** Rejestr miejsc to pliki `danaco-<projekt>/<miejsce>/miejsce.json` i `tresc/*.md` w `<korzen>/danaco-code-cli-config`
@@ -1423,6 +1421,22 @@ z autorem (stopka `Zmienil`, a dla zmian spoza panelu `Co-Authored-By: Claude` =
 pozostałych serwerach miejsca: `git pull --ff-only` z repozytorium zdalnego i `danaco-code-cli zloz` z próbą. Publikacja do GitHuba jest
 domyślnie wyłączona (`danaco_config.publikacja.wlaczona`): włącza ją właściciel po ustawieniu `gh_config_dir` z poświadczeniami (pomocnik
 `gh auth git-credential`); bez niej zmiana zostaje na serwerze naprawczym, a wynik zapisu mówi o tym wprost.
+
+**Interfejs.** Zakładka `#/danaco-config[/<zakładka>]` (temat Narzędzia) ma sześć zakładek jako linki: Uruchomienia (przechwytywanie na serwerach, grupy z filtrami,
+szczegóły uruchomień poza rejestrem), Alarmy (karty z przejściem do alarmu `config:<klucz>:<poziom>`, kod w projektach, wyjątki), Raport, Wersje Code CLI (przyciski
+„Przypnij” i „Wróć do” z oknem potwierdzenia), Konfiguracja (miejsca z rejestru; `#/danaco-config/miejsce/<id>` pokazuje 15 elementów zgodności, pola, treść, konfigurację
+złożoną i historię, a `…/edycja` formularz z listami wyboru, kolejnością kont przyciskami ↑↓, kontrolą pól, wyborem autora wlasciciel/agent i podglądem) oraz Historia zmian
+(różnice zatwierdzenia, „Cofnij”, „Wypchnij zmiany”). Zapis, cofnięcie, publikacja i wdrożenie idą zawsze przez okno potwierdzenia (`/api/akcje/przygotuj` i `/wykonaj`);
+po zapisie okno oferuje krok „Wdróż na <serwer>” z `szczegoly.nastepne`. Widok repozytorium `#/serwer/<serwer>/konfiguracja[/<ścieżka>]` (parametry `karta=tresc|roznice|historia|edycja`
+i `rewizja=<skrót>`) ma drzewo plików, panel pliku z kartami (treść, różnice, historia, edycja), niezatwierdzone zmiany, historię repozytorium oraz wdrożenia i testy
+katalogów; edycja pokazuje kontrolę składni i ryzyka z `/api/konfiguracja/sprawdz`, a zatwierdzenie wymaga okna z wpisaniem ścieżki pliku (albo pełnego skrótu przy cofnięciu).
+Niepowodzenie wdrożenia i testów (`ok: false` z wyjściem) jest wynikiem do pokazania, nie błędem żądania. Różnice (`komponenty/roznice`) oznaczają dodanie i usunięcie
+znakiem oraz tekstem dla czytnika, nie tylko kolorem. Nie ma jeszcze tworzenia, usuwania i zmiany nazwy plików z interfejsu (API tworzenia nowego pliku działa).
+Komponenty: `zakladka-config`, `config-uruchomienia`, `config-alarmy`, `config-raport`, `config-wersje`, `config-miejsce`, `config-edycja`, `config-zmiany`,
+`repozytorium-konfiguracji`, `konfiguracja-drzewo`, `konfiguracja-plik`, `konfiguracja-historia`, `konfiguracja-edycja`, `konfiguracja-wdrozenie`, `roznice`,
+`rozwijany-blok`; logika bez DOM w `wspolne/{config-model,config-dane,config-akcje,elementy-config,konfiguracja-model,konfiguracja-dane,roznice-model}.js`.
+Testy: `testy/test_modele_js.py` (modele w Node), `testy/test_dane_config.py` (dane z prawdziwego zaplecza na próbnych repozytoriach), scenariusze przeglądarkowe
+`testy/test_danaco_config_przegladarka.py` i `testy/test_repozytorium_konfiguracji_przegladarka.py` (axe-core przy 1366 i 400 px).
 
 ## Asystent AI
 Moduły: `asystent.py` (konta, rozmowy, strumień, jednostka, propozycje), `asystent_proces.py` (polecenie i środowisko Code CLI), `asystent_polecenia.py`
