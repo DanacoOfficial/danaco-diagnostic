@@ -238,6 +238,7 @@ async function wczytajPlanPrzywracania(katalog) {
     moje.blad = w.blad || "Nie udało się sprawdzić miejsca przywrócenia.";
   } else {
     moje.plan = w.dane;
+    moje.katalogPlanu = katalog || w.dane.katalog || "";
     if (!katalog) moje.katalog = w.dane.katalog || "";
     const istnieje = !!(w.dane.cel && w.dane.cel.typ);
     const moznaZastapic = !!(w.dane.do_kosza && !w.dane.chroniony);
@@ -253,7 +254,10 @@ async function przywrocZKopii() {
   const moje = prz;
   const plan = moje.plan;
   if (moje.praca || !plan || !plan.katalog_istnieje) return;
-  const katalog = (moje.katalog || "").trim() || plan.katalog;
+  const wpisany = (moje.katalog || "").trim();
+  // Pole katalogu zmienione bez Enter: plan, wybór wobec obecnej wersji i potwierdzenie dotyczą jeszcze poprzedniego miejsca, więc najpierw sprawdzamy nowe.
+  if (wpisany && wpisany !== moje.katalogPlanu) { wczytajPlanPrzywracania(wpisany); return; }
+  const katalog = wpisany || plan.katalog;
   const cialo = { serwer: moje.serwer, sciezka: moje.sciezka, katalog, konflikt: moje.konflikt || "zapytaj" };
   if (plan.krytyczny && moje.krytyczne) cialo.potwierdzam_plik_krytyczny = plan.krytyczny;
   moje.praca = true;
