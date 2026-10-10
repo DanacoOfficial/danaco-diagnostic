@@ -719,6 +719,7 @@ KRYTYCZNE = (
     ("systemd", re.compile(r"^/etc/systemd/system/[^/]+\.(service|timer)$")),
 )
 KATALOG_CADDY = "/etc/caddy"
+MAKS_PLIK_CADDY_B = 1024 * 1024
 # Nowe pliki z sekretami i konfiguracją programów Danaco dostają 0600.
 WZORZEC_SEKRETU = re.compile(r"^/etc/danaco/|\.(env|token|key)$")
 
@@ -792,6 +793,25 @@ def _zastap_dowiazania_w_kopii(korzen_kopii: str, wzgledna: str) -> None:
             _udostepnij_do_zapisu(biezacy)
 
 
+def _zastap_dowiazania_plikow_w_kopii(korzen_kopii: str) -> None:
+    """Dowiązania do plików w kopii roboczej (na serwerze `Caddyfile` i witryny wskazują pliki repozytorium konfiguracji) zostają zastąpione
+    kopiami ich treści: bez tego przepisanie ścieżek `/etc/caddy/` na kopię pomijałoby dowiązane pliki, a walidator czytałby przez `import`
+    prawdziwy katalog zamiast kandydata."""
+    for katalog, _, pliki in os.walk(korzen_kopii):
+        for plik in pliki:
+            sciezka = os.path.join(katalog, plik)
+            if not os.path.islink(sciezka):
+                continue
+            try:
+                with open(sciezka, "rb") as zrodlo:
+                    tresc = zrodlo.read(MAKS_PLIK_CADDY_B + 1)
+            except OSError:
+                continue
+            if len(tresc) <= MAKS_PLIK_CADDY_B:
+                os.unlink(sciezka)
+                _zapisz_kopie(sciezka, tresc, 0o644)
+
+
 def _sprawdz_krytyczny(rodzaj: str, cel: str, tresc: bytes, sciezka_zadania: str | None = None) -> None:
     """Sprawdza nową treść w katalogu tymczasowym, zanim cokolwiek zostanie podmienione."""
     with tempfile.TemporaryDirectory(prefix="danaco-walidacja-") as tmp:
@@ -829,11 +849,12 @@ def _sprawdz_krytyczny(rodzaj: str, cel: str, tresc: bytes, sciezka_zadania: str
                 _udostepnij_do_zapisu(kopia_drzewa)
             wzgledna = _sciezka_w_katalogu_caddy(korzen, (sciezka_zadania, cel))
             _zastap_dowiazania_w_kopii(kopia_drzewa, wzgledna)
+            _zastap_dowiazania_plikow_w_kopii(kopia_drzewa)
             _zapisz_kopie(os.path.join(kopia_drzewa, wzgledna), tresc, 0o644)
             for katalog, _, pliki in os.walk(kopia_drzewa):
                 for plik in pliki:
                     sciezka = os.path.join(katalog, plik)
-                    if os.path.islink(sciezka) or os.path.getsize(sciezka) > 1024 * 1024:
+                    if os.path.islink(sciezka) or os.path.getsize(sciezka) > MAKS_PLIK_CADDY_B:
                         continue
                     with open(sciezka, "rb") as p:
                         zawartosc = p.read()

@@ -226,6 +226,31 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertEqual(self.walidacja_caddy_z_dowiazaniem("witryny/a.caddy", obcy / "a.caddy"), ["nowa treść\n"])
         self.assertEqual((obcy / "a.caddy").read_text(encoding="utf-8"), "stara treść\n")
 
+    def test_caddyfile_bedacy_dowiazaniem_dostaje_w_kopii_przepisane_sciezki_importu(self) -> None:
+        korzen = self.katalog / "a" / "b" / "caddy"
+        (korzen / "witryny").mkdir(parents=True)
+        obcy = self.katalog / "obcy"
+        obcy.mkdir()
+        (obcy / "Caddyfile").write_text(f"import {korzen}/witryny/*.caddy\n", encoding="utf-8")
+        os.symlink(obcy / "Caddyfile", korzen / "Caddyfile")
+        robocze = self.katalog / "a" / "b" / "robocze"
+        robocze.mkdir()
+        widziane: list[tuple[bool, str]] = []
+
+        def walidator(polecenie, *argumenty, **nazwane) -> None:
+            glowny = Path(polecenie[-1])
+            widziane.append((glowny.is_symlink(), glowny.read_text(encoding="utf-8")))
+
+        with (mock.patch.object(e, "KATALOG_CADDY", str(korzen)), mock.patch.object(e, "_program", return_value="/bin/true"),
+              mock.patch.object(e, "_uruchom_walidator", walidator), mock.patch.object(tempfile, "tempdir", str(robocze))):
+            e._sprawdz_krytyczny("caddy", str(korzen / "witryny" / "a.caddy"), b"nowa\n", str(korzen / "witryny" / "a.caddy"))
+        self.assertEqual(len(widziane), 1)
+        czy_dowiazanie, tresc = widziane[0]
+        self.assertFalse(czy_dowiazanie)
+        self.assertNotIn(str(korzen), tresc)
+        self.assertIn(str(robocze), tresc)
+        self.assertEqual((obcy / "Caddyfile").read_text(encoding="utf-8"), f"import {korzen}/witryny/*.caddy\n")
+
     def test_brak_walidatora_wstrzymuje_zapis(self) -> None:
         with mock.patch.object(e, "KATALOGI_PROGRAMOW", ()), mock.patch.dict(os.environ, {"PATH": ""}):
             self.assertEqual(self.kod(e._sprawdz_krytyczny, "systemd", "/etc/systemd/system/a.service", b"[Service]\n"), "walidator-niedostepny")
