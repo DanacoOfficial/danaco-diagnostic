@@ -1037,3 +1037,14 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   (6) Testy: `test_caddy_walidacja.py`, `test_strony_na_zadanie.py`, nowe przypadki w `test_witryny_caddy.py` (domeny, sprawdzenie ustawień, opis przy
   przeładowaniu), `test_zarzadzanie_uslugami.py`, `test_odczyty_zarzadzania.py`; przeglądarkowe `przegladarka/witryny-linki.cjs` (6 scenariuszy) z atrapami w
   `stub-api.cjs`. Rozmiar strony z pełnym stanem próbnym 1,702 → 1,716 MB (+13,6 KB); limit w `test_strona.py` zostaje 1,75 MB, bo paczka się w nim mieści.
+- 10.10.2026, paczka P3 audytu zarządzania (gałąź `funkcja-procesy-dyski`, start z `scalenie-wydania-3`, niewydana; pozycje 4, 9, 13 i link katalogu roboczego procesu). (1) Pełna lista
+  procesów na żądanie: odczyt `procesy-lista` (`procesy_lista.py`, bez zmian w `procesy.py`), szukanie po nazwie, koncie, poleceniu i PID, wątki jądra na żądanie, limit 500;
+  polecenia zasłaniane przez `oczysc_polecenie`, `maskuj_tekst` (te same wzorce co asystent) i regułę długich ciągów; szukanie działa na tekście zasłoniętym. `oczysc_polecenie` zasłania też
+  argument po samym `-p` klientów MySQL. „Zakończ” to dotychczasowa akcja `zakoncz-proces`; lista odświeża się sama po naprawie; strona procesu działa też dla procesu spoza stanu.
+  Katalog roboczy procesu ma element ścieżki (strona procesu z P0 i kolumna listy). (2) Pomiar katalogów w głąb: „Zmierz głębiej”, „Wyżej”, „Otwórz”, „Usuń do kosza” (nowa akcja `usun-katalog`
+  w `dyski_szczegoly.py`: ryzyko wysokie, wpisanie nazwy, ochrona po obiekcie, tylko kosz, wpis w dzienniku; po usunięciu pomiar rusza ponownie). (3) Macierze RAID i zdrowie dysków:
+  sekcja stanu `zdrowie_dyskow` (`zdrowie_dyskow.py`: `/proc/mdstat` co próbkę, `smartctl -j -a` co 10 min, bez `smartctl` dane z sysfs bez oceny), blok „Macierze i dyski”, statystyka i znacznik
+  obszaru Dyski, alarmy `dysk:raid-*` i `dysk:zdrowie-*` w `alarmy.py`. Interfejs: bloki skryptu `procesy-lista`, `zdrowie-dyskow` i pomiar (komentarze „Etap 16”), reguły `.procesy-lista-*`,
+  `.zdrowie-dyskow-*`, `.pomiar-katalogu-*` na końcu arkusza. Uwaga: pola formularza nie są nadpisywane przy uzgadnianiu drzewa, więc wyczyszczenie pola trzeba wpisać także w element
+  (`wyczyscListeProcesow`, `zmierzKatalog`). Rozmiar strony z pełnym stanem próbnym: 1 757 874 → 1 790 878 B (+33 004 B, w tym ok. 6 KB danych próbnych); limit w `test_strona.py` bez zmian.
+  Testy: `test_procesy_lista.py`, `test_zdrowie_dyskow.py`, `test_usuniecie_katalogu.py`, przeglądarkowe `procesy-dyski.cjs` (7 scenariuszy).

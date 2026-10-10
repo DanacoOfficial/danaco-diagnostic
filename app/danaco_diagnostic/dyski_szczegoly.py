@@ -1,7 +1,8 @@
-"""Dyski na żądanie: montowania systemów plików i pomiar największych katalogów (`du`) w tle.
+"""Dyski na żądanie: montowania systemów plików, pomiar największych katalogów (`du`) w tle i usunięcie zmierzonego katalogu do kosza.
 
 Pomiar katalogu bywa długi, więc działa jako osobna jednostka systemd z niskim priorytetem i limitem czasu, a wynik
 zapisuje do pliku w /run. Dzięki temu zostaje także wtedy, gdy zapytanie o niego idzie do drugiego serwera przez SSH.
+Usunięcie katalogu przechodzi przez te same zabezpieczenia co eksplorator plików (ochrona po obiekcie, tylko do kosza).
 """
 
 import contextlib
@@ -10,14 +11,20 @@ import json
 import os
 import re
 import secrets
+import stat
 import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from . import eksplorator
 from .kontekst import BladZrodla, Kontekst, iso
+from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
+from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
+USUN_KATALOG = "usun-katalog"
+AKCJE = (USUN_KATALOG,)
 KATALOG_POMIAROW = "run/danaco-diagnostic/du"
 LIMIT_POMIARU_S = 90
 POPRAWKA_JEDNOSTKI_S = 15
@@ -210,4 +217,74 @@ def odczytaj_wynik_pomiaru(k: Kontekst, parametry: dict[str, Any] | None) -> dic
         "id": identyfikator, "sciezka": sciezka, "trwa": trwa, "przerwany": kod_konca == "124" or (kod_konca is None and not trwa),
         "razem_b": razem, "bezposrednio_b": None if razem is None else max(0, razem - sum(w["rozmiar_b"] for w in podkatalogi)),
         "wpisy": podkatalogi[:MAKS_WPISOW_WYNIKU], "pobrano": iso(k.teraz_unix()),
+    }
+
+
+# --- usunięcie zmierzonego katalogu do kosza -------------------------------------------------------------------------
+
+
+def waliduj_cel(_: str, cel: Any) -> dict[str, Any]:
+    if not isinstance(cel, dict) or set(cel) != {"sciezka"}:
+        raise BladAkcji("zle-zadanie", "Katalog trzeba wskazać ścieżką (sciezka).")
+    wartosc = cel["sciezka"]
+    if not isinstance(wartosc, str) or not wartosc.startswith("/") or len(wartosc) > MAKS_DLUGOSC_SCIEZKI or not wartosc.isprintable():
+        raise BladAkcji("sciezka-niepoprawna", "Ścieżka katalogu jest niepoprawna.")
+    znormalizowana = eksplorator.sciezka(wartosc)
+    if znormalizowana != wartosc:
+        raise BladAkcji("sciezka-niepoprawna", "Ścieżka katalogu musi być bezwzględna i bez zbędnych ukośników ani członów „..”.")
+    return {"sciezka": znormalizowana}
+
+
+def zasady_kosza(ustawienia: Ustawienia) -> eksplorator.ZasadyKosza:
+    return eksplorator.ZasadyKosza.z_nakladki(ustawienia.rm_kosz)
+
+
+def _sprawdz_katalog_do_usuniecia(ustawienia: Ustawienia, sciezka: str) -> eksplorator.ZasadyKosza:
+    """Odmawia, gdy katalog jest chroniony, jest punktem montowania, leży w koszu albo nie trafiłby do kosza; zwraca zasady kosza."""
+    kosz = zasady_kosza(ustawienia)
+    try:
+        with contextlib.ExitStack() as stos:
+            rodzic = eksplorator.otworz_katalog(stos, os.path.dirname(sciezka))
+            st = eksplorator.odmow_chronionemu(rodzic, os.path.basename(sciezka))
+            eksplorator.odmow_kosza(rodzic, st, kosz)
+    except eksplorator.BladPliku as blad:
+        raise BladAkcji("cel-zmienil-sie" if blad.kod == "nie-ma" else "cel-niedozwolony", blad.komunikat) from blad
+    if st is None:
+        raise BladAkcji("cel-zmienil-sie", "Tego katalogu już nie ma. Zmierz katalog jeszcze raz.")
+    if not stat.S_ISDIR(st.st_mode):
+        raise BladAkcji("cel-niedozwolony", "To nie jest katalog. Pliki usuwa się w eksploratorze plików.")
+    if os.path.ismount(sciezka):
+        raise BladAkcji("cel-niedozwolony", "To punkt montowania innego dysku albo udziału. Taki katalog nie jest usuwany z tej strony.")
+    ma_kosz = kosz.program is not None and os.access(kosz.program, os.X_OK)
+    if not (ma_kosz and kosz.do_kosza(sciezka)):
+        raise BladAkcji("cel-niedozwolony", f"{sciezka} nie trafiłby do kosza na serwerze {ustawienia.serwer}, a ta strona usuwa katalogi tylko do kosza.")
+    return kosz
+
+
+def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
+    sciezka = cel["sciezka"]
+    _sprawdz_katalog_do_usuniecia(ustawienia, sciezka)
+    nazwa = os.path.basename(sciezka)
+    return OpisAkcji(
+        f"Przenieść katalog {sciezka} do kosza na serwerze {ustawienia.serwer}?",
+        [
+            "Katalog razem z całą zawartością trafi do kosza serwera. Programy, które z niego korzystają, mogą przestać działać.",
+            "Miejsce na dysku zwolni się dopiero po opróżnieniu kosza: kosz czyści się sam, wpisy starsze niż doba znikają przy najbliższym czyszczeniu.",
+        ],
+        "wysokie", "w katalogu mogą być dane i konfiguracja używane przez działające programy.",
+        "tak", "Do czasu czyszczenia kosza katalog można przywrócić w eksploratorze plików (Kosz).", [("Katalog", sciezka)],
+        potwierdzenie_wpisem(nazwa, "Aby potwierdzić przeniesienie katalogu do kosza, wpisz jego nazwę"),
+    )
+
+
+def wykonaj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
+    sciezka = cel["sciezka"]
+    kosz = _sprawdz_katalog_do_usuniecia(ustawienia, sciezka)
+    try:
+        eksplorator.usun(sciezka, kosz)
+    except eksplorator.BladPliku as blad:
+        raise BladAkcji("blad-wykonania", f"Nie udało się przenieść katalogu do kosza: {blad.komunikat}") from blad
+    return {
+        "komunikat": f"Katalog {sciezka} trafił do kosza. Można go przywrócić z kosza przed jego najbliższym czyszczeniem.",
+        "szczegoly": {"sciezka": sciezka},
     }

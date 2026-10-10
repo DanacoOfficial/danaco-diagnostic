@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from danaco_diagnostic import opisy_uslug
+from danaco_diagnostic import opisy_uslug, zdrowie_dyskow
 
 GIB = 1024 ** 3
 MIB = 1024 ** 2
@@ -256,6 +256,48 @@ def _sekcja_stron_pelna(teraz: datetime, serwer: str) -> dict[str, Any]:
     return {"dostepne": True, "zmierzono": _iso(teraz - timedelta(seconds=30)), "co_ile_s": 120, "adresy_wlasne": ["203.0.113.10"], "cele": [*wlasne, *cudze], "wyniki": wyniki,
             "alarmy": alarmy, "ostrzezenia": []}
 
+MDSTAT_PROBNY = """Personalities : [raid0] [raid1] [raid4] [raid5] [raid6] [raid10] [linear]
+md2 : active raid0 nvme1n1p2[1] nvme0n1p2[0]
+      1044480 blocks super 1.2 512k chunks
+
+md5 : active raid0 nvme1n1p5[1] nvme0n1p5[0]
+      1824784384 blocks super 1.2 512k chunks
+
+md3 : active raid0 nvme0n1p3[0] nvme1n1p3[1]
+      31438848 blocks super 1.2 512k chunks
+
+md1 : active raid1 nvme0n1p1[0] nvme1n1p1[1]
+      523200 blocks [2/2] [UU]
+      bitmap: 0/1 pages [0KB], 65536KB chunk
+
+unused devices: <none>
+"""
+
+
+def odczyt_dysku_nvme_probny(urzadzenie: str = "/dev/nvme0", **zdrowie: Any) -> dict[str, Any]:
+    """Odpowiedź `smartctl -j -a` dla dysku NVMe w kształcie z prawdziwego programu (pola dysku zmieniane argumentami nazwanymi)."""
+    log = {
+        "critical_warning": 0, "temperature": 41, "available_spare": 100, "available_spare_threshold": 10, "percentage_used": 0, "media_errors": 0,
+        "num_err_log_entries": 0, "power_on_hours": 1281, "unsafe_shutdowns": 59, "warning_temp_time": 0, "critical_comp_time": 0,
+    }
+    log.update(zdrowie)
+    return {
+        "smartctl": {"exit_status": 0}, "device": {"name": urzadzenie, "type": "nvme", "protocol": "NVMe"}, "model_name": "SAMSUNG MZQL2960HCJR-00A07",
+        "firmware_version": "GDC5A02Q", "nvme_total_capacity": 960197124096, "smart_status": {"passed": True},
+        "nvme_smart_health_information_log": log, "temperature": {"current": log["temperature"], "op_limit_max": 80, "critical_limit_max": 83},
+        "power_on_time": {"hours": log["power_on_hours"]},
+    }
+
+
+def zdrowie_dyskow_probne(teraz: datetime) -> dict[str, Any]:
+    """Sekcja `zdrowie_dyskow` zbudowana prawdziwym kodem z próbnego `/proc/mdstat` i odczytu dysków."""
+    dyski = [zdrowie_dyskow.dysk_z_odczytu(odczyt_dysku_nvme_probny(f"/dev/nvme{i}", power_on_hours=godziny, temperature=temperatura))
+             for i, (godziny, temperatura) in enumerate(((1281, 41), (9096, 42)))]
+    return {
+        "macierze": {"dostepne": True, "powod": None, "lista": zdrowie_dyskow.rozbierz_mdstat(MDSTAT_PROBNY)},
+        "dyski": {"dostepne": True, "powod": None, "lista": dyski, "odczytano": _iso(teraz)},
+    }
+
 
 def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
     krytyczny = _proces(1, "systemd", "init.scope", teraz, akcje=(), blokada="To pierwszy proces systemu (systemd). Jego zakończenie zatrzymałoby cały serwer.", ryzyko="wysokie", uzytkownik="root",
@@ -411,6 +453,7 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
              "od": _iso(teraz - timedelta(days=3)), "cel": 544240, "rada": "Zwykle nic nie trzeba robić: wpis nie zajmuje zasobów i zniknie po zakończeniu programu nadrzędnego."}],
         "trend": _trend(teraz),
         "strony": sekcja_stron(teraz, "danaco-nexus"),
+        "zdrowie_dyskow": zdrowie_dyskow_probne(teraz),
     }
 
 

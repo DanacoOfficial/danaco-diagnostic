@@ -120,10 +120,21 @@ def oczysc_polecenie(argv: list[str], maks: int = MAKS_DLUGOSC) -> str:
     flagi_z_wartoscia = FLAGI_Z_WARTOSCIA_DLA_POLECEN.get(nazwa_programu, set())
     wynik: list[str] = []
     maskuj_nastepny = False
+    po_samym_p = False
     for argument in argv:
         if maskuj_nastepny:
             wynik.append(MASKA)
             maskuj_nastepny = False
+            continue
+        # Samo „-p” w poleceniach MySQL zwykle oznacza pytanie o hasło, ale wpisana po nim wartość bywa hasłem, więc argument po samym „-p” jest zasłaniany, o ile nie jest opcją.
+        if po_samym_p:
+            po_samym_p = False
+            if not argument.startswith("-"):
+                wynik.append(MASKA)
+                continue
+        if nazwa_programu in POLECENIA_MYSQL and argument == "-p":
+            wynik.append(argument)
+            po_samym_p = True
             continue
         if nazwa_programu in POLECENIA_MYSQL and re.match(r"^-p.+", argument):
             wynik.append(f"-p{MASKA}")

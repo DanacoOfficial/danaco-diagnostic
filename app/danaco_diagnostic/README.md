@@ -42,7 +42,7 @@ w `README.md` katalogu diagnostyki.
 | `kosz.py` | rozmiar i wiek kosza (pomiar w osobnym wątku) | admin | tak |
 | `kosz_wpisy.py` | kosz w eksploratorze: lista wpisów, rozmiary, przywracanie na miejsce źródłowe, usuwanie z kosza na stałe, kosz tylko do odczytu, jeden wpis dziennika akcji na paczkę (`wpis_dziennika_paczki`) | admin | tak |
 | `historia_napraw.py` | historia napraw z dziennika akcji: wybór napraw, filtr akcji, serwera i wyniku, łączenie serii operacji kosza w jeden wpis (`GET /api/akcje/dziennik`) | admin | tak |
-| `alarmy.py` | alarmy z progów, stanu i dziennika powiadomień | admin | tak |
+| `alarmy.py` | alarmy z progów, stanu (także macierze RAID i zdrowie dysków) i dziennika powiadomień | admin | tak |
 | `trend.py` | trend z ostatniej godziny (60 punktów co minutę, zapis do `/run`) | admin | tak |
 | `stan.py` | złożenie stanu serwera i stanu zbiorczego | admin | tak |
 | `sasiedzi.py` | stan drugiego serwera (HTTP, zapasowo SSH przez jedno trwałe połączenie) i przekazywanie mu podpisanych poleceń | admin | tak |
@@ -84,7 +84,7 @@ w `README.md` katalogu diagnostyki.
 | `powiadomienia_push.py` | powiadomienia push (Web Push): klucz VAPID, szyfrowanie aes128gcm, wysyłka do usługi push, subskrypcje urządzeń | admin | tak |
 | `poza_piaskownica.py` | polecenia wykonywane poza piaskownicą usługi (`systemd-run`), dla zmian w /etc | admin | tak |
 | `opis_akcji.py` | kształt opisu akcji dla okna potwierdzenia w obszarach zarządzania | admin | tak |
-| `akcje_zarzadzania.py` | rejestr akcji zarządzania serwerem (konta, zapora, kontenery, Caddy) dla modułu `akcje` | admin | tak |
+| `akcje_zarzadzania.py` | rejestr akcji zarządzania serwerem (konta, zapora, kontenery, Caddy, sesje Claude, katalogi dysku) dla modułu `akcje` | admin | tak |
 | `odczyty_zarzadzania.py` | rejestr odczytów obszarów zarządzania na żądanie; lokalnie albo przez SSH (`zarzadzanie-odczyt -`, zlecenie na stdin) | admin | tak |
 | `konta_serwera.py` | konta użytkowników serwera: lista z grupami, powłoką, logowaniem i kluczami; zakładanie, blokowanie, grupy | admin | tak |
 | `zapora.py` | zapora UFW: lista reguł (IPv4 i IPv6 razem), dodawanie i usuwanie, ochrona reguł SSH, diagnostyki i WireGuard | admin | tak |
@@ -93,7 +93,9 @@ w `README.md` katalogu diagnostyki.
 | `witryny_caddy.py` | witryny z `caddy_odczyt` (pliki `strony.pliki_caddy`) z domenami i adresem strony do przejść, ważność certyfikatów z wyników `strony` albo z połączenia TLS z bramą, przeładowanie Caddy po `caddy validate`, odczyt `caddy-sprawdzenie` (samo sprawdzenie ustawień) | admin | tak |
 | `caddy_walidacja.py` | czytelny opis błędu `caddy validate`: plik, wiersz, opis po polsku znanych komunikatów i oryginalny komunikat Caddy (przeładowanie, restart Caddy, „Sprawdź ustawienia”) | admin | tak |
 | `strony_na_zadanie.py` | „Sprawdź teraz” celu strony (odczyt `strona-sprawdzenie`): cel z ostatniego `stan.json`, jedna próba sondą `strony_sondy`, bez zmian historii i alarmów | admin | tak |
-| `dyski_szczegoly.py` | montowania (`findmnt`) i pomiar największych katalogów (`du`) w tle jako osobna jednostka systemd | admin | tak |
+| `dyski_szczegoly.py` | montowania (`findmnt`), pomiar największych katalogów (`du`) w tle jako osobna jednostka systemd i akcja `usun-katalog` (zmierzony katalog do kosza, ochrona po obiekcie) | admin | tak |
+| `zdrowie_dyskow.py` | stan macierzy RAID (`/proc/mdstat`) i zdrowie dysków (`smartctl -j -a`, bez niego model i temperatura z sysfs), tylko odczyt; sekcja stanu `zdrowie_dyskow` i podstawa alarmów | admin | tak |
+| `procesy_lista.py` | pełna lista procesów na żądanie (odczyt `procesy-lista`): szukanie po nazwie, koncie, poleceniu i PID, wątki jądra na żądanie, polecenia z zasłoniętymi sekretami | admin | tak |
 | `aplikacja.py` | pliki aplikacji instalowanej (manifest, service worker, ikony) z `szablon/aplikacja/` | admin | tak |
 | `odwiedziny.py` | statystyki odwiedzin w usłudze: wątek zbierania (dzienniki, Search Console), osobny wątek pobierania baz lokalizacji, zapytania obu serwerów (SSH) i ich scalanie | admin | tak |
 | `odwiedziny_zbieranie.py` | zbieranie z dzienników Caddy: wizyty, odsłony (bez plików technicznych i żądań z kodu strony), błędy, roboty, skanery, dowód przeglądarki mocny i słaby, czas na stronie z żądań pomiaru `/_o`, maskowanie identyfikatorów w ścieżkach, przeklasyfikowanie zapisanych wizyt, przebudowa dni z dzienników po zmianie wersji zbierania bez kasowania starszej historii | admin | tak |

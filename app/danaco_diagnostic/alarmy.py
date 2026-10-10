@@ -9,6 +9,7 @@ from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, unix_z_iso, zakoncz_zdanie
 from . import zadania
 from .uslugi import opis_wyniku
+from .zdrowie_dyskow import OPERACJE_ODBUDOWY
 
 KOLEJNOSC_POZIOMOW = {"krytyczny": 0, "ostrzezenie": 1, "informacja": 2}
 MIN_WIEK_ZOMBIE_S = 3600
@@ -30,6 +31,11 @@ RADA_PAMIEC = "Zakończ zbędne procesy z listy Pamięć › Największe procesy
 RADA_PROCESOR = "Sprawdź Procesor › Najbardziej zajęte procesy. Jeśli to chwilowe zadanie, wystarczy poczekać."
 RADA_DYSK_OCZEKIWANIE = "Sprawdź, czy trwa duże kopiowanie albo kopia zapasowa. Jeśli nie, przejrzyj procesy czekające na dysk."
 RADA_TUNEL = "Serwery łączą się teraz zapasowo przez SSH. Sprawdź tunel danaco-vrack na obu serwerach."
+RADA_MACIERZ = (
+    "Sprawdź w obszarze Dyski › Macierze i dyski, który dysk wypadł z macierzy. Wymianę dysku i dołączenie go do macierzy wykonuje "
+    "administrator na serwerze; do tego czasu zrób kopię ważnych danych."
+)
+RADA_DYSK = "Zrób kopię ważnych danych i zaplanuj wymianę dysku. Szczegóły odczytu dysku są w obszarze Dyski › Macierze i dyski."
 RADY_PROCESOW = {
     "sieroty": "Jeśli nie jest potrzebny, zakończ go na jego stronie.",
     "wiszace": "Tego procesu nie da się zakończyć. Sprawdź dysk i zamontowane udziały sieciowe.",
@@ -530,6 +536,45 @@ class Zbieracz:
                 od=restart["od"], rada="Uruchom serwer ponownie w obszarze Aktualizacje, gdy nikt na nim nie pracuje.",
             )
 
+    def zdrowie_dyskow(self) -> None:
+        """Macierz RAID zdegradowana, nieaktywna albo z uszkodzonym dyskiem i dysk w krytycznym stanie to alarm krytyczny; odbudowa macierzy
+        bez degradacji i dysk z zastrzeżeniami (zużycie, błędy nośnika, temperatura) to informacja i ostrzeżenie. Odczyt jest tylko do wglądu."""
+        sekcja = self.stan.get("zdrowie_dyskow")
+        if not isinstance(sekcja, dict):
+            return
+        for macierz in _lista(sekcja.get("macierze")):
+            nazwa, poziom = macierz["nazwa"], macierz.get("poziom") or "bez poziomu"
+            opis = f"Macierz RAID {nazwa} ({poziom}{', bez nadmiarowości' if macierz.get('bez_nadmiarowosci') else ''})"
+            postep = ""
+            if macierz.get("operacja") in OPERACJE_ODBUDOWY and macierz.get("postep_proc") is not None:
+                postep = f" Trwa odbudowa: {_procent(macierz['postep_proc'])}" + (
+                    f", do końca około {czas_trwania(macierz['pozostalo_min'] * 60)}." if macierz.get("pozostalo_min") is not None else "."
+                )
+            if macierz["stan"] != "active":
+                self.dodaj("krytyczny", "dysk", f"raid-{nazwa}", f"{opis} jest nieaktywna, więc dane na niej są niedostępne.", nazwa, rada=RADA_MACIERZ)
+            elif macierz.get("zdegradowana"):
+                self.dodaj(
+                    "krytyczny", "dysk", f"raid-{nazwa}",
+                    f"{opis} jest zdegradowana: działa {macierz['dzialajace']} z {macierz['oczekiwane']} dysków. Uszkodzenie kolejnego dysku może zniszczyć dane.{postep}",
+                    nazwa, rada=RADA_MACIERZ,
+                )
+            elif macierz.get("uszkodzone"):
+                uszkodzone = ", ".join(c["urzadzenie"] for c in macierz["czlonkowie"] if c["uszkodzony"])
+                self.dodaj("krytyczny", "dysk", f"raid-{nazwa}", f"W macierzy RAID {nazwa} dysk {uszkodzone} jest oznaczony jako uszkodzony.", nazwa, rada=RADA_MACIERZ)
+            elif macierz.get("ocena") == "uwaga":
+                self.dodaj(
+                    "informacja", "dysk", f"raid-{nazwa}", f"{opis} synchronizuje dyski.{postep}", nazwa,
+                    rada="Nic nie trzeba robić: synchronizacja kończy się sama, a macierz działa w tym czasie normalnie.",
+                )
+        for dysk in _lista(sekcja.get("dyski")):
+            if dysk.get("stan") not in ("krytyczny", "uwaga"):
+                continue
+            model = f" ({dysk['model']})" if dysk.get("model") else ""
+            self.dodaj(
+                "krytyczny" if dysk["stan"] == "krytyczny" else "ostrzezenie", "dysk", f"zdrowie-{dysk['urzadzenie']}",
+                f"Dysk {dysk['urzadzenie']}{model}: {' '.join(dysk['powody'])}", dysk["urzadzenie"], rada=RADA_DYSK,
+            )
+
     def powiadomienia(self) -> None:
         teraz = time.monotonic()
         if self.pamiec.powiadomienia_pobrano == 0.0 or teraz - self.pamiec.powiadomienia_pobrano >= ODSWIEZANIE_POWIADOMIEN_S:
@@ -560,7 +605,7 @@ class Zbieracz:
             self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"], rada=rada)
 
     def zbierz(self) -> list[dict[str, Any]]:
-        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.strony, self.kontrole, self.zadania, self.aktualizacje, self.powiadomienia):
+        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.strony, self.kontrole, self.zadania, self.aktualizacje, self.powiadomienia, self.zdrowie_dyskow):
             try:
                 regula()
             except Exception as blad:  # noqa: BLE001 — błąd jednej reguły nie może zgasić pozostałych alarmów
