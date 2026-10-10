@@ -900,7 +900,8 @@ def oproznij(parametry: dict[str, Any], glowny: Path | None) -> dict[str, Any]:
 
     Wpisy są usuwane paczkami po `PACZKA_OPROZNIANIA`: wpisy jednego katalogu kosza jednym `rm` w tym katalogu otwartym i sprawdzonym
     raz (`_usun_wpisy_katalogu`), a wynik każdego sprawdza istnienie wpisu. Wynik ma kształt wyniku `kosz-usun`, więc trafia do dziennika
-    przez `wpis_dziennika_paczki`. Powyżej `MAKS_WPISOW_OPROZNIANIA` wpisów zostają pozostałe do kolejnego opróżnienia (`obcieto`)."""
+    przez `wpis_dziennika_paczki`. Powyżej `MAKS_WPISOW_OPROZNIANIA` wpisów albo po upływie `LIMIT_OPROZNIANIA_S` już w czasie przeglądania drzewa kosza
+    pozostałe wpisy zostają do kolejnego opróżnienia (`obcieto`)."""
     if _slowo_potwierdzenia(parametry.get("potwierdzenie")) != SLOWO_OPROZNIANIA:
         raise BladPliku("potwierdzenie-niezgodne", "Wpisane słowo nie zgadza się z wymaganym — nic nie zostało usunięte.")
     korzenie = znajdz_korzenie(glowny)
@@ -910,6 +911,9 @@ def oproznij(parametry: dict[str, Any], glowny: Path | None) -> dict[str, Any]:
     sciezki: list[str] = []
     obcieto = False
     for _, _, element, nazwa, _ in _elementy_kosza(korzenie):
+        if time.monotonic() > termin:
+            obcieto = True
+            break
         if nazwa is None:
             continue
         if len(sciezki) >= MAKS_WPISOW_OPROZNIANIA:
