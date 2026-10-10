@@ -10,6 +10,14 @@ harmonogramu po polsku, wynik i zaległość, alarmy, akcje, przebiegi z dzienni
 ## Kto korzysta
 Konto `admin` i weryfikacja przed commitem: `cd <danaco-diagnostic>/app && /usr/bin/python3 -m unittest discover -s testy -t .`
 (jako root dochodzi test WireGuard w przestrzeni sieci: `sudo /usr/bin/python3 -s -m unittest discover -s testy -t .`).
+Szybciej, równolegle (tak uruchamia je `danaco-diagnostic-wydanie`): `cd app && /usr/bin/python3 -m testy.rownolegle jednostkowe|przegladarkowe|wszystkie`
+— każda klasa testów jednostkowych w osobnym procesie (domyślnie połowa rdzeni naraz, `--procesy N`), pliki przeglądarkowe w kilku
+procesach naraz (liczba na plik w `PROCESY_PRZEGLADARKI`, scenariusze dzielone przez `przegladarka/kolejka.cjs`, każdy proces z własnym
+portem, katalogiem tymczasowym i serwerem próbnym); wypisuje wyjście nieudanych grup i jeden wiersz podsumowania, kod wyjścia 0 albo 1.
+Pomiar 10.10.2026: jednostkowe ok. 21 s (sekwencyjnie 133 s), przeglądarkowe ok. 54 s (sekwencyjnie ok. 640 s). Nowy plik
+przeglądarkowy działa w jednym procesie, dopóki nie dostanie wpisu w `PROCESY_PRZEGLADARKI` i kolejki w pętli scenariuszy.
+Testy nie mogą zależeć od kolejności ani od stanu zostawionego przez inną klasę albo scenariusz; serwery próbne zamykają się
+od razu (`serve_forever(poll_interval=0.02)`), zamiast czekać domyślne 0,5 s przy każdym zamknięciu.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
@@ -20,6 +28,7 @@ Konto `admin` i weryfikacja przed commitem: `cd <danaco-diagnostic>/app && /usr/
 | `atrapa_stalwart.py` | atrapa API Stalwarta (JMAP w pamięci) dla testów poczty bez prawdziwego serwera | admin | tak |
 | `stan_probny.py` | stan zbiorczy w kształcie kontraktu (z przypadkami brzegowymi) dla testów strony, bez zbierania z systemu | admin | tak |
 | `pomoce_zarzadzania.py` | rozpakowanie poleceń poza piaskownicą i podstawa testów obszarów zarządzania z atrapą systemu | admin | tak |
+| `rownolegle.py` | równoległe uruchamianie testów (klasy jednostkowe w osobnych procesach, pliki przeglądarkowe w kilku procesach ze wspólną kolejką scenariuszy); używa go `danaco-diagnostic-wydanie` | admin | tak |
 | `test_*.py` | testy modułów pakietu `danaco_diagnostic` (jeden plik na moduł albo obszar) | admin | tak |
 | `odwiedziny_pomoc.py`, `mmdb_probny.py` | pomoce testów odwiedzin: wpisy dziennika Caddy, katalogi, baza lokalizacji próbna (zapis MMDB) | admin | tak |
 | `test_ochrona_aliasow.py` | ochrona katalogów i kosza po obiekcie: aliasy (drugi punkt montowania, dowiązania, prawdziwe montowanie wiązane w przestrzeni `unshare -Urm`), brak wyścigu między sprawdzeniem a operacją | admin | tak |
