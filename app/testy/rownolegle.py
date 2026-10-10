@@ -26,6 +26,8 @@ KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
 KATALOG_TESTOW = Path(__file__).resolve().parent
 PYTHON = sys.executable or "/usr/bin/python3"
 LIMIT_GRUPY_S = 900
+MIN_PROCESOW_PRZEGLADARKI = 4
+WATKI_NA_GRUPE_PRZEGLADARKI = 2
 # Liczba procesów na plik testów przeglądarkowych, dobrana do sumy czasu jego scenariuszy (pliki spoza listy: jeden proces).
 PROCESY_PRZEGLADARKI = {
     "test_strona_przegladarka": 8,
@@ -142,10 +144,21 @@ def uruchom(grupy: list[Grupa], procesy: int, etap: str) -> bool:
     return not nieudane
 
 
+def procesy_przegladarki(liczba_grup: int) -> int:
+    """Ile grup przeglądarkowych naraz: tyle, ile pozwalają wolne wątki procesora (każda grupa to Chromium i usługa próbna),
+    najmniej `MIN_PROCESOW_PRZEGLADARKI`. Przy obciążonym serwerze wszystkie grupy naraz przekraczały czasy oczekiwania scenariuszy
+    w przypadkowych miejscach. Grupy jednego pliku dzielą kolejkę scenariuszy, więc mniejsza liczba procesów nie gubi scenariuszy."""
+    watki = os.cpu_count() or 4
+    wolne = watki - os.getloadavg()[0]
+    return max(1, min(liczba_grup, max(MIN_PROCESOW_PRZEGLADARKI, int(wolne // WATKI_NA_GRUPE_PRZEGLADARKI))))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python3 -m testy.rownolegle", description="Równoległe testy danaco-diagnostic.")
     parser.add_argument("etap", choices=["jednostkowe", "przegladarkowe", "wszystkie"])
     parser.add_argument("--procesy", type=int, default=max(2, (os.cpu_count() or 4) // 2), help="ile grup testów jednostkowych naraz")
+    parser.add_argument("--procesy-przegladarki", type=int, default=None,
+                        help="ile grup testów przeglądarkowych naraz (domyślnie według wolnych wątków procesora)")
     argumenty = parser.parse_args()
     ok = True
     if argumenty.etap in ("jednostkowe", "wszystkie"):
@@ -153,7 +166,8 @@ def main() -> None:
     if ok and argumenty.etap in ("przegladarkowe", "wszystkie"):
         with tempfile.TemporaryDirectory(prefix="danaco-kolejka-") as kolejki:
             grupy = grupy_przegladarkowe(Path(kolejki))
-            ok = uruchom(grupy, len(grupy), "Testy przeglądarkowe")
+            procesy = argumenty.procesy_przegladarki or procesy_przegladarki(len(grupy))
+            ok = uruchom(grupy, procesy, "Testy przeglądarkowe")
     raise SystemExit(0 if ok else 1)
 
 
