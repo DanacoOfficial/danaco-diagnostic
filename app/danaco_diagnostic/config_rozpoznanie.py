@@ -10,14 +10,14 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any
 
-from .oczyszczanie import oczysc_polecenie
+from .oczyszczanie import maskuj_tekst, oczysc_polecenie
 from .opisy_uslug import nazwa_projektu, projekt_z_katalogu
 from .procesy import jednostka_cgroup
 
 # Zmienne środowiska procesu zapisywane w rekordzie (nazwy z tych przedrostków, bez nazw wyglądających na sekret): wystarczają do
 # porównania z `zmienne.txt` miejsca, a wartości sekretów nie opuszczają procesu.
 PRZEDROSTKI_ZMIENNYCH = (b"CLAUDE", b"ANTHROPIC_", b"DANACO_", b"DISABLE_", b"MCP_")
-WZOR_SEKRETNEJ_ZMIENNEJ = re.compile(rb"TOKEN|KEY|SECRET|PASSWORD|PASSWD|CREDENTIAL", re.IGNORECASE)
+WZOR_SEKRETNEJ_ZMIENNEJ = re.compile(rb"TOKEN|KEY|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL|HEADER|BEARER|COOKIE|PRIVATE", re.IGNORECASE)
 MAKS_ZMIENNYCH = 60
 MAKS_WARTOSCI_ZMIENNEJ = 200
 WZOR_WERSJI = re.compile(r"/(?:ccd-cli|claude-code(?:/versions)?|code-cli/wersje|wersje)/(\d+\.\d+\.\d+)")
@@ -68,7 +68,7 @@ def zmienne_z_environ(surowe: bytes) -> tuple[dict[str, str], str]:
         nazwy.add(nazwa)
         if WZOR_SEKRETNEJ_ZMIENNEJ.search(nazwa) or len(zmienne) >= MAKS_ZMIENNYCH:
             continue
-        zmienne[nazwa.decode("utf-8", errors="replace")] = wartosc.decode("utf-8", errors="replace")[:MAKS_WARTOSCI_ZMIENNEJ]
+        zmienne[nazwa.decode("utf-8", errors="replace")] = maskuj_tekst(wartosc.decode("utf-8", errors="replace")[:MAKS_WARTOSCI_ZMIENNEJ])
     if b"ANTHROPIC_API_KEY" in nazwy or b"ANTHROPIC_AUTH_TOKEN" in nazwy:
         return zmienne, "klucz-api"
     if any(n.startswith(b"CLAUDE_CODE_OAUTH_TOKEN") for n in nazwy):
@@ -122,6 +122,11 @@ def etap_binarki(argv: list[str]) -> str | None:
     return dopasowanie.group(1) if dopasowanie else None
 
 
+def _plik_albo_tresc(wartosc: str) -> str:
+    """Wartość flagi z plikiem konfiguracji: ścieżka zostaje, treść JSON podana wprost (może zawierać nagłówki z tokenami) jest zastąpiona opisem."""
+    return wartosc if wartosc.startswith("/") else "(treść JSON)"
+
+
 def parsuj_flagi(argv: list[str]) -> dict[str, Any]:
     """Znaczące flagi wiersza polecenia Claude (bez treści pytania); nieznane flagi są pomijane."""
     flagi: dict[str, Any] = {"tryb": "interaktywny", "mcp_config": [], "strict_mcp": False}
@@ -138,7 +143,7 @@ def parsuj_flagi(argv: list[str]) -> dict[str, Any]:
             flagi["bez_modelu"] = True
         elif arg in FLAGI_WIELOKROTNE:
             while i < len(argv) and not argv[i].startswith("--"):
-                flagi["mcp_config"].append(argv[i])
+                flagi["mcp_config"].append(_plik_albo_tresc(argv[i]))
                 i += 1
         elif arg in FLAGI_Z_WARTOSCIA:
             if i < len(argv) and (not argv[i].startswith("--") or argv[i] == ""):
@@ -151,7 +156,7 @@ def parsuj_flagi(argv: list[str]) -> dict[str, Any]:
             if nazwa in FLAGI_Z_WARTOSCIA:
                 wartosci[nazwa] = wartosc
             elif nazwa in FLAGI_WIELOKROTNE:
-                flagi["mcp_config"].append(wartosc)
+                flagi["mcp_config"].append(_plik_albo_tresc(wartosc))
     if len(argv) > 1 and argv[1] in SUBPOLECENIA_BEZ_MODELU:
         flagi["bez_modelu"] = True
     flagi["model"] = wartosci.get("--model") or None
@@ -159,7 +164,7 @@ def parsuj_flagi(argv: list[str]) -> dict[str, Any]:
     flagi["tryb_uprawnien"] = wartosci.get("--permission-mode") or None
     flagi["setting_sources"] = wartosci.get("--setting-sources")
     ustawienia = wartosci.get("--settings")
-    flagi["ustawienia"] = ustawienia if ustawienia and ustawienia.startswith("/") else ("(treść JSON)" if ustawienia else None)
+    flagi["ustawienia"] = _plik_albo_tresc(ustawienia) if ustawienia else None
     narzedzia = wartosci.get("--tools", wartosci.get("--allowedTools"))
     flagi["narzedzia"] = None if narzedzia is None else sorted(n for n in re.split(r"[,\s]+", narzedzia) if n)
     flagi["narzedzia_flaga"] = "--tools" if "--tools" in wartosci else ("--allowedTools" if "--allowedTools" in wartosci else None)

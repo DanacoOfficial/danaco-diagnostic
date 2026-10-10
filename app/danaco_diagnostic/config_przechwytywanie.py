@@ -71,7 +71,8 @@ def komunikat_subskrypcji(port: int) -> bytes:
 
 
 def rozbierz_datagram(dane: bytes) -> list[tuple[str, int, int | None, int | None]]:
-    """Zdarzenia `exec` i `exit` z datagramu konektora: (rodzaj, numer procesu, kod wyjścia, sygnał). Inne zdarzenia są pomijane."""
+    """Zdarzenia `exec` i `exit` z datagramu konektora: (rodzaj, numer procesu, kod wyjścia, sygnał). Inne zdarzenia są pomijane.
+    Jądro zgłasza `exit` przy końcu każdego wątku, więc zdarzenie wątku innego niż główny (numer wątku różny od numeru procesu) nie oznacza końca procesu."""
     wynik: list[tuple[str, int, int | None, int | None]] = []
     przesuniecie = 0
     while przesuniecie + NAGLOWEK_NL.size <= len(dane):
@@ -93,7 +94,9 @@ def rozbierz_datagram(dane: bytes) -> list[tuple[str, int, int | None, int | Non
             _, tgid = DANE_EXEC.unpack_from(dane, poczatek)
             wynik.append(("exec", tgid, None, None))
         elif co == PROC_EVENT_EXIT and poczatek + DANE_EXIT.size <= koniec:
-            _, tgid, kod, sygnal = DANE_EXIT.unpack_from(dane, poczatek)
+            pid_watku, tgid, kod, sygnal = DANE_EXIT.unpack_from(dane, poczatek)
+            if pid_watku != tgid:
+                continue
             wynik.append(("exit", tgid, kod >> 8 if kod & 0xFF == 0 else None, sygnal))
     return wynik
 
@@ -276,13 +279,14 @@ class Przechwytywanie:
             return False
         with self._blokada:
             self._zywe_skanu.add(rekord["klucz"])
-        if not self.rejestr.dodaj(rekord, zrodlo):
-            return False
+        nowe = self.rejestr.dodaj(rekord, zrodlo)
         with self._blokada:
-            self.rozpoznane += 1
-            if len(self._sledzone) < MAKS_SLEDZONYCH:
+            if nowe:
+                self.rozpoznane += 1
+            # Także proces znany z dziennika sprzed restartu usługi: bez tego jego koniec nigdy by nie został zapisany.
+            if (nowe or pid not in self._sledzone) and len(self._sledzone) < MAKS_SLEDZONYCH:
                 self._sledzone[pid] = rekord["klucz"]
-        return True
+        return nowe
 
     def skanuj(self) -> int:
         """Przegląd całego `/proc`: rejestruje uruchomienia Claude, których nie widziano w zdarzeniach; zwraca liczbę nowych."""

@@ -19,14 +19,15 @@ from .podstawa import FalszywyProc, FalszywyZegar, PrzypadekZKatalogiem, ustawie
 DOBA = 86400.0
 
 
-def datagram(zdarzenia: list[tuple[int, int, int]]) -> bytes:
-    """Datagram konektora jądra: lista (co, pid, kod). Dla `exec` dane to dwa numery, dla `exit` numery, kod i sygnał."""
+def datagram(zdarzenia: list[tuple[int, int, int]], numer_watku: int | None = None) -> bytes:
+    """Datagram konektora jądra: lista (co, pid, kod). Dla `exec` dane to dwa numery, dla `exit` numery, kod i sygnał;
+    `numer_watku` podmienia numer wątku w zdarzeniu `exit` (numer procesu zostaje `pid`)."""
     wynik = b""
     for co, pid, kod in zdarzenia:
         if co == cp.PROC_EVENT_EXEC:
             dane = struct.pack("=ii", pid, pid)
         else:
-            dane = struct.pack("=iiII", pid, pid, kod, 17)
+            dane = struct.pack("=iiII", numer_watku if numer_watku is not None else pid, pid, kod, 17)
         zdarzenie = struct.pack("=IIQ", co, 0, 123456789) + dane
         cn = struct.pack("=IIIIHH", cp.CN_IDX_PROC, cp.CN_VAL_PROC, 7, 0, len(zdarzenie), 0) + zdarzenie
         dlugosc = cp.NAGLOWEK_NL.size + len(cn)
@@ -47,6 +48,10 @@ class TestRozbioruZdarzen(PrzypadekZKatalogiem):
         pelny = datagram([(cp.PROC_EVENT_EXEC, 100, 0)])
         self.assertEqual(cp.rozbierz_datagram(pelny[:-3]), [])
         self.assertEqual(cp.rozbierz_datagram(struct.pack("=IHHII", 8, 99, 0, 0, 0)), [])
+
+    def test_koniec_watku_nie_jest_koncem_procesu(self) -> None:
+        self.assertEqual(cp.rozbierz_datagram(datagram([(cp.PROC_EVENT_EXIT, 100, 0)], numer_watku=117)), [])
+        self.assertEqual(cp.rozbierz_datagram(datagram([(cp.PROC_EVENT_EXIT, 100, 0)], numer_watku=100)), [("exit", 100, 0, 17)])
 
     def test_sygnal_zamiast_kodu_wyjscia(self) -> None:
         wynik = cp.rozbierz_datagram(datagram([(cp.PROC_EVENT_EXIT, 7, 9)]))
@@ -233,6 +238,25 @@ class TestOdczytuProcesu(PodstawaPrzechwytywania):
         self.assertEqual((rekordy[0]["zrodlo"], rekordy[0]["kod"]), ("zdarzenie", 0))
         statystyki = self.przechwytywanie.statystyki()
         self.assertEqual((statystyki["zdarzenia_exec"], statystyki["rozpoznane"]), (1, 1))
+
+
+class TestKoncaPoRestarcieUslugi(PodstawaPrzechwytywania):
+    def test_koniec_procesu_znanego_z_dziennika_sprzed_restartu_jest_zapisany(self) -> None:
+        self.proc.dodaj_claude(250, self.exe, self.argv)
+        self.assertEqual(self.przechwytywanie.skanuj(), 1)
+        po_restarcie = cp.Przechwytywanie(lambda: self.u, RejestrUruchomien(lambda: self.u.katalog_danych_config, lambda: 30, zegar=self.zegar), proc=self.proc.korzen, zegar=self.zegar)
+        self.assertEqual(po_restarcie.skanuj(), 0)
+        po_restarcie._obsluz_datagram(datagram([(cp.PROC_EVENT_EXIT, 250, 512)]))
+        rekordy = po_restarcie.rejestr.rekordy()
+        self.assertEqual((len(rekordy), rekordy[0]["kod"]), (1, 2))
+
+    def test_koniec_watku_procesu_nie_zamyka_uruchomienia(self) -> None:
+        self.proc.dodaj_claude(251, self.exe, self.argv)
+        self.przechwytywanie._obsluz_datagram(datagram([(cp.PROC_EVENT_EXEC, 251, 0)]))
+        self.przechwytywanie._obsluz_datagram(datagram([(cp.PROC_EVENT_EXIT, 251, 0)], numer_watku=260))
+        self.assertNotIn("kod", self.rejestr.rekordy()[0])
+        self.przechwytywanie._obsluz_datagram(datagram([(cp.PROC_EVENT_EXIT, 251, 256)]))
+        self.assertEqual(self.rejestr.rekordy()[0]["kod"], 1)
 
 
 class GniazdoProbne:

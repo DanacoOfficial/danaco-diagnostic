@@ -149,6 +149,14 @@ class TestRozpoznaj(unittest.TestCase):
         self.assertNotIn("sk-ant-", rekord["polecenie"])
 
 
+class TestFlagZTrescia(unittest.TestCase):
+    def test_tresc_json_mcp_nie_trafia_do_flag(self) -> None:
+        wstawka = '{"mcpServers":{"a":{"headers":{"Authorization":"Bearer sekretnytokenwstawki"}}}}'
+        flagi = r.parsuj_flagi(["claude", "--mcp-config", wstawka, "/srv/mcp.json"])
+        self.assertEqual(flagi["mcp_config"], ["(treść JSON)", "/srv/mcp.json"])
+        self.assertEqual(r.parsuj_flagi(["claude", f"--mcp-config={wstawka}"])["mcp_config"], ["(treść JSON)"])
+
+
 class TestZmiennych(unittest.TestCase):
     def test_zmienne_bez_sekretow_i_sposob_uwierzytelnienia(self) -> None:
         surowe = b"\0".join([
@@ -158,6 +166,16 @@ class TestZmiennych(unittest.TestCase):
         self.assertEqual(zmienne, {"CLAUDE_CONFIG_DIR": "/x", "DANACO_MIEJSCE": "a/b", "MCP_TIMEOUT": "60000"})
         self.assertEqual(uwierzytelnienie, "token-oauth")
         self.assertNotIn("sekret-tokenu", str(zmienne))
+
+    def test_nazwy_i_wartosci_sekretow_nie_trafiaja_do_rekordu(self) -> None:
+        surowe = b"\0".join([
+            b"ANTHROPIC_CUSTOM_HEADERS=Authorization: Bearer abcdef123456", b"CLAUDE_CODE_CLIENT_KEY_PASSPHRASE=haslo-do-klucza",
+            b"ANTHROPIC_BASE_URL=https://uzytkownik:haslo-w-adresie@brama.example/v1", b"CLAUDE_CONFIG_DIR=/x",
+        ])
+        zmienne, _ = r.zmienne_z_environ(surowe)
+        self.assertEqual(list(zmienne), ["ANTHROPIC_BASE_URL", "CLAUDE_CONFIG_DIR"])
+        self.assertNotIn("haslo-w-adresie", str(zmienne))
+        self.assertEqual(zmienne["CLAUDE_CONFIG_DIR"], "/x")
 
     def test_klucz_api(self) -> None:
         zmienne, uwierzytelnienie = r.zmienne_z_environ(b"ANTHROPIC_API_KEY=sk-x\0CLAUDE_CONFIG_DIR=/y")
