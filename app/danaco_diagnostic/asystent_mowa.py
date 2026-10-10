@@ -15,6 +15,7 @@ from typing import Any
 
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN
+from .asystent_ustawienia import DOMYSLNE, UstawieniaWlasciciela
 from .mowa_google import PRZEDROSTEK_GLOSU, BladGoogle, KlientGoogle
 from .oczyszczanie import maskuj_tekst
 from .ustawienia import Mowa, Ustawienia
@@ -47,8 +48,10 @@ def tekst_do_czytania(tekst: str) -> str:
 
 class MowaAsystenta:
     def __init__(self, ustawienia: Callable[[], Ustawienia], dostepnosc: Callable[[], tuple[bool, str | None]], katalog_roboczy: Callable[[], Path],
-                 uruchom: Callable[..., subprocess.Popen] = subprocess.Popen, fabryka_klienta: Callable[[Path, str], KlientGoogle] = KlientGoogle) -> None:
+                 uruchom: Callable[..., subprocess.Popen] = subprocess.Popen, fabryka_klienta: Callable[[Path, str], KlientGoogle] = KlientGoogle,
+                 ustawienia_wlasciciela: Callable[[], UstawieniaWlasciciela] = lambda: DOMYSLNE) -> None:
         self._ustawienia = ustawienia
+        self._ustawienia_wlasciciela = ustawienia_wlasciciela
         self._dostepnosc = dostepnosc
         self._katalog_roboczy = katalog_roboczy
         self._uruchom = uruchom
@@ -107,11 +110,12 @@ class MowaAsystenta:
         return lista
 
     def konfiguracja(self) -> dict[str, Any]:
-        """Dla strony: czy mowa działa, jakie są głosy i który jest domyślny (ustawiony, a w razie braku pierwszy z listy)."""
+        """Dla strony: czy mowa działa, jakie są głosy i który jest domyślny (wybrany przez właściciela w oknie ustawień, inaczej z ustawień usługi,
+        a w razie braku na liście — pierwszy z listy)."""
         self._wlaczona()
         glosy = self.glosy()
         identyfikatory = [g["id"] for g in glosy]
-        zadany = self._ustawienia_mowy().glos_domyslny
+        zadany = self._ustawienia_wlasciciela().glos or self._ustawienia_mowy().glos_domyslny
         return {"dostepna": bool(identyfikatory), "glosy": glosy, "glos_domyslny": zadany if zadany in identyfikatory else (identyfikatory[0] if identyfikatory else "")}
 
     # --- rozpoznawanie --------------------------------------------------------------------------------
@@ -172,9 +176,11 @@ class MowaAsystenta:
 
     # --- synteza --------------------------------------------------------------------------------------
 
-    def syntezuj(self, tekst: str, glos: str = "", tempo: float = 1.0) -> tuple[bytes, str]:
-        """Czyta tekst po polsku wybranym głosem; zwraca dźwięk i jego typ (MP3 z Google, WAV z Piper)."""
+    def syntezuj(self, tekst: str, glos: str = "", tempo: float | None = None) -> tuple[bytes, str]:
+        """Czyta tekst po polsku wybranym głosem i tempem (bez tempa — tempo z ustawień właściciela); zwraca dźwięk i jego typ (MP3 z Google, WAV z Piper)."""
         self._wlaczona()
+        if tempo is None:
+            tempo = self._ustawienia_wlasciciela().tempo
         do_czytania = tekst_do_czytania(tekst)
         if not do_czytania:
             raise BladAkcji("zle-zadanie", "Nie ma tekstu do przeczytania.")
@@ -188,7 +194,7 @@ class MowaAsystenta:
             dzwiek = self._syntezuj_google(klient, do_czytania, glos, tempo)
             if dzwiek is not None:
                 return dzwiek, "audio/mpeg"
-        return self._syntezuj_lokalnie(do_czytania), "audio/wav"
+        return self._syntezuj_lokalnie(do_czytania, tempo), "audio/wav"
 
     def _syntezuj_google(self, klient: KlientGoogle, tekst: str, glos: str, tempo: float) -> bytes | None:
         if not self._synteza_google.acquire(blocking=False):
@@ -201,14 +207,15 @@ class MowaAsystenta:
         finally:
             self._synteza_google.release()
 
-    def _syntezuj_lokalnie(self, tekst: str) -> bytes:
+    def _syntezuj_lokalnie(self, tekst: str, tempo: float = 1.0) -> bytes:
         if not self.lokalna_synteza():
             raise BladAkcji("mowa-blad", "Nie udało się przeczytać odpowiedzi na głos. Odpowiedź jest dostępna w tekście.")
         if not self._synteza.acquire(blocking=False):
             raise BladAkcji("mowa-zajeta", "Poprzednie zdanie jest jeszcze czytane.")
         try:
             m = self._ustawienia_mowy()
-            program = [str(m.piper), "-q", "-m", str(m.glos), "--sentence_silence", "0.15", "-f", "-"]
+            # Piper wydłuża fonemy o `--length_scale`, więc tempo 1,25 to skala 0,8.
+            program = [str(m.piper), "-q", "-m", str(m.glos), "--sentence_silence", "0.15", "--length_scale", f"{1 / tempo:.3f}", "-f", "-"]
             polecenie = self.polecenie_izolowane(f"danaco-diagnostic-mowa-synteza-{secrets.token_hex(4)}", m.limit_czasu_s, program, pamiec="1G")
             kod, wyjscie = self._uruchom_z_wejsciem(polecenie, tekst.encode("utf-8") + b"\n", m.limit_czasu_s + 15, binarnie=True)
             if kod != 0 or not wyjscie.startswith(b"RIFF"):

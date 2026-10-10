@@ -2,13 +2,13 @@
 
 Plik `rozmowy.json` leży w katalogu danych asystenta (obok `konfiguracja/`, gdzie Code CLI trzyma sesje), więc rozmowa przetrwa wydanie
 i restart serwera. Plik ma prawa 0600 (tylko root); treść wiadomości jest już zamaskowana tak jak wszystko, co asystent oddaje stronie.
+Okres przechowywania i liczbę rozmów ustawia właściciel (`asystent_ustawienia`); usunięcie rozmowy usuwa też jej sesję Code CLI.
 """
 
-import contextlib
 import json
 import os
 import re
-import secrets
+import shutil
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
@@ -19,6 +19,7 @@ from .oczyszczanie import maskuj_tekst
 PLIK_ROZMOW = "rozmowy.json"
 WIEK_ROZMOWY_S = 30 * 24 * 3600
 MAKS_WIADOMOSCI_W_ROZMOWIE = 200
+MAKS_PIERWSZEGO_PYTANIA = 140
 WZOR_SESJI = re.compile(r"^[0-9a-f-]{36}$")
 KOMUNIKAT_ZATRZYMANIA = "Zatrzymano na Twoje polecenie."
 KOMUNIKAT_PRZERWANIA = "Odpowiedź została przerwana, zanim się skończyła."
@@ -55,11 +56,11 @@ def _rozmowa_z_pliku(dane: Any, wzor_rozmowy: re.Pattern[str]) -> tuple[str, dic
     return identyfikator, {"sesja": sesja, "rozpoczeta": dane["rozpoczeta"], "zmieniona": float(zmieniona), "wiadomosci": wiadomosci[-MAKS_WIADOMOSCI_W_ROZMOWIE:]}
 
 
-def przeterminowana(stan: dict[str, Any], teraz: float) -> bool:
-    return teraz - stan.get("zmieniona", teraz) > WIEK_ROZMOWY_S
+def przeterminowana(stan: dict[str, Any], teraz: float, wiek_s: float = WIEK_ROZMOWY_S) -> bool:
+    return teraz - stan.get("zmieniona", teraz) > wiek_s
 
 
-def wczytaj_rozmowy(plik: Path, teraz: float, maks: int, wzor_rozmowy: re.Pattern[str]) -> "OrderedDict[str, dict[str, Any]]":
+def wczytaj_rozmowy(plik: Path, teraz: float, maks: int, wzor_rozmowy: re.Pattern[str], wiek_s: float = WIEK_ROZMOWY_S) -> "OrderedDict[str, dict[str, Any]]":
     """Rozmowy z pliku od najstarszej do najnowszej, bez przeterminowanych i ponad limit; brak pliku albo plik uszkodzony to pusta mapa."""
     rozmowy: OrderedDict[str, dict[str, Any]] = OrderedDict()
     try:
@@ -74,34 +75,12 @@ def wczytaj_rozmowy(plik: Path, teraz: float, maks: int, wzor_rozmowy: re.Patter
         return rozmowy
     for wpis in dane["rozmowy"]:
         rozmowa = _rozmowa_z_pliku(wpis, wzor_rozmowy)
-        if rozmowa is not None and not przeterminowana(rozmowa[1], teraz):
+        if rozmowa is not None and not przeterminowana(rozmowa[1], teraz, wiek_s):
             rozmowy.pop(rozmowa[0], None)
             rozmowy[rozmowa[0]] = rozmowa[1]
     while len(rozmowy) > maks:
         rozmowy.popitem(last=False)
     return rozmowy
-
-
-def zapisz_rozmowy(plik: Path, tresc: bytes) -> None:
-    """Zapis atomowy: plik tymczasowy 0600 w tym samym katalogu, `fsync` i zamiana nazwy, więc przerwany zapis nie psuje poprzedniej wersji."""
-    plik.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
-    tymczasowy = plik.with_name(f".{plik.name}.{secrets.token_hex(6)}")
-    deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
-        with os.fdopen(deskryptor, "wb") as cel:
-            cel.write(tresc)
-            cel.flush()
-            os.fsync(cel.fileno())
-        os.replace(tymczasowy, plik)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            os.unlink(tymczasowy)
-        raise
-    katalog = os.open(plik.parent, os.O_RDONLY)
-    try:
-        os.fsync(katalog)
-    finally:
-        os.close(katalog)
 
 
 def tresc_pliku(rozmowy: "OrderedDict[str, dict[str, Any]]") -> bytes:
@@ -110,6 +89,54 @@ def tresc_pliku(rozmowy: "OrderedDict[str, dict[str, Any]]") -> bytes:
 
 def wiadomosc_pytania(pytanie: str, zalaczniki: list[str]) -> dict[str, Any]:
     return {"rola": "uzytkownik", "tekst": pytanie, "zalaczniki": list(zalaczniki)}
+
+
+def opis_rozmowy(identyfikator: str, stan: dict[str, Any], aktywna: bool) -> dict[str, Any]:
+    """Wiersz listy rozmów w oknie ustawień: czas ostatniej zmiany, pierwsze pytanie (skrócone) i liczba wiadomości."""
+    pytania = [w["tekst"] for w in stan["wiadomosci"] if isinstance(w, dict) and w.get("rola") == "uzytkownik" and isinstance(w.get("tekst"), str)]
+    pierwsze = " ".join(pytania[0].split()) if pytania else ""
+    return {"id": identyfikator, "zmieniona": stan["zmieniona"], "pierwsze_pytanie": pierwsze[:MAKS_PIERWSZEGO_PYTANIA - 1] + "…" if len(pierwsze) > MAKS_PIERWSZEGO_PYTANIA else pierwsze,
+            "wiadomosci": len(stan["wiadomosci"]), "aktywna": aktywna}
+
+
+def _bez_dowiazan(korzen: Path, sciezka: Path) -> bool:
+    """Czy żaden katalog na drodze od `korzen` do `sciezka` (bez niej samej) nie jest dowiązaniem; katalog konfiguracji należy do konta asystenta."""
+    biezacy = korzen
+    for czesc in sciezka.relative_to(korzen).parts[:-1]:
+        biezacy = biezacy / czesc
+        if biezacy.is_symlink():
+            return False
+    return not korzen.is_symlink()
+
+
+def usun_sesje_cli(konfiguracja: Path, projekt: str, sesja: str) -> int:
+    """Usuwa od razu (bez kosza) transkrypt i pliki sesji Code CLI: zawierają niezamaskowane wyniki poleceń, a właściciel usuwa rozmowę świadomie.
+
+    Usuwane są tylko wpisy nazwane identyfikatorem sesji w znanych katalogach; dowiązanie jest usuwane jako dowiązanie, a katalog po drodze
+    będący dowiązaniem przerywa usuwanie tego wpisu (konto asystenta mogłoby nim wskazać inne miejsce). Zwraca liczbę usuniętych wpisów."""
+    if not WZOR_SESJI.match(sesja):
+        return 0
+    kandydaci = [konfiguracja / "projects" / projekt / f"{sesja}.jsonl", konfiguracja / "projects" / projekt / sesja, konfiguracja / "session-env" / sesja,
+                 konfiguracja / "file-history" / sesja]
+    katalog_zadan = konfiguracja / "todos"
+    if katalog_zadan.is_dir() and not katalog_zadan.is_symlink():
+        kandydaci += sorted(katalog_zadan.glob(f"{sesja}*.json"))
+    usuniete = 0
+    for sciezka in kandydaci:
+        if not os.path.lexists(sciezka):
+            continue
+        if not _bez_dowiazan(konfiguracja, sciezka):
+            dziennik.ostrzezenie(f"asystent: pominięto usuwanie {sciezka}, bo w ścieżce jest dowiązanie")
+            continue
+        try:
+            if sciezka.is_dir() and not sciezka.is_symlink():
+                shutil.rmtree(sciezka)
+            else:
+                sciezka.unlink()
+            usuniete += 1
+        except OSError as blad:
+            dziennik.blad_zrodla("asystent-sesja", blad)
+    return usuniete
 
 
 class ZapisOdpowiedzi:

@@ -29,7 +29,11 @@ from typing import Any
 from .akcje import AKCJE, WALIDATORY_CELU
 from .asystent_mowa import MAKS_NAGRANIA_B, MAKS_TEKSTU_MOWY, MowaAsystenta
 from .asystent_polecenia import liczba_polecen, opis_kroku, polecenie_zmienia, serwer_polecenia
-from .asystent_rozmowy import MAKS_WIADOMOSCI_W_ROZMOWIE, PLIK_ROZMOW, ZapisOdpowiedzi, oczysc_wiadomosc, przeterminowana, tresc_pliku, wczytaj_rozmowy, wiadomosc_pytania, zapisz_rozmowy
+from .asystent_proces import NAZWA_PROJEKTU_CLI
+from .asystent_rozmowy import (
+    MAKS_WIADOMOSCI_W_ROZMOWIE, PLIK_ROZMOW, WZOR_SESJI, ZapisOdpowiedzi, oczysc_wiadomosc, opis_rozmowy, przeterminowana, tresc_pliku, usun_sesje_cli, wczytaj_rozmowy, wiadomosc_pytania,
+)
+from .asystent_ustawienia import DOMYSLNE, Instrukcja, PlikUstawien, UstawieniaWlasciciela, zakresy, zapisz_atomowo
 from .asystent_zalaczniki import MAKS_ZALACZNIKOW_W_PYTANIU, WZOR_NAZWY_ZALACZNIKA, Zalaczniki
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN, polecenie_systemowe
@@ -42,7 +46,9 @@ from .uwierzytelnianie import BladAkcji
 MAKS_PYTANIA = 4000
 MAKS_TEKSTU_EKRANU = 14000
 LIMITY_POL_EKRANU = {"trasa": 300, "tytul": 200, "zaznaczenie": 1000, "okno": 3000}
-MAKS_ROZMOW = 8
+MAKS_ROZMOW = DOMYSLNE.maks_rozmow
+# Wczytanie pliku rozmów nie ucina ich liczby: nadmiar zapomina zapis (razem z załącznikami i sesją Code CLI), a nie odczyt.
+MAKS_ROZMOW_W_PLIKU = 1000
 MAKS_PROPOZYCJI = 3
 MAKS_POWODU = 300
 MAKS_KROKOW_NARZEDZI_W_OPISIE = 140
@@ -76,6 +82,8 @@ WZORZEC_BRAKU_SESJI = "no conversation found"
 NARZEDZIE_URUCHOM_PROGRAM = "mcp__danaco-programy__uruchom"
 ZASOBY_ASYSTENTA = Path(__file__).resolve().parent.parent / "asystent"
 KONFIGURACJA_CLI = ZASOBY_ASYSTENTA / "konfiguracja-cli"
+INSTRUKCJA_DOMYSLNA = ZASOBY_ASYSTENTA / "instrukcja.txt"
+PLIK_USTAWIEN_CLI = "ustawienia-cli.json"
 OPISY_NAPRAW = {
     "zakoncz-proces": '{"pid": liczba, "start": "tekst z pola start procesu w stanie"} — zakończenie procesu',
     "restart-uslugi": '{"jednostka": "nazwa.service"} — ponowne uruchomienie usługi',
@@ -226,24 +234,18 @@ def opis_serwerow(ustawienia: Ustawienia) -> str:
 
 
 def szablon_instrukcji(ustawienia: Ustawienia) -> str:
-    """Instrukcja systemowa edytowana przez właściciela: plik w danych asystenta powstaje z instrukcji domyślnej przy pierwszej rozmowie, wydanie programu go nie nadpisuje,
-    a zmiana działa od następnej rozmowy. Pusty albo nieczytelny plik zastępuje instrukcja domyślna z programu."""
-    domyslna = (ZASOBY_ASYSTENTA / "instrukcja.txt").read_text(encoding="utf-8")
-    plik = ustawienia.katalog_danych_asystenta / "instrukcja.txt"
+    """Instrukcja systemowa edytowana przez właściciela (w oknie „Ustawienia asystenta” albo w pliku): plik w danych asystenta powstaje z instrukcji domyślnej
+    przy pierwszej rozmowie, wydanie programu go nie nadpisuje, a zmiana działa od następnej rozmowy. Pusty albo nieczytelny plik zastępuje instrukcja domyślna z programu."""
+    plik_instrukcji = Instrukcja(lambda: ustawienia.katalog_danych_asystenta, INSTRUKCJA_DOMYSLNA, time.time)
+    plik = plik_instrukcji.plik()
     if not plik.exists():
+        domyslna = plik_instrukcji.domyslna()
         try:
-            plik.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
-            plik.write_text(domyslna, encoding="utf-8")
-            os.chmod(plik, 0o644)
+            zapisz_atomowo(plik, domyslna.encode("utf-8"), 0o644)
         except OSError as blad:
             dziennik.blad_zrodla("asystent-instrukcja", blad)
         return domyslna
-    try:
-        tekst = plik.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as blad:
-        dziennik.blad_zrodla("asystent-instrukcja", blad)
-        return domyslna
-    return tekst if tekst.strip() else domyslna
+    return plik_instrukcji.obecna()
 
 
 def instrukcja(plik_stanu: Path, ustawienia: Ustawienia) -> str:
@@ -620,7 +622,9 @@ class Asystent:
         self._przerwy: dict[str, float] = {}
         self._limity: dict[str, dict[str, Any]] = {}
         self._ostatnie_konto: str | None = None
-        self.mowa = MowaAsystenta(ustawienia, self.dostepnosc, self._katalog_roboczy_asystenta, uruchom, fabryka_klienta_google)
+        self._plik_ustawien = PlikUstawien(lambda: self.ustawienia().katalog_danych_asystenta)
+        self.instrukcja_wlasciciela = Instrukcja(lambda: self.ustawienia().katalog_danych_asystenta, INSTRUKCJA_DOMYSLNA, zegar)
+        self.mowa = MowaAsystenta(ustawienia, self.dostepnosc, self._katalog_roboczy_asystenta, uruchom, fabryka_klienta_google, self.ustawienia_wlasciciela)
 
     # --- dostępność i stan dla strony ----------------------------------------------------------------
 
@@ -646,7 +650,7 @@ class Asystent:
             aktywny = self._aktywny is not None
         return {
             "ok": True, "dostepny": dostepny, "powod": powod, "aktywny": aktywny, "model": u.asystent.model, "konta": konta,
-            "ostatnie_konto": self._ostatnie_konto, "mowa": self.mowa.mozliwosci(),
+            "ostatnie_konto": self._ostatnie_konto, "mowa": self.mowa.mozliwosci(), "ustawienia": self.ustawienia_wlasciciela().slownik(),
             "limity": {"pytanie": MAKS_PYTANIA, "tekst_ekranu": MAKS_TEKSTU_EKRANU, "nagranie_b": MAKS_NAGRANIA_B, "tekst_mowy": MAKS_TEKSTU_MOWY},
         }
 
@@ -712,17 +716,17 @@ class Asystent:
         """Rozmowy zapisane przed restartem usługi, wczytywane przy pierwszym użyciu; wołać pod blokadą."""
         if not self._rozmowy_wczytane:
             self._rozmowy_wczytane = True
-            self._rozmowy = wczytaj_rozmowy(self._plik_rozmow(), self._zegar(), MAKS_ROZMOW, WZOR_ROZMOWY)
+            self._rozmowy = wczytaj_rozmowy(self._plik_rozmow(), self._zegar(), MAKS_ROZMOW_W_PLIKU, WZOR_ROZMOWY, self._wiek_rozmowy_s())
+
+    def _wiek_rozmowy_s(self) -> float:
+        return self.ustawienia_wlasciciela().retencja_dni * 86400
 
     def _rozmowa_lub_nowa(self, identyfikator: str | None) -> str:
-        """Identyfikator istniejącej rozmowy albo nowej (najstarsza ponad limit jest zapominana razem ze swoimi załącznikami); wołać pod blokadą."""
+        """Identyfikator istniejącej rozmowy albo nowej; nadmiar ponad limit zapomina najbliższy zapis (`zapisz_rozmowy`). Wołać pod blokadą."""
         self._wczytaj_rozmowy()
         if identyfikator not in self._rozmowy:
             identyfikator = secrets.token_hex(8)
             self._rozmowy[identyfikator] = {"sesja": str(uuid.uuid4()), "rozpoczeta": False, "zmieniona": self._zegar(), "wiadomosci": []}
-            while len(self._rozmowy) > MAKS_ROZMOW:
-                zapomniana, _ = self._rozmowy.popitem(last=False)
-                self._zalaczniki().usun_rozmowe(zapomniana)
         self._rozmowy[identyfikator]["zmieniona"] = self._zegar()
         self._rozmowy.move_to_end(identyfikator)
         return identyfikator
@@ -732,7 +736,7 @@ class Asystent:
         with self._blokada:
             self._wczytaj_rozmowy()
             stan = self._rozmowy.get(identyfikator)
-            if stan is None or przeterminowana(stan, self._zegar()):
+            if stan is None or przeterminowana(stan, self._zegar(), self._wiek_rozmowy_s()):
                 return None
             return [w for w in (oczysc_wiadomosc(d) for d in stan["wiadomosci"]) if w is not None]
 
@@ -745,22 +749,94 @@ class Asystent:
             stan["zmieniona"] = self._zegar()
         self.zapisz_rozmowy()
 
+    def _zapomnij_nadmiarowe(self) -> list[tuple[str, str]]:
+        """Usuwa z mapy rozmowy starsze niż okres przechowywania i najstarsze ponad limit; nigdy rozmowy, w której asystent właśnie odpowiada,
+        ani ostatnio użytej (właśnie założonej). Zwraca pary (rozmowa, sesja) do usunięcia z dysku. Wołać pod blokadą."""
+        wlasciciel = self.ustawienia_wlasciciela()
+        teraz = self._zegar()
+        aktywna = self._aktywny.rozmowa if self._aktywny is not None else None
+        zapomniane = [i for i, stan in self._rozmowy.items() if i != aktywna and przeterminowana(stan, teraz, wlasciciel.retencja_dni * 86400)]
+        nadmiar = len(self._rozmowy) - len(zapomniane) - wlasciciel.maks_rozmow
+        if nadmiar > 0:
+            kandydaci = [i for i in list(self._rozmowy)[:-1] if i != aktywna and i not in zapomniane]
+            zapomniane += kandydaci[:nadmiar]
+        return [(identyfikator, self._rozmowy.pop(identyfikator)["sesja"]) for identyfikator in zapomniane]
+
+    def _usun_slady_rozmow(self, rozmowy: list[tuple[str, str]]) -> None:
+        """Załączniki (tmpfs) i sesje Code CLI rozmów usuniętych albo zapomnianych; wołać bez blokady."""
+        konfiguracja = self.ustawienia().katalog_danych_asystenta / "konfiguracja"
+        for identyfikator, sesja in rozmowy:
+            self._zalaczniki().usun_rozmowe(identyfikator)
+            usun_sesje_cli(konfiguracja, NAZWA_PROJEKTU_CLI, sesja)
+
     def zapisz_rozmowy(self) -> None:
-        """Zapisuje mapę rozmów bez przeterminowanych (ich załączniki też znikają); błąd zapisu trafia do dziennika i nie przerywa odpowiedzi."""
+        """Zapisuje mapę rozmów bez przeterminowanych i nadmiarowych (ich załączniki i sesje Code CLI też znikają); błąd zapisu trafia do dziennika i nie przerywa odpowiedzi."""
         with self._blokada_zapisu:
             with self._blokada:
                 self._wczytaj_rozmowy()
-                teraz = self._zegar()
-                stare = [i for i, stan in self._rozmowy.items() if przeterminowana(stan, teraz)]
-                for identyfikator in stare:
-                    del self._rozmowy[identyfikator]
+                zapomniane = self._zapomnij_nadmiarowe()
                 tresc = tresc_pliku(self._rozmowy)
-            for identyfikator in stare:
-                self._zalaczniki().usun_rozmowe(identyfikator)
+            self._usun_slady_rozmow(zapomniane)
             try:
-                zapisz_rozmowy(self._plik_rozmow(), tresc)
+                zapisz_atomowo(self._plik_rozmow(), tresc)
             except OSError as blad:
                 dziennik.blad_zrodla("asystent-rozmowy", blad)
+
+    # --- ustawienia właściciela i lista rozmów (okno „Ustawienia asystenta”) -------------------------------
+
+    def ustawienia_wlasciciela(self) -> UstawieniaWlasciciela:
+        return self._plik_ustawien.wczytaj()
+
+    def widok_ustawien(self) -> dict[str, Any]:
+        """Ustawienia z zakresami i podgląd modelu (zmieniany w konfiguracji Code CLI, nie w oknie)."""
+        u = self.ustawienia().asystent
+        return {"ustawienia": self.ustawienia_wlasciciela().slownik(), "domyslne": DOMYSLNE.slownik(), "zakresy": zakresy(),
+                "model": {"model": u.model, "wysilek": u.wysilek, "limit_czasu_s": u.limit_czasu_s, "maks_krokow": u.maks_krokow, "konto": u.uzytkownik}}
+
+    def zmien_ustawienia(self, zmiany: Any) -> tuple[UstawieniaWlasciciela, dict[str, Any]]:
+        """Zapis zmian; skrócony okres przechowywania albo mniejszy limit rozmów działa od razu (zapomniane rozmowy znikają razem z sesjami)."""
+        nowe, roznice = self._plik_ustawien.zmien(zmiany)
+        if {"retencja_dni", "maks_rozmow"} & set(roznice):
+            self.zapisz_rozmowy()
+        return nowe, roznice
+
+    def lista_rozmow(self) -> list[dict[str, Any]]:
+        """Zapamiętane rozmowy od najnowszej: czas ostatniej zmiany, pierwsze pytanie i liczba wiadomości."""
+        with self._blokada:
+            self._wczytaj_rozmowy()
+            teraz, wiek = self._zegar(), self._wiek_rozmowy_s()
+            aktywna = self._aktywny.rozmowa if self._aktywny is not None else None
+            return [opis_rozmowy(i, stan, i == aktywna) for i, stan in reversed(self._rozmowy.items()) if not przeterminowana(stan, teraz, wiek)]
+
+    def usun_rozmowe(self, identyfikator: str) -> None:
+        """Usuwa jedną rozmowę: historię, sesję Code CLI (pamięć modelu) i załączniki. Rozmowy, w której asystent właśnie odpowiada, nie da się usunąć:
+        proces Code CLI pisze wtedy jej transkrypt, a odpowiedź dopisałaby się do historii po usunięciu."""
+        with self._blokada:
+            self._wczytaj_rozmowy()
+            if self._aktywny is not None and self._aktywny.rozmowa == identyfikator:
+                raise BladAkcji("rozmowa-trwa", "Asystent odpowiada teraz w tej rozmowie. Zatrzymaj odpowiedź albo poczekaj, aż się skończy, i usuń rozmowę ponownie.")
+            stan = self._rozmowy.pop(identyfikator, None)
+        if stan is None:
+            raise BladAkcji("rozmowa-nieznana", "Tej rozmowy już nie ma na serwerze. Odśwież listę rozmów.")
+        self.zapisz_rozmowy()
+        self._usun_slady_rozmow([(identyfikator, stan["sesja"])])
+
+    def usun_wszystkie_rozmowy(self) -> int:
+        """Usuwa wszystkie rozmowy i wszystkie sesje Code CLI asystenta (także te po rozmowach zapomnianych wcześniej); zwraca liczbę rozmów."""
+        with self._blokada:
+            self._wczytaj_rozmowy()
+            if self._aktywny is not None:
+                raise BladAkcji("rozmowa-trwa", "Asystent odpowiada teraz na pytanie. Zatrzymaj odpowiedź albo poczekaj, aż się skończy, i usuń rozmowy ponownie.")
+            usuniete = [(identyfikator, stan["sesja"]) for identyfikator, stan in self._rozmowy.items()]
+            self._rozmowy.clear()
+        self.zapisz_rozmowy()
+        self._usun_slady_rozmow(usuniete)
+        katalog_sesji = self.ustawienia().katalog_danych_asystenta / "konfiguracja" / "projects" / NAZWA_PROJEKTU_CLI
+        if katalog_sesji.is_dir() and not katalog_sesji.is_symlink():
+            pozostale = {p.name.removesuffix(".jsonl") for p in katalog_sesji.iterdir()} - {sesja for _, sesja in usuniete}
+            for sesja in sorted(s for s in pozostale if WZOR_SESJI.match(s)):
+                usun_sesje_cli(katalog_sesji.parent.parent, NAZWA_PROJEKTU_CLI, sesja)
+        return len(usuniete)
 
     def rozpocznij(self, zapytanie: Zapytanie) -> Przebieg:
         dostepny, powod = self.dostepnosc()
@@ -830,12 +906,13 @@ class Asystent:
         self._zapisz(plik_stanu, _stan_dla_asystenta(stan), u.uzytkownik, 0o640)
         self._zapisz(katalog / "instrukcja.txt", instrukcja(plik_stanu, ustawienia), u.uzytkownik, 0o640)
         mcp = self._zapisz_mcp(katalog, u)
+        ustawienia_cli = self._zapisz_ustawienia_cli(katalog, u)
         dane = self.przygotuj_dane(ustawienia)
         skrot = skrot_stanu(_dane_stanu(stan), zapytanie.ekran.get("trasa"))
         zalaczniki = self._zalaczniki().sciezki(rozmowa, zapytanie.zalaczniki)
         parametry = {
             "katalog_roboczy": str(katalog), "konfiguracja": str(dane["konfiguracja"]), "claude": str(u.claude), "model": u.model, "wysilek": u.wysilek, "maks_krokow": u.maks_krokow,
-            "instrukcja": str(katalog / "instrukcja.txt"), "ustawienia": str(KONFIGURACJA_CLI / "ustawienia.json"), "zmienne": str(KONFIGURACJA_CLI / "zmienne.txt"), "mcp": str(mcp) if mcp else None,
+            "instrukcja": str(katalog / "instrukcja.txt"), "ustawienia": str(ustawienia_cli), "zmienne": str(KONFIGURACJA_CLI / "zmienne.txt"), "mcp": str(mcp) if mcp else None,
             "sesja": stan_rozmowy["sesja"], "wznow": bool(stan_rozmowy["rozpoczeta"]), "prompt": tresc_dla_modelu(zapytanie, skrot, zalaczniki),
         }
         return parametry, str(katalog)
@@ -856,6 +933,15 @@ class Asystent:
             os.chown(uklad["konfiguracja"], konto.pw_uid, konto.pw_gid)
         os.chmod(uklad["konfiguracja"], 0o700)
         return uklad
+
+    def _zapisz_ustawienia_cli(self, katalog: Path, u: UstawieniaAsystenta) -> Path:
+        """Plik `--settings` procesu: profil asystenta z `konfiguracja-cli/ustawienia.json` i czas pamięci modelu z ustawień właściciela
+        (`cleanupPeriodDays`: po tylu dniach bez użycia Code CLI usuwa transkrypt sesji przy starcie)."""
+        dane = json.loads((KONFIGURACJA_CLI / "ustawienia.json").read_text(encoding="utf-8"))
+        dane["cleanupPeriodDays"] = self.ustawienia_wlasciciela().pamiec_modelu_dni
+        plik = katalog / PLIK_USTAWIEN_CLI
+        self._zapisz(plik, json.dumps(dane, ensure_ascii=False, indent=2) + "\n", u.uzytkownik, 0o640)
+        return plik
 
     def _zapisz_mcp(self, katalog: Path, u: UstawieniaAsystenta) -> Path | None:
         """Konfiguracja serwera MCP katalogu programów Danaco (`danaco-programy`); bez skryptu serwera asystent pracuje bez katalogu."""
