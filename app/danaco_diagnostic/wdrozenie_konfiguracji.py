@@ -28,7 +28,7 @@ TRYBY = ("sprawdz", "wdroz")
 class Narzedzia:
     """Polecenia katalogu względem jego głównego katalogu. `obszar`: wdrożenie przyjmuje `--obszar <plik>`. Testy: `przedrostek_testow`
     to interpreter (jeśli jest), `skrypt_testow` skrypt katalogu (jeśli jest), nazwy wybranych testów dochodzą jako argumenty
-    w jednym uruchomieniu albo, przy `osobne_uruchomienia`, każda w osobnym; `komplet_bez_nazw` pomija nazwy, gdy wybrano wszystkie."""
+    w jednym uruchomieniu; `komplet_bez_nazw` pomija nazwy, gdy wybrano wszystkie."""
 
     wdrozenie: str
     argumenty_sprawdzenia: tuple[str, ...]
@@ -37,7 +37,6 @@ class Narzedzia:
     przedrostek_testow: tuple[str, ...]
     skrypt_testow: str | None
     nazwy_testow: tuple[str, ...]
-    osobne_uruchomienia: bool = False
     komplet_bez_nazw: bool = False
 
 
@@ -45,8 +44,6 @@ NARZEDZIA = {
     "danaco-serwer-config": Narzedzia(
         "deploy/danaco-config-wdroz", ("--sprawdz",), ("--wdroz",), True, (), "tests/danaco-config-testy",
         ("wykaz", "skladnia", "jednostki", "caddy", "zgodnosc", "proba", "sekrety", "stare-sciezki", "przeprowadzka", "opisy"), komplet_bez_nazw=True),
-    "danaco-claude-code-config": Narzedzia(
-        "deploy/deploy.sh", ("--sprawdz",), (), False, ("sh",), "tests/run-tests.sh", ("guards", "danaco-praca", "standards", "deploy"), osobne_uruchomienia=True),
     "danaco-code-cli-config": Narzedzia(
         "deploy/danaco-code-cli-wdroz", ("--sprawdz",), ("--wdroz",), False, ("/usr/bin/python3", "-m", "unittest"), None,
         ("tests.test_repository", "tests.test_deploy", "tests.test_skills")),
@@ -137,9 +134,7 @@ def testy(korzen: str, katalog: Any, nazwy: Any = None, limit_s: float = LIMIT_T
     podstawa = list(narzedzia.przedrostek_testow)
     if narzedzia.skrypt_testow is not None:
         podstawa.append(_skrypt(korzen, katalog, narzedzia.skrypt_testow))
-    if narzedzia.osobne_uruchomienia:
-        uruchomienia = [[*podstawa, n] for n in wybrane]
-    elif narzedzia.komplet_bez_nazw and wybrane == list(narzedzia.nazwy_testow):
+    if narzedzia.komplet_bez_nazw and wybrane == list(narzedzia.nazwy_testow):
         uruchomienia = [podstawa]
     else:
         uruchomienia = [[*podstawa, *wybrane]]

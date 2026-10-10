@@ -1298,7 +1298,7 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 
 ### Repozytorium konfiguracji (`/<serwer>/danaco-config`)
 Podgląd całych plików z różnicami gita, historia, edycja z zatwierdzeniem, cofnięcie i wdrożenie dla repozytorium konfiguracji, które każdy serwer ma
-w `/<serwer>/danaco-config` (jedno repozytorium z katalogami `danaco-serwer-config`, `danaco-claude-code-config`, `danaco-code-cli-config`). Interfejs strony nie
+w `/<serwer>/danaco-config` (jedno repozytorium z katalogami `danaco-serwer-config`, `danaco-code-cli-config` i `danaco-mcp-config`). Interfejs strony nie
 ma jeszcze zakładki (powstanie jako komponent na tym API); moduły: `git_repozytorium.py` (wspólne operacje git), `repozytorium_konfiguracji.py` (operacje),
 `kontrola_skladni.py`, `wdrozenie_konfiguracji.py`. Operacje działają jako root na wskazanym serwerze (`danaco-diagnostic pliki konfig-<operacja> -`), każdy serwer ma
 własne repozytorium. Wszystkie żądania: `POST`, JSON, wymagają sesji, pole `serwer`; ścieżki plików są względne wobec katalogu repozytorium
