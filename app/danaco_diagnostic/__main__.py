@@ -249,6 +249,7 @@ def main(argv: list[str] | None = None) -> int:
         # Proces asystenta nie wczytuje ustawień usługi i nie ma wglądu w katalog z tokenami.
         return asystent_proces.main()
     ustawienia = _wczytaj_ustawienia(argumenty.ustawienia)
+    kosz_wpisy.ustaw_podstawe_kosza(ustawienia.kosz_podstawa)
     return POLECENIA[argumenty.polecenie](ustawienia, argumenty)
 
 

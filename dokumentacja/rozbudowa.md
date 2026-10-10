@@ -1040,3 +1040,7 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
 - Scalenie wydania `scalenie-wydania-3` (P1 historia napraw, P2 usługi i dzienniki, P6 witryny-linki oraz `main` z etapem E5): rozmiar strony z pełnym
   stanem próbnym 1 757 874 B, limit w `test_strona.py` podniesiony z 1,75 do 1,8 MB. Docelowo rozmiar jednego pliku strony rozwiązuje etap 16 (komponenty w osobnych
   plikach); do tego czasu limit rośnie przy scaleniach tylko o przyrost wnoszony przez scalane paczki.
+- Kosz na danaco-server (10.10, po usunięciu wiązań /danaco-* z fstab w danaco-serwer-config 70d900d): nakładka rm tego serwera odwzorowuje
+  ścieżkę wpisu względem dysku (/danaco-server), a program liczył źródło od „/”, więc przywracanie trafiało do /danaco-user na dysku systemowym
+  (przedsionek padał na „katalog próbny kosza dosprzątany po teście”). Nowe ustawienie `kosz_podstawa` (domyślnie „/”, danaco-server „/danaco-server”),
+  ustawiane przy starcie procesu (`kosz_wpisy.ustaw_podstawe_kosza`); test `test_podstawa_kosza_wzgledem_dysku`.

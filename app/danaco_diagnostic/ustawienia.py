@@ -82,7 +82,7 @@ NAZWY_PEEROW_DOMYSLNE = {"10.77.0.1": "danaco-server", "10.77.0.2": "danaco-nexu
 KONTENERY_CHRONIONE_DOMYSLNE = ("*postgres*", "*mariadb*", "*mysql*", "*valkey*", "*redis*", "*stalwart*", "*caddy*", "*clamav*")
 POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
-    "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zapomniane", "progi",
+    "srodowiska_kod", "kosz", "kosz_podstawa", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione", "odwiedziny", "zarzadzanie_poczta", "asystent",
     "konfiguracje_claude",
@@ -347,6 +347,9 @@ class Ustawienia:
     haslo_modul: Path | None = None
     srodowiska_kod: Path | None = None
     kosz: Path = KOSZ_DOMYSLNY
+    # Ścieżka, względem której nakładka rm odwzorowuje położenie wpisu w koszu: na danaco-nexus „/” (pełna ścieżka),
+    # na danaco-server katalog dysku „/danaco-server” (wpis `danaco-user/a` pochodzi z `/danaco-server/danaco-user/a`).
+    kosz_podstawa: Path = Path("/")
     # Nakładka rm tego serwera, która przenosi do kosza (eksplorator plików usuwa tylko przez nią).
     rm_kosz: Path | None = None
     sesje: Path = SESJE_DOMYSLNE
@@ -1002,6 +1005,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         haslo_modul=_sciezka_lub_nic(dane, "haslo_modul", None),
         srodowiska_kod=_sciezka_lub_nic(dane, "srodowiska_kod", None),
         kosz=_sciezka(dane, "kosz", KOSZ_DOMYSLNY),
+        kosz_podstawa=_sciezka(dane, "kosz_podstawa", Path("/")),
         rm_kosz=_sciezka_lub_nic(dane, "rm_kosz", None),
         sesje=_sciezka(dane, "sesje", SESJE_DOMYSLNE),
         konfiguracje_claude=_wzorce_sciezek(dane, "konfiguracje_claude", KONFIGURACJE_CLAUDE_DOMYSLNE),
