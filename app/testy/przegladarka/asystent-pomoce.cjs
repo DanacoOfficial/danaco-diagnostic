@@ -100,7 +100,8 @@ async function otworz(przegladarka, opcje = {}) {
     else if (["error", "warning"].includes(m.type()) && !IGNOROWANE_BLEDY.test(m.text())) bledy.push(m.text());
   });
   strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
-  await strona.goto(plik("zywa.html", opcje.trasa || "#/"));
+  // opcje.przezHttp: strona z serwera próbnego (pochodzenie http) — moduł AudioWorklet z adresu blob: i powiadomienia wymagają pochodzenia, którego plik z dysku nie ma.
+  await strona.goto(opcje.przezHttp ? STUB + "/" + (opcje.trasa || "#/") : plik("zywa.html", opcje.trasa || "#/"));
   // Po wczytaniu przeglądarka zgłasza kursor w (0, 0), nad nagłówkiem; kursor wraca na margines, żeby panel nawigacji nie zasłaniał treści.
   await strona.mouse.move(4, 300);
   if (opcje.bezSesji) await strona.locator("#logowanie").waitFor({ state: "visible", timeout: 15000 });

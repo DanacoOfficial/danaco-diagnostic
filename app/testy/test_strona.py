@@ -18,7 +18,7 @@ from .stan_probny import stan_zbiorczy
 
 SZABLON = Path(__file__).resolve().parents[1] / "szablon" / "index.html"
 ZASOBY = SZABLON.parent / "zasoby"
-LIMIT_ROZMIARU_B = 1_550_000
+LIMIT_ROZMIARU_B = 1_600_000
 STAN_PROBNY = {
     "wersja_kontraktu": 1,
     "wygenerowano": "2026-10-03T15:00:00Z",
@@ -108,8 +108,8 @@ class TestGenerowania(unittest.TestCase):
         terminal = (SZABLON.parent / "terminal" / "terminal.js").read_bytes().decode("utf-8")
         polityka = re.search(r'id="polityka-tresci" content="([^"]*)"', wygeneruj(STAN_PROBNY, SZABLON)).group(1)
         skrypty = re.search(r"script-src ([^;]*)", polityka).group(1).split(" ")
-        self.assertEqual(len(skrypty), 3)
-        self.assertEqual(skrypty[1:], [_skrot(edytor), _skrot(terminal)])
+        self.assertEqual(len(skrypty), 4)
+        self.assertEqual(skrypty[1:], [_skrot(edytor), _skrot(terminal), "blob:"])
         self.assertNotIn("unsafe-inline", polityka)
         self.assertNotIn("unsafe-eval", polityka)
 
@@ -138,7 +138,15 @@ class TestGenerowania(unittest.TestCase):
             szablon.write_text(SZABLON.read_text(encoding="utf-8"), encoding="utf-8")
             shutil.copytree(ZASOBY, Path(tmp) / "zasoby")
             polityka = re.search(r'id="polityka-tresci" content="([^"]*)"', wygeneruj(STAN_PROBNY, szablon)).group(1)
-        self.assertEqual(len(re.search(r"script-src ([^;]*)", polityka).group(1).split(" ")), 1)
+        self.assertEqual(re.search(r"script-src ([^;]*)", polityka).group(1).split(" ")[1:], ["blob:"])
+
+    def test_jedynym_zrodlem_skryptow_poza_skrotami_jest_blob_dla_modulu_dzwieku(self) -> None:
+        polityka = zbuduj_polityke(["http://127.0.0.1:9180"], "'sha256-a'", "'sha256-b'")
+        skrypty = re.search(r"script-src ([^;]*)", polityka).group(1).split(" ")
+        self.assertEqual([s for s in skrypty if not s.startswith("'sha256-")], ["blob:"])
+        self.assertNotIn("'self'", skrypty)
+        self.assertNotIn("data:", skrypty)
+        self.assertIn("worker-src 'self';", polityka)
 
     def test_niepoprawne_adresy_nie_trafiaja_do_polityki(self) -> None:
         polityka = zbuduj_polityke(["http://ok.example:8960", "http://zly'; script-src *", "javascript:alert(1)", 5, "http://[fd00::1]:8960"], "'sha256-a'", "'sha256-b'")

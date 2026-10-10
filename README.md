@@ -98,6 +98,14 @@ nie katalog projektu); nikt go nie czyści. Instalator usuwa dawną regułę tmp
      pytanie). Głos użytkownika w czasie czytania (180 ms wyraźnie głośniej niż echo) tylko wycisza czytanie i od razu nagrywa nowe pytanie; trwająca praca
      (np. naprawa) nie jest przerywana, a nowe pytanie czeka na jej koniec (przycisk „Zatrzymaj” przerywa pracę jawnie). Bez rozpoznawania mowy na serwerze
      zostaje sam tekst. `speechSynthesis` przeglądarki nie jest używany.
+   - Pasek na wierzchu (Edge i Chrome na komputerze): przycisk w nagłówku okna głosowego, pozycja menu „+” paska albo Ctrl+Alt+P otwiera małe
+     okno zawsze na wierzchu (Document Picture-in-Picture) ze stanem rozmowy, czytanym zdaniem i przyciskami: rozmowa, wyciszenie, przerwanie
+     czytania, powrót do karty programu. Okno można ustawić np. nad paskiem zadań Windows; przeglądarka pamięta jego położenie i rozmiar.
+     Zamknięcie okna nie kończy rozmowy. Przy przejściu na inną kartę w trakcie rozmowy Chrome i Edge mogą otworzyć je same (ustawienie witryny
+     „Automatyczny obraz w obrazie”); przy przejściu do innego programu trzeba je otworzyć przyciskiem albo skrótem. Rozmowa działa też w tle:
+     wykrywanie mowy liczy wątek dźwięku przeglądarki (AudioWorklet), więc nie zwalnia w karcie w tle. W przeglądarce bez tego okna (Firefox,
+     telefon) przycisk jest nieaktywny z wyjaśnieniem, a stan rozmowy w tle pokazuje ciche powiadomienie systemowe, jeśli strona ma już zgodę na
+     powiadomienia (o zgodę nie pyta). Rozmową sterują też systemowe kontrolki multimediów (mikrofon, rozłączenie, pauza przerywa czytanie).
    - Załączniki: obrazy (PNG, JPEG, GIF, WebP do 5 MB) i pliki tekstowe UTF-8 do 1 MB (najwyżej 5 w pytaniu, 20 w rozmowie); asystent czyta
      je narzędziem Read.
    Z każdym pytaniem asystent dostaje opis ekranu: adres widoku, tytuł, tekst widoku, zaznaczenie i otwarte okno (hasła i tokeny

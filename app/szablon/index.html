@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" id="polityka-tresci" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; media-src blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" id="polityka-tresci" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; media-src blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light">
@@ -1356,6 +1356,48 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
   .asystent-wskaznik { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
   .asystent-pasek-przycisk[aria-pressed="true"], .asystent-pasek-przycisk[data-asystent-wyslij-pasek], .asystent-sterowanie .przycisk-ikona[aria-pressed="true"] { background: Highlight; border-color: Highlight; color: HighlightText; forced-color-adjust: none; }
 }
+/* ---------- Pasek na wierzchu: okno rozmowy głosowej zawsze na wierzchu (Document Picture-in-Picture), przedrostek „pasek-wierzch-” ----------
+   Okno dostaje kopię tego arkusza (ten sam element, więc ten sam skrót w polityce treści); reguły bloku dotyczą wyłącznie tego okna i przycisków, które je otwierają. */
+.pasek-wierzch-dokument {
+  --pasek-wierzch-tekst-2: color-mix(in srgb, var(--przycisk-tekst) 76%, var(--granat));
+  --pasek-wierzch-najechany: color-mix(in srgb, var(--przycisk-tekst) 16%, transparent);
+  --pasek-wierzch-linia: color-mix(in srgb, var(--przycisk-tekst) 28%, transparent);
+  display: flex; min-height: 100vh; margin: 0; overflow: hidden; background: var(--granat); color: var(--przycisk-tekst); font: 400 0.875rem/1.35 var(--kroj-tresci);
+}
+.pasek-wierzch { display: flex; align-items: center; gap: 4px; flex: 1 1 auto; min-width: 0; padding: 6px 8px; }
+.pasek-wierzch-wskaznik { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin-right: 4px; border-radius: 50%; background: var(--granat-2); }
+.pasek-wierzch-wskaznik .ikona { width: 20px; height: 20px; }
+.pasek-wierzch-teksty { display: grid; gap: 1px; flex: 1 1 auto; min-width: 0; }
+.pasek-wierzch-stan { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 0.875rem/1.3 var(--kroj-tresci); }
+.pasek-wierzch-zdanie { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--pasek-wierzch-tekst-2); font-size: 0.8125rem; line-height: 1.35; }
+.pasek-wierzch-przycisk {
+  display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer;
+}
+.pasek-wierzch-przycisk:hover { background: var(--pasek-wierzch-najechany); }
+.pasek-wierzch-przycisk:focus-visible { outline: 2px solid var(--brand-yellow); outline-offset: 1px; }
+.pasek-wierzch-przycisk[aria-pressed="true"] { background: var(--krytyczne-wyp); }
+.pasek-wierzch-przycisk[data-pasek-wierzch-wycisz][aria-pressed="true"] { background: var(--uwaga-wyp); }
+.pasek-wierzch-przycisk[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.pasek-wierzch-przycisk .ikona { width: 20px; height: 20px; }
+.pasek-wierzch-linia { flex: none; width: 1px; height: 22px; margin-inline: 2px; background: var(--pasek-wierzch-linia); }
+/* Zbyt długie zdanie przewija się tam i z powrotem; przy ograniczonym ruchu zostaje ucięte wielokropkiem, a całe jest w podpowiedzi. */
+@media (prefers-reduced-motion: no-preference) {
+  .pasek-wierzch-zdanie[data-przewijane] { text-overflow: clip; }
+  .pasek-wierzch-zdanie[data-przewijane] .pasek-wierzch-zdanie-tekst { display: inline-block; animation: pasek-wierzch-przewijanie var(--pasek-wierzch-czas, 8s) linear 1s infinite alternate; }
+  .pasek-wierzch-przycisk { transition: background-color var(--czas-krotki); }
+}
+@keyframes pasek-wierzch-przewijanie { to { transform: translateX(var(--pasek-wierzch-przesuniecie, 0px)); } }
+/* Wąskie okno: najpierw znika zdanie, potem wskaźnik stanu; przyciski zostają zawsze. */
+@media (max-width: 340px) {
+  .pasek-wierzch-zdanie { display: none; }
+}
+@media (max-width: 260px) {
+  .pasek-wierzch-wskaznik, .pasek-wierzch-teksty { display: none; }
+}
+@media (forced-colors: active) {
+  .pasek-wierzch-przycisk[aria-pressed="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .pasek-wierzch-linia { background: CanvasText; }
+}
 </style>
 </head>
 <body>
@@ -1393,6 +1435,7 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
     <symbol id="i-zaznaczenie" viewBox="0 0 16 16"><path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h5.5M11 10.5v3.5M9.6 10.5h2.8M9.6 14h2.8"/></symbol>
     <symbol id="i-przesun" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12M6.2 3.8L8 2l1.8 1.8M6.2 12.2L8 14l1.8-1.8M3.8 6.2L2 8l1.8 1.8M12.2 6.2L14 8l-1.8 1.8"/></symbol>
     <symbol id="i-fala" viewBox="0 0 16 16"><path d="M2 7v2M5 4.5v7M8 2.5v11M11 4.5v7M14 7v2"/></symbol>
+    <symbol id="i-na-wierzchu" viewBox="0 0 16 16"><rect x="1.8" y="5.4" width="9" height="8.4" rx="1.2"/><rect x="6.4" y="2.2" width="7.8" height="5.6" rx="1"/></symbol>
     <symbol id="i-przypnij" viewBox="0 0 16 16"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="1.2"/><rect x="8.4" y="8.4" width="3.8" height="3.8" rx=".6"/></symbol>
     <symbol id="i-serwer" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="4.2" rx="1"/><rect x="2" y="9.3" width="12" height="4.2" rx="1"/><path d="M4.6 4.6h.01M4.6 11.4h.01"/></symbol>
   </defs>
@@ -7544,7 +7587,8 @@ function trescPomocy(rozdzial) {
       h("li", null, "Alt+strzałka w lewo (wstecz przeglądarki) wraca do poprzedniej strony z tym samym przewinięciem i filtrami."),
       h("li", null, "W górnym pasku strzałka w dół na temacie otwiera panel ze wszystkimi stronami, a Enter przechodzi do głównej strony tematu. Przycisk z trzema kreskami też otwiera panel, a Tab przechodzi po jego pozycjach."),
       h("li", null, "Znak zapytania (?) otwiera tę pomoc, a Esc zamyka okno, panel stron albo podpowiedź."),
-      h("li", null, "Ctrl+Shift+Spacja włącza i kończy rozmowę głosową z asystentem (zwinięty asystent otwiera okno głosowe), a Ctrl+Alt+Spacja w trakcie rozmowy wycisza mikrofon i włącza go z powrotem. Esc w czasie czytania odpowiedzi przerywa czytanie, a rozmowa trwa dalej. Skróty działają też w polu pytania, ale nie w terminalu, bo te klawisze trafiają tam do powłoki; w edytorze plików Esc nie przerywa czytania."))],
+      h("li", null, "Ctrl+Shift+Spacja włącza i kończy rozmowę głosową z asystentem (zwinięty asystent otwiera okno głosowe), a Ctrl+Alt+Spacja w trakcie rozmowy wycisza mikrofon i włącza go z powrotem. Esc w czasie czytania odpowiedzi przerywa czytanie, a rozmowa trwa dalej. Skróty działają też w polu pytania, ale nie w terminalu, bo te klawisze trafiają tam do powłoki; w edytorze plików Esc nie przerywa czytania."),
+      h("li", null, "Ctrl+Alt+P otwiera i zamyka pasek na wierzchu: małe okno rozmowy głosowej, które zostaje nad innymi programami (Edge i Chrome na komputerze). W pasku działają te same skróty rozmowy, a przycisk ze strzałką wraca do karty programu."))],
   };
   const lista = rozdzial ? ROZDZIALY_POMOCY.filter((r) => r.id === rozdzial) : ROZDZIALY_POMOCY;
   return lista.map((r) => blok({ klucz: "pomoc-" + r.id, tytul: r.tytul, klasaTytulu: "k-h2" }, h("div", { klasa: "pomoc-tresc" }, czesci[r.id])));
@@ -7695,7 +7739,7 @@ function czynnoscBlokujacaPrzeladowanie() {
   if (edycjaNiezapisana() || document.querySelector("dialog[open]")) return true;
   if (app.pliki.wysylanie || app.pliki.zajete || app.kosz.zajete || app.edycja.zapisywanie || app.profil.zajete || app.telefon.zajete || app.serwery.zajete || app.poczta.zajete || app.logowanieTrwa) return true;
   for (const ts of TERMINALE.mapa.values()) if (!ts.zakonczony && !ts.usuniety) return true;
-  if (ASYST.trwa || ASYST.glos.faza || ASYST.glos.aktywna || ASYST.mowca || ASYST.dyktowanie.stan !== "bezczynne" || (ASYST.audio && !ASYST.audio.paused && !ASYST.audio.ended)) return true;
+  if (ASYST.trwa || ASYST.glos.faza || ASYST.glos.aktywna || PASEK_WIERZCH.okno || ASYST.mowca || ASYST.dyktowanie.stan !== "bezczynne" || (ASYST.audio && !ASYST.audio.paused && !ASYST.audio.ended)) return true;
   // Rozmowa i załączniki żyją tylko w pamięci strony; pasek (rozwinięty lub zwinięty) rozmowy nie pokazuje, więc wtedy blokuje tylko niewysłane pytanie.
   if (ASYST.zalaczniki.length || (ASYST.wiadomosci.length && asystWidok() !== "pasek")) return true;
   if (["asystent-pole", "asystent-pole-pasek"].some((nazwa) => { const p = document.getElementById(nazwa); return p && p.value.trim(); })) return true;
@@ -14612,7 +14656,7 @@ const ASYST = {
   ostatnieDrukowanePytanie: null,
   zalaczniki: [],
   menuPole: null,
-  glos: { faza: null, aktywna: false, wyciszony: false, startZAdresu: false, czekaNaGest: false, strumien: null, kontekst: null, analizator: null, nagrywarka: null, kawalki: [], zegar: 0, prog: 0.01, odTa: 0, ostatniGlos: 0, poczatekMowy: 0, startNagrania: 0, rozpoznawanie: null },
+  glos: { faza: null, aktywna: false, wyciszony: false, startZAdresu: false, czekaNaGest: false, strumien: null, kontekst: null, analizator: null, pomiar: null, nagrywarka: null, kawalki: [], zegar: 0, prog: 0.01, odTa: 0, ostatniGlos: 0, poczatekMowy: 0, startNagrania: 0, rozpoznawanie: null },
   mowca: null,
   dyktowanie: { stan: "bezczynne", strumien: null, nagrywarka: null, kawalki: [], pole: null, kontroler: null },
   audio: null,
@@ -15270,13 +15314,16 @@ function asystTypNagrania() {
   for (const typ of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"]) if (MediaRecorder.isTypeSupported(typ)) return typ;
   return "";
 }
+/* Wyciszonemu mikrofonowi nie da się przerwać głosem, więc stan czytania tego nie obiecuje. */
+function asystTekstFazy(faza) {
+  return !faza ? "Gotowy" : (faza === "mowi" && ASYST.glos.wyciszony ? "Mówię — mikrofon wyciszony" : ASYST_ETYKIETY_STANU[faza]);
+}
 function asystUstawFazeGlosu(faza) {
   if (faza !== ASYST.glos.faza) ASYST.glos.odTa = 0;
   ASYST.glos.faza = faza;
   const okno = id("asystent-okno");
   if (faza) okno.setAttribute("data-faza", faza); else okno.removeAttribute("data-faza");
-  // Wyciszonemu mikrofonowi nie da się przerwać głosem, więc stan czytania tego nie obiecuje.
-  const tekst = !faza ? "Gotowy" : (faza === "mowi" && ASYST.glos.wyciszony ? "Mówię — mikrofon wyciszony" : ASYST_ETYKIETY_STANU[faza]);
+  const tekst = asystTekstFazy(faza);
   id("asystent-stan-tekst").textContent = tekst;
   // „Słucham” (słyszę mowę) i „Przetwarzam” (rozpoznawanie, myślenie) to dla słuchającego po jednym stanie, więc kolejne przejścia nie są ogłaszane po raz drugi.
   const ogloszenie = faza ? tekst : "";
@@ -15333,6 +15380,8 @@ function asystRysujSterowanie() {
   const mozeZatrzymac = ASYST.trwa || g.aktywna;
   for (const przycisk of document.querySelectorAll("[data-asystent-stop]")) przycisk.disabled = !mozeZatrzymac;
   asystOdswiezPrzyciskWyslij();
+  asystStanMikrofonuSesji();
+  pasekWierzchOdswiez();
 }
 function asystAktywnePole() {
   return !id("asystent-panel").hidden ? id("asystent-pole") : id("asystent-pole-pasek");
@@ -15546,7 +15595,8 @@ async function asystMowcaGraj() {
   const sygnal = m.kontroler.signal;
   const napelnij = () => {
     while (m.wLocie.length < ASYST_GLOS.wyprzedzenie && m.kolejka.length) {
-      const zadanie = asystPobierzMowe(m.kolejka.shift(), sygnal).catch((blad) => {
+      const zdanie = m.kolejka.shift();
+      const zadanie = asystPobierzMowe(zdanie, sygnal).then((dane) => ({ dane, zdanie })).catch((blad) => {
         if (blad && blad.name === "AbortError") throw blad;
         if (!m.bladPokazany) { m.bladPokazany = true; powiadom("Nie udało się odczytać odpowiedzi na głos. Jest dostępna w tekście.", "info"); }
         return null;
@@ -15559,12 +15609,13 @@ async function asystMowcaGraj() {
     for (;;) {
       napelnij();
       if (!m.wLocie.length) break;
-      const dane = await m.wLocie.shift();
+      const wpis = await m.wLocie.shift();
       napelnij();
       if (sygnal.aborted) return;
-      if (dane) {
+      if (wpis) {
+        pasekWierzchUstawZdanie(wpis.zdanie);
         asystUstawFazeGlosu("mowi");
-        await asystOdtworz(dane, sygnal);
+        await asystOdtworz(wpis.dane, sygnal);
       }
     }
   } catch (blad) {
@@ -15607,13 +15658,61 @@ async function asystOtworzMikrofon() {
     powiadom(asystBladMikrofonu(blad), "blad");
     return false;
   }
+  const strumien = g.strumien;
+  for (const sciezka of strumien.getAudioTracks()) sciezka.addEventListener("ended", () => asystUtrataMikrofonu(strumien));
   const Kontekst = window.AudioContext || window.webkitAudioContext;
-  g.kontekst = new Kontekst();
-  await g.kontekst.resume();
-  g.analizator = g.kontekst.createAnalyser();
+  const kontekst = new Kontekst();
+  g.kontekst = kontekst;
+  await kontekst.resume();
+  g.analizator = kontekst.createAnalyser();
   g.analizator.fftSize = 1024;
-  g.kontekst.createMediaStreamSource(g.strumien).connect(g.analizator);
+  const zrodlo = kontekst.createMediaStreamSource(strumien);
+  zrodlo.connect(g.analizator);
+  const pomiar = await asystPomiarWWatkuDzwieku(kontekst, zrodlo);
+  // Rozmowa mogła się skończyć w czasie wczytywania modułu: wtedy kontekst jest już zamknięty, a węzeł zbędny.
+  if (pomiar && g.kontekst === kontekst) g.pomiar = pomiar;
+  else if (pomiar) pomiar.port.onmessage = null;
   return true;
+}
+/* Pomiar poziomu mikrofonu w wątku dźwięku (AudioWorklet): w karcie w tle i przy innym oknie na wierzchu przeglądarka dławi zegary strony do jednego wywołania
+   na sekundę (po kilku minutach rzadziej), a wątek dźwięku liczy dalej. Moduł powstaje z adresu blob: (w polityce treści „script-src … blob:”), bo osobny plik
+   wymagałby dopuszczenia skryptów z adresu strony. Ramka ma długość ASYST_GLOS.klatkaMs, tak jak pętla zegara, która zostaje zapasem. */
+const ASYST_MODUL_POMIARU = `registerProcessor("danaco-pomiar-glosu", class extends AudioWorkletProcessor {
+  constructor(opcje) { super(); this.probkiRamki = opcje.processorOptions.probkiRamki; this.suma = 0; this.liczba = 0; }
+  process(wejscia) {
+    const kanal = wejscia[0] && wejscia[0][0];
+    if (kanal) for (let i = 0; i < kanal.length; i += 1) this.suma += kanal[i] * kanal[i];
+    this.liczba += kanal ? kanal.length : 128;
+    if (this.liczba >= this.probkiRamki) { this.port.postMessage(Math.sqrt(this.suma / this.liczba)); this.suma = 0; this.liczba = 0; }
+    return true;
+  }
+});`;
+async function asystPomiarWWatkuDzwieku(kontekst, zrodlo) {
+  if (!kontekst.audioWorklet || typeof AudioWorkletNode === "undefined") return null;
+  const adres = URL.createObjectURL(new Blob([ASYST_MODUL_POMIARU], { type: "text/javascript" }));
+  try {
+    await kontekst.audioWorklet.addModule(adres);
+    const wezel = new AudioWorkletNode(kontekst, "danaco-pomiar-glosu", {
+      numberOfInputs: 1, numberOfOutputs: 0, processorOptions: { probkiRamki: Math.round(kontekst.sampleRate * ASYST_GLOS.klatkaMs / 1000) },
+    });
+    wezel.port.onmessage = (e) => { if (ASYST.glos.pomiar === wezel && typeof e.data === "number") asystKlatkaGlosu(e.data); };
+    zrodlo.connect(wezel);
+    return wezel;
+  } catch (_) {
+    // Strona otwarta z dysku (adres blob: bez pochodzenia), polityka treści bez blob: albo przeglądarka bez AudioWorklet: pomiar prowadzi zegar strony.
+    return null;
+  } finally {
+    URL.revokeObjectURL(adres);
+  }
+}
+/* Mikrofon odłączony albo zabrany przez system w trakcie rozmowy: rozmowa kończy się z wyjaśnieniem zamiast słuchać ciszy. */
+function asystUtrataMikrofonu(strumien) {
+  const g = ASYST.glos;
+  if (g.strumien !== strumien || !g.aktywna) return;
+  asystZakonczRozmoweGlosowa();
+  const tekst = "Mikrofon przestał działać (odłączony albo przejęty przez inny program). Rozmowa głosowa została zakończona.";
+  powiadom(tekst, "blad");
+  pasekWierzchKomunikat(tekst);
 }
 function asystPorzucNagranie() {
   const g = ASYST.glos;
@@ -15624,6 +15723,8 @@ function asystZwolnijMikrofon() {
   const g = ASYST.glos;
   if (g.zegar) clearInterval(g.zegar);
   g.zegar = 0;
+  if (g.pomiar) { g.pomiar.port.onmessage = null; g.pomiar.disconnect(); }
+  g.pomiar = null;
   asystPorzucNagranie();
   if (g.strumien) g.strumien.getTracks().forEach((sciezka) => sciezka.stop());
   g.strumien = null;
@@ -15645,7 +15746,9 @@ async function asystZacznijRozmoweGlosowa() {
   if (!(await asystOtworzMikrofon())) { asystZakonczRozmoweGlosowa(); return; }
   if (!g.aktywna) { asystZwolnijMikrofon(); return; }
   asystZastosujWyciszenie();
-  g.zegar = setInterval(asystKlatkaGlosu, ASYST_GLOS.klatkaMs);
+  if (!g.pomiar) g.zegar = setInterval(() => asystKlatkaGlosu(), ASYST_GLOS.klatkaMs);
+  pasekWierzchKomunikat("");
+  asystSesjaMediow(true);
   asystSluchaj();
 }
 function asystZakonczRozmoweGlosowa() {
@@ -15658,6 +15761,7 @@ function asystZakonczRozmoweGlosowa() {
   g.wyciszony = false;
   g.poczatekMowy = 0;
   g.odTa = 0;
+  asystSesjaMediow(false);
   if (byla) asystUstawFazeGlosu(null);
 }
 function asystZacznijNagranie() {
@@ -15701,14 +15805,20 @@ function asystPrzelaczWyciszenie() {
     if (ASYST.ostatnieOgloszenie === ogloszone) oglos(g.wyciszony ? "Mikrofon wyciszony." : "Mikrofon włączony.");
   }
 }
-function asystKlatkaGlosu() {
+function asystPoziomZAnalizatora() {
   const g = ASYST.glos;
-  if (!g.analizator) return;
+  if (!g.analizator) return null;
   const probki = new Float32Array(g.analizator.fftSize);
   g.analizator.getFloatTimeDomainData(probki);
   let suma = 0;
   for (const v of probki) suma += v * v;
-  const rms = Math.sqrt(suma / probki.length);
+  return Math.sqrt(suma / probki.length);
+}
+/* Jedna ramka wykrywania mowy; poziom przychodzi z wątku dźwięku (AudioWorklet), a bez niego jest odczytywany z analizatora przez zegar strony. */
+function asystKlatkaGlosu(poziom) {
+  const g = ASYST.glos;
+  const rms = typeof poziom === "number" ? poziom : asystPoziomZAnalizatora();
+  if (rms === null || !g.analizator) return;
   const teraz = performance.now();
   const faza = g.faza;
   const progStartu = Math.max(ASYST_GLOS.minProg, g.prog * 3);
@@ -15842,11 +15952,24 @@ function asystSkrotyKlawiatury(e) {
     if (e.shiftKey) asystSkrotRozmowy(); else asystPrzelaczWyciszenie();
     return;
   }
+  // Ctrl+Shift+P zajmuje Edge (okno InPrivate), a Ctrl+Alt+P jest wolne w Edge, Chrome i Windows i w polskim układzie nie daje znaku.
+  if (e.code === "KeyP" && e.ctrlKey && e.altKey && !e.shiftKey) {
+    e.preventDefault();
+    e.stopPropagation();
+    pasekWierzchPrzelacz();
+    return;
+  }
   const g = ASYST.glos;
   if (e.key !== "Escape" || e.ctrlKey || e.altKey || e.shiftKey || !g.aktywna || g.faza !== "mowi") return;
   if (ASYST.menuPole || document.querySelector("dialog[open]") || cel.closest(ASYST_BEZ_ESC)) return;
   e.preventDefault();
   e.stopPropagation();
+  asystPrzerwijCzytanie();
+}
+/* Przerwanie czytania odpowiedzi (Esc, przycisk paska na wierzchu, pauza w systemowych kontrolkach multimediów): rozmowa trwa i mikrofon słucha dalej. */
+function asystPrzerwijCzytanie() {
+  const g = ASYST.glos;
+  if (!g.aktywna || g.faza !== "mowi") return;
   asystPrzerwijMowe();
   asystSluchaj();
 }
@@ -15883,6 +16006,230 @@ async function asystZatrzymajRozmowe() {
   if (g.rozpoznawanie) g.rozpoznawanie.abort();
   if (ASYST.trwa) await asystZatrzymajOdpowiedz();
   if (g.aktywna) asystSluchaj();
+}
+
+/* --- systemowe kontrolki multimediów (Media Session) w czasie rozmowy głosowej: mikrofon, rozłączenie, przerwanie czytania i samoczynny pasek na wierzchu --- */
+
+const ASYST_SESJA_MEDIOW = { tytul: "Asystent Danaco — rozmowa głosowa", autor: "Danaco — diagnostyka serwerów", dzialania: ["togglemicrophone", "hangup", "pause", "stop", "enterpictureinpicture"] };
+
+function asystSesjaMediow(aktywna) {
+  if (!("mediaSession" in navigator)) return;
+  const sesja = navigator.mediaSession;
+  const obsluga = !aktywna ? {} : {
+    togglemicrophone: () => asystPrzelaczWyciszenie(),
+    hangup: () => { asystZakonczRozmoweGlosowa(); oglos("Rozmowa głosowa zakończona."); },
+    pause: asystPrzerwijCzytanie,
+    stop: asystPrzerwijCzytanie,
+    // Chrome i Edge wołają to działanie przy przejściu na inną kartę, gdy strona używa mikrofonu; okno można wtedy otworzyć bez kliknięcia.
+    enterpictureinpicture: pasekWierzchDostepny() ? () => pasekWierzchOtworz(true) : null,
+  };
+  for (const dzialanie of ASYST_SESJA_MEDIOW.dzialania) {
+    try { sesja.setActionHandler(dzialanie, obsluga[dzialanie] || null); } catch (_) { /* przeglądarka nie zna tego działania */ }
+  }
+  try {
+    sesja.metadata = aktywna && typeof MediaMetadata !== "undefined" ? new MediaMetadata({ title: ASYST_SESJA_MEDIOW.tytul, artist: ASYST_SESJA_MEDIOW.autor }) : null;
+  } catch (_) { /* bez metadanych kontrolki pokazują adres strony */ }
+}
+function asystStanMikrofonuSesji() {
+  const g = ASYST.glos;
+  if (!g.aktywna || !("mediaSession" in navigator) || typeof navigator.mediaSession.setMicrophoneActive !== "function") return;
+  try { navigator.mediaSession.setMicrophoneActive(!g.wyciszony); } catch (_) { /* kontrolki pokażą stan z ostatniej udanej zmiany */ }
+}
+
+/* ---------- Pasek na wierzchu: rozmowa głosowa w osobnym oknie zawsze na wierzchu (Document Picture-in-Picture, Edge i Chrome na komputerze) ----------
+   Okno pokazuje stan rozmowy, czytane zdanie i przyciski sterowania. Arkusz stylów i symbole ikon są kopiowane ze strony (jedno źródło; ten sam element <style>
+   ma ten sam skrót w polityce treści). Zamknięcie okna nie kończy rozmowy: sterowanie wraca do paska asystenta na stronie. Bez Document PiP rozmowa trwa w tle,
+   a stan widać w powiadomieniu systemowym, jeśli ta przeglądarka ma już zgodę na powiadomienia (strona o nią nie pyta).
+   Etap 16 (komponenty): ten blok przechodzi do modułu „pasek-wierzch”, a reguły „.pasek-wierzch-*” do jego pliku stylu; z resztą programu łączą go tylko
+   pasekWierzchUruchom, pasekWierzchOdswiez, pasekWierzchUstawZdanie, pasekWierzchKomunikat, pasekWierzchPrzelacz, pasekWierzchZamknij i PASEK_WIERZCH.okno. */
+
+const PASEK_WIERZCH_ROZMIAR = { width: 460, height: 64 };
+const PASEK_WIERZCH_TAG_POWIADOMIENIA = "danaco-asystent-rozmowa";
+const PASEK_WIERZCH_OPIS = "Otwiera małe okno rozmowy głosowej, które zostaje nad innymi programami: słychać odpowiedzi, widać stan i można sterować rozmową, pracując w innym oknie. Przeglądarka zapamiętuje jego położenie i rozmiar. Skrót: Ctrl+Alt+P.";
+const PASEK_WIERZCH_NIEDOSTEPNY = "Pasek na wierzchu działa w Edge i Chrome na komputerze. Tutaj rozmowa głosowa trwa w tle także wtedy, gdy pracujesz w innym oknie: odpowiedzi są czytane, a gdy przeglądarka ma zgodę na powiadomienia, stan rozmowy pokazuje się w powiadomieniu.";
+const PASEK_WIERZCH = { okno: null, elementy: null, otwieranie: false, zdanie: "", komunikat: "", stanPowiadomienia: "", powiadomienie: null };
+
+function pasekWierzchDostepny() {
+  return !!(window.isSecureContext && window.documentPictureInPicture && typeof window.documentPictureInPicture.requestWindow === "function");
+}
+function pasekWierzchPrzelacz() {
+  if (PASEK_WIERZCH.okno) pasekWierzchZamknij(); else pasekWierzchOtworz(false);
+}
+/* Otwarcie wymaga kliknięcia albo skrótu; bez gestu przeglądarka pozwala na nie tylko z działania „enterpictureinpicture” (automatycznie = true). */
+async function pasekWierzchOtworz(automatycznie) {
+  if (PASEK_WIERZCH.okno || PASEK_WIERZCH.otwieranie || !asystDostepny()) return;
+  if (!pasekWierzchDostepny()) {
+    if (!automatycznie) powiadom(PASEK_WIERZCH_NIEDOSTEPNY, "info");
+    return;
+  }
+  PASEK_WIERZCH.otwieranie = true;
+  let okno = null;
+  try {
+    okno = await window.documentPictureInPicture.requestWindow(PASEK_WIERZCH_ROZMIAR);
+  } catch (_) {
+    if (!automatycznie) powiadom("Przeglądarka nie otworzyła paska na wierzchu. Kliknij przycisk jeszcze raz albo użyj skrótu Ctrl+Alt+P.", "blad");
+  } finally {
+    PASEK_WIERZCH.otwieranie = false;
+  }
+  if (!okno) return;
+  pasekWierzchZbuduj(okno);
+  oglos("Pasek rozmowy jest na wierzchu.");
+}
+function pasekWierzchZamknij() {
+  if (PASEK_WIERZCH.okno) PASEK_WIERZCH.okno.close();
+}
+function pasekWierzchPrzycisk(nazwaIkony, etykieta, opis, akcja, atrybuty) {
+  // W oknie na wierzchu nie ma dymka strony, więc opis trafia do podpowiedzi przeglądarki.
+  return h("button", Object.assign({ type: "button", klasa: "pasek-wierzch-przycisk", etykieta, title: opis, onclick: akcja }, atrybuty || {}), ikona(nazwaIkony));
+}
+function pasekWierzchZbuduj(okno) {
+  const dok = okno.document;
+  dok.documentElement.lang = "pl";
+  dok.title = "Asystent — rozmowa głosowa";
+  dok.head.append(document.querySelector("style").cloneNode(true));
+  const elementy = {
+    wskaznik: h("span", { klasa: "pasek-wierzch-wskaznik asystent-glos", "aria-hidden": "true" }, ikona("fala")),
+    stan: h("p", { klasa: "pasek-wierzch-stan", "aria-live": "polite" }),
+    zdanie: h("p", { klasa: "pasek-wierzch-zdanie" }, h("span", { klasa: "pasek-wierzch-zdanie-tekst" })),
+    rozmowa: pasekWierzchPrzycisk("fala", "Zacznij rozmowę głosową", "", () => pasekWierzchPrzyciskRozmowy(), { "aria-pressed": "false", "aria-keyshortcuts": "Control+Shift+Space" }),
+    wycisz: pasekWierzchPrzycisk("mikrofon-wyciszony", "Wycisz mikrofon", "Wycisza mikrofon: rozmowa trwa, ale asystent nic nie słyszy. Skrót: Ctrl+Alt+Spacja.",
+      () => { if (ASYST.glos.aktywna) asystPrzelaczWyciszenie(); }, { "aria-pressed": "false", "aria-keyshortcuts": "Control+Alt+Space", "data-pasek-wierzch-wycisz": "" }),
+    przerwij: pasekWierzchPrzycisk("stop", "Przerwij czytanie", "Przerywa czytanie odpowiedzi; rozmowa trwa i mikrofon słucha dalej. Skrót: Esc.", asystPrzerwijCzytanie, { "aria-keyshortcuts": "Escape" }),
+    wroc: pasekWierzchPrzycisk("strzalka-wstecz", "Wróć do programu", "Przełącza na kartę z programem diagnostyki; pasek zostaje na wierzchu.", pasekWierzchWrocDoProgramu),
+  };
+  const pasek = h("div", { klasa: "pasek-wierzch", rola: "group", etykieta: "Rozmowa głosowa z asystentem" },
+    elementy.wskaznik,
+    h("div", { klasa: "pasek-wierzch-teksty" }, elementy.stan, elementy.zdanie),
+    elementy.rozmowa, elementy.wycisz, elementy.przerwij,
+    h("span", { klasa: "pasek-wierzch-linia", "aria-hidden": "true" }),
+    elementy.wroc);
+  dok.body.className = "pasek-wierzch-dokument";
+  dok.body.replaceChildren(document.querySelector("svg.symbole").cloneNode(true), pasek);
+  dok.addEventListener("keydown", asystSkrotyKlawiatury, true);
+  okno.addEventListener("pagehide", () => pasekWierzchPoZamknieciu(okno), { once: true });
+  okno.addEventListener("resize", () => pasekWierzchPrzewijanie());
+  PASEK_WIERZCH.okno = okno;
+  PASEK_WIERZCH.elementy = elementy;
+  pasekWierzchOdswiez();
+}
+function pasekWierzchPoZamknieciu(okno) {
+  if (PASEK_WIERZCH.okno !== okno) return;
+  PASEK_WIERZCH.okno = null;
+  PASEK_WIERZCH.elementy = null;
+  pasekWierzchOdswiez();
+  oglos(ASYST.glos.aktywna ? "Pasek na wierzchu zamknięty. Rozmowa głosowa trwa na stronie." : "Pasek na wierzchu zamknięty.");
+}
+function pasekWierzchPrzyciskRozmowy() {
+  const g = ASYST.glos;
+  if (g.aktywna) { asystZakonczRozmoweGlosowa(); oglos("Rozmowa głosowa zakończona."); return; }
+  if (!asystMikrofonMozliwy() || ASYST.dyktowanie.stan !== "bezczynne") return;
+  asystPrzelaczRozmoweGlosowa();
+}
+/* Fokus na karcie programu: okno na wierzchu może przenieść fokus na stronę, która je otworzyła (kliknięcie w oknie liczy się jako gest dla strony). */
+function pasekWierzchWrocDoProgramu() {
+  window.focus();
+}
+function pasekWierzchUstawZdanie(tekst) {
+  PASEK_WIERZCH.zdanie = String(tekst || "").replace(/\s+/g, " ").trim();
+  PASEK_WIERZCH.komunikat = "";
+  pasekWierzchOdswiez();
+}
+function pasekWierzchKomunikat(tekst) {
+  PASEK_WIERZCH.komunikat = tekst;
+  pasekWierzchOdswiez();
+}
+function pasekWierzchTekstZdania() {
+  if (PASEK_WIERZCH.komunikat) return PASEK_WIERZCH.komunikat;
+  if (!asystMikrofonMozliwy()) return "Rozmowa głosowa jest niedostępna na tym serwerze.";
+  if (!ASYST.glos.aktywna) return "Rozmowa głosowa jest wyłączona. Przycisk z falą ją zaczyna.";
+  return PASEK_WIERZCH.zdanie || "Tu pojawi się czytane zdanie odpowiedzi.";
+}
+/* Stan okna i przycisków, które je otwierają; wołane przy każdej zmianie rozmowy (asystRysujSterowanie) i zdania. */
+function pasekWierzchOdswiez() {
+  const dostepny = pasekWierzchDostepny();
+  const otwarty = !!PASEK_WIERZCH.okno;
+  for (const przycisk of document.querySelectorAll("[data-pasek-wierzch-przycisk]")) {
+    przycisk.setAttribute("aria-pressed", otwarty ? "true" : "false");
+    przycisk.setAttribute("aria-disabled", dostepny ? "false" : "true");
+    przycisk.setAttribute("aria-label", otwarty ? "Zamknij pasek na wierzchu" : "Pasek na wierzchu");
+    przycisk.setAttribute("data-opis", !dostepny ? "Niedostępne w tej przeglądarce. " + PASEK_WIERZCH_NIEDOSTEPNY : (otwarty ? "Zamyka okno na wierzchu; rozmowa głosowa trwa na stronie. Skrót: Ctrl+Alt+P." : PASEK_WIERZCH_OPIS));
+  }
+  for (const pozycja of document.querySelectorAll("[data-pasek-wierzch-menu]")) {
+    pozycja.disabled = !dostepny;
+    pozycja.setAttribute("data-opis", !dostepny ? "Niedostępne w tej przeglądarce. " + PASEK_WIERZCH_NIEDOSTEPNY : (otwarty ? "Okno jest otwarte; wybranie go zamyka. Rozmowa głosowa trwa na stronie." : PASEK_WIERZCH_OPIS));
+  }
+  pasekWierzchPowiadomienie();
+  const e = PASEK_WIERZCH.elementy;
+  if (!e) return;
+  const g = ASYST.glos;
+  const moze = asystMikrofonMozliwy();
+  if (g.faza) e.wskaznik.setAttribute("data-faza", g.faza); else e.wskaznik.removeAttribute("data-faza");
+  const stan = g.aktywna ? asystTekstFazy(g.faza) : "Rozmowa wyłączona";
+  if (e.stan.textContent !== stan) e.stan.textContent = stan;
+  const zdanie = pasekWierzchTekstZdania();
+  const tekst = e.zdanie.firstChild;
+  if (tekst.textContent !== zdanie) {
+    tekst.textContent = zdanie;
+    e.zdanie.title = zdanie;
+    pasekWierzchPrzewijanie();
+  }
+  e.rozmowa.setAttribute("aria-pressed", g.aktywna ? "true" : "false");
+  e.rozmowa.setAttribute("aria-label", g.aktywna ? "Zakończ rozmowę głosową" : "Zacznij rozmowę głosową");
+  e.rozmowa.setAttribute("aria-disabled", !g.aktywna && (!moze || ASYST.dyktowanie.stan !== "bezczynne") ? "true" : "false");
+  e.rozmowa.title = g.aktywna ? "Kończy rozmowę głosową i wyłącza mikrofon. Skrót: Ctrl+Shift+Spacja." : "Zaczyna rozmowę głosową; przeglądarka może poprosić o zgodę na mikrofon. Skrót: Ctrl+Shift+Spacja.";
+  e.wycisz.setAttribute("aria-pressed", g.aktywna && g.wyciszony ? "true" : "false");
+  e.wycisz.setAttribute("aria-disabled", g.aktywna ? "false" : "true");
+  e.wycisz.setAttribute("aria-label", g.wyciszony ? "Włącz mikrofon" : "Wycisz mikrofon");
+  e.przerwij.setAttribute("aria-disabled", g.aktywna && g.faza === "mowi" ? "false" : "true");
+}
+/* Zdanie dłuższe niż okno przesuwa się w poziomie; przesunięcie i czas zależą od nadmiaru tekstu (ok. 40 px na sekundę). */
+function pasekWierzchPrzewijanie() {
+  const e = PASEK_WIERZCH.elementy;
+  if (!e) return;
+  e.zdanie.removeAttribute("data-przewijane");
+  const nadmiar = Math.ceil(e.zdanie.scrollWidth - e.zdanie.clientWidth);
+  if (nadmiar <= 4) return;
+  e.zdanie.style.setProperty("--pasek-wierzch-przesuniecie", -nadmiar + "px");
+  e.zdanie.style.setProperty("--pasek-wierzch-czas", Math.max(4, Math.round(nadmiar / 40)) + "s");
+  e.zdanie.setAttribute("data-przewijane", "");
+}
+/* Bez okna na wierzchu: przy rozmowie w tle stan pokazuje jedno ciche powiadomienie (ten sam znacznik, więc kolejne zastępuje poprzednie),
+   tylko gdy zgoda już jest; „Przetwarzam…” nie jest pokazywane, żeby nie mrugać przy każdej wypowiedzi. Powrót na stronę je zamyka. */
+function pasekWierzchPowiadomienie() {
+  const g = ASYST.glos;
+  const potrzebne = g.aktywna && document.visibilityState === "hidden" && !PASEK_WIERZCH.okno && "Notification" in window && Notification.permission === "granted";
+  if (!potrzebne) {
+    pasekWierzchZamknijPowiadomienie();
+    return;
+  }
+  if (!["slucha", "mowi", "wyciszony"].includes(g.faza)) return;
+  const stan = asystTekstFazy(g.faza);
+  const tresc = g.faza === "mowi" && PASEK_WIERZCH.zdanie ? PASEK_WIERZCH.zdanie : (g.faza === "wyciszony" ? "Mikrofon jest wyciszony. Kliknij, żeby wrócić do programu." : "Możesz mówić. Kliknij, żeby wrócić do programu.");
+  if (stan === PASEK_WIERZCH.stanPowiadomienia) return;
+  PASEK_WIERZCH.stanPowiadomienia = stan;
+  const opcje = { body: tresc, tag: PASEK_WIERZCH_TAG_POWIADOMIENIA, silent: true, data: { adres: location.hash || "#/" } };
+  try {
+    const powiadomienie = new Notification("Asystent: " + stan, opcje);
+    powiadomienie.onclick = () => { window.focus(); powiadomienie.close(); };
+    PASEK_WIERZCH.powiadomienie = powiadomienie;
+  } catch (_) {
+    // Android pozwala na powiadomienia tylko przez service workera.
+    if (AKTUALIZACJA.rejestracja) AKTUALIZACJA.rejestracja.showNotification("Asystent: " + stan, opcje).catch(() => undefined);
+  }
+}
+function pasekWierzchZamknijPowiadomienie() {
+  if (!PASEK_WIERZCH.stanPowiadomienia) return;
+  PASEK_WIERZCH.stanPowiadomienia = "";
+  if (PASEK_WIERZCH.powiadomienie) PASEK_WIERZCH.powiadomienie.close();
+  PASEK_WIERZCH.powiadomienie = null;
+  const rejestracja = AKTUALIZACJA.rejestracja;
+  if (rejestracja && rejestracja.getNotifications) rejestracja.getNotifications({ tag: PASEK_WIERZCH_TAG_POWIADOMIENIA }).then((lista) => lista.forEach((p) => p.close())).catch(() => undefined);
+}
+function pasekWierzchUruchom() {
+  document.addEventListener("visibilitychange", pasekWierzchOdswiez);
+  // Przeładowanie strony zamyka okno na wierzchu razem z nią; zamknięcie z góry porządkuje stan i powiadomienia.
+  window.addEventListener("pagehide", () => { pasekWierzchZamknij(); pasekWierzchZamknijPowiadomienie(); });
+  pasekWierzchOdswiez();
 }
 
 /* --- dyktowanie do pola (jak useDyktowanie.ts w Nexusie): nagranie, rozpoznanie tym samym silnikiem co rozmowa, tekst do poprawienia przed wysłaniem --- */
@@ -16090,6 +16437,7 @@ function asystBudujPlus(nazwaPola, pole, pelne) {
       ["nowa", "Nowa rozmowa", "Czyści rozmowę i załączniki; asystent nie pamięta wtedy wcześniejszych pytań.", asystNowaRozmowa, {}],
       ["panel", "Otwórz panel", "Otwiera panel boczny z pełną historią rozmowy.", () => asystZmienWidok("panel", true), {}],
       ["szewron", "Zwiń pasek", "Zostawia małą pigułkę z przyciskiem pola i rozmowy głosowej.", () => asystZwinPasek(true, true), {}],
+      ["na-wierzchu", "Pasek na wierzchu", PASEK_WIERZCH_OPIS, pasekWierzchPrzelacz, { "data-pasek-wierzch-menu": "", "aria-keyshortcuts": "Control+Alt+P" }],
     );
   }
   const menu = h("div", { klasa: "asystent-menu", rola: "menu", "data-asystent-menu": "", "aria-label": "Dodatkowe funkcje asystenta", hidden: true,
@@ -16232,6 +16580,7 @@ function asystBudujOkno() {
     przesun,
     h("h2", { id: "asystent-okno-tytul" }, "Asystent głosowy"),
     asystPrzyciskIkona("przypnij", "Przypnij w rogu", "Przenosi okno do kolejnego rogu ekranu: prawy dolny, lewy dolny, lewy górny, prawy górny.", asystPrzypnijWRogu, { "data-asystent-przypnij": "" }),
+    asystPrzyciskIkona("na-wierzchu", "Pasek na wierzchu", PASEK_WIERZCH_OPIS, pasekWierzchPrzelacz, { "data-pasek-wierzch-przycisk": "", "aria-pressed": "false", "aria-keyshortcuts": "Control+Alt+P" }),
     asystPrzyciskIkona("szewron", "Pokaż szczegóły", "", asystPrzelaczSzczegolyPaska, { id: "asystent-przelacznik-szczegolow", klasa: "przycisk-ikona asystent-ikona asystent-przelacznik-szczegolow", "aria-expanded": "false", "aria-controls": "asystent-szczegoly" }),
     asystPrzyciskIkona("panel", "Panel boczny", "Wraca do panelu z rozmową tekstową i pełną historią.", asystPrzelaczTryb),
     asystPrzyciskIkona("zamknij", "Zwiń do paska", "Chowa okno i zostawia pływający pasek; rozmowa głosowa trwa dalej. Escape robi to samo (w czasie czytania odpowiedzi najpierw je przerywa).", () => asystZmienWidok("pasek", true)));
@@ -16297,6 +16646,7 @@ function asystPoZmianieSesji() {
     if (ASYST.kontroler) ASYST.kontroler.abort();
     asystZakonczRozmoweGlosowa();
     asystAnulujDyktowanie();
+    pasekWierzchZamknij();
     ASYST.stan = null;
     ASYST.glosy = null;
     // Identyfikator zostaje w przeglądarce: po ponownym zalogowaniu ten sam właściciel wraca do ostatniej rozmowy.
@@ -16328,6 +16678,7 @@ function asystUruchom() {
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(asystUmiescOkno).observe(id("asystent-okno"));
   window.addEventListener("pagehide", () => { asystZwolnijMikrofon(); asystAnulujDyktowanie(); });
   document.addEventListener("keydown", asystSkrotyKlawiatury, true);
+  pasekWierzchUruchom();
   setInterval(() => { if (app.sesja && !ASYST.trwa) asystPobierzStan(); }, 60 * 1000);
   ASYST.gotowy = true;
   asystPoZmianieSesji();

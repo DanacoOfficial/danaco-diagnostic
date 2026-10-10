@@ -25,6 +25,7 @@ KATALOG_ZASOBOW = "zasoby"
 NAZWA_PAKIETU_EDYTORA = Path("edytor") / "edytor.js"
 NAZWA_PAKIETU_TERMINALA = Path("terminal") / "terminal.js"
 TYPY_ZASOBOW = {"woff2": "font/woff2", "png": "image/png"}
+ZRODLO_MODULU_DZWIEKU = "blob:"
 _pamiec_zasobow: dict[tuple[str, int, int], str] = {}
 
 ZAMIANY_ZNAKOW = {
@@ -79,9 +80,13 @@ def wstaw_zasoby(tekst: str, katalog: Path) -> str:
 
 def zbuduj_polityke(adresy, skrot_skryptu, skrot_stylu, skrot_edytora=None, skrot_terminala=None):
     """Składa politykę treści strony: skrypt i styl tylko ze skrótem (skrypty edytora i terminala też, gdy pakiety są w wydaniu),
-    połączenia tylko z adresami usługi."""
+    połączenia tylko z adresami usługi.
+
+    Skrypty z adresu blob: są dopuszczone dla modułu pomiaru mikrofonu w wątku dźwięku (AudioWorklet asystenta): moduł nie może być
+    skryptem ze skrótem, a adres blob: tworzy wyłącznie skrypt już działający na stronie z jej pochodzenia, więc wstrzyknięty znacznik
+    nie dostaje nowej drogi do wykonania kodu."""
     zrodla = ["'self'"] + [adres for adres in adresy if isinstance(adres, str) and WZORZEC_ADRESU.match(adres)]
-    skrypty = " ".join(s for s in (skrot_skryptu, skrot_edytora, skrot_terminala) if s)
+    skrypty = " ".join(s for s in (skrot_skryptu, skrot_edytora, skrot_terminala, ZRODLO_MODULU_DZWIEKU) if s)
     return "; ".join([
         "default-src 'none'",
         f"script-src {skrypty}",

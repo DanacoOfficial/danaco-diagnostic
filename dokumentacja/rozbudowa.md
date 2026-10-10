@@ -837,3 +837,27 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   stanu asystenta zaczyna rozmowę. Gdy przeglądarka blokuje dźwięk bez gestu (`AudioContext` tworzony w stanie innym niż `running`), okno
   pokazuje przycisk „Zacznij rozmowę głosową” z fokusem zamiast cichego błędu. Testy: `testy/przegladarka/asystent-glos.cjs` (scenariusze
   skrótów i wyciszenia, wyciszenia w czasie czytania, startu z adresu z blokadą dźwięku i bez), `testy/test_serwer.py` (skrót w manifeście).
+- 10.10.2026, funkcja „Pasek na wierzchu” (gałąź `funkcja-pasek-na-wierzchu`, start z `funkcja-skroty-glosu` edbbb36, niewydana; plan
+  wykonawczy rozdz. 16, etap 21). Potrzeba właściciela: rozmowa głosowa trwa, gdy pracuje w innym oknie, a pasek rozmowy jest widoczny nad innymi
+  programami. (1) Okno Document Picture-in-Picture (Edge/Chrome na komputerze, 460×64 px na start, położenie pamięta przeglądarka): stan
+  (Słucham…/Mówię/Przetwarzam…/Wyciszony/Rozmowa wyłączona), czytane zdanie (przewija się, gdy dłuższe niż okno; przy ograniczonym ruchu
+  wielokropek i pełny tekst w podpowiedzi), przyciski rozmowy, wyciszenia, przerwania czytania i powrotu do karty (`window.focus()` strony);
+  w oknie działają Ctrl+Shift+Spacja, Ctrl+Alt+Spacja i Esc. Arkusz stylów i symbole ikon są kopiowane ze strony (ten sam `<style>`, więc ten
+  sam skrót w polityce treści — sprawdzone: okno dziedziczy politykę strony). Zamknięcie okna nie kończy rozmowy; odświeżenie strony zamyka okno
+  razem z nią. (2) Otwieranie: przycisk „Pasek na wierzchu” w nagłówku okna głosowego, pozycja menu „+” paska, Ctrl+Alt+P (Ctrl+Shift+P
+  zajmuje Edge: okno InPrivate) oraz działanie Media Session `enterpictureinpicture` (Chrome/Edge od 120: przy przejściu na inną kartę, gdy strona
+  używa mikrofonu; przy przejściu do innego programu przeglądarka go nie wywołuje). (3) Media Session w trakcie rozmowy: tytuł „Asystent Danaco —
+  rozmowa głosowa”, `togglemicrophone`, `hangup`, `pause`/`stop` (przerwanie czytania), `setMicrophoneActive`; po zakończeniu obsługa jest zdejmowana.
+  (4) Praca w tle: poziom mikrofonu liczy `AudioWorkletNode` (moduł z adresu `blob:`, ramka 40 ms, komunikaty do strony), więc dławienie zegarów
+  karty w tle nie spowalnia wykrywania mowy; bez modułu (strona z `file://`, brak AudioWorklet) zostaje dawna pętla `setInterval`. Polityka treści:
+  `script-src` dostała `blob:` (moduł workletu nie może być skryptem ze skrótem; adres `blob:` tworzy tylko skrypt już działający na stronie),
+  Caddy nie ustawia własnej polityki. Odłączenie mikrofonu (`ended` ścieżki) kończy rozmowę z komunikatem na stronie i w oknie. Otwarte okno
+  na wierzchu blokuje samoczynne przeładowanie po aktualizacji. (5) Bez Document PiP: przycisk z `aria-disabled` i wyjaśnieniem, pozycja menu
+  wyłączona, rozmowa trwa w tle, a przy istniejącej zgodzie na powiadomienia jedno ciche powiadomienie ze znacznikiem `danaco-asystent-rozmowa`
+  (Słucham…/Mówię ze zdaniem/Wyciszony, bez „Przetwarzam…”), zamykane po powrocie na stronę; strona o zgodę nie pyta. (6) Standard interfejsu:
+  osobny blok stylów `.pasek-wierzch-*` (kolory tylko ze zmiennych motywu, także `color-mix`, bez `!important` i powtórzeń) i osobny blok skryptu
+  `pasekWierzch*` na końcu części głosowej; szablon wymaga jednego `<style>` i jednego skryptu programu (skróty w polityce), więc osobne pliki
+  przyjdą z etapem 16 — wtedy oba bloki przechodzą do komponentu bez zmian w reszcie (punkty styku wypisane w komentarzu bloku). Limit rozmiaru
+  strony w teście podniesiony z 1,55 do 1,6 MB (main 1,544 MB, funkcja dodaje ok. 23 KB). Testy: `testy/przegladarka/asystent-pasek-wierzch.cjs`
+  (prawdziwe okno PiP w Chromium bez okna, AudioWorklet z atrapą strumienia, Media Session, utrata mikrofonu, odświeżenie, przeglądarka bez PiP
+  z powiadomieniami i bez zgody), `testy/test_strona.py` (polityka `script-src`).
