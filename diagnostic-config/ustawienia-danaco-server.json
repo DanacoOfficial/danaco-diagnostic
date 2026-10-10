@@ -2,14 +2,17 @@
   "serwer": "danaco-server",
   "wyjscie": "/danaco-server/danaco-diagnostic",
   "port": 9180,
+  "port_bramy": null,
+  "gniazdo_bramy": "/run/danaco-diagnostic/brama.sock",
+  "adres_publiczny": "https://diagnostyka.danaco-group.pl",
   "nasluch": ["127.0.0.1", "10.77.0.1"],
   "serwer_akcji": "danaco-server",
-  "adresy_strony": ["http://127.0.0.1:9180", "http://10.77.0.2:9180", "http://10.77.0.1:9180"],
+  "adresy_strony": ["https://diagnostyka.danaco-group.pl", "http://127.0.0.1:9180", "http://10.77.0.1:9180", "http://10.77.0.2:9180"],
   "sasiedzi": [
     {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"},
-    {"serwer": "danaco-system", "adresy": [], "ssh": "danaco-system", "ssh_konto": "admin"},
-    {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin"},
-    {"serwer": "danaco-data", "adresy": [], "ssh": "danaco-data", "ssh_konto": "admin"}
+    {"serwer": "danaco-system", "adresy": [], "ssh": "danaco-system", "ssh_konto": "admin", "wylaczony": true},
+    {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin", "wylaczony": true},
+    {"serwer": "danaco-data", "adresy": [], "ssh": "danaco-data", "ssh_konto": "admin", "wylaczony": true}
   ],
   "zarzadzanie_poczta": {
     "serwer": "danaco-server",
@@ -19,6 +22,8 @@
     "plik_tokenu_cloudflare": "/danaco-server/danaco-config/secrets/danaco-diagnostic/cloudflare-poczta.token"
   },
   "haslo_modul": "/danaco-server/danaco-config/danaco-serwer-config/guards/haslo.py",
+  "email_wlasciciela": "dnaharnowicz@danaco-group.pl",
+  "poczta": {"serwer": "mail.danaco-group.pl", "port": 587, "nadawca": "noreply@danaco-group.pl", "plik_hasla": "/danaco-server/danaco-config/secrets/danaco-diagnostic/poczta.haslo"},
   "srodowiska_kod": null,
   "kosz": "/danaco-server/danaco-trash",
   "rm_kosz": "/danaco-server/danaco-services/trash-fs/app/bin/rm",
@@ -67,7 +72,7 @@
       "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
       "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32"],
     "grupy": {
-      "uslugi": ["cloud.*", "office.*", "mcp.*", "admin.*", "login.*", "hub.*", "console*.*", "pobierz.*", "e-kancelaria.app"]
+      "uslugi": ["cloud.*", "office.*", "mcp.*", "admin.*", "login.*", "hub.*", "console*.*", "pobierz.*", "e-kancelaria.app", "diagnostyka.*"]
     },
     "nadpisania": [
       {"host": "hub.danaco-core.pl", "kody": [302]},
@@ -95,6 +100,13 @@
   },
   "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900},
   "odwiedziny": {
-    "wlaczone": true
+    "wlaczone": true,
+    "search_console": {"klucz": "/danaco-server/danaco-config/secrets/danaco-diagnostic/search-console.json"}
+  },
+  "asystent": {
+    "wlaczony": true,
+    "uzytkownik": "diagnostic",
+    "tokeny": "/danaco-server/danaco-config/secrets/danaco-diagnostic/asystent-tokeny",
+    "mowa": {"uzytkownik": "nobody", "google_klucz": "/danaco-server/danaco-config/secrets/danaco-diagnostic/google-api-key"}
   }
 }

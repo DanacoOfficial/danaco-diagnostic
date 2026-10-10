@@ -1,6 +1,6 @@
 """Dodawanie i usuwanie serwerów ze strony: sprawdzenie dostępu SSH, instalacja zdalna, dopisanie do ustawień.
 
-Działa tylko na serwerze, który wydaje polecenia (danaco-nexus). Instalacja idzie instalatorem z katalogu programu
+Działa tylko na serwerze, który wydaje polecenia (serwer naprawczy). Instalacja idzie instalatorem z katalogu programu
 (`--tylko-zdalnie --zdalnie <nazwa>=<konto>@<adres>`), a nowy serwer trafia do żywych ustawień i do działającej usługi
 bez ponownego uruchomienia. Usunięcie serwera odinstalowuje z niego program (usługa, pliki systemowe, katalog programu
 do kosza) i zdejmuje go z listy; na życzenie można zdjąć go tylko z listy.

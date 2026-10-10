@@ -168,9 +168,28 @@ class TestUstawien(PrzypadekZKatalogiem):
             with self.subTest(plik=plik.name):
                 ustawienia.wczytaj(plik)
         self.assertTrue(ustawienia.wczytaj(katalog / "ustawienia-danaco-nexus.json").odwiedziny.wlaczone)
-        self.assertIsNotNone(ustawienia.wczytaj(katalog / "ustawienia-danaco-nexus.json").odwiedziny.search_console)
+        self.assertIsNone(ustawienia.wczytaj(katalog / "ustawienia-danaco-nexus.json").odwiedziny.search_console)
         self.assertTrue(ustawienia.wczytaj(katalog / "ustawienia-danaco-server.json").odwiedziny.wlaczone)
-        self.assertIsNone(ustawienia.wczytaj(katalog / "ustawienia-danaco-server.json").odwiedziny.search_console)
+        self.assertIsNotNone(ustawienia.wczytaj(katalog / "ustawienia-danaco-server.json").odwiedziny.search_console)
+
+    def test_serwerem_glownym_jest_danaco_server_a_danaco_nexus_tylko_odczytuje_stan(self) -> None:
+        katalog = Path(__file__).resolve().parents[2] / "diagnostic-config"
+        glowny = ustawienia.wczytaj(katalog / "ustawienia-danaco-server.json")
+        odczyt = ustawienia.wczytaj(katalog / "ustawienia-danaco-nexus.json")
+        for u in (glowny, odczyt):
+            self.assertEqual(u.serwer_akcji, "danaco-server")
+        self.assertTrue(glowny.serwer_wydaje_polecenia)
+        self.assertFalse(odczyt.serwer_wydaje_polecenia)
+        self.assertEqual(glowny.adres_publiczny, "https://diagnostyka.danaco-group.pl")
+        self.assertIsNotNone(glowny.gniazdo_bramy)
+        self.assertIsNotNone(glowny.haslo_modul)
+        self.assertEqual((glowny.asystent.wlaczony, glowny.asystent.uzytkownik), (True, "diagnostic"))
+        self.assertEqual({s.serwer for s in glowny.sasiedzi}, {"danaco-nexus", "danaco-system", "danaco-web", "danaco-data"})
+        self.assertEqual([s.serwer for s in odczyt.sasiedzi], ["danaco-server"])
+        # Serwer odczytu nie ma strony publicznej, hasła, asystenta, poczty ani powiadomień; jego brama Caddy nie podaje strony.
+        self.assertEqual((odczyt.adres_publiczny, odczyt.gniazdo_bramy, odczyt.haslo_modul, odczyt.poczta, odczyt.email_wlasciciela), (None,) * 5)
+        self.assertFalse(odczyt.asystent.wlaczony)
+        self.assertIn("diagnostyka.danaco-group.pl", odczyt.strony.wylaczone)
 
     def test_wczytaj_z_pliku(self) -> None:
         plik = self.katalog / "ustawienia.json"

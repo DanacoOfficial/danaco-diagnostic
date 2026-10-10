@@ -18,8 +18,8 @@ z których instalator tworzy żywe ustawienia serwera przy pierwszej instalacji 
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
-| `ustawienia-danaco-nexus.json` | wartości startowe danaco-nexus (maszyny wirtualne; polecenia napraw przyjmuje od serwera naprawczego) | admin | tak |
-| `ustawienia-danaco-server.json` | wartości startowe danaco-server (serwer naprawczy: hasło, naprawy własne lokalnie, polecenia podpisane dla pozostałych serwerów, wszystkie one na liście sąsiadów) | admin | tak |
+| `ustawienia-danaco-nexus.json` | wartości startowe danaco-nexus (serwer odczytu stanu: bez strony publicznej, hasła, asystenta, poczty i powiadomień; maszyny wirtualne; polecenia napraw przyjmuje od serwera naprawczego) | admin | tak |
+| `ustawienia-danaco-server.json` | wartości startowe danaco-server (serwer naprawczy: strona publiczna, hasło, asystent, poczta, powiadomienia, Search Console; naprawy własne lokalnie, polecenia podpisane dla pozostałych serwerów, wszystkie one na liście sąsiadów) | admin | tak |
 | `ustawienia-danaco-system.json` | wartości startowe danaco-system (VPS bez sieci prywatnej; stan i naprawy przez SSH z serwera naprawczego) | admin | tak |
 | `ustawienia-danaco-web.json` | wartości startowe danaco-web (VPS bez sieci prywatnej; stan i naprawy przez SSH z serwera naprawczego) | admin | tak |
 | `ustawienia-danaco-data.json` | wartości startowe danaco-data (VPS bez sieci prywatnej; stan i naprawy przez SSH z serwera naprawczego) | admin | tak |

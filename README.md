@@ -47,11 +47,11 @@ katalogiem głównym serwera, nie katalog projektu); nikt go nie czyści. Instal
 
 ## Obsługa strony
 1. Wejdź na `https://diagnostyka.danaco-group.pl`. Agent może też użyć adresu w tunelu danaco-vrack:
-   `http://10.77.0.2:9180` (danaco-nexus).
+   `http://10.77.0.1:9180` (danaco-server).
 2. Gdy usługa jest osiągalna, strona odświeża stan co 5 s; gdy nie — pokazuje ostatnie pobrane dane i wyłącza przyciski
    z podaniem powodu.
 3. Logowanie: strona bez zalogowania pokazuje tylko ekran logowania. Najpierw hasło właściciela (to samo co polecenie
-   `/haslo`, sprawdza danaco-nexus), potem drugi krok: twarz lub odcisk palca (Windows Hello, klucz dostępu — tylko pod
+   `/haslo`, sprawdza serwer naprawczy, dziś danaco-server), potem drugi krok: twarz lub odcisk palca (Windows Hello, klucz dostępu — tylko pod
    adresem `https://diagnostyka.danaco-group.pl`) albo sześciocyfrowy kod wysłany e-mailem. Po logowaniu kodem pod
    adresem publicznym strona proponuje dodanie urządzenia. Po zalogowaniu działa wszystko, także naprawy, bez
    kolejnych haseł. Wylogowanie: kłódka
@@ -484,7 +484,8 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
 
 ## Kontrole aplikacji i powiadomienia push
 - **Kiedy przychodzi push.** Alarm krytyczny dowolnego serwera i brak łączności z serwerem idą e-mailem i pushem z serwera
-  naprawczego (danaco-nexus), więc push dociera także przy niedziałającym danaco-server. Zwykły alarm musi trwać 3 minuty;
+  naprawczego (dziś danaco-server), więc dociera także przy niedziałającym danaco-nexus; gdy nie działa sam serwer naprawczy, powiadomienia
+  nie wyśle nikt (ryzyko przyjęte przy przeniesieniu całej diagnostyki na danaco-server). Zwykły alarm musi trwać 3 minuty;
   alarmy stron i usług (obszar `strony`) oraz kontroli aplikacji (obszar `kontrola`) są już potwierdzone u źródła
   kilkoma kolejnymi nieudanymi próbami, więc idą od razu. Ten sam alarm przypomina się najwyżej raz na dobę.
 - **Wraca do normy.** Gdy alarm stron, kontroli albo brak łączności zniknie na 3 minuty, przychodzi osobne powiadomienie
@@ -492,7 +493,7 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   alarmy stron zastąpione alarmem zbiorczym i kontrole strażnika bez świeżego wyniku nie są wtedy uznawane za minione.
 - **Kontrole aplikacji.** Strażnik aplikacji zapisuje wynik do `data/kontrole/<źródło>.json` (format i zasady:
   `data/kontrole/README.md`); usługa robi z niego alarmy w obszarze `kontrola` („Kontrola aplikacji” na stronie).
-- **e-kancelaria.app** (od 08.10.2026). Strony i usługi sprawdzane z danaco-nexus z zewnątrz co 60 s (`strony.co_ile_s`
+- **e-kancelaria.app** (od 08.10.2026). Strony i usługi sprawdzane z danaco-server z zewnątrz co 60 s (`strony.co_ile_s`
   na obu serwerach), alarm po 2 kolejnych nieudanych cyklach (każdy z dwiema powtórkami po 5 s): `https://e-kancelaria.app`
   (cel z Caddy), `…/api/health`, `…/cennik`, `…/przepisy`, `…/silnik/stan` (most analiz przez bramę) i
   `https://api.e-kancelaria.app/health` (Worker z bazą D1) — wpisy `strony.dodatkowe` w ustawieniach danaco-server.
@@ -530,13 +531,14 @@ a samokontrola (`sprawdz`) pilnuje, że plik jest czytelny dla Caddy. Format par
 
 ## Instalacja i aktualizacja
 Wydanie na produkcję idzie zawsze przez `app/danaco-diagnostic-wydanie wydaj` (konto admin, czyste repozytorium):
-testy → wersja przyrostowa w `/danaco-nexus/danaco-projects/danaco-diagnostic/releases/<commit>` → przedsionek
-(`environments/staging/`: próbna usługa i test od początku do końca, `app/testy/e2e/`) → instalacja na danaco-nexus
+testy → wersja przyrostowa w `/danaco-server/danaco-projects/danaco-diagnostic/releases/<commit>` → przedsionek
+(`environments/staging/`: próbna usługa i test od początku do końca, `app/testy/e2e/`; testy i przedsionek idą przez SSH na danaco-nexus, gdzie jest
+Chromium) → instalacja na danaco-server
 i niewyłączonych serwerach → wpis w `releases/rollback/wydania.json`. Powrót do poprzedniej wersji: `app/danaco-diagnostic-wydanie cofnij`. Bezpośrednie
 uruchomienie instalatora (niżej) służy do pierwszej instalacji i napraw.
 
 ```
-cd /danaco-nexus/danaco-projects/danaco-diagnostic/repositories/worktrees/main
+cd /danaco-server/danaco-projects/danaco-diagnostic/repositories/worktrees/main
 app/danaco-diagnostic-zainstaluj --zdalnie danaco-server --zdalnie danaco-system --zdalnie danaco-web --zdalnie danaco-data
 app/danaco-diagnostic-zainstaluj --sprawdz                    # samokontrola
 ```
@@ -561,7 +563,7 @@ Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
    i uruchamia samokontrolę.
 
 Serwery bez sieci prywatnej (danaco-system, danaco-web, danaco-data) mają ustawienia startowe bez interfejsów tunelu;
-danaco-nexus czyta ich stan i wysyła naprawy przez SSH (sąsiedzi z pustym `adresy`). Usługa uruchomiona ponownie (wdrożenie)
+serwer naprawczy czyta ich stan i wysyła naprawy przez SSH (sąsiedzi z pustym `adresy`). Usługa uruchomiona ponownie (wdrożenie)
 nie wylogowuje: ważne sesje zapisuje przy zatrzymaniu do `/run/danaco-diagnostic/sesje.json` (0600), a przy starcie
 wczytuje i usuwa ten plik.
 
@@ -1107,7 +1109,7 @@ i danaco-server):
   `potwierdzenia_uwagi` (3). Krytyczny: strona albo usługa nie działa; ostrzeżenie: certyfikat poniżej 14 dni, odpowiedź wolniejsza
   niż 8 s, inny kod niż oczekiwany; informacja: cele testowe, zaparkowane i domeny bez witryny. Od `prog_skupienia` (4) krytycznych
   alarmów jednego serwera powstaje jeden zbiorczy. Alarm znika sam po powrocie, a e-mail o krytycznym wysyła `powiadomienia_alarmow`
-  z danaco-nexus — danaco-server nie wysyła e-maila o awarii danaco-nexus (decyzja właściciela).
+  z serwera naprawczego (dziś danaco-server); danaco-nexus tylko odczytuje własny stan i niczego nie wysyła.
 - Historia: `data/strony-historia.json` (liczniki godzinowe, przerwy z czasem trwania, szereg czasów odpowiedzi do wykresu).
   Zapis atomowy co 10 min (`INTERWAL_ZAPISU_S`), od razu po zmianie stanu celu (otwarcie i zamknięcie przerwy) oraz przy
   zatrzymaniu usługi, więc restart nie gubi przerw.
@@ -1170,7 +1172,7 @@ bezpieczeństwa instaluje `unattended-upgrade`, bo respektuje te same ustawienia
 w tym pakiety zależne (może też usunąć stare jądra, jak co noc). Na danaco-nexus straż pakietów przepuszcza nowe pakiety
 instalowane przez `unattended-upgrade` i `apt-get upgrade` bez nazw pakietów (oba polecenia zadania); gdyby jednak odmówiła, zadanie kończy się
 błędem z przyczyną „Straż pakietów serwera nie pozwoliła zainstalować nowych pakietów: …”. Po restarcie serwera, na którym działa strona
-(danaco-nexus), sesje logowania znikają (leżą w `/run`) i trzeba zalogować się ponownie.
+(danaco-server), sesje logowania znikają (leżą w `/run`) i trzeba zalogować się ponownie.
 
 **Powiadomienia o alarmach** (`powiadomienia_alarmow.py`, tylko serwer naprawczy): alarm krytyczny albo
 brak łączności z serwerem po 3 min trwania daje e-mail do właściciela i push na jego urządzenia, przypomnienie co 24 h. Każdy
@@ -1180,7 +1182,7 @@ drugiego. Nowy rodzaj alarmu krytycznego dodaje się tylko w `_aktualne`; trafia
 
 **Powiadomienia push** (`powiadomienia_push.py`): Web Push z biblioteką `cryptography` i biblioteką standardową — szyfrowanie
 treści `aes128gcm` (RFC 8291, wektor testowy z dodatku A RFC jest w testach), podpis VAPID (RFC 8292, token ES256 ważny
-12 h), żądanie HTTPS z danaco-nexus do usługi push przeglądarki (Google FCM, Apple, Mozilla, Microsoft; inne adresy są
+12 h), żądanie HTTPS z serwera naprawczego do usługi push przeglądarki (Google FCM, Apple, Mozilla, Microsoft; inne adresy są
 odrzucane, połączenie tylko z publicznym adresem IP, bez przekierowań i pośrednika). Odpowiedź 404 albo 410 oznacza wygasłą subskrypcję i usuwa urządzenie z profilu. Treści push nie ma w
 dzienniku; w dzienniku akcji są wpisy `powiadomienia-push` (dodano, usunięto, próba).
 
@@ -1437,7 +1439,7 @@ restarcie serwera (strona wtedy zaczyna rozmowę od nowa). Przycisk „Zatrzymaj
 (`limit_czasu_s`, domyślnie 15 min) i puls co 15 s, żeby brama nie zerwała połączenia. Kroki narzędzi (polecenie, odczyt, zapis pliku) idą do
 strony jako zdarzenia `narzedzie` i do głosu jako krótkie komunikaty.
 
-**Instrukcja systemowa i sposób wypowiedzi.** Instrukcja to zwykły plik tekstowy `<wyjscie>/data/asystent/instrukcja.txt` (na produkcji `/danaco-nexus/danaco-diagnostic/data/asystent/instrukcja.txt`).
+**Instrukcja systemowa i sposób wypowiedzi.** Instrukcja to zwykły plik tekstowy `<wyjscie>/data/asystent/instrukcja.txt` (na produkcji `/danaco-server/danaco-diagnostic/data/asystent/instrukcja.txt`).
 Powstaje z domyślnej `app/asystent/instrukcja.txt` przy pierwszej rozmowie, wydanie programu go nie nadpisuje, a po edycji działa od następnej rozmowy, bez wydania.
 To jedyne miejsce, w którym zmienia się sposób wypowiedzi asystenta (długość, szczegółowość, styl, także w rozmowie głosowej); późniejsza edycja z zakładki Danaco Config ma zmieniać właśnie ten plik.
 Program niczego nie skraca ani nie streszcza: tryb głosowy czyta na głos całą treść, którą model napisał (wtrącenia w trakcie pracy i odpowiedź końcową, w kolejności powstawania), po zamianie zapisu
