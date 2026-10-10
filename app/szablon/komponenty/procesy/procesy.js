@@ -444,6 +444,7 @@ Object.assign(OPISY.zarzadzanie.kolumny, {
     grupa: "Usługa, kontener, sesja albo inna grupa, do której system zalicza proces.",
     od: "Jak dawno proces został uruchomiony.",
     katalog: "Katalog, w którym proces aktualnie pracuje. Z menu można otworzyć go w eksploratorze plików albo w terminalu.",
+    akcja: "Zakończenie procesu: najpierw prośba o zamknięcie, po 10 sekundach zakończenie siłą. Procesy ważne dla systemu są chronione i zamiast przycisku mają wyjaśnienie. Każde zakończenie wymaga potwierdzenia.",
   },
 });
 
@@ -515,7 +516,7 @@ function tabelaListyProcesow(ctx, d) {
       { id: "grupa", naglowek: "Należy do", priorytet: 3, klasa: "tabela-kol-grupa", opisRef: "zarzadzanie.kolumny.procesyLista.grupa" },
       { id: "od", naglowek: "Od kiedy", priorytet: 3, opisRef: "zarzadzanie.kolumny.procesyLista.od" },
       { id: "katalog", naglowek: "Katalog roboczy", priorytet: 4, opisRef: "zarzadzanie.kolumny.procesyLista.katalog" },
-      { id: "akcja", naglowek: "Działanie", akcja: true, opisRef: "zarzadzanie.kolumny.procesyLista.proces" },
+      { id: "akcja", naglowek: "Działanie", akcja: true, opisRef: "zarzadzanie.kolumny.procesyLista.akcja" },
     ],
     wiersze: wierszeListyProcesow(ctx, tablica(d.procesy)), pusty: puste,
   });
