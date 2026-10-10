@@ -623,10 +623,11 @@ class Zbieracz:
         self.wyciszenia()
         ostatnie = self.k.pamiec(wyciszenia_alarmow.KLUCZ_PAMIECI, wyciszenia_alarmow.OstatnieAlarmy)
         ostatnie.alarmy, ostatnie.zebrano = {a["id"]: a for a in self.alarmy}, True
-        try:
-            historia_alarmow.zapisz_przebieg(self.k, self.alarmy)
-        except Exception as blad:  # noqa: BLE001 — historia jest dodatkiem: jej błąd nie może odebrać stronie alarmów
-            dziennik.blad_zrodla("alarmy.historia", blad)
+        if self.k.zapisuje_historie_alarmow:
+            try:
+                historia_alarmow.zapisz_przebieg(self.k, self.alarmy)
+            except Exception as blad:  # noqa: BLE001 — historia jest dodatkiem: jej błąd nie może odebrać stronie alarmów
+                dziennik.blad_zrodla("alarmy.historia", blad)
         return sorted(self.alarmy, key=lambda a: (KOLEJNOSC_POZIOMOW[a["poziom"]], a["od"] or ""))
 
     def wyciszenia(self) -> None:
