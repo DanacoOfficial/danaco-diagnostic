@@ -130,6 +130,8 @@ async function scenariuszUstawienGlosu(przegladarka) {
   wynik("głos: stan zapisu jest w stopce okna", /od 1 do 120/.test(await stanOkna(strona)));
   await strona.keyboard.press("Escape");
   await strona.locator(OKNO).waitFor({ state: "hidden" });
+  // Fokus wraca na „+” paska dopiero w zdarzeniu „close” (osobne zadanie); wpisane wcześniej pytanie straciłoby fokus, a Enter otworzyłby menu.
+  await strona.waitForFunction(() => document.activeElement && document.activeElement.hasAttribute("data-asystent-plus"), null, { timeout: 5000 });
   await strona.locator(p.POLE_PASKA).fill("Jak się ma Caddy?");
   await strona.keyboard.press("Enter");
   await p.czekajNaOdpowiedz(strona, "#asystent-rozmowa");
