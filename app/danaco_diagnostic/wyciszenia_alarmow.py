@@ -39,7 +39,7 @@ CZASY_WYCISZENIA = {
     "1h": (3600, "1 godzinę"),
     "4h": (4 * 3600, "4 godziny"),
     "24h": (24 * 3600, "24 godziny"),
-    "rano": (None, "do jutra rana"),
+    "rano": (None, "do rana"),
 }
 KLUCZ_PAMIECI = "alarmy-ostatnie"
 OPIS_ALARMU_BEZ_POMIARU = "Alarm, którego teraz nie ma na liście"
@@ -71,6 +71,21 @@ def koniec_wyciszenia(na: str, teraz_unix: float) -> float:
     while ranek.timestamp() - teraz_unix < MIN_ODSTEP_DO_RANA_S:
         ranek += timedelta(days=1)
     return min(ranek.timestamp(), teraz_unix + MAKS_WYCISZENIA_S)
+
+
+def opis_czasu_wyciszenia(na: str, teraz_unix: float, do_unix: float) -> str:
+    """Czas wyciszenia słowami zgodny z faktycznym końcem: „do rana” kończy się dziś po północy, a po siódmej doba kończy wyciszenie
+    przed ósmą następnego dnia, więc samo „do jutra rana” bywało nieprawdziwe."""
+    if CZASY_WYCISZENIA[na][0] is not None:
+        return CZASY_WYCISZENIA[na][1]
+    if do_unix - teraz_unix >= MAKS_WYCISZENIA_S:
+        return "na 24 godziny"
+    try:
+        strefa: Any = ZoneInfo(STREFA_WYSWIETLANIA)
+    except ZoneInfoNotFoundError:
+        strefa = timezone.utc
+    dzis = datetime.fromtimestamp(teraz_unix, strefa).date()
+    return f"do {'dzisiejszego' if datetime.fromtimestamp(do_unix, strefa).date() == dzis else 'jutra'} rana (godz. {GODZINA_RANA}:00)"
 
 
 def _plik(ustawienia: Ustawienia) -> Path:
@@ -204,7 +219,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     if trwa is not None:
         szczegoly.append(("Dotychczasowe wyciszenie do", _koniec_tekstem(trwa)))
     return OpisAkcji(
-        f"Wyciszyć alarm {CZASY_WYCISZENIA[cel['na']][1]} na serwerze {ustawienia.serwer}?",
+        f"Wyciszyć alarm {opis_czasu_wyciszenia(cel['na'], teraz, do)} na serwerze {ustawienia.serwer}?",
         [
             "Przez ten czas diagnostyka nie wyśle o tym alarmie ani e-maila, ani powiadomienia na telefon. Alarm zostanie na liście i na pulpicie z dopiskiem „wyciszony” i czasem końca.",
             "Gdy problem zmieni poziom, powstanie nowy alarm i wyciszenie go nie obejmie. Po upływie czasu wyciszenie wygasa samo, a jeśli problem trwa, powiadomienia wracają.",

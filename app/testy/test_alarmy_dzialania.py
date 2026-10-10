@@ -62,6 +62,16 @@ class TestKoncaWyciszenia(PrzypadekZKatalogiem):
         noc = unix_lokalnie(2026, 10, 11, 2, 15)
         self.assertEqual(wyciszenia_alarmow.koniec_wyciszenia("rano", noc), unix_lokalnie(2026, 10, 11, 8))
 
+    def test_opis_czasu_wyciszenia_zgodny_z_faktycznym_koncem(self) -> None:
+        opis = wyciszenia_alarmow.opis_czasu_wyciszenia
+        wieczor = unix_lokalnie(2026, 10, 10, 22, 30)
+        noc = unix_lokalnie(2026, 10, 11, 2, 15)
+        tuz_przed_ranem = unix_lokalnie(2026, 10, 11, 7, 30)
+        self.assertEqual(opis("rano", wieczor, wyciszenia_alarmow.koniec_wyciszenia("rano", wieczor)), "do jutra rana (godz. 8:00)")
+        self.assertEqual(opis("rano", noc, wyciszenia_alarmow.koniec_wyciszenia("rano", noc)), "do dzisiejszego rana (godz. 8:00)")
+        self.assertEqual(opis("rano", tuz_przed_ranem, wyciszenia_alarmow.koniec_wyciszenia("rano", tuz_przed_ranem)), "na 24 godziny")
+        self.assertEqual(opis("4h", TERAZ, TERAZ + 4 * 3600), "4 godziny")
+
     def test_do_rana_pomija_ranek_odlegly_o_mniej_niz_godzine(self) -> None:
         po_osmej = unix_lokalnie(2026, 10, 11, 9)
         self.assertEqual(wyciszenia_alarmow.koniec_wyciszenia("rano", po_osmej), unix_lokalnie(2026, 10, 12, 8))
