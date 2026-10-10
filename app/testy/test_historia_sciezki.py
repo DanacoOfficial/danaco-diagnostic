@@ -71,3 +71,10 @@ class TestHistoriiSciezki(unittest.TestCase):
         self.assertEqual(len(wynik), 1)
         self.assertEqual((wynik[0]["wynik"], wynik[0]["komunikat"], wynik[0]["szczegoly"]), ("blad:wpis-zniknal", "Ten wpis już zniknął z kosza.", {"z": "/srv/a/plik.txt"}))
         self.assertEqual(self.historia([wpis("kosz-przywroc", paczka)], "/srv/a/brak.txt"), [])
+
+    def test_paczka_kosza_z_kilkoma_wpisami_tej_samej_sciezki(self) -> None:
+        paczka = {"liczba": 2, "udane": 2, "nieudane": 0, "elementy": [
+            {"wpis": "/kosz/2026-10-01_plik.txt", "zrodlo": "/srv/a/plik.txt", "wynik": "ok"},
+            {"wpis": "/kosz/2026-10-02_plik.txt", "zrodlo": "/srv/a/plik.txt", "wynik": "ok"},
+        ]}
+        self.assertEqual(len(self.historia([wpis("kosz-usun", paczka)])), 2)

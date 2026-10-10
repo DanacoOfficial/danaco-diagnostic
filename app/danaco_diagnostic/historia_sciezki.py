@@ -64,23 +64,23 @@ def wpisy_dla_sciezki(akcje: list[dict[str, Any]], serwer: str, sciezka: str, li
             continue
         if not isinstance(cel, dict):
             continue
-        # Paczka kosza (`kosz_wpisy.wpis_dziennika_paczki`) ma jeden wpis na wiele elementów: liczy się element tej ścieżki.
+        # Paczka kosza (`kosz_wpisy.wpis_dziennika_paczki`) ma jeden wpis na wiele elementów: liczy się każdy element tej ścieżki
+        # (ta sama ścieżka może trafić do kosza kilka razy, a paczka usuwa albo przywraca kilka jej wpisów naraz).
         z_elementu = isinstance(cel.get("elementy"), list)
         if z_elementu:
-            cel = next((e for e in cel["elementy"] if isinstance(e, dict) and szukana in sciezki_wpisu(e)), None)
-            if cel is None:
+            cele = [e for e in cel["elementy"] if isinstance(e, dict) and szukana in sciezki_wpisu(e)]
+        else:
+            cele = [cel] if szukana in sciezki_wpisu(cel) else []
+        for cel in cele:
+            identyfikator = cel.get("id")
+            if wpis.get("zdarzenie") == "start" and isinstance(identyfikator, str) and identyfikator in zakonczone:
                 continue
-        elif szukana not in sciezki_wpisu(cel):
-            continue
-        identyfikator = cel.get("id")
-        if wpis.get("zdarzenie") == "start" and isinstance(identyfikator, str) and identyfikator in zakonczone:
-            continue
-        if wpis.get("zdarzenie") == "wykonanie" and isinstance(identyfikator, str):
-            zakonczone.add(identyfikator)
-        dotyczace.append({
-            "czas": wpis.get("czas"), "akcja": akcja, "wynik": cel.get("wynik") if z_elementu else wpis.get("wynik"), "zdarzenie": wpis.get("zdarzenie"),
-            "komunikat": cel.get("komunikat") if z_elementu else wpis.get("komunikat"), "szczegoly": _szczegoly(akcja, cel),
-        })
-        if len(dotyczace) >= limit:
-            break
+            if wpis.get("zdarzenie") == "wykonanie" and isinstance(identyfikator, str):
+                zakonczone.add(identyfikator)
+            dotyczace.append({
+                "czas": wpis.get("czas"), "akcja": akcja, "wynik": cel.get("wynik") if z_elementu else wpis.get("wynik"), "zdarzenie": wpis.get("zdarzenie"),
+                "komunikat": cel.get("komunikat") if z_elementu else wpis.get("komunikat"), "szczegoly": _szczegoly(akcja, cel),
+            })
+            if len(dotyczace) >= limit:
+                return dotyczace
     return dotyczace
