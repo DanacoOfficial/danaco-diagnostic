@@ -1037,3 +1037,17 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   (6) Testy: `test_caddy_walidacja.py`, `test_strony_na_zadanie.py`, nowe przypadki w `test_witryny_caddy.py` (domeny, sprawdzenie ustawień, opis przy
   przeładowaniu), `test_zarzadzanie_uslugami.py`, `test_odczyty_zarzadzania.py`; przeglądarkowe `przegladarka/witryny-linki.cjs` (6 scenariuszy) z atrapami w
   `stub-api.cjs`. Rozmiar strony z pełnym stanem próbnym 1,702 → 1,716 MB (+13,6 KB); limit w `test_strona.py` zostaje 1,75 MB, bo paczka się w nim mieści.
+- 10.10.2026, paczka P8 audytu zarządzania (gałąź `funkcja-alarmy-dzialania`, start ze `scalenie-wydania-3`, niewydana; audyt rozdz. 1, 7 i 8, pozycje 8 (alarmy) i 15).
+  (1) Wyciszenie: akcje `wycisz-alarm` (cel `{alarm, na}`, `na` = `1h`, `4h`, `24h`, `rano` = najbliższe 8:00 czasu polskiego, nigdy dłużej niż doba; serwer sam liczy
+  koniec i odrzuca wszystko dłuższe lub z przeszłości) i `zdejmij-wyciszenie-alarmu`, w `wyciszenia_alarmow.py`, wpisane do `akcje_zarzadzania`. Wyciszyć można tylko alarm
+  krytyczny, bo tylko o takich idą e-mail i push. Zapis trafia na serwer, którego dotyczy alarm (plik `data/wyciszenia-alarmow.json`), a akcja na drugim serwerze idzie
+  zwykłym podpisanym poleceniem; `alarmy.py` dokłada do alarmu pole `wyciszony` {od, do}, więc oba serwery i serwer rozsyłający widzą to samo ze stanu zbiorczego.
+  `powiadomienia_alarmow.py` pomija wyciszone alarmy krytyczne i ich „wraca do normy”; po końcu wyciszenia trwający alarm idzie od razu. Akcje są w dzienniku akcji (źródło, alarm,
+  czas, komunikat z końcem wyciszenia i opisem alarmu). (2) Historia: `historia_alarmow.py` zapisuje alarmy trwające i minione (30 dni, 500), alarm kończy się po 120 s
+  nieprzerwanego braku; odczyt `alarmy-historia` na każdym serwerze, strona składa listę z obu, filtr serwera i rodzaju. (3) Karta alarmu: „Uruchom usługę” (usługa nie działa) i
+  „Uruchom teraz” (zadanie) przez istniejące okno akcji, menu „Wycisz”, „Zdejmij wyciszenie”, plakietka „Wyciszony do”; szczegóły alarmu mają sekcję „Co możesz zrobić”.
+  (4) Pulpit: informacje w osobnym bloku „Do wiadomości” (najwyżej 3 i link), wyciszony alarm krytyczny zostaje na liście z oznaczeniem. Blok `alarmyDzialania*`, styl `.alarmy-dzialania-*`
+  (komentarz „Etap 16”, moduł „alarmy-dzialania”); punkty styku: `alarmyDzialaniaKarty` (kartaAlarmu), `alarmyDzialaniaSekcja` (widokAlarm), `alarmyDzialaniaHistoria` (trescAlarmy),
+  `pobierzHistorieAlarmowGdyPotrzebna` (rysujWidok), `alarmyDzialaniaInformacje` (widokPulpit), `problemyPulpitu` zwraca {problemy, informacje}; wspólne: `przyciskAkcji`, `otworzOknoAkcji`,
+  `kontekstSerwera`, `kontekstUruchomZadanie`, `kontekstAkcjiUslugi`, `wpisZarzadzania`, `pobierzOdczytZarzadzania`, `poleWyboru`, `tabelaStopniowa`. Testy: `test_alarmy_dzialania.py`,
+  przeglądarkowe `przegladarka/alarmy-dzialania.cjs` (10 scenariuszy).

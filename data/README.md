@@ -20,6 +20,8 @@ i bazy lokalizacji adresów IP.
 | `README.md` | ten opis | admin | tak |
 | `strony-historia.json` | dla każdego celu i drogi sprawdzania (`zewnatrz`, `lokalnie`): liczniki prób i prób udanych w każdej godzinie z 30 dni, przerwy z czasem trwania, ostatnie czasy odpowiedzi, stan potwierdzania awarii | usługa | tak (zapis atomowy co 10 min i od razu po zmianie stanu celu, wpisy starsze niż 30 dni usuwa usługa) |
 | `strony-cele-sasiadow.json` | ostatnia lista celów drugiego serwera (potrzebna zaraz po restarcie, zanim usługa pobierze jego stan) | usługa | tak (odnawiana przy każdej zmianie listy) |
+| `wyciszenia-alarmow.json` | wyciszenia alarmów krytycznych tego serwera na czas (0600): identyfikator alarmu, początek i koniec, najdłużej doba; wygasłe wpisy znikają przy kolejnym zapisie | usługa | tak |
+| `historia-alarmow.json` | alarmy trwające i minione z ostatnich 30 dni (najwyżej 500, 0600) do listy „Historia alarmów” | usługa | tak (zapis atomowy przy każdej zmianie, stare wpisy usuwa usługa) |
 | `kontrole/` | punkt przyjmowania wyników strażników aplikacji (np. e-kancelaria.app): pliki JSON zapisywane przez root, z których usługa robi alarmy krytyczne z powiadomieniem push (opis i format: `kontrole/README.md`) | instalator (katalog), strażnicy aplikacji (zawartość) | tak |
 | `asystent/` | dane asystenta AI: konfiguracja zarządzana Claude Code montowana w jego jednostce na `/etc/claude-code` i jego własny katalog konfiguracji; opis w `app/asystent/README.md` | usługa | tak |
 | `asystent/zarzadzane/managed-settings.json` | minimalna konfiguracja zarządzana asystenta (kopia z `app/asystent/zarzadzane/`, odtwarzana przy każdym pytaniu); root, tylko do odczytu dla asystenta | usługa | tak |

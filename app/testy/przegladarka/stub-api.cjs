@@ -710,7 +710,13 @@ function wpisyDziennika() {
     { zrodlo: "/srv/dane/raport.pdf", wynik: "ok" },
     { zrodlo: "/srv/dane/zniknal.txt", wynik: "blad:wpis-zniknal", komunikat: "Ten wpis już zniknął z kosza." },
   ];
+  const wyciszenia = scenariusz.dziennikAlarmy ? [
+    { czas: czas(1), akcja: "wycisz-alarm", serwer: "danaco-nexus", cel: { alarm: "zadanie:danaco-aio-kopia.timer:blad:krytyczny", na: "rano" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Alarm wyciszony do 2026-10-11 o 08:00: Kopia zapasowa nie została wykonana." },
+    { czas: czas(2), akcja: "wycisz-alarm", serwer: "danaco-nexus", cel: { alarm: "dysk:/danaco:krytyczny", na: "4h" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Alarm wyciszony do 2026-10-10 o 18:00: Dysk /danaco jest zapełniony." },
+    { czas: czas(3), akcja: "zdejmij-wyciszenie-alarmu", serwer: "danaco-nexus", cel: { alarm: "dysk:/danaco:krytyczny" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Wyciszenie zdjęte. Powiadomienia o tym alarmie wróciły." },
+  ] : [];
   return [
+    ...wyciszenia,
     { czas: czas(5), akcja: "restart-uslugi", serwer: "danaco-nexus", cel: { jednostka: "danaco-poczta.service" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Usługa działa ponownie." },
     { czas: czas(6), akcja: "restart-uslugi", serwer: "danaco-nexus", cel: { jednostka: "danaco-poczta.service" }, zrodlo: "10.77.0.10", wynik: "odmowa:zle-haslo", zdarzenie: "haslo", komunikat: "Nieprawidłowe hasło." },
     { czas: czas(7), akcja: "restart-uslugi", serwer: "danaco-nexus", cel: { jednostka: "danaco-poczta.service" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "przygotuj" },
@@ -890,8 +896,25 @@ function stronaTerazProbna(cialo) {
     certyfikat_do: blad ? null : iso0(-58 * 1440), dns_zgodny: true, dns_adresy: ["203.0.113.10"], sprawdzono: iso0(0), co_ile_s: 120,
   };
 }
+// Historia minionych alarmów w kształcie odczytu `alarmy-historia` (historia_alarmow.py): każdy serwer oddaje własne wpisy od najnowszego;
+// scenariusz.alarmyHistoria "pusta" daje listę bez wpisów.
+function historiaAlarmowProbna(serwer) {
+  const czas = (min) => new Date(POCZATEK_DZIENNIKA - min * 60000).toISOString().replace(/\.\d+Z$/, "Z");
+  const wpis = (id, poziom, obszar, tekst, odMin, doMin) => ({ id, poziom, obszar, tekst, od: czas(odMin), do: czas(doMin) });
+  const wpisy = {
+    "danaco-nexus": [
+      wpis("dysk:/danaco:ostrzezenie", "ostrzezenie", "dysk", "Dysk /danaco jest zapełniony w 83% (zostało 90 GiB).", 300, 200),
+      wpis("usluga:danaco-poczta.service:ostrzezenie", "ostrzezenie", "usluga", "Usługa danaco-poczta.service zatrzymała się z błędem.", 1500, 1480),
+      wpis("zadanie:danaco-aio-kopia.timer:blad:krytyczny", "krytyczny", "zadanie", "Kopia zapasowa nie została wykonana.", 3000, 2900),
+    ],
+    "danaco-server": [wpis("kopie:brak:krytyczny", "krytyczny", "kopie", "Serwer nie ma udanej kopii zapasowej.", 600, 540)],
+  };
+  licznik.historiaAlarmow = (licznik.historiaAlarmow || []).concat([serwer]);
+  return { serwer, zebrano: czas(0), trwajace: 2, wpisy: scenariusz.alarmyHistoria === "pusta" ? [] : (wpisy[serwer] || []) };
+}
 function odczytZarzadzania(cialo) {
   switch (cialo && cialo.odczyt) {
+    case "alarmy-historia": return Object.assign({ ok: true }, historiaAlarmowProbna(cialo.serwer));
     case "caddy-sprawdzenie": return sprawdzenieCaddyProbne();
     case "strona-sprawdzenie": return stronaTerazProbna(cialo);
     case "konta": return Object.assign({ ok: true }, kontaProbne());

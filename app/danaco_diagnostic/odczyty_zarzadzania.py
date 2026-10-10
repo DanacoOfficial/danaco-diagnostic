@@ -1,5 +1,5 @@
 """Odczyty obszarów zarządzania serwerem pobierane na żądanie (konta, zapora, dziennik, kontenery, witryny, dyski, sesje Claude,
-sprawdzenie ustawień Caddy i sprawdzenie strony na żądanie).
+sprawdzenie ustawień Caddy, sprawdzenie strony na żądanie i historia minionych alarmów).
 
 Ciężkie dane nie wchodzą do stanu serwera: strona prosi o nie osobnym zapytaniem. Na tym serwerze odczyt idzie w procesie
 usługi, na pozostałych przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt` (ten sam kod, wynik JSON).
@@ -11,7 +11,7 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from . import dyski_szczegoly, dziennik_systemowy, konta_serwera, kontenery_akcje, sesje_claude, strony_na_zadanie, witryny_caddy, zapora
+from . import dyski_szczegoly, dziennik_systemowy, historia_alarmow, konta_serwera, kontenery_akcje, sesje_claude, strony_na_zadanie, witryny_caddy, zapora
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
 from .sasiedzi import ssh_jako
 from .ustawienia import Ustawienia
@@ -32,6 +32,7 @@ ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] 
     "sesja-przebieg": sesje_claude.odczytaj_przebieg,
     witryny_caddy.CADDY_SPRAWDZENIE: witryny_caddy.sprawdz_ustawienia,
     "strona-sprawdzenie": strony_na_zadanie.sprawdz_teraz,
+    "alarmy-historia": historia_alarmow.odczytaj,
 }
 LIMIT_ZDALNY_S = 90.0
 ARGUMENT_PARAMETROW = "-"
