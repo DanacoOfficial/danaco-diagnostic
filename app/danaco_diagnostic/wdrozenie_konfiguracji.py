@@ -97,6 +97,12 @@ def _uruchom(polecenie: list[str], cwd: str, limit_s: float) -> dict[str, Any]:
     }
 
 
+def wymagaj_liczby_obszarow(liczba: int) -> None:
+    """Ograniczenie wdrożenia do obszarów nie może po cichu rozszerzyć się na cały katalog, więc nadmiar jest odmową."""
+    if liczba > MAKS_OBSZAROW:
+        raise BladPliku("dane-niepoprawne", f"Za dużo plików do wdrożenia jednym ograniczeniem (limit {MAKS_OBSZAROW}). Wdróż katalog w całości.")
+
+
 def wdroz(korzen: str, katalog: Any, tryb: Any, obszary: list[str] | None = None, limit_s: float = LIMIT_WDROZENIA_S) -> dict[str, Any]:
     """Sprawdzenie zgodności (`sprawdz`) albo wdrożenie (`wdroz`) katalogu narzędziem z jego `deploy/`. `obszary` to pliki katalogu
     (ścieżki względne), do których narzędzie ma ograniczyć pracę; narzędzia bez takiej opcji wdrażają cały katalog."""
@@ -105,7 +111,8 @@ def wdroz(korzen: str, katalog: Any, tryb: Any, obszary: list[str] | None = None
         raise BladPliku("dane-niepoprawne", "Tryb wdrożenia to sprawdz albo wdroz.")
     skrypt = _skrypt(korzen, katalog, narzedzia.wdrozenie)
     argumenty = list(narzedzia.argumenty_sprawdzenia if tryb == "sprawdz" else narzedzia.argumenty_wdrozenia)
-    if narzedzia.obszar and obszary and len(obszary) <= MAKS_OBSZAROW:
+    if narzedzia.obszar and obszary:
+        wymagaj_liczby_obszarow(len(obszary))
         for obszar in obszary:
             if not isinstance(obszar, str) or not obszar or obszar.startswith(("/", "-")) or ".." in obszar.split("/"):
                 raise BladPliku("dane-niepoprawne", "Niepoprawny obszar wdrożenia.")

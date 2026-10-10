@@ -419,6 +419,15 @@ class TestCofania(PodstawaKonfiguracji):
         wynik = self.wykonaj("cofnij", {"rewizja": self.git("rev-parse", "HEAD"), "wdroz": True})
         self.assertEqual(wynik["wdrozenie"][0]["wyjscie"].strip(), "wdroz --wdroz --obszar rules/zwykly.conf")
 
+    def test_cofniecie_z_wdrozeniem_odmawia_przy_zbyt_wielu_plikach_przed_zmiana(self) -> None:
+        for numer in range(wdrozenie_konfiguracji.MAKS_OBSZAROW + 1):
+            self.zapisz_plik(f"{KATALOG}/rules/wiele/{numer}.conf", "a\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "Wiele plików")
+        przed = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.kod("cofnij", {"rewizja": przed, "wdroz": True}), "dane-niepoprawne")
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain")), (przed, ""))
+
     def test_niepoprawna_i_nieznana_rewizja(self) -> None:
         self.assertEqual(self.kod("cofnij", {"rewizja": "-x"}), "rewizja-niepoprawna")
         self.assertEqual(self.kod("cofnij", {"rewizja": "nie-ma-takiej"}), "rewizja-nieznana")
@@ -431,6 +440,11 @@ class TestWdrozeniaITestowNaZadanie(PodstawaKonfiguracji):
         self.assertEqual((wynik["ok"], wynik["wyjscie"].strip(), wynik["niezatwierdzone"]), (True, "wdroz --sprawdz", 0))
         wynik = self.wykonaj("wdroz", {"katalog": KATALOG, "tryb": "wdroz", "obszary": ["rules/a", "systemd"]})
         self.assertEqual(wynik["wyjscie"].strip(), "wdroz --wdroz --obszar rules/a --obszar systemd")
+
+    def test_zbyt_wiele_obszarow_to_odmowa_a_nie_wdrozenie_calego_katalogu(self) -> None:
+        obszary = [f"rules/{numer}" for numer in range(wdrozenie_konfiguracji.MAKS_OBSZAROW + 1)]
+        self.assertEqual(self.kod("wdroz", {"katalog": KATALOG, "tryb": "wdroz", "obszary": obszary}), "dane-niepoprawne")
+        self.assertTrue(self.wykonaj("wdroz", {"katalog": KATALOG, "tryb": "wdroz", "obszary": obszary[:-1]})["ok"])
 
     def test_odmowy_dla_nieznanego_katalogu_trybu_i_obszaru(self) -> None:
         self.assertEqual(self.kod("wdroz", {"katalog": "secrets", "tryb": "wdroz"}), "dane-niepoprawne")

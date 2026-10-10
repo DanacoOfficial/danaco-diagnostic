@@ -44,6 +44,9 @@ WZOR_REWIZJI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/~^-]{0,99}$")
 WZOR_SKROTU = re.compile(r"^[0-9a-f]{40}$")
 WZOR_NAGLOWKA_FRAGMENTU = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 WZOR_ZNAKU_STERUJACEGO = re.compile(r"[\x00-\x1f\x7f]")
+# Ustawienia, którymi konfiguracja repozytorium potrafi uruchomić program (filtry zapisu i odczytu plików, sterowniki scalania, programy
+# różnic). Wiersz poleceń wyłącza tylko wskazane ustawienia, a nazwy filtrów i sterowników zależą od repozytorium, więc takie repozytorium jest odrzucane.
+WZOR_URUCHAMIAJACEGO_USTAWIENIA = re.compile(r"^(?:filter\..+\.(?:clean|smudge|process)|merge\..+\.driver|diff\..+\.(?:command|textconv))$", re.S)
 OPERACJE_W_TOKU = (
     ("MERGE_HEAD", "scalanie"), ("CHERRY_PICK_HEAD", "cherry-pick"), ("REVERT_HEAD", "cofanie"), ("rebase-merge", "rebase"),
     ("rebase-apply", "rebase"), ("BISECT_LOG", "bisect"),
@@ -137,7 +140,17 @@ def otworz_repozytorium(stos: contextlib.ExitStack, sciezka: str, autor: Autor) 
         raise BladPliku("konfiguracja-niedostepna", f"Katalog {sciezka} nie jest repozytorium git.")
     if not eksplorator.nazwy_zmienia_tylko_zaufany(katalog):
         raise BladPliku("katalog-niebezpieczny", f"Ścieżka {katalog.rzeczywista} leży w katalogu, w którym nazwy mogą zmieniać inne konta.")
-    return Repozytorium(katalog, autor, _program_git())
+    repo = Repozytorium(katalog, autor, _program_git())
+    _odmow_uruchamiajacej_konfiguracji(repo)
+    return repo
+
+
+def _odmow_uruchamiajacej_konfiguracji(repo: Repozytorium) -> None:
+    nazwy = uruchom(repo, ["config", "--list", "--name-only", "-z"], kody=(0, 1)).stdout.decode("utf-8", errors="replace").split("\x00")
+    uruchamiajace = sorted({n for n in nazwy if WZOR_URUCHAMIAJACEGO_USTAWIENIA.match(n)})
+    if uruchamiajace:
+        raise BladPliku("katalog-niebezpieczny", "Konfiguracja repozytorium uruchamia programy przy odczycie lub zapisie plików "
+                        f"({', '.join(uruchamiajace[:5])}), więc program nie pracuje na tym repozytorium.")
 
 
 def uruchom(repo: Repozytorium, argumenty: list[str], *, wejscie: bytes | None = None, zapis: bool = False, limit_s: float = LIMIT_GIT_S,

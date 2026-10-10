@@ -385,6 +385,9 @@ def cofnij(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, A
                 return {"status": "wymaga-potwierdzenia", "zapisano": False, "rewizja": skrot, "ryzyka": ryzyka, "komunikat": _opis_ryzyk(ryzyka)}
             if (uruchom_testy or wdrozyc) and not any(wdrozenie_konfiguracji.katalog_pliku(s) for s in sciezki):
                 raise BladPliku("dane-niepoprawne", "Zmienione pliki leżą poza katalogami z narzędziami wdrożenia i testów.")
+            if wdrozyc:
+                for katalog in {k for k in (wdrozenie_konfiguracji.katalog_pliku(s) for s in sciezki) if k}:
+                    wdrozenie_konfiguracji.wymagaj_liczby_obszarow(sum(1 for s in sciezki if wdrozenie_konfiguracji.katalog_pliku(s) == katalog))
             git.zastosuj_cofniecie(repo, skrot)
             try:
                 if not git.indeks_ma_zmiany(repo):

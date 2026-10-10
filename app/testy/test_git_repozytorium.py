@@ -141,6 +141,20 @@ class TestBezpieczenstwaUruchamianiaGit(PodstawaGit):
         self.assertFalse(znacznik.exists())
         self.assertEqual(self.git("log", "-1", "--format=%s"), "Zmiana opisu")
 
+    def test_filtr_sterownik_scalania_i_program_roznic_z_konfiguracji_odrzucaja_repozytorium(self) -> None:
+        znacznik = self.katalog / "znacznik-filtra"
+        for ustawienie in ("filter.x.clean", "filter.x.smudge", "filter.x.process", "merge.x.driver", "diff.x.textconv", "diff.x.command"):
+            with self.subTest(ustawienie=ustawienie):
+                self.git("config", ustawienie, f"touch {znacznik}")
+                with contextlib.ExitStack() as stos, self.assertRaises(BladPliku) as kontekst:
+                    g.otworz_repozytorium(stos, str(self.korzen), AUTOR)
+                self.assertEqual(kontekst.exception.kod, "katalog-niebezpieczny")
+                self.git("config", "--unset", ustawienie)
+        self.git("config", "filter.x.required", "true")
+        with contextlib.ExitStack() as stos:
+            g.otworz_repozytorium(stos, str(self.korzen), AUTOR)
+        self.assertFalse(znacznik.exists())
+
     def test_autor_zatwierdzenia_to_wlasciciel_a_nie_konto_systemu(self) -> None:
         self.zapisz_plik("README.md", "nowy opis\n")
         g.zatwierdz_plik(self.repo, "README.md", "Zmiana opisu\n")
