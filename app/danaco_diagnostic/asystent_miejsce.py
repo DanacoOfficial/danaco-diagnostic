@@ -27,7 +27,8 @@ ZMIENNA_PROJEKTU = "CLAUDE_CODE_PROJECT_DIR_NAME"
 ARGUMENTY_PROGRAMU = ("--system-prompt-file", "--system-prompt", "--append-system-prompt", "--session-id", "--resume", "--continue")
 # Składanie ustawia RuntimeMaxSec jako limit odpowiedzi z profilu plus ten zapas na zakończenie procesu.
 ZAPAS_JEDNOSTKI_S = 30
-WZOR_WLASCIWOSCI = re.compile(r"^[A-Z][A-Za-z]{1,63}=\S*$")
+# Wartość może zawierać spacje (np. CapabilityBoundingSet=CAP_A CAP_B), ale nie nowy wiersz.
+WZOR_WLASCIWOSCI = re.compile(r"[A-Z][A-Za-z]{1,63}=[^\n]*")
 WZOR_MIEJSCA = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9-]{0,62}$")
 
 
@@ -116,7 +117,7 @@ def z_danych(dane: Any, miejsce: str) -> PolecenieMiejsca:
         raise _blad_danych(miejsce, "argumenty nie są listą tekstów")
     if not isinstance(zmienne, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in zmienne.items()):
         raise _blad_danych(miejsce, "zmienne nie są słownikiem tekstów")
-    if not isinstance(jednostka, list) or not all(isinstance(w, str) and WZOR_WLASCIWOSCI.match(w) for w in jednostka):
+    if not isinstance(jednostka, list) or not all(isinstance(w, str) and WZOR_WLASCIWOSCI.fullmatch(w) for w in jednostka):
         raise _blad_danych(miejsce, "właściwości jednostki nie mają postaci Nazwa=wartość")
     sporne = sorted(set(argumenty) & set(ARGUMENTY_PROGRAMU))
     if sporne:

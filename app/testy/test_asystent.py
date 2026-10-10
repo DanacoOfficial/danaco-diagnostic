@@ -1391,5 +1391,15 @@ class TestSzablonuStrony(unittest.TestCase):
         self.assertIn("media-src blob:", re.search(r'id="polityka-tresci" content="([^"]*)"', self.TRESC).group(1))
 
 
+class TestWzoruWlasciwosciMiejsca(unittest.TestCase):
+    def test_wartosc_ze_spacja_przechodzi_nowy_wiersz_nie(self) -> None:
+        wzor = asystent_miejsce.WZOR_WLASCIWOSCI
+        self.assertTrue(wzor.fullmatch("CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_CHOWN"))
+        self.assertTrue(wzor.fullmatch("RuntimeMaxSec=930"))
+        self.assertIsNone(wzor.fullmatch("User=admin\nExecStart=/bin/sh"))
+        self.assertIsNone(wzor.fullmatch("RuntimeMaxSec=930\n"))
+        self.assertIsNone(wzor.fullmatch("user=admin"))
+
+
 if __name__ == "__main__":
     unittest.main()
