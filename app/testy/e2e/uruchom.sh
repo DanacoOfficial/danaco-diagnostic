@@ -14,10 +14,10 @@ ZAINSTALOWANA=/$(hostname -s)/danaco-diagnostic/app
 # Żywe ustawienia serwera (root): katalog sekretów pod katalogiem głównym albo /etc/danaco/danaco-diagnostic.
 # shellcheck disable=SC2016  # wykonuje powłoka roota danego serwera
 WYBOR_USTAWIEN='u=/$(hostname -s)/danaco-config/secrets/danaco-diagnostic/ustawienia.json; [ -e "$u" ] || u=/etc/danaco/danaco-diagnostic/ustawienia.json'
+APLIKACJA=${DANACO_E2E_APLIKACJA:-$ZAINSTALOWANA}
 # Wartości startowe jadą do drugiego serwera razem z app/ (w programie zainstalowanym są w app/diagnostic-config/).
 KOPIOWANE=(app)
 [ ! -d "$APLIKACJA/../diagnostic-config" ] || KOPIOWANE+=(diagnostic-config)
-APLIKACJA=${DANACO_E2E_APLIKACJA:-$ZAINSTALOWANA}
 ZRZUTY=${1:-${TMPDIR:-/tmp}}
 PORT=${DANACO_E2E_PORT:-9195}
 JEDNOSTKA=${DANACO_E2E_JEDNOSTKA:-danaco-diagnostic-e2e}
