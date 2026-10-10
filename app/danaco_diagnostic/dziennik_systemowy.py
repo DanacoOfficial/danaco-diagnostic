@@ -126,6 +126,6 @@ def odczytaj(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
             wpisy.append(wiersz)
     od_indeksu = (w["strona"] - 1) * NA_STRONE
     return {
-        "wpisy": wpisy[od_indeksu:od_indeksu + NA_STRONE], "strona": w["strona"], "jest_wiecej": len(wpisy) > od_indeksu + NA_STRONE,
+        "wpisy": wpisy[od_indeksu:od_indeksu + NA_STRONE], "strona": w["strona"], "jest_wiecej": w["strona"] < MAKS_STRON and len(wpisy) > od_indeksu + NA_STRONE,
         "przeszukano_do_limitu": bool(szukane) and przeczytano >= MAKS_PRZESZUKIWANYCH, "kotwica": iso(w["kotwica"] if w["kotwica"] is not None else koniec), "zakres": {"od": iso(poczatek), "do": iso(koniec)}, "pobrano": iso(k.teraz_unix()),
     }
