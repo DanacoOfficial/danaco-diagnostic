@@ -1,4 +1,5 @@
 import os
+import subprocess
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -105,6 +106,39 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         wyniki = self.wyniki(mowa={"wlaczona": True, "google_klucz": str(self.katalog / "brak-klucza"), "ffmpeg": "ffmpeg-ktorego-nie-ma"})
         self.assertTrue(any(p == "UWAGA" and "klucza Google" in t for p, t in wyniki), wyniki)
         self.assertTrue(any(p == "UWAGA" and "ffmpeg" in t for p, t in wyniki), wyniki)
+
+    def wyniki_ffmpeg_zdalnego(self, wynik: object) -> tuple[list[tuple[str, str]], mock.MagicMock]:
+        sasiad = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
+        tokeny = self.katalog / "tokeny"
+        tokeny.mkdir(exist_ok=True)
+        (tokeny / "konto-1").write_text("x", encoding="utf-8")
+        claude = self.katalog / "claude"
+        claude.write_text("#!/bin/sh\n", encoding="utf-8")
+        claude.chmod(0o755)
+        code_cli = self.katalog / "code-cli" / "danaco-code-cli"
+        zapisz_atrape_code_cli(code_cli.parent, polecenie_miejsca_probne(self.katalog / "miejsce", claude, konto="nobody"))
+        mowa = {"wlaczona": True, "ffmpeg": "ffmpeg", "ffmpeg_serwer": "danaco-nexus", "google_klucz": str(self.katalog / "brak-klucza")}
+        dane = {"wlaczony": True, "code_cli": str(code_cli), "tokeny": str(tokeny), "program": [str(claude)], "uzytkownik": "nobody", "mowa": mowa}
+        u = ustawienia_probne(self.katalog, asystent=dane, sasiedzi=[sasiad])
+        with mock.patch.object(sprawdzenie.subprocess, "run", **({"side_effect": wynik} if isinstance(wynik, Exception) else {"return_value": wynik})) as uruchom, \
+                mock.patch.object(sprawdzenie.shutil, "which", return_value=None):
+            return [w for w in sprawdzenie._asystent(u) if "ffmpeg" in w[1]], uruchom
+
+    def test_ffmpeg_zdalny_jest_sprawdzany_na_sasiedzie_a_nie_lokalnie(self) -> None:
+        wyniki, uruchom = self.wyniki_ffmpeg_zdalnego(subprocess.CompletedProcess([], 0, stdout=b"/x/ffmpeg\n", stderr=b""))
+        self.assertEqual(wyniki, [("OK", "Jest ffmpeg na serwerze danaco-nexus (nagrania do Google).")])
+        polecenie = uruchom.call_args.args[0]
+        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
+        self.assertEqual(polecenie[-2:], ["danaco-nexus", "command -v ffmpeg"])
+
+    def test_ffmpeg_zdalny_brak_programu_i_brak_polaczenia_to_uwagi(self) -> None:
+        wyniki, _ = self.wyniki_ffmpeg_zdalnego(subprocess.CompletedProcess([], 1, stdout=b"", stderr=b""))
+        self.assertEqual(wyniki, [("UWAGA", "Brak programu ffmpeg na serwerze danaco-nexus; rozpoznawanie przez Google nie zadziała.")])
+        for wynik in (subprocess.CompletedProcess([], 255, stdout=b"", stderr=b""), subprocess.TimeoutExpired("ssh", 15), FileNotFoundError(2, "brak")):
+            with self.subTest(wynik=wynik):
+                wyniki, _ = self.wyniki_ffmpeg_zdalnego(wynik)
+                self.assertEqual([p for p, _ in wyniki], ["UWAGA"])
+                self.assertIn("brak połączenia SSH", wyniki[0][1])
 
 
 class TestNasluchu(PrzypadekZKatalogiem):

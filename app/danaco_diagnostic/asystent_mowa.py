@@ -16,7 +16,7 @@ from typing import Any
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN
 from .asystent_ustawienia import DOMYSLNE, UstawieniaWlasciciela
-from .mowa_google import PRZEDROSTEK_GLOSU, BladGoogle, KlientGoogle
+from .mowa_google import PRZEDROSTEK_GLOSU, BladGoogle, FfmpegZdalny, KlientGoogle
 from .oczyszczanie import maskuj_tekst
 from .ustawienia import Mowa, Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -48,7 +48,7 @@ def tekst_do_czytania(tekst: str) -> str:
 
 class MowaAsystenta:
     def __init__(self, ustawienia: Callable[[], Ustawienia], dostepnosc: Callable[[], tuple[bool, str | None]], katalog_roboczy: Callable[[], Path],
-                 uruchom: Callable[..., subprocess.Popen] = subprocess.Popen, fabryka_klienta: Callable[[Path, str], KlientGoogle] = KlientGoogle,
+                 uruchom: Callable[..., subprocess.Popen] = subprocess.Popen, fabryka_klienta: Callable[[Path, str, FfmpegZdalny | None], KlientGoogle] = KlientGoogle,
                  ustawienia_wlasciciela: Callable[[], UstawieniaWlasciciela] = lambda: DOMYSLNE) -> None:
         self._ustawienia = ustawienia
         self._ustawienia_wlasciciela = ustawienia_wlasciciela
@@ -56,7 +56,7 @@ class MowaAsystenta:
         self._katalog_roboczy = katalog_roboczy
         self._uruchom = uruchom
         self._fabryka_klienta = fabryka_klienta
-        self._klient: tuple[tuple[Path, str], KlientGoogle] | None = None
+        self._klient: tuple[tuple[Path, str, FfmpegZdalny | None], KlientGoogle] | None = None
         self._blokada = threading.Lock()
         self._rozpoznawanie = threading.Semaphore(1)
         self._synteza = threading.Semaphore(MAKS_SYNTEZ_LOKALNYCH)
@@ -71,10 +71,13 @@ class MowaAsystenta:
 
     def klient_google(self) -> KlientGoogle | None:
         """Klient Google, gdy plik klucza ma treść; po zmianie ustawień powstaje nowy."""
-        m = self._ustawienia_mowy()
+        ustawienia = self._ustawienia()
+        m = ustawienia.asystent.mowa
+        sasiad = ustawienia.sasiad(m.ffmpeg_serwer) if m.ffmpeg_serwer else None
+        zdalny = FfmpegZdalny(sasiad.serwer, sasiad.ssh_konto, sasiad.ssh) if sasiad is not None and sasiad.ssh else None
         with self._blokada:
-            if self._klient is None or self._klient[0] != (m.google_klucz, m.ffmpeg):
-                self._klient = ((m.google_klucz, m.ffmpeg), self._fabryka_klienta(m.google_klucz, m.ffmpeg))
+            if self._klient is None or self._klient[0] != (m.google_klucz, m.ffmpeg, zdalny):
+                self._klient = ((m.google_klucz, m.ffmpeg, zdalny), self._fabryka_klienta(m.google_klucz, m.ffmpeg, zdalny))
             klient = self._klient[1]
         return klient if klient.dostepny() else None
 

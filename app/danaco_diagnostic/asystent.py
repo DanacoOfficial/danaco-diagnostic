@@ -39,7 +39,7 @@ from .asystent_ustawienia import DOMYSLNE, Instrukcja, PlikUstawien, UstawieniaW
 from .asystent_zalaczniki import MAKS_ZALACZNIKOW_W_PYTANIU, WZOR_NAZWY_ZALACZNIKA, Zalaczniki
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN, polecenie_systemowe
-from .mowa_google import KlientGoogle
+from .mowa_google import FfmpegZdalny, KlientGoogle
 from .oczyszczanie import maskuj_json, maskuj_tekst, skroc
 from .tokeny_kont import nazwy_kont
 from .ustawienia import Asystent as UstawieniaAsystenta
@@ -644,7 +644,7 @@ def _czytaj_wiersze(proces: subprocess.Popen, kolejka: "queue.Queue[str | None]"
 class Asystent:
     def __init__(self, ustawienia: Callable[[], Ustawienia], stan_json: Callable[[], bytes | None], zegar: Callable[[], float] = time.time,
                  uruchom: Callable[..., subprocess.Popen] = subprocess.Popen, polecenie: Callable[[list[str], float], tuple[int, str]] = polecenie_systemowe,
-                 fabryka_klienta_google: Callable[[Path, str], KlientGoogle] = KlientGoogle) -> None:
+                 fabryka_klienta_google: Callable[[Path, str, FfmpegZdalny | None], KlientGoogle] = KlientGoogle) -> None:
         self.ustawienia = ustawienia
         self._stan_json = stan_json
         self._zegar = zegar

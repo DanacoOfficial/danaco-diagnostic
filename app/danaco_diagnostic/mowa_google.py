@@ -2,11 +2,13 @@
 
 Uwierzytelnianie kluczem API projektu Google Cloud z pliku (czytanym przy każdym żądaniu, więc zmiana klucza w Nexusie działa od razu).
 Klucz musi mieć włączone interfejsy Cloud Text-to-Speech API i Cloud Speech-to-Text API. Nagrania z przeglądarki (WebM/Opus, MP4/AAC)
-są przed wysłaniem zamieniane przez ffmpeg na 16 kHz mono PCM. Tylko biblioteka standardowa.
+są przed wysłaniem zamieniane przez ffmpeg na 16 kHz mono PCM: lokalnie albo, gdy serwer nie ma ffmpeg, na sąsiednim serwerze przez SSH
+(nagranie idzie standardowym wejściem, a polecenie zdalne jest stałe i nie zawiera danych użytkownika). Tylko biblioteka standardowa.
 """
 
 import base64
 import json
+import shlex
 import subprocess
 import tempfile
 import threading
@@ -15,8 +17,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from .kontekst import SRODOWISKO_POLECEN
+from .sasiedzi import ssh_jako
 
 ADRES_TTS = "https://texttospeech.googleapis.com/v1"
 ADRES_STT = "https://speech.googleapis.com/v1/speech:recognize"
@@ -29,6 +35,8 @@ LIMIT_ZAPYTANIA_S = 20.0
 LIMIT_FFMPEG_S = 60.0
 MIN_NAGRANIE_S = 0.2
 BAJTY_NA_SEKUNDE_PCM = 32000
+KOD_BLEDU_SSH = 255
+KOD_BRAKU_POLECENIA = 127
 PLEC = {"FEMALE": "kobieta", "MALE": "mężczyzna"}
 MAKS_FRAZ = 100
 WZMOCNIENIE_FRAZ = 15
@@ -36,6 +44,20 @@ WZMOCNIENIE_FRAZ = 15
 
 class BladGoogle(RuntimeError):
     """Błąd usługi mowy Google (klucz, uprawnienia, limit, sieć) albo nagrania, którego nie da się odczytać."""
+
+
+@dataclass(frozen=True)
+class FfmpegZdalny:
+    """Sąsiedni serwer z programem ffmpeg: nazwa w ustawieniach, konto i alias SSH."""
+
+    serwer: str
+    konto: str
+    ssh: str
+
+
+def polecenie_ffmpeg_zdalne(ffmpeg: str) -> str:
+    """Stałe polecenie ffmpeg na sąsiedzie: nagranie ze standardowego wejścia, 16 kHz mono PCM na standardowe wyjście."""
+    return shlex.join([ffmpeg, "-nostdin", "-loglevel", "error", "-i", "pipe:0", "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1"])
 
 
 def _etykieta_glosu(glos: dict[str, Any]) -> str:
@@ -51,9 +73,11 @@ def _komunikat_bledu(tresc: bytes) -> str:
 
 class KlientGoogle:
     def __init__(self, klucz: Path, ffmpeg: str = "ffmpeg", otworz: Callable[..., Any] = urllib.request.urlopen,
-                 uruchom: Callable[..., subprocess.CompletedProcess] = subprocess.run, zegar: Callable[[], float] = time.monotonic) -> None:
+                 uruchom: Callable[..., subprocess.CompletedProcess] = subprocess.run, zegar: Callable[[], float] = time.monotonic,
+                 ffmpeg_zdalny: FfmpegZdalny | None = None) -> None:
         self._klucz = klucz
         self._ffmpeg = ffmpeg
+        self._zdalny = ffmpeg_zdalny
         self._otworz = otworz
         self._uruchom = uruchom
         self._zegar = zegar
@@ -118,7 +142,25 @@ class KlientGoogle:
         except (KeyError, ValueError) as blad:
             raise BladGoogle("Google Cloud nie zwrócił dźwięku.") from blad
 
+    def _pcm_16k_zdalnie(self, nagranie: bytes, zdalny: FfmpegZdalny) -> bytes:
+        polecenie = ssh_jako(zdalny.konto, zdalny.ssh, polecenie_ffmpeg_zdalne(self._ffmpeg))
+        try:
+            wynik = self._uruchom(polecenie, input=nagranie, capture_output=True, timeout=LIMIT_FFMPEG_S, check=False, env=SRODOWISKO_POLECEN)
+        except subprocess.TimeoutExpired as blad:
+            raise BladGoogle(f"Serwer {zdalny.serwer} nie odpowiedział na czas przy zamianie nagrania.") from blad
+        except OSError as blad:
+            raise BladGoogle(f"Nie udało się połączyć z serwerem {zdalny.serwer} przez SSH: {type(blad).__name__}") from blad
+        if wynik.returncode == KOD_BLEDU_SSH:
+            raise BladGoogle(f"Brak połączenia SSH z serwerem {zdalny.serwer}; nagranie nie zostało zamienione.")
+        if wynik.returncode == KOD_BRAKU_POLECENIA:
+            raise BladGoogle(f"Na serwerze {zdalny.serwer} nie ma programu {self._ffmpeg}.")
+        if wynik.returncode != 0:
+            raise BladGoogle("Nie udało się odczytać nagrania.")
+        return wynik.stdout
+
     def _pcm_16k(self, nagranie: bytes) -> bytes:
+        if self._zdalny is not None:
+            return self._pcm_16k_zdalnie(nagranie, self._zdalny)
         with tempfile.NamedTemporaryFile(prefix="asystent-nagranie-") as plik:
             plik.write(nagranie)
             plik.flush()

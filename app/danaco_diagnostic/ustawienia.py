@@ -115,7 +115,7 @@ ODWIEDZINY_POLA = {
 }
 SEARCH_CONSOLE_POLA = {"klucz", "wlasciwosci", "uzupelnienie_dni", "opoznienie_dni"}
 ASYSTENT_POLA = {"wlaczony", "uzytkownik", "code_cli", "miejsce", "tokeny", "katalog_roboczy", "program", "mowa"}
-MOWA_POLA = {"wlaczona", "uzytkownik", "ukryte", "google_klucz", "glos_domyslny", "ffmpeg", "python_rozpoznawania", "model_rozpoznawania", "piper", "glos", "limit_czasu_s"}
+MOWA_POLA = {"wlaczona", "uzytkownik", "ukryte", "google_klucz", "glos_domyslny", "ffmpeg", "ffmpeg_serwer", "python_rozpoznawania", "model_rozpoznawania", "piper", "glos", "limit_czasu_s"}
 CODE_CLI_DOMYSLNY = Path("/usr/local/sbin/danaco-code-cli")
 MIEJSCE_ASYSTENTA_DOMYSLNE = "diagnostic/asystent"
 ETAPY_NEXUSA_1_0 = Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/environments")
@@ -301,6 +301,8 @@ class Mowa:
     google_klucz: Path = KLUCZ_GOOGLE_DOMYSLNY
     glos_domyslny: str = ""
     ffmpeg: str = "ffmpeg"
+    # Nazwa sąsiada (z `sasiedzi`, z kluczem `ssh`), na którym działa ffmpeg; pusta = ffmpeg lokalnie.
+    ffmpeg_serwer: str = ""
     python_rozpoznawania: Path = KATALOG_PROGRAMOW / "dzwiek" / "mowa" / "srodowisko" / "bin" / "python"
     model_rozpoznawania: Path = KATALOG_PROGRAMOW / "modele" / "whisper-large-v3-turbo"
     piper: Path = KATALOG_PROGRAMOW / "dzwiek" / "lektor" / "piper" / "program" / "piper"
@@ -985,6 +987,9 @@ def _mowa(dane: Any) -> Mowa:
     glos_domyslny = dane.get("glos_domyslny", domyslna.glos_domyslny)
     if not isinstance(glos_domyslny, str) or len(glos_domyslny) > 80:
         raise _blad("asystent.mowa.glos_domyslny", "musi być tekstem (identyfikatorem głosu) albo pustym tekstem")
+    ffmpeg_serwer = dane.get("ffmpeg_serwer", domyslna.ffmpeg_serwer)
+    if not isinstance(ffmpeg_serwer, str) or (ffmpeg_serwer and not NAZWA_SERWERA.match(ffmpeg_serwer)):
+        raise _blad("asystent.mowa.ffmpeg_serwer", "musi być nazwą serwera z listy sąsiadów albo pustym tekstem (ffmpeg lokalnie)")
     return Mowa(
         wlaczona=dane.get("wlaczona", domyslna.wlaczona),
         uzytkownik=uzytkownik,
@@ -992,6 +997,7 @@ def _mowa(dane: Any) -> Mowa:
         google_klucz=_sciezka(dane, "google_klucz", domyslna.google_klucz),
         glos_domyslny=glos_domyslny,
         ffmpeg=_tekst(dane, "ffmpeg", domyslna.ffmpeg),
+        ffmpeg_serwer=ffmpeg_serwer,
         python_rozpoznawania=_sciezka(dane, "python_rozpoznawania", domyslna.python_rozpoznawania),
         model_rozpoznawania=_sciezka(dane, "model_rozpoznawania", domyslna.model_rozpoznawania),
         piper=_sciezka(dane, "piper", domyslna.piper),
@@ -1101,6 +1107,11 @@ def z_slownika(dane: Any) -> Ustawienia:
     email = _tekst_lub_nic(dane, "email_wlasciciela", None)
     if email is not None and not EMAIL.match(email):
         raise _blad("email_wlasciciela", "musi być adresem e-mail")
+    sasiedzi = _sasiedzi(dane.get("sasiedzi"))
+    asystent = _asystent(dane.get("asystent"))
+    ffmpeg_serwer = asystent.mowa.ffmpeg_serwer
+    if ffmpeg_serwer and not any(s.serwer == ffmpeg_serwer and s.ssh and not s.wylaczony for s in sasiedzi):
+        raise _blad("asystent.mowa.ffmpeg_serwer", f"wskazuje serwer „{ffmpeg_serwer}”, którego nie ma na liście sąsiadów z kluczem ssh albo jest wyłączony")
     return Ustawienia(
         gniazdo_bramy=_sciezka_lub_nic(dane, "gniazdo_bramy", None),
         grupa_bramy=_tekst(dane, "grupa_bramy", "caddy"),
@@ -1116,7 +1127,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         nasluch=tuple(_adres_ip("nasluch", a) for a in nasluch),
         serwer_akcji=serwer_akcji,
         adresy_strony=tuple(_adres_url("adresy_strony", a) for a in adresy_strony),
-        sasiedzi=_sasiedzi(dane.get("sasiedzi")),
+        sasiedzi=sasiedzi,
         haslo_modul=_sciezka_lub_nic(dane, "haslo_modul", None),
         srodowiska_kod=_sciezka_lub_nic(dane, "srodowiska_kod", None),
         kosz=_sciezka(dane, "kosz", KOSZ_DOMYSLNY),
@@ -1136,7 +1147,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         klucz_serwerow=_sciezka(dane, "klucz_serwerow", KATALOG_SEKRETOW / "klucz-serwerow"),
         katalog_stanu=_sciezka(dane, "katalog_stanu", Path("/run/danaco-diagnostic")),
         odwiedziny=_odwiedziny(dane.get("odwiedziny")),
-        asystent=_asystent(dane.get("asystent")),
+        asystent=asystent,
         danaco_config=_danaco_config(dane.get("danaco_config")),
         konfiguracja_git=_konfiguracja_git(dane.get("konfiguracja_git")),
     )

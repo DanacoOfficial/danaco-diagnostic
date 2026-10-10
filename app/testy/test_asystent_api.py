@@ -47,7 +47,7 @@ class PodstawaApiAsystenta(PodstawaSerwera):
             zalozenie.start()
             self.addCleanup(zalozenie.stop)
         self.usluga.asystent = Asystent(lambda: self.u_asystenta, lambda: b'{"serwery": {}}', uruchom=self.uruchamiacz, polecenie=lambda argv, czas: (self.polecenia.append(argv) or (0, "")),
-                                       fabryka_klienta_google=lambda klucz, ffmpeg: self.google)
+                                       fabryka_klienta_google=lambda klucz, ffmpeg, zdalny: self.google)
         self.sesja = self.zaloguj()
         self.naglowki = {"Origin": "null", "Authorization": "Bearer " + self.sesja}
 

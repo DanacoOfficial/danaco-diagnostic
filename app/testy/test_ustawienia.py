@@ -215,5 +215,29 @@ class TestUstawien(PrzypadekZKatalogiem):
             ustawienia.wczytaj(plik)
 
 
+class TestFfmpegSerwer(unittest.TestCase):
+    NEXUS = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
+
+    def ustaw(self, ffmpeg_serwer: object, sasiedzi: list[dict] | None = None):
+        return z_slownika({**MINIMALNE, "sasiedzi": [self.NEXUS] if sasiedzi is None else sasiedzi, "asystent": {"mowa": {"ffmpeg_serwer": ffmpeg_serwer}}})
+
+    def test_domyslnie_pusty_czyli_ffmpeg_lokalnie(self) -> None:
+        self.assertEqual(z_slownika(MINIMALNE).asystent.mowa.ffmpeg_serwer, "")
+        self.assertEqual(self.ustaw("").asystent.mowa.ffmpeg_serwer, "")
+
+    def test_serwer_z_listy_sasiadow_z_kluczem_ssh(self) -> None:
+        self.assertEqual(self.ustaw("danaco-nexus").asystent.mowa.ffmpeg_serwer, "danaco-nexus")
+
+    def test_niepoprawne_wartosci_sa_odrzucane(self) -> None:
+        for zla in (5, ["danaco-nexus"], "Zła Nazwa", "x;y"):
+            with self.subTest(zla=zla), self.assertRaisesRegex(BladUstawien, "ffmpeg_serwer"):
+                self.ustaw(zla)
+
+    def test_serwer_spoza_listy_bez_ssh_albo_wylaczony_jest_odrzucany(self) -> None:
+        for sasiedzi in ([], [{**self.NEXUS, "ssh": None}], [{**self.NEXUS, "wylaczony": True}], [{**self.NEXUS, "serwer": "danaco-inny"}]):
+            with self.subTest(sasiedzi=sasiedzi), self.assertRaisesRegex(BladUstawien, "ffmpeg_serwer"):
+                self.ustaw("danaco-nexus", sasiedzi)
+
+
 if __name__ == "__main__":
     unittest.main()

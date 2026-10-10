@@ -9,8 +9,9 @@ import unittest
 import urllib.error
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
-from danaco_diagnostic.mowa_google import BladGoogle, KlientGoogle
+from danaco_diagnostic.mowa_google import BladGoogle, FfmpegZdalny, KlientGoogle, polecenie_ffmpeg_zdalne
 
 KLUCZ = "AIzaProbnyKluczDoTestow0123456789abcd"
 
@@ -178,3 +179,70 @@ class TestRozpoznawania(PodstawaKlienta):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFfmpegZdalny(PodstawaKlienta):
+    ZDALNY = FfmpegZdalny("danaco-nexus", "admin", "danaco-nexus")
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.opcje: list[dict[str, Any]] = []
+        self.kod = 0
+        self.klient = KlientGoogle(self.klucz, "ffmpeg", self.otworz, self.uruchom_zdalnie, lambda: self.czas[0], ffmpeg_zdalny=self.ZDALNY)
+
+    def uruchom_zdalnie(self, polecenie: list[str], **opcje: Any) -> subprocess.CompletedProcess:
+        self.polecenia.append(polecenie)
+        self.opcje.append(opcje)
+        if isinstance(self.kod, Exception):
+            raise self.kod
+        return subprocess.CompletedProcess(polecenie, self.kod, stdout=self.pcm if self.kod == 0 else b"", stderr=b"komunikat ssh")
+
+    def test_polecenie_idzie_przez_ssh_na_sasiada_a_nagranie_standardowym_wejsciem(self) -> None:
+        self.odpowiedzi = [{"results": [{"alternatives": [{"transcript": "Sprawdź dysk."}]}]}]
+        self.assertEqual(self.klient.rozpoznaj(b"nagranie-webm"), ("Sprawdź dysk.", 1.0))
+        polecenie = self.polecenia[0]
+        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
+        self.assertEqual(polecenie[-2], "danaco-nexus")
+        self.assertEqual(polecenie[-1], "ffmpeg -nostdin -loglevel error -i pipe:0 -ac 1 -ar 16000 -f s16le pipe:1")
+        self.assertEqual(self.opcje[0]["input"], b"nagranie-webm")
+        self.assertEqual(self.opcje[0]["timeout"], 60.0)
+        self.assertTrue(self.opcje[0]["capture_output"])
+        self.assertNotIn("stdin", self.opcje[0])
+
+    def test_nagranie_nie_trafia_do_wiersza_polecenia_ani_do_pliku_lokalnego(self) -> None:
+        self.odpowiedzi = [{}]
+        with mock.patch.object(tempfile, "NamedTemporaryFile", side_effect=AssertionError("plik lokalny")):
+            self.klient.rozpoznaj(b"TAJNA-TRESC-NAGRANIA")
+        self.assertNotIn("TAJNA-TRESC-NAGRANIA", " ".join(self.polecenia[0]))
+
+    def test_nazwa_programu_z_ustawien_jest_cytowana_w_poleceniu_zdalnym(self) -> None:
+        self.assertEqual(polecenie_ffmpeg_zdalne("/opt/moj ffmpeg;x").split(" -nostdin")[0], "'/opt/moj ffmpeg;x'")
+
+    def test_brak_polaczenia_ssh_daje_czytelny_komunikat_bez_tresci_bledu_ssh(self) -> None:
+        self.kod = 255
+        with self.assertRaises(BladGoogle) as blad:
+            self.klient.rozpoznaj(b"x")
+        self.assertIn("Brak połączenia SSH z serwerem danaco-nexus", str(blad.exception))
+        self.assertNotIn("komunikat ssh", str(blad.exception))
+        self.assertEqual(self.zadania, [])
+
+    def test_brak_ffmpeg_na_sasiedzie_i_nieczytelne_nagranie(self) -> None:
+        self.kod = 127
+        with self.assertRaisesRegex(BladGoogle, "Na serwerze danaco-nexus nie ma programu ffmpeg"):
+            self.klient.rozpoznaj(b"x")
+        self.kod = 183
+        with self.assertRaisesRegex(BladGoogle, "odczytać nagrania"):
+            self.klient.rozpoznaj(b"smieci")
+
+    def test_przekroczenie_czasu_i_brak_programu_ssh(self) -> None:
+        self.kod = subprocess.TimeoutExpired("ssh", 60.0)
+        with self.assertRaisesRegex(BladGoogle, "nie odpowiedział na czas"):
+            self.klient.rozpoznaj(b"x")
+        self.kod = FileNotFoundError(2, "brak")
+        with self.assertRaisesRegex(BladGoogle, "przez SSH"):
+            self.klient.rozpoznaj(b"x")
+
+    def test_bez_serwera_ffmpeg_dziala_lokalnie_jak_dotad(self) -> None:
+        self.odpowiedzi = [{}]
+        KlientGoogle(self.klucz, "ffmpeg", self.otworz, self.uruchom, lambda: self.czas[0]).rozpoznaj(b"nagranie")
+        self.assertEqual(self.polecenia[0][0], "ffmpeg")

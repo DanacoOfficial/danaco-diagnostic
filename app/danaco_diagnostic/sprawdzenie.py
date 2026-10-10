@@ -3,21 +3,25 @@
 import os
 import pwd
 import re
+import shlex
 import shutil
 import stat
+import subprocess
 import time
 from pathlib import Path
 
 from .asystent_miejsce import BladMiejsca
 from .asystent_miejsce import wczytaj as wczytaj_polecenie_miejsca
 from .tokeny_kont import nazwy_kont
-from .kontekst import BladZrodla, Kontekst
+from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
+from .sasiedzi import ssh_jako
 from .skladanie_interfejsu import zloz_szablon
 from .strona import MIEJSCE_NA_STAN, NAZWA_SZABLONU
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import Uwierzytelnianie
 
 MAKS_WIEK_STRONY_S = 180
+LIMIT_SPRAWDZENIA_ZDALNEGO_S = 15.0
 KATALOGI_PROGRAMU = ("app", "logs", "data")
 KATALOGI_Z_KODEM = ("app",)
 SKRYPT_POMIARU = Path("pomiar") / "o.js"
@@ -171,10 +175,30 @@ def _asystent(ust: Ustawienia) -> list[tuple[str, str]]:
     wyniki.append(("OK", f"Konta Claude asystenta: {len(konta)}.") if konta else ("BŁĄD", f"Brak kont Claude w katalogu {a.tokeny} (plik z tokenem na konto)."))
     if a.mowa.wlaczona:
         wyniki.append(("OK", "Klucz Google Cloud do mowy jest czytelny.") if _plik_niepusty(a.mowa.google_klucz) else ("UWAGA", f"Brak klucza Google Cloud ({a.mowa.google_klucz}); mowa działa tylko lokalnie (gorszy głos)."))
-        wyniki.append(("OK", "Jest ffmpeg (nagrania do Google).") if shutil.which(a.mowa.ffmpeg) else ("UWAGA", f"Brak programu {a.mowa.ffmpeg}; rozpoznawanie przez Google nie zadziała."))
+        wyniki.append(_ffmpeg(ust))
         for opis, sciezka in (("Środowisko rozpoznawania mowy", a.mowa.python_rozpoznawania), ("Model rozpoznawania mowy", a.mowa.model_rozpoznawania), ("Program syntezy mowy (Piper)", a.mowa.piper), ("Głos syntezy", a.mowa.glos)):
             wyniki.append(("OK", f"{opis}: {sciezka}.") if sciezka.exists() else ("UWAGA", f"{opis} ({sciezka}) nie istnieje; zapasowa mowa lokalna nie będzie działać."))
     return wyniki
+
+
+def _ffmpeg(ust: Ustawienia) -> tuple[str, str]:
+    """Obecność ffmpeg tam, gdzie zamienia nagrania: na sąsiedzie z `asystent.mowa.ffmpeg_serwer` (krótkie `command -v` przez SSH) albo lokalnie."""
+    m = ust.asystent.mowa
+    if not m.ffmpeg_serwer:
+        return ("OK", "Jest ffmpeg (nagrania do Google).") if shutil.which(m.ffmpeg) else ("UWAGA", f"Brak programu {m.ffmpeg}; rozpoznawanie przez Google nie zadziała.")
+    sasiad = ust.sasiad(m.ffmpeg_serwer)
+    if sasiad is None or not sasiad.ssh:
+        return "UWAGA", f"Serwer ffmpeg {m.ffmpeg_serwer} nie ma na liście sąsiadów klucza ssh; rozpoznawanie przez Google nie zadziała."
+    polecenie = ssh_jako(sasiad.ssh_konto, sasiad.ssh, "command -v " + shlex.quote(m.ffmpeg))
+    try:
+        wynik = subprocess.run(polecenie, capture_output=True, timeout=LIMIT_SPRAWDZENIA_ZDALNEGO_S, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return "UWAGA", f"Nie udało się sprawdzić ffmpeg na serwerze {m.ffmpeg_serwer} (brak połączenia SSH); rozpoznawanie przez Google może nie działać."
+    if wynik.returncode == 0:
+        return "OK", f"Jest ffmpeg na serwerze {m.ffmpeg_serwer} (nagrania do Google)."
+    if wynik.returncode == 255:
+        return "UWAGA", f"Nie udało się sprawdzić ffmpeg na serwerze {m.ffmpeg_serwer} (brak połączenia SSH); rozpoznawanie przez Google może nie działać."
+    return "UWAGA", f"Brak programu {m.ffmpeg} na serwerze {m.ffmpeg_serwer}; rozpoznawanie przez Google nie zadziała."
 
 
 def _plik_niepusty(sciezka: Path) -> bool:
