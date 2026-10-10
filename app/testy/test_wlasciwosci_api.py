@@ -92,6 +92,41 @@ class TestWlasciwosciWApi(PodstawaSerwera):
                 self.assertEqual(dane["kod"], kod)
                 self.assertIn(f"wynik=blad:{kod}", self.wpisy_akcji("pliki-spakuj")[-1])
 
+    def test_pakowanie_zaznaczonych_przekazuje_nazwy_i_zapisuje_je_w_dzienniku(self) -> None:
+        self.zaloguj_sie()
+        self.usluga.pliki.json.return_value = {"status": "spakowano", "sciezka": "/tmp/a", "nazwy": ["x", "y"], "cel": "/tmp/a/a.zip"}
+        nazwy = [f"plik-{i}" for i in range(modul_serwera.MAKS_NAZW_W_DZIENNIKU + 5)]
+        self.wywolaj("spakuj", {"sciezka": "/tmp/a", "nazwy": nazwy, "katalog": "/tmp/a", "nazwa": "a.zip"})
+        self.assertEqual(self.usluga.pliki.json.call_args.args[2], {"sciezka": "/tmp/a", "katalog": "/tmp/a", "nazwa": "a.zip", "nazwy": nazwy})
+        wpis = self.wpisy_akcji("pliki-spakuj")[-1]
+        self.assertIn('"liczba":%d' % len(nazwy), wpis)
+        self.assertIn('"plik-0"', wpis)
+        self.assertNotIn(f'"plik-{len(nazwy) - 1}"', wpis)
+        for trasa in ("kopiuj", "przenies"):
+            with self.subTest(trasa=trasa):
+                self.wywolaj(trasa, {"sciezka": "/tmp/a/x", "katalog": "/tmp/b", "nazwy": ["y"]})
+                self.assertNotIn("nazwy", self.usluga.pliki.json.call_args.args[2])
+
+    def test_przenoszenie_zaznaczonych_odmawia_wpisom_chronionym_i_z_kosza_osobno(self) -> None:
+        """Pasek zaznaczonych wysyła wpis po wpisie: odmowa jednego (chroniony, w koszu) nie zatrzymuje pozostałych i każdy ma swój wpis w dzienniku."""
+        self.zaloguj_sie()
+        odmowy = {"/etc/ssh": "sciezka-chroniona", "/danaco-nexus/danaco-trash/x": "kosz-tylko-odczyt"}
+
+        def operacja(serwer: str, nazwa: str, parametry: dict, *_: object, **__: object) -> dict:
+            if parametry["sciezka"] in odmowy:
+                raise BladAkcji(odmowy[parametry["sciezka"]], "Odmowa.")
+            return {"status": "przeniesiono", "sciezka": parametry["sciezka"], "cel": parametry["katalog"] + "/" + parametry["sciezka"].rsplit("/", 1)[1]}
+
+        self.usluga.pliki.json.side_effect = operacja
+        wyniki = {}
+        for sciezka in ("/srv/a.txt", "/etc/ssh", "/danaco-nexus/danaco-trash/x", "/srv/b.txt"):
+            status, _, dane = self.json("POST", "/api/pliki/przenies", {"serwer": "danaco-nexus", "sciezka": sciezka, "katalog": "/srv/cel"}, self.naglowki)
+            wyniki[sciezka] = (status, dane.get("kod"))
+        self.assertEqual(wyniki, {"/srv/a.txt": (200, None), "/etc/ssh": (403, "sciezka-chroniona"), "/danaco-nexus/danaco-trash/x": (403, "kosz-tylko-odczyt"), "/srv/b.txt": (200, None)})
+        wpisy = self.wpisy_akcji("pliki-przenies")
+        self.assertEqual([w.count("wynik=ok") for w in wpisy], [1, 0, 0, 1])
+        self.assertIn("wynik=blad:sciezka-chroniona", wpisy[1])
+
     def test_historia_zbiera_zmiany_sciezki_tylko_dla_tego_serwera(self) -> None:
         self.zaloguj_sie()
         katalog_logow = self.katalog / "logi"

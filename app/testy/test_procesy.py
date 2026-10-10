@@ -338,6 +338,15 @@ class TestPolSzczegolowProcesu(PrzypadekZKatalogiem):
         self.assertEqual((p["katalog_roboczy"], p["ppid"], p["rodzic_nazwa"], p["watki"], p["potomne"]), ("/danaco/projekt", 1, "init", 12, 2))
         self.assertIn("cpu_10min_proc", p)
 
+    def test_dlugi_katalog_roboczy_jest_caly(self) -> None:
+        """Katalog roboczy jest ścieżką do otwarcia w eksploratorze, więc nie może być ucięty jak tekst (limit to PATH_MAX)."""
+        dlugi = "/danaco/" + "/".join(f"katalog-{i:03d}" for i in range(60))
+        self.proc.dodaj(710, "node", ppid=1, argv=["node"], cwd=dlugi, pss_kb=4096)
+        _, wynik = self.zbierz()
+        p = next(x for x in wynik["najwieksze"] if x["pid"] == 710)
+        self.assertGreater(len(dlugi), 300)
+        self.assertEqual(p["katalog_roboczy"], dlugi)
+
     def test_rola_i_rodzaj_blokady(self) -> None:
         self.proc.dodaj(720, "api", ppid=1, argv=["api"], cgroup=USLUGA, pss_kb=300)
         self.proc.dodaj(721, "worker", ppid=720, argv=["worker"], cgroup=USLUGA, pss_kb=200)

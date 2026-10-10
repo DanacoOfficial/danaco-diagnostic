@@ -136,6 +136,22 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 | `#/odwiedziny`, `#/odwiedziny/wizyty`, `#/odwiedziny/wizyty/<serwer>:<numer>`, `#/odwiedziny/google` | statystyki odwiedzin: przegląd („Teraz na stronach” z ostatnich 30 minut, liczby ze zmianą względem poprzedniego okresu, wykres z drugim przebiegiem poprzedniego okresu, zestawienie witryn obok siebie, zestawienia z przyciskiem „Pobierz CSV”), lista wizyt z filtrami, eksportem CSV i karta wizyty, wyniki Google; filtry okresu, grupy i witryny są w adresie po `?` (np. `?okres=30&grupa=uslugi`) |
 | `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
 
+Parametry widoku po `?` (rozbiór w `parametryAdresu`, budowa w `zParametrami`; nieznane nazwy i niepoprawne wartości są pomijane, a adres z
+parametrem wraca przyciskiem „wstecz”): `?plik=<nazwa>` w `#/serwer/<serwer>/pliki/<katalog>` zaznacza wpis, przewija do niego i ustawia na nim
+fokus (brakujący wpis daje komunikat), `?katalog=<ścieżka>` w `#/serwer/<serwer>/terminal` otwiera terminal w tym katalogu (rozdział „Terminal w
+przeglądarce”), `?jednostka=<nazwa jednostki systemd>` jest rozpoznawany dla widoków, które z niego skorzystają (np. filtr Dzienników);
+nowy parametr to wpis w `PARAMETRY_ADRESU` z rodzajem wartości. Wartości: ścieżka bezwzględna do 4096 znaków, nazwa pliku bez ukośnika, „.” i „..” do 255 znaków, nazwa jednostki ze
+znaków dozwolonych w systemd; żadna nie może mieć znaków sterujących. Filtry odwiedzin zostają przy własnym rozbiorze (`?okres=` itd.).
+
+**Element ścieżki.** Każda ścieżka pliku albo katalogu na stronie (katalog roboczy procesu i usługi, plik jednostki usługi, pliki timera i
+usługi zadania, punkty montowania i zmierzone katalogi w Dyskach, plik konfiguracji i katalog plików w Witrynach Caddy, katalog domowy w
+Kontach, katalog strefy w Maszynach) jest pokazywana w całości i ma działania: „Otwórz w eksploratorze” (katalog; dla pliku jego katalog z
+zaznaczonym plikiem), „Podgląd” (plik, istniejący podgląd i edytor), „Otwórz w terminalu” (katalog) i „Kopiuj ścieżkę”. Ścieżka drugiego
+serwera otwiera eksplorator i terminal tamtego serwera. W szczegółach ścieżka się zawija, a działania są rzędem przycisków (poniżej 600 px w
+menu „Działania”); w tabelach jest skrót z pełną ścieżką w podpowiedzi, a po rozwinięciu (klik, Enter, Esc zwija) cała ścieżka i działania.
+Bez połączenia z usługą zostaje tylko kopiowanie; katalog roboczy usunięty (`(deleted)` z jądra) ma opis i tylko kopiowanie. Katalog roboczy
+procesu nie jest już ucinany po 300 znakach (limit to `PATH_MAX`, 4096).
+
 - Długie listy pokazują na start 10 pozycji (usługi i kontenery 15) i dokładają po 20 (25) przyciskiem „Pokaż kolejne”;
   „Pokaż wszystkie (N)” i „Zwiń listę” są obok licznika „Widoczne 10 z 45 pozycji”.
 - Tabele nie przewijają się w poziomie: mniej ważne kolumny chowają się na węższym ekranie oraz wtedy, gdy treść (długie
@@ -300,7 +316,8 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
 
 #### Witryny
 - Lista z plików z ustawienia `strony.pliki_caddy` (tych samych, z których `strony` ustala cele sprawdzania; `caddy_odczyt` rozwija `import` i snippety): adresy, plik, cel
-  (usługa, pliki, stała odpowiedź, przekierowanie). Plik ustawień dla walidacji bierze jednostka Caddy (`danaco-caddy.service` albo `caddy.service`), więc różnice
+  (usługa, pliki, stała odpowiedź, przekierowanie). Odczyt niesie też `sciezka_pliku` (pełna ścieżka pliku konfiguracji) i `katalog` (ostatni argument dyrektywy `root`
+  witryny z `file_server`, gdy jest ścieżką bez symboli zastępczych); oba są elementami ścieżki z podglądem pliku i eksploratorem. Plik ustawień dla walidacji bierze jednostka Caddy (`danaco-caddy.service` albo `caddy.service`), więc różnice
   między serwerami (ścieżka programu, konto Caddy) nie mają znaczenia.
 - Ważność certyfikatu bierze się z wyniku sprawdzania stron tego serwera (`strony`), a gdy go nie ma (drugi serwer, host spoza celów) z połączenia TLS z `127.0.0.1:443` z nazwą
   witryny; witryny `http://`, z adresem IP, wildcardem albo nietypowym portem nie mają sprawdzenia. Próg ostrzeżenia to `strony.certyfikat_dni_ostrzezenie`. Stan serwera nie ma
@@ -309,6 +326,7 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   rozpoznać jako Caddy albo w poleceniu jednostki nie ma pliku ustawień, sprawdzenie nie może się odbyć i przeładowanie jest odrzucone (nie uznaje się go za poprawne).
 
 #### Dyski
+- Punkty montowania (tabela zajętości i Montowania, bez systemów wirtualnych jądra) i katalogi z pomiaru mają element ścieżki z eksploratorem i terminalem.
 - Do tabeli zajętości doszły „Montowania” (`findmnt`: punkt, źródło, system plików, opcje z oznaczeniem „Tylko odczyt” i „Bez uruchamiania”, miejsce; domyślnie bez
   systemów wirtualnych jądra, montowania kontenerów i sesji są pominięte i policzone) oraz „Największe katalogi”.
 - Pomiar katalogu (`du -x -B1 --max-depth=1`) działa w tle jako osobna jednostka `danaco-diagnostic-du-<id>` (stały opis, bez ścieżki) z `Nice=19`, `IOSchedulingClass=idle`, limitem 90 s (`timeout`)
@@ -461,13 +479,13 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 | `procesor` | `watki`, `uzycie_proc`, `obciazenie` [1, 5, 15 min], `psi` (`cpu_some10/60`, `pamiec_some10/full10`, `io_some10/full10`), `najwiecej` (10 procesów) |
 | `pamiec` | `razem_b`, `dostepne_b`, `uzyte_b`, `podreczna_b`, `wolne_b`, swap (`swap_razem_b`, `swap_uzyte_b`, `swap_procesow_b`), `wymiana_we_na_s`, `wymiana_wy_na_s` (strony na sekundę), `oom_od_rozruchu`, `grupy` (co zajmuje pamięć: usługa, kontener, sesja, maszyna, użytkownik; z uwagą o procesach do przejrzenia i `procesy_lista` — do 5 największych procesów grupy: `pid`, `start`, `nazwa`, `pamiec_b`, `swap_b`, `cpu_proc`), `najwieksze` (30), `najwieksze_swap` (10) |
 | `dyski` | `punkt`, `urzadzenie`, `system_plikow`, `razem_b`, `wolne_b`, `uzycie_proc`, `inody_proc` |
-| `uslugi` | `jednostka`, `opis`, `stan` (`dziala`, `zatrzymana`, `awaria` — na stronie „Błąd”, `uruchamia`, `zatrzymuje`), `pod_stan`, `od`, `pid`, `pamiec_b`, `restarty`, `restart_dozwolony`, `autostart`, `plik_jednostki` (`UnitFileState`), `akcje` (działania dostępne w tym stanie, nazwy akcji napraw), `blokady` (działania zablokowane ochroną albo rodzajem jednostki → powód po polsku), `dodatkowa` (usługa spoza głównej listy: zatrzymana z ustawieniem startu, własna zatrzymana albo zamaskowana — bez alarmów i liczników problemów), `wlasna` (usługa Danaco), `zamaskowana`, `uwaga`; ostatnie zakończenie głównego procesu z tego samego `systemctl show`: `wynik` (`Result`, np. `success`, `exit-code`), `kod_wyjscia` (gdy proces zakończył się sam), `sygnal` (gdy został przerwany), `uruchomiono`, `zakonczono`; `wyzwalacze` (`TriggeredBy`, np. `x.timer`), `typ` (`Type`), `restart_polityka` (`Restart`), `projekt`, `waznosc` (`system`/`projekt`/`narzedzie`/`pozostalosc` albo `null`) i `opis_prosty` (do czego służy); zakończone jednorazowe jednostki `systemd-run` (przejściowe, w awarii albo zatrzymane) są pomijane |
+| `uslugi` | `jednostka`, `opis`, `stan` (`dziala`, `zatrzymana`, `awaria` — na stronie „Błąd”, `uruchamia`, `zatrzymuje`), `pod_stan`, `od`, `pid`, `pamiec_b`, `restarty`, `restart_dozwolony`, `autostart`, `plik_jednostki` (`UnitFileState`), `akcje` (działania dostępne w tym stanie, nazwy akcji napraw), `blokady` (działania zablokowane ochroną albo rodzajem jednostki → powód po polsku), `dodatkowa` (usługa spoza głównej listy: zatrzymana z ustawieniem startu, własna zatrzymana albo zamaskowana — bez alarmów i liczników problemów), `wlasna` (usługa Danaco), `zamaskowana`, `uwaga`; ostatnie zakończenie głównego procesu z tego samego `systemctl show`: `wynik` (`Result`, np. `success`, `exit-code`), `kod_wyjscia` (gdy proces zakończył się sam), `sygnal` (gdy został przerwany), `uruchomiono`, `zakonczono`; `wyzwalacze` (`TriggeredBy`, np. `x.timer`), `typ` (`Type`), `restart_polityka` (`Restart`), `projekt`, `waznosc` (`system`/`projekt`/`narzedzie`/`pozostalosc` albo `null`), `opis_prosty` (do czego służy), `sciezka_jednostki` (`FragmentPath`) i `katalog_roboczy` (`WorkingDirectory`, gdy jest ścieżką bezwzględną); zakończone jednorazowe jednostki `systemd-run` (przejściowe, w awarii albo zatrzymane) są pomijane |
 | `kontenery` | `lista[]`: `nazwa`, `obraz`, `stan`, `zdrowie`, `od`, `pamiec_b`, `kod_wyjscia`, `restarty`, `projekt`, `porty` (`adres:port→port/protokół` albo `port/protokół`), `restart_polityka`, `utworzono`, `oom` (zamknięty z braku pamięci), `blad` (komunikat Dockera, sekrety zamaskowane, do 300 znaków), `polecenie` (sekrety zamaskowane, do 300 znaków) |
 | `procesy` | `liczba`, `watki`, `zombie` (z `rodzic`), `sieroty`, `zapomniane`, `wiszace`, `zatrzymane`, `porzadek` (`grupy`, `pozostalosci`: `grupy`/`procesy`/`pamiec_b`, `bezczynne`); procesy z pozostałych list mają przy sobie `porzadek` (`id`, `nazwa`, `stan`, `stan_sesji`, `sesja`), gdy należą do przeglądarki, sesji albo pozostałości |
-| `maszyny` | `strefy[]`: `strefa`, `gniazda`, `wolne_gb`, `kolejka`, `maszyny[]` (`gniazdo`, `stan`, `sesja`, `wlasciciel`, `rola`, `od`, `podejrzenie_zawieszenia`, `powod_podejrzenia`, `trwa_s`, `bezczynna_s`, `akcje`) |
+| `maszyny` | `strefy[]`: `strefa`, `gniazda`, `wolne_gb`, `kolejka`, `katalog` (katalog strefy z konfiguracji usługi maszyn, `null`, gdy jej nie ma), `maszyny[]` (`gniazdo`, `stan`, `sesja`, `wlasciciel`, `rola`, `od`, `podejrzenie_zawieszenia`, `powod_podejrzenia`, `trwa_s`, `bezczynna_s`, `akcje`) |
 | `siec` | `interfejsy`, `wireguard` (`jest`, `port`, `peery[]` z uzgodnieniem i licznikami), `sasiedzi` (droga: `wireguard`, `ssh`, `brak`), `monitoring_sieci` |
 | `sesje` | `claude[]` (proces, nazwa, katalog, pamięć, procesor, wersja, podprocesy, rodzaj `sesja`/`podagent`/`nexus`, `ostatnia_aktywnosc`, `stan_sesji` `aktywna`/`bezczynna`, `bezczynna_od_s`, `cel`, `identyfikator`), `katalogi[]` |
-| `zadania` | `lista[]` timerów systemowych (bez użytkowników): `zadanie` (nazwa timera), `usluga`, `opis`, `grupa` (`danaco` — nazwa `danaco-*` albo plik jednostki w `/etc/systemd/system`/`/run/systemd`; `systemowe`), `harmonogram` (po polsku, z czasem polskim przy UTC), `okres_s`, `wlaczone` (timer aktywny), `timer_awaria`, `autostart`, `zmiana_mozliwa`, `chronione`, `uruchom_mozliwe`, `dziala_teraz`, `ostatnie`, `nastepne`, `wynik` (`sukces`, `blad`, `trwa`, `brak` — usługa nie ma wpisu od startu serwera), `wynik_systemd`, `kod_wyjscia`, `sygnal`, `komunikat`, `uruchomiono`, `zakonczono`, `czas_trwania_s`, `zalegle`, `zalegle_od`, `kopia`, `przejsciowe`; liczniki `z_bledem` i `zalegle`; zadania z błędem są pierwsze |
+| `zadania` | `lista[]` timerów systemowych (bez użytkowników): `zadanie` (nazwa timera), `usluga`, `opis`, `grupa` (`danaco` — nazwa `danaco-*` albo plik jednostki w `/etc/systemd/system`/`/run/systemd`; `systemowe`), `harmonogram` (po polsku, z czasem polskim przy UTC), `okres_s`, `wlaczone` (timer aktywny), `timer_awaria`, `autostart`, `zmiana_mozliwa`, `chronione`, `uruchom_mozliwe`, `dziala_teraz`, `ostatnie`, `nastepne`, `wynik` (`sukces`, `blad`, `trwa`, `brak` — usługa nie ma wpisu od startu serwera), `wynik_systemd`, `kod_wyjscia`, `sygnal`, `komunikat`, `uruchomiono`, `zakonczono`, `czas_trwania_s`, `zalegle`, `zalegle_od`, `kopia`, `przejsciowe`, `sciezka_timera` i `sciezka_uslugi` (`FragmentPath` timera i usługi); liczniki `z_bledem` i `zalegle`; zadania z błędem są pierwsze |
 | `kosz` | `sciezka` (katalog kosza serwera, dla samouczka terminala), `rozmiar_b` (miejsce zajęte na dysku, w blokach, jak `du`), `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono` |
 | `aktualizacje` | `pakiety[]` (`nazwa`, `obecna` — `null` dla nowego pakietu, `nowa`, `archiwum`, `bezpieczenstwa`, `nowy`, `wstrzymany`, `powod_wstrzymania`: `etapowe` albo `zaleznosci`), `liczby` (`wszystkie`, `bezpieczenstwa` — bez wstrzymanych — i `wstrzymane`), `obcieto`, `pierwsza_poprawka_od`, `zmierzono`, `listy_sprawdzono`, `restart` (`potrzebny`, `od`, `pakiety`), `apt` (`zajety`, `proces`), `zadanie` (`stan`: `brak`/`trwa`/`gotowe`/`blad`, `rodzaj`, `start`, `koniec`, `przyczyna`, `wiersze` — ostatnie 12 wierszy dziennika), `automatyczne` (ostatni przebieg `unattended-upgrades`: `ostatni_przebieg`, `wynik`, `pakietow`, `blad`, `ostatnia_instalacja`, `ostatnia_instalacja_pakietow`) |
 | `kontrole` | `dostepne`, `katalog`, `zrodla[]` (wyniki strażników aplikacji z `dane/kontrole/*.json`): `zrodlo`, `nazwa`, `plik`, `zmierzono`, `waznosc_s`, `nieswieze`, `blad` (plik nieczytelny albo niebezpieczny), `kontrole[]` (`klucz`, `nazwa`, `stan` `ok`/`uwaga`/`blad`, `tekst`, `rada`, `od`) |
@@ -477,7 +495,7 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 Proces: `pid`, `start` (takty od rozruchu — razem z `pid` identyfikuje proces), `uzytkownik`, `nazwa`, `polecenie` (sekrety
 zamaskowane, najwyżej 200 znaków), `polecenie_pelne` (to samo, najwyżej 1000 znaków — dla strony szczegółów), `stan`, `od`,
 `wiek_s`, `cpu_proc`, `cpu_10min_proc` (średnia z 10 minut), `pamiec_b` (PSS), `swap_b`, `watki`, `grupa`, `katalog_roboczy`
-(najwyżej 300 znaków), `ppid` i `rodzic_nazwa` (program nadrzędny), `potomne` (liczba procesów potomnych), `powod`, `skutek`,
+(najwyżej 4096 znaków, `PATH_MAX`), `ppid` i `rodzic_nazwa` (program nadrzędny), `potomne` (liczba procesów potomnych), `powod`, `skutek`,
 `rola` (`glowny-uslugi`, `czesc-uslugi`, `glowny-kontenera`, `w-kontenerze`, `glowny-maszyny`, `w-maszynie`, `sesja-claude`,
 `zbedny`, `zwykly`), `akcje` (`["zakoncz-proces"]` albo puste), `krytyczny`, `blokada` (dlaczego nie wolno), `blokada_rodzaj`
 (`watek-jadra`, `pierwszy-proces`, `diagnostyka`, `usluga-chroniona`, `zombie`, `stan-d`, `sesja-aktywna` albo `null`), `ryzyko`.
@@ -522,7 +540,7 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `POST /api/asystent/plik?nazwa=…&rozmowa=…` | (sesja) treść = bajty pliku (obraz do 5 MB albo tekst UTF-8 do 1 MB; typ po rozszerzeniu i zawartości) → `nazwa` zapisanego pliku, `rodzaj`, `rozmiar`, `rozmowa`; 415 `zalacznik-niedozwolony`, 413 `zalacznik-za-duzy`, 429 `zalacznik-limit` |
 | `GET /api/asystent/glosy` | (sesja, nie przedłuża jej) `dostepna`, `glosy[]` (`id`, `nazwa`: Google `google:pl-PL-Chirp3-HD-…`, zapasowo `lokalny:…`), `glos_domyslny` |
 | `POST /api/asystent/mowa` | (sesja) `{"tekst", "glos"?, "tempo"?}` → dźwięk (`audio/mpeg` z Google albo `audio/wav` z Piper); 502 `mowa-blad` |
-| `POST /api/terminal/otworz` | (sesja, przedłuża ją) `{"serwer", "kolumny", "wiersze"}` → `id`, `serwer`, `bezczynnosc_s`, `ponowne_polaczenie_s`, `maks_czas_s`; 404 `serwer-nieznany`, 409 `serwer-wylaczony`, 429 `terminal-limit`, 503 `terminal-niedostepny`; tylko na serwerze naprawczym |
+| `POST /api/terminal/otworz` | (sesja, przedłuża ją) `{"serwer", "kolumny", "wiersze", "katalog"?}` → `id`, `serwer`, `katalog` (ścieżka rzeczywista katalogu startowego albo `null`), `bezczynnosc_s`, `ponowne_polaczenie_s`, `maks_czas_s`; 404 `serwer-nieznany`, 409 `serwer-wylaczony`, 429 `terminal-limit`, 503 `terminal-niedostepny`; z `katalog`: 400 `sciezka-niepoprawna`, 404 `nie-ma`, 409 `nie-katalog`, 403 `kosz-tylko-odczyt` albo `brak-dostepu`, 502 `program-przestarzaly`; tylko na serwerze naprawczym |
 | `POST /api/terminal/wyjscie` | (sesja, nie przedłuża jej) `{"id", "od"}` → `text/event-stream`: `start` (`od`, `luka`, `wejscie`), `dane` (`o`, `b` w base64, `luka`), `koniec` (`powod`, `kod`, `komunikat`), `zastapiony`; komentarz `: zycie` co 15 s; 404 `terminal-nieznany` |
 | `POST /api/terminal/wejscie` | (sesja, przedłuża ją) `{"id", "o", "d"}` (`o` — liczba bajtów wejścia wysłanych wcześniej, `d` — base64, do 32 KiB) → `przyjete`; 410 `terminal-zamkniety`, 409 `terminal-zajety` |
 | `POST /api/terminal/rozmiar` | (sesja, przedłuża ją) `{"id", "kolumny", "wiersze"}` (20–500 × 5–200) |
@@ -789,6 +807,13 @@ tylko z uprawnieniami. Zakładka Uprawnienia to dotychczasowa funkcja bez zmian 
 API (wymaga sesji; `serwer` w każdym żądaniu): `POST /api/pliki/wlasciwosci`, `…/wlasciwosci/rozmiar`, `…/wlasciwosci/suma` z polem `sciezka`;
 `POST /api/pliki/przenies`, `…/kopiuj`, `…/spakuj` z polami `sciezka`, `katalog`, `nazwa` (opcjonalna) i `konflikt` (`zapytaj` domyślnie,
 `nowa-nazwa`, `zamien`) → `status` `przeniesiono`, `skopiowano`, `spakowano` albo `konflikt`; `POST /api/pliki/historia` z polem `sciezka`.
+`…/spakuj` z polem `nazwy` (lista do 1000 nazw wpisów katalogu `sciezka`) pakuje je do jednego archiwum (domyślna nazwa: nazwa katalogu `.zip`;
+limity 2 GiB i 100 000 wpisów liczą się łącznie; wynik ma też `nazwy`); w dzienniku akcji wpis ma `nazwy` (pierwsze 50) i `liczba`.
+**Operacje na wielu zaznaczonych** (pasek zaznaczonych w eksploratorze, poza koszem i kopią): „Kopiuj zaznaczone…” i „Przenieś zaznaczone…” wysyłają
+`…/kopiuj` i `…/przenies` wpis po wpisie (każdy ma swój wpis w dzienniku akcji, odmowa jednego, np. `sciezka-chroniona` albo `kosz-tylko-odczyt`, nie
+zatrzymuje pozostałych; zajęta nazwa: „Pomiń ten wpis” albo „Zapisz pod nową nazwą”), przeniesienie wymaga drugiego potwierdzenia z liczbą wpisów i
+katalogami; „Spakuj zaznaczone do ZIP…” to jedno żądanie `…/spakuj` z `nazwy` (zajęta nazwa archiwum: „Zapisz jako …”). Wynik to komunikat z liczbą
+udanych, pominiętych i odrzuconych wpisów.
 Operacje wykonuje `danaco-diagnostic pliki wlasciwosci-odczyt|wlasciwosci-rozmiar|wlasciwosci-suma|przenies|kopiuj|spakuj -` jak reszta
 eksploratora (lokalnie `systemd-run`, na innych serwerach SSH, parametry na standardowym wejściu); serwer docelowy musi mieć wersję programu
 z tą funkcją. Zmiany trafiają do dziennika akcji jako `pliki-przenies`, `pliki-kopiuj`, `pliki-spakuj` (z miejscem docelowym w polu `do`);
@@ -1194,8 +1219,18 @@ Wszystkie polecenia samouczka sprawdzono na danaco-nexus i danaco-server (tylko 
 połączenia strony (uśpiony komputer, restart bramy), po 12 h od otwarcia oraz po wylogowaniu; zakończony terminal zostaje w pamięci 30 s, żeby strona zdążyła pokazać powód.
 Wpisywanie i zmiana rozmiaru przedłużają sesję logowania jak inne czynności strony, samo czytanie wyjścia nie.
 
+**Katalog startowy.** `#/serwer/<serwer>/terminal?katalog=<ścieżka>` (działanie „Otwórz w terminalu” elementu ścieżki) otwiera powłokę w tym katalogu.
+Usługa sprawdza go przed startem operacją eksploratora `katalog-terminala` (moduł `katalog_terminala.py`, tylko odczyt, na serwerze terminala: lokalnie
+`systemd-run`, na innych przez SSH i `sudo -n`): katalog musi istnieć i być katalogiem (dowiązania są rozwijane, terminal startuje w ścieżce rzeczywistej),
+nie może leżeć w koszu — także po obiekcie, przez alias albo dowiązanie, tak jak ochrona kosza w eksploratorze — a konto terminala (`admin`, na innych
+serwerach `ssh_konto`) musi móc do niego wejść (próba `chdir` w procesie potomnym z tożsamością konta). Ścieżka ze znakiem sterującym jest odrzucana
+przed sprawdzeniem i po nim. Ten serwer: `WorkingDirectory=<ścieżka>` jednostki (`systemd-run -p` przekazuje wartość dosłownie, bez specyfikatorów
+`%`; sprawdzone z `%`, spacją, cudzysłowem i `$(...)`); inne serwery: `cd -- <ścieżka zacytowana dla powłoki> && exec "${SHELL:-/bin/bash}" -l` jako
+polecenie `ssh -tt`. Gdy terminal serwera już działa, odnośnik z innym katalogiem niczego nie wpisuje sam: strona proponuje „Wstaw polecenie cd” (bez
+Entera), „Zamknij obecny i otwórz w tym katalogu” albo „Zostań w obecnym”; odmowa katalogu daje „Otwórz w katalogu domowym”.
+
 **Dziennik.** Dziennik akcji (obszar „Naprawy”, historia napraw) dostaje wpisy `terminal-otwarcie` i `terminal-zamkniecie`: serwer, źródło (adres), urządzenie sesji (nazwa klucza dostępu
-albo „Kod z e-maila”), czas trwania, powód i kod wyjścia. Treści sesji nie zapisuje nic.
+albo „Kod z e-maila”), katalog startowy (także przy odmowie), czas trwania, powód i kod wyjścia. Treści sesji nie zapisuje nic.
 
 **Samouczek.** Grupy: poruszanie się, pliki, kosz, procesy, usługi systemd, dzienniki, dyski, sieć, Docker, Caddy i skróty klawiszowe. Kliknięcie polecenia wstawia je do terminala bez
 Entera (znacznik „zmienia” oznacza polecenia zmieniające stan). Grupa „Na tym serwerze” bierze ze stanu serwera usługi z błędem, kontenery (z problemami najpierw), dyski zajęte w co najmniej

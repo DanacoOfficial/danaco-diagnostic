@@ -2469,7 +2469,7 @@ async function scenariuszKont(przegladarka) {
   const t = await widok();
   wynik("konta: lista z kontami, grupami i liczbą kluczy", /root/.test(t) && /anna-kowalska/.test(t) && /UID 1005/.test(t) && /docker/.test(t) && /druzyna/.test(t), t.slice(0, 300));
   wynik("konta: konta właściciela i usług są oznaczone jako chronione, bez przycisków blokady",
-    (await wiersz("root").innerText()).includes("Chronione") && (await wiersz("danaco-nexus-2-languagetool").innerText()).includes("Chronione") && (await wiersz("admin").locator("button").count()) === 0);
+    (await wiersz("root").innerText()).includes("Chronione") && (await wiersz("danaco-nexus-2-languagetool").innerText()).includes("Chronione") && (await wiersz("admin").locator("button:not([data-dzialanie-sciezki])").count()) === 0);
   wynik("konta: konto zablokowane ma plakietkę i przycisk odblokowania", (await wiersz("jan").innerText()).includes("Zablokowane") && (await wiersz("jan").locator('button:text-is("Odblokuj")').count()) === 1);
   wynik("konta: grupy o szerokich uprawnieniach są wyróżnione", (await wiersz("admin").locator(".grupa-konta.wrazliwa").count()) === 2);
   wynik("konta: kolumna kluczy kieruje do obszaru Dostęp", (await wiersz("admin").locator('a[href$="/dostep"]').count()) === 1 && (await wiersz("anna-kowalska").locator('a[href$="/dostep"]').count()) === 0);

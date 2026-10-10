@@ -1,7 +1,12 @@
 // Terminal w serwerze próbnym API: otwarcie, wyjście jako text/event-stream z numerami bajtów, wejście z położeniem, rozmiar i zamknięcie.
 // Powłoka próbna rozumie: echo, stty size, kolory, duzo, exit; resztę odrzuca jak bash. Warianty: scenariusz.terminal_otwarcie: limit, wylaczony;
-// scenariusz.terminal_wyjscie: zerwij-raz (pierwszy strumień zrywa połączenie po krótkiej chwili); scenariusz.sesja: wygasla.
+// katalog startowy z żądania (odmowy w KATALOGI_ODMOWY); scenariusz.terminal_wyjscie: zerwij-raz (pierwszy strumień zrywa połączenie po krótkiej chwili); scenariusz.sesja: wygasla.
 const rejestry = new WeakMap();
+// Katalogi startowe, których usługa nie przyjmuje (kod HTTP, kod odmowy i komunikat jak z operacji eksploratora katalog-terminala).
+const KATALOGI_ODMOWY = {
+  "/nie-ma": [404, "nie-ma", "Nie ma katalogu /nie-ma."],
+  "/danaco/kosz": [403, "kosz-tylko-odczyt", "Terminala nie otwiera się w koszu, bo kosz jest tylko do odczytu. Przywróć wpis albo otwórz terminal w innym katalogu."],
+};
 
 function nowyLicznik() {
   return { otworz: [], wyjscie: [], wejscie: [], rozmiar: [], zamknij: [], zerwania: 0, numer: 0, starty: [] };
@@ -93,7 +98,11 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
   }
   const c = cialo || {};
   if (adres === "/api/terminal/otworz") {
-    l.otworz.push({ serwer: c.serwer, kolumny: c.kolumny, wiersze: c.wiersze, autoryzacja: zadanie.headers.authorization || null });
+    l.otworz.push({ serwer: c.serwer, kolumny: c.kolumny, wiersze: c.wiersze, katalog: c.katalog === undefined ? null : c.katalog, autoryzacja: zadanie.headers.authorization || null });
+    if (typeof c.katalog === "string" && KATALOGI_ODMOWY[c.katalog]) {
+      odpowiedz(zadanie, wynik, KATALOGI_ODMOWY[c.katalog][0], { ok: false, kod: KATALOGI_ODMOWY[c.katalog][1], komunikat: KATALOGI_ODMOWY[c.katalog][2] });
+      return true;
+    }
     if (scenariusz.terminal_otwarcie === "limit") {
       odpowiedz(zadanie, wynik, 429, { ok: false, kod: "terminal-limit", komunikat: "W tej sesji działają już 3 terminale. Zamknij któryś i spróbuj jeszcze raz." });
       return true;
@@ -105,8 +114,8 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
     const identyfikator = String(terminale.size + 1).padStart(32, "0");
     const t = { id: identyfikator, serwer: c.serwer, kolumny: c.kolumny, wiersze: c.wiersze, bufor: Buffer.alloc(0), odbiorcy: new Set(), przyjete: 0, linia: "", zamkniety: false, koniec: null, zerwano: false };
     terminale.set(identyfikator, t);
-    dopisz(t, "Powłoka próbna na " + c.serwer + " (Zażółć gęślą jaźń)\x1b[c\r\n$ ");
-    odpowiedz(zadanie, wynik, 200, { ok: true, id: identyfikator, serwer: c.serwer, bezczynnosc_s: 3600, ponowne_polaczenie_s: 120, maks_czas_s: 43200 });
+    dopisz(t, "Powłoka próbna na " + c.serwer + " (Zażółć gęślą jaźń)\x1b[c\r\n" + (typeof c.katalog === "string" ? "Katalog: " + c.katalog + "\r\n" : "") + "$ ");
+    odpowiedz(zadanie, wynik, 200, { ok: true, id: identyfikator, serwer: c.serwer, katalog: typeof c.katalog === "string" ? c.katalog : null, bezczynnosc_s: 3600, ponowne_polaczenie_s: 120, maks_czas_s: 43200 });
     return true;
   }
   const t = terminale.get(c.id);

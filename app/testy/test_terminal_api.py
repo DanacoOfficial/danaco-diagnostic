@@ -2,20 +2,29 @@
 
 import base64
 import dataclasses
+import functools
 import http.client
 import json
+import os
+import pwd
 import re
 import time
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import terminal
+from danaco_diagnostic import katalog_terminala, terminal
 from danaco_diagnostic.dziennik import Dziennik
+from danaco_diagnostic.eksplorator import BladPliku
+from danaco_diagnostic.kosz_wpisy import Korzen
 from danaco_diagnostic.terminal import Terminale
+from danaco_diagnostic.usluga import Usluga
 from danaco_diagnostic.ustawienia import Sasiad
+from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .test_serwer import PodstawaSerwera
 
+# Dostęp do katalogu sprawdza się kontem, które uruchamia test (próba z tożsamością innego konta wymaga roota).
+KONTO_PROCESU = pwd.getpwuid(os.geteuid()).pw_name
 TRASY = (
     ("/api/terminal/otworz", {"serwer": "danaco-nexus", "kolumny": 100, "wiersze": 30}),
     ("/api/terminal/wyjscie", {"id": "x", "od": 0}),
@@ -71,7 +80,7 @@ class PodstawaApiTerminala(PodstawaSerwera):
         zalozenie.start()
         self.addCleanup(zalozenie.stop)
         self.polecenia: list[list[str]] = []
-        self.usluga.terminale = Terminale(lambda: self.u, self.uw, self.zegar, polecenie=lambda s, i: (["/bin/sh"], None),
+        self.usluga.terminale = Terminale(lambda: self.u, self.uw, self.zegar, polecenie=lambda s, i, k: (["/bin/sh"], None),
                                           uruchom_polecenie=lambda argv, limit: (self.polecenia.append(argv) or (0, "")))
         self.addCleanup(self.usluga.terminale.zatrzymaj)
         self.sesja = self.zaloguj()
@@ -169,6 +178,64 @@ class TestOtwierania(PodstawaApiTerminala):
         self.usluga.ustawienia = dataclasses.replace(self.u, serwer_akcji="danaco-server")
         status, _, dane = self.json("POST", "/api/terminal/otworz", {"serwer": "danaco-nexus", "kolumny": 100, "wiersze": 30}, self.naglowki)
         self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
+
+
+class TestKataloguStartowegoWApi(PodstawaApiTerminala):
+    """Otwarcie w zadanym katalogu: usługa sprawdza katalog operacją eksploratora `katalog-terminala` na serwerze terminala."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        (self.katalog / "projekt").mkdir()
+        (self.katalog / "kosz" / "wpis").mkdir(parents=True)
+        korzenie = [Korzen(str(self.katalog / "kosz"), str(self.katalog))]
+
+        def operacja(serwer: str, nazwa: str, parametry: dict[str, Any], *_: Any, **__: Any) -> dict[str, Any]:
+            if nazwa != katalog_terminala.OPERACJA:
+                raise AssertionError(nazwa)
+            try:
+                return katalog_terminala.sprawdz(dict(parametry, konto=KONTO_PROCESU), korzenie)
+            except BladPliku as blad:
+                raise BladAkcji(blad.kod, blad.komunikat) from blad
+
+        self.usluga.pliki = mock.Mock()
+        self.usluga.pliki.json.side_effect = operacja
+        self.wybrane: list[str | None] = []
+        self.usluga.terminale = Terminale(lambda: self.u, self.uw, self.zegar, polecenie=lambda s, i, k: (self.wybrane.append(k) or ["/bin/sh"], None),
+                                          uruchom_polecenie=lambda argv, limit: (0, ""), sprawdz_katalog=functools.partial(Usluga._katalog_terminala, self.usluga))
+
+    def otworz_w(self, katalog: Any) -> tuple[int, dict[str, Any]]:
+        status, _, dane = self.json("POST", "/api/terminal/otworz", {"serwer": "danaco-nexus", "kolumny": 100, "wiersze": 30, "katalog": katalog}, self.naglowki)
+        return status, dane
+
+    def test_istniejacy_katalog_otwiera_terminal_w_sciezce_rzeczywistej(self) -> None:
+        status, dane = self.otworz_w(str(self.katalog) + "/projekt/../projekt/")
+        self.assertEqual((status, dane["katalog"]), (200, str(self.katalog / "projekt")), dane)
+        self.assertEqual(self.wybrane, [str(self.katalog / "projekt")])
+        self.assertEqual(self.usluga.pliki.json.call_args.args[:2], ("danaco-nexus", katalog_terminala.OPERACJA))
+        self.assertEqual(self.usluga.pliki.json.call_args.args[2]["konto"], "admin")
+
+    def test_odmowy_maja_kody_http_nie_otwieraja_terminala_i_trafiaja_do_dziennika(self) -> None:
+        (self.katalog / "plik.txt").write_text("x")
+        for katalog, kod, status in (
+            (str(self.katalog / "nie-ma"), "nie-ma", 404),
+            (str(self.katalog / "plik.txt"), "nie-katalog", 409),
+            (str(self.katalog / "kosz" / "wpis"), "kosz-tylko-odczyt", 403),
+            ("wzgledna", "sciezka-niepoprawna", 400),
+            ("/a\nb", "sciezka-niepoprawna", 400),
+            (["/"], "sciezka-niepoprawna", 400),
+        ):
+            with self.subTest(katalog=katalog):
+                s, dane = self.otworz_w(katalog)
+                self.assertEqual((s, dane["kod"]), (status, kod), dane)
+        self.assertEqual((self.wybrane, self.usluga.terminale.liczba()), ([], 0))
+        wpisy = [tekst for _, tekst in self.wpisy if "akcja=terminal-otwarcie" in tekst and "wynik=blad:kosz-tylko-odczyt" in tekst]
+        self.assertEqual(len(wpisy), 1)
+        self.assertIn(str(self.katalog / "kosz" / "wpis"), wpisy[0])
+
+    def test_bez_katalogu_nic_nie_jest_sprawdzane(self) -> None:
+        self.otworz()
+        self.usluga.pliki.json.assert_not_called()
+        self.assertEqual(self.wybrane, [None])
 
 
 class TestPracyPrzezApi(PodstawaApiTerminala):

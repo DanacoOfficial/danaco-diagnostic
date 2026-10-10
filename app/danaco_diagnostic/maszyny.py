@@ -43,6 +43,15 @@ def _moduly(ustawienia: Ustawienia) -> tuple[Any, Any]:
     return wczytaj(), Polaczenie
 
 
+def katalogi_stref(ustawienia: Ustawienia) -> dict[str, str]:
+    """Katalog każdej strefy z konfiguracji usługi maszyn (wzorzec, sesje, migawki); pusty słownik, gdy konfiguracji nie da się wczytać."""
+    try:
+        konfiguracja, _ = _moduly(ustawienia)
+    except (BladMaszyn, OSError, ValueError, KeyError):
+        return {}
+    return {str(nazwa): str(strefa.katalog) for nazwa, strefa in getattr(konfiguracja, "strefy", {}).items()}
+
+
 def zapytaj(ustawienia: Ustawienia, naglowek: dict[str, Any], czas_s: float) -> Any:
     konfiguracja, polaczenie_klasa = _moduly(ustawienia)
     try:
@@ -138,9 +147,10 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
     def odczyt() -> dict[str, Any]:
         strefy = zapytaj(k.ustawienia, {"op": "strefy"}, LIMIT_STANU_S)
         teraz = k.teraz_unix()
+        katalogi = katalogi_stref(k.ustawienia)
         return {
             "dostepne": True, "powod": None,
-            "strefy": [opisz_strefe(k.ustawienia, teraz, opis) for _, opis in sorted(strefy.items())],
+            "strefy": [{**opisz_strefe(k.ustawienia, teraz, opis), "katalog": katalogi.get(nazwa)} for nazwa, opis in sorted(strefy.items())],
         }
 
     wynik = bezpiecznie("maszyny", "Nie udało się odczytać stanu maszyn wirtualnych.", odczyt)

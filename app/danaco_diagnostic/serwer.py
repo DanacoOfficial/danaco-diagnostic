@@ -36,6 +36,10 @@ MAKS_TRESC_ZAPISU_B = 11 * 1000 * 1000
 # Brama Caddy przepuszcza w trasach asystenta pytania i mowy 64 KB (65 536 B), więc pytanie z opisem ekranu musi się w tym zmieścić;
 # nagranie do rozpoznania ma w bramie osobny limit 8 MB (8 000 000 B), a usługa przyjmuje mniej, żeby odmowę dawała ona, a nie brama.
 MAKS_TRESC_ASYSTENTA_B = 60 * 1000
+# Katalog startowy terminala w dzienniku odmów: tyle, ile pomieści ścieżka systemu (dłuższy i tak zostaje odrzucony).
+MAKS_KATALOG_W_DZIENNIKU = 4096
+# Pakowanie zaznaczonych: do dziennika akcji trafia początek listy nazw i ich liczba.
+MAKS_NAZW_W_DZIENNIKU = 50
 # Wpisanie do terminala: do 32 KiB bajtów w base64 w JSON, czyli poniżej 64 KB bramy Caddy.
 MAKS_TRESC_TERMINALA_B = 60 * 1000
 MAKS_NAGRANIA_ASYSTENTA_B = asystent.MAKS_NAGRANIA_B
@@ -566,6 +570,9 @@ class Obsluga(BaseHTTPRequestHandler):
         """Operacja zmieniająca pliki: wynik albo odmowa trafia do dziennika akcji. Konflikt nazwy (`status: konflikt`) niczego nie
         zmienia, więc nie jest zapisywany; miejsce po zmianie (`cel` w wyniku) trafia do dziennika jako `do`."""
         cel = {k: v for k, v in parametry.items() if k in ("sciezka", "katalog", "nazwa", "nowa", "trwale", "konflikt")}
+        if isinstance(parametry.get("nazwy"), list):
+            cel["nazwy"] = parametry["nazwy"][:MAKS_NAZW_W_DZIENNIKU]
+            cel["liczba"] = len(parametry["nazwy"])
         try:
             wynik = self.usluga.pliki.json(serwer, operacja, parametry, wejscie, czas_s=czas_s)
         except BladAkcji as blad:
@@ -613,9 +620,10 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, **self._pliki_zmiana("usun", parametry, serwer)})
 
     def _pliki_wpis(self, operacja: str, czas_s: float, zmiana: bool = False) -> None:
-        """Właściwości wpisu i operacje na nim: `sciezka` oraz (dla przeniesienia, kopiowania i pakowania) `katalog`, `nazwa`, `konflikt`."""
+        """Właściwości wpisu i operacje na nim: `sciezka` oraz (dla przeniesienia, kopiowania i pakowania) `katalog`, `nazwa`, `konflikt`;
+        pakowanie przyjmuje też `nazwy` (kilka wpisów katalogu `sciezka` w jednym archiwum)."""
         zadanie, serwer = self._pliki_zalogowany("pliki")
-        parametry = {k: zadanie[k] for k in ("sciezka", "katalog", "nazwa", "konflikt") if k in zadanie}
+        parametry = {k: zadanie[k] for k in ("sciezka", "katalog", "nazwa", "konflikt", *(("nazwy",) if operacja == "spakuj" else ())) if k in zadanie}
         if zmiana:
             self._json({"ok": True, **self._pliki_zmiana(operacja, parametry, serwer, czas_s=czas_s)})
         else:
@@ -991,9 +999,12 @@ class Obsluga(BaseHTTPRequestHandler):
         zadanie = self._terminal_zadanie()
         serwer = zadanie.get("serwer")
         try:
-            wynik = self.usluga.terminale.otworz(serwer, zadanie.get("kolumny"), zadanie.get("wiersze"), self._klucz_sesji(), self.zrodlo())
+            wynik = self.usluga.terminale.otworz(serwer, zadanie.get("kolumny"), zadanie.get("wiersze"), self._klucz_sesji(), self.zrodlo(),
+                                                zadanie.get("katalog"))
         except BladAkcji as blad:
+            katalog = zadanie.get("katalog")
             dziennik.akcja("ostrzezenie", akcja="terminal-otwarcie", serwer=serwer if isinstance(serwer, str) else None, zrodlo=self.zrodlo(),
+                           cel={"katalog": katalog[:MAKS_KATALOG_W_DZIENNIKU]} if isinstance(katalog, str) else None,
                            wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
             raise
         self._json({"ok": True, **wynik})

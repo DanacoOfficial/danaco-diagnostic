@@ -176,6 +176,12 @@ class TestListyWitryn(PodstawaWitryn):
                 self.assertEqual(witryny[adres]["hosty_tls"], [])
         self.assertEqual((witryny[("http://stara.example.pl",)]["rodzaj"], witryny[(":80",)]["rodzaj"], witryny[("http://127.0.0.1:8079",)]["rodzaj"]), ("przekierowanie", "pliki", "odpowiedz"))
 
+    def test_pelna_sciezka_pliku_i_katalog_plikow_witryny(self) -> None:
+        witryny = {tuple(w["adresy"]): w for w in wc.wczytaj_witryny(self.kontekst_witryn().ustawienia)}
+        aplikacja = witryny[("app.example.pl", "www.example.pl")]
+        self.assertTrue(aplikacja["sciezka_pliku"].startswith("/") and aplikacja["sciezka_pliku"].endswith("/aplikacja.caddy"), aplikacja["sciezka_pliku"])
+        self.assertEqual((aplikacja["katalog"], witryny[(":80",)]["katalog"], witryny[("pliki.example.pl:8443",)]["katalog"]), (None, "/srv/domyslna", None))
+
     def test_pomija_globalne_dyrektywy_i_snippety(self) -> None:
         adresy = [a for w in wc.wczytaj_witryny(self.kontekst_witryn().ustawienia) for a in w["adresy"]]
         self.assertNotIn("import", adresy)

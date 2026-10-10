@@ -1,6 +1,7 @@
 import contextlib
 import sys
 import unittest
+from pathlib import Path
 from typing import ClassVar
 from unittest import mock
 
@@ -88,6 +89,16 @@ class TestMaszyn(PrzypadekZKatalogiem):
             wynik = maszyny.opisz_strefe(ustawienia, 1_790_000_000.0, opis)["maszyny"]
         self.assertTrue(wynik[0]["podejrzenie_zawieszenia"])
         self.assertIn("Nikt nie korzysta z maszyny od", wynik[0]["powod_podejrzenia"])
+
+    def test_katalog_strefy_z_konfiguracji_uslugi_maszyn(self) -> None:
+        k = self.kontekst(ustawienia_probne(self.katalog, srodowiska_kod=str(self.katalog)))
+        konfiguracja = mock.Mock(strefy={"windows": mock.Mock(katalog=Path("/danaco-nexus/danaco-vm-windows"))})
+        with mock.patch("danaco_diagnostic.maszyny.zapytaj", return_value={"windows": strefa(strefa="windows"), "linux": strefa()}), \
+                mock.patch("danaco_diagnostic.maszyny._moduly", return_value=(konfiguracja, None)):
+            wynik = maszyny.zbierz(k)
+        self.assertEqual({s["strefa"]: s["katalog"] for s in wynik["strefy"]}, {"windows": "/danaco-nexus/danaco-vm-windows", "linux": None})
+        with mock.patch("danaco_diagnostic.maszyny._moduly", side_effect=ValueError("zły plik")):
+            self.assertEqual(maszyny.katalogi_stref(k.ustawienia), {})
 
     def test_zapytanie_bez_kodu_posrednika_to_czytelny_blad(self) -> None:
         ustawienia = ustawienia_probne(self.katalog, srodowiska_kod=str(self.katalog))

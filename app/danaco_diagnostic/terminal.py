@@ -6,6 +6,10 @@ Nie ma sesji PAM ani logind, więc procesy powłoki zostają w cgroupie jednostk
 zamknięcie zatrzymuje całą jednostkę, także procesy, które powłoka zostawiła w tle. Inne serwery: `ssh -tt` kontem
 `ssh_konto` serwera (tak jak sąsiedzi w `sasiedzi.py`); po zamknięciu powłoka dostaje SIGHUP od zdalnego sshd.
 
+Katalog startowy (opcjonalny, z odnośnika „Otwórz w terminalu”) sprawdza przed startem operacja eksploratora `katalog-terminala` na
+serwerze terminala: istnieje, jest katalogiem, nie leży w koszu (także po obiekcie) i konto terminala może do niego wejść. Na tym serwerze
+trafia do `WorkingDirectory` jednostki, na innych do polecenia `cd` przed powłoką logowania.
+
 Transport do strony: wyjście jako strumień zdarzeń (`text/event-stream`, bajty w base64, z numerem bajtu), wejście i zmiana rozmiaru
 osobnymi żądaniami POST. Ostatnie bajty wyjścia zostają w buforze, więc strumień po zerwaniu wznawia się od bajtu, który strona
 ma, a powtórzone żądanie wejścia jest rozpoznawane po numerze bajtu i nie wpisuje się dwa razy. Treści sesji nie zapisuje nic:
@@ -17,7 +21,9 @@ import contextlib
 import errno
 import fcntl
 import os
+import re
 import select
+import shlex
 import signal
 import struct
 import subprocess
@@ -29,6 +35,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .dziennik import dziennik
+from .eksplorator import MAKS_DLUGOSC_SCIEZKI
 from .kontekst import SRODOWISKO_POLECEN
 from .sasiedzi import ssh_jako
 from .ustawienia import Ustawienia
@@ -67,6 +74,8 @@ ZADANIA_JEDNOSTKI = 1024
 MIN_KOLUMN, MAKS_KOLUMN = 20, 500
 MIN_WIERSZY, MAKS_WIERSZY = 5, 200
 MAKS_OPIS_URZADZENIA = 120
+# Katalog startowy po sprawdzeniu w eksploratorze: ścieżka bezwzględna bez znaków sterujących (trafia do ustawień jednostki i do `cd`).
+WZOR_KATALOGU_STARTOWEGO = re.compile(r"^/[^\x00-\x1f\x7f]*$")
 
 KOMUNIKATY_ZAMKNIECIA = {
     "zakonczony": "Powłoka zakończyła pracę.",
@@ -239,9 +248,13 @@ class StrumienWyjscia:
 
 class Terminale:
     def __init__(self, ustawienia: Callable[[], Ustawienia], uwierzytelnianie: Uwierzytelnianie, zegar: Callable[[], float] = time.monotonic,
-                 polecenie: Callable[[str, str], tuple[list[str], str | None]] | None = None,
-                 uruchom_polecenie: Callable[[list[str], float], tuple[int, str]] = _uruchom_polecenie) -> None:
+                 polecenie: Callable[[str, str, str | None], tuple[list[str], str | None]] | None = None,
+                 uruchom_polecenie: Callable[[list[str], float], tuple[int, str]] = _uruchom_polecenie,
+                 sprawdz_katalog: Callable[[str, str, str], str] | None = None) -> None:
+        """`sprawdz_katalog(serwer, ścieżka, konto)` zwraca ścieżkę rzeczywistą katalogu startowego albo zgłasza `BladAkcji` (operacja
+        eksploratora `katalog-terminala` na serwerze terminala); bez niej terminal nie przyjmuje katalogu startowego."""
         self._ustawienia = ustawienia
+        self._sprawdz_katalog = sprawdz_katalog
         self._uwierzytelnianie = uwierzytelnianie
         self._zegar = zegar
         self._polecenie = polecenie or self.polecenie_terminala
@@ -255,23 +268,53 @@ class Terminale:
 
     # --- polecenia ---------------------------------------------------------------------------------
 
-    def polecenie_terminala(self, serwer: str, identyfikator: str) -> tuple[list[str], str | None]:
-        """Wiersz polecenia terminala i nazwa jednostki systemd (tylko na tym serwerze); nieznany albo wyłączony serwer to odmowa."""
+    def polecenie_terminala(self, serwer: str, identyfikator: str, katalog: str | None = None) -> tuple[list[str], str | None]:
+        """Wiersz polecenia terminala i nazwa jednostki systemd (tylko na tym serwerze); nieznany albo wyłączony serwer to odmowa.
+        `katalog` to sprawdzona ścieżka rzeczywista katalogu startowego (None: katalog domowy konta)."""
         ustawienia = self._ustawienia()
+        if katalog is not None and not WZOR_KATALOGU_STARTOWEGO.match(katalog):
+            raise BladAkcji("sciezka-niepoprawna", "Niepoprawna ścieżka katalogu startowego.")
         if serwer == ustawienia.serwer:
             jednostka = self._prefiks() + identyfikator
+            # Właściwość z `systemd-run -p` trafia do jednostki dosłownie (bez specyfikatorów %), także ze spacją; ścieżka zaczyna się od „/”,
+            # więc nie ma przedrostków „-” ani „!”. Sprawdzone na danaco-nexus 10.10.2026 (katalogi z „%”, spacją, cudzysłowem i „$(...)”).
+            katalog_roboczy = "~" if katalog is None else katalog
             return ["systemd-run", "--pty", "--quiet", "--collect", "--service-type=exec", f"--unit={jednostka}",
                     "--description=danaco-diagnostic: terminal w przegladarce", f"--setenv=LANG={JEZYK_TERMINALA}", f"--setenv=TERM={TYP_TERMINALA}",
-                    "--setenv=COLORTERM=truecolor", "-p", f"User={KONTO_TERMINALA}", "-p", "WorkingDirectory=~", "-p", "TimeoutStopSec=5", "-p", "SendSIGHUP=yes",
+                    "--setenv=COLORTERM=truecolor", "-p", f"User={KONTO_TERMINALA}", "-p", f"WorkingDirectory={katalog_roboczy}", "-p", "TimeoutStopSec=5", "-p", "SendSIGHUP=yes",
                     "-p", f"RuntimeMaxSec={MAKS_CZAS_S + 600}", "-p", f"MemoryMax={PAMIEC_JEDNOSTKI}", "-p", f"TasksMax={ZADANIA_JEDNOSTKI}",
                     POWLOKA_LOGOWANIA, "-l"], jednostka
-        sasiad = ustawienia.sasiad(serwer)
+        sasiad = self._sasiad(serwer)
+        opcje = ("-tt", "-o", "ControlPath=none", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3")
+        if katalog is None:
+            return ssh_jako(sasiad.ssh_konto, sasiad.ssh, opcje=opcje), None
+        # Zdalny sshd przekazuje polecenie powłoce konta, więc ścieżka jest cytowana dla powłoki; powłoka logowania zastępuje ją po `cd`.
+        return ssh_jako(sasiad.ssh_konto, sasiad.ssh, f'cd -- {shlex.quote(katalog)} && exec "${{SHELL:-{POWLOKA_LOGOWANIA}}}" -l', opcje=opcje), None
+
+    def _sasiad(self, serwer: str) -> Any:
+        sasiad = self._ustawienia().sasiad(serwer)
         if sasiad is None or not sasiad.ssh:
             raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście.")
         if sasiad.wylaczony:
             raise BladAkcji("serwer-wylaczony", f"Serwer {serwer} jest oznaczony jako wyłączony, więc terminal jest niedostępny.")
-        opcje = ("-tt", "-o", "ControlPath=none", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3")
-        return ssh_jako(sasiad.ssh_konto, sasiad.ssh, opcje=opcje), None
+        return sasiad
+
+    def konto_terminala(self, serwer: str) -> str:
+        """Konto, na którym działa powłoka: `admin` na tym serwerze, konto SSH serwera na pozostałych."""
+        return KONTO_TERMINALA if serwer == self._ustawienia().serwer else self._sasiad(serwer).ssh_konto
+
+    def katalog_startowy(self, serwer: str, katalog: Any) -> str | None:
+        """Sprawdzona ścieżka rzeczywista katalogu startowego albo None (katalog domowy); odmowa to `BladAkcji`."""
+        if katalog is None:
+            return None
+        if not isinstance(katalog, str) or not katalog.startswith("/") or len(katalog) > MAKS_DLUGOSC_SCIEZKI or not WZOR_KATALOGU_STARTOWEGO.match(katalog):
+            raise BladAkcji("sciezka-niepoprawna", "Niepoprawna ścieżka katalogu startowego.")
+        if self._sprawdz_katalog is None:
+            raise BladAkcji("terminal-niedostepny", "Ten terminal nie otwiera się w wybranym katalogu.")
+        rzeczywisty = self._sprawdz_katalog(serwer, katalog, self.konto_terminala(serwer))
+        if not isinstance(rzeczywisty, str) or not WZOR_KATALOGU_STARTOWEGO.match(rzeczywisty):
+            raise BladAkcji("blad-wykonania", f"Serwer {serwer} zwrócił niepoprawną ścieżkę katalogu.")
+        return rzeczywisty
 
     def _prefiks(self) -> str:
         """Nazwy jednostek niosą port usługi, żeby usługa próbna (inny port) nie zatrzymała terminali usługi produkcyjnej przy starcie."""
@@ -285,14 +328,15 @@ class Terminale:
 
     # --- otwieranie --------------------------------------------------------------------------------
 
-    def otworz(self, serwer: Any, kolumny: Any, wiersze: Any, klucz_sesji: str | None, zrodlo: str) -> dict[str, Any]:
+    def otworz(self, serwer: Any, kolumny: Any, wiersze: Any, klucz_sesji: str | None, zrodlo: str, katalog: Any = None) -> dict[str, Any]:
         if not isinstance(serwer, str) or not serwer:
             raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
         kolumny, wiersze = _rozmiar(kolumny, wiersze)
         if not isinstance(klucz_sesji, str):
             raise BladAkcji("sesja-wygasla", "Zaloguj się na stronie diagnostyki.")
+        katalog_startowy = self.katalog_startowy(serwer, katalog)
         identyfikator = os.urandom(16).hex()
-        argv, jednostka = self._polecenie(serwer, identyfikator)
+        argv, jednostka = self._polecenie(serwer, identyfikator, katalog_startowy)
         urzadzenie = self._uwierzytelnianie.opis_sesji(klucz_sesji)
         with self._blokada:
             zywe = [p for p in self._przebiegi.values() if p.koniec is None and p.zamykanie is None]
@@ -304,9 +348,10 @@ class Terminale:
             self._przebiegi[identyfikator] = przebieg
         threading.Thread(target=self._czytaj, args=(przebieg,), name=f"terminal-{identyfikator[:8]}", daemon=True).start()
         self._uruchom_nadzor()
-        dziennik.akcja("info", akcja="terminal-otwarcie", serwer=serwer, cel={"terminal": identyfikator[:8], "urzadzenie": urzadzenie or None},
+        dziennik.akcja("info", akcja="terminal-otwarcie", serwer=serwer,
+                       cel={"terminal": identyfikator[:8], "urzadzenie": urzadzenie or None, **({"katalog": katalog_startowy} if katalog_startowy else {})},
                        zrodlo=zrodlo, wynik="ok", zdarzenie="wykonanie")
-        return {"id": identyfikator, "serwer": serwer, "bezczynnosc_s": BEZCZYNNOSC_S, "ponowne_polaczenie_s": PONOWNE_POLACZENIE_S, "maks_czas_s": MAKS_CZAS_S}
+        return {"id": identyfikator, "serwer": serwer, "katalog": katalog_startowy, "bezczynnosc_s": BEZCZYNNOSC_S, "ponowne_polaczenie_s": PONOWNE_POLACZENIE_S, "maks_czas_s": MAKS_CZAS_S}
 
     def _uruchom(self, argv: list[str], jednostka: str | None, identyfikator: str, serwer: str, klucz_sesji: str, zrodlo: str,
                  urzadzenie: str, kolumny: int, wiersze: int) -> Przebieg:

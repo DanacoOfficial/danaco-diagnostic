@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
-from . import aktualizacje, asystent_proces, eksplorator, kosz_wpisy, odczyty_zarzadzania, punkty_kopii, uprawnienia, wlasciwosci, zadania_szczegoly, zarzadzanie_poczta
+from . import aktualizacje, asystent_proces, eksplorator, katalog_terminala, kosz_wpisy, odczyty_zarzadzania, punkty_kopii, uprawnienia, wlasciwosci, zadania_szczegoly, zarzadzanie_poczta
 from . import adresy_wlasciciela as modul_adresow
 from . import odwiedziny as modul_odwiedzin
 from . import stan as modul_stanu
@@ -109,9 +109,9 @@ def _parametry_z_wejscia() -> str:
 def polecenie_pliki(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
     """Operacja eksploratora plików zlecona przez serwer naprawczy (opis w module eksplorator)."""
     kosz = eksplorator.ZasadyKosza.z_nakladki(ustawienia.rm_kosz)
-    wykonawca = punkty_kopii.wykonawca(wlasciwosci.wykonawca(
+    wykonawca = katalog_terminala.wykonawca(punkty_kopii.wykonawca(wlasciwosci.wykonawca(
         uprawnienia.wykonawca(functools.partial(kosz_wpisy.wykonaj, glowny_kosz=ustawienia.kosz), uprawnienia.Zasady.z_ustawien(ustawienia)),
-        ustawienia.kosz), ustawienia)
+        ustawienia.kosz), ustawienia), ustawienia.kosz)
     return eksplorator.main(argumenty.operacja, _parametry_z_wejscia(), kosz, wykonawca)
 
 
@@ -208,7 +208,8 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     polecenia.add_parser("sprawdz", help="samokontrola instalacji")
     pliki = polecenia.add_parser("pliki", help="operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout)")
     pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij", "szukaj",
-                                       "kosz-lista", "kosz-rozmiar", "kosz-przywroc", "kosz-usun", *uprawnienia.OPERACJE, *wlasciwosci.OPERACJE, *punkty_kopii.OPERACJE))
+                                       "kosz-lista", "kosz-rozmiar", "kosz-przywroc", "kosz-usun", *uprawnienia.OPERACJE, *wlasciwosci.OPERACJE, *punkty_kopii.OPERACJE,
+                                       katalog_terminala.OPERACJA))
     pliki.add_argument("parametry", choices=("-",), help="myślnik: parametry operacji (obiekt JSON) są pierwszym wierszem standardowego wejścia")
     poczta = polecenia.add_parser("poczta", help="operacja zarządzania pocztą na serwerze pocztowym (JSON z parametrami; wynik JSON na stdout)")
     poczta.add_argument("operacja", choices=(*zarzadzanie_poczta.OPERACJE, "zalacznik"))
