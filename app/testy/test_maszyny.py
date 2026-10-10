@@ -179,6 +179,21 @@ class TestZatrzymaniaMaszyny(PrzypadekZKatalogiem):
             maszyny.zatrzymaj(self.k, "linux", 1)
         self.assertEqual(str(kontekst.exception), "trwa kilka sesji — wskaż gniazdo (--gniazdo N)")
 
+    def test_przerwana_odpowiedz_posrednika_to_blad_maszyn(self) -> None:
+        modul = type(sys)("falszywy_protokol")
+        modul.BladProtokolu = type("BladProtokolu", (Exception,), {})
+
+        class Przerywane(FalszywePolaczenie):
+            def ramki(self, cel=None):
+                raise modul.BladProtokolu("urwane dane odpowiedzi")
+                yield
+
+        Przerywane.__module__ = modul.__name__
+        self.moduly.return_value = (self.moduly.return_value[0], Przerywane)
+        with mock.patch.dict(sys.modules, {modul.__name__: modul}), self.assertRaises(BladMaszyn) as kontekst:
+            maszyny.zatrzymaj(self.k, "linux", 1)
+        self.assertIn("przerwała odpowiedź", str(kontekst.exception))
+
     def test_gniazdo_zero_nie_trafia_do_posrednika(self) -> None:
         with self.assertRaises(BladMaszyn):
             maszyny.zatrzymaj(self.k, "linux", 0)

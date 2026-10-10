@@ -76,6 +76,7 @@ def zapytaj(ustawienia: Ustawienia, naglowek: dict[str, Any], czas_s: float, cel
         raise BladMaszyn("Brak dostępu do gniazda usługi maszyn wirtualnych.") from blad
     except (ConnectionRefusedError, TimeoutError, OSError) as blad:
         raise BladMaszyn("Usługa maszyn wirtualnych nie odpowiada.") from blad
+    blad_protokolu = getattr(sys.modules.get(polaczenie_klasa.__module__), "BladProtokolu", ())
     try:
         polaczenie.wyslij({**naglowek, "zadanie": zadanie})
         for ramka in polaczenie.ramki() if cel is None else polaczenie.ramki(cel=cel):
@@ -85,6 +86,8 @@ def zapytaj(ustawienia: Ustawienia, naglowek: dict[str, Any], czas_s: float, cel
                 raise BladMaszyn(str(ramka.get("blad") or "Usługa maszyn wirtualnych odmówiła wykonania operacji."))
     except (TimeoutError, OSError, ValueError) as blad:
         raise BladMaszyn("Usługa maszyn wirtualnych nie odpowiedziała w wyznaczonym czasie.") from blad
+    except blad_protokolu as blad:
+        raise BladMaszyn("Usługa maszyn wirtualnych przerwała odpowiedź. Spróbuj jeszcze raz.") from blad
     finally:
         polaczenie.zamknij()
     raise BladMaszyn("Połączenie z usługą maszyn wirtualnych zostało przerwane.")
@@ -229,7 +232,8 @@ def uruchom(k: Kontekst, strefa: str) -> dict[str, Any]:
 
 
 def sciezki_wynikow(surowe: Any) -> list[str]:
-    """Ścieżki wyników z żądania strony: lista niepustych tekstów, bez ścieżek bezwzględnych i wyjść z katalogu pracy maszyny."""
+    """Ścieżki wyników z żądania strony: lista niepustych tekstów bez `..` i znaków powłoki. Ścieżki bezwzględne przechodzą, bo strefa
+    Android przyjmuje je w dozwolonych katalogach urządzenia; resztę zasad (katalog pracy, prefiksy) sprawdza pośrednik strefy."""
     if not isinstance(surowe, list) or not 1 <= len(surowe) <= MAKS_SCIEZEK_WYNIKOW:
         raise BladMaszyn(f"Podaj od 1 do {MAKS_SCIEZEK_WYNIKOW} ścieżek, po jednej w wierszu.")
     wynik: list[str] = []
