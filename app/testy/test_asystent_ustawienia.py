@@ -76,6 +76,9 @@ class TestPlikuUstawien(PodstawaUstawien):
                 self.asystent.zmien_ustawienia(zmiany)
             self.assertEqual(blad.exception.kod, "zle-zadanie")
         self.assertFalse(self.plik_ustawien().exists())
+        with self.assertRaises(BladAkcji) as blad:
+            self.asystent.zmien_ustawienia({"tempo": 2.0})
+        self.assertEqual(blad.exception.komunikat, "Tempo mowy: wybierz wartość od 0,75 do 1,50.")
         for zmiany in ({"retencja_dni": 1}, {"retencja_dni": 365}, {"tempo": 0.75}, {"tempo": 1.5}, {"glos": ""}, {"glos": "lokalny:pl_PL-gosia-medium"}, {"koniec_po_ciszy_min": 0}):
             with self.subTest(zmiany=zmiany):
                 self.asystent.zmien_ustawienia(zmiany)

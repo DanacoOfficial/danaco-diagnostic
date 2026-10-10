@@ -90,7 +90,8 @@ def sprawdz_wartosc(nazwa: str, wartosc: Any) -> Any:
         return wartosc
     if nazwa == "tempo":
         if isinstance(wartosc, bool) or not isinstance(wartosc, (int, float)) or not TEMPO[0] <= wartosc <= TEMPO[1]:
-            raise BladAkcji("zle-zadanie", f"{opis}: wybierz wartość od {TEMPO[0]:.2f} do {TEMPO[1]:.2f}.".replace(".", ","))
+            od, do = (f"{granica:.2f}".replace(".", ",") for granica in TEMPO)
+            raise BladAkcji("zle-zadanie", f"{opis}: wybierz wartość od {od} do {do}.")
         return round(float(wartosc), 2)
     if not isinstance(wartosc, str) or (wartosc and not WZOR_GLOSU.match(wartosc)):
         raise BladAkcji("zle-zadanie", f"{opis}: wybierz głos z listy.")
