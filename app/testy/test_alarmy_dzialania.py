@@ -223,6 +223,19 @@ class TestAkcjiWyciszania(PodstawaAkcji):
         self.assertEqual(set(aktywne), {ID_DYSKU})
         self.assertEqual(unix_z_iso(aktywne[ID_DYSKU]["do"]) - unix_z_iso(aktywne[ID_DYSKU]["od"]), 4 * 3600)
 
+    def test_okno_wyciszenia_do_rana_opisuje_faktyczny_koniec_wyciszenia(self) -> None:
+        self.zbierz(stan_z_pelnym_dyskiem())
+        przygotowanie = self.przygotuj(wyciszenia_alarmow.WYCISZ, {"alarm": ID_DYSKU, "na": "rano"})
+        szczegoly = {s["etykieta"]: s["wartosc"] for s in przygotowanie["szczegoly"]}
+        koniec = datetime.strptime(szczegoly["Wyciszenie do"], "%Y-%m-%d o %H:%M").replace(tzinfo=WARSZAWA)
+        if koniec.date() == datetime.now(WARSZAWA).date():
+            oczekiwany = "do dzisiejszego rana"
+        elif (koniec.hour, koniec.minute) == (wyciszenia_alarmow.GODZINA_RANA, 0):
+            oczekiwany = "do jutra rana"
+        else:
+            oczekiwany = "na 24 godziny"
+        self.assertIn(f"Wyciszyć alarm {oczekiwany}", przygotowanie["opis"])
+
     def test_pomoc_strony_podaje_to_samo_ryzyko_co_okno_wyciszenia(self) -> None:
         self.zbierz(stan_z_pelnym_dyskiem())
         ryzyko = self.przygotuj(wyciszenia_alarmow.WYCISZ, {"alarm": ID_DYSKU, "na": "1h"})["ryzyko"]
