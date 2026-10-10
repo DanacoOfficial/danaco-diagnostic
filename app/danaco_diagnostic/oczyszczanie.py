@@ -14,6 +14,7 @@ CZESCI_NAZW = (
 )
 FLAGI_Z_WARTOSCIA_DLA_POLECEN = {
     "sshpass": {"-p"},
+    "sqlcmd": {"-P"},
     "redis-cli": {"-a"},
     "curl": {"-u", "--user", "--proxy-user"},
     "wget": {"--password", "--http-password", "--ftp-password"},
@@ -31,6 +32,9 @@ POLECENIA_MYSQL = {
 POLECENIA_Z_HASLEM_DOKLEJONYM_DO_P = {"7z", "7za", "7zr", "7zz", "rar", "unrar"}
 _NAZWY_MYSQL_WZORZEC = "|".join(re.escape(n) for n in sorted(POLECENIA_MYSQL))
 _NAZWY_ARCHIWIZEROW_WZORZEC = "|".join(re.escape(n) for n in sorted(POLECENIA_Z_HASLEM_DOKLEJONYM_DO_P))
+# Wartość argumentu w wolnym tekście: fragmenty w cudzysłowach mogą zawierać odstępy; niezamknięty cudzysłów obejmuje resztę wiersza.
+WARTOSC_ARGUMENTU = r"""(?:"[^"]*"|'[^']*'|[^\s"']|["'][^\n]*)+"""
+OPERATORY_POWLOKI = frozenset({";", "&&", "||", "|", "&"})
 NAGLOWKI_SEKRETNE = re.compile(r"^(authorization|proxy-authorization|cookie|x-api-key|x-auth-token)\s*:", re.IGNORECASE)
 
 WZORCE_TOKENOW = (
@@ -70,6 +74,34 @@ WARTOSC_PO_NAZWIE_SEKRETU = re.compile(
     re.IGNORECASE,
 )
 
+def _indeks_hasla_htpasswd(slowa: list[str]) -> int | None:
+    """Indeks hasła wśród argumentów `htpasswd`: przy `-b` jest ostatnim z argumentów pozycyjnych (plik, użytkownik, hasło; przy `-n` bez pliku)."""
+    pozycje: list[int] = []
+    z_haslem = bez_pliku = oczekuje_wartosci = False
+    for indeks, slowo in enumerate(slowa):
+        if slowo in OPERATORY_POWLOKI:
+            break
+        if oczekuje_wartosci:
+            oczekuje_wartosci = False
+        elif slowo.startswith("-") and not slowo.startswith("--") and len(slowo) > 1:
+            z_haslem = z_haslem or "b" in slowo
+            bez_pliku = bez_pliku or "n" in slowo
+            oczekuje_wartosci = slowo[-1] in "Cr"
+        else:
+            pozycje.append(indeks)
+    potrzebne = 2 if bez_pliku else 3
+    return pozycje[potrzebne - 1] if z_haslem and len(pozycje) >= potrzebne else None
+
+
+def _zaslon_haslo_htpasswd(dopasowanie: re.Match[str]) -> str:
+    czesci = re.findall(rf"{WARTOSC_ARGUMENTU}|\s+", dopasowanie.group(2))
+    polozenia = [i for i, czesc in enumerate(czesci) if not czesc.isspace()]
+    indeks = _indeks_hasla_htpasswd([czesci[i] for i in polozenia])
+    if indeks is not None:
+        czesci[polozenia[indeks]] = MASKA
+    return dopasowanie.group(1) + "".join(czesci)
+
+
 # Wiersz dziennika to wolny tekst (np. polecenie wypisane przez `set -x`), bez podziału na argumenty, więc sekrety
 # przy flagach, w nagłówkach i w kluczach PEM rozpoznaje się wzorcami w obrębie wiersza.
 WZORCE_SEKRETOW_W_TEKSCIE = (
@@ -83,9 +115,11 @@ WZORCE_SEKRETOW_W_TEKSCIE = (
     (re.compile(
         r"(?<![A-Za-z0-9_./-])(\"{n}\"|'{n}'|{n})\s*:\s*(?:\"[^\"]*\"|'[^']*'|[^\s,}}]+)".format(
             n=r"[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|api_?key|credentials?|has(?:lo|ło))"), re.IGNORECASE), rf"\1: {MASKA}"),
-    (re.compile(rf"(\b(?:{_NAZWY_MYSQL_WZORZEC})\b[^\n]*?\s)-p\s*(?=[^\s-])\S+"), rf"\1-p{MASKA}"),
-    (re.compile(rf"(\b(?:{_NAZWY_ARCHIWIZEROW_WZORZEC})\b[^\n]*?\s)-p(?=\S)\S+"), rf"\1-p{MASKA}"),
-    (re.compile(r"(\bldap[a-z]+\b[^\n]*?\s-w)\s*\S+"), rf"\1 {MASKA}"),
+    (re.compile(rf"(\b(?:{_NAZWY_MYSQL_WZORZEC})\b[^\n]*?\s)-p\s*(?=[^\s-]){WARTOSC_ARGUMENTU}"), rf"\1-p{MASKA}"),
+    (re.compile(rf"(\b(?:{_NAZWY_ARCHIWIZEROW_WZORZEC})\b[^\n]*?\s)-p(?=\S){WARTOSC_ARGUMENTU}"), rf"\1-p{MASKA}"),
+    (re.compile(rf"(\bldap[a-z]+\b[^\n]*?\s-w)\s*{WARTOSC_ARGUMENTU}"), rf"\1 {MASKA}"),
+    (re.compile(rf"(\bsqlcmd\b[^\n]*?\s-P)\s*{WARTOSC_ARGUMENTU}"), rf"\1 {MASKA}"),
+    (re.compile(r"(?<![\w.-])(htpasswd\b)([^\n]*)"), _zaslon_haslo_htpasswd),
     (re.compile(r"(\b[\w.]*(?:password|passwd|passphrase|secret|token)\w*\(\s*)(?:\"[^\"]*\"|'[^']*')", re.IGNORECASE), rf"\1{MASKA}"),
     (re.compile(r"(\b(?:sshpass\s+-p|redis-cli\b[^\n]*?\s-a))\s*\S+"), rf"\1 {MASKA}"),
     (re.compile(r"(\bcurl\b[^\n]*?\s(?:-u|--user|--proxy-user))\s+\S+"), rf"\1 {MASKA}"),
@@ -136,6 +170,10 @@ def oczysc_polecenie(argv: list[str], maks: int = MAKS_DLUGOSC) -> str:
     if not argv:
         return ""
     nazwa_programu = argv[0].rsplit("/", 1)[-1]
+    if nazwa_programu == "htpasswd":
+        indeks = _indeks_hasla_htpasswd(argv[1:])
+        if indeks is not None:
+            argv = [*argv[: indeks + 1], MASKA, *argv[indeks + 2 :]]
     flagi_z_wartoscia = FLAGI_Z_WARTOSCIA_DLA_POLECEN.get(nazwa_programu, set())
     wynik: list[str] = []
     maskuj_nastepny = False
