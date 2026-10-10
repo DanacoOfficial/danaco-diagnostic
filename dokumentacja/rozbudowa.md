@@ -978,3 +978,10 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   stanem próbnym: 1,721 MB (było 1,702 MB; paczka z danymi próbnymi dodaje ok. 19 KB), limit w `test_strona.py` 1,75 MB bez zmian. Testy:
   `test_uslugi.py` (klasa `TestUslugNiewczytanych`: grupa i akcje, szablony, aliasy i złe nazwy, niewczytana uruchomiona, błąd i przekroczony czas
   listy plików), przeglądarkowe `przegladarka/uslugi-dzienniki.cjs` (5 niezależnych scenariuszy, jeden proces w `rownolegle.py`).
+  Po weryfikacji: nowa lista ochrony `uslugi_bez_uruchomienia` (`USLUGI_BEZ_URUCHOMIENIA_DOMYSLNE`, minimum z kodu, ustawienia ją tylko
+  rozszerzają): usługi, których nie wolno uruchomić, uruchomić ponownie ani włączyć przy starcie, a zatrzymać i wyłączyć wolno. Obejmuje powłokę
+  roota bez logowania (`debug-shell`, `breakpoint-pre-*`), tryby ratunkowe (`rescue`, `emergency`), wyłączenie, uśpienie i ponowne uruchomienie
+  serwera (`systemd-poweroff`, `-reboot`, `-halt`, `-kexec`, `-soft-reboot`, `-suspend*`, `-hibernate`, `-hybrid-sleep`; przez API dawały się
+  uruchomić z pominięciem działania `restart-serwera`) oraz czyszczenie TPM i ustawienia fabryczne (`systemd-tpm2-clear`, `systemd-pcrlock-*`,
+  `systemd-factory-reset*`). Sprawdzane w `ocen_akcje`, `restart_dozwolony` i przy wykonaniu (także pod inną nazwą jednostki); testy w
+  `test_zarzadzanie_uslugami.py` i `test_uslugi.py`.

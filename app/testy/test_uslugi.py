@@ -199,6 +199,7 @@ NIEWCZYTANE = [
     jednostka("mariadb.service", "inactive", "dead", UnitFileState="disabled", FragmentPath="/usr/lib/systemd/system/mariadb.service"),
     jednostka("danaco-nexus-valkey-przedsionek.service", "inactive", "dead", UnitFileState="disabled"),
     jednostka("netavark-firewalld-reload.service", "inactive", "dead", UnitFileState="enabled"),
+    jednostka("debug-shell.service", "inactive", "dead", UnitFileState="disabled", FragmentPath="/usr/lib/systemd/system/debug-shell.service"),
     jednostka("wlasnie-ruszyla.service", "active", "running", UnitFileState="disabled", MainPID="55"),
 ]
 PLIKI_JEDNOSTEK = [
@@ -236,7 +237,7 @@ class TestUslugNiewczytanych(PrzypadekZKatalogiem):
         wynik = uslugi.zbierz(self.kontekst(wykonawca=self.wykonawca))
         po_nazwie = {u["jednostka"]: u for u in wynik}
         niewczytane = [u["jednostka"] for u in wynik if u["niewczytana"]]
-        self.assertEqual(niewczytane, ["danaco-nexus-valkey-przedsionek.service", "mariadb.service", "netavark-firewalld-reload.service"])
+        self.assertEqual(niewczytane, ["danaco-nexus-valkey-przedsionek.service", "debug-shell.service", "mariadb.service", "netavark-firewalld-reload.service"])
         self.assertEqual(wynik[-len(niewczytane):], [po_nazwie[n] for n in niewczytane])
         mariadb = po_nazwie["mariadb.service"]
         self.assertTrue(mariadb["dodatkowa"])
@@ -247,6 +248,13 @@ class TestUslugNiewczytanych(PrzypadekZKatalogiem):
         self.assertEqual(po_nazwie["netavark-firewalld-reload.service"]["akcje"], ["uruchom-usluge", "wylacz-usluge-przy-starcie"])
         self.assertFalse(any(u["niewczytana"] for u in wynik if not u["dodatkowa"]))
         self.assertFalse(po_nazwie["wylaczona.service"]["niewczytana"])
+
+    def test_powloka_bez_logowania_jest_na_liscie_bez_uruchomienia_i_wlaczenia(self) -> None:
+        powloka = next(u for u in uslugi.zbierz(self.kontekst(wykonawca=self.wykonawca)) if u["jednostka"] == "debug-shell.service")
+        self.assertTrue(powloka["niewczytana"])
+        self.assertEqual(powloka["akcje"], [])
+        self.assertEqual(set(powloka["blokady"]), {"uruchom-usluge", "wlacz-usluge-przy-starcie"})
+        self.assertFalse(powloka["restart_dozwolony"])
 
     def test_pomija_szablony_zle_nazwy_i_alias_jednostki_juz_na_liscie(self) -> None:
         wynik = uslugi.zbierz(self.kontekst(wykonawca=self.wykonawca))

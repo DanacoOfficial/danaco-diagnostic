@@ -5853,7 +5853,7 @@ function blokUslugNiewczytanych(ctx, widoczne, klucz, listy) {
   });
   return blok({
     klucz: "uslugi-niewczytane", kicker: "Poza pamięcią systemu", tytul: "Usługi niewczytane", klasaTytulu: "k-tytul-karty",
-    podtytul: "Zainstalowane usługi, których system nie trzyma teraz w pamięci, bo nic ich nie uruchomiło (" + wszystkich + "). Każdą można uruchomić albo ustawić jej uruchamianie przy starcie serwera.",
+    podtytul: "Zainstalowane usługi, których system nie trzyma teraz w pamięci, bo nic ich nie uruchomiło (" + wszystkich + "). Można je uruchomić albo ustawić ich uruchamianie przy starcie serwera, poza usługami zablokowanymi dla bezpieczeństwa (np. powłoką bez logowania).",
   }, h("div", { klucz: "lista|tabela-uslugi-niewczytane", "data-lista": "tabela-uslugi-niewczytane" }, tabelaStopniowa({
     id: "tabela-uslugi-niewczytane", rejestr: "uslugi", etykieta: "Usługi niewczytane do pamięci systemu", start: 10, krok: 25,
     kolumny: [

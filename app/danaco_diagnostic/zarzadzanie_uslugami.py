@@ -6,6 +6,8 @@ Moduł operuje na nazwie jednostki i słowniku jej właściwości z `systemctl s
   dostęp do serwera lub zepsuć system (SSH, systemd, dbus, sieć, Docker);
 - bez zatrzymania (`uslugi_bez_zatrzymania`): usługi, które wolno uruchomić ponownie (z ostrzeżeniem), ale nie wolno
   zatrzymać ani wyłączyć, bo zniknęłaby sama strona albo witryny (Caddy, diagnostyka, cron, DNS).
+Osobno `uslugi_bez_uruchomienia`: usługi, których nie wolno uruchomić, uruchomić ponownie ani włączyć przy starcie
+(powłoka roota bez logowania, tryby ratunkowe, wyłączenie i uśpienie serwera, czyszczenie TPM); zatrzymać i wyłączyć je wolno.
 Wartości domyślne z `ustawienia.py` są minimum: ustawienia mogą listy tylko rozszerzać.
 """
 
@@ -20,7 +22,7 @@ from . import caddy_odczyt, jednostki
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, czas_lokalny
 from .oczyszczanie import oczysc_tekst
-from .ustawienia import USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE, USLUGI_CHRONIONE_DOMYSLNE, Ustawienia
+from .ustawienia import USLUGI_BEZ_URUCHOMIENIA_DOMYSLNE, USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE, USLUGI_CHRONIONE_DOMYSLNE, Ustawienia
 from .uwierzytelnianie import BladAkcji
 
 JEDNOSTKA_DIAGNOSTYKI = "danaco-diagnostic.service"
@@ -133,6 +135,29 @@ POWODY_OCHRONY: tuple[tuple[tuple[str, ...], str, str, str], ...] = (
         "",
     ),
 )
+# Wzorce usług bez uruchomienia z powodem blokady uruchomienia, ponownego uruchomienia i włączenia przy starcie.
+POWODY_BEZ_URUCHOMIENIA: tuple[tuple[tuple[str, ...], str], ...] = (
+    (
+        ("debug-shell.service", "breakpoint-pre-*.service"),
+        "Ta usługa otwiera na konsoli serwera powłokę administratora bez logowania. Uruchomiona dałaby pełną władzę nad serwerem "
+        "każdemu, kto ma dostęp do konsoli, dlatego ze strony nie można jej uruchomić ani włączyć przy starcie.",
+    ),
+    (
+        ("rescue.service", "emergency.service"),
+        "To tryb ratunkowy systemu: uruchomiony przerwałby normalną pracę serwera i czekał na logowanie przy konsoli, "
+        "dlatego ze strony nie można go uruchomić.",
+    ),
+    (
+        ("systemd-poweroff.service", "systemd-reboot.service", "systemd-halt.service", "systemd-kexec.service", "systemd-soft-reboot.service",
+         "systemd-suspend.service", "systemd-suspend-then-hibernate.service", "systemd-hibernate.service", "systemd-hybrid-sleep.service"),
+        "Uruchomienie tej usługi wyłączyłoby, uśpiło albo uruchomiło ponownie cały serwer bez sprawdzeń i potwierdzeń. "
+        "Ponowne uruchomienie serwera jest osobnym działaniem na stronie serwera.",
+    ),
+)
+POWOD_BEZ_URUCHOMIENIA_DOMYSLNY = (
+    "Uruchomienie tej usługi mogłoby zmienić moduł bezpieczeństwa (TPM), przywrócić ustawienia fabryczne albo w inny sposób "
+    "zagrozić serwerowi, dlatego ze strony nie można jej uruchomić ani włączyć przy starcie."
+)
 POWOD_DOMYSLNY = (
     "Zatrzymanie mogłoby odciąć dostęp do serwera albo zepsuć jego działanie.",
     "Po następnym uruchomieniu serwera mogłoby go to odciąć albo zepsuć jego działanie.",
@@ -203,6 +228,14 @@ def chronione_przed_zatrzymaniem(ustawienia: Ustawienia) -> tuple[str, ...]:
     return _bez_powtorzen(USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE, ustawienia.uslugi_bez_zatrzymania)
 
 
+def bez_uruchomienia(ustawienia: Ustawienia, jednostka: str) -> bool:
+    return _pasuje(jednostka, _bez_powtorzen(USLUGI_BEZ_URUCHOMIENIA_DOMYSLNE, ustawienia.uslugi_bez_uruchomienia))
+
+
+def _powod_bez_uruchomienia(jednostka: str) -> str:
+    return next((powod for wzorce, powod in POWODY_BEZ_URUCHOMIENIA if _pasuje(jednostka, wzorce)), POWOD_BEZ_URUCHOMIENIA_DOMYSLNY)
+
+
 def klasa_ochrony(ustawienia: Ustawienia, jednostka: str) -> str | None:
     if _pasuje(jednostka, chronione_pelnie(ustawienia)):
         return KLASA_PELNA
@@ -265,11 +298,20 @@ def ocen_akcje(ustawienia: Ustawienia, w: dict[str, str]) -> tuple[list[str], di
         akcje.append(WLACZ)
     elif plik:
         blokady[WLACZ] = POWODY_PLIKU_JEDNOSTKI.get(plik, "Uruchamiania tej usługi przy starcie nie da się zmienić z tej strony.")
+    if bez_uruchomienia(ustawienia, jednostka):
+        for akcja in (URUCHOM, RESTART, WLACZ):
+            if akcja in akcje:
+                akcje.remove(akcja)
+                blokady[akcja] = _powod_bez_uruchomienia(jednostka)
     return akcje, blokady
 
 
 def restart_dozwolony(ustawienia: Ustawienia, jednostka: str) -> bool:
-    return nazwa_poprawna(jednostka) and not szablon_bez_instancji(jednostka) and klasa_ochrony(ustawienia, jednostka) != KLASA_PELNA
+    # Restart zatrzymanej usługi ją uruchamia, więc usługi bez uruchomienia są wyłączone także tutaj.
+    return (
+        nazwa_poprawna(jednostka) and not szablon_bez_instancji(jednostka) and klasa_ochrony(ustawienia, jednostka) != KLASA_PELNA
+        and not bez_uruchomienia(ustawienia, jednostka)
+    )
 
 
 # --- odczyt ----------------------------------------------------------------------------------
@@ -472,7 +514,8 @@ def sprawdz_dozwolone(ustawienia: Ustawienia, akcja: str, w: dict[str, str]) -> 
     akcje, blokady = ocen_akcje(ustawienia, w)
     if akcja == RESTART:
         if not restart_dozwolony(ustawienia, jednostka):
-            raise BladAkcji("cel-niedozwolony", blokady.get(RESTART) or _powod_ochrony(jednostka, 2))
+            powod = _powod_bez_uruchomienia(jednostka) if bez_uruchomienia(ustawienia, jednostka) else _powod_ochrony(jednostka, 2)
+            raise BladAkcji("cel-niedozwolony", blokady.get(RESTART) or powod)
         return
     if akcja in akcje:
         return

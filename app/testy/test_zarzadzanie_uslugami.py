@@ -129,6 +129,47 @@ class TestOcenyAkcji(PrzypadekZKatalogiem):
         self.assertEqual(zu.klasa_ochrony(pusta, "sshd.service"), zu.KLASA_PELNA)
         self.assertEqual(zu.klasa_ochrony(pusta, "cron.service"), zu.KLASA_BEZ_ZATRZYMANIA)
 
+    def test_powloka_bez_logowania_nie_da_sie_uruchomic_ani_wlaczyc(self) -> None:
+        akcje, blokady = zu.ocen_akcje(self.u, jednostka("debug-shell.service", ActiveState="inactive", SubState="dead", UnitFileState="disabled"))
+        self.assertEqual(akcje, [])
+        self.assertEqual(set(blokady), {zu.URUCHOM, zu.WLACZ})
+        self.assertIn("powłokę administratora bez logowania", blokady[zu.URUCHOM])
+        self.assertFalse(zu.restart_dozwolony(self.u, "debug-shell.service"))
+
+    def test_dzialajaca_powloke_bez_logowania_mozna_zatrzymac_i_wylaczyc(self) -> None:
+        akcje, blokady = zu.ocen_akcje(self.u, jednostka("debug-shell.service"))
+        self.assertEqual(akcje, [zu.ZATRZYMAJ, zu.WYLACZ])
+        self.assertEqual(set(blokady), {zu.RESTART})
+
+    def test_tryby_ratunkowe_wylaczenie_serwera_i_tpm_nie_daja_sie_uruchomic(self) -> None:
+        for nazwa, plik, fragment in (
+            ("rescue.service", "static", "tryb ratunkowy"), ("emergency.service", "static", "tryb ratunkowy"),
+            ("breakpoint-pre-basic.service", "static", "powłokę administratora"), ("systemd-poweroff.service", "static", "wyłączyłoby"),
+            ("systemd-reboot.service", "static", "wyłączyłoby"), ("systemd-soft-reboot.service", "static", "wyłączyłoby"),
+            ("systemd-suspend.service", "static", "uśpiło"), ("systemd-tpm2-clear.service", "disabled", "TPM"),
+            ("systemd-pcrlock-make-policy.service", "disabled", "TPM"), ("systemd-factory-reset-request.service", "static", "fabryczne"),
+        ):
+            with self.subTest(nazwa=nazwa):
+                akcje, blokady = zu.ocen_akcje(self.u, jednostka(nazwa, ActiveState="inactive", SubState="dead", UnitFileState=plik))
+                self.assertNotIn(zu.URUCHOM, akcje)
+                self.assertNotIn(zu.WLACZ, akcje)
+                self.assertIn(fragment, blokady[zu.URUCHOM])
+                self.assertFalse(zu.restart_dozwolony(self.u, nazwa))
+
+    def test_konsola_z_logowaniem_dalej_daje_sie_uruchomic(self) -> None:
+        for nazwa in ("console-getty.service", "getty@tty2.service", "serial-getty@ttyS0.service"):
+            with self.subTest(nazwa=nazwa):
+                akcje, _ = zu.ocen_akcje(self.u, jednostka(nazwa, ActiveState="inactive", SubState="dead", UnitFileState="disabled"))
+                self.assertIn(zu.URUCHOM, akcje)
+
+    def test_ustawienia_moga_rozszerzyc_liste_bez_uruchomienia_ale_nie_skrocic(self) -> None:
+        u = ustawienia_probne(self.katalog, uslugi_bez_uruchomienia=["wlasna-konsola.service"])
+        self.assertTrue(zu.bez_uruchomienia(u, "wlasna-konsola.service"))
+        self.assertTrue(zu.bez_uruchomienia(u, "debug-shell.service"))
+        pusta = ustawienia_probne(self.katalog, uslugi_bez_uruchomienia=[])
+        self.assertTrue(zu.bez_uruchomienia(pusta, "debug-shell.service"))
+        self.assertFalse(zu.bez_uruchomienia(pusta, "danaco-x.service"))
+
     def test_restart_dozwolony(self) -> None:
         self.assertTrue(zu.restart_dozwolony(self.u, "obca-usluga.service"))
         self.assertTrue(zu.restart_dozwolony(self.u, "danaco-caddy.service"))
@@ -362,6 +403,29 @@ class TestOdmow(PodstawaUslug):
                     self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
                     self.assertTrue(kontekst.exception.komunikat.endswith("."))
         self.assertEqual(self.systemd.polecenia and [p for p in self.systemd.polecenia if p[1] in ("stop", "disable")], [])
+
+    def test_powloki_bez_logowania_nie_da_sie_uruchomic_wlaczyc_ani_zrestartowac_takze_przez_inna_nazwe(self) -> None:
+        self.systemd.dodaj("debug-shell.service", ActiveState="inactive", SubState="dead", UnitFileState="disabled")
+        self.systemd.aliasy["powloka.service"] = "debug-shell.service"
+        for nazwa in ("debug-shell.service", "powloka.service"):
+            for akcja in (zu.URUCHOM, zu.WLACZ, zu.RESTART):
+                with self.subTest(nazwa=nazwa, akcja=akcja):
+                    with self.assertRaises(BladAkcji) as kontekst:
+                        self.przygotuj(akcja, {"jednostka": nazwa})
+                    self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+                    self.assertIn("powłokę administratora", kontekst.exception.komunikat)
+        self.assertEqual([p for p in self.polecenia if p[1] in ("start", "enable", "restart")], [])
+
+    def test_uslugi_wylaczenia_serwera_nie_da_sie_uruchomic(self) -> None:
+        self.systemd.dodaj("systemd-poweroff.service", ActiveState="inactive", SubState="dead", UnitFileState="static")
+        self.assertEqual(self.kod_bledu(self.przygotuj, zu.URUCHOM, {"jednostka": "systemd-poweroff.service"}), "cel-niedozwolony")
+        self.assertEqual(self.kod_bledu(self.przygotuj, zu.RESTART, {"jednostka": "systemd-poweroff.service"}), "cel-niedozwolony")
+        self.assertEqual([p for p in self.polecenia if p[1] in ("start", "restart")], [])
+
+    def test_dzialajaca_powloke_bez_logowania_mozna_zatrzymac(self) -> None:
+        self.systemd.dodaj("debug-shell.service")
+        wynik = self.wykonaj_akcje(zu.ZATRZYMAJ, "debug-shell.service")
+        self.assertIn("została zatrzymana", wynik["komunikat"])
 
     def test_komunikat_odmowy_zatrzymania_ssh_jest_prosty(self) -> None:
         self.systemd.dodaj("ssh.service")

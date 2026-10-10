@@ -56,6 +56,15 @@ USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE = (
     "unbound-resolvconf.service", "ufw.service", "danaco-zapora-docker.service", "fail2ban.service", "getty@*.service",
     "serial-getty@*.service", "veeamservice.service", "veeammaservice.service",
 )
+# Usługi, których nie wolno uruchomić, uruchomić ponownie ani włączyć przy starcie (zatrzymać i wyłączyć wolno): powłoka roota
+# bez logowania na konsoli, tryby ratunkowe, wyłączenie, uśpienie i ponowne uruchomienie serwera z pominięciem działania
+# „restart-serwera”, czyszczenie TPM i przywracanie ustawień fabrycznych.
+USLUGI_BEZ_URUCHOMIENIA_DOMYSLNE = (
+    "debug-shell.service", "breakpoint-pre-*.service", "rescue.service", "emergency.service",
+    "systemd-poweroff.service", "systemd-reboot.service", "systemd-halt.service", "systemd-kexec.service", "systemd-soft-reboot.service",
+    "systemd-suspend.service", "systemd-suspend-then-hibernate.service", "systemd-hibernate.service", "systemd-hybrid-sleep.service",
+    "systemd-factory-reset*.service", "systemd-tpm2-clear.service", "systemd-pcrlock-*.service",
+)
 # Zadania zaplanowane, których nie wolno wyłączyć ze strony: ich brak po cichu pogarsza bezpieczeństwo albo grozi utratą danych,
 # a właściciel nie zauważy tego od razu. Kosz (zapełniałby dysk), kopie zapasowe, certyfikaty, rotacja dzienników, aktualizacje
 # i sprzątanie systemu, strażnicy i kontrole Danaco oraz sama diagnostyka. Uruchomić zadanie można zawsze (poza ponownym
@@ -69,7 +78,7 @@ NAZWY_PEEROW_DOMYSLNE = {"10.77.0.1": "danaco-server", "10.77.0.2": "danaco-nexu
 KONTENERY_CHRONIONE_DOMYSLNE = ("*postgres*", "*mariadb*", "*mysql*", "*valkey*", "*redis*", "*stalwart*", "*caddy*", "*clamav*")
 POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
-    "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "kontenery_chronione", "zapomniane", "progi",
+    "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione", "odwiedziny", "zarzadzanie_poczta", "asystent",
     "konfiguracje_claude",
@@ -342,6 +351,7 @@ class Ustawienia:
     uslugi_restart: tuple[str, ...] = USLUGI_RESTART_DOMYSLNE
     uslugi_chronione: tuple[str, ...] = USLUGI_CHRONIONE_DOMYSLNE
     uslugi_bez_zatrzymania: tuple[str, ...] = USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE
+    uslugi_bez_uruchomienia: tuple[str, ...] = USLUGI_BEZ_URUCHOMIENIA_DOMYSLNE
     # Wzorce nazw kontenerów (bazy danych, poczta, brama), które można tylko uruchomić ponownie, i to po wpisaniu nazwy.
     kontenery_chronione: tuple[str, ...] = KONTENERY_CHRONIONE_DOMYSLNE
     zadania_chronione: tuple[str, ...] = ZADANIA_CHRONIONE_DOMYSLNE
@@ -996,6 +1006,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         uslugi_chronione=_z_minimum(dane, "uslugi_chronione", USLUGI_CHRONIONE_DOMYSLNE),
         kontenery_chronione=_z_minimum(dane, "kontenery_chronione", KONTENERY_CHRONIONE_DOMYSLNE),
         uslugi_bez_zatrzymania=_z_minimum(dane, "uslugi_bez_zatrzymania", USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE),
+        uslugi_bez_uruchomienia=_z_minimum(dane, "uslugi_bez_uruchomienia", USLUGI_BEZ_URUCHOMIENIA_DOMYSLNE),
         zadania_chronione=_z_minimum(dane, "zadania_chronione", ZADANIA_CHRONIONE_DOMYSLNE),
         zapomniane=_zapomniane(dane.get("zapomniane")),
         progi=_progi(dane.get("progi")),
