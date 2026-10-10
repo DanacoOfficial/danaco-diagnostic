@@ -166,6 +166,8 @@ async function scenariuszZakonczeniaZListy(przegladarka) {
 
   await szukaj(strona, "psql");
   await wierszeListy(strona).first().locator("a.nazwa-wiersza").click();
+  // Widok listy też spełnia warunek `czekajNaWidok`, a strona procesu rysuje się chwilę po zmianie adresu.
+  await strona.waitForFunction(() => /psql/.test((document.querySelector("#tytul-widoku") || {}).innerText || ""), null, { timeout: 8000 });
   await czekajNaWidok(strona);
   wynik("szczegóły: nazwa z listy prowadzi do strony procesu spoza stanu serwera", (await hash(strona)) === "#/serwer/danaco-nexus/procesy/4003-94003", await hash(strona));
   const widok = await tekst(strona.locator("#widok"));
