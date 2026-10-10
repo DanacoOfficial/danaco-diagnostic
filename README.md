@@ -377,7 +377,12 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
 - Blokady Fail2ban (`fail2ban.py`): odczyt `fail2ban-client status` i `status <więzienie>` (adresy IPv4 i IPv6, liczniki); brak programu albo usługi to stan z powodem, nie błąd. Zdjęcie blokady
   (`zdejmij-blokade-fail2ban`, `set <więzienie> unbanip <adres>`) wymaga wpisania adresu i sprawdza, że adres zniknął z listy. Przy adresie także „Zablokuj w zaporze”.
 - Porty Dockera (`porty_dockera.py`): porty działających kontenerów opublikowane na serwerze z zasięgiem (cały internet, sieć prywatna, jeden adres, tylko serwer); porty na `0.0.0.0` i `::`
-  omijają UFW. Odczyt `zapora` niesie sekcje `fail2ban` i `docker`, więc wszystko odświeża się razem z regułami.
+  omijają UFW. Zasięg uwzględnia reguły łańcucha DOCKER-USER (na serwerach Danaco zakłada je `danaco-zapora-docker`: odrzuca nowy ruch z interfejsu
+  publicznego): port na `0.0.0.0` albo `::` za takim odrzuceniem ma zasięg „sieć prywatna”, a wiersz podaje też `zasieg_opublikowany` (wynikający z samego adresu),
+  `odciety_przez_zapore_docker` i `omija_zapore` (fałsz dla portu odciętego od internetu). Reguły są czytane (`iptables -S`, `ip6tables -S`), gdy jakikolwiek port
+  wychodzi poza serwer; odrzucenie bezwarunkowe interfejsu przed którąkolwiek regułą przepuszczającą liczy się jako odcięcie, wszystko inne (wyjątki, warunki,
+  skoki do innych łańcuchów, nieodczytane reguły) zostawia zasięg z adresu publikacji. Sekcja `zapora_docker` odczytu mówi, czy reguły odczytano (`odczytano`, `powod`,
+  `interfejs_publiczny`, `interfejsy` osobno dla `ipv4` i `ipv6`). Odczyt `zapora` niesie sekcje `fail2ban` i `docker`, więc wszystko odświeża się razem z regułami.
 
 #### Dzienniki
 - Przeglądarka `journalctl -o json -r`: jednostka (puste: cały system), przedział (15 minut, godzina, 6 godzin, doba, 7 dni albo dowolny z datą początku i końca),
