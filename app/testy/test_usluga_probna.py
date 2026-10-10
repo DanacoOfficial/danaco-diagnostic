@@ -1,7 +1,10 @@
 """Usługa próbna testu e2e: asystent ma uruchamiać testowany kod, a nie program zainstalowany na produkcji."""
 
+import json
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from testy.e2e import usluga_probna
 
@@ -15,6 +18,18 @@ class TestUstawienPrzedsionka(unittest.TestCase):
         self.assertEqual(wynik["miejsce"], "diagnostic/asystent")
         self.assertEqual(wynik["katalog_roboczy"], "/tmp/probny/asystent")
         self.assertTrue(wynik["wlaczony"])
+
+    def test_usluga_probna_sama_wydaje_polecenia_gdy_produkcja_tego_serwera_tylko_odczytuje(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            produkcja = Path(tmp) / "produkcja.json"
+            produkcja.write_text(json.dumps({"serwer": "danaco-nexus", "wyjscie": "/danaco-nexus/danaco-diagnostic", "serwer_akcji": "danaco-server",
+                                             "sasiedzi": [{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server"}]}), encoding="utf-8")
+            with mock.patch.object(usluga_probna, "USTAWIENIA_PRODUKCYJNE", produkcja):
+                plik = usluga_probna.przygotuj(Path(tmp) / "probny", 19195)
+            dane = json.loads(plik.read_text(encoding="utf-8"))
+            self.assertEqual((dane["serwer"], dane["serwer_akcji"]), ("danaco-nexus", "danaco-nexus"))
+            self.assertEqual(dane["port"], 19195)
+            self.assertEqual(json.loads(produkcja.read_text(encoding="utf-8"))["serwer_akcji"], "danaco-server")
 
 
 if __name__ == "__main__":
