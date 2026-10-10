@@ -7,6 +7,16 @@ const WYPELNIACZ = "Odpowiem za moment.";
 const tekstStanu = (strona) => strona.locator("#asystent-stan-tekst").innerText();
 const mowaPrzegladarki = (strona) => strona.evaluate(() => window.__mowaPrzegladarki.length);
 const pytanieGlosowe = async (strona, ms) => { await czekajNaFaze(strona, "slucha"); await strona.evaluate((czas) => window.__mikrofon.mow(czas), ms || 1100); };
+// Strona pobiera mowę z wyprzedzeniem dwóch zdań (dwa żądania naraz), więc usługa może je dostać w innej kolejności, niż je wysłano.
+// Kolejność czytania wyznacza kolejność wysłania: zdania grają z kolejki w tym samym porządku.
+const ZAPIS_WYSLANEJ_MOWY = () => {
+  window.__wyslanaMowa = [];
+  const zwykly = window.fetch;
+  window.fetch = function (zasob, opcje, ...reszta) {
+    if (/\/api\/asystent\/mowa$/.test(String(zasob)) && opcje && typeof opcje.body === "string") window.__wyslanaMowa.push(JSON.parse(opcje.body).tekst);
+    return zwykly.call(this, zasob, opcje, ...reszta);
+  };
+};
 
 async function scenariuszGlosuPelnego(przegladarka) {
   await ustaw({ asystent_tekst: "Jak się ma serwer?" });
@@ -92,7 +102,7 @@ async function scenariuszWyboruGlosu(przegladarka) {
 async function scenariuszWtraceniaIWypelniacza(przegladarka) {
   // Szybka praca: na głos idą wtrącenia modelu między narzędziami i odpowiedź (kolejno, bez gotowych etykiet kroków i bez wypełniacza), a na ekranie te same wtrącenia są tekstem.
   await ustaw({ asystent_tekst: "Sprawdź Caddy", asystent_odpowiedz: "praca" });
-  let { kontekst, strona } = await otworz(przegladarka, { widok: "okno" });
+  let { kontekst, strona } = await otworz(przegladarka, { widok: "okno", skrypt: ZAPIS_WYSLANEJ_MOWY });
   await strona.locator(GLOS_OKNA).click();
   await pytanieGlosowe(strona);
   await czekajNaZapytania(1, 8000);
@@ -100,7 +110,8 @@ async function scenariuszWtraceniaIWypelniacza(przegladarka) {
   await pauza(600);
   let l = (await licznik()).asystent;
   const oczekiwane = "Sprawdzam dzienniki usługi Caddy, bo brama zgłasza błąd. Dziennik pokazuje błąd połączenia, sprawdzam stan usługi. Caddy ma tymczasowe błędy połączenia z serwerem aplikacji. Zrestartowałem ją i teraz działa poprawnie.";
-  wynik("wtrącenia: na głos idą kolejno wtrącenia modelu i odpowiedź, każde zdanie raz", l.mowa.join(" ") === oczekiwane, JSON.stringify(l.mowa));
+  const wyslana = await strona.evaluate(() => window.__wyslanaMowa);
+  wynik("wtrącenia: na głos idą kolejno wtrącenia modelu i odpowiedź, każde zdanie raz", wyslana.join(" ") === oczekiwane && JSON.stringify([...l.mowa].sort()) === JSON.stringify([...wyslana].sort()), JSON.stringify({ wyslana, usluga: l.mowa }));
   wynik("wtrącenia: w mowie nie ma gotowych etykiet kroków", l.mowa.every((t) => !/^(Sprawdzam dzienniki|Sprawdzam usługi|Wprowadzam|Czytam)\.?$/.test(t)));
   wynik("wtrącenia: wypełniacz nie pada, gdy zdanie padło przed 4,5 s", !l.mowa.includes(WYPELNIACZ));
   const transkrypcja = await strona.locator("#asystent-transkrypcja").innerText();
