@@ -48,8 +48,18 @@ class WynikiMaszyn:
     def _katalog(self) -> Path:
         return self._ustawienia().katalog_danych / KATALOG_WYNIKOW
 
-    def _sprzatnij(self) -> None:
-        """Usuwa wygasłe linki z plikami oraz pliki po przerwanym pobieraniu (starsze niż `WIEK_OSIEROCONEGO_PLIKU_S`)."""
+    def sprzatnij(self) -> None:
+        """Sprzątanie co próbkę stanu, żeby niepobrane archiwum (do kilku GB) nie czekało na następne pobranie. Gdy pobieranie
+        trwa, zostają pliki bez linku: jednym z nich jest właśnie zapisywane archiwum."""
+        if not self._pobieranie.acquire(blocking=False):
+            self._usun_wygasle()
+            return
+        try:
+            self._sprzatnij()
+        finally:
+            self._pobieranie.release()
+
+    def _usun_wygasle(self) -> set[Path]:
         teraz = self._zegar()
         with self._blokada:
             wygasle = [t for t, w in self._wyniki.items() if w.wygasa <= teraz]
@@ -57,6 +67,11 @@ class WynikiMaszyn:
             znane = {w.plik for w in self._wyniki.values()}
         for wynik in usuwane:
             wynik.plik.unlink(missing_ok=True)
+        return znane
+
+    def _sprzatnij(self) -> None:
+        """Usuwa wygasłe linki z plikami oraz pliki po przerwanym pobieraniu (starsze niż `WIEK_OSIEROCONEGO_PLIKU_S`)."""
+        znane = self._usun_wygasle()
         katalog = self._katalog()
         if not katalog.is_dir():
             return

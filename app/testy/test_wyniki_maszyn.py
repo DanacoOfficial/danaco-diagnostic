@@ -91,6 +91,28 @@ class TestPrzygotowaniaWynikow(PodstawaWynikow):
         with self.assertRaises(BladAkcji):
             self.wyniki.odbierz(drugi["token"], "10.0.0.1")
 
+    def test_wygasle_archiwum_znika_przy_sprzataniu_bez_nastepnego_pobrania(self) -> None:
+        wynik = self.wyniki.przygotuj("linux", 2, ["a"], "10.0.0.1")
+        self.wyniki.sprzatnij()
+        self.assertEqual(len(self.pliki()), 1)
+        self.zegar.teraz += wyniki_maszyn.WAZNOSC_LINKU_S + 1
+        self.wyniki.sprzatnij()
+        self.assertEqual(self.pliki(), [])
+        with self.assertRaises(BladAkcji):
+            self.wyniki.odbierz(wynik["token"], "10.0.0.1")
+
+    def test_sprzatanie_w_trakcie_pobierania_nie_rusza_zapisywanego_archiwum(self) -> None:
+        stary_czas = time.time() - wyniki_maszyn.WIEK_OSIEROCONEGO_PLIKU_S - 60
+
+        def postarz_i_sprzatnij() -> None:
+            for plik in self.katalog_wynikow.glob("wyniki-*.tar.gz"):
+                os.utime(plik, (stary_czas, stary_czas))
+            self.wyniki.sprzatnij()
+
+        self.na_pobieraniu = postarz_i_sprzatnij
+        wynik = self.wyniki.przygotuj("linux", 2, ["a"], "10.0.0.1")
+        self.assertEqual(self.wyniki.odbierz(wynik["token"], "10.0.0.1").plik.read_bytes(), b"\x1f\x8barchiwum")
+
     def test_pliki_po_przerwanym_pobieraniu_sa_sprzatane_dopiero_po_czasie(self) -> None:
         self.katalog_wynikow.mkdir(parents=True)
         osierocony = self.katalog_wynikow / "wyniki-stary.tar.gz"

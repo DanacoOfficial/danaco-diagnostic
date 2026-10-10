@@ -182,6 +182,7 @@ class Usluga:
         with self._blokada:
             self._lokalny, self._lokalny_json = stan, tresc.encode("utf-8")
             self._ostatnia_probka = time.monotonic()
+        self.wyniki_maszyn.sprzatnij()
 
     def _petla_zbierania(self) -> None:
         while not self._zatrzymaj.is_set():
