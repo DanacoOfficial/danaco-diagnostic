@@ -147,6 +147,23 @@ class TestUslug(PrzypadekZKatalogiem):
         wynik = uslugi.zbierz(self.kontekst(wykonawca=zepsuty))
         self.assertEqual(wynik, {"dostepne": False, "powod": "Polecenie systemctl nie odpowiedziało w ciągu 15 s.", "lista": []})
 
+    def test_sciezka_pliku_jednostki_i_katalog_roboczy(self) -> None:
+        def wykonawca(argv: list[str], czas_s: float) -> tuple[int, str]:
+            if argv[:3] == ["systemctl", "list-units", "--type=service"]:
+                return 0, json.dumps([{"unit": n, "active": "active"} for n in ("danaco-api.service", "danaco-dom.service", "danaco-bez.service")])
+            self.assertTrue(any("FragmentPath" in a for a in argv), argv)
+            return 0, "\n".join(blok(j) for j in (
+                jednostka("danaco-api.service", "active", "running", FragmentPath="/etc/systemd/system/danaco-api.service", WorkingDirectory="-/srv/api"),
+                jednostka("danaco-dom.service", "active", "running", FragmentPath="/etc/systemd/system/danaco-dom.service", WorkingDirectory="~"),
+                jednostka("danaco-bez.service", "active", "running"),
+            ))
+        po_nazwie = {u["jednostka"]: u for u in uslugi.zbierz(self.kontekst(wykonawca=wykonawca))}
+        self.assertEqual((po_nazwie["danaco-api.service"]["sciezka_jednostki"], po_nazwie["danaco-api.service"]["katalog_roboczy"]),
+                         ("/etc/systemd/system/danaco-api.service", "/srv/api"))
+        self.assertEqual(po_nazwie["danaco-dom.service"]["katalog_roboczy"], None)
+        self.assertEqual((po_nazwie["danaco-bez.service"]["sciezka_jednostki"], po_nazwie["danaco-bez.service"]["katalog_roboczy"]), (None, None))
+        self.assertEqual(po_nazwie["danaco-api.service"]["plik_jednostki"], "enabled")
+
     def test_kod_bledu_polecenia(self) -> None:
         wynik = uslugi.zbierz(self.kontekst(wykonawca=lambda argv, czas_s: (1, "")))
         self.assertIs(wynik["dostepne"], False)

@@ -174,6 +174,41 @@ class TestPakowaniaDoZip(PrzypadekZKatalogiem):
         self.assertEqual(self.kod(sciezka="projekt"), "sciezka-niepoprawna")
         self.assertEqual(os.listdir(self.kosz), ["wpis"])
 
+    def test_zaznaczone_wpisy_katalogu_w_jednym_archiwum(self) -> None:
+        wynik = self.spakuj(self.k + "/projekt", nazwy=["README.txt", "src", "README.txt"], katalog=self.k + "/cel", nazwa="wybrane")
+        self.assertEqual((wynik["status"], wynik["cel"], wynik["sciezka"], wynik["nazwy"]), ("spakowano", self.k + "/cel/wybrane.zip", self.k + "/projekt", ["README.txt", "src"]))
+        with zipfile.ZipFile(self.cel / "wybrane.zip") as archiwum:
+            self.assertEqual(sorted(archiwum.namelist()), ["README.txt", "src/", "src/gleboko/", "src/gleboko/a.bin"])
+        self.assertEqual(wynik["wpisy"], 4)
+        domyslne = self.spakuj(self.k + "/projekt", nazwy=["pusty"])
+        self.assertEqual(domyslne["cel"], self.k + "/projekt/projekt.zip")
+        self.assertEqual(self.tymczasowe(), [])
+
+    def test_zaznaczone_odmowy_kosza_dowiazania_nazw_i_limitow(self) -> None:
+        (self.kosz / "wpis").write_text("w koszu")
+        os.symlink(self.kosz, self.katalog / "do-kosza")
+        self.assertEqual(self.kod(sciezka=self.k + "/kosz", nazwy=["wpis"]), "kosz-tylko-odczyt")
+        self.assertEqual(self.kod(sciezka=self.k, nazwy=["projekt", "kosz"]), "kosz-tylko-odczyt")
+        self.assertEqual(self.kod(sciezka=self.k + "/do-kosza", nazwy=["wpis"]), "kosz-tylko-odczyt")
+        self.assertEqual(self.kod(sciezka=self.k + "/projekt", nazwy=["link"]), "nie-plik")
+        for zle in ([], "README.txt", [".."], ["src/gleboko"], [7], ["brak"]):
+            with self.subTest(nazwy=zle):
+                self.assertIn(self.kod(sciezka=self.k + "/projekt", nazwy=zle), ("dane-niepoprawne", "nazwa-niepoprawna", "nie-ma"))
+        self.assertEqual(self.kod(sciezka=self.k + "/projekt/README.txt", nazwy=["x"]), "nie-katalog")
+        with mock.patch.object(z, "MAKS_NAZW", 1):
+            self.assertEqual(self.kod(sciezka=self.k + "/projekt", nazwy=["README.txt", "src"]), "dane-niepoprawne")
+        with mock.patch.object(z, "MAKS_DANYCH_B", 5010):
+            self.assertEqual(self.kod(sciezka=self.k + "/projekt", nazwy=["README.txt", "src"]), "za-duzy")
+        with mock.patch.object(z, "MAKS_WPISOW", 4):
+            self.assertEqual(self.kod(sciezka=self.k + "/projekt", nazwy=["README.txt", "src", "pusty"]), "limit-wpisow")
+        self.assertEqual(os.listdir(self.kosz), ["wpis"])
+        self.assertEqual(self.tymczasowe(), [])
+
+    def test_zaznaczone_archiwum_nie_zastapi_pakowanego_wpisu(self) -> None:
+        (self.zrodlo / "stare.zip").write_text("x")
+        self.assertEqual(self.kod(sciezka=self.k + "/projekt", nazwy=["stare.zip", "README.txt"], nazwa="stare.zip", konflikt="zamien"), "to-samo-miejsce")
+        self.assertEqual((self.zrodlo / "stare.zip").read_text(), "x")
+
     def test_sciezka_z_kropkami_jest_normalizowana(self) -> None:
         wynik = self.spakuj(self.k + "/projekt/src/../README.txt")
         self.assertEqual(wynik["cel"], self.k + "/projekt/README.txt.zip")

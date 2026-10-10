@@ -83,6 +83,7 @@ def _usluga(jednostka: str, opis: str, stan: str, teraz: datetime, **pola: Any) 
         "pid": 100 if stan == "dziala" else None, "pamiec_b": 40 * MIB if stan == "dziala" else None, "restarty": 0, "restart_dozwolony": True, "autostart": True,
         "uwaga": None, "wynik": "success", "kod_wyjscia": None, "sygnal": None, "uruchomiono": _iso(teraz - timedelta(hours=4)), "zakonczono": None,
         "wyzwalacze": [], "typ": "simple", "restart_polityka": "on-failure", "dodatkowa": False, "wlasna": jednostka.startswith("danaco-"), "zamaskowana": False,
+        "sciezka_jednostki": f"/etc/systemd/system/{jednostka}", "katalog_roboczy": "/srv/dane" if jednostka.startswith("danaco-") else None,
     }
     opis_prosty = opisy_uslug.opisz_usluge(jednostka, opis)
     wynik.update({"projekt": opis_prosty.projekt, "waznosc": opis_prosty.waznosc, "opis_prosty": opis_prosty.tekst})
@@ -101,6 +102,7 @@ def _zadanie(timer: str, opis: str, harmonogram: str, teraz: datetime, **pola: A
         "ostatnie": _iso(teraz - timedelta(hours=2)), "nastepne": _iso(teraz + timedelta(hours=10)), "wynik": "sukces", "wynik_systemd": "success", "kod_wyjscia": None,
         "sygnal": None, "komunikat": None, "uruchomiono": _iso(teraz - timedelta(hours=2)), "zakonczono": _iso(teraz - timedelta(hours=2) + timedelta(seconds=8)),
         "czas_trwania_s": 8.0, "zalegle": False, "zalegle_od": None, "kopia": "kopia" in timer or "backup" in timer, "przejsciowe": False,
+        "sciezka_timera": f"/etc/systemd/system/{timer}", "sciezka_uslugi": "/etc/systemd/system/" + timer.replace(".timer", ".service"),
     }
     wynik.update(pola)
     return wynik
@@ -335,11 +337,11 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
                     "sieroty": [sirota], "zapomniane": [zapomniany], "wiszace": [wiszacy], "zatrzymane": [zatrzymany],
                     "porzadek": {"grupy": 14, "pozostalosci": {"grupy": 4, "procesy": 24, "pamiec_b": 788 * MIB}, "bezczynne": 3}},
         "maszyny": {"dostepne": True, "powod": None, "strefy": [
-            {"strefa": "windows", "gniazda": 2, "wolne_gb": 85.3, "kolejka": 1, "maszyny": [
+            {"strefa": "windows", "gniazda": 2, "wolne_gb": 85.3, "kolejka": 1, "katalog": "/srv/dane/projekt", "maszyny": [
                 {"gniazdo": 1, "stan": "dziala", "sesja": "admin-cli", "wlasciciel": "admin", "rola": "budowa aplikacji", "od": _iso(teraz - timedelta(minutes=40)), "podejrzenie_zawieszenia": False,
                  "powod_podejrzenia": None, "trwa_s": 2400, "bezczynna_s": 30, "akcje": ["zatrzymaj-maszyne"]},
                 {"gniazdo": 2, "stan": "zatrzymana", "sesja": None, "wlasciciel": None, "rola": None, "od": None, "podejrzenie_zawieszenia": False, "powod_podejrzenia": None, "trwa_s": None, "bezczynna_s": None, "akcje": []}]},
-            {"strefa": "linux", "gniazda": 2, "wolne_gb": 26.4, "kolejka": 0, "maszyny": [
+            {"strefa": "linux", "gniazda": 2, "wolne_gb": 26.4, "kolejka": 0, "katalog": None, "maszyny": [
                 {"gniazdo": 1, "stan": "dziala", "sesja": "agent-cli", "wlasciciel": "agent", "rola": None, "od": _iso(teraz - timedelta(hours=3)), "podejrzenie_zawieszenia": True,
                  "powod_podejrzenia": "Bezczynna od ponad godziny, ale sesja trwa.", "trwa_s": 10800, "bezczynna_s": 4000, "akcje": ["zatrzymaj-maszyne"]},
                 {"gniazdo": 2, "stan": "zatrzymana", "sesja": None, "wlasciciel": None, "rola": None, "od": None, "podejrzenie_zawieszenia": False, "powod_podejrzenia": None, "trwa_s": None, "bezczynna_s": None, "akcje": []}]}]},

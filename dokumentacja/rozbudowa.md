@@ -918,4 +918,35 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   (okno z menu i z Narzędzi, zakładki z klawiatury, Esc, 400 px, axe; tempo w żądaniu mowy i czytanie odpowiedzi tekstowej; lista, otwarcie,
   usunięcie pojedynczej i wszystkich z potwierdzeniem; instrukcja z odmową, konfliktem wersji, historią i domyślną; mikrofon w `localStorage`)
   oraz uzupełniona luka: blok kodu w odpowiedzi (`asystMarkdown`) jako `pre > code`. Limit rozmiaru strony w teście podniesiony z 1,6 do
-  1,7 MB (strona z pełnym stanem próbnym ok. 1,63 MB), asystent w testach równoległych w 4 procesach zamiast 3.
+  1,7 MB (strona z pełnym stanem próbnym ok. 1,63 MB), asystent w testach równoległych w 4 procesach zamiast 3. Przy wspólnym wydaniu
+  z Sesjami Claude i paczką P0 (ścieżki) strona ma 1,702 MB; limit 1,75 MB do czasu podziału `index.html` w etapie 16.
+- 10.10.2026, paczka P0 audytu zarządzania (gałąź `funkcja-sciezki`, start z `main` `bc24e11`, niewydana; audyt `audyt-zarzadzania.md`, rozdz. 7–8,
+  pozycje 1, 2 i 19). Zgłoszenie właściciela: zakładki tylko pokazują, bez działań na tym, co pokazują. (1) Element ścieżki (`elementSciezki`, blok
+  stylów `.element-sciezki-*`): każda ścieżka pliku albo katalogu w całości z działaniami „Otwórz w eksploratorze” (dla pliku katalog z
+  zaznaczonym plikiem), „Podgląd” (plik), „Otwórz w terminalu” (katalog), „Kopiuj ścieżkę”; wariant pełny (rząd przycisków, poniżej 600 px menu
+  „Działania”) i zwarty do tabel (skrót z podpowiedzią, rozwinięcie z pełną ścieżką i działaniami, Esc zwija). Wpięty w: proces (katalog roboczy,
+  `MAKS_KATALOG_ROBOCZY` 300 → 4096, bez ucinania), Dyski (tabela zajętości, Montowania bez systemów wirtualnych, pomiar katalogów), usługa (nowe
+  pola `sciezka_jednostki` z `FragmentPath` i `katalog_roboczy` z `WorkingDirectory`; dawne `plik_jednostki` to nadal `UnitFileState`), zadanie
+  (`sciezka_timera`, `sciezka_uslugi`), Witryny Caddy (`sciezka_pliku`, `katalog` z `root`), Konta (`dom`), Maszyny (`katalog` strefy z konfiguracji
+  usługi maszyn). Pola danych zbiera ta paczka, więc P2 i P6 ich nie dodają. Sesje Claude celowo bez zmian (gałąź `funkcja-sesje-claude`). (2) Parametry
+  adresu: `rozbierzAdres` dokłada `parametry` (`PARAMETRY_ADRESU`: `katalog`, `plik`, `jednostka`; walidacja w `parametrPoprawny`),
+  `zParametrami` buduje adres, `zmienParametryAdresu` zmienia bieżący bez nowego wpisu historii; `adresPlikow(n, ścieżka, parametry)` i
+  `adresTerminala(n, parametry)`; eksplorator zaznacza `?plik=` (raz na wejście w adres, z przewinięciem i fokusem). (3) Terminal w zadanym katalogu:
+  `POST /api/terminal/otworz` z `katalog`, sprawdzenie operacją eksploratora `katalog-terminala` (`katalog_terminala.py`) na serwerze terminala —
+  istnieje, katalog, nie w koszu (po obiekcie), konto terminala wejdzie (`chdir` w procesie potomnym); lokalnie `WorkingDirectory`, zdalnie `cd --`
+  przed powłoką logowania. Sprawdzone na danaco-nexus: `systemd-run -p WorkingDirectory=` bierze wartość dosłownie (`%` bez podwajania — podwojenie
+  dawało kod 200 CHDIR), spacja, cudzysłów i `$(...)` działają; na danaco-server `cd -- <zacytowana ścieżka> && exec "$SHELL" -l` przez SSH wchodzi
+  do katalogu, a ścieżka z `'; echo …` nie wykonuje niczego. Przy działającym terminalu odnośnik nie wpisuje nic sam („Wstaw polecenie cd” bez Entera,
+  „Zamknij obecny i otwórz w tym katalogu”, „Zostań w obecnym”). (4) Eksplorator: kopiuj, przenieś (drugie potwierdzenie) i spakuj zaznaczone;
+  kopiowanie i przenoszenie wpis po wpisie istniejącymi trasami (wpis w dzienniku akcji na każdy wpis), pakowanie jednym żądaniem `spakuj` z nowym
+  polem `nazwy` (jedno archiwum, limity łącznie, w dzienniku `nazwy` do 50 i `liczba`). Standard interfejsu: bez `!important`, kolorów wpisanych wprost
+  i nadpisań stylów ogólnych; formularz operacji używa wspólnych `poleTekstowe`, `poleWyboru` i `pasek-zaznaczonych`. Punkty styku do etapu 16 (moduł
+  „element-sciezki”): `elementSciezki`, `dzialaniaSciezki`, `przyciskDzialaniaSciezki`, `kopiujSciezke`, `ELEMENT_SCIEZKI` oraz wspólne `adresPlikow`,
+  `adresEdycji`, `adresTerminala`, `rodzicSciezki`, `sciezkaPoprawna`, `kopiujDoSchowka`, `powiadom`, `moznaZmieniacSerwery`; parametry adresu
+  (`PARAMETRY_ADRESU`, `parametryAdresu`, `zParametrami`, `zmienParametryAdresu`) zostają w module tras; operacje zbiorcze (`OPERACJE_ZBIORCZE`,
+  `przyciskiOperacjiZbiorczych`, `formularzOperacjiZbiorczej`, `wykonajOperacjeZbiorcza`, `zaznaczPlikZAdresu`, `przewinDoWskazanegoPliku`) przechodzą
+  do modułu eksploratora. `kopiujDoSchowka` działa też poza oknem Właściwości (pole zapasowe w oknie, gdy jest otwarte, inaczej na stronie; fokus wraca).
+  Limit rozmiaru strony w teście 1,6 → 1,65 MB (paczka dodaje ok. 30 KB z danymi próbnymi). Testy: `test_katalog_terminala.py` (także ścieżka roota z
+  `sudo`), nowe przypadki w `test_terminal.py`, `test_terminal_api.py`, `test_archiwum_zip.py`, `test_wlasciwosci_api.py`, `test_uslugi.py`,
+  `test_zadania.py`, `test_witryny_caddy.py`, `test_maszyny.py`, `test_procesy.py`; przeglądarkowe `przegladarka/sciezki.cjs` (8 niezależnych
+  scenariuszy, 2 procesy w `rownolegle.py`).

@@ -31,6 +31,7 @@ PROCESY_PRZEGLADARKI = {
     "test_strona_przegladarka": 8,
     "test_asystent_przegladarka": 4,
     "test_aktualizacja_przegladarka": 3,
+    "test_sciezki_przegladarka": 2,
 }
 
 

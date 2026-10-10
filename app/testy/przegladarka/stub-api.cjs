@@ -255,7 +255,28 @@ function proponowanaNazwa(nazwa, slowo) {
   return kropka > 0 ? nazwa.slice(0, kropka) + dopisek + nazwa.slice(kropka) : nazwa + dopisek;
 }
 // Przeniesienie, kopiowanie i pakowanie: wynik w kształcie usługi, konflikt nazwy rozwiązywany jak w kodzie (zapytaj, nowa-nazwa, zamien).
+// Pakowanie zaznaczonych (parametr nazwy): wpisy jednego katalogu w jednym archiwum, z odmową dla kosza jak w usłudze.
+function spakujZaznaczone(cialo) {
+  const katalogZrodel = cialo.sciezka;
+  if (!Array.isArray(pliki[katalogZrodel])) return [404, { ok: false, kod: "nie-ma", komunikat: `Nie ma katalogu ${katalogZrodel}.` }];
+  if (katalogZrodel.startsWith("/danaco/kosz")) return [403, { ok: false, kod: "kosz-tylko-odczyt", komunikat: "Kosz jest tylko do odczytu. Przywróć wpis, żeby go zmienić." }];
+  for (const n of cialo.nazwy) if (!istniejeWpis(polaczSciezki(katalogZrodel, n))) return [404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${polaczSciezki(katalogZrodel, n)}.` }];
+  const katalog = cialo.katalog || katalogZrodel;
+  if (!Array.isArray(pliki[katalog])) return [404, { ok: false, kod: "nie-ma", komunikat: `Nie ma katalogu ${katalog}.` }];
+  let nazwa = cialo.nazwa.toLowerCase().endsWith(".zip") ? cialo.nazwa : cialo.nazwa + ".zip";
+  let cel = polaczSciezki(katalog, nazwa);
+  if (istniejeWpis(cel)) {
+    const proponowana = proponowanaNazwa(nazwa, "spakowane");
+    if ((cialo.konflikt || "zapytaj") === "zapytaj") return [200, { ok: true, status: "konflikt", sciezka: katalogZrodel, cel, cel_typ: "plik", proponowana_nazwa: proponowana }];
+    nazwa = proponowana;
+    cel = polaczSciezki(katalog, nazwa);
+  }
+  pliki.pliki[cel] = "PK-archiwum";
+  pliki[katalog].push(nazwa);
+  return [200, { ok: true, status: "spakowano", sciezka: katalogZrodel, nazwy: cialo.nazwy, cel, rozmiar_b: 2048, wpisy: cialo.nazwy.length, dane_zrodlowe_b: 4096, pominiete: { montowania: 0, specjalne: 0 } }];
+}
 function operacjaNaWpisie(rodzaj, cialo) {
+  if (rodzaj === "spakuj" && Array.isArray(cialo.nazwy)) return spakujZaznaczone(cialo);
   const zrodlo = cialo.sciezka;
   const slowa = { przenies: "przeniesione", kopiuj: "kopia", spakuj: "spakowane" };
   if (!istniejeWpis(zrodlo)) return [404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${zrodlo}.` }];
@@ -769,12 +790,12 @@ function dziennikKontenera(p) {
 }
 function witrynyProbne() {
   const cert = (host, dni, pola) => Object.assign({ host, stan: dni < 0 ? "krytyczne" : (dni < 14 ? "uwaga" : "ok"), komunikat: null, wazny_do: iso0(-dni * 1440), dni, wystawca: "YE1" }, pola);
-  const witryna = (adresy, plik, rodzaj, cel, certyfikaty) => ({ adresy, plik, rodzaj, cel, certyfikaty });
+  const witryna = (adresy, plik, rodzaj, cel, certyfikaty) => ({ adresy, plik, sciezka_pliku: "/etc/caddy/" + plik, katalog: null, rodzaj, cel, certyfikaty });
   return {
     witryny: [
       witryna(["http://127.0.0.1:8079"], "Caddyfile", "odpowiedz", null, []),
       witryna(["app.example.pl", "www.example.pl"], "aplikacja.caddy", "proxy", "127.0.0.1:8100", [cert("app.example.pl", 9), cert("www.example.pl", 71)]),
-      witryna(["stara.example.pl"], "stara.caddy", "pliki", null, [cert("stara.example.pl", -3)]),
+      Object.assign(witryna(["stara.example.pl"], "stara.caddy", "pliki", null, [cert("stara.example.pl", -3)]), { katalog: "/srv/dane/projekt" }),
       witryna(["poczta.example.pl"], "poczta.caddy", "przekierowanie", null, [cert("poczta.example.pl", 0, { stan: "blad", dni: null, wazny_do: null, wystawca: null, komunikat: "Brama nie podała certyfikatu (TimeoutError)." })]),
       witryna(["zdrowa.example.pl"], "zdrowa.caddy", "proxy", "unix//run/zdrowa.sock", [cert("zdrowa.example.pl", 81)]),
     ],
@@ -1168,7 +1189,7 @@ http.createServer((zadanie, wynik) => {
         (licznik.operacjeNaWpisie = licznik.operacjeNaWpisie || []).push(Object.assign({ rodzaj }, cialo));
         const wykonaj = () => {
           const [status, tresc] = operacjaNaWpisie(rodzaj, cialo);
-          if (status === 200 && tresc.status !== "konflikt") dopiszHistorie([cialo.sciezka, tresc.cel], "pliki-" + rodzaj, { z: cialo.sciezka, do: tresc.cel });
+          if (status === 200 && tresc.status !== "konflikt" && !Array.isArray(cialo.nazwy)) dopiszHistorie([cialo.sciezka, tresc.cel], "pliki-" + rodzaj, { z: cialo.sciezka, do: tresc.cel });
           odpowiedz(zadanie, wynik, status, tresc);
         };
         return scenariusz.opoznienieOperacji ? setTimeout(wykonaj, scenariusz.opoznienieOperacji) : wykonaj();

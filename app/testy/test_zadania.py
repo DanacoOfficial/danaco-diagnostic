@@ -110,6 +110,14 @@ class TestOdczytuZadan(PodstawaZadan):
         self.assertFalse(z["zalegle"])
         self.assertEqual(z["okres_s"], 86400)
 
+    def test_sciezki_plikow_timera_i_uslugi(self) -> None:
+        self.timery = [timer("danaco-x.timer"), timer("danaco-bez.timer", FragmentPath="")]
+        self.uslugi = [usluga("danaco-x.service", FragmentPath="/usr/lib/systemd/system/danaco-x.service")]
+        z = {x["zadanie"]: x for x in self.zbierz()["lista"]}
+        self.assertEqual((z["danaco-x.timer"]["sciezka_timera"], z["danaco-x.timer"]["sciezka_uslugi"]),
+                         ("/etc/systemd/system/danaco-x.timer", "/usr/lib/systemd/system/danaco-x.service"))
+        self.assertEqual((z["danaco-bez.timer"]["sciezka_timera"], z["danaco-bez.timer"]["sciezka_uslugi"]), (None, None))
+
     def test_przebieg_z_kodem_bledu(self) -> None:
         self.timery = [timer("danaco-x.timer")]
         self.uslugi = [usluga("danaco-x.service", ActiveState="failed", SubState="failed", Result="exit-code", ExecMainStatus="2")]

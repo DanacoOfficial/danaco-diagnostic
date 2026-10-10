@@ -148,6 +148,13 @@ def _cel_witryny(witryna: caddy_odczyt.Witryna, fragmenty: dict[str, list[caddy_
     return "inne", None
 
 
+def _katalog_plikow(witryna: caddy_odczyt.Witryna, fragmenty: dict[str, list[caddy_odczyt.Dyrektywa]]) -> str | None:
+    """Katalog plików witryny z dyrektywy `root` (ostatni argument; wcześniejsze to dopasowanie, np. `*`), gdy jest ścieżką bez symboli zastępczych."""
+    d = _znajdz_dyrektywe(caddy_odczyt.dyrektywy_pierwszego_poziomu(witryna.dyrektywy, fragmenty), "root")
+    katalog = d.argumenty[-1] if d is not None and d.argumenty else None
+    return katalog if katalog and katalog.startswith("/") and "{" not in katalog else None
+
+
 def wczytaj_witryny(ustawienia: Ustawienia) -> list[dict[str, Any]]:
     konfiguracja = caddy_odczyt.wczytaj(list(ustawienia.strony.pliki_caddy))
     for blad in konfiguracja.bledy:
@@ -156,7 +163,9 @@ def wczytaj_witryny(ustawienia: Ustawienia) -> list[dict[str, Any]]:
     for w in konfiguracja.witryny:
         rodzaj, cel = _cel_witryny(w, konfiguracja.fragmenty)
         hosty = sorted({h for a in w.adresy if (h := _host_z_tls(a))})
-        witryny.append({"adresy": w.adresy, "plik": Path(w.plik).name, "rodzaj": rodzaj, "cel": cel, "hosty_tls": hosty})
+        witryny.append({"adresy": w.adresy, "plik": Path(w.plik).name, "sciezka_pliku": w.plik if w.plik.startswith("/") else None,
+                        "katalog": _katalog_plikow(w, konfiguracja.fragmenty) if rodzaj == "pliki" else None,
+                        "rodzaj": rodzaj, "cel": cel, "hosty_tls": hosty})
     return witryny
 
 

@@ -83,7 +83,7 @@ class Usluga:
         self.odwiedziny = Odwiedziny(lambda: self.ustawienia)
         self.asystent = Asystent(lambda: self.ustawienia, self.stan_zbiorczy_json)
         self.podglady_uprawnien = PodgladyUprawnien()
-        self.terminale = Terminale(lambda: self.ustawienia, self.uwierzytelnianie)
+        self.terminale = Terminale(lambda: self.ustawienia, self.uwierzytelnianie, sprawdz_katalog=self._katalog_terminala)
         self.zarzadzanie_poczta = PocztaSerwerow(lambda: self.ustawienia, self.sasiedzi)
         self.zadania_serwerow = ZadaniaSerwerow(lambda: self.ustawienia)
         self.odczyty = OdczytySerwerow(lambda: self.ustawienia)
@@ -124,6 +124,10 @@ class Usluga:
         mozliwe, powod = self.akcje_dostepne()
         sasiedzi = {s.serwer: w for s in self.ustawienia.sasiedzi if (w := self.sasiedzi.stan(s.serwer)) is not None}
         return modul_stanu.zbiorczy(self.ustawienia, lokalny, sasiedzi, time.time(), mozliwe, powod)
+
+    def _katalog_terminala(self, serwer: str, sciezka: str, konto: str) -> str:
+        """Katalog startowy terminala sprawdzony operacją eksploratora na serwerze terminala; wynik to ścieżka rzeczywista."""
+        return str(self.pliki.json(serwer, "katalog-terminala", {"sciezka": sciezka, "konto": konto}).get("sciezka"))
 
     def stan_zbiorczy_json(self) -> bytes | None:
         with self._blokada:

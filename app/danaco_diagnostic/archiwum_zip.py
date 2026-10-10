@@ -9,7 +9,8 @@ niezależnie od ich praw, więc nie dziedziczy ani praw źródła, ani właścic
 Katalog nadrzędny źródła i katalog docelowy są otwierane raz jako deskryptory, a drzewo źródła jest przechodzone i czytane przez
 `openat` z `O_NOFOLLOW` na każdym członie ścieżki (`_otworz_sciezke`), więc podmiana podkatalogu na dowiązanie w trakcie pakowania
 kończy się odmową zamiast odczytu cudzych plików. Limity: rozmiar danych źródłowych, liczba wpisów i jeden termin czasu na całość.
-Konflikt nazwy jak przy kopiowaniu.
+Konflikt nazwy jak przy kopiowaniu. Z parametrem `nazwy` jedno archiwum obejmuje kilka wpisów jednego katalogu (zaznaczonych w
+eksploratorze); limity liczą się wtedy łącznie.
 """
 
 import contextlib
@@ -28,6 +29,7 @@ from .kopiowanie import (
     katalog_docelowy,
     konflikt_z_parametrow,
     nazwa_z_parametrow,
+    poza_koszem_na_deskryptorze,
     rozwiaz_miejsce,
     sprawdz_zamiane,
     zastap_wskazany,
@@ -47,6 +49,9 @@ TYP_KATALOGU_ZIP = 0x10
 PRAWA_ARCHIWUM = 0o600
 FLAGI_ODCZYTU = os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY
 KOMUNIKAT_CZASU = "Pakowanie trwa zbyt długo. Spakuj mniejszy katalog."
+# Wpisy zaznaczone w jednym katalogu eksploratora (parametr `nazwy`) i nazwa archiwum, gdy pakowany jest wybór z katalogu głównego.
+MAKS_NAZW = 1000
+NAZWA_ARCHIWUM_KORZENIA = "archiwum"
 
 
 @dataclass(frozen=True)
@@ -206,38 +211,81 @@ def _zapisz_archiwum(plik: Any, korzen_fd: int, wpisy: list[WpisArchiwum], termi
                 _zapisz_dowiazanie(archiwum, korzen_fd, wpis)
 
 
-def _nazwa_archiwum(parametry: dict[str, Any], zrodlo: Wpis) -> str:
-    nazwa = nazwa_z_parametrow(parametry, zrodlo.nazwa + ROZSZERZENIE)
+def _nazwa_archiwum(parametry: dict[str, Any], domyslna: str) -> str:
+    nazwa = nazwa_z_parametrow(parametry, domyslna + ROZSZERZENIE)
     return nazwa if nazwa.lower().endswith(ROZSZERZENIE) else eksplorator.nazwa_pliku(nazwa + ROZSZERZENIE)
+
+
+def _sprawdz_zrodlo(zrodlo: Wpis) -> None:
+    st = zrodlo.st
+    if stat.S_ISLNK(st.st_mode):
+        raise BladPliku("nie-plik", f"{zrodlo.sciezka} jest dowiązaniem. Wskaż wpis, na który wskazuje.")
+    if jest_pseudosystemem(zrodlo.sciezka):
+        raise BladPliku("nie-plik", f"{zrodlo.sciezka} leży w systemie pseudoplików, więc nie ma stałej zawartości do spakowania.")
+    if not (stat.S_ISREG(st.st_mode) or stat.S_ISDIR(st.st_mode)):
+        raise BladPliku("nie-plik", f"{zrodlo.sciezka} nie jest plikiem ani katalogiem.")
+
+
+def _zrodla(stos: contextlib.ExitStack, parametry: dict[str, Any], korzenie: list[Korzen]) -> tuple[list[Wpis], str]:
+    """Wpisy do spakowania i nazwa archiwum bez rozszerzenia. Bez `nazwy`: jeden wpis `sciezka`. Z `nazwy`: wpisy o tych nazwach w katalogu
+    `sciezka` (zaznaczone w eksploratorze), wszystkie otwarte względem jednego deskryptora tego katalogu."""
+    if "nazwy" not in parametry:
+        zrodlo = zrodlo_wpisu(stos, parametry, korzenie)
+        return [zrodlo], zrodlo.nazwa
+    nazwy = parametry.get("nazwy")
+    if not isinstance(nazwy, list) or not nazwy or len(nazwy) > MAKS_NAZW:
+        raise BladPliku("dane-niepoprawne", f"Wskaż od 1 do {MAKS_NAZW} wpisów do spakowania.")
+    katalog = katalog_docelowy(stos, parametry.get("sciezka"), korzenie)
+    zrodla: list[Wpis] = []
+    for nazwa in dict.fromkeys(eksplorator.nazwa_pliku(n) for n in nazwy):
+        try:
+            st = os.stat(nazwa, dir_fd=katalog.fd, follow_symlinks=False)
+        except OSError as blad:
+            raise eksplorator._odmowa_systemu(blad, katalog.opis(nazwa)) from blad
+        # Jak przy jednym źródle: zaznaczony wpis nie może być koszem (np. katalog kosza wśród wpisów katalogu głównego serwera).
+        poza_koszem_na_deskryptorze(katalog, st, korzenie)
+        zrodla.append(Wpis(katalog, nazwa, st))
+    return zrodla, os.path.basename(katalog.rzeczywista) or NAZWA_ARCHIWUM_KORZENIA
 
 
 def spakuj(parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korzen]) -> dict[str, Any]:
     termin = time.monotonic() + LIMIT_PAKOWANIA_S
     with contextlib.ExitStack() as stos:
-        zrodlo = zrodlo_wpisu(stos, parametry, korzenie)
-        st = zrodlo.st
-        if stat.S_ISLNK(st.st_mode):
-            raise BladPliku("nie-plik", f"{zrodlo.sciezka} jest dowiązaniem. Wskaż wpis, na który wskazuje.")
-        if jest_pseudosystemem(zrodlo.sciezka):
-            raise BladPliku("nie-plik", f"{zrodlo.sciezka} leży w systemie pseudoplików, więc nie ma stałej zawartości do spakowania.")
-        if not (stat.S_ISREG(st.st_mode) or stat.S_ISDIR(st.st_mode)):
-            raise BladPliku("nie-plik", f"{zrodlo.sciezka} nie jest plikiem ani katalogiem.")
-        katalog = katalog_docelowy(stos, parametry["katalog"], korzenie) if parametry.get("katalog") else zrodlo.katalog
-        miejsce = rozwiaz_miejsce(katalog, _nazwa_archiwum(parametry, zrodlo), konflikt_z_parametrow(parametry), True, "spakowane")
+        zrodla, domyslna = _zrodla(stos, parametry, korzenie)
+        for zrodlo in zrodla:
+            _sprawdz_zrodlo(zrodlo)
+        katalog_zrodel = zrodla[0].katalog
+        opis = zrodla[0].sciezka if "nazwy" not in parametry else katalog_zrodel.rzeczywista
+        katalog = katalog_docelowy(stos, parametry["katalog"], korzenie) if parametry.get("katalog") else katalog_zrodel
+        miejsce = rozwiaz_miejsce(katalog, _nazwa_archiwum(parametry, domyslna), konflikt_z_parametrow(parametry), True, "spakowane")
         if isinstance(miejsce, dict):
-            return {"sciezka": zrodlo.sciezka, **miejsce}
+            return {"sciezka": opis, **miejsce}
         if miejsce.zamien:
-            sprawdz_zamiane(zrodlo, miejsce)
+            for zrodlo in zrodla:
+                sprawdz_zamiane(zrodlo, miejsce)
         nazwa_tymczasowa = f".{miejsce.nazwa}.danaco-pakowanie-{os.getpid()}"
-        wpisy, razem, pominiete = _zbierz(zrodlo.katalog.fd, zrodlo.nazwa, st, termin)
+        wpisy: list[WpisArchiwum] = []
+        razem = 0
+        pominiete = {"montowania": 0, "specjalne": 0}
+        for zrodlo in zrodla:
+            czesciowe, rozmiar_czesci, pominiete_czesci = _zbierz(katalog_zrodel.fd, zrodlo.nazwa, zrodlo.st, termin)
+            wpisy += czesciowe
+            razem += rozmiar_czesci
+            for klucz, liczba in pominiete_czesci.items():
+                pominiete[klucz] += liczba
+            if len(wpisy) > MAKS_WPISOW:
+                raise BladPliku("limit-wpisow", f"W zaznaczonych wpisach jest więcej niż {MAKS_WPISOW} plików i katalogów, więc nie spakuję ich naraz. Zaznacz mniej.")
+            if razem > MAKS_DANYCH_B:
+                raise BladPliku("za-duzy", "Dane do spakowania przekraczają limit 2 GiB. Zaznacz mniej albo pobierz pliki osobno.")
+        wpisy.sort(key=lambda w: w.nazwa)
         wolne = os.statvfs(katalog.dostep())
         if razem + ZAPAS_MIEJSCA_B > wolne.f_bavail * wolne.f_frsize:
-            raise BladPliku("brak-miejsca", f"Za mało miejsca na dysku w {katalog.rzeczywista}, żeby spakować {zrodlo.nazwa}.")
+            raise BladPliku("brak-miejsca", f"Za mało miejsca na dysku w {katalog.rzeczywista}, żeby spakować {domyslna}.")
         tymczasowy = katalog.dostep(nazwa_tymczasowa)
         try:
             deskryptor = os.open(nazwa_tymczasowa, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, PRAWA_ARCHIWUM, dir_fd=katalog.fd)
             with os.fdopen(deskryptor, "wb") as plik:
-                _zapisz_archiwum(plik, zrodlo.katalog.fd, wpisy, termin)
+                _zapisz_archiwum(plik, katalog_zrodel.fd, wpisy, termin)
                 plik.flush()
                 os.fsync(plik.fileno())
                 rozmiar = os.fstat(plik.fileno()).st_size
@@ -250,7 +298,8 @@ def spakuj(parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korzen
         except BaseException:
             _usun_tymczasowy(tymczasowy)
             raise
-        return {"status": "spakowano", "sciezka": zrodlo.sciezka, "cel": miejsce.sciezka, "rozmiar_b": rozmiar, "wpisy": len(wpisy),
+        return {"status": "spakowano", "sciezka": opis, **({"nazwy": [z.nazwa for z in zrodla]} if "nazwy" in parametry else {}),
+                "cel": miejsce.sciezka, "rozmiar_b": rozmiar, "wpisy": len(wpisy),
                 "dane_zrodlowe_b": razem, "pominiete": pominiete, **({"zastapiono": True} if miejsce.zamien else {})}
 
 

@@ -24,7 +24,7 @@ WLASCIWOSCI_TIMERA = (
 )
 WLASCIWOSCI_USLUGI = (
     "Id", "Description", "LoadState", "ActiveState", "SubState", "Result", "Type", "RemainAfterExit", "ExecMainCode", "ExecMainStatus",
-    "ExecMainStartTimestamp", "ExecMainExitTimestamp", "InactiveExitTimestamp", "InactiveEnterTimestamp",
+    "ExecMainStartTimestamp", "ExecMainExitTimestamp", "InactiveExitTimestamp", "InactiveEnterTimestamp", "FragmentPath",
 )
 WZOR_KOPII = re.compile(r"kopia|backup", re.IGNORECASE)
 # Kopia bazy pakietów dpkg (zadanie systemu Ubuntu) nie jest kopią danych właściciela, więc jej błąd nie jest alarmem krytycznym.
@@ -188,6 +188,8 @@ def _zadanie(k: Kontekst, t: dict[str, str], u: dict[str, str] | None, nastepne:
         "usluga": usluga,
         "opis": opis or None,
         "grupa": _grupa(nazwa, t.get("FragmentPath", "")),
+        "sciezka_timera": t.get("FragmentPath") if t.get("FragmentPath", "").startswith("/") else None,
+        "sciezka_uslugi": u.get("FragmentPath") if u and u.get("FragmentPath", "").startswith("/") else None,
         "harmonogram": harmonogram.opisz(kalendarze, monotoniczne, strefa, nastepne_uruchomienie or teraz),
         "okres_s": okres,
         "wlaczone": aktywny,

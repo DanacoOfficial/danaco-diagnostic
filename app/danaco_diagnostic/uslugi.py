@@ -13,6 +13,7 @@ WLASCIWOSCI = (
     "Id", "Description", "LoadState", "ActiveState", "SubState", "ActiveEnterTimestamp", "InactiveEnterTimestamp",
     "MainPID", "NRestarts", "Type", "UnitFileState", "Result", "TriggeredBy", "ConditionResult",
     "ExecMainCode", "ExecMainStatus", "ExecMainStartTimestamp", "ExecMainExitTimestamp", "Restart", "WorkingDirectory", "ExecStart",
+    "FragmentPath",
 )
 # Rodzaje pliku jednostki, którym `systemctl enable` i `disable` mogą coś zmienić: tylko takie usługi dochodzą do wykazu jako „dodatkowe”.
 PLIKI_Z_USTAWIENIEM_STARTU = ("enabled", "enabled-runtime", "disabled")
@@ -82,6 +83,11 @@ def katalog_uslugi(w: dict[str, str]) -> str | None:
         return katalog
     wiersz = w.get("ExecStart", "")
     return next((s for s in re.findall(r"/[^\s;{}]+", wiersz) if opisy_uslug.projekt_z_katalogu(s) is not None), None)
+
+
+def _sciezka(tekst: str | None) -> str | None:
+    """Ścieżka bezwzględna z właściwości systemd albo None (pusta wartość, `~` katalogu domowego)."""
+    return tekst if tekst and tekst.startswith("/") else None
 
 
 def _uwaga(stan: str, w: dict[str, str], autostart: bool | None) -> str | None:
@@ -164,6 +170,8 @@ def _usluga(k: Kontekst, w: dict[str, str], dodatkowa: bool) -> dict[str, Any]:
         "wlasna": _nasza_usluga(k.ustawienia, nazwa),
         "zamaskowana": w.get("LoadState") == "masked",
         "plik_jednostki": w.get("UnitFileState") or None,
+        "sciezka_jednostki": _sciezka(w.get("FragmentPath")),
+        "katalog_roboczy": _sciezka(w.get("WorkingDirectory", "").lstrip("!-")),
         "autostart": autostart,
         "uwaga": _uwaga(stan, w, autostart and not dodatkowa),
         **_zakonczenie(w),

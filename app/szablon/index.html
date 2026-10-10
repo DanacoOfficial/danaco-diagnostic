@@ -1487,6 +1487,47 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 .ustawienia-asystenta-stan[data-rodzaj="ok"] { color: var(--ok); }
 .ustawienia-asystenta-stan[data-rodzaj="blad"] { color: var(--krytyczne); font-weight: 600; }
 .ustawienia-asystenta-pusto { margin: 0; padding: 16px; color: var(--tekst-2); }
+/* ---------- Element ścieżki: pełna ścieżka pliku albo katalogu z działaniami, przedrostek „element-sciezki-” ----------
+   Reguły dotyczą wyłącznie elementu z funkcji elementSciezki; przyciski rzędu korzystają ze wspólnych klas „przycisk”. */
+.element-sciezki { display: grid; justify-items: start; gap: var(--odstep-2); min-width: 0; }
+.element-sciezki-tekst { max-width: 100%; color: var(--tekst-silny); overflow-wrap: anywhere; }
+.element-sciezki-uwaga { color: var(--uwaga); font-size: 0.8125rem; }
+.element-sciezki-dzialania { display: flex; flex-wrap: wrap; gap: var(--odstep-2); }
+.element-sciezki-menu { display: none; width: 100%; min-width: 0; }
+.element-sciezki-zwarty { width: 0; min-width: 100%; }
+.element-sciezki-zwarty .element-sciezki-menu { display: block; }
+.element-sciezki-przelacznik {
+  display: inline-flex; align-items: center; gap: var(--odstep-2); max-width: 100%; min-height: 36px; padding: 0 var(--odstep-3);
+  border: 1px solid var(--linia-mocna); color: var(--tekst-silny); font: 600 0.75rem/1.2 var(--kroj-tresci); list-style: none; cursor: pointer;
+}
+.element-sciezki-przelacznik::-webkit-details-marker { display: none; }
+.element-sciezki-przelacznik:hover { border-color: var(--tekst-silny); background: var(--powierzchnia-2); }
+.element-sciezki-zwarty .element-sciezki-przelacznik { min-height: 32px; padding: 0; border-color: transparent; font: inherit; }
+.element-sciezki-zwarty .element-sciezki-przelacznik:hover { background: transparent; }
+.element-sciezki-zwarty .element-sciezki-przelacznik:hover .element-sciezki-skrot { text-decoration: underline; text-underline-offset: 3px; }
+.element-sciezki-skrot { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.element-sciezki-szewron { width: 14px; height: 14px; flex: none; transition: transform var(--czas-krotki); }
+.element-sciezki-menu[open] .element-sciezki-szewron { transform: rotate(180deg); }
+.element-sciezki-lista {
+  display: grid; gap: 2px; margin-top: var(--odstep-1); padding: var(--odstep-1);
+  border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia);
+}
+.element-sciezki-pelna { padding: var(--odstep-2) var(--odstep-3); color: var(--tekst-silny); white-space: normal; overflow-wrap: anywhere; }
+.element-sciezki-dzialanie {
+  display: flex; align-items: center; min-height: 44px; padding: 0 var(--odstep-3); border: 0; border-radius: var(--promien-pola);
+  background: transparent; color: var(--tekst-silny); font: 600 0.875rem/1.2 var(--kroj-tresci); text-align: left; text-decoration: none;
+}
+.element-sciezki-dzialanie:hover { background: var(--powierzchnia-3); }
+@media (max-width: 599px) {
+  .element-sciezki-dzialania { display: none; }
+  .element-sciezki-menu { display: block; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .element-sciezki-szewron { transition: none; }
+}
+@media (forced-colors: active) {
+  .element-sciezki-przelacznik, .element-sciezki-lista { border: 1px solid CanvasText; }
+}
 </style>
 </head>
 <body>
@@ -1657,7 +1698,7 @@ const app = {
   profil: { dane: null, trwa: false, blad: null, pobrano: 0, formularz: {}, komunikaty: {}, zajete: null },
   telefon: { dane: null, trwa: false, blad: null, pobrano: 0, biezacy: null, zajete: null },
   pliki: { klucz: null, dane: null, blad: null, trwa: false, zajete: null, komunikat: null, zmianaNazwy: null, usuwany: null, nowy: null, wysylanie: null, zastap: null, przejdz: null,
-    zaznaczone: new Set(), usuwanieZaznaczonych: false, bezKosza: null, szukanie: { wzor: "", trwa: false, wynik: null, blad: null } },
+    zaznaczone: new Set(), usuwanieZaznaczonych: false, bezKosza: null, szukanie: { wzor: "", trwa: false, wynik: null, blad: null }, zbiorcza: null, wskazany: null, przewinDo: null },
   kosz: { klucz: null, dane: null, blad: null, trwa: false, zajete: null, komunikat: null, wzor: "", skad: "", od: "", do: "", sortuj: "usunieto", malejaco: null, limit: 100,
     zaznaczone: new Set(), usuwany: null, usuwanieZaznaczonych: false, rozmiary: {}, rozmiaryTrwa: false, konflikt: null },
   kopie: { serwer: null, stan: null, blad: null, trwa: false, pobrano: 0, zajete: null, komunikat: null },
@@ -2468,6 +2509,7 @@ const OPISY = {
     gniazda: "Ile maszyn tej strefy może działać jednocześnie.",
     wolne: "Wolne miejsce na dysku strefy, potrzebne na sesje maszyn.",
     kolejka: "Ile próśb o maszynę czeka, aż zwolni się gniazdo.",
+    katalog: "Katalog strefy na dysku: wzorzec maszyny, sesje gniazd i migawki.",
   },
   naprawyRodzaje: {
     "zwolnij-pamiec-podreczna": "Zapisze dane z pamięci na dysk i opróżni pamięć podręczną plików. Żaden program nie zostanie przerwany i nic nie zginie. Skutek: przez kilka minut serwer może pracować odrobinę wolniej, bo często używane pliki trzeba wczytać z dysku od nowa. Pamięć podręczna i tak jest oddawana programom automatycznie, więc zwykle nie ma potrzeby tego robić. Nie ma czego cofać. Ryzyko niskie. Wymaga potwierdzenia.",
@@ -2713,13 +2755,61 @@ function adresProfilu() { return "#/profil"; }
 function adresStron() { return "#/strony"; }
 function adresCelu(idCelu) { return adresStron() + "/" + segment(idCelu); }
 function adresDodawaniaSerwera() { return "#/dodaj-serwer"; }
-function adresPlikow(n, sciezka) { return adresSerwera(n) + "/pliki" + (sciezka && sciezka !== "/" ? "/" + segment(sciezka) : ""); }
+function adresPlikow(n, sciezka, parametry) { return zParametrami(adresSerwera(n) + "/pliki" + (sciezka && sciezka !== "/" ? "/" + segment(sciezka) : ""), parametry); }
 function adresEdycji(n, sciezka) { return adresSerwera(n) + "/edycja/" + segment(sciezka); }
 function idAlarmu(a) {
   return typeof a.id === "string" && a.id ? a.id : [a.obszar, a.cel === null || a.cel === undefined ? "" : (typeof a.cel === "object" ? JSON.stringify(a.cel) : a.cel), a.poziom].join(":");
 }
 
+/* Parametry adresu widoku (część po „?”): tylko znane nazwy i tylko poprawne wartości. Inne widoki i paczki linkują przez nie do
+   konkretnego elementu (np. ?plik= w eksploratorze, ?katalog= w terminalu); widok czyta je z `t.parametry`. */
+const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka" };
+const MAKS_DLUGOSC_SCIEZKI = 4096;
+const MAKS_DLUGOSC_NAZWY_PLIKU = 255;
+const ZNAKI_STERUJACE = /[\u0000-\u001f\u007f]/;
+function sciezkaPoprawna(s) {
+  return typeof s === "string" && s.startsWith("/") && s.length <= MAKS_DLUGOSC_SCIEZKI && !ZNAKI_STERUJACE.test(s);
+}
+function parametrPoprawny(rodzaj, w) {
+  if (typeof w !== "string" || w === "" || ZNAKI_STERUJACE.test(w)) return false;
+  if (rodzaj === "sciezka") return sciezkaPoprawna(w);
+  if (rodzaj === "nazwa") return w.length <= MAKS_DLUGOSC_NAZWY_PLIKU && !w.includes("/") && w !== "." && w !== "..";
+  if (rodzaj === "jednostka") return /^[A-Za-z0-9:_.@\\-]{1,256}$/.test(w);
+  return false;
+}
+function parametryAdresu(zapytanie) {
+  const wynik = {};
+  const p = new URLSearchParams(zapytanie || "");
+  for (const [nazwa, rodzaj] of Object.entries(PARAMETRY_ADRESU)) {
+    const w = p.get(nazwa);
+    if (parametrPoprawny(rodzaj, w)) wynik[nazwa] = w;
+  }
+  return wynik;
+}
+function zParametrami(adres, parametry) {
+  const p = new URLSearchParams();
+  for (const [nazwa, rodzaj] of Object.entries(PARAMETRY_ADRESU)) {
+    const w = parametry ? parametry[nazwa] : null;
+    if (parametrPoprawny(rodzaj, w)) p.set(nazwa, w);
+  }
+  const zapytanie = p.toString();
+  return zapytanie ? adres + "?" + zapytanie : adres;
+}
+/* Zmiana parametrów bieżącego widoku bez nowego wpisu historii (np. „zostań w obecnym terminalu” usuwa ?katalog=). */
+function zmienParametryAdresu(zmiana) {
+  const t = app.trasa;
+  if (!t) return;
+  const baza = location.hash.split("?")[0];
+  history.replaceState(history.state, "", zParametrami(baza, Object.assign({}, t.parametry, zmiana)));
+  ostatniAdresStrony = location.hash;
+  t.parametry = parametryAdresu(location.hash.split("?")[1]);
+}
 function rozbierzAdres(hash) {
+  const trasa = rozbierzTrase(hash);
+  trasa.parametry = parametryAdresu(String(hash || "").split("?")[1]);
+  return trasa;
+}
+function rozbierzTrase(hash) {
   const [surowy, zapytanieAdresu] = String(hash || "").replace(/^#/, "").split("?", 2);
   if (surowy === "" || surowy === "/") return { widok: "pulpit", klucz: "pulpit" };
   let cz;
@@ -2774,6 +2864,68 @@ function rozbierzAdres(hash) {
 }
 function glebokosc(t) {
   return t ? (GLEBOKOSC[t.widok] === undefined ? 3 : GLEBOKOSC[t.widok]) : 0;
+}
+
+/* ---------- Element ścieżki: pełna ścieżka pliku albo katalogu z działaniami, przedrostek klas „element-sciezki-” ----------
+   Jedna funkcja dla wszystkich widoków: elementSciezki(serwer, ścieżka, { rodzaj, zwarty, etykieta, klucz }). Działania prowadzą do istniejących
+   widoków (eksplorator z ?plik=, podgląd i edytor, terminal z ?katalog=) albo kopiują ścieżkę; ścieżka innego serwera otwiera jego eksplorator.
+   Wariant pełny (fakty w szczegółach): cała ścieżka zawija się, działania w rzędzie, a na telefonie w rozwijanym menu. Wariant zwarty (komórka
+   tabeli): skrót z pełną ścieżką w podpowiedzi, a po rozwinięciu cała ścieżka i działania.
+   Etap 16 (komponenty): ten blok przechodzi do modułu „element-sciezki”, a reguły „.element-sciezki-*” do jego pliku stylu; z resztą programu łączą go
+   tylko elementSciezki, ELEMENT_SCIEZKI oraz funkcje wspólne adresPlikow, adresEdycji, adresTerminala, rodzicSciezki, kopiujDoSchowka, powiadom i moznaZmieniacSerwery. */
+
+const ELEMENT_SCIEZKI = { otwarte: new Set() };
+const SUFIKS_USUNIETEGO_KATALOGU = " (deleted)";
+
+function dzialaniaSciezki(serwer, sciezka, rodzaj, usuniety, klucz) {
+  const lista = [];
+  if (!usuniety && moznaZmieniacSerwery()) {
+    const nazwa = sciezka.slice(sciezka.lastIndexOf("/") + 1);
+    if (rodzaj === "plik") {
+      lista.push({ id: "eksplorator", tekst: "Otwórz w eksploratorze", adres: adresPlikow(serwer, rodzicSciezki(sciezka), { plik: nazwa }), opis: "Otwiera katalog tego pliku w eksploratorze serwera " + serwer + " i zaznacza plik." });
+      lista.push({ id: "podglad", tekst: "Podgląd", adres: adresEdycji(serwer, sciezka), opis: "Pokazuje treść pliku. Zmiany zapiszesz dopiero przyciskiem w edytorze." });
+    } else {
+      lista.push({ id: "eksplorator", tekst: "Otwórz w eksploratorze", adres: adresPlikow(serwer, sciezka), opis: "Otwiera ten katalog w eksploratorze serwera " + serwer + "." });
+      lista.push({ id: "terminal", tekst: "Otwórz w terminalu", adres: adresTerminala(serwer, { katalog: sciezka }), opis: "Otwiera terminal serwera " + serwer + " w tym katalogu." });
+    }
+  }
+  lista.push({ id: "kopiuj", tekst: "Kopiuj ścieżkę", dzialanie: () => kopiujSciezke(sciezka), opis: "Kopiuje pełną ścieżkę do schowka." });
+  return lista.map((d) => Object.assign(d, { zamknij: () => ELEMENT_SCIEZKI.otwarte.delete(klucz) }));
+}
+async function kopiujSciezke(sciezka) {
+  if (await kopiujDoSchowka(sciezka)) powiadom("Skopiowano ścieżkę " + sciezka + ".", "ok");
+  else powiadom("Przeglądarka nie pozwoliła skopiować. Zaznacz ścieżkę i skopiuj ją skrótem Ctrl+C.", "blad");
+}
+function przyciskDzialaniaSciezki(d, wMenu, etykieta) {
+  const atrybuty = { klasa: wMenu ? "element-sciezki-dzialanie" : "przycisk przycisk-obrys przycisk-maly", klucz: (wMenu ? "menu|" : "rzad|") + d.id, opis: d.opis, "aria-label": d.tekst + ": " + etykieta, "data-dzialanie-sciezki": d.id };
+  if (d.adres) return h("a", Object.assign(atrybuty, { href: d.adres, onclick: () => { d.zamknij(); } }), d.tekst);
+  return h("button", Object.assign(atrybuty, { type: "button", onclick: () => { d.zamknij(); d.dzialanie(); } }), d.tekst);
+}
+function elementSciezki(serwer, sciezka, opcje) {
+  const o = opcje || {};
+  if (!sciezkaPoprawna(sciezka)) return h("span", { klasa: "mono" }, tekstLub(sciezka, "—"));
+  const rodzaj = o.rodzaj === "plik" ? "plik" : "katalog";
+  const usuniety = sciezka.endsWith(SUFIKS_USUNIETEGO_KATALOGU) && sciezka.length > SUFIKS_USUNIETEGO_KATALOGU.length;
+  const widoczna = usuniety ? sciezka.slice(0, -SUFIKS_USUNIETEGO_KATALOGU.length) : sciezka;
+  const klucz = "sciezka|" + (o.klucz || "") + "|" + serwer + "|" + widoczna;
+  const etykieta = (o.etykieta || (rodzaj === "plik" ? "plik" : "katalog")) + " " + widoczna;
+  const dzialania = dzialaniaSciezki(serwer, widoczna, rodzaj, usuniety, klucz);
+  const uwaga = usuniety ? h("span", { klasa: "element-sciezki-uwaga", klucz: "uwaga" }, "Katalog został usunięty, a proces nadal w nim pracuje.") : null;
+  const menu = h("details", {
+    klasa: "element-sciezki-menu", klucz: "menu", open: ELEMENT_SCIEZKI.otwarte.has(klucz) ? true : null,
+    ontoggle: (e) => { if (e.currentTarget.open) ELEMENT_SCIEZKI.otwarte.add(klucz); else ELEMENT_SCIEZKI.otwarte.delete(klucz); },
+    onkeydown: (e) => { if (e.key === "Escape" && e.currentTarget.open) { e.preventDefault(); e.currentTarget.open = false; e.currentTarget.querySelector("summary").focus(); } },
+  },
+  h("summary", { klasa: "element-sciezki-przelacznik", "aria-label": (o.zwarty ? "Pokaż całą ścieżkę i działania: " : "Działania: ") + etykieta, title: o.zwarty ? widoczna : null },
+    o.zwarty ? h("span", { klasa: "element-sciezki-skrot mono" }, widoczna) : h("span", null, "Działania"), ikona("szewron", "element-sciezki-szewron")),
+  h("div", { klasa: "element-sciezki-lista", rola: "group", "aria-label": "Działania: " + etykieta },
+    o.zwarty ? h("span", { klasa: "element-sciezki-pelna mono", klucz: "pelna" }, widoczna) : null,
+    dzialania.map((d) => przyciskDzialaniaSciezki(d, true, etykieta))));
+  if (o.zwarty) return h("div", { klasa: "element-sciezki element-sciezki-zwarty", klucz, "data-element-sciezki": widoczna }, menu, uwaga);
+  return h("div", { klasa: "element-sciezki", klucz, "data-element-sciezki": widoczna },
+    h("span", { klasa: "element-sciezki-tekst mono", klucz: "tekst" }, widoczna), uwaga,
+    h("span", { klasa: "element-sciezki-dzialania", klucz: "rzad", rola: "group", "aria-label": "Działania: " + etykieta }, dzialania.map((d) => przyciskDzialaniaSciezki(d, false, etykieta))),
+    menu);
 }
 
 /* ---------- Historia przeglądarki: przewinięcie, listy i filtry każdego wpisu (działa także z file://) ---------- */
@@ -3795,7 +3947,7 @@ function trescDyski(ctx) {
     return {
       klucz: String(d.punkt), klasa: poziom === "krytyczne" ? "blad" : (poziom === "uwaga" ? "problem" : null),
       komorki: {
-        punkt: { tresc: h("span", { klasa: "nazwa-wiersza mono" }, tekstLub(d.punkt, "—")) },
+        punkt: { tresc: elementSciezki(ctx.nazwa, d.punkt, { zwarty: true, etykieta: "punkt montowania", klucz: "dyski" }) },
         zajete: { klasa: "komorka-miernik", tresc: [
           h("span", null, h("strong", null, procent(d.uzycie_proc) || "—"), poziom === "ok" ? null : [" ", plakietkaOceny(poziom)]),
           miernik({ wartosc: liczbaLub(d.uzycie_proc, 0), poziom: poziomMiernika(poziom), progi: pr.dysk_proc, gruby: true, etykieta: "Dysk " + d.punkt + " zajęty w " + (procent(d.uzycie_proc, 0) || "nieznanym stopniu") })] },
@@ -4455,6 +4607,7 @@ function trescMaszyny(ctx) {
     });
     return blok({ klucz: "strefa-" + strefa.strefa, tytul: "Strefa " + strefa.strefa, klasaTytulu: "k-tytul-karty", opis: OPISY.maszynyStrefa.strefa,
       podtytul: ilosc(liczbaLub(strefa.gniazda, 0), "gniazdo", "gniazda", "gniazd") + " · " + (Number.isFinite(strefa.wolne_gb) ? liczba(strefa.wolne_gb, 1) + " GB wolnego miejsca" : "wolne miejsce nieznane") + " · w kolejce: " + liczbaLub(strefa.kolejka, 0) },
+      sciezkaPoprawna(strefa.katalog) ? faktySzczegolow([["Katalog strefy", elementSciezki(ctx.nazwa, strefa.katalog, { etykieta: "katalog strefy " + strefa.strefa, klucz: "strefa-" + strefa.strefa }), OPISY.maszynyStrefa.katalog]]) : null,
       tabela({
         id: "tabela-maszyny-" + strefa.strefa, rejestr: "maszyny", etykieta: "Maszyny strefy " + strefa.strefa,
         kolumny: [
@@ -5650,6 +5803,8 @@ function widokZadanie(t) {
         ["Harmonogram", tekstLub(z.harmonogram, null)], ["Usługa uruchamiana przez timer", tekstLub(z.usluga, null), null, "mono"], ["Timer", z.zadanie, null, "mono"],
         ["Grupa", z.grupa === "danaco" ? "zadania Danaco" : "zadania systemowe"], ["Rodzaj", z.przejsciowe ? "tymczasowe, utworzone jednorazowo" : null],
         ["Uruchamiane przy starcie serwera", z.autostart === true ? "tak" : (z.autostart === false ? "nie" : null)],
+        ["Plik timera", sciezkaPoprawna(z.sciezka_timera) ? elementSciezki(t.serwer, z.sciezka_timera, { rodzaj: "plik", etykieta: "plik timera", klucz: "zadanie-timer" }) : null],
+        ["Plik usługi", sciezkaPoprawna(z.sciezka_uslugi) ? elementSciezki(t.serwer, z.sciezka_uslugi, { rodzaj: "plik", etykieta: "plik usługi zadania", klucz: "zadanie-usluga" }) : null],
       ])),
     ],
     powiazane: [{ tekst: "Wszystkie zadania", adres: adresObszaru(t.serwer, "zadania") }, ...alarmyElementu(t.serwer, ctx.st, (a) => a.obszar === "zadanie" && a.cel === z.zadanie)],
@@ -6277,7 +6432,8 @@ function wierszeKont(ctx, konta, grupyWrazliwe) {
     return {
       klucz: k.nazwa, klasa: k.zablokowane ? "problem" : null,
       komorki: {
-        konto: { tresc: [h("span", { klasa: "nazwa-wiersza mono" }, k.nazwa), drugaLinia("UID " + k.uid + " · grupa główna " + tekstLub(k.grupa_glowna, "—"), false, "Numer konta i jego grupa główna.")] },
+        konto: { tresc: [h("span", { klasa: "nazwa-wiersza mono" }, k.nazwa), drugaLinia("UID " + k.uid + " · grupa główna " + tekstLub(k.grupa_glowna, "—"), false, "Numer konta i jego grupa główna."),
+          sciezkaPoprawna(k.dom) ? elementSciezki(ctx.nazwa, k.dom, { zwarty: true, etykieta: "katalog domowy konta " + k.nazwa, klucz: "konta" }) : null] },
         stan: { tresc: [
           k.zablokowane ? plakietka("uwaga", "Zablokowane", "Konto ma datę wygaśnięcia w przeszłości, więc nie może się zalogować.") : plakietka("ok", "Aktywne", "Konto może się zalogować."),
           drugaLinia(k.powloka_logowania ? k.powloka : "Bez logowania", true, k.powloka_logowania ? "Powłoka konta." : "Powłoka konta nie pozwala na logowanie."),
@@ -6813,15 +6969,18 @@ function komorkaCertyfikatow(w, prog) {
     plakietka(STANY_CERTYFIKATU[c.stan] || "neutralna", opisDniCertyfikatu(c, prog), c.wazny_do ? "Ważny do " + dataGodzina(c.wazny_do) + (c.wystawca ? ", wystawca: " + c.wystawca : "") + "." : c.komunikat),
     lista.length > 1 ? drugaLinia(c.host, true, c.host) : null)));
 }
-function wierszeWitryn(witryny, prog) {
+function wierszeWitryn(serwer, witryny, prog) {
   return witryny.map((w) => {
     const stany = tablica(w.certyfikaty).map((c) => c.stan);
     const dniMin = Math.min(...tablica(w.certyfikaty).map((c) => (Number.isFinite(c.dni) ? c.dni : Infinity)));
     return {
       klucz: w.adresy.join(",") + "|" + w.plik, klasa: stany.includes("krytyczne") ? "blad" : (stany.includes("uwaga") ? "problem" : null), dniMin,
       komorki: {
-        witryna: { tresc: [h("span", { klasa: "nazwa-wiersza mono" }, w.adresy.join(", ")), drugaLinia(w.plik, true, "Plik konfiguracji Caddy, w którym jest ta witryna.")] },
-        cel: { tresc: [RODZAJE_CELU_WITRYNY[w.rodzaj] || w.rodzaj, w.cel ? drugaLinia(w.cel, true, "Adres usługi, do której Caddy przekazuje ruch.") : null] },
+        witryna: { tresc: [h("span", { klasa: "nazwa-wiersza mono" }, w.adresy.join(", ")), sciezkaPoprawna(w.sciezka_pliku)
+          ? elementSciezki(serwer, w.sciezka_pliku, { rodzaj: "plik", zwarty: true, etykieta: "plik konfiguracji Caddy", klucz: "witryny" })
+          : drugaLinia(w.plik, true, "Plik konfiguracji Caddy, w którym jest ta witryna.")] },
+        cel: { tresc: [RODZAJE_CELU_WITRYNY[w.rodzaj] || w.rodzaj, w.cel ? drugaLinia(w.cel, true, "Adres usługi, do której Caddy przekazuje ruch.") : null,
+          sciezkaPoprawna(w.katalog) ? elementSciezki(serwer, w.katalog, { zwarty: true, etykieta: "katalog plików witryny", klucz: "witryny-katalog" }) : null] },
         certyfikat: { tresc: komorkaCertyfikatow(w, prog) },
       },
     };
@@ -6850,7 +7009,7 @@ function trescWitryny(ctx) {
     "bez-certyfikatu": (x) => !tablica(x.certyfikaty).length,
   };
   const widoczne = witryny.filter(filtr[f.grupa] || filtr.wszystkie).filter((x) => pasujeDoTekstu(x.adresy.join(" ") + " " + x.plik + " " + (x.cel || ""), f.tekst));
-  const wiersze = wierszeWitryn(widoczne, prog).sort((a, b) => a.dniMin - b.dniMin || a.klucz.localeCompare(b.klucz));
+  const wiersze = wierszeWitryn(ctx.nazwa, widoczne, prog).sort((a, b) => a.dniMin - b.dniMin || a.klucz.localeCompare(b.klucz));
   const listy = ["tabela-witryny"];
   return {
     statystyki: [
@@ -6926,11 +7085,11 @@ function plakietkiOpcjiMontowania(m) {
   if (opcje.includes("noexec")) znaczniki.push(plakietka("neutralna", "Bez uruchamiania", "Opcja noexec: programy z tego systemu plików nie mogą być uruchamiane."));
   return znaczniki.length ? h("span", { klasa: "grupa-akcji" }, znaczniki.map((z, i) => h("span", { klucz: "montowanie|znacznik|" + i }, z))) : "—";
 }
-function wierszeMontowan(montowania) {
+function wierszeMontowan(serwer, montowania) {
   return montowania.map((m) => ({
     klucz: m.cel + "|" + m.zrodlo,
     komorki: {
-      punkt: { tresc: h("span", { klasa: "nazwa-wiersza mono" }, m.cel) },
+      punkt: { tresc: m.wirtualny ? h("span", { klasa: "nazwa-wiersza mono" }, m.cel) : elementSciezki(serwer, m.cel, { zwarty: true, etykieta: "punkt montowania", klucz: "montowania" }) },
       zrodlo: { tresc: h("span", { klasa: "mono druga-linia" }, tekstLub(m.zrodlo, "—")), opis: m.zrodlo || null },
       typ: tekstLub(m.typ, "—"),
       opcje: { tresc: plakietkiOpcjiMontowania(m), opis: m.opcje || null },
@@ -6965,7 +7124,7 @@ function blokMontowan(ctx) {
         { id: "typ", naglowek: "System plików", priorytet: 2, opisRef: "zarzadzanie.kolumny.montowania.typ" }, { id: "opcje", naglowek: "Opcje", opisRef: "zarzadzanie.kolumny.montowania.opcje" },
         { id: "miejsce", naglowek: "Miejsce", liczba: true, priorytet: 2, opisRef: "zarzadzanie.kolumny.montowania.miejsce" },
       ],
-      wiersze: wierszeMontowan(widoczne), pusty: montowania.length ? pustyPoFiltrze(klucz, listy, "Żadne montowanie nie pasuje do filtra.") : "Nie udało się znaleźć żadnych montowań.",
+      wiersze: wierszeMontowan(ctx.nazwa, widoczne), pusty: montowania.length ? pustyPoFiltrze(klucz, listy, "Żadne montowanie nie pasuje do filtra.") : "Nie udało się znaleźć żadnych montowań.",
     })),
     d.pominiete ? h("p", { klasa: "przyciszone", klucz: "montowania|pominiete" }, ilosc(d.pominiete, "montowanie kontenerów i sesji jest pominięte", "montowania kontenerów i sesji są pominięte", "montowań kontenerów i sesji jest pominiętych") + ".") : null);
 }
@@ -6995,14 +7154,14 @@ async function rozpocznijPomiar(serwer, sciezka) {
   w.id = r.dane.id;
   sprawdzPomiar(serwer, r.dane.id, 0);
 }
-function tabelaPomiaru(d) {
+function tabelaPomiaru(serwer, d) {
   const razem = Number.isFinite(d.razem_b) ? d.razem_b : null;
   const wiersze = tablica(d.wpisy).map((x) => {
     const udzial = razem > 0 ? (x.rozmiar_b / razem) * 100 : null;
     return {
       klucz: x.sciezka,
       komorki: {
-        katalog: { tresc: h("span", { klasa: "nazwa-wiersza mono" }, x.sciezka) },
+        katalog: { tresc: elementSciezki(serwer, x.sciezka, { zwarty: true, etykieta: "zmierzony katalog", klucz: "pomiar" }) },
         rozmiar: bajty(x.rozmiar_b),
         udzial: Number.isFinite(udzial) ? { klasa: "komorka-miernik", tresc: [h("span", null, procent(udzial, 1)), miernik({ wartosc: udzial, poziom: "neutralne", gruby: true, etykieta: "Udział katalogu " + x.sciezka + ": " + procent(udzial, 1) })] } : "—",
       },
@@ -7041,7 +7200,7 @@ function blokPomiaruKatalogow(ctx, montowania) {
     d && !w.trwa ? [
       d.przerwany ? komunikat("uwaga", "Pomiar przerwano po przekroczeniu limitu czasu, więc wynik jest niepełny.") : null,
       h("p", { klasa: "k-maly", klucz: "dyski|pomiar|razem" }, "Katalog " + d.sciezka + " zajmuje " + (bajty(d.razem_b) || "—") + (Number.isFinite(d.bezposrednio_b) ? ", z czego " + bajty(d.bezposrednio_b) + " to pliki leżące bezpośrednio w nim" : "") + ". Pomiar z " + (dataGodzina(d.pobrano) || "—") + "."),
-      tabelaPomiaru(d),
+      tabelaPomiaru(ctx.nazwa, d),
     ] : null);
 }
 function blokiDyskowZarzadzania(ctx) {
@@ -7798,7 +7957,7 @@ function widokProces(t) {
       ]), h("p", { klasa: "k-maly" }, linkStrzalka("Porządek procesów i sesji", adresObszaru(t.serwer, "procesy")))) : null,
       sekcjaSzczegolow("gdzie", "Gdzie działa", faktySzczegolow([
         ["Należy do", grupaLink ? h("a", { href: grupaLink.adres }, etykietaGrupy(p.grupa)) : (etykietaGrupy(p.grupa) || null), p.grupa ? "Pełna nazwa grupy: " + p.grupa : null],
-        ["Katalog roboczy", tekstLub(p.katalog_roboczy, null), null, "mono"],
+        ["Katalog roboczy", p.katalog_roboczy ? elementSciezki(t.serwer, p.katalog_roboczy, { etykieta: "katalog roboczy procesu", klucz: "proces" }) : null],
         ["Program nadrzędny", Number.isFinite(p.ppid) ? (rodzic && rodzic.start !== undefined ? h("a", { href: adresProcesu(t.serwer, rodzic) }, tekstLub(rodzic.nazwa, "proces") + " (PID " + p.ppid + ")") : tekstLub(p.rodzic_nazwa, "proces") + " (PID " + p.ppid + ")") : null, OPISY.procesy.nadrzedny],
         ["Procesy potomne", Number.isFinite(p.potomne) ? String(p.potomne) : null],
         ["Uruchomiony", p.od ? dataGodzina(p.od) : null],
@@ -7865,6 +8024,10 @@ function widokUsluga(t) {
         ["Ponowne uruchomienie po błędzie", { no: "nie", always: "zawsze", "on-failure": "po błędzie", "on-abnormal": "po nieprawidłowym zakończeniu", "on-abort": "po przerwaniu", "on-watchdog": "po braku odpowiedzi" }[u.restart_polityka] || tekstLub(u.restart_polityka, null)],
       ])) : null,
       procesy.length ? sekcjaSzczegolow("procesy-uslugi", "Procesy usługi", h("ul", { klasa: "powiazane" }, procesy.map((p) => h("li", { klucz: "pu|" + p.pid }, h("a", { href: adresProcesu(t.serwer, p) }, tekstLub(p.nazwa, "proces") + " (PID " + p.pid + ")", h("span", { klasa: "k-maly" }, bajty(p.pamiec_b) || "—")))))) : null,
+      sciezkaPoprawna(u.sciezka_jednostki) || sciezkaPoprawna(u.katalog_roboczy) ? sekcjaSzczegolow("pliki-uslugi", "Pliki usługi", faktySzczegolow([
+        ["Plik jednostki", sciezkaPoprawna(u.sciezka_jednostki) ? elementSciezki(t.serwer, u.sciezka_jednostki, { rodzaj: "plik", etykieta: "plik jednostki", klucz: "usluga-plik" }) : null],
+        ["Katalog roboczy", sciezkaPoprawna(u.katalog_roboczy) ? elementSciezki(t.serwer, u.katalog_roboczy, { etykieta: "katalog roboczy usługi", klucz: "usluga-katalog" }) : null],
+      ])) : null,
       sekcjaSzczegolow("przyczyna", "Jak sprawdzić przyczynę", h("p", null, "Ostatnie wpisy dziennika usługi pokaże w terminalu serwera polecenie:"), h("pre", { klasa: "blok-polecenia" }, "journalctl -u " + u.jednostka + " -n 50")),
     ],
     powiazane: [grupa ? { tekst: "Grupa pamięci usługi", adres: adresGrupy(t.serwer, grupa) } : null, { tekst: "Wszystkie usługi", adres: adresObszaru(t.serwer, "uslugi") },
@@ -7932,7 +8095,8 @@ function widokMaszyna(t) {
       : panelAkcji({ blokada: x.stan === "zatrzymana" ? "Maszyna jest już zatrzymana, więc nie ma czego zatrzymywać." : "Tej maszyny nie da się zatrzymać z tej strony: nie ma sesji, którą można zakończyć.", zamiast: x.stan === "zatrzymana" ? null : "Maszynę działającą bez sesji wyłącza ponowne uruchomienie usługi danaco-srodowiska." })),
     sekcje: [
       x.powod_podejrzenia ? sekcjaSzczegolow("zawieszenie", "Dlaczego podejrzewamy zawieszenie", h("p", null, x.powod_podejrzenia)) : null,
-      strefa ? sekcjaSzczegolow("strefa", "Strefa " + nazwaStrefy, faktySzczegolow([["Gniazda", liczba(strefa.gniazda, 0), OPISY.maszynyStrefa.gniazda], ["Wolne miejsce", Number.isFinite(strefa.wolne_gb) ? liczba(strefa.wolne_gb, 1) + " GB" : null, OPISY.maszynyStrefa.wolne], ["W kolejce", liczba(strefa.kolejka, 0), OPISY.maszynyStrefa.kolejka]])) : null,
+      strefa ? sekcjaSzczegolow("strefa", "Strefa " + nazwaStrefy, faktySzczegolow([["Gniazda", liczba(strefa.gniazda, 0), OPISY.maszynyStrefa.gniazda], ["Wolne miejsce", Number.isFinite(strefa.wolne_gb) ? liczba(strefa.wolne_gb, 1) + " GB" : null, OPISY.maszynyStrefa.wolne], ["W kolejce", liczba(strefa.kolejka, 0), OPISY.maszynyStrefa.kolejka],
+        ["Katalog strefy", sciezkaPoprawna(strefa.katalog) ? elementSciezki(t.serwer, strefa.katalog, { etykieta: "katalog strefy " + nazwaStrefy, klucz: "maszyna-strefa" }) : null, OPISY.maszynyStrefa.katalog]])) : null,
     ],
     powiazane: [{ tekst: "Wszystkie maszyny", adres: adresObszaru(t.serwer, "maszyny") }, ...alarmyElementu(t.serwer, ctx.st, (a) => a.obszar === "maszyna" && a.cel && a.cel.strefa === nazwaStrefy && String(a.cel.gniazdo) === gniazdo)],
   });
@@ -9733,10 +9897,11 @@ function widokPliki(t) {
   if (pl.klucz !== klucz) {
     if (pl.klucz && pl.klucz.split("|")[0] !== t.serwer) pl.komunikat = null;
     pl.zmianaNazwy = null; pl.usuwany = null; pl.nowy = null; pl.zastap = null; pl.przejdz = null;
-    pl.zaznaczone = new Set(); pl.usuwanieZaznaczonych = false; pl.szukanie = { wzor: "", trwa: false, wynik: null, blad: null };
+    pl.zaznaczone = new Set(); pl.usuwanieZaznaczonych = false; pl.szukanie = { wzor: "", trwa: false, wynik: null, blad: null }; pl.zbiorcza = null;
     if (pl.trwa !== klucz) pobierzListe(t.serwer, t.sciezka);
   }
   const d = pl.klucz === klucz ? pl.dane : null;
+  zaznaczPlikZAdresu(t, d, klucz);
   const tylkoOdczyt = !!(d && (d.kosz || d.kopia));
   const przejdz = () => {
     const cel = (pl.przejdz || "").trim();
@@ -9759,7 +9924,7 @@ function widokPliki(t) {
     h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: sz.trwa ? true : null, onclick: szukaj }, ikona("lupa"), sz.trwa ? "Szukam…" : "Szukaj"),
     sz.wynik || sz.blad ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.szukanie = { wzor: "", trwa: false, wynik: null, blad: null }; odswiezWidok(); } }, "Wyczyść wyniki") : null);
   const zaznaczone = d ? d.wpisy.filter((w) => pl.zaznaczone.has(w.nazwa)) : [];
-  const pasekZaznaczonych = zaznaczone.length ? h("div", { klasa: "rzad-przyciskow pasek-zaznaczonych", klucz: "zaznaczone", rola: "region", "aria-label": "Zaznaczone pliki" },
+  const pasekZaznaczonych = zaznaczone.length ? [h("div", { klasa: "rzad-przyciskow pasek-zaznaczonych", klucz: "zaznaczone", rola: "region", "aria-label": "Zaznaczone pliki" },
     h("strong", null, "Zaznaczono: " + zaznaczone.length),
     pl.usuwanieZaznaczonych && !tylkoOdczyt
       ? [h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null, onclick: () => usunZaznaczone(t.serwer, t.sciezka, zaznaczone.map((w) => w.nazwa)) }, pl.zajete ? "Usuwam…" : "Usuń zaznaczone (" + zaznaczone.length + ")"),
@@ -9769,8 +9934,10 @@ function widokPliki(t) {
         zaznaczone.length === 1 && mozeBycPrzywrocony(t, zaznaczone[0]) ? h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "przywroc-zaznaczonego", onclick: () => otworzPrzywracanie(t.serwer, polaczSciezke(t.sciezka, zaznaczone[0].nazwa), d.kopia) }, "Przywróć") : null,
         zaznaczone.some((w) => w.typ === "plik") ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzZaznaczone(t.serwer, t.sciezka, zaznaczone.filter((w) => w.typ === "plik").map((w) => w.nazwa)) }, "Pobierz zaznaczone") : null,
         tylkoOdczyt || !zaznaczone.some((w) => w.typ === "plik" || w.typ === "katalog") ? null : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => otworzUprawnienia(t.serwer, t.sciezka, zaznaczone.filter((w) => w.typ === "plik" || w.typ === "katalog").map((w) => w.nazwa)) }, "Uprawnienia zaznaczonych"),
-        tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = true; odswiezWidok(); } }, "Usuń zaznaczone"),
-        h("button", { type: "button", klasa: "link-akcji", onclick: () => { pl.zaznaczone = new Set(); odswiezWidok(); } }, "Odznacz")]) : null;
+        tylkoOdczyt ? null : przyciskiOperacjiZbiorczych(t),
+        tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = true; pl.zbiorcza = null; odswiezWidok(); } }, "Usuń zaznaczone"),
+        h("button", { type: "button", klasa: "link-akcji", onclick: () => { pl.zaznaczone = new Set(); pl.zbiorcza = null; odswiezWidok(); } }, "Odznacz")]),
+    pl.zbiorcza && !tylkoOdczyt && !pl.usuwanieZaznaczonych ? formularzOperacjiZbiorczej(t, zaznaczone.map((w) => w.nazwa)) : null] : null;
   const idzDo = h("div", { klasa: "rzad-przyciskow idz-do", klucz: "idz-do" },
     polePlikow("idz-do-pole", pl.przejdz === null ? t.sciezka : pl.przejdz, (v) => { pl.przejdz = v; }, przejdz, () => { pl.przejdz = null; odswiezWidok(); }, "Ścieżka katalogu"),
     h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: przejdz }, "Przejdź"));
@@ -9818,6 +9985,148 @@ function widokPliki(t) {
   const wynikiSzukania = sz.blad ? komunikat("krytyczne", sz.blad) : sz.wynik ? trescWynikowSzukania(t, sz.wynik) : null;
   const infoKosz = d && d.kopia ? infoKopia(t.serwer, d.kopia) : tylkoOdczyt ? komunikat("info", "To jest kosz, tylko do odczytu. Żeby coś zmienić, najpierw przywróć wpis.", h("p", null, h("a", { href: adresObszaru(t.serwer, "kosz") }, "Wróć do kosza"))) : null;
   return Object.assign(baza, { tresc: [h("div", { klasa: "blok", klucz: "eksplorator" }, pasek, infoKosz, idzDo, szukanie, nowy, kom, zastap, wys, wynikiSzukania || pasekZaznaczonych, wynikiSzukania ? null : strefa)] });
+}
+/* Plik wskazany w adresie (?plik=, np. z elementu ścieżki): zaznaczony i przewinięty do widoku raz na każde wejście w adres. */
+function zaznaczPlikZAdresu(t, d, klucz) {
+  const pl = app.pliki;
+  const nazwa = t.parametry && t.parametry.plik;
+  if (!d || !nazwa) return;
+  const znacznik = klucz + "|" + nazwa + "|" + app.nr;
+  if (pl.wskazany === znacznik) return;
+  pl.wskazany = znacznik;
+  if (d.wpisy.some((w) => w.nazwa === nazwa)) {
+    pl.zaznaczone = new Set([nazwa]);
+    pl.przewinDo = nazwa;
+  } else {
+    pl.zaznaczone = new Set();
+    pl.komunikat = { ok: false, tekst: "W tym katalogu nie ma " + nazwa + ". Plik mógł zostać przeniesiony albo usunięty." };
+  }
+}
+function przewinDoWskazanegoPliku(t) {
+  const pl = app.pliki;
+  if (!t || t.widok !== "pliki" || !pl.przewinDo) return;
+  const wiersz = Array.from(document.querySelectorAll(".tabela-plikow tr[data-klucz]")).find((w) => w.getAttribute("data-klucz") === "plik|" + pl.przewinDo);
+  if (!wiersz) return;
+  const nazwa = pl.przewinDo;
+  pl.przewinDo = null;
+  wiersz.scrollIntoView({ block: "center" });
+  const pole = wiersz.querySelector("input[type=checkbox]");
+  if (pole) pole.focus({ preventScroll: true });
+  oglos("Zaznaczono " + nazwa + ".");
+}
+
+/* Operacje na wielu zaznaczonych: kopiowanie i przenoszenie wpis po wpisie przez te same żądania co we Właściwościach (każdy wpis ma swój
+   wpis w dzienniku akcji usługi), pakowanie wszystkich do jednego archiwum ZIP. Przeniesienie wymaga drugiego potwierdzenia. */
+const OPERACJE_ZBIORCZE = {
+  kopiuj: { tytul: "Kopiuj zaznaczone", przycisk: "Kopiuj", trwa: "Kopiuję", zrobione: "Skopiowano" },
+  przenies: { tytul: "Przenieś zaznaczone", przycisk: "Przenieś", trwa: "Przenoszę", zrobione: "Przeniesiono" },
+  spakuj: { tytul: "Spakuj zaznaczone do ZIP", przycisk: "Spakuj", trwa: "Pakuję", zrobione: "Spakowano" },
+};
+const NAZWA_ARCHIWUM_KORZENIA = "archiwum";
+function przyciskiOperacjiZbiorczych(t) {
+  const pl = app.pliki;
+  return Object.entries(OPERACJE_ZBIORCZE).map(([rodzaj, op]) => h("button", {
+    type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "zbiorcza|" + rodzaj, "aria-expanded": pl.zbiorcza && pl.zbiorcza.rodzaj === rodzaj ? "true" : "false",
+    onclick: () => {
+      const nazwaKatalogu = t.sciezka === "/" ? NAZWA_ARCHIWUM_KORZENIA : t.sciezka.slice(t.sciezka.lastIndexOf("/") + 1);
+      pl.zbiorcza = pl.zbiorcza && pl.zbiorcza.rodzaj === rodzaj ? null : { rodzaj, katalog: t.sciezka, nazwa: nazwaKatalogu + ".zip", konflikt: "pomin", potwierdzenie: false, postep: null, konfliktArchiwum: null };
+      pl.usuwanieZaznaczonych = false;
+      odswiezWidok();
+    },
+  }, op.tytul + "…"));
+}
+function powodBlokadyZbiorczej(t, z) {
+  const katalog = z.katalog.trim();
+  if (!sciezkaPoprawna(katalog)) return "Podaj katalog docelowy jako ścieżkę bezwzględną, np. /danaco-nexus/danaco-projects.";
+  if (z.rodzaj === "przenies" && (katalog.replace(/(.)\/+$/, "$1")) === t.sciezka) return "Zaznaczone wpisy już są w tym katalogu. Wpisz inny katalog docelowy.";
+  if (z.rodzaj === "spakuj" && !parametrPoprawny("nazwa", z.nazwa.trim())) return "Podaj nazwę archiwum bez ukośnika.";
+  return null;
+}
+function formularzOperacjiZbiorczej(t, nazwy) {
+  const pl = app.pliki;
+  const z = pl.zbiorcza;
+  const op = OPERACJE_ZBIORCZE[z.rodzaj];
+  const liczbaWpisow = ilosc(nazwy.length, "wpis", "wpisy", "wpisów");
+  const powod = powodBlokadyZbiorczej(t, z);
+  const trwa = !!z.postep;
+  const docelowy = z.katalog.trim();
+  const anuluj = h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "zbiorcza|anuluj", disabled: trwa ? true : null, onclick: () => { pl.zbiorcza = null; odswiezWidok(); } }, "Anuluj");
+  if (trwa) {
+    return h("p", { klasa: "ladowanie pasek-zaznaczonych", rola: "status", klucz: "zbiorcza|postep" }, h("span", { klasa: "kreci" }),
+      op.trwa + (z.postep.razem > 1 ? " " + z.postep.numer + " z " + z.postep.razem : "") + "…");
+  }
+  if (z.potwierdzenie) {
+    return h("div", { klasa: "rzad-przyciskow pasek-zaznaczonych", klucz: "zbiorcza|potwierdzenie", rola: "group", "aria-label": "Potwierdzenie przeniesienia" },
+      h("p", { rola: "alert" }, "Przeniesiesz " + liczbaWpisow + " z katalogu " + t.sciezka + " do " + docelowy + ". Znikną z obecnego katalogu."),
+      h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", klucz: "zbiorcza|potwierdz", onclick: () => wykonajOperacjeZbiorcza(t, nazwy) }, "Tak, przenieś (" + nazwy.length + ")"),
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "zbiorcza|wroc", onclick: () => { z.potwierdzenie = false; odswiezWidok(); } }, "Wróć"));
+  }
+  const zatwierdz = () => {
+    if (powod) return;
+    if (z.rodzaj === "przenies") { z.potwierdzenie = true; odswiezWidok(); return; }
+    wykonajOperacjeZbiorcza(t, nazwy);
+  };
+  const konfliktArchiwum = z.konfliktArchiwum ? h("p", { klasa: "rzad-przyciskow", klucz: "zbiorcza|konflikt" },
+    h("span", null, "W katalogu " + docelowy + " jest już " + z.konfliktArchiwum.cel.slice(z.konfliktArchiwum.cel.lastIndexOf("/") + 1) + "."),
+    h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "zbiorcza|nowa-nazwa", onclick: () => wykonajOperacjeZbiorcza(t, nazwy, "nowa-nazwa") }, "Zapisz jako " + z.konfliktArchiwum.proponowana)) : null;
+  return h("form", { klasa: "formularz-zarzadzania pasek-zaznaczonych", klucz: "zbiorcza|" + z.rodzaj, novalidate: true, autocomplete: "off", "aria-label": op.tytul, onsubmit: (e) => { e.preventDefault(); zatwierdz(); } },
+    poleTekstowe({ klucz: "zbiorcza-katalog", etykieta: z.rodzaj === "spakuj" ? "Katalog archiwum" : "Katalog docelowy", wartosc: z.katalog, maks: MAKS_DLUGOSC_SCIEZKI,
+      zmiana: (v) => { z.katalog = v; z.konfliktArchiwum = null; odswiezWidok(); } }),
+    z.rodzaj === "spakuj"
+      ? poleTekstowe({ klucz: "zbiorcza-nazwa", etykieta: "Nazwa archiwum", wartosc: z.nazwa, maks: MAKS_DLUGOSC_NAZWY_PLIKU, zmiana: (v) => { z.nazwa = v; z.konfliktArchiwum = null; odswiezWidok(); } })
+      : poleWyboru({ klucz: "zbiorcza-konflikt", etykieta: "Gdy nazwa jest zajęta", wartosc: z.konflikt, opcje: [["pomin", "Pomiń ten wpis"], ["nowa-nazwa", "Zapisz pod nową nazwą"]], zmiana: (v) => { z.konflikt = v; odswiezWidok(); } }),
+    h("div", { klasa: "rzad-przyciskow", klucz: "zbiorcza|przyciski" },
+      h("button", { type: "submit", klasa: "przycisk przycisk-maly", klucz: "zbiorcza|wykonaj", "aria-disabled": powod ? "true" : null, opis: powod || null }, op.przycisk + " (" + nazwy.length + ")"),
+      anuluj),
+    powod && docelowy ? h("p", { klasa: "przyciszone", klucz: "zbiorcza|powod" }, powod) : null,
+    konfliktArchiwum);
+}
+async function wykonajOperacjeZbiorcza(t, nazwy, konfliktArchiwum) {
+  const pl = app.pliki;
+  const z = pl.zbiorcza;
+  if (!z || z.postep || pl.zajete || powodBlokadyZbiorczej(t, z)) return;
+  const op = OPERACJE_ZBIORCZE[z.rodzaj];
+  const katalog = z.katalog.trim().replace(/(.)\/+$/, "$1");
+  pl.zajete = "zbiorcza";
+  pl.komunikat = null;
+  z.potwierdzenie = false;
+  if (z.rodzaj === "spakuj") {
+    z.postep = { numer: 1, razem: 1 };
+    odswiezWidok();
+    const w = await zapytaniePlikow("/api/pliki/spakuj", { serwer: t.serwer, sciezka: t.sciezka, nazwy, katalog, nazwa: z.nazwa.trim(), konflikt: konfliktArchiwum || "zapytaj" }, CZAS_PAKOWANIA_MS);
+    pl.zajete = null;
+    z.postep = null;
+    if (w.ok && w.dane.status === "konflikt") {
+      z.konfliktArchiwum = { cel: w.dane.cel, proponowana: w.dane.proponowana_nazwa };
+    } else {
+      pl.zbiorcza = null;
+      pl.komunikat = w.ok
+        ? { ok: true, tekst: "Spakowano " + ilosc(nazwy.length, "wpis", "wpisy", "wpisów") + " do " + w.dane.cel + " (" + bajty(w.dane.rozmiar_b) + ")." }
+        : { ok: false, tekst: w.blad || "Nie udało się spakować zaznaczonych wpisów." };
+      if (w.ok) { pl.zaznaczone = new Set(); odswiezListe(); }
+    }
+    odswiezWidok();
+    return;
+  }
+  const nieudane = [];
+  const pominiete = [];
+  for (const [i, nazwa] of nazwy.entries()) {
+    z.postep = { numer: i + 1, razem: nazwy.length };
+    odswiezWidok();
+    const w = await zapytaniePlikow("/api/pliki/" + z.rodzaj, { serwer: t.serwer, sciezka: polaczSciezke(t.sciezka, nazwa), katalog, konflikt: z.konflikt === "nowa-nazwa" ? "nowa-nazwa" : "zapytaj" }, CZAS_KOPIOWANIA_MS);
+    if (!w.ok) nieudane.push(nazwa + ": " + (w.blad || "nie udało się"));
+    else if (w.dane.status === "konflikt") pominiete.push(nazwa);
+  }
+  pl.zajete = null;
+  if (pl.zbiorcza === z) pl.zbiorcza = null;
+  pl.zaznaczone = new Set();
+  const udane = nazwy.length - nieudane.length - pominiete.length;
+  const czesci = [op.zrobione + " do " + katalog + ": " + udane + " z " + nazwy.length + "."];
+  if (pominiete.length) czesci.push("Pominięto, bo nazwa jest zajęta: " + pominiete.join(", ") + ".");
+  if (nieudane.length) czesci.push("Nie udało się: " + nieudane.join("; ") + ".");
+  pl.komunikat = { ok: !nieudane.length && !pominiete.length, tekst: czesci.join(" ") };
+  odswiezListe();
+  odswiezWidok();
 }
 async function szukajPlikow(serwer, sciezka) {
   const sz = app.pliki.szukanie;
@@ -10353,7 +10662,7 @@ const TERMINAL_SKROTY = [
 ];
 const TERMINALE = { pakiet: null, mapa: new Map(), otwarte: {} };
 
-function adresTerminala(n) { return adresSerwera(n) + "/terminal"; }
+function adresTerminala(n, parametry) { return zParametrami(adresSerwera(n) + "/terminal", parametry); }
 
 function zaladujPakietTerminala() {
   if (window.DanacoTerminal) return Promise.resolve(true);
@@ -10388,9 +10697,9 @@ function terminalZapamietaj() {
   } catch (_) { /* bez pamięci karty terminal nie wróci po odświeżeniu strony */ }
 }
 
-function nowyTerminal(serwer, zapamietany) {
+function nowyTerminal(serwer, zapamietany, katalog) {
   return {
-    serwer, id: zapamietany || null, stan: "start", komunikat: null, pakiet: null, instancja: null, polaczony: false, odtwarzanie: !!zapamietany,
+    serwer, id: zapamietany || null, katalog: zapamietany ? null : (katalog || null), stan: "start", komunikat: null, pakiet: null, instancja: null, polaczony: false, odtwarzanie: !!zapamietany,
     wyslane: 0, odebrane: 0, oczekujace: new Uint8Array(0), zsynchronizowany: false, wstrzymany: 0, wysylanie: false, kontroler: null, zakonczony: false, usuniety: false, czasRozmiaru: 0,
   };
 }
@@ -10444,7 +10753,7 @@ function przygotujTerminal(t) {
   if (!t || t.widok !== "terminal" || !terminalDostepny()) return;
   let ts = terminalSerwera(t.serwer);
   if (!ts) {
-    ts = nowyTerminal(t.serwer, terminalPamiec()[t.serwer]);
+    ts = nowyTerminal(t.serwer, terminalPamiec()[t.serwer], t.parametry && t.parametry.katalog);
     TERMINALE.mapa.set(t.serwer, ts);
   }
   if (ts.pakiet === null) {
@@ -10460,11 +10769,16 @@ async function terminalPolacz(ts) {
     ts.stan = "laczenie";
     ts.komunikat = null;
     const rozmiar = ts.instancja.rozmiar();
-    const r = await zadanieJson(app.adres, "/api/terminal/otworz", { metoda: "POST", cialo: { serwer: ts.serwer, kolumny: rozmiar.kolumny, wiersze: rozmiar.wiersze }, limit: CZAS.limitAkcja });
+    const cialo = Object.assign({ serwer: ts.serwer, kolumny: rozmiar.kolumny, wiersze: rozmiar.wiersze }, ts.katalog ? { katalog: ts.katalog } : {});
+    const r = await zadanieJson(app.adres, "/api/terminal/otworz", { metoda: "POST", cialo, limit: CZAS.limitAkcja });
     if (ts.usuniety) return;
     if (r.siec && r.dane && r.dane.ok === true && typeof r.dane.id === "string") {
-      Object.assign(ts, { id: r.dane.id, wyslane: 0, odebrane: 0, limity: r.dane });
+      Object.assign(ts, { id: r.dane.id, wyslane: 0, odebrane: 0, limity: r.dane, katalog: sciezkaPoprawna(r.dane.katalog) ? r.dane.katalog : null });
       terminalZapamietaj();
+      // Odnośnik jest zużyty: usługa zwraca ścieżkę rzeczywistą (inną przy dowiązaniu), a po odświeżeniu strony parametr wziąłby
+      // przywróconą powłokę za terminal w innym katalogu.
+      const t = app.trasa;
+      if (cialo.katalog && t && t.widok === "terminal" && t.serwer === ts.serwer && t.parametry && t.parametry.katalog === cialo.katalog) zmienParametryAdresu({ katalog: null });
     } else if (r.siec && r.dane && r.dane.kod === "sesja-wygasla") {
       wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]);
       return;
@@ -10708,6 +11022,24 @@ function terminalNowy(serwer) {
   if (ts) terminalZwolnij(ts);
   odswiezWidok();
 }
+/* Odnośnik „Otwórz w terminalu” (?katalog=), gdy terminal serwera już działa: zamiast wpisywać cokolwiek do działającego programu strona
+   proponuje wstawienie polecenia cd (bez Entera) albo nowy terminal w tym katalogu. */
+function terminalInnyKatalog(t, ts) {
+  const katalog = t.parametry && t.parametry.katalog;
+  if (!katalog || katalog === ts.katalog || !ts.id || ts.zakonczony) return null;
+  const cytat = terminalCytuj(katalog);
+  return komunikat("info", "Terminal tego serwera już działa" + (ts.katalog ? " w katalogu " + ts.katalog : "") + ". Odnośnik prowadzi do katalogu " + katalog + ".",
+    h("p", { klasa: "rzad-przyciskow", klucz: "terminal|inny-katalog" },
+      cytat ? h("button", { type: "button", klasa: "przycisk przycisk-maly", disabled: terminalDziala(ts) ? null : true, opis: "Wstawia do terminala polecenie przejścia do katalogu. Uruchomisz je klawiszem Enter.",
+        onclick: () => { zmienParametryAdresu({ katalog: null }); terminalWstaw(ts, "cd -- " + cytat); odswiezWidok(); } }, "Wstaw polecenie cd") : null,
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", opis: "Kończy obecną powłokę razem z jej programami i otwiera nową w katalogu " + katalog + ".",
+        onclick: () => terminalOtworzWKatalogu(ts) }, "Zamknij obecny i otwórz w tym katalogu"),
+      h("button", { type: "button", klasa: "link-akcji", onclick: () => { zmienParametryAdresu({ katalog: null }); odswiezWidok(); } }, "Zostań w obecnym")));
+}
+async function terminalOtworzWKatalogu(ts) {
+  if (ts.id && !ts.zakonczony) await zadanieJson(app.adres, "/api/terminal/zamknij", { metoda: "POST", cialo: { id: ts.id }, limit: CZAS.limitStan });
+  terminalNowy(ts.serwer);
+}
 function terminalPoWylogowaniu() {
   for (const ts of Array.from(TERMINALE.mapa.values())) terminalZwolnij(ts);
   try { window.sessionStorage.removeItem(KLUCZ_PAMIECI_TERMINALI); } catch (_) { /* brak pamięci karty */ }
@@ -10870,12 +11202,18 @@ function widokTerminal(t) {
   const [poziom, tekstStanu] = terminalPoziomStanu(ts);
   const zakonczony = ts.stan === "zamkniety" || ts.stan === "blad" || ts.stan === "przejety";
   const pasek = h("div", { klasa: "terminal-pasek", klucz: "terminal-pasek" },
-    h("div", { klasa: "terminal-stan", klucz: "terminal-stan", rola: "status" }, plakietka(poziom, tekstStanu, null), ts.komunikat ? h("span", { klasa: "terminal-komunikat" }, ts.komunikat) : null),
+    h("div", { klasa: "terminal-stan", klucz: "terminal-stan", rola: "status" }, plakietka(poziom, tekstStanu, null), ts.komunikat ? h("span", { klasa: "terminal-komunikat" }, ts.komunikat) : null,
+      ts.katalog && ts.id ? h("span", { klasa: "terminal-komunikat", klucz: "terminal-katalog" }, "Katalog startowy: " + ts.katalog) : null),
     h("div", { klasa: "rzad-przyciskow", klucz: "terminal-przyciski" },
       h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: ts.instancja ? null : true, opis: "Kopiuje do schowka tekst zaznaczony w terminalu (Ctrl+Shift+C).", onclick: () => terminalKopiuj(ts) }, "Kopiuj"),
       h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: terminalDziala(ts) ? null : true, opis: "Wkleja do terminala tekst ze schowka (Ctrl+Shift+V).", onclick: () => terminalWklej(ts) }, "Wklej"),
       zakonczony
         ? h("button", { type: "button", klasa: "przycisk przycisk-maly", opis: "Otwiera nową powłokę na tym serwerze.", onclick: () => terminalNowy(t.serwer) }, "Otwórz nowy terminal")
+        : null,
+      zakonczony && t.parametry && t.parametry.katalog
+        ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", opis: "Otwiera nową powłokę w katalogu domowym konta zamiast w katalogu z odnośnika.", onclick: () => { zmienParametryAdresu({ katalog: null }); terminalNowy(t.serwer); } }, "Otwórz w katalogu domowym")
+        : null,
+      zakonczony ? null
         : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: ts.id ? null : true, opis: "Kończy powłokę i wszystkie procesy uruchomione w tym terminalu.", onclick: () => terminalZamknijNaZyczenie(ts) }, "Zamknij terminal")));
   const klawisze = h("div", { klasa: "terminal-klawisze", klucz: "terminal-klawisze", rola: "group", "aria-label": "Klawisze pomocnicze" }, TERMINAL_KLAWISZE.map(([nazwa, kod, opis]) => h("button", {
     type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "klawisz|" + nazwa, disabled: terminalDziala(ts) ? null : true, opis,
@@ -10886,7 +11224,7 @@ function widokTerminal(t) {
     : h("p", { klasa: "ladowanie", rola: "status", klucz: "terminal-laduje" }, h("span", { klasa: "kreci" }), "Wczytuję terminal…");
   return Object.assign(baza, {
     tresc: [h("div", { klasa: "terminal-uklad", klucz: "terminal-uklad" },
-      h("div", { klasa: "terminal-glowne", klucz: "terminal-glowne" }, pasek, gospodarz, klawisze),
+      h("div", { klasa: "terminal-glowne", klucz: "terminal-glowne" }, terminalInnyKatalog(t, ts), pasek, gospodarz, klawisze),
       terminalSamouczek(ts, st))],
   });
 }
@@ -11130,7 +11468,9 @@ async function kopiujDoSchowka(tekst) {
   if (udane) return true;
   const pole = h("textarea", { klasa: "wl-schowek", readonly: true, "aria-hidden": "true", tabindex: "-1" });
   pole.value = tekst;
-  oknoWlasciwosci.appendChild(pole);
+  // Otwarte okno modalne blokuje resztę strony, więc pole zapasowe musi leżeć w nim; poza oknem (np. element ścieżki) wystarcza strona.
+  (oknoWlasciwosci.open ? oknoWlasciwosci : document.body).appendChild(pole);
+  const fokus = document.activeElement;
   pole.select();
   try {
     udane = document.execCommand("copy");
@@ -11138,6 +11478,7 @@ async function kopiujDoSchowka(tekst) {
     udane = false;
   }
   pole.remove();
+  if (fokus && fokus !== document.body && typeof fokus.focus === "function") fokus.focus({ preventScroll: true });
   return udane;
 }
 async function kopiujWl(klucz, tekst) {
@@ -13559,6 +13900,7 @@ function rysujWidok(o) {
   ustawFokusPoLiscie();
   zamontujEdytor(t);
   zamontujTerminal(t);
+  przewinDoWskazanegoPliku(t);
   pobierzDziennikGdyPotrzebny(t);
   pobierzSzczegolyStronGdyPotrzebne(t);
   pobierzDostepGdyPotrzebny(t);
