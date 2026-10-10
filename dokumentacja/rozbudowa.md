@@ -891,3 +891,31 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   `pobierzSesjeClaude(t)` w `rysujWidok`, gałąź UUID w `widokSesja`, wpisy w `NAZWY_AKCJI`, `OPISY.sesjeClaude`; korzysta z ogólnych
   `tabelaStopniowa`, `filtry`, `przyciskAkcji`, `otworzOknoAkcji`, `przyciskKopiuj`, `pobierzOdczytZarzadzania`. Testy: `test_sesje_claude.py`,
   `test_sesje_claude_przegladarka.py` z `przegladarka/sesje-claude.cjs` i atrapą `stub-sesje.cjs`. Limit rozmiaru strony w teście podniesiony z 1,6 do 1,65 MB (strona ze stanem próbnym: 1,602 MB, funkcja dodaje ok. 35 KB).
+- 10.10.2026, okno „Ustawienia asystenta” (gałąź `funkcja-ustawienia-asystenta` od `main` bc24e11, niewydana; plan wykonawczy rozdz. 15, etap 20).
+  (1) Usługa: `asystent_ustawienia.py` — plik ustawień właściciela `dane/asystent/ustawienia-asystenta.json` (root 0600, zapis atomowy, walidacja
+  typów i zakresów, uszkodzony plik → wartości domyślne i ostrzeżenie), instrukcja z historią 20 wersji i zapisem tylko przy zgodnej wersji
+  (skrót treści; dwa okna nie nadpiszą sobie zmian); `asystent_rozmowy.py` — usuwanie sesji Code CLI rozmowy (transkrypt, `session-env`,
+  `file-history`, `todos`; bez kosza, bo transkrypt ma niezamaskowane wyniki poleceń; dowiązanie w ścieżce przerywa usuwanie wpisu); limit
+  i retencja rozmów z ustawień, zapominanie nadmiaru przy zapisie (z sesją i załącznikami), nigdy rozmowy z trwającą odpowiedzią; „usuń wszystkie”
+  sprząta też osierocone sesje w katalogu CLI, ale pomija sesję rozmowy założonej w trakcie sprzątania (wyścig znaleziony w przeglądzie, test); pamięć modelu
+  (`cleanupPeriodDays`) składana przy każdym pytaniu do pliku `--settings` w katalogu roboczym; tempo z ustawień dla Google i Piper
+  (`--length_scale`); głos domyślny z ustawień przed `glos_domyslny` usługi. API pod `/api/asystent/ustawienia`, `/rozmowy`, `/rozmowy/usun`,
+  `/instrukcja`, `/instrukcja/wersja`, `/instrukcja/przywroc` z tą samą ochroną co inne akcje zmieniające (źródło strony, sesja z aktywnością,
+  wpis w dzienniku akcji; instrukcja w dzienniku tylko jako skróty i rozmiar). Usuwanie idzie przez `POST …/usun` (jak reszta akcji usługi,
+  która nie obsługuje metody DELETE). (2) Strona: okno w bloku `.ustawienia-asystenta-*` (każdy selektor jedną regułą, bez zapytań o szerokość,
+  bez `!important`, kolory ze zmiennych motywu) i blok skryptu `ustawieniaAsystenta*`; czytanie odpowiedzi tekstowych (mówca bez faz rozmowy
+  głosowej, Esc przerywa samo czytanie), koniec rozmowy po N minutach słuchania bez mowy, wypełniacz i samoczynny pasek na wierzchu zależne od
+  ustawień, powrót do ostatniej rozmowy wyłączalny, mikrofon (próg mowy w pięciu stopniach, 3 = dotychczasowe 0,018; cisza 0,6–3 s, domyślnie
+  1,4 s; `deviceId` jako `ideal`, więc odłączony mikrofon nie blokuje rozmowy) w `localStorage`. (3) Punkty styku do przeniesienia w etapie 16
+  (moduł „ustawienia-asystenta”): wpis `<dialog id="ustawienia-asystenta">`, symbol `i-ustawienia`, pozycja menu „+” paska (`asystBudujPlus`),
+  pozycja tematu Narzędzia (`modelNawigacji`) z polem `akcja` obsługiwanym w `linkPanelu`, wywołania `ustawieniaAsystentaUruchom`
+  (`asystUruchom`) i `ustawieniaAsystentaZamknij` (`asystPoZmianieSesji`), odczyty `ustawieniaAsystentaWartosc` (tempo w `asystPobierzMowe`,
+  wypełniacz i koniec po ciszy w `asystKlatkaGlosu`, pasek w `asystSesjaMediow`, pamięć w `asystPrzywrocRozmowe`), `ustawieniaAsystentaMikrofon`
+  (`asystKlatkaGlosu`), `ustawieniaAsystentaAudio` (oba `getUserMedia`) i `ustawieniaAsystentaCzytajTekst` (`asystWyslij`); blok woła z asystenta
+  `asystZadanie`, `asystWczytajGlosy`, `asystWybranyGlos`, `asystZapamietajGlos`, `asystRysujWyborGlosu`, `asystZapamietajRozmowe`,
+  `asystWiadomoscZHistorii`, `asystRysujRozmowe`, `asystRysujZalaczniki`, `asystPrzerwijMowe`, `asystZakonczRozmoweGlosowa` i `asystZmienWidok`.
+  (4) Testy: `test_asystent_ustawienia.py`, `test_asystent_ustawienia_api.py` (45 testów) i `testy/przegladarka/asystent-ustawienia.cjs`
+  (okno z menu i z Narzędzi, zakładki z klawiatury, Esc, 400 px, axe; tempo w żądaniu mowy i czytanie odpowiedzi tekstowej; lista, otwarcie,
+  usunięcie pojedynczej i wszystkich z potwierdzeniem; instrukcja z odmową, konfliktem wersji, historią i domyślną; mikrofon w `localStorage`)
+  oraz uzupełniona luka: blok kodu w odpowiedzi (`asystMarkdown`) jako `pre > code`. Limit rozmiaru strony w teście podniesiony z 1,6 do
+  1,7 MB (strona z pełnym stanem próbnym ok. 1,63 MB), asystent w testach równoległych w 4 procesach zamiast 3.

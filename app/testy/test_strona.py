@@ -18,7 +18,7 @@ from .stan_probny import stan_zbiorczy
 
 SZABLON = Path(__file__).resolve().parents[1] / "szablon" / "index.html"
 ZASOBY = SZABLON.parent / "zasoby"
-LIMIT_ROZMIARU_B = 1_650_000
+LIMIT_ROZMIARU_B = 1_700_000
 STAN_PROBNY = {
     "wersja_kontraktu": 1,
     "wygenerowano": "2026-10-03T15:00:00Z",

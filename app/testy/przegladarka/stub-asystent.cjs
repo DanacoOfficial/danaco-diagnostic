@@ -4,6 +4,8 @@
 // nie widziały asystenta), bez-mowy; scenariusz.asystent_mowa: blad; scenariusz.asystent_dlugosc_mowy_ms: długość dźwięku jednego zdania (domyślnie 200);
 // scenariusz.asystent_rozpoznawanie: wolne (rozpoznawanie odpowiada po 3 s); scenariusz.asystent_plik: za-duzy (odmowa 413); scenariusz.asystent_glosy: brak.
 // Historia rozmów jak w usłudze: pytanie i zakończona odpowiedź (`koniec` albo `blad`) trafiają do licznik.asystent.historia, a GET /api/asystent/rozmowa ją oddaje.
+// Okno ustawień: GET/POST /api/asystent/ustawienia (zapisy w licznik.asystent.zapisyUstawien), lista i usuwanie rozmów (scenariusz.asystent_rozmowy: kilka — trzy
+// zapisane rozmowy, jedna z trwającą odpowiedzią), instrukcja z historią wersji (odmowa 422 bez znacznika, 409 przy starej wersji); tempo żądań mowy w licznik.asystent.tempoMowy.
 // Krótki poprawny plik WAV (mono, 8 kHz, 16 bitów) z ciszą, żeby przeglądarka go odtworzyła i zakończyła zdarzeniem „ended”.
 function cisza(ms) {
   const probki = Math.round(8 * ms);
@@ -19,18 +21,142 @@ const GLOSY_PROBNE = [
   { id: "lokalny:pl_PL-gosia-medium", nazwa: "Gosia (lokalny)" },
 ];
 
+const USTAWIENIA_DOMYSLNE = {
+  pamietaj_rozmowy: true, retencja_dni: 30, maks_rozmow: 8, pamiec_modelu_dni: 30, glos: "", tempo: 1, czytaj_odpowiedzi: false, wypelniacz: true, koniec_po_ciszy_min: 0, pasek_na_wierzchu_automatycznie: true,
+};
+const ZAKRESY = { retencja_dni: [1, 365], maks_rozmow: [1, 50], pamiec_modelu_dni: [1, 365], koniec_po_ciszy_min: [0, 120], tempo: [0.75, 1.5] };
+const ZNACZNIK = "__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__";
+const POLA = ["{konto}", "{serwery}", "{plik_stanu}", "{lista_napraw}"];
+const INSTRUKCJA_DOMYSLNA = "Jesteś asystentem diagnostyki.\n" + ZNACZNIK + "\nKonto {konto}. {serwery}\nStan: {plik_stanu}\n{lista_napraw}\n";
+
 function nowyLicznik() {
-  return { zapytania: [], zatrzymano: 0, przerwano: 0, rozpoznane: [], mowa: [], stan: 0, glosy: 0, pliki: [], historia: {}, odczytyRozmow: [] };
+  return {
+    zapytania: [], zatrzymano: 0, przerwano: 0, rozpoznane: [], mowa: [], tempoMowy: [], stan: 0, glosy: 0, pliki: [], historia: {}, odczytyRozmow: [], zmiany: {},
+    ustawienia: Object.assign({}, USTAWIENIA_DOMYSLNE), zapisyUstawien: [], usunieteRozmowy: [], instrukcja: { tekst: INSTRUKCJA_DOMYSLNA, numer: 0, wersje: [] }, zapisyInstrukcji: [],
+  };
+}
+// Trzy zapisane rozmowy (od najstarszej); ostatnia ma trwającą odpowiedź, więc usługa odmawia jej usunięcia.
+function wczytajRozmowy(l) {
+  const teraz = Date.now() / 1000;
+  const rozmowy = [["1111111111111111", "Dlaczego Caddy się restartuje?", 7200], ["2222222222222222", "Ile miejsca zostało na dysku?", 3600], ["3333333333333333", "Sprawdź kopie zapasowe", 60]];
+  for (const [id, pytanie, wiek] of rozmowy) {
+    l.historia[id] = [{ rola: "uzytkownik", tekst: pytanie, zalaczniki: [] }, { rola: "asystent", tekst: "Odpowiedź na: " + pytanie, wtracenia: [], kroki: [], propozycje: [], blad: null, kod: null }];
+    l.zmiany[id] = teraz - wiek;
+  }
+  l.aktywnaRozmowa = "3333333333333333";
+}
+function wersjaInstrukcji(l) {
+  return "w" + String(l.instrukcja.numer).padStart(15, "0");
+}
+function odczytInstrukcji(l) {
+  return {
+    ok: true, tekst: l.instrukcja.tekst, wersja: wersjaInstrukcji(l), domyslna: l.instrukcja.tekst === INSTRUKCJA_DOMYSLNA, zmieniona: l.instrukcja.numer ? "2026-10-10T08:00:00Z" : null,
+    wersje: l.instrukcja.wersje.map((w) => ({ id: w.id, zapisana: w.zapisana, znakow: w.tekst.length, domyslna: w.tekst === INSTRUKCJA_DOMYSLNA })), limit_znakow: 24000, znacznik: ZNACZNIK, pola: POLA,
+  };
+}
+// Zapis instrukcji jak w usłudze: zgodność wersji, walidacja znacznika i pól, poprzednia treść na początek historii.
+function zapiszInstrukcje(zadanie, wynik, odpowiedz, l, tekst, wersja, rodzaj) {
+  l.zapisyInstrukcji.push({ rodzaj, tekst, wersja });
+  if (wersja !== wersjaInstrukcji(l)) {
+    odpowiedz(zadanie, wynik, 409, { ok: false, kod: "instrukcja-zmieniona", komunikat: "Instrukcję zmieniono w międzyczasie (w innym oknie albo na serwerze). Wczytaj ją ponownie i nanieś zmiany jeszcze raz." });
+    return;
+  }
+  const bledy = [];
+  if (typeof tekst !== "string" || !tekst.trim()) bledy.push("nie może być pusta");
+  else {
+    if (tekst.split(ZNACZNIK).length !== 2) bledy.push("musi mieć dokładnie jeden znacznik " + ZNACZNIK);
+    const brak = POLA.filter((x) => !tekst.includes(x));
+    if (brak.length) bledy.push("brakuje pól: " + brak.join(", "));
+  }
+  if (bledy.length) {
+    odpowiedz(zadanie, wynik, 422, { ok: false, kod: "instrukcja-niepoprawna", komunikat: "Instrukcja " + bledy.join("; ") + ".", bledy });
+    return;
+  }
+  if (tekst !== l.instrukcja.tekst) {
+    l.instrukcja.wersje.unshift({ id: "20261010T0" + String(l.instrukcja.numer).padStart(5, "0") + "000000Z-0123456789ab", zapisana: "2026-10-10T07:0" + (l.instrukcja.numer % 10) + ":00Z", tekst: l.instrukcja.tekst });
+    l.instrukcja.tekst = tekst;
+    l.instrukcja.numer += 1;
+  }
+  odpowiedz(zadanie, wynik, 200, odczytInstrukcji(l));
+}
+function wersjaZHistorii(l, id) {
+  return id === "domyslna" ? { tekst: INSTRUKCJA_DOMYSLNA } : l.instrukcja.wersje.find((x) => x.id === id);
+}
+function bladUstawien(zmiany) {
+  return !zmiany || typeof zmiany !== "object" || Object.entries(zmiany).some(([k, v]) => !(k in USTAWIENIA_DOMYSLNE) || typeof v !== typeof USTAWIENIA_DOMYSLNE[k] || (ZAKRESY[k] && (v < ZAKRESY[k][0] || v > ZAKRESY[k][1])));
+}
+function listaRozmow(l) {
+  return Object.keys(l.historia).sort((a, b) => (l.zmiany[b] || 0) - (l.zmiany[a] || 0)).map((id) => {
+    const pytanie = l.historia[id].find((x) => x.rola === "uzytkownik");
+    return { id, zmieniona: l.zmiany[id] || Date.now() / 1000, pierwsze_pytanie: pytanie ? pytanie.tekst : "", wiadomosci: l.historia[id].length, aktywna: l.aktywnaRozmowa === id };
+  });
+}
+function usunRozmowy(zadanie, wynik, odpowiedz, l, cialo) {
+  const id = cialo && cialo.id;
+  const wszystkie = !!(cialo && cialo.wszystkie === true);
+  l.usunieteRozmowy.push(wszystkie ? "wszystkie" : id);
+  if (l.aktywnaRozmowa && (wszystkie || id === l.aktywnaRozmowa)) {
+    odpowiedz(zadanie, wynik, 409, { ok: false, kod: "rozmowa-trwa", komunikat: "Asystent odpowiada teraz w tej rozmowie. Zatrzymaj odpowiedź albo poczekaj, aż się skończy, i usuń rozmowę ponownie." });
+    return;
+  }
+  if (wszystkie) {
+    const liczba = Object.keys(l.historia).length;
+    l.historia = {};
+    odpowiedz(zadanie, wynik, 200, { ok: true, usuniete: liczba });
+    return;
+  }
+  if (!Object.prototype.hasOwnProperty.call(l.historia, id)) {
+    odpowiedz(zadanie, wynik, 404, { ok: false, kod: "rozmowa-nieznana", komunikat: "Tej rozmowy już nie ma na serwerze. Odśwież listę rozmów." });
+    return;
+  }
+  delete l.historia[id];
+  odpowiedz(zadanie, wynik, 200, { ok: true, usuniete: 1 });
+}
+// Trasy okna ustawień asystenta; zwraca true, gdy żądanie zostało obsłużone.
+function obsluzUstawienia(zadanie, wynik, sciezka, cialo, odpowiedz, l) {
+  const post = zadanie.method === "POST";
+  if (sciezka === "/api/asystent/ustawienia" && post) {
+    const zmiany = cialo && cialo.ustawienia;
+    l.zapisyUstawien.push(zmiany);
+    if (bladUstawien(zmiany)) {
+      odpowiedz(zadanie, wynik, 400, { ok: false, kod: "zle-zadanie", komunikat: "Ustawienie ma niepoprawną wartość." });
+      return true;
+    }
+    Object.assign(l.ustawienia, zmiany);
+    odpowiedz(zadanie, wynik, 200, { ok: true, ustawienia: l.ustawienia, zmienione: Object.keys(zmiany) });
+  } else if (sciezka === "/api/asystent/ustawienia") {
+    odpowiedz(zadanie, wynik, 200, {
+      ok: true, ustawienia: l.ustawienia, domyslne: USTAWIENIA_DOMYSLNE, zakresy: Object.fromEntries(Object.entries(ZAKRESY).map(([k, [od, doo]]) => [k, { min: od, max: doo }])),
+      model: { model: "claude-opus-5-5", wysilek: "high", limit_czasu_s: 900, maks_krokow: 60, konto: "admin" },
+    });
+  } else if (sciezka === "/api/asystent/rozmowy") {
+    odpowiedz(zadanie, wynik, 200, { ok: true, rozmowy: listaRozmow(l) });
+  } else if (sciezka === "/api/asystent/rozmowy/usun") {
+    usunRozmowy(zadanie, wynik, odpowiedz, l, cialo);
+  } else if (sciezka === "/api/asystent/instrukcja" && post) {
+    zapiszInstrukcje(zadanie, wynik, odpowiedz, l, cialo && cialo.tekst, cialo && cialo.wersja, "zapis");
+  } else if (sciezka === "/api/asystent/instrukcja") {
+    odpowiedz(zadanie, wynik, 200, odczytInstrukcji(l));
+  } else if (sciezka === "/api/asystent/instrukcja/wersja" || sciezka === "/api/asystent/instrukcja/przywroc") {
+    const id = sciezka.endsWith("wersja") ? new URL(zadanie.url, "http://x").searchParams.get("id") : cialo && cialo.id;
+    const w = wersjaZHistorii(l, id);
+    if (!w) odpowiedz(zadanie, wynik, 404, { ok: false, kod: "wersja-nieznana", komunikat: "Tej wersji instrukcji już nie ma. Odśwież listę wersji." });
+    else if (sciezka.endsWith("wersja")) odpowiedz(zadanie, wynik, 200, { ok: true, id, tekst: w.tekst });
+    else zapiszInstrukcje(zadanie, wynik, odpowiedz, l, w.tekst, cialo.wersja, "przywroc:" + id);
+  } else {
+    return false;
+  }
+  return true;
 }
 
-function stanAsystenta(scenariusz) {
+function stanAsystenta(scenariusz, l) {
   const dostepny = scenariusz.asystent === "ok" || scenariusz.asystent === "bez-mowy";
   const mowa = dostepny && scenariusz.asystent !== "bez-mowy";
   return {
     ok: true, dostepny, powod: dostepny ? null : "Asystent nie jest włączony na tym serwerze.", aktywny: false, model: "claude-opus-5-5",
     konta: [{ nazwa: "konto-1", odpoczywa_do: null, limit: { rodzaj: "seven_day", status: "allowed_warning", uzycie_proc: 97, reset: null } }, { nazwa: "konto-2", odpoczywa_do: null, limit: null }],
     ostatnie_konto: "konto-1", mowa: { rozpoznawanie: mowa, synteza: mowa, google: mowa },
-    limity: { pytanie: 4000, tekst_ekranu: 14000, nagranie_b: 7000000, tekst_mowy: 1200 },
+    limity: { pytanie: 4000, tekst_ekranu: 14000, nagranie_b: 7000000, tekst_mowy: 1200 }, ustawienia: l.ustawienia,
   };
 }
 
@@ -45,6 +171,7 @@ function strumien(zadanie, wynik, naglowki, scenariusz, licznik, cialo) {
   wynik.writeHead(200, Object.assign(naglowki(zadanie), { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" }));
   const rozmowa = cialo.rozmowa && licznik.historia[cialo.rozmowa] ? cialo.rozmowa : "0123456789abcdef";
   licznik.historia[rozmowa] = licznik.historia[rozmowa] || [];
+  licznik.zmiany[rozmowa] = Date.now() / 1000;
   licznik.historia[rozmowa].push({ rola: "uzytkownik", tekst: cialo.pytanie || "", zalaczniki: cialo.zalaczniki || [] });
   wynik.historia = licznik.historia[rozmowa];
   let zamkniete = false;
@@ -127,10 +254,12 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
   if (!adres.startsWith("/api/asystent/")) return false;
   licznik.asystent = licznik.asystent || nowyLicznik();
   const l = licznik.asystent;
+  if (scenariusz.asystent_rozmowy === "kilka" && !l.wczytaneRozmowy) { l.wczytaneRozmowy = true; wczytajRozmowy(l); }
   if (scenariusz.sesja === "wygasla" || scenariusz.asystent_odpowiedz === "wygasla" && adres === "/api/asystent/zapytanie") {
     odpowiedz(zadanie, wynik, 401, { ok: false, kod: "sesja-wygasla", komunikat: "Zaloguj się, żeby zobaczyć stan serwerów." });
     return true;
   }
+  if (obsluzUstawienia(zadanie, wynik, adres.split("?")[0], cialo, odpowiedz, l)) return true;
   switch (adres.split("?")[0]) {
     case "/api/asystent/glosy":
       l.glosy += 1;
@@ -160,7 +289,7 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
     }
     case "/api/asystent/stan":
       l.stan += 1;
-      odpowiedz(zadanie, wynik, 200, stanAsystenta(scenariusz));
+      odpowiedz(zadanie, wynik, 200, stanAsystenta(scenariusz, l));
       return true;
     case "/api/asystent/zapytanie":
       l.zapytania.push({ pytanie: cialo && cialo.pytanie, rozmowa: cialo && cialo.rozmowa, glos: cialo && cialo.glos, ekran: cialo && cialo.ekran, zalaczniki: cialo && cialo.zalaczniki, autoryzacja: zadanie.headers.authorization || null });
@@ -182,6 +311,7 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
     case "/api/asystent/mowa": {
       l.mowa.push(cialo && cialo.tekst);
       l.glosMowy = cialo && cialo.glos;
+      l.tempoMowy.push(cialo && cialo.tempo);
       if (scenariusz.asystent_mowa === "blad") {
         odpowiedz(zadanie, wynik, 502, { ok: false, kod: "mowa-blad", komunikat: "Nie udało się przeczytać odpowiedzi na głos." });
         return true;

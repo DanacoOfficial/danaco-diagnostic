@@ -19,7 +19,7 @@ function wynik(nazwa, ok, szczegoly) {
 const stub = (sciezka, tresc) => fetch(STUB + sciezka, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tresc) });
 const licznik = () => fetch(STUB + "/_licznik").then((r) => r.json());
 const plik = (nazwa, trasa) => "file://" + path.join(katalog, nazwa) + (trasa || "");
-const ustaw = (scenariusz) => stub("/_scenariusz", Object.assign({ przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, asystent: "ok", asystent_odpowiedz: "zwykla", asystent_mowa: null, asystent_tekst: null, asystent_dlugosc_mowy_ms: null, asystent_plik: null, asystent_glosy: null, sesja: "ok" }, scenariusz || {}));
+const ustaw = (scenariusz) => stub("/_scenariusz", Object.assign({ przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, asystent: "ok", asystent_odpowiedz: "zwykla", asystent_mowa: null, asystent_tekst: null, asystent_dlugosc_mowy_ms: null, asystent_plik: null, asystent_glosy: null, asystent_rozmowy: null, sesja: "ok" }, scenariusz || {}));
 const pauza = (ms) => new Promise((r) => setTimeout(r, ms));
 const zrzut = async (strona, nazwa) => { if (ZRZUTY) await strona.screenshot({ path: path.join(ZRZUTY, nazwa + ".png") }); };
 

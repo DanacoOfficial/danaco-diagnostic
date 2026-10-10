@@ -92,7 +92,7 @@ nie katalog projektu); nikt go nie czyści. Instalator usuwa dawną regułę tmp
      (widok, adres, serwer, zaznaczenie, otwarte okno, liczba znaków tekstu widoku — dokładnie pola obiektu wysyłanego do usługi).
      Okno przeciąga się myszą, palcem albo Shift ze strzałkami, „Przypnij w rogu” przenosi je po rogach, Escape zwija do paska; leży pod
      nagłówkiem i panelem stron. Na telefonie jest paskiem u dołu z przyciskiem rozwijającym transkrypcję i kontekst.
-   - Rozmowa głosowa jak w Nexusie: strona wykrywa początek i koniec wypowiedzi (700 ms ciszy), nagranie rozpoznaje Google, a na głos idzie dokładnie to,
+   - Rozmowa głosowa jak w Nexusie: strona wykrywa początek i koniec wypowiedzi (domyślnie 1,4 s ciszy), nagranie rozpoznaje Google, a na głos idzie dokładnie to,
      co asystent pisze na ekranie: wtrącenia między narzędziami i odpowiedź końcowa, w całości i po kolei, zdanie po zdaniu głosem usługi z wyprzedzeniem dwóch
      zdań (gotowe etykiety kroków są tylko wskaźnikiem na ekranie). Gdy po 4,5 s nie padło jeszcze żadne zdanie, asystent mówi „Odpowiem za moment.” (raz na
      pytanie). Głos użytkownika w czasie czytania (180 ms wyraźnie głośniej niż echo) tylko wycisza czytanie i od razu nagrywa nowe pytanie; trwająca praca
@@ -108,6 +108,17 @@ nie katalog projektu); nikt go nie czyści. Instalator usuwa dawną regułę tmp
      powiadomienia (o zgodę nie pyta). Rozmową sterują też systemowe kontrolki multimediów (mikrofon, rozłączenie, pauza przerywa czytanie).
    - Załączniki: obrazy (PNG, JPEG, GIF, WebP do 5 MB) i pliki tekstowe UTF-8 do 1 MB (najwyżej 5 w pytaniu, 20 w rozmowie); asystent czyta
      je narzędziem Read.
+   - Okno „Ustawienia asystenta” (menu „+” paska albo temat Narzędzia w panelu stron), pięć zakładek:
+     Historia i pamięć — powrót do ostatniej rozmowy po przeładowaniu (wł./wył.), czas przechowywania rozmów (1–365 dni, domyślnie 30), liczba
+     rozmów (1–50, domyślnie 8), pamięć modelu (`cleanupPeriodDays` Code CLI, 1–365 dni, domyślnie 30, z ostrzeżeniem, że transkrypty zawierają
+     niezamaskowane wyniki poleceń) i lista rozmów (data, pierwsze pytanie, liczba wiadomości) z otwarciem w panelu, usunięciem pojedynczej
+     i wszystkich po potwierdzeniu (razem z sesją Code CLI i załącznikami; rozmowy z trwającą odpowiedzią usunąć się nie da). Głos — domyślny głos,
+     tempo 0,75–1,5 z odsłuchem próbki, czytanie odpowiedzi także na pytania pisane (Esc przerywa samo czytanie), wypełniacz „Odpowiem za moment.”,
+     koniec rozmowy głosowej (do ręcznego zakończenia albo po 1–120 min słuchania bez mowy) i samoczynny pasek na wierzchu. Mikrofon (tylko ta
+     przeglądarka, `localStorage` `danaco-diagnostic-asystent-mikrofon`) — czułość wykrywania mowy w pięciu stopniach, koniec wypowiedzi po
+     0,6–3 s ciszy (domyślnie 1,4 s) i wybór mikrofonu (nazwy po zgodzie na mikrofon). Instrukcja — edycja instrukcji systemowej z licznikiem
+     znaków, walidacją w usłudze, 20 poprzednimi wersjami (podgląd, przywrócenie) i przywróceniem domyślnej. Model — model, wysiłek, limit czasu,
+     liczba kroków i konto tylko do podglądu (zmienia je konfiguracja usługi). Zmiany zapisują się od razu i obowiązują od następnego pytania.
    Z każdym pytaniem asystent dostaje opis ekranu: adres widoku, tytuł, tekst widoku, zaznaczenie i otwarte okno (hasła i tokeny
    zasłonięte); skrót stanu serwera z adresu dołącza usługa, strona go nie wysyła. Naprawę asystent może wykonać sam albo zaproponować
    przyciskiem, który otwiera zwykłe okno potwierdzenia.
@@ -534,14 +545,22 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `GET /api/strony/szczegoly/lokalne?cel=` | to samo tylko dla tego serwera, wyłącznie dla drugiego serwera (jak `/api/stan/lokalny`) |
 | `GET /api/akcje/dziennik` | 30 ostatnich wpisów dziennika akcji (`wpisy[]`: `czas`, `akcja`, `serwer`, `cel`, `zrodlo`, `wynik`, `zdarzenie`, `komunikat`); strona pobiera je na pulpicie i w obszarze Naprawy (co 60 s, gdy widok jest otwarty) |
 | `POST /api/procesy/porzadek` | `{"serwer"}` (wymaga sesji, nie przedłuża jej) → `grupy[]` (`id`, `rodzaj`, `nazwa`, `opis`, `projekt`, `waznosc`, `stan` `pozostalosc`/`pracuje`/`bezczynna`/`obserwowana`, `stan_sesji`, `sesja`, `procesy`, `pamiec_b`, `cpu_proc`, `bezczynna_od_s`, `pozostalosc`, `powod`, `mozna_zakonczyc`, `blokada`, `czlonkowie`), `sesje[]`, `podsumowanie`, `progi`, `projekty[]`; dane z ostatniej próbki usługi |
-| `GET /api/asystent/stan` | (sesja, nie przedłuża jej) `dostepny`, `powod`, `aktywny`, `model`, `konta[]` (`nazwa`, `odpoczywa_do`, `limit`: `rodzaj`, `uzycie_proc`, `reset`), `mowa` (`rozpoznawanie`, `synteza`, `google`), `limity` |
+| `GET /api/asystent/stan` | (sesja, nie przedłuża jej) `dostepny`, `powod`, `aktywny`, `model`, `konta[]` (`nazwa`, `odpoczywa_do`, `limit`: `rodzaj`, `uzycie_proc`, `reset`), `mowa` (`rozpoznawanie`, `synteza`, `google`), `limity`, `ustawienia` (ustawienia właściciela jak w `GET /api/asystent/ustawienia`) |
 | `POST /api/asystent/zapytanie` | (sesja) `{"pytanie", "rozmowa"?, "glos"?, "zalaczniki"?, "ekran": {"trasa", "tytul", "tekst", "zaznaczenie", "okno"}}`, najwyżej 60 000 B; odpowiedź `text/event-stream`: zdarzenia `start`, `konto`, `limit`, `narzedzie` (`opis`, w rozmowie głosowej krótkie `mowa`), `tekst`, `nowa-sesja`, `puls` i na końcu `koniec` (`tekst`, `propozycje[]`: `serwer`, `akcja`, `cel`, `powod`) albo `blad` (`kod`, `komunikat`); 409 `asystent-zajety`, 503 `asystent-niedostepny` |
-| `GET /api/asystent/rozmowa?id=<16 znaków hex>` | (sesja, nie przedłuża jej) historia rozmowy do odtworzenia panelu: `rozmowa` (identyfikator albo `null`, gdy rozmowa jest nieznana, zapomniana lub starsza niż 30 dni), `wiadomosci[]` (`rola` `uzytkownik`: `tekst`, `zalaczniki`; `rola` `asystent`: `tekst`, `wtracenia`, `kroki`, `propozycje`, `blad`, `kod`); 400 `zle-zadanie` przy złym identyfikatorze |
+| `GET /api/asystent/rozmowa?id=<16 znaków hex>` | (sesja, nie przedłuża jej) historia rozmowy do odtworzenia panelu: `rozmowa` (identyfikator albo `null`, gdy rozmowa jest nieznana, zapomniana lub starsza niż okres przechowywania z ustawień), `wiadomosci[]` (`rola` `uzytkownik`: `tekst`, `zalaczniki`; `rola` `asystent`: `tekst`, `wtracenia`, `kroki`, `propozycje`, `blad`, `kod`); 400 `zle-zadanie` przy złym identyfikatorze |
 | `POST /api/asystent/zatrzymaj` | (sesja) przerywa trwającą odpowiedź → `zatrzymano` |
 | `POST /api/asystent/rozpoznaj` | (sesja) treść = nagranie (`audio/webm`, `audio/mp4`, `audio/ogg`, `audio/wav`), najwyżej 7 000 000 B (brama: 8 MB) → `tekst`, `silnik` (`google` albo `lokalnie`); 409 `mowa-zajeta`, 502 `mowa-blad` |
 | `POST /api/asystent/plik?nazwa=…&rozmowa=…` | (sesja) treść = bajty pliku (obraz do 5 MB albo tekst UTF-8 do 1 MB; typ po rozszerzeniu i zawartości) → `nazwa` zapisanego pliku, `rodzaj`, `rozmiar`, `rozmowa`; 415 `zalacznik-niedozwolony`, 413 `zalacznik-za-duzy`, 429 `zalacznik-limit` |
 | `GET /api/asystent/glosy` | (sesja, nie przedłuża jej) `dostepna`, `glosy[]` (`id`, `nazwa`: Google `google:pl-PL-Chirp3-HD-…`, zapasowo `lokalny:…`), `glos_domyslny` |
-| `POST /api/asystent/mowa` | (sesja) `{"tekst", "glos"?, "tempo"?}` → dźwięk (`audio/mpeg` z Google albo `audio/wav` z Piper); 502 `mowa-blad` |
+| `POST /api/asystent/mowa` | (sesja) `{"tekst", "glos"?, "tempo"?}` (tempo 0,5–2,0; bez tempa obowiązuje tempo z ustawień właściciela) → dźwięk (`audio/mpeg` z Google albo `audio/wav` z Piper, tempo przez `--length_scale`); 502 `mowa-blad` |
+| `GET /api/asystent/ustawienia` | (sesja, nie przedłuża jej) `ustawienia` (`pamietaj_rozmowy`, `retencja_dni`, `maks_rozmow`, `pamiec_modelu_dni`, `glos`, `tempo`, `czytaj_odpowiedzi`, `wypelniacz`, `koniec_po_ciszy_min`, `pasek_na_wierzchu_automatycznie`), `domyslne`, `zakresy`, `model` (`model`, `wysilek`, `limit_czasu_s`, `maks_krokow`, `konto`; tylko do odczytu) |
+| `POST /api/asystent/ustawienia` | (sesja z aktywnością, źródło strony) `{"ustawienia": {pole: wartość, …}}` — całość albo część; każde pole sprawdzane co do typu i zakresu → `ustawienia`, `zmienione[]`; 400 `zle-zadanie` z opisem pola; zmiana w dzienniku akcji (`asystent-ustawienia`) |
+| `GET /api/asystent/rozmowy` | (sesja, nie przedłuża jej) `rozmowy[]` od najnowszej: `id`, `zmieniona` (sekundy epoki), `pierwsze_pytanie` (do 140 znaków), `wiadomosci`, `aktywna` |
+| `POST /api/asystent/rozmowy/usun` | (sesja z aktywnością, źródło strony) `{"id"}` albo `{"wszystkie": true}` — historia, sesja Code CLI i załączniki → `usuniete`; 404 `rozmowa-nieznana`, 409 `rozmowa-trwa` (asystent właśnie odpowiada); wpis w dzienniku akcji (`asystent-rozmowa-usun`, `asystent-rozmowy-usun`) |
+| `GET /api/asystent/instrukcja` | (sesja, nie przedłuża jej) `tekst`, `wersja` (skrót treści), `domyslna`, `zmieniona`, `wersje[]` (`id`, `zapisana`, `znakow`, `domyslna`), `limit_znakow`, `znacznik`, `pola` |
+| `GET /api/asystent/instrukcja/wersja?id=<id albo domyslna>` | (sesja, nie przedłuża jej) `tekst` poprzedniej wersji; 404 `wersja-nieznana`, 400 `zle-zadanie` |
+| `POST /api/asystent/instrukcja` | (sesja z aktywnością, źródło strony) `{"tekst", "wersja"}` — zapis tylko, gdy `wersja` to skrót obecnej treści; walidacja: niepusta, do 24 000 znaków, bez znaków sterujących, dokładnie jeden znacznik `__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__` z treścią przed nim i pola `{konto}`, `{serwery}`, `{plik_stanu}`, `{lista_napraw}` → odczyt jak w GET; 422 `instrukcja-niepoprawna` (`bledy[]`), 409 `instrukcja-zmieniona`; w dzienniku akcji tylko skróty i rozmiar |
+| `POST /api/asystent/instrukcja/przywroc` | (sesja z aktywnością, źródło strony) `{"id", "wersja"}` — przywrócenie poprzedniej wersji albo domyślnej (`domyslna`) tą samą drogą co zapis |
 | `POST /api/terminal/otworz` | (sesja, przedłuża ją) `{"serwer", "kolumny", "wiersze"}` → `id`, `serwer`, `bezczynnosc_s`, `ponowne_polaczenie_s`, `maks_czas_s`; 404 `serwer-nieznany`, 409 `serwer-wylaczony`, 429 `terminal-limit`, 503 `terminal-niedostepny`; tylko na serwerze naprawczym |
 | `POST /api/terminal/wyjscie` | (sesja, nie przedłuża jej) `{"id", "od"}` → `text/event-stream`: `start` (`od`, `luka`, `wejscie`), `dane` (`o`, `b` w base64, `luka`), `koniec` (`powod`, `kod`, `komunikat`), `zastapiony`; komentarz `: zycie` co 15 s; 404 `terminal-nieznany` |
 | `POST /api/terminal/wejscie` | (sesja, przedłuża ją) `{"id", "o", "d"}` (`o` — liczba bajtów wejścia wysłanych wcześniej, `d` — base64, do 32 KiB) → `przyjete`; 410 `terminal-zamkniety`, 409 `terminal-zajety` |
@@ -1152,17 +1171,24 @@ z uzasadnieniem każdego odstępstwa, walidacja `claude doctor`, lista kontrolna
 ustawień ogranicza `--setting-sources ""`, MCP `--strict-mcp-config` z serwerem `danaco-programy` (katalog programów Danaco), konfiguracja i historia
 leżą w `dane/asystent/konfiguracja` (`CLAUDE_CONFIG_DIR`). Własna polityka zarządzana (`app/asystent/zarzadzane/managed-settings.json`) jest podłączana
 w jednostce asystenta na `/etc/claude-code` (`BindReadOnlyPaths`), więc hooki, straż pakietów i instrukcja właściciela serwera nie obowiązują procesu
-asystenta, a prawdziwy katalog serwera zostaje bez zmian. Transkrypty Code CLI w `dane/asystent/konfiguracja` (katalog 0700 konta asystenta) są przechowywane 2 dni (`cleanupPeriodDays`), bo CLI zapisuje wyniki poleceń bez zasłaniania; wznowienie rozmowy po ich usunięciu rozpoczyna nową sesję. Model i wysiłek to `claude-opus-5-5` i `medium` z ustawień usługi; po starcie usługa sprawdza je
+asystenta, a prawdziwy katalog serwera zostaje bez zmian. Transkrypty Code CLI w `dane/asystent/konfiguracja` (katalog 0700 konta asystenta) są przechowywane tyle dni, ile ustawia właściciel w oknie ustawień (pamięć modelu, domyślnie 30; usługa składa przy każdym pytaniu plik `--settings` z profilu i tej wartości `cleanupPeriodDays` w katalogu roboczym asystenta), bo CLI zapisuje wyniki poleceń bez zasłaniania; wznowienie rozmowy po ich usunięciu rozpoczyna nową sesję. Model i wysiłek to `claude-opus-5-5` i `medium` z ustawień usługi; po starcie usługa sprawdza je
 w zdarzeniu `init` (model, tryb uprawnień, liczba narzędzi).
 
 **Pamięć rozmowy.** Mapa rozmowa → sesja Code CLI i historia wiadomości (pytania, także głosowe, i odpowiedzi z wtrąceniami, krokami, propozycjami
 i błędem, już zamaskowane) leżą w `dane/asystent/rozmowy.json` (root, 0600; zapis atomowy przez plik tymczasowy i zamianę nazwy po każdym pytaniu,
-odpowiedzi i założeniu sesji), więc rozmowa przetrwa przeładowanie strony, wydanie i restart serwera. Przechowywane jest najwyżej `MAKS_ROZMOW` (8)
-rozmów, a rozmowy nieużywane od 30 dni znikają przy zapisie i odczycie (razem z załącznikami). Uszkodzony plik daje pustą mapę i ostrzeżenie
+odpowiedzi i założeniu sesji), więc rozmowa przetrwa przeładowanie strony, wydanie i restart serwera. Przechowywanych jest najwyżej tyle rozmów,
+ile ustawia właściciel (domyślnie 8), a rozmowy nieużywane dłużej niż okres przechowywania (domyślnie 30 dni) znikają przy zapisie i odczycie razem
+z załącznikami i sesją Code CLI; rozmowa, w której asystent właśnie odpowiada, nie jest zapominana ani usuwana. Uszkodzony plik daje pustą mapę i ostrzeżenie
 w dzienniku. Przeglądarka trzyma w `localStorage` (`danaco-diagnostic-asystent-rozmowa`) tylko identyfikator ostatniej rozmowy, a treść pobiera
 `GET /api/asystent/rozmowa` z sesją właściciela; nieznany identyfikator po cichu zaczyna nową rozmowę, „Nowa rozmowa” zapomina identyfikator,
-a wylogowanie go zostawia (po zalogowaniu wraca ta sama rozmowa). Model pamięta kontekst, dopóki Code CLI trzyma transkrypt (2 dni, wyżej);
-potem kolejne pytanie zaczyna nową sesję, a historia na ekranie zostaje.
+a wylogowanie go zostawia (po zalogowaniu wraca ta sama rozmowa; przy wyłączonym „Wracaj do ostatniej rozmowy” strona zaczyna nową). Model pamięta
+kontekst, dopóki Code CLI trzyma transkrypt (pamięć modelu, wyżej); potem kolejne pytanie zaczyna nową sesję, a historia na ekranie zostaje.
+
+**Ustawienia właściciela.** Plik `dane/asystent/ustawienia-asystenta.json` (root, 0600, zapis atomowy, moduł `asystent_ustawienia.py`) jest czytany
+przy każdym użyciu (ponownie tylko po zmianie czasu modyfikacji albo rozmiaru), więc zmiana działa od następnego pytania bez wydania i restartu.
+Brak pliku to wartości domyślne (zachowanie sprzed okna ustawień); plik uszkodzony, za duży albo z polem spoza zakresu daje wartości domyślne dla
+tych pól i ostrzeżenie w dzienniku usługi. Instrukcja systemowa zostaje w `dane/asystent/instrukcja.txt`; przy każdym zapisie z okna poprzednia
+treść trafia do `dane/asystent/instrukcja-wersje/` (0700, pliki 0600, najwyżej 20, nazwa z czasem, od którego obowiązywała, i skrótem treści).
 
 **Propozycje napraw.** Asystent może zakończyć odpowiedź blokiem ```` ```akcja ```` z JSON (`serwer`, `akcja`, `cel`, `powod`). Usługa przyjmuje tylko
 akcje z listy napraw (bez `sprawdz-dostep`, kluczy SSH i wzorca dostępu), tylko dla znanych serwerów i z celem sprawdzonym walidatorem tej akcji; reszta jest

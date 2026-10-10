@@ -164,6 +164,11 @@ STATUSY_BLEDOW = {
     "cloudflare-niedostepny": HTTPStatus.BAD_GATEWAY,
     "asystent-niedostepny": HTTPStatus.SERVICE_UNAVAILABLE,
     "asystent-zajety": HTTPStatus.CONFLICT,
+    "rozmowa-trwa": HTTPStatus.CONFLICT,
+    "rozmowa-nieznana": HTTPStatus.NOT_FOUND,
+    "instrukcja-niepoprawna": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "instrukcja-zmieniona": HTTPStatus.CONFLICT,
+    "wersja-nieznana": HTTPStatus.NOT_FOUND,
     "brak-kont": HTTPStatus.SERVICE_UNAVAILABLE,
     "mowa-wylaczona": HTTPStatus.SERVICE_UNAVAILABLE,
     "mowa-zajeta": HTTPStatus.CONFLICT,
@@ -968,17 +973,99 @@ class Obsluga(BaseHTTPRequestHandler):
     def _asystent_mowa(self) -> None:
         zadanie = self._zadanie_akcji("asystent", MAKS_TRESC_ASYSTENTA_B)
         self._wymagaj_sesji(aktywnosc=True)
-        tekst, glos, tempo = zadanie.get("tekst"), zadanie.get("glos", ""), zadanie.get("tempo", 1.0)
+        # Bez tempa w żądaniu obowiązuje tempo z ustawień właściciela.
+        tekst, glos, tempo = zadanie.get("tekst"), zadanie.get("glos", ""), zadanie.get("tempo")
         if not isinstance(tekst, str):
             raise BladAkcji("zle-zadanie", "Brakuje tekstu do przeczytania.")
-        if not isinstance(glos, str) or isinstance(tempo, bool) or not isinstance(tempo, (int, float)) or not 0.5 <= tempo <= 2.0:
+        if not isinstance(glos, str) or (tempo is not None and (isinstance(tempo, bool) or not isinstance(tempo, (int, float)) or not 0.5 <= tempo <= 2.0)):
             raise BladAkcji("zle-zadanie", "Głos albo tempo mowy jest niepoprawne.")
-        dzwiek, typ = self.usluga.asystent.mowa.syntezuj(tekst, glos, float(tempo))
+        dzwiek, typ = self.usluga.asystent.mowa.syntezuj(tekst, glos, None if tempo is None else float(tempo))
         self._wyslij(HTTPStatus.OK, dzwiek, typ)
 
     def _asystent_glosy(self) -> None:
         self._wymagaj_sesji(aktywnosc=False)
         self._json({"ok": True, **self.usluga.asystent.mowa.konfiguracja()})
+
+    # --- ustawienia asystenta: ustawienia właściciela, rozmowy i instrukcja systemowa ---------------------
+
+    def _dziennik_asystenta(self, akcja: str, cel: dict[str, Any], blad: BladAkcji | None) -> None:
+        """Wpis o zmianie w oknie ustawień asystenta; instrukcja trafia do dziennika tylko jako skróty i rozmiar, rozmowy jako identyfikatory."""
+        if blad is None:
+            dziennik.akcja("info", akcja=akcja, cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
+        else:
+            dziennik.akcja("ostrzezenie", akcja=akcja, cel=cel, zrodlo=self.zrodlo(), wynik="odmowa:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
+
+    def _zmiana_asystenta(self, akcja: str, cel: dict[str, Any], dzialanie: Callable[[], Any]) -> Any:
+        try:
+            wynik = dzialanie()
+        except BladAkcji as blad:
+            self._dziennik_asystenta(akcja, cel, blad)
+            raise
+        return wynik
+
+    def _asystent_ustawienia(self) -> None:
+        self._wymagaj_sesji(aktywnosc=False)
+        self._json({"ok": True, **self.usluga.asystent.widok_ustawien()})
+
+    def _asystent_ustawienia_zapisz(self) -> None:
+        zadanie = self._zadanie_akcji("asystent-ustawienia")
+        self._wymagaj_sesji(aktywnosc=True)
+        zmiany = zadanie.get("ustawienia")
+        cel = {"pola": sorted(str(k)[:40] for k in zmiany)[:20]} if isinstance(zmiany, dict) else {}
+        nowe, roznice = self._zmiana_asystenta("asystent-ustawienia", cel, lambda: self.usluga.asystent.zmien_ustawienia(zmiany))
+        if roznice:
+            self._dziennik_asystenta("asystent-ustawienia", {"zmiany": roznice}, None)
+        self._json({"ok": True, "ustawienia": nowe.slownik(), "zmienione": sorted(roznice)})
+
+    def _asystent_rozmowy(self) -> None:
+        self._wymagaj_sesji(aktywnosc=False)
+        self._json({"ok": True, "rozmowy": self.usluga.asystent.lista_rozmow()})
+
+    def _asystent_rozmowy_usun(self) -> None:
+        """Usunięcie jednej rozmowy (`id`) albo wszystkich (`wszystkie: true`) razem z sesjami Code CLI i załącznikami."""
+        zadanie = self._zadanie_akcji("asystent-rozmowy")
+        self._wymagaj_sesji(aktywnosc=True)
+        identyfikator, wszystkie = zadanie.get("id"), zadanie.get("wszystkie")
+        if wszystkie is True and identyfikator is None:
+            liczba = self._zmiana_asystenta("asystent-rozmowy-usun", {"wszystkie": True}, self.usluga.asystent.usun_wszystkie_rozmowy)
+            self._dziennik_asystenta("asystent-rozmowy-usun", {"wszystkie": True, "liczba": liczba}, None)
+            self._json({"ok": True, "usuniete": liczba})
+            return
+        if wszystkie is not None or not isinstance(identyfikator, str) or not asystent.WZOR_ROZMOWY.match(identyfikator):
+            raise BladAkcji("zle-zadanie", "Podaj identyfikator jednej rozmowy albo wybierz usunięcie wszystkich.")
+        self._zmiana_asystenta("asystent-rozmowa-usun", {"rozmowa": identyfikator}, lambda: self.usluga.asystent.usun_rozmowe(identyfikator))
+        self._dziennik_asystenta("asystent-rozmowa-usun", {"rozmowa": identyfikator}, None)
+        self._json({"ok": True, "usuniete": 1})
+
+    def _asystent_instrukcja(self) -> None:
+        self._wymagaj_sesji(aktywnosc=False)
+        self._json({"ok": True, **self.usluga.asystent.instrukcja_wlasciciela.odczyt()})
+
+    def _asystent_instrukcja_wersja(self) -> None:
+        self._wymagaj_sesji(aktywnosc=False)
+        identyfikator = (parse_qs(urlsplit(self.path).query).get("id") or [""])[0]
+        self._json({"ok": True, "id": identyfikator, "tekst": self.usluga.asystent.instrukcja_wlasciciela.tekst_wersji(identyfikator)})
+
+    def _asystent_instrukcja_zapisz(self) -> None:
+        """Nowa instrukcja systemowa asystenta (model z pełnymi uprawnieniami): sesja z aktywnością, źródło strony, pełna walidacja i zgodność wersji."""
+        zadanie = self._zadanie_akcji("asystent-instrukcja", MAKS_TRESC_ASYSTENTA_B)
+        self._wymagaj_sesji(aktywnosc=True)
+        instrukcja = self.usluga.asystent.instrukcja_wlasciciela
+        odczyt, zmiana = self._zmiana_asystenta("asystent-instrukcja", {"wersja": str(zadanie.get("wersja"))[:16]}, lambda: instrukcja.zapisz(zadanie.get("tekst"), zadanie.get("wersja")))
+        self._dziennik_asystenta("asystent-instrukcja", zmiana, None)
+        self._json({"ok": True, **odczyt})
+
+    def _asystent_instrukcja_przywroc(self) -> None:
+        """Przywrócenie poprzedniej wersji albo domyślnej (`id`: identyfikator wersji albo „domyslna”); obecna trafia do historii jak przy zapisie."""
+        zadanie = self._zadanie_akcji("asystent-instrukcja")
+        self._wymagaj_sesji(aktywnosc=True)
+        instrukcja = self.usluga.asystent.instrukcja_wlasciciela
+        identyfikator = zadanie.get("id")
+        cel = {"przywroc": str(identyfikator)[:40]}
+        odczyt, zmiana = self._zmiana_asystenta("asystent-instrukcja-przywroc", cel,
+                                                lambda: instrukcja.zapisz(instrukcja.tekst_wersji(identyfikator if isinstance(identyfikator, str) else ""), zadanie.get("wersja")))
+        self._dziennik_asystenta("asystent-instrukcja-przywroc", {**cel, **zmiana}, None)
+        self._json({"ok": True, **odczyt})
 
     # --- terminal w przeglądarce -------------------------------------------------------------------
 
@@ -1222,6 +1309,14 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/asystent/plik"): self._asystent_plik,
             ("GET", "/api/asystent/glosy"): self._asystent_glosy,
             ("POST", "/api/asystent/mowa"): self._asystent_mowa,
+            ("GET", "/api/asystent/ustawienia"): self._asystent_ustawienia,
+            ("POST", "/api/asystent/ustawienia"): self._asystent_ustawienia_zapisz,
+            ("GET", "/api/asystent/rozmowy"): self._asystent_rozmowy,
+            ("POST", "/api/asystent/rozmowy/usun"): self._asystent_rozmowy_usun,
+            ("GET", "/api/asystent/instrukcja"): self._asystent_instrukcja,
+            ("GET", "/api/asystent/instrukcja/wersja"): self._asystent_instrukcja_wersja,
+            ("POST", "/api/asystent/instrukcja"): self._asystent_instrukcja_zapisz,
+            ("POST", "/api/asystent/instrukcja/przywroc"): self._asystent_instrukcja_przywroc,
             ("POST", "/api/terminal/otworz"): self._terminal_otworz,
             ("POST", "/api/terminal/wyjscie"): self._terminal_wyjscie,
             ("POST", "/api/terminal/wejscie"): self._terminal_wejscie,

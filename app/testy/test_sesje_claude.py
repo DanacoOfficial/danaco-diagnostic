@@ -352,7 +352,11 @@ class PodstawaAkcjiSesji(PodstawaAkcji):
 
     def zniknal(self, pid: int) -> bool:
         for _ in range(250):
-            if not Path(f"/proc/{pid}").exists() or Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").split(") ")[1].startswith("Z"):
+            try:
+                stan = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").split(") ")[1]
+            except FileNotFoundError:  # proces zniknął między kolejnymi odczytami — to oczekiwany wynik
+                return True
+            if stan.startswith("Z"):
                 return True
             time.sleep(0.02)
         return False
