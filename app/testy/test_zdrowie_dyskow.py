@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from typing import Any
 from unittest import mock
@@ -95,7 +96,7 @@ class PodstawaDyskow(PrzypadekZKatalogiem):
             self.zegar_s += self.czas_skanowania_s
             return 0, json.dumps({"devices": [{"name": n, "type": "nvme"} for n in self.odczyty]})
         self.limity_dyskow[argv[-1]] = czas_s
-        if argv[-1] in self.dyski_bez_odpowiedzi:
+        if argv[-1] in self.dyski_bez_odpowiedzi or self.czas_odczytu_s > czas_s:
             self.zegar_s += czas_s
             raise BladLimituCzasu(f"Polecenie smartctl nie odpowiedziało w ciągu {czas_s:g} s.")
         self.zegar_s += self.czas_odczytu_s
@@ -228,7 +229,7 @@ class TestZdrowiaDyskow(PodstawaDyskow):
         self.czas_skanowania_s = 1.0
         self.czas_odczytu_s = 0.5
         cykle = [{d["urzadzenie"]: d for d in lista} for lista in self.cykle(8)]
-        for numer, cykl in enumerate(cykle[2:], start=3):
+        for numer, cykl in enumerate(cykle[3:], start=4):
             with self.subTest(cykl=numer):
                 self.assertTrue(all(cykl[n]["dostepny"] for n in zdrowe))
         for nazwa in zawieszone:
@@ -299,6 +300,122 @@ class TestZdrowiaDyskow(PodstawaDyskow):
         self.assertIn("łączny czas odczytu", drugi[1]["powod"])
         self.assertEqual((drugi[1]["dostepny"], drugi[1]["stan"], drugi[1]["powody"]), (False, pierwszy[1]["stan"], pierwszy[1]["powody"]))
 
+    def test_odczyt_przerwany_budzetem_nie_glodzi_ostatniego_sprawnego_dysku(self) -> None:
+        nazwy = [f"/dev/sd{litera}" for litera in "abcde"]
+        self.ustaw_dyski(nazwy)
+        self.czas_skanowania_s = 1.0
+        self.czas_odczytu_s = 10.0
+        cykle = [{d["urzadzenie"]: d for d in lista} for lista in self.cykle(6)]
+        self.assertFalse(cykle[0]["/dev/sde"]["dostepny"])
+        self.assertIn("łączny czas odczytu", cykle[0]["/dev/sde"]["powod"])
+        for nazwa in nazwy:
+            with self.subTest(dysk=nazwa):
+                self.assertTrue(any(cykl[nazwa]["dostepny"] for cykl in cykle[:3]))
+
+    def test_dysk_zawieszony_po_wczesniejszym_odczycie_idzie_na_koniec_mimo_obcietego_przydzialu(self) -> None:
+        nazwy = ["/dev/sda", "/dev/sdb", "/dev/sdc"]
+        self.ustaw_dyski(nazwy)
+        self.czas_skanowania_s = 1.0
+        self.cykle(1)
+        self.dyski_bez_odpowiedzi = {"/dev/sda", "/dev/sdb"}
+        self.cykle(3)
+        self.polecenia.clear()
+        self.cykle(1)
+        odczytane = [argv[-1] for argv in self.polecenia if argv[1] != "--scan"]
+        self.assertEqual(odczytane[0], "/dev/sdc")
+
+    def test_ocena_zachowana_podaje_czas_odczytu_z_ktorego_pochodzi(self) -> None:
+        nazwy = ["/dev/sda", "/dev/sdb"]
+        self.ustaw_dyski(nazwy)
+        self.odczyty["/dev/sdb"] = odczyt_dysku_nvme_probny("/dev/sdb", critical_warning=1)
+        with mock.patch.object(Kontekst, "teraz_unix", return_value=datetime(2026, 10, 10, 12, 0, tzinfo=timezone.utc).timestamp()):
+            self.assertNotIn("ocena_z", self.cykle(1)[0][1])
+        self.dyski_bez_odpowiedzi = {"/dev/sdb"}
+        for _ in range(2):
+            self.assertEqual(self.cykle(1)[0][1]["ocena_z"], "2026-10-10T12:00:00Z")
+
+    def test_zachowana_ocena_wygasa_po_kilku_odczytach_bez_powodzenia(self) -> None:
+        nazwy = ["/dev/sda", "/dev/sdb"]
+        self.ustaw_dyski(nazwy)
+        self.odczyty["/dev/sdb"] = odczyt_dysku_nvme_probny("/dev/sdb", critical_warning=1)
+        self.cykle(1)
+        self.dyski_bez_odpowiedzi = {"/dev/sdb"}
+        zachowane = [cykl[1] for cykl in self.cykle(zdrowie_dyskow.MAKS_CYKLI_ZACHOWANEJ_OCENY)]
+        self.assertEqual([d["stan"] for d in zachowane], ["krytyczny"] * zdrowie_dyskow.MAKS_CYKLI_ZACHOWANEJ_OCENY)
+        wygasly = self.cykle(1)[0][1]
+        self.assertEqual((wygasly["dostepny"], wygasly["stan"], wygasly["powody"]), (False, None, []))
+        self.assertNotIn("ocena_z", wygasly)
+        self.assertIn("Poprzednia ocena wygasła", wygasly["powod"])
+        self.assertEqual(self.cykle(1)[0][1]["stan"], None)
+
+    def test_udany_odczyt_zeruje_licznik_wygasania_oceny(self) -> None:
+        nazwy = ["/dev/sda", "/dev/sdb"]
+        self.ustaw_dyski(nazwy)
+        self.odczyty["/dev/sdb"] = odczyt_dysku_nvme_probny("/dev/sdb", critical_warning=1)
+        self.cykle(1)
+        for _ in range(3):
+            self.dyski_bez_odpowiedzi = {"/dev/sdb"}
+            self.cykle(zdrowie_dyskow.MAKS_CYKLI_ZACHOWANEJ_OCENY)
+            self.dyski_bez_odpowiedzi = set()
+            self.cykle(1)
+        self.dyski_bez_odpowiedzi = {"/dev/sdb"}
+        self.assertEqual(self.cykle(1)[0][1]["stan"], "krytyczny")
+
+    def wymien_dysk(self, model_przed: str, serial_przed: str, model_po: str, serial_po: str) -> dict[str, Any]:
+        """Dysk z oceną krytyczną przestaje odpowiadać; sysfs pokazuje już inny model albo numer seryjny. Zwraca wpis dysku po tym odczycie."""
+        kontroler = self.sys / "class" / "nvme" / "nvme1"
+        kontroler.mkdir(parents=True)
+        self.odczyty["/dev/nvme1"] = {**odczyt_dysku_nvme_probny("/dev/nvme1", critical_warning=1), "model_name": model_przed, "serial_number": serial_przed}
+        self.cykle(1)
+        (kontroler / "model").write_text(model_po + "  \n", encoding="utf-8")
+        (kontroler / "serial").write_text(serial_po + "\n", encoding="utf-8")
+        self.dyski_bez_odpowiedzi = {"/dev/nvme1"}
+        return self.cykle(1)[0][1]
+
+    def test_ocena_zachowana_jest_odrzucana_po_zmianie_modelu(self) -> None:
+        wymieniony = self.wymien_dysk("SAMSUNG MZQL2960HCJR-00A07", "SN-1", "INTEL SSDPE2KX010T8", "SN-1")
+        self.assertEqual((wymieniony["dostepny"], wymieniony["stan"], wymieniony["powody"]), (False, None, []))
+        self.assertIn("Zmienił się model lub numer seryjny", wymieniony["powod"])
+
+    def test_ocena_zachowana_jest_odrzucana_po_zmianie_numeru_seryjnego(self) -> None:
+        wymieniony = self.wymien_dysk("SAMSUNG MZQL2960HCJR-00A07", "SN-1", "SAMSUNG MZQL2960HCJR-00A07", "SN-2")
+        self.assertEqual((wymieniony["dostepny"], wymieniony["stan"], wymieniony["powody"]), (False, None, []))
+        self.assertIn("Zmienił się model lub numer seryjny", wymieniony["powod"])
+
+    def test_ocena_zachowana_zostaje_gdy_sysfs_potwierdza_ten_sam_dysk_albo_nic_nie_wiadomo(self) -> None:
+        self.odczyty["/dev/nvme1"] = odczyt_dysku_nvme_probny("/dev/nvme1", critical_warning=1)
+        self.odczyty["/dev/nvme1"]["serial_number"] = "SN-1"
+        self.cykle(1)
+        self.dyski_bez_odpowiedzi = {"/dev/nvme1"}
+        self.assertEqual(self.cykle(1)[0][1]["stan"], "krytyczny")
+        kontroler = self.sys / "class" / "nvme" / "nvme1"
+        kontroler.mkdir(parents=True)
+        (kontroler / "model").write_text("SAMSUNG MZQL2960HCJR-00A07\n", encoding="utf-8")
+        (kontroler / "serial").write_text("SN-1\n", encoding="utf-8")
+        self.assertEqual(self.cykle(1)[0][1]["stan"], "krytyczny")
+
+    def test_model_dysku_blokowego_skrocony_przez_sysfs_nie_jest_zmiana_dysku(self) -> None:
+        self.ustaw_dyski(["/dev/sda"])
+        self.odczyty["/dev/sda"] = {**odczyt_dysku_nvme_probny("/dev/sda", critical_warning=1), "model_name": "Samsung SSD 860 EVO 500GB"}
+        self.cykle(1)
+        urzadzenie = self.sys / "block" / "sda" / "device"
+        urzadzenie.mkdir(parents=True)
+        (urzadzenie / "model").write_text("Samsung SSD 860 \n", encoding="utf-8")
+        self.dyski_bez_odpowiedzi = {"/dev/sda"}
+        self.assertEqual(self.cykle(1)[0][0]["stan"], "krytyczny")
+        (urzadzenie / "model").write_text("Samsung SSD 870 \n", encoding="utf-8")
+        self.assertIsNone(self.cykle(1)[0][0]["stan"])
+
+    def test_ocena_zostaje_gdy_nazwa_w_odczycie_rozni_sie_od_nazwy_ze_skanu(self) -> None:
+        self.ustaw_dyski(["/dev/sda"])
+        odczyt = odczyt_dysku_nvme_probny("/dev/sda", critical_warning=1)
+        odczyt["device"]["name"] = "/dev/bus/0"
+        self.odczyty["/dev/sda"] = odczyt
+        self.assertEqual(self.cykle(1)[0][0]["urzadzenie"], "/dev/bus/0")
+        self.dyski_bez_odpowiedzi = {"/dev/sda"}
+        zachowany = self.cykle(1)[0][0]
+        self.assertEqual((zachowany["urzadzenie"], zachowany["stan"]), ("/dev/bus/0", "krytyczny"))
+
     def test_dysk_z_nieczytelnym_wynikiem_nie_zachowuje_ostatniej_oceny(self) -> None:
         self.odczyty["/dev/nvme1"] = odczyt_dysku_nvme_probny("/dev/nvme1", critical_warning=1)
         self.cykle(1)
@@ -332,7 +449,7 @@ class TestZdrowiaDyskow(PodstawaDyskow):
         self.odczyty["/dev/sdb"] = odczyt_dysku_nvme_probny("/dev/sdb", critical_warning=1)
         ocena = self.cykle(1)[0][1]
         self.dyski_bez_odpowiedzi = {"/dev/sdb"}
-        for dysk in (cykl[1] for cykl in self.cykle(4)):
+        for dysk in (cykl[1] for cykl in self.cykle(zdrowie_dyskow.MAKS_CYKLI_ZACHOWANEJ_OCENY)):
             self.assertEqual((dysk["dostepny"], dysk["stan"], dysk["powody"]), (False, "krytyczny", ocena["powody"]))
             self.assertEqual(dysk["powod"].count("poprzedniego odczytu"), 1)
 
@@ -354,7 +471,7 @@ class TestZdrowiaDyskow(PodstawaDyskow):
         self.ustaw_dyski(nazwy)
         self.dyski_bez_odpowiedzi = set(nazwy)
         self.czas_skanowania_s = 1.0
-        self.cykle(2)
+        self.cykle(3)
         self.ustaw_dyski([*nazwy, "/dev/sdd"])
         self.polecenia.clear()
         self.cykle(1)

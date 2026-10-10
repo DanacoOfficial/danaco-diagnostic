@@ -8,7 +8,7 @@ tylko model, wersję oprogramowania dysku i temperaturę, bez oceny stanu.
 import json
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +23,9 @@ NAJKROTSZY_PRZYDZIAL_ODCZYTU_S = 2.0
 # Samo wyliczenie dysków nie czyta ich stanu, więc trwa krócej niż odczyt jednego dysku; dłuższe oczekiwanie oznacza zawieszony sterownik.
 LIMIT_SKANOWANIA_DYSKOW_S = 10.0
 MAKS_DYSKOW = 16
+# Ocena z ostatniego udanego odczytu jest pokazywana najwyżej przez tyle kolejnych odczytów bez powodzenia (przy buforze 600 s to ok. pół godziny);
+# dłużej utrwalałaby stan, którego nikt nie potwierdził, także zdrowy.
+MAKS_CYKLI_ZACHOWANEJ_OCENY = 3
 POZIOMY_BEZ_NADMIAROWOSCI = frozenset({"raid0", "linear"})
 OPERACJE_ODBUDOWY = frozenset({"recovery", "resync", "reshape"})
 PROG_ZUZYCIA_UWAGA_PROC = 80
@@ -40,6 +43,8 @@ WZOR_POSTEPU = re.compile(r"(recovery|resync|reshape|check|repair)\s*=\s*([\d.]+
 WZOR_KONCA = re.compile(r"finish=([\d.]+)min")
 WZOR_PREDKOSCI = re.compile(r"speed=(\d+)K/sec")
 WZOR_OPOZNIENIA = re.compile(r"(resync|recovery|reshape|check|repair)\s*=\s*(DELAYED|PENDING)")
+WZOR_KONTROLERA_NVME = re.compile(r"^/dev/(nvme\d+)(?:n\d+)?$")
+WZOR_DYSKU_BLOKOWEGO = re.compile(r"^/dev/([a-z]+)$")
 
 
 @dataclass(frozen=True)
@@ -49,12 +54,33 @@ class OdczytDysku:
     niepowodzenie: bool
 
 
+@dataclass(frozen=True)
+class OcenaDysku:
+    """Ocena z ostatniego udanego odczytu dysku, razem z tożsamością dysku i liczbą kolejnych odczytów, które się nie udały."""
+    urzadzenie: str
+    czas_unix: float
+    model: str | None
+    numer_seryjny: str | None
+    stan: str | None
+    powody: tuple[str, ...]
+    cykle_bez_odczytu: int = 0
+
+
+@dataclass(frozen=True)
+class WynikOdczytu:
+    """Wpis dysku i to, czy odczyt nie doszedł do skutku z braku czasu (limit dysku albo wyczerpany łączny budżet), a nie z powodu jego treści."""
+    dysk: dict[str, Any]
+    z_braku_czasu: bool = False
+    numer_seryjny: str | None = None
+
+
 @dataclass
 class StanZdrowia:
     odczytano: float | None = None
     wynik: dict[str, Any] = field(default_factory=dict)
     numer_odczytu: int = 0
     ostatnie_odczyty: dict[str, OdczytDysku] = field(default_factory=dict)
+    oceny: dict[str, OcenaDysku] = field(default_factory=dict)
 
 
 def _czlonkowie(opis: str) -> list[dict[str, Any]]:
@@ -206,21 +232,12 @@ def _komunikat_smartctl(dane: dict[str, Any]) -> str | None:
     return next((str(m.get("string")) for m in komunikaty if m.get("severity") == "error"), None)
 
 
-def _z_ostatnia_ocena(dysk: dict[str, Any], poprzedni: dict[str, Any] | None) -> dict[str, Any]:
-    """Wpis dysku, którego nie udało się odczytać w czasie. Brak odczytu nie jest dowodem poprawy, więc ostatnia ocena zostaje: bez niej alarm
-    krytyczny znikałby na czas buforu (600 s), a po następnym odczycie byłby zgłaszany od nowa."""
-    if poprzedni and poprzedni.get("stan") is not None:
-        dysk.update({pole: poprzedni[pole] for pole in ("stan", "powody", "model") if pole in poprzedni})
-        dysk["powod"] += " Pokazana ocena pochodzi z poprzedniego odczytu."
-    return dysk
-
-
-def _dysk_niesprawdzony(urzadzenie: str, poprzedni: dict[str, Any] | None) -> dict[str, Any]:
+def _dysk_niesprawdzony(urzadzenie: str) -> WynikOdczytu:
     powod = f"Nie sprawdzono: łączny czas odczytu dysków ({LACZNY_BUDZET_ODCZYTU_DYSKOW_S:g} s) wyczerpał się, zanim przyszła kolej na ten dysk."
-    return _z_ostatnia_ocena(_dysk_niedostepny(urzadzenie, powod), poprzedni)
+    return WynikOdczytu(_dysk_niedostepny(urzadzenie, powod), z_braku_czasu=True)
 
 
-def _odczytaj_dysk(k: Kontekst, urzadzenie: str, limit_s: float, poprzedni: dict[str, Any] | None = None) -> dict[str, Any]:
+def _odczytaj_dysk(k: Kontekst, urzadzenie: str, limit_s: float) -> WynikOdczytu:
     try:
         _, tekst = k.uruchom(["smartctl", "-j", "-a", urzadzenie], limit_s)
     except BladLimituCzasu:
@@ -229,15 +246,16 @@ def _odczytaj_dysk(k: Kontekst, urzadzenie: str, limit_s: float, poprzedni: dict
                      f"wyczerpał się, a ten dysk dostał na odczyt tylko {limit_s:.0f} s.")
         else:
             powod = f"Odczyt tego dysku przekroczył limit czasu ({limit_s:g} s). Dysk albo jego sterownik mogą nie odpowiadać."
-        return _z_ostatnia_ocena(_dysk_niedostepny(urzadzenie, powod), poprzedni)
+        return WynikOdczytu(_dysk_niedostepny(urzadzenie, powod), z_braku_czasu=True)
     try:
         dane = json.loads(tekst)
     except ValueError:
-        return _dysk_niedostepny(urzadzenie, "Program smartctl nie zwrócił odczytu tego dysku.")
+        return WynikOdczytu(_dysk_niedostepny(urzadzenie, "Program smartctl nie zwrócił odczytu tego dysku."))
     if not isinstance(dane, dict) or "device" not in dane or ("smart_status" not in dane and "nvme_smart_health_information_log" not in dane):
         blad = _komunikat_smartctl(dane) if isinstance(dane, dict) else None
-        return _dysk_niedostepny(urzadzenie, "Nie udało się odczytać stanu tego dysku" + (f": {blad}." if blad else "."))
-    return dysk_z_odczytu(dane)
+        return WynikOdczytu(_dysk_niedostepny(urzadzenie, "Nie udało się odczytać stanu tego dysku" + (f": {blad}." if blad else ".")))
+    numer_seryjny = dane.get("serial_number")
+    return WynikOdczytu(dysk_z_odczytu(dane), numer_seryjny=numer_seryjny.strip() or None if isinstance(numer_seryjny, str) else None)
 
 
 def _plik_tekstowy(sciezka: Path) -> str | None:
@@ -268,6 +286,62 @@ def _z_sysfs(k: Kontekst) -> list[dict[str, Any]]:
     ]
 
 
+def _tozsamosc_z_sysfs(k: Kontekst, urzadzenie: str) -> tuple[str | None, str | None]:
+    """Model i numer seryjny dysku z sysfs, czyli bez rozmowy z urządzeniem, więc także wtedy, gdy `smartctl` nie dostaje od niego odpowiedzi.
+    Dyski blokowe pokazują tu tylko model, i to skrócony do 16 znaków."""
+    nvme = WZOR_KONTROLERA_NVME.match(urzadzenie)
+    if nvme:
+        katalog = k.sys / "class" / "nvme" / nvme.group(1)
+        return _plik_tekstowy(katalog / "model"), _plik_tekstowy(katalog / "serial")
+    blokowy = WZOR_DYSKU_BLOKOWEGO.match(urzadzenie)
+    if blokowy:
+        return _plik_tekstowy(k.sys / "block" / blokowy.group(1) / "device" / "model"), None
+    return None, None
+
+
+def _ten_sam_model(zapisany: str | None, biezacy: str | None) -> bool:
+    if not zapisany or not biezacy:
+        return True
+    a, b = " ".join(zapisany.lower().split()), " ".join(biezacy.lower().split())
+    return a.startswith(b) or b.startswith(a)
+
+
+def _ten_sam_dysk(k: Kontekst, urzadzenie: str, ocena: OcenaDysku) -> bool:
+    """Czy pod tą nazwą urządzenia nadal jest dysk, z którego pochodzi ocena; brak danych w sysfs nie jest dowodem wymiany."""
+    model, numer_seryjny = _tozsamosc_z_sysfs(k, urzadzenie)
+    zgodny_numer = not (numer_seryjny and ocena.numer_seryjny and numer_seryjny != ocena.numer_seryjny)
+    return zgodny_numer and _ten_sam_model(ocena.model, model)
+
+
+def _uwzglednij_ocene(k: Kontekst, oceny: dict[str, OcenaDysku], urzadzenie: str, wynik: WynikOdczytu) -> dict[str, Any]:
+    """Wpis dysku po odczycie. Udany odczyt zapamiętuje ocenę. Brak odczytu z braku czasu nie jest dowodem poprawy, więc ostatnia ocena zostaje
+    (bez niej alarm krytyczny znikałby na czas buforu, a po następnym odczycie byłby zgłaszany od nowa), ale tylko przez kilka odczytów i tylko
+    dla tego samego dysku. Inne niepowodzenia (nieczytelny wynik, odmowa dostępu) dają wpis bez oceny."""
+    dysk = wynik.dysk
+    if dysk["dostepny"]:
+        oceny[urzadzenie] = OcenaDysku(dysk["urzadzenie"], k.teraz_unix(), dysk.get("model"), wynik.numer_seryjny, dysk["stan"], tuple(dysk["powody"]))
+        return dysk
+    ocena = oceny.get(urzadzenie)
+    if ocena is None:
+        return dysk
+    if not wynik.z_braku_czasu:
+        del oceny[urzadzenie]
+        return dysk
+    if not _ten_sam_dysk(k, urzadzenie, ocena):
+        del oceny[urzadzenie]
+        dysk["powod"] += " Zmienił się model lub numer seryjny dysku, więc poprzednia ocena nie obowiązuje."
+        return dysk
+    if ocena.cykle_bez_odczytu >= MAKS_CYKLI_ZACHOWANEJ_OCENY:
+        del oceny[urzadzenie]
+        dysk["powod"] += f" Poprzednia ocena wygasła: dysk nie został odczytany w {MAKS_CYKLI_ZACHOWANEJ_OCENY} kolejnych odczytach."
+        return dysk
+    oceny[urzadzenie] = replace(ocena, cykle_bez_odczytu=ocena.cykle_bez_odczytu + 1)
+    # Nazwa z odczytu może różnić się od nazwy ze skanu (kontrolery RAID), a po niej rozpoznaje się dysk w alarmach.
+    dysk.update(urzadzenie=ocena.urzadzenie, stan=ocena.stan, powody=list(ocena.powody), model=ocena.model, ocena_z=iso(ocena.czas_unix))
+    dysk["powod"] += " Pokazana ocena pochodzi z poprzedniego odczytu."
+    return dysk
+
+
 def _kolejnosc_odczytu(nazwy: list[str], ostatnie: dict[str, OdczytDysku]) -> list[str]:
     """Dyski sprawne lub jeszcze nie badane idą przed tymi, którym ostatnie podejście się nie udało; w obu grupach najdawniej badane są pierwsze.
     Bez tego dwa zawieszone dyski na początku listy zjadałyby cały łączny czas, a reszta nigdy nie doczekałaby się odczytu."""
@@ -289,18 +363,23 @@ def _dyski(k: Kontekst, stan: StanZdrowia) -> dict[str, Any]:
     if not isinstance(lista, list):
         return {"dostepne": False, "powod": "Nie udało się ustalić listy dysków (smartctl --scan).", "lista": []}
     nazwy = [d["name"] for d in lista if isinstance(d, dict) and isinstance(d.get("name"), str)][:MAKS_DYSKOW]
-    poprzednie = {d["urzadzenie"]: d for d in stan.wynik.get("lista") or [] if isinstance(d, dict) and "urzadzenie" in d}
     numer = stan.numer_odczytu + 1
     ostatnie = {n: o for n, o in stan.ostatnie_odczyty.items() if n in nazwy}
+    oceny = {n: o for n, o in stan.oceny.items() if n in nazwy}
     odczyty: dict[str, dict[str, Any]] = {}
     for nazwa in _kolejnosc_odczytu(nazwy, ostatnie):
         przydzial_s = min(LIMIT_ODCZYTU_DYSKU_S, LACZNY_BUDZET_ODCZYTU_DYSKOW_S - (time.monotonic() - poczatek))
         if przydzial_s < NAJKROTSZY_PRZYDZIAL_ODCZYTU_S:
-            odczyty[nazwa] = _dysk_niesprawdzony(nazwa, poprzednie.get(nazwa))
+            wynik = _dysk_niesprawdzony(nazwa)
         else:
-            odczyty[nazwa] = _odczytaj_dysk(k, nazwa, przydzial_s, poprzednie.get(nazwa))
-            ostatnie[nazwa] = OdczytDysku(numer, not odczyty[nazwa]["dostepny"])
-    stan.numer_odczytu, stan.ostatnie_odczyty = numer, ostatnie
+            wynik = _odczytaj_dysk(k, nazwa, przydzial_s)
+            # Odczyt przerwany tylko dlatego, że skończył się wspólny budżet, nie mówi nic o dysku sprawnym wcześniej: zapis niepowodzenia
+            # odsyłałby go na koniec kolejki i ostatni dysk listy nigdy nie doczekałby się odczytu.
+            przerwany_budzetem = wynik.z_braku_czasu and przydzial_s < LIMIT_ODCZYTU_DYSKU_S
+            if not przerwany_budzetem or (nazwa in ostatnie and ostatnie[nazwa].niepowodzenie):
+                ostatnie[nazwa] = OdczytDysku(numer, not wynik.dysk["dostepny"])
+        odczyty[nazwa] = _uwzglednij_ocene(k, oceny, nazwa, wynik)
+    stan.numer_odczytu, stan.ostatnie_odczyty, stan.oceny = numer, ostatnie, oceny
     return {"dostepne": True, "powod": None, "lista": [odczyty[nazwa] for nazwa in nazwy]}
 
 

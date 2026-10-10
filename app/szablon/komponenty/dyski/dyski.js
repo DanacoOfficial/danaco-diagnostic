@@ -448,11 +448,18 @@ function tabelaMacierzy(ctx, lista) {
   });
 }
 
+const OCENY_DYSKU = {
+  krytyczny: { poziom: "krytyczne", tekst: "Krytyczny", opis: "Dysk zgłasza stan krytyczny. Zrób kopię danych i zaplanuj wymianę." },
+  uwaga: { poziom: "uwaga", tekst: "Uwaga", opis: "Dysk zgłasza zastrzeżenia, które warto sprawdzić." },
+  ok: { poziom: "ok", tekst: "Sprawny", opis: "Dysk nie zgłasza żadnych zastrzeżeń." },
+};
+
 function stanDysku(d) {
-  if (d.dostepny === false) return { poziom: "neutralna", tekst: "Nie odczytano", opis: tekstLub(d.powod, "Stan tego dysku nie został odczytany.") };
-  if (d.stan === "krytyczny") return { poziom: "krytyczne", tekst: "Krytyczny", opis: "Dysk zgłasza stan krytyczny. Zrób kopię danych i zaplanuj wymianę." };
-  if (d.stan === "uwaga") return { poziom: "uwaga", tekst: "Uwaga", opis: "Dysk zgłasza zastrzeżenia, które warto sprawdzić." };
-  return { poziom: "ok", tekst: "Sprawny", opis: "Dysk nie zgłasza żadnych zastrzeżeń." };
+  if (d.dostepny !== false) return OCENY_DYSKU[d.stan] || OCENY_DYSKU.ok;
+  const ocena = OCENY_DYSKU[d.stan];
+  if (!ocena) return { poziom: "neutralna", tekst: "Nie odczytano", opis: tekstLub(d.powod, "Stan tego dysku nie został odczytany.") };
+  const kiedy = dataGodzina(d.ocena_z);
+  return { ...ocena, opis: tekstLub(d.powod, "Dysk nie został odczytany.") + " " + ocena.opis, zPoprzedniegoOdczytu: kiedy ? "Ocena z poprzedniego odczytu (" + kiedy + ")" : "Ocena z poprzedniego odczytu" };
 }
 
 function wierszeDyskow(lista) {
@@ -463,7 +470,7 @@ function wierszeDyskow(lista) {
       klucz: d.urzadzenie, klasa: stan.poziom === "krytyczne" ? "tabela-blad" : (stan.poziom === "uwaga" ? "tabela-problem" : null),
       komorki: {
         dysk: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza mono tabela-mono" }, d.urzadzenie), drugaLinia(tekstLub(d.model, null), false, null)] },
-        stan: { tresc: [plakietka(stan.poziom, stan.tekst, stan.opis), tablica(d.powody).length ? h("ul", { klasa: "dyski-zdrowie-powody" }, d.powody.map((p, i) => h("li", { klucz: "powod|" + d.urzadzenie + "|" + i }, p))) : null] },
+        stan: { tresc: [plakietka(stan.poziom, stan.tekst, stan.opis), stan.zPoprzedniegoOdczytu ? h("span", { klasa: "tabela-pod-wartoscia" }, stan.zPoprzedniegoOdczytu) : null, tablica(d.powody).length ? h("ul", { klasa: "dyski-zdrowie-powody" }, d.powody.map((p, i) => h("li", { klucz: "powod|" + d.urzadzenie + "|" + i }, p))) : null] },
         zuzycie: zuzycie === null ? null : { klasa: "tabela-komorka-miernik", tresc: [h("span", null, procent(zuzycie, 0)), miernik({ wartosc: zuzycie, poziom: poziomMiernika(zuzycie >= 100 ? "krytyczne" : (zuzycie >= 80 ? "uwaga" : "ok")), gruby: true, etykieta: "Zużycie dysku " + d.urzadzenie + ": " + procent(zuzycie, 0) })] },
         temperatura: Number.isFinite(d.temperatura_c) ? d.temperatura_c + " °C" : null,
         bledy: Number.isFinite(d.bledy_nosnika) ? String(d.bledy_nosnika) : null,
