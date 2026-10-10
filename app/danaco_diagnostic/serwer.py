@@ -6,6 +6,7 @@ import contextlib
 import grp
 import json
 import os
+import re
 import secrets
 import socket
 import socketserver
@@ -21,7 +22,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 from . import WERSJA_KONTRAKTU, wersja_programu
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from . import archiwum_zip, asystent, historia_sciezki, kopiowanie, punkty_kopii, wlasciwosci
+from . import archiwum_zip, asystent, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, punkty_kopii, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
@@ -206,6 +207,10 @@ OPERACJE_POCZTY_ODCZYTU = ("przeglad", "domena-dns", "foldery", "wiadomosci", "w
 OPERACJE_ODCZYTU_CUDZEJ_POCZTY = frozenset({"foldery", "wiadomosci", "wiadomosc"})
 OPERACJE_POCZTY_ZMIANY = ("konto-utworz", "konto-haslo", "konto-limit", "alias-dodaj", "alias-usun", "konto-wlacz", "konto-usun", "domena-dodaj", "domena-usun")
 OPERACJE_CLOUDFLARE = ("regula-dodaj", "regula-usun", "adres-dodaj", "adres-usun")
+WZOR_AKCJI_DZIENNIKA = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
+WZOR_SERWERA_DZIENNIKA = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+WZOR_LIMITU_DZIENNIKA = re.compile(r"[0-9]{1,4}")
+LIMIT_SUROWEGO_DZIENNIKA = 30
 POLA_CELU_POCZTY = ("id", "nazwa", "domena_id", "limit_b", "wlaczone", "konto")
 POLA_CELU_CLOUDFLARE = ("strefa_id", "regula_id", "konto_id", "adres_id", "adres", "email", "cele")
 NAGLOWKI_STALE = (
@@ -459,8 +464,25 @@ class Obsluga(BaseHTTPRequestHandler):
         self._wyslij(HTTPStatus.OK, tresc, typ, naglowki)
 
     def _dziennik_akcji(self) -> None:
+        """Historia napraw z filtrami z adresu: `akcja`, `serwer`, `wynik` (`ok`, `nieudane`, `czesciowo`) i `limit`.
+
+        `wszystkie=1` daje dawny widok dla agentów: surowe wpisy dziennika akcji od najnowszego (także logowania i przygotowania),
+        bez łączenia serii, `limit` domyślnie 30; filtry historii napraw nie łączą się z tym widokiem."""
         self._zalogowany(aktywnosc=False)
-        self._json({"ok": True, "wpisy": dziennik.ostatnie_akcje(30)})
+        zapytanie = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
+        akcja, serwer, wynik, limit = zapytanie.get("akcja") or None, zapytanie.get("serwer") or None, zapytanie.get("wynik") or None, zapytanie.get("limit")
+        wszystkie = zapytanie.get("wszystkie")
+        if (akcja is not None and not WZOR_AKCJI_DZIENNIKA.fullmatch(akcja)) or (serwer is not None and not WZOR_SERWERA_DZIENNIKA.fullmatch(serwer)) \
+                or (wynik is not None and wynik not in historia_napraw.WYNIKI) or (wszystkie not in (None, "0", "1")) \
+                or (wszystkie == "1" and (akcja or serwer or wynik)) \
+                or (limit is not None and not (WZOR_LIMITU_DZIENNIKA.fullmatch(limit) and 1 <= int(limit) <= historia_napraw.MAKS_LIMIT)):
+            raise BladAkcji("dane-niepoprawne", "Niepoprawny filtr historii napraw.")
+        if wszystkie == "1":
+            self._json({"ok": True, "wpisy": dziennik.ostatnie_akcje(int(limit or LIMIT_SUROWEGO_DZIENNIKA))})
+            return
+        akcje = dziennik.ostatnie_akcje(historia_napraw.MAKS_PRZEGLADANYCH_WPISOW)
+        self._json({"ok": True, **historia_napraw.historia(akcje, akcja=akcja, serwer=serwer, wynik=wynik, limit=int(limit or historia_napraw.DOMYSLNY_LIMIT),
+                                                            niepelna=len(akcje) >= historia_napraw.MAKS_PRZEGLADANYCH_WPISOW)})
 
     def _zadanie_akcji(self, zdarzenie: str, maks_b: int = MAKS_TRESC_B) -> dict[str, Any]:
         """Treść żądania akcji ze strony; odmowa już tutaj (obce źródło, zły format) też trafia do dziennika akcji."""
@@ -720,20 +742,17 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, **self.usluga.pliki.json(serwer, "kosz-rozmiar", {"sciezki": zadanie.get("sciezki")}, czas_s=LIMIT_KOSZA_S)})
 
     def _kosz_zmiana(self, operacja: str, parametry: dict[str, Any], serwer: str, czas_s: float) -> dict[str, Any]:
-        """Przywrócenie albo usunięcie wpisów kosza: każdy wpis z wyniku trafia osobno do dziennika akcji."""
+        """Przywrócenie albo usunięcie wpisów kosza: cała paczka to jeden wpis dziennika akcji z listą elementów i wynikiem każdego."""
         try:
             wynik = self.usluga.pliki.json(serwer, operacja, parametry, czas_s=czas_s)
         except BladAkcji as blad:
             dziennik.akcja("ostrzezenie", akcja=operacja, serwer=serwer, cel={"wpisy": len(parametry.get("wpisy") or [])}, zrodlo=self.zrodlo(),
                            wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
             raise
-        for pozycja in wynik.get("wyniki") or []:
-            if not isinstance(pozycja, dict) or pozycja.get("status") == "konflikt":
-                continue
-            ok = pozycja.get("status") in ("przywrocono", "usunieto")
-            dziennik.akcja("info" if ok else "ostrzezenie", akcja=operacja, serwer=serwer, cel={"wpis": pozycja.get("wpis"), "do": pozycja.get("cel"), "zrodlo": pozycja.get("zrodlo")},
-                           zrodlo=self.zrodlo(), wynik="ok" if ok else "blad:" + str(pozycja.get("kod") or pozycja.get("status")), zdarzenie="wykonanie",
-                           komunikat=pozycja.get("komunikat"))
+        paczka = kosz_wpisy.wpis_dziennika_paczki(wynik.get("wyniki"))
+        if paczka is not None:
+            dziennik.akcja(paczka["poziom"], akcja=operacja, serwer=serwer, cel=paczka["cel"], zrodlo=self.zrodlo(), wynik=paczka["wynik"],
+                           zdarzenie="wykonanie", komunikat=paczka["komunikat"])
         return wynik
 
     def _kosz_przywroc(self) -> None:

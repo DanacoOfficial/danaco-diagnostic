@@ -184,6 +184,42 @@ class TestTras(PodstawaSerwera):
         status, _, dane = self.json("GET", "/api/akcje/dziennik")
         self.assertEqual((status, dane["ok"], dane["wpisy"]), (200, True, []))
 
+    def test_historia_napraw_z_filtrami_i_seria_kosza(self) -> None:
+        dziennik = serwer.dziennik
+        dziennik.ustaw_katalog_akcji(self.katalog / "logs")
+        self.addCleanup(dziennik.ustaw_katalog_akcji, None)
+        dziennik.akcja("info", akcja="restart-uslugi", serwer="danaco-server", cel={"jednostka": "a.service"}, zrodlo="10.77.0.10", wynik="ok", zdarzenie="wykonanie")
+        dziennik.akcja("info", akcja="restart-uslugi", serwer="danaco-nexus", cel={"jednostka": "a.service"}, zrodlo="10.77.0.10", wynik="ok", zdarzenie="przygotuj")
+        for nr in range(3):
+            dziennik.akcja("info", akcja="kosz-usun", serwer="danaco-nexus", cel={"wpis": f"/kosz/{nr}", "do": None, "zrodlo": f"/x/{nr}"}, zrodlo="10.77.0.10",
+                           wynik="ok", zdarzenie="wykonanie")
+        status, _, dane = self.json("GET", "/api/akcje/dziennik?serwer=danaco-nexus&limit=10")
+        self.assertEqual(status, 200)
+        self.assertEqual([(w["akcja"], w["cel"].get("liczba")) for w in dane["wpisy"]], [("kosz-usun", 3)])
+        self.assertEqual((dane["akcje"], dane["serwery"], dane["wiecej"], dane["niepelna"]), ({"kosz-usun": 1}, ["danaco-nexus", "danaco-server"], False, False))
+        status, _, dane = self.json("GET", "/api/akcje/dziennik?akcja=restart-uslugi&wynik=ok")
+        self.assertEqual([w["serwer"] for w in dane["wpisy"]], ["danaco-server"])
+        for zapytanie in ("akcja=Z%C5%81A", "serwer=..%2Fetc", "wynik=dobry", "limit=0", "limit=5000", "limit=abc", "limit=%C2%B2", "limit=%D9%A1",
+                          "wszystkie=tak", "wszystkie=1&akcja=restart-uslugi"):
+            with self.subTest(zapytanie=zapytanie):
+                status, _, dane = self.json("GET", "/api/akcje/dziennik?" + zapytanie)
+                self.assertEqual((status, dane["kod"]), (400, "dane-niepoprawne"))
+
+    def test_dziennik_akcji_dawny_widok_ze_wszystkimi_wpisami(self) -> None:
+        dziennik = serwer.dziennik
+        dziennik.ustaw_katalog_akcji(self.katalog / "logs")
+        self.addCleanup(dziennik.ustaw_katalog_akcji, None)
+        dziennik.akcja("info", zdarzenie="logowanie", zrodlo="10.77.0.10", wynik="ok")
+        dziennik.akcja("info", akcja="restart-uslugi", serwer="danaco-nexus", cel={"jednostka": "a.service"}, zrodlo="10.77.0.10", wynik="ok", zdarzenie="przygotuj")
+        for nr in range(2):
+            dziennik.akcja("info", akcja="kosz-usun", serwer="danaco-nexus", cel={"wpis": f"/kosz/{nr}"}, zrodlo="10.77.0.10", wynik="ok", zdarzenie="wykonanie")
+        status, _, dane = self.json("GET", "/api/akcje/dziennik?wszystkie=1")
+        self.assertEqual(status, 200)
+        self.assertEqual([w["zdarzenie"] for w in dane["wpisy"]], ["wykonanie", "wykonanie", "przygotuj", "logowanie"])
+        self.assertNotIn("akcje", dane)
+        self.assertEqual(len(self.json("GET", "/api/akcje/dziennik?wszystkie=1&limit=1")[2]["wpisy"]), 1)
+        self.assertEqual(len(self.json("GET", "/api/akcje/dziennik?wszystkie=0")[2]["wpisy"]), 1)
+
 
 class TestCors(PodstawaSerwera):
     def test_get_z_dozwolonych_zrodel(self) -> None:
@@ -639,7 +675,7 @@ class TestKoszaWApi(PodstawaSerwera):
         self.assertEqual((status, dane["rozmiary"]), (200, {"/kosz/x": 5}))
         self.assertEqual(self.usluga.pliki.json.call_args.args[:3], ("danaco-server", "kosz-rozmiar", {"sciezki": ["/kosz/x"]}))
 
-    def test_przywracanie_wpisuje_do_dziennika_kazdy_wpis_osobno(self) -> None:
+    def test_przywracanie_wpisuje_do_dziennika_jeden_wpis_na_paczke(self) -> None:
         self.usluga.pliki.json.return_value = {"wyniki": [
             {"wpis": "/kosz/a", "status": "przywrocono", "cel": "/x/a"}, {"wpis": "/kosz/b", "status": "konflikt", "cel": "/x/b"},
             {"wpis": "/kosz/c", "status": "zniknal", "kod": "wpis-zniknal", "komunikat": "Ten wpis już zniknął z kosza."}]}
@@ -648,9 +684,11 @@ class TestKoszaWApi(PodstawaSerwera):
         self.assertEqual(len(dane["wyniki"]), 3)
         self.assertEqual(self.usluga.pliki.json.call_args.args[:3], ("danaco-nexus", "kosz-przywroc", {"wpisy": ["/kosz/a", "/kosz/b", "/kosz/c"], "konflikt": "nowa-nazwa"}))
         akcje = [tekst for _, tekst in self.wpisy if "akcja=kosz-przywroc" in tekst]
-        self.assertEqual(len(akcje), 2)
-        self.assertTrue(any("wynik=ok" in t and "/x/a" in t for t in akcje))
-        self.assertTrue(any("wynik=blad:wpis-zniknal" in t for t in akcje))
+        self.assertEqual(len(akcje), 1)
+        self.assertIn("wynik=czesciowo", akcje[0])
+        self.assertIn('"do":"/x/a"', akcje[0])
+        self.assertIn('"wynik":"blad:wpis-zniknal"', akcje[0])
+        self.assertNotIn("/kosz/b", akcje[0])
 
     def test_usuwanie_z_kosza_i_odmowa_serwera(self) -> None:
         self.usluga.pliki.json.return_value = {"wyniki": [{"wpis": "/kosz/a", "status": "usunieto", "zrodlo": "/x/a"}]}

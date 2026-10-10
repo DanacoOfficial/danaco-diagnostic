@@ -1535,6 +1535,44 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 .witryny-linki-wynik:empty { display: none; }
 .witryny-linki-poprawne { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-2); margin: 0; color: var(--tekst-silny); }
 .witryny-linki-krok { min-height: 24px; text-underline-offset: 3px; }
+/* ---------- Historia napraw: filtry, cel z przejściem do elementu, lista elementów serii kosza, przedrostek „historia-napraw-” ----------
+   Reguły dotyczą wyłącznie bloku historii napraw (trescNaprawy, ostatnieNaprawyPulpitu); pola wyboru i przyciski korzystają ze wspólnych klas. */
+.historia-napraw-filtry {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--odstep-3) var(--odstep-4); align-items: end; margin-bottom: var(--odstep-5);
+}
+.historia-napraw-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-2) var(--odstep-5); min-height: 52px; }
+.historia-napraw-cel { display: grid; justify-items: start; gap: var(--odstep-1); min-width: 0; }
+.historia-napraw-tekst { max-width: 100%; overflow-wrap: anywhere; }
+.historia-napraw-linki { display: flex; flex-wrap: wrap; gap: 0 var(--odstep-4); }
+.historia-napraw-link {
+  display: inline-flex; align-items: center; min-height: 32px; color: var(--tekst-silny); font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+}
+.historia-napraw-link:hover { color: var(--zloto); }
+.historia-napraw-elementy { width: 100%; min-width: 0; }
+.historia-napraw-przelacznik {
+  display: inline-flex; align-items: center; gap: var(--odstep-2); min-height: 32px; color: var(--tekst-silny); font-weight: 600; list-style: none; cursor: pointer;
+}
+.historia-napraw-przelacznik::-webkit-details-marker { display: none; }
+.historia-napraw-przelacznik:hover { text-decoration: underline; text-underline-offset: 3px; }
+.historia-napraw-szewron { width: 14px; height: 14px; flex: none; transition: transform var(--czas-krotki); }
+.historia-napraw-elementy[open] .historia-napraw-szewron { transform: rotate(180deg); }
+.historia-napraw-lista {
+  display: grid; gap: var(--odstep-3); max-height: 20rem; margin: var(--odstep-1) 0 0; padding: var(--odstep-3); overflow-y: auto; list-style: none;
+  border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia);
+}
+.historia-napraw-element { display: grid; justify-items: start; gap: var(--odstep-1); min-width: 0; }
+.historia-napraw-sciezka { max-width: 100%; color: var(--tekst-silny); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.historia-napraw-dopisek { margin: var(--odstep-3) 0 0; color: var(--tekst-2); font-size: 0.8125rem; }
+.historia-napraw-linki-pulpitu { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--odstep-2) var(--odstep-6); margin-top: var(--odstep-5); }
+@media (max-width: 599px) {
+  .historia-napraw-link, .historia-napraw-przelacznik { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .historia-napraw-szewron { transition: none; }
+}
+@media (forced-colors: active) {
+  .historia-napraw-lista { border: 1px solid CanvasText; }
+}
 </style>
 </head>
 <body>
@@ -6342,7 +6380,12 @@ function trescAlarmy(ctx) {
   };
 }
 
-/* ---------- Naprawy całego serwera i historia ---------- */
+/* ---------- Naprawy całego serwera i historia napraw, przedrostek klas „historia-napraw-” ----------
+   Historię daje /api/akcje/dziennik: usługa wybiera wpisy napraw, filtruje je po akcji, serwerze i wyniku, a serie operacji kosza łączy
+   w jeden wpis z listą elementów. Strona pokazuje czytelną nazwę każdej akcji (identyfikator techniczny nie trafia na stronę), cel
+   z przejściem do elementu (element ścieżki, eksplorator, strona usługi, zadania, kontenera, maszyny albo obszaru) i eksport listy do CSV.
+   Etap 16 (komponenty): blok przechodzi do modułu „historia-napraw”, a reguły „.historia-napraw-*” do jego pliku stylu; punkty styku
+   opisuje dokumentacja/rozbudowa.md (historia napraw). */
 
 const NAZWY_AKCJI = {
   "zakoncz-proces": "Zakończenie procesu", "restart-uslugi": "Ponowne uruchomienie usługi", "zwolnij-pamiec-podreczna": "Zwolnienie pamięci podręcznej",
@@ -6365,6 +6408,13 @@ const NAZWY_AKCJI = {
   "poczta-konto-usun": "Usunięcie konta pocztowego", "poczta-domena-dodaj": "Dodanie domeny pocztowej", "poczta-domena-usun": "Usunięcie domeny pocztowej",
   "poczta-zalacznik": "Pobranie załącznika", "poczta-cloudflare-regula-dodaj": "Dodanie reguły przekazywania poczty", "poczta-cloudflare-regula-usun": "Usunięcie reguły przekazywania poczty",
   "poczta-cloudflare-adres-dodaj": "Dodanie adresu docelowego poczty", "poczta-cloudflare-adres-usun": "Usunięcie adresu docelowego poczty",
+  "uruchom-usluge": "Uruchomienie usługi", "zatrzymaj-usluge": "Zatrzymanie usługi", "wlacz-usluge-przy-starcie": "Włączenie usługi przy starcie serwera", "wylacz-usluge-przy-starcie": "Wyłączenie usługi przy starcie serwera",
+  "sprawdz-dostep": "Sprawdzenie dostępu", "porzadek-procesow": "Przegląd porządku procesów",
+  "pliki-kopiuj": "Kopiowanie", "pliki-przenies": "Przeniesienie", "pliki-spakuj": "Spakowanie do ZIP",
+  "poczta-foldery": "Odczyt folderów skrzynki", "poczta-wiadomosci": "Odczyt listy wiadomości", "poczta-wiadomosc": "Odczyt wiadomości",
+  "asystent-polecenie": "Polecenie asystenta", "asystent-program": "Program uruchomiony przez asystenta", "asystent-zapis": "Zapis pliku przez asystenta",
+  "asystent-ustawienia": "Zmiana ustawień asystenta", "asystent-rozmowa-usun": "Usunięcie rozmowy z asystentem", "asystent-rozmowy-usun": "Usunięcie wszystkich rozmów z asystentem",
+  "asystent-instrukcja": "Zmiana instrukcji asystenta", "asystent-instrukcja-przywroc": "Przywrócenie instrukcji asystenta",
 };
 const NAPRAWY_SERWERA = [
   { akcja: "zwolnij-pamiec-podreczna", tytul: "Zwolnij pamięć podręczną", ryzyko: "niskie", opis: "Opróżnia pamięć podręczną plików. Programy nie są przerywane i nic nie ginie. Zwykle nie jest to potrzebne, bo system oddaje tę pamięć sam.", cofniecie: "Nie ma czego cofać: pamięć podręczna sama odbuduje się podczas pracy." },
@@ -6374,73 +6424,321 @@ const POWODY_ZAMKNIECIA_TERMINALA = {
   uzytkownik: "zamknięty przyciskiem", zakonczony: "powłoka zakończona", bezczynnosc: "bezczynność", wylogowanie: "wylogowanie", "limit-czasu": "limit czasu",
   rozlaczenie: "utrata połączenia ze stroną", "zatrzymanie-uslugi": "zatrzymanie usługi", blad: "błąd",
 };
+const NAZWA_AKCJI_NIEZNANEJ = "Inne działanie";
+const HISTORIA_NAPRAW = { otwarte: new Set(), limit: 300, limitPulpitu: 5, maksPolecenia: 120, idTabeli: "tabela-naprawy" };
+const WYNIKI_HISTORII_NAPRAW = [["wszystkie", "Wszystkie wyniki"], ["ok", "Wykonane"], ["nieudane", "Nieudane"], ["czesciowo", "Wykonane częściowo"]];
+const OPISY_ODMOW_NAPRAW = { "zle-haslo": "złe hasło", "za-duzo-prob": "za dużo prób", "token-niewazny": "minął czas", "cel-zmienil-sie": "stan się zmienił", "potwierdzenie-niezgodne": "zła nazwa serwera" };
+// Akcje plików, których cel jest na pewno plikiem albo katalogiem: tylko dla nich element ścieżki proponuje podgląd albo terminal.
+const RODZAJE_SCIEZEK_AKCJI = { "pliki-zapisz": "plik", "pliki-wyslij": "plik", "pliki-spakuj": "plik", "pliki-pobierz": "plik", "pliki-katalog": "katalog" };
+const AKCJE_ZADAN_HISTORII = ["uruchom-zadanie-teraz", "wlacz-zadanie", "wylacz-zadanie"];
+const AKCJE_SERWERA_HISTORII = ["dodanie-serwera", "wylaczenie-serwera", "wlaczenie-serwera"];
+const OBSZARY_AKCJI = {
+  "zakoncz-proces": "procesy", "zakoncz-pozostalosci": "procesy", "porzadek-procesow": "procesy", "pomiar-katalogu": "dyski",
+  "sprawdz-dostep": "dostep", "zapamietaj-wzorzec-dostepu": "dostep", "przywroc-dostep": "dostep", "przywroc-klucze-ssh": "dostep", "uruchom-ponownie-tunel": "dostep", "usun-obcy-klucz": "dostep",
+  "sprawdz-aktualizacje": "aktualizacje", "aktualizuj-bezpieczenstwa": "aktualizacje", "aktualizuj-wszystkie": "aktualizacje",
+  "utworz-konto": "konta", "zablokuj-konto": "konta", "odblokuj-konto": "konta", "dodaj-konto-do-grupy": "konta", "usun-konto-z-grupy": "konta",
+  "dodaj-regule-zapory": "zapora", "usun-regule-zapory": "zapora", "przeladuj-caddy": "witryny", "zatrzymaj-maszyne": "maszyny",
+  "usun-sesje-claude": "sesje", "zakoncz-sesje-claude": "sesje", "kopie-punkt-montuj": "kopie", "kopie-punkt-odmontuj": "kopie", "kosz-usun": "kosz", "kosz-przywroc": "kosz",
+};
+Object.assign(OPISY, {
+  historiaNapraw: {
+    akcja: "Pokazuje tylko naprawy wybranego rodzaju. W nawiasie liczba wpisów w historii.",
+    serwer: "Serwer, którego naprawy są pokazane. Wpisy usługi diagnostyki bez serwera (np. poczta) są widoczne przy każdym serwerze.",
+    wynik: "Pokazuje tylko naprawy wykonane, nieudane (odmowa albo błąd) albo wykonane częściowo.",
+    csv: "Zapisuje widoczną historię napraw w pliku CSV do otwarcia w arkuszu kalkulacyjnym.",
+    wyczysc: "Przywraca wszystkie rodzaje, ten serwer i wszystkie wyniki.",
+    ponow: "Pobiera historię napraw jeszcze raz.",
+    elementy: "Pokazuje elementy, których dotyczyła ta operacja kosza.",
+  },
+});
+OPISY.kolumny.naprawy.cel = "Czego dotyczyła naprawa: proces, usługa, plik, maszyna albo cały serwer. Odnośnik prowadzi do tego elementu.";
+OPISY.kolumny.naprawy.zrodlo = "Adres komputera, z którego wysłano naprawę, albo asystent, gdy polecenie wykonał asystent.";
+
+function nazwaAkcji(w) {
+  const akcja = w ? w.akcja : null;
+  if (akcja === "pliki-usun" && w.cel && w.cel.trwale === true) return "Usunięcie na stałe";
+  if (typeof akcja === "string" && Object.prototype.hasOwnProperty.call(NAZWY_AKCJI, akcja)) return NAZWY_AKCJI[akcja];
+  return akcja ? NAZWA_AKCJI_NIEZNANEJ : "Odrzucone żądanie";
+}
+function skroconyTekst(tekst, maks) {
+  const t = String(tekst);
+  return t.length > maks ? t.slice(0, maks - 1) + "…" : t;
+}
 function opisCeluTerminala(cel) {
   const czesci = ["terminal " + cel.terminal];
   if (Number.isFinite(cel.czas_s)) czesci.push("trwał " + wiek(cel.czas_s));
-  if (cel.powod) czesci.push(POWODY_ZAMKNIECIA_TERMINALA[cel.powod] || String(cel.powod));
+  if (cel.powod) czesci.push(POWODY_ZAMKNIECIA_TERMINALA[cel.powod] || "inny powód");
   if (typeof cel.urzadzenie === "string" && cel.urzadzenie) czesci.push(cel.urzadzenie);
   return czesci.join(", ");
 }
+function opisPaczkiNapraw(cel) {
+  const nieudane = liczbaLub(cel.nieudane, 0);
+  return ilosc(liczbaLub(cel.liczba, tablica(cel.elementy).length), "element", "elementy", "elementów") + (nieudane ? ", nieudane: " + nieudane : "");
+}
+/* Ścieżka, której dotyczyła akcja plików: miejsce po zmianie (kopia, nowa nazwa), plik wysłany do katalogu albo ścieżka z żądania. */
+function sciezkaCeluNaprawy(cel) {
+  if (!cel || typeof cel !== "object") return null;
+  if (sciezkaPoprawna(cel.do)) return cel.do;
+  if (sciezkaPoprawna(cel.katalog) && typeof cel.nazwa === "string" && cel.nazwa && !cel.nazwa.includes("/")) return polaczSciezke(cel.katalog, cel.nazwa);
+  return sciezkaPoprawna(cel.sciezka) ? cel.sciezka : null;
+}
 function opisCelu(cel) {
   if (!cel || typeof cel !== "object") return null;
+  if (Array.isArray(cel.elementy)) return opisPaczkiNapraw(cel);
+  if (Number.isFinite(cel.wpisy)) return ilosc(cel.wpisy, "wpis kosza", "wpisy kosza", "wpisów kosza");
   if (cel.punkt && typeof cel.punkt === "object" && typeof cel.do === "string") return cel.do + " (z kopii z " + (dataKopii(cel.punkt.utworzono) || "nieznanej daty") + ")";
   if (cel.punkt !== undefined && !cel.sciezka) return "kopia z " + (dataKopii(cel.utworzono) || "nieznanej daty") + ({ bezczynnosc: ", po bezczynności", "zatrzymanie-uslugi": ", przy zatrzymaniu usługi" }[cel.powod] || "");
   if (typeof cel.terminal === "string") return opisCeluTerminala(cel);
+  const sciezka = sciezkaCeluNaprawy(cel);
+  if (sciezka) return sciezkaPoprawna(cel.sciezka) && sciezka !== cel.sciezka ? cel.sciezka + " → " + sciezka : sciezka;
+  if (typeof cel.polecenie === "string") return skroconyTekst(cel.polecenie, HISTORIA_NAPRAW.maksPolecenia);
+  if (typeof cel.program === "string") return skroconyTekst(cel.program, HISTORIA_NAPRAW.maksPolecenia);
+  if (typeof cel.plik === "string") return cel.plik;
   if (cel.jednostka) return String(cel.jednostka);
   if (typeof cel.adres === "string") return cel.alias ? cel.adres + " (alias " + cel.alias + ")" : cel.adres;
   if (typeof cel.nazwa === "string") return cel.nazwa;
   if (cel.pid !== undefined) return "PID " + cel.pid;
   if (cel.wszystkie === true) return "wszystkie pozostałości";
+  if (cel.grupa !== undefined && cel.konto !== undefined) return "konto " + cel.konto + ", grupa " + cel.grupa;
   if (cel.grupa !== undefined) return "grupa " + cel.grupa;
   if (cel.wpis !== undefined) return String(cel.do || cel.zrodlo || cel.wpis);
   if (cel.strefa !== undefined) return "maszyna " + cel.strefa + ", gniazdo " + cel.gniazdo;
   if (cel.kontener !== undefined) return "kontener " + cel.kontener;
   if (cel.regula !== undefined) return String(cel.regula).split(" | ")[0];
   if (cel.port !== undefined) return "port " + cel.port + (cel.protokol && cel.protokol !== "dowolny" ? "/" + cel.protokol : "");
-  if (cel.grupa !== undefined && cel.konto !== undefined) return "konto " + cel.konto + ", grupa " + cel.grupa;
   if (cel.konto !== undefined) return "konto " + cel.konto;
   return Object.keys(cel).length ? null : "cały serwer";
 }
-function wynikNaprawy(w) {
+function etykietaWynikuNaprawy(w) {
   const t = String(w.wynik || "");
-  if (t === "ok") return plakietka("ok", "Wykonano", tekstLub(w.komunikat, null));
-  const kod = t.startsWith("odmowa:") ? t.slice(7) : t;
-  const opis = { "zle-haslo": "złe hasło", "za-duzo-prob": "za dużo prób", "token-niewazny": "minął czas", "cel-zmienil-sie": "stan się zmienił", "potwierdzenie-niezgodne": "zła nazwa serwera" }[kod];
-  return plakietka(kod === "zle-haslo" || kod === "za-duzo-prob" ? "uwaga" : "krytyczne", "Odmowa" + (opis ? ": " + opis : ""), tekstLub(w.komunikat, KOMUNIKATY_BLEDOW[kod] || null));
+  if (t === "ok") return { poziom: "ok", tekst: "Wykonano", opis: tekstLub(w.komunikat, null) };
+  if (t === "czesciowo") return { poziom: "uwaga", tekst: "Wykonano częściowo", opis: tekstLub(w.komunikat, "Części elementów nie udało się zmienić.") };
+  const blad = t.startsWith("blad");
+  const kod = t.replace(/^(odmowa|blad):?/, "");
+  const opis = OPISY_ODMOW_NAPRAW[kod];
+  return { poziom: kod === "zle-haslo" || kod === "za-duzo-prob" ? "uwaga" : "krytyczne", tekst: (blad ? "Błąd" : "Odmowa") + (opis ? ": " + opis : ""), opis: tekstLub(w.komunikat, KOMUNIKATY_BLEDOW[kod] || null) };
 }
-function wpisyNapraw(serwer) {
-  return tablica(app.dziennik.wpisy).filter((w) => w && typeof w === "object" && (w.zdarzenie === "wykonanie" || (w.zdarzenie === "haslo" && w.wynik !== "ok")) && (!serwer || !w.serwer || w.serwer === serwer));
+function wynikNaprawy(w) {
+  const e = etykietaWynikuNaprawy(w);
+  return plakietka(e.poziom, e.tekst, e.opis);
 }
-function tabelaNapraw(serwer, id0, start, nazwaSerwera, limit) {
-  if (app.tryb !== "na-zywo") return pustyKomunikat("Historia napraw jest dostępna, gdy strona ma połączenie z usługą diagnostyki.", "info");
-  if (app.dziennik.wpisy === null) return app.dziennik.blad ? komunikat("uwaga", app.dziennik.blad) : h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Pobieram historię napraw…");
-  const wpisy = wpisyNapraw(serwer).slice(0, limit || undefined);
-  const wiersze = wpisy.map((w, i) => ({
-    klucz: String(w.czas) + ":" + i,
-    komorki: {
-      czas: { tresc: [h("span", { klasa: "nazwa-wiersza" }, dataGodzina(w.czas) || "—"), drugaLinia(nazwaSerwera && w.serwer ? w.serwer : null)] },
-      akcja: NAZWY_AKCJI[w.akcja] || tekstLub(w.akcja, "—"),
-      cel: opisCelu(w.cel),
-      wynik: { tresc: wynikNaprawy(w) },
-      zrodlo: { tresc: h("span", { klasa: "mono" }, tekstLub(w.zrodlo, "—")) },
+function zrodloNaprawy(w) {
+  return w.zrodlo === "asystent" ? "Asystent" : tekstLub(w.zrodlo, "—");
+}
+function serwerHistorii(n) {
+  return typeof n === "string" && kolejnoscSerwerow().includes(n) ? n : null;
+}
+function adresWKatalogu(n, sciezka) {
+  return adresPlikow(n, rodzicSciezki(sciezka), { plik: sciezka.slice(sciezka.lastIndexOf("/") + 1) });
+}
+/* Przejścia z wpisu do elementu: strona usługi, zadania, kontenera albo maszyny, katalog w eksploratorze albo obszar serwera.
+   Elementy plików i eksploratora wymagają możliwości zmian na serwerach (jak w elemencie ścieżki). */
+function przejsciaNaprawy(w) {
+  const n = serwerHistorii(w.serwer);
+  const cel = w.cel && typeof w.cel === "object" ? w.cel : {};
+  const akcja = typeof w.akcja === "string" ? w.akcja : "";
+  if (akcja.startsWith("poczta-")) return [{ tekst: "Otwórz Pocztę", adres: adresPoczty() }];
+  if (!n) return [];
+  if (typeof cel.jednostka === "string" && cel.jednostka) {
+    return [AKCJE_ZADAN_HISTORII.includes(akcja) ? { tekst: "Pokaż zadanie", adres: adresZadania(n, cel.jednostka) } : { tekst: "Pokaż usługę", adres: adresUslugi(n, cel.jednostka) }];
+  }
+  if (typeof cel.kontener === "string" && cel.kontener) return [{ tekst: "Pokaż kontener", adres: adresKontenera(n, cel.kontener) }];
+  if (cel.strefa !== undefined && cel.gniazdo !== undefined) return [{ tekst: "Pokaż maszynę", adres: adresMaszyny(n, cel.strefa, cel.gniazdo) }];
+  if (typeof cel.terminal === "string") return [{ tekst: "Otwórz terminal", adres: adresTerminala(n) }];
+  if (AKCJE_SERWERA_HISTORII.includes(akcja)) return [{ tekst: "Pokaż serwer", adres: adresSerwera(n) }];
+  if (akcja.startsWith("pliki-")) {
+    const sciezka = sciezkaCeluNaprawy(cel);
+    if (!sciezka || !moznaZmieniacSerwery() || RODZAJE_SCIEZEK_AKCJI[akcja]) return [];
+    if (akcja !== "pliki-usun") return [{ tekst: "Pokaż w katalogu", adres: adresWKatalogu(n, sciezka) }];
+    const lista = [{ tekst: "Otwórz katalog", adres: adresPlikow(n, rodzicSciezki(sciezka)) }];
+    if (cel.trwale !== true) lista.push({ tekst: "Otwórz: " + obszarPoId("kosz").tytul, adres: adresObszaru(n, "kosz") });
+    return lista;
+  }
+  const obszar = obszarPoId(OBSZARY_AKCJI[akcja]);
+  return obszar ? [{ tekst: "Otwórz: " + obszar.tytul, adres: adresObszaru(n, obszar.id) }] : [];
+}
+function linkiPrzejsc(przejscia, etykieta) {
+  if (!przejscia.length) return null;
+  return h("span", { klasa: "historia-napraw-linki", klucz: "linki" }, przejscia.map((p) => h("a", {
+    klasa: "historia-napraw-link", href: p.adres, klucz: "link|" + p.tekst, "aria-label": etykieta ? p.tekst + ": " + etykieta : null,
+  }, p.tekst)));
+}
+function kluczWpisuNaprawy(w) {
+  return [w.czas, w.akcja, w.serwer, w.zrodlo].map((x) => String(x === undefined || x === null ? "" : x)).join("|");
+}
+function elementPaczkiNaprawy(w, e, i, n) {
+  const przywrocony = w.akcja === "kosz-przywroc" && e.wynik === "ok" && sciezkaPoprawna(e.do);
+  return h("li", { klasa: "historia-napraw-element", klucz: "element|" + i },
+    h("span", { klasa: "historia-napraw-sciezka mono" }, tekstLub(e.zrodlo, "—")),
+    przywrocony && e.do !== e.zrodlo ? h("span", { klasa: "historia-napraw-sciezka mono", klucz: "do" }, "przywrócono jako " + e.do) : null,
+    e.wynik && e.wynik !== "ok" ? wynikNaprawy({ wynik: e.wynik, komunikat: e.komunikat }) : null,
+    przywrocony && n && moznaZmieniacSerwery() ? linkiPrzejsc([{ tekst: "Pokaż w katalogu", adres: adresWKatalogu(n, e.do) }], e.do) : null);
+}
+/* Seria operacji kosza: liczba elementów, rozwijana lista (usługa oddaje najwyżej 50 elementów wpisu) i przejście do kosza. */
+function celPaczkiNaprawy(w) {
+  const n = serwerHistorii(w.serwer);
+  const elementy = tablica(w.cel.elementy).filter((e) => e && typeof e === "object");
+  const liczba = liczbaLub(w.cel.liczba, elementy.length);
+  const opis = opisCelu(w.cel);
+  const klucz = kluczWpisuNaprawy(w);
+  const przejscia = linkiPrzejsc(przejsciaNaprawy(w), opis);
+  if (!elementy.length) return h("div", { klasa: "historia-napraw-cel" }, h("span", { klasa: "historia-napraw-tekst" }, opis), przejscia);
+  return h("div", { klasa: "historia-napraw-cel" },
+    h("details", {
+      klasa: "historia-napraw-elementy", klucz: "elementy", open: HISTORIA_NAPRAW.otwarte.has(klucz) ? true : null,
+      ontoggle: (e) => { if (e.currentTarget.open) HISTORIA_NAPRAW.otwarte.add(klucz); else HISTORIA_NAPRAW.otwarte.delete(klucz); },
     },
+    h("summary", { klasa: "historia-napraw-przelacznik", opis: OPISY.historiaNapraw.elementy, "aria-label": "Pokaż elementy: " + opis }, h("span", null, opis), ikona("szewron", "historia-napraw-szewron")),
+    h("ul", { klasa: "historia-napraw-lista", klucz: "lista" }, elementy.map((e, i) => elementPaczkiNaprawy(w, e, i, n))),
+    liczba > elementy.length ? h("p", { klasa: "historia-napraw-dopisek", klucz: "reszta" }, "Pokazano " + elementy.length + " z " + liczba + ". Pełna lista jest w dzienniku akcji usługi diagnostyki.") : null),
+  przejscia);
+}
+function celNaprawy(w) {
+  const cel = w.cel && typeof w.cel === "object" ? w.cel : null;
+  if (cel && Array.isArray(cel.elementy)) return celPaczkiNaprawy(w);
+  const opis = opisCelu(cel);
+  const n = serwerHistorii(w.serwer);
+  const rodzaj = RODZAJE_SCIEZEK_AKCJI[w.akcja];
+  const sciezka = sciezkaCeluNaprawy(cel);
+  if (rodzaj && sciezka && n) return h("div", { klasa: "historia-napraw-cel" }, elementSciezki(n, sciezka, { rodzaj, zwarty: true, klucz: "naprawy|" + kluczWpisuNaprawy(w) }));
+  const przejscia = linkiPrzejsc(przejsciaNaprawy(w), opis);
+  if (!przejscia) return opis;
+  const tekst = cel && typeof cel.polecenie === "string" ? cel.polecenie : opis;
+  return h("div", { klasa: "historia-napraw-cel" }, opis ? h("span", { klasa: ["historia-napraw-tekst", sciezka && "mono"], opis: tekst !== opis ? tekst : null }, opis) : null, przejscia);
+}
+function filtrHistoriiNapraw(serwer) {
+  const f = filtrListy("historia-napraw|" + serwer);
+  if (!f.serwer) Object.assign(f, { serwer, akcja: "wszystkie", wynik: "wszystkie" });
+  return f;
+}
+function filtrHistoriiAktywny(f, serwer) {
+  return f.akcja !== "wszystkie" || f.wynik !== "wszystkie" || f.serwer !== serwer;
+}
+function zmienFiltrHistoriiNapraw(f, zmiana) {
+  Object.assign(f, zmiana);
+  delete app.ui.listy[HISTORIA_NAPRAW.idTabeli];
+  zapiszMiejscePozniej();
+  rysujWidok({ nowaStrona: false });
+}
+/* Zapytanie do /api/akcje/dziennik dla widoku: Pulpit — kilka najnowszych wpisów wszystkich serwerów, Naprawy — wpisy według filtra. */
+function zapytanieHistoriiNapraw(t) {
+  if (t.widok === "pulpit") return "?limit=" + HISTORIA_NAPRAW.limitPulpitu;
+  if (t.widok !== "obszar" || t.obszar !== "naprawy") return null;
+  const f = filtrHistoriiNapraw(t.serwer);
+  const p = new URLSearchParams();
+  for (const pole of ["akcja", "serwer", "wynik"]) if (f[pole] !== "wszystkie") p.set(pole, f[pole]);
+  p.set("limit", String(HISTORIA_NAPRAW.limit));
+  return "?" + p.toString();
+}
+function tekstCzasuCsv(iso) {
+  const t = ms(iso);
+  return t === null ? "" : fDzien.format(t) + " " + fCzasSek.format(t);
+}
+function wierszeCsvNapraw(wpisy) {
+  return [["Czas", "Serwer", "Naprawa", "Cel", "Wynik", "Komunikat", "Źródło", "Elementy"]].concat(wpisy.map((w) => {
+    const cel = w.cel && typeof w.cel === "object" ? w.cel : {};
+    const elementy = tablica(cel.elementy).map((e) => (e && typeof e.zrodlo === "string" ? e.zrodlo : "")).filter(Boolean);
+    return [tekstCzasuCsv(w.czas), tekstLub(w.serwer, ""), nazwaAkcji(w), typeof cel.polecenie === "string" ? cel.polecenie : tekstLub(opisCelu(cel), ""),
+      etykietaWynikuNaprawy(w).tekst, tekstLub(w.komunikat, ""), zrodloNaprawy(w), elementy.join("; ")];
   }));
+}
+function zapiszCsvNapraw(f) {
+  const wpisy = tablica(wpisyHistoriiNapraw());
+  const dzien = new Date().toISOString().slice(0, 10);
+  zapiszPlikCsv("historia-napraw-" + (f.serwer === "wszystkie" ? "wszystkie-serwery" : f.serwer) + "-" + dzien + ".csv", wierszeCsvNapraw(wpisy));
+  powiadom("Zapisano " + ilosc(wpisy.length, "wpis", "wpisy", "wpisów") + " historii napraw.", "ok");
+}
+function filtryHistoriiNapraw(ctx, f) {
+  const d = app.dziennik;
+  const liczby = d.akcje && typeof d.akcje === "object" ? d.akcje : {};
+  const akcje = Object.keys(liczby).sort((a, b) => nazwaAkcji({ akcja: a }).localeCompare(nazwaAkcji({ akcja: b }), "pl"));
+  if (f.akcja !== "wszystkie" && !akcje.includes(f.akcja)) akcje.unshift(f.akcja);
+  const serwery = [...new Set([ctx.nazwa, ...kolejnoscSerwerow(), ...tablica(d.serwery).filter((n) => typeof n === "string")])];
+  const wpisy = tablica(wpisyHistoriiNapraw());
+  return h("div", { klasa: "historia-napraw-filtry", klucz: "historia-napraw|filtry", rola: "group", "aria-label": "Filtry historii napraw" },
+    poleWyboru({
+      klucz: "historia-napraw-akcja", etykieta: "Rodzaj naprawy", wartosc: f.akcja, opis: OPISY.historiaNapraw.akcja,
+      opcje: [["wszystkie", "Wszystkie rodzaje"]].concat(akcje.map((a) => [a, nazwaAkcji({ akcja: a }) + (Number.isFinite(liczby[a]) ? " (" + liczby[a] + ")" : "")])),
+      zmiana: (v) => zmienFiltrHistoriiNapraw(f, { akcja: v }),
+    }),
+    poleWyboru({
+      klucz: "historia-napraw-serwer", etykieta: "Serwer", wartosc: f.serwer, opis: OPISY.historiaNapraw.serwer,
+      opcje: serwery.map((n) => [n, n]).concat([["wszystkie", "Wszystkie serwery"]]),
+      zmiana: (v) => zmienFiltrHistoriiNapraw(f, { serwer: v }),
+    }),
+    poleWyboru({ klucz: "historia-napraw-wynik", etykieta: "Wynik", wartosc: f.wynik, opis: OPISY.historiaNapraw.wynik, opcje: WYNIKI_HISTORII_NAPRAW, zmiana: (v) => zmienFiltrHistoriiNapraw(f, { wynik: v }) }),
+    h("div", { klasa: "historia-napraw-przyciski", klucz: "przyciski" },
+      przyciskCsv({ klucz: "historia-napraw|csv", wylaczony: !wpisy.length, opis: OPISY.historiaNapraw.csv, dziala: () => zapiszCsvNapraw(f) }),
+      filtrHistoriiAktywny(f, ctx.nazwa) ? h("button", {
+        type: "button", klasa: "link-strzalka", klucz: "wyczysc", opis: OPISY.historiaNapraw.wyczysc,
+        onclick: () => zmienFiltrHistoriiNapraw(f, { akcja: "wszystkie", wynik: "wszystkie", serwer: ctx.nazwa }),
+      }, "Wyczyść filtry") : null));
+}
+/* Wpisy pobrane dla bieżącego widoku i filtra; po zmianie widoku albo filtra (zanim przyjdzie odpowiedź) — null, czyli ładowanie. */
+function wpisyHistoriiNapraw() {
+  const d = app.dziennik;
+  return app.tryb === "na-zywo" && app.trasa && d.zapytanie === zapytanieHistoriiNapraw(app.trasa) ? d.wpisy : null;
+}
+function stanHistoriiNapraw() {
+  if (app.tryb !== "na-zywo") return pustyKomunikat("Historia napraw jest dostępna, gdy strona ma połączenie z usługą diagnostyki.", "info");
+  const d = app.dziennik;
+  if (wpisyHistoriiNapraw() !== null) return null;
+  if (!d.blad || d.zapytanie !== zapytanieHistoriiNapraw(app.trasa)) return h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Pobieram historię napraw…");
+  return komunikat("uwaga", d.blad, h("button", {
+    type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "historia-napraw|ponow", opis: OPISY.historiaNapraw.ponow,
+    onclick: () => { app.dziennik.pobrano = 0; app.dziennik.blad = null; odswiezWidok(); },
+  }, "Spróbuj ponownie"));
+}
+function tabelaNapraw(o) {
+  const wpisy = tablica(wpisyHistoriiNapraw()).filter((w) => w && typeof w === "object");
+  const wiersze = wpisy.map((w, i) => {
+    const n = o.zSerwerem ? serwerHistorii(w.serwer) : null;
+    return {
+      klucz: kluczWpisuNaprawy(w) + "|" + i,
+      komorki: {
+        czas: { tresc: [h("span", { klasa: "nazwa-wiersza" }, dataGodzina(w.czas) || "—"),
+          n ? h("a", { klasa: "druga-linia", href: adresObszaru(n, "naprawy"), opis: "Historia napraw serwera " + n }, n) : drugaLinia(o.zSerwerem && w.serwer ? w.serwer : null)] },
+        akcja: nazwaAkcji(w),
+        cel: { tresc: celNaprawy(w) },
+        wynik: { tresc: wynikNaprawy(w) },
+        zrodlo: { tresc: h("span", { klasa: w.zrodlo === "asystent" ? null : "mono" }, zrodloNaprawy(w)) },
+      },
+    };
+  });
   const tab = {
-    id: id0, rejestr: "naprawy", etykieta: "Historia napraw", start, krok: 20,
+    id: o.id, rejestr: "naprawy", etykieta: "Historia napraw", start: o.start, krok: 20,
     kolumny: [
       { id: "czas", naglowek: "Czas", glowna: true }, { id: "akcja", naglowek: "Naprawa" }, { id: "wynik", naglowek: "Wynik" },
       { id: "cel", naglowek: "Cel", priorytet: 2 }, { id: "zrodlo", naglowek: "Źródło", priorytet: 4 },
     ],
-    wiersze, pusty: "W dzienniku nie ma jeszcze żadnych napraw.",
+    wiersze, pusty: o.pusty,
   };
-  return start ? h("div", { klucz: "lista|" + id0, "data-lista": id0 }, tabelaStopniowa(tab)) : tabela(tab);
+  return o.start ? h("div", { klucz: "lista|" + o.id, "data-lista": o.id }, tabelaStopniowa(tab)) : tabela(tab);
+}
+function historiaNapraw(ctx) {
+  const stan = stanHistoriiNapraw();
+  if (stan) return stan;
+  const d = app.dziennik;
+  const f = filtrHistoriiNapraw(ctx.nazwa);
+  const aktywny = filtrHistoriiAktywny(f, ctx.nazwa);
+  const wpisy = tablica(wpisyHistoriiNapraw());
+  return [
+    filtryHistoriiNapraw(ctx, f),
+    !wpisy.length && aktywny
+      ? h("p", { klasa: "pusty", klucz: "historia-napraw|pusty" }, ikona("info"), "Brak napraw pasujących do filtra. ", h("button", {
+        type: "button", klasa: "link-strzalka", opis: OPISY.historiaNapraw.wyczysc, onclick: () => zmienFiltrHistoriiNapraw(f, { akcja: "wszystkie", wynik: "wszystkie", serwer: ctx.nazwa }),
+      }, "Wyczyść filtry"))
+      : tabelaNapraw({ id: HISTORIA_NAPRAW.idTabeli, start: 10, zSerwerem: f.serwer !== ctx.nazwa, pusty: "W dzienniku nie ma jeszcze żadnych napraw." }),
+    d.wiecej ? h("p", { klasa: "historia-napraw-dopisek", klucz: "historia-napraw|wiecej" }, "Pokazano " + wpisy.length + " najnowszych wpisów pasujących do filtra. Starsze zobaczysz po zawężeniu filtra.") : null,
+    d.niepelna ? h("p", { klasa: "historia-napraw-dopisek", klucz: "historia-napraw|niepelna" }, "Historia obejmuje tylko najnowszą część dziennika akcji (50 000 wpisów).") : null,
+  ];
 }
 function ocenaObszaruNaprawy(ctx) {
   return { poziom: "neutralna", fakt: "Zwolnienie pamięci podręcznej, ponowne uruchomienie serwera" };
 }
 function trescNaprawy(ctx) {
-  const ostatnia = app.tryb === "na-zywo" && app.dziennik.wpisy ? wpisyNapraw(ctx.nazwa)[0] : null;
-  const ostatnie30 = app.tryb === "na-zywo" && app.dziennik.wpisy ? wpisyNapraw(ctx.nazwa) : [];
+  const wpisy = tablica(wpisyHistoriiNapraw());
+  const ostatnia = wpisy[0] || null;
   const karty = h("div", { klasa: "karty-napraw", klucz: "karty-napraw" }, NAPRAWY_SERWERA.map((p) => h("article", { klasa: "karta-naprawy", klucz: "naprawa|" + p.akcja },
     h("h3", { klasa: "k-tytul-karty" }, p.tytul),
     h("p", null, p.opis),
@@ -6455,13 +6753,13 @@ function trescNaprawy(ctx) {
   return {
     statystyki: [
       { etykieta: "Naprawy dostępne", wartosc: ctx.blokada ? "Nie" : "Tak", slowna: true, kontekst: ctx.blokada || null },
-      { etykieta: "Ostatnia naprawa", wartosc: ostatnia ? dataGodzina(ostatnia.czas) : "—", slowna: true, kontekst: ostatnia ? NAZWY_AKCJI[ostatnia.akcja] || null : null },
-      { etykieta: "Nieudane w ostatnich wpisach", wartosc: String(ostatnie30.filter((w) => w.wynik !== "ok").length), kontekst: "z " + ostatnie30.length },
+      { etykieta: "Ostatnia naprawa", wartosc: ostatnia ? dataGodzina(ostatnia.czas) : "—", slowna: true, kontekst: ostatnia ? nazwaAkcji(ostatnia) : null },
+      { etykieta: "Nieudane w pokazanych wpisach", wartosc: String(wpisy.filter((w) => w && w.wynik !== "ok" && w.wynik !== "czesciowo").length), kontekst: "z " + wpisy.length },
     ],
     tresc: [
       notatkaNapraw(ctx),
       blok({ klucz: "naprawy-serwera", kicker: "Cały serwer", tytul: "Naprawy serwera", podtytul: "Pojedyncze procesy, usługi i maszyny naprawiasz na ich stronach. Każda naprawa wymaga potwierdzenia, a wynik trafia do dziennika." }, karty),
-      blok({ klucz: "historia-napraw", kicker: "Dziennik", tytul: "Historia napraw", opis: "Naprawy zapisane w dzienniku usługi diagnostyki, od najnowszej." }, tabelaNapraw(ctx.nazwa, "tabela-naprawy", 10)),
+      blok({ klucz: "historia-napraw", kicker: "Dziennik", tytul: "Historia napraw", opis: "Naprawy zapisane w dzienniku usługi diagnostyki, od najnowszej. Seria usunięć albo przywróceń z kosza jest jednym wpisem z listą elementów." }, historiaNapraw(ctx)),
     ],
   };
 }
@@ -8062,10 +8360,22 @@ function problemyPulpitu() {
   const powazne = wynik.filter((x) => x.poziom !== "informacja");
   return powazne.length ? powazne : wynik;
 }
+/* Ostatnie naprawy wszystkich serwerów; odnośnik prowadzi do historii serwera, którego dotyczą wpisy (przy kilku serwerach — do każdego). */
+function serweryOstatnichNapraw() {
+  const serwery = kolejnoscSerwerow();
+  const wpisy = tablica(wpisyHistoriiNapraw());
+  const wWpisach = serwery.filter((n) => wpisy.some((w) => w && w.serwer === n));
+  return wWpisach.length ? wWpisach : serwery.slice(0, 1);
+}
 function ostatnieNaprawyPulpitu() {
   if (app.tryb !== "na-zywo") return null;
-  return blok({ klucz: "ostatnie-naprawy", kicker: "Dziennik", tytul: "Ostatnie naprawy", link: kolejnoscSerwerow()[0] ? { tekst: "Historia napraw", adres: adresObszaru(kolejnoscSerwerow()[0], "naprawy") } : null },
-    tabelaNapraw(null, "tabela-ostatnie-naprawy", 0, true, 5));
+  const serwery = serweryOstatnichNapraw();
+  const link = serwery.length === 1 ? { tekst: "Historia napraw", adres: adresObszaru(serwery[0], "naprawy") } : null;
+  return blok({ klucz: "ostatnie-naprawy", kicker: "Dziennik", tytul: "Ostatnie naprawy", link },
+    stanHistoriiNapraw() || [
+      tabelaNapraw({ id: "tabela-ostatnie-naprawy", start: 0, zSerwerem: true, pusty: "W dzienniku nie ma jeszcze żadnych napraw." }),
+      serwery.length > 1 ? h("p", { klasa: "historia-napraw-linki-pulpitu", klucz: "historia-napraw|linki" }, serwery.map((n) => linkStrzalka("Historia napraw " + n, adresObszaru(n, "naprawy"), "naprawy|" + n))) : null,
+    ]);
 }
 function widokPulpit() {
   const nazwy = kolejnoscSerwerow();
@@ -14622,18 +14932,25 @@ function rysujStopke() {
 /* ---------- Historia napraw z dziennika usługi ---------- */
 
 function pobierzDziennikGdyPotrzebny(t) {
-  const potrzebny = t.widok === "pulpit" || (t.widok === "obszar" && t.obszar === "naprawy");
-  if (!potrzebny || app.tryb !== "na-zywo" || !app.adres || app.dziennik.trwa) return;
-  if (Date.now() - app.dziennik.pobrano < CZAS.dziennikMs) return;
-  app.dziennik.trwa = true;
-  zadanieJson(app.adres, "/api/akcje/dziennik", { limit: CZAS.limitStan }).then((r) => {
-    app.dziennik.trwa = false;
-    app.dziennik.pobrano = Date.now();
+  const zapytanie = zapytanieHistoriiNapraw(t);
+  if (zapytanie === null || app.tryb !== "na-zywo" || !app.adres) return;
+  const d = app.dziennik;
+  // Inny filtr albo inny widok: dotychczasowe wpisy nie pasują, więc widok pokazuje ładowanie zamiast nieaktualnej listy.
+  if (d.zapytanie !== zapytanie) Object.assign(d, { zapytanie, wpisy: null, blad: null, pobrano: 0, wiecej: false, niepelna: false, akcje: {}, serwery: [] });
+  if (d.trwa || Date.now() - d.pobrano < CZAS.dziennikMs) return;
+  d.trwa = true;
+  zadanieJson(app.adres, "/api/akcje/dziennik" + zapytanie, { limit: CZAS.limitStan }).then((r) => {
+    if (app.dziennik !== d) return;
+    d.trwa = false;
+    if (d.zapytanie !== zapytanie) { odswiezWidok(); return; }
+    d.pobrano = Date.now();
     if (r.status === 200 && r.dane && Array.isArray(r.dane.wpisy)) {
-      app.dziennik.wpisy = r.dane.wpisy;
-      app.dziennik.blad = null;
+      Object.assign(d, {
+        wpisy: r.dane.wpisy, blad: null, wiecej: r.dane.wiecej === true, niepelna: r.dane.niepelna === true,
+        akcje: r.dane.akcje && typeof r.dane.akcje === "object" ? r.dane.akcje : {}, serwery: tablica(r.dane.serwery),
+      });
     } else {
-      app.dziennik.blad = "Nie udało się pobrać historii napraw. Strona spróbuje ponownie za minutę.";
+      d.blad = "Nie udało się pobrać historii napraw. Strona spróbuje ponownie za minutę.";
     }
     odswiezWidok();
   });

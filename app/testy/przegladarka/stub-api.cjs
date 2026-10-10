@@ -699,16 +699,46 @@ function przygotowaniePozostalosci(cialo, token) {
   };
 }
 
+// Dziennik akcji w kształcie odpowiedzi usługi (historia_napraw.py): seria usunięć z kosza jest już jednym wpisem z listą elementów.
+// Czasy liczone od startu atrapy: wpis ma ten sam czas w każdej odpowiedzi, jak w prawdziwym dzienniku.
+const POCZATEK_DZIENNIKA = Date.now();
 function wpisyDziennika() {
-  const teraz = Date.now();
+  const teraz = POCZATEK_DZIENNIKA;
   const czas = (min) => new Date(teraz - min * 60000).toISOString().replace(/\.\d+Z$/, "Z");
+  const elementyKosza = [
+    { zrodlo: "/srv/dane/stary-projekt", wynik: "ok" },
+    { zrodlo: "/srv/dane/raport.pdf", wynik: "ok" },
+    { zrodlo: "/srv/dane/zniknal.txt", wynik: "blad:wpis-zniknal", komunikat: "Ten wpis już zniknął z kosza." },
+  ];
   return [
     { czas: czas(5), akcja: "restart-uslugi", serwer: "danaco-nexus", cel: { jednostka: "danaco-poczta.service" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Usługa działa ponownie." },
     { czas: czas(6), akcja: "restart-uslugi", serwer: "danaco-nexus", cel: { jednostka: "danaco-poczta.service" }, zrodlo: "10.77.0.10", wynik: "odmowa:zle-haslo", zdarzenie: "haslo", komunikat: "Nieprawidłowe hasło." },
     { czas: czas(7), akcja: "restart-uslugi", serwer: "danaco-nexus", cel: { jednostka: "danaco-poczta.service" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "przygotuj" },
+    { czas: czas(20), akcja: "kosz-usun", serwer: "danaco-nexus", cel: { liczba: 1210, udane: 1209, nieudane: 1, elementy: elementyKosza }, zrodlo: "10.77.0.10", wynik: "czesciowo", zdarzenie: "wykonanie",
+      komunikat: "Ten wpis już zniknął z kosza.", seria: { wpisow: 1210, od: czas(21) } },
+    { czas: czas(30), akcja: "pliki-usun", serwer: "danaco-nexus", cel: { sciezka: "/srv/dane/stary.log" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie" },
+    { czas: czas(40), akcja: "asystent-polecenie", serwer: "danaco-nexus", cel: { rozmowa: "d9d4ea3228ec39cd", polecenie: "systemctl status danaco-poczta.service --no-pager" }, zrodlo: "asystent", wynik: "ok", zdarzenie: "wykonanie" },
+    { czas: czas(50), akcja: "pliki-zapisz", serwer: "danaco-nexus", cel: { sciezka: "/srv/dane/notatki.txt" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie" },
     { czas: czas(90), akcja: "zakoncz-proces", serwer: "danaco-server", cel: { pid: 4242, start: "77" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Proces zakończony." },
+    { czas: czas(100), akcja: "uruchom-zadanie-teraz", serwer: "danaco-server", cel: { jednostka: "danaco-aio-kopia.timer" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie" },
     { czas: czas(600), akcja: "zwolnij-pamiec-podreczna", serwer: "danaco-nexus", cel: {}, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Pamięć podręczna zwolniona." },
+    { czas: czas(700), akcja: "sprawdz-dostep", serwer: "danaco-nexus", cel: {}, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie" },
+    { czas: czas(800), akcja: "porzadek-procesow", serwer: "danaco-nexus", cel: {}, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie" },
   ];
+}
+// Filtry jak w usłudze: tylko naprawy, wpis bez serwera pasuje do każdego serwera, liczby akcji przy filtrze serwera.
+// Warianty `dziennik`: „pusty”, „drugi-serwer” (wszystkie wpisy z danaco-server), „oba” (najnowszy wpis z danaco-server).
+function historiaNapraw(zapytanie) {
+  const p = new URLSearchParams(zapytanie || "");
+  const rodzaj = (w) => (w.wynik === "ok" || w.wynik === "czesciowo" ? w.wynik : "nieudane");
+  const zrodlowe = scenariusz.dziennik === "pusty" ? [] : wpisyDziennika().map((w, i) => (scenariusz.dziennik === "drugi-serwer" || (scenariusz.dziennik === "oba" && i === 0) ? Object.assign({}, w, { serwer: "danaco-server" }) : w));
+  const wszystkie = zrodlowe.filter((w) => w.zdarzenie === "wykonanie" || (w.zdarzenie === "haslo" && w.wynik !== "ok"));
+  const naprawy = wszystkie.filter((w) => !p.get("serwer") || !w.serwer || w.serwer === p.get("serwer"));
+  const akcje = {};
+  for (const w of naprawy) akcje[w.akcja] = (akcje[w.akcja] || 0) + 1;
+  const wybrane = naprawy.filter((w) => (!p.get("akcja") || w.akcja === p.get("akcja")) && (!p.get("wynik") || rodzaj(w) === p.get("wynik")));
+  const limit = Number(p.get("limit") || 300);
+  return { ok: true, wpisy: wybrane.slice(0, limit), wiecej: wybrane.length > limit, akcje, serwery: [...new Set(wszystkie.map((w) => w.serwer))].sort(), niepelna: false };
 }
 
 function szczegolyZadania(cialo) {
@@ -966,6 +996,12 @@ http.createServer((zadanie, wynik) => {
       wynik.writeHead(200, Object.assign(naglowki(zadanie), { "Content-Type": licencje ? "text/plain; charset=utf-8" : "text/javascript; charset=utf-8", "Cache-Control": "no-cache" }));
       return wynik.end(fs.readFileSync(licencje ? LICENCJE_TERMINALA : PAKIET_TERMINALA));
     }
+    if (zadanie.url.split("?")[0] === "/api/akcje/dziennik") {
+      licznik.dziennik += 1;
+      licznik.zapytaniaDziennika = (licznik.zapytaniaDziennika || []).concat([zadanie.url.split("?")[1] || ""]);
+      if (scenariusz.dziennik === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Wewnętrzny błąd." });
+      return odpowiedz(zadanie, wynik, 200, historiaNapraw(zadanie.url.split("?")[1]));
+    }
     switch (zadanie.url) {
       case "/_plik":
         // Zmiana pliku „na serwerze” poza stroną: nowa treść i nowy czas zmiany.
@@ -1032,10 +1068,6 @@ http.createServer((zadanie, wynik) => {
         const dane = odczytZarzadzania(cialo);
         return odpowiedz(zadanie, wynik, dane.ok ? 200 : 400, dane);
       }
-      case "/api/akcje/dziennik":
-        licznik.dziennik += 1;
-        if (scenariusz.dziennik === "blad") return odpowiedz(zadanie, wynik, 500, { ok: false, kod: "blad-wykonania", komunikat: "Wewnętrzny błąd." });
-        return odpowiedz(zadanie, wynik, 200, { ok: true, wpisy: wpisyDziennika() });
       case "/api/akcje/przygotuj":
         licznik.przygotuj += 1;
         licznik.ostatniePrzygotowanie = cialo;
