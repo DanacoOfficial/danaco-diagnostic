@@ -141,6 +141,8 @@ async function scenariuszWyciszaniaAlarmu(przegladarka) {
   await dysk.waitFor({ timeout: 8000 });
   const przelacznik = dysk.locator("summary");
   wynik("karta alarmu ma przełącznik „Wycisz”, a czasy są schowane", (await przelacznik.textContent()).trim() === "Wycisz" && (await przyciskCzasu(dysk, "4 godz.").isVisible()) === false);
+  const styl = await przelacznik.evaluate((el) => { const c = getComputedStyle(el); return [c.display, c.borderTopWidth, c.listStyleType]; });
+  wynik("przełącznik „Wycisz” ma wygląd przycisku także na szerokim ekranie (obramowanie, bez trójkąta listy)", JSON.stringify(styl) === JSON.stringify(["inline-flex", "1px", "none"]), JSON.stringify(styl));
   await przelacznik.focus();
   await strona.keyboard.press("Enter");
   await przyciskCzasu(dysk, "4 godz.").waitFor({ state: "visible", timeout: 3000 });

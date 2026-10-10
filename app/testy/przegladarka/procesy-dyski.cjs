@@ -1,7 +1,7 @@
 // Scenariusze paczki „procesy i dyski” w prawdziwej przeglądarce na serwerze próbnym API: pełna lista procesów na żądanie (wyszukiwanie po nazwie,
 // koncie i poleceniu, zasłonięte sekrety, wątki jądra, ucięcie, błąd z ponowieniem, zakończenie procesu z listy, strona szczegółów procesu spoza stanu),
 // pomiar katalogów w głąb z „Otwórz” i „Usuń do kosza” przy wierszu (potwierdzenie nazwą, ponowny pomiar po usunięciu), stan macierzy RAID
-// i dysków (sprawny serwer oraz zdegradowana macierz z alarmem), telefon 400 px i axe-core.
+// i dysków (sprawny serwer, zdegradowana macierz z alarmem oraz dyski, które przestały odpowiadać), telefon 400 px i axe-core.
 // Uruchomienie: node procesy-dyski.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
 const fs = require("fs");
@@ -307,6 +307,8 @@ async function scenariuszMacierzy(przegladarka) {
   const zdegradowana = await tekst(blok.locator("#tabela-macierze tbody tr", { hasText: "md1" }));
   wynik("macierze: zdegradowana macierz z liczbą dysków i postępem odbudowy", /Zdegradowana/.test(zdegradowana) && /działa 1 z 2 dysków/.test(zdegradowana) && /odbudowa 8,4%/.test(zdegradowana), zdegradowana);
   wynik("macierze: uszkodzony dysk członka jest opisany", /nvme1n1p1 \(uszkodzony\)/.test(zdegradowana), zdegradowana);
+  const znacznik = blok.locator("#tabela-macierze .dyski-zdrowie-znacznik", { hasText: "(uszkodzony)" });
+  wynik("macierze: znacznik „(uszkodzony)” nie łamie się w środku", (await znacznik.count()) === 1 && (await znacznik.evaluate((el) => getComputedStyle(el).whiteSpace)) === "nowrap");
   const krytyczny = await tekst(blok.locator("#tabela-zdrowie-dyskow tbody tr", { hasText: "/dev/nvme1" }));
   wynik("dyski: dysk w stanie krytycznym z powodem", /Krytyczny/.test(krytyczny) && /ostrzeżenie krytyczne/.test(krytyczny) && /Nieusuwalne błędy|nieusuwalne błędy danych: 4/.test(krytyczny), krytyczny);
   wynik("dyski: obszar Dyski ma znacznik krytyczny w panelu", (await strona.locator('.obszary-link[href$="/dyski"] .naglowek-znacznik-liczby-krytyczne').count()) === 1);
@@ -318,6 +320,29 @@ async function scenariuszMacierzy(przegladarka) {
   await blokZdrowia(strona).waitFor({ timeout: 8000 });
   wynik("macierze: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
+}
+
+/* ---------- Dyski, które przestały odpowiadać ---------- */
+
+async function scenariuszDyskowBezOdczytu(przegladarka) {
+  for (const szerokosc of [1366, 400]) {
+    const { kontekst, strona, bledy } = await otworz(przegladarka, DYSKI, { szerokosc });
+    await stub("/_stan", wczytajStan("stan-dyski-bez-odczytu.json"));
+    const blok = blokZdrowia(strona);
+    await strona.waitForFunction(() => /Ocena z poprzedniego odczytu/.test(document.querySelector("#widok").textContent), null, { timeout: 15000 });
+    const wiersze = blok.locator("#tabela-zdrowie-dyskow tbody tr");
+    const sprawny = await tekst(wiersze.filter({ hasText: "/dev/nvme0" }));
+    const zachowany = await tekst(wiersze.filter({ hasText: "/dev/nvme1" }));
+    const nieodczytany = await tekst(wiersze.filter({ hasText: "/dev/nvme2" }));
+    wynik(`dyski bez odczytu ${szerokosc} px: odczytany dysk jest sprawny i nie ma dopisku o poprzednim odczycie`, /Sprawny/.test(sprawny) && !/poprzedniego odczytu/.test(sprawny), sprawny);
+    wynik(`dyski bez odczytu ${szerokosc} px: ocena krytyczna zachowana z czasem odczytu`, /Krytyczny/.test(zachowany) && /Ocena z poprzedniego odczytu \([^)]*\d{1,2}:\d{2}\)/.test(zachowany) && /ostrzeżenie krytyczne/.test(zachowany), zachowany);
+    wynik(`dyski bez odczytu ${szerokosc} px: dysk bez żadnej oceny to „Nie odczytano” bez dopisku`, /Nie odczytano/.test(nieodczytany) && !/poprzedniego odczytu/.test(nieodczytany), nieodczytany);
+    wynik(`dyski bez odczytu ${szerokosc} px: wiersz zachowanej oceny krytycznej jest oznaczony jako błąd`, (await wiersze.filter({ hasText: "/dev/nvme1" }).getAttribute("class") || "").includes("tabela-blad"));
+    wynik(`dyski bez odczytu ${szerokosc} px: bez przewijania w poziomie`, await bezNadmiaru(strona));
+    await zrzut(strona, `dyski-bez-odczytu-${szerokosc}`, blok.locator("#tabela-zdrowie-dyskow"));
+    wynik(`dyski bez odczytu ${szerokosc} px: brak błędów skryptu`, bledy.length === 0, bledy.join(" | "));
+    await kontekst.close();
+  }
 }
 
 /* ---------- Telefon 400 px ---------- */
@@ -393,7 +418,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszListyProcesow, scenariuszZakonczeniaZListy, scenariuszStanowListy, scenariuszPomiaruWGlab, scenariuszMacierzy, scenariuszTelefonu, scenariuszDostepnosci };
+    const wszystkie = { scenariuszListyProcesow, scenariuszZakonczeniaZListy, scenariuszStanowListy, scenariuszPomiaruWGlab, scenariuszMacierzy, scenariuszDyskowBezOdczytu, scenariuszTelefonu, scenariuszDostepnosci };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await stub("/_scenariusz", SCENARIUSZ_POCZATKOWY);

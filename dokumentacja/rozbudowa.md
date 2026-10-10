@@ -664,7 +664,7 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
 - 08.10.2026, sesja `3010488f` (funkcja H, gałąź `funkcja-asystent`, niewydana): asystent AI w diagnostyce. Claude Code na koncie
   `danaco-nexus` (bez sudo i SSH) w jednostce `danaco-diagnostic-asystent` (`systemd-run`: bez nowych uprawnień, system plików tylko do odczytu,
   ukryte dane produkcyjne Nexusa wraz z katalogiem tokenów), tylko `Read`, `Grep`, `Glob` i lista poleceń odczytu; tokeny kont Claude (te same
-  pliki, co w Nexusie: `produkcja/dane/claude-profil/oauth-tokeny/konto-*`) czyta tylko usługa i przekazuje potokiem; treść rozmów idzie
+  pliki, co w Nexusie: `danaco-nexus-1.0/environments/production/nexus/data/claude-profil/oauth-tokeny/konto-*`) czyta tylko usługa i przekazuje potokiem; treść rozmów idzie
   standardowym wejściem. Przełączanie kont po limicie jak w Nexusie (odpoczynek do odnowienia limitu), wskaźnik zużycia z `rate_limit_event`.
   Strumień jako `text/event-stream` (sprawdzone przez prawdziwy Caddy bez buforowania). Propozycje napraw: blok ```akcja, walidowany tymi samymi
   walidatorami co żądania strony, lista jawna (bez kont, zapory, kluczy SSH i wzorca dostępu), przycisk otwiera zwykłe okno potwierdzenia.

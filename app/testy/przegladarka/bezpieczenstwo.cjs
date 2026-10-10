@@ -203,6 +203,29 @@ async function scenariuszPortowDockera(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszPortowDockeraOdcietychRegula(przegladarka) {
+  await stub("/_ustaw", { docker: "odciete" });
+  for (const szerokosc of [1366, 400]) {
+    const { kontekst, strona, bledy } = await otworz(przegladarka, ZAPORA, { szerokosc });
+    await czekajNaZapore(strona);
+    const tabela = strona.locator("#tabela-porty-dockera");
+    await tabela.waitFor({ timeout: 8000 });
+    const wiersz = (nazwa) => tabela.locator("tbody tr", { hasText: nazwa });
+    const opisy = async (nazwa) => wiersz(nazwa).locator(".plakietka").evaluateAll((l) => l.map((e) => e.getAttribute("data-opis") + " " + e.textContent));
+    const odcieteSiec = (await opisy("nexus-redis-1")).join(" | ");
+    const odcieteLokalnie = (await opisy("nexus-db-1")).join(" | ");
+    wynik(`docker odcięty regułą ${szerokosc} px: port odcięty od internetu jest dostępny z sieci prywatnej`, /Poza internetem/.test(odcieteSiec) && /odcięty od internetu regułą zapory Dockera, dostępny z sieci prywatnej\./.test(odcieteSiec) && !/Omija UFW/.test(odcieteSiec), odcieteSiec);
+    wynik(`docker odcięty regułą ${szerokosc} px: port odcięty całkowicie jest dostępny tylko z tego serwera`, /odcięty od internetu regułą zapory Dockera, dostępny tylko z tego serwera\./.test(odcieteLokalnie), odcieteLokalnie);
+    wynik(`docker odcięty regułą ${szerokosc} px: port na adresie lokalnym zachowuje dotychczasowy opis`, /Port nasłuchuje tylko na tym serwerze/.test((await opisy("nexus-api-1")).join(" | ")));
+    wynik(`docker odcięty regułą ${szerokosc} px: port nieodcięty nadal omija UFW`, /Omija UFW/.test(await tabela.locator("tbody tr").first().innerText()));
+    wynik(`docker odcięty regułą ${szerokosc} px: statystyka nie liczy portów odciętych`, /1 porty dockera dostępne z internetu mimo ufw/i.test((await strona.locator("#widok").innerText()).replace(/\s+/g, " ")));
+    await tabela.scrollIntoViewIfNeeded();
+    await zrzut(strona, `porty-dockera-odciete-${szerokosc}`);
+    wynik(`docker odcięty regułą ${szerokosc} px: brak błędów skryptu`, bledy.length === 0, bledy.join(" | "));
+    await kontekst.close();
+  }
+}
+
 /* ---------- Dostęp: pliki w eksploratorze i dodanie klucza ---------- */
 
 async function scenariuszDostepu(przegladarka) {
@@ -400,7 +423,7 @@ async function czekajNaSerwerProbny() {
   try {
     await czekajNaSerwerProbny();
     const wszystkie = {
-      scenariuszZaporyBlokada, scenariuszFail2ban, scenariuszStanowZapory, scenariuszPortowDockera, scenariuszDostepu, scenariuszKont, scenariuszHasla,
+      scenariuszZaporyBlokada, scenariuszFail2ban, scenariuszStanowZapory, scenariuszPortowDockera, scenariuszPortowDockeraOdcietychRegula, scenariuszDostepu, scenariuszKont, scenariuszHasla,
       scenariuszKartyWizyty, scenariuszTelefonu, scenariuszDostepnosci,
     };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {

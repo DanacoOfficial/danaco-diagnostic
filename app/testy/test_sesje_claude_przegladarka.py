@@ -82,7 +82,7 @@ def dane_sesji(katalog: Path) -> dict[str, Any]:
     for serwer in ("danaco-nexus", "danaco-server"):
         baza = katalog / serwer
         dom = baza / "dom-admin" if serwer == "danaco-nexus" else baza / "dom-agent"
-        u = ustawienia_probne(baza, serwer=serwer, konfiguracje_claude=[str(baza / "projekty" / "*" / "*" / "dane" / "claude-profil")])
+        u = ustawienia_probne(baza, serwer=serwer, konfiguracje_claude=[str(baza / "projekty" / "*" / "environments" / "*" / "*" / "data" / "claude-profil")])
         konto = "admin" if serwer == "danaco-nexus" else "agent"
         projekty = dom / ".claude" / "projects"
         if serwer == "danaco-nexus":
@@ -91,7 +91,7 @@ def dane_sesji(katalog: Path) -> dict[str, Any]:
             _sesja_z_katalogiem(baza / "sesje" / "admin" / "2026-10-07-6d66cf5f", uzywana, W_UZYCIU, README_Z_CELEM, cwd="/danaco/nexus/nexus-ai")
             dluga = zapisz_jsonl(projekty / "-diagnostic" / f"{DLUGA}.jsonl", _rozmowa())
             _sesja_z_katalogiem(baza / "sesje" / "admin" / "2026-10-09-77777777", dluga, DLUGA, README_SZABLON, cwd="/danaco-nexus/danaco-projects/danaco-diagnostic/repozytorium")
-            zapisz_jsonl(baza / "projekty" / "nexus" / "produkcja" / "dane" / "claude-profil" / "projects" / "-nexus" / f"{NEXUS}.jsonl",
+            zapisz_jsonl(baza / "projekty" / "danaco-nexus-1.0" / "environments" / "production" / "nexus" / "data" / "claude-profil" / "projects" / "-nexus" / f"{NEXUS}.jsonl",
                          [rekord("user", "Pytanie klienta Nexusa o fakturę", entrypoint="sdk-cli")])
         else:
             zapisz_jsonl(projekty / "-srv" / f"{AGENT}.jsonl", [rekord("user", "Porządek w katalogach agenta", cwd="/danaco-server/danaco-projects/mapa", entrypoint="cli")])

@@ -19,10 +19,19 @@ FLAGI_Z_WARTOSCIA_DLA_POLECEN = {
     "curl": {"-u", "--user", "--proxy-user"},
     "wget": {"--password", "--http-password", "--ftp-password"},
     "ldappasswd": {"-w", "-a", "-s"},
+    "mongo": {"-p"}, "mongosh": {"-p"}, "mongodump": {"-p"}, "mongorestore": {"-p"}, "mongoexport": {"-p"}, "mongoimport": {"-p"},
     **{polecenie: {"-w"} for polecenie in (
         "ldapsearch", "ldapmodify", "ldapadd", "ldapdelete", "ldapmodrdn", "ldapcompare", "ldapwhoami", "ldapexop",
     )},
 }
+# Flagi, których wartość podaje się w osobnym argumencie; doklejenie do flagi (`-Phasło`) nie jest tu hasłem (np. `openssl -key`, `-k` i `-key`).
+FLAGI_Z_WARTOSCIA_W_OSOBNYM_ARGUMENCIE = {
+    "zip": {"-P"},
+    "unzip": {"-P"},
+    "ssh-keygen": {"-N", "-P"},
+    "openssl": {"-k", "-pass", "-passin", "-passout"},
+}
+POLECENIA_FREERDP = {"xfreerdp", "xfreerdp3", "wlfreerdp", "sdl-freerdp"}
 POLECENIA_MYSQL = {
     "mysql", "mysqldump", "mysqladmin", "mysqlcheck", "mysqlimport", "mysqlshow", "mysqlslap", "mysqlbinlog", "mysql_upgrade",
     "mariadb", "mariadb-dump", "mariadb-admin", "mariadb-check", "mariadb-import", "mariadb-show", "mariadb-slap", "mariadb-binlog",
@@ -30,12 +39,23 @@ POLECENIA_MYSQL = {
 }
 # Archiwizery przyjmują hasło tylko dokleione do „-p” (bez spacji).
 POLECENIA_Z_HASLEM_DOKLEJONYM_DO_P = {"7z", "7za", "7zr", "7zz", "rar", "unrar"}
+# Programy, które uruchamiają inny program z jego argumentami; hasło za nimi jest hasłem programu, nie opcją opakowania.
+POLECENIA_OPAKOWUJACE = {
+    "sudo", "doas", "env", "nohup", "nice", "ionice", "timeout", "stdbuf", "setsid", "time", "exec", "docker", "podman", "nsenter", "chroot",
+    "systemd-run", "runuser", "flock", "strace", "ltrace", "xargs", "watch", "script", "unbuffer", "taskset", "chrt", "setpriv", "kubectl",
+}
+PROGRAMY_Z_HASLAMI = (
+    set(FLAGI_Z_WARTOSCIA_DLA_POLECEN) | set(FLAGI_Z_WARTOSCIA_W_OSOBNYM_ARGUMENCIE) | POLECENIA_MYSQL | POLECENIA_Z_HASLEM_DOKLEJONYM_DO_P
+    | POLECENIA_FREERDP | {"htpasswd"}
+)
 _NAZWY_MYSQL_WZORZEC = "|".join(re.escape(n) for n in sorted(POLECENIA_MYSQL))
 _NAZWY_ARCHIWIZEROW_WZORZEC = "|".join(re.escape(n) for n in sorted(POLECENIA_Z_HASLEM_DOKLEJONYM_DO_P))
 # Wartość argumentu w wolnym tekście: fragmenty w cudzysłowach i znaki poprzedzone ukośnikiem (`\ `, `\"`, `$'..\'..'`) mogą zawierać odstępy;
 # niezamknięty cudzysłów obejmuje resztę wiersza.
 _JEDNOSTKA_ARGUMENTU = r"""\$'(?:[^'\\]|\\.)*'|\\.|\\|"(?:[^"\\]|\\.)*"|'[^']*'|{znak}|["'][^\n]*"""
 WARTOSC_ARGUMENTU = "(?:" + _JEDNOSTKA_ARGUMENTU.format(znak=r"[^\s\"'\\]") + ")+"
+# Wartość bez cudzysłowu: znak poprzedzony ukośnikiem (`AAA\ BBB`) nie kończy wartości.
+WARTOSC_Z_UKOSNIKAMI = r"(?:\\.|\\|[^\s\\])+"
 # Jednostka argumentu bez operatorów powłoki, żeby polecenie kończyło się na `;`, `&` i `|` także bez odstępów.
 _JEDNOSTKA_ARGUMENTU_BEZ_OPERATOROW = _JEDNOSTKA_ARGUMENTU.format(znak=r"[^\s\"'\\;&|]")
 NAGLOWKI_SEKRETNE = re.compile(r"^(authorization|proxy-authorization|cookie|x-api-key|x-auth-token)\s*:", re.IGNORECASE)
@@ -60,7 +80,7 @@ PRZYPISANIE_SEKRETU = re.compile(
     r"(?:(?<![A-Za-z0-9_.-])|(?<=%26))("
     r"[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|apikey|api_key|credential)[A-Za-z0-9_.-]*"
     r"|(?:[A-Za-z0-9_.-]*[_.-])?(?:pass|pwd|pw|key)"
-    r")(=|%3[Dd])(\"[^\"]*\"|'[^']*'|\S+)",
+    rf")(=|%3[Dd])(\"[^\"]*\"|'[^']*'|{WARTOSC_Z_UKOSNIKAMI})",
     re.IGNORECASE,
 )
 # Polecenia procesów innych kont bywają pisane z hasłami i kluczami w nietypowych miejscach, więc zasłania się też długie ciągi liter i cyfr,
@@ -68,12 +88,13 @@ PRZYPISANIE_SEKRETU = re.compile(
 DLUGI_TOKEN = re.compile(r"(?<![\w/.:@-])(?!-)(?=[A-Za-z0-9_-]*[A-Z])(?=[A-Za-z0-9_-]*[a-z])(?=[A-Za-z0-9_-]*[0-9])[A-Za-z0-9_-]{24,}(?![\w/.@-])")
 
 
-# W dziennikach programy piszą sekrety też jako „nazwa: wartość” i w JSON, a nie tylko jako argumenty polecenia.
+# W dziennikach programy piszą sekrety też jako „nazwa: wartość” i w JSON, a nie tylko jako argumenty polecenia. Ciągi cudzysłowów i ukośników
+# przed i za nazwą są ograniczone, bo bez ograniczenia każdy początek w długim ciągu cudzysłowów przeglądałby go do końca (czas kwadratowy).
 WARTOSC_PO_NAZWIE_SEKRETU = re.compile(
-    r"""(?:(?<![\w./-])|(?<=%26))([\\"']*)(?![\w.-]*\.(?:service|timer|socket|mount|path|target)\b)("""
+    r"""(?:(?<![\w./-])|(?<=%26))([\\"']{0,8})(?![\w.-]*\.(?:service|timer|socket|mount|path|target)\b)("""
     r"[\w.-]*(?:token|password|passwd|passphrase|secret|apikey|api_key|credential|haslo|hasło|sekret|klucz)[\w.-]*"
     r"|(?:[\w.-]*[_.-])?(?:pass|pwd|pw|key)"
-    r""")([\\"']*\]?\s*(?::|=|%3[DdAa])\s*)(\\*"[^"]*"|'[^']*'|[^\s,;}]+)""",
+    r""")([\\"']{0,8}\]?\s*(?::|=|%3[DdAa])\s*)(\\*"[^"]*"|'[^']*'|[^\s,;}]+)""",
     re.IGNORECASE,
 )
 
@@ -112,6 +133,14 @@ def _zaslon_haslo_htpasswd(dopasowanie: re.Match[str]) -> str:
 POLECENIE_HTPASSWD = re.compile(rf"(?<![\w.-])(htpasswd\b)((?:{_JEDNOSTKA_ARGUMENTU_BEZ_OPERATOROW}|\s)*)")
 
 
+def _zaslon_flagi_programu(program: str, flaga: str, odstep: str, znak_po_fladze: str) -> tuple[re.Pattern[str], Any]:
+    """Reguła zasłaniająca wartość każdego wystąpienia flagi w wierszu od nazwy programu (np. `sqlcmd -P a -P b`); `odstep` to dopuszczony
+    odstęp między flagą a wartością, `znak_po_fladze` to to, co zostaje po fladze w wyniku."""
+    wartosc = re.compile(rf"(?<=\s)({flaga}){odstep}{WARTOSC_ARGUMENTU}")
+    wiersz_programu = re.compile(rf"(?<![\w.-])(?:{program})(?![\w-])[^\n]*")
+    return wiersz_programu, lambda dopasowanie: wartosc.sub(lambda w: w.group(1) + znak_po_fladze + MASKA, dopasowanie.group(0))
+
+
 # Wiersz dziennika to wolny tekst (np. polecenie wypisane przez `set -x`), bez podziału na argumenty, więc sekrety
 # przy flagach, w nagłówkach i w kluczach PEM rozpoznaje się wzorcami w obrębie wiersza.
 WZORCE_SEKRETOW_W_TEKSCIE = (
@@ -120,15 +149,22 @@ WZORCE_SEKRETOW_W_TEKSCIE = (
     (re.compile(
         r"(?<![A-Za-z0-9_])(--?(?:[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|api-?key|credential|access-key)[A-Za-z0-9_.-]*"
         r"|[A-Za-z0-9_.-]*(?:pass|pwd|pw)))"
-        r"(?<!file)(?<!path)(?<!dir)\s+(?!-)(?:\"[^\"]*\"|'[^']*'|\S+)", re.IGNORECASE), rf"\1 {MASKA}"),
-    (re.compile(r"(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]*has(?:lo|ło)[A-Za-z0-9_.-]*)=(?:\"[^\"]*\"|'[^']*'|\S+)", re.IGNORECASE), rf"\1={MASKA}"),
+        rf"(?<!file)(?<!path)(?<!dir)\s+(?!-)(?:\"[^\"]*\"|'[^']*'|{WARTOSC_Z_UKOSNIKAMI})", re.IGNORECASE), rf"\1 {MASKA}"),
+    (re.compile(r"(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]*has(?:lo|ło)[A-Za-z0-9_.-]*)=(?:\"[^\"]*\"|'[^']*'|" + WARTOSC_Z_UKOSNIKAMI + ")", re.IGNORECASE), rf"\1={MASKA}"),
     (re.compile(
         r"(?<![A-Za-z0-9_./-])(\"{n}\"|'{n}'|{n})\s*:\s*(?:\"[^\"]*\"|'[^']*'|[^\s,}}]+)".format(
             n=r"[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|api_?key|credentials?|has(?:lo|ło))"), re.IGNORECASE), rf"\1: {MASKA}"),
     (re.compile(rf"(\b(?:{_NAZWY_MYSQL_WZORZEC})\b[^\n]*?\s)-p\s*(?=[^\s-]){WARTOSC_ARGUMENTU}"), rf"\1-p{MASKA}"),
     (re.compile(rf"(\b(?:{_NAZWY_ARCHIWIZEROW_WZORZEC})\b[^\n]*?\s)-p(?=\S){WARTOSC_ARGUMENTU}"), rf"\1-p{MASKA}"),
     (re.compile(rf"(\bldap[a-z]+\b[^\n]*?\s-w)\s*{WARTOSC_ARGUMENTU}"), rf"\1 {MASKA}"),
-    (re.compile(rf"(\bsqlcmd\b[^\n]*?\s-P)\s*{WARTOSC_ARGUMENTU}"), rf"\1 {MASKA}"),
+    _zaslon_flagi_programu("sqlcmd", "-P", r"\s*", " "),
+    _zaslon_flagi_programu("ldappasswd", "-[as]", r"\s*", " "),
+    _zaslon_flagi_programu("zip|unzip", "-P", r"\s+", " "),
+    _zaslon_flagi_programu("ssh-keygen", "-[NP]", r"\s+", " "),
+    _zaslon_flagi_programu("openssl", "-(?:k|pass|passin|passout)", r"\s+", " "),
+    _zaslon_flagi_programu("mongo[a-z]*", "-p", r"\s*", " "),
+    _zaslon_flagi_programu("rar|unrar", "-hp", "", ""),
+    _zaslon_flagi_programu("xfreerdp3?|wlfreerdp|sdl-freerdp", "/p:", "", ""),
     (POLECENIE_HTPASSWD, _zaslon_haslo_htpasswd),
     (re.compile(r"(\b[\w.]*(?:password|passwd|passphrase|secret|token)\w*\(\s*)(?:\"[^\"]*\"|'[^']*')", re.IGNORECASE), rf"\1{MASKA}"),
     (re.compile(r"(\b(?:sshpass\s+-p|redis-cli\b[^\n]*?\s-a))\s*\S+"), rf"\1 {MASKA}"),
@@ -175,20 +211,26 @@ def _maskuj_pozostale(tekst: str) -> str:
     return CIAG_BASE64.sub(MASKA, tekst)
 
 
-def oczysc_polecenie(argv: list[str], maks: int = MAKS_DLUGOSC) -> str:
-    """Polecenie procesu do pokazania: sekrety zamaskowane, białe znaki zwinięte, najwyżej `maks` znaków (domyślnie 200)."""
-    if not argv:
-        return ""
-    nazwa_programu = argv[0].rsplit("/", 1)[-1]
-    if nazwa_programu == "htpasswd":
-        indeks = _indeks_hasla_htpasswd(argv[1:])
-        if indeks is not None:
-            argv = [*argv[: indeks + 1], MASKA, *argv[indeks + 2 :]]
-    flagi_z_wartoscia = FLAGI_Z_WARTOSCIA_DLA_POLECEN.get(nazwa_programu, set())
+def _nazwa_programu(argument: str) -> str:
+    return argument.rsplit("/", 1)[-1]
+
+
+def _indeks_programu_z_haslami(argv: list[str]) -> int:
+    """Indeks argumentu, od którego zaczyna się polecenie programu rozpoznawanego po flagach z hasłem: zero albo pierwszy taki program
+    za opakowaniami (`sudo`, `docker exec`, `env`). Bez tego `sudo mysql -p 'a b'` nie miałoby programu, którego flagi trzeba zasłonić."""
+    if _nazwa_programu(argv[0]) not in POLECENIA_OPAKOWUJACE:
+        return 0
+    return next((i for i in range(1, len(argv)) if _nazwa_programu(argv[i]) in PROGRAMY_Z_HASLAMI), 0)
+
+
+def _maskuj_argumenty(nazwa_programu: str, argumenty: list[str]) -> list[str]:
+    """Argumenty jednego polecenia z zasłoniętymi hasłami; granice argumentów są znane, więc hasło z odstępami znika w całości."""
+    flagi_doklejalne = FLAGI_Z_WARTOSCIA_DLA_POLECEN.get(nazwa_programu, set())
+    flagi_z_wartoscia = flagi_doklejalne | FLAGI_Z_WARTOSCIA_W_OSOBNYM_ARGUMENCIE.get(nazwa_programu, set())
     wynik: list[str] = []
     maskuj_nastepny = False
     po_samym_p = False
-    for argument in argv:
+    for argument in argumenty:
         if maskuj_nastepny:
             wynik.append(MASKA)
             maskuj_nastepny = False
@@ -206,9 +248,15 @@ def oczysc_polecenie(argv: list[str], maks: int = MAKS_DLUGOSC) -> str:
         if (nazwa_programu in POLECENIA_MYSQL or nazwa_programu in POLECENIA_Z_HASLEM_DOKLEJONYM_DO_P) and re.match(r"^-p.+", argument):
             wynik.append(f"-p{MASKA}")
             continue
+        if nazwa_programu in POLECENIA_Z_HASLEM_DOKLEJONYM_DO_P and re.match(r"^-hp.+", argument):
+            wynik.append(f"-hp{MASKA}")
+            continue
+        if nazwa_programu in POLECENIA_FREERDP and re.match(r"^/p:.+", argument):
+            wynik.append(f"/p:{MASKA}")
+            continue
         if nazwa_programu == "sshpass" and wynik and not argument.startswith("-"):
-            flagi_z_wartoscia = set()  # dalej jest polecenie uruchamiane przez sshpass z jego własnymi opcjami
-        doklejona = next((f for f in flagi_z_wartoscia if len(f) == 2 and argument.startswith(f) and len(argument) > 2), None)
+            flagi_doklejalne = flagi_z_wartoscia = set()  # dalej jest polecenie uruchamiane przez sshpass z jego własnymi opcjami
+        doklejona = next((f for f in flagi_doklejalne if len(f) == 2 and argument.startswith(f) and len(argument) > 2), None)
         if doklejona:
             wynik.append(f"{doklejona}{MASKA}")
             continue
@@ -225,6 +273,21 @@ def oczysc_polecenie(argv: list[str], maks: int = MAKS_DLUGOSC) -> str:
             maskuj_nastepny = True
             continue
         wynik.append(_maskuj_argument(argument))
+    return wynik
+
+
+def oczysc_polecenie(argv: list[str], maks: int = MAKS_DLUGOSC) -> str:
+    """Polecenie procesu do pokazania: sekrety zamaskowane, białe znaki zwinięte, najwyżej `maks` znaków (domyślnie 200)."""
+    if not argv:
+        return ""
+    poczatek = _indeks_programu_z_haslami(argv)
+    nazwa_programu = _nazwa_programu(argv[poczatek])
+    polecenie = argv[poczatek:]
+    if nazwa_programu == "htpasswd":
+        indeks = _indeks_hasla_htpasswd(polecenie[1:])
+        if indeks is not None:
+            polecenie = [*polecenie[: indeks + 1], MASKA, *polecenie[indeks + 2 :]]
+    wynik = [*_maskuj_argumenty("", argv[:poczatek]), *_maskuj_argumenty(nazwa_programu, polecenie)]
     tekst = " ".join(wynik)[:MAKS_DLUGOSC_WEJSCIA]
     tekst = re.sub(r"\s+", " ", "".join(znak if znak.isprintable() else " " for znak in tekst)).strip()
     # Wartości wpisane w jednym argumencie (np. całe polecenie w `sh -c`) przechodzą przez te same wzorce co teksty strony, żeby lista

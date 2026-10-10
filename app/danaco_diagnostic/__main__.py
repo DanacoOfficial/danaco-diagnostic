@@ -38,11 +38,12 @@ def _wczytaj_ustawienia(sciezka: str) -> Ustawienia:
 
 
 def _stan_lokalny(ustawienia: Ustawienia) -> dict[str, Any]:
-    """Dwie próbki w odstępie sekundy: pierwsza ustawia liczniki, druga daje procent procesora i wymianę stron."""
+    """Dwie próbki w odstępie sekundy: pierwsza ustawia liczniki, druga daje procent procesora i wymianę stron.
+    Historię alarmów prowadzi tylko usługa; jednorazowe polecenie pisałoby do jej pliku równolegle z nią i gubiło wpisy."""
     poprzednia: dict[str, Any] = {}
-    modul_stanu.zbierz_serwer(Kontekst(ustawienia, poprzednia))
+    modul_stanu.zbierz_serwer(Kontekst(ustawienia, poprzednia, zapisuje_historie_alarmow=False))
     time.sleep(1.0)
-    return modul_stanu.zbierz_serwer(Kontekst(ustawienia, poprzednia))
+    return modul_stanu.zbierz_serwer(Kontekst(ustawienia, poprzednia, zapisuje_historie_alarmow=False))
 
 
 def polecenie_usluga(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:

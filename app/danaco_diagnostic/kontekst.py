@@ -79,6 +79,7 @@ class Kontekst:
     sasiedzi: dict[str, Any] = field(default_factory=dict)
     sekcja_stron: Callable[[], dict[str, Any]] | None = None
     czy_sesja_aktywna: Callable[[Any], bool] = sesja_uznana_za_aktywna
+    zapisuje_historie_alarmow: bool = True
     # Adres, z którego właściciel zlecił bieżącą akcję, i sekret tej akcji (np. nowe hasło konta); sekret nie trafia do dziennika ani do wyświetlenia.
     zrodlo_zadania: str | None = None
     sekret_zadania: str | None = field(default=None, repr=False)

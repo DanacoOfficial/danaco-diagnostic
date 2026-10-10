@@ -267,6 +267,17 @@ function blokFail2ban(ctx, d) {
   }));
 }
 
+const ODCIECIE_PORTU_DOCKERA = {
+  "siec-prywatna": "Port jest odcięty od internetu regułą zapory Dockera, dostępny z sieci prywatnej.",
+  lokalnie: "Port jest odcięty od internetu regułą zapory Dockera, dostępny tylko z tego serwera.",
+};
+
+function plakietkaZaporyPortu(p) {
+  if (p.omija_zapore) return plakietka("uwaga", "Omija UFW", "Docker wpisuje własne reguły przed regułami UFW, więc zapora nie kontroluje tego portu.");
+  const odciecie = p.odciety_przez_zapore_docker ? ODCIECIE_PORTU_DOCKERA[p.zasieg] : null;
+  return plakietka("ok", "Poza internetem", odciecie || "Port nasłuchuje tylko na tym serwerze, więc zapora nie ma czego pilnować.");
+}
+
 function wierszePortowDockera(ctx, porty) {
   return porty.map((p) => {
     const [poziom, tekst, opis] = ZASIEGI_PORTOW_DOCKERA[p.zasieg] || ["neutralna", String(p.zasieg), null];
@@ -276,7 +287,7 @@ function wierszePortowDockera(ctx, porty) {
         kontener: { tresc: [linkWiersza(p.kontener, adresKontenera(ctx.nazwa, p.kontener), "Otwiera stronę tego kontenera."), p.projekt ? drugaLinia("projekt " + p.projekt, false, "Projekt Compose, do którego należy kontener.") : null] },
         port: { tresc: h("span", { klasa: "mono tabela-mono" }, p.port_hosta + "/" + p.protokol + " → " + p.port_kontenera) },
         zasieg: { tresc: plakietka(poziom, tekst, opis) },
-        zapora: { tresc: p.omija_zapore ? plakietka("uwaga", "Omija UFW", "Docker wpisuje własne reguły przed regułami UFW, więc zapora nie kontroluje tego portu.") : plakietka("ok", "Poza internetem", "Port nasłuchuje tylko na tym serwerze, więc zapora nie ma czego pilnować.") },
+        zapora: { tresc: plakietkaZaporyPortu(p) },
       },
     };
   });

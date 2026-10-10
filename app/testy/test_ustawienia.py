@@ -26,6 +26,15 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertEqual(u.katalog_logow, Path("/danaco-nexus/danaco-diagnostic/logs"))
         self.assertTrue(u.serwer_wydaje_polecenia)
 
+    def test_domyslne_sciezki_nexusa_1_0_wskazuja_uklad_etapow(self) -> None:
+        u = z_slownika(MINIMALNE)
+        etapy = "/danaco-nexus/danaco-projects/danaco-nexus-1.0/environments"
+        self.assertEqual(str(u.asystent.mowa.google_klucz), f"{etapy}/production/nexus/config/google-api-key")
+        self.assertEqual(str(u.asystent.tokeny), f"{etapy}/production/nexus/data/claude-profil/oauth-tokeny")
+        self.assertEqual([str(s) for s in u.asystent.mowa.ukryte[:2]], [f"{etapy}/production/nexus", f"{etapy}/staging/nexus"])
+        profile = f"{ustawienia.KATALOG_SERWERA}/danaco-projects/*/environments/*/*/data/claude-profil"
+        self.assertEqual(u.konfiguracje_claude[:2], (profile, profile + "/konta/*"))
+
     def test_serwer_akcji_inny_niz_biezacy(self) -> None:
         u = z_slownika({**MINIMALNE, "serwer": "danaco-server", "serwer_akcji": "danaco-nexus"})
         self.assertFalse(u.serwer_wydaje_polecenia)

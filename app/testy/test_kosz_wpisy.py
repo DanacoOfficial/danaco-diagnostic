@@ -4,6 +4,7 @@ import os
 import stat
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from danaco_diagnostic import dyski_szczegoly, eksplorator, konta_bezpieczenstwo, kosz_wpisy, sesje_claude
@@ -559,12 +560,32 @@ class TestOproznianiaKosza(PodstawaKosza):
         paczka = kosz_wpisy.wpis_dziennika_paczki(list(wyniki.values()))
         self.assertEqual((paczka["wynik"], paczka["poziom"]), ("czesciowo", "ostrzezenie"))
 
+    def oproznij_z_zegarem(self, po_kazdym_elemencie_s: float, po_przegladaniu_s: float = 0.0) -> dict:
+        """Opróżnienie na zegarze, który po każdym elemencie przeglądanego drzewa kosza (i po jego końcu) idzie do przodu o podany czas."""
+        zegar = [0.0]
+        oryginal = kosz_wpisy._elementy_kosza
+
+        def elementy_z_uplywem_czasu(korzenie):
+            for krotka in oryginal(korzenie):
+                yield krotka
+                zegar[0] += po_kazdym_elemencie_s
+            zegar[0] += po_przegladaniu_s
+
+        with mock.patch.object(kosz_wpisy, "time", SimpleNamespace(monotonic=lambda: zegar[0])), mock.patch.object(kosz_wpisy, "_elementy_kosza", elementy_z_uplywem_czasu):
+            return self.oproznij()
+
     def test_po_przekroczeniu_czasu_reszta_jest_bledem_limitu(self) -> None:
         wpis = self.wpis(self.zrodlo, "a")
-        with mock.patch.object(kosz_wpisy, "LIMIT_OPROZNIANIA_S", -1):
-            wyniki = self.oproznij()["wyniki"]
+        wyniki = self.oproznij_z_zegarem(0.0, kosz_wpisy.LIMIT_OPROZNIANIA_S + 1)["wyniki"]
         self.assertEqual([(w["status"], w["kod"]) for w in wyniki], [("blad", "limit-czasu")])
         self.assertTrue(wpis.exists())
+
+    def test_przekroczenie_czasu_w_czasie_przegladania_drzewa_obcina_oproznianie(self) -> None:
+        wpisy = [self.wpis(self.zrodlo, f"p{numer}") for numer in range(4)]
+        wynik = self.oproznij_z_zegarem(kosz_wpisy.LIMIT_OPROZNIANIA_S + 1)
+        self.assertTrue(wynik["obcieto"])
+        self.assertLess(len(wynik["wyniki"]), len(wpisy))
+        self.assertTrue(all(wpis.exists() for wpis in wpisy))
 
     def test_operacja_przez_punkt_wejscia(self) -> None:
         wpis = self.wpis(self.zrodlo, "a")

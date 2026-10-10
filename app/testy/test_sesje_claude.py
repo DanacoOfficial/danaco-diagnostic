@@ -71,8 +71,8 @@ class PodstawaSesjiClaude(PrzypadekZKatalogiem):
         super().setUp()
         self.proc = FalszywyProc(self.katalog)
         self.dom_admina = self.katalog / "dom-admin"
-        self.profil = self.katalog / "projekty" / "nexus" / "produkcja" / "dane" / "claude-profil"
-        self.u = ustawienia_probne(self.katalog, konfiguracje_claude=[str(self.katalog / "projekty" / "*" / "*" / "dane" / "claude-profil")])
+        self.profil = self.katalog / "projekty" / "danaco-nexus-1.0" / "environments" / "production" / "nexus" / "data" / "claude-profil"
+        self.u = ustawienia_probne(self.katalog, konfiguracje_claude=[str(self.katalog / "projekty" / "*" / "environments" / "*" / "*" / "data" / "claude-profil")])
         zalozenie = mock.patch.object(sesje_claude, "_konta_systemu", return_value=[("admin", str(self.dom_admina)), ("bez-domu", "/"), ("brak", str(self.katalog / "nie-ma"))])
         zalozenie.start()
         self.addCleanup(zalozenie.stop)
@@ -276,7 +276,7 @@ class TestRodzajuProcesuSesji(PrzypadekZKatalogiem):
         u = ustawienia_probne(self.katalog)
         admin = os.getuid()
         asystent = str(u.katalog_danych_asystenta / "konfiguracja")
-        przedsionek = "/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/przedsionek/dane/claude-profil"
+        przedsionek = "/danaco-nexus/danaco-projects/danaco-nexus-1.0/environments/staging/nexus/data/claude-profil"
         proc.dodaj(10, "claude", argv=["/home/x/.claude/remote/ccd-cli/2.1.293", "--output-format", "stream-json"], uid=admin)
         proc.dodaj(11, "claude", ppid=10, argv=["/home/x/.claude/remote/ccd-cli/2.1.293"], uid=admin)
         proc.dodaj(12, "claude", argv=["/danaco-nexus/danaco-services/code-cli/bin/claude-produkcja", "-p"], uid=admin, srodowisko={"CLAUDE_CONFIG_DIR": asystent})
@@ -294,6 +294,12 @@ class TestRodzajuProcesuSesji(PrzypadekZKatalogiem):
         })
         with mock.patch.object(sesje, "konto_z_logowaniem", return_value=True):
             self.assertEqual(sesje.kategoria_procesu(k, po_pid[14], po_pid), ("wlasciciel-terminal", None))
+
+    def test_miejsce_aplikacji_nazywa_etap_z_katalogu_etapow_nexusa(self) -> None:
+        katalog = "/danaco-nexus/danaco-projects/danaco-nexus-1.0/environments/{}/nexus/data/claude-profil"
+        self.assertEqual(sesje.miejsce_aplikacji(katalog.format("production")), "Nexus 1.0 (produkcja)")
+        self.assertEqual(sesje.miejsce_aplikacji(katalog.format("staging")), "Nexus 1.0 (przedsionek)")
+        self.assertEqual(sesje.miejsce_aplikacji("/danaco-nexus/danaco-projects/danaco-nexus-1.0/repositories/nexus"), "Nexus 1.0")
 
     def test_stan_sesji_ma_rodzaj_i_akcje_zakonczenia_takze_w_uzyciu(self) -> None:
         proc = FalszywyProc(self.katalog)

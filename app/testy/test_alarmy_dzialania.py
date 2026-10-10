@@ -326,6 +326,14 @@ class TestHistoriiAlarmow(PodstawaAlarmowDzialan):
         self.zbierz(stan_zdrowy(), TERAZ + 30 + historia_alarmow.KARENCJA_ZAKONCZENIA_S - 1)
         self.assertEqual(self.odczyt(TERAZ + 400)["wpisy"], [])
 
+    def test_jednorazowe_polecenie_nie_zapisuje_historii_alarmow(self) -> None:
+        plik = self.ustawienia.katalog_danych / historia_alarmow.NAZWA_PLIKU
+        k = self.kontekst(poprzednia={}, teraz=datetime.fromtimestamp(TERAZ, tz=ZoneInfo("UTC")), wykonawca=lambda argv, czas_s: (0, ""), zapisuje_historie_alarmow=False)
+        alarmy.zbierz(k, stan_z_pelnym_dyskiem())
+        self.assertFalse(plik.exists())
+        self.zbierz(stan_z_pelnym_dyskiem(), TERAZ)
+        self.assertTrue(plik.exists())
+
     def test_historia_przezywa_restart_uslugi(self) -> None:
         self.zbierz(stan_z_pelnym_dyskiem(), TERAZ)
         self.poprzednia.clear()
