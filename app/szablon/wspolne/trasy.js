@@ -1,6 +1,8 @@
 import { app } from "./stale.js";
 import { zapamietajAdresStrony } from "./historia-przegladarki.js";
 import { rozbierzOdwiedziny } from "../komponenty/odwiedziny/odwiedziny.js";
+import { rozbierzTraseConfig } from "./config-model.js";
+import { KARTY_PLIKU, rozbierzTraseKonfiguracji } from "./konfiguracja-model.js";
 
 /* ---------- Trasy: adresy w części # ---------- */
 const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "dzienniki", "witryny", "trend", "naprawy"];
@@ -17,7 +19,7 @@ export const ROZDZIALY_POMOCY = [
 
 const SZCZEGOLY_OBSZARU = { procesy: "proces", uslugi: "usluga", zadania: "zadanie", kontenery: "kontener", maszyny: "maszyna", sesje: "sesja", alarmy: "alarm" };
 
-const GLEBOKOSC = { pulpit: 0, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, "odwiedziny-wizyta": 2, terminal: 2, "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3 };
+const GLEBOKOSC = { pulpit: 0, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, "danaco-config": 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, konfiguracja: 2, "danaco-config-miejsce": 2, "danaco-config-edycja": 3, "odwiedziny-wizyta": 2, terminal: 2, "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3 };
 
 export function segment(t) {
   return encodeURIComponent(String(t));
@@ -43,6 +45,12 @@ export function adresAlarmu(n, a) { return adresObszaru(n, "alarmy") + "/" + seg
 
 export function adresGrupy(n, g) { return adresObszaru(n, "pamiec", "grupy") + "/" + segment(g.rodzaj + ":" + g.nazwa); }
 
+export function adresDanacoConfig(karta) { return "#/danaco-config" + (karta && karta !== "uruchomienia" ? "/" + karta : ""); }
+
+export function adresMiejscaConfig(identyfikator, edycja) { return "#/danaco-config/miejsce/" + segment(identyfikator) + (edycja ? "/edycja" : ""); }
+
+export function adresKonfiguracji(n, sciezka, parametry) { return zParametrami(adresSerwera(n) + "/konfiguracja" + (sciezka ? "/" + segment(sciezka) : ""), parametry); }
+
 export function adresPomocy(r) { return "#/pomoc" + (r ? "/" + r : ""); }
 
 export function adresProfilu() { return "#/profil"; }
@@ -63,7 +71,7 @@ export function idAlarmu(a) {
 
 /* Parametry adresu widoku (część po „?”): tylko znane nazwy i tylko poprawne wartości. Inne widoki i paczki linkują przez nie do
    konkretnego elementu (np. ?plik= w eksploratorze, ?katalog= w terminalu); widok czyta je z `t.parametry`. */
-const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka" };
+const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja" };
 
 export const MAKS_DLUGOSC_SCIEZKI = 4096;
 
@@ -80,6 +88,8 @@ export function parametrPoprawny(rodzaj, w) {
   if (rodzaj === "sciezka") return sciezkaPoprawna(w);
   if (rodzaj === "nazwa") return w.length <= MAKS_DLUGOSC_NAZWY_PLIKU && !w.includes("/") && w !== "." && w !== "..";
   if (rodzaj === "jednostka") return /^[A-Za-z0-9:_.@\\-]{1,256}$/.test(w);
+  if (rodzaj === "karta") return KARTY_PLIKU.includes(w);
+  if (rodzaj === "rewizja") return /^[0-9a-f]{7,40}$/.test(w);
   return false;
 }
 
@@ -143,6 +153,7 @@ function rozbierzTrase(hash) {
     if (cz[1] === "skrzynka" && cz.length >= 3 && cz.length <= 5) return { widok: "poczta-skrzynka", konto: cz[2], folder: cz[3] || null, wiadomosc: cz[4] || null, klucz: "poczta-skrzynka|" + cz.slice(2).join("|") };
     return brak;
   }
+  if (cz[0] === "danaco-config") return rozbierzTraseConfig(cz, brak);
   if (cz[0] === "pomoc" && cz.length <= 2) {
     const rozdzial = cz[1] && ROZDZIALY_POMOCY.some((r) => r.id === cz[1]) ? cz[1] : null;
     if (cz[1] && !rozdzial) return brak;
@@ -157,6 +168,7 @@ function rozbierzTrase(hash) {
     return { widok: "pliki", serwer, sciezka, klucz: "pliki|" + serwer };
   }
   if (cz[2] === "edycja" && cz.length === 4 && cz[3].startsWith("/")) return { widok: "edycja", serwer, sciezka: cz[3], klucz: "edycja|" + serwer + "|" + cz[3] };
+  if (cz[2] === "konfiguracja") return rozbierzTraseKonfiguracji(cz, serwer, brak);
   if (cz[2] === "terminal" && cz.length === 3) return { widok: "terminal", serwer, klucz: "terminal|" + serwer };
   const obszar = cz[2];
   if (!ID_OBSZAROW.includes(obszar)) return Object.assign(brak, { serwer });

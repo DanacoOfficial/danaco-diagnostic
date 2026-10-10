@@ -4,7 +4,9 @@ import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { uzgodnijZawartosc } from "../../wspolne/uzgadnianie.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import {
+  adresDanacoConfig,
   adresDodawaniaSerwera,
+  adresKonfiguracji,
   adresObszaru,
   adresPlikow,
   adresPomocy,
@@ -58,7 +60,7 @@ function tematTrasy(t) {
   if (w === "brak") return null;
   if (w.startsWith("poczta")) return "poczta";
   if (w === "strony" || w === "cel-strony" || w.startsWith("odwiedziny")) return "witryny";
-  if (w === "pomoc" || w === "profil") return "narzedzia";
+  if (w === "pomoc" || w === "profil" || w === "konfiguracja" || w.startsWith("danaco-config")) return "narzedzia";
   if (w === "pliki" || w === "edycja") return "pliki";
   return TEMAT_OBSZARU[t.obszar] || "serwery";
 }
@@ -117,6 +119,8 @@ export function modelNawigacji() {
     adres: adresPomocy(),
     grupy: [{ tytul: null, pozycje: [
       poz("Pomoc", "Jak czytać tę stronę.", adresPomocy(), t.widok === "pomoc"),
+      poz("Danaco Config", "Konfiguracja Code CLI, uruchomienia i wersje.", adresDanacoConfig(), String(t.widok).startsWith("danaco-config")),
+      ...(serwer ? [poz("Repozytorium konfiguracji", "Pliki, historia i zmiany w danaco-config.", adresKonfiguracji(serwer), naSerwerze && t.widok === "konfiguracja")] : []),
       poz("Profil", "Hasło, e-mail i logowanie.", adresProfilu(), t.widok === "profil"),
       // Okno, nie strona: adres prowadzi do Pomocy tylko przy otwarciu w nowej karcie, a kliknięcie otwiera okno ustawień.
       ...(asystDostepny() ? [Object.assign(poz("Ustawienia asystenta", "Historia rozmów, głos i instrukcja.", adresPomocy() + "?ustawienia-asystenta", false), { akcja: () => ustawieniaAsystentaOtworz(null, id("przycisk-panelu")) })] : [])] }],

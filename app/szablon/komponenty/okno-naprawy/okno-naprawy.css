@@ -9,6 +9,7 @@
   .okno-naprawy-ryzyko-srednie { background: var(--uwaga-tlo); color: var(--uwaga); border-color: var(--uwaga-linia); }
   .okno-naprawy-ryzyko-wysokie { background: var(--krytyczne-tlo); color: var(--krytyczne); border-color: var(--krytyczne-linia); }
   .okno-naprawy-lista-ostrzezen { display: grid; gap: 8px; }
+  .okno-naprawy-nastepne { display: grid; gap: 8px; justify-items: start; padding-top: 8px; border-top: 1px solid var(--linia); }
   .okno-naprawy-lista-ostrzezen li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; background: var(--uwaga-tlo); color: var(--uwaga); border: 1px solid var(--uwaga-linia); font-weight: 600; font-size: 0.875rem; }
   .okno-naprawy-lista-ostrzezen svg { margin-top: 3px; }
   @media (max-width: 599px) {

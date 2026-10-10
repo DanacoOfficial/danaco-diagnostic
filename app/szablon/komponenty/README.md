@@ -26,6 +26,13 @@ nie regułą na cudzej klasie.
 | `baner/` | Baner nad treścią: brak połączenia, błąd usługi, nieaktualne dane, różne wersje strony i usługi. | administrator | tak |
 | `bez-javascriptu/` | Komunikat dla przeglądarki z wyłączonym JavaScriptem. | administrator | tak |
 | `blok/` | Blok treści z nagłówkiem, opisem i poleceniem do skopiowania; budulec widoków obszarów. | administrator | tak |
+| `config-alarmy/` | Zakładka „Alarmy” w Danaco Config: naruszenia zasady Code CLI, kod w projektach i wyjątki. | administrator | tak |
+| `config-edycja/` | Zmiana konfiguracji miejsca Code CLI: lista miejsc i formularz z podglądem i zapisem przez okno potwierdzenia. | administrator | tak |
+| `config-miejsce/` | Strona jednego miejsca Code CLI: zgodność na serwerach, pola, treść, konfiguracja złożona i historia. | administrator | tak |
+| `config-raport/` | Zakładka „Raport” w Danaco Config: wszystkie miejsca obu serwerów w jednej tabeli. | administrator | tak |
+| `config-uruchomienia/` | Zakładka „Uruchomienia” w Danaco Config: wychwytywanie uruchomień Claude, grupy z filtrami i szczegóły. | administrator | tak |
+| `config-wersje/` | Zakładka „Wersje Code CLI” w Danaco Config: produkcja, przedsionek, przypięcie i powrót do wersji. | administrator | tak |
+| `config-zmiany/` | Zakładka „Historia zmian” w Danaco Config: autorzy, różnice zatwierdzeń, cofnięcie i wypchnięcie. | administrator | tak |
 | `dostep/` | Obszar „Dostęp”: klucze SSH, ustawienia SSH i tunel do komputera. | administrator | tak |
 | `dymek/` | Dymki z opisami przy najechaniu i przy fokusie z klawiatury oraz opisy elementów z katalogu opisów. | administrator | tak |
 | `dyski/` | Obszar „Dyski”: punkty montowania, największe katalogi, macierze RAID i zdrowie dysków. | administrator | tak |
@@ -41,6 +48,11 @@ nie regułą na cudzej klasie.
 | `kafelek/` | Kafelki pulpitu i stron obszaru: serwer, obszar, strony firmy, werdykt i mini mierniki. | administrator | tak |
 | `komunikat/` | Komunikat w bloku (uwaga, informacja, błąd) i pusty stan listy. | administrator | tak |
 | `komunikat-aplikacji/` | Komunikaty aplikacji u dołu ekranu: nowa wersja programu i propozycja powiadomień. | administrator | tak |
+| `konfiguracja-drzewo/` | Drzewo plików repozytorium konfiguracji ze znacznikami zmian. | administrator | tak |
+| `konfiguracja-edycja/` | Edytor pliku repozytorium konfiguracji: kontrola składni i ryzyk, zapis przez okno potwierdzenia. | administrator | tak |
+| `konfiguracja-historia/` | Historia pliku i repozytorium konfiguracji z różnicami i cofnięciem zmiany. | administrator | tak |
+| `konfiguracja-plik/` | Panel pliku repozytorium konfiguracji: treść, różnice, historia i edycja w kartach. | administrator | tak |
+| `konfiguracja-wdrozenie/` | Wdrożenia i testy katalogów repozytorium konfiguracji z wynikiem narzędzia. | administrator | tak |
 | `konta/` | Obszar „Konta”: konta użytkowników serwera, ich grupy, hasła i blokady. | administrator | tak |
 | `kontenery/` | Obszar „Kontenery”: stan kontenerów, uruchamianie, zatrzymywanie, restart, dziennik oraz woluminy i katalogi. | administrator | tak |
 | `kopie/` | Obszar „Kopie”: stan kopii zapasowych, starsze sesje i dziennik sesji kopii. | administrator | tak |
@@ -77,6 +89,9 @@ nie regułą na cudzej klasie.
 | `przycisk/` | Przyciski akcji i ikon, grupy przycisków i powód blokady przycisku. | administrator | tak |
 | `przywracanie-kopii/` | Okno przywracania plików z punktu kopii: zamontowana kopia, różnice i przywrócenie. | administrator | tak |
 | `pulpit/` | Pulpit: kafelki serwerów i stron, alarmy i ostatnie naprawy. | administrator | tak |
+| `repozytorium-konfiguracji/` | Widok repozytorium `/<serwer>/danaco-config`: stan, niezatwierdzone zmiany, drzewo i panel pliku. | administrator | tak |
+| `roznice/` | Widok różnic gita: wiersze dodane i usunięte oznaczone znakiem i tekstem dla czytnika, przejście między seriami zmian. | administrator | tak |
+| `rozwijany-blok/` | Blok z nagłówkiem otwieranym i zamykanym przyciskiem, zapamiętujący stan otwarcia. | administrator | tak |
 | `samouczek/` | Samouczek terminala: polecenia ogólne i właściwe dla serwera oraz skróty. | administrator | tak |
 | `serwery-dodawanie/` | Dodawanie i usuwanie serwerów: formularz, postęp kroków i klucz publiczny. | administrator | tak |
 | `sesje-claude/` | Sesje Claude: procesy ze stanu, sesje zapisane na dysku, opis i przebieg rozmowy oraz przejęcie. | administrator | tak |
@@ -102,6 +117,7 @@ nie regułą na cudzej klasie.
 | `wstega/` | Wstęga ostatniej godziny: stan w każdej minucie. | administrator | tak |
 | `wykres/` | Wykresy ostatniej godziny: linie, pola, siatka, legenda i oś czasu. | administrator | tak |
 | `zadania/` | Obszar „Zadania”: zadania zaplanowane (timery systemd), przebiegi i dzienniki. | administrator | tak |
+| `zakladka-config/` | Powłoka zakładki Danaco Config: nagłówek, okruszki, statystyki raportu i sześć zakładek. | administrator | tak |
 | `zapora/` | Obszar „Zapora”: reguły zapory UFW i blokady Fail2ban. | administrator | tak |
 
 ## Sprzątanie

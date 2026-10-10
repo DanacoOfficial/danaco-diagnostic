@@ -1,0 +1,4 @@
+@layer aplikacja {
+  .config-uruchomienia-lista { display: grid; gap: 8px; }
+  .config-uruchomienia-powody { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 18px; color: var(--tekst); }
+}

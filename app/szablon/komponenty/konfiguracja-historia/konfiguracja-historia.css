@@ -1,0 +1,19 @@
+@layer aplikacja {
+  .konfiguracja-historia-lista { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .konfiguracja-historia-pozycja { display: grid; gap: 8px; min-width: 0; padding: 14px 16px; border: 1px solid var(--linia); background: var(--powierzchnia); }
+  .konfiguracja-historia-glowa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .konfiguracja-historia-skrot { padding: 1px 8px; border-radius: var(--promien-pola); background: var(--powierzchnia-chlodna); color: var(--tekst-silny); }
+  .konfiguracja-historia-temat { margin: 0; color: var(--tekst-silny); font-weight: 600; overflow-wrap: anywhere; }
+  .konfiguracja-historia-akcje { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .konfiguracja-historia-pliki { display: grid; gap: 4px; flex: 1 1 100%; margin: 4px 0 0; padding: 0; list-style: none; font: 0.8125rem/1.5 var(--kroj-mono); overflow-wrap: anywhere; }
+  .konfiguracja-historia-cofanie { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--uwaga-linia); background: var(--uwaga-tlo); color: var(--tekst-silny); }
+  .konfiguracja-historia-opcja { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 0.9375rem; }
+  .konfiguracja-historia-opcja input { width: 18px; height: 18px; flex: none; accent-color: var(--przycisk-tlo); }
+  .konfiguracja-historia-ryzyka { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--krytyczne-linia); background: var(--krytyczne-tlo); }
+  .konfiguracja-historia-ryzyka ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .konfiguracja-historia-przyciski { display: flex; flex-wrap: wrap; gap: 8px; }
+  .konfiguracja-historia-wiecej { display: flex; justify-content: center; padding-top: 12px; }
+  @media (forced-colors: active) {
+    .konfiguracja-historia-pozycja, .konfiguracja-historia-cofanie, .konfiguracja-historia-ryzyka { border-color: CanvasText; }
+  }
+}

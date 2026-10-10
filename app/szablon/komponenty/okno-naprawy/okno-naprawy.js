@@ -156,6 +156,7 @@ const ETYKIETY_ODWRACALNOSCI = { nie: "Nie", czesciowo: "Częściowo", tak: "Tak
 const ETYKIETY_SZCZEGOLOW = {
   dostepne_przed_b: "Pamięć dostępna przed", dostepne_po_b: "Pamięć dostępna po", podreczna_przed_b: "Pamięć podręczna przed", podreczna_po_b: "Pamięć podręczna po",
   sygnal: "Sposób zakończenia", czas_s: "Czas", jednostka: "Usługa", stan: "Stan po zmianie", pod_stan: "Stan szczegółowy", strefa: "Strefa", gniazdo: "Gniazdo", za_s: "Ponowne uruchomienie za",
+  commit: "Zatwierdzenie", zlozono: "Złożono konfigurację", opublikowano: "Wypchnięto do repozytorium", powod: "Powód", komunikat_skladania: "Wynik składania", skladanie: "Wynik składania", wersja: "Wersja",
   grupy: "Grupy", zakonczone: "Zakończone procesy", po_prosbie: "Po prośbie o zakończenie", silowo: "Zakończone siłą", nadal_dzialaja: "Nadal działają", pominiete: "Pominięte",
 };
 
@@ -167,6 +168,7 @@ const NAZWY_STANOW_SYSTEMD = {
 };
 
 function wartoscSzczegolu(klucz, v) {
+  if (typeof v === "boolean") return v ? "tak" : "nie";
   if (klucz === "sygnal") return v ? (OPISY_SYGNALOW[v] || String(v)) : "proces zakończył się sam";
   if (klucz === "stan" || klucz === "pod_stan") return NAZWY_STANOW_SYSTEMD[v] || null;
   if (klucz.endsWith("_b") && Number.isFinite(v)) return bajty(v);
@@ -202,7 +204,7 @@ function rysujOkno(faza, dane) {
     const zSerwera = tablica(odp && odp.ostrzezenia).filter((x) => typeof x === "string" && x);
     const coSieStanie = zSerwera.length ? zSerwera : k.coSieStanie;
     const ostrzezenia = (zSerwera.length ? [] : k.ostrzezenia).concat(k.dodatkowe || []);
-    const faktySerwera = tablica(odp && odp.szczegoly).filter((x) => x && typeof x.etykieta === "string" && x.wartosc !== null && x.wartosc !== undefined);
+    const faktySerwera = tablica(odp && odp.szczegoly).filter((x) => x && typeof x.etykieta === "string" && x.etykieta !== "Serwer" && x.wartosc !== null && x.wartosc !== undefined);
     const fakty = faktySerwera.length
       ? [["Serwer", k.serwer]].concat(faktySerwera.map((x) => [x.etykieta, String(x.wartosc), x.etykieta === "Polecenie" ? "mono" : null]))
       : k.fakty;
@@ -241,7 +243,8 @@ function rysujOkno(faza, dane) {
       h("p", { klasa: "okno-sukces", rola: "status" }, ikona("ok"), h("span", null, dane && dane.komunikat ? dane.komunikat : "Naprawa została wykonana.")),
       szczegoly ? opisSzczegolow(szczegoly) : null,
       tablica(dane && dane.wiersze).length ? h("ul", { klasa: "pomoc-proste" }, tablica(dane.wiersze).map((t) => h("li", null, String(t)))) : null,
-      h("p", { klasa: "przyciszone" }, "Wpis o tej naprawie trafił do dziennika. Stan serwerów odświeży się za chwilę."));
+      h("p", { klasa: "przyciszone" }, "Wpis o tej naprawie trafił do dziennika. Stan serwerów odświeży się za chwilę."),
+      nastepneKroki(dane));
     stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk okno-przycisk", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
   } else if (faza === "wygaslo") {
     tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "pole-blad", rola: "alert" }, ikona("uwaga"), h("span", null, KOMUNIKATY_BLEDOW["token-niewazny"])));
@@ -256,6 +259,22 @@ function rysujOkno(faza, dane) {
     stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk okno-przycisk", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
   }
   oknoAkcji.replaceChildren(h("div", { klasa: "okno-wnetrze" }, naglowek, tresc, stopka));
+}
+
+/* Kontekst może podać `nastepne(dane)`: kroki, które wynikają z wykonanej naprawy (np. wdrożenie zmiany na drugim serwerze). Każdy idzie tą samą drogą przygotowania i potwierdzenia. */
+function nastepneKroki(dane) {
+  const k = OKNO.kontekst;
+  const kroki = k && typeof k.nastepne === "function" ? tablica(k.nastepne(dane)) : [];
+  if (!kroki.length) return null;
+  return h("div", { klasa: "okno-naprawy-nastepne", klucz: "okno-nastepne" },
+    h("p", { klasa: "k-etykieta" }, "Następny krok"),
+    kroki.map((krok, i) => h("button", {
+      type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "okno-nastepne|" + i, opis: krok.opis || null,
+      onclick: () => {
+        oknoAkcji.addEventListener("close", () => krok.dziala(), { once: true });
+        zamknijOkno();
+      },
+    }, krok.tekst)));
 }
 
 function opisSzczegolow(szczegoly) {
@@ -367,6 +386,7 @@ async function wykonajAkcje() {
   if (!oknoAkcji.open) return;
   if (odp.siec && odp.dane && odp.dane.ok === true) {
     rysujOkno("sukces", odp.dane);
+    if (OKNO.kontekst && typeof OKNO.kontekst.poSukcesie === "function") OKNO.kontekst.poSukcesie(odp.dane);
     const przycisk = id("okno-zamknij-koncowe");
     if (przycisk) przycisk.focus();
     powiadom(odp.dane.komunikat || "Naprawa została wykonana.", "ok");
