@@ -950,3 +950,31 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   `sudo`), nowe przypadki w `test_terminal.py`, `test_terminal_api.py`, `test_archiwum_zip.py`, `test_wlasciwosci_api.py`, `test_uslugi.py`,
   `test_zadania.py`, `test_witryny_caddy.py`, `test_maszyny.py`, `test_procesy.py`; przeglądarkowe `przegladarka/sciezki.cjs` (8 niezależnych
   scenariuszy, 2 procesy w `rownolegle.py`).
+- 10.10.2026, paczka P2 audytu zarządzania (gałąź `funkcja-uslugi-dzienniki`, start z `main` `7e229ca`, niewydana; audyt `audyt-zarzadzania.md`,
+  rozdz. 3, 7 i 8, pozycje 6, 7 i linki z pozycji 8). (1) Usługi niewczytane: `uslugi.zbierz` dokłada usługi z `systemctl list-unit-files
+  --type=service --state=enabled,enabled-runtime,disabled`, których nie ma w `list-units --all` (na danaco-nexus 29, m.in. `mariadb`,
+  `php8.5-fpm`, `danaco-nexus-valkey-przedsionek`, odczyt nowym kodem; na danaco-server według porównania list ok. 20), z polem `niewczytana`; `systemctl show` wczytuje je na chwilę, więc
+  mają zwykłe akcje i ochronę z `zarzadzanie_uslugami.ocen_akcje`. Szablony, nazwy niepoprawne i aliasy jednostek już obecnych są pomijane,
+  niewczytana, która zdążyła ruszyć, idzie do zwykłego podziału, a błąd listy plików trafia do dziennika usługi (`uslugi-niewczytane`) bez psucia
+  wykazu. Strona: osobna grupa „Usługi niewczytane” pod listą (`blokUslugNiewczytanych`, te same filtry i szukanie, „Uruchom” oraz „Włącz/Wyłącz
+  przy starcie” przez istniejące okno akcji) i wyjaśnienie w karcie. (2) Dziennik usługi w karcie (`sekcjaDziennikaUslugi`): istniejący odczyt
+  `dziennik` z `jednostka` (100 najnowszych, przedział godzina/doba/7 dni, poziom), pobierany przy wejściu na kartę i przyciskiem, ze stanami
+  ładowania, pustym i błędu z ponowieniem; zastępuje polecenie `journalctl` do przepisania. Rada alarmów usług mówi „dziennik usługi (jest na
+  stronie usługi)”. (3) Dzienniki: `?jednostka=` z adresu (parametr z P0) ustawia pole i pobiera wpisy także przy kolejnym wejściu
+  (`jednostkaDziennikaZAdresu`, `pobierzDziennikZAdresuGdyPotrzebny`), wysłany formularz zapisuje jednostkę w adresie (`zapamietajJednostkeDziennika`
+  przez `zmienParametryAdresu`), źródło wpisu będące usługą z listy jest linkiem do usługi. (4) Przejścia: wyzwalacz-timer usługi → strona zadania,
+  zadanie → usługa uruchamiana przez timer (gdy jest na liście) i jej dziennik w Dziennikach, „Powiązane” w obu kartach. Pola ścieżek
+  (`sciezka_jednostki`, `sciezka_timera`, `sciezka_uslugi`) zostają z P0 bez zmian. Danaco-server: zbieranie działa na każdym serwerze w jego
+  własnym stanie, akcje idą podpisanymi poleceniami, a dziennik odczytem zdalnym `zarzadzanie-odczyt` — bez nowego mechanizmu. Standard interfejsu:
+  blok skryptu z komentarzem „Etap 16”, bez nowych reguł stylu (klasy wspólne `dziennik-zadania`, `formularz-zarzadzania`), bez `!important`
+  i kolorów wpisanych wprost; strażnik interfejsu: kod 0. Punkty styku do etapu 16 (moduł „uslugi-dzienniki”): stan `DZIENNIK_USLUGI`,
+  stałe `PRZEDZIALY_DZIENNIKA_USLUGI`, `FORMULARZ_DZIENNIKA_USLUGI`, `WZOR_JEDNOSTKI_DZIENNIKA`, `OPISY_DZIENNIKA_USLUGI`; wywołania z innych modułów:
+  `blokUslugNiewczytanych` (`trescUslugi`), `sekcjaNiewczytanejUslugi`, `sekcjaDziennikaUslugi`, `wyzwalaczeUslugi`, `powiazaniaUslugi`
+  (`widokUsluga`), `uslugaZadania`, `powiazaniaZadania` (`widokZadanie`), `jednostkaDziennikaZAdresu`, `zapamietajJednostkeDziennika`,
+  `zrodloWpisuDziennika` (`trescDzienniki`, `formularzDziennika`, `wierszeDziennika`), `pobierzDziennikiUslugGdyPotrzebne` (`rysujWidok`); zależności
+  wspólne: `uslugi`, `zadaniaZStanu`, `nazwaZadania`, `adresUslugi`, `adresZadania`, `adresObszaru`, `zParametrami`, `zmienParametryAdresu`,
+  `wpisZarzadzania`, `formularzZarzadzania`, `pobierzOdczytZarzadzania`, `pobierzDziennikSystemowy`, `przyciskDzialaniaUslugi`, `akcjeUslugi`,
+  `KOLEJNOSC_DZIALAN_USLUG`, `POZIOMY_DZIENNIKA`, `tabelaStopniowa`, `pustyPoFiltrze`, `poleWyboru`, `sekcjaSzczegolow`, `blok`, `h`. Strona z pełnym
+  stanem próbnym: 1,721 MB (było 1,702 MB; paczka z danymi próbnymi dodaje ok. 19 KB), limit w `test_strona.py` 1,75 MB bez zmian. Testy:
+  `test_uslugi.py` (klasa `TestUslugNiewczytanych`: grupa i akcje, szablony, aliasy i złe nazwy, niewczytana uruchomiona, błąd i przekroczony czas
+  listy plików), przeglądarkowe `przegladarka/uslugi-dzienniki.cjs` (5 niezależnych scenariuszy, jeden proces w `rownolegle.py`).

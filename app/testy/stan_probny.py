@@ -82,7 +82,7 @@ def _usluga(jednostka: str, opis: str, stan: str, teraz: datetime, **pola: Any) 
         "jednostka": jednostka, "opis": opis, "stan": stan, "pod_stan": "running" if stan == "dziala" else "dead", "od": _iso(teraz - timedelta(hours=4)),
         "pid": 100 if stan == "dziala" else None, "pamiec_b": 40 * MIB if stan == "dziala" else None, "restarty": 0, "restart_dozwolony": True, "autostart": True,
         "uwaga": None, "wynik": "success", "kod_wyjscia": None, "sygnal": None, "uruchomiono": _iso(teraz - timedelta(hours=4)), "zakonczono": None,
-        "wyzwalacze": [], "typ": "simple", "restart_polityka": "on-failure", "dodatkowa": False, "wlasna": jednostka.startswith("danaco-"), "zamaskowana": False,
+        "wyzwalacze": [], "typ": "simple", "restart_polityka": "on-failure", "dodatkowa": False, "niewczytana": False, "wlasna": jednostka.startswith("danaco-"), "zamaskowana": False,
         "sciezka_jednostki": f"/etc/systemd/system/{jednostka}", "katalog_roboczy": "/srv/dane" if jednostka.startswith("danaco-") else None,
     }
     opis_prosty = opisy_uslug.opisz_usluge(jednostka, opis)
@@ -321,6 +321,13 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
             _usluga("danaco-wylaczona-probna.service", "Danaco: usługa wyłączona przy starcie", "zatrzymana", teraz, autostart=False, dodatkowa=True),
             _usluga("danaco-zadanie-statyczne.service", "Danaco: zadanie bez ustawienia startu", "zatrzymana", teraz, autostart=None, dodatkowa=True, plik_jednostki="static",
                     akcje=["uruchom-usluge"], blokady={"wlacz-usluge-przy-starcie": "To usługa wbudowana, bez ustawienia uruchamiania przy starcie: uruchamia ją system albo inna usługa, więc nie da się jej włączyć ani wyłączyć."}),
+            *[_usluga(jednostka, opis, "zatrzymana", teraz, autostart=wlaczona, dodatkowa=True, niewczytana=True, pod_stan="dead", od=None, uruchomiono=None, wynik=None,
+                      sciezka_jednostki=sciezka, katalog_roboczy=None)
+              for jednostka, opis, wlaczona, sciezka in (
+                  ("mariadb.service", "MariaDB 11.8.3 database server", False, "/usr/lib/systemd/system/mariadb.service"),
+                  ("danaco-nexus-valkey-przedsionek.service", "Danaco Nexus: Valkey przedsionka", False, "/etc/systemd/system/danaco-nexus-valkey-przedsionek.service"),
+                  ("netavark-firewalld-reload.service", "Listen for the firewalld reload event and reapply all netavark firewall rules.", True, "/usr/lib/systemd/system/netavark-firewalld-reload.service"),
+              )],
             _usluga("zablokowana-probna.service", "Usługa zamaskowana", "zatrzymana", teraz, autostart=False, dodatkowa=True, zamaskowana=True, plik_jednostki="masked", akcje=[],
                     blokady={"uruchom-usluge": "Usługa jest zamaskowana, czyli celowo zablokowana w systemie: nie da się jej uruchomić ani włączyć przy starcie. Odblokowanie wymaga zmiany w systemie poza tą stroną."}),
         ],
@@ -399,7 +406,7 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
             {"id": "usluga:danaco-zapis-kontrola.service:ostrzezenie", "poziom": "ostrzezenie", "obszar": "usluga",
              "tekst": "Usługa danaco-zapis-kontrola.service zatrzymała się z błędem. Przyczyna przy ostatnim uruchomieniu: program usługi zakończył pracę z błędem.",
              "od": _iso(teraz - timedelta(hours=10)), "cel": "danaco-zapis-kontrola.service",
-             "rada": "Nie trzeba jej uruchamiać ręcznie, bo nie musi działać stale. Jeśli błąd się powtarza, przyczynę pokaże dziennik usługi (polecenie jest na stronie usługi)."},
+             "rada": "Nie trzeba jej uruchamiać ręcznie, bo nie musi działać stale. Jeśli błąd się powtarza, przyczynę pokaże dziennik usługi (jest na stronie usługi)."},
             {"id": "proces:zombie-544240:informacja", "poziom": "informacja", "obszar": "proces", "tekst": "Proces setup.sh (PID 544240) zakończył pracę, ale od 3 dni 12 godz. pozostaje na liście procesów (zombie), bo program nadrzędny minio nie odebrał informacji o jego końcu. Nie zajmuje pamięci; zniknie po zakończeniu programu nadrzędnego.",
              "od": _iso(teraz - timedelta(days=3)), "cel": 544240, "rada": "Zwykle nic nie trzeba robić: wpis nie zajmuje zasobów i zniknie po zakończeniu programu nadrzędnego."}],
         "trend": _trend(teraz),

@@ -4140,7 +4140,7 @@ function trescUslugi(ctx) {
     .filter((u) => zgodneZWymiarami(u, f))
     .filter((u) => pasujeDoTekstu(u.jednostka + " " + (u.opis || "") + " " + (u.opis_prosty || "") + " " + (nazwaProjektu(u.projekt) || ""), f.tekst))
     .sort((a, b) => (a.dodatkowa ? 1 : 0) - (b.dodatkowa ? 1 : 0) || (a.stan === "awaria" ? 0 : 1) - (b.stan === "awaria" ? 0 : 1) || (problemUslugi(b) ? 1 : 0) - (problemUslugi(a) ? 1 : 0) || String(a.jednostka).localeCompare(String(b.jednostka)));
-  const wiersze = widoczne.map((u) => {
+  const wiersze = widoczne.filter((u) => !u.niewczytana).map((u) => {
     const m = STANY_USLUG[u.stan] || ["neutralna", String(u.stan)];
     const problem = !u.dodatkowa && problemUslugi(u);
     return {
@@ -4157,7 +4157,7 @@ function trescUslugi(ctx) {
       },
     };
   });
-  const listy = ["tabela-uslugi"];
+  const listy = ["tabela-uslugi", "tabela-uslugi-niewczytane"];
   return {
     statystyki: [
       { etykieta: "Działa", wartosc: String(dziala), opis: OPISY.stany.usluga.dziala },
@@ -4186,7 +4186,7 @@ function trescUslugi(ctx) {
           { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 3 }, { id: "restarty", naglowek: "Restarty", liczba: true, priorytet: 3 }, { id: "akcja", naglowek: "Działanie", akcja: true },
         ],
         wiersze, pusty: f.grupa === "wszystkie" && !f.tekst ? "Brak danych o usługach." : pustyPoFiltrze(klucz, listy, "Żadna usługa nie pasuje do filtra."),
-      })))],
+      }))), blokUslugNiewczytanych(ctx, widoczne, klucz, listy)],
   };
 }
 
@@ -5800,15 +5800,202 @@ function widokZadanie(t) {
       sekcjaSzczegolow("dziennik", "Dziennik ostatniego przebiegu", dziennikZadania(zd) || (app.tryb === "na-zywo" ? h("p", { klasa: "przyciszone" }, "Pobieram dziennik…") : pustyKomunikat("Dziennik jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", "info")),
         h("p", { klasa: "k-maly" }, "Hasła i klucze w wierszach dziennika są zasłonięte znakami •••.")),
       sekcjaSzczegolow("dane", "Dane zadania", faktySzczegolow([
-        ["Harmonogram", tekstLub(z.harmonogram, null)], ["Usługa uruchamiana przez timer", tekstLub(z.usluga, null), null, "mono"], ["Timer", z.zadanie, null, "mono"],
+        ["Harmonogram", tekstLub(z.harmonogram, null)], ["Usługa uruchamiana przez timer", uslugaZadania(t.serwer, ctx.st, z)], ["Timer", z.zadanie, null, "mono"],
         ["Grupa", z.grupa === "danaco" ? "zadania Danaco" : "zadania systemowe"], ["Rodzaj", z.przejsciowe ? "tymczasowe, utworzone jednorazowo" : null],
         ["Uruchamiane przy starcie serwera", z.autostart === true ? "tak" : (z.autostart === false ? "nie" : null)],
         ["Plik timera", sciezkaPoprawna(z.sciezka_timera) ? elementSciezki(t.serwer, z.sciezka_timera, { rodzaj: "plik", etykieta: "plik timera", klucz: "zadanie-timer" }) : null],
         ["Plik usługi", sciezkaPoprawna(z.sciezka_uslugi) ? elementSciezki(t.serwer, z.sciezka_uslugi, { rodzaj: "plik", etykieta: "plik usługi zadania", klucz: "zadanie-usluga" }) : null],
       ])),
     ],
-    powiazane: [{ tekst: "Wszystkie zadania", adres: adresObszaru(t.serwer, "zadania") }, ...alarmyElementu(t.serwer, ctx.st, (a) => a.obszar === "zadanie" && a.cel === z.zadanie)],
+    powiazane: [...powiazaniaZadania(t.serwer, ctx.st, z), { tekst: "Wszystkie zadania", adres: adresObszaru(t.serwer, "zadania") }, ...alarmyElementu(t.serwer, ctx.st, (a) => a.obszar === "zadanie" && a.cel === z.zadanie)],
   });
+}
+
+/* ---------- Usługi niewczytane, dziennik usługi w karcie, przejścia usługa ↔ zadanie, filtr Dzienników z adresu ----------
+   Etap 16 (komponenty): ten blok przechodzi do modułu „uslugi-dzienniki”. Z resztą programu łączą go: wywołania w trescUslugi
+   (blokUslugNiewczytanych), widokUsluga (sekcjaNiewczytanejUslugi, sekcjaDziennikaUslugi, wyzwalaczeUslugi, powiazaniaUslugi),
+   widokZadanie (uslugaZadania, powiazaniaZadania), trescDzienniki i formularzDziennika (jednostkaDziennikaZAdresu, zapamietajJednostkeDziennika,
+   zrodloWpisuDziennika) oraz rysujWidok (pobierzDziennikiUslugGdyPotrzebne). Korzysta ze wspólnych: uslugi, zadaniaZStanu, adresUslugi, adresZadania,
+   adresObszaru, zParametrami, zmienParametryAdresu, wpisZarzadzania, formularzZarzadzania, pobierzOdczytZarzadzania, przyciskDzialaniaUslugi,
+   tabelaStopniowa, poleWyboru, sekcjaSzczegolow i h. Własnych reguł stylu nie ma: używa klas wspólnych (dziennik-zadania, formularz-zarzadzania). */
+
+const DZIENNIK_USLUGI = { karta: null, zAdresu: new Map() };
+const PRZEDZIALY_DZIENNIKA_USLUGI = [["1h", "Ostatnia godzina"], ["24h", "Ostatnia doba"], ["7d", "Ostatnie 7 dni"]];
+const FORMULARZ_DZIENNIKA_USLUGI = { przedzial: "7d", poziom: "7" };
+const WZOR_JEDNOSTKI_DZIENNIKA = /^[A-Za-z0-9_\\][A-Za-z0-9@._:\\-]{0,119}\.(service|timer|socket|mount|path|target|slice|scope)$/;
+const OPISY_DZIENNIKA_USLUGI = {
+  odswiez: "Pobiera najnowsze wpisy dziennika tej usługi jeszcze raz. Niczego nie zmienia na serwerze.",
+  przedzial: "Jak daleko wstecz szukać wpisów tej usługi. Pokazywanych jest najwyżej 100 najnowszych.",
+};
+
+function adresDziennikow(n, jednostka) {
+  return zParametrami(adresObszaru(n, "dzienniki"), { jednostka });
+}
+
+/* Lista: usługi z plikiem włączonym albo wyłączonym, których systemd nie trzyma w pamięci (nie było ich w `list-units`). */
+function blokUslugNiewczytanych(ctx, widoczne, klucz, listy) {
+  const lista = widoczne.filter((u) => u.niewczytana);
+  const wszystkich = uslugi(ctx.st).filter((u) => u.niewczytana).length;
+  if (!wszystkich) return null;
+  const wiersze = lista.map((u) => {
+    const akcje = KOLEJNOSC_DZIALAN_USLUG.filter((a) => a !== "restart-uslugi" && a !== "zatrzymaj-usluge" && akcjeUslugi(u).includes(a));
+    const wlaczona = u.plik_jednostki === "enabled" || u.plik_jednostki === "enabled-runtime";
+    return {
+      klucz: "niewczytana|" + u.jednostka,
+      komorki: {
+        jednostka: { tresc: [linkWiersza(u.jednostka, adresUslugi(ctx.nazwa, u.jednostka)), drugaLinia(tekstLub(u.opis_prosty || u.opis, null))] },
+        start: { tresc: plakietka(wlaczona ? "info" : "neutralna", wlaczona ? "Włączona" : "Wyłączona", wlaczona ? "Usługa jest włączona przy starcie, ale nic jej dotąd nie uruchomiło." : "Usługa nie uruchamia się razem z serwerem.") },
+        projekt: { tresc: komorkaProjektu(u.projekt) },
+        akcja: akcje.length ? h("span", { klasa: "grupa-akcji", klucz: "niewczytana|" + u.jednostka + "|grupa" }, akcje.map((a, i) => przyciskDzialaniaUslugi(u, a, ctx, { dodatkowy: i > 0 })))
+          : h("span", { klasa: "przyciszone", klucz: "niewczytana|" + u.jednostka + "|brak" }, "—"),
+      },
+    };
+  });
+  return blok({
+    klucz: "uslugi-niewczytane", kicker: "Poza pamięcią systemu", tytul: "Usługi niewczytane", klasaTytulu: "k-tytul-karty",
+    podtytul: "Zainstalowane usługi, których system nie trzyma teraz w pamięci, bo nic ich nie uruchomiło (" + wszystkich + "). Każdą można uruchomić albo ustawić jej uruchamianie przy starcie serwera.",
+  }, h("div", { klucz: "lista|tabela-uslugi-niewczytane", "data-lista": "tabela-uslugi-niewczytane" }, tabelaStopniowa({
+    id: "tabela-uslugi-niewczytane", rejestr: "uslugi", etykieta: "Usługi niewczytane do pamięci systemu", start: 10, krok: 25,
+    kolumny: [
+      { id: "jednostka", naglowek: "Usługa", glowna: true }, { id: "start", naglowek: "Przy starcie" },
+      { id: "projekt", naglowek: "Projekt", priorytet: 2 }, { id: "akcja", naglowek: "Działanie", akcja: true },
+    ],
+    wiersze, pusty: pustyPoFiltrze(klucz, listy, "Żadna usługa niewczytana nie pasuje do filtra."),
+  })));
+}
+
+/* Karta usługi: wyjaśnienie dla niewczytanej, wyzwalacze z przejściem do zadania, dziennik z odczytu „dziennik” z filtrem jednostki. */
+function sekcjaNiewczytanejUslugi(u) {
+  if (!u.niewczytana) return null;
+  return sekcjaSzczegolow("niewczytana", "Usługa poza pamięcią systemu",
+    h("p", null, "System nie trzyma tej usługi w pamięci, bo od uruchomienia serwera nic jej nie uruchomiło. Nie ma więc stanu ani procesów. " +
+      "Możesz ją uruchomić albo ustawić jej uruchamianie przy starcie serwera; po uruchomieniu trafi na główną listę usług."));
+}
+function zadanieTimera(st, timer) {
+  return zadaniaZStanu(st).find((z) => z.zadanie === timer) || null;
+}
+function wyzwalaczeUslugi(serwer, st, u) {
+  const lista = tablica(u.wyzwalacze).filter((x) => typeof x === "string");
+  if (!lista.length) return "brak — działa stale albo uruchamia się przy starcie";
+  return h("span", { klasa: "mono" }, lista.map((x, i) => [i ? ", " : null, zadanieTimera(st, x)
+    ? h("a", { href: adresZadania(serwer, x), klucz: "wyzwalacz|" + x, opis: "Otwiera zadanie zaplanowane " + x.replace(/\.timer$/, "") + ": harmonogram, przebiegi i dziennik." }, x)
+    : h("span", { klucz: "wyzwalacz|" + x }, x)]));
+}
+function powiazaniaUslugi(serwer, st, u) {
+  const zadania = tablica(u.wyzwalacze).map((x) => zadanieTimera(st, x)).filter(Boolean)
+    .concat(zadaniaZStanu(st).filter((z) => z.usluga === u.jednostka && !tablica(u.wyzwalacze).includes(z.zadanie)));
+  return zadania.map((z) => ({ tekst: "Zadanie " + nazwaZadania(z), adres: adresZadania(serwer, z.zadanie) }))
+    .concat([{ tekst: "Dziennik usługi w zakładce Dzienniki", adres: adresDziennikow(serwer, u.jednostka) }]);
+}
+function dziennikUslugi(serwer, jednostka) {
+  const klucz = serwer + "|usluga-dziennik|" + jednostka;
+  return { w: wpisZarzadzania(klucz), f: formularzZarzadzania("dziennik-uslugi|" + klucz, FORMULARZ_DZIENNIKA_USLUGI), klucz };
+}
+function pobierzDziennikUslugi(serwer, jednostka) {
+  const { w, f, klucz } = dziennikUslugi(serwer, jednostka);
+  if (w.trwa) return;
+  pobierzOdczytZarzadzania(serwer, "dziennik", { jednostka, przedzial: f.przedzial, poziom: Number(f.poziom), strona: 1 }, klucz);
+}
+function wierszDziennikaUslugi(x, i) {
+  const znacznik = x.poziom === "blad" ? "[błąd] " : (x.poziom === "uwaga" ? "[uwaga] " : "");
+  return h("span", {
+    klasa: ["wiersz-dziennika", x.poziom === "blad" && "tekst-krytyczne", x.poziom === "uwaga" && "tekst-uwaga"], klucz: "usluga|wiersz|" + i,
+  }, (dataGodzina(x.czas) || "—") + "  " + znacznik + tekstLub(x.tekst, ""));
+}
+function sekcjaDziennikaUslugi(ctx, u) {
+  const { w, f } = dziennikUslugi(ctx.nazwa, u.jednostka);
+  const wpisy = w.dane ? tablica(w.dane.wpisy) : [];
+  const nazwaPrzedzialu = (PRZEDZIALY_DZIENNIKA_USLUGI.find((p) => p[0] === f.przedzial) || PRZEDZIALY_DZIENNIKA_USLUGI[2])[1].toLowerCase();
+  let tresc;
+  if (app.tryb !== "na-zywo") {
+    tresc = [pustyKomunikat("Dziennik usługi jest dostępny, gdy strona ma połączenie z usługą diagnostyki. W terminalu serwera pokaże go polecenie:", "info"),
+      h("pre", { klasa: "blok-polecenia", klucz: "usluga|dziennik|polecenie" }, "journalctl -u " + u.jednostka + " -n 100")];
+  } else if (!w.dane) {
+    tresc = w.blad
+      ? komunikat("uwaga", w.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "usluga|dziennik|ponow", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => pobierzDziennikUslugi(ctx.nazwa, u.jednostka) }, "Spróbuj ponownie"))
+      : h("p", { klasa: "ladowanie", rola: "status", klucz: "usluga|dziennik|ladowanie" }, h("span", { klasa: "kreci" }), "Pobieram dziennik usługi…");
+  } else if (!wpisy.length) {
+    tresc = [w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.") : null,
+      pustyKomunikat("Usługa nie zapisała żadnego wpisu w dzienniku (" + nazwaPrzedzialu + ").", "info")];
+  } else {
+    tresc = [
+      w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.") : null,
+      h("p", { klasa: "k-maly", klucz: "usluga|dziennik|opis", rola: "status" }, (w.dane.jest_wiecej ? "Najnowsze " + wpisy.length + " wpisów" : ilosc(wpisy.length, "wpis", "wpisy", "wpisów")) +
+        " (" + nazwaPrzedzialu + "), od najnowszego. Pobrano " + (godzina(w.dane.pobrano, true) || "przed chwilą") + "."),
+      h("pre", { klasa: "blok-polecenia dziennik-zadania", tabindex: "0", rola: "region", "aria-label": "Wpisy dziennika usługi " + u.jednostka, klucz: "usluga|dziennik|wiersze" }, wpisy.map(wierszDziennikaUslugi)),
+      h("p", { klasa: "k-maly", klucz: "usluga|dziennik|maskowanie" }, "Hasła i klucze w wierszach dziennika są zasłonięte znakami •••."),
+    ];
+  }
+  return sekcjaSzczegolow("dziennik-uslugi", "Dziennik usługi",
+    app.tryb === "na-zywo" ? h("form", {
+      klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "usluga|dziennik|formularz",
+      onsubmit: (e) => { e.preventDefault(); pobierzDziennikUslugi(ctx.nazwa, u.jednostka); },
+    },
+    poleWyboru({ klucz: "przedzial-dziennika-uslugi", etykieta: "Przedział czasu", wartosc: f.przedzial, opis: OPISY_DZIENNIKA_USLUGI.przedzial, opcje: PRZEDZIALY_DZIENNIKA_USLUGI, zmiana: (v) => { f.przedzial = v; } }),
+    poleWyboru({ klucz: "poziom-dziennika-uslugi", etykieta: "Poziom", wartosc: f.poziom, opis: OPISY.zarzadzanie.pola.poziomDziennika, opcje: POZIOMY_DZIENNIKA.map(([v, t]) => [String(v), t]), zmiana: (v) => { f.poziom = v; } }),
+    h("button", { type: "submit", klasa: "przycisk przycisk-obrys", klucz: "usluga|dziennik|odswiez", "aria-disabled": w.trwa ? "true" : null, opis: OPISY_DZIENNIKA_USLUGI.odswiez }, w.trwa ? "Pobieram…" : "Odśwież dziennik")) : null,
+    tresc,
+    h("p", { klucz: "usluga|dziennik|pelny" }, linkStrzalka("Pełny dziennik z filtrami i starszymi wpisami w zakładce Dzienniki", adresDziennikow(ctx.nazwa, u.jednostka))));
+}
+/* Wywoływane po każdym narysowaniu widoku: dziennik pobierany przy wejściu na kartę usługi (i przy powrocie do niej), nie przy odświeżaniu stanu. */
+function pobierzDziennikiUslugGdyPotrzebne(t) {
+  pobierzDziennikUslugiGdyPotrzebny(t);
+  pobierzDziennikZAdresuGdyPotrzebny(t);
+}
+function pobierzDziennikUslugiGdyPotrzebny(t) {
+  if (!t || t.widok !== "usluga") {
+    DZIENNIK_USLUGI.karta = null;
+    return;
+  }
+  if (!app.sesja || app.tryb !== "na-zywo" || !app.adres) return;
+  const karta = t.serwer + "|" + t.id;
+  if (DZIENNIK_USLUGI.karta === karta || dziennikUslugi(t.serwer, t.id).w.trwa) return;
+  DZIENNIK_USLUGI.karta = karta;
+  pobierzDziennikUslugi(t.serwer, t.id);
+}
+
+/* Karta zadania: usługa uruchamiana przez timer jako przejście do jej strony (gdy jest na liście usług) i do jej dziennika. */
+function uslugaZadania(serwer, st, z) {
+  if (typeof z.usluga !== "string" || !z.usluga) return null;
+  return uslugi(st).some((u) => u.jednostka === z.usluga)
+    ? h("a", { href: adresUslugi(serwer, z.usluga), klasa: "mono", opis: "Otwiera stronę usługi " + z.usluga + "." }, z.usluga)
+    : h("span", { klasa: "mono" }, z.usluga);
+}
+function powiazaniaZadania(serwer, st, z) {
+  if (typeof z.usluga !== "string" || !z.usluga) return [];
+  return [
+    uslugi(st).some((u) => u.jednostka === z.usluga) ? { tekst: "Usługa " + z.usluga, adres: adresUslugi(serwer, z.usluga) } : null,
+    WZOR_JEDNOSTKI_DZIENNIKA.test(z.usluga) ? { tekst: "Dziennik zadania w zakładce Dzienniki", adres: adresDziennikow(serwer, z.usluga) } : null,
+  ];
+}
+
+/* Dzienniki: `?jednostka=` ustawia pole jednostki i pobiera wpisy; wysłany formularz zapisuje jednostkę w adresie, więc link prowadzi do tego samego widoku. */
+function jednostkaDziennikaZAdresu(ctx, f) {
+  const t = app.trasa;
+  const j = t && t.widok === "obszar" && t.obszar === "dzienniki" && t.parametry ? t.parametry.jednostka || "" : "";
+  if (!j || !WZOR_JEDNOSTKI_DZIENNIKA.test(j) || DZIENNIK_USLUGI.zAdresu.get(ctx.nazwa) === j) return;
+  DZIENNIK_USLUGI.zAdresu.set(ctx.nazwa, j);
+  f.jednostka = j;
+  const w = wpisZarzadzania(ctx.nazwa + "|dzienniki");
+  if (w.pobrano || w.trwa) w.doPobrania = true;
+}
+function zapamietajJednostkeDziennika(serwer, f) {
+  const j = f.jednostka.trim();
+  DZIENNIK_USLUGI.zAdresu.set(serwer, j);
+  zmienParametryAdresu({ jednostka: j || null });
+}
+function pobierzDziennikZAdresuGdyPotrzebny(t) {
+  if (!t || t.widok !== "obszar" || t.obszar !== "dzienniki" || !app.sesja || app.tryb !== "na-zywo" || !app.adres) return;
+  const w = wpisZarzadzania(t.serwer + "|dzienniki");
+  if (!w.doPobrania || w.trwa) return;
+  w.doPobrania = false;
+  pobierzDziennikSystemowy(t.serwer, 1, null);
+}
+function zrodloWpisuDziennika(serwer, st, x) {
+  const zrodlo = tekstLub(x.zrodlo, "system");
+  return uslugi(st).some((u) => u.jednostka === zrodlo)
+    ? h("a", { href: adresUslugi(serwer, zrodlo), klasa: "mono", opis: "Otwiera stronę usługi " + zrodlo + "." }, zrodlo)
+    : h("span", { klasa: "mono" }, zrodlo);
 }
 
 /* ---------- Aktualizacje systemu ---------- */
@@ -6746,7 +6933,7 @@ function formularzDziennika(ctx, f, w) {
     onsubmit: (e) => {
       e.preventDefault();
       const powod = powodBledowFormularzaDziennika(f);
-      if (powod) powiadom(powod, "info"); else pobierzDziennikSystemowy(ctx.nazwa, 1, null);
+      if (powod) powiadom(powod, "info"); else { zapamietajJednostkeDziennika(ctx.nazwa, f); pobierzDziennikSystemowy(ctx.nazwa, 1, null); }
     },
   },
   poleTekstowe({ klucz: "jednostka-dziennika", etykieta: "Jednostka (puste: cały system)", wartosc: f.jednostka, lista: "zarz-lista-uslug", maks: 120, opis: OPISY.zarzadzanie.pola.jednostkaDziennika, zmiana: (v) => { f.jednostka = v; } }),
@@ -6758,7 +6945,7 @@ function formularzDziennika(ctx, f, w) {
   poleTekstowe({ klucz: "szukaj-dziennika", etykieta: "Szukany tekst", wartosc: f.szukaj, maks: 100, opis: OPISY.zarzadzanie.pola.szukajDziennika, zmiana: (v) => { f.szukaj = v; } }),
   h("button", { type: "submit", klasa: "przycisk przycisk-obrys", klucz: "dziennik|pokaz", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.pokazDziennik }, w.trwa ? "Pobieram…" : "Pokaż dziennik"));
 }
-function wierszeDziennika(wpisy) {
+function wierszeDziennika(wpisy, ctx) {
   return wpisy.map((x, i) => {
     const m = POZIOMY_WPISU_DZIENNIKA[x.poziom] || POZIOMY_WPISU_DZIENNIKA.info;
     return {
@@ -6766,7 +6953,7 @@ function wierszeDziennika(wpisy) {
       komorki: {
         czas: { tresc: dataGodzina(x.czas) || "—", opis: x.czas ? "Czas wpisu: " + x.czas + " (UTC)." : null },
         poziom: { tresc: plakietka(m[0], m[1], "Priorytet dziennika: " + x.priorytet + "."), opis: "Priorytet dziennika: " + x.priorytet + " (0 awaria, 7 odpluskwianie)." },
-        zrodlo: { tresc: h("span", { klasa: "mono" }, tekstLub(x.zrodlo, "system")), opis: x.pid ? "Numer procesu: " + x.pid + "." : null },
+        zrodlo: { tresc: zrodloWpisuDziennika(ctx.nazwa, ctx.st, x), opis: x.pid ? "Numer procesu: " + x.pid + "." : null },
         tresc: { tresc: h("span", { klasa: "tresc-dziennika" }, tekstLub(x.tekst, "—")) },
       },
     };
@@ -6786,6 +6973,7 @@ function ocenaObszaruDzienniki() {
 }
 function trescDzienniki(ctx) {
   const { w, d, f } = daneDziennika(ctx);
+  jednostkaDziennikaZAdresu(ctx, f);
   const { wstep } = wstepZarzadzania(ctx, "dzienniki", { bezPolaczenia: "Dzienniki są dostępne, gdy strona ma połączenie z usługą diagnostyki.", ladowanie: "Pobieram wpisy dziennika…", ponow: () => pobierzDziennikSystemowy(ctx.nazwa, 1, null) });
   const wpisy = d ? tablica(d.wpisy) : [];
   const bledy = wpisy.filter((x) => x.poziom === "blad").length;
@@ -6806,7 +6994,7 @@ function trescDzienniki(ctx) {
               { id: "czas", naglowek: "Czas", opisRef: "zarzadzanie.kolumny.dziennik.czas" }, { id: "poziom", naglowek: "Poziom", opisRef: "zarzadzanie.kolumny.dziennik.poziom" },
               { id: "zrodlo", naglowek: "Źródło", priorytet: 3, opisRef: "zarzadzanie.kolumny.dziennik.zrodlo" }, { id: "tresc", naglowek: "Treść", glowna: true, opisRef: "zarzadzanie.kolumny.dziennik.tresc" },
             ],
-            wiersze: wierszeDziennika(wpisy), pusty: "Brak wpisów w tym przedziale dla wybranych filtrów.",
+            wiersze: wierszeDziennika(wpisy, ctx), pusty: "Brak wpisów w tym przedziale dla wybranych filtrów.",
           }),
           d.przeszukano_do_limitu ? h("p", { klasa: "przyciszone", klucz: "dziennik|limit-szukania" }, "Przeszukano 5000 najnowszych wpisów z tego przedziału. Starsze wpisy mogą też pasować, więc zawęź przedział czasu.") : null,
           stronicowanieDziennika(ctx, d, w),
@@ -8006,6 +8194,7 @@ function widokUsluga(t) {
     ]),
     akcja: z ? null : panelUslugi(u, ctx),
     sekcje: [
+      sekcjaNiewczytanejUslugi(u),
       u.uwaga ? sekcjaSzczegolow("dzieje", "Co się dzieje", h("p", null, u.uwaga)) : null,
       u.opis_prosty || u.projekt || WAZNOSCI[u.waznosc] ? sekcjaSzczegolow("do-czego", "Do czego służy", faktySzczegolow([
         ["Opis", tekstLub(u.opis_prosty, null)], ["Opis systemowy", u.opis_prosty && u.opis && u.opis !== u.opis_prosty ? u.opis : null],
@@ -8019,7 +8208,7 @@ function widokUsluga(t) {
         ["Zakończono", u.zakonczono ? dataGodzina(u.zakonczono) : null],
       ])) : null,
       tablica(u.wyzwalacze).length || u.typ || u.restart_polityka ? sekcjaSzczegolow("uruchamiana", "Uruchamiana przez", faktySzczegolow([
-        ["Wyzwalacze", tablica(u.wyzwalacze).length ? tablica(u.wyzwalacze).join(", ") : "brak — działa stale albo uruchamia się przy starcie", null, tablica(u.wyzwalacze).length ? "mono" : null],
+        ["Wyzwalacze", wyzwalaczeUslugi(t.serwer, ctx.st, u)],
         ["Rodzaj usługi", u.typ === "oneshot" ? "jednorazowa (wykonuje zadanie i kończy pracę)" : u.typ ? "działa stale" : null],
         ["Ponowne uruchomienie po błędzie", { no: "nie", always: "zawsze", "on-failure": "po błędzie", "on-abnormal": "po nieprawidłowym zakończeniu", "on-abort": "po przerwaniu", "on-watchdog": "po braku odpowiedzi" }[u.restart_polityka] || tekstLub(u.restart_polityka, null)],
       ])) : null,
@@ -8028,9 +8217,9 @@ function widokUsluga(t) {
         ["Plik jednostki", sciezkaPoprawna(u.sciezka_jednostki) ? elementSciezki(t.serwer, u.sciezka_jednostki, { rodzaj: "plik", etykieta: "plik jednostki", klucz: "usluga-plik" }) : null],
         ["Katalog roboczy", sciezkaPoprawna(u.katalog_roboczy) ? elementSciezki(t.serwer, u.katalog_roboczy, { etykieta: "katalog roboczy usługi", klucz: "usluga-katalog" }) : null],
       ])) : null,
-      sekcjaSzczegolow("przyczyna", "Jak sprawdzić przyczynę", h("p", null, "Ostatnie wpisy dziennika usługi pokaże w terminalu serwera polecenie:"), h("pre", { klasa: "blok-polecenia" }, "journalctl -u " + u.jednostka + " -n 50")),
+      sekcjaDziennikaUslugi(ctx, u),
     ],
-    powiazane: [grupa ? { tekst: "Grupa pamięci usługi", adres: adresGrupy(t.serwer, grupa) } : null, { tekst: "Wszystkie usługi", adres: adresObszaru(t.serwer, "uslugi") },
+    powiazane: [grupa ? { tekst: "Grupa pamięci usługi", adres: adresGrupy(t.serwer, grupa) } : null, ...powiazaniaUslugi(t.serwer, ctx.st, u), { tekst: "Wszystkie usługi", adres: adresObszaru(t.serwer, "uslugi") },
       ...alarmyElementu(t.serwer, ctx.st, (a) => (a.obszar === "usluga" || a.obszar === "powiadomienie") && a.cel === u.jednostka)],
   });
 }
@@ -13906,6 +14095,7 @@ function rysujWidok(o) {
   pobierzDostepGdyPotrzebny(t);
   pobierzSzczegolyZadania(t);
   pobierzObszarZarzadzania(t);
+  pobierzDziennikiUslugGdyPotrzebne(t);
   pobierzPorzadekGdyPotrzebny(t);
   pobierzSesjeClaude(t);
 }

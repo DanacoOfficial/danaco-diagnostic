@@ -6,7 +6,8 @@ from fnmatch import fnmatchcase
 from typing import Any
 
 from . import jednostki, opisy_uslug, zarzadzanie_uslugami
-from .kontekst import BladPolecenia, Kontekst, bezpiecznie, iso
+from .dziennik import dziennik
+from .kontekst import BladPolecenia, BladZrodla, Kontekst, bezpiecznie, iso
 from .ustawienia import Ustawienia
 
 WLASCIWOSCI = (
@@ -17,6 +18,7 @@ WLASCIWOSCI = (
 )
 # Rodzaje pliku jednostki, którym `systemctl enable` i `disable` mogą coś zmienić: tylko takie usługi dochodzą do wykazu jako „dodatkowe”.
 PLIKI_Z_USTAWIENIEM_STARTU = ("enabled", "enabled-runtime", "disabled")
+LIMIT_LISTY_S = 15.0
 KOD_ZAKONCZENIA_WYJSCIE = "1"
 KODY_ZAKONCZENIA_SYGNAL = ("2", "3")
 STANY_AKTYWNE = {"active", "reloading"}
@@ -146,7 +148,7 @@ def _dodatkowa(ustawienia: Ustawienia, w: dict[str, str]) -> bool:
     return w.get("UnitFileState") in PLIKI_Z_USTAWIENIEM_STARTU or _nasza_usluga(ustawienia, w.get("Id", ""))
 
 
-def _usluga(k: Kontekst, w: dict[str, str], dodatkowa: bool) -> dict[str, Any]:
+def _usluga(k: Kontekst, w: dict[str, str], dodatkowa: bool, niewczytana: bool = False) -> dict[str, Any]:
     stan = STANY_PO_POLSKU.get(w.get("ActiveState", ""), "zatrzymana")
     autostart = None if not w.get("UnitFileState") else w["UnitFileState"] in ("enabled", "enabled-runtime")
     nazwa = w["Id"]
@@ -167,6 +169,7 @@ def _usluga(k: Kontekst, w: dict[str, str], dodatkowa: bool) -> dict[str, Any]:
         "akcje": akcje,
         "blokady": blokady,
         "dodatkowa": dodatkowa,
+        "niewczytana": niewczytana,
         "wlasna": _nasza_usluga(k.ustawienia, nazwa),
         "zamaskowana": w.get("LoadState") == "masked",
         "plik_jednostki": w.get("UnitFileState") or None,
@@ -188,24 +191,53 @@ def odczytaj_jednostki(k: Kontekst, nazwy: list[str], wlasciwosci: tuple[str, ..
     return jednostki.odczytaj_bloki(k, nazwy, wlasciwosci)
 
 
+def _poprawna_do_listy(nazwa: Any) -> bool:
+    return isinstance(nazwa, str) and zarzadzanie_uslugami.nazwa_poprawna(nazwa) and not zarzadzanie_uslugami.szablon_bez_instancji(nazwa)
+
+
+def _nazwy_niewczytanych(k: Kontekst, wczytane: set[str]) -> list[str]:
+    """Usługi z plikiem włączonym albo wyłączonym, których systemd nie trzyma w pamięci, więc `list-units --all` ich nie zwraca.
+
+    Brak tej listy nie psuje głównego wykazu: błąd trafia do dziennika usługi, a wykaz zostaje bez grupy niewczytanych.
+    """
+    try:
+        kod, tekst = k.uruchom(
+            ["systemctl", "list-unit-files", "--type=service", "--state=" + ",".join(PLIKI_Z_USTAWIENIEM_STARTU), "--output=json", "--no-pager"], LIMIT_LISTY_S)
+        if kod != 0:
+            raise BladPolecenia("Polecenie systemctl list-unit-files zakończyło się błędem.")
+        pliki = json.loads(tekst)
+    except (BladZrodla, ValueError) as blad:
+        dziennik.blad_zrodla("uslugi-niewczytane", blad)
+        return []
+    nazwy = [p.get("unit_file") for p in pliki if isinstance(p, dict)] if isinstance(pliki, list) else []
+    return sorted({n for n in nazwy if _poprawna_do_listy(n) and n not in wczytane})
+
+
 def zbierz(k: Kontekst) -> list[dict[str, Any]] | dict[str, Any]:
     def odczyt() -> list[dict[str, Any]]:
-        kod, tekst = k.uruchom(["systemctl", "list-units", "--type=service", "--all", "--output=json", "--no-pager"], 15.0)
+        kod, tekst = k.uruchom(["systemctl", "list-units", "--type=service", "--all", "--output=json", "--no-pager"], LIMIT_LISTY_S)
         if kod != 0:
             raise BladPolecenia("Polecenie systemctl list-units zakończyło się błędem.")
-        nazwy = [
-            j["unit"] for j in json.loads(tekst)
-            if j.get("load", "loaded") in ("loaded", "masked") and zarzadzanie_uslugami.nazwa_poprawna(j["unit"])
-            and not zarzadzanie_uslugami.szablon_bez_instancji(j["unit"])
-        ]
+        nazwy = [j["unit"] for j in json.loads(tekst) if j.get("load", "loaded") in ("loaded", "masked") and _poprawna_do_listy(j["unit"])]
+        niewczytane = set(_nazwy_niewczytanych(k, set(nazwy)))
         uslugi = []
-        for w in odczytaj_jednostki(k, nazwy):
-            if w.get("LoadState") == "loaded" and _do_listy(k.ustawienia, w):
+        widziane: set[str] = set()
+        # `systemctl show` wczytuje jednostkę na chwilę, więc niewczytana dostaje pełne właściwości; alias zwraca blok jednostki
+        # głównej, który mógł już przyjść pod własną nazwą. Niewczytana, która zdążyła ruszyć, trafia do zwykłego podziału.
+        for w in odczytaj_jednostki(k, [*nazwy, *sorted(niewczytane)]):
+            nazwa = w.get("Id", "")
+            if not nazwa or nazwa in widziane:
+                continue
+            widziane.add(nazwa)
+            if nazwa in niewczytane and w.get("ActiveState") == "inactive":
+                if w.get("LoadState") == "loaded" and w.get("UnitFileState") in PLIKI_Z_USTAWIENIEM_STARTU:
+                    uslugi.append(_usluga(k, w, True, niewczytana=True))
+            elif w.get("LoadState") == "loaded" and _do_listy(k.ustawienia, w):
                 uslugi.append(_usluga(k, w, False))
             elif _dodatkowa(k.ustawienia, w):
                 uslugi.append(_usluga(k, w, True))
         kolejnosc = {"awaria": 0, "uruchamia": 1, "zatrzymuje": 1, "zatrzymana": 2, "dziala": 3}
-        uslugi.sort(key=lambda u: (u["dodatkowa"], kolejnosc[u["stan"]], u["jednostka"]))
+        uslugi.sort(key=lambda u: (u["dodatkowa"], u["niewczytana"], kolejnosc[u["stan"]], u["jednostka"]))
         return uslugi
 
     return bezpiecznie("uslugi", "Nie udało się odczytać usług systemd.", odczyt, z_lista=True)

@@ -205,9 +205,9 @@ class Zbieracz:
             if stan == "awaria":
                 okresowa = bool(usluga.get("wyzwalacze")) or usluga.get("typ") == "oneshot"
                 rada = (
-                    "Nie trzeba jej uruchamiać ręcznie, bo nie musi działać stale. Jeśli błąd się powtarza, przyczynę pokaże dziennik usługi (polecenie jest na stronie usługi)."
+                    "Nie trzeba jej uruchamiać ręcznie, bo nie musi działać stale. Jeśli błąd się powtarza, przyczynę pokaże dziennik usługi (jest na stronie usługi)."
                     if okresowa else
-                    "Uruchom usługę ponownie na jej stronie. Jeśli znów się zatrzyma, przyczynę pokaże dziennik usługi (polecenie jest na stronie usługi)."
+                    "Uruchom usługę ponownie na jej stronie. Jeśli znów się zatrzyma, przyczynę pokaże dziennik usługi (jest na stronie usługi)."
                 )
                 self.dodaj("ostrzezenie", "usluga", nazwa, f"Usługa {nazwa} zatrzymała się z błędem. {usluga.get('uwaga') or ''}".strip(), nazwa, usluga.get("od"), rada=rada)
             elif stan == "uruchamia" and usluga.get("pod_stan") == "auto-restart":
@@ -218,7 +218,7 @@ class Zbieracz:
                 self.dodaj(
                     "ostrzezenie", "usluga", nazwa,
                     f"Usługa {nazwa} nie może się uruchomić{proby}: każdy start kończy się błędem. Sprawdź jej dziennik.", nazwa,
-                    rada="Ponowne uruchomienie nie pomoże, dopóki przyczyna nie zostanie usunięta. Przyczynę pokaże dziennik usługi (polecenie jest na stronie usługi).",
+                    rada="Ponowne uruchomienie nie pomoże, dopóki przyczyna nie zostanie usunięta. Przyczynę pokaże dziennik usługi (jest na stronie usługi).",
                 )
             elif stan == "zatrzymana":
                 self.dodaj(
@@ -554,8 +554,8 @@ class Zbieracz:
             self.pamiec.powiadomienia = sorted(wpisy.values(), key=lambda w: w["od"], reverse=True)[:MAX_POWIADOMIEN]
         for wpis in self.pamiec.powiadomienia:
             rada = (
-                "Usługa działa ponownie. Jeśli to się powtarza, przyczynę pokaże dziennik usługi (polecenie jest na stronie usługi)."
-                if wpis["wynik"] == "success" else "Przyczynę pokaże dziennik usługi (polecenie jest na stronie usługi)."
+                "Usługa działa ponownie. Jeśli to się powtarza, przyczynę pokaże dziennik usługi (jest na stronie usługi)."
+                if wpis["wynik"] == "success" else "Przyczynę pokaże dziennik usługi (jest na stronie usługi)."
             )
             self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"], rada=rada)
 

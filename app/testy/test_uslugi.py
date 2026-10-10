@@ -45,6 +45,8 @@ class TestUslug(PrzypadekZKatalogiem):
     def wykonawca(self, argv: list[str], czas_s: float) -> tuple[int, str]:
         if argv[:3] == ["systemctl", "list-units", "--type=service"]:
             return 0, json.dumps([{"unit": j["Id"], "load": j["LoadState"], "active": j["ActiveState"], "sub": j["SubState"], "description": ""} for j in JEDNOSTKI])
+        if argv[:2] == ["systemctl", "list-unit-files"]:
+            return 0, "[]"
         if argv[:2] == ["systemctl", "show"]:
             nazwy = argv[argv.index("-p") + 2:]
             return 0, "\n".join(blok(j) for j in JEDNOSTKI if j["Id"] in nazwy)
@@ -151,6 +153,8 @@ class TestUslug(PrzypadekZKatalogiem):
         def wykonawca(argv: list[str], czas_s: float) -> tuple[int, str]:
             if argv[:3] == ["systemctl", "list-units", "--type=service"]:
                 return 0, json.dumps([{"unit": n, "active": "active"} for n in ("danaco-api.service", "danaco-dom.service", "danaco-bez.service")])
+            if argv[:2] == ["systemctl", "list-unit-files"]:
+                return 0, "[]"
             self.assertTrue(any("FragmentPath" in a for a in argv), argv)
             return 0, "\n".join(blok(j) for j in (
                 jednostka("danaco-api.service", "active", "running", FragmentPath="/etc/systemd/system/danaco-api.service", WorkingDirectory="-/srv/api"),
@@ -189,6 +193,96 @@ class TestUslug(PrzypadekZKatalogiem):
         self.assertEqual((job["uruchomiono"], job["zakonczono"]), ("2026-09-21T14:13:20Z", "2026-09-21T14:14:20Z"))
         api = po_nazwie["danaco-api.service"]
         self.assertEqual((api["kod_wyjscia"], api["zakonczono"], api["wyzwalacze"], api["restart_polityka"]), (None, None, [], "on-failure"))
+
+
+NIEWCZYTANE = [
+    jednostka("mariadb.service", "inactive", "dead", UnitFileState="disabled", FragmentPath="/usr/lib/systemd/system/mariadb.service"),
+    jednostka("danaco-nexus-valkey-przedsionek.service", "inactive", "dead", UnitFileState="disabled"),
+    jednostka("netavark-firewalld-reload.service", "inactive", "dead", UnitFileState="enabled"),
+    jednostka("wlasnie-ruszyla.service", "active", "running", UnitFileState="disabled", MainPID="55"),
+]
+PLIKI_JEDNOSTEK = [
+    *({"unit_file": j["Id"], "state": j["UnitFileState"], "preset": "enabled"} for j in NIEWCZYTANE),
+    {"unit_file": "wylaczona.service", "state": "disabled", "preset": "enabled"},
+    {"unit_file": "mariadb@.service", "state": "disabled", "preset": "enabled"},
+    {"unit_file": "dbus-org.freedesktop.ModemManager1.service", "state": "enabled", "preset": "enabled"},
+    {"unit_file": "-Hzly.service", "state": "disabled", "preset": "enabled"},
+]
+
+
+class TestUslugNiewczytanych(PrzypadekZKatalogiem):
+    """Usługi z plikiem włączonym lub wyłączonym, których `list-units --all` nie zwraca, bo systemd ich nie trzyma w pamięci."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.polecenia: list[list[str]] = []
+        self.pliki: tuple[int, str] = (0, json.dumps(PLIKI_JEDNOSTEK))
+
+    def wykonawca(self, argv: list[str], czas_s: float) -> tuple[int, str]:
+        self.polecenia.append(argv)
+        if argv[:3] == ["systemctl", "list-units", "--type=service"]:
+            return 0, json.dumps([{"unit": j["Id"], "load": j["LoadState"]} for j in JEDNOSTKI])
+        if argv[:2] == ["systemctl", "list-unit-files"]:
+            return self.pliki
+        if argv[:2] == ["systemctl", "show"]:
+            nazwy = argv[argv.index("-p") + 2:]
+            bloki = [blok(j) for j in JEDNOSTKI + NIEWCZYTANE if j["Id"] in nazwy]
+            if "dbus-org.freedesktop.ModemManager1.service" in nazwy:
+                bloki.append(blok(jednostka("ssh.service", "active", "running", UnitFileState="disabled", MainPID="7")))
+            return 0, "\n".join(bloki)
+        raise AssertionError(argv)
+
+    def test_niewczytane_jako_osobna_grupa_z_akcjami_uruchom_i_wlacz(self) -> None:
+        wynik = uslugi.zbierz(self.kontekst(wykonawca=self.wykonawca))
+        po_nazwie = {u["jednostka"]: u for u in wynik}
+        niewczytane = [u["jednostka"] for u in wynik if u["niewczytana"]]
+        self.assertEqual(niewczytane, ["danaco-nexus-valkey-przedsionek.service", "mariadb.service", "netavark-firewalld-reload.service"])
+        self.assertEqual(wynik[-len(niewczytane):], [po_nazwie[n] for n in niewczytane])
+        mariadb = po_nazwie["mariadb.service"]
+        self.assertTrue(mariadb["dodatkowa"])
+        self.assertEqual((mariadb["stan"], mariadb["plik_jednostki"], mariadb["autostart"]), ("zatrzymana", "disabled", False))
+        self.assertEqual(mariadb["akcje"], ["uruchom-usluge", "wlacz-usluge-przy-starcie"])
+        self.assertEqual(mariadb["sciezka_jednostki"], "/usr/lib/systemd/system/mariadb.service")
+        self.assertIsNone(mariadb["uwaga"])
+        self.assertEqual(po_nazwie["netavark-firewalld-reload.service"]["akcje"], ["uruchom-usluge", "wylacz-usluge-przy-starcie"])
+        self.assertFalse(any(u["niewczytana"] for u in wynik if not u["dodatkowa"]))
+        self.assertFalse(po_nazwie["wylaczona.service"]["niewczytana"])
+
+    def test_pomija_szablony_zle_nazwy_i_alias_jednostki_juz_na_liscie(self) -> None:
+        wynik = uslugi.zbierz(self.kontekst(wykonawca=self.wykonawca))
+        nazwy = [u["jednostka"] for u in wynik]
+        self.assertEqual(nazwy.count("ssh.service"), 1)
+        self.assertFalse(next(u for u in wynik if u["jednostka"] == "ssh.service")["niewczytana"])
+        self.assertNotIn("mariadb@.service", nazwy)
+        pokazane = self.polecenia[-1][self.polecenia[-1].index("-p") + 2:]
+        self.assertNotIn("-Hzly.service", pokazane)
+        self.assertNotIn("mariadb@.service", pokazane)
+        self.assertEqual(pokazane.count("wylaczona.service"), 1)
+        pliki = next(p for p in self.polecenia if p[:2] == ["systemctl", "list-unit-files"])
+        self.assertIn("--state=enabled,enabled-runtime,disabled", pliki)
+
+    def test_niewczytana_ktora_zdazyla_ruszyc_idzie_do_zwyklego_podzialu(self) -> None:
+        po_nazwie = {u["jednostka"]: u for u in uslugi.zbierz(self.kontekst(wykonawca=self.wykonawca))}
+        ruszyla = po_nazwie["wlasnie-ruszyla.service"]
+        self.assertEqual((ruszyla["stan"], ruszyla["niewczytana"], ruszyla["dodatkowa"]), ("dziala", False, False))
+
+    def test_blad_listy_plikow_nie_psuje_wykazu(self) -> None:
+        for odpowiedz in ((1, ""), (0, "to nie jest JSON"), (0, json.dumps({"a": 1}))):
+            with self.subTest(odpowiedz=odpowiedz):
+                self.pliki = odpowiedz
+                wynik = uslugi.zbierz(self.kontekst(wykonawca=self.wykonawca))
+                self.assertIsInstance(wynik, list)
+                self.assertIn("danaco-api.service", [u["jednostka"] for u in wynik])
+                self.assertFalse(any(u["niewczytana"] for u in wynik))
+
+    def test_przekroczony_czas_listy_plikow_nie_psuje_wykazu(self) -> None:
+        def wykonawca(argv: list[str], czas_s: float) -> tuple[int, str]:
+            if argv[:2] == ["systemctl", "list-unit-files"]:
+                raise BladPolecenia("Polecenie systemctl nie odpowiedziało w ciągu 15 s.")
+            return self.wykonawca(argv, czas_s)
+        wynik = uslugi.zbierz(self.kontekst(wykonawca=wykonawca))
+        self.assertIsInstance(wynik, list)
+        self.assertFalse(any(u["niewczytana"] for u in wynik))
 
 
 if __name__ == "__main__":
