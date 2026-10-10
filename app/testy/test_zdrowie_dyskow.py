@@ -274,6 +274,38 @@ class TestZdrowiaDyskow(PodstawaDyskow):
         self.assertTrue(niesprawdzony["powod"].startswith("Nie sprawdzono"))
         self.assertEqual((niesprawdzony["stan"], niesprawdzony["powody"], niesprawdzony.get("model")), (ocena["stan"], ocena["powody"], ocena["model"]))
 
+    def test_dysk_z_przekroczonym_limitem_czasu_zachowuje_ostatnia_ocene(self) -> None:
+        nazwy = ["/dev/sda", "/dev/sdb"]
+        self.ustaw_dyski(nazwy)
+        self.odczyty["/dev/sdb"] = odczyt_dysku_nvme_probny("/dev/sdb", critical_warning=1)
+        pierwszy = self.cykle(1)[0]
+        self.dyski_bez_odpowiedzi = {"/dev/sdb"}
+        drugi = self.cykle(1)[0]
+        ocena, po_przekroczeniu = pierwszy[1], drugi[1]
+        self.assertEqual(ocena["stan"], "krytyczny")
+        self.assertFalse(po_przekroczeniu["dostepny"])
+        self.assertIn("limit czasu", po_przekroczeniu["powod"])
+        self.assertIn("poprzedniego odczytu", po_przekroczeniu["powod"])
+        self.assertEqual((po_przekroczeniu["stan"], po_przekroczeniu["powody"], po_przekroczeniu.get("model")), (ocena["stan"], ocena["powody"], ocena["model"]))
+
+    def test_dysk_z_obcietym_przydzialem_i_przekroczonym_czasem_zachowuje_ostatnia_ocene(self) -> None:
+        nazwy = ["/dev/sda", "/dev/sdb"]
+        self.ustaw_dyski(nazwy)
+        self.odczyty["/dev/sdb"] = odczyt_dysku_nvme_probny("/dev/sdb", critical_warning=1)
+        self.czas_skanowania_s = 1.0
+        pierwszy = self.cykle(1)[0]
+        self.dyski_bez_odpowiedzi = set(nazwy)
+        drugi = self.cykle(1)[0]
+        self.assertIn("łączny czas odczytu", drugi[1]["powod"])
+        self.assertEqual((drugi[1]["dostepny"], drugi[1]["stan"], drugi[1]["powody"]), (False, pierwszy[1]["stan"], pierwszy[1]["powody"]))
+
+    def test_dysk_z_nieczytelnym_wynikiem_nie_zachowuje_ostatniej_oceny(self) -> None:
+        self.odczyty["/dev/nvme1"] = odczyt_dysku_nvme_probny("/dev/nvme1", critical_warning=1)
+        self.cykle(1)
+        self.odczyty["/dev/nvme1"] = "to nie jest json"
+        po_awarii = self.cykle(1)[0][1]
+        self.assertEqual((po_awarii["dostepny"], po_awarii["stan"], po_awarii["powody"]), (False, None, []))
+
     def test_dysk_niesprawdzony_bez_poprzedniej_oceny_zostaje_bez_oceny(self) -> None:
         nazwy = ["/dev/sda", "/dev/sdb", "/dev/sdc"]
         self.ustaw_dyski(nazwy)

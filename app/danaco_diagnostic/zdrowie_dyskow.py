@@ -206,25 +206,30 @@ def _komunikat_smartctl(dane: dict[str, Any]) -> str | None:
     return next((str(m.get("string")) for m in komunikaty if m.get("severity") == "error"), None)
 
 
-def _dysk_niesprawdzony(urzadzenie: str, poprzedni: dict[str, Any] | None) -> dict[str, Any]:
-    """Dysk, na który zabrakło łącznego czasu odczytu. Brak odczytu nie jest dowodem poprawy, więc ostatnia ocena zostaje: bez niej alarm
+def _z_ostatnia_ocena(dysk: dict[str, Any], poprzedni: dict[str, Any] | None) -> dict[str, Any]:
+    """Wpis dysku, którego nie udało się odczytać w czasie. Brak odczytu nie jest dowodem poprawy, więc ostatnia ocena zostaje: bez niej alarm
     krytyczny znikałby na czas buforu (600 s), a po następnym odczycie byłby zgłaszany od nowa."""
-    powod = f"Nie sprawdzono: łączny czas odczytu dysków ({LACZNY_BUDZET_ODCZYTU_DYSKOW_S:g} s) wyczerpał się, zanim przyszła kolej na ten dysk."
-    dysk = _dysk_niedostepny(urzadzenie, powod)
     if poprzedni and poprzedni.get("stan") is not None:
         dysk.update({pole: poprzedni[pole] for pole in ("stan", "powody", "model") if pole in poprzedni})
-        dysk["powod"] = powod + " Pokazana ocena pochodzi z poprzedniego odczytu."
+        dysk["powod"] += " Pokazana ocena pochodzi z poprzedniego odczytu."
     return dysk
 
 
-def _odczytaj_dysk(k: Kontekst, urzadzenie: str, limit_s: float) -> dict[str, Any]:
+def _dysk_niesprawdzony(urzadzenie: str, poprzedni: dict[str, Any] | None) -> dict[str, Any]:
+    powod = f"Nie sprawdzono: łączny czas odczytu dysków ({LACZNY_BUDZET_ODCZYTU_DYSKOW_S:g} s) wyczerpał się, zanim przyszła kolej na ten dysk."
+    return _z_ostatnia_ocena(_dysk_niedostepny(urzadzenie, powod), poprzedni)
+
+
+def _odczytaj_dysk(k: Kontekst, urzadzenie: str, limit_s: float, poprzedni: dict[str, Any] | None = None) -> dict[str, Any]:
     try:
         _, tekst = k.uruchom(["smartctl", "-j", "-a", urzadzenie], limit_s)
     except BladLimituCzasu:
         if limit_s < LIMIT_ODCZYTU_DYSKU_S:
-            return _dysk_niedostepny(urzadzenie, f"Odczyt tego dysku nie zdążył się zakończyć: łączny czas odczytu dysków ({LACZNY_BUDZET_ODCZYTU_DYSKOW_S:g} s) "
-                                                 f"wyczerpał się, a ten dysk dostał na odczyt tylko {limit_s:.0f} s.")
-        return _dysk_niedostepny(urzadzenie, f"Odczyt tego dysku przekroczył limit czasu ({limit_s:g} s). Dysk albo jego sterownik mogą nie odpowiadać.")
+            powod = (f"Odczyt tego dysku nie zdążył się zakończyć: łączny czas odczytu dysków ({LACZNY_BUDZET_ODCZYTU_DYSKOW_S:g} s) "
+                     f"wyczerpał się, a ten dysk dostał na odczyt tylko {limit_s:.0f} s.")
+        else:
+            powod = f"Odczyt tego dysku przekroczył limit czasu ({limit_s:g} s). Dysk albo jego sterownik mogą nie odpowiadać."
+        return _z_ostatnia_ocena(_dysk_niedostepny(urzadzenie, powod), poprzedni)
     try:
         dane = json.loads(tekst)
     except ValueError:
@@ -293,7 +298,7 @@ def _dyski(k: Kontekst, stan: StanZdrowia) -> dict[str, Any]:
         if przydzial_s < NAJKROTSZY_PRZYDZIAL_ODCZYTU_S:
             odczyty[nazwa] = _dysk_niesprawdzony(nazwa, poprzednie.get(nazwa))
         else:
-            odczyty[nazwa] = _odczytaj_dysk(k, nazwa, przydzial_s)
+            odczyty[nazwa] = _odczytaj_dysk(k, nazwa, przydzial_s, poprzednie.get(nazwa))
             ostatnie[nazwa] = OdczytDysku(numer, not odczyty[nazwa]["dostepny"])
     stan.numer_odczytu, stan.ostatnie_odczyty = numer, ostatnie
     return {"dostepne": True, "powod": None, "lista": [odczyty[nazwa] for nazwa in nazwy]}
