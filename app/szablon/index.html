@@ -2110,6 +2110,8 @@ document.addEventListener("pointerover", (e) => {
     return;
   }
   clearTimeout(dymek.czasUkryj);
+  // Wykres z punktami sam pokazuje w dymku wartość punktu pod kursorem; jego ogólny opis zastąpiłby ją po chwili.
+  if (o.el.daneWykresu && o.el.daneWykresu.n > 0) { clearTimeout(dymek.czasPokaz); return; }
   if (o.el === dymek.cel) return;
   clearTimeout(dymek.czasPokaz);
   const x = e.clientX;
