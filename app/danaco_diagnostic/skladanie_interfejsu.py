@@ -132,7 +132,11 @@ def _odciski(korzen: Path) -> tuple[tuple[str, int, int], ...]:
     wynik = []
     for plik in korzen.rglob("*"):
         if plik.suffix in PLIKI_INTERFEJSU and plik.relative_to(korzen).parts[0] not in KATALOGI_POZA_INTERFEJSEM:
-            opis = plik.stat()
+            try:
+                opis = plik.stat()
+            except OSError:
+                # Plik zniknął między wyliczeniem a odczytem (wymiana wydania): odcisk liczy się bez niego, a brak pliku zgłosi składanie.
+                continue
             wynik.append((str(plik), opis.st_size, opis.st_mtime_ns))
     return tuple(sorted(wynik))
 
