@@ -1,0 +1,335 @@
+"""Dziennik uruchomień Claude i przechwytywanie: rozbiór zdarzeń konektora jądra, odczyt procesu z /proc, tryby pracy, deduplikacja, retencja."""
+
+import errno
+import json
+import os
+import stat
+import struct
+import threading
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+from danaco_diagnostic import config_przechwytywanie as cp
+from danaco_diagnostic.config_uruchomienia import RejestrUruchomien
+
+from .podstawa import FalszywyProc, FalszywyZegar, PrzypadekZKatalogiem, ustawienia_probne
+
+DOBA = 86400.0
+
+
+def datagram(zdarzenia: list[tuple[int, int, int]]) -> bytes:
+    """Datagram konektora jądra: lista (co, pid, kod). Dla `exec` dane to dwa numery, dla `exit` numery, kod i sygnał."""
+    wynik = b""
+    for co, pid, kod in zdarzenia:
+        if co == cp.PROC_EVENT_EXEC:
+            dane = struct.pack("=ii", pid, pid)
+        else:
+            dane = struct.pack("=iiII", pid, pid, kod, 17)
+        zdarzenie = struct.pack("=IIQ", co, 0, 123456789) + dane
+        cn = struct.pack("=IIIIHH", cp.CN_IDX_PROC, cp.CN_VAL_PROC, 7, 0, len(zdarzenie), 0) + zdarzenie
+        dlugosc = cp.NAGLOWEK_NL.size + len(cn)
+        wynik += cp.NAGLOWEK_NL.pack(dlugosc, cp.NLMSG_DONE, 0, 7, 0) + cn
+        wynik += b"\0" * (-dlugosc % 4)
+    return wynik
+
+
+class TestRozbioruZdarzen(PrzypadekZKatalogiem):
+    def test_rozbior_exec_i_exit(self) -> None:
+        wynik = cp.rozbierz_datagram(datagram([(cp.PROC_EVENT_EXEC, 100, 0), (cp.PROC_EVENT_EXIT, 100, 256)]))
+        self.assertEqual(wynik, [("exec", 100, None, None), ("exit", 100, 1, 17)])
+
+    def test_inne_zdarzenia_i_uszkodzone_datagramy_sa_pomijane(self) -> None:
+        self.assertEqual(cp.rozbierz_datagram(datagram([(0x1, 5, 0)])), [])
+        self.assertEqual(cp.rozbierz_datagram(b""), [])
+        self.assertEqual(cp.rozbierz_datagram(b"\x01\x02\x03"), [])
+        pelny = datagram([(cp.PROC_EVENT_EXEC, 100, 0)])
+        self.assertEqual(cp.rozbierz_datagram(pelny[:-3]), [])
+        self.assertEqual(cp.rozbierz_datagram(struct.pack("=IHHII", 8, 99, 0, 0, 0)), [])
+
+    def test_sygnal_zamiast_kodu_wyjscia(self) -> None:
+        wynik = cp.rozbierz_datagram(datagram([(cp.PROC_EVENT_EXIT, 7, 9)]))
+        self.assertEqual(wynik[0][2:], (None, 17))
+
+    def test_komunikat_subskrypcji_ma_poprawny_naglowek(self) -> None:
+        tresc = cp.komunikat_subskrypcji(4242)
+        dlugosc, typ, _, _, port = cp.NAGLOWEK_NL.unpack_from(tresc)
+        self.assertEqual((dlugosc, typ, port), (len(tresc), cp.NLMSG_DONE, 4242))
+        indeks, wartosc, _, _, dlugosc_danych, _ = cp.NAGLOWEK_CN.unpack_from(tresc, cp.NAGLOWEK_NL.size)
+        self.assertEqual((indeks, wartosc, dlugosc_danych), (cp.CN_IDX_PROC, cp.CN_VAL_PROC, 4))
+        self.assertEqual(struct.unpack_from("=I", tresc, cp.NAGLOWEK_NL.size + cp.NAGLOWEK_CN.size)[0], cp.PROC_CN_MCAST_LISTEN)
+
+
+class TestRejestruUruchomien(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        self.zegar = FalszywyZegar(1_800_000_000.0)
+        self.dane = self.katalog / "dane"
+        self.dni = 30
+
+    def rejestr(self) -> RejestrUruchomien:
+        return RejestrUruchomien(lambda: self.dane, lambda: self.dni, zegar=self.zegar)
+
+    @staticmethod
+    def rekord(klucz: str, start: float = 1_799_999_000.0, **pola: object) -> dict:
+        return {"klucz": klucz, "pid": 10, "start": start, "kategoria": "miejsce", **pola}
+
+    def test_zapis_scalenie_z_koncem_i_prawa(self) -> None:
+        r = self.rejestr()
+        self.assertTrue(r.dodaj(self.rekord("a:1:1"), "zdarzenie"))
+        r.zakoncz("a:1:1", 0, None)
+        wynik = r.rekordy()
+        self.assertEqual([x["klucz"] for x in wynik], ["a:1:1"])
+        self.assertEqual((wynik[0]["kod"], wynik[0]["zrodlo"]), (0, "zdarzenie"))
+        plik = next((self.dane / "uruchomienia").glob("*.jsonl"))
+        self.assertEqual(stat.S_IMODE(plik.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE((self.dane / "uruchomienia").stat().st_mode), 0o700)
+
+    def test_ten_sam_klucz_nie_liczy_sie_dwa_razy_takze_po_restarcie(self) -> None:
+        r = self.rejestr()
+        self.assertTrue(r.dodaj(self.rekord("a:1:1"), "zdarzenie"))
+        self.assertFalse(r.dodaj(self.rekord("a:1:1"), "skan"))
+        nowy = self.rejestr()
+        self.assertTrue(nowy.znany("a:1:1"))
+        self.assertFalse(nowy.dodaj(self.rekord("a:1:1"), "skan"))
+        self.assertEqual(len(nowy.rekordy()), 1)
+
+    def test_koniec_z_innej_doby_jest_scalony(self) -> None:
+        r = self.rejestr()
+        r.dodaj(self.rekord("a:1:1"), "zdarzenie")
+        self.zegar.przesun(DOBA)
+        r.zakoncz("a:1:1", 3, None)
+        self.assertEqual(r.rekordy()[0]["kod"], 3)
+
+    def test_retencja_usuwa_stare_dzienniki(self) -> None:
+        r = self.rejestr()
+        r.dodaj(self.rekord("stary:1:1"), "zdarzenie")
+        self.zegar.przesun(40 * DOBA)
+        r.dodaj(self.rekord("nowy:2:2"), "zdarzenie")
+        self.assertEqual(r.sprzatnij(), 1)
+        self.assertEqual([x["klucz"] for x in r.rekordy()], ["nowy:2:2"])
+
+    def test_zbyt_duzy_wiersz_jest_odrzucony_bez_bledu(self) -> None:
+        r = self.rejestr()
+        self.assertFalse(r.dodaj(self.rekord("a:1:1", polecenie="x" * 20000), "zdarzenie"))
+        self.assertEqual(r.rekordy(), [])
+
+    def test_uszkodzone_wiersze_sa_pomijane(self) -> None:
+        r = self.rejestr()
+        r.dodaj(self.rekord("a:1:1"), "zdarzenie")
+        plik = next((self.dane / "uruchomienia").glob("*.jsonl"))
+        with plik.open("a", encoding="utf-8") as f:
+            f.write("{niepoprawny json\n")
+            f.write(json.dumps({"t": "start"}) + "\n")
+        self.assertEqual(len(self.rejestr().rekordy()), 1)
+
+    def test_limit_wierszy_na_doba(self) -> None:
+        r = self.rejestr()
+        with mock.patch("danaco_diagnostic.config_uruchomienia.MAKS_WIERSZY_NA_DOBE", 3):
+            wyniki = [r.dodaj(self.rekord(f"k:{i}:1"), "zdarzenie") for i in range(5)]
+        self.assertEqual(wyniki, [True, True, True, False, False])
+        self.assertEqual(r.odrzucone_przez_limit, 2)
+
+
+class ProcPrzechwytywania(FalszywyProc):
+    """Drzewo /proc z dodatkami potrzebnymi przechwytywaniu: dowiązanie `exe`, `boot_id` i plik polityki w katalogu głównym procesu."""
+
+    def __init__(self, katalog: Path) -> None:
+        super().__init__(katalog)
+        (self.korzen / "sys" / "kernel" / "random").mkdir(parents=True)
+        (self.korzen / "sys" / "kernel" / "random" / "boot_id").write_text("boot-probny\n", encoding="utf-8")
+
+    def dodaj_claude(self, pid: int, exe: str, argv: list[str], **pola: Any) -> None:
+        katalog = self.dodaj(pid, comm="claude", argv=argv, **pola)
+        os.symlink(exe, katalog / "exe")
+
+    def polityka(self, pid: int, tresc: str) -> None:
+        sciezka = self.korzen / str(pid) / "root" / "etc" / "claude-code"
+        sciezka.mkdir(parents=True)
+        (sciezka / "managed-settings.json").write_text(tresc, encoding="utf-8")
+
+
+MAGAZYN_TESTU = "/magazyn-probny"
+
+
+class PodstawaPrzechwytywania(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        self.proc = ProcPrzechwytywania(self.katalog)
+        self.u = ustawienia_probne(self.katalog, danaco_config={"magazyn": MAGAZYN_TESTU, "korzen": str(self.katalog / "danaco-config"), "przechwytywanie": True})
+        self.zegar = FalszywyZegar(1_800_000_000.0)
+        self.rejestr = RejestrUruchomien(lambda: self.u.katalog_danych_config, lambda: 30, zegar=self.zegar)
+        self.przechwytywanie = cp.Przechwytywanie(lambda: self.u, self.rejestr, proc=self.proc.korzen, zegar=self.zegar, co_ile_skanu_s=0.05)
+        self.exe = f"{MAGAZYN_TESTU}/wersje/2.1.296/claude"
+        self.argv = [f"{MAGAZYN_TESTU}/bin/claude-produkcja", "-p", "--model", "claude-opus-5-5", "--setting-sources", "", "--effort", "medium"]
+
+
+class TestOdczytuProcesu(PodstawaPrzechwytywania):
+    def test_odczyt_procesu_claude(self) -> None:
+        self.proc.dodaj_claude(200, self.exe, self.argv, uid=0, srodowisko={"DANACO_MIEJSCE": "a/b", "CLAUDE_CODE_OAUTH_TOKEN": "tajne", "HOME": "/root"}, cwd="/srv/x",
+                               cgroup="/system.slice/e.service")
+        self.proc.polityka(200, '{"a": 1}')
+        rekord = self.przechwytywanie.odczytaj(200)
+        assert rekord is not None
+        self.assertEqual((rekord["binarka"]["rodzaj"], rekord["binarka"]["wersja"], rekord["model"], rekord["wysilek"]), ("code-cli", "2.1.296", "claude-opus-5-5", "medium"))
+        self.assertEqual(rekord["flagi"]["setting_sources"], "")
+        self.assertEqual((rekord["uwierzytelnienie"], rekord["jednostka"], rekord["katalog_roboczy"]), ("token-oauth", "e.service", "/srv/x"))
+        self.assertEqual(rekord["miejsce"]["id"], "a/b")
+        self.assertIsNotNone(rekord["polityka_skrot"])
+        self.assertNotIn("tajne", json.dumps(rekord))
+        self.assertTrue(rekord["klucz"].startswith("boot-probny:200:"))
+
+    def test_inny_proces_i_znikniety_proces_daja_none(self) -> None:
+        self.proc.dodaj(300, comm="python3", argv=["python3", "x.py"])
+        os.symlink("/usr/bin/python3", self.proc.korzen / "300" / "exe")
+        self.assertIsNone(self.przechwytywanie.odczytaj(300))
+        self.assertIsNone(self.przechwytywanie.odczytaj(99999))
+
+    def test_proces_ktory_zniknal_w_trakcie_odczytu_jest_liczony(self) -> None:
+        self.proc.dodaj_claude(201, self.exe, self.argv)
+        (self.proc.korzen / "201" / "stat").unlink()
+        self.assertIsNone(self.przechwytywanie.odczytaj(201))
+        self.assertEqual(self.przechwytywanie.statystyki()["bez_odczytu"], 1)
+
+    def test_przodek_claude_oznacza_podagenta(self) -> None:
+        self.proc.dodaj_claude(210, self.exe, self.argv)
+        self.proc.dodaj_claude(211, self.exe, self.argv, ppid=210)
+        rekord = self.przechwytywanie.odczytaj(211)
+        assert rekord is not None
+        self.assertEqual(rekord["kategoria"], "podagent")
+
+    def test_skan_rejestruje_raz_i_nie_dubluje_zdarzenia(self) -> None:
+        self.proc.dodaj_claude(220, self.exe, self.argv)
+        self.proc.dodaj_claude(221, self.exe, self.argv)
+        self.assertEqual(self.przechwytywanie.skanuj(), 2)
+        self.assertEqual(self.przechwytywanie.skanuj(), 0)
+        self.przechwytywanie._obsluz_datagram(datagram([(cp.PROC_EVENT_EXEC, 220, 0)]))
+        self.assertEqual(len(self.rejestr.rekordy()), 2)
+
+    def test_skan_podaje_dzialajace_uruchomienia_takze_znane_z_zdarzenia(self) -> None:
+        self.proc.dodaj_claude(240, self.exe, self.argv)
+        self.proc.dodaj_claude(241, self.exe, self.argv)
+        self.przechwytywanie.skanuj()
+        zywe = self.przechwytywanie.statystyki()["zywe"]
+        self.assertEqual(len(zywe), 2)
+        self.proc.usun(241)
+        self.przechwytywanie.skanuj()
+        self.assertEqual(len(self.przechwytywanie.statystyki()["zywe"]), 1)
+
+    def test_zdarzenie_bez_dostepnego_procesu_jest_liczone_jako_nieodczytane(self) -> None:
+        self.przechwytywanie._obsluz_datagram(datagram([(cp.PROC_EVENT_EXEC, 99999, 0)]))
+        statystyki = self.przechwytywanie.statystyki()
+        self.assertEqual((statystyki["zdarzenia_exec"], statystyki["nieodczytane_zdarzenia"]), (1, 1))
+        self.przechwytywanie.skanuj()
+        self.assertEqual(self.przechwytywanie.statystyki()["nieodczytane_zdarzenia"], 1)
+
+    def test_zdarzenie_exec_i_exit_zapisuja_uruchomienie_i_jego_koniec(self) -> None:
+        self.proc.dodaj_claude(230, self.exe, self.argv)
+        self.przechwytywanie._obsluz_datagram(datagram([(cp.PROC_EVENT_EXEC, 230, 0)]))
+        self.przechwytywanie._obsluz_datagram(datagram([(cp.PROC_EVENT_EXIT, 230, 0)]))
+        rekordy = self.rejestr.rekordy()
+        self.assertEqual(len(rekordy), 1)
+        self.assertEqual((rekordy[0]["zrodlo"], rekordy[0]["kod"]), ("zdarzenie", 0))
+        statystyki = self.przechwytywanie.statystyki()
+        self.assertEqual((statystyki["zdarzenia_exec"], statystyki["rozpoznane"]), (1, 1))
+
+
+class GniazdoProbne:
+    """Gniazdo konektora zastąpione kolejką datagramów; po wyczerpaniu zgłasza przekroczenie czasu jak prawdziwe gniazdo."""
+
+    def __init__(self, datagramy: list[bytes | Exception]) -> None:
+        self.datagramy = list(datagramy)
+        self.zamkniete = False
+        self.czas = None
+
+    def settimeout(self, czas: float) -> None:
+        self.czas = czas
+
+    def recv(self, _: int) -> bytes:
+        if self.datagramy:
+            wartosc = self.datagramy.pop(0)
+            if isinstance(wartosc, Exception):
+                raise wartosc
+            return wartosc
+        threading.Event().wait(0.02)
+        raise TimeoutError
+
+    def close(self) -> None:
+        self.zamkniete = True
+
+
+class TestPetli(PodstawaPrzechwytywania):
+    def uruchom_do(self, warunek: Callable[[], bool], gniazdo: GniazdoProbne | None = None, blad_gniazda: OSError | None = None) -> None:
+        def fabryka() -> Any:
+            if blad_gniazda is not None:
+                raise blad_gniazda
+            return gniazdo
+
+        self.przechwytywanie._fabryka_gniazda = fabryka
+        self.przechwytywanie.uruchom()
+        self.addCleanup(self.przechwytywanie.zatrzymaj)
+        for _ in range(200):
+            if warunek():
+                return
+            threading.Event().wait(0.02)
+        self.fail("przechwytywanie nie osiągnęło oczekiwanego stanu")
+
+    def test_tryb_zdarzen_lapie_krotki_proces_i_zapisuje_statystyki(self) -> None:
+        self.proc.dodaj_claude(400, self.exe, self.argv)
+        gniazdo = GniazdoProbne([datagram([(cp.PROC_EVENT_EXEC, 400, 0)])])
+        self.uruchom_do(lambda: len(self.rejestr.rekordy()) == 1, gniazdo)
+        self.assertEqual(self.przechwytywanie.statystyki()["tryb"], "zdarzenia+skan")
+        self.assertTrue(self.przechwytywanie.statystyki()["krotkie_procesy_pewne"])
+        self.przechwytywanie.zatrzymaj()
+        self.assertTrue(gniazdo.zamkniete)
+
+    def test_przepelnienie_bufora_wymusza_skan(self) -> None:
+        self.proc.dodaj_claude(410, self.exe, self.argv)
+        gniazdo = GniazdoProbne([OSError(errno.ENOBUFS, "Bufor pełny")])
+        self.uruchom_do(lambda: len(self.rejestr.rekordy()) == 1, gniazdo)
+        self.assertEqual(self.przechwytywanie.statystyki()["przepelnienia_bufora"], 1)
+        self.assertEqual(self.rejestr.rekordy()[0]["zrodlo"], "skan")
+
+    def test_utrata_gniazda_w_trakcie_pracy_zostawia_przeglad_proc(self) -> None:
+        self.proc.dodaj_claude(440, self.exe, self.argv)
+        gniazdo = GniazdoProbne([OSError(errno.ENODEV, "Brak urządzenia")])
+        self.uruchom_do(lambda: len(self.rejestr.rekordy()) == 1, gniazdo)
+        statystyki = self.przechwytywanie.statystyki()
+        self.assertEqual(statystyki["tryb"], "skan")
+        self.assertIn("gniazdo zdarzeń procesów zamknięte", statystyki["powod"])
+        self.assertTrue(gniazdo.zamkniete)
+
+    def test_blad_w_jednym_zdarzeniu_nie_zatrzymuje_wychwytywania(self) -> None:
+        self.proc.dodaj_claude(450, self.exe, self.argv)
+        gniazdo = GniazdoProbne([datagram([(cp.PROC_EVENT_EXEC, 449, 0)]), datagram([(cp.PROC_EVENT_EXEC, 450, 0)])])
+        oryginal = self.przechwytywanie.odczytaj
+
+        def odczytaj(pid: int, ze_zdarzenia: bool = False) -> dict | None:
+            if pid == 449:
+                raise ValueError("uszkodzone dane procesu")
+            return oryginal(pid, ze_zdarzenia)
+
+        with mock.patch("danaco_diagnostic.config_przechwytywanie.dziennik"), mock.patch.object(self.przechwytywanie, "odczytaj", odczytaj):
+            self.uruchom_do(lambda: len(self.rejestr.rekordy()) == 1, gniazdo)
+        self.assertEqual(self.przechwytywanie.statystyki()["tryb"], "zdarzenia+skan")
+
+    def test_bez_gniazda_dziala_sam_skan_i_mowi_o_ograniczeniu(self) -> None:
+        self.proc.dodaj_claude(420, self.exe, self.argv)
+        self.uruchom_do(lambda: len(self.rejestr.rekordy()) == 1, blad_gniazda=PermissionError(errno.EPERM, "Operacja niedozwolona"))
+        statystyki = self.przechwytywanie.statystyki()
+        self.assertEqual(statystyki["tryb"], "skan")
+        self.assertFalse(statystyki["krotkie_procesy_pewne"])
+        self.assertIn("krótkie procesy mogą umknąć", statystyki["powod"])
+
+    def test_wylaczone_przechwytywanie_nie_uruchamia_watku(self) -> None:
+        self.u = ustawienia_probne(self.katalog, danaco_config={"przechwytywanie": False})
+        self.przechwytywanie.uruchom()
+        self.assertEqual(self.przechwytywanie.statystyki()["tryb"], "wylaczone")
+
+    def test_statystyki_trafiaja_do_pliku(self) -> None:
+        self.proc.dodaj_claude(430, self.exe, self.argv)
+        self.uruchom_do(lambda: (self.u.katalog_danych_config / "przechwytywanie.json").exists(), blad_gniazda=PermissionError(errno.EPERM, "x"))
+        dane = json.loads((self.u.katalog_danych_config / "przechwytywanie.json").read_text(encoding="utf-8"))
+        self.assertEqual(dane["tryb"], "skan")
+        self.assertIn("zapisano", dane)

@@ -39,6 +39,7 @@ from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN, polecenie_systemowe
 from .mowa_google import KlientGoogle
 from .oczyszczanie import maskuj_json, maskuj_tekst, skroc
+from .tokeny_kont import nazwy_kont
 from .ustawienia import Asystent as UstawieniaAsystenta
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -106,19 +107,6 @@ OPISY_NAPRAW = {
     "restartuj-kontener": '{"kontener": "nazwa kontenera ze stanu"} — ponowne uruchomienie kontenera',
     "przeladuj-caddy": "{} — przeładowanie ustawień bramy Caddy po sprawdzeniu ich poprawności",
 }
-def _klucz_naturalny(nazwa: str) -> list[Any]:
-    return [int(czesc) if czesc.isdigit() else czesc for czesc in re.split(r"(\d+)", nazwa)]
-
-
-def nazwy_kont(katalog: Path) -> list[str]:
-    """Nazwy kont Claude (plików z tokenami) w kolejności użycia (konto-2 przed konto-10); katalog czyta tylko usługa."""
-    try:
-        pliki = [p for p in katalog.iterdir() if p.is_file() and not p.name.startswith(".") and p.stat().st_size > 0]
-    except OSError:
-        return []
-    return [p.name for p in sorted(pliki, key=lambda p: _klucz_naturalny(p.name))]
-
-
 def przejmij_pozostalosci(katalog: Path, uid: int, gid: int) -> None:
     """Przekazuje kontu asystenta wpisy katalogu roboczego należące do innego konta (np. po zmianie `asystent.uzytkownik`
     bez restartu serwera katalog w /run zostaje po poprzednim koncie i proces nie może do niego wejść). Pliki roota zostają

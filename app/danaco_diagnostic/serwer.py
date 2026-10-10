@@ -1141,6 +1141,47 @@ class Obsluga(BaseHTTPRequestHandler):
         self._dziennik_asystenta("asystent-instrukcja-przywroc", {**cel, **zmiana}, None)
         self._json({"ok": True, **odczyt})
 
+    # --- Danaco Config: miejsca Code CLI, ich konfiguracja i wersje -----------------------------------------------
+
+    def _parametry_adresu(self) -> dict[str, str]:
+        return {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
+
+    def _config_odczyt(self, odczyt: str) -> None:
+        """Odczyty zakładki Danaco Config (raport, katalog opcji, miejsce, historia, zmiana, wersje): wymagają sesji, ale jej nie przedłużają."""
+        self._wymagaj_sesji(aktywnosc=False)
+        parametry = self._parametry_adresu()
+        config = self.usluga.config
+        if odczyt == "raport":
+            wynik = config.raport()
+        elif odczyt == "katalog":
+            wynik = config.katalog()
+        elif odczyt == "miejsce":
+            wynik = config.miejsce(parametry.get("id"))
+        elif odczyt == "historia":
+            limit = parametry.get("limit")
+            if limit is not None and not (limit.isascii() and limit.isdigit()):
+                raise BladAkcji("zle-zadanie", "Limit musi być liczbą.")
+            wynik = config.historia({**{k: parametry[k] for k in ("miejsce", "po") if k in parametry}, **({"limit": int(limit)} if limit is not None else {})})
+        elif odczyt == "zmiana":
+            wynik = config.zmiana(parametry.get("commit"))
+        else:
+            wynik = config.wersje()
+        self._json({"ok": True, **wynik})
+
+    def _config_podglad(self) -> None:
+        """Podgląd zmiany konfiguracji miejsca: kontrola i złożenie kandydata bez zapisu; wynik niesie identyfikator propozycji dla akcji zapisu."""
+        zadanie = self._zadanie_akcji("config-podglad", MAKS_TRESC_ASYSTENTA_B)
+        self._wymagaj_sesji(aktywnosc=True)
+        cel = {"miejsce": str(zadanie.get("miejsce"))[:80], "pola": sorted(str(k)[:40] for k in zadanie.get("pola") or {})[:30] if isinstance(zadanie.get("pola"), dict) else [],
+               "sekcje": sorted(str(k)[:20] for k in zadanie.get("tresc") or {})[:10] if isinstance(zadanie.get("tresc"), dict) else []}
+        try:
+            wynik = self.usluga.config.podglad(zadanie)
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", akcja="config-podglad", cel=cel, zrodlo=self.zrodlo(), wynik="odmowa:" + blad.kod, zdarzenie="przygotuj", komunikat=blad.komunikat)
+            raise
+        dziennik.akcja("info", akcja="config-podglad", cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="przygotuj")
+        self._json({"ok": True, **wynik})
+
     # --- terminal w przeglądarce -------------------------------------------------------------------
 
     def _terminal_zadanie(self, aktywnosc: bool = True) -> dict[str, Any]:
@@ -1395,6 +1436,8 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/asystent/instrukcja/wersja"): self._asystent_instrukcja_wersja,
             ("POST", "/api/asystent/instrukcja"): self._asystent_instrukcja_zapisz,
             ("POST", "/api/asystent/instrukcja/przywroc"): self._asystent_instrukcja_przywroc,
+            **{("GET", "/api/danaco-config/" + o): partial(self._config_odczyt, o) for o in ("raport", "katalog", "miejsce", "historia", "zmiana", "wersje")},
+            ("POST", "/api/danaco-config/podglad"): self._config_podglad,
             ("POST", "/api/terminal/otworz"): self._terminal_otworz,
             ("POST", "/api/terminal/wyjscie"): self._terminal_wyjscie,
             ("POST", "/api/terminal/wejscie"): self._terminal_wejscie,

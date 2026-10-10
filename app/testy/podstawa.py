@@ -36,6 +36,11 @@ def ustawienia_probne(katalog: Path, **nadpisania: Any) -> Ustawienia:
         "katalog_stanu": str(katalog / "stan"),
         "profil": str(katalog / "wlasciciel.json"),
         "siec": {"monitoring_json": None},
+        # Testy nie dotykają prawdziwej konfiguracji Code CLI ani procesów: przechwytywanie wyłączone, ścieżki w katalogu testu.
+        "danaco_config": {
+            "korzen": str(katalog / "danaco-config"), "magazyn": str(katalog / "code-cli"), "program": str(katalog / "danaco-code-cli"),
+            "katalogi_kodu": [str(katalog / "projekty")], "przechwytywanie": False,
+        },
     }
     dane.update(nadpisania)
     return z_slownika(dane)

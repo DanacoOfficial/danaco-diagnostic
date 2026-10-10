@@ -85,7 +85,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione", "odwiedziny", "zarzadzanie_poczta", "asystent",
-    "konfiguracje_claude",
+    "konfiguracje_claude", "danaco_config",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
 }
@@ -118,6 +118,13 @@ KLUCZ_GOOGLE_DOMYSLNY = Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nex
 KATALOG_PROGRAMOW = Path("/danaco-nexus/danaco-programs")
 TOKENY_ASYSTENTA_DOMYSLNE = Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/produkcja/dane/claude-profil/oauth-tokeny")
 WYSILKI_ASYSTENTA = ("low", "medium", "high", "xhigh", "max")
+DANACO_CONFIG_POLA = {
+    "korzen", "magazyn", "program", "katalogi_kodu", "przechwytywanie", "co_ile_skanu_kodu_s", "retencja_dni", "poziom_alarmow",
+    "znaczniki_prob", "publikacja",
+}
+PUBLIKACJA_POLA = {"wlaczona", "zdalne", "galaz", "gh_config_dir"}
+POZIOMY_ALARMOW_CONFIG = ("krytyczny", "ostrzezenie", "informacja", "wylaczone")
+WZOR_NAZWY_GIT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$")
 WZOR_UZYTKOWNIKA = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 WZOR_MODELU = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 WITRYNY_DOMYSLNE = ("www.danaco-group.pl", "e-kancelaria.app", "danaco-lex.pl", "danaco-nexus.pl", "nexus.danaco-nexus.pl")
@@ -311,6 +318,38 @@ class Asystent:
 
 
 @dataclass(frozen=True)
+class Publikacja:
+    """Wypychanie zatwierdzeń zmienionych w panelu do repozytorium zdalnego (GitHub), z którego drugi serwer pobiera konfigurację."""
+
+    wlaczona: bool = False
+    zdalne: str = "origin"
+    galaz: str = "main"
+    # Katalog konfiguracji `gh` z poświadczeniami konta, które może pisać do repozytorium (pomocnik `gh auth git-credential`).
+    gh_config_dir: Path | None = None
+
+
+@dataclass(frozen=True)
+class DanacoConfig:
+    """Zakładka Danaco Config: rejestr miejsc Code CLI, niezależne wychwytywanie uruchomień Claude i zapis konfiguracji miejsc."""
+
+    korzen: Path = KATALOG_SERWERA / "danaco-config"
+    magazyn: Path = KATALOG_SERWERA / "danaco-services" / "code-cli"
+    program: Path = Path("/usr/local/sbin/danaco-code-cli")
+    katalogi_kodu: tuple[Path, ...] = (KATALOG_SERWERA / "danaco-projects",)
+    przechwytywanie: bool = True
+    co_ile_skanu_kodu_s: int = 6 * 3600
+    retencja_dni: int = 30
+    poziom_alarmow: str = "ostrzezenie"
+    # Przedrostki katalogów konfiguracji, w których `danaco-code-cli` uruchamia próby (tester wersji i próba miejsca): to nie są miejsca pracy.
+    znaczniki_prob: tuple[str, ...] = ("danaco-tester.", "danaco-proba-miejsca.")
+    publikacja: Publikacja = field(default_factory=Publikacja)
+
+    @property
+    def repozytorium(self) -> Path:
+        return self.korzen / "danaco-code-cli-config"
+
+
+@dataclass(frozen=True)
 class Odwiedziny:
     """Statystyki odwiedzin z dzienników Caddy tego serwera (wyłączone, dopóki ustawienia tego nie włączą)."""
 
@@ -375,6 +414,12 @@ class Ustawienia:
     strony: Strony = field(default_factory=Strony)
     odwiedziny: Odwiedziny = field(default_factory=Odwiedziny)
     asystent: Asystent = field(default_factory=Asystent)
+    danaco_config: DanacoConfig = field(default_factory=DanacoConfig)
+
+    @property
+    def katalog_danych_config(self) -> Path:
+        """Uruchomienia Claude, wynik przeszukania kodu i blokada zapisu konfiguracji leżą poza `app/`, które instalator podmienia przy wydaniu."""
+        return self.wyjscie / "data" / "danaco-config"
 
     @property
     def katalog_odwiedzin(self) -> Path:
@@ -956,6 +1001,52 @@ def _asystent(dane: Any) -> Asystent:
     )
 
 
+def _publikacja(dane: Any) -> Publikacja:
+    if dane is None:
+        return Publikacja()
+    if not isinstance(dane, dict) or set(dane) - PUBLIKACJA_POLA:
+        raise _blad("danaco_config.publikacja", "musi być obiektem ze znanymi polami")
+    domyslna = Publikacja()
+    if not isinstance(dane.get("wlaczona", False), bool):
+        raise _blad("danaco_config.publikacja.wlaczona", "musi być wartością true albo false")
+    for pole in ("zdalne", "galaz"):
+        if not WZOR_NAZWY_GIT.match(_tekst(dane, pole, getattr(domyslna, pole))):
+            raise _blad(f"danaco_config.publikacja.{pole}", "musi być nazwą zdalnego repozytorium albo gałęzi git")
+    return Publikacja(
+        wlaczona=dane.get("wlaczona", False), zdalne=_tekst(dane, "zdalne", domyslna.zdalne), galaz=_tekst(dane, "galaz", domyslna.galaz),
+        gh_config_dir=_sciezka_lub_nic(dane, "gh_config_dir", None),
+    )
+
+
+def _danaco_config(dane: Any) -> DanacoConfig:
+    if dane is None:
+        return DanacoConfig()
+    if not isinstance(dane, dict) or set(dane) - DANACO_CONFIG_POLA:
+        nieznane = ", ".join(sorted(set(dane) - DANACO_CONFIG_POLA)) if isinstance(dane, dict) else ""
+        raise _blad("danaco_config", "musi być obiektem ze znanymi polami" + (f" (nieznane: {nieznane})" if nieznane else ""))
+    domyslne = DanacoConfig()
+    if not isinstance(dane.get("przechwytywanie", True), bool):
+        raise _blad("danaco_config.przechwytywanie", "musi być wartością true albo false")
+    poziom = _tekst(dane, "poziom_alarmow", domyslne.poziom_alarmow)
+    if poziom not in POZIOMY_ALARMOW_CONFIG:
+        raise _blad("danaco_config.poziom_alarmow", f"musi być jedną z wartości: {', '.join(POZIOMY_ALARMOW_CONFIG)}")
+    katalogi = _lista_tekstow(dane, "katalogi_kodu", tuple(str(k) for k in domyslne.katalogi_kodu), "danaco_config.katalogi_kodu")
+    if not all(k.startswith("/") for k in katalogi):
+        raise _blad("danaco_config.katalogi_kodu", "musi być listą ścieżek bezwzględnych")
+    return DanacoConfig(
+        korzen=_sciezka(dane, "korzen", domyslne.korzen),
+        magazyn=_sciezka(dane, "magazyn", domyslne.magazyn),
+        program=_sciezka(dane, "program", domyslne.program),
+        katalogi_kodu=tuple(Path(k) for k in katalogi),
+        przechwytywanie=dane.get("przechwytywanie", True),
+        co_ile_skanu_kodu_s=int(_liczba(dane, "co_ile_skanu_kodu_s", domyslne.co_ile_skanu_kodu_s, 600, 7 * 86400)),
+        retencja_dni=int(_liczba(dane, "retencja_dni", domyslne.retencja_dni, 1, 365)),
+        poziom_alarmow=poziom,
+        znaczniki_prob=_lista_tekstow(dane, "znaczniki_prob", domyslne.znaczniki_prob, "danaco_config.znaczniki_prob"),
+        publikacja=_publikacja(dane.get("publikacja")),
+    )
+
+
 def z_slownika(dane: Any) -> Ustawienia:
     if not isinstance(dane, dict):
         raise BladUstawien("Ustawienia: plik musi zawierać obiekt JSON.")
@@ -1019,6 +1110,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         katalog_stanu=_sciezka(dane, "katalog_stanu", Path("/run/danaco-diagnostic")),
         odwiedziny=_odwiedziny(dane.get("odwiedziny")),
         asystent=_asystent(dane.get("asystent")),
+        danaco_config=_danaco_config(dane.get("danaco_config")),
     )
 
 

@@ -3,7 +3,7 @@
 import time
 from typing import Any
 
-from . import WERSJA_KONTRAKTU, aktualizacje, alarmy, kontenery, kontrole_zewnetrzne, kopie, kosz, maszyny, porzadek, procesy, sesje, siec, system, uslugi, wersja_programu, zadania, zdrowie_dyskow
+from . import WERSJA_KONTRAKTU, aktualizacje, alarmy, config_raport, kontenery, kontrole_zewnetrzne, kopie, kosz, maszyny, porzadek, procesy, sesje, siec, system, uslugi, wersja_programu, zadania, zdrowie_dyskow
 from .kontekst import Kontekst, bezpiecznie, czas_lokalny, iso, niedostepne
 from .sasiedzi import StanSasiada
 from .trend import KROK_S, Trend
@@ -53,6 +53,7 @@ def zbierz_serwer(k: Kontekst, trend: Trend | None = None) -> dict[str, Any]:
         "kontrole": kontrole_zewnetrzne.zbierz(k),
         "aktualizacje": bezpiecznie("aktualizacje", "Nie udało się odczytać stanu aktualizacji systemu.", lambda: aktualizacje.zbierz(k)),
         "zdrowie_dyskow": zdrowie_dyskow.zbierz(k),
+        "danaco_config": bezpiecznie("danaco_config", "Nie udało się ustalić stanu konfiguracji Code CLI.", lambda: config_raport.sekcja_stanu(k)),
     }
     bezpiecznie("porzadek", "Nie udało się powiązać procesów z sesjami.", lambda: porzadek.dolacz(k, stan))
     stan["alarmy"] = alarmy.zbierz(k, stan)

@@ -485,6 +485,15 @@ class Zbieracz:
                     self.dodaj(poziom, "kontrola", f"{zrodlo}:{kontrola['klucz']}", f"{nazwa}: {kontrola['tekst']}", zrodlo, kontrola.get("od"),
                                rada=kontrola.get("rada") or f"Sprawdź {kontrola['nazwa']} na tym serwerze.")
 
+    def danaco_config(self) -> None:
+        """Naruszenia zasady Code CLI i problemy wersji z sekcji `danaco_config` (`config_raport`): miejsca działające inaczej niż konfiguracja,
+        uruchomienia spoza rejestru i binarki spoza Code CLI, treść zaszyta w kodzie oraz błędy aktualizacji Code CLI. Poziom podaje sama sekcja."""
+        sekcja = _slownik(self.stan.get("danaco_config"))
+        if sekcja.get("dostepne") is False:
+            return
+        for naruszenie in sekcja.get("naruszenia") or []:
+            self.dodaj(naruszenie["poziom"], "config", naruszenie["klucz"], naruszenie["tekst"], naruszenie["klucz"], naruszenie.get("od"), rada=naruszenie.get("rada"))
+
     def zadania(self) -> None:
         """Przebieg zakończony błędem: ostrzeżenie, a dla zadań kopii zapasowej (nazwa z „kopia” lub „backup”) alarm krytyczny.
         Zadanie włączone, które nie uruchomiło się dłużej niż dwa swoje okresy: ostrzeżenie. Alarmy znikają, gdy kolejny
@@ -605,7 +614,7 @@ class Zbieracz:
             self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"], rada=rada)
 
     def zbierz(self) -> list[dict[str, Any]]:
-        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.strony, self.kontrole, self.zadania, self.aktualizacje, self.powiadomienia, self.zdrowie_dyskow):
+        for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.strony, self.kontrole, self.danaco_config, self.zadania, self.aktualizacje, self.powiadomienia, self.zdrowie_dyskow):
             try:
                 regula()
             except Exception as blad:  # noqa: BLE001 — błąd jednej reguły nie może zgasić pozostałych alarmów

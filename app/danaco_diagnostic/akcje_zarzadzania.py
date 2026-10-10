@@ -1,10 +1,10 @@
-"""Akcje zarządzania serwerem (konta, zapora, kontenery, Caddy, sesje Claude, katalogi dysku) zebrane w jednym miejscu dla modułu `akcje`."""
+"""Akcje zarządzania serwerem (konta, zapora, kontenery, Caddy, sesje Claude, katalogi dysku, konfiguracja i wersje Code CLI) zebrane w jednym miejscu dla modułu `akcje`."""
 
 from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from . import dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, sesje_claude, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
+from . import config_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, sesje_claude, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -20,6 +20,8 @@ MODULY: dict[str, Any] = {
     **dict.fromkeys(wyciszenia_alarmow.AKCJE, wyciszenia_alarmow),
     **dict.fromkeys(fail2ban.AKCJE, fail2ban),
     **dict.fromkeys(konta_bezpieczenstwo.AKCJE, konta_bezpieczenstwo),
+    **dict.fromkeys(config_akcje.AKCJE, config_akcje),
+    **dict.fromkeys(config_wersje.AKCJE, config_wersje),
 }
 SEKRETY: dict[str, Callable[[dict[str, Any], Any], str]] = {konta_bezpieczenstwo.USTAW_HASLO: konta_bezpieczenstwo.waliduj_sekret}
 AKCJE = tuple(MODULY)

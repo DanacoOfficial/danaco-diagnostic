@@ -1,0 +1,180 @@
+"""Rejestr miejsc Code CLI jako dane: pliki miejsc z repozytorium `danaco-config`, konfiguracja złożona na tym serwerze, wyjątki i stan wersji.
+
+Źródła są te same, które wypisują `danaco-code-cli miejsca` i `danaco-code-cli polecenie` (pliki `miejsce.json`, `tresc/*.md`,
+`odcisk.json`, `polecenie.json` w magazynie serwera); moduł czyta je wprost, bez uruchamiania polecenia, bo format jest umową
+opisaną w `danaco-code-cli-config/docs/konfiguracja-code-cli.md` (rozdz. 7 i 8), a odczyt nie wymaga ścieżek wykonywalnych.
+Nic tu nie zapisuje do repozytorium ani do magazynu.
+"""
+
+import hashlib
+import json
+import re
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from .kontekst import SRODOWISKO_POLECEN
+from .ustawienia import Ustawienia
+
+SEKCJE_TRESCI = ("tozsamosc", "instrukcja", "zasady", "styl", "produkt")
+NAZWA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+PLIK_STANU_AUTOMATU = "stan-automatu.json"
+PLIK_WYJATKOW = "wyjatki.json"
+MAKS_ROZMIAR_JSON_B = 1 << 20
+LIMIT_GIT_S = 15.0
+
+
+@dataclass
+class Rejestr:
+    miejsca: dict[str, dict[str, Any]] = field(default_factory=dict)
+    wyjatki: list[dict[str, Any]] = field(default_factory=list)
+    blad: str | None = None
+
+
+def tresc_sekcji(tekst: str) -> str:
+    """Treść sekcji bez szkieletu (tak samo jak `miejsca.tresc_sekcji`): nagłówek pierwszego stopnia i cytat z opisem pola nie są treścią."""
+    return "\n".join(w for w in tekst.splitlines() if not w.startswith("# ") and not w.startswith(">")).strip()
+
+
+def czytaj_json(plik: Path) -> Any:
+    """Zawartość pliku JSON albo `None`, gdy pliku nie ma, jest za duży lub nie jest poprawnym JSON."""
+    try:
+        if plik.stat().st_size > MAKS_ROZMIAR_JSON_B:
+            return None
+        return json.loads(plik.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def skrot_pliku(plik: Path) -> str | None:
+    try:
+        return hashlib.sha256(plik.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def git(korzen: Path, *argumenty: str) -> str | None:
+    """Wynik polecenia git w repozytorium konfiguracji (tylko odczyt) albo `None` przy błędzie."""
+    try:
+        wynik = subprocess.run(
+            ["git", "-C", str(korzen), "-c", "safe.directory=*", *argumenty], capture_output=True, text=True, timeout=LIMIT_GIT_S,
+            env=SRODOWISKO_POLECEN, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return wynik.stdout if wynik.returncode == 0 else None
+
+
+def katalog_miejsca(u: Ustawienia, projekt: str, miejsce: str) -> Path:
+    return u.danaco_config.repozytorium / f"danaco-{projekt}" / miejsce
+
+
+def katalog_zlozony(u: Ustawienia, projekt: str, miejsce: str) -> Path:
+    return u.danaco_config.magazyn / "miejsca" / projekt / miejsce
+
+
+def sekcje_miejsca(katalog: Path) -> dict[str, dict[str, Any]]:
+    wynik = {}
+    for sekcja in SEKCJE_TRESCI:
+        plik = katalog / "tresc" / f"{sekcja}.md"
+        try:
+            tresc = tresc_sekcji(plik.read_text(encoding="utf-8"))
+        except OSError:
+            wynik[sekcja] = {"istnieje": False, "wypelniona": False, "znaki": 0}
+            continue
+        wynik[sekcja] = {"istnieje": True, "wypelniona": bool(tresc), "znaki": len(tresc)}
+    return wynik
+
+
+def wczytaj_miejsce(u: Ustawienia, plik: Path) -> dict[str, Any]:
+    projekt = plik.parent.parent.name.removeprefix("danaco-")
+    nazwa = plik.parent.name
+    wpis: dict[str, Any] = {"id": f"{projekt}/{nazwa}", "projekt": projekt, "miejsce": nazwa, "pola": None, "blad": None}
+    try:
+        pola = json.loads(plik.read_text(encoding="utf-8"))
+        if not isinstance(pola, dict):
+            raise ValueError("plik miejsca musi być obiektem JSON")
+    except (OSError, ValueError) as blad:
+        wpis["blad"] = f"plik miejsca nieczytelny: {blad}"
+        wpis["sekcje"] = sekcje_miejsca(plik.parent)
+        return wpis
+    wpis["pola"] = pola
+    wpis["sekcje"] = sekcje_miejsca(plik.parent)
+    return wpis
+
+
+def wczytaj_wyjatki(u: Ustawienia) -> list[dict[str, Any]]:
+    """Wyjątki od zasady Code CLI zatwierdzone przez właściciela: plik `wyjatki.json` repozytorium (wyjątki całych projektów) i
+    pola `wyjatek` plików miejsc (wyjątki miejsc, rozdz. 13 dokumentacji konfiguracji)."""
+    dane = czytaj_json(u.danaco_config.repozytorium / PLIK_WYJATKOW)
+    wynik = []
+    for wpis in dane if isinstance(dane, list) else []:
+        if isinstance(wpis, dict) and all(isinstance(wpis.get(p), str) and wpis[p] for p in ("nazwa", "rodzaj", "powod", "zatwierdzono")):
+            wzorce = wpis.get("sciezki")
+            wynik.append({
+                "nazwa": wpis["nazwa"], "rodzaj": wpis["rodzaj"], "powod": wpis["powod"], "zatwierdzono": wpis["zatwierdzono"],
+                "sciezki": [w for w in wzorce if isinstance(w, str) and w.startswith("/")] if isinstance(wzorce, list) else [],
+                "miejsce": None,
+            })
+    return wynik
+
+
+def wczytaj_rejestr(u: Ustawienia) -> Rejestr:
+    """Wszystkie pliki miejsc repozytorium i wyjątki; brak repozytorium daje pusty rejestr z opisem błędu."""
+    repozytorium = u.danaco_config.repozytorium
+    if not repozytorium.is_dir():
+        return Rejestr(blad=f"Brak repozytorium konfiguracji Code CLI: {repozytorium}.")
+    rejestr = Rejestr(wyjatki=wczytaj_wyjatki(u))
+    for plik in sorted(repozytorium.glob("danaco-*/*/miejsce.json")):
+        if not (NAZWA.match(plik.parent.name) and NAZWA.match(plik.parent.parent.name.removeprefix("danaco-"))):
+            continue
+        wpis = wczytaj_miejsce(u, plik)
+        rejestr.miejsca[wpis["id"]] = wpis
+        wyjatek = (wpis["pola"] or {}).get("wyjatek")
+        if isinstance(wyjatek, dict) and all(isinstance(wyjatek.get(p), str) for p in ("rodzaj", "powod", "zatwierdzono")):
+            rejestr.wyjatki.append({
+                "nazwa": (wpis["pola"] or {}).get("nazwa") or wpis["id"], "rodzaj": wyjatek["rodzaj"], "powod": wyjatek["powod"],
+                "zatwierdzono": wyjatek["zatwierdzono"], "sciezki": [], "miejsce": wpis["id"],
+            })
+    return rejestr
+
+
+def stan_zlozony(u: Ustawienia, projekt: str, miejsce: str) -> dict[str, Any] | None:
+    """Konfiguracja złożona miejsca w magazynie tego serwera: odcisk, wiersz polecenia i rozbieżności plików względem odcisku."""
+    katalog = katalog_zlozony(u, projekt, miejsce)
+    odcisk = czytaj_json(katalog / "odcisk.json")
+    if not isinstance(odcisk, dict):
+        return None
+    polecenie = czytaj_json(katalog / "polecenie.json")
+    zmienione = []
+    for nazwa, skrot in (odcisk.get("pliki") or {}).items():
+        if skrot_pliku(katalog / nazwa) != skrot:
+            zmienione.append(nazwa)
+    return {
+        "katalog": str(katalog), "rewizja": odcisk.get("rewizja") or None, "wersja_claude": odcisk.get("wersja_claude"),
+        "elementy": odcisk.get("elementy") or {}, "do_uzupelnienia": odcisk.get("do_uzupelnienia") or [],
+        "skroty": odcisk.get("pliki") or {}, "zmienione_pliki": zmienione,
+        "polecenie": polecenie if isinstance(polecenie, dict) else None,
+    }
+
+
+def stan_automatu(u: Ustawienia) -> dict[str, Any] | None:
+    dane = czytaj_json(u.danaco_config.magazyn / PLIK_STANU_AUTOMATU)
+    return dane if isinstance(dane, dict) else None
+
+
+def nieaktualne_zlozenie(u: Ustawienia, miejsce: dict[str, Any], zlozone: dict[str, Any] | None) -> str | None:
+    """Powód, dla którego konfiguracja złożona jest starsza niż pliki miejsca w repozytorium (zmiana niezłożona), albo `None`."""
+    if zlozone is None or not zlozone.get("rewizja"):
+        return None
+    sciezki = [f"danaco-code-cli-config/danaco-{miejsce['projekt']}/{miejsce['miejsce']}", "danaco-code-cli-config/opcje"]
+    pola = miejsce.get("pola") or {}
+    if pola.get("rodzaj"):
+        sciezki.append(f"danaco-code-cli-config/profile/{pola['rodzaj']}")
+    korzen = u.danaco_config.korzen
+    # Zmiana plików wejściowych złożenia po rewizji, z której złożono konfigurację.
+    zmiany = git(korzen, "rev-list", "--count", f"{zlozone['rewizja']}..HEAD", "--", *sciezki)
+    if zmiany is None:
+        return None
+    return f"po złożeniu konfiguracji zmieniono pliki miejsca ({zmiany.strip()} zatwierdzeń): złóż ją ponownie" if zmiany.strip() not in ("", "0") else None

@@ -8,7 +8,7 @@ import stat
 import time
 from pathlib import Path
 
-from .asystent import nazwy_kont
+from .tokeny_kont import nazwy_kont
 from .kontekst import BladZrodla, Kontekst
 from .strona import MIEJSCE_NA_STAN, NAZWA_SZABLONU
 from .ustawienia import Ustawienia

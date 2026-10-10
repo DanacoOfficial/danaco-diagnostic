@@ -1,0 +1,264 @@
+"""Porównanie stanu faktycznego uruchomienia Claude z konfiguracją miejsca: piętnaście elementów profilu, binarka i wyjątki.
+
+Stan faktyczny pochodzi z procesu (flagi, zmienne, plik polityki widziany przez proces), a oczekiwanie z konfiguracji złożonej
+miejsca (`polecenie.json`, `odcisk.json`) i z pliku miejsca. Wynik elementu: `zgodny`, `niezgodny`, `nie_dotyczy` albo
+`nieweryfikowalny` (z procesu nie da się tego ustalić — wtedy powód mówi, czym element sprawdza `danaco-code-cli`).
+"""
+
+import fnmatch
+from pathlib import PurePosixPath
+from typing import Any
+
+from .config_rozpoznanie import parsuj_flagi
+
+ELEMENTY = (
+    "instrukcja systemowa", "ustawienia i ich źródła", "tryb uprawnień", "piaskownica", "narzędzia", "serwery MCP", "hooki", "model",
+    "wysiłek", "zmienne środowiska", "katalog konfiguracji i pamięć", "polityka zarządzana", "skille i wtyczki", "podagenci i orkiestracja",
+    "konta i tokeny",
+)
+ZMIENNE_PODAGENTOW = (
+    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS", "CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS", "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH", "CLAUDE_CODE_DISABLE_WORKFLOWS",
+)
+PLIK_USTAWIEN = "ustawienia.json"
+PLIK_POLITYKI = "polityka/managed-settings.json"
+STATUSY_ALARMOWE = ("niezgodne", "poza-rejestrem")
+
+
+def _el(element: str, wynik: str, powod: str) -> dict[str, str]:
+    return {"element": element, "wynik": wynik, "powod": powod}
+
+
+def _zgodny(element: str, powod: str) -> dict[str, str]:
+    return _el(element, "zgodny", powod)
+
+
+def _niezgodny(element: str, powod: str) -> dict[str, str]:
+    return _el(element, "niezgodny", powod)
+
+
+def _nieweryfikowalny(element: str, powod: str) -> dict[str, str]:
+    return _el(element, "nieweryfikowalny", powod)
+
+
+def _nie_dotyczy(element: str, powod: str) -> dict[str, str]:
+    return _el(element, "nie_dotyczy", powod)
+
+
+def oczekiwane_flagi(polecenie: dict[str, Any]) -> dict[str, Any]:
+    return parsuj_flagi([str(polecenie.get("program") or "claude"), *[str(a) for a in polecenie.get("argumenty", [])]])
+
+
+def _porownaj(element: str, nazwa: str, oczekiwana: Any, faktyczna: Any, brak: str) -> dict[str, str]:
+    if faktyczna is None:
+        return _niezgodny(element, brak)
+    if oczekiwana != faktyczna:
+        return _niezgodny(element, f"{nazwa}: {faktyczna!r} zamiast {oczekiwana!r}")
+    return _zgodny(element, f"{nazwa}: {faktyczna}")
+
+
+def _zmienne_oczekiwane(polecenie: dict[str, Any]) -> dict[str, str]:
+    return {k: str(v) for k, v in (polecenie.get("zmienne") or {}).items() if not str(v).startswith("<")}
+
+
+def _ustawienia_nietkniete(zlozone: dict[str, Any]) -> bool | None:
+    if not zlozone.get("skroty"):
+        return None
+    return PLIK_USTAWIEN not in zlozone.get("zmienione_pliki", [])
+
+
+def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, u: dict[str, Any]) -> list[dict[str, str]]:
+    """Piętnaście elementów profilu: oczekiwanie z konfiguracji złożonej i pliku miejsca wobec uruchomienia `u`."""
+    pola = miejsce.get("pola") or {}
+    polecenie = (zlozone or {}).get("polecenie")
+    if zlozone is None or polecenie is None:
+        return [_nieweryfikowalny(e, "miejsce nie ma konfiguracji złożonej na tym serwerze") for e in ELEMENTY]
+    oczekiwane = oczekiwane_flagi(polecenie)
+    flagi = u["flagi"]
+    zmienne = u.get("zmienne") or {}
+    oczekiwane_zmienne = _zmienne_oczekiwane(polecenie)
+    wynik: dict[str, dict[str, str]] = {}
+
+    zrodlo_tresci = (pola.get("tresc") or {}).get("zrodlo", "repozytorium")
+    instrukcja = flagi.get("instrukcja")
+    nazwa = "instrukcja systemowa"
+    if instrukcja is None:
+        wynik[nazwa] = _niezgodny(nazwa, "brak własnej instrukcji systemowej: działa standardowa instrukcja Claude Code")
+    elif instrukcja["rodzaj"] == "dopisana":
+        wynik[nazwa] = _niezgodny(nazwa, "instrukcja tylko dopisana do standardowej, a miejsce zastępuje standardową")
+    elif zrodlo_tresci == "aplikacja":
+        wynik[nazwa] = _zgodny(nazwa, "instrukcją zarządza aplikacja miejsca")
+    elif instrukcja["rodzaj"] == "tekst":
+        wynik[nazwa] = _niezgodny(nazwa, "instrukcja przekazana jako tekst w wierszu polecenia, a nie z pliku miejsca")
+    else:
+        oczekiwana_sciezka = oczekiwane.get("instrukcja", {}) or {}
+        wynik[nazwa] = _porownaj(nazwa, "plik instrukcji", oczekiwana_sciezka.get("sciezka"), instrukcja["sciezka"], "")
+
+    nazwa = "ustawienia i ich źródła"
+    if flagi.get("setting_sources") != "":
+        wynik[nazwa] = _niezgodny(nazwa, 'brak --setting-sources "": silnik czyta ustawienia kont, projektu i polityki serwera')
+    else:
+        wynik[nazwa] = _porownaj(nazwa, "plik ustawień", oczekiwane.get("ustawienia"), flagi.get("ustawienia"), "brak --settings")
+
+    nazwa = "tryb uprawnień"
+    wynik[nazwa] = _porownaj(nazwa, "tryb", oczekiwane.get("tryb_uprawnien"), flagi.get("tryb_uprawnien"), "brak --permission-mode: tryb domyślny z pytaniami o zgodę")
+
+    nazwa = "piaskownica"
+    konto = pola.get("konto")
+    if konto and u["konto"] != konto:
+        wynik[nazwa] = _niezgodny(nazwa, f"proces działa na koncie {u['konto']} zamiast {konto}")
+    elif (pola.get("terytorium") or {}).get("zakres") == "projekt" and not u.get("jednostka"):
+        wynik[nazwa] = _niezgodny(nazwa, "terytorium projektu wymaga jednostki systemd, a proces działa poza jednostką")
+    else:
+        wynik[nazwa] = _zgodny(nazwa, f"konto {u['konto']}" + (f", jednostka {u['jednostka']}" if u.get("jednostka") else "") + "; właściwości jednostki sprawdza test wersji")
+
+    nazwa = "narzędzia"
+    wynik[nazwa] = _porownaj(nazwa, "narzędzia", oczekiwane.get("narzedzia"), flagi.get("narzedzia"), "brak --tools: pełny zestaw narzędzi wbudowanych")
+
+    nazwa = "serwery MCP"
+    if not flagi.get("strict_mcp"):
+        wynik[nazwa] = _niezgodny(nazwa, "brak --strict-mcp-config: silnik czyta serwery MCP spoza miejsca")
+    elif sorted(flagi.get("mcp_config", [])) != sorted(oczekiwane.get("mcp_config", [])):
+        wynik[nazwa] = _niezgodny(nazwa, f"plik MCP: {flagi.get('mcp_config')!r} zamiast {oczekiwane.get('mcp_config')!r}")
+    else:
+        wynik[nazwa] = _zgodny(nazwa, "tylko serwery miejsca (--strict-mcp-config)")
+
+    nietkniete = _ustawienia_nietkniete(zlozone)
+    for nazwa, opis in (("hooki", "hooki"), ("skille i wtyczki", "skille i wtyczki")):
+        if nietkniete is None:
+            wynik[nazwa] = _nieweryfikowalny(nazwa, "brak skrótów plików złożonych w odcisku")
+        elif nietkniete:
+            wynik[nazwa] = _zgodny(nazwa, f"{opis} wynikają z pliku ustawień zgodnego z odciskiem")
+        else:
+            wynik[nazwa] = _niezgodny(nazwa, "plik ustawień zmieniony poza składaniem")
+
+    nazwa = "model"
+    wynik[nazwa] = _porownaj(nazwa, "model", oczekiwane.get("model"), u.get("model"), "brak --model: model domyślny konta")
+
+    nazwa = "wysiłek"
+    if not pola.get("wysilek"):
+        wynik[nazwa] = _nie_dotyczy(nazwa, "wysiłek z profilu wzorcowego")
+    else:
+        wynik[nazwa] = _porownaj(nazwa, "wysiłek", oczekiwane.get("wysilek"), u.get("wysilek"), "brak --effort: wysiłek domyślny")
+
+    nazwa = "zmienne środowiska"
+    ogolne = {k: v for k, v in oczekiwane_zmienne.items() if k not in ZMIENNE_PODAGENTOW and k != "CLAUDE_CONFIG_DIR"}
+    roznice = [k for k, v in ogolne.items() if zmienne.get(k) != v]
+    if zmienne.get("DANACO_MIEJSCE") is None:
+        wynik[nazwa] = _niezgodny(nazwa, "brak zmiennej DANACO_MIEJSCE: uruchomienie nie przyznaje się do miejsca")
+    elif u["miejsce"]["sprzeczne"]:
+        wynik[nazwa] = _niezgodny(nazwa, f"zmienna DANACO_MIEJSCE ({u['miejsce']['ze_zmiennej']}) sprzeczna z plikami konfiguracji ({u['miejsce']['z_plikow']})")
+    elif roznice:
+        wynik[nazwa] = _niezgodny(nazwa, "inne wartości zmiennych: " + ", ".join(sorted(roznice)[:6]))
+    else:
+        wynik[nazwa] = _zgodny(nazwa, f"{len(ogolne)} zmiennych profilu zgodnych")
+
+    nazwa = "katalog konfiguracji i pamięć"
+    katalog = zmienne.get("CLAUDE_CONFIG_DIR")
+    if not katalog:
+        wynik[nazwa] = _niezgodny(nazwa, "brak CLAUDE_CONFIG_DIR: silnik używa katalogu ~/.claude konta")
+    elif PurePosixPath(katalog).name == ".claude" and oczekiwane_zmienne.get("CLAUDE_CONFIG_DIR") is None:
+        wynik[nazwa] = _niezgodny(nazwa, f"katalog konfiguracji konta ({katalog}) zamiast własnego katalogu miejsca")
+    else:
+        wynik[nazwa] = _zgodny(nazwa, f"własny katalog {katalog}")
+
+    nazwa = "polityka zarządzana"
+    if pola.get("polityka") == "wlasna":
+        oczekiwany_skrot = (zlozone.get("skroty") or {}).get(PLIK_POLITYKI)
+        if u.get("polityka_skrot") is None:
+            wynik[nazwa] = _niezgodny(nazwa, "proces nie widzi przesłoniętej polityki miejsca w /etc/claude-code")
+        elif oczekiwany_skrot and u["polityka_skrot"] != oczekiwany_skrot:
+            wynik[nazwa] = _niezgodny(nazwa, "polityka widziana przez proces różni się od polityki miejsca")
+        else:
+            wynik[nazwa] = _zgodny(nazwa, "proces widzi politykę miejsca")
+    else:
+        wynik[nazwa] = _nieweryfikowalny(nazwa, "obowiązuje polityka serwera; jej stan sprawdza kontrola konfiguracji serwera")
+
+    nazwa = "podagenci i orkiestracja"
+    oczekiwani_agenci = {k: v for k, v in oczekiwane_zmienne.items() if k in ZMIENNE_PODAGENTOW}
+    roznice_agentow = [k for k, v in oczekiwani_agenci.items() if zmienne.get(k) != v]
+    if not oczekiwani_agenci:
+        wynik[nazwa] = _nie_dotyczy(nazwa, "profil wzorcowy bez własnych limitów")
+    elif roznice_agentow:
+        wynik[nazwa] = _niezgodny(nazwa, "inne wartości: " + ", ".join(sorted(roznice_agentow)))
+    else:
+        wynik[nazwa] = _zgodny(nazwa, "limity podagentów zgodne")
+
+    nazwa = "konta i tokeny"
+    if not pola.get("konta"):
+        wynik[nazwa] = _nie_dotyczy(nazwa, "miejsce nie używa kont płatnika")
+    elif u.get("uwierzytelnienie") == "klucz-api":
+        wynik[nazwa] = _niezgodny(nazwa, "uruchomienie z kluczem API zamiast tokenu konta właściciela")
+    elif u.get("uwierzytelnienie") == "token-oauth":
+        wynik[nazwa] = _zgodny(nazwa, "token konta przekazany procesowi")
+    else:
+        wynik[nazwa] = _nieweryfikowalny(nazwa, "sposób uwierzytelnienia niewidoczny w środowisku procesu")
+
+    return [wynik[e] for e in ELEMENTY]
+
+
+def sprawdz_binarke(u: dict[str, Any], magazyn: str, stan: dict[str, Any] | None, polecenie: dict[str, Any] | None) -> dict[str, Any]:
+    """Czy silnik pochodzi z magazynu Code CLI i czy ma wersję przypiętą etapowi miejsca (starszy proces to uwaga, nie niezgodność)."""
+    binarka = u["binarka"]
+    wynik: dict[str, Any] = {"zgodna": binarka["rodzaj"] == "code-cli", "rodzaj": binarka["rodzaj"], "sciezka": binarka["sciezka"], "wersja": binarka["wersja"], "uwaga": None}
+    if not wynik["zgodna"]:
+        wynik["powod"] = f"silnik spoza magazynu Code CLI ({magazyn}): {binarka['sciezka']}"
+        return wynik
+    wynik["powod"] = f"silnik z magazynu Code CLI, wersja {binarka['wersja'] or 'nieznana'}"
+    etap = binarka.get("etap") or (str(polecenie["program"]).rsplit("claude-", 1)[-1] if polecenie and "claude-" in str(polecenie.get("program")) else None)
+    przypieta = ((stan or {}).get(etap) or {}).get("wersja") if etap else None
+    if przypieta and binarka["wersja"] and przypieta != binarka["wersja"]:
+        wynik["uwaga"] = f"proces działa na wersji {binarka['wersja']}, a przypięta do etapu {etap} jest {przypieta} (proces sprzed zmiany przypięcia)"
+    return wynik
+
+
+def wyjatek_dla(u: dict[str, Any], wyjatki: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Zatwierdzony wyjątek, który obejmuje uruchomienie: miejsce z wyjątkiem albo ścieżka (katalog roboczy, program, katalog konfiguracji) z wzorca."""
+    identyfikator = u["miejsce"]["id"]
+    sciezki = [s for s in (u.get("katalog_roboczy"), u["binarka"].get("sciezka"), (u.get("zmienne") or {}).get("CLAUDE_CONFIG_DIR")) if s]
+    for wyjatek in wyjatki:
+        if wyjatek.get("miejsce") and wyjatek["miejsce"] == identyfikator:
+            return wyjatek
+        # Wzorzec „/katalog/*” obejmuje też sam katalog, np. katalog roboczy równy korzeniowi projektu.
+        if any(fnmatch.fnmatchcase(s, wzorzec) or fnmatch.fnmatchcase(s.rstrip("/") + "/", wzorzec) for wzorzec in wyjatek.get("sciezki", []) for s in sciezki):
+            return wyjatek
+    return None
+
+
+def ocen_uruchomienie(
+    u: dict[str, Any], miejsca: dict[str, dict[str, Any]], wyjatki: list[dict[str, Any]], zlozone: dict[str, Any] | None,
+    magazyn: str, stan: dict[str, Any] | None, serwer: str,
+) -> dict[str, Any]:
+    """Ocena jednego uruchomienia: `status` (`zgodne`, `niezgodne`, `wyjatek`, `poza-rejestrem`, `nieoceniane`), powody, elementy i binarka."""
+    wynik: dict[str, Any] = {"status": "nieoceniane", "powody": [], "elementy": [], "binarka": None, "wyjatek": None, "miejsce": u["miejsce"]["id"]}
+    if u["kategoria"] in ("proba", "informacyjne", "podagent"):
+        wynik["powody"] = {
+            "proba": ["próba uruchamiana przez danaco-code-cli (test wersji albo miejsca)"],
+            "informacyjne": ["wywołanie bez modelu (wersja, pomoc, polecenie pomocnicze)"],
+            "podagent": ["proces podagenta: oceniany razem z uruchomieniem nadrzędnym"],
+        }[u["kategoria"]]
+        return wynik
+    wynik["binarka"] = sprawdz_binarke(u, magazyn, stan, (zlozone or {}).get("polecenie"))
+    wyjatek = wyjatek_dla(u, wyjatki)
+    if wyjatek is not None:
+        wynik.update(status="wyjatek", wyjatek=wyjatek, powody=[f"zatwierdzony wyjątek: {wyjatek['powod']} ({wyjatek['zatwierdzono']})"])
+        return wynik
+    identyfikator = u["miejsce"]["id"]
+    miejsce = miejsca.get(identyfikator) if identyfikator else None
+    if miejsce is None or miejsce.get("pola") is None:
+        powod = f"miejsce {identyfikator} nie istnieje w rejestrze" if identyfikator else "uruchomienie nie przyznaje się do żadnego miejsca z rejestru"
+        wynik.update(status="poza-rejestrem", powody=[powod])
+        if not wynik["binarka"]["zgodna"]:
+            wynik["powody"].append(wynik["binarka"]["powod"])
+        return wynik
+    pola = miejsce["pola"]
+    powody = []
+    if serwer not in pola.get("serwery", []):
+        powody.append(f"miejsce nie jest przypisane do serwera {serwer}")
+    if not wynik["binarka"]["zgodna"]:
+        powody.append(wynik["binarka"]["powod"])
+    elementy = elementy_zgodnosci(miejsce, zlozone, u)
+    wynik["elementy"] = elementy
+    powody += [f"{e['element']}: {e['powod']}" for e in elementy if e["wynik"] == "niezgodny"]
+    wynik["status"] = "niezgodne" if powody else "zgodne"
+    wynik["powody"] = powody
+    return wynik

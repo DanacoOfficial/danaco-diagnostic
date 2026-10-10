@@ -43,6 +43,23 @@ w `README.md` katalogu diagnostyki.
 | `kosz.py` | rozmiar i wiek kosza (pomiar w osobnym wątku) | admin | tak |
 | `kosz_wpisy.py` | kosz w eksploratorze: lista wpisów, rozmiary, przywracanie na miejsce źródłowe, usuwanie z kosza na stałe, kosz tylko do odczytu, jeden wpis dziennika akcji na paczkę (`wpis_dziennika_paczki`), opróżnienie całego kosza po wpisaniu słowa (`oproznij`) | admin | tak |
 | `historia_napraw.py` | historia napraw z dziennika akcji: wybór napraw, filtr akcji, serwera i wyniku, łączenie serii operacji kosza w jeden wpis (`GET /api/akcje/dziennik`) | admin | tak |
+| `tokeny_kont.py` | nazwy kont Claude właściciela (pliki tokenów w kolejności użycia), wspólne dla asystenta, samokontroli i zakładki Danaco Config | admin | tak |
+| `config_rozpoznanie.py` | rozpoznanie uruchomienia Claude z danych procesu: rodzaj binarki i wersja, flagi (także puste wartości), kategoria, miejsce z rejestru, zmienne środowiska bez sekretów | admin | tak |
+| `config_przechwytywanie.py` | niezależne wychwytywanie uruchomień Claude: zdarzenia jądra z konektora procesów (`exec`/`exit`) i przegląd `/proc` jako siatka bezpieczeństwa, tryby pracy i statystyki | admin | tak |
+| `config_uruchomienia.py` | dziennik uruchomień Claude (`data/danaco-config/uruchomienia/`, 0600): deduplikacja, scalanie z końcem procesu, retencja | admin | tak |
+| `config_rejestr.py` | rejestr miejsc Code CLI jako dane: pliki miejsc, sekcje treści, konfiguracja złożona z kontrolą skrótów, wyjątki, stan automatu, aktualność złożenia | admin | tak |
+| `config_zgodnosc.py` | porównanie uruchomienia z konfiguracją miejsca: piętnaście elementów profilu, binarka, wyjątki, status | admin | tak |
+| `config_kod.py` | okresowe przeszukiwanie kodu projektów: wywołania CLI, SDK i API, treść zaszyta w kodzie (`data/danaco-config/kod.json`) | admin | tak |
+| `config_wersje.py` | wersje Code CLI ze stanu automatu: widok, naruszenia do alarmów, akcje `wroc-wersje-code-cli` i `przypnij-wersje-code-cli` | admin | tak |
+| `config_raport.py` | raport miejsc jednego serwera (wiersze rejestru i uruchomień spoza rejestru, zgodność, naruszenia), sekcja stanu `danaco_config`, łączenie raportów serwerów | admin | tak |
+| `config_katalog.py` | katalog opcji i opis pól miejsca dla ekranu: listy wyboru z `opcje/`, profili, kont; pola nieedytowalne z powodem | admin | tak |
+| `config_zmiany.py` | sprawdzenie wartości pól wobec katalogu, nałożenie zmian na plik miejsca, zapis plików w układzie repozytorium (czysty, bez dostępu do dysku) | admin | tak |
+| `config_nakladka.py` | kandydat konfiguracji sprawdzony przez `danaco-code-cli zloz --bez-proby` w nakładce i osobnym magazynie próbnym; różnice plików złożonych | admin | tak |
+| `config_git.py` | operacje git na `danaco-config`: polecenia, blokada zapisu, kontrola stanu repozytorium, znacznik wersji miejsca | admin | tak |
+| `config_zapis.py` | odczyt miejsca do edycji, propozycja zmiany, zapis z zatwierdzeniem i złożeniem, cofnięcie, publikacja i wdrożenie na drugim serwerze | admin | tak |
+| `config_historia.py` | historia zmian miejsc z gita: autor (właściciel, agent), cofnięcia, różnice zmiany | admin | tak |
+| `config_akcje.py` | akcje `zapisz-konfiguracje-miejsca`, `cofnij-zmiane-konfiguracji`, `opublikuj-konfiguracje`, `wdroz-konfiguracje-miejsca`: walidacja celu, opis okna potwierdzenia, wykonanie | admin | tak |
+| `config_usluga.py` | zakładka Danaco Config w usłudze: wątki przechwytywania i przeszukania kodu, raport obu serwerów, punkty wejścia dla tras API | admin | tak |
 | `alarmy.py` | alarmy z progów, stanu (także macierze RAID i zdrowie dysków) i dziennika powiadomień | admin | tak |
 | `wyciszenia_alarmow.py` | wyciszenia alarmów krytycznych na czas (1 h, 4 h, 24 h, do 8:00 rano, najdłużej doba): plik w `data/`, akcje `wycisz-alarm` i `zdejmij-wyciszenie-alarmu`, pole `wyciszony` w alarmie | admin | tak |
 | `historia_alarmow.py` | historia minionych alarmów serwera (`data/historia-alarmow.json`, 30 dni, najwyżej 500) i odczyt `alarmy-historia` | admin | tak |

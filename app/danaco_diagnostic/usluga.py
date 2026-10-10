@@ -15,6 +15,7 @@ from . import stan as modul_stanu
 from .akcje import Akcje
 from .aplikacja import Aplikacja
 from .asystent import Asystent
+from .config_usluga import DanacoConfigUslugi
 from .dodawanie_serwerow import DodawanieSerwerow
 from .dziennik import dziennik
 from .kontekst import Kontekst
@@ -89,6 +90,7 @@ class Usluga:
         self.zadania_serwerow = ZadaniaSerwerow(lambda: self.ustawienia)
         self.odczyty = OdczytySerwerow(lambda: self.ustawienia)
         self.wyniki_maszyn = WynikiMaszyn(lambda: self.ustawienia)
+        self.config = DanacoConfigUslugi(lambda: self.ustawienia, self.odczyty, lambda: self.asystent.widok_stanu()["konta"])
         self.aplikacja = Aplikacja(ustawienia.katalog_aplikacji)
         self.push = PowiadomieniaPush(self.logowanie.profil, KluczeVapid(ustawienia.profil.parent / "vapid.klucz"), lambda: self.ustawienia.adres_publiczny)
         self.powiadomienia_alarmow = PowiadomieniaAlarmow(ustawienia.profil.parent / "powiadomienia-alarmow.json", self.logowanie.poczta,
@@ -278,6 +280,7 @@ class Usluga:
         self._uruchom_watek(self._petla_punktow_kopii, "punkty-kopii")
         self._uruchom_watek(self.monitor_stron.petla, "strony-sprawdzanie")
         self.odwiedziny.uruchom()
+        self.config.uruchom()
         self._czekaj_na_pierwsza_probke()
         self._uruchom_watek(self._petla_strony, "strona")
 
@@ -294,6 +297,7 @@ class Usluga:
         self.terminale.zatrzymaj()
         self.asystent.zatrzymaj()
         self.odwiedziny.zatrzymaj()
+        self.config.zatrzymaj()
         for serwer in self._serwery:
             serwer.shutdown()
             serwer.server_close()
