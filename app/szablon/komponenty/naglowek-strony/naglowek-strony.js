@@ -1,0 +1,37 @@
+import { app } from "../../wspolne/stale.js";
+import { h, ikona } from "../../wspolne/drzewo-dom.js";
+import { zapiszMiejsce } from "../../wspolne/historia-przegladarki.js";
+
+/* ---------- Pasmo nagłówka strony, statystyki, bloki ---------- */
+function okruszki(lista) {
+  if (!lista || !lista.length) return null;
+  return h("nav", { klasa: "okruszki", "aria-label": "Ścieżka", klucz: "okruszki" },
+    h("ol", null, lista.map((o, i) => h("li", { klucz: "okruszek|" + i },
+      i === lista.length - 1 ? h("span", { "aria-current": "page" }, o.tekst) : h("a", { href: o.adres }, o.tekst)))));
+}
+
+export function kartaSkrotu(wiersze, tytul) {
+  const pozycje = wiersze.filter((w) => w && w[1] !== null && w[1] !== undefined && w[1] !== "");
+  if (!pozycje.length) return null;
+  return h("aside", { klasa: "skrot", "aria-label": tytul || "W skrócie", klucz: "skrot" },
+    h("p", { klasa: "k-etykieta skrot-tytul" }, tytul || "W skrócie"),
+    h("dl", null, pozycje.map((w) => h("div", { klucz: "skrot|" + w[0], opis: w[2] || null }, h("dt", null, w[0]), h("dd", null, w[1])))));
+}
+
+export function naglowekStrony(w) {
+  const tytulKlasa = ["k-tytul-strony", w.h1Dlugi && "dlugi"];
+  const lewa = h("div", { klasa: "naglowek-strony-lewa", klucz: "pasmo|lewa" },
+    w.wroc ? h("a", {
+      klasa: "wroc", href: w.wroc.adres, klucz: "wroc",
+      onclick: (e) => { if (app.nr > 0 && w.wroc.wstecz) { e.preventDefault(); zapiszMiejsce(); history.back(); } },
+    }, ikona("strzalka-wstecz"), w.wroc.tekst) : null,
+    okruszki(w.okruszki),
+    w.kicker ? h("p", { klasa: "k-kicker", klucz: "kicker" }, w.kicker) : null,
+    h("div", { klasa: "tytul-wiersz", klucz: "tytul-wiersz" },
+      h("h1", { id: "tytul-widoku", klasa: tytulKlasa, tabindex: "-1" }, w.h1),
+      w.plakietka || null),
+    w.lead ? h("p", { klasa: "k-lead", klucz: "lead" }, w.lead) : null,
+    w.akcjePasma && w.akcjePasma.length ? h("div", { klasa: "akcje-pasma", klucz: "akcje-pasma" }, w.akcjePasma) : null);
+  return h("div", { klasa: ["naglowek-strony", w.znakWodny && "ze-znakiem"], klucz: "pasmo" },
+    h("div", { klasa: ["opakowanie", "naglowek-strony-wnetrze", w.skrot && "z-karta"], klucz: "pasmo|wnetrze" }, lewa, w.skrot || null));
+}

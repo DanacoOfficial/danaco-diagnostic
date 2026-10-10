@@ -1,0 +1,178 @@
+import { CZAS, app } from "./stale.js";
+import { pobierz, tablica } from "./formatowanie.js";
+import { id } from "./drzewo-dom.js";
+import { sprawdzWersjeProgramu } from "../komponenty/nowa-wersja/nowa-wersja.js";
+import { zaproponujPowiadomienia } from "../komponenty/propozycja-powiadomien/propozycja-powiadomien.js";
+import { odswiezWidok } from "./rysowanie-widoku.js";
+import { rysujStopke } from "../komponenty/stopka/stopka.js";
+import { KOMUNIKATY_BLEDOW } from "../komponenty/okno-naprawy/okno-naprawy.js";
+import { rysujLogowanie, uzyjBiletu, wylogujLokalnie } from "../komponenty/logowanie/logowanie.js";
+import { rysujPolaczenie } from "../komponenty/stan-polaczenia/stan-polaczenia.js";
+import { rysujBaner } from "../komponenty/baner/baner.js";
+
+/* ---------- Komunikacja z usługą diagnostyki ---------- */
+export function naglowkiZadania(o) {
+  const naglowki = {};
+  if (o.cialo) naglowki["Content-Type"] = "application/json";
+  const sesja = o.sesja === undefined ? app.sesja : o.sesja;
+  if (sesja) naglowki.Authorization = "Bearer " + sesja;
+  return naglowki;
+}
+
+export async function zadanieJson(adres, sciezka, opcje) {
+  const o = opcje || {};
+  const kontroler = new AbortController();
+  const zegar = setTimeout(() => kontroler.abort(), o.limit || CZAS.limitStan);
+  try {
+    const odp = await fetch(adres + sciezka, {
+      method: o.metoda || "GET",
+      headers: naglowkiZadania(o),
+      body: o.cialo ? JSON.stringify(o.cialo) : undefined,
+      cache: "no-store",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      signal: kontroler.signal,
+    });
+    const tekst = await odp.text();
+    let dane = null;
+    try { dane = JSON.parse(tekst); } catch (_) { dane = null; }
+    return { status: odp.status, dane, siec: true, przerwane: false };
+  } catch (blad) {
+    return { status: 0, dane: null, siec: false, przerwane: blad && blad.name === "AbortError" };
+  } finally {
+    clearTimeout(zegar);
+  }
+}
+
+export function normalizujAdres(a) {
+  if (typeof a !== "string") return null;
+  const t = a.trim().replace(/\/+$/, "");
+  return /^https?:\/\/[^\s/]+$/i.test(t) ? t : null;
+}
+
+function adresyDoSprawdzenia() {
+  const lista = [];
+  if (location.protocol === "http:" || location.protocol === "https:") lista.push(location.origin);
+  // Strona z adresu HTTPS łączy się tylko ze swoim adresem: przeglądarka i tak blokuje adresy http w sieci prywatnej.
+  if (location.protocol === "https:") return [location.origin];
+  const zrodlo = app.stan || app.stanZPliku;
+  for (const a of tablica(zrodlo && zrodlo.adresy_strony)) lista.push(a);
+  const widziane = new Set();
+  const wynik = [];
+  for (const a of lista) {
+    const n = normalizujAdres(a);
+    if (n && !widziane.has(n)) { widziane.add(n); wynik.push(n); }
+  }
+  return wynik;
+}
+
+async function sprawdzAdres(adres) {
+  const start = performance.now();
+  const r = await zadanieJson(adres, "/api/zdrowie", { limit: CZAS.limitZdrowie });
+  const dobry = r.status === 200 && r.dane && r.dane.ok === true && Number.isFinite(r.dane.wersja_kontraktu);
+  let powod = null;
+  if (!dobry) powod = r.siec ? "odpowiada, ale nie jest usługą diagnostyki" : (r.przerwane ? "nie odpowiedział na czas" : "nie odpowiada");
+  return { adres, ok: dobry, serwer: dobry ? r.dane.serwer : null, opoznienie: Math.round(performance.now() - start), powod };
+}
+
+function przejdzDoBraku(powod) {
+  const pierwszy = app.tryb !== "brak-polaczenia";
+  app.tryb = "brak-polaczenia";
+  app.adres = null;
+  app.serwerUslugi = null;
+  app.bladPolaczenia = powod || null;
+  if (pierwszy || !app.stan) odswiezWidok(); else { rysujPolaczenie(); rysujBaner(); rysujStopke(); }
+}
+
+async function polacz() {
+  const adresy = adresyDoSprawdzenia();
+  if (!adresy.length) { przejdzDoBraku("Strona nie zna żadnego adresu usługi diagnostyki."); return false; }
+  const wyniki = await Promise.all(adresy.map(sprawdzAdres));
+  app.adresySprawdzone = wyniki;
+  const dobre = wyniki.filter((w) => w.ok);
+  if (!dobre.length) { przejdzDoBraku(null); return false; }
+  const akcyjny = pobierz(app.stan || app.stanZPliku, "serwer_akcji");
+  const wybrany = dobre.find((w) => w.serwer === akcyjny) || dobre[0];
+  app.adres = wybrany.adres;
+  app.serwerUslugi = wybrany.serwer;
+  if (!app.sesja) {
+    if (app.tryb === "ladowanie") app.tryb = "brak-polaczenia";
+    if (app.biletResetu) uzyjBiletu(); else rysujLogowanie();
+    return false;
+  }
+  return pobierzStan();
+}
+
+async function pobierzStan() {
+  if (!app.adres) return polacz();
+  const r = await zadanieJson(app.adres, "/api/stan", { limit: CZAS.limitStan });
+  if (r.status === 200 && r.dane && typeof r.dane === "object" && r.dane.serwery && typeof r.dane.serwery === "object") {
+    app.stan = r.dane;
+    app.tryb = "na-zywo";
+    app.nieudane = 0;
+    app.bladPolaczenia = null;
+    app.zrodloStanu = "usluga";
+    odswiezWidok();
+    return true;
+  }
+  if (r.siec && r.dane && (r.dane.kod === "sesja-wygasla" || r.dane.kod === "zrodlo-niedozwolone")) {
+    wylogujLokalnie(r.dane.kod === "sesja-wygasla" ? KOMUNIKATY_BLEDOW["sesja-wygasla"] : r.dane.komunikat);
+    return false;
+  }
+  app.nieudane += 1;
+  if (app.nieudane < CZAS.nieudaneDoUtraty) return false;
+  if (r.siec) {
+    app.tryb = "blad";
+    app.bladPolaczenia = "Usługa diagnostyki odpowiedziała, ale strona nie rozumie jej odpowiedzi.";
+    odswiezWidok();
+    return false;
+  }
+  app.nieudane = 0;
+  przejdzDoBraku(null);
+  return false;
+}
+
+function odstepCyklu() {
+  if (document.hidden) return CZAS.ukryta;
+  if (app.tryb === "na-zywo") return CZAS.odswiezanie;
+  if (app.tryb === "ladowanie") return 1500;
+  if (app.tryb === "blad") return CZAS.odswiezanie;
+  return CZAS.ponowienie;
+}
+
+function zaplanujCykl(opoznienie) {
+  clearTimeout(app.petla);
+  app.petla = setTimeout(cykl, opoznienie);
+}
+
+export async function cykl() {
+  if (app.cyklTrwa) return;
+  app.cyklTrwa = true;
+  try {
+    if (app.sesja && (app.tryb === "na-zywo" || (app.tryb === "blad" && app.adres))) await pobierzStan();
+    else await polacz();
+    if (!app.sesja) rysujLogowanie();
+    sprawdzWersjeProgramu(false);
+    zaproponujPowiadomienia();
+  } finally {
+    app.cyklTrwa = false;
+    zaplanujCykl(odstepCyklu());
+  }
+}
+
+export function cyklTeraz() {
+  clearTimeout(app.petla);
+  return cykl();
+}
+
+/* ---------- Uruchomienie ---------- */
+export function wczytajStanPoczatkowy() {
+  const el = id("stan-poczatkowy");
+  if (!el) return null;
+  try {
+    const dane = JSON.parse(el.textContent);
+    return dane && typeof dane === "object" && dane.serwery && typeof dane.serwery === "object" ? dane : null;
+  } catch (_) {
+    return null;
+  }
+}

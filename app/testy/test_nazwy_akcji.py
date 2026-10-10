@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 
 from danaco_diagnostic import akcje, aktualizacje, serwer
+from danaco_diagnostic.skladanie_interfejsu import zloz_szablon
 
 KATALOG_PAKIETU = Path(akcje.__file__).resolve().parent
 SZABLON = KATALOG_PAKIETU.parent / "szablon" / "index.html"
@@ -37,7 +38,7 @@ AKCJE_Z_NAZWAMI_W_KOMPONENCIE = frozenset({
 
 
 def nazwy_na_stronie() -> set[str]:
-    tekst = SZABLON.read_text(encoding="utf-8")
+    tekst = zloz_szablon(SZABLON)
     poczatek = tekst.index("const NAZWY_AKCJI = {")
     blok = tekst[poczatek:tekst.index("\n};", poczatek)]
     return set(re.findall(rf'"({NAZWA})":', blok))

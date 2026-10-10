@@ -16,6 +16,7 @@ from danaco_diagnostic.kontekst import iso, unix_z_iso
 from danaco_diagnostic.poczta import Poczta
 from danaco_diagnostic.powiadomienia_alarmow import PowiadomieniaAlarmow
 from danaco_diagnostic.sasiedzi import StanSasiada
+from danaco_diagnostic.skladanie_interfejsu import zloz_szablon
 from danaco_diagnostic.ustawienia import Poczta as UstawieniaPoczty
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -216,7 +217,7 @@ class TestAkcjiWyciszania(PodstawaAkcji):
     def test_pomoc_strony_podaje_to_samo_ryzyko_co_okno_wyciszenia(self) -> None:
         self.zbierz(stan_z_pelnym_dyskiem())
         ryzyko = self.przygotuj(wyciszenia_alarmow.WYCISZ, {"alarm": ID_DYSKU, "na": "1h"})["ryzyko"]
-        szablon = (Path(__file__).resolve().parents[1] / "szablon" / "index.html").read_text(encoding="utf-8")
+        szablon = zloz_szablon(Path(__file__).resolve().parents[1] / "szablon" / "index.html")
         pomoc = re.search(r'naprawa\("Wycisz alarm", "[^"]*", "([a-z]+)"', szablon)
         self.assertIsNotNone(pomoc)
         self.assertEqual(pomoc.group(1), ryzyko)

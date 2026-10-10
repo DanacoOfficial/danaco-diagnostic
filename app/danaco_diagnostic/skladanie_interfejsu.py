@@ -1,0 +1,140 @@
+"""Składanie interfejsu z komponentów w jedną stronę.
+
+Punkt montowania `szablon/index.html` zawiera wyłącznie wpisy montujące: arkusze (`<link rel="stylesheet">`), moduły ES
+(`<script type="module" src>`) i kontenery komponentów (`data-komponent`). Strona musi działać jako pojedynczy plik (otwarty z dysku,
+z osadzonym stanem i skrótami w polityce treści), a przeglądarka nie wczytuje modułów ES z adresów `file://`, więc moduły składa się
+tu w jeden skrypt w kolejności wczytywania, jaką wyznacza specyfikacja ES: przejście w głąb po importach, wpisy w kolejności
+z `index.html`. Pliki modułów są zwykłymi modułami ES (importy i eksporty), więc działają też wczytane wprost przez przeglądarkę.
+"""
+
+import re
+from pathlib import Path
+
+WZORZEC_ARKUSZA = re.compile(r'[ \t]*<link rel="stylesheet" href="([^"]+)">[ \t]*\n?')
+WZORZEC_MODULU = re.compile(r'[ \t]*<script type="module" src="([^"]+)"></script>[ \t]*\n?')
+WZORZEC_KONTENERA = re.compile(r'<(?P<znacznik>[a-z][a-z0-9]*)(?P<atrybuty>(?:\s[^<>]*?)?\sdata-komponent="(?P<nazwa>[a-z0-9-]+)"[^<>]*)></(?P=znacznik)>')
+WZORZEC_IMPORTU = re.compile(r'^import\s+(?:\{[^}]*\}\s+from\s+)?"([^"]+)";[ \t]*\n?', re.MULTILINE)
+WZORZEC_EKSPORTU = re.compile(r"^export\s+(?=(?:async\s+)?(?:function|const|let|class)\b)", re.MULTILINE)
+WZORZEC_POZOSTALOSCI = re.compile(r"^(?:import|export)\b", re.MULTILINE)
+WZORZEC_STANU = re.compile(r'<script id="stan-poczatkowy" type="application/json">')
+ZNACZNIK_STANU = '<script id="stan-poczatkowy" type="application/json">null</script>\n'
+KATALOG_KOMPONENTOW = "komponenty"
+PLIKI_INTERFEJSU = {".html", ".css", ".js"}
+KATALOGI_POZA_INTERFEJSEM = {"edytor", "terminal", "aplikacja", "zasoby"}
+
+_pamiec: dict[Path, tuple[tuple[tuple[str, int, int], ...], str]] = {}
+
+
+def _wewnatrz(korzen: Path, sciezka: Path) -> Path:
+    rozwiazana = sciezka.resolve()
+    if not rozwiazana.is_relative_to(korzen):
+        raise ValueError(f"Szablon strony jest uszkodzony: ścieżka {sciezka} wychodzi poza katalog szablonu.")
+    return rozwiazana
+
+
+def _czytaj(korzen: Path, sciezka: Path) -> str:
+    rozwiazana = _wewnatrz(korzen, sciezka)
+    try:
+        return rozwiazana.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise ValueError(f"Szablon strony jest uszkodzony: brak pliku {rozwiazana.relative_to(korzen)}.") from None
+
+
+def zloz_modul_es(korzen: Path, wejscia: list[Path]) -> str:
+    """Treść modułów ES złożona w jeden skrypt: moduły w kolejności wczytywania, bez importów i słów `export`."""
+    zlozone: list[str] = []
+    stan: dict[Path, str] = {}
+
+    def odwiedz(plik: Path) -> None:
+        plik = _wewnatrz(korzen, plik)
+        if plik in stan:
+            return
+        stan[plik] = "w toku"
+        tekst = _czytaj(korzen, plik)
+        for import_ in WZORZEC_IMPORTU.finditer(tekst):
+            odwiedz(plik.parent / import_.group(1))
+        tekst = WZORZEC_EKSPORTU.sub("", WZORZEC_IMPORTU.sub("", tekst))
+        reszta = WZORZEC_POZOSTALOSCI.search(tekst)
+        if reszta:
+            wiersz = tekst.count("\n", 0, reszta.start()) + 1
+            raise ValueError(f"Szablon strony jest uszkodzony: nieobsługiwany import lub eksport w {plik.relative_to(korzen)}, wiersz {wiersz}.")
+        stan[plik] = "gotowy"
+        zlozone.append(tekst.strip("\n"))
+
+    for wejscie in wejscia:
+        odwiedz(wejscie)
+    return "\n\n".join(zlozone)
+
+
+def _fragment_komponentu(korzen: Path, nazwa: str) -> str | None:
+    plik = korzen / KATALOG_KOMPONENTOW / nazwa / f"{nazwa}.html"
+    return _czytaj(korzen, plik).rstrip("\n") if plik.is_file() else None
+
+
+def _wypelnij_kontenery(tekst: str, korzen: Path) -> str:
+    """Wstawia do każdego kontenera `data-komponent` stałe znaczniki komponentu z `komponenty/<nazwa>/<nazwa>.html`."""
+    def zamien(m: re.Match) -> str:
+        fragment = _fragment_komponentu(korzen, m.group("nazwa"))
+        if fragment is None:
+            return m.group(0)
+        return f"<{m.group('znacznik')}{m.group('atrybuty')}>{fragment}</{m.group('znacznik')}>"
+    return WZORZEC_KONTENERA.sub(zamien, tekst)
+
+
+def _zloz(index: Path) -> str:
+    korzen = index.parent.resolve()
+    tekst = index.read_text(encoding="utf-8")
+    arkusze = WZORZEC_ARKUSZA.findall(tekst)
+    moduly = WZORZEC_MODULU.findall(tekst)
+    if not arkusze and not moduly and "data-komponent=" not in tekst:
+        return tekst
+    if arkusze:
+        css = "\n".join(_czytaj(korzen, korzen / a).strip("\n") for a in arkusze)
+        pierwszy = True
+
+        def styl(m: re.Match) -> str:
+            nonlocal pierwszy
+            if not pierwszy:
+                return ""
+            pierwszy = False
+            return f"<style>\n{css}\n</style>\n"
+        tekst = WZORZEC_ARKUSZA.sub(styl, tekst)
+    if moduly:
+        program = zloz_modul_es(korzen, [korzen / m for m in moduly])
+        skrypt = f'<script id="program">\n(function () {{\n"use strict";\n\n{program}\n}})();\n</script>\n'
+        if not WZORZEC_STANU.search(tekst):
+            skrypt = ZNACZNIK_STANU + skrypt
+        pierwszy = True
+
+        def modul(m: re.Match) -> str:
+            nonlocal pierwszy
+            if not pierwszy:
+                return ""
+            pierwszy = False
+            return skrypt
+        tekst = WZORZEC_MODULU.sub(modul, tekst)
+    return _wypelnij_kontenery(tekst, korzen)
+
+
+def _odciski(korzen: Path) -> tuple[tuple[str, int, int], ...]:
+    """Rozmiar i czas zmiany każdego pliku interfejsu (poza dołączanymi gotowymi pakietami i zasobami)."""
+    wynik = []
+    for plik in korzen.rglob("*"):
+        if plik.suffix in PLIKI_INTERFEJSU and plik.relative_to(korzen).parts[0] not in KATALOGI_POZA_INTERFEJSEM:
+            opis = plik.stat()
+            wynik.append((str(plik), opis.st_size, opis.st_mtime_ns))
+    return tuple(sorted(wynik))
+
+
+def zloz_szablon(index: Path | str) -> str:
+    """Treść szablonu strony po złożeniu komponentów; szablon bez wpisów montujących wraca bez zmian.
+
+    Wynik zależy od wszystkich plików interfejsu, więc jest pamiętany do zmiany któregoś z nich."""
+    index = Path(index)
+    odciski = _odciski(index.parent.resolve())
+    wpis = _pamiec.get(index)
+    if wpis is not None and wpis[0] == odciski:
+        return wpis[1]
+    wynik = _zloz(index)
+    _pamiec[index] = (odciski, wynik)
+    return wynik

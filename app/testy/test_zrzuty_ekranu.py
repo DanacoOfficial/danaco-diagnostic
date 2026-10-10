@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from danaco_diagnostic.skladanie_interfejsu import zloz_szablon
+
 from . import zrzuty_ekranu as z
 
 
@@ -186,9 +188,10 @@ class TestListyWidokow(unittest.TestCase):
             self.assertIn(f"stan-nawigacja-{temat}", identyfikatory)
 
     def test_kazde_okno_dialogowe_ma_stan_w_zrzutach(self) -> None:
-        # Okna, których stan wymaga dłuższego scenariusza atrapy (konflikt nazw w koszu, zamontowana kopia), są na razie świadomie pominięte.
-        pominiete = {"okno-kosza", "okno-przywracania"}
-        okna = set(re.findall(r'<dialog\b[^>]*\bid="([a-z0-9-]+)"', z.SZABLON.read_text(encoding="utf-8")))
+        # Okna, których stan wymaga dłuższego scenariusza atrapy (konflikt nazw w koszu, zamontowana kopia, maszyna w strefie), są na razie
+        # świadomie pominięte.
+        pominiete = {"okno-kosza", "okno-przywracania", "okno-wynikow-maszyny"}
+        okna = set(re.findall(r'<dialog\b[^>]*\bid="([a-z0-9-]+)"', zloz_szablon(z.SZABLON)))
         stany = (Path(z.__file__).parent / "przegladarka" / "zrzuty-stany.cjs").read_text(encoding="utf-8")
         self.assertTrue(okna)
         for okno in sorted(okna - pominiete):

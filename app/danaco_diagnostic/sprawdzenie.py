@@ -12,6 +12,7 @@ from .asystent_miejsce import BladMiejsca
 from .asystent_miejsce import wczytaj as wczytaj_polecenie_miejsca
 from .tokeny_kont import nazwy_kont
 from .kontekst import BladZrodla, Kontekst
+from .skladanie_interfejsu import zloz_szablon
 from .strona import MIEJSCE_NA_STAN, NAZWA_SZABLONU
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import Uwierzytelnianie
@@ -91,9 +92,9 @@ def sprawdz_instalacje(ust: Ustawienia) -> list[tuple[str, str]]:
             wyniki.append(("OK", f"Pliki w {nazwa}/ należą do roota i nie są zapisywalne dla innych."))
     szablon = ust.katalog_aplikacji / NAZWA_SZABLONU
     try:
-        liczba = len(MIEJSCE_NA_STAN.findall(szablon.read_text(encoding="utf-8")))
+        liczba = len(MIEJSCE_NA_STAN.findall(zloz_szablon(szablon)))
         wyniki.append(("OK", "Szablon strony ma miejsce na stan.") if liczba == 1 else ("BŁĄD", f"Szablon strony ma {liczba} miejsc na stan (powinno być jedno)."))
-    except OSError:
+    except (OSError, ValueError):
         wyniki.append(("BŁĄD", f"Brak szablonu strony ({szablon})."))
     wyniki.append(_skrypt_pomiaru(ust))
     strona = ust.wyjscie / "index.html"

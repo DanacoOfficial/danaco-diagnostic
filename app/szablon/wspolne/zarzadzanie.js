@@ -1,0 +1,93 @@
+import { app } from "./stale.js";
+import { h, ikona } from "./drzewo-dom.js";
+import { OPISY } from "./opisy.js";
+import { komunikat, pustyKomunikat } from "../komponenty/komunikat/komunikat.js";
+import { dziennikKontenera, pobierzDziennikKontenera, pobierzMontowania } from "../komponenty/kontenery/kontenery.js";
+import { KONTEKSTY_ZARZADZANIA, ODCZYTY_OBSZAROW, ODCZYTY_PIERWSZE } from "./rejestry-zarzadzania.js";
+import { zapytaniePlikow } from "../komponenty/eksplorator/eksplorator.js";
+import { odswiezWidok } from "./rysowanie-widoku.js";
+
+/* ---------- Zarządzanie serwerem: wspólne ---------- */
+const ODSWIEZANIE_ZARZADZANIA_MS = 60000;
+
+export const LIMIT_ZARZADZANIA_MS = 100000;
+
+export function wpisZarzadzania(klucz) {
+  if (!app.zarzadzanie[klucz]) app.zarzadzanie[klucz] = { dane: null, blad: null, trwa: false, pobrano: 0 };
+  return app.zarzadzanie[klucz];
+}
+
+export function formularzZarzadzania(klucz, poczatkowy) {
+  if (!app.formularze[klucz]) app.formularze[klucz] = Object.assign({}, poczatkowy);
+  return app.formularze[klucz];
+}
+
+export async function pobierzOdczytZarzadzania(serwer, odczyt, parametry, klucz) {
+  const w = wpisZarzadzania(klucz);
+  if (w.trwa) return w;
+  w.trwa = true;
+  const r = await zapytaniePlikow("/api/zarzadzanie/odczyt", { serwer, odczyt, parametry: parametry || {} }, LIMIT_ZARZADZANIA_MS);
+  w.trwa = false;
+  w.pobrano = Date.now();
+  if (r.ok) { w.dane = r.dane; w.blad = null; } else w.blad = r.blad || "Nie udało się pobrać danych z serwera.";
+  odswiezWidok();
+  return w;
+}
+
+export function pobierzObszarZarzadzania(t, wymus) {
+  if (!t || !app.sesja || app.tryb !== "na-zywo" || !app.adres) return;
+  if (t.widok === "kontener") {
+    if (dziennikKontenera(t.serwer, t.id).w.pobrano === 0) pobierzDziennikKontenera(t.serwer, t.id);
+    const montowania = wpisZarzadzania(t.serwer + "|kontenery-montowania");
+    if (montowania.pobrano === 0 && !montowania.trwa) pobierzMontowania(t.serwer);
+    return;
+  }
+  if (t.widok !== "obszar") return;
+  const odczyt = ODCZYTY_OBSZAROW[t.obszar];
+  if (odczyt) {
+    const klucz = t.serwer + "|" + odczyt;
+    const w = wpisZarzadzania(klucz);
+    if (!w.trwa && (wymus || Date.now() - w.pobrano >= ODSWIEZANIE_ZARZADZANIA_MS)) pobierzOdczytZarzadzania(t.serwer, odczyt, {}, klucz);
+    return;
+  }
+  const poczatkowy = ODCZYTY_PIERWSZE[t.obszar];
+  if (poczatkowy && wpisZarzadzania(t.serwer + "|" + t.obszar).pobrano === 0 && !wpisZarzadzania(t.serwer + "|" + t.obszar).trwa) poczatkowy(t.serwer);
+}
+
+export function wstepZarzadzania(ctx, odczyt, teksty) {
+  const w = wpisZarzadzania(ctx.nazwa + "|" + odczyt);
+  if (app.tryb !== "na-zywo") return { w, wstep: pustyKomunikat(teksty.bezPolaczenia, "info") };
+  if (!w.dane) {
+    const ponow = h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => { if (teksty.ponow) teksty.ponow(); else pobierzObszarZarzadzania(app.trasa, true); odswiezWidok(); } }, "Spróbuj ponownie");
+    return { w, wstep: w.blad ? komunikat("uwaga", w.blad, ponow) : h("p", { klasa: "ladowanie", rola: "status", klucz: "zarz|ladowanie|" + odczyt }, h("span", { klasa: "kreci" }), teksty.ladowanie) };
+  }
+  return { w, wstep: w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.") : null };
+}
+
+export function kontekstZarzadzania(akcja, serwer, cel, kicker, fakty) {
+  return Object.assign({ serwer, akcja, cel: cel || {}, kicker, tytulSukcesu: "Gotowe", tytulBledu: "Nie wykonano", fakty: fakty || [["Serwer", serwer]], ostrzezenia: [] }, KONTEKSTY_ZARZADZANIA[akcja]);
+}
+
+export function poleTekstowe(o) {
+  const idPola = "zarz-" + o.klucz.replace(/[^a-z0-9-]/gi, "-");
+  return h("div", { klasa: "pole", klucz: "zarz|pole|" + o.klucz },
+    h("label", { for: idPola }, o.etykieta),
+    h("input", {
+      id: idPola, type: o.typ || "text", list: o.lista || null, klucz: "zarz|wejscie|" + o.klucz, wartosc: o.wartosc, autocomplete: "off", autocapitalize: "off", spellcheck: "false",
+      inputmode: o.tryb || null, "aria-describedby": o.podpowiedz ? idPola + "-opis" : null, opis: o.opis, maxlength: o.maks || null,
+      oninput: (e) => o.zmiana(e.target.value),
+    }),
+    o.podpowiedz ? h("p", { klasa: "podpowiedz", id: idPola + "-opis" }, o.podpowiedz) : null);
+}
+
+export function poleWyboru(o) {
+  const idPola = "zarz-" + o.klucz.replace(/[^a-z0-9-]/gi, "-");
+  return h("div", { klasa: "pole", klucz: "zarz|pole|" + o.klucz },
+    h("label", { for: idPola }, o.etykieta),
+    h("select", { id: idPola, klucz: "zarz|wybor|" + o.klucz, opis: o.opis, onchange: (e) => o.zmiana(e.target.value) },
+      o.opcje.map(([wartosc, tekst]) => h("option", { value: wartosc, selected: wartosc === o.wartosc ? true : null, klucz: "zarz|opcja|" + o.klucz + "|" + wartosc }, tekst))));
+}
+
+export function blokadaWKomorceZarzadzania(klucz, etykieta, powod) {
+  return h("span", { klasa: "blokada", klucz, opis: "Niedostępne: " + powod }, ikona("blokada"), h("span", null, etykieta), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
+}

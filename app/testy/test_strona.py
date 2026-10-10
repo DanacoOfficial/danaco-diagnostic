@@ -11,6 +11,7 @@ from pathlib import Path
 
 from danaco_diagnostic import strona
 from danaco_diagnostic import wersja_programu
+from danaco_diagnostic.skladanie_interfejsu import zloz_szablon
 from danaco_diagnostic.strona import MIEJSCE_NA_STAN, ZNACZNIK_WERSJI, Strona, osadz_json, wstaw_zasoby, wygeneruj, zbuduj_polityke
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
@@ -33,7 +34,7 @@ STAN_PROBNY = {
 
 
 def _szablon_z_wersja(wersja: str | None = None) -> str:
-    tekst = wstaw_zasoby(SZABLON.read_text(encoding="utf-8"), ZASOBY)
+    tekst = wstaw_zasoby(zloz_szablon(SZABLON), ZASOBY)
     return tekst.replace(ZNACZNIK_WERSJI, wersja_programu() if wersja is None else wersja)
 
 
@@ -114,7 +115,7 @@ class TestGenerowania(unittest.TestCase):
         self.assertNotIn("unsafe-eval", polityka)
 
     def test_filtr_odpowiedzi_terminala_usuwa_odpowiedzi_i_zdarzenia_fokusu_a_zostawia_klawisze(self) -> None:
-        tekst = SZABLON.read_text(encoding="utf-8")
+        tekst = zloz_szablon(SZABLON)
         wzorzec = re.search(r"const TERMINAL_ODPOWIEDZI = /(.*)/g;", tekst).group(1)
         regex = re.compile(wzorzec)
         odpowiedzi = ["\x1b[I", "\x1b[O", "\x1b[?1;2c", "\x1b[>0;276;0c", "\x1b[12;5R", "\x1b[0n", "\x1b[?2026;2$y", "\x1b]11;rgb:1818/1818/1818\x07", "\x1bP1$r0m\x1b\\"]
@@ -135,7 +136,7 @@ class TestGenerowania(unittest.TestCase):
     def test_bez_pakietow_edytora_i_terminala_polityka_ma_tylko_skrot_programu(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             szablon = Path(tmp) / "index.html"
-            szablon.write_text(SZABLON.read_text(encoding="utf-8"), encoding="utf-8")
+            szablon.write_text(zloz_szablon(SZABLON), encoding="utf-8")
             shutil.copytree(ZASOBY, Path(tmp) / "zasoby")
             polityka = re.search(r'id="polityka-tresci" content="([^"]*)"', wygeneruj(STAN_PROBNY, szablon)).group(1)
         self.assertEqual(re.search(r"script-src ([^;]*)", polityka).group(1).split(" ")[1:], ["blob:"])
@@ -163,7 +164,7 @@ class TestGenerowania(unittest.TestCase):
         for nazwa, naprawa in naprawy.items():
             with self.subTest(uszkodzenie=nazwa), tempfile.TemporaryDirectory() as tmp:
                 plik = Path(tmp) / "szablon.html"
-                plik.write_text(naprawa(SZABLON.read_text(encoding="utf-8")), encoding="utf-8")
+                plik.write_text(naprawa(zloz_szablon(SZABLON)), encoding="utf-8")
                 with self.assertRaises(ValueError):
                     wygeneruj(STAN_PROBNY, plik)
 
@@ -174,7 +175,7 @@ class TestGenerowania(unittest.TestCase):
         self.assertIn('src="data:image/png;base64,', html)
 
     def test_kazdy_zasob_szablonu_istnieje_i_ma_licencje(self) -> None:
-        uzyte = set(re.findall(r"zasob:([a-z0-9-]+\.(?:woff2|png))", SZABLON.read_text(encoding="utf-8")))
+        uzyte = set(re.findall(r"zasob:([a-z0-9-]+\.(?:woff2|png))", zloz_szablon(SZABLON)))
         self.assertGreaterEqual(len(uzyte), 9)
         for nazwa in uzyte:
             with self.subTest(zasob=nazwa):
@@ -188,7 +189,7 @@ class TestGenerowania(unittest.TestCase):
                 self.assertIn(plik.name, wykaz)
 
     def test_naprawy_po_zalogowaniu_nie_wymagaja_hasla(self) -> None:
-        tekst = SZABLON.read_text(encoding="utf-8")
+        tekst = zloz_szablon(SZABLON)
         for zdanie in ("Wymaga hasła", "wymaga hasła i potwierdzenia", "po podaniu hasła", "Hasło nie zostanie wysłane"):
             with self.subTest(zdanie=zdanie):
                 self.assertNotIn(zdanie, tekst)
@@ -196,7 +197,7 @@ class TestGenerowania(unittest.TestCase):
     def test_brak_zasobu_zglasza_blad(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             plik = Path(tmp) / "index.html"
-            plik.write_text(SZABLON.read_text(encoding="utf-8"), encoding="utf-8")
+            plik.write_text(zloz_szablon(SZABLON), encoding="utf-8")
             shutil.copytree(ZASOBY, Path(tmp) / "zasoby")
             (Path(tmp) / "zasoby" / "manrope-variable-latin.woff2").unlink()
             with self.assertRaisesRegex(ValueError, "brak zasobu manrope-variable-latin.woff2"):
@@ -207,7 +208,7 @@ class TestGenerowania(unittest.TestCase):
         self.assertLess(len(html.encode("utf-8")), LIMIT_ROZMIARU_B)
 
     def test_w_szablonie_jest_jedno_miejsce_na_stan_z_pustym_poczatkiem(self) -> None:
-        szablon = SZABLON.read_text(encoding="utf-8")
+        szablon = zloz_szablon(SZABLON)
         znalezione = MIEJSCE_NA_STAN.findall(szablon)
         self.assertEqual(len(znalezione), 1)
         self.assertEqual(znalezione[0][1], "null")
@@ -217,7 +218,7 @@ class TestZapisuStrony(PrzypadekZKatalogiem):
     def przygotuj(self) -> Strona:
         ustawienia = ustawienia_probne(self.katalog)
         (ustawienia.katalog_aplikacji / "szablon").mkdir(parents=True)
-        shutil.copy(SZABLON, ustawienia.katalog_aplikacji / strona.NAZWA_SZABLONU)
+        (ustawienia.katalog_aplikacji / strona.NAZWA_SZABLONU).write_text(zloz_szablon(SZABLON), encoding="utf-8")
         shutil.copytree(ZASOBY, ustawienia.katalog_aplikacji / "szablon" / "zasoby")
         ustawienia.wyjscie.mkdir(parents=True, exist_ok=True)
         return Strona(ustawienia)
@@ -266,7 +267,7 @@ class TestZapisuStrony(PrzypadekZKatalogiem):
 class TestSzablonuStrony(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.tekst = SZABLON.read_text(encoding="utf-8")
+        cls.tekst = zloz_szablon(SZABLON)
         cls.skrypt = re.search(r'<script id="program">(.*?)</script>', cls.tekst, re.S).group(1)
 
     def test_brak_zasobow_zewnetrznych(self) -> None:
