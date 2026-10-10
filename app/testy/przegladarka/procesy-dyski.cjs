@@ -307,6 +307,8 @@ async function scenariuszMacierzy(przegladarka) {
   const zdegradowana = await tekst(blok.locator("#tabela-macierze tbody tr", { hasText: "md1" }));
   wynik("macierze: zdegradowana macierz z liczbą dysków i postępem odbudowy", /Zdegradowana/.test(zdegradowana) && /działa 1 z 2 dysków/.test(zdegradowana) && /odbudowa 8,4%/.test(zdegradowana), zdegradowana);
   wynik("macierze: uszkodzony dysk członka jest opisany", /nvme1n1p1 \(uszkodzony\)/.test(zdegradowana), zdegradowana);
+  const znacznik = blok.locator("#tabela-macierze .dyski-zdrowie-znacznik", { hasText: "(uszkodzony)" });
+  wynik("macierze: znacznik „(uszkodzony)” nie łamie się w środku", (await znacznik.count()) === 1 && (await znacznik.evaluate((el) => getComputedStyle(el).whiteSpace)) === "nowrap");
   const krytyczny = await tekst(blok.locator("#tabela-zdrowie-dyskow tbody tr", { hasText: "/dev/nvme1" }));
   wynik("dyski: dysk w stanie krytycznym z powodem", /Krytyczny/.test(krytyczny) && /ostrzeżenie krytyczne/.test(krytyczny) && /Nieusuwalne błędy|nieusuwalne błędy danych: 4/.test(krytyczny), krytyczny);
   wynik("dyski: obszar Dyski ma znacznik krytyczny w panelu", (await strona.locator('.obszary-link[href$="/dyski"] .naglowek-znacznik-liczby-krytyczne').count()) === 1);

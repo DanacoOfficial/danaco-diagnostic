@@ -427,7 +427,7 @@ function wierszeMacierzy(ctx, lista) {
         stan: { tresc: [plakietka(stan.poziom, stan.tekst, stan.opis), h("span", { klasa: "tabela-pod-wartoscia" }, opisPracyMacierzy(m))] },
         rozmiar: Number.isFinite(m.rozmiar_b) ? bajty(m.rozmiar_b) : null,
         dyski: { tresc: h("span", { klasa: "dyski-zdrowie-lista" }, tablica(m.czlonkowie).map((c) => h("span", { klasa: "mono tabela-mono", klucz: "macierz|" + m.nazwa + "|" + c.urzadzenie },
-          c.urzadzenie + (c.uszkodzony ? " (uszkodzony)" : (c.zapasowy ? " (zapasowy)" : ""))))) },
+          c.urzadzenie, c.uszkodzony || c.zapasowy ? [" ", h("span", { klasa: "dyski-zdrowie-znacznik" }, c.uszkodzony ? "(uszkodzony)" : "(zapasowy)")] : null))) },
         gdzie: punkty.length ? { tresc: h("span", { klasa: "dyski-zdrowie-lista" }, punkty.slice(0, 3).map((p) => elementSciezki(ctx.nazwa, p, { zwarty: true, etykieta: "punkt montowania macierzy " + m.nazwa, klucz: "macierz" }))) } : null,
       },
     };
