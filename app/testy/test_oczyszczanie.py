@@ -369,5 +369,28 @@ class TestOczyszczaniaWierszyDziennika(unittest.TestCase):
                 self.assertEqual(oczysc_tekst(wiersz, 400), wiersz)
 
 
+class TestLukMaskowania(unittest.TestCase):
+    def test_literaly_pozycyjne_hasla_w_wywolaniu_logowania(self) -> None:
+        for polecenie in (["python3", "-c", "login('jan','Tajne123')"], ["python3", "-c", "client.authenticate(\"jan\", \"Tajne123\")"]):
+            with self.subTest(polecenie=polecenie):
+                wynik = oczysc_polecenie(polecenie)
+                self.assertNotIn("Tajne123", wynik)
+                self.assertIn("jan", wynik)
+
+    def test_parametry_podpisu_w_adresach_i_argumentach(self) -> None:
+        for tekst in ("GET https://k.blob.core.windows.net/c/p?sv=2024&sig=Tajne123AbC&se=2027", "curl https://h/p?X-Amz-Signature=Tajne123 -o p", "tool --sig=Tajne123"):
+            with self.subTest(tekst=tekst):
+                self.assertNotIn("Tajne123", oczysc_tekst(tekst, 400))
+        self.assertNotIn("Tajne123", oczysc_polecenie(["tool", "--sig", "Tajne123"]))
+
+    def test_sciezka_z_wielkimi_literami_i_cyframi_nie_jest_ciagiem_base64(self) -> None:
+        sciezka = "/home/Admin/projects/Nexus2/data-files-and-more"
+        self.assertEqual(oczysc_polecenie(["tool", "--config", sciezka]), f"tool --config {sciezka}")
+        self.assertEqual(oczysc_tekst(f"tool --config {sciezka}", 400), f"tool --config {sciezka}")
+
+    def test_ciag_base64_z_ukosnikami_nadal_jest_zaslaniany(self) -> None:
+        self.assertEqual(oczysc_polecenie(["tool", "dGhpcy9pcy/hL0xvbmdCYXNlNjQrU3RyaW5nMTIzNDU2Nzg5"]), f"tool {MASKA}")
+
+
 if __name__ == "__main__":
     unittest.main()
