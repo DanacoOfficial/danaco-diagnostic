@@ -22,7 +22,8 @@ from typing import Any
 
 from . import config_historia, config_katalog, config_nakladka, config_rejestr, config_zmiany
 from .config_git import (
-    DOZWOLONE_PLIKI_ZMIANY, KATALOG_KONFIGURACJI, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, WZOR_COMMITU, WZOR_SCIEZKI_MIEJSCA, blokada_zapisu,
+    DOZWOLONE_PLIKI_ZMIANY, KATALOG_KONFIGURACJI, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, USTAWIENIA_BEZPIECZNE, WZOR_COMMITU,
+    WZOR_SCIEZKI_MIEJSCA, blokada_zapisu,
     git, git_lub_blad, katalog_miejsca_wzgledny, ostatnie_wiersze, sprawdz_stan_repozytorium, uruchom_polaczone, wersja_sciezki,
 )
 from .kontekst import BladZrodla, Kontekst, iso
@@ -351,11 +352,11 @@ def _sprawdz_cofalnosc(k: Kontekst, u: Ustawienia, commit: str) -> tuple[str, st
 
 def _pliki_po_cofnieciu(k: Kontekst, u: Ustawienia, pelny: str, projekt: str, miejsce: str, pliki: list[str]) -> dict[str, str]:
     """Nowa treść plików po odwróceniu zmiany `pelny` na bieżących plikach; konflikt z późniejszymi zmianami kończy się odmową."""
-    lista = git_lub_blad(k, u, "diff", "--binary", f"{pelny}^", pelny, "--", *pliki)
+    lista = git_lub_blad(k, u, "diff", "--no-ext-diff", "--no-textconv", "--binary", f"{pelny}^", pelny, "--", *pliki)
     with config_nakladka.nakladka(u, projekt, miejsce, {}) as (kopia, _):
         lata = kopia.parent / "cofniecie.patch"
         lata.write_text(lista, encoding="utf-8")
-        kod, wyjscie = uruchom_polaczone(k, ["git", "-C", str(kopia.parent), "-c", "safe.directory=*", "apply", "-R", "--whitespace=nowarn", str(lata)], 30.0)
+        kod, wyjscie = uruchom_polaczone(k, ["git", "-C", str(kopia.parent), *USTAWIENIA_BEZPIECZNE, "apply", "-R", "--whitespace=nowarn", str(lata)], 30.0)
         if kod != 0:
             raise BladAkcji("cel-niedozwolony", f"Zmiany nie da się cofnąć, bo późniejsze zmiany zmieniły te same wiersze: {ostatnie_wiersze(wyjscie)}")
         wynik = {}

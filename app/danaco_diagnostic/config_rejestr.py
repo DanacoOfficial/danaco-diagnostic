@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .config_git import USTAWIENIA_BEZPIECZNE
 from .kontekst import SRODOWISKO_POLECEN
 from .ustawienia import Ustawienia
 
@@ -58,7 +59,7 @@ def git(korzen: Path, *argumenty: str) -> str | None:
     """Wynik polecenia git w repozytorium konfiguracji (tylko odczyt) albo `None` przy błędzie."""
     try:
         wynik = subprocess.run(
-            ["git", "-C", str(korzen), "-c", "safe.directory=*", *argumenty], capture_output=True, text=True, timeout=LIMIT_GIT_S,
+            ["git", "-C", str(korzen), *USTAWIENIA_BEZPIECZNE, *argumenty], capture_output=True, text=True, timeout=LIMIT_GIT_S,
             env=SRODOWISKO_POLECEN, check=False,
         )
     except (OSError, subprocess.TimeoutExpired):

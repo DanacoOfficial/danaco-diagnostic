@@ -106,10 +106,10 @@ def zmiana(k: Kontekst, u: Ustawienia, commit: Any) -> dict[str, Any]:
     """Jedno zatwierdzenie z różnicami plików miejsc (tekst unified diff, przycięty do 64 KB)."""
     if not isinstance(commit, str) or not WZOR_COMMITU.match(commit):
         raise BladAkcji("zle-zadanie", "Zatwierdzenie trzeba wskazać skrótem (7–40 znaków szesnastkowych).")
-    wyjscie = git_lub_blad(k, u, "show", "--no-color", f"--format={FORMAT}", "--name-only", commit, "--", f"{KATALOG_KONFIGURACJI}/danaco-*/*")
+    wyjscie = git_lub_blad(k, u, "show", "--no-color", "--no-ext-diff", "--no-textconv", f"--format={FORMAT}", "--name-only", commit, "--", f"{KATALOG_KONFIGURACJI}/danaco-*/*")
     rekord = _rekord(wyjscie.split(ROZDZIELNIK_REKORDU)[-1])
     if rekord is None or not rekord["pliki"]:
         raise BladAkcji("cel-zmienil-sie", "To zatwierdzenie nie zmienia plików miejsc albo nie istnieje.")
-    roznice = git_lub_blad(k, u, "show", "--no-color", "--format=", "--patch", rekord["pelny"], "--", *rekord["pliki"])
+    roznice = git_lub_blad(k, u, "show", "--no-color", "--no-ext-diff", "--no-textconv", "--format=", "--patch", rekord["pelny"], "--", *rekord["pliki"])
     przyciete = len(roznice.encode("utf-8")) > MAKS_ROZMIAR_ROZNIC_B
     return {**rekord, "roznice": roznice.encode("utf-8")[:MAKS_ROZMIAR_ROZNIC_B].decode("utf-8", errors="ignore"), "przyciete": przyciete}

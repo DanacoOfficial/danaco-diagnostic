@@ -1,6 +1,8 @@
 """Operacje git na repozytorium `danaco-config` dla zapisu konfiguracji z panelu: polecenia, blokada zapisu, kontrola stanu przed zapisem.
 
-Wszystkie polecenia idą przez `Kontekst.uruchom` (bez powłoki, ze stałym środowiskiem), więc w testach da się je podmienić. Wyjście
+Wszystkie polecenia idą przez `Kontekst.uruchom` (bez powłoki, ze stałym środowiskiem), więc w testach da się je podmienić. Git działa jako
+root na repozytorium, w którego `.git` piszą inne konta, więc wyłączone są haki (`core.hooksPath`), monitor systemu plików i zewnętrzne programy
+różnic; konfiguracja pochodzi z wiersza polecenia, a nie z `.git/config`. Wyjście
 zawiera stdout i stderr, bo to stderr tłumaczy odmowę gita. Poświadczenia GitHuba (`gh auth git-credential`) są podawane tylko
 dla `push` i `pull`, z katalogu konfiguracji `gh` z ustawienia `danaco_config.publikacja.gh_config_dir`.
 """
@@ -16,6 +18,10 @@ from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
 LIMIT_GIT_S = 30.0
+USTAWIENIA_BEZPIECZNE = (
+    "-c", "safe.directory=*", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.sshCommand=ssh", "-c", "commit.gpgsign=false",
+    "-c", "diff.external=", "-c", "protocol.ext.allow=never",
+)
 LIMIT_SIECI_GIT_S = 120.0
 PLIK_BLOKADY = "zapis.lock"
 WZOR_COMMITU = re.compile(r"^[0-9a-f]{7,40}$")
@@ -35,7 +41,7 @@ def uruchom_polaczone(k: Kontekst, argv: list[str], limit_s: float) -> tuple[int
 
 
 def git(k: Kontekst, u: Ustawienia, *argumenty: str, limit_s: float = LIMIT_GIT_S, tozsamosc: tuple[str, str] | None = None, siec: bool = False) -> tuple[int, str]:
-    polecenie = ["git", "-C", str(u.danaco_config.korzen), "-c", "safe.directory=*"]
+    polecenie = ["git", "-C", str(u.danaco_config.korzen), *USTAWIENIA_BEZPIECZNE]
     if tozsamosc is not None:
         polecenie += ["-c", f"user.name={tozsamosc[0]}", "-c", f"user.email={tozsamosc[1]}"]
     if siec:

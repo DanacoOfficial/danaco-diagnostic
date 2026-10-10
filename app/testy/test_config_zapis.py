@@ -191,6 +191,23 @@ class TestZapisu(PodstawaZapisu):
         self.assertIn("Nie wypchnięto", wynik["komunikat"])
         self.assertEqual(self.s.plik_miejsca()["model"], "claude-sonnet-5-5")
 
+    def test_haki_monitor_i_programy_roznic_z_repozytorium_nie_sa_uruchamiane(self) -> None:
+        znacznik = self.katalog / "uruchomiono"
+        skrypt = self.katalog / "obcy.sh"
+        skrypt.write_text(f"#!/bin/sh\ntouch {znacznik}\nexit 1\n", encoding="utf-8")
+        skrypt.chmod(0o755)
+        for hak in ("pre-commit", "commit-msg", "post-commit", "reference-transaction"):
+            plik = self.s.korzen / ".git" / "hooks" / hak
+            plik.write_text(f"#!/bin/sh\ntouch {znacznik}\nexit 1\n", encoding="utf-8")
+            plik.chmod(0o755)
+        git(self.s.korzen, "config", "core.fsmonitor", str(skrypt))
+        git(self.s.korzen, "config", "diff.external", str(skrypt))
+        git(self.s.korzen, "config", "core.sshCommand", str(skrypt))
+        skrot = self.zapisz(self.podglad({"model": "claude-sonnet-5-5"}))["szczegoly"]["commit"]
+        zapis.cofnij(self.s.k, self.s.u, {"commit": skrot})
+        config_historia.zmiana(self.s.k, self.s.u, skrot)
+        self.assertFalse(znacznik.exists())
+
     def test_propozycja_jest_jednorazowa(self) -> None:
         propozycja = self.podglad({"model": "claude-sonnet-5-5"})
         self.zapisz(propozycja)
