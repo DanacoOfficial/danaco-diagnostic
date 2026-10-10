@@ -67,6 +67,16 @@ def _dysk_kosza(punkt: str, sciezka_kosza: str) -> bool:
         return punkt == "/danaco"
 
 
+def punkt_dysku_kosza(dyski: Any, sciezka_kosza: str) -> str | None:
+    """Punkt montowania pierwszego dysku z listy, który jest dyskiem kosza (patrz `_dysk_kosza`); None, gdy żaden."""
+    if not isinstance(dyski, list):
+        return None
+    for dysk in dyski:
+        if isinstance(dysk, dict) and isinstance(dysk.get("punkt"), str) and _dysk_kosza(dysk["punkt"], sciezka_kosza):
+            return dysk["punkt"]
+    return None
+
+
 class StanAlarmow:
     def __init__(self) -> None:
         self.pierwszy_raz: dict[str, str] = {}
