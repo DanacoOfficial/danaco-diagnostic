@@ -5,7 +5,7 @@
   "nasluch": [
     "127.0.0.1"
   ],
-  "serwer_akcji": "danaco-nexus",
+  "serwer_akcji": "danaco-server",
   "adresy_strony": [
     "http://127.0.0.1:9180"
   ],

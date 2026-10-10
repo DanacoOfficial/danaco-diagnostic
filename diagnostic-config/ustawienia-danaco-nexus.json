@@ -6,7 +6,7 @@
   "gniazdo_bramy": "/run/danaco-diagnostic/brama.sock",
   "adres_publiczny": "https://diagnostyka.danaco-group.pl",
   "nasluch": ["127.0.0.1", "10.77.0.2"],
-  "serwer_akcji": "danaco-nexus",
+  "serwer_akcji": "danaco-server",
   "adresy_strony": ["https://diagnostyka.danaco-group.pl", "http://127.0.0.1:9180", "http://10.77.0.2:9180", "http://10.77.0.1:9180"],
   "sasiedzi": [
     {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server", "ssh_konto": "admin"},
@@ -21,7 +21,7 @@
     "plik_hasla": "/danaco-server/danaco-config/secrets/danaco-mail/hotmail/admin.haslo",
     "plik_tokenu_cloudflare": "/danaco-nexus/danaco-config/secrets/danaco-diagnostic/cloudflare-poczta.token"
   },
-  "haslo_modul": "/danaco-nexus/danaco-services/claude-code/straze/haslo.py",
+  "haslo_modul": null,
   "email_wlasciciela": "dnaharnowicz@danaco-group.pl",
   "poczta": {"serwer": "mail.danaco-group.pl", "port": 587, "nadawca": "noreply@danaco-group.pl", "plik_hasla": "/danaco-nexus/danaco-config/secrets/danaco-diagnostic/poczta.haslo"},
   "srodowiska_kod": "/danaco-nexus/danaco-services/vm-broker",

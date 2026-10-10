@@ -58,7 +58,8 @@ katalogiem głównym serwera, nie katalog projektu); nikt go nie czyści. Instal
    w nagłówku, zamknięcie karty albo godzina bez kliknięć i klawiszy (samo odświeżanie stanu się nie liczy).
 4. Naprawa: przycisk → okno z opisem skutków, ryzykiem i informacją, czy da się ją cofnąć → potwierdzenie → wynik.
    Restart serwera wymaga dodatkowo wpisania nazwy serwera.
-5. Naprawy przyjmuje wyłącznie danaco-nexus; akcję na danaco-server wykonuje on na polecenie podpisane przez nexus.
+5. Naprawy przyjmuje wyłącznie serwer naprawczy (ustawienie `serwer_akcji`; wartości startowe: danaco-server). Naprawę własnego serwera
+   wykonuje on lokalnie, a akcję na innym serwerze (danaco-nexus, danaco-system, danaco-web, danaco-data) wykonuje ten serwer na polecenie podpisane przez serwer naprawczy.
 6. Pięć błędnych haseł z rzędu (z dowolnych adresów) blokuje logowanie hasłem do zmiany hasła. Właściciel dostaje e-mail
    z jednorazowym linkiem do ustawienia nowego hasła (24 h); działa też „Nie pamiętam hasła” i `/haslo-ustaw` w sesji Claude.
 
@@ -597,12 +598,12 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 
 | Pole | Znaczenie |
 |---|---|
-| `serwer`, `serwer_akcji` | nazwa tego serwera i serwera przyjmującego hasło (danaco-nexus) |
+| `serwer`, `serwer_akcji` | nazwa tego serwera i serwera przyjmującego hasło (serwer naprawczy; wartości startowe wskazują danaco-server; ten sam serwer na wszystkich) |
 | `wyjscie` | jedyne miejsce ścieżki katalogu wyjścia |
 | `port`, `nasluch` | port (9180; 8960 należy do Nexus One) i adresy IPv4 nasłuchu |
 | `adresy_strony` | adresy, pod którymi strona szuka usługi (kolejność: lokalny, nexus, server); są też dozwolonymi źródłami CORS |
-| `sasiedzi` | drugi serwer: `serwer`, `adresy` (HTTP przez tunel danaco-vrack), `ssh` (alias zapasowy), `ssh_konto` |
-| `haslo_modul` | plik `haslo.py` (tylko serwer naprawczy; `null` na danaco-server) |
+| `sasiedzi` | pozostałe serwery Danaco: `serwer`, `adresy` (HTTP przez tunel danaco-vrack), `ssh` (alias zapasowy), `ssh_konto`; serwer naprawczy ma na liście wszystkie pozostałe, bez listy w kodzie programu |
+| `haslo_modul` | plik `haslo.py` (tylko serwer naprawczy; `null` na pozostałych serwerach) |
 | `srodowiska_kod` | kod pośrednika maszyn wirtualnych (`null` tam, gdzie nie ma stref) |
 | `kosz`, `sesje` | katalogi kosza i sesji Claude |
 | `konfiguracje_claude` | wzorce glob katalogów konfiguracji Claude Code poza domami kont (profile Code CLI aplikacji); domyślnie `<katalog serwera>/danaco-projects/*/*/*[/*]/dane/claude-profil[/konta/*]` |
@@ -1171,7 +1172,7 @@ instalowane przez `unattended-upgrade` i `apt-get upgrade` bez nazw pakietów (o
 błędem z przyczyną „Straż pakietów serwera nie pozwoliła zainstalować nowych pakietów: …”. Po restarcie serwera, na którym działa strona
 (danaco-nexus), sesje logowania znikają (leżą w `/run`) i trzeba zalogować się ponownie.
 
-**Powiadomienia o alarmach** (`powiadomienia_alarmow.py`, tylko serwer naprawczy, dziś danaco-nexus): alarm krytyczny albo
+**Powiadomienia o alarmach** (`powiadomienia_alarmow.py`, tylko serwer naprawczy): alarm krytyczny albo
 brak łączności z serwerem po 3 min trwania daje e-mail do właściciela i push na jego urządzenia, przypomnienie co 24 h. Każdy
 kanał ma własny stan wysyłek (`powiadomienia-alarmow.json` dla poczty, `powiadomienia-alarmow-push.json` dla push, oba w
 `<sekrety>/`), więc restart usługi nie powtarza powiadomień, a awaria jednego kanału nie wstrzymuje
@@ -1189,7 +1190,7 @@ e-maili, na pulpicie ma kafelek „Wyłączony”. Zdarzenia dziennika: `logowan
 kodów i haseł nie widać w dzienniku. Odrzucone potwierdzenie tożsamości (`odmowa:klucz-niepoprawny`) zapisuje flagi uwierzytelniacza
 (`0x01` to sama obecność, `0x05` obecność i weryfikacja) oraz jego rodzaj (`platform`, `cross-platform` albo `nieznany`).
 
-**Akcje na danaco-server**: hasło sprawdza tylko danaco-nexus. Po sprawdzeniu wysyła polecenie `{"akcja", "cel", "tryb": "przygotuj"|"wykonaj",
+**Akcje na innym serwerze**: hasło sprawdza tylko serwer naprawczy, a naprawy własnego serwera wykonuje on lokalnie. Po sprawdzeniu wysyła polecenie `{"akcja", "cel", "tryb": "przygotuj"|"wykonaj",
 "zlecil", "czas", "nonce"}` (JSON z posortowanymi kluczami) z nagłówkiem `X-Danaco-Diagnostic-Podpis: HMAC-SHA256(klucz, treść)` — HTTP przez
 tunel danaco-vrack, a gdy nie działa, zapasową drogą SSH (opis niżej) jako `sudo danaco-diagnostic wykonaj-podpisane`. Odbiorca sprawdza podpis, okno ±30 s, jednorazowość
 `nonce` (plik z blokadą) i nadawcę (tylko serwer naprawczy), po czym waliduje cel na własnych danych. Serwer naprawczy nie przyjmuje poleceń od innych.

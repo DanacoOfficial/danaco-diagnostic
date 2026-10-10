@@ -3,10 +3,13 @@
   "wyjscie": "/danaco-server/danaco-diagnostic",
   "port": 9180,
   "nasluch": ["127.0.0.1", "10.77.0.1"],
-  "serwer_akcji": "danaco-nexus",
+  "serwer_akcji": "danaco-server",
   "adresy_strony": ["http://127.0.0.1:9180", "http://10.77.0.2:9180", "http://10.77.0.1:9180"],
   "sasiedzi": [
-    {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
+    {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"},
+    {"serwer": "danaco-system", "adresy": [], "ssh": "danaco-system", "ssh_konto": "admin"},
+    {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin"},
+    {"serwer": "danaco-data", "adresy": [], "ssh": "danaco-data", "ssh_konto": "admin"}
   ],
   "zarzadzanie_poczta": {
     "serwer": "danaco-server",
@@ -15,7 +18,7 @@
     "plik_hasla": "/danaco-server/danaco-config/secrets/danaco-mail/hotmail/admin.haslo",
     "plik_tokenu_cloudflare": "/danaco-server/danaco-config/secrets/danaco-diagnostic/cloudflare-poczta.token"
   },
-  "haslo_modul": null,
+  "haslo_modul": "/danaco-server/danaco-config/danaco-serwer-config/guards/haslo.py",
   "srodowiska_kod": null,
   "kosz": "/danaco-server/danaco-trash",
   "rm_kosz": "/danaco-server/danaco-services/trash-fs/app/bin/rm",

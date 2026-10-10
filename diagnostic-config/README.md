@@ -18,12 +18,12 @@ z których instalator tworzy żywe ustawienia serwera przy pierwszej instalacji 
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
-| `ustawienia-danaco-nexus.json` | wartości startowe danaco-nexus (serwer naprawczy: hasło, maszyny wirtualne) | admin | tak |
-| `ustawienia-danaco-server.json` | wartości startowe danaco-server (bez hasła; naprawy zleca danaco-nexus) | admin | tak |
-| `ustawienia-danaco-system.json` | wartości startowe danaco-system (VPS bez sieci prywatnej; stan i naprawy przez SSH z danaco-nexus) | admin | tak |
-| `ustawienia-danaco-web.json` | wartości startowe danaco-web (VPS bez sieci prywatnej; stan i naprawy przez SSH z danaco-nexus) | admin | tak |
-| `ustawienia-danaco-data.json` | wartości startowe danaco-data (VPS bez sieci prywatnej; stan i naprawy przez SSH z danaco-nexus) | admin | tak |
-| `ustawienia-nowy-serwer.json` | wartości startowe serwera dodanego ze strony (przycisk „Dodaj serwer”); interfejs publiczny wykrywa instalator, kosz i sesje program wyznacza z katalogu głównego serwera (`/<serwer>/danaco-trash`, `/<serwer>/danaco-user/sessions`) | admin | tak |
+| `ustawienia-danaco-nexus.json` | wartości startowe danaco-nexus (maszyny wirtualne; polecenia napraw przyjmuje od serwera naprawczego) | admin | tak |
+| `ustawienia-danaco-server.json` | wartości startowe danaco-server (serwer naprawczy: hasło, naprawy własne lokalnie, polecenia podpisane dla pozostałych serwerów, wszystkie one na liście sąsiadów) | admin | tak |
+| `ustawienia-danaco-system.json` | wartości startowe danaco-system (VPS bez sieci prywatnej; stan i naprawy przez SSH z serwera naprawczego) | admin | tak |
+| `ustawienia-danaco-web.json` | wartości startowe danaco-web (VPS bez sieci prywatnej; stan i naprawy przez SSH z serwera naprawczego) | admin | tak |
+| `ustawienia-danaco-data.json` | wartości startowe danaco-data (VPS bez sieci prywatnej; stan i naprawy przez SSH z serwera naprawczego) | admin | tak |
+| `ustawienia-nowy-serwer.json` | wartości startowe serwera dodanego ze strony (przycisk „Dodaj serwer”; serwer naprawczy dostaje od instalatora opcją `--serwer-akcji`); interfejs publiczny wykrywa instalator, kosz i sesje program wyznacza z katalogu głównego serwera (`/<serwer>/danaco-trash`, `/<serwer>/danaco-user/sessions`) | admin | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie. Instalator nigdy nie nadpisuje żywego `ustawienia.json` (dopisuje tylko brakujące
