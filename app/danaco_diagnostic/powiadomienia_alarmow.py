@@ -12,6 +12,10 @@ gdy nie działa serwer z pocztą właściciela. Nowy rodzaj alarmu krytycznego t
 Alarmy stron i usług oraz kontroli strażników aplikacji źródło potwierdza samo kilkoma kolejnymi próbami, więc idą od razu,
 bez `MIN_CZAS_TRWANIA_S`. Gdy taki alarm (albo brak łączności z serwerem) zniknie na cały czas karencji, właściciel dostaje
 osobne powiadomienie „wraca do normy”. Alarm serwera, z którym nie ma łączności, nie jest wtedy uznawany za miniony.
+
+Alarm wyciszony na czas (pole `wyciszony` w stanie serwera, patrz `wyciszenia_alarmow`) nie daje ani powiadomienia o awarii,
+ani o powrocie do normy, ale nadal liczy się jako widoczny. Po końcu wyciszenia trwający alarm, o którym nie powiadomiono,
+idzie od razu, a o którym powiadomiono przed wyciszeniem, wraca według zwykłego przypomnienia.
 """
 
 import hashlib
@@ -24,7 +28,7 @@ from typing import Any
 from urllib.parse import quote
 
 from .dziennik import dziennik
-from .kontekst import czas_lokalny
+from .kontekst import czas_lokalny, unix_z_iso
 from .poczta import Poczta
 from .powiadomienia_push import PowiadomieniaPush
 from .uwierzytelnianie import BladAkcji
@@ -91,6 +95,7 @@ class PowiadomieniaAlarmow:
         self._zegar = zegar
         self._widziane_od: dict[str, float] = {}
         self._teksty: dict[str, tuple[str, str]] = {}
+        self._wyciszone_do: dict[str, float] = {}
         self._kanaly = [_Kanal(plik, lambda: bool(self._email()) and self.poczta.dostepna, self._wyslij_poczte, self._wyslij_powrot_poczta)]
         if push is not None:
             self.push = push
@@ -114,18 +119,35 @@ class PowiadomieniaAlarmow:
                 wynik[f"{serwer}|{alarm.get('id')}"] = (serwer, str(alarm.get("tekst") or ""), alarm.get("rada"))
         return wynik
 
+    @staticmethod
+    def _wyciszone(zbiorczy: dict[str, Any]) -> dict[str, float]:
+        """Klucz alarmu krytycznego → chwila końca jego wyciszenia (sekundy od 1970)."""
+        wynik: dict[str, float] = {}
+        serwery = zbiorczy.get("serwery") if isinstance(zbiorczy.get("serwery"), dict) else {}
+        for serwer, wpis in serwery.items():
+            if not isinstance(wpis, dict) or wpis.get("wylaczony") or wpis.get("osiagalny") is False:
+                continue
+            for alarm in wpis.get("alarmy") or []:
+                wyciszenie = alarm.get("wyciszony") if isinstance(alarm, dict) and alarm.get("poziom") == "krytyczny" else None
+                do = unix_z_iso(wyciszenie.get("do")) if isinstance(wyciszenie, dict) else None
+                if do is not None:
+                    wynik[f"{serwer}|{alarm.get('id')}"] = do
+        return wynik
+
     def sprawdz(self, zbiorczy: dict[str, Any]) -> list[str]:
         """Wysyła powiadomienia o nowych alarmach; zwraca klucze, o których powiadomiono jakimkolwiek kanałem."""
         teraz = self._zegar()
         wszystkie = self._aktualne(zbiorczy)
         self._widziane_od = {k: self._widziane_od.get(k, teraz) for k in wszystkie}
         self._teksty.update({k: (v[0], v[1]) for k, v in wszystkie.items()})
+        wyciszone = self._wyciszone(zbiorczy)
+        self._wyciszone_do = {k: do for k, do in {**self._wyciszone_do, **wyciszone}.items() if do > teraz and (k in wyciszone or k not in wszystkie)}
         aktualne = {k: v for k, v in wszystkie.items()
-                    if _obszar(k) in OBSZARY_POTWIERDZONE or teraz - self._widziane_od[k] >= MIN_CZAS_TRWANIA_S}
+                    if k not in self._wyciszone_do and (_obszar(k) in OBSZARY_POTWIERDZONE or teraz - self._widziane_od[k] >= MIN_CZAS_TRWANIA_S)}
         zawieszone = self._bez_rozstrzygniecia(zbiorczy, wszystkie)
         powiadomione: list[str] = []
         for kanal in self._kanaly:
-            powiadomione += [k for k in self._rozeslij(kanal, wszystkie, aktualne, teraz, zawieszone, self._teksty) if k not in powiadomione]
+            powiadomione += [k for k in self._rozeslij(kanal, wszystkie, aktualne, teraz, zawieszone, self._teksty, self._wyciszone_do) if k not in powiadomione]
         self._teksty = {k: v for k, v in self._teksty.items() if k in wszystkie or any(k in kanal.zniknelo_od for kanal in self._kanaly)}
         return powiadomione
 
@@ -152,14 +174,14 @@ class PowiadomieniaAlarmow:
     @staticmethod
     def _rozeslij(kanal: _Kanal, wszystkie: dict[str, tuple[str, str, str | None]], aktualne: dict[str, tuple[str, str, str | None]],
                   teraz: float, zawieszone: Callable[[str], bool] = lambda _k: False,
-                  teksty: dict[str, tuple[str, str]] | None = None) -> list[str]:
+                  teksty: dict[str, tuple[str, str]] | None = None, wyciszone: dict[str, float] | None = None) -> list[str]:
         poprzednie = kanal.wczytaj()
         # Alarm, który minął, może wrócić z nowym powiadomieniem — ale dopiero gdy nie było go przez cały czas karencji w tej
         # usłudze. Po restarcie (zanim usługa odpyta pozostałe serwery) brak alarmu nie kasuje więc wpisu o wysłanym powiadomieniu.
         kanal.zniknelo_od = {k: kanal.zniknelo_od.get(k, teraz) for k in poprzednie if k not in wszystkie}
         wyslane = {k: v for k, v in poprzednie.items()
                    if k in wszystkie or zawieszone(k) or teraz - kanal.zniknelo_od[k] < MIN_CZAS_TRWANIA_S}
-        minione = sorted(k for k in poprzednie if k not in wyslane and _obszar(k) in OBSZARY_Z_POWROTEM)
+        minione = sorted(k for k in poprzednie if k not in wyslane and _obszar(k) in OBSZARY_Z_POWROTEM and k not in (wyciszone or {}))
         if minione and kanal.dostepny():
             opisy = [(k, *(teksty or {}).get(k, (_serwer(k), f"Alarm {k.partition('|')[2]}."))) for k in minione]
             try:

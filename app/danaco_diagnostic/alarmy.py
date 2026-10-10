@@ -7,7 +7,7 @@ from typing import Any
 
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, unix_z_iso, zakoncz_zdanie
-from . import zadania
+from . import historia_alarmow, wyciszenia_alarmow, zadania
 from .uslugi import opis_wyniku
 from .zdrowie_dyskow import OPERACJE_ODBUDOWY
 
@@ -611,7 +611,25 @@ class Zbieracz:
             except Exception as blad:  # noqa: BLE001 — błąd jednej reguły nie może zgasić pozostałych alarmów
                 dziennik.blad_zrodla(f"alarmy.{regula.__name__}", blad)
         self.pamiec.pierwszy_raz = {k: v for k, v in self.pamiec.pierwszy_raz.items() if k in self.klucze}
+        self.wyciszenia()
+        ostatnie = self.k.pamiec(wyciszenia_alarmow.KLUCZ_PAMIECI, wyciszenia_alarmow.OstatnieAlarmy)
+        ostatnie.alarmy, ostatnie.zebrano = {a["id"]: a for a in self.alarmy}, True
+        try:
+            historia_alarmow.zapisz_przebieg(self.k, self.alarmy)
+        except Exception as blad:  # noqa: BLE001 — historia jest dodatkiem: jej błąd nie może odebrać stronie alarmów
+            dziennik.blad_zrodla("alarmy.historia", blad)
         return sorted(self.alarmy, key=lambda a: (KOLEJNOSC_POZIOMOW[a["poziom"]], a["od"] or ""))
+
+    def wyciszenia(self) -> None:
+        """Dokłada `wyciszony` ({od, do}) do alarmów, które właściciel wyciszył na czas; powiadomienia pomijają takie alarmy."""
+        try:
+            aktywne = wyciszenia_alarmow.aktywne(self.k.ustawienia, self.k.teraz_unix())
+        except Exception as blad:  # noqa: BLE001 — odczyt wyciszeń nie może odebrać stronie alarmów
+            dziennik.blad_zrodla("alarmy.wyciszenia", blad)
+            return
+        for alarm in self.alarmy:
+            if alarm["id"] in aktywne:
+                alarm["wyciszony"] = aktywne[alarm["id"]]
 
 
 def zbierz(k: Kontekst, stan: dict[str, Any]) -> list[dict[str, Any]]:
