@@ -369,6 +369,8 @@ async function scenariuszBledowIZamkniecia(przegladarka) {
   await strona.keyboard.type("exit");
   await strona.keyboard.press("Enter");
   await czekajNaStan(strona, "zamkniety");
+  // Plakietka zmienia się od razu, a komunikat trafia do kolejki zapisu terminala i jest przetwarzany w kolejnej klatce.
+  await czekajNaEkran(strona, /Powłoka zakończyła pracę/).catch(() => undefined);
   wynik("koniec powłoki: plakietka „Zamknięty” i komunikat na ekranie terminala", /Zamknięty/.test(await tekstPlakietki(strona)) && /Powłoka zakończyła pracę/.test(await ekran(strona)));
   const wejscieZamknietego = (await licznik()).terminal.wejscie.length;
   await strona.keyboard.type("x");
