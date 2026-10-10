@@ -44,7 +44,6 @@ w `README.md` katalogu diagnostyki.
 | `kosz_wpisy.py` | kosz w eksploratorze: lista wpisów, rozmiary, przywracanie na miejsce źródłowe, usuwanie z kosza na stałe, kosz tylko do odczytu, jeden wpis dziennika akcji na paczkę (`wpis_dziennika_paczki`), opróżnienie całego kosza po wpisaniu słowa (`oproznij`) | admin | tak |
 | `historia_napraw.py` | historia napraw z dziennika akcji: wybór napraw, filtr akcji, serwera i wyniku, łączenie serii operacji kosza w jeden wpis (`GET /api/akcje/dziennik`) | admin | tak |
 | `alarmy.py` | alarmy z progów, stanu (także macierze RAID i zdrowie dysków) i dziennika powiadomień | admin | tak |
-| `alarmy.py` | alarmy z progów, stanu i dziennika powiadomień | admin | tak |
 | `wyciszenia_alarmow.py` | wyciszenia alarmów krytycznych na czas (1 h, 4 h, 24 h, do 8:00 rano, najdłużej doba): plik w `data/`, akcje `wycisz-alarm` i `zdejmij-wyciszenie-alarmu`, pole `wyciszony` w alarmie | admin | tak |
 | `historia_alarmow.py` | historia minionych alarmów serwera (`data/historia-alarmow.json`, 30 dni, najwyżej 500) i odczyt `alarmy-historia` | admin | tak |
 | `trend.py` | trend z ostatniej godziny (60 punktów co minutę, zapis do `/run`) | admin | tak |

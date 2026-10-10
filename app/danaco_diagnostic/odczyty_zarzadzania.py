@@ -1,6 +1,4 @@
 """Odczyty obszarów zarządzania serwerem pobierane na żądanie (konta, zapora, dziennik, kontenery, witryny, dyski, procesy, sesje Claude,
-sprawdzenie ustawień Caddy i sprawdzenie strony na żądanie).
-"""Odczyty obszarów zarządzania serwerem pobierane na żądanie (konta, zapora, dziennik, kontenery, witryny, dyski, sesje Claude,
 sprawdzenie ustawień Caddy, sprawdzenie strony na żądanie i historia minionych alarmów).
 
 Ciężkie dane nie wchodzą do stanu serwera: strona prosi o nie osobnym zapytaniem. Na tym serwerze odczyt idzie w procesie
