@@ -195,11 +195,10 @@ def zakoncz_zestaw(k: Kontekst, do_zakonczenia: list[Proces], czas_prosby_s: flo
             uchwyty[uchwyt] = p
         for uchwyt, p in list(uchwyty.items()):
             wyslano = _wyslij(uchwyt, signal.SIGTERM)
-            if wyslano is None:
-                wynik.odmowa.append(p)
-                del uchwyty[uchwyt]
-            elif wyslano is False:
-                wynik.zniknely.append(p)
+            if wyslano is None or wyslano is False:
+                (wynik.odmowa if wyslano is None else wynik.zniknely).append(p)
+                # Uchwyt usunięty ze słownika nie byłby zamknięty w `finally`, więc zamykam go tutaj.
+                os.close(uchwyt)
                 del uchwyty[uchwyt]
         gotowe = _czekaj(uchwyty, czas_prosby_s)
         wynik.po_prosbie += [p for uchwyt, p in uchwyty.items() if uchwyt in gotowe]
