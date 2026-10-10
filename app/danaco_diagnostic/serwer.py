@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 from . import WERSJA_KONTRAKTU, wersja_programu
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from . import archiwum_zip, asystent, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, punkty_kopii, wlasciwosci
+from . import archiwum_zip, asystent, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, maszyny, punkty_kopii, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
@@ -777,6 +777,49 @@ class Obsluga(BaseHTTPRequestHandler):
         podglad = zadanie.get("podglad") is True
         self._json({"ok": True, "token": self.usluga.pliki.token_pobrania(serwer, sciezka, self.zrodlo(), podglad)})
 
+    def _maszyny_wyniki_przygotuj(self) -> None:
+        """Zbiera wyniki z maszyny uruchomionej z tej strony do archiwum i wydaje link do jego pobrania (sesja jest wymagana)."""
+        zadanie, serwer = self._pliki_zalogowany("maszyny")
+        strefa, gniazdo = zadanie.get("strefa"), zadanie.get("gniazdo")
+        cel = {
+            "strefa": strefa if isinstance(strefa, str) and maszyny.WZOR_STREFY.fullmatch(strefa) else None,
+            "gniazdo": gniazdo if isinstance(gniazdo, int) and not isinstance(gniazdo, bool) and 1 <= gniazdo <= maszyny.MAKS_NUMER_GNIAZDA else None,
+        }
+        try:
+            if serwer != self.usluga.ustawienia.serwer:
+                raise BladAkcji("serwer-nieznany", f"Maszyny wirtualne ma tylko serwer {self.usluga.ustawienia.serwer}.")
+            if cel["strefa"] is None or cel["gniazdo"] is None:
+                raise BladAkcji("zle-zadanie", "Maszynę trzeba wskazać strefą i numerem gniazda.")
+            wynik = self.usluga.wyniki_maszyn.przygotuj(cel["strefa"], cel["gniazdo"], zadanie.get("sciezki"), self.zrodlo())
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", akcja="pobierz-wyniki-maszyny", serwer=serwer, cel=cel, zrodlo=self.zrodlo(), wynik="blad:" + blad.kod,
+                           zdarzenie="wykonanie", komunikat=blad.komunikat)
+            raise
+        dziennik.akcja("info", akcja="pobierz-wyniki-maszyny", serwer=serwer, cel={**cel, "sciezki": zadanie["sciezki"][:MAKS_NAZW_W_DZIENNIKU], "bajtow": wynik["rozmiar"]},
+                       zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
+        self._json({"ok": True, **wynik})
+
+    def _maszyny_wyniki_plik(self) -> None:
+        """Pobranie archiwum wyników jednorazowym linkiem (przeglądarka otwiera go bez nagłówka Authorization); plik znika po wysłaniu."""
+        token = (parse_qs(urlsplit(self.path).query).get("t") or [""])[0]
+        wynik = self.usluga.wyniki_maszyn.odbierz(token, self.zrodlo())
+        try:
+            with wynik.plik.open("rb") as plik:
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "application/gzip")
+                self.send_header("Content-Length", str(wynik.rozmiar))
+                self.send_header("Content-Disposition", f"attachment; filename=\"{wynik.nazwa}\"")
+                self.send_header("Connection", "close")
+                for nazwa_naglowka, wartosc in list(NAGLOWKI_STALE) + self._naglowki_cors():
+                    self.send_header(nazwa_naglowka, wartosc)
+                self.end_headers()
+                while kawalek := plik.read(1024 * 1024):
+                    self.wfile.write(kawalek)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            pass
+        finally:
+            wynik.plik.unlink(missing_ok=True)
+
     def _pliki_szukaj(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("pliki")
         wynik = self.usluga.pliki.json(serwer, "szukaj", {"sciezka": zadanie.get("sciezka"), "wzor": zadanie.get("wzor")}, czas_s=LIMIT_SZUKANIA_S)
@@ -1359,6 +1402,8 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/terminal/zamknij"): self._terminal_zamknij,
             ("POST", "/api/sesja/aktywnosc"): self._aktywnosc,
             ("POST", "/api/wewnetrzne/akcja"): self._wewnetrzna,
+            ("POST", "/api/maszyny/wyniki"): self._maszyny_wyniki_przygotuj,
+            ("GET", "/api/maszyny/wyniki/plik"): self._maszyny_wyniki_plik,
             **{("GET", sciezka): lambda sciezka=sciezka: self._plik_aplikacji(sciezka) for sciezka in PLIKI_APLIKACJI},
         }
 

@@ -36,6 +36,7 @@ ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] 
     "kopie-sesja-dziennik": kopie.odczytaj_dziennik_sesji,
     "aktualizacje-historia": aktualizacje.odczytaj_historie,
     "procesy-lista": procesy_lista.odczytaj,
+    "kontenery-montowania": kontenery_akcje.odczytaj_montowania,
 }
 LIMIT_ZDALNY_S = 90.0
 ARGUMENT_PARAMETROW = "-"

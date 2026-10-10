@@ -32,7 +32,8 @@ w `README.md` katalogu diagnostyki.
 | `jednostki.py` | wspólne dla usług i zadań zaplanowanych: poprawność nazwy jednostki systemd (według rodzaju), odczyt `systemctl show` i czekanie na stan | admin | tak |
 | `zarzadzanie_uslugami.py` | ochrona usług, działania według stanu, zależności, dziennik i wykonanie akcji na jednostkach systemd | admin | tak |
 | `kontenery.py` | kontenery Docker (API przez gniazdo) | admin | tak |
-| `maszyny.py` | strefy środowisk: stan i zatrzymanie gniazda przez pośrednika | admin | tak |
+| `maszyny.py` | strefy środowisk: stan, uruchomienie (start w tle, jeden na strefę), pobranie wyników i zatrzymanie gniazda przez pośrednika | admin | tak |
+| `wyniki_maszyn.py` | pobranie wyników maszyny uruchomionej z tej strony: archiwum w `data/wyniki-maszyn/` i jednorazowy link | admin | tak |
 | `siec.py` | interfejsy, WireGuard, osiągalność drugiego serwera, monitoring sieci | admin | tak |
 | `wireguard.py` | odczyt interfejsu WireGuard przez generic netlink (bez narzędzia `wg`, bez kluczy) | admin | tak |
 | `sesje.py` | sesje Claude Code i agentów (rodzaj, miejsce Code CLI aplikacji), katalogi sesji, sekcje README sesji, ocena aktywności sesji | admin | tak |
@@ -90,7 +91,7 @@ w `README.md` katalogu diagnostyki.
 | `zapora.py` | zapora UFW: lista reguł (IPv4 i IPv6 razem), dodawanie i usuwanie, ochrona reguł SSH, diagnostyki i WireGuard | admin | tak |
 | `wstrzymanie_pakietow.py` | akcje `wstrzymaj-pakiet` i `zdejmij-wstrzymanie-pakietu` (`apt-mark hold` i `unhold` poza piaskownicą, z kontrolą stanu w bazie dpkg i blokady apt) | admin | tak |
 | `dziennik_systemowy.py` | przeglądarka dziennika systemowego (`journalctl`): jednostka, przedział, poziom, szukanie, strony z kotwicą czasu | admin | tak |
-| `kontenery_akcje.py` | kontenery Docker: uruchomienie, zatrzymanie, restart i dziennik kontenera przez gniazdo Dockera | admin | tak |
+| `kontenery_akcje.py` | kontenery Docker: uruchomienie, zatrzymanie, restart, usunięcie zatrzymanego kontenera, dziennik i woluminy kontenera przez gniazdo Dockera | admin | tak |
 | `witryny_caddy.py` | witryny z `caddy_odczyt` (pliki `strony.pliki_caddy`) z domenami i adresem strony do przejść, ważność certyfikatów z wyników `strony` albo z połączenia TLS z bramą, przeładowanie Caddy po `caddy validate`, odczyt `caddy-sprawdzenie` (samo sprawdzenie ustawień) | admin | tak |
 | `caddy_walidacja.py` | czytelny opis błędu `caddy validate`: plik, wiersz, opis po polsku znanych komunikatów i oryginalny komunikat Caddy (przeładowanie, restart Caddy, „Sprawdź ustawienia”) | admin | tak |
 | `strony_na_zadanie.py` | „Sprawdź teraz” celu strony (odczyt `strona-sprawdzenie`): cel z ostatniego `stan.json`, jedna próba sondą `strony_sondy`, bez zmian historii i alarmów | admin | tak |
