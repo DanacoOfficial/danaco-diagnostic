@@ -408,6 +408,8 @@ async function scenariuszTrybow(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka, { trasa: "#/serwer/danaco-nexus/uslugi" });
   const naglowek = () => strona.evaluate(() => ({ szer: Math.round(document.getElementById("gora").getBoundingClientRect().width), okno: document.documentElement.clientWidth }));
+  // Asystent pokazuje się dopiero po odpowiedzi /api/asystent/stan, która przychodzi po połączeniu strony z usługą.
+  await strona.locator("#przycisk-asystent").waitFor({ state: "visible", timeout: 8000 });
   let s = await stanUkladu(strona);
   wynik("tryby: domyślnie widać sam pasek", s.pasek && !s.panel && !s.karta && s.nacisk === "true" === false || (s.pasek && !s.panel && !s.karta), JSON.stringify(s));
   await strona.locator("#przycisk-asystent").click();
