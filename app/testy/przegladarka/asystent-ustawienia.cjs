@@ -20,6 +20,14 @@ const ustawSuwak = (strona, nazwa, wartosc) => pole(strona, nazwa).evaluate((el,
 }, wartosc);
 const czekajNaStan = (strona, wzor, limit) => strona.waitForFunction(([s, w]) => new RegExp(w).test(document.querySelector(s).textContent), [`${OKNO} [data-klucz="ua|stan"]`, wzor.source], { timeout: limit || 5000 });
 
+// Zdarzenie „close” okna przychodzi w osobnym zadaniu i dopiero wtedy fokus wraca tam, skąd okno otwarto; tekst wpisany wcześniej
+// traciłby fokus, a Enter trafiałby w inny przycisk. Nasłuch dodany po nasłuchu strony działa po jej obsłudze zamknięcia.
+async function zamknijOkno(strona, zamknij) {
+  await strona.evaluate((s) => { window.__oknoZamkniete = false; document.querySelector(s).addEventListener("close", () => { window.__oknoZamkniete = true; }, { once: true }); }, OKNO);
+  await zamknij();
+  await strona.waitForFunction(() => window.__oknoZamkniete === true, null, { timeout: 5000 });
+}
+
 // Z menu „+” paska, a gdy pasek jest schowany (otwarty panel boczny) — z tematu Narzędzia w panelu stron.
 async function otworzZMenu(strona) {
   if (!(await strona.locator(PLUS_PASKA).isVisible())) {
@@ -128,8 +136,7 @@ async function scenariuszUstawienGlosu(przegladarka) {
   wynik("głos: „Kończy się sama po ciszy” zapisuje 10 min, a wartość spoza zakresu jest odrzucona na stronie i wraca do zapisanej",
     JSON.stringify(l.zapisyUstawien.slice(-1)) === JSON.stringify([{ koniec_po_ciszy_min: 10 }]) && (await pole(strona, "koniec_po_ciszy_min").inputValue()) === "10", JSON.stringify(l.zapisyUstawien));
   wynik("głos: stan zapisu jest w stopce okna", /od 1 do 120/.test(await stanOkna(strona)));
-  await strona.keyboard.press("Escape");
-  await strona.locator(OKNO).waitFor({ state: "hidden" });
+  await zamknijOkno(strona, () => strona.keyboard.press("Escape"));
   await strona.locator(p.POLE_PASKA).fill("Jak się ma Caddy?");
   await strona.keyboard.press("Enter");
   await p.czekajNaOdpowiedz(strona, "#asystent-rozmowa");
@@ -187,7 +194,7 @@ async function scenariuszRozmowWUstawieniach(przegladarka) {
     (await strona.evaluate((k) => localStorage.getItem(k), KLUCZ_ROZMOWY)) === null && !/Dlaczego Caddy/.test(await strona.locator("#asystent-rozmowa").innerText()));
   // Atrapa od nowa, bez zapisanych rozmów i bez trwającej odpowiedzi: usługa pozwala teraz usunąć wszystkie.
   await ustaw();
-  await strona.locator(`${OKNO} [data-klucz="ua|zamknij"]`).click();
+  await zamknijOkno(strona, () => strona.locator(`${OKNO} [data-klucz="ua|zamknij"]`).click());
   // Panel boczny jest otwarty od „Otwórz”, więc pytanie idzie z jego pola.
   await strona.locator("#asystent-pole").fill("Pierwsze pytanie");
   await strona.keyboard.press("Enter");

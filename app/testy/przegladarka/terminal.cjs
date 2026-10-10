@@ -270,6 +270,8 @@ async function scenariuszSchowka(przegladarka) {
   l = await licznik();
   wynik("klawisze pomocnicze: Ctrl+C z przycisku dochodzi do powłoki", wpisanoWSzczegolach(l).endsWith("\x03"));
   await strona.locator(".terminal-klawisze button", { hasText: "↑" }).click();
+  // Wejście idzie do usługi osobnym żądaniem po kliknięciu, a strzałka nie zostawia śladu na ekranie powłoki próbnej.
+  await czekajAz(async () => wpisanoWSzczegolach(await licznik()).endsWith("\x1b[A"), 8000);
   l = await licznik();
   wynik("klawisze pomocnicze: strzałka w górę wysyła sekwencję", wpisanoWSzczegolach(l).endsWith("\x1b[A"));
   await kontekst.close();
@@ -367,6 +369,8 @@ async function scenariuszBledowIZamkniecia(przegladarka) {
   await strona.keyboard.type("exit");
   await strona.keyboard.press("Enter");
   await czekajNaStan(strona, "zamkniety");
+  // Plakietka zmienia się od razu, a komunikat trafia do kolejki zapisu terminala i jest przetwarzany w kolejnej klatce.
+  await czekajNaEkran(strona, /Powłoka zakończyła pracę/).catch(() => undefined);
   wynik("koniec powłoki: plakietka „Zamknięty” i komunikat na ekranie terminala", /Zamknięty/.test(await tekstPlakietki(strona)) && /Powłoka zakończyła pracę/.test(await ekran(strona)));
   const wejscieZamknietego = (await licznik()).terminal.wejscie.length;
   await strona.keyboard.type("x");

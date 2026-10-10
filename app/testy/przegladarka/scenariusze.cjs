@@ -37,10 +37,18 @@ function wynik(nazwa, ok, szczegoly) {
 }
 const stub = (sciezka, tresc) => fetch(STUB + sciezka, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tresc) });
 const licznik = () => fetch(STUB + "/_licznik").then((r) => r.json());
-// Czeka, aż liczniki usługi próbnej spełnią warunek (najwyżej `ms`); wynik sprawdza potem samo sprawdzenie.
-async function czekajNaLicznik(warunek, ms = 5000) {
-  for (const koniec = Date.now() + ms; Date.now() < koniec && !warunek(await licznik());) await new Promise((r) => setTimeout(r, 100));
+// Czeka, aż warunek (funkcja asynchroniczna) będzie spełniony, najwyżej `ms`; zwraca jego ostatnią wartość, więc wynik może od razu trafić do sprawdzenia.
+async function doczekaj(warunek, ms = 8000) {
+  const koniec = Date.now() + ms;
+  let spelniony = await warunek();
+  while (!spelniony && Date.now() < koniec) {
+    await new Promise((r) => setTimeout(r, 100));
+    spelniony = await warunek();
+  }
+  return spelniony;
 }
+// Czeka, aż liczniki usługi próbnej spełnią warunek (najwyżej `ms`); wynik sprawdza potem samo sprawdzenie.
+const czekajNaLicznik = (warunek, ms = 5000) => doczekaj(async () => warunek(await licznik()), ms);
 const plik = (nazwa, trasa) => "file://" + path.join(katalog, nazwa) + (trasa || "");
 // Edytor kodu leży w otwartym cieniu DOM, który selektory CSS Playwright przeszukują; treść to teksty wierszy.
 const poleEdytora = (strona) => strona.locator(".cm-content");
@@ -99,6 +107,8 @@ async function przeladujZPamieciaKarty(strona) {
 }
 const tytul = (strona) => strona.locator("#tytul-widoku").innerText();
 const czekajNaTytul = (strona, wzor) => strona.waitForFunction((w) => new RegExp(w).test((document.querySelector("#tytul-widoku") || {}).textContent || ""), wzor.source, { timeout: 8000 });
+// Wykres i przerwy celu strony przychodzą osobnym żądaniem po narysowaniu widoku; do tego czasu stoi w nich „Pobieram szczegóły…”.
+const czekajNaSzczegolyStrony = (strona) => strona.waitForFunction(() => { const w = document.querySelector("#widok"); return w && !/Pobieram szczegóły/.test(w.textContent); }, null, { timeout: 8000 });
 async function przejdz(strona, trasa, czekajNaKosz) {
   await strona.evaluate((t) => { location.hash = t; }, trasa);
   await strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
@@ -652,6 +662,8 @@ async function scenariuszLogowania(przegladarka) {
   await naZywo(strona);
   await strona.locator("#przycisk-wyloguj").click();
   await strona.waitForFunction(() => !document.querySelector("#logowanie").hidden, null, { timeout: 8000 });
+  // Strona najpierw wylogowuje się u siebie (ekran logowania), a dopiero potem wysyła wylogowanie do usługi.
+  await czekajNaLicznik((l) => l.wyloguj >= 1);
   wynik("logowanie: kłódka wylogowuje i wysyła wylogowanie", (await licznik()).wyloguj === 1 && !(await strona.evaluate(() => sessionStorage.getItem("danaco-diagnostic-sesja"))));
   wynik("logowanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -696,7 +708,8 @@ async function scenariuszProfiluIResetu(przegladarka) {
   await strona.waitForFunction(() => /Hasło zmienione/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("profil: zmiana hasła wysłana i potwierdzona", (await licznik()).zmianaHasla.nowe === "nowe-haslo-1");
   await strona.locator("#widok li", { hasText: "178.43.193.50" }).locator("button").click();
-  await strona.waitForFunction(() => /wylogowane/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  // Samo „wylogowane” jest już w komunikacie o zmianie hasła („inne urządzenia zostały wylogowane”), więc czekanie idzie na komunikat tego działania.
+  await strona.waitForFunction(() => /Urządzenie wylogowane/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("profil: wylogowanie innego urządzenia", (await licznik()).wylogowanaSesja === "s2");
   await strona.locator("#przycisk-wyloguj").click();
   await strona.locator("#logowanie-nie-pamietam").click();
@@ -788,7 +801,8 @@ async function scenariuszTelefonu(przegladarka) {
   wynik("telefon: po odświeżeniu strona rozpoznaje to urządzenie", true);
   await strona.locator("#widok li", { hasText: "to urządzenie" }).getByRole("button", { name: "Usuń" }).click();
   await strona.waitForFunction(() => /Powiadomienia nie są włączone na żadnym urządzeniu/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  const po = await strona.evaluate(async () => (await (await navigator.serviceWorker.ready).pushManager.getSubscription()) === null);
+  // Lista urządzeń odświeża się równolegle z wyłączaniem subskrypcji w przeglądarce, więc jej treść nie oznacza końca wyłączania.
+  const po = await doczekaj(() => strona.evaluate(async () => (await (await navigator.serviceWorker.ready).pushManager.getSubscription()) === null));
   wynik("telefon: usunięcie wyłącza też subskrypcję w przeglądarce", !!(await licznik()).usunietePowiadomienia && po);
 
   await strona.evaluate(() => window.dispatchEvent(Object.assign(new Event("beforeinstallprompt"), { prompt() {}, userChoice: Promise.resolve({ outcome: "accepted" }) })));
@@ -1032,7 +1046,8 @@ async function scenariuszKoszaWielu(przegladarka) {
   wynik("kosz: zaznaczanie kilku wpisów", /Zaznaczono: 2/.test(await strona.locator(".pasek-zaznaczonych").innerText()));
   await strona.locator("button", { hasText: "Przywróć zaznaczone (2)" }).click();
   await strona.waitForFunction(() => /Przywrócono: 2/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("kosz: przywracanie wielu naraz", (await licznik()).przywroc.wpisy.length === 2 && (await wiersze.count()) === 2);
+  // Komunikat pojawia się przed ponownym wczytaniem listy kosza (jak w scenariuszu kosza).
+  wynik("kosz: przywracanie wielu naraz", (await licznik()).przywroc.wpisy.length === 2 && await doczekaj(async () => (await wiersze.count()) === 2));
   await wiersze.filter({ hasText: "Caddyfile" }).locator("input[type=checkbox]").check();
   await wiersze.filter({ hasText: "raport.txt" }).locator("input[type=checkbox]").check();
   await strona.locator("button", { hasText: "Przywróć zaznaczone (2)" }).click();
@@ -3479,6 +3494,7 @@ async function scenariuszPoczty(przegladarka) {
   await kontekst.close();
 }
 
+// Komunikat o wykonanej zmianie pojawia się przed ponownym wczytaniem przeglądu poczty, więc stan konta po zmianie trzeba doczekać.
 async function scenariuszKontaPoczty(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await wejdzDoPoczty(strona, "#/poczta/konto/j");
@@ -3496,7 +3512,7 @@ async function scenariuszKontaPoczty(przegladarka) {
   wynik("konto poczty: zmiana limitu", (await licznik()).poczta.filter((w) => w.adres === "/api/poczta/konto-limit").pop().cialo.limit_b === 10485760);
   await strona.locator("button", { hasText: "Zdejmij limit" }).click();
   await czekajNaTekstPoczty(strona, /Zdjęto limit/);
-  wynik("konto poczty: zdjęcie limitu", /bez limitu/.test(await widokTekst(strona)));
+  wynik("konto poczty: zdjęcie limitu", await doczekaj(async () => /bez limitu/.test(await widokTekst(strona))));
 
   // aliasy
   await strona.locator("#poczta-konto-alias").fill("biuro");
@@ -3510,12 +3526,12 @@ async function scenariuszKontaPoczty(przegladarka) {
   await strona.locator(".lista-aliasow li", { hasText: "biuro@danaco-group.pl" }).locator("button", { hasText: "Usuń" }).click();
   await strona.locator("button", { hasText: "Usuń alias" }).click();
   await czekajNaTekstPoczty(strona, /Usunięto alias biuro@danaco-group\.pl/);
-  wynik("konto poczty: usunięcie aliasu wymaga drugiego kliknięcia", (await strona.locator(".lista-aliasow").count()) === 0);
+  wynik("konto poczty: usunięcie aliasu wymaga drugiego kliknięcia", await doczekaj(async () => (await strona.locator(".lista-aliasow").count()) === 0));
 
   // wyłączenie i włączenie
   await strona.locator("button", { hasText: "Wyłącz konto" }).click();
   await czekajNaTekstPoczty(strona, /Wyłączono konto/);
-  wynik("konto poczty: wyłączenie zmienia stan i przycisk", /Wyłączone/.test(await widokTekst(strona)) && (await strona.locator("button", { hasText: "Włącz konto" }).count()) === 1);
+  wynik("konto poczty: wyłączenie zmienia stan i przycisk", await doczekaj(async () => /Wyłączone/.test(await widokTekst(strona)) && (await strona.locator("button", { hasText: "Włącz konto" }).count()) === 1));
   await strona.locator("button", { hasText: "Włącz konto" }).click();
   await czekajNaTekstPoczty(strona, /Włączono konto/);
 
@@ -3546,7 +3562,7 @@ async function scenariuszKontaPoczty(przegladarka) {
   await usun.click();
   await czekajNaTytul(strona, /^Poczta$/);
   await czekajNaTekstPoczty(strona, /Usunięto konto support@danaco-core\.pl/);
-  wynik("konto poczty: po usunięciu wraca przegląd bez tego konta", !(await strona.locator("[data-klucz='poczta|konto|j']").count()));
+  wynik("konto poczty: po usunięciu wraca przegląd bez tego konta", await doczekaj(async () => !(await strona.locator("[data-klucz='poczta|konto|j']").count())));
 
   // konto administracyjne jest tylko do odczytu
   await przejdz(strona, "#/poczta/konto/a");
@@ -3624,7 +3640,8 @@ async function scenariuszPrzekazywaniaPoczty(przegladarka) {
   wynik("przekazywanie: usunięcie reguły wymaga potwierdzenia", (await strona.locator("button", { hasText: "Usuń na stałe" }).count()) === 1 && /kontakt@e-kancelaria\.app/.test(await widokTekst(strona)));
   await strona.locator("button", { hasText: "Usuń na stałe" }).click();
   await czekajNaTekstPoczty(strona, /Usunięto regułę/);
-  wynik("przekazywanie: reguła znika po usunięciu", !/kontakt@e-kancelaria\.app/.test(await widokTekst(strona)));
+  // Jak przy koncie poczty: komunikat pojawia się przed ponownym wczytaniem reguł Cloudflare.
+  wynik("przekazywanie: reguła znika po usunięciu", await doczekaj(async () => !/kontakt@e-kancelaria\.app/.test(await widokTekst(strona))));
   await strona.locator("button", { hasText: "Dodaj adres docelowy" }).click();
   await strona.locator("#poczta-adres-email").fill("nowy@example.pl");
   await strona.locator("button", { hasText: "Dodaj adres" }).last().click();
@@ -3732,6 +3749,7 @@ async function scenariuszStron(przegladarka) {
   wynik("strony: grupę testową można zwinąć", (await strona.locator("#tabela-strony-testowe").count()) === 0);
   await strona.locator("#tabela-strony-witryny a.nazwa-wiersza", { hasText: "e-kancelaria.app" }).click();
   await czekajNaTytul(strona, /^e-kancelaria\.app$/);
+  await czekajNaSzczegolyStrony(strona);
   const szczegoly = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("strony: szczegóły pokazują stan, dostępność, powód i trwającą przerwę", /Nie działa/.test(szczegoly) && /98,3%/.test(szczegoly) && /Serwer odmówił połączenia/.test(szczegoly) && /Trwa/.test(szczegoly), szczegoly.slice(0, 400));
   wynik("strony: wykres czasu odpowiedzi to SVG z oznaczeniem sprawdzeń bez odpowiedzi", (await strona.locator("figure.wykres svg polyline").count()) >= 1 && (await strona.locator("figure.wykres svg .awaria-wykresu").count()) >= 7);
@@ -3751,6 +3769,7 @@ async function scenariuszStron(przegladarka) {
   await strona.goBack();
   await czekajNaTytul(strona, /^Strony i usługi$/);
   await przejdz(strona, "#/strony/" + encodeURIComponent("poczta:mail.danaco-nexus.pl:587"));
+  await czekajNaSzczegolyStrony(strona);
   const poczta = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("strony: szczegóły usługi pocztowej pokazują port, serwer i brak przerw", /Port 587/.test(poczta) && /danaco-nexus/.test(poczta) && /Nie było żadnej przerwy/.test(poczta), poczta.slice(0, 300));
   await przejdz(strona, "#/strony/" + encodeURIComponent("https:nie-ma.test"));

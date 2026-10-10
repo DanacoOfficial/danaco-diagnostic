@@ -35,11 +35,25 @@ const pobraniaStrony = async () => ((await licznik()).pobrania || {})["/"] || 0;
 const pobraniaSkryptu = async () => ((await licznik()).pobrania || {})["/service-worker.js"] || 0;
 const zdrowie = async () => (await licznik()).zdrowie || 0;
 const naZywo = (strona) => strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test((document.querySelector("#stan-polaczenia") || {}).textContent || ""), null, { timeout: 15000 });
+// Po starcie strona sama pyta usługę o wersję (połączenie i pętla odświeżania; liczy to `LICZNIK_ZDROWIA`). Zmiana wersji w usłudze
+// przed odpowiedzią na to pytanie przeładowałaby stronę bez sygnału scenariusza.
+const poSprawdzeniuWersji = (strona) => strona.waitForFunction(() => window.__zdrowie.rozpoczete >= 2 && window.__zdrowie.w_toku === 0, null, { timeout: 15000 });
 const wersjaStrony = (strona) => strona.evaluate(() => (Array.from(document.scripts).map((s) => s.textContent).join("\n").match(/const WERSJA_STRONY = "([^"]*)"/) || [])[1]);
 const komunikatWidoczny = (strona) => strona.evaluate(() => !document.querySelector("#nowa-wersja").hidden);
 const hash = (strona) => strona.evaluate(() => location.hash);
 const pozostalaStara = (strona) => strona.evaluate(() => window.__stara === true);
 
+const LICZNIK_ZDROWIA = () => {
+  const zwykly = window.fetch;
+  const licznik = { rozpoczete: 0, w_toku: 0 };
+  Object.defineProperty(window, "__zdrowie", { value: licznik });
+  window.fetch = function (zasob, ...reszta) {
+    if (!/\/api\/zdrowie$/.test(String((zasob && zasob.url) || zasob))) return zwykly.call(this, zasob, ...reszta);
+    licznik.rozpoczete += 1;
+    licznik.w_toku += 1;
+    return zwykly.call(this, zasob, ...reszta).finally(() => { licznik.w_toku -= 1; });
+  };
+};
 const SESJA = () => {
   try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ }
 };
@@ -69,6 +83,7 @@ async function otworz(przegladarka, opcje = {}) {
     ...(opcje.mikrofon ? { permissions: ["microphone"] } : {}),
   });
   await kontekst.addInitScript(SESJA);
+  await kontekst.addInitScript(LICZNIK_ZDROWIA);
   if (opcje.push) {
     await kontekst.addInitScript(ATRAPA_PUSH);
     await kontekst.addInitScript((uprawnienie) => Object.defineProperty(Notification, "permission", { get: () => uprawnienie, configurable: true }), opcje.uprawnienie || "default");
@@ -86,25 +101,34 @@ async function otworz(przegladarka, opcje = {}) {
   await strona.goto(STUB + (opcje.trasa || "/#/"));
   await strona.mouse.move(4, 300);
   await naZywo(strona);
+  await poSprawdzeniuWersji(strona);
   await strona.evaluate(() => { window.__stara = true; });
   return { kontekst, strona, bledy };
 }
 // Pierwsze sprawdzenie robi pętla odświeżania zaraz po starcie; zdarzenie z powrotu na pierwszy plan ma własny odstęp 2 s.
+// Zdarzenie idzie w osobnym zadaniu strony: wywołane wprost w `evaluate` mogłoby przeładować stronę, zanim wynik `evaluate` wróci.
+// Nową wersję może też wykryć sama strona: przeglądarka z opóźnieniem po nawigacji pobiera skrypt service workera (zawiera wersję),
+// a jego przejęcie strony uruchamia sprawdzenie. Gdy strona właśnie się przez to przeładowuje, sygnał nie jest potrzebny; liczbę
+// przeładowań sprawdza dalej scenariusz.
 async function sygnalPowrotu(strona) {
   await pauza(2300);
-  await strona.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await strona.evaluate(() => { setTimeout(() => window.dispatchEvent(new Event("focus")), 0); }).catch((blad) => {
+    if (!/Execution context was destroyed/.test(blad.message)) throw blad;
+  });
 }
-async function czekajNaPobranieStrony(oczekiwane, limit = 10000) {
+async function czekajNa(warunek, limit) {
   const koniec = Date.now() + limit;
   while (Date.now() < koniec) {
-    if ((await pobraniaStrony()) >= oczekiwane) return true;
+    if (await warunek()) return true;
     await pauza(100);
   }
   return false;
 }
+const czekajNaPobranieStrony = async (oczekiwane, limit = 10000) => czekajNa(async () => (await pobraniaStrony()) >= oczekiwane, limit);
 async function poPrzeladowaniu(strona) {
   await strona.waitForLoadState("load");
   await naZywo(strona);
+  await poSprawdzeniuWersji(strona);
 }
 
 /* ---------- Bezczynna strona ---------- */
@@ -288,9 +312,11 @@ async function sprawdzPowrot(przegladarka, opis, wyzwol, oczekujeZdrowia) {
   await wydaj("wydanie-b", "zywa-b.html");
   const zdrowiePrzed = await zdrowie();
   const skryptPrzed = await pobraniaSkryptu();
-  await strona.evaluate(wyzwol);
+  // Jak w `sygnalPowrotu`: zdarzenie w osobnym zadaniu strony, bo przeładowanie, które wywoła, nie może przerwać `evaluate`.
+  await strona.evaluate(`setTimeout(${wyzwol}, 0)`);
   if (oczekujeZdrowia) {
     wynik(opis + ": uruchamia sprawdzenie wersji i przeładowanie", await czekajNaPobranieStrony(przed + 1, 6000) && (await zdrowie()) > zdrowiePrzed);
+    await czekajNa(async () => (await pobraniaSkryptu()) > skryptPrzed, 6000);
     wynik(opis + ": odświeża skrypt service workera", (await pobraniaSkryptu()) > skryptPrzed, String(await pobraniaSkryptu()) + " po " + skryptPrzed);
   } else {
     await pauza(1500);

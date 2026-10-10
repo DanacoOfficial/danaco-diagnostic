@@ -57,6 +57,20 @@ async function otworz(przegladarka, trasa, opcje = {}) {
   await czekajNaWidok(strona);
   return { kontekst, strona, bledy };
 }
+// Chromium nie zachowuje pewnie sessionStorage stron file:// przy przeładowaniu, więc pamięć karty (w niej terminal do wznowienia)
+// przechodzi przez window.name, jak w terminal.cjs i scenariusze.cjs.
+const PREFIKS_PAMIECI_KARTY = "danaco-test-pamiec-karty:";
+async function przeladujZPamieciaKarty(strona) {
+  await strona.addInitScript((prefiks) => {
+    if (!window.name.startsWith(prefiks)) return;
+    const wpisy = JSON.parse(window.name.slice(prefiks.length));
+    window.name = "";
+    sessionStorage.clear();
+    for (const [klucz, wartosc] of wpisy) sessionStorage.setItem(klucz, wartosc);
+  }, PREFIKS_PAMIECI_KARTY);
+  await strona.evaluate((prefiks) => { window.name = prefiks + JSON.stringify(Object.entries(sessionStorage)); }, PREFIKS_PAMIECI_KARTY);
+  await strona.reload();
+}
 const czekajNaWidok = (strona) => strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
 async function przejdz(strona, trasa) {
   await strona.evaluate((t) => { location.hash = t; }, trasa);
@@ -291,7 +305,7 @@ async function scenariuszKataloguPrzezDowiazanie(przegladarka) {
   wynik("terminal przez dowiązanie: pasek pokazuje ścieżkę rzeczywistą, adres jest zużyty i nie ma pytania o inny katalog",
     /Katalog startowy: \/srv\/dane/.test(await strona.locator(".terminal-stan").innerText()) && (await hash(strona)) === "#/serwer/danaco-nexus/terminal"
     && !(await strona.locator("#widok", { hasText: "Terminal tego serwera już działa" }).count()), await hash(strona));
-  await strona.reload();
+  await przeladujZPamieciaKarty(strona);
   await czekajNaTerminal(strona, "dziala");
   await pauza(300);
   const l = await licznik();

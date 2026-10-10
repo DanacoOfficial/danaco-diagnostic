@@ -2172,6 +2172,8 @@ document.addEventListener("pointerover", (e) => {
     return;
   }
   clearTimeout(dymek.czasUkryj);
+  // Wykres z punktami sam pokazuje w dymku wartość punktu pod kursorem; jego ogólny opis zastąpiłby ją po chwili.
+  if (o.el.daneWykresu && o.el.daneWykresu.n > 0) { clearTimeout(dymek.czasPokaz); return; }
   if (o.el === dymek.cel) return;
   clearTimeout(dymek.czasPokaz);
   const x = e.clientX;
@@ -16492,7 +16494,8 @@ function pobierzSzczegolyStronGdyPotrzebne(t) {
     } else if (sz.id === t.id) {
       sz.blad = "Nie udało się pobrać wykresu i przerw. Strona spróbuje ponownie za minutę.";
     }
-    if (app.trasa && app.trasa.widok === "cel-strony" && app.trasa.id === t.id) odswiezWidok();
+    // Widok innego celu otwarty w trakcie tego pobierania pominął własne pobieranie; odświeżenie widoku je uruchomi.
+    if (app.trasa && app.trasa.widok === "cel-strony") odswiezWidok();
   });
 }
 /* Szczegóły jednego wyniku (serwer sprawdzający i droga); `null`, gdy jeszcze ich nie ma. */
