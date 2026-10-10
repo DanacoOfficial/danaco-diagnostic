@@ -99,6 +99,8 @@ async function przeladujZPamieciaKarty(strona) {
 }
 const tytul = (strona) => strona.locator("#tytul-widoku").innerText();
 const czekajNaTytul = (strona, wzor) => strona.waitForFunction((w) => new RegExp(w).test((document.querySelector("#tytul-widoku") || {}).textContent || ""), wzor.source, { timeout: 8000 });
+// Wykres i przerwy celu strony przychodzą osobnym żądaniem po narysowaniu widoku; do tego czasu stoi w nich „Pobieram szczegóły…”.
+const czekajNaSzczegolyStrony = (strona) => strona.waitForFunction(() => { const w = document.querySelector("#widok"); return w && !/Pobieram szczegóły/.test(w.textContent); }, null, { timeout: 8000 });
 async function przejdz(strona, trasa, czekajNaKosz) {
   await strona.evaluate((t) => { location.hash = t; }, trasa);
   await strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
@@ -3732,6 +3734,7 @@ async function scenariuszStron(przegladarka) {
   wynik("strony: grupę testową można zwinąć", (await strona.locator("#tabela-strony-testowe").count()) === 0);
   await strona.locator("#tabela-strony-witryny a.nazwa-wiersza", { hasText: "e-kancelaria.app" }).click();
   await czekajNaTytul(strona, /^e-kancelaria\.app$/);
+  await czekajNaSzczegolyStrony(strona);
   const szczegoly = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("strony: szczegóły pokazują stan, dostępność, powód i trwającą przerwę", /Nie działa/.test(szczegoly) && /98,3%/.test(szczegoly) && /Serwer odmówił połączenia/.test(szczegoly) && /Trwa/.test(szczegoly), szczegoly.slice(0, 400));
   wynik("strony: wykres czasu odpowiedzi to SVG z oznaczeniem sprawdzeń bez odpowiedzi", (await strona.locator("figure.wykres svg polyline").count()) >= 1 && (await strona.locator("figure.wykres svg .awaria-wykresu").count()) >= 7);
@@ -3751,6 +3754,7 @@ async function scenariuszStron(przegladarka) {
   await strona.goBack();
   await czekajNaTytul(strona, /^Strony i usługi$/);
   await przejdz(strona, "#/strony/" + encodeURIComponent("poczta:mail.danaco-nexus.pl:587"));
+  await czekajNaSzczegolyStrony(strona);
   const poczta = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   wynik("strony: szczegóły usługi pocztowej pokazują port, serwer i brak przerw", /Port 587/.test(poczta) && /danaco-nexus/.test(poczta) && /Nie było żadnej przerwy/.test(poczta), poczta.slice(0, 300));
   await przejdz(strona, "#/strony/" + encodeURIComponent("https:nie-ma.test"));
