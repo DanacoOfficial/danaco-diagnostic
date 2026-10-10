@@ -708,7 +708,8 @@ async function scenariuszProfiluIResetu(przegladarka) {
   await strona.waitForFunction(() => /Hasło zmienione/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("profil: zmiana hasła wysłana i potwierdzona", (await licznik()).zmianaHasla.nowe === "nowe-haslo-1");
   await strona.locator("#widok li", { hasText: "178.43.193.50" }).locator("button").click();
-  await strona.waitForFunction(() => /wylogowane/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  // Samo „wylogowane” jest już w komunikacie o zmianie hasła („inne urządzenia zostały wylogowane”), więc czekanie idzie na komunikat tego działania.
+  await strona.waitForFunction(() => /Urządzenie wylogowane/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("profil: wylogowanie innego urządzenia", (await licznik()).wylogowanaSesja === "s2");
   await strona.locator("#przycisk-wyloguj").click();
   await strona.locator("#logowanie-nie-pamietam").click();
