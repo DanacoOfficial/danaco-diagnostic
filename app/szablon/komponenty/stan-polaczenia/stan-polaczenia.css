@@ -1,0 +1,22 @@
+@layer aplikacja {
+  .stan-polaczenia { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .stan-polaczenia-opis { color: var(--tekst-2); font-size: 0.8125rem; white-space: nowrap; }
+  @container gora (max-width: 1519px) {
+    .stan-polaczenia-opis { display: none; }
+  }
+  @container gora (min-width: 1024px) and (max-width: 1399px) {
+    .stan-polaczenia { --plakietka-wciecie: 2px 6px; }
+    .stan-polaczenia .stan-polaczenia-plakietka-tekst { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
+  @supports not (container-type: inline-size) {
+    @media (max-width: 1519px) {
+      .stan-polaczenia-opis { display: none; }
+    }
+  }
+  @media (max-width: 599px) {
+    .stan-polaczenia-opis { display: none; }
+  }
+  @media (max-width: 479px) {
+    .stan-polaczenia { --plakietka-wciecie: 2px 8px 2px 6px; --plakietka-rozmiar: 0.75rem; }
+  }
+}

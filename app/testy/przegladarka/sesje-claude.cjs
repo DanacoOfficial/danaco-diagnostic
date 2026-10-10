@@ -102,7 +102,7 @@ async function scenariuszListy(przegladarka) {
   wynik("lista: sesja Code CLI aplikacji z miejscem projektu", /Code CLI aplikacji/.test(await tekst(wiersz(strona, "Pytanie klienta Nexusa"))), await tekst(wiersz(strona, "Pytanie klienta Nexusa")));
   wynik("lista: podagent i bezczynna sesja z procesu bez zapisu", (await wiersz(strona, "Podagent").count()) >= 1 && /Bezczynna od 3 godz\./.test(await tekst(strona.locator("#tabela-sesje"))));
   wynik("lista: sesja drugiego serwera ukryta przy filtrze bieżącego serwera", (await wiersz(strona, "Porządek w katalogach agenta").count()) === 0);
-  const statystyka = await tekst(strona.locator(".statystyka", { hasText: "Zapisane na dysku" }));
+  const statystyka = await tekst(strona.locator(".statystyki-statystyka", { hasText: "Zapisane na dysku" }));
   wynik("lista: statystyka sesji zapisanych", statystyka.includes(String(liczbaZapisanych)), statystyka);
   const konta = await tekst(strona.locator("#tabela-katalogi-sesji"));
   wynik("lista: zapisane sesje według kont z odczytu", /admin/.test(konta) && /działające/i.test(konta), konta);
@@ -224,7 +224,7 @@ async function scenariuszSzczegolow(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await czekajNaListe(strona);
-  await wiersz(strona, "Pytanie numer 1 o porządek sesji").locator("a.nazwa-wiersza").click();
+  await wiersz(strona, "Pytanie numer 1 o porządek sesji").locator("a.tabela-nazwa-wiersza").click();
   await strona.locator("h1", { hasText: "Pytanie numer 1" }).waitFor({ timeout: 10000 });
   wynik("szczegóły: adres sesji zapisanej", await strona.evaluate(() => location.hash) === `${OBSZAR}/${DLUGA}`, await strona.evaluate(() => location.hash));
   const glowna = await tekst(strona.locator("#widok"));

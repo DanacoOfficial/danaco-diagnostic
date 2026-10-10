@@ -1,0 +1,10 @@
+@layer aplikacja {
+  .serwery-dodawanie-postep { display: grid; gap: 12px; margin: 4px 0 20px; }
+  .serwery-dodawanie-etap { display: flex; align-items: center; gap: 12px; color: var(--tekst-2); }
+  .serwery-dodawanie-etap svg, .serwery-dodawanie-etap .serwery-dodawanie-kreci { width: 18px; height: 18px; flex: none; }
+  .serwery-dodawanie-etap.serwery-dodawanie-etap-trwa, .serwery-dodawanie-etap.serwery-dodawanie-etap-zrobione { color: var(--tekst-silny); }
+  .serwery-dodawanie-etap.serwery-dodawanie-etap-zrobione svg { color: var(--ok); }
+  .serwery-dodawanie-etap.serwery-dodawanie-etap-blad { color: var(--krytyczne); }
+  .serwery-dodawanie-klucz-publiczny { display: grid; gap: 8px; justify-items: start; margin-bottom: 20px; max-width: 100%; }
+  .serwery-dodawanie-klucz-publiczny pre { max-width: 100%; overflow-x: auto; padding: 12px 14px; background: var(--powierzchnia-chlodna); border: 1px solid var(--linia); font-size: 0.8125rem; white-space: pre-wrap; word-break: break-all; }
+}

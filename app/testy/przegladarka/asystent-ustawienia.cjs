@@ -50,7 +50,7 @@ async function scenariuszOknaUstawien(przegladarka) {
     pozycje[pozycje.length - 1] === "Ustawienia asystenta" && (await strona.locator("#asystent-pasek [data-asystent-menu] button", { hasText: "Ustawienia asystenta" }).getAttribute("aria-haspopup")) === "dialog", JSON.stringify(pozycje));
   await strona.locator("#asystent-pasek [data-asystent-menu] button", { hasText: "Ustawienia asystenta" }).click();
   await strona.locator(OKNO).waitFor({ state: "visible" });
-  await strona.waitForFunction((s) => !document.querySelector(s + " .kreci"), OKNO, { timeout: 5000 });
+  await strona.waitForFunction((s) => !document.querySelector(s + " .ladowanie-kolko"), OKNO, { timeout: 5000 });
   const karty = (await strona.locator(`${OKNO} [role="tab"]`).allInnerTexts()).map((t) => t.trim());
   wynik("ustawienia: okno modalne z tytułem i pięcioma zakładkami", await strona.evaluate((s) => document.querySelector(s).matches(":modal"), OKNO)
     && JSON.stringify(karty) === JSON.stringify(["Historia i pamięć", "Głos", "Mikrofon", "Instrukcja", "Model"]) && /Ustawienia asystenta/.test(await strona.locator(`${OKNO} h2`).innerText()), JSON.stringify(karty));
@@ -71,7 +71,7 @@ async function scenariuszOknaUstawien(przegladarka) {
   if (axe) {
     for (const nazwa of ["historia", "glos", "mikrofon", "instrukcja", "model"]) {
       await karta(strona, nazwa).click();
-      await strona.waitForFunction((s) => !document.querySelector(s + " .kreci"), OKNO, { timeout: 5000 });
+      await strona.waitForFunction((s) => !document.querySelector(s + " .ladowanie-kolko"), OKNO, { timeout: 5000 });
       await zrzut(strona, "ustawienia-asystenta-1366-" + nazwa);
       const naruszenia = await naruszeniaAxe(strona, axe);
       wynik(`ustawienia: axe-core bez naruszeń w zakładce „${nazwa}”`, naruszenia.length === 0, naruszenia.join("; "));

@@ -1,0 +1,37 @@
+@layer aplikacja {
+  .wlasciwosci-okno { width: min(46rem, calc(100vw - 24px)); }
+  .wlasciwosci-zakladki { display: flex; flex: none; gap: 4px; padding: 0 24px; border-bottom: 1px solid var(--linia); overflow-x: auto; }
+  .wlasciwosci-zakladka { appearance: none; margin: 0 0 -1px; padding: 10px 12px; min-height: 44px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--tekst-2); font: 600 0.875rem/1.3 var(--kroj-tresci); white-space: nowrap; cursor: pointer; }
+  .wlasciwosci-zakladka:hover { color: var(--tekst-silny); }
+  .wlasciwosci-zakladka[aria-selected="true"] { color: var(--tekst-silny); border-bottom-color: var(--niebieski); }
+  .wlasciwosci-panel { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+  .wlasciwosci-fakty { align-items: start; }
+  .wlasciwosci-w-wierszu { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
+  .wlasciwosci-kolumna { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+  .wlasciwosci-kopiowanie { display: inline-flex; align-items: center; gap: 8px; }
+  .wlasciwosci-suma { overflow-wrap: anywhere; }
+  .wlasciwosci-uwaga { display: inline-flex; gap: 8px; align-items: flex-start; font-weight: 400; color: var(--uwaga); }
+  .wlasciwosci-blad { display: inline-flex; gap: 8px; align-items: flex-start; font-weight: 400; color: var(--krytyczne); }
+  .wlasciwosci-uwaga svg { margin-top: 2px; flex: none; }
+  .wlasciwosci-przycisk-nazwa { text-transform: none; letter-spacing: normal; white-space: normal; text-align: left; height: auto; }
+  .wlasciwosci-schowek { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; }
+  .wlasciwosci-wynik, .wlasciwosci-konflikt { display: grid; gap: 12px; }
+  .wlasciwosci-historia { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+  .wlasciwosci-wpis-historii { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--linia); min-width: 0; }
+  .wlasciwosci-wpis-historii:first-child { border-top: 1px solid var(--linia-tusz); }
+  .wlasciwosci-wpis-gora { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+  .wlasciwosci-wpis-gora .wlasciwosci-przyciszone { font-size: 0.8125rem; }
+  .wlasciwosci-stan { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 600; }
+  .wlasciwosci-stan-ok { color: var(--ok); }
+  .wlasciwosci-stan-uwaga { color: var(--uwaga); }
+  .wlasciwosci-stan-blad { color: var(--krytyczne); }
+  .wlasciwosci-wpis-pola { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 14px; margin: 0; font-size: 0.8125rem; }
+  .wlasciwosci-wpis-pola dt { color: var(--tekst-2); }
+  .wlasciwosci-wpis-pola dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 599px) {
+    .wlasciwosci-zakladki { padding-inline: 12px; gap: 0; }
+    .wlasciwosci-zakladka { padding-inline: 8px; }
+    .wlasciwosci-fakty { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .wlasciwosci-fakty dd { margin-bottom: 10px; }
+  }
+}

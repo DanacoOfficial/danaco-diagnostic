@@ -1,0 +1,13 @@
+@layer aplikacja {
+  .pomoc-uklad { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 48px; }
+  @media (min-width: 1024px) {
+    .pomoc-uklad { grid-template-columns: var(--szerokosc-panelu) minmax(0, 1fr); }
+    .pomoc-uklad > .pomoc-obszary { position: sticky; top: calc(var(--wysokosc-gory) + 24px); align-self: start; margin-top: 32px; }
+  }
+  .pomoc-tresc { max-width: 68ch; }
+  .pomoc-tresc p + p { margin-top: 12px; }
+  .pomoc-tresc ul.pomoc-proste { display: grid; gap: 8px; list-style: disc; padding-left: 1.2rem; }
+  .pomoc-slownik { display: grid; }
+  .pomoc-slownik dt { font-weight: 700; color: var(--tekst-silny); padding-top: 14px; border-top: 1px solid var(--linia); }
+  .pomoc-slownik dd { color: var(--tekst); padding: 4px 0 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+}

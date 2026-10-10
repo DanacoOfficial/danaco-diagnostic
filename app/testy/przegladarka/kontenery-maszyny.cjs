@@ -59,7 +59,7 @@ async function przejdz(strona, trasa) {
 const hash = (strona) => strona.evaluate(() => location.hash);
 const tekstWidoku = async (strona) => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-const nazwyWTabeli = (strona, idTabeli) => strona.locator(`#${idTabeli} tbody td.komorka-glowna a`).allInnerTexts().then((l) => l.map((t) => t.trim()));
+const nazwyWTabeli = (strona, idTabeli) => strona.locator(`#${idTabeli} tbody td.tabela-komorka-glowna a`).allInnerTexts().then((l) => l.map((t) => t.trim()));
 const wiersz = (strona, idTabeli, nazwa) => strona.locator(`#${idTabeli} tbody tr`).filter({ has: strona.locator(`a:text-is("${nazwa}")`) });
 const przyciski = (lokalizator) => lokalizator.locator("button").allTextContents().then((l) => l.map((t) => t.trim()));
 const naglowkiBlokow = (strona) => strona.locator("#widok h2").allInnerTexts().then((l) => l.map((t) => t.trim()));
@@ -208,8 +208,8 @@ async function scenariuszWoluminow(przegladarka) {
 
   await przejdz(strona, KONTENERY + "/nexus-minio-1");
   const sekcja = strona.locator('#widok section[aria-labelledby="blok-montowania-kontenera"]');
-  await sekcja.locator(".kontener-montowanie").first().waitFor({ timeout: 8000 });
-  wynik("woluminy: karta kontenera ma sekcję z trzema montowaniami i ścieżkami do otwarcia", (await sekcja.locator(".kontener-montowanie").count()) === 3 && (await sekcja.locator("[data-element-sciezki]").count()) === 3, await sekcja.innerText());
+  await sekcja.locator(".kontenery-montowanie").first().waitFor({ timeout: 8000 });
+  wynik("woluminy: karta kontenera ma sekcję z trzema montowaniami i ścieżkami do otwarcia", (await sekcja.locator(".kontenery-montowanie").count()) === 3 && (await sekcja.locator("[data-element-sciezki]").count()) === 3, await sekcja.innerText());
   await przejdz(strona, KONTENERY + "/nexus-migracja-1");
   await strona.locator('#widok section[aria-labelledby="blok-montowania-kontenera"] .przyciszone').waitFor({ timeout: 8000 });
   wynik("woluminy: kontener bez montowań ma komunikat", /nie ma woluminów ani podłączonych katalogów/.test(await strona.locator("#widok").innerText()));
@@ -218,7 +218,7 @@ async function scenariuszWoluminow(przegladarka) {
   await przejdz(strona, KONTENERY + "/nexus-api-1");
   await strona.locator('#widok section[aria-labelledby="blok-montowania-kontenera"] button:text-is("Odśwież")').click();
   await strona.waitForFunction(() => /Docker nie odpowiada/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("woluminy: błąd odczytu ma komunikat po polsku i zostawia poprzednie dane", /Docker nie odpowiada albo brak dostępu do jego gniazda/.test(await tekstWidoku(strona)) && (await strona.locator(".kontener-montowanie").count()) > 0);
+  wynik("woluminy: błąd odczytu ma komunikat po polsku i zostawia poprzednie dane", /Docker nie odpowiada albo brak dostępu do jego gniazda/.test(await tekstWidoku(strona)) && (await strona.locator(".kontenery-montowanie").count()) > 0);
   wynik("woluminy: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -295,7 +295,7 @@ async function scenariuszWynikowMaszyny(przegladarka) {
   wynik("wyniki: przeglądarka pobiera archiwum z nazwą strefy i gniazda", plikPobrany.suggestedFilename() === "linux-gniazdo-2-wyniki.tar.gz", plikPobrany.suggestedFilename());
   const zadanie = (await licznik()).maszyny;
   wynik("wyniki: żądanie niesie serwer, strefę, gniazdo i przycięte ścieżki", JSON.stringify(zadanie.wyniki[0]) === JSON.stringify({ serwer: "danaco-nexus", strefa: "linux", gniazdo: 2, sciezki: ["wyniki", "raport.txt"] }), JSON.stringify(zadanie.wyniki));
-  await modal.locator(".sukces-okna").waitFor({ timeout: 5000 });
+  await modal.locator(".okno-sukces").waitFor({ timeout: 5000 });
   wynik("wyniki: po pobraniu okno podaje archiwum i liczbę plików", /Archiwum linux-gniazdo-2-wyniki\.tar\.gz/.test(await tekstModalu()) && /3 pliki/.test(await tekstModalu()), await tekstModalu());
   wynik("wyniki: po pobraniu „Zatrzymaj maszynę” zastępuje „Zatrzymaj bez pobierania”", JSON.stringify(await przyciski(modal.locator(".okno-stopka"))) === JSON.stringify(["Anuluj", "Pobierz jeszcze raz", "Zatrzymaj maszynę"]));
   wynik("wyniki: link do pobrania jest jednorazowy", (await licznik()).maszyny.pobrane.length === 1);
@@ -310,7 +310,7 @@ async function scenariuszWynikowMaszyny(przegladarka) {
   await wierszLinuxa.locator('button:text-is("Pobierz wyniki")').click();
   await modal.locator("#wyniki-maszyny-sciezki").fill("brak.txt");
   await modal.locator('button:text-is("Pobierz wyniki")').click();
-  await modal.locator(".blad-pola").waitFor({ timeout: 5000 });
+  await modal.locator(".pole-blad").waitFor({ timeout: 5000 });
   wynik("wyniki: odmowa pośrednika jest pokazana w oknie, a okno zostaje otwarte", /nie znaleziono żadnej ze wskazanych ścieżek/.test(await tekstModalu()) && await modal.evaluate((e) => e.open) && !/Zatrzymaj/.test(await tekstModalu()));
   wynik("wyniki: z karty „Pobierz wyniki” okno nie zawiera przycisku zatrzymania", JSON.stringify(await przyciski(modal.locator(".okno-stopka"))) === JSON.stringify(["Zamknij", "Pobierz wyniki"]));
   await strona.keyboard.press("Escape");
@@ -354,7 +354,7 @@ async function scenariuszTelefonuIDostepnosci(przegladarka) {
       wynik(`dostępność ${szerokosc} px: kontenery według projektów`, naruszenia.length === 0, naruszenia.join("; "));
     }
     await przejdz(strona, KONTENERY + "/nexus-minio-1");
-    await strona.locator(".kontener-montowanie").first().waitFor({ timeout: 8000 });
+    await strona.locator(".kontenery-montowanie").first().waitFor({ timeout: 8000 });
     wynik(`${szerokosc} px: karta kontenera z montowaniami nie przewija się w poziomie`, await bezNadmiaru(strona));
     if (axe) {
       const naruszenia = await naruszeniaAxe(strona, axe);

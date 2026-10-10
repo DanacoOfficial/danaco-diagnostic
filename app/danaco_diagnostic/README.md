@@ -70,6 +70,7 @@ w `README.md` katalogu diagnostyki.
 | `uwierzytelnianie.py` | hasło właściciela, limit prób, tokeny akcji, podpisy HMAC i nonce | admin | tak |
 | `akcje.py` | zamknięta lista akcji: walidacja, opis dla okna potwierdzenia, wykonanie | admin | tak |
 | `strona.py` | `index.html` z szablonu i stanu, zapis atomowy | admin (obszar strony) | tak |
+| `skladanie_interfejsu.py` | składanie komponentów z `szablon/` (arkusze, moduły ES, fragmenty `.html`) w jedną stronę przed wstawieniem stanu | admin (obszar strony) | tak |
 | `serwer.py` | serwer HTTP: trasy, CORS, nagłówki, ograniczenie połączeń | admin | tak |
 | `usluga.py` | wątki zbierania, sąsiadów i strony, serwery HTTP, strażnik systemd | admin | tak |
 | `sprawdzenie.py` | samokontrola instalacji (`sprawdz`) | admin | tak |

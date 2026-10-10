@@ -1,0 +1,33 @@
+@layer aplikacja {
+  .opakowanie { width: 100%; max-width: var(--szerokosc-strony); margin-inline: auto; padding-inline: var(--margines); }
+  #tresc { overflow-x: clip; outline: none; }
+  .tresc-strony { padding-block: 0 clamp(48px, 6vw, 96px); }
+  .uklad-obszaru { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 48px; }
+  @media (min-width: 1200px) {
+    .uklad-obszaru { grid-template-columns: var(--szerokosc-panelu) minmax(0, 1fr); }
+    .uklad-obszaru > .obszary { position: sticky; top: calc(var(--wysokosc-gory) + 24px); align-self: start; margin-top: 32px; max-height: calc(100vh - var(--wysokosc-gory) - 48px); overflow-y: auto; }
+  }
+  .siatka-szczegolow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 48px; }
+  @media (min-width: 1024px) {
+    .siatka-szczegolow { grid-template-columns: minmax(0, 1fr) 360px; }
+  }
+  .dwie-kolumny { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 48px; }
+  @media (min-width: 1200px) {
+    .dwie-kolumny { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 1199px) {
+    .uklad-obszaru > .obszary { margin-top: 24px; }
+  }
+  .wejscie-glebiej { animation: wejscie-glebiej var(--czas-zwykly) var(--ruch-wyjscie); }
+  .wejscie-wstecz { animation: wejscie-wstecz var(--czas-zwykly) var(--ruch-wyjscie); }
+  .wejscie-obok { animation: wejscie-obok var(--czas-zwykly) var(--ruch-wyjscie); }
+  @media (max-width: 819px) {
+    :root { --wysokosc-gory: 60px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wejscie-glebiej, .wejscie-wstecz, .wejscie-obok { animation: none; }
+  }
+  @keyframes wejscie-glebiej { from { opacity: 0; transform: translateX(16px); } }
+  @keyframes wejscie-wstecz { from { opacity: 0; transform: translateX(-16px); } }
+  @keyframes wejscie-obok { from { opacity: 0; transform: translateY(8px); } }
+}

@@ -273,7 +273,7 @@ function zapiszZawijanie(wlaczone) {
 function przycisk(tekst, opis, dzialanie) {
   const el = document.createElement("button");
   el.type = "button";
-  el.className = "przycisk przycisk-obrys przycisk-maly";
+  el.className = "przycisk edytor-przycisk przycisk-obrys przycisk-maly";
   el.textContent = tekst;
   if (opis) el.setAttribute("aria-label", opis);
   el.addEventListener("click", dzialanie);
@@ -451,7 +451,7 @@ export function utworz(opcje) {
     zawijanie = !!wlaczone;
     widok.dispatch({ effects: przedzialZawijania.reconfigure(zawijanie ? EditorView.lineWrapping : []) });
     przyciskZawijania.setAttribute("aria-pressed", zawijanie ? "true" : "false");
-    przyciskZawijania.classList.toggle("wlaczony", zawijanie);
+    przyciskZawijania.classList.toggle("edytor-wlaczony", zawijanie);
     zapiszZawijanie(zawijanie);
   }
   ustawZawijanie(zawijanie);

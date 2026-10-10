@@ -146,7 +146,7 @@ async function scenariuszPelnejTresciWMowie(przegladarka) {
   await strona.locator(GLOS_OKNA).click();
   await pytanieGlosowe(strona);
   await czekajNaZapytania(1, 8000);
-  await strona.waitForFunction(() => /Wykonałem: sudo systemctl restart/.test(document.querySelector("#asystent-transkrypcja").textContent) && !document.querySelector("#asystent-transkrypcja .kreci"), null, { timeout: 15000 });
+  await strona.waitForFunction(() => /Wykonałem: sudo systemctl restart/.test(document.querySelector("#asystent-transkrypcja").textContent) && !document.querySelector("#asystent-transkrypcja .ladowanie-kolko"), null, { timeout: 15000 });
   let l = (await licznik()).asystent;
   let poprzednio = -1;
   for (let i = 0; i < 400 && l.mowa.length !== poprzednio; i += 1) { poprzednio = l.mowa.length; await pauza(500); l = (await licznik()).asystent; }

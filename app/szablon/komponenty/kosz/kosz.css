@@ -1,0 +1,38 @@
+@layer aplikacja {
+  .kosz-filtry { margin-bottom: 12px; }
+  .kosz-filtry .kosz-pole-plikow { min-width: min(100%, 14rem); font-family: var(--kroj-tresci); }
+  .kosz-filtry .kosz-pole-daty { min-width: 0; }
+  .kosz-etykieta-daty { display: inline-flex; align-items: center; gap: 8px; color: var(--tekst-2); font-size: 0.8125rem; }
+  .kosz-naglowek-sortu { border: 0; padding: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+  .kosz-naglowek-sortu:hover { color: var(--tekst-silny); }
+  .kosz-tabela td.kosz-kol-skad { max-width: 22rem; overflow-wrap: anywhere; font-size: 0.8125rem; }
+  .kosz-tabela .kosz-skad { color: var(--tekst-2); text-decoration: none; }
+  .kosz-tabela a.kosz-skad:hover { text-decoration: underline; }
+  .kosz-tabela td.kosz-kol-zniknie { white-space: nowrap; color: var(--tekst-2); font-size: 0.8125rem; }
+  .kosz-tabela td.kosz-pilne { color: var(--niebezpieczny); font-weight: 600; }
+  .kosz-tabela .kosz-skad-mala { display: none; }
+  .kosz-wybor-sortowania { display: none; font-family: var(--kroj-tresci); }
+  .kosz-lista-konfliktow { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .kosz-lista-konfliktow li { display: grid; gap: 2px; overflow-wrap: anywhere; }
+  .kosz-pojemnik { container-type: inline-size; }
+  @container (max-width: 860px) {
+    .kosz-wybor-sortowania { display: inline-block; }
+    .kosz-tabela .kosz-kol-skad { display: none; }
+    .kosz-tabela thead { display: none; }
+    .kosz-tabela, .kosz-tabela tbody { display: block; }
+    .kosz-tabela tr { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 2px 0; padding: 10px 0; border-bottom: 1px solid var(--linia); }
+    .kosz-tabela td { display: block; grid-column: 2; padding: 0 8px 0 0; border: 0; text-align: left; white-space: normal; }
+    .kosz-tabela td.kosz-kol-wybor { grid-column: 1; grid-row: 1 / span 5; padding: 0; }
+    .kosz-tabela td.kosz-kol-data, .kosz-tabela td.kosz-kol-liczba, .kosz-tabela td.kosz-kol-zniknie { display: block; text-align: left; }
+    .kosz-tabela td[data-etykieta]::before { content: attr(data-etykieta) ": "; color: var(--tekst-2); }
+    .kosz-tabela .kosz-kol-akcje { margin-top: 6px; }
+    .kosz-tabela .kosz-skad-mala { display: block; margin-left: 28px; }
+    .kosz-tabela tr:hover td { background: none; }
+    .kosz-tabela td.kosz-kol-skad { display: none; }
+  }
+  .kosz-oproznij-panel { margin-bottom: var(--odstep-3); padding: var(--odstep-3) var(--odstep-4); border: 1px solid var(--krytyczne-linia); background: var(--krytyczne-tlo); }
+  .kosz-oproznij-ostrzezenie { margin: 0 0 var(--odstep-2); color: var(--tekst-silny); font-weight: 600; }
+  @media (forced-colors: active) {
+    .kosz-oproznij-panel { border: 1px solid CanvasText; }
+  }
+}

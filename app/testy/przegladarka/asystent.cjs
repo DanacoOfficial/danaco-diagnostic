@@ -370,7 +370,7 @@ async function scenariuszPamieciRozmowy(przegladarka) {
   wynik("pamięć rozmowy: historia jest czytana z usługi z sesją właściciela", l.odczytyRozmow.length === 1 && l.odczytyRozmow[0].rozmowa === "0123456789abcdef" && l.odczytyRozmow[0].autoryzacja === "Bearer sesja-testowa", JSON.stringify(l.odczytyRozmow));
   await strona.locator("#asystent-pole").fill("Drugie pytanie po przeładowaniu");
   await strona.keyboard.press("Enter");
-  await strona.waitForFunction(() => document.querySelectorAll("#asystent-rozmowa .asystent-uzytkownik").length === 2 && !document.querySelector("#asystent-rozmowa .kreci"), null, { timeout: 8000 });
+  await strona.waitForFunction(() => document.querySelectorAll("#asystent-rozmowa .asystent-uzytkownik").length === 2 && !document.querySelector("#asystent-rozmowa .ladowanie-kolko"), null, { timeout: 8000 });
   const zapytania = (await licznik()).asystent.zapytania;
   wynik("pamięć rozmowy: kolejne pytanie po przeładowaniu kontynuuje tę samą rozmowę", zapytania.length === 2 && zapytania[1].rozmowa === "0123456789abcdef", JSON.stringify(zapytania.map((q) => q.rozmowa)));
   await strona.locator("#przycisk-wyloguj").click();
@@ -422,7 +422,7 @@ async function scenariuszTrybow(przegladarka) {
   await czekajNaOdpowiedz(strona, "#asystent-rozmowa");
   await strona.locator("#asystent-pole").fill("Drugie pytanie");
   await strona.keyboard.press("Enter");
-  await strona.waitForFunction(() => document.querySelectorAll("#asystent-rozmowa .asystent-uzytkownik").length === 2 && !document.querySelector("#asystent-rozmowa .kreci") && Array.from(document.querySelectorAll("[data-asystent-zatrzymaj]")).every((x) => x.hidden), null, { timeout: 8000 });
+  await strona.waitForFunction(() => document.querySelectorAll("#asystent-rozmowa .asystent-uzytkownik").length === 2 && !document.querySelector("#asystent-rozmowa .ladowanie-kolko") && Array.from(document.querySelectorAll("[data-asystent-zatrzymaj]")).every((x) => x.hidden), null, { timeout: 8000 });
   await strona.locator("[data-asystent-tryb-glosowy]").click();
   await czekajNaFaze(strona, "slucha", 8000);
   s = await stanUkladu(strona);
@@ -514,7 +514,7 @@ async function scenariuszKontekstu(przegladarka) {
   wynik("kontekst: liczba znaków tekstu widoku i zaznaczenie zgadzają się z wysłanym obiektem", liczbaZ(przed["Tekst widoku"]) === wyslane.tekst.length && przed["Zaznaczenie"].includes(wyslane.zaznaczenie.replace(/\s+/g, " ").slice(0, 30)) && liczbaZ(przed["Zaznaczenie"].split("·")[1]) === wyslane.zaznaczenie.length,
     JSON.stringify({ przed, tekst: wyslane.tekst.length, zaznaczenie: wyslane.zaznaczenie }));
   wynik("kontekst: bez otwartego okna usługa nie dostaje pola okna", przed["Otwarte okno"] === "brak" && wyslane.okno === undefined);
-  await strona.waitForFunction(() => /Proponuję ją uruchomić ponownie/.test(document.querySelector("#asystent-transkrypcja").textContent) && !document.querySelector("#asystent-transkrypcja .kreci"), null, { timeout: 10000 });
+  await strona.waitForFunction(() => /Proponuję ją uruchomić ponownie/.test(document.querySelector("#asystent-transkrypcja").textContent) && !document.querySelector("#asystent-transkrypcja .ladowanie-kolko"), null, { timeout: 10000 });
   await p.zakonczRozmowe(strona);
   const przyciskNaprawy = strona.locator("#asystent-transkrypcja button", { hasText: "Uruchom ponownie usługę — danaco-nexus" });
   wynik("kontekst: propozycja naprawy z okna głosowego jest przyciskiem", (await przyciskNaprawy.count()) === 1);

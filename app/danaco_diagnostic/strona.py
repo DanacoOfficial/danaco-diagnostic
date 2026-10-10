@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import wersja_programu
 from .pliki import zapisz_atomowo
+from .skladanie_interfejsu import zloz_szablon
 
 NAZWA_SZABLONU = Path("szablon") / "index.html"
 NAZWA_PLIKU = "index.html"
@@ -145,7 +146,7 @@ def wygeneruj(stan, sciezka_szablonu, wersja=None):
 
     Zasoby i wersja są wstawiane przed liczeniem skrótów skryptu i stylu, bo leżą w skrypcie i w arkuszu stylów."""
     sciezka = Path(sciezka_szablonu)
-    tekst = wstaw_zasoby(sciezka.read_text(encoding="utf-8"), sciezka.parent / KATALOG_ZASOBOW)
+    tekst = wstaw_zasoby(zloz_szablon(sciezka), sciezka.parent / KATALOG_ZASOBOW)
     tekst = tekst.replace(ZNACZNIK_WERSJI, _wersja_do_skryptu(wersja_programu() if wersja is None else wersja))
     miejsce = _jedno_dopasowanie(MIEJSCE_NA_STAN, tekst, "element ze stanem początkowym")
     program = _jedno_dopasowanie(WZORZEC_PROGRAMU, tekst, "skrypt programu")

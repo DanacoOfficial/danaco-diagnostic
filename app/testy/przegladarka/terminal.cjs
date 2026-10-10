@@ -194,9 +194,9 @@ async function scenariuszPaneluStron(przegladarka) {
   const { kontekst, strona } = await otworz(przegladarka, { trasa: `#/serwer/${SERWER}` });
   await strona.locator("#przycisk-panelu").click();
   await strona.locator("#panel-nawigacji").waitFor({ state: "visible", timeout: 5000 });
-  const wpis = strona.locator(`#panel-nawigacji a.panel-link[href="${ADRES_TERMINALA}"]`);
+  const wpis = strona.locator(`#panel-nawigacji a.panel-nawigacji-link[href="${ADRES_TERMINALA}"]`);
   await wpis.waitFor({ timeout: 5000 });
-  wynik("panel stron: „Terminal” stoi w temacie Serwery, w kolumnie wyboru serwera, z opisem", /Terminal/.test(await wpis.innerText()) && (await strona.locator("#panel-nawigacji .panel-wybor").locator(`a[href="${ADRES_TERMINALA}"]`).count()) === 1 && (await wpis.locator(".panel-link-opis").innerText()).length > 10);
+  wynik("panel stron: „Terminal” stoi w temacie Serwery, w kolumnie wyboru serwera, z opisem", /Terminal/.test(await wpis.innerText()) && (await strona.locator("#panel-nawigacji .panel-nawigacji-wybor").locator(`a[href="${ADRES_TERMINALA}"]`).count()) === 1 && (await wpis.locator(".panel-nawigacji-link-opis").innerText()).length > 10);
   await wpis.click();
   await czekajNaStan(strona, "dziala");
   wynik("panel stron: kliknięcie otwiera terminal serwera", (await strona.evaluate(() => location.hash)) === ADRES_TERMINALA);
@@ -250,8 +250,8 @@ async function scenariuszSchowka(przegladarka) {
   await strona.keyboard.press("Enter");
   await czekajNaEkran(strona, /\nschowek-probny\s*\n\$/);
   await strona.locator("button", { hasText: /^Kopiuj$/ }).click();
-  await strona.locator(".powiadomienie.blad").first().waitFor({ timeout: 4000 });
-  wynik("kopiowanie: bez zaznaczenia strona mówi, co zrobić", /Zaznacz tekst/.test(await strona.locator(".powiadomienie.blad").first().innerText()));
+  await strona.locator(".powiadomienie-blad").first().waitFor({ timeout: 4000 });
+  wynik("kopiowanie: bez zaznaczenia strona mówi, co zrobić", /Zaznacz tekst/.test(await strona.locator(".powiadomienie-blad").first().innerText()));
   const ramka = await strona.locator("#terminal-gospodarz").boundingBox();
   await strona.mouse.click(ramka.x + 80, ramka.y + 12, { clickCount: 3 });
   await strona.locator("button", { hasText: /^Kopiuj$/ }).click();

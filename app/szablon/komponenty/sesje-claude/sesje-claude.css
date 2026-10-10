@@ -1,0 +1,25 @@
+@layer aplikacja {
+  .sesje-claude-nawigacja { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+  .sesje-claude-przebieg { display: grid; gap: 10px; margin: 0 0 12px; padding: 0; list-style: none; }
+  .sesje-claude-wpis { min-width: 0; padding: 10px 12px; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia); }
+  .sesje-claude-wpis-pytanie { border-color: var(--info-linia); background: var(--info-tlo); }
+  .sesje-claude-wpis-narzedzie, .sesje-claude-wpis-wynik, .sesje-claude-wpis-zdarzenie { background: var(--powierzchnia-chlodna); }
+  .sesje-claude-wpis-blad { border-color: var(--krytyczne-linia); }
+  .sesje-claude-wpis-naglowek { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 4px; font-size: 0.8125rem; }
+  .sesje-claude-rola { color: var(--tekst-silny); font-weight: 700; }
+  .sesje-claude-wpis-tekst { margin: 0; color: var(--tekst-silny); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sesje-claude-wpis-narzedzie .sesje-claude-wpis-tekst, .sesje-claude-wpis-wynik .sesje-claude-wpis-tekst { font: 0.8125rem/1.5 var(--kroj-mono); }
+  .sesje-claude-opis {
+    max-height: 32rem; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow);
+    background: var(--powierzchnia-chlodna); color: var(--tekst-silny); font: 0.875rem/1.5 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .sesje-claude-opis:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .sesje-claude-polecenie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+  .sesje-claude-polecenie code {
+    flex: 1 1 16rem; min-width: 0; padding: 6px 10px; border: 1px solid var(--linia); border-radius: var(--promien-pola);
+    background: var(--powierzchnia-chlodna); color: var(--tekst-silny); font: 0.8125rem/1.5 var(--kroj-mono); overflow-wrap: anywhere;
+  }
+  @media (forced-colors: active) {
+    .sesje-claude-wpis, .sesje-claude-opis, .sesje-claude-polecenie code { border-color: CanvasText; }
+  }
+}

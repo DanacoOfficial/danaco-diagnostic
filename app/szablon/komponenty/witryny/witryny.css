@@ -1,0 +1,9 @@
+@layer aplikacja {
+  .witryny-certyfikaty { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .witryny-certyfikat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .witryny-linki { display: flex; flex-wrap: wrap; gap: var(--odstep-2); margin-top: var(--odstep-2); }
+  .witryny-linki-wynik { display: grid; gap: var(--odstep-3); min-width: 0; }
+  .witryny-linki-wynik:empty { display: none; }
+  .witryny-linki-poprawne { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-2); margin: 0; color: var(--tekst-silny); }
+  .witryny-linki-krok { min-height: 24px; text-underline-offset: 3px; }
+}

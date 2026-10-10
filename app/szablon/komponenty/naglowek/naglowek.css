@@ -1,0 +1,70 @@
+@layer aplikacja {
+  .naglowek {
+    position: sticky; top: 0; z-index: 40; background: var(--naglowek-aplikacji-tlo);
+    -webkit-backdrop-filter: saturate(180%) blur(14px); backdrop-filter: saturate(180%) blur(14px);
+    border-bottom: 1px solid var(--linia); transition: box-shadow var(--czas-zwykly) var(--ruch-standard);
+    container: gora / inline-size;
+  }
+  .naglowek.naglowek-przewiniety { box-shadow: var(--cien-naglowka); }
+  /* Wcięcie i odstęp liczą się od szerokości nagłówka (cqi), a nie okna: panel asystenta zawęża stronę, a okno nadal rośnie. */
+  .naglowek-wnetrze { display: flex; align-items: center; gap: clamp(8px, 1.6cqi, 28px); padding-inline: clamp(16px, 4cqi, 72px); min-height: var(--wysokosc-gory); }
+  .naglowek-logo { display: flex; align-items: center; flex: none; }
+  .naglowek-logo img { height: 32px; width: auto; }
+  /* Pasek zawiera tylko tematy główne; najechanie na cały nagłówek wysuwa panel-nawigacji ze wszystkimi stronami. */
+  .naglowek-nawigacja { display: flex; align-self: stretch; flex: none; }
+  .naglowek-nawigacja ul { display: flex; align-items: stretch; gap: clamp(4px, 1vw, 18px); }
+  .naglowek-nawigacja li { display: flex; }
+  .naglowek-nawigacja-link {
+    position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0 4px;
+    font: 600 0.75rem/1.2 var(--kroj-etykiety); letter-spacing: 0.07em; text-transform: uppercase; color: var(--tekst); text-decoration: none; white-space: nowrap;
+  }
+  .naglowek-nawigacja-link:hover, .naglowek-nawigacja-link[aria-current="page"] { color: var(--tekst-silny); }
+  .naglowek-nawigacja-link::after {
+    content: ""; position: absolute; left: 4px; right: 4px; bottom: -1px; height: 2px; background: var(--zloto-linia);
+    transform: scaleX(0); transform-origin: left; transition: transform var(--czas-zwykly) var(--ruch-standard);
+  }
+  .naglowek-nawigacja-link:hover::after, .naglowek-nawigacja-link[aria-current="page"]::after { transform: scaleX(1); }
+  .naglowek-znacznik-liczby {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--promien-pigulki);
+    font: 700 0.6875rem/1 var(--kroj-tresci); letter-spacing: 0; text-transform: none;
+  }
+  .naglowek-znacznik-liczby.naglowek-znacznik-liczby-uwaga { background: var(--uwaga-tlo); color: var(--uwaga); box-shadow: inset 0 0 0 1px var(--uwaga-linia); }
+  .naglowek-znacznik-liczby.naglowek-znacznik-liczby-krytyczne { background: var(--krytyczne-tlo); color: var(--krytyczne); box-shadow: inset 0 0 0 1px var(--krytyczne-linia); }
+  .naglowek-prawa { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
+  @media (max-width: 479px) {
+    /* Na telefonie w nagłówku mieszczą się cztery przyciski (asystent, wylogowanie, odświeżenie, panel stron) bez przewijania w poziomie. */
+    .naglowek-prawa { gap: 4px; }
+    .naglowek-prawa .naglowek-przycisk-ikona { width: 38px; height: 38px; }
+  }
+  /* Progi nagłówka liczą się od jego szerokości, a nie od okna: panel asystenta zawęża stronę o swoją szerokość. Od 1280 px pełny pasek,
+     od 1024 do 1279 px wariant kompaktowy, poniżej 1024 px tylko przycisk panelu; stan połączenia jest samym znaczkiem do 1399 px
+     (długie „Dane nieaktualne” nie mieści się obok siedmiu tematów). */
+  .naglowek-temat-krotki { display: none; }
+  @container gora (min-width: 1024px) and (max-width: 1279px) {
+    .naglowek-wnetrze { gap: 12px; }
+    .naglowek-nawigacja ul { gap: 12px; }
+    .naglowek-nawigacja-link { padding: 0 2px; font: 600 0.8125rem/1.2 var(--kroj-tresci); letter-spacing: 0; text-transform: none; }
+    .naglowek-nawigacja-link::after { left: 2px; right: 2px; }
+    .naglowek-temat-pelny { display: none; }
+    .naglowek-temat-krotki { display: inline; }
+    .naglowek-prawa { gap: 4px; }
+  }
+  @container gora (max-width: 1023px) {
+    .naglowek-nawigacja { display: none; }
+  }
+  @supports not (container-type: inline-size) {
+    @media (max-width: 1319px) {
+      /* Przeglądarka bez zapytań o kontener: progi od szerokości okna. */
+      .naglowek-nawigacja { display: none; }
+    }
+  }
+  @media (max-width: 819px) {
+    .naglowek-logo img { height: 26px; }
+    .naglowek-wnetrze { gap: 8px; }
+  }
+  @media (max-width: 479px) {
+    /* Logo ustępuje miejsca przyciskom i stanowi połączenia, gdy ten ma dłuższą treść (np. „Dane nieaktualne”). */
+    .naglowek-logo { flex: 0 1 auto; min-width: 72px; }
+    .naglowek-logo img { width: 100%; max-width: 120px; height: auto; }
+  }
+}

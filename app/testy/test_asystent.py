@@ -18,6 +18,7 @@ from danaco_diagnostic.asystent_mowa import MAKS_TEKSTU_MOWY, tekst_do_czytania
 from danaco_diagnostic.asystent import Asystent, Tlumacz, nazwy_kont, przygotuj_zapytanie, skrot_stanu, wyciagnij_propozycje, zamaskuj
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.mowa_google import BladGoogle
+from danaco_diagnostic.skladanie_interfejsu import zloz_szablon
 from danaco_diagnostic.ustawienia import Sasiad
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -1364,11 +1365,13 @@ class TestUstawienDlaAsystenta(unittest.TestCase):
 
 
 class TestSzablonuStrony(unittest.TestCase):
-    TRESC = (Path(__file__).resolve().parents[1] / "szablon" / "index.html").read_text(encoding="utf-8")
+    KATALOG = Path(__file__).resolve().parents[1] / "szablon"
+    TRESC = zloz_szablon(KATALOG / "index.html")
+    PLIKI_ASYSTENTA = ("komponenty/asystent/asystent.js", "komponenty/pasek-wierzch/pasek-wierzch.js",
+                       "komponenty/ustawienia-asystenta/ustawienia-asystenta.js", "wspolne/asystent-stale.js")
 
     def kod_asystenta(self) -> str:
-        poczatek = self.TRESC.index("/* ---------- Asystent AI: panel boczny")
-        return self.TRESC[poczatek:self.TRESC.index("function uruchom() {", poczatek)]
+        return "\n".join((self.KATALOG / plik).read_text(encoding="utf-8") for plik in self.PLIKI_ASYSTENTA)
 
     def test_kod_asystenta_nie_wstawia_html_z_modelu(self) -> None:
         kod = self.kod_asystenta()

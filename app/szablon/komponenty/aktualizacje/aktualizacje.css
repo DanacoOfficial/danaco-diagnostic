@@ -1,0 +1,7 @@
+@layer aplikacja {
+  .aktualizacje-stan-zadania { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+  .aktualizacje-wstrzymane-pakiety-lista { display: grid; gap: var(--odstep-2); margin: 0 0 var(--odstep-4); padding: 0; list-style: none; }
+  .aktualizacje-wstrzymane-pakiety-element { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-2) var(--odstep-4); }
+  .aktualizacje-historia-apt-zmiana { display: block; overflow-wrap: anywhere; }
+  .aktualizacje-historia-apt-polecenie { display: block; overflow-wrap: anywhere; }
+}

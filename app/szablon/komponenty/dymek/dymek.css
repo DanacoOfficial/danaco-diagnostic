@@ -1,0 +1,7 @@
+@layer aplikacja {
+  #dymek {
+    position: fixed; left: 0; top: 0; z-index: 2000; max-width: min(26rem, calc(100vw - 16px)); padding: 10px 14px; border-radius: var(--promien-pola);
+    background: var(--dymek-tlo); color: var(--dymek-tekst); font-size: 0.875rem; line-height: 1.45; box-shadow: var(--cien-2); display: grid; gap: 6px;
+    pointer-events: none;
+  }
+}

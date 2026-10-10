@@ -1,0 +1,44 @@
+@layer aplikacja {
+  .kafelek {
+    position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: clamp(20px, 2.4vw, 32px);
+    border: 1px solid var(--linia); background: var(--powierzchnia); color: inherit; text-decoration: none;
+    transition: border-color var(--czas-zwykly), box-shadow var(--czas-zwykly), transform var(--czas-zwykly) var(--ruch-standard);
+  }
+  .kafelek::before { content: ""; position: absolute; left: -1px; right: -1px; top: -1px; height: 3px; background: transparent; }
+  .kafelek.kafelek-uwaga::before { background: var(--uwaga-wyp); }
+  .kafelek.kafelek-krytyczne::before { background: var(--krytyczne-wyp); }
+  a.kafelek:hover, a.kafelek:focus-visible { border-color: var(--zloto-linia); box-shadow: var(--cien-karty); transform: translateY(-2px); }
+  a.kafelek:hover .kafelek-szewron, a.kafelek:focus-visible .kafelek-szewron { color: var(--brand-yellow); transform: translateX(6px); }
+  .kafelek-gora { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .kafelek-gora > div { min-width: 0; }
+  .kafelek-lista-obszarow { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: clamp(12px, 1.6vw, 24px); }
+  .kafelek-lista-obszarow > li { display: flex; min-width: 0; }
+  .kafelek-lista-obszarow .kafelek { min-height: 9.5rem; flex: 1; }
+  .kafelek-lista-serwerow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: clamp(16px, 2vw, 32px); margin-top: 32px; }
+  .kafelek-serwera { gap: 16px; }
+  .kafelek-lista-stron { margin-top: clamp(16px, 2vw, 32px); }
+  .kafelek-stron { gap: 16px; }
+  .kafelek-stron .kafelek-nazwa-serwera { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+  .kafelek-stron .kafelek-nazwa-serwera svg { width: 20px; height: 20px; color: var(--tekst-2); }
+  .kafelek-serwera .kafelek-nazwa-serwera { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+  .kafelek-serwera .kafelek-nazwa-serwera svg { width: 20px; height: 20px; color: var(--tekst-2); }
+  .kafelek-werdykt { display: flex; align-items: center; gap: 10px; font: 400 clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem)/1.15 var(--kroj-naglowka); letter-spacing: -0.015em; }
+  .kafelek-werdykt svg { width: 0.9em; height: 0.9em; }
+  .kafelek-mierniki { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 599px) {
+    .kafelek-mierniki { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .kafelek-mini-miernik { display: grid; gap: 6px; min-width: 0; }
+  .kafelek-mini-miernik-gora { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+  .kafelek-mini-miernik-wartosc { font-weight: 700; color: var(--tekst-silny); }
+  .kafelek-stopka { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 4px; }
+  .kafelek-link-tekst { font: 600 0.78rem/1.2 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }
+  .kafelek-nieaktualny { color: var(--uwaga); font-weight: 600; font-size: 0.875rem; }
+  .kafelek-szkielet { min-height: 18rem; background: var(--powierzchnia-chlodna); border: 1px solid var(--linia); }
+  @media (prefers-reduced-motion: reduce) {
+    a.kafelek:hover, a.kafelek:focus-visible { transform: none; }
+  }
+  @media (forced-colors: active) {
+    .kafelek { border: 1px solid CanvasText; }
+  }
+}

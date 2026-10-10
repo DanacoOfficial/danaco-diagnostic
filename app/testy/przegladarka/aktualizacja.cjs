@@ -208,7 +208,7 @@ async function scenariuszEdytora(przegladarka) {
   await strona.locator(".cm-content").click();
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("10.77.0.2 nexus");
-  await strona.locator(".plakietka-niezapisane").waitFor({ timeout: 4000 });
+  await strona.locator(".edytor-niezapisane").waitFor({ timeout: 4000 });
   await strona.evaluate(() => { window.__stara = true; });
   const trasaEdycji = await hash(strona);
   const przed = await zablokowana(strona, "edytor");
