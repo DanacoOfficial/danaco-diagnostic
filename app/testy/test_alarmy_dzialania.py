@@ -1,10 +1,12 @@
 """Wyciszenia alarmów na czas, historia minionych alarmów i pomijanie wyciszonych alarmów w powiadomieniach."""
 
 import json
+import re
 import stat
 import time
 from datetime import datetime
 from email.message import EmailMessage
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -210,6 +212,14 @@ class TestAkcjiWyciszania(PodstawaAkcji):
         aktywne = wyciszenia_alarmow.aktywne(self.u, time.time())
         self.assertEqual(set(aktywne), {ID_DYSKU})
         self.assertEqual(unix_z_iso(aktywne[ID_DYSKU]["do"]) - unix_z_iso(aktywne[ID_DYSKU]["od"]), 4 * 3600)
+
+    def test_pomoc_strony_podaje_to_samo_ryzyko_co_okno_wyciszenia(self) -> None:
+        self.zbierz(stan_z_pelnym_dyskiem())
+        ryzyko = self.przygotuj(wyciszenia_alarmow.WYCISZ, {"alarm": ID_DYSKU, "na": "1h"})["ryzyko"]
+        szablon = (Path(__file__).resolve().parents[1] / "szablon" / "index.html").read_text(encoding="utf-8")
+        pomoc = re.search(r'naprawa\("Wycisz alarm", "[^"]*", "([a-z]+)"', szablon)
+        self.assertIsNotNone(pomoc)
+        self.assertEqual(pomoc.group(1), ryzyko)
 
     def test_wyciszyc_mozna_tylko_alarm_krytyczny(self) -> None:
         self.zbierz(stan_z_pelnym_dyskiem(88.0))
