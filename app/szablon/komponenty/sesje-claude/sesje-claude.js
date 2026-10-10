@@ -24,8 +24,6 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 
 /* ---------- Sesje Claude: procesy ze stanu i sesje zapisane z odczytu „sesje-claude” wszystkich serwerów, przebieg, opis, przejęcie (przedrostek klas „sesje-claude-”) ---------- */
-const ETYKIETY_RODZAJU_SESJI = { sesja: "Sesja", podagent: "Podagent", nexus: "Agent Nexusa" };
-
 const ODCZYT_SESJI_CLAUDE = "sesje-claude";
 
 const ODSWIEZANIE_SESJI_CLAUDE_MS = 60000;
