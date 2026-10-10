@@ -239,11 +239,13 @@ class TestWyscigowKopiowania(PodstawaWyscigow):
 
     def test_cel_podmieniony_po_rozwiazaniu(self) -> None:
         pod = str(self.praca / "pod")
-        for operacja, parametry in ((k.przenies, {"sciezka": str(self.zrodla / "plik"), "katalog": pod, "nazwa": "nowy"}),
-                                    (k.kopiuj, {"sciezka": str(self.zrodla / "drugi"), "katalog": pod, "nazwa": "nowy"}),
-                                    (archiwum_zip.spakuj, {"sciezka": str(self.zrodla), "nazwy": ["plik"], "katalog": pod})):
+        for operacja, parametry in ((k.przenies, {"sciezka": str(self.zrodla / "plik"), "katalog": pod, "nazwa": "przeniesiony"}),
+                                    (k.kopiuj, {"sciezka": str(self.zrodla / "drugi"), "katalog": pod, "nazwa": "skopiowany"}),
+                                    (archiwum_zip.spakuj, {"sciezka": str(self.zrodla), "nazwy": ["drugi"], "katalog": pod})):
             with self.subTest(operacja=operacja.__name__):
+                # Każda operacja sprawdzana osobno: bez poprawki wcześniejsza zostawia ślad w katalogu obcym (albo zabiera źródło).
                 self.cofnij_podmiane()
+                self.obcy_przed = _zawartosc(self.obcy)
                 with self.realpath_z_podmiana(self.praca / "pod"):
                     _kod(operacja, parametry, self.zasady, [])
                 self.assertObcyNietkniety()
