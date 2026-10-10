@@ -278,6 +278,11 @@ def odczytaj_tabele(k: Kontekst, z_pamiecia: bool = True) -> list[Proces]:
     return tabela
 
 
+def numer_z_tekstu(tekst: str | None) -> int | None:
+    """PID z tekstu spod kontroli procesu (zmienna środowiska, argument): tylko cyfry ASCII, bo `isdigit()` przepuszcza też np. „²”, a `int()` ich nie zna."""
+    return int(tekst) if tekst and tekst.isascii() and tekst.isdigit() and len(tekst) <= 10 else None
+
+
 def zmienne_procesu(k: Kontekst, p: Proces) -> dict[str, str]:
     """Nazwane zmienne środowiska procesu (reszta environ jest odrzucana); wynik zapamiętany do końca procesu."""
     stan = k.pamiec("procesy", StanProcesow)
@@ -328,9 +333,8 @@ def _znajdz_sieroty(k: Kontekst, tabela: list[Proces], po_pid: dict[int, Proces]
         zmienne = zmienne_procesu(k, p)
         if zmienne.get("DANACO_ZOSTAW") == "1":
             continue
-        wlasciciel = zmienne.get("CLAUDE_PID", "")
-        if wlasciciel.isdigit():
-            numer = int(wlasciciel)
+        numer = numer_z_tekstu(zmienne.get("CLAUDE_PID"))
+        if numer is not None:
             if numer == p.pid:
                 continue
             sesja = po_pid.get(numer)

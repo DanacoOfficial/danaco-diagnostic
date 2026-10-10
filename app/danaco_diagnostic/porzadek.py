@@ -383,7 +383,7 @@ class Sesje:
             uuid = next((r["identyfikator"] for r in self.rekordy if os.path.basename(r["katalog"]) == nazwa_katalogu and r["identyfikator"]), "")
         uuid = uuid if WZOR_UUID.fullmatch(uuid) else ""
         wlasciciel = zmienne.get("CLAUDE_PID", "")
-        numer = int(wlasciciel) if wlasciciel.isdigit() else None
+        numer = procesy.numer_z_tekstu(wlasciciel)
         proces_wlasciciela = self.drzewo.po_pid.get(numer) if numer is not None else None
         if proces_wlasciciela is not None and proces_wlasciciela.claude and proces_wlasciciela.stan != "Z" and int(proces_wlasciciela.start) <= int(korzen.start):
             glowny = self.najwyzszy_claude(proces_wlasciciela)
@@ -527,11 +527,11 @@ def _grupy_przegladarek(k: Kontekst, drzewo: Drzewo, sesje_: Sesje, zajete: set[
     korzenie += [p for p in drzewo.tabela if _glowny_proces_przegladarki(p) and _poza_uslugami(p) and p.pid not in wzieci and not any(x.pid in wzieci for x in drzewo.przodkowie(p))]
     uchwyty = [p for p in drzewo.tabela if _uchwyt_awarii(p) and _poza_uslugami(p)]
     # Uchwyt wskazany w argumentach któregokolwiek procesu Chrome należy do tej przeglądarki; dołączamy tylko drugi, niewskazany przez nikogo.
-    nazwane_uchwyty = {int(w) for p in drzewo.tabela if (w := _argument(p, "--crashpad-handler-pid=")) and w.isdigit()}
+    nazwane_uchwyty = {n for p in drzewo.tabela if (n := procesy.numer_z_tekstu(_argument(p, "--crashpad-handler-pid="))) is not None}
     grupy = []
     for korzen in korzenie:
         czlonkowie = [korzen, *drzewo.potomkowie(korzen)]
-        numery_uchwytow = {int(w) for p in czlonkowie if (w := _argument(p, "--crashpad-handler-pid=")) and w.isdigit()}
+        numery_uchwytow = {n for p in czlonkowie if (n := procesy.numer_z_tekstu(_argument(p, "--crashpad-handler-pid="))) is not None}
         glowne = [p for p in uchwyty if p.pid in numery_uchwytow]
         for uchwyt in uchwyty:
             if uchwyt not in glowne and uchwyt.pid not in zajete and uchwyt.pid not in nazwane_uchwyty and any(abs(uchwyt.start_s - g.start_s) <= 5 for g in glowne):
