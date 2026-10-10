@@ -351,6 +351,18 @@ class TestHistoriiAlarmow(PodstawaAlarmowDzialan):
         self.assertEqual(len(historia.minione), historia_alarmow.MAKS_MINIONYCH)
         self.assertEqual(historia.minione[-1]["id"], f"strony:cel{historia_alarmow.MAKS_MINIONYCH + 19}:krytyczny")
 
+    def test_informacje_nie_wypychaja_z_historii_alarmow_krytycznych(self) -> None:
+        historia = historia_alarmow.HistoriaAlarmow(self.ustawienia.katalog_danych / historia_alarmow.NAZWA_PLIKU)
+        poziomy = ["krytyczny"] * 5 + ["informacja"] * (historia_alarmow.MAKS_MINIONYCH + 20)
+        for numer, poziom in enumerate(poziomy):
+            alarm = {"id": f"proces:zapomniane-{numer}:{poziom}", "poziom": poziom, "obszar": "proces", "tekst": "Proces działa bez opiekuna.", "od": iso(TERAZ + numer)}
+            historia.aktualizuj([alarm], TERAZ + numer)
+            historia.aktualizuj([], TERAZ + numer + 1)
+            historia.aktualizuj([], TERAZ + numer + 1 + historia_alarmow.KARENCJA_ZAKONCZENIA_S)
+        self.assertEqual(len(historia.minione), historia_alarmow.MAKS_MINIONYCH)
+        self.assertEqual(sum(1 for w in historia.minione if w["poziom"] == "krytyczny"), 5)
+        self.assertEqual([w["do"] for w in historia.minione], sorted(w["do"] for w in historia.minione))
+
     def test_plik_ma_prawa_wlasciciela_a_uszkodzony_jest_pomijany(self) -> None:
         self.zbierz(stan_z_pelnym_dyskiem(), TERAZ)
         plik = self.ustawienia.katalog_danych / historia_alarmow.NAZWA_PLIKU
