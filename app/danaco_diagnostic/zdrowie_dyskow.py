@@ -16,6 +16,10 @@ from .kontekst import BladLimituCzasu, BladZrodla, Kontekst, bezpiecznie, iso
 
 ODSWIEZANIE_ODCZYTU_DYSKOW_S = 600.0
 LIMIT_ODCZYTU_DYSKU_S = 30.0
+# Dyski czyta się po kolei, więc bez wspólnego limitu zawieszony sterownik wstrzymywałby zbieranie stanu na kilka minut (do 16 dysków po 30 s).
+LACZNY_BUDZET_ODCZYTU_DYSKOW_S = 45.0
+# Krótszy przydział nie wystarcza nawet zdrowemu dyskowi, więc zamiast odczytu z pewnym przekroczeniem czasu dysk zostaje oznaczony jako niesprawdzony.
+NAJKROTSZY_PRZYDZIAL_ODCZYTU_S = 2.0
 # Samo wyliczenie dysków nie czyta ich stanu, więc trwa krócej niż odczyt jednego dysku; dłuższe oczekiwanie oznacza zawieszony sterownik.
 LIMIT_SKANOWANIA_DYSKOW_S = 10.0
 MAKS_DYSKOW = 16
@@ -193,11 +197,11 @@ def _komunikat_smartctl(dane: dict[str, Any]) -> str | None:
     return next((str(m.get("string")) for m in komunikaty if m.get("severity") == "error"), None)
 
 
-def _odczytaj_dysk(k: Kontekst, urzadzenie: str) -> dict[str, Any]:
+def _odczytaj_dysk(k: Kontekst, urzadzenie: str, limit_s: float) -> dict[str, Any]:
     try:
-        _, tekst = k.uruchom(["smartctl", "-j", "-a", urzadzenie], LIMIT_ODCZYTU_DYSKU_S)
+        _, tekst = k.uruchom(["smartctl", "-j", "-a", urzadzenie], limit_s)
     except BladLimituCzasu:
-        return _dysk_niedostepny(urzadzenie, f"Odczyt tego dysku przekroczył limit czasu ({LIMIT_ODCZYTU_DYSKU_S:g} s). Dysk albo jego sterownik mogą nie odpowiadać.")
+        return _dysk_niedostepny(urzadzenie, f"Odczyt tego dysku przekroczył limit czasu ({limit_s:g} s). Dysk albo jego sterownik mogą nie odpowiadać.")
     try:
         dane = json.loads(tekst)
     except ValueError:
@@ -237,6 +241,7 @@ def _z_sysfs(k: Kontekst) -> list[dict[str, Any]]:
 
 
 def _dyski(k: Kontekst) -> dict[str, Any]:
+    poczatek = time.monotonic()
     try:
         kod, tekst = k.uruchom(["smartctl", "--scan", "-j"], LIMIT_SKANOWANIA_DYSKOW_S)
         lista = json.loads(tekst).get("devices") if kod == 0 else None
@@ -250,7 +255,15 @@ def _dyski(k: Kontekst) -> dict[str, Any]:
     if not isinstance(lista, list):
         return {"dostepne": False, "powod": "Nie udało się ustalić listy dysków (smartctl --scan).", "lista": []}
     nazwy = [d["name"] for d in lista if isinstance(d, dict) and isinstance(d.get("name"), str)][:MAKS_DYSKOW]
-    return {"dostepne": True, "powod": None, "lista": [_odczytaj_dysk(k, nazwa) for nazwa in nazwy]}
+    odczyty = []
+    for nazwa in nazwy:
+        przydzial_s = min(LIMIT_ODCZYTU_DYSKU_S, LACZNY_BUDZET_ODCZYTU_DYSKOW_S - (time.monotonic() - poczatek))
+        if przydzial_s < NAJKROTSZY_PRZYDZIAL_ODCZYTU_S:
+            powod = f"Nie sprawdzono: łączny czas odczytu dysków ({LACZNY_BUDZET_ODCZYTU_DYSKOW_S:g} s) wyczerpał się, zanim przyszła kolej na ten dysk."
+            odczyty.append(_dysk_niedostepny(nazwa, powod))
+        else:
+            odczyty.append(_odczytaj_dysk(k, nazwa, przydzial_s))
+    return {"dostepne": True, "powod": None, "lista": odczyty}
 
 
 def _dyski_z_pamieci(k: Kontekst) -> dict[str, Any]:

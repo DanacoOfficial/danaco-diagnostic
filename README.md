@@ -471,7 +471,7 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   „Wyżej: <katalog nadrzędny>” i „Otwórz ten katalog”.
 - Macierze RAID i zdrowie dysków (blok „Macierze i dyski”, tylko odczyt): sekcja stanu `zdrowie_dyskow` (moduł `zdrowie_dyskow.py`). Macierze z `/proc/mdstat` przy każdej próbce (poziom, członkowie,
   `[n/m] [UU]`, trwająca odbudowa z postępem, ocena `ok`/`uwaga`/`krytyczne`); dyski z `smartctl -j -a` (NVMe: zużycie, zapas bloków, błędy nośnika, ostrzeżenie krytyczne, temperatura z progami; ATA: sektory
-  przeniesione i oczekujące), odświeżane co 10 minut. Bez programu `smartctl` (danaco-server) strona dostaje z sysfs model, wersję oprogramowania i temperaturę, bez oceny. Alarmy (obszar `dysk`): macierz
+  przeniesione i oczekujące), odświeżane co 10 minut, a cały odczyt mieści się w 45 s (dyski, na które zabrakło czasu, są oznaczone jako niesprawdzone z podaną przyczyną). Bez programu `smartctl` (danaco-server) strona dostaje z sysfs model, wersję oprogramowania i temperaturę, bez oceny. Alarmy (obszar `dysk`): macierz
   zdegradowana, nieaktywna albo z uszkodzonym dyskiem i dysk w stanie krytycznym (SMART nie przeszedł, ostrzeżenie krytyczne, zapas bloków przy progu, zużycie 100%, temperatura krytyczna) to alarm krytyczny;
   odbudowa sprawnej macierzy to informacja, a dysk z zastrzeżeniami (zużycie od 80%, błędy nośnika, temperatura ponad próg) to ostrzeżenie. Obszar Dyski dostaje znacznik oceny, a przy macierzach RAID 0
   strona przypomina, że nie mają nadmiarowości. Strona niczego nie zmienia na dyskach ani w macierzach.

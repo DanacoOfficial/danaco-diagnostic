@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
@@ -69,7 +70,10 @@ class PodstawaDyskow(PrzypadekZKatalogiem):
         self.brak_programu = False
         self.limit_skanowania = False
         self.limity: dict[str, float] = {}
+        self.limity_dyskow: dict[str, float] = {}
         self.dyski_bez_odpowiedzi: set[str] = set()
+        self.zegar_s = 0.0
+        self.czas_skanowania_s = 0.0
         self.proc = self.katalog / "proc"
         self.proc.mkdir()
         self.sys = self.katalog / "sys"
@@ -84,8 +88,11 @@ class PodstawaDyskow(PrzypadekZKatalogiem):
         if argv[:2] == ["smartctl", "--scan"]:
             if self.limit_skanowania:
                 raise BladLimituCzasu(f"Polecenie smartctl nie odpowiedziało w ciągu {czas_s:g} s.")
+            self.zegar_s += self.czas_skanowania_s
             return 0, json.dumps({"devices": [{"name": n, "type": "nvme"} for n in self.odczyty]})
+        self.limity_dyskow[argv[-1]] = czas_s
         if argv[-1] in self.dyski_bez_odpowiedzi:
+            self.zegar_s += czas_s
             raise BladLimituCzasu(f"Polecenie smartctl nie odpowiedziało w ciągu {czas_s:g} s.")
         odczyt = self.odczyty[argv[-1]]
         return (0, odczyt if isinstance(odczyt, str) else json.dumps(odczyt))
@@ -136,6 +143,22 @@ class TestZdrowiaDyskow(PodstawaDyskow):
         dyski = {d["urzadzenie"]: d for d in wynik["lista"]}
         self.assertEqual((dyski["/dev/nvme0"]["dostepny"], dyski["/dev/nvme1"]["dostepny"]), (True, False))
         self.assertIn("limit czasu", dyski["/dev/nvme1"]["powod"])
+
+    def test_zawieszone_dyski_zuzywaja_wspolny_budzet_a_reszta_jest_niesprawdzona(self) -> None:
+        nazwy = [f"/dev/nvme{n}" for n in range(6)]
+        self.odczyty = {nazwa: odczyt_dysku_nvme_probny(nazwa) for nazwa in nazwy}
+        self.dyski_bez_odpowiedzi = set(nazwy)
+        self.czas_skanowania_s = 5.0
+        with mock.patch.object(zdrowie_dyskow, "time", SimpleNamespace(monotonic=lambda: self.zegar_s)):
+            wynik = self.zbierz()["dyski"]
+        czasy_odczytu = [self.limity_dyskow[n] for n in nazwy if n in self.limity_dyskow]
+        self.assertEqual(czasy_odczytu, [zdrowie_dyskow.LIMIT_ODCZYTU_DYSKU_S, zdrowie_dyskow.LACZNY_BUDZET_ODCZYTU_DYSKOW_S - 5.0 - zdrowie_dyskow.LIMIT_ODCZYTU_DYSKU_S])
+        self.assertLessEqual(self.zegar_s, zdrowie_dyskow.LACZNY_BUDZET_ODCZYTU_DYSKOW_S)
+        self.assertTrue(wynik["dostepne"])
+        self.assertEqual([d["urzadzenie"] for d in wynik["lista"]], nazwy)
+        self.assertTrue(all(not d["dostepny"] and d["stan"] is None for d in wynik["lista"]))
+        self.assertTrue(all("limit czasu" in d["powod"] for d in wynik["lista"][:2]))
+        self.assertTrue(all(d["powod"].startswith("Nie sprawdzono") for d in wynik["lista"][2:]))
 
     def test_dysk_z_werdyktem_niezdany_jest_krytyczny(self) -> None:
         odczyt = odczyt_dysku_nvme_probny()
