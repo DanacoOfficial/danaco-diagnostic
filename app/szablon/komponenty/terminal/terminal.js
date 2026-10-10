@@ -157,7 +157,7 @@ async function terminalPolacz(ts) {
     const r = await zadanieJson(app.adres, "/api/terminal/otworz", { metoda: "POST", cialo, limit: CZAS.limitAkcja });
     if (ts.usuniety) return;
     if (r.siec && r.dane && r.dane.ok === true && typeof r.dane.id === "string") {
-      Object.assign(ts, { id: r.dane.id, wyslane: 0, odebrane: 0, limity: r.dane, katalog: sciezkaPoprawna(r.dane.katalog) ? r.dane.katalog : null });
+      Object.assign(ts, { id: r.dane.id, wyslane: 0, odebrane: 0, katalog: sciezkaPoprawna(r.dane.katalog) ? r.dane.katalog : null });
       terminalZapamietaj();
       // Odnośnik jest zużyty: usługa zwraca ścieżkę rzeczywistą (inną przy dowiązaniu), a po odświeżeniu strony parametr wziąłby
       // przywróconą powłokę za terminal w innym katalogu.
@@ -213,8 +213,7 @@ function terminalObsluzZdarzenie(ts, z) {
         const nowe = z.o < ts.odebrane ? bajty.subarray(ts.odebrane - z.o) : bajty;
         const przed = ts.odebrane;
         ts.odebrane += nowe.length;
-        // Odpowiedzi xterm.js na zapytania z powtarzanych bajtów (np. atrybuty urządzenia) nie mogą trafić do powłoki jako wpisany tekst,
-        // więc odpowiedzi xterm.js na zapytania z tych bajtów są odfiltrowywane, a wpisane znaki przechodzą.
+        // Odpowiedzi xterm.js na zapytania z powtarzanych bajtów (np. atrybuty urządzenia) nie mogą trafić do powłoki jako wpisany tekst, więc są odfiltrowywane.
         if (przed < ts.koniecPowtorki) {
           ts.wstrzymany += 1;
           ts.instancja.zapisz(nowe, () => { ts.wstrzymany -= 1; });
@@ -297,9 +296,8 @@ async function terminalStrumien(ts) {
         for (const blok of bloki) for (const z of terminalZdarzenia(blok)) terminalObsluzZdarzenie(ts, z);
         if (ts.zakonczony) return;
       }
-    } catch (blad) {
+    } catch (_) {
       if (ts.zakonczony || ts.usuniety) return;
-      if (blad && blad.name === "AbortError" && ts.usuniety) return;
     }
     if (ts.zakonczony || ts.usuniety) return;
     if (!stracono) stracono = Date.now();
