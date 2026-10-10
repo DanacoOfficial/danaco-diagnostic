@@ -1086,7 +1086,7 @@ def z_slownika(dane: Any) -> Ustawienia:
     nieznane = set(dane) - POLA_NAJWYZSZEGO_POZIOMU
     if nieznane:
         raise BladUstawien(f"Ustawienia: nieznane pola: {', '.join(sorted(nieznane))}.")
-    serwer = _tekst(dane, "serwer", socket.gethostname())
+    serwer = _tekst(dane, "serwer", socket.gethostname().split(".")[0])
     if not NAZWA_SERWERA.match(serwer):
         raise _blad("serwer", "musi być nazwą małymi literami, cyframi i myślnikami")
     serwer_akcji = _tekst(dane, "serwer_akcji", serwer)
