@@ -3,6 +3,7 @@
 import os
 import stat
 from pathlib import Path
+from typing import Any, cast
 
 from danaco_diagnostic.pliki import zapisz_atomowo
 
@@ -41,5 +42,5 @@ class TestZapisuAtomowego(PrzypadekZKatalogiem):
     def test_nieudany_zapis_nie_zostawia_pliku_tymczasowego(self) -> None:
         cel = self.katalog / "plik.json"
         with self.assertRaises(TypeError):
-            zapisz_atomowo(cel, 5, 0o600)  # type: ignore[arg-type]
+            zapisz_atomowo(cel, cast(Any, 5), 0o600)
         self.assertEqual(list(Path(self.katalog).glob(".plik.json*")), [])
