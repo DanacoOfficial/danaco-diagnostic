@@ -9,6 +9,7 @@ import signal
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -317,12 +318,14 @@ class PodstawaAkcjiSesji(PodstawaAkcji):
         zalozenie = mock.patch.object(sesje_claude, "zasady_kosza", return_value=eksplorator.ZasadyKosza(nakladka))
         zalozenie.start()
         self.addCleanup(zalozenie.stop)
+        # Każdy test ma własny identyfikator sesji: procesy próbne testów działających równolegle nie mogą do niej pasować.
+        self.sesja = str(uuid.uuid4())
         projekty = self.dom_admina / ".claude" / "projects" / "-srv-projekt"
-        self.transkrypt = zapisz_jsonl(projekty / f"{U1}.jsonl", [rekord("user", "Sesja do usunięcia")])
-        zapisz_jsonl(projekty / U1 / "subagents" / "a.jsonl", [rekord("user", "podagent")])
+        self.transkrypt = zapisz_jsonl(projekty / f"{self.sesja}.jsonl", [rekord("user", "Sesja do usunięcia")])
+        zapisz_jsonl(projekty / self.sesja / "subagents" / "a.jsonl", [rekord("user", "podagent")])
         self.katalog_sesji = self.katalog / "sesje" / "admin" / "2026-10-10-11111111"
         self.katalog_sesji.mkdir(parents=True)
-        (self.katalog_sesji / "sesja.json").write_text(json.dumps({"session_id": U1}), encoding="utf-8")
+        (self.katalog_sesji / "sesja.json").write_text(json.dumps({"session_id": self.sesja}), encoding="utf-8")
         os.link(self.transkrypt, self.katalog_sesji / "transkrypt.jsonl")
         postarz(self.katalog / "sesje", self.dom_admina)
 
@@ -350,7 +353,7 @@ class PodstawaAkcjiSesji(PodstawaAkcji):
 
 class TestUsuwaniaSesji(PodstawaAkcjiSesji):
     def test_walidacja_celu(self) -> None:
-        self.assertEqual(sesje_claude.waliduj_cel(sesje_claude.USUN, {"sesja": U1}), {"sesja": U1})
+        self.assertEqual(sesje_claude.waliduj_cel(sesje_claude.USUN, {"sesja": self.sesja}), {"sesja": self.sesja})
         for cel in (None, {}, {"sesja": "/etc"}, {"sesja": U1, "sciezka": "/etc"}, {"sciezka": "/etc"}):
             with self.subTest(cel=cel), self.assertRaises(BladAkcji):
                 sesje_claude.waliduj_cel(sesje_claude.USUN, cel)
@@ -359,7 +362,7 @@ class TestUsuwaniaSesji(PodstawaAkcjiSesji):
                 sesje_claude.waliduj_cel(sesje_claude.ZAKONCZ, cel)
 
     def test_usuniecie_do_kosza_z_potwierdzeniem_i_wpisem_w_dzienniku(self) -> None:
-        opis = self.przygotuj(sesje_claude.USUN, {"sesja": U1})
+        opis = self.przygotuj(sesje_claude.USUN, {"sesja": self.sesja})
         self.assertIn("do kosza", opis["opis"])
         self.assertEqual(opis["ryzyko"], "niskie")
         etykiety = {s["etykieta"]: s["wartosc"] for s in opis["szczegoly"]}
@@ -376,9 +379,9 @@ class TestUsuwaniaSesji(PodstawaAkcjiSesji):
         self.assertTrue(any(w.get("akcja") == sesje_claude.USUN and w.get("zdarzenie") == "wykonanie" and w.get("wynik") == "ok" for w in wpisy))
 
     def test_odmowa_dla_dzialajacej_sesji(self) -> None:
-        pid = self.proces_claude(f"--resume={U1}")
+        pid = self.proces_claude(f"--resume={self.sesja}")
         with self.assertRaises(BladAkcji) as kontekst:
-            self.przygotuj(sesje_claude.USUN, {"sesja": U1})
+            self.przygotuj(sesje_claude.USUN, {"sesja": self.sesja})
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
         self.assertIn(f"PID {pid}", kontekst.exception.komunikat)
         self.assertTrue(self.katalog_sesji.exists())
@@ -386,23 +389,23 @@ class TestUsuwaniaSesji(PodstawaAkcjiSesji):
     def test_odmowa_dla_swiezego_zapisu_i_bez_kosza(self) -> None:
         os.utime(self.transkrypt)
         with self.assertRaises(BladAkcji) as kontekst:
-            self.przygotuj(sesje_claude.USUN, {"sesja": U1})
+            self.przygotuj(sesje_claude.USUN, {"sesja": self.sesja})
         self.assertIn("przed chwilą", kontekst.exception.komunikat)
         postarz(self.transkrypt)
         with mock.patch.object(sesje_claude, "zasady_kosza", return_value=eksplorator.ZasadyKosza(None)), self.assertRaises(BladAkcji) as kontekst:
-            self.przygotuj(sesje_claude.USUN, {"sesja": U1})
+            self.przygotuj(sesje_claude.USUN, {"sesja": self.sesja})
         self.assertIn("tylko do kosza", kontekst.exception.komunikat)
         self.assertTrue(self.transkrypt.exists())
 
     def test_sciezki_tylko_z_katalogow_sesji_i_konfiguracji(self) -> None:
-        sesja = sesje_claude.znajdz(self.akcje._kontekst(), U1)
+        sesja = sesje_claude.znajdz(self.akcje._kontekst(), self.sesja)
         self.assertTrue(all(sesje_claude._w_korzeniach(s, sesja, self.u) for s in sesja.sciezki))
         for obca in ("/etc/passwd", str(self.dom_admina / ".claude" / "projects"), str(self.dom_admina / ".claude" / "settings.json"), str(self.katalog / "sesje" / "admin")):
             with self.subTest(sciezka=obca):
                 self.assertFalse(sesje_claude._w_korzeniach(obca, sesja, self.u))
 
     def test_sesja_zniknela_miedzy_przygotowaniem_a_wykonaniem(self) -> None:
-        opis = self.przygotuj(sesje_claude.USUN, {"sesja": U1})
+        opis = self.przygotuj(sesje_claude.USUN, {"sesja": self.sesja})
         for sciezka in (self.transkrypt, self.katalog_sesji / "transkrypt.jsonl", self.katalog_sesji / "sesja.json"):
             sciezka.unlink()
         for katalog in (Path(str(self.transkrypt)[:-6]) / "subagents", Path(str(self.transkrypt)[:-6]), self.katalog_sesji):
@@ -414,7 +417,7 @@ class TestUsuwaniaSesji(PodstawaAkcjiSesji):
 
 class TestKonczeniaSesji(PodstawaAkcjiSesji):
     def test_zakonczenie_sesji_w_uzyciu_wymaga_wpisania_slowa(self) -> None:
-        pid = self.proces_claude(f"--resume={U1}")
+        pid = self.proces_claude(f"--resume={self.sesja}")
         cel = {"pid": pid, "start": porzadek_start(pid)}
         opis = self.przygotuj(sesje_claude.ZAKONCZ, cel)
         self.assertEqual(opis["ryzyko"], "wysokie")

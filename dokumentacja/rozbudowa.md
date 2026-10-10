@@ -890,4 +890,4 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   (5) Interfejs: blok skryptu „Sesje Claude” i blok stylów `.sesje-claude-*` (tylko zmienne motywu); punkty styku do etapu 16: wywołanie
   `pobierzSesjeClaude(t)` w `rysujWidok`, gałąź UUID w `widokSesja`, wpisy w `NAZWY_AKCJI`, `OPISY.sesjeClaude`; korzysta z ogólnych
   `tabelaStopniowa`, `filtry`, `przyciskAkcji`, `otworzOknoAkcji`, `przyciskKopiuj`, `pobierzOdczytZarzadzania`. Testy: `test_sesje_claude.py`,
-  `test_sesje_claude_przegladarka.py` z `przegladarka/sesje-claude.cjs` i atrapą `stub-sesje.cjs`.
+  `test_sesje_claude_przegladarka.py` z `przegladarka/sesje-claude.cjs` i atrapą `stub-sesje.cjs`. Limit rozmiaru strony w teście podniesiony z 1,6 do 1,65 MB (strona ze stanem próbnym: 1,602 MB, funkcja dodaje ok. 35 KB).
