@@ -120,8 +120,12 @@ function opisGrupyKontenerow(g) {
 
 /* Widok „Według projektów”: każdy projekt Docker Compose w osobnej karcie z własną tabelą; kontenery bez projektu na końcu. */
 function blokiProjektowKontenerow(widoczne, ctx) {
+  const uzyte = new Set();
   return grupyProjektowKontenerow(widoczne).map((g) => {
-    const slug = (g.projekt || "bez-projektu").replace(/[^a-z0-9-]/gi, "-");
+    const podstawa = (g.projekt || "bez-projektu").replace(/[^a-z0-9-]/gi, "-");
+    let slug = podstawa;
+    for (let n = 2; uzyte.has(slug); n += 1) slug = podstawa + "-" + n;
+    uzyte.add(slug);
     return blok({
       klucz: "kontenery-projekt-" + slug, tytul: g.projekt ? "Projekt " + g.projekt : "Kontenery bez projektu", klasaTytulu: "k-tytul-karty", podtytul: opisGrupyKontenerow(g),
       opis: g.projekt ? "Projekt Docker Compose: zestaw kontenerów uruchamianych razem z jednego pliku konfiguracji." : "Kontenery utworzone poza Docker Compose.",
