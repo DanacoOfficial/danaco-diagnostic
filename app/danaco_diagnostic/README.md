@@ -89,7 +89,9 @@ w `README.md` katalogu diagnostyki.
 | `zapora.py` | zapora UFW: lista reguł (IPv4 i IPv6 razem), dodawanie i usuwanie, ochrona reguł SSH, diagnostyki i WireGuard | admin | tak |
 | `dziennik_systemowy.py` | przeglądarka dziennika systemowego (`journalctl`): jednostka, przedział, poziom, szukanie, strony z kotwicą czasu | admin | tak |
 | `kontenery_akcje.py` | kontenery Docker: uruchomienie, zatrzymanie, restart i dziennik kontenera przez gniazdo Dockera | admin | tak |
-| `witryny_caddy.py` | witryny z `caddy_odczyt` (pliki `strony.pliki_caddy`), ważność certyfikatów z wyników `strony` albo z połączenia TLS z bramą, przeładowanie Caddy po `caddy validate` | admin | tak |
+| `witryny_caddy.py` | witryny z `caddy_odczyt` (pliki `strony.pliki_caddy`) z domenami i adresem strony do przejść, ważność certyfikatów z wyników `strony` albo z połączenia TLS z bramą, przeładowanie Caddy po `caddy validate`, odczyt `caddy-sprawdzenie` (samo sprawdzenie ustawień) | admin | tak |
+| `caddy_walidacja.py` | czytelny opis błędu `caddy validate`: plik, wiersz, opis po polsku znanych komunikatów i oryginalny komunikat Caddy (przeładowanie, restart Caddy, „Sprawdź ustawienia”) | admin | tak |
+| `strony_na_zadanie.py` | „Sprawdź teraz” celu strony (odczyt `strona-sprawdzenie`): cel z ostatniego `stan.json`, jedna próba sondą `strony_sondy`, bez zmian historii i alarmów | admin | tak |
 | `dyski_szczegoly.py` | montowania (`findmnt`) i pomiar największych katalogów (`du`) w tle jako osobna jednostka systemd | admin | tak |
 | `aplikacja.py` | pliki aplikacji instalowanej (manifest, service worker, ikony) z `szablon/aplikacja/` | admin | tak |
 | `odwiedziny.py` | statystyki odwiedzin w usłudze: wątek zbierania (dzienniki, Search Console), osobny wątek pobierania baz lokalizacji, zapytania obu serwerów (SSH) i ich scalanie | admin | tak |

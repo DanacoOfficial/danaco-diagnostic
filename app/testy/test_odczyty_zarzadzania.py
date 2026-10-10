@@ -90,6 +90,13 @@ class TestOdczytuNaInnymSerwerze(PrzypadekZKatalogiem):
         self.assertEqual(kontekst.exception.kod, "zle-zadanie")
         self.assertEqual(wywolania, [])
 
+    def test_sprawdzenia_na_zadanie_ida_ta_sama_droga_na_drugi_serwer(self) -> None:
+        for nazwa, parametry in (("caddy-sprawdzenie", {}), ("strona-sprawdzenie", {"id": "https:e-kancelaria.app"})):
+            with self.subTest(nazwa=nazwa):
+                serwisy, wywolania = self.odczyt(FalszywyProces(0, b'{"poprawne": true}'))
+                self.assertEqual(serwisy.odczytaj("danaco-server", nazwa, parametry), {"poprawne": True})
+                self.assertEqual(json.loads(wywolania[0][1]["input"]), {"odczyt": nazwa, "parametry": parametry})
+
     def test_ten_serwer_czyta_bez_ssh(self) -> None:
         serwisy, wywolania = self.odczyt(FalszywyProces(0, b"{}"))
         with mock.patch.dict(oz.ODCZYTY, {"konta": lambda _k, _p: {"konta": ["lokalne"]}}):

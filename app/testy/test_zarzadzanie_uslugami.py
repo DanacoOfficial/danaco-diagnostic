@@ -668,6 +668,12 @@ class TestRestartuUsługChronionychZOstrzezeniem(PodstawaUslug):
         self.assertIn("unrecognized directive", kontekst.exception.komunikat)
         self.assertEqual(self.systemd.walidacje[-1][-4:], ["/danaco/uslugi/caddy/caddy", "validate", "--config", "/etc/caddy/Caddyfile"])
 
+    def test_blad_ustawien_caddy_wskazuje_plik_i_wiersz_po_polsku(self) -> None:
+        self.systemd.walidacja_caddy = (1, "Error: adapting config using caddyfile: /etc/caddy/witryny/a.caddy:5: unrecognized directive: reverse_prox\n")
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})
+        self.assertIn("Plik /etc/caddy/witryny/a.caddy, wiersz 5: nieznana dyrektywa „reverse_prox”. Komunikat Caddy: ", kontekst.exception.komunikat)
+
     def test_zla_walidacja_miedzy_przygotowaniem_a_wykonaniem(self) -> None:
         token = self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})["token"]
         self.systemd.walidacja_caddy = (1, "Error: zepsute")

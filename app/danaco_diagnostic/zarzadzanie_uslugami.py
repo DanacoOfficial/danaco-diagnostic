@@ -18,7 +18,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
-from . import caddy_odczyt, jednostki
+from . import caddy_odczyt, caddy_walidacja, jednostki
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, czas_lokalny
 from .oczyszczanie import oczysc_tekst
@@ -474,6 +474,22 @@ def _argumenty_uruchomienia(w: dict[str, str]) -> list[str]:
     return dopasowanie.group(1).split() if dopasowanie else []
 
 
+def walidacja_caddy(k: Kontekst, w: dict[str, str]) -> dict[str, Any] | None:
+    """Wynik `caddy validate` dla pliku ustawień z polecenia jednostki: `poprawne`, `plik_ustawien` i `blad` (opis z `caddy_walidacja`).
+
+    None, gdy program nie jest rozpoznany jako Caddy albo w poleceniu nie ma pliku ustawień."""
+    argv = _argumenty_uruchomienia(w)
+    indeks = argv.index("--config") if "--config" in argv else -1
+    if not argv or Path(argv[0]).name != "caddy" or indeks < 0 or indeks + 1 >= len(argv):
+        return None
+    # Sprawdzenie otwiera plik dziennika z ustawień; jako root mogłoby przy rotacji zostawić go właścicielowi, którego Caddy nie zapisze.
+    uzytkownik = w.get("User", "")
+    przebranie = ["setpriv", "--reuid", uzytkownik, "--regid", uzytkownik, "--init-groups"] if uzytkownik and uzytkownik != "root" else []
+    # Caddy wypisuje przyczynę błędu na stderr, a wykonawca poleceń zwraca tylko stdout.
+    kod, tekst = k.uruchom(["sh", "-c", 'exec "$@" 2>&1', "sh", *przebranie, argv[0], "validate", "--config", argv[indeks + 1]], 30.0)
+    return {"poprawne": kod == 0, "plik_ustawien": argv[indeks + 1], "blad": None if kod == 0 else caddy_walidacja.opis_bledu(tekst, argv[indeks + 1])}
+
+
 def sprawdz_konfiguracje_caddy(
     k: Kontekst, w: dict[str, str], skutek: str = "po ponownym uruchomieniu usługa by nie wstała i strony przestałyby działać", *, wymagane: bool = False,
 ) -> None:
@@ -481,23 +497,13 @@ def sprawdz_konfiguracje_caddy(
 
     Gdy program nie jest rozpoznany jako Caddy albo nie ma w poleceniu pliku ustawień, sprawdzenie jest pominięte; przy `wymagane`
     pominięcie jest odmową, bo operacja bez sprawdzenia mogłaby zepsuć działającą bramę."""
-    argv = _argumenty_uruchomienia(w)
-    indeks = argv.index("--config") if "--config" in argv else -1
-    if not argv or Path(argv[0]).name != "caddy" or indeks < 0 or indeks + 1 >= len(argv):
+    wynik = walidacja_caddy(k, w)
+    if wynik is None:
         if wymagane:
             raise BladAkcji("cel-niedozwolony", "Nie udało się rozpoznać programu Caddy i jego pliku ustawień w jednostce usługi, więc nie da się ich sprawdzić. Operacja została wstrzymana.")
         return
-    # Sprawdzenie otwiera plik dziennika z ustawień; jako root mogłoby przy rotacji zostawić go właścicielowi, którego Caddy nie zapisze.
-    uzytkownik = w.get("User", "")
-    przebranie = ["setpriv", "--reuid", uzytkownik, "--regid", uzytkownik, "--init-groups"] if uzytkownik and uzytkownik != "root" else []
-    # Caddy wypisuje przyczynę błędu na stderr, a wykonawca poleceń zwraca tylko stdout.
-    kod, tekst = k.uruchom(["sh", "-c", 'exec "$@" 2>&1', "sh", *przebranie, argv[0], "validate", "--config", argv[indeks + 1]], 30.0)
-    if kod != 0:
-        przyczyna = oczysc_tekst((tekst.strip().splitlines() or ["brak opisu błędu"])[-1], MAKS_DLUGOSC_WIERSZA_DZIENNIKA)
-        raise BladAkcji(
-            "cel-niedozwolony",
-            f"Ustawienia Caddy zawierają błąd, więc {skutek}. Błąd: {przyczyna}",
-        )
+    if not wynik["poprawne"]:
+        raise BladAkcji("cel-niedozwolony", f"Ustawienia Caddy zawierają błąd, więc {skutek}. {wynik['blad']['komunikat']}")
 
 
 # --- sprawdzenie, czy akcja ma sens ----------------------------------------------------------

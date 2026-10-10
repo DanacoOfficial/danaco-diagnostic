@@ -56,6 +56,11 @@ def _poziom_alarmu(stan: str, poziom_maks: str) -> str | None:
     return None if podstawowy is None else _slabszy_poziom(podstawowy, poziom_maks)
 
 
+def nazwa_ehlo(ustawienia: Ustawienia) -> str:
+    """Nazwa, którą sprawdzanie przedstawia się serwerom poczty (Stalwart odrzuca nazwy bez kropki)."""
+    return ustawienia.strony.nazwa_ehlo or ustawienia.rp_id or socket.getfqdn()
+
+
 class MonitorStron:
     def __init__(
         self, ustawienia: Callable[[], Ustawienia], sasiedzi: Callable[[], SekcjeSasiadow], zatrzymanie: threading.Event | None = None,
@@ -206,7 +211,7 @@ class MonitorStron:
         widziane_z_zewnatrz = self._swieze_wyniki_z_zewnatrz(sekcje, teraz, ust)
         zadania = [(c, "lokalnie") for c in self._cele_wlasne if c.id not in widziane_z_zewnatrz] + [(c, "zewnatrz") for c in cele_sasiadow]
         resolwer = self._resolwer_dla(ust)
-        ehlo = ust.nazwa_ehlo or ustawienia.rp_id or socket.getfqdn()
+        ehlo = nazwa_ehlo(ustawienia)
         with ThreadPoolExecutor(max_workers=ust.rownolegle, thread_name_prefix="strony") as pula:
             rezultaty = list(pula.map(lambda z: self._sprawdz_cel(z[0], ust, resolwer, ehlo), zadania))
         wyniki: list[dict[str, Any]] = []

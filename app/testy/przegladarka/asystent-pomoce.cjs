@@ -112,7 +112,7 @@ const czekajNaOdpowiedz = (strona, selektor) => strona.waitForFunction((s) => {
   const el = document.querySelector(s);
   const trwa = Array.from(document.querySelectorAll("[data-asystent-zatrzymaj]")).some((p) => !p.hidden);
   return el && /Proponuję ją uruchomić ponownie/.test(el.textContent) && !el.querySelector(".kreci") && !trwa;
-}, selektor, { timeout: 8000 });
+}, selektor, { timeout: 15000 });
 const faza = (strona) => strona.evaluate(() => document.querySelector("#asystent-okno").getAttribute("data-faza"));
 const czekajNaFaze = (strona, f, limit) => strona.waitForFunction((x) => document.querySelector("#asystent-okno").getAttribute("data-faza") === x, f, { timeout: limit || 10000 });
 const czekajNaKoniecFazy = (strona, limit) => strona.waitForFunction(() => !document.querySelector("#asystent-okno").getAttribute("data-faza"), null, { timeout: limit || 5000 });

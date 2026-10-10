@@ -985,3 +985,28 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   uruchomić z pominięciem działania `restart-serwera`) oraz czyszczenie TPM i ustawienia fabryczne (`systemd-tpm2-clear`, `systemd-pcrlock-*`,
   `systemd-factory-reset*`). Sprawdzane w `ocen_akcje`, `restart_dozwolony` i przy wykonaniu (także pod inną nazwą jednostki); testy w
   `test_zarzadzanie_uslugami.py` i `test_uslugi.py`.
+- 10.10.2026, paczka P6 audytu zarządzania (gałąź `funkcja-witryny-linki`, start z `main` `7e229ca`, niewydana; audyt `audyt-zarzadzania.md`, rozdz. 5–8,
+  pozycja 11). (1) Witryny Caddy: odczyt `witryny` niesie `domeny` (nazwy z adresów bez IP, wildcardów, nazw lokalnych i symboli zastępczych) i `adres_strony`
+  (pierwszy taki adres ze schematem i nietypowym portem); przy witrynie „Otwórz stronę” (nowa karta), „Monitoring” (cel strony o tym hoście, przy kilku celach strona
+  główna) i „Odwiedziny” (przegląd zawężony do domeny). Plik konfiguracji i katalog witryny dawał już element ścieżki z P0. (2) „Sprawdź ustawienia”: odczyt
+  `caddy-sprawdzenie` (`witryny_caddy.sprawdz_ustawienia`, na drugim serwerze przez `zarzadzanie-odczyt`) robi samo `caddy validate` na koncie Caddy, bez przeładowania.
+  Nowy `caddy_walidacja.py` opisuje błąd: plik i wiersz, opis po polsku znanych komunikatów (brzmienie sprawdzone na Caddy 2.11 i pilnowane testem na zainstalowanym
+  programie), oryginalny komunikat bez dziennika JSON i łańcucha importów. `zarzadzanie_uslugami.walidacja_caddy` zwraca wynik, a `sprawdz_konfiguracje_caddy` odmawia
+  z tym opisem, więc przeładowanie Caddy i restart Caddy w Usługach dostają czytelny komunikat. Na żywo tylko odczyt: `caddy validate` na danaco-nexus „poprawne”;
+  na danaco-server sprawdzone same założenia (jednostka `danaco-caddy.service` z `--config`, konto `caddy`, `strony.cele` w `stan.json`). (3) „Sprawdź teraz” w szczegółach
+  celu strony: odczyt `strona-sprawdzenie` z `{"id"}` (`strony_na_zadanie.py`) idzie do drugiego serwera (droga z zewnątrz), a bez niego do serwera celu; cel z ostatniego
+  `stan.json` tego serwera (sprawdza się tylko to, co i tak jest w cyklu), jedna próba sondą `strony_sondy`, bez powtórek, historii, liczników potwierdzeń i alarmów.
+  Nazwa EHLO wydzielona do `strony.nazwa_ehlo`. Na żywo (danaco-nexus) `https:app.danaco-nexus.pl` → 200, 46 ms. W szczegółach celu także przejścia do Witryn Caddy
+  serwera celu i do odwiedzin domeny (tylko cele https). (4) Karta wizyty: „Wizyty z tego adresu” (90 dni, wszyscy, witryny i usługi), „Odwiedziny witryny”,
+  „Otwórz witrynę”, a każdy krok wizyty to odnośnik do strony w nowej karcie; ścieżka z maską `•••` albo z białym znakiem zostaje tekstem. (5) Standard interfejsu:
+  blok skryptu `witrynyLinki*` (komentarz „Etap 16”) i blok stylu `.witryny-linki-*` na końcu arkusza (każdy selektor jedną regułą, bez `!important`, kolorów wpisanych
+  wprost i zapytań o szerokość); odnośniki i przyciski to wspólne klasy `przycisk`. Punkty styku do etapu 16 (moduł „witryny-linki”): wywołania `witrynyLinkiWiersza`
+  (w `wierszeWitryn`, z mapą z `witrynyLinkiCeleMonitoringu` w `trescWitryny`), `witrynyLinkiPrzyciskSprawdzenia` i `witrynyLinkiWynikSprawdzenia` (blok „Ustawienia
+  Caddy” w `trescWitryny`), `witrynyLinkiPrzyciskTeraz`, `witrynyLinkiPrzejsciaCelu` (pasmo akcji) i `witrynyLinkiWynikTeraz` (treść) w `widokCelStrony`,
+  `witrynyLinkiWizyty` i `witrynyLinkiKrokWizyty` w `trescKartyWizyty`; blok korzysta ze wspólnych `celeStron`, `stanCeluStrony`, `opisDrogi`, `WAGA_STANU_STRONY`,
+  `czasOdpowiedziTekst`, `certyfikatTekst`, `adresCelu`, `adresObszaru`, `adresOdwiedzin`, `elementSciezki`, `sciezkaPoprawna`, `pobierzOdczytZarzadzania`,
+  `wpisZarzadzania`, `przyciskAkcji`, `blok`, `komunikat`, `plakietka`, `faktySzczegolow`, `kontekstSerwera`, `kolejnoscSerwerow`, `odswiezWidok` i
+  `OPISY.zarzadzanie.przyciski`; wyniki trzyma we wspólnym `app.zarzadzanie` (klucze `<serwer>|caddy-sprawdzenie` i `strony|teraz|<id>`). Strażnik interfejsu: kod 0.
+  (6) Testy: `test_caddy_walidacja.py`, `test_strony_na_zadanie.py`, nowe przypadki w `test_witryny_caddy.py` (domeny, sprawdzenie ustawień, opis przy
+  przeładowaniu), `test_zarzadzanie_uslugami.py`, `test_odczyty_zarzadzania.py`; przeglądarkowe `przegladarka/witryny-linki.cjs` (6 scenariuszy) z atrapami w
+  `stub-api.cjs`. Rozmiar strony z pełnym stanem próbnym 1,702 → 1,716 MB (+13,6 KB); limit w `test_strona.py` zostaje 1,75 MB, bo paczka się w nim mieści.
