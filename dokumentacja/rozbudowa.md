@@ -1037,3 +1037,6 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   (6) Testy: `test_caddy_walidacja.py`, `test_strony_na_zadanie.py`, nowe przypadki w `test_witryny_caddy.py` (domeny, sprawdzenie ustawień, opis przy
   przeładowaniu), `test_zarzadzanie_uslugami.py`, `test_odczyty_zarzadzania.py`; przeglądarkowe `przegladarka/witryny-linki.cjs` (6 scenariuszy) z atrapami w
   `stub-api.cjs`. Rozmiar strony z pełnym stanem próbnym 1,702 → 1,716 MB (+13,6 KB); limit w `test_strona.py` zostaje 1,75 MB, bo paczka się w nim mieści.
+- Scalenie wydania `scalenie-wydania-3` (P1 historia napraw, P2 usługi i dzienniki, P6 witryny-linki oraz `main` z etapem E5): rozmiar strony z pełnym
+  stanem próbnym 1 757 874 B, limit w `test_strona.py` podniesiony z 1,75 do 1,8 MB. Docelowo rozmiar jednego pliku strony rozwiązuje etap 16 (komponenty w osobnych
+  plikach); do tego czasu limit rośnie przy scaleniach tylko o przyrost wnoszony przez scalane paczki.
