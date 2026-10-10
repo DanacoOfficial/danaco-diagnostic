@@ -76,12 +76,27 @@ const SKRYPT_URZADZEN = () => {
   mikrofon.glosno = (tak) => { if (mikrofon.ton) mikrofon.ton.wzmocnienie.gain.value = tak ? 0.6 : 0; };
 };
 
+// Pod obciążeniem Chromium czasem przeładowuje stronę file:// z localStorage pustym albo bez ostatnich zmian (jak sessionStorage
+// w scenariusze.cjs; strona nic nie zapisuje przy opuszczaniu), więc zapamiętane wybory asystenta znikały albo wracały w przypadkowych
+// scenariuszach. Przed przeładowaniem strony z dysku jej localStorage przechodzi przez window.name i nowy dokument zaczyna z tą samą pamięcią.
+const PREFIKS_PAMIECI = "danaco-test-pamiec-strony:";
+const ODTWORZ_PAMIEC = (prefiks) => {
+  if (!window.name.startsWith(prefiks)) return;
+  const wpisy = JSON.parse(window.name.slice(prefiks.length));
+  window.name = "";
+  try {
+    localStorage.clear();
+    for (const [klucz, wartosc] of wpisy) localStorage.setItem(klucz, wartosc);
+  } catch (_) { /* brak pamięci strony */ }
+};
+
 // opcje.widok ("okno", "panel" albo "pasek"), opcje.zwiniety i opcje.glos ustawiają zapamiętane wybory asystenta przed pierwszym wczytaniem strony;
 // późniejsze odświeżenia zachowują zmiany. Bez opcji asystent startuje jako rozwinięty pasek. opcje.skrypt to dodatkowy skrypt przed wczytaniem strony.
 async function otworz(przegladarka, opcje = {}) {
   const kontekst = await przegladarka.newContext({
     viewport: { width: opcje.szerokosc || 1366, height: opcje.wysokosc || 900 }, locale: "pl-PL", timezoneId: "Europe/Warsaw", colorScheme: "light", reducedMotion: opcje.ruch || "no-preference",
   });
+  await kontekst.addInitScript(ODTWORZ_PAMIEC, PREFIKS_PAMIECI);
   if (!opcje.bezSesji) await kontekst.addInitScript(SKRYPT_URZADZEN);
   if (opcje.skrypt) await kontekst.addInitScript(opcje.skrypt);
   if (opcje.widok || opcje.zwiniety !== undefined || opcje.glos) {
@@ -93,6 +108,11 @@ async function otworz(przegladarka, opcje = {}) {
     }, [KLUCZ_USTAWIEN, opcje.widok || null, opcje.zwiniety === undefined ? null : opcje.zwiniety, KLUCZ_GLOSU, opcje.glos || null]);
   }
   const strona = await kontekst.newPage();
+  const przeladujZwykle = strona.reload.bind(strona);
+  strona.reload = async (...argumenty) => {
+    await strona.evaluate((prefiks) => { if (location.protocol === "file:") window.name = prefiks + JSON.stringify(Object.entries(localStorage)); }, PREFIKS_PAMIECI);
+    return przeladujZwykle(...argumenty);
+  };
   const bledy = [];
   const naruszeniaCsp = [];
   strona.on("console", (m) => {
