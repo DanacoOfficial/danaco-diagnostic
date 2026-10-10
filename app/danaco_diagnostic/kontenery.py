@@ -3,6 +3,7 @@
 import fnmatch
 import http.client
 import json
+import os
 import socket
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,9 @@ ZDROWIE = {"healthy": "zdrowy", "unhealthy": "chory", "starting": "uruchamia"}
 PUSTY_CZAS = "0001-01-01T00:00:00Z"
 MAKS_POLECENIE = 300
 MAKS_BLAD = 300
+MAKS_MONTOWAN = 40
+MAKS_DLUGOSC_SCIEZKI = 400
+RODZAJE_MONTOWAN = {"volume": "wolumin", "bind": "katalog", "tmpfs": "pamiec"}
 
 
 def chroniony(ustawienia: Ustawienia, nazwa: str) -> bool:
@@ -77,6 +81,25 @@ def _polecenie(szczegoly: dict[str, Any]) -> str | None:
     argv = [szczegoly["Path"]] if isinstance(szczegoly.get("Path"), str) and szczegoly["Path"] else []
     argv += [str(a) for a in szczegoly.get("Args") or [] if a is not None]
     return oczysc_polecenie(argv, MAKS_POLECENIE) or None
+
+
+def montowania(szczegoly: dict[str, Any]) -> list[dict[str, Any]]:
+    """Woluminy, katalogi serwera i pamięć podłączone do kontenera. Źródło to ścieżka na serwerze (jest tylko dla woluminów i katalogów),
+    a `plik` mówi, że podłączony zasób to pojedynczy plik (Docker podłącza też pliki, np. konfigurację), żeby strona otwierała go jak plik."""
+    wynik: list[dict[str, Any]] = []
+    for wpis in (szczegoly.get("Mounts") or [])[:MAKS_MONTOWAN]:
+        if not isinstance(wpis, dict) or not isinstance(wpis.get("Destination"), str):
+            continue
+        zrodlo, nazwa = wpis.get("Source"), wpis.get("Name")
+        wynik.append({
+            "rodzaj": RODZAJE_MONTOWAN.get(wpis.get("Type"), "inne"),
+            "nazwa": nazwa if isinstance(nazwa, str) and nazwa else None,
+            "zrodlo": zrodlo[:MAKS_DLUGOSC_SCIEZKI] if isinstance(zrodlo, str) and zrodlo.startswith("/") else None,
+            "cel": wpis["Destination"][:MAKS_DLUGOSC_SCIEZKI],
+            "zapis": wpis.get("RW") is not False,
+            "plik": isinstance(zrodlo, str) and zrodlo.startswith("/") and os.path.isfile(zrodlo),
+        })
+    return wynik
 
 
 def _kontener(wpis: dict[str, Any], szczegoly: dict[str, Any]) -> dict[str, Any]:

@@ -34,6 +34,7 @@ class FalszywyDocker:
         self.kontenery: dict[str, dict[str, Any]] = {}
         self.zadania: list[tuple[str, str]] = []
         self.kod_zmiany = 204
+        self.zostaw_po_usunieciu = False
         self.dziennik: dict[str, bytes] = {}
         falszywy = self
 
@@ -54,6 +55,8 @@ class FalszywyDocker:
             def do_GET(self) -> None:
                 falszywy.zadania.append(("GET", self.path))
                 sciezka, czesci, zapytanie = self._rozbierz()
+                if sciezka == "/containers/json" and "filters" not in zapytanie:
+                    return self.odpowiedz(200, json.dumps([{"Id": k["Id"], "Names": ["/" + n]} for n, k in falszywy.kontenery.items()]).encode())
                 if sciezka == "/containers/json":
                     filtry = json.loads(zapytanie["filters"][0])
                     projekt = filtry["label"][0].split("=", 1)[1]
@@ -82,6 +85,21 @@ class FalszywyDocker:
                     stan["StartedAt"] = f"2026-10-07T12:00:{len(falszywy.zadania):02d}Z"
                 self.odpowiedz(204)
 
+            def do_DELETE(self) -> None:
+                falszywy.zadania.append(("DELETE", self.path))
+                _, czesci, zapytanie = self._rozbierz()
+                nazwa = falszywy.rozwiaz(czesci[1])
+                if nazwa is None:
+                    return self.odpowiedz(404, b"{}")
+                if falszywy.kod_zmiany != 204:
+                    return self.odpowiedz(falszywy.kod_zmiany, json.dumps({"message": "driver failed: password=sekret123"}).encode())
+                if falszywy.kontenery[nazwa]["State"]["Running"] and zapytanie.get("force") != ["1"]:
+                    return self.odpowiedz(409, b'{"message":"You cannot remove a running container"}')
+                if falszywy.zostaw_po_usunieciu:
+                    return self.odpowiedz(204)
+                del falszywy.kontenery[nazwa]
+                self.odpowiedz(204)
+
         class Serwer(socketserver.ThreadingUnixStreamServer):
             daemon_threads = True
 
@@ -104,7 +122,8 @@ class FalszywyDocker:
         etykiety = {"com.docker.compose.project": projekt} if projekt else {}
         self.kontenery[nazwa] = {
             "Id": hashlib.sha256(nazwa.encode()).hexdigest(), "Name": "/" + nazwa,
-            "State": {"Running": dziala, "StartedAt": "2026-10-07T10:00:00Z"}, "Config": {"Image": "obraz:1", "Labels": etykiety, "Tty": pola.get("tty", False)},
+            "State": {"Running": dziala, "StartedAt": "2026-10-07T10:00:00Z", **({"Status": pola["status"]} if "status" in pola else {}), **({"ExitCode": pola["kod_wyjscia"]} if "kod_wyjscia" in pola else {})},
+            "Config": {"Image": "obraz:1", "Labels": etykiety, "Tty": pola.get("tty", False)}, "Mounts": pola.get("montowania", []),
             "HostConfig": {"RestartPolicy": {"Name": "unless-stopped"}},
             "NetworkSettings": {"Ports": {"80/tcp": [{"HostIp": "0.0.0.0", "HostPort": "8080"}], "443/tcp": None}},
         }
@@ -213,6 +232,170 @@ class TestAkcjiKontenerow(PodstawaKontenerow):
     def test_wpis_w_dzienniku_akcji(self) -> None:
         self.wykonaj(self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"], potwierdzenie="samotny-1")
         self.assertTrue(any(w["akcja"] == ka.ZATRZYMAJ and w["cel"] == {"kontener": "samotny-1"} and w["wynik"] == "ok" for w in self.dziennik.ostatnie_akcje(10)))
+
+
+MONTOWANIA = [
+    {"Type": "volume", "Name": "dane-sklepu", "Source": "/var/lib/docker/volumes/dane-sklepu/_data", "Destination": "/var/lib/mysql", "RW": True},
+    {"Type": "bind", "Source": "/srv/dane/konfiguracja", "Destination": "/etc/sklep", "RW": False},
+    {"Type": "tmpfs", "Destination": "/tmp", "RW": True},
+]
+
+
+class TestUsunieciaKontenera(PodstawaKontenerow):
+    def setUp(self) -> None:
+        super().setUp()
+        self.docker.dodaj("sklep-stary-1", dziala=False, projekt="sklep", status="exited", kod_wyjscia=137, montowania=MONTOWANIA)
+        self.docker.dodaj("postgres-stop", dziala=False)
+
+    def usuniecia(self) -> list[tuple[str, str]]:
+        return [z for z in self.docker.zadania if z[0] == "DELETE"]
+
+    def test_opis_usuniecia_wymaga_nazwy_i_mowi_o_wolumenach(self) -> None:
+        opis = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})
+        self.assertEqual(opis["opis"], "Usunąć zatrzymany kontener sklep-stary-1 z serwera danaco-nexus?")
+        self.assertEqual((opis["ryzyko"], opis["odwracalne"]), ("srednie", "czesciowo"))
+        self.assertEqual(opis["potwierdzenie_dodatkowe"], {"wpisz": "sklep-stary-1", "tekst": "Aby potwierdzić usunięcie kontenera, wpisz jego nazwę: sklep-stary-1"})
+        tekst = " ".join(opis["ostrzezenia"])
+        self.assertIn("Wolumeny i podłączone katalogi zostają na dysku", tekst)
+        self.assertIn("projektu Docker Compose „sklep”", tekst)
+        szczegoly = {s["etykieta"]: s["wartosc"] for s in opis["szczegoly"]}
+        self.assertEqual(szczegoly["Stan"], "zatrzymany, kod wyjścia 137")
+        self.assertEqual(szczegoly["Wolumeny i katalogi"], "dane-sklepu, /srv/dane/konfiguracja")
+
+    def test_kontener_bez_woluminow_nie_obiecuje_ich_zachowania(self) -> None:
+        opis = self.przygotuj(ka.USUN, {"kontener": "zatrzymany-1"})
+        self.assertIn("nie ma wolumenów ani podłączonych katalogów", " ".join(opis["ostrzezenia"]))
+        self.assertNotIn("Wolumeny i katalogi", [s["etykieta"] for s in opis["szczegoly"]])
+
+    def test_usuniecie_wysyla_delete_bez_wolumenow_i_bez_wymuszenia(self) -> None:
+        wynik = self.wykonaj(self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"], potwierdzenie="sklep-stary-1")
+        self.assertEqual(wynik["komunikat"], "Kontener sklep-stary-1 został usunięty. Jego wolumeny i podłączone katalogi zostały na dysku.")
+        self.assertEqual(self.usuniecia(), [("DELETE", "/containers/sklep-stary-1?v=0&force=0&link=0")])
+        self.assertNotIn("sklep-stary-1", self.docker.kontenery)
+        self.assertTrue(any(w["akcja"] == ka.USUN and w["cel"] == {"kontener": "sklep-stary-1"} and w["wynik"] == "ok" for w in self.dziennik.ostatnie_akcje(10)))
+
+    def test_bledna_nazwa_niczego_nie_usuwa(self) -> None:
+        token = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"]
+        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="sklep"), "potwierdzenie-niezgodne")
+        self.assertEqual(self.usuniecia(), [])
+        self.assertIn("sklep-stary-1", self.docker.kontenery)
+
+    def test_dzialajacy_kontener_nie_do_usuniecia(self) -> None:
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.przygotuj(ka.USUN, {"kontener": "samotny-1"})
+        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        self.assertIn("działa. Zatrzymaj go, a dopiero potem usuń", kontekst.exception.komunikat)
+        self.assertEqual(self.usuniecia(), [])
+
+    def test_stany_przejsciowe_nie_do_usuniecia(self) -> None:
+        for status, fragment in (("restarting", "cały czas uruchamia się ponownie"), ("paused", "jest wstrzymany"), ("removing", "jest właśnie usuwany")):
+            with self.subTest(status=status):
+                self.docker.dodaj("przejsciowy-1", dziala=status != "removing", status=status)
+                with self.assertRaises(BladAkcji) as kontekst:
+                    self.przygotuj(ka.USUN, {"kontener": "przejsciowy-1"})
+                self.assertIn(fragment, kontekst.exception.komunikat)
+        for status in ("created", "dead"):
+            with self.subTest(status=status):
+                self.docker.dodaj("martwy-1", dziala=False, status=status)
+                self.assertEqual(self.przygotuj(ka.USUN, {"kontener": "martwy-1"})["opis"], "Usunąć zatrzymany kontener martwy-1 z serwera danaco-nexus?")
+
+    def test_kontener_chroniony_nie_do_usuniecia_takze_po_identyfikatorze(self) -> None:
+        identyfikator = self.docker.kontenery["postgres-stop"]["Id"]
+        for odwolanie in ("postgres-stop", identyfikator, identyfikator[:12]):
+            with self.subTest(odwolanie=odwolanie):
+                for krok in (self.przygotuj, lambda akcja, cel: ka.wykonaj(Kontekst(self.u), self.u, akcja, cel)):
+                    with self.assertRaises(BladAkcji) as kontekst:
+                        krok(ka.USUN, {"kontener": odwolanie})
+                    self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+                    self.assertIn("Usunięcie odebrałoby innym usługom", kontekst.exception.komunikat)
+        self.assertEqual(self.usuniecia(), [])
+
+    def test_kontener_ktory_ruszyl_po_przygotowaniu_nie_jest_usuniety(self) -> None:
+        token = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"]
+        self.docker.kontenery["sklep-stary-1"]["State"].update({"Running": True, "Status": "running"})
+        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="sklep-stary-1"), "cel-niedozwolony")
+        self.assertEqual(self.usuniecia(), [])
+
+    def test_docker_odmawia_usuniecia(self) -> None:
+        token = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"]
+        self.docker.kod_zmiany = 409
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.wykonaj(token, potwierdzenie="sklep-stary-1")
+        self.assertEqual(kontekst.exception.kod, "blad-wykonania")
+        self.assertIn("driver failed", kontekst.exception.komunikat)
+        self.assertNotIn("sekret123", kontekst.exception.komunikat)
+
+    def test_kontener_zniknal_miedzy_krokami(self) -> None:
+        token = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"]
+        del self.docker.kontenery["sklep-stary-1"]
+        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="sklep-stary-1"), "cel-zmienil-sie")
+
+    def test_docker_przyjal_polecenie_ale_kontener_zostal(self) -> None:
+        token = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"]
+        self.docker.zostaw_po_usunieciu = True
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.wykonaj(token, potwierdzenie="sklep-stary-1")
+        self.assertEqual(kontekst.exception.kod, "blad-wykonania")
+        self.assertIn("nadal jest na liście", kontekst.exception.komunikat)
+
+
+class TestMontowanKontenerow(PodstawaKontenerow):
+    def test_montowania_z_inspekcji(self) -> None:
+        wynik = kontenery.montowania({"Mounts": MONTOWANIA + [{"Type": "npipe", "Source": "\\\\.\\pipe\\x", "Destination": "/pipe"}, {"Type": "volume", "Name": 5}, "to nie wpis"]})
+        self.assertEqual(wynik, [
+            {"rodzaj": "wolumin", "nazwa": "dane-sklepu", "zrodlo": "/var/lib/docker/volumes/dane-sklepu/_data", "cel": "/var/lib/mysql", "zapis": True, "plik": False},
+            {"rodzaj": "katalog", "nazwa": None, "zrodlo": "/srv/dane/konfiguracja", "cel": "/etc/sklep", "zapis": False, "plik": False},
+            {"rodzaj": "pamiec", "nazwa": None, "zrodlo": None, "cel": "/tmp", "zapis": True, "plik": False},
+            {"rodzaj": "inne", "nazwa": None, "zrodlo": None, "cel": "/pipe", "zapis": True, "plik": False},
+        ])
+
+    def test_pojedynczy_plik_jest_oznaczony_jako_plik(self) -> None:
+        plik, katalog = self.katalog / "ustawienia.conf", self.katalog / "dane"
+        plik.write_text("x", encoding="utf-8")
+        katalog.mkdir()
+        wynik = kontenery.montowania({"Mounts": [
+            {"Type": "bind", "Source": str(plik), "Destination": "/etc/a.conf", "RW": False},
+            {"Type": "bind", "Source": str(katalog), "Destination": "/dane", "RW": True},
+            {"Type": "bind", "Source": str(self.katalog / "nie-ma"), "Destination": "/b", "RW": True},
+        ]})
+        self.assertEqual([m["plik"] for m in wynik], [True, False, False])
+
+    def test_montowania_sa_ograniczone_i_przyciete(self) -> None:
+        wiele = [{"Type": "bind", "Source": "/" + "a" * 600, "Destination": "/b" * 300, "RW": True}] * (kontenery.MAKS_MONTOWAN + 5)
+        wynik = kontenery.montowania({"Mounts": wiele})
+        self.assertEqual(len(wynik), kontenery.MAKS_MONTOWAN)
+        self.assertEqual((len(wynik[0]["zrodlo"]), len(wynik[0]["cel"])), (kontenery.MAKS_DLUGOSC_SCIEZKI, kontenery.MAKS_DLUGOSC_SCIEZKI))
+        self.assertEqual(kontenery.montowania({}), [])
+
+    def test_odczyt_wszystkich_kontenerow_z_montowaniami(self) -> None:
+        self.docker.dodaj("sklep-1", montowania=MONTOWANIA)
+        wynik = ka.odczytaj_montowania(Kontekst(self.u), None)
+        self.assertEqual({k["nazwa"]: len(k["montowania"]) for k in wynik["kontenery"]}, {"aplikacja-1": 0, "baza-1": 0, "zatrzymany-1": 0, "samotny-1": 0, "sklep-1": 3})
+        sklep = next(k for k in wynik["kontenery"] if k["nazwa"] == "sklep-1")
+        self.assertEqual([m["rodzaj"] for m in sklep["montowania"]], ["wolumin", "katalog", "pamiec"])
+        self.assertRegex(wynik["pobrano"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+
+    def test_kontener_usuniety_w_trakcie_odczytu_jest_pominiety(self) -> None:
+        oryginal = ka._zapytanie
+
+        def zapytanie(metoda: str, sciezka: str, czas_s: float) -> tuple[int, bytes]:
+            if sciezka.startswith(f"/containers/{self.docker.kontenery['baza-1']['Id']}/json"):
+                return 404, b"{}"
+            return oryginal(metoda, sciezka, czas_s)
+
+        with mock.patch.object(ka, "_zapytanie", zapytanie):
+            nazwy = [k["nazwa"] for k in ka.odczytaj_montowania(Kontekst(self.u), None)["kontenery"]]
+        self.assertNotIn("baza-1", nazwy)
+        self.assertIn("aplikacja-1", nazwy)
+
+    def test_brak_dockera_to_czytelny_blad(self) -> None:
+        with mock.patch.object(ka, "GNIAZDO_DOCKERA", str(self.katalog / "nie-ma.sock")):
+            self.assertEqual(self.kod_bledu(ka.odczytaj_montowania, Kontekst(self.u), None), "blad-wykonania")
+
+    def test_odczyt_jest_zarejestrowany_dla_strony(self) -> None:
+        from danaco_diagnostic import odczyty_zarzadzania
+
+        self.assertIs(odczyty_zarzadzania.ODCZYTY["kontenery-montowania"], ka.odczytaj_montowania)
 
 
 class TestKontenerowChronionych(PodstawaKontenerow):

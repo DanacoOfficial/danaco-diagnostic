@@ -344,14 +344,14 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
                     "sieroty": [sirota], "zapomniane": [zapomniany], "wiszace": [wiszacy], "zatrzymane": [zatrzymany],
                     "porzadek": {"grupy": 14, "pozostalosci": {"grupy": 4, "procesy": 24, "pamiec_b": 788 * MIB}, "bezczynne": 3}},
         "maszyny": {"dostepne": True, "powod": None, "strefy": [
-            {"strefa": "windows", "gniazda": 2, "wolne_gb": 85.3, "kolejka": 1, "katalog": "/srv/dane/projekt", "maszyny": [
+            {"strefa": "windows", "gniazda": 2, "wolne_gb": 85.3, "kolejka": 1, "katalog": "/srv/dane/projekt", "wolne_gniazda": 1, "akcje": ["uruchom-maszyne"], "maszyny": [
                 {"gniazdo": 1, "stan": "dziala", "sesja": "admin-cli", "wlasciciel": "admin", "rola": "budowa aplikacji", "od": _iso(teraz - timedelta(minutes=40)), "podejrzenie_zawieszenia": False,
-                 "powod_podejrzenia": None, "trwa_s": 2400, "bezczynna_s": 30, "akcje": ["zatrzymaj-maszyne"]},
-                {"gniazdo": 2, "stan": "zatrzymana", "sesja": None, "wlasciciel": None, "rola": None, "od": None, "podejrzenie_zawieszenia": False, "powod_podejrzenia": None, "trwa_s": None, "bezczynna_s": None, "akcje": []}]},
-            {"strefa": "linux", "gniazda": 2, "wolne_gb": 26.4, "kolejka": 0, "katalog": None, "maszyny": [
+                 "powod_podejrzenia": None, "trwa_s": 2400, "bezczynna_s": 30, "akcje": ["zatrzymaj-maszyne"], "uruchomiona_stad": False, "mozna_pobrac_wyniki": False},
+                {"gniazdo": 2, "stan": "zatrzymana", "sesja": None, "wlasciciel": None, "rola": None, "od": None, "podejrzenie_zawieszenia": False, "powod_podejrzenia": None, "trwa_s": None, "bezczynna_s": None, "akcje": [], "uruchomiona_stad": False, "mozna_pobrac_wyniki": False}]},
+            {"strefa": "linux", "gniazda": 2, "wolne_gb": 26.4, "kolejka": 0, "katalog": None, "wolne_gniazda": 1, "akcje": ["uruchom-maszyne"], "maszyny": [
                 {"gniazdo": 1, "stan": "dziala", "sesja": "agent-cli", "wlasciciel": "agent", "rola": None, "od": _iso(teraz - timedelta(hours=3)), "podejrzenie_zawieszenia": True,
-                 "powod_podejrzenia": "Bezczynna od ponad godziny, ale sesja trwa.", "trwa_s": 10800, "bezczynna_s": 4000, "akcje": ["zatrzymaj-maszyne"]},
-                {"gniazdo": 2, "stan": "zatrzymana", "sesja": None, "wlasciciel": None, "rola": None, "od": None, "podejrzenie_zawieszenia": False, "powod_podejrzenia": None, "trwa_s": None, "bezczynna_s": None, "akcje": []}]}]},
+                 "powod_podejrzenia": "Bezczynna od ponad godziny, ale sesja trwa.", "trwa_s": 10800, "bezczynna_s": 4000, "akcje": ["zatrzymaj-maszyne"], "uruchomiona_stad": False, "mozna_pobrac_wyniki": False},
+                {"gniazdo": 2, "stan": "zatrzymana", "sesja": None, "wlasciciel": None, "rola": None, "od": None, "podejrzenie_zawieszenia": False, "powod_podejrzenia": None, "trwa_s": None, "bezczynna_s": None, "akcje": [], "uruchomiona_stad": False, "mozna_pobrac_wyniki": False}]}]},
         "siec": {"interfejsy": [{"nazwa": "enp6s0", "rola": "publiczny", "stan": "dziala", "adresy": ["5.39.69.152/24"], "mtu": 1500},
                                 {"nazwa": "enp7s0", "rola": "vrack", "stan": "dziala", "adresy": ["10.10.0.2/24"], "mtu": 9000},
                                 {"nazwa": "danaco-vrack", "rola": "wireguard", "stan": "dziala", "adresy": ["10.77.0.2/24"], "mtu": 1420},

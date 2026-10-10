@@ -1037,3 +1037,27 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   (6) Testy: `test_caddy_walidacja.py`, `test_strony_na_zadanie.py`, nowe przypadki w `test_witryny_caddy.py` (domeny, sprawdzenie ustawień, opis przy
   przeładowaniu), `test_zarzadzanie_uslugami.py`, `test_odczyty_zarzadzania.py`; przeglądarkowe `przegladarka/witryny-linki.cjs` (6 scenariuszy) z atrapami w
   `stub-api.cjs`. Rozmiar strony z pełnym stanem próbnym 1,702 → 1,716 MB (+13,6 KB); limit w `test_strona.py` zostaje 1,75 MB, bo paczka się w nim mieści.
+- 10.10.2026, paczka P4 audytu zarządzania (gałąź `funkcja-kontenery-maszyny`, start z `scalenie-wydania-3`, niewydana; audyt `audyt-zarzadzania.md`, rozdz. 3, 7 i 8,
+  pozycje 10 i 17). (1) Usunięcie zatrzymanego kontenera: akcja `usun-kontener` w `kontenery_akcje.py` (`DELETE` bez wolumenów i bez wymuszenia, potem sprawdzenie, że
+  Docker nie zna kontenera), tylko dla kontenera zatrzymanego i niechronionego, z wpisaniem nazwy; przyciski „Usuń” na liście i w karcie. Kontenery nie idą do kosza serwera
+  (nie są plikami), więc okno mówi wprost, że usunięcia nie da się cofnąć. (2) Grupowanie: przełącznik „Lista / Według projektów” w filtrach listy (wymiar `widok`, stan
+  filtra wraca z „Wstecz”), karta na projekt Docker Compose z liczbami, kontenery bez projektu na końcu. (3) Woluminy: nowy odczyt `kontenery-montowania` (osobno od
+  stanu, żeby nie powiększać go o dane, których strona nie potrzebuje przy każdym odświeżeniu; na drugim serwerze przez `zarzadzanie-odczyt`) z `kontenery.montowania`;
+  blok „Woluminy i katalogi kontenerów” pod listą i sekcja w karcie kontenera z elementem ścieżki P0 (zwarty w tabeli), czyli „Otwórz w eksploratorze” dla każdej ścieżki.
+  Szukany tekst listy dopasowuje też kontener, ścieżkę i miejsce w kontenerze, a filtr grupy zawęża montowania. (4) Maszyny: `uruchom-maszyne` (pośrednik, operacja
+  `start` w trybie `praca`, czekanie na gniazdo do 2 s; start w wątku w tle, jeden na strefę, wynik w dzienniku akcji), pola `wolne_gniazda` i `akcje` strefy oraz
+  `uruchomiona_stad` i `mozna_pobrac_wyniki` maszyny w stanie; pobranie wyników `POST /api/maszyny/wyniki` + `GET /api/maszyny/wyniki/plik?t=…` (`wyniki_maszyn.py`:
+  archiwum tar.gz w `data/wyniki-maszyn/`, jednorazowy link na 120 s) i okno „Zanim zatrzymasz maszynę” z ostrzeżeniem, polem ścieżek, „Pobierz wyniki” i „Zatrzymaj bez
+  pobierania”. Decyzja: wszystko idzie przez pośrednika stref tym samym protokołem gniazda, którego używa polecenie `danaco-srodowisko` (jak dotychczasowe zatrzymanie),
+  a nie przez wywołanie polecenia w podprocesie. Ograniczenie pośrednika: operacje na maszynie wykonuje tylko właściciel sesji (konto/zadanie), więc usługa (root,
+  zadanie `danaco-diagnostic`) pobiera wyniki tylko z maszyn uruchomionych z tej strony; dla cudzych maszyn okno zatrzymania podaje polecenie właściciela
+  (`danaco-srodowisko <strefa> pobierz … --do …`), a karta uruchomionej maszyny podaje polecenie pracy `sudo danaco-srodowisko --zadanie danaco-diagnostic …`.
+  Nie zrobiono: uruchamiania i zatrzymywania całego projektu Compose, powłoki w kontenerze, dysku maszyn (pozycje audytu spoza P4). (5) Standard interfejsu: blok styli
+  `.kontener-montowan*` i `.maszyny-wyniki-*` na końcu arkusza, okno `#okno-wynikow-maszyny` na wspólnych klasach okna, bez `!important` i kolorów wpisanych wprost; punkty
+  styku do etapu 16 (moduł „kontenery-maszyny”): `WIDOK_KONTENEROW`, `KOLUMNY_KONTENEROW`, `wierszKontenera`, `blokiProjektowKontenerow`, `blokMontowanKontenerow`,
+  `sekcjaMontowanKontenera`, `pobierzMontowania`, `przyciskUruchomMaszyne`, `panelMaszyny`, `sekcjaPracyWMaszynie`, `otworzOknoWynikow`, `rysujOknoWynikow`,
+  `pobierzWynikiMaszyny`, `kontekstUruchomMaszyne`; wspólne: `elementSciezki`, `wstepZarzadzania`, `pobierzOdczytZarzadzania`, `zapytaniePlikow`, `otworzOknoAkcji`,
+  `przyciskAkcji`, `filtry` (wymiary), `tabela`, `tabelaStopniowa`, `blok`. (6) Testy: nowe `test_akcje_maszyn.py`, `test_wyniki_maszyn.py`, `test_serwer_maszyny.py`, przypadki
+  w `test_kontenery_akcje.py` (usunięcie, montowania) i `test_maszyny.py` (pola strefy, start, wyniki, wątek startu), przeglądarkowe `przegladarka/kontenery-maszyny.cjs`
+  (6 scenariuszy, atrapa `stub-maszyny.cjs`) w `test_kontenery_maszyny_przegladarka.py`; w `scenariusze.cjs` zmieniony jeden warunek (zatrzymany kontener ma „Uruchom” i „Usuń”).
+  Rozmiar strony z pełnym stanem próbnym 1 757 874 → 1 783 783 B (+25,9 KB); `test_strona.py` przekracza limit 1,75 MB już na bazie (P1 + P2 + P6), limit ustala koordynator.

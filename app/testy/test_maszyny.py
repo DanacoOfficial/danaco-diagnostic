@@ -1,5 +1,7 @@
 import contextlib
 import sys
+import tempfile
+import threading
 import unittest
 from pathlib import Path
 from typing import ClassVar
@@ -112,6 +114,7 @@ class FalszywePolaczenie:
 
     wyslane: ClassVar[list[dict]] = []
     ramki_odpowiedzi: ClassVar[list[dict]] = []
+    dane: ClassVar[bytes] = b""
 
     def __init__(self, sciezka: str, czas_s: float) -> None:
         self.sciezka = sciezka
@@ -119,7 +122,9 @@ class FalszywePolaczenie:
     def wyslij(self, naglowek: dict) -> None:
         FalszywePolaczenie.wyslane.append(naglowek)
 
-    def ramki(self):
+    def ramki(self, cel=None):
+        if cel is not None:
+            cel.write(FalszywePolaczenie.dane)
         yield from FalszywePolaczenie.ramki_odpowiedzi
 
     def zamknij(self) -> None:
@@ -167,6 +172,139 @@ class TestZatrzymaniaMaszyny(PrzypadekZKatalogiem):
             maszyny.zatrzymaj(self.k, "linux", 0)
         self.moduly.assert_not_called()
         self.assertEqual(FalszywePolaczenie.wyslane, [])
+
+
+SESJA_STRONY = {**SESJA, "zadanie": maszyny.IDENTYFIKATOR_ZADANIA, "konto": "root"}
+
+
+class TestPolPrzyciskowStrefy(PrzypadekZKatalogiem):
+    def opisz(self, **pola):
+        return maszyny.opisz_strefe(ustawienia_probne(self.katalog), 1_790_000_000.0, strefa(**pola))
+
+    def test_wolna_strefa_oferuje_uruchomienie(self) -> None:
+        wynik = self.opisz()
+        self.assertEqual((wynik["wolne_gniazda"], wynik["akcje"]), (2, ["uruchom-maszyne"]))
+        self.assertEqual([(m["uruchomiona_stad"], m["mozna_pobrac_wyniki"]) for m in wynik["maszyny"]], [(False, False), (False, False)])
+
+    def test_gniazdo_z_cudza_sesja_jest_zajete_ale_nie_do_pobrania(self) -> None:
+        wynik = self.opisz(sesje=[SESJA], maszyny={"1": "działa", "2": "zatrzymana"})
+        self.assertEqual((wynik["wolne_gniazda"], wynik["akcje"]), (1, ["uruchom-maszyne"]))
+        self.assertEqual((wynik["maszyny"][0]["uruchomiona_stad"], wynik["maszyny"][0]["mozna_pobrac_wyniki"]), (False, False))
+
+    def test_maszyna_uruchomiona_z_tej_strony_ma_wyniki_i_blokuje_drugie_uruchomienie(self) -> None:
+        wynik = self.opisz(sesje=[SESJA_STRONY], maszyny={"1": "działa", "2": "zatrzymana"})
+        self.assertEqual((wynik["maszyny"][0]["uruchomiona_stad"], wynik["maszyny"][0]["mozna_pobrac_wyniki"]), (True, True))
+        self.assertEqual((wynik["wolne_gniazda"], wynik["akcje"]), (1, []))
+
+    def test_maszyna_w_trakcie_startu_i_zatrzymana_nie_maja_wynikow(self) -> None:
+        start = self.opisz(sesje=[{**SESJA_STRONY, "gotowa": False, "trwa_s": 20}], maszyny={"1": "działa", "2": "zatrzymana"})["maszyny"][0]
+        self.assertEqual((start["stan"], start["uruchomiona_stad"], start["mozna_pobrac_wyniki"]), ("uruchamia", True, False))
+        martwa = self.opisz(sesje=[SESJA_STRONY])["maszyny"][0]
+        self.assertEqual((martwa["stan"], martwa["mozna_pobrac_wyniki"]), ("zatrzymana", False))
+
+    def test_pelna_strefa_nie_oferuje_uruchomienia_takze_gdy_maszyna_dziala_bez_sesji(self) -> None:
+        pelna = self.opisz(sesje=[SESJA], maszyny={"1": "działa", "2": "działa"})
+        self.assertEqual((pelna["wolne_gniazda"], pelna["akcje"]), (0, []))
+        self.assertEqual(self.opisz(maszyny={"1": "działa", "2": "zatrzymana"})["wolne_gniazda"], 1)
+
+
+class TestUruchomieniaMaszyny(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        FalszywePolaczenie.wyslane = []
+        FalszywePolaczenie.dane = b""
+        konfiguracja = mock.Mock(gniazdo=self.katalog / "api.sock", role={})
+        zalozenie = mock.patch.object(maszyny, "_moduly", return_value=(konfiguracja, FalszywePolaczenie))
+        zalozenie.start()
+        self.addCleanup(zalozenie.stop)
+        self.k = self.kontekst(ustawienia_probne(self.katalog, srodowiska_kod=str(self.katalog)))
+
+    def odpowiedz(self, **ramka) -> None:
+        FalszywePolaczenie.ramki_odpowiedzi = [{"typ": "postep", "tekst": "Start maszyny"}, {"typ": "koniec", **ramka}]
+
+    def test_start_zaklada_sesje_z_krotkim_czekaniem_na_gniazdo(self) -> None:
+        self.odpowiedz(ok=True, wynik={"sesja": {**SESJA_STRONY, "gotowa": True, "gniazdo": 2}})
+        self.assertEqual(maszyny.uruchom(self.k, "linux")["sesja"]["gniazdo"], 2)
+        self.assertEqual(FalszywePolaczenie.wyslane, [{"op": "start", "strefa": "linux", "tryb": "praca", "czekaj_s": maszyny.CZEKANIE_NA_GNIAZDO_S, "zadanie": "danaco-diagnostic"}])
+
+    def test_odmowa_posrednika_gdy_strefa_zajeta(self) -> None:
+        self.odpowiedz(ok=False, blad="strefa linux jest zajęta (gniazdo 1: admin, trwa 30 s); spróbuj ponownie później")
+        with self.assertRaises(BladMaszyn) as kontekst:
+            maszyny.uruchom(self.k, "linux")
+        self.assertIn("strefa linux jest zajęta", str(kontekst.exception))
+
+    def test_sesja_niegotowa_albo_brak_sesji_to_blad(self) -> None:
+        for wynik in (None, {}, {"sesja": None}, {"sesja": {"gniazdo": 1, "gotowa": False}}, {"sesja": {"gotowa": True}}):
+            with self.subTest(wynik=wynik):
+                self.odpowiedz(ok=True, wynik=wynik)
+                with self.assertRaises(BladMaszyn) as kontekst:
+                    maszyny.uruchom(self.k, "linux")
+                self.assertIn("nie potwierdziła, że maszyna jest gotowa", str(kontekst.exception))
+
+
+class TestWynikowMaszyny(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        FalszywePolaczenie.wyslane = []
+        FalszywePolaczenie.dane = b"\x1f\x8bdane"
+        konfiguracja = mock.Mock(gniazdo=self.katalog / "api.sock", role={})
+        zalozenie = mock.patch.object(maszyny, "_moduly", return_value=(konfiguracja, FalszywePolaczenie))
+        zalozenie.start()
+        self.addCleanup(zalozenie.stop)
+        self.k = self.kontekst(ustawienia_probne(self.katalog, srodowiska_kod=str(self.katalog)))
+
+    def test_sciezki_sa_przycinane_i_bez_powtorzen(self) -> None:
+        self.assertEqual(maszyny.sciezki_wynikow(["  wyniki ", "raport.txt", "wyniki", "a/b c/d.txt", "."]), ["wyniki", "raport.txt", "a/b c/d.txt", "."])
+        self.assertEqual(maszyny.sciezki_wynikow(["/sdcard/Download/x.txt"]), ["/sdcard/Download/x.txt"])
+
+    def test_niepoprawne_sciezki_sa_odrzucane_przed_wyslaniem(self) -> None:
+        zle = (None, [], "wyniki", [5], [""], ["   "], ["../x"], ["a/../b"], ["x;rm"], ["x|y"], ["x`y"], ["x$y"], ["x\ny"], ["x'y"], ['x"y'], ["x" * 201], [f"p{i}" for i in range(21)])
+        for sciezki in zle:
+            with self.subTest(sciezki=sciezki), self.assertRaises(BladMaszyn):
+                maszyny.sciezki_wynikow(sciezki)
+        self.assertEqual(FalszywePolaczenie.wyslane, [])
+
+    def test_pobranie_zapisuje_archiwum_i_oddaje_opis(self) -> None:
+        FalszywePolaczenie.ramki_odpowiedzi = [{"typ": "dane", "rozmiar": 7}, {"typ": "koniec", "ok": True, "wynik": {"plikow": 3, "bajtow": 1500, "pominiete": []}}]
+        with tempfile.TemporaryFile() as plik:
+            opis = maszyny.pobierz_wyniki(self.k, "linux", ["wyniki"], plik)
+            plik.seek(0)
+            self.assertEqual(plik.read(), b"\x1f\x8bdane")
+        self.assertEqual(opis["plikow"], 3)
+        self.assertEqual(FalszywePolaczenie.wyslane, [{"op": "pobierz", "strefa": "linux", "sciezki": ["wyniki"], "zadanie": "danaco-diagnostic"}])
+
+    def test_odmowa_posrednika_i_odpowiedz_bez_opisu(self) -> None:
+        FalszywePolaczenie.ramki_odpowiedzi = [{"typ": "koniec", "ok": False, "blad": "brak Twojej sesji w strefie linux — zacznij od operacji start"}]
+        with tempfile.TemporaryFile() as plik, self.assertRaises(BladMaszyn) as kontekst:
+            maszyny.pobierz_wyniki(self.k, "linux", ["wyniki"], plik)
+        self.assertIn("brak Twojej sesji", str(kontekst.exception))
+        FalszywePolaczenie.ramki_odpowiedzi = [{"typ": "koniec", "ok": True, "wynik": None}]
+        with tempfile.TemporaryFile() as plik, self.assertRaises(BladMaszyn) as kontekst:
+            maszyny.pobierz_wyniki(self.k, "linux", ["wyniki"], plik)
+        self.assertIn("nie potwierdziła pobrania wyników", str(kontekst.exception))
+
+
+class TestStartowWTle(unittest.TestCase):
+    def test_jeden_start_naraz_na_strefe(self) -> None:
+        starty = maszyny.StartyMaszyn()
+        zwolnij, zaczeto = threading.Event(), threading.Event()
+
+        def praca() -> None:
+            zaczeto.set()
+            zwolnij.wait(5)
+
+        watek = starty.rozpocznij("linux", praca)
+        self.assertTrue(zaczeto.wait(5))
+        self.assertTrue(starty.trwa("linux"))
+        self.assertFalse(starty.trwa("windows"))
+        with self.assertRaises(BladMaszyn) as kontekst:
+            starty.rozpocznij("linux", lambda: None)
+        self.assertIn("już trwa", str(kontekst.exception))
+        starty.rozpocznij("windows", lambda: None).join(5)
+        zwolnij.set()
+        watek.join(5)
+        self.assertFalse(starty.trwa("linux"))
+        starty.rozpocznij("linux", lambda: None).join(5)
 
 
 @unittest.skipUnless(__import__("os").path.exists("/run/danaco-srodowiska/api.sock"), "brak pośrednika stref na tym serwerze")

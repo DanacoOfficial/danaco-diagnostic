@@ -30,7 +30,7 @@ RODZAJE_AKTUALIZACJI = {akcja: rodzaj for rodzaj, akcja in aktualizacje.AKCJE_ZA
 AKCJE = (
     "zakoncz-proces", "zakoncz-pozostalosci", *zarzadzanie_uslugami.AKCJE_USLUG, "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera",
     "sprawdz-dostep", "porzadek-procesow", "zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz",
-    *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, *akcje_zarzadzania.AKCJE,
+    *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, *akcje_zarzadzania.AKCJE, "uruchom-maszyne",
 )
 AKCJE_ODCZYTU = ("sprawdz-dostep", "porzadek-procesow")
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", "zakoncz-pozostalosci", "przeladuj-caddy")
@@ -48,7 +48,7 @@ ETYKIETY_STANU = {
     "dziala": "działa", "awaria": "zatrzymana z błędem", "uruchamia": "uruchamia się",
     "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
 }
-WZOR_STREFY = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
+WZOR_STREFY = maszyny.WZOR_STREFY
 ETYKIETY_RYZYKA = {"niskie": "Niskie ryzyko", "srednie": "Średnie ryzyko", "wysokie": "Wysokie ryzyko"}
 POWODY_RYZYKA_PROCESU = {
     "sierota": "proces został po zakończonej sesji albo usuniętym katalogu i nikt na niego nie czeka.",
@@ -111,9 +111,17 @@ def _cel_maszyna(cel: Any) -> dict[str, Any]:
     strefa, gniazdo = cel["strefa"], cel["gniazdo"]
     if not isinstance(strefa, str) or not WZOR_STREFY.fullmatch(strefa):
         raise _zle_zadanie("Nazwa strefy maszyn jest niepoprawna.")
-    if isinstance(gniazdo, bool) or not isinstance(gniazdo, int) or not 1 <= gniazdo <= 99:
+    if isinstance(gniazdo, bool) or not isinstance(gniazdo, int) or not 1 <= gniazdo <= maszyny.MAKS_NUMER_GNIAZDA:
         raise _zle_zadanie("Numer gniazda maszyny jest niepoprawny.")
     return {"strefa": strefa, "gniazdo": gniazdo}
+
+
+def _cel_strefa(cel: Any) -> dict[str, Any]:
+    if not isinstance(cel, dict) or set(cel) != {"strefa"}:
+        raise _zle_zadanie("Strefę maszyn trzeba wskazać nazwą (strefa).")
+    if not isinstance(cel["strefa"], str) or not WZOR_STREFY.fullmatch(cel["strefa"]):
+        raise _zle_zadanie("Nazwa strefy maszyn jest niepoprawna.")
+    return {"strefa": cel["strefa"]}
 
 
 def _cel_obcy_klucz(cel: Any) -> dict[str, Any]:
@@ -144,6 +152,7 @@ WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     **dict.fromkeys(akcje_zadan.AKCJE_ZADAN, akcje_zadan.waliduj_cel),
     **dict.fromkeys(RODZAJE_AKTUALIZACJI, _cel_pusty),
     **akcje_zarzadzania.WALIDATORY,
+    "uruchom-maszyne": _cel_strefa,
 }
 
 
@@ -183,6 +192,7 @@ class Akcje:
         self._blokada_uslug = threading.Lock()
         self._uslugi_w_toku: set[str] = set()
         self._start_aktualizacji = threading.Lock()
+        self.starty_maszyn = maszyny.StartyMaszyn()
 
     # --- punkty wejścia dla warstwy HTTP -------------------------------------------------------
 
@@ -334,6 +344,7 @@ class Akcje:
             **{a: partial(self._przygotuj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
             **{a: (lambda _, a=a: self._przygotuj_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
             **{a: partial(self._przygotuj_zarzadzanie, a) for a in akcje_zarzadzania.AKCJE},
+            "uruchom-maszyne": self._przygotuj_start_maszyny,
         }[akcja]
         try:
             return przygotowanie(cel)
@@ -360,6 +371,7 @@ class Akcje:
             **{a: partial(self._wykonaj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
             **{a: (lambda _, a=a: self._rozpocznij_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
             **{a: partial(self._wykonaj_zarzadzanie, a) for a in akcje_zarzadzania.AKCJE},
+            "uruchom-maszyne": self._uruchom_maszyne,
         }[akcja]
         blokada = self._w_toku.get(akcja)
         if blokada is not None and not blokada.acquire(blocking=False):
@@ -593,6 +605,12 @@ class Akcje:
         ]
         if wpis["sesja"] is not None:
             ostrzezenia.append(zakoncz_zdanie(f"Sesja należy do konta {wpis['wlasciciel']} (zadanie {wpis['sesja']}) i trwa od {czas_trwania(wpis['trwa_s'] or 0)}"))
+        ostrzezenia.append(
+            "Wyniki pracy możesz jeszcze pobrać z karty maszyny (przycisk „Pobierz wyniki”). Po zatrzymaniu nie będzie to możliwe."
+            if wpis["mozna_pobrac_wyniki"] else
+            "Wyniki z tej maszyny może pobrać tylko właściciel jej sesji, poleceniem danaco-srodowisko "
+            f"{cel['strefa']} pobierz <ścieżki> --do <katalog>. Zrób to przed zatrzymaniem."
+        )
         szczegoly = [("Strefa", cel["strefa"]), ("Gniazdo", str(cel["gniazdo"])), ("Stan", ETYKIETY_STANU.get(wpis["stan"], wpis["stan"]))]
         if wpis["powod_podejrzenia"]:
             szczegoly.append(("Dlaczego na liście", wpis["powod_podejrzenia"]))
@@ -616,6 +634,66 @@ class Akcje:
             "komunikat": f"Maszyna {cel['strefa']} (gniazdo {cel['gniazdo']}) została zatrzymana, a jej sesja zakończona.",
             "szczegoly": {"strefa": cel["strefa"], "gniazdo": cel["gniazdo"]},
         }
+
+    def _strefa_do_startu(self, k: Kontekst, strefa: str) -> dict[str, Any]:
+        if self.ustawienia.srodowiska_kod is None:
+            raise BladAkcji("cel-niedozwolony", maszyny.BRAK_STREF)
+        opis = maszyny.odczytaj_strefy(k).get(strefa)
+        if opis is None:
+            raise BladAkcji("cel-niedozwolony", f"Nie ma strefy maszyn o nazwie {strefa}.")
+        if self.starty_maszyn.trwa(strefa):
+            raise BladAkcji("cel-niedozwolony", f"Uruchamianie maszyny w strefie {strefa} już trwa. Poczekaj, aż się skończy.")
+        wpis = maszyny.opisz_strefe(self.ustawienia, k.teraz_unix(), opis)
+        if "uruchom-maszyne" in wpis["akcje"]:
+            return wpis
+        wlasna = next((m for m in wpis["maszyny"] if m["uruchomiona_stad"]), None)
+        if wlasna is not None:
+            raise BladAkcji("cel-niedozwolony", f"W strefie {strefa} działa już maszyna uruchomiona z tej strony (gniazdo {wlasna['gniazdo']}). Użyj jej albo ją zatrzymaj.")
+        raise BladAkcji("cel-niedozwolony", f"Wszystkie gniazda strefy {strefa} są zajęte (w kolejce: {len(opis.get('kolejka') or [])}). Poczekaj, aż któraś maszyna się zwolni.")
+
+    def _przygotuj_start_maszyny(self, cel: dict[str, Any]) -> dict[str, Any]:
+        strefa = cel["strefa"]
+        wpis = self._strefa_do_startu(self._kontekst(), strefa)
+        bezczynnosc_s, sesja_s = maszyny.limity_roli(self.ustawienia, "admin")
+        szczegoly = [
+            ("Strefa", strefa), ("Wolne gniazda", f"{wpis['wolne_gniazda']} z {wpis['gniazda']}"), ("Maszyna", "czysta, ze wzorca strefy"),
+            ("Sesja trwa najwyżej", czas_trwania(sesja_s)), ("Zamknięcie po bezczynności", czas_trwania(bezczynnosc_s)),
+        ]
+        return _opis_przygotowania(
+            f"Uruchomić maszynę wirtualną w strefie {strefa} na serwerze {self.ustawienia.serwer}?",
+            [
+                "Maszyna ruszy z czystego wzorca strefy i zajmie jedno gniazdo oraz część pamięci i procesora serwera, dopóki jej nie zatrzymasz.",
+                "Start trwa od kilkunastu sekund do kilku minut. Stan maszyny zobaczysz na liście maszyn.",
+                "Maszyny są jednorazowe: po zatrzymaniu albo automatycznym zamknięciu wszystko, co w nich zostało, przepada. Wyniki pracy pobierz przed zatrzymaniem.",
+            ],
+            "srednie", "maszyna zajmuje zasoby serwera i gniazdo, z którego mogłyby korzystać inne zadania.",
+            "tak", "Przycisk „Zatrzymaj maszynę” kończy sesję i zwalnia gniazdo; pliki utworzone w maszynie przepadają.", szczegoly,
+        )
+
+    def _uruchom_maszyne(self, cel: dict[str, Any]) -> dict[str, Any]:
+        strefa = cel["strefa"]
+        self._strefa_do_startu(self._kontekst(), strefa)
+        try:
+            self.starty_maszyn.rozpocznij(strefa, partial(self._start_maszyny_w_tle, strefa))
+        except maszyny.BladMaszyn as blad:
+            raise BladAkcji("cel-niedozwolony", str(blad)) from blad
+        return {
+            "komunikat": f"Uruchamianie maszyny w strefie {strefa} ruszyło. Maszyna pojawi się na liście jako „Działa”, gdy będzie gotowa.",
+            "szczegoly": {"strefa": strefa},
+        }
+
+    def _start_maszyny_w_tle(self, strefa: str) -> None:
+        cel = {"strefa": strefa}
+        try:
+            odpowiedz = maszyny.uruchom(self._kontekst(), strefa)
+        except (BladZrodla, BladAkcji) as blad:
+            komunikat = blad.komunikat if isinstance(blad, BladAkcji) else str(blad)
+            self._zapisz("ostrzezenie", "wykonanie", "uruchom-maszyne", self.ustawienia.serwer, cel, "usluga", "blad:blad-wykonania",
+                         f"Maszyna w strefie {strefa} nie wystartowała: {komunikat}")
+            return
+        gniazdo = odpowiedz["sesja"]["gniazdo"]
+        self._zapisz("info", "maszyna-gotowa", "uruchom-maszyne", self.ustawienia.serwer, {**cel, "gniazdo": gniazdo}, "usluga", "ok",
+                     f"Maszyna w strefie {strefa} (gniazdo {gniazdo}) jest gotowa.")
 
     # --- zadania zaplanowane (timery) ----------------------------------------------------------
 

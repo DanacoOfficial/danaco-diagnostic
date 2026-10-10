@@ -1573,6 +1573,23 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 @media (forced-colors: active) {
   .historia-napraw-lista { border: 1px solid CanvasText; }
 }
+
+/* ---------- Kontenery: woluminy i katalogi; maszyny: pobranie wyników ---------- */
+.kontener-montowania { display: grid; gap: var(--odstep-3); }
+.kontener-montowanie { display: grid; justify-items: start; gap: var(--odstep-2); min-width: 0; padding: var(--odstep-3) var(--odstep-4); background: var(--powierzchnia-2); border-radius: var(--promien-faktow); }
+.kontener-montowanie-opis { margin: 0; overflow-wrap: anywhere; }
+.maszyny-wyniki-pole { display: grid; gap: var(--odstep-2); }
+.maszyny-wyniki-pole label { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }
+.maszyny-wyniki-pole textarea {
+  width: 100%; min-height: 7rem; padding: var(--odstep-3) var(--odstep-4); border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola);
+  background: var(--powierzchnia); color: var(--tekst-silny); font: 400 0.8125rem/1.5 var(--kroj-mono); resize: vertical;
+}
+.maszyny-wyniki-pole textarea:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+.maszyny-wyniki-podpowiedz { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; }
+.maszyny-wyniki-pole-przyciski { display: flex; flex-wrap: wrap; gap: var(--odstep-2); }
+@media (max-width: 599px) {
+  .maszyny-wyniki-pole-przyciski .przycisk { min-height: 44px; }
+}
 </style>
 </head>
 <body>
@@ -1657,6 +1674,7 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 
 <dialog class="okno" id="okno-akcji" aria-labelledby="okno-akcji-tytul"></dialog>
 <dialog class="okno" id="okno-kosza" aria-labelledby="okno-kosza-tytul"></dialog>
+<dialog class="okno" id="okno-wynikow-maszyny" aria-labelledby="okno-wynikow-maszyny-tytul"></dialog>
 <dialog class="okno" id="okno-edytora" aria-labelledby="okno-edytora-tytul"></dialog>
 <dialog class="okno okno-wlasciwosci" id="okno-wlasciwosci" aria-labelledby="okno-wlasciwosci-tytul"></dialog>
 <dialog class="okno okno-wlasciwosci" id="okno-przywracania" aria-labelledby="okno-przywracania-tytul"></dialog>
@@ -4272,6 +4290,63 @@ function ocenaObszaruKontenery(ctx) {
     znacznik: problemy ? { tekst: String(problemy), poziom: "krytyczne", etykieta: ilosc(problemy, "kontener wymaga uwagi", "kontenery wymagają uwagi", "kontenerów wymaga uwagi") } : null,
   };
 }
+const WIDOK_KONTENEROW = {
+  pole: "widok", etykieta: "Układ listy kontenerów",
+  opcje: [
+    { wartosc: "wszystkie", tekst: "Lista", opis: "Wszystkie kontenery w jednej tabeli." },
+    { wartosc: "projekty", tekst: "Według projektów", opis: "Kontenery pogrupowane według projektu Docker Compose, do którego należą. Kontenery bez projektu są na końcu." },
+  ],
+};
+const KOLUMNY_KONTENEROW = [
+  { id: "nazwa", naglowek: "Kontener", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "zdrowie", naglowek: "Kontrola działania", priorytet: 2 },
+  { id: "od", naglowek: "Od kiedy", priorytet: 3 }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 3 }, { id: "obraz", naglowek: "Obraz", priorytet: 4 },
+  { id: "akcja", naglowek: "Działanie", akcja: true },
+];
+function wierszKontenera(c, ctx, bezProjektu) {
+  return {
+    klucz: c.nazwa, klasa: problemKontenera(c) ? (c.zdrowie === "chory" || c.stan === "restartuje" ? "blad" : "problem") : null,
+    komorki: {
+      nazwa: { tresc: [linkWiersza(c.nazwa, adresKontenera(ctx.nazwa, c.nazwa)), bezProjektu ? null : drugaLinia(c.projekt ? "projekt " + c.projekt : null, false, "Projekt (zestaw kontenerów), do którego należy kontener.")] },
+      stan: { tresc: [plakietkaStanuKontenera(c), liczbaLub(c.restarty, 0) > 0 ? h("span", { klasa: "pod-wartoscia", opis: "Ile razy Docker sam uruchomił ten kontener ponownie." }, "ponownych startów: " + c.restarty) : null] },
+      zdrowie: { tresc: plakietkaZdrowia(c) },
+      od: { tresc: wiekOd(c.od), opis: c.od ? "Od " + dataGodzina(c.od) + "." : null },
+      pamiec: bajty(c.pamiec_b),
+      obraz: { tresc: h("span", { klasa: "mono druga-linia" }, tekstLub(c.obraz, "—")), opis: c.obraz ? "Pełna nazwa obrazu: " + c.obraz : null },
+      akcja: przyciskiKontenera(c, ctx),
+    },
+  };
+}
+function grupyProjektowKontenerow(lista) {
+  const zProjektem = new Map();
+  for (const c of lista) {
+    const projekt = typeof c.projekt === "string" && c.projekt ? c.projekt : null;
+    if (!zProjektem.has(projekt)) zProjektem.set(projekt, []);
+    zProjektem.get(projekt).push(c);
+  }
+  return Array.from(zProjektem.entries())
+    .sort(([a], [b]) => (a === null) - (b === null) || String(a).localeCompare(String(b)))
+    .map(([projekt, kontenery]) => ({ projekt, kontenery }));
+}
+function opisGrupyKontenerow(g) {
+  const dziala = g.kontenery.filter((c) => c.stan === "dziala").length;
+  const zatrzymane = g.kontenery.filter((c) => c.stan === "zatrzymany").length;
+  const uwagi = g.kontenery.filter(problemKontenera).length;
+  return [ilosc(g.kontenery.length, "kontener", "kontenery", "kontenerów"), dziala ? ilosc(dziala, "działa", "działają", "działa") : null,
+    zatrzymane ? ilosc(zatrzymane, "zatrzymany", "zatrzymane", "zatrzymanych") : null, uwagi ? ilosc(uwagi, "wymaga uwagi", "wymagają uwagi", "wymaga uwagi") : null].filter(Boolean).join(" · ");
+}
+/* Widok „Według projektów”: każdy projekt Docker Compose w osobnej karcie z własną tabelą; kontenery bez projektu na końcu. */
+function blokiProjektowKontenerow(widoczne, ctx) {
+  return grupyProjektowKontenerow(widoczne).map((g) => {
+    const slug = (g.projekt || "bez-projektu").replace(/[^a-z0-9-]/gi, "-");
+    return blok({
+      klucz: "kontenery-projekt-" + slug, tytul: g.projekt ? "Projekt " + g.projekt : "Kontenery bez projektu", klasaTytulu: "k-tytul-karty", podtytul: opisGrupyKontenerow(g),
+      opis: g.projekt ? "Projekt Docker Compose: zestaw kontenerów uruchamianych razem z jednego pliku konfiguracji." : "Kontenery utworzone poza Docker Compose.",
+    }, h("div", { klucz: "lista|tabela-kontenery-" + slug, "data-lista": "tabela-kontenery-" + slug }, tabela({
+      id: "tabela-kontenery-" + slug, rejestr: "kontenery", etykieta: g.projekt ? "Kontenery projektu " + g.projekt : "Kontenery bez projektu", kolumny: KOLUMNY_KONTENEROW,
+      wiersze: g.kontenery.map((c) => wierszKontenera(c, ctx, true)), pusty: "Brak kontenerów.",
+    })));
+  });
+}
 function trescKontenery(ctx) {
   const k = ctx.st.kontenery;
   const brak = niedostepna(k);
@@ -4282,23 +4357,24 @@ function trescKontenery(ctx) {
   const dziala = wszystkie.filter((c) => c.stan === "dziala").length;
   const zakonczone = wszystkie.filter((c) => c.stan === "zatrzymany").length;
   const problemy = wszystkie.filter(problemKontenera).length;
-  const widoczne = wszystkie
-    .filter((c) => (f.grupa === "problemy" ? problemKontenera(c) : (f.grupa === "dzialajace" ? c.stan === "dziala" : (f.grupa === "zakonczone" ? c.stan === "zatrzymany" : true))))
-    .filter((c) => pasujeDoTekstu(c.nazwa + " " + (c.obraz || ""), f.tekst))
+  const wGrupie = wszystkie.filter((c) => (f.grupa === "problemy" ? problemKontenera(c) : (f.grupa === "dzialajace" ? c.stan === "dziala" : (f.grupa === "zakonczone" ? c.stan === "zatrzymany" : true))));
+  const widoczne = wGrupie
+    .filter((c) => pasujeDoTekstu(c.nazwa + " " + (c.obraz || "") + " " + (c.projekt || ""), f.tekst))
     .sort((a, b) => (problemKontenera(b) ? 1 : 0) - (problemKontenera(a) ? 1 : 0) || String(a.nazwa).localeCompare(String(b.nazwa)));
-  const wiersze = widoczne.map((c) => ({
-    klucz: c.nazwa, klasa: problemKontenera(c) ? (c.zdrowie === "chory" || c.stan === "restartuje" ? "blad" : "problem") : null,
-    komorki: {
-      nazwa: { tresc: [linkWiersza(c.nazwa, adresKontenera(ctx.nazwa, c.nazwa)), drugaLinia(c.projekt ? "projekt " + c.projekt : null, false, "Projekt (zestaw kontenerów), do którego należy kontener.")] },
-      stan: { tresc: [plakietkaStanuKontenera(c), liczbaLub(c.restarty, 0) > 0 ? h("span", { klasa: "pod-wartoscia", opis: "Ile razy Docker sam uruchomił ten kontener ponownie." }, "ponownych startów: " + c.restarty) : null] },
-      zdrowie: { tresc: plakietkaZdrowia(c) },
-      od: { tresc: wiekOd(c.od), opis: c.od ? "Od " + dataGodzina(c.od) + "." : null },
-      pamiec: bajty(c.pamiec_b),
-      obraz: { tresc: h("span", { klasa: "mono druga-linia" }, tekstLub(c.obraz, "—")), opis: c.obraz ? "Pełna nazwa obrazu: " + c.obraz : null },
-      akcja: przyciskiKontenera(c, ctx),
-    },
-  }));
+  const poProjektach = wartoscWymiaru(f, WIDOK_KONTENEROW.pole) === "projekty";
+  const pustyPoFiltrzeTekst = wszystkie.length ? pustyPoFiltrze(klucz, ["tabela-kontenery"], "Żaden kontener nie pasuje do filtra.") : "Na tym serwerze nie ma kontenerów.";
   const listy = ["tabela-kontenery"];
+  const filtryKontenerow = filtry({
+    klucz, listy, etykieta: "Filtr kontenerów", szukaj: "Szukaj kontenera",
+    grupy: [
+      { wartosc: "wszystkie", tekst: "Wszystkie", liczba: wszystkie.length },
+      { wartosc: "problemy", tekst: "Wymagają uwagi", liczba: problemy, opis: "Pokazuje kontenery, które nie przechodzą kontroli działania, ciągle uruchamiają się od nowa albo zatrzymały się z błędem." },
+      { wartosc: "dzialajace", tekst: "Działające", liczba: dziala },
+      { wartosc: "zakonczone", tekst: "Zakończone", liczba: zakonczone },
+    ],
+    wymiary: [WIDOK_KONTENEROW],
+  });
+  const projekty = poProjektach && widoczne.length ? blokiProjektowKontenerow(widoczne, ctx) : null;
   return {
     statystyki: [
       { etykieta: "Działa", wartosc: String(dziala), opis: OPISY.stany.kontener.dziala },
@@ -4306,25 +4382,12 @@ function trescKontenery(ctx) {
       { etykieta: "Wymagają uwagi", wartosc: String(problemy), plakietka: problemy ? plakietka("krytyczne", "Do sprawdzenia") : null },
       { etykieta: "Bez kontroli działania", wartosc: String(wszystkie.filter((c) => c.stan === "dziala" && !c.zdrowie).length), opis: OPISY.stany.zdrowie.brak },
     ],
-    tresc: [notatkaNapraw(ctx), blok({ klucz: "kontenery" },
-      filtry({
-        klucz, listy, etykieta: "Filtr kontenerów", szukaj: "Szukaj kontenera",
-        grupy: [
-          { wartosc: "wszystkie", tekst: "Wszystkie", liczba: wszystkie.length },
-          { wartosc: "problemy", tekst: "Wymagają uwagi", liczba: problemy, opis: "Pokazuje kontenery, które nie przechodzą kontroli działania, ciągle uruchamiają się od nowa albo zatrzymały się z błędem." },
-          { wartosc: "dzialajace", tekst: "Działające", liczba: dziala },
-          { wartosc: "zakonczone", tekst: "Zakończone", liczba: zakonczone },
-        ],
-      }),
-      h("div", { klucz: "lista|tabela-kontenery", "data-lista": "tabela-kontenery" }, tabelaStopniowa({
-        id: "tabela-kontenery", rejestr: "kontenery", etykieta: "Kontenery Docker", start: 15, krok: 25,
-        kolumny: [
-          { id: "nazwa", naglowek: "Kontener", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "zdrowie", naglowek: "Kontrola działania", priorytet: 2 },
-          { id: "od", naglowek: "Od kiedy", priorytet: 3 }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 3 }, { id: "obraz", naglowek: "Obraz", priorytet: 4 },
-          { id: "akcja", naglowek: "Działanie", akcja: true },
-        ],
-        wiersze, pusty: wszystkie.length ? pustyPoFiltrze(klucz, listy, "Żaden kontener nie pasuje do filtra.") : "Na tym serwerze nie ma kontenerów.",
-      })))],
+    tresc: [notatkaNapraw(ctx), blok({ klucz: "kontenery" }, filtryKontenerow,
+      projekty ? null : h("div", { klucz: "lista|tabela-kontenery", "data-lista": "tabela-kontenery" }, tabelaStopniowa({
+        id: "tabela-kontenery", rejestr: "kontenery", etykieta: "Kontenery Docker", start: 15, krok: 25, kolumny: KOLUMNY_KONTENEROW,
+        wiersze: widoczne.map((c) => wierszKontenera(c, ctx, false)), pusty: pustyPoFiltrzeTekst,
+      }))),
+    ...(projekty || []), blokMontowanKontenerow(ctx, new Set(wGrupie.map((c) => c.nazwa)), f.tekst)],
   };
 }
 
@@ -4601,12 +4664,33 @@ function przyciskMaszyny(strefa, x, ctx, opcje) {
       opis: x.stan === "zatrzymana" ? "Maszyna jest już zatrzymana, więc nie ma czego zatrzymywać." : tekstLub(x.powod_podejrzenia, "Tej maszyny nie da się zatrzymać z tej strony: nie ma sesji, którą można zakończyć."),
     }, "Nic do zatrzymania");
   }
-  return przyciskAkcji({
-    klucz: "maszyny|" + strefa.strefa + ":" + x.gniazdo + "|akcja" + (o.duzy ? "|duzy" : ""), tekst: "Zatrzymaj maszynę", maly: !o.duzy, wSiatce: !o.duzy,
+  const przyrostek = o.duzy ? "|duzy" : "";
+  const zatrzymaj = przyciskAkcji({
+    klucz: "maszyny|" + strefa.strefa + ":" + x.gniazdo + "|akcja" + przyrostek, tekst: "Zatrzymaj maszynę", maly: !o.duzy, wSiatce: !o.duzy,
     wariant: o.duzy ? "przycisk-niebezpieczny" : "przycisk-obrys", dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
     etykietaDostepna: "Zatrzymaj maszynę " + strefa.strefa + ", gniazdo " + x.gniazdo,
     opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : opisZatrzymaniaMaszyny(strefa, x),
-    dziala: () => otworzOknoAkcji(kontekstZatrzymajMaszyne(strefa, x, ctx.nazwa)),
+    dziala: () => zatrzymajMaszyne(strefa, x, ctx.nazwa),
+  });
+  if (!x.mozna_pobrac_wyniki) return zatrzymaj;
+  const wyniki = przyciskAkcji({
+    klucz: "maszyny|" + strefa.strefa + ":" + x.gniazdo + "|wyniki" + przyrostek, tekst: "Pobierz wyniki", maly: !o.duzy, wSiatce: !o.duzy, wariant: "przycisk-obrys",
+    dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: "Pobierz wyniki z maszyny " + strefa.strefa + ", gniazdo " + x.gniazdo,
+    opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.pobierzWynikiMaszyny,
+    dziala: () => otworzOknoWynikow(strefa, x, ctx.nazwa, false),
+  });
+  return h("span", { klasa: "grupa-akcji", klucz: "maszyny|" + strefa.strefa + ":" + x.gniazdo + "|grupa" + przyrostek }, wyniki, zatrzymaj);
+}
+function przyciskUruchomMaszyne(strefa, ctx) {
+  if (strefa.akcje === undefined) return null;
+  if (!tablica(strefa.akcje).includes("uruchom-maszyne")) {
+    const powod = liczbaLub(strefa.wolne_gniazda, 0) > 0 ? "W tej strefie działa już maszyna uruchomiona z tej strony." : "Wszystkie gniazda tej strefy są zajęte.";
+    return h("span", { klasa: "przyciszone", klucz: "maszyny|" + strefa.strefa + "|brak-startu", opis: powod }, "Nie można teraz uruchomić maszyny");
+  }
+  return przyciskAkcji({
+    klucz: "maszyny|" + strefa.strefa + "|uruchom", tekst: "Uruchom maszynę", maly: false, wariant: "przycisk-obrys", dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
+    etykietaDostepna: "Uruchom maszynę w strefie " + strefa.strefa, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.uruchomMaszyne,
+    dziala: () => otworzOknoAkcji(kontekstUruchomMaszyne(strefa, ctx.nazwa)),
   });
 }
 function ocenaObszaruMaszyny(ctx) {
@@ -4650,7 +4734,7 @@ function trescMaszyny(ctx) {
         },
       };
     });
-    return blok({ klucz: "strefa-" + strefa.strefa, tytul: "Strefa " + strefa.strefa, klasaTytulu: "k-tytul-karty", opis: OPISY.maszynyStrefa.strefa,
+    return blok({ klucz: "strefa-" + strefa.strefa, tytul: "Strefa " + strefa.strefa, klasaTytulu: "k-tytul-karty", opis: OPISY.maszynyStrefa.strefa, akcja: przyciskUruchomMaszyne(strefa, ctx),
       podtytul: ilosc(liczbaLub(strefa.gniazda, 0), "gniazdo", "gniazda", "gniazd") + " · " + (Number.isFinite(strefa.wolne_gb) ? liczba(strefa.wolne_gb, 1) + " GB wolnego miejsca" : "wolne miejsce nieznane") + " · w kolejce: " + liczbaLub(strefa.kolejka, 0) },
       sciezkaPoprawna(strefa.katalog) ? faktySzczegolow([["Katalog strefy", elementSciezki(ctx.nazwa, strefa.katalog, { etykieta: "katalog strefy " + strefa.strefa, klucz: "strefa-" + strefa.strefa }), OPISY.maszynyStrefa.katalog]]) : null,
       tabela({
@@ -6415,6 +6499,7 @@ const NAZWY_AKCJI = {
   "asystent-polecenie": "Polecenie asystenta", "asystent-program": "Program uruchomiony przez asystenta", "asystent-zapis": "Zapis pliku przez asystenta",
   "asystent-ustawienia": "Zmiana ustawień asystenta", "asystent-rozmowa-usun": "Usunięcie rozmowy z asystentem", "asystent-rozmowy-usun": "Usunięcie wszystkich rozmów z asystentem",
   "asystent-instrukcja": "Zmiana instrukcji asystenta", "asystent-instrukcja-przywroc": "Przywrócenie instrukcji asystenta",
+  "usun-kontener": "Usunięcie kontenera", "uruchom-maszyne": "Uruchomienie maszyny", "pobierz-wyniki-maszyny": "Pobranie wyników z maszyny",
 };
 const NAPRAWY_SERWERA = [
   { akcja: "zwolnij-pamiec-podreczna", tytul: "Zwolnij pamięć podręczną", ryzyko: "niskie", opis: "Opróżnia pamięć podręczną plików. Programy nie są przerywane i nic nie ginie. Zwykle nie jest to potrzebne, bo system oddaje tę pamięć sam.", cofniecie: "Nie ma czego cofać: pamięć podręczna sama odbuduje się podczas pracy." },
@@ -6439,6 +6524,7 @@ const OBSZARY_AKCJI = {
   "utworz-konto": "konta", "zablokuj-konto": "konta", "odblokuj-konto": "konta", "dodaj-konto-do-grupy": "konta", "usun-konto-z-grupy": "konta",
   "dodaj-regule-zapory": "zapora", "usun-regule-zapory": "zapora", "przeladuj-caddy": "witryny", "zatrzymaj-maszyne": "maszyny",
   "usun-sesje-claude": "sesje", "zakoncz-sesje-claude": "sesje", "kopie-punkt-montuj": "kopie", "kopie-punkt-odmontuj": "kopie", "kosz-usun": "kosz", "kosz-przywroc": "kosz",
+  "usun-kontener": "kontenery", "uruchom-maszyne": "maszyny", "pobierz-wyniki-maszyny": "maszyny",
 };
 Object.assign(OPISY, {
   historiaNapraw: {
@@ -6502,7 +6588,7 @@ function opisCelu(cel) {
   if (cel.grupa !== undefined && cel.konto !== undefined) return "konto " + cel.konto + ", grupa " + cel.grupa;
   if (cel.grupa !== undefined) return "grupa " + cel.grupa;
   if (cel.wpis !== undefined) return String(cel.do || cel.zrodlo || cel.wpis);
-  if (cel.strefa !== undefined) return "maszyna " + cel.strefa + ", gniazdo " + cel.gniazdo;
+  if (cel.strefa !== undefined) return cel.gniazdo === undefined || cel.gniazdo === null ? "strefa " + cel.strefa : "maszyna " + cel.strefa + ", gniazdo " + cel.gniazdo;
   if (cel.kontener !== undefined) return "kontener " + cel.kontener;
   if (cel.regula !== undefined) return String(cel.regula).split(" | ")[0];
   if (cel.port !== undefined) return "port " + cel.port + (cel.protokol && cel.protokol !== "dowolny" ? "/" + cel.protokol : "");
@@ -6543,7 +6629,7 @@ function przejsciaNaprawy(w) {
     return [AKCJE_ZADAN_HISTORII.includes(akcja) ? { tekst: "Pokaż zadanie", adres: adresZadania(n, cel.jednostka) } : { tekst: "Pokaż usługę", adres: adresUslugi(n, cel.jednostka) }];
   }
   if (typeof cel.kontener === "string" && cel.kontener) return [{ tekst: "Pokaż kontener", adres: adresKontenera(n, cel.kontener) }];
-  if (cel.strefa !== undefined && cel.gniazdo !== undefined) return [{ tekst: "Pokaż maszynę", adres: adresMaszyny(n, cel.strefa, cel.gniazdo) }];
+  if (cel.strefa !== undefined && Number.isInteger(cel.gniazdo)) return [{ tekst: "Pokaż maszynę", adres: adresMaszyny(n, cel.strefa, cel.gniazdo) }];
   if (typeof cel.terminal === "string") return [{ tekst: "Otwórz terminal", adres: adresTerminala(n) }];
   if (AKCJE_SERWERA_HISTORII.includes(akcja)) return [{ tekst: "Pokaż serwer", adres: adresSerwera(n) }];
   if (akcja.startsWith("pliki-")) {
@@ -6799,6 +6885,8 @@ function pobierzObszarZarzadzania(t, wymus) {
   if (!t || !app.sesja || app.tryb !== "na-zywo" || !app.adres) return;
   if (t.widok === "kontener") {
     if (dziennikKontenera(t.serwer, t.id).w.pobrano === 0) pobierzDziennikKontenera(t.serwer, t.id);
+    const montowania = wpisZarzadzania(t.serwer + "|kontenery-montowania");
+    if (montowania.pobrano === 0 && !montowania.trwa) pobierzMontowania(t.serwer);
     return;
   }
   if (t.widok !== "obszar") return;
@@ -7316,12 +7404,21 @@ const DZIALANIA_KONTENEROW = {
   "uruchom-kontener": { tekst: "Uruchom", etykieta: "Uruchom kontener ", opisRef: "uruchomKontener" },
   "zatrzymaj-kontener": { tekst: "Zatrzymaj", etykieta: "Zatrzymaj kontener ", opisRef: "zatrzymajKontener" },
   "restartuj-kontener": { tekst: "Uruchom ponownie", etykieta: "Uruchom ponownie kontener ", opisRef: "restartujKontener" },
+  "usun-kontener": { tekst: "Usuń", etykieta: "Usuń kontener ", opisRef: "usunKontener", niebezpieczne: true },
 };
-Object.assign(OPISY.kolumny.kontenery, { akcja: "Uruchomienie, zatrzymanie albo restart kontenera. Każda zmiana wymaga potwierdzenia." });
+Object.assign(OPISY.kolumny.kontenery, {
+  akcja: "Uruchomienie, zatrzymanie, restart albo usunięcie zatrzymanego kontenera. Każda zmiana wymaga potwierdzenia.",
+  montowanieKontener: "Kontener, do którego podłączony jest wolumin albo katalog serwera.",
+  montowaniePodlaczone: "Wolumin Docker albo katalog serwera podłączony do kontenera. Ścieżkę możesz otworzyć w eksploratorze.",
+  montowanieMiejsce: "Gdzie podłączony wolumin albo katalog widzi program w kontenerze.",
+  montowanieZapis: "Czy program w kontenerze może zapisywać w tym woluminie albo katalogu.",
+});
 Object.assign(OPISY.zarzadzanie.przyciski, {
   uruchomKontener: "Uruchamia zatrzymany kontener z tą samą konfiguracją. Wymaga potwierdzenia.",
   zatrzymajKontener: "Prosi program w kontenerze o zakończenie i po 10 sekundach wymusza koniec. Kontener nie wstanie sam, dopóki go nie uruchomisz. Wymaga potwierdzenia i wpisania nazwy kontenera. Kontenerów chronionych (bazy danych, poczta, brama) nie można zatrzymać z tej strony.",
   restartujKontener: "Zatrzymuje kontener i uruchamia go od nowa. Połączenia z nim na chwilę się przerwą. Wymaga potwierdzenia, a przy kontenerze chronionym także wpisania jego nazwy.",
+  usunKontener: "Usuwa zatrzymany kontener z Dockera razem z plikami zapisanymi wewnątrz niego. Wolumeny i podłączone katalogi zostają na dysku. Wymaga potwierdzenia i wpisania nazwy kontenera. Działającego ani chronionego kontenera nie można usunąć z tej strony.",
+  odswiezMontowania: "Pobiera od Dockera listę woluminów i katalogów podłączonych do kontenerów jeszcze raz. Niczego nie zmienia.",
   pobierzDziennikKontenera: "Pobiera końcowe wiersze dziennika kontenera od Dockera. Hasła i tokeny są zasłonięte. Niczego nie zmienia.",
 });
 Object.assign(OPISY.zarzadzanie.pola, {
@@ -7341,19 +7438,100 @@ Object.assign(KONTEKSTY_ZARZADZANIA, {
     tytul: "Uruchomić kontener ponownie?", przycisk: "Uruchom ponownie", ryzyko: { poziom: "srednie", powod: "Restart na chwilę przerywa pracę usługi w kontenerze." },
     cofniecie: "Kontener wraca do pracy sam po restarcie; przepada tylko to, co trzymał w pamięci.", coSieStanie: ["Kontener zostanie zatrzymany i uruchomiony od nowa."],
   },
+  "usun-kontener": {
+    tytul: "Usunąć zatrzymany kontener?", przycisk: "Usuń kontener", ryzyko: { poziom: "srednie", powod: "Usuniętego kontenera nie ma jak uruchomić, a pliki zapisane tylko w nim przepadają." },
+    cofniecie: "Kontener można utworzyć od nowa z jego obrazu, ale pliki zapisane wewnątrz niego przepadają. Wolumeny zostają.", coSieStanie: ["Kontener zniknie z Dockera razem z plikami zapisanymi wewnątrz niego.", "Wolumeny i podłączone katalogi zostają na dysku."],
+  },
 });
+ODCZYTY_OBSZAROW.kontenery = "kontenery-montowania";
+const RODZAJE_MONTOWAN_KONTENEROW = { wolumin: "Wolumin", katalog: "Katalog serwera", pamiec: "Pamięć", inne: "Inne" };
+const WZORZEC_NAZWY_ANONIMOWEGO_WOLUMINU = /^[0-9a-f]{64}$/;
+function montowaniaKontenerow(serwer) {
+  const d = wpisZarzadzania(serwer + "|kontenery-montowania").dane;
+  return d && Array.isArray(d.kontenery) ? d.kontenery.filter((x) => x && typeof x.nazwa === "string" && Array.isArray(x.montowania)) : null;
+}
+function pobierzMontowania(serwer) {
+  return pobierzOdczytZarzadzania(serwer, "kontenery-montowania", {}, serwer + "|kontenery-montowania");
+}
+function opisMontowania(m) {
+  if (m.rodzaj === "wolumin") return m.nazwa && !WZORZEC_NAZWY_ANONIMOWEGO_WOLUMINU.test(m.nazwa) ? "Wolumin „" + m.nazwa + "”" : "Wolumin anonimowy";
+  if (m.rodzaj === "katalog" && m.plik === true) return "Plik serwera";
+  return RODZAJE_MONTOWAN_KONTENEROW[m.rodzaj] || RODZAJE_MONTOWAN_KONTENEROW.inne;
+}
+function podlaczonyZasob(serwer, m, kluczKontenera) {
+  const sciezka = sciezkaPoprawna(m.zrodlo)
+    ? elementSciezki(serwer, m.zrodlo, { zwarty: true, rodzaj: m.plik === true ? "plik" : "katalog", etykieta: (m.rodzaj === "wolumin" ? "wolumin " : (m.plik === true ? "plik " : "katalog ")) + kluczKontenera, klucz: "montowanie|" + kluczKontenera + "|" + m.cel })
+    : null;
+  return [h("span", { klasa: "nazwa-wiersza" }, opisMontowania(m)), sciezka || (m.rodzaj === "pamiec" ? drugaLinia("tylko w pamięci, znika razem z kontenerem", false) : null)];
+}
+function wierszeMontowanKontenerow(serwer, dane, nazwy, tekst) {
+  return dane.filter((x) => nazwy.has(x.nazwa)).flatMap((x) => x.montowania
+    .filter((m) => pasujeDoTekstu([x.nazwa, m.nazwa, m.zrodlo, m.cel].filter(Boolean).join(" "), tekst))
+    .map((m, i) => ({
+      klucz: x.nazwa + "|" + i,
+      komorki: {
+        kontener: { tresc: linkWiersza(x.nazwa, adresKontenera(serwer, x.nazwa)) },
+        podlaczone: { tresc: podlaczonyZasob(serwer, m, x.nazwa) },
+        miejsce: { tresc: h("span", { klasa: "mono druga-linia" }, m.cel) },
+        zapis: m.zapis ? "odczyt i zapis" : "tylko odczyt",
+      },
+    })));
+}
+/* Woluminy i katalogi serwera podłączone do kontenerów z wybranej grupy filtra; szukany tekst dopasowuje kontener, ścieżkę i miejsce w kontenerze.
+   Dane pobierane osobnym odczytem, bo stan serwera ich nie niesie. */
+function blokMontowanKontenerow(ctx, nazwy, tekst) {
+  const { w, wstep } = wstepZarzadzania(ctx, "kontenery-montowania", {
+    bezPolaczenia: "Woluminy i katalogi kontenerów są dostępne, gdy strona ma połączenie z usługą diagnostyki.",
+    ladowanie: "Pobieram woluminy i katalogi kontenerów…", ponow: () => pobierzMontowania(ctx.nazwa),
+  });
+  const dane = montowaniaKontenerow(ctx.nazwa);
+  const wiersze = dane ? wierszeMontowanKontenerow(ctx.nazwa, dane, nazwy, tekst) : [];
+  return blok({
+    klucz: "kontenery-montowania", tytul: "Woluminy i katalogi kontenerów", klasaTytulu: "k-tytul-karty",
+    podtytul: "Co jest podłączone do kontenerów z listy powyżej. Ścieżkę woluminu albo katalogu otworzysz w eksploratorze.",
+    akcja: dane ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "kontenery|montowania|odswiez", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezMontowania, onclick: () => pobierzMontowania(ctx.nazwa) }, w.trwa ? "Pobieram…" : "Odśwież") : null,
+  }, wstep, dane ? h("div", { klucz: "lista|tabela-montowania", "data-lista": "tabela-montowania" }, tabelaStopniowa({
+    id: "tabela-montowania", rejestr: "kontenery", etykieta: "Woluminy i katalogi kontenerów", start: 10, krok: 20,
+    kolumny: [
+      { id: "kontener", naglowek: "Kontener", glowna: true, opisRef: "kolumny.kontenery.montowanieKontener" }, { id: "podlaczone", naglowek: "Podłączone", opisRef: "kolumny.kontenery.montowaniePodlaczone" },
+      { id: "miejsce", naglowek: "W kontenerze", priorytet: 2, opisRef: "kolumny.kontenery.montowanieMiejsce" }, { id: "zapis", naglowek: "Zapis", priorytet: 3, opisRef: "kolumny.kontenery.montowanieZapis" },
+    ],
+    wiersze, pusty: nazwy.size && !tekst ? "Żaden z tych kontenerów nie ma woluminów ani podłączonych katalogów." : "Żaden wolumin ani katalog nie pasuje do filtra.",
+  })) : null);
+}
+function sekcjaMontowanKontenera(ctx, c) {
+  const { w, wstep } = wstepZarzadzania(ctx, "kontenery-montowania", {
+    bezPolaczenia: "Woluminy i katalogi kontenera są dostępne, gdy strona ma połączenie z usługą diagnostyki.",
+    ladowanie: "Pobieram woluminy i katalogi kontenera…", ponow: () => pobierzMontowania(ctx.nazwa),
+  });
+  const dane = montowaniaKontenerow(ctx.nazwa);
+  const wpis = dane ? dane.find((x) => x.nazwa === c.nazwa) : null;
+  const montowania = wpis ? wpis.montowania.filter((m) => m && typeof m === "object") : [];
+  let tresc = null;
+  if (dane && !wpis) tresc = h("p", { klasa: "przyciszone", klucz: "kontener|montowania|brak-danych" }, "Docker nie podał jeszcze woluminów tego kontenera. Odśwież dane.");
+  else if (dane && !montowania.length) tresc = h("p", { klasa: "przyciszone", klucz: "kontener|montowania|pusty" }, "Kontener nie ma woluminów ani podłączonych katalogów.");
+  else if (dane) {
+    tresc = h("ul", { klasa: "kontener-montowania", klucz: "kontener|montowania|lista" }, montowania.map((m, i) => h("li", { klasa: "kontener-montowanie", klucz: "kontener|montowanie|" + i },
+      h("p", { klasa: "kontener-montowanie-opis" }, h("strong", null, opisMontowania(m)), " w kontenerze jako ", h("span", { klasa: "mono" }, m.cel), " · ", m.zapis ? "odczyt i zapis" : "tylko odczyt"),
+      podlaczonyZasob(ctx.nazwa, m, c.nazwa).slice(1))));
+  }
+  return sekcjaSzczegolow("montowania-kontenera", "Woluminy i katalogi", wstep, tresc,
+    dane ? h("p", { klucz: "kontener|montowania|odswiez" }, h("button", {
+      type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezMontowania, onclick: () => pobierzMontowania(ctx.nazwa),
+    }, w.trwa ? "Pobieram…" : "Odśwież")) : null);
+}
 function dostepneDzialaniaKontenera(c) {
   if (c.chroniony && (c.stan === "dziala" || c.stan === "restartuje")) return ["restartuj-kontener"];
   if (c.stan === "dziala") return ["restartuj-kontener", "zatrzymaj-kontener"];
   if (c.stan === "restartuje") return ["zatrzymaj-kontener"];
-  if (c.stan === "zatrzymany") return ["uruchom-kontener"];
+  if (c.stan === "zatrzymany") return c.chroniony ? ["uruchom-kontener"] : ["uruchom-kontener", "usun-kontener"];
   return [];
 }
 function przyciskKontenera(c, akcja, ctx, opcje) {
   const o = opcje || {};
   const d = DZIALANIA_KONTENEROW[akcja];
   return przyciskAkcji({
-    klucz: "kontenery|" + c.nazwa + "|" + akcja + (o.duzy ? "|duzy" : ""), tekst: d.tekst, maly: !o.duzy, wSiatce: !o.duzy, wariant: o.duzy ? "przycisk-obrys" : null,
+    klucz: "kontenery|" + c.nazwa + "|" + akcja + (o.duzy ? "|duzy" : ""), tekst: d.tekst, maly: !o.duzy, wSiatce: !o.duzy, wariant: o.duzy ? (d.niebezpieczne ? "przycisk-niebezpieczny" : "przycisk-obrys") : null,
     dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: d.etykieta + c.nazwa + " na serwerze " + ctx.nazwa,
     opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski[d.opisRef],
     dziala: () => otworzOknoAkcji(kontekstZarzadzania(akcja, ctx.nazwa, { kontener: c.nazwa }, "Kontenery", [["Serwer", ctx.nazwa], ["Kontener", c.nazwa], ["Obraz", tekstLub(c.obraz, "—")]])),
@@ -7368,11 +7546,17 @@ function panelKontenera(c, ctx) {
   const akcje = dostepneDzialaniaKontenera(c);
   if (!akcje.length) return { blokada: "Kontener jest wstrzymany albo w nietypowym stanie, więc ta strona nie oferuje na nim działań.", zamiast: "Wznowienie wstrzymanego kontenera wykonuje się w terminalu serwera." };
   const dziala = c.stan === "dziala";
+  const chronionyZatrzymany = !!c.chroniony && c.stan === "zatrzymany";
   const chroniony = !!c.chroniony && (dziala || c.stan === "restartuje");
+  const mozeUsunac = akcje.includes("usun-kontener");
   return {
-    zdanie: chroniony ? "To kontener chroniony (baza danych, poczta albo brama): można go tylko uruchomić ponownie, po wpisaniu jego nazwy." : (dziala ? "Możesz zatrzymać ten kontener albo uruchomić go ponownie." : "Możesz uruchomić ten kontener."),
-    ryzyko: chroniony ? { poziom: "wysokie", powod: "Inne usługi korzystają z tego kontenera i na czas restartu stracą połączenie." } : dziala ? { poziom: "srednie", powod: "Zatrzymanie albo restart przerywa pracę usługi w kontenerze; inne kontenery tego samego projektu mogą od niego zależeć." } : { poziom: "niskie", powod: "Uruchamia kontener zatrzymany wcześniej." },
-    cofniecie: dziala ? "Kontener można uruchomić z powrotem tym samym przyciskiem; dane w wolumenach zostają." : "Kontener można zatrzymać z powrotem tym samym przyciskiem.",
+    zdanie: chroniony ? "To kontener chroniony (baza danych, poczta albo brama): można go tylko uruchomić ponownie, po wpisaniu jego nazwy."
+      : (dziala ? "Możesz zatrzymać ten kontener albo uruchomić go ponownie."
+        : (mozeUsunac ? "Możesz uruchomić ten kontener albo usunąć go na dobre." : (chronionyZatrzymany ? "To kontener chroniony (baza danych, poczta albo brama): można go tylko uruchomić, nie można go usunąć z tej strony." : "Możesz uruchomić ten kontener."))),
+    ryzyko: chroniony ? { poziom: "wysokie", powod: "Inne usługi korzystają z tego kontenera i na czas restartu stracą połączenie." } : dziala ? { poziom: "srednie", powod: "Zatrzymanie albo restart przerywa pracę usługi w kontenerze; inne kontenery tego samego projektu mogą od niego zależeć." }
+      : (mozeUsunac ? { poziom: "srednie", powod: "Uruchomienie jest bezpieczne, ale usunięcie kasuje kontener razem z plikami zapisanymi tylko w nim." } : { poziom: "niskie", powod: "Uruchamia kontener zatrzymany wcześniej." }),
+    cofniecie: dziala ? "Kontener można uruchomić z powrotem tym samym przyciskiem; dane w wolumenach zostają."
+      : (mozeUsunac ? "Uruchomienie można cofnąć zatrzymaniem. Usunięcia nie da się cofnąć: kontener trzeba utworzyć od nowa z obrazu, a pliki zapisane tylko w nim przepadają." : "Kontener można zatrzymać z powrotem tym samym przyciskiem."),
     przyciski: akcje.map((a) => przyciskKontenera(c, a, ctx, { duzy: true })), blokadaNapraw: ctx.blokada,
   };
 }
@@ -8734,11 +8918,40 @@ function widokKontener(t) {
       c.restart_polityka ? sekcjaSzczegolow("polityka", "Ponowne uruchamianie", h("p", null, { no: "Docker nie uruchamia tego kontenera ponownie sam.", always: "Docker zawsze uruchamia ten kontener ponownie, także po restarcie serwera.", "unless-stopped": "Docker uruchamia ten kontener ponownie, chyba że ktoś zatrzymał go ręcznie.", "on-failure": "Docker uruchamia ten kontener ponownie tylko po zakończeniu z błędem." }[c.restart_polityka] || "Ustawienie: " + c.restart_polityka)) : null,
       c.blad || c.oom ? sekcjaSzczegolow("blad", "Ostatni błąd", c.oom ? h("p", null, "System zamknął program kontenera z braku pamięci.") : null, c.blad ? h("pre", { klasa: "blok-polecenia" }, c.blad) : null) : null,
       procesy.length ? sekcjaSzczegolow("procesy-kontenera", "Procesy kontenera", h("ul", { klasa: "powiazane" }, procesy.map((p) => h("li", { klucz: "pk|" + p.pid }, h("a", { href: adresProcesu(t.serwer, p) }, tekstLub(p.nazwa, "proces") + " (PID " + p.pid + ")", h("span", { klasa: "k-maly" }, bajty(p.pamiec_b) || "—")))))) : null,
+      sekcjaMontowanKontenera(ctx, c),
       sekcjaDziennikaKontenera(ctx, c),
     ],
     powiazane: [grupa ? { tekst: "Grupa pamięci kontenera", adres: adresGrupy(t.serwer, grupa) } : null, glowny ? { tekst: "Główny proces: " + glowny.nazwa, adres: adresProcesu(t.serwer, glowny) } : null,
       { tekst: "Wszystkie kontenery", adres: adresObszaru(t.serwer, "kontenery") }, ...alarmyElementu(t.serwer, ctx.st, (a) => a.obszar === "kontener" && a.cel === c.nazwa)],
   });
+}
+
+function panelMaszyny(strefa, x, ctx) {
+  if (tablica(x.akcje).includes("zatrzymaj-maszyne")) {
+    return panelAkcji({
+      zdanie: x.mozna_pobrac_wyniki ? "Możesz pobrać wyniki pracy z maszyny albo ją zatrzymać. Zatrzymanie kończy sesję, a wszystko, co w maszynie zostało, znika."
+        : "Możesz wymusić zatrzymanie maszyny. Jej sesja i wszystko, co w niej zostało, zniknie.",
+      ryzyko: ryzykoMaszyny(x), cofniecie: "Nie. Zawartości zatrzymanej maszyny nie da się odzyskać.", przycisk: przyciskMaszyny(strefa, x, ctx, { duzy: true }), blokadaNapraw: ctx.blokada,
+    });
+  }
+  if (x.stan === "zatrzymana" && tablica(strefa.akcje).includes("uruchom-maszyne")) {
+    return panelAkcji({
+      zdanie: "Ta maszyna jest zatrzymana. Możesz uruchomić w tej strefie nową, czystą maszynę: zajmie pierwsze wolne gniazdo.",
+      ryzyko: { poziom: "srednie", powod: "Maszyna zajmuje zasoby serwera i gniazdo, z którego mogłyby korzystać inne zadania." },
+      cofniecie: "Tak: przycisk „Zatrzymaj maszynę” kończy sesję i zwalnia gniazdo. Pliki utworzone w maszynie przepadają.", przycisk: przyciskUruchomMaszyne(strefa, ctx), blokadaNapraw: ctx.blokada,
+    });
+  }
+  return panelAkcji({
+    blokada: x.stan === "zatrzymana" ? "Maszyna jest już zatrzymana, więc nie ma czego zatrzymywać." : "Tej maszyny nie da się zatrzymać z tej strony: nie ma sesji, którą można zakończyć.",
+    zamiast: x.stan === "zatrzymana" ? null : "Maszynę działającą bez sesji wyłącza ponowne uruchomienie usługi danaco-srodowiska.",
+  });
+}
+function sekcjaPracyWMaszynie(nazwaStrefy, x) {
+  const polecenie = { windows: "ssh", android: "shell", linux: "shell" }[nazwaStrefy] || "stan";
+  return sekcjaSzczegolow("praca-w-maszynie", "Praca w maszynie",
+    h("p", null, "Tę maszynę uruchomiono z tej strony, więc jej sesja należy do usługi diagnostyki. Pracę w niej prowadzisz z terminala serwera, podając identyfikator zadania tej sesji:"),
+    h("pre", { klasa: "blok-polecenia", klucz: "maszyna|polecenie" }, "sudo danaco-srodowisko --zadanie " + tekstLub(x.sesja, "danaco-diagnostic") + " " + nazwaStrefy + " " + polecenie + " 'polecenie'"),
+    h("p", { klasa: "k-maly" }, "Wyniki pracy pobierzesz przyciskiem „Pobierz wyniki” albo poleceniem danaco-srodowisko --zadanie " + tekstLub(x.sesja, "danaco-diagnostic") + " " + nazwaStrefy + " pobierz <ścieżki> --do <katalog>."));
 }
 
 function widokMaszyna(t) {
@@ -8763,11 +8976,10 @@ function widokMaszyna(t) {
       ["Uruchomił", tekstLub(x.wlasciciel, null)], ["Rola", tekstLub(x.rola, null)], ["Od kiedy", x.od ? dataGodzina(x.od) : null],
       ["Trwa", Number.isFinite(x.trwa_s) ? wiek(x.trwa_s) : null], ["Bezczynna", Number.isFinite(x.bezczynna_s) ? wiek(x.bezczynna_s) : null],
     ]),
-    akcja: z ? null : (tablica(x.akcje).includes("zatrzymaj-maszyne")
-      ? panelAkcji({ zdanie: "Możesz wymusić zatrzymanie maszyny. Jej sesja i wszystko, co w niej zostało, zniknie.", ryzyko: ryzykoMaszyny(x), cofniecie: "Nie. Zawartości zatrzymanej maszyny nie da się odzyskać.", przycisk: przyciskMaszyny(s0, x, ctx, { duzy: true }), blokadaNapraw: ctx.blokada })
-      : panelAkcji({ blokada: x.stan === "zatrzymana" ? "Maszyna jest już zatrzymana, więc nie ma czego zatrzymywać." : "Tej maszyny nie da się zatrzymać z tej strony: nie ma sesji, którą można zakończyć.", zamiast: x.stan === "zatrzymana" ? null : "Maszynę działającą bez sesji wyłącza ponowne uruchomienie usługi danaco-srodowiska." })),
+    akcja: z ? null : panelMaszyny(s0, x, ctx),
     sekcje: [
       x.powod_podejrzenia ? sekcjaSzczegolow("zawieszenie", "Dlaczego podejrzewamy zawieszenie", h("p", null, x.powod_podejrzenia)) : null,
+      x.uruchomiona_stad ? sekcjaPracyWMaszynie(nazwaStrefy, x) : null,
       strefa ? sekcjaSzczegolow("strefa", "Strefa " + nazwaStrefy, faktySzczegolow([["Gniazda", liczba(strefa.gniazda, 0), OPISY.maszynyStrefa.gniazda], ["Wolne miejsce", Number.isFinite(strefa.wolne_gb) ? liczba(strefa.wolne_gb, 1) + " GB" : null, OPISY.maszynyStrefa.wolne], ["W kolejce", liczba(strefa.kolejka, 0), OPISY.maszynyStrefa.kolejka],
         ["Katalog strefy", sciezkaPoprawna(strefa.katalog) ? elementSciezki(t.serwer, strefa.katalog, { etykieta: "katalog strefy " + nazwaStrefy, klucz: "maszyna-strefa" }) : null, OPISY.maszynyStrefa.katalog]])) : null,
     ],
@@ -15059,6 +15271,137 @@ function kontekstZatrzymajMaszyne(strefa, x, serwer) {
     ostrzezenia,
   };
 }
+/* ---------- Maszyny wirtualne: start w strefie i pobranie wyników przed zatrzymaniem ---------- */
+
+const MAKS_SCIEZEK_WYNIKOW = 20;
+const LIMIT_POBIERANIA_WYNIKOW_MS = 3700000;
+const oknoWynikowMaszyny = id("okno-wynikow-maszyny");
+let wynikiMaszyny = null;
+Object.assign(OPISY.zarzadzanie.przyciski, {
+  uruchomMaszyne: "Uruchamia w tej strefie nową, czystą maszynę w pierwszym wolnym gnieździe. Start trwa od kilkunastu sekund do kilku minut, a stan maszyny widać na liście. Wymaga potwierdzenia.",
+  pobierzWynikiMaszyny: "Zbiera wskazane pliki z maszyny do archiwum tar.gz i pobiera je w przeglądarce. Maszyny nie zatrzymuje. Możliwe tylko dla maszyn uruchomionych z tej strony.",
+  pobierzWynikiOkno: "Zbiera wskazane ścieżki z maszyny do archiwum tar.gz i pobiera je w przeglądarce. Niczego w maszynie nie zmienia.",
+  calyKatalogPracy: "Wpisuje kropkę, czyli cały katalog pracy maszyny.",
+});
+KONTEKSTY_ZARZADZANIA["uruchom-maszyne"] = {
+  tytul: "Uruchomić maszynę wirtualną?", przycisk: "Uruchom maszynę", ryzyko: { poziom: "srednie", powod: "Maszyna zajmuje zasoby serwera i gniazdo, z którego mogłyby korzystać inne zadania." },
+  cofniecie: "Tak: przycisk „Zatrzymaj maszynę” kończy sesję i zwalnia gniazdo. Pliki utworzone w maszynie przepadają.",
+  coSieStanie: ["Maszyna ruszy z czystego wzorca strefy i zajmie jedno gniazdo.", "Start trwa od kilkunastu sekund do kilku minut. Stan zobaczysz na liście maszyn."],
+};
+function kontekstUruchomMaszyne(strefa, serwer) {
+  return kontekstZarzadzania("uruchom-maszyne", serwer, { strefa: strefa.strefa }, "Maszyny", [
+    ["Serwer", serwer], ["Strefa", strefa.strefa], ["Wolne gniazda", liczbaLub(strefa.wolne_gniazda, 0) + " z " + liczbaLub(strefa.gniazda, 0)],
+  ]);
+}
+function zatrzymajMaszyne(strefa, x, serwer) {
+  if (x.mozna_pobrac_wyniki) otworzOknoWynikow(strefa, x, serwer, true);
+  else otworzOknoAkcji(kontekstZatrzymajMaszyne(strefa, x, serwer));
+}
+function otworzOknoWynikow(strefa, x, serwer, przedZatrzymaniem) {
+  wynikiMaszyny = { serwer, strefa, x, przedZatrzymaniem, sciezki: "", praca: false, blad: null, wynik: null, wywolujacy: document.activeElement };
+  ukryjDymek();
+  rysujOknoWynikow();
+  if (!oknoWynikowMaszyny.open) oknoWynikowMaszyny.showModal();
+  const pole = id("wyniki-maszyny-sciezki");
+  if (pole) pole.focus();
+}
+function zamknijOknoWynikow() {
+  if (wynikiMaszyny && wynikiMaszyny.praca) return;
+  if (oknoWynikowMaszyny.open) oknoWynikowMaszyny.close();
+}
+oknoWynikowMaszyny.addEventListener("cancel", (e) => {
+  if (wynikiMaszyny && wynikiMaszyny.praca) e.preventDefault();
+});
+oknoWynikowMaszyny.addEventListener("close", () => {
+  const wywolujacy = wynikiMaszyny && wynikiMaszyny.wywolujacy;
+  wynikiMaszyny = null;
+  oknoWynikowMaszyny.replaceChildren();
+  if (wywolujacy && wywolujacy.isConnected && wywolujacy !== document.body && !oknoAkcji.open) wywolujacy.focus();
+});
+async function pobierzWynikiMaszyny() {
+  const w = wynikiMaszyny;
+  if (!w || w.praca) return;
+  const sciezki = w.sciezki.split("\n").map((s) => s.trim()).filter(Boolean);
+  if (!sciezki.length || sciezki.length > MAKS_SCIEZEK_WYNIKOW) {
+    w.blad = sciezki.length ? "Podaj najwyżej " + MAKS_SCIEZEK_WYNIKOW + " ścieżek." : "Wpisz co najmniej jedną ścieżkę albo użyj przycisku „Cały katalog pracy”.";
+    w.wynik = null;
+    rysujOknoWynikow("wyniki-maszyny-sciezki");
+    return;
+  }
+  Object.assign(w, { praca: true, blad: null, wynik: null });
+  rysujOknoWynikow();
+  const odp = await zapytaniePlikow("/api/maszyny/wyniki", { serwer: w.serwer, strefa: w.strefa.strefa, gniazdo: w.x.gniazdo, sciezki }, LIMIT_POBIERANIA_WYNIKOW_MS);
+  if (wynikiMaszyny !== w) return;
+  w.praca = false;
+  if (!odp.ok) {
+    w.blad = odp.blad || "Nie udało się pobrać wyników z maszyny.";
+    rysujOknoWynikow("wyniki-maszyny-pobierz");
+    return;
+  }
+  w.wynik = odp.dane;
+  rysujOknoWynikow("wyniki-maszyny-pobierz");
+  const a = document.createElement("a");
+  a.href = app.adres + "/api/maszyny/wyniki/plik?t=" + encodeURIComponent(odp.dane.token);
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+function podpowiedzSciezekWynikow(nazwaStrefy) {
+  return nazwaStrefy === "android"
+    ? "Ścieżki w urządzeniu, po jednej w wierszu, np. /sdcard/Download/raport.txt albo /data/local/tmp/wyniki."
+    : "Ścieżki względem katalogu pracy maszyny, po jednej w wierszu: nazwa pliku albo katalogu, np. wyniki albo raport.txt.";
+}
+function rysujOknoWynikow(fokus) {
+  const w = wynikiMaszyny;
+  if (!w) { oknoWynikowMaszyny.replaceChildren(); return; }
+  const nazwaStrefy = w.strefa.strefa;
+  const android = nazwaStrefy === "android";
+  oknoWynikowMaszyny.setAttribute("aria-busy", w.praca ? "true" : "false");
+  const pobrano = !!w.wynik;
+  const zatrzymanie = () => {
+    const { strefa, x, serwer } = w;
+    zamknijOknoWynikow();
+    otworzOknoAkcji(kontekstZatrzymajMaszyne(strefa, x, serwer));
+  };
+  let stan = null;
+  if (w.praca) stan = h("p", { klasa: "ladowanie", rola: "status", klucz: "wyniki-maszyny|praca" }, h("span", { klasa: "kreci" }), "Zbieram wyniki z maszyny. Przy większych katalogach to trwa kilka minut.");
+  else if (w.blad) stan = h("p", { klasa: "blad-pola", rola: "alert", klucz: "wyniki-maszyny|blad" }, ikona("krytyczne"), h("span", null, w.blad));
+  else if (pobrano) {
+    stan = h("p", { klasa: "sukces-okna", rola: "status", klucz: "wyniki-maszyny|wynik" }, ikona("ok"), h("span", null,
+      "Archiwum " + w.wynik.nazwa + " (" + (bajty(w.wynik.rozmiar) || "—") + ", " + ilosc(liczbaLub(w.wynik.plikow, 0), "plik", "pliki", "plików") + ") jest pobierane w przeglądarce."));
+  }
+  const pole = h("div", { klasa: "maszyny-wyniki-pole", klucz: "wyniki-maszyny|pole" },
+    h("label", { for: "wyniki-maszyny-sciezki" }, "Co pobrać"),
+    h("textarea", {
+      id: "wyniki-maszyny-sciezki", klucz: "wyniki-maszyny-sciezki", rows: "4", spellcheck: "false", autocomplete: "off", autocapitalize: "off", wartosc: w.sciezki,
+      placeholder: android ? "/sdcard/Download/raport.txt" : "wyniki\nraport.txt", "aria-describedby": "wyniki-maszyny-podpowiedz", disabled: w.praca ? true : null,
+      oninput: (e) => { w.sciezki = e.target.value; },
+    }),
+    h("p", { klasa: "maszyny-wyniki-podpowiedz", id: "wyniki-maszyny-podpowiedz" }, podpowiedzSciezekWynikow(nazwaStrefy)),
+    android ? null : h("div", { klasa: "maszyny-wyniki-pole-przyciski" }, h("button", {
+      type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "wyniki-maszyny-caly", disabled: w.praca ? true : null, opis: OPISY.zarzadzanie.przyciski.calyKatalogPracy,
+      onclick: () => { w.sciezki = "."; rysujOknoWynikow("wyniki-maszyny-sciezki"); },
+    }, "Cały katalog pracy")));
+  oknoWynikowMaszyny.replaceChildren(h("div", { klasa: "okno-wnetrze" },
+    h("div", { klasa: "okno-naglowek" },
+      h("div", null,
+        h("p", { klasa: "k-kicker" }, "Maszyna wirtualna · strefa " + nazwaStrefy + ", gniazdo " + w.x.gniazdo),
+        h("h2", { id: "okno-wynikow-maszyny-tytul" }, w.przedZatrzymaniem ? "Zanim zatrzymasz maszynę" : "Pobierz wyniki z maszyny")),
+      h("button", { type: "button", klasa: "przycisk-ikona", "aria-label": "Zamknij okno", klucz: "wyniki-maszyny-zamknij", disabled: w.praca ? true : null, opis: "Zamyka okno bez pobierania.", onclick: zamknijOknoWynikow }, ikona("zamknij"))),
+    h("div", { klasa: "okno-tresc" },
+      komunikat("uwaga", "Maszyny są jednorazowe: po zatrzymaniu, także samoczynnym po bezczynności, znika wszystko, co w nich zostało. Pobierz teraz to, co ma przetrwać."),
+      pole, stan),
+    h("div", { klasa: "okno-stopka" },
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys", klucz: "wyniki-maszyny-anuluj", disabled: w.praca ? true : null, opis: "Zamyka okno. Maszyna działa dalej.", onclick: zamknijOknoWynikow }, w.przedZatrzymaniem ? "Anuluj" : "Zamknij"),
+      h("button", { type: "button", klasa: ["przycisk", w.przedZatrzymaniem && pobrano ? "przycisk-obrys" : null], klucz: "wyniki-maszyny-pobierz", disabled: w.praca ? true : null, opis: OPISY.zarzadzanie.przyciski.pobierzWynikiOkno, onclick: pobierzWynikiMaszyny }, w.praca ? "Pobieram…" : (pobrano ? "Pobierz jeszcze raz" : "Pobierz wyniki")),
+      w.przedZatrzymaniem ? h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny", klucz: "wyniki-maszyny-zatrzymaj", disabled: w.praca ? true : null, opis: "Przechodzi do potwierdzenia zatrzymania maszyny.", onclick: zatrzymanie }, pobrano ? "Zatrzymaj maszynę" : "Zatrzymaj bez pobierania") : null)));
+  if (fokus) {
+    const cel = id(fokus) || Array.from(oknoWynikowMaszyny.querySelectorAll("[data-klucz]")).find((e) => e.getAttribute("data-klucz") === fokus);
+    if (cel) cel.focus();
+  }
+}
+
 function kontekstAkcjiAktualizacji(akcja, serwer) {
   const a = aktualizacjeSerwera(stanSerweraPoNazwie(serwer));
   const l = liczbyAktualizacji(a);

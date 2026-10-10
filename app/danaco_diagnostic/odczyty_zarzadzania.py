@@ -32,6 +32,7 @@ ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] 
     "sesja-przebieg": sesje_claude.odczytaj_przebieg,
     witryny_caddy.CADDY_SPRAWDZENIE: witryny_caddy.sprawdz_ustawienia,
     "strona-sprawdzenie": strony_na_zadanie.sprawdz_teraz,
+    "kontenery-montowania": kontenery_akcje.odczytaj_montowania,
 }
 LIMIT_ZDALNY_S = 90.0
 ARGUMENT_PARAMETROW = "-"

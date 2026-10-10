@@ -2718,7 +2718,7 @@ async function scenariuszKontenerow(przegladarka) {
   const wiersz = (nazwa) => strona.locator("#tabela-kontenery tbody tr").filter({ has: strona.locator(".nazwa-wiersza", { hasText: new RegExp("^" + nazwa + "$") }) });
   await strona.waitForFunction(() => /nexus-minio-1/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   wynik("kontenery: działający kontener ma „Uruchom ponownie” i „Zatrzymaj”", (await wiersz("nexus-minio-1").locator('button:text-is("Uruchom ponownie")').count()) === 1 && (await wiersz("nexus-minio-1").locator('button:text-is("Zatrzymaj")').count()) === 1);
-  wynik("kontenery: zatrzymany kontener ma tylko „Uruchom”", (await wiersz("nexus-migracja-1").locator('button:text-is("Uruchom")').count()) === 1 && (await wiersz("nexus-migracja-1").locator("button").count()) === 1);
+  wynik("kontenery: zatrzymany kontener ma „Uruchom” i „Usuń”", (await wiersz("nexus-migracja-1").locator('button:text-is("Uruchom")').count()) === 1 && (await wiersz("nexus-migracja-1").locator('button:text-is("Usuń")').count()) === 1 && (await wiersz("nexus-migracja-1").locator("button").count()) === 2);
   wynik("kontenery: kontener chroniony ma tylko „Uruchom ponownie”, bez „Zatrzymaj”", (await wiersz("nexus-api-1").locator('button:text-is("Uruchom ponownie")').count()) === 1 && (await wiersz("nexus-api-1").locator("button").count()) === 1);
   wynik("kontenery: kontener ciągle restartujący się można zatrzymać", (await wiersz("nexus-worker-1").locator('button:text-is("Zatrzymaj")').count()) === 1 && (await wiersz("nexus-worker-1").locator("button").count()) === 1);
   wynik("kontenery: strona nie twierdzi już, że kontenera nie da się zatrzymać", !/nie można zatrzymać ani uruchomić kontenera/.test(await widok()));
