@@ -11,7 +11,7 @@ procesu, zarządzanie usługami systemd: zatrzymanie, uruchomienie, ponowne uruc
 zatrzymanie maszyny wirtualnej, sprawdzenie i instalacja aktualizacji, restart serwera, uruchomienie i włączanie albo wyłączanie zadań zaplanowanych),
 eksplorator plików, zarządzanie serwerem (konta i grupy, zapora UFW, przeglądarka dzienników systemowych, kontenery,
 witryny i certyfikaty Caddy, montowania i największe katalogi), profil właściciela oraz dodawanie i usuwanie serwerów. Alarmy krytyczne przychodzą e-mailem i powiadomieniem push.
-Strażnicy aplikacji (np. e-kancelaria.app) przekazują wyniki swoich kontroli przez katalog `dane/kontrole/` (rozdział „Kontrole aplikacji”).
+Strażnicy aplikacji (np. e-kancelaria.app) przekazują wyniki swoich kontroli przez katalog `data/kontrole/` (rozdział „Kontrole aplikacji”).
 
 ## Kto korzysta
 - Właściciel: strona `https://diagnostyka.danaco-group.pl` z każdego urządzenia.
@@ -26,18 +26,21 @@ Strażnicy aplikacji (np. e-kancelaria.app) przekazują wyniki swoich kontroli p
 | `README.md` | ten opis: cel, obsługa, instalacja, rozdział „Stan i API” | admin | tak |
 | `index.html` | strona diagnostyki bez danych serwerów, tylko z adresami usługi (tylko w katalogu usługi, nie w repozytorium) | `danaco-diagnostic.service` | nie (odtwarzany co minutę) |
 | `app/` | program: pakiet Pythona, szablon strony, skrypt pomiaru witryn, szablony plików systemowych, instalator, testy (opis: `app/README.md`) | admin | tak |
-| `diagnostic-config/` | konfiguracja: żywe `ustawienia.json` i wartości startowe serwerów (opis: `diagnostic-config/README.md`) | admin, instalator | tak |
 | `logs/` | dziennik akcji naprawczych `akcje-RRRR-MM.jsonl` (opis: `logs/README.md`) | usługa | tak |
-| `dane/` | dane usługi poza `app/`: historia dostępności stron i usług z 30 dni, lista celów drugiego serwera, baza statystyk odwiedzin i bazy lokalizacji IP w `dane/odwiedziny/` (0700 root; opis: `dane/README.md`) | instalator (katalogi), usługa (zawartość) | tak |
+| `data/` | dane usługi poza `app/`: historia dostępności stron i usług z 30 dni, lista celów drugiego serwera, baza statystyk odwiedzin i bazy lokalizacji IP w `data/odwiedziny/` (0700 root; opis: `data/README.md`) | instalator (katalogi), usługa (zawartość) | tak |
 
-Repozytorium ma też katalog `dokumentacja/` (stan i dziennik rozbudowy, opis `dokumentacja/README.md`) i plik `ruff.toml`
-(reguły lintera); do katalogu usługi instalator ich nie kopiuje.
+Repozytorium ma też katalog `diagnostic-config/` (wartości startowe ustawień serwerów; instalator kopiuje je do
+`app/diagnostic-config/`), katalog `dokumentacja/` (stan i dziennik rozbudowy, opis `dokumentacja/README.md`) i plik
+`ruff.toml` (reguły lintera); dwóch ostatnich instalator nie kopiuje. Żywe ustawienia, klucze i profil właściciela leżą poza
+katalogiem wyjścia, w katalogu sekretów serwera `<sekrety>` = `/<serwer>/danaco-config/secrets/danaco-diagnostic` (root 0711,
+pliki 0600; na serwerze bez katalogu głównego Danaco `/etc/danaco/danaco-diagnostic`); kopia ustawień obu serwerów jest w
+repozytorium `danaco-serwer-config` (`diagnostic/<serwer>/`).
 
 ## Sprzątanie
 W repozytorium nic nie jest czyszczone automatycznie. W katalogu wyjścia usługa nadpisuje tylko `index.html` i dopisuje
-do `logs/` (pliki starsze niż 400 dni usuwa przy starcie). Katalog wyjścia `/<serwer>/danaco-services/danaco-diagnostic`
-(danaco-nexus: `/danaco-nexus/…`, danaco-server: `/danaco-server/…`) to działająca usługa serwera (katalog usług wspólnych,
-nie katalog projektu); nikt go nie czyści. Instalator usuwa dawną regułę tmpfiles z czasów wyjścia w `/danaco/wymiana`. Odinstalowanie:
+do `logs/` (pliki starsze niż 400 dni usuwa przy starcie). Katalog wyjścia `/<serwer>/danaco-diagnostic`
+(danaco-nexus: `/danaco-nexus/…`, danaco-server: `/danaco-server/…`) to działająca usługa serwera (własny katalog pod
+katalogiem głównym serwera, nie katalog projektu); nikt go nie czyści. Instalator usuwa dawną regułę tmpfiles z czasów wyjścia w `/danaco/wymiana`. Odinstalowanie:
 `app/danaco-diagnostic-zainstaluj --odinstaluj` (pliki systemowe trafiają do kosza, katalog wyjścia zostaje).
 
 ## Obsługa strony
@@ -372,8 +375,8 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
 - **Wraca do normy.** Gdy alarm stron, kontroli albo brak łączności zniknie na 3 minuty, przychodzi osobne powiadomienie
   „Wraca do normy: <serwer>” (push ze znacznikiem `norma-…` i e-mail „Wróciło do normy…”). Alarmy serwera bez łączności,
   alarmy stron zastąpione alarmem zbiorczym i kontrole strażnika bez świeżego wyniku nie są wtedy uznawane za minione.
-- **Kontrole aplikacji.** Strażnik aplikacji zapisuje wynik do `dane/kontrole/<źródło>.json` (format i zasady:
-  `dane/kontrole/README.md`); usługa robi z niego alarmy w obszarze `kontrola` („Kontrola aplikacji” na stronie).
+- **Kontrole aplikacji.** Strażnik aplikacji zapisuje wynik do `data/kontrole/<źródło>.json` (format i zasady:
+  `data/kontrole/README.md`); usługa robi z niego alarmy w obszarze `kontrola` („Kontrola aplikacji” na stronie).
 - **e-kancelaria.app** (od 08.10.2026). Strony i usługi sprawdzane z danaco-nexus z zewnątrz co 60 s (`strony.co_ile_s`
   na obu serwerach), alarm po 2 kolejnych nieudanych cyklach (każdy z dwiema powtórkami po 5 s): `https://e-kancelaria.app`
   (cel z Caddy), `…/api/health`, `…/cennik`, `…/przepisy`, `…/silnik/stan` (most analiz przez bramę) i
@@ -381,7 +384,7 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   Zakresy adresów Cloudflare są w `strony.dopuszczone_sieci_dns` obu serwerów, bo domeny e-kancelarii są za jego proxy.
   Usługi na pętli zwrotnej (mosty 3100, 3200, 3400, generator PDF 3500, silnik 8792), kolejkę silnika, błędy biegów i
   próbny bieg `/asystent` sprawdza strażnik `ekancelaria-alarm-szybki.timer` (co minutę, repozytorium e-kancelarii,
-  `infrastruktura/monitoring/README.md`) i przekazuje przez `dane/kontrole/e-kancelaria.json` (ważność 5 min).
+  `infrastruktura/monitoring/README.md`) i przekazuje przez `data/kontrole/e-kancelaria.json` (ważność 5 min).
 
 ## Poczta
 Zakładka „Poczta” (`#/poczta`) zarządza serwerem pocztowym Stalwart 0.16 (usługa `danaco-hotmail` na danaco-server) i przekazywaniem w Cloudflare.
@@ -412,26 +415,29 @@ a samokontrola (`sprawdz`) pilnuje, że plik jest czytelny dla Caddy. Format par
 
 ## Instalacja i aktualizacja
 Wydanie na produkcję idzie zawsze przez `app/danaco-diagnostic-wydanie wydaj` (konto admin, czyste repozytorium):
-testy → wersja przyrostowa w `/danaco-nexus/danaco-projects/danaco-diagnostic/wersje/<commit>` → przedsionek (próbna usługa i test
-od początku do końca, `app/testy/e2e/`) → instalacja na danaco-nexus i niewyłączonych serwerach → wpis w
-`przywracanie/wydania.json`. Powrót do poprzedniej wersji: `app/danaco-diagnostic-wydanie cofnij`. Bezpośrednie
+testy → wersja przyrostowa w `/danaco-nexus/danaco-projects/danaco-diagnostic/releases/<commit>` → przedsionek
+(`environments/staging/`: próbna usługa i test od początku do końca, `app/testy/e2e/`) → instalacja na danaco-nexus
+i niewyłączonych serwerach → wpis w `releases/rollback/wydania.json`. Powrót do poprzedniej wersji: `app/danaco-diagnostic-wydanie cofnij`. Bezpośrednie
 uruchomienie instalatora (niżej) służy do pierwszej instalacji i napraw.
 
 ```
-cd /danaco-nexus/danaco-projects/danaco-diagnostic/repozytorium
+cd /danaco-nexus/danaco-projects/danaco-diagnostic/repositories/worktrees/main
 app/danaco-diagnostic-zainstaluj --zdalnie danaco-server --zdalnie danaco-system --zdalnie danaco-web --zdalnie danaco-data
 app/danaco-diagnostic-zainstaluj --sprawdz                    # samokontrola
 ```
 Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
-1. kopiuje `app/`, `diagnostic-config/`, `logs/README.md` i `README.md` do katalogu wyjścia (domyślnie
-   `/<serwer>/danaco-services/danaco-diagnostic` pod katalogiem głównym serwera; na serwerze bez takiego katalogu
-   `/danaco-services/danaco-diagnostic`; wyjście z ustawień leżące poza katalogiem głównym serwera wraca pod niego),
+1. kopiuje `app/`, wartości startowe (`diagnostic-config/` → `app/diagnostic-config/`), `logs/README.md`, `data/README.md`
+   i `README.md` do katalogu wyjścia (domyślnie `/<serwer>/danaco-diagnostic` pod katalogiem głównym serwera;
+   na serwerze bez takiego katalogu `/danaco-services/danaco-diagnostic`; wyjście z ustawień leżące poza katalogiem głównym
+   serwera wraca pod niego); działającą instalację z dawnego miejsca (wyjście `/<serwer>/danaco-services/danaco-diagnostic`,
+   katalog `dane` zamiast `data`, sekrety w `/etc/danaco/danaco-diagnostic`) najpierw przenosi razem z danymi i dziennikiem akcji
+   (usługa stoi na czas przeniesienia i instalacji),
    ustawia właściciela root i prawa 0755/0644,
    a w `app/WERSJA` zapisuje wdrożoną wersję (skrót commita, z dopiskiem `-zmiany` przy niezatwierdzonych zmianach;
    plik powstaje tylko w katalogu wyjścia, nie ma go w repozytorium);
-2. tworzy `diagnostic-config/ustawienia.json` z wartości startowych serwera (istniejącego nie nadpisuje) i dowiązanie
-   `/etc/danaco/danaco-diagnostic/ustawienia.json`;
-3. na serwerze naprawczym generuje klucz serwerów `/etc/danaco/danaco-diagnostic/klucz-serwerow` (0600), a przy `--zdalnie`
+2. tworzy `<sekrety>/ustawienia.json` (0600) z wartości startowych serwera (istniejącego nie nadpisuje, dopisuje tylko
+   nowe pola, `wyjscie` i `serwer`);
+3. na serwerze naprawczym generuje klucz serwerów `<sekrety>/klucz-serwerow` (0600), a przy `--zdalnie`
    wysyła ten sam klucz przez SSH na drugi serwer (nie jest nigdzie wypisywany);
 4. instaluje nakładkę `/usr/local/sbin/danaco-diagnostic` i jednostkę `danaco-diagnostic.service` (dawną regułę
    tmpfiles usuwa);
@@ -465,9 +471,9 @@ Kontrakt wersji 1 z uzupełnieniami; trwała wersja tej specyfikacji (katalog se
 | Jednostka, polecenie | `danaco-diagnostic.service` (root, `Type=notify`, strażnik 90 s), `/usr/local/sbin/danaco-diagnostic {usluga,stan,strona,wykonaj-podpisane,sprawdz}` |
 | Interpreter | `/usr/bin/python3`, tylko biblioteka standardowa |
 | Nasłuch | `127.0.0.1:9180` i adres serwera w tunelu danaco-vrack (`10.77.0.2` nexus, `10.77.0.1` server; `IP_FREEBIND`, więc działa przed powstaniem `danaco-vrack`); nigdy adresy publiczne ani vRack |
-| Ustawienia | `<wyjscie>/diagnostic-config/ustawienia.json` (dowiązanie `/etc/danaco/danaco-diagnostic/ustawienia.json`) |
-| Klucz serwerów | `/etc/danaco/danaco-diagnostic/klucz-serwerow` (0600, 64 znaki szesnastkowe, ten sam na obu serwerach) |
-| Klucz powiadomień push | `/etc/danaco/danaco-diagnostic/vapid.klucz` (0600, klucz prywatny VAPID, tworzony przy pierwszym uruchomieniu usługi na serwerze naprawczym; jego wymiana unieważnia subskrypcje urządzeń). Subskrypcje urządzeń są w profilu `wlasciciel.json` (pole `powiadomienia`) |
+| Ustawienia | `<sekrety>/ustawienia.json` (root 0600; `<sekrety>` = `/<serwer>/danaco-config/secrets/danaco-diagnostic`, na serwerze bez katalogu głównego Danaco `/etc/danaco/danaco-diagnostic`) |
+| Klucz serwerów | `<sekrety>/klucz-serwerow` (0600, 64 znaki szesnastkowe, ten sam na obu serwerach) |
+| Klucz powiadomień push | `<sekrety>/vapid.klucz` (0600, klucz prywatny VAPID, tworzony przy pierwszym uruchomieniu usługi na serwerze naprawczym; jego wymiana unieważnia subskrypcje urządzeń). Subskrypcje urządzeń są w profilu `wlasciciel.json` (pole `powiadomienia`) |
 | Stan bieżący | `/run/danaco-diagnostic/stan.json` (stan lokalny), `trend.json`, `nonce`, `ssh-<konto>/<serwer>` (gniazdo trwałego połączenia zapasowej drogi SSH) |
 | Dziennik | `journalctl -t danaco-diagnostic` oraz `<wyjscie>/logs/akcje-RRRR-MM.jsonl` |
 | Rytm | próbka 10 s, `index.html` 60 s, drugi serwer 15 s, kosz 900 s, trend 60 punktów co 60 s |
@@ -495,7 +501,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `progi` | pary [ostrzeżenie, krytyczny] dla alarmów (`dysk_proc`, `inody_proc`, `pamiec_dostepna_proc`, `swap_proc`, `psi_*`, `obciazenie_na_watek`, `wymiana_strony_na_s`, `sasiad_brak_s`, `wg_uzgodnienie_s`) |
 | `co_ile_s` | `probka`, `strona`, `sasiedzi`, `kosz` |
 | `asystent` | asystent AI (domyślnie wyłączony; tylko serwer naprawczy): `wlaczony`, `uzytkownik` (konto, na którym działa asystent; domyślnie `admin`, `root` jest odrzucane; ścieżki domowe, klucze, `sudo` i SSH pochodzą z tego konta), `claude` (przypięcie Code CLI, domyślnie `claude-produkcja`, w przedsionku `claude-przedsionek`), `mcp_programy` (serwer MCP katalogu programów Danaco; `null` = bez katalogu), `tokeny` (katalog plików z tokenami kont Claude właściciela, po jednym na plik; usługa czyta tylko ich nazwy i treść wybranego), `katalog_roboczy` (`/run/danaco-diagnostic/asystent`), `model` (`claude-opus-5-5`), `wysilek` (`medium`), `limit_czasu_s` (900), `maks_krokow` (40), `program` (nakładka uruchamiana na koncie asystenta), `mowa` (`wlaczona`, `uzytkownik` konto lokalnych programów mowy bez uprawnień administratora, `google_klucz` plik klucza API Google Cloud z Nexusa, `glos_domyslny`, `ffmpeg`, `python_rozpoznawania`, `model_rozpoznawania`, `piper`, `glos`, `ukryte`, `limit_czasu_s` 90) |
-| `odwiedziny` | statystyki odwiedzin (domyślnie wyłączone): `wlaczone`, `katalog_danych` (domyślnie `<wyjscie>/dane/odwiedziny`), `katalogi_dziennikow` (`/<serwer>/danaco-services/logs`), `konfiguracje_caddy` (`/etc/caddy/Caddyfile`), hierarchia domen: `witryny` (wzorce hostów grupy „witryny”: www.danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl), `aliasy` (obiekt alias → host docelowy: przekierowania `www` i dawne domeny), `uslugi` (obiekt host → domena nadrzędna dla usług, których domeny nie widać w nazwie, np. nexus.mail.pl), `techniczne` (wzorce: autoconfig, autodiscover, mta-sts, api, mcp, diagnostyka), `zaparkowane`, `testowe` (wzorce adresów) i `etapy_testowe` (nazwy etapów dzienników) dla grupy „testowe”; host spoza tych list to usługa, `zmiany_zrodla` (lista obiektów `witryna`, `od`, `opis`: zmiany sposobu zbierania danych, np. Cloudflare przed e-kancelaria.app od 2026-10-07, pokazywane jako uwaga przy porównaniu okresów przez tę datę; wartości domyślne są w kodzie, a pliki startowe serwerów tych pól nie powtarzają, bo starsza wersja programu odrzuca nieznane pola), `przerwa_wizyty_min` (30), `retencja_dni` (90), `co_ile_s` (120), `geolokalizacja` (true), `search_console` (`klucz`, `wlasciwosci`, `uzupelnienie_dni` 486, `opoznienie_dni` 3; tylko serwer naprawczy), `adresy_wewnetrzne` (sieci i adresy ruchu własnego: domyślnie tunel 10.77.0.0/24 oraz publiczne IPv4 i IPv6 serwerów Danaco; zakresy prywatne i pętli zwrotnej są rozpoznawane zawsze), `pomijaj_adresy_logowania` (domyślnie true: adresy, z których właściciel zalogował się do diagnostyki w ostatnich 30 dniach, to ruch własny) |
+| `odwiedziny` | statystyki odwiedzin (domyślnie wyłączone): `wlaczone`, `katalog_danych` (domyślnie `<wyjscie>/data/odwiedziny`), `katalogi_dziennikow` (`/<serwer>/danaco-services/logs`), `konfiguracje_caddy` (`/etc/caddy/Caddyfile`), hierarchia domen: `witryny` (wzorce hostów grupy „witryny”: www.danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl), `aliasy` (obiekt alias → host docelowy: przekierowania `www` i dawne domeny), `uslugi` (obiekt host → domena nadrzędna dla usług, których domeny nie widać w nazwie, np. nexus.mail.pl), `techniczne` (wzorce: autoconfig, autodiscover, mta-sts, api, mcp, diagnostyka), `zaparkowane`, `testowe` (wzorce adresów) i `etapy_testowe` (nazwy etapów dzienników) dla grupy „testowe”; host spoza tych list to usługa, `zmiany_zrodla` (lista obiektów `witryna`, `od`, `opis`: zmiany sposobu zbierania danych, np. Cloudflare przed e-kancelaria.app od 2026-10-07, pokazywane jako uwaga przy porównaniu okresów przez tę datę; wartości domyślne są w kodzie, a pliki startowe serwerów tych pól nie powtarzają, bo starsza wersja programu odrzuca nieznane pola), `przerwa_wizyty_min` (30), `retencja_dni` (90), `co_ile_s` (120), `geolokalizacja` (true), `search_console` (`klucz`, `wlasciwosci`, `uzupelnienie_dni` 486, `opoznienie_dni` 3; tylko serwer naprawczy), `adresy_wewnetrzne` (sieci i adresy ruchu własnego: domyślnie tunel 10.77.0.0/24 oraz publiczne IPv4 i IPv6 serwerów Danaco; zakresy prywatne i pętli zwrotnej są rozpoznawane zawsze), `pomijaj_adresy_logowania` (domyślnie true: adresy, z których właściciel zalogował się do diagnostyki w ostatnich 30 dniach, to ruch własny) |
 
 ### Stan serwera
 `GET /api/stan/lokalny` (serwer), `GET /api/stan` (zbiorczy: `serwery` + `kolejnosc`, `akcje_mozliwe`, `akcje_powod`, `progi`,
@@ -519,7 +525,7 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 | `zadania` | `lista[]` timerów systemowych (bez użytkowników): `zadanie` (nazwa timera), `usluga`, `opis`, `grupa` (`danaco` — nazwa `danaco-*` albo plik jednostki w `/etc/systemd/system`/`/run/systemd`; `systemowe`), `harmonogram` (po polsku, z czasem polskim przy UTC), `okres_s`, `wlaczone` (timer aktywny), `timer_awaria`, `autostart`, `zmiana_mozliwa`, `chronione`, `uruchom_mozliwe`, `dziala_teraz`, `ostatnie`, `nastepne`, `wynik` (`sukces`, `blad`, `trwa`, `brak` — usługa nie ma wpisu od startu serwera), `wynik_systemd`, `kod_wyjscia`, `sygnal`, `komunikat`, `uruchomiono`, `zakonczono`, `czas_trwania_s`, `zalegle`, `zalegle_od`, `kopia`, `przejsciowe`, `sciezka_timera` i `sciezka_uslugi` (`FragmentPath` timera i usługi); liczniki `z_bledem` i `zalegle`; zadania z błędem są pierwsze |
 | `kosz` | `sciezka` (katalog kosza serwera, dla samouczka terminala), `rozmiar_b` (miejsce zajęte na dysku, w blokach, jak `du`), `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono` |
 | `aktualizacje` | `pakiety[]` (`nazwa`, `obecna` — `null` dla nowego pakietu, `nowa`, `archiwum`, `bezpieczenstwa`, `nowy`, `wstrzymany`, `powod_wstrzymania`: `etapowe` albo `zaleznosci`), `liczby` (`wszystkie`, `bezpieczenstwa` — bez wstrzymanych — i `wstrzymane`), `obcieto`, `pierwsza_poprawka_od`, `zmierzono`, `listy_sprawdzono`, `restart` (`potrzebny`, `od`, `pakiety`), `apt` (`zajety`, `proces`), `zadanie` (`stan`: `brak`/`trwa`/`gotowe`/`blad`, `rodzaj`, `start`, `koniec`, `przyczyna`, `wiersze` — ostatnie 12 wierszy dziennika), `automatyczne` (ostatni przebieg `unattended-upgrades`: `ostatni_przebieg`, `wynik`, `pakietow`, `blad`, `ostatnia_instalacja`, `ostatnia_instalacja_pakietow`) |
-| `kontrole` | `dostepne`, `katalog`, `zrodla[]` (wyniki strażników aplikacji z `dane/kontrole/*.json`): `zrodlo`, `nazwa`, `plik`, `zmierzono`, `waznosc_s`, `nieswieze`, `blad` (plik nieczytelny albo niebezpieczny), `kontrole[]` (`klucz`, `nazwa`, `stan` `ok`/`uwaga`/`blad`, `tekst`, `rada`, `od`) |
+| `kontrole` | `dostepne`, `katalog`, `zrodla[]` (wyniki strażników aplikacji z `data/kontrole/*.json`): `zrodlo`, `nazwa`, `plik`, `zmierzono`, `waznosc_s`, `nieswieze`, `blad` (plik nieczytelny albo niebezpieczny), `kontrole[]` (`klucz`, `nazwa`, `stan` `ok`/`uwaga`/`blad`, `tekst`, `rada`, `od`) |
 | `alarmy` | `id` (stały identyfikator `obszar:klucz:poziom`, adres strony alarmu), `poziom` (`krytyczny`, `ostrzezenie`, `informacja`), `obszar`, `tekst`, `od`, `cel`, `rada` („Co zrobić”) |
 | `trend` | `krok_s` (60), `punkty[]`: `t`, `cpu_proc`, `pamiec_uzyta_proc`, `swap_uzyte_b`, `obciazenie`, `psi_cpu`, `psi_pamiec`, `psi_io` |
 
@@ -639,7 +645,7 @@ zapisuje się także wtedy, gdy żądanie odpada przed walidacją celu (`wynik=o
 plik nie jest zmieniany). Limit (decyzja właściciela 07.10.2026): 5 błędnych haseł z rzędu, z dowolnych adresów (sprawdzenia idą po
 kolei, po błędzie 2 s zwłoki), blokuje logowanie hasłem i `wykonaj` z hasłem — 423 `haslo-zablokowane` — aż hasło się zmieni
 (stroną, linkiem z e-maila albo `/haslo-ustaw`; zmianę wykrywa odcisk zapisu hasła). Poprawne hasło zeruje licznik. Licznik,
-blokada i skrót biletu są w `/etc/danaco/danaco-diagnostic/blokada-hasla.json` (0600), więc restart ich nie zeruje. Przy blokadzie
+blokada i skrót biletu są w `<sekrety>/blokada-hasla.json` (0600), więc restart ich nie zeruje. Przy blokadzie
 właściciel dostaje e-mail z adresami prób i linkiem `<adres_publiczny>/?reset=<bilet>` (jednorazowy, 24 h). Hasła nie widać
 w dzienniku, plikach ani poleceniach do drugiego serwera.
 
@@ -658,7 +664,7 @@ najwyżej co minutę po kliknięciu albo klawiszu); `POST /api/sesja/wyloguj` ko
 strona pod adresem publicznym — `POST /api/profil/urzadzenie/opcje`, potem `POST /api/profil/urzadzenie
 {"odpowiedz", "nazwa"}`. Logowanie kodem i dodanie urządzenia wysyłają właścicielowi powiadomienie e-mailem.
 
-**Profil i poczta**: profil właściciela (`profil`, domyślnie `/etc/danaco/danaco-diagnostic/wlasciciel.json`, root
+**Profil i poczta**: profil właściciela (`profil`, domyślnie `<sekrety>/wlasciciel.json`, root
 0600): adres e-mail (na start z `email_wlasciciela`) i urządzenia z kluczami publicznymi. Widok strony `#/profil`
 (zalogowany): `GET /api/profil` (adres, urządzenia bez kluczy, zalogowane sesje — identyfikator to skrót klucza),
 `POST /api/profil/haslo {"obecne","nowe"}` (zapis przez moduł `haslo.py`: `zapisz` i w tle `rozeslij` do drugiego
@@ -671,7 +677,7 @@ i sesja. Link z e-maila o blokadzie: `POST /api/sesja/reset/bilet {"bilet"}` (41
 po 24 h) daje logowanie wstępne zmiany hasła bez kodu. Logowanie wstępne zmiany hasła daje sesję wyłącznie przez
 `/api/sesja/reset` z nowym hasłem, nigdy samym kodem albo kluczem dostępu. Poczta (`poczta`): poczta firmowa `mail.danaco-group.pl:587`, STARTTLS, konto `noreply@danaco-group.pl`,
 hasło w `plik_hasla` (root 0600); wiadomości w wersji tekstowej i HTML z logo (`wiadomosci.py`). Poczty Nexusa
-(danaco-nexus.pl) program nie używa. Jednostka ma `ReadWritePaths=-/etc/danaco/danaco-diagnostic -/etc/danaco/haslo`.
+(danaco-nexus.pl) program nie używa. Jednostka ma `ReadWritePaths=-/etc/danaco/danaco-diagnostic -/etc/danaco/haslo` (katalog sekretów pod katalogiem głównym serwera leży poza `/etc` i jest zapisywalny).
 
 **Brama HTTPS**: `gniazdo_bramy` (`/run/danaco-diagnostic/brama.sock`, 0660 root:`grupa_bramy` = caddy) — nasłuch
 przez gniazdo uniksowe, do którego łączy się tylko Caddy (witryna `diagnostyka.danaco-group.pl`, `reverse_proxy
@@ -914,7 +920,7 @@ Backup od ponad 36 h; nieudana ostatnia próba daje ostrzeżenie z opisem błęd
 **Przywracanie plików z kopii** (ten sam obszar, moduł `punkty_kopii.py`, operacje `punkt-*` eksploratora):
 - Lista punktów przywracania (`backup list`, `point list`) jest w sekcji kopii każdego serwera; strona pokazuje datę, rodzaj, stan
   (uszkodzony punkt nie da się zamontować) i uwagę o retencji („dziś dostępny 1 punkt; po 14 dniach będzie ich 14”, retencja z `job info`).
-- „Przeglądaj” montuje punkt (`veeamconfig point mount`) w katalogu `dane/punkty-kopii/montaz` i otwiera go w zwykłym eksploratorze,
+- „Przeglądaj” montuje punkt (`veeamconfig point mount`) w katalogu `data/punkty-kopii/montaz` i otwiera go w zwykłym eksploratorze,
   oznaczonym jako „kopia z <data>”. Agent montuje całe drzewo systemu jak `/` (plik `/etc/hostname` jest w `montaz/etc/hostname`),
   z woluminami `boot`, `danaco` itd. jako podmontowaniami i z prawem zapisu, więc program przemontowuje każde z nich tylko do odczytu
   (`mount -o remount,bind,ro`, sprawdzane w mountinfo) zanim udostępni punkt. Tylko odczyt (zapis, zmiana nazwy, usunięcie, wysyłanie, przenoszenie i zmiana uprawnień są odrzucane
@@ -953,7 +959,7 @@ i danaco-server):
   publicznym adresem, bez 127.0.0.1) — ta droga decyduje o alarmach. Własne cele „lokalnie” (ten sam publiczny adres) są
   sprawdzane tylko wtedy, gdy drugi serwer nie ma ich świeżych wyników z zewnątrz (nie działa albo jego sprawdzanie utknęło) —
   inaczej oba serwery podwajałyby ruch w dziennikach Caddy i poczty — i wtedy dopiero dają alarm. Lista celów drugiego serwera
-  idzie w jego stanie (sekcja `strony.cele`) i jest zapisywana w `dane/`. Cykl co `co_ile_s` (120 s), do `rownolegle` (6) zapytań naraz.
+  idzie w jego stanie (sekcja `strony.cele`) i jest zapisywana w `data/`. Cykl co `co_ile_s` (120 s), do `rownolegle` (6) zapytań naraz.
 - Strona: GET `/` z User-Agent `danaco-diagnostic`, bez podążania za przekierowaniami, treść czytana tylko przy oczekiwanym
   fragmencie (`tresc`); kod, czas, certyfikat (dni, nazwa, zaufanie), zgodność DNS z adresami serwera (`dopuszczone_sieci_dns`
   dla sieci pośredniczących). Poczta: połączenie, powitanie, TLS albo STARTTLS z ważnym certyfikatem; połączenia z jednym serwerem
@@ -963,7 +969,7 @@ i danaco-server):
   niż 8 s, inny kod niż oczekiwany; informacja: cele testowe, zaparkowane i domeny bez witryny. Od `prog_skupienia` (4) krytycznych
   alarmów jednego serwera powstaje jeden zbiorczy. Alarm znika sam po powrocie, a e-mail o krytycznym wysyła `powiadomienia_alarmow`
   z danaco-nexus — danaco-server nie wysyła e-maila o awarii danaco-nexus (decyzja właściciela).
-- Historia: `dane/strony-historia.json` (liczniki godzinowe, przerwy z czasem trwania, szereg czasów odpowiedzi do wykresu).
+- Historia: `data/strony-historia.json` (liczniki godzinowe, przerwy z czasem trwania, szereg czasów odpowiedzi do wykresu).
   Zapis atomowy co 10 min (`INTERWAL_ZAPISU_S`), od razu po zmianie stanu celu (otwarcie i zamknięcie przerwy) oraz przy
   zatrzymaniu usługi, więc restart nie gubi przerw.
 - Stan: sekcja `strony` w `/api/stan` jest zwięzła (cele i bieżący stan wyników z dostępnością); szereg czasów odpowiedzi i przerwy
@@ -974,7 +980,7 @@ jednym przyciskiem. Stan: klucze `authorized_keys` kont root, admin i agent (odc
 (`sshd -t`, nasłuch na porcie 22, jednostki `ssh.socket`/`ssh.service`, pliki `sshd_config.d` z „danaco” w nazwie), tunel `danaco-vrack`
 (uzgodnienia z drugim serwerem, odpowiedź SSH komputera właściciela w tunelu), ostatnie połączenie roota po SFTP z dziennika sshd
 (dyski sieciowe komputera) i liczba odblokowanych sesji Claude. Wzorzec zapisuje właściciel przyciskiem „Zapamiętaj obecny dostęp jako
-wzorzec” (plik `/etc/danaco/danaco-diagnostic/wzorzec-dostepu.json`, root 0600, osobny na każdym serwerze; tylko klucze publiczne i
+wzorzec” (plik `<sekrety>/wzorzec-dostepu.json`, root 0600, osobny na każdym serwerze; tylko klucze publiczne i
 ustawienia; podgląd i słowo „klucze” przed zapisem). `POST /api/dostep/sprawdz {"serwer"}` pokazuje różnice (tylko odczyt, bez wpisu w
 dzienniku napraw); akcje `zapamietaj-wzorzec-dostepu`, `przywroc-dostep`, `przywroc-klucze-ssh`, `uruchom-ponownie-tunel` i
 `usun-obcy-klucz` idą zwykłym trybem napraw (token, opis skutków, dziennik). Przywracanie naprawia tylko różnice, zapisuje pliki
@@ -1006,7 +1012,7 @@ aktualizacji. Źródła danych:
   wiersze są po angielsku także przy polskim języku systemu, a komunikaty końcowe są tłumaczone; przebieg bez żadnego z nich (pobieranie
   paczek na zapas przez `apt-daily`, przebieg w toku) nie jest liczony;
 - `pierwsza_poprawka_od`: apt nie zna daty publikacji, więc usługa zapisuje, kiedy po raz pierwszy zobaczyła każdą poprawkę
-  bezpieczeństwa (`/etc/danaco/danaco-diagnostic/aktualizacje-widziane.json`; wpisy zainstalowanych znikają).
+  bezpieczeństwa (`<sekrety>/aktualizacje-widziane.json`; wpisy zainstalowanych znikają).
 
 Instalacja to osobne zadanie systemd `danaco-diagnostic-aktualizacja` (`systemd-run --collect`, polecenie `danaco-diagnostic aktualizuj
 <sprawdz|bezpieczenstwa|wszystkie>`), więc nie przerywa jej ani restart usługi diagnostyki, ani zamknięcie strony. Zadanie działa nieinteraktywnie
@@ -1026,7 +1032,7 @@ błędem z przyczyną „Straż pakietów serwera nie pozwoliła zainstalować n
 **Powiadomienia o alarmach** (`powiadomienia_alarmow.py`, tylko serwer naprawczy, dziś danaco-nexus): alarm krytyczny albo
 brak łączności z serwerem po 3 min trwania daje e-mail do właściciela i push na jego urządzenia, przypomnienie co 24 h. Każdy
 kanał ma własny stan wysyłek (`powiadomienia-alarmow.json` dla poczty, `powiadomienia-alarmow-push.json` dla push, oba w
-`/etc/danaco/danaco-diagnostic/`), więc restart usługi nie powtarza powiadomień, a awaria jednego kanału nie wstrzymuje
+`<sekrety>/`), więc restart usługi nie powtarza powiadomień, a awaria jednego kanału nie wstrzymuje
 drugiego. Nowy rodzaj alarmu krytycznego dodaje się tylko w `_aktualne`; trafia wtedy do obu kanałów.
 
 **Powiadomienia push** (`powiadomienia_push.py`): Web Push z biblioteką `cryptography` i biblioteką standardową — szyfrowanie
@@ -1060,7 +1066,7 @@ historię. Plik dziennika jest rozpoznawany po skrócie pierwszego wiersza, a po
 zmiana nazwy i kompresja nie dublują wpisów. Plik `.gz` jest czytany jednym strumieniem (nie od początku przy każdej porcji), a jego rozmiar
 liczy się z rozpakowanego strumienia, bo pole ISIZE zaniża go powyżej 4 GiB; archiwum urwane w trakcie pakowania daje wpisy do miejsca urwania.
 Błąd odczytu pliku trafia do dziennika i plik wraca w następnym przebiegu, a błąd przy obróbce wizyt wycofuje całą porcję.
-Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 root).
+Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 root).
 
 - **Wizyta**: ten sam adres IP, User-Agent i witryna z przerwami krótszymi niż 30 minut. **Odsłona**: GET dokumentu HTML (typ odpowiedzi
   `text/html`, a bez typu — ścieżka bez rozszerzenia poza `/_next/`, `/api/` itp.) z odpowiedzią 2xx albo 304, z wyjątkiem plików technicznych
@@ -1108,7 +1114,7 @@ Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
   Przypis o zmianie źródła danych (`zmiany_zrodla`) pojawia się nad liczbami, gdy data zmiany leży w porównywanych okresach (od początku poprzedniego do końca bieżącego) i dotyczy hosta zapytania.
 - **Próby robotów**: wizyta robota bez żadnej odsłony nie jest wizytą (kafel „Roboty” liczy wizyty z odsłoną). Jej żądania z błędem są w sumie błędów i w zestawieniu „Próby błędnych adresów” (wymiar `proby_robot`, suma `proby`).
 - **Adresy właściciela**: każde pełne logowanie do diagnostyki (drugi krok kluczem albo kodem; samo hasło nie liczy się) dopisuje adres do
-  `dane/odwiedziny/adresy-wlasciciela.json` (0600, najwyżej 500 adresów, przy każdym do 30 czasów logowań, wpisy do 180 dni; stary format z jednym czasem jest odczytywany). Przy pierwszym
+  `data/odwiedziny/adresy-wlasciciela.json` (0600, najwyżej 500 adresów, przy każdym do 30 czasów logowań, wpisy do 180 dni; stary format z jednym czasem jest odczytywany). Przy pierwszym
   uruchomieniu zbieracz wczytuje jednorazowo wszystkie `logs/akcje-*.jsonl` (pliki do 64 MiB). Serwer naprawczy dołącza listę do zapytań o
   odwiedziny wysyłanych drugiemu serwerowi, a ten dopisuje ją do swojego pliku (zbieracz drugiego serwera czyta ją w następnym przebiegu).
   Adresy sieci komórkowych (Polkomtel, T-Mobile, P4, Orange) wykluczają tylko wizyty z okna ±1 dzień wokół któregokolwiek zapisanego
@@ -1120,13 +1126,13 @@ Dane trafiają do `dane/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
   (przeklasyfikowanymi z zapisanych pól), a jego wpisy są pomijane, także ciąg dalszy starej wizyty po północy aż do jej zapisanego końca powiększonego o przerwę wizyty; dzień bez danych w bazie przebudowuje się zawsze. W praktyce najstarszy dzień każdego dziennika zostaje więc bez przeliczenia dowodu przeglądarki. Przebudowa kończy się, gdy wszystkie pliki są przetworzone (znacznik `przebudowa`); trwa kilka–kilkanaście sekund. Zostają też Search Console, bazy lokalizacji, ustawienia i lista hostów. Zapisane wizyty
   z dni bez dziennika dostają tylko nowy rodzaj ruchu z zapisanych pól (przy zmianie `WERSJA_REGUL`); ich dowód przeglądarki nie jest rozdzielany na mocny i słaby.
 - **Lokalizacja**: bazy DB-IP Lite (miasto i ASN, CC BY 4.0, podpis „IP geolocation by DB-IP” na stronie) pobierane raz w miesiącu do
-  `dane/odwiedziny/geo/` w osobnym wątku `odwiedziny-geolokalizacja` (pobranie trwa minuty i nie wstrzymuje zbierania); całe pobranie ma
+  `data/odwiedziny/geo/` w osobnym wątku `odwiedziny-geolokalizacja` (pobranie trwa minuty i nie wstrzymuje zbierania); całe pobranie ma
   limit 15 minut, a rozpakowanie jest ograniczone do 2 GiB. Nowy plik jest sprawdzany i dopiero potem podmieniany, przy błędzie zostaje
   poprzedni. Wizyty zapisane przed pobraniem baz dostają lokalizację po jego zakończeniu.
 - **Przechowywanie**: wizyty i odsłony z pełnym IP najwyżej 90 dni (`retencja_dni`; usuwane całymi dniami razem z kopiami stron w pliku WAL), potem zostają dzienne agregaty (witryna, kraj, miasto, firma,
   źródło, urządzenie, system, przeglądarka, język, strony, wejścia, wyjścia, błędy, roboty) bezterminowo. Unikalni goście dla dni
   starszych niż 90 dni to suma dziennych liczb.
-- **Search Console** (tylko serwer naprawczy): konto usługi z pliku `/etc/danaco/danaco-diagnostic/search-console.json` (root 0600,
+- **Search Console** (tylko serwer naprawczy): konto usługi z pliku `<sekrety>/search-console.json` (root 0600,
   nigdy nie wypisywany); raz na dobę pobiera zapytania, strony, kraje i urządzenia (przy pierwszym uruchomieniu do 16 miesięcy wstecz,
   opóźnienie 3 dni, ostatnie 7 dni odświeżane). Właściwości: `sc-domain:danaco-nexus.pl`, `sc-domain:e-kancelaria.app`,
   `sc-domain:danaco-lex.pl`; danaco-group.pl wymaga dodania konta usługi jako użytkownika w Search Console.
@@ -1171,7 +1177,7 @@ restarcie serwera (strona wtedy zaczyna rozmowę od nowa). Przycisk „Zatrzymaj
 (`limit_czasu_s`, domyślnie 15 min) i puls co 15 s, żeby brama nie zerwała połączenia. Kroki narzędzi (polecenie, odczyt, zapis pliku) idą do
 strony jako zdarzenia `narzedzie` i do głosu jako krótkie komunikaty.
 
-**Instrukcja systemowa i sposób wypowiedzi.** Instrukcja to zwykły plik tekstowy `<wyjscie>/dane/asystent/instrukcja.txt` (na produkcji `/danaco-nexus/danaco-services/danaco-diagnostic/dane/asystent/instrukcja.txt`).
+**Instrukcja systemowa i sposób wypowiedzi.** Instrukcja to zwykły plik tekstowy `<wyjscie>/data/asystent/instrukcja.txt` (na produkcji `/danaco-nexus/danaco-diagnostic/data/asystent/instrukcja.txt`).
 Powstaje z domyślnej `app/asystent/instrukcja.txt` przy pierwszej rozmowie, wydanie programu go nie nadpisuje, a po edycji działa od następnej rozmowy, bez wydania.
 To jedyne miejsce, w którym zmienia się sposób wypowiedzi asystenta (długość, szczegółowość, styl, także w rozmowie głosowej); późniejsza edycja z zakładki Danaco Config ma zmieniać właśnie ten plik.
 Program niczego nie skraca ani nie streszcza: tryb głosowy czyta na głos całą treść, którą model napisał (wtrącenia w trakcie pracy i odpowiedź końcową, w kolejności powstawania), po zamianie zapisu
@@ -1194,13 +1200,13 @@ a treść rozmowy z pierwszego — nie ma ich w argumentach, zmiennych środowis
 Ustawienia procesu (`--settings`) i zmienne pochodzą z profilu `app/asystent/konfiguracja-cli` (generator z `danaco-code-cli-config`, nakładka
 z uzasadnieniem każdego odstępstwa, walidacja `claude doctor`, lista kontrolna; sześć punktów oznaczonych BRAK to skutki pełnych uprawnień). Źródła
 ustawień ogranicza `--setting-sources ""`, MCP `--strict-mcp-config` z serwerem `danaco-programy` (katalog programów Danaco), konfiguracja i historia
-leżą w `dane/asystent/konfiguracja` (`CLAUDE_CONFIG_DIR`). Własna polityka zarządzana (`app/asystent/zarzadzane/managed-settings.json`) jest podłączana
+leżą w `data/asystent/konfiguracja` (`CLAUDE_CONFIG_DIR`). Własna polityka zarządzana (`app/asystent/zarzadzane/managed-settings.json`) jest podłączana
 w jednostce asystenta na `/etc/claude-code` (`BindReadOnlyPaths`), więc hooki, straż pakietów i instrukcja właściciela serwera nie obowiązują procesu
-asystenta, a prawdziwy katalog serwera zostaje bez zmian. Transkrypty Code CLI w `dane/asystent/konfiguracja` (katalog 0700 konta asystenta) są przechowywane tyle dni, ile ustawia właściciel w oknie ustawień (pamięć modelu, domyślnie 30; usługa składa przy każdym pytaniu plik `--settings` z profilu i tej wartości `cleanupPeriodDays` w katalogu roboczym asystenta), bo CLI zapisuje wyniki poleceń bez zasłaniania; wznowienie rozmowy po ich usunięciu rozpoczyna nową sesję. Model i wysiłek to `claude-opus-5-5` i `medium` z ustawień usługi; po starcie usługa sprawdza je
+asystenta, a prawdziwy katalog serwera zostaje bez zmian. Transkrypty Code CLI w `data/asystent/konfiguracja` (katalog 0700 konta asystenta) są przechowywane tyle dni, ile ustawia właściciel w oknie ustawień (pamięć modelu, domyślnie 30; usługa składa przy każdym pytaniu plik `--settings` z profilu i tej wartości `cleanupPeriodDays` w katalogu roboczym asystenta), bo CLI zapisuje wyniki poleceń bez zasłaniania; wznowienie rozmowy po ich usunięciu rozpoczyna nową sesję. Model i wysiłek to `claude-opus-5-5` i `medium` z ustawień usługi; po starcie usługa sprawdza je
 w zdarzeniu `init` (model, tryb uprawnień, liczba narzędzi).
 
 **Pamięć rozmowy.** Mapa rozmowa → sesja Code CLI i historia wiadomości (pytania, także głosowe, i odpowiedzi z wtrąceniami, krokami, propozycjami
-i błędem, już zamaskowane) leżą w `dane/asystent/rozmowy.json` (root, 0600; zapis atomowy przez plik tymczasowy i zamianę nazwy po każdym pytaniu,
+i błędem, już zamaskowane) leżą w `data/asystent/rozmowy.json` (root, 0600; zapis atomowy przez plik tymczasowy i zamianę nazwy po każdym pytaniu,
 odpowiedzi i założeniu sesji), więc rozmowa przetrwa przeładowanie strony, wydanie i restart serwera. Przechowywanych jest najwyżej tyle rozmów,
 ile ustawia właściciel (domyślnie 8), a rozmowy nieużywane dłużej niż okres przechowywania (domyślnie 30 dni) znikają przy zapisie i odczycie razem
 z załącznikami i sesją Code CLI; rozmowa, w której asystent właśnie odpowiada, nie jest zapominana ani usuwana. Uszkodzony plik daje pustą mapę i ostrzeżenie
@@ -1209,11 +1215,11 @@ w dzienniku. Przeglądarka trzyma w `localStorage` (`danaco-diagnostic-asystent-
 a wylogowanie go zostawia (po zalogowaniu wraca ta sama rozmowa; przy wyłączonym „Wracaj do ostatniej rozmowy” strona zaczyna nową). Model pamięta
 kontekst, dopóki Code CLI trzyma transkrypt (pamięć modelu, wyżej); potem kolejne pytanie zaczyna nową sesję, a historia na ekranie zostaje.
 
-**Ustawienia właściciela.** Plik `dane/asystent/ustawienia-asystenta.json` (root, 0600, zapis atomowy, moduł `asystent_ustawienia.py`) jest czytany
+**Ustawienia właściciela.** Plik `data/asystent/ustawienia-asystenta.json` (root, 0600, zapis atomowy, moduł `asystent_ustawienia.py`) jest czytany
 przy każdym użyciu (ponownie tylko po zmianie czasu modyfikacji albo rozmiaru), więc zmiana działa od następnego pytania bez wydania i restartu.
 Brak pliku to wartości domyślne (zachowanie sprzed okna ustawień); plik uszkodzony, za duży albo z polem spoza zakresu daje wartości domyślne dla
-tych pól i ostrzeżenie w dzienniku usługi. Instrukcja systemowa zostaje w `dane/asystent/instrukcja.txt`; przy każdym zapisie z okna poprzednia
-treść trafia do `dane/asystent/instrukcja-wersje/` (0700, pliki 0600, najwyżej 20, nazwa z czasem, od którego obowiązywała, i skrótem treści).
+tych pól i ostrzeżenie w dzienniku usługi. Instrukcja systemowa zostaje w `data/asystent/instrukcja.txt`; przy każdym zapisie z okna poprzednia
+treść trafia do `data/asystent/instrukcja-wersje/` (0700, pliki 0600, najwyżej 20, nazwa z czasem, od którego obowiązywała, i skrótem treści).
 
 **Propozycje napraw.** Asystent może zakończyć odpowiedź blokiem ```` ```akcja ```` z JSON (`serwer`, `akcja`, `cel`, `powod`). Usługa przyjmuje tylko
 akcje z listy napraw (bez `sprawdz-dostep`, kluczy SSH i wzorca dostępu), tylko dla znanych serwerów i z celem sprawdzonym walidatorem tej akcji; reszta jest

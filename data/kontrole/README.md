@@ -1,4 +1,4 @@
-# dane/kontrole
+# data/kontrole
 
 ## Cel
 Punkt przyjmowania wyników od strażników aplikacji działających na tym serwerze (np. strażnik e-kancelaria.app). Strażnik

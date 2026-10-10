@@ -44,10 +44,13 @@ BLEDY_SPRAWDZENIA = {
     5: ("brak-pythona", "Na nowym serwerze brakuje Pythona 3.10 lub nowszego."),
 }
 ETAPY = ("dostep", "instalacja", "polaczenie", "gotowe")
-# Instalator leży w katalogu programu, który wskazuje dowiązanie ustawień w /etc.
+# Instalator leży w katalogu programu z pola `wyjscie` ustawień serwera: w katalogu sekretów pod jego katalogiem głównym,
+# a na serwerze bez niego w /etc/danaco/danaco-diagnostic (to samo miejsce wybiera instalator).
 POLECENIE_ODINSTALOWANIA = (
-    "sudo -n sh -c 'exec \"$(dirname \"$(readlink -f /etc/danaco/danaco-diagnostic/ustawienia.json)\")/../app/danaco-diagnostic-zainstaluj\" "
-    "--odinstaluj --z-katalogiem'"
+    "sudo -n sh -c 'u=/$(hostname -s)/danaco-config/secrets/danaco-diagnostic/ustawienia.json; "
+    "[ -e \"$u\" ] || u=/etc/danaco/danaco-diagnostic/ustawienia.json; "
+    "w=$(/usr/bin/python3 -I -c \"import json,sys; print(json.load(open(sys.argv[1]))[\\\"wyjscie\\\"])\" \"$u\") || exit 1; "
+    "exec \"$w/app/danaco-diagnostic-zainstaluj\" --odinstaluj --z-katalogiem'"
 )
 
 Wykonaj = Callable[[list[str], float], tuple[int, str]]

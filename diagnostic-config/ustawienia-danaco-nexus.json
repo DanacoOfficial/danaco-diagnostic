@@ -1,6 +1,6 @@
 {
   "serwer": "danaco-nexus",
-  "wyjscie": "/danaco-nexus/danaco-services/danaco-diagnostic",
+  "wyjscie": "/danaco-nexus/danaco-diagnostic",
   "port": 9180,
   "port_bramy": null,
   "gniazdo_bramy": "/run/danaco-diagnostic/brama.sock",
@@ -19,11 +19,11 @@
     "adres_api": "http://127.0.0.1:2580",
     "uzytkownik": "admin",
     "plik_hasla": "/etc/danaco/danaco-hotmail/admin.haslo",
-    "plik_tokenu_cloudflare": "/etc/danaco/danaco-diagnostic/cloudflare-poczta.token"
+    "plik_tokenu_cloudflare": "/danaco-nexus/danaco-config/secrets/danaco-diagnostic/cloudflare-poczta.token"
   },
   "haslo_modul": "/danaco-nexus/danaco-services/claude-code/straze/haslo.py",
   "email_wlasciciela": "dnaharnowicz@danaco-group.pl",
-  "poczta": {"serwer": "mail.danaco-group.pl", "port": 587, "nadawca": "noreply@danaco-group.pl", "plik_hasla": "/etc/danaco/danaco-diagnostic/poczta.haslo"},
+  "poczta": {"serwer": "mail.danaco-group.pl", "port": 587, "nadawca": "noreply@danaco-group.pl", "plik_hasla": "/danaco-nexus/danaco-config/secrets/danaco-diagnostic/poczta.haslo"},
   "srodowiska_kod": "/danaco-nexus/danaco-services/vm-broker",
   "kosz": "/danaco-nexus/danaco-trash",
   "rm_kosz": "/danaco-nexus/danaco-programs/bin/rm",
@@ -83,7 +83,7 @@
   "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900},
   "odwiedziny": {
     "wlaczone": true,
-    "search_console": {"klucz": "/etc/danaco/danaco-diagnostic/search-console.json"}
+    "search_console": {"klucz": "/danaco-nexus/danaco-config/secrets/danaco-diagnostic/search-console.json"}
   },
   "asystent": {
     "wlaczony": true,

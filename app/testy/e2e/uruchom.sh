@@ -7,10 +7,16 @@
 # Port i nazwę jednostki zmieniają DANACO_E2E_PORT i DANACO_E2E_JEDNOSTKA (próby poza wydaniem, bez kolizji z nim).
 # Użycie: testy/e2e/uruchom.sh [katalog-na-zrzuty]
 set -euo pipefail
-# Domyślnie wersja zainstalowana: w katalogu głównym serwera (/<serwer>/danaco-services), a na serwerach w układzie
-# sprzed przeprowadzki w /danaco-services.
-ZAINSTALOWANA=/$(hostname -s)/danaco-services/danaco-diagnostic/app
+# Domyślnie wersja zainstalowana: w katalogu głównym serwera (/<serwer>/danaco-diagnostic), a na serwerze bez niego
+# w /danaco-services.
+ZAINSTALOWANA=/$(hostname -s)/danaco-diagnostic/app
 [ -d "$ZAINSTALOWANA" ] || ZAINSTALOWANA=/danaco-services/danaco-diagnostic/app
+# Żywe ustawienia serwera (root): katalog sekretów pod katalogiem głównym albo /etc/danaco/danaco-diagnostic.
+# shellcheck disable=SC2016  # wykonuje powłoka roota danego serwera
+WYBOR_USTAWIEN='u=/$(hostname -s)/danaco-config/secrets/danaco-diagnostic/ustawienia.json; [ -e "$u" ] || u=/etc/danaco/danaco-diagnostic/ustawienia.json'
+# Wartości startowe jadą do drugiego serwera razem z app/ (w programie zainstalowanym są w app/diagnostic-config/).
+KOPIOWANE=(app)
+[ ! -d "$APLIKACJA/../diagnostic-config" ] || KOPIOWANE+=(diagnostic-config)
 APLIKACJA=${DANACO_E2E_APLIKACJA:-$ZAINSTALOWANA}
 ZRZUTY=${1:-${TMPDIR:-/tmp}}
 PORT=${DANACO_E2E_PORT:-9195}
@@ -29,7 +35,7 @@ ROBOCZY=$(mktemp -d "${DANACO_E2E_KATALOG:-${TMPDIR:-/tmp}}/danaco-e2e.XXXXXX")
 chmod 0755 "$ROBOCZY"
 
 # Serwery z listy produkcji (niewyłączone, z dostępem SSH), na których test działa na plikach.
-mapfile -t SERWERY < <(sudo -n /usr/bin/python3 -I -c "import json; d=json.load(open('/etc/danaco/danaco-diagnostic/ustawienia.json')); print('\n'.join(s['ssh'] for s in d.get('sasiedzi', []) if s.get('ssh') and not s.get('wylaczony')))")
+mapfile -t SERWERY < <(sudo -n sh -c "$WYBOR_USTAWIEN; exec /usr/bin/python3 -I -c \"\$0\" \"\$u\"" "import json,sys; d=json.load(open(sys.argv[1])); print('\n'.join(s['ssh'] for s in d.get('sasiedzi', []) if s.get('ssh') and not s.get('wylaczony')))")
 ZDALNY="/tmp/danaco-przedsionek-$(basename "$ROBOCZY")"
 
 sprzatanie() {
@@ -62,8 +68,8 @@ trap sprzatanie EXIT
 # Kopia na drugim serwerze ma własną, pustą bazę odwiedzin: z produkcyjną test widziałby prawdziwe wizyty zamiast próbnych.
 for alias in "${SERWERY[@]}"; do
 	ssh -o BatchMode=yes "$alias" "sudo -n install -d -m 0700 $ZDALNY"
-	tar -C "$APLIKACJA/.." --exclude='__pycache__' -c app diagnostic-config | ssh -o BatchMode=yes "$alias" "sudo -n tar -x --no-same-owner -C $ZDALNY"
-	ssh -o BatchMode=yes "$alias" "sudo -n python3 -I -c 'import json,sys; d=json.load(open(\"/etc/danaco/danaco-diagnostic/ustawienia.json\")); s=sys.argv[1]+\"/diagnostic-config/ustawienia-\"+d[\"serwer\"]+\".json\"; import os; [d.setdefault(k,v) for k,v in (json.load(open(s)).items() if os.path.exists(s) else [])]; d.setdefault(\"odwiedziny\",{})[\"katalog_danych\"]=sys.argv[1]+\"/odwiedziny\"; json.dump(d,open(sys.argv[1]+\"/ustawienia.json\",\"w\"))' $ZDALNY"
+	tar -C "$APLIKACJA/.." --exclude='__pycache__' -c "${KOPIOWANE[@]}" | ssh -o BatchMode=yes "$alias" "sudo -n tar -x --no-same-owner -C $ZDALNY"
+	ssh -o BatchMode=yes "$alias" "sudo -n sh -c '$WYBOR_USTAWIEN; exec python3 -I -c \"\$0\" \"\$u\" \"\$1\"' 'import json,os,sys; d=json.load(open(sys.argv[1])); z=sys.argv[2]; s=next((p for p in (z+\"/diagnostic-config\", z+\"/app/diagnostic-config\") if os.path.isdir(p)), z)+\"/ustawienia-\"+d[\"serwer\"]+\".json\"; [d.setdefault(k,v) for k,v in (json.load(open(s)).items() if os.path.exists(s) else [])]; d.setdefault(\"odwiedziny\",{})[\"katalog_danych\"]=z+\"/odwiedziny\"; json.dump(d,open(z+\"/ustawienia.json\",\"w\"))' $ZDALNY"
 done
 
 sudo -n systemd-run --quiet --unit="$JEDNOSTKA" --collect --working-directory="$APLIKACJA" \

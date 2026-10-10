@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-SCIEZKA_USTAWIEN = Path("/etc/danaco/danaco-diagnostic/ustawienia.json")
 NAZWA_SERWERA = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
 NAZWA_INTERFEJSU = re.compile(r"^[A-Za-z0-9_.:-]{1,15}$")
 
@@ -33,6 +32,11 @@ PROGI_DOMYSLNE: dict[str, tuple[float, float]] = {
 KATALOG_SERWERA = Path("/") / socket.gethostname().split(".")[0]
 KOSZ_DOMYSLNY = KATALOG_SERWERA / "danaco-trash"
 SESJE_DOMYSLNE = KATALOG_SERWERA / "danaco-user" / "sessions"
+# Ustawienia, klucze i profil właściciela leżą w katalogu sekretów serwera; serwer bez katalogu głównego Danaco (dodany ze
+# strony) trzyma je w /etc/danaco/danaco-diagnostic. Katalog zakłada instalator, więc usługa i instalator wybierają to samo miejsce.
+KATALOG_SEKRETOW_SERWERA = KATALOG_SERWERA / "danaco-config" / "secrets" / "danaco-diagnostic"
+KATALOG_SEKRETOW = KATALOG_SEKRETOW_SERWERA if KATALOG_SEKRETOW_SERWERA.is_dir() else Path("/etc/danaco/danaco-diagnostic")
+SCIEZKA_USTAWIEN = KATALOG_SEKRETOW / "ustawienia.json"
 # Katalogi konfiguracji Claude Code (z podkatalogiem `projects`) poza domami kont: profile Code CLI aplikacji w katalogach
 # danych projektów, także ich podprofile kont. Wzorce glob, sprawdzane przy każdym odczycie listy sesji.
 KONFIGURACJE_CLAUDE_DOMYSLNE = tuple(
@@ -182,7 +186,7 @@ class ZarzadzaniePoczta:
     adres_api: str = "http://127.0.0.1:2580"
     uzytkownik: str = "admin"
     plik_hasla: Path = Path("/etc/danaco/danaco-hotmail/admin.haslo")
-    plik_tokenu_cloudflare: Path = Path("/etc/danaco/danaco-diagnostic/cloudflare-poczta.token")
+    plik_tokenu_cloudflare: Path = KATALOG_SEKRETOW / "cloudflare-poczta.token"
 
 
 @dataclass(frozen=True)
@@ -348,7 +352,7 @@ class Ustawienia:
     zapomniane: Zapomniane = field(default_factory=Zapomniane)
     progi: dict[str, tuple[float, float]] = field(default_factory=lambda: dict(PROGI_DOMYSLNE))
     co_ile_s: dict[str, int] = field(default_factory=lambda: dict(CO_ILE_DOMYSLNE))
-    klucz_serwerow: Path = Path("/etc/danaco/danaco-diagnostic/klucz-serwerow")
+    klucz_serwerow: Path = KATALOG_SEKRETOW / "klucz-serwerow"
     katalog_stanu: Path = Path("/run/danaco-diagnostic")
     # Brama Caddy przez gniazdo uniksowe (tylko grupa Caddy może się połączyć).
     gniazdo_bramy: Path | None = None
@@ -357,7 +361,7 @@ class Ustawienia:
     email_wlasciciela: str | None = None
     poczta: Poczta | None = None
     zarzadzanie_poczta: ZarzadzaniePoczta | None = None
-    profil: Path = Path("/etc/danaco/danaco-diagnostic/wlasciciel.json")
+    profil: Path = KATALOG_SEKRETOW / "wlasciciel.json"
     strony: Strony = field(default_factory=Strony)
     odwiedziny: Odwiedziny = field(default_factory=Odwiedziny)
     asystent: Asystent = field(default_factory=Asystent)
@@ -365,7 +369,7 @@ class Ustawienia:
     @property
     def katalog_odwiedzin(self) -> Path:
         """Baza odwiedzin i pliki lokalizacji leżą poza `app/`, które instalator podmienia przy każdym wydaniu."""
-        return self.odwiedziny.katalog_danych or self.wyjscie / "dane" / "odwiedziny"
+        return self.odwiedziny.katalog_danych or self.wyjscie / "data" / "odwiedziny"
 
     @property
     def rp_id(self) -> str | None:
@@ -379,7 +383,7 @@ class Ustawienia:
     @property
     def katalog_danych_asystenta(self) -> Path:
         """Konfiguracja asystenta (`zarzadzane/` montowane na `/etc/claude-code` w jego jednostce, `konfiguracja/` Claude Code) leży poza `app/`."""
-        return self.wyjscie / "dane" / "asystent"
+        return self.wyjscie / "data" / "asystent"
 
     @property
     def katalog_logow(self) -> Path:
@@ -387,7 +391,7 @@ class Ustawienia:
 
     @property
     def katalog_danych(self) -> Path:
-        return self.wyjscie / "dane"
+        return self.wyjscie / "data"
 
     @property
     def serwer_wydaje_polecenia(self) -> bool:
@@ -976,7 +980,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         email_wlasciciela=email,
         poczta=_poczta(dane.get("poczta")),
         zarzadzanie_poczta=_zarzadzanie_poczta(dane.get("zarzadzanie_poczta")),
-        profil=_sciezka(dane, "profil", Path("/etc/danaco/danaco-diagnostic/wlasciciel.json")),
+        profil=_sciezka(dane, "profil", KATALOG_SEKRETOW / "wlasciciel.json"),
         strony=_strony(dane.get("strony")),
         serwer=serwer,
         wyjscie=wyjscie,
@@ -1000,7 +1004,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         zapomniane=_zapomniane(dane.get("zapomniane")),
         progi=_progi(dane.get("progi")),
         co_ile_s=_co_ile(dane.get("co_ile_s")),
-        klucz_serwerow=_sciezka(dane, "klucz_serwerow", Path("/etc/danaco/danaco-diagnostic/klucz-serwerow")),
+        klucz_serwerow=_sciezka(dane, "klucz_serwerow", KATALOG_SEKRETOW / "klucz-serwerow"),
         katalog_stanu=_sciezka(dane, "katalog_stanu", Path("/run/danaco-diagnostic")),
         odwiedziny=_odwiedziny(dane.get("odwiedziny")),
         asystent=_asystent(dane.get("asystent")),

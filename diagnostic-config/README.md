@@ -1,30 +1,31 @@
 # diagnostic-config
 
 ## Cel
-Konfiguracja programu diagnostycznego serwera: żywe ustawienia tego serwera (`ustawienia.json`) oraz wartości
-startowe serwerów (danaco-nexus, danaco-server, wyłączone VPS i nowy serwer), z których instalator tworzy żywy plik przy pierwszej instalacji.
+Wartości startowe ustawień programu diagnostycznego dla serwerów (danaco-nexus, danaco-server, wyłączone VPS i nowy serwer),
+z których instalator tworzy żywe ustawienia serwera przy pierwszej instalacji i dopisuje do nich pola nowych wersji.
 
 ## Kto korzysta
-- Usługa `danaco-diagnostic.service` — czyta `ustawienia.json` przy starcie (dowiązanie
-  `/etc/danaco/danaco-diagnostic/ustawienia.json` wskazuje ten plik).
-- Instalator `app/danaco-diagnostic-zainstaluj` — tworzy `ustawienia.json` z wartości startowych i ustawia w nim
-  pola `wyjscie` i `serwer`.
-- Właściciel — edytuje `ustawienia.json` (progi alarmów, listy usług, adresy); zmiana działa po restarcie usługi
-  (`systemctl restart danaco-diagnostic`). Błąd w pliku wyłącza start usługi, a powód trafia do dziennika
-  (`journalctl -t danaco-diagnostic`).
+- Instalator `app/danaco-diagnostic-zainstaluj` — kopiuje ten katalog do `<wyjscie>/app/diagnostic-config/` (stamtąd korzysta
+  dodawanie serwera ze strony), tworzy z pliku serwera żywe `ustawienia.json` w katalogu sekretów
+  (`/<serwer>/danaco-config/secrets/danaco-diagnostic/`, na serwerze bez katalogu głównego Danaco `/etc/danaco/danaco-diagnostic/`)
+  i ustawia w nim pola `wyjscie` i `serwer`.
+- Usługa `danaco-diagnostic.service` — czyta żywe `ustawienia.json` przy starcie. Błąd w pliku wyłącza start usługi, a powód
+  trafia do dziennika (`journalctl -t danaco-diagnostic`).
+- Właściciel — zmienia żywe ustawienia (progi alarmów, listy usług, adresy) przez repozytorium `danaco-serwer-config`
+  (`diagnostic/<serwer>/ustawienia.json`, wdrożenie `deploy/danaco-config-wdroz`); zmiana działa po restarcie usługi.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
-| `ustawienia.json` | żywe ustawienia tego serwera; ścieżka wyjścia programu jest tylko w polu `wyjscie` | instalator (z pliku startowego), właściciel (edycja) | tak (tylko w katalogu wyjścia, nie w repozytorium) |
 | `ustawienia-danaco-nexus.json` | wartości startowe danaco-nexus (serwer naprawczy: hasło, maszyny wirtualne) | admin | tak |
 | `ustawienia-danaco-server.json` | wartości startowe danaco-server (bez hasła; naprawy zleca danaco-nexus) | admin | tak |
 | `ustawienia-danaco-system.json` | wartości startowe danaco-system (VPS bez sieci prywatnej; stan i naprawy przez SSH z danaco-nexus) | admin | tak |
 | `ustawienia-danaco-web.json` | wartości startowe danaco-web (VPS bez sieci prywatnej; stan i naprawy przez SSH z danaco-nexus) | admin | tak |
 | `ustawienia-danaco-data.json` | wartości startowe danaco-data (VPS bez sieci prywatnej; stan i naprawy przez SSH z danaco-nexus) | admin | tak |
-| `ustawienia-nowy-serwer.json` | wartości startowe serwera dodanego ze strony (przycisk „Dodaj serwer”); interfejs publiczny wykrywa instalator | admin | tak |
+| `ustawienia-nowy-serwer.json` | wartości startowe serwera dodanego ze strony (przycisk „Dodaj serwer”); interfejs publiczny wykrywa instalator, kosz i sesje program wyznacza z katalogu głównego serwera (`/<serwer>/danaco-trash`, `/<serwer>/danaco-user/sessions`) | admin | tak |
 
 ## Sprzątanie
-Nic nie jest czyszczone automatycznie. Instalator nigdy nie nadpisuje `ustawienia.json` (zmienia w nim tylko pola
-`wyjscie` i `serwer`); pliki startowe są nadpisywane wersją z repozytorium.
+Nic nie jest czyszczone automatycznie. Instalator nigdy nie nadpisuje żywego `ustawienia.json` (dopisuje tylko brakujące
+pola i zmienia `wyjscie` oraz `serwer`); kopia wartości startowych w `<wyjscie>/app/diagnostic-config/` jest nadpisywana
+wersją z repozytorium przy każdej instalacji.

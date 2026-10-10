@@ -1,4 +1,4 @@
-# dane
+# data
 
 ## Cel
 Dane tworzone przez działającą usługę `danaco-diagnostic` na tym serwerze, poza katalogiem `app/`, który instalator podmienia
