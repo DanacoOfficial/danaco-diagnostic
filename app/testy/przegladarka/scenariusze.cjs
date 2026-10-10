@@ -3639,7 +3639,8 @@ async function scenariuszPrzekazywaniaPoczty(przegladarka) {
   wynik("przekazywanie: usunięcie reguły wymaga potwierdzenia", (await strona.locator("button", { hasText: "Usuń na stałe" }).count()) === 1 && /kontakt@e-kancelaria\.app/.test(await widokTekst(strona)));
   await strona.locator("button", { hasText: "Usuń na stałe" }).click();
   await czekajNaTekstPoczty(strona, /Usunięto regułę/);
-  wynik("przekazywanie: reguła znika po usunięciu", !/kontakt@e-kancelaria\.app/.test(await widokTekst(strona)));
+  // Jak przy koncie poczty: komunikat pojawia się przed ponownym wczytaniem reguł Cloudflare.
+  wynik("przekazywanie: reguła znika po usunięciu", await doczekaj(async () => !/kontakt@e-kancelaria\.app/.test(await widokTekst(strona))));
   await strona.locator("button", { hasText: "Dodaj adres docelowy" }).click();
   await strona.locator("#poczta-adres-email").fill("nowy@example.pl");
   await strona.locator("button", { hasText: "Dodaj adres" }).last().click();
