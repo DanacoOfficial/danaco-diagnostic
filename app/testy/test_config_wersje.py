@@ -152,7 +152,7 @@ class TestAkcjiWersji(PodstawaWersji):
         for cel in ({"etap": "przedsionek"}, {"x": 1}):
             with self.assertRaises(BladAkcji):
                 cw.waliduj_cel(cw.WROC, cel)
-        for cel in ({"wersja": "2.1"}, {"wersja": "2.1.299; ls"}, {"wersja": 5}, {}, None, {"wersja": "2.1.299", "x": 1}):
+        for cel in ({"wersja": "2.1"}, {"wersja": "2.1.299; ls"}, {"wersja": "2.1.299\n"}, {"wersja": "--help"}, {"wersja": 5}, {}, None, {"wersja": "2.1.299", "x": 1}):
             with self.subTest(cel=cel), self.assertRaises(BladAkcji):
                 cw.waliduj_cel(cw.PRZYPNIJ, cel)
 

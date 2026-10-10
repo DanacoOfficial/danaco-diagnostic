@@ -10,7 +10,6 @@ from typing import Any
 from .config_git import (
     DOZWOLONE_PLIKI_ZMIANY, KATALOG_KONFIGURACJI, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZMIENIL, WZOR_COMMITU, WZOR_SCIEZKI_MIEJSCA, git_lub_blad,
 )
-from .kontekst import Kontekst
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -21,7 +20,7 @@ ROZDZIELNIK_REKORDU = "\x1e"
 ROZDZIELNIK_POLA = "\x1f"
 FORMAT = ROZDZIELNIK_REKORDU + ROZDZIELNIK_POLA.join(("%H", "%aI", "%an", "%s", "%B")) + ROZDZIELNIK_POLA
 WZOR_STOPKI = re.compile(r"^([A-Za-z-]+): (.+)$", re.MULTILINE)
-WZOR_MIEJSCA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*$")
+WZOR_MIEJSCA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 
 
 def autor_zmiany(tresc: str) -> str:
@@ -48,7 +47,7 @@ def _rekord(tekst: str) -> dict[str, Any] | None:
     }
 
 
-def historia(k: Kontekst, u: Ustawienia, parametry: dict[str, Any] | None) -> dict[str, Any]:
+def historia(u: Ustawienia, parametry: dict[str, Any] | None) -> dict[str, Any]:
     """Zmiany plików miejsc (najnowsze pierwsze); `miejsce` zawęża do jednego miejsca, `po` (skrót) wznawia listę za podanym zatwierdzeniem."""
     parametry = parametry or {}
     limit = parametry.get("limit", DOMYSLNY_LIMIT)
@@ -69,11 +68,11 @@ def historia(k: Kontekst, u: Ustawienia, parametry: dict[str, Any] | None) -> di
         wersja = f"{po}^"
     if not _repozytorium_istnieje(u):
         return {"zmiany": [], "dalej": None}
-    wyjscie = git_lub_blad(k, u, "log", wersja, f"--max-count={limit + 1}", f"--format={FORMAT}", "--name-only", "--", sciezka)
+    wyjscie = git_lub_blad(u, "log", wersja, f"--max-count={limit + 1}", f"--format={FORMAT}", "--name-only", "--", sciezka, wzorce_literalne=miejsce is not None)
     rekordy = [r for r in (_rekord(blok) for blok in wyjscie.split(ROZDZIELNIK_REKORDU) if blok.strip()) if r is not None]
     dalej = rekordy[limit - 1]["commit"] if len(rekordy) > limit else None
     rekordy = rekordy[:limit]
-    cofniete = _cofniete(k, u)
+    cofniete = _cofniete(u)
     for r in rekordy:
         r["cofniete"] = r["pelny"] in cofniete
         r["mozna_cofnac"], r["powod_blokady"] = _mozna_cofnac(r)
@@ -84,8 +83,8 @@ def _repozytorium_istnieje(u: Ustawienia) -> bool:
     return (u.danaco_config.korzen / ".git").exists()
 
 
-def _cofniete(k: Kontekst, u: Ustawienia) -> set[str]:
-    wyjscie = git_lub_blad(k, u, "log", "--max-count=500", f"--grep=^{STOPKA_COFNIETO}: ", "--format=%B", "HEAD")
+def _cofniete(u: Ustawienia) -> set[str]:
+    wyjscie = git_lub_blad(u, "log", "--max-count=500", f"--grep=^{STOPKA_COFNIETO}: ", "--format=%B", "HEAD")
     return {m.group(1) for m in re.finditer(rf"^{STOPKA_COFNIETO}: ([0-9a-f]{{40}})$", wyjscie, re.MULTILINE)}
 
 
@@ -102,14 +101,14 @@ def _mozna_cofnac(rekord: dict[str, Any]) -> tuple[bool, str | None]:
     return True, None
 
 
-def zmiana(k: Kontekst, u: Ustawienia, commit: Any) -> dict[str, Any]:
+def zmiana(u: Ustawienia, commit: Any) -> dict[str, Any]:
     """Jedno zatwierdzenie z różnicami plików miejsc (tekst unified diff, przycięty do 64 KB)."""
     if not isinstance(commit, str) or not WZOR_COMMITU.match(commit):
         raise BladAkcji("zle-zadanie", "Zatwierdzenie trzeba wskazać skrótem (7–40 znaków szesnastkowych).")
-    wyjscie = git_lub_blad(k, u, "show", "--no-color", "--no-ext-diff", "--no-textconv", f"--format={FORMAT}", "--name-only", commit, "--", f"{KATALOG_KONFIGURACJI}/danaco-*/*")
+    wyjscie = git_lub_blad(u, "show", "--no-color", "--no-ext-diff", "--no-textconv", f"--format={FORMAT}", "--name-only", commit, "--", f"{KATALOG_KONFIGURACJI}/danaco-*/*", wzorce_literalne=False)
     rekord = _rekord(wyjscie.split(ROZDZIELNIK_REKORDU)[-1])
     if rekord is None or not rekord["pliki"]:
         raise BladAkcji("cel-zmienil-sie", "To zatwierdzenie nie zmienia plików miejsc albo nie istnieje.")
-    roznice = git_lub_blad(k, u, "show", "--no-color", "--no-ext-diff", "--no-textconv", "--format=", "--patch", rekord["pelny"], "--", *rekord["pliki"])
+    roznice = git_lub_blad(u, "show", "--no-color", "--no-ext-diff", "--no-textconv", "--format=", "--patch", rekord["pelny"], "--", *rekord["pliki"])
     przyciete = len(roznice.encode("utf-8")) > MAKS_ROZMIAR_ROZNIC_B
     return {**rekord, "roznice": roznice.encode("utf-8")[:MAKS_ROZMIAR_ROZNIC_B].decode("utf-8", errors="ignore"), "przyciete": przyciete}

@@ -20,7 +20,7 @@ from .uwierzytelnianie import BladAkcji
 WROC = "wroc-wersje-code-cli"
 PRZYPNIJ = "przypnij-wersje-code-cli"
 AKCJE = (WROC, PRZYPNIJ)
-WZOR_WERSJI = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}$")
+WZOR_WERSJI = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\Z")
 FORMAT_STANU = 1
 # Automat chodzi raz na dobę: stan starszy niż dwie doby oznacza, że timer nie działa (fakt W5 planu).
 MAKS_WIEK_STANU_S = 2 * 86400

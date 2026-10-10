@@ -15,7 +15,7 @@ from danaco_diagnostic.ustawienia import Ustawienia, z_slownika
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem
-from .pomoce_config import MIEJSCE_ASYSTENT, git, wykonawca_lokalny, wywolania, zapisz_atrape, zbuduj_magazyn, zbuduj_repozytorium
+from .pomoce_config import MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, wykonawca_lokalny, wywolania, zapisz_atrape, zbuduj_magazyn, zbuduj_repozytorium
 
 ID = "diagnostic/asystent"
 SCIEZKA_MIEJSCA = "danaco-code-cli-config/danaco-diagnostic/asystent"
@@ -71,6 +71,7 @@ class Serwer:
 class PodstawaZapisu(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
+        zaufany_katalog_testu(self)
         self.s = Serwer(self.katalog, "danaco-nexus", sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server"}])
         self.zdalne = self.katalog / "zdalne.git"
         subprocess.run(["git", "init", "--quiet", "--bare", "--initial-branch=main", str(self.zdalne)], check=True)
@@ -205,8 +206,42 @@ class TestZapisu(PodstawaZapisu):
         git(self.s.korzen, "config", "core.sshCommand", str(skrypt))
         skrot = self.zapisz(self.podglad({"model": "claude-sonnet-5-5"}))["szczegoly"]["commit"]
         zapis.cofnij(self.s.k, self.s.u, {"commit": skrot})
-        config_historia.zmiana(self.s.k, self.s.u, skrot)
+        config_historia.zmiana(self.s.u, skrot)
         self.assertFalse(znacznik.exists())
+
+    def test_repozytorium_z_filtrem_w_konfiguracji_jest_odrzucane_przed_zapisem(self) -> None:
+        znacznik = self.katalog / "filtr-uruchomiony"
+        git(self.s.korzen, "config", "filter.x.clean", f"touch {znacznik}")
+        with self.assertRaises(BladAkcji) as kontekst:
+            config_git.wersja_sciezki(self.s.u, SCIEZKA_MIEJSCA)
+        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        self.assertIn("filter.x.clean", kontekst.exception.komunikat)
+        self.assertFalse(znacznik.exists())
+
+    def test_polecenia_sieciowe_zastepuja_pomocnika_poswiadczen_i_program_hasel_z_repozytorium(self) -> None:
+        git(self.s.korzen, "config", "credential.helper", "!touch /nie-powinno-byc")
+        git(self.s.korzen, "config", "core.askPass", "/nie-powinno-byc")
+        git(self.s.korzen, "config", "core.sshCommand", "/nie-powinno-byc")
+        wartosci = config_git.git_lub_blad(self.s.u, "config", "--get-all", "credential.helper", siec=True).splitlines()
+        self.assertEqual(wartosci[-1], "")
+        self.assertEqual(config_git.git_lub_blad(self.s.u, "config", "--get", "core.askPass", siec=True).strip(), "")
+        self.assertEqual(config_git.git_lub_blad(self.s.u, "config", "--get", "core.sshCommand", siec=True).strip(), "ssh")
+        self.assertEqual(config_git.git_lub_blad(self.s.u, "config", "--get", "core.askPass").strip(), "/nie-powinno-byc")
+
+    def test_pomocnik_gh_tylko_z_wyznaczonym_katalogiem_konfiguracji(self) -> None:
+        u = z_slownika({
+            "serwer": "danaco-nexus", "serwer_akcji": "danaco-nexus", "wyjscie": str(self.katalog / "wyjscie"),
+            "danaco_config": {"korzen": str(self.s.korzen), "publikacja": {"wlaczona": True, "gh_config_dir": str(self.katalog / "gh")}},
+        })
+        wartosci = config_git.git_lub_blad(u, "config", "--get-all", "credential.helper", siec=True).splitlines()
+        self.assertEqual(wartosci[-1], config_git.POMOCNIK_POSWIADCZEN_GH)
+
+    def test_identyfikatory_z_znakiem_nowego_wiersza_sa_odrzucane(self) -> None:
+        for wartosc in ("diagnostic/asystent\n", "diagnostic/asystent "):
+            with self.subTest(wartosc=wartosc):
+                self.assertEqual(self.odmowa(zapis.rozbierz_miejsce, wartosc).kod, "zle-zadanie")
+        self.assertEqual(self.odmowa(zapis.sprawdz_identyfikator_propozycji, "a" * 32 + "\n").kod, "zle-zadanie")
+        self.assertEqual(self.odmowa(config_historia.historia, self.s.u, {"miejsce": "diagnostic/asystent\n"}).kod, "zle-zadanie")
 
     def test_propozycja_jest_jednorazowa(self) -> None:
         propozycja = self.podglad({"model": "claude-sonnet-5-5"})
@@ -356,7 +391,7 @@ class TestHistorii(PodstawaZapisu):
         pierwsza = self.zapisz(self.podglad({"model": "claude-sonnet-5-5"}, autor="agent"))["szczegoly"]["commit"]
         self.zapisz(self.podglad({"pamiec.dni": 10}))
         zapis.cofnij(self.s.k, self.s.u, {"commit": pierwsza})
-        lista = config_historia.historia(self.s.k, self.s.u, {"miejsce": ID})["zmiany"]
+        lista = config_historia.historia(self.s.u, {"miejsce": ID})["zmiany"]
         self.assertEqual([z["autor"] for z in lista], ["wlasciciel", "wlasciciel", "agent", "poza-panelem"])
         cofniecie, druga, pierwsza_zmiana, poczatkowa = lista
         self.assertEqual((cofniecie["mozna_cofnac"], cofniecie["z_panelu"]), (False, True))
@@ -369,38 +404,38 @@ class TestHistorii(PodstawaZapisu):
     def test_filtr_miejsca_limit_i_stronicowanie(self) -> None:
         for dni in (10, 11, 12):
             self.zapisz(self.podglad({"pamiec.dni": dni}))
-        pierwsza = config_historia.historia(self.s.k, self.s.u, {"limit": 2})
+        pierwsza = config_historia.historia(self.s.u, {"limit": 2})
         self.assertEqual(len(pierwsza["zmiany"]), 2)
         self.assertIsNotNone(pierwsza["dalej"])
-        reszta = config_historia.historia(self.s.k, self.s.u, {"limit": 5, "po": pierwsza["dalej"]})
+        reszta = config_historia.historia(self.s.u, {"limit": 5, "po": pierwsza["dalej"]})
         self.assertEqual(len(reszta["zmiany"]), 2)
         self.assertIsNone(reszta["dalej"])
-        self.assertEqual(config_historia.historia(self.s.k, self.s.u, {"miejsce": "diagnostic/inne"})["zmiany"], [])
+        self.assertEqual(config_historia.historia(self.s.u, {"miejsce": "diagnostic/inne"})["zmiany"], [])
 
     def test_niepoprawne_parametry(self) -> None:
         for parametry in ({"limit": 0}, {"limit": 500}, {"limit": "5"}, {"miejsce": "../x"}, {"po": "nie-skrot"}):
             with self.subTest(parametry=parametry):
-                self.assertEqual(self.odmowa(config_historia.historia, self.s.k, self.s.u, parametry).kod, "zle-zadanie")
+                self.assertEqual(self.odmowa(config_historia.historia, self.s.u, parametry).kod, "zle-zadanie")
 
     def test_szczegoly_zmiany_z_roznicami(self) -> None:
         skrot = self.zapisz(self.podglad({"model": "claude-sonnet-5-5"}))["szczegoly"]["commit"]
-        zmiana = config_historia.zmiana(self.s.k, self.s.u, skrot)
+        zmiana = config_historia.zmiana(self.s.u, skrot)
         self.assertIn('-  "model": "claude-opus-5-5"', zmiana["roznice"])
         self.assertIn('+  "model": "claude-sonnet-5-5"', zmiana["roznice"])
         self.assertFalse(zmiana["przyciete"])
         (self.s.korzen / "danaco-code-cli-config" / "README.md").write_text("# zmiana\n", encoding="utf-8")
         git(self.s.korzen, "commit", "--quiet", "-am", "README")
-        self.assertEqual(self.odmowa(config_historia.zmiana, self.s.k, self.s.u, git(self.s.korzen, "rev-parse", "--short", "HEAD").strip()).kod, "cel-zmienil-sie")
-        self.assertEqual(self.odmowa(config_historia.zmiana, self.s.k, self.s.u, "xyz").kod, "zle-zadanie")
+        self.assertEqual(self.odmowa(config_historia.zmiana, self.s.u, git(self.s.korzen, "rev-parse", "--short", "HEAD").strip()).kod, "cel-zmienil-sie")
+        self.assertEqual(self.odmowa(config_historia.zmiana, self.s.u, "xyz").kod, "zle-zadanie")
 
     def test_brak_repozytorium_daje_pusta_historie(self) -> None:
         u = z_slownika({"serwer": "danaco-nexus", "wyjscie": str(self.katalog / "w"), "danaco_config": {"korzen": str(self.katalog / "brak")}})
-        self.assertEqual(config_historia.historia(self.s.k, u, None), {"zmiany": [], "dalej": None})
+        self.assertEqual(config_historia.historia(u, None), {"zmiany": [], "dalej": None})
 
 
 class TestSzczegolowMiejsca(PodstawaZapisu):
     def test_miejsce_z_trescia_wersja_i_historia(self) -> None:
-        dane = zapis.szczegoly_miejsca(self.s.k, self.s.u, ID)
+        dane = zapis.szczegoly_miejsca(self.s.u, ID)
         self.assertEqual(dane["pola"]["model"], "claude-opus-5-5")
         instrukcja = next(s for s in dane["sekcje"] if s["sekcja"] == "instrukcja")
         self.assertEqual((instrukcja["tresc"], instrukcja["wypelniona"], instrukcja["etykieta"]), ("Pracuj po polsku.", True, "Instrukcja"))
@@ -410,11 +445,11 @@ class TestSzczegolowMiejsca(PodstawaZapisu):
         self.assertEqual(len(dane["historia"]), 1)
 
     def test_nowa_wersja_po_zapisie_i_brak_miejsca(self) -> None:
-        przed = zapis.szczegoly_miejsca(self.s.k, self.s.u, ID)["wersja"]
+        przed = zapis.szczegoly_miejsca(self.s.u, ID)["wersja"]
         self.zapisz(self.podglad({"model": "claude-sonnet-5-5"}))
-        self.assertNotEqual(zapis.szczegoly_miejsca(self.s.k, self.s.u, ID)["wersja"], przed)
-        self.assertEqual(self.odmowa(zapis.szczegoly_miejsca, self.s.k, self.s.u, "diagnostic/brak").kod, "cel-zmienil-sie")
-        self.assertEqual(self.odmowa(zapis.szczegoly_miejsca, self.s.k, self.s.u, 5).kod, "zle-zadanie")
+        self.assertNotEqual(zapis.szczegoly_miejsca(self.s.u, ID)["wersja"], przed)
+        self.assertEqual(self.odmowa(zapis.szczegoly_miejsca, self.s.u, "diagnostic/brak").kod, "cel-zmienil-sie")
+        self.assertEqual(self.odmowa(zapis.szczegoly_miejsca, self.s.u, 5).kod, "zle-zadanie")
 
 
 class TestWdrozeniaNaDrugimSerwerze(PodstawaZapisu):
@@ -465,6 +500,6 @@ class TestWdrozeniaNaDrugimSerwerze(PodstawaZapisu):
         git(self.s.korzen, "remote", "set-url", "origin", str(self.zdalne))
         with config_git.blokada_zapisu(self.s.u):
             pass
-        wynik = zapis.opublikuj_akcja(self.s.k, self.s.u)
+        wynik = zapis.opublikuj_akcja(self.s.u)
         self.assertTrue(wynik["szczegoly"]["opublikowano"])
         self.assertEqual(git(self.zdalne, "rev-parse", "main").strip(), self.s.head())

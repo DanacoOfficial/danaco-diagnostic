@@ -33,7 +33,10 @@ FLAGI_Z_WARTOSCIA = {
     "--system-prompt-snapshot", "--plugin-dir", "--add-dir", "--fallback-model", "--agents", "--max-budget-usd", "--name", "-n",
 }
 FLAGI_WIELOKROTNE = {"--mcp-config"}
+FLAGI_Z_TRESCIA = {"--system-prompt", "--append-system-prompt", "--agents"}
+MAKS_DLUGOSC_ARGUMENTU_POZYCYJNEGO = 60
 MAKS_POLECENIA = 600
+ZASTEPNIK_TRESCI = "(treść)"
 
 
 @dataclass
@@ -125,6 +128,30 @@ def etap_binarki(argv: list[str]) -> str | None:
 def _plik_albo_tresc(wartosc: str) -> str:
     """Wartość flagi z plikiem konfiguracji: ścieżka zostaje, treść JSON podana wprost (może zawierać nagłówki z tokenami) jest zastąpiona opisem."""
     return wartosc if wartosc.startswith("/") else "(treść JSON)"
+
+
+def polecenie_bez_tresci(argv: list[str]) -> list[str]:
+    """Argumenty do zapisu w dzienniku: treść pytania (argument pozycyjny z odstępami albo długi) i wartości flag z instrukcją lub agentami
+    są zastąpione opisem, bo dziennik ma pokazywać konfigurację uruchomienia, a nie rozmowę."""
+    wynik = argv[:1]
+    i = 1
+    while i < len(argv):
+        arg = argv[i]
+        i += 1
+        nazwa, rownosc, _ = arg.partition("=")
+        if arg in FLAGI_Z_TRESCIA and i < len(argv):
+            wynik += [arg, ZASTEPNIK_TRESCI]
+            i += 1
+        elif rownosc and nazwa in FLAGI_Z_TRESCIA:
+            wynik.append(f"{nazwa}={ZASTEPNIK_TRESCI}")
+        elif arg in FLAGI_Z_WARTOSCIA and i < len(argv):
+            wynik += [arg, argv[i]]
+            i += 1
+        elif not arg.startswith("-") and (len(arg) > MAKS_DLUGOSC_ARGUMENTU_POZYCYJNEGO or any(znak.isspace() for znak in arg)):
+            wynik.append(ZASTEPNIK_TRESCI)
+        else:
+            wynik.append(arg)
+    return wynik
 
 
 def parsuj_flagi(argv: list[str]) -> dict[str, Any]:
@@ -247,7 +274,7 @@ def rozpoznaj(dane: DaneProcesu, serwer: str, magazyn: str, znaczniki_prob: tupl
         "wysilek": flagi["wysilek"],
         "flagi": {k: v for k, v in flagi.items() if k not in ("model", "wysilek", "tryb", "bez_modelu")},
         "bez_modelu": bool(flagi.get("bez_modelu")),
-        "polecenie": oczysc_polecenie(dane.argv, MAKS_POLECENIA),
+        "polecenie": oczysc_polecenie(polecenie_bez_tresci(dane.argv), MAKS_POLECENIA),
         "katalog_roboczy": dane.cwd,
         "jednostka": jednostka_cgroup(dane.cgroup),
         "projekt": projekt,

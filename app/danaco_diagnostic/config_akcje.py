@@ -67,7 +67,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         projekt, miejsce = config_zapis.rozbierz_miejsce(propozycja["miejsce"])
         if propozycja["miejsce"] != cel["miejsce"]:
             raise BladAkcji("zle-zadanie", "Propozycja dotyczy innego miejsca niż w żądaniu.")
-        if (wersja_sciezki(k, ustawienia, f"danaco-code-cli-config/danaco-{projekt}/{miejsce}") or "brak") != propozycja["baza"]:
+        if (wersja_sciezki(ustawienia, f"danaco-code-cli-config/danaco-{projekt}/{miejsce}") or "brak") != propozycja["baza"]:
             raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od przygotowania podglądu. Przygotuj podgląd ponownie.")
         zmiany = [(r["etykieta"], f"{_pokaz(r['bylo'])} → {_pokaz(r['jest'])}") for r in propozycja["roznice_pol"][:MAKS_ZMIAN_W_OKNIE]]
         zmiany += [(f"Treść: {r['etykieta']}", f"{r['znaki_bylo']} → {r['znaki_jest']} znaków") for r in propozycja["roznice_tresci"]]
@@ -81,7 +81,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             [("Miejsce", cel["miejsce"]), ("Autor zmiany", config_zapis.ETYKIETY_AUTOROW[propozycja["autor"]]), *zmiany],
         )
     if akcja == COFNIJ:
-        opis = config_zapis.opis_cofniecia(k, ustawienia, cel["commit"])
+        opis = config_zapis.opis_cofniecia(ustawienia, cel["commit"])
         return OpisAkcji(
             f"Cofnąć zmianę {opis['commit']} w miejscu {opis['miejsce']}?",
             ["Pliki miejsca wrócą do stanu sprzed tej zmiany (późniejsze zmiany innych pól zostają), a konfiguracja zostanie złożona z próbą silnika.",
@@ -114,5 +114,5 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
         return config_zapis.cofnij(k, ustawienia, cel)
     if akcja == OPUBLIKUJ:
         with blokada_zapisu(ustawienia):
-            return config_zapis.opublikuj_akcja(k, ustawienia)
+            return config_zapis.opublikuj_akcja(ustawienia)
     return config_zapis.wdroz(k, ustawienia, cel)

@@ -155,6 +155,15 @@ class TestBezpieczenstwaUruchamianiaGit(PodstawaGit):
             g.otworz_repozytorium(stos, str(self.korzen), AUTOR)
         self.assertFalse(znacznik.exists())
 
+    def test_programy_zdalnego_transportu_z_konfiguracji_odrzucaja_repozytorium(self) -> None:
+        for ustawienie in ("remote.origin.receivepack", "remote.origin.uploadpack", "remote.origin.vcs"):
+            with self.subTest(ustawienie=ustawienie):
+                self.git("config", ustawienie, "touch /nie-powinno-byc")
+                with contextlib.ExitStack() as stos, self.assertRaises(BladPliku) as kontekst:
+                    g.otworz_repozytorium(stos, str(self.korzen), AUTOR)
+                self.assertEqual(kontekst.exception.kod, "katalog-niebezpieczny")
+                self.git("config", "--unset", ustawienie)
+
     def test_autor_zatwierdzenia_to_wlasciciel_a_nie_konto_systemu(self) -> None:
         self.zapisz_plik("README.md", "nowy opis\n")
         g.zatwierdz_plik(self.repo, "README.md", "Zmiana opisu\n")

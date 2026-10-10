@@ -7,7 +7,7 @@ from typing import Any
 from danaco_diagnostic.config_usluga import DanacoConfigUslugi
 from danaco_diagnostic.odczyty_zarzadzania import OdczytySerwerow
 
-from .pomoce_config import MIEJSCE_ASYSTENT, git, wykonawca_lokalny, wywolania, zapisz_atrape, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium
+from .pomoce_config import MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, wykonawca_lokalny, wywolania, zapisz_atrape, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium
 from .test_config_wersje import stan as stan_automatu_probny
 from .test_serwer import PodstawaSerwera
 
@@ -20,6 +20,7 @@ TRASY_ODCZYTU = (
 class PodstawaApiConfig(PodstawaSerwera):
     def setUp(self) -> None:
         super().setUp()
+        zaufany_katalog_testu(self)
         pola = copy.deepcopy(MIEJSCE_ASYSTENT)
         pola["tresc"] = {"zrodlo": "repozytorium"}
         self.magazyn = self.katalog / "code-cli"

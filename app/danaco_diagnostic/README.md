@@ -56,7 +56,7 @@ w `README.md` katalogu diagnostyki.
 | `config_katalog.py` | katalog opcji i opis pól miejsca dla ekranu: listy wyboru z `opcje/`, profili, kont; pola nieedytowalne z powodem | admin | tak |
 | `config_zmiany.py` | sprawdzenie wartości pól wobec katalogu, nałożenie zmian na plik miejsca, zapis plików w układzie repozytorium (czysty, bez dostępu do dysku) | admin | tak |
 | `config_nakladka.py` | kandydat konfiguracji sprawdzony przez `danaco-code-cli zloz --bez-proby` w nakładce i osobnym magazynie próbnym; różnice plików złożonych | admin | tak |
-| `config_git.py` | operacje git na `danaco-config`: polecenia, blokada zapisu, kontrola stanu repozytorium, znacznik wersji miejsca | admin | tak |
+| `config_git.py` | operacje git na `danaco-config` na wspólnym `git_repozytorium`: polecenia (w tym sieciowe z własnymi poświadczeniami), blokada zapisu, kontrola stanu repozytorium, znacznik wersji miejsca | admin | tak |
 | `config_zapis.py` | odczyt miejsca do edycji, propozycja zmiany, zapis z zatwierdzeniem i złożeniem, cofnięcie, publikacja i wdrożenie na drugim serwerze | admin | tak |
 | `config_historia.py` | historia zmian miejsc z gita: autor (właściciel, agent), cofnięcia, różnice zmiany | admin | tak |
 | `config_akcje.py` | akcje `zapisz-konfiguracje-miejsca`, `cofnij-zmiane-konfiguracji`, `opublikuj-konfiguracje`, `wdroz-konfiguracje-miejsca`: walidacja celu, opis okna potwierdzenia, wykonanie | admin | tak |

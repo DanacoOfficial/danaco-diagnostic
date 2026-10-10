@@ -46,7 +46,8 @@ WZOR_NAGLOWKA_FRAGMENTU = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? 
 WZOR_ZNAKU_STERUJACEGO = re.compile(r"[\x00-\x1f\x7f]")
 # Ustawienia, którymi konfiguracja repozytorium potrafi uruchomić program (filtry zapisu i odczytu plików, sterowniki scalania, programy
 # różnic). Wiersz poleceń wyłącza tylko wskazane ustawienia, a nazwy filtrów i sterowników zależą od repozytorium, więc takie repozytorium jest odrzucane.
-WZOR_URUCHAMIAJACEGO_USTAWIENIA = re.compile(r"^(?:filter\..+\.(?:clean|smudge|process)|merge\..+\.driver|diff\..+\.(?:command|textconv))$", re.S)
+WZOR_URUCHAMIAJACEGO_USTAWIENIA = re.compile(
+    r"^(?:filter\..+\.(?:clean|smudge|process)|merge\..+\.driver|diff\..+\.(?:command|textconv)|remote\..+\.(?:receivepack|uploadpack|vcs))$", re.S)
 OPERACJE_W_TOKU = (
     ("MERGE_HEAD", "scalanie"), ("CHERRY_PICK_HEAD", "cherry-pick"), ("REVERT_HEAD", "cofanie"), ("rebase-merge", "rebase"),
     ("rebase-apply", "rebase"), ("BISECT_LOG", "bisect"),
@@ -110,7 +111,7 @@ def _program_git() -> str:
     return program
 
 
-def _srodowisko(zapis: bool, autor: Autor | None, wzorce_literalne: bool = True) -> dict[str, str]:
+def _srodowisko(zapis: bool, autor: Autor | None, wzorce_literalne: bool = True, dodatkowe: dict[str, str] | None = None) -> dict[str, str]:
     srodowisko = {
         "PATH": KATALOGI_PROGRAMOW, "LC_ALL": "C.UTF-8", "HOME": "/nonexistent", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_TERMINAL_PROMPT": "0", "GIT_EDITOR": "true", "GIT_PAGER": "cat",
@@ -121,6 +122,8 @@ def _srodowisko(zapis: bool, autor: Autor | None, wzorce_literalne: bool = True)
         srodowisko["GIT_OPTIONAL_LOCKS"] = "0"
     if autor is not None:
         srodowisko.update({"GIT_AUTHOR_NAME": autor.nazwa, "GIT_AUTHOR_EMAIL": autor.email, "GIT_COMMITTER_NAME": autor.nazwa, "GIT_COMMITTER_EMAIL": autor.email})
+    if dodatkowe:
+        srodowisko.update(dodatkowe)
     return srodowisko
 
 
@@ -154,16 +157,20 @@ def _odmow_uruchamiajacej_konfiguracji(repo: Repozytorium) -> None:
 
 
 def uruchom(repo: Repozytorium, argumenty: list[str], *, wejscie: bytes | None = None, zapis: bool = False, limit_s: float = LIMIT_GIT_S,
-            kody: tuple[int, ...] = (0,), z_autorem: bool = False, wzorce_literalne: bool = True) -> subprocess.CompletedProcess[bytes]:
-    """Polecenie git w repozytorium; kod wyjścia spoza `kody` to `BladPliku("git-blad")` z początkiem komunikatu błędu git."""
+            kody: tuple[int, ...] = (0,), z_autorem: bool = False, wzorce_literalne: bool = True, ustawienia: tuple[str, ...] = (),
+            srodowisko: dict[str, str] | None = None) -> subprocess.CompletedProcess[bytes]:
+    """Polecenie git w repozytorium; kod wyjścia spoza `kody` to `BladPliku("git-blad")` z początkiem komunikatu błędu git.
+    `ustawienia` (wpisy `klucz=wartość`, po jednym `-c` na wpis) i `srodowisko` służą poleceniom sieciowym, które muszą dodatkowo zastąpić ustawienia
+    repozytorium uruchamiające programy (pomocnik poświadczeń, `core.askPass`) i podać katalog konfiguracji poświadczeń."""
     polecenie = [
         repo.program, "--git-dir", os.path.join(repo.korzen, ".git"), "--work-tree", repo.korzen,
         "-c", "core.quotepath=off", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.pager=cat",
-        "-c", f"safe.directory={repo.korzen}", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", *argumenty,
+        "-c", f"safe.directory={repo.korzen}", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false",
+        *(argument for wpis in ustawienia for argument in ("-c", wpis)), *argumenty,
     ]
     try:
         wynik = subprocess.run(polecenie, input=wejscie, capture_output=True, timeout=limit_s, check=False, cwd=repo.korzen,
-                               env=_srodowisko(zapis, repo.autor if z_autorem else None, wzorce_literalne))
+                               env=_srodowisko(zapis, repo.autor if z_autorem else None, wzorce_literalne, srodowisko))
     except subprocess.TimeoutExpired as blad:
         raise BladPliku("limit-czasu", f"Polecenie git {argumenty[0]} trwało ponad {int(limit_s)} s.") from blad
     if wynik.returncode not in kody:

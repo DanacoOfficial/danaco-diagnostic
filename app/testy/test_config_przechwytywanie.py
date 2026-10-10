@@ -136,6 +136,24 @@ class TestRejestruUruchomien(PrzypadekZKatalogiem):
         self.assertEqual(wyniki, [True, True, True, False, False])
         self.assertEqual(r.odrzucone_przez_limit, 2)
 
+    def test_odczyt_bierze_najnowsze_uruchomienia_i_zglasza_ograniczenie(self) -> None:
+        r = self.rejestr()
+        for numer in range(5):
+            self.zegar.przesun(3600)
+            r.dodaj(self.rekord(f"k:{numer}:1", start=self.zegar() - 10), "zdarzenie")
+        wszystkie = r.rekordy()
+        self.assertEqual(([x["klucz"] for x in wszystkie], r.odczyt_ograniczony), ([f"k:{n}:1" for n in range(5)], False))
+        ostatnie = r.rekordy(maks=2)
+        self.assertEqual(([x["klucz"] for x in ostatnie], r.odczyt_ograniczony), (["k:3:1", "k:4:1"], True))
+
+    def test_ograniczenie_obejmuje_tez_starsze_pliki_dobowe(self) -> None:
+        r = self.rejestr()
+        for doba in range(3):
+            self.zegar.przesun(DOBA)
+            r.dodaj(self.rekord(f"d:{doba}:1", start=self.zegar() - 10), "zdarzenie")
+        self.assertEqual([x["klucz"] for x in r.rekordy(maks=2)], ["d:1:1", "d:2:1"])
+        self.assertTrue(r.odczyt_ograniczony)
+
 
 class ProcPrzechwytywania(FalszywyProc):
     """Drzewo /proc z dodatkami potrzebnymi przechwytywaniu: dowiązanie `exe`, `boot_id` i plik polityki w katalogu głównym procesu."""

@@ -157,6 +157,20 @@ class TestFlagZTrescia(unittest.TestCase):
         self.assertEqual(r.parsuj_flagi(["claude", f"--mcp-config={wstawka}"])["mcp_config"], ["(treść JSON)"])
 
 
+class TestPoleceniaBezTresci(unittest.TestCase):
+    def test_tresc_pytania_i_instrukcji_nie_trafia_do_polecenia(self) -> None:
+        rekord = rozpoznaj(dane(argv=[
+            "claude", "-p", "Napisz raport o koncie klienta Jan Kowalski, hasło do bazy to abc", "--model", "x", "--system-prompt", "Tajna instrukcja produktu",
+            "--append-system-prompt=Dopisek z danymi", "--mcp-config", "/srv/mcp.json",
+        ]))
+        assert rekord is not None
+        self.assertEqual(rekord["polecenie"], "claude -p (treść) --model x --system-prompt (treść) --append-system-prompt=(treść) --mcp-config /srv/mcp.json")
+
+    def test_krotkie_argumenty_pozycyjne_i_podpolecenia_zostaja(self) -> None:
+        self.assertEqual(r.polecenie_bez_tresci(["claude", "mcp", "list"]), ["claude", "mcp", "list"])
+        self.assertEqual(r.polecenie_bez_tresci(["claude", "--resume", "id sesji z odstepem"]), ["claude", "--resume", "id sesji z odstepem"])
+
+
 class TestZmiennych(unittest.TestCase):
     def test_zmienne_bez_sekretow_i_sposob_uwierzytelnienia(self) -> None:
         surowe = b"\0".join([

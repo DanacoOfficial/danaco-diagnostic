@@ -1,10 +1,10 @@
 """Operacje git na repozytorium `danaco-config` dla zapisu konfiguracji z panelu: polecenia, blokada zapisu, kontrola stanu przed zapisem.
 
-Wszystkie polecenia idą przez `Kontekst.uruchom` (bez powłoki, ze stałym środowiskiem), więc w testach da się je podmienić. Git działa jako
-root na repozytorium, w którego `.git` piszą inne konta, więc wyłączone są haki (`core.hooksPath`), monitor systemu plików i zewnętrzne programy
-różnic; konfiguracja pochodzi z wiersza polecenia, a nie z `.git/config`. Wyjście
-zawiera stdout i stderr, bo to stderr tłumaczy odmowę gita. Poświadczenia GitHuba (`gh auth git-credential`) są podawane tylko
-dla `push` i `pull`, z katalogu konfiguracji `gh` z ustawienia `danaco_config.publikacja.gh_config_dir`.
+Wszystkie polecenia idą przez wspólny moduł `git_repozytorium` (jedno miejsce wywołań git jako root): repozytorium jest otwierane bez dowiązań,
+repozytorium z filtrami, sterownikami scalania albo programami różnic w `.git/config` jest odrzucane, a git dostaje konfigurację tylko z wiersza
+poleceń (bez haków, monitora systemu plików i zewnętrznych programów różnic). Wyjście zawiera stdout i stderr, bo to stderr tłumaczy odmowę gita.
+Polecenia sieciowe (`push`, `pull`) dodatkowo zastępują pomocnika poświadczeń z `.git/config` i program podawania haseł; poświadczenia GitHuba
+(`gh auth git-credential`) idą wyłącznie z katalogu konfiguracji `gh` z ustawienia `danaco_config.publikacja.gh_config_dir`.
 """
 
 import contextlib
@@ -13,18 +13,23 @@ import os
 import re
 from collections.abc import Iterator
 
+from . import git_repozytorium
+from .eksplorator import BladPliku
 from .kontekst import BladZrodla, Kontekst
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
 LIMIT_GIT_S = 30.0
-USTAWIENIA_BEZPIECZNE = (
-    "-c", "safe.directory=*", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.sshCommand=ssh", "-c", "commit.gpgsign=false",
-    "-c", "diff.external=", "-c", "protocol.ext.allow=never",
-)
 LIMIT_SIECI_GIT_S = 120.0
+KODY_DOWOLNE = tuple(range(256))
+POMOCNIK_POSWIADCZEN_GH = "!/usr/local/bin/gh auth git-credential"
+# Ustawienia repozytorium, które mogłyby uruchomić program przy połączeniu ze zdalnym repozytorium (pomocnik poświadczeń, program podawania haseł,
+# protokół `ext`, polecenie ssh i proxy); `credential.helper=` z pustą wartością kasuje także pomocników przypisanych do adresu.
+USTAWIENIA_SIECI = (
+    "credential.helper=", "core.askPass=", "core.sshCommand=ssh", "core.gitProxy=", "protocol.ext.allow=never",
+)
 PLIK_BLOKADY = "zapis.lock"
-WZOR_COMMITU = re.compile(r"^[0-9a-f]{7,40}$")
+WZOR_COMMITU = re.compile(r"^[0-9a-f]{7,40}\Z")
 KATALOG_KONFIGURACJI = "danaco-code-cli-config"
 WZOR_SCIEZKI_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+)/([a-z0-9-]+)/")
 # Pliki miejsca, które panel zmienia i cofa: wszystko inne w katalogu miejsca (README, dodatkowe pliki) zostaje poza panelem.
@@ -40,21 +45,38 @@ def uruchom_polaczone(k: Kontekst, argv: list[str], limit_s: float) -> tuple[int
     return k.uruchom(["sh", "-c", 'exec "$@" 2>&1', "sh", *argv], limit_s)
 
 
-def git(k: Kontekst, u: Ustawienia, *argumenty: str, limit_s: float = LIMIT_GIT_S, tozsamosc: tuple[str, str] | None = None, siec: bool = False) -> tuple[int, str]:
-    polecenie = ["git", "-C", str(u.danaco_config.korzen), *USTAWIENIA_BEZPIECZNE]
-    if tozsamosc is not None:
-        polecenie += ["-c", f"user.name={tozsamosc[0]}", "-c", f"user.email={tozsamosc[1]}"]
+def git(u: Ustawienia, *argumenty: str, limit_s: float = LIMIT_GIT_S, tozsamosc: tuple[str, str] | None = None, siec: bool = False,
+        wzorce_literalne: bool = True) -> tuple[int, str]:
+    """Kod wyjścia i połączone wyjście polecenia git w repozytorium konfiguracji. Repozytorium jest otwierane przy każdym poleceniu, więc zmiana
+    `.git/config` w trakcie zapisu też zostanie wychwycona. `BladAkcji`, gdy repozytorium nie nadaje się do pracy; `BladZrodla`, gdy git nie odpowiada."""
+    ustawienia: tuple[str, ...] = ()
+    srodowisko: dict[str, str] | None = None
     if siec:
-        publikacja = u.danaco_config.publikacja
-        polecenie += ["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"] if publikacja.gh_config_dir else []
-        if publikacja.gh_config_dir:
-            polecenie = ["env", f"GH_CONFIG_DIR={publikacja.gh_config_dir}", *polecenie]
-    return uruchom_polaczone(k, [*polecenie, *argumenty], LIMIT_SIECI_GIT_S if siec else limit_s)
+        ustawienia = USTAWIENIA_SIECI
+        gh = u.danaco_config.publikacja.gh_config_dir
+        if gh:
+            ustawienia += (f"credential.helper={POMOCNIK_POSWIADCZEN_GH}",)
+            srodowisko = {"GH_CONFIG_DIR": str(gh)}
+    autor = git_repozytorium.Autor(*tozsamosc) if tozsamosc else git_repozytorium.Autor("Danaco Config", "noreply@danaco-group.pl")
+    with contextlib.ExitStack() as stos:
+        try:
+            repo = git_repozytorium.otworz_repozytorium(stos, str(u.danaco_config.korzen), autor)
+        except BladPliku as blad:
+            raise BladAkcji("cel-niedozwolony", blad.komunikat) from blad
+        try:
+            wynik = git_repozytorium.uruchom(
+                repo, list(argumenty), zapis=argumenty[0] not in ("log", "show", "rev-parse", "rev-list", "status", "symbolic-ref", "merge-base", "diff-tree", "diff"),
+                limit_s=LIMIT_SIECI_GIT_S if siec else limit_s, kody=KODY_DOWOLNE, z_autorem=tozsamosc is not None, wzorce_literalne=wzorce_literalne,
+                ustawienia=ustawienia, srodowisko=srodowisko,
+            )
+        except BladPliku as blad:
+            raise BladZrodla(blad.komunikat) from blad
+    return wynik.returncode, (wynik.stdout + wynik.stderr).decode("utf-8", errors="replace")
 
 
-def git_lub_blad(k: Kontekst, u: Ustawienia, *argumenty: str, tozsamosc: tuple[str, str] | None = None, siec: bool = False) -> str:
+def git_lub_blad(u: Ustawienia, *argumenty: str, tozsamosc: tuple[str, str] | None = None, siec: bool = False, wzorce_literalne: bool = True) -> str:
     try:
-        kod, wyjscie = git(k, u, *argumenty, tozsamosc=tozsamosc, siec=siec)
+        kod, wyjscie = git(u, *argumenty, tozsamosc=tozsamosc, siec=siec, wzorce_literalne=wzorce_literalne)
     except BladZrodla as blad:
         raise BladAkcji("blad-wykonania", str(blad)) from blad
     if kod != 0:
@@ -87,12 +109,12 @@ def katalog_miejsca_wzgledny(projekt: str, miejsce: str) -> str:
     return f"{KATALOG_KONFIGURACJI}/danaco-{projekt}/{miejsce}"
 
 
-def sprawdz_stan_repozytorium(k: Kontekst, u: Ustawienia, sciezka_miejsca: str) -> None:
+def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str) -> None:
     """Odmowa, gdy repozytorium nie nadaje się do zapisu: inna gałąź, trwające scalanie albo przebudowa, zamek indeksu, ręczne zmiany w miejscu."""
     korzen = u.danaco_config.korzen
     if not (korzen / ".git").exists():
         raise BladAkcji("cel-niedozwolony", f"{korzen} nie jest repozytorium git.")
-    galaz = git_lub_blad(k, u, "symbolic-ref", "--short", "HEAD").strip()
+    galaz = git_lub_blad(u, "symbolic-ref", "--short", "HEAD").strip()
     oczekiwana = u.danaco_config.publikacja.galaz
     if galaz != oczekiwana:
         raise BladAkcji("cel-niedozwolony", f"Repozytorium konfiguracji jest na gałęzi {galaz}, a zapis z panelu działa tylko na gałęzi {oczekiwana}.")
@@ -100,16 +122,16 @@ def sprawdz_stan_repozytorium(k: Kontekst, u: Ustawienia, sciezka_miejsca: str) 
     for nazwa in ("MERGE_HEAD", "REVERT_HEAD", "CHERRY_PICK_HEAD", "rebase-merge", "rebase-apply", "index.lock"):
         if (git_dir / nazwa).exists():
             raise BladAkcji("cel-niedozwolony", f"W repozytorium konfiguracji trwa inna operacja git ({nazwa}). Dokończ ją albo przerwij, zanim zapiszesz zmianę.")
-    zmiany = git_lub_blad(k, u, "status", "--porcelain", "--", sciezka_miejsca).strip()
+    zmiany = git_lub_blad(u, "status", "--porcelain", "--", sciezka_miejsca).strip()
     if zmiany:
         raise BladAkcji("cel-niedozwolony", "W katalogu tego miejsca są niezatwierdzone zmiany plików (ktoś edytuje je ręcznie). Zatwierdź je albo cofnij, zanim zapiszesz zmianę z panelu.")
 
 
-def wersja_sciezki(k: Kontekst, u: Ustawienia, sciezka: str) -> str | None:
+def wersja_sciezki(u: Ustawienia, sciezka: str) -> str | None:
     """Pełny skrót ostatniego zatwierdzenia, które zmieniło ścieżkę (znacznik wersji do kontroli równoczesnej zmiany; skrócony skrót mógłby
     się wydłużyć wraz z historią i fałszywie zgłosić zmianę) albo `None` bez historii."""
     try:
-        kod, wyjscie = git(k, u, "log", "-1", "--format=%H", "--", sciezka)
+        kod, wyjscie = git(u, "log", "-1", "--format=%H", "--", sciezka)
     except BladZrodla:
         return None
     if kod != 0:

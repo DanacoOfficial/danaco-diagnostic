@@ -6,16 +6,16 @@ opisaną w `danaco-code-cli-config/docs/konfiguracja-code-cli.md` (rozdz. 7 i 8)
 Nic tu nie zapisuje do repozytorium ani do magazynu.
 """
 
+import contextlib
 import hashlib
 import json
 import re
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .config_git import USTAWIENIA_BEZPIECZNE
-from .kontekst import SRODOWISKO_POLECEN
+from . import git_repozytorium
+from .eksplorator import BladPliku
 from .ustawienia import Ustawienia
 
 SEKCJE_TRESCI = ("tozsamosc", "instrukcja", "zasady", "styl", "produkt")
@@ -24,6 +24,7 @@ PLIK_STANU_AUTOMATU = "stan-automatu.json"
 PLIK_WYJATKOW = "wyjatki.json"
 MAKS_ROZMIAR_JSON_B = 1 << 20
 LIMIT_GIT_S = 15.0
+AUTOR_ODCZYTU = git_repozytorium.Autor("Danaco Config", "noreply@danaco-group.pl")
 
 
 @dataclass
@@ -56,15 +57,14 @@ def skrot_pliku(plik: Path) -> str | None:
 
 
 def git(korzen: Path, *argumenty: str) -> str | None:
-    """Wynik polecenia git w repozytorium konfiguracji (tylko odczyt) albo `None` przy błędzie."""
+    """Wynik polecenia git w repozytorium konfiguracji (tylko odczyt, przez wspólny moduł `git_repozytorium`) albo `None` przy błędzie."""
     try:
-        wynik = subprocess.run(
-            ["git", "-C", str(korzen), *USTAWIENIA_BEZPIECZNE, *argumenty], capture_output=True, text=True, timeout=LIMIT_GIT_S,
-            env=SRODOWISKO_POLECEN, check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired):
+        with contextlib.ExitStack() as stos:
+            repo = git_repozytorium.otworz_repozytorium(stos, str(korzen), AUTOR_ODCZYTU)
+            wynik = git_repozytorium.uruchom(repo, list(argumenty), limit_s=LIMIT_GIT_S)
+    except (BladPliku, OSError):
         return None
-    return wynik.stdout if wynik.returncode == 0 else None
+    return wynik.stdout.decode("utf-8", errors="replace")
 
 
 def katalog_miejsca(u: Ustawienia, projekt: str, miejsce: str) -> Path:

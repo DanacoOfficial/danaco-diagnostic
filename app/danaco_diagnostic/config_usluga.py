@@ -69,13 +69,13 @@ class DanacoConfigUslugi:
         return config_katalog.zbuduj(self._ustawienia())
 
     def miejsce(self, identyfikator: Any) -> dict[str, Any]:
-        return config_zapis.szczegoly_miejsca(self._kontekst(), self._ustawienia(), identyfikator)
+        return config_zapis.szczegoly_miejsca(self._ustawienia(), identyfikator)
 
     def historia(self, parametry: dict[str, Any]) -> dict[str, Any]:
-        return config_historia.historia(self._kontekst(), self._ustawienia(), parametry)
+        return config_historia.historia(self._ustawienia(), parametry)
 
     def zmiana(self, commit: Any) -> dict[str, Any]:
-        return config_historia.zmiana(self._kontekst(), self._ustawienia(), commit)
+        return config_historia.zmiana(self._ustawienia(), commit)
 
     def podglad(self, zadanie: dict[str, Any]) -> dict[str, Any]:
         u = self._ustawienia()

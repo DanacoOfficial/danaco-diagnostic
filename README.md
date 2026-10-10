@@ -1405,7 +1405,7 @@ reguły co przy zastosowaniu, a podgląd pokazuje dokładnie pliki, które powst
 `data/danaco-config/propozycje/`, 0600, 30 min, treść nie trafia do tokenów ani dziennika) → akcja z oknem potwierdzenia → blokada (jeden zapis
 naraz), kontrola stanu repozytorium i znacznika wersji miejsca → ponowne złożenie kandydata → zapis plików → zatwierdzenie (autor w stopce
 `Zmienil: wlasciciel|agent`, `Zatwierdzil: wlasciciel`; tożsamość „Danaco Config (właściciel|agent)”) → `danaco-code-cli zloz` z próbą silnika →
-publikacja. Git działa jako root, więc haki, monitor systemu plików i zewnętrzne programy różnic z repozytorium są wyłączone (`config_git.USTAWIENIA_BEZPIECZNE`). Błąd na dowolnym kroku przed zatwierdzeniem nie zostawia śladu; błąd próby silnika cofa zmianę zatwierdzeniem odwracającym, a
+publikacja. Git działa jako root przez wspólny moduł `git_repozytorium` (repozytorium otwierane bez dowiązań, odrzucane przy filtrach, sterownikach scalania, programach różnic i programach transportu w `.git/config`, bez haków i monitora systemu plików); polecenia sieciowe dodatkowo zastępują pomocnika poświadczeń i program haseł z repozytorium. Błąd na dowolnym kroku przed zatwierdzeniem nie zostawia śladu; błąd próby silnika cofa zmianę zatwierdzeniem odwracającym, a
 `danaco-code-cli` zostawia poprzednią działającą konfigurację złożoną. Historia (`config_historia.py`): zatwierdzenia dotykające katalogów miejsc
 z autorem (stopka `Zmienil`, a dla zmian spoza panelu `Co-Authored-By: Claude` = agent, inaczej `poza-panelem`), znacznikami `cofniete` i
 `mozna_cofnac`; cofnięcie odwraca zmianę na bieżących plikach (konflikt z późniejszymi zmianami: odmowa).

@@ -19,7 +19,9 @@ from typing import Any
 from .dziennik import dziennik
 
 PODKATALOG = "uruchomienia"
-MAKS_WIERSZY_NA_DOBE = 50000
+MAKS_WIERSZY_NA_DOBE = 10000
+# Odczyt dla raportu trzyma rekordy w pamięci usługi (limit pamięci jednostki 768 MB), więc obejmuje najnowsze uruchomienia, a nie całą retencję.
+MAKS_REKORDOW_ODCZYTU = 10000
 MAKS_ROZMIAR_WIERSZA_B = 16 * 1024
 ILE_DOB_KLUCZY = 2
 
@@ -39,6 +41,7 @@ class RejestrUruchomien:
         self._wiersze_doby: dict[str, int] = {}
         self._pamiec: dict[str, tuple[tuple[int, int], tuple[list[dict[str, Any]], list[dict[str, Any]]]]] = {}
         self.odrzucone_przez_limit = 0
+        self.odczyt_ograniczony = False
 
     def _podkatalog(self) -> Path:
         return self._katalog() / PODKATALOG
@@ -148,21 +151,30 @@ class RejestrUruchomien:
         self._pamiec[str(plik)] = (podpis, wynik)
         return wynik
 
-    def rekordy(self, od_unix: float | None = None) -> list[dict[str, Any]]:
-        """Uruchomienia wykryte od podanej chwili (domyślnie z całej retencji), od najstarszego; koniec procesu z innej doby też jest scalony."""
+    def rekordy(self, od_unix: float | None = None, maks: int = MAKS_REKORDOW_ODCZYTU) -> list[dict[str, Any]]:
+        """Uruchomienia wykryte od podanej chwili (domyślnie z całej retencji), od najstarszego; koniec procesu z innej doby też jest scalony.
+        Przy więcej niż `maks` uruchomieniach zostają najnowsze, a `odczyt_ograniczony` mówi, że starsze pominięto."""
         teraz = self._zegar()
         od = od_unix if od_unix is not None else teraz - self._retencja_dni() * 86400
         pliki = sorted(self._podkatalog().glob("*.jsonl")) if self._podkatalog().is_dir() else []
         wynik: dict[str, dict[str, Any]] = {}
         konce: list[dict[str, Any]] = []
+        self.odczyt_ograniczony = False
         with self._blokada:
-            for plik in pliki:
+            for plik in reversed(pliki):
                 if plik.stem < _doba(od - 86400):
                     continue
+                if len(wynik) >= maks:
+                    self.odczyt_ograniczony = True
+                    break
                 starty, konce_pliku = self._zawartosc_pliku(plik)
-                for rekord in starty:
-                    if (rekord.get("wykryto") or 0) >= od:
-                        wynik.setdefault(rekord["klucz"], dict(rekord))
+                nowe = [r for r in starty if (r.get("wykryto") or 0) >= od and r["klucz"] not in wynik]
+                miejsce = maks - len(wynik)
+                if len(nowe) > miejsce:
+                    self.odczyt_ograniczony = True
+                    nowe = nowe[-miejsce:]
+                for rekord in nowe:
+                    wynik[rekord["klucz"]] = dict(rekord)
                 konce += konce_pliku
             aktywne = {str(p) for p in pliki}
             self._pamiec = {k: v for k, v in self._pamiec.items() if k in aktywne}
@@ -170,7 +182,7 @@ class RejestrUruchomien:
             rekord = wynik.get(koniec["klucz"])
             if rekord is not None:
                 rekord.update(koniec=koniec.get("koniec"), kod=koniec.get("kod"), sygnal=koniec.get("sygnal"))
-        return list(wynik.values())
+        return sorted(wynik.values(), key=lambda r: r.get("wykryto") or 0)
 
     def sprzatnij(self) -> int:
         """Usuwa dzienniki starsze niż retencja; zwraca liczbę usuniętych plików."""

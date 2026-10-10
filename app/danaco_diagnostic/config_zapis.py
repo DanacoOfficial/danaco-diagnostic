@@ -22,7 +22,7 @@ from typing import Any
 
 from . import config_historia, config_katalog, config_nakladka, config_rejestr, config_zmiany
 from .config_git import (
-    DOZWOLONE_PLIKI_ZMIANY, KATALOG_KONFIGURACJI, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, USTAWIENIA_BEZPIECZNE, WZOR_COMMITU,
+    DOZWOLONE_PLIKI_ZMIANY, KATALOG_KONFIGURACJI, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, WZOR_COMMITU,
     WZOR_SCIEZKI_MIEJSCA, blokada_zapisu,
     git, git_lub_blad, katalog_miejsca_wzgledny, ostatnie_wiersze, sprawdz_stan_repozytorium, uruchom_polaczone, wersja_sciezki,
 )
@@ -37,8 +37,8 @@ ETYKIETY_AUTOROW = {"wlasciciel": "właściciel", "agent": "agent"}
 WAZNOSC_PROPOZYCJI_S = 1800
 MAKS_PROPOZYCJI = 20
 LIMIT_ZLOZENIA_S = 240.0
-WZOR_IDENTYFIKATORA_PROPOZYCJI = re.compile(r"^[0-9a-f]{32}$")
-WZOR_MIEJSCA = re.compile(r"^([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)$")
+WZOR_IDENTYFIKATORA_PROPOZYCJI = re.compile(r"^[0-9a-f]{32}\Z")
+WZOR_MIEJSCA = re.compile(r"^([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)\Z")
 POLA_BEZPIECZENSTWA = ("uprawnienia.tryb", "terytorium.zakres", "terytorium.komputer", "terytorium.zapis", "terytorium.odczyt", "terytorium.ukryte", "terytorium.siec", "konto", "polityka", "rodzaj")
 
 
@@ -79,7 +79,7 @@ def _tresc_sekcji(u: Ustawienia, projekt: str, miejsce: str, sekcja: str) -> str
 # --- odczyt miejsca do edycji ---------------------------------------------------------------------------------------
 
 
-def szczegoly_miejsca(k: Kontekst, u: Ustawienia, identyfikator: Any) -> dict[str, Any]:
+def szczegoly_miejsca(u: Ustawienia, identyfikator: Any) -> dict[str, Any]:
     """Pola, pełna treść sekcji, znacznik wersji, konfiguracja złożona na tym serwerze i ostatnie zmiany jednego miejsca."""
     projekt, miejsce = rozbierz_miejsce(identyfikator)
     pola = _wczytaj_pola(u, projekt, miejsce)
@@ -91,13 +91,13 @@ def szczegoly_miejsca(k: Kontekst, u: Ustawienia, identyfikator: Any) -> dict[st
     zlozone = config_rejestr.stan_zlozony(u, projekt, miejsce)
     return {
         "id": f"{projekt}/{miejsce}", "projekt": projekt, "miejsce": miejsce, "pola": pola, "sekcje": sekcje,
-        "wersja": wersja_sciezki(k, u, katalog_miejsca_wzgledny(projekt, miejsce)) or "brak",
+        "wersja": wersja_sciezki(u, katalog_miejsca_wzgledny(projekt, miejsce)) or "brak",
         "zlozone": None if zlozone is None else {
             "rewizja": zlozone["rewizja"], "wersja_claude": zlozone["wersja_claude"], "elementy": zlozone["elementy"],
             "do_uzupelnienia": zlozone["do_uzupelnienia"], "zmienione_pliki": zlozone["zmienione_pliki"],
         },
         "nieaktualne": config_rejestr.nieaktualne_zlozenie(u, {"projekt": projekt, "miejsce": miejsce, "pola": pola}, zlozone),
-        "historia": config_historia.historia(k, u, {"miejsce": f"{projekt}/{miejsce}", "limit": 10})["zmiany"],
+        "historia": config_historia.historia(u, {"miejsce": f"{projekt}/{miejsce}", "limit": 10})["zmiany"],
     }
 
 
@@ -172,7 +172,7 @@ def przygotuj_propozycje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], te
     pliki, roznice_pol, roznice_tresci = _pliki_zmian(u, projekt, miejsce, pola, zadanie.get("pola"), zadanie.get("tresc"), katalog)
     if not pliki:
         raise BladAkcji("zle-zadanie", "Zmiana niczego nie zmienia: wartości są takie same jak obecne.")
-    baza = wersja_sciezki(k, u, katalog_miejsca_wzgledny(projekt, miejsce)) or "brak"
+    baza = wersja_sciezki(u, katalog_miejsca_wzgledny(projekt, miejsce)) or "brak"
     if isinstance(zadanie.get("baza"), str) and zadanie["baza"] != baza:
         raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od chwili odczytu (zmienił ją ktoś inny). Odśwież stronę i powtórz zmianę.")
     zlozone = config_nakladka.zloz_kandydata(k, u, projekt, miejsce, pliki)
@@ -249,13 +249,13 @@ def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pl
     zapisane = _zapisz_pliki(u, projekt, miejsce, pliki)
     tozsamosc = _tozsamosc(u, autor)
     try:
-        git_lub_blad(k, u, "add", "--", *zapisane)
-        git_lub_blad(k, u, "commit", "-m", _komunikat_zatwierdzenia(temat, autor, stopki), "--", *zapisane, tozsamosc=tozsamosc)
+        git_lub_blad(u, "add", "--", *zapisane)
+        git_lub_blad(u, "commit", "-m", _komunikat_zatwierdzenia(temat, autor, stopki), "--", *zapisane, tozsamosc=tozsamosc)
     except BladAkcji:
-        git(k, u, "reset", "--quiet", "HEAD", "--", *zapisane)
-        git(k, u, "checkout", "--", *zapisane)
+        git(u, "reset", "--quiet", "HEAD", "--", *zapisane)
+        git(u, "checkout", "--", *zapisane)
         raise
-    pelny = git_lub_blad(k, u, "rev-parse", "HEAD").strip()
+    pelny = git_lub_blad(u, "rev-parse", "HEAD").strip()
     skrot = pelny[:7]
     try:
         kod, wyjscie = uruchom_poza_piaskownica(k, [str(u.danaco_config.program), "--serwer", u.serwer, "zloz", identyfikator], LIMIT_ZLOZENIA_S)
@@ -263,7 +263,7 @@ def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pl
         kod, wyjscie = 1, str(blad)
     if kod != 0:
         # Cofa się własne zatwierdzenie z jego skrótu, a nie „HEAD”: między zatwierdzeniem a próbą ktoś mógł dopisać kolejne.
-        odwrocenie = git(k, u, "revert", "--no-edit", pelny, tozsamosc=tozsamosc)
+        odwrocenie = git(u, "revert", "--no-edit", pelny, tozsamosc=tozsamosc)
         powod = ostatnie_wiersze(wyjscie)
         cofniete = "Zmiana została cofnięta zatwierdzeniem odwracającym, poprzednia działająca konfiguracja złożona zostaje." if odwrocenie[0] == 0 else (
             "UWAGA: nie udało się cofnąć zatwierdzenia automatycznie (" + ostatnie_wiersze(odwrocenie[1]) + "); cofnij je z historii zmian.")
@@ -271,13 +271,13 @@ def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pl
     return {"commit": skrot, "zlozono": True, "komunikat_skladania": ostatnie_wiersze(wyjscie, 1)}
 
 
-def publikuj(k: Kontekst, u: Ustawienia) -> dict[str, Any]:
+def publikuj(u: Ustawienia) -> dict[str, Any]:
     """Wypycha gałąź konfiguracji do repozytorium zdalnego; wynik opisuje, czy się udało (bez zgłaszania wyjątku, bo zmiana jest już zatwierdzona)."""
     publikacja = u.danaco_config.publikacja
     if not publikacja.wlaczona:
         return {"opublikowano": False, "powod": "Publikacja jest wyłączona w ustawieniach (danaco_config.publikacja): drugi serwer nie dostanie zmiany, dopóki jej nie wypchniesz."}
     try:
-        kod, wyjscie = git(k, u, "push", publikacja.zdalne, f"HEAD:refs/heads/{publikacja.galaz}", siec=True)
+        kod, wyjscie = git(u, "push", publikacja.zdalne, f"HEAD:refs/heads/{publikacja.galaz}", siec=True)
     except BladZrodla as blad:
         return {"opublikowano": False, "powod": str(blad)}
     if kod != 0:
@@ -289,8 +289,8 @@ def _inne_serwery(u: Ustawienia, pola: dict[str, Any]) -> list[str]:
     return [s for s in pola.get("serwery", []) if s != u.serwer and u.sasiad(s) is not None]
 
 
-def _wynik_zapisu(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, zatwierdzenie: dict[str, Any], roznice_pol: list[dict[str, Any]], roznice_tresci: list[dict[str, Any]]) -> dict[str, Any]:
-    publikacja = publikuj(k, u)
+def _wynik_zapisu(u: Ustawienia, projekt: str, miejsce: str, zatwierdzenie: dict[str, Any], roznice_pol: list[dict[str, Any]], roznice_tresci: list[dict[str, Any]]) -> dict[str, Any]:
+    publikacja = publikuj(u)
     pola = _wczytaj_pola(u, projekt, miejsce)
     nastepne = [{"akcja": "wdroz-konfiguracje-miejsca", "serwer": s, "cel": {"miejsce": f"{projekt}/{miejsce}"}} for s in _inne_serwery(u, pola)] if publikacja["opublikowano"] else []
     komunikat = f"Zapisano zmianę konfiguracji miejsca {projekt}/{miejsce} (zatwierdzenie {zatwierdzenie['commit']}) i złożono ją z próbą silnika."
@@ -310,41 +310,41 @@ def zapisz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
         raise BladAkcji("zle-zadanie", "Propozycja dotyczy innego miejsca niż w żądaniu.")
     with blokada_zapisu(u):
         sciezka = katalog_miejsca_wzgledny(projekt, miejsce)
-        sprawdz_stan_repozytorium(k, u, sciezka)
-        if (wersja_sciezki(k, u, sciezka) or "brak") != propozycja["baza"]:
+        sprawdz_stan_repozytorium(u, sciezka)
+        if (wersja_sciezki(u, sciezka) or "brak") != propozycja["baza"]:
             raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od przygotowania podglądu. Przygotuj podgląd ponownie.")
         config_nakladka.zloz_kandydata(k, u, projekt, miejsce, propozycja["pliki"])
         zatwierdzenie = _zatwierdz_i_zloz(
             k, u, projekt, miejsce, propozycja["pliki"], _temat(f"{projekt}/{miejsce}", propozycja["roznice_pol"], propozycja["roznice_tresci"]), propozycja["autor"], {},
         )
         usun_propozycje(u, propozycja["id"])
-        return _wynik_zapisu(k, u, projekt, miejsce, zatwierdzenie, propozycja["roznice_pol"], propozycja["roznice_tresci"])
+        return _wynik_zapisu(u, projekt, miejsce, zatwierdzenie, propozycja["roznice_pol"], propozycja["roznice_tresci"])
 
 
 # --- cofnięcie zmiany -------------------------------------------------------------------------------------------------
 
 
-def _sprawdz_cofalnosc(k: Kontekst, u: Ustawienia, commit: str) -> tuple[str, str, str, list[str], str]:
+def _sprawdz_cofalnosc(u: Ustawienia, commit: str) -> tuple[str, str, str, list[str], str]:
     """Pełny skrót, projekt, miejsce, pliki i temat zatwierdzenia, które można cofnąć; inaczej odmowa z powodem."""
     if not isinstance(commit, str) or not WZOR_COMMITU.match(commit):
         raise BladAkcji("zle-zadanie", "Zatwierdzenie trzeba wskazać skrótem (7–40 znaków szesnastkowych).")
-    pelny = git_lub_blad(k, u, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}").strip()
-    if git(k, u, "merge-base", "--is-ancestor", pelny, "HEAD")[0] != 0:
+    pelny = git_lub_blad(u, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}").strip()
+    if git(u, "merge-base", "--is-ancestor", pelny, "HEAD")[0] != 0:
         raise BladAkcji("cel-niedozwolony", "To zatwierdzenie nie należy do bieżącej gałęzi konfiguracji.")
-    rodzice = git_lub_blad(k, u, "rev-list", "--parents", "-n", "1", pelny).split()
+    rodzice = git_lub_blad(u, "rev-list", "--parents", "-n", "1", pelny).split()
     if len(rodzice) != 2:
         raise BladAkcji("cel-niedozwolony", "Cofnąć można tylko zwykłe zatwierdzenie (nie scalenie i nie pierwsze w historii).")
-    pliki = [p for p in git_lub_blad(k, u, "diff-tree", "--no-commit-id", "--name-only", "-r", pelny).splitlines() if p]
+    pliki = [p for p in git_lub_blad(u, "diff-tree", "--no-commit-id", "--name-only", "-r", pelny).splitlines() if p]
     miejsca = {m.groups() for p in pliki if (m := WZOR_SCIEZKI_MIEJSCA.match(p))}
     if not pliki or len(miejsca) != 1 or any(not WZOR_SCIEZKI_MIEJSCA.match(p) for p in pliki):
         raise BladAkcji("cel-niedozwolony", "Z panelu można cofnąć tylko zmianę plików jednego miejsca. Pozostałe zmiany cofa się w repozytorium.")
     projekt, miejsce = next(iter(miejsca))
     if any(not DOZWOLONE_PLIKI_ZMIANY.match(p.split(f"danaco-{projekt}/{miejsce}/", 1)[1]) for p in pliki):
         raise BladAkcji("cel-niedozwolony", "To zatwierdzenie zmienia pliki, których panel nie cofa (poza miejsce.json i treścią sekcji).")
-    temat = git_lub_blad(k, u, "log", "-1", "--format=%s", pelny).strip()
+    temat = git_lub_blad(u, "log", "-1", "--format=%s", pelny).strip()
     if temat.startswith(f"{PREFIKS_TEMATU}cofnięcie"):
         raise BladAkcji("cel-niedozwolony", "To zatwierdzenie samo cofa inną zmianę. Aby ją przywrócić, zapisz konfigurację ponownie.")
-    cofniete = git_lub_blad(k, u, "log", "--format=%H", f"--grep=^{STOPKA_COFNIETO}: {pelny}", "HEAD").split()
+    cofniete = git_lub_blad(u, "log", "--format=%H", f"--grep=^{STOPKA_COFNIETO}: {pelny}", "HEAD").split()
     if cofniete:
         raise BladAkcji("cel-niedozwolony", "Ta zmiana została już cofnięta.")
     return pelny, projekt, miejsce, pliki, temat
@@ -352,11 +352,11 @@ def _sprawdz_cofalnosc(k: Kontekst, u: Ustawienia, commit: str) -> tuple[str, st
 
 def _pliki_po_cofnieciu(k: Kontekst, u: Ustawienia, pelny: str, projekt: str, miejsce: str, pliki: list[str]) -> dict[str, str]:
     """Nowa treść plików po odwróceniu zmiany `pelny` na bieżących plikach; konflikt z późniejszymi zmianami kończy się odmową."""
-    lista = git_lub_blad(k, u, "diff", "--no-ext-diff", "--no-textconv", "--binary", f"{pelny}^", pelny, "--", *pliki)
+    lista = git_lub_blad(u, "diff", "--no-ext-diff", "--no-textconv", "--binary", f"{pelny}^", pelny, "--", *pliki)
     with config_nakladka.nakladka(u, projekt, miejsce, {}) as (kopia, _):
         lata = kopia.parent / "cofniecie.patch"
         lata.write_text(lista, encoding="utf-8")
-        kod, wyjscie = uruchom_polaczone(k, ["git", "-C", str(kopia.parent), *USTAWIENIA_BEZPIECZNE, "apply", "-R", "--whitespace=nowarn", str(lata)], 30.0)
+        kod, wyjscie = uruchom_polaczone(k, ["git", "-C", str(kopia.parent), "apply", "-R", "--whitespace=nowarn", str(lata)], 30.0)
         if kod != 0:
             raise BladAkcji("cel-niedozwolony", f"Zmiany nie da się cofnąć, bo późniejsze zmiany zmieniły te same wiersze: {ostatnie_wiersze(wyjscie)}")
         wynik = {}
@@ -369,20 +369,20 @@ def _pliki_po_cofnieciu(k: Kontekst, u: Ustawienia, pelny: str, projekt: str, mi
         return wynik
 
 
-def opis_cofniecia(k: Kontekst, u: Ustawienia, commit: Any) -> dict[str, Any]:
-    pelny, projekt, miejsce, pliki, temat = _sprawdz_cofalnosc(k, u, commit)
+def opis_cofniecia(u: Ustawienia, commit: Any) -> dict[str, Any]:
+    pelny, projekt, miejsce, pliki, temat = _sprawdz_cofalnosc(u, commit)
     return {"commit": pelny[:7], "pelny": pelny, "miejsce": f"{projekt}/{miejsce}", "pliki": pliki, "temat": temat}
 
 
 def cofnij(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
     with blokada_zapisu(u):
-        pelny, projekt, miejsce, pliki, temat = _sprawdz_cofalnosc(k, u, cel["commit"])
-        sprawdz_stan_repozytorium(k, u, katalog_miejsca_wzgledny(projekt, miejsce))
+        pelny, projekt, miejsce, pliki, temat = _sprawdz_cofalnosc(u, cel["commit"])
+        sprawdz_stan_repozytorium(u, katalog_miejsca_wzgledny(projekt, miejsce))
         nowe = _pliki_po_cofnieciu(k, u, pelny, projekt, miejsce, pliki)
         config_nakladka.zloz_kandydata(k, u, projekt, miejsce, nowe)
         tytul = f"{PREFIKS_TEMATU}cofnięcie zmiany {pelny[:7]} w {projekt}/{miejsce}"
         zatwierdzenie = _zatwierdz_i_zloz(k, u, projekt, miejsce, nowe, tytul, "wlasciciel", {STOPKA_COFNIETO: pelny})
-        wynik = _wynik_zapisu(k, u, projekt, miejsce, zatwierdzenie, [], [])
+        wynik = _wynik_zapisu(u, projekt, miejsce, zatwierdzenie, [], [])
         wynik["komunikat"] = f"Cofnięto zmianę {pelny[:7]} w miejscu {projekt}/{miejsce} (zatwierdzenie {zatwierdzenie['commit']}) i złożono konfigurację z próbą silnika." + (
             "" if wynik["szczegoly"]["opublikowano"] else f" Nie wypchnięto jej do repozytorium zdalnego: {wynik['szczegoly']['powod']}")
         return wynik
@@ -396,9 +396,9 @@ def wdroz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
     projekt, miejsce = rozbierz_miejsce(cel["miejsce"])
     publikacja = u.danaco_config.publikacja
     with blokada_zapisu(u):
-        sprawdz_stan_repozytorium(k, u, katalog_miejsca_wzgledny(projekt, miejsce))
+        sprawdz_stan_repozytorium(u, katalog_miejsca_wzgledny(projekt, miejsce))
         try:
-            kod, wyjscie = git(k, u, "pull", "--ff-only", publikacja.zdalne, publikacja.galaz, siec=True)
+            kod, wyjscie = git(u, "pull", "--ff-only", publikacja.zdalne, publikacja.galaz, siec=True)
         except BladZrodla as blad:
             raise BladAkcji("blad-wykonania", f"Pobranie konfiguracji: {blad}") from blad
         if kod != 0:
@@ -412,8 +412,8 @@ def wdroz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
         return {"komunikat": f"Pobrano konfigurację i złożono miejsce {projekt}/{miejsce} na serwerze {u.serwer}.", "szczegoly": {"skladanie": ostatnie_wiersze(wyjscie, 1)}}
 
 
-def opublikuj_akcja(k: Kontekst, u: Ustawienia) -> dict[str, Any]:
-    wynik = publikuj(k, u)
+def opublikuj_akcja(u: Ustawienia) -> dict[str, Any]:
+    wynik = publikuj(u)
     if not wynik["opublikowano"]:
         raise BladAkcji("blad-wykonania", f"Nie wypchnięto konfiguracji: {wynik['powod']}")
     return {"komunikat": "Wypchnięto konfigurację do repozytorium zdalnego.", "szczegoly": wynik}

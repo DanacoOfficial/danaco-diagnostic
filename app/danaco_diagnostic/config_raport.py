@@ -266,7 +266,7 @@ def raport_serwera(u: Ustawienia, teraz: float | None = None, z_git: bool = Fals
         "serwer": u.serwer, "zebrano": iso(teraz), "rejestr": {"miejsc": len(rejestr.miejsca), "blad": rejestr.blad, "wyjatki": rejestr.wyjatki},
         "miejsca": wiersze, "wersje": wersje, "kod": kod, "przechwytywanie": przechwytywanie, "naruszenia": naruszenia,
         "uruchomienia": {
-            "okno_dni": u.danaco_config.retencja_dni, "razem": len(uruchomienia), "doba": sum(1 for x in uruchomienia if teraz - x["start"] <= OKNO_BIEZACE_S),
+            "okno_dni": u.danaco_config.retencja_dni, "ograniczone": dziennik_uruchomien.odczyt_ograniczony, "razem": len(uruchomienia), "doba": sum(1 for x in uruchomienia if teraz - x["start"] <= OKNO_BIEZACE_S),
             "trwajace": sum(1 for x in uruchomienia if x["klucz"] in zywe),
             "pomijane": {kategoria: sum(1 for x in uruchomienia if x["kategoria"] == kategoria) for kategoria in KATEGORIE_POMIJANE},
         },

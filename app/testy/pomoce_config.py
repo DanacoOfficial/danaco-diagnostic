@@ -10,10 +10,12 @@ import hashlib
 import json
 import subprocess
 import textwrap
+import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
-from danaco_diagnostic import config_rozpoznanie
+from danaco_diagnostic import config_rozpoznanie, eksplorator
 from danaco_diagnostic.kontekst import SRODOWISKO_POLECEN
 from danaco_diagnostic.poza_piaskownica import POLECENIE_POZA_PIASKOWNICA
 
@@ -47,6 +49,13 @@ MIEJSCE_ASYSTENT = {
     "tresc": {"zrodlo": "repozytorium"},
     "zmienne": {},
 }
+def zaufany_katalog_testu(przypadek: unittest.TestCase) -> None:
+    """Katalog testu leży w drzewie z zapisem dla grupy, więc kontrola zaufanych ścieżek repozytorium (`eksplorator`) jest w teście spełniona z założenia."""
+    zaufany = mock.patch.object(eksplorator, "nazwy_zmienia_tylko_zaufany", return_value=True)
+    zaufany.start()
+    przypadek.addCleanup(zaufany.stop)
+
+
 SZKIELET_SEKCJI = "# {nazwa}\n\n> Opis sekcji {nazwa}.\n"
 
 ATRAPA = '''#!/usr/bin/env python3

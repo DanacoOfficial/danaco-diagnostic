@@ -6,12 +6,13 @@ import json
 from danaco_diagnostic import config_rejestr as cr
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
-from .pomoce_config import MIEJSCE_ASYSTENT, git, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium, zloz_stan
+from .pomoce_config import MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium, zloz_stan
 
 
 class PodstawaRejestru(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
+        zaufany_katalog_testu(self)
         self.magazyn = self.katalog / "code-cli"
         zbuduj_magazyn(self.magazyn)
         self.pola = copy.deepcopy(MIEJSCE_ASYSTENT)
