@@ -102,6 +102,7 @@ export function widokDodajSerwer() {
         postepDodawania(d),
         sukces ? h("p", { klasa: "okno-sukces", rola: "status", klucz: "serwer-nowy|ok" }, ikona("ok"), h("span", null, "Serwer " + d.nazwa + " dodany.")) : null,
         blad ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "serwer-nowy|blad" }, ikona("krytyczne"), h("span", null, tekstLub(d.komunikat, "Nie udało się dodać serwera."))) : null,
+        blad && sw.blad ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "serwer-nowy|blad-ponowienia" }, ikona("krytyczne"), h("span", null, sw.blad)) : null,
         blad && d.klucz_publiczny ? h("div", { klasa: "serwery-dodawanie-klucz-publiczny", klucz: "serwer-nowy|klucz" },
           h("p", { klasa: "przyciszone" }, "Plik ~/.ssh/authorized_keys konta " + d.konto + " na serwerze " + d.adres + ":"),
           h("pre", { klucz: "serwer-nowy|klucz-tresc" }, d.klucz_publiczny),
