@@ -599,6 +599,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `srodowiska_kod` | kod pośrednika maszyn wirtualnych (`null` tam, gdzie nie ma stref) |
 | `kosz`, `sesje` | katalogi kosza i sesji Claude |
 | `konfiguracje_claude` | wzorce glob katalogów konfiguracji Claude Code poza domami kont (profile Code CLI aplikacji); domyślnie `<katalog serwera>/danaco-projects/*/*/*[/*]/dane/claude-profil[/konta/*]` |
+| `konfiguracja_git` | repozytorium konfiguracji pokazywane i zmieniane ze strony: `katalog` (domyślnie `/<serwer>/danaco-config`), `autor_nazwa` (domyślnie „Danaco Admin”) i `autor_email` (domyślnie adres właściciela) — autor każdego zatwierdzenia zrobionego ze strony |
 | `siec` | `publiczny`, `vrack`, `wireguard` (nazwy interfejsów), `monitoring_json`, `nazwy_peerow` (adres → nazwa) |
 | `uslugi_restart` | wzorce `fnmatch` usług własnych (np. `danaco-*.service`): pokazywane na liście także wtedy, gdy są zatrzymane |
 | `uslugi_chronione`, `uslugi_bez_zatrzymania` | wzorce `fnmatch` ochrony usług. `uslugi_chronione`: nie wolno ich zatrzymać, wyłączyć ani uruchomić ponownie (SSH, systemd, dbus, sieć, Docker; też zakończenia ich procesów). `uslugi_bez_zatrzymania`: wolno uruchomić ponownie (z ostrzeżeniem), nie wolno zatrzymać ani wyłączyć (Caddy, diagnostyka, cron, DNS, zapora, fail2ban, konsola awaryjna, Veeam). Wartości domyślne z kodu są minimum, ustawienia mogą listy tylko rozszerzać |
@@ -1269,6 +1270,41 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 `niepewni`, `roboty`, `proby` (roboty bez odsłony), `wszyscy`. Dane drugiego serwera przychodzą przez SSH poleceniem `sudo danaco-diagnostic odwiedziny <zestawienie> -`
 (parametry jako JSON w pierwszym wierszu standardowego wejścia, nie w argumentach; bez nowego portu); gdy nie odpowie, odpowiedź zawiera `serwery_bez_danych`.
 
+### Repozytorium konfiguracji (`/<serwer>/danaco-config`)
+Podgląd całych plików z różnicami gita, historia, edycja z zatwierdzeniem, cofnięcie i wdrożenie dla repozytorium konfiguracji, które każdy serwer ma
+w `/<serwer>/danaco-config` (jedno repozytorium z katalogami `danaco-serwer-config`, `danaco-claude-code-config`, `danaco-code-cli-config`). Interfejs strony nie
+ma jeszcze zakładki (powstanie jako komponent na tym API); moduły: `git_repozytorium.py` (wspólne operacje git), `repozytorium_konfiguracji.py` (operacje),
+`kontrola_skladni.py`, `wdrozenie_konfiguracji.py`. Operacje działają jako root na wskazanym serwerze (`danaco-diagnostic pliki konfig-<operacja> -`), każdy serwer ma
+własne repozytorium. Wszystkie żądania: `POST`, JSON, wymagają sesji, pole `serwer`; ścieżki plików są względne wobec katalogu repozytorium
+(np. `danaco-serwer-config/rules/serwer.md`). `secrets/`, `.git/` i pliki ignorowane przez git są niedostępne; ścieżki przez dowiązania symboliczne są odrzucane.
+
+| Trasa | Pola | Wynik |
+|---|---|---|
+| `/api/konfiguracja/stan` | | `galaz`, `glowa`, `zmiany` (niezatwierdzone, do 2000: `sciezka`, `rodzaj`, `w_indeksie`; `liczba_zmian`, `zmiany_obcieto`), `czysto`, `operacja_w_toku`, `przed_origin`, `za_origin`, `autor`, `katalogi` (z narzędziami wdrożenia i testów) |
+| `/api/konfiguracja/pliki` | `rewizja` (skrót, nazwa albo `robocza`), `prefiks` | `pliki` (do 20 000), `obcieto` |
+| `/api/konfiguracja/plik` | `sciezka`, `rewizja` (domyślnie `robocza`) | `tresc`, `rozmiar`, `zmieniono_ns` (dla `robocza`), `niezatwierdzony`, `rodzaj_kontroli`, `miejsca` (gdzie plik działa na serwerze według `deploy/manifest.tsv`: `dowiazanie` albo `kopia`), `ryzyka`, `katalog`, `wdrozenie`, `testy` (nazwy) |
+| `/api/konfiguracja/historia` | `sciezka` (brak = całe repozytorium), `limit` (1–200, domyślnie 50), `pomin` | `wpisy` od najnowszej (`rewizja`, `rodzice`, `autor`, `email`, `czas`, `temat`, `sciezka` w tej rewizji, `zmiana`, `poprzednia_sciezka`, `przed_polaczeniem`), `wiecej`; śledzi zmianę nazwy i doklejanie historii sprzed scalenia poddrzewa |
+| `/api/konfiguracja/zmiana` | `rewizja` | wpis rewizji z pełnym `komunikat` i `pliki` (zmiana, `dodane`, `usuniete`) |
+| `/api/konfiguracja/roznica` | `sciezka`, `od` (domyślnie `HEAD`), `do` (domyślnie `robocza`), `od_sciezka`, `do_sciezka` (po zmianie nazwy), `kontekst` (brak = cały plik) | `rodzaj` (`zmieniony`, `bez-zmian`, `dodany`, `usuniety`, `binarny`), `dodane`, `usuniete`, `wiersze` (`t`: `=` bez zmiany, `+` dodany na zielono, `-` usunięty na czerwono, `~` ukryty przedział; `s` i `n` numery, `x` tekst), `bloki` (indeksy początków zmian), `od` i `do` (rewizja, ścieżka, `zmieniono_ns` roboczego) |
+| `/api/konfiguracja/sprawdz` | `sciezka`, `tresc` | podgląd zapisu bez zmian: `kontrola` (składnia), `miejsca`, `ryzyka`, `wymaga_potwierdzenia`, `roznica` względem pliku roboczego |
+| `/api/konfiguracja/zapisz` | `sciezka`, `tresc`, `komunikat`, `zmieniono_ns` (brak dla nowego pliku), `testy` (`true` albo lista nazw), `wdroz`, `potwierdzam`, `pomin_kontrole` | `status`: `zapisano` (`rewizja`, `galaz`, `kontrola`, `testy`, `wdrozenie`), `wymaga-potwierdzenia` (`ryzyka`), `testy-nieudane` (plik przywrócony) |
+| `/api/konfiguracja/cofnij` | `rewizja`, `komunikat`, `testy`, `wdroz`, `potwierdzam` (pełny skrót) | `status`: `cofnieto` (nowa `rewizja`, `cofnieta`, `pliki`), `wymaga-potwierdzenia`, `testy-nieudane` |
+| `/api/konfiguracja/wdroz` | `katalog`, `tryb` (`sprawdz` albo `wdroz`), `obszary` | wynik narzędzia katalogu: `ok`, `kod`, `wyjscie` (koniec, do 16 KiB), `czas_s`, `przekroczono_czas` |
+| `/api/konfiguracja/testy` | `katalog`, `nazwy` | `ok`, `uruchomienia` (każde z `kod` i `wyjscie`) |
+
+Zapis: kontrola składni (JSON, YAML, TOML, Python, bash, sh; błąd to `walidacja-nieudana` z numerem wiersza, `pomin_kontrole` wymaga `potwierdzam`), ocena
+ryzyka z wykazu wdrożenia katalogu (plik dowiązany na serwerze działa od razu; plik krytyczny — sudoers, sshd, fstab, Caddy, jednostki — przechodzi sprawdzenie
+programem narzędziowym; wzorce kluczy i tokenów w nowej treści) i potwierdzenie przez `potwierdzam` równe dokładnej ścieżce pliku, zapis względem deskryptora katalogu
+(kontrola wersji `zmieniono_ns`), opcjonalne testy katalogu, zatwierdzenie jednego pliku (inne zmiany zostają) z autorem z ustawienia `konfiguracja_git`, opcjonalne wdrożenie
+narzędziem katalogu (`danaco-config-wdroz --wdroz --obszar <plik>`, `deploy.sh`, `danaco-code-cli-wdroz --wdroz`). Niezaliczone testy albo błąd zatwierdzenia przywracają poprzednią
+treść pliku; nieudane wdrożenie zostawia zatwierdzenie (wynik jest w odpowiedzi, a cofnięcie to osobne wywołanie). Cofnięcie to `git revert` jako nowe zatwierdzenie z opisem
+„Cofnięta rewizja: <skrót>”; odmowa dla scaleń, pierwszej rewizji, rewizji spoza gałęzi, zmian w indeksie i niezatwierdzonych zmian w cofanych plikach, a konflikt
+(`konflikt-cofniecia`) niczego nie zostawia. Odmowy: `konfiguracja-niedostepna`, `rewizja-niepoprawna`, `rewizja-nieznana`, `operacja-git-w-toku`, `galaz-odlaczona`,
+`robocze-zmiany`, `cofniecie-niemozliwe`, `zmiana-w-trakcie` (druga zmiana w toku), `narzedzie-niedostepne`, `git-blad`, `dowiazanie` oraz kody eksploratora. Zapis, cofnięcie
+i wdrożenie trafiają do dziennika akcji jako `pliki-zapisz` z polami celu `rodzaj` (`zapis`, `cofniecie`, `wdrozenie`), `repozytorium`, `rewizja` i `wdrozenie`. Brama Caddy ogranicza
+treść żądań do 64 KB, więc zapis większego pliku wymaga wpisu `/api/konfiguracja/zapisz` obok `/api/pliki/zapisz` w `diagnostyka.caddy`. Git działa bez haków, monitora
+systemu plików, zewnętrznych programów różnic i konfiguracji użytkownika, a repozytorium z filtrami plików, sterownikami scalania lub programami różnic w konfiguracji jest odrzucane (`katalog-niebezpieczny`); zatwierdzenia są lokalne (wypchnięcie do GitHuba to osobny krok).
+
 ### Kody błędów
 `zle-haslo`, `haslo-nieustawione`, `haslo-zablokowane` (423), `bilet-niewazny` (410), `token-niewazny`, `potwierdzenie-niezgodne`, `cel-niedozwolony` (komunikat
 = powód), `cel-zmienil-sie`, `akcja-nieznana`, `serwer-nieznany`, `serwer-niedostepny`, `akcje-niedostepne`, `blad-wykonania`, `zle-zadanie`,
@@ -1278,7 +1314,7 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 `nazwa-zajeta`, `dodawanie-trwa`, `serwer-chroniony`, `zadanie-nieznane`; eksplorator: `sciezka-niepoprawna`, `nazwa-niepoprawna`, `nie-ma`,
 `nie-katalog`, `nie-plik`, `istnieje`, `plik-zmieniony`, `plik-binarny`, `za-duzy`, `brak-dostepu`, `sciezka-chroniona`,
 `usuwanie-nieudane`, `przerwane`, `blad-systemu`, `to-samo-miejsce`, `cel-w-zrodle`, `limit-wpisow`, `limit-czasu`; kosz: `poza-koszem`, `kosz-tylko-odczyt`, `sciezka-w-koszu`, `wpis-zniknal`,
-`brak-miejsca`, `kopiowanie-nieudane`; powiadomienia: `push-niedostepny` (503), `subskrypcja-niepoprawna`, `limit-subskrypcji`.
+`brak-miejsca`, `kopiowanie-nieudane`; repozytorium konfiguracji: `konfiguracja-niedostepna` (503), `rewizja-niepoprawna`, `rewizja-nieznana` (404), `operacja-git-w-toku`, `galaz-odlaczona`, `robocze-zmiany`, `cofniecie-niemozliwe`, `konflikt-cofniecia`, `przywrocenie-nieudane`, `narzedzie-niedostepne` (503), `git-blad`, `dowiazanie`, `zmiana-w-trakcie`; powiadomienia: `push-niedostepny` (503), `subskrypcja-niepoprawna`, `limit-subskrypcji`.
 
 ## Asystent AI
 Moduły: `asystent.py` (konta, rozmowy, strumień, jednostka, propozycje), `asystent_proces.py` (polecenie i środowisko Code CLI), `asystent_polecenia.py`

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
-from . import aktualizacje, asystent_proces, eksplorator, katalog_terminala, kosz_wpisy, odczyty_zarzadzania, punkty_kopii, uprawnienia, wlasciwosci, zadania_szczegoly, zarzadzanie_poczta
+from . import aktualizacje, asystent_proces, eksplorator, git_repozytorium, katalog_terminala, kosz_wpisy, odczyty_zarzadzania, punkty_kopii, repozytorium_konfiguracji, uprawnienia, wlasciwosci, zadania_szczegoly, zarzadzanie_poczta
 from . import adresy_wlasciciela as modul_adresow
 from . import odwiedziny as modul_odwiedzin
 from . import stan as modul_stanu
@@ -111,9 +111,11 @@ def polecenie_pliki(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> in
     # Tożsamości koszy potrzebne są każdej operacji, która może usunąć wpis (także zamianie przy przenoszeniu, kopiowaniu, pakowaniu
     # i przywracaniu): bez nich usunięcie przez próbkę nie sprawdzi, że wpis trafił do kosza.
     kosz = kosz_wpisy.zasady_serwera(ustawienia.rm_kosz, ustawienia.kosz)
-    wykonawca = katalog_terminala.wykonawca(punkty_kopii.wykonawca(wlasciwosci.wykonawca(
+    autor = ustawienia.konfiguracja_git
+    konfiguracja = repozytorium_konfiguracji.Konfiguracja(str(ustawienia.repozytorium_konfiguracji), git_repozytorium.Autor(autor.autor_nazwa, autor.autor_email), ustawienia.serwer)
+    wykonawca = repozytorium_konfiguracji.wykonawca(katalog_terminala.wykonawca(punkty_kopii.wykonawca(wlasciwosci.wykonawca(
         uprawnienia.wykonawca(functools.partial(kosz_wpisy.wykonaj, glowny_kosz=ustawienia.kosz), uprawnienia.Zasady.z_ustawien(ustawienia)),
-        ustawienia.kosz), ustawienia), ustawienia.kosz)
+        ustawienia.kosz), ustawienia), ustawienia.kosz), konfiguracja)
     return eksplorator.main(argumenty.operacja, _parametry_z_wejscia(), kosz, wykonawca)
 
 
@@ -211,7 +213,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     pliki = polecenia.add_parser("pliki", help="operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout)")
     pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij", "szukaj",
                                        "kosz-lista", "kosz-rozmiar", "kosz-przywroc", "kosz-usun", "kosz-oproznij", *uprawnienia.OPERACJE, *wlasciwosci.OPERACJE, *punkty_kopii.OPERACJE,
-                                       katalog_terminala.OPERACJA))
+                                       katalog_terminala.OPERACJA, *repozytorium_konfiguracji.OPERACJE))
     pliki.add_argument("parametry", choices=("-",), help="myślnik: parametry operacji (obiekt JSON) są pierwszym wierszem standardowego wejścia")
     poczta = polecenia.add_parser("poczta", help="operacja zarządzania pocztą na serwerze pocztowym (JSON z parametrami; wynik JSON na stdout)")
     poczta.add_argument("operacja", choices=(*zarzadzanie_poczta.OPERACJE, "zalacznik"))

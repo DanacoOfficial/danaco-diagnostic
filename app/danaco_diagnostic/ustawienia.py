@@ -80,12 +80,15 @@ ZADANIA_CHRONIONE_DOMYSLNE = (
 )
 NAZWY_PEEROW_DOMYSLNE = {"10.77.0.1": "danaco-server", "10.77.0.2": "danaco-nexus", "10.77.0.10": "komputer"}
 KONTENERY_CHRONIONE_DOMYSLNE = ("*postgres*", "*mariadb*", "*mysql*", "*valkey*", "*redis*", "*stalwart*", "*caddy*", "*clamav*")
+AUTOR_GIT_NAZWA_DOMYSLNA = "Danaco Admin"
+AUTOR_GIT_EMAIL_DOMYSLNY = "dnaharnowicz@naharnowicz.com.pl"
+KONFIGURACJA_GIT_POLA = {"katalog", "autor_nazwa", "autor_email"}
 POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione", "odwiedziny", "zarzadzanie_poczta", "asystent",
-    "konfiguracje_claude",
+    "konfiguracje_claude", "konfiguracja_git",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
 }
@@ -170,6 +173,15 @@ class Siec:
     wireguard: str | None = "danaco-vrack"
     monitoring_json: Path | None = Path("/run/danaco-siec/stan.json")
     nazwy_peerow: dict[str, str] = field(default_factory=lambda: dict(NAZWY_PEEROW_DOMYSLNE))
+
+
+@dataclass(frozen=True)
+class KonfiguracjaGit:
+    """Repozytorium konfiguracji serwera, które program pokazuje i zmienia (`katalog`; brak = `/<serwer>/danaco-config`), oraz autor jego zatwierdzeń."""
+
+    katalog: Path | None = None
+    autor_nazwa: str = AUTOR_GIT_NAZWA_DOMYSLNA
+    autor_email: str = AUTOR_GIT_EMAIL_DOMYSLNY
 
 
 @dataclass(frozen=True)
@@ -372,6 +384,11 @@ class Ustawienia:
     strony: Strony = field(default_factory=Strony)
     odwiedziny: Odwiedziny = field(default_factory=Odwiedziny)
     asystent: Asystent = field(default_factory=Asystent)
+    konfiguracja_git: KonfiguracjaGit = field(default_factory=KonfiguracjaGit)
+
+    @property
+    def repozytorium_konfiguracji(self) -> Path:
+        return self.konfiguracja_git.katalog or Path("/") / self.serwer / "danaco-config"
 
     @property
     def katalog_odwiedzin(self) -> Path:
@@ -589,6 +606,23 @@ def _zapomniane(dane: Any) -> Zapomniane:
         cpu_maks_proc=_liczba(dane, "cpu_maks_proc", domyslne.cpu_maks_proc, 0, 100),
         wzorce=_wzorce(dane),
     )
+
+
+def _konfiguracja_git(dane: Any) -> KonfiguracjaGit:
+    if dane is None:
+        return KonfiguracjaGit()
+    if not isinstance(dane, dict):
+        raise _blad("konfiguracja_git", "musi być obiektem")
+    nieznane = set(dane) - KONFIGURACJA_GIT_POLA
+    if nieznane:
+        raise _blad("konfiguracja_git", f"zawiera nieznane pola: {', '.join(sorted(nieznane))}")
+    email = _tekst(dane, "autor_email", AUTOR_GIT_EMAIL_DOMYSLNY)
+    if not EMAIL.match(email):
+        raise _blad("konfiguracja_git.autor_email", "musi być adresem e-mail")
+    nazwa = _tekst(dane, "autor_nazwa", AUTOR_GIT_NAZWA_DOMYSLNA)
+    if len(nazwa) > 100 or any(znak in nazwa for znak in "<>\n\r\x00"):
+        raise _blad("konfiguracja_git.autor_nazwa", "musi być krótką nazwą bez znaków <, > i nowego wiersza")
+    return KonfiguracjaGit(katalog=_sciezka_lub_nic(dane, "katalog", None), autor_nazwa=nazwa, autor_email=email)
 
 
 def _progi(dane: Any) -> dict[str, tuple[float, float]]:
@@ -1009,6 +1043,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         katalog_stanu=_sciezka(dane, "katalog_stanu", Path("/run/danaco-diagnostic")),
         odwiedziny=_odwiedziny(dane.get("odwiedziny")),
         asystent=_asystent(dane.get("asystent")),
+        konfiguracja_git=_konfiguracja_git(dane.get("konfiguracja_git")),
     )
 
 

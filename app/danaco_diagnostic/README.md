@@ -64,6 +64,10 @@ w `README.md` katalogu diagnostyki.
 | `wiadomosci.py` | treść wiadomości e-mail w wyglądzie Danaco Group | admin | tak |
 | `dodawanie_serwerow.py` | dodawanie, usuwanie i wyłączanie serwerów ze strony | admin | tak |
 | `eksplorator.py` | operacje na plikach serwera (`danaco-diagnostic pliki …`): lista, tekst, zapis, katalog, nazwa, kosz, pobranie, wysłanie, szukanie | admin | tak |
+| `git_repozytorium.py` | wspólne operacje git na repozytorium w katalogu serwera (dla funkcji zapisujących pliki repozytoriów): otwarcie bez dowiązań, stan, historia pliku (ze zmianą nazwy i historią sprzed scalenia poddrzewa), treść w rewizji, różnica dwóch treści (`git diff --no-index`), zatwierdzenie jednego pliku, cofnięcie rewizji, odczyt i zapis pliku roboczego względem deskryptora katalogu, blokada między procesami | admin | tak |
+| `repozytorium_konfiguracji.py` | operacje `konfig-*` repozytorium `/<serwer>/danaco-config`: stan, pliki, plik, historia, zmiana, różnica, sprawdzenie, zapis z zatwierdzeniem, cofnięcie, wdrożenie i testy; ryzyko z wykazu wdrożenia katalogu | admin | tak |
+| `kontrola_skladni.py` | kontrola składni treści przed zapisem: JSON, YAML, TOML, Python, bash i sh (bez wykonywania treści) | admin | tak |
+| `wdrozenie_konfiguracji.py` | wdrożenie i testy katalogów repozytorium konfiguracji ich własnymi narzędziami (`deploy/`, `tests/`), z limitem czasu i obciętym wyjściem | admin | tak |
 | `uprawnienia.py` | uprawnienia plików i katalogów w eksploratorze: zasady drzew danych, otwieranie bez dowiązań, podgląd i zmiana (także rekurencyjna) właściciela, grupy, praw i ACL (`uprawnienia-odczyt`, `-podglad`, `-ustaw`) | admin | tak |
 | `wlasciwosci.py` | właściwości pliku i katalogu: dane z `lstat`, typ zawartości po początku pliku, system plików, rozmiar katalogu na żądanie z limitami, suma SHA-256 (`wlasciwosci-odczyt`, `-rozmiar`, `-suma`) oraz wykonawca łączący operacje przenoszenia, kopiowania i pakowania | admin | tak |
 | `historia_sciezki.py` | historia jednej ścieżki z dziennika akcji: zmiany zapisane przez stronę, wpisy „start” bez wyniku | admin | tak |

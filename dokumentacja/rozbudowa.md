@@ -1141,3 +1141,12 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   w `testy/podstawa.py`: wynik, błąd, wywołania), `test_asystent_ustawienia.py`, `test_asystent_api.py`, `test_sprawdzenie.py`, `test_usluga_probna.py`,
   przeglądarkowe `asystent-ustawienia.cjs`. Różnice wiersza polecenia względem poprzedniej wersji i sprawy do decyzji: raport
   `wdrozenie-code-cli/materialy/sesja-0e4d633b/asystent-miejsce.md`.
+
+- 10.10.2026, etap 13 planu Code CLI, część zaplecza (gałąź `funkcja-etap-13-zaplecze`, start z `scalenie-wydania-3`, niewydana; interfejs zamrożony do etapu 16): API podglądu
+  i edycji repozytorium `/<serwer>/danaco-config` (decyzja Dk2). Eksplorator dawał odczyt i zapis pojedynczego pliku z kontrolą wersji, ale bez gita, więc dobudowano: wspólny moduł
+  `git_repozytorium.py` (otwarcie repozytorium bez dowiązań, stan, historia pliku ze zmianą nazwy i z doklejaniem historii sprzed scalenia poddrzewa, treść w rewizji, różnica
+  `git diff --no-index` jako cały plik z wierszami dodanymi i usuniętymi, zatwierdzenie jednego pliku, cofnięcie rewizji, blokada między procesami; do użycia także przez etap 8),
+  `repozytorium_konfiguracji.py` (operacje `konfig-*`), `kontrola_skladni.py`, `wdrozenie_konfiguracji.py` oraz trasy `/api/konfiguracja/*`. Zmiany w istniejącym kodzie:
+  `eksplorator.zapisz` podzielono na `zapisz` i `zapisz_w_katalogu` (zapis w już otwartym katalogu; zachowanie bez zmian), ustawienie `konfiguracja_git`, operacje w `__main__`
+  i `pliki_serwerow`, kody błędów w `serwer.py`. Dziennik akcji używa istniejącej nazwy `pliki-zapisz` (nazw akcji nie można dopisać do strony zamrożonej do etapu 16;
+  rodzaj w polu celu). Testy: `test_git_repozytorium.py`, `test_kontrola_skladni.py`, `test_repozytorium_konfiguracji.py`, `test_konfiguracja_api.py`.

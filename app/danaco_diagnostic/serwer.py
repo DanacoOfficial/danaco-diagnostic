@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 from . import WERSJA_KONTRAKTU, wersja_programu
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from . import archiwum_zip, asystent, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, maszyny, punkty_kopii, wlasciwosci
+from . import archiwum_zip, asystent, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, maszyny, punkty_kopii, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
@@ -60,6 +60,16 @@ LIMIT_PAKOWANIA_PLIKOW_S = archiwum_zip.LIMIT_PAKOWANIA_S + 100
 LIMIT_ZMIANY_UPRAWNIEN_S = 1100
 LIMIT_MONTOWANIA_PUNKTU_S = punkty_kopii.LIMIT_MONTOWANIA_S + 60
 LIMIT_ODCZYTU_PUNKTU_S = 120
+# Operacje repozytorium konfiguracji: odczyty i kontrola trwają krótko; zapis, cofnięcie i wdrożenie dostają czas testów i narzędzi wdrożenia.
+LIMIT_KONFIGURACJI_S = 120
+LIMIT_DODATKOWY_KONFIGURACJI_S = 60
+POLA_ODCZYTU_KONFIGURACJI = {
+    "stan": (), "pliki": ("rewizja", "prefiks"), "plik": ("sciezka", "rewizja"), "historia": ("sciezka", "limit", "pomin"), "zmiana": ("rewizja",),
+    "roznica": ("sciezka", "od", "do", "od_sciezka", "do_sciezka", "kontekst"),
+}
+POLA_ZAPISU_KONFIGURACJI = ("sciezka", "komunikat", "zmieniono_ns", "testy", "wdroz", "potwierdzam", "pomin_kontrole")
+POLA_COFNIECIA_KONFIGURACJI = ("rewizja", "komunikat", "testy", "wdroz", "potwierdzam")
+POLA_WDROZENIA_KONFIGURACJI = ("katalog", "tryb", "obszary")
 POLA_UPRAWNIEN = POLA_ZMIANY
 WAZNOSC_PODGLADU_S = WAZNOSC_S
 
@@ -202,6 +212,18 @@ STATUSY_BLEDOW = {
     "agent-niedostepny": HTTPStatus.BAD_GATEWAY,
     "brak-agenta": HTTPStatus.SERVICE_UNAVAILABLE,
     "odmontowanie-nieudane": HTTPStatus.INTERNAL_SERVER_ERROR,
+    "konfiguracja-niedostepna": HTTPStatus.SERVICE_UNAVAILABLE,
+    "narzedzie-niedostepne": HTTPStatus.SERVICE_UNAVAILABLE,
+    "rewizja-niepoprawna": HTTPStatus.BAD_REQUEST,
+    "rewizja-nieznana": HTTPStatus.NOT_FOUND,
+    "git-blad": HTTPStatus.INTERNAL_SERVER_ERROR,
+    "operacja-git-w-toku": HTTPStatus.CONFLICT,
+    "galaz-odlaczona": HTTPStatus.CONFLICT,
+    "robocze-zmiany": HTTPStatus.CONFLICT,
+    "konflikt-cofniecia": HTTPStatus.CONFLICT,
+    "cofniecie-niemozliwe": HTTPStatus.CONFLICT,
+    "przywrocenie-nieudane": HTTPStatus.INTERNAL_SERVER_ERROR,
+    "dowiazanie": HTTPStatus.CONFLICT,
 }
 OPERACJE_POCZTY_ODCZYTU = ("przeglad", "domena-dns", "foldery", "wiadomosci", "wiadomosc")
 OPERACJE_ODCZYTU_CUDZEJ_POCZTY = frozenset({"foldery", "wiadomosci", "wiadomosc"})
@@ -690,6 +712,91 @@ class Obsluga(BaseHTTPRequestHandler):
             raise BladAkcji("sciezka-niepoprawna", "Niepoprawna ścieżka.")
         akcje = dziennik.ostatnie_akcje(historia_sciezki.MAKS_PRZEGLADANYCH_WPISOW)
         self._json({"ok": True, "wpisy": historia_sciezki.wpisy_dla_sciezki(akcje, serwer, sciezka)})
+
+    # --- repozytorium konfiguracji serwera (/<serwer>/danaco-config): podgląd, historia, różnice, zapis, cofnięcie, wdrożenie -----
+
+    def _konfiguracja_odczyt(self, operacja: str) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        parametry = {k: zadanie[k] for k in POLA_ODCZYTU_KONFIGURACJI[operacja] if k in zadanie}
+        self._json({"ok": True, **self.usluga.pliki.json(serwer, "konfig-" + operacja, parametry, czas_s=LIMIT_KONFIGURACJI_S)})
+
+    def _konfiguracja_sprawdz(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki", MAKS_TRESC_ZAPISU_B)
+        tresc = zadanie.get("tresc")
+        if not isinstance(tresc, str):
+            raise BladAkcji("dane-niepoprawne", "Brak treści pliku.")
+        self._json({"ok": True, **self.usluga.pliki.json(serwer, "konfig-sprawdz", {"sciezka": zadanie.get("sciezka")}, tresc.encode("utf-8"), czas_s=LIMIT_KONFIGURACJI_S)})
+
+    def _konfiguracja_czas(self, zadanie: dict[str, Any], wdrozenie: bool = False) -> float:
+        czas = LIMIT_KONFIGURACJI_S
+        if zadanie.get("testy"):
+            czas += wdrozenie_konfiguracji.LIMIT_TESTOW_S + LIMIT_DODATKOWY_KONFIGURACJI_S
+        if zadanie.get("wdroz") is True or wdrozenie:
+            czas += wdrozenie_konfiguracji.LIMIT_WDROZENIA_S + LIMIT_DODATKOWY_KONFIGURACJI_S
+        return czas
+
+    def _konfiguracja_zmiana(self, operacja: str, rodzaj: str, cel: dict[str, Any], parametry: dict[str, Any], serwer: str, czas_s: float,
+                             wejscie: bytes | None = None) -> dict[str, Any]:
+        """Zmiana w repozytorium konfiguracji: wynik albo odmowa trafia do dziennika akcji jako zapis pliku (`rodzaj` w celu: zapis,
+        cofniecie, wdrozenie). Wynik wymagający decyzji (`wymaga-potwierdzenia`) niczego nie zmienia, więc nie jest zapisywany."""
+        cel = {**cel, "repozytorium": "danaco-config", "rodzaj": rodzaj}
+        try:
+            wynik = self.usluga.pliki.json(serwer, "konfig-" + operacja, parametry, wejscie, czas_s=czas_s)
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", akcja="pliki-zapisz", serwer=serwer, cel=cel, zrodlo=self.zrodlo(), wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
+            raise
+        status = wynik.get("status")
+        if status == "wymaga-potwierdzenia":
+            return wynik
+        wdrozenie = [{"katalog": w.get("katalog"), "kod": w.get("kod"), "ok": w.get("ok")} for w in wynik.get("wdrozenie") or [] if isinstance(w, dict)]
+        if operacja == "wdroz":
+            wdrozenie = [{"katalog": wynik.get("katalog"), "kod": wynik.get("kod"), "ok": wynik.get("ok")}]
+            cel["tryb"] = wynik.get("tryb")
+        for pole in ("rewizja", "cofnieta"):
+            if isinstance(wynik.get(pole), str):
+                cel[pole] = wynik[pole]
+        if isinstance(wynik.get("sciezka_bezwzgledna"), str):
+            cel["sciezka"] = wynik["sciezka_bezwzgledna"]
+        if wdrozenie:
+            cel["wdrozenie"] = wdrozenie
+        if operacja == "testy" and isinstance(wynik.get("nazwy"), list):
+            cel["testy"] = wynik["nazwy"][:MAKS_NAZW_W_DZIENNIKU]
+        udane = wynik.get("zapisano") is True or (operacja in ("wdroz", "testy") and wynik.get("ok") is True)
+        if udane and all(w.get("ok") is not False for w in wdrozenie):
+            dziennik.akcja("info", akcja="pliki-zapisz", serwer=serwer, cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
+        else:
+            powod = status if isinstance(status, str) and status != "zapisano" else "testy-nieudane" if operacja == "testy" else "wdrozenie-nieudane"
+            dziennik.akcja("ostrzezenie", akcja="pliki-zapisz", serwer=serwer, cel=cel, zrodlo=self.zrodlo(), wynik="blad:" + powod, zdarzenie="wykonanie")
+        return wynik
+
+    def _konfiguracja_zapisz(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki", MAKS_TRESC_ZAPISU_B)
+        tresc = zadanie.get("tresc")
+        if not isinstance(tresc, str):
+            raise BladAkcji("dane-niepoprawne", "Brak treści pliku.")
+        parametry = {k: zadanie[k] for k in POLA_ZAPISU_KONFIGURACJI if k in zadanie}
+        cel = {"sciezka": parametry.get("sciezka"), "komunikat": str(parametry.get("komunikat"))[:200]}
+        self._json({"ok": True, **self._konfiguracja_zmiana("zapisz", "zapis", cel, parametry, serwer, self._konfiguracja_czas(zadanie), tresc.encode("utf-8"))})
+
+    def _konfiguracja_cofnij(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        parametry = {k: zadanie[k] for k in POLA_COFNIECIA_KONFIGURACJI if k in zadanie}
+        cel = {"cofnieta": parametry.get("rewizja")}
+        self._json({"ok": True, **self._konfiguracja_zmiana("cofnij", "cofniecie", cel, parametry, serwer, self._konfiguracja_czas(zadanie))})
+
+    def _konfiguracja_wdroz(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        parametry = {k: zadanie[k] for k in POLA_WDROZENIA_KONFIGURACJI if k in zadanie}
+        if parametry.get("tryb") == "sprawdz":
+            self._json({"ok": True, **self.usluga.pliki.json(serwer, "konfig-wdroz", parametry, czas_s=self._konfiguracja_czas(zadanie, True))})
+            return
+        self._json({"ok": True, **self._konfiguracja_zmiana("wdroz", "wdrozenie", {"sciezka": parametry.get("katalog")}, parametry, serwer, self._konfiguracja_czas(zadanie, True))})
+
+    def _konfiguracja_testy(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        parametry = {"katalog": zadanie.get("katalog"), **({"nazwy": zadanie["nazwy"]} if "nazwy" in zadanie else {})}
+        czas = wdrozenie_konfiguracji.LIMIT_TESTOW_S + LIMIT_KONFIGURACJI_S
+        self._json({"ok": True, **self._konfiguracja_zmiana("testy", "testy", {"sciezka": parametry["katalog"]}, parametry, serwer, czas)})
 
     def _uprawnienia_odczyt(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("pliki")
@@ -1352,6 +1459,12 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/kopie/punkt/przywroc/podglad"): partial(self._punkt_odczyt, "punkt-przywroc-podglad"),
             ("POST", "/api/kopie/punkt/przywroc"): self._punkt_przywroc,
             ("POST", "/api/kopie/punkt/porownaj"): partial(self._punkt_odczyt, "punkt-porownaj"),
+            **{("POST", "/api/konfiguracja/" + o): partial(self._konfiguracja_odczyt, o) for o in POLA_ODCZYTU_KONFIGURACJI},
+            ("POST", "/api/konfiguracja/sprawdz"): self._konfiguracja_sprawdz,
+            ("POST", "/api/konfiguracja/zapisz"): self._konfiguracja_zapisz,
+            ("POST", "/api/konfiguracja/cofnij"): self._konfiguracja_cofnij,
+            ("POST", "/api/konfiguracja/wdroz"): self._konfiguracja_wdroz,
+            ("POST", "/api/konfiguracja/testy"): self._konfiguracja_testy,
             ("POST", "/api/pliki/uprawnienia/odczyt"): self._uprawnienia_odczyt,
             ("POST", "/api/pliki/uprawnienia/podglad"): self._uprawnienia_podglad,
             ("POST", "/api/pliki/uprawnienia/ustaw"): self._uprawnienia_ustaw,
