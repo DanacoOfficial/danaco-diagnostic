@@ -11,7 +11,7 @@ export const OPISY = {
     odswiez: "Pobiera najnowszy stan z usługi od razu, bez czekania na następne odświeżenie. Niczego nie zmienia na serwerach.",
     panel: "Otwiera panel ze wszystkimi stronami: tematami, obszarami wybranego serwera i narzędziami.",
     wyloguj: "Wylogowuje ze strony. Ponowne wejście wymaga hasła właściciela.",
-    zaloguj: "Sprawdza hasło na serwerze danaco-nexus i otwiera stronę ze wszystkimi funkcjami.",
+    zaloguj: "Sprawdza hasło na serwerze naprawczym i otwiera stronę ze wszystkimi funkcjami.",
     kluczDostepu: "Potwierdza tożsamość Windows Hello na komputerze albo odciskiem palca w telefonie.",
     kodEmail: "Wysyła sześciocyfrowy kod na adres e-mail właściciela. Kod jest ważny 10 minut.",
     wrocDoHasla: "Wraca do wpisania hasła.",

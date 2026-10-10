@@ -66,9 +66,9 @@ async function wyloguj() {
 }
 
 function opisPolaczeniaLogowania() {
-  const serwer = pobierz(app.stanZPliku, "serwer_akcji") || "danaco-nexus";
-  if (app.tryb === "ladowanie") return { ikona: "info", tekst: "Łączę z serwerem " + serwer + "…" };
-  return { ikona: "uwaga", tekst: "Serwer " + serwer + " nie odpowiada. Sprawdź połączenie z siecią prywatną; strona spróbuje ponownie sama." };
+  const serwer = pobierz(app.stanZPliku, "serwer_akcji");
+  if (app.tryb === "ladowanie") return { ikona: "info", tekst: "Łączę z serwerem " + (serwer || "naprawczym") + "…" };
+  return { ikona: "uwaga", tekst: (serwer ? "Serwer " + serwer : "Serwer naprawczy") + " nie odpowiada. Sprawdź połączenie z siecią prywatną; strona spróbuje ponownie sama." };
 }
 
 export function b64DoBufora(tekst) {
@@ -191,7 +191,7 @@ async function zaloguj() {
   const pole = id("logowanie-haslo");
   const haslo = pole ? pole.value : "";
   if (!haslo) { app.bladLogowania = "Wpisz hasło właściciela."; rysujLogowanie(); return; }
-  if (!app.adres) { app.bladLogowania = "Brak połączenia z serwerem danaco-nexus, więc nie można sprawdzić hasła."; rysujLogowanie(); return; }
+  if (!app.adres) { app.bladLogowania = "Brak połączenia z serwerem " + (pobierz(app.stanZPliku, "serwer_akcji") || "naprawczym") + ", więc nie można sprawdzić hasła."; rysujLogowanie(); return; }
   app.logowanieTrwa = true;
   app.bladLogowania = null;
   rysujLogowanie();
