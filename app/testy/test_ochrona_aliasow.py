@@ -164,6 +164,42 @@ class TestOchronyKatalogowDanaco(PodstawaAliasow):
             self.assertEqual(_kod(uprawnienia.otworz_cel, str(self.alias / "danaco-projects" / "projekt"), zasady), "uprawnienia-systemowe")
 
 
+class TestOchronyKatalogowProgramow(PodstawaAliasow):
+    """Katalog programów to szafka z narzędziami: chroniony jest cały jego układ, także pod aliasem `/danaco`."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.programy = self.oryginalne["serwer"] / "danaco-programs"
+        self.bin = self.programy / "bin"
+        self.program = self.programy / "kod" / "python"
+        self.program.mkdir(parents=True)
+        self.bin.mkdir()
+        self.alias_programow = self.alias / "danaco-programs"
+        (self.alias_programow / "bin").mkdir(parents=True)
+        (self.alias_programow / "kod" / "python").mkdir(parents=True)
+        self.lustra = {
+            self.alias_programow: self.programy,
+            self.alias_programow / "bin": self.bin,
+            self.alias_programow / "kod" / "python": self.program,
+        }
+
+    def test_wpisy_programow_sa_chronione_pod_oryginalna_sciezka(self) -> None:
+        for sciezka in (self.bin, self.programy / "kod", self.program):
+            with self.subTest(sciezka=str(sciezka)):
+                self.assertEqual(_kod(e.zmien_nazwe, str(sciezka), "inna"), "sciezka-chroniona")
+                self.assertEqual(_kod(e.usun, str(sciezka), ZasadyKosza(None), True), "sciezka-chroniona")
+                self.assertTrue(sciezka.exists())
+
+    def test_wpisy_programow_sa_chronione_pod_aliasem(self) -> None:
+        with self.drugi_punkt_montowania(self.lustra):
+            for sciezka in (self.alias_programow / "bin", self.alias_programow / "kod", self.alias_programow / "kod" / "python"):
+                with self.subTest(sciezka=str(sciezka)):
+                    self.assertEqual(_kod(e.zmien_nazwe, str(sciezka), "inna"), "sciezka-chroniona")
+                    self.assertEqual(_kod(e.usun, str(sciezka), ZasadyKosza(None), True), "sciezka-chroniona")
+                    self.assertEqual(_kod(e._chroniona, str(sciezka)), "sciezka-chroniona")
+                    self.assertTrue(sciezka.exists())
+
+
 class TestKoszaPoObiekcie(PodstawaAliasow):
     def setUp(self) -> None:
         super().setUp()

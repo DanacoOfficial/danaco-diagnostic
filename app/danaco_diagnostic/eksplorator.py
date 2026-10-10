@@ -57,6 +57,8 @@ CHRONIONE_WZORCE = ("/danaco-*/*", "/danaco-*/danaco-services/*", "/danaco-servi
 KORZEN_SYSTEMU = "/"
 WZORZEC_KORZENIA_DANACO = "danaco-*"
 NAZWA_KATALOGU_USLUG = "danaco-services"
+# Szafka z narzędziami: chronione jest całe poddrzewo katalogu programów, bo grupa wykonawców programów może w nim zapisywać.
+NAZWA_KATALOGU_PROGRAMOW = "danaco-programs"
 MAKS_PRZODKOW = 4096
 FLAGI_KATALOGU = os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 SUFIKS_USUNIETEGO = " (deleted)"
@@ -194,7 +196,7 @@ def nazwa_pliku(tekst: Any) -> str:
 def _pasuje_do_chronionych(s: str) -> bool:
     # Pod /usr chronione jest wszystko; fnmatch dopasowuje „*” także do „/”, więc wzorce katalogów Danaco obejmują
     # tylko ścieżki o tej samej liczbie członów.
-    if fnmatch.fnmatchcase(s, "/usr/*"):
+    if fnmatch.fnmatchcase(s, "/usr/*") or fnmatch.fnmatchcase(s, f"/danaco-*/{NAZWA_KATALOGU_PROGRAMOW}/*"):
         return True
     return any(s.count("/") == w.count("/") and fnmatch.fnmatchcase(s, w) for w in CHRONIONE_WZORCE)
 
@@ -401,13 +403,14 @@ class ZbiorChronionych:
     """`korzen`: katalog główny; `korzenie_danaco`: katalogi główne serwera Danaco (`/danaco-nexus`, a także każdy alias tego
     samego katalogu, np. `/danaco`); `uslugi`: ich katalogi usług; `wpisy`: wpisy chronione jako takie (wszystko w katalogu
     głównym, wszystko bezpośrednio w katalogu serwera Danaco i w katalogu usług, katalogi z `CHRONIONE`); `usr`: /usr, w którym
-    chronione jest całe poddrzewo."""
+    chronione jest całe poddrzewo; `programy`: katalogi programów serwera Danaco (z aliasami), chronione w całym poddrzewie."""
 
     korzen: Tozsamosc | None
     korzenie_danaco: frozenset[Tozsamosc]
     uslugi: frozenset[Tozsamosc]
     wpisy: frozenset[Tozsamosc]
     usr: Tozsamosc | None
+    programy: frozenset[Tozsamosc] = frozenset()
 
 
 def zbior_chronionych() -> ZbiorChronionych:
@@ -431,11 +434,13 @@ def zbior_chronionych() -> ZbiorChronionych:
         t = _tozsamosc_katalogu(katalog_uslug)
         if t is not None:
             uslugi.setdefault(t, katalog_uslug)
+    programy = frozenset(t for t in (_tozsamosc_katalogu(os.path.join(s, NAZWA_KATALOGU_PROGRAMOW)) for s in korzenie_danaco.values())
+                         if t is not None)
     for sciezka in uslugi.values():
         wpisy |= _wpisy_katalogu(sciezka)
     wpisy |= {t for t in (_tozsamosc_wpisu(c, False) for c in CHRONIONE) if t is not None}
     return ZbiorChronionych(_tozsamosc_wpisu(glowny, True), frozenset(korzenie_danaco), frozenset(uslugi), frozenset(wpisy),
-                            _tozsamosc_wpisu(os.path.join(glowny, "usr"), True))
+                            _tozsamosc_wpisu(os.path.join(glowny, "usr"), True), programy)
 
 
 def obiekt_chroniony(katalog: int | str, st: os.stat_result) -> bool:
@@ -447,6 +452,8 @@ def obiekt_chroniony(katalog: int | str, st: os.stat_result) -> bool:
     przodkowie_wpisu = przodkowie(katalog)
     rodzic = przodkowie_wpisu[0]
     if rodzic == zbior.korzen or rodzic in zbior.korzenie_danaco or rodzic in zbior.uslugi:
+        return True
+    if zbior.programy and not zbior.programy.isdisjoint(przodkowie_wpisu):
         return True
     return zbior.usr is not None and zbior.usr in przodkowie_wpisu
 
