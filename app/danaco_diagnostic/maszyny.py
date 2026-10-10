@@ -20,6 +20,7 @@ MASZYNA_BEZ_SESJI = (
     "uruchomienie usługi danaco-srodowiska, które wykonuje administrator serwera."
 )
 IDENTYFIKATOR_ZADANIA = "danaco-diagnostic"
+IDENTYFIKATOR_ZATRZYMANIA = "danaco-diagnostic-zatrzymanie"
 WZOR_STREFY = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 MAKS_NUMER_GNIAZDA = 99
 LIMIT_STANU_S = 8.0
@@ -63,7 +64,8 @@ def katalogi_stref(ustawienia: Ustawienia) -> dict[str, str]:
     return {str(nazwa): str(strefa.katalog) for nazwa, strefa in getattr(konfiguracja, "strefy", {}).items()}
 
 
-def zapytaj(ustawienia: Ustawienia, naglowek: dict[str, Any], czas_s: float, cel: BinaryIO | None = None) -> Any:
+def zapytaj(ustawienia: Ustawienia, naglowek: dict[str, Any], czas_s: float, cel: BinaryIO | None = None,
+            zadanie: str = IDENTYFIKATOR_ZADANIA) -> Any:
     """Jedno żądanie do pośrednika; dane odpowiedzi (archiwum wyników) trafiają do `cel`."""
     konfiguracja, polaczenie_klasa = _moduly(ustawienia)
     try:
@@ -75,7 +77,7 @@ def zapytaj(ustawienia: Ustawienia, naglowek: dict[str, Any], czas_s: float, cel
     except (ConnectionRefusedError, TimeoutError, OSError) as blad:
         raise BladMaszyn("Usługa maszyn wirtualnych nie odpowiada.") from blad
     try:
-        polaczenie.wyslij({**naglowek, "zadanie": IDENTYFIKATOR_ZADANIA})
+        polaczenie.wyslij({**naglowek, "zadanie": zadanie})
         for ramka in polaczenie.ramki() if cel is None else polaczenie.ramki(cel=cel):
             if ramka.get("typ") == "koniec":
                 if ramka.get("ok"):
@@ -188,14 +190,16 @@ def zatrzymaj(k: Kontekst, strefa: str, gniazdo: int) -> dict[str, Any]:
 
     Pośrednik kończy wyłącznie sesje: dla gniazda bez sesji odpowiada `{"sesja": null}` i niczego nie zatrzymuje,
     więc taka odpowiedź jest błędem, a nie sukcesem. Gniazdo 0 pośrednik rozumie jako „dowolne” i zakończyłby
-    jedyną sesję strefy, nawet w innym gnieździe — dlatego numer musi być dodatni.
+    jedyną sesję strefy, nawet w innym gnieździe — dlatego numer musi być dodatni. Pośrednik najpierw kończy sesję pytającego
+    właściciela, bez względu na gniazdo, więc zatrzymanie idzie pod osobnym identyfikatorem zadania: inaczej prośba o cudze
+    gniazdo zatrzymałaby maszynę uruchomioną z tej strony.
     """
     if gniazdo < 1:
         raise BladMaszyn("Numer gniazda maszyny musi być liczbą dodatnią.")
     odpowiedz = zapytaj(
-        k.ustawienia, {"op": "koniec", "strefa": strefa, "wymus": True, "gniazdo": gniazdo}, LIMIT_ZATRZYMANIA_S,
+        k.ustawienia, {"op": "koniec", "strefa": strefa, "wymus": True, "gniazdo": gniazdo}, LIMIT_ZATRZYMANIA_S, zadanie=IDENTYFIKATOR_ZATRZYMANIA,
     )
-    if isinstance(odpowiedz, dict) and odpowiedz.get("zakonczono"):
+    if isinstance(odpowiedz, dict) and odpowiedz.get("zakonczono") and odpowiedz.get("gniazdo") == gniazdo:
         return odpowiedz
     if isinstance(odpowiedz, dict) and "sesja" in odpowiedz:
         raise BladMaszyn(

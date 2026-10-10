@@ -147,7 +147,19 @@ class TestZatrzymaniaMaszyny(PrzypadekZKatalogiem):
     def test_zakonczona_sesja(self) -> None:
         self.odpowiedz(ok=True, wynik={"zakonczono": True, "gniazdo": 1})
         self.assertEqual(maszyny.zatrzymaj(self.k, "linux", 1), {"zakonczono": True, "gniazdo": 1})
-        self.assertEqual(FalszywePolaczenie.wyslane, [{"op": "koniec", "strefa": "linux", "wymus": True, "gniazdo": 1, "zadanie": "danaco-diagnostic"}])
+        self.assertEqual(FalszywePolaczenie.wyslane, [{"op": "koniec", "strefa": "linux", "wymus": True, "gniazdo": 1, "zadanie": "danaco-diagnostic-zatrzymanie"}])
+
+    def test_zatrzymanie_nie_idzie_jako_wlasciciel_maszyny_uruchomionej_ze_strony(self) -> None:
+        """Pośrednik kończy najpierw sesję pytającego właściciela bez względu na gniazdo; zatrzymanie cudzej maszyny nie może trafić we własną."""
+        self.odpowiedz(ok=True, wynik={"zakonczono": True, "gniazdo": 2})
+        maszyny.zatrzymaj(self.k, "linux", 2)
+        self.assertNotEqual(FalszywePolaczenie.wyslane[0]["zadanie"], maszyny.IDENTYFIKATOR_ZADANIA)
+
+    def test_zatrzymanie_innego_gniazda_niz_wskazane_to_blad(self) -> None:
+        self.odpowiedz(ok=True, wynik={"zakonczono": True, "gniazdo": 1})
+        with self.assertRaises(BladMaszyn) as kontekst:
+            maszyny.zatrzymaj(self.k, "linux", 2)
+        self.assertIn("nie potwierdziła zatrzymania", str(kontekst.exception))
 
     def test_gniazdo_bez_sesji_to_blad_a_nie_sukces(self) -> None:
         self.odpowiedz(ok=True, wynik={"sesja": None})
