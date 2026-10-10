@@ -6,7 +6,7 @@ from unittest import mock
 from danaco_diagnostic import sprawdzenie
 from danaco_diagnostic.kontekst import Kontekst
 
-from .podstawa import PrzypadekZKatalogiem, ustawienia_probne, zapisz_klucz
+from .podstawa import PrzypadekZKatalogiem, polecenie_miejsca_probne, ustawienia_probne, zapisz_atrape_code_cli, zapisz_klucz
 
 
 class TestSamokontroli(PrzypadekZKatalogiem):
@@ -58,7 +58,10 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         claude = self.katalog / "claude"
         claude.write_text("#!/bin/sh\n", encoding="utf-8")
         claude.chmod(0o755)
-        dane = {"wlaczony": True, "claude": str(claude), "tokeny": str(tokeny), "program": [str(claude)], "uzytkownik": "nobody",
+        code_cli = self.katalog / "code-cli" / "danaco-code-cli"
+        if not code_cli.exists():
+            zapisz_atrape_code_cli(code_cli.parent, polecenie_miejsca_probne(self.katalog / "miejsce", claude, konto="nobody"))
+        dane = {"wlaczony": True, "code_cli": str(code_cli), "tokeny": str(tokeny), "program": [str(claude)], "uzytkownik": "nobody",
                 "mowa": {"wlaczona": False}}
         (self.katalog / "dom" / ".ssh").mkdir(parents=True, exist_ok=True)
         (self.katalog / "dom" / ".ssh" / "config").write_text("Host x\n", encoding="utf-8")
@@ -76,11 +79,19 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         self.assertTrue(any(p == "UWAGA" and "konfiguracji" in t.lower() or p == "UWAGA" and "nie ma" in t for p, t in wyniki), wyniki)
 
     def test_brak_konta_programu_i_kont_claude(self) -> None:
-        wyniki = self.wyniki(uzytkownik="konto-ktorego-nie-ma", claude=str(self.katalog / "brak"), tokeny=str(self.katalog / "pusty"))
+        wyniki = self.wyniki(uzytkownik="konto-ktorego-nie-ma", code_cli=str(self.katalog / "brak"), tokeny=str(self.katalog / "pusty"))
         bledy = [t for poziom, t in wyniki if poziom == "BŁĄD"]
         self.assertTrue(any("Brak konta asystenta" in t for t in bledy), bledy)
-        self.assertTrue(any("Program Claude Code" in t for t in bledy), bledy)
+        self.assertTrue(any("Polecenie miejsc Code CLI" in t for t in bledy), bledy)
+        self.assertTrue(any("nie ma polecenia" in t for t in bledy), bledy)
         self.assertTrue(any("Brak kont Claude" in t for t in bledy), bledy)
+
+    def test_miejsce_niezlozone_albo_z_innym_kontem_to_blad(self) -> None:
+        with mock.patch.object(sprawdzenie.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=1001, pw_dir=str(self.katalog / "dom"))):
+            self.assertIn(("OK", f"Miejsce Code CLI diagnostic/asystent: program {self.katalog / 'claude'}, model claude-opus-5-5, konto nobody."), self.wyniki())
+            self.assertTrue(any(p == "BŁĄD" and "wskazuje konto nobody" in t for p, t in self.wyniki(uzytkownik="admin")))
+            zapisz_atrape_code_cli(self.katalog / "code-cli", None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej\n")
+            self.assertTrue(any(p == "BŁĄD" and "brak konfiguracji złożonej" in t for p, t in self.wyniki()))
 
     def test_root_nie_moze_byc_kontem_asystenta(self) -> None:
         with mock.patch.object(sprawdzenie.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=0, pw_dir="/root")):

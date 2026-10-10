@@ -14,6 +14,7 @@ from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.ustawienia import Asystent as UstawieniaAsystenta
 from danaco_diagnostic.ustawienia import Mowa
 
+from .podstawa import polecenie_miejsca_probne, zapisz_atrape_code_cli
 from .test_asystent import BLOK_AKCJI, KlientGooglePodstawiony, ProcesProbny, Uruchamiacz, strumien_prosty, tekst_delta, wiersz, wynik_ok
 from .test_serwer import PodstawaSerwera
 
@@ -29,8 +30,11 @@ class PodstawaApiAsystenta(PodstawaSerwera):
         (tokeny / "konto-1").write_text("sk-ant-oat01-" + "C" * 70, encoding="utf-8")
         for nazwa in ("claude", "piper", "python-mowy"):
             (self.katalog / nazwa).write_text("#!/bin/sh\n", encoding="utf-8")
+        (self.katalog / "claude").chmod(0o755)
+        self.katalog_miejsca = self.katalog / "miejsce"
+        code_cli = zapisz_atrape_code_cli(self.katalog / "code-cli", polecenie_miejsca_probne(self.katalog_miejsca, self.katalog / "claude"))
         ustawienia_asystenta = UstawieniaAsystenta(
-            wlaczony=True, claude=self.katalog / "claude", tokeny=tokeny, katalog_roboczy=self.katalog / "asystent", program=("/opt/program",),
+            wlaczony=True, code_cli=code_cli, tokeny=tokeny, katalog_roboczy=self.katalog / "asystent", program=("/opt/program",),
             mowa=Mowa(piper=self.katalog / "piper", python_rozpoznawania=self.katalog / "python-mowy", model_rozpoznawania=self.katalog / "model", google_klucz=self.katalog / "brak-klucza-google"),
         )
         (self.katalog / "model").mkdir()

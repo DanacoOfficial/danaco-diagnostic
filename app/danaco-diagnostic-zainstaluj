@@ -272,6 +272,11 @@ dane.update(brakujace)
 wycofane = [k for k in ("kosz_zakres", "kosz_wyjatki") if k in dane]
 for klucz in wycofane:
     del dane[klucz]
+# Pola asystenta wycofane: program, model, wysiłek, limity i MCP podaje miejsce Code CLI (danaco-code-cli polecenie diagnostic/asystent).
+asystent = dane.get("asystent") if isinstance(dane.get("asystent"), dict) else {}
+wycofane_asystenta = [k for k in ("claude", "mcp_programy", "model", "wysilek", "limit_czasu_s", "maks_krokow") if k in asystent]
+for klucz in wycofane_asystenta:
+    del asystent[klucz]
 # Ścieżki plików w dawnym katalogu sekretów (hasło poczty, klucz Search Console, token Cloudflare) wskazują nowe miejsce.
 przeniesione = []
 def przepnij(wartosc, sciezka):
@@ -290,7 +295,7 @@ if isinstance(siec, dict) and "publiczny" in siec and siec["publiczny"] is None:
     # Interfejs trasy domyślnej (/proc/net/route: cel 00000000) to wyjście do internetu.
     with open("/proc/net/route", encoding="ascii") as trasy:
         publiczny = next((w.split()[0] for w in list(trasy)[1:] if w.split()[1] == "00000000"), None)
-if dane.get("wyjscie") == wyjscie and dane.get("serwer") == serwer and publiczny is None and not brakujace and not wycofane and not przeniesione:
+if dane.get("wyjscie") == wyjscie and dane.get("serwer") == serwer and publiczny is None and not brakujace and not wycofane and not wycofane_asystenta and not przeniesione:
     raise SystemExit(0)
 dane["wyjscie"], dane["serwer"] = wyjscie, serwer
 if publiczny:

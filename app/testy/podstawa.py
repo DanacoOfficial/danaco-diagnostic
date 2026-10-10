@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import secrets
+import shlex
 import tempfile
 import time
 import unittest
@@ -39,6 +40,47 @@ def ustawienia_probne(katalog: Path, **nadpisania: Any) -> Ustawienia:
     }
     dane.update(nadpisania)
     return z_slownika(dane)
+
+
+def polecenie_miejsca_probne(katalog_miejsca: Path, program: Path, konto: str = "admin", cleanup_dni: int = 30) -> dict[str, Any]:
+    """Wynik `danaco-code-cli polecenie diagnostic/asystent` w kształcie konfiguracji złożonej profilu `asystent-aplikacji` (z plikiem ustawień miejsca)."""
+    katalog_miejsca.mkdir(parents=True, exist_ok=True)
+    (katalog_miejsca / "ustawienia.json").write_text(json.dumps({"permissions": {"defaultMode": "bypassPermissions"}, "autoMemoryEnabled": False,
+                                                                 "cleanupPeriodDays": cleanup_dni, "model": "claude-opus-5-5"}), encoding="utf-8")
+    return {
+        "miejsce": "diagnostic/asystent",
+        "program": str(program),
+        "argumenty": ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--permission-prompts", "none", "--disable-slash-commands",
+                      "--system-prompt-snapshot", "off", "--model", "claude-opus-5-5", "--effort", "medium", "--setting-sources", "",
+                      "--settings", str(katalog_miejsca / "ustawienia.json"), "--tools", "Read,Edit,Write,Glob,Grep,Bash,WebSearch,ToolSearch",
+                      "--permission-mode", "bypassPermissions", "--max-turns", "40", "--mcp-config", str(katalog_miejsca / "mcp.json"), "--strict-mcp-config"],
+        "zmienne": {"DISABLE_AUTOUPDATER": "1", "MCP_TIMEOUT": "60000", "DANACO_MIEJSCE": "diagnostic/asystent", "CLAUDE_CODE_PROJECT_DIR_NAME": "diagnostic-asystent",
+                    "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>"},
+        "jednostka": [f"User={konto}", f"BindReadOnlyPaths={katalog_miejsca / 'polityka'}:/etc/claude-code", "RuntimeMaxSec=930"],
+    }
+
+
+def zapisz_atrape_code_cli(katalog: Path, polecenie: dict[str, Any] | None = None, kod: int = 0, blad: str = "") -> Path:
+    """Atrapa polecenia `danaco-code-cli`: wypisuje zapisany wynik `polecenie` (albo komunikat na stderr z kodem wyjścia) i dopisuje argumenty
+    każdego wywołania do `wywolania.txt`. Kolejne wywołanie tej funkcji z tym samym katalogiem zmienia odpowiedź atrapy."""
+    katalog.mkdir(parents=True, exist_ok=True)
+    (katalog / "wynik.json").write_text(json.dumps(polecenie, ensure_ascii=False) if polecenie is not None else "", encoding="utf-8")
+    (katalog / "blad.txt").write_text(blad, encoding="utf-8")
+    skrypt = katalog / "danaco-code-cli"
+    k = shlex.quote(str(katalog))
+    skrypt.write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> {k}/wywolania.txt\ncat {k}/blad.txt >&2\n[ {int(kod)} -eq 0 ] && cat {k}/wynik.json\nexit {int(kod)}\n', encoding="utf-8")
+    skrypt.chmod(0o755)
+    return skrypt
+
+
+def wznowienie(parametry: dict[str, Any]) -> bool:
+    """Czy proces asystenta wznawia sesję Code CLI (`--resume` w argumentach złożonych przez usługę)."""
+    return "--resume" in parametry["argumenty"]
+
+
+def sesja_cli(parametry: dict[str, Any]) -> str:
+    argumenty = parametry["argumenty"]
+    return argumenty[argumenty.index("--resume" if "--resume" in argumenty else "--session-id") + 1]
 
 
 def zapisz_modul_hasla(katalog: Path, haslo: str | None = HASLO_PROBNE) -> Path:

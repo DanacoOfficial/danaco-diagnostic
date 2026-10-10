@@ -180,4 +180,5 @@ class TestInstrukcji(PodstawaApiUstawien):
         instrukcja = (self.u_asystenta.asystent.katalog_roboczy / "instrukcja.txt").read_text(encoding="utf-8")
         self.assertTrue(instrukcja.startswith("Mów krótko.\n"))
         self.assertIn("restart-uslugi", instrukcja)
-        self.assertEqual(json.loads(self.uruchamiacz.uzyte[-1].stdin.getvalue().split(b"\n")[0])["instrukcja"], str(self.u_asystenta.asystent.katalog_roboczy / "instrukcja.txt"))
+        argumenty = json.loads(self.uruchamiacz.uzyte[-1].stdin.getvalue().split(b"\n")[0])["argumenty"]
+        self.assertEqual(argumenty[argumenty.index("--system-prompt-file") + 1], str(self.u_asystenta.asystent.katalog_roboczy / "instrukcja.txt"))

@@ -20203,8 +20203,10 @@ function ustawieniaAsystentaWidokModelu() {
   const fakt = (nazwa, wartosc) => [h("dt", null, nazwa), h("dd", null, wartosc === null || wartosc === undefined || wartosc === "" ? "—" : String(wartosc))];
   return [
     h("p", { klasa: "ustawienia-asystenta-wstep", klucz: "ua|model-wstep" },
-      "Model i wysiłek ustawia konfiguracja Code CLI asystenta w ustawieniach usługi diagnostyki, a nie to okno. Zmienia je administrator serwera; nowe wartości obowiązują od następnego pytania."),
+      "Model, wysiłek i limity ustawia plik miejsca Code CLI asystenta w repozytorium danaco-config, a nie to okno. Po ponownym złożeniu miejsca nowe wartości obowiązują od następnego pytania."),
+    m.blad ? h("p", { klasa: "blad-pola", rola: "alert", klucz: "ua|model-blad" }, ikona("krytyczne"), h("span", null, m.blad)) : null,
     h("dl", { klasa: "ustawienia-asystenta-fakty", klucz: "ua|model-fakty" },
+      fakt("Miejsce Code CLI", m.miejsce),
       fakt("Model", m.model),
       fakt("Wysiłek", m.wysilek ? (USTAWIENIA_ASYSTENTA_WYSILEK[m.wysilek] || m.wysilek) : "domyślny modelu"),
       fakt("Limit czasu odpowiedzi", Number.isFinite(m.limit_czasu_s) ? wiek(m.limit_czasu_s) : null),

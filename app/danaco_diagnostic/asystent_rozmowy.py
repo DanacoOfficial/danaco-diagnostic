@@ -109,15 +109,24 @@ def _bez_dowiazan(korzen: Path, sciezka: Path) -> bool:
     return not korzen.is_symlink()
 
 
-def usun_sesje_cli(konfiguracja: Path, projekt: str, sesja: str) -> int:
+def katalogi_projektow(konfiguracja: Path) -> list[Path]:
+    """Katalogi projektów Code CLI w katalogu konfiguracji asystenta (nazwę projektu daje miejsce, a wcześniejsze wersje używały innej); bez dowiązań."""
+    projekty = konfiguracja / "projects"
+    if not projekty.is_dir() or projekty.is_symlink():
+        return []
+    return sorted(p for p in projekty.iterdir() if p.is_dir() and not p.is_symlink())
+
+
+def usun_sesje_cli(konfiguracja: Path, sesja: str) -> int:
     """Usuwa od razu (bez kosza) transkrypt i pliki sesji Code CLI: zawierają niezamaskowane wyniki poleceń, a właściciel usuwa rozmowę świadomie.
 
-    Usuwane są tylko wpisy nazwane identyfikatorem sesji w znanych katalogach; dowiązanie jest usuwane jako dowiązanie, a katalog po drodze
-    będący dowiązaniem przerywa usuwanie tego wpisu (konto asystenta mogłoby nim wskazać inne miejsce). Zwraca liczbę usuniętych wpisów."""
+    Usuwane są tylko wpisy nazwane identyfikatorem sesji w znanych katalogach (we wszystkich katalogach projektów); dowiązanie jest usuwane
+    jako dowiązanie, a katalog po drodze będący dowiązaniem przerywa usuwanie tego wpisu (konto asystenta mogłoby nim wskazać inne miejsce).
+    Zwraca liczbę usuniętych wpisów."""
     if not WZOR_SESJI.match(sesja):
         return 0
-    kandydaci = [konfiguracja / "projects" / projekt / f"{sesja}.jsonl", konfiguracja / "projects" / projekt / sesja, konfiguracja / "session-env" / sesja,
-                 konfiguracja / "file-history" / sesja]
+    kandydaci = [sciezka for projekt in katalogi_projektow(konfiguracja) for sciezka in (projekt / f"{sesja}.jsonl", projekt / sesja)]
+    kandydaci += [konfiguracja / "session-env" / sesja, konfiguracja / "file-history" / sesja]
     katalog_zadan = konfiguracja / "todos"
     if katalog_zadan.is_dir() and not katalog_zadan.is_symlink():
         kandydaci += sorted(katalog_zadan.glob(f"{sesja}*.json"))

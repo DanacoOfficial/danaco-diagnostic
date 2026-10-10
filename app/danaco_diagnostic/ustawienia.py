@@ -111,15 +111,15 @@ ODWIEDZINY_POLA = {
     "retencja_dni", "co_ile_s", "geolokalizacja", "search_console", "adresy_wewnetrzne", "pomijaj_adresy_logowania",
 }
 SEARCH_CONSOLE_POLA = {"klucz", "wlasciwosci", "uzupelnienie_dni", "opoznienie_dni"}
-ASYSTENT_POLA = {"wlaczony", "uzytkownik", "claude", "mcp_programy", "tokeny", "katalog_roboczy", "model", "wysilek", "limit_czasu_s", "maks_krokow", "program", "mowa"}
+ASYSTENT_POLA = {"wlaczony", "uzytkownik", "code_cli", "miejsce", "tokeny", "katalog_roboczy", "program", "mowa"}
 MOWA_POLA = {"wlaczona", "uzytkownik", "ukryte", "google_klucz", "glos_domyslny", "ffmpeg", "python_rozpoznawania", "model_rozpoznawania", "piper", "glos", "limit_czasu_s"}
-MCP_PROGRAMY_DOMYSLNY = Path("/danaco-nexus/danaco-config/danaco-claude-code-config/mcp/danaco-programy.py")
+CODE_CLI_DOMYSLNY = Path("/usr/local/sbin/danaco-code-cli")
+MIEJSCE_ASYSTENTA_DOMYSLNE = "diagnostic/asystent"
 KLUCZ_GOOGLE_DOMYSLNY = Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/produkcja/konfiguracja/google-api-key")
 KATALOG_PROGRAMOW = Path("/danaco-nexus/danaco-programs")
 TOKENY_ASYSTENTA_DOMYSLNE = Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/produkcja/dane/claude-profil/oauth-tokeny")
-WYSILKI_ASYSTENTA = ("low", "medium", "high", "xhigh", "max")
 WZOR_UZYTKOWNIKA = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
-WZOR_MODELU = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+WZOR_MIEJSCA_CODE_CLI = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9-]{0,62}$")
 WITRYNY_DOMYSLNE = ("www.danaco-group.pl", "e-kancelaria.app", "danaco-lex.pl", "danaco-nexus.pl", "nexus.danaco-nexus.pl")
 # Przekierowania `www` i dawne domeny: ich ruch (gdy mają dziennik) jest doliczany do hosta docelowego.
 ALIASY_DOMYSLNE = {
@@ -289,23 +289,20 @@ class Mowa:
 
 @dataclass(frozen=True)
 class Asystent:
-    """Asystent AI: Code CLI (`claude`: przypięcie `claude-produkcja`, w przedsionku `claude-przedsionek`) uruchamiany przez usługę na koncie `uzytkownik` (na razie `admin`: pełne `sudo`
-    i SSH jak u właściciela; ścieżki domowe, klucze i `sudo` pochodzą z tego konta), z własną konfiguracją w `dane/asystent` i serwerem MCP
-    katalogu programów Danaco (`mcp_programy`, null = bez katalogu).
+    """Asystent AI: Code CLI uruchamiany przez usługę według miejsca `miejsce` z danaco-config — program (przypięcie wersji), argumenty
+    (model, wysiłek, narzędzia, MCP, limit kroków), zmienne i właściwości jednostki (konto, polityka, limit czasu) podaje polecenie
+    `code_cli polecenie <miejsce>`. Konto miejsca musi być równe `uzytkownik` (na razie `admin`: pełne `sudo` i SSH jak u właściciela;
+    ścieżki domowe, klucze i `sudo` pochodzą z tego konta). Katalog konfiguracji Claude Code (sesje rozmów) leży w `dane/asystent`.
 
     `tokeny` to katalog plików z tokenami kont Claude właściciela (po jednym na plik); usługa czyta tylko ich nazwy,
     a token przekazuje procesowi asystenta przez wejście, nie przez argumenty ani zmienne środowiska."""
 
     wlaczony: bool = False
     uzytkownik: str = "admin"
-    claude: Path = Path("/danaco-nexus/danaco-services/code-cli/bin/claude-produkcja")
-    mcp_programy: Path | None = MCP_PROGRAMY_DOMYSLNY
+    code_cli: Path = CODE_CLI_DOMYSLNY
+    miejsce: str = MIEJSCE_ASYSTENTA_DOMYSLNE
     tokeny: Path = TOKENY_ASYSTENTA_DOMYSLNE
     katalog_roboczy: Path = Path("/run/danaco-diagnostic/asystent")
-    model: str = "claude-opus-5-5"
-    wysilek: str = "medium"
-    limit_czasu_s: int = 900
-    maks_krokow: int = 40
     program: tuple[str, ...] = ("/usr/local/sbin/danaco-diagnostic",)
     mowa: Mowa = field(default_factory=Mowa)
 
@@ -392,7 +389,7 @@ class Ustawienia:
 
     @property
     def katalog_danych_asystenta(self) -> Path:
-        """Konfiguracja asystenta (`zarzadzane/` montowane na `/etc/claude-code` w jego jednostce, `konfiguracja/` Claude Code) leży poza `app/`."""
+        """Dane asystenta (`konfiguracja/` Claude Code, instrukcja, ustawienia okna, rozmowy) leżą poza `app/`."""
         return self.wyjscie / "data" / "asystent"
 
     @property
@@ -933,24 +930,17 @@ def _asystent(dane: Any) -> Asystent:
     uzytkownik = _tekst(dane, "uzytkownik", domyslny.uzytkownik)
     if not WZOR_UZYTKOWNIKA.match(uzytkownik) or uzytkownik == "root":
         raise _blad("asystent.uzytkownik", "musi być nazwą konta, na którym działa asystent (nie root)")
-    model = _tekst(dane, "model", domyslny.model)
-    if not WZOR_MODELU.match(model):
-        raise _blad("asystent.model", "musi być nazwą modelu Claude")
-    wysilek = _tekst(dane, "wysilek", domyslny.wysilek)
-    if wysilek not in WYSILKI_ASYSTENTA:
-        raise _blad("asystent.wysilek", f"musi być jedną z wartości: {', '.join(WYSILKI_ASYSTENTA)}")
+    miejsce = _tekst(dane, "miejsce", domyslny.miejsce)
+    if not WZOR_MIEJSCA_CODE_CLI.match(miejsce):
+        raise _blad("asystent.miejsce", "musi być nazwą miejsca Code CLI w postaci projekt/miejsce")
     program = _lista_tekstow(dane, "program", domyslny.program)
     return Asystent(
         wlaczony=dane.get("wlaczony", domyslny.wlaczony),
         uzytkownik=uzytkownik,
-        claude=_sciezka(dane, "claude", domyslny.claude),
-        mcp_programy=_sciezka(dane, "mcp_programy", domyslny.mcp_programy) if dane.get("mcp_programy", "") is not None else None,
+        code_cli=_sciezka(dane, "code_cli", domyslny.code_cli),
+        miejsce=miejsce,
         tokeny=_sciezka(dane, "tokeny", domyslny.tokeny),
         katalog_roboczy=_sciezka(dane, "katalog_roboczy", domyslny.katalog_roboczy),
-        model=model,
-        wysilek=wysilek,
-        limit_czasu_s=int(_liczba(dane, "limit_czasu_s", domyslny.limit_czasu_s, 30, 1800)),
-        maks_krokow=int(_liczba(dane, "maks_krokow", domyslny.maks_krokow, 1, 60)),
         program=program,
         mowa=_mowa(dane.get("mowa")),
     )

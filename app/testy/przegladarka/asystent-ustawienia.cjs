@@ -56,7 +56,7 @@ async function scenariuszOknaUstawien(przegladarka) {
     (await karta(strona, "model").getAttribute("aria-selected")) === "true" && await strona.evaluate(() => document.activeElement.getAttribute("data-zakladka") === "model"));
   const model = await strona.locator(`${OKNO} [role="tabpanel"]`).innerText();
   wynik("ustawienia: model i wysiłek są tylko do podglądu z wyjaśnieniem, gdzie się je zmienia",
-    /claude-opus-5-5/.test(model) && /wysoki/.test(model) && /konfiguracja Code CLI/.test(model) && (await strona.locator(`${OKNO} [role="tabpanel"] input, ${OKNO} [role="tabpanel"] select`).count()) === 0, model.slice(0, 200));
+    /claude-opus-5-5/.test(model) && /wysoki/.test(model) && /plik miejsca Code CLI/.test(model) && /diagnostic\/asystent/.test(model) && (await strona.locator(`${OKNO} [role="tabpanel"] input, ${OKNO} [role="tabpanel"] select`).count()) === 0, model.slice(0, 200));
   await strona.keyboard.press("ArrowRight");
   wynik("ustawienia: strzałka w prawo z ostatniej zakładki wraca do pierwszej", (await karta(strona, "historia").getAttribute("aria-selected")) === "true");
   const axe = zrodloAxe();

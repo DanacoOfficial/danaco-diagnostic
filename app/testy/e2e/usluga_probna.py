@@ -24,7 +24,6 @@ from danaco_diagnostic.usluga import Usluga  # noqa: E402
 from testy.podstawa import zapisz_modul_hasla  # noqa: E402
 
 USTAWIENIA_PRODUKCYJNE = SCIEZKA_USTAWIEN
-PRZYPIECIE_CLI_PRZEDSIONKA = "/danaco-nexus/danaco-services/code-cli/bin/claude-przedsionek"
 
 
 def ustawienia_wersji() -> dict:
@@ -78,9 +77,9 @@ def ustawienia_odwiedzin_probnych(katalog: Path) -> dict:
 
 
 def ustawienia_asystenta_probnego(asystent: dict, katalog: Path) -> dict:
-    """Przedsionek używa przypięcia Code CLI przedsionka (wersję produkcji zmienia dopiero udane sprawdzenie), rozmowy próbne leżą w katalogu testu,
-    a proces asystenta uruchamia testowany kod (jak `pliki.program_lokalny`), nie program zainstalowany na produkcji."""
-    return {**asystent, "claude": PRZYPIECIE_CLI_PRZEDSIONKA, "katalog_roboczy": str(katalog / "asystent"),
+    """Rozmowy próbne leżą w katalogu testu, a proces asystenta uruchamia testowany kod (jak `pliki.program_lokalny`), nie program zainstalowany
+    na produkcji. Program Code CLI i jego wersję wyznacza miejsce z ustawień (`asystent.miejsce`, domyślnie `diagnostic/asystent`)."""
+    return {**asystent, "katalog_roboczy": str(katalog / "asystent"),
             "program": ["/usr/bin/env", f"PYTHONPATH={KATALOG_APLIKACJI}", "PYTHONDONTWRITEBYTECODE=1", "/usr/bin/python3", "-s", "-m", "danaco_diagnostic"]}
 
 

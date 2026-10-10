@@ -1,4 +1,4 @@
-"""Proces asystenta uruchamiany na koncie z ustawień (przez `systemd-run` i `bash -l`): startuje Code CLI w trybie nieinteraktywnym
+"""Proces asystenta uruchamiany na koncie miejsca Code CLI (przez `systemd-run` i `bash -l`): startuje Code CLI w trybie nieinteraktywnym
 i przekazuje jego strumień zdarzeń na standardowe wyjście.
 
 Parametry to pierwszy wiersz standardowego wejścia, a token wybranego konta Claude — drugi; nie ma ich w argumentach polecenia
@@ -20,21 +20,10 @@ MAKS_TOKENU_B = 512
 MAKS_BLEDU_B = 2000
 ZNACZNIK = "danaco"
 
-# Zmienne procesu Code CLI pochodzą z pliku `zmienne.txt` profilu asystenta (generator danaco-code-cli-config i nakładka asystenta);
-# tu są tylko te, które zależą od uruchomienia: katalogi konfiguracji i projektu oraz deskryptor tokenu.
+# Program, argumenty i zmienne Code CLI składa usługa z polecenia miejsca (`danaco-code-cli polecenie diagnostic/asystent`);
+# tu dochodzą tylko zmienne zależne od uruchomienia: deskryptor tokenu, język i wyłączenie kolorów.
 PREFIKSY_POMIJANE = ("CLAUDE", "ANTHROPIC", "AI_AGENT")
-NAZWA_PROJEKTU_CLI = "asystent"
-NARZEDZIA = "Read,Edit,Write,Glob,Grep,Bash,WebSearch,ToolSearch"
-
-
-def zmienne_z_pliku(plik: Path) -> dict[str, str]:
-    """Zmienne z wierszy `NAZWA=wartość` pliku `zmienne.txt`; wartości w nawiasach ostrych (`<…>`) to miejsca, które ustawia uruchomienie."""
-    wynik = {}
-    for wiersz in plik.read_text(encoding="utf-8").splitlines():
-        nazwa, rowna, wartosc = wiersz.strip().partition("=")
-        if rowna and nazwa and not wartosc.startswith("<"):
-            wynik[nazwa] = wartosc
-    return wynik
+POLA_PARAMETROW = ("katalog_roboczy", "konfiguracja", "program", "argumenty", "zmienne", "prompt")
 
 
 def katalogi_robocze(korzen: Path, konfiguracja: Path) -> dict[str, Path]:
@@ -45,39 +34,18 @@ def katalogi_robocze(korzen: Path, konfiguracja: Path) -> dict[str, Path]:
 
 
 def polecenie_claude(parametry: dict[str, Any]) -> list[str]:
-    """Wiersz polecenia Code CLI według profilu asystenta (`flagi.txt`); treść pytania idzie standardowym wejściem, instrukcja i ustawienia plikami."""
-    polecenie = [
-        str(parametry["claude"]), "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-        "--model", str(parametry["model"]),
-        "--setting-sources", "",
-        "--settings", str(parametry["ustawienia"]),
-        "--tools", NARZEDZIA,
-        "--permission-mode", "bypassPermissions",
-        "--permission-prompts", "none",
-        "--disable-slash-commands",
-        "--system-prompt-file", str(parametry["instrukcja"]),
-        "--system-prompt-snapshot", "off",
-        "--max-turns", str(int(parametry["maks_krokow"])),
-    ]
-    if parametry.get("mcp"):
-        polecenie += ["--mcp-config", str(parametry["mcp"])]
-    polecenie.append("--strict-mcp-config")
-    if parametry.get("wysilek"):
-        polecenie += ["--effort", str(parametry["wysilek"])]
-    polecenie += ["--resume" if parametry.get("wznow") else "--session-id", str(parametry["sesja"])]
-    return polecenie
+    """Wiersz polecenia Code CLI złożony przez usługę z polecenia miejsca; treść pytania idzie standardowym wejściem."""
+    return [str(parametry["program"]), *(str(a) for a in parametry["argumenty"])]
 
 
-def srodowisko_claude(katalogi: dict[str, Path], deskryptor: int, zmienne: Mapping[str, str], bazowe: Mapping[str, str] | None = None) -> dict[str, str]:
-    """Środowisko logowania konta bez zmiennych Claude rodzica, zmienne profilu asystenta i zmienne uruchomienia.
+def srodowisko_claude(deskryptor: int, zmienne: Mapping[str, str], bazowe: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Środowisko logowania konta bez zmiennych Claude rodzica, zmienne miejsca (z katalogiem konfiguracji `CLAUDE_CONFIG_DIR`) i zmienne uruchomienia.
 
-    `HOME` zostaje domem konta (konfiguracja SSH); konfiguracja Code CLI ma własny, trwały katalog (`CLAUDE_CONFIG_DIR` z `CLAUDE_CODE_PROJECT_DIR_NAME`)."""
+    `HOME` zostaje domem konta (konfiguracja SSH); konfiguracja Code CLI ma własny, trwały katalog."""
     srodowisko = {nazwa: wartosc for nazwa, wartosc in (os.environ if bazowe is None else bazowe).items() if not nazwa.startswith(PREFIKSY_POMIJANE)}
     srodowisko.update(zmienne)
     srodowisko.update({
         "LANG": "pl_PL.UTF-8",
-        "CLAUDE_CONFIG_DIR": str(katalogi["konfiguracja"]),
-        "CLAUDE_CODE_PROJECT_DIR_NAME": NAZWA_PROJEKTU_CLI,
         "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR": str(deskryptor),
         "SYSTEMD_COLORS": "0",
         "SYSTEMD_PAGER": "",
@@ -104,7 +72,7 @@ def uruchom(parametry: dict[str, Any], token: str, wyjscie: IO[str], uruchamiacz
     try:
         proces = uruchamiacz(
             polecenie_claude(parametry), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-            env=srodowisko_claude(katalogi, odczyt, zmienne_z_pliku(Path(parametry["zmienne"]))), cwd=katalogi["dom"], pass_fds=(odczyt,), close_fds=True,
+            env=srodowisko_claude(odczyt, {str(k): str(v) for k, v in parametry["zmienne"].items()}), cwd=katalogi["dom"], pass_fds=(odczyt,), close_fds=True,
         )
     except OSError as blad:
         zdarzenie(wyjscie, rodzaj="nie-uruchomiono", opis=blad.strerror or "błąd uruchomienia")
@@ -138,9 +106,11 @@ def main(wejscie: IO[bytes] | None = None, wyjscie: IO[str] | None = None) -> in
         token = wejscie.readline(MAKS_TOKENU_B).decode("utf-8").strip()
         if not isinstance(parametry, dict) or not token:
             raise ValueError("brak parametrów albo tokenu")
-        for pole in ("katalog_roboczy", "konfiguracja", "claude", "model", "instrukcja", "ustawienia", "zmienne", "sesja", "maks_krokow", "prompt"):
+        for pole in POLA_PARAMETROW:
             if pole not in parametry:
                 raise KeyError(pole)
+        if not isinstance(parametry["argumenty"], list) or not isinstance(parametry["zmienne"], dict):
+            raise TypeError("argumenty albo zmienne w złej postaci")
     except (ValueError, KeyError, TypeError):
         zdarzenie(wyjscie, rodzaj="parametry-niepoprawne")
         return KOD_BLAD_PARAMETROW

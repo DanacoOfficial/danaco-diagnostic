@@ -1125,3 +1125,19 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   strony 1 296 852 → 1 322 786 B (+25 934 B); strona z pełnym stanem próbnym 1 757 874 → 1 783 808 B.
 - Scalenie P3, P4, P5, P7 i P8 w `scalenie-wydania-3`: rozmiar strony z pełnym stanem próbnym 1 890 799 B (suma przyrostów paczek: P7 +25,8 KB, P3 +33,0 KB,
   P4 +26,1 KB, P5 +26,2 KB, P8 +21,9 KB), limit w `test_strona.py` 1,8 → 1,9 MB.
+- 10.10.2026, asystent z konfiguracji miejsca (gałąź `funkcja-asystent-miejsce`, start ze `scalenie-wydania-3`, niewydana; plan Code CLI etap 3, warunek
+  „asystent diagnostyki działa na profilu z nowej konfiguracji”). (1) Proces asystenta bierze program, argumenty, zmienne i właściwości jednostki z polecenia
+  `danaco-code-cli polecenie <asystent.miejsce>` (moduł `asystent_miejsce.py`, wywołanie przy każdym pytaniu i przy otwarciu zakładki modelu, ok. 0,06 s);
+  usunięte `app/asystent/konfiguracja-cli` i `app/asystent/zarzadzane`, pola ustawień `claude`, `mcp_programy`, `model`, `wysilek`, `limit_czasu_s`,
+  `maks_krokow` (nowe: `code_cli`, domyślnie `/usr/local/sbin/danaco-code-cli`, i `miejsce`, domyślnie `diagnostic/asystent`); instalator usuwa wycofane pola
+  z żywych ustawień. (2) Usługa dokłada tylko `--system-prompt-file` z okna ustawień (`tresc.zrodlo: aplikacja`), `--session-id`/`--resume`, katalog konfiguracji
+  `data/asystent/konfiguracja` w miejsce pola `CLAUDE_CONFIG_DIR`, `WorkingDirectory`, `TimeoutStopSec` oraz `MemoryMax`/`TasksMax`/`RuntimeMaxSec`, gdy miejsce
+  ich nie ustawia; pamięć modelu z okna ustawień różna od `cleanupPeriodDays` miejsca daje kopię ustawień miejsca w katalogu roboczym. (3) Brak polecenia, miejsce
+  niezłożone, niepoprawny wynik, brak programu, konto miejsca różne od `asystent.uzytkownik` albo argument instrukcji lub sesji w poleceniu miejsca: błąd
+  `konfiguracja-asystenta` w rozmowie z przyczyną i wpis `asystent: konfiguracja Code CLI niedostępna` w dzienniku; zakładka modelu pokazuje przyczynę;
+  samokontrola instalacji sprawdza miejsce. Bez powrotu do konfiguracji w programie. (4) Sesje: katalog projektu z miejsca (`diagnostic-asystent`), dawny
+  `projects/asystent` przenoszony raz (względem deskryptora, bez podążania za dowiązaniem); usuwanie sesji przeszukuje wszystkie katalogi projektów.
+  (5) Usługa próbna e2e nie podmienia już programu na przypięcie przedsionka (wersję wyznacza miejsce). Testy: `test_asystent.py` (atrapa `danaco-code-cli`
+  w `testy/podstawa.py`: wynik, błąd, wywołania), `test_asystent_ustawienia.py`, `test_asystent_api.py`, `test_sprawdzenie.py`, `test_usluga_probna.py`,
+  przeglądarkowe `asystent-ustawienia.cjs`. Różnice wiersza polecenia względem poprzedniej wersji i sprawy do decyzji: raport
+  `wdrozenie-code-cli/materialy/sesja-0e4d633b/asystent-miejsce.md`.
