@@ -198,6 +198,15 @@ class TestBlokadyAdresu(PodstawaBlokad):
         self.akcje.wykonaj({"token": opis["token"], "haslo": "", "potwierdzenie": "usuń regułę"}, "10.0.0.1", zalogowany=True)
         self.assertFalse(any(r["dzialanie"] == "DENY" for r in self.widok()["reguly"]))
 
+    def test_usuniecie_reguly_blokujacej_port_ostrzega_o_otwarciu_portu(self) -> None:
+        self.wiersze.insert(0, {"do": "5432/tcp", "od": "Anywhere", "akcja": "DENY", "kom": "", "v6": False})
+        regula = next(r for r in self.widok()["reguly"] if r["dzialanie"] == "DENY")
+        self.assertIsNone(regula["powod_ochrony"])
+        opis = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.USUN, "cel": {"numery": regula["numery"], "regula": regula["id"]}}, "10.0.0.1")
+        self.assertEqual(opis["ryzyko"], "wysokie")
+        self.assertIn("zamyka port", " ".join(opis["ostrzezenia"]))
+        self.assertEqual(opis["potwierdzenie_dodatkowe"]["wpisz"], "usuń regułę")
+
     def test_wpis_w_dzienniku_akcji(self) -> None:
         self.blokuj(ADRES, "atak")
         wpis = next(w for w in self.dziennik.ostatnie_akcje(10) if w["akcja"] == z.ZABLOKUJ_ADRES and w["zdarzenie"] == "wykonanie")

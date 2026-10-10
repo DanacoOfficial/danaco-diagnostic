@@ -336,6 +336,15 @@ def przygotuj_usuniecie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]
     powod = powod_ochrony(ustawienia, regula, porty_ssh(k))
     if powod:
         raise BladAkcji("cel-niedozwolony", powod)
+    if regula["dzialanie"] in BLOKUJACE and regula["port"] is not None:
+        return OpisAkcji(
+            f"Zdjąć blokadę zapory: {_czytelny_cel(regula['cel'])} {_od_zrodla(regula['zrodlo'])}?",
+            ["Ta reguła zamyka port, a nie tylko odcina jeden adres: po jej usunięciu usługa na tym porcie może stać się dostępna z internetu."],
+            "wysokie", "otwarcie portu może wystawić usługę, która nie powinna być dostępna z zewnątrz.", "tak", "Regułę blokującą port można dodać z powrotem w terminalu serwera.",
+            [("Reguła", _czytelny_cel(regula["cel"])), ("Działanie", regula["dzialanie"]), ("Źródło", _czytelne_zrodlo(regula["zrodlo"])), ("Komentarz", regula["komentarz"] or "brak"),
+             ("Wiersze na liście", ", ".join(str(n) for n in regula["numery"]))],
+            potwierdzenie_wpisem("usuń regułę", "Aby potwierdzić usunięcie reguły zapory, wpisz słowa"),
+        )
     if regula["dzialanie"] in BLOKUJACE:
         return OpisAkcji(
             f"Zdjąć blokadę zapory: {_czytelne_zrodlo(regula['zrodlo'])}?", ["Ruch z tego adresu przestanie być odrzucany przez tę regułę, o ile żadna inna reguła go nie blokuje."],
