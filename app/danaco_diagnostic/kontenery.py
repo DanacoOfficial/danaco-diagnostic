@@ -48,10 +48,16 @@ class _PolaczenieUnixowe(http.client.HTTPConnection):
         self.sock = gniazdo
 
 
+class _BrakKontenera(OSError):
+    """Docker odpowiedział 404: kontener zniknął między listą a pytaniem o szczegóły."""
+
+
 def _pobierz(polaczenie: _PolaczenieUnixowe, sciezka: str) -> Any:
     polaczenie.request("GET", sciezka)
     odpowiedz = polaczenie.getresponse()
     tresc = odpowiedz.read()
+    if odpowiedz.status == 404:
+        raise _BrakKontenera(f"Docker odpowiedział kodem 404 na {sciezka.split('?')[0]}")
     if odpowiedz.status != 200:
         raise OSError(f"Docker odpowiedział kodem {odpowiedz.status} na {sciezka.split('?')[0]}")
     return json.loads(tresc)
@@ -136,8 +142,14 @@ def zbierz(k: Kontekst, gniazdo: str = GNIAZDO_DOCKERA) -> dict[str, Any]:
             return {"dostepne": False, "powod": "Docker nie jest uruchomiony na tym serwerze (brak gniazda).", "lista": []}
         polaczenie = _PolaczenieUnixowe(gniazdo, LIMIT_CZASU_S)
         try:
-            wpisy = _pobierz(polaczenie, "/containers/json?all=1")
-            lista = [_kontener(w, _pobierz(polaczenie, f"/containers/{w['Id']}/json")) for w in wpisy]
+            wpisy, lista = [], []
+            for wpis in _pobierz(polaczenie, "/containers/json?all=1"):
+                try:
+                    lista.append(_kontener(wpis, _pobierz(polaczenie, f"/containers/{wpis['Id']}/json")))
+                except _BrakKontenera:
+                    # Kontener usunięty w trakcie odczytu (np. przy wdrożeniu) nie powinien unieważniać całej sekcji.
+                    continue
+                wpisy.append(wpis)
         finally:
             polaczenie.close()
         for kontener in lista:
