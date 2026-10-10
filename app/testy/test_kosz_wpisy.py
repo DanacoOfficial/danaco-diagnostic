@@ -6,10 +6,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
-from danaco_diagnostic import eksplorator, kosz_wpisy
+from danaco_diagnostic import dyski_szczegoly, eksplorator, konta_bezpieczenstwo, kosz_wpisy, sesje_claude
 from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
 
-from .podstawa import PrzypadekZKatalogiem
+from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
 
 ZNACZNIK = "2026-10-07T05-39-29-1064238-22578"
 kosz_wpisy_uruchom = kosz_wpisy._uruchom
@@ -560,6 +560,18 @@ class TestDziennikaPaczki(PodstawaKosza):
         paczka = kosz_wpisy.wpis_dziennika_paczki(wyniki, maks_elementow=4)
         self.assertEqual((paczka["cel"]["liczba"], paczka["cel"]["udane"], paczka["cel"]["nieudane"]), (11, 10, 1))
         self.assertEqual([e["wynik"] for e in paczka["cel"]["elementy"]], ["blad:usuwanie-nieudane", "ok", "ok", "ok"])
+
+
+class TestZasadSerwera(PodstawaKosza):
+    def test_usuwanie_z_pomiaru_konta_i_sesji_dostaje_reguly_z_koszami(self) -> None:
+        """Bez tożsamości koszy `odmow_kosza` nie widzi kosza, a usunięcie przez próbkę nie sprawdzi, że wpis trafił do kosza."""
+        ustawienia = ustawienia_probne(self.katalog, rm_kosz=str(self.nakladka))
+        for modul in (dyski_szczegoly, konta_bezpieczenstwo, sesje_claude):
+            with self.subTest(modul=modul.__name__):
+                zasady = modul.zasady_kosza(ustawienia)
+                self.assertEqual(zasady.program, self.nakladka)
+                self.assertIn(eksplorator.tozsamosc(os.stat(self.kosz)), zasady.korzenie_kosza)
+                self.assertIn(str(self.kosz), zasady.katalogi_koszy)
 
 
 class TestKoszTylkoDoOdczytu(PodstawaKosza):
