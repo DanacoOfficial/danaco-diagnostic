@@ -939,10 +939,10 @@ def przemianuj_bez_nadpisania(zrodlo: str, cel: str) -> None:
     os.rename(zrodlo, cel)
 
 
-def usun_trwale(katalog: Katalog, nazwa: str, *, wymus: bool = False, limit_s: float = LIMIT_USUWANIA_S) -> subprocess.CompletedProcess[bytes]:
-    """`rm -r` wpisu `nazwa` z otwartego katalogu: rm pracuje w tym katalogu i dostaje samą nazwę, więc żaden człon ścieżki nie jest
-    rozwiązywany od nowa. `wymus` dodaje `-f`."""
-    return subprocess.run(["/usr/bin/rm", "-rf" if wymus else "-r", "--", nazwa], cwd=katalog.dostep(), capture_output=True, timeout=limit_s,
+def usun_trwale(katalog: Katalog, nazwa: str | list[str], *, wymus: bool = False, limit_s: float = LIMIT_USUWANIA_S) -> subprocess.CompletedProcess[bytes]:
+    """`rm -r` wpisu (lub wpisów) z otwartego katalogu: rm pracuje w nim i dostaje same nazwy. `wymus` dodaje `-f`."""
+    nazwy = [nazwa] if isinstance(nazwa, str) else nazwa
+    return subprocess.run(["/usr/bin/rm", "-rf" if wymus else "-r", "--", *nazwy], cwd=katalog.dostep(), capture_output=True, timeout=limit_s,
                           check=False, stdin=subprocess.DEVNULL)
 
 

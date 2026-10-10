@@ -395,6 +395,11 @@ def zasady_z_koszami(zasady: ZasadyKosza, korzenie: list[Korzen]) -> ZasadyKosza
     return dataclasses.replace(zasady, korzenie_kosza=tozsamosci_koszy(korzenie), katalogi_koszy=tuple(k.sciezka for k in korzenie))
 
 
+def zasady_serwera(rm_kosz: Path | None, glowny: Path | None) -> ZasadyKosza:
+    """Reguły nakładki rm serwera (`rm_kosz`) z koszami znalezionymi od kosza głównego `glowny` — dla każdego usuwania do kosza."""
+    return zasady_z_koszami(ZasadyKosza.z_nakladki(rm_kosz), znajdz_korzenie(glowny))
+
+
 def wspolne_montowanie(montowania: list[tuple[int, str, str]], urzadzenie: int, zrodlo_ws: str, cel_ws: str) -> tuple[str, str] | None:
     """Ścieżki źródła i celu (podanych jako ścieżki w systemie plików) widziane przez jedno montowanie obejmujące oba."""
     for dev, korzen, punkt in sorted(montowania, key=lambda m: len(m[1])):
@@ -889,9 +894,9 @@ def _slowo_potwierdzenia(tekst: Any) -> str:
 def oproznij(parametry: dict[str, Any], glowny: Path | None) -> dict[str, Any]:
     """Usuwa na stałe wszystkie wpisy kosza jednym działaniem, po wpisaniu słowa `SLOWO_OPROZNIANIA`.
 
-    Wpisy są usuwane paczkami po `PACZKA_OPROZNIANIA` jednym `rm`, a wynik każdego sprawdza istnienie ścieżki. Wynik ma kształt
-    wyniku `kosz-usun`, więc trafia do dziennika przez `wpis_dziennika_paczki`. Powyżej `MAKS_WPISOW_OPROZNIANIA` wpisów zostają
-    pozostałe do kolejnego opróżnienia (`obcieto`)."""
+    Wpisy są usuwane paczkami po `PACZKA_OPROZNIANIA`: wpisy jednego katalogu kosza jednym `rm` w tym katalogu otwartym i sprawdzonym
+    raz (`_usun_wpisy_katalogu`), a wynik każdego sprawdza istnienie wpisu. Wynik ma kształt wyniku `kosz-usun`, więc trafia do dziennika
+    przez `wpis_dziennika_paczki`. Powyżej `MAKS_WPISOW_OPROZNIANIA` wpisów zostają pozostałe do kolejnego opróżnienia (`obcieto`)."""
     if _slowo_potwierdzenia(parametry.get("potwierdzenie")) != SLOWO_OPROZNIANIA:
         raise BladPliku("potwierdzenie-niezgodne", "Wpisane słowo nie zgadza się z wymaganym — nic nie zostało usunięte.")
     korzenie = znajdz_korzenie(glowny)
@@ -915,18 +920,31 @@ def oproznij(parametry: dict[str, Any], glowny: Path | None) -> dict[str, Any]:
                 wpisy.append(odczytaj_wpis(tekst, korzenie))
             except BladPliku as blad:
                 wyniki.append(_wynik_bledu(tekst, blad))
-        pozostalo_s = termin - time.monotonic()
-        if pozostalo_s <= 0:
-            wyniki.extend({"wpis": w.sciezka, "status": "blad", "kod": "limit-czasu", "komunikat": "Opróżnianie kosza trwało zbyt długo. Opróżnij kosz jeszcze raz."} for w in wpisy)
-            continue
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            _uruchom(["/usr/bin/rm", "-rf", "--", *(w.sciezka for w in wpisy)], min(LIMIT_USUWANIA_S, pozostalo_s))
+        grupy: dict[str, list[Wpis]] = {}
         for wpis in wpisy:
-            if os.path.lexists(wpis.sciezka):
-                wyniki.append(_wynik_bledu(wpis.sciezka, BladPliku("usuwanie-nieudane", f"Nie udało się usunąć {wpis.nazwa} z kosza.")))
-            else:
-                wyniki.append({"wpis": wpis.sciezka, "status": "usunieto", "zrodlo": wpis.zrodlo})
+            grupy.setdefault(os.path.dirname(wpis.sciezka), []).append(wpis)
+        for grupa in grupy.values():
+            pozostalo_s = termin - time.monotonic()
+            if pozostalo_s <= 0:
+                wyniki.extend({"wpis": w.sciezka, "status": "blad", "kod": "limit-czasu", "komunikat": "Opróżnianie kosza trwało zbyt długo. Opróżnij kosz jeszcze raz."} for w in grupa)
+                continue
+            wyniki.extend(_usun_wpisy_katalogu(grupa, korzenie, min(LIMIT_USUWANIA_S, pozostalo_s)))
     return {"wyniki": wyniki, "obcieto": obcieto}
+
+
+def _usun_wpisy_katalogu(wpisy: list[Wpis], korzenie: list[Korzen], limit_s: float) -> list[dict[str, Any]]:
+    """Wpisy jednego katalogu kosza: katalog otwarty i sprawdzony raz (`_otworz_katalog_wpisu`), `rm` dostaje same nazwy wpisów, więc
+    katalog pośredni kosza podmieniony na dowiązanie (kosz ma prawa grupy) niczego nie przekieruje."""
+    try:
+        with contextlib.ExitStack() as stos:
+            katalog = _otworz_katalog_wpisu(stos, wpisy[0], korzenie)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                eksplorator.usun_trwale(katalog, [w.nazwa_w_koszu for w in wpisy], wymus=True, limit_s=limit_s)
+            zostaly = {w.nazwa_w_koszu for w in wpisy if os.path.lexists(katalog.dostep(w.nazwa_w_koszu))}
+    except BladPliku as blad:
+        return [_wynik_bledu(w.sciezka, blad) for w in wpisy]
+    return [_wynik_bledu(w.sciezka, BladPliku("usuwanie-nieudane", f"Nie udało się usunąć {w.nazwa} z kosza.")) if w.nazwa_w_koszu in zostaly
+            else {"wpis": w.sciezka, "status": "usunieto", "zrodlo": w.zrodlo} for w in wpisy]
 
 
 STATUSY_UDANE = ("przywrocono", "usunieto")

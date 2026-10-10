@@ -13,9 +13,11 @@ import secrets
 import stat
 import unicodedata
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+
+from . import eksplorator
 
 MAKS_ROZMIAR_PLIKU_B = 1024 * 1024
 PREFIKSY_TYPOW = ("ssh-", "ecdsa-", "sk-")
@@ -237,18 +239,21 @@ def _otworz_bez_dowiazan(nazwa: str, flagi: int, *, dir_fd: int | None = None, o
 def katalog_ssh_konta(katalog_domowy: Path, uid: int, gid: int, utworz: bool = False) -> Iterator[int | None]:
     """Deskryptor katalogu `.ssh` konta albo None, gdy go nie ma (i nie kazano go utworzyć).
 
-    Katalog domowy i `.ssh` są otwierane bez podążania za dowiązaniami, a wszystkie dalsze operacje idą względem deskryptora,
-    więc konto nie może podstawić dowiązania prowadzącego do plików innego konta (np. `.ssh -> /root/.ssh`).
+    Katalog domowy jest otwierany od korzenia człon po członie bez podążania za dowiązaniami (`eksplorator.otworz_katalog` bez
+    rozwijania dowiązań), `.ssh` względem niego, a wszystkie dalsze operacje idą względem deskryptora, więc nikt nie podstawi
+    dowiązania prowadzącego do plików innego konta (np. `.ssh -> /root/.ssh` albo katalog nadrzędny domu podmieniony na dowiązanie).
     """
     flagi = os.O_RDONLY | os.O_DIRECTORY
-    try:
-        dom = _otworz_bez_dowiazan(str(katalog_domowy), flagi, opis=str(katalog_domowy))
-    except FileNotFoundError:
-        if utworz:
-            raise
-        yield None
-        return
-    try:
+    with ExitStack() as stos:
+        try:
+            dom = eksplorator.otworz_katalog(stos, str(katalog_domowy), rozwin_dowiazania=False).fd
+        except eksplorator.BladPliku as blad:
+            if blad.kod == "nie-ma" and not utworz:
+                yield None
+                return
+            if blad.kod in ("dowiazanie", "nie-katalog"):
+                raise _odmowa_dowiazania(str(katalog_domowy)) from blad
+            raise blad.__cause__ if isinstance(blad.__cause__, OSError) else NiebezpiecznaSciezka(blad.komunikat) from blad
         sciezka = f"{katalog_domowy}/{NAZWA_KATALOGU_SSH}"
         try:
             ssh = _otworz_bez_dowiazan(NAZWA_KATALOGU_SSH, flagi, dir_fd=dom, opis=sciezka)
@@ -263,8 +268,6 @@ def katalog_ssh_konta(katalog_domowy: Path, uid: int, gid: int, utworz: bool = F
             yield ssh
         finally:
             os.close(ssh)
-    finally:
-        os.close(dom)
 
 
 def przeczytaj_w_katalogu(katalog_fd: int, nazwa: str, opis: str) -> bytes | None:

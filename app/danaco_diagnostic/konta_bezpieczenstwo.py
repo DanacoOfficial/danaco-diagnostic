@@ -6,13 +6,16 @@ na którym działa usługa diagnostyki. Hasło przychodzi poza `cel` akcji (jako
 do systemu idzie plikiem o prawach 0600 w katalogu stanu usługi (`chpasswd` czyta go z wejścia), nigdy argumentem polecenia.
 """
 
+import contextlib
 import os
+import stat
 import tempfile
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import eksplorator, konta_serwera, poza_piaskownica
+from . import eksplorator, konta_serwera, kosz_wpisy, poza_piaskownica
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
 from .ustawienia import Ustawienia
@@ -28,8 +31,18 @@ LIMIT_POLECENIA_S = 30.0
 _BLOKADA_ZMIAN = threading.Lock()
 
 
+@dataclass(frozen=True)
+class KatalogDomowy:
+    """Katalog domowy do kosza: `rodzic` otwarty bez dowiązań, `nazwa` i `st` (`lstat` z deskryptora) sprawdzonego wpisu."""
+
+    dom: str
+    rodzic: eksplorator.Katalog
+    nazwa: str
+    st: os.stat_result
+
+
 def zasady_kosza(ustawienia: Ustawienia) -> eksplorator.ZasadyKosza:
-    return eksplorator.ZasadyKosza.z_nakladki(ustawienia.rm_kosz)
+    return kosz_wpisy.zasady_serwera(ustawienia.rm_kosz, ustawienia.kosz)
 
 
 def _znajdz_konto(k: Kontekst, nazwa: str) -> konta_serwera.KontoSerwera:
@@ -75,8 +88,8 @@ def _procesy_konta(k: Kontekst, uid: int) -> int:
     return liczba
 
 
-def _wlasciciel(sciezka: Path) -> int:
-    return sciezka.stat().st_uid
+def _wlasciciel(rodzic: eksplorator.Katalog, nazwa: str) -> int:
+    return os.stat(nazwa, dir_fd=rodzic.fd, follow_symlinks=False).st_uid
 
 
 def _w_katalogu(sciezka: str, katalog: str) -> bool:
@@ -84,32 +97,44 @@ def _w_katalogu(sciezka: str, katalog: str) -> bool:
     return sciezka == katalog or sciezka.startswith(katalog.rstrip("/") + "/")
 
 
-def _katalog_do_kosza(k: Kontekst, ustawienia: Ustawienia, konto: konta_serwera.KontoSerwera) -> str | None:
-    """Katalog domowy konta, który trafi do kosza; None, gdy konto go nie ma. Odmowa, gdy katalog nie jest bezpiecznie przenoszalny."""
+def _katalog_do_kosza(k: Kontekst, ustawienia: Ustawienia, konto: konta_serwera.KontoSerwera, stos: contextlib.ExitStack) -> KatalogDomowy | None:
+    """Katalog domowy konta, który trafi do kosza; None, gdy konto go nie ma. Odmowa, gdy katalog nie jest bezpiecznie przenoszalny.
+    Katalog nadrzędny jest otwierany bez dowiązań (zamykany ze `stos`), a wszystkie sprawdzenia i późniejsze przeniesienie idą na nim."""
     dom = konto.dom
     if not dom.startswith("/") or dom.rstrip("/") in KATALOGI_NIEDOTYKALNE or dom.count("/") < 2:
         return None
-    sciezka = k.korzen / dom.lstrip("/")
-    if not os.path.lexists(sciezka):
+    sciezka = str(k.korzen / dom.lstrip("/"))
+    nazwa = os.path.basename(sciezka)
+    try:
+        rodzic = eksplorator.otworz_katalog(stos, os.path.dirname(sciezka), rozwin_dowiazania=False)
+        st = os.stat(nazwa, dir_fd=rodzic.fd, follow_symlinks=False)
+    except eksplorator.BladPliku as blad:
+        if blad.kod in ("nie-ma", "nie-katalog"):
+            return None
+        if blad.kod == "dowiazanie":
+            raise BladAkcji("cel-niedozwolony", f"Droga do katalogu domowego {dom} prowadzi przez dowiązanie symboliczne, więc ta strona go nie przeniesie do kosza.") from blad
+        raise BladAkcji("blad-wykonania", blad.komunikat) from blad
+    except FileNotFoundError:
         return None
-    if sciezka.is_symlink() or not sciezka.is_dir():
+    if not stat.S_ISDIR(st.st_mode):
         raise BladAkcji("cel-niedozwolony", f"Katalog domowy {dom} nie jest zwykłym katalogiem (jest dowiązaniem albo plikiem), więc ta strona go nie przeniesie do kosza.")
-    if _wlasciciel(sciezka) != konto.uid_liczba:
+    if _wlasciciel(rodzic, nazwa) != konto.uid_liczba:
         raise BladAkcji("cel-niedozwolony", f"Katalog domowy {dom} należy do innego konta, więc ta strona go nie przeniesie do kosza.")
     zagniezdzone = [c.nazwa for c in konta_serwera.wszystkie_konta(k) if c.nazwa != konto.nazwa and _w_katalogu(c.dom, dom)]
     if zagniezdzone:
         raise BladAkcji("cel-niedozwolony", f"Katalog domowy {dom} jest też katalogiem domowym konta {zagniezdzone[0]} albo go zawiera, więc ta strona go nie przeniesie do kosza.")
     try:
         eksplorator._chroniona_tekstowo(dom)
+        eksplorator.odmow_chronionemu(rodzic, nazwa)
     except eksplorator.BladPliku as blad:
         raise BladAkcji("cel-niedozwolony", f"Katalog domowy {dom} leży w miejscu chronionym przed usuwaniem, więc konto nie zostanie usunięte. {blad.komunikat}") from blad
     kosz = zasady_kosza(ustawienia)
-    if not (kosz.program is not None and os.access(kosz.program, os.X_OK) and kosz.do_kosza(dom)):
+    if not (kosz.program is not None and os.access(kosz.program, os.X_OK) and kosz.do_kosza(rodzic.opis(nazwa))):
         raise BladAkcji("cel-niedozwolony", f"Katalog domowy {dom} nie trafiłby do kosza na serwerze {ustawienia.serwer}, a ta strona nie usuwa kont bez kosza.")
-    return dom
+    return KatalogDomowy(dom, rodzic, nazwa, st)
 
 
-def _sprawdz_usuniecie(k: Kontekst, ustawienia: Ustawienia, nazwa: str) -> tuple[konta_serwera.KontoSerwera, str | None]:
+def _sprawdz_usuniecie(k: Kontekst, ustawienia: Ustawienia, nazwa: str, stos: contextlib.ExitStack) -> tuple[konta_serwera.KontoSerwera, KatalogDomowy | None]:
     konto = _znajdz_konto(k, nazwa)
     powod = konta_serwera.powod_ochrony_usuniecia(ustawienia, konto)
     if powod:
@@ -117,7 +142,7 @@ def _sprawdz_usuniecie(k: Kontekst, ustawienia: Ustawienia, nazwa: str) -> tuple
     procesy = _procesy_konta(k, konto.uid_liczba)
     if procesy:
         raise BladAkcji("cel-niedozwolony", f"Konto {nazwa} ma uruchomione procesy ({procesy}). Zakończ je, zanim usuniesz konto.")
-    return konto, _katalog_do_kosza(k, ustawienia, konto)
+    return konto, _katalog_do_kosza(k, ustawienia, konto, stos)
 
 
 def _sprawdz_haslo(k: Kontekst, ustawienia: Ustawienia, nazwa: str) -> konta_serwera.KontoSerwera:
@@ -142,7 +167,9 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             [("Konto", nazwa), ("Powłoka", konto.powloka or "brak")],
             potwierdzenie_wpisem(nazwa, "Aby potwierdzić ustawienie hasła, wpisz nazwę konta"),
         )
-    konto, dom = _sprawdz_usuniecie(k, ustawienia, nazwa)
+    with contextlib.ExitStack() as stos:
+        konto, katalog_domowy = _sprawdz_usuniecie(k, ustawienia, nazwa, stos)
+    dom = katalog_domowy.dom if katalog_domowy else None
     ostrzezenia = [
         "Konto zniknie z systemu: nie zaloguje się już ani hasłem, ani kluczem SSH.",
         f"Katalog domowy {dom} trafi do kosza i będzie można go przywrócić przed najbliższym czyszczeniem kosza (raz na dobę)." if dom
@@ -189,17 +216,28 @@ def _ustaw_haslo(k: Kontekst, ustawienia: Ustawienia, nazwa: str) -> dict[str, A
 
 
 def _usun_konto(k: Kontekst, ustawienia: Ustawienia, nazwa: str) -> dict[str, Any]:
-    _, dom = _sprawdz_usuniecie(k, ustawienia, nazwa)
+    with contextlib.ExitStack() as stos:
+        _, katalog_domowy = _sprawdz_usuniecie(k, ustawienia, nazwa, stos)
+        return _usun_konto_i_dom(k, ustawienia, nazwa, katalog_domowy)
+
+
+def _usun_konto_i_dom(k: Kontekst, ustawienia: Ustawienia, nazwa: str, katalog_domowy: KatalogDomowy | None) -> dict[str, Any]:
     kod, tekst = poza_piaskownica.uruchom(k, ["userdel", nazwa], LIMIT_POLECENIA_S)
     if kod != 0:
         raise BladAkcji("blad-wykonania", f"Nie udało się usunąć konta {nazwa}. System odpowiedział: {poza_piaskownica.ostatni_wiersz(tekst)}")
     if any(c.nazwa == nazwa for c in konta_serwera.wszystkie_konta(k)):
         raise BladAkcji("blad-wykonania", f"System przyjął polecenie, ale konto {nazwa} nadal istnieje.")
-    szczegoly = {"konto": nazwa, "katalog_domowy": dom or "brak"}
-    if dom is None:
+    szczegoly = {"konto": nazwa, "katalog_domowy": katalog_domowy.dom if katalog_domowy else "brak"}
+    if katalog_domowy is None:
         return {"komunikat": f"Konto {nazwa} zostało usunięte. Nie miało katalogu domowego.", "szczegoly": szczegoly}
+    dom = katalog_domowy.dom
     try:
-        eksplorator.usun(dom, zasady_kosza(ustawienia))
+        # Przeniesienie z katalogu otwartego przy sprawdzeniu i tylko wpisu sprawdzonego wtedy (po `userdel` nie ma ponownego rozwiązania ścieżki).
+        if not os.path.samestat(os.stat(katalog_domowy.nazwa, dir_fd=katalog_domowy.rodzic.fd, follow_symlinks=False), katalog_domowy.st):
+            raise eksplorator.BladPliku("plik-zmieniony", f"katalog {dom} zmienił się w trakcie operacji")
+        eksplorator.usun_wpis(katalog_domowy.rodzic, katalog_domowy.nazwa, zasady_kosza(ustawienia))
+    except FileNotFoundError as blad:
+        raise BladAkcji("blad-wykonania", f"Konto {nazwa} zostało usunięte, ale jego katalogu domowego {dom} już nie ma na miejscu.") from blad
     except eksplorator.BladPliku as blad:
         raise BladAkcji("blad-wykonania", f"Konto {nazwa} zostało usunięte, ale jego katalog domowy {dom} nie trafił do kosza: {blad.komunikat}. Przenieś go ręcznie.") from blad
     return {"komunikat": f"Konto {nazwa} zostało usunięte, a jego katalog domowy {dom} trafił do kosza.", "szczegoly": szczegoly}

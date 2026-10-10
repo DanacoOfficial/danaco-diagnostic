@@ -13,6 +13,7 @@ from .podstawa import PrzypadekZKatalogiem
 
 ZNACZNIK = "2026-10-07T05-39-29-1064238-22578"
 kosz_wpisy_uruchom = kosz_wpisy._uruchom
+usun_trwale = eksplorator.usun_trwale
 
 
 def nazwa_wpisu(nazwa: str, znacznik: str = ZNACZNIK) -> str:
@@ -527,10 +528,10 @@ class TestOproznianiaKosza(PodstawaKosza):
     def test_nieusuniety_wpis_jest_bledem_a_reszta_znika(self) -> None:
         zostaje, znika = self.wpis(self.zrodlo, "zostaje"), self.wpis(self.zrodlo, "znika")
 
-        def rm_bez_jednego(argumenty: list[str], limit_s: float):
-            return kosz_wpisy_uruchom(["/usr/bin/rm", "-rf", "--", *(a for a in argumenty[3:] if a != str(zostaje))], limit_s)
+        def rm_bez_jednego(katalog, nazwy: list[str], **nazwane):
+            return usun_trwale(katalog, [n for n in nazwy if n != zostaje.name], **nazwane)
 
-        with mock.patch.object(kosz_wpisy, "_uruchom", rm_bez_jednego):
+        with mock.patch.object(eksplorator, "usun_trwale", rm_bez_jednego):
             wyniki = {w["wpis"]: w for w in self.oproznij()["wyniki"]}
         self.assertEqual((wyniki[str(zostaje)]["status"], wyniki[str(zostaje)]["kod"]), ("blad", "usuwanie-nieudane"))
         self.assertEqual(wyniki[str(znika)]["status"], "usunieto")

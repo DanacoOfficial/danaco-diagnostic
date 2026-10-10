@@ -698,8 +698,7 @@ def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
 def zasady_kosza(ustawienia: Ustawienia) -> eksplorator.ZasadyKosza:
     """Reguły nakładki rm razem z tożsamościami koszy: bez nich usuwanie z katalogu, który mogą zmieniać inne konta, nie sprawdzi,
     czy wpis naprawdę trafił do kosza."""
-    korzenie = kosz_wpisy.znajdz_korzenie(ustawienia.kosz)
-    return kosz_wpisy.zasady_z_koszami(eksplorator.ZasadyKosza.z_nakladki(ustawienia.rm_kosz), korzenie)
+    return kosz_wpisy.zasady_serwera(ustawienia.rm_kosz, ustawienia.kosz)
 
 
 def _w_korzeniach(sciezka: str, sesja: Sesja, ustawienia: Ustawienia) -> bool:

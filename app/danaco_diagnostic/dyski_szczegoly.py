@@ -236,17 +236,25 @@ def waliduj_cel(_: str, cel: Any) -> dict[str, Any]:
 
 
 def zasady_kosza(ustawienia: Ustawienia) -> eksplorator.ZasadyKosza:
-    return eksplorator.ZasadyKosza.z_nakladki(ustawienia.rm_kosz)
+    return kosz_wpisy.zasady_serwera(ustawienia.rm_kosz, ustawienia.kosz)
 
 
-def _sprawdz_katalog_do_usuniecia(ustawienia: Ustawienia, sciezka: str) -> eksplorator.ZasadyKosza:
-    """Odmawia, gdy katalog jest chroniony, jest punktem montowania, leży w koszu albo nie trafiłby do kosza; zwraca zasady kosza."""
-    kosz = zasady_kosza(ustawienia)
+def _otworz_rodzica(stos: contextlib.ExitStack, sciezka: str) -> eksplorator.Katalog:
     try:
-        with contextlib.ExitStack() as stos:
-            rodzic = eksplorator.otworz_katalog(stos, os.path.dirname(sciezka))
-            st = eksplorator.odmow_chronionemu(rodzic, os.path.basename(sciezka))
-            eksplorator.odmow_kosza(rodzic, st, kosz)
+        return eksplorator.otworz_katalog(stos, os.path.dirname(sciezka))
+    except eksplorator.BladPliku as blad:
+        raise BladAkcji("cel-zmienil-sie" if blad.kod == "nie-ma" else "cel-niedozwolony", blad.komunikat) from blad
+
+
+def _sprawdz_katalog_do_usuniecia(ustawienia: Ustawienia, rodzic: eksplorator.Katalog, sciezka: str) -> eksplorator.ZasadyKosza:
+    """Odmawia, gdy katalog jest chroniony, jest punktem montowania, leży w koszu albo nie trafiłby do kosza; zwraca zasady kosza.
+    Wszystko sprawdzane w otwartym katalogu nadrzędnym `rodzic`, w którym potem idzie usunięcie (`usun_wpis`)."""
+    kosz = zasady_kosza(ustawienia)
+    nazwa = os.path.basename(sciezka)
+    try:
+        eksplorator._chroniona_tekstowo(sciezka)
+        st = eksplorator.odmow_chronionemu(rodzic, nazwa)
+        eksplorator.odmow_kosza(rodzic, st, kosz)
     except eksplorator.BladPliku as blad:
         raise BladAkcji("cel-zmienil-sie" if blad.kod == "nie-ma" else "cel-niedozwolony", blad.komunikat) from blad
     if st is None:
@@ -254,10 +262,10 @@ def _sprawdz_katalog_do_usuniecia(ustawienia: Ustawienia, sciezka: str) -> ekspl
     if not stat.S_ISDIR(st.st_mode):
         raise BladAkcji("cel-niedozwolony", "To nie jest katalog. Pliki usuwa się w eksploratorze plików.")
     # Montowanie wiązane w obrębie jednego systemu plików (np. wolumeny Dockera) nie zmienia numeru urządzenia, więc `ismount` go nie widzi;
-    # rozstrzyga lista montowań. Katalog z montowaniem w środku trafiłby do kosza razem z cudzymi danymi, które czyszczenie kosza by usunęło.
-    rzeczywista = os.path.realpath(sciezka)
+    # rozstrzyga identyfikator montowania i lista montowań. Katalog z montowaniem w środku trafiłby do kosza razem z cudzymi danymi.
+    rzeczywista = rodzic.opis(nazwa)
     punkty = {punkt for _, _, punkt in kosz_wpisy._odczyt_montowan()}
-    if os.path.ismount(sciezka) or rzeczywista in punkty:
+    if os.path.ismount(rodzic.dostep(nazwa)) or eksplorator._punkt_montowania(rodzic, nazwa) or rzeczywista in punkty:
         raise BladAkcji("cel-niedozwolony", "To punkt montowania innego dysku albo udziału. Taki katalog nie jest usuwany z tej strony.")
     if not punkty:
         raise BladAkcji("blad-wykonania", "Nie udało się odczytać listy montowań, więc katalog nie jest usuwany. Spróbuj jeszcze raz.")
@@ -269,14 +277,15 @@ def _sprawdz_katalog_do_usuniecia(ustawienia: Ustawienia, sciezka: str) -> ekspl
             "więc taki katalog nie jest usuwany z tej strony.",
         )
     ma_kosz = kosz.program is not None and os.access(kosz.program, os.X_OK)
-    if not (ma_kosz and kosz.do_kosza(sciezka)):
+    if not (ma_kosz and kosz.do_kosza(rzeczywista)):
         raise BladAkcji("cel-niedozwolony", f"{sciezka} nie trafiłby do kosza na serwerze {ustawienia.serwer}, a ta strona usuwa katalogi tylko do kosza.")
     return kosz
 
 
 def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
     sciezka = cel["sciezka"]
-    _sprawdz_katalog_do_usuniecia(ustawienia, sciezka)
+    with contextlib.ExitStack() as stos:
+        _sprawdz_katalog_do_usuniecia(ustawienia, _otworz_rodzica(stos, sciezka), sciezka)
     nazwa = os.path.basename(sciezka)
     return OpisAkcji(
         f"Przenieść katalog {sciezka} do kosza na serwerze {ustawienia.serwer}?",
@@ -292,11 +301,13 @@ def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
 
 def wykonaj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     sciezka = cel["sciezka"]
-    kosz = _sprawdz_katalog_do_usuniecia(ustawienia, sciezka)
-    try:
-        eksplorator.usun(sciezka, kosz)
-    except eksplorator.BladPliku as blad:
-        raise BladAkcji("blad-wykonania", f"Nie udało się przenieść katalogu do kosza: {blad.komunikat}") from blad
+    with contextlib.ExitStack() as stos:
+        rodzic = _otworz_rodzica(stos, sciezka)
+        kosz = _sprawdz_katalog_do_usuniecia(ustawienia, rodzic, sciezka)
+        try:
+            eksplorator.usun_wpis(rodzic, os.path.basename(sciezka), kosz, sciezka=sciezka)
+        except eksplorator.BladPliku as blad:
+            raise BladAkcji("blad-wykonania", f"Nie udało się przenieść katalogu do kosza: {blad.komunikat}") from blad
     return {
         "komunikat": f"Katalog {sciezka} trafił do kosza. Można go przywrócić z kosza przed jego najbliższym czyszczeniem.",
         "szczegoly": {"sciezka": sciezka},

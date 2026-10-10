@@ -18,15 +18,21 @@ import sys
 from pathlib import Path
 from unittest import mock
 
-from danaco_diagnostic import archiwum_zip, eksplorator as e, kopiowanie as k, kosz_wpisy
+from danaco_diagnostic import archiwum_zip, dyski_szczegoly, eksplorator as e, konta_bezpieczenstwo as kb, kopiowanie as k, kosz_wpisy
+from danaco_diagnostic.dostep import BladDostepu
 from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
+from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .test_dostep import PodstawaDostepu, wiersz_klucza
+from .test_dostep_klucz import ZSshKeygen
+from .test_konta_bezpieczenstwo import PodstawaUsuwania
 from .test_kosz_wpisy import PodstawaKosza, nazwa_wpisu
 
 PRAWDZIWE_REALPATH = os.path.realpath
 PRAWDZIWE_LEXISTS = os.path.lexists
 PRAWDZIWE_RUN = subprocess.run
+PRAWDZIWE_USUN_WPIS = e.usun_wpis
 
 
 def _kod(funkcja, *argumenty, **nazwane) -> str:
@@ -317,6 +323,140 @@ class TestWyscigowKosza(PodstawaKosza):
         self.assertTrue(self.podmieniono)
         self.assertNotEqual(wynik["status"], "przywrocono")
         self.assertEqual((self.obcy / wpis.name).read_text(encoding="utf-8"), "cudzy")
+
+    def oproznij(self) -> dict[str, dict]:
+        return {w["wpis"]: w for w in kosz_wpisy.oproznij({"potwierdzenie": "opróżnij"}, self.kosz)["wyniki"]}
+
+    def test_oproznianie_nie_przejdzie_przez_katalog_kosza_podmieniony_po_odczycie(self) -> None:
+        wpis = self.wpis(self.zrodlo / "k", "plik.txt")
+        with self.odczyt_z_podmiana(wpis):
+            wynik = self.oproznij()[str(wpis)]
+        self.assertTrue(self.podmieniono)
+        self.assertNotEqual(wynik["status"], "usunieto")
+        self.assertEqual((self.obcy / wpis.name).read_text(encoding="utf-8"), "cudzy")
+
+    def test_oproznianie_z_katalogiem_kosza_podmienionym_tuz_przed_rm_usuwa_tylko_wpis_kosza(self) -> None:
+        """Katalog pośredni kosza podmieniony po otwarciu i sprawdzeniu katalogu wpisu, tuż przed `rm`: usunięty jest wpis kosza
+        (teraz w katalogu przemianowanym), a wpis o tej samej nazwie za dowiązaniem zostaje."""
+        wpis = self.wpis(self.zrodlo / "k", "plik.txt")
+        drugi = self.wpis(self.zrodlo / "k", "drugi.txt")
+
+        def run(polecenie, *argumenty, **nazwane):
+            if polecenie and polecenie[0] == "/usr/bin/rm" and not self.podmieniono:
+                self.podmien_katalog_kosza(wpis)
+                (self.obcy / drugi.name).write_text("cudzy", encoding="utf-8")
+            return PRAWDZIWE_RUN(polecenie, *argumenty, **nazwane)
+
+        with mock.patch("subprocess.run", side_effect=run):
+            wyniki = self.oproznij()
+        self.assertTrue(self.podmieniono)
+        self.assertEqual({wyniki[str(w)]["status"] for w in (wpis, drugi)}, {"usunieto"})
+        self.assertEqual({p.name: p.read_text(encoding="utf-8") for p in self.obcy.iterdir()}, {wpis.name: "cudzy", drugi.name: "cudzy"})
+        self.assertEqual(list(wpis.parent.with_name(wpis.parent.name + ".stary").iterdir()), [])
+
+
+class TestWyscigowUsunieciaKataloguZPomiaru(PodstawaWyscigow):
+    """„Usuń do kosza” z pomiaru katalogów: katalog pośredni podmieniony na dowiązanie po sprawdzeniach (ochrona, montowania, kosz),
+    a przed usunięciem. Usunięcie dotyczy katalogu sprawdzonego albo kończy się odmową; katalog za dowiązaniem zostaje."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        for katalog, tresc in ((self.praca, "mój"), (self.obcy, "cudzy")):
+            (katalog / "pod" / "projekt").mkdir()
+            (katalog / "pod" / "projekt" / "dane.txt").write_text(tresc, encoding="utf-8")
+        self.obcy_przed = _zawartosc(self.obcy)
+        self.ustawienia = ustawienia_probne(self.katalog)
+        for zalozenie in (mock.patch.object(dyski_szczegoly, "zasady_kosza", return_value=self.zasady),
+                          mock.patch.object(e, "nazwy_zmienia_tylko_zaufany", return_value=False)):
+            zalozenie.start()
+            self.addCleanup(zalozenie.stop)
+
+    def test_katalog_podmieniony_po_sprawdzeniu_nie_kieruje_usuniecia_do_obcego(self) -> None:
+        oryginal = dyski_szczegoly._sprawdz_katalog_do_usuniecia
+
+        def sprawdz_i_podmien(*argumenty):
+            wynik = oryginal(*argumenty)
+            self.podmien()
+            return wynik
+
+        with mock.patch.object(dyski_szczegoly, "_sprawdz_katalog_do_usuniecia", side_effect=sprawdz_i_podmien):
+            try:
+                dyski_szczegoly.wykonaj(None, self.ustawienia, dyski_szczegoly.USUN_KATALOG, {"sciezka": str(self.praca / "pod" / "projekt")})
+            except BladAkcji:
+                pass
+        self.assertObcyNietkniety()
+        sprawdzony = self.stary / "pod" / "projekt"
+        w_koszu = [p for p in self.kosz.rglob("*projekt") if p.is_dir()]
+        self.assertTrue(sprawdzony.is_dir() or len(w_koszu) == 1)
+        for katalog in [sprawdzony] if sprawdzony.is_dir() else w_koszu:
+            self.assertEqual((katalog / "dane.txt").read_text(encoding="utf-8"), "mój")
+
+
+class TestWyscigowUsunieciaKonta(PodstawaUsuwania):
+    """Usunięcie konta: katalog nadrzędny katalogu domowego podmieniony na dowiązanie w trakcie `userdel` (po sprawdzeniu katalogu
+    domowego, przed przeniesieniem go do kosza). Do kosza nie trafia katalog za dowiązaniem."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.nakladka.write_text(f'#!/bin/sh\n[ "$1" = -r ] && [ "$2" = -- ] || exit 9\nexec mv -- "$3" "{self.kosz}/2026-10-10T00-00-00-$$-1_$(basename "$3")"\n',
+                                 encoding="utf-8")
+        self.domy = self.korzen / "home"
+        self.obcy = self.katalog / "obcy-domy"
+        (self.obcy / "jan").mkdir(parents=True)
+        (self.obcy / "jan" / "plik").write_text("cudzy", encoding="utf-8")
+        self.obcy_przed = _zawartosc(self.obcy)
+        self.podmieniono = False
+        for zalozenie in (mock.patch.object(e, "usun_wpis", PRAWDZIWE_USUN_WPIS), mock.patch.object(e, "nazwy_zmienia_tylko_zaufany", return_value=False)):
+            zalozenie.start()
+            self.addCleanup(zalozenie.stop)
+
+    def symuluj(self, argv: list[str]) -> tuple[int, str] | None:
+        wynik = super().symuluj(argv)
+        if argv[0] == "userdel" and not self.podmieniono:
+            self.podmieniono = True
+            os.rename(self.domy, self.domy.with_name("home.stary"))
+            os.symlink(self.obcy, self.domy)
+        return wynik
+
+    def test_katalog_domowy_za_podmienionym_katalogiem_nadrzednym_nie_trafia_do_kosza(self) -> None:
+        token = self.przygotuj(kb.USUN, {"konto": "jan"})["token"]
+        try:
+            self.wykonaj(token, potwierdzenie="jan")
+        except BladAkcji:
+            pass
+        self.assertTrue(self.podmieniono)
+        self.assertEqual(_zawartosc(self.obcy), self.obcy_przed)
+        w_koszu = [p for p in self.kosz.iterdir() if p.name.endswith("_jan")]
+        sprawdzony = self.domy.with_name("home.stary") / "jan"
+        self.assertTrue(sprawdzony.is_dir() or len(w_koszu) == 1)
+        self.assertTrue(((w_koszu[0] if w_koszu else sprawdzony) / ".ssh" / "authorized_keys").is_file())
+
+
+class TestWyscigowDodaniaKlucza(ZSshKeygen, PodstawaDostepu):
+    """Dopisanie klucza: katalog nadrzędny katalogu domowego podmieniony na dowiązanie między sprawdzeniem klucza (odczyt pliku konta)
+    a zapisem. Zapis nie trafia do pliku kluczy za dowiązaniem."""
+
+    def test_zapis_nie_trafi_do_authorized_keys_za_podmienionym_katalogiem_nadrzednym(self) -> None:
+        domy = self.katalog / "domy"
+        obcy = self.katalog / "obcy-domy"
+        (obcy / "agent" / ".ssh").mkdir(parents=True)
+        obcy_plik = obcy / "agent" / ".ssh" / "authorized_keys"
+        obcy_plik.write_text("tresc-obcego-pliku\n", encoding="utf-8")
+        przed = self.konta["agent"].plik_kluczy.read_bytes()
+        oryginal = self.dostep.sprawdz_nowy_klucz
+
+        def sprawdz_i_podmien(*argumenty):
+            wynik = oryginal(*argumenty)
+            os.rename(domy, self.katalog / "domy.stary")
+            os.symlink(obcy, domy)
+            return wynik
+
+        with mock.patch.object(self.dostep, "sprawdz_nowy_klucz", side_effect=sprawdz_i_podmien), self.assertRaises(BladDostepu) as kontekst:
+            self.dostep.dodaj_klucz("agent", wiersz_klucza(9, "nowy"))
+        self.assertIn("dowiązaniem symbolicznym", str(kontekst.exception))
+        self.assertEqual(obcy_plik.read_text(encoding="utf-8"), "tresc-obcego-pliku\n")
+        self.assertEqual(sorted(p.name for p in obcy_plik.parent.iterdir()), ["authorized_keys"])
+        self.assertEqual((self.katalog / "domy.stary" / "agent" / ".ssh" / "authorized_keys").read_bytes(), przed)
 
 
 class TestFunkcjiPomocniczych(PodstawaWyscigow):

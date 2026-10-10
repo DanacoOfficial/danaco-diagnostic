@@ -1,4 +1,5 @@
 import json
+import os
 import stat
 import unittest
 from pathlib import Path
@@ -36,16 +37,16 @@ class PodstawaUsuwania(PodstawaKont):
         self.pliki_hasla: list[Path] = []
         for zalozenie in (
             mock.patch.object(kb, "zasady_kosza", side_effect=lambda _: eksplorator.ZasadyKosza(self.nakladka)),
-            mock.patch.object(kb, "_wlasciciel", side_effect=lambda sciezka: 1005 if sciezka.name == "jan" else 1006),
+            mock.patch.object(kb, "_wlasciciel", side_effect=lambda _rodzic, nazwa: 1005 if nazwa == "jan" else 1006),
             mock.patch.object(ks, "konto_uslugi", return_value="uslugowe"),
-            mock.patch.object(eksplorator, "usun", side_effect=self.usun_do_kosza),
+            mock.patch.object(eksplorator, "usun_wpis", side_effect=self.usun_do_kosza),
         ):
             zalozenie.start()
             self.addCleanup(zalozenie.stop)
 
-    def usun_do_kosza(self, sciezka: str, kosz: Any, trwale: bool = False) -> dict[str, Any]:
-        self.przeniesione.append(sciezka)
-        (self.korzen / sciezka.lstrip("/")).rename(self.kosz / Path(sciezka).name)
+    def usun_do_kosza(self, katalog: eksplorator.Katalog, nazwa: str, kosz: Any, trwale: bool = False) -> dict[str, Any]:
+        self.przeniesione.append("/" + os.path.relpath(katalog.opis(nazwa), self.korzen))
+        os.rename(katalog.dostep(nazwa), self.kosz / nazwa)
         return {}
 
     def symuluj(self, argv: list[str]) -> tuple[int, str] | None:
@@ -211,7 +212,7 @@ class TestUsunieciaKonta(PodstawaUsuwania):
 
     def test_blad_przeniesienia_do_kosza_opisuje_stan_po_usunieciu_konta(self) -> None:
         token = self.przygotuj(kb.USUN, {"konto": "jan"})["token"]
-        with mock.patch.object(eksplorator, "usun", side_effect=eksplorator.BladPliku("usuwanie-nieudane", "brak miejsca")):
+        with mock.patch.object(eksplorator, "usun_wpis", side_effect=eksplorator.BladPliku("usuwanie-nieudane", "brak miejsca")):
             with self.assertRaises(Exception) as kontekst:
                 self.wykonaj(token, potwierdzenie="jan")
         self.assertEqual(kontekst.exception.kod, "blad-wykonania")
