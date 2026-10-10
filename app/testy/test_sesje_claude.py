@@ -427,6 +427,42 @@ class TestUsuwaniaSesji(PodstawaAkcjiSesji):
         self.assertFalse(self.transkrypt.exists())
         self.assertFalse(kopia.exists())
 
+    def podmien_po_planie(self, katalog: Path, obcy: Path):
+        """`_plan_usuniecia`, po którym (jak inne konto z zapisem do katalogu nadrzędnego) zamieniamy `katalog` na dowiązanie do `obcy`."""
+        oryginal = sesje_claude._plan_usuniecia
+        podmieniono = []
+
+        def plan(*argumenty, **nazwane):
+            wynik = oryginal(*argumenty, **nazwane)
+            if not podmieniono:
+                podmieniono.append(True)
+                os.rename(katalog, katalog.with_name(katalog.name + ".stary"))
+                os.symlink(obcy, katalog)
+            return wynik
+
+        return mock.patch.object(sesje_claude, "_plan_usuniecia", plan)
+
+    def test_transkrypt_za_katalogiem_projektu_podmienionym_po_sprawdzeniu_nie_trafia_do_kosza(self) -> None:
+        obcy = self.katalog / "cudzy-projekt"
+        zapisz_jsonl(obcy / f"{self.sesja}.jsonl", [rekord("user", "Cudza sesja o tym samym identyfikatorze")])
+        postarz(obcy)
+        opis = self.przygotuj(sesje_claude.USUN, {"sesja": self.sesja})
+        with self.podmien_po_planie(self.transkrypt.parent, obcy):
+            self.kod_bledu(self.wykonaj, opis["token"])
+        self.assertTrue((obcy / f"{self.sesja}.jsonl").exists())
+        self.assertEqual(list(self.kosz.glob(f"{self.sesja}.jsonl*")), [])
+
+    def test_katalog_sesji_za_podmienionym_katalogiem_konta_nie_trafia_do_kosza(self) -> None:
+        obcy = self.katalog / "cudze-sesje"
+        (obcy / self.katalog_sesji.name).mkdir(parents=True)
+        (obcy / self.katalog_sesji.name / "sesja.json").write_text("{}", encoding="utf-8")
+        postarz(obcy)
+        opis = self.przygotuj(sesje_claude.USUN, {"sesja": self.sesja})
+        with self.podmien_po_planie(self.katalog_sesji.parent, obcy):
+            self.kod_bledu(self.wykonaj, opis["token"])
+        self.assertTrue((obcy / self.katalog_sesji.name / "sesja.json").exists())
+        self.assertEqual(list(self.kosz.glob(f"{self.katalog_sesji.name}*")), [])
+
     def test_sesja_zniknela_miedzy_przygotowaniem_a_wykonaniem(self) -> None:
         opis = self.przygotuj(sesje_claude.USUN, {"sesja": self.sesja})
         for sciezka in (self.transkrypt, self.katalog_sesji / "transkrypt.jsonl", self.katalog_sesji / "sesja.json"):
