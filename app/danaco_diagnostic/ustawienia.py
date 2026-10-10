@@ -185,7 +185,7 @@ class ZarzadzaniePoczta:
     serwer: str
     adres_api: str = "http://127.0.0.1:2580"
     uzytkownik: str = "admin"
-    plik_hasla: Path = Path("/etc/danaco/danaco-hotmail/admin.haslo")
+    plik_hasla: Path = Path("/danaco-server/danaco-config/secrets/danaco-mail/hotmail/admin.haslo")
     plik_tokenu_cloudflare: Path = KATALOG_SEKRETOW / "cloudflare-poczta.token"
 
 
