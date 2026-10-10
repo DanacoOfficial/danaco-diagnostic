@@ -954,12 +954,14 @@ def _usun_wpisy_katalogu(wpisy: list[Wpis], korzenie: list[Korzen], limit_s: flo
 STATUSY_UDANE = ("przywrocono", "usunieto")
 
 
-def wpis_dziennika_paczki(wyniki: Any, maks_elementow: int = MAKS_ELEMENTOW_W_DZIENNIKU) -> dict[str, Any] | None:
+def wpis_dziennika_paczki(wyniki: Any, maks_elementow: int = MAKS_ELEMENTOW_W_DZIENNIKU, *, obcieto: bool | None = None) -> dict[str, Any] | None:
     """Jeden wpis dziennika akcji na paczkę przywracania albo usuwania: liczby i lista elementów z wynikiem każdego.
 
     Wpis w konflikcie nazw niczego nie zmienił, więc nie trafia do listy; paczka złożona z samych konfliktów nie daje wpisu.
     Wynik paczki: `ok` (wszystko się udało), `czesciowo` albo kod błędu pierwszego elementu, gdy nic się nie udało.
-    Lista elementów ma najwyżej `maks_elementow` pozycji, nieudane pierwsze; liczby dotyczą całej paczki."""
+    Lista elementów ma najwyżej `maks_elementow` pozycji, nieudane pierwsze; liczby dotyczą całej paczki. Opróżnienie kosza podaje
+    `obcieto` (czy w koszu zostały wpisy ponad limit jednego opróżnienia): wtedy wpis powstaje także dla pustego kosza, bo sama próba
+    ma być widoczna w historii napraw."""
     elementy = []
     for pozycja in wyniki if isinstance(wyniki, list) else []:
         if not isinstance(pozycja, dict) or pozycja.get("status") == "konflikt":
@@ -971,14 +973,18 @@ def wpis_dziennika_paczki(wyniki: Any, maks_elementow: int = MAKS_ELEMENTOW_W_DZ
             element["komunikat"] = pozycja["komunikat"]
         elementy.append(element)
     if not elementy:
-        return None
+        if obcieto is None:
+            return None
+        return {"poziom": "info", "wynik": "ok", "komunikat": None, "cel": {"liczba": 0, "udane": 0, "nieudane": 0, "elementy": [], "obcieto": obcieto}}
     nieudane = [e for e in elementy if e["wynik"] != "ok"]
     udane = len(elementy) - len(nieudane)
     wynik = "ok" if not nieudane else ("czesciowo" if udane else nieudane[0]["wynik"])
     komunikat = nieudane[0].get("komunikat") if nieudane else None
     pokazane = elementy if len(elementy) <= maks_elementow else nieudane[:maks_elementow] + [e for e in elementy if e["wynik"] == "ok"][:max(0, maks_elementow - len(nieudane))]
-    return {"poziom": "ostrzezenie" if nieudane else "info", "wynik": wynik, "komunikat": komunikat,
-            "cel": {"liczba": len(elementy), "udane": udane, "nieudane": len(nieudane), "elementy": pokazane}}
+    cel = {"liczba": len(elementy), "udane": udane, "nieudane": len(nieudane), "elementy": pokazane}
+    if obcieto is not None:
+        cel["obcieto"] = obcieto
+    return {"poziom": "ostrzezenie" if nieudane else "info", "wynik": wynik, "komunikat": komunikat, "cel": cel}
 
 
 def _cele_zapisu_przez_dowiazanie(operacja: str, parametry: dict[str, Any]) -> list[str]:
