@@ -107,7 +107,11 @@ export function widokDodajSerwer() {
           h("p", { klasa: "przyciszone" }, "Plik ~/.ssh/authorized_keys konta " + d.konto + " na serwerze " + d.adres + ":"),
           h("pre", { klucz: "serwer-nowy|klucz-tresc" }, d.klucz_publiczny),
           h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "serwer-nowy|kopiuj",
-            onclick: (e) => { const przycisk = e.currentTarget; navigator.clipboard.writeText(d.klucz_publiczny).then(() => { przycisk.textContent = "Skopiowano"; }, () => { przycisk.textContent = "Zaznacz i skopiuj ręcznie"; }); } }, "Kopiuj klucz")) : null,
+            onclick: (e) => {
+              const przycisk = e.currentTarget;
+              if (!navigator.clipboard || !navigator.clipboard.writeText) { przycisk.textContent = "Zaznacz i skopiuj ręcznie"; return; }
+              navigator.clipboard.writeText(d.klucz_publiczny).then(() => { przycisk.textContent = "Skopiowano"; }, () => { przycisk.textContent = "Zaznacz i skopiuj ręcznie"; });
+            } }, "Kopiuj klucz")) : null,
         h("p", { klasa: "przycisk-rzad", klucz: "serwer-nowy|przyciski" },
           wDanych ? h("a", { klasa: "przycisk okno-przycisk", href: adresSerwera(d.nazwa), klucz: "serwer-nowy|otworz" }, "Otwórz serwer") : null,
           blad ? h("button", { type: "button", klasa: "przycisk okno-przycisk", klucz: "serwer-nowy|ponow", disabled: sw.zajete ? true : null,
