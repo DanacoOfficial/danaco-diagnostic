@@ -58,6 +58,7 @@ MAKS_TEKST_WPISU = 4000
 MAKS_WYNIK_NARZEDZIA = 400
 MAKS_OPIS_NARZEDZIA = 200
 MAKS_ZDARZENIE = 200
+ZAPAS_MASKOWANIA = 1024
 # Sesja, która zapisała coś na dysku w tym czasie, może jeszcze pracować (proces nierozpoznany albo na innym koncie).
 CISZA_PRZED_USUNIECIEM_S = 120
 MAKS_PAMIECI_TRANSKRYPTOW = 4000
@@ -85,6 +86,8 @@ class Sesja:
     katalog_sesji: str | None = None
     dane_sesji: dict[str, Any] = field(default_factory=dict)
     korzen: Korzen | None = None
+    # Sesja przejęta z innego konta ma transkrypt w katalogach konfiguracji obu kont.
+    korzenie: list[Korzen] = field(default_factory=list)
     transkrypty: list[str] = field(default_factory=list)
     katalogi_transkryptow: list[str] = field(default_factory=list)
 
@@ -136,13 +139,19 @@ def _procesy_claude(k: Kontekst, tabela: list[Proces] | None) -> list[Proces]:
 
 
 def korzenie_konfiguracji(k: Kontekst, tabela: list[Proces] | None = None) -> list[Korzen]:
-    """Katalogi konfiguracji Claude Code na tym serwerze bez powtórzeń (po ścieżce rzeczywistej)."""
-    wynik: dict[str, Korzen] = {}
+    """Katalogi konfiguracji Claude Code na tym serwerze bez powtórzeń: po tożsamości katalogu, bo ten sam dysk bywa zamontowany
+    pod dwiema ścieżkami (`/danaco` i `/danaco-nexus`), których `realpath` nie łączy."""
+    wynik: dict[tuple[int, int], Korzen] = {}
 
     def dodaj(katalog: str, konto: str | None, rodzaj: str) -> None:
         rzeczywisty = os.path.realpath(katalog)
-        if rzeczywisty not in wynik and _katalog_bez_dowiazania(os.path.join(rzeczywisty, "projects")):
-            wynik[rzeczywisty] = Korzen(rzeczywisty, konto or _wlasciciel(rzeczywisty), rodzaj)
+        if not _katalog_bez_dowiazania(os.path.join(rzeczywisty, "projects")):
+            return
+        try:
+            st = os.stat(rzeczywisty)
+        except OSError:
+            return
+        wynik.setdefault((st.st_dev, st.st_ino), Korzen(rzeczywisty, konto or _wlasciciel(rzeczywisty), rodzaj))
 
     u = k.ustawienia
     dodaj(str(u.katalog_danych_asystenta / "konfiguracja"), u.asystent.uzytkownik, "asystent")
@@ -220,6 +229,8 @@ def zbierz_sesje(k: Kontekst, tabela: list[Proces] | None = None) -> tuple[list[
                     continue
                 sesja = po_kluczu[identyfikator] = Sesja(identyfikator, korzen.konto, identyfikator)
             sesja.korzen = sesja.korzen or korzen
+            if korzen not in sesja.korzenie:
+                sesja.korzenie.append(korzen)
             sesja.transkrypty.append(sciezka)
             obok = sciezka.removesuffix(".jsonl")
             if _katalog_bez_dowiazania(obok):
@@ -464,7 +475,7 @@ def odczytaj_liste(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, A
 
 
 def odczytaj_opis(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
-    """README.md katalogu sesji bez komentarzy szablonu, z zasłoniętymi sekretami."""
+    """README.md katalogu sesji bez komentarzy i podpowiedzi szablonu („(cel sesji - uzupełnia agent)”), z zasłoniętymi sekretami."""
     sesja = znajdz(k, klucz_sesji((parametry or {}).get("sesja")))
     if not sesja.katalog_sesji:
         return {"klucz": sesja.klucz, "sciezka": None, "tekst": None, "przyciety": False}
@@ -472,7 +483,9 @@ def odczytaj_opis(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, An
     surowy = _readme(sesja)
     if surowy is None:
         return {"klucz": sesja.klucz, "sciezka": sciezka, "tekst": None, "przyciety": False}
-    tekst = re.sub(r"\n{3,}", "\n\n", sesje.WZOR_KOMENTARZA_HTML.sub("", surowy)).strip()
+    wiersze = sesje.WZOR_KOMENTARZA_HTML.sub("", surowy).split("\n")
+    tekst = "\n".join(w for w in wiersze if not sesje.WZOR_PODPOWIEDZI_SZABLONU.match(w.strip()))
+    tekst = re.sub(r"\n{3,}", "\n\n", tekst).strip()
     return {"klucz": sesja.klucz, "sciezka": sciezka, "tekst": maskuj_tekst(tekst) or None, "przyciety": len(surowy) >= MAKS_README_B}
 
 
@@ -488,8 +501,9 @@ def _tekst_bloku(tresc: Any) -> str:
 
 
 def _dlugi_tekst(tekst: str, maks: int) -> tuple[str, bool]:
+    # Zasłaniam przed skróceniem: sekret przecięty granicą skrótu nie pasowałby już do wzorca i jego początek byłby widoczny.
     skrocono = len(tekst) > maks
-    return maskuj_tekst(tekst[:maks].strip()) + ("…" if skrocono else ""), skrocono
+    return maskuj_tekst(tekst[:maks + ZAPAS_MASKOWANIA])[:maks].strip() + ("…" if skrocono else ""), skrocono
 
 
 def _opis_wywolania(wejscie: Any) -> str:
@@ -687,11 +701,11 @@ def zasady_kosza(ustawienia: Ustawienia) -> eksplorator.ZasadyKosza:
 
 def _w_korzeniach(sciezka: str, sesja: Sesja, ustawienia: Ustawienia) -> bool:
     """Katalog sesji leży bezpośrednio w katalogu sesji swojego konta, a transkrypt i jego katalog — w katalogu projektu
-    w `projects` katalogu konfiguracji, z którego pochodzi sesja (sprawdzane po ścieżce rzeczywistej katalogu nadrzędnego)."""
+    w `projects` jednego z katalogów konfiguracji, w których znaleziono sesję (sprawdzane po ścieżce rzeczywistej katalogu nadrzędnego)."""
     rodzic = os.path.realpath(os.path.dirname(sciezka))
     if sciezka == sesja.katalog_sesji:
         return rodzic == os.path.realpath(os.path.join(str(ustawienia.sesje), sesja.konto))
-    return sesja.korzen is not None and os.path.dirname(rodzic) == os.path.join(sesja.korzen.katalog, "projects")
+    return any(os.path.dirname(rodzic) == os.path.join(r.katalog, "projects") for r in sesja.korzenie)
 
 
 def powod_aktywnosci(k: Kontekst, sesja: Sesja) -> str | None:

@@ -205,6 +205,7 @@ class TestOpisuIPrzebiegu(PodstawaSesjiClaude):
         self.assertEqual(opis["sciezka"], str(self.katalog_sesji / "README.md"))
         self.assertNotIn("<!--", opis["tekst"])
         self.assertNotIn("komentarz", opis["tekst"])
+        self.assertNotIn("uzupełnia agent", opis["tekst"])
         self.assertNotIn(SEKRET, opis["tekst"])
         self.assertIn("## Stan", opis["tekst"])
         bez = sesje_claude.odczytaj_opis(self.kontekst_sesji(), {"sesja": U2})
@@ -256,6 +257,12 @@ class TestOpisuIPrzebiegu(PodstawaSesjiClaude):
             self.assertEqual(dalej["wpisy"][0]["tekst"], "po długim")
             wstecz = sesje_claude.odczytaj_przebieg(k, {"sesja": U5, "kierunek": "wstecz"})
             self.assertEqual(wstecz["wpisy"][-1]["tekst"], "po długim")
+
+    def test_sekret_na_granicy_skrotu_zasloniety(self) -> None:
+        tekst = "x" * (sesje_claude.MAKS_WYNIK_NARZEDZIA - 10) + SEKRET
+        wynik, skrocono = sesje_claude._dlugi_tekst(tekst, sesje_claude.MAKS_WYNIK_NARZEDZIA)
+        self.assertTrue(skrocono)
+        self.assertNotIn(SEKRET[:10], wynik)
 
     def test_sesja_bez_transkryptu(self) -> None:
         with self.assertRaises(BladAkcji) as kontekst:
@@ -403,6 +410,18 @@ class TestUsuwaniaSesji(PodstawaAkcjiSesji):
         for obca in ("/etc/passwd", str(self.dom_admina / ".claude" / "projects"), str(self.dom_admina / ".claude" / "settings.json"), str(self.katalog / "sesje" / "admin")):
             with self.subTest(sciezka=obca):
                 self.assertFalse(sesje_claude._w_korzeniach(obca, sesja, self.u))
+
+    def test_sesja_przejeta_z_transkryptem_w_dwoch_katalogach_konfiguracji(self) -> None:
+        dom_agenta = self.katalog / "dom-agent"
+        kopia = zapisz_jsonl(dom_agenta / ".claude" / "projects" / "-srv-projekt" / f"{self.sesja}.jsonl", [rekord("user", "Sesja do usunięcia")])
+        postarz(dom_agenta)
+        with mock.patch.object(sesje_claude, "_konta_systemu", return_value=[("admin", str(self.dom_admina)), ("agent", str(dom_agenta))]):
+            sesja = sesje_claude.znajdz(self.akcje._kontekst(), self.sesja)
+            self.assertEqual(sorted(sesja.transkrypty), sorted([str(self.transkrypt), str(kopia)]))
+            self.assertTrue(all(sesje_claude._w_korzeniach(s, sesja, self.u) for s in sesja.sciezki))
+            self.wykonaj(self.przygotuj(sesje_claude.USUN, {"sesja": self.sesja})["token"])
+        self.assertFalse(self.transkrypt.exists())
+        self.assertFalse(kopia.exists())
 
     def test_sesja_zniknela_miedzy_przygotowaniem_a_wykonaniem(self) -> None:
         opis = self.przygotuj(sesje_claude.USUN, {"sesja": self.sesja})

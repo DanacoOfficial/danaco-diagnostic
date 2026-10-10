@@ -238,7 +238,7 @@ async function scenariuszSzczegolow(przegladarka) {
   const opis = strona.locator(".sesje-claude-opis");
   await opis.waitFor({ timeout: 10000 });
   const tekstOpisu = await opis.innerText();
-  wynik("opis: README bez komentarzy szablonu", /## Cel/.test(tekstOpisu) && !/<!--/.test(tekstOpisu), tekstOpisu.slice(0, 200));
+  wynik("opis: README bez komentarzy i podpowiedzi szablonu", /## Cel/.test(tekstOpisu) && !/<!--|uzupełnia agent|co zrobione/.test(tekstOpisu), tekstOpisu.slice(0, 200));
 
   await strona.locator("button", { hasText: "Pokaż najnowsze" }).click();
   const wpisy = strona.locator(".sesje-claude-przebieg li");
