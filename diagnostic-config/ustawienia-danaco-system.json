@@ -1,6 +1,6 @@
 {
   "serwer": "danaco-system",
-  "wyjscie": "/danaco-services/danaco-diagnostic",
+  "wyjscie": "/danaco-system/danaco-services/danaco-diagnostic",
   "port": 9180,
   "nasluch": [
     "127.0.0.1"
@@ -12,9 +12,9 @@
   "sasiedzi": [],
   "haslo_modul": null,
   "srodowiska_kod": null,
-  "kosz": "/danaco/kosz",
-  "rm_kosz": "/danaco/uslugi/kosz/bin/rm",
-  "sesje": "/danaco/sesje",
+  "kosz": "/danaco-system/danaco-trash",
+  "rm_kosz": "/danaco-system/danaco-programs/bin/rm",
+  "sesje": "/danaco-system/danaco-user/sessions",
   "siec": {
     "publiczny": "ens3",
     "vrack": null,
