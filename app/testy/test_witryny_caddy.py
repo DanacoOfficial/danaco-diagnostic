@@ -196,6 +196,25 @@ class TestListyWitryn(PodstawaWitryn):
         self.assertEqual([(c["host"], c["stan"], c["dni"]) for c in wpis["certyfikaty"]], [("app.example.pl", "ok", 85), ("www.example.pl", "uwaga", 2)])
         self.assertNotIn("hosty_tls", wpis)
 
+    def test_domeny_i_adres_strony_do_przejsc(self) -> None:
+        witryny = {tuple(w["adresy"]): w for w in wc.wczytaj_witryny(self.kontekst_witryn().ustawienia)}
+        oczekiwane = {
+            ("app.example.pl", "www.example.pl"): (["app.example.pl", "www.example.pl"], "https://app.example.pl/"),
+            ("http://stara.example.pl",): (["stara.example.pl"], "http://stara.example.pl/"),
+            ("pliki.example.pl:8443",): (["pliki.example.pl"], "https://pliki.example.pl:8443/"),
+            ("http://127.0.0.1:8079",): ([], None), ("*.wildcard.example.pl",): ([], None), (":80",): ([], None), ("10.0.0.5",): ([], None),
+        }
+        for adresy, (domeny, adres) in oczekiwane.items():
+            with self.subTest(adresy=adresy):
+                self.assertEqual((witryny[adresy]["domeny"], witryny[adresy]["adres_strony"]), (domeny, adres))
+
+    def test_domena_z_adresu_odrzuca_symbole_i_nazwy_lokalne(self) -> None:
+        for adres in ("{$DOMENA}", "localhost", "serwer.local", "[::1]:443", "(fragment)", "@dopasowanie", "https://", "a.example.pl:port"):
+            with self.subTest(adres=adres):
+                self.assertIsNone(wc._domena_i_adres(adres))
+        self.assertEqual(wc._domena_i_adres("HTTPS://App.Example.PL:443/api"), ("app.example.pl", "https://app.example.pl/"))
+        self.assertEqual(wc._domena_i_adres("http://a.example.pl:80"), ("a.example.pl", "http://a.example.pl/"))
+
     def test_brak_plikow_konfiguracji(self) -> None:
         self.assertEqual(wc.odczytaj(self.kontekst_witryn([str(self.katalog / "pusty" / "Caddyfile")]))["witryny"], [])
 
@@ -253,7 +272,9 @@ UNIT_CADDY = {"Id": "danaco-caddy.service", "LoadState": "loaded", "ActiveState"
               "ExecStart": "{ path=/usr/bin/caddy ; argv[]=/usr/bin/caddy run --config /etc/caddy/Caddyfile ; ignore_errors=no ; start_time=[n/a] }"}
 
 
-class TestPrzeladowania(PodstawaZarzadzania):
+class PodstawaCaddy(PodstawaZarzadzania):
+    """Atrapa systemd i `caddy validate` dla przeładowania i sprawdzenia ustawień Caddy."""
+
     def setUp(self) -> None:
         super().setUp()
         self.pliki_caddy = zapisz_konfiguracje(self.korzen)
@@ -273,6 +294,9 @@ class TestPrzeladowania(PodstawaZarzadzania):
         if "validate" in argv:
             return self.walidacja
         return None
+
+
+class TestPrzeladowania(PodstawaCaddy):
 
     def test_opis_pokazuje_poprawna_walidacje_i_niskie_ryzyko(self) -> None:
         opis = self.przygotuj(wc.PRZELADUJ)
@@ -334,6 +358,48 @@ class TestPrzeladowania(PodstawaZarzadzania):
 
     def test_zle_parametry(self) -> None:
         self.assertEqual(self.kod_bledu(self.przygotuj, wc.PRZELADUJ, {"x": 1}), "zle-zadanie")
+
+    def test_bledne_ustawienia_przy_przeladowaniu_z_plikiem_i_wierszem(self) -> None:
+        self.walidacja = (1, '{"level":"info","msg":"using config from file"}\nError: adapting config using caddyfile: /etc/caddy/witryny/a.caddy:4: unrecognized directive: reverse_prxy\n')
+        with self.assertRaises(Exception) as kontekst:
+            self.przygotuj(wc.PRZELADUJ)
+        self.assertIn("Plik /etc/caddy/witryny/a.caddy, wiersz 4: nieznana dyrektywa „reverse_prxy”.", kontekst.exception.komunikat)
+        self.assertNotIn("using config from file", kontekst.exception.komunikat)
+
+
+class TestSprawdzeniaUstawienCaddy(PodstawaCaddy):
+    """Odczyt `caddy-sprawdzenie`: to samo `caddy validate` co przed przeładowaniem, bez przeładowania."""
+
+    def sprawdz(self, parametry: Any = None) -> dict[str, Any]:
+        return wc.sprawdz_ustawienia(Kontekst(self.u, wykonawca=self.wykonawca, teraz=TERAZ), parametry)
+
+    def test_poprawne_ustawienia(self) -> None:
+        wynik = self.sprawdz({})
+        self.assertEqual(wynik, {"poprawne": True, "plik_ustawien": "/etc/caddy/Caddyfile", "blad": None, "jednostka": "danaco-caddy.service", "dziala": True, "sprawdzono": "2026-10-07T12:00:00Z"})
+        walidacja = next(a for a in self.polecenia if "validate" in a)
+        self.assertEqual(walidacja[4:10], ["setpriv", "--reuid", "caddy", "--regid", "caddy", "--init-groups"])
+        self.assertFalse(hasattr(self, "polecenia_przeladowania"))
+
+    def test_blad_z_plikiem_wierszem_i_tekstem_caddy(self) -> None:
+        self.walidacja = (1, "Error: adapting config using caddyfile: Caddyfile:2: unrecognized directive: reverse_proxyy\n")
+        wynik = self.sprawdz()
+        self.assertFalse(wynik["poprawne"])
+        self.assertEqual({k: wynik["blad"][k] for k in ("plik", "wiersz", "opis", "tekst_caddy")},
+                         {"plik": "/etc/caddy/Caddyfile", "wiersz": 2, "opis": "nieznana dyrektywa „reverse_proxyy”", "tekst_caddy": "Caddyfile:2: unrecognized directive: reverse_proxyy"})
+
+    def test_zatrzymana_usluga_tez_jest_sprawdzana(self) -> None:
+        self.jednostki["danaco-caddy.service"]["ActiveState"] = "inactive"
+        wynik = self.sprawdz()
+        self.assertEqual((wynik["poprawne"], wynik["dziala"]), (True, False))
+
+    def test_bez_caddy_albo_bez_pliku_ustawien_odmowa(self) -> None:
+        self.jednostki["danaco-caddy.service"]["ExecStart"] = "{ path=/usr/bin/caddy ; argv[]=/usr/bin/caddy run ; ignore_errors=no }"
+        self.assertEqual(self.kod_bledu(self.sprawdz), "cel-niedozwolony")
+        self.jednostki["danaco-caddy.service"]["LoadState"] = "not-found"
+        self.assertEqual(self.kod_bledu(self.sprawdz), "cel-niedozwolony")
+
+    def test_odczyt_nie_przyjmuje_parametrow(self) -> None:
+        self.assertEqual(self.kod_bledu(self.sprawdz, {"plik": "/etc/passwd"}), "zle-zadanie")
 
 
 if __name__ == "__main__":

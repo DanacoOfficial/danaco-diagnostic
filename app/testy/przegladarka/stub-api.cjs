@@ -438,6 +438,8 @@ function odwiedzinyStub(zadanie, wynik, nazwa, p) {
       const t = Math.floor(Date.now() / 1000) - 3600;
       return odpowiedz(zadanie, wynik, 200, { ok: true, serwer: "danaco-nexus", wizyta: { ...wizytaOdwiedzin(numer, false), asn: 5617, agent: "Mozilla/5.0 Chrome/124", ucieto: false, odslony: [
         { t, sciezka: "/", status: 200, blad: false }, { t: t + 30, sciezka: "/nie-ma", status: 404, blad: true }, { t: t + 120, sciezka: "/cennik", status: 200, blad: false },
+        // Wizyta 7: ścieżka zamaskowana przy zbieraniu (token) nie może stać się odnośnikiem.
+        ...(numer === 7 ? [{ t: t + 150, sciezka: "/reset?token=•••", status: 200, blad: false }] : []),
       ] } });
     }
     if (nazwa === "google") {
@@ -790,9 +792,13 @@ function dziennikKontenera(p) {
 }
 function witrynyProbne() {
   const cert = (host, dni, pola) => Object.assign({ host, stan: dni < 0 ? "krytyczne" : (dni < 14 ? "uwaga" : "ok"), komunikat: null, wazny_do: iso0(-dni * 1440), dni, wystawca: "YE1" }, pola);
-  const witryna = (adresy, plik, rodzaj, cel, certyfikaty) => ({ adresy, plik, sciezka_pliku: "/etc/caddy/" + plik, katalog: null, rodzaj, cel, certyfikaty });
+  // Domeny i adres strony jak w witryny_caddy._domena_i_adres: bez IP, portów bez nazwy i wildcardów.
+  const domeny = (adresy) => adresy.filter((a) => /^(https?:\/\/)?[a-z][a-z0-9.-]*\.[a-z]+$/.test(a)).map((a) => a.replace(/^https?:\/\//, ""));
+  const witryna = (adresy, plik, rodzaj, cel, certyfikaty) => ({ adresy, plik, sciezka_pliku: "/etc/caddy/" + plik, katalog: null, rodzaj, cel, certyfikaty,
+    domeny: domeny(adresy), adres_strony: domeny(adresy).length ? "https://" + domeny(adresy)[0] + "/" : null });
   return {
     witryny: [
+      ...(scenariusz.witrynyMonitoring ? [witryna(["danaco-nexus.pl", "www.danaco-nexus.pl"], "danaco-nexus.caddy", "proxy", "127.0.0.1:8200", [cert("danaco-nexus.pl", 60), cert("www.danaco-nexus.pl", 60)])] : []),
       witryna(["http://127.0.0.1:8079"], "Caddyfile", "odpowiedz", null, []),
       witryna(["app.example.pl", "www.example.pl"], "aplikacja.caddy", "proxy", "127.0.0.1:8100", [cert("app.example.pl", 9), cert("www.example.pl", 71)]),
       Object.assign(witryna(["stara.example.pl"], "stara.caddy", "pliki", null, [cert("stara.example.pl", -3)]), { katalog: "/srv/dane/projekt" }),
@@ -834,8 +840,29 @@ function pomiarProbny(cialo, rodzaj) {
     wpisy: trwa ? [] : [{ sciezka: pomiarKatalogu.sciezka + "/projekty", rozmiar_b: 6 * GIB }, { sciezka: pomiarKatalogu.sciezka + "/kosz", rozmiar_b: 2.5 * GIB }, { sciezka: pomiarKatalogu.sciezka + "/pamiec-podreczna", rozmiar_b: 0.5 * GIB }], pobrano: iso0(0),
   };
 }
+// Sprawdzenie ustawień Caddy (scenariusz.caddySprawdzenie: "ok" | "blad" | "odmowa") i strony na żądanie (scenariusz.stronaTeraz: "ok" | "odmowa").
+function sprawdzenieCaddyProbne() {
+  if (scenariusz.caddySprawdzenie === "odmowa") return { ok: false, kod: "cel-niedozwolony", komunikat: "Na tym serwerze nie ma usługi Caddy." };
+  const blad = scenariusz.caddySprawdzenie === "blad" ? {
+    komunikat: "Plik /etc/caddy/witryny/aplikacja.caddy, wiersz 2: nieznana dyrektywa „reverse_proxyy”. Komunikat Caddy: /etc/caddy/witryny/aplikacja.caddy:2: unrecognized directive: reverse_proxyy",
+    opis: "nieznana dyrektywa „reverse_proxyy”", plik: "/etc/caddy/witryny/aplikacja.caddy", wiersz: 2, tekst_caddy: "/etc/caddy/witryny/aplikacja.caddy:2: unrecognized directive: reverse_proxyy",
+  } : null;
+  return { ok: true, poprawne: !blad, plik_ustawien: "/etc/caddy/Caddyfile", blad, jednostka: "danaco-caddy.service", dziala: true, sprawdzono: iso0(0) };
+}
+function stronaTerazProbna(cialo) {
+  const id = cialo.parametry && cialo.parametry.id;
+  if (scenariusz.stronaTeraz === "odmowa") return { ok: false, kod: "cel-niedozwolony", komunikat: `Serwer ${cialo.serwer} nie sprawdza tej strony ani usługi. Mogła zniknąć z konfiguracji; odśwież widok.` };
+  const blad = id === "https:e-kancelaria.app";
+  return {
+    ok: true, id, sprawdzajacy: cialo.serwer, droga: "zewnatrz", stan: blad ? "blad" : "ok",
+    powody: blad ? ["Serwer odmówił połączenia — usługa na tym porcie nie działa."] : [], kod: blad ? null : 200, czas_ms: blad ? null : 64, certyfikat_dni: blad ? null : 58,
+    certyfikat_do: blad ? null : iso0(-58 * 1440), dns_zgodny: true, dns_adresy: ["203.0.113.10"], sprawdzono: iso0(0), co_ile_s: 120,
+  };
+}
 function odczytZarzadzania(cialo) {
   switch (cialo && cialo.odczyt) {
+    case "caddy-sprawdzenie": return sprawdzenieCaddyProbne();
+    case "strona-sprawdzenie": return stronaTerazProbna(cialo);
     case "konta": return Object.assign({ ok: true }, kontaProbne());
     case "zapora": return Object.assign({ ok: true }, zaporaProbna());
     case "witryny": return Object.assign({ ok: true }, witrynyProbne());

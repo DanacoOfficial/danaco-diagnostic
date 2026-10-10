@@ -3,7 +3,9 @@
 Witryny czyta `caddy_odczyt` z plików `pliki_caddy` z ustawień (tych samych, z których `strony` ustala cele sprawdzania). Ważność
 certyfikatu bierze się z wyniku sprawdzania stron, gdy ten serwer już go ma; w pozostałych przypadkach (i na drugim serwerze, gdzie odczyt
 robi osobny proces) z handshake TLS z lokalną bramą (SNI witryny), czyli z certyfikatu, który Caddy faktycznie podaje klientom. Alarmy o
-certyfikatach zgłasza wyłącznie `strony`. Przeładowanie poprzedza `caddy validate` na koncie usługi Caddy, nie roota.
+certyfikatach zgłasza wyłącznie `strony`. Przeładowanie poprzedza `caddy validate` na koncie usługi Caddy, nie roota; to samo sprawdzenie
+bez przeładowania daje odczyt `caddy-sprawdzenie`. Domeny witryny i adres do otwarcia w przeglądarce służą stronie do przejść do
+monitoringu strony i odwiedzin domeny.
 """
 
 import ipaddress
@@ -34,6 +36,9 @@ DROGI_WYNIKOW_STRON = ("zewnatrz", "lokalnie")
 OID_NAZWA_POSPOLITA = b"\x55\x04\x03"
 OID_ORGANIZACJA = b"\x55\x04\x0a"
 WZOR_ADRESU_LOKALNEGO = re.compile(r"^(localhost|.*\.local)$")
+WZOR_DOMENY = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+$")
+PORTY_DOMYSLNE = {"http": "80", "https": "443"}
+CADDY_SPRAWDZENIE = "caddy-sprawdzenie"
 RODZAJE_CELU = (("reverse_proxy", "proxy"), ("file_server", "pliki"), ("respond", "odpowiedz"), ("redir", "przekierowanie"))
 
 
@@ -128,6 +133,23 @@ def _host_z_tls(adres: str) -> str | None:
     return None
 
 
+def _domena_i_adres(adres: str) -> tuple[str, str] | None:
+    """Nazwa domeny z adresu witryny i adres strony do otwarcia; None dla portów bez nazwy, IP, wildcardów, nazw lokalnych i symboli zastępczych."""
+    schemat_adresu, separator, reszta = adres.partition("://")
+    schemat = schemat_adresu.lower() if separator else "https"
+    if schemat not in PORTY_DOMYSLNE:
+        return None
+    host_port = (reszta if separator else adres).partition("/")[0]
+    host, _, port = host_port.lower().partition(":")
+    if not WZOR_DOMENY.match(host) or WZOR_ADRESU_LOKALNEGO.match(host) or (port and not port.isdigit()):
+        return None
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return host, f"{schemat}://{host}{':' + port if port and port != PORTY_DOMYSLNE[schemat] else ''}/"
+    return None
+
+
 def _znajdz_dyrektywe(dyrektywy: list[caddy_odczyt.Dyrektywa], nazwa: str) -> caddy_odczyt.Dyrektywa | None:
     for d in dyrektywy:
         if d.nazwa == nazwa:
@@ -163,9 +185,11 @@ def wczytaj_witryny(ustawienia: Ustawienia) -> list[dict[str, Any]]:
     for w in konfiguracja.witryny:
         rodzaj, cel = _cel_witryny(w, konfiguracja.fragmenty)
         hosty = sorted({h for a in w.adresy if (h := _host_z_tls(a))})
+        domeny = [d for a in w.adresy if (d := _domena_i_adres(a))]
         witryny.append({"adresy": w.adresy, "plik": Path(w.plik).name, "sciezka_pliku": w.plik if w.plik.startswith("/") else None,
                         "katalog": _katalog_plikow(w, konfiguracja.fragmenty) if rodzaj == "pliki" else None,
-                        "rodzaj": rodzaj, "cel": cel, "hosty_tls": hosty})
+                        "rodzaj": rodzaj, "cel": cel, "hosty_tls": hosty,
+                        "domeny": list(dict.fromkeys(d for d, _ in domeny)), "adres_strony": domeny[0][1] if domeny else None})
     return witryny
 
 
@@ -228,6 +252,16 @@ def _jednostka_caddy(k: Kontekst) -> dict[str, str]:
         if w.get("LoadState") == "loaded" and w.get("Id") in JEDNOSTKI_CADDY:
             return w
     raise BladAkcji("cel-niedozwolony", "Na tym serwerze nie ma usługi Caddy.")
+
+
+def sprawdz_ustawienia(k: Kontekst, parametry: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Odczyt `caddy-sprawdzenie`: `caddy validate` plików bramy bez przeładowania, z czytelnym opisem błędu (plik, wiersz, komunikat)."""
+    waliduj_cel(CADDY_SPRAWDZENIE, parametry)
+    w = _jednostka_caddy(k)
+    wynik = zarzadzanie_uslugami.walidacja_caddy(k, w)
+    if wynik is None:
+        raise BladAkcji("cel-niedozwolony", "Nie udało się rozpoznać programu Caddy i jego pliku ustawień w jednostce usługi, więc nie da się ich sprawdzić.")
+    return {**wynik, "jednostka": w["Id"], "dziala": w.get("ActiveState") == "active", "sprawdzono": iso(k.teraz_unix())}
 
 
 def _walidacja(k: Kontekst, w: dict[str, str]) -> None:
