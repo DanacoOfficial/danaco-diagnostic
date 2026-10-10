@@ -315,6 +315,24 @@ def _sprawdz_krytyczne(ryzyka: list[dict[str, Any]], tresc: bytes) -> None:
             eksplorator._sprawdz_krytyczny(ryzyko["rodzaj_pliku"], ryzyko["cel"], tresc)
 
 
+def _sprawdz_wynik_cofniecia(repo: git.Repozytorium, konfiguracja: Konfiguracja, sciezki: list[str]) -> None:
+    """Pliki po cofnięciu przechodzą tę samą kontrolę składni i sprawdzenie pliku krytycznego co przy zapisie; odmowa wycofuje cofnięcie."""
+    for sciezka in sciezki:
+        try:
+            odczyt = git.odczytaj_roboczy(repo, sciezka)
+        except BladPliku as blad:
+            if blad.kod in ("dowiazanie", "nie-plik", "za-duzy"):
+                continue
+            raise
+        if odczyt is None or not git.czy_tekst(odczyt.tresc):
+            continue
+        kontrola = kontrola_skladni.sprawdz(sciezka, odczyt.tresc)
+        if not kontrola["ok"]:
+            gdzie = f" (wiersz {kontrola['wiersz']})" if kontrola.get("wiersz") else ""
+            raise BladPliku("walidacja-nieudana", f"Po cofnięciu plik {sciezka} miałby błąd składni{gdzie}: {kontrola.get('komunikat', 'niepoprawna treść')}")
+        _sprawdz_krytyczne(ryzyka_miejsc(miejsca_wdrozenia(repo, sciezka, konfiguracja.serwer)), odczyt.tresc)
+
+
 def zapisz(konfiguracja: Konfiguracja, parametry: dict[str, Any], wejscie: BinaryIO, zasady: ZasadyKosza) -> dict[str, Any]:
     """Zapis nowej treści pliku i zatwierdzenie jej w git; parametry: `sciezka`, `komunikat`, `zmieniono_ns` (brak dla nowego pliku),
     `testy`, `wdroz`, `potwierdzam` (ścieżka pliku, gdy zapis wiąże się z ryzykiem), `pomin_kontrole` (wymaga `potwierdzam`)."""
@@ -390,6 +408,7 @@ def cofnij(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, A
                     wdrozenie_konfiguracji.wymagaj_liczby_obszarow(sum(1 for s in sciezki if wdrozenie_konfiguracji.katalog_pliku(s) == katalog))
             git.zastosuj_cofniecie(repo, skrot)
             try:
+                _sprawdz_wynik_cofniecia(repo, konfiguracja, sciezki)
                 if not git.indeks_ma_zmiany(repo):
                     raise BladPliku("brak-zmian", "Skutki tej rewizji są już cofnięte, więc nie ma czego zatwierdzać.")
                 wynik_testow = None

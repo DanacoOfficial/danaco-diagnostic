@@ -419,6 +419,24 @@ class TestCofania(PodstawaKonfiguracji):
         wynik = self.wykonaj("cofnij", {"rewizja": self.git("rev-parse", "HEAD"), "wdroz": True})
         self.assertEqual(wynik["wdrozenie"][0]["wyjscie"].strip(), "wdroz --wdroz --obszar rules/zwykly.conf")
 
+    def test_cofniecie_przywracajace_zepsuta_skladnie_albo_odrzucony_plik_krytyczny_jest_wycofywane(self) -> None:
+        dane = f"{KATALOG}/rules/dane.json"
+        self.zapisz_plik(dane, "{zepsute\n")
+        self.git("commit", "-q", "-am", "Zepsute")
+        self.zapisz_plik(dane, '{"a": 2}\n')
+        self.git("commit", "-q", "-am", "Naprawione")
+        przed = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.kod("cofnij", {"rewizja": przed}), "walidacja-nieudana")
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"), self.odczytaj(dane)), (przed, "", '{"a": 2}\n'))
+        sudoers = f"{KATALOG}/accounts/sudoers.d/admin"
+        self.zapisz_plik(sudoers, "admin ALL=(ALL) ALL\n")
+        self.git("commit", "-q", "-am", "Sudoers")
+        przed = self.git("rev-parse", "HEAD")
+        with mock.patch.object(eksplorator, "_sprawdz_krytyczny", side_effect=BladPliku("walidacja-nieudana", "visudo odrzucił zmianę")) as sprawdz:
+            self.assertEqual(self.kod("cofnij", {"rewizja": przed, "potwierdzam": przed}), "walidacja-nieudana")
+        sprawdz.assert_called_once_with("sudoers", "/etc/sudoers.d/admin", b"admin ALL=(ALL) NOPASSWD: ALL\n")
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"), self.odczytaj(sudoers)), (przed, "", "admin ALL=(ALL) ALL\n"))
+
     def test_cofniecie_z_wdrozeniem_odmawia_przy_zbyt_wielu_plikach_przed_zmiana(self) -> None:
         for numer in range(wdrozenie_konfiguracji.MAKS_OBSZAROW + 1):
             self.zapisz_plik(f"{KATALOG}/rules/wiele/{numer}.conf", "a\n")
