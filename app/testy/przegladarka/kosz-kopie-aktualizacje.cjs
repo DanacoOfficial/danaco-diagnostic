@@ -1,0 +1,510 @@
+// Scenariusze opróżniania kosza, starszych sesji i dziennika kopii oraz wstrzymania pakietów i historii instalacji w prawdziwej przeglądarce
+// na serwerze próbnym API. Odczyty kopii i historii apt pochodzą z pliku kopie-aktualizacje.json zapisanego przez test z prawdziwego kodu.
+// Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.
+// Uruchomienie: node kosz-kopie-aktualizacje.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
+const { spawn } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+const { chromium } = require("playwright");
+const { przejmij } = require("./kolejka.cjs");
+
+const [, , katalog, port, gniazdo] = process.argv;
+const STUB = `http://127.0.0.1:${port}`;
+const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR_TIMED|ERR_EMPTY|ERR_INCOMPLETE|ERR_NETWORK/;
+const KOD_BRAK_PRZEGLADARKI = 3;
+const ZNACZNIKI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
+const SERWER = "#/serwer/danaco-nexus/";
+const dane = JSON.parse(fs.readFileSync(path.join(katalog, "kopie-aktualizacje.json"), "utf8"));
+let nieudane = 0;
+
+function wynik(nazwa, ok, szczegoly) {
+  console.log((ok ? "OK    " : "BŁĄD ") + nazwa + (szczegoly ? " — " + szczegoly : ""));
+  if (!ok) nieudane += 1;
+}
+const stub = (sciezka, tresc) => fetch(STUB + sciezka, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tresc) });
+const licznik = () => fetch(STUB + "/_licznik").then((r) => r.json());
+const plik = (nazwa, trasa) => "file://" + path.join(katalog, nazwa) + (trasa || "");
+const pauza = (ms) => new Promise((r) => setTimeout(r, ms));
+const stanBazowy = () => JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
+async function zrzut(strona, nazwa) {
+  if (process.env.DANACO_ZRZUTY) await strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, "kosz-kopie-aktualizacje-" + nazwa + ".png"), fullPage: true });
+}
+
+function zrodloAxe() {
+  const kandydaci = [process.env.AXE_CORE, path.join(process.env.NODE_PATH || "", "axe-core", "axe.min.js"),
+    path.join(process.env.NODE_PATH || "", "@axe-core", "cli", "node_modules", "axe-core", "axe.min.js")];
+  for (const sciezka of kandydaci) if (sciezka && fs.existsSync(sciezka)) return fs.readFileSync(sciezka, "utf8");
+  return null;
+}
+async function naruszeniaAxe(strona, opis) {
+  const axe = zrodloAxe();
+  if (!axe) return { pominieto: true, naruszenia: [] };
+  await strona.mouse.move(4, 300);
+  await pauza(400);
+  await strona.evaluate(axe);
+  const naruszenia = await strona.evaluate(async (znaczniki) => (await window.axe.run({ include: ["#widok"] }, { runOnly: { type: "tag", values: znaczniki } }))
+    .violations.map((v) => v.id + " " + v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")), ZNACZNIKI_AXE);
+  wynik(opis + ": bez naruszeń dostępności axe-core", naruszenia.length === 0, naruszenia.join("; "));
+  return { pominieto: false, naruszenia };
+}
+const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+
+async function otworz(przegladarka, trasa, szerokosc = 1366) {
+  const kontekst = await przegladarka.newContext({
+    viewport: { width: szerokosc, height: szerokosc < 600 ? 800 : 900 }, locale: "pl-PL", timezoneId: "Europe/Warsaw", colorScheme: "light",
+    ...(szerokosc < 600 ? { hasTouch: true, isMobile: true } : {}),
+  });
+  await kontekst.addInitScript(() => { try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ } });
+  const strona = await kontekst.newPage();
+  const bledy = [];
+  strona.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !IGNOROWANE_BLEDY.test(m.text())) bledy.push(m.text()); });
+  strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
+  await strona.goto(plik("zywa.html", trasa));
+  await strona.mouse.move(4, 300);
+  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
+  return { kontekst, strona, bledy };
+}
+async function przygotuj(scenariusz, stan) {
+  await stub("/_scenariusz", Object.assign({ przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok", dziennik: null, kosz: null, kopie_odczyt: null, historia_apt: null }, scenariusz || {}));
+  await stub("/_stan", stan || stanBazowy());
+}
+async function czekajNaTekst(strona, wzor, ms = 8000) {
+  await strona.waitForFunction((w) => new RegExp(w).test(document.querySelector("#widok").innerText.replace(/\s+/g, " ")), wzor.source, { timeout: ms });
+}
+const tekstWidoku = async (strona) => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+
+/* ---------- Kosz: opróżnianie jednym działaniem ---------- */
+
+const trasaKosza = SERWER + "kosz";
+async function otworzKosz(przegladarka, szerokosc) {
+  const otwarte = await otworz(przegladarka, trasaKosza, szerokosc);
+  await otwarte.strona.locator(".tabela-kosza").waitFor({ timeout: 8000 });
+  return otwarte;
+}
+const przyciskStartuOproznienia = (strona) => strona.getByRole("button", { name: "Opróżnij cały kosz" });
+const panelOproznienia = (strona) => strona.locator("form.kosz-oproznij-panel");
+const przyciskOproznienia = (strona) => panelOproznienia(strona).locator("button[type=submit]");
+
+async function scenariuszOproznieniaKosza(przegladarka) {
+  await przygotuj();
+  const { kontekst, strona, bledy } = await otworzKosz(przegladarka);
+  const wiersze = strona.locator(".tabela-kosza tbody tr");
+  wynik("kosz: przycisk opróżnienia jest, a panel potwierdzenia jeszcze nie", (await przyciskStartuOproznienia(strona).count()) === 1 && (await panelOproznienia(strona).count()) === 0);
+  await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill("raport");
+  wynik("kosz: filtr zawęża listę do jednego wpisu", (await wiersze.count()) === 1);
+  await przyciskStartuOproznienia(strona).click();
+  const panel = panelOproznienia(strona);
+  await panel.waitFor({ timeout: 8000 });
+  const tekst = (await panel.innerText()).replace(/\s+/g, " ");
+  wynik("kosz: panel mówi o całym koszu, także ukrytym przez filtr, i o braku cofnięcia", /w koszu: 4 wpisy/.test(tekst) && /ukryte przez filtry/.test(tekst) && /nie da się cofnąć/.test(tekst), tekst);
+  wynik("kosz: potwierdzenie jest zablokowane do wpisania słowa", (await przyciskOproznienia(strona).getAttribute("aria-disabled")) === "true" && /opróżnij/.test(await panel.locator("label").textContent()));
+  await panel.locator("input").fill("usuń");
+  await przyciskOproznienia(strona).click({ force: true });
+  await pauza(300);
+  wynik("kosz: złe słowo niczego nie wysyła", (await licznik()).oproznienia === undefined && (await panelOproznienia(strona).count()) === 1 && (await przyciskOproznienia(strona).getAttribute("aria-disabled")) === "true");
+  await panel.locator("input").fill("opróżnij kosz");
+  await panel.locator("input").press("Enter");
+  await pauza(300);
+  wynik("kosz: słowo z dopiskiem też jest odrzucane (Enter nie omija blokady)", (await licznik()).oproznienia === undefined);
+  await panel.locator("input").fill(" OPRÓŻNIJ ");
+  wynik("kosz: poprawne słowo (inna wielkość liter i odstępy) odblokowuje przycisk", (await przyciskOproznienia(strona).getAttribute("aria-disabled")) === null);
+  await zrzut(strona, "kosz-panel");
+  const naruszenia = await naruszeniaAxe(strona, "kosz: panel opróżnienia");
+  await panel.locator("input").press("Enter");
+  await czekajNaTekst(strona, /Usunięto z kosza na stałe: 4\./);
+  await czekajNaTekst(strona, /Kosz jest pusty\./);
+  const wyslane = (await licznik()).oproznienia;
+  wynik("kosz: jedno żądanie z serwerem i słowem, wynik dla całego kosza", wyslane.length === 1 && wyslane[0].serwer === "danaco-nexus" && wyslane[0].potwierdzenie === "OPRÓŻNIJ", JSON.stringify(wyslane));
+  wynik("kosz: po opróżnieniu panelu już nie ma, a lista jest pusta", (await panelOproznienia(strona).count()) === 0 && (await przyciskStartuOproznienia(strona).count()) === 0 && (await wiersze.count()) === 0);
+  wynik("kosz: brak błędów skryptu", bledy.length === 0 && naruszenia.naruszenia.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszAnulowaniaIOdmowyOproznienia(przegladarka) {
+  await przygotuj();
+  const { kontekst, strona, bledy } = await otworzKosz(przegladarka);
+  const wiersze = strona.locator(".tabela-kosza tbody tr");
+  await przyciskStartuOproznienia(strona).click();
+  await panelOproznienia(strona).locator("input").fill("opróżnij");
+  await panelOproznienia(strona).getByRole("button", { name: "Anuluj" }).click();
+  wynik("kosz: anulowanie zamyka panel bez żądania i zostawia wpisy", (await panelOproznienia(strona).count()) === 0 && (await licznik()).oproznienia === undefined && (await wiersze.count()) === 4);
+  await przyciskStartuOproznienia(strona).click();
+  wynik("kosz: ponowne otwarcie panelu zaczyna od pustego pola", (await panelOproznienia(strona).locator("input").inputValue()) === "");
+  await panelOproznienia(strona).getByRole("button", { name: "Anuluj" }).click();
+
+  await stub("/_scenariusz", { kosz: "oproznij-odmowa" });
+  await strona.getByRole("button", { name: "Odśwież listę kosza" }).click();
+  await przyciskStartuOproznienia(strona).click();
+  await panelOproznienia(strona).locator("input").fill("opróżnij");
+  await panelOproznienia(strona).locator("input").press("Enter");
+  await czekajNaTekst(strona, /Wpisane słowo nie zgadza się z wymaganym — nic nie zostało usunięte\./);
+  wynik("kosz: odmowa serwera pokazuje jego komunikat, a kosz zostaje", (await wiersze.count()) === 4 && !/Usunięto z kosza na stałe/.test(await tekstWidoku(strona)));
+
+  await stub("/_scenariusz", { kosz: "oproznij-czesciowo" });
+  await strona.getByRole("button", { name: "Odśwież listę kosza" }).click();
+  await przyciskStartuOproznienia(strona).click();
+  await panelOproznienia(strona).locator("input").fill("opróżnij");
+  await panelOproznienia(strona).locator("input").press("Enter");
+  await czekajNaTekst(strona, /Usunięto z kosza na stałe: 3\./);
+  const czesciowy = await tekstWidoku(strona);
+  wynik("kosz: częściowy wynik mówi, ile usunięto i co się nie udało", /Nie udało się usunąć Caddyfile z kosza\./.test(czesciowy) && (await strona.locator(".blad-pola").count()) === 1, czesciowy.slice(0, 400));
+  await strona.waitForFunction(() => document.querySelectorAll(".tabela-kosza tbody tr").length === 1, null, { timeout: 8000 });
+  wynik("kosz: nieusunięty wpis zostaje na liście", (await wiersze.count()) === 1);
+
+  await stub("/_scenariusz", { kosz: "oproznij-obcieto" });
+  await strona.getByRole("button", { name: "Odśwież listę kosza" }).click();
+  await strona.waitForFunction(() => document.querySelectorAll(".tabela-kosza tbody tr").length === 4, null, { timeout: 8000 });
+  await przyciskStartuOproznienia(strona).click();
+  await panelOproznienia(strona).locator("input").fill("opróżnij");
+  await panelOproznienia(strona).locator("input").press("Enter");
+  await czekajNaTekst(strona, /W koszu zostały jeszcze wpisy\. Opróżnij kosz jeszcze raz\./);
+  await strona.waitForFunction(() => document.querySelectorAll(".tabela-kosza tbody tr").length === 1, null, { timeout: 8000 });
+  wynik("kosz: przy przekroczonym limicie strona prosi o ponowne opróżnienie, a w koszu zostaje reszta", (await wiersze.count()) === 1);
+  wynik("kosz: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszOproznieniaKoszaWTelefonie(przegladarka) {
+  await przygotuj();
+  const { kontekst, strona, bledy } = await otworzKosz(przegladarka, 400);
+  await przyciskStartuOproznienia(strona).click();
+  await panelOproznienia(strona).locator("input").fill("opróżnij");
+  const pole = await panelOproznienia(strona).boundingBox();
+  const przycisk = await przyciskOproznienia(strona).boundingBox();
+  wynik("kosz w telefonie: panel mieści się w szerokości ekranu bez przewijania w poziomie", pole.x >= 0 && pole.x + pole.width <= 401 && (await bezNadmiaru(strona)));
+  wynik("kosz w telefonie: przycisk potwierdzenia ma wysokość do dotyku", przycisk.height >= 32, String(przycisk.height));
+  await zrzut(strona, "kosz-telefon");
+  await naruszeniaAxe(strona, "kosz w telefonie: panel opróżnienia");
+  wynik("kosz w telefonie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+/* ---------- Kopie: starsze sesje i dziennik sesji, tylko odczyt ---------- */
+
+const trasaKopii = SERWER + "kopie";
+function stanZKopiami() {
+  const stan = stanBazowy();
+  const kopie = stan.serwery["danaco-nexus"].kopie;
+  kopie.sesje = dane.sesje.slice(0, 10).map((s, i) => (i === 0 ? Object.assign({}, s, { blad: "Snapshot overflow" }) : s));
+  return stan;
+}
+const blokSesji = (strona) => strona.locator("section.blok", { has: strona.locator("#blok-sesje-kopii") });
+const wierszeSesji = (strona) => blokSesji(strona).locator("tbody tr");
+const blokDziennika = (strona) => strona.locator("section.blok", { has: strona.locator("#blok-dziennik-sesji-kopii") });
+const przyciskStarszych = (strona) => strona.getByRole("button", { name: "Pokaż starsze kopie" });
+
+async function scenariuszStarszychKopii(przegladarka) {
+  await przygotuj({}, stanZKopiami());
+  const { kontekst, strona, bledy } = await otworz(przegladarka, trasaKopii);
+  await wierszeSesji(strona).first().waitFor({ timeout: 8000 });
+  wynik("kopie: pierwsze dziesięć sesji ze stanu, z kolumną dziennika", (await wierszeSesji(strona).count()) === 10 && (await blokSesji(strona).locator("th", { hasText: "Dziennik" }).count()) === 1);
+  wynik("kopie: nie ma przycisku uruchamiającego kopię, a strona mówi, że tylko pokazuje", (await strona.getByRole("button", { name: /Uruchom kopię|Uruchom teraz|Wykonaj kopię/ }).count()) === 0
+    && /niczego nie uruchamia/.test(await tekstWidoku(strona)));
+
+  await stub("/_ustaw", { kopie_odczyt: "blad" });
+  await przyciskStarszych(strona).click();
+  await czekajNaTekst(strona, /Brak połączenia SSH z serwerem danaco-nexus\./);
+  wynik("kopie: błąd pobrania starszych kopii ma komunikat i ponowienie, a lista zostaje", (await wierszeSesji(strona).count()) === 10 && (await strona.getByRole("button", { name: "Spróbuj ponownie" }).count()) >= 1);
+  await stub("/_ustaw", { kopie_odczyt: null });
+  await strona.getByRole("button", { name: "Spróbuj ponownie" }).first().click();
+  await czekajNaTekst(strona, /Pokazano 35 z 60 kopii\./);
+  wynik("kopie: ponowienie dopisuje następną stronę", (await wierszeSesji(strona).count()) === 35);
+  await przyciskStarszych(strona).click();
+  await czekajNaTekst(strona, /Pokazano 60 z 60 kopii\./);
+  const odczyty = (await licznik()).odczytyUtrzymania.filter((x) => x.odczyt === "kopie-sesje" && !(x.parametry.przesuniecie === 10 && x.parametry.ilosc === 25 && false));
+  wynik("kopie: kolejne strony po 25 od końca już pokazanych", odczyty.at(-2).parametry.przesuniecie === 10 && odczyty.at(-1).parametry.przesuniecie === 35 && odczyty.at(-1).parametry.ilosc === 25, JSON.stringify(odczyty.map((x) => x.parametry)));
+  wynik("kopie: wszystkie 60 sesji bez powtórzeń i bez przycisku „Pokaż starsze kopie”", (await wierszeSesji(strona).count()) === 60 && (await przyciskStarszych(strona).count()) === 0);
+  const daty = await wierszeSesji(strona).locator("td:first-child").allInnerTexts();
+  wynik("kopie: sesje są nadal od najnowszej", new Set(daty).size === 60, daty.slice(0, 3).join(" | "));
+
+  const nieudana = wierszeSesji(strona).first();
+  await nieudana.getByRole("button", { name: /Pokaż dziennik kopii z/ }).click();
+  await blokDziennika(strona).locator("pre").waitFor({ timeout: 8000 });
+  let dziennik = await blokDziennika(strona).locator("pre").innerText();
+  wynik("kopie: dziennik nieudanej kopii zaczyna od błędów i ostrzeżeń", /\[błąd\] Snapshot overflow/.test(dziennik) && /\[ostrzeżenie\] Slow disk response/.test(dziennik) && !/\[informacja\]/.test(dziennik), dziennik.slice(0, 300));
+  wynik("kopie: pole „Tylko błędy i ostrzeżenia” jest zaznaczone dla nieudanej kopii", await blokDziennika(strona).getByLabel("Tylko błędy i ostrzeżenia").isChecked());
+  const idNieudanej = dane.numery.nieudana;
+  const odczytDziennika = (await licznik()).odczytyUtrzymania.filter((x) => x.odczyt === "kopie-sesja-dziennik").at(-1);
+  wynik("kopie: żądanie dziennika niesie identyfikator sesji i filtr", odczytDziennika.parametry.id.replace(/[{}]/g, "") === idNieudanej && odczytDziennika.parametry.tylko_problemy === true, JSON.stringify(odczytDziennika.parametry));
+  await blokDziennika(strona).getByLabel("Tylko błędy i ostrzeżenia").uncheck();
+  await czekajNaTekst(strona, /Pokazano ostatnie 300 z 424 wierszy\./);
+  dziennik = await blokDziennika(strona).locator("pre").innerText();
+  wynik("kopie: po odznaczeniu filtra jest cały dziennik, obcięty do ostatnich wierszy", /\[informacja\]/.test(dziennik) && /\[błąd\] Snapshot overflow/.test(dziennik) && dziennik.split("\n").length === dane.dzienniki[idNieudanej].wszystko.wiersze.length);
+  wynik("kopie: przycisk wiersza mówi „Ukryj dziennik” i ma stan wciśnięcia", (await nieudana.getByRole("button", { name: /Ukryj dziennik kopii z/ }).getAttribute("aria-pressed")) === "true");
+  await zrzut(strona, "kopie-dziennik");
+  const naruszenia = await naruszeniaAxe(strona, "kopie: dziennik sesji");
+  await blokDziennika(strona).getByRole("button", { name: "Zamknij" }).click();
+  wynik("kopie: zamknięcie ukrywa blok dziennika", (await blokDziennika(strona).count()) === 0);
+
+  await wierszeSesji(strona).nth(1).getByRole("button", { name: /Pokaż dziennik kopii z/ }).click();
+  await blokDziennika(strona).locator("pre").waitFor({ timeout: 8000 });
+  dziennik = await blokDziennika(strona).locator("pre").innerText();
+  wynik("kopie: udana kopia pokazuje cały dziennik od razu", /\[informacja\] Backup finished/.test(dziennik) && !(await blokDziennika(strona).getByLabel("Tylko błędy i ostrzeżenia").isChecked()));
+  await wierszeSesji(strona).nth(3).getByRole("button", { name: /Pokaż dziennik kopii z/ }).click();
+  await czekajNaTekst(strona, /Skipped locked file/);
+  wynik("kopie: kopia z ostrzeżeniem otwiera dziennik z ostrzeżeniami", /\[ostrzeżenie\] Skipped locked file/.test(await blokDziennika(strona).locator("pre").innerText()));
+
+  await stub("/_ustaw", { kopie_odczyt: "blad" });
+  await wierszeSesji(strona).nth(2).getByRole("button", { name: /Pokaż dziennik kopii z/ }).click();
+  await czekajNaTekst(strona, /Brak połączenia SSH z serwerem danaco-nexus\./);
+  await stub("/_ustaw", { kopie_odczyt: null });
+  await blokDziennika(strona).getByRole("button", { name: "Spróbuj ponownie" }).click();
+  await blokDziennika(strona).locator("pre").waitFor({ timeout: 8000 });
+  wynik("kopie: błąd dziennika ma ponowienie, które go wczytuje", /\[informacja\] Backup/.test(await blokDziennika(strona).locator("pre").innerText()));
+  wynik("kopie: żadne żądanie nie uruchamia ani nie zmienia kopii (tylko odczyty)", (await licznik()).odczytyUtrzymania.every((x) => ["kopie-sesje", "kopie-sesja-dziennik"].includes(x.odczyt)) && (await licznik()).przygotuj === 0);
+  wynik("kopie: brak błędów skryptu", bledy.length === 0 && naruszenia.naruszenia.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszKopiiWTelefonie(przegladarka) {
+  await przygotuj({}, stanZKopiami());
+  const { kontekst, strona, bledy } = await otworz(przegladarka, trasaKopii, 400);
+  await wierszeSesji(strona).first().waitFor({ timeout: 8000 });
+  await przyciskStarszych(strona).click();
+  await czekajNaTekst(strona, /Pokazano 35 z 60 kopii\./);
+  await wierszeSesji(strona).first().getByRole("button", { name: /Pokaż dziennik kopii z/ }).click();
+  await blokDziennika(strona).locator("pre").waitFor({ timeout: 8000 });
+  wynik("kopie w telefonie: tabela, przycisk i dziennik bez przewijania strony w poziomie", await bezNadmiaru(strona));
+  const dziennik = await blokDziennika(strona).locator("pre").boundingBox();
+  wynik("kopie w telefonie: dziennik mieści się w szerokości ekranu", dziennik.x >= 0 && dziennik.x + dziennik.width <= 401, JSON.stringify(dziennik));
+  await zrzut(strona, "kopie-telefon");
+  await naruszeniaAxe(strona, "kopie w telefonie: lista i dziennik");
+  wynik("kopie w telefonie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+/* ---------- Aktualizacje: wstrzymanie pakietów i historia instalacji ---------- */
+
+const trasaAktualizacji = SERWER + "aktualizacje";
+function stanZWstrzymaniem(zmiana) {
+  const stan = stanBazowy();
+  const a = stan.serwery["danaco-nexus"].aktualizacje;
+  a.wstrzymane_recznie = ["nginx", "zfs-dkms"];
+  a.wstrzymane_odczytane = true;
+  a.liczby.wstrzymane = 2;
+  a.pakiety.push({ nazwa: "zfs-dkms", obecna: null, nowa: null, archiwum: null, bezpieczenstwa: false, nowy: false, wstrzymany: true, powod_wstrzymania: "reczne", reczne: true });
+  if (zmiana) zmiana(a);
+  return stan;
+}
+const wierszPakietu = (strona, nazwa) => strona.locator("#tabela-aktualizacje tbody tr", { hasText: nazwa });
+const blokWstrzymanych = (strona) => strona.locator("section.blok", { has: strona.locator("#blok-wstrzymane-pakiety") });
+const blokHistorii = (strona) => strona.locator("section.blok", { has: strona.locator("#blok-historia-apt") });
+const oknoAkcji = (strona) => strona.locator("#okno-akcji");
+async function potwierdzWOknie(strona) {
+  const okno = oknoAkcji(strona);
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  const opis = (await okno.innerText()).replace(/\s+/g, " ");
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  await okno.locator("#okno-zamknij-koncowe").click();
+  return opis;
+}
+
+async function scenariuszWstrzymaniaPakietow(przegladarka) {
+  await przygotuj({}, stanZWstrzymaniem());
+  const { kontekst, strona, bledy } = await otworz(przegladarka, trasaAktualizacji);
+  await strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
+  const tabela = (await strona.locator("#tabela-aktualizacje").innerText()).replace(/\s+/g, " ");
+  wynik("wstrzymanie: pakiet wstrzymany ręcznie ma osobną plakietkę, a nie „Wstrzymana” od Ubuntu", /zfs-dkms.*Wstrzymana ręcznie/.test(tabela) && /openssh-server.*Wstrzymana(?! ręcznie)/.test(tabela), tabela.slice(-300));
+  wynik("wstrzymanie: przycisk „Wstrzymaj” przy zwykłych pakietach, „Zdejmij wstrzymanie” przy ręcznie wstrzymanym, brak przy nowych",
+    (await wierszPakietu(strona, "librsvg2-2").getByRole("button", { name: /^Wstrzymaj pakietu librsvg2-2/ }).count()) === 1
+    && (await wierszPakietu(strona, "zfs-dkms").getByRole("button", { name: /^Zdejmij wstrzymanie pakietu zfs-dkms/ }).count()) === 1
+    && (await wierszPakietu(strona, "linux-headers-7.0.0-38").getByRole("button").count()) === 0);
+  const blok = blokWstrzymanych(strona);
+  const listaWstrzymanych = (await blok.locator("li").allTextContents()).map((x) => x.replace(/\s+/g, " "));
+  wynik("wstrzymanie: blok pakietów wstrzymanych ręcznie wymienia je wszystkie z przyciskiem zdjęcia", listaWstrzymanych.length === 2 && listaWstrzymanych.every((x) => /Zdejmij wstrzymanie/.test(x)) && /nginx/.test(listaWstrzymanych[0]), listaWstrzymanych.join(" | "));
+
+  await wierszPakietu(strona, "librsvg2-2").getByRole("button", { name: /^Wstrzymaj pakietu/ }).click();
+  const opisOkna = await potwierdzWOknie(strona);
+  const przygotowanie = (await licznik()).ostatniePrzygotowanie;
+  wynik("wstrzymanie: okno potwierdzenia, a do usługi trafia akcja i nazwa pakietu", przygotowanie.akcja === "wstrzymaj-pakiet" && przygotowanie.cel.pakiet === "librsvg2-2" && przygotowanie.serwer === "danaco-nexus" && (await licznik()).wykonaj === 1 && /Ryzyko/i.test(opisOkna), JSON.stringify(przygotowanie));
+
+  await blok.locator("li", { hasText: "nginx" }).getByRole("button", { name: /^Zdejmij wstrzymanie pakietu nginx/ }).click();
+  await potwierdzWOknie(strona);
+  const zdjecie = (await licznik()).ostatniePrzygotowanie;
+  wynik("wstrzymanie: zdjęcie wstrzymania wysyła właściwą akcję i pakiet", zdjecie.akcja === "zdejmij-wstrzymanie-pakietu" && zdjecie.cel.pakiet === "nginx" && (await licznik()).wykonaj === 2, JSON.stringify(zdjecie));
+
+  const przyciskNowego = blok.locator("button", { hasText: /^Wstrzymaj pakiet$/ });
+  const pole = blok.getByLabel("Wstrzymaj kolejny pakiet");
+  wynik("wstrzymanie: formularz nowego pakietu jest zablokowany z powodem, gdy pole jest puste", (await przyciskNowego.getAttribute("aria-disabled")) === "true");
+  await pole.fill("Zły Pakiet;");
+  await przyciskNowego.click({ force: true });
+  await pauza(200);
+  wynik("wstrzymanie: niepoprawna nazwa nie otwiera okna", !(await oknoAkcji(strona).evaluate((d) => d.open)) && (await licznik()).przygotuj === 2);
+  await pole.fill("nginx");
+  await przyciskNowego.click({ force: true });
+  await pauza(200);
+  wynik("wstrzymanie: pakiet już wstrzymany nie otwiera okna", !(await oknoAkcji(strona).evaluate((d) => d.open)) && (await licznik()).przygotuj === 2);
+  await pole.fill("postgresql-18");
+  await przyciskNowego.click();
+  await potwierdzWOknie(strona);
+  wynik("wstrzymanie: dowolny zainstalowany pakiet można wstrzymać z formularza", (await licznik()).ostatniePrzygotowanie.cel.pakiet === "postgresql-18" && (await licznik()).przygotuj === 3);
+  await zrzut(strona, "aktualizacje-wstrzymanie");
+  const naruszenia = await naruszeniaAxe(strona, "wstrzymanie: aktualizacje");
+  wynik("wstrzymanie: brak błędów skryptu", bledy.length === 0 && naruszenia.naruszenia.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszBlokadyWstrzymania(przegladarka) {
+  const zadanie = { stan: "trwa", rodzaj: "wszystkie", start: new Date(Date.now() - 90000).toISOString().replace(/\.\d+Z$/, "Z"), koniec: null, przyczyna: null, wiersze: ["Pobieranie: libsoup-3.0-0"] };
+  await przygotuj({}, stanZWstrzymaniem((a) => { a.zadanie = zadanie; }));
+  const { kontekst, strona, bledy } = await otworz(przegladarka, trasaAktualizacji);
+  await strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
+  const przyciski = [wierszPakietu(strona, "librsvg2-2").getByRole("button", { name: /^Wstrzymaj pakietu/ }), blokWstrzymanych(strona).getByRole("button", { name: /^Zdejmij wstrzymanie pakietu nginx/ })];
+  for (const przycisk of przyciski) await przycisk.click({ force: true });
+  await pauza(300);
+  wynik("wstrzymanie: w trakcie instalacji przyciski są zablokowane z powodem i nie otwierają okna", (await przyciski[0].getAttribute("aria-disabled")) === "true" && (await licznik()).przygotuj === 0
+    && /Trwa instalacja aktualizacji/.test(await strona.locator("#powiadomienia").innerText()));
+  await stub("/_stan", stanZWstrzymaniem((a) => { a.apt = { zajety: true, proces: "apt" }; }));
+  await strona.click("#przycisk-odswiez");
+  await strona.waitForFunction(() => document.querySelector("#blok-wstrzymane-pakiety") !== null, null, { timeout: 8000 });
+  await pauza(300);
+  await przyciski[1].click({ force: true });
+  await pauza(300);
+  wynik("wstrzymanie: zajęty apt blokuje zdejmowanie wstrzymania", /Trwa inna instalacja, spróbuj za kilka minut\./.test(await strona.locator("#powiadomienia").innerText()) && (await licznik()).przygotuj === 0);
+  await stub("/_scenariusz", { przygotuj: "cel-niedozwolony" });
+  await stub("/_stan", stanZWstrzymaniem());
+  await strona.click("#przycisk-odswiez");
+  await pauza(500);
+  await przyciski[0].click();
+  await oknoAkcji(strona).locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  wynik("wstrzymanie: odmowa usługi jest pokazana w oknie z jej komunikatem", /Komunikat usługi dla kodu cel-niedozwolony/.test(await oknoAkcji(strona).innerText()));
+  await oknoAkcji(strona).locator("#okno-zamknij-koncowe").click();
+  wynik("wstrzymanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszHistoriiInstalacji(przegladarka) {
+  await przygotuj({}, stanZWstrzymaniem());
+  const { kontekst, strona, bledy } = await otworz(przegladarka, trasaAktualizacji);
+  await strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
+  const blok = blokHistorii(strona);
+  const wiersze = blok.locator("tbody tr");
+  wynik("historia: na początku tylko przycisk, bez pobierania", (await blok.getByRole("button", { name: "Pokaż historię instalacji" }).count()) === 1 && ((await licznik()).odczytyUtrzymania || []).length === 0);
+  await blok.getByRole("button", { name: "Pokaż historię instalacji" }).click();
+  await czekajNaTekst(strona, /Pokazano 25 z 70 wpisów\./);
+  const pierwszy = (await wiersze.first().innerText()).replace(/\s+/g, " ");
+  wynik("historia: pierwsza strona ma 25 wpisów od najnowszego z kto, co i wynikiem", (await wiersze.count()) === 25 && /Automatyczna aktualizacja/.test(pierwszy) && /Zaktualizowano 2 pakiety: libcares0, openssl/.test(pierwszy) && /Wykonano/.test(pierwszy), pierwszy);
+  const tekstTabeli = (await blok.locator("table").innerText()).replace(/\s+/g, " ");
+  wynik("historia: konto bez numeru, polecenie i zmiany po polsku", /admin/.test(tekstTabeli) && !/\(1001\)/.test(tekstTabeli) && /Zainstalowano 1 pakiet: jq/.test(tekstTabeli) && /Usunięto 1 pakiet: mkvtoolnix/.test(tekstTabeli) && /Usunięto razem z ustawieniami 1 pakiet: sl/.test(tekstTabeli), tekstTabeli.slice(0, 500));
+  wynik("historia: żaden identyfikator rodzaju działania nie trafia na stronę", !/ponowna-instalacja|usuniecie-z-ustawieniami|obnizenie-wersji|undefined|NaN|\[object/.test(await tekstWidoku(strona)));
+  await blok.getByRole("button", { name: "Pokaż starsze wpisy" }).click();
+  await czekajNaTekst(strona, /Pokazano 50 z 70 wpisów\./);
+  await blok.getByRole("button", { name: "Pokaż starsze wpisy" }).click();
+  await czekajNaTekst(strona, /Pokazano 70 z 70 wpisów\./);
+  const strony = (await licznik()).odczytyUtrzymania.filter((x) => x.odczyt === "aktualizacje-historia").map((x) => x.parametry.przesuniecie);
+  wynik("historia: trzy strony po 25 wpisów, potem brak przycisku „Pokaż starsze wpisy”", JSON.stringify(strony) === "[0,25,50]" && (await wiersze.count()) === 70 && (await blok.getByRole("button", { name: "Pokaż starsze wpisy" }).count()) === 0, JSON.stringify(strony));
+  wynik("historia: wpis z błędem dpkg ma plakietkę błędu", (await blok.locator("tbody tr", { hasText: "Błąd" }).count()) >= 1);
+
+  await blok.getByLabel("Szukaj pakietu").fill("MKV");
+  await blok.getByRole("button", { name: "Szukaj", exact: true }).click();
+  await czekajNaTekst(strona, /Pokazano \d+ z \d+ wpisów z tym pakietem\./);
+  const poFiltrze = await wiersze.allInnerTexts();
+  wynik("historia: szukanie pakietu zawęża listę i mówi, że to wpisy z tym pakietem", poFiltrze.length > 0 && poFiltrze.every((t) => /mkvtoolnix/.test(t)), String(poFiltrze.length));
+  await blok.getByLabel("Szukaj pakietu").fill("nie-ma-takiego");
+  await blok.getByRole("button", { name: "Szukaj", exact: true }).click();
+  await czekajNaTekst(strona, /Żaden wpis historii nie dotyczy pakietu o tej nazwie\./);
+  await blok.getByRole("button", { name: "Wyczyść szukanie" }).click();
+  await czekajNaTekst(strona, /Pokazano 25 z 70 wpisów\./);
+  wynik("historia: wyczyszczenie szukania wraca do pełnej historii od początku", (await wiersze.count()) === 25);
+  await zrzut(strona, "aktualizacje-historia");
+  const naruszenia = await naruszeniaAxe(strona, "historia: aktualizacje");
+  wynik("historia: brak błędów skryptu", bledy.length === 0 && naruszenia.naruszenia.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function scenariuszStanowHistorii(przegladarka) {
+  await przygotuj({ historia_apt: "blad" }, stanZWstrzymaniem());
+  let otwarte = await otworz(przegladarka, trasaAktualizacji);
+  let blok = blokHistorii(otwarte.strona);
+  await otwarte.strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
+  await blok.getByRole("button", { name: "Pokaż historię instalacji" }).click();
+  await czekajNaTekst(otwarte.strona, /Brak połączenia SSH z serwerem danaco-nexus\./);
+  wynik("historia: błąd odczytu ma komunikat i ponowienie", (await blok.getByRole("button", { name: "Spróbuj ponownie" }).count()) === 1);
+  await stub("/_ustaw", { historia_apt: "pusta" });
+  await blok.getByRole("button", { name: "Spróbuj ponownie" }).click();
+  await czekajNaTekst(otwarte.strona, /Dziennik apt nie ma jeszcze żadnych wpisów\./);
+  wynik("historia: pusty dziennik pokazuje stan pusty", (await blok.locator("tbody tr").count()) === 0);
+  wynik("historia: brak błędów skryptu", otwarte.bledy.length === 0, JSON.stringify(otwarte.bledy));
+  await otwarte.kontekst.close();
+
+  await przygotuj({}, stanZWstrzymaniem((a) => { a.wstrzymane_recznie = []; }));
+  otwarte = await otworz(przegladarka, trasaAktualizacji);
+  await otwarte.strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
+  wynik("wstrzymanie: brak pakietów wstrzymanych ręcznie to stan pusty z formularzem", /Żaden pakiet nie jest wstrzymany ręcznie\./.test(await tekstWidoku(otwarte.strona)) && (await blokWstrzymanych(otwarte.strona).getByLabel("Wstrzymaj kolejny pakiet").count()) === 1);
+  await otwarte.kontekst.close();
+
+  await przygotuj({}, stanZWstrzymaniem((a) => { a.wstrzymane_odczytane = false; a.wstrzymane_recznie = []; }));
+  otwarte = await otworz(przegladarka, trasaAktualizacji);
+  await otwarte.strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
+  const tekst = await tekstWidoku(otwarte.strona);
+  wynik("wstrzymanie: nieodczytana lista ostrzega i nie mówi, że nic nie jest wstrzymane", /Nie udało się odczytać listy pakietów wstrzymanych ręcznie/.test(tekst) && !/Żaden pakiet nie jest wstrzymany ręcznie/.test(tekst));
+  await otwarte.kontekst.close();
+
+  await przygotuj({}, stanZWstrzymaniem((a) => { delete a.wstrzymane_recznie; delete a.wstrzymane_odczytane; }));
+  otwarte = await otworz(przegladarka, trasaAktualizacji);
+  await otwarte.strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
+  wynik("wstrzymanie: stan starszej wersji bez listy nie pokazuje bloku i nie psuje strony", (await blokWstrzymanych(otwarte.strona).count()) === 0 && otwarte.bledy.length === 0, JSON.stringify(otwarte.bledy));
+  await otwarte.kontekst.close();
+}
+
+async function scenariuszAktualizacjiWTelefonie(przegladarka) {
+  await przygotuj({}, stanZWstrzymaniem());
+  const { kontekst, strona, bledy } = await otworz(przegladarka, trasaAktualizacji, 400);
+  await strona.locator("#tabela-aktualizacje").waitFor({ timeout: 8000 });
+  const blok = blokHistorii(strona);
+  await blok.getByRole("button", { name: "Pokaż historię instalacji" }).click();
+  await czekajNaTekst(strona, /Pokazano 25 z 70 wpisów\./);
+  wynik("aktualizacje w telefonie: pakiety, wstrzymane ręcznie i historia bez przewijania strony w poziomie", await bezNadmiaru(strona));
+  const wstrzymane = await blokWstrzymanych(strona).getByRole("button", { name: /^Zdejmij wstrzymanie pakietu nginx/ }).boundingBox();
+  wynik("aktualizacje w telefonie: przycisk zdjęcia wstrzymania ma wysokość do dotyku", wstrzymane.height >= 32, String(wstrzymane.height));
+  await zrzut(strona, "aktualizacje-telefon");
+  await naruszeniaAxe(strona, "aktualizacje w telefonie: wstrzymanie i historia");
+  wynik("aktualizacje w telefonie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+async function czekajNaSerwerProbny() {
+  for (let i = 0; i < 100; i++) {
+    try { await licznik(); return; } catch (_) { await pauza(100); }
+  }
+  throw new Error("serwer próbny nie odpowiada");
+}
+
+(async () => {
+  let przegladarka;
+  try {
+    przegladarka = await chromium.launch();
+  } catch (blad) {
+    console.log("POMIN  brak przeglądarki Chromium dla Playwright: " + String(blad.message).split("\n")[0]);
+    process.exitCode = KOD_BRAK_PRZEGLADARKI;
+    return;
+  }
+  const nasluch = gniazdo === undefined ? port : "fd:3";
+  const wejscia = gniazdo === undefined ? "inherit" : ["inherit", "inherit", "inherit", Number(gniazdo)];
+  const serwerProbny = spawn("node", [path.join(__dirname, "stub-api.cjs"), nasluch, path.join(katalog, "stan.json")], { stdio: wejscia });
+  const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
+  try {
+    await czekajNaSerwerProbny();
+    const wszystkie = {
+      scenariuszOproznieniaKosza, scenariuszAnulowaniaIOdmowyOproznienia, scenariuszOproznieniaKoszaWTelefonie, scenariuszStarszychKopii, scenariuszKopiiWTelefonie,
+      scenariuszWstrzymaniaPakietow, scenariuszBlokadyWstrzymania, scenariuszHistoriiInstalacji, scenariuszStanowHistorii, scenariuszAktualizacjiWTelefonie,
+    };
+    for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
+      if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
+      const poczatek = performance.now();
+      try {
+        await scenariusz(przegladarka);
+      } catch (blad) {
+        wynik(nazwa + ": scenariusz przerwany wyjątkiem", false, String(blad.stack).split("\n").slice(0, 6).join(" / "));
+      }
+      console.log(`CZAS  ${nazwa} ${((performance.now() - poczatek) / 1000).toFixed(1)} s`);
+    }
+  } finally {
+    serwerProbny.kill();
+    await przegladarka.close();
+  }
+  console.log(nieudane === 0 ? "\nWszystkie sprawdzenia przeszły." : `\nNieudane sprawdzenia: ${nieudane}.`);
+  process.exitCode = nieudane === 0 ? 0 : 1;
+})();

@@ -208,7 +208,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     polecenia.add_parser("sprawdz", help="samokontrola instalacji")
     pliki = polecenia.add_parser("pliki", help="operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout)")
     pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij", "szukaj",
-                                       "kosz-lista", "kosz-rozmiar", "kosz-przywroc", "kosz-usun", *uprawnienia.OPERACJE, *wlasciwosci.OPERACJE, *punkty_kopii.OPERACJE,
+                                       "kosz-lista", "kosz-rozmiar", "kosz-przywroc", "kosz-usun", "kosz-oproznij", *uprawnienia.OPERACJE, *wlasciwosci.OPERACJE, *punkty_kopii.OPERACJE,
                                        katalog_terminala.OPERACJA))
     pliki.add_argument("parametry", choices=("-",), help="myślnik: parametry operacji (obiekt JSON) są pierwszym wierszem standardowego wejścia")
     poczta = polecenia.add_parser("poczta", help="operacja zarządzania pocztą na serwerze pocztowym (JSON z parametrami; wynik JSON na stdout)")

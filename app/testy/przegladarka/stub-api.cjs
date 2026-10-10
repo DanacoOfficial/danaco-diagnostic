@@ -9,6 +9,7 @@ const crypto = require("crypto");
 const asystentStub = require("./stub-asystent.cjs");
 const terminalStub = require("./stub-terminal.cjs");
 const sesjeStub = require("./stub-sesje.cjs");
+const utrzymanieStub = require("./stub-kosz-kopie-aktualizacje.cjs");
 
 const nasluch = process.argv[2];
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
@@ -942,6 +943,7 @@ http.createServer((zadanie, wynik) => {
     if (asystentStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (terminalStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik })) return;
     if (sesjeStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
+    if (utrzymanieStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (adresBezZapytania === "/api/strony/szczegoly") {
       licznik.szczegoly += 1;
       if (scenariusz.sesja === "wygasla") return odpowiedz(zadanie, wynik, 401, { ok: false, kod: "sesja-wygasla", komunikat: "Zaloguj się, żeby zobaczyć stan serwerów." });
@@ -1389,6 +1391,18 @@ http.createServer((zadanie, wynik) => {
           return { wpis: sciezka, status: "usunieto", zrodlo: wpis.zrodlo };
         });
         return odpowiedz(zadanie, wynik, 200, { ok: true, wyniki });
+      }
+      case "/api/kosz/oproznij": {
+        licznik.oproznienia = (licznik.oproznienia || []).concat([cialo]);
+        const slowo = String((cialo && cialo.potwierdzenie) || "").normalize("NFC").trim().toLocaleLowerCase("pl");
+        if (slowo !== "opróżnij" || scenariusz.kosz === "oproznij-odmowa") return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "potwierdzenie-niezgodne", komunikat: "Wpisane słowo nie zgadza się z wymaganym — nic nie zostało usunięte." });
+        const czesciowo = scenariusz.kosz === "oproznij-czesciowo";
+        const obcieto = scenariusz.kosz === "oproznij-obcieto";
+        const wyniki = (obcieto ? wpisyKosza.slice(0, -1) : wpisyKosza).map((w, i) => (czesciowo && i === 0
+          ? { wpis: w.sciezka, status: "blad", kod: "usuwanie-nieudane", komunikat: `Nie udało się usunąć ${w.nazwa} z kosza.` }
+          : { wpis: w.sciezka, status: "usunieto", zrodlo: w.zrodlo }));
+        wpisyKosza = czesciowo ? wpisyKosza.slice(0, 1) : (obcieto ? wpisyKosza.slice(-1) : []);
+        return odpowiedz(zadanie, wynik, 200, { ok: true, wyniki, obcieto });
       }
       case "/api/sesja/aktywnosc":
         licznik.aktywnosc += 1;

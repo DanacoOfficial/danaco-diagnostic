@@ -5,7 +5,7 @@ Wpis powstaje, gdy nakładka `rm` serwera przenosi plik do kosza pod ścieżką 
 `<punkt montowania>/.danaco-kosz`. Wpisem jest dokładnie taki element; katalogi pośrednie nie są wpisami, a zawartość wpisu
 nigdy nie jest rozbierana.
 
-Operacje (`kosz-lista`, `kosz-rozmiar`, `kosz-przywroc`, `kosz-usun`) działają jak reszta eksploratora: jako root, na
+Operacje (`kosz-lista`, `kosz-rozmiar`, `kosz-przywroc`, `kosz-usun`, `kosz-oproznij`) działają jak reszta eksploratora: jako root, na
 serwerze wskazanym przez stronę. Ścieżki wpisów są sprawdzane przed każdym użyciem: muszą leżeć bezpośrednio w jednym z koszy,
 bez dowiązań w drodze i bez `..`. Zwykłe operacje zmieniające pliki są wobec kosza odrzucane (kosz jest tylko do odczytu).
 """
@@ -21,7 +21,8 @@ import secrets
 import stat
 import subprocess
 import time
-from collections.abc import Callable
+import unicodedata
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,9 +39,14 @@ LIMIT_LISTY_S = 20.0
 LIMIT_ROZMIARU_S = 15.0
 MAKS_GLEBOKOSC = 40
 MAKS_WPISOW_AKCJI = 100
+MAKS_WPISOW_OPROZNIANIA = 50000
+PACZKA_OPROZNIANIA = 200
+MAKS_ELEMENTOW_W_DZIENNIKU = 500
+SLOWO_OPROZNIANIA = "opróżnij"
 MAKS_ROZMIARY = 40
 LIMIT_KOPIOWANIA_S = 3600
 LIMIT_USUWANIA_S = 600
+LIMIT_OPROZNIANIA_S = 3500
 LIMIT_SPRZATANIA_S = 60
 NAZWA_KATALOGU_ROBOCZEGO = ".danaco-diagnostic-robocze"
 TRYB_KATALOGU_ROBOCZEGO = 0o700
@@ -217,6 +223,33 @@ def _iso(czas: float) -> str:
     return datetime.fromtimestamp(czas, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _elementy_kosza(korzenie: list[Korzen]) -> Iterator[tuple[Korzen, tuple[str, ...], os.DirEntry[str], str | None, os.stat_result | None]]:
+    """Wszystkie elementy drzew koszy: wpis ma nazwę i `stat`, katalog pośredni (do którego generator schodzi sam po oddaniu elementu)
+    ma `None` w obu polach. Odbiorca może przerwać iterację w dowolnej chwili."""
+    for korzen in korzenie:
+        stos: list[tuple[str, tuple[str, ...]]] = [(korzen.sciezka, ())]
+        while stos:
+            katalog, wzgledna = stos.pop()
+            try:
+                with os.scandir(katalog) as elementy:
+                    zawartosc = list(elementy)
+            except OSError:
+                continue
+            for element in zawartosc:
+                nazwa = rozbierz_nazwe(element.name)
+                try:
+                    jest_katalogiem = element.is_dir(follow_symlinks=False)
+                    st = element.stat(follow_symlinks=False) if nazwa is not None else None
+                except OSError:
+                    continue
+                if nazwa is None or st is None:
+                    yield korzen, wzgledna, element, None, None
+                    if jest_katalogiem and len(wzgledna) < MAKS_GLEBOKOSC:
+                        stos.append((element.path, (*wzgledna, element.name)))
+                    continue
+                yield korzen, wzgledna, element, nazwa, st
+
+
 def lista(glowny: Path | None, zasady: ZasadyKosza) -> dict[str, Any]:
     korzenie = znajdz_korzenie(glowny)
     if zasady.program is None or not korzenie:
@@ -226,46 +259,29 @@ def lista(glowny: Path | None, zasady: ZasadyKosza) -> dict[str, Any]:
     nastepne = nastepne_czyszczenie()
     wpisy: list[dict[str, Any]] = []
     obcieto = False
-    for korzen in korzenie:
-        stos: list[tuple[str, tuple[str, ...]]] = [(korzen.sciezka, ())]
-        while stos and not obcieto:
-            katalog, wzgledna = stos.pop()
+    for korzen, wzgledna, element, nazwa, st in _elementy_kosza(korzenie):
+        if time.monotonic() > termin or len(wpisy) >= MAKS_WPISOW_LISTY:
+            obcieto = True
+            break
+        if nazwa is None or st is None:
+            continue
+        katalog_zrodlowy = korzen.zrodlo("/".join(wzgledna))
+        usuniety = czas_z_nazwy(element.name)
+        wpis: dict[str, Any] = {
+            "sciezka": element.path, "nazwa": nazwa, "katalog_zrodlowy": katalog_zrodlowy,
+            "zrodlo": os.path.join(katalog_zrodlowy, nazwa), "typ": _typ(st),
+            "rozmiar": None if stat.S_ISDIR(st.st_mode) else zajetosc(st, set()), "usunieto": _iso(usuniety) if usuniety is not None else None,
+            "wygasa": None,
+        }
+        termin_wpisu = termin_znikniecia(st.st_ctime, wiek_s, nastepne)
+        if termin_wpisu is not None:
+            wpis["wygasa"] = _iso(termin_wpisu)
+        if wpis["typ"] == "dowiazanie":
             try:
-                with os.scandir(katalog) as elementy:
-                    zawartosc = list(elementy)
+                wpis["cel"] = os.readlink(element.path)
             except OSError:
-                continue
-            for element in zawartosc:
-                if time.monotonic() > termin or len(wpisy) >= MAKS_WPISOW_LISTY:
-                    obcieto = True
-                    break
-                nazwa = rozbierz_nazwe(element.name)
-                try:
-                    jest_katalogiem = element.is_dir(follow_symlinks=False)
-                    st = element.stat(follow_symlinks=False) if nazwa is not None else None
-                except OSError:
-                    continue
-                if nazwa is None or st is None:
-                    if jest_katalogiem and len(wzgledna) < MAKS_GLEBOKOSC:
-                        stos.append((element.path, (*wzgledna, element.name)))
-                    continue
-                katalog_zrodlowy = korzen.zrodlo("/".join(wzgledna))
-                usuniety = czas_z_nazwy(element.name)
-                wpis: dict[str, Any] = {
-                    "sciezka": element.path, "nazwa": nazwa, "katalog_zrodlowy": katalog_zrodlowy,
-                    "zrodlo": os.path.join(katalog_zrodlowy, nazwa), "typ": _typ(st),
-                    "rozmiar": None if jest_katalogiem else zajetosc(st, set()), "usunieto": _iso(usuniety) if usuniety is not None else None,
-                    "wygasa": None,
-                }
-                termin_wpisu = termin_znikniecia(st.st_ctime, wiek_s, nastepne)
-                if termin_wpisu is not None:
-                    wpis["wygasa"] = _iso(termin_wpisu)
-                if wpis["typ"] == "dowiazanie":
-                    try:
-                        wpis["cel"] = os.readlink(element.path)
-                    except OSError:
-                        wpis["cel"] = None
-                wpisy.append(wpis)
+                wpis["cel"] = None
+        wpisy.append(wpis)
     wpisy.sort(key=lambda w: w["usunieto"] or "", reverse=True)
     return {"dostepny": True, "wpisy": wpisy, "obcieto": obcieto, "korzenie": [k.sciezka for k in korzenie],
             "teraz": _iso(time.time()), "nastepne_czyszczenie": _iso(nastepne) if nastepne is not None else None}
@@ -774,14 +790,62 @@ def usun_z_kosza(parametry: dict[str, Any], glowny: Path | None) -> dict[str, An
     return {"wyniki": wyniki}
 
 
+def _slowo_potwierdzenia(tekst: Any) -> str:
+    return unicodedata.normalize("NFC", tekst).strip().casefold() if isinstance(tekst, str) else ""
+
+
+def oproznij(parametry: dict[str, Any], glowny: Path | None) -> dict[str, Any]:
+    """Usuwa na stałe wszystkie wpisy kosza jednym działaniem, po wpisaniu słowa `SLOWO_OPROZNIANIA`.
+
+    Wpisy są usuwane paczkami po `PACZKA_OPROZNIANIA` jednym `rm`, a wynik każdego sprawdza istnienie ścieżki. Wynik ma kształt
+    wyniku `kosz-usun`, więc trafia do dziennika przez `wpis_dziennika_paczki`. Powyżej `MAKS_WPISOW_OPROZNIANIA` wpisów zostają
+    pozostałe do kolejnego opróżnienia (`obcieto`)."""
+    if _slowo_potwierdzenia(parametry.get("potwierdzenie")) != SLOWO_OPROZNIANIA:
+        raise BladPliku("potwierdzenie-niezgodne", "Wpisane słowo nie zgadza się z wymaganym — nic nie zostało usunięte.")
+    korzenie = znajdz_korzenie(glowny)
+    if not korzenie:
+        raise BladPliku("brak-kosza", "Na tym serwerze nie ma kosza.")
+    termin = time.monotonic() + LIMIT_OPROZNIANIA_S
+    sciezki: list[str] = []
+    obcieto = False
+    for _, _, element, nazwa, _ in _elementy_kosza(korzenie):
+        if nazwa is None:
+            continue
+        if len(sciezki) >= MAKS_WPISOW_OPROZNIANIA:
+            obcieto = True
+            break
+        sciezki.append(element.path)
+    wyniki: list[dict[str, Any]] = []
+    for poczatek in range(0, len(sciezki), PACZKA_OPROZNIANIA):
+        wpisy: list[Wpis] = []
+        for tekst in sciezki[poczatek:poczatek + PACZKA_OPROZNIANIA]:
+            try:
+                wpisy.append(odczytaj_wpis(tekst, korzenie))
+            except BladPliku as blad:
+                wyniki.append(_wynik_bledu(tekst, blad))
+        pozostalo_s = termin - time.monotonic()
+        if pozostalo_s <= 0:
+            wyniki.extend({"wpis": w.sciezka, "status": "blad", "kod": "limit-czasu", "komunikat": "Opróżnianie kosza trwało zbyt długo. Opróżnij kosz jeszcze raz."} for w in wpisy)
+            continue
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            _uruchom(["/usr/bin/rm", "-rf", "--", *(w.sciezka for w in wpisy)], min(LIMIT_USUWANIA_S, pozostalo_s))
+        for wpis in wpisy:
+            if os.path.lexists(wpis.sciezka):
+                wyniki.append(_wynik_bledu(wpis.sciezka, BladPliku("usuwanie-nieudane", f"Nie udało się usunąć {wpis.nazwa} z kosza.")))
+            else:
+                wyniki.append({"wpis": wpis.sciezka, "status": "usunieto", "zrodlo": wpis.zrodlo})
+    return {"wyniki": wyniki, "obcieto": obcieto}
+
+
 STATUSY_UDANE = ("przywrocono", "usunieto")
 
 
-def wpis_dziennika_paczki(wyniki: Any) -> dict[str, Any] | None:
+def wpis_dziennika_paczki(wyniki: Any, maks_elementow: int = MAKS_ELEMENTOW_W_DZIENNIKU) -> dict[str, Any] | None:
     """Jeden wpis dziennika akcji na paczkę przywracania albo usuwania: liczby i lista elementów z wynikiem każdego.
 
     Wpis w konflikcie nazw niczego nie zmienił, więc nie trafia do listy; paczka złożona z samych konfliktów nie daje wpisu.
-    Wynik paczki: `ok` (wszystko się udało), `czesciowo` albo kod błędu pierwszego elementu, gdy nic się nie udało."""
+    Wynik paczki: `ok` (wszystko się udało), `czesciowo` albo kod błędu pierwszego elementu, gdy nic się nie udało.
+    Lista elementów ma najwyżej `maks_elementow` pozycji, nieudane pierwsze; liczby dotyczą całej paczki."""
     elementy = []
     for pozycja in wyniki if isinstance(wyniki, list) else []:
         if not isinstance(pozycja, dict) or pozycja.get("status") == "konflikt":
@@ -798,8 +862,9 @@ def wpis_dziennika_paczki(wyniki: Any) -> dict[str, Any] | None:
     udane = len(elementy) - len(nieudane)
     wynik = "ok" if not nieudane else ("czesciowo" if udane else nieudane[0]["wynik"])
     komunikat = nieudane[0].get("komunikat") if nieudane else None
+    pokazane = elementy if len(elementy) <= maks_elementow else nieudane[:maks_elementow] + [e for e in elementy if e["wynik"] == "ok"][:max(0, maks_elementow - len(nieudane))]
     return {"poziom": "ostrzezenie" if nieudane else "info", "wynik": wynik, "komunikat": komunikat,
-            "cel": {"liczba": len(elementy), "udane": udane, "nieudane": len(nieudane), "elementy": elementy}}
+            "cel": {"liczba": len(elementy), "udane": udane, "nieudane": len(nieudane), "elementy": pokazane}}
 
 
 def _cele_zapisu_przez_dowiazanie(operacja: str, parametry: dict[str, Any]) -> list[str]:
@@ -829,6 +894,8 @@ def wykonaj(operacja: str, parametry: Any, zasady: ZasadyKosza, wejscie: BinaryI
             return przywroc(parametry, glowny_kosz, zasady)
         if operacja == "kosz-usun":
             return usun_z_kosza(parametry, glowny_kosz)
+        if operacja == "kosz-oproznij":
+            return oproznij(parametry, glowny_kosz)
         raise BladPliku("operacja-nieznana", f"Nieznana operacja: {operacja}.")
     korzenie: list[Korzen] | None = None
     if isinstance(parametry, dict):

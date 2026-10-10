@@ -1,6 +1,9 @@
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 from danaco_diagnostic import alarmy, kopie
+from danaco_diagnostic.kontekst import BladZrodla
+from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem
 from .test_alarmy import stan_zdrowy
@@ -133,3 +136,89 @@ class TestKopiiInnegoTypu(PrzypadekZKatalogiem):
         wynik = kopie.zmierz(wykonaj)
         self.assertEqual(len(wynik["sesje"]), kopie.MAKS_SESJI)
         self.assertIsNotNone(wynik["ostatnia_udana"])
+
+
+class TestOdczytuSesjiNaZadanie(PrzypadekZKatalogiem):
+    def odczytaj(self, funkcja, parametry, polecenia=None, program=True):
+        def wykonaj(argv, czas_s):
+            if polecenia is not None:
+                polecenia.append(argv[argv.index("veeamconfig"):])
+            return wykonawca(argv, czas_s)
+        with mock.patch.object(kopie.shutil, "which", return_value="/usr/bin/veeamconfig" if program else None):
+            return funkcja(self.kontekst(wykonawca=wykonaj), parametry)
+
+    def tabela_sesji(self, ile: int) -> str:
+        wiersze = ["Job name  Type  ID  State  Created at  Started at  Finished at"]
+        for numer in range(ile):
+            godzina = numer % 24
+            wiersze.append(f"z  Backup  {{{numer:08x}-b5d7-4b6c-a88a-f50f3e5e66c4}}  Success  2026-09-{1 + numer // 24:02d} {godzina:02d}:00  2026-09-{1 + numer // 24:02d} {godzina:02d}:00  2026-09-{1 + numer // 24:02d} {godzina:02d}:30")
+        return "\n".join(wiersze) + "\nTotal amount: " + str(ile) + "\n"
+
+    def test_sesje_stronami_od_najnowszej_ponad_dziesiec(self) -> None:
+        tabela = self.tabela_sesji(60)
+        def wykonaj(argv, czas_s):
+            return (0, tabela) if "session" in argv and "list" in argv else wykonawca(argv, czas_s)
+        with mock.patch.object(kopie.shutil, "which", return_value="/usr/bin/veeamconfig"):
+            k = self.kontekst(wykonawca=wykonaj)
+            pierwsza = kopie.odczytaj_sesje(k, {"ilosc": 25})
+            druga = kopie.odczytaj_sesje(k, {"ilosc": 25, "przesuniecie": 25})
+            ostatnia = kopie.odczytaj_sesje(k, {"ilosc": 25, "przesuniecie": 50})
+        self.assertEqual((pierwsza["razem"], len(pierwsza["sesje"]), len(druga["sesje"]), len(ostatnia["sesje"])), (60, 25, 25, 10))
+        self.assertGreater(pierwsza["sesje"][0]["rozpoczeto"], druga["sesje"][0]["rozpoczeto"])
+        self.assertTrue(set(s["id"] for s in pierwsza["sesje"]).isdisjoint(s["id"] for s in druga["sesje"]))
+
+    def test_domyslna_strona_i_zle_parametry(self) -> None:
+        wynik = self.odczytaj(kopie.odczytaj_sesje, None)
+        self.assertEqual((wynik["razem"], wynik["przesuniecie"], wynik["ilosc"]), (3, 0, kopie.DOMYSLNA_LICZBA_SESJI))
+        for parametry in ({"ilosc": 0}, {"ilosc": kopie.MAKS_LICZBA_SESJI + 1}, {"ilosc": "10"}, {"przesuniecie": -1}, {"przesuniecie": True}):
+            with self.subTest(parametry=parametry), self.assertRaises(BladAkcji):
+                self.odczytaj(kopie.odczytaj_sesje, parametry)
+
+    def test_dziennik_sesji_ma_poziomy_i_filtr_problemow(self) -> None:
+        identyfikator = "94f2a449-b5d7-4b6c-a88a-f50f3e5e66c4"
+        polecenia: list = []
+        wynik = self.odczytaj(kopie.odczytaj_dziennik_sesji, {"id": "{" + identyfikator + "}"}, polecenia)
+        self.assertEqual(wynik["id"], identyfikator)
+        self.assertEqual([w["poziom"] for w in wynik["wiersze"]], ["error"] * 4)
+        self.assertEqual(wynik["wiersze"][2], {"czas": "2026-10-06 22:21:16 UTC", "poziom": "error", "tekst": "Snapshot overflow"})
+        self.assertIn(["veeamconfig", "session", "log", "--id", "{" + identyfikator + "}"], polecenia)
+
+    def test_dziennik_zwraca_tylko_ostatnie_wiersze_i_problemy(self) -> None:
+        dlugi = "\n".join(f"2026-10-06 22:{n % 60:02d}:00 UTC [info] Krok {n}" for n in range(500)) + "\n2026-10-06 23:00:00 UTC [warning] Ostrzeżenie\nwiersz bez znacznika\n"
+
+        def wykonaj(argv, czas_s):
+            return (0, dlugi) if "log" in argv else wykonawca(argv, czas_s)
+        with mock.patch.object(kopie.shutil, "which", return_value="/usr/bin/veeamconfig"):
+            k = self.kontekst(wykonawca=wykonaj)
+            wszystko = kopie.odczytaj_dziennik_sesji(k, {"id": "94f2a449-b5d7-4b6c-a88a-f50f3e5e66c4"})
+            problemy = kopie.odczytaj_dziennik_sesji(k, {"id": "94f2a449-b5d7-4b6c-a88a-f50f3e5e66c4", "tylko_problemy": True})
+        self.assertEqual((wszystko["razem"], len(wszystko["wiersze"]), wszystko["wiersze"][-1]["poziom"]), (502, kopie.MAKS_WIERSZY_DZIENNIKA, None))
+        self.assertEqual([w["tekst"] for w in problemy["wiersze"]], ["Ostrzeżenie"])
+
+    def test_dziennik_nie_zdradza_sekretow_z_wiersza(self) -> None:
+        def wykonaj(argv, czas_s):
+            return (0, "2026-10-06 22:00:00 UTC [error] login failed password=tajne123\n") if "log" in argv else wykonawca(argv, czas_s)
+        with mock.patch.object(kopie.shutil, "which", return_value="/usr/bin/veeamconfig"):
+            wynik = kopie.odczytaj_dziennik_sesji(self.kontekst(wykonawca=wykonaj), {"id": "94f2a449-b5d7-4b6c-a88a-f50f3e5e66c4"})
+        self.assertNotIn("tajne123", wynik["wiersze"][0]["tekst"])
+
+    def test_dziennik_tylko_dla_sesji_z_listy_i_poprawnego_id(self) -> None:
+        for parametry, kod in (({"id": "99999999-b5d7-4b6c-a88a-f50f3e5e66c4"}, "cel-zmienil-sie"), ({"id": "; rm -rf /"}, "zle-zadanie"), ({}, "zle-zadanie"),
+                               ({"id": "94f2a449-b5d7-4b6c-a88a-f50f3e5e66c4", "tylko_problemy": "tak"}, "zle-zadanie")):
+            with self.subTest(parametry=parametry), self.assertRaises(BladAkcji) as blad:
+                self.odczytaj(kopie.odczytaj_dziennik_sesji, parametry)
+            self.assertEqual(blad.exception.kod, kod)
+
+    def test_odczyt_nie_wywoluje_polecen_zmieniajacych(self) -> None:
+        polecenia: list = []
+        self.odczytaj(kopie.odczytaj_sesje, {}, polecenia)
+        self.odczytaj(kopie.odczytaj_dziennik_sesji, {"id": "94f2a449-b5d7-4b6c-a88a-f50f3e5e66c4"}, polecenia)
+        zmieniajace = {"start", "stop", "delete", "restore", "reset", "create", "edit", "mount", "unmount"}
+        self.assertTrue(polecenia)
+        self.assertEqual([p for p in polecenia if zmieniajace & set(p[1:3])], [])
+
+    def test_brak_agenta_i_blad_agenta_to_blad_zrodla(self) -> None:
+        with self.assertRaises(BladZrodla):
+            self.odczytaj(kopie.odczytaj_sesje, {}, program=False)
+        with mock.patch.object(kopie.shutil, "which", return_value="/usr/bin/veeamconfig"), self.assertRaises(BladZrodla):
+            kopie.odczytaj_sesje(self.kontekst(wykonawca=lambda argv, czas_s: (1, "")), {})

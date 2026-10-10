@@ -1573,6 +1573,19 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 @media (forced-colors: active) {
   .historia-napraw-lista { border: 1px solid CanvasText; }
 }
+/* ---------- Utrzymanie: opróżnianie kosza, starsze kopie, wstrzymane pakiety i historia instalacji ----------
+   Przedrostki klas: „kosz-oproznij-”, „kopie-sesje-”, „wstrzymane-pakiety-”, „historia-apt-”. Reguły dotyczą wyłącznie bloków funkcji
+   panelOproznianiaKosza, przyciskStarszychKopii, blokWstrzymanychPakietow i blokHistoriiApt; przyciski i pola korzystają ze wspólnych klas. */
+.kosz-oproznij-panel { margin-bottom: var(--odstep-3); padding: var(--odstep-3) var(--odstep-4); border: 1px solid var(--krytyczne-linia); background: var(--krytyczne-tlo); }
+.kosz-oproznij-ostrzezenie { margin: 0 0 var(--odstep-2); color: var(--tekst-silny); font-weight: 600; }
+.kopie-sesje-wiecej { margin-top: var(--odstep-3); }
+.wstrzymane-pakiety-lista { display: grid; gap: var(--odstep-2); margin: 0 0 var(--odstep-4); padding: 0; list-style: none; }
+.wstrzymane-pakiety-element { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-2) var(--odstep-4); }
+.historia-apt-zmiana { display: block; overflow-wrap: anywhere; }
+.historia-apt-polecenie { display: block; overflow-wrap: anywhere; }
+@media (forced-colors: active) {
+  .kosz-oproznij-panel { border: 1px solid CanvasText; }
+}
 </style>
 </head>
 <body>
@@ -1745,7 +1758,7 @@ const app = {
   pliki: { klucz: null, dane: null, blad: null, trwa: false, zajete: null, komunikat: null, zmianaNazwy: null, usuwany: null, nowy: null, wysylanie: null, zastap: null, przejdz: null,
     zaznaczone: new Set(), usuwanieZaznaczonych: false, bezKosza: null, szukanie: { wzor: "", trwa: false, wynik: null, blad: null }, zbiorcza: null, wskazany: null, przewinDo: null },
   kosz: { klucz: null, dane: null, blad: null, trwa: false, zajete: null, komunikat: null, wzor: "", skad: "", od: "", do: "", sortuj: "usunieto", malejaco: null, limit: 100,
-    zaznaczone: new Set(), usuwany: null, usuwanieZaznaczonych: false, rozmiary: {}, rozmiaryTrwa: false, konflikt: null },
+    zaznaczone: new Set(), usuwany: null, usuwanieZaznaczonych: false, rozmiary: {}, rozmiaryTrwa: false, konflikt: null, oproznianie: null },
   kopie: { serwer: null, stan: null, blad: null, trwa: false, pobrano: 0, zajete: null, komunikat: null },
   poczta: nowaPoczta(),
   edycja: { klucz: null, dane: null, blad: null, trwa: false, tresc: "", zapisywanie: false, komunikat: null, podglad: null, pakiet: null, instancja: null, zmienione: false, konflikt: false, wyjscie: null, pytanieZapisu: null, separator: "\n", zgodaSeparator: false, szkic: null },
@@ -5317,13 +5330,129 @@ function ocenaObszaruKopie(ctx) {
   const poziom = alarmy.some((a) => a.poziom === "krytyczny") ? "krytyczne" : alarmy.length ? "uwaga" : "ok";
   return { poziom, fakt: k.ostatnia_udana ? "Ostatnia udana: " + dataGodzina(k.ostatnia_udana) : "Brak udanej kopii" };
 }
+/* ---------- Kopie: starsze sesje i dziennik sesji (tylko odczyt), przedrostek klas „kopie-sesje-” ----------
+   Kolejne strony sesji (odczyt kopie-sesje) i dziennik wybranej sesji (kopie-sesja-dziennik). Program niczego nie uruchamia w agencie Veeam.
+   Pomocniki odczytów stronicowanych (stronaOdczytu, pobierzStroneOdczytu) służą też historii instalacji.
+   Etap 16 (komponenty): blok przechodzi do modułu „kopie-sesje”. Wywołuje go trescKopie; korzysta z pobierzOdczytZarzadzania, wpisZarzadzania,
+   formularzZarzadzania, blok, komunikat, pustyKomunikat, dataGodzina i odswiezWidok. */
+
+const SESJI_KOPII_W_STANIE = 10;
+const LICZBA_STARSZYCH_SESJI = 25;
+const POZIOMY_DZIENNIKA_KOPII = { error: "błąd", warning: "ostrzeżenie", info: "informacja" };
+/* Strony wyników pobieranych na żądanie (starsze kopie, historia instalacji): kolejne strony dopisują się do listy bez powtórzeń. */
+function odczytyNaZadanieDostepne() {
+  return !!(app.sesja && app.tryb === "na-zywo" && app.adres);
+}
+function stronaOdczytu(klucz) {
+  const w = wpisZarzadzania(klucz);
+  if (!w.strona) w.strona = { wpisy: [], razem: null, trwa: false, blad: null };
+  return w.strona;
+}
+async function pobierzStroneOdczytu(serwer, odczyt, strona, parametry, opcje) {
+  if (strona.trwa) return;
+  strona.trwa = true;
+  strona.blad = null;
+  odswiezWidok();
+  const r = await zapytaniePlikow("/api/zarzadzanie/odczyt", { serwer, odczyt, parametry }, LIMIT_ZARZADZANIA_MS);
+  strona.trwa = false;
+  if (r.ok) {
+    const nowe = tablica(r.dane[opcje.pole]).filter((x) => x && typeof x === "object");
+    const znane = new Set(strona.wpisy.map(opcje.klucz));
+    strona.wpisy = strona.wpisy.concat(nowe.filter((x) => !znane.has(opcje.klucz(x))));
+    strona.razem = liczbaLub(r.dane.razem, strona.wpisy.length);
+  } else {
+    strona.blad = r.blad || "Nie udało się pobrać danych z serwera.";
+  }
+  odswiezWidok();
+}
+function sesjeKopiiZeStarszymi(serwer, sesjeStanu) {
+  const starsze = stronaOdczytu(serwer + "|kopie-sesje");
+  const znane = new Set(sesjeStanu.map((s) => s.id));
+  return { starsze, sesje: sesjeStanu.concat(starsze.wpisy.filter((s) => !znane.has(s.id))) };
+}
+function pokazStarszeKopie(serwer, starsze, pokazane) {
+  pobierzStroneOdczytu(serwer, "kopie-sesje", starsze, { przesuniecie: pokazane, ilosc: LICZBA_STARSZYCH_SESJI }, { pole: "sesje", klucz: (x) => x.id });
+}
+function przyciskStarszychKopii(serwer, sesjeStanu, sesje, starsze) {
+  if (!odczytyNaZadanieDostepne()) return null;
+  const wszystkie = starsze.razem !== null && sesje.length >= starsze.razem;
+  const mozeBycWiecej = starsze.razem === null ? sesjeStanu.length >= SESJI_KOPII_W_STANIE : !wszystkie;
+  return h("div", { klasa: "kopie-sesje-wiecej", klucz: "kopie-sesje-wiecej" },
+    starsze.razem !== null ? h("p", { klasa: "przyciszone" }, "Pokazano " + sesje.length + " z " + starsze.razem + " kopii.") : null,
+    starsze.blad ? komunikat("uwaga", starsze.blad) : null,
+    starsze.trwa ? h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Wczytuję starsze kopie…") : null,
+    mozeBycWiecej && !starsze.trwa
+      ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "kopie-sesje-pokaz-starsze", onclick: () => pokazStarszeKopie(serwer, starsze, sesje.length) },
+        starsze.blad ? "Spróbuj ponownie" : "Pokaż starsze kopie")
+      : null);
+}
+function stanDziennikaKopii(serwer) {
+  return formularzZarzadzania("dziennik-kopii|" + serwer, { id: null, tylkoProblemy: true });
+}
+function kluczDziennikaKopii(serwer, f) {
+  return serwer + "|kopie-dziennik|" + f.id + "|" + (f.tylkoProblemy ? "problemy" : "wszystko");
+}
+function pobierzDziennikKopii(serwer, wymus) {
+  const f = stanDziennikaKopii(serwer);
+  const klucz = kluczDziennikaKopii(serwer, f);
+  const w = wpisZarzadzania(klucz);
+  if (w.trwa || (w.dane && !wymus)) return;
+  pobierzOdczytZarzadzania(serwer, "kopie-sesja-dziennik", { id: f.id, tylko_problemy: f.tylkoProblemy }, klucz);
+}
+function przelaczDziennikKopii(serwer, sesja) {
+  const f = stanDziennikaKopii(serwer);
+  if (f.id === sesja.id) { f.id = null; odswiezWidok(); return; }
+  f.id = sesja.id;
+  f.tylkoProblemy = sesja.stan === "failed" || sesja.stan === "warning";
+  pobierzDziennikKopii(serwer, false);
+  odswiezWidok();
+}
+function wierszDziennikaKopii(w, i) {
+  const poziom = w.poziom ? (POZIOMY_DZIENNIKA_KOPII[w.poziom] || w.poziom) : null;
+  return [w.czas, poziom ? "[" + poziom + "]" : null, w.tekst].filter(Boolean).join(" ");
+}
+function blokDziennikaSesjiKopii(serwer, sesje) {
+  const f = stanDziennikaKopii(serwer);
+  if (!f.id || !odczytyNaZadanieDostepne()) return null;
+  const sesja = sesje.find((s) => s.id === f.id) || {};
+  const w = wpisZarzadzania(kluczDziennikaKopii(serwer, f));
+  const wiersze = w.dane ? tablica(w.dane.wiersze).filter((x) => x && typeof x === "object") : [];
+  let tresc;
+  if (!w.dane) {
+    tresc = w.blad
+      ? komunikat("uwaga", w.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzDziennikKopii(serwer, true) }, "Spróbuj ponownie"))
+      : h("p", { klasa: "ladowanie", rola: "status", klucz: "kopie-dziennik-ladowanie" }, h("span", { klasa: "kreci" }), "Wczytuję dziennik kopii…");
+  } else if (!wiersze.length) {
+    tresc = pustyKomunikat(f.tylkoProblemy ? "W tej kopii nie ma błędów ani ostrzeżeń." : "Dziennik tej kopii jest pusty.", "info");
+  } else {
+    tresc = [
+      w.dane.razem > wiersze.length ? h("p", { klasa: "przyciszone", klucz: "kopie-dziennik-skrot" }, "Pokazano ostatnie " + wiersze.length + " z " + w.dane.razem + " wierszy.") : null,
+      h("pre", { klasa: "dziennik-zadania mono", klucz: "kopie-dziennik-tresc", tabindex: "0", rola: "log", "aria-label": "Dziennik kopii" }, wiersze.map(wierszDziennikaKopii).join("\n")),
+    ];
+  }
+  return blok({ klucz: "dziennik-sesji-kopii", tytul: "Dziennik kopii z " + (dataGodzina(sesja.rozpoczeto) || "wybranej sesji"), klasaTytulu: "k-tytul-karty" },
+    h("div", { klasa: "rzad-przyciskow", klucz: "kopie-dziennik-narzedzia" },
+      h("label", { klasa: "etykieta-daty" }, h("input", { type: "checkbox", klucz: "kopie-dziennik-tylko-problemy", checked: f.tylkoProblemy ? true : null,
+        onchange: (e) => { f.tylkoProblemy = e.target.checked; pobierzDziennikKopii(serwer, false); odswiezWidok(); } }), "Tylko błędy i ostrzeżenia"),
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: w.trwa ? true : null, onclick: () => pobierzDziennikKopii(serwer, true) }, "Odśwież"),
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { f.id = null; odswiezWidok(); } }, "Zamknij")),
+    tresc);
+}
+function komorkaDziennikaKopii(serwer, s) {
+  const f = stanDziennikaKopii(serwer);
+  const otwarty = f.id === s.id;
+  return s.id ? h("button", { type: "button", klasa: "link-akcji", klucz: "kopie-dziennik|" + s.id, "aria-pressed": otwarty ? "true" : "false",
+    "aria-label": (otwarty ? "Ukryj dziennik kopii z " : "Pokaż dziennik kopii z ") + (dataGodzina(s.rozpoczeto) || "nieznanej daty"), onclick: () => przelaczDziennikKopii(serwer, s) }, otwarty ? "Ukryj dziennik" : "Dziennik") : "—";
+}
 function trescKopie(ctx) {
   const k = ctx.st.kopie;
   if (!k || typeof k !== "object") return { statystyki: [], tresc: [pustyKomunikat("Brak danych o kopiach zapasowych.", "info")] };
   if (k.brak_agenta) return { statystyki: [], tresc: [komunikat("info", "Na tym serwerze nie ma agenta kopii Veeam.")] };
   const brak = niedostepna(k);
   if (brak) return { statystyki: [], tresc: [brak] };
-  const sesje = tablica(k.sesje);
+  const sesjeStanu = tablica(k.sesje);
+  const { starsze, sesje } = sesjeKopiiZeStarszymi(ctx.nazwa, sesjeStanu);
+  const dziennikDostepny = odczytyNaZadanieDostepne();
   const ostatnia = sesje[0] || null;
   const zadania = tablica(k.zadania);
   const alarmy = alarmyPosortowane(ctx.st).filter((a) => a.obszar === "kopie");
@@ -5338,15 +5467,18 @@ function trescKopie(ctx) {
       blok({ klucz: "sesje-kopii", tytul: "Ostatnie kopie", klasaTytulu: "k-tytul-karty" },
         sesje.length
           ? h("div", { klasa: "tabela-plikow-ramka", klucz: "sesje-kopii-tabela", tabindex: "0", rola: "group", "aria-label": "Ostatnie kopie" }, h("table", { klasa: "tabela-plikow" },
-            h("thead", null, h("tr", null, h("th", { scope: "col" }, "Rozpoczęta"), h("th", { scope: "col" }, "Zakończona"), h("th", { scope: "col" }, "Wynik"), h("th", { scope: "col" }, "Błąd"))),
+            h("thead", null, h("tr", null, h("th", { scope: "col" }, "Rozpoczęta"), h("th", { scope: "col" }, "Zakończona"), h("th", { scope: "col" }, "Wynik"), h("th", { scope: "col" }, "Błąd"), dziennikDostepny ? h("th", { scope: "col" }, "Dziennik") : null)),
             h("tbody", null, sesje.map((s) => {
               const [poziom, tekst] = STANY_SESJI_KOPII[s.stan] || ["neutralna", s.stan || "—"];
               return h("tr", { klucz: "sesja-kopii|" + (s.id || s.rozpoczeto) },
                 h("td", null, dataGodzina(s.rozpoczeto) || "—"), h("td", null, dataGodzina(s.zakonczono) || "—"),
-                h("td", null, plakietka(poziom, tekst)), h("td", null, bladKopii(s.blad)));
+                h("td", null, plakietka(poziom, tekst)), h("td", null, bladKopii(s.blad)), dziennikDostepny ? h("td", null, komorkaDziennikaKopii(ctx.nazwa, s)) : null);
             }))))
           : pustyKomunikat("Nie było jeszcze żadnej kopii.", "info"),
+        przyciskStarszychKopii(ctx.nazwa, sesjeStanu, sesje, starsze),
+        h("p", { klasa: "przyciszone", klucz: "kopie-tylko-odczyt" }, "Kopie uruchamia harmonogram agenta Veeam. Ta strona pokazuje ich stan i dzienniki, ale niczego nie uruchamia."),
         k.zmierzono ? h("p", { klasa: "przyciszone", klucz: "zadanie-kopii" }, "Sprawdzono " + dataGodzina(k.zmierzono)) : null),
+      blokDziennikaSesjiKopii(ctx.nazwa, sesje),
       blokPunktowKopii(ctx),
     ],
   };
@@ -6088,6 +6220,7 @@ function ocenaObszaruAktualizacje(ctx) {
   return { poziom, fakt, znacznik };
 }
 function plakietkaPakietu(p) {
+  if (p.reczne) return plakietka("uwaga", "Wstrzymana ręcznie", "Aktualizacje tego pakietu zostały wstrzymane. Zdejmij wstrzymanie, żeby znów go aktualizować.");
   if (p.wstrzymany) return plakietka("neutralna", "Wstrzymana", p.powod_wstrzymania === "zaleznosci" ? "Apt wstrzymał tę aktualizację z powodu zależności między pakietami." : "Ubuntu wydaje tę aktualizację stopniowo. Ten serwer dostanie ją później.");
   if (p.bezpieczenstwa) return plakietka("uwaga", "Bezpieczeństwo", "Poprawka bezpieczeństwa z archiwum " + tekstLub(p.archiwum, "security") + ".");
   if (p.nowy) return plakietka("info", "Nowy pakiet", "Pakiet potrzebny do aktualizacji, który nie jest jeszcze zainstalowany.");
@@ -6125,6 +6258,143 @@ function blokZadaniaAktualizacji(z) {
     z.stan === "blad" && z.przyczyna ? komunikat("krytyczne", z.przyczyna) : null,
     z.wiersze.length ? h("pre", { klasa: "dziennik-zadania mono", klucz: "dziennik-zadania", rola: "log", etykieta: "Ostatnie wiersze dziennika instalacji" }, z.wiersze.join("\n")) : h("p", { klasa: "przyciszone", klucz: "dziennik-zadania-pusty" }, "Dziennik instalacji jest jeszcze pusty."));
 }
+/* ---------- Aktualizacje: wstrzymanie pakietów i historia instalacji, przedrostki klas „wstrzymane-pakiety-” i „historia-apt-” ----------
+   Wstrzymanie to apt-mark hold (akcje wstrzymaj-pakiet i zdejmij-wstrzymanie-pakietu, każda z oknem potwierdzenia); historia pochodzi z dzienników
+   apt (odczyt aktualizacje-historia) i jest pobierana po kliknięciu.
+   Etap 16 (komponenty): blok przechodzi do modułu „aktualizacje-wstrzymanie”. Wywołuje go trescAktualizacje (tabela pakietów, blokWstrzymanychPakietow,
+   blokHistoriiApt); korzysta z przyciskAkcji, otworzOknoAkcji, poleTekstowe, formularzZarzadzania, stronaOdczytu i pobierzStroneOdczytu. */
+
+const WZOR_NAZWY_PAKIETU = /^[a-z0-9][a-z0-9+.-]{1,100}$/;
+const LICZBA_WPISOW_HISTORII_APT = 25;
+const PAKIETOW_W_WIERSZU_HISTORII = 6;
+const DZIALANIA_HISTORII_APT = {
+  instalacja: "Zainstalowano", aktualizacja: "Zaktualizowano", "ponowna-instalacja": "Zainstalowano ponownie", "obnizenie-wersji": "Obniżono wersję",
+  usuniecie: "Usunięto", "usuniecie-z-ustawieniami": "Usunięto razem z ustawieniami",
+};
+const KONTEKSTY_WSTRZYMANIA = {
+  "wstrzymaj-pakiet": {
+    tytul: "Wstrzymać aktualizacje pakietu?", przycisk: "Wstrzymaj pakiet",
+    ryzyko: { poziom: "srednie", powod: "Pakiet przestaje dostawać poprawki, także bezpieczeństwa, dopóki wstrzymanie nie zostanie zdjęte." },
+    cofniecie: "Przycisk „Zdejmij wstrzymanie” przy tym pakiecie przywraca aktualizacje.",
+    coSieStanie: ["Pakiet zostanie w obecnej wersji: nie zaktualizuje go ani instalacja z tej strony, ani automatyczne aktualizacje."],
+  },
+  "zdejmij-wstrzymanie-pakietu": {
+    tytul: "Zdjąć wstrzymanie pakietu?", przycisk: "Zdejmij wstrzymanie",
+    ryzyko: { poziom: "srednie", powod: "Po aktualizacji pakiet może zachowywać się inaczej niż dotąd." },
+    cofniecie: "Przycisk „Wstrzymaj” wstrzymuje pakiet ponownie, ale nie cofa już zainstalowanej aktualizacji.",
+    coSieStanie: ["Pakiet znów będzie aktualizowany: przy najbliższej instalacji z tej strony albo w nocnych automatycznych aktualizacjach."],
+  },
+};
+Object.assign(OPISY.kolumny.aktualizacje, {
+  wstrzymanie: "Wstrzymany pakiet zostaje w obecnej wersji, także podczas automatycznych aktualizacji. Wymaga potwierdzenia.",
+});
+const OPIS_POLA_PAKIETU = "Dokładna nazwa zainstalowanego pakietu, np. nginx. Małe litery, cyfry oraz znaki + . -.";
+function kontekstWstrzymania(akcja, serwer, pakiet) {
+  return Object.assign({ serwer, akcja, cel: { pakiet }, kicker: "Aktualizacje", tytulSukcesu: "Gotowe", tytulBledu: "Nie wykonano", fakty: [["Serwer", serwer], ["Pakiet", pakiet]], ostrzezenia: [] }, KONTEKSTY_WSTRZYMANIA[akcja]);
+}
+function blokadaZmianyPakietow(ctx, a) {
+  const z = zadanieAktualizacji(a);
+  if (ctx.blokada) return ctx.blokada;
+  if (z.stan === "trwa") return "Trwa instalacja aktualizacji. Poczekaj, aż się skończy.";
+  return a.apt && a.apt.zajety === true ? KOMUNIKAT_ZAJETEGO_APT : null;
+}
+function przyciskWstrzymaniaPakietu(ctx, a, nazwa, wstrzymany, wSiatce) {
+  const blokada = blokadaZmianyPakietow(ctx, a);
+  const tekst = wstrzymany ? "Zdejmij wstrzymanie" : "Wstrzymaj";
+  return przyciskAkcji({
+    klucz: "aktualizacje|wstrzymanie|" + nazwa, tekst, maly: true, wSiatce, dostepna: !blokada, powodBlokady: blokada,
+    etykietaDostepna: tekst + " pakietu " + nazwa + " na serwerze " + ctx.nazwa,
+    opis: blokada ? "Niedostępne: " + blokada : (wstrzymany ? "Pakiet znów będzie aktualizowany. Wymaga potwierdzenia." : "Pakiet zostanie w obecnej wersji, także podczas automatycznych aktualizacji. Wymaga potwierdzenia."),
+    dziala: () => otworzOknoAkcji(kontekstWstrzymania(wstrzymany ? "zdejmij-wstrzymanie-pakietu" : "wstrzymaj-pakiet", ctx.nazwa, nazwa)),
+  });
+}
+function komorkaWstrzymaniaPakietu(ctx, a, p) {
+  return p.nowy ? "—" : przyciskWstrzymaniaPakietu(ctx, a, p.nazwa, p.reczne === true, true);
+}
+function powodBlokadyWstrzymania(ctx, a, nazwa, wstrzymane) {
+  const blokada = blokadaZmianyPakietow(ctx, a);
+  if (blokada) return blokada;
+  if (!nazwa) return "Wpisz nazwę pakietu.";
+  if (!WZOR_NAZWY_PAKIETU.test(nazwa)) return "Nazwa pakietu jest niepoprawna: małe litery, cyfry oraz znaki + . -.";
+  return wstrzymane.includes(nazwa) ? "Ten pakiet jest już wstrzymany." : null;
+}
+function blokWstrzymanychPakietow(ctx, a) {
+  const wstrzymane = tablica(a.wstrzymane_recznie).filter((x) => typeof x === "string");
+  const f = formularzZarzadzania("wstrzymanie-pakietu|" + ctx.nazwa, { nazwa: "" });
+  const nazwa = f.nazwa.trim();
+  const powod = powodBlokadyWstrzymania(ctx, a, nazwa, wstrzymane);
+  return blok({ klucz: "wstrzymane-pakiety", tytul: "Pakiety wstrzymane ręcznie", klasaTytulu: "k-tytul-karty", podtytul: "Wstrzymany pakiet zostaje w obecnej wersji: nie aktualizuje go ani ta strona, ani automatyczne aktualizacje." },
+    a.wstrzymane_odczytane === false ? komunikat("uwaga", "Nie udało się odczytać listy pakietów wstrzymanych ręcznie. Spróbuj „Sprawdź teraz”.") : null,
+    wstrzymane.length
+      ? h("ul", { klasa: "wstrzymane-pakiety-lista", klucz: "wstrzymane-pakiety-lista" }, wstrzymane.map((n) => h("li", { klasa: "wstrzymane-pakiety-element", klucz: "wstrzymane|" + n },
+        h("span", { klasa: "mono" }, n), przyciskWstrzymaniaPakietu(ctx, a, n, true, false))))
+      : (a.wstrzymane_odczytane === false ? null : pustyKomunikat("Żaden pakiet nie jest wstrzymany ręcznie.", "info")),
+    h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "wstrzymanie-pakietu|formularz", onsubmit: (e) => { e.preventDefault(); } },
+      poleTekstowe({ klucz: "pakiet-do-wstrzymania", etykieta: "Wstrzymaj kolejny pakiet", wartosc: f.nazwa, maks: 101, opis: OPIS_POLA_PAKIETU, zmiana: (v) => { f.nazwa = v; odswiezWidok(); } }),
+      przyciskAkcji({
+        klucz: "aktualizacje|wstrzymanie|nowe", tekst: "Wstrzymaj pakiet", maly: false, wariant: "przycisk-obrys", dostepna: !powod, powodBlokady: powod,
+        etykietaDostepna: "Wstrzymaj pakiet " + nazwa + " na serwerze " + ctx.nazwa, opis: powod ? "Niedostępne: " + powod : "Pakiet zostanie w obecnej wersji. Wymaga potwierdzenia.",
+        dziala: () => otworzOknoAkcji(kontekstWstrzymania("wstrzymaj-pakiet", ctx.nazwa, nazwa)),
+      })));
+}
+function opisDzialaniaHistoriiApt(d) {
+  const nazwy = tablica(d.pakiety).map((p) => p && p.nazwa).filter((n) => typeof n === "string");
+  const liczba = liczbaLub(d.liczba, nazwy.length);
+  const reszta = liczba - Math.min(nazwy.length, PAKIETOW_W_WIERSZU_HISTORII);
+  return (DZIALANIA_HISTORII_APT[d.rodzaj] || "Zmieniono") + " " + ilosc(liczba, "pakiet", "pakiety", "pakietów") + ": " + nazwy.slice(0, PAKIETOW_W_WIERSZU_HISTORII).join(", ") + (reszta > 0 ? " i " + reszta + " innych" : "");
+}
+function wierszHistoriiApt(w, i) {
+  const kto = w.automatyczne ? "Automatyczna aktualizacja" : (typeof w.konto === "string" && w.konto ? w.konto.replace(/\s*\(\d+\)$/, "") : "System");
+  const dzialania = tablica(w.dzialania).filter((d) => d && typeof d === "object");
+  return h("tr", { klucz: "historia-apt|" + i + "|" + w.start },
+    h("td", null, dataGodzina(w.start) || "—"),
+    h("td", null, kto, w.polecenie ? h("span", { klasa: "druga-linia mono historia-apt-polecenie" }, w.polecenie) : null),
+    h("td", null, dzialania.length ? dzialania.map((d, j) => h("span", { klasa: "historia-apt-zmiana", klucz: "historia-apt|" + i + "|d|" + j }, opisDzialaniaHistoriiApt(d))) : "Bez zmian w pakietach"),
+    h("td", null, w.blad ? plakietka("krytyczne", "Błąd", w.blad) : plakietka("ok", "Wykonano")));
+}
+function wczytajHistorieApt(serwer, dolacz) {
+  const f = formularzZarzadzania("historia-apt|" + serwer, { szukaj: "", zastosowany: null });
+  const strona = stronaOdczytu(serwer + "|historia-apt");
+  if (strona.trwa) return;
+  if (!dolacz) { strona.wpisy = []; strona.razem = null; }
+  pobierzStroneOdczytu(serwer, "aktualizacje-historia", strona, { pakiet: f.zastosowany || "", ilosc: LICZBA_WPISOW_HISTORII_APT, przesuniecie: dolacz ? strona.wpisy.length : 0 },
+    { pole: "wpisy", klucz: (x) => JSON.stringify(x) });
+}
+function blokHistoriiApt(ctx) {
+  const f = formularzZarzadzania("historia-apt|" + ctx.nazwa, { szukaj: "", zastosowany: null });
+  const strona = stronaOdczytu(ctx.nazwa + "|historia-apt");
+  const opis = "Co i kiedy zainstalowano, zaktualizowano albo usunięto na tym serwerze, według dzienników apt.";
+  if (!odczytyNaZadanieDostepne()) return blok({ klucz: "historia-apt", tytul: "Historia instalacji", klasaTytulu: "k-tytul-karty", podtytul: opis }, pustyKomunikat("Historia instalacji jest dostępna po połączeniu z usługą diagnostyki.", "info"));
+  if (f.zastosowany === null) {
+    return blok({ klucz: "historia-apt", tytul: "Historia instalacji", klasaTytulu: "k-tytul-karty", podtytul: opis },
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "historia-apt-pokaz", onclick: () => { f.zastosowany = ""; wczytajHistorieApt(ctx.nazwa, false); } }, "Pokaż historię instalacji"));
+  }
+  const filtr = h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "historia-apt|filtr", "aria-label": "Szukanie w historii instalacji",
+    onsubmit: (e) => { e.preventDefault(); if (strona.trwa) return; f.zastosowany = f.szukaj.trim(); wczytajHistorieApt(ctx.nazwa, false); } },
+  poleTekstowe({ klucz: "historia-apt-szukaj", etykieta: "Szukaj pakietu", wartosc: f.szukaj, maks: 100, podpowiedz: "Część nazwy pakietu. Puste pole pokazuje całą historię.", zmiana: (v) => { f.szukaj = v; } }),
+  h("div", { klasa: "rzad-przyciskow", klucz: "historia-apt|filtr-przyciski" },
+    h("button", { type: "submit", klasa: "przycisk przycisk-obrys przycisk-maly", "aria-disabled": strona.trwa ? "true" : null }, "Szukaj"),
+    f.zastosowany ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { f.szukaj = ""; f.zastosowany = ""; wczytajHistorieApt(ctx.nazwa, false); } }, "Wyczyść szukanie") : null));
+  let tresc;
+  if (strona.blad && !strona.wpisy.length) {
+    tresc = komunikat("uwaga", strona.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => wczytajHistorieApt(ctx.nazwa, false) }, "Spróbuj ponownie"));
+  } else if (strona.razem === null) {
+    tresc = h("p", { klasa: "ladowanie", rola: "status", klucz: "historia-apt-ladowanie" }, h("span", { klasa: "kreci" }), "Wczytuję historię instalacji…");
+  } else if (!strona.wpisy.length) {
+    tresc = pustyKomunikat(f.zastosowany ? "Żaden wpis historii nie dotyczy pakietu o tej nazwie." : "Dziennik apt nie ma jeszcze żadnych wpisów.", "info");
+  } else {
+    const wiecej = strona.wpisy.length < strona.razem;
+    tresc = [
+      h("div", { klasa: "tabela-plikow-ramka", klucz: "historia-apt|ramka", tabindex: "0", rola: "group", "aria-label": "Historia instalacji" }, h("table", { klasa: "tabela-plikow" },
+        h("thead", null, h("tr", null, h("th", { scope: "col" }, "Kiedy"), h("th", { scope: "col" }, "Kto"), h("th", { scope: "col" }, "Co się zmieniło"), h("th", { scope: "col" }, "Wynik"))),
+        h("tbody", null, strona.wpisy.map(wierszHistoriiApt)))),
+      h("p", { klasa: "przyciszone", klucz: "historia-apt|licznik" }, "Pokazano " + strona.wpisy.length + " z " + strona.razem + (f.zastosowany ? " wpisów z tym pakietem." : " wpisów.")),
+      strona.blad ? komunikat("uwaga", strona.blad) : null,
+      wiecej ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "historia-apt-starsze", disabled: strona.trwa ? true : null, onclick: () => wczytajHistorieApt(ctx.nazwa, true) }, strona.trwa ? "Wczytuję…" : "Pokaż starsze wpisy") : null,
+    ];
+  }
+  return blok({ klucz: "historia-apt", tytul: "Historia instalacji", klasaTytulu: "k-tytul-karty", podtytul: opis }, filtr, tresc);
+}
 function trescAktualizacje(ctx) {
   const a = aktualizacjeSerwera(ctx.st);
   if (!a) return { statystyki: [], tresc: [pustyKomunikat("Brak danych o aktualizacjach.", "info")] };
@@ -6158,14 +6428,16 @@ function trescAktualizacje(ctx) {
       brak ? null : blok({ klucz: "pakiety-aktualizacji", tytul: "Pakiety do aktualizacji", klasaTytulu: "k-tytul-karty" },
         h("div", { klucz: "lista|tabela-aktualizacje", "data-lista": "tabela-aktualizacje" }, tabelaStopniowa({
           id: "tabela-aktualizacje", rejestr: "aktualizacje", etykieta: "Pakiety do aktualizacji", start: 15, krok: 25,
-          kolumny: [{ id: "nazwa", naglowek: "Pakiet", glowna: true }, { id: "wersja", naglowek: "Wersja", priorytet: 2 }, { id: "rodzaj", naglowek: "Rodzaj" }],
+          kolumny: [{ id: "nazwa", naglowek: "Pakiet", glowna: true }, { id: "wersja", naglowek: "Wersja", priorytet: 2 }, { id: "rodzaj", naglowek: "Rodzaj" }, { id: "wstrzymanie", naglowek: "Wstrzymanie", akcja: true }],
           wiersze: pakiety.map((p) => ({
             klucz: p.nazwa,
-            komorki: { nazwa: { tresc: [h("span", { klasa: "nazwa-wiersza" }, p.nazwa), drugaLinia(tekstLub(p.archiwum, null), true)] }, wersja: wersjaPakietu(p), rodzaj: { tresc: plakietkaPakietu(p) } },
+            komorki: { nazwa: { tresc: [h("span", { klasa: "nazwa-wiersza" }, p.nazwa), drugaLinia(tekstLub(p.archiwum, null), true)] }, wersja: wersjaPakietu(p), rodzaj: { tresc: plakietkaPakietu(p) }, wstrzymanie: { tresc: komorkaWstrzymaniaPakietu(ctx, a, p) } },
           })),
           pusty: "Wszystko jest zaktualizowane.",
         })),
         a.obcieto ? h("p", { klasa: "przyciszone", klucz: "obcieto-aktualizacji" }, "Lista jest skrócona do " + pakiety.length + " pakietów.") : null),
+      Array.isArray(a.wstrzymane_recznie) ? blokWstrzymanychPakietow(ctx, a) : null,
+      blokHistoriiApt(ctx),
       blok({ klucz: "automatyczne-aktualizacje", tytul: "Automatyczne aktualizacje", klasaTytulu: "k-tytul-karty" }, fakty || pustyKomunikat("Brak danych o automatycznych aktualizacjach.", "info")),
     ],
   };
@@ -6415,6 +6687,7 @@ const NAZWY_AKCJI = {
   "asystent-polecenie": "Polecenie asystenta", "asystent-program": "Program uruchomiony przez asystenta", "asystent-zapis": "Zapis pliku przez asystenta",
   "asystent-ustawienia": "Zmiana ustawień asystenta", "asystent-rozmowa-usun": "Usunięcie rozmowy z asystentem", "asystent-rozmowy-usun": "Usunięcie wszystkich rozmów z asystentem",
   "asystent-instrukcja": "Zmiana instrukcji asystenta", "asystent-instrukcja-przywroc": "Przywrócenie instrukcji asystenta",
+  "kosz-oproznij": "Opróżnienie kosza", "wstrzymaj-pakiet": "Wstrzymanie aktualizacji pakietu", "zdejmij-wstrzymanie-pakietu": "Zdjęcie wstrzymania aktualizacji pakietu",
 };
 const NAPRAWY_SERWERA = [
   { akcja: "zwolnij-pamiec-podreczna", tytul: "Zwolnij pamięć podręczną", ryzyko: "niskie", opis: "Opróżnia pamięć podręczną plików. Programy nie są przerywane i nic nie ginie. Zwykle nie jest to potrzebne, bo system oddaje tę pamięć sam.", cofniecie: "Nie ma czego cofać: pamięć podręczna sama odbuduje się podczas pracy." },
@@ -6439,6 +6712,7 @@ const OBSZARY_AKCJI = {
   "utworz-konto": "konta", "zablokuj-konto": "konta", "odblokuj-konto": "konta", "dodaj-konto-do-grupy": "konta", "usun-konto-z-grupy": "konta",
   "dodaj-regule-zapory": "zapora", "usun-regule-zapory": "zapora", "przeladuj-caddy": "witryny", "zatrzymaj-maszyne": "maszyny",
   "usun-sesje-claude": "sesje", "zakoncz-sesje-claude": "sesje", "kopie-punkt-montuj": "kopie", "kopie-punkt-odmontuj": "kopie", "kosz-usun": "kosz", "kosz-przywroc": "kosz",
+  "kosz-oproznij": "kosz", "wstrzymaj-pakiet": "aktualizacje", "zdejmij-wstrzymanie-pakietu": "aktualizacje",
 };
 Object.assign(OPISY, {
   historiaNapraw: {
@@ -6504,6 +6778,7 @@ function opisCelu(cel) {
   if (cel.wpis !== undefined) return String(cel.do || cel.zrodlo || cel.wpis);
   if (cel.strefa !== undefined) return "maszyna " + cel.strefa + ", gniazdo " + cel.gniazdo;
   if (cel.kontener !== undefined) return "kontener " + cel.kontener;
+  if (typeof cel.pakiet === "string") return "pakiet " + cel.pakiet;
   if (cel.regula !== undefined) return String(cel.regula).split(" | ")[0];
   if (cel.port !== undefined) return "port " + cel.port + (cel.protokol && cel.protokol !== "dowolny" ? "/" + cel.protokol : "");
   if (cel.konto !== undefined) return "konto " + cel.konto;
@@ -13261,7 +13536,7 @@ async function pobierzKosz(serwer, zachowajZaznaczenie) {
   const w = await zapytaniePlikow("/api/kosz/lista", { serwer }, LIMIT_KOSZA_MS);
   if (kz.trwa !== serwer) return;
   kz.trwa = false;
-  if (kz.klucz !== serwer) Object.assign(kz, { rozmiary: {}, zaznaczone: new Set(), limit: KROK_LISTY_KOSZA, usuwany: null, usuwanieZaznaczonych: false, komunikat: null });
+  if (kz.klucz !== serwer) Object.assign(kz, { rozmiary: {}, zaznaczone: new Set(), limit: KROK_LISTY_KOSZA, usuwany: null, usuwanieZaznaczonych: false, komunikat: null, oproznianie: null });
   kz.klucz = serwer;
   kz.dane = w.ok ? w.dane : null;
   kz.blad = w.ok ? null : w.blad;
@@ -13491,6 +13766,58 @@ function pasekZaznaczonychKosza(serwer) {
         h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: trwaAkcja, onclick: () => { kz.usuwanieZaznaczonych = true; odswiezWidok(); } }, "Usuń z kosza na stałe"),
         h("button", { type: "button", klasa: "link-akcji", onclick: () => { kz.zaznaczone = new Set(); odswiezWidok(); } }, "Odznacz")]);
 }
+/* ---------- Kosz: opróżnianie jednym działaniem, przedrostek klas „kosz-oproznij-” ----------
+   Jedno działanie na cały kosz po wpisaniu słowa; na serwerze to jeden wpis w historii napraw (akcja kosz-oproznij).
+   Etap 16 (komponenty): blok przechodzi do modułu „kosz”, reguły „.kosz-oproznij-*” do jego pliku stylu. Wywołuje go blokPrzegladaniaKosza
+   (panelOproznianiaKosza); korzysta z opisWynikuKosza, zapytaniePlikow, poleTekstowe, pobierzKosz i stanu app.kosz (pole oproznianie). */
+const SLOWO_OPROZNIANIA_KOSZA = "opróżnij";
+function slowoOproznianiaZgodne(wpisane) {
+  return String(wpisane).normalize("NFC").trim().toLocaleLowerCase("pl") === SLOWO_OPROZNIANIA_KOSZA;
+}
+async function oproznijKosz(serwer) {
+  const kz = app.kosz;
+  const o = kz.oproznianie;
+  if (kz.zajete || !o || !slowoOproznianiaZgodne(o.slowo)) return;
+  kz.zajete = "oproznij";
+  kz.komunikat = null;
+  odswiezWidok();
+  const w = await zapytaniePlikow("/api/kosz/oproznij", { serwer, potwierdzenie: o.slowo.normalize("NFC").trim() }, LIMIT_PRZYWRACANIA_MS);
+  kz.zajete = null;
+  kz.oproznianie = null;
+  kz.zaznaczone = new Set();
+  if (w.ok) {
+    const wyniki = tablica(w.dane.wyniki);
+    const opis = opisWynikuKosza(wyniki, "Usunięto z kosza na stałe");
+    const reszta = w.dane.obcieto ? " W koszu zostały jeszcze wpisy. Opróżnij kosz jeszcze raz." : "";
+    kz.komunikat = wyniki.length ? { ok: opis.ok && !reszta, tekst: opis.tekst + reszta } : { ok: true, tekst: "Kosz był już pusty." };
+  } else {
+    kz.komunikat = { ok: false, tekst: w.blad || "Nie udało się opróżnić kosza." };
+  }
+  odswiezWidok();
+  pobierzKosz(serwer, false);
+}
+function panelOproznianiaKosza(serwer, d) {
+  const kz = app.kosz;
+  const o = kz.oproznianie;
+  const trwa = kz.zajete === "oproznij";
+  if (!o) {
+    return h("p", { klasa: "rzad-przyciskow", klucz: "kosz-oproznij-start" },
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: kz.zajete ? true : null,
+        opis: "Usuwa na stałe wszystko, co leży w koszu, jednym działaniem. Przed usunięciem trzeba wpisać słowo potwierdzenia.",
+        onclick: () => { kz.oproznianie = { slowo: "" }; odswiezWidok(); } }, "Opróżnij cały kosz"));
+  }
+  const zgodne = slowoOproznianiaZgodne(o.slowo);
+  const liczba = (d.obcieto ? "ponad " : "") + ilosc(d.wpisy.length, "wpis", "wpisy", "wpisów");
+  return h("form", { klasa: "kosz-oproznij-panel", klucz: "kosz-oproznij-panel", novalidate: true, autocomplete: "off", "aria-label": "Potwierdzenie opróżnienia kosza",
+    onsubmit: (e) => { e.preventDefault(); oproznijKosz(serwer); } },
+  h("p", { klasa: "kosz-oproznij-ostrzezenie", rola: "alert" }, "Opróżnisz cały kosz (w koszu: " + liczba + "). Wszystko zostanie usunięte na stałe, także wpisy ukryte przez filtry. Tego nie da się cofnąć."),
+  poleTekstowe({ klucz: "kosz-oproznij-slowo", etykieta: "Aby potwierdzić, wpisz słowo: " + SLOWO_OPROZNIANIA_KOSZA, wartosc: o.slowo, maks: 30,
+    zmiana: (v) => { o.slowo = v; odswiezWidok(); } }),
+  h("div", { klasa: "rzad-przyciskow", klucz: "kosz-oproznij-przyciski" },
+    h("button", { type: "submit", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", klucz: "kosz-oproznij-wykonaj", "aria-disabled": zgodne && !trwa ? null : "true",
+      opis: zgodne ? null : "Wpisz słowo „" + SLOWO_OPROZNIANIA_KOSZA + "”, żeby odblokować usunięcie." }, trwa ? "Opróżniam…" : "Opróżnij kosz na stałe"),
+    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: trwa ? true : null, onclick: () => { kz.oproznianie = null; odswiezWidok(); } }, "Anuluj")));
+}
 function blokPrzegladaniaKosza(serwer) {
   const kz = app.kosz;
   if (!moznaZmieniacSerwery()) return null;
@@ -13519,6 +13846,7 @@ function blokPrzegladaniaKosza(serwer) {
     tresc = [filtry,
       h("p", { klasa: "przyciszone", klucz: "licznik-kosza" }, "Wpisów: " + widoczne.length + (widoczne.length !== d.wpisy.length ? " z " + d.wpisy.length : "") + (d.obcieto ? " (kosz jest większy, pokazano pierwsze wpisy)" : "")),
       pasekZaznaczonychKosza(serwer),
+      panelOproznianiaKosza(serwer, d),
       widoczne.length ? tabelaKosza(serwer, widoczne) : pustyKomunikat("Nic nie pasuje do filtrów.", "info")];
   }
   return blok({ klucz: "kosz-wpisy", tytul: "Usunięte wpisy" }, h("div", { klasa: "kosz-pojemnik", klucz: "kosz-pojemnik" }, kom, tresc));
@@ -13549,7 +13877,7 @@ function zbudujWidok(t) {
   if (t.serwer && t.widok !== "brak" && !kolejnoscSerwerow().includes(t.serwer)) return widokBrak(t, "Serwera " + t.serwer + " nie ma w danych.");
   // Listy starzeją się nawzajem: kosz po zmianach w eksploratorze, a lista katalogu po przywróceniu z kosza. Wejście do drugiego widoku wczytuje ją od nowa.
   if (t.widok === "obszar" && t.obszar === "kosz") app.pliki.klucz = null;
-  else Object.assign(app.kosz, { klucz: null, komunikat: null });
+  else Object.assign(app.kosz, { klucz: null, komunikat: null, oproznianie: null });
   switch (t.widok) {
     case "pulpit": return widokPulpit();
     case "serwer": return widokSerwer(t);

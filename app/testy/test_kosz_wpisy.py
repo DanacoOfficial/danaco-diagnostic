@@ -473,6 +473,94 @@ class TestUsuwaniaZKosza(PodstawaKosza):
         self.assertTrue(obcy.exists())
 
 
+class TestOproznianiaKosza(PodstawaKosza):
+    def oproznij(self, slowo: str = "opróżnij") -> dict:
+        return kosz_wpisy.oproznij({"potwierdzenie": slowo}, self.kosz)
+
+    def test_usuwa_wszystkie_wpisy_z_podkatalogow_i_zostawia_obce_pliki(self) -> None:
+        pliki = [self.wpis(self.zrodlo, "a"), self.wpis(self.zrodlo / "glebiej", "b"), self.wpis(Path("/etc/danaco"), "c")]
+        katalog = self.wpis(self.zrodlo, "k", None)
+        (katalog / "w.txt").write_text("w", encoding="utf-8")
+        obcy = self.kosz / "trash-config"
+        obcy.write_text("x", encoding="utf-8")
+        wynik = self.oproznij()
+        self.assertEqual(sorted(w["status"] for w in wynik["wyniki"]), ["usunieto"] * 4)
+        self.assertFalse(wynik["obcieto"])
+        self.assertTrue(all(not p.exists() for p in [*pliki, katalog]))
+        self.assertTrue(obcy.exists())
+        self.assertEqual(kosz_wpisy.lista(self.kosz, self.zasady)["wpisy"], [])
+
+    def test_wynik_nadaje_sie_do_jednego_wpisu_dziennika(self) -> None:
+        for numer in range(3):
+            self.wpis(self.zrodlo, f"p{numer}")
+        paczka = kosz_wpisy.wpis_dziennika_paczki(self.oproznij()["wyniki"])
+        self.assertEqual((paczka["wynik"], paczka["cel"]["liczba"], paczka["cel"]["udane"], paczka["cel"]["nieudane"]), ("ok", 3, 3, 0))
+
+    def test_slowo_potwierdzenia_jest_wymagane_i_niczego_nie_usuwa(self) -> None:
+        wpis = self.wpis(self.zrodlo, "a")
+        for slowo in ("", "usuń", None, 5, "opróżnij kosz"):
+            with self.subTest(slowo=slowo), self.assertRaises(BladPliku) as blad:
+                self.oproznij(slowo)
+            self.assertEqual(blad.exception.kod, "potwierdzenie-niezgodne")
+        self.assertTrue(wpis.exists())
+
+    def test_slowo_bez_wielkosci_liter_i_z_odstepami_wystarcza(self) -> None:
+        self.wpis(self.zrodlo, "a")
+        self.assertEqual(self.oproznij("  OPRÓŻNIJ ")["wyniki"][0]["status"], "usunieto")
+
+    def test_pusty_kosz_daje_pusty_wynik(self) -> None:
+        self.assertEqual(self.oproznij(), {"wyniki": [], "obcieto": False})
+
+    def test_brak_kosza_to_odmowa(self) -> None:
+        with self.assertRaises(BladPliku) as blad:
+            kosz_wpisy.oproznij({"potwierdzenie": "opróżnij"}, self.katalog / "nie-ma")
+        self.assertEqual(blad.exception.kod, "brak-kosza")
+
+    def test_wiele_paczek_i_limit_wpisow(self) -> None:
+        for numer in range(7):
+            self.wpis(self.zrodlo, f"p{numer}")
+        with mock.patch.object(kosz_wpisy, "PACZKA_OPROZNIANIA", 3), mock.patch.object(kosz_wpisy, "MAKS_WPISOW_OPROZNIANIA", 5):
+            wynik = self.oproznij()
+        self.assertEqual((len(wynik["wyniki"]), wynik["obcieto"]), (5, True))
+        self.assertEqual(len(kosz_wpisy.lista(self.kosz, self.zasady)["wpisy"]), 2)
+
+    def test_nieusuniety_wpis_jest_bledem_a_reszta_znika(self) -> None:
+        zostaje, znika = self.wpis(self.zrodlo, "zostaje"), self.wpis(self.zrodlo, "znika")
+
+        def rm_bez_jednego(argumenty: list[str], limit_s: float):
+            return kosz_wpisy_uruchom(["/usr/bin/rm", "-rf", "--", *(a for a in argumenty[3:] if a != str(zostaje))], limit_s)
+
+        with mock.patch.object(kosz_wpisy, "_uruchom", rm_bez_jednego):
+            wyniki = {w["wpis"]: w for w in self.oproznij()["wyniki"]}
+        self.assertEqual((wyniki[str(zostaje)]["status"], wyniki[str(zostaje)]["kod"]), ("blad", "usuwanie-nieudane"))
+        self.assertEqual(wyniki[str(znika)]["status"], "usunieto")
+        self.assertTrue(zostaje.exists())
+        paczka = kosz_wpisy.wpis_dziennika_paczki(list(wyniki.values()))
+        self.assertEqual((paczka["wynik"], paczka["poziom"]), ("czesciowo", "ostrzezenie"))
+
+    def test_po_przekroczeniu_czasu_reszta_jest_bledem_limitu(self) -> None:
+        wpis = self.wpis(self.zrodlo, "a")
+        with mock.patch.object(kosz_wpisy, "LIMIT_OPROZNIANIA_S", -1):
+            wyniki = self.oproznij()["wyniki"]
+        self.assertEqual([(w["status"], w["kod"]) for w in wyniki], [("blad", "limit-czasu")])
+        self.assertTrue(wpis.exists())
+
+    def test_operacja_przez_punkt_wejscia(self) -> None:
+        wpis = self.wpis(self.zrodlo, "a")
+        wynik = kosz_wpisy.wykonaj("kosz-oproznij", {"potwierdzenie": "opróżnij"}, self.zasady, io.BytesIO(), io.BytesIO(), glowny_kosz=self.kosz)
+        self.assertEqual(wynik["wyniki"][0]["status"], "usunieto")
+        self.assertFalse(wpis.exists())
+
+
+class TestDziennikaPaczki(PodstawaKosza):
+    def test_lista_elementow_jest_ograniczona_a_nieudane_sa_pierwsze(self) -> None:
+        wyniki = [{"wpis": f"/kosz/{n}", "status": "usunieto", "zrodlo": f"/x/{n}"} for n in range(10)]
+        wyniki.append({"wpis": "/kosz/zle", "status": "blad", "kod": "usuwanie-nieudane", "komunikat": "Nie udało się."})
+        paczka = kosz_wpisy.wpis_dziennika_paczki(wyniki, maks_elementow=4)
+        self.assertEqual((paczka["cel"]["liczba"], paczka["cel"]["udane"], paczka["cel"]["nieudane"]), (11, 10, 1))
+        self.assertEqual([e["wynik"] for e in paczka["cel"]["elementy"]], ["blad:usuwanie-nieudane", "ok", "ok", "ok"])
+
+
 class TestKoszTylkoDoOdczytu(PodstawaKosza):
     def wykonaj(self, operacja: str, parametry: dict):
         return kosz_wpisy.wykonaj(operacja, parametry, self.zasady, io.BytesIO(b""), io.BytesIO(), glowny_kosz=self.kosz)

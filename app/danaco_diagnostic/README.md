@@ -40,7 +40,7 @@ w `README.md` katalogu diagnostyki.
 | `porzadek.py` | powiązanie procesów z sesjami, grupy (przeglądarki, procesy sesji, usługi, kontenery), bezczynność z historii próbek, pozostałości | admin | tak |
 | `zakonczenie_grup.py` | plan, podgląd i wykonanie zakończenia pozostałości: sygnały całej grupie przez `pidfd`, ponowne sprawdzenie numeru i czasu startu | admin | tak |
 | `kosz.py` | rozmiar i wiek kosza (pomiar w osobnym wątku) | admin | tak |
-| `kosz_wpisy.py` | kosz w eksploratorze: lista wpisów, rozmiary, przywracanie na miejsce źródłowe, usuwanie z kosza na stałe, kosz tylko do odczytu, jeden wpis dziennika akcji na paczkę (`wpis_dziennika_paczki`) | admin | tak |
+| `kosz_wpisy.py` | kosz w eksploratorze: lista wpisów, rozmiary, przywracanie na miejsce źródłowe, usuwanie z kosza na stałe, kosz tylko do odczytu, jeden wpis dziennika akcji na paczkę (`wpis_dziennika_paczki`), opróżnienie całego kosza po wpisaniu słowa (`oproznij`) | admin | tak |
 | `historia_napraw.py` | historia napraw z dziennika akcji: wybór napraw, filtr akcji, serwera i wyniku, łączenie serii operacji kosza w jeden wpis (`GET /api/akcje/dziennik`) | admin | tak |
 | `alarmy.py` | alarmy z progów, stanu i dziennika powiadomień | admin | tak |
 | `trend.py` | trend z ostatniej godziny (60 punktów co minutę, zapis do `/run`) | admin | tak |
@@ -74,7 +74,7 @@ w `README.md` katalogu diagnostyki.
 | `poczta_serwerow.py` | poczta po stronie serwera naprawczego: zlecanie operacji serwerowi pocztowemu (`systemd-run` albo SSH), tokeny pobrań załączników, Cloudflare | admin | tak |
 | `cloudflare_poczta.py` | klient Cloudflare Email Routing: strefy, reguły przekazywania, adresy docelowe (token z pliku 0600) | admin | tak |
 | `kontrole_zewnetrzne.py` | wyniki strażników aplikacji z `data/kontrole/*.json` (sekcja `kontrole` stanu; alarmy w obszarze `kontrola`) | admin | tak |
-| `kopie.py` | kopie zapasowe Veeam: zadania z retencją, sesje, ostatnia udana kopia, punkty przywracania | admin | tak |
+| `kopie.py` | kopie zapasowe Veeam (tylko odczyt): zadania z retencją, sesje, ostatnia udana kopia, punkty przywracania, starsze sesje stronami i dziennik sesji na żądanie | admin | tak |
 | `punkty_kopii.py` | podgląd punktu przywracania Veeam i przywracanie z niego plików: montowanie tylko do odczytu (`point mount`), ochrona ścieżek w punkcie, odmontowanie po bezczynności, przywracanie z koszem zamiast nadpisania, porównanie wersji (operacje `punkt-*`) | admin | tak |
 | `zadania.py` | zadania zaplanowane (timery systemd): odczyt, wynik ostatniego przebiegu, zaległość, ochrona, teksty alarmów | admin | tak |
 | `harmonogram.py` | opis harmonogramu timera po polsku z `OnCalendar` i `On…USec` oraz okres między uruchomieniami | admin | tak |
@@ -88,6 +88,7 @@ w `README.md` katalogu diagnostyki.
 | `odczyty_zarzadzania.py` | rejestr odczytów obszarów zarządzania na żądanie; lokalnie albo przez SSH (`zarzadzanie-odczyt -`, zlecenie na stdin) | admin | tak |
 | `konta_serwera.py` | konta użytkowników serwera: lista z grupami, powłoką, logowaniem i kluczami; zakładanie, blokowanie, grupy | admin | tak |
 | `zapora.py` | zapora UFW: lista reguł (IPv4 i IPv6 razem), dodawanie i usuwanie, ochrona reguł SSH, diagnostyki i WireGuard | admin | tak |
+| `wstrzymanie_pakietow.py` | akcje `wstrzymaj-pakiet` i `zdejmij-wstrzymanie-pakietu` (`apt-mark hold` i `unhold` poza piaskownicą, z kontrolą stanu w bazie dpkg i blokady apt) | admin | tak |
 | `dziennik_systemowy.py` | przeglądarka dziennika systemowego (`journalctl`): jednostka, przedział, poziom, szukanie, strony z kotwicą czasu | admin | tak |
 | `kontenery_akcje.py` | kontenery Docker: uruchomienie, zatrzymanie, restart i dziennik kontenera przez gniazdo Dockera | admin | tak |
 | `witryny_caddy.py` | witryny z `caddy_odczyt` (pliki `strony.pliki_caddy`) z domenami i adresem strony do przejść, ważność certyfikatów z wyników `strony` albo z połączenia TLS z bramą, przeładowanie Caddy po `caddy validate`, odczyt `caddy-sprawdzenie` (samo sprawdzenie ustawień) | admin | tak |
