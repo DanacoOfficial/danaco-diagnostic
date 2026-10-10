@@ -431,6 +431,18 @@ class TestWyscigowUsunieciaKonta(PodstawaUsuwania):
         self.assertTrue(sprawdzony.is_dir() or len(w_koszu) == 1)
         self.assertTrue(((w_koszu[0] if w_koszu else sprawdzony) / ".ssh" / "authorized_keys").is_file())
 
+    def test_bez_podmiany_katalog_domowy_trafia_do_kosza_przez_usun_wpis(self) -> None:
+        """Ta sama droga bez podmiany (prawdziwe `usun_wpis` z katalogu otwartego przed `userdel`): katalog domowy jest w koszu."""
+        self.podmieniono = True
+        token = self.przygotuj(kb.USUN, {"konto": "jan"})["token"]
+        wynik = self.wykonaj(token, potwierdzenie="jan")
+        self.assertEqual(wynik["szczegoly"]["katalog_domowy"], "/home/jan")
+        w_koszu = [p for p in self.kosz.iterdir() if p.name.endswith("_jan")]
+        self.assertEqual(len(w_koszu), 1)
+        self.assertTrue((w_koszu[0] / ".ssh" / "authorized_keys").is_file())
+        self.assertFalse(os.path.lexists(self.domy / "jan"))
+        self.assertEqual(_zawartosc(self.obcy), self.obcy_przed)
+
 
 class TestWyscigowDodaniaKlucza(ZSshKeygen, PodstawaDostepu):
     """Dopisanie klucza: katalog nadrzędny katalogu domowego podmieniony na dowiązanie między sprawdzeniem klucza (odczyt pliku konta)
