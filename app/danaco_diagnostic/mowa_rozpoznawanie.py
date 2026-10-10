@@ -12,6 +12,26 @@ MAKS_PARAMETROW_B = 4096
 MAKS_NAGRANIA_B = 8 * 1024 * 1024  # zapas ponad limit usługi (asystent.MAKS_NAGRANIA_B): ten skrypt nie zna ustawień usługi
 
 
+# Whisper na ciszy i szumie „słyszy” zdania z napisów do filmów, których nikt nie wypowiedział (np. „Dzięki za oglądanie!”);
+# takie wyniki trafiały do asystenta jako pytania.
+WYMYSLONE_NAPISY = (
+    "dzięki za oglądanie", "dziękuję za oglądanie", "dzięki za uwagę", "napisy wykonane przez", "napisy stworzone przez",
+    "subskrybuj", "zasubskrybuj", "do zobaczenia w następnym", "tłumaczenie i napisy", "amara.org",
+)
+PROG_BRAKU_MOWY = 0.6
+PROG_PEWNOSCI = -1.0
+
+
+def segment_z_mowa(segment) -> bool:
+    """Segment, który model sam ocenia jako ciszę o niskiej pewności, nie jest mową."""
+    return not (segment.no_speech_prob > PROG_BRAKU_MOWY and segment.avg_logprob < PROG_PEWNOSCI)
+
+
+def wymyslony_napis(tekst: str) -> bool:
+    maly = tekst.lower().strip(" .!?…")
+    return bool(maly) and any(fraza in maly for fraza in WYMYSLONE_NAPISY) and len(maly) <= 60
+
+
 def main() -> int:
     parametry = json.loads(sys.stdin.buffer.readline(MAKS_PARAMETROW_B))
     nagranie = sys.stdin.buffer.read(MAKS_NAGRANIA_B + 1)
@@ -27,7 +47,9 @@ def main() -> int:
             io.BytesIO(nagranie), language=str(parametry.get("jezyk", "pl")), beam_size=1, vad_filter=True,
             vad_parameters={"min_silence_duration_ms": 400}, condition_on_previous_text=False, without_timestamps=True,
         )
-        tekst = " ".join(segment.text.strip() for segment in segmenty).strip()
+        tekst = " ".join(segment.text.strip() for segment in segmenty if segment_z_mowa(segment)).strip()
+        if wymyslony_napis(tekst):
+            tekst = ""
         czas = round(float(informacje.duration), 2)
     except Exception:  # noqa: BLE001 — zob. komentarz wyżej
         tekst, czas = "", 0.0

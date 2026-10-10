@@ -8,6 +8,7 @@ import os
 import re
 import tempfile
 import threading
+import types
 import unittest
 from pathlib import Path
 from typing import Any
@@ -224,6 +225,21 @@ class TestMaskowania(unittest.TestCase):
     def test_zwykly_tekst_zostaje(self) -> None:
         tekst = "Usługa danaco-caddy.service działa od 3 dni, pamięć 12%."
         self.assertEqual(zamaskuj(tekst), tekst)
+
+
+class TestFiltrowRozpoznawania(unittest.TestCase):
+    def test_zmyslone_napisy_whispera_sa_odrzucane_a_zwykle_pytania_nie(self) -> None:
+        from danaco_diagnostic import mowa_rozpoznawanie as m
+        self.assertTrue(m.wymyslony_napis("Dzięki za oglądanie!"))
+        self.assertTrue(m.wymyslony_napis("Napisy wykonane przez społeczność Amara.org"))
+        self.assertFalse(m.wymyslony_napis("nie pojawiały się żadne błędy"))
+        self.assertFalse(m.wymyslony_napis(""))
+
+    def test_segment_ciszy_o_niskiej_pewnosci_nie_jest_mowa(self) -> None:
+        from danaco_diagnostic import mowa_rozpoznawanie as m
+        self.assertFalse(m.segment_z_mowa(types.SimpleNamespace(no_speech_prob=0.9, avg_logprob=-1.5)))
+        self.assertTrue(m.segment_z_mowa(types.SimpleNamespace(no_speech_prob=0.9, avg_logprob=-0.3)))
+        self.assertTrue(m.segment_z_mowa(types.SimpleNamespace(no_speech_prob=0.1, avg_logprob=-1.5)))
 
 
 class TestPozostalosciKonta(unittest.TestCase):
