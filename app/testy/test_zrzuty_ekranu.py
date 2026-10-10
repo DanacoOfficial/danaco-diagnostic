@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -183,6 +184,15 @@ class TestListyWidokow(unittest.TestCase):
             self.assertIn(f"widok-serwer-danaco-nexus-{obszar}", identyfikatory)
         for temat in z.wartosci_stalej(zrodlo, "TEMATY_NAWIGACJI", r'\bid:\s*"([a-z0-9-]+)"'):
             self.assertIn(f"stan-nawigacja-{temat}", identyfikatory)
+
+    def test_kazde_okno_dialogowe_ma_stan_w_zrzutach(self) -> None:
+        # Okna, których stan wymaga dłuższego scenariusza atrapy (konflikt nazw w koszu, zamontowana kopia), są na razie świadomie pominięte.
+        pominiete = {"okno-kosza", "okno-przywracania"}
+        okna = set(re.findall(r'<dialog\b[^>]*\bid="([a-z0-9-]+)"', z.SZABLON.read_text(encoding="utf-8")))
+        stany = (Path(z.__file__).parent / "przegladarka" / "zrzuty-stany.cjs").read_text(encoding="utf-8")
+        self.assertTrue(okna)
+        for okno in sorted(okna - pominiete):
+            self.assertIn(f"#{okno}", stany, f"okno {okno} nie ma stanu w zrzuty-stany.cjs")
 
     def test_brak_stalej_w_zrodlach_jest_bledem_z_opisem(self) -> None:
         with self.assertRaisesRegex(z.BladZrzutow, "ID_OBSZAROW"):

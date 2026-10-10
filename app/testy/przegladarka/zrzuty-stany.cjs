@@ -20,6 +20,32 @@ const rozwinMenuOpisow = async (strona) => {
   await strona.locator("#dymek").waitFor({ state: "visible", timeout: 5000 });
 };
 
+const otworzWlasciwosci = async (strona) => {
+  await strona.locator(".tabela-plikow tbody tr").first().getByRole("button", { name: "Właściwości" }).click();
+  await strona.locator("#okno-wlasciwosci [role=tab]").first().waitFor({ timeout: 8000 });
+};
+const zamknijEdytorZeZmianami = async (strona) => {
+  await strona.locator(".cm-content").click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("zmiana");
+  await strona.locator("a", { hasText: "Zamknij" }).click();
+  await strona.locator("#okno-edytora[open]").waitFor({ timeout: 8000 });
+};
+// Z menu „+” paska asystenta, a gdy pasek jest schowany — z panelu nawigacji, jak w scenariuszach okna ustawień.
+const otworzUstawieniaAsystenta = async (strona) => {
+  await strona.locator("#asystent-pasek").waitFor({ timeout: 8000 });
+  const plus = strona.locator("#asystent-pasek [data-asystent-plus]");
+  if (await plus.isVisible()) {
+    await plus.click();
+    await strona.locator("#asystent-pasek [data-asystent-menu] button", { hasText: "Ustawienia asystenta" }).click();
+  } else {
+    await otworzPanelNawigacji(strona);
+    await strona.locator("#panel-nawigacji a", { hasText: "Ustawienia asystenta" }).click();
+  }
+  await strona.locator("#ustawienia-asystenta").waitFor({ state: "visible", timeout: 8000 });
+  await strona.waitForFunction(() => !document.querySelector("#ustawienia-asystenta .kreci"), null, { timeout: 8000 });
+};
+
 // Akcje wskazywane w widoki.json polem `akcja` (wspólne dla widoków wyliczanych ze źródeł).
 const AKCJE = { "panel-nawigacji": otworzPanelNawigacji };
 
@@ -29,6 +55,9 @@ const STANY = [
   stan("bez-polaczenia", SERWER + "/uslugi", { plik: "offline.html" }),
   stan("blad-stanu", SERWER + "/procesor", { scenariusz: { stan: "blad" } }),
   stan("okno-naprawy", SERWER + "/uslugi/danaco-nexus-api.service", { przygotuj: otworzOknoNaprawy }),
+  stan("okno-wlasciwosci", SERWER + "/pliki/%2Fsrv%2Fdane", { przygotuj: otworzWlasciwosci }),
+  stan("okno-edytora-niezapisane", SERWER + "/edycja/%2Fetc%2Fhosts", { przygotuj: zamknijEdytorZeZmianami }),
+  stan("okno-ustawien-asystenta", SERWER + "/uslugi", { scenariusz: SCENARIUSZ_ASYSTENTA, przygotuj: otworzUstawieniaAsystenta }),
   stan("dymek-opisu", SERWER + "/uslugi/danaco-nexus-api.service", { przygotuj: rozwinMenuOpisow }),
   stan("pusty-dziennik-napraw", SERWER + "/naprawy", { scenariusz: { dziennik: "pusty" } }),
   stan("blad-dziennika-napraw", SERWER + "/naprawy", { scenariusz: { dziennik: "blad" } }),
