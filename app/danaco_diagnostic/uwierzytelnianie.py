@@ -651,7 +651,7 @@ class Uwierzytelnianie:
         if self.ustawienia.serwer_wydaje_polecenia:
             raise BladAkcji("zrodlo-niedozwolone", "Ten serwer wydaje polecenia i nie przyjmuje ich od innych serwerów.")
         oczekiwany = hmac.new(self._klucz(), tresc.encode("utf-8"), hashlib.sha256).hexdigest()
-        if not isinstance(podpis, str) or not hmac.compare_digest(oczekiwany, podpis):
+        if not isinstance(podpis, str) or not hmac.compare_digest(oczekiwany.encode("ascii"), podpis.encode("utf-8", "replace")):
             raise BladAkcji("zrodlo-niedozwolone", "Podpis polecenia jest niepoprawny.")
         try:
             dane = json.loads(tresc)

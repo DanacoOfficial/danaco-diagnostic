@@ -72,6 +72,6 @@ class PodgladyUprawnien:
         if zapis is None or zapis.wygasa <= self._zegar():
             raise niewazny
         oczekiwany = self._podpis(identyfikator, self._skrot(serwer, parametry, zapis.ino, zapis.urzadzenie, zapis.wpisy))
-        if not hmac.compare_digest(oczekiwany, podpis):
+        if not hmac.compare_digest(oczekiwany.encode("ascii"), podpis.encode("utf-8", "replace")):
             raise niewazny
         return zapis
