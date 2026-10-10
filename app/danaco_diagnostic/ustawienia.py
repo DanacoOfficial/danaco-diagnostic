@@ -40,8 +40,8 @@ SCIEZKA_USTAWIEN = KATALOG_SEKRETOW / "ustawienia.json"
 # Katalogi konfiguracji Claude Code (z podkatalogiem `projects`) poza domami kont: profile Code CLI aplikacji w katalogach
 # danych projektów, także ich podprofile kont. Wzorce glob, sprawdzane przy każdym odczycie listy sesji.
 KONFIGURACJE_CLAUDE_DOMYSLNE = tuple(
-    str(KATALOG_SERWERA / "danaco-projects" / glebokosc / "dane" / "claude-profil" / podprofil)
-    for glebokosc in ("*/*/*", "*/*/*/*") for podprofil in ("", "konta/*")
+    str(KATALOG_SERWERA / "danaco-projects" / uklad / "claude-profil" / podprofil)
+    for uklad in ("*/environments/*/*/data", "*/*/*/*/dane") for podprofil in ("", "konta/*")
 )
 CO_ILE_DOMYSLNE = {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900}
 WZORCE_ZAPOMNIANYCH_DOMYSLNE = (
@@ -118,9 +118,10 @@ ASYSTENT_POLA = {"wlaczony", "uzytkownik", "code_cli", "miejsce", "tokeny", "kat
 MOWA_POLA = {"wlaczona", "uzytkownik", "ukryte", "google_klucz", "glos_domyslny", "ffmpeg", "python_rozpoznawania", "model_rozpoznawania", "piper", "glos", "limit_czasu_s"}
 CODE_CLI_DOMYSLNY = Path("/usr/local/sbin/danaco-code-cli")
 MIEJSCE_ASYSTENTA_DOMYSLNE = "diagnostic/asystent"
-KLUCZ_GOOGLE_DOMYSLNY = Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/produkcja/konfiguracja/google-api-key")
+ETAPY_NEXUSA_1_0 = Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/environments")
+KLUCZ_GOOGLE_DOMYSLNY = ETAPY_NEXUSA_1_0 / "production" / "nexus" / "config" / "google-api-key"
 KATALOG_PROGRAMOW = Path("/danaco-nexus/danaco-programs")
-TOKENY_ASYSTENTA_DOMYSLNE = Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/produkcja/dane/claude-profil/oauth-tokeny")
+TOKENY_ASYSTENTA_DOMYSLNE = ETAPY_NEXUSA_1_0 / "production" / "nexus" / "data" / "claude-profil" / "oauth-tokeny"
 WYSILKI_ASYSTENTA = ("low", "medium", "high", "xhigh", "max")
 DANACO_CONFIG_POLA = {
     "korzen", "magazyn", "program", "katalogi_kodu", "przechwytywanie", "co_ile_skanu_kodu_s", "retencja_dni", "poziom_alarmow",
@@ -296,7 +297,7 @@ class Mowa:
 
     wlaczona: bool = True
     uzytkownik: str = "danaco-nexus"
-    ukryte: tuple[Path, ...] = (Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/produkcja"), Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/przedsionek"), Path("/danaco-nexus/danaco-user"), Path("/root"))
+    ukryte: tuple[Path, ...] = (ETAPY_NEXUSA_1_0 / "production" / "nexus", ETAPY_NEXUSA_1_0 / "staging" / "nexus", Path("/danaco-nexus/danaco-user"), Path("/root"))
     google_klucz: Path = KLUCZ_GOOGLE_DOMYSLNY
     glos_domyslny: str = ""
     ffmpeg: str = "ffmpeg"

@@ -93,8 +93,8 @@ class TestOpisowUslug(unittest.TestCase):
     def test_katalog_uslugi_z_workingdirectory_i_execstart(self) -> None:
         self.assertEqual(uslugi.katalog_uslugi({"WorkingDirectory": "/danaco-nexus/danaco-projects/x/kod"}), "/danaco-nexus/danaco-projects/x/kod")
         self.assertEqual(uslugi.katalog_uslugi({"WorkingDirectory": "!/srv/app"}), "/srv/app")
-        wiersz = "{ path=/usr/bin/node ; argv[]=/usr/bin/node /danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/app.js ; ignore_errors=no }"
-        self.assertEqual(uslugi.katalog_uslugi({"WorkingDirectory": "", "ExecStart": wiersz}), "/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/app.js")
+        wiersz = "{ path=/usr/bin/node ; argv[]=/usr/bin/node /danaco-nexus/danaco-projects/danaco-nexus-1.0/environments/production/nexus/app/server.js ; ignore_errors=no }"
+        self.assertEqual(uslugi.katalog_uslugi({"WorkingDirectory": "", "ExecStart": wiersz}), "/danaco-nexus/danaco-projects/danaco-nexus-1.0/environments/production/nexus/app/server.js")
         self.assertIsNone(uslugi.katalog_uslugi({"ExecStart": "{ path=/usr/bin/true ; argv[]=/usr/bin/true }"}))
 
     def test_poprawione_opisy_i_ważność(self) -> None:

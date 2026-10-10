@@ -608,7 +608,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `haslo_modul` | plik `haslo.py` (tylko serwer naprawczy; `null` na pozostałych serwerach) |
 | `srodowiska_kod` | kod pośrednika maszyn wirtualnych (`null` tam, gdzie nie ma stref) |
 | `kosz`, `sesje` | katalogi kosza i sesji Claude |
-| `konfiguracje_claude` | wzorce glob katalogów konfiguracji Claude Code poza domami kont (profile Code CLI aplikacji); domyślnie `<katalog serwera>/danaco-projects/*/*/*[/*]/dane/claude-profil[/konta/*]` |
+| `konfiguracje_claude` | wzorce glob katalogów konfiguracji Claude Code poza domami kont (profile Code CLI aplikacji); domyślnie `<katalog serwera>/danaco-projects/*/environments/*/*/data/claude-profil[/konta/*]` (etapy Nexusa 1.0 i 2.0) oraz `<katalog serwera>/danaco-projects/*/*/*/*/dane/claude-profil[/konta/*]` |
 | `konfiguracja_git` | repozytorium konfiguracji pokazywane i zmieniane ze strony: `katalog` (domyślnie `/<serwer>/danaco-config`), `autor_nazwa` (domyślnie „Danaco Admin”) i `autor_email` (domyślnie adres właściciela) — autor każdego zatwierdzenia zrobionego ze strony |
 | `siec` | `publiczny`, `vrack`, `wireguard` (nazwy interfejsów), `monitoring_json`, `nazwy_peerow` (adres → nazwa) |
 | `uslugi_restart` | wzorce `fnmatch` usług własnych (np. `danaco-*.service`): pokazywane na liście także wtedy, gdy są zatrzymane |

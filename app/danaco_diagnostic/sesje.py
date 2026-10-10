@@ -51,15 +51,18 @@ def tekst_sekcji(tekst: str, tytul: str) -> str | None:
     return None
 
 
+ETAPY_APLIKACJI = {"staging": "przedsionek", "production": "produkcja"}
+
+
 def miejsce_aplikacji(sciezka: str | None) -> str | None:
-    """Projekt, dla którego działa Code CLI aplikacji, z katalogu konfiguracji albo roboczego (np. „Nexus 1.0 (przedsionek)”)."""
+    """Projekt, dla którego działa Code CLI aplikacji, z katalogu konfiguracji albo roboczego (np. „Nexus 1.0 (przedsionek)” dla katalogu etapu `staging`)."""
     nazwa = nazwa_projektu(projekt_z_katalogu(sciezka))
     if nazwa is None or sciezka is None:
         return nazwa
     czesci = sciezka.split("/")
-    for srodowisko in ("przedsionek", "produkcja"):
-        if srodowisko in czesci:
-            return f"{nazwa} ({srodowisko})"
+    for etap, opis in ETAPY_APLIKACJI.items():
+        if etap in czesci:
+            return f"{nazwa} ({opis})"
     return nazwa
 
 
