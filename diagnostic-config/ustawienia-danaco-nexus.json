@@ -18,7 +18,7 @@
     "serwer": "danaco-server",
     "adres_api": "http://127.0.0.1:2580",
     "uzytkownik": "admin",
-    "plik_hasla": "/etc/danaco/danaco-hotmail/admin.haslo",
+    "plik_hasla": "/danaco-server/danaco-config/secrets/danaco-mail/hotmail/admin.haslo",
     "plik_tokenu_cloudflare": "/danaco-nexus/danaco-config/secrets/danaco-diagnostic/cloudflare-poczta.token"
   },
   "haslo_modul": "/danaco-nexus/danaco-services/claude-code/straze/haslo.py",

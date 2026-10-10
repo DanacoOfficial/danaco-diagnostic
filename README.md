@@ -427,7 +427,7 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   `infrastruktura/monitoring/README.md`) i przekazuje przez `data/kontrole/e-kancelaria.json` (ważność 5 min).
 
 ## Poczta
-Zakładka „Poczta” (`#/poczta`) zarządza serwerem pocztowym Stalwart 0.16 (usługa `danaco-hotmail` na danaco-server) i przekazywaniem w Cloudflare.
+Zakładka „Poczta” (`#/poczta`) zarządza serwerem pocztowym Stalwart 0.16 (usługa `danaco-poczta` na danaco-server) i przekazywaniem w Cloudflare.
 - Strony: przegląd domen z kontami (rozmiar, limit, aliasy, stan, szukanie), konto (`#/poczta/konto/<id>`: hasło, limit, aliasy, wyłączenie, usunięcie),
   domena (`#/poczta/domena/<id>`: rekordy DNS MX, SPF, DKIM, DMARC do ustawienia u dostawcy domeny, usunięcie) i skrzynka (`#/poczta/skrzynka/<id>`: foldery,
   wiadomości, treść, załączniki; tylko do odczytu, treść HTML w ramce `sandbox` bez skryptów i bez obrazów z internetu).

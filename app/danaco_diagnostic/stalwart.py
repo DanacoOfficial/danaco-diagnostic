@@ -59,7 +59,7 @@ class KlientStalwart:
         try:
             status, odpowiedz = self._transport(metoda, self._adres + sciezka, self._naglowki(typ), tresc, CZAS_ZAPYTANIA_S)
         except (OSError, urllib.error.URLError) as blad:
-            raise BladAkcji("stalwart-niedostepny", "Serwer pocztowy nie odpowiada. Sprawdź, czy usługa danaco-hotmail działa.") from blad
+            raise BladAkcji("stalwart-niedostepny", "Serwer pocztowy nie odpowiada. Sprawdź, czy usługa danaco-poczta działa.") from blad
         if status in (401, 403):
             raise BladAkcji("stalwart-odmowa", "Serwer pocztowy odrzucił konto administratora używane przez diagnostykę.")
         if status != 200:
