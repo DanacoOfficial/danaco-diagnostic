@@ -6,7 +6,7 @@ Zakładka „Raport” w Danaco Config: wszystkie miejsca obu serwerów (projekt
 ## Kto korzysta
 - Moduły importujące: `komponenty/zakladka-config`.
 - Publiczny interfejs (eksporty): `trescRaportu(raport)`.
-- Punkty styku: komponent nie ma własnych klas (korzysta z `tabela`, `filtry`, `lista-stopniowa`, `plakietka`, `blok`).
+- Punkty styku: komponent nie ma własnych klas (korzysta z `tabela`, `filtry`, `lista-stopniowa`, `plakietka`, `blok`); kolumna „Model” ma modyfikator `tabela-wasko` (nazwa modelu w jednym wierszu).
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
