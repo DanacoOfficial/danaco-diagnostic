@@ -20,7 +20,7 @@ import { filtrListy } from "../filtry/filtry.js";
 import { blok } from "../blok/blok.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { przyciskAkcji } from "../przycisk/przycisk.js";
-import { powiadom } from "../powiadomienia/powiadomienia.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { OBSZARY_ALARMOW, notatkaNapraw, ryzykoPlakietka } from "../../wspolne/dla-obszarow.js";
 import { kontekstAkcjiSerwera } from "../maszyny/maszyny.js";
 import { adresZadania } from "../zadania/zadania.js";
@@ -276,8 +276,8 @@ function kluczWpisuNaprawy(w) {
 function elementPaczkiNaprawy(w, e, i, n) {
   const przywrocony = w.akcja === "kosz-przywroc" && e.wynik === "ok" && sciezkaPoprawna(e.do);
   return h("li", { klasa: "historia-napraw-element", klucz: "element|" + i },
-    h("span", { klasa: "historia-napraw-sciezka mono" }, tekstLub(e.zrodlo, "—")),
-    przywrocony && e.do !== e.zrodlo ? h("span", { klasa: "historia-napraw-sciezka mono", klucz: "do" }, "przywrócono jako " + e.do) : null,
+    h("span", { klasa: "historia-napraw-sciezka mono tabela-mono" }, tekstLub(e.zrodlo, "—")),
+    przywrocony && e.do !== e.zrodlo ? h("span", { klasa: "historia-napraw-sciezka mono tabela-mono", klucz: "do" }, "przywrócono jako " + e.do) : null,
     e.wynik && e.wynik !== "ok" ? wynikNaprawy({ wynik: e.wynik, komunikat: e.komunikat }) : null,
     przywrocony && n && moznaZmieniacSerwery() ? linkiPrzejsc([{ tekst: "Pokaż w katalogu", adres: adresWKatalogu(n, e.do) }], e.do) : null);
 }
@@ -313,7 +313,7 @@ function celNaprawy(w) {
   const przejscia = linkiPrzejsc(przejsciaNaprawy(w), opis);
   if (!przejscia) return opis;
   const tekst = cel && typeof cel.polecenie === "string" ? cel.polecenie : opis;
-  return h("div", { klasa: "historia-napraw-cel" }, opis ? h("span", { klasa: ["historia-napraw-tekst", sciezka && "mono"], opis: tekst !== opis ? tekst : null }, opis) : null, przejscia);
+  return h("div", { klasa: "historia-napraw-cel" }, opis ? h("span", { klasa: ["historia-napraw-tekst", sciezka && "mono tabela-mono"], opis: tekst !== opis ? tekst : null }, opis) : null, przejscia);
 }
 
 function filtrHistoriiNapraw(serwer) {
@@ -402,9 +402,9 @@ export function stanHistoriiNapraw() {
   if (app.tryb !== "na-zywo") return pustyKomunikat("Historia napraw jest dostępna, gdy strona ma połączenie z usługą diagnostyki.", "info");
   const d = app.dziennik;
   if (wpisyHistoriiNapraw() !== null) return null;
-  if (!d.blad || d.zapytanie !== zapytanieHistoriiNapraw(app.trasa)) return h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Pobieram historię napraw…");
+  if (!d.blad || d.zapytanie !== zapytanieHistoriiNapraw(app.trasa)) return h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram historię napraw…");
   return komunikat("uwaga", d.blad, h("button", {
-    type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "historia-napraw|ponow", opis: OPISY.historiaNapraw.ponow,
+    type: "button", klasa: "przycisk tabela-przycisk historia-napraw-przycisk przycisk-obrys przycisk-maly", klucz: "historia-napraw|ponow", opis: OPISY.historiaNapraw.ponow,
     onclick: () => { app.dziennik.pobrano = 0; app.dziennik.blad = null; odswiezWidok(); },
   }, "Spróbuj ponownie"));
 }
@@ -416,12 +416,12 @@ export function tabelaNapraw(o) {
     return {
       klucz: kluczWpisuNaprawy(w) + "|" + i,
       komorki: {
-        czas: { tresc: [h("span", { klasa: "nazwa-wiersza" }, dataGodzina(w.czas) || "—"),
-          n ? h("a", { klasa: "druga-linia", href: adresObszaru(n, "naprawy"), opis: "Historia napraw serwera " + n }, n) : drugaLinia(o.zSerwerem && w.serwer ? w.serwer : null)] },
+        czas: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza" }, dataGodzina(w.czas) || "—"),
+          n ? h("a", { klasa: "tabela-druga-linia", href: adresObszaru(n, "naprawy"), opis: "Historia napraw serwera " + n }, n) : drugaLinia(o.zSerwerem && w.serwer ? w.serwer : null)] },
         akcja: nazwaAkcji(w),
         cel: { tresc: celNaprawy(w) },
         wynik: { tresc: wynikNaprawy(w) },
-        zrodlo: { tresc: h("span", { klasa: w.zrodlo === "asystent" ? null : "mono" }, zrodloNaprawy(w)) },
+        zrodlo: { tresc: h("span", { klasa: w.zrodlo === "asystent" ? null : "mono tabela-mono" }, zrodloNaprawy(w)) },
       },
     };
   });
@@ -446,7 +446,7 @@ function historiaNapraw(ctx) {
   return [
     filtryHistoriiNapraw(ctx, f),
     !wpisy.length && aktywny
-      ? h("p", { klasa: "pusty", klucz: "historia-napraw|pusty" }, ikona("info"), "Brak napraw pasujących do filtra. ", h("button", {
+      ? h("p", { klasa: "komunikat-pusty", klucz: "historia-napraw|pusty" }, ikona("info"), "Brak napraw pasujących do filtra. ", h("button", {
         type: "button", klasa: "link-strzalka", opis: OPISY.historiaNapraw.wyczysc, onclick: () => zmienFiltrHistoriiNapraw(f, { akcja: "wszystkie", wynik: "wszystkie", serwer: ctx.nazwa }),
       }, "Wyczyść filtry"))
       : tabelaNapraw({ id: HISTORIA_NAPRAW.idTabeli, start: 10, zSerwerem: f.serwer !== ctx.nazwa, pusty: "W dzienniku nie ma jeszcze żadnych napraw." }),
@@ -462,7 +462,7 @@ export function ocenaObszaruNaprawy(ctx) {
 export function trescNaprawy(ctx) {
   const wpisy = tablica(wpisyHistoriiNapraw());
   const ostatnia = wpisy[0] || null;
-  const karty = h("div", { klasa: "karty-napraw", klucz: "karty-napraw" }, NAPRAWY_SERWERA.map((p) => h("article", { klasa: "karta-naprawy", klucz: "naprawa|" + p.akcja },
+  const karty = h("div", { klasa: "historia-napraw-karty", klucz: "karty-napraw" }, NAPRAWY_SERWERA.map((p) => h("article", { klasa: "historia-napraw-karta", klucz: "naprawa|" + p.akcja },
     h("h3", { klasa: "k-tytul-karty" }, p.tytul),
     h("p", null, p.opis),
     ryzykoPlakietka(p.ryzyko),

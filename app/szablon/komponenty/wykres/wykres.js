@@ -35,24 +35,24 @@ export function wykres(o) {
     return wynik;
   };
   const linie = o.serie.flatMap((seria, idx) => odcinki(seria.wartosci).map((indeksy) => {
-    const klasa = "linia-wykresu" + (idx === 1 ? " linia-2" : (idx === 2 ? " linia-3" : ""));
+    const klasa = "wykres-linia" + (idx === 1 ? " wykres-linia-2" : (idx === 2 ? " wykres-linia-3" : ""));
     if (indeksy.length === 1) {
       const i = indeksy[0];
-      return s("line", { class: klasa + " kropka", x1: x(i).toFixed(1), x2: x(i).toFixed(1), y1: y(seria.wartosci[i]).toFixed(1), y2: y(seria.wartosci[i]).toFixed(1) });
+      return s("line", { class: klasa + " wykres-linia-kropka", x1: x(i).toFixed(1), x2: x(i).toFixed(1), y1: y(seria.wartosci[i]).toFixed(1), y2: y(seria.wartosci[i]).toFixed(1) });
     }
     return s("polyline", { class: klasa, points: indeksy.map((i) => x(i).toFixed(1) + "," + y(seria.wartosci[i]).toFixed(1)).join(" ") });
   }));
-  const awarie = tablica(o.awarie).map((a, i) => (a ? s("line", { class: "awaria-wykresu", x1: x(i).toFixed(1), x2: x(i).toFixed(1), y1: 0, y2: H }) : null));
+  const awarie = tablica(o.awarie).map((a, i) => (a ? s("line", { class: "wykres-awaria", x1: x(i).toFixed(1), x2: x(i).toFixed(1), y1: 0, y2: H }) : null));
   const pole = o.serie.length === 1 && n > 1 && o.serie[0].wartosci.every((v) => Number.isFinite(v))
-    ? s("polygon", { class: "pole-wykresu", points: "0," + H + " " + o.serie[0].wartosci.map((v, i) => x(i).toFixed(1) + "," + y(v).toFixed(1)).join(" ") + " " + W + "," + H })
+    ? s("polygon", { class: "wykres-pole", points: "0," + H + " " + o.serie[0].wartosci.map((v, i) => x(i).toFixed(1) + "," + y(v).toFixed(1)).join(" ") + " " + W + "," + H })
     : null;
-  const znacznik = s("line", { class: "znacznik", x1: 0, x2: 0, y1: 0, y2: H, visibility: "hidden" });
+  const znacznik = s("line", { class: "wykres-znacznik", x1: 0, x2: 0, y1: 0, y2: H, visibility: "hidden" });
   const opisPunktu = (i) => {
     const czesci = o.serie.map((seria) => (o.serie.length > 1 ? seria.nazwa + " " : "") + (o.format(seria.wartosci[i]) || o.opisBraku || "brak danych"));
     return godzina(czasy[i]) + ": " + (o.serie.length > 1 ? czesci.join(", ") : o.nazwaWartosci + " " + czesci[0]) + ".";
   };
   const pokaz = (svg, i, xPointer) => {
-    const znak = svg.querySelector("line.znacznik");
+    const znak = svg.querySelector("line.wykres-znacznik");
     znak.setAttribute("x1", x(i).toFixed(1));
     znak.setAttribute("x2", x(i).toFixed(1));
     znak.setAttribute("visibility", "visible");
@@ -63,10 +63,10 @@ export function wykres(o) {
     "aria-label": o.tytul + ": teraz " + (o.format(ostatnie) || o.opisBraku || "brak danych") + ", najwyżej " + (o.format(najwyzej) || "brak danych") + ", najniżej " + (o.format(najnizej) || "brak danych") + " " + (o.okres || "w ostatniej godzinie") + ". Strzałki przeglądają kolejne punkty.",
     "data-opis": o.opis,
   },
-    [0, 0.5, 1].map((u) => s("line", { class: "siatka", x1: 0, x2: W, y1: (H - 2 - u * (H - 6)).toFixed(1), y2: (H - 2 - u * (H - 6)).toFixed(1) })),
-    o.prog && o.prog <= o.maks ? s("line", { class: "prog-wykresu", x1: 0, x2: W, y1: y(o.prog).toFixed(1), y2: y(o.prog).toFixed(1) }) : null,
+    [0, 0.5, 1].map((u) => s("line", { class: "wykres-siatka", x1: 0, x2: W, y1: (H - 2 - u * (H - 6)).toFixed(1), y2: (H - 2 - u * (H - 6)).toFixed(1) })),
+    o.prog && o.prog <= o.maks ? s("line", { class: "wykres-prog", x1: 0, x2: W, y1: y(o.prog).toFixed(1), y2: y(o.prog).toFixed(1) }) : null,
     pole, awarie, linie, znacznik);
-  svg.daneWykresu = { n, pokaz, ukryj: (el) => el.querySelector("line.znacznik").setAttribute("visibility", "hidden") };
+  svg.daneWykresu = { n, pokaz, ukryj: (el) => el.querySelector("line.wykres-znacznik").setAttribute("visibility", "hidden") };
   svg.onpointermove = (e) => {
     if (e.pointerType !== "mouse" || n < 1) return;
     const r = svg.getBoundingClientRect();
@@ -105,10 +105,10 @@ export function wykres(o) {
     svg,
     h("div", { klasa: "wykres-os" }, h("span", null, godzina(czasy[0]) || "—"), h("span", null, "teraz")),
     h("div", { klasa: "wykres-legenda" },
-      o.serie.length > 1 ? o.serie.map((seria, idx) => h("span", { klucz: o.klucz + "|l" + idx }, probka("l" + (idx + 1)), seria.nazwa)) : null,
+      o.serie.length > 1 ? o.serie.map((seria, idx) => h("span", { klucz: o.klucz + "|l" + idx }, probka("wykres-legenda-l" + (idx + 1)), seria.nazwa)) : null,
       h("span", { opis: "Najwyższa i najniższa wartość " + (o.okres ? o.okres : "z ostatniej godziny") + "." }, "najwyżej " + (o.format(najwyzej) || "—") + ", najniżej " + (o.format(najnizej) || "—")),
-      o.awarie && o.awarie.some(Boolean) ? h("span", { opis: "Czerwona kreska oznacza sprawdzenie, na które nie było odpowiedzi." }, s("svg", { viewBox: "0 0 22 6", "aria-hidden": "true", focusable: "false" }, s("line", { class: "lk", x1: 11, x2: 11, y1: 0, y2: 6 })), "brak odpowiedzi") : null,
-      o.prog && o.prog <= o.maks ? h("span", { opis: o.opisProgu || null }, probka("lp"), o.nazwaProgu || "próg") : null));
+      o.awarie && o.awarie.some(Boolean) ? h("span", { opis: "Czerwona kreska oznacza sprawdzenie, na które nie było odpowiedzi." }, s("svg", { viewBox: "0 0 22 6", "aria-hidden": "true", focusable: "false" }, s("line", { class: "wykres-legenda-lk", x1: 11, x2: 11, y1: 0, y2: 6 })), "brak odpowiedzi") : null,
+      o.prog && o.prog <= o.maks ? h("span", { opis: o.opisProgu || null }, probka("wykres-legenda-lp"), o.nazwaProgu || "próg") : null));
 }
 
 export function wykresyGodziny(ctx, punkty) {
@@ -164,6 +164,6 @@ export function trescTrend(ctx) {
       { etykieta: "Oczekiwanie najwyżej", wartosc: psi.length ? liczba(Math.max(...psi), 1) : null, jednostka: "%", opis: OPISY.wykresy.oczekiwanie },
     ],
     tresc: [blok({ klucz: "wykresy", podtytul: "Jeden punkt na minutę. Najedź na wykres albo zaznacz go klawiszem Tab i użyj strzałek, żeby zobaczyć wartości z konkretnej minuty." },
-      h("div", { klasa: "wykresy", klucz: "wykresy" }, wykresyGodziny(ctx, punkty)))],
+      h("div", { klasa: "wykres-lista", klucz: "wykresy" }, wykresyGodziny(ctx, punkty)))],
   };
 }

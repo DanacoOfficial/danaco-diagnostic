@@ -29,7 +29,7 @@ import { blok } from "../blok/blok.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { powodBlokadyNapraw, przyciskAkcji } from "../przycisk/przycisk.js";
-import { ladnyMaks } from "../wykresy/wykresy.js";
+import { ladnyMaks } from "../wykres/wykres.js";
 import { skroconyTekst } from "../historia-napraw/historia-napraw.js";
 import { kontekstZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { witrynyLinkiKrokWizyty, witrynyLinkiWizyty } from "../witryny/witryny.js";
@@ -178,7 +178,7 @@ function odswiezZasob(z) {
 }
 
 function przyciskPonowieniaOdwiedzin(z) {
-  return h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "odw|ponow", opis: OPISY.odwiedziny.ponow, onclick: () => odswiezZasob(z) }, "Spróbuj ponownie");
+  return h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "odw|ponow", opis: OPISY.odwiedziny.ponow, onclick: () => odswiezZasob(z) }, "Spróbuj ponownie");
 }
 
 /* Dopóki nowe zestawienie się wczytuje, na ekranie zostaje poprzednie z tego samego widoku (bez migania pustym ekranem). */
@@ -190,7 +190,7 @@ function trescZasobu(z, budujTresc) {
   if (app.tryb !== "na-zywo") return [komunikat("info", "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki.")];
   const dane = daneZasobu(z);
   if (!dane && z.blad) return [komunikat("krytyczne", z.blad, przyciskPonowieniaOdwiedzin(z))];
-  if (!dane) return [h("p", { klasa: "ladowanie", rola: "status", klucz: "odw|ladowanie" }, h("span", { klasa: "kreci" }), "Wczytuję dane…")];
+  if (!dane) return [h("p", { klasa: "ladowanie", rola: "status", klucz: "odw|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję dane…")];
   return budujTresc(dane);
 }
 
@@ -217,18 +217,18 @@ function etykietaPunktu(p, krok) {
 /* Sterowanie: widoki, okres, grupa, witryna i szukanie */
 function pasekPodwidokow(t) {
   return h("nav", { klasa: "obszary-przelacznik-serwera", "aria-label": "Widoki odwiedzin", klucz: "odw|podwidoki" }, PODWIDOKI_ODWIEDZIN.map(([id, tekst]) => h("a", {
-    klasa: "pigulka-link", href: adresOdwiedzin(id, t.filtr), "aria-current": t.podwidok === id ? "page" : null, klucz: "odw|podwidok|" + id, opis: OPISY.odwiedziny.podwidoki[id],
+    klasa: "obszary-pigulka", href: adresOdwiedzin(id, t.filtr), "aria-current": t.podwidok === id ? "page" : null, klucz: "odw|podwidok|" + id, opis: OPISY.odwiedziny.podwidoki[id],
   }, tekst)));
 }
 
 function grupaPrzyciskowOdwiedzin(o) {
-  return h("div", { klasa: "grupa-przyciskow", rola: "group", "aria-label": o.etykieta, klucz: "odw|grupa|" + o.id }, o.opcje.map(([wartosc, tekst]) => h("button", {
+  return h("div", { klasa: "filtry-grupa-przyciskow", rola: "group", "aria-label": o.etykieta, klucz: "odw|grupa|" + o.id }, o.opcje.map(([wartosc, tekst]) => h("button", {
     type: "button", klucz: "odw|" + o.id + "|" + wartosc, "aria-pressed": o.biezaca === wartosc ? "true" : "false", opis: o.opisy[wartosc], onclick: () => o.zmien(wartosc),
   }, tekst)));
 }
 
 function poleOdwiedzin(o) {
-  return h("div", { klasa: "pole pole-odwiedzin", klucz: "odw|pole|" + o.id },
+  return h("div", { klasa: "pole odwiedziny-pole", klucz: "odw|pole|" + o.id },
     h("label", { for: "odw-" + o.id }, o.etykieta),
     h("input", {
       id: "odw-" + o.id, type: o.typ || "text", klucz: "odw|wejscie|" + o.id, wartosc: o.wartosc, autocomplete: "off", spellcheck: "false", opis: o.opis,
@@ -245,7 +245,7 @@ function listaWyboruWitryny(t) {
   const hosty = wpisy.map((w) => w.host);
   if (f.witryna && !hosty.includes(f.witryna)) hosty.push(f.witryna);
   const bezDziennika = new Set(wpisy.filter((w) => !w.ma_dane).map((w) => w.host));
-  return h("div", { klasa: "pole pole-odwiedzin", klucz: "odw|pole|witryna" },
+  return h("div", { klasa: "pole odwiedziny-pole", klucz: "odw|pole|witryna" },
     h("label", { for: "odw-witryna" }, "Witryna"),
     h("select", {
       id: "odw-witryna", klucz: "odw|wybor|witryna", opis: OPISY.odwiedziny.witryna, onchange: (e) => zmienFiltrOdwiedzin({ witryna: e.target.value }),
@@ -265,7 +265,7 @@ function listaWyboruWlasciwosci(t) {
   const zasob = zasobOdwiedzin("google", parametryFiltru(Object.assign({}, f, { wlasciwosc: "" }), POLA_FILTRU.google));
   const wlasciwosci = tablica(pobierz(daneZasobu(zasob), "wlasciwosci")).filter((w) => w && w.dostep).map((w) => w.wlasciwosc);
   if (f.wlasciwosc && !wlasciwosci.includes(f.wlasciwosc)) wlasciwosci.push(f.wlasciwosc);
-  return h("div", { klasa: "pole pole-odwiedzin", klucz: "odw|pole|wlasciwosc" },
+  return h("div", { klasa: "pole odwiedziny-pole", klucz: "odw|pole|wlasciwosc" },
     h("label", { for: "odw-wlasciwosc" }, "Właściwość"),
     h("select", {
       id: "odw-wlasciwosc", klucz: "odw|wybor|wlasciwosc", opis: OPISY.odwiedziny.wlasciwosc, onchange: (e) => zmienFiltrOdwiedzin({ wlasciwosc: e.target.value }),
@@ -280,7 +280,7 @@ function sterowanieOdwiedzin(t) {
   });
   const dzis = fDzien.format(Date.now());
   const daty = f.okres === "wlasny"
-    ? h("div", { klasa: "filtry", klucz: "odw|daty" },
+    ? h("div", { klasa: "filtry odwiedziny-filtry", klucz: "odw|daty" },
       poleOdwiedzin({ id: "od", etykieta: "Od", typ: "date", wartosc: f.od, opis: OPISY.odwiedziny.od }),
       poleOdwiedzin({ id: "do", etykieta: "Do", typ: "date", wartosc: f.do || dzis, opis: OPISY.odwiedziny.do }))
     : null;
@@ -295,24 +295,24 @@ function sterowanieOdwiedzin(t) {
     type: "search", klasa: "pole-szukaj", klucz: "odw|szukaj", placeholder: "Szukaj: adres, miasto, kraj, firma, źródło", "aria-label": "Szukaj wizyt", opis: OPISY.odwiedziny.szukaj,
     wartosc: f.q, autocomplete: "off", oninput: (e) => zmienFiltrOdwiedzinPozniej({ q: e.target.value.trim() }),
   })) : null;
-  const dodatkowe = wizyty ? h("details", { klasa: "filtry-dodatkowe", klucz: "odw|dodatkowe", open: f.kraj || f.miasto || f.ip || f.zrodlo || f.sciezka ? true : null },
+  const dodatkowe = wizyty ? h("details", { klasa: "odwiedziny-filtry-dodatkowe", klucz: "odw|dodatkowe", open: f.kraj || f.miasto || f.ip || f.zrodlo || f.sciezka ? true : null },
     h("summary", { opis: OPISY.odwiedziny.wiecejFiltrow }, "Więcej filtrów"),
-    h("div", { klasa: "filtry" },
+    h("div", { klasa: "filtry odwiedziny-filtry" },
       poleOdwiedzin({ id: "kraj", etykieta: "Kraj", wartosc: f.kraj, opis: OPISY.odwiedziny.kraj }),
       poleOdwiedzin({ id: "miasto", etykieta: "Miasto", wartosc: f.miasto, opis: OPISY.odwiedziny.miasto }),
       poleOdwiedzin({ id: "ip", etykieta: "Adres IP", wartosc: f.ip, opis: OPISY.odwiedziny.ip }),
       poleOdwiedzin({ id: "zrodlo", etykieta: "Źródło", wartosc: f.zrodlo, opis: OPISY.odwiedziny.zrodlo }),
       poleOdwiedzin({ id: "sciezka", etykieta: "Strona", wartosc: f.sciezka, opis: OPISY.odwiedziny.sciezka }))) : null;
-  const reszta = h("div", { klasa: "sterowanie-reszta", klucz: "odw|reszta" },
-    h("div", { klasa: "filtry", klucz: "odw|filtry" }, okres, grupa, t.podwidok === "google" ? listaWyboruWlasciwosci(t) : listaWyboruWitryny(t), kto),
+  const reszta = h("div", { klasa: "odwiedziny-sterowanie-reszta", klucz: "odw|reszta" },
+    h("div", { klasa: "filtry odwiedziny-filtry", klucz: "odw|filtry" }, okres, grupa, t.podwidok === "google" ? listaWyboruWlasciwosci(t) : listaWyboruWitryny(t), kto),
     daty, szukaj, dodatkowe);
   const waski = window.matchMedia && window.matchMedia("(max-width: 700px)").matches;
   const nazwaOkresu = (OKRESY_ODWIEDZIN.find((o) => o[0] === f.okres) || [null, ""])[1];
   const podsumowanie = [nazwaOkresu, t.podwidok === "google" ? null : (f.witryna || (GRUPY_ODWIEDZIN.find((g) => g[0] === f.grupa) || [null, ""])[1])].filter(Boolean).join(", ");
-  return h("div", { klasa: "sterowanie-odwiedzin", klucz: "odw|sterowanie" },
+  return h("div", { klasa: "odwiedziny-sterowanie", klucz: "odw|sterowanie" },
     pasekPodwidokow(t),
     waski
-      ? h("details", { klasa: "filtry-zwijane", klucz: "odw|filtry-zwijane", open: otwarteOdwiedziny("filtry") ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny("filtry", e.target.open) },
+      ? h("details", { klasa: "odwiedziny-filtry-zwijane", klucz: "odw|filtry-zwijane", open: otwarteOdwiedziny("filtry") ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny("filtry", e.target.open) },
         h("summary", { opis: OPISY.odwiedziny.filtry }, "Filtry" + (podsumowanie ? ": " + podsumowanie : "")), reszta)
       : reszta);
 }
@@ -347,7 +347,7 @@ export function zapiszPlikCsv(nazwa, wiersze) {
 
 export function przyciskCsv(o) {
   return h("button", {
-    type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: o.klucz, disabled: o.wylaczony ? true : null, opis: o.opis, onclick: o.dziala,
+    type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: o.klucz, disabled: o.wylaczony ? true : null, opis: o.opis, onclick: o.dziala,
   }, o.tekst || "Pobierz CSV");
 }
 
@@ -413,10 +413,10 @@ function tabelaZestawienia(o) {
   const wiersze = lista.map((p, i) => ({
     klucz: "w|" + i + "|" + p.klucz,
     komorki: {
-      nazwa: o.mono ? h("span", { klasa: "mono", opis: p.klucz }, p.nazwa || p.klucz) : (p.nazwa || p.klucz),
+      nazwa: o.mono ? h("span", { klasa: "mono tabela-mono odwiedziny-mono", opis: p.klucz }, p.nazwa || p.klucz) : (p.nazwa || p.klucz),
       wartosc: liczba(p[liczbaPole], 0),
       odslony: liczba(p.odslony, 0),
-      udzial: h("span", { klasa: "udzial-odwiedzin" }, procentOdwiedzin(p[liczbaPole], razem), miernik({ wartosc: p[liczbaPole], maks: razem, poziom: "info", etykieta: "Udział " + procentOdwiedzin(p[liczbaPole], razem) })),
+      udzial: h("span", { klasa: "odwiedziny-udzial" }, procentOdwiedzin(p[liczbaPole], razem), miernik({ wartosc: p[liczbaPole], maks: razem, poziom: "info", etykieta: "Udział " + procentOdwiedzin(p[liczbaPole], razem) })),
     },
   }));
   const csv = o.plik ? przyciskCsv({
@@ -447,15 +447,15 @@ function wykresOdwiedzin(szereg, o) {
   const szerokoscSlotu = n > 0 ? W / n : W;
   const y = (v) => H - 2 - (zakres(v / maks, 0, 1) * (H - 8));
   const slupki = punkty.map((_, i) => s("rect", {
-    class: "slupek", x: (i * szerokoscSlotu + szerokoscSlotu * 0.15).toFixed(2), width: Math.max(1, szerokoscSlotu * 0.7).toFixed(2), y: y(wartosci[i]).toFixed(2), height: (H - 2 - y(wartosci[i])).toFixed(2),
+    class: "wykres-slupek", x: (i * szerokoscSlotu + szerokoscSlotu * 0.15).toFixed(2), width: Math.max(1, szerokoscSlotu * 0.7).toFixed(2), y: y(wartosci[i]).toFixed(2), height: (H - 2 - y(wartosci[i])).toFixed(2),
   }));
-  const linia = dodatkowe.length ? s("polyline", { class: "linia-wykresu linia-2", points: dodatkowe.map((v, i) => ((i + 0.5) * szerokoscSlotu).toFixed(1) + "," + y(v).toFixed(1)).join(" ") }) : null;
+  const linia = dodatkowe.length ? s("polyline", { class: "wykres-linia wykres-linia-2", points: dodatkowe.map((v, i) => ((i + 0.5) * szerokoscSlotu).toFixed(1) + "," + y(v).toFixed(1)).join(" ") }) : null;
   const punktyPoprzedniego = poprzednie.map((v, i) => (v === null ? null : ((i + 0.5) * szerokoscSlotu).toFixed(1) + "," + y(v).toFixed(1))).filter(Boolean);
-  const liniaPoprzedniego = punktyPoprzedniego.length > 1 ? s("polyline", { class: "linia-wykresu linia-3", points: punktyPoprzedniego.join(" ") }) : null;
-  const znacznik = s("line", { class: "znacznik", x1: 0, x2: 0, y1: 0, y2: H, visibility: "hidden" });
+  const liniaPoprzedniego = punktyPoprzedniego.length > 1 ? s("polyline", { class: "wykres-linia wykres-linia-3", points: punktyPoprzedniego.join(" ") }) : null;
+  const znacznik = s("line", { class: "wykres-znacznik", x1: 0, x2: 0, y1: 0, y2: H, visibility: "hidden" });
   const opisPunktu = (i) => etykietaPunktu(punkty[i], szereg.krok) + ": " + o.opisPunktu(punkty[i], i);
   const pokaz = (svg, i, xPointer) => {
-    const znak = svg.querySelector("line.znacznik");
+    const znak = svg.querySelector("line.wykres-znacznik");
     const x = ((i + 0.5) * szerokoscSlotu).toFixed(1);
     znak.setAttribute("x1", x);
     znak.setAttribute("x2", x);
@@ -467,9 +467,9 @@ function wykresOdwiedzin(szereg, o) {
     viewBox: "0 0 " + W + " " + H, preserveAspectRatio: "none", rola: "group", tabindex: "0", "data-wykres": "", "data-klucz": o.klucz,
     "aria-label": o.tytul + ": razem " + suma + ". Strzałki przeglądają kolejne punkty.", "data-opis": o.opis,
   },
-    [0, 0.5, 1].map((u) => s("line", { class: "siatka", x1: 0, x2: W, y1: (H - 2 - u * (H - 8)).toFixed(1), y2: (H - 2 - u * (H - 8)).toFixed(1) })),
+    [0, 0.5, 1].map((u) => s("line", { class: "wykres-siatka", x1: 0, x2: W, y1: (H - 2 - u * (H - 8)).toFixed(1), y2: (H - 2 - u * (H - 8)).toFixed(1) })),
     slupki, linia, liniaPoprzedniego, znacznik);
-  svg.daneWykresu = { n, pokaz, ukryj: (el) => el.querySelector("line.znacznik").setAttribute("visibility", "hidden") };
+  svg.daneWykresu = { n, pokaz, ukryj: (el) => el.querySelector("line.wykres-znacznik").setAttribute("visibility", "hidden") };
   // Odświeżenie widoku przenosi te funkcje na wykres już obecny w dokumencie, więc działają na wykresie z zdarzenia, a nie z tej budowy.
   svg.onpointermove = (e) => {
     if (e.pointerType !== "mouse" || n < 1) return;
@@ -504,13 +504,13 @@ function wykresOdwiedzin(szereg, o) {
     app.ui.wykresy.delete(o.klucz);
     e.currentTarget.daneWykresu.ukryj(e.currentTarget);
   };
-  const probkaLinii = s("svg", { viewBox: "0 0 22 6", "aria-hidden": "true", focusable: "false" }, s("line", { class: "l2", x1: 0, x2: 22, y1: 3, y2: 3 }));
-  const probkaPoprzedniego = s("svg", { viewBox: "0 0 22 6", "aria-hidden": "true", focusable: "false" }, s("line", { class: "l3", x1: 0, x2: 22, y1: 3, y2: 3 }));
+  const probkaLinii = s("svg", { viewBox: "0 0 22 6", "aria-hidden": "true", focusable: "false" }, s("line", { class: "wykres-legenda-l2", x1: 0, x2: 22, y1: 3, y2: 3 }));
+  const probkaPoprzedniego = s("svg", { viewBox: "0 0 22 6", "aria-hidden": "true", focusable: "false" }, s("line", { class: "wykres-legenda-l3", x1: 0, x2: 22, y1: 3, y2: 3 }));
   return h("figure", { klasa: "wykres wykres-szeroki", klucz: o.klucz + "|figura", "data-klucz": o.klucz + "|figura" },
     h("figcaption", { klasa: "wykres-tytul" }, h("span", { klasa: "k-etykieta" }, o.tytul), h("span", { klasa: "wykres-teraz", opis: o.opisSumy }, o.suma)),
     svg,
     h("div", { klasa: "wykres-os" }, h("span", null, n ? etykietaPunktu(punkty[0], szereg.krok) : "—"), h("span", null, n ? etykietaPunktu(punkty[n - 1], szereg.krok) : "—")),
-    h("div", { klasa: "wykres-legenda" }, h("span", null, h("i", { klasa: "probka-slupek" }), o.nazwaSlupkow), o.nazwaLinii ? h("span", null, probkaLinii, o.nazwaLinii) : null,
+    h("div", { klasa: "wykres-legenda" }, h("span", null, h("i", { klasa: "odwiedziny-probka-slupek" }), o.nazwaSlupkow), o.nazwaLinii ? h("span", null, probkaLinii, o.nazwaLinii) : null,
       liniaPoprzedniego ? h("span", null, probkaPoprzedniego, o.nazwaPoprzedniej || "Poprzedni okres") : null));
 }
 
@@ -523,7 +523,7 @@ function komunikatyZasobu(d) {
 }
 
 function stopkaGeolokalizacji() {
-  return h("p", { klasa: "k-maly stopka-odwiedzin", klucz: "odw|licencja" }, h("a", { href: "https://db-ip.com", target: "_blank", rel: "noopener noreferrer", opis: OPISY.odwiedziny.licencja }, "IP geolocation by DB-IP"));
+  return h("p", { klasa: "k-maly formularz-zarzadzania-k-maly odwiedziny-stopka", klucz: "odw|licencja" }, h("a", { href: "https://db-ip.com", target: "_blank", rel: "noopener noreferrer", opis: OPISY.odwiedziny.licencja }, "IP geolocation by DB-IP"));
 }
 
 function ostrzezenieHistorii(zasobWitryn) {
@@ -552,10 +552,10 @@ function opisLudzi(d) {
 }
 
 function blokCoLiczymy(d) {
-  return h("details", { klasa: "co-liczymy", klucz: "odw|co-liczymy", open: otwarteOdwiedziny("coLiczymy") ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny("coLiczymy", e.target.open) },
+  return h("details", { klasa: "odwiedziny-co-liczymy", klucz: "odw|co-liczymy", open: otwarteOdwiedziny("coLiczymy") ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny("coLiczymy", e.target.open) },
     h("summary", { opis: OPISY.odwiedziny.coLiczymy }, "Co liczymy jako ludzi?"),
-    h("p", { klasa: "k-maly" }, "Ludzie: " + ilosc(d.ludzie.wizyty, "odwiedzina", "odwiedziny", "odwiedzin") + (d.niepewni ? ". Niepewne, osobno: " + ilosc(d.niepewni.wizyty, "wizyta", "wizyty", "wizyt") : "") + (d.uzytkownicy ? ". Zalogowani w aplikacji, osobno: " + ilosc(d.uzytkownicy.wizyty, "wizyta", "wizyty", "wizyt") : "") + ". Nie wliczamy:"),
-    h("ul", { klasa: "k-maly" }, podzialRuchu(d).map(([nazwa, n]) => h("li", null, nazwa + ": " + ilosc(n, "wizyta", "wizyty", "wizyt")))));
+    h("p", { klasa: "k-maly formularz-zarzadzania-k-maly" }, "Ludzie: " + ilosc(d.ludzie.wizyty, "odwiedzina", "odwiedziny", "odwiedzin") + (d.niepewni ? ". Niepewne, osobno: " + ilosc(d.niepewni.wizyty, "wizyta", "wizyty", "wizyt") : "") + (d.uzytkownicy ? ". Zalogowani w aplikacji, osobno: " + ilosc(d.uzytkownicy.wizyty, "wizyta", "wizyty", "wizyt") : "") + ". Nie wliczamy:"),
+    h("ul", { klasa: "k-maly formularz-zarzadzania-k-maly" }, podzialRuchu(d).map(([nazwa, n]) => h("li", null, nazwa + ": " + ilosc(n, "wizyta", "wizyty", "wizyt")))));
 }
 
 function kartaNajwazniejsze(d, t) {
@@ -581,14 +581,14 @@ function kartaNajwazniejsze(d, t) {
     ["Najczęstsza fraza z Google", fraza],
     ["Odsetek telefonów", sumaUrzadzen ? procentOdwiedzin(telefony ? telefony.wizyty : 0, sumaUrzadzen) : "brak danych"],
   ];
-  return h("section", { klasa: "karta-wazne", klucz: "odw|karta", "aria-labelledby": "odw-karta-naglowek" },
+  return h("section", { klasa: "odwiedziny-karta-wazne", klucz: "odw|karta", "aria-labelledby": "odw-karta-naglowek" },
     h("h2", { klasa: "k-tytul-karty", id: "odw-karta-naglowek", opis: OPISY.odwiedziny.karta }, "Najważniejsze w tym okresie"),
     h("dl", { klucz: "odw|karta|lista" }, fakty.map(([nazwa, wartosc]) => h("div", { klucz: "odw|karta|" + nazwa }, h("dt", null, nazwa), h("dd", null, wartosc)))),
     blokCoLiczymy(d));
 }
 
 function odnosnikHosta(w, t) {
-  return h("a", { klasa: "nazwa-wiersza", href: adresOdwiedzin("przeglad", Object.assign({}, t.filtr, { witryna: w.host })), tabindex: "-1", opis: OPISY.odwiedziny.otworzWitryne }, w.host);
+  return h("a", { klasa: "tabela-nazwa-wiersza", href: adresOdwiedzin("przeglad", Object.assign({}, t.filtr, { witryna: w.host })), tabindex: "-1", opis: OPISY.odwiedziny.otworzWitryne }, w.host);
 }
 
 function liczbyHosta(w) {
@@ -601,9 +601,9 @@ function liczbyHosta(w) {
 function uslugiDomeny(klucz, uslugi, t) {
   if (!uslugi.length) return null;
   const pelny = "dom|" + klucz;
-  return h("details", { klasa: "uslugi-domeny", klucz: "odw|" + pelny, open: otwarteOdwiedziny(pelny) ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny(pelny, e.target.open) },
+  return h("details", { klasa: "odwiedziny-uslugi-domeny", klucz: "odw|" + pelny, open: otwarteOdwiedziny(pelny) ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny(pelny, e.target.open) },
     h("summary", { opis: OPISY.odwiedziny.uslugiDomeny }, "Usługi: " + liczba(uslugi.length, 0)),
-    h("ul", { klasa: "k-maly" }, uslugi.map((u) => h("li", { klucz: "odw|usluga|" + u.host },
+    h("ul", { klasa: "k-maly formularz-zarzadzania-k-maly" }, uslugi.map((u) => h("li", { klucz: "odw|usluga|" + u.host },
       odnosnikHosta(u, t), " · " + ilosc(u.wizyty, "odwiedzina", "odwiedziny", "odwiedzin") + ", goście " + liczba(u.goscie, 0) + ", " + ilosc(u.odslony, "odsłona", "odsłony", "odsłon")))));
 }
 
@@ -635,9 +635,9 @@ function tabelaWitrynOdwiedzin(d, t, plik) {
     klucz: w.host,
     komorki: {
       nazwa: h("span", null,
-        w.bezWitryny ? h("span", { klasa: "nazwa-wiersza" }, w.host) : odnosnikHosta(w, t),
-        w.bezWitryny ? h("span", { klasa: "pod-wartoscia", opis: OPISY.odwiedziny.uslugiDomeny }, "domena bez witryny, tylko usługi") : null,
-        w.dolaczone.length ? h("span", { klasa: "pod-wartoscia", opis: OPISY.odwiedziny.witryny }, "razem z: " + w.dolaczone.join(", ")) : null,
+        w.bezWitryny ? h("span", { klasa: "tabela-nazwa-wiersza" }, w.host) : odnosnikHosta(w, t),
+        w.bezWitryny ? h("span", { klasa: "tabela-pod-wartoscia", opis: OPISY.odwiedziny.uslugiDomeny }, "domena bez witryny, tylko usługi") : null,
+        w.dolaczone.length ? h("span", { klasa: "tabela-pod-wartoscia", opis: OPISY.odwiedziny.witryny }, "razem z: " + w.dolaczone.join(", ")) : null,
         uslugiDomeny(w.host, w.uslugi, t)),
       ...liczbyHosta(w),
     },
@@ -654,16 +654,16 @@ function tabelaWitrynOdwiedzin(d, t, plik) {
     const hosty = hierarchia.filter((w) => w.grupa === grupa && w.ma_dane);
     const razem = hierarchia.filter((w) => w.grupa === grupa).length;
     const pelny = "sekcja|" + grupa;
-    return h("details", { klasa: "sekcja-hostow", klucz: "odw|" + pelny, open: otwarteOdwiedziny(pelny) ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny(pelny, e.target.open) },
+    return h("details", { klasa: "odwiedziny-sekcja-hostow", klucz: "odw|" + pelny, open: otwarteOdwiedziny(pelny) ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny(pelny, e.target.open) },
       h("summary", { opis: OPISY.odwiedziny.sekcjaHostow }, nazwa + ": " + liczba(hosty.length, 0) + (razem > hosty.length ? " z dziennikiem, " + liczba(razem, 0) + " razem" : "")),
       tabelaStopniowa({
         id: "tabela-odw-hosty-" + grupa, rejestr: "odwiedziny", etykieta: nazwa, kolumny: kolumnyHostow("Host"), start: 10, krok: 20, pusty: "Żaden host tej grupy nie ma dziennika.",
         wiersze: hosty.map((w) => ({ klucz: w.host, komorki: { nazwa: odnosnikHosta(w, t), ...liczbyHosta(w) } })),
       }));
   };
-  const zlozone = bezDziennika.length ? h("details", { klasa: "sekcja-hostow", klucz: "odw|bez-dziennika", open: otwarteOdwiedziny("bez-dziennika") ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny("bez-dziennika", e.target.open) },
+  const zlozone = bezDziennika.length ? h("details", { klasa: "odwiedziny-sekcja-hostow", klucz: "odw|bez-dziennika", open: otwarteOdwiedziny("bez-dziennika") ? true : null, ontoggle: (e) => ustawOtwarteOdwiedziny("bez-dziennika", e.target.open) },
     h("summary", { opis: OPISY.odwiedziny.bezDziennika }, "Hosty bez dziennika: " + liczba(bezDziennika.length, 0)),
-    h("ul", { klasa: "k-maly", klucz: "odw|bez-dziennika|lista" }, bezDziennika.map((w) => h("li", { klucz: "odw|bez|" + w.host }, w.host + " (" + (NAZWY_GRUP_HOSTOW[w.grupa] || w.grupa) + ")")))) : null;
+    h("ul", { klasa: "k-maly formularz-zarzadzania-k-maly", klucz: "odw|bez-dziennika|lista" }, bezDziennika.map((w) => h("li", { klucz: "odw|bez|" + w.host }, w.host + " (" + (NAZWY_GRUP_HOSTOW[w.grupa] || w.grupa) + ")")))) : null;
   return [
     blok({ klucz: "odw-witryny", tytul: "Witryny", klasaTytulu: "k-tytul-karty", opis: OPISY.odwiedziny.witryny, akcja: csv },
       tabelaStopniowa({ id: "tabela-odw-witryny", rejestr: "odwiedziny", etykieta: "Witryny", kolumny: kolumnyHostow("Witryna"), wiersze, start: 10, krok: 20, pusty: "Brak witryn z ruchem w tym okresie." })),
@@ -672,7 +672,7 @@ function tabelaWitrynOdwiedzin(d, t, plik) {
 }
 
 function uwagiOZmianieZrodla(d) {
-  return tablica(d.zmiany_zrodla).map((z) => h("div", { klasa: "komunikat info", klucz: "odw|zmiana-zrodla|" + z.witryna + "|" + z.od, opis: OPISY.odwiedziny.zmianaZrodla },
+  return tablica(d.zmiany_zrodla).map((z) => h("div", { klasa: "komunikat komunikat-info", klucz: "odw|zmiana-zrodla|" + z.witryna + "|" + z.od, opis: OPISY.odwiedziny.zmianaZrodla },
     ikona("info"), h("div", null, h("p", null, "Uwaga do porównania okresów (" + z.witryna + ", od " + fDataKrotka.format(Date.parse(z.od + "T12:00:00Z")) + "): " + z.opis))));
 }
 
@@ -682,7 +682,7 @@ function blokTeraz(t) {
   let tresc;
   let podtytul = null;
   if (!d) {
-    tresc = z.blad ? komunikat("uwaga", zKropka(z.blad)) : h("p", { klasa: "ladowanie", rola: "status", klucz: "odw|teraz|ladowanie" }, h("span", { klasa: "kreci" }), "Wczytuję dane…");
+    tresc = z.blad ? komunikat("uwaga", zKropka(z.blad)) : h("p", { klasa: "ladowanie", rola: "status", klucz: "odw|teraz|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję dane…");
   } else {
     const wizyty = tablica(d.wizyty);
     podtytul = d.razem
@@ -691,10 +691,10 @@ function blokTeraz(t) {
     const wiersze = wizyty.map((w) => ({
       klucz: w.id,
       komorki: {
-        czas: h("a", { klasa: "nazwa-wiersza", href: "#/odwiedziny/wizyty/" + segment(w.id), tabindex: "-1", opis: OPISY.odwiedziny.otworzWizyte }, godzina(new Date(w.koniec * 1000).toISOString(), true) || "—"),
+        czas: h("a", { klasa: "tabela-nazwa-wiersza", href: "#/odwiedziny/wizyty/" + segment(w.id), tabindex: "-1", opis: OPISY.odwiedziny.otworzWizyte }, godzina(new Date(w.koniec * 1000).toISOString(), true) || "—"),
         witryna: w.witryna,
         kto: komorkaKtoOdwiedzin(w),
-        strona: h("span", { klasa: "mono" }, w.wyjscie || "—"),
+        strona: h("span", { klasa: "mono tabela-mono odwiedziny-mono" }, w.wyjscie || "—"),
         urzadzenie: opisUrzadzeniaWizyty(w),
       },
     }));
@@ -807,7 +807,7 @@ function statystykiPrzegladu(d) {
 /* Lista wizyt */
 function komorkaKtoOdwiedzin(w) {
   const miejsce = [w.miasto_nazwa, w.kraj_nazwa].filter(Boolean).join(", ");
-  return h("span", null, h("span", { klasa: "nazwa-wiersza mono" }, w.ip), h("span", { klasa: "druga-linia" }, [miejsce, w.firma].filter(Boolean).join(" · ") || "Nieznane miejsce"));
+  return h("span", null, h("span", { klasa: "tabela-nazwa-wiersza mono tabela-mono odwiedziny-mono" }, w.ip), h("span", { klasa: "tabela-druga-linia" }, [miejsce, w.firma].filter(Boolean).join(" · ") || "Nieznane miejsce"));
 }
 
 function opisZrodlaWizyty(w) {
@@ -834,11 +834,11 @@ function trescWizyt(d, t) {
   const wiersze = tablica(d.wizyty).map((w) => ({
     klucz: w.id,
     komorki: {
-      czas: h("a", { klasa: "nazwa-wiersza", href: "#/odwiedziny/wizyty/" + segment(w.id), tabindex: "-1", opis: OPISY.odwiedziny.otworzWizyte }, dataGodzina(new Date(w.poczatek * 1000).toISOString()) || "—"),
+      czas: h("a", { klasa: "tabela-nazwa-wiersza", href: "#/odwiedziny/wizyty/" + segment(w.id), tabindex: "-1", opis: OPISY.odwiedziny.otworzWizyte }, dataGodzina(new Date(w.poczatek * 1000).toISOString()) || "—"),
       witryna: w.witryna,
       kto: komorkaKtoOdwiedzin(w),
       zrodlo: opisZrodlaWizyty(w),
-      odslony: h("span", null, liczba(w.odslon, 0), w.bledow ? h("span", { klasa: "pod-wartoscia" }, ilosc(w.bledow, "błąd", "błędy", "błędów")) : null),
+      odslony: h("span", null, liczba(w.odslon, 0), w.bledow ? h("span", { klasa: "tabela-pod-wartoscia" }, ilosc(w.bledow, "błąd", "błędy", "błędów")) : null),
       czas_trwania: w.czas_s === null ? brakDanych() : czasTrwaniaOdwiedzin(w.czas_s),
       urzadzenie: h("span", null, opisUrzadzeniaWizyty(w), plakietkaRobotaWizyty(w)),
     },
@@ -854,7 +854,7 @@ function trescWizyt(d, t) {
   ];
   const stron = Math.max(1, Math.ceil(razem / WIERSZY_NA_STRONIE_WIZYT));
   const przycisk = (tekst, docelowa, klucz) => h("button", {
-    type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz, disabled: docelowa < 1 || docelowa > stron ? true : null, opis: OPISY.odwiedziny.strona,
+    type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz, disabled: docelowa < 1 || docelowa > stron ? true : null, opis: OPISY.odwiedziny.strona,
     onclick: () => { zmienFiltrOdwiedzin({ strona: String(docelowa) }, true); window.scrollTo(0, 0); },
   }, tekst);
   const eksport = app.odwiedziny.eksport;
@@ -869,10 +869,10 @@ function trescWizyt(d, t) {
     ...komunikatyZasobu(d),
     blok({ klucz: "odw-wizyty", tytul: "Lista wizyt", klasaTytulu: "k-tytul-karty", akcja: przyciskEksportu },
       eksport.blad ? komunikat("uwaga", eksport.blad) : null,
-      eksport.wynik ? h("p", { klasa: "k-maly", rola: "status", klucz: "odw|csv|wynik" }, eksport.wynik) : null,
+      eksport.wynik ? h("p", { klasa: "k-maly formularz-zarzadzania-k-maly", rola: "status", klucz: "odw|csv|wynik" }, eksport.wynik) : null,
       tabela({ id: "tabela-wizyty", rejestr: "odwiedziny", etykieta: "Wizyty", kolumny, wiersze, pusty: "Brak wizyt dla tych filtrów." }),
-      razem ? h("div", { klasa: "wiecej", klucz: "odw|stronicowanie" },
-        h("p", { klasa: "stan-listy", "aria-live": "polite" }, "Wizyty " + od + "–" + (od + wiersze.length - 1) + " z " + razem),
+      razem ? h("div", { klasa: "lista-stopniowa-wiecej", klucz: "odw|stronicowanie" },
+        h("p", { klasa: "lista-stopniowa-stan", "aria-live": "polite" }, "Wizyty " + od + "–" + (od + wiersze.length - 1) + " z " + razem),
         przycisk("Poprzednia", strona - 1, "odw|poprzednia"), przycisk("Następna", strona + 1, "odw|nastepna")) : null),
     stopkaGeolokalizacji(),
   ];
@@ -904,8 +904,8 @@ function blokBlokadyZWizyty(w) {
   else powod = powodBlokadyNapraw(serwer);
   const komentarz = skroconyTekst(("Wizyta: " + tekstLub(w.witryna, "")).replace(/'/g, ""), 80);
   return blok({ klucz: "odw-blokada", tytul: "Blokada adresu", klasaTytulu: "k-tytul-karty" },
-    h("p", { klasa: "k-maly" }, "Zapora serwera " + tekstLub(serwer, "—") + " odrzuci cały ruch przychodzący z tego adresu. Przed blokadą zobaczysz skutki i wpiszesz adres."),
-    h("div", { klasa: "bezp-przyciski", klucz: "odw|blokada|przyciski" },
+    h("p", { klasa: "k-maly formularz-zarzadzania-k-maly" }, "Zapora serwera " + tekstLub(serwer, "—") + " odrzuci cały ruch przychodzący z tego adresu. Przed blokadą zobaczysz skutki i wpiszesz adres."),
+    h("div", { klasa: "formularz-zarzadzania-przyciski", klucz: "odw|blokada|przyciski" },
       przyciskAkcji({
         klucz: "odw|blokada|zablokuj", tekst: "Zablokuj adres", maly: false, wariant: "przycisk-obrys", dostepna: !powod, powodBlokady: powod,
         etykietaDostepna: "Zablokuj adres " + tekstLub(adres, "") + " w zaporze serwera " + tekstLub(serwer, ""), opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski.zablokujAdres,
@@ -918,7 +918,7 @@ function trescKartyWizyty(w) {
   const fakty = [
     ["Witryna", w.witryna], ["Początek", dataGodzina(new Date(w.poczatek * 1000).toISOString(), undefined)], ["Koniec", dataGodzina(new Date(w.koniec * 1000).toISOString())],
     ["Czas trwania", w.czas_s === null ? "Nieznany (jedna strona)" : czasTrwaniaOdwiedzin(w.czas_s)], ["Odsłony", liczba(w.odslon, 0)], ["Błędy", liczba(w.bledow, 0)],
-    ["Adres IP", h("span", { klasa: "mono" }, w.ip)], ["Kraj", w.kraj_nazwa || "Nieznany"], ["Miasto", w.miasto_nazwa || "Nieznane"], ["Firma", w.firma || "Nieznana"],
+    ["Adres IP", h("span", { klasa: "mono tabela-mono odwiedziny-mono" }, w.ip)], ["Kraj", w.kraj_nazwa || "Nieznany"], ["Miasto", w.miasto_nazwa || "Nieznane"], ["Firma", w.firma || "Nieznana"],
     ["Skąd", opisZrodlaWizyty(w)], ["Język", w.jezyk_nazwa || w.jezyk || "Nieznany"], ["Urządzenie", opisUrzadzeniaWizyty(w)], ["Serwer", w.serwer],
   ];
   const odslony = tablica(w.odslony);
@@ -928,20 +928,20 @@ function trescKartyWizyty(w) {
       witrynyLinkiWizyty(w)),
     blokBlokadyZWizyty(w),
     blok({ klucz: "odw-sciezka", tytul: "Co oglądał", klasaTytulu: "k-tytul-karty" },
-      odslony.length ? h("ol", { klasa: "sciezka-wizyty", klucz: "odw|sciezka" }, odslony.map((o, i) => h("li", { klucz: "odw|krok|" + i, klasa: o.blad ? "z-bledem" : null },
-        h("span", { klasa: "mono godzina-kroku" }, godzina(new Date(o.t * 1000).toISOString(), true) || "—"),
+      odslony.length ? h("ol", { klasa: "odwiedziny-sciezka-wizyty", klucz: "odw|sciezka" }, odslony.map((o, i) => h("li", { klucz: "odw|krok|" + i, klasa: o.blad ? "odwiedziny-z-bledem" : null },
+        h("span", { klasa: "mono tabela-mono odwiedziny-mono odwiedziny-godzina-kroku" }, godzina(new Date(o.t * 1000).toISOString(), true) || "—"),
         witrynyLinkiKrokWizyty(w, o),
         o.blad ? plakietka("krytyczne", String(o.status), OPISY.odwiedziny.blad) : null)))
         : pustyKomunikat("Ta wizyta nie ma zapisanych stron.", "info"),
-      w.ucieto ? h("p", { klasa: "k-maly" }, "Pokazano początek wizyty: zapisujemy najwyżej 60 stron i 20 błędów z jednej wizyty.") : null),
+      w.ucieto ? h("p", { klasa: "k-maly formularz-zarzadzania-k-maly" }, "Pokazano początek wizyty: zapisujemy najwyżej 60 stron i 20 błędów z jednej wizyty.") : null),
     stopkaGeolokalizacji(),
   ];
 }
 
 /* Google */
 function trescGoogle(d, t) {
-  const stany = tablica(d.wlasciwosci).map((w) => h("li", { klucz: "odw|wlasciwosc|" + w.wlasciwosc, klasa: "wlasciwosc-google" },
-    h("span", { klasa: "mono" }, w.wlasciwosc),
+  const stany = tablica(d.wlasciwosci).map((w) => h("li", { klucz: "odw|wlasciwosc|" + w.wlasciwosc, klasa: "odwiedziny-wlasciwosc-google" },
+    h("span", { klasa: "mono tabela-mono odwiedziny-mono" }, w.wlasciwosc),
     w.dostep && !w.blad ? plakietka("ok", "Dane do " + (w.do ? fDataKrotka.format(Date.parse(w.do + "T12:00:00Z")) : "—"), OPISY.odwiedziny.googleStan)
       : plakietka("uwaga", w.dostep ? "Błąd pobierania" : "Brak dostępu", w.blad || OPISY.odwiedziny.googleBrakDostepu)));
   const razem = d.razem;
@@ -949,7 +949,7 @@ function trescGoogle(d, t) {
     const wiersze = tablica(lista).map((p, i) => ({
       klucz: "w|" + i + "|" + p.klucz,
       komorki: {
-        nazwa: mono ? h("span", { klasa: "mono" }, p.nazwa || p.klucz) : (p.nazwa || p.klucz),
+        nazwa: mono ? h("span", { klasa: "mono tabela-mono odwiedziny-mono" }, p.nazwa || p.klucz) : (p.nazwa || p.klucz),
         klikniecia: liczba(p.klikniecia, 0), wyswietlenia: liczba(p.wyswietlenia, 0), ctr: procent(p.ctr * 100, 1), pozycja: p.pozycja === null ? brakDanych() : liczba(p.pozycja, 1),
       },
     }));
@@ -976,7 +976,7 @@ function trescGoogle(d, t) {
       tabela("strony", "Strony w Google", "Strona", "stronaGoogle", pobierz(d, "listy", "strona"), true),
       tabela("kraje", "Kraje", "Kraj", "kraj", pobierz(d, "listy", "kraj"), false)),
     tabela("urzadzenia", "Urządzenia", "Urządzenie", "urzadzenie", pobierz(d, "listy", "urzadzenie"), false),
-    stany.length ? blok({ klucz: "odw-google-stan", tytul: "Właściwości w Search Console", klasaTytulu: "k-tytul-karty" }, h("ul", { klasa: "lista-profilu", klucz: "odw|wlasciwosci" }, stany)) : null,
+    stany.length ? blok({ klucz: "odw-google-stan", tytul: "Właściwości w Search Console", klasaTytulu: "k-tytul-karty" }, h("ul", { klasa: "profil-lista-profilu", klucz: "odw|wlasciwosci" }, stany)) : null,
   ];
 }
 

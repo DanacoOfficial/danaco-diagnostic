@@ -5,7 +5,7 @@ import { OPISY } from "../../wspolne/opisy.js";
 import { nawiguj } from "../../wspolne/historia-przegladarki.js";
 import { blok } from "../blok/blok.js";
 import { komunikat } from "../komunikat/komunikat.js";
-import { dzialanieProfilu, komunikatProfilu, przyciskProfilu } from "../pomoc/pomoc.js";
+import { dzialanieProfilu, komunikatProfilu, przyciskProfilu } from "../profil/profil.js";
 import { AKTUALIZACJA, sprawdzWersjeProgramu } from "../nowa-wersja/nowa-wersja.js";
 import { ustawOdrzuceniePropozycji } from "../propozycja-powiadomien/propozycja-powiadomien.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
@@ -189,9 +189,9 @@ async function zainstalujAplikacje() {
 }
 
 function instrukcjaDlaIos() {
-  return h("div", { klasa: "formularz-profilu", klucz: "telefon|ios" },
+  return h("div", { klasa: "profil-formularz-profilu", klucz: "telefon|ios" },
     h("p", { klucz: "telefon|ios-tytul" }, h("strong", null, "Na iPhonie dodaj stronę do ekranu początkowego:")),
-    h("ol", { klasa: "kroki", klucz: "telefon|ios-kroki" },
+    h("ol", { klasa: "telefon-kroki", klucz: "telefon|ios-kroki" },
       h("li", null, "W Safari dotknij „Udostępnij”."),
       h("li", null, "Wybierz „Dodaj do ekranu początkowego”."),
       h("li", null, "Otwórz „Diagnostyka” z ekranu i włącz powiadomienia tutaj.")));
@@ -208,13 +208,13 @@ export function blokTelefon() {
   if (t.blad && !d) {
     tresc = [komunikat("krytyczne", t.blad)];
   } else if (!d) {
-    tresc = [h("p", { klasa: "ladowanie", rola: "status", klucz: "telefon|ladowanie" }, h("span", { klasa: "kreci" }), "Wczytuję powiadomienia…")];
+    tresc = [h("p", { klasa: "ladowanie", rola: "status", klucz: "telefon|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję powiadomienia…")];
   } else if (!d.dostepne) {
     tresc = [komunikat("uwaga", "Powiadomienia nie są jeszcze gotowe na serwerze.")];
   } else {
     tresc = [
       urzadzenia.length
-        ? h("ul", { klasa: "lista-profilu", klucz: "telefon|urzadzenia" }, urzadzenia.map((u) => h("li", { klucz: "telefon|urzadzenie|" + u.id },
+        ? h("ul", { klasa: "profil-lista-profilu", klucz: "telefon|urzadzenia" }, urzadzenia.map((u) => h("li", { klucz: "telefon|urzadzenie|" + u.id },
           h("div", null, h("strong", null, u.nazwa), u.id === t.biezacy ? h("span", { klasa: "przyciszone" }, " · to urządzenie") : null,
             h("span", { klasa: "przyciszone" }, " · włączone " + (dataGodzina(u.dodano) || "—") + (u.ostatnio ? " · ostatnie powiadomienie " + dataGodzina(u.ostatnio) : ""))),
           przyciskProfilu("push-" + u.id, "Usuń", () => usunPowiadomienia(u), { obrys: true, maly: true, opis: OPISY.przyciski.usunPowiadomienia }))))
@@ -224,7 +224,7 @@ export function blokTelefon() {
         : null,
       komunikatProfilu("powiadomienia"),
       moznaWlaczyc || urzadzenia.length
-        ? h("div", { klasa: "rzad-przyciskow", klucz: "telefon|przyciski" },
+        ? h("div", { klasa: "przycisk-rzad", klucz: "telefon|przyciski" },
           moznaWlaczyc ? przyciskProfilu("wlacz-powiadomienia", "Włącz powiadomienia na tym urządzeniu", () => wlaczPowiadomienia(), { opis: OPISY.przyciski.wlaczPowiadomienia }) : null,
           urzadzenia.length ? przyciskProfilu("proba-powiadomienia", "Wyślij próbne powiadomienie", () => wyslijProbnePowiadomienie(), { obrys: true, opis: OPISY.przyciski.probnePowiadomienie }) : null)
         : null,

@@ -1,0 +1,4 @@
+@layer aplikacja {
+  .link-akcji { border: 0; padding: 4px 0; background: none; color: var(--tekst-silny); font: 600 0.75rem/1.2 var(--kroj-tresci); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .link-akcji.link-akcji-niebezpieczny { color: var(--niebezpieczny); }
+}

@@ -165,32 +165,32 @@ export function widokTerminal(t) {
   baza.lead = "Powłoka konta admin na serwerze " + t.serwer + ", z uprawnieniami roota przez sudo. Polecenia działają od razu. Terminal zamyka się po 60 minutach bez wpisywania i bez wyjścia programu (długie zadania mogą działać), po 12 godzinach i po wylogowaniu.";
   if (!ts) return Object.assign(baza, { tresc: [] });
   if (ts.pakiet === "blad") {
-    return Object.assign(baza, { tresc: [komunikat("uwaga", "Terminal się nie wczytał.", h("p", { klasa: "rzad-przyciskow" },
-      h("button", { type: "button", klasa: "przycisk przycisk-maly", onclick: () => { ts.pakiet = null; odswiezWidok(); } }, "Spróbuj jeszcze raz")))] });
+    return Object.assign(baza, { tresc: [komunikat("uwaga", "Terminal się nie wczytał.", h("p", { klasa: "przycisk-rzad terminal-rzad-przyciskow" },
+      h("button", { type: "button", klasa: "przycisk terminal-przycisk przycisk-maly", onclick: () => { ts.pakiet = null; odswiezWidok(); } }, "Spróbuj jeszcze raz")))] });
   }
   const [poziom, tekstStanu] = terminalPoziomStanu(ts);
   const zakonczony = ts.stan === "zamkniety" || ts.stan === "blad" || ts.stan === "przejety";
   const pasek = h("div", { klasa: "terminal-pasek", klucz: "terminal-pasek" },
     h("div", { klasa: "terminal-stan", klucz: "terminal-stan", rola: "status" }, plakietka(poziom, tekstStanu, null), ts.komunikat ? h("span", { klasa: "terminal-komunikat" }, ts.komunikat) : null,
       ts.katalog && ts.id ? h("span", { klasa: "terminal-komunikat", klucz: "terminal-katalog" }, "Katalog startowy: " + ts.katalog) : null),
-    h("div", { klasa: "rzad-przyciskow", klucz: "terminal-przyciski" },
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: ts.instancja ? null : true, opis: "Kopiuje do schowka tekst zaznaczony w terminalu (Ctrl+Shift+C).", onclick: () => terminalKopiuj(ts) }, "Kopiuj"),
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: terminalDziala(ts) ? null : true, opis: "Wkleja do terminala tekst ze schowka (Ctrl+Shift+V).", onclick: () => terminalWklej(ts) }, "Wklej"),
+    h("div", { klasa: "przycisk-rzad terminal-rzad-przyciskow", klucz: "terminal-przyciski" },
+      h("button", { type: "button", klasa: "przycisk terminal-przycisk przycisk-obrys przycisk-maly", disabled: ts.instancja ? null : true, opis: "Kopiuje do schowka tekst zaznaczony w terminalu (Ctrl+Shift+C).", onclick: () => terminalKopiuj(ts) }, "Kopiuj"),
+      h("button", { type: "button", klasa: "przycisk terminal-przycisk przycisk-obrys przycisk-maly", disabled: terminalDziala(ts) ? null : true, opis: "Wkleja do terminala tekst ze schowka (Ctrl+Shift+V).", onclick: () => terminalWklej(ts) }, "Wklej"),
       zakonczony
-        ? h("button", { type: "button", klasa: "przycisk przycisk-maly", opis: "Otwiera nową powłokę na tym serwerze.", onclick: () => terminalNowy(t.serwer) }, "Otwórz nowy terminal")
+        ? h("button", { type: "button", klasa: "przycisk terminal-przycisk przycisk-maly", opis: "Otwiera nową powłokę na tym serwerze.", onclick: () => terminalNowy(t.serwer) }, "Otwórz nowy terminal")
         : null,
       zakonczony && t.parametry && t.parametry.katalog
-        ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", opis: "Otwiera nową powłokę w katalogu domowym konta zamiast w katalogu z odnośnika.", onclick: () => { zmienParametryAdresu({ katalog: null }); terminalNowy(t.serwer); } }, "Otwórz w katalogu domowym")
+        ? h("button", { type: "button", klasa: "przycisk terminal-przycisk przycisk-obrys przycisk-maly", opis: "Otwiera nową powłokę w katalogu domowym konta zamiast w katalogu z odnośnika.", onclick: () => { zmienParametryAdresu({ katalog: null }); terminalNowy(t.serwer); } }, "Otwórz w katalogu domowym")
         : null,
       zakonczony ? null
-        : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: ts.id ? null : true, opis: "Kończy powłokę i wszystkie procesy uruchomione w tym terminalu.", onclick: () => terminalZamknijNaZyczenie(ts) }, "Zamknij terminal")));
+        : h("button", { type: "button", klasa: "przycisk terminal-przycisk przycisk-obrys przycisk-maly", disabled: ts.id ? null : true, opis: "Kończy powłokę i wszystkie procesy uruchomione w tym terminalu.", onclick: () => terminalZamknijNaZyczenie(ts) }, "Zamknij terminal")));
   const klawisze = h("div", { klasa: "terminal-klawisze", klucz: "terminal-klawisze", rola: "group", "aria-label": "Klawisze pomocnicze" }, TERMINAL_KLAWISZE.map(([nazwa, kod, opis]) => h("button", {
-    type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "klawisz|" + nazwa, disabled: terminalDziala(ts) ? null : true, opis,
+    type: "button", klasa: "przycisk terminal-przycisk przycisk-obrys przycisk-maly", klucz: "klawisz|" + nazwa, disabled: terminalDziala(ts) ? null : true, opis,
     onclick: () => { ts.instancja.wyslij(kod); ts.instancja.fokus(); },
   }, nazwa)));
   const gospodarz = ts.pakiet === "gotowy"
     ? h("div", { id: "terminal-gospodarz", klasa: "terminal-gospodarz", klucz: "terminal-gospodarz|" + t.serwer, rola: "group", "aria-label": "Terminal serwera " + t.serwer, "data-bez-dzieci": "" })
-    : h("p", { klasa: "ladowanie", rola: "status", klucz: "terminal-laduje" }, h("span", { klasa: "kreci" }), "Wczytuję terminal…");
+    : h("p", { klasa: "ladowanie", rola: "status", klucz: "terminal-laduje" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję terminal…");
   return Object.assign(baza, {
     tresc: [h("div", { klasa: "terminal-uklad", klucz: "terminal-uklad" },
       h("div", { klasa: "terminal-glowne", klucz: "terminal-glowne" }, terminalInnyKatalog(t, ts), pasek, gospodarz, klawisze),

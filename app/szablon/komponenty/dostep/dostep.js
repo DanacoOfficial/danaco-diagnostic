@@ -8,7 +8,7 @@ import { plakietka } from "../plakietka/plakietka.js";
 import { blok } from "../blok/blok.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { przyciskAkcji } from "../przycisk/przycisk.js";
-import { powiadom } from "../powiadomienia/powiadomienia.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { formularzZarzadzania, poleWyboru } from "../../wspolne/zarzadzanie.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi, otworzOknoAkcji, zadanieUslugi } from "../okno-naprawy/okno-naprawy.js";
@@ -125,14 +125,14 @@ function tabelaKluczyDostepu(konto, ctx) {
       const [poziom, tekst] = STANY_KLUCZA[k.stan] || ["neutralna", String(k.stan)];
       const usun = k.stan === "obcy"
         ? h("button", {
-          type: "button", klasa: "link-akcji niebezpieczny", opis: OPISY.przyciski.dostepUsunKlucz, "aria-disabled": ctx.blokada ? "true" : null,
+          type: "button", klasa: "link-akcji link-akcji-niebezpieczny", opis: OPISY.przyciski.dostepUsunKlucz, "aria-disabled": ctx.blokada ? "true" : null,
           "aria-label": "Usuń obcy klucz " + k.etykieta + " z konta " + konto.konto,
           onclick: () => { if (ctx.blokada) powiadom(ctx.blokada, "info"); else otworzOknoAkcji(kontekstDostepu("usun-obcy-klucz", ctx.nazwa, { konto: konto.konto, odcisk: k.odcisk })); },
         }, "Usuń obcy klucz")
         : null;
       return h("tr", { klucz: "dostep|klucz|" + konto.konto + "|" + k.odcisk + "|" + i },
-        h("td", null, h("span", { klasa: "nazwa-wiersza" }, tekstLub(k.etykieta, "—")),
-          h("span", { klasa: "cel-dowiazania", opis: String(k.odcisk || "") }, (k.ogranicza_adres ? "Tylko z wybranych adresów" : "Z każdego adresu") + " · " + skrotOdcisku(k.odcisk))),
+        h("td", null, h("span", { klasa: "tabela-nazwa-wiersza" }, tekstLub(k.etykieta, "—")),
+          h("span", { klasa: "tabela-plikow-cel-dowiazania", opis: String(k.odcisk || "") }, (k.ogranicza_adres ? "Tylko z wybranych adresów" : "Z każdego adresu") + " · " + skrotOdcisku(k.odcisk))),
         h("td", null, plakietka(poziom, tekst), usun ? h("div", null, usun) : null));
     }))));
 }
@@ -149,8 +149,8 @@ function blokKluczyDostepu(d, ctx) {
 
 function sciezkiKluczyKonta(ctx, konto) {
   if (!sciezkaPoprawna(konto.plik)) return null;
-  return h("div", { klasa: "bezp-sciezka-pliku", klucz: "dostep|sciezki|" + konto.konto },
-    h("span", { klasa: "k-maly" }, "Plik kluczy:"),
+  return h("div", { klasa: "formularz-zarzadzania-sciezka-pliku", klucz: "dostep|sciezki|" + konto.konto },
+    h("span", { klasa: "k-maly formularz-zarzadzania-k-maly" }, "Plik kluczy:"),
     elementSciezki(ctx.nazwa, konto.plik, { rodzaj: "plik", zwarty: true, etykieta: "plik kluczy konta " + konto.konto, klucz: "dostep-klucze" }),
     sciezkaPoprawna(konto.katalog_ssh) ? elementSciezki(ctx.nazwa, konto.katalog_ssh, { zwarty: true, etykieta: "katalog .ssh konta " + konto.konto, klucz: "dostep-ssh" }) : null);
 }
@@ -169,7 +169,7 @@ function blokDodaniaKlucza(d, ctx) {
   return blok({ klucz: "dostep-nowy-klucz", kicker: "Nowy klucz", tytul: "Dodaj klucz SSH", podtytul: "Klucz publiczny trafia na koniec pliku authorized_keys wybranego konta. Kto ma pasujący klucz prywatny, zaloguje się na to konto bez hasła." },
     h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "dostep|formularz-klucza", onsubmit: (e) => { e.preventDefault(); } },
       poleWyboru({ klucz: "konto-klucza", etykieta: "Konto", wartosc: f.konto, opis: OPISY.zarzadzanie.pola.kontoKlucza, opcje: konta.length ? konta.map((n) => [n, n]) : [["", "brak kont"]], zmiana: (v) => { f.konto = v; odswiezWidok(); } }),
-      h("div", { klasa: "bezp-pole-klucza", klucz: "dostep|pole-klucza" },
+      h("div", { klasa: "formularz-zarzadzania-pole-klucza", klucz: "dostep|pole-klucza" },
         h("label", { for: idPola }, "Klucz publiczny"),
         h("textarea", { id: idPola, klucz: "dostep|wejscie-klucza", rows: "4", spellcheck: "false", autocomplete: "off", autocapitalize: "off", wartosc: f.klucz, opis: OPISY.zarzadzanie.pola.kluczPubliczny, oninput: (e) => { f.klucz = e.target.value; odswiezWidok(); } })),
       przyciskAkcji({
@@ -184,8 +184,8 @@ function blokUstawienDostepu(d, ctx) {
   const pliki = tablica(sshd.pliki);
   const katalog = sciezkaPoprawna(sshd.katalog) ? sshd.katalog : null;
   return blok({ klucz: "dostep-sshd", kicker: "Usługa SSH", tytul: "Ustawienia SSH" },
-    katalog ? h("div", { klasa: "bezp-sciezka-pliku", klucz: "dostep|katalog-sshd" },
-      h("span", { klasa: "k-maly" }, "Katalog ustawień:"),
+    katalog ? h("div", { klasa: "formularz-zarzadzania-sciezka-pliku", klucz: "dostep|katalog-sshd" },
+      h("span", { klasa: "k-maly formularz-zarzadzania-k-maly" }, "Katalog ustawień:"),
       elementSciezki(ctx.nazwa, katalog, { zwarty: true, etykieta: "katalog ustawień SSH", klucz: "dostep-sshd" })) : null,
     sshd.skladnia_ok === false ? komunikat("krytyczne", "Ustawienia SSH mają błąd składni: " + tekstLub(sshd.blad_skladni, "sshd -t zgłosił błąd") + ".") : null,
     sshd.nasluchuje === false ? komunikat("krytyczne", "Usługa SSH nie odpowiada na porcie 22.") : null,
@@ -196,7 +196,7 @@ function blokUstawienDostepu(d, ctx) {
           const [poziom, tekst] = STANY_PLIKU_SSH[p.stan] || ["neutralna", String(p.stan)];
           const sciezka = katalog ? katalog + "/" + p.nazwa : null;
           return h("tr", { klucz: "dostep|plik|" + p.nazwa },
-            h("td", null, h("span", { klasa: "mono" }, p.nazwa), sciezka && p.stan !== "brakuje" ? elementSciezki(ctx.nazwa, sciezka, { rodzaj: "plik", zwarty: true, etykieta: "plik ustawień SSH " + p.nazwa, klucz: "dostep-sshd" }) : null),
+            h("td", null, h("span", { klasa: "mono tabela-mono" }, p.nazwa), sciezka && p.stan !== "brakuje" ? elementSciezki(ctx.nazwa, sciezka, { rodzaj: "plik", zwarty: true, etykieta: "plik ustawień SSH " + p.nazwa, klucz: "dostep-sshd" }) : null),
             h("td", null, plakietka(poziom, tekst)));
         }))))
       : pustyKomunikat("Nie ma plików ustawień SSH zarządzanych przez Danaco.", "info"));
@@ -256,7 +256,7 @@ export function trescDostep(ctx) {
     return {
       statystyki: [],
       tresc: [blok({ klucz: "dostep-stan", kicker: "Stan", tytul: "Dostęp serwera " + ctx.nazwa },
-        w.blad ? komunikat("uwaga", w.blad) : h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Sprawdzam dostęp…"), przyciski)],
+        w.blad ? komunikat("uwaga", w.blad) : h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Sprawdzam dostęp…"), przyciski)],
     };
   }
   const wiersze = tablica(d.wiersze);
@@ -275,7 +275,7 @@ export function trescDostep(ctx) {
         w.blad ? komunikat("uwaga", w.blad) : null,
         h("dl", { klasa: "fakty-wiersze" }, wiersze.map((x) => h("div", { klucz: "dostep|wiersz|" + x.id },
           h("dt", null, x.nazwa), h("dd", null, plakietka(x.poziom, POZIOMY_DOSTEPU[x.poziom] || "Informacja"), " ", x.tekst)))),
-        doNaprawy.length ? h("p", { klasa: "k-maly", klucz: "dostep|do-naprawy" }, "Do przywrócenia: " + doNaprawy.map((c) => NAZWY_CZESCI_DOSTEPU[c] || c).join(", ") + ".") : null,
+        doNaprawy.length ? h("p", { klasa: "k-maly formularz-zarzadzania-k-maly", klucz: "dostep|do-naprawy" }, "Do przywrócenia: " + doNaprawy.map((c) => NAZWY_CZESCI_DOSTEPU[c] || c).join(", ") + ".") : null,
         przyciski,
         d.sprawdzono ? h("p", { klasa: "przyciszone", klucz: "dostep|sprawdzono" }, "Sprawdzono " + dataGodzina(d.sprawdzono)) : null),
       blokKluczyDostepu(d, ctx),

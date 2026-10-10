@@ -17,7 +17,7 @@ import { ocenaProcesora } from "../procesor/procesor.js";
 import { ocenaPamieci } from "../pamiec/pamiec.js";
 import { dyskiPosortowane } from "../dyski/dyski.js";
 import { liczbaZadanZBledem, sekcjaZadanDostepna } from "../zadania/zadania.js";
-import { punktyGodziny } from "../wykresy/wykresy.js";
+import { punktyGodziny } from "../wykres/wykres.js";
 import { alarmyDzialaniaInformacje } from "../alarmy-dzialania/alarmy-dzialania.js";
 import { stanHistoriiNapraw, tabelaNapraw, wpisyHistoriiNapraw } from "../historia-napraw/historia-napraw.js";
 import { kolejnoscSerwerow, kontekstSerwera, opisSystemu, werdykt } from "../../wspolne/serwery.js";
@@ -26,8 +26,8 @@ import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js"
 
 /* ---------- Pulpit ---------- */
 function miniMiernik(nazwa, wartoscTekst, wartosc, poziom, opis) {
-  return h("span", { klasa: "mini-miernik", opis },
-    h("span", { klasa: "mini-miernik-gora" }, h("span", { klasa: "k-etykieta" }, nazwa), h("span", { klasa: "mini-miernik-wartosc" }, wartoscTekst || "—")),
+  return h("span", { klasa: "kafelek-mini-miernik", opis },
+    h("span", { klasa: "kafelek-mini-miernik-gora" }, h("span", { klasa: "k-etykieta" }, nazwa), h("span", { klasa: "kafelek-mini-miernik-wartosc" }, wartoscTekst || "—")),
     miernik({ wartosc: liczbaLub(wartosc, 0), poziom: poziomMiernika(poziom), etykieta: nazwa + " " + (wartoscTekst || "brak danych") }));
 }
 
@@ -46,7 +46,7 @@ function kafelekSerwera(nazwa) {
     const swapProc = liczbaLub(pam.swap_razem_b, 0) > 0 ? (liczbaLub(pam.swap_uzyte_b, 0) / pam.swap_razem_b) * 100 : null;
     const swapNieznany = pam.dostepne === false || !Number.isFinite(pam.swap_razem_b);
     const dysk = dyskiPosortowane(st)[0] || null;
-    mierniki = h("div", { klasa: "mierniki-kafelka" },
+    mierniki = h("div", { klasa: "kafelek-mierniki" },
       miniMiernik("Procesor", procent(pobierz(st, "procesor", "uzycie_proc"), 0), pobierz(st, "procesor", "uzycie_proc"), ocenaProcesora(st), OPISY.karta.procesor),
       miniMiernik("Pamięć", procent(uzycie, 0), uzycie, ocenaPamieci(pam), OPISY.karta.pamiec),
       miniMiernik("Swap", swapProc === null ? (swapNieznany ? null : "brak") : procent(swapProc, 0), swapProc, swapProc === null ? null : stopien(swapProc, pr.swap_proc), swapProc === null && !swapNieznany ? "Ten serwer nie ma pamięci zapasowej na dysku (swap)." : OPISY.karta.swap),
@@ -59,15 +59,15 @@ function kafelekSerwera(nazwa) {
     }
   }
   return h("a", {
-    klasa: ["kafelek", "kafelek-serwera", w.poziom], href: adresSerwera(nazwa), klucz: "kafelek-serwera|" + nazwa,
+    klasa: ["kafelek", "kafelek-serwera", w.poziom && "kafelek-" + w.poziom], href: adresSerwera(nazwa), klucz: "kafelek-serwera|" + nazwa,
     "aria-label": "Serwer " + nazwa + ": " + w.tekst + (w.opis ? ", " + w.opis : "") + ". Otwórz serwer.",
   },
     h("div", { klasa: "kafelek-gora" },
-      h("div", null, h("h2", { klasa: "k-tytul-karty nazwa-serwera" }, ikona("serwer"), nazwa), h("p", { klasa: "k-maly" }, opisSystemu(st) || "Brak danych o systemie"))),
-    h("div", null, h("p", { klasa: ["werdykt", "tekst-" + w.poziom] }, ikona(w.ikona), w.tekst), h("p", { klasa: "k-maly" }, w.opis)),
+      h("div", null, h("h2", { klasa: "k-tytul-karty kafelek-nazwa-serwera" }, ikona("serwer"), nazwa), h("p", { klasa: "k-maly" }, opisSystemu(st) || "Brak danych o systemie"))),
+    h("div", null, h("p", { klasa: ["kafelek-werdykt", "tekst-" + w.poziom] }, ikona(w.ikona), w.tekst), h("p", { klasa: "k-maly" }, w.opis)),
     st && ctx.niedostepny ? h("p", { klasa: "kafelek-nieaktualny" }, "Ostatni znany stan z " + (godzina(st.zebrano) || "nieznanej chwili") + ":") : null,
     mierniki, wstegaWezel, zadaniaWezel,
-    h("div", { klasa: "kafelek-stopka" }, h("span", { klasa: "link-tekst" }, "Otwórz serwer"), ikona("szewron-podwojny", "szewron")));
+    h("div", { klasa: "kafelek-stopka" }, h("span", { klasa: "kafelek-link-tekst" }, "Otwórz serwer"), ikona("szewron-podwojny", "szewron kafelek-szewron")));
 }
 
 function problemyPulpitu() {
@@ -77,11 +77,11 @@ function problemyPulpitu() {
     const ctx = kontekstSerwera(nazwa);
     if (ctx.wylaczony) continue;
     if (ctx.niedostepny) {
-      wynik.push({ waga: 0, wezel: (i) => h("li", { klasa: "alarm krytyczny", klucz: "problem|" + nazwa + "|brak", "data-pozycja": String(i) },
+      wynik.push({ waga: 0, wezel: (i) => h("li", { klasa: "alarm alarm-krytyczny", klucz: "problem|" + nazwa + "|brak", "data-pozycja": String(i) },
         plakietka("krytyczne", "Brak łączności"),
         h("div", { klasa: "alarm-tresc" }, h("p", { klasa: "alarm-tekst" }, tekstLub(ctx.wpis && ctx.wpis.powod, "Serwer " + nazwa + " nie odpowiada.")),
           h("p", { klasa: "alarm-rada" }, h("strong", null, "Co zrobić: "), "Sprawdź, czy serwer działa i czy działa na nim usługa danaco-diagnostic."),
-          h("p", { klasa: "alarm-pigulki" }, h("a", { href: adresSerwera(nazwa), klasa: "pigulka-roli" }, nazwa))),
+          h("p", { klasa: "alarm-pigulki" }, h("a", { href: adresSerwera(nazwa), klasa: "plakietka-rola" }, nazwa))),
         h("div", { klasa: "alarm-boczne" }, linkStrzalka("Serwer", adresSerwera(nazwa)))) });
       continue;
     }
@@ -133,7 +133,7 @@ export function widokPulpit() {
   const linkiAlarmow = problemy.length > 5 ? serweryProblemow.map((n) => ({ tekst: "Wszystkie alarmy " + n, adres: adresObszaru(n, "alarmy") })) : [];
   return {
     tytul: null, kicker: "Danaco Group · Infrastruktura", h1: "Stan serwerów", lead, znakWodny: true,
-    akcjePasma: moznaZmieniacSerwery() ? [h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresDodawaniaSerwera(), klucz: "dodaj-serwer" }, ikona("plus"), "Dodaj serwer")] : null,
+    akcjePasma: moznaZmieniacSerwery() ? [h("a", { klasa: "przycisk historia-napraw-przycisk przycisk-obrys przycisk-maly", href: adresDodawaniaSerwera(), klucz: "dodaj-serwer" }, ikona("plus"), "Dodaj serwer")] : null,
     skrot: kartaSkrotu([
       ["Stan z", godzina(app.stan.wygenerowano, true)],
       ["Źródło", app.tryb === "na-zywo" ? "na żywo z usługi" : "plik zapisany przez usługę"],
@@ -142,12 +142,12 @@ export function widokPulpit() {
       ["Zadania z błędem", String(nazwy.reduce((suma, n) => suma + liczbaZadanZBledem(stanSerweraPoNazwie(n)), 0))],
     ]),
     tresc: [
-      h("div", { klasa: "kafelki-serwerow", klucz: "kafelki-serwerow" }, nazwy.map(kafelekSerwera)),
-      h("div", { klasa: "kafelki-stron", klucz: "kafelki-stron" }, kafelekStron()),
+      h("div", { klasa: "kafelek-lista-serwerow", klucz: "kafelki-serwerow" }, nazwy.map(kafelekSerwera)),
+      h("div", { klasa: "kafelek-lista-stron", klucz: "kafelki-stron" }, kafelekStron()),
       blok({ klucz: "uwaga-pulpit", kicker: "Najważniejsze problemy", tytul: "Co wymaga uwagi", link: linkiAlarmow.length === 1 ? linkiAlarmow[0] : null },
         problemy.length
           ? [h("ul", { klasa: "alarmy", klucz: "problemy" }, problemy.slice(0, 5).map((x, i) => x.wezel(i))),
-            linkiAlarmow.length > 1 ? h("p", { klasa: "linki-alarmow", klucz: "linki-alarmow" }, linkiAlarmow.map((l) => linkStrzalka(l.tekst, l.adres, "alarmy|" + l.tekst))) : null]
+            linkiAlarmow.length > 1 ? h("p", { klasa: "alarmy-linki", klucz: "linki-alarmow" }, linkiAlarmow.map((l) => linkStrzalka(l.tekst, l.adres, "alarmy|" + l.tekst))) : null]
           : pustyKomunikat((kolejnoscSerwerow().length === 2 ? "Na obu serwerach" : "Na wszystkich serwerach") + " wszystko w porządku. Ostatni pomiar: " + (godzina(app.stan.wygenerowano) || "—") + ".")),
       alarmyDzialaniaInformacje(informacje),
       ostatnieNaprawyPulpitu(),

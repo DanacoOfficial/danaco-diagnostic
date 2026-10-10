@@ -75,12 +75,12 @@ function poleSerwera(etykieta, pole, autouzupelnianie) {
 
 function postepDodawania(d) {
   const biezacy = ETAPY_DODAWANIA.findIndex((e) => e.id === d.etap);
-  return h("ol", { klasa: "postep-dodawania", klucz: "serwer-nowy|postep" }, ETAPY_DODAWANIA.map((e, i) => {
+  return h("ol", { klasa: "serwery-dodawanie-postep", klucz: "serwer-nowy|postep" }, ETAPY_DODAWANIA.map((e, i) => {
     let stan = "czeka";
     if (d.wynik === "ok" || i < biezacy) stan = "zrobione";
     else if (i === biezacy) stan = d.wynik === "blad" ? "blad" : "trwa";
-    return h("li", { klasa: ["etap-dodawania", stan], klucz: "serwer-nowy|etap|" + e.id, "aria-current": stan === "trwa" ? "step" : null },
-      stan === "trwa" ? h("span", { klasa: "kreci" }) : ikona(stan === "zrobione" ? "ok" : stan === "blad" ? "krytyczne" : "neutralna"),
+    return h("li", { klasa: ["serwery-dodawanie-etap", "serwery-dodawanie-etap-" + stan], klucz: "serwer-nowy|etap|" + e.id, "aria-current": stan === "trwa" ? "step" : null },
+      stan === "trwa" ? h("span", { klasa: "ladowanie-kolko serwery-dodawanie-kreci" }) : ikona(stan === "zrobione" ? "ok" : stan === "blad" ? "krytyczne" : "neutralna"),
       h("span", null, e.tekst));
   }));
 }
@@ -100,26 +100,26 @@ export function widokDodajSerwer() {
     return Object.assign(naglowek, {
       tresc: [blok({ klucz: "dodawanie", tytul: d.nazwa + " · " + d.konto + "@" + d.adres, klasaTytulu: "k-tytul-karty" },
         postepDodawania(d),
-        sukces ? h("p", { klasa: "sukces-okna", rola: "status", klucz: "serwer-nowy|ok" }, ikona("ok"), h("span", null, "Serwer " + d.nazwa + " dodany.")) : null,
-        blad ? h("p", { klasa: "blad-pola", rola: "alert", klucz: "serwer-nowy|blad" }, ikona("krytyczne"), h("span", null, tekstLub(d.komunikat, "Nie udało się dodać serwera."))) : null,
-        blad && d.klucz_publiczny ? h("div", { klasa: "klucz-publiczny", klucz: "serwer-nowy|klucz" },
+        sukces ? h("p", { klasa: "okno-sukces", rola: "status", klucz: "serwer-nowy|ok" }, ikona("ok"), h("span", null, "Serwer " + d.nazwa + " dodany.")) : null,
+        blad ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "serwer-nowy|blad" }, ikona("krytyczne"), h("span", null, tekstLub(d.komunikat, "Nie udało się dodać serwera."))) : null,
+        blad && d.klucz_publiczny ? h("div", { klasa: "serwery-dodawanie-klucz-publiczny", klucz: "serwer-nowy|klucz" },
           h("p", { klasa: "przyciszone" }, "Plik ~/.ssh/authorized_keys konta " + d.konto + " na serwerze " + d.adres + ":"),
           h("pre", { klucz: "serwer-nowy|klucz-tresc" }, d.klucz_publiczny),
-          h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "serwer-nowy|kopiuj",
+          h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "serwer-nowy|kopiuj",
             onclick: (e) => { const przycisk = e.currentTarget; navigator.clipboard.writeText(d.klucz_publiczny).then(() => { przycisk.textContent = "Skopiowano"; }, () => { przycisk.textContent = "Zaznacz i skopiuj ręcznie"; }); } }, "Kopiuj klucz")) : null,
-        h("p", { klasa: "rzad-przyciskow", klucz: "serwer-nowy|przyciski" },
-          wDanych ? h("a", { klasa: "przycisk", href: adresSerwera(d.nazwa), klucz: "serwer-nowy|otworz" }, "Otwórz serwer") : null,
-          blad ? h("button", { type: "button", klasa: "przycisk", klucz: "serwer-nowy|ponow", disabled: sw.zajete ? true : null,
+        h("p", { klasa: "przycisk-rzad", klucz: "serwer-nowy|przyciski" },
+          wDanych ? h("a", { klasa: "przycisk okno-przycisk", href: adresSerwera(d.nazwa), klucz: "serwer-nowy|otworz" }, "Otwórz serwer") : null,
+          blad ? h("button", { type: "button", klasa: "przycisk okno-przycisk", klucz: "serwer-nowy|ponow", disabled: sw.zajete ? true : null,
             onclick: () => { sw.formularz = { nazwa: d.nazwa, adres: d.adres, konto: d.konto }; dodajSerwer(); } }, "Spróbuj ponownie") : null,
-          d.wynik !== "trwa" ? h("button", { type: "button", klasa: "przycisk przycisk-obrys", klucz: "serwer-nowy|nowy", onclick: () => nowyFormularzSerwera() }, blad ? "Zmień dane" : "Dodaj kolejny serwer") : null))],
+          d.wynik !== "trwa" ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", klucz: "serwer-nowy|nowy", onclick: () => nowyFormularzSerwera() }, blad ? "Zmień dane" : "Dodaj kolejny serwer") : null))],
     });
   }
-  const formularz = h("form", { klasa: "formularz-profilu", klucz: "serwer-nowy|form", novalidate: true, onsubmit: (e) => { e.preventDefault(); dodajSerwer(); } },
+  const formularz = h("form", { klasa: "profil-formularz-profilu", klucz: "serwer-nowy|form", novalidate: true, onsubmit: (e) => { e.preventDefault(); dodajSerwer(); } },
     poleSerwera("Nazwa", "nazwa", "off"),
     poleSerwera("Adres IP", "adres", "off"),
     poleSerwera("Konto SSH", "konto", "username"),
-    sw.blad ? h("p", { klasa: "blad-pola", rola: "alert", klucz: "serwer-nowy|blad-formularza" }, ikona("krytyczne"), h("span", null, sw.blad)) : null,
-    h("p", null, h("button", { type: "submit", klasa: "przycisk", klucz: "serwer-nowy|dodaj", disabled: sw.zajete ? true : null }, sw.zajete ? "Chwileczkę…" : "Dodaj serwer")));
+    sw.blad ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "serwer-nowy|blad-formularza" }, ikona("krytyczne"), h("span", null, sw.blad)) : null,
+    h("p", null, h("button", { type: "submit", klasa: "przycisk okno-przycisk", klucz: "serwer-nowy|dodaj", disabled: sw.zajete ? true : null }, sw.zajete ? "Chwileczkę…" : "Dodaj serwer")));
   return Object.assign(naglowek, { tresc: [blok({ klucz: "dodawanie-formularz" }, formularz)] });
 }
 
@@ -161,27 +161,27 @@ async function przelaczWylaczenie(nazwa, wylacz) {
 export function akcjeSerwera(nazwa) {
   const sw = app.serwery;
   if (!moznaZmieniacSerwery()) return null;
-  const pliki = h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(nazwa, "/"), klucz: "pliki-serwera|" + nazwa }, ikona("katalog"), "Pliki");
+  const pliki = h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(nazwa, "/"), klucz: "pliki-serwera|" + nazwa }, ikona("katalog"), "Pliki");
   const otwartyTerminal = terminalSerwera(nazwa);
   const terminal = h("a", {
-    klasa: "przycisk przycisk-obrys przycisk-maly", href: adresTerminala(nazwa), klucz: "terminal-serwera|" + nazwa,
+    klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresTerminala(nazwa), klucz: "terminal-serwera|" + nazwa,
     opis: "Otwiera terminal z powłoką konta admin na serwerze " + nazwa + " i samouczek podstawowych poleceń.",
   }, ikona("terminal"), otwartyTerminal && !otwartyTerminal.zakonczony ? "Terminal (otwarty)" : "Terminal");
   if (nazwa === app.stan.zrodlo || nazwa === app.stan.serwer_akcji) return [pliki, terminal];
   const jestWylaczony = wylaczony(pobierz(app.stan, "serwery", nazwa));
-  const przelacznik = h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "wylacz-serwer|" + nazwa, disabled: sw.zajete ? true : null,
+  const przelacznik = h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "wylacz-serwer|" + nazwa, disabled: sw.zajete ? true : null,
     opis: jestWylaczony ? "Diagnostyka znów będzie sprawdzać ten serwer." : "Serwer zostaje na liście, ale diagnostyka go nie sprawdza i nie zgłasza alarmów.",
     onclick: () => przelaczWylaczenie(nazwa, !jestWylaczony) }, jestWylaczony ? "Włącz kontrolę" : "Oznacz jako wyłączony");
   if (sw.usuwany !== nazwa) {
-    return [jestWylaczony ? null : [pliki, terminal], przelacznik, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "usun-serwer|" + nazwa,
+    return [jestWylaczony ? null : [pliki, terminal], przelacznik, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "usun-serwer|" + nazwa,
       onclick: () => { sw.usuwany = nazwa; sw.bladUsuwania = null; odswiezWidok(); } }, "Usuń serwer"),
-      sw.bladUsuwania ? h("p", { klasa: "blad-pola", rola: "alert", klucz: "wylacz-serwer-blad" }, ikona("krytyczne"), h("span", null, sw.bladUsuwania.tekst)) : null];
+      sw.bladUsuwania ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "wylacz-serwer-blad" }, ikona("krytyczne"), h("span", null, sw.bladUsuwania.tekst)) : null];
   }
-  return [jestWylaczony ? null : [pliki, terminal], h("span", { klasa: "rzad-przyciskow", klucz: "usun-serwer-potwierdz|" + nazwa },
-    h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: sw.zajete ? true : null, onclick: () => usunSerwer(nazwa, jestWylaczony),
+  return [jestWylaczony ? null : [pliki, terminal], h("span", { klasa: "przycisk-rzad", klucz: "usun-serwer-potwierdz|" + nazwa },
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: sw.zajete ? true : null, onclick: () => usunSerwer(nazwa, jestWylaczony),
       opis: jestWylaczony ? "Zdejmuje wyłączony serwer z listy." : "Usuwa program diagnostyki z serwera " + nazwa + " i zdejmuje serwer z listy." }, sw.zajete ? "Usuwam…" : (jestWylaczony ? "Usuń " + nazwa + " z listy" : "Usuń " + nazwa)),
-    sw.bladUsuwania && sw.bladUsuwania.moznaZListy ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: sw.zajete ? true : null,
+    sw.bladUsuwania && sw.bladUsuwania.moznaZListy ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: sw.zajete ? true : null,
       onclick: () => usunSerwer(nazwa, true) }, "Usuń tylko z listy") : null,
-    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { sw.usuwany = null; sw.bladUsuwania = null; odswiezWidok(); } }, "Anuluj")),
-    sw.bladUsuwania ? h("p", { klasa: "blad-pola", rola: "alert", klucz: "usun-serwer-blad" }, ikona("krytyczne"), h("span", null, sw.bladUsuwania.tekst)) : null];
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { sw.usuwany = null; sw.bladUsuwania = null; odswiezWidok(); } }, "Anuluj")),
+    sw.bladUsuwania ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "usun-serwer-blad" }, ikona("krytyczne"), h("span", null, sw.bladUsuwania.tekst)) : null];
 }

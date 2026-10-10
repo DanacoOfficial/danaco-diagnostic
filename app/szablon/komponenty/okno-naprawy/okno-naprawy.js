@@ -4,7 +4,7 @@ import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { ukryjDymek } from "../dymek/dymek.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { powodBlokadyNapraw } from "../przycisk/przycisk.js";
-import { powiadom } from "../powiadomienia/powiadomienia.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { ETYKIETY_RYZYKA, ryzykoPlakietka } from "../../wspolne/dla-obszarow.js";
 import { ryzykoProcesu } from "../procesy/procesy.js";
 import { DZIALANIA_USLUG, STANY_USLUG, ryzykoUslugi } from "../uslugi/uslugi.js";
@@ -144,7 +144,7 @@ function przyciskZamknieciaOkna() {
 }
 
 function wierszOceny(nazwa, tresc, klucz) {
-  return h("div", { klasa: "ocena-wiersz", klucz }, h("dt", null, nazwa), h("dd", null, tresc));
+  return h("div", { klasa: "okno-naprawy-ocena-wiersz", klucz }, h("dt", null, nazwa), h("dd", null, tresc));
 }
 
 function poziomRyzyka(odp, kontekst) {
@@ -191,8 +191,8 @@ function rysujOkno(faza, dane) {
   let tresc;
   let stopka;
   if (faza === "przygotowanie") {
-    tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Przygotowuję naprawę i sprawdzam, czy jest dozwolona…"));
-    stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.anuluj }, "Anuluj"));
+    tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Przygotowuję naprawę i sprawdzam, czy jest dozwolona…"));
+    stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.anuluj }, "Anuluj"));
   } else if (faza === "gotowe") {
     const poziom = poziomRyzyka(odp, k);
     const opisRyzyka = odp && typeof odp.ryzyko_opis === "string" && odp.ryzyko_opis.includes("—") ? odp.ryzyko_opis.replace(/^[^—]*—\s*/, "") : null;
@@ -213,47 +213,47 @@ function rysujOkno(faza, dane) {
     const formularz = h("form", { id: "formularz-akcji", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); wykonajAkcje(); } },
       h("div", { klasa: "okno-tresc" },
         pytanie ? h("p", { klasa: "okno-pytanie-w-tresci" }, h("strong", null, pytanie)) : null,
-        h("dl", { klasa: "fakty" }, fakty.filter((f) => f[1] !== null && f[1] !== undefined && f[1] !== "").map((f) => [h("dt", { klucz: "fakt|" + f[0] + "|t" }, f[0]), h("dd", { klasa: f[2] === "mono" ? "mono" : null, klucz: "fakt|" + f[0] + "|d" }, f[1])])),
-        h("dl", { klasa: "ocena-akcji" },
+        h("dl", { klasa: "okno-fakty" }, fakty.filter((f) => f[1] !== null && f[1] !== undefined && f[1] !== "").map((f) => [h("dt", { klucz: "fakt|" + f[0] + "|t" }, f[0]), h("dd", { klasa: f[2] === "mono" ? "mono okno-mono" : null, klucz: "fakt|" + f[0] + "|d" }, f[1])])),
+        h("dl", { klasa: "okno-naprawy-ocena-akcji" },
           wierszOceny("Co się stanie", coSieStanie.map((t) => h("p", null, t)), "co"),
           wierszOceny("Ryzyko", [ryzykoPlakietka(poziom), h("p", null, powodRyzyka)], "ryzyko"),
           wierszOceny("Czy można cofnąć", h("p", null, odwracalne ? [h("strong", null, odwracalne + ". "), cofniecie] : cofniecie), "cofniecie")),
-        ostrzezenia.length ? h("ul", { klasa: "lista-ostrzezen" }, ostrzezenia.map((t) => h("li", null, ikona("uwaga"), h("span", null, t)))) : null,
+        ostrzezenia.length ? h("ul", { klasa: "okno-naprawy-lista-ostrzezen" }, ostrzezenia.map((t) => h("li", null, ikona("uwaga"), h("span", null, t)))) : null,
         wymagaWpisania ? h("div", { klasa: "pole" },
           h("label", { for: "okno-potwierdzenie" }, "Potwierdzenie dodatkowe"),
-          h("p", { klasa: "podpowiedz", id: "okno-potwierdzenie-opis" }, String(dodatkowe.tekst || "Wpisz „" + wymagaWpisania + "”, żeby potwierdzić.")),
+          h("p", { klasa: "pole-podpowiedz", id: "okno-potwierdzenie-opis" }, String(dodatkowe.tekst || "Wpisz „" + wymagaWpisania + "”, żeby potwierdzić.")),
           h("input", { id: "okno-potwierdzenie", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-describedby": "okno-potwierdzenie-opis", "data-wymagane": wymagaWpisania })) : null,
-        h("p", { klasa: "blad-pola", id: "okno-blad", rola: "alert", hidden: dane && dane.blad ? null : true }, ikona("krytyczne"), h("span", { id: "okno-blad-tekst" }, dane && dane.blad ? dane.blad : ""))),
+        h("p", { klasa: "pole-blad", id: "okno-blad", rola: "alert", hidden: dane && dane.blad ? null : true }, ikona("krytyczne"), h("span", { id: "okno-blad-tekst" }, dane && dane.blad ? dane.blad : ""))),
       h("div", { klasa: "okno-stopka" },
         h("span", { klasa: "okno-odliczanie", id: "okno-odliczanie" }),
-        h("button", { type: "button", klasa: "przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.anuluj }, "Anuluj"),
-        h("button", { type: "submit", klasa: ["przycisk", klasaPrzycisku], id: "okno-wykonaj", opis: "Wykonuje naprawę na serwerze. Tego kroku nie da się cofnąć w razie pomyłki." }, k.przycisk)));
+        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.anuluj }, "Anuluj"),
+        h("button", { type: "submit", klasa: ["przycisk okno-przycisk", klasaPrzycisku], id: "okno-wykonaj", opis: "Wykonuje naprawę na serwerze. Tego kroku nie da się cofnąć w razie pomyłki." }, k.przycisk)));
     oknoAkcji.replaceChildren(h("div", { klasa: "okno-wnetrze" }, naglowek, formularz));
     OKNO.wygasaO = Date.now() + liczbaLub(odp && odp.wygasa_s, 120) * 1000;
     uruchomOdliczanie();
     return;
   } else if (faza === "wykonywanie") {
-    tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Wykonuję naprawę. To może potrwać do kilkunastu sekund…"));
+    tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Wykonuję naprawę. To może potrwać do kilkunastu sekund…"));
     stopka = h("div", { klasa: "okno-stopka" }, h("span", { klasa: "okno-odliczanie" }, "Nie zamykaj tego okna, dopóki naprawa się nie skończy."));
   } else if (faza === "sukces") {
     const szczegoly = dane && dane.szczegoly && typeof dane.szczegoly === "object" && !Array.isArray(dane.szczegoly) ? dane.szczegoly : null;
     tresc = h("div", { klasa: "okno-tresc" },
-      h("p", { klasa: "sukces-okna", rola: "status" }, ikona("ok"), h("span", null, dane && dane.komunikat ? dane.komunikat : "Naprawa została wykonana.")),
+      h("p", { klasa: "okno-sukces", rola: "status" }, ikona("ok"), h("span", null, dane && dane.komunikat ? dane.komunikat : "Naprawa została wykonana.")),
       szczegoly ? opisSzczegolow(szczegoly) : null,
-      tablica(dane && dane.wiersze).length ? h("ul", { klasa: "proste" }, tablica(dane.wiersze).map((t) => h("li", null, String(t)))) : null,
+      tablica(dane && dane.wiersze).length ? h("ul", { klasa: "pomoc-proste" }, tablica(dane.wiersze).map((t) => h("li", null, String(t)))) : null,
       h("p", { klasa: "przyciszone" }, "Wpis o tej naprawie trafił do dziennika. Stan serwerów odświeży się za chwilę."));
-    stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
+    stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk okno-przycisk", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
   } else if (faza === "wygaslo") {
-    tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "blad-pola", rola: "alert" }, ikona("uwaga"), h("span", null, KOMUNIKATY_BLEDOW["token-niewazny"])));
+    tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "pole-blad", rola: "alert" }, ikona("uwaga"), h("span", null, KOMUNIKATY_BLEDOW["token-niewazny"])));
     stopka = h("div", { klasa: "okno-stopka" },
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"),
-      h("button", { type: "button", klasa: "przycisk", id: "okno-ponow", onclick: () => przygotujAkcje(), opis: OPISY.przyciski.przygotujPonownie }, "Spróbuj ponownie"));
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk", id: "okno-ponow", onclick: () => przygotujAkcje(), opis: OPISY.przyciski.przygotujPonownie }, "Spróbuj ponownie"));
   } else {
     const wiersze = tablica(dane && dane.dziennik);
     tresc = h("div", { klasa: "okno-tresc" },
-      h("p", { klasa: "blad-pola", rola: "alert" }, ikona("krytyczne"), h("span", null, (dane && dane.komunikat) || "Nie udało się wykonać tej czynności."), dane && dane.pomoc ? h("span", { klasa: "przyciszone" }, " " + dane.pomoc) : null),
+      h("p", { klasa: "pole-blad", rola: "alert" }, ikona("krytyczne"), h("span", null, (dane && dane.komunikat) || "Nie udało się wykonać tej czynności."), dane && dane.pomoc ? h("span", { klasa: "przyciszone" }, " " + dane.pomoc) : null),
       wiersze.length ? h("div", { klasa: "dziennik-bledu" }, h("p", { klasa: "k-maly" }, h("strong", null, "Ostatnie wpisy dziennika usługi:")), h("pre", { klasa: "blok-polecenia", tabindex: "0", "aria-label": "Ostatnie wpisy dziennika usługi" }, wiersze.join("\n"))) : null);
-    stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
+    stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk okno-przycisk", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
   }
   oknoAkcji.replaceChildren(h("div", { klasa: "okno-wnetrze" }, naglowek, tresc, stopka));
 }
@@ -268,7 +268,7 @@ function opisSzczegolow(szczegoly) {
     const etykieta = ETYKIETY_SZCZEGOLOW[klucz] || pierwszaWielka(klucz.replace(/_(b|s|proc|ms)$/, "").replace(/_/g, " "));
     wiersze.push([h("dt", { klucz: "szczegol|" + klucz + "|t" }, etykieta), h("dd", { klucz: "szczegol|" + klucz + "|d" }, wartosc)]);
   }
-  return wiersze.length ? h("dl", { klasa: "fakty" }, wiersze) : null;
+  return wiersze.length ? h("dl", { klasa: "okno-fakty" }, wiersze) : null;
 }
 
 function uruchomOdliczanie() {

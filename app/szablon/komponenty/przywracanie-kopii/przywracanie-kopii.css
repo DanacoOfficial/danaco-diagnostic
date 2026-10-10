@@ -1,0 +1,22 @@
+@layer aplikacja {
+  .przywracanie-kopii-opcja { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .przywracanie-kopii-opcja input { margin-top: 4px; flex: none; }
+  .przywracanie-kopii-opcja > span { display: grid; gap: 2px; min-width: 0; }
+  .przywracanie-kopii-panel-zamontowanej-kopii { margin-bottom: 16px; }
+  .przywracanie-kopii-tabela .przywracanie-kopii-rodzaj-w-dacie { display: none; }
+  .przywracanie-kopii-tabela td.przywracanie-kopii-kol-data { min-width: 8rem; }
+  @media (max-width: 599px) {
+    .przywracanie-kopii-tabela .przywracanie-kopii-kol-rodzaj { display: none; }
+    .przywracanie-kopii-tabela .przywracanie-kopii-rodzaj-w-dacie { display: block; }
+    .przywracanie-kopii-tabela { --zawijanie-etykiet: normal; }
+    .przywracanie-kopii-tabela th, .przywracanie-kopii-tabela td { padding-inline: 6px; }
+    .przywracanie-kopii-tabela td.przywracanie-kopii-kol-data { min-width: 0; }
+    .przywracanie-kopii-tabela .przywracanie-kopii-kol-akcje { white-space: normal; }
+  }
+  .przywracanie-kopii-roznica { margin: 0; max-height: 50vh; overflow: auto; border: 1px solid var(--linia); background: var(--powierzchnia-2); font-family: var(--kroj-mono); font-size: 0.8125rem; line-height: 1.5; }
+  .przywracanie-kopii-roznica-wiersz { padding: 0 12px; white-space: pre; }
+  .przywracanie-kopii-roznica-dodano { background: var(--ok-tlo); color: var(--ok); }
+  .przywracanie-kopii-roznica-usunieto { background: var(--krytyczne-tlo); color: var(--krytyczne); }
+  .przywracanie-kopii-roznica-blok { background: var(--info-tlo); color: var(--info); }
+  .przywracanie-kopii-roznica-naglowek { color: var(--tekst-2); font-weight: 600; }
+}

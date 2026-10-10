@@ -79,7 +79,7 @@ function przyciskStarszychKopii(serwer, sesjeStanu, sesje, starsze) {
   return h("div", { klasa: "kopie-sesje-wiecej", klucz: "kopie-sesje-wiecej" },
     starsze.razem !== null ? h("p", { klasa: "przyciszone" }, "Pokazano " + sesje.length + " z " + starsze.razem + " kopii.") : null,
     starsze.blad ? komunikat("uwaga", starsze.blad) : null,
-    starsze.trwa ? h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Wczytuję starsze kopie…") : null,
+    starsze.trwa ? h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję starsze kopie…") : null,
     mozeBycWiecej && !starsze.trwa
       ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "kopie-sesje-pokaz-starsze", onclick: () => pokazStarszeKopie(serwer, starsze, sesje.length) },
         starsze.blad ? "Spróbuj ponownie" : "Pokaż starsze kopie")
@@ -126,7 +126,7 @@ function blokDziennikaSesjiKopii(serwer, sesje) {
   if (!w.dane) {
     tresc = w.blad
       ? komunikat("uwaga", w.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzDziennikKopii(serwer, true) }, "Spróbuj ponownie"))
-      : h("p", { klasa: "ladowanie", rola: "status", klucz: "kopie-dziennik-ladowanie" }, h("span", { klasa: "kreci" }), "Wczytuję dziennik kopii…");
+      : h("p", { klasa: "ladowanie", rola: "status", klucz: "kopie-dziennik-ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję dziennik kopii…");
   } else if (!wiersze.length) {
     tresc = pustyKomunikat(f.tylkoProblemy ? "W tej kopii nie ma błędów ani ostrzeżeń." : "Dziennik tej kopii jest pusty.", "info");
   } else {
@@ -136,8 +136,8 @@ function blokDziennikaSesjiKopii(serwer, sesje) {
     ];
   }
   return blok({ klucz: "dziennik-sesji-kopii", tytul: "Dziennik kopii z " + (dataGodzina(sesja.rozpoczeto) || "wybranej sesji"), klasaTytulu: "k-tytul-karty" },
-    h("div", { klasa: "rzad-przyciskow", klucz: "kopie-dziennik-narzedzia" },
-      h("label", { klasa: "etykieta-daty" }, h("input", { type: "checkbox", klucz: "kopie-dziennik-tylko-problemy", checked: f.tylkoProblemy ? true : null,
+    h("div", { klasa: "przycisk-rzad", klucz: "kopie-dziennik-narzedzia" },
+      h("label", { klasa: "kosz-etykieta-daty" }, h("input", { type: "checkbox", klucz: "kopie-dziennik-tylko-problemy", checked: f.tylkoProblemy ? true : null,
         onchange: (e) => { f.tylkoProblemy = e.target.checked; pobierzDziennikKopii(serwer, false); odswiezWidok(); } }), "Tylko błędy i ostrzeżenia"),
       h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: w.trwa ? true : null, onclick: () => pobierzDziennikKopii(serwer, true) }, "Odśwież"),
       h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { f.id = null; odswiezWidok(); } }, "Zamknij")),

@@ -4,7 +4,7 @@ import { ETYKIETY_STOPNI, IKONY_POZIOMU } from "../../wspolne/oceny.js";
 
 export function plakietka(poziom, tekst, opis, klucz) {
   const p = IKONY_POZIOMU[poziom] ? poziom : "neutralna";
-  return h("span", { klasa: ["plakietka", p], opis, klucz }, ikona(IKONY_POZIOMU[p]), tekst);
+  return h("span", { klasa: ["plakietka", "plakietka-" + p], opis, klucz }, ikona(IKONY_POZIOMU[p]), tekst);
 }
 
 export function plakietkaOceny(poziom, klucz) {

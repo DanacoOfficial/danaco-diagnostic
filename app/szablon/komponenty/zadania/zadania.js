@@ -30,12 +30,12 @@ import { kontekstSerwera } from "../../wspolne/serwery.js";
 import {
   alarmyElementu,
   faktySzczegolow,
-  panelAkcji,
   sekcjaSzczegolow,
   szkieletSzczegolow,
   zapamietajWidziany,
   zniknal,
 } from "../szczegoly/szczegoly.js";
+import { panelAkcji } from "../panel-akcji/panel-akcji.js";
 import { zapytaniePlikow } from "../eksplorator/eksplorator.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
@@ -122,7 +122,7 @@ function przyciskUruchomZadania(z, ctx, opcje) {
   const o = opcje || {};
   if (z.dziala_teraz) return h("span", { klasa: "k-maly", klucz: "zadania|" + z.zadanie + "|trwa", opis: OPISY.zadania.trwa }, "Trwa teraz…");
   if (!z.uruchom_mozliwe) {
-    return h("span", { klasa: "blokada", klucz: "zadania|" + z.zadanie + "|blokada", opis: OPIS_ZADANIA_BEZ_URUCHOMIENIA }, ikona("blokada"), h("span", null, "Niedostępne"), h("span", { klasa: "tylko-czytnik" }, ": " + OPIS_ZADANIA_BEZ_URUCHOMIENIA));
+    return h("span", { klasa: "przycisk-blokada", klucz: "zadania|" + z.zadanie + "|blokada", opis: OPIS_ZADANIA_BEZ_URUCHOMIENIA }, ikona("blokada"), h("span", null, "Niedostępne"), h("span", { klasa: "tylko-czytnik" }, ": " + OPIS_ZADANIA_BEZ_URUCHOMIENIA));
   }
   return przyciskAkcji({
     klucz: "zadania|" + z.zadanie + "|uruchom" + (o.duzy ? "|duzy" : ""), tekst: "Uruchom teraz", maly: !o.duzy, wSiatce: !o.duzy, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
@@ -134,11 +134,11 @@ function przyciskUruchomZadania(z, ctx, opcje) {
 function przyciskZmianyZadania(z, ctx) {
   if (!z.zmiana_mozliwa) {
     const powod = z.przejsciowe ? "To zadanie tymczasowe, utworzone jednorazowo — nie da się go włączyć ani wyłączyć." : "To zadanie jest wbudowane w system i nie ma ustawienia, które można zmienić.";
-    return h("span", { klasa: "blokada", klucz: "zadania|" + z.zadanie + "|zmiana-blokada", opis: powod }, ikona("blokada"), h("span", null, "Bez zmiany"), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
+    return h("span", { klasa: "przycisk-blokada", klucz: "zadania|" + z.zadanie + "|zmiana-blokada", opis: powod }, ikona("blokada"), h("span", null, "Bez zmiany"), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
   }
   if (z.wlaczone) {
     if (z.chronione) {
-      return h("span", { klasa: "blokada", klucz: "zadania|" + z.zadanie + "|chronione", opis: OPISY.zadania.chronione }, ikona("blokada"), h("span", null, "Chronione"), h("span", { klasa: "tylko-czytnik" }, ": " + OPISY.zadania.chronione));
+      return h("span", { klasa: "przycisk-blokada", klucz: "zadania|" + z.zadanie + "|chronione", opis: OPISY.zadania.chronione }, ikona("blokada"), h("span", null, "Chronione"), h("span", { klasa: "tylko-czytnik" }, ": " + OPISY.zadania.chronione));
     }
     return przyciskAkcji({
       klucz: "zadania|" + z.zadanie + "|wylacz", tekst: "Wyłącz zadanie", maly: false, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
@@ -155,7 +155,7 @@ function przyciskZmianyZadania(z, ctx) {
 
 function wierszZadania(z, ctx) {
   return {
-    klucz: z.zadanie, klasa: bladZadania(z) ? "blad" : (problemZadania(z) ? "problem" : null),
+    klucz: z.zadanie, klasa: bladZadania(z) ? "tabela-blad" : (problemZadania(z) ? "tabela-problem" : null),
     komorki: {
       zadanie: { tresc: [linkWiersza(nazwaZadania(z), adresZadania(ctx.nazwa, z.zadanie)), drugaLinia(tekstLub(z.opis, null))] },
       harmonogram: { tresc: tekstLub(z.harmonogram, "—"), opis: "Harmonogram zadania: " + tekstLub(z.harmonogram, "nieznany") + "." },
@@ -280,7 +280,7 @@ function przebiegiZadania(zd) {
   if (!zd.dane) {
     return zd.blad
       ? komunikat("uwaga", zd.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { zd.pobrano = 0; odswiezWidok(); } }, "Spróbuj ponownie"))
-      : h("p", { klasa: "ladowanie", rola: "status", klucz: "zadanie-ladowanie" }, h("span", { klasa: "kreci" }), "Pobieram historię przebiegów…");
+      : h("p", { klasa: "ladowanie", rola: "status", klucz: "zadanie-ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram historię przebiegów…");
   }
   const przebiegi = tablica(zd.dane.przebiegi);
   const wiersze = przebiegi.map((p) => {
@@ -317,7 +317,7 @@ function dziennikZadania(zd) {
   const wiersze = tablica(zd.dane.dziennik);
   if (!wiersze.length) return h("p", { klasa: "przyciszone", klucz: "dziennik-zadania-pusty" }, "Dziennik ostatniego przebiegu jest pusty.");
   return h("pre", { klasa: "blok-polecenia dziennik-zadania", tabindex: "0", rola: "region", etykieta: "Wiersze dziennika ostatniego przebiegu", klucz: "dziennik-zadania" }, wiersze.map((w, i) => h("span", {
-    klasa: ["wiersz-dziennika", w.poziom === "blad" && "tekst-krytyczne", w.poziom === "uwaga" && "tekst-uwaga"], klucz: "wiersz-dziennika|" + i,
+    klasa: ["dziennik-zadania-wiersz", w.poziom === "blad" && "tekst-krytyczne", w.poziom === "uwaga" && "tekst-uwaga"], klucz: "wiersz-dziennika|" + i,
   }, (godzina(w.czas, true) || "—") + "  " + tekstLub(w.tekst, ""))));
 }
 
@@ -343,7 +343,7 @@ export function widokZadanie(t) {
       zdanie: z.dziala_teraz ? "Zadanie właśnie trwa. Jego wynik pojawi się tu po zakończeniu." : "Możesz uruchomić zadanie od razu, poza harmonogramem, albo włączyć lub wyłączyć jego timer.",
       ryzyko: { poziom: z.kopia ? "srednie" : "niskie", powod: z.kopia ? "Kopia obciąża dysk." : "Zadanie robi to samo, co i tak robi według harmonogramu." },
       cofniecie: "Uruchomionego zadania nie da się zatrzymać z tej strony. Wyłączone zadanie można włączyć z powrotem.",
-      przycisk: h("div", { klasa: "probki", klucz: "zadanie|przyciski" }, przyciskUruchomZadania(z, ctx, { duzy: true }), przyciskZmianyZadania(z, ctx)), blokadaNapraw: ctx.blokada,
+      przycisk: h("div", { klasa: "plakietka-probki", klucz: "zadanie|przyciski" }, przyciskUruchomZadania(z, ctx, { duzy: true }), przyciskZmianyZadania(z, ctx)), blokadaNapraw: ctx.blokada,
     }) : null,
     sekcje: [
       z.wynik === "blad" ? sekcjaSzczegolow("blad", "Co poszło nie tak", h("p", null, zKropka(pierwszaWielka(tekstLub(z.komunikat, "Zadanie zakończyło się błędem")))),

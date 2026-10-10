@@ -1,7 +1,7 @@
 import { tekstLub } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { adresEdycji, adresPlikow, sciezkaPoprawna } from "../../wspolne/trasy.js";
-import { powiadom } from "../powiadomienia/powiadomienia.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
 import { rodzicSciezki } from "../eksplorator/eksplorator.js";
 import { adresTerminala } from "../terminal/terminal.js";

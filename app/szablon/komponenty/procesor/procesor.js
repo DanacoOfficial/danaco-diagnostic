@@ -9,7 +9,7 @@ import { blok } from "../blok/blok.js";
 import { komunikat, niedostepna, pustyKomunikat } from "../komunikat/komunikat.js";
 import { ETYKIETY_OCENY_OBSZARU, notatkaNapraw } from "../../wspolne/dla-obszarow.js";
 import { wierszProcesu } from "../procesy/procesy.js";
-import { wykresyGodziny } from "../wykresy/wykresy.js";
+import { wykresyGodziny } from "../wykres/wykres.js";
 
 /* ---------- Procesor ---------- */
 export function ocenaProcesora(st) {
@@ -67,7 +67,7 @@ export function trescProcesor(ctx) {
     plakietka: c.poziom && c.poziom !== "ok" ? plakietkaOceny(c.poziom) : null, opis: c.opis,
   }))).concat([{ etykieta: "Wątki procesów", wartosc: liczba(pobierz(st, "procesy", "watki"), 0), opis: OPISY.zasoby.watkiProcesow }]);
   const trend = tablica(pobierz(st, "trend", "punkty")).filter((p) => p && typeof p === "object");
-  const wykresy = trend.length >= 2 ? h("div", { klasa: "wykresy", klucz: "wykresy-procesora" }, wykresyGodziny(ctx, trend).filter((w) => ["wykres|cpu", "wykres|psi"].includes(w.getAttribute("data-klucz").replace(/\|figura$/, "")))) : pustyKomunikat("Usługa zbiera dane do wykresów. Pierwsze wykresy pojawią się po kilku minutach pracy.", "info");
+  const wykresy = trend.length >= 2 ? h("div", { klasa: "wykres-lista", klucz: "wykresy-procesora" }, wykresyGodziny(ctx, trend).filter((w) => ["wykres|cpu", "wykres|psi"].includes(w.getAttribute("data-klucz").replace(/\|figura$/, "")))) : pustyKomunikat("Usługa zbiera dane do wykresów. Pierwsze wykresy pojawią się po kilku minutach pracy.", "info");
   const najwiecej = tablica(cpu.najwiecej).filter((p) => p && typeof p === "object");
   return {
     statystyki: statyst,
@@ -80,7 +80,7 @@ export function trescProcesor(ctx) {
           id: "tabela-cpu", rejestr: "procesy", etykieta: "Procesy najbardziej obciążające procesor",
           kolumny: [
             { id: "proces", naglowek: "Proces", glowna: true }, { id: "cpu", naglowek: "CPU", liczba: true }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2 },
-            { id: "grupa", naglowek: "Należy do", priorytet: 3, klasa: "kol-grupa" }, { id: "od", naglowek: "Działa od", priorytet: 4 }, { id: "akcja", naglowek: "Działanie", akcja: true },
+            { id: "grupa", naglowek: "Należy do", priorytet: 3, klasa: "tabela-kol-grupa" }, { id: "od", naglowek: "Działa od", priorytet: 4 }, { id: "akcja", naglowek: "Działanie", akcja: true },
           ],
           wiersze: najwiecej.map((p) => wierszProcesu(p, ctx, "tabela-cpu")), pusty: "Brak danych o procesach.",
         })),

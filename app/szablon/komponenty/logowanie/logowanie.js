@@ -2,7 +2,7 @@ import { CZAS, app, nowaPoczta } from "../../wspolne/stale.js";
 import { pobierz, tablica } from "../../wspolne/formatowanie.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
-import { powiadom } from "../powiadomienia/powiadomienia.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { PROPOZYCJA } from "../propozycja-powiadomien/propozycja-powiadomien.js";
 import { terminalPoWylogowaniu } from "../terminal/terminal.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
@@ -31,7 +31,7 @@ function ustawSesje(klucz) {
 
 export function pokazLogowanie() {
   const zalogowany = !!app.sesja;
-  document.body.classList.toggle("niezalogowany", !zalogowany);
+  document.body.classList.toggle("logowanie-niezalogowany", !zalogowany);
   id("logowanie").hidden = zalogowany;
   if (!zalogowany) rysujLogowanie();
   asystPoZmianieSesji();
@@ -115,21 +115,21 @@ export function rysujLogowanie() {
   const stan = opisPolaczeniaLogowania();
   const blad = (krok === "haslo" && app.hasloZablokowane && !app.bladLogowania ? KOMUNIKATY_BLEDOW["haslo-zablokowane"] : app.bladLogowania);
   const trwa = app.logowanieTrwa;
-  const bladWezel = h("p", { klasa: "blad-pola", id: "logowanie-blad", rola: "alert", hidden: blad ? null : true }, ikona("krytyczne"), h("span", { id: "logowanie-blad-tekst" }, blad || ""));
+  const bladWezel = h("p", { klasa: "pole-blad", id: "logowanie-blad", rola: "alert", hidden: blad ? null : true }, ikona("krytyczne"), h("span", { id: "logowanie-blad-tekst" }, blad || ""));
   const naglowek = (tytul) => h("div", null, h("p", { klasa: "k-kicker" }, "Stan serwerów Danaco"), h("h1", { klasa: "k-h2", id: "logowanie-tytul" }, tytul));
   let tresc;
   if (krok === "drugi") {
     const l = app.logowanie;
     tresc = [
       naglowek("Potwierdź, że to Ty"),
-      l.klucz ? h("p", null, h("button", { type: "button", klasa: "przycisk", id: "logowanie-klucz", disabled: trwa ? true : null, opis: OPISY.przyciski.kluczDostepu, onclick: () => { zalogujKluczem(); } }, "Twarz lub odcisk palca")) : null,
-      l.kodEmail && !l.kodWyslany ? h("p", null, h("button", { type: "button", klasa: l.klucz ? "przycisk przycisk-obrys" : "przycisk", id: "logowanie-wyslij-kod", disabled: trwa ? true : null, opis: OPISY.przyciski.kodEmail, onclick: () => { wyslijKod(); } }, "Wyślij kod na " + (l.email || "e-mail"))) : null,
+      l.klucz ? h("p", null, h("button", { type: "button", klasa: "przycisk logowanie-przycisk", id: "logowanie-klucz", disabled: trwa ? true : null, opis: OPISY.przyciski.kluczDostepu, onclick: () => { zalogujKluczem(); } }, "Twarz lub odcisk palca")) : null,
+      l.kodEmail && !l.kodWyslany ? h("p", null, h("button", { type: "button", klasa: l.klucz ? "przycisk logowanie-przycisk przycisk-obrys" : "przycisk logowanie-przycisk", id: "logowanie-wyslij-kod", disabled: trwa ? true : null, opis: OPISY.przyciski.kodEmail, onclick: () => { wyslijKod(); } }, "Wyślij kod na " + (l.email || "e-mail"))) : null,
       l.kodWyslany ? h("form", { id: "formularz-logowania", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); zalogujKodem(); } },
         polaLogowania("Kod z e-maila (" + (l.email || "") + ")", "logowanie-kod", "text", "one-time-code"),
         bladWezel,
-        h("p", null, h("button", { type: "submit", klasa: "przycisk", id: "logowanie-zaloguj", disabled: trwa ? true : null, opis: OPISY.przyciski.zaloguj }, trwa ? "Sprawdzam kod…" : "Zaloguj się"))) : bladWezel,
+        h("p", null, h("button", { type: "submit", klasa: "przycisk logowanie-przycisk", id: "logowanie-zaloguj", disabled: trwa ? true : null, opis: OPISY.przyciski.zaloguj }, trwa ? "Sprawdzam kod…" : "Zaloguj się"))) : bladWezel,
       !l.klucz && !l.kodEmail ? h("p", null, "Drugi krok logowania nie jest dostępny pod tym adresem.") : null,
-      h("p", null, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", id: "logowanie-wroc", opis: OPISY.przyciski.wrocDoHasla, onclick: () => { wrocDoHasla(null); } }, "Wróć")),
+      h("p", null, h("button", { type: "button", klasa: "przycisk logowanie-przycisk przycisk-obrys przycisk-maly", id: "logowanie-wroc", opis: OPISY.przyciski.wrocDoHasla, onclick: () => { wrocDoHasla(null); } }, "Wróć")),
     ];
   } else if (krok === "reset") {
     tresc = [
@@ -139,16 +139,16 @@ export function rysujLogowanie() {
         polaLogowania("Nowe hasło", "logowanie-nowe", "password", "new-password"),
         polaLogowania("Powtórz nowe hasło", "logowanie-powtorz", "password", "new-password"),
         bladWezel,
-        h("p", null, h("button", { type: "submit", klasa: "przycisk", id: "logowanie-zaloguj", disabled: trwa ? true : null, opis: OPISY.przyciski.zmienHaslo }, trwa ? "Zapisuję…" : (app.logowanie.klucz ? "Potwierdź twarzą lub odciskiem i zapisz" : "Ustaw nowe hasło")))),
-      h("p", null, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", id: "logowanie-wroc", opis: OPISY.przyciski.wrocDoHasla, onclick: () => { wrocDoHasla(null); } }, "Wróć")),
+        h("p", null, h("button", { type: "submit", klasa: "przycisk logowanie-przycisk", id: "logowanie-zaloguj", disabled: trwa ? true : null, opis: OPISY.przyciski.zmienHaslo }, trwa ? "Zapisuję…" : (app.logowanie.klucz ? "Potwierdź twarzą lub odciskiem i zapisz" : "Ustaw nowe hasło")))),
+      h("p", null, h("button", { type: "button", klasa: "przycisk logowanie-przycisk przycisk-obrys przycisk-maly", id: "logowanie-wroc", opis: OPISY.przyciski.wrocDoHasla, onclick: () => { wrocDoHasla(null); } }, "Wróć")),
     ];
   } else if (krok === "urzadzenie") {
     tresc = [
       naglowek("Dodać to urządzenie?"),
       h("p", null, "Następnym razem zalogujesz się hasłem i twarzą lub odciskiem palca, bez kodu z e-maila."),
       bladWezel,
-      h("p", null, h("button", { type: "button", klasa: "przycisk", id: "logowanie-dodaj-urzadzenie", disabled: trwa ? true : null, opis: OPISY.przyciski.dodajUrzadzenie, onclick: () => { dodajUrzadzenie(); } }, "Dodaj to urządzenie")),
-      h("p", null, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", id: "logowanie-nie-teraz", opis: OPISY.przyciski.nieTeraz, onclick: () => { zakonczLogowanie(app.logowanie.sesja); } }, "Nie teraz")),
+      h("p", null, h("button", { type: "button", klasa: "przycisk logowanie-przycisk", id: "logowanie-dodaj-urzadzenie", disabled: trwa ? true : null, opis: OPISY.przyciski.dodajUrzadzenie, onclick: () => { dodajUrzadzenie(); } }, "Dodaj to urządzenie")),
+      h("p", null, h("button", { type: "button", klasa: "przycisk logowanie-przycisk przycisk-obrys przycisk-maly", id: "logowanie-nie-teraz", opis: OPISY.przyciski.nieTeraz, onclick: () => { zakonczLogowanie(app.logowanie.sesja); } }, "Nie teraz")),
     ];
   } else {
     tresc = [
@@ -157,8 +157,8 @@ export function rysujLogowanie() {
         h("input", { type: "text", klasa: "tylko-czytnik", autocomplete: "username", value: "wlasciciel", readonly: true, tabindex: "-1", "aria-hidden": "true" }),
         polaLogowania("Hasło", "logowanie-haslo", "password", "current-password"),
         bladWezel,
-        h("p", null, h("button", { type: "submit", klasa: "przycisk", id: "logowanie-zaloguj", disabled: trwa || !app.adres || app.hasloZablokowane ? true : null, opis: OPISY.przyciski.zaloguj }, trwa ? "Sprawdzam hasło…" : "Zaloguj się"))),
-      app.adres ? h("p", null, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", id: "logowanie-nie-pamietam", disabled: trwa ? true : null, opis: OPISY.przyciski.niePamietam, onclick: () => { rozpocznijReset(); } }, "Nie pamiętam hasła")) : null,
+        h("p", null, h("button", { type: "submit", klasa: "przycisk logowanie-przycisk", id: "logowanie-zaloguj", disabled: trwa || !app.adres || app.hasloZablokowane ? true : null, opis: OPISY.przyciski.zaloguj }, trwa ? "Sprawdzam hasło…" : "Zaloguj się"))),
+      app.adres ? h("p", null, h("button", { type: "button", klasa: "przycisk logowanie-przycisk przycisk-obrys przycisk-maly", id: "logowanie-nie-pamietam", disabled: trwa ? true : null, opis: OPISY.przyciski.niePamietam, onclick: () => { rozpocznijReset(); } }, "Nie pamiętam hasła")) : null,
       app.adres ? null : h("p", { klasa: "logowanie-stan", rola: "status" }, ikona(stan.ikona), h("span", null, stan.tekst)),
     ];
   }

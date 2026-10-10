@@ -3,7 +3,7 @@ import { dataGodzina, ilosc, pierwszaWielka, tablica, wiek, zakres } from "../..
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { uzgodnijZawartosc } from "../../wspolne/uzgadnianie.js";
 import { komunikat } from "../komunikat/komunikat.js";
-import { oglos, powiadom } from "../powiadomienia/powiadomienia.js";
+import { oglos, powiadom } from "../powiadomienie/powiadomienie.js";
 import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
 import {
   ASYST,
@@ -489,7 +489,7 @@ function ustawieniaAsystentaRysuj() {
   oknoUstawienAsystenta.setAttribute("aria-busy", u.laduje || u.praca ? "true" : "false");
   const naglowek = h("div", { klasa: "okno-naglowek", klucz: "ua|naglowek" },
     h("div", null, h("p", { klasa: "k-kicker" }, "Asystent AI"), h("h2", { id: "ustawienia-asystenta-tytul" }, "Ustawienia asystenta")),
-    h("button", { type: "button", klasa: "przycisk-ikona", etykieta: "Zamknij okno", klucz: "ua|zamknij", onclick: ustawieniaAsystentaZamknij }, ikona("zamknij")));
+    h("button", { type: "button", klasa: "przycisk-ikona asystent-przycisk-ikona", etykieta: "Zamknij okno", klucz: "ua|zamknij", onclick: ustawieniaAsystentaZamknij }, ikona("zamknij")));
   const zakladki = h("div", { klasa: "ustawienia-asystenta-zakladki", rola: "tablist", etykieta: "Części ustawień asystenta", klucz: "ua|zakladki", onkeydown: ustawieniaAsystentaKlawiszZakladek },
     USTAWIENIA_ASYSTENTA_ZAKLADKI.map(([nazwa, tekst]) => h("button", {
       type: "button", rola: "tab", id: "ustawienia-asystenta-karta-" + nazwa, klucz: "ua|karta|" + nazwa, klasa: "ustawienia-asystenta-zakladka", "data-zakladka": nazwa,
@@ -500,7 +500,7 @@ function ustawieniaAsystentaRysuj() {
     h("div", { klasa: "ustawienia-asystenta-panel" }, ustawieniaAsystentaTresc()));
   const stopka = h("div", { klasa: "okno-stopka", klucz: "ua|stopka" },
     h("p", { klasa: "ustawienia-asystenta-stan", klucz: "ua|stan", "data-rodzaj": u.komunikat ? u.komunikat.rodzaj : null }, u.komunikat ? u.komunikat.tekst : ""),
-    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|zamknij-stopka", onclick: ustawieniaAsystentaZamknij }, "Zamknij"));
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|zamknij-stopka", onclick: ustawieniaAsystentaZamknij }, "Zamknij"));
   uzgodnijZawartosc(oknoUstawienAsystenta, [h("div", { klasa: "okno-wnetrze", klucz: "ua|wnetrze" }, naglowek, zakladki, panel, stopka)]);
 }
 
@@ -533,12 +533,12 @@ function ustawieniaAsystentaTresc() {
 }
 
 function ustawieniaAsystentaLadowanie(tekst) {
-  return h("p", { klasa: "ustawienia-asystenta-pusto", rola: "status", klucz: "ua|laduje|" + tekst }, h("span", { klasa: "kreci", "aria-hidden": "true" }), " ", tekst);
+  return h("p", { klasa: "ustawienia-asystenta-pusto", rola: "status", klucz: "ua|laduje|" + tekst }, h("span", { klasa: "ladowanie-kolko", "aria-hidden": "true" }), " ", tekst);
 }
 
 function ustawieniaAsystentaBlad(tekst, ponow) {
-  return komunikat("krytyczne", tekst, h("p", { klasa: "rzad-przyciskow" },
-    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|ponow", onclick: ponow }, "Spróbuj ponownie")));
+  return komunikat("krytyczne", tekst, h("p", { klasa: "przycisk-rzad" },
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|ponow", onclick: ponow }, "Spróbuj ponownie")));
 }
 
 function ustawieniaAsystentaSekcja(klucz, tytul, ...tresc) {
@@ -571,8 +571,8 @@ function ustawieniaAsystentaPotwierdzenie(klucz, tekst, przycisk, akcja) {
   return h("div", { klasa: "ustawienia-asystenta-potwierdzenie", rola: "group", etykieta: "Potwierdzenie usunięcia", klucz: "ua|potw|" + klucz },
     h("p", null, tekst),
     h("div", { klasa: "ustawienia-asystenta-przyciski" },
-      h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", klucz: "ua|potw-tak|" + klucz, disabled: u.praca ? true : null, onclick: akcja }, u.praca ? "Chwileczkę…" : przycisk),
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|potw-nie|" + klucz, "data-ua-anuluj": "", disabled: u.praca ? true : null,
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", klucz: "ua|potw-tak|" + klucz, disabled: u.praca ? true : null, onclick: akcja }, u.praca ? "Chwileczkę…" : przycisk),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|potw-nie|" + klucz, "data-ua-anuluj": "", disabled: u.praca ? true : null,
         onclick: () => ustawieniaAsystentaAnulujPotwierdzenie() }, "Anuluj")));
 }
 
@@ -626,7 +626,7 @@ function ustawieniaAsystentaListaRozmow() {
       ? ustawieniaAsystentaPotwierdzenie("wszystkie", "Usunąć wszystkie zapamiętane rozmowy (" + u.rozmowy.length + ")? Znikną ich wiadomości, pamięć modelu i załączniki. Tego nie da się cofnąć.",
         "Usuń wszystkie", () => ustawieniaAsystentaUsunRozmowy(null))
       : h("p", { klasa: "ustawienia-asystenta-przyciski", klucz: "ua|wszystkie" },
-        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|usun-wszystkie", disabled: u.praca || u.rozmowy.some((r) => r.aktywna) ? true : null,
+        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|usun-wszystkie", disabled: u.praca || u.rozmowy.some((r) => r.aktywna) ? true : null,
           onclick: () => ustawieniaAsystentaPokazPotwierdzenie({ rodzaj: "wszystkie", zrodlo: "ua|usun-wszystkie" }) }, "Usuń wszystkie rozmowy")),
   ];
 }
@@ -643,9 +643,9 @@ function ustawieniaAsystentaWierszRozmowy(r) {
         r.aktywna ? h("span", { klasa: "ustawienia-asystenta-znacznik" }, "Trwa odpowiedź") : null),
       h("p", { klasa: "ustawienia-asystenta-rozmowa-dane" }, ustawieniaAsystentaCzas(r.zmieniona) + " · " + ilosc(r.wiadomosci, "wiadomość", "wiadomości", "wiadomości"))),
     h("div", { klasa: "ustawienia-asystenta-przyciski" },
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|r-otworz|" + r.id, etykieta: "Otwórz rozmowę: " + tytul, disabled: u.praca ? true : null,
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|r-otworz|" + r.id, etykieta: "Otwórz rozmowę: " + tytul, disabled: u.praca ? true : null,
         onclick: () => ustawieniaAsystentaOtworzRozmowe(r.id) }, "Otwórz"),
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz, etykieta: "Usuń rozmowę: " + tytul, disabled: u.praca || r.aktywna ? true : null,
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz, etykieta: "Usuń rozmowę: " + tytul, disabled: u.praca || r.aktywna ? true : null,
         opis: r.aktywna ? "Asystent odpowiada teraz w tej rozmowie; usunąć ją można po zakończeniu odpowiedzi." : null,
         onclick: () => ustawieniaAsystentaPokazPotwierdzenie({ rodzaj: "rozmowa", id: r.id, zrodlo: klucz }) }, "Usuń")),
     potwierdzenie ? ustawieniaAsystentaPotwierdzenie("rozmowa", "Usunąć rozmowę „" + tytul + "”? Znikną jej wiadomości, pamięć modelu i załączniki. Tego nie da się cofnąć.",
@@ -682,7 +682,7 @@ function ustawieniaAsystentaWidokGlosu() {
             oninput: (e) => { const t = ustawieniaAsystentaTempoTekst(e.target.value); e.target.setAttribute("aria-valuetext", t); ustawieniaAsystentaPole("tempo-wartosc").textContent = t; },
             onchange: (e) => ustawieniaAsystentaZapisz({ tempo: Number(e.target.value) }) }),
           h("output", { klasa: "ustawienia-asystenta-wartosc", for: "ustawienia-asystenta-pole-tempo", klucz: "ua|pole|tempo-wartosc" }, ustawieniaAsystentaTempoTekst(tempo)),
-          h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|odsluchaj", disabled: mowa ? null : true, onclick: ustawieniaAsystentaOdsluchaj }, "Odsłuchaj")),
+          h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|odsluchaj", disabled: mowa ? null : true, onclick: ustawieniaAsystentaOdsluchaj }, "Odsłuchaj")),
         h("p", { klasa: "ustawienia-asystenta-opis", id: "ustawienia-asystenta-opis-tempo" }, "Od 0,75 (wolniej) do 1,50 (szybciej); 1,00 to tempo naturalne. Dotyczy rozmowy głosowej i czytania odpowiedzi.")),
       ustawieniaAsystentaPrzelacznik("czytaj_odpowiedzi", "Czytaj na głos odpowiedzi na pytania pisane",
         mowa ? "Odpowiedź na pytanie wpisane w pole jest też czytana na głos, zdanie po zdaniu. Esc przerywa samo czytanie, a „Zatrzymaj” — czytanie razem z odpowiedzią." : "Niedostępne: na tym serwerze nie działa czytanie na głos.", !mowa),
@@ -749,11 +749,11 @@ function ustawieniaAsystentaWidokMikrofonu() {
           h("div", { klasa: "ustawienia-asystenta-wiersz" },
             h("select", { id: "ustawienia-asystenta-pole-urzadzenie", klucz: "ua|pole|urzadzenie", klasa: "ustawienia-asystenta-wybor", "aria-describedby": "ustawienia-asystenta-opis-urzadzenie",
               onchange: (e) => ustawieniaAsystentaZmienMikrofon({ urzadzenie: e.target.value }, "mikrofon „" + e.target.selectedOptions[0].textContent + "”") }, opcje),
-            h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|odswiez-mikrofony", onclick: ustawieniaAsystentaWczytajUrzadzenia }, "Odśwież listę")),
+            h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|odswiez-mikrofony", onclick: ustawieniaAsystentaWczytajUrzadzenia }, "Odśwież listę")),
           h("p", { klasa: "ustawienia-asystenta-opis", id: "ustawienia-asystenta-opis-urzadzenie" },
             "Nazwy mikrofonów przeglądarka pokazuje dopiero po zgodzie na mikrofon na tej stronie, np. po pierwszej rozmowie głosowej. Gdy wybranego mikrofonu nie ma, rozmowa użyje domyślnego."))),
     h("p", { klasa: "ustawienia-asystenta-przyciski", klucz: "ua|mik-domyslne" },
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|mikrofon-domyslne", onclick: ustawieniaAsystentaDomyslnyMikrofon }, "Przywróć domyślne")),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|mikrofon-domyslne", onclick: ustawieniaAsystentaDomyslnyMikrofon }, "Przywróć domyślne")),
   ];
 }
 
@@ -784,14 +784,14 @@ function ustawieniaAsystentaWidokInstrukcji() {
       h("p", { klasa: "ustawienia-asystenta-licznik", id: "ustawienia-asystenta-licznik", "data-za-duzo": zaDuzo ? "" : null },
         tekst.length.toLocaleString("pl-PL") + " z " + ins.limit_znakow.toLocaleString("pl-PL") + " znaków" + (zaDuzo ? " — za długa" : ""))),
     u.bledyInstrukcji.length ? h("ul", { klasa: "ustawienia-asystenta-bledy", id: "ustawienia-asystenta-bledy", klucz: "ua|ins-bledy" }, u.bledyInstrukcji.map((b, i) => h("li", { klucz: "ua|ins-blad|" + i }, b))) : null,
-    u.konfliktInstrukcji ? komunikat("uwaga", "Ktoś zmienił instrukcję w międzyczasie. Wczytaj obecną treść; Twoje zmiany trzeba będzie nanieść jeszcze raz.", h("p", { klasa: "rzad-przyciskow" },
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|ins-wczytaj", onclick: ustawieniaAsystentaPobierzInstrukcje }, "Wczytaj obecną instrukcję"))) : null,
+    u.konfliktInstrukcji ? komunikat("uwaga", "Ktoś zmienił instrukcję w międzyczasie. Wczytaj obecną treść; Twoje zmiany trzeba będzie nanieść jeszcze raz.", h("p", { klasa: "przycisk-rzad" },
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|ins-wczytaj", onclick: ustawieniaAsystentaPobierzInstrukcje }, "Wczytaj obecną instrukcję"))) : null,
     h("p", { klasa: "ustawienia-asystenta-przyciski", klucz: "ua|ins-przyciski" },
-      h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "ua|ins-zapisz", disabled: !zmieniona || u.praca ? true : null,
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "ua|ins-zapisz", disabled: !zmieniona || u.praca ? true : null,
         onclick: () => ustawieniaAsystentaZapiszInstrukcje("/api/asystent/instrukcja", { tekst: u.szkic }, "Zapisano instrukcję. Obowiązuje od następnego pytania.") }, u.praca === "instrukcja" ? "Zapisuję…" : "Zapisz instrukcję"),
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|ins-cofnij", disabled: !zmieniona || u.praca ? true : null,
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|ins-cofnij", disabled: !zmieniona || u.praca ? true : null,
         onclick: () => { ustawieniaAsystentaNowaInstrukcja(ins); ustawieniaAsystentaKomunikat("Cofnięto niezapisane zmiany.", "info"); ustawieniaAsystentaRysuj(); } }, "Cofnij zmiany"),
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|ins-domyslna", disabled: (ins.domyslna && !zmieniona) || u.praca ? true : null,
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|ins-domyslna", disabled: (ins.domyslna && !zmieniona) || u.praca ? true : null,
         onclick: () => ustawieniaAsystentaPokazPotwierdzenie({ rodzaj: "domyslna", zrodlo: "ua|ins-domyslna" }) }, "Przywróć domyślną")),
     domyslnaPotw ? ustawieniaAsystentaPotwierdzenie("domyslna", "Przywrócić instrukcję domyślną z programu? Obecna treść trafi do poprzednich wersji" + (zmieniona ? ", a niezapisane zmiany przepadną." : "."),
       "Przywróć domyślną", () => ustawieniaAsystentaZapiszInstrukcje("/api/asystent/instrukcja/przywroc", { id: "domyslna" }, "Przywrócono instrukcję domyślną. Obowiązuje od następnego pytania.")) : null,
@@ -813,9 +813,9 @@ function ustawieniaAsystentaWersje() {
           h("p", { klasa: "ustawienia-asystenta-rozmowa-tytul" }, "Obowiązywała od " + ustawieniaAsystentaCzasIso(v.zapisana), v.domyslna ? h("span", { klasa: "ustawienia-asystenta-znacznik" }, "domyślna") : null),
           h("p", { klasa: "ustawienia-asystenta-rozmowa-dane" }, ilosc(v.znakow, "znak", "znaki", "znaków"))),
         h("div", { klasa: "ustawienia-asystenta-przyciski" },
-          h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|w-podglad|" + v.id, etykieta: "Podgląd: " + nazwa, "aria-pressed": p && p.id === v.id ? "true" : "false",
+          h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|w-podglad|" + v.id, etykieta: "Podgląd: " + nazwa, "aria-pressed": p && p.id === v.id ? "true" : "false",
             onclick: () => ustawieniaAsystentaPodglad(v.id) }, "Podgląd"),
-          h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|w-przywroc|" + v.id, etykieta: "Przywróć " + nazwa, disabled: u.praca ? true : null,
+          h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|w-przywroc|" + v.id, etykieta: "Przywróć " + nazwa, disabled: u.praca ? true : null,
             onclick: () => ustawieniaAsystentaPokazPotwierdzenie({ rodzaj: "wersja", id: v.id, zrodlo: "ua|w-przywroc|" + v.id }) }, "Przywróć")),
         potwierdzenie ? ustawieniaAsystentaPotwierdzenie("wersja", "Przywrócić " + nazwa + "? Obecna treść trafi do poprzednich wersji.", "Przywróć wersję",
           () => ustawieniaAsystentaZapiszInstrukcje("/api/asystent/instrukcja/przywroc", { id: v.id }, "Przywrócono " + nazwa + ". Obowiązuje od następnego pytania.")) : null,
@@ -825,7 +825,7 @@ function ustawieniaAsystentaWersje() {
 }
 
 function ustawieniaAsystentaWidokPodgladu(p) {
-  const zamknij = h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|podglad-zamknij", onclick: () => { USTAWIENIA_ASYSTENTA.podglad = null; ustawieniaAsystentaRysuj(); } }, "Zamknij podgląd");
+  const zamknij = h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|podglad-zamknij", onclick: () => { USTAWIENIA_ASYSTENTA.podglad = null; ustawieniaAsystentaRysuj(); } }, "Zamknij podgląd");
   if (p.blad) return h("div", { klasa: "ustawienia-asystenta-podglad", klucz: "ua|podglad" }, h("p", null, p.blad), h("div", { klasa: "ustawienia-asystenta-przyciski" }, zamknij));
   if (p.tekst === null) return h("div", { klasa: "ustawienia-asystenta-podglad", klucz: "ua|podglad" }, ustawieniaAsystentaLadowanie("Wczytuję wersję…"));
   return h("div", { klasa: "ustawienia-asystenta-podglad", klucz: "ua|podglad" },
@@ -844,7 +844,7 @@ function ustawieniaAsystentaWidokModelu() {
   return [
     h("p", { klasa: "ustawienia-asystenta-wstep", klucz: "ua|model-wstep" },
       "Model, wysiłek i limity ustawia plik miejsca Code CLI asystenta w repozytorium danaco-config, a nie to okno. Po ponownym złożeniu miejsca nowe wartości obowiązują od następnego pytania."),
-    m.blad ? h("p", { klasa: "blad-pola", rola: "alert", klucz: "ua|model-blad" }, ikona("krytyczne"), h("span", null, m.blad)) : null,
+    m.blad ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "ua|model-blad" }, ikona("krytyczne"), h("span", null, m.blad)) : null,
     h("dl", { klasa: "ustawienia-asystenta-fakty", klucz: "ua|model-fakty" },
       fakt("Miejsce Code CLI", m.miejsce),
       fakt("Model", m.model),
@@ -1008,7 +1008,7 @@ function asystPrzygotujPrzeciaganie(uchwyt, opcje) {
     const dy = e.clientY - stan.y0;
     if (!stan.przesuniety && Math.hypot(dx, dy) > ASYST_GLOS.ruchPx) {
       stan.przesuniety = true;
-      okno.classList.add("przeciaganie");
+      okno.classList.add("asystent-przeciaganie");
     }
     if (stan.przesuniety) asystPrzesunOkno({ x: stan.poz0.x + dx, y: stan.poz0.y + dy }, false);
   };
@@ -1019,7 +1019,7 @@ function asystPrzygotujPrzeciaganie(uchwyt, opcje) {
     document.removeEventListener("pointermove", ruch);
     document.removeEventListener("pointerup", zakoncz);
     document.removeEventListener("pointercancel", zakoncz);
-    okno.classList.remove("przeciaganie");
+    okno.classList.remove("asystent-przeciaganie");
     if (!s.przesuniety) return;
     // Puszczenie po przeciągnięciu nie jest kliknięciem przycisku, za który chwycono.
     const pomin = (zdarzenie) => { zdarzenie.preventDefault(); zdarzenie.stopPropagation(); };
@@ -1082,7 +1082,7 @@ function asystOtworzMenu(przycisk, nazwaPola) {
 
 /* Przycisk „+” z menu funkcji dodatkowych: w pasku komplet, w panelu tylko załączniki. */
 function asystBudujPlus(nazwaPola, pole, pelne) {
-  const przycisk = h("button", { type: "button", klasa: nazwaPola === "pasek" ? "asystent-pasek-przycisk" : "przycisk-ikona asystent-ikona", "data-asystent-plus": "",
+  const przycisk = h("button", { type: "button", klasa: nazwaPola === "pasek" ? "asystent-pasek-przycisk" : "przycisk-ikona asystent-przycisk-ikona asystent-ikona", "data-asystent-plus": "",
     "aria-haspopup": "menu", "aria-expanded": "false", etykieta: "Dodatkowe funkcje", opis: "Menu: dołącz plik albo zaznaczenie z ekranu" + (pelne ? ", nowa rozmowa, panel boczny, zwinięcie paska, pasek na wierzchu i ustawienia asystenta." : "."),
     onclick: () => asystOtworzMenu(przycisk, nazwaPola) }, ikona("plus"));
   const pozycje = [
@@ -1172,7 +1172,7 @@ function asystPrzygotujUchwyt() {
 }
 
 function asystPrzyciskIkona(nazwa, etykieta, opis, onclick, atrybuty) {
-  return h("button", Object.assign({ type: "button", klasa: "przycisk-ikona asystent-ikona", etykieta, opis, onclick }, atrybuty || {}), ikona(nazwa));
+  return h("button", Object.assign({ type: "button", klasa: "przycisk-ikona asystent-przycisk-ikona asystent-ikona", etykieta, opis, onclick }, atrybuty || {}), ikona(nazwa));
 }
 
 export function asystBudujPanel() {
@@ -1192,9 +1192,9 @@ export function asystBudujPanel() {
       h("div", { klasa: "asystent-zalaczniki", "data-asystent-zalaczniki": "", hidden: true }),
       h("div", { klasa: "asystent-pole-wiersz" }, asystBudujPlus("panel", () => pole, false), pole),
       h("div", { klasa: "asystent-przyciski" },
-        h("button", { type: "button", klasa: "przycisk-ikona asystent-ikona", "data-asystent-dyktuj": "", etykieta: "Dyktuj pytanie", hidden: true, onclick: () => asystPrzelaczDyktowanie(pole) }, ikona("mikrofon")),
-        h("button", { type: "button", klasa: "przycisk przycisk-obrys", "data-asystent-zatrzymaj": "", hidden: true, "aria-disabled": "true", onclick: asystZatrzymajOdpowiedz, opis: "Przerywa odpowiedź asystenta. To, co zdążył napisać, zostaje." }, ikona("stop"), "Zatrzymaj"),
-        h("button", { type: "submit", klasa: "przycisk", "data-asystent-wyslij": "", opis: "Wysyła pytanie razem z opisem tego, co masz teraz na ekranie. Enter wysyła, Shift+Enter dodaje nowy wiersz." }, ikona("wyslij"), "Wyślij"))));
+        h("button", { type: "button", klasa: "przycisk-ikona asystent-przycisk-ikona asystent-ikona", "data-asystent-dyktuj": "", etykieta: "Dyktuj pytanie", hidden: true, onclick: () => asystPrzelaczDyktowanie(pole) }, ikona("mikrofon")),
+        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", "data-asystent-zatrzymaj": "", hidden: true, "aria-disabled": "true", onclick: asystZatrzymajOdpowiedz, opis: "Przerywa odpowiedź asystenta. To, co zdążył napisać, zostaje." }, ikona("stop"), "Zatrzymaj"),
+        h("button", { type: "submit", klasa: "przycisk okno-przycisk", "data-asystent-wyslij": "", opis: "Wysyła pytanie razem z opisem tego, co masz teraz na ekranie. Enter wysyła, Shift+Enter dodaje nowy wiersz." }, ikona("wyslij"), "Wyślij"))));
   asystPrzygotujPole(pole, asystWyslijZPanelu);
   id("asystent-formularz").addEventListener("submit", (e) => { e.preventDefault(); asystWyslijZPanelu(); });
   asystPrzygotujUchwyt();
@@ -1238,7 +1238,7 @@ function asystBudujPasek() {
 export function asystBudujOkno() {
   const okno = id("asystent-okno");
   const [pasek, zwiniety] = asystBudujPasek();
-  const przesun = h("button", { type: "button", klasa: "przycisk-ikona", "data-asystent-przesun": "", etykieta: "Przesuń okno",
+  const przesun = h("button", { type: "button", klasa: "przycisk-ikona asystent-przycisk-ikona", "data-asystent-przesun": "", etykieta: "Przesuń okno",
     opis: "Przeciągnij nagłówek okna albo naciśnij Shift ze strzałkami, żeby je przesunąć. „Przypnij w rogu” przenosi okno do rogu ekranu.",
     onkeydown: (e) => { asystPrzesunKlawiatura(e); } }, ikona("przesun"));
   const naglowekKarty = h("div", { klasa: "asystent-karta-naglowek", id: "asystent-karta-naglowek" },
@@ -1246,7 +1246,7 @@ export function asystBudujOkno() {
     h("h2", { id: "asystent-okno-tytul" }, "Asystent głosowy"),
     asystPrzyciskIkona("przypnij", "Przypnij w rogu", "Przenosi okno do kolejnego rogu ekranu: prawy dolny, lewy dolny, lewy górny, prawy górny.", asystPrzypnijWRogu, { "data-asystent-przypnij": "" }),
     asystPrzyciskIkona("na-wierzchu", "Pasek na wierzchu", PASEK_WIERZCH_OPIS, pasekWierzchPrzelacz, { "data-pasek-wierzch-przycisk": "", "aria-pressed": "false", "aria-keyshortcuts": "Control+Alt+P" }),
-    asystPrzyciskIkona("szewron", "Pokaż szczegóły", "", asystPrzelaczSzczegolyPaska, { id: "asystent-przelacznik-szczegolow", klasa: "przycisk-ikona asystent-ikona asystent-przelacznik-szczegolow", "aria-expanded": "false", "aria-controls": "asystent-szczegoly" }),
+    asystPrzyciskIkona("szewron", "Pokaż szczegóły", "", asystPrzelaczSzczegolyPaska, { id: "asystent-przelacznik-szczegolow", klasa: "przycisk-ikona asystent-przycisk-ikona asystent-ikona asystent-przelacznik-szczegolow", "aria-expanded": "false", "aria-controls": "asystent-szczegoly" }),
     asystPrzyciskIkona("panel", "Panel boczny", "Wraca do panelu z rozmową tekstową i pełną historią.", asystPrzelaczTryb),
     asystPrzyciskIkona("zamknij", "Zwiń do paska", "Chowa okno i zostawia pływający pasek; rozmowa głosowa trwa dalej. Escape robi to samo (w czasie czytania odpowiedzi najpierw je przerywa).", () => asystZmienWidok("pasek", true)));
   okno.replaceChildren(
@@ -1257,13 +1257,13 @@ export function asystBudujOkno() {
       h("div", { klasa: "asystent-sterowanie" },
         h("div", { klasa: "asystent-wskaznik asystent-glos", id: "asystent-wskaznik", "aria-hidden": "true" }, ikona("fala")),
         h("p", { klasa: "asystent-stan-tekst", id: "asystent-stan-tekst" }, "Gotowy"),
-        h("button", { type: "button", klasa: "przycisk-ikona asystent-glos", id: "asystent-glos-okna", "data-asystent-glos": "", etykieta: "Rozmowa głosowa", "aria-keyshortcuts": "Control+Shift+Space", hidden: true, onclick: asystPrzelaczRozmoweGlosowa }, ikona("mikrofon")),
-        h("button", { type: "button", klasa: "przycisk-ikona", id: "asystent-wycisz-okna", "data-asystent-wycisz": "", etykieta: "Wycisz mikrofon", "aria-pressed": "false", "aria-keyshortcuts": "Control+Alt+Space", hidden: true, onclick: asystPrzelaczWyciszenie }, ikona("mikrofon-wyciszony")),
-        h("button", { type: "button", klasa: "przycisk-ikona", "data-asystent-stop": "", disabled: true, etykieta: "Zatrzymaj odpowiedź", onclick: asystZatrzymajRozmowe,
+        h("button", { type: "button", klasa: "przycisk-ikona asystent-przycisk-ikona asystent-glos", id: "asystent-glos-okna", "data-asystent-glos": "", etykieta: "Rozmowa głosowa", "aria-keyshortcuts": "Control+Shift+Space", hidden: true, onclick: asystPrzelaczRozmoweGlosowa }, ikona("mikrofon")),
+        h("button", { type: "button", klasa: "przycisk-ikona asystent-przycisk-ikona", id: "asystent-wycisz-okna", "data-asystent-wycisz": "", etykieta: "Wycisz mikrofon", "aria-pressed": "false", "aria-keyshortcuts": "Control+Alt+Space", hidden: true, onclick: asystPrzelaczWyciszenie }, ikona("mikrofon-wyciszony")),
+        h("button", { type: "button", klasa: "przycisk-ikona asystent-przycisk-ikona", "data-asystent-stop": "", disabled: true, etykieta: "Zatrzymaj odpowiedź", onclick: asystZatrzymajRozmowe,
           opis: "Przerywa przetwarzanie pytania albo czytanie odpowiedzi; rozmowa głosowa trwa i mikrofon słucha dalej." }, ikona("stop"))),
       h("div", { klasa: "asystent-zacznij-glos", id: "asystent-zacznij-glos-wiersz", hidden: true },
         h("p", null, "Przeglądarka włącza mikrofon i dźwięk dopiero po kliknięciu."),
-        h("button", { type: "button", klasa: "przycisk", id: "asystent-zacznij-glos", onclick: asystZacznijPoGescie }, ikona("mikrofon"), "Zacznij rozmowę głosową")),
+        h("button", { type: "button", klasa: "przycisk okno-przycisk", id: "asystent-zacznij-glos", onclick: asystZacznijPoGescie }, ikona("mikrofon"), "Zacznij rozmowę głosową")),
       h("div", { klasa: "asystent-glos-wybor", id: "asystent-glos-wybor-wiersz", hidden: true },
         h("label", { for: "asystent-glos-wybor" }, "Głos"),
         h("select", { id: "asystent-glos-wybor", etykieta: "Głos asystenta", opis: "Głos, którym asystent czyta odpowiedzi (Google Chirp 3 HD; wybór zapamiętuje ta przeglądarka).",

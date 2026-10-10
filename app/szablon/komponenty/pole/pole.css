@@ -1,0 +1,24 @@
+@layer aplikacja {
+  .pole-plikow { min-height: 36px; padding: 0 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); font: 400 0.875rem/1.2 var(--kroj-mono); min-width: min(100%, 22rem); }
+  .pole-szukaj-opakowanie { position: relative; flex: 1 1 14rem; max-width: 24rem; min-width: min(14rem, 100%); }
+  .pole-szukaj-opakowanie svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--tekst-2); pointer-events: none; }
+  .pole-szukaj {
+    width: 100%; min-height: 44px; padding: 0 14px 0 40px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola);
+    background: var(--powierzchnia); color: var(--tekst-silny);
+  }
+  .pole-szukaj:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  @media (max-width: 599px) {
+    .pole-szukaj-opakowanie { flex-basis: 100%; max-width: none; }
+  }
+  .pole select:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  .pole { display: grid; gap: 6px; }
+  .pole label { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }
+  .pole input { min-height: 52px; padding: 0 16px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); width: 100%; }
+  .pole input:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  .pole .pole-podpowiedz { color: var(--tekst-2); font-size: 0.8125rem; }
+  .pole-blad { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; background: var(--krytyczne-tlo); color: var(--krytyczne); border: 1px solid var(--krytyczne-linia); font-weight: 600; }
+  .pole-blad svg { margin-top: 3px; }
+  .pole select { min-height: 52px; padding: 0 16px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); width: 100%; font: inherit; }
+  .pole-wyboru { border: 1px solid var(--linia); padding: 12px 16px; margin: 0 0 12px; display: grid; gap: 8px; }
+  .pole-wyboru legend { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); padding: 0 6px; }
+}

@@ -9,9 +9,9 @@ import { rysujWidok } from "../../wspolne/rysowanie-widoku.js";
 /* ---------- Panel obszarów serwera ---------- */
 export function panelObszarow(nazwa, aktywny, oceny) {
   const serwery = kolejnoscSerwerow();
-  return h("nav", { klasa: ["obszary", app.ui.obszaryRozwiniete && "rozwiniete"], "aria-label": "Obszary serwera " + nazwa, klucz: "obszary" },
+  return h("nav", { klasa: ["obszary", app.ui.obszaryRozwiniete && "obszary-rozwiniete"], "aria-label": "Obszary serwera " + nazwa, klucz: "obszary" },
     serwery.length > 1 ? h("div", { klasa: "obszary-przelacznik-serwera", klucz: "obszary|serwery" }, serwery.map((n) => h("a", {
-      klasa: "pigulka-link", href: aktywny ? adresObszaru(n, aktywny) : adresSerwera(n), "aria-current": n === nazwa ? "page" : null, klucz: "obszary|serwer|" + n,
+      klasa: "obszary-pigulka", href: aktywny ? adresObszaru(n, aktywny) : adresSerwera(n), "aria-current": n === nazwa ? "page" : null, klucz: "obszary|serwer|" + n,
     }, ikona("serwer"), n))) : null,
     h("button", {
       type: "button", klasa: "przycisk przycisk-obrys obszary-rozwin", "aria-expanded": app.ui.obszaryRozwiniete ? "true" : "false", "aria-controls": "lista-obszarow",
@@ -21,7 +21,7 @@ export function panelObszarow(nazwa, aktywny, oceny) {
     h("ul", { klasa: "obszary-lista", id: "lista-obszarow", klucz: "obszary|lista" }, OBSZARY.map((o) => {
       const z = oceny && oceny[o.id] ? oceny[o.id].znacznik : null;
       return h("li", { klucz: "obszary|" + o.id }, h("a", {
-        klasa: "obszar-link", href: adresObszaru(nazwa, o.id), "aria-current": aktywny === o.id ? "page" : null,
-      }, o.tytul, z ? h("span", { klasa: ["znacznik-liczby", z.poziom], etykieta: z.etykieta || null }, z.tekst) : null));
+        klasa: "obszary-link", href: adresObszaru(nazwa, o.id), "aria-current": aktywny === o.id ? "page" : null,
+      }, o.tytul, z ? h("span", { klasa: ["naglowek-znacznik-liczby", z.poziom && "naglowek-znacznik-liczby-" + z.poziom], etykieta: z.etykieta || null }, z.tekst) : null));
     })));
 }

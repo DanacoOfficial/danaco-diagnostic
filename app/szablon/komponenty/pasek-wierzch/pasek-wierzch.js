@@ -1,5 +1,5 @@
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
-import { oglos, powiadom } from "../powiadomienia/powiadomienia.js";
+import { oglos, powiadom } from "../powiadomienie/powiadomienie.js";
 import { AKTUALIZACJA } from "../nowa-wersja/nowa-wersja.js";
 import {
   ASYST,

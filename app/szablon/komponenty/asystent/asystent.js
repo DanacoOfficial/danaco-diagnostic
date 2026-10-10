@@ -2,7 +2,7 @@ import { CZAS, app } from "../../wspolne/stale.js";
 import { ilosc, pierwszaWielka, tablica, tekstLub, zakres } from "../../wspolne/formatowanie.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { dymek, ukryjDymek } from "../dymek/dymek.js";
-import { oglos, powiadom } from "../powiadomienia/powiadomienia.js";
+import { oglos, powiadom } from "../powiadomienie/powiadomienie.js";
 import { stanSerweraPoNazwie } from "../../wspolne/dla-obszarow.js";
 import { znajdzProcesPoPid } from "../procesy/procesy.js";
 import { DZIALANIA_USLUG, uslugi } from "../uslugi/uslugi.js";
@@ -479,7 +479,7 @@ export function asystPrzelaczSzczegolyPaska() {
 }
 
 export function asystRysujSzczegolyPaska() {
-  id("asystent-karta").classList.toggle("ze-szczegolami", ASYST.szczegolyPaska);
+  id("asystent-karta").classList.toggle("asystent-ze-szczegolami", ASYST.szczegolyPaska);
   const przycisk = id("asystent-przelacznik-szczegolow");
   przycisk.setAttribute("aria-expanded", ASYST.szczegolyPaska ? "true" : "false");
   przycisk.setAttribute("aria-label", ASYST.szczegolyPaska ? "Schowaj szczegóły" : "Pokaż szczegóły");
@@ -576,7 +576,7 @@ function asystZbudujWiadomosc(w) {
   if (tresc) dzieci.push(h("div", { klasa: "asystent-tresc" }, asystMarkdown(tresc)));
   if (w.trwa) {
     const krok = w.kroki.length ? w.kroki[w.kroki.length - 1] : "Myślę…";
-    if (!tresc) dzieci.push(h("p", { klasa: "asystent-krok", rola: "status" }, h("span", { klasa: "kreci" }), h("span", null, krok)));
+    if (!tresc) dzieci.push(h("p", { klasa: "asystent-krok", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), h("span", null, krok)));
   } else if (w.kroki.length) {
     dzieci.push(h("details", { klasa: "asystent-kroki" }, h("summary", null, "Co sprawdziłem (" + w.kroki.length + ")"), h("ul", null, w.kroki.map((k) => h("li", null, k)))));
   }
@@ -607,7 +607,7 @@ export function asystRysujRozmowe() {
   const lista = id("asystent-rozmowa");
   const pusto = ASYST.wiadomosci.length === 0;
   lista.replaceChildren(...(pusto
-    ? [h("div", { klasa: "asystent-pusto" }, h("p", null, "Zapytaj o stan serwerów. Widzę to, co masz teraz na ekranie."), h("p", { klasa: "przyciszone" }, "Diagnozuję i naprawiam samodzielnie: sprawdzam dzienniki i usługi na tym serwerze i na pozostałych, a każdą zmianę opisuję w odpowiedzi. Przed operacją nieodwracalną zapytam Cię o zgodę."))]
+    ? [h("div", { klasa: "asystent-pusto" }, h("p", null, "Zapytaj o stan serwerów. Widzę to, co masz teraz na ekranie."), h("p", { klasa: "przyciszone asystent-przyciszone" }, "Diagnozuję i naprawiam samodzielnie: sprawdzam dzienniki i usługi na tym serwerze i na pozostałych, a każdą zmianę opisuję w odpowiedzi. Przed operacją nieodwracalną zapytam Cię o zgodę."))]
     : ASYST.wiadomosci.map((w) => { w.el = asystZbudujWiadomosc(w); return w.el; })));
   lista.scrollTop = lista.scrollHeight;
   asystRysujTranskrypcje();

@@ -17,7 +17,8 @@ import { podsumowaniePorzadku } from "../procesy/procesy.js";
 import { plakietkaStanuSesji } from "../uslugi/uslugi.js";
 import { pobierzOdczytZarzadzania, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { kolejnoscSerwerow, kontekstSerwera, wylaczony } from "../../wspolne/serwery.js";
-import { faktySzczegolow, panelAkcji, sekcjaSzczegolow, szkieletSzczegolow } from "../szczegoly/szczegoly.js";
+import { faktySzczegolow, sekcjaSzczegolow, szkieletSzczegolow } from "../szczegoly/szczegoly.js";
+import { panelAkcji } from "../panel-akcji/panel-akcji.js";
 import { przyciskKopiuj } from "../poczta/poczta.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
@@ -216,7 +217,7 @@ export function przyciskiSesjiClaude(r, opcje) {
   const katalog = katalogPlikowSesji(r.zapis);
   if (katalog && !o.bezKatalogu) {
     lista.push(h("a", {
-      klasa: ["przycisk", "przycisk-obrys", !o.duze && "przycisk-maly"], href: adresPlikow(r.serwer, katalog), tabindex: o.duze ? null : "-1",
+      klasa: ["przycisk tabela-przycisk", "przycisk-obrys", !o.duze && "przycisk-maly"], href: adresPlikow(r.serwer, katalog), tabindex: o.duze ? null : "-1",
       klucz: "sesje-claude|" + r.klucz + "|katalog", opis: OPISY.sesjeClaude.przyciski.katalogSesji, "aria-label": "Otwórz katalog sesji " + (r.tytul || "bez tytułu"),
     }, ikona("katalog"), "Katalog"));
   }
@@ -237,7 +238,7 @@ export function przyciskiSesjiClaude(r, opcje) {
       dziala: () => otworzOknoAkcji(kontekstUsunSesje(r)),
     }));
   }
-  return lista.length ? h("span", { klasa: "grupa-akcji", klucz: "sesje-claude|" + r.klucz + "|akcje" }, lista) : h("span", { klasa: "brak" }, "—");
+  return lista.length ? h("span", { klasa: "przycisk-grupa tabela-grupa-akcji", klucz: "sesje-claude|" + r.klucz + "|akcje" }, lista) : h("span", { klasa: "brak" }, "—");
 }
 
 function wierszTabeliSesji(r) {
@@ -294,12 +295,12 @@ function stanPobieraniaSesji() {
   const ladowanie = wpisy.filter(([, w]) => !w || (!w.dane && !w.blad)).map(([n]) => n);
   const bledy = wpisy.filter(([, w]) => w && w.blad).map(([n, w]) => n + ": " + w.blad);
   const ponow = h("button", {
-    type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "sesje-claude|ponow", opis: OPISY.sesjeClaude.przyciski.ponow,
+    type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", klucz: "sesje-claude|ponow", opis: OPISY.sesjeClaude.przyciski.ponow,
     onclick: () => { for (const [n] of wpisy) wpisZarzadzania(kluczListySesjiClaude(n)).pobrano = 0; odswiezWidok(); },
   }, "Spróbuj ponownie");
   return {
     komunikat: [
-      ladowanie.length ? h("p", { klasa: "ladowanie", rola: "status", klucz: "sesje-claude|ladowanie" }, h("span", { klasa: "kreci" }), "Pobieram sesje zapisane na dysku (" + ladowanie.join(", ") + ")…") : null,
+      ladowanie.length ? h("p", { klasa: "ladowanie", rola: "status", klucz: "sesje-claude|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram sesje zapisane na dysku (" + ladowanie.join(", ") + ")…") : null,
       bledy.length ? komunikat("uwaga", "Nie udało się pobrać sesji zapisanych — " + bledy.join("; "), ponow) : null,
     ],
   };
@@ -321,7 +322,7 @@ function tabelaKontSesji(ctx, zapisane) {
       id: "tabela-katalogi-sesji", rejestr: "katalogiSesji", etykieta: "Zapisane sesje według kont",
       kolumny: [{ id: "konto", naglowek: "Konto", glowna: true }, { id: "dzialajace", naglowek: "Działające", liczba: true }, { id: "razem", naglowek: "Zapisane", liczba: true }, { id: "rozmiar", naglowek: "Na dysku", liczba: true, priorytet: 2 }, { id: "ostatnia", naglowek: "Ostatnia aktywność", priorytet: 2 }],
       wiersze: konta.map((k) => ({ klucz: String(k.konto), komorki: {
-        konto: { tresc: h("span", { klasa: "nazwa-wiersza" }, tekstLub(k.konto, "—")) }, dzialajace: liczba(procesy.filter((p) => p.konto === k.konto).length, 0), razem: liczba(k.sesje, 0), rozmiar: bajty(k.rozmiar_b),
+        konto: { tresc: h("span", { klasa: "tabela-nazwa-wiersza" }, tekstLub(k.konto, "—")) }, dzialajace: liczba(procesy.filter((p) => p.konto === k.konto).length, 0), razem: liczba(k.sesje, 0), rozmiar: bajty(k.rozmiar_b),
         ostatnia: { tresc: wiekOd(k.ostatnia_aktywnosc) ? wiekOd(k.ostatnia_aktywnosc) + " temu" : null, opis: k.ostatnia_aktywnosc ? "Ostatnia aktywność: " + dataGodzina(k.ostatnia_aktywnosc) + "." : null },
       } })),
       pusty: "Na tym serwerze nie ma zapisanych sesji.",
@@ -331,7 +332,7 @@ function tabelaKontSesji(ctx, zapisane) {
   return katalogi.length ? tabela({
     id: "tabela-katalogi-sesji", rejestr: "katalogiSesji", etykieta: "Zapisane sesje według kont",
     kolumny: [{ id: "konto", naglowek: "Konto", glowna: true }, { id: "aktywne", naglowek: "Aktywne", liczba: true }, { id: "razem", naglowek: "Zapisane", liczba: true }, { id: "ostatnia", naglowek: "Ostatnia aktywność", priorytet: 2 }],
-    wiersze: katalogi.map((k) => ({ klucz: String(k.konto), komorki: { konto: { tresc: h("span", { klasa: "nazwa-wiersza" }, tekstLub(k.konto, "—")) }, aktywne: liczba(k.aktywne, 0), razem: liczba(k.razem, 0), ostatnia: { tresc: wiekOd(k.ostatnia_aktywnosc) ? wiekOd(k.ostatnia_aktywnosc) + " temu" : null, opis: k.ostatnia_aktywnosc ? "Ostatnia aktywność: " + dataGodzina(k.ostatnia_aktywnosc) + "." : null } } })),
+    wiersze: katalogi.map((k) => ({ klucz: String(k.konto), komorki: { konto: { tresc: h("span", { klasa: "tabela-nazwa-wiersza" }, tekstLub(k.konto, "—")) }, aktywne: liczba(k.aktywne, 0), razem: liczba(k.razem, 0), ostatnia: { tresc: wiekOd(k.ostatnia_aktywnosc) ? wiekOd(k.ostatnia_aktywnosc) + " temu" : null, opis: k.ostatnia_aktywnosc ? "Ostatnia aktywność: " + dataGodzina(k.ostatnia_aktywnosc) + "." : null } } })),
   }) : null;
 }
 
@@ -434,10 +435,10 @@ function sekcjaOpisuSesji(r) {
   let tresc;
   if (!z.katalog_sesji) tresc = h("p", { klasa: "przyciszone" }, "Ta sesja nie ma katalogu sesji, więc nie ma też opisu.");
   else if (w.dane) tresc = w.dane.tekst ? h("pre", { klasa: "sesje-claude-opis", tabindex: "0", rola: "region", "aria-label": "Opis sesji", klucz: "sesje-claude|opis" }, w.dane.tekst) : h("p", { klasa: "przyciszone" }, "Opis sesji jest pusty.");
-  else if (w.trwa) tresc = h("p", { klasa: "ladowanie", rola: "status", klucz: "sesje-claude|opis|ladowanie" }, h("span", { klasa: "kreci" }), "Pobieram opis sesji…");
+  else if (w.trwa) tresc = h("p", { klasa: "ladowanie", rola: "status", klucz: "sesje-claude|opis|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram opis sesji…");
   else {
     tresc = [w.blad ? komunikat("uwaga", w.blad) : null, h("button", {
-      type: "button", klasa: "przycisk przycisk-obrys", klucz: "sesje-claude|pokaz-opis", opis: OPISY.sesjeClaude.przyciski.pokazOpis,
+      type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys", klucz: "sesje-claude|pokaz-opis", opis: OPISY.sesjeClaude.przyciski.pokazOpis,
       onclick: () => pobierzOpisSesji(r.serwer, z.klucz),
     }, "Pokaż opis")];
   }
@@ -449,7 +450,7 @@ function wpisPrzebiegu(w, i) {
   return h("li", { klasa: ["sesje-claude-wpis", "sesje-claude-wpis-" + rola, w.blad && "sesje-claude-wpis-blad"], klucz: "sesje-claude|wpis|" + i },
     h("p", { klasa: "sesje-claude-wpis-naglowek" },
       h("span", { klasa: "sesje-claude-rola" }, ROLE_PRZEBIEGU[rola] + (w.nazwa ? ": " + w.nazwa : "")),
-      w.podagent ? h("span", { klasa: "pigulka-roli", opis: OPISY.stany.rodzajSesji.podagent }, "podagent") : null,
+      w.podagent ? h("span", { klasa: "plakietka-rola tabela-pigulka-roli", opis: OPISY.stany.rodzajSesji.podagent }, "podagent") : null,
       w.blad ? plakietka("uwaga", "Błąd") : null,
       w.czas ? h("time", { datetime: w.czas, klasa: "przyciszone" }, dataGodzina(w.czas)) : null),
     w.tekst ? h("p", { klasa: "sesje-claude-wpis-tekst" }, w.tekst) : null,
@@ -462,14 +463,14 @@ function sekcjaPrzebieguSesji(r) {
   const d = w.dane;
   const nawigacja = (przyciski) => h("div", { klasa: "sesje-claude-nawigacja", rola: "group", "aria-label": "Strony przebiegu rozmowy", klucz: "sesje-claude|nawigacja" }, przyciski);
   const przycisk = (kluczPrzycisku, tekst, parametry, dostepny, opis) => h("button", {
-    type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "sesje-claude|" + kluczPrzycisku, "aria-disabled": dostepny && !w.trwa ? null : "true", opis,
+    type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", klucz: "sesje-claude|" + kluczPrzycisku, "aria-disabled": dostepny && !w.trwa ? null : "true", opis,
     onclick: () => { if (dostepny && !w.trwa) pobierzPrzebiegSesji(r.serwer, z.klucz, parametry); },
   }, tekst);
   if (!tablica(z.transkrypty).length && !z.katalog_sesji) return sekcjaSzczegolow("przebieg", "Przebieg rozmowy", h("p", { klasa: "przyciszone" }, "Ta sesja nie ma zapisanego przebiegu."));
   if (!d) {
     return sekcjaSzczegolow("przebieg", "Przebieg rozmowy",
       w.blad ? komunikat("uwaga", w.blad) : null,
-      w.trwa ? h("p", { klasa: "ladowanie", rola: "status", klucz: "sesje-claude|przebieg|ladowanie" }, h("span", { klasa: "kreci" }), "Pobieram przebieg rozmowy…")
+      w.trwa ? h("p", { klasa: "ladowanie", rola: "status", klucz: "sesje-claude|przebieg|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram przebieg rozmowy…")
         : nawigacja([
           przycisk("pokaz-przebieg", "Pokaż najnowsze", { kierunek: "wstecz" }, true, OPISY.sesjeClaude.przyciski.pokazPrzebieg),
           przycisk("pokaz-poczatek", "Pokaż od początku", {}, true, OPISY.sesjeClaude.przyciski.pokazPrzebieg),
@@ -496,7 +497,7 @@ export function widokSesjiZapisanej(t, ctx) {
   if (!zapisane) {
     const w = app.zarzadzanie[kluczListySesjiClaude(t.serwer)];
     const uwaga = app.tryb !== "na-zywo" || !app.sesja ? komunikat("info", "Szczegóły sesji zapisanej są dostępne, gdy strona ma połączenie z usługą diagnostyki i jesteś zalogowany.")
-      : (w && w.blad ? komunikat("uwaga", w.blad) : h("p", { klasa: "ladowanie", rola: "status", klucz: "sesje-claude|szczegoly|ladowanie" }, h("span", { klasa: "kreci" }), "Pobieram sesje zapisane…"));
+      : (w && w.blad ? komunikat("uwaga", w.blad) : h("p", { klasa: "ladowanie", rola: "status", klucz: "sesje-claude|szczegoly|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram sesje zapisane…"));
     return szkieletSzczegolow(t, { ctx, kicker, h1: "Sesja", lead: null, uwaga, sekcje: [] });
   }
   const z = zapisane.find((s) => s.klucz === t.id);
@@ -533,7 +534,7 @@ export function widokSesjiZapisanej(t, ctx) {
     sekcje: [
       r.cel || tekstSesjiClaude(z.stan_opis) ? sekcjaSzczegolow("cel-sesji", "Cel i stan pracy", faktySzczegolow([["Cel", r.cel], ["Stan", tekstSesjiClaude(z.stan_opis)]]))
         : sekcjaSzczegolow("cel-sesji", "Cel i stan pracy", h("p", { klasa: "przyciszone" }, "Bez opisu: sesja nie uzupełniła celu ani stanu w swoim README.md.")),
-      sekcjaSzczegolow("miejsca", "Gdzie leży sesja", faktySzczegolow(katalogi.filter(Boolean)), linki.filter(Boolean).length ? h("div", { klasa: "sesje-claude-nawigacja", klucz: "sesje-claude|linki" }, linki.filter(Boolean).map((l) => h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: l.adres, klucz: "sesje-claude|link|" + l.tekst }, ikona("katalog"), l.tekst))) : null),
+      sekcjaSzczegolow("miejsca", "Gdzie leży sesja", faktySzczegolow(katalogi.filter(Boolean)), linki.filter(Boolean).length ? h("div", { klasa: "sesje-claude-nawigacja", klucz: "sesje-claude|linki" }, linki.filter(Boolean).map((l) => h("a", { klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", href: l.adres, klucz: "sesje-claude|link|" + l.tekst }, ikona("katalog"), l.tekst))) : null),
       sekcjaPrzejecia(r),
       sekcjaOpisuSesji(r),
       sekcjaPrzebieguSesji(r),

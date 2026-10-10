@@ -293,8 +293,8 @@ function rysujOknoEdytora() {
         pytanie.powody.includes("krytyczny") ? h("p", { klasa: "okno-pytanie-w-tresci" }, nazwa + " wpływa na działanie serwera. Przed podmianą zmiana zostanie sprawdzona programem narzędziowym, a błędna będzie odrzucona.") : null,
         pytanie.powody.includes("mieszane") ? h("p", { klasa: "okno-pytanie-w-tresci" }, "Plik miał różne zakończenia wierszy. Zapis ujednolici je do LF.") : null),
       h("div", { klasa: "okno-stopka" },
-        h("button", { type: "button", klasa: "przycisk przycisk-obrys", onclick: () => rozstrzygnijZapis(false) }, "Anuluj"),
-        h("button", { type: "button", klasa: pytanie.powody.includes("krytyczny") ? "przycisk przycisk-niebezpieczny" : "przycisk", id: "edytor-zapisz-potwierdz", onclick: () => rozstrzygnijZapis(true) }, "Zapisz"))));
+        h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys", onclick: () => rozstrzygnijZapis(false) }, "Anuluj"),
+        h("button", { type: "button", klasa: pytanie.powody.includes("krytyczny") ? "przycisk edytor-przycisk okno-przycisk przycisk-niebezpieczny" : "przycisk edytor-przycisk okno-przycisk", id: "edytor-zapisz-potwierdz", onclick: () => rozstrzygnijZapis(true) }, "Zapisz"))));
     return;
   }
   if (!wyjscie) { oknoEdytora.replaceChildren(); return; }
@@ -304,9 +304,9 @@ function rysujOknoEdytora() {
       h("button", { type: "button", klasa: "przycisk-ikona", "aria-label": "Zamknij okno", onclick: () => rozstrzygnijWyjscie(null) }, ikona("zamknij"))),
     h("div", { klasa: "okno-tresc" }, h("p", { klasa: "okno-pytanie-w-tresci" }, "Zmiany w pliku " + nazwa + " nie zostały zapisane.")),
     h("div", { klasa: "okno-stopka" },
-      h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny", onclick: () => rozstrzygnijWyjscie("odrzuc") }, "Odrzuć zmiany"),
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys", onclick: () => rozstrzygnijWyjscie("zapisz") }, "Zapisz i wyjdź"),
-      h("button", { type: "button", klasa: "przycisk", id: "edytor-wroc", onclick: () => rozstrzygnijWyjscie(null) }, "Wróć do edycji"))));
+      h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-niebezpieczny", onclick: () => rozstrzygnijWyjscie("odrzuc") }, "Odrzuć zmiany"),
+      h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys", onclick: () => rozstrzygnijWyjscie("zapisz") }, "Zapisz i wyjdź"),
+      h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk", id: "edytor-wroc", onclick: () => rozstrzygnijWyjscie(null) }, "Wróć do edycji"))));
 }
 
 oknoEdytora.addEventListener("close", () => {
@@ -328,13 +328,13 @@ window.addEventListener("beforeunload", (e) => {
 function awaryjnePoleEdycji(t, klucz, nazwa, tylkoOdczyt) {
   const ed = app.edycja;
   return h("div", { klasa: "edytor-ramka", klucz: "edytor-ramka" },
-    h("pre", { klasa: "numery-wierszy", "aria-hidden": "true", klucz: "numery|" + klucz }, numeryWierszy(ed.tresc)),
+    h("pre", { klasa: "edytor-numery-wierszy", "aria-hidden": "true", klucz: "numery|" + klucz }, numeryWierszy(ed.tresc)),
     h("textarea", { id: "edytor-pliku", klasa: "edytor-pliku", klucz: "edytor|" + klucz + "|" + (ed.dane.zmieniono_ns || "nowy"), spellcheck: "false", autocapitalize: "off", wrap: "off", "aria-label": "Treść pliku " + nazwa, readonly: tylkoOdczyt ? true : null,
       wartosc: ed.tresc,
-      onscroll: (e) => { const n = e.target.parentNode.querySelector(".numery-wierszy"); if (n) n.scrollTop = e.target.scrollTop; },
+      onscroll: (e) => { const n = e.target.parentNode.querySelector(".edytor-numery-wierszy"); if (n) n.scrollTop = e.target.scrollTop; },
       oninput: (e) => {
         ed.tresc = e.target.value;
-        const n = e.target.parentNode.querySelector(".numery-wierszy");
+        const n = e.target.parentNode.querySelector(".edytor-numery-wierszy");
         if (n) { const tekst = numeryWierszy(ed.tresc); if (n.textContent !== tekst) n.textContent = tekst; n.scrollTop = e.target.scrollTop; }
         if (!ed.zmienione) { ed.zmienione = true; odswiezWidok(); }
       },
@@ -354,7 +354,7 @@ export function widokEdycji(t) {
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Pliki są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   if (ed.klucz !== klucz && ed.trwa !== klucz) wczytajEdycje(t);
   if (ed.klucz !== klucz || (!ed.dane && !ed.blad)) {
-    return Object.assign(baza, { tresc: [h("p", { klasa: "ladowanie", rola: "status", klucz: "ladowanie" }, h("span", { klasa: "kreci" }), "Wczytuję plik…")] });
+    return Object.assign(baza, { tresc: [h("p", { klasa: "ladowanie", rola: "status", klucz: "ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję plik…")] });
   }
   if (!ed.dane) {
     const binarny = ed.kodBledu === "plik-binarny" || ed.kodBledu === "za-duzy";
@@ -363,13 +363,13 @@ export function widokEdycji(t) {
     if (obraz) wczytajPodglad(t);
     return Object.assign(baza, { tresc: [h("div", { klasa: "blok", klucz: "blad-edycji" },
       obraz ? null : komunikat(binarny ? "info" : "krytyczne", ed.blad),
-      obraz && ed.podglad && ed.podglad.adres ? h("img", { klasa: "podglad-obrazu", src: ed.podglad.adres, alt: nazwa, klucz: "podglad|" + klucz }) : null,
+      obraz && ed.podglad && ed.podglad.adres ? h("img", { klasa: "eksplorator-podglad-obrazu", src: ed.podglad.adres, alt: nazwa, klucz: "podglad|" + klucz }) : null,
       obraz && ed.podglad && ed.podglad.blad ? komunikat("uwaga", "Nie udało się wczytać podglądu. Możesz pobrać plik.") : null,
-      obraz && !(ed.podglad && (ed.podglad.adres || ed.podglad.blad)) ? h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Wczytuję podgląd…") : null,
-      h("p", { klasa: "rzad-przyciskow" },
-        pdf ? h("button", { type: "button", klasa: "przycisk przycisk-maly", onclick: () => otworzPodgladPdf(t) }, "Otwórz podgląd") : null,
-        binarny ? h("button", { type: "button", klasa: ["przycisk", "przycisk-maly", pdf ? "przycisk-obrys" : null], onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
-        h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Wróć do katalogu")))] });
+      obraz && !(ed.podglad && (ed.podglad.adres || ed.podglad.blad)) ? h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję podgląd…") : null,
+      h("p", { klasa: "przycisk-rzad" },
+        pdf ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-maly", onclick: () => otworzPodgladPdf(t) }, "Otwórz podgląd") : null,
+        binarny ? h("button", { type: "button", klasa: ["przycisk edytor-przycisk okno-przycisk", "przycisk-maly", pdf ? "przycisk-obrys" : null], onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
+        h("a", { klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Wróć do katalogu")))] });
   }
   const tylkoOdczyt = !!(ed.dane.kosz || ed.dane.kopia);
   if (ed.pakiet === null) {
@@ -377,36 +377,36 @@ export function widokEdycji(t) {
     zaladujPakietEdytora().then((ok) => { ed.pakiet = ok ? "gotowy" : "blad"; if (app.trasa && app.trasa.widok === "edycja") odswiezWidok(); });
   }
   const kom = ed.komunikat ? h("div", { klucz: "kom-edycji" },
-    h("p", { klasa: ed.komunikat.ok ? "sukces-okna" : "blad-pola", rola: ed.komunikat.ok ? "status" : "alert" }, ikona(ed.komunikat.ok ? "ok" : "krytyczne"), h("span", { klasa: ed.komunikat.tekst.includes("\n") ? "wielowierszowy" : null }, ed.komunikat.tekst)),
-    ed.komunikat.kopia ? h("p", { klasa: "rzad-przyciskow" },
+    h("p", { klasa: ed.komunikat.ok ? "okno-sukces" : "pole-blad", rola: ed.komunikat.ok ? "status" : "alert" }, ikona(ed.komunikat.ok ? "ok" : "krytyczne"), h("span", { klasa: ed.komunikat.tekst.includes("\n") ? "edytor-wielowierszowy" : null }, ed.komunikat.tekst)),
+    ed.komunikat.kopia ? h("p", { klasa: "przycisk-rzad" },
       ed.konflikt ? [
-        h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", onclick: () => nadpiszEdycje(t) }, "Nadpisz plik moją wersją"),
-        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => wczytajWersjeSerwera(t) }, "Wczytaj wersję z serwera")] : null,
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzLokalnie(nazwa, trescEdytora()) }, "Zapisz kopię na komputerze")) : null) : null;
+        h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", onclick: () => nadpiszEdycje(t) }, "Nadpisz plik moją wersją"),
+        h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => wczytajWersjeSerwera(t) }, "Wczytaj wersję z serwera")] : null,
+      h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzLokalnie(nazwa, trescEdytora()) }, "Zapisz kopię na komputerze")) : null) : null;
   const ostrzezenia = [];
   if (ed.dane.krytyczny && !tylkoOdczyt) ostrzezenia.push(komunikat("uwaga", "Plik krytyczny dla serwera. Zapis wymaga potwierdzenia i przechodzi sprawdzenie programem narzędziowym."));
   if (ed.separator === "mieszane" && !tylkoOdczyt) ostrzezenia.push(komunikat("uwaga", "Plik ma mieszane zakończenia wierszy. Zapis ujednolici je do LF i poprosi o potwierdzenie."));
   if (ed.szkic && !tylkoOdczyt && (ed.pakiet === "blad" || ed.instancja)) {
     ostrzezenia.push(komunikat("info", "Są niezapisane zmiany z poprzedniego otwarcia tego pliku." + (ed.szkic.rozni ? " Plik zmienił się na serwerze od zapisania szkicu." : ""),
-      h("p", { klasa: "rzad-przyciskow" },
-        h("button", { type: "button", klasa: "przycisk przycisk-maly", onclick: () => przywrocSzkic(t) }, "Przywróć szkic"),
-        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => odrzucSzkic(t) }, "Odrzuć szkic"))));
+      h("p", { klasa: "przycisk-rzad" },
+        h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-maly", onclick: () => przywrocSzkic(t) }, "Przywróć szkic"),
+        h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => odrzucSzkic(t) }, "Odrzuć szkic"))));
   }
   let pole;
   if (ed.pakiet === "gotowy") pole = h("div", { id: "edytor-gospodarz", klasa: "edytor-gospodarz", klucz: "edytor-gospodarz|" + klucz, "data-bez-dzieci": "" });
   else if (ed.pakiet === "blad") pole = h("div", { klucz: "edytor-awaryjny|" + klucz }, komunikat("uwaga", "Edytor kodu się nie wczytał, więc działa prosty edytor tekstu."), awaryjnePoleEdycji(t, klucz, nazwa, tylkoOdczyt));
-  else pole = h("p", { klasa: "ladowanie", rola: "status", klucz: "ladowanie-edytora" }, h("span", { klasa: "kreci" }), "Wczytuję edytor…");
+  else pole = h("p", { klasa: "ladowanie", rola: "status", klucz: "ladowanie-edytora" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję edytor…");
   return Object.assign(baza, {
     tresc: [h("div", { klasa: "blok edycja-pliku", klucz: "edycja|" + klucz },
-      h("div", { klasa: "pasek-plikow", klucz: "pasek-edycji" },
-        h("span", { klasa: "przyciszone" }, ed.dane.nowy ? "Nowy plik" : bajty(ed.dane.rozmiar), ed.zmienione ? [" · ", h("span", { klasa: "plakietka-niezapisane" }, "niezapisane zmiany")] : null),
-        h("span", { klasa: "rzad-przyciskow" },
-          tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk przycisk-maly", disabled: ed.zapisywanie ? true : null, opis: "Zapisz plik na serwerze (Ctrl+S).", onclick: () => zapiszEdycje(t) }, ed.zapisywanie ? "Zapisuję…" : "Zapisz"),
-          ed.dane.kopia ? h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "przywroc-pliku", onclick: () => otworzPrzywracanie(t.serwer, t.sciezka, ed.dane.kopia) }, "Przywróć") : null,
-          ed.dane.kopia ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "porownaj-pliku", onclick: () => otworzPrzywracanie(t.serwer, t.sciezka, ed.dane.kopia, { porownanie: true }) }, "Porównaj z obecną") : null,
-          !ed.dane.nowy ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
-          !ed.dane.nowy ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "wlasciwosci-pliku", onclick: () => otworzWlasciwosci(t.serwer, katalog, [nazwa], "ogolne", tylkoOdczyt) }, "Właściwości") : null,
-          h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Zamknij"))),
+      h("div", { klasa: "eksplorator-pasek", klucz: "pasek-edycji" },
+        h("span", { klasa: "przyciszone" }, ed.dane.nowy ? "Nowy plik" : bajty(ed.dane.rozmiar), ed.zmienione ? [" · ", h("span", { klasa: "edytor-niezapisane" }, "niezapisane zmiany")] : null),
+        h("span", { klasa: "przycisk-rzad" },
+          tylkoOdczyt ? null : h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-maly", disabled: ed.zapisywanie ? true : null, opis: "Zapisz plik na serwerze (Ctrl+S).", onclick: () => zapiszEdycje(t) }, ed.zapisywanie ? "Zapisuję…" : "Zapisz"),
+          ed.dane.kopia ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-maly", klucz: "przywroc-pliku", onclick: () => otworzPrzywracanie(t.serwer, t.sciezka, ed.dane.kopia) }, "Przywróć") : null,
+          ed.dane.kopia ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "porownaj-pliku", onclick: () => otworzPrzywracanie(t.serwer, t.sciezka, ed.dane.kopia, { porownanie: true }) }, "Porównaj z obecną") : null,
+          !ed.dane.nowy ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
+          !ed.dane.nowy ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "wlasciwosci-pliku", onclick: () => otworzWlasciwosci(t.serwer, katalog, [nazwa], "ogolne", tylkoOdczyt) }, "Właściwości") : null,
+          h("a", { klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Zamknij"))),
       ed.dane.kopia ? infoKopia(t.serwer, ed.dane.kopia) : tylkoOdczyt ? komunikat("info", "To jest kosz, tylko do odczytu. Żeby zmienić plik, najpierw przywróć go.", h("p", null, h("a", { href: adresObszaru(t.serwer, "kosz") }, "Wróć do kosza"))) : null,
       ostrzezenia.map((o, i) => h("div", { klucz: "ostrzezenie-edycji|" + i }, o)),
       kom,

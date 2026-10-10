@@ -1,0 +1,8 @@
+@layer aplikacja {
+  .ladowanie { display: flex; align-items: center; gap: 12px; color: var(--tekst-2); padding-block: 8px; }
+  .ladowanie-kolko { width: 18px; height: 18px; border: 2px solid var(--linia-mocna); border-top-color: var(--niebieski); border-radius: 50%; animation: kreci 0.8s linear infinite; flex: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .ladowanie-kolko { animation: none; border-top-color: var(--linia-mocna); border-right-color: var(--niebieski); }
+  }
+  @keyframes kreci { to { transform: rotate(360deg); } }
+}

@@ -1,0 +1,24 @@
+@layer aplikacja {
+  .tabela-plikow-ramka { overflow-x: auto; position: relative; }
+  .tabela-plikow { width: 100%; border-collapse: collapse; }
+  .tabela-plikow th { text-align: left; font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-2); padding: 10px 12px; border-bottom: 1px solid var(--linia-mocna); white-space: nowrap; }
+  .tabela-plikow td { padding: 8px 12px; border-bottom: 1px solid var(--linia); vertical-align: middle; }
+  .tabela-plikow tr:hover td { background: var(--powierzchnia-chlodna); }
+  .tabela-plikow .tabela-plikow-kol-liczba { text-align: right; white-space: nowrap; }
+  .tabela-plikow td.tabela-plikow-kol-data, .tabela-plikow td.tabela-plikow-kol-prawa { white-space: nowrap; color: var(--tekst-2); font-size: 0.8125rem; }
+  .tabela-plikow .tabela-plikow-kol-akcje { text-align: right; white-space: nowrap; }
+  .tabela-plikow-nazwa { display: inline-flex; align-items: center; gap: 10px; color: var(--tekst-silny); text-decoration: none; overflow-wrap: anywhere; }
+  a.tabela-plikow-nazwa:hover span { text-decoration: underline; }
+  .tabela-plikow-nazwa svg { width: 18px; height: 18px; flex: none; color: var(--tekst-2); }
+  .tabela-plikow-cel-dowiazania { display: block; margin-left: 28px; color: var(--tekst-2); font-size: 0.75rem; overflow-wrap: anywhere; }
+  .tabela-plikow-akcje { display: inline-flex; gap: 14px; }
+  .tabela-plikow-kol-wybor { width: 2.5rem; text-align: center; }
+  .tabela-plikow-kol-wybor input { width: 18px; height: 18px; accent-color: var(--przycisk-tlo); }
+  .tabela-plikow tr.tabela-plikow-zaznaczony td { background: var(--powierzchnia-chlodna); }
+  .tabela-plikow .tabela-plikow-kol-nazwa { min-width: 11rem; }
+  @media (max-width: 819px) {
+    .tabela-plikow .tabela-plikow-kol-prawa, .tabela-plikow .tabela-plikow-kol-data { display: none; }
+    .tabela-plikow .tabela-plikow-kol-akcje { white-space: normal; }
+    .tabela-plikow-akcje { flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; }
+  }
+}

@@ -93,7 +93,7 @@ function uruchom() {
     zapiszMiejscePozniej();
     if (czekaNaKlatke) return;
     czekaNaKlatke = true;
-    requestAnimationFrame(() => { czekaNaKlatke = false; gora.classList.toggle("przewiniety", window.scrollY > 8); });
+    requestAnimationFrame(() => { czekaNaKlatke = false; gora.classList.toggle("naglowek-przewiniety", window.scrollY > 8); });
   }, { passive: true });
   id("widok").addEventListener("animationend", zdejmijAnimacje);
   window.addEventListener("resize", zaplanujDopasowanieTabel);

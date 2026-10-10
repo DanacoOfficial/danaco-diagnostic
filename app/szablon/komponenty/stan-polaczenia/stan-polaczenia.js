@@ -26,7 +26,7 @@ export function rysujPolaczenie() {
     plakietkaWezel = plakietka("ok", "Na żywo", OPISY.polaczenie.zywo, "polaczenie|plakietka");
     opis = godz ? "dane z " + godz : null;
   } else if (app.tryb === "ladowanie") {
-    plakietkaWezel = h("span", { klasa: "plakietka info", opis: OPISY.polaczenie.ladowanie, klucz: "polaczenie|plakietka" }, h("span", { klasa: "kreci" }), "Łączenie…");
+    plakietkaWezel = h("span", { klasa: "plakietka stan-polaczenia-plakietka plakietka-info", opis: OPISY.polaczenie.ladowanie, klucz: "polaczenie|plakietka" }, h("span", { klasa: "ladowanie-kolko" }), "Łączenie…");
     opis = godz ? "pokazuję stan zapisany o " + godz : null;
   } else if (app.tryb === "blad") {
     plakietkaWezel = plakietka("krytyczne", "Błąd usługi", OPISY.polaczenie.blad, "polaczenie|plakietka");
@@ -38,7 +38,7 @@ export function rysujPolaczenie() {
   plakietkaWezel.setAttribute("tabindex", "0");
   // Tekst w osobnym elemencie, żeby w wąskim nagłówku został sam znaczek (tekst zostaje dla czytnika ekranu).
   for (const wezel of Array.from(plakietkaWezel.childNodes)) {
-    if (wezel.nodeType === 3) wezel.replaceWith(h("span", { klasa: "plakietka-tekst" }, wezel.textContent));
+    if (wezel.nodeType === 3) wezel.replaceWith(h("span", { klasa: "plakietka-tekst stan-polaczenia-plakietka-tekst" }, wezel.textContent));
   }
   uzgodnijZawartosc(kontener, [plakietkaWezel, opis ? h("span", { klasa: "stan-polaczenia-opis", klucz: "polaczenie|opis" }, opis) : null]);
 }

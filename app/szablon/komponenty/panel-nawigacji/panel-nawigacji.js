@@ -75,38 +75,38 @@ function linkPanelu(p) {
     zamknijPanel(false);
     p.akcja();
   });
-  return h("a", { klasa: "panel-link", href: p.adres, "aria-current": p.biezaca ? "page" : null, "aria-describedby": idOpisu, "aria-haspopup": p.akcja ? "dialog" : null, onclick: akcja || null },
-    h("span", { klasa: "panel-link-gora" }, p.tekst, wezelZnacznika(p.znacznik)),
-    h("span", { klasa: "panel-link-opis", id: idOpisu, "aria-hidden": "true" }, p.opis));
+  return h("a", { klasa: "panel-nawigacji-link", href: p.adres, "aria-current": p.biezaca ? "page" : null, "aria-describedby": idOpisu, "aria-haspopup": p.akcja ? "dialog" : null, onclick: akcja || null },
+    h("span", { klasa: "panel-nawigacji-link-gora" }, p.tekst, wezelZnacznika(p.znacznik)),
+    h("span", { klasa: "panel-nawigacji-link-opis", id: idOpisu, "aria-hidden": "true" }, p.opis));
 }
 
 function grupaPanelu(g, klucz) {
   const idg = idPanelu(klucz);
-  return h("div", { klasa: "panel-grupa", klucz, role: g.tytul ? "group" : null, "aria-labelledby": g.tytul ? idg : null },
+  return h("div", { klasa: "panel-nawigacji-grupa", klucz, role: g.tytul ? "group" : null, "aria-labelledby": g.tytul ? idg : null },
     g.tytul ? h("h3", { klasa: "k-etykieta", id: idg }, g.tytul) : null,
-    h("ul", { klasa: "panel-lista" }, g.pozycje.map((p) => h("li", { klucz: klucz + "|" + p.adres }, linkPanelu(p)))));
+    h("ul", { klasa: "panel-nawigacji-lista" }, g.pozycje.map((p) => h("li", { klucz: klucz + "|" + p.adres }, linkPanelu(p)))));
 }
 
 function trescSerwerowPanelu(tm) {
-  const wybor = h("div", { klasa: "panel-wybor", klucz: "serwery|wybor", role: "group", "aria-labelledby": "panel-serwer-etykieta" },
+  const wybor = h("div", { klasa: "panel-nawigacji-wybor", klucz: "serwery|wybor", role: "group", "aria-labelledby": "panel-serwer-etykieta" },
     h("h3", { klasa: "k-etykieta", id: "panel-serwer-etykieta" }, "Serwer"),
     tm.wybor.length ? tm.wybor.map((s0) => h("button", {
-      type: "button", klasa: "panel-serwer", klucz: "serwery|s|" + s0.nazwa, "aria-pressed": s0.wybrany ? "true" : "false",
+      type: "button", klasa: "panel-nawigacji-serwer", klucz: "serwery|s|" + s0.nazwa, "aria-pressed": s0.wybrany ? "true" : "false",
       onclick: () => { app.ui.panelSerwer = s0.nazwa; rysujNawigacje(); },
-    }, h("span", { klasa: "panel-serwer-nazwa" }, ikona("serwer"), s0.nazwa), wezelZnacznika(s0.znacznik)))
-      : h("p", { klasa: "panel-podpis", klucz: "serwery|brak" }, "Lista serwerów jeszcze się nie wczytała."),
-    tm.przeglad ? h("ul", { klasa: "panel-lista", klucz: "serwery|przeglad" }, h("li", null, linkPanelu(tm.przeglad))) : null,
-    tm.terminal ? h("ul", { klasa: "panel-lista", klucz: "serwery|terminal" }, h("li", null, linkPanelu(tm.terminal))) : null,
-    tm.dodaj ? h("ul", { klasa: "panel-lista", klucz: "serwery|dodaj" }, h("li", null, linkPanelu(tm.dodaj))) : null);
-  return h("div", { klasa: "panel-serwery", klucz: "serwery|siatka" }, wybor, tm.grupy.map((g) => grupaPanelu(g, "serwery|g|" + g.tytul)));
+    }, h("span", { klasa: "panel-nawigacji-serwer-nazwa" }, ikona("serwer"), s0.nazwa), wezelZnacznika(s0.znacznik)))
+      : h("p", { klasa: "panel-nawigacji-podpis", klucz: "serwery|brak" }, "Lista serwerów jeszcze się nie wczytała."),
+    tm.przeglad ? h("ul", { klasa: "panel-nawigacji-lista", klucz: "serwery|przeglad" }, h("li", null, linkPanelu(tm.przeglad))) : null,
+    tm.terminal ? h("ul", { klasa: "panel-nawigacji-lista", klucz: "serwery|terminal" }, h("li", null, linkPanelu(tm.terminal))) : null,
+    tm.dodaj ? h("ul", { klasa: "panel-nawigacji-lista", klucz: "serwery|dodaj" }, h("li", null, linkPanelu(tm.dodaj))) : null);
+  return h("div", { klasa: "panel-nawigacji-serwery", klucz: "serwery|siatka" }, wybor, tm.grupy.map((g) => grupaPanelu(g, "serwery|g|" + g.tytul)));
 }
 
 function trescTematuPanelu(tm) {
   if (tm.id === "serwery") return trescSerwerowPanelu(tm);
-  if (tm.opis) return h("p", { klasa: "panel-podpis", klucz: tm.id + "|opis" }, tm.opis);
-  if (!tm.grupy.length) return h("p", { klasa: "panel-podpis", klucz: tm.id + "|brak" }, "Lista serwerów jeszcze się nie wczytała.");
+  if (tm.opis) return h("p", { klasa: "panel-nawigacji-podpis", klucz: tm.id + "|opis" }, tm.opis);
+  if (!tm.grupy.length) return h("p", { klasa: "panel-nawigacji-podpis", klucz: tm.id + "|brak" }, "Lista serwerów jeszcze się nie wczytała.");
   return h("div", { klasa: "panel-temat-grupy", klucz: tm.id + "|grupy" },
-    tm.podpis ? h("p", { klasa: "panel-podpis" }, tm.podpis) : null,
+    tm.podpis ? h("p", { klasa: "panel-nawigacji-podpis" }, tm.podpis) : null,
     tm.grupy.map((g) => grupaPanelu(g, tm.id + "|g|" + (g.tytul || ""))));
 }
 
@@ -125,19 +125,19 @@ export function rysujPanel(model) {
   const telefon = PANEL_TELEFON.matches;
   const rozwiniete = rozwinieteTematyPanelu(model);
   licznikOpisowPanelu = 0;
-  uzgodnijZawartosc(id("panel-nawigacji"), [h("nav", { klasa: "opakowanie panel-wnetrze", "aria-label": "Wszystkie strony", klucz: "panel" }, model.map((tm) => {
+  uzgodnijZawartosc(id("panel-nawigacji"), [h("nav", { klasa: "opakowanie panel-nawigacji-wnetrze", "aria-label": "Wszystkie strony", klucz: "panel" }, model.map((tm) => {
     if (telefon && tm.opis) {
-      return h("div", { klasa: "panel-temat", klucz: "temat|" + tm.id, "data-temat": tm.id }, linkPanelu({ tekst: tm.tekst, opis: tm.opis, adres: tm.adres, biezaca: tm.biezaca }));
+      return h("div", { klasa: "panel-nawigacji-temat", klucz: "temat|" + tm.id, "data-temat": tm.id }, linkPanelu({ tekst: tm.tekst, opis: tm.opis, adres: tm.adres, biezaca: tm.biezaca }));
     }
     const otwarty = rozwiniete.has(tm.id);
     const idNaglowka = "panel-temat-" + tm.id;
     const zawartosc = telefon
-      ? h("button", { type: "button", klasa: "panel-temat-przycisk", "aria-expanded": otwarty ? "true" : "false", "aria-controls": "panel-tresc-" + tm.id, onclick: () => przelaczTematPanelu(tm.id) },
-        h("span", { klasa: "panel-link-gora" }, tm.tekst, wezelZnacznika(tm.znacznik)), ikona("szewron"))
-      : h("a", { klasa: "panel-temat-link", href: tm.adres, "aria-current": tm.biezaca ? "page" : null }, tm.tekst, wezelZnacznika(tm.znacznik));
-    return h("div", { klasa: ["panel-temat", tm.id === "serwery" && "panel-temat-serwery"], klucz: "temat|" + tm.id, "data-temat": tm.id },
-      h("h2", { klasa: "panel-temat-gora", id: idNaglowka }, zawartosc),
-      h("div", { klasa: "panel-temat-tresc", id: "panel-tresc-" + tm.id, klucz: "tresc|" + tm.id, hidden: telefon && !otwarty ? true : null }, trescTematuPanelu(tm)));
+      ? h("button", { type: "button", klasa: "panel-nawigacji-temat-przycisk", "aria-expanded": otwarty ? "true" : "false", "aria-controls": "panel-tresc-" + tm.id, onclick: () => przelaczTematPanelu(tm.id) },
+        h("span", { klasa: "panel-nawigacji-link-gora" }, tm.tekst, wezelZnacznika(tm.znacznik)), ikona("szewron"))
+      : h("a", { klasa: "panel-nawigacji-temat-link", href: tm.adres, "aria-current": tm.biezaca ? "page" : null }, tm.tekst, wezelZnacznika(tm.znacznik));
+    return h("div", { klasa: ["panel-nawigacji-temat", tm.id === "serwery" && "panel-nawigacji-temat-serwery"], klucz: "temat|" + tm.id, "data-temat": tm.id },
+      h("h2", { klasa: "panel-nawigacji-temat-gora", id: idNaglowka }, zawartosc),
+      h("div", { klasa: "panel-nawigacji-temat-tresc", id: "panel-tresc-" + tm.id, klucz: "tresc|" + tm.id, hidden: telefon && !otwarty ? true : null }, trescTematuPanelu(tm)));
   }))]);
 }
 
@@ -156,7 +156,7 @@ function ustawPrzyciskPanelu() {
 function otworzPanel(opcje) {
   const o = opcje || {};
   clearTimeout(stanPanelu.zegar);
-  if (document.body.classList.contains("niezalogowany")) return;
+  if (document.body.classList.contains("logowanie-niezalogowany")) return;
   const kontener = id("panel-nawigacji");
   if (kontener.hidden) {
     app.ui.panelRozwiniete = null;
@@ -215,7 +215,7 @@ export function przygotujPanelNawigacji() {
   });
   gora.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse" || panelOtwarty()) return;
-    if (!e.target.closest || !e.target.closest(".logo, #nawigacja-glowna")) {
+    if (!e.target.closest || !e.target.closest(".naglowek-logo, #nawigacja-glowna")) {
       clearTimeout(stanPanelu.zegar);
       return;
     }
@@ -233,7 +233,7 @@ export function przygotujPanelNawigacji() {
     if (panelOtwarty() && e.relatedTarget && !gora.contains(e.relatedTarget)) zamknijPanel(false);
   });
   id("nawigacja-glowna").addEventListener("keydown", (e) => {
-    const a = e.target.closest ? e.target.closest("a.nawigacja-link") : null;
+    const a = e.target.closest ? e.target.closest("a.naglowek-nawigacja-link") : null;
     if (!a || e.key !== "ArrowDown" || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     otworzPanel({ przypiety: true, fokus: true, temat: a.getAttribute("data-temat"), zrodlo: a });
@@ -241,7 +241,7 @@ export function przygotujPanelNawigacji() {
   // Pierwsze w kolejności (przed obsługą odejścia od edytora), żeby dotknięcie tematu na ekranie bez najeżdżania tylko otwierało panel.
   document.addEventListener("click", (e) => {
     const cel = e.target;
-    const temat = cel.closest ? cel.closest("#nawigacja-glowna a.nawigacja-link") : null;
+    const temat = cel.closest ? cel.closest("#nawigacja-glowna a.naglowek-nawigacja-link") : null;
     if (temat && BRAK_NAJECHANIA.matches && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
       e.preventDefault();
       e.stopImmediatePropagation();

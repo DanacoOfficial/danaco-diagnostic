@@ -149,9 +149,9 @@ function dalejUprawnienia() {
 }
 
 export function pytanieOZamknieciuUpr(u) {
-  return h("div", { klasa: "upr-pytanie", rola: "alert" },
+  return h("div", { klasa: "uprawnienia-pytanie", rola: "alert" },
     komunikat("uwaga", "Zmiana " + ilosc(u.wpisy.length, "wpisu", "wpisów", "wpisów") + " trwa. Zamknięcie okna jej nie przerwie, ale nie zobaczysz wyniku."),
-    h("div", { klasa: "rzad-przyciskow" },
+    h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
       przyciskUpr("Zostań", () => { u.pytanieOZamkniecie = false; rysujWlasciwosci(); }, { obrys: true }),
       przyciskUpr("Zamknij mimo to", () => { u.zamykanieMimoPracy = true; zamknijWlasciwosci(); })));
 }
@@ -165,13 +165,13 @@ export function stopkaUpr(...przyciski) {
 }
 
 export function przyciskUpr(tekst, dzialanie, o) {
-  return h("button", { type: "button", klasa: ["przycisk", o && o.obrys ? "przycisk-obrys" : null, o && o.niebezpieczny ? "przycisk-niebezpieczny" : null],
+  return h("button", { type: "button", klasa: ["przycisk okno-przycisk", o && o.obrys ? "przycisk-obrys" : null, o && o.niebezpieczny ? "przycisk-niebezpieczny" : null],
     klucz: "upr|przycisk|" + tekst, disabled: o && o.wylaczony ? true : null, onclick: dzialanie }, tekst);
 }
 
 function wyborUpr(klucz, etykieta, opcje, wartosc, zmiana, wylaczony) {
-  return h("label", { klasa: "upr-pole" }, h("span", null, etykieta),
-    h("select", { klasa: "pole-plikow", klucz, disabled: wylaczony ? true : null, onchange: (e) => { zmiana(e.target.value); rysujWlasciwosci(); } },
+  return h("label", { klasa: "uprawnienia-pole" }, h("span", null, etykieta),
+    h("select", { klasa: "pole-plikow kosz-pole-plikow uprawnienia-pole-plikow", klucz, disabled: wylaczony ? true : null, onchange: (e) => { zmiana(e.target.value); rysujWlasciwosci(); } },
       opcje.map(([wart, tekst]) => h("option", { value: wart, selected: wart === wartosc ? true : null }, tekst))));
 }
 
@@ -182,20 +182,20 @@ function opcjeKont(lista, obecne, bezZmian) {
 
 function siatkaPraw(klucz, opis, bity, zmiana, wylaczona) {
   const ustaw = (b) => { zmiana(b); rysujWlasciwosci(); };
-  return h("div", { klasa: "upr-prawa" },
-    h("table", { klasa: "upr-siatka" },
+  return h("div", { klasa: "uprawnienia-prawa" },
+    h("table", { klasa: "uprawnienia-siatka" },
       h("caption", { klasa: "tylko-czytnik" }, opis),
       h("thead", null, h("tr", null, h("th", { scope: "col" }, h("span", { klasa: "tylko-czytnik" }, "Dla")), BITY_PRAW.map(([, nazwa]) => h("th", { scope: "col" }, nazwa)))),
       h("tbody", null, KLASY_PRAW.map(([k, nazwaKlasy]) => h("tr", null, h("th", { scope: "row" }, nazwaKlasy),
         BITY_PRAW.map(([bit, nazwa]) => h("td", null, h("input", { type: "checkbox", klucz: klucz + "|" + k + bit, checked: bity[k] & bit ? true : null, disabled: wylaczona ? true : null,
           "aria-label": nazwaKlasy + ": " + nazwa.toLowerCase(), onchange: (e) => ustaw({ ...bity, [k]: e.target.checked ? bity[k] | bit : bity[k] & ~bit }) }))))))),
-    h("label", { klasa: "upr-pole upr-oktalnie" }, h("span", null, "Zapis ósemkowy"),
-      h("input", { type: "text", klasa: "pole-plikow", klucz: klucz + "|oktalnie", wartosc: oktalnie(bity), maxlength: 3, inputmode: "numeric", autocomplete: "off", spellcheck: "false",
+    h("label", { klasa: "uprawnienia-pole uprawnienia-oktalnie" }, h("span", null, "Zapis ósemkowy"),
+      h("input", { type: "text", klasa: "pole-plikow kosz-pole-plikow uprawnienia-pole-plikow", klucz: klucz + "|oktalnie", wartosc: oktalnie(bity), maxlength: 3, inputmode: "numeric", autocomplete: "off", spellcheck: "false",
         disabled: wylaczona ? true : null, onchange: (e) => { const b = zOktalnego(e.target.value.trim()); if (b) zmiana(b); rysujWlasciwosci(); } })));
 }
 
 function przelacznikUpr(klucz, tekst, wlaczony, zmiana) {
-  return h("label", { klasa: "upr-przelacznik" }, h("input", { type: "checkbox", klucz, checked: wlaczony ? true : null, onchange: (e) => { zmiana(e.target.checked); rysujWlasciwosci(); } }), h("span", null, tekst));
+  return h("label", { klasa: "uprawnienia-przelacznik" }, h("input", { type: "checkbox", klucz, checked: wlaczony ? true : null, onchange: (e) => { zmiana(e.target.checked); rysujWlasciwosci(); } }), h("span", null, tekst));
 }
 
 function opisObecnych(w) {
@@ -214,7 +214,7 @@ const OSTRZEZENIA_UPRAWNIEN = {
 
 function ostrzezeniaUpr(uwagi) {
   return tablica(uwagi).filter((x) => OSTRZEZENIA_UPRAWNIEN[x.kod]).map((x) => komunikat("uwaga", OSTRZEZENIA_UPRAWNIEN[x.kod](x.liczba),
-    x.przyklady && x.przyklady.length ? h("p", { klasa: "mono" }, "Np. " + x.przyklady.join(", ")) : null));
+    x.przyklady && x.przyklady.length ? h("p", { klasa: "mono okno-mono" }, "Np. " + x.przyklady.join(", ")) : null));
 }
 
 function sekcjaAcl(u, domyslne) {
@@ -223,45 +223,45 @@ function sekcjaAcl(u, domyslne) {
   const lista = nowy.rodzaj === "konto" ? u.konta : u.grupy;
   if (!lista.includes(nowy.nazwa)) nowy.nazwa = lista[0] || "";
   const klucz = "upr|acl" + (domyslne ? "d" : "");
-  const tabela = wiersze.length ? h("div", { klasa: "tabela-plikow-ramka" }, h("table", { klasa: "tabela-plikow upr-tabela" },
+  const tabela = wiersze.length ? h("div", { klasa: "tabela-plikow-ramka" }, h("table", { klasa: "tabela-plikow uprawnienia-tabela" },
     h("caption", { klasa: "tylko-czytnik" }, domyslne ? "Domyślne wpisy ACL" : "Wpisy ACL"),
     h("thead", null, h("tr", null, h("th", { scope: "col" }, "Dla"), BITY_PRAW.map(([, nazwa]) => h("th", { scope: "col" }, nazwa)), h("th", { scope: "col" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
-    h("tbody", null, wiersze.map((w) => h("tr", { klucz: klucz + "|w|" + w.rodzaj + "|" + w.nazwa, klasa: w.usuniety ? "upr-usuniety" : null },
+    h("tbody", null, wiersze.map((w) => h("tr", { klucz: klucz + "|w|" + w.rodzaj + "|" + w.nazwa, klasa: w.usuniety ? "uprawnienia-usuniety" : null },
       h("th", { scope: "row" }, (w.rodzaj === "konto" ? "Konto " : "Grupa ") + w.nazwa, w.usuniety ? h("span", { klasa: "przyciszone" }, " — do usunięcia") : (w.istnieje ? null : h("span", { klasa: "przyciszone" }, " — nowy"))),
       BITY_PRAW.map(([bit, nazwa]) => h("td", null, h("input", { type: "checkbox", klucz: klucz + "|" + w.rodzaj + "|" + w.nazwa + "|" + bit, checked: w.prawa & bit ? true : null, disabled: w.usuniety ? true : null,
         "aria-label": (w.rodzaj === "konto" ? "Konto " : "Grupa ") + w.nazwa + ": " + nazwa.toLowerCase(),
         onchange: (e) => { ustawWpisAcl(u, w.rodzaj, w.nazwa, e.target.checked ? w.prawa | bit : w.prawa & ~bit, domyslne); rysujWlasciwosci(); } }))),
-      h("td", { klasa: "kol-akcje" }, w.usuniety || !w.istnieje
+      h("td", { klasa: "tabela-plikow-kol-akcje kosz-kol-akcje uprawnienia-kol-akcje" }, w.usuniety || !w.istnieje
         ? h("button", { type: "button", klasa: "link-akcji", klucz: klucz + "|cofnij|" + w.rodzaj + "|" + w.nazwa, onclick: () => { bezOperacjiAcl(u, w.rodzaj, w.nazwa, domyslne); rysujWlasciwosci(); } }, w.usuniety ? "Przywróć" : "Cofnij")
-        : h("button", { type: "button", klasa: "link-akcji niebezpieczny", klucz: klucz + "|usun|" + w.rodzaj + "|" + w.nazwa, onclick: () => { usunWpisAcl(u, w.rodzaj, w.nazwa, domyslne); rysujWlasciwosci(); } }, "Usuń")))))))
+        : h("button", { type: "button", klasa: "link-akcji link-akcji-niebezpieczny", klucz: klucz + "|usun|" + w.rodzaj + "|" + w.nazwa, onclick: () => { usunWpisAcl(u, w.rodzaj, w.nazwa, domyslne); rysujWlasciwosci(); } }, "Usuń")))))))
     : h("p", { klasa: "przyciszone" }, "Brak wpisów.");
-  const dodawanie = h("fieldset", { klasa: "upr-dodawanie" },
+  const dodawanie = h("fieldset", { klasa: "uprawnienia-dodawanie" },
     h("legend", null, domyslne ? "Dodaj wpis domyślny" : "Dodaj wpis"),
     wyborUpr(klucz + "|rodzaj", "Dla", [["konto", "Konta"], ["grupa", "Grupy"]], nowy.rodzaj, (v) => { nowy.rodzaj = v; nowy.nazwa = ""; }),
     wyborUpr(klucz + "|nazwa", nowy.rodzaj === "konto" ? "Konto" : "Grupa", lista.map((n) => [n, n]), nowy.nazwa, (v) => { nowy.nazwa = v; }),
-    h("div", { klasa: "upr-bity" }, BITY_PRAW.map(([bit, nazwa]) => przelacznikUpr(klucz + "|nowy|" + bit, nazwa, nowy.prawa & bit, (zaznaczony) => { nowy.prawa = zaznaczony ? nowy.prawa | bit : nowy.prawa & ~bit; }))),
-    h("div", { klasa: "rzad-przyciskow" },
-      h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: klucz + "|dodaj", disabled: nowy.nazwa ? null : true, onclick: () => { ustawWpisAcl(u, nowy.rodzaj, nowy.nazwa, nowy.prawa, domyslne); rysujWlasciwosci(); } }, "Dodaj wpis"),
-      jedenWpisUpr(u) ? null : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: klucz + "|usun-wpis", disabled: nowy.nazwa ? null : true, onclick: () => { usunWpisAcl(u, nowy.rodzaj, nowy.nazwa, domyslne); rysujWlasciwosci(); } }, "Usuń wpis tego konta lub grupy")));
-  return h("fieldset", { klasa: "upr-sekcja" }, h("legend", null, domyslne ? "Domyślne prawa nowych wpisów w katalogu (ACL)" : "Dodatkowe prawa dla kont i grup (ACL)"), tabela, dodawanie);
+    h("div", { klasa: "uprawnienia-bity" }, BITY_PRAW.map(([bit, nazwa]) => przelacznikUpr(klucz + "|nowy|" + bit, nazwa, nowy.prawa & bit, (zaznaczony) => { nowy.prawa = zaznaczony ? nowy.prawa | bit : nowy.prawa & ~bit; }))),
+    h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", klucz: klucz + "|dodaj", disabled: nowy.nazwa ? null : true, onclick: () => { ustawWpisAcl(u, nowy.rodzaj, nowy.nazwa, nowy.prawa, domyslne); rysujWlasciwosci(); } }, "Dodaj wpis"),
+      jedenWpisUpr(u) ? null : h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: klucz + "|usun-wpis", disabled: nowy.nazwa ? null : true, onclick: () => { usunWpisAcl(u, nowy.rodzaj, nowy.nazwa, domyslne); rysujWlasciwosci(); } }, "Usuń wpis tego konta lub grupy")));
+  return h("fieldset", { klasa: "uprawnienia-sekcja" }, h("legend", null, domyslne ? "Domyślne prawa nowych wpisów w katalogu (ACL)" : "Dodatkowe prawa dla kont i grup (ACL)"), tabela, dodawanie);
 }
 
 function sekcjaZawartosci(u) {
   const bityPlikow = (b) => { u.prawaPlikow = b; };
   const bityKatalogow = (b) => { u.prawaKatalogow = b; };
-  return h("div", { klasa: "upr-zawartosc" },
+  return h("div", { klasa: "uprawnienia-zawartosc" },
     przelacznikUpr("upr|zmien-pliki", "Zmień prawa plików", u.zmienPliki, (z) => { u.zmienPliki = z; }),
     u.zmienPliki ? siatkaPraw("upr|pliki", "Prawa plików w zawartości", u.prawaPlikow, bityPlikow, false) : null,
     przelacznikUpr("upr|zmien-katalogi", "Zmień prawa katalogów", u.zmienKatalogi, (z) => { u.zmienKatalogi = z; }),
     u.zmienKatalogi ? siatkaPraw("upr|katalogi", "Prawa katalogów w zawartości", u.prawaKatalogow, bityKatalogow, false) : null,
-    h("div", { klasa: "rzad-przyciskow" }, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "upr|typowe",
+    h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "upr|typowe",
       onclick: () => { u.zmienPliki = true; u.zmienKatalogi = true; u.prawaPlikow = { w: 6, g: 4, i: 4 }; u.prawaKatalogow = { w: 7, g: 5, i: 5 }; rysujWlasciwosci(); } },
     "Pliki 644, katalogi 755 (wykonanie tylko w katalogach)")),
     wyborUpr("upr|setgid-katalogow", "Bit grupy w katalogach zawartości", OPCJE_BITU_GRUPY, u.setgidKatalogow, (v) => { u.setgidKatalogow = v; }));
 }
 
 export function widokEdycjiUpr(u) {
-  if (u.laduje) return h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Odczytuję uprawnienia…"));
+  if (u.laduje) return h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Odczytuję uprawnienia…"));
   if (u.blad) return [h("div", { klasa: "okno-tresc" }, komunikat("krytyczne", u.blad)), stopkaUpr(przyciskUpr("Zamknij", zamknijWlasciwosci, { obrys: true }))];
   if (!u.wpisy.length) return [h("div", { klasa: "okno-tresc" }, odmowyUpr(u)), stopkaUpr(przyciskUpr("Zamknij", zamknijWlasciwosci, { obrys: true }))];
   const jeden = jedenWpisUpr(u);
@@ -271,19 +271,19 @@ export function widokEdycjiUpr(u) {
   const tresc = h("div", { klasa: "okno-tresc" },
     odmowyUpr(u),
     jeden
-      ? h("dl", { klasa: "fakty" }, h("dt", null, "Ścieżka"), h("dd", { klasa: "mono" }, u.wpisy[0].sciezka), h("dt", null, "Obecnie"), h("dd", null, opisObecnych(u.wpisy[0])))
+      ? h("dl", { klasa: "okno-fakty" }, h("dt", null, "Ścieżka"), h("dd", { klasa: "mono okno-mono" }, u.wpisy[0].sciezka), h("dt", null, "Obecnie"), h("dd", null, opisObecnych(u.wpisy[0])))
       : h("p", null, h("strong", null, "Zaznaczone: "), nazwy),
     u.wpisy.some((w) => w.typ === "plik" && (w.setuid || w.setgid))
       ? komunikat("uwaga", "Wpis ma bit setuid lub setgid. Nadanie zapisu grupie lub pozostałym go zdejmie: " + u.wpisy.filter((w) => w.typ === "plik" && (w.setuid || w.setgid)).map((w) => w.nazwa).join(", ") + ".") : null,
-    h("fieldset", { klasa: "upr-sekcja" }, h("legend", null, "Właściciel i grupa"),
-      h("div", { klasa: "upr-dwa" },
+    h("fieldset", { klasa: "uprawnienia-sekcja" }, h("legend", null, "Właściciel i grupa"),
+      h("div", { klasa: "uprawnienia-dwa" },
         wyborUpr("upr|wlasciciel", "Właściciel", opcjeKont(u.konta, jeden ? u.wpisy[0].wlasciciel : "", !jeden), u.wlasciciel, (v) => { u.wlasciciel = v; }),
         wyborUpr("upr|grupa", "Grupa", opcjeKont(u.grupy, jeden ? u.wpisy[0].grupa : "", !jeden), u.grupa, (v) => { u.grupa = v; }))),
-    h("fieldset", { klasa: "upr-sekcja" }, h("legend", null, "Prawa dostępu"),
+    h("fieldset", { klasa: "uprawnienia-sekcja" }, h("legend", null, "Prawa dostępu"),
       jeden ? null : przelacznikUpr("upr|zmien-prawa", "Zmień prawa wybranych wpisów", u.zmienPrawa, (z) => { u.zmienPrawa = z; }),
       jeden || u.zmienPrawa ? siatkaPraw("upr|prawa", "Prawa dostępu", u.prawa, (b) => { u.prawa = b; }, false) : null,
       katalogi ? wyborUpr("upr|setgid", "Bit grupy (setgid) w katalogach", OPCJE_BITU_GRUPY.map(([v, t]) => [v, v === "" && jeden && u.wpisy[0].setgid ? "Bez zmian (włączony)" : t]), u.setgid, (v) => { u.setgid = v; }) : null),
-    katalogi ? h("fieldset", { klasa: "upr-sekcja" }, h("legend", null, "Zawartość katalogu"),
+    katalogi ? h("fieldset", { klasa: "uprawnienia-sekcja" }, h("legend", null, "Zawartość katalogu"),
       przelacznikUpr("upr|rekurencja", "Także zawartość katalogu", u.rekurencja, (z) => { u.rekurencja = z; }),
       u.rekurencja ? sekcjaZawartosci(u) : null) : null,
     obsluguje ? [sekcjaAcl(u, false), katalogi ? sekcjaAcl(u, true) : null] : komunikat("info", "System plików tego wpisu nie obsługuje list ACL."));
@@ -309,10 +309,10 @@ export function widokPodgladuUpr(u) {
   const niepelny = u.podglad.some((x) => x.wynik && x.wynik.niepelny);
   const sprawne = u.podglad.filter((x) => x.ok).length;
   const pytanie = rekurencja ? (doZmiany ? "Zmienisz " + ilosc(doZmiany, "wpis", "wpisy", "wpisów") + ". Sprawdź i potwierdź." : "Nic nie wymaga zmiany.") : (doZmiany ? "Sprawdź zmiany przed zapisem." : "Nic nie wymaga zmiany.");
-  const karta = (x) => h("section", { klasa: "upr-karta", klucz: "upr|podglad|" + x.wpis.sciezka },
+  const karta = (x) => h("section", { klasa: "uprawnienia-karta", klucz: "upr|podglad|" + x.wpis.sciezka },
     h("h3", null, x.wpis.nazwa),
     x.ok ? [
-      h("dl", { klasa: "fakty" },
+      h("dl", { klasa: "okno-fakty" },
         h("dt", null, "Było"), h("dd", null, opisMigawki(x.wynik.bylo)), h("dt", null, "Będzie"), h("dd", null, opisMigawki(x.wynik.bedzie)),
         x.wynik.rekurencja ? [h("dt", null, "Zawartość"), h("dd", null, ilosc(x.wynik.wpisy.pliki, "plik", "pliki", "plików") + " i " + ilosc(x.wynik.wpisy.katalogi, "katalog", "katalogi", "katalogów") + ", do zmiany: " + (x.wynik.do_zmiany.pliki + x.wynik.do_zmiany.katalogi)),
           h("dt", null, "Pominięte"), h("dd", null, opisPominietychUpr(x.wynik.pominiete) || "nic")] : null),
@@ -334,11 +334,11 @@ export function widokWynikuUpr(u) {
       const z = x.wynik.zmieniono;
       const razem = z.pliki + z.katalogi;
       const opis = razem ? "zmieniono " + ilosc(razem, "wpis", "wpisy", "wpisów") : "bez zmian";
-      return h("div", { klucz: "upr|wynik|" + x.wpis.sciezka, klasa: "upr-karta" },
-        h("p", { klasa: x.wynik.liczba_bledow ? "blad-pola" : "sukces-okna" }, ikona(x.wynik.liczba_bledow ? "uwaga" : "ok"), h("span", null, x.wpis.nazwa + ": " + opis + (x.wynik.liczba_bledow ? ", z błędami: " + x.wynik.liczba_bledow : "") + ".")),
+      return h("div", { klucz: "upr|wynik|" + x.wpis.sciezka, klasa: "uprawnienia-karta" },
+        h("p", { klasa: x.wynik.liczba_bledow ? "pole-blad" : "okno-sukces" }, ikona(x.wynik.liczba_bledow ? "uwaga" : "ok"), h("span", null, x.wpis.nazwa + ": " + opis + (x.wynik.liczba_bledow ? ", z błędami: " + x.wynik.liczba_bledow : "") + ".")),
         ostrzezeniaUpr(x.wynik.uwagi),
-        x.wynik.bledy.length ? h("ul", { klasa: "lista-konfliktow" }, x.wynik.bledy.map((b) => h("li", null, h("span", { klasa: "mono" }, b.sciezka), h("span", { klasa: "przyciszone" }, b.komunikat + (b.kod ? " (" + b.kod + ")" : ""))))) : null,
-        x.wynik.dziennik_cofania ? h("p", { klasa: "przyciszone" }, "Stan sprzed zmiany zapisano w pliku ", h("span", { klasa: "mono" }, x.wynik.dziennik_cofania), ".") : null);
+        x.wynik.bledy.length ? h("ul", { klasa: "kosz-lista-konfliktow" }, x.wynik.bledy.map((b) => h("li", null, h("span", { klasa: "mono okno-mono" }, b.sciezka), h("span", { klasa: "przyciszone" }, b.komunikat + (b.kod ? " (" + b.kod + ")" : ""))))) : null,
+        x.wynik.dziennik_cofania ? h("p", { klasa: "przyciszone" }, "Stan sprzed zmiany zapisano w pliku ", h("span", { klasa: "mono okno-mono" }, x.wynik.dziennik_cofania), ".") : null);
     })),
   stopkaUpr(przyciskUpr("Zamknij", zamknijWlasciwosci))];
 }

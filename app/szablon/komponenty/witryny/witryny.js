@@ -85,7 +85,7 @@ function opisDniCertyfikatu(c, prog) {
 function komorkaCertyfikatow(w, prog) {
   const lista = tablica(w.certyfikaty);
   if (!lista.length) return h("span", { klasa: "przyciszone", opis: "Ta witryna nie ma certyfikatu do sprawdzenia: działa po HTTP, ma adres IP, wildcard albo nietypowy port." }, "Bez sprawdzenia");
-  return h("span", { klasa: "certyfikaty-witryny" }, lista.map((c) => h("span", { klasa: "certyfikat-witryny", klucz: "witryny|cert|" + c.host },
+  return h("span", { klasa: "witryny-certyfikaty" }, lista.map((c) => h("span", { klasa: "witryny-certyfikat", klucz: "witryny|cert|" + c.host },
     plakietka(STANY_CERTYFIKATU[c.stan] || "neutralna", opisDniCertyfikatu(c, prog), c.wazny_do ? "Ważny do " + dataGodzina(c.wazny_do) + (c.wystawca ? ", wystawca: " + c.wystawca : "") + "." : c.komunikat),
     lista.length > 1 ? drugaLinia(c.host, true, c.host) : null)));
 }
@@ -95,9 +95,9 @@ function wierszeWitryn(serwer, witryny, prog, monitoring) {
     const stany = tablica(w.certyfikaty).map((c) => c.stan);
     const dniMin = Math.min(...tablica(w.certyfikaty).map((c) => (Number.isFinite(c.dni) ? c.dni : Infinity)));
     return {
-      klucz: w.adresy.join(",") + "|" + w.plik, klasa: stany.includes("krytyczne") ? "blad" : (stany.includes("uwaga") ? "problem" : null), dniMin,
+      klucz: w.adresy.join(",") + "|" + w.plik, klasa: stany.includes("krytyczne") ? "tabela-blad" : (stany.includes("uwaga") ? "tabela-problem" : null), dniMin,
       komorki: {
-        witryna: { tresc: [h("span", { klasa: "nazwa-wiersza mono" }, w.adresy.join(", ")), sciezkaPoprawna(w.sciezka_pliku)
+        witryna: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza mono tabela-mono odwiedziny-mono" }, w.adresy.join(", ")), sciezkaPoprawna(w.sciezka_pliku)
           ? elementSciezki(serwer, w.sciezka_pliku, { rodzaj: "plik", zwarty: true, etykieta: "plik konfiguracji Caddy", klucz: "witryny" })
           : drugaLinia(w.plik, true, "Plik konfiguracji Caddy, w którym jest ta witryna."), witrynyLinkiWiersza(w, monitoring)] },
         cel: { tresc: [RODZAJE_CELU_WITRYNY[w.rodzaj] || w.rodzaj, w.cel ? drugaLinia(w.cel, true, "Adres usługi, do której Caddy przekazuje ruch.") : null,
@@ -205,7 +205,7 @@ Object.assign(OPISY.zarzadzanie.przyciski, {
 function witrynyLinkiOdnosnik(o) {
   const zewnetrzny = /^https?:\/\//.test(o.adres);
   return h("a", {
-    klasa: "przycisk przycisk-obrys przycisk-maly", href: o.adres, klucz: o.klucz, opis: o.opis, "aria-label": o.etykieta + (zewnetrzny ? " (otwiera się w nowej karcie)" : ""),
+    klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", href: o.adres, klucz: o.klucz, opis: o.opis, "aria-label": o.etykieta + (zewnetrzny ? " (otwiera się w nowej karcie)" : ""),
     target: zewnetrzny ? "_blank" : null, rel: zewnetrzny ? "noopener noreferrer" : null,
   }, o.tekst);
 }
@@ -251,7 +251,7 @@ function witrynyLinkiWynikSprawdzenia(ctx) {
   const d = w.dane;
   let tresc = null;
   if (w.blad) tresc = komunikat("uwaga", "Nie udało się sprawdzić ustawień Caddy: " + zKropka(w.blad));
-  else if (w.trwa && !d) tresc = h("p", { klasa: "ladowanie", klucz: "witryny|sprawdzenie|trwa" }, h("span", { klasa: "kreci" }), "Sprawdzam pliki ustawień Caddy…");
+  else if (w.trwa && !d) tresc = h("p", { klasa: "ladowanie", klucz: "witryny|sprawdzenie|trwa" }, h("span", { klasa: "ladowanie-kolko" }), "Sprawdzam pliki ustawień Caddy…");
   else if (d && d.poprawne) {
     tresc = h("p", { klasa: "witryny-linki-poprawne", klucz: "witryny|sprawdzenie|ok" }, plakietka("ok", "Poprawne"),
       h("span", null, "Ustawienia Caddy przeszły sprawdzenie" + (d.plik_ustawien ? " (" + d.plik_ustawien + ")" : "") + ". Sprawdzono " + tekstLub(dataGodzina(d.sprawdzono), "przed chwilą") + "."));
@@ -315,7 +315,7 @@ export function witrynyLinkiWynikTeraz(e) {
   }
   return blok({ klucz: "strony-teraz", tytul: "Sprawdzenie na żądanie", klasaTytulu: "k-tytul-karty" },
     h("div", { klasa: "witryny-linki-wynik", rola: "status", "aria-live": "polite", klucz: "teraz|wynik" },
-      w.trwa ? h("p", { klasa: "ladowanie", klucz: "teraz|trwa" }, h("span", { klasa: "kreci" }), "Sprawdzam teraz…") : null,
+      w.trwa ? h("p", { klasa: "ladowanie", klucz: "teraz|trwa" }, h("span", { klasa: "ladowanie-kolko" }), "Sprawdzam teraz…") : null,
       w.blad && !w.trwa ? komunikat("uwaga", "Nie udało się sprawdzić: " + zKropka(w.blad) + (d ? " Poniżej poprzedni wynik." : "")) : null,
       wynik));
 }
@@ -332,8 +332,8 @@ function witrynyLinkiAdresKroku(w, sciezka) {
 
 export function witrynyLinkiKrokWizyty(w, o) {
   const adres = witrynyLinkiAdresKroku(w, o.sciezka);
-  if (!adres) return h("span", { klasa: "mono adres-kroku" }, o.sciezka);
-  return h("a", { klasa: "mono adres-kroku witryny-linki-krok", href: adres, target: "_blank", rel: "noopener noreferrer", opis: OPISY.zarzadzanie.przyciski.otworzKrokWizyty, "aria-label": "Otwórz stronę " + w.witryna.toLowerCase() + o.sciezka + " (otwiera się w nowej karcie)" }, o.sciezka);
+  if (!adres) return h("span", { klasa: "mono tabela-mono odwiedziny-mono odwiedziny-adres-kroku" }, o.sciezka);
+  return h("a", { klasa: "mono tabela-mono odwiedziny-mono odwiedziny-adres-kroku witryny-linki-krok", href: adres, target: "_blank", rel: "noopener noreferrer", opis: OPISY.zarzadzanie.przyciski.otworzKrokWizyty, "aria-label": "Otwórz stronę " + w.witryna.toLowerCase() + o.sciezka + " (otwiera się w nowej karcie)" }, o.sciezka);
 }
 
 export function witrynyLinkiWizyty(w) {

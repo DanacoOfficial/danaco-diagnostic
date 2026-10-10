@@ -193,7 +193,7 @@ export function rysujWlasciwosci() {
     naglowekWlasciwosci(),
     wl.jeden ? paskiZakladekWl() : null,
     pytanieOZamknieciuWl(),
-    h("div", { klasa: "wl-panel", id: "wl-panel", rola: wl.jeden ? "tabpanel" : null, "aria-labelledby": wl.jeden ? "wl-zakladka-" + wl.zakladka : null }, trescZakladkiWl())));
+    h("div", { klasa: "wlasciwosci-panel", id: "wl-panel", rola: wl.jeden ? "tabpanel" : null, "aria-labelledby": wl.jeden ? "wl-zakladka-" + wl.zakladka : null }, trescZakladkiWl())));
   const nowaTresc = oknoWlasciwosci.querySelector(".okno-tresc");
   if (nowaTresc) nowaTresc.scrollTop = przesuniecie;
   if (klucz) {
@@ -206,8 +206,8 @@ function naglowekWlasciwosci() {
   const tytul = wl.jeden ? wl.nazwa : (wl.nazwy.length > 1 ? ilosc(wl.nazwy.length, "wpis", "wpisy", "wpisów") : "Uprawnienia");
   return h("div", { klasa: "okno-naglowek" },
     h("div", null,
-      h("p", { klasa: "k-kicker" }, h("span", { klasa: "upr-bez-lamania" }, (wl.jeden ? "Właściwości" : "Uprawnienia") + " ·"), " ", h("span", { klasa: "upr-bez-lamania" }, wl.serwer)),
-      h("h2", { id: "okno-wlasciwosci-tytul", klasa: "upr-tytul" }, tytul)),
+      h("p", { klasa: "k-kicker" }, h("span", { klasa: "uprawnienia-bez-lamania" }, (wl.jeden ? "Właściwości" : "Uprawnienia") + " ·"), " ", h("span", { klasa: "uprawnienia-bez-lamania" }, wl.serwer)),
+      h("h2", { id: "okno-wlasciwosci-tytul", klasa: "uprawnienia-tytul" }, tytul)),
     h("button", { type: "button", klasa: "przycisk-ikona", "aria-label": "Zamknij okno", klucz: "wl|zamknij", onclick: zamknijWlasciwosci }, ikona("zamknij")));
 }
 
@@ -218,9 +218,9 @@ function paskiZakladekWl() {
     const el = oknoWlasciwosci.querySelector('[data-klucz="wl|zakladka|' + k + '"]');
     if (el) el.focus();
   };
-  return h("div", { klasa: "wl-zakladki", rola: "tablist", "aria-label": "Sekcje właściwości" },
+  return h("div", { klasa: "wlasciwosci-zakladki", rola: "tablist", "aria-label": "Sekcje właściwości" },
     zakladki.map(([k, nazwa], i) => h("button", {
-      type: "button", rola: "tab", id: "wl-zakladka-" + k, klasa: "wl-zakladka", klucz: "wl|zakladka|" + k, "aria-selected": wl.zakladka === k ? "true" : "false", "aria-controls": "wl-panel",
+      type: "button", rola: "tab", id: "wl-zakladka-" + k, klasa: "wlasciwosci-zakladka", klucz: "wl|zakladka|" + k, "aria-selected": wl.zakladka === k ? "true" : "false", "aria-controls": "wl-panel",
       tabindex: wl.zakladka === k ? "0" : "-1", onclick: () => wybierz(k),
       onkeydown: (e) => {
         const cel = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: zakladki.length - 1 }[e.key];
@@ -234,16 +234,16 @@ function paskiZakladekWl() {
 function pytanieOZamknieciuWl() {
   if (upr && upr.pytanieOZamkniecie) return pytanieOZamknieciuUpr(upr);
   if (!wl.pytanieOZamkniecie) return null;
-  return h("div", { klasa: "upr-pytanie", rola: "alert" },
+  return h("div", { klasa: "uprawnienia-pytanie", rola: "alert" },
     komunikat("uwaga", "Operacja trwa. Zamknięcie okna jej nie przerwie, ale nie zobaczysz wyniku."),
-    h("div", { klasa: "rzad-przyciskow" },
+    h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
       przyciskUpr("Zostań", () => { wl.pytanieOZamkniecie = false; rysujWlasciwosci(); }, { obrys: true }),
       przyciskUpr("Zamknij mimo to", () => { wl.zamykanieMimoPracy = true; zamknijWlasciwosci(); })));
 }
 
 function trescZakladkiWl() {
   if (wl.usuniety) {
-    return [h("div", { klasa: "okno-tresc", rola: "status" }, h("p", { klasa: "sukces-okna" }, ikona("ok"), h("span", null, wl.usuniety))), stopkaUpr(przyciskUpr("Zamknij", zamknijWlasciwosci))];
+    return [h("div", { klasa: "okno-tresc", rola: "status" }, h("p", { klasa: "okno-sukces" }, ikona("ok"), h("span", null, wl.usuniety))), stopkaUpr(przyciskUpr("Zamknij", zamknijWlasciwosci))];
   }
   if (!wl.jeden || wl.zakladka === "uprawnienia") return widokUprawnien();
   if (wl.zakladka === "operacje") return widokOperacji();
@@ -252,7 +252,7 @@ function trescZakladkiWl() {
 }
 
 function widokUprawnien() {
-  if (!upr) return h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Odczytuję uprawnienia…"));
+  if (!upr) return h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Odczytuję uprawnienia…"));
   return upr.krok === "podglad" ? widokPodgladuUpr(upr) : (upr.krok === "wynik" ? widokWynikuUpr(upr) : widokEdycjiUpr(upr));
 }
 
@@ -261,7 +261,7 @@ function stopkaWl(bezOdswiezania) {
 }
 
 function ladowanieWl(tekst) {
-  return [h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), tekst)), stopkaWl(true)];
+  return [h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), tekst)), stopkaWl(true)];
 }
 
 function bladWl(tekst) {
@@ -291,7 +291,7 @@ export async function kopiujDoSchowka(tekst) {
     udane = false;
   }
   if (udane) return true;
-  const pole = h("textarea", { klasa: "wl-schowek", readonly: true, "aria-hidden": "true", tabindex: "-1" });
+  const pole = h("textarea", { klasa: "wlasciwosci-schowek", readonly: true, "aria-hidden": "true", tabindex: "-1" });
   pole.value = tekst;
   // Otwarte okno modalne blokuje resztę strony, więc pole zapasowe musi leżeć w nim; poza oknem (np. element ścieżki) wystarcza strona.
   (oknoWlasciwosci.open ? oknoWlasciwosci : document.body).appendChild(pole);
@@ -326,13 +326,13 @@ async function kopiujWl(klucz, tekst) {
 
 function przyciskKopiowania(klucz, tekst, etykieta) {
   const og = wl.ogolne;
-  return h("span", { klasa: "wl-kopiowanie" },
+  return h("span", { klasa: "wlasciwosci-kopiowanie" },
     h("button", { type: "button", klasa: "link-akcji", klucz: "wl|kopiuj|" + klucz, "aria-label": etykieta, onclick: () => kopiujWl(klucz, tekst) }, "Kopiuj"),
-    h("span", { klasa: "przyciszone", rola: "status" }, og.skopiowano === klucz ? "Skopiowano" : (og.bladKopiowania === klucz ? "Nie udało się skopiować" : "")));
+    h("span", { klasa: "przyciszone wlasciwosci-przyciszone", rola: "status" }, og.skopiowano === klucz ? "Skopiowano" : (og.bladKopiowania === klucz ? "Nie udało się skopiować" : "")));
 }
 
 function przyciskMalyWl(tekst, dzialanie, klucz, o) {
-  return h("button", { type: "button", klasa: ["przycisk przycisk-maly", o && o.obrys === false ? null : "przycisk-obrys", o && o.niebezpieczny ? "przycisk-niebezpieczny" : null, o && o.klasa], klucz,
+  return h("button", { type: "button", klasa: ["przycisk okno-przycisk przycisk-maly", o && o.obrys === false ? null : "przycisk-obrys", o && o.niebezpieczny ? "przycisk-niebezpieczny" : null, o && o.klasa], klucz,
     disabled: (o && o.wylaczony) || wl.praca ? true : null, onclick: dzialanie }, tekst);
 }
 
@@ -362,21 +362,21 @@ async function policzSume() {
 
 function wierszLiczenia(stan, poczatek, ponowienie, opisLiczenia, wynikWidok) {
   if (!stan) return poczatek;
-  if (stan.trwa) return h("span", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), opisLiczenia);
-  if (stan.blad) return h("span", { klasa: "wl-w-wierszu" }, h("span", { klasa: "wl-blad" }, stan.blad), ponowienie);
+  if (stan.trwa) return h("span", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), opisLiczenia);
+  if (stan.blad) return h("span", { klasa: "wlasciwosci-w-wierszu" }, h("span", { klasa: "wlasciwosci-blad" }, stan.blad), ponowienie);
   return wynikWidok(stan.wynik);
 }
 
 function wierszRozmiaruKatalogu(d, og) {
-  return wierszLiczenia(og.rozmiar, h("span", { klasa: "wl-w-wierszu" }, h("span", { klasa: "przyciszone" }, "Nie policzono"), przyciskMalyWl("Policz rozmiar", policzRozmiar, "wl|policz-rozmiar")),
+  return wierszLiczenia(og.rozmiar, h("span", { klasa: "wlasciwosci-w-wierszu" }, h("span", { klasa: "przyciszone wlasciwosci-przyciszone" }, "Nie policzono"), przyciskMalyWl("Policz rozmiar", policzRozmiar, "wl|policz-rozmiar")),
     przyciskMalyWl("Spróbuj ponownie", policzRozmiar, "wl|policz-rozmiar"), "Liczę rozmiar…", (r) => {
-    const przerwane = r.przerwane ? h("span", { klasa: "wl-uwaga" }, ikona("uwaga"),
+    const przerwane = r.przerwane ? h("span", { klasa: "wlasciwosci-uwaga" }, ikona("uwaga"),
       "Wynik częściowy: liczenie przerwano po " + liczba(r.czas_s, 1) + " s (" + (POWODY_PRZERWANIA_LICZENIA[r.powod] || "limit") + "). Rozmiar jest co najmniej taki.") : null;
-    return h("span", { klasa: "wl-kolumna" },
+    return h("span", { klasa: "wlasciwosci-kolumna" },
       h("span", null, (r.przerwane ? "Co najmniej " : "") + bajty(r.rozmiar_b) + " (" + liczba(r.rozmiar_b, 0) + " B), na dysku " + bajty(r.na_dysku_b)),
       przerwane,
-      r.pominiete_montowania ? h("span", { klasa: "przyciszone" }, "Pominięto " + ilosc(r.pominiete_montowania, "katalog z innego systemu plików", "katalogi z innych systemów plików", "katalogów z innych systemów plików") + ".") : null,
-      r.bledy ? h("span", { klasa: "przyciszone" }, "Nie udało się odczytać " + ilosc(r.bledy, "wpisu", "wpisów", "wpisów") + "." ) : null,
+      r.pominiete_montowania ? h("span", { klasa: "przyciszone wlasciwosci-przyciszone" }, "Pominięto " + ilosc(r.pominiete_montowania, "katalog z innego systemu plików", "katalogi z innych systemów plików", "katalogów z innych systemów plików") + ".") : null,
+      r.bledy ? h("span", { klasa: "przyciszone wlasciwosci-przyciszone" }, "Nie udało się odczytać " + ilosc(r.bledy, "wpisu", "wpisów", "wpisów") + "." ) : null,
       h("span", null, przyciskMalyWl("Policz ponownie", policzRozmiar, "wl|policz-rozmiar")));
   });
 }
@@ -392,15 +392,15 @@ function opisZawartosciKatalogu(d, og) {
     wiersze.push("Nie udało się odczytać zawartości.");
   }
   if (r) wiersze.push((r.przerwane ? "W całym drzewie co najmniej: " : "W całym drzewie: ") + ilosc(r.pliki, "plik", "pliki", "plików") + ", " + ilosc(r.katalogi, "katalog", "katalogi", "katalogów") + ", " + ilosc(r.dowiazania, "dowiązanie", "dowiązania", "dowiązań"));
-  return h("span", { klasa: "wl-kolumna" }, wiersze.map((t) => h("span", null, t)));
+  return h("span", { klasa: "wlasciwosci-kolumna" }, wiersze.map((t) => h("span", null, t)));
 }
 
 function wierszSumy(d, og) {
   if (d.typ !== "plik") return null;
-  if (d.rozmiar_b > LIMIT_SUMY_PLIKU_B) return ["SHA-256", h("span", { klasa: "przyciszone" }, "Plik jest za duży (limit " + bajty(LIMIT_SUMY_PLIKU_B) + ")")];
-  return ["SHA-256", wierszLiczenia(og.suma, przyciskMalyWl("Policz sumę SHA-256", policzSume, "wl|policz-sume"), przyciskMalyWl("Spróbuj ponownie", policzSume, "wl|policz-sume"), "Liczę sumę…", (s) => h("span", { klasa: "wl-kolumna" },
-    h("span", { klasa: "wl-w-wierszu" }, h("span", { klasa: "mono wl-suma" }, s.sha256), przyciskKopiowania("sha", s.sha256, "Kopiuj sumę SHA-256")),
-    s.zmienil_sie ? h("span", { klasa: "wl-uwaga" }, ikona("uwaga"), "Plik zmieniał się w trakcie liczenia, więc suma może nie odpowiadać jego obecnej treści.") : null))];
+  if (d.rozmiar_b > LIMIT_SUMY_PLIKU_B) return ["SHA-256", h("span", { klasa: "przyciszone wlasciwosci-przyciszone" }, "Plik jest za duży (limit " + bajty(LIMIT_SUMY_PLIKU_B) + ")")];
+  return ["SHA-256", wierszLiczenia(og.suma, przyciskMalyWl("Policz sumę SHA-256", policzSume, "wl|policz-sume"), przyciskMalyWl("Spróbuj ponownie", policzSume, "wl|policz-sume"), "Liczę sumę…", (s) => h("span", { klasa: "wlasciwosci-kolumna" },
+    h("span", { klasa: "wlasciwosci-w-wierszu" }, h("span", { klasa: "mono okno-mono wlasciwosci-suma" }, s.sha256), przyciskKopiowania("sha", s.sha256, "Kopiuj sumę SHA-256")),
+    s.zmienil_sie ? h("span", { klasa: "wlasciwosci-uwaga" }, ikona("uwaga"), "Plik zmieniał się w trakcie liczenia, więc suma może nie odpowiadać jego obecnej treści.") : null))];
 }
 
 function opisSystemuPlikow(sp) {
@@ -410,7 +410,7 @@ function opisSystemuPlikow(sp) {
 }
 
 export function faktyWl(wiersze) {
-  return h("dl", { klasa: "fakty wl-fakty" }, wiersze.filter(Boolean).map(([etykieta, tresc, klasa]) => [h("dt", null, etykieta), h("dd", { klasa: klasa || null }, tresc)]));
+  return h("dl", { klasa: "okno-fakty wlasciwosci-fakty" }, wiersze.filter(Boolean).map(([etykieta, tresc, klasa]) => [h("dt", null, etykieta), h("dd", { klasa: klasa || null }, tresc)]));
 }
 
 function widokOgolne() {
@@ -421,10 +421,10 @@ function widokOgolne() {
   const plik = d.typ === "plik" || (d.typ === "dowiazanie" && d.cel_istnieje && !d.cel_katalog);
   const wiersze = [
     ["Nazwa", d.nazwa],
-    ["Ścieżka", h("span", { klasa: "wl-w-wierszu" }, h("span", { klasa: "mono" }, d.sciezka), przyciskKopiowania("sciezka", d.sciezka, "Kopiuj ścieżkę"))],
+    ["Ścieżka", h("span", { klasa: "wlasciwosci-w-wierszu" }, h("span", { klasa: "mono okno-mono" }, d.sciezka), przyciskKopiowania("sciezka", d.sciezka, "Kopiuj ścieżkę"))],
     ["Typ", opisTypuWl(d)],
-    d.typ === "dowiazanie" ? ["Cel dowiązania", h("span", { klasa: "wl-kolumna" }, h("span", { klasa: "mono" }, d.cel === null ? "nieczytelny" : d.cel),
-      d.cel_istnieje && d.cel_sciezka !== d.cel ? h("span", { klasa: "przyciszone mono" }, d.cel_sciezka) : null)] : null,
+    d.typ === "dowiazanie" ? ["Cel dowiązania", h("span", { klasa: "wlasciwosci-kolumna" }, h("span", { klasa: "mono okno-mono" }, d.cel === null ? "nieczytelny" : d.cel),
+      d.cel_istnieje && d.cel_sciezka !== d.cel ? h("span", { klasa: "przyciszone wlasciwosci-przyciszone mono okno-mono" }, d.cel_sciezka) : null)] : null,
     d.typ === "katalog" ? ["Rozmiar", wierszRozmiaruKatalogu(d, og)] : null,
     d.typ === "katalog" ? ["Zawartość", opisZawartosciKatalogu(d, og)] : null,
     d.typ === "plik" ? ["Rozmiar", bajty(d.rozmiar_b) + " (" + liczba(d.rozmiar_b, 0) + " B)"] : null,
@@ -434,11 +434,11 @@ function widokOgolne() {
     ["Zmiana i-węzła", dataPelna(d.zmieniono_wezel) || "—"],
     ["Właściciel", nazwaWlasciciela(d.wlasciciel, d.uid)],
     ["Grupa", nazwaWlasciciela(d.grupa, d.gid)],
-    ["Prawa", h("span", { klasa: "mono" }, d.prawa_tekst + " · " + d.prawa_oktalnie)],
+    ["Prawa", h("span", { klasa: "mono okno-mono" }, d.prawa_tekst + " · " + d.prawa_oktalnie)],
     plik && d.mime ? ["Typ zawartości", d.mime + (d.rozpoznanie ? " · " + d.rozpoznanie : "") + (d.mime_z_nazwy && d.mime_z_nazwy !== d.mime ? " (rozszerzenie sugeruje " + d.mime_z_nazwy + ")" : "")] : null,
     wierszSumy(d, og),
     d.typ === "plik" && d.dowiazania_twarde > 1 ? ["Twarde dowiązania", "Ten plik ma " + ilosc(d.dowiazania_twarde, "nazwę", "nazwy", "nazw")] : null,
-    ["I-węzeł", h("span", { klasa: "mono" }, String(d.wezel))],
+    ["I-węzeł", h("span", { klasa: "mono okno-mono" }, String(d.wezel))],
     d.system_plikow ? ["System plików", opisSystemuPlikow(d.system_plikow)] : null,
   ];
   return [h("div", { klasa: "okno-tresc" },
@@ -450,13 +450,13 @@ function widokOgolne() {
 
 /* Operacje */
 export function poleWl(klucz, etykieta, wartosc, zmiana, zatwierdz, wylaczone) {
-  return h("label", { klasa: "upr-pole" }, h("span", null, etykieta),
-    h("input", { type: "text", klasa: "pole-plikow", klucz, wartosc, spellcheck: "false", autocapitalize: "off", autocomplete: "off", disabled: wylaczone ? true : null,
+  return h("label", { klasa: "uprawnienia-pole" }, h("span", null, etykieta),
+    h("input", { type: "text", klasa: "pole-plikow uprawnienia-pole-plikow", klucz, wartosc, spellcheck: "false", autocapitalize: "off", autocomplete: "off", disabled: wylaczone ? true : null,
       oninput: (e) => zmiana(e.target.value), onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); zatwierdz(); } } }));
 }
 
 function sekcjaWl(klucz, tytul, ...tresc) {
-  return h("fieldset", { klasa: "upr-sekcja", klucz: "wl|sekcja|" + klucz }, h("legend", null, tytul), tresc);
+  return h("fieldset", { klasa: "uprawnienia-sekcja", klucz: "wl|sekcja|" + klucz }, h("legend", null, tytul), tresc);
 }
 
 function ustawSciezkeWl(moje, sciezka) {
@@ -577,8 +577,8 @@ function sekcjaPrzywracaniaWl(d) {
     otworzPrzywracanie(serwer, sciezka, d.kopia);
   };
   return sekcjaWl("przywroc", "Przywróć z kopii",
-    h("p", { klasa: "przyciszone" }, "Kopiuje ten wpis z kopii z " + etykietaKopii(d.kopia) + " na serwer. Przed zmianą zobaczysz, dokąd trafi i co stanie się z obecną wersją. Obecna wersja nigdy nie jest nadpisywana: trafia do kosza serwera."),
-    h("div", { klasa: "rzad-przyciskow" }, przyciskMalyWl("Przywróć…", przywroc, "wl|przywroc", { obrys: false })));
+    h("p", { klasa: "przyciszone wlasciwosci-przyciszone" }, "Kopiuje ten wpis z kopii z " + etykietaKopii(d.kopia) + " na serwer. Przed zmianą zobaczysz, dokąd trafi i co stanie się z obecną wersją. Obecna wersja nigdy nie jest nadpisywana: trafia do kosza serwera."),
+    h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, przyciskMalyWl("Przywróć…", przywroc, "wl|przywroc", { obrys: false })));
 }
 
 function sekcjaNazwyWl(d, op, tylko) {
@@ -586,33 +586,33 @@ function sekcjaNazwyWl(d, op, tylko) {
   const zablokowane = d.chroniony || !!wl.praca;
   return sekcjaWl("nazwa", "Zmień nazwę",
     poleWl("wl|nowa-nazwa", "Nowa nazwa", op.nowaNazwa, (v) => { op.nowaNazwa = v; }, zmienNazweWl, zablokowane),
-    h("div", { klasa: "rzad-przyciskow" }, przyciskMalyWl(wl.praca === "nazwa" ? "Chwileczkę…" : "Zmień nazwę", zmienNazweWl, "wl|zmien-nazwe", { obrys: false, wylaczony: d.chroniony })));
+    h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, przyciskMalyWl(wl.praca === "nazwa" ? "Chwileczkę…" : "Zmień nazwę", zmienNazweWl, "wl|zmien-nazwe", { obrys: false, wylaczony: d.chroniony })));
 }
 
 function sekcjaMiejscaWl(d, op, tylko) {
   if (tylko || (d.typ !== "plik" && d.typ !== "katalog" && d.typ !== "dowiazanie")) return null;
   const zajete = !!wl.praca;
   return sekcjaWl("miejsce", "Przenieś lub kopiuj",
-    h("div", { klasa: "upr-dwa" },
+    h("div", { klasa: "uprawnienia-dwa" },
       poleWl("wl|katalog-celu", "Katalog docelowy", op.katalogCelu, (v) => { op.katalogCelu = v; }, () => przeniesLubKopiujWl("kopiuj"), zajete),
       poleWl("wl|nazwa-celu", "Nazwa w katalogu docelowym", op.nazwaCelu, (v) => { op.nazwaCelu = v; }, () => przeniesLubKopiujWl("kopiuj"), zajete)),
-    h("div", { klasa: "rzad-przyciskow" },
+    h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
       przyciskMalyWl(wl.praca === "przenies" ? "Chwileczkę…" : "Przenieś", () => przeniesLubKopiujWl("przenies"), "wl|przenies", { obrys: false, wylaczony: d.chroniony }),
       przyciskMalyWl(wl.praca === "kopiuj" ? "Chwileczkę…" : "Kopiuj", () => przeniesLubKopiujWl("kopiuj"), "wl|kopiuj")));
 }
 
 function sekcjaPobraniaWl(d) {
   if (d.typ !== "plik") return null;
-  return sekcjaWl("pobierz", "Pobierz", h("div", { klasa: "rzad-przyciskow" }, przyciskMalyWl("Pobierz plik", () => pobierzPlik(wl.serwer, wl.sciezka), "wl|pobierz")));
+  return sekcjaWl("pobierz", "Pobierz", h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, przyciskMalyWl("Pobierz plik", () => pobierzPlik(wl.serwer, wl.sciezka), "wl|pobierz")));
 }
 
 function sekcjaZipWl(d, op, tylko) {
   if (tylko || (d.typ !== "plik" && d.typ !== "katalog")) return null;
   return sekcjaWl("zip", "Spakuj do ZIP",
-    h("div", { klasa: "upr-dwa" },
+    h("div", { klasa: "uprawnienia-dwa" },
       poleWl("wl|nazwa-zip", "Nazwa archiwum", op.nazwaZip, (v) => { op.nazwaZip = v; }, () => spakujWl(null), !!wl.praca),
       poleWl("wl|katalog-zip", "Katalog docelowy", op.katalogZip, (v) => { op.katalogZip = v; }, () => spakujWl(null), !!wl.praca)),
-    h("div", { klasa: "rzad-przyciskow" }, przyciskMalyWl(wl.praca === "zip" ? "Pakuję…" : "Spakuj", () => spakujWl(null), "wl|spakuj", { obrys: false })));
+    h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, przyciskMalyWl(wl.praca === "zip" ? "Pakuję…" : "Spakuj", () => spakujWl(null), "wl|spakuj", { obrys: false })));
 }
 
 function sekcjaUsunieciaWl(d, op, tylko) {
@@ -623,11 +623,11 @@ function sekcjaUsunieciaWl(d, op, tylko) {
     const trwale = op.usuwanie === "trwale";
     tresc = [
       komunikat("uwaga", trwale ? "Ten wpis nie trafi do kosza na tym serwerze, więc usunięcie będzie trwałe." : "Wpis „" + wl.nazwa + "” zostanie przeniesiony do kosza."),
-      h("div", { klasa: "rzad-przyciskow" },
+      h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
         przyciskMalyWl(wl.praca === "usun" ? "Chwileczkę…" : (trwale ? "Usuń na stałe" : "Usuń do kosza"), () => usunWpisWl(trwale), "wl|usun-potwierdz", { obrys: false, niebezpieczny: true }),
         przyciskMalyWl("Anuluj", () => { op.usuwanie = null; rysujWlasciwosci(); }, "wl|usun-anuluj"))];
   } else {
-    tresc = h("div", { klasa: "rzad-przyciskow" }, przyciskMalyWl("Usuń do kosza", () => { op.usuwanie = "potwierdz"; op.komunikat = null; rysujWlasciwosci(); }, "wl|usun", { niebezpieczny: true, wylaczony: zablokowane }));
+    tresc = h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, przyciskMalyWl("Usuń do kosza", () => { op.usuwanie = "potwierdz"; op.komunikat = null; rysujWlasciwosci(); }, "wl|usun", { niebezpieczny: true, wylaczony: zablokowane }));
   }
   return sekcjaWl("usun", "Usuń", tresc);
 }
@@ -635,20 +635,20 @@ function sekcjaUsunieciaWl(d, op, tylko) {
 const SEKCJE_OPERACJI_WL = [sekcjaPrzywracaniaWl, sekcjaNazwyWl, sekcjaMiejscaWl, sekcjaPobraniaWl, sekcjaZipWl, sekcjaUsunieciaWl];
 
 function komunikatOperacjiWl(k) {
-  return h("div", { klasa: "wl-wynik", klucz: "wl|wynik" },
-    h("p", { klasa: k.ok ? "sukces-okna" : "blad-pola", rola: k.ok ? "status" : "alert" }, ikona(k.ok ? "ok" : "krytyczne"), h("span", null, k.tekst)),
-    k.ok && k.akcje && k.akcje.length ? h("div", { klasa: "rzad-przyciskow" }, k.akcje.map((a) => a.adres
-      ? h("a", { href: a.adres, klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => oknoWlasciwosci.close() }, a.tekst)
-      : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: a.dzialanie }, a.tekst))) : null);
+  return h("div", { klasa: "wlasciwosci-wynik", klucz: "wl|wynik" },
+    h("p", { klasa: k.ok ? "okno-sukces" : "pole-blad", rola: k.ok ? "status" : "alert" }, ikona(k.ok ? "ok" : "krytyczne"), h("span", null, k.tekst)),
+    k.ok && k.akcje && k.akcje.length ? h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, k.akcje.map((a) => a.adres
+      ? h("a", { href: a.adres, klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => oknoWlasciwosci.close() }, a.tekst)
+      : h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: a.dzialanie }, a.tekst))) : null);
 }
 
 function widokKonfliktuWl() {
   const k = wl.op.konflikt;
   const nazwaCelu = k.cel.slice(k.cel.lastIndexOf("/") + 1);
-  return h("div", { klasa: "wl-konflikt", rola: "alert", klucz: "wl|konflikt" },
+  return h("div", { klasa: "wlasciwosci-konflikt", rola: "alert", klucz: "wl|konflikt" },
     komunikat("uwaga", "W katalogu docelowym jest już " + (k.typ === "katalog" ? "katalog" : "wpis") + " „" + nazwaCelu + "”."),
-    h("div", { klasa: "rzad-przyciskow" },
-      przyciskMalyWl("Zapisz jako „" + k.proponowana + "”", () => rozwiazKonfliktWl("nowa-nazwa"), "wl|konflikt-nowa", { obrys: false, klasa: "wl-przycisk-nazwa" }),
+    h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
+      przyciskMalyWl("Zapisz jako „" + k.proponowana + "”", () => rozwiazKonfliktWl("nowa-nazwa"), "wl|konflikt-nowa", { obrys: false, klasa: "wlasciwosci-przycisk-nazwa" }),
       przyciskMalyWl("Zastąp — obecny trafi do kosza", () => rozwiazKonfliktWl("zamien"), "wl|konflikt-zamien", { niebezpieczny: true }),
       przyciskMalyWl("Anuluj", () => { wl.op.konflikt = null; rysujWlasciwosci(); }, "wl|konflikt-anuluj")));
 }
@@ -680,15 +680,15 @@ function szczegolyHistoriiWl(w) {
   if (s.zmieniono && Number.isFinite(s.zmieniono.pliki)) tekst.push("Zmieniono " + ilosc(s.zmieniono.pliki + s.zmieniono.katalogi, "wpis", "wpisy", "wpisów") + (s.bledow ? ", błędów: " + s.bledow : "") + ".");
   if (s.rekurencja) tekst.push("Wraz z zawartością.");
   if (w.akcja === "pliki-usun") tekst.push(s.trwale === true ? "Usunięto na stałe." : "Do kosza.");
-  return [wiersze.length ? h("dl", { klasa: "wl-wpis-pola" }, wiersze.map(([e, t]) => [h("dt", null, e), h("dd", { klasa: "mono" }, t)])) : null,
-    tekst.length ? h("p", { klasa: "przyciszone" }, tekst.join(" ")) : null];
+  return [wiersze.length ? h("dl", { klasa: "wlasciwosci-wpis-pola" }, wiersze.map(([e, t]) => [h("dt", null, e), h("dd", { klasa: "mono okno-mono" }, t)])) : null,
+    tekst.length ? h("p", { klasa: "przyciszone wlasciwosci-przyciszone" }, tekst.join(" ")) : null];
 }
 
 function stanWpisuHistoriiWl(w) {
-  if (w.zdarzenie === "start") return { ikona: "uwaga", klasa: "wl-stan-uwaga", tekst: "W toku lub przerwano" };
-  if (w.wynik === "ok") return { ikona: "ok", klasa: "wl-stan-ok", tekst: "Wykonano" };
-  if (w.wynik === "czesciowo") return { ikona: "uwaga", klasa: "wl-stan-uwaga", tekst: "Z błędami" };
-  return { ikona: "krytyczne", klasa: "wl-stan-blad", tekst: "Nie udało się" };
+  if (w.zdarzenie === "start") return { ikona: "uwaga", klasa: "wlasciwosci-stan-uwaga", tekst: "W toku lub przerwano" };
+  if (w.wynik === "ok") return { ikona: "ok", klasa: "wlasciwosci-stan-ok", tekst: "Wykonano" };
+  if (w.wynik === "czesciowo") return { ikona: "uwaga", klasa: "wlasciwosci-stan-uwaga", tekst: "Z błędami" };
+  return { ikona: "krytyczne", klasa: "wlasciwosci-stan-blad", tekst: "Nie udało się" };
 }
 
 function widokHistorii() {
@@ -696,14 +696,14 @@ function widokHistorii() {
   if (hs.blad) return bladWl(hs.blad);
   if (!hs.wpisy) return ladowanieWl("Odczytuję historię…");
   if (!hs.wpisy.length) return [h("div", { klasa: "okno-tresc" }, pustyKomunikat("Brak zapisanych zmian tej ścieżki.", "info")), stopkaWl()];
-  return [h("div", { klasa: "okno-tresc" }, h("ol", { klasa: "wl-historia", "aria-label": "Zmiany tej ścieżki, od najnowszej" }, hs.wpisy.map((w, i) => {
+  return [h("div", { klasa: "okno-tresc" }, h("ol", { klasa: "wlasciwosci-historia", "aria-label": "Zmiany tej ścieżki, od najnowszej" }, hs.wpisy.map((w, i) => {
     const stan = stanWpisuHistoriiWl(w);
-    return h("li", { klasa: "wl-wpis-historii", klucz: "wl|historia|" + i },
-      h("div", { klasa: "wl-wpis-gora" },
+    return h("li", { klasa: "wlasciwosci-wpis-historii", klucz: "wl|historia|" + i },
+      h("div", { klasa: "wlasciwosci-wpis-gora" },
         h("strong", null, ETYKIETY_AKCJI_HISTORII[w.akcja] || w.akcja),
-        h("span", { klasa: ["wl-stan", stan.klasa] }, ikona(stan.ikona), stan.tekst),
-        h("span", { klasa: "przyciszone" }, dataPelna(w.czas) || "—")),
+        h("span", { klasa: ["wlasciwosci-stan", stan.klasa] }, ikona(stan.ikona), stan.tekst),
+        h("span", { klasa: "przyciszone wlasciwosci-przyciszone" }, dataPelna(w.czas) || "—")),
       szczegolyHistoriiWl(w),
-      w.komunikat ? h("p", { klasa: "przyciszone" }, w.komunikat) : null);
+      w.komunikat ? h("p", { klasa: "przyciszone wlasciwosci-przyciszone" }, w.komunikat) : null);
   }))), stopkaWl()];
 }

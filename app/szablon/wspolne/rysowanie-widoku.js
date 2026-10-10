@@ -7,7 +7,7 @@ import { rozbierzAdres } from "./trasy.js";
 import { ustawFokusPoLiscie } from "../komponenty/lista-stopniowa/lista-stopniowa.js";
 import { naglowekStrony } from "../komponenty/naglowek-strony/naglowek-strony.js";
 import { statystyki } from "../komponenty/statystyki/statystyki.js";
-import { oglos } from "../komponenty/powiadomienia/powiadomienia.js";
+import { oglos } from "../komponenty/powiadomienie/powiadomienie.js";
 import { liczbaAlarmow } from "../komponenty/alarm/alarm.js";
 import { stanSerwera } from "./dla-obszarow.js";
 import { pobierzPorzadekGdyPotrzebny } from "../komponenty/procesy/procesy.js";

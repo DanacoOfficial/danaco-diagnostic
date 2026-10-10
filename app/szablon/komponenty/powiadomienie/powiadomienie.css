@@ -1,0 +1,7 @@
+@layer aplikacja {
+  .powiadomienie-kontener { position: fixed; right: 16px; bottom: 16px; z-index: 1500; display: grid; gap: 8px; max-width: min(26rem, calc(100vw - 32px)); }
+  .powiadomienie { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; background: var(--powierzchnia); border: 1px solid var(--linia); border-left: 3px solid var(--info-wyp); box-shadow: var(--cien-2); font-weight: 600; color: var(--tekst-silny); }
+  .powiadomienie.powiadomienie-ok { border-left-color: var(--ok-wyp); }
+  .powiadomienie.powiadomienie-blad { border-left-color: var(--krytyczne-wyp); }
+  .powiadomienie svg { margin-top: 4px; }
+}

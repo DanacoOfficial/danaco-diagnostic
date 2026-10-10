@@ -85,14 +85,14 @@ const KOLUMNY_KONTENEROW = [
 
 function wierszKontenera(c, ctx, bezProjektu) {
   return {
-    klucz: c.nazwa, klasa: problemKontenera(c) ? (c.zdrowie === "chory" || c.stan === "restartuje" ? "blad" : "problem") : null,
+    klucz: c.nazwa, klasa: problemKontenera(c) ? (c.zdrowie === "chory" || c.stan === "restartuje" ? "tabela-blad" : "tabela-problem") : null,
     komorki: {
       nazwa: { tresc: [linkWiersza(c.nazwa, adresKontenera(ctx.nazwa, c.nazwa)), bezProjektu ? null : drugaLinia(c.projekt ? "projekt " + c.projekt : null, false, "Projekt (zestaw kontenerów), do którego należy kontener.")] },
-      stan: { tresc: [plakietkaStanuKontenera(c), liczbaLub(c.restarty, 0) > 0 ? h("span", { klasa: "pod-wartoscia", opis: "Ile razy Docker sam uruchomił ten kontener ponownie." }, "ponownych startów: " + c.restarty) : null] },
+      stan: { tresc: [plakietkaStanuKontenera(c), liczbaLub(c.restarty, 0) > 0 ? h("span", { klasa: "tabela-pod-wartoscia", opis: "Ile razy Docker sam uruchomił ten kontener ponownie." }, "ponownych startów: " + c.restarty) : null] },
       zdrowie: { tresc: plakietkaZdrowia(c) },
       od: { tresc: wiekOd(c.od), opis: c.od ? "Od " + dataGodzina(c.od) + "." : null },
       pamiec: bajty(c.pamiec_b),
-      obraz: { tresc: h("span", { klasa: "mono druga-linia" }, tekstLub(c.obraz, "—")), opis: c.obraz ? "Pełna nazwa obrazu: " + c.obraz : null },
+      obraz: { tresc: h("span", { klasa: "mono tabela-mono tabela-druga-linia" }, tekstLub(c.obraz, "—")), opis: c.obraz ? "Pełna nazwa obrazu: " + c.obraz : null },
       akcja: przyciskiKontenera(c, ctx),
     },
   };
@@ -254,7 +254,7 @@ function podlaczonyZasob(serwer, m, kluczKontenera) {
   const sciezka = sciezkaPoprawna(m.zrodlo)
     ? elementSciezki(serwer, m.zrodlo, { zwarty: true, rodzaj: m.plik === true ? "plik" : "katalog", etykieta: (m.rodzaj === "wolumin" ? "wolumin " : (m.plik === true ? "plik " : "katalog ")) + kluczKontenera, klucz: "montowanie|" + kluczKontenera + "|" + m.cel })
     : null;
-  return [h("span", { klasa: "nazwa-wiersza" }, opisMontowania(m)), sciezka || (m.rodzaj === "pamiec" ? drugaLinia("tylko w pamięci, znika razem z kontenerem", false) : null)];
+  return [h("span", { klasa: "tabela-nazwa-wiersza" }, opisMontowania(m)), sciezka || (m.rodzaj === "pamiec" ? drugaLinia("tylko w pamięci, znika razem z kontenerem", false) : null)];
 }
 
 function wierszeMontowanKontenerow(serwer, dane, nazwy, tekst) {
@@ -265,7 +265,7 @@ function wierszeMontowanKontenerow(serwer, dane, nazwy, tekst) {
       komorki: {
         kontener: { tresc: linkWiersza(x.nazwa, adresKontenera(serwer, x.nazwa)) },
         podlaczone: { tresc: podlaczonyZasob(serwer, m, x.nazwa) },
-        miejsce: { tresc: h("span", { klasa: "mono druga-linia" }, m.cel) },
+        miejsce: { tresc: h("span", { klasa: "mono tabela-mono tabela-druga-linia" }, m.cel) },
         zapis: m.zapis ? "odczyt i zapis" : "tylko odczyt",
       },
     })));
@@ -283,7 +283,7 @@ function blokMontowanKontenerow(ctx, nazwy, tekst) {
   return blok({
     klucz: "kontenery-montowania", tytul: "Woluminy i katalogi kontenerów", klasaTytulu: "k-tytul-karty",
     podtytul: "Co jest podłączone do kontenerów z listy powyżej. Ścieżkę woluminu albo katalogu otworzysz w eksploratorze.",
-    akcja: dane ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "kontenery|montowania|odswiez", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezMontowania, onclick: () => pobierzMontowania(ctx.nazwa) }, w.trwa ? "Pobieram…" : "Odśwież") : null,
+    akcja: dane ? h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "kontenery|montowania|odswiez", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezMontowania, onclick: () => pobierzMontowania(ctx.nazwa) }, w.trwa ? "Pobieram…" : "Odśwież") : null,
   }, wstep, dane ? h("div", { klucz: "lista|tabela-montowania", "data-lista": "tabela-montowania" }, tabelaStopniowa({
     id: "tabela-montowania", rejestr: "kontenery", etykieta: "Woluminy i katalogi kontenerów", start: 10, krok: 20,
     kolumny: [
@@ -306,13 +306,13 @@ export function sekcjaMontowanKontenera(ctx, c) {
   if (dane && !wpis) tresc = h("p", { klasa: "przyciszone", klucz: "kontener|montowania|brak-danych" }, "Docker nie podał jeszcze woluminów tego kontenera. Odśwież dane.");
   else if (dane && !montowania.length) tresc = h("p", { klasa: "przyciszone", klucz: "kontener|montowania|pusty" }, "Kontener nie ma woluminów ani podłączonych katalogów.");
   else if (dane) {
-    tresc = h("ul", { klasa: "kontener-montowania", klucz: "kontener|montowania|lista" }, montowania.map((m, i) => h("li", { klasa: "kontener-montowanie", klucz: "kontener|montowanie|" + i },
-      h("p", { klasa: "kontener-montowanie-opis" }, h("strong", null, opisMontowania(m)), " w kontenerze jako ", h("span", { klasa: "mono" }, m.cel), " · ", m.zapis ? "odczyt i zapis" : "tylko odczyt"),
+    tresc = h("ul", { klasa: "kontenery-montowania", klucz: "kontener|montowania|lista" }, montowania.map((m, i) => h("li", { klasa: "kontenery-montowanie", klucz: "kontener|montowanie|" + i },
+      h("p", { klasa: "kontenery-montowanie-opis" }, h("strong", null, opisMontowania(m)), " w kontenerze jako ", h("span", { klasa: "mono tabela-mono" }, m.cel), " · ", m.zapis ? "odczyt i zapis" : "tylko odczyt"),
       podlaczonyZasob(ctx.nazwa, m, c.nazwa).slice(1))));
   }
   return sekcjaSzczegolow("montowania-kontenera", "Woluminy i katalogi", wstep, tresc,
     dane ? h("p", { klucz: "kontener|montowania|odswiez" }, h("button", {
-      type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezMontowania, onclick: () => pobierzMontowania(ctx.nazwa),
+      type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezMontowania, onclick: () => pobierzMontowania(ctx.nazwa),
     }, w.trwa ? "Pobieram…" : "Odśwież")) : null);
 }
 
@@ -338,7 +338,7 @@ function przyciskKontenera(c, akcja, ctx, opcje) {
 function przyciskiKontenera(c, ctx) {
   const akcje = dostepneDzialaniaKontenera(c);
   if (!akcje.length) return h("span", { klasa: "przyciszone", klucz: "kontenery|" + c.nazwa + "|brak", opis: "Kontener jest w stanie, w którym ta strona nie oferuje działań (np. wstrzymany)." }, "—");
-  return h("span", { klasa: "grupa-akcji", klucz: "kontenery|" + c.nazwa + "|grupa" }, akcje.map((a) => przyciskKontenera(c, a, ctx)));
+  return h("span", { klasa: "przycisk-grupa tabela-grupa-akcji", klucz: "kontenery|" + c.nazwa + "|grupa" }, akcje.map((a) => przyciskKontenera(c, a, ctx)));
 }
 
 export function panelKontenera(c, ctx) {
@@ -378,11 +378,11 @@ export function sekcjaDziennikaKontenera(ctx, c) {
   const wiersze = w.dane ? tablica(w.dane.wiersze) : [];
   let tresc;
   if (app.tryb !== "na-zywo") tresc = pustyKomunikat("Dziennik kontenera jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", "info");
-  else if (!w.dane) tresc = w.blad ? komunikat("uwaga", w.blad) : h("p", { klasa: "ladowanie", rola: "status", klucz: "kontener|dziennik|ladowanie" }, h("span", { klasa: "kreci" }), "Pobieram dziennik kontenera…");
+  else if (!w.dane) tresc = w.blad ? komunikat("uwaga", w.blad) : h("p", { klasa: "ladowanie", rola: "status", klucz: "kontener|dziennik|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram dziennik kontenera…");
   else if (!wiersze.length) tresc = h("p", { klasa: "przyciszone", klucz: "kontener|dziennik|pusty" }, f.szukaj.trim() ? "Żaden wiersz dziennika nie zawiera tego tekstu." : "Dziennik kontenera jest pusty.");
   else {
     tresc = h("pre", { klasa: "blok-polecenia dziennik-zadania", tabindex: "0", rola: "region", "aria-label": "Wiersze dziennika kontenera " + c.nazwa, klucz: "kontener|dziennik|wiersze" }, wiersze.map((x, i) => h("span", {
-      klasa: ["wiersz-dziennika", x.strumien === "stderr" && "tekst-uwaga"], klucz: "kontener|wiersz|" + i,
+      klasa: ["dziennik-zadania-wiersz", x.strumien === "stderr" && "tekst-uwaga"], klucz: "kontener|wiersz|" + i,
     }, (godzina(x.czas, true) || "—") + (x.strumien === "stderr" ? "  [błędy] " : "  ") + tekstLub(x.tekst, ""))));
   }
   return sekcjaSzczegolow("dziennik-kontenera", "Dziennik kontenera",
@@ -392,6 +392,6 @@ export function sekcjaDziennikaKontenera(ctx, c) {
     },
     poleWyboru({ klucz: "wiersze-dziennika-kontenera", etykieta: "Liczba wierszy", wartosc: f.wiersze, opis: OPISY.zarzadzanie.pola.wierszeDziennikaKontenera, opcje: WIERSZE_DZIENNIKA_KONTENERA, zmiana: (v) => { f.wiersze = v; } }),
     poleTekstowe({ klucz: "szukaj-dziennika-kontenera", etykieta: "Szukany tekst", wartosc: f.szukaj, maks: 100, opis: OPISY.zarzadzanie.pola.szukajDziennikaKontenera, zmiana: (v) => { f.szukaj = v; } }),
-    h("button", { type: "submit", klasa: "przycisk przycisk-obrys", klucz: "kontener|dziennik|pobierz", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.pobierzDziennikKontenera }, w.trwa ? "Pobieram…" : "Pobierz dziennik")),
+    h("button", { type: "submit", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys", klucz: "kontener|dziennik|pobierz", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.pobierzDziennikKontenera }, w.trwa ? "Pobieram…" : "Pobierz dziennik")),
     tresc);
 }

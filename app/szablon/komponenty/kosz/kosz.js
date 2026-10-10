@@ -27,7 +27,8 @@ import { widokPulpit } from "../pulpit/pulpit.js";
 import { widokSerwer } from "../strona-serwera/strona-serwera.js";
 import { widokObszar } from "../strona-obszaru/strona-obszaru.js";
 import { widokAlarm, widokGrupa, widokKontener, widokMaszyna, widokProces, widokSesja, widokUsluga } from "../szczegoly/szczegoly.js";
-import { widokPomoc, widokProfil } from "../pomoc/pomoc.js";
+import { widokPomoc } from "../pomoc/pomoc.js";
+import { widokProfil } from "../profil/profil.js";
 import { moznaZmieniacSerwery, widokDodajSerwer } from "../serwery-dodawanie/serwery-dodawanie.js";
 import { widokDomenyPoczty, widokKontaPoczty, widokPoczta, widokSkrzynki } from "../poczta/poczta.js";
 import { widokPliki, zapytaniePlikow } from "../eksplorator/eksplorator.js";
@@ -267,14 +268,14 @@ function rysujOknoKosza() {
       h("div", null, h("p", { klasa: "k-kicker" }, "Przywracanie z kosza · " + k.serwer), h("h2", { id: "okno-kosza-tytul" }, wiele ? "Na tych miejscach coś już jest" : "Na tym miejscu coś już jest")),
       h("button", { type: "button", klasa: "przycisk-ikona", "aria-label": "Zamknij okno", onclick: () => rozstrzygnijKonflikty(null) }, ikona("zamknij"))),
     h("div", { klasa: "okno-tresc" },
-      h("ul", { klasa: "lista-konfliktow" }, k.pozycje.map((p) => h("li", { klucz: "konflikt|" + p.wpis },
-        h("strong", null, nazwaWpisuKosza(p.wpis)), h("span", { klasa: "mono" }, p.cel),
+      h("ul", { klasa: "kosz-lista-konfliktow" }, k.pozycje.map((p) => h("li", { klucz: "konflikt|" + p.wpis },
+        h("strong", null, nazwaWpisuKosza(p.wpis)), h("span", { klasa: "mono okno-mono" }, p.cel),
         p.proponowana_nazwa ? h("span", { klasa: "przyciszone" }, "Nowa nazwa: " + p.proponowana_nazwa) : null))),
       wiele ? h("p", { klasa: "przyciszone" }, "Wybór dotyczy wszystkich wymienionych plików.") : null),
     h("div", { klasa: "okno-stopka" },
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys", onclick: () => rozstrzygnijKonflikty(null) }, "Anuluj"),
-      h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny", onclick: () => rozstrzygnijKonflikty("zamien") }, "Zamień — obecny trafi do kosza"),
-      h("button", { type: "button", klasa: "przycisk", id: "kosz-nowa-nazwa", onclick: () => rozstrzygnijKonflikty("nowa-nazwa") }, "Przywróć pod nową nazwą"))));
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: () => rozstrzygnijKonflikty(null) }, "Anuluj"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny", onclick: () => rozstrzygnijKonflikty("zamien") }, "Zamień — obecny trafi do kosza"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk", id: "kosz-nowa-nazwa", onclick: () => rozstrzygnijKonflikty("nowa-nazwa") }, "Przywróć pod nową nazwą"))));
 }
 
 oknoKosza.addEventListener("close", () => {
@@ -284,7 +285,7 @@ oknoKosza.addEventListener("close", () => {
 
 function poleFiltraKosza(klucz, pole, etykieta, typ) {
   const kz = app.kosz;
-  return h("input", { type: typ || "text", klasa: ["pole-plikow", typ === "date" ? "pole-daty" : null], klucz, wartosc: kz[pole], "aria-label": etykieta, placeholder: etykieta, spellcheck: "false", autocomplete: "off",
+  return h("input", { type: typ || "text", klasa: ["pole-plikow kosz-pole-plikow", typ === "date" ? "kosz-pole-daty" : null], klucz, wartosc: kz[pole], "aria-label": etykieta, placeholder: etykieta, spellcheck: "false", autocomplete: "off",
     oninput: (e) => { kz[pole] = e.target.value; kz.limit = KROK_LISTY_KOSZA; odswiezWidok(); } });
 }
 
@@ -294,7 +295,7 @@ function naglowekSortuKosza(kolumna, klasa) {
   const aktywny = kz.sortuj === kolumna;
   const malejaco = aktywny ? (kz.malejaco === null ? reguly.kierunek < 0 : kz.malejaco) : null;
   return h("th", { scope: "col", klasa: klasa, "aria-sort": aktywny ? (malejaco ? "descending" : "ascending") : "none", klucz: "kosz-g|" + kolumna },
-    h("button", { type: "button", klasa: "naglowek-sortu", onclick: () => {
+    h("button", { type: "button", klasa: "kosz-naglowek-sortu", onclick: () => {
       if (aktywny) kz.malejaco = !malejaco;
       else { kz.sortuj = kolumna; kz.malejaco = null; }
       odswiezWidok();
@@ -309,16 +310,16 @@ const OPCJE_SORTOWANIA_KOSZA = [
 function wyborSortowaniaKosza() {
   const kz = app.kosz;
   const malejaco = kz.malejaco === null ? SORTOWANIE_KOSZA[kz.sortuj].kierunek < 0 : kz.malejaco;
-  return h("select", { klasa: "pole-plikow wybor-sortowania-kosza", klucz: "kosz-sortuj", "aria-label": "Sortuj wpisy", wartosc: kz.sortuj + (malejaco ? "-m" : "-r"),
+  return h("select", { klasa: "pole-plikow kosz-pole-plikow kosz-wybor-sortowania", klucz: "kosz-sortuj", "aria-label": "Sortuj wpisy", wartosc: kz.sortuj + (malejaco ? "-m" : "-r"),
     onchange: (e) => { const [kolumna, kierunek] = e.target.value.split("-"); kz.sortuj = kolumna; kz.malejaco = kierunek === "m"; odswiezWidok(); } },
   OPCJE_SORTOWANIA_KOSZA.map(([wartosc, etykieta]) => h("option", { value: wartosc, klucz: "kosz-sortuj|" + wartosc, selected: wartosc === kz.sortuj + (malejaco ? "-m" : "-r") ? true : null }, etykieta)));
 }
 
 function nazwaWpisuKoszaZLinkiem(serwer, w) {
   const ik = ikona(w.typ === "dowiazanie" ? "dowiazanie" : (w.typ === "katalog" ? "katalog" : "plik"));
-  if (w.typ === "katalog") return h("a", { href: adresPlikow(serwer, w.sciezka), klasa: "nazwa-pliku", klucz: "nazwa", opis: "Zobacz zawartość (tylko do odczytu)" }, ik, h("span", null, w.nazwa));
-  if (w.typ === "plik") return h("a", { href: adresEdycji(serwer, w.sciezka), klasa: "nazwa-pliku", klucz: "nazwa", opis: "Zobacz zawartość (tylko do odczytu)" }, ik, h("span", null, w.nazwa));
-  return h("span", { klasa: "nazwa-pliku", klucz: "nazwa" }, ik, h("span", null, w.nazwa));
+  if (w.typ === "katalog") return h("a", { href: adresPlikow(serwer, w.sciezka), klasa: "tabela-plikow-nazwa", klucz: "nazwa", opis: "Zobacz zawartość (tylko do odczytu)" }, ik, h("span", null, w.nazwa));
+  if (w.typ === "plik") return h("a", { href: adresEdycji(serwer, w.sciezka), klasa: "tabela-plikow-nazwa", klucz: "nazwa", opis: "Zobacz zawartość (tylko do odczytu)" }, ik, h("span", null, w.nazwa));
+  return h("span", { klasa: "tabela-plikow-nazwa", klucz: "nazwa" }, ik, h("span", null, w.nazwa));
 }
 
 function wierszKosza(serwer, w) {
@@ -328,21 +329,21 @@ function wierszKosza(serwer, w) {
   const zniknie = zniknieZa(w);
   const trwaAkcja = kz.zajete ? true : null;
   const akcje = kz.usuwany === w.sciezka
-    ? h("span", { klasa: "rzad-przyciskow", klucz: "akcje-usun" },
-      h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: trwaAkcja, onclick: () => usunWpisyKosza(serwer, [w.sciezka]) }, kz.zajete === "usun" ? "Chwileczkę…" : "Usuń na stałe"),
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { kz.usuwany = null; odswiezWidok(); } }, "Anuluj"))
-    : h("span", { klasa: "akcje-pliku", klucz: "akcje" },
-      h("button", { type: "button", klasa: "przycisk przycisk-maly", disabled: trwaAkcja, onclick: () => przywrocWpisyKosza(serwer, [w.sciezka], "zapytaj") }, kz.zajete === "przywroc" ? "Chwileczkę…" : "Przywróć"),
-      h("button", { type: "button", klasa: "link-akcji niebezpieczny", disabled: trwaAkcja, onclick: () => { kz.usuwany = w.sciezka; odswiezWidok(); } }, "Usuń z kosza"));
-  return h("tr", { klucz: "kosz|" + w.sciezka, klasa: zaznaczony ? "zaznaczony" : null },
-    h("td", { klasa: "kol-wybor" }, h("input", { type: "checkbox", klucz: "wybor|" + w.sciezka, "aria-label": "Zaznacz " + w.nazwa, checked: zaznaczony ? true : null,
+    ? h("span", { klasa: "przycisk-rzad", klucz: "akcje-usun" },
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: trwaAkcja, onclick: () => usunWpisyKosza(serwer, [w.sciezka]) }, kz.zajete === "usun" ? "Chwileczkę…" : "Usuń na stałe"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { kz.usuwany = null; odswiezWidok(); } }, "Anuluj"))
+    : h("span", { klasa: "tabela-plikow-akcje", klucz: "akcje" },
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", disabled: trwaAkcja, onclick: () => przywrocWpisyKosza(serwer, [w.sciezka], "zapytaj") }, kz.zajete === "przywroc" ? "Chwileczkę…" : "Przywróć"),
+      h("button", { type: "button", klasa: "link-akcji link-akcji-niebezpieczny", disabled: trwaAkcja, onclick: () => { kz.usuwany = w.sciezka; odswiezWidok(); } }, "Usuń z kosza"));
+  return h("tr", { klucz: "kosz|" + w.sciezka, klasa: zaznaczony ? "tabela-plikow-zaznaczony" : null },
+    h("td", { klasa: "tabela-plikow-kol-wybor kosz-kol-wybor" }, h("input", { type: "checkbox", klucz: "wybor|" + w.sciezka, "aria-label": "Zaznacz " + w.nazwa, checked: zaznaczony ? true : null,
       onchange: (e) => { if (e.target.checked) kz.zaznaczone.add(w.sciezka); else kz.zaznaczone.delete(w.sciezka); odswiezWidok(); } })),
-    h("td", { klasa: "kol-nazwa" }, nazwaWpisuKoszaZLinkiem(serwer, w), h("span", { klasa: "cel-dowiazania kosz-skad-mala", opis: w.zrodlo }, "z " + w.katalog_zrodlowy)),
-    h("td", { klasa: "kol-skad" }, h("a", { href: adresPlikow(serwer, w.katalog_zrodlowy), klasa: "mono kosz-skad", opis: "Otwórz katalog źródłowy" }, w.katalog_zrodlowy)),
-    h("td", { klasa: "kol-data", "data-etykieta": "Usunięto" }, dataGodzina(w.usunieto) || "—"),
-    h("td", { klasa: "kol-liczba", "data-etykieta": "Rozmiar" }, Number.isFinite(rozmiar) ? bajty(rozmiar) : (w.typ === "katalog" && rozmiar === undefined ? h("span", { klasa: "przyciszone" }, "liczę…") : "—")),
-    h("td", { klasa: ["kol-zniknie", zniknie.pilne ? "kosz-pilne" : null], "data-etykieta": "Zniknie z kosza" }, zniknie.tekst),
-    h("td", { klasa: "kol-akcje" }, akcje));
+    h("td", { klasa: "tabela-plikow-kol-nazwa" }, nazwaWpisuKoszaZLinkiem(serwer, w), h("span", { klasa: "tabela-plikow-cel-dowiazania kosz-skad-mala", opis: w.zrodlo }, "z " + w.katalog_zrodlowy)),
+    h("td", { klasa: "kosz-kol-skad" }, h("a", { href: adresPlikow(serwer, w.katalog_zrodlowy), klasa: "mono okno-mono kosz-skad", opis: "Otwórz katalog źródłowy" }, w.katalog_zrodlowy)),
+    h("td", { klasa: "tabela-plikow-kol-data kosz-kol-data", "data-etykieta": "Usunięto" }, dataGodzina(w.usunieto) || "—"),
+    h("td", { klasa: "tabela-plikow-kol-liczba kosz-kol-liczba", "data-etykieta": "Rozmiar" }, Number.isFinite(rozmiar) ? bajty(rozmiar) : (w.typ === "katalog" && rozmiar === undefined ? h("span", { klasa: "przyciszone" }, "liczę…") : "—")),
+    h("td", { klasa: ["kosz-kol-zniknie", zniknie.pilne ? "kosz-pilne" : null], "data-etykieta": "Zniknie z kosza" }, zniknie.tekst),
+    h("td", { klasa: "tabela-plikow-kol-akcje kosz-kol-akcje" }, akcje));
 }
 
 function tabelaKosza(serwer, widoczne) {
@@ -351,16 +352,16 @@ function tabelaKosza(serwer, widoczne) {
   zaplanujRozmiaryKosza(serwer, naStronie);
   const wszystkieZaznaczone = widoczne.length > 0 && widoczne.every((w) => kz.zaznaczone.has(w.sciezka));
   return h("div", { klasa: "tabela-plikow-ramka", klucz: "ramka-kosza" },
-    h("table", { klasa: "tabela-plikow tabela-kosza", "aria-label": "Usunięte wpisy" },
+    h("table", { klasa: "tabela-plikow kosz-tabela", "aria-label": "Usunięte wpisy" },
       h("thead", null, h("tr", null,
-        h("th", { scope: "col", klasa: "kol-wybor" }, h("input", { type: "checkbox", klucz: "wybor-wszystkie-kosza", "aria-label": "Zaznacz wszystkie pasujące wpisy (" + widoczne.length + ")", checked: wszystkieZaznaczone ? true : null,
+        h("th", { scope: "col", klasa: "tabela-plikow-kol-wybor kosz-kol-wybor" }, h("input", { type: "checkbox", klucz: "wybor-wszystkie-kosza", "aria-label": "Zaznacz wszystkie pasujące wpisy (" + widoczne.length + ")", checked: wszystkieZaznaczone ? true : null,
           onchange: (e) => { kz.zaznaczone = e.target.checked ? new Set(widoczne.map((w) => w.sciezka)) : new Set(); odswiezWidok(); } })),
-        naglowekSortuKosza("nazwa", "kol-nazwa"), naglowekSortuKosza("skad", "kol-skad"), naglowekSortuKosza("usunieto", "kol-data"), naglowekSortuKosza("rozmiar", "kol-liczba"),
-        naglowekSortuKosza("wygasa", "kol-zniknie"), h("th", { scope: "col", klasa: "kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
+        naglowekSortuKosza("nazwa", "tabela-plikow-kol-nazwa"), naglowekSortuKosza("skad", "kosz-kol-skad"), naglowekSortuKosza("usunieto", "tabela-plikow-kol-data kosz-kol-data"), naglowekSortuKosza("rozmiar", "tabela-plikow-kol-liczba kosz-kol-liczba"),
+        naglowekSortuKosza("wygasa", "kosz-kol-zniknie"), h("th", { scope: "col", klasa: "tabela-plikow-kol-akcje kosz-kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
       h("tbody", null, naStronie.map((w) => wierszKosza(serwer, w)))),
     widoczne.length > naStronie.length
-      ? h("p", { klasa: "przyciszone rzad-przyciskow", klucz: "wiecej-kosza" }, "Pokazano " + naStronie.length + " z " + widoczne.length + " wpisów.",
-        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { kz.limit += KROK_LISTY_KOSZA; odswiezWidok(); } }, "Pokaż więcej"))
+      ? h("p", { klasa: "przyciszone przycisk-rzad", klucz: "wiecej-kosza" }, "Pokazano " + naStronie.length + " z " + widoczne.length + " wpisów.",
+        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { kz.limit += KROK_LISTY_KOSZA; odswiezWidok(); } }, "Pokaż więcej"))
       : null);
 }
 
@@ -369,13 +370,13 @@ function pasekZaznaczonychKosza(serwer) {
   const sciezki = Array.from(kz.zaznaczone);
   if (!sciezki.length) return null;
   const trwaAkcja = kz.zajete ? true : null;
-  return h("div", { klasa: "rzad-przyciskow pasek-zaznaczonych", klucz: "zaznaczone-kosza", rola: "region", "aria-label": "Zaznaczone wpisy kosza" },
+  return h("div", { klasa: "przycisk-rzad eksplorator-pasek-zaznaczonych", klucz: "zaznaczone-kosza", rola: "region", "aria-label": "Zaznaczone wpisy kosza" },
     h("strong", null, "Zaznaczono: " + sciezki.length),
     kz.usuwanieZaznaczonych
-      ? [h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", disabled: trwaAkcja, onclick: () => usunWpisyKosza(serwer, sciezki) }, kz.zajete === "usun" ? "Usuwam…" : "Usuń na stałe (" + sciezki.length + ")"),
-        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { kz.usuwanieZaznaczonych = false; odswiezWidok(); } }, "Anuluj")]
-      : [h("button", { type: "button", klasa: "przycisk przycisk-maly", disabled: trwaAkcja, onclick: () => przywrocWpisyKosza(serwer, sciezki, "zapytaj") }, kz.zajete === "przywroc" ? "Przywracam…" : "Przywróć zaznaczone (" + sciezki.length + ")"),
-        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: trwaAkcja, onclick: () => { kz.usuwanieZaznaczonych = true; odswiezWidok(); } }, "Usuń z kosza na stałe"),
+      ? [h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: trwaAkcja, onclick: () => usunWpisyKosza(serwer, sciezki) }, kz.zajete === "usun" ? "Usuwam…" : "Usuń na stałe (" + sciezki.length + ")"),
+        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { kz.usuwanieZaznaczonych = false; odswiezWidok(); } }, "Anuluj")]
+      : [h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", disabled: trwaAkcja, onclick: () => przywrocWpisyKosza(serwer, sciezki, "zapytaj") }, kz.zajete === "przywroc" ? "Przywracam…" : "Przywróć zaznaczone (" + sciezki.length + ")"),
+        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: trwaAkcja, onclick: () => { kz.usuwanieZaznaczonych = true; odswiezWidok(); } }, "Usuń z kosza na stałe"),
         h("button", { type: "button", klasa: "link-akcji", onclick: () => { kz.zaznaczone = new Set(); odswiezWidok(); } }, "Odznacz")]);
 }
 
@@ -417,8 +418,8 @@ function panelOproznianiaKosza(serwer, d) {
   const o = kz.oproznianie;
   const trwa = kz.zajete === "oproznij";
   if (!o) {
-    return h("p", { klasa: "rzad-przyciskow", klucz: "kosz-oproznij-start" },
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: kz.zajete ? true : null,
+    return h("p", { klasa: "przycisk-rzad", klucz: "kosz-oproznij-start" },
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: kz.zajete ? true : null,
         opis: "Usuwa na stałe wszystko, co leży w koszu, jednym działaniem. Przed usunięciem trzeba wpisać słowo potwierdzenia.",
         onclick: () => { kz.oproznianie = { slowo: "" }; odswiezWidok(); } }, "Opróżnij cały kosz"));
   }
@@ -429,10 +430,10 @@ function panelOproznianiaKosza(serwer, d) {
   h("p", { klasa: "kosz-oproznij-ostrzezenie", rola: "alert" }, "Opróżnisz cały kosz (w koszu: " + liczba + "). Wszystko zostanie usunięte na stałe, także wpisy ukryte przez filtry. Tego nie da się cofnąć."),
   poleTekstowe({ klucz: "kosz-oproznij-slowo", etykieta: "Aby potwierdzić, wpisz słowo: " + SLOWO_OPROZNIANIA_KOSZA, wartosc: o.slowo, maks: 30,
     zmiana: (v) => { o.slowo = v; odswiezWidok(); } }),
-  h("div", { klasa: "rzad-przyciskow", klucz: "kosz-oproznij-przyciski" },
-    h("button", { type: "submit", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", klucz: "kosz-oproznij-wykonaj", "aria-disabled": zgodne && !trwa ? null : "true",
+  h("div", { klasa: "przycisk-rzad", klucz: "kosz-oproznij-przyciski" },
+    h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", klucz: "kosz-oproznij-wykonaj", "aria-disabled": zgodne && !trwa ? null : "true",
       opis: zgodne ? null : "Wpisz słowo „" + SLOWO_OPROZNIANIA_KOSZA + "”, żeby odblokować usunięcie." }, trwa ? "Opróżniam…" : "Opróżnij kosz na stałe"),
-    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", disabled: trwa ? true : null, onclick: () => { kz.oproznianie = null; odswiezWidok(); } }, "Anuluj")));
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: trwa ? true : null, onclick: () => { kz.oproznianie = null; odswiezWidok(); } }, "Anuluj")));
 }
 
 function blokPrzegladaniaKosza(serwer) {
@@ -440,24 +441,24 @@ function blokPrzegladaniaKosza(serwer) {
   if (!moznaZmieniacSerwery()) return null;
   if (kz.klucz !== serwer && kz.trwa !== serwer) pobierzKosz(serwer, false);
   const d = kz.klucz === serwer ? kz.dane : null;
-  const kom = kz.komunikat ? h("p", { klasa: kz.komunikat.ok ? "sukces-okna" : "blad-pola", rola: kz.komunikat.ok ? "status" : "alert", klucz: "kom-kosza|" + kz.komunikat.tekst }, ikona(kz.komunikat.ok ? "ok" : "krytyczne"), h("span", null, kz.komunikat.tekst)) : null;
+  const kom = kz.komunikat ? h("p", { klasa: kz.komunikat.ok ? "okno-sukces" : "pole-blad", rola: kz.komunikat.ok ? "status" : "alert", klucz: "kom-kosza|" + kz.komunikat.tekst }, ikona(kz.komunikat.ok ? "ok" : "krytyczne"), h("span", null, kz.komunikat.tekst)) : null;
   let tresc;
   if (!d) {
     tresc = kz.blad && kz.klucz === serwer
-      ? [komunikat("krytyczne", kz.blad), h("p", { klucz: "ponow-kosz" }, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzKosz(serwer, true) }, "Spróbuj ponownie"))]
-      : [h("p", { klasa: "ladowanie", rola: "status", klucz: "ladowanie-kosza" }, h("span", { klasa: "kreci" }), "Wczytuję wpisy kosza…")];
+      ? [komunikat("krytyczne", kz.blad), h("p", { klucz: "ponow-kosz" }, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzKosz(serwer, true) }, "Spróbuj ponownie"))]
+      : [h("p", { klasa: "ladowanie", rola: "status", klucz: "ladowanie-kosza" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję wpisy kosza…")];
   } else if (d.dostepny === false) {
     tresc = [pustyKomunikat("Na tym serwerze nie ma kosza: usunięte pliki znikają od razu.", "info")];
   } else if (!d.wpisy.length) {
     tresc = [pustyKomunikat("Kosz jest pusty.", "info")];
   } else {
     const widoczne = widoczneWpisyKosza();
-    const filtry = h("div", { klasa: "rzad-przyciskow filtry-kosza", klucz: "filtry-kosza" },
+    const filtry = h("div", { klasa: "przycisk-rzad kosz-filtry", klucz: "filtry-kosza" },
       poleFiltraKosza("kosz-szukaj", "wzor", "Szukaj po nazwie lub ścieżce"),
       poleFiltraKosza("kosz-skad", "skad", "Katalog źródłowy"),
-      h("label", { klasa: "etykieta-daty" }, "Usunięto od", poleFiltraKosza("kosz-od", "od", "Usunięto od", "date")),
-      h("label", { klasa: "etykieta-daty" }, "do", poleFiltraKosza("kosz-do", "do", "Usunięto do", "date")),
-      kz.wzor || kz.skad || kz.od || kz.do ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { Object.assign(kz, { wzor: "", skad: "", od: "", do: "", limit: KROK_LISTY_KOSZA }); odswiezWidok(); } }, "Wyczyść filtry") : null,
+      h("label", { klasa: "kosz-etykieta-daty" }, "Usunięto od", poleFiltraKosza("kosz-od", "od", "Usunięto od", "date")),
+      h("label", { klasa: "kosz-etykieta-daty" }, "do", poleFiltraKosza("kosz-do", "do", "Usunięto do", "date")),
+      kz.wzor || kz.skad || kz.od || kz.do ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { Object.assign(kz, { wzor: "", skad: "", od: "", do: "", limit: KROK_LISTY_KOSZA }); odswiezWidok(); } }, "Wyczyść filtry") : null,
       wyborSortowaniaKosza(),
       h("button", { type: "button", klasa: "przycisk-ikona", etykieta: "Odśwież listę kosza", opis: "Odśwież listę kosza", onclick: () => pobierzKosz(serwer, true) }, ikona("odswiez")));
     tresc = [filtry,
@@ -484,11 +485,11 @@ function widokLadowania() {
     tytul: null, kicker: "Danaco Group · Infrastruktura", h1: "Stan serwerów", znakWodny: true,
     lead: trwa ? "Łączę się z usługą diagnostyki…" : "Brak danych do pokazania.",
     tresc: trwa
-      ? [h("div", { klasa: "kafelki-serwerow", klucz: "szkielety" }, h("div", { klasa: "kafelek-szkielet" }), h("div", { klasa: "kafelek-szkielet" })),
-        h("p", { klasa: "ladowanie", rola: "status", klucz: "status" }, h("span", { klasa: "kreci" }), "Łączę się z usługą diagnostyki…")]
+      ? [h("div", { klasa: "kafelek-lista-serwerow", klucz: "szkielety" }, h("div", { klasa: "kafelek-szkielet" }), h("div", { klasa: "kafelek-szkielet" })),
+        h("p", { klasa: "ladowanie", rola: "status", klucz: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Łączę się z usługą diagnostyki…")]
       : [blok({ klucz: "brak-danych", tytul: "Brak danych do pokazania", klasaTytulu: "k-tytul-karty" },
         h("p", null, "Ta strona nie ma zapisanego stanu serwerów i nie może połączyć się z usługą diagnostyki. Sprawdź, czy komputer jest połączony z tunelem danaco-vrack."),
-        h("button", { type: "button", klasa: "przycisk", onclick: () => cyklTeraz(), opis: OPISY.przyciski.ponow }, "Spróbuj ponownie"))],
+        h("button", { type: "button", klasa: "przycisk okno-przycisk", onclick: () => cyklTeraz(), opis: OPISY.przyciski.ponow }, "Spróbuj ponownie"))],
   };
 }
 

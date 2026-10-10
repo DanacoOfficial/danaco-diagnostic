@@ -80,7 +80,7 @@ export function kartaAlarmu(a, nazwa, st, opcje) {
       h("p", { klasa: "alarm-tekst" }, tekstLub(a.tekst, "Alarm bez opisu.")),
       typeof a.rada === "string" && a.rada ? h("p", { klasa: "alarm-rada" }, h("strong", null, "Co zrobić: "), a.rada) : null,
       h("p", { klasa: "alarm-pigulki" },
-        o.zSerwerem ? h("a", { href: adresSerwera(nazwa), klasa: "pigulka-roli" }, nazwa) : null,
+        o.zSerwerem ? h("a", { href: adresSerwera(nazwa), klasa: "plakietka-rola" }, nazwa) : null,
         element ? h("a", { href: element.adres }, element.tekst) : h("span", { klasa: "przyciszone", opis: OPISY.stany.alarmObszar }, "Dotyczy: " + (OBSZARY_ALARMOW[a.obszar] || String(a.obszar || "—"))),
         wyciszenie ? plakietkaWyciszenia(wyciszenie, "wyciszenie") : null),
       o.bezDzialan ? null : alarmyDzialaniaKarty(a, nazwa, st)),

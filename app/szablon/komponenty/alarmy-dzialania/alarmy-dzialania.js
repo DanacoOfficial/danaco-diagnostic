@@ -257,7 +257,7 @@ export function alarmyDzialaniaHistoria(ctx) {
     const blad = odczyty.find(([, w]) => w.blad);
     return blad
       ? komunikat("uwaga", "Nie udało się pobrać historii alarmów: " + blad[1].blad, ponow)
-      : h("p", { klasa: "ladowanie", rola: "status", klucz: "alarmy-dzialania|ladowanie" }, h("span", { klasa: "kreci" }), "Pobieram historię alarmów…");
+      : h("p", { klasa: "ladowanie", rola: "status", klucz: "alarmy-dzialania|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram historię alarmów…");
   }
   const f = alarmyDzialaniaFiltr(ctx);
   const wszystkie = alarmyDzialaniaWpisyHistorii(serwery);
@@ -281,7 +281,7 @@ export function alarmyDzialaniaHistoria(ctx) {
         type: "button", klasa: "link-strzalka", opis: OPISY.alarmyDzialania.wyczysc, onclick: () => alarmyDzialaniaZmienFiltr(f, { serwer: ctx.nazwa, rodzaj: "wszystkie" }),
       }, "Wyczyść filtry")) : null),
     !widoczne.length && aktywny
-      ? h("p", { klasa: "pusty", klucz: "alarmy-dzialania|pusty" }, ikona("info"), "Brak minionych alarmów pasujących do filtra. ", h("button", {
+      ? h("p", { klasa: "komunikat-pusty", klucz: "alarmy-dzialania|pusty" }, ikona("info"), "Brak minionych alarmów pasujących do filtra. ", h("button", {
         type: "button", klasa: "link-strzalka", opis: OPISY.alarmyDzialania.wyczysc, onclick: () => alarmyDzialaniaZmienFiltr(f, { serwer: ctx.nazwa, rodzaj: "wszystkie" }),
       }, "Wyczyść filtry"))
       : alarmyDzialaniaTabela(widoczne, f.serwer === "wszystkie"),
@@ -297,6 +297,6 @@ export function alarmyDzialaniaInformacje(informacje) {
   return blok({ klucz: "informacje-pulpit", kicker: "Informacje", tytul: "Do wiadomości", podtytul: "Zdarzenia bez pilności, np. usługa, która przez chwilę nie działała. Nie wymagają reakcji." },
     h("ul", { klasa: "alarmy", klucz: "informacje" }, pokazane.map((x, i) => x.wezel(i))),
     informacje.length > pokazane.length
-      ? h("p", { klasa: "linki-alarmow", klucz: "linki-informacji" }, serwery.map((n) => linkStrzalka("Wszystkie alarmy " + n, adresObszaru(n, "alarmy"), "informacje|" + n)))
+      ? h("p", { klasa: "alarmy-linki", klucz: "linki-informacji" }, serwery.map((n) => linkStrzalka("Wszystkie alarmy " + n, adresObszaru(n, "alarmy"), "informacje|" + n)))
       : null);
 }

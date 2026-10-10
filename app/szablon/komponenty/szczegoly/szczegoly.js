@@ -42,7 +42,6 @@ import {
   OBSZARY_ALARMOW,
   POZIOM_PLAKIETKI,
   etykietaGrupy,
-  ryzykoPlakietka,
 } from "../../wspolne/dla-obszarow.js";
 import {
   STANY_GRUP,
@@ -106,6 +105,7 @@ import { widokBrak } from "../kosz/kosz.js";
 import { alarmyDzialaniaSekcja, koniecWyciszeniaTekst, wyciszenieAlarmu } from "../alarmy-dzialania/alarmy-dzialania.js";
 import { obszarPoId } from "../../wspolne/rejestr-obszarow.js";
 import { kontekstSerwera, uwagiOStanieSerwera } from "../../wspolne/serwery.js";
+import { panelAkcji } from "../panel-akcji/panel-akcji.js";
 
 /* ---------- Strony szczegółów ---------- */
 export function faktySzczegolow(wiersze) {
@@ -113,32 +113,11 @@ export function faktySzczegolow(wiersze) {
   return w.length ? h("dl", { klasa: "fakty-wiersze" }, w.map((x) => h("div", { klucz: "fakt|" + x[0], opis: x[2] || null }, h("dt", null, x[0]), h("dd", { klasa: x[3] || null }, x[1])))) : null;
 }
 
-function ograniczeniaPanelu(lista) {
-  const l = tablica(lista);
-  return l.length ? h("ul", { klasa: "ograniczenia-akcji", klucz: "ograniczenia" }, l.map((x) => h("li", { klucz: "ograniczenie|" + x.tekst }, h("strong", null, x.tekst + ": "), x.powod))) : null;
-}
-
-export function panelAkcji(o) {
-  return h("section", { klasa: "panel-akcji", "aria-labelledby": "co-mozesz-zrobic", klucz: "panel-akcji" },
-    h("h2", { klasa: "k-tytul-karty", id: "co-mozesz-zrobic" }, "Co możesz zrobić"),
-    o.blokada
-      ? h("div", { klasa: "panel-akcji-blokada" }, ikona("blokada"), h("div", null, h("p", null, o.blokada), o.zamiast ? h("p", { klasa: "k-maly" }, o.zamiast) : null, ograniczeniaPanelu(o.ograniczenia)))
-      : [
-        o.zdanie ? h("p", null, o.zdanie) : null,
-        o.ryzyko ? h("p", { klasa: "probki" }, ryzykoPlakietka(o.ryzyko.poziom), h("span", { klasa: "k-maly" }, o.ryzyko.powod)) : null,
-        o.cofniecie ? h("p", { klasa: "k-maly" }, h("strong", null, "Czy da się cofnąć: "), o.cofniecie) : null,
-        o.przycisk || null,
-        o.przyciski ? h("div", { klasa: "panel-akcji-przyciski", klucz: "przyciski" }, o.przyciski) : null,
-        o.blokadaNapraw ? h("p", { klasa: "uwaga-naprawy" }, ikona("blokada"), "Przycisk jest wyłączony: " + o.blokadaNapraw) : null,
-        ograniczeniaPanelu(o.ograniczenia),
-      ]);
-}
-
 function powiazane(linki) {
   const l = linki.filter(Boolean);
   if (!l.length) return null;
   return blok({ klucz: "powiazane", tytul: "Powiązane", klasaTytulu: "k-tytul-karty" },
-    h("nav", { klasa: "powiazane", "aria-label": "Powiązane strony" }, l.map((x) => h("a", { href: x.adres, klucz: "powiazane|" + x.adres }, x.tekst, ikona("strzalka")))));
+    h("nav", { klasa: "szczegoly-powiazane", "aria-label": "Powiązane strony" }, l.map((x) => h("a", { href: x.adres, klucz: "powiazane|" + x.adres }, x.tekst, ikona("strzalka")))));
 }
 
 export function sekcjaSzczegolow(klucz, tytul, ...tresc) {
@@ -311,7 +290,7 @@ export function widokUsluga(t) {
         ["Rodzaj usługi", u.typ === "oneshot" ? "jednorazowa (wykonuje zadanie i kończy pracę)" : u.typ ? "działa stale" : null],
         ["Ponowne uruchomienie po błędzie", { no: "nie", always: "zawsze", "on-failure": "po błędzie", "on-abnormal": "po nieprawidłowym zakończeniu", "on-abort": "po przerwaniu", "on-watchdog": "po braku odpowiedzi" }[u.restart_polityka] || tekstLub(u.restart_polityka, null)],
       ])) : null,
-      procesy.length ? sekcjaSzczegolow("procesy-uslugi", "Procesy usługi", h("ul", { klasa: "powiazane" }, procesy.map((p) => h("li", { klucz: "pu|" + p.pid }, h("a", { href: adresProcesu(t.serwer, p) }, tekstLub(p.nazwa, "proces") + " (PID " + p.pid + ")", h("span", { klasa: "k-maly" }, bajty(p.pamiec_b) || "—")))))) : null,
+      procesy.length ? sekcjaSzczegolow("procesy-uslugi", "Procesy usługi", h("ul", { klasa: "szczegoly-powiazane" }, procesy.map((p) => h("li", { klucz: "pu|" + p.pid }, h("a", { href: adresProcesu(t.serwer, p) }, tekstLub(p.nazwa, "proces") + " (PID " + p.pid + ")", h("span", { klasa: "k-maly" }, bajty(p.pamiec_b) || "—")))))) : null,
       sciezkaPoprawna(u.sciezka_jednostki) || sciezkaPoprawna(u.katalog_roboczy) ? sekcjaSzczegolow("pliki-uslugi", "Pliki usługi", faktySzczegolow([
         ["Plik jednostki", sciezkaPoprawna(u.sciezka_jednostki) ? elementSciezki(t.serwer, u.sciezka_jednostki, { rodzaj: "plik", etykieta: "plik jednostki", klucz: "usluga-plik" }) : null],
         ["Katalog roboczy", sciezkaPoprawna(u.katalog_roboczy) ? elementSciezki(t.serwer, u.katalog_roboczy, { etykieta: "katalog roboczy usługi", klucz: "usluga-katalog" }) : null],
@@ -345,10 +324,10 @@ export function widokKontener(t) {
     akcja: z ? null : panelAkcji(panelKontenera(c, ctx)),
     sekcje: [
       sekcjaSzczegolow("obraz", "Obraz i polecenie", faktySzczegolow([["Obraz", tekstLub(c.obraz, null), OPISY.kolumny.kontenery.obraz, "mono"], ["Polecenie", tekstLub(c.polecenie, null), null, "mono"], ["Utworzony", c.utworzono ? dataGodzina(c.utworzono) : null]]) || pustyKomunikat("Brak danych o obrazie.", "info")),
-      sekcjaSzczegolow("porty", "Porty", tablica(c.porty).length ? h("ul", { klasa: "probki" }, tablica(c.porty).map((p) => h("li", { klasa: "pigulka-roli mono", klucz: "port|" + p }, String(p)))) : h("p", { klasa: "przyciszone" }, "Kontener nie wystawia portów.")),
+      sekcjaSzczegolow("porty", "Porty", tablica(c.porty).length ? h("ul", { klasa: "plakietka-probki" }, tablica(c.porty).map((p) => h("li", { klasa: "plakietka-rola mono", klucz: "port|" + p }, String(p)))) : h("p", { klasa: "przyciszone" }, "Kontener nie wystawia portów.")),
       c.restart_polityka ? sekcjaSzczegolow("polityka", "Ponowne uruchamianie", h("p", null, { no: "Docker nie uruchamia tego kontenera ponownie sam.", always: "Docker zawsze uruchamia ten kontener ponownie, także po restarcie serwera.", "unless-stopped": "Docker uruchamia ten kontener ponownie, chyba że ktoś zatrzymał go ręcznie.", "on-failure": "Docker uruchamia ten kontener ponownie tylko po zakończeniu z błędem." }[c.restart_polityka] || "Ustawienie: " + c.restart_polityka)) : null,
       c.blad || c.oom ? sekcjaSzczegolow("blad", "Ostatni błąd", c.oom ? h("p", null, "System zamknął program kontenera z braku pamięci.") : null, c.blad ? h("pre", { klasa: "blok-polecenia" }, c.blad) : null) : null,
-      procesy.length ? sekcjaSzczegolow("procesy-kontenera", "Procesy kontenera", h("ul", { klasa: "powiazane" }, procesy.map((p) => h("li", { klucz: "pk|" + p.pid }, h("a", { href: adresProcesu(t.serwer, p) }, tekstLub(p.nazwa, "proces") + " (PID " + p.pid + ")", h("span", { klasa: "k-maly" }, bajty(p.pamiec_b) || "—")))))) : null,
+      procesy.length ? sekcjaSzczegolow("procesy-kontenera", "Procesy kontenera", h("ul", { klasa: "szczegoly-powiazane" }, procesy.map((p) => h("li", { klucz: "pk|" + p.pid }, h("a", { href: adresProcesu(t.serwer, p) }, tekstLub(p.nazwa, "proces") + " (PID " + p.pid + ")", h("span", { klasa: "k-maly" }, bajty(p.pamiec_b) || "—")))))) : null,
       sekcjaMontowanKontenera(ctx, c),
       sekcjaDziennikaKontenera(ctx, c),
     ],
@@ -511,7 +490,7 @@ export function widokGrupa(t) {
     sekcje: [
       g.uwaga ? sekcjaSzczegolow("ocena", "Ocena diagnostyki", h("p", null, g.uwaga)) : sekcjaSzczegolow("ocena", "Ocena diagnostyki", pustyKomunikat("Diagnostyka nie widzi nic niepokojącego w tej grupie: jej pamięć wygląda na potrzebną.")),
       sekcjaSzczegolow("procesy-grupy", "Największe procesy grupy", procesy.length
-        ? h("ul", { klasa: "powiazane" }, procesy.map((p) => h("li", { klucz: "pg|" + p.pid }, h("a", { href: adresProcesu(t.serwer, p) }, tekstLub(p.nazwa, "proces") + " (PID " + p.pid + ")", h("span", { klasa: "k-maly" }, (bajty(p.pamiec_b) || "—") + (Number(p.swap_b) > 0 ? ", swap " + bajty(p.swap_b) : ""))))))
+        ? h("ul", { klasa: "szczegoly-powiazane" }, procesy.map((p) => h("li", { klucz: "pg|" + p.pid }, h("a", { href: adresProcesu(t.serwer, p) }, tekstLub(p.nazwa, "proces") + " (PID " + p.pid + ")", h("span", { klasa: "k-maly" }, (bajty(p.pamiec_b) || "—") + (Number(p.swap_b) > 0 ? ", swap " + bajty(p.swap_b) : ""))))))
         : h("p", { klasa: "przyciszone" }, "Usługa nie podała listy procesów tej grupy.")),
     ],
     powiazane: [link && !link.adres.includes("/pamiec/") ? link : null, { tekst: "Wszystkie grupy pamięci", adres: adresObszaru(t.serwer, "pamiec") }],

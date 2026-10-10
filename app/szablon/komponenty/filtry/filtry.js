@@ -24,11 +24,11 @@ export function wartoscWymiaru(f, pole) {
 export function filtry(o) {
   const f = filtrListy(o.klucz);
   return h("div", { klasa: "filtry", klucz: o.klucz + "|filtry" },
-    h("div", { klasa: "grupa-przyciskow", rola: "group", "aria-label": o.etykieta, klucz: o.klucz + "|grupy" }, o.grupy.map((g) => h("button", {
+    h("div", { klasa: "filtry-grupa-przyciskow", rola: "group", "aria-label": o.etykieta, klucz: o.klucz + "|grupy" }, o.grupy.map((g) => h("button", {
       type: "button", klucz: o.klucz + "|g|" + g.wartosc, "aria-pressed": f.grupa === g.wartosc ? "true" : "false", opis: g.opis || OPISY.przyciski.filtr,
       onclick: () => zmienFiltr(o.klucz, o.listy, { grupa: g.wartosc }),
     }, g.tekst + (Number.isFinite(g.liczba) ? " (" + g.liczba + ")" : "")))),
-    (o.wymiary || []).map((w) => h("div", { klasa: "grupa-przyciskow", rola: "group", "aria-label": w.etykieta, klucz: o.klucz + "|w|" + w.pole }, w.opcje.map((op) => h("button", {
+    (o.wymiary || []).map((w) => h("div", { klasa: "filtry-grupa-przyciskow", rola: "group", "aria-label": w.etykieta, klucz: o.klucz + "|w|" + w.pole }, w.opcje.map((op) => h("button", {
       type: "button", klucz: o.klucz + "|w|" + w.pole + "|" + op.wartosc, "aria-pressed": wartoscWymiaru(f, w.pole) === op.wartosc ? "true" : "false", opis: op.opis || OPISY.przyciski.filtr,
       onclick: () => zmienFiltr(o.klucz, o.listy, { [w.pole]: op.wartosc }),
     }, op.tekst + (Number.isFinite(op.liczba) ? " (" + op.liczba + ")" : ""))))),

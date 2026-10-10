@@ -1,0 +1,13 @@
+@layer aplikacja {
+  .pamiec-pasek { display: block; height: 10px; overflow: hidden; background: var(--tor); }
+  .pamiec-pasek svg { width: 100%; height: 100%; }
+  .pamiec-pasek .pamiec-tor { fill: var(--tor); }
+  .pamiec-pasek .pamiec-seg-programy { fill: var(--niebieski); }
+  .pamiec-pasek .pamiec-seg-podreczna { fill: var(--neutralne-wyp); opacity: 0.55; }
+  .pamiec-legenda { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 0.8125rem; color: var(--tekst-2); }
+  .pamiec-legenda span { display: inline-flex; align-items: center; gap: 8px; }
+  .pamiec-legenda i { width: 12px; height: 12px; display: inline-block; }
+  .pamiec-probka-programy { background: var(--niebieski); }
+  .pamiec-probka-podreczna { background: var(--neutralne-wyp); opacity: 0.55; }
+  .pamiec-probka-wolna { background: var(--tor); box-shadow: inset 0 0 0 1px var(--linia-mocna); }
+}

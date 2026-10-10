@@ -79,7 +79,7 @@ function plakietkaPakietu(p) {
 
 function wersjaPakietu(p) {
   if (!p.nowa) return null;
-  return h("span", { klasa: "mono" }, p.nowy || !p.obecna ? p.nowa : p.obecna + " → " + p.nowa);
+  return h("span", { klasa: "mono tabela-mono" }, p.nowy || !p.obecna ? p.nowa : p.obecna + " → " + p.nowa);
 }
 
 function przyciskiAktualizacji(ctx, a) {
@@ -92,7 +92,7 @@ function przyciskiAktualizacji(ctx, a) {
     klucz: "aktualizacje|" + akcja, tekst, maly: false, wariant, dostepna: !blokada, powodBlokady: blokada, opis: blokada ? "Niedostępne: " + blokada : opis,
     etykietaDostepna: tekst + " na serwerze " + ctx.nazwa, dziala: () => otworzOknoAkcji(kontekstAkcjiSerwera(akcja, ctx.nazwa)),
   });
-  return h("div", { klasa: "rzad-przyciskow", klucz: "przyciski-aktualizacji" },
+  return h("div", { klasa: "przycisk-rzad", klucz: "przyciski-aktualizacji" },
     przycisk("aktualizuj-bezpieczenstwa", "Zainstaluj poprawki bezpieczeństwa", "Instaluje w tle tylko poprawki bezpieczeństwa, tak jak robi to co noc system.",
       blokadaInstalacji || listaNieznana || (l.bezpieczenstwa === 0 ? "Nie ma poprawek bezpieczeństwa do zainstalowania." : null), null),
     przycisk("aktualizuj-wszystkie", "Zainstaluj wszystkie", "Instaluje w tle wszystkie czekające aktualizacje. Nic nie jest usuwane.",
@@ -107,9 +107,9 @@ function blokZadaniaAktualizacji(z) {
   const [poziom, tekst] = STANY_ZADANIA_AKTUALIZACJI[z.stan];
   const kiedy = z.stan === "trwa" ? "od " + (wiekOd(z.start) || "chwili") : (dataGodzina(z.koniec) || null);
   return blok({ klucz: "zadanie-aktualizacji", tytul: ETYKIETY_ZADANIA_AKTUALIZACJI[z.rodzaj] || "Ostatnie zadanie", klasaTytulu: "k-tytul-karty" },
-    h("p", { klasa: "stan-zadania", klucz: "stan-zadania" }, plakietka(poziom, tekst), kiedy ? h("span", { klasa: "przyciszone" }, kiedy) : null),
+    h("p", { klasa: "aktualizacje-stan-zadania", klucz: "stan-zadania" }, plakietka(poziom, tekst), kiedy ? h("span", { klasa: "przyciszone" }, kiedy) : null),
     z.stan === "blad" && z.przyczyna ? komunikat("krytyczne", z.przyczyna) : null,
-    z.wiersze.length ? h("pre", { klasa: "dziennik-zadania mono", klucz: "dziennik-zadania", rola: "log", etykieta: "Ostatnie wiersze dziennika instalacji" }, z.wiersze.join("\n")) : h("p", { klasa: "przyciszone", klucz: "dziennik-zadania-pusty" }, "Dziennik instalacji jest jeszcze pusty."));
+    z.wiersze.length ? h("pre", { klasa: "dziennik-zadania mono tabela-mono", klucz: "dziennik-zadania", rola: "log", etykieta: "Ostatnie wiersze dziennika instalacji" }, z.wiersze.join("\n")) : h("p", { klasa: "przyciszone", klucz: "dziennik-zadania-pusty" }, "Dziennik instalacji jest jeszcze pusty."));
 }
 
 /* ---------- Aktualizacje: wstrzymanie pakietów i historia instalacji, przedrostki klas „wstrzymane-pakiety-” i „historia-apt-” ----------
@@ -191,8 +191,8 @@ function blokWstrzymanychPakietow(ctx, a) {
   return blok({ klucz: "wstrzymane-pakiety", tytul: "Pakiety wstrzymane ręcznie", klasaTytulu: "k-tytul-karty", podtytul: "Wstrzymany pakiet zostaje w obecnej wersji: nie aktualizuje go ani ta strona, ani automatyczne aktualizacje." },
     a.wstrzymane_odczytane === false ? komunikat("uwaga", "Nie udało się odczytać listy pakietów wstrzymanych ręcznie. Spróbuj „Sprawdź teraz”.") : null,
     wstrzymane.length
-      ? h("ul", { klasa: "wstrzymane-pakiety-lista", klucz: "wstrzymane-pakiety-lista" }, wstrzymane.map((n) => h("li", { klasa: "wstrzymane-pakiety-element", klucz: "wstrzymane|" + n },
-        h("span", { klasa: "mono" }, n), przyciskWstrzymaniaPakietu(ctx, a, n, true, false))))
+      ? h("ul", { klasa: "aktualizacje-wstrzymane-pakiety-lista", klucz: "wstrzymane-pakiety-lista" }, wstrzymane.map((n) => h("li", { klasa: "aktualizacje-wstrzymane-pakiety-element", klucz: "wstrzymane|" + n },
+        h("span", { klasa: "mono tabela-mono" }, n), przyciskWstrzymaniaPakietu(ctx, a, n, true, false))))
       : (a.wstrzymane_odczytane === false ? null : pustyKomunikat("Żaden pakiet nie jest wstrzymany ręcznie.", "info")),
     h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "wstrzymanie-pakietu|formularz", onsubmit: (e) => { e.preventDefault(); } },
       poleTekstowe({ klucz: "pakiet-do-wstrzymania", etykieta: "Wstrzymaj kolejny pakiet", wartosc: f.nazwa, maks: 101, opis: OPIS_POLA_PAKIETU, zmiana: (v) => { f.nazwa = v; odswiezWidok(); } }),
@@ -215,8 +215,8 @@ function wierszHistoriiApt(w, i) {
   const dzialania = tablica(w.dzialania).filter((d) => d && typeof d === "object");
   return h("tr", { klucz: "historia-apt|" + i + "|" + w.start },
     h("td", null, dataGodzina(w.start) || "—"),
-    h("td", null, kto, w.polecenie ? h("span", { klasa: "druga-linia mono historia-apt-polecenie" }, w.polecenie) : null),
-    h("td", null, dzialania.length ? dzialania.map((d, j) => h("span", { klasa: "historia-apt-zmiana", klucz: "historia-apt|" + i + "|d|" + j }, opisDzialaniaHistoriiApt(d))) : "Bez zmian w pakietach"),
+    h("td", null, kto, w.polecenie ? h("span", { klasa: "tabela-druga-linia mono tabela-mono aktualizacje-historia-apt-polecenie" }, w.polecenie) : null),
+    h("td", null, dzialania.length ? dzialania.map((d, j) => h("span", { klasa: "aktualizacje-historia-apt-zmiana", klucz: "historia-apt|" + i + "|d|" + j }, opisDzialaniaHistoriiApt(d))) : "Bez zmian w pakietach"),
     h("td", null, w.blad ? plakietka("krytyczne", "Błąd", w.blad) : plakietka("ok", "Wykonano")));
 }
 
@@ -236,19 +236,19 @@ function blokHistoriiApt(ctx) {
   if (!odczytyNaZadanieDostepne()) return blok({ klucz: "historia-apt", tytul: "Historia instalacji", klasaTytulu: "k-tytul-karty", podtytul: opis }, pustyKomunikat("Historia instalacji jest dostępna po połączeniu z usługą diagnostyki.", "info"));
   if (f.zastosowany === null) {
     return blok({ klucz: "historia-apt", tytul: "Historia instalacji", klasaTytulu: "k-tytul-karty", podtytul: opis },
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "historia-apt-pokaz", onclick: () => { f.zastosowany = ""; wczytajHistorieApt(ctx.nazwa, false); } }, "Pokaż historię instalacji"));
+      h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "historia-apt-pokaz", onclick: () => { f.zastosowany = ""; wczytajHistorieApt(ctx.nazwa, false); } }, "Pokaż historię instalacji"));
   }
   const filtr = h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "historia-apt|filtr", "aria-label": "Szukanie w historii instalacji",
     onsubmit: (e) => { e.preventDefault(); if (strona.trwa) return; f.zastosowany = f.szukaj.trim(); wczytajHistorieApt(ctx.nazwa, false); } },
   poleTekstowe({ klucz: "historia-apt-szukaj", etykieta: "Szukaj pakietu", wartosc: f.szukaj, maks: 100, podpowiedz: "Część nazwy pakietu. Puste pole pokazuje całą historię.", zmiana: (v) => { f.szukaj = v; } }),
-  h("div", { klasa: "rzad-przyciskow", klucz: "historia-apt|filtr-przyciski" },
-    h("button", { type: "submit", klasa: "przycisk przycisk-obrys przycisk-maly", "aria-disabled": strona.trwa ? "true" : null }, "Szukaj"),
-    f.zastosowany ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { f.szukaj = ""; f.zastosowany = ""; wczytajHistorieApt(ctx.nazwa, false); } }, "Wyczyść szukanie") : null));
+  h("div", { klasa: "przycisk-rzad", klucz: "historia-apt|filtr-przyciski" },
+    h("button", { type: "submit", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", "aria-disabled": strona.trwa ? "true" : null }, "Szukaj"),
+    f.zastosowany ? h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: () => { f.szukaj = ""; f.zastosowany = ""; wczytajHistorieApt(ctx.nazwa, false); } }, "Wyczyść szukanie") : null));
   let tresc;
   if (strona.blad && !strona.wpisy.length) {
-    tresc = komunikat("uwaga", strona.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => wczytajHistorieApt(ctx.nazwa, false) }, "Spróbuj ponownie"));
+    tresc = komunikat("uwaga", strona.blad, h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: () => wczytajHistorieApt(ctx.nazwa, false) }, "Spróbuj ponownie"));
   } else if (strona.razem === null) {
-    tresc = h("p", { klasa: "ladowanie", rola: "status", klucz: "historia-apt-ladowanie" }, h("span", { klasa: "kreci" }), "Wczytuję historię instalacji…");
+    tresc = h("p", { klasa: "ladowanie", rola: "status", klucz: "historia-apt-ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję historię instalacji…");
   } else if (!strona.wpisy.length) {
     tresc = pustyKomunikat(f.zastosowany ? "Żaden wpis historii nie dotyczy pakietu o tej nazwie." : "Dziennik apt nie ma jeszcze żadnych wpisów.", "info");
   } else {
@@ -259,7 +259,7 @@ function blokHistoriiApt(ctx) {
         h("tbody", null, strona.wpisy.map(wierszHistoriiApt)))),
       h("p", { klasa: "przyciszone", klucz: "historia-apt|licznik" }, "Pokazano " + strona.wpisy.length + " z " + strona.razem + (f.zastosowany ? " wpisów z tym pakietem." : " wpisów.")),
       strona.blad ? komunikat("uwaga", strona.blad) : null,
-      wiecej ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "historia-apt-starsze", disabled: strona.trwa ? true : null, onclick: () => wczytajHistorieApt(ctx.nazwa, true) }, strona.trwa ? "Wczytuję…" : "Pokaż starsze wpisy") : null,
+      wiecej ? h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "historia-apt-starsze", disabled: strona.trwa ? true : null, onclick: () => wczytajHistorieApt(ctx.nazwa, true) }, strona.trwa ? "Wczytuję…" : "Pokaż starsze wpisy") : null,
     ];
   }
   return blok({ klucz: "historia-apt", tytul: "Historia instalacji", klasaTytulu: "k-tytul-karty", podtytul: opis }, filtr, tresc);
@@ -269,7 +269,7 @@ export function trescAktualizacje(ctx) {
   const a = aktualizacjeSerwera(ctx.st);
   if (!a) return { statystyki: [], tresc: [pustyKomunikat("Brak danych o aktualizacjach.", "info")] };
   const brak = niedostepna(a);
-  if (!brak && !a.zmierzono) return { statystyki: [], tresc: [h("p", { klasa: "ladowanie", rola: "status", klucz: "ladowanie-aktualizacji" }, h("span", { klasa: "kreci" }), "Sprawdzam, czy są aktualizacje…")] };
+  if (!brak && !a.zmierzono) return { statystyki: [], tresc: [h("p", { klasa: "ladowanie", rola: "status", klucz: "ladowanie-aktualizacji" }, h("span", { klasa: "ladowanie-kolko" }), "Sprawdzam, czy są aktualizacje…")] };
   const l = liczbyAktualizacji(a);
   const r = restartAktualizacji(a);
   const z = zadanieAktualizacji(a);
@@ -292,7 +292,7 @@ export function trescAktualizacje(ctx) {
       notatkaNapraw(ctx),
       alarmy.length ? h("ul", { klasa: "alarmy", klucz: "alarmy-aktualizacji" }, alarmy.map((x, i) => kartaAlarmu(x, ctx.nazwa, ctx.st, { pozycja: i }))) : null,
       brak,
-      r.potrzebny ? komunikat("uwaga", "Serwer czeka na ponowne uruchomienie" + (r.od ? " od " + dataGodzina(r.od) : "") + ".", r.pakiety.length ? h("p", { klasa: "k-maly" }, "Powód: " + r.pakiety.join(", ") + ".") : null) : null,
+      r.potrzebny ? komunikat("uwaga", "Serwer czeka na ponowne uruchomienie" + (r.od ? " od " + dataGodzina(r.od) : "") + ".", r.pakiety.length ? h("p", { klasa: "k-maly formularz-zarzadzania-k-maly" }, "Powód: " + r.pakiety.join(", ") + ".") : null) : null,
       blok({ klucz: "dzialania-aktualizacji", tytul: "Działania", klasaTytulu: "k-tytul-karty" }, przyciskiAktualizacji(ctx, a)),
       blokZadaniaAktualizacji(z),
       brak ? null : blok({ klucz: "pakiety-aktualizacji", tytul: "Pakiety do aktualizacji", klasaTytulu: "k-tytul-karty" },
@@ -301,7 +301,7 @@ export function trescAktualizacje(ctx) {
           kolumny: [{ id: "nazwa", naglowek: "Pakiet", glowna: true }, { id: "wersja", naglowek: "Wersja", priorytet: 2 }, { id: "rodzaj", naglowek: "Rodzaj" }, { id: "wstrzymanie", naglowek: "Wstrzymanie", akcja: true }],
           wiersze: pakiety.map((p) => ({
             klucz: p.nazwa,
-            komorki: { nazwa: { tresc: [h("span", { klasa: "nazwa-wiersza" }, p.nazwa), drugaLinia(tekstLub(p.archiwum, null), true)] }, wersja: wersjaPakietu(p), rodzaj: { tresc: plakietkaPakietu(p) }, wstrzymanie: { tresc: komorkaWstrzymaniaPakietu(ctx, a, p) } },
+            komorki: { nazwa: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza" }, p.nazwa), drugaLinia(tekstLub(p.archiwum, null), true)] }, wersja: wersjaPakietu(p), rodzaj: { tresc: plakietkaPakietu(p) }, wstrzymanie: { tresc: komorkaWstrzymaniaPakietu(ctx, a, p) } },
           })),
           pusty: "Wszystko jest zaktualizowane.",
         })),

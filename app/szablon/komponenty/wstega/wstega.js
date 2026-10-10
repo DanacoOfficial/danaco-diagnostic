@@ -27,19 +27,19 @@ export function wstega(punkty, nazwaSerwera, klucz, mala) {
   for (let i = 0; i < ile; i += 1) {
     const p = i >= przesuniecie ? ostatnie[i - przesuniecie] : null;
     if (!p) {
-      prostokaty.push(s("rect", { class: "s-brak", x: i * 2, y: 22, width: 1.6, height: 2 }));
+      prostokaty.push(s("rect", { class: "wstega-s-brak", x: i * 2, y: 22, width: 1.6, height: 2 }));
       continue;
     }
     const cpu = zakres(liczbaLub(p.cpu_proc, 0), 0, 100);
     const wys = Math.max(2, (cpu / 100) * 24);
     const poziom = gorszy(gorszy(stopien(p.psi_cpu, pr.psi_cpu_some10), stopien(p.psi_pamiec, pr.psi_pamiec_full10)), stopien(p.psi_io, pr.psi_io_full10)) || "ok";
     prostokaty.push(s("rect", {
-      class: "s-" + poziom + (wybrana === i - przesuniecie ? " wybrana" : ""), x: i * 2, y: (24 - wys).toFixed(2), width: 1.6, height: wys.toFixed(2),
+      class: "wstega-s-" + poziom + (wybrana === i - przesuniecie ? " wstega-wybrana" : ""), x: i * 2, y: (24 - wys).toFixed(2), width: 1.6, height: wys.toFixed(2),
       "data-minuta": i - przesuniecie, "data-opis": opisMinuty(p, poziom),
     }));
   }
   if (mala) {
-    return s("svg", { class: "wstega mala", viewBox: "0 0 120 24", preserveAspectRatio: "none", rola: "img", "aria-label": "Ostatnia godzina serwera " + nazwaSerwera + ": " + ilosc(ostatnie.length, "minuta", "minuty", "minut") + " danych" }, prostokaty);
+    return s("svg", { class: "wstega wstega-mala", viewBox: "0 0 120 24", preserveAspectRatio: "none", rola: "img", "aria-label": "Ostatnia godzina serwera " + nazwaSerwera + ": " + ilosc(ostatnie.length, "minuta", "minuty", "minut") + " danych" }, prostokaty);
   }
   return s("svg", {
     class: "wstega", viewBox: "0 0 120 24", preserveAspectRatio: "none", rola: "group", tabindex: "0", "data-wstega": "",
@@ -53,7 +53,7 @@ document.addEventListener("keydown", (e) => {
   if (!cel || !cel.matches || !cel.matches("[data-wstega]")) return;
   const slupki = Array.from(cel.querySelectorAll("rect[data-minuta]"));
   if (!slupki.length) return;
-  const biezacy = slupki.findIndex((r) => r.classList.contains("wybrana"));
+  const biezacy = slupki.findIndex((r) => r.classList.contains("wstega-wybrana"));
   let nowy = biezacy;
   if (e.key === "ArrowLeft") nowy = biezacy < 0 ? slupki.length - 1 : Math.max(0, biezacy - 1);
   else if (e.key === "ArrowRight") nowy = biezacy < 0 ? slupki.length - 1 : Math.min(slupki.length - 1, biezacy + 1);
@@ -61,8 +61,8 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "End") nowy = slupki.length - 1;
   else return;
   e.preventDefault();
-  slupki.forEach((r) => r.classList.remove("wybrana"));
-  slupki[nowy].classList.add("wybrana");
+  slupki.forEach((r) => r.classList.remove("wstega-wybrana"));
+  slupki[nowy].classList.add("wstega-wybrana");
   app.ui.wstega.set(cel.getAttribute("data-klucz"), nowy);
   dymek.zFokusa = true;
   pokazDymek(slupki[nowy], slupki[nowy].getAttribute("data-opis"), null);
@@ -70,7 +70,7 @@ document.addEventListener("keydown", (e) => {
 
 document.addEventListener("focusout", (e) => {
   if (e.target && e.target.matches && e.target.matches("[data-wstega]")) {
-    e.target.querySelectorAll("rect.wybrana").forEach((r) => r.classList.remove("wybrana"));
+    e.target.querySelectorAll("rect.wstega-wybrana").forEach((r) => r.classList.remove("wstega-wybrana"));
     app.ui.wstega.delete(e.target.getAttribute("data-klucz"));
   }
 });

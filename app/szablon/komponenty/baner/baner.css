@@ -1,0 +1,14 @@
+@layer aplikacja {
+  .baner { border-bottom: 1px solid var(--linia); }
+  .baner-wnetrze { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-block: 12px; }
+  .baner-tresc { flex: 1 1 24rem; min-width: 0; }
+  .baner-tytul { font-weight: 700; }
+  .baner-uwaga { background: var(--uwaga-tlo); color: var(--uwaga); border-color: var(--uwaga-linia); }
+  .baner-blad { background: var(--krytyczne-tlo); color: var(--krytyczne); border-color: var(--krytyczne-linia); }
+  .baner svg { width: 18px; height: 18px; }
+  .baner-ikona { align-self: flex-start; margin-top: 3px; }
+  .baner details { margin-top: 4px; font-size: 0.875rem; }
+  .baner summary { cursor: pointer; font-weight: 600; width: fit-content; }
+  .baner .baner-przycisk-obrys { color: inherit; border-color: currentColor; background: transparent; }
+  .baner .baner-przycisk-obrys:hover { background: var(--powierzchnia); color: var(--tekst-silny); }
+}

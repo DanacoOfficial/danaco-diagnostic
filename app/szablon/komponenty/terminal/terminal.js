@@ -2,7 +2,7 @@ import { CZAS, app } from "../../wspolne/stale.js";
 import { h, id } from "../../wspolne/drzewo-dom.js";
 import { adresSerwera, sciezkaPoprawna, zParametrami, zmienParametryAdresu } from "../../wspolne/trasy.js";
 import { komunikat } from "../komunikat/komunikat.js";
-import { oglos, powiadom } from "../powiadomienia/powiadomienia.js";
+import { oglos, powiadom } from "../powiadomienie/powiadomienie.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
 import { terminalCytuj } from "../samouczek/samouczek.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
@@ -428,7 +428,7 @@ export function terminalInnyKatalog(t, ts) {
   if (!katalog || katalog === ts.katalog || !ts.id || ts.zakonczony) return null;
   const cytat = terminalCytuj(katalog);
   return komunikat("info", "Terminal tego serwera już działa" + (ts.katalog ? " w katalogu " + ts.katalog : "") + ". Odnośnik prowadzi do katalogu " + katalog + ".",
-    h("p", { klasa: "rzad-przyciskow", klucz: "terminal|inny-katalog" },
+    h("p", { klasa: "przycisk-rzad", klucz: "terminal|inny-katalog" },
       cytat ? h("button", { type: "button", klasa: "przycisk przycisk-maly", disabled: terminalDziala(ts) ? null : true, opis: "Wstawia do terminala polecenie przejścia do katalogu. Uruchomisz je klawiszem Enter.",
         onclick: () => { zmienParametryAdresu({ katalog: null }); terminalWstaw(ts, "cd -- " + cytat); odswiezWidok(); } }, "Wstaw polecenie cd") : null,
       h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", opis: "Kończy obecną powłokę razem z jej programami i otwiera nową w katalogu " + katalog + ".",

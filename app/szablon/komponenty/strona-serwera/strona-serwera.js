@@ -13,7 +13,7 @@ import { plakietkaObszaru } from "../../wspolne/dla-obszarow.js";
 import { ocenaProcesora } from "../procesor/procesor.js";
 import { ocenaPamieci, ocenaSwapu } from "../pamiec/pamiec.js";
 import { dyskiPosortowane } from "../dyski/dyski.js";
-import { punktyGodziny } from "../wykresy/wykresy.js";
+import { punktyGodziny } from "../wykres/wykres.js";
 import { OBSZARY, ocenyObszarow } from "../../wspolne/rejestr-obszarow.js";
 import { kontekstSerwera, uwagiOStanieSerwera, werdykt } from "../../wspolne/serwery.js";
 import { akcjeSerwera } from "../serwery-dodawanie/serwery-dodawanie.js";
@@ -71,10 +71,10 @@ export function widokSerwer(t) {
       blok({ klucz: "alarmy-serwera", kicker: "Alarmy", tytul: alarmy.length ? "Najważniejsze alarmy" : "Alarmy", klasaTytulu: "k-tytul-karty", link: alarmy.length ? { tekst: "Wszystkie alarmy (" + alarmy.length + ")", adres: adresObszaru(t.serwer, "alarmy") } : null },
         alarmy.length ? h("ul", { klasa: "alarmy", klucz: "alarmy-serwera-lista" }, alarmy.slice(0, 3).map((a, i) => kartaAlarmu(a, t.serwer, st, { pozycja: i }))) : pustyKomunikat("Brak alarmów. Diagnostyka nie widzi żadnego problemu na tym serwerze.")),
       blok({ klucz: "obszary-serwera", kicker: "Obszary", tytul: "Co sprawdzić na serwerze", klasaTytulu: "k-tytul-karty" },
-        h("ul", { klasa: "kafelki-obszarow", klucz: "kafelki-obszarow" }, OBSZARY.map((o) => {
+        h("ul", { klasa: "kafelek-lista-obszarow", klucz: "kafelki-obszarow" }, OBSZARY.map((o) => {
           const oc = oceny[o.id];
-          return h("li", { klucz: "kafelek-obszaru|" + o.id, klasa: "kafelek-li" }, h("a", { klasa: ["kafelek", oc.poziom === "uwaga" || oc.poziom === "krytyczne" ? oc.poziom : null], href: adresObszaru(t.serwer, o.id) },
-            h("div", { klasa: "kafelek-gora" }, plakietkaObszaru(oc), ikona("szewron-podwojny", "szewron")),
+          return h("li", { klucz: "kafelek-obszaru|" + o.id, klasa: "kafelek-li" }, h("a", { klasa: ["kafelek", oc.poziom === "uwaga" || oc.poziom === "krytyczne" ? "kafelek-" + oc.poziom : null], href: adresObszaru(t.serwer, o.id) },
+            h("div", { klasa: "kafelek-gora" }, plakietkaObszaru(oc), ikona("szewron-podwojny", "szewron kafelek-szewron")),
             h("h3", { klasa: "k-tytul-karty" }, o.tytul),
             h("p", { klasa: "k-maly" }, oc.fakt)));
         }))),

@@ -65,12 +65,12 @@ export function trescSiec(ctx) {
     const m = STAN_INTERFEJSU[i.stan] || ["neutralna", String(i.stan)];
     const wazny = ["publiczny", "vrack", "wireguard"].includes(i.rola);
     return {
-      klucz: String(i.nazwa), klasa: i.stan !== "dziala" && wazny ? "problem" : null,
+      klucz: String(i.nazwa), klasa: i.stan !== "dziala" && wazny ? "tabela-problem" : null,
       komorki: {
-        nazwa: { tresc: h("span", { klasa: "nazwa-wiersza mono" }, tekstLub(i.nazwa, "—")) },
+        nazwa: { tresc: h("span", { klasa: "tabela-nazwa-wiersza mono tabela-mono" }, tekstLub(i.nazwa, "—")) },
         rola: { tresc: ETYKIETY_ROLI[i.rola] || String(i.rola), opis: OPISY.stany.rolaInterfejsu[i.rola] || OPISY.stany.rolaInterfejsu.inne },
         stan: { tresc: plakietka(m[0], m[1], OPISY.stany.interfejs[i.stan] || null) },
-        adresy: tablica(i.adresy).length ? { tresc: h("span", { klasa: "mono" }, tablica(i.adresy).join(", ")) } : h("span", { klasa: "brak" }, "brak adresu"),
+        adresy: tablica(i.adresy).length ? { tresc: h("span", { klasa: "mono tabela-mono" }, tablica(i.adresy).join(", ")) } : h("span", { klasa: "brak" }, "brak adresu"),
         mtu: Number.isFinite(i.mtu) ? String(i.mtu) : null,
       },
     };
@@ -85,8 +85,8 @@ export function trescSiec(ctx) {
     return {
       klucz: (p.nazwa || "urzadzenie") + ":" + idx,
       komorki: {
-        nazwa: { tresc: h("span", { klasa: "nazwa-wiersza" }, tekstLub(p.nazwa, "nieznane urządzenie")) },
-        adres: { tresc: h("span", { klasa: "mono" }, tekstLub(p.adres, "—")) },
+        nazwa: { tresc: h("span", { klasa: "tabela-nazwa-wiersza" }, tekstLub(p.nazwa, "nieznane urządzenie")) },
+        adres: { tresc: h("span", { klasa: "mono tabela-mono" }, tekstLub(p.adres, "—")) },
         uzgodnienie: { tresc: [wiekS === null ? "nigdy" : wiek(wiekS) + " temu", poziom === "ok" ? null : [" ", plakietkaOceny(poziom)]], opis: t === null ? "Urządzenie jeszcze nigdy nie potwierdziło łączności." : "Ostatnie potwierdzenie łączności: " + dataGodzina(p.ostatnie_uzgodnienie) + "." },
         odebrano: bajty(p.odebrano_b),
         wyslano: bajty(p.wyslano_b),
@@ -95,7 +95,7 @@ export function trescSiec(ctx) {
   });
   const sasiedzi = tablica(siec.sasiedzi).filter((n) => n && typeof n === "object");
   const wierszeSasiadow = sasiedzi.map((n) => ({
-    klucz: String(n.serwer), klasa: n.osiagalny ? null : "blad",
+    klucz: String(n.serwer), klasa: n.osiagalny ? null : "tabela-blad",
     komorki: {
       serwer: { tresc: typeof n.serwer === "string" ? linkWiersza(n.serwer, adresSerwera(n.serwer)) : "—" },
       droga: { tresc: DROGI[n.droga] || String(n.droga), opis: OPISY.stany.droga[n.droga] || null },
@@ -129,7 +129,7 @@ export function trescSiec(ctx) {
         kolumny: [{ id: "nazwa", naglowek: "Sprawdzenie", glowna: true }, { id: "stan", naglowek: "Wynik" }, { id: "szczegoly", naglowek: "Szczegóły", priorytet: 2 }],
         wiersze: mon.sprawdzenia.filter((c) => c && typeof c === "object").map((c, i) => {
           const m = STAN_SPRAWDZENIA(c.stan);
-          return { klucz: String(c.nazwa || i), komorki: { nazwa: { tresc: h("span", { klasa: "nazwa-wiersza" }, tekstLub(c.nazwa, "—")) }, stan: { tresc: plakietka(m[0], m[1], OPISY.stany.sprawdzenie[String(c.stan).toLowerCase()] || OPISY.stany.sprawdzenie.inny) }, szczegoly: c.szczegoly } };
+          return { klucz: String(c.nazwa || i), komorki: { nazwa: { tresc: h("span", { klasa: "tabela-nazwa-wiersza" }, tekstLub(c.nazwa, "—")) }, stan: { tresc: plakietka(m[0], m[1], OPISY.stany.sprawdzenie[String(c.stan).toLowerCase()] || OPISY.stany.sprawdzenie.inny) }, szczegoly: c.szczegoly } };
         }),
         pusty: "Monitoring nie zgłosił żadnych sprawdzeń.",
       }));

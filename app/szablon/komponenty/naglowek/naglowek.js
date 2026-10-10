@@ -13,7 +13,7 @@ import {
   adresSerwera,
   adresStron,
 } from "../../wspolne/trasy.js";
-import { powiadom } from "../powiadomienia/powiadomienia.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { obszarPoId } from "../../wspolne/rejestr-obszarow.js";
 import { kolejnoscSerwerow, znacznikSerwera } from "../../wspolne/serwery.js";
 import { znacznikStron } from "../strony/strony.js";
@@ -125,14 +125,14 @@ export function modelNawigacji() {
 }
 
 export function wezelZnacznika(z) {
-  return z ? h("span", { klasa: ["znacznik-liczby", z.poziom], etykieta: z.etykieta }, z.tekst) : null;
+  return z ? h("span", { klasa: ["naglowek-znacznik-liczby", z.poziom && "naglowek-znacznik-liczby-" + z.poziom], etykieta: z.etykieta }, z.tekst) : null;
 }
 
 export function rysujNawigacje() {
   const model = modelNawigacji();
   uzgodnijZawartosc(id("nawigacja-glowna"), [h("ul", { klucz: "nawigacja" }, model.map((tm) => h("li", { klucz: "nav|" + tm.id },
-    h("a", { klasa: "nawigacja-link", href: tm.adres, "data-temat": tm.id, "aria-current": tm.biezaca ? "page" : null },
-      tm.krotki ? [h("span", { klasa: "temat-pelny" }, tm.tekst), h("span", { klasa: "temat-krotki" }, tm.krotki)] : tm.tekst, wezelZnacznika(tm.znacznik)))))]);
+    h("a", { klasa: "naglowek-nawigacja-link", href: tm.adres, "data-temat": tm.id, "aria-current": tm.biezaca ? "page" : null },
+      tm.krotki ? [h("span", { klasa: "naglowek-temat-pelny" }, tm.tekst), h("span", { klasa: "naglowek-temat-krotki" }, tm.krotki)] : tm.tekst, wezelZnacznika(tm.znacznik)))))]);
   if (panelOtwarty()) rysujPanel(model);
 }
 

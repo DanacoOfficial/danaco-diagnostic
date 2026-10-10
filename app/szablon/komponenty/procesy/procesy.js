@@ -101,7 +101,7 @@ function komorkaProcesu(p, nazwa, bezStanu) {
     : null;
   return {
     tresc: [
-      p.start !== undefined && p.start !== null ? linkWiersza(tekstLub(p.nazwa, "proces"), adresProcesu(nazwa, p), null) : h("span", { klasa: "nazwa-wiersza" }, tekstLub(p.nazwa, "proces")),
+      p.start !== undefined && p.start !== null ? linkWiersza(tekstLub(p.nazwa, "proces"), adresProcesu(nazwa, p), null) : h("span", { klasa: "tabela-nazwa-wiersza" }, tekstLub(p.nazwa, "proces")),
       znacznikStanu ? " " : null, znacznikStanu,
       znacznikPorzadku(p) ? " " : null, znacznikPorzadku(p),
       drugaLinia(druga, true, polecenie ? "Polecenie: " + (p.polecenie_pelne || polecenie) : null),
@@ -112,18 +112,18 @@ function komorkaProcesu(p, nazwa, bezStanu) {
 function komorkaPamieciProcesu(p, bezSwapu) {
   const ram = bajty(p.pamiec_b) || "—";
   if (bezSwapu || !(Number(p.swap_b) > 0)) return ram;
-  return [ram, h("span", { klasa: "pod-wartoscia", opis: "Tyle danych tego procesu system przeniósł do pamięci zapasowej na dysku (swap)." }, "swap " + bajty(p.swap_b))];
+  return [ram, h("span", { klasa: "tabela-pod-wartoscia", opis: "Tyle danych tego procesu system przeniósł do pamięci zapasowej na dysku (swap)." }, "swap " + bajty(p.swap_b))];
 }
 
 function pigulkaRoli(p) {
   const r = ROLE_PROCESOW[p.rola];
-  return r ? h("span", { klasa: "pigulka-roli" }, r) : h("span", { klasa: "brak" }, "—");
+  return r ? h("span", { klasa: "plakietka-rola tabela-pigulka-roli" }, r) : h("span", { klasa: "brak" }, "—");
 }
 
 export function wierszProcesu(p, ctx, prefiks, opcje) {
   const o = opcje || {};
   return {
-    klucz: p.pid + ":" + p.start, klasa: p.stan === "D" ? "problem" : null,
+    klucz: p.pid + ":" + p.start, klasa: p.stan === "D" ? "tabela-problem" : null,
     komorki: {
       proces: komorkaProcesu(p, ctx.nazwa),
       pamiec: komorkaPamieciProcesu(p, o.swap),
@@ -133,7 +133,7 @@ export function wierszProcesu(p, ctx, prefiks, opcje) {
       rola: pigulkaRoli(p),
       od: { tresc: wiekOd(p.od), opis: p.od ? "Proces działa od " + dataGodzina(p.od) + "." : null },
       uzytkownik: p.uzytkownik,
-      pid: { tresc: h("span", { klasa: "mono" }, String(p.pid)) },
+      pid: { tresc: h("span", { klasa: "mono tabela-mono" }, String(p.pid)) },
       akcja: przyciskProcesu(p, ctx, false, prefiks + "|" + p.pid + ":" + p.start + "|akcja"),
     },
   };
@@ -241,7 +241,7 @@ function kontekstZakonczPozostalosci(g, serwer) {
 function przyciskPozostalosci(g, ctx, duzy) {
   if (!g.pozostalosc) return h("span", { klasa: "brak" }, "—");
   if (!g.mozna_zakonczyc) {
-    return h("span", { klasa: "blokada", klucz: "porzadek|" + g.id + "|blokada", opis: tekstLub(g.blokada, "Procesów tej grupy nie można zakończyć z tej strony.") }, ikona("blokada"), "Chroniona");
+    return h("span", { klasa: "przycisk-blokada tabela-blokada", klucz: "porzadek|" + g.id + "|blokada", opis: tekstLub(g.blokada, "Procesów tej grupy nie można zakończyć z tej strony.") }, ikona("blokada"), "Chroniona");
   }
   return przyciskAkcji({
     klucz: "porzadek|" + g.id + "|akcja", tekst: "Zakończ pozostałość", maly: !duzy, wSiatce: !duzy, wariant: duzy ? "przycisk-niebezpieczny" : null,
@@ -274,7 +274,7 @@ function opisSesjiGrupy(g) {
 function nazwaGrupyZLinkiem(g, ctx) {
   if (g.rodzaj === "usluga") return linkWiersza(g.nazwa, adresUslugi(ctx.nazwa, g.nazwa));
   if (g.rodzaj === "sesja" && g.sesja && Number.isFinite(g.sesja.pid) && g.sesja.start !== undefined && g.sesja.start !== null) return linkWiersza(g.nazwa, adresSesji(ctx.nazwa, { pid: g.sesja.pid, start: g.sesja.start }));
-  return h("span", { klasa: "nazwa-wiersza" }, tekstLub(g.nazwa, "Grupa"));
+  return h("span", { klasa: "tabela-nazwa-wiersza" }, tekstLub(g.nazwa, "Grupa"));
 }
 
 function plakietkaStanuGrupy(g) {
@@ -289,11 +289,11 @@ function plakietkaStanuGrupy(g) {
 function wierszGrupyProcesow(g, ctx) {
   const sesja = opisSesjiGrupy(g);
   return {
-    klucz: g.id, klasa: g.pozostalosc ? "problem" : null,
+    klucz: g.id, klasa: g.pozostalosc ? "tabela-problem" : null,
     komorki: {
       grupa: { tresc: [nazwaGrupyZLinkiem(g, ctx), drugaLinia(sesja.tekst, false, sesja.opis), g.powod && g.rodzaj !== "usluga" && g.rodzaj !== "kontener" ? drugaLinia(g.powod, false, g.powod) : null] },
       stan: { tresc: plakietkaStanuGrupy(g) },
-      pamiec: { tresc: [bajty(g.pamiec_b) || "—", h("span", { klasa: "pod-wartoscia" }, ilosc(liczbaLub(g.procesy, 0), "proces", "procesy", "procesów"))] },
+      pamiec: { tresc: [bajty(g.pamiec_b) || "—", h("span", { klasa: "tabela-pod-wartoscia" }, ilosc(liczbaLub(g.procesy, 0), "proces", "procesy", "procesów"))] },
       projekt: { tresc: komorkaProjektu(g.projekt) },
       waznosc: { tresc: plakietkaWaznosci(g.waznosc) },
       akcja: przyciskPozostalosci(g, ctx, false),
@@ -312,8 +312,8 @@ function blokPorzadku(ctx) {
   const dane = po.klucz === ctx.nazwa ? po.dane : null;
   if (!dane) {
     return blok(naglowek, po.blad
-      ? komunikat("uwaga", po.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { po.pobrano = 0; odswiezWidok(); } }, "Spróbuj ponownie"))
-      : h("p", { klasa: "ladowanie", rola: "status", klucz: "porzadek-ladowanie" }, h("span", { klasa: "kreci" }), "Pobieram grupy procesów…"));
+      ? komunikat("uwaga", po.blad, h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", onclick: () => { po.pobrano = 0; odswiezWidok(); } }, "Spróbuj ponownie"))
+      : h("p", { klasa: "ladowanie", rola: "status", klucz: "porzadek-ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram grupy procesów…"));
   }
   const grupy = tablica(dane.grupy).filter((g) => g && typeof g === "object" && typeof g.id === "string");
   const klucz = ctx.nazwa + "|porzadek";
@@ -336,9 +336,9 @@ function blokPorzadku(ctx) {
   return blok(naglowek,
     po.blad ? komunikat("uwaga", po.blad + " Pokazuję dane sprzed chwili.") : null,
     pozostalosci.length
-      ? h("p", { klasa: "uwaga-naprawy", klucz: "porzadek-podsumowanie" }, ikona("uwaga"), "Pozostałości po sesjach: " + ilosc(pozostalosci.length, "grupa", "grupy", "grup") + ", " + ilosc(procesyPozostalosci, "proces", "procesy", "procesów") + ", " + (bajty(pamiecPozostalosci) || "—") + " pamięci.")
+      ? h("p", { klasa: "komunikat-uwaga-naprawy", klucz: "porzadek-podsumowanie" }, ikona("uwaga"), "Pozostałości po sesjach: " + ilosc(pozostalosci.length, "grupa", "grupy", "grup") + ", " + ilosc(procesyPozostalosci, "proces", "procesy", "procesów") + ", " + (bajty(pamiecPozostalosci) || "—") + " pamięci.")
       : pustyKomunikat("Żaden proces nie został po zakończonej sesji.", "ok"),
-    zbiorczo ? h("p", { klasa: "akcje-pasma", klucz: "porzadek-zbiorczo" }, zbiorczo) : null,
+    zbiorczo ? h("p", { klasa: "naglowek-strony-akcje-pasma", klucz: "porzadek-zbiorczo" }, zbiorczo) : null,
     filtry({
       klucz, listy, etykieta: "Rodzaj grup", szukaj: "Szukaj grupy, sesji albo projektu", wymiary: wymiaryProjektuIWaznosci(grupy),
       grupy: [
@@ -376,12 +376,12 @@ export function trescProcesy(ctx) {
     if (kategoria.id === "zombie") {
       const r = x.rodzic && typeof x.rodzic === "object" ? x.rodzic : null;
       return {
-        klucz: "zombie:" + x.pid, klasa: "problem",
+        klucz: "zombie:" + x.pid, klasa: "tabela-problem",
         komorki: {
-          proces: { tresc: [h("span", { klasa: "nazwa-wiersza" }, tekstLub(x.nazwa, "proces")), drugaLinia("PID " + x.pid, true, OPISY.stany.proces.Z)] },
+          proces: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza" }, tekstLub(x.nazwa, "proces")), drugaLinia("PID " + x.pid, true, OPISY.stany.proces.Z)] },
           rodzaj: { tresc: kat },
-          pamiec: { tresc: r ? [bajty(r.pamiec_b) || "—", h("span", { klasa: "pod-wartoscia" }, "program nadrzędny")] : null, opis: OPISY.procesy.nadrzedny },
-          grupa: r ? { tresc: [r.start !== undefined ? linkWiersza(tekstLub(r.nazwa, "proces"), adresProcesu(ctx.nazwa, r)) : r.nazwa, h("span", { klasa: "pod-wartoscia" }, "nadrzędny, PID " + r.pid)], opis: OPISY.procesy.nadrzedny } : h("span", { klasa: "brak" }, "nieznany"),
+          pamiec: { tresc: r ? [bajty(r.pamiec_b) || "—", h("span", { klasa: "tabela-pod-wartoscia" }, "program nadrzędny")] : null, opis: OPISY.procesy.nadrzedny },
+          grupa: r ? { tresc: [r.start !== undefined ? linkWiersza(tekstLub(r.nazwa, "proces"), adresProcesu(ctx.nazwa, r)) : r.nazwa, h("span", { klasa: "tabela-pod-wartoscia" }, "nadrzędny, PID " + r.pid)], opis: OPISY.procesy.nadrzedny } : h("span", { klasa: "brak" }, "nieznany"),
           od: { tresc: wiekOd(x.od), opis: x.od ? "Proces czeka na odebranie od " + dataGodzina(x.od) + "." : null },
           uzytkownik: r ? r.uzytkownik : null,
           akcja: r ? przyciskProcesu(r, ctx, true, "tabela-procesy|zombie:" + x.pid + "|akcja") : h("span", { klasa: "brak" }, "—"),
@@ -417,12 +417,12 @@ export function trescProcesy(ctx) {
         id: "tabela-procesy", rejestr: "procesy", etykieta: "Procesy wymagające uwagi", start: 10, krok: 20,
         kolumny: [
           { id: "proces", naglowek: "Proces", glowna: true }, { id: "rodzaj", naglowek: "Rodzaj", opisRef: "kolumny.procesy.rodzaj" }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2 },
-          { id: "grupa", naglowek: "Należy do", priorytet: 3, klasa: "kol-grupa" }, { id: "od", naglowek: "Od kiedy", priorytet: 3 }, { id: "uzytkownik", naglowek: "Użytkownik", priorytet: 4 },
+          { id: "grupa", naglowek: "Należy do", priorytet: 3, klasa: "tabela-kol-grupa" }, { id: "od", naglowek: "Od kiedy", priorytet: 3 }, { id: "uzytkownik", naglowek: "Użytkownik", priorytet: 4 },
           { id: "akcja", naglowek: "Działanie", akcja: true },
         ],
         wiersze, pusty: wszystkie.length ? pustyPoFiltrze(klucz, listy, "Brak takich procesów.") : [ikona("ok"), " Wszystkie procesy działają, jak powinny (" + ilosc(liczbaLub(p.liczba, 0), "proces", "procesy", "procesów") + " na serwerze)."],
       })),
-      h("p", { klasa: "akcje-pasma", klucz: "linki-procesow" },
+      h("p", { klasa: "naglowek-strony-akcje-pasma", klucz: "linki-procesow" },
         linkStrzalka("Największe procesy według pamięci", adresObszaru(ctx.nazwa, "pamiec", "procesy")),
         linkStrzalka("Najbardziej zajęte procesy", adresObszaru(ctx.nazwa, "procesor")))), blokListyProcesow(ctx)],
   };
@@ -513,7 +513,7 @@ function tabelaListyProcesow(ctx, d) {
       { id: "proces", naglowek: "Proces", glowna: true, opisRef: "zarzadzanie.kolumny.procesyLista.proces" },
       { id: "uzytkownik", naglowek: "Konto", priorytet: 2, opisRef: "zarzadzanie.kolumny.procesyLista.uzytkownik" },
       { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2, opisRef: "zarzadzanie.kolumny.procesyLista.pamiec" },
-      { id: "grupa", naglowek: "Należy do", priorytet: 3, klasa: "kol-grupa", opisRef: "zarzadzanie.kolumny.procesyLista.grupa" },
+      { id: "grupa", naglowek: "Należy do", priorytet: 3, klasa: "tabela-kol-grupa", opisRef: "zarzadzanie.kolumny.procesyLista.grupa" },
       { id: "od", naglowek: "Od kiedy", priorytet: 3, opisRef: "zarzadzanie.kolumny.procesyLista.od" },
       { id: "katalog", naglowek: "Katalog roboczy", priorytet: 4, opisRef: "zarzadzanie.kolumny.procesyLista.katalog" },
       { id: "akcja", naglowek: "Działanie", akcja: true, opisRef: "zarzadzanie.kolumny.procesyLista.proces" },
@@ -524,19 +524,19 @@ function tabelaListyProcesow(ctx, d) {
 
 function wynikListyProcesow(ctx, w) {
   const d = w.dane;
-  const ponow = h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => pobierzListeProcesow(ctx.nazwa) }, "Spróbuj ponownie");
+  const ponow = h("button", { type: "button", klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => pobierzListeProcesow(ctx.nazwa) }, "Spróbuj ponownie");
   if (!d) {
-    if (w.trwa) return h("p", { klasa: "ladowanie", rola: "status", klucz: "procesy-lista|ladowanie" }, h("span", { klasa: "kreci" }), "Pobieram listę procesów…");
+    if (w.trwa) return h("p", { klasa: "ladowanie", rola: "status", klucz: "procesy-lista|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram listę procesów…");
     if (w.blad) return komunikat("uwaga", w.blad, ponow);
-    return h("p", { klasa: "k-maly", klucz: "procesy-lista|wstep" }, "Lista nie jest jeszcze pobrana. Wpisz, czego szukasz, albo od razu kliknij „Pokaż procesy”.");
+    return h("p", { klasa: "k-maly formularz-zarzadzania-k-maly", klucz: "procesy-lista|wstep" }, "Lista nie jest jeszcze pobrana. Wpisz, czego szukasz, albo od razu kliknij „Pokaż procesy”.");
   }
   const podsumowanie = "Pokazano " + d.pokazano + " z " + ilosc(d.pasuje, "pasującego procesu", "pasujących procesów", "pasujących procesów") + " (na serwerze jest ich " + d.razem + "). Pobrano " + (dataGodzina(d.pobrano) || "przed chwilą") + ".";
   return [
     w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.", ponow) : null,
     d.ucieto ? komunikat("info", "Lista jest ucięta do " + d.pokazano + " procesów zajmujących najwięcej pamięci. Zawęż wyszukiwanie, żeby zobaczyć pozostałe.") : null,
-    w.trwa ? h("p", { klasa: "ladowanie", rola: "status", klucz: "procesy-lista|odswiezanie" }, h("span", { klasa: "kreci" }), "Odświeżam listę…") : h("p", { klasa: "k-maly", klucz: "procesy-lista|podsumowanie", "aria-live": "polite" }, podsumowanie),
+    w.trwa ? h("p", { klasa: "ladowanie", rola: "status", klucz: "procesy-lista|odswiezanie" }, h("span", { klasa: "ladowanie-kolko" }), "Odświeżam listę…") : h("p", { klasa: "k-maly formularz-zarzadzania-k-maly", klucz: "procesy-lista|podsumowanie", "aria-live": "polite" }, podsumowanie),
     h("div", { klucz: "lista|" + ID_TABELI_LISTY_PROCESOW, "data-lista": ID_TABELI_LISTY_PROCESOW }, tabelaListyProcesow(ctx, d)),
-    h("p", { klasa: "k-maly", klucz: "procesy-lista|maska" }, "Hasła, tokeny i klucze w poleceniach są zasłonięte znakami •••."),
+    h("p", { klasa: "k-maly formularz-zarzadzania-k-maly", klucz: "procesy-lista|maska" }, "Hasła, tokeny i klucze w poleceniach są zasłonięte znakami •••."),
   ];
 }
 

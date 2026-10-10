@@ -1,0 +1,5 @@
+@layer aplikacja {
+  .kontenery-montowania { display: grid; gap: var(--odstep-3); }
+  .kontenery-montowanie { display: grid; justify-items: start; gap: var(--odstep-2); min-width: 0; padding: var(--odstep-3) var(--odstep-4); background: var(--powierzchnia-2); border-radius: var(--promien-faktow); }
+  .kontenery-montowanie-opis { margin: 0; overflow-wrap: anywhere; }
+}

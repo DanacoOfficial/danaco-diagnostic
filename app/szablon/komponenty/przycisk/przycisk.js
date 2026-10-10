@@ -1,7 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { pobierz, tekstLub } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
-import { powiadom } from "../powiadomienia/powiadomienia.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
 
 /* ---------- Naprawy: blokada, przyciski ---------- */
 export function powodBlokadyNapraw(nazwa) {
@@ -50,6 +50,6 @@ function etykietaBlokady(p) {
 
 export function blokadaWKomorce(p, klucz) {
   const powod = tekstLub(p && p.blokada, "Tego procesu nie można zakończyć z tej strony.");
-  return h("span", { klasa: "blokada", klucz, opis: "Niedostępne: " + powod },
+  return h("span", { klasa: "przycisk-blokada", klucz, opis: "Niedostępne: " + powod },
     ikona("blokada"), h("span", null, etykietaBlokady(p)), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
 }

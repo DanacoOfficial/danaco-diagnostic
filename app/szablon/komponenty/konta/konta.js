@@ -118,21 +118,21 @@ function wierszeKont(ctx, konta, grupyWrazliwe) {
     const nieusuwalne = tekstLub(k.powod_nieusuwalnosci, null);
     const akcja = lokalnieChronione
       ? blokadaWKomorceZarzadzania("konta|" + k.nazwa + "|ochrona", "Chronione", lokalnieChronione)
-      : h("span", { klasa: "bezp-przyciski", klucz: "konta|" + k.nazwa + "|przyciski" },
+      : h("span", { klasa: "formularz-zarzadzania-przyciski", klucz: "konta|" + k.nazwa + "|przyciski" },
         k.zablokowane ? przyciskKonta(ctx, k, "odblokuj-konto", "Odblokuj", "odblokujKonto") : przyciskKonta(ctx, k, "zablokuj-konto", "Zablokuj", "zablokujKonto"),
         przyciskWyboruKontaHasla(ctx, k),
         nieusuwalne ? blokadaWKomorceZarzadzania("konta|" + k.nazwa + "|usun-ochrona", "Nie do usunięcia", nieusuwalne) : przyciskUsunieciaKonta(ctx, k));
     return {
-      klucz: k.nazwa, klasa: k.zablokowane ? "problem" : null,
+      klucz: k.nazwa, klasa: k.zablokowane ? "tabela-problem" : null,
       komorki: {
-        konto: { tresc: [h("span", { klasa: "nazwa-wiersza mono" }, k.nazwa), drugaLinia("UID " + k.uid + " · grupa główna " + tekstLub(k.grupa_glowna, "—"), false, "Numer konta i jego grupa główna."),
+        konto: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza mono tabela-mono" }, k.nazwa), drugaLinia("UID " + k.uid + " · grupa główna " + tekstLub(k.grupa_glowna, "—"), false, "Numer konta i jego grupa główna."),
           sciezkaPoprawna(k.dom) ? elementSciezki(ctx.nazwa, k.dom, { zwarty: true, etykieta: "katalog domowy konta " + k.nazwa, klucz: "konta" }) : null] },
         stan: { tresc: [
           k.zablokowane ? plakietka("uwaga", "Zablokowane", "Konto ma datę wygaśnięcia w przeszłości, więc nie może się zalogować.") : plakietka("ok", "Aktywne", "Konto może się zalogować."),
           drugaLinia(k.powloka_logowania ? k.powloka : "Bez logowania", true, k.powloka_logowania ? "Powłoka konta." : "Powłoka konta nie pozwala na logowanie."),
         ] },
         grupy: { tresc: tablica(k.grupy).length
-          ? h("span", { klasa: "grupy-konta" }, tablica(k.grupy).map((g) => h("span", { klasa: ["grupa-konta", grupyWrazliwe.has(g) && "wrazliwa"], klucz: "konta|" + k.nazwa + "|g|" + g, opis: grupyWrazliwe.has(g) ? "Grupa o szerokich uprawnieniach." : null }, g)))
+          ? h("span", { klasa: "konta-grupy" }, tablica(k.grupy).map((g) => h("span", { klasa: ["konta-grupa", grupyWrazliwe.has(g) && "konta-grupa-wrazliwa"], klucz: "konta|" + k.nazwa + "|g|" + g, opis: grupyWrazliwe.has(g) ? "Grupa o szerokich uprawnieniach." : null }, g)))
           : "—" },
         logowanie: k.ostatnie_logowanie
           ? { tresc: [dataGodzina(k.ostatnie_logowanie), drugaLinia(tekstLub(k.ostatnie_logowanie_zrodlo, null), true)] }

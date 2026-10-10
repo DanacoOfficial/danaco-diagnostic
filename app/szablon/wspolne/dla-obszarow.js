@@ -36,12 +36,12 @@ export const ETYKIETY_RODZAJU_GRUPY = {
 
 export function ryzykoPlakietka(poziom, tekst) {
   const p = ETYKIETY_RYZYKA[poziom] ? poziom : "srednie";
-  return h("span", { klasa: ["ryzyko", "ryzyko-" + p], opis: OPISY.ryzyko[p] }, ikona(IKONY_RYZYKA[p]), tekst || "Ryzyko " + ETYKIETY_RYZYKA[p]);
+  return h("span", { klasa: ["okno-naprawy-ryzyko", "okno-naprawy-ryzyko-" + p], opis: OPISY.ryzyko[p] }, ikona(IKONY_RYZYKA[p]), tekst || "Ryzyko " + ETYKIETY_RYZYKA[p]);
 }
 
 export function notatkaNapraw(ctx) {
   if (!ctx.blokada) return null;
-  return h("p", { klasa: "uwaga-naprawy", klucz: "notatka-napraw" }, ikona("blokada"), "Przyciski napraw są wyłączone: " + ctx.blokada);
+  return h("p", { klasa: "komunikat-uwaga-naprawy", klucz: "notatka-napraw" }, ikona("blokada"), "Przyciski napraw są wyłączone: " + ctx.blokada);
 }
 
 export function plakietkaObszaru(o) {

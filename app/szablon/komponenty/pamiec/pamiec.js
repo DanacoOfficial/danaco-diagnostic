@@ -60,15 +60,15 @@ function pasekPamieci(m) {
   const razem = liczbaLub(m.razem_b, 0);
   const udzial = (v) => (razem > 0 && Number.isFinite(v) ? zakres((v / razem) * 100, 0, 100) : 0);
   return h("div", { klasa: "blok", klucz: "pasek-pamieci" },
-    h("span", { klasa: "pasek-pamieci", rola: "img", etykieta: "Podział pamięci: programy " + (bajty(m.uzyte_b) || "brak danych") + ", podręczna " + (bajty(m.podreczna_b) || "brak danych") + ", wolna " + (bajty(m.wolne_b) || "brak danych") },
+    h("span", { klasa: "pamiec-pasek", rola: "img", etykieta: "Podział pamięci: programy " + (bajty(m.uzyte_b) || "brak danych") + ", podręczna " + (bajty(m.podreczna_b) || "brak danych") + ", wolna " + (bajty(m.wolne_b) || "brak danych") },
       s("svg", { viewBox: "0 0 100 10", preserveAspectRatio: "none", "aria-hidden": "true", focusable: "false" },
-        s("rect", { class: "tor", x: 0, y: 0, width: 100, height: 10 }),
-        s("rect", { class: "seg-programy", x: 0, y: 0, width: udzial(m.uzyte_b).toFixed(2), height: 10 }),
-        s("rect", { class: "seg-podreczna", x: udzial(m.uzyte_b).toFixed(2), y: 0, width: udzial(m.podreczna_b).toFixed(2), height: 10 }))),
-    h("div", { klasa: "legenda", "data-przegladanie": "", klucz: "legenda-pamieci" },
-      h("span", { opis: OPISY.zasoby.ramProgramy, klucz: "l1" }, h("i", { klasa: "probka-programy" }), "Programy " + (bajty(m.uzyte_b) || "—")),
-      h("span", { opis: OPISY.zasoby.ramPodreczna, klucz: "l2" }, h("i", { klasa: "probka-podreczna" }), "Podręczna " + (bajty(m.podreczna_b) || "—")),
-      h("span", { opis: OPISY.zasoby.ramWolna, klucz: "l3" }, h("i", { klasa: "probka-wolna" }), "Wolna " + (bajty(m.wolne_b) || "—"))),
+        s("rect", { class: "miernik-tor pamiec-tor", x: 0, y: 0, width: 100, height: 10 }),
+        s("rect", { class: "pamiec-seg-programy", x: 0, y: 0, width: udzial(m.uzyte_b).toFixed(2), height: 10 }),
+        s("rect", { class: "pamiec-seg-podreczna", x: udzial(m.uzyte_b).toFixed(2), y: 0, width: udzial(m.podreczna_b).toFixed(2), height: 10 }))),
+    h("div", { klasa: "pamiec-legenda", "data-przegladanie": "", klucz: "legenda-pamieci" },
+      h("span", { opis: OPISY.zasoby.ramProgramy, klucz: "l1" }, h("i", { klasa: "pamiec-probka-programy" }), "Programy " + (bajty(m.uzyte_b) || "—")),
+      h("span", { opis: OPISY.zasoby.ramPodreczna, klucz: "l2" }, h("i", { klasa: "pamiec-probka-podreczna" }), "Podręczna " + (bajty(m.podreczna_b) || "—")),
+      h("span", { opis: OPISY.zasoby.ramWolna, klucz: "l3" }, h("i", { klasa: "pamiec-probka-wolna" }), "Wolna " + (bajty(m.wolne_b) || "—"))),
     h("p", { klasa: "blok-opis" }, (ZDANIA_PAMIECI[ocenaPamieci(m) || "ok"]) + " " + zdanieSwapu(m)));
 }
 
@@ -96,7 +96,7 @@ export function trescPamiec(ctx, podwidok) {
     { etykieta: "Programy zamknięte z braku pamięci", wartosc: liczba(m.oom_od_rozruchu, 0), kontekst: "od uruchomienia serwera", opis: OPISY.zasoby.oom },
   ];
   const przelacznik = h("nav", { klasa: "obszary-przelacznik-serwera", "aria-label": "Widok pamięci", klucz: "podwidoki" }, PODWIDOKI_PAMIECI.map((p) => h("a", {
-    klasa: "pigulka-link", href: adresObszaru(ctx.nazwa, "pamiec", p), "aria-current": p === podwidok ? "page" : null, klucz: "podwidok|" + p,
+    klasa: "obszary-pigulka", href: adresObszaru(ctx.nazwa, "pamiec", p), "aria-current": p === podwidok ? "page" : null, klucz: "podwidok|" + p,
   }, PODWIDOKI_PAMIECI_NAZWY[p])));
   let lista;
   if (podwidok === "procesy" || podwidok === "swap") {
@@ -112,7 +112,7 @@ export function trescPamiec(ctx, podwidok) {
           ? [{ id: "proces", naglowek: "Proces", glowna: true }, { id: "swap", naglowek: "Na dysku (swap)", liczba: true, opisRef: "kolumny.procesy.swap" }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2 }]
           : [{ id: "proces", naglowek: "Proces", glowna: true }, { id: "pamiec", naglowek: "Pamięć", liczba: true }])
           .concat([
-            { id: "cpu", naglowek: "CPU", liczba: true, priorytet: 3 }, { id: "grupa", naglowek: "Należy do", priorytet: 2, klasa: "kol-grupa" }, { id: "rola", naglowek: "Rola", priorytet: 2 },
+            { id: "cpu", naglowek: "CPU", liczba: true, priorytet: 3 }, { id: "grupa", naglowek: "Należy do", priorytet: 2, klasa: "tabela-kol-grupa" }, { id: "rola", naglowek: "Rola", priorytet: 2 },
             { id: "od", naglowek: "Działa od", priorytet: 4 }, { id: "uzytkownik", naglowek: "Użytkownik", priorytet: 4 }, { id: "akcja", naglowek: "Działanie", akcja: true },
           ]),
         wiersze: procesy.map((p) => wierszProcesu(p, ctx, idTab, { swap: swapowe })), pusty: "Brak danych o procesach.",
@@ -121,12 +121,12 @@ export function trescPamiec(ctx, podwidok) {
     const grupy = grupyPamieci(st);
     const maks = grupy.length ? liczbaLub(grupy[0].pamiec_b, 1) || 1 : 1;
     const wiersze = grupy.map((g) => ({
-      klucz: g.rodzaj + ":" + g.nazwa, klasa: g.uwaga ? "problem" : null,
+      klucz: g.rodzaj + ":" + g.nazwa, klasa: g.uwaga ? "tabela-problem" : null,
       komorki: {
         nazwa: { tresc: [linkWiersza(tekstLub(g.nazwa, "grupa"), adresGrupy(ctx.nazwa, g)), drugaLinia(etykietaGrupy(g.nazwa) !== g.nazwa ? etykietaGrupy(g.nazwa) : null)] },
         rodzaj: { tresc: ETYKIETY_RODZAJU_GRUPY[g.rodzaj] || String(g.rodzaj), opis: OPISY.stany.rodzajGrupy[g.rodzaj] || OPISY.stany.rodzajGrupy.inne },
-        pamiec: { klasa: "komorka-miernik", tresc: [
-          bajty(g.pamiec_b) || "—", razem > 0 && Number.isFinite(g.pamiec_b) ? h("span", { klasa: "pod-wartoscia" }, procent((g.pamiec_b / razem) * 100) + " pamięci") : null,
+        pamiec: { klasa: "tabela-komorka-miernik", tresc: [
+          bajty(g.pamiec_b) || "—", razem > 0 && Number.isFinite(g.pamiec_b) ? h("span", { klasa: "tabela-pod-wartoscia" }, procent((g.pamiec_b / razem) * 100) + " pamięci") : null,
           miernik({ wartosc: liczbaLub(g.pamiec_b, 0), maks, poziom: "info", etykieta: "Udział grupy " + g.nazwa + " w pamięci" })] },
         swap: Number(g.swap_b) > 0 ? bajty(g.swap_b) : h("span", { klasa: "brak" }, "0"),
         procesy: liczba(g.procesy, 0),
@@ -137,7 +137,7 @@ export function trescPamiec(ctx, podwidok) {
       h("div", { klucz: "lista|tabela-grupy", "data-lista": "tabela-grupy" }, tabelaStopniowa({
         id: "tabela-grupy", rejestr: "grupy", etykieta: "Grupy programów zajmujące pamięć", start: 10, krok: 20,
         kolumny: [
-          { id: "nazwa", naglowek: "Nazwa", glowna: true }, { id: "pamiec", naglowek: "Pamięć", liczba: true, klasa: "komorka-miernik" },
+          { id: "nazwa", naglowek: "Nazwa", glowna: true }, { id: "pamiec", naglowek: "Pamięć", liczba: true, klasa: "tabela-komorka-miernik" },
           { id: "rodzaj", naglowek: "Rodzaj", priorytet: 2 }, { id: "uwaga", naglowek: "Ocena", priorytet: 2 },
           { id: "swap", naglowek: "Na dysku (swap)", liczba: true, priorytet: 2 }, { id: "procesy", naglowek: "Procesy", liczba: true, priorytet: 3 },
         ],

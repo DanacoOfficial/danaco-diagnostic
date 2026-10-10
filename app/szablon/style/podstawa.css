@@ -1,0 +1,76 @@
+@layer aplikacja {
+  @font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 200 800; font-display: swap;
+    src: url("zasob:plus-jakarta-sans-variable-latin-ext.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 200 800; font-display: swap;
+    src: url("zasob:plus-jakarta-sans-variable-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Manrope"; font-style: normal; font-weight: 200 800; font-display: swap;
+    src: url("zasob:manrope-variable-latin-ext.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Manrope"; font-style: normal; font-weight: 200 800; font-display: swap;
+    src: url("zasob:manrope-variable-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 100 1000; font-display: swap;
+    src: url("zasob:dm-sans-variable-latin-ext.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 100 1000; font-display: swap;
+    src: url("zasob:dm-sans-variable-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  /* Plus Jakarta Sans — Copyright 2020 The Plus Jakarta Sans Project Authors; Manrope — Copyright 2018 The Manrope Project Authors;
+     DM Sans — Copyright 2014 The DM Sans Project Authors. SIL Open Font License 1.1 (pliki licencji w app/szablon/zasoby). */
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: calc(var(--wysokosc-gory) + 24px); }
+  body {
+    margin: 0; background: var(--tlo); color: var(--tekst);
+    font: 400 1rem/1.6 var(--kroj-tresci); font-variant-numeric: tabular-nums; overflow-wrap: break-word;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4, p, dl, dd, figure { margin: 0; }
+  ul, ol { margin: 0; padding: 0; list-style: none; }
+  input { font: inherit; color: inherit; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  svg { display: block; }
+  img { display: block; max-width: 100%; }
+  a { color: var(--niebieski-tekst); text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--fokus); outline-offset: 3px; }
+  td:focus-visible, th:focus-visible { outline-offset: -3px; }
+  [tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
+  .tylko-czytnik {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+  .symbole { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .ikona { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .mono { font-family: var(--kroj-mono); font-size: 0.8125rem; font-variant-numeric: normal; }
+  .przyciszone { color: var(--tekst-2); }
+  .brak { color: var(--tekst-3); }
+  /* Role typograficzne */
+  .k-tytul-strony { font: 300 clamp(2rem, 1.35rem + 2.4vw, 3.25rem)/1.08 var(--kroj-naglowka); letter-spacing: -0.025em; color: var(--tekst-silny); }
+  .k-tytul-strony.dlugi { font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); line-height: 1.2; letter-spacing: -0.015em; }
+  .k-h2 { font: 400 clamp(1.5rem, 1.2rem + 1vw, 2rem)/1.15 var(--kroj-naglowka); letter-spacing: -0.015em; color: var(--naglowek); }
+  .k-tytul-karty { font: 500 1.25rem/1.25 var(--kroj-naglowka); letter-spacing: -0.01em; word-spacing: 0.12em; color: var(--naglowek); }
+  .k-h3 { font: 600 1.0625rem/1.3 var(--kroj-naglowka); color: var(--naglowek); }
+  .k-liczba { font: 300 clamp(2rem, 1.5rem + 1.6vw, 2.75rem)/1 var(--kroj-naglowka); letter-spacing: -0.02em; color: var(--tekst-silny); font-variant-numeric: tabular-nums; }
+  .k-lead { font: 400 clamp(1.0625rem, 1rem + 0.3vw, 1.25rem)/1.55 var(--kroj-tresci); color: var(--tekst-2); max-width: 64ch; }
+  .k-maly { font-size: 0.8125rem; line-height: 1.45; color: var(--tekst-2); }
+  .k-kicker {
+    display: flex; align-items: center; gap: 14px; font: 600 0.75rem/1.4 var(--kroj-etykiety); letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--zloto);
+  }
+  .k-kicker::after { content: ""; width: 40px; height: 1px; background: var(--zloto-linia); opacity: 0.7; flex: none; }
+  .k-etykieta { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-2); }
+  .szewron { width: 28px; height: 28px; flex: none; color: var(--blue-700); stroke-width: 1.4; transition: transform var(--czas-zwykly) var(--ruch-sprezyna), color var(--czas-krotki); }
+  [data-dopasowanie="karty"] { overflow-x: visible; }
+  .tekst-ok { color: var(--ok); }
+  .tekst-uwaga { color: var(--uwaga); }
+  .tekst-krytyczne { color: var(--krytyczne); }
+  .tekst-info { color: var(--info); }
+  .tekst-neutralna { color: var(--neutralne); }
+}
+
+/* Reguły poza warstwą wygrywają z każdą regułą w warstwie `aplikacja` bez względu na specyficzność, więc nie potrzebują !important. */
+[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms; animation-iteration-count: 1; transition-duration: 0.01ms; scroll-behavior: auto; }
+}

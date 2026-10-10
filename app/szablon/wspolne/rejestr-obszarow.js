@@ -12,7 +12,7 @@ import { ocenaObszaruKopie, trescKopie } from "../komponenty/kopie/kopie.js";
 import { ocenaObszaruDostep, trescDostep } from "../komponenty/dostep/dostep.js";
 import { ocenaObszaruZadania, trescZadania } from "../komponenty/zadania/zadania.js";
 import { ocenaObszaruAktualizacje, trescAktualizacje } from "../komponenty/aktualizacje/aktualizacje.js";
-import { ocenaObszaruTrend, trescTrend } from "../komponenty/wykresy/wykresy.js";
+import { ocenaObszaruTrend, trescTrend } from "../komponenty/wykres/wykres.js";
 import { ocenaObszaruAlarmy, trescAlarmy } from "../komponenty/alarmy/alarmy.js";
 import { ocenaObszaruNaprawy, trescNaprawy } from "../komponenty/historia-napraw/historia-napraw.js";
 import { ocenaObszaruKonta, trescKonta } from "../komponenty/konta/konta.js";

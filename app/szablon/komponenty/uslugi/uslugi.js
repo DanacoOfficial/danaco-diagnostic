@@ -46,7 +46,7 @@ export function plakietkaWaznosci(w) {
 
 export function komorkaProjektu(idProjektu) {
   const nazwa = nazwaProjektu(idProjektu);
-  return nazwa ? h("span", { klasa: "pigulka-roli", opis: "Projekt: " + nazwa + "." }, nazwa) : h("span", { klasa: "brak" }, "—");
+  return nazwa ? h("span", { klasa: "plakietka-rola", opis: "Projekt: " + nazwa + "." }, nazwa) : h("span", { klasa: "brak" }, "—");
 }
 
 /* Przyciski filtra „projekt” i „ważność” z liczbą pozycji; pozycja bez projektu albo oceny ma wartość „brak”. */
@@ -159,11 +159,11 @@ export function przyciskDzialaniaUslugi(u, akcja, ctx, opcje) {
 
 function przyciskiUslugiNaLiscie(u, ctx) {
   const akcje = DZIALANIA_USLUG_NA_LISCIE.filter((a) => akcjeUslugi(u).includes(a));
-  if (akcje.length) return h("span", { klasa: "grupa-akcji", klucz: "uslugi|" + u.jednostka + "|grupa" }, akcje.map((a, i) => przyciskDzialaniaUslugi(u, a, ctx, { dodatkowy: i > 0 })));
+  if (akcje.length) return h("span", { klasa: "przycisk-grupa", klucz: "uslugi|" + u.jednostka + "|grupa" }, akcje.map((a, i) => przyciskDzialaniaUslugi(u, a, ctx, { dodatkowy: i > 0 })));
   const blokady = blokadyUslugi(u);
   const powod = blokady["restart-uslugi"] || blokady["zatrzymaj-usluge"] || blokady["uruchom-usluge"];
   if (!powod) return h("span", { klasa: "przyciszone", klucz: "uslugi|" + u.jednostka + "|brak" }, "—");
-  return h("span", { klasa: "blokada", klucz: "uslugi|" + u.jednostka + "|blokada", opis: powod }, ikona("blokada"), h("span", null, u.zamaskowana ? "Zamaskowana" : "Chroniona"), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
+  return h("span", { klasa: "przycisk-blokada", klucz: "uslugi|" + u.jednostka + "|blokada", opis: powod }, ikona("blokada"), h("span", null, u.zamaskowana ? "Zamaskowana" : "Chroniona"), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
 }
 
 export function ocenaObszaruUslugi(ctx) {
@@ -207,7 +207,7 @@ export function trescUslugi(ctx) {
     const m = STANY_USLUG[u.stan] || ["neutralna", String(u.stan)];
     const problem = !u.dodatkowa && problemUslugi(u);
     return {
-      klucz: u.jednostka, klasa: u.stan === "awaria" && !u.dodatkowa ? "blad" : (problem ? "problem" : null),
+      klucz: u.jednostka, klasa: u.stan === "awaria" && !u.dodatkowa ? "tabela-blad" : (problem ? "tabela-problem" : null),
       komorki: {
         jednostka: { tresc: [linkWiersza(u.jednostka, adresUslugi(ctx.nazwa, u.jednostka)), drugaLinia(tekstLub(u.opis_prosty || u.opis, null))] },
         projekt: { tresc: komorkaProjektu(u.projekt) },
@@ -291,7 +291,7 @@ function blokUslugNiewczytanych(ctx, widoczne, klucz, listy) {
         jednostka: { tresc: [linkWiersza(u.jednostka, adresUslugi(ctx.nazwa, u.jednostka)), drugaLinia(tekstLub(u.opis_prosty || u.opis, null))] },
         start: { tresc: plakietka(wlaczona ? "info" : "neutralna", wlaczona ? "Włączona" : "Wyłączona", wlaczona ? "Usługa jest włączona przy starcie, ale nic jej dotąd nie uruchomiło." : "Usługa nie uruchamia się razem z serwerem.") },
         projekt: { tresc: komorkaProjektu(u.projekt) },
-        akcja: akcje.length ? h("span", { klasa: "grupa-akcji", klucz: "niewczytana|" + u.jednostka + "|grupa" }, akcje.map((a, i) => przyciskDzialaniaUslugi(u, a, ctx, { dodatkowy: i > 0 })))
+        akcja: akcje.length ? h("span", { klasa: "przycisk-grupa", klucz: "niewczytana|" + u.jednostka + "|grupa" }, akcje.map((a, i) => przyciskDzialaniaUslugi(u, a, ctx, { dodatkowy: i > 0 })))
           : h("span", { klasa: "przyciszone", klucz: "niewczytana|" + u.jednostka + "|brak" }, "—"),
       },
     };
@@ -350,7 +350,7 @@ function pobierzDziennikUslugi(serwer, jednostka) {
 function wierszDziennikaUslugi(x, i) {
   const znacznik = x.poziom === "blad" ? "[błąd] " : (x.poziom === "uwaga" ? "[uwaga] " : "");
   return h("span", {
-    klasa: ["wiersz-dziennika", x.poziom === "blad" && "tekst-krytyczne", x.poziom === "uwaga" && "tekst-uwaga"], klucz: "usluga|wiersz|" + i,
+    klasa: ["dziennik-zadania-wiersz", x.poziom === "blad" && "tekst-krytyczne", x.poziom === "uwaga" && "tekst-uwaga"], klucz: "usluga|wiersz|" + i,
   }, (dataGodzina(x.czas) || "—") + "  " + znacznik + tekstLub(x.tekst, ""));
 }
 
@@ -364,18 +364,18 @@ export function sekcjaDziennikaUslugi(ctx, u) {
       h("pre", { klasa: "blok-polecenia", klucz: "usluga|dziennik|polecenie" }, "journalctl -u " + u.jednostka + " -n 100")];
   } else if (!w.dane) {
     tresc = w.blad
-      ? komunikat("uwaga", w.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "usluga|dziennik|ponow", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => pobierzDziennikUslugi(ctx.nazwa, u.jednostka) }, "Spróbuj ponownie"))
-      : h("p", { klasa: "ladowanie", rola: "status", klucz: "usluga|dziennik|ladowanie" }, h("span", { klasa: "kreci" }), "Pobieram dziennik usługi…");
+      ? komunikat("uwaga", w.blad, h("button", { type: "button", klasa: "przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "usluga|dziennik|ponow", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => pobierzDziennikUslugi(ctx.nazwa, u.jednostka) }, "Spróbuj ponownie"))
+      : h("p", { klasa: "ladowanie", rola: "status", klucz: "usluga|dziennik|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram dziennik usługi…");
   } else if (!wpisy.length) {
     tresc = [w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.") : null,
       pustyKomunikat("Usługa nie zapisała żadnego wpisu w dzienniku (" + nazwaPrzedzialu + ").", "info")];
   } else {
     tresc = [
       w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.") : null,
-      h("p", { klasa: "k-maly", klucz: "usluga|dziennik|opis", rola: "status" }, (w.dane.jest_wiecej ? "Najnowsze " + wpisy.length + " wpisów" : ilosc(wpisy.length, "wpis", "wpisy", "wpisów")) +
+      h("p", { klasa: "k-maly formularz-zarzadzania-k-maly", klucz: "usluga|dziennik|opis", rola: "status" }, (w.dane.jest_wiecej ? "Najnowsze " + wpisy.length + " wpisów" : ilosc(wpisy.length, "wpis", "wpisy", "wpisów")) +
         " (" + nazwaPrzedzialu + "), od najnowszego. Pobrano " + (godzina(w.dane.pobrano, true) || "przed chwilą") + "."),
       h("pre", { klasa: "blok-polecenia dziennik-zadania", tabindex: "0", rola: "region", "aria-label": "Wpisy dziennika usługi " + u.jednostka, klucz: "usluga|dziennik|wiersze" }, wpisy.map(wierszDziennikaUslugi)),
-      h("p", { klasa: "k-maly", klucz: "usluga|dziennik|maskowanie" }, "Hasła i klucze w wierszach dziennika są zasłonięte znakami •••."),
+      h("p", { klasa: "k-maly formularz-zarzadzania-k-maly", klucz: "usluga|dziennik|maskowanie" }, "Hasła i klucze w wierszach dziennika są zasłonięte znakami •••."),
     ];
   }
   return sekcjaSzczegolow("dziennik-uslugi", "Dziennik usługi",
@@ -385,7 +385,7 @@ export function sekcjaDziennikaUslugi(ctx, u) {
     },
     poleWyboru({ klucz: "przedzial-dziennika-uslugi", etykieta: "Przedział czasu", wartosc: f.przedzial, opis: OPISY_DZIENNIKA_USLUGI.przedzial, opcje: PRZEDZIALY_DZIENNIKA_USLUGI, zmiana: (v) => { f.przedzial = v; } }),
     poleWyboru({ klucz: "poziom-dziennika-uslugi", etykieta: "Poziom", wartosc: f.poziom, opis: OPISY.zarzadzanie.pola.poziomDziennika, opcje: POZIOMY_DZIENNIKA.map(([v, t]) => [String(v), t]), zmiana: (v) => { f.poziom = v; } }),
-    h("button", { type: "submit", klasa: "przycisk przycisk-obrys", klucz: "usluga|dziennik|odswiez", "aria-disabled": w.trwa ? "true" : null, opis: OPISY_DZIENNIKA_USLUGI.odswiez }, w.trwa ? "Pobieram…" : "Odśwież dziennik")) : null,
+    h("button", { type: "submit", klasa: "przycisk formularz-zarzadzania-przycisk przycisk-obrys", klucz: "usluga|dziennik|odswiez", "aria-disabled": w.trwa ? "true" : null, opis: OPISY_DZIENNIKA_USLUGI.odswiez }, w.trwa ? "Pobieram…" : "Odśwież dziennik")) : null,
     tresc,
     h("p", { klucz: "usluga|dziennik|pelny" }, linkStrzalka("Pełny dziennik z filtrami i starszymi wpisami w zakładce Dzienniki", adresDziennikow(ctx.nazwa, u.jednostka))));
 }

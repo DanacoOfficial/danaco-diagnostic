@@ -4,7 +4,7 @@ import { tabela } from "../tabela/tabela.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { blok } from "../blok/blok.js";
-import { powiadom } from "../powiadomienia/powiadomienia.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { jednostkaDziennikaZAdresu, uslugi, zapamietajJednostkeDziennika, zrodloWpisuDziennika } from "../uslugi/uslugi.js";
 import {
   formularzZarzadzania,
@@ -93,7 +93,7 @@ ODCZYTY_PIERWSZE.dzienniki = (serwer) => pobierzDziennikSystemowy(serwer, 1, nul
 function formularzDziennika(ctx, f, w) {
   const uslugiSerwera = uslugi(ctx.st).map((u) => u.jednostka).sort();
   return h("form", {
-    klasa: "formularz-zarzadzania formularz-dziennika", novalidate: true, autocomplete: "off", klucz: "dziennik|formularz",
+    klasa: "formularz-zarzadzania dzienniki-formularz", novalidate: true, autocomplete: "off", klucz: "dziennik|formularz",
     onsubmit: (e) => {
       e.preventDefault();
       const powod = powodBledowFormularzaDziennika(f);
@@ -107,19 +107,19 @@ function formularzDziennika(ctx, f, w) {
   f.przedzial === "dowolny" ? poleTekstowe({ klucz: "do-dziennika", etykieta: "Do (puste: teraz)", typ: "datetime-local", wartosc: f.do, opis: OPISY.zarzadzanie.pola.doDziennika, zmiana: (v) => { f.do = v; } }) : null,
   poleWyboru({ klucz: "poziom-dziennika", etykieta: "Poziom", wartosc: f.poziom, opis: OPISY.zarzadzanie.pola.poziomDziennika, opcje: POZIOMY_DZIENNIKA.map(([v, t]) => [String(v), t]), zmiana: (v) => { f.poziom = v; } }),
   poleTekstowe({ klucz: "szukaj-dziennika", etykieta: "Szukany tekst", wartosc: f.szukaj, maks: 100, opis: OPISY.zarzadzanie.pola.szukajDziennika, zmiana: (v) => { f.szukaj = v; } }),
-  h("button", { type: "submit", klasa: "przycisk przycisk-obrys", klucz: "dziennik|pokaz", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.pokazDziennik }, w.trwa ? "Pobieram…" : "Pokaż dziennik"));
+  h("button", { type: "submit", klasa: "przycisk formularz-zarzadzania-przycisk przycisk-obrys", klucz: "dziennik|pokaz", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.pokazDziennik }, w.trwa ? "Pobieram…" : "Pokaż dziennik"));
 }
 
 function wierszeDziennika(wpisy, ctx) {
   return wpisy.map((x, i) => {
     const m = POZIOMY_WPISU_DZIENNIKA[x.poziom] || POZIOMY_WPISU_DZIENNIKA.info;
     return {
-      klucz: String(x.czas) + "|" + i, klasa: x.poziom === "blad" ? "blad" : (x.poziom === "uwaga" ? "problem" : null),
+      klucz: String(x.czas) + "|" + i, klasa: x.poziom === "blad" ? "tabela-blad" : (x.poziom === "uwaga" ? "tabela-problem" : null),
       komorki: {
         czas: { tresc: dataGodzina(x.czas) || "—", opis: x.czas ? "Czas wpisu: " + x.czas + " (UTC)." : null },
         poziom: { tresc: plakietka(m[0], m[1], "Priorytet dziennika: " + x.priorytet + "."), opis: "Priorytet dziennika: " + x.priorytet + " (0 awaria, 7 odpluskwianie)." },
         zrodlo: { tresc: zrodloWpisuDziennika(ctx.nazwa, ctx.st, x), opis: x.pid ? "Numer procesu: " + x.pid + "." : null },
-        tresc: { tresc: h("span", { klasa: "tresc-dziennika" }, tekstLub(x.tekst, "—")) },
+        tresc: { tresc: h("span", { klasa: "dzienniki-tresc" }, tekstLub(x.tekst, "—")) },
       },
     };
   });
@@ -128,11 +128,11 @@ function wierszeDziennika(wpisy, ctx) {
 function stronicowanieDziennika(ctx, d, w) {
   const strona = d.strona || 1;
   const przejdz = (nowa) => { if (!w.trwa) pobierzDziennikSystemowy(ctx.nazwa, nowa, d.kotwica); };
-  return h("div", { klasa: "stronicowanie-dziennika", klucz: "dziennik|strony" },
-    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "dziennik|nowsze", "aria-disabled": strona <= 1 || w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.nowszeWpisy, onclick: () => { if (strona > 1) przejdz(strona - 1); } }, "Nowsze"),
-    h("span", { klasa: "stan-listy", klucz: "dziennik|numer", "aria-live": "polite" }, "Strona " + strona),
-    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "dziennik|starsze", "aria-disabled": !d.jest_wiecej || w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.starszeWpisy, onclick: () => { if (d.jest_wiecej) przejdz(strona + 1); } }, "Starsze"),
-    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "dziennik|odswiez", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezDziennik, onclick: () => { if (!w.trwa) pobierzDziennikSystemowy(ctx.nazwa, 1, null); } }, "Odśwież"));
+  return h("div", { klasa: "dzienniki-stronicowanie", klucz: "dziennik|strony" },
+    h("button", { type: "button", klasa: "przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "dziennik|nowsze", "aria-disabled": strona <= 1 || w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.nowszeWpisy, onclick: () => { if (strona > 1) przejdz(strona - 1); } }, "Nowsze"),
+    h("span", { klasa: "lista-stopniowa-stan", klucz: "dziennik|numer", "aria-live": "polite" }, "Strona " + strona),
+    h("button", { type: "button", klasa: "przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "dziennik|starsze", "aria-disabled": !d.jest_wiecej || w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.starszeWpisy, onclick: () => { if (d.jest_wiecej) przejdz(strona + 1); } }, "Starsze"),
+    h("button", { type: "button", klasa: "przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", klucz: "dziennik|odswiez", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezDziennik, onclick: () => { if (!w.trwa) pobierzDziennikSystemowy(ctx.nazwa, 1, null); } }, "Odśwież"));
 }
 
 export function ocenaObszaruDzienniki() {

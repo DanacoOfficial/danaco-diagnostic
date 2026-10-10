@@ -59,7 +59,7 @@ export function wstepZarzadzania(ctx, odczyt, teksty) {
   if (app.tryb !== "na-zywo") return { w, wstep: pustyKomunikat(teksty.bezPolaczenia, "info") };
   if (!w.dane) {
     const ponow = h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => { if (teksty.ponow) teksty.ponow(); else pobierzObszarZarzadzania(app.trasa, true); odswiezWidok(); } }, "Spróbuj ponownie");
-    return { w, wstep: w.blad ? komunikat("uwaga", w.blad, ponow) : h("p", { klasa: "ladowanie", rola: "status", klucz: "zarz|ladowanie|" + odczyt }, h("span", { klasa: "kreci" }), teksty.ladowanie) };
+    return { w, wstep: w.blad ? komunikat("uwaga", w.blad, ponow) : h("p", { klasa: "ladowanie", rola: "status", klucz: "zarz|ladowanie|" + odczyt }, h("span", { klasa: "ladowanie-kolko" }), teksty.ladowanie) };
   }
   return { w, wstep: w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.") : null };
 }
@@ -77,7 +77,7 @@ export function poleTekstowe(o) {
       inputmode: o.tryb || null, "aria-describedby": o.podpowiedz ? idPola + "-opis" : null, opis: o.opis, maxlength: o.maks || null,
       oninput: (e) => o.zmiana(e.target.value),
     }),
-    o.podpowiedz ? h("p", { klasa: "podpowiedz", id: idPola + "-opis" }, o.podpowiedz) : null);
+    o.podpowiedz ? h("p", { klasa: "pole-podpowiedz", id: idPola + "-opis" }, o.podpowiedz) : null);
 }
 
 export function poleWyboru(o) {
@@ -89,5 +89,5 @@ export function poleWyboru(o) {
 }
 
 export function blokadaWKomorceZarzadzania(klucz, etykieta, powod) {
-  return h("span", { klasa: "blokada", klucz, opis: "Niedostępne: " + powod }, ikona("blokada"), h("span", null, etykieta), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
+  return h("span", { klasa: "przycisk-blokada", klucz, opis: "Niedostępne: " + powod }, ikona("blokada"), h("span", null, etykieta), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
 }

@@ -1,7 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { tablica } from "../../wspolne/formatowanie.js";
 import { id } from "../../wspolne/drzewo-dom.js";
-import { powiadom } from "../powiadomienia/powiadomienia.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { pobierzTelefon, powiadomieniaWPrzegladarce, uruchomionoJakoAplikacje, wlaczPowiadomienia } from "../telefon/telefon.js";
 
 /* ---------- Propozycja powiadomień po instalacji aplikacji ---------- */

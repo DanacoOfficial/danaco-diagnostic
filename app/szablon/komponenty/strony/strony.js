@@ -26,7 +26,7 @@ import { blok } from "../blok/blok.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { stanSerwera } from "../../wspolne/dla-obszarow.js";
-import { ladnyMaks, wykres } from "../wykresy/wykresy.js";
+import { ladnyMaks, wykres } from "../wykres/wykres.js";
 import { witrynyLinkiPrzejsciaCelu, witrynyLinkiPrzyciskTeraz, witrynyLinkiWynikTeraz } from "../witryny/witryny.js";
 import { kolejnoscSerwerow, wylaczony } from "../../wspolne/serwery.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
@@ -160,14 +160,14 @@ export function kafelekStron() {
   const lista = celeStron();
   const w = werdyktStron(lista);
   return h("a", {
-    klasa: ["kafelek", "kafelek-stron", w.poziom === "neutralna" ? null : w.poziom], href: adresStron(), klucz: "kafelek-stron",
+    klasa: ["kafelek", "kafelek-stron", w.poziom === "neutralna" ? null : "kafelek-" + w.poziom], href: adresStron(), klucz: "kafelek-stron",
     "aria-label": "Strony i usługi: " + w.tekst + (w.opis ? ", " + w.opis : "") + ". Otwórz listę.",
   },
     h("div", { klasa: "kafelek-gora" }, h("div", null,
-      h("h2", { klasa: "k-tytul-karty nazwa-serwera" }, ikona("serwer"), "Strony i usługi"),
+      h("h2", { klasa: "k-tytul-karty kafelek-nazwa-serwera" }, ikona("serwer"), "Strony i usługi"),
       h("p", { klasa: "k-maly" }, "Sprawdzane z zewnątrz przez oba serwery"))),
-    h("div", null, h("p", { klasa: ["werdykt", "tekst-" + w.poziom] }, ikona(w.poziom === "neutralna" ? "neutralna" : w.poziom), w.tekst), h("p", { klasa: "k-maly" }, w.opis)),
-    h("div", { klasa: "kafelek-stopka" }, h("span", { klasa: "link-tekst" }, "Otwórz listę"), ikona("szewron-podwojny", "szewron")));
+    h("div", null, h("p", { klasa: ["kafelek-werdykt", "tekst-" + w.poziom] }, ikona(w.poziom === "neutralna" ? "neutralna" : w.poziom), w.tekst), h("p", { klasa: "k-maly" }, w.opis)),
+    h("div", { klasa: "kafelek-stopka" }, h("span", { klasa: "kafelek-link-tekst" }, "Otwórz listę"), ikona("szewron-podwojny", "szewron kafelek-szewron")));
 }
 
 function wierszeGrupyStron(lista) {
@@ -177,10 +177,10 @@ function wierszeGrupyStron(lista) {
     const dostepnosc = w && w.dostepnosc && typeof w.dostepnosc === "object" ? w.dostepnosc : {};
     const dni = w ? w.certyfikat_dni : null;
     return {
-      klucz: e.id, klasa: e.krytyczny ? "blad" : (e.stan === "uwaga" ? "problem" : null),
+      klucz: e.id, klasa: e.krytyczny ? "tabela-blad" : (e.stan === "uwaga" ? "tabela-problem" : null),
       komorki: {
         nazwa: { tresc: [linkWiersza(tekstLub(e.cel.nazwa, e.id), adresCelu(e.id)), drugaLinia(RODZAJE_CELU[e.cel.rodzaj] + " · " + tekstLub(e.cel.serwer, "—"))] },
-        stan: { tresc: [plakietka(poziom, tekst), e.nieaktualny ? h("span", { klasa: "druga-linia", opis: "Wynik pochodzi sprzed kilku minut: serwer, który sprawdza, nie odpowiada." }, "nieaktualne") : null] },
+        stan: { tresc: [plakietka(poziom, tekst), e.nieaktualny ? h("span", { klasa: "tabela-druga-linia", opis: "Wynik pochodzi sprzed kilku minut: serwer, który sprawdza, nie odpowiada." }, "nieaktualne") : null] },
         odpowiedz: czasOdpowiedziTekst(w),
         certyfikat: Number.isFinite(dni) ? { tresc: dni < 14 ? plakietka(dni < 0 ? "krytyczne" : "uwaga", certyfikatTekst(w)) : certyfikatTekst(w) } : null,
         h24: dostepnoscTekst(dostepnosc.h24), d7: dostepnoscTekst(dostepnosc.d7), d30: dostepnoscTekst(dostepnosc.d30),
@@ -211,7 +211,7 @@ function blokGrupyStron(grupa, lista) {
   const uwagi = lista.filter((e) => e.stan === "uwaga").length;
   const stan = bledy ? bledy + " " + mnoga(bledy, "nie odpowiada", "nie odpowiadają", "nie odpowiada") : (uwagi ? uwagi + " do sprawdzenia" : "wszystko w porządku");
   const przelacznik = grupa.zwinieta ? h("button", {
-    type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "strony|przelacznik|" + grupa.id, "data-wiecej": KLUCZ_TESTOWYCH,
+    type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", klucz: "strony|przelacznik|" + grupa.id, "data-wiecej": KLUCZ_TESTOWYCH,
     "aria-expanded": rozwinieta ? "true" : "false", "aria-controls": "tabela-strony-" + grupa.id,
     onclick: () => ustawListe(KLUCZ_TESTOWYCH, !rozwinieta, { klucz: KLUCZ_TESTOWYCH, przycisk: true }),
   }, rozwinieta ? "Zwiń grupę" : "Pokaż grupę") : null;
@@ -319,7 +319,7 @@ export function widokCelStrony(t) {
     return {
       klucz: x.droga + "|" + x.sprawdzajacy,
       komorki: {
-        droga: { tresc: [opisDrogi(x), x.nieaktualny ? h("span", { klasa: "druga-linia" }, "nieaktualne") : null] }, stan: { tresc: plakietka(p, t2) },
+        droga: { tresc: [opisDrogi(x), x.nieaktualny ? h("span", { klasa: "tabela-druga-linia" }, "nieaktualne") : null] }, stan: { tresc: plakietka(p, t2) },
         kod: Number.isFinite(x.kod) ? String(x.kod) : null, czas: czasOdpowiedziTekst(x), sprawdzono: dataGodzina(x.sprawdzono),
         h24: dostepnoscTekst(d.h24), d7: dostepnoscTekst(d.d7), d30: dostepnoscTekst(d.d30),
       },
@@ -328,7 +328,7 @@ export function widokCelStrony(t) {
   const przerwy = e.wyniki.flatMap((x) => tablica((szczegolyWyniku(e.id, x) || {}).przerwy).map((p) => ({ p, x }))).sort((a, b) => String(b.p.od).localeCompare(String(a.p.od)));
   return {
     tytul: c.nazwa, okruszki, kicker: RODZAJE_CELU[c.rodzaj] + " · " + tekstLub(c.serwer, "—"), h1: c.nazwa, h1Dlugi: c.nazwa.length > 28, plakietka: plakietka(poziom, tekst), lead,
-    akcjePasma: [c.typ === "https" && c.rodzaj !== "domena" ? h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: "https://" + c.host + (c.sciezka || "/"), target: "_blank", rel: "noopener noreferrer", klucz: "otworz-strone" }, "Otwórz stronę") : null, witrynyLinkiPrzyciskTeraz(e), ...witrynyLinkiPrzejsciaCelu(c), linkStrzalka("Strony i usługi", adresStron())].filter(Boolean),
+    akcjePasma: [c.typ === "https" && c.rodzaj !== "domena" ? h("a", { klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", href: "https://" + c.host + (c.sciezka || "/"), target: "_blank", rel: "noopener noreferrer", klucz: "otworz-strone" }, "Otwórz stronę") : null, witrynyLinkiPrzyciskTeraz(e), ...witrynyLinkiPrzejsciaCelu(c), linkStrzalka("Strony i usługi", adresStron())].filter(Boolean),
     skrot: kartaSkrotu([
       ["Oczekiwany stan", opisOczekiwania(c)], ["Serwer", c.serwer], ["Adres", c.typ === "poczta" ? c.host + ":" + c.port : c.host],
       ["Certyfikat", w && Number.isFinite(w.certyfikat_dni) ? certyfikatTekst(w) + (w.certyfikat_do ? " (do " + dataGodzina(w.certyfikat_do).replace(/, \d\d:\d\d$/, "") + ")" : "") : null],
@@ -402,6 +402,6 @@ function brakSzczegolowStron(idCelu) {
   const sz = app.stronySzczegoly;
   if (app.tryb !== "na-zywo") return pustyKomunikat("Wykres i przerwy są dostępne, gdy strona ma połączenie z usługą diagnostyki.", "info");
   if (sz.id === idCelu && sz.blad && !sz.dane) return komunikat("uwaga", sz.blad);
-  if (sz.id !== idCelu || !sz.dane) return h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "kreci" }), "Pobieram szczegóły…");
+  if (sz.id !== idCelu || !sz.dane) return h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram szczegóły…");
   return null;
 }

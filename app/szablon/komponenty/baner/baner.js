@@ -3,7 +3,7 @@ import { godzina, wiek } from "../../wspolne/formatowanie.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { uzgodnijZawartosc } from "../../wspolne/uzgadnianie.js";
 import { OPISY } from "../../wspolne/opisy.js";
-import { powiadom } from "../powiadomienia/powiadomienia.js";
+import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { cyklTeraz } from "../../wspolne/komunikacja.js";
 import { wiekStanuS } from "../stan-polaczenia/stan-polaczenia.js";
 
@@ -34,5 +34,5 @@ export function rysujBaner() {
   uzgodnijZawartosc(kontener, [h("div", { klasa: "opakowanie baner-wnetrze", klucz: "baner|wnetrze", rola: tresc.klasa === "baner-blad" ? "alert" : "status" },
     ikona(tresc.ikona, "baner-ikona"),
     h("div", { klasa: "baner-tresc" }, h("span", { klasa: "baner-tytul" }, tresc.tytul), tresc.tekst, szczegoly),
-    tresc.ponow ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "baner|ponow", opis: OPISY.przyciski.ponow, onclick: () => { powiadom("Łączę się z usługą diagnostyki…", "info"); cyklTeraz(); } }, "Spróbuj ponownie") : null)]);
+    tresc.ponow ? h("button", { type: "button", klasa: "przycisk przycisk-obrys baner-przycisk-obrys przycisk-maly", klucz: "baner|ponow", opis: OPISY.przyciski.ponow, onclick: () => { powiadom("Łączę się z usługą diagnostyki…", "info"); cyklTeraz(); } }, "Spróbuj ponownie") : null)]);
 }

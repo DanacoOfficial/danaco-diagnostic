@@ -52,21 +52,21 @@ export function trescDyski(ctx) {
     const poziom = stopien(d.uzycie_proc, pr.dysk_proc) || "ok";
     const poziomInody = stopien(d.inody_proc, pr.inody_proc) || "ok";
     return {
-      klucz: String(d.punkt), klasa: poziom === "krytyczne" ? "blad" : (poziom === "uwaga" ? "problem" : null),
+      klucz: String(d.punkt), klasa: poziom === "krytyczne" ? "tabela-blad" : (poziom === "uwaga" ? "tabela-problem" : null),
       komorki: {
         punkt: { tresc: elementSciezki(ctx.nazwa, d.punkt, { zwarty: true, etykieta: "punkt montowania", klucz: "dyski" }) },
-        zajete: { klasa: "komorka-miernik", tresc: [
+        zajete: { klasa: "tabela-komorka-miernik", tresc: [
           h("span", null, h("strong", null, procent(d.uzycie_proc) || "—"), poziom === "ok" ? null : [" ", plakietkaOceny(poziom)]),
           miernik({ wartosc: liczbaLub(d.uzycie_proc, 0), poziom: poziomMiernika(poziom), progi: pr.dysk_proc, gruby: true, etykieta: "Dysk " + d.punkt + " zajęty w " + (procent(d.uzycie_proc, 0) || "nieznanym stopniu") })] },
-        wolne: [bajty(d.wolne_b) || "—", h("span", { klasa: "pod-wartoscia" }, "z " + (bajty(d.razem_b) || "—"))],
+        wolne: [bajty(d.wolne_b) || "—", h("span", { klasa: "tabela-pod-wartoscia" }, "z " + (bajty(d.razem_b) || "—"))],
         pliki: { tresc: [procent(d.inody_proc) || "—", poziomInody === "ok" ? null : [" ", plakietkaOceny(poziomInody)]] },
-        urzadzenie: { tresc: h("span", { klasa: "mono" }, tekstLub(d.urzadzenie, "—")) },
+        urzadzenie: { tresc: h("span", { klasa: "mono tabela-mono" }, tekstLub(d.urzadzenie, "—")) },
         system: d.system_plikow,
       },
     };
   });
   const kosz = lista.find((d) => d.punkt === "/danaco") && ctx.st.kosz && ctx.st.kosz.dostepne !== false && Number.isFinite(ctx.st.kosz.rozmiar_b)
-    ? linkStrzalka(["Kosz zajmuje ", h("span", { klasa: "bez-wersalikow" }, bajty(ctx.st.kosz.rozmiar_b)), " na dysku ", h("span", { klasa: "bez-wersalikow" }, "/danaco")], adresObszaru(ctx.nazwa, "kosz"), "link-kosz") : null;
+    ? linkStrzalka(["Kosz zajmuje ", h("span", { klasa: "link-strzalka-bez-wersalikow" }, bajty(ctx.st.kosz.rozmiar_b)), " na dysku ", h("span", { klasa: "link-strzalka-bez-wersalikow" }, "/danaco")], adresObszaru(ctx.nazwa, "kosz"), "link-kosz") : null;
   return {
     statystyki: [
       { etykieta: "Najpełniejszy dysk", wartosc: pierwszy ? liczba(pierwszy.uzycie_proc, 0) : null, jednostka: pierwszy ? "%" : null, kontekst: pierwszy ? tekstLub(pierwszy.punkt, "") : null, plakietka: pierwszy && (stopien(pierwszy.uzycie_proc, pr.dysk_proc) || "ok") !== "ok" ? plakietkaOceny(stopien(pierwszy.uzycie_proc, pr.dysk_proc)) : null, opis: OPISY.kolumny.dyski.zajete },
@@ -79,7 +79,7 @@ export function trescDyski(ctx) {
       tabela({
         id: "tabela-dyski", rejestr: "dyski", etykieta: "Dyski serwera",
         kolumny: [
-          { id: "punkt", naglowek: "Dysk", glowna: true }, { id: "zajete", naglowek: "Zajęte", klasa: "komorka-miernik" }, { id: "wolne", naglowek: "Wolne", liczba: true, priorytet: 2 },
+          { id: "punkt", naglowek: "Dysk", glowna: true }, { id: "zajete", naglowek: "Zajęte", klasa: "tabela-komorka-miernik" }, { id: "wolne", naglowek: "Wolne", liczba: true, priorytet: 2 },
           { id: "pliki", naglowek: "Limit plików", liczba: true, priorytet: 2 }, { id: "urzadzenie", naglowek: "Urządzenie", priorytet: 3 }, { id: "system", naglowek: "System plików", priorytet: 4 },
         ],
         wiersze, pusty: "Brak danych o dyskach.",
@@ -129,15 +129,15 @@ function plakietkiOpcjiMontowania(m) {
   const znaczniki = [];
   if (m.tylko_odczyt) znaczniki.push(plakietka("uwaga", "Tylko odczyt", "System plików jest dołączony tylko do odczytu: nie da się na nim zapisywać plików."));
   if (opcje.includes("noexec")) znaczniki.push(plakietka("neutralna", "Bez uruchamiania", "Opcja noexec: programy z tego systemu plików nie mogą być uruchamiane."));
-  return znaczniki.length ? h("span", { klasa: "grupa-akcji" }, znaczniki.map((z, i) => h("span", { klucz: "montowanie|znacznik|" + i }, z))) : "—";
+  return znaczniki.length ? h("span", { klasa: "przycisk-grupa tabela-grupa-akcji" }, znaczniki.map((z, i) => h("span", { klucz: "montowanie|znacznik|" + i }, z))) : "—";
 }
 
 function wierszeMontowan(serwer, montowania) {
   return montowania.map((m) => ({
     klucz: m.cel + "|" + m.zrodlo,
     komorki: {
-      punkt: { tresc: m.wirtualny ? h("span", { klasa: "nazwa-wiersza mono" }, m.cel) : elementSciezki(serwer, m.cel, { zwarty: true, etykieta: "punkt montowania", klucz: "montowania" }) },
-      zrodlo: { tresc: h("span", { klasa: "mono druga-linia" }, tekstLub(m.zrodlo, "—")), opis: m.zrodlo || null },
+      punkt: { tresc: m.wirtualny ? h("span", { klasa: "tabela-nazwa-wiersza mono tabela-mono" }, m.cel) : elementSciezki(serwer, m.cel, { zwarty: true, etykieta: "punkt montowania", klucz: "montowania" }) },
+      zrodlo: { tresc: h("span", { klasa: "mono tabela-mono tabela-druga-linia" }, tekstLub(m.zrodlo, "—")), opis: m.zrodlo || null },
       typ: tekstLub(m.typ, "—"),
       opcje: { tresc: plakietkiOpcjiMontowania(m), opis: m.opcje || null },
       miejsce: Number.isFinite(m.rozmiar_b) && m.rozmiar_b > 0
@@ -247,13 +247,13 @@ function kontekstUsunKatalog(serwer, x) {
 function dzialaniaWierszaPomiaru(ctx, w, x) {
   const powod = powodBlokadyPomiaru(ctx, w);
   const sciezka = x.sciezka;
-  return h("span", { klasa: "grupa-akcji pomiar-katalogu-dzialania", klucz: "pomiar|dzialania|" + sciezka },
+  return h("span", { klasa: "przycisk-grupa tabela-grupa-akcji dyski-pomiar-dzialania", klucz: "pomiar|dzialania|" + sciezka },
     przyciskAkcji({
       klucz: "pomiar|glebiej|" + sciezka, tekst: "Zmierz głębiej", wSiatce: true, dostepna: !powod, powodBlokady: powod,
       etykietaDostepna: "Zmierz podkatalogi katalogu " + sciezka, opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski.zmierzGlebiej, dziala: () => zmierzKatalog(ctx.nazwa, sciezka),
     }),
     h("a", {
-      klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(ctx.nazwa, sciezka), tabindex: "-1", klucz: "pomiar|otworz|" + sciezka,
+      klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(ctx.nazwa, sciezka), tabindex: "-1", klucz: "pomiar|otworz|" + sciezka,
       opis: OPISY.zarzadzanie.przyciski.otworzZmierzony, "aria-label": "Otwórz katalog " + sciezka + " w eksploratorze",
     }, "Otwórz"),
     przyciskAkcji({
@@ -272,7 +272,7 @@ function tabelaPomiaru(ctx, w, d) {
       komorki: {
         katalog: { tresc: elementSciezki(ctx.nazwa, x.sciezka, { zwarty: true, etykieta: "zmierzony katalog", klucz: "pomiar" }) },
         rozmiar: bajty(x.rozmiar_b),
-        udzial: Number.isFinite(udzial) ? { klasa: "komorka-miernik", tresc: [h("span", null, procent(udzial, 1)), miernik({ wartosc: udzial, poziom: "neutralne", gruby: true, etykieta: "Udział katalogu " + x.sciezka + ": " + procent(udzial, 1) })] } : "—",
+        udzial: Number.isFinite(udzial) ? { klasa: "tabela-komorka-miernik", tresc: [h("span", null, procent(udzial, 1)), miernik({ wartosc: udzial, poziom: "neutralne", gruby: true, etykieta: "Udział katalogu " + x.sciezka + ": " + procent(udzial, 1) })] } : "—",
         dzialania: { tresc: dzialaniaWierszaPomiaru(ctx, w, x) },
       },
     };
@@ -291,12 +291,12 @@ function tabelaPomiaru(ctx, w, d) {
 function nawigacjaPomiaru(ctx, w, d) {
   const powod = powodBlokadyPomiaru(ctx, w);
   const wyzej = d.sciezka !== "/" ? sciezkaRodzica(d.sciezka) : null;
-  return h("div", { klasa: "grupa-akcji pomiar-katalogu-nawigacja", klucz: "dyski|pomiar|nawigacja" },
+  return h("div", { klasa: "przycisk-grupa tabela-grupa-akcji dyski-pomiar-nawigacja", klucz: "dyski|pomiar|nawigacja" },
     wyzej ? przyciskAkcji({
       klucz: "dyski|pomiar|wyzej", tekst: "Wyżej: " + wyzej, maly: true, dostepna: !powod, powodBlokady: powod, etykietaDostepna: "Zmierz katalog nadrzędny " + wyzej,
       opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski.zmierzWyzej, dziala: () => zmierzKatalog(ctx.nazwa, wyzej),
     }) : null,
-    h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresPlikow(ctx.nazwa, d.sciezka), klucz: "dyski|pomiar|otworz", opis: OPISY.zarzadzanie.przyciski.otworzZmierzony, "aria-label": "Otwórz katalog " + d.sciezka + " w eksploratorze" }, "Otwórz ten katalog"));
+    h("a", { klasa: "przycisk tabela-przycisk formularz-zarzadzania-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(ctx.nazwa, d.sciezka), klucz: "dyski|pomiar|otworz", opis: OPISY.zarzadzanie.przyciski.otworzZmierzony, "aria-label": "Otwórz katalog " + d.sciezka + " w eksploratorze" }, "Otwórz ten katalog"));
 }
 
 /* Po naprawie (np. przeniesieniu katalogu do kosza) strona zeruje czas pobrania wpisów zarządzania: zmierzony katalog mógł się zmienić, więc pomiar rusza ponownie. */
@@ -323,10 +323,10 @@ function blokPomiaruKatalogow(ctx, montowania) {
         dziala: () => rozpocznijPomiar(ctx.nazwa, sciezka),
       })),
     w.blad ? komunikat("uwaga", w.blad) : null,
-    w.trwa ? h("p", { klasa: "ladowanie", rola: "status", klucz: "dyski|pomiar|trwa" }, h("span", { klasa: "kreci" }), "Mierzę katalog " + tekstLub(w.sciezka, sciezka) + " (do 90 sekund)…") : null,
+    w.trwa ? h("p", { klasa: "ladowanie", rola: "status", klucz: "dyski|pomiar|trwa" }, h("span", { klasa: "ladowanie-kolko" }), "Mierzę katalog " + tekstLub(w.sciezka, sciezka) + " (do 90 sekund)…") : null,
     d && !w.trwa ? [
       d.przerwany ? komunikat("uwaga", "Pomiar przerwano po przekroczeniu limitu czasu, więc wynik jest niepełny.") : null,
-      h("p", { klasa: "k-maly", klucz: "dyski|pomiar|razem" }, "Katalog " + d.sciezka + " zajmuje " + (bajty(d.razem_b) || "—") + (Number.isFinite(d.bezposrednio_b) ? ", z czego " + bajty(d.bezposrednio_b) + " to pliki leżące bezpośrednio w nim" : "") + ". Pomiar z " + (dataGodzina(d.pobrano) || "—") + "."),
+      h("p", { klasa: "k-maly formularz-zarzadzania-k-maly", klucz: "dyski|pomiar|razem" }, "Katalog " + d.sciezka + " zajmuje " + (bajty(d.razem_b) || "—") + (Number.isFinite(d.bezposrednio_b) ? ", z czego " + bajty(d.bezposrednio_b) + " to pliki leżące bezpośrednio w nim" : "") + ". Pomiar z " + (dataGodzina(d.pobrano) || "—") + "."),
       nawigacjaPomiaru(ctx, w, d),
       tabelaPomiaru(ctx, w, d),
     ] : null);
@@ -419,17 +419,17 @@ function wierszeMacierzy(ctx, lista) {
     const stan = stanMacierzy(m);
     const punkty = punktyMacierzy(ctx.st, m);
     return {
-      klucz: m.nazwa, klasa: stan.poziom === "krytyczne" ? "blad" : (stan.poziom === "uwaga" ? "problem" : null),
+      klucz: m.nazwa, klasa: stan.poziom === "krytyczne" ? "tabela-blad" : (stan.poziom === "uwaga" ? "tabela-problem" : null),
       komorki: {
         macierz: { tresc: [
-          h("span", { klasa: "nazwa-wiersza mono" }, m.nazwa),
+          h("span", { klasa: "tabela-nazwa-wiersza mono tabela-mono" }, m.nazwa),
           drugaLinia((NAZWY_POZIOMOW_MACIERZY[m.poziom] || "bez poziomu") + (m.bez_nadmiarowosci ? " · bez nadmiarowości" : ""), false, m.bez_nadmiarowosci ? "RAID 0 nie ma nadmiarowości: uszkodzenie któregokolwiek dysku niszczy dane całej macierzy." : null),
         ] },
-        stan: { tresc: [plakietka(stan.poziom, stan.tekst, stan.opis), h("span", { klasa: "pod-wartoscia" }, opisPracyMacierzy(m))] },
+        stan: { tresc: [plakietka(stan.poziom, stan.tekst, stan.opis), h("span", { klasa: "tabela-pod-wartoscia" }, opisPracyMacierzy(m))] },
         rozmiar: Number.isFinite(m.rozmiar_b) ? bajty(m.rozmiar_b) : null,
-        dyski: { tresc: h("span", { klasa: "zdrowie-dyskow-lista" }, tablica(m.czlonkowie).map((c) => h("span", { klasa: "mono", klucz: "macierz|" + m.nazwa + "|" + c.urzadzenie },
+        dyski: { tresc: h("span", { klasa: "dyski-zdrowie-lista" }, tablica(m.czlonkowie).map((c) => h("span", { klasa: "mono tabela-mono", klucz: "macierz|" + m.nazwa + "|" + c.urzadzenie },
           c.urzadzenie + (c.uszkodzony ? " (uszkodzony)" : (c.zapasowy ? " (zapasowy)" : ""))))) },
-        gdzie: punkty.length ? { tresc: h("span", { klasa: "zdrowie-dyskow-lista" }, punkty.slice(0, 3).map((p) => elementSciezki(ctx.nazwa, p, { zwarty: true, etykieta: "punkt montowania macierzy " + m.nazwa, klucz: "macierz" }))) } : null,
+        gdzie: punkty.length ? { tresc: h("span", { klasa: "dyski-zdrowie-lista" }, punkty.slice(0, 3).map((p) => elementSciezki(ctx.nazwa, p, { zwarty: true, etykieta: "punkt montowania macierzy " + m.nazwa, klucz: "macierz" }))) } : null,
       },
     };
   });
@@ -461,11 +461,11 @@ function wierszeDyskow(lista) {
     const stan = stanDysku(d);
     const zuzycie = Number.isFinite(d.zuzycie_proc) ? d.zuzycie_proc : null;
     return {
-      klucz: d.urzadzenie, klasa: stan.poziom === "krytyczne" ? "blad" : (stan.poziom === "uwaga" ? "problem" : null),
+      klucz: d.urzadzenie, klasa: stan.poziom === "krytyczne" ? "tabela-blad" : (stan.poziom === "uwaga" ? "tabela-problem" : null),
       komorki: {
-        dysk: { tresc: [h("span", { klasa: "nazwa-wiersza mono" }, d.urzadzenie), drugaLinia(tekstLub(d.model, null), false, null)] },
-        stan: { tresc: [plakietka(stan.poziom, stan.tekst, stan.opis), tablica(d.powody).length ? h("ul", { klasa: "zdrowie-dyskow-powody" }, d.powody.map((p, i) => h("li", { klucz: "powod|" + d.urzadzenie + "|" + i }, p))) : null] },
-        zuzycie: zuzycie === null ? null : { klasa: "komorka-miernik", tresc: [h("span", null, procent(zuzycie, 0)), miernik({ wartosc: zuzycie, poziom: poziomMiernika(zuzycie >= 100 ? "krytyczne" : (zuzycie >= 80 ? "uwaga" : "ok")), gruby: true, etykieta: "Zużycie dysku " + d.urzadzenie + ": " + procent(zuzycie, 0) })] },
+        dysk: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza mono tabela-mono" }, d.urzadzenie), drugaLinia(tekstLub(d.model, null), false, null)] },
+        stan: { tresc: [plakietka(stan.poziom, stan.tekst, stan.opis), tablica(d.powody).length ? h("ul", { klasa: "dyski-zdrowie-powody" }, d.powody.map((p, i) => h("li", { klucz: "powod|" + d.urzadzenie + "|" + i }, p))) : null] },
+        zuzycie: zuzycie === null ? null : { klasa: "tabela-komorka-miernik", tresc: [h("span", null, procent(zuzycie, 0)), miernik({ wartosc: zuzycie, poziom: poziomMiernika(zuzycie >= 100 ? "krytyczne" : (zuzycie >= 80 ? "uwaga" : "ok")), gruby: true, etykieta: "Zużycie dysku " + d.urzadzenie + ": " + procent(zuzycie, 0) })] },
         temperatura: Number.isFinite(d.temperatura_c) ? d.temperatura_c + " °C" : null,
         bledy: Number.isFinite(d.bledy_nosnika) ? String(d.bledy_nosnika) : null,
         praca: Number.isFinite(d.godziny_pracy) ? wiek(d.godziny_pracy * 3600) : null,
@@ -480,7 +480,7 @@ function tabelaDyskowFizycznych(ctx, lista) {
     kolumny: [
       { id: "dysk", naglowek: "Dysk", glowna: true, opisRef: "zarzadzanie.kolumny.zdrowieDyskow.dysk" },
       { id: "stan", naglowek: "Stan", opisRef: "zarzadzanie.kolumny.zdrowieDyskow.stan" },
-      { id: "zuzycie", naglowek: "Zużycie", klasa: "komorka-miernik", priorytet: 2, opisRef: "zarzadzanie.kolumny.zdrowieDyskow.zuzycie" },
+      { id: "zuzycie", naglowek: "Zużycie", klasa: "tabela-komorka-miernik", priorytet: 2, opisRef: "zarzadzanie.kolumny.zdrowieDyskow.zuzycie" },
       { id: "temperatura", naglowek: "Temperatura", liczba: true, priorytet: 2, opisRef: "zarzadzanie.kolumny.zdrowieDyskow.temperatura" },
       { id: "bledy", naglowek: "Błędy nośnika", liczba: true, priorytet: 3, opisRef: "zarzadzanie.kolumny.zdrowieDyskow.bledy" },
       { id: "praca", naglowek: "Czas pracy", liczba: true, priorytet: 4, opisRef: "zarzadzanie.kolumny.zdrowieDyskow.praca" },
@@ -505,6 +505,6 @@ function blokZdrowiaDyskow(ctx) {
     dyski.dostepne === false ? niedostepna(dyski) : [
       dyski.powod ? komunikat("info", dyski.powod) : null,
       h("div", { klucz: "dyski-zdrowie|dyski" }, tabelaDyskowFizycznych(ctx, listaDyskow)),
-      dyski.odczytano ? h("p", { klasa: "k-maly", klucz: "dyski-zdrowie|odczytano" }, "Stan dysków odczytano " + (dataGodzina(dyski.odczytano) || "przed chwilą") + " i odświeża się co kilka minut.") : null,
+      dyski.odczytano ? h("p", { klasa: "k-maly formularz-zarzadzania-k-maly", klucz: "dyski-zdrowie|odczytano" }, "Stan dysków odczytano " + (dataGodzina(dyski.odczytano) || "przed chwilą") + " i odświeża się co kilka minut.") : null,
     ]);
 }

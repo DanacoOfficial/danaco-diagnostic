@@ -51,8 +51,8 @@ export function listaStopniowa(o) {
       onclick: () => ustawListe(o.klucz, o.start, { klucz: o.klucz, przycisk: true }),
     }, "Zwiń listę"));
   }
-  return [tresc, h("div", { klasa: "wiecej", klucz: o.klucz + "|stopka" },
-    h("p", { klasa: "stan-listy", "aria-live": "polite", klucz: o.klucz + "|stan" }, stanListy(widocznych, n)), przyciski)];
+  return [tresc, h("div", { klasa: "lista-stopniowa-wiecej", klucz: o.klucz + "|stopka" },
+    h("p", { klasa: "lista-stopniowa-stan", "aria-live": "polite", klucz: o.klucz + "|stan" }, stanListy(widocznych, n)), przyciski)];
 }
 
 export function tabelaStopniowa(o) {

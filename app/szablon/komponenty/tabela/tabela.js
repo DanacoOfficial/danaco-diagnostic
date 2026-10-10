@@ -111,7 +111,7 @@ function opisKomorki(td) {
 }
 
 function klasyKolumny(k) {
-  return ["kol-p" + (k.priorytet || 1), k.liczba && "liczba", k.glowna && "komorka-glowna", k.akcja && "kol-akcja", k.szeroka && "szeroka", k.klasa];
+  return ["tabela-kol-p" + (k.priorytet || 1), k.liczba && "tabela-liczba", k.glowna && "tabela-komorka-glowna", k.akcja && "tabela-kol-akcja", k.szeroka && "tabela-szeroka", k.klasa];
 }
 
 export function tabela(o) {
@@ -122,7 +122,7 @@ export function tabela(o) {
   const przesuniecie = o.przesuniecie || 0;
   const cialo = h("tbody", null, o.wiersze.length
     ? o.wiersze.map((w, i) => h("tr", {
-      rola: "row", klucz: o.id + "|" + w.klucz, klasa: [w.klasa, w.nowy && "nowy-wiersz"], "aria-rowindex": String(i + 2),
+      rola: "row", klucz: o.id + "|" + w.klucz, klasa: [w.klasa, w.nowy && "tabela-nowy-wiersz"], "aria-rowindex": String(i + 2),
       "data-pozycja": String(przesuniecie + i),
     }, o.kolumny.map((k) => {
       let tresc = w.komorki[k.id];
@@ -136,8 +136,8 @@ export function tabela(o) {
         klucz: o.id + "|" + w.klucz + "|" + k.id, opis: dodatkowe.opis, opisRef: dodatkowe.opis ? null : refKolumny(k),
       }, tresc === undefined || tresc === null ? brakDanych() : tresc));
     })))
-    : h("tr", { rola: "row", klucz: o.id + "|pusty", klasa: "wiersz-pusty", "aria-rowindex": "2" },
-      h("td", { rola: "gridcell", colspan: o.kolumny.length, tabindex: "-1", klucz: o.id + "|pusty|0" }, h("span", { klasa: "pusty-tresc" }, o.pusty || "Brak pozycji."))));
+    : h("tr", { rola: "row", klucz: o.id + "|pusty", klasa: "tabela-wiersz-pusty", "aria-rowindex": "2" },
+      h("td", { rola: "gridcell", colspan: o.kolumny.length, tabindex: "-1", klucz: o.id + "|pusty|0" }, h("span", { klasa: "tabela-pusty-tresc" }, o.pusty || "Brak pozycji."))));
   return h("div", { klasa: "tabela-opakowanie", klucz: o.id + "|opakowanie" },
     h("table", {
       id: o.id, klasa: "tabela", "data-siatka": "", rola: "grid", "aria-label": o.etykieta,
@@ -164,7 +164,7 @@ export function dopasujTabele(kontener) {
       op.setAttribute("data-dopasowanie", "karty");
       continue;
     }
-    const glowna = op.querySelector("thead th.komorka-glowna");
+    const glowna = op.querySelector("thead th.tabela-komorka-glowna");
     for (const poziom of POZIOMY_DOPASOWANIA) {
       const przepelniona = op.scrollWidth > szerokosc + 1;
       const scisnieta = poziom !== "karty" && glowna !== null && glowna.getBoundingClientRect().width < Math.min(SZEROKOSC_GLOWNEJ_PX, szerokosc * UDZIAL_GLOWNEJ);
@@ -186,10 +186,10 @@ export function zaplanujDopasowanieTabel() {
 }
 
 export function linkWiersza(tekst, adres, opis) {
-  return h("a", { klasa: "nazwa-wiersza", href: adres, tabindex: "-1", opis }, tekst);
+  return h("a", { klasa: "tabela-nazwa-wiersza", href: adres, tabindex: "-1", opis }, tekst);
 }
 
 export function drugaLinia(tekst, mono, opis) {
   if (!tekst) return null;
-  return h("span", { klasa: ["druga-linia", mono && "mono"], opis: opis === undefined ? tekst : opis }, tekst);
+  return h("span", { klasa: ["tabela-druga-linia", mono && "mono tabela-mono"], opis: opis === undefined ? tekst : opis }, tekst);
 }

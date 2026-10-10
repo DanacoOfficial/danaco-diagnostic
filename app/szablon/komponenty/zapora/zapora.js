@@ -151,9 +151,9 @@ function wierszeZapory(ctx, reguly) {
     return {
       klucz: r.numery.join("-"),
       komorki: {
-        regula: { tresc: [h("span", { klasa: "nazwa-wiersza mono" }, tekstLub(r.cel_opis, r.cel)), r.kierunek ? drugaLinia("ruch przychodzący", false, "Kierunek ruchu, którego dotyczy reguła.") : null] },
+        regula: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza mono tabela-mono" }, tekstLub(r.cel_opis, r.cel)), r.kierunek ? drugaLinia("ruch przychodzący", false, "Kierunek ruchu, którego dotyczy reguła.") : null] },
         dzialanie: { tresc: plakietka(r.dzialanie === "ALLOW" ? "ok" : "uwaga", DZIALANIA_ZAPORY[r.dzialanie] || r.dzialanie, "Co zapora robi z ruchem pasującym do reguły.") },
-        zrodlo: { tresc: h("span", { klasa: "mono" }, r.zrodlo === "Anywhere" ? "Każdy adres" : ((r.zrodlo === "0.0.0.0/0" || r.zrodlo === "::/0") ? "Cały internet (" + r.zrodlo + ")" : r.zrodlo)), opis: r.zrodlo },
+        zrodlo: { tresc: h("span", { klasa: "mono tabela-mono" }, r.zrodlo === "Anywhere" ? "Każdy adres" : ((r.zrodlo === "0.0.0.0/0" || r.zrodlo === "::/0") ? "Cały internet (" + r.zrodlo + ")" : r.zrodlo)), opis: r.zrodlo },
         komentarz: tekstLub(r.komentarz, "—"),
         wersje: wersje || "—",
         akcja: chroniona
@@ -234,9 +234,9 @@ function wierszeFail2ban(ctx, f2b) {
   return tablica(f2b.wiezienia).flatMap((j) => tablica(j.zablokowane).map((adres) => ({
     klucz: j.nazwa + "|" + adres,
     komorki: {
-      adres: { tresc: h("span", { klasa: "nazwa-wiersza mono" }, adres) },
+      adres: { tresc: h("span", { klasa: "tabela-nazwa-wiersza mono tabela-mono" }, adres) },
       wiezienie: j.nazwa,
-      akcja: { tresc: h("span", { klasa: "bezp-przyciski", klucz: "fail2ban|" + j.nazwa + "|" + adres },
+      akcja: { tresc: h("span", { klasa: "formularz-zarzadzania-przyciski", klucz: "fail2ban|" + j.nazwa + "|" + adres },
         przyciskAkcji({
           klucz: "fail2ban|" + j.nazwa + "|" + adres + "|zdejmij", tekst: "Zdejmij blokadę", maly: true, wSiatce: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
           etykietaDostepna: "Zdejmij blokadę Fail2ban z adresu " + adres + " (więzienie " + j.nazwa + ") na serwerze " + ctx.nazwa,
@@ -274,7 +274,7 @@ function wierszePortowDockera(ctx, porty) {
       klucz: p.kontener + "|" + p.port_hosta + "|" + p.protokol,
       komorki: {
         kontener: { tresc: [linkWiersza(p.kontener, adresKontenera(ctx.nazwa, p.kontener), "Otwiera stronę tego kontenera."), p.projekt ? drugaLinia("projekt " + p.projekt, false, "Projekt Compose, do którego należy kontener.") : null] },
-        port: { tresc: h("span", { klasa: "mono" }, p.port_hosta + "/" + p.protokol + " → " + p.port_kontenera) },
+        port: { tresc: h("span", { klasa: "mono tabela-mono" }, p.port_hosta + "/" + p.protokol + " → " + p.port_kontenera) },
         zasieg: { tresc: plakietka(poziom, tekst, opis) },
         zapora: { tresc: p.omija_zapore ? plakietka("uwaga", "Omija UFW", "Docker wpisuje własne reguły przed regułami UFW, więc zapora nie kontroluje tego portu.") : plakietka("ok", "Poza internetem", "Port nasłuchuje tylko na tym serwerze, więc zapora nie ma czego pilnować.") },
       },

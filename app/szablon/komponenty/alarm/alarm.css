@@ -1,0 +1,23 @@
+@layer aplikacja {
+  .alarm {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 20px; align-items: start; padding: 16px 20px;
+    border: 1px solid var(--linia); border-left: 3px solid var(--neutralne-wyp); background: var(--powierzchnia);
+  }
+  .alarm.alarm-krytyczny { border-left-color: var(--krytyczne-wyp); }
+  .alarm.alarm-ostrzezenie { border-left-color: var(--uwaga-wyp); }
+  .alarm.alarm-informacja { border-left-color: var(--info-wyp); }
+  .alarm-tresc { display: grid; gap: 6px; min-width: 0; }
+  .alarm-tekst { font-weight: 600; color: var(--tekst-silny); overflow-wrap: anywhere; }
+  .alarm-rada { font-size: 0.875rem; color: var(--tekst); overflow-wrap: anywhere; }
+  .alarm-rada strong { color: var(--tekst-silny); }
+  .alarm-pigulki { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+  .alarm-pigulki a, .alarm-pigulki span { font-size: 0.8125rem; }
+  .alarm-boczne { display: grid; gap: 4px; justify-items: end; text-align: right; }
+  @media (max-width: 599px) {
+    .alarm { grid-template-columns: minmax(0, 1fr); }
+    .alarm-boczne { justify-items: start; text-align: left; }
+  }
+  @media (forced-colors: active) {
+    .alarm { border: 1px solid CanvasText; }
+  }
+}

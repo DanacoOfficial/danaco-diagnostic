@@ -1,0 +1,10 @@
+@layer aplikacja {
+  .fakty-wiersze { display: grid; }
+  .fakty-wiersze > div { display: grid; grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr); gap: 4px 24px; padding: 12px 0; border-bottom: 1px solid var(--linia); }
+  .fakty-wiersze > div:first-child { border-top: 1px solid var(--linia-tusz); }
+  .fakty-wiersze dt { color: var(--tekst-2); font-size: 0.875rem; }
+  .fakty-wiersze dd { color: var(--tekst-silny); min-width: 0; overflow-wrap: anywhere; }
+  @media (max-width: 599px) {
+    .fakty-wiersze > div { grid-template-columns: minmax(0, 1fr); }
+  }
+}

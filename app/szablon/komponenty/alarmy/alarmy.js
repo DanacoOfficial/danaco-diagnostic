@@ -55,10 +55,10 @@ export function trescAlarmy(ctx) {
           buduj: (w, poprzednio) => (w.length
             ? h("ul", { klasa: "alarmy", klucz: "alarmy-lista" }, w.map((a, i) => {
               const el = kartaAlarmu(a, ctx.nazwa, ctx.st, { pozycja: i });
-              if (poprzednio !== null && i >= poprzednio) el.classList.add("nowy-wiersz");
+              if (poprzednio !== null && i >= poprzednio) el.classList.add("tabela-nowy-wiersz");
               return el;
             }))
-            : h("p", { klasa: "pusty" }, pustyPoFiltrze(klucz, listy, f.grupa === "wyciszone" ? "Żaden alarm nie jest teraz wyciszony." : "Brak alarmów tego poziomu."))),
+            : h("p", { klasa: "komunikat-pusty" }, pustyPoFiltrze(klucz, listy, f.grupa === "wyciszone" ? "Żaden alarm nie jest teraz wyciszony." : "Brak alarmów tego poziomu."))),
         }))
         : pustyKomunikat("Brak alarmów. Diagnostyka nie widzi żadnego problemu na tym serwerze.")),
     blok({ klucz: "historia-alarmow", kicker: "Dziennik", tytul: "Historia alarmów", podtytul: "Alarmy, które już minęły: od kiedy do kiedy trwały. Dane z obu serwerów, od najnowszego." },

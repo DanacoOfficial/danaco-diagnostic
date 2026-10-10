@@ -61,7 +61,7 @@ export function przyciskMaszyny(strefa, x, ctx, opcje) {
     opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.pobierzWynikiMaszyny,
     dziala: () => otworzOknoWynikow(strefa, x, ctx.nazwa, false),
   });
-  return h("span", { klasa: "grupa-akcji", klucz: "maszyny|" + strefa.strefa + ":" + x.gniazdo + "|grupa" + przyrostek }, wyniki, zatrzymaj);
+  return h("span", { klasa: "przycisk-grupa tabela-grupa-akcji", klucz: "maszyny|" + strefa.strefa + ":" + x.gniazdo + "|grupa" + przyrostek }, wyniki, zatrzymaj);
 }
 
 export function przyciskUruchomMaszyne(strefa, ctx) {
@@ -104,15 +104,15 @@ export function trescMaszyny(ctx) {
       const ms0 = STANY_MASZYN[x.stan] || ["info", String(x.stan)];
       const dzialajaca = x.stan !== "zatrzymana";
       return {
-        klucz: strefa.strefa + ":" + x.gniazdo, klasa: x.podejrzenie_zawieszenia ? "blad" : null,
+        klucz: strefa.strefa + ":" + x.gniazdo, klasa: x.podejrzenie_zawieszenia ? "tabela-blad" : null,
         komorki: {
           gniazdo: { tresc: linkWiersza("Gniazdo " + x.gniazdo, adresMaszyny(ctx.nazwa, strefa.strefa, x.gniazdo)) },
           stan: { tresc: plakietka(ms0[0], ms0[1], OPISY.stany.maszyna[x.stan] || OPISY.stany.maszyna.inny) },
           zawieszenie: x.podejrzenie_zawieszenia
             ? { tresc: [plakietka("krytyczne", "Nie odpowiada"), drugaLinia(tekstLub(x.powod_podejrzenia, null))] }
-            : { tresc: dzialajaca ? ["Tak", Number.isFinite(x.bezczynna_s) ? h("span", { klasa: "pod-wartoscia" }, "bezczynna " + wiek(x.bezczynna_s)) : null] : h("span", { klasa: "brak" }, "—") },
+            : { tresc: dzialajaca ? ["Tak", Number.isFinite(x.bezczynna_s) ? h("span", { klasa: "tabela-pod-wartoscia" }, "bezczynna " + wiek(x.bezczynna_s)) : null] : h("span", { klasa: "brak" }, "—") },
           wlasciciel: x.wlasciciel,
-          sesja: x.sesja ? { tresc: h("span", { klasa: "mono" }, x.sesja) } : null,
+          sesja: x.sesja ? { tresc: h("span", { klasa: "mono tabela-mono okno-mono" }, x.sesja) } : null,
           rola: x.rola,
           od: { tresc: wiekOd(x.od), opis: x.od ? "Maszyna działa od " + dataGodzina(x.od) + "." : null },
           akcja: przyciskMaszyny(strefa, x, ctx),
@@ -252,10 +252,10 @@ function rysujOknoWynikow(fokus) {
     otworzOknoAkcji(kontekstZatrzymajMaszyne(strefa, x, serwer));
   };
   let stan = null;
-  if (w.praca) stan = h("p", { klasa: "ladowanie", rola: "status", klucz: "wyniki-maszyny|praca" }, h("span", { klasa: "kreci" }), "Zbieram wyniki z maszyny. Przy większych katalogach to trwa kilka minut.");
-  else if (w.blad) stan = h("p", { klasa: "blad-pola", rola: "alert", klucz: "wyniki-maszyny|blad" }, ikona("krytyczne"), h("span", null, w.blad));
+  if (w.praca) stan = h("p", { klasa: "ladowanie", rola: "status", klucz: "wyniki-maszyny|praca" }, h("span", { klasa: "ladowanie-kolko" }), "Zbieram wyniki z maszyny. Przy większych katalogach to trwa kilka minut.");
+  else if (w.blad) stan = h("p", { klasa: "pole-blad", rola: "alert", klucz: "wyniki-maszyny|blad" }, ikona("krytyczne"), h("span", null, w.blad));
   else if (pobrano) {
-    stan = h("p", { klasa: "sukces-okna", rola: "status", klucz: "wyniki-maszyny|wynik" }, ikona("ok"), h("span", null,
+    stan = h("p", { klasa: "okno-sukces", rola: "status", klucz: "wyniki-maszyny|wynik" }, ikona("ok"), h("span", null,
       "Archiwum " + w.wynik.nazwa + " (" + (bajty(w.wynik.rozmiar) || "—") + ", " + ilosc(liczbaLub(w.wynik.plikow, 0), "plik", "pliki", "plików") + ") jest pobierane w przeglądarce."));
   }
   const pole = h("div", { klasa: "maszyny-wyniki-pole", klucz: "wyniki-maszyny|pole" },
@@ -267,7 +267,7 @@ function rysujOknoWynikow(fokus) {
     }),
     h("p", { klasa: "maszyny-wyniki-podpowiedz", id: "wyniki-maszyny-podpowiedz" }, podpowiedzSciezekWynikow(nazwaStrefy)),
     android ? null : h("div", { klasa: "maszyny-wyniki-pole-przyciski" }, h("button", {
-      type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "wyniki-maszyny-caly", disabled: w.praca ? true : null, opis: OPISY.zarzadzanie.przyciski.calyKatalogPracy,
+      type: "button", klasa: "przycisk tabela-przycisk okno-przycisk maszyny-przycisk przycisk-obrys przycisk-maly", klucz: "wyniki-maszyny-caly", disabled: w.praca ? true : null, opis: OPISY.zarzadzanie.przyciski.calyKatalogPracy,
       onclick: () => { w.sciezki = "."; rysujOknoWynikow("wyniki-maszyny-sciezki"); },
     }, "Cały katalog pracy")));
   oknoWynikowMaszyny.replaceChildren(h("div", { klasa: "okno-wnetrze" },
@@ -280,9 +280,9 @@ function rysujOknoWynikow(fokus) {
       komunikat("uwaga", "Maszyny są jednorazowe: po zatrzymaniu, także samoczynnym po bezczynności, znika wszystko, co w nich zostało. Pobierz teraz to, co ma przetrwać."),
       pole, stan),
     h("div", { klasa: "okno-stopka" },
-      h("button", { type: "button", klasa: "przycisk przycisk-obrys", klucz: "wyniki-maszyny-anuluj", disabled: w.praca ? true : null, opis: "Zamyka okno. Maszyna działa dalej.", onclick: zamknijOknoWynikow }, w.przedZatrzymaniem ? "Anuluj" : "Zamknij"),
-      h("button", { type: "button", klasa: ["przycisk", w.przedZatrzymaniem && pobrano ? "przycisk-obrys" : null], klucz: "wyniki-maszyny-pobierz", disabled: w.praca ? true : null, opis: OPISY.zarzadzanie.przyciski.pobierzWynikiOkno, onclick: pobierzWynikiMaszyny }, w.praca ? "Pobieram…" : (pobrano ? "Pobierz jeszcze raz" : "Pobierz wyniki")),
-      w.przedZatrzymaniem ? h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny", klucz: "wyniki-maszyny-zatrzymaj", disabled: w.praca ? true : null, opis: "Przechodzi do potwierdzenia zatrzymania maszyny.", onclick: zatrzymanie }, pobrano ? "Zatrzymaj maszynę" : "Zatrzymaj bez pobierania") : null)));
+      h("button", { type: "button", klasa: "przycisk tabela-przycisk okno-przycisk maszyny-przycisk przycisk-obrys", klucz: "wyniki-maszyny-anuluj", disabled: w.praca ? true : null, opis: "Zamyka okno. Maszyna działa dalej.", onclick: zamknijOknoWynikow }, w.przedZatrzymaniem ? "Anuluj" : "Zamknij"),
+      h("button", { type: "button", klasa: ["przycisk tabela-przycisk okno-przycisk maszyny-przycisk", w.przedZatrzymaniem && pobrano ? "przycisk-obrys" : null], klucz: "wyniki-maszyny-pobierz", disabled: w.praca ? true : null, opis: OPISY.zarzadzanie.przyciski.pobierzWynikiOkno, onclick: pobierzWynikiMaszyny }, w.praca ? "Pobieram…" : (pobrano ? "Pobierz jeszcze raz" : "Pobierz wyniki")),
+      w.przedZatrzymaniem ? h("button", { type: "button", klasa: "przycisk tabela-przycisk okno-przycisk maszyny-przycisk przycisk-niebezpieczny", klucz: "wyniki-maszyny-zatrzymaj", disabled: w.praca ? true : null, opis: "Przechodzi do potwierdzenia zatrzymania maszyny.", onclick: zatrzymanie }, pobrano ? "Zatrzymaj maszynę" : "Zatrzymaj bez pobierania") : null)));
   if (fokus) {
     const cel = id(fokus) || Array.from(oknoWynikowMaszyny.querySelectorAll("[data-klucz]")).find((e) => e.getAttribute("data-klucz") === fokus);
     if (cel) cel.focus();

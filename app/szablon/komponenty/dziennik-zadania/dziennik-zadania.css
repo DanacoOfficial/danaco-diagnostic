@@ -1,0 +1,4 @@
+@layer aplikacja {
+  .dziennik-zadania { margin: 12px 0 0; padding: 12px 14px; max-width: 100%; background: var(--powierzchnia-chlodna); border: 1px solid var(--linia); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 26rem; overflow: auto; }
+  .dziennik-zadania .dziennik-zadania-wiersz { display: block; }
+}

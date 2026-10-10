@@ -1,0 +1,41 @@
+@layer aplikacja {
+  .element-sciezki { display: grid; justify-items: start; gap: var(--odstep-2); min-width: 0; }
+  .element-sciezki-tekst { max-width: 100%; color: var(--tekst-silny); overflow-wrap: anywhere; }
+  .element-sciezki-uwaga { color: var(--uwaga); font-size: 0.8125rem; }
+  .element-sciezki-dzialania { display: flex; flex-wrap: wrap; gap: var(--odstep-2); }
+  .element-sciezki-menu { display: none; width: 100%; min-width: 0; }
+  .element-sciezki-zwarty { width: 0; min-width: 100%; }
+  .element-sciezki-zwarty .element-sciezki-menu { display: block; }
+  .element-sciezki-przelacznik {
+    display: inline-flex; align-items: center; gap: var(--odstep-2); max-width: 100%; min-height: 36px; padding: 0 var(--odstep-3);
+    border: 1px solid var(--linia-mocna); color: var(--tekst-silny); font: 600 0.75rem/1.2 var(--kroj-tresci); list-style: none; cursor: pointer;
+  }
+  .element-sciezki-przelacznik::-webkit-details-marker { display: none; }
+  .element-sciezki-przelacznik:hover { border-color: var(--tekst-silny); background: var(--powierzchnia-2); }
+  .element-sciezki-zwarty .element-sciezki-przelacznik { min-height: 32px; padding: 0; border-color: transparent; font: inherit; }
+  .element-sciezki-zwarty .element-sciezki-przelacznik:hover { background: transparent; }
+  .element-sciezki-zwarty .element-sciezki-przelacznik:hover .element-sciezki-skrot { text-decoration: underline; text-underline-offset: 3px; }
+  .element-sciezki-skrot { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .element-sciezki-szewron { width: 14px; height: 14px; flex: none; transition: transform var(--czas-krotki); }
+  .element-sciezki-menu[open] .element-sciezki-szewron { transform: rotate(180deg); }
+  .element-sciezki-lista {
+    display: grid; gap: 2px; margin-top: var(--odstep-1); padding: var(--odstep-1);
+    border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia);
+  }
+  .element-sciezki-pelna { padding: var(--odstep-2) var(--odstep-3); color: var(--tekst-silny); white-space: normal; overflow-wrap: anywhere; }
+  .element-sciezki-dzialanie {
+    display: flex; align-items: center; min-height: 44px; padding: 0 var(--odstep-3); border: 0; border-radius: var(--promien-pola);
+    background: transparent; color: var(--tekst-silny); font: 600 0.875rem/1.2 var(--kroj-tresci); text-align: left; text-decoration: none;
+  }
+  .element-sciezki-dzialanie:hover { background: var(--powierzchnia-3); }
+  @media (max-width: 599px) {
+    .element-sciezki-dzialania { display: none; }
+    .element-sciezki-menu { display: block; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .element-sciezki-szewron { transition: none; }
+  }
+  @media (forced-colors: active) {
+    .element-sciezki-przelacznik, .element-sciezki-lista { border: 1px solid CanvasText; }
+  }
+}

@@ -83,7 +83,7 @@ function zaplanujUkrycie() {
 export function odswiezDymek() {
   if (!dymek.cel || dymekEl.hidden) return;
   if (!dymek.cel.isConnected) { ukryjDymek(); return; }
-  if (dymek.cel.classList && dymek.cel.classList.contains("znacznik")) return;
+  if (dymek.cel.classList && dymek.cel.classList.contains("wykres-znacznik")) return;
   const o = opisZElementu(dymek.cel);
   if (!o) { ukryjDymek(); return; }
   const biezacy = Array.from(dymekEl.children).map((p) => p.textContent).join("\n");
