@@ -722,6 +722,7 @@ KRYTYCZNE = (
     ("caddy", re.compile(r"^/etc/caddy/.+")),
     ("systemd", re.compile(r"^/etc/systemd/system/[^/]+\.(service|timer)$")),
 )
+KATALOG_CADDY = "/etc/caddy"
 # Nowe pliki z sekretami i konfiguracją programów Danaco dostają 0600.
 WZORZEC_SEKRETU = re.compile(r"^/etc/danaco/|\.(env|token|key)$")
 
@@ -769,7 +770,33 @@ def _zapisz_kopie(sciezka: str, tresc: bytes, prawa: int = 0o600) -> None:
         plik.write(tresc)
 
 
-def _sprawdz_krytyczny(rodzaj: str, cel: str, tresc: bytes) -> None:
+def _sciezka_w_katalogu_caddy(korzen: str, kandydaci: tuple[str | None, ...]) -> str:
+    """Ścieżka pliku względem `korzen`: pierwsza z `kandydaci` leżąca w katalogu Caddy. Ścieżka z żądania ma pierwszeństwo przed
+    rzeczywistą, bo to ją Caddyfile importuje; cel dowiązania spoza katalogu nie może wyjść poza kopię roboczą."""
+    for kandydat in kandydaci:
+        if kandydat and os.path.normpath(kandydat).startswith(korzen + "/"):
+            return os.path.relpath(os.path.normpath(kandydat), korzen)
+    raise BladPliku("walidacja-nieudana", "Nie można sprawdzić tego pliku Caddy: leży poza katalogiem konfiguracji Caddy. Zapis wstrzymano.")
+
+
+def _zastap_dowiazania_w_kopii(korzen_kopii: str, wzgledna: str) -> None:
+    """Dowiązanie katalogu na drodze do pliku w kopii roboczej zostaje zastąpione kopią jego celu: zapis kandydata nie może wyjść
+    przez dowiązanie poza katalog tymczasowy ani zmienić pliku, na który ono wskazuje."""
+    biezacy = korzen_kopii
+    for czlon in os.path.dirname(wzgledna).split(os.sep):
+        if czlon in ("", "."):
+            continue
+        biezacy = os.path.join(biezacy, czlon)
+        if os.path.islink(biezacy):
+            cel = os.path.realpath(biezacy)
+            os.unlink(biezacy)
+            if not os.path.isdir(cel):
+                raise BladPliku("walidacja-nieudana", "Nie można sprawdzić tego pliku Caddy: jego katalog jest uszkodzonym dowiązaniem. Zapis wstrzymano.")
+            shutil.copytree(cel, biezacy, symlinks=True)
+            _udostepnij_do_zapisu(biezacy)
+
+
+def _sprawdz_krytyczny(rodzaj: str, cel: str, tresc: bytes, sciezka_zadania: str | None = None) -> None:
     """Sprawdza nową treść w katalogu tymczasowym, zanim cokolwiek zostanie podmienione."""
     with tempfile.TemporaryDirectory(prefix="danaco-walidacja-") as tmp:
         nazwa = os.path.basename(cel)
@@ -799,12 +826,13 @@ def _sprawdz_krytyczny(rodzaj: str, cel: str, tresc: bytes) -> None:
             # Kod 64 to tylko ostrzeżenia (np. nieosiągalne źródło); błędy kończą się kodem 1.
             _uruchom_walidator([_program("findmnt"), "--verify", "--tab-file", kopia], (0, 64))
         elif rodzaj == "caddy":
-            korzen = "/etc/caddy"
+            korzen = KATALOG_CADDY
             kopia_drzewa = os.path.join(tmp, "caddy")
             if os.path.isdir(korzen):
                 shutil.copytree(korzen, kopia_drzewa, symlinks=True)
                 _udostepnij_do_zapisu(kopia_drzewa)
-            wzgledna = os.path.relpath(cel, korzen)
+            wzgledna = _sciezka_w_katalogu_caddy(korzen, (sciezka_zadania, cel))
+            _zastap_dowiazania_w_kopii(kopia_drzewa, wzgledna)
             _zapisz_kopie(os.path.join(kopia_drzewa, wzgledna), tresc, 0o644)
             for katalog, _, pliki in os.walk(kopia_drzewa):
                 for plik in pliki:
@@ -867,7 +895,7 @@ def zapisz_w_katalogu(katalog: Katalog, nazwa: str, p: str, tresc: bytes, zmieni
     if rodzaj is not None:
         if potwierdzenie_krytycznego != p:
             raise BladPliku("plik-krytyczny", f"{p} to plik krytyczny dla serwera. Potwierdź zapis dokładną ścieżką pliku.")
-        _sprawdz_krytyczny(rodzaj, cel, tresc)
+        _sprawdz_krytyczny(rodzaj, cel, tresc, p)
     prawa_nowego = 0o600 if WZORZEC_SEKRETU.search(cel) else 0o644
     przez_deskryptor = katalog.dostep(nazwa)
     try:

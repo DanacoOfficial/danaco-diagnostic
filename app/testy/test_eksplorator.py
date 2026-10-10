@@ -6,6 +6,7 @@ import shlex
 import stat
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -183,6 +184,47 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
             e._sprawdz_krytyczny("sudoers", "/etc/sudoers.d/probny", b"to nie jest poprawna skladnia @@@\n")
         self.assertEqual(kontekst.exception.kod, "walidacja-nieudana")
         self.assertIn("visudo", kontekst.exception.komunikat)
+
+    def walidacja_caddy_z_dowiazaniem(self, wzgledna: str, cel: Path) -> list[str]:
+        """Uruchamia sprawdzenie pliku Caddy w katalogu `k/a/b/caddy` (z kopią roboczą w `k/a/b/robocze`) i zwraca treść pliku
+        w kopii, jak widzi ją walidator; walidator jest atrapą, bo liczy się miejsce zapisu kopii."""
+        korzen = self.katalog / "a" / "b" / "caddy"
+        robocze = self.katalog / "a" / "b" / "robocze"
+        robocze.mkdir(parents=True)
+        (korzen / "witryny").parent.mkdir(parents=True, exist_ok=True)
+        widziane: list[str] = []
+
+        def walidator(polecenie, *argumenty, **nazwane) -> None:
+            widziane.append(Path(polecenie[-1]).parent.joinpath(wzgledna).read_text(encoding="utf-8"))
+
+        with (mock.patch.object(e, "KATALOG_CADDY", str(korzen)), mock.patch.object(e, "_program", return_value="/bin/true"),
+              mock.patch.object(e, "_uruchom_walidator", walidator), mock.patch.object(tempfile, "tempdir", str(robocze))):
+            e._sprawdz_krytyczny("caddy", str(cel), "nowa treść\n".encode(), str(korzen / wzgledna))
+        return widziane
+
+    def test_plik_caddy_za_dowiazaniem_poza_katalogiem_nie_jest_zapisywany_poza_kopia_robocza(self) -> None:
+        korzen = self.katalog / "a" / "b" / "caddy"
+        korzen.mkdir(parents=True)
+        (korzen / "Caddyfile").write_text("import witryny/*\n", encoding="utf-8")
+        obcy = self.katalog / "obcy"
+        obcy.mkdir()
+        (obcy / "a.caddy").write_text("stara treść\n", encoding="utf-8")
+        os.symlink(obcy / "a.caddy", korzen / "witryna.caddy")
+        self.assertEqual(self.walidacja_caddy_z_dowiazaniem("witryna.caddy", obcy / "a.caddy"), ["nowa treść\n"])
+        self.assertEqual((obcy / "a.caddy").read_text(encoding="utf-8"), "stara treść\n")
+        self.assertEqual(sorted(p.name for p in (self.katalog / "a" / "b").iterdir()), ["caddy", "robocze"])
+        self.assertEqual(list((self.katalog / "a" / "b" / "robocze").iterdir()), [])
+
+    def test_plik_caddy_w_katalogu_bedacym_dowiazaniem_nie_zapisuje_do_celu_dowiazania(self) -> None:
+        korzen = self.katalog / "a" / "b" / "caddy"
+        korzen.mkdir(parents=True)
+        (korzen / "Caddyfile").write_text("import witryny/*\n", encoding="utf-8")
+        obcy = self.katalog / "obcy"
+        obcy.mkdir()
+        (obcy / "a.caddy").write_text("stara treść\n", encoding="utf-8")
+        os.symlink(obcy, korzen / "witryny")
+        self.assertEqual(self.walidacja_caddy_z_dowiazaniem("witryny/a.caddy", obcy / "a.caddy"), ["nowa treść\n"])
+        self.assertEqual((obcy / "a.caddy").read_text(encoding="utf-8"), "stara treść\n")
 
     def test_brak_walidatora_wstrzymuje_zapis(self) -> None:
         with mock.patch.object(e, "KATALOGI_PROGRAMOW", ()), mock.patch.dict(os.environ, {"PATH": ""}):
