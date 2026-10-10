@@ -8,7 +8,7 @@ MAKS_DLUGOSC = 200
 MAKS_DLUGOSC_WEJSCIA = 4000
 
 NAZWY_DOKLADNE = {"auth", "bearer", "authorization", "cookie", "psk", "pat"}
-KONCOWKI_NAZW = ("pass", "pwd", "key")
+KONCOWKI_NAZW = ("pass", "pwd", "pw", "key")
 CZESCI_NAZW = (
     "token", "password", "passwd", "passphrase", "secret", "apikey", "credential", "privatekey", "accesskey",
 )
@@ -17,8 +17,20 @@ FLAGI_Z_WARTOSCIA_DLA_POLECEN = {
     "redis-cli": {"-a"},
     "curl": {"-u", "--user", "--proxy-user"},
     "wget": {"--password", "--http-password", "--ftp-password"},
+    "ldappasswd": {"-w", "-a", "-s"},
+    **{polecenie: {"-w"} for polecenie in (
+        "ldapsearch", "ldapmodify", "ldapadd", "ldapdelete", "ldapmodrdn", "ldapcompare", "ldapwhoami", "ldapexop",
+    )},
 }
-POLECENIA_MYSQL = {"mysql", "mysqldump", "mysqladmin", "mariadb", "mariadb-dump", "mariadb-admin"}
+POLECENIA_MYSQL = {
+    "mysql", "mysqldump", "mysqladmin", "mysqlcheck", "mysqlimport", "mysqlshow", "mysqlslap", "mysqlbinlog", "mysql_upgrade",
+    "mariadb", "mariadb-dump", "mariadb-admin", "mariadb-check", "mariadb-import", "mariadb-show", "mariadb-slap", "mariadb-binlog",
+    "mariadb-upgrade", "mariabackup", "mariadb-backup",
+}
+# Archiwizery przyjmują hasło tylko dokleione do „-p” (bez spacji).
+POLECENIA_Z_HASLEM_DOKLEJONYM_DO_P = {"7z", "7za", "7zr", "7zz", "rar", "unrar"}
+_NAZWY_MYSQL_WZORZEC = "|".join(re.escape(n) for n in sorted(POLECENIA_MYSQL))
+_NAZWY_ARCHIWIZEROW_WZORZEC = "|".join(re.escape(n) for n in sorted(POLECENIA_Z_HASLEM_DOKLEJONYM_DO_P))
 NAGLOWKI_SEKRETNE = re.compile(r"^(authorization|proxy-authorization|cookie|x-api-key|x-auth-token)\s*:", re.IGNORECASE)
 
 WZORCE_TOKENOW = (
@@ -36,11 +48,12 @@ CIAG_BASE64 = re.compile(
     r"(?<![A-Za-z0-9+/=_-])(?=[A-Za-z0-9+/_-]*[A-Z])(?=[A-Za-z0-9+/_-]*[a-z])(?=[A-Za-z0-9+/_-]*[0-9])"
     r"[A-Za-z0-9+/_-]{33,}={0,2}(?![A-Za-z0-9+/=_-])"
 )
+# W adresach znak „=” bywa zakodowany jako „%3D”, a „&” jako „%26”.
 PRZYPISANIE_SEKRETU = re.compile(
-    r"(?<![A-Za-z0-9_.-])("
+    r"(?:(?<![A-Za-z0-9_.-])|(?<=%26))("
     r"[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|apikey|api_key|credential)[A-Za-z0-9_.-]*"
-    r"|(?:[A-Za-z0-9_.-]*[_.-])?(?:pass|pwd|key)"
-    r")=(\"[^\"]*\"|'[^']*'|\S+)",
+    r"|(?:[A-Za-z0-9_.-]*[_.-])?(?:pass|pwd|pw|key)"
+    r")(=|%3[Dd])(\"[^\"]*\"|'[^']*'|\S+)",
     re.IGNORECASE,
 )
 # Polecenia procesów innych kont bywają pisane z hasłami i kluczami w nietypowych miejscach, więc zasłania się też długie ciągi liter i cyfr,
@@ -50,10 +63,10 @@ DLUGI_TOKEN = re.compile(r"(?<![\w/.:@-])(?!-)(?=[A-Za-z0-9_-]*[A-Z])(?=[A-Za-z0
 
 # W dziennikach programy piszą sekrety też jako „nazwa: wartość” i w JSON, a nie tylko jako argumenty polecenia.
 WARTOSC_PO_NAZWIE_SEKRETU = re.compile(
-    r"""(?<![\w./-])([\\"']*)(?![\w.-]*\.(?:service|timer|socket|mount|path|target)\b)("""
+    r"""(?:(?<![\w./-])|(?<=%26))([\\"']*)(?![\w.-]*\.(?:service|timer|socket|mount|path|target)\b)("""
     r"[\w.-]*(?:token|password|passwd|passphrase|secret|apikey|api_key|credential|haslo|hasło|sekret|klucz)[\w.-]*"
-    r"|(?:[\w.-]*[_.-])?(?:pass|pwd|key)"
-    r""")([\\"']*\s*[:=]\s*)(\\*"[^"]*"|'[^']*'|[^\s,;}]+)""",
+    r"|(?:[\w.-]*[_.-])?(?:pass|pwd|pw|key)"
+    r""")([\\"']*\]?\s*(?::|=|%3[DdAa])\s*)(\\*"[^"]*"|'[^']*'|[^\s,;}]+)""",
     re.IGNORECASE,
 )
 
@@ -64,13 +77,16 @@ WZORCE_SEKRETOW_W_TEKSCIE = (
     (re.compile(r"(-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----).*", re.DOTALL), rf"\1 {MASKA}"),
     (re.compile(
         r"(?<![A-Za-z0-9_])(--?(?:[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|api-?key|credential|access-key)[A-Za-z0-9_.-]*"
-        r"|[A-Za-z0-9_.-]*(?:pass|pwd)))"
+        r"|[A-Za-z0-9_.-]*(?:pass|pwd|pw)))"
         r"(?<!file)(?<!path)(?<!dir)\s+(?!-)(?:\"[^\"]*\"|'[^']*'|\S+)", re.IGNORECASE), rf"\1 {MASKA}"),
     (re.compile(r"(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]*has(?:lo|ło)[A-Za-z0-9_.-]*)=(?:\"[^\"]*\"|'[^']*'|\S+)", re.IGNORECASE), rf"\1={MASKA}"),
     (re.compile(
         r"(?<![A-Za-z0-9_./-])(\"{n}\"|'{n}'|{n})\s*:\s*(?:\"[^\"]*\"|'[^']*'|[^\s,}}]+)".format(
             n=r"[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|api_?key|credentials?|has(?:lo|ło))"), re.IGNORECASE), rf"\1: {MASKA}"),
-    (re.compile(r"(\b(?:mysql|mysqldump|mysqladmin|mariadb|mariadb-dump|mariadb-admin)\b[^\n]*?\s)-p(?=\S)\S+"), rf"\1-p{MASKA}"),
+    (re.compile(rf"(\b(?:{_NAZWY_MYSQL_WZORZEC})\b[^\n]*?\s)-p\s*(?=[^\s-])\S+"), rf"\1-p{MASKA}"),
+    (re.compile(rf"(\b(?:{_NAZWY_ARCHIWIZEROW_WZORZEC})\b[^\n]*?\s)-p(?=\S)\S+"), rf"\1-p{MASKA}"),
+    (re.compile(r"(\bldap[a-z]+\b[^\n]*?\s-w)\s*\S+"), rf"\1 {MASKA}"),
+    (re.compile(r"(\b[\w.]*(?:password|passwd|passphrase|secret|token)\w*\(\s*)(?:\"[^\"]*\"|'[^']*')", re.IGNORECASE), rf"\1{MASKA}"),
     (re.compile(r"(\b(?:sshpass\s+-p|redis-cli\b[^\n]*?\s-a))\s*\S+"), rf"\1 {MASKA}"),
     (re.compile(r"(\bcurl\b[^\n]*?\s(?:-u|--user|--proxy-user))\s+\S+"), rf"\1 {MASKA}"),
     (re.compile(r"(\blftp\b[^\n]*?\s-u\s+[^,\s]+),\S+"), rf"\1,{MASKA}"),
@@ -108,7 +124,7 @@ def _maskuj_argument(argument: str) -> str:
 
 def _maskuj_pozostale(tekst: str) -> str:
     tekst = DANE_UWIERZYTELNIAJACE_W_ADRESIE.sub(MASKA, tekst)
-    tekst = PRZYPISANIE_SEKRETU.sub(lambda m: f"{m.group(1)}={MASKA}", tekst)
+    tekst = PRZYPISANIE_SEKRETU.sub(lambda m: f"{m.group(1)}{m.group(2)}{MASKA}", tekst)
     for wzorzec in WZORCE_TOKENOW:
         tekst = wzorzec.sub(MASKA, tekst)
     tekst = CIAG_SZESNASTKOWY.sub(MASKA, tekst)
@@ -139,7 +155,7 @@ def oczysc_polecenie(argv: list[str], maks: int = MAKS_DLUGOSC) -> str:
             wynik.append(argument)
             po_samym_p = True
             continue
-        if nazwa_programu in POLECENIA_MYSQL and re.match(r"^-p.+", argument):
+        if (nazwa_programu in POLECENIA_MYSQL or nazwa_programu in POLECENIA_Z_HASLEM_DOKLEJONYM_DO_P) and re.match(r"^-p.+", argument):
             wynik.append(f"-p{MASKA}")
             continue
         if nazwa_programu == "sshpass" and wynik and not argument.startswith("-"):

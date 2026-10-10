@@ -1,6 +1,6 @@
 import unittest
 
-from danaco_diagnostic.oczyszczanie import MAKS_DLUGOSC, MASKA, oczysc_polecenie, oczysc_tekst
+from danaco_diagnostic.oczyszczanie import MAKS_DLUGOSC, MASKA, maskuj_tekst, oczysc_polecenie, oczysc_tekst
 
 
 class TestOczyszczania(unittest.TestCase):
@@ -77,6 +77,64 @@ class TestOczyszczania(unittest.TestCase):
         self.assertEqual(len(pelne), 1000)
         self.assertTrue(pelne.startswith(krotkie[:-1]))
         self.assertNotIn("tajne", oczysc_polecenie(["a", "--token", "tajne"], 1000))
+
+class TestBrakowMaskowania(unittest.TestCase):
+    """Sekrety w formach, których nie wyłapywały wcześniejsze wzorce; to samo maskowanie stosuje asystent (`zamaskuj`)."""
+
+    def test_haslo_przy_fladze_p_programow_bazodanowych_i_archiwizerow(self) -> None:
+        for argv in (["mysql", "-u", "root", "-p", "Tajne123", "baza"], ["mariadb-dump", "-pTajne123", "baza"],
+                     ["mysqlcheck", "-u", "root", "-pTajne123", "--all-databases"], ["mariabackup", "--backup", "-pTajne123"],
+                     ["7z", "a", "-pTajne123", "arch.7z", "plik"], ["unrar", "x", "-pTajne123", "arch.rar"]):
+            with self.subTest(argv=argv):
+                self.assertNotIn("Tajne123", oczysc_polecenie(argv))
+        self.assertIn("baza", oczysc_polecenie(["mysqlcheck", "-pTajne123", "baza"]))
+
+    def test_haslo_przy_fladze_p_w_wolnym_tekscie(self) -> None:
+        for tekst in ("+ mysql -u root -p Tajne123 baza", "sh -c 'mysqlcheck -u root -pTajne123 baza'", "7z a -pTajne123 a.7z x"):
+            with self.subTest(tekst=tekst):
+                self.assertNotIn("Tajne123", oczysc_tekst(tekst, 400))
+                self.assertNotIn("Tajne123", maskuj_tekst(tekst))
+
+    def test_flaga_pw(self) -> None:
+        for argv in (["narzedzie", "--pw", "Tajne123", "x"], ["narzedzie", "--pw=Tajne123", "x"], ["sh", "-c", "narzedzie --pw Tajne123 x"]):
+            with self.subTest(argv=argv):
+                wynik = oczysc_polecenie(argv)
+                self.assertNotIn("Tajne123", wynik)
+                self.assertTrue(wynik.endswith(" x"))
+        self.assertNotIn("Tajne123", oczysc_tekst("narzedzie --pw Tajne123 x", 400))
+        self.assertNotIn("Tajne123", maskuj_tekst("narzedzie --pw Tajne123 x"))
+
+    def test_ldap_haslo_przy_fladze_w(self) -> None:
+        for argv in (["ldapsearch", "-x", "-D", "cn=a", "-w", "Tajne123", "-b", "dc=x"], ["ldapsearch", "-wTajne123", "-b", "dc=x"],
+                     ["ldapmodify", "-x", "-w", "Tajne123"], ["sh", "-c", "ldapsearch -x -w Tajne123 -b dc=x"]):
+            with self.subTest(argv=argv):
+                self.assertNotIn("Tajne123", oczysc_polecenie(argv))
+        self.assertIn("-b dc=x", oczysc_polecenie(["ldapsearch", "-w", "Tajne123", "-b", "dc=x"]))
+        self.assertEqual(oczysc_polecenie(["ldapsearch", "-W", "-b", "dc=x"]), "ldapsearch -W -b dc=x")
+        self.assertNotIn("Tajne123", oczysc_tekst("ldapsearch -x -w Tajne123 -b dc=x", 400))
+        self.assertNotIn("Tajne123", maskuj_tekst("ldapsearch -x -w Tajne123 -b dc=x"))
+
+    def test_kod_python_z_haslem_w_argumencie_c(self) -> None:
+        for kod in ("pw = 'Tajne123'; print(1)", "import x; x.login(password = 'Tajne123')", "import os; os.environ['DB_PASS'] = 'Tajne123'",
+                    "import x; x.set_password('Tajne123')", 'haslo = "Tajne 123"; print(1)', "d = {'secret': 'Tajne123'}"):
+            with self.subTest(kod=kod):
+                self.assertNotIn("Tajne123", oczysc_polecenie(["python3", "-c", kod]))
+                self.assertNotIn("Tajne123", maskuj_tekst(f'python3 -c "{kod}"'))
+        self.assertIn("print(1)", oczysc_polecenie(["python3", "-c", "pw = 'Tajne123'; print(1)"]))
+
+    def test_kodowanie_procentowe_znaku_rownosci_w_adresach(self) -> None:
+        for adres in ("http://h/?password%3DTajne123", "http://h/p?a%3D1&token%3dTajne123", "http://h/?a%3D1%26api_key%3DTajne123"):
+            with self.subTest(adres=adres):
+                self.assertNotIn("Tajne123", oczysc_polecenie(["curl", adres]))
+                self.assertNotIn("Tajne123", oczysc_polecenie(["sh", "-c", f"curl {adres}"]))
+                self.assertNotIn("Tajne123", oczysc_tekst(f"GET {adres}", 400))
+                self.assertNotIn("Tajne123", maskuj_tekst(adres))
+
+    def test_zwykle_polecenia_z_podobnymi_flagami_bez_zmian(self) -> None:
+        for argv in (["ssh", "-p", "22", "host"], ["ldapsearch", "-x", "-b", "dc=x"], ["python3", "-c", "print('ok')"],
+                     ["mysql", "-u", "root", "-h", "x", "baza"], ["curl", "http://h/?a%3D1&b%3D2"]):
+            with self.subTest(argv=argv):
+                self.assertEqual(oczysc_polecenie(argv), " ".join(argv))
 
 
 class TestOczyszczaniaWierszyDziennika(unittest.TestCase):
