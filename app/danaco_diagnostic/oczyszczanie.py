@@ -44,8 +44,8 @@ PRZYPISANIE_SEKRETU = re.compile(
     re.IGNORECASE,
 )
 # Polecenia procesów innych kont bywają pisane z hasłami i kluczami w nietypowych miejscach, więc zasłania się też długie ciągi liter i cyfr,
-# które wyglądają na token albo hasło (ścieżki, nazwy jednostek, adresy i identyfikatory UUID, np. sesji, zostają).
-DLUGI_TOKEN = re.compile(r"(?<![\w/.:@-])(?![0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(?![\w/.@-]))(?=[A-Za-z0-9_-]*[A-Za-z])(?=[A-Za-z0-9_-]*[0-9])[A-Za-z0-9_-]{24,}(?![\w/.@-])")
+# które wyglądają na token albo hasło: wielkie i małe litery oraz cyfry naraz (opcje, ścieżki, nazwy jednostek i nazwy pisane małymi literami zostają).
+DLUGI_TOKEN = re.compile(r"(?<![\w/.:@-])(?!-)(?=[A-Za-z0-9_-]*[A-Z])(?=[A-Za-z0-9_-]*[a-z])(?=[A-Za-z0-9_-]*[0-9])[A-Za-z0-9_-]{24,}(?![\w/.@-])")
 
 
 # W dziennikach programy piszą sekrety też jako „nazwa: wartość” i w JSON, a nie tylko jako argumenty polecenia.

@@ -114,7 +114,8 @@ class TestMaskowaniaPolecen(PodstawaListy):
 
     def test_zwykle_polecenia_zostaja_bez_zmian(self) -> None:
         for tekst in ("/usr/bin/python3 -m http.server 8080 /danaco-nexus/danaco-projects/danaco-diagnostic", "danaco-diagnostic-du-0123456789ab.service",
-                      "start --sesja 2026-10-10-0e4d633b"):
+                      "start --sesja 2026-10-10-0e4d633b", "claude --resume=6d66cf5f-fcac-4c65-9af2-1215149d8b26",
+                      "chrome --disallow-v8-feature-flag-overrides --shared-files=v8_context_snapshot_data:100"):
             with self.subTest(tekst=tekst):
                 self.assertEqual(oczysc_polecenie(tekst.split(" "), 1000), tekst)
 
