@@ -176,7 +176,7 @@ ustal_wyjscie_i_serwer() {
 	fi
 	case "$WYJSCIE" in /*) ;; *) blad "Ścieżka wyjścia musi być bezwzględna: $WYJSCIE" ;; esac
 	WYJSCIE=${WYJSCIE%/}
-	[ -n "$SERWER" ] || SERWER=$(hostname)
+	[ -n "$SERWER" ] || SERWER=$(hostname -s)
 	[[ "$SERWER" =~ ^[a-z][a-z0-9-]{1,40}$ ]] || blad "Niepoprawna nazwa serwera: $SERWER"
 }
 
