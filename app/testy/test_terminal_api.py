@@ -220,7 +220,8 @@ class TestPracyPrzezApi(PodstawaApiTerminala):
         self.assertEqual(self.wejscie(identyfikator, polecenie, 0)[1]["przyjete"], dlugosc)
         self.wejscie(identyfikator, "echo stop-znacznik\n", dlugosc)
         self.assertTrue(odbior.czytaj_wynik(b"stop-znacznik"))
-        self.assertEqual(bytes(odbior.dane).count(b"\r\nraz-2\r\n"), 1)
+        # Wejście wpisane przed znakiem zachęty powłoki daje „$ raz-2” bez nowego wiersza przed wynikiem, więc liczy się sam wynik polecenia.
+        self.assertEqual(bytes(odbior.dane).count(b"raz-2\r\n"), 1, bytes(odbior.dane))
 
     def test_zle_wejscie(self) -> None:
         identyfikator = self.otworz()

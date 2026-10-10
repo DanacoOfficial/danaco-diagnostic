@@ -7,6 +7,7 @@
 const { spawn } = require("child_process");
 const path = require("path");
 const { chromium } = require("playwright");
+const { przejmij } = require("./kolejka.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -428,13 +429,15 @@ async function czekajNaSerwerProbny() {
     await czekajNaSerwerProbny();
     const wszystkie = { scenariuszBezczynnej, scenariuszBezPetli, scenariuszEdytora, scenariuszOkna, scenariuszTerminala, scenariuszRozmowyZAsystentem, scenariuszRozmowyGlosowej, scenariuszPytaniaWPasku, scenariuszPowrotuNaPierwszyPlan, scenariuszSkryptuAplikacji, scenariuszPowiadomienPoAktualizacji, scenariuszPropozycji };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
-      if (wybrane && !wybrane.includes(nazwa)) continue;
+      if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await stub("/_stan", JSON.parse(require("fs").readFileSync(path.join(katalog, "stan.json"), "utf8")));
+      const poczatek = performance.now();
       try {
         await scenariusz(przegladarka);
       } catch (blad) {
         wynik(nazwa + ": scenariusz przerwany wyjątkiem", false, String(blad.stack).split("\n").slice(0, 8).join(" / "));
       }
+      console.log(`CZAS  ${nazwa} ${((performance.now() - poczatek) / 1000).toFixed(1)} s`);
     }
   } finally {
     await przegladarka.close();

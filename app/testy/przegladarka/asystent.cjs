@@ -6,6 +6,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { przejmij } = require("./kolejka.cjs");
 const p = require("./asystent-pomoce.cjs");
 const glos = require("./asystent-glos.cjs");
 const pasekWierzch = require("./asystent-pasek-wierzch.cjs");
@@ -958,14 +959,16 @@ async function czekajNaSerwerProbny() {
       scenariuszTerminalaIWlasciwosci, scenariuszPrzeciaganiaPaska, scenariuszPolozeniaOkna, scenariuszTelefonu, scenariuszSzerokosci,
     }, glos.scenariusze, pasekWierzch.scenariusze, { scenariuszBezMowyINiedostepnego, scenariuszSesji, scenariuszRuchuIKolorow, scenariuszDostepnosci });
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
-      if (wybrane && !wybrane.includes(nazwa)) continue;
+      if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       const stanBazowy = JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
       await p.stub("/_stan", stanBazowy);
+      const poczatek = performance.now();
       try {
         await scenariusz(przegladarka);
       } catch (blad) {
         wynik(nazwa + ": scenariusz przerwany wyjątkiem", false, String(blad.message).split("\n")[0] + " @ " + (String(blad.stack).match(/asystent[\w-]*\.cjs:\d+/) || [""])[0]);
       }
+      console.log(`CZAS  ${nazwa} ${((performance.now() - poczatek) / 1000).toFixed(1)} s`);
     }
   } finally {
     serwerProbny.kill();

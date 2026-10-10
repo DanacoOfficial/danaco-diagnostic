@@ -123,7 +123,7 @@ class TestStronyHttps(PrzypadekZSerwerami):
 
         serwer = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Obsluga)
         serwer.socket = kontekst.wrap_socket(serwer.socket, server_side=True)
-        threading.Thread(target=serwer.serve_forever, daemon=True).start()
+        threading.Thread(target=serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
         self.addCleanup(serwer.server_close)
         self.addCleanup(serwer.shutdown)
         return serwer.server_address[1], zadania

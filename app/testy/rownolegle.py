@@ -1,0 +1,160 @@
+"""Równoległe uruchamianie testów: każda klasa testów jednostkowych w osobnym procesie, a pliki testów przeglądarkowych
+w kilku procesach naraz (scenariusze dzielone przez wspólną kolejkę `przegladarka/kolejka.cjs`, każdy proces z własnym
+portem, katalogiem tymczasowym i serwerem próbnym).
+
+Użycie (z katalogu `app`): /usr/bin/python3 -m testy.rownolegle jednostkowe|przegladarkowe|wszystkie [--procesy N]
+Kod wyjścia: 0 wszystko przeszło, 1 któraś grupa nie przeszła albo przekroczyła limit czasu.
+"""
+
+import argparse
+import contextlib
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from pathlib import Path
+
+# Wczytanie testów do podziału na grupy nie zostawia plików .pyc w drzewie (jak PYTHONDONTWRITEBYTECODE w grupach).
+sys.dont_write_bytecode = True
+KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
+KATALOG_TESTOW = Path(__file__).resolve().parent
+PYTHON = sys.executable or "/usr/bin/python3"
+LIMIT_GRUPY_S = 900
+# Liczba procesów na plik testów przeglądarkowych, dobrana do sumy czasu jego scenariuszy (pliki spoza listy: jeden proces).
+PROCESY_PRZEGLADARKI = {
+    "test_strona_przegladarka": 8,
+    "test_asystent_przegladarka": 3,
+    "test_aktualizacja_przegladarka": 3,
+}
+
+
+@dataclass
+class Grupa:
+    nazwa: str
+    cel: str
+    srodowisko: dict[str, str] = field(default_factory=dict)
+    waga: int = 0
+
+
+@dataclass
+class Wynik:
+    grupa: Grupa
+    kod: int
+    wyjscie: str
+    czas_s: float
+    przekroczony: bool = False
+
+    def liczba(self, rodzaj: str) -> int:
+        dopasowanie = re.search(rf"\b{rodzaj}=(\d+)", self.wyjscie[-300:])
+        return int(dopasowanie.group(1)) if dopasowanie else 0
+
+    @property
+    def testy(self) -> int:
+        dopasowanie = re.search(r"^Ran (\d+) tests? in", self.wyjscie, re.MULTILINE)
+        return int(dopasowanie.group(1)) if dopasowanie else 0
+
+
+def _wszystkie_testy(zestaw: unittest.TestSuite):
+    for element in zestaw:
+        if isinstance(element, unittest.TestSuite):
+            yield from _wszystkie_testy(element)
+        else:
+            yield element
+
+
+def grupy_jednostkowe() -> list[Grupa]:
+    """Klasy testów ze wszystkich modułów poza przeglądarkowymi; moduł, którego nie da się wczytać, jest grupą sam w sobie
+    (jego uruchomienie pokaże błąd importu)."""
+    zestaw = unittest.defaultTestLoader.discover(str(KATALOG_TESTOW), top_level_dir=str(KATALOG_APLIKACJI))
+    grupy: dict[str, Grupa] = {}
+    for test in _wszystkie_testy(zestaw):
+        if type(test).__name__ == "_FailedTest":
+            modul = cel = test._testMethodName
+        else:
+            modul = type(test).__module__
+            cel = f"{modul}.{type(test).__qualname__}"
+        if modul.endswith("_przegladarka"):
+            continue
+        if cel not in grupy:
+            plik = KATALOG_APLIKACJI / (modul.replace(".", "/") + ".py")
+            grupy[cel] = Grupa(cel, cel, waga=plik.stat().st_size if plik.is_file() else 0)
+    # Najpierw klasy z największych modułów: długie grupy nie zostają na koniec, gdy reszta procesów już stoi.
+    return sorted(grupy.values(), key=lambda g: -g.waga)
+
+
+def grupy_przegladarkowe(kolejki: Path) -> list[Grupa]:
+    grupy = []
+    for plik in sorted(KATALOG_TESTOW.glob("test_*_przegladarka.py")):
+        modul = plik.stem
+        procesy = PROCESY_PRZEGLADARKI.get(modul, 1)
+        kolejka = kolejki / modul
+        kolejka.mkdir()
+        for numer in range(1, procesy + 1):
+            srodowisko = {"DANACO_TESTY_PRZEGLADARKA": "1"}
+            if procesy > 1:
+                srodowisko["DANACO_KOLEJKA"] = str(kolejka)
+            grupy.append(Grupa(f"{modul} [{numer}/{procesy}]", f"testy.{modul}", srodowisko))
+    return grupy
+
+
+def uruchom_grupe(grupa: Grupa) -> Wynik:
+    """Grupa działa we własnej sesji, a po końcu (także po przekroczeniu czasu) cała jej grupa procesów jest kończona."""
+    srodowisko = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", **grupa.srodowisko)
+    poczatek = time.monotonic()
+    with tempfile.TemporaryFile("w+", encoding="utf-8") as wyjscie:
+        proces = subprocess.Popen([PYTHON, "-m", "unittest", grupa.cel], cwd=KATALOG_APLIKACJI, env=srodowisko, stdin=subprocess.DEVNULL,
+                                  stdout=wyjscie, stderr=subprocess.STDOUT, start_new_session=True)
+        przekroczony = False
+        try:
+            kod = proces.wait(timeout=LIMIT_GRUPY_S)
+        except subprocess.TimeoutExpired:
+            przekroczony = True
+            kod = -1
+        finally:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(proces.pid, signal.SIGKILL)
+            proces.wait()
+        wyjscie.seek(0)
+        return Wynik(grupa, kod, wyjscie.read(), time.monotonic() - poczatek, przekroczony)
+
+
+def uruchom(grupy: list[Grupa], procesy: int, etap: str) -> bool:
+    poczatek = time.monotonic()
+    with ThreadPoolExecutor(max_workers=max(1, procesy)) as wykonawca:
+        wyniki = list(wykonawca.map(uruchom_grupe, grupy))
+    czas = time.monotonic() - poczatek
+    nieudane = [w for w in wyniki if w.kod != 0]
+    for wynik in nieudane:
+        print(f"\n=== {wynik.grupa.nazwa}: " + (f"przekroczony limit {LIMIT_GRUPY_S} s" if wynik.przekroczony else f"kod wyjścia {wynik.kod}"), flush=True)
+        print(wynik.wyjscie.rstrip()[-20000:], flush=True)
+    razem = sum(w.testy for w in wyniki)
+    pominiete = sum(w.liczba("skipped") for w in wyniki)
+    najdluzsze = ", ".join(f"{w.grupa.nazwa} {w.czas_s:.0f} s" for w in sorted(wyniki, key=lambda w: -w.czas_s)[:3])
+    print(f"{etap}: {razem} testów w {len(grupy)} grupach ({procesy} naraz), {czas:.0f} s; pominięte: {pominiete}; "
+          f"najdłuższe: {najdluzsze}; " + (f"NIEUDANE grupy: {len(nieudane)} ({', '.join(w.grupa.nazwa for w in nieudane)})" if nieudane else "OK"), flush=True)
+    return not nieudane
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="python3 -m testy.rownolegle", description="Równoległe testy danaco-diagnostic.")
+    parser.add_argument("etap", choices=["jednostkowe", "przegladarkowe", "wszystkie"])
+    parser.add_argument("--procesy", type=int, default=max(2, (os.cpu_count() or 4) // 2), help="ile grup testów jednostkowych naraz")
+    argumenty = parser.parse_args()
+    ok = True
+    if argumenty.etap in ("jednostkowe", "wszystkie"):
+        ok = uruchom(grupy_jednostkowe(), argumenty.procesy, "Testy jednostkowe")
+    if ok and argumenty.etap in ("przegladarkowe", "wszystkie"):
+        with tempfile.TemporaryDirectory(prefix="danaco-kolejka-") as kolejki:
+            grupy = grupy_przegladarkowe(Path(kolejki))
+            ok = uruchom(grupy, len(grupy), "Testy przeglądarkowe")
+    raise SystemExit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    main()

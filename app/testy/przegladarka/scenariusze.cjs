@@ -6,6 +6,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { przejmij } = require("./kolejka.cjs");
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -36,6 +37,10 @@ function wynik(nazwa, ok, szczegoly) {
 }
 const stub = (sciezka, tresc) => fetch(STUB + sciezka, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tresc) });
 const licznik = () => fetch(STUB + "/_licznik").then((r) => r.json());
+// Czeka, aż liczniki usługi próbnej spełnią warunek (najwyżej `ms`); wynik sprawdza potem samo sprawdzenie.
+async function czekajNaLicznik(warunek, ms = 5000) {
+  for (const koniec = Date.now() + ms; Date.now() < koniec && !warunek(await licznik());) await new Promise((r) => setTimeout(r, 100));
+}
 const plik = (nazwa, trasa) => "file://" + path.join(katalog, nazwa) + (trasa || "");
 // Edytor kodu leży w otwartym cieniu DOM, który selektory CSS Playwright przeszukują; treść to teksty wierszy.
 const poleEdytora = (strona) => strona.locator(".cm-content");
@@ -121,33 +126,33 @@ async function scenariuszOffline(przegladarka) {
 
 /* ---------- Każda trasa z pliku i na żywo ---------- */
 
-async function scenariuszTras(przegladarka) {
-  for (const [nazwa, plikStrony] of [["z pliku", "offline.html"], ["na żywo", "zywa.html"]]) {
-    const { kontekst, strona, bledy } = await otworz(przegladarka);
-    const naruszeniaCsp = [];
-    strona.on("console", (m) => { if (/Content Security Policy/i.test(m.text())) naruszeniaCsp.push(m.text().slice(0, 120)); });
-    await strona.goto(plik(plikStrony, "#/"));
-    if (plikStrony === "zywa.html") await naZywo(strona);
-    const puste = [];
-    const zAwaria = [];
-    for (const trasa of TRASY) {
-      await przejdz(strona, trasa);
-      const tekst = await strona.locator("body").innerText();
-      if (!(await tytul(strona)).trim()) puste.push(trasa);
-      if (/awari/i.test(tekst)) zAwaria.push(trasa);
-      if (/undefined|NaN|\[object/.test(tekst)) puste.push(trasa + " (surowe wartości)");
-    }
-    wynik(`trasy ${nazwa}: każda z ${TRASY.length} tras ma tytuł i nie pokazuje surowych wartości`, puste.length === 0, puste.join(", "));
-    wynik(`trasy ${nazwa}: w interfejsie nie ma słowa „awaria”`, zAwaria.length === 0, zAwaria.join(", "));
-    await przejdz(strona, "#/nie/ma/takiej");
-    wynik(`trasy ${nazwa}: nieznana trasa pokazuje „Nie ma takiej strony”`, /Nie ma takiej strony/.test(await tytul(strona)));
-    await przejdz(strona, "#/serwer/nieznany/uslugi");
-    wynik(`trasy ${nazwa}: nieznany serwer jest nazwany w komunikacie`, /Serwera nieznany nie ma w danych/.test(await strona.locator("#widok").innerText()));
-    wynik(`trasy ${nazwa}: brak naruszeń polityki treści`, naruszeniaCsp.length === 0, naruszeniaCsp.join(" | "));
-    wynik(`trasy ${nazwa}: brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
-    await kontekst.close();
+async function przebiegTras(przegladarka, nazwa, plikStrony) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  const naruszeniaCsp = [];
+  strona.on("console", (m) => { if (/Content Security Policy/i.test(m.text())) naruszeniaCsp.push(m.text().slice(0, 120)); });
+  await strona.goto(plik(plikStrony, "#/"));
+  if (plikStrony === "zywa.html") await naZywo(strona);
+  const puste = [];
+  const zAwaria = [];
+  for (const trasa of TRASY) {
+    await przejdz(strona, trasa);
+    const tekst = await strona.locator("body").innerText();
+    if (!(await tytul(strona)).trim()) puste.push(trasa);
+    if (/awari/i.test(tekst)) zAwaria.push(trasa);
+    if (/undefined|NaN|\[object/.test(tekst)) puste.push(trasa + " (surowe wartości)");
   }
+  wynik(`trasy ${nazwa}: każda z ${TRASY.length} tras ma tytuł i nie pokazuje surowych wartości`, puste.length === 0, puste.join(", "));
+  wynik(`trasy ${nazwa}: w interfejsie nie ma słowa „awaria”`, zAwaria.length === 0, zAwaria.join(", "));
+  await przejdz(strona, "#/nie/ma/takiej");
+  wynik(`trasy ${nazwa}: nieznana trasa pokazuje „Nie ma takiej strony”`, /Nie ma takiej strony/.test(await tytul(strona)));
+  await przejdz(strona, "#/serwer/nieznany/uslugi");
+  wynik(`trasy ${nazwa}: nieznany serwer jest nazwany w komunikacie`, /Serwera nieznany nie ma w danych/.test(await strona.locator("#widok").innerText()));
+  wynik(`trasy ${nazwa}: brak naruszeń polityki treści`, naruszeniaCsp.length === 0, naruszeniaCsp.join(" | "));
+  wynik(`trasy ${nazwa}: brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+  await kontekst.close();
 }
+const scenariuszTrasZPliku = (przegladarka) => przebiegTras(przegladarka, "z pliku", "offline.html");
+const scenariuszTrasNaZywo = (przegladarka) => przebiegTras(przegladarka, "na żywo", "zywa.html");
 
 /* ---------- Przejścia między podstronami i „wstecz” ---------- */
 
@@ -277,17 +282,26 @@ function problemyUkladu() {
   return wynik0;
 }
 
+// Strona ma tylko jasny wygląd: bez reguł zależnych od schematu systemu (CSS @media i matchMedia) układ przy ciemnym ustawieniu
+// jest ten sam co przy jasnym, więc ciemne ustawienie wystarczy sprawdzić raz (wygląd, błędy skryptu). Gdy takie reguły się
+// pojawią, układ i dostępność są znów sprawdzane przy obu ustawieniach na wszystkich szerokościach.
+const regulyCiemnegoSchematu = () => /prefers-color-scheme/.test(fs.readFileSync(path.join(katalog, "zywa.html"), "utf8"));
+
+const TRASY_UKLADU = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/dostep", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/aktualizacje",
+  "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("dysk:/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco:ostrzezenie"), ...TRASY_STRON];
+
 async function scenariuszUkladu(przegladarka) {
-  const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/dostep", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/maszyny", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/aktualizacje",
-    "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("dysk:/mnt/kopie_zapasowe/udzial_sieciowy_ovh_serwera_danaco:ostrzezenie")];
-  trasy.push(...TRASY_STRON);
+  const trasy = TRASY_UKLADU;
+  const ciemnyUklad = regulyCiemnegoSchematu();
   for (const szerokosc of [400, 820, 1366, 1920]) {
     for (const schemat of ["light", "dark"]) {
+      const pelny = schemat === "light" || ciemnyUklad;
+      if (!pelny && szerokosc !== 1366) continue;
       const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc, schemat });
       await strona.goto(plik("zywa.html", "#/"));
       await naZywo(strona);
       const problemy = [];
-      for (const trasa of trasy) {
+      for (const trasa of pelny ? trasy : []) {
         await przejdz(strona, trasa, /\/kosz$/.test(trasa));
         for (const x of await strona.evaluate(problemyUkladu)) problemy.push(trasa + ": " + x);
       }
@@ -299,7 +313,7 @@ async function scenariuszUkladu(przegladarka) {
         });
         wynik(`wygląd 1366 px, ${system}: strona zawsze jasna, bez przełącznika motywu`, wyglad.jasnosc > 200 && !wyglad.przelacznik, JSON.stringify(wyglad));
       }
-      wynik(`układ ${szerokosc} px, ${system}: brak poziomego przewijania, przyciętych komórek, ściśniętych nazw i ukrytej kolumny działań`, problemy.length === 0, problemy.slice(0, 4).join(" | "));
+      if (pelny) wynik(`układ ${szerokosc} px, ${system}: brak poziomego przewijania, przyciętych komórek, ściśniętych nazw i ukrytej kolumny działań`, problemy.length === 0, problemy.slice(0, 4).join(" | "));
       if (szerokosc === 400) {
         await przejdz(strona, "#/serwer/danaco-nexus/uslugi");
         const karta = await strona.evaluate(() => getComputedStyle(document.querySelector("#tabela-uslugi tbody tr")).display);
@@ -309,11 +323,16 @@ async function scenariuszUkladu(przegladarka) {
       await kontekst.close();
     }
   }
+}
+
+// Szerokości pośrednie w dwóch niezależnych scenariuszach (każdy zaczyna od 1460 px i zmienia rozmiar okna), żeby dzieliły się między procesy.
+async function szerokosciPosrednie(przegladarka, szerokosci, opis) {
+  const trasy = TRASY_UKLADU;
   const { kontekst, strona, bledy } = await otworz(przegladarka, { szerokosc: 1460 });
   await strona.goto(plik("zywa.html", "#/"));
   await naZywo(strona);
   const problemy = [];
-  for (const szerokosc of [560, 640, 720, 1040, 1120, 1200, 1240, 1460]) {
+  for (const szerokosc of szerokosci) {
     await strona.setViewportSize({ width: szerokosc, height: 900 });
     for (const trasa of trasy) {
       await przejdz(strona, trasa, /\/kosz$/.test(trasa));
@@ -321,13 +340,15 @@ async function scenariuszUkladu(przegladarka) {
       for (const x of await strona.evaluate(problemyUkladu)) problemy.push(szerokosc + " " + trasa + ": " + x);
     }
   }
-  wynik("układ: szerokości pośrednie 560–1460 px (także po zmianie rozmiaru okna) bez wystających tabel, ściśniętych nazw i nakładania w nagłówku", problemy.length === 0, problemy.slice(0, 4).join(" | "));
+  wynik(`układ: szerokości pośrednie ${opis} (także po zmianie rozmiaru okna) bez wystających tabel, ściśniętych nazw i nakładania w nagłówku`, problemy.length === 0, problemy.slice(0, 4).join(" | "));
   await przejdz(strona, "#/serwer/danaco-nexus/pamiec/swap");
   const swap = await strona.evaluate(() => ["swap", "pamiec"].map((k) => document.querySelector(`#tabela-swap tbody tr td[data-klucz$="|${k}"]`).textContent.trim().replace(/\s+/g, " ")));
-  wynik("układ: w widoku swap kolumna „Pamięć” pokazuje pamięć RAM, a nie ponownie swap", swap[0] === "700 MiB" && swap[1] === "250 MiB", JSON.stringify(swap));
-  wynik("układ (szerokości pośrednie): brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  wynik(`układ (${opis}): w widoku swap kolumna „Pamięć” pokazuje pamięć RAM, a nie ponownie swap`, swap[0] === "700 MiB" && swap[1] === "250 MiB", JSON.stringify(swap));
+  wynik(`układ (szerokości pośrednie ${opis}): brak błędów skryptu`, bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
+const scenariuszUkladuWaskiego = (przegladarka) => szerokosciPosrednie(przegladarka, [560, 640, 720, 1040], "560–1040 px");
+const scenariuszUkladuSzerokiego = (przegladarka) => szerokosciPosrednie(przegladarka, [1120, 1200, 1240, 1460], "1120–1460 px");
 
 /* ---------- Kroje osadzone jako data: ---------- */
 
@@ -1342,8 +1363,7 @@ async function scenariuszDostepu(przegladarka) {
   wynik("dostęp: sukces wypisuje zmiany po polsku", /Gotowe/.test(sukces) && /Dostęp przywrócony \(2 zmiany\)/.test(sukces) && /Konto admin: dodano klucz danaco-admin@danaco-pc/.test(sukces) && /Przywrócono plik ustawień sshd/.test(sukces), sukces);
   wynik("dostęp: do usługi poszło potwierdzenie „klucze”", (await licznik()).wykonanieDostepu.potwierdzenie === "klucze");
   await strona.keyboard.press("Escape");
-  await strona.waitForFunction((n) => true, null);
-  await strona.waitForTimeout(1800);
+  await czekajNaLicznik((l) => l.dostep > przed);
   wynik("dostęp: po naprawie stan jest sprawdzany ponownie", (await licznik()).dostep > przed, String((await licznik()).dostep) + " > " + przed);
 
   await strona.locator('button:text-is("Usuń obcy klucz")').click();
@@ -1493,7 +1513,7 @@ function zatruj(wartosc, klucz) {
   return wartosc;
 }
 
-async function scenariuszDanychNiepelnychIZatrutych(przegladarka) {
+async function scenariuszDanychZatrutych(przegladarka) {
   const bazowy = stanBazowy();
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/"));
@@ -1513,7 +1533,16 @@ async function scenariuszDanychNiepelnychIZatrutych(przegladarka) {
   await strona.waitForTimeout(200);
   const d2 = await strona.evaluate(() => ({ xss: window.__xss, hash: location.hash }));
   wynik("dane zatrute: tekst wyświetlony dosłownie na wszystkich trasach, bez wykonania kodu", problemy.length === 0 && d2.xss === undefined && /%3Cimg/.test(zatrutaNazwa), problemy.join(" | ") + " " + zatrutaNazwa);
+  wynik("dane zatrute: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+  await stub("/_stan", bazowy);
+  await kontekst.close();
+}
 
+async function scenariuszDanychNiepelnych(przegladarka) {
+  const bazowy = stanBazowy();
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await strona.goto(plik("zywa.html", "#/"));
+  await naZywo(strona);
   const bezSekcji = JSON.parse(JSON.stringify(bazowy));
   const nexus = bezSekcji.serwery["danaco-nexus"];
   for (const klucz of ["procesor", "pamiec", "kontenery", "maszyny", "siec", "sesje", "kosz", "procesy"]) nexus[klucz] = { dostepne: false, powod: `Źródło danych (${klucz}) nie odpowiada.` };
@@ -1537,7 +1566,7 @@ async function scenariuszDanychNiepelnychIZatrutych(przegladarka) {
   wynik("dane niepełne: komunikaty po polsku, bez surowych wartości", surowe.length === 0, surowe.join(", "));
   await przejdz(strona, "#/serwer/danaco-nexus/pamiec");
   wynik("dane niepełne: obszar bez danych pokazuje powód", /Nie udało się odczytać: Źródło danych \(pamiec\) nie odpowiada/.test(await strona.locator("#widok").innerText()));
-  wynik("dane niepełne i zatrute: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+  wynik("dane niepełne: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
 
   await stub("/_stan", bazowy);
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/procesy/7001-8001"));
@@ -1556,7 +1585,7 @@ async function scenariuszDanychNiepelnychIZatrutych(przegladarka) {
   await kontekst.close();
 }
 
-async function scenariuszOdpornosci(przegladarka) {
+async function odpornosc(przegladarka, od, doN) {
   const bazowy = stanBazowy();
   const { kontekst, strona } = await otworz(przegladarka);
   const defekty = [];
@@ -1571,23 +1600,26 @@ async function scenariuszOdpornosci(przegladarka) {
   zbierz(bazowy.serwery, ["serwery"]);
   const kandydaci = sciezki.filter((s) => s.length >= 3);
   const wartosci = [null, "tekst", 0, -5, [], {}, true, 1e99, "2026-13-45T99:99:99Z", [null], [{}], { x: 1 }];
-  for (let i = 0; i < 120; i += 1) {
+  for (let i = 0; i < doN; i += 1) {
     const kopiaStanu = JSON.parse(JSON.stringify(bazowy));
     const sciezka = kandydaci[Math.floor(los() * kandydaci.length)];
     let cel = kopiaStanu;
     for (const k of sciezka.slice(0, -1)) cel = cel && cel[k];
     if (!cel || typeof cel !== "object") continue;
     const rodzaj = Math.floor(los() * (wartosci.length + 1));
+    if (i < od) continue;
     if (rodzaj === wartosci.length) delete cel[sciezka[sciezka.length - 1]]; else cel[sciezka[sciezka.length - 1]] = JSON.parse(JSON.stringify(wartosci[rodzaj]));
     await stub("/_stan", kopiaStanu);
     if (i % 4 === 0) await przejdz(strona, TRASY[(i / 4) % TRASY.length]);
     await strona.click("#przycisk-odswiez");
     await strona.waitForTimeout(80);
   }
-  wynik("odporność: 120 uszkodzonych stanów na wszystkich trasach nie wywołuje błędów", defekty.length === 0, defekty.slice(0, 3).join(" | "));
+  wynik(`odporność: uszkodzone stany ${od + 1}–${doN} ze 120 na kolejnych trasach nie wywołują błędów`, defekty.length === 0, defekty.slice(0, 3).join(" | "));
   await stub("/_stan", bazowy);
   await kontekst.close();
 }
+const scenariuszOdpornosci = (przegladarka) => odpornosc(przegladarka, 0, 60);
+const scenariuszOdpornosciDalszej = (przegladarka) => odpornosc(przegladarka, 60, 120);
 
 /* ---------- Dostępność (axe-core) ---------- */
 
@@ -2113,7 +2145,7 @@ async function scenariuszDostepnosc(przegladarka) {
     return;
   }
   const naruszenia = async (strona) => {
-    await strona.evaluate(axe);
+    if (!(await strona.evaluate(() => !!window.axe))) await strona.evaluate(axe);
     return await strona.evaluate(async () => {
       const w = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } });
       return w.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")})`);
@@ -2121,7 +2153,7 @@ async function scenariuszDostepnosc(przegladarka) {
   };
   const trasy = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/dostep", "#/serwer/danaco-nexus/uslugi", "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kosz", "#/serwer/danaco-nexus/naprawy", "#/serwer/danaco-nexus/aktualizacje", "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/uslugi/danaco-zapis-kontrola.service", "#/serwer/danaco-nexus/kontenery/nexus-minio-1", "#/serwer/danaco-nexus/zadania", "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/pomoc", "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/odwiedziny/wizyty/" + encodeURIComponent("danaco-nexus:1")];
   trasy.push(...TRASY_STRON);
-  for (const [schemat, szerokosc] of [["light", 1366], ["dark", 1366], ["light", 400]]) {
+  for (const [schemat, szerokosc] of [["light", 1366], ...(regulyCiemnegoSchematu() ? [["dark", 1366]] : []), ["light", 400]]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, { schemat, szerokosc });
     await strona.goto(plik("zywa.html", "#/"));
     await naZywo(strona);
@@ -2452,8 +2484,7 @@ async function scenariuszKont(przegladarka) {
   wynik("konta: po wykonaniu okno pokazuje wynik, a strona pobiera listę od nowa", /Akcja została wykonana/.test(await tekstOkna()));
   const odczyty = (await licznik()).odczytyZarzadzania;
   await strona.keyboard.press("Escape");
-  await strona.waitForFunction((n) => true, null);
-  await strona.waitForTimeout(1800);
+  await czekajNaLicznik((l) => l.odczytyZarzadzania > odczyty);
   wynik("konta: lista kont jest odświeżana po akcji", (await licznik()).odczytyZarzadzania > odczyty, String((await licznik()).odczytyZarzadzania) + " > " + odczyty);
 
   const wybierz = async (etykieta, wartosc) => strona.getByLabel(etykieta, { exact: true }).selectOption(wartosc);
@@ -4637,16 +4668,18 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTras, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszUprawnien, scenariuszUprawnienWTelefonie, scenariuszWlasciwosci, scenariuszWlasciwosciOperacji, scenariuszWlasciwosciWyjatkow, scenariuszWlasciwosciWTelefonie, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszKopiiPunktow, scenariuszKopiiBledowIWygasniecia, scenariuszKopiiBezMiejscaIBezPolaczenia, scenariuszKopiiWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszPorzadkuProcesow, scenariuszOpisuUslugISesji, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychNiepelnychIZatrutych, scenariuszOdpornosci, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszOdwiedzinHierarchii, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci, scenariuszOdwiedzinEksportu, scenariuszNaglowka };
+    const wszystkie = { scenariuszOffline, scenariuszTrasZPliku, scenariuszTrasNaZywo, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszUkladuWaskiego, scenariuszUkladuSzerokiego, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszUprawnien, scenariuszUprawnienWTelefonie, scenariuszWlasciwosci, scenariuszWlasciwosciOperacji, scenariuszWlasciwosciWyjatkow, scenariuszWlasciwosciWTelefonie, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszKopiiPunktow, scenariuszKopiiBledowIWygasniecia, scenariuszKopiiBezMiejscaIBezPolaczenia, scenariuszKopiiWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszPorzadkuProcesow, scenariuszOpisuUslugISesji, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychZatrutych, scenariuszDanychNiepelnych, scenariuszOdpornosci, scenariuszOdpornosciDalszej, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszOdwiedzinHierarchii, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci, scenariuszOdwiedzinEksportu, scenariuszNaglowka };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
-      if (wybrane && !wybrane.includes(nazwa)) continue;
+      if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, edytor: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0, wlasciwosci: null, rozmiar: null, suma: null, historia: null, opoznienieOperacji: 0, kopie: null, opoznienieMontowania: 0, opoznieniePrzywracania: 0, kopiaBezMiejsca: false, poczta: null, porzadek: "ok", zarzadzanie: "ok", zapora: "ok" });
       await stub("/_stan", stanBazowy());
+      const poczatek = performance.now();
       try {
         await scenariusz(przegladarka);
       } catch (blad) {
         wynik(nazwa + ": scenariusz przerwany wyjątkiem", false, String(blad.stack).split("\n").slice(0, 8).join(" / "));
       }
+      console.log(`CZAS  ${nazwa} ${((performance.now() - poczatek) / 1000).toFixed(1)} s`);
     }
   } finally {
     await przegladarka.close();

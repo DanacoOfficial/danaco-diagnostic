@@ -296,11 +296,13 @@ async function scenariuszOdpornosci(przegladarka) {
     scenariuszOdpornosci];
   try {
     for (const scenariusz of scenariusze) {
+      const poczatek = performance.now();
       try {
         await scenariusz(przegladarka);
       } catch (blad) {
         wynik(scenariusz.name, false, "wyjątek testu: " + blad.message);
       }
+      console.log(`CZAS  ${scenariusz.name} ${((performance.now() - poczatek) / 1000).toFixed(1)} s`);
     }
   } finally {
     await przegladarka.close();

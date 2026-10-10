@@ -4,6 +4,7 @@
 # w /tmp (z ustawieniami tamtego serwera uzupełnionymi o pola nowej wersji), więc cały test sprawdza nowy kod.
 # Bez DANACO_E2E_APLIKACJA sprawdza wersję zainstalowaną. Uruchamia konto admin z sudo; katalog roboczy, kopie na
 # serwerach i jednostka systemd są usuwane na końcu.
+# Port i nazwę jednostki zmieniają DANACO_E2E_PORT i DANACO_E2E_JEDNOSTKA (próby poza wydaniem, bez kolizji z nim).
 # Użycie: testy/e2e/uruchom.sh [katalog-na-zrzuty]
 set -euo pipefail
 # Domyślnie wersja zainstalowana: w katalogu głównym serwera (/<serwer>/danaco-services), a na serwerach w układzie
@@ -12,8 +13,17 @@ ZAINSTALOWANA=/$(hostname -s)/danaco-services/danaco-diagnostic/app
 [ -d "$ZAINSTALOWANA" ] || ZAINSTALOWANA=/danaco-services/danaco-diagnostic/app
 APLIKACJA=${DANACO_E2E_APLIKACJA:-$ZAINSTALOWANA}
 ZRZUTY=${1:-${TMPDIR:-/tmp}}
-PORT=9195
-JEDNOSTKA=danaco-diagnostic-e2e
+PORT=${DANACO_E2E_PORT:-9195}
+JEDNOSTKA=${DANACO_E2E_JEDNOSTKA:-danaco-diagnostic-e2e}
+# Jedna usługa próbna na jednostkę: drugie wydanie (z innej sesji albo konta) czeka na koniec pierwszego, zamiast nie wystartować
+# i w sprzątaniu zatrzymać cudzą usługę. Blokada jest zakładana przed pułapką sprzątania; do flock wystarcza deskryptor do odczytu.
+BLOKADA=/run/lock/$JEDNOSTKA.lock
+[ -e "$BLOKADA" ] || (umask 000 && : >> "$BLOKADA")
+exec 9<"$BLOKADA"
+if ! flock -n 9; then
+	echo "Przedsionek ($JEDNOSTKA) jest zajęty przez inne wydanie — czekam na jego koniec…" >&2
+	flock -w 1800 9 || { echo "BŁĄD przedsionek ($JEDNOSTKA) zajęty dłużej niż 30 minut"; exit 1; }
+fi
 # Katalog roboczy próbnej usługi: przedsionek projektu (przy wydaniu) albo katalog tymczasowy.
 ROBOCZY=$(mktemp -d "${DANACO_E2E_KATALOG:-${TMPDIR:-/tmp}}/danaco-e2e.XXXXXX")
 chmod 0755 "$ROBOCZY"

@@ -171,7 +171,7 @@ class SerwerBaz:
 
         self.serwer = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Obsluga)
         self.port = self.serwer.server_address[1]
-        threading.Thread(target=self.serwer.serve_forever, daemon=True).start()
+        threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
 
     def zamknij(self) -> None:
         self.serwer.shutdown()

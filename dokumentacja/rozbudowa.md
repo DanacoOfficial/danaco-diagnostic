@@ -837,6 +837,25 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   stanu asystenta zaczyna rozmowę. Gdy przeglądarka blokuje dźwięk bez gestu (`AudioContext` tworzony w stanie innym niż `running`), okno
   pokazuje przycisk „Zacznij rozmowę głosową” z fokusem zamiast cichego błędu. Testy: `testy/przegladarka/asystent-glos.cjs` (scenariusze
   skrótów i wyciszenia, wyciszenia w czasie czytania, startu z adresu z blokadą dźwięku i bez), `testy/test_serwer.py` (skrót w manifeście).
+- 10.10.2026, „Szybsze testy i wydanie” (gałąź `funkcja-szybsze-testy`, start z `main` e4b1ff8, scalony `main` do edbbb36, niewydana). Zgłoszenie
+  właściciela: wydanie trwało ok. 15 minut. Pomiar przed zmianą: testy jednostkowe 133 s przy 15% jednego rdzenia (czekanie, nie liczenie;
+  98 testów `test_dostep` po 0,5 s, bo `serve_forever` serwera próbnego odpytuje domyślnie co 0,5 s przy zamknięciu, to samo w `test_mmdb` i
+  `test_strony_sondy`), testy przeglądarkowe sekwencyjnie w tym samym `unittest discover` ok. 640 s (strona 392, asystent 105, aktualizacja 105,
+  terminal 20, pomiar 18; najdłuższe scenariusze: układ 89 s, odporność 54 s, trasy 30 s, dane zatrute i niepełne 30 s, dostępność 28 s),
+  przedsionek 80 s; wszystko po kolei. Zmiany: (1) `testy/rownolegle.py` — każda klasa testów jednostkowych w osobnym procesie (połowa rdzeni
+  naraz), pliki przeglądarkowe w kilku procesach (strona 8, asystent 3, aktualizacja 3) z kolejką scenariuszy `przegladarka/kolejka.cjs`
+  (`DANACO_KOLEJKA`, znacznik `mkdir`), każdy proces z własnym portem, katalogiem i serwerem próbnym; (2) wydanie: testy jednostkowe → wersja →
+  testy przeglądarkowe w tle w czasie przedsionka → produkcja dopiero, gdy przejdą oba (nieudane testy przeglądarkowe usuwają wersję jak
+  nieudany przedsionek, bez wpisu w rejestrze); (3) najdłuższe scenariusze podzielone na niezależne części bez zmiany sprawdzeń; ciemne
+  ustawienie systemu sprawdzane raz przy 1366 px, bo strona nie ma reguł `prefers-color-scheme` (gdy się pojawią, test wraca sam do pełnego
+  przebiegu na wszystkich szerokościach); axe wczytywane raz na kartę; stałe 1,8 s zastąpione czekaniem na licznik usługi próbnej; czas każdego
+  scenariusza w wyniku (`CZAS`); (4) przedsionek z blokadą `/run/lock/<jednostka>.lock` (dwa równoczesne wydania z różnych sesji psuły sobie
+  przedsionek: drugie nie startowało jednostki i w sprzątaniu zatrzymywało cudzą) oraz `DANACO_E2E_PORT` i `DANACO_E2E_JEDNOSTKA` dla prób;
+  (5) test terminala `test_powtorzone_zadanie_wejscia_nie_wpisuje_drugi_raz` liczy sam wynik polecenia (pod obciążeniem wejście przychodziło
+  przed znakiem zachęty i dawało fałszywy błąd, 3 na 40 prób). Pomiar po: testy jednostkowe 21 s, przeglądarkowe 54 s (równolegle z
+  przedsionkiem 85 s), próba całego wydania w piaskownicy bez instalacji 107 s (instalacja ok. 6 s); pięć pełnych przebiegów z rzędu bez błędu;
+  celowy błąd w kolejności rogów okna asystenta wykryty (4 sprawdzenia). Luka zastana: żaden test nie sprawdza, że blok kodu w odpowiedzi
+  asystenta jest renderowany jako `pre` (celowy błąd w `asystMarkdown` przeszedł niezauważony).
 - 10.10.2026, funkcja „Pasek na wierzchu” (gałąź `funkcja-pasek-na-wierzchu`, start z `funkcja-skroty-glosu` edbbb36, niewydana; plan
   wykonawczy rozdz. 16, etap 21). Potrzeba właściciela: rozmowa głosowa trwa, gdy pracuje w innym oknie, a pasek rozmowy jest widoczny nad innymi
   programami. (1) Okno Document Picture-in-Picture (Edge/Chrome na komputerze, 460×64 px na start, położenie pamięta przeglądarka): stan

@@ -179,7 +179,7 @@ class ZasobyDostepu:
         self.banner = socketserver.ThreadingTCPServer(("127.0.0.1", 0), ObslugaBanneru)
         self.banner.dziala = True  # type: ignore[attr-defined]
         self.banner.daemon_threads = True
-        threading.Thread(target=self.banner.serve_forever, daemon=True).start()
+        threading.Thread(target=self.banner.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
         self.addCleanup(self.zamknij_banner)
         if not hasattr(self, "u"):
             self.u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"]}])
