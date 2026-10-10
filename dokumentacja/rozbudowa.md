@@ -1125,3 +1125,15 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   strony 1 296 852 → 1 322 786 B (+25 934 B); strona z pełnym stanem próbnym 1 757 874 → 1 783 808 B.
 - Scalenie P3, P4, P5, P7 i P8 w `scalenie-wydania-3`: rozmiar strony z pełnym stanem próbnym 1 890 799 B (suma przyrostów paczek: P7 +25,8 KB, P3 +33,0 KB,
   P4 +26,1 KB, P5 +26,2 KB, P8 +21,9 KB), limit w `test_strona.py` 1,8 → 1,9 MB.
+- 10.10.2026, etap 8 planu Code CLI, zaplecze zakładki Danaco Config (gałąź `funkcja-etap-8-zaplecze`, start ze `scalenie-wydania-3`, niewydana; interfejs zamrożony do etapu 16,
+  `szablon/index.html` bez zmian). Opis w README, rozdział „Danaco Config (zaplecze zakładki)”; kontrakt dla komponentu: `materialy/etapy/etap-8-zaplecze.md` planu.
+  (1) P2: wychwytywanie uruchomień Claude na każdym serwerze niezależnie od rejestru: zdarzenia jądra z konektora procesów (sprawdzone na żywo: `claude --version` złapane z `exe` i
+  `cmdline`) plus przegląd `/proc` co 5 s; dziennik `data/danaco-config/uruchomienia/`; przeszukiwanie kodu (CLI, SDK, API, treść zaszyta) co 6 h. (2) P3/P4: rejestr miejsc z plików
+  `danaco-code-cli-config`, porównanie piętnastu elementów profilu z procesem, alarmy obszaru `config` w istniejącym mechanizmie (sekcja stanu `danaco_config`), raport miejsc obu
+  serwerów (odczyt `config-raport`, trasa `GET /api/danaco-config/raport`). (3) P8: dane aktualizacji ze `stan-automatu.json`, alarmy wersji, akcje `wroc-wersje-code-cli` i
+  `przypnij-wersje-code-cli`. (4) P5/P6: katalog opcji, podgląd zmiany przez `danaco-code-cli zloz --bez-proby` w nakładce, zapis z zatwierdzeniem w git, próbą silnika, cofnięciem przy
+  błędzie, publikacją i wdrożeniem na drugim serwerze, historia z autorem i cofnięcie zmiany. Zmiany w istniejącym kodzie: `tokeny_kont.py` (wydzielone z `asystent.py` `nazwy_kont`, żeby
+  uniknąć cyklu importów), sekcja `danaco_config` w `stan.py`, reguła w `alarmy.py`, wpisy w `odczyty_zarzadzania.py` i `akcje_zarzadzania.py`, trasy w `serwer.py`, wątki w `usluga.py`,
+  pole `danaco_config` w `ustawienia.py`, `testy/podstawa.py` (ścieżki próbne i wyłączone przechwytywanie), `test_nazwy_akcji.py` (nazwy akcji Danaco Config dostarczy komponent zakładki w
+  etapie 16; wyjątek jest zamknięty i test pilnuje, by zniknął, gdy nazwy trafią na stronę). Punkty styku dla etapu 16: etykieta obszaru alarmów `config` („Danaco Config”) w
+  `OBSZARY_ALARMOW` i nazwy akcji w `NAZWY_AKCJI`.

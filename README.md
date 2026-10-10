@@ -12,6 +12,8 @@ zatrzymanie maszyny wirtualnej, sprawdzenie i instalacja aktualizacji, restart s
 eksplorator plików, zarządzanie serwerem (konta i grupy z usuwaniem kont i ustawianiem haseł, zapora UFW z blokowaniem adresów, blokady Fail2ban i porty
 opublikowane przez Docker, dodawanie kluczy SSH, przeglądarka dzienników systemowych, kontenery, witryny i certyfikaty Caddy, montowania i największe katalogi), profil właściciela oraz dodawanie i usuwanie serwerów. Alarmy krytyczne przychodzą e-mailem i powiadomieniem push.
 Strażnicy aplikacji (np. e-kancelaria.app) przekazują wyniki swoich kontroli przez katalog `data/kontrole/` (rozdział „Kontrole aplikacji”).
+Zaplecze zakładki Danaco Config (rozdział „Danaco Config”) niezależnie wychwytuje każde uruchomienie Claude na obu serwerach, porównuje je z rejestrem
+miejsc Code CLI, pokazuje wersje Code CLI i pozwala zmieniać konfigurację miejsc z zapisem w repozytorium `danaco-config`.
 
 ## Kto korzysta
 - Właściciel: strona `https://diagnostyka.danaco-group.pl` z każdego urządzenia.
@@ -610,6 +612,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `co_ile_s` | `probka`, `strona`, `sasiedzi`, `kosz` |
 | `asystent` | asystent AI (domyślnie wyłączony; tylko serwer naprawczy): `wlaczony`, `uzytkownik` (konto, na którym działa asystent; domyślnie `admin`, `root` jest odrzucane; ścieżki domowe, klucze, `sudo` i SSH pochodzą z tego konta), `claude` (przypięcie Code CLI, domyślnie `claude-produkcja`, w przedsionku `claude-przedsionek`), `mcp_programy` (serwer MCP katalogu programów Danaco; `null` = bez katalogu), `tokeny` (katalog plików z tokenami kont Claude właściciela, po jednym na plik; usługa czyta tylko ich nazwy i treść wybranego), `katalog_roboczy` (`/run/danaco-diagnostic/asystent`), `model` (`claude-opus-5-5`), `wysilek` (`medium`), `limit_czasu_s` (900), `maks_krokow` (40), `program` (nakładka uruchamiana na koncie asystenta), `mowa` (`wlaczona`, `uzytkownik` konto lokalnych programów mowy bez uprawnień administratora, `google_klucz` plik klucza API Google Cloud z Nexusa, `glos_domyslny`, `ffmpeg`, `python_rozpoznawania`, `model_rozpoznawania`, `piper`, `glos`, `ukryte`, `limit_czasu_s` 90) |
 | `odwiedziny` | statystyki odwiedzin (domyślnie wyłączone): `wlaczone`, `katalog_danych` (domyślnie `<wyjscie>/data/odwiedziny`), `katalogi_dziennikow` (`/<serwer>/danaco-services/logs`), `konfiguracje_caddy` (`/etc/caddy/Caddyfile`), hierarchia domen: `witryny` (wzorce hostów grupy „witryny”: www.danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl), `aliasy` (obiekt alias → host docelowy: przekierowania `www` i dawne domeny), `uslugi` (obiekt host → domena nadrzędna dla usług, których domeny nie widać w nazwie, np. nexus.mail.pl), `techniczne` (wzorce: autoconfig, autodiscover, mta-sts, api, mcp, diagnostyka), `zaparkowane`, `testowe` (wzorce adresów) i `etapy_testowe` (nazwy etapów dzienników) dla grupy „testowe”; host spoza tych list to usługa, `zmiany_zrodla` (lista obiektów `witryna`, `od`, `opis`: zmiany sposobu zbierania danych, np. Cloudflare przed e-kancelaria.app od 2026-10-07, pokazywane jako uwaga przy porównaniu okresów przez tę datę; wartości domyślne są w kodzie, a pliki startowe serwerów tych pól nie powtarzają, bo starsza wersja programu odrzuca nieznane pola), `przerwa_wizyty_min` (30), `retencja_dni` (90), `co_ile_s` (120), `geolokalizacja` (true), `search_console` (`klucz`, `wlasciwosci`, `uzupelnienie_dni` 486, `opoznienie_dni` 3; tylko serwer naprawczy), `adresy_wewnetrzne` (sieci i adresy ruchu własnego: domyślnie tunel 10.77.0.0/24 oraz publiczne IPv4 i IPv6 serwerów Danaco; zakresy prywatne i pętli zwrotnej są rozpoznawane zawsze), `pomijaj_adresy_logowania` (domyślnie true: adresy, z których właściciel zalogował się do diagnostyki w ostatnich 30 dniach, to ruch własny) |
+| `danaco_config` | zakładka Danaco Config (rozdział „Danaco Config”): `korzen` (repozytorium `danaco-config`, domyślnie `/<serwer>/danaco-config`), `magazyn` (magazyn Code CLI, `/<serwer>/danaco-services/code-cli`), `program` (`/usr/local/sbin/danaco-code-cli`), `katalogi_kodu` (katalogi z projektami do przeszukania, domyślnie `/<serwer>/danaco-projects`), `przechwytywanie` (wątek wychwytywania uruchomień Claude, domyślnie `true`), `co_ile_skanu_kodu_s` (6 h; 600 s – 7 dni), `retencja_dni` (dziennik uruchomień, 30; 1–365), `poziom_alarmow` (`krytyczny`, `ostrzezenie` — domyślnie, `informacja`, `wylaczone`: poziom alarmów zgodności i kodu; alarmy wersji Code CLI zostają krytyczne), `znaczniki_prob` (przedrostki katalogów konfiguracji prób `danaco-code-cli`), `publikacja` (`wlaczona` — domyślnie `false`, `zdalne` `origin`, `galaz` `main`, `gh_config_dir` — katalog konfiguracji `gh` z poświadczeniami do `git push`/`git pull`) |
 
 ### Stan serwera
 `GET /api/stan/lokalny` (serwer), `GET /api/stan` (zbiorczy: `serwery` + `kolejnosc`, `akcje_mozliwe`, `akcje_powod`, `progi`,
@@ -635,6 +638,7 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 | `aktualizacje` | `pakiety[]` (`nazwa`, `obecna` — `null` dla nowego pakietu, `nowa`, `archiwum`, `bezpieczenstwa`, `nowy`, `wstrzymany`, `powod_wstrzymania`: `etapowe` albo `zaleznosci`), `liczby` (`wszystkie`, `bezpieczenstwa` — bez wstrzymanych — i `wstrzymane`), `obcieto`, `pierwsza_poprawka_od`, `zmierzono`, `listy_sprawdzono`, `restart` (`potrzebny`, `od`, `pakiety`), `apt` (`zajety`, `proces`), `zadanie` (`stan`: `brak`/`trwa`/`gotowe`/`blad`, `rodzaj`, `start`, `koniec`, `przyczyna`, `wiersze` — ostatnie 12 wierszy dziennika), `automatyczne` (ostatni przebieg `unattended-upgrades`: `ostatni_przebieg`, `wynik`, `pakietow`, `blad`, `ostatnia_instalacja`, `ostatnia_instalacja_pakietow`) |
 | `kontrole` | `dostepne`, `katalog`, `zrodla[]` (wyniki strażników aplikacji z `data/kontrole/*.json`): `zrodlo`, `nazwa`, `plik`, `zmierzono`, `waznosc_s`, `nieswieze`, `blad` (plik nieczytelny albo niebezpieczny), `kontrole[]` (`klucz`, `nazwa`, `stan` `ok`/`uwaga`/`blad`, `tekst`, `rada`, `od`) |
 | `zdrowie_dyskow` | `macierze` (`dostepne`, `powod`, `lista[]`: `nazwa`, `urzadzenie`, `stan`, `poziom`, `czlonkowie[]` (`urzadzenie`, `numer`, `uszkodzony`, `zapasowy`), `rozmiar_b`, `oczekiwane`, `dzialajace`, `mapa`, `zdegradowana`, `uszkodzone`, `operacja`, `postep_proc`, `pozostalo_min`, `predkosc_kb_s`, `bez_nadmiarowosci`, `ocena`) i `dyski` (`dostepne`, `powod`, `odczytano`, `lista[]`: `urzadzenie`, `typ`, `model`, `firmware`, `pojemnosc_b`, `dostepny`, `powod`, `zdrowie_ok`, `zuzycie_proc`, `zapas_proc`, `bledy_nosnika`, `ostrzezenie_krytyczne`, `temperatura_c`, `godziny_pracy`, `stan` `ok`/`uwaga`/`krytyczny`/`null`, `powody[]`) |
+| `danaco_config` | `dostepne`, `zebrano`, `rejestr` (`miejsc`, `blad`), `przechwytywanie` (`tryb` `zdarzenia+skan`/`skan`/`przerwane`/`wylaczone`, `krotkie_procesy_pewne`, liczniki), `uruchomienia` (`razem`, `doba`, `pomijane`), `naruszenia[]` (`klucz`, `rodzaj` `inaczej`/`poza-rejestrem`/`binarka`/`kod-tresc`/`kod-wywolania`/`przechwytywanie`/`wersje`, `poziom`, `tekst`, `rada`, `od`, `liczba`) i `wersje` (`produkcja`, `przedsionek`, `aktualizacja`); z naruszeń `alarmy.py` robi alarmy obszaru `config` (identyfikator `config:<klucz>:<poziom>`) |
 | `alarmy` | `id` (stały identyfikator `obszar:klucz:poziom`, adres strony alarmu), `poziom` (`krytyczny`, `ostrzezenie`, `informacja`), `obszar`, `tekst`, `od`, `cel`, `rada` („Co zrobić”) |
 | `trend` | `krok_s` (60), `punkty[]`: `t`, `cpu_proc`, `pamiec_uzyta_proc`, `swap_uzyte_b`, `obciazenie`, `psi_cpu`, `psi_pamiec`, `psi_io` |
 
@@ -701,7 +705,14 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `POST /api/terminal/zamknij` | (sesja, przedłuża ją) `{"id"}` |
 | `GET /terminal.js`, `GET /terminal-licencje.txt` | jawny pakiet terminala i licencje (`ETag`, `no-cache`) |
 | `POST /api/zadania/szczegoly` | `{"serwer", "zadanie"}` (wymaga sesji, nie przedłuża jej) → `przebiegi[]` (do 10, od najnowszego: `id`, `poczatek`, `koniec`, `czas_trwania_s`, `wynik` `sukces`/`blad`/`trwa`/`nieznany`, `opis`), `dziennik[]` (do 80 wierszy ostatniego przebiegu z maskowaniem sekretów: `czas`, `tekst`, `poziom`, `zrodlo`), `dziennik_przebieg`; na drugim serwerze przez SSH: `sudo danaco-diagnostic zadania-szczegoly '{"zadanie": …}'` |
-| `POST /api/zarzadzanie/odczyt` | `{"serwer", "odczyt", "parametry"}` (wymaga sesji, nie przedłuża jej) → dane obszaru zarządzania (`odczyt`: `konta`, `zapora`, `dziennik`, `kontener-dziennik`, `witryny`, `montowania`, `pomiar-start`, `pomiar-wynik`, `sesje-claude`, `sesja-opis`, `sesja-przebieg`, `caddy-sprawdzenie`, `strona-sprawdzenie` z `{"id"}`, `kopie-sesje`, `kopie-sesja-dziennik`, `aktualizacje-historia`, `procesy-lista` z `{"szukaj", "jadro", "limit"}`, `kontenery-montowania`, `alarmy-historia`); na drugim serwerze przez SSH: `sudo -n danaco-diagnostic zarzadzanie-odczyt -` ze zleceniem `{"odczyt": …, "parametry": …}` na standardowym wejściu (parametry, np. szukany tekst, nie trafiają do argumentów ani dziennika sudo); `pomiar-start` trafia do dziennika akcji |
+| `POST /api/zarzadzanie/odczyt` | `{"serwer", "odczyt", "parametry"}` (wymaga sesji, nie przedłuża jej) → dane obszaru zarządzania (`odczyt`: `konta`, `zapora`, `dziennik`, `kontener-dziennik`, `witryny`, `montowania`, `pomiar-start`, `pomiar-wynik`, `sesje-claude`, `sesja-opis`, `sesja-przebieg`, `caddy-sprawdzenie`, `strona-sprawdzenie` z `{"id"}`, `kopie-sesje`, `kopie-sesja-dziennik`, `aktualizacje-historia`, `procesy-lista` z `{"szukaj", "jadro", "limit"}`, `kontenery-montowania`, `alarmy-historia`, `config-raport` — raport miejsc Code CLI jednego serwera, `parametry` pomijane); na drugim serwerze przez SSH: `sudo -n danaco-diagnostic zarzadzanie-odczyt -` ze zleceniem `{"odczyt": …, "parametry": …}` na standardowym wejściu (parametry, np. szukany tekst, nie trafiają do argumentów ani dziennika sudo); `pomiar-start` trafia do dziennika akcji |
+| `GET /api/danaco-config/raport` | (sesja, nie przedłuża jej) raport miejsc obu serwerów: `miejsca[]`, `podsumowanie`, `wersje` (po serwerze), `kod`, `przechwytywanie`, `wyjatki`, `naruszenia[]`, `niedostepne` (serwer, który nie odpowiedział, z powodem), `konta_claude`; opis w rozdziale „Danaco Config” |
+| `GET /api/danaco-config/katalog` | (sesja) katalog opcji i opis pól miejsca: `opcje` (listy wyboru), `pola[]` (typ, granice, `edytowalne` z `powod`), `sekcje[]`, `limity` |
+| `GET /api/danaco-config/miejsce?id=<projekt/miejsce>` | (sesja) pola, pełna treść sekcji, `wersja` (znacznik do kontroli równoczesnej zmiany), konfiguracja złożona na tym serwerze, `nieaktualne`, `historia` (10 zmian) |
+| `GET /api/danaco-config/historia?miejsce=&limit=&po=` | (sesja) zmiany plików miejsc z gita: autor (`wlasciciel`, `agent`, `poza-panelem`), miejsca, pliki, `cofniete`, `mozna_cofnac`; `dalej` do stronicowania |
+| `GET /api/danaco-config/zmiana?commit=<skrót>` | (sesja) jedna zmiana z różnicami plików (unified diff, do 64 KB) |
+| `GET /api/danaco-config/wersje` | (sesja) dane aktualizacji Code CLI po serwerach (ze stanu automatu) |
+| `POST /api/danaco-config/podglad` | (sesja z aktywnością, źródło strony, treść do 60 000 B) `{"miejsce", "pola"?, "tresc"?, "autor"?, "baza"?}` — sprawdza zmiany, składa konfigurację kandydata programem `danaco-code-cli` w nakładce (nic nie zapisuje w repozytorium) → `propozycja` (identyfikator ważny 30 min), `roznice_pol`, `roznice_tresci`, `ryzyko`, `zlozone` (pliki, które powstaną), `roznice_zlozone`; zapis robi akcja `zapisz-konfiguracje-miejsca` |
 | `GET /` | ten sam `index.html` co w katalogu wyjścia (kroje i obrazy z `app/szablon/zasoby/` są w nim jako `data:`; polityka treści dopuszcza `img-src 'self' data:`, `font-src data:`, `manifest-src 'self'` i `worker-src 'self'`) |
 | `GET /manifest.webmanifest`, `GET /service-worker.js`, `GET /ikony/<plik>.png` | jawne pliki aplikacji instalowanej z `app/szablon/aplikacja/` (bez sesji, `no-store`); `service-worker.js` ma w pierwszym wierszu wersję programu, więc każde wydanie instaluje go na nowo |
 | `GET /api/profil/powiadomienia` | (sesja) `dostepne`, `klucz_publiczny` (VAPID), `urzadzenia[]` (`id`, `nazwa`, `dodano`, `ostatnio`) |
@@ -744,6 +755,12 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `sprawdz-aktualizacje` | `{}` | nie trwa instalacja, apt nie jest zajęty | zadanie `danaco-diagnostic-aktualizacja`: `apt-get -q update` |
 | `aktualizuj-bezpieczenstwa` | `{}` | jak wyżej; są poprawki bezpieczeństwa do zainstalowania | to samo zadanie: `unattended-upgrade -v` |
 | `aktualizuj-wszystkie` | `{}` | jak wyżej; są aktualizacje do zainstalowania | to samo zadanie: `apt-get -y -q --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade` |
+| `zapisz-konfiguracje-miejsca` | `{"miejsce", "propozycja"}` | tylko serwer naprawczy; propozycja z podglądu (30 min, jednorazowa), znacznik wersji miejsca bez zmian od podglądu, repozytorium na gałęzi `publikacja.galaz`, bez trwającej operacji git i bez ręcznych zmian w katalogu miejsca, jeden zapis naraz (blokada) | ponowne złożenie kandydata, zapis `miejsce.json` i `tresc/*.md`, zatwierdzenie z autorem w stopce, `danaco-code-cli zloz` z próbą silnika; nieudana próba cofa zmianę zatwierdzeniem odwracającym, poprzednia konfiguracja złożona zostaje; potem `git push`, gdy `publikacja.wlaczona` |
+| `cofnij-zmiane-konfiguracji` | `{"commit"}` | tylko serwer naprawczy; zwykłe zatwierdzenie zmieniające wyłącznie `miejsce.json` i `tresc/*.md` jednego miejsca, jeszcze niecofnięte i nie będące cofnięciem | odwrócenie zmiany na bieżących plikach (konflikt z późniejszymi zmianami: odmowa), nowe zatwierdzenie ze stopką `Cofnieto`, złożenie z próbą jak przy zapisie |
+| `opublikuj-konfiguracje` | `{}` | tylko serwer naprawczy; `publikacja.wlaczona` | `git push <zdalne> HEAD:<galaz>` (bez wymuszania) |
+| `wdroz-konfiguracje-miejsca` | `{"miejsce"}` | dowolny serwer (drugi dostaje zmianę po publikacji); repozytorium na właściwej gałęzi, bez trwającej operacji git | `git pull --ff-only`, potem `danaco-code-cli zloz` z próbą; przy niepowodzeniu poprzednia konfiguracja złożona zostaje |
+| `wroc-wersje-code-cli` | `{}` albo `{"etap": "produkcja"}` | stan automatu ma poprzednią wersję produkcji; drugie potwierdzenie (wpisanie „cofnij”) | `danaco-code-cli wroc produkcja`, potem obowiązkowe `sprawdz produkcja` |
+| `przypnij-wersje-code-cli` | `{"wersja"}` | wersja jest tą, którą stan automatu ocenia jako przetestowaną i niewdrożoną (`przetestowana-mozna-wdrozyc`) | `danaco-code-cli przypnij produkcja <wersja>`, potem `sprawdz produkcja` (ręczne przypięcie, gdy automat tego nie zrobił) |
 
 Przepływ: `przygotuj` (walidacja i opis z żywych danych, jednorazowy token 120 s związany z serwerem, akcją, celem i adresem; najwyżej
 20 aktywnych) → `wykonaj` (token zużywa się przy pierwszej próbie niezależnie od wyniku; sprawdzenie potwierdzenia, hasła, ponowna
@@ -1279,6 +1296,86 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 `nie-katalog`, `nie-plik`, `istnieje`, `plik-zmieniony`, `plik-binarny`, `za-duzy`, `brak-dostepu`, `sciezka-chroniona`,
 `usuwanie-nieudane`, `przerwane`, `blad-systemu`, `to-samo-miejsce`, `cel-w-zrodle`, `limit-wpisow`, `limit-czasu`; kosz: `poza-koszem`, `kosz-tylko-odczyt`, `sciezka-w-koszu`, `wpis-zniknal`,
 `brak-miejsca`, `kopiowanie-nieudane`; powiadomienia: `push-niedostepny` (503), `subskrypcja-niepoprawna`, `limit-subskrypcji`.
+
+## Danaco Config (zaplecze zakładki)
+Zaplecze zakładki Danaco Config (temat Narzędzia): niezależny wykaz uruchomień Claude na obu serwerach, rejestr miejsc Code CLI jako dane,
+porównanie stanu faktycznego z konfiguracją, dane wersji Code CLI oraz odczyt i bezpieczny zapis konfiguracji miejsc. Interfejs (zakładka)
+powstaje jako komponent na tym API (etap 16 planu); moduły mają przedrostek `config_` (opis w `app/danaco_diagnostic/README.md`). Treści
+miejsc (tożsamość, zasady, instrukcje) program nie zawiera: właściciel wpisuje je w polach i sekcjach, a program je zapisuje w repozytorium.
+
+**Źródła prawdy.** Rejestr miejsc to pliki `danaco-<projekt>/<miejsce>/miejsce.json` i `tresc/*.md` w `<korzen>/danaco-code-cli-config`
+(`danaco_config.korzen`); konfiguracja złożona, odcisk (`odcisk.json`), wiersz polecenia (`polecenie.json`) i `stan-automatu.json` leżą
+w magazynie Code CLI serwera (`danaco_config.magazyn`). Format jest umową z `danaco-code-cli` (to samo wypisują `danaco-code-cli miejsca`
+i `polecenie`), więc program czyta pliki wprost, a składanie i walidację zawsze zleca `danaco-code-cli`. Wyjątki od zasady Code CLI:
+pole `wyjatek` w pliku miejsca oraz plik `danaco-code-cli-config/wyjatki.json` (lista `{nazwa, rodzaj, powod, zatwierdzono, sciezki[]}`;
+wyjątki całych projektów bez miejsca w rejestrze, np. Nexus 2.0 z decyzji R6).
+
+**Wychwytywanie uruchomień** (`config_przechwytywanie.py`, `config_rozpoznanie.py`, `config_uruchomienia.py`; na każdym serwerze, niezależnie
+od rejestru i agentów). Dwie warstwy: (1) zdarzenia jądra z konektora procesów (`NETLINK_CONNECTOR`, `PROC_EVENT_EXEC`/`EXIT`) — jądro zgłasza
+każdy `exec`, więc kilkusekundowe uruchomienie (np. `claude --version`) nie umyka między próbkami; zaraz po zdarzeniu usługa czyta
+`/proc/<pid>/{exe,cmdline,environ,cgroup,cwd,root}`; (2) przegląd `/proc` co 5 s jako siatka bezpieczeństwa (procesy z czasu, gdy usługa nie
+działała, przepełnienie bufora gniazda, brak uprawnień do konektora — wtedy `tryb` to `skan` i statystyki mówią, że krótkie procesy mogą
+umknąć). Odrzucone: `auditd` (pakiet spoza listy dozwolonych i zmiana `/etc/audit`) oraz eBPF/`bpftrace` (osobna usługa i ładowanie
+programów do jądra, bez zysku względem konektora). Rekord uruchomienia: konto, binarka (rodzaj `code-cli`/`aplikacja-claude`/`standardowa`/`npm`/
+`sdk`/`inna`, wersja, etap), flagi (model, wysiłek, tryb uprawnień, `--setting-sources`, `--settings`, narzędzia, MCP, instrukcja), polecenie
+(sekrety zamaskowane), katalog roboczy, jednostka systemd, projekt, kategoria (`miejsce`, `asystent`, `wlasciciel-aplikacja`, `wlasciciel-terminal`,
+`aplikacja`, `podagent`, `proba`, `informacyjne`, `inne`), miejsce z rejestru (ze ścieżek plików złożonych i ze zmiennej `DANACO_MIEJSCE`,
+z oznaczeniem sprzeczności), zmienne środowiska z przedrostków `CLAUDE*`, `ANTHROPIC_`, `DANACO_`, `DISABLE_`, `MCP_` (bez nazw z TOKEN, KEY,
+SECRET, PASSWORD, CREDENTIAL), sposób uwierzytelnienia (`token-oauth`, `klucz-api`, `nieznane` — po samych nazwach zmiennych) i skrót
+polityki widzianej przez proces. Dziennik: `data/danaco-config/uruchomienia/RRRR-MM-DD.jsonl` (0600, katalog 0700; wiersze `start`
+i `koniec`, najwyżej 50 000 wierszy na dobę, retencja `retencja_dni`, klucze znanych uruchomień wracają po restarcie usługi); statystyki
+(`przechwytywanie.json`: tryb, zdarzenia, rozpoznane, `bez_odczytu` — proces zniknął przed odczytem, przepełnienia bufora) co 30 s.
+Próby `danaco-code-cli` (katalogi konfiguracji z przedrostkami `znaczniki_prob`), wywołania bez modelu (`--version`, `doctor`) i podagenci
+(proces potomny Claude) są zapisywane, ale nie oceniane i nie tworzą wierszy raportu. Bezpośrednie wywołania API nie są procesami Claude:
+wykrywa je przeszukanie kodu.
+
+**Zgodność** (`config_zgodnosc.py`). Dla uruchomienia przyznającego się do miejsca z rejestru program porównuje piętnaście elementów profilu
+(instrukcja systemowa, ustawienia i ich źródła, tryb uprawnień, piaskownica, narzędzia, serwery MCP, hooki, model, wysiłek, zmienne środowiska,
+katalog konfiguracji i pamięć, polityka zarządzana, skille i wtyczki, podagenci i orkiestracja, konta i tokeny) z konfiguracją złożoną
+(`polecenie.json`, `odcisk.json`) i plikiem miejsca. Wynik elementu: `zgodny`, `niezgodny`, `nie_dotyczy`, `nieweryfikowalny`, każdy z powodem.
+Hooki i skille sprawdza integralność pliku ustawień (skrót z odcisku), politykę własną miejsca — plik `/etc/claude-code/managed-settings.json`
+widziany przez proces (`/proc/<pid>/root`). Status uruchomienia: `zgodne`, `niezgodne`, `wyjatek`, `poza-rejestrem`, `nieoceniane`; binarka spoza
+magazynu Code CLI jest niezgodnością (proces na starszej wersji niż przypięta — tylko uwaga). Konfiguracja złożona starsza od plików miejsca
+w repozytorium (`nieaktualne`) jest podawana w raporcie, nie w alarmie.
+
+**Alarmy** (obszar `config`, w istniejącym mechanizmie alarmów): zbiorczo `poza-rejestrem` i `binarka-spoza-code-cli`, osobno `inaczej:<miejsce>`
+(tylko uruchomienia z ostatniej doby), `kod-tresc` i `kod-wywolania` (z przeszukania kodu), `przechwytywanie` (tryb bez zdarzeń jądra) oraz
+alarmy wersji `wersje:*` (błąd automatu, test niezaliczony albo wersja wycofana — krytyczne z e-mailem i push; przetestowana, a niewdrożona
+wersja — ostrzeżenie po dobie, krytyczny po 3 dobach; stan automatu starszy niż 2 doby; produkcja czeka na kontrolę po cofnięciu). Poziom
+alarmów zgodności i kodu ustawia `poziom_alarmow` (domyślnie `ostrzezenie`, bo do przepięcia miejsc w etapie 9 planu większość uruchomień
+jest poza rejestrem; `wylaczone` je wyłącza).
+
+**Przeszukanie kodu** (`config_kod.py`; co `co_ile_skanu_kodu_s`, wynik w `data/danaco-config/kod.json`). Chodzi po `katalogi_kodu` (pierwszy
+poziom pod nimi to projekt), czyta pliki znanych rozszerzeń do 1 MiB, nie wchodzi w dowiązania ani w katalogi zależności, kopii, gałęzi
+roboczych, testów i dokumentacji. Szuka: wywołań CLI (`claude` jako program procesu, zmienne typu `NEXUS_CLAUDE_BIN`), Agent SDK, bezpośredniego
+API (`api.anthropic.com`, biblioteki `anthropic`) oraz treści zaszytej w kodzie (`--system-prompt` z tekstem, `SYSTEM_PROMPT = "…"`, model
+wpisany literałem). Plik odwołujący się do `danaco-code-cli` jest zgodny. Wynik: liczniki na projekt i kilka zamaskowanych przykładów.
+Ograniczenie: przeszukiwane są tylko katalogi z ustawienia (domyślnie `/<serwer>/danaco-projects`), nie katalogi produkcyjne usług.
+
+**Wersje Code CLI** (`config_wersje.py`). Dane z `stan-automatu.json` (format 1): wersje przedsionka i produkcji, poprzednia produkcja,
+wersje wycofane (`wycofane`), wynik automatu (`wdrozona`, `wycofana`, `blad`, `niezaliczona`, `aktualne`), ostatni test przedsionka z pozycjami do
+uwagi, ocena aktualizacji. „Zainstaluj” nie istnieje (automat wdraża po zaliczonym teście bez karencji); akcje: `wroc-wersje-code-cli` („Wróć do
+poprzedniej”, z drugim potwierdzeniem) i `przypnij-wersje-code-cli` (ręczne przypięcie przetestowanej wersji).
+
+**Odczyt i zapis konfiguracji miejsc.** Katalog opcji (`config_katalog.py`) składa listy wyboru z `opcje/` (modele z wersją minimalną i
+wysiłkami, narzędzia, serwery MCP, dalsze pliki `hooki.json`, `skille.json`, `terytorium.json` po ich dodaniu w etapie 7), z profili wzorcowych,
+kont systemu, kont płatnika (nazwy plików tokenów) i dziedzin katalogu programów; pole bez katalogu opcji jest nieedytowalne z powodem. Zmiana
+wartości jest sprawdzana wobec katalogu (`config_zmiany.py`), plik miejsca zapisuje się w układzie repozytorium (jedno pole w wierszu), a
+sekcje tekstu zachowują szkielet (nagłówek i opis pola). Kontrola przed zapisem to `danaco-code-cli zloz --bez-proby` na nakładce
+(`config_nakladka.py`: kopia układu repozytorium, w której zmienione jest tylko jedno miejsce, i osobny magazyn próbny), więc obowiązują te same
+reguły co przy zastosowaniu, a podgląd pokazuje dokładnie pliki, które powstaną. Zapis (`config_zapis.py`): propozycja z podglądu (plik w
+`data/danaco-config/propozycje/`, 0600, 30 min, treść nie trafia do tokenów ani dziennika) → akcja z oknem potwierdzenia → blokada (jeden zapis
+naraz), kontrola stanu repozytorium i znacznika wersji miejsca → ponowne złożenie kandydata → zapis plików → zatwierdzenie (autor w stopce
+`Zmienil: wlasciciel|agent`, `Zatwierdzil: wlasciciel`; tożsamość „Danaco Config (właściciel|agent)”) → `danaco-code-cli zloz` z próbą silnika →
+publikacja. Błąd na dowolnym kroku przed zatwierdzeniem nie zostawia śladu; błąd próby silnika cofa zmianę zatwierdzeniem odwracającym, a
+`danaco-code-cli` zostawia poprzednią działającą konfigurację złożoną. Historia (`config_historia.py`): zatwierdzenia dotykające katalogów miejsc
+z autorem (stopka `Zmienil`, a dla zmian spoza panelu `Co-Authored-By: Claude` = agent, inaczej `poza-panelem`), znacznikami `cofniete` i
+`mozna_cofnac`; cofnięcie odwraca zmianę na bieżących plikach (konflikt z późniejszymi zmianami: odmowa).
+
+**Wdrożenie na drugi serwer.** Historię prowadzi serwer naprawczy. Po zapisie (`szczegoly.nastepne`) strona wywołuje `wdroz-konfiguracje-miejsca` na
+pozostałych serwerach miejsca: `git pull --ff-only` z repozytorium zdalnego i `danaco-code-cli zloz` z próbą. Publikacja do GitHuba jest
+domyślnie wyłączona (`danaco_config.publikacja.wlaczona`): włącza ją właściciel po ustawieniu `gh_config_dir` z poświadczeniami (pomocnik
+`gh auth git-credential`); bez niej zmiana zostaje na serwerze naprawczym, a wynik zapisu mówi o tym wprost.
 
 ## Asystent AI
 Moduły: `asystent.py` (konta, rozmowy, strumień, jednostka, propozycje), `asystent_proces.py` (polecenie i środowisko Code CLI), `asystent_polecenia.py`
