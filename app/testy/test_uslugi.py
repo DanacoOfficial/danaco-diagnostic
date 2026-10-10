@@ -1,5 +1,6 @@
 import json
 import unittest
+from unittest import mock
 
 from danaco_diagnostic import uslugi
 from danaco_diagnostic.kontekst import BladPolecenia
@@ -282,6 +283,18 @@ class TestUslugNiewczytanych(PrzypadekZKatalogiem):
                 self.assertIsInstance(wynik, list)
                 self.assertIn("danaco-api.service", [u["jednostka"] for u in wynik])
                 self.assertFalse(any(u["niewczytana"] for u in wynik))
+
+    def test_lista_plikow_jednostek_odczytywana_raz_na_minute(self) -> None:
+        pamiec: dict = {}
+        with mock.patch("danaco_diagnostic.uslugi.time.monotonic", return_value=1000.0):
+            uslugi.zbierz(self.kontekst(poprzednia=pamiec, wykonawca=self.wykonawca))
+            wynik = uslugi.zbierz(self.kontekst(poprzednia=pamiec, wykonawca=self.wykonawca))
+        odczyty = [p for p in self.polecenia if p[:2] == ["systemctl", "list-unit-files"]]
+        self.assertEqual(len(odczyty), 1)
+        self.assertIn("mariadb.service", [u["jednostka"] for u in wynik if u["niewczytana"]])
+        with mock.patch("danaco_diagnostic.uslugi.time.monotonic", return_value=1000.0 + uslugi.PLIKI_JEDNOSTEK_WAZNE_S):
+            uslugi.zbierz(self.kontekst(poprzednia=pamiec, wykonawca=self.wykonawca))
+        self.assertEqual(len([p for p in self.polecenia if p[:2] == ["systemctl", "list-unit-files"]]), 2)
 
     def test_przekroczony_czas_listy_plikow_nie_psuje_wykazu(self) -> None:
         def wykonawca(argv: list[str], czas_s: float) -> tuple[int, str]:

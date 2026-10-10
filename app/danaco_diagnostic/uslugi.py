@@ -2,6 +2,7 @@
 
 import json
 import re
+import time
 from fnmatch import fnmatchcase
 from typing import Any
 
@@ -19,6 +20,7 @@ WLASCIWOSCI = (
 # Rodzaje pliku jednostki, którym `systemctl enable` i `disable` mogą coś zmienić: tylko takie usługi dochodzą do wykazu jako „dodatkowe”.
 PLIKI_Z_USTAWIENIEM_STARTU = ("enabled", "enabled-runtime", "disabled")
 LIMIT_LISTY_S = 15.0
+PLIKI_JEDNOSTEK_WAZNE_S = 60.0
 KOD_ZAKONCZENIA_WYJSCIE = "1"
 KODY_ZAKONCZENIA_SYGNAL = ("2", "3")
 STANY_AKTYWNE = {"active", "reloading"}
@@ -199,17 +201,23 @@ def _nazwy_niewczytanych(k: Kontekst, wczytane: set[str]) -> list[str]:
     """Usługi z plikiem włączonym albo wyłączonym, których systemd nie trzyma w pamięci, więc `list-units --all` ich nie zwraca.
 
     Brak tej listy nie psuje głównego wykazu: błąd trafia do dziennika usługi, a wykaz zostaje bez grupy niewczytanych.
+    Lista plików jednostek zmienia się rzadko, a jej odczyt trwa ok. 0,3 s, więc jest ponawiany co `PLIKI_JEDNOSTEK_WAZNE_S`.
     """
-    try:
-        kod, tekst = k.uruchom(
-            ["systemctl", "list-unit-files", "--type=service", "--state=" + ",".join(PLIKI_Z_USTAWIENIEM_STARTU), "--output=json", "--no-pager"], LIMIT_LISTY_S)
-        if kod != 0:
-            raise BladPolecenia("Polecenie systemctl list-unit-files zakończyło się błędem.")
-        pliki = json.loads(tekst)
-    except (BladZrodla, ValueError) as blad:
-        dziennik.blad_zrodla("uslugi-niewczytane", blad)
-        return []
-    nazwy = [p.get("unit_file") for p in pliki if isinstance(p, dict)] if isinstance(pliki, list) else []
+    zapamietane = k.poprzednia.get("uslugi_pliki_jednostek")
+    if zapamietane is not None and time.monotonic() - zapamietane[0] < PLIKI_JEDNOSTEK_WAZNE_S:
+        nazwy = zapamietane[1]
+    else:
+        try:
+            kod, tekst = k.uruchom(
+                ["systemctl", "list-unit-files", "--type=service", "--state=" + ",".join(PLIKI_Z_USTAWIENIEM_STARTU), "--output=json", "--no-pager"], LIMIT_LISTY_S)
+            if kod != 0:
+                raise BladPolecenia("Polecenie systemctl list-unit-files zakończyło się błędem.")
+            pliki = json.loads(tekst)
+        except (BladZrodla, ValueError) as blad:
+            dziennik.blad_zrodla("uslugi-niewczytane", blad)
+            return []
+        nazwy = [p.get("unit_file") for p in pliki if isinstance(p, dict)] if isinstance(pliki, list) else []
+        k.poprzednia["uslugi_pliki_jednostek"] = (time.monotonic(), nazwy)
     return sorted({n for n in nazwy if _poprawna_do_listy(n) and n not in wczytane})
 
 
