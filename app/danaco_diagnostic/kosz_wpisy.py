@@ -694,7 +694,8 @@ def _niezamontowany_punkt(katalog: str) -> str | None:
 def _otworz_katalog_docelowy(stos: contextlib.ExitStack, katalog: str, wpis: os.stat_result, kosz: Katalog) -> Katalog:
     """Katalog, do którego wraca wpis, otwarty przez `otworz_katalog`; brakujące katalogi nadrzędne powstają względem otwartego
     rodzica i tylko na systemie plików kosza `kosz` (inaczej odmowa `inny-dysk`: brak katalogu na dysku zwykle znaczy odmontowany
-    dysk albo widok, a odtworzenie trafiłoby na dysk systemowy). Właścicielem jest właściciel przywracanego wpisu, nie odległego
+    dysk albo widok, a odtworzenie trafiłoby na dysk systemowy). Dowiązanie w ścieżce celu to odmowa `dowiazanie`: ścieżkę zapisaną w koszu
+    nakładka podaje bez dowiązań, więc dowiązanie pojawiło się później i mogło być podstawione przez konto z zapisem do katalogu. Właścicielem jest właściciel przywracanego wpisu, nie odległego
     przodka (pod `/danaco-nexus/danaco-projects`, należącym do root, katalog konta byłby inaczej niezapisywalny dla konta). Gdy przodek
     ma bit setgid, grupa i jej prawa przechodzą z niego jak przy zwykłym `mkdir` (np. 2775 → 2775); inaczej grupa wpisu i 0755."""
     brakujace = []
@@ -703,10 +704,13 @@ def _otworz_katalog_docelowy(stos: contextlib.ExitStack, katalog: str, wpis: os.
         brakujace.append(os.path.basename(istniejacy))
         istniejacy = os.path.dirname(istniejacy)
     try:
-        biezacy = eksplorator.otworz_katalog(stos, istniejacy)
+        biezacy = eksplorator.otworz_katalog(stos, istniejacy, rozwin_dowiazania=False)
     except BladPliku as blad:
         if blad.kod == "nie-katalog":
             raise BladPliku("nie-katalog", f"{istniejacy} nie jest katalogiem, więc nie da się tam przywrócić pliku.") from blad
+        if blad.kod == "dowiazanie":
+            raise BladPliku("dowiazanie", f"Miejsce {katalog} prowadzi teraz przez dowiązanie symboliczne, więc wpis nie został przywrócony. "
+                                          "Przywróć go ręcznie do właściwego katalogu.") from blad
         raise
     if brakujace and _urzadzenie(biezacy.fd) != _urzadzenie(kosz.fd):
         punkt = _niezamontowany_punkt(katalog)
