@@ -29,6 +29,10 @@ class BladPolecenia(BladZrodla):
     """Polecenie nie dało się uruchomić albo przekroczyło limit czasu."""
 
 
+class BladLimituCzasu(BladPolecenia):
+    """Polecenie uruchomiono, ale nie skończyło się w wyznaczonym czasie (inaczej niż brak programu)."""
+
+
 def _uruchom(argv: list[str], czas_s: float, strumien_bledow: int) -> tuple[int, str]:
     try:
         wynik = subprocess.run(
@@ -37,7 +41,7 @@ def _uruchom(argv: list[str], czas_s: float, strumien_bledow: int) -> tuple[int,
     except FileNotFoundError as blad:
         raise BladPolecenia(f"Polecenie {argv[0]} nie jest zainstalowane na tym serwerze.") from blad
     except subprocess.TimeoutExpired as blad:
-        raise BladPolecenia(f"Polecenie {argv[0]} nie odpowiedziało w ciągu {czas_s:g} s.") from blad
+        raise BladLimituCzasu(f"Polecenie {argv[0]} nie odpowiedziało w ciągu {czas_s:g} s.") from blad
     except OSError as blad:
         raise BladPolecenia(f"Nie udało się uruchomić polecenia {argv[0]} ({blad.strerror}).") from blad
     return wynik.returncode, wynik.stdout.decode("utf-8", errors="replace")

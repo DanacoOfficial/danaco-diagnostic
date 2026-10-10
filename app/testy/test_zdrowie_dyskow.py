@@ -3,7 +3,7 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import alarmy, zdrowie_dyskow
-from danaco_diagnostic.kontekst import BladPolecenia, Kontekst
+from danaco_diagnostic.kontekst import BladLimituCzasu, BladPolecenia, Kontekst
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
 from .stan_probny import MDSTAT_PROBNY, odczyt_dysku_nvme_probny
@@ -67,6 +67,9 @@ class PodstawaDyskow(PrzypadekZKatalogiem):
         self.polecenia: list[list[str]] = []
         self.odczyty: dict[str, Any] = {"/dev/nvme0": odczyt_dysku_nvme_probny("/dev/nvme0"), "/dev/nvme1": odczyt_dysku_nvme_probny("/dev/nvme1")}
         self.brak_programu = False
+        self.limit_skanowania = False
+        self.limity: dict[str, float] = {}
+        self.dyski_bez_odpowiedzi: set[str] = set()
         self.proc = self.katalog / "proc"
         self.proc.mkdir()
         self.sys = self.katalog / "sys"
@@ -75,10 +78,15 @@ class PodstawaDyskow(PrzypadekZKatalogiem):
 
     def wykonawca(self, argv: list[str], czas_s: float) -> tuple[int, str]:
         self.polecenia.append(argv)
+        self.limity[argv[1]] = czas_s
         if self.brak_programu:
             raise BladPolecenia("Polecenie smartctl nie jest zainstalowane na tym serwerze.")
         if argv[:2] == ["smartctl", "--scan"]:
+            if self.limit_skanowania:
+                raise BladLimituCzasu(f"Polecenie smartctl nie odpowiedziało w ciągu {czas_s:g} s.")
             return 0, json.dumps({"devices": [{"name": n, "type": "nvme"} for n in self.odczyty]})
+        if argv[-1] in self.dyski_bez_odpowiedzi:
+            raise BladLimituCzasu(f"Polecenie smartctl nie odpowiedziało w ciągu {czas_s:g} s.")
         odczyt = self.odczyty[argv[-1]]
         return (0, odczyt if isinstance(odczyt, str) else json.dumps(odczyt))
 
@@ -111,6 +119,23 @@ class TestZdrowiaDyskow(PodstawaDyskow):
                 d = zdrowie_dyskow.dysk_z_odczytu(odczyt_dysku_nvme_probny(**zmiany))
                 self.assertEqual(d["stan"], stan)
                 self.assertTrue(any(fragment in p for p in d["powody"]), d["powody"])
+
+    def test_przekroczenie_czasu_skanowania_to_osobny_komunikat_a_nie_brak_programu(self) -> None:
+        self.limit_skanowania = True
+        wynik = self.zbierz()["dyski"]
+        self.assertFalse(wynik["dostepne"])
+        self.assertIn("limit czasu", wynik["powod"])
+        self.assertNotIn("nie ma programu", wynik["powod"])
+        self.assertEqual(wynik["lista"], [])
+        self.assertEqual(self.limity["--scan"], zdrowie_dyskow.LIMIT_SKANOWANIA_DYSKOW_S)
+
+    def test_dysk_bez_odpowiedzi_nie_gasi_listy_pozostalych(self) -> None:
+        self.dyski_bez_odpowiedzi = {"/dev/nvme1"}
+        wynik = self.zbierz()["dyski"]
+        self.assertTrue(wynik["dostepne"])
+        dyski = {d["urzadzenie"]: d for d in wynik["lista"]}
+        self.assertEqual((dyski["/dev/nvme0"]["dostepny"], dyski["/dev/nvme1"]["dostepny"]), (True, False))
+        self.assertIn("limit czasu", dyski["/dev/nvme1"]["powod"])
 
     def test_dysk_z_werdyktem_niezdany_jest_krytyczny(self) -> None:
         odczyt = odczyt_dysku_nvme_probny()

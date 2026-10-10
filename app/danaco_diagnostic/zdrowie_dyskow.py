@@ -12,10 +12,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .kontekst import BladZrodla, Kontekst, bezpiecznie, iso
+from .kontekst import BladLimituCzasu, BladZrodla, Kontekst, bezpiecznie, iso
 
 ODSWIEZANIE_ODCZYTU_DYSKOW_S = 600.0
 LIMIT_ODCZYTU_DYSKU_S = 30.0
+# Samo wyliczenie dysków nie czyta ich stanu, więc trwa krócej niż odczyt jednego dysku; dłuższe oczekiwanie oznacza zawieszony sterownik.
+LIMIT_SKANOWANIA_DYSKOW_S = 10.0
 MAKS_DYSKOW = 16
 POZIOMY_BEZ_NADMIAROWOSCI = frozenset({"raid0", "linear"})
 OPERACJE_ODBUDOWY = frozenset({"recovery", "resync", "reshape"})
@@ -192,7 +194,10 @@ def _komunikat_smartctl(dane: dict[str, Any]) -> str | None:
 
 
 def _odczytaj_dysk(k: Kontekst, urzadzenie: str) -> dict[str, Any]:
-    _, tekst = k.uruchom(["smartctl", "-j", "-a", urzadzenie], LIMIT_ODCZYTU_DYSKU_S)
+    try:
+        _, tekst = k.uruchom(["smartctl", "-j", "-a", urzadzenie], LIMIT_ODCZYTU_DYSKU_S)
+    except BladLimituCzasu:
+        return _dysk_niedostepny(urzadzenie, f"Odczyt tego dysku przekroczył limit czasu ({LIMIT_ODCZYTU_DYSKU_S:g} s). Dysk albo jego sterownik mogą nie odpowiadać.")
     try:
         dane = json.loads(tekst)
     except ValueError:
@@ -233,8 +238,11 @@ def _z_sysfs(k: Kontekst) -> list[dict[str, Any]]:
 
 def _dyski(k: Kontekst) -> dict[str, Any]:
     try:
-        kod, tekst = k.uruchom(["smartctl", "--scan", "-j"], LIMIT_ODCZYTU_DYSKU_S)
+        kod, tekst = k.uruchom(["smartctl", "--scan", "-j"], LIMIT_SKANOWANIA_DYSKOW_S)
         lista = json.loads(tekst).get("devices") if kod == 0 else None
+    except BladLimituCzasu:
+        return {"dostepne": False, "powod": f"Ustalenie listy dysków (smartctl --scan) przekroczyło limit czasu ({LIMIT_SKANOWANIA_DYSKOW_S:g} s). "
+                                            "Sprawdź, czy któryś dysk albo sterownik nie jest zawieszony.", "lista": []}
     except BladZrodla:
         return {"dostepne": True, "powod": "Na tym serwerze nie ma programu smartctl, więc stan zdrowia dysków nie jest odczytywany.", "lista": _z_sysfs(k)}
     except (ValueError, AttributeError):
