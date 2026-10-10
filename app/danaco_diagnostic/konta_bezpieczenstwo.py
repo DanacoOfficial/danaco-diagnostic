@@ -21,7 +21,6 @@ from .uwierzytelnianie import BladAkcji
 USUN = "usun-konto"
 USTAW_HASLO = "ustaw-haslo-konta"
 AKCJE = (USUN, USTAW_HASLO)
-PIERWSZY_UID_UZYTKOWNIKA = konta_serwera.PIERWSZY_UID_UZYTKOWNIKA
 KATALOGI_NIEDOTYKALNE = frozenset({"/", "/root", "/home", "/usr", "/var", "/etc", "/bin", "/sbin", "/lib", "/opt", "/srv", "/nonexistent", "/dev", "/proc", "/run"})
 MIN_DLUGOSC_HASLA = 12
 MAKS_DLUGOSC_HASLA = 128
@@ -80,6 +79,11 @@ def _wlasciciel(sciezka: Path) -> int:
     return sciezka.stat().st_uid
 
 
+def _w_katalogu(sciezka: str, katalog: str) -> bool:
+    sciezka, katalog = os.path.normpath(sciezka or "/"), os.path.normpath(katalog)
+    return sciezka == katalog or sciezka.startswith(katalog.rstrip("/") + "/")
+
+
 def _katalog_do_kosza(k: Kontekst, ustawienia: Ustawienia, konto: konta_serwera.KontoSerwera) -> str | None:
     """Katalog domowy konta, który trafi do kosza; None, gdy konto go nie ma. Odmowa, gdy katalog nie jest bezpiecznie przenoszalny."""
     dom = konto.dom
@@ -92,6 +96,9 @@ def _katalog_do_kosza(k: Kontekst, ustawienia: Ustawienia, konto: konta_serwera.
         raise BladAkcji("cel-niedozwolony", f"Katalog domowy {dom} nie jest zwykłym katalogiem (jest dowiązaniem albo plikiem), więc ta strona go nie przeniesie do kosza.")
     if _wlasciciel(sciezka) != konto.uid_liczba:
         raise BladAkcji("cel-niedozwolony", f"Katalog domowy {dom} należy do innego konta, więc ta strona go nie przeniesie do kosza.")
+    zagniezdzone = [c.nazwa for c in konta_serwera.wszystkie_konta(k) if c.nazwa != konto.nazwa and _w_katalogu(c.dom, dom)]
+    if zagniezdzone:
+        raise BladAkcji("cel-niedozwolony", f"Katalog domowy {dom} jest też katalogiem domowym konta {zagniezdzone[0]} albo go zawiera, więc ta strona go nie przeniesie do kosza.")
     try:
         eksplorator._chroniona_tekstowo(dom)
     except eksplorator.BladPliku as blad:
@@ -116,8 +123,8 @@ def _sprawdz_usuniecie(k: Kontekst, ustawienia: Ustawienia, nazwa: str) -> tuple
 def _sprawdz_haslo(k: Kontekst, ustawienia: Ustawienia, nazwa: str) -> konta_serwera.KontoSerwera:
     konto = _znajdz_konto(k, nazwa)
     powod = konta_serwera.powod_ochrony(ustawienia, nazwa, konto.uid_liczba)
-    if konto.uid_liczba < PIERWSZY_UID_UZYTKOWNIKA and powod is None:
-        powod = "Konta systemowe (identyfikator poniżej 1000) są chronione i nie da się im ustawić hasła z tej strony."
+    if not konta_serwera.konto_uzytkownika(konto.uid_liczba) and powod is None:
+        powod = "Konta systemowe (identyfikator poniżej 1000 albo od 65534, np. nobody) są chronione i nie da się im ustawić hasła z tej strony."
     if powod:
         raise BladAkcji("cel-niedozwolony", powod)
     return konto

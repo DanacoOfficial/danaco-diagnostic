@@ -212,6 +212,11 @@ def powod_ochrony(ustawienia: Ustawienia, nazwa: str, uid: int | None = None) ->
     return None
 
 
+def konto_uzytkownika(uid: int) -> bool:
+    """Identyfikator z zakresu kont użytkowników (jak lista kont na stronie); nobody i wyższe należą do systemu."""
+    return PIERWSZY_UID_UZYTKOWNIKA <= uid < UID_NOBODY
+
+
 def konto_uslugi() -> str | None:
     """Nazwa konta, na którym działa ta usługa (właściciel procesu)."""
     try:
@@ -224,8 +229,8 @@ def powod_ochrony_usuniecia(ustawienia: Ustawienia, konto: KontoSerwera) -> str 
     """Dlaczego konta nie wolno usunąć: konta właściciela i usług Danaco, konta systemowe (UID poniżej 1000) i konto usługi diagnostyki."""
     if konto.nazwa in KONTA_NIEUSUWALNE:
         return f"Konto {konto.nazwa} jest kontem właściciela albo usługi Danaco, więc jest chronione i nie da się go usunąć."
-    if konto.uid_liczba < PIERWSZY_UID_UZYTKOWNIKA:
-        return "Konta systemowe (identyfikator poniżej 1000) są chronione i nie da się ich usunąć."
+    if not konto_uzytkownika(konto.uid_liczba):
+        return "Konta systemowe (identyfikator poniżej 1000 albo od 65534, np. nobody) są chronione i nie da się ich usunąć."
     if konto.nazwa == konto_uslugi():
         return "Na tym koncie działa usługa diagnostyki, więc jego usunięcie wyłączyłoby tę stronę. Konto jest chronione."
     return powod_ochrony(ustawienia, konto.nazwa, konto.uid_liczba)

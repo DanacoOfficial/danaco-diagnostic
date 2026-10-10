@@ -176,6 +176,26 @@ class TestUsunieciaKonta(PodstawaUsuwania):
             with self.subTest(konto=konto):
                 self.assertIn("nie ma katalogu domowego", " ".join(self.przygotuj(kb.USUN, {"konto": konto})["ostrzezenia"]))
 
+    def test_nobody_i_konta_powyzej_zakresu_uzytkownikow_sa_chronione(self) -> None:
+        zapisz(self.korzen, "etc/passwd", (self.korzen / "etc/passwd").read_text(encoding="utf-8") + "nobody:x:65534:65534::/nonexistent:/usr/sbin/nologin\nwysokie:x:65600:65600::/home/wysokie:/bin/bash\n")
+        for konto in ("nobody", "wysokie"):
+            with self.subTest(konto=konto):
+                self.assertEqual(self.kod_bledu(self.przygotuj, kb.USUN, {"konto": konto}), "cel-niedozwolony")
+                with self.assertRaises(BladAkcji) as kontekst:
+                    self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": kb.USTAW_HASLO, "cel": {"konto": konto}, "sekret": HASLO}, "10.0.0.1")
+                self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        self.assertNotIn("userdel", [a[0] for a in self.wewnetrzne()])
+
+    def test_katalog_domowy_wspolny_z_innym_kontem_nie_trafia_do_kosza(self) -> None:
+        zapisz(self.korzen, "etc/passwd", (self.korzen / "etc/passwd").read_text(encoding="utf-8")
+               + "wspolny:x:1310:1310::/home/jan/:/bin/bash\npodrzedny:x:1311:1311::/home/jan/projekt:/bin/bash\n")
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.przygotuj(kb.USUN, {"konto": "jan"})
+        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        self.assertIn("wspolny", kontekst.exception.komunikat)
+        self.assertEqual(self.przeniesione, [])
+        self.assertIn("jan", self.konta())
+
     def test_blad_polecenia_nie_rusza_katalogu(self) -> None:
         self.kod_polecenia = 8
         token = self.przygotuj(kb.USUN, {"konto": "jan"})["token"]
