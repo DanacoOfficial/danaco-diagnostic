@@ -991,10 +991,17 @@ def _do_kosza_przez_probke(katalog: Katalog, nazwa: str, st: os.stat_result, kos
     with contextlib.ExitStack() as stos:
         try:
             os.mkdir(probka, 0o700, dir_fd=katalog.fd)
-            probka_fd = os.open(probka, FLAGI_KATALOGU, dir_fd=katalog.fd)
         except OSError as blad:
             raise _odmowa_systemu(blad, p) from blad
+        try:
+            probka_fd = os.open(probka, FLAGI_KATALOGU, dir_fd=katalog.fd)
+        except OSError as blad:
+            with contextlib.suppress(OSError):
+                os.rmdir(probka, dir_fd=katalog.fd)
+            raise _odmowa_systemu(blad, p) from blad
         stos.callback(os.close, probka_fd)
+        # Także po nieudanej albo przerwanej nakładce: próbka nie zostaje ani obok wpisu, ani w koszu.
+        stos.callback(_usun_probke, probka_fd)
         wynik = _uruchom_nakladke(kosz, katalog.opis(probka))
         polozenie = os.readlink(f"/proc/{os.getpid()}/fd/{probka_fd}")
         if polozenie.endswith(SUFIKS_USUNIETEGO):
@@ -1007,7 +1014,6 @@ def _do_kosza_przez_probke(katalog: Katalog, nazwa: str, st: os.stat_result, kos
         nazwa_probki = os.path.basename(polozenie)
         # Próbki nie przeniesie nikt poza nakładką (należy do roota, a do innego katalogu przenosi się katalog tylko z prawem zapisu
         # do niego), ale konto z zapisem do katalogu wpisu może ją przemianować w miejscu: wtedy nie wiadomo, gdzie jest kosz.
-        stos.callback(_usun_probke, cel, nazwa_probki, probka_fd)
         if (os.path.samestat(os.fstat(cel_fd), os.fstat(katalog.fd)) or nazwa_probki.count(probka) != 1
                 or (kosz.korzenie_kosza and not w_poddrzewie(cel_fd, None, kosz.korzenie_kosza))):
             raise _odmowa_nieudanego(wynik, p) if wynik.returncode != 0 else BladPliku("usuwanie-nieudane", f"Nie udało się usunąć {p}.")
@@ -1027,10 +1033,19 @@ def _do_kosza_przez_probke(katalog: Katalog, nazwa: str, st: os.stat_result, kos
     return True
 
 
-def _usun_probke(katalog: Katalog, nazwa: str, probka_fd: int) -> None:
+def _usun_probke(probka_fd: int) -> None:
+    """Pusta próbka usuwana tam, gdzie jest teraz (obok wpisu albo w koszu); próbka już usunięta albo niepusta zostaje."""
     with contextlib.suppress(OSError):
-        if os.path.samestat(os.stat(nazwa, dir_fd=katalog.fd, follow_symlinks=False), os.fstat(probka_fd)):
-            os.rmdir(nazwa, dir_fd=katalog.fd)
+        polozenie = os.readlink(f"/proc/{os.getpid()}/fd/{probka_fd}")
+        if polozenie.endswith(SUFIKS_USUNIETEGO):
+            return
+        rodzic = os.open("..", FLAGI_KATALOGU, dir_fd=probka_fd)
+        try:
+            nazwa = os.path.basename(polozenie)
+            if os.path.samestat(os.stat(nazwa, dir_fd=rodzic, follow_symlinks=False), os.fstat(probka_fd)):
+                os.rmdir(nazwa, dir_fd=rodzic)
+        finally:
+            os.close(rodzic)
 
 
 def usun_wpis(katalog: Katalog, nazwa: str, kosz: ZasadyKosza, *, trwale: bool = False, sciezka: str | None = None) -> dict[str, Any]:

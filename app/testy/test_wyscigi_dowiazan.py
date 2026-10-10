@@ -365,6 +365,19 @@ class TestFunkcjiPomocniczych(PodstawaWyscigow):
         self.assertEqual((self.praca / "plik").read_text(encoding="utf-8"), "mój")
         self.assertEqual(list(self.kosz.iterdir()), [])
 
+    def test_przerwana_nakladka_nie_zostawia_probki(self) -> None:
+        """Nakładka przerwana (limit czasu) przed przeniesieniem próbki i po nim: próbki nie ma ani obok wpisu, ani w koszu."""
+        for po_przeniesieniu in (False, True):
+            def run(polecenie, *argumenty, po_przeniesieniu=po_przeniesieniu, **nazwane):
+                if po_przeniesieniu:
+                    PRAWDZIWE_RUN(polecenie, *argumenty, **nazwane)
+                raise subprocess.TimeoutExpired(polecenie, 1)
+
+            with self.subTest(po_przeniesieniu=po_przeniesieniu), mock.patch("subprocess.run", side_effect=run):
+                self.assertEqual(_kod(e.usun, str(self.praca / "plik"), self.zasady), "usuwanie-nieudane")
+                self.assertEqual(sorted(p.name for p in self.praca.iterdir()), ["plik", "pod"])
+                self.assertEqual(list(self.kosz.iterdir()), [])
+
     def test_kosz_na_innym_dysku_bez_bezpiecznej_drogi_pyta_o_trwale_usuniecie(self) -> None:
         inny_dysk = ZasadyKosza(self.nakladka, korzenie_kosza=frozenset({(os.stat(self.kosz).st_dev + 1, 1)}))
         self.assertEqual(_kod(e.usun, str(self.praca / "plik"), inny_dysk), "bez-kosza")
