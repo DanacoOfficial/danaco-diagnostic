@@ -1,0 +1,108 @@
+# komponenty
+
+## Cel
+Komponenty interfejsu programu diagnostycznego: panele, okna, paski, widoki i podstawowe elementy. Każdy komponent ma własny katalog z arkuszem stylów,
+modułem ES (gdy ma własną logikę), opisem i — gdy ma stałe znaczniki w `index.html` — z fragmentem `.html`. Nowy panel to nowy katalog i wpisy
+montujące w `index.html`.
+
+Kolejność wpisów `<link rel="stylesheet">` w `index.html` ma znaczenie: reguły komponentów leżą w jednej warstwie, więc przy równej specyficzności
+wygrywa arkusz wpisany później. Komponent rozszerzający element podstawowy (np. `kosz` rozszerza `tabela-plikow`) stoi po nim; obecna kolejność
+odtwarza kolejność reguł dawnego, jednoplikowego arkusza. Zmianę wyglądu cudzego elementu zapisuje się zmienną CSS (np. `--przycisk-wyrownanie`),
+nie regułą na cudzej klasie.
+
+## Kto korzysta
+`szablon/index.html` (wpisy montujące), `danaco_diagnostic/skladanie_interfejsu.py` (składanie w jedną stronę), strażnik interfejsu
+(`danaco-straznik-interfejsu`), testy przeglądarkowe.
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `aktualizacje/` | Obszar „Aktualizacje”: dostępne aktualizacje systemu, ich instalacja, wstrzymanie pakietów i historia instalacji. | administrator | tak |
+| `alarm/` | Karta jednego alarmu: poziom, treść, rada, odnośniki do elementu i działania (wyciszenie). | administrator | tak |
+| `alarmy/` | Obszar „Alarmy”: lista alarmów serwera i odnośniki do historii. | administrator | tak |
+| `alarmy-dzialania/` | Wyciszanie alarmów, szybkie działania na alarmach, historia i informacje o wyciszeniach na pulpicie. | administrator | tak |
+| `asystent/` | Asystent AI: panel boczny, pływający pasek z polem pytania, dyktowaniem i rozmową głosową, rozmowa z modelem i jego propozycje napraw. | administrator | tak |
+| `asystent-plik-wejscie/` | Ukryte pole wyboru plików dla załączników rozmowy z asystentem. | administrator | tak |
+| `baner/` | Baner nad treścią: brak połączenia, błąd usługi, nieaktualne dane, różne wersje strony i usługi. | administrator | tak |
+| `bez-javascriptu/` | Komunikat dla przeglądarki z wyłączonym JavaScriptem. | administrator | tak |
+| `blok/` | Blok treści z nagłówkiem, opisem i poleceniem do skopiowania; budulec widoków obszarów. | administrator | tak |
+| `dostep/` | Obszar „Dostęp”: klucze SSH, ustawienia SSH i tunel do komputera. | administrator | tak |
+| `dymek/` | Dymki z opisami przy najechaniu i przy fokusie z klawiatury oraz opisy elementów z katalogu opisów. | administrator | tak |
+| `dyski/` | Obszar „Dyski”: punkty montowania, największe katalogi, macierze RAID i zdrowie dysków. | administrator | tak |
+| `dziennik-zadania/` | Blok z wierszami dziennika (wynik zadania, usługi, kontenera) o stałej wysokości z przewijaniem. | administrator | tak |
+| `dzienniki/` | Obszar „Dzienniki”: wpisy dziennika systemowego z filtrami i stronicowaniem. | administrator | tak |
+| `edytor/` | Edytor plików: edytor kodu ładowany przy otwarciu pliku, szkic niezapisanych zmian i pytanie przy opuszczaniu edytora. | administrator | tak |
+| `eksplorator/` | Eksplorator plików serwera: lista katalogu, ścieżka, wysyłanie, operacje na plikach i zbiorcze. | administrator | tak |
+| `element-sciezki/` | Pełna ścieżka pliku albo katalogu z działaniami (kopiowanie, otwarcie w eksploratorze, edytorze i terminalu). | administrator | tak |
+| `fakty-wiersze/` | Lista faktów w wierszach (nazwa i wartość) na stronach szczegółów. | administrator | tak |
+| `filtry/` | Filtry list: przyciski wyboru wymiaru, pole wyszukiwania i dopasowanie wierszy do filtra. | administrator | tak |
+| `formularz-zarzadzania/` | Wspólny układ formularzy działań zarządzających serwerem (konta, zapora, dzienniki, kontenery, dyski). | administrator | tak |
+| `historia-napraw/` | Historia napraw z dziennika usługi, naprawy całego serwera i ich opisy. | administrator | tak |
+| `kafelek/` | Kafelki pulpitu i stron obszaru: serwer, obszar, strony firmy, werdykt i mini mierniki. | administrator | tak |
+| `komunikat/` | Komunikat w bloku (uwaga, informacja, błąd) i pusty stan listy. | administrator | tak |
+| `komunikat-aplikacji/` | Komunikaty aplikacji u dołu ekranu: nowa wersja programu i propozycja powiadomień. | administrator | tak |
+| `konta/` | Obszar „Konta”: konta użytkowników serwera, ich grupy, hasła i blokady. | administrator | tak |
+| `kontenery/` | Obszar „Kontenery”: stan kontenerów, uruchamianie, zatrzymywanie, restart, dziennik oraz woluminy i katalogi. | administrator | tak |
+| `kopie/` | Obszar „Kopie”: stan kopii zapasowych, starsze sesje i dziennik sesji kopii. | administrator | tak |
+| `kosz/` | Kosz: podsumowanie obszaru, przeglądanie i przywracanie wpisów oraz opróżnianie jednym działaniem. | administrator | tak |
+| `ladowanie/` | Stan ładowania: napis z kręcącym się znacznikiem. | administrator | tak |
+| `link-akcji/` | Odnośnik w postaci tekstu wykonujący działanie na wierszu tabeli. | administrator | tak |
+| `link-strzalka/` | Odnośnik z napisem i strzałką. | administrator | tak |
+| `lista-stopniowa/` | Lista pokazywana stopniowo: „Pokaż kolejne”, „Pokaż wszystkie”, „Zwiń listę”. | administrator | tak |
+| `logowanie/` | Logowanie do programu: karta logowania, sesja, wylogowanie i wygaśnięcie sesji. | administrator | tak |
+| `maszyny/` | Obszar „Maszyny wirtualne”: strefy, start w strefie i pobranie wyników przed zatrzymaniem. | administrator | tak |
+| `miernik/` | Miernik poziomu z progami: pasek wypełnienia w kolorze stanu. | administrator | tak |
+| `naglowek/` | Nagłówek aplikacji: logo, nawigacja główna, przyciski, stan połączenia i przewijanie. | administrator | tak |
+| `naglowek-strony/` | Pasmo nagłówka strony: okruszki, tytuł, opis, akcje i karta „w skrócie”. | administrator | tak |
+| `nowa-wersja/` | Wykrywanie nowej wersji programu i przeładowanie strony. | administrator | tak |
+| `obszary/` | Panel obszarów serwera: lista obszarów z licznikami uwag i przełącznik serwera. | administrator | tak |
+| `odwiedziny/` | Obszar „Odwiedziny”: statystyki witryn i usług firmy oraz wyniki w Google. | administrator | tak |
+| `okno/` | Powłoka okna dialogowego: nagłówek, treść, stopka i komunikaty w oknie. | administrator | tak |
+| `okno-naprawy/` | Okno potwierdzenia naprawy: ocena ryzyka, ostrzeżenia, hasło i wykonanie naprawy. | administrator | tak |
+| `pamiec/` | Obszar „Pamięć”: wykorzystanie pamięci i wymiany, procesy zajmujące pamięć. | administrator | tak |
+| `panel-akcji/` | Panel działań na stronie szczegółów: przyciski napraw i powód ich blokady. | administrator | tak |
+| `panel-nawigacji/` | Panel ze wszystkimi stronami programu wysuwany pod nagłówkiem. | administrator | tak |
+| `pasek-wierzch/` | Pasek rozmowy głosowej w osobnym oknie zawsze na wierzchu (Document Picture-in-Picture). | administrator | tak |
+| `plakietka/` | Plakietka stanu z ikoną w kolorze poziomu (w normie, uwaga, krytyczne, informacja, neutralna). | administrator | tak |
+| `poczta/` | Obszar „Poczta”: domeny, konta, skrzynki, wiadomości i przekazywanie. | administrator | tak |
+| `pole/` | Pola formularzy: etykieta, pole tekstowe, lista wyboru, wyszukiwanie i podpowiedzi. | administrator | tak |
+| `pomin-do-tresci/` | Odnośnik pomijający nawigację dla czytników ekranu i klawiatury. | administrator | tak |
+| `pomoc/` | Widok pomocy: rozdziały, słowniczek i strona „brak strony”. | administrator | tak |
+| `powiadomienie/` | Powiadomienia przemijające i ogłoszenia dla czytników ekranu. | administrator | tak |
+| `procesor/` | Obszar „Procesor”: obciążenie, oczekiwanie i zdania oceny. | administrator | tak |
+| `procesy/` | Obszar „Procesy”: procesy wymagające uwagi, porządek procesów i sesji, pełna lista na żądanie. | administrator | tak |
+| `profil/` | Profil właściciela: dane, zmiana hasła, urządzenia i powiadomienia. | administrator | tak |
+| `propozycja-powiadomien/` | Propozycja włączenia powiadomień po instalacji aplikacji. | administrator | tak |
+| `przegladanie-opisow/` | Przeglądanie opisów strzałkami w statystykach i legendach. | administrator | tak |
+| `przycisk/` | Przyciski akcji i ikon, grupy przycisków i powód blokady przycisku. | administrator | tak |
+| `przywracanie-kopii/` | Okno przywracania plików z punktu kopii: zamontowana kopia, różnice i przywrócenie. | administrator | tak |
+| `pulpit/` | Pulpit: kafelki serwerów i stron, alarmy i ostatnie naprawy. | administrator | tak |
+| `samouczek/` | Samouczek terminala: polecenia ogólne i właściwe dla serwera oraz skróty. | administrator | tak |
+| `serwery-dodawanie/` | Dodawanie i usuwanie serwerów: formularz, postęp kroków i klucz publiczny. | administrator | tak |
+| `sesje-claude/` | Sesje Claude: procesy ze stanu, sesje zapisane na dysku, opis i przebieg rozmowy oraz przejęcie. | administrator | tak |
+| `siec/` | Obszar „Sieć”: interfejsy, drogi i role. | administrator | tak |
+| `stan-polaczenia/` | Plakietka stanu połączenia w nagłówku. | administrator | tak |
+| `statystyki/` | Pasmo statystyk na stronie: liczby z podpisami i odnośnikami. | administrator | tak |
+| `stopka/` | Stopka programu: logo, teksty o stanie i odnośniki. | administrator | tak |
+| `strona-obszaru/` | Widok strony obszaru serwera. | administrator | tak |
+| `strona-serwera/` | Widok strony serwera: werdykt, alarmy i kafelki obszarów. | administrator | tak |
+| `strony/` | Obszar „Strony i usługi firmy”: sprawdzanie z zewnątrz przez oba serwery. | administrator | tak |
+| `symbole-ikon/` | Zestaw symboli ikon SVG wstawianych odwołaniem. | administrator | tak |
+| `szczegoly/` | Strony szczegółów: proces, usługa, kontener, maszyna, sesja, alarm i grupa. | administrator | tak |
+| `tabela/` | Tabela danych z priorytetami kolumn, trybem kart na wąskim ekranie i nawigacją strzałkami. | administrator | tak |
+| `tabela-plikow/` | Tabela plików i wpisów z kolumnami nazwy, daty, uprawnień, liczby i działań. | administrator | tak |
+| `telefon/` | Instalacja aplikacji na telefonie i powiadomienia z przeglądarki. | administrator | tak |
+| `terminal/` | Terminal w przeglądarce: połączenie, klawisze dodatkowe i wznawianie sesji. | administrator | tak |
+| `tresc/` | Obszar treści strony, w którym rysowany jest widok. | administrator | tak |
+| `uprawnienia/` | Karta uprawnień pliku i katalogu: bity, właściciel, grupa i zmiana rekurencyjna. | administrator | tak |
+| `uslugi/` | Obszar „Usługi”: usługi systemowe, ich projekty, ważność i dziennik usługi. | administrator | tak |
+| `ustawienia-asystenta/` | Okno ustawień asystenta: historia i pamięć rozmów, głos, mikrofon, instrukcja i model. | administrator | tak |
+| `witryny/` | Obszar „Witryny”: witryny i certyfikaty serwera WWW oraz sprawdzenia odnośników. | administrator | tak |
+| `wlasciwosci/` | Okno właściwości pliku lub katalogu: informacje, suma kontrolna, historia i zakładki. | administrator | tak |
+| `wstega/` | Wstęga ostatniej godziny: stan w każdej minucie. | administrator | tak |
+| `wykres/` | Wykresy ostatniej godziny: linie, pola, siatka, legenda i oś czasu. | administrator | tak |
+| `zadania/` | Obszar „Zadania”: zadania zaplanowane (timery systemd), przebiegi i dzienniki. | administrator | tak |
+| `zapora/` | Obszar „Zapora”: reguły zapory UFW i blokady Fail2ban. | administrator | tak |
+
+## Sprzątanie
+Nic nie przyrasta. Komponenty niepotrzebne usuwa się razem z wpisami w `index.html`.

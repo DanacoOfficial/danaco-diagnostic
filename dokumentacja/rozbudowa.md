@@ -1176,3 +1176,21 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   widok nieustalony jest zgłaszany. Zrzutów nie commitujemy: katalog wyników leży w `$TMPDIR`. Nowy widok: dopisz trasę do list w źródłach albo stan do
   `zrzuty-stany.cjs`; po przebudowie nazwy `ID_OBSZAROW`, `TEMATY_NAWIGACJI`, `ROZDZIALY_POMOCY`, `PODWIDOKI_PAMIECI` i `rozbierzAdres` muszą zostać w którymś
   pliku `.js` szablonu (inaczej narzędzie zgłosi, której stałej brakuje). Testy: `test_zrzuty_ekranu.py` i przeglądarkowy `test_zrzuty_ekranu_przegladarka.py`.
+
+- Etap 16, kroki (2)–(5): interfejs z komponentów (gałąź `funkcja-komponenty-s2`). `app/szablon/index.html` to wyłącznie punkt montowania (metadane, 3 warstwy ogólne
+  `style/{motyw,podstawa,uklad}.css`, 74 arkusze komponentów, kontenery `data-komponent`, 72 moduły ES); każdy z 86 komponentów w `komponenty/<nazwa>/` ma
+  `README.md`, arkusz z klasami `<nazwa>-*` i — gdy ma logikę — moduł; wspólne moduły w `wspolne/`. Strona powstaje przy generowaniu
+  (`danaco_diagnostic/skladanie_interfejsu.py`: arkusze w jeden `<style>` bez komentarzy i wcięć, moduły w jeden skrypt, fragmenty `.html` w kontenerach), więc
+  CSP, `stub-api.cjs`, otwarcie z `file://` i usługa działają jak dawniej. Zrzuty ekranu są identyczne piksel po pikselu z produkcją `83e5f3c` (wyjątek: niestabilny
+  widok `stan-blad-stanu`, który różni się też na samej produkcji). Przyczyny różnic po podziale arkusza i ich naprawa: kolejność arkuszy (komponent rozszerzający element
+  podstawowy musi stać po nim — kolejność odtwarza dawny arkusz), klasy modyfikatorów bez przedrostka (`alarm-krytyczny`, `tabela-problem`), wyrównanie przycisku przez zmienną
+  `--przycisk-wyrownanie` zamiast reguły na cudzej klasie, reguła `[data-dopasowanie="karty"]` w arkuszu tabeli, klasy przycisków paska edytora (`edytor-przycisk`,
+  `edytor-wlaczony`; zmiana w `edytor/zrodlo/wejscie.js` i w zbudowanym `edytor/edytor.js`, te same literały). Zachowany błąd produkcji: cały arkusz `alarmy-dzialania` leży w
+  niedomkniętym `@media (max-width: 599px)` (komentarz w pliku; domknięcie zmieni wygląd komputera — decyzja właściciela). `danaco-diagnostic-wydanie wydaj` uruchamia
+  najpierw `danaco-straznik-interfejsu wydanie <drzewo> <commit z produkcji>` (naruszenie blokuje wydanie; test `test_wydanie_straznik.py`); do włączenia kontroli w pełnym
+  zakresie projekt `danaco-diagnostic` w `danaco-config/danaco-serwer-config/interface-guard/projekty.json` dostaje `"przebudowany": true` po scaleniu tej gałęzi.
+  Nazwy akcji Danaco Config (`config-podglad`, `zapisz-konfiguracje-miejsca`, `cofnij-zmiane-konfiguracji`, `opublikuj-konfiguracje`, `wdroz-konfiguracje-miejsca`,
+  `wroc-wersje-code-cli`, `przypnij-wersje-code-cli`) są w `NAZWY_AKCJI` komponentu `historia-napraw`, wyjątek w `test_nazwy_akcji.py` usunięty. Scenariusze
+  przeglądarkowe używają nowych klas (`.tabela-nazwa-wiersza`, `.kosz-tabela`, `.plakietka-krytyczne` i inne). Rozmiar strony z pełnym stanem próbnym: 1 893 801 B (po
+  podziale skryptu) → 1 904 685 B (przedrostki klas i warstwy arkuszy; odjęto komentarze historyczne z modułów i komentarze oraz wcięcia z arkuszy); limit w
+  `test_strona.py` 1,9 → 1,92 MB. Układ katalogu opisuje `app/szablon/README.md`.
