@@ -1,4 +1,4 @@
-"""Wyniki kontroli przysyłane przez strażników aplikacji (np. e-kancelaria.app) przez pliki JSON w `dane/kontrole/`.
+"""Wyniki kontroli przysyłane przez strażników aplikacji (np. e-kancelaria.app) przez pliki JSON w `data/kontrole/`.
 
 Strażnik aplikacji sprawdza to, czego nie widać z zewnątrz (usługi na pętli zwrotnej, kolejkę zadań, próbny bieg), sam
 potwierdza awarię kilkoma kolejnymi próbami i zapisuje atomowo plik `<źródło>.json`. Usługa czyta katalog przy każdej
@@ -116,7 +116,7 @@ def wczytaj(plik: Path, teraz: float) -> dict[str, Any]:
 
 
 def zbierz(k: Kontekst) -> dict[str, Any]:
-    """Sekcja `kontrole` stanu serwera: źródła z katalogu `dane/kontrole` (brak katalogu = brak źródeł)."""
+    """Sekcja `kontrole` stanu serwera: źródła z katalogu `data/kontrole` (brak katalogu = brak źródeł)."""
     sciezka = katalog(k.ustawienia)
     try:
         pliki = sorted(p for p in sciezka.iterdir() if NAZWA_PLIKU.match(p.name))[:MAKS_PLIKOW]

@@ -1,6 +1,6 @@
 {
   "serwer": "danaco-server",
-  "wyjscie": "/danaco-server/danaco-services/danaco-diagnostic",
+  "wyjscie": "/danaco-server/danaco-diagnostic",
   "port": 9180,
   "nasluch": ["127.0.0.1", "10.77.0.1"],
   "serwer_akcji": "danaco-nexus",
@@ -13,7 +13,7 @@
     "adres_api": "http://127.0.0.1:2580",
     "uzytkownik": "admin",
     "plik_hasla": "/etc/danaco/danaco-hotmail/admin.haslo",
-    "plik_tokenu_cloudflare": "/etc/danaco/danaco-diagnostic/cloudflare-poczta.token"
+    "plik_tokenu_cloudflare": "/danaco-server/danaco-config/secrets/danaco-diagnostic/cloudflare-poczta.token"
   },
   "haslo_modul": null,
   "srodowiska_kod": null,

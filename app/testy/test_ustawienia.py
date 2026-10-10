@@ -7,7 +7,7 @@ from danaco_diagnostic.ustawienia import BladUstawien, z_slownika
 
 from .podstawa import PrzypadekZKatalogiem
 
-MINIMALNE = {"serwer": "danaco-nexus", "wyjscie": "/danaco-nexus/danaco-services/danaco-diagnostic"}
+MINIMALNE = {"serwer": "danaco-nexus", "wyjscie": "/danaco-nexus/danaco-diagnostic"}
 
 
 class TestUstawien(PrzypadekZKatalogiem):
@@ -22,8 +22,8 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertEqual(u.nasluch, ("127.0.0.1",))
         self.assertEqual(u.progi["dysk_proc"], (85, 95))
         self.assertEqual(u.co_ile_s["probka"], 10)
-        self.assertEqual(u.katalog_aplikacji, Path("/danaco-nexus/danaco-services/danaco-diagnostic/app"))
-        self.assertEqual(u.katalog_logow, Path("/danaco-nexus/danaco-services/danaco-diagnostic/logs"))
+        self.assertEqual(u.katalog_aplikacji, Path("/danaco-nexus/danaco-diagnostic/app"))
+        self.assertEqual(u.katalog_logow, Path("/danaco-nexus/danaco-diagnostic/logs"))
         self.assertTrue(u.serwer_wydaje_polecenia)
 
     def test_serwer_akcji_inny_niz_biezacy(self) -> None:
@@ -93,7 +93,7 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertFalse(strony.wlaczone)
         self.assertEqual((strony.co_ile_s, strony.potwierdzenia, strony.ponowienia, strony.certyfikat_dni_ostrzezenie), (120, 2, 2, 14))
         self.assertEqual(strony.poczta_porty_oczekiwane, (25, 465, 587, 993))
-        self.assertEqual(z_slownika(MINIMALNE).katalog_danych, Path("/danaco-nexus/danaco-services/danaco-diagnostic/dane"))
+        self.assertEqual(z_slownika(MINIMALNE).katalog_danych, Path("/danaco-nexus/danaco-diagnostic/data"))
 
     def test_strony_z_ustawien_nadpisan_i_celow_recznych(self) -> None:
         strony = z_slownika({**MINIMALNE, "strony": {
@@ -129,7 +129,7 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertFalse(u.odwiedziny.wlaczone)
         self.assertEqual(u.odwiedziny.retencja_dni, 90)
         self.assertEqual(u.odwiedziny.przerwa_wizyty_min, 30)
-        self.assertEqual(u.katalog_odwiedzin, Path("/danaco-nexus/danaco-services/danaco-diagnostic/dane/odwiedziny"))
+        self.assertEqual(u.katalog_odwiedzin, Path("/danaco-nexus/danaco-diagnostic/data/odwiedziny"))
         self.assertNotIn(u.katalog_aplikacji, u.katalog_odwiedzin.parents)
         self.assertIsNone(u.odwiedziny.search_console)
 

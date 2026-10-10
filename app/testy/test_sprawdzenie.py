@@ -13,7 +13,7 @@ class TestSamokontroli(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         self.u = ustawienia_probne(self.katalog, nasluch=["127.0.0.1", "10.77.0.2"])
-        for nazwa in ("app", "logs", "dane"):
+        for nazwa in ("app", "logs"):
             (self.u.wyjscie / nazwa).mkdir(parents=True)
 
     def wyniki(self) -> list[tuple[str, str]]:
@@ -22,8 +22,8 @@ class TestSamokontroli(PrzypadekZKatalogiem):
 
     def test_brakujacy_katalog_nie_dostaje_oceny_praw(self) -> None:
         teksty = [t for _, t in self.wyniki()]
-        self.assertIn(("BŁĄD", f"Brak katalogu {self.u.wyjscie / 'diagnostic-config'}."), self.wyniki())
-        self.assertFalse(any("diagnostic-config/" in t for t in teksty), teksty)
+        self.assertIn(("BŁĄD", f"Brak katalogu {self.u.wyjscie / 'data'}."), self.wyniki())
+        self.assertFalse(any("data/" in t for t in teksty), teksty)
         self.assertTrue(any(t.startswith("W app/ są pliki") or t.startswith("Pliki w app/") for t in teksty))
 
     def test_klucz_cudzego_wlasciciela_i_klucz_ze_zlymi_prawami(self) -> None:

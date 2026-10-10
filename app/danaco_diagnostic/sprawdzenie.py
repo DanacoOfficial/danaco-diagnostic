@@ -15,8 +15,8 @@ from .ustawienia import Ustawienia
 from .uwierzytelnianie import Uwierzytelnianie
 
 MAKS_WIEK_STRONY_S = 180
-KATALOGI_PROGRAMU = ("app", "diagnostic-config", "logs", "dane")
-KATALOGI_Z_KODEM = ("app", "diagnostic-config")
+KATALOGI_PROGRAMU = ("app", "logs", "data")
+KATALOGI_Z_KODEM = ("app",)
 SKRYPT_POMIARU = Path("pomiar") / "o.js"
 
 

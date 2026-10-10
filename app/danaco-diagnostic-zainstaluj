@@ -11,10 +11,21 @@ ZRODLO=$(dirname "$(dirname "$SKRYPT")")
 # Serwery Danaco mają katalog główny nazwany jak serwer (/danaco-nexus, /danaco-server); serwer dodany ze strony go nie ma.
 KATALOG_SERWERA=/$(hostname -s)
 if [ -d "$KATALOG_SERWERA/danaco-services" ]; then
-	DOMYSLNE_WYJSCIE=$KATALOG_SERWERA/danaco-services/danaco-diagnostic
+	DOMYSLNE_WYJSCIE=$KATALOG_SERWERA/danaco-diagnostic
+	# Wyjście z układu sprzed etapu E5 (program w katalogu usług wspólnych) przechodzi do własnego katalogu serwera.
+	DAWNE_WYJSCIE=$KATALOG_SERWERA/danaco-services/danaco-diagnostic
 else
 	KATALOG_SERWERA=""
 	DOMYSLNE_WYJSCIE=/danaco-services/danaco-diagnostic
+	DAWNE_WYJSCIE=""
+fi
+# Ustawienia, klucz serwerów i profil właściciela: katalog sekretów serwera (root 0711, pliki 0600); serwer bez katalogu
+# głównego Danaco trzyma je w /etc/danaco/danaco-diagnostic. Usługa wybiera to samo miejsce (ustawienia.py).
+DAWNE_SEKRETY=/etc/danaco/danaco-diagnostic
+if [ -n "$KATALOG_SERWERA" ] && [ -d "$KATALOG_SERWERA/danaco-config/secrets" ]; then
+	KATALOG_SEKRETOW=$KATALOG_SERWERA/danaco-config/secrets/danaco-diagnostic
+else
+	KATALOG_SEKRETOW=$DAWNE_SEKRETY
 fi
 ARGUMENTY=("$@")
 
@@ -22,9 +33,9 @@ uzycie() {
 	cat <<'EOF'
 Użycie: danaco-diagnostic-zainstaluj [opcje]
 
-  --wyjscie <katalog>   katalog wyjścia (index.html, README.md, app/, diagnostic-config/, logs/, dane/) na tym serwerze; domyślnie
+  --wyjscie <katalog>   katalog wyjścia (index.html, README.md, app/, logs/, data/) na tym serwerze; domyślnie
                         ten z istniejących ustawień, a przy pierwszej instalacji albo gdy leży poza katalogiem głównym serwera
-                        /<serwer>/danaco-services/danaco-diagnostic; drugi serwer (--zdalnie) zawsze ustala swój sam
+                        /<serwer>/danaco-diagnostic; drugi serwer (--zdalnie) zawsze ustala swój sam
   --serwer <nazwa>      nazwa serwera (domyślnie nazwa hosta); wybiera diagnostic-config/ustawienia-<nazwa>.json
   --zdalnie <alias>     po instalacji tutaj wdraża to samo na inny serwer przez SSH (alias z ~/.ssh/config);
                         opcję można podać kilka razy; postać <nazwa>=<konto@adres> wdraża na serwer bez aliasu
@@ -87,8 +98,8 @@ if [ -z "$KORZEN" ] && [ "$(id -u)" -ne 0 ]; then
 fi
 
 S() { echo "$KORZEN$1"; }
-USTAWIENIA_LINK=$(S /etc/danaco/danaco-diagnostic/ustawienia.json)
-KLUCZ=$(S /etc/danaco/danaco-diagnostic/klucz-serwerow)
+USTAWIENIA=$(S "$KATALOG_SEKRETOW/ustawienia.json")
+KLUCZ=$(S "$KATALOG_SEKRETOW/klucz-serwerow")
 NAKLADKA=$(S /usr/local/sbin/danaco-diagnostic)
 JEDNOSTKA=$(S /etc/systemd/system/danaco-diagnostic.service)
 TMPFILES=$(S /etc/tmpfiles.d/danaco-diagnostic.conf)
@@ -114,8 +125,7 @@ PY
 # Punkty, które usługa czyta i zapisuje (wyjście, kosz, sesje) — z ustawień serwera, żeby jednostka nie zależała
 # od układu katalogów sprzed i po przeprowadzce.
 wymagane_montowania() {
-	local plik="$WYJSCIE/diagnostic-config/ustawienia.json" kosz="" sesje=""
-	[ -e "$plik" ] || plik=$USTAWIENIA_LINK
+	local plik=$USTAWIENIA kosz="" sesje=""
 	if [ -e "$plik" ]; then
 		kosz=$(ustawienie "$plik" kosz)
 		sesje=$(ustawienie "$plik" sesje)
@@ -143,11 +153,22 @@ zainstaluj_plik() {
 	mv -f "$cel.nowy" "$cel"
 }
 
+# Żywe ustawienia tego serwera: w katalogu sekretów, a przed przeniesieniem — plik wskazany dowiązaniem w dawnym miejscu.
+zywe_ustawienia() {
+	if [ -e "$USTAWIENIA" ]; then
+		readlink -f "$USTAWIENIA"
+	elif [ -z "$KORZEN" ] && [ -e "$DAWNE_SEKRETY/ustawienia.json" ]; then
+		readlink -f "$DAWNE_SEKRETY/ustawienia.json"
+	fi
+}
+
 ustal_wyjscie_i_serwer() {
 	if [ -z "$WYJSCIE" ]; then
-		if [ -e "$USTAWIENIA_LINK" ]; then WYJSCIE=$(ustawienie "$USTAWIENIA_LINK" wyjscie); fi
+		local zywe
+		zywe=$(zywe_ustawienia)
+		if [ -n "$zywe" ]; then WYJSCIE=$(ustawienie "$zywe" wyjscie); fi
 		# Wyjście sprzed przeprowadzki katalogów (albo z katalogu głównego innego serwera) wraca pod katalog główny tego serwera.
-		case "$WYJSCIE" in "") WYJSCIE=$DOMYSLNE_WYJSCIE ;; "$KATALOG_SERWERA"/*) ;; *) [ -z "$KATALOG_SERWERA" ] || WYJSCIE=$DOMYSLNE_WYJSCIE ;; esac
+		case "${WYJSCIE%/}" in "" | "$DAWNE_WYJSCIE") WYJSCIE=$DOMYSLNE_WYJSCIE ;; "$KATALOG_SERWERA"/*) ;; *) [ -z "$KATALOG_SERWERA" ] || WYJSCIE=$DOMYSLNE_WYJSCIE ;; esac
 	fi
 	case "$WYJSCIE" in /*) ;; *) blad "Ścieżka wyjścia musi być bezwzględna: $WYJSCIE" ;; esac
 	WYJSCIE=${WYJSCIE%/}
@@ -165,20 +186,29 @@ utworz_katalog_nadrzedny() {
 	install -d -m 0755 -o admin -g admin "$rodzic"
 }
 
+# Wartości startowe ustawień: w repozytorium i w wersji wydania katalog diagnostic-config/ obok app/, w zainstalowanym
+# programie app/diagnostic-config/ (katalog wyjścia nie ma konfiguracji; żywe ustawienia leżą w katalogu sekretów).
+katalog_szablonow() {
+	if [ -d "$ZRODLO/diagnostic-config" ]; then echo "$ZRODLO/diagnostic-config"; else echo "$ZRODLO/app/diagnostic-config"; fi
+}
+
 krok_synchronizacja() {
-	[ -f "$ZRODLO/diagnostic-config/ustawienia-$SERWER.json" ] || [ -f "$ZRODLO/diagnostic-config/ustawienia-nowy-serwer.json" ] \
+	local szablony
+	szablony=$(katalog_szablonow)
+	[ -f "$szablony/ustawienia-$SERWER.json" ] || [ -f "$szablony/ustawienia-nowy-serwer.json" ] \
 		|| blad "Brak ustawień startowych dla serwera $SERWER (diagnostic-config/ustawienia-$SERWER.json)"
 	if [ "$ZRODLO" != "$WYJSCIE" ]; then
 		utworz_katalog_nadrzedny
-		install -d -m 0755 "$WYJSCIE" "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs" "$WYJSCIE/dane"
+		install -d -m 0755 "$WYJSCIE" "$WYJSCIE/app" "$WYJSCIE/logs" "$WYJSCIE/data"
 		# app/pomiar/o.js jedzie razem z app/ (prawa 0755/0644 z tej linii i z krok_prawa): Caddy obu serwerów podaje go witrynom
 		# jako własny użytkownik (nexus: caddy, server: admin), więc plik musi być czytelny dla wszystkich.
 		# --delete-excluded: katalog usuniętego modułu z samym __pycache__ też ma zniknąć z wyjścia.
-		rsync -a --delete --delete-excluded --chmod=D0755,F0644 --exclude='__pycache__' --exclude='/WERSJA' "$ZRODLO/app/" "$WYJSCIE/app/"
-		rsync -a --delete --chmod=D0755,F0644 --exclude='/ustawienia.json' "$ZRODLO/diagnostic-config/" "$WYJSCIE/diagnostic-config/"
+		rsync -a --delete --delete-excluded --chmod=D0755,F0644 --exclude='__pycache__' --exclude='/WERSJA' --exclude='/diagnostic-config' "$ZRODLO/app/" "$WYJSCIE/app/"
+		install -d -m 0755 "$WYJSCIE/app/diagnostic-config"
+		rsync -a --delete --chmod=D0755,F0644 --exclude='/ustawienia.json' "$szablony/" "$WYJSCIE/app/diagnostic-config/"
 		install -m 0644 "$ZRODLO/logs/README.md" "$WYJSCIE/logs/README.md"
-		install -m 0644 "$ZRODLO/dane/README.md" "$WYJSCIE/dane/README.md"
-		install -D -m 0644 "$ZRODLO/dane/kontrole/README.md" "$WYJSCIE/dane/kontrole/README.md"
+		install -m 0644 "$ZRODLO/data/README.md" "$WYJSCIE/data/README.md"
+		install -D -m 0644 "$ZRODLO/data/kontrole/README.md" "$WYJSCIE/data/kontrole/README.md"
 		install -m 0644 "$ZRODLO/README.md" "$WYJSCIE/README.md"
 	fi
 	[ -n "$WERSJA" ] || WERSJA=$(wersja_z_repozytorium)
@@ -188,22 +218,22 @@ krok_synchronizacja() {
 
 krok_prawa() {
 	# Dane odwiedzin (pełne adresy IP przez 90 dni) są tylko dla roota; zawartość tworzy i usuwa usługa, instalator jej nie dotyka.
-	# Reszta dane/ (historia stron) należy do usługi: instalator zmienia tylko sam katalog i jego opis.
-	install -d -m 0755 "$WYJSCIE/dane"
-	install -d -m 0700 "$WYJSCIE/dane/odwiedziny"
+	# Reszta data/ (historia stron) należy do usługi: instalator zmienia tylko sam katalog i jego opis.
+	install -d -m 0755 "$WYJSCIE/data"
+	install -d -m 0700 "$WYJSCIE/data/odwiedziny"
 	# Wyniki strażników aplikacji (pliki JSON zapisywane przez root); usługa tylko je czyta.
-	install -d -m 0755 "$WYJSCIE/dane/kontrole"
+	install -d -m 0755 "$WYJSCIE/data/kontrole"
 	if [ -z "$KORZEN" ]; then
-		chown -R root:root "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs" "$WYJSCIE/README.md"
-		chown root:root "$WYJSCIE" "$WYJSCIE/dane" "$WYJSCIE/dane/odwiedziny" "$WYJSCIE/dane/kontrole"
-		[ ! -e "$WYJSCIE/dane/kontrole/README.md" ] || chown root:root "$WYJSCIE/dane/kontrole/README.md"
-		[ ! -e "$WYJSCIE/dane/README.md" ] || chown root:root "$WYJSCIE/dane/README.md"
+		chown -R root:root "$WYJSCIE/app" "$WYJSCIE/logs" "$WYJSCIE/README.md"
+		chown root:root "$WYJSCIE" "$WYJSCIE/data" "$WYJSCIE/data/odwiedziny" "$WYJSCIE/data/kontrole"
+		[ ! -e "$WYJSCIE/data/kontrole/README.md" ] || chown root:root "$WYJSCIE/data/kontrole/README.md"
+		[ ! -e "$WYJSCIE/data/README.md" ] || chown root:root "$WYJSCIE/data/README.md"
 	fi
-	chmod 0700 "$WYJSCIE/dane/odwiedziny"
-	[ ! -e "$WYJSCIE/dane/README.md" ] || chmod 0644 "$WYJSCIE/dane/README.md"
-	chmod 0755 "$WYJSCIE" "$WYJSCIE/dane"
-	find "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs" -type d -exec chmod 0755 {} + -exec chmod g-s {} +
-	find "$WYJSCIE/app" "$WYJSCIE/diagnostic-config" "$WYJSCIE/logs" -type f -exec chmod 0644 {} +
+	chmod 0700 "$WYJSCIE/data/odwiedziny"
+	[ ! -e "$WYJSCIE/data/README.md" ] || chmod 0644 "$WYJSCIE/data/README.md"
+	chmod 0755 "$WYJSCIE" "$WYJSCIE/data"
+	find "$WYJSCIE/app" "$WYJSCIE/logs" -type d -exec chmod 0755 {} + -exec chmod g-s {} +
+	find "$WYJSCIE/app" "$WYJSCIE/logs" -type f -exec chmod 0644 {} +
 	chmod 0644 "$WYJSCIE/README.md"
 	# Programy uruchamiane bezpośrednio: instalator, narzędzie wydań i test od początku do końca.
 	chmod 0755 "$WYJSCIE/app/danaco-diagnostic-zainstaluj"
@@ -212,21 +242,26 @@ krok_prawa() {
 }
 
 krok_ustawienia() {
-	local ustawienia="$WYJSCIE/diagnostic-config/ustawienia.json" szablon="$ZRODLO/diagnostic-config/ustawienia-$SERWER.json" dotychczasowe=""
+	local ustawienia=$USTAWIENIA szablon dawne
+	szablon="$(katalog_szablonow)/ustawienia-$SERWER.json"
 	# Serwer dodany ze strony nie ma własnego pliku startowego: dostaje ogólny, a interfejs publiczny jest wykrywany niżej.
-	[ -f "$szablon" ] || szablon="$ZRODLO/diagnostic-config/ustawienia-nowy-serwer.json"
-	[ ! -e "$USTAWIENIA_LINK" ] || dotychczasowe=$(readlink -f "$USTAWIENIA_LINK")
-	# Przy zmianie katalogu wyjścia obowiązują żywe ustawienia (te z dowiązania w /etc), także gdy w nowym katalogu leży
-	# starszy plik z poprzedniej instalacji; bez tego port, progi i adresy drugiego serwera wróciłyby do dawnych wartości.
-	if [ -n "$dotychczasowe" ] && [ -f "$dotychczasowe" ] && [ "$dotychczasowe" != "$(readlink -f "$ustawienia")" ]; then
-		install -m 0644 "$dotychczasowe" "$ustawienia"
-		info "Ustawienia przeniesione z $dotychczasowe; poprzedni katalog wyjścia ($(dirname "$(dirname "$dotychczasowe")")) zostaje bez zmian."
-	elif [ ! -e "$ustawienia" ]; then
-		install -m 0644 "$szablon" "$ustawienia"
+	[ -f "$szablon" ] || szablon="$(katalog_szablonow)/ustawienia-nowy-serwer.json"
+	install -d -m 0711 "$(dirname "$ustawienia")"
+	# Dowiązanie z układu sprzed etapu E5 (do diagnostic-config/ w katalogu wyjścia) zastępuje zwykły plik z tą samą treścią.
+	if [ -L "$ustawienia" ]; then
+		dawne=$(readlink -f "$ustawienia")
+		if [ -f "$dawne" ]; then
+			install -m 0600 "$dawne" "$ustawienia.nowy"
+			mv -f "$ustawienia.nowy" "$ustawienia"
+			info "Ustawienia przeniesione z $dawne do $ustawienia."
+		else
+			"$(wybierz_rm)" -f "$ustawienia"
+		fi
 	fi
-	/usr/bin/python3 - "$ustawienia" "$WYJSCIE" "$SERWER" "$szablon" <<'PY'
+	[ -e "$ustawienia" ] || install -m 0600 "$szablon" "$ustawienia"
+	/usr/bin/python3 - "$ustawienia" "$WYJSCIE" "$SERWER" "$szablon" "$DAWNE_SEKRETY" "$KATALOG_SEKRETOW" <<'PY'
 import json, os, sys
-plik, wyjscie, serwer, szablon = sys.argv[1:5]
+plik, wyjscie, serwer, szablon, dawne_sekrety, sekrety = sys.argv[1:7]
 with open(plik, encoding="utf-8") as zrodlo:
     dane = json.load(zrodlo)
 # Pola dodane w nowej wersji programu trafiają do żywych ustawień z pliku startowego serwera (istniejących nie zmienia).
@@ -237,13 +272,25 @@ dane.update(brakujace)
 wycofane = [k for k in ("kosz_zakres", "kosz_wyjatki") if k in dane]
 for klucz in wycofane:
     del dane[klucz]
+# Ścieżki plików w dawnym katalogu sekretów (hasło poczty, klucz Search Console, token Cloudflare) wskazują nowe miejsce.
+przeniesione = []
+def przepnij(wartosc, sciezka):
+    if isinstance(wartosc, dict):
+        return {k: przepnij(v, sciezka + k + ".") for k, v in wartosc.items()}
+    if isinstance(wartosc, list):
+        return [przepnij(v, sciezka) for v in wartosc]
+    if dawne_sekrety != sekrety and isinstance(wartosc, str) and wartosc.startswith(dawne_sekrety + "/"):
+        przeniesione.append(sciezka.rstrip("."))
+        return sekrety + wartosc[len(dawne_sekrety):]
+    return wartosc
+dane = przepnij(dane, "")
 siec = dane.get("siec")
 publiczny = None
 if isinstance(siec, dict) and "publiczny" in siec and siec["publiczny"] is None:
     # Interfejs trasy domyślnej (/proc/net/route: cel 00000000) to wyjście do internetu.
     with open("/proc/net/route", encoding="ascii") as trasy:
         publiczny = next((w.split()[0] for w in list(trasy)[1:] if w.split()[1] == "00000000"), None)
-if dane.get("wyjscie") == wyjscie and dane.get("serwer") == serwer and publiczny is None and not brakujace and not wycofane:
+if dane.get("wyjscie") == wyjscie and dane.get("serwer") == serwer and publiczny is None and not brakujace and not wycofane and not przeniesione:
     raise SystemExit(0)
 dane["wyjscie"], dane["serwer"] = wyjscie, serwer
 if publiczny:
@@ -251,22 +298,74 @@ if publiczny:
 with open(plik + ".nowy", "w", encoding="utf-8") as cel:
     json.dump(dane, cel, indent=2, ensure_ascii=False)
     cel.write("\n")
-os.chmod(plik + ".nowy", 0o644)
+os.chmod(plik + ".nowy", 0o600)
 os.replace(plik + ".nowy", plik)
 PY
-	install -d -m 0755 "$(dirname "$USTAWIENIA_LINK")"
-	ln -sfn "$ustawienia" "$USTAWIENIA_LINK"
-	info "Ustawienia: $ustawienia (dowiązanie $USTAWIENIA_LINK)."
+	chmod 0600 "$ustawienia"
+	info "Ustawienia: $ustawienia."
+	# Dawny katalog konfiguracji w katalogu wyjścia: wartości startowe są w app/diagnostic-config/, żywe ustawienia wyżej.
+	[ -n "$KORZEN" ] || [ ! -d "$WYJSCIE/diagnostic-config" ] || "$(wybierz_rm)" -rf "$WYJSCIE/diagnostic-config"
+}
+
+# Przeniesienie działającej instalacji (etap E5): katalog wyjścia z żywych ustawień do nowego miejsca razem z danymi
+# i dziennikiem akcji, dane/ → data/, sekrety z dawnego /etc/danaco/danaco-diagnostic do katalogu sekretów serwera.
+# Usługa stoi od tego kroku do krok_uruchom. Przeniesienia między systemami plików instalator nie wykonuje.
+krok_przeniesienie() {
+	[ -z "$KORZEN" ] || return 0
+	local zywe dawne_wyjscie="" przenies_wyjscie=0 przenies_sekrety=0 plik nazwa
+	zywe=$(zywe_ustawienia)
+	[ -z "$zywe" ] || dawne_wyjscie=$(ustawienie "$zywe" wyjscie)
+	dawne_wyjscie=${dawne_wyjscie%/}
+	if [ -n "$dawne_wyjscie" ] && [ "$dawne_wyjscie" != "$WYJSCIE" ] && [ -d "$dawne_wyjscie" ] && [ ! -e "$WYJSCIE" ]; then
+		utworz_katalog_nadrzedny
+		if [ "$(stat -c %d "$(dirname "$dawne_wyjscie")")" = "$(stat -c %d "$(dirname "$WYJSCIE")")" ]; then
+			przenies_wyjscie=1
+		else
+			info "UWAGA: $dawne_wyjscie i $WYJSCIE leżą na różnych systemach plików — nowy katalog wyjścia powstaje pusty."
+		fi
+	fi
+	[ "$KATALOG_SEKRETOW" = "$DAWNE_SEKRETY" ] || [ ! -d "$DAWNE_SEKRETY" ] || przenies_sekrety=1
+	if [ "$przenies_wyjscie" = 0 ] && [ "$przenies_sekrety" = 0 ] && [ ! -d "$WYJSCIE/dane" ] && [ ! -d "$WYJSCIE/diagnostic-config" ]; then
+		return 0
+	fi
+	systemctl stop danaco-diagnostic.service 2>/dev/null || true
+	if [ "$przenies_wyjscie" = 1 ]; then
+		mv -nT "$dawne_wyjscie" "$WYJSCIE"
+		[ ! -e "$dawne_wyjscie" ] || blad "Nie udało się przenieść $dawne_wyjscie do $WYJSCIE."
+		info "Katalog wyjścia przeniesiony: $dawne_wyjscie → $WYJSCIE."
+		case "$zywe" in "$dawne_wyjscie"/*) zywe=$WYJSCIE${zywe#"$dawne_wyjscie"} ;; esac
+	fi
+	if [ -d "$WYJSCIE/dane" ] && [ ! -e "$WYJSCIE/data" ]; then
+		mv -nT "$WYJSCIE/dane" "$WYJSCIE/data"
+		info "Dane usługi: $WYJSCIE/dane → $WYJSCIE/data."
+	fi
+	if [ "$przenies_sekrety" = 1 ]; then
+		install -d -m 0711 -o root -g root "$KATALOG_SEKRETOW"
+		for plik in "$DAWNE_SEKRETY"/* "$DAWNE_SEKRETY"/.[!.]*; do
+			[ -e "$plik" ] || [ -L "$plik" ] || continue
+			nazwa=$(basename "$plik")
+			case "$nazwa" in ustawienia.json | README.md) continue ;; esac
+			[ ! -e "$KATALOG_SEKRETOW/$nazwa" ] || blad "W $KATALOG_SEKRETOW już jest $nazwa — przeniesienie sekretów przerwane."
+			mv -n "$plik" "$KATALOG_SEKRETOW/$nazwa"
+			chown root:root "$KATALOG_SEKRETOW/$nazwa"
+			chmod 0600 "$KATALOG_SEKRETOW/$nazwa"
+		done
+		if [ -n "$zywe" ] && [ -f "$zywe" ] && [ ! -e "$USTAWIENIA" ]; then
+			install -m 0600 -o root -g root "$zywe" "$USTAWIENIA"
+		fi
+		"$(wybierz_rm)" -rf "$DAWNE_SEKRETY"
+		info "Sekrety przeniesione: $DAWNE_SEKRETY → $KATALOG_SEKRETOW."
+	fi
 }
 
 krok_klucz() {
-	install -d -m 0755 "$(dirname "$KLUCZ")"
+	install -d -m 0711 "$(dirname "$KLUCZ")"
 	local nowy="" serwer_akcji
 	if [ "$KLUCZ_ZE_STDIN" = 1 ]; then
 		nowy=$(head -c 200 | tr -d '[:space:]')
 		[[ "$nowy" =~ ^[0-9a-f]{64}$ ]] || blad "Klucz serwerów ze standardowego wejścia ma niepoprawny format (oczekiwano 64 znaków szesnastkowych)."
 	elif [ ! -e "$KLUCZ" ]; then
-		serwer_akcji=$(ustawienie "$USTAWIENIA_LINK" serwer_akcji)
+		serwer_akcji=$(ustawienie "$USTAWIENIA" serwer_akcji)
 		if [ "$serwer_akcji" = "$SERWER" ]; then
 			nowy=$(/usr/bin/python3 -c 'import secrets; print(secrets.token_hex(32))')
 		else
@@ -302,8 +401,8 @@ krok_zapora() {
 	command -v ufw >/dev/null 2>&1 || { info "Brak ufw — pomijam regułę zapory."; return 0; }
 	ufw status | grep -q '^Status: active' || { info "UFW jest nieaktywna — pomijam regułę zapory."; return 0; }
 	local interfejs port stary_port stary_interfejs jest=0
-	interfejs=$(ustawienie "$USTAWIENIA_LINK" siec.wireguard)
-	port=$(ustawienie "$USTAWIENIA_LINK" port)
+	interfejs=$(ustawienie "$USTAWIENIA" siec.wireguard)
+	port=$(ustawienie "$USTAWIENIA" port)
 	[ -n "$interfejs" ] || { info "Ustawienia nie wskazują interfejsu WireGuard — pomijam regułę zapory."; return 0; }
 	# Reguła z poprzedniego portu albo interfejsu zostawałaby otwarta, a nowy port byłby zablokowany.
 	while read -r stary_port stary_interfejs; do
@@ -327,7 +426,7 @@ krok_zapora() {
 
 czekaj_na_usluge() {
 	local port koniec=$((SECONDS + 30))
-	port=$(ustawienie "$USTAWIENIA_LINK" port)
+	port=$(ustawienie "$USTAWIENIA" port)
 	while [ "$SECONDS" -lt "$koniec" ]; do
 		if /usr/bin/python3 - "$port" <<'PY' 2>/dev/null
 import json, sys, urllib.request
@@ -361,7 +460,7 @@ krok_sprawdz() {
 
 # Katalog wyjścia na drugim serwerze: pod jego katalogiem głównym, a gdy go nie ma — z jego żywych ustawień.
 # shellcheck disable=SC2016  # polecenie wykonuje powłoka drugiego serwera
-ZDALNE_WYJSCIE='k=/$(hostname -s); if [ -d "$k/danaco-services" ]; then echo "$k/danaco-services/danaco-diagnostic"; else '\
+ZDALNE_WYJSCIE='k=/$(hostname -s); if [ -d "$k/danaco-services" ]; then echo "$k/danaco-diagnostic"; else '\
 'w=$(sudo -n /usr/bin/python3 -c "import json; print(json.load(open(\"/etc/danaco/danaco-diagnostic/ustawienia.json\")).get(\"wyjscie\") or \"\")" 2>/dev/null); '\
 'echo "${w:-/danaco-services/danaco-diagnostic}"; fi'
 
@@ -392,7 +491,9 @@ wdroz_zdalnie() {
 	q_wersja=$(printf '%q' "${WERSJA:-nieznana}")
 	info "Wdrażam na $alias ($wyjscie_zdalne)."
 	ssh_zdalnie "$cel" "sudo -n sh -c 'p=\$(dirname \"\$1\"); [ -d \"\$p\" ] || { d=\$(dirname \"\$p\"); [ -d \"\$d\" ] || install -d -m 0755 -o root -g root \"\$d\"; install -d -m 0755 -o \$(id -u admin 2>/dev/null || echo 0) -g \$(id -g admin 2>/dev/null || echo 0) \"\$p\"; }; install -d -m 0755 -o root -g root \"\$2\"' sh $q_wyjscie $q_tymczasowy"
-	tar -C "$ZRODLO" --exclude='__pycache__' --exclude='.git' -c app diagnostic-config logs dane README.md \
+	local pliki=(app logs data README.md)
+	[ ! -d "$ZRODLO/diagnostic-config" ] || pliki+=(diagnostic-config)
+	tar -C "$ZRODLO" --exclude='__pycache__' --exclude='.git' -c "${pliki[@]}" \
 		| ssh_zdalnie "$cel" "sudo -n tar -x --no-same-owner -C $q_tymczasowy"
 	local zdalna_komenda="sudo -n $q_tymczasowy/app/danaco-diagnostic-zainstaluj --serwer $q_alias --wyjscie $q_wyjscie --wersja $q_wersja --usun-zrodlo"
 	if [ -r "$KLUCZ" ]; then
@@ -453,6 +554,7 @@ case "$TRYB" in
 			for alias in "${ZDALNIE[@]}"; do wdroz_zdalnie "$alias"; done
 			exit 0
 		fi
+		krok_przeniesienie
 		krok_synchronizacja
 		krok_prawa
 		krok_ustawienia

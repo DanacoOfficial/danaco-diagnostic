@@ -3,11 +3,12 @@
 do końca (równolegle) → produkcja; cofnięcie.
 
 Układ projektu (/danaco-nexus/danaco-projects/danaco-diagnostic):
-  repozytorium/   kod (git); z niego powstaje wersja
-  wersje/<wersja>/  wydanie z zatwierdzonego commita (git archive); pliki niezmienione od poprzedniej wersji są twardymi
+  repositories/danaco-diagnostic/  repozytorium git; drzewa robocze w repositories/worktrees/ (main: wydania); wersja
+                  powstaje z drzewa, z którego uruchomiono program
+  releases/<wersja>/  wydanie z zatwierdzonego commita (git archive); pliki niezmienione od poprzedniej wersji są twardymi
                   dowiązaniami do niej, więc każda wersja zajmuje tylko tyle, ile zmienionych plików; tylko do odczytu
-  przedsionek/    katalog roboczy próbnej usługi w czasie testu i wynik ostatniego testu (dziennik, zrzuty ekranu)
-  przywracanie/   wydania.json: która wersja, kiedy i z jakim wynikiem testu była na produkcji
+  releases/rollback/  wydania.json: która wersja, kiedy i z jakim wynikiem testu była na produkcji
+  environments/staging/  katalog roboczy próbnej usługi w czasie testu i wynik ostatniego testu (dziennik, zrzuty ekranu)
 
 Polecenia (konto admin; instalacja i przedsionek przez sudo):
   danaco-diagnostic-wydanie wydaj [--bez-przegladarki] [--wyjscie <katalog>]
@@ -37,14 +38,25 @@ from pathlib import Path
 from typing import NoReturn
 
 REPOZYTORIUM = Path(__file__).resolve().parents[1]
-PROJEKT = REPOZYTORIUM.parent
-WERSJE = PROJEKT / "wersje"
-PRZEDSIONEK = PROJEKT / "przedsionek"
-PRZYWRACANIE = PROJEKT / "przywracanie"
+# Katalog projektu: pierwszy nadrzędny z repositories/ i releases/ (drzewo robocze leży w repositories/worktrees/<nazwa>).
+PROJEKT = next((k for k in REPOZYTORIUM.parents if (k / "repositories").is_dir() and (k / "releases").is_dir()),
+               Path("/danaco-nexus/danaco-projects/danaco-diagnostic"))
+WERSJE = PROJEKT / "releases"
+PRZYWRACANIE = WERSJE / "rollback"
+PRZEDSIONEK = PROJEKT / "environments" / "staging"
 REJESTR = PRZYWRACANIE / "wydania.json"
-USTAWIENIA_PRODUKCJI = Path("/etc/danaco/danaco-diagnostic/ustawienia.json")
+# Żywe ustawienia serwera: katalog sekretów pod jego katalogiem głównym, a na serwerze bez niego /etc/danaco/danaco-diagnostic.
+# Ścieżkę wybiera powłoka (root) danego serwera; kod Pythona dostaje ją jako sys.argv[1], a dalsze argumenty po niej.
+WYBOR_USTAWIEN = ('u=/$(hostname -s)/danaco-config/secrets/danaco-diagnostic/ustawienia.json; '
+                  '[ -e "$u" ] || u=/etc/danaco/danaco-diagnostic/ustawienia.json; exec /usr/bin/python3 -I -c "$0" "$u" "$@"')
+KATALOGI_POZA_WERSJAMI = {"rollback"}
 ZACHOWYWANE_WERSJE = 10
 PYTHON = "/usr/bin/python3"
+
+
+def na_ustawieniach(kod: str, *argumenty: str) -> list[str]:
+    """Polecenie wykonujące kod Pythona (root) na żywych ustawieniach serwera, na którym zostanie uruchomione."""
+    return ["sudo", "-n", "sh", "-c", WYBOR_USTAWIEN, kod, *argumenty]
 
 
 def info(tekst: str) -> None:
@@ -132,7 +144,7 @@ def ustaw_zapis_katalogow(katalog: Path, zapis: bool) -> None:
         os.chmod(sciezka, (tryb | 0o200) if zapis else (tryb & ~0o222))
 
 
-OPIS_WERSJI_NAGLOWEK = """# wersje — wydania danaco-diagnostic
+OPIS_WERSJI_NAGLOWEK = """# releases — wydania danaco-diagnostic
 
 ## Cel
 Każde wydanie programu z zatwierdzonego commita (`git archive`), nazwane skrótem commita. Pliki, które nie zmieniły się
@@ -141,12 +153,13 @@ przyrostowe, nie pełne kopie). Pliki i katalogi są tylko do odczytu. Z tych ka
 się wraca. Wykaz niżej uzupełnia `danaco-diagnostic-wydanie` przy każdym wydaniu.
 
 ## Kto korzysta
-`repozytorium/app/danaco-diagnostic-wydanie` (wydaj, cofnij), przedsionek, instalator.
+`repositories/worktrees/main/app/danaco-diagnostic-wydanie` (wydaj, cofnij), przedsionek (`environments/staging/`), instalator.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | `danaco-diagnostic-wydanie` | tak |
+| `rollback/` | spis wydań produkcji (`wydania.json`) do cofnięcia; opis `rollback/README.md` | `danaco-diagnostic-wydanie` | tak |
 """
 OPIS_WERSJI_STOPKA = """
 ## Sprzątanie
@@ -155,11 +168,11 @@ OPIS_WERSJI_STOPKA = """
 
 
 def opisz_wersje() -> None:
-    """Wykaz wersji w wersje/README.md: każda wersja z opisem z rejestru (produkcja, wynik testu)."""
+    """Wykaz wersji w releases/README.md: każda wersja z opisem z rejestru (produkcja, wynik testu)."""
     wpisy = rejestr()
     biezaca = na_produkcji(wpisy)
     wiersze = []
-    for katalog in sorted((k for k in WERSJE.iterdir() if k.is_dir() and not k.name.startswith(".")),
+    for katalog in sorted((k for k in WERSJE.iterdir() if k.is_dir() and not k.name.startswith(".") and k.name not in KATALOGI_POZA_WERSJAMI),
                           key=lambda k: max((i for i, w in enumerate(wpisy) if w["wersja"] == k.name), default=-1)):
         swoje = [w for w in wpisy if w["wersja"] == katalog.name]
         rola = "wydanie z commita " + (next((w.get("commit") for w in swoje if w.get("commit")), None) or katalog.name)
@@ -187,7 +200,7 @@ def usun_stare_wersje() -> None:
             kolejnosc.append(wpis["wersja"])
     zachowane = set(kolejnosc[:ZACHOWYWANE_WERSJE]) | ({biezaca["wersja"]} if biezaca else set())
     for katalog in sorted(WERSJE.iterdir()):
-        if katalog.is_dir() and not katalog.name.startswith(".") and katalog.name not in zachowane:
+        if katalog.is_dir() and not katalog.name.startswith(".") and katalog.name not in zachowane | KATALOGI_POZA_WERSJAMI:
             ustaw_zapis_katalogow(katalog, True)
             subprocess.run(["rm", "-r", "--", str(katalog)], check=True)
             info(f"Usunięto starą wersję {katalog.name} (kosz).")
@@ -222,7 +235,7 @@ def przedsionek(wersja: Path) -> bool:
     with (wynik_testu / "dziennik.txt").open("w", encoding="utf-8") as dziennik:
         kod = subprocess.run([str(wersja / "app" / "testy" / "e2e" / "uruchom.sh"), str(wynik_testu)], env=srodowisko,
                              stdout=dziennik, stderr=subprocess.STDOUT).returncode
-    (wynik_testu / "README.md").write_text(f"""# przedsionek/ostatni-test — wynik ostatniego testu przedsionka
+    (wynik_testu / "README.md").write_text(f"""# environments/staging/ostatni-test — wynik ostatniego testu przedsionka
 
 ## Cel
 Wynik testu od początku do końca wersji {wersja.name}: dziennik sprawdzeń i zrzuty ekranu.
@@ -253,10 +266,9 @@ Zastępowany w całości przy kolejnym teście przedsionka.
 
 def serwery_produkcji() -> list[str]:
     """Aliasy SSH niewyłączonych serwerów z ustawień produkcji (bez tego serwera)."""
-    wynik = subprocess.run(["sudo", "-n", PYTHON, "-I", "-c",
-                            "import json,sys; d=json.load(open(sys.argv[1])); "
-                            "print('\\n'.join(s['ssh'] for s in d.get('sasiedzi', []) if s.get('ssh') and not s.get('wylaczony')))",
-                            str(USTAWIENIA_PRODUKCJI)], check=True, capture_output=True, text=True)
+    wynik = subprocess.run(na_ustawieniach("import json,sys; d=json.load(open(sys.argv[1])); "
+                                           "print('\\n'.join(s['ssh'] for s in d.get('sasiedzi', []) if s.get('ssh') and not s.get('wylaczony')))"),
+                           check=True, capture_output=True, text=True)
     return [w for w in wynik.stdout.split() if w]
 
 
@@ -299,7 +311,7 @@ PRZYCINANIE = (
     "            przytnij(o[k], k, sciezka + k + '.')\n"
     "przytnij(d, '', '')\n"
     "if obce:\n"
-    "    open(p+'.nowy','w',encoding='utf-8').write(json.dumps(d,indent=2,ensure_ascii=False)+'\\n'); os.chmod(p+'.nowy',0o644); os.replace(p+'.nowy',p)\n"
+    "    open(p+'.nowy','w',encoding='utf-8').write(json.dumps(d,indent=2,ensure_ascii=False)+'\\n'); os.chmod(p+'.nowy',os.stat(p).st_mode&0o777); os.replace(p+'.nowy',p)\n"
     "print(','.join(sorted(obce)))"
 )
 
@@ -308,10 +320,9 @@ def przytnij_ustawienia(wersja: Path) -> None:
     """Starsza wersja odrzuca pola ustawień, których nie zna (dodane później) także w obiektach zagnieżdżonych, i usługa by nie wstała.
     Przed cofnięciem takie pola znikają z żywych ustawień; następne wydanie nowszej wersji dopisze brakujące pola najwyższego poziomu z plików startowych."""
     znane = subprocess.run([PYTHON, "-I", "-c", ZNANE_POLA, str(wersja / "app")], check=True, capture_output=True, text=True).stdout.strip()
-    zywe = str(USTAWIENIA_PRODUKCJI)
-    wyniki = {"danaco-nexus": subprocess.run(["sudo", "-n", PYTHON, "-I", "-c", PRZYCINANIE, zywe, znane], capture_output=True, text=True)}
+    wyniki = {"danaco-nexus": subprocess.run(na_ustawieniach(PRZYCINANIE, znane), capture_output=True, text=True)}
     for alias in serwery_produkcji():
-        polecenie = "sudo -n python3 -I -c " + shlex.quote(PRZYCINANIE) + " " + shlex.quote(zywe) + " " + shlex.quote(znane)
+        polecenie = " ".join(shlex.quote(czesc) for czesc in na_ustawieniach(PRZYCINANIE, znane))
         wyniki[alias] = subprocess.run(["ssh", "-o", "BatchMode=yes", alias, polecenie], capture_output=True, text=True)
     for serwer, wynik in wyniki.items():
         if wynik.returncode != 0:
@@ -420,7 +431,7 @@ def main() -> None:
     p.add_argument("wersja", nargs="?")
     p.set_defaults(funkcja=cofnij)
     polecenia.add_parser("lista", help="wersje i produkcja").set_defaults(funkcja=lista)
-    polecenia.add_parser("opisz", help="odświeża wykaz w wersje/README.md").set_defaults(funkcja=lambda _: opisz_wersje())
+    polecenia.add_parser("opisz", help="odświeża wykaz w releases/README.md").set_defaults(funkcja=lambda _: opisz_wersje())
     argumenty = parser.parse_args()
     if os.geteuid() == 0:
         blad("Uruchamiaj z konta admin (sudo jest wołane tam, gdzie trzeba).")

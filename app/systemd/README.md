@@ -15,4 +15,5 @@ polecenia.
 | `danaco-diagnostic.nakladka.szablon` | polecenie `danaco-diagnostic` → `/usr/local/sbin/danaco-diagnostic` (uruchamia pakiet z `<wyjscie>/app`) | admin | tak |
 
 ## Sprzątanie
-Nic nie jest czyszczone automatycznie. Wartości startowe ustawień obu serwerów leżą w `../../diagnostic-config/`.
+Nic nie jest czyszczone automatycznie. Wartości startowe ustawień serwerów leżą w `../../diagnostic-config/` (w zainstalowanym
+programie w `../diagnostic-config/`).

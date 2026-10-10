@@ -19,11 +19,11 @@ KATALOG_APLIKACJI = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(KATALOG_APLIKACJI))
 
 from danaco_diagnostic.dziennik import dziennik  # noqa: E402
-from danaco_diagnostic.ustawienia import wczytaj  # noqa: E402
+from danaco_diagnostic.ustawienia import SCIEZKA_USTAWIEN, wczytaj  # noqa: E402
 from danaco_diagnostic.usluga import Usluga  # noqa: E402
 from testy.podstawa import zapisz_modul_hasla  # noqa: E402
 
-USTAWIENIA_PRODUKCYJNE = Path("/etc/danaco/danaco-diagnostic/ustawienia.json")
+USTAWIENIA_PRODUKCYJNE = SCIEZKA_USTAWIEN
 PRZYPIECIE_CLI_PRZEDSIONKA = "/danaco-nexus/danaco-services/code-cli/bin/claude-przedsionek"
 
 
@@ -31,7 +31,11 @@ def ustawienia_wersji() -> dict:
     """Ustawienia produkcji uzupełnione o pola, które zna dopiero testowana wersja (z jej pliku startowego serwera),
     tak samo jak zrobi to instalator przy wydaniu."""
     dane = json.loads(USTAWIENIA_PRODUKCYJNE.read_text(encoding="utf-8"))
-    szablon = KATALOG_APLIKACJI.parent / "diagnostic-config" / f"ustawienia-{dane['serwer']}.json"
+    # Wartości startowe: obok app/ w wersji wydania, w app/diagnostic-config/ w programie zainstalowanym.
+    szablony = KATALOG_APLIKACJI.parent / "diagnostic-config"
+    if not szablony.is_dir():
+        szablony = KATALOG_APLIKACJI / "diagnostic-config"
+    szablon = szablony / f"ustawienia-{dane['serwer']}.json"
     if szablon.is_file():
         for klucz, wartosc in json.loads(szablon.read_text(encoding="utf-8")).items():
             dane.setdefault(klucz, wartosc)
