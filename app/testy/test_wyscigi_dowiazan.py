@@ -490,13 +490,16 @@ for nazwa, zaufany in (("probka", False), ("sciezka", True)):
     wynik[nazwa] = e.usun(str(korzen / "alias" / "proj" / nazwa), zasady)
 wynik["kosz"] = sorted(str(p.relative_to(korzen / "dysk" / "kosz")) for p in (korzen / "dysk" / "kosz").rglob("*") if p.is_file())
 wynik["probki"] = [str(p) for p in korzen.rglob(".danaco-kosz-probka-*")] + [str(p) for p in korzen.rglob("*_.danaco-kosz-probka-*")]
+wynik["proj_po_usunieciu"] = sorted(p.name for p in (korzen / "dysk" / "proj").iterdir())
+wpisy = [str(p) for p in (korzen / "dysk" / "kosz").rglob("*") if p.is_file()]
+wynik["przywrocenie"] = sorted([w["status"], w.get("cel")] for w in kosz_wpisy.przywroc({"wpisy": wpisy}, korzen / "dysk" / "kosz", zasady)["wyniki"])
 print(json.dumps(wynik))
 """
 
 
 class TestKoszaPrzezMontowanieKosza(PrzypadekZKatalogiem):
     """Katalog na dysku kosza pod innym montowaniem (alias `/danaco` obok `/danaco-nexus`): wpis trafia do kosza przemianowaniem przez
-    montowanie kosza, w koszu zapisana jest ścieżka rzeczywista, a pusta próbka nigdzie nie zostaje."""
+    montowanie kosza, w koszu zapisana jest ścieżka rzeczywista, przywrócenie wraca na miejsce, a pusta próbka nigdzie nie zostaje."""
 
     def nakladka(self, kosz: Path) -> Path:
         plik = self.katalog / "rm-kosz"
@@ -532,7 +535,9 @@ mkdir -p -- "$CEL" && exec mv -- "$PELNA" "$CEL/2026-10-10T00-00-00-$$-1_$(basen
         self.assertEqual(dane["kosz"], [f"{katalog_w_koszu}/2026-10-10T00-00-00-{n}" for n in sorted(
             p.split("2026-10-10T00-00-00-", 1)[1] for p in dane["kosz"])])
         self.assertEqual(sorted(p.rsplit("_", 1)[1] for p in dane["kosz"]), ["probka", "sciezka"])
-        self.assertEqual(list((dysk / "proj").iterdir()), [])
+        self.assertEqual(dane["proj_po_usunieciu"], [])
+        self.assertEqual(dane["przywrocenie"], [["przywrocono", str(dysk / "proj" / n)] for n in ("probka", "sciezka")])
+        self.assertEqual({p.name: p.read_text(encoding="utf-8") for p in (dysk / "proj").iterdir()}, {"probka": "probka", "sciezka": "sciezka"})
 
     def test_bez_montowania_kosza_probka_nie_powstaje(self) -> None:
         kosz = self.katalog / "kosz"
