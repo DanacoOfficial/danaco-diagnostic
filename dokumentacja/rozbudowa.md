@@ -1163,3 +1163,16 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   `eksplorator.zapisz` podzielono na `zapisz` i `zapisz_w_katalogu` (zapis w już otwartym katalogu; zachowanie bez zmian), ustawienie `konfiguracja_git`, operacje w `__main__`
   i `pliki_serwerow`, kody błędów w `serwer.py`. Dziennik akcji używa istniejącej nazwy `pliki-zapisz` (nazw akcji nie można dopisać do strony zamrożonej do etapu 16;
   rodzaj w polu celu). Testy: `test_git_repozytorium.py`, `test_kontrola_skladni.py`, `test_repozytorium_konfiguracji.py`, `test_konfiguracja_api.py`.
+
+- Etap 16, kroki (1) i (6): narzędzie zrzutów ekranu `app/testy/zrzuty_ekranu.py` (skrypt przeglądarki `testy/przegladarka/zrzuty.cjs`, stany `zrzuty-stany.cjs`). Z katalogu `app`:
+  `python3 -m testy.zrzuty_ekranu zrob <katalog> [--procesy N] [--widoki FRAGMENT,...] [--warianty ...]` zapisuje zrzuty całej strony każdego widoku i stanu
+  (trasy z `ID_OBSZAROW`, `ROZDZIALY_POMOCY`, `PODWIDOKI_PAMIECI`, panel nawigacji dla każdego z `TEMATY_NAWIGACJI`, okna, asystent, stany pusty, błędu i
+  ładowania z atrapy API) w wariantach `jasny-komputer` i `ciemny-komputer` (1440×900) oraz `telefon` (390×844) jako `<widok>--<wariant>.png`;
+  `... porownaj <wzorzec> <nowy> [--prog PIKSELI] [--tolerancja KANAL]` wypisuje różniące się zrzuty z liczbą pikseli i obszarem, zapisuje obrazy różnic
+  (domyślnie `<nowy>/roznice`), kod wyjścia 0 tylko przy pełnej zgodności (brakujące i nadmiarowe zrzuty to niezgodność); `... powtarzalnosc <katalog>` robi
+  dwa przebiegi i je porównuje. Warunki stałe: ta sama chwila w stronie (zegar Playwright) i w atrapie API (`zrzuty-czas.cjs`), losowość o stałym ziarnie,
+  ruch ograniczony i animacje wyłączone, wersja programu w stopce stała, ten sam stan atrapy przed każdym zrzutem, okno dopasowane do wysokości treści przed
+  zrzutem (zrzut „całej strony” zmieniał układ paneli przypiętych), czekanie na brak żądań i na stały układ, Chromium z jednym wątkiem rastrowania (bez tego brzeg plakietki pod nagłówkiem z rozmyciem tła różnił się o 1 na kanale w co trzecim zrzucie); zrzut powtarza się do dwóch identycznych z rzędu,
+  widok nieustalony jest zgłaszany. Zrzutów nie commitujemy: katalog wyników leży w `$TMPDIR`. Nowy widok: dopisz trasę do list w źródłach albo stan do
+  `zrzuty-stany.cjs`; po przebudowie nazwy `ID_OBSZAROW`, `TEMATY_NAWIGACJI`, `ROZDZIALY_POMOCY`, `PODWIDOKI_PAMIECI` i `rozbierzAdres` muszą zostać w którymś
+  pliku `.js` szablonu (inaczej narzędzie zgłosi, której stałej brakuje). Testy: `test_zrzuty_ekranu.py` i przeglądarkowy `test_zrzuty_ekranu_przegladarka.py`.
