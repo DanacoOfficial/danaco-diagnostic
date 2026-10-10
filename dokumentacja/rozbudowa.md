@@ -822,6 +822,21 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   usuwane przy zapisie; uszkodzony plik → pusta mapa i ostrzeżenie. Przeglądarka trzyma w `localStorage` tylko identyfikator ostatniej rozmowy,
   treść wraca przez `GET /api/asystent/rozmowa` (sesja właściciela). Model pamięta kontekst tak długo, jak Code CLI trzyma transkrypt (2 dni,
   `cleanupPeriodDays`); później usługa sama zaczyna nową sesję, a historia na ekranie zostaje.
+- 09.10.2026, funkcja H (gałąź `funkcja-skroty-glosu`, start z `main` e4b1ff8, niewydana): szybkie wybieranie i skróty rozmowy głosowej (zlecenie
+  właściciela: „skróty klawiszowe na włączanie i wyłączanie rozmowy głosowej + wyciszenie”). (1) Wyciszenie: przycisk z przekreślonym mikrofonem
+  (`[data-asystent-wycisz]`, `aria-pressed`) obok przycisku rozmowy w oknie, na pasku i w pigułce, widoczny tylko w trakcie rozmowy; wyłącza ścieżki
+  strumienia (`track.enabled = false`), porzuca bieżące nagranie, faza `wyciszony` („Wyciszony”, żółty przerywany pierścień), bez wykrywania mowy
+  i przerywania głosem; odpowiedź jest czytana dalej („Mówię — mikrofon wyciszony”); włączenie wraca do „Słucham…”, koniec rozmowy kasuje wyciszenie.
+  (2) Skróty na całej stronie, także w polu pytania (nasłuch `keydown` w fazie przechwytywania): Ctrl+Shift+Spacja zaczyna rozmowę (z paska
+  i pigułki otwiera okno głosowe) albo ją kończy, Ctrl+Alt+Spacja wycisza i włącza mikrofon (bez rozmowy nic nie robi), Esc w czasie czytania
+  przerywa czytanie, a w pozostałych sytuacjach działa jak dotąd (zwija okno, zamyka menu i `dialog`). Skróty zawsze blokują wstawienie znaku
+  (AltGr to w Windows Ctrl+Alt; AltGr+Spacja w polskim układzie nie daje litery). W terminalu nie działają, bo xterm.js wysyła je do powłoki
+  (NUL, ESC NUL, ESC); w edytorze plików CodeMirror nie ma wiązań ze Spacją, więc Ctrl+Shift/Alt+Spacja działają, a Esc nie (zamyka szukanie).
+  Skróty są w pomocy (rozdział „Klawiatura”, `?`), w opisach przycisków i w `aria-keyshortcuts`. (3) Manifest: `shortcuts` „Rozmowa głosowa”
+  z adresem `/?rozmowa=glosowa` (menu ikony na pasku zadań i długie przytrzymanie na telefonie); strona usuwa parametr z adresu i po wczytaniu
+  stanu asystenta zaczyna rozmowę. Gdy przeglądarka blokuje dźwięk bez gestu (`AudioContext` tworzony w stanie innym niż `running`), okno
+  pokazuje przycisk „Zacznij rozmowę głosową” z fokusem zamiast cichego błędu. Testy: `testy/przegladarka/asystent-glos.cjs` (scenariusze
+  skrótów i wyciszenia, wyciszenia w czasie czytania, startu z adresu z blokadą dźwięku i bez), `testy/test_serwer.py` (skrót w manifeście).
 - 10.10.2026, „Szybsze testy i wydanie” (gałąź `funkcja-szybsze-testy`, start z `main` e4b1ff8, scalony `main` 6fb10db, niewydana). Zgłoszenie
   właściciela: wydanie trwało ok. 15 minut. Pomiar przed zmianą: testy jednostkowe 133 s przy 15% jednego rdzenia (czekanie, nie liczenie;
   98 testów `test_dostep` po 0,5 s, bo `serve_forever` serwera próbnego odpytuje domyślnie co 0,5 s przy zamknięciu, to samo w `test_mmdb` i

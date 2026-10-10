@@ -50,8 +50,8 @@ async function scenariuszJednejFormy(przegladarka) {
   await strona.locator("#asystent-pasek [data-asystent-menu] button", { hasText: "Zwiń pasek" }).click();
   await strona.locator(PIGULKA).waitFor({ state: "visible" });
   const pigulka = await widocznaForma(strona);
-  const przyciski = await strona.evaluate(() => Array.from(document.querySelectorAll("#asystent-pasek-zwiniety button")).map((b) => ({ nazwa: b.getAttribute("aria-label"), ikona: b.querySelector("use").getAttribute("href"), szer: b.getBoundingClientRect().width, wys: b.getBoundingClientRect().height })));
-  wynik("forma: zwinięta pigułka ma dokładnie dwa przyciski, pole (ołówek) i rozmowę głosową (fala)", przyciski.length === 2 && przyciski[0].ikona === "#i-nowa" && przyciski[1].ikona === "#i-fala" && przyciski[0].nazwa === "Napisz do asystenta", JSON.stringify(przyciski));
+  const przyciski = await strona.evaluate(() => Array.from(document.querySelectorAll("#asystent-pasek-zwiniety button:not([hidden])")).map((b) => ({ nazwa: b.getAttribute("aria-label"), ikona: b.querySelector("use").getAttribute("href"), szer: b.getBoundingClientRect().width, wys: b.getBoundingClientRect().height })));
+  wynik("forma: zwinięta pigułka poza rozmową ma dokładnie dwa przyciski, pole (ołówek) i rozmowę głosową (fala)", przyciski.length === 2 && przyciski[0].ikona === "#i-nowa" && przyciski[1].ikona === "#i-fala" && przyciski[0].nazwa === "Napisz do asystenta", JSON.stringify(przyciski));
   wynik("forma: pigułka jest mała, nadal jedna na ekranie i w tym samym rogu", pigulka.id === "asystent-pasek-zwiniety" && pigulka.width < 120 && pigulka.height < 70 && Math.abs(pigulka.right - (okno.szer - 16)) <= 1 && Math.abs(pigulka.bottom - (okno.wys - 16)) <= 1 && !(await strona.locator(PASEK).isVisible()), JSON.stringify(pigulka));
   wynik("forma: zwinięcie jest zapamiętane, a pigułka ma wciśnięty przycisk nagłówka", (await zapisane(strona)).zwiniety === true && (await stanUkladu(strona)).pigulka);
   await zrzut(strona, "asystent-1366-pigulka");
