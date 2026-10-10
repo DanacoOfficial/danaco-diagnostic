@@ -505,6 +505,33 @@ Gałąź `funkcja-przywracanie-kopii` (start z `79286a6`), nie wdrożona. Opis d
   odrzucony (`caly-wolumin`); odmontowanie z zamknięciem sesji 2,2 s, sesja Mount w stanie Success, bez montowań, FUSE `veeamflr`
   i urządzeń pętli. Próba na danaco-server nie była wykonywana (program nie jest tam wdrożony).
 
+## Historia napraw (paczka P1, gałąź `funkcja-historia-napraw`), 10.10.2026
+- Zakres (audyt zarządzania, poz. 3): czytelne nazwy wszystkich akcji dziennika (dopisane m.in. `asystent-polecenie`, `sprawdz-dostep`,
+  `porzadek-procesow`, `uruchom-usluge`, akcje usług przy starcie, asystenta, poczty i plików z P0); test `test_nazwy_akcji.py` zbiera
+  nazwy z kodu usługi i wymaga nazwy na stronie dla każdej; akcja nieznana stronie to „Inne działanie”, bez identyfikatora.
+- Usługa: `historia_napraw.py` i filtry `GET /api/akcje/dziennik?akcja=&serwer=&wynik=&limit=` (zamiast 30 ostatnich wpisów filtrowanych
+  w przeglądarce); `kosz_wpisy.wpis_dziennika_paczki` — jeden wpis dziennika na paczkę przywracania albo usuwania z kosza (zapis w
+  `serwer._kosz_zmiana`, bo moduł kosza działa jako root w procesie eksploratora bez dziennika); dawne wpisy po jednym elemencie
+  i kolejne paczki jednej operacji łączy odczyt (ten sam serwer i źródło, przerwy do 120 s). `historia_sciezki.py` czyta element paczki.
+- Strona: cel z przejściem do elementu (element ścieżki P0 dla plików o znanym rodzaju, `adresPlikow` z `?plik=` dla pozostałych,
+  strony usług, zadań, kontenerów, maszyn, obszary serwera), „Cel” dla `pliki-usun` (ścieżka, katalog, kosz), filtry akcji, serwera
+  i wyniku, eksport CSV, odnośnik „Historia napraw” na Pulpicie do serwera wpisów (przy kilku — do każdego), stany ładowania, pusty, błędu.
+- Decyzje: filtr trzymany w stanie filtrów widoku (`filtrListy`, wraca z „Wstecz”), nie w `PARAMETRY_ADRESU`, żeby nie zmieniać
+  wspólnego rejestru parametrów P0 (gałęzie P2 i P6 mogą go zmieniać); łączenie serii tylko dla `kosz-usun` i `kosz-przywroc`
+  (`pliki-usun` to osobne decyzje właściciela, każdy wpis zostaje); odpowiedź niesie do 50 elementów serii bez ścieżki wewnątrz kosza
+  (pełna lista w pliku dziennika). Paczka P7 (opróżnianie kosza) powinna zapisywać dziennik przez `wpis_dziennika_paczki` i wejść po P1.
+- Rozmiar strony: zmiana dodaje ok. 23 KB; strona z pełnym stanem próbnym ma 1 724 794 B, limit `test_strona.py` (1 750 000 B) bez zmian.
+- Punkty styku do etapu 16 (komponenty): moduł „historia-napraw” = blok JS „Naprawy całego serwera i historia napraw” (`NAZWY_AKCJI`,
+  `NAZWA_AKCJI_NIEZNANEJ`, `HISTORIA_NAPRAW`, `WYNIKI_HISTORII_NAPRAW`, `OPISY_ODMOW_NAPRAW`, `RODZAJE_SCIEZEK_AKCJI`, `OBSZARY_AKCJI`,
+  `nazwaAkcji`, `opisCelu`, `sciezkaCeluNaprawy`, `przejsciaNaprawy`, `celNaprawy`, `celPaczkiNaprawy`, `filtryHistoriiNapraw`,
+  `historiaNapraw`, `tabelaNapraw`, `wierszeCsvNapraw`, `trescNaprawy`) oraz `serweryOstatnichNapraw`, `ostatnieNaprawyPulpitu` (Pulpit)
+  i `pobierzDziennikGdyPotrzebny` (pobieranie); reguły `.historia-napraw-*` na końcu arkusza. Zależności wspólne: `elementSciezki`,
+  `adresPlikow`, `adresObszaru`, `adresUslugi`, `adresZadania`, `adresKontenera`, `adresMaszyny`, `adresTerminala`, `adresPoczty`,
+  `obszarPoId`, `kolejnoscSerwerow`, `moznaZmieniacSerwery`, `filtrListy`, `poleWyboru`, `przyciskCsv`, `zapiszPlikCsv`, `tabela`,
+  `tabelaStopniowa`, `plakietka`, `blok`, `linkStrzalka`, `zadanieJson`, `KOMUNIKATY_BLEDOW`, `OPISY` (wpis `historiaNapraw`).
+  `wynikNaprawy` i `nazwaAkcji` służą też innym widokom (statystyka „Ostatnia naprawa”). Nowych klas poza `.historia-napraw-*` nie ma;
+  pola wyboru i przyciski używają klas wspólnych (`pole`, `przycisk`, `link-strzalka`, `druga-linia`).
+
 ## Następny krok
 Stan 09.10.2026 ok. 03:40 UTC: na produkcji obu serwerów `0fdbe6f` (przedsionek 42/42, `main` na GitHubie): asystent H z panelem bocznym
 i trybem głosowym, nowy nagłówek z panelem stron, okno Właściwości, terminal, odwiedziny po audycie (niepewni, hierarchia domen, ochrona

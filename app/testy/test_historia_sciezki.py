@@ -61,3 +61,13 @@ class TestHistoriiSciezki(unittest.TestCase):
     def test_nowa_nazwa_z_ukosnikiem_nie_tworzy_obcej_sciezki(self) -> None:
         akcje = [wpis("pliki-nazwa", {"sciezka": "/srv/a/stary.txt", "nowa": "../b/plik.txt"})]
         self.assertEqual(self.historia(akcje, "/srv/b/plik.txt"), [])
+
+    def test_paczka_kosza_daje_wpis_elementu_tej_sciezki(self) -> None:
+        paczka = {"liczba": 2, "udane": 1, "nieudane": 1, "elementy": [
+            {"wpis": "/kosz/2026_inny.txt", "zrodlo": "/srv/a/inny.txt", "do": "/srv/a/inny.txt", "wynik": "ok"},
+            {"wpis": "/kosz/2026_plik.txt", "zrodlo": "/srv/a/plik.txt", "do": None, "wynik": "blad:wpis-zniknal", "komunikat": "Ten wpis już zniknął z kosza."},
+        ]}
+        wynik = self.historia([wpis("kosz-przywroc", paczka, wynik="czesciowo", komunikat="Ten wpis już zniknął z kosza.")])
+        self.assertEqual(len(wynik), 1)
+        self.assertEqual((wynik[0]["wynik"], wynik[0]["komunikat"], wynik[0]["szczegoly"]), ("blad:wpis-zniknal", "Ten wpis już zniknął z kosza.", {"z": "/srv/a/plik.txt"}))
+        self.assertEqual(self.historia([wpis("kosz-przywroc", paczka)], "/srv/a/brak.txt"), [])

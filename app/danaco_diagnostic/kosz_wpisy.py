@@ -774,6 +774,34 @@ def usun_z_kosza(parametry: dict[str, Any], glowny: Path | None) -> dict[str, An
     return {"wyniki": wyniki}
 
 
+STATUSY_UDANE = ("przywrocono", "usunieto")
+
+
+def wpis_dziennika_paczki(wyniki: Any) -> dict[str, Any] | None:
+    """Jeden wpis dziennika akcji na paczkę przywracania albo usuwania: liczby i lista elementów z wynikiem każdego.
+
+    Wpis w konflikcie nazw niczego nie zmienił, więc nie trafia do listy; paczka złożona z samych konfliktów nie daje wpisu.
+    Wynik paczki: `ok` (wszystko się udało), `czesciowo` albo kod błędu pierwszego elementu, gdy nic się nie udało."""
+    elementy = []
+    for pozycja in wyniki if isinstance(wyniki, list) else []:
+        if not isinstance(pozycja, dict) or pozycja.get("status") == "konflikt":
+            continue
+        udany = pozycja.get("status") in STATUSY_UDANE
+        element = {"wpis": pozycja.get("wpis"), "zrodlo": pozycja.get("zrodlo"), "do": pozycja.get("cel"),
+                   "wynik": "ok" if udany else "blad:" + str(pozycja.get("kod") or pozycja.get("status"))}
+        if not udany and pozycja.get("komunikat"):
+            element["komunikat"] = pozycja["komunikat"]
+        elementy.append(element)
+    if not elementy:
+        return None
+    nieudane = [e for e in elementy if e["wynik"] != "ok"]
+    udane = len(elementy) - len(nieudane)
+    wynik = "ok" if not nieudane else ("czesciowo" if udane else nieudane[0]["wynik"])
+    komunikat = nieudane[0].get("komunikat") if nieudane else None
+    return {"poziom": "ostrzezenie" if nieudane else "info", "wynik": wynik, "komunikat": komunikat,
+            "cel": {"liczba": len(elementy), "udane": udane, "nieudane": len(nieudane), "elementy": elementy}}
+
+
 def _cele_zapisu_przez_dowiazanie(operacja: str, parametry: dict[str, Any]) -> list[str]:
     """Ścieżki, do których `zapisz` i `wyslij` (z nadpisaniem) faktycznie piszą po rozwinięciu dowiązań."""
     try:

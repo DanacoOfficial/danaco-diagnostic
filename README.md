@@ -211,6 +211,24 @@ kończyć. Sesja Claude Code jest aktywna, dopóki używa procesora (ponad 0,5% 
 30 minutach zapisała transkrypt lub zdarzenie niezakończonej sesji; sesja bez śladów na dysku jest uznawana za aktywną
 przez pierwszą godzinę działania.
 
+### Historia napraw (obszar „Naprawy”, Pulpit)
+Blok „Historia napraw” w obszarze Naprawy pokazuje naprawy z dziennika akcji usługi od najnowszej: czas, czytelną nazwę naprawy (każda
+akcja zapisywana przez usługę ma nazwę na stronie; akcja nieznana stronie to „Inne działanie”, identyfikatory techniczne się nie
+pokazują), wynik (Wykonano, Wykonano częściowo, Odmowa, Błąd), cel i źródło (adres komputera albo „Asystent”).
+- **Filtry**: rodzaj naprawy (z liczbą wpisów), serwer (domyślnie ten, „Wszystkie serwery” albo inny) i wynik; filtruje usługa, a stan
+  filtra wraca z przyciskiem „Wstecz”. Bez wyników — „Brak napraw pasujących do filtra” z „Wyczyść filtry”.
+- **Cel z przejściem do elementu**: plik zapisany, wysłany albo spakowany i nowy katalog — element ścieżki (eksplorator, podgląd, terminal,
+  kopiowanie ścieżki); usunięty plik — „Otwórz katalog” i „Otwórz: Kosz”; zmiana nazwy, kopia, przeniesienie, uprawnienia — „Pokaż
+  w katalogu” (eksplorator z zaznaczonym wpisem); usługa, zadanie, kontener, maszyna — ich strony; konta, zapora, dostęp, aktualizacje,
+  witryny, sesje, kopie, procesy, dyski — obszar serwera; poczta — Poczta; polecenie asystenta — treść polecenia.
+- **Seria kosza** (usunięcie z kosza na stałe, przywrócenie z kosza) jest jednym wierszem z liczbą elementów i nieudanych oraz rozwijaną
+  listą elementów (do 50; przy przywróceniu z odnośnikiem do miejsca w katalogu).
+- **Eksport**: „Pobierz CSV” zapisuje pobraną listę (średniki, UTF-8 z BOM): czas, serwer, naprawa, cel, wynik, komunikat, źródło, elementy serii.
+- Stany: ładowanie, brak połączenia, błąd z „Spróbuj ponownie”, pusta historia. Pokazanych jest do 300 wpisów pasujących do filtra.
+- **Pulpit**, blok „Ostatnie naprawy”: 5 najnowszych napraw wszystkich serwerów; odnośnik „Historia napraw” prowadzi do serwera, którego
+  dotyczą wpisy, a przy wpisach kilku serwerów pod tabelą jest odnośnik do historii każdego z nich; nazwa serwera w wierszu prowadzi do
+  jego historii.
+
 ### Sesje Claude (obszar „Sesje Claude”)
 
 Pełny obraz sesji obu serwerów w jednej tabeli (`sesje_claude.py`, odczyt `sesje-claude` na każdym serwerze, na drugim przez SSH).
@@ -561,7 +579,7 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `GET /api/stan`, `GET /api/stan/lokalny` | stan zbiorczy / stan serwera (503 `stan-niegotowy` przed pierwszą próbką) |
 | `GET /api/strony/szczegoly?cel=<identyfikator>` | szereg czasów odpowiedzi i przerwy celu z 30 dni: `szczegoly` = serwer sprawdzający → lista dróg (`droga`, `szereg`, `przerwy`); drugi serwer jest dopytywany tylko na to żądanie (przez sieć prywatną); wymaga sesji jak `/api/stan`; strona pobiera to przy wejściu w `#/strony/<identyfikator>` i odświeża co 60 s |
 | `GET /api/strony/szczegoly/lokalne?cel=` | to samo tylko dla tego serwera, wyłącznie dla drugiego serwera (jak `/api/stan/lokalny`) |
-| `GET /api/akcje/dziennik` | 30 ostatnich wpisów dziennika akcji (`wpisy[]`: `czas`, `akcja`, `serwer`, `cel`, `zrodlo`, `wynik`, `zdarzenie`, `komunikat`); strona pobiera je na pulpicie i w obszarze Naprawy (co 60 s, gdy widok jest otwarty) |
+| `GET /api/akcje/dziennik?akcja=&serwer=&wynik=&limit=` | historia napraw (`historia_napraw.py`): tylko wykonania akcji i odrzucone hasła, od najnowszego, z 50 000 najnowszych wpisów dziennika akcji; filtry nieobowiązkowe: `akcja` (nazwa akcji), `serwer` (wpisy bez serwera, np. poczta, pasują do każdego), `wynik` = `ok`, `nieudane` (odmowa albo błąd), `czesciowo`, `limit` 1–1000 (domyślnie 300); niepoprawny filtr — 400 `dane-niepoprawne`. Kolejne wpisy `kosz-usun` i `kosz-przywroc` tego samego serwera i źródła z przerwami do 120 s są jednym wpisem (`cel`: `liczba`, `udane`, `nieudane`, `elementy[]` do 50: `zrodlo`, `do`, `wynik`, `komunikat`; `seria`: `wpisow`, `od`), także dawne wpisy zapisane po jednym elemencie. Odpowiedź: `wpisy[]` (`czas`, `akcja`, `serwer`, `cel`, `zrodlo`, `wynik`, `zdarzenie`, `komunikat`), `wiecej`, `akcje` (liczba wpisów każdej akcji przy filtrze serwera), `serwery`, `niepelna`; strona pobiera ją na pulpicie (`limit=5`) i w obszarze Naprawy (co 60 s i po zmianie filtra) |
 | `POST /api/procesy/porzadek` | `{"serwer"}` (wymaga sesji, nie przedłuża jej) → `grupy[]` (`id`, `rodzaj`, `nazwa`, `opis`, `projekt`, `waznosc`, `stan` `pozostalosc`/`pracuje`/`bezczynna`/`obserwowana`, `stan_sesji`, `sesja`, `procesy`, `pamiec_b`, `cpu_proc`, `bezczynna_od_s`, `pozostalosc`, `powod`, `mozna_zakonczyc`, `blokada`, `czlonkowie`), `sesje[]`, `podsumowanie`, `progi`, `projekty[]`; dane z ostatniej próbki usługi |
 | `GET /api/asystent/stan` | (sesja, nie przedłuża jej) `dostepny`, `powod`, `aktywny`, `model`, `konta[]` (`nazwa`, `odpoczywa_do`, `limit`: `rodzaj`, `uzycie_proc`, `reset`), `mowa` (`rozpoznawanie`, `synteza`, `google`), `limity`, `ustawienia` (ustawienia właściciela jak w `GET /api/asystent/ustawienia`) |
 | `POST /api/asystent/zapytanie` | (sesja) `{"pytanie", "rozmowa"?, "glos"?, "zalaczniki"?, "ekran": {"trasa", "tytul", "tekst", "zaznaczenie", "okno"}}`, najwyżej 60 000 B; odpowiedź `text/event-stream`: zdarzenia `start`, `konto`, `limit`, `narzedzie` (`opis`, w rozmowie głosowej krótkie `mowa`), `tekst`, `nowa-sesja`, `puls` i na końcu `koniec` (`tekst`, `propozycje[]`: `serwer`, `akcja`, `cel`, `powod`) albo `blad` (`kod`, `komunikat`); 409 `asystent-zajety`, 503 `asystent-niedostepny` |
@@ -756,8 +774,9 @@ Gdy na miejscu coś już jest, strona pyta: „Przywróć pod nową nazwą” (`
 „Zamień — obecny trafi do kosza” (tylko gdy nakładka rm naprawdę przeniesie obecny plik do kosza i nie jest chroniony) albo
 „Anuluj”. „Usuń z kosza na stałe” wymaga osobnego potwierdzenia; opróżniania całego kosza jednym kliknięciem nie ma.
 API: `POST /api/kosz/lista|rozmiar|przywroc|usun {"serwer",…}` (`przywroc`: `wpisy`, `konflikt` = `zapytaj`|`nowa-nazwa`|`zamien`;
-odpowiedź ma wynik osobno dla każdego wpisu: `przywrocono`, `konflikt`, `zniknal`, `blad`, `usunieto`); każdy wpis idzie osobno do
-dziennika akcji (`kosz-przywroc`, `kosz-usun`). Wpisem jest wyłącznie element o nazwie `RRRR-MM-DDTgg-mm-ss-PID-LOS_<nazwa>`
+odpowiedź ma wynik osobno dla każdego wpisu: `przywrocono`, `konflikt`, `zniknal`, `blad`, `usunieto`); każda paczka to jeden wpis
+dziennika akcji (`kosz-przywroc`, `kosz-usun`) z liczbami `liczba`, `udane`, `nieudane` i listą `elementy` (wpis kosza, źródło, miejsce
+po przywróceniu, wynik i komunikat błędu każdego elementu; wpisy w konflikcie nazw niczego nie zmieniły i są pomijane). Wpisem jest wyłącznie element o nazwie `RRRR-MM-DDTgg-mm-ss-PID-LOS_<nazwa>`
 leżący bezpośrednio w koszu (ustawienie `kosz`: `/danaco-nexus/danaco-trash`, `/danaco-server/danaco-trash`, albo `<punkt montowania>/.danaco-kosz`); ścieżki spoza kosza,
 z `..` albo z dowiązaniem w drodze są odrzucane (`poza-koszem`), a kosz jest dla zwykłych operacji eksploratora tylko do odczytu
 (`kosz-tylko-odczyt`; podgląd katalogów i plików z kosza działa, bez zapisu). Wpis, który zniknął w trakcie (czyszczenie o
