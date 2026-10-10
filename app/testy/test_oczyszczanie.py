@@ -1,3 +1,4 @@
+import time
 import unittest
 
 from danaco_diagnostic.oczyszczanie import MAKS_DLUGOSC, MASKA, maskuj_tekst, oczysc_polecenie, oczysc_tekst
@@ -239,6 +240,90 @@ class TestBrakowMaskowania(unittest.TestCase):
                     self.assertNotIn("Tajne", wynik)
                     self.assertNotIn("123", wynik)
         self.assertEqual(oczysc_tekst("mysql -u root -pTajne\\ 123 baza", 400), f"mysql -u root -p{MASKA} baza")
+
+
+class TestGranicArgumentowZaOpakowaniami(unittest.TestCase):
+    def test_haslo_ze_spacja_za_opakowaniem_jest_zasloniete_w_calosci(self) -> None:
+        przypadki = [
+            (["sudo", "htpasswd", "-b", "p", "jan", "AAA BBB"], f"sudo htpasswd -b p jan {MASKA}"),
+            (["docker", "exec", "c", "htpasswd", "-nb", "jan", "AAA BBB"], f"docker exec c htpasswd -nb jan {MASKA}"),
+            (["nsenter", "-t", "1", "-m", "htpasswd", "-b", "p", "jan", "AAA BBB"], f"nsenter -t 1 -m htpasswd -b p jan {MASKA}"),
+            (["sudo", "mysql", "-p", "AAA BBB"], f"sudo mysql -p{MASKA}"),
+            (["sudo", "-u", "baza", "mysql", "-pAAA BBB", "db"], f"sudo -u baza mysql -p{MASKA} db"),
+            (["sudo", "sqlcmd", "-P", "AAA BBB"], f"sudo sqlcmd -P {MASKA}"),
+            (["env", "X=1", "sshpass", "-p", "AAA BBB", "ssh", "host"], f"env X=1 sshpass -p {MASKA} ssh host"),
+            (["timeout", "5", "curl", "-u", "jan:AAA BBB", "https://x"], f"timeout 5 curl -u {MASKA} https://x"),
+        ]
+        for argv, oczekiwane in przypadki:
+            with self.subTest(argv=argv):
+                wynik = oczysc_polecenie(argv)
+                self.assertEqual(wynik, oczekiwane)
+                self.assertNotIn("BBB", wynik)
+
+    def test_opakowanie_bez_znanego_programu_zostaje_bez_zmian(self) -> None:
+        self.assertEqual(oczysc_polecenie(["sudo", "ls", "-p", "AAA BBB"]), "sudo ls -p AAA BBB")
+        self.assertEqual(oczysc_polecenie(["sudo", "vim", "/etc/mysql"]), "sudo vim /etc/mysql")
+
+
+class TestMaskowaniaZnakowUcieczkiIDodatkowychPolecen(unittest.TestCase):
+    def test_ogolne_reguly_znaja_odstep_poprzedzony_ukosnikiem(self) -> None:
+        for tekst, oczekiwane in (
+            ("mysql --password=AAA\\ BBB baza", f"mysql --password={MASKA} baza"),
+            ("app --token AAA\\ BBB --x", f"app --token {MASKA} --x"),
+            ("hasloX=AAA\\ BBB koniec", f"hasloX={MASKA} koniec"),
+        ):
+            with self.subTest(tekst=tekst):
+                wynik = oczysc_tekst(tekst)
+                self.assertEqual(wynik, oczekiwane)
+                self.assertNotIn("BBB", wynik)
+
+    def test_dodatkowe_polecenia_z_haslem_w_wolnym_tekscie_i_argumentach(self) -> None:
+        przypadki = [
+            ("ldappasswd -x -D cn=a -w AAA -a BBB -s CCC uid=u", ["AAA", "BBB", "CCC"]),
+            ("zip -P AAA archiwum.zip plik", ["AAA"]),
+            ("unzip -P AAA archiwum.zip", ["AAA"]),
+            ("rar a -hpAAA archiwum.rar plik", ["AAA"]),
+            ("openssl enc -aes-256-cbc -k AAA -in plik", ["AAA"]),
+            ("mongo -u jan -p AAA baza", ["AAA"]),
+            ("ssh-keygen -t ed25519 -N AAA -f klucz", ["AAA"]),
+            ("xfreerdp /v:host /u:jan /p:AAA", ["AAA"]),
+            ("sqlcmd -S host -P AAA -P BBB", ["AAA", "BBB"]),
+        ]
+        for tekst, sekrety in przypadki:
+            with self.subTest(tekst=tekst):
+                wynik = oczysc_tekst(tekst)
+                for sekret in sekrety:
+                    self.assertNotIn(sekret, wynik)
+        argumenty = [
+            ["ldappasswd", "-s", "AAA", "uid=u"], ["zip", "-P", "AAA", "a.zip"], ["unzip", "-P", "AAA", "a.zip"], ["rar", "a", "-hpAAA", "a.rar"],
+            ["openssl", "enc", "-k", "AAA"], ["openssl", "enc", "-passin", "pass:AAA"], ["mongosh", "-p", "AAA"], ["ssh-keygen", "-N", "AAA", "-f", "k"],
+            ["xfreerdp", "/v:host", "/p:AAA"], ["sqlcmd", "-P", "AAA", "-P", "BBB"],
+        ]
+        for argv in argumenty:
+            with self.subTest(argv=argv):
+                wynik = oczysc_polecenie(argv)
+                self.assertNotIn("AAA", wynik)
+                self.assertNotIn("BBB", wynik)
+
+    def test_podobne_flagi_innych_polecen_zostaja_bez_zmian(self) -> None:
+        for argv in (["ssh", "-N", "-f", "host"], ["zip", "-r", "a.zip", "katalog"], ["openssl", "x509", "-noout", "-in", "c.pem"], ["rar", "a", "-m5", "a.rar"],
+                     ["xfreerdp", "/v:host", "/u:jan"], ["mongo", "--port", "27017"]):
+            with self.subTest(argv=argv):
+                self.assertEqual(oczysc_polecenie(argv), " ".join(argv))
+
+
+class TestCzasuMaskowania(unittest.TestCase):
+    def test_wiele_cudzyslowow_w_wierszu_nie_wydluza_maskowania_kwadratowo(self) -> None:
+        for tekst in ("htpasswd " + '"' * 3900, "x " + "'" * 3900, "x " + "\\" * 3900, "x " + "\"'\\" * 1300):
+            with self.subTest(poczatek=tekst[:12]):
+                poczatek = time.perf_counter()
+                oczysc_tekst(tekst)
+                maskuj_tekst(tekst)
+                self.assertLess(time.perf_counter() - poczatek, 0.4)
+
+    def test_sekret_po_dlugim_ciagu_cudzyslowow_nadal_jest_zasloniety(self) -> None:
+        self.assertNotIn("TAJNE", oczysc_tekst('"' * 5 + "password=TAJNE"))
+        self.assertNotIn("TAJNE", oczysc_tekst('x "password": "TAJNE"'))
 
 
 class TestOczyszczaniaWierszyDziennika(unittest.TestCase):
