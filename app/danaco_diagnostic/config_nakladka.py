@@ -56,9 +56,7 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -
         cel = kopia / projekt_dir / miejsce
         cel.mkdir(parents=True, exist_ok=True)
         for sciezka, tresc in pliki.items():
-            plik = cel / sciezka
-            plik.parent.mkdir(parents=True, exist_ok=True)
-            plik.write_text(tresc, encoding="utf-8")
+            _zapisz_plik_kandydata(cel, sciezka, tresc)
         magazyn = korzen / "magazyn"
         (magazyn / "bin").mkdir(parents=True)
         for etap in ("przedsionek", "produkcja"):
@@ -66,6 +64,28 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -
             if zrodlo.is_symlink():
                 (magazyn / "bin" / f"claude-{etap}").symlink_to(os.readlink(zrodlo))
         yield kopia, magazyn
+
+
+def _zapisz_plik_kandydata(cel: Path, sciezka: str, tresc: str) -> None:
+    """Zapis pliku kandydata w kopii miejsca. Dowiązania z repozytorium zostają w kopii dowiązaniami, więc zapis przez nie trafiłby do
+    pliku poza kopią: dowiązany katalog zastępuje kopia jego zawartości, a dowiązany plik — nowy zwykły plik."""
+    czesci = Path(sciezka).parts
+    if not czesci or Path(sciezka).is_absolute() or ".." in czesci:
+        raise BladAkcji("cel-niedozwolony", f"Ścieżka {sciezka} wychodzi poza katalog miejsca.")
+    biezacy = cel
+    for czlon in czesci[:-1]:
+        biezacy = biezacy / czlon
+        if biezacy.is_symlink():
+            docelowy = Path(os.path.realpath(biezacy))
+            biezacy.unlink()
+            shutil.copytree(docelowy, biezacy, symlinks=True)
+        biezacy.mkdir(exist_ok=True)
+    plik = biezacy / czesci[-1]
+    if plik.is_symlink():
+        plik.unlink()
+    deskryptor = os.open(plik, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644)
+    with os.fdopen(deskryptor, "w", encoding="utf-8") as cel_pliku:
+        cel_pliku.write(tresc)
 
 
 def zloz_kandydata(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -> dict[str, str]:

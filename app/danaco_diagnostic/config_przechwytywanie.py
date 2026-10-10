@@ -202,7 +202,7 @@ class Przechwytywanie:
                 "bez_odczytu": self.bez_odczytu, "nieodczytane_zdarzenia": self.nieodczytane_zdarzenia, "przepelnienia_bufora": self.przepelnienia,
                 "zywe": sorted(self._zywe)[:MAKS_ZYWYCH],
                 "odrzucone_przez_limit": self.rejestr.odrzucone_przez_limit,
-                "krotkie_procesy_pewne": self.tryb == "zdarzenia+skan",
+                "krotkie_procesy_pewne": self.tryb == "zdarzenia+skan" and self.nieodczytane_zdarzenia == 0 and self.przepelnienia == 0,
             }
 
     # --- odczyt procesu --------------------------------------------------------------------------

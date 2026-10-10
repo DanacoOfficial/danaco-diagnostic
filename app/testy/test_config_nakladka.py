@@ -1,0 +1,45 @@
+"""Nakładka kandydata konfiguracji: dowiązania w katalogu miejsca nie przenoszą zapisu kandydata poza kopię roboczą."""
+
+import os
+import shutil
+
+from danaco_diagnostic import config_nakladka
+
+from .test_config_zapis import SCIEZKA_MIEJSCA, PodstawaZapisu
+
+
+class TestZapisuKandydata(PodstawaZapisu):
+    def kopia_miejsca(self, kopia):
+        return kopia / "danaco-diagnostic" / "asystent"
+
+    def test_plik_miejsca_bedacy_dowiazaniem_zostaje_zastapiony_a_cel_nietkniety(self) -> None:
+        obcy = self.katalog / "obcy.json"
+        obcy.write_text("cudzy", encoding="utf-8")
+        plik = self.s.korzen / SCIEZKA_MIEJSCA / "miejsce.json"
+        plik.unlink()
+        os.symlink(obcy, plik)
+        with config_nakladka.nakladka(self.s.u, "diagnostic", "asystent", {"miejsce.json": "{\"kandydat\": true}"}) as (kopia, _):
+            zapisany = self.kopia_miejsca(kopia) / "miejsce.json"
+            self.assertFalse(zapisany.is_symlink())
+            self.assertEqual(zapisany.read_text(encoding="utf-8"), "{\"kandydat\": true}")
+        self.assertEqual(obcy.read_text(encoding="utf-8"), "cudzy")
+
+    def test_katalog_tresci_bedacy_dowiazaniem_zostaje_zastapiony_kopia_a_cel_nietkniety(self) -> None:
+        obca_tresc = self.katalog / "obca-tresc"
+        obca_tresc.mkdir()
+        (obca_tresc / "styl.md").write_text("cudzy styl", encoding="utf-8")
+        (obca_tresc / "zasady.md").write_text("cudze zasady", encoding="utf-8")
+        tresc = self.s.korzen / SCIEZKA_MIEJSCA / "tresc"
+        shutil.rmtree(tresc)
+        os.symlink(obca_tresc, tresc)
+        with config_nakladka.nakladka(self.s.u, "diagnostic", "asystent", {"tresc/styl.md": "styl kandydata"}) as (kopia, _):
+            katalog = self.kopia_miejsca(kopia) / "tresc"
+            self.assertFalse(katalog.is_symlink())
+            self.assertEqual((katalog / "styl.md").read_text(encoding="utf-8"), "styl kandydata")
+            self.assertEqual((katalog / "zasady.md").read_text(encoding="utf-8"), "cudze zasady")
+        self.assertEqual((obca_tresc / "styl.md").read_text(encoding="utf-8"), "cudzy styl")
+
+    def test_sciezka_poza_katalogiem_miejsca_jest_odrzucona(self) -> None:
+        for sciezka in ("../inne.json", "/etc/passwd", "tresc/../../x"):
+            with self.subTest(sciezka=sciezka), self.assertRaises(config_nakladka.BladAkcji), config_nakladka.nakladka(self.s.u, "diagnostic", "asystent", {sciezka: "x"}):
+                pass

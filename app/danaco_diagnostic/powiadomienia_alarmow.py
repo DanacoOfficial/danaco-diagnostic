@@ -60,6 +60,22 @@ def _serwer(klucz: str) -> str:
     return klucz.partition("|")[0]
 
 
+def _wczytaj_slownik(plik: Path) -> dict[str, float]:
+    try:
+        dane = json.loads(plik.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: float(v) for k, v in dane.items() if isinstance(k, str) and isinstance(v, (int, float))} if isinstance(dane, dict) else {}
+
+
+def _zapisz_slownik(plik: Path, dane: dict[str, float]) -> None:
+    tymczasowy = plik.with_name(plik.name + ".nowy")
+    deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(deskryptor, "w", encoding="utf-8") as cel:
+        json.dump(dane, cel)
+    os.replace(tymczasowy, plik)
+
+
 class _Kanal:
     """Jeden sposób powiadamiania z własnym stanem wysłanych alarmów (plik JSON 0600) i karencją zniknięcia alarmu."""
 
@@ -72,18 +88,10 @@ class _Kanal:
         self.zniknelo_od: dict[str, float] = {}
 
     def wczytaj(self) -> dict[str, float]:
-        try:
-            dane = json.loads(self.plik.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
-        return {k: float(v) for k, v in dane.items() if isinstance(k, str) and isinstance(v, (int, float))} if isinstance(dane, dict) else {}
+        return _wczytaj_slownik(self.plik)
 
     def zapisz(self, wyslane: dict[str, float]) -> None:
-        tymczasowy = self.plik.with_name(self.plik.name + ".nowy")
-        deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(deskryptor, "w", encoding="utf-8") as plik:
-            json.dump(wyslane, plik)
-        os.replace(tymczasowy, self.plik)
+        _zapisz_slownik(self.plik, wyslane)
 
 
 class PowiadomieniaAlarmow:
@@ -95,7 +103,10 @@ class PowiadomieniaAlarmow:
         self._zegar = zegar
         self._widziane_od: dict[str, float] = {}
         self._teksty: dict[str, tuple[str, str]] = {}
-        self._wyciszone_do: dict[str, float] = {}
+        # Wyciszenia pamiętane w pliku: alarm, który zniknął w czasie wyciszenia, nie jest już widoczny w stanie, więc po restarcie
+        # usługi tylko ten plik odróżnia go od alarmu, który naprawdę minął i zasługuje na powiadomienie o powrocie.
+        self._plik_wyciszen = plik.with_name(plik.stem + "-wyciszone" + plik.suffix)
+        self._wyciszone_do: dict[str, float] = _wczytaj_slownik(self._plik_wyciszen)
         self._kanaly = [_Kanal(plik, lambda: bool(self._email()) and self.poczta.dostepna, self._wyslij_poczte, self._wyslij_powrot_poczta)]
         if push is not None:
             self.push = push
@@ -141,7 +152,13 @@ class PowiadomieniaAlarmow:
         self._widziane_od = {k: self._widziane_od.get(k, teraz) for k in wszystkie}
         self._teksty.update({k: (v[0], v[1]) for k, v in wszystkie.items()})
         wyciszone = self._wyciszone(zbiorczy)
+        poprzednie_wyciszone = self._wyciszone_do
         self._wyciszone_do = {k: do for k, do in {**self._wyciszone_do, **wyciszone}.items() if do > teraz and (k in wyciszone or k not in wszystkie)}
+        if self._wyciszone_do != poprzednie_wyciszone:
+            try:
+                _zapisz_slownik(self._plik_wyciszen, self._wyciszone_do)
+            except OSError as blad:
+                dziennik.blad_zrodla("powiadomienia-alarmow", blad)
         aktualne = {k: v for k, v in wszystkie.items()
                     if k not in self._wyciszone_do and (_obszar(k) in OBSZARY_POTWIERDZONE or teraz - self._widziane_od[k] >= MIN_CZAS_TRWANIA_S)}
         zawieszone = self._bez_rozstrzygniecia(zbiorczy, wszystkie)

@@ -856,7 +856,7 @@ class Obsluga(BaseHTTPRequestHandler):
             dziennik.akcja("ostrzezenie", akcja=operacja, serwer=serwer, cel={"wpisy": len(parametry["wpisy"] or [])} if "wpisy" in parametry else {}, zrodlo=self.zrodlo(),
                            wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
             raise
-        paczka = kosz_wpisy.wpis_dziennika_paczki(wynik.get("wyniki"))
+        paczka = kosz_wpisy.wpis_dziennika_paczki(wynik.get("wyniki"), obcieto=bool(wynik["obcieto"]) if operacja == "kosz-oproznij" and "obcieto" in wynik else None)
         if paczka is not None:
             dziennik.akcja(paczka["poziom"], akcja=operacja, serwer=serwer, cel=paczka["cel"], zrodlo=self.zrodlo(), wynik=paczka["wynik"],
                            zdarzenie="wykonanie", komunikat=paczka["komunikat"])

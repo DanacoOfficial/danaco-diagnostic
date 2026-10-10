@@ -8,6 +8,7 @@ i akcje działają jako root (w usłudze albo przez `zarzadzanie-odczyt` na inny
 serwera (`sesje.claude`), więc ten moduł opisuje tylko to, co leży na dysku.
 """
 
+import contextlib
 import glob
 import json
 import os
@@ -701,12 +702,16 @@ def zasady_kosza(ustawienia: Ustawienia) -> eksplorator.ZasadyKosza:
     return kosz_wpisy.zasady_serwera(ustawienia.rm_kosz, ustawienia.kosz)
 
 
-def _w_korzeniach(sciezka: str, sesja: Sesja, ustawienia: Ustawienia) -> bool:
+def _w_korzeniach(sciezka: str, sesja: Sesja, ustawienia: Ustawienia, rodzic: str | None = None) -> bool:
     """Katalog sesji leży bezpośrednio w katalogu sesji swojego konta, a transkrypt i jego katalog — w katalogu projektu
-    w `projects` jednego z katalogów konfiguracji, w których znaleziono sesję (sprawdzane po ścieżce rzeczywistej katalogu nadrzędnego)."""
-    rodzic = os.path.realpath(os.path.dirname(sciezka))
+    w `projects` jednego z katalogów konfiguracji, w których znaleziono sesję (sprawdzane po ścieżce rzeczywistej katalogu nadrzędnego;
+    przy usuwaniu to ścieżka otwartego katalogu `rodzic`, żeby sprawdzenie dotyczyło tego samego katalogu, na którym idzie operacja)."""
+    otwarty = rodzic is not None
+    rodzic = rodzic or os.path.realpath(os.path.dirname(sciezka))
     if sciezka == sesja.katalog_sesji:
-        return rodzic == os.path.realpath(os.path.join(str(ustawienia.sesje), sesja.konto))
+        # Otwarty katalog konta nie może być dowiązaniem: ścieżka rozwijana od nowa poszłaby za podmianą, a nie za otwartym katalogiem.
+        konto = os.path.join(os.path.realpath(str(ustawienia.sesje)), sesja.konto) if otwarty else os.path.realpath(os.path.join(str(ustawienia.sesje), sesja.konto))
+        return rodzic == konto
     return any(os.path.dirname(rodzic) == os.path.join(r.katalog, "projects") for r in sesja.korzenie)
 
 
@@ -844,15 +849,30 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     )
 
 
+def _usun_do_kosza(sciezka: str, sesja: Sesja, ustawienia: Ustawienia, kosz: eksplorator.ZasadyKosza) -> None:
+    """Katalog nadrzędny jest otwierany raz: sprawdzenie, że leży w katalogach sesji i konfiguracji Claude, i przeniesienie wpisu do kosza
+    dotyczą tego samego katalogu, więc zamiana jego członu na dowiązanie po planie nie skieruje usunięcia do cudzego katalogu."""
+    with contextlib.ExitStack() as stos:
+        try:
+            rodzic = eksplorator.otworz_katalog(stos, os.path.dirname(sciezka))
+        except eksplorator.BladPliku as blad:
+            if blad.kod in ("nie-ma", "nie-katalog"):
+                raise BladAkcji("cel-zmienil-sie", f"{sciezka} już nie istnieje. Odśwież listę sesji.") from blad
+            raise
+        if not _w_korzeniach(sciezka, sesja, ustawienia, rodzic.rzeczywista):
+            raise BladAkcji("cel-zmienil-sie", f"{sciezka} leży teraz poza katalogami sesji i konfiguracji Claude, więc ta strona go nie usunie.")
+        eksplorator.usun_wpis(rodzic, os.path.basename(sciezka), kosz, sciezka=sciezka)
+
+
 def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     if akcja == ZAKONCZ:
         return _zakoncz(k, cel)
-    _, opis, sciezki = _plan_usuniecia(k, ustawienia, cel["sesja"])
+    sesja, opis, sciezki = _plan_usuniecia(k, ustawienia, cel["sesja"])
     kosz = zasady_kosza(ustawienia)
     usuniete = []
     for sciezka in sciezki:
         try:
-            eksplorator.usun(sciezka, kosz)
+            _usun_do_kosza(sciezka, sesja, ustawienia, kosz)
         except eksplorator.BladPliku as blad:
             juz = f" Do kosza trafiły już: {', '.join(usuniete)}." if usuniete else ""
             raise BladAkcji("blad-wykonania", f"Nie udało się przenieść {sciezka} do kosza: {blad.komunikat}{juz}") from blad

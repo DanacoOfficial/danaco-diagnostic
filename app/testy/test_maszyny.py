@@ -342,7 +342,8 @@ class TestNaZywoPosrednika(PrzypadekZKatalogiem):
         if wynik["dostepne"] is False and "Brak dostępu" in (wynik["powod"] or ""):
             self.skipTest("konto testu nie ma dostępu do gniazda pośrednika")
         self.assertTrue(wynik["dostepne"], wynik["powod"])
-        self.assertEqual({s["strefa"] for s in wynik["strefy"]}, {"android", "linux", "windows"})
+        # Pośrednik dopuszcza nowe strefy (np. studio-projektowe-*); test pilnuje tylko stref stałych.
+        self.assertLessEqual({"android", "linux", "windows"}, {s["strefa"] for s in wynik["strefy"]})
         for strefa_wpis in wynik["strefy"]:
             self.assertEqual(len(strefa_wpis["maszyny"]), strefa_wpis["gniazda"])
 

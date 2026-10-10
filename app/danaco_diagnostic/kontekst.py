@@ -1,4 +1,4 @@
-"""Kontekst zbierania stanu: ustawienia, czas, pamięć między próbkami i uruchamianie poleceń bez powłoki."""
+"""Kontekst jednej próbki stanu i uruchamianie poleceń bez powłoki."""
 
 import subprocess
 from collections.abc import Callable
@@ -29,6 +29,10 @@ class BladPolecenia(BladZrodla):
     """Polecenie nie dało się uruchomić albo przekroczyło limit czasu."""
 
 
+class BladLimituCzasu(BladPolecenia):
+    """Polecenie uruchomiono, ale nie skończyło się w czasie (inaczej niż brak programu)."""
+
+
 def _uruchom(argv: list[str], czas_s: float, strumien_bledow: int) -> tuple[int, str]:
     try:
         wynik = subprocess.run(
@@ -37,7 +41,7 @@ def _uruchom(argv: list[str], czas_s: float, strumien_bledow: int) -> tuple[int,
     except FileNotFoundError as blad:
         raise BladPolecenia(f"Polecenie {argv[0]} nie jest zainstalowane na tym serwerze.") from blad
     except subprocess.TimeoutExpired as blad:
-        raise BladPolecenia(f"Polecenie {argv[0]} nie odpowiedziało w ciągu {czas_s:g} s.") from blad
+        raise BladLimituCzasu(f"Polecenie {argv[0]} nie odpowiedziało w ciągu {czas_s:g} s.") from blad
     except OSError as blad:
         raise BladPolecenia(f"Nie udało się uruchomić polecenia {argv[0]} ({blad.strerror}).") from blad
     return wynik.returncode, wynik.stdout.decode("utf-8", errors="replace")
@@ -59,8 +63,7 @@ def sesja_uznana_za_aktywna(_: Any) -> bool:
 
 @dataclass
 class Kontekst:
-    """Jedna próbka: zbieracze czytają ustawienia i wyniki wcześniejszych zbieraczy, a pamięć między próbkami
-    (liczniki do różnic, bufory) trzymają w `poprzednia`, którą usługa przekazuje do kolejnych kontekstów."""
+    """Pamięć między próbkami (liczniki do różnic, bufory) zbieracze trzymają w `poprzednia`, którą usługa przekazuje do kolejnych kontekstów."""
 
     ustawienia: Ustawienia
     poprzednia: dict[str, Any] = field(default_factory=dict)
@@ -119,7 +122,7 @@ def unix_z_iso(tekst: str | None) -> float | None:
 
 
 def liczba_z_nazwa(liczba: int, jeden: str, kilka: str, wiele: str) -> str:
-    """Liczba z rzeczownikiem w poprawnej polskiej formie: „1 proces”, „3 procesy”, „5 procesów”, „12 procesów”."""
+    """Liczba z rzeczownikiem w poprawnej formie: „1 proces”, „3 procesy”, „5 procesów”."""
     if liczba == 1:
         forma = jeden
     elif 2 <= liczba % 10 <= 4 and not 12 <= liczba % 100 <= 14:
@@ -130,7 +133,7 @@ def liczba_z_nazwa(liczba: int, jeden: str, kilka: str, wiele: str) -> str:
 
 
 def czas_trwania(sekundy: float) -> str:
-    """Czas po polsku w skrócie, zgodnie ze stroną: „3 dni 4 godz.”, „2 godz. 15 min”, „5 min”, „40 s”."""
+    """Czas po polsku w skrócie, zgodnie ze stroną: „3 dni 4 godz.”, „5 min”, „40 s”."""
     sekundy = int(max(sekundy, 0))
     dni, reszta = divmod(sekundy, 86400)
     godziny, reszta = divmod(reszta, 3600)
@@ -163,7 +166,7 @@ def zaokraglij(wartosc: float | None, miejsca: int = 1) -> float | None:
 
 
 def niedostepne(powod: str, z_lista: bool = False) -> dict[str, Any]:
-    """Sekcja stanu, której źródło zawiodło (kontrakt, rozdz. 4.2); dla list z pustym polem `lista`."""
+    """Sekcja stanu, której źródło zawiodło (kontrakt, rozdz. 4.2)."""
     wynik: dict[str, Any] = {"dostepne": False, "powod": powod}
     if z_lista:
         wynik["lista"] = []
@@ -171,7 +174,7 @@ def niedostepne(powod: str, z_lista: bool = False) -> dict[str, Any]:
 
 
 def bezpiecznie(zrodlo: str, powod: str, funkcja: Callable[[], Any], z_lista: bool = False) -> Any:
-    """Wynik zbieracza albo sekcja `niedostepne`; zbieracz nie przerywa próbki, błąd trafia do dziennika."""
+    """Wynik zbieracza albo sekcja `niedostepne`, żeby błąd jednego zbieracza nie przerywał próbki."""
     try:
         return funkcja()
     except BladZrodla as blad:

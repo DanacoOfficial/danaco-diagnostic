@@ -63,6 +63,16 @@ class TestKoncaWyciszenia(PrzypadekZKatalogiem):
         noc = unix_lokalnie(2026, 10, 11, 2, 15)
         self.assertEqual(wyciszenia_alarmow.koniec_wyciszenia("rano", noc), unix_lokalnie(2026, 10, 11, 8))
 
+    def test_opis_czasu_wyciszenia_zgodny_z_faktycznym_koncem(self) -> None:
+        opis = wyciszenia_alarmow.opis_czasu_wyciszenia
+        wieczor = unix_lokalnie(2026, 10, 10, 22, 30)
+        noc = unix_lokalnie(2026, 10, 11, 2, 15)
+        tuz_przed_ranem = unix_lokalnie(2026, 10, 11, 7, 30)
+        self.assertEqual(opis("rano", wieczor, wyciszenia_alarmow.koniec_wyciszenia("rano", wieczor)), "do jutra rana (godz. 8:00)")
+        self.assertEqual(opis("rano", noc, wyciszenia_alarmow.koniec_wyciszenia("rano", noc)), "do dzisiejszego rana (godz. 8:00)")
+        self.assertEqual(opis("rano", tuz_przed_ranem, wyciszenia_alarmow.koniec_wyciszenia("rano", tuz_przed_ranem)), "na 24 godziny")
+        self.assertEqual(opis("4h", TERAZ, TERAZ + 4 * 3600), "4 godziny")
+
     def test_do_rana_pomija_ranek_odlegly_o_mniej_niz_godzine(self) -> None:
         po_osmej = unix_lokalnie(2026, 10, 11, 9)
         self.assertEqual(wyciszenia_alarmow.koniec_wyciszenia("rano", po_osmej), unix_lokalnie(2026, 10, 12, 8))
@@ -214,6 +224,19 @@ class TestAkcjiWyciszania(PodstawaAkcji):
         self.assertEqual(set(aktywne), {ID_DYSKU})
         self.assertEqual(unix_z_iso(aktywne[ID_DYSKU]["do"]) - unix_z_iso(aktywne[ID_DYSKU]["od"]), 4 * 3600)
 
+    def test_okno_wyciszenia_do_rana_opisuje_faktyczny_koniec_wyciszenia(self) -> None:
+        self.zbierz(stan_z_pelnym_dyskiem())
+        przygotowanie = self.przygotuj(wyciszenia_alarmow.WYCISZ, {"alarm": ID_DYSKU, "na": "rano"})
+        szczegoly = {s["etykieta"]: s["wartosc"] for s in przygotowanie["szczegoly"]}
+        koniec = datetime.strptime(szczegoly["Wyciszenie do"], "%Y-%m-%d o %H:%M").replace(tzinfo=WARSZAWA)
+        if koniec.date() == datetime.now(WARSZAWA).date():
+            oczekiwany = "do dzisiejszego rana"
+        elif (koniec.hour, koniec.minute) == (wyciszenia_alarmow.GODZINA_RANA, 0):
+            oczekiwany = "do jutra rana"
+        else:
+            oczekiwany = "na 24 godziny"
+        self.assertIn(f"Wyciszyć alarm {oczekiwany}", przygotowanie["opis"])
+
     def test_pomoc_strony_podaje_to_samo_ryzyko_co_okno_wyciszenia(self) -> None:
         self.zbierz(stan_z_pelnym_dyskiem())
         ryzyko = self.przygotuj(wyciszenia_alarmow.WYCISZ, {"alarm": ID_DYSKU, "na": "1h"})["ryzyko"]
@@ -342,6 +365,18 @@ class TestHistoriiAlarmow(PodstawaAlarmowDzialan):
         self.assertEqual(len(historia.minione), historia_alarmow.MAKS_MINIONYCH)
         self.assertEqual(historia.minione[-1]["id"], f"strony:cel{historia_alarmow.MAKS_MINIONYCH + 19}:krytyczny")
 
+    def test_informacje_nie_wypychaja_z_historii_alarmow_krytycznych(self) -> None:
+        historia = historia_alarmow.HistoriaAlarmow(self.ustawienia.katalog_danych / historia_alarmow.NAZWA_PLIKU)
+        poziomy = ["krytyczny"] * 5 + ["informacja"] * (historia_alarmow.MAKS_MINIONYCH + 20)
+        for numer, poziom in enumerate(poziomy):
+            alarm = {"id": f"proces:zapomniane-{numer}:{poziom}", "poziom": poziom, "obszar": "proces", "tekst": "Proces działa bez opiekuna.", "od": iso(TERAZ + numer)}
+            historia.aktualizuj([alarm], TERAZ + numer)
+            historia.aktualizuj([], TERAZ + numer + 1)
+            historia.aktualizuj([], TERAZ + numer + 1 + historia_alarmow.KARENCJA_ZAKONCZENIA_S)
+        self.assertEqual(len(historia.minione), historia_alarmow.MAKS_MINIONYCH)
+        self.assertEqual(sum(1 for w in historia.minione if w["poziom"] == "krytyczny"), 5)
+        self.assertEqual([w["do"] for w in historia.minione], sorted(w["do"] for w in historia.minione))
+
     def test_plik_ma_prawa_wlasciciela_a_uszkodzony_jest_pomijany(self) -> None:
         self.zbierz(stan_z_pelnym_dyskiem(), TERAZ)
         plik = self.ustawienia.katalog_danych / historia_alarmow.NAZWA_PLIKU
@@ -425,6 +460,30 @@ class TestPowiadomienPrzyWyciszeniu(PrzypadekZKatalogiem):
         self.przesun_i_sprawdz(200, pusty)
         self.przesun_i_sprawdz(200, pusty)
         self.assertEqual(len(self.wyslane), 1)
+
+    def test_restart_uslugi_po_zniknieciu_wyciszonego_alarmu_nie_wysyla_powrotu_do_normy(self) -> None:
+        strony = "strony:https:app.example.pl:krytyczny"
+        self.assertEqual(self.p.sprawdz(self.stan(self.alarm(strony))), [f"danaco-nexus|{strony}"])
+        self.przesun_i_sprawdz(10, self.stan(self.alarm(strony, do=TERAZ + 86400)))
+        pusty = self.stan()
+        self.przesun_i_sprawdz(10, pusty)
+        self.p = PowiadomieniaAlarmow(self.p.plik, self.p.poczta, lambda: "wlasciciel@example.pl", zegar=self.zegar)
+        self.przesun_i_sprawdz(10, pusty)
+        self.przesun_i_sprawdz(200, pusty)
+        self.przesun_i_sprawdz(200, pusty)
+        self.assertEqual(len(self.wyslane), 1)
+
+    def test_wyciszenie_zapamietane_w_pliku_wygasa_razem_z_wyciszeniem(self) -> None:
+        strony = "strony:https:app.example.pl:krytyczny"
+        self.p.sprawdz(self.stan(self.alarm(strony)))
+        self.przesun_i_sprawdz(10, self.stan(self.alarm(strony, do=TERAZ + 600)))
+        pusty = self.stan()
+        self.przesun_i_sprawdz(10, pusty)
+        self.p = PowiadomieniaAlarmow(self.p.plik, self.p.poczta, lambda: "wlasciciel@example.pl", zegar=self.zegar)
+        self.przesun_i_sprawdz(700, pusty)
+        self.przesun_i_sprawdz(200, pusty)
+        self.assertEqual(len(self.wyslane), 2)
+        self.assertIn("Wróciło do normy", self.wyslane[1]["Subject"])
 
     def test_bez_wyciszenia_powrot_do_normy_dziala_jak_dotad(self) -> None:
         strony = "strony:https:app.example.pl:krytyczny"

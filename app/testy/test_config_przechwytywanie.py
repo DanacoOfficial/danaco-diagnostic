@@ -326,6 +326,22 @@ class TestPetli(PodstawaPrzechwytywania):
         self.przechwytywanie.zatrzymaj()
         self.assertTrue(gniazdo.zamkniete)
 
+    def test_utrata_zdarzenia_exec_odbiera_pewnosc_co_do_krotkich_procesow(self) -> None:
+        """Proces, który zniknął przed odczytem, mógł być krótkim uruchomieniem Claude: wtedy tryb zdarzeń nie gwarantuje kompletności."""
+        self.proc.dodaj_claude(405, self.exe, self.argv)
+        gniazdo = GniazdoProbne([datagram([(cp.PROC_EVENT_EXEC, 999, 0)]), datagram([(cp.PROC_EVENT_EXEC, 405, 0)])])
+        self.uruchom_do(lambda: len(self.rejestr.rekordy()) == 1, gniazdo)
+        statystyki = self.przechwytywanie.statystyki()
+        self.assertEqual((statystyki["tryb"], statystyki["nieodczytane_zdarzenia"]), ("zdarzenia+skan", 1))
+        self.assertFalse(statystyki["krotkie_procesy_pewne"])
+
+    def test_przepelnienie_bufora_odbiera_pewnosc_co_do_krotkich_procesow(self) -> None:
+        self.proc.dodaj_claude(415, self.exe, self.argv)
+        gniazdo = GniazdoProbne([OSError(errno.ENOBUFS, "Bufor pełny")])
+        self.uruchom_do(lambda: len(self.rejestr.rekordy()) == 1, gniazdo)
+        self.assertEqual(self.przechwytywanie.statystyki()["tryb"], "zdarzenia+skan")
+        self.assertFalse(self.przechwytywanie.statystyki()["krotkie_procesy_pewne"])
+
     def test_przepelnienie_bufora_wymusza_skan(self) -> None:
         self.proc.dodaj_claude(410, self.exe, self.argv)
         gniazdo = GniazdoProbne([OSError(errno.ENOBUFS, "Bufor pełny")])

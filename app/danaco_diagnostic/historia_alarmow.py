@@ -1,7 +1,7 @@
 """Historia minionych alarmów serwera: od kiedy do kiedy trwał każdy alarm.
 
 Plik JSON w katalogu danych serwera (zapis atomowy po każdej zmianie, prawa 0600) przeżywa restart usługi i wydanie programu.
-Zapisuje alarmy trwające (żeby po restarcie nie zgubić początku) oraz minione z ostatnich 30 dni, najwyżej 500. Alarm uznaje się
+Zapisuje alarmy trwające (żeby po restarcie nie zgubić początku) oraz minione z ostatnich 30 dni, najwyżej 500 (po przekroczeniu odpadają najpierw najstarsze o najniższym poziomie). Alarm uznaje się
 za miniony dopiero, gdy nie ma go nieprzerwanie przez `KARENCJA_ZAKONCZENIA_S`: chwilowy brak odczytu jednej sekcji stanu nie
 zamyka alarmu, a czas końca to chwila, od której go nie było. Identyfikator alarmu zawiera poziom, więc zmiana poziomu kończy
 jeden alarm i zaczyna drugi. Stronę zasila odczyt `alarmy-historia`, który każdy serwer wykonuje na własnym pliku.
@@ -24,6 +24,9 @@ KARENCJA_ZAKONCZENIA_S = 120
 MAKS_MINIONYCH = 500
 MAKS_WIEK_MINIONYCH_S = 30 * 86400
 POLA_WPISU = ("id", "poziom", "obszar", "tekst", "od")
+# Przy przekroczeniu limitu odpadają najpierw najstarsze alarmy najniższego poziomu, żeby częste informacje (np. zapomniane procesy,
+# każdy nowy PID to nowy alarm) nie wypychały z historii alarmów krytycznych.
+WAGA_POZIOMU = {"informacja": 1, "ostrzezenie": 2, "krytyczny": 3}
 
 
 def _wpis_poprawny(wpis: Any) -> bool:
@@ -76,7 +79,8 @@ class HistoriaAlarmow:
                 self.minione.append({**{p: wpis[p] for p in POLA_WPISU}, "do": wpis["znikl"]})
                 zmiana = True
         granica = teraz_unix - MAKS_WIEK_MINIONYCH_S
-        przyciete = sorted((w for w in self.minione if (unix_z_iso(w["do"]) or 0.0) >= granica), key=lambda w: w["do"])[-MAKS_MINIONYCH:]
+        wazne = sorted((w for w in self.minione if (unix_z_iso(w["do"]) or 0.0) >= granica), key=lambda w: (WAGA_POZIOMU.get(w["poziom"], 0), w["do"]))
+        przyciete = sorted(wazne[-MAKS_MINIONYCH:], key=lambda w: w["do"])
         if len(przyciete) != len(self.minione):
             self.minione, zmiana = przyciete, True
         return zmiana

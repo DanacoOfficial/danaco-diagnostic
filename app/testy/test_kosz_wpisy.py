@@ -224,6 +224,26 @@ class TestPrzywracania(PodstawaKosza):
             st_katalogu = os.stat(katalog)
             self.assertEqual((stat.S_IMODE(st_katalogu.st_mode), st_katalogu.st_gid), (0o2775, grupa))
 
+    def test_miejsce_docelowe_za_dowiazaniem_w_sciezce_jest_odrzucone(self) -> None:
+        """Konto z zapisem do katalogu źródłowego mogło zamienić jego podkatalog na dowiązanie: przywrócenie nie podąża za nim."""
+        obcy = self.katalog / "obcy"
+        obcy.mkdir()
+        os.symlink(obcy, self.zrodlo / "skrot")
+        wpis = self.wpis(self.zrodlo / "skrot", "plik.txt")
+        wynik = self.przywroc(wpis)[0]
+        self.assertEqual((wynik["status"], wynik["kod"]), ("blad", "dowiazanie"))
+        self.assertIn("dowiązanie", wynik["komunikat"])
+        self.assertEqual(list(obcy.iterdir()), [])
+        self.assertTrue(wpis.exists())
+
+    def test_brakujacy_katalog_za_dowiazaniem_nie_jest_zakladany_w_obcym_miejscu(self) -> None:
+        obcy = self.katalog / "obcy"
+        obcy.mkdir()
+        os.symlink(obcy, self.zrodlo / "skrot")
+        wpis = self.wpis(self.zrodlo / "skrot" / "nowy" / "pod", "plik.txt")
+        self.assertEqual(self.przywroc(wpis)[0]["kod"], "dowiazanie")
+        self.assertEqual(list(obcy.iterdir()), [])
+
     def test_rodzic_bedacy_plikiem_daje_zrozumialy_blad(self) -> None:
         (self.zrodlo / "a").write_text("plik", encoding="utf-8")
         wpis = self.wpis(self.zrodlo / "a", "plik.txt")

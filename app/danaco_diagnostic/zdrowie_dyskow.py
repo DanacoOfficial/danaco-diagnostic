@@ -12,10 +12,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .kontekst import BladZrodla, Kontekst, bezpiecznie, iso
+from .kontekst import BladLimituCzasu, BladZrodla, Kontekst, bezpiecznie, iso
 
 ODSWIEZANIE_ODCZYTU_DYSKOW_S = 600.0
 LIMIT_ODCZYTU_DYSKU_S = 30.0
+# Dyski czyta się po kolei, więc bez wspólnego limitu zawieszony sterownik wstrzymywałby zbieranie stanu na kilka minut (do 16 dysków po 30 s).
+LACZNY_BUDZET_ODCZYTU_DYSKOW_S = 45.0
+# Krótszy przydział nie wystarcza nawet zdrowemu dyskowi, więc zamiast odczytu z pewnym przekroczeniem czasu dysk zostaje oznaczony jako niesprawdzony.
+NAJKROTSZY_PRZYDZIAL_ODCZYTU_S = 2.0
+# Samo wyliczenie dysków nie czyta ich stanu, więc trwa krócej niż odczyt jednego dysku; dłuższe oczekiwanie oznacza zawieszony sterownik.
+LIMIT_SKANOWANIA_DYSKOW_S = 10.0
 MAKS_DYSKOW = 16
 POZIOMY_BEZ_NADMIAROWOSCI = frozenset({"raid0", "linear"})
 OPERACJE_ODBUDOWY = frozenset({"recovery", "resync", "reshape"})
@@ -36,10 +42,19 @@ WZOR_PREDKOSCI = re.compile(r"speed=(\d+)K/sec")
 WZOR_OPOZNIENIA = re.compile(r"(resync|recovery|reshape|check|repair)\s*=\s*(DELAYED|PENDING)")
 
 
+@dataclass(frozen=True)
+class OdczytDysku:
+    """Ostatnie faktyczne podejście do odczytu dysku: jego numer i to, czy się nie powiodło."""
+    numer: int
+    niepowodzenie: bool
+
+
 @dataclass
 class StanZdrowia:
     odczytano: float | None = None
     wynik: dict[str, Any] = field(default_factory=dict)
+    numer_odczytu: int = 0
+    ostatnie_odczyty: dict[str, OdczytDysku] = field(default_factory=dict)
 
 
 def _czlonkowie(opis: str) -> list[dict[str, Any]]:
@@ -191,8 +206,30 @@ def _komunikat_smartctl(dane: dict[str, Any]) -> str | None:
     return next((str(m.get("string")) for m in komunikaty if m.get("severity") == "error"), None)
 
 
-def _odczytaj_dysk(k: Kontekst, urzadzenie: str) -> dict[str, Any]:
-    _, tekst = k.uruchom(["smartctl", "-j", "-a", urzadzenie], LIMIT_ODCZYTU_DYSKU_S)
+def _z_ostatnia_ocena(dysk: dict[str, Any], poprzedni: dict[str, Any] | None) -> dict[str, Any]:
+    """Wpis dysku, którego nie udało się odczytać w czasie. Brak odczytu nie jest dowodem poprawy, więc ostatnia ocena zostaje: bez niej alarm
+    krytyczny znikałby na czas buforu (600 s), a po następnym odczycie byłby zgłaszany od nowa."""
+    if poprzedni and poprzedni.get("stan") is not None:
+        dysk.update({pole: poprzedni[pole] for pole in ("stan", "powody", "model") if pole in poprzedni})
+        dysk["powod"] += " Pokazana ocena pochodzi z poprzedniego odczytu."
+    return dysk
+
+
+def _dysk_niesprawdzony(urzadzenie: str, poprzedni: dict[str, Any] | None) -> dict[str, Any]:
+    powod = f"Nie sprawdzono: łączny czas odczytu dysków ({LACZNY_BUDZET_ODCZYTU_DYSKOW_S:g} s) wyczerpał się, zanim przyszła kolej na ten dysk."
+    return _z_ostatnia_ocena(_dysk_niedostepny(urzadzenie, powod), poprzedni)
+
+
+def _odczytaj_dysk(k: Kontekst, urzadzenie: str, limit_s: float, poprzedni: dict[str, Any] | None = None) -> dict[str, Any]:
+    try:
+        _, tekst = k.uruchom(["smartctl", "-j", "-a", urzadzenie], limit_s)
+    except BladLimituCzasu:
+        if limit_s < LIMIT_ODCZYTU_DYSKU_S:
+            powod = (f"Odczyt tego dysku nie zdążył się zakończyć: łączny czas odczytu dysków ({LACZNY_BUDZET_ODCZYTU_DYSKOW_S:g} s) "
+                     f"wyczerpał się, a ten dysk dostał na odczyt tylko {limit_s:.0f} s.")
+        else:
+            powod = f"Odczyt tego dysku przekroczył limit czasu ({limit_s:g} s). Dysk albo jego sterownik mogą nie odpowiadać."
+        return _z_ostatnia_ocena(_dysk_niedostepny(urzadzenie, powod), poprzedni)
     try:
         dane = json.loads(tekst)
     except ValueError:
@@ -231,10 +268,20 @@ def _z_sysfs(k: Kontekst) -> list[dict[str, Any]]:
     ]
 
 
-def _dyski(k: Kontekst) -> dict[str, Any]:
+def _kolejnosc_odczytu(nazwy: list[str], ostatnie: dict[str, OdczytDysku]) -> list[str]:
+    """Dyski sprawne lub jeszcze nie badane idą przed tymi, którym ostatnie podejście się nie udało; w obu grupach najdawniej badane są pierwsze.
+    Bez tego dwa zawieszone dyski na początku listy zjadałyby cały łączny czas, a reszta nigdy nie doczekałaby się odczytu."""
+    return sorted(nazwy, key=lambda n: (ostatnie[n].niepowodzenie, ostatnie[n].numer) if n in ostatnie else (False, 0))
+
+
+def _dyski(k: Kontekst, stan: StanZdrowia) -> dict[str, Any]:
+    poczatek = time.monotonic()
     try:
-        kod, tekst = k.uruchom(["smartctl", "--scan", "-j"], LIMIT_ODCZYTU_DYSKU_S)
+        kod, tekst = k.uruchom(["smartctl", "--scan", "-j"], LIMIT_SKANOWANIA_DYSKOW_S)
         lista = json.loads(tekst).get("devices") if kod == 0 else None
+    except BladLimituCzasu:
+        return {"dostepne": False, "powod": f"Ustalenie listy dysków (smartctl --scan) przekroczyło limit czasu ({LIMIT_SKANOWANIA_DYSKOW_S:g} s). "
+                                            "Sprawdź, czy któryś dysk albo sterownik nie jest zawieszony.", "lista": []}
     except BladZrodla:
         return {"dostepne": True, "powod": "Na tym serwerze nie ma programu smartctl, więc stan zdrowia dysków nie jest odczytywany.", "lista": _z_sysfs(k)}
     except (ValueError, AttributeError):
@@ -242,14 +289,26 @@ def _dyski(k: Kontekst) -> dict[str, Any]:
     if not isinstance(lista, list):
         return {"dostepne": False, "powod": "Nie udało się ustalić listy dysków (smartctl --scan).", "lista": []}
     nazwy = [d["name"] for d in lista if isinstance(d, dict) and isinstance(d.get("name"), str)][:MAKS_DYSKOW]
-    return {"dostepne": True, "powod": None, "lista": [_odczytaj_dysk(k, nazwa) for nazwa in nazwy]}
+    poprzednie = {d["urzadzenie"]: d for d in stan.wynik.get("lista") or [] if isinstance(d, dict) and "urzadzenie" in d}
+    numer = stan.numer_odczytu + 1
+    ostatnie = {n: o for n, o in stan.ostatnie_odczyty.items() if n in nazwy}
+    odczyty: dict[str, dict[str, Any]] = {}
+    for nazwa in _kolejnosc_odczytu(nazwy, ostatnie):
+        przydzial_s = min(LIMIT_ODCZYTU_DYSKU_S, LACZNY_BUDZET_ODCZYTU_DYSKOW_S - (time.monotonic() - poczatek))
+        if przydzial_s < NAJKROTSZY_PRZYDZIAL_ODCZYTU_S:
+            odczyty[nazwa] = _dysk_niesprawdzony(nazwa, poprzednie.get(nazwa))
+        else:
+            odczyty[nazwa] = _odczytaj_dysk(k, nazwa, przydzial_s, poprzednie.get(nazwa))
+            ostatnie[nazwa] = OdczytDysku(numer, not odczyty[nazwa]["dostepny"])
+    stan.numer_odczytu, stan.ostatnie_odczyty = numer, ostatnie
+    return {"dostepne": True, "powod": None, "lista": [odczyty[nazwa] for nazwa in nazwy]}
 
 
 def _dyski_z_pamieci(k: Kontekst) -> dict[str, Any]:
     pamiec = k.pamiec("zdrowie_dyskow", StanZdrowia)
     teraz = time.monotonic()
     if pamiec.odczytano is None or teraz - pamiec.odczytano >= ODSWIEZANIE_ODCZYTU_DYSKOW_S:
-        pamiec.wynik = bezpiecznie("zdrowie_dyskow.odczyt", "Nie udało się odczytać stanu dysków.", lambda: _dyski(k), z_lista=True)
+        pamiec.wynik = bezpiecznie("zdrowie_dyskow.odczyt", "Nie udało się odczytać stanu dysków.", lambda: _dyski(k, pamiec), z_lista=True)
         pamiec.wynik["odczytano"] = iso(k.teraz_unix())
         pamiec.odczytano = teraz
     return pamiec.wynik

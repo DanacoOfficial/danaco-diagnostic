@@ -711,6 +711,30 @@ class TestKoszaWApi(PodstawaSerwera):
         self.assertIn('"liczba":700', akcje[0])
         self.assertEqual(akcje[0].count('"zrodlo"'), 500)
 
+    def test_oproznienie_pustego_kosza_tez_jest_w_dzienniku(self) -> None:
+        self.usluga.pliki.json.return_value = {"wyniki": [], "obcieto": False}
+        status, _, _ = self.json("POST", "/api/kosz/oproznij", {"serwer": "danaco-nexus", "potwierdzenie": "opróżnij"}, self.naglowki)
+        self.assertEqual(status, 200)
+        akcje = [tekst for _, tekst in self.wpisy if "akcja=kosz-oproznij" in tekst]
+        self.assertEqual(len(akcje), 1)
+        self.assertIn("wynik=ok", akcje[0])
+        self.assertIn('"liczba":0', akcje[0])
+        self.assertIn('"obcieto":false', akcje[0])
+
+    def test_oproznienie_przyciete_do_limitu_zapisuje_w_dzienniku_obcieto(self) -> None:
+        self.usluga.pliki.json.return_value = {"wyniki": [{"wpis": "/kosz/1", "status": "usunieto", "zrodlo": "/x/1"}], "obcieto": True}
+        self.json("POST", "/api/kosz/oproznij", {"serwer": "danaco-nexus", "potwierdzenie": "opróżnij"}, self.naglowki)
+        akcje = [tekst for _, tekst in self.wpisy if "akcja=kosz-oproznij" in tekst]
+        self.assertEqual(len(akcje), 1)
+        self.assertIn('"obcieto":true', akcje[0])
+
+    def test_przywrocenie_i_usuniecie_nie_dopisuja_obcieto_do_dziennika(self) -> None:
+        self.usluga.pliki.json.return_value = {"wyniki": [{"wpis": "/kosz/1", "status": "usunieto", "zrodlo": "/x/1"}]}
+        self.json("POST", "/api/kosz/usun", {"serwer": "danaco-nexus", "wpisy": ["/kosz/1"]}, self.naglowki)
+        akcje = [tekst for _, tekst in self.wpisy if "akcja=kosz-usun" in tekst]
+        self.assertEqual(len(akcje), 1)
+        self.assertNotIn("obcieto", akcje[0])
+
     def test_odmowa_oproznienia_trafia_do_dziennika_bez_liczby_wpisow(self) -> None:
         self.usluga.pliki.json.side_effect = BladAkcji("potwierdzenie-niezgodne", "Wpisane słowo nie zgadza się z wymaganym.")
         status, _, dane = self.json("POST", "/api/kosz/oproznij", {"serwer": "danaco-nexus", "potwierdzenie": "tak"}, self.naglowki)

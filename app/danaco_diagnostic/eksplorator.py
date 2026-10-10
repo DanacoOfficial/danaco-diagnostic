@@ -2,10 +2,9 @@
 nazwy, usunięcie do kosza, pobranie i wysłanie pliku.
 
 Uruchamiane jako `danaco-diagnostic pliki <operacja> -` (parametry JSON w pierwszym wierszu wejścia, dalsze bajty to dane operacji) z uprawnieniami roota: na serwerze naprawczym
-przez `systemd-run` (poza piaskownicą usługi), na pozostałych przez SSH z serwera naprawczego (`sudo -n`). Wynik to JSON
-na stdout; pobranie wypisuje wiersz JSON z nazwą i rozmiarem, a po nim surowe bajty pliku. Odmowa: JSON
+przez `systemd-run` (poza piaskownicą usługi), na pozostałych przez SSH z serwera naprawczego (`sudo -n`). Wynik to JSON na stdout, odmowa to JSON
 `{"kod", "komunikat"}` na stderr i kod wyjścia 2. O koszu decyduje nakładka rm serwera (`rm_kosz`), a operacje zmieniające
-działają względem deskryptorów katalogów otwartych bez podążania za dowiązaniami (`otworz_katalog`, `usun_wpis`).
+działają na deskryptorach katalogów otwartych bez podążania za dowiązaniami.
 """
 
 import contextlib
@@ -57,6 +56,8 @@ CHRONIONE_WZORCE = ("/danaco-*/*", "/danaco-*/danaco-services/*", "/danaco-servi
 KORZEN_SYSTEMU = "/"
 WZORZEC_KORZENIA_DANACO = "danaco-*"
 NAZWA_KATALOGU_USLUG = "danaco-services"
+# Szafka z narzędziami: chronione jest całe poddrzewo katalogu programów, bo grupa wykonawców programów może w nim zapisywać.
+NAZWA_KATALOGU_PROGRAMOW = "danaco-programs"
 MAKS_PRZODKOW = 4096
 FLAGI_KATALOGU = os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 SUFIKS_USUNIETEGO = " (deleted)"
@@ -73,9 +74,8 @@ class ZasadyKosza:
     """Jak nakładka rm tego serwera traktuje ścieżki: `zakres` (None = całe drzewo) trafia do kosza, a poza zakresem
     i we `wyjatki` (wzorce jak w `case` powłoki) nakładka kasuje od razu. Wpis zakresu to `widok` albo `widok|dysk`:
     ścieżkę na dysku technicznym nakładka zamienia na ścieżkę widoku i dopiero ją porównuje z wyjątkami. `bez_symlinkow` — nakładka nie rozwija
-    dowiązań (`realpath -s`); inaczej rozwija katalog nadrzędny. Reguły czyta się z samej nakładki (`z_nakladki`),
-    żeby nie rozjechały się z nią, gdy ktoś ją zmieni. `korzenie_kosza` to tożsamości katalogów koszy (patrz `Tozsamosc`):
-    zwykłe operacje zmieniające nic w nich nie zmieniają, bez względu na ścieżkę, którą do nich dochodzą. `katalogi_koszy` to ich
+    dowiązań (`realpath -s`). Reguły czyta się z samej nakładki (`z_nakladki`), żeby nie rozjechały się z nią po zmianie.
+    `korzenie_kosza` to tożsamości katalogów koszy (patrz `Tozsamosc`), których zwykłe operacje zmieniające nie ruszają, a `katalogi_koszy` to ich
     ścieżki (przez montowanie kosza nakładka przenosi wpis przemianowaniem, `kosz_wpisy.zasady_z_koszami`)."""
 
     program: Path | None
@@ -127,10 +127,9 @@ class ZasadyKosza:
                    bez_symlinkow="realpath -s" in tekst)
 
     def sciezka_na_dysku(self, p: str) -> str:
-        """Ścieżka widoku zapisana w koszu (np. `/danaco-user/x`) na ścieżkę na dysku (`/danaco-server/danaco-user/x`), gdy widok nie
-        jest teraz tym samym katalogiem co jego katalog na dysku: montowanie wiązane widoku zniknęło (po restarcie, odmontowaniu), więc
-        `/danaco-user` jest zwykłym pustym katalogiem na dysku systemowym albo go nie ma. Przywrócenie pod ścieżkę widoku wylądowałoby
-        wtedy na złym dysku i omijało konflikty z istniejącymi wpisami. Gdy widok działa, ścieżka zostaje bez zmian."""
+        """Ścieżka widoku zapisana w koszu (np. `/danaco-user/x`) na ścieżkę na dysku (`/danaco-server/danaco-user/x`), gdy montowanie
+        wiązane widoku zniknęło (po restarcie, odmontowaniu) i `/danaco-user` jest zwykłym katalogiem na dysku systemowym. Przywrócenie
+        pod ścieżkę widoku wylądowałoby wtedy na złym dysku i omijało konflikty z istniejącymi wpisami. Gdy widok działa, ścieżka zostaje."""
         for para in self.zakres or ():
             widok, _, dysk = para.partition("|")
             widok, dysk = widok.rstrip("/"), dysk.rstrip("/")
@@ -194,7 +193,7 @@ def nazwa_pliku(tekst: Any) -> str:
 def _pasuje_do_chronionych(s: str) -> bool:
     # Pod /usr chronione jest wszystko; fnmatch dopasowuje „*” także do „/”, więc wzorce katalogów Danaco obejmują
     # tylko ścieżki o tej samej liczbie członów.
-    if fnmatch.fnmatchcase(s, "/usr/*"):
+    if fnmatch.fnmatchcase(s, "/usr/*") or fnmatch.fnmatchcase(s, f"/danaco-*/{NAZWA_KATALOGU_PROGRAMOW}/*"):
         return True
     return any(s.count("/") == w.count("/") and fnmatch.fnmatchcase(s, w) for w in CHRONIONE_WZORCE)
 
@@ -212,7 +211,7 @@ def _chroniona_tekstowo(p: str) -> None:
         raise _odmowa_chronionej(p)
 
 
-# --- ochrona po obiekcie, nie po tekście ścieżki ------------------------------------------------------------------
+# Ochrona po obiekcie, nie po tekście ścieżki.
 # Ten sam katalog bywa dostępny pod kilkoma ścieżkami (montowania wiązane, np. /danaco obok /danaco-nexus; dowiązania
 # symboliczne), więc o ochronie decyduje tożsamość (urządzenie, i-węzeł) wpisu i jego przodków. Przodków czyta się przez „..”
 # od otwartego deskryptora katalogu nadrzędnego, więc sprawdzenie dotyczy dokładnie tego katalogu, na którym potem idzie operacja.
@@ -398,16 +397,16 @@ def _wpisy_katalogu(katalog: str) -> set[Tozsamosc]:
 
 @dataclass(frozen=True)
 class ZbiorChronionych:
-    """`korzen`: katalog główny; `korzenie_danaco`: katalogi główne serwera Danaco (`/danaco-nexus`, a także każdy alias tego
-    samego katalogu, np. `/danaco`); `uslugi`: ich katalogi usług; `wpisy`: wpisy chronione jako takie (wszystko w katalogu
-    głównym, wszystko bezpośrednio w katalogu serwera Danaco i w katalogu usług, katalogi z `CHRONIONE`); `usr`: /usr, w którym
-    chronione jest całe poddrzewo."""
+    """`korzenie_danaco`: katalogi główne serwera Danaco (`/danaco-nexus` i jego aliasy, np. `/danaco`); `uslugi`: ich katalogi usług;
+    `wpisy`: wpisy chronione jako takie (wszystko w katalogu głównym, bezpośrednio w katalogu serwera Danaco i w katalogu usług, katalogi
+    z `CHRONIONE`); `usr`: /usr, chroniony w całym poddrzewie, tak samo jak `programy` (katalogi programów z aliasami)."""
 
     korzen: Tozsamosc | None
     korzenie_danaco: frozenset[Tozsamosc]
     uslugi: frozenset[Tozsamosc]
     wpisy: frozenset[Tozsamosc]
     usr: Tozsamosc | None
+    programy: frozenset[Tozsamosc] = frozenset()
 
 
 def zbior_chronionych() -> ZbiorChronionych:
@@ -431,11 +430,13 @@ def zbior_chronionych() -> ZbiorChronionych:
         t = _tozsamosc_katalogu(katalog_uslug)
         if t is not None:
             uslugi.setdefault(t, katalog_uslug)
+    programy = frozenset(t for t in (_tozsamosc_katalogu(os.path.join(s, NAZWA_KATALOGU_PROGRAMOW)) for s in korzenie_danaco.values())
+                         if t is not None)
     for sciezka in uslugi.values():
         wpisy |= _wpisy_katalogu(sciezka)
     wpisy |= {t for t in (_tozsamosc_wpisu(c, False) for c in CHRONIONE) if t is not None}
     return ZbiorChronionych(_tozsamosc_wpisu(glowny, True), frozenset(korzenie_danaco), frozenset(uslugi), frozenset(wpisy),
-                            _tozsamosc_wpisu(os.path.join(glowny, "usr"), True))
+                            _tozsamosc_wpisu(os.path.join(glowny, "usr"), True), programy)
 
 
 def obiekt_chroniony(katalog: int | str, st: os.stat_result) -> bool:
@@ -447,6 +448,8 @@ def obiekt_chroniony(katalog: int | str, st: os.stat_result) -> bool:
     przodkowie_wpisu = przodkowie(katalog)
     rodzic = przodkowie_wpisu[0]
     if rodzic == zbior.korzen or rodzic in zbior.korzenie_danaco or rodzic in zbior.uslugi:
+        return True
+    if zbior.programy and not zbior.programy.isdisjoint(przodkowie_wpisu):
         return True
     return zbior.usr is not None and zbior.usr in przodkowie_wpisu
 
@@ -703,7 +706,7 @@ def _zapisz_obok(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.stat_
         raise
 
 
-# --- pliki krytyczne: dodatkowe potwierdzenie i sprawdzenie programem narzędziowym przed podmianą --------------------
+# Pliki krytyczne: dodatkowe potwierdzenie i sprawdzenie programem narzędziowym przed podmianą.
 
 LIMIT_WALIDATORA_S = 30
 LIMIT_KOMUNIKATU_WALIDATORA = 1500
@@ -715,6 +718,7 @@ KRYTYCZNE = (
     ("caddy", re.compile(r"^/etc/caddy/.+")),
     ("systemd", re.compile(r"^/etc/systemd/system/[^/]+\.(service|timer)$")),
 )
+KATALOG_CADDY = "/etc/caddy"
 # Nowe pliki z sekretami i konfiguracją programów Danaco dostają 0600.
 WZORZEC_SEKRETU = re.compile(r"^/etc/danaco/|\.(env|token|key)$")
 
@@ -762,7 +766,33 @@ def _zapisz_kopie(sciezka: str, tresc: bytes, prawa: int = 0o600) -> None:
         plik.write(tresc)
 
 
-def _sprawdz_krytyczny(rodzaj: str, cel: str, tresc: bytes) -> None:
+def _sciezka_w_katalogu_caddy(korzen: str, kandydaci: tuple[str | None, ...]) -> str:
+    """Ścieżka pliku względem `korzen`: pierwsza z `kandydaci` leżąca w katalogu Caddy. Ścieżka z żądania ma pierwszeństwo przed
+    rzeczywistą, bo to ją Caddyfile importuje; cel dowiązania spoza katalogu nie może wyjść poza kopię roboczą."""
+    for kandydat in kandydaci:
+        if kandydat and os.path.normpath(kandydat).startswith(korzen + "/"):
+            return os.path.relpath(os.path.normpath(kandydat), korzen)
+    raise BladPliku("walidacja-nieudana", "Nie można sprawdzić tego pliku Caddy: leży poza katalogiem konfiguracji Caddy. Zapis wstrzymano.")
+
+
+def _zastap_dowiazania_w_kopii(korzen_kopii: str, wzgledna: str) -> None:
+    """Dowiązanie katalogu na drodze do pliku w kopii roboczej zostaje zastąpione kopią jego celu: zapis kandydata nie może wyjść
+    przez dowiązanie poza katalog tymczasowy ani zmienić pliku, na który ono wskazuje."""
+    biezacy = korzen_kopii
+    for czlon in os.path.dirname(wzgledna).split(os.sep):
+        if czlon in ("", "."):
+            continue
+        biezacy = os.path.join(biezacy, czlon)
+        if os.path.islink(biezacy):
+            cel = os.path.realpath(biezacy)
+            os.unlink(biezacy)
+            if not os.path.isdir(cel):
+                raise BladPliku("walidacja-nieudana", "Nie można sprawdzić tego pliku Caddy: jego katalog jest uszkodzonym dowiązaniem. Zapis wstrzymano.")
+            shutil.copytree(cel, biezacy, symlinks=True)
+            _udostepnij_do_zapisu(biezacy)
+
+
+def _sprawdz_krytyczny(rodzaj: str, cel: str, tresc: bytes, sciezka_zadania: str | None = None) -> None:
     """Sprawdza nową treść w katalogu tymczasowym, zanim cokolwiek zostanie podmienione."""
     with tempfile.TemporaryDirectory(prefix="danaco-walidacja-") as tmp:
         nazwa = os.path.basename(cel)
@@ -792,12 +822,13 @@ def _sprawdz_krytyczny(rodzaj: str, cel: str, tresc: bytes) -> None:
             # Kod 64 to tylko ostrzeżenia (np. nieosiągalne źródło); błędy kończą się kodem 1.
             _uruchom_walidator([_program("findmnt"), "--verify", "--tab-file", kopia], (0, 64))
         elif rodzaj == "caddy":
-            korzen = "/etc/caddy"
+            korzen = KATALOG_CADDY
             kopia_drzewa = os.path.join(tmp, "caddy")
             if os.path.isdir(korzen):
                 shutil.copytree(korzen, kopia_drzewa, symlinks=True)
                 _udostepnij_do_zapisu(kopia_drzewa)
-            wzgledna = os.path.relpath(cel, korzen)
+            wzgledna = _sciezka_w_katalogu_caddy(korzen, (sciezka_zadania, cel))
+            _zastap_dowiazania_w_kopii(kopia_drzewa, wzgledna)
             _zapisz_kopie(os.path.join(kopia_drzewa, wzgledna), tresc, 0o644)
             for katalog, _, pliki in os.walk(kopia_drzewa):
                 for plik in pliki:
@@ -860,7 +891,7 @@ def zapisz_w_katalogu(katalog: Katalog, nazwa: str, p: str, tresc: bytes, zmieni
     if rodzaj is not None:
         if potwierdzenie_krytycznego != p:
             raise BladPliku("plik-krytyczny", f"{p} to plik krytyczny dla serwera. Potwierdź zapis dokładną ścieżką pliku.")
-        _sprawdz_krytyczny(rodzaj, cel, tresc)
+        _sprawdz_krytyczny(rodzaj, cel, tresc, p)
     prawa_nowego = 0o600 if WZORZEC_SEKRETU.search(cel) else 0o644
     przez_deskryptor = katalog.dostep(nazwa)
     try:
@@ -990,9 +1021,8 @@ def _odmowa_nieudanego(wynik: subprocess.CompletedProcess[bytes], p: str) -> Bla
 
 def _do_kosza_przez_probke(katalog: Katalog, nazwa: str, st: os.stat_result, kosz: ZasadyKosza, p: str) -> bool:
     """Do kosza przez deskryptory, gdy ścieżkę katalogu może podmienić inne konto. Nakładka dostaje pusty katalog-próbkę utworzony
-    obok wpisu (o miejscu w koszu i jego katalogach nadal decyduje ona), a otwarty deskryptor próbki pokazuje, dokąd trafiła. Wpis
-    idzie tam przez `renameat2` z otwartego katalogu, pod nazwą nadaną próbce z nazwą wpisu w miejscu nazwy próbki. False: nakładka nie
-    przeniosła próbki przemianowaniem (kosz na innym dysku albo wyjątek nakładki), więc wpis zostaje na miejscu."""
+    obok wpisu (o miejscu w koszu decyduje nadal ona), a otwarty deskryptor próbki pokazuje, dokąd trafiła; wpis idzie tam przez
+    `renameat2` z otwartego katalogu. False: nakładka nie przeniosła próbki przemianowaniem (kosz na innym dysku albo wyjątek), więc wpis zostaje."""
     if kosz.korzenie_kosza and os.fstat(katalog.fd).st_dev not in {urzadzenie for urzadzenie, _ in kosz.korzenie_kosza}:
         return False
     # Na innym montowaniu niż kosz nakładka skopiowałaby próbkę (EXDEV) i zostawiła ją w koszu: wtedy bez próbki.
@@ -1079,9 +1109,8 @@ def usun_wpis(katalog: Katalog, nazwa: str, kosz: ZasadyKosza, *, trwale: bool =
     """Usunięcie wpisu `nazwa` z otwartego katalogu: do kosza według reguł nakładki rm serwera (`ZasadyKosza`), a gdy wpis nie trafi
     do kosza, bez `trwale` odmowa `bez-kosza` (strona pyta wtedy osobno o trwałe usunięcie). Ścieżkę tekstową dostaje nakładka tylko
     wtedy, gdy nikt poza rootem nie może podmienić jej członów; inaczej do kosza trafia próbka (`_do_kosza_przez_probke`). `sciezka`
-    to ścieżka z żądania: tuż przed usunięciem sprawdzam, że nadal wskazuje ten sam wpis. Katalog na tym samym dysku co kosz, ale pod
-    innym montowaniem (alias `/danaco` obok `/danaco-nexus`), jest otwierany przez montowanie kosza: nakładka przenosi wtedy wpis
-    przemianowaniem i zapisuje w koszu ścieżkę rzeczywistą."""
+    to ścieżka z żądania: tuż przed usunięciem sprawdzam, że nadal wskazuje ten sam wpis. Katalog pod innym montowaniem tego samego dysku
+    co kosz (alias `/danaco`) jest otwierany przez montowanie kosza, a nakładka zapisuje w koszu ścieżkę rzeczywistą."""
     p = sciezka or katalog.opis(nazwa)
     st = odmow_chronionemu(katalog, nazwa)
     odmow_kosza(katalog, st, kosz)
