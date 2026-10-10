@@ -14,20 +14,23 @@ Kolejność zapisu (każdy krok może zakończyć się odmową bez śladu w repo
 
 import contextlib
 import json
+import os
 import re
 import secrets
+import stat
 import time
 from pathlib import Path
 from typing import Any
 
-from . import config_historia, config_katalog, config_nakladka, config_rejestr, config_zmiany
+from . import config_historia, config_katalog, config_nakladka, config_rejestr, config_zmiany, eksplorator
 from .config_git import (
     DOZWOLONE_PLIKI_ZMIANY, KATALOG_KONFIGURACJI, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, WZOR_COMMITU,
     WZOR_SCIEZKI_MIEJSCA, blokada_zapisu,
     git, git_lub_blad, katalog_miejsca_wzgledny, ostatnie_wiersze, sprawdz_stan_repozytorium, uruchom_polaczone, wersja_sciezki,
 )
 from .kontekst import BladZrodla, Kontekst, iso
-from .pliki import zapisz_atomowo
+from .eksplorator import BladPliku
+from .pliki import zapisz_atomowo, zapisz_atomowo_w_katalogu
 from .poza_piaskownica import uruchom as uruchom_poza_piaskownica
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -217,16 +220,45 @@ def _tozsamosc(u: Ustawienia, autor: str) -> tuple[str, str]:
 
 
 def _zapisz_pliki(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -> list[str]:
+    """Zapis plików miejsca w katalogu otwartym raz, bez dowiązań: dowiązanie w drodze do pliku albo w miejscu pliku to odmowa,
+    więc zapis nie trafi do pliku poza repozytorium."""
     katalog = config_rejestr.katalog_miejsca(u, projekt, miejsce)
-    zapisane = []
-    for sciezka, tresc in pliki.items():
+    for sciezka in pliki:
         if not DOZWOLONE_PLIKI_ZMIANY.match(sciezka):
             raise BladAkcji("cel-niedozwolony", f"Panel nie zmienia pliku {sciezka}.")
-        cel = katalog / sciezka
-        tryb = cel.stat().st_mode & 0o777 if cel.exists() else 0o644
-        zapisz_atomowo(cel, tresc, tryb)
-        zapisane.append(f"{KATALOG_KONFIGURACJI}/danaco-{projekt}/{miejsce}/{sciezka}")
+    zapisane = []
+    with contextlib.ExitStack() as stos:
+        try:
+            korzen = eksplorator.otworz_katalog(stos, str(katalog), rozwin_dowiazania=False)
+        except BladPliku as blad:
+            raise BladAkcji("cel-niedozwolony", f"Katalog miejsca {projekt}/{miejsce} nie nadaje się do zapisu: {blad.komunikat}") from blad
+        for sciezka, tresc in pliki.items():
+            podkatalog, _, nazwa = sciezka.rpartition("/")
+            fd = _otworz_podkatalog(stos, korzen.fd, podkatalog, sciezka) if podkatalog else korzen.fd
+            try:
+                st = os.stat(nazwa, dir_fd=fd, follow_symlinks=False)
+            except FileNotFoundError:
+                st = None
+            if st is not None and not stat.S_ISREG(st.st_mode):
+                raise BladAkcji("cel-niedozwolony", f"Plik {sciezka} nie jest zwykłym plikiem (może być dowiązaniem), więc panel go nie zapisze.")
+            zapisz_atomowo_w_katalogu(fd, nazwa, tresc, stat.S_IMODE(st.st_mode) if st is not None else 0o644)
+            zapisane.append(f"{KATALOG_KONFIGURACJI}/danaco-{projekt}/{miejsce}/{sciezka}")
     return zapisane
+
+
+def _otworz_podkatalog(stos: contextlib.ExitStack, rodzic_fd: int, nazwa: str, sciezka: str) -> int:
+    """Podkatalog miejsca (bez dowiązania) otwarty względem katalogu miejsca; brakujący jest tworzony."""
+    flagi = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    try:
+        try:
+            fd = os.open(nazwa, flagi, dir_fd=rodzic_fd)
+        except FileNotFoundError:
+            os.mkdir(nazwa, 0o755, dir_fd=rodzic_fd)
+            fd = os.open(nazwa, flagi, dir_fd=rodzic_fd)
+    except OSError as blad:
+        raise BladAkcji("cel-niedozwolony", f"Katalog pliku {sciezka} nie nadaje się do zapisu (dowiązanie albo brak dostępu).") from blad
+    stos.callback(os.close, fd)
+    return fd
 
 
 def _temat(identyfikator: str, roznice_pol: list[dict[str, Any]], roznice_tresci: list[dict[str, Any]]) -> str:

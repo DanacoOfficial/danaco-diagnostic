@@ -2,6 +2,8 @@
 
 import copy
 import json
+import os
+import shutil
 import stat
 import subprocess
 import time
@@ -323,6 +325,35 @@ class TestZapisu(PodstawaZapisu):
         blad = self.odmowa(zapis._zapisz_pliki, self.s.u, "diagnostic", "asystent", {"README.md": "x"})
         self.assertEqual(blad.kod, "cel-niedozwolony")
         self.assertEqual(self.odmowa(zapis._zapisz_pliki, self.s.u, "diagnostic", "asystent", {"../miejsce.json": "x"}).kod, "cel-niedozwolony")
+
+    def test_zapis_nie_idzie_przez_dowiazanie_w_miejscu_pliku_miejsca(self) -> None:
+        obcy = self.katalog / "obcy.json"
+        obcy.write_text("cudzy", encoding="utf-8")
+        plik = self.s.korzen / SCIEZKA_MIEJSCA / "miejsce.json"
+        plik.unlink()
+        os.symlink(obcy, plik)
+        blad = self.odmowa(zapis._zapisz_pliki, self.s.u, "diagnostic", "asystent", {"miejsce.json": "{}"})
+        self.assertEqual(blad.kod, "cel-niedozwolony")
+        self.assertEqual(obcy.read_text(encoding="utf-8"), "cudzy")
+
+    def test_zapis_nie_idzie_przez_dowiazanie_w_katalogu_tresci(self) -> None:
+        obca_tresc = self.katalog / "obca-tresc"
+        obca_tresc.mkdir()
+        (obca_tresc / "styl.md").write_text("cudzy", encoding="utf-8")
+        tresc = self.s.korzen / SCIEZKA_MIEJSCA / "tresc"
+        shutil.rmtree(tresc)
+        os.symlink(obca_tresc, tresc)
+        blad = self.odmowa(zapis._zapisz_pliki, self.s.u, "diagnostic", "asystent", {"tresc/styl.md": "moja treść"})
+        self.assertEqual(blad.kod, "cel-niedozwolony")
+        self.assertEqual((obca_tresc / "styl.md").read_text(encoding="utf-8"), "cudzy")
+
+    def test_zapis_zachowuje_prawa_istniejacego_pliku_i_tworzy_nowy_plik_tresci(self) -> None:
+        plik = self.s.korzen / SCIEZKA_MIEJSCA / "miejsce.json"
+        os.chmod(plik, 0o640)
+        zapisane = zapis._zapisz_pliki(self.s.u, "diagnostic", "asystent", {"miejsce.json": "{}\n", "tresc/styl.md": "Krótko."})
+        self.assertEqual(len(zapisane), 2)
+        self.assertEqual((plik.read_text(encoding="utf-8"), stat.S_IMODE(plik.stat().st_mode)), ("{}\n", 0o640))
+        self.assertEqual((self.s.korzen / SCIEZKA_MIEJSCA / "tresc" / "styl.md").read_text(encoding="utf-8"), "Krótko.")
 
     def test_plik_miejsca_zachowuje_uklad_repozytorium(self) -> None:
         przed = (self.s.korzen / SCIEZKA_MIEJSCA / "miejsce.json").read_text(encoding="utf-8")
