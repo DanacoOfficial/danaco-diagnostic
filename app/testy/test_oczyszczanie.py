@@ -197,6 +197,49 @@ class TestBrakowMaskowania(unittest.TestCase):
             with self.subTest(argv=argv):
                 self.assertEqual(oczysc_polecenie(argv), " ".join(argv))
 
+    def test_htpasswd_kazde_haslo_w_wierszu_z_kilkoma_poleceniami_jest_zasloniete(self) -> None:
+        polecenia = (
+            "htpasswd -b a.htpasswd jan Tajne1 ; htpasswd -b b.htpasswd ewa Tajne2",
+            "htpasswd -b a.htpasswd jan Tajne1 && htpasswd -b b.htpasswd ewa Tajne2",
+            "htpasswd -b a.htpasswd jan Tajne1 | htpasswd -b b.htpasswd ewa Tajne2",
+            "htpasswd -nb jan Tajne1;htpasswd -nb ewa Tajne2",
+            "for u in jan ewa; do htpasswd -b p.htpasswd $u Tajne1 ; htpasswd -b q.htpasswd $u Tajne2 ; done",
+            "bash -c 'htpasswd -b a.htpasswd jan Tajne1; htpasswd -b b.htpasswd ewa Tajne2'",
+        )
+        for polecenie in polecenia:
+            with self.subTest(polecenie=polecenie):
+                for wynik in (oczysc_tekst(polecenie, 400), maskuj_tekst(polecenie), oczysc_polecenie(["sh", "-c", polecenie], 400)):
+                    self.assertNotIn("Tajne", wynik)
+        self.assertEqual(
+            oczysc_tekst("htpasswd -b a jan Tajne1 ; htpasswd -b b ewa Tajne2", 400), f"htpasswd -b a jan {MASKA} ; htpasswd -b b ewa {MASKA}",
+        )
+
+    def test_htpasswd_haslo_zaczynajace_sie_od_myslnika_jest_haslem_a_nie_opcja(self) -> None:
+        for argv, oczekiwane in (
+            (["htpasswd", "-b", "p.htpasswd", "jan", "-Tajne1"], f"htpasswd -b p.htpasswd jan {MASKA}"),
+            (["htpasswd", "-nb", "jan", "-Tajne1"], f"htpasswd -nb jan {MASKA}"),
+            (["htpasswd", "-b", "--", "p.htpasswd", "jan", "Tajne1"], f"htpasswd -b -- p.htpasswd jan {MASKA}"),
+        ):
+            with self.subTest(argv=argv):
+                self.assertEqual(oczysc_polecenie(argv), oczekiwane)
+        for polecenie in ("htpasswd -b p.htpasswd jan -Tajne1", "htpasswd -nb jan -Tajne1", "htpasswd -b -- p.htpasswd jan Tajne1"):
+            with self.subTest(polecenie=polecenie):
+                self.assertNotIn("Tajne", oczysc_tekst(polecenie, 400))
+
+    def test_haslo_z_ukosnikiem_przed_odstepem_i_cudzyslowem_jest_zasloniete_w_calosci(self) -> None:
+        polecenia = (
+            "mysql -u root -pTajne\\ 123 baza", "mysql -u root -p Tajne\\ 123 baza", 'mysql -u root -p"Tajne \\" 123" baza',
+            "mysql -u root -p'Tajne'\\''x 123' baza", "mysql -u root -p$'Tajne \\'x 123' baza", "sqlcmd -U sa -P Tajne\\ 123 -Q x",
+            'sqlcmd -U sa -P "Tajne \\" 123" -Q x', "ldapsearch -x -w Tajne\\ 123 -b dc=x", "7z a -pTajne\\ 123 a.7z x",
+            "htpasswd -b p.htpasswd jan Tajne\\ 123", 'htpasswd -b p.htpasswd jan "Tajne \\" 123"',
+        )
+        for polecenie in polecenia:
+            with self.subTest(polecenie=polecenie):
+                for wynik in (oczysc_tekst(polecenie, 400), maskuj_tekst(polecenie), oczysc_polecenie(["sh", "-c", polecenie], 400)):
+                    self.assertNotIn("Tajne", wynik)
+                    self.assertNotIn("123", wynik)
+        self.assertEqual(oczysc_tekst("mysql -u root -pTajne\\ 123 baza", 400), f"mysql -u root -p{MASKA} baza")
+
 
 class TestOczyszczaniaWierszyDziennika(unittest.TestCase):
     def test_sekrety_w_wolnym_tekscie(self) -> None:

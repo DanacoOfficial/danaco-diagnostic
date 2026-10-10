@@ -32,9 +32,12 @@ POLECENIA_MYSQL = {
 POLECENIA_Z_HASLEM_DOKLEJONYM_DO_P = {"7z", "7za", "7zr", "7zz", "rar", "unrar"}
 _NAZWY_MYSQL_WZORZEC = "|".join(re.escape(n) for n in sorted(POLECENIA_MYSQL))
 _NAZWY_ARCHIWIZEROW_WZORZEC = "|".join(re.escape(n) for n in sorted(POLECENIA_Z_HASLEM_DOKLEJONYM_DO_P))
-# Wartość argumentu w wolnym tekście: fragmenty w cudzysłowach mogą zawierać odstępy; niezamknięty cudzysłów obejmuje resztę wiersza.
-WARTOSC_ARGUMENTU = r"""(?:"[^"]*"|'[^']*'|[^\s"']|["'][^\n]*)+"""
-OPERATORY_POWLOKI = frozenset({";", "&&", "||", "|", "&"})
+# Wartość argumentu w wolnym tekście: fragmenty w cudzysłowach i znaki poprzedzone ukośnikiem (`\ `, `\"`, `$'..\'..'`) mogą zawierać odstępy;
+# niezamknięty cudzysłów obejmuje resztę wiersza.
+_JEDNOSTKA_ARGUMENTU = r"""\$'(?:[^'\\]|\\.)*'|\\.|\\|"(?:[^"\\]|\\.)*"|'[^']*'|{znak}|["'][^\n]*"""
+WARTOSC_ARGUMENTU = "(?:" + _JEDNOSTKA_ARGUMENTU.format(znak=r"[^\s\"'\\]") + ")+"
+# Jednostka argumentu bez operatorów powłoki, żeby polecenie kończyło się na `;`, `&` i `|` także bez odstępów.
+_JEDNOSTKA_ARGUMENTU_BEZ_OPERATOROW = _JEDNOSTKA_ARGUMENTU.format(znak=r"[^\s\"'\\;&|]")
 NAGLOWKI_SEKRETNE = re.compile(r"^(authorization|proxy-authorization|cookie|x-api-key|x-auth-token)\s*:", re.IGNORECASE)
 
 WZORCE_TOKENOW = (
@@ -75,31 +78,38 @@ WARTOSC_PO_NAZWIE_SEKRETU = re.compile(
 )
 
 def _indeks_hasla_htpasswd(slowa: list[str]) -> int | None:
-    """Indeks hasła wśród argumentów `htpasswd`: przy `-b` jest ostatnim z argumentów pozycyjnych (plik, użytkownik, hasło; przy `-n` bez pliku)."""
+    """Indeks hasła wśród argumentów `htpasswd`: przy `-b` jest trzecim argumentem pozycyjnym (plik, użytkownik, hasło; przy `-n` drugim).
+    Opcje kończą się na pierwszym argumencie pozycyjnym albo na `--`, więc hasło zaczynające się od `-` nadal jest hasłem."""
     pozycje: list[int] = []
-    z_haslem = bez_pliku = oczekuje_wartosci = False
+    z_haslem = bez_pliku = oczekuje_wartosci = koniec_opcji = False
     for indeks, slowo in enumerate(slowa):
-        if slowo in OPERATORY_POWLOKI:
-            break
         if oczekuje_wartosci:
             oczekuje_wartosci = False
+        elif koniec_opcji:
+            pozycje.append(indeks)
+        elif slowo == "--":
+            koniec_opcji = True
         elif slowo.startswith("-") and not slowo.startswith("--") and len(slowo) > 1:
             z_haslem = z_haslem or "b" in slowo
             bez_pliku = bez_pliku or "n" in slowo
             oczekuje_wartosci = slowo[-1] in "Cr"
         else:
+            koniec_opcji = True
             pozycje.append(indeks)
     potrzebne = 2 if bez_pliku else 3
     return pozycje[potrzebne - 1] if z_haslem and len(pozycje) >= potrzebne else None
 
 
 def _zaslon_haslo_htpasswd(dopasowanie: re.Match[str]) -> str:
-    czesci = re.findall(rf"{WARTOSC_ARGUMENTU}|\s+", dopasowanie.group(2))
+    czesci = re.findall(rf"(?:{_JEDNOSTKA_ARGUMENTU_BEZ_OPERATOROW})+|\s+", dopasowanie.group(2))
     polozenia = [i for i, czesc in enumerate(czesci) if not czesc.isspace()]
     indeks = _indeks_hasla_htpasswd([czesci[i] for i in polozenia])
     if indeks is not None:
         czesci[polozenia[indeks]] = MASKA
     return dopasowanie.group(1) + "".join(czesci)
+
+
+POLECENIE_HTPASSWD = re.compile(rf"(?<![\w.-])(htpasswd\b)((?:{_JEDNOSTKA_ARGUMENTU_BEZ_OPERATOROW}|\s)*)")
 
 
 # Wiersz dziennika to wolny tekst (np. polecenie wypisane przez `set -x`), bez podziału na argumenty, więc sekrety
@@ -119,7 +129,7 @@ WZORCE_SEKRETOW_W_TEKSCIE = (
     (re.compile(rf"(\b(?:{_NAZWY_ARCHIWIZEROW_WZORZEC})\b[^\n]*?\s)-p(?=\S){WARTOSC_ARGUMENTU}"), rf"\1-p{MASKA}"),
     (re.compile(rf"(\bldap[a-z]+\b[^\n]*?\s-w)\s*{WARTOSC_ARGUMENTU}"), rf"\1 {MASKA}"),
     (re.compile(rf"(\bsqlcmd\b[^\n]*?\s-P)\s*{WARTOSC_ARGUMENTU}"), rf"\1 {MASKA}"),
-    (re.compile(r"(?<![\w.-])(htpasswd\b)([^\n]*)"), _zaslon_haslo_htpasswd),
+    (POLECENIE_HTPASSWD, _zaslon_haslo_htpasswd),
     (re.compile(r"(\b[\w.]*(?:password|passwd|passphrase|secret|token)\w*\(\s*)(?:\"[^\"]*\"|'[^']*')", re.IGNORECASE), rf"\1{MASKA}"),
     (re.compile(r"(\b(?:sshpass\s+-p|redis-cli\b[^\n]*?\s-a))\s*\S+"), rf"\1 {MASKA}"),
     (re.compile(r"(\bcurl\b[^\n]*?\s(?:-u|--user|--proxy-user))\s+\S+"), rf"\1 {MASKA}"),
