@@ -314,6 +314,53 @@ class TestZdrowiaDyskow(PodstawaDyskow):
         niesprawdzony = self.cykle(1)[0][2]
         self.assertEqual((niesprawdzony["dostepny"], niesprawdzony["stan"], niesprawdzony["powody"]), (False, None, []))
 
+    def test_udany_odczyt_zastepuje_ocene_z_poprzedniego_odczytu(self) -> None:
+        nazwy = ["/dev/sda", "/dev/sdb"]
+        self.ustaw_dyski(nazwy)
+        self.odczyty["/dev/sdb"] = odczyt_dysku_nvme_probny("/dev/sdb", critical_warning=1)
+        self.cykle(1)
+        self.dyski_bez_odpowiedzi = {"/dev/sdb"}
+        self.assertEqual(self.cykle(1)[0][1]["stan"], "krytyczny")
+        self.dyski_bez_odpowiedzi = set()
+        self.odczyty["/dev/sdb"] = odczyt_dysku_nvme_probny("/dev/sdb")
+        po_odczycie = self.cykle(1)[0][1]
+        self.assertEqual((po_odczycie["dostepny"], po_odczycie["powod"], po_odczycie["stan"], po_odczycie["powody"]), (True, None, "ok", []))
+
+    def test_kolejne_przekroczenia_czasu_zachowuja_ocene_i_nie_dopisuja_informacji_wielokrotnie(self) -> None:
+        nazwy = ["/dev/sda", "/dev/sdb"]
+        self.ustaw_dyski(nazwy)
+        self.odczyty["/dev/sdb"] = odczyt_dysku_nvme_probny("/dev/sdb", critical_warning=1)
+        ocena = self.cykle(1)[0][1]
+        self.dyski_bez_odpowiedzi = {"/dev/sdb"}
+        for dysk in (cykl[1] for cykl in self.cykle(4)):
+            self.assertEqual((dysk["dostepny"], dysk["stan"], dysk["powody"]), (False, "krytyczny", ocena["powody"]))
+            self.assertEqual(dysk["powod"].count("poprzedniego odczytu"), 1)
+
+    def test_odlaczony_dysk_traci_ocene_i_miejsce_w_kolejce(self) -> None:
+        nazwy = ["/dev/sda", "/dev/sdb", "/dev/sdc"]
+        self.ustaw_dyski(nazwy)
+        self.odczyty["/dev/sdc"] = odczyt_dysku_nvme_probny("/dev/sdc", critical_warning=1)
+        self.cykle(1)
+        self.ustaw_dyski(nazwy[:2])
+        self.assertEqual([d["urzadzenie"] for d in self.cykle(1)[0]], nazwy[:2])
+        self.assertEqual(set(self.poprzednia["zdrowie_dyskow"].ostatnie_odczyty), set(nazwy[:2]))
+        self.ustaw_dyski(nazwy)
+        self.dyski_bez_odpowiedzi = {"/dev/sdc"}
+        przywrocony = self.cykle(1)[0][2]
+        self.assertEqual((przywrocony["dostepny"], przywrocony["stan"], przywrocony["powody"]), (False, None, []))
+
+    def test_dodany_dysk_jest_odczytany_przed_dyskami_niedostepnymi(self) -> None:
+        nazwy = ["/dev/sda", "/dev/sdb", "/dev/sdc"]
+        self.ustaw_dyski(nazwy)
+        self.dyski_bez_odpowiedzi = set(nazwy)
+        self.czas_skanowania_s = 1.0
+        self.cykle(2)
+        self.ustaw_dyski([*nazwy, "/dev/sdd"])
+        self.polecenia.clear()
+        self.cykle(1)
+        kolejnosc = [argv[-1] for argv in self.polecenia if argv[1] != "--scan"]
+        self.assertEqual(kolejnosc[0], "/dev/sdd")
+
     def test_dysk_z_werdyktem_niezdany_jest_krytyczny(self) -> None:
         odczyt = odczyt_dysku_nvme_probny()
         odczyt["smart_status"]["passed"] = False
@@ -433,6 +480,7 @@ class TestAlarmowZdrowiaDyskow(PodstawaDyskow):
         bez_oceny = zdrowie_dyskow.dysk_z_odczytu(odczyt_dysku_nvme_probny())
         bez_oceny.update(dostepny=False, stan=None)
         self.assertEqual(self.alarmy(dyski={"dostepne": True, "powod": None, "lista": [bez_oceny]}), [])
+
     def test_dysk_niesprawdzony_z_braku_budzetu_nie_gasi_alarmu_krytycznego(self) -> None:
         nazwy = ["/dev/sda", "/dev/sdb", "/dev/sdc"]
         self.ustaw_dyski(nazwy)
@@ -471,7 +519,6 @@ class TestAlarmowZdrowiaDyskow(PodstawaDyskow):
         self.dyski_bez_odpowiedzi = set()
         sprawdz(self.cykle(1)[0])
         self.assertEqual(len(wyslane), 1)
-
 
     def test_stan_bez_sekcji_zdrowia_dyskow_nie_psuje_alarmow(self) -> None:
         stan = stan_zdrowy()
