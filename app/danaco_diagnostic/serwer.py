@@ -759,11 +759,13 @@ class Obsluga(BaseHTTPRequestHandler):
             cel["sciezka"] = wynik["sciezka_bezwzgledna"]
         if wdrozenie:
             cel["wdrozenie"] = wdrozenie
-        udane = wynik.get("zapisano") is True or (operacja == "wdroz" and wynik.get("ok") is True)
+        if operacja == "testy" and isinstance(wynik.get("nazwy"), list):
+            cel["testy"] = wynik["nazwy"][:MAKS_NAZW_W_DZIENNIKU]
+        udane = wynik.get("zapisano") is True or (operacja in ("wdroz", "testy") and wynik.get("ok") is True)
         if udane and all(w.get("ok") is not False for w in wdrozenie):
             dziennik.akcja("info", akcja="pliki-zapisz", serwer=serwer, cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
         else:
-            powod = status if isinstance(status, str) and status != "zapisano" else "wdrozenie-nieudane"
+            powod = status if isinstance(status, str) and status != "zapisano" else "testy-nieudane" if operacja == "testy" else "wdrozenie-nieudane"
             dziennik.akcja("ostrzezenie", akcja="pliki-zapisz", serwer=serwer, cel=cel, zrodlo=self.zrodlo(), wynik="blad:" + powod, zdarzenie="wykonanie")
         return wynik
 
@@ -793,7 +795,8 @@ class Obsluga(BaseHTTPRequestHandler):
     def _konfiguracja_testy(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("pliki")
         parametry = {"katalog": zadanie.get("katalog"), **({"nazwy": zadanie["nazwy"]} if "nazwy" in zadanie else {})}
-        self._json({"ok": True, **self.usluga.pliki.json(serwer, "konfig-testy", parametry, czas_s=wdrozenie_konfiguracji.LIMIT_TESTOW_S + LIMIT_KONFIGURACJI_S)})
+        czas = wdrozenie_konfiguracji.LIMIT_TESTOW_S + LIMIT_KONFIGURACJI_S
+        self._json({"ok": True, **self._konfiguracja_zmiana("testy", "testy", {"sciezka": parametry["katalog"]}, parametry, serwer, czas)})
 
     def _uprawnienia_odczyt(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("pliki")

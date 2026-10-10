@@ -143,7 +143,12 @@ class TestTrasKonfiguracji(PodstawaSerwera):
         self.zaloguj_sie()
         self.usluga.pliki.json.return_value = {"ok": True, "uruchomienia": []}
         self.wywolaj("testy", {"katalog": "d", "nazwy": ["wykaz"], "obce": 1})
-        self.assertEqual(self.usluga.pliki.json.call_args.args, ("danaco-nexus", "konfig-testy", {"katalog": "d", "nazwy": ["wykaz"]}))
+        self.assertEqual(self.usluga.pliki.json.call_args.args, ("danaco-nexus", "konfig-testy", {"katalog": "d", "nazwy": ["wykaz"]}, None))
+        self.assertIn('"rodzaj":"testy"', self.wpisy_akcji()[-1])
+        self.assertIn("wynik=ok", self.wpisy_akcji()[-1])
+        self.usluga.pliki.json.return_value = {"ok": False, "nazwy": ["wykaz"], "uruchomienia": []}
+        self.wywolaj("testy", {"katalog": "d"})
+        self.assertIn("wynik=blad:testy-nieudane", self.wpisy_akcji()[-1])
 
     def test_operacje_sa_znane_programowi_na_serwerze_i_ponowienia_dotycza_tylko_odczytow(self) -> None:
         self.assertEqual(set(repozytorium_konfiguracji.OPERACJE), {"konfig-" + o for o in (*ODCZYTY, "sprawdz", "zapisz", "cofnij", "wdroz", "testy")})
