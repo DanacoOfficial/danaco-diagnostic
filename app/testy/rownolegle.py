@@ -29,7 +29,7 @@ LIMIT_GRUPY_S = 900
 # Liczba procesów na plik testów przeglądarkowych, dobrana do sumy czasu jego scenariuszy (pliki spoza listy: jeden proces).
 PROCESY_PRZEGLADARKI = {
     "test_strona_przegladarka": 8,
-    "test_asystent_przegladarka": 3,
+    "test_asystent_przegladarka": 4,
     "test_aktualizacja_przegladarka": 3,
 }
 

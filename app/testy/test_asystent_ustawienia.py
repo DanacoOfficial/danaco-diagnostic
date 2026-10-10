@@ -230,6 +230,23 @@ class TestRozmowWUstawieniach(PodstawaUstawien):
         self.assertEqual([p for p in pliki + osierocona if p.exists()], [])
         self.assertTrue(obcy.exists())
 
+    def test_usuniecie_wszystkich_nie_rusza_sesji_rozmowy_zalozonej_w_trakcie(self) -> None:
+        stara = self.zaloz_sesje_cli("11111111-2222-4333-8444-555555555555")
+        nowa_sesja = "66666666-7777-4888-9999-000000000000"
+        nowa = self.zaloz_sesje_cli(nowa_sesja)
+        oryginal = asystent.usun_sesje_cli
+
+        # Między wyczyszczeniem mapy a przeglądem katalogu właściciel zadaje nowe pytanie: rozmowa z sesją `nowa_sesja` jest już w mapie.
+        def usun_i_zadaj_pytanie(konfiguracja, projekt, sesja):
+            if not self.asystent._rozmowy:
+                self.asystent._rozmowy["0123456789abcdef"] = {"sesja": nowa_sesja, "rozpoczeta": True, "zmieniona": 0.0, "wiadomosci": []}
+            return oryginal(konfiguracja, projekt, sesja)
+
+        with mock.patch.object(asystent, "usun_sesje_cli", usun_i_zadaj_pytanie):
+            self.asystent.usun_wszystkie_rozmowy()
+        self.assertEqual([p for p in stara if p.exists()], [])
+        self.assertTrue(all(p.exists() for p in nowa))
+
     def test_dowiazanie_w_katalogu_sesji_nie_prowadzi_usuwania_poza_konfiguracje(self) -> None:
         rozmowa = self.zdarzenia()[0]["rozmowa"]
         sesja = self.asystent.rozmowa(rozmowa)["sesja"]

@@ -835,7 +835,13 @@ class Asystent:
         if katalog_sesji.is_dir() and not katalog_sesji.is_symlink():
             pozostale = {p.name.removesuffix(".jsonl") for p in katalog_sesji.iterdir()} - {sesja for _, sesja in usuniete}
             for sesja in sorted(s for s in pozostale if WZOR_SESJI.match(s)):
-                usun_sesje_cli(katalog_sesji.parent.parent, NAZWA_PROJEKTU_CLI, sesja)
+                # Pytanie zadane już po wyczyszczeniu mapy ma nową rozmowę z nową sesją: jej transkryptu nie wolno usunąć.
+                with self._blokada:
+                    zywe = {stan["sesja"] for stan in self._rozmowy.values()}
+                    if self._aktywny is not None:
+                        break
+                if sesja not in zywe:
+                    usun_sesje_cli(katalog_sesji.parent.parent, NAZWA_PROJEKTU_CLI, sesja)
         return len(usuniete)
 
     def rozpocznij(self, zapytanie: Zapytanie) -> Przebieg:

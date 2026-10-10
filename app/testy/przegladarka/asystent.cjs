@@ -10,6 +10,7 @@ const { przejmij } = require("./kolejka.cjs");
 const p = require("./asystent-pomoce.cjs");
 const glos = require("./asystent-glos.cjs");
 const pasekWierzch = require("./asystent-pasek-wierzch.cjs");
+const ustawienia = require("./asystent-ustawienia.cjs");
 
 const { wynik, licznik, ustaw, pauza, zrzut, zrodloAxe, naruszeniaAxe, otworz, czekajNaOdpowiedz, czekajNaFaze, czekajNaKoniecFazy, ramka, srodek, wierszeKontekstu, liczbaZ, przecinaSie, widocznaForma } = p;
 const { KLUCZ_USTAWIEN, POLE_PASKA, PASEK, PIGULKA, GLOS_PASKA, GLOS_PIGULKI, GLOS_OKNA, STOP_OKNA, DYKTUJ_PASKA, PLUS_PASKA } = p;
@@ -97,7 +98,7 @@ async function scenariuszPaska(przegladarka) {
   const menu = strona.locator("#asystent-pasek [data-asystent-menu]");
   await menu.waitFor({ state: "visible" });
   const pozycje = await menu.locator("button").allInnerTexts();
-  wynik("pasek: menu „+” ma tylko istniejące funkcje: plik, zaznaczenie, nowa rozmowa, panel, zwinięcie, pasek na wierzchu", JSON.stringify(pozycje.map((t) => t.trim())) === JSON.stringify(["Dołącz plik", "Dołącz zaznaczenie z ekranu", "Nowa rozmowa", "Otwórz panel", "Zwiń pasek", "Pasek na wierzchu"]), JSON.stringify(pozycje));
+  wynik("pasek: menu „+” ma tylko istniejące funkcje: plik, zaznaczenie, nowa rozmowa, panel, zwinięcie, pasek na wierzchu, ustawienia", JSON.stringify(pozycje.map((t) => t.trim())) === JSON.stringify(["Dołącz plik", "Dołącz zaznaczenie z ekranu", "Nowa rozmowa", "Otwórz panel", "Zwiń pasek", "Pasek na wierzchu", "Ustawienia asystenta"]), JSON.stringify(pozycje));
   wynik("pasek: menu jest rolą menu z pozycjami menuitem, a fokus trafia na pierwszą pozycję", (await menu.getAttribute("role")) === "menu" && (await menu.locator("button").first().getAttribute("role")) === "menuitem" && await strona.evaluate(() => document.activeElement.textContent.trim() === "Dołącz plik") && (await strona.locator(PLUS_PASKA).getAttribute("aria-expanded")) === "true");
   await strona.keyboard.press("ArrowDown");
   await strona.keyboard.press("ArrowDown");
@@ -957,7 +958,7 @@ async function czekajNaSerwerProbny() {
     const wszystkie = Object.assign({
       scenariuszJednejFormy, scenariuszPaska, scenariuszZalacznikow, scenariuszDyktowania, scenariuszPanelu, scenariuszPaneluStrumien, scenariuszPamieciRozmowy, scenariuszTrybow, scenariuszKontekstu, scenariuszFokusu,
       scenariuszTerminalaIWlasciwosci, scenariuszPrzeciaganiaPaska, scenariuszPolozeniaOkna, scenariuszTelefonu, scenariuszSzerokosci,
-    }, glos.scenariusze, pasekWierzch.scenariusze, { scenariuszBezMowyINiedostepnego, scenariuszSesji, scenariuszRuchuIKolorow, scenariuszDostepnosci });
+    }, glos.scenariusze, pasekWierzch.scenariusze, ustawienia.scenariusze, { scenariuszBezMowyINiedostepnego, scenariuszSesji, scenariuszRuchuIKolorow, scenariuszDostepnosci });
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       const stanBazowy = JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));

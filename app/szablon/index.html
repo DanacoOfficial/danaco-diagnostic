@@ -1398,6 +1398,69 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
   .pasek-wierzch-przycisk[aria-pressed="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
   .pasek-wierzch-linia { background: CanvasText; }
 }
+/* ---------- Ustawienia asystenta: okno z historią, głosem, mikrofonem, instrukcją i modelem, przedrostek „ustawienia-asystenta-” ----------
+   Okno korzysta z ogólnej ramy okien (.okno, .okno-naglowek, .okno-tresc) i przycisków strony; każdy selektor bloku ma jedną regułę, bez zapytań o szerokość. */
+.ustawienia-asystenta-okno { width: min(52rem, calc(100vw - 24px)); }
+.ustawienia-asystenta-zakladki { display: flex; flex: none; gap: 4px; padding: 0 clamp(12px, 4vw, 24px); border-bottom: 1px solid var(--linia); overflow-x: auto; }
+.ustawienia-asystenta-zakladka {
+  appearance: none; margin: 0; padding: 10px 12px 7px; min-height: 44px; border: 0; border-bottom: 3px solid transparent; background: none;
+  color: var(--tekst-2); font: 600 0.875rem/1.3 var(--kroj-tresci); white-space: nowrap; cursor: pointer;
+}
+.ustawienia-asystenta-zakladka:hover { color: var(--tekst-silny); }
+.ustawienia-asystenta-zakladka[aria-selected="true"] { color: var(--tekst-silny); border-bottom: 3px solid var(--niebieski); }
+.ustawienia-asystenta-panel { display: grid; gap: 20px; min-height: 16rem; }
+.ustawienia-asystenta-sekcja { display: grid; gap: 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.ustawienia-asystenta-sekcja > legend { padding: 0; margin: 0 0 12px; font: 600 1rem/1.35 var(--kroj-naglowka); color: var(--naglowek); }
+.ustawienia-asystenta-wstep { margin: 0; color: var(--tekst-2); font-size: 0.875rem; }
+.ustawienia-asystenta-pole { display: grid; gap: 6px; }
+.ustawienia-asystenta-etykieta { font-weight: 600; color: var(--tekst-silny); font-size: 0.9375rem; }
+.ustawienia-asystenta-opis { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; line-height: 1.45; }
+.ustawienia-asystenta-uwaga { margin: 0; padding: 10px 14px; border: 1px solid var(--uwaga-linia); background: var(--uwaga-tlo); color: var(--uwaga); font-size: 0.8125rem; line-height: 1.45; }
+.ustawienia-asystenta-wiersz { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ustawienia-asystenta-liczba {
+  width: 7rem; min-height: 44px; padding: 0 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); font: inherit;
+}
+.ustawienia-asystenta-liczba:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+.ustawienia-asystenta-wybor {
+  width: min(100%, 26rem); min-height: 44px; padding: 0 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); font: inherit;
+}
+.ustawienia-asystenta-wybor:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+.ustawienia-asystenta-suwak { width: min(100%, 22rem); min-height: 44px; accent-color: var(--niebieski); }
+.ustawienia-asystenta-wartosc { min-width: 4.5rem; font-weight: 600; color: var(--tekst-silny); font-variant-numeric: tabular-nums; }
+.ustawienia-asystenta-przelacznik { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.ustawienia-asystenta-przelacznik input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--niebieski); cursor: pointer; }
+.ustawienia-asystenta-przelacznik-teksty { display: grid; gap: 2px; }
+.ustawienia-asystenta-lista { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border: 1px solid var(--linia); border-radius: var(--promien-faktow); }
+/* Wiersz zawija przyciski pod opis, gdy brakuje miejsca (telefon), bez osobnej reguły dla wąskiego ekranu. */
+.ustawienia-asystenta-rozmowa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; border-top: 1px solid var(--linia); }
+.ustawienia-asystenta-rozmowa:first-child { border-top: 0; }
+.ustawienia-asystenta-rozmowa-opis { flex: 1 1 16rem; min-width: 0; }
+.ustawienia-asystenta-rozmowa-tytul { margin: 0; color: var(--tekst-silny); font-weight: 600; overflow-wrap: anywhere; }
+.ustawienia-asystenta-rozmowa-dane { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; }
+.ustawienia-asystenta-przyciski { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.ustawienia-asystenta-potwierdzenie { flex: 1 1 100%; display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--krytyczne-linia); background: var(--krytyczne-tlo); color: var(--tekst-silny); font-size: 0.875rem; }
+.ustawienia-asystenta-potwierdzenie p { margin: 0; }
+.ustawienia-asystenta-podglad { flex: 1 1 100%; display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--info-linia); background: var(--info-tlo); color: var(--tekst-silny); font-size: 0.875rem; }
+.ustawienia-asystenta-znacznik { display: inline-block; margin-left: 6px; padding: 1px 8px; border: 1px solid var(--info-linia); border-radius: var(--promien-pigulki); background: var(--info-tlo); color: var(--info); font-size: 0.75rem; font-weight: 600; }
+.ustawienia-asystenta-tekst {
+  width: 100%; min-height: 18rem; max-height: 60vh; padding: 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia);
+  color: var(--tekst-silny); font: 400 0.8125rem/1.5 var(--kroj-mono); resize: vertical; tab-size: 2;
+}
+.ustawienia-asystenta-tekst:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+.ustawienia-asystenta-tekst[readonly] { background: var(--powierzchnia-2); }
+.ustawienia-asystenta-licznik { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.ustawienia-asystenta-licznik[data-za-duzo] { color: var(--krytyczne); font-weight: 600; }
+.ustawienia-asystenta-bledy { margin: 0; padding: 12px 16px 12px 34px; border: 1px solid var(--krytyczne-linia); background: var(--krytyczne-tlo); color: var(--krytyczne); font-size: 0.875rem; list-style: disc; }
+.ustawienia-asystenta-fakty {
+  display: grid; grid-template-columns: minmax(6rem, max-content) minmax(8rem, 1fr); gap: 8px 20px; margin: 0; padding: 14px 16px; background: var(--powierzchnia-2);
+  border-radius: var(--promien-faktow); font-size: 0.875rem;
+}
+.ustawienia-asystenta-fakty dt { color: var(--tekst-2); }
+.ustawienia-asystenta-fakty dd { margin: 0; font-weight: 600; color: var(--tekst-silny); overflow-wrap: anywhere; }
+.ustawienia-asystenta-stan { min-height: 1.4em; margin: 0 auto 0 0; color: var(--tekst-2); font-size: 0.8125rem; }
+.ustawienia-asystenta-stan[data-rodzaj="ok"] { color: var(--ok); }
+.ustawienia-asystenta-stan[data-rodzaj="blad"] { color: var(--krytyczne); font-weight: 600; }
+.ustawienia-asystenta-pusto { margin: 0; padding: 16px; color: var(--tekst-2); }
 </style>
 </head>
 <body>
@@ -1438,6 +1501,7 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
     <symbol id="i-na-wierzchu" viewBox="0 0 16 16"><rect x="1.8" y="5.4" width="9" height="8.4" rx="1.2"/><rect x="6.4" y="2.2" width="7.8" height="5.6" rx="1"/></symbol>
     <symbol id="i-przypnij" viewBox="0 0 16 16"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="1.2"/><rect x="8.4" y="8.4" width="3.8" height="3.8" rx=".6"/></symbol>
     <symbol id="i-serwer" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="4.2" rx="1"/><rect x="2" y="9.3" width="12" height="4.2" rx="1"/><path d="M4.6 4.6h.01M4.6 11.4h.01"/></symbol>
+    <symbol id="i-ustawienia" viewBox="0 0 16 16"><path d="M2.2 4.6h2.1M7.7 4.6h6.1M2.2 11.4h6.1M11.7 11.4h2.1"/><circle cx="6" cy="4.6" r="1.7"/><circle cx="10" cy="11.4" r="1.7"/></symbol>
   </defs>
 </svg>
 
@@ -1484,6 +1548,7 @@ body.asystent-zmiana-szerokosci { cursor: col-resize; user-select: none; }
 <dialog class="okno" id="okno-edytora" aria-labelledby="okno-edytora-tytul"></dialog>
 <dialog class="okno okno-wlasciwosci" id="okno-wlasciwosci" aria-labelledby="okno-wlasciwosci-tytul"></dialog>
 <dialog class="okno okno-wlasciwosci" id="okno-przywracania" aria-labelledby="okno-przywracania-tytul"></dialog>
+<dialog class="okno ustawienia-asystenta-okno" id="ustawienia-asystenta" aria-labelledby="ustawienia-asystenta-tytul"></dialog>
 <aside class="asystent-panel" id="asystent-panel" aria-labelledby="asystent-tytul" hidden></aside>
 <aside class="asystent-okno" id="asystent-okno" aria-label="Asystent" hidden></aside>
 <input type="file" id="asystent-plik-wejscie" multiple hidden>
@@ -13185,7 +13250,9 @@ function modelNawigacji() {
     adres: adresPomocy(),
     grupy: [{ tytul: null, pozycje: [
       poz("Pomoc", "Jak czytać tę stronę.", adresPomocy(), t.widok === "pomoc"),
-      poz("Profil", "Hasło, e-mail i logowanie.", adresProfilu(), t.widok === "profil")] }],
+      poz("Profil", "Hasło, e-mail i logowanie.", adresProfilu(), t.widok === "profil"),
+      // Okno, nie strona: adres prowadzi do Pomocy tylko przy otwarciu w nowej karcie, a kliknięcie otwiera okno ustawień.
+      ...(asystDostepny() ? [Object.assign(poz("Ustawienia asystenta", "Historia rozmów, głos i instrukcja.", adresPomocy() + "?ustawienia-asystenta", false), { akcja: () => ustawieniaAsystentaOtworz(null, id("przycisk-panelu")) })] : [])] }],
   };
   return TEMATY_NAWIGACJI.map((tm) => Object.assign({ grupy: [], znacznik: null, podpis: null }, tm, model[tm.id], { biezaca: biezacy === tm.id }));
 }
@@ -13200,7 +13267,15 @@ function idPanelu(klucz) {
 function linkPanelu(p) {
   licznikOpisowPanelu += 1;
   const idOpisu = "panel-opis-" + licznikOpisowPanelu;
-  return h("a", { klasa: "panel-link", href: p.adres, "aria-current": p.biezaca ? "page" : null, "aria-describedby": idOpisu },
+  const akcja = p.akcja && ((e) => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    // Bez przejścia do adresu nie ma czego pilnować w edytorze plików (obsługa kliknięć w dokumencie pyta o niezapisane zmiany przy zmianie strony).
+    e.preventDefault();
+    e.stopPropagation();
+    zamknijPanel(false);
+    p.akcja();
+  });
+  return h("a", { klasa: "panel-link", href: p.adres, "aria-current": p.biezaca ? "page" : null, "aria-describedby": idOpisu, "aria-haspopup": p.akcja ? "dialog" : null, onclick: akcja || null },
     h("span", { klasa: "panel-link-gora" }, p.tekst, wezelZnacznika(p.znacznik)),
     h("span", { klasa: "panel-link-opis", id: idOpisu, "aria-hidden": "true" }, p.opis));
 }
@@ -14587,7 +14662,8 @@ const ASYST_WASKI_EKRAN = "(max-width: 640px)";
 const ASYST_TRASA_SERWERA = /^#?\/serwer\/([a-z][a-z0-9-]{1,40})(?:\/|$)/;
 const ASYST_LIMITY = { tekstEkranu: 14000, zaznaczenie: 1000, okno: 3000, pytanie: 4000, cialoB: 58000 };
 const ASYST_SZEROKOSC = { min: 320, max: 720, domyslna: 400 };
-/* Rozmowa głosowa jak w Nexusie (VoiceMode.tsx): ramka 40 ms, początek mowy po 200 ms, koniec po 700 ms ciszy, przerywanie głosem po 180 ms, wypełniacz po 4,5 s. */
+/* Rozmowa głosowa jak w Nexusie (VoiceMode.tsx): ramka 40 ms, początek mowy po 200 ms, przerywanie głosem po 180 ms, wypełniacz po 4,5 s. Koniec wypowiedzi
+   domyślnie po 1,4 s ciszy (0,7 s urywało zdania); próg mowy i czas ciszy zmienia okno ustawień asystenta (ustawieniaAsystentaMikrofon). */
 const ASYST_GLOS = {
   klatkaMs: 40, startMowyMs: 200, koniecCiszyMs: 1400, minMowyMs: 350, maksNagraniaMs: 60000, restartBezMowyMs: 20000,
   przerwanieMs: 180, wypelniaczPoMs: 4500, progPoczatkowy: 0.01, maksProg: 0.02, podpowiedzMikrofonuMs: 5000, maksOczekiwaniaMs: 900000, maksZnakowZadania: 1000, wyprzedzenie: 2, minProg: 0.018, minProgPrzerwania: 0.05, bitrate: 24000, ruchPx: 6,
@@ -14656,7 +14732,7 @@ const ASYST = {
   ostatnieDrukowanePytanie: null,
   zalaczniki: [],
   menuPole: null,
-  glos: { faza: null, aktywna: false, wyciszony: false, startZAdresu: false, czekaNaGest: false, strumien: null, kontekst: null, analizator: null, pomiar: null, nagrywarka: null, kawalki: [], zegar: 0, prog: 0.01, odTa: 0, ostatniGlos: 0, poczatekMowy: 0, startNagrania: 0, rozpoznawanie: null },
+  glos: { faza: null, aktywna: false, wyciszony: false, startZAdresu: false, czekaNaGest: false, strumien: null, kontekst: null, analizator: null, pomiar: null, nagrywarka: null, kawalki: [], zegar: 0, prog: 0.01, odTa: 0, ostatniGlos: 0, poczatekMowy: 0, startNagrania: 0, rozpoznawanie: null, ciszaOd: 0 },
   mowca: null,
   dyktowanie: { stan: "bezczynne", strumien: null, nagrywarka: null, kawalki: [], pole: null, kontroler: null },
   audio: null,
@@ -14863,6 +14939,7 @@ function asystWiadomoscZHistorii(d) {
 /* Identyfikator obowiązuje od razu (pytanie wysłane w trakcie pobierania kontynuuje rozmowę); nieznany albo zapomniany po cichu zaczyna nową. */
 async function asystPrzywrocRozmowe() {
   ASYST.przywrocona = true;
+  if (!ustawieniaAsystentaWartosc("pamietaj_rozmowy")) return;
   const rozmowa = asystZapamietanaRozmowa();
   if (!rozmowa || ASYST.rozmowa || ASYST.wiadomosci.length) return;
   ASYST.rozmowa = rozmowa;
@@ -15177,7 +15254,10 @@ async function asystWyslij(pytanie, opcje) {
   asystRysujZalaczniki();
   asystRysujRozmowe();
   if (o.glos) { asystNowaMowca(); asystUstawFazeGlosu("mysli"); }
-  else oglos("Asystent myśli nad odpowiedzią.");
+  else {
+    oglos("Asystent myśli nad odpowiedzią.");
+    if (ustawieniaAsystentaCzytajTekst()) asystNowaMowca(true);
+  }
   asystRysujSterowanie();
   let zakonczone = false;
   try {
@@ -15210,9 +15290,17 @@ async function asystWyslij(pytanie, opcje) {
     asystAktualizujOdpowiedz(odpowiedz);
     asystRysujSterowanie();
     if (zakonczone && !o.glos) oglos("Asystent odpowiedział.");
+    if (!o.glos) asystKoniecCzytaniaTekstu(zakonczone);
   }
   if (o.glos) await asystKoniecOdpowiedziGlosowej(zakonczone);
   return zakonczone;
+}
+/* Po odpowiedzi na pytanie pisane czytanie trwa do końca tekstu; przerwana odpowiedź przerywa też czytanie. */
+function asystKoniecCzytaniaTekstu(zakonczone) {
+  const m = ASYST.mowca;
+  if (!m || !m.tekstowa) return;
+  if (!zakonczone) { asystPrzerwijMowe(); return; }
+  m.gotowa.then(() => { if (ASYST.mowca === m) ASYST.mowca = null; });
 }
 async function asystZatrzymajOdpowiedz() {
   if (!ASYST.trwa) return;
@@ -15448,7 +15536,7 @@ function asystOdblokujAudio() {
 }
 async function asystPobierzMowe(tekst, sygnal) {
   const glos = asystWybranyGlos();
-  const odp = await asystZadanie("/api/asystent/mowa", glos ? { tekst, glos } : { tekst }, { sygnal });
+  const odp = await asystZadanie("/api/asystent/mowa", Object.assign({ tekst, tempo: ustawieniaAsystentaWartosc("tempo") }, glos ? { glos } : {}), { sygnal });
   if (!odp.ok) throw new Error("synteza");
   return odp.blob();
 }
@@ -15542,9 +15630,10 @@ function asystWezZdania(tekst, od, koniec) {
 
 /* --- czytanie odpowiedzi na żywo: zdania z kolejki, synteza z wyprzedzeniem dwóch zdań, krok pracy asystenta jako krótki komunikat --- */
 
-function asystNowaMowca() {
+/* tekstowa: czytanie odpowiedzi na pytanie pisane (ustawienie właściciela) — bez faz rozmowy głosowej w oknie i na pasku. */
+function asystNowaMowca(tekstowa) {
   asystPrzerwijMowe();
-  const m = { kontroler: new AbortController(), bufor: "", kursor: 0, kolejka: [], wLocie: [], gra: false, koniecTekstu: false, wypowiedziano: false, wypelniacz: false, bladPokazany: false, start: performance.now(), znakiTury: 0 };
+  const m = { tekstowa: !!tekstowa, kontroler: new AbortController(), bufor: "", kursor: 0, kolejka: [], wLocie: [], gra: false, koniecTekstu: false, wypowiedziano: false, wypelniacz: false, bladPokazany: false, start: performance.now(), znakiTury: 0 };
   m.gotowa = new Promise((rozwiaz) => { m.zakoncz = rozwiaz; });
   ASYST.mowca = m;
   return m;
@@ -15614,7 +15703,7 @@ async function asystMowcaGraj() {
       if (sygnal.aborted) return;
       if (wpis) {
         pasekWierzchUstawZdanie(wpis.zdanie);
-        asystUstawFazeGlosu("mowi");
+        if (!m.tekstowa) asystUstawFazeGlosu("mowi");
         await asystOdtworz(wpis.dane, sygnal);
       }
     }
@@ -15627,7 +15716,7 @@ async function asystMowcaGraj() {
   if (sygnal.aborted) return;
   if (m.koniecTekstu && !m.kolejka.length && !m.wLocie.length) m.zakoncz();
   else if (m.kolejka.length) asystMowcaGraj();
-  else if (ASYST.trwa) asystUstawFazeGlosu("mysli");
+  else if (ASYST.trwa && !m.tekstowa) asystUstawFazeGlosu("mysli");
 }
 function asystPrzerwijMowe() {
   const m = ASYST.mowca;
@@ -15653,7 +15742,7 @@ async function asystOtworzMikrofon() {
   if (g.strumien) return true;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { powiadom(asystBladMikrofonu(null), "blad"); return false; }
   try {
-    g.strumien = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    g.strumien = await navigator.mediaDevices.getUserMedia({ audio: ustawieniaAsystentaAudio({ echoCancellation: true, noiseSuppression: true, autoGainControl: true }) });
   } catch (blad) {
     powiadom(asystBladMikrofonu(blad), "blad");
     return false;
@@ -15821,8 +15910,10 @@ function asystKlatkaGlosu(poziom) {
   if (rms === null || !g.analizator) return;
   const teraz = performance.now();
   const faza = g.faza;
-  const progStartu = Math.max(ASYST_GLOS.minProg, g.prog * 3);
+  const mikrofon = ustawieniaAsystentaMikrofon();
+  const progStartu = Math.max(mikrofon.prog, g.prog * 3);
   asystPodpowiedzMikrofonu(faza, rms, progStartu, teraz);
+  if (asystKoniecPoCiszy(faza, teraz)) return;
   if (faza === "slucha" || faza === "slyszy") {
     if (faza === "slucha" && rms < progStartu) g.prog = Math.min(ASYST_GLOS.maksProg, g.prog * 0.97 + rms * 0.03);
     if (rms > progStartu) {
@@ -15835,7 +15926,7 @@ function asystKlatkaGlosu(poziom) {
     if (faza === "slyszy") {
       const cisza = teraz - g.ostatniGlos;
       const dlugosc = teraz - g.poczatekMowy;
-      if ((cisza > ASYST_GLOS.koniecCiszyMs && dlugosc > ASYST_GLOS.minMowyMs) || dlugosc > ASYST_GLOS.maksNagraniaMs) asystZakonczNagranie();
+      if ((cisza > mikrofon.ciszaMs && dlugosc > ASYST_GLOS.minMowyMs) || dlugosc > ASYST_GLOS.maksNagraniaMs) asystZakonczNagranie();
     } else if (teraz - g.startNagrania > ASYST_GLOS.restartBezMowyMs) {
       // Rozmowa głosowa trwa, dopóki właściciel jej nie zakończy; cisza tylko odświeża nagranie, żeby nie rosło bez końca.
       asystRestartNagrania();
@@ -15850,8 +15941,21 @@ function asystKlatkaGlosu(poziom) {
     }
   } else if (faza === "mysli") {
     const m = ASYST.mowca;
-    if (m && !m.wypelniacz && !m.wypowiedziano && teraz - m.start > ASYST_GLOS.wypelniaczPoMs) { m.wypelniacz = true; asystMowcaDodaj([ASYST_WYPELNIACZ]); }
+    if (m && !m.wypelniacz && !m.wypowiedziano && teraz - m.start > ASYST_GLOS.wypelniaczPoMs && ustawieniaAsystentaWartosc("wypelniacz")) { m.wypelniacz = true; asystMowcaDodaj([ASYST_WYPELNIACZ]); }
   }
+}
+/* Rozmowa kończy się sama po N minutach słuchania bez mowy (ustawienie właściciela; 0 = do ręcznego zakończenia). Czas odpowiedzi i czytania się nie liczy. */
+function asystKoniecPoCiszy(faza, teraz) {
+  const g = ASYST.glos;
+  if (faza !== "slucha") { g.ciszaOd = 0; return false; }
+  if (!g.ciszaOd) g.ciszaOd = teraz;
+  const minuty = ustawieniaAsystentaWartosc("koniec_po_ciszy_min");
+  if (!(minuty > 0) || teraz - g.ciszaOd < minuty * 60000) return false;
+  asystZakonczRozmoweGlosowa();
+  const tekst = "Rozmowa głosowa zakończona po " + ilosc(minuty, "minucie", "minutach", "minutach") + " ciszy.";
+  powiadom(tekst, "info");
+  oglos(tekst);
+  return true;
 }
 /* Gdy po kilku sekundach słuchania mowa nie przekroczyła progu, stan pokazuje nazwę mikrofonu i najwyższy poziom dźwięku:
    bez tego nie widać, czy przeglądarka wzięła niewłaściwe urządzenie (np. „Miks stereo”), czy mikrofon jest za cichy. */
@@ -15960,11 +16064,13 @@ function asystSkrotyKlawiatury(e) {
     return;
   }
   const g = ASYST.glos;
-  if (e.key !== "Escape" || e.ctrlKey || e.altKey || e.shiftKey || !g.aktywna || g.faza !== "mowi") return;
+  const czytaTekst = !!(ASYST.mowca && ASYST.mowca.tekstowa);
+  if (e.key !== "Escape" || e.ctrlKey || e.altKey || e.shiftKey || !((g.aktywna && g.faza === "mowi") || czytaTekst)) return;
   if (ASYST.menuPole || document.querySelector("dialog[open]") || cel.closest(ASYST_BEZ_ESC)) return;
   e.preventDefault();
   e.stopPropagation();
-  asystPrzerwijCzytanie();
+  // Czytanie odpowiedzi na pytanie pisane: Esc przerywa samo czytanie, odpowiedź na ekranie płynie dalej.
+  if (czytaTekst) asystPrzerwijMowe(); else asystPrzerwijCzytanie();
 }
 /* Przerwanie czytania odpowiedzi (Esc, przycisk paska na wierzchu, pauza w systemowych kontrolkach multimediów): rozmowa trwa i mikrofon słucha dalej. */
 function asystPrzerwijCzytanie() {
@@ -16021,7 +16127,7 @@ function asystSesjaMediow(aktywna) {
     pause: asystPrzerwijCzytanie,
     stop: asystPrzerwijCzytanie,
     // Chrome i Edge wołają to działanie przy przejściu na inną kartę, gdy strona używa mikrofonu; okno można wtedy otworzyć bez kliknięcia.
-    enterpictureinpicture: pasekWierzchDostepny() ? () => pasekWierzchOtworz(true) : null,
+    enterpictureinpicture: pasekWierzchDostepny() && ustawieniaAsystentaWartosc("pasek_na_wierzchu_automatycznie") ? () => pasekWierzchOtworz(true) : null,
   };
   for (const dzialanie of ASYST_SESJA_MEDIOW.dzialania) {
     try { sesja.setActionHandler(dzialanie, obsluga[dzialanie] || null); } catch (_) { /* przeglądarka nie zna tego działania */ }
@@ -16232,6 +16338,774 @@ function pasekWierzchUruchom() {
   pasekWierzchOdswiez();
 }
 
+/* ---------- Ustawienia asystenta: okno z historią i pamięcią, głosem, mikrofonem, instrukcją systemową i podglądem modelu ---------- */
+/* Historia, głos i instrukcja leżą na serwerze i obowiązują od następnego pytania; mikrofon dotyczy urządzenia, więc zostaje w tej przeglądarce.
+   Etap 16: blok przechodzi do modułu „ustawienia-asystenta”; punkty styku opisuje dokumentacja/rozbudowa.md (okno ustawień asystenta). */
+
+const USTAWIENIA_ASYSTENTA_DOMYSLNE = {
+  pamietaj_rozmowy: true, retencja_dni: 30, maks_rozmow: 8, pamiec_modelu_dni: 30, glos: "", tempo: 1, czytaj_odpowiedzi: false, wypelniacz: true,
+  koniec_po_ciszy_min: 0, pasek_na_wierzchu_automatycznie: true,
+};
+const USTAWIENIA_ASYSTENTA_NAZWY = {
+  pamietaj_rozmowy: "powrót do ostatniej rozmowy", retencja_dni: "czas przechowywania rozmów", maks_rozmow: "liczba zapamiętanych rozmów", pamiec_modelu_dni: "czas pamięci modelu",
+  glos: "domyślny głos", tempo: "tempo mowy", czytaj_odpowiedzi: "czytanie odpowiedzi na pytania pisane", wypelniacz: "wypełniacz „Odpowiem za moment.”",
+  koniec_po_ciszy_min: "koniec rozmowy głosowej", pasek_na_wierzchu_automatycznie: "samoczynny pasek na wierzchu",
+};
+const USTAWIENIA_ASYSTENTA_ZAKLADKI = [["historia", "Historia i pamięć"], ["glos", "Głos"], ["mikrofon", "Mikrofon"], ["instrukcja", "Instrukcja"], ["model", "Model"]];
+const USTAWIENIA_ASYSTENTA_WYSILEK = { low: "niski", medium: "średni", high: "wysoki", xhigh: "bardzo wysoki", max: "najwyższy" };
+const USTAWIENIA_ASYSTENTA_BRAK_POLACZENIA = "Brak połączenia z usługą diagnostyki. Sprawdź połączenie i spróbuj ponownie.";
+const USTAWIENIA_ASYSTENTA_PROBKA = "Tak będę czytać odpowiedzi asystenta.";
+const USTAWIENIA_ASYSTENTA_KLUCZ_MIKROFONU = "danaco-diagnostic-asystent-mikrofon";
+/* Czułość 1–5 to próg poziomu mowy: 3 odpowiada dotychczasowemu progowi ASYST_GLOS.minProg; wyższa czułość słyszy cichszą mowę, ale też hałas. */
+const USTAWIENIA_ASYSTENTA_PROGI_MOWY = [0.034, 0.025, ASYST_GLOS.minProg, 0.013, 0.009];
+const USTAWIENIA_ASYSTENTA_NAZWY_CZULOSCI = ["bardzo niska", "niska", "średnia", "wysoka", "bardzo wysoka"];
+const USTAWIENIA_ASYSTENTA_MIKROFON = { czulosc: 3, ciszaMs: ASYST_GLOS.koniecCiszyMs, ciszaMinMs: 600, ciszaMaksMs: 3000, urzadzenie: "" };
+const USTAWIENIA_ASYSTENTA = {
+  zakladka: "historia", zrodlo: null, laduje: false, blad: null, dane: null, rozmowy: null, bladRozmow: null, instrukcja: null, bladInstrukcji: null, szkic: null,
+  bledyInstrukcji: [], konfliktInstrukcji: false, podglad: null, potwierdzenie: null, praca: null, komunikat: null, urzadzenia: null, mikrofon: null, odsluch: null, ostatniaCisza: 10,
+};
+const oknoUstawienAsystenta = id("ustawienia-asystenta");
+
+/* --- odczyty dla bloku asystenta --- */
+
+function ustawieniaAsystentaWartosc(nazwa) {
+  const u = ASYST.stan && ASYST.stan.ustawienia;
+  return u && Object.prototype.hasOwnProperty.call(u, nazwa) ? u[nazwa] : USTAWIENIA_ASYSTENTA_DOMYSLNE[nazwa];
+}
+function ustawieniaAsystentaCzytajTekst() {
+  return !!(ustawieniaAsystentaWartosc("czytaj_odpowiedzi") && ASYST.stan && ASYST.stan.mowa && ASYST.stan.mowa.synteza && !ASYST.glos.aktywna);
+}
+/* Ustawienia mikrofonu z tej przeglądarki; wynik jest trzymany w pamięci, bo pętla wykrywania mowy pyta o próg co 40 ms. */
+function ustawieniaAsystentaMikrofon() {
+  if (!USTAWIENIA_ASYSTENTA.mikrofon) {
+    const d = USTAWIENIA_ASYSTENTA_MIKROFON;
+    let z = null;
+    try { z = JSON.parse(window.localStorage.getItem(USTAWIENIA_ASYSTENTA_KLUCZ_MIKROFONU) || "null"); } catch (_) { z = null; }
+    if (!z || typeof z !== "object") z = {};
+    const czulosc = Number.isInteger(z.czulosc) && z.czulosc >= 1 && z.czulosc <= 5 ? z.czulosc : d.czulosc;
+    const ciszaMs = Number.isFinite(z.ciszaMs) ? zakres(Math.round(z.ciszaMs / 100) * 100, d.ciszaMinMs, d.ciszaMaksMs) : d.ciszaMs;
+    const urzadzenie = typeof z.urzadzenie === "string" && z.urzadzenie.length <= 200 ? z.urzadzenie : d.urzadzenie;
+    USTAWIENIA_ASYSTENTA.mikrofon = { czulosc, ciszaMs, urzadzenie, prog: USTAWIENIA_ASYSTENTA_PROGI_MOWY[czulosc - 1] };
+  }
+  return USTAWIENIA_ASYSTENTA.mikrofon;
+}
+function ustawieniaAsystentaAudio(podstawa) {
+  const urzadzenie = ustawieniaAsystentaMikrofon().urzadzenie;
+  return urzadzenie ? Object.assign({}, podstawa, { deviceId: { ideal: urzadzenie } }) : podstawa;
+}
+
+/* --- otwieranie, zamykanie i komunikacja z usługą --- */
+
+/* zrodlo: element, na który wraca fokus po zamknięciu (pozycja menu albo panelu znika razem z nim, więc wołający podaje przycisk, który zostaje). */
+function ustawieniaAsystentaOtworz(zakladka, zrodlo) {
+  if (!app.sesja) return;
+  const u = USTAWIENIA_ASYSTENTA;
+  if (!oknoUstawienAsystenta.open) u.zrodlo = zrodlo || document.activeElement;
+  if (zakladka) u.zakladka = zakladka;
+  u.potwierdzenie = null;
+  u.komunikat = null;
+  ustawieniaAsystentaRysuj();
+  if (!oknoUstawienAsystenta.open) oknoUstawienAsystenta.showModal();
+  const karta = oknoUstawienAsystenta.querySelector('[role="tab"][aria-selected="true"]');
+  if (karta) karta.focus();
+  ustawieniaAsystentaWczytaj();
+}
+function ustawieniaAsystentaZamknij() {
+  if (oknoUstawienAsystenta.open) oknoUstawienAsystenta.close();
+}
+function ustawieniaAsystentaWczytaj() {
+  const u = USTAWIENIA_ASYSTENTA;
+  Promise.resolve(asystWczytajGlosy()).then(ustawieniaAsystentaRysuj);
+  ustawieniaAsystentaWczytajUrzadzenia();
+  ustawieniaAsystentaPobierzWidok();
+  ustawieniaAsystentaPobierzRozmowy();
+  if (u.szkic === null) ustawieniaAsystentaPobierzInstrukcje();
+}
+async function ustawieniaAsystentaPobierz(sciezka) {
+  try {
+    const odp = await asystZadanie(sciezka, undefined, { metoda: "GET" });
+    return await ustawieniaAsystentaOdpowiedz(odp);
+  } catch (_) {
+    return { blad: USTAWIENIA_ASYSTENTA_BRAK_POLACZENIA };
+  }
+}
+async function ustawieniaAsystentaWyslij(sciezka, cialo) {
+  try {
+    return await ustawieniaAsystentaOdpowiedz(await asystZadanie(sciezka, cialo));
+  } catch (_) {
+    return { blad: USTAWIENIA_ASYSTENTA_BRAK_POLACZENIA };
+  }
+}
+async function ustawieniaAsystentaOdpowiedz(odp) {
+  let dane = null;
+  try { dane = await odp.json(); } catch (_) { dane = null; }
+  if (odp.ok && dane && dane.ok === true) return { dane };
+  const kod = dane && dane.kod;
+  return { kod, bledy: dane && Array.isArray(dane.bledy) ? dane.bledy : null, blad: (dane && dane.komunikat) || KOMUNIKATY_BLEDOW[kod] || "Usługa nie wykonała zmiany. Spróbuj ponownie." };
+}
+async function ustawieniaAsystentaPobierzWidok() {
+  const u = USTAWIENIA_ASYSTENTA;
+  u.laduje = true;
+  u.blad = null;
+  ustawieniaAsystentaRysuj();
+  const w = await ustawieniaAsystentaPobierz("/api/asystent/ustawienia");
+  u.laduje = false;
+  if (w.dane) {
+    u.dane = w.dane;
+    if (ASYST.stan) ASYST.stan.ustawienia = w.dane.ustawienia;
+    if (w.dane.ustawienia.koniec_po_ciszy_min > 0) u.ostatniaCisza = w.dane.ustawienia.koniec_po_ciszy_min;
+  } else {
+    u.blad = w.blad;
+  }
+  ustawieniaAsystentaRysuj();
+}
+async function ustawieniaAsystentaPobierzRozmowy() {
+  const u = USTAWIENIA_ASYSTENTA;
+  u.bladRozmow = null;
+  const w = await ustawieniaAsystentaPobierz("/api/asystent/rozmowy");
+  if (w.dane) u.rozmowy = tablica(w.dane.rozmowy);
+  else u.bladRozmow = w.blad;
+  ustawieniaAsystentaRysuj();
+}
+/* Po wczytaniu pole edycji dostaje treść z serwera także wtedy, gdy już istnieje (uzgadnianie drzewa nie zmienia wartości pól). */
+async function ustawieniaAsystentaPobierzInstrukcje() {
+  const u = USTAWIENIA_ASYSTENTA;
+  u.bladInstrukcji = null;
+  const w = await ustawieniaAsystentaPobierz("/api/asystent/instrukcja");
+  if (w.dane) ustawieniaAsystentaNowaInstrukcja(w.dane);
+  else u.bladInstrukcji = w.blad;
+  ustawieniaAsystentaRysuj();
+}
+function ustawieniaAsystentaNowaInstrukcja(dane) {
+  const u = USTAWIENIA_ASYSTENTA;
+  u.instrukcja = dane;
+  u.szkic = null;
+  u.bledyInstrukcji = [];
+  u.konfliktInstrukcji = false;
+  const pole = ustawieniaAsystentaPole("instrukcja");
+  if (pole) pole.value = dane.tekst;
+}
+async function ustawieniaAsystentaWczytajUrzadzenia() {
+  const u = USTAWIENIA_ASYSTENTA;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) { u.urzadzenia = false; ustawieniaAsystentaRysuj(); return; }
+  try {
+    const lista = await navigator.mediaDevices.enumerateDevices();
+    // Bez zgody na mikrofon przeglądarka podaje urządzenia bez identyfikatorów i nazw; „default” i „communications” to aliasy urządzeń z listy.
+    u.urzadzenia = lista.filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications")
+      .map((d, i) => ({ id: d.deviceId, nazwa: d.label || "Mikrofon " + (i + 1) }));
+  } catch (_) {
+    u.urzadzenia = false;
+  }
+  ustawieniaAsystentaRysuj();
+}
+function ustawieniaAsystentaPole(nazwa) {
+  return oknoUstawienAsystenta.querySelector('[data-klucz="ua|pole|' + nazwa + '"]');
+}
+function ustawieniaAsystentaKomunikat(tekst, rodzaj) {
+  USTAWIENIA_ASYSTENTA.komunikat = tekst ? { tekst, rodzaj } : null;
+}
+
+/* --- zapis ustawień właściciela (każda zmiana od razu, tylko zmienione pole) --- */
+
+async function ustawieniaAsystentaZapisz(zmiany) {
+  const u = USTAWIENIA_ASYSTENTA;
+  const opis = Object.keys(zmiany).map((n) => USTAWIENIA_ASYSTENTA_NAZWY[n] || n).join(", ");
+  // Okno od razu pokazuje nową wartość (przełącznik nie przeskakuje w czasie zapisu); odmowa przywraca zapisaną.
+  const poprzednie = u.dane ? u.dane.ustawienia : null;
+  if (u.dane) u.dane.ustawienia = Object.assign({}, poprzednie, zmiany);
+  ustawieniaAsystentaKomunikat("Zapisuję: " + opis + "…", "info");
+  ustawieniaAsystentaRysuj();
+  const w = await ustawieniaAsystentaWyslij("/api/asystent/ustawienia", { ustawienia: zmiany });
+  if (w.dane) {
+    if (u.dane) u.dane.ustawienia = w.dane.ustawienia;
+    if (ASYST.stan) ASYST.stan.ustawienia = w.dane.ustawienia;
+    ustawieniaAsystentaKomunikat("Zapisano: " + opis + ". Obowiązuje od następnego pytania.", "ok");
+    if ("retencja_dni" in zmiany || "maks_rozmow" in zmiany) ustawieniaAsystentaPobierzRozmowy();
+  } else {
+    if (u.dane) u.dane.ustawienia = poprzednie;
+    ustawieniaAsystentaKomunikat(w.blad, "blad");
+  }
+  ustawieniaAsystentaPrzywrocPola(Object.keys(zmiany));
+  ustawieniaAsystentaRysuj();
+  oglos(u.komunikat.tekst);
+}
+/* Pola z listy pokazują wartości zapisane na serwerze (po odmowie wracają do nich); uzgadnianie drzewa nie nadpisuje wartości pól samo.
+   Pozostałych pól nie rusza: właściciel może je właśnie edytować. */
+function ustawieniaAsystentaPrzywrocPola(nazwy) {
+  const u = USTAWIENIA_ASYSTENTA;
+  if (!u.dane) return;
+  const w = u.dane.ustawienia;
+  for (const nazwa of nazwy) {
+    const pole = ustawieniaAsystentaPole(nazwa);
+    // Głos zostaje wybrany w tej przeglądarce także po odmowie usługi (asystZapamietajGlos), więc lista go nie cofa.
+    if (!pole || nazwa === "koniec_po_ciszy_min" || nazwa === "glos") continue;
+    if (pole.type === "checkbox") pole.checked = !!w[nazwa];
+    else pole.value = String(w[nazwa]);
+  }
+  const reczny = ustawieniaAsystentaPole("koniec-reczny");
+  if (reczny && nazwy.includes("koniec_po_ciszy_min")) {
+    reczny.checked = w.koniec_po_ciszy_min === 0;
+    ustawieniaAsystentaPole("koniec-cisza").checked = w.koniec_po_ciszy_min > 0;
+    const minuty = ustawieniaAsystentaPole("koniec_po_ciszy_min");
+    if (minuty) minuty.value = String(w.koniec_po_ciszy_min || u.ostatniaCisza);
+  }
+}
+function ustawieniaAsystentaZakres(nazwa) {
+  const z = USTAWIENIA_ASYSTENTA.dane && USTAWIENIA_ASYSTENTA.dane.zakresy && USTAWIENIA_ASYSTENTA.dane.zakresy[nazwa];
+  return z ? [z.min, z.max] : [1, 365];
+}
+function ustawieniaAsystentaZmienLiczbe(nazwa, pole) {
+  const [od, doo] = ustawieniaAsystentaZakres(nazwa);
+  const minimum = Math.max(1, od);
+  const n = Number(pole.value);
+  if (pole.value.trim() === "" || !Number.isInteger(n) || n < minimum || n > doo) {
+    ustawieniaAsystentaKomunikat(pierwszaWielka(USTAWIENIA_ASYSTENTA_NAZWY[nazwa]) + ": podaj liczbę całkowitą od " + minimum + " do " + doo + ".", "blad");
+    ustawieniaAsystentaPrzywrocPola([nazwa]);
+    ustawieniaAsystentaRysuj();
+    oglos(USTAWIENIA_ASYSTENTA.komunikat.tekst);
+    return;
+  }
+  if (nazwa === "koniec_po_ciszy_min") USTAWIENIA_ASYSTENTA.ostatniaCisza = n;
+  ustawieniaAsystentaZapisz({ [nazwa]: n });
+}
+function ustawieniaAsystentaTempoTekst(tempo) {
+  return Number(tempo).toFixed(2).replace(".", ",") + "×";
+}
+function ustawieniaAsystentaZmienGlos(glos) {
+  asystZapamietajGlos(glos);
+  if (ASYST.glosy) ASYST.glosy.domyslny = glos;
+  asystRysujWyborGlosu();
+  ustawieniaAsystentaZapisz({ glos });
+}
+/* Próbka czytana wybranym głosem i tempem z suwaka (także przed zapisem), w osobnym elemencie audio, żeby nie przerwać rozmowy. */
+async function ustawieniaAsystentaOdsluchaj() {
+  const u = USTAWIENIA_ASYSTENTA;
+  const suwak = ustawieniaAsystentaPole("tempo");
+  const tempo = suwak ? Number(suwak.value) : ustawieniaAsystentaWartosc("tempo");
+  const glos = asystWybranyGlos();
+  ustawieniaAsystentaZatrzymajOdsluch();
+  ustawieniaAsystentaKomunikat("Pobieram próbkę głosu…", "info");
+  ustawieniaAsystentaRysuj();
+  try {
+    const odp = await asystZadanie("/api/asystent/mowa", Object.assign({ tekst: USTAWIENIA_ASYSTENTA_PROBKA, tempo }, glos ? { glos } : {}));
+    if (!odp.ok) throw new Error((await ustawieniaAsystentaOdpowiedz(odp)).blad);
+    const adres = URL.createObjectURL(await odp.blob());
+    const audio = new Audio(adres);
+    u.odsluch = { audio, adres };
+    audio.onended = ustawieniaAsystentaZatrzymajOdsluch;
+    await audio.play();
+    ustawieniaAsystentaKomunikat("Odtwarzam próbkę: tempo " + ustawieniaAsystentaTempoTekst(tempo) + ".", "ok");
+  } catch (blad) {
+    ustawieniaAsystentaZatrzymajOdsluch();
+    ustawieniaAsystentaKomunikat("Nie udało się odtworzyć próbki. " + (blad && blad.message && blad.message !== "synteza" ? blad.message : "Spróbuj ponownie."), "blad");
+  }
+  ustawieniaAsystentaRysuj();
+}
+function ustawieniaAsystentaZatrzymajOdsluch() {
+  const o = USTAWIENIA_ASYSTENTA.odsluch;
+  USTAWIENIA_ASYSTENTA.odsluch = null;
+  if (!o) return;
+  o.audio.pause();
+  URL.revokeObjectURL(o.adres);
+}
+
+/* --- rozmowy: otwarcie, usunięcie pojedynczej i wszystkich --- */
+
+async function ustawieniaAsystentaOtworzRozmowe(identyfikator) {
+  if (ASYST.trwa) {
+    ustawieniaAsystentaKomunikat("Asystent odpowiada teraz na pytanie. Poczekaj, aż skończy, i otwórz rozmowę ponownie.", "blad");
+    ustawieniaAsystentaRysuj();
+    return;
+  }
+  const w = await ustawieniaAsystentaPobierz("/api/asystent/rozmowa?id=" + encodeURIComponent(identyfikator));
+  if (!w.dane || w.dane.rozmowa !== identyfikator) {
+    ustawieniaAsystentaKomunikat(w.blad || "Tej rozmowy już nie ma na serwerze. Lista rozmów została odświeżona.", "blad");
+    ustawieniaAsystentaPobierzRozmowy();
+    return;
+  }
+  if (ASYST.glos.aktywna) asystZakonczRozmoweGlosowa();
+  asystPrzerwijMowe();
+  asystZapamietajRozmowe(identyfikator);
+  ASYST.przywrocona = true;
+  ASYST.wiadomosci = tablica(w.dane.wiadomosci).map(asystWiadomoscZHistorii);
+  ASYST.zalaczniki = [];
+  asystRysujZalaczniki();
+  asystRysujRozmowe();
+  ustawieniaAsystentaZamknij();
+  asystZmienWidok("panel", true);
+  oglos("Otwarto rozmowę z historii.");
+}
+/* Rozmowa otwarta na stronie zniknęła z serwera: strona zaczyna nową, tak jak po „Nowa rozmowa”. */
+function ustawieniaAsystentaZapomnijOtwarta() {
+  asystZapamietajRozmowe(null);
+  ASYST.przywrocona = true;
+  ASYST.wiadomosci = [];
+  ASYST.zalaczniki = [];
+  asystRysujZalaczniki();
+  asystRysujRozmowe();
+}
+async function ustawieniaAsystentaUsunRozmowy(identyfikator) {
+  const u = USTAWIENIA_ASYSTENTA;
+  u.praca = "rozmowy";
+  ustawieniaAsystentaRysuj();
+  const w = await ustawieniaAsystentaWyslij("/api/asystent/rozmowy/usun", identyfikator ? { id: identyfikator } : { wszystkie: true });
+  u.praca = null;
+  u.potwierdzenie = null;
+  if (w.dane) {
+    if (!identyfikator || ASYST.rozmowa === identyfikator) ustawieniaAsystentaZapomnijOtwarta();
+    u.rozmowy = identyfikator ? tablica(u.rozmowy).filter((r) => r.id !== identyfikator) : [];
+    ustawieniaAsystentaKomunikat(identyfikator ? "Usunięto rozmowę razem z pamięcią modelu i załącznikami."
+      : (w.dane.usuniete ? "Usunięto " + ilosc(w.dane.usuniete, "rozmowę", "rozmowy", "rozmów") + " razem z pamięcią modelu i załącznikami." : "Nie było rozmów do usunięcia."), "ok");
+  } else {
+    ustawieniaAsystentaKomunikat(w.blad, "blad");
+    ustawieniaAsystentaPobierzRozmowy();
+  }
+  ustawieniaAsystentaRysuj();
+  const naglowek = oknoUstawienAsystenta.querySelector('[data-klucz="ua|rozmowy-naglowek"]');
+  if (naglowek) naglowek.focus();
+  oglos(u.komunikat.tekst);
+}
+
+/* --- instrukcja systemowa: zapis szkicu, przywrócenie wersji albo domyślnej --- */
+
+async function ustawieniaAsystentaZapiszInstrukcje(sciezka, cialo, sukces) {
+  const u = USTAWIENIA_ASYSTENTA;
+  u.praca = "instrukcja";
+  ustawieniaAsystentaKomunikat("Zapisuję instrukcję…", "info");
+  ustawieniaAsystentaRysuj();
+  const w = await ustawieniaAsystentaWyslij(sciezka, Object.assign({ wersja: u.instrukcja.wersja }, cialo));
+  u.praca = null;
+  u.potwierdzenie = null;
+  if (w.dane) {
+    u.podglad = null;
+    ustawieniaAsystentaNowaInstrukcja(w.dane);
+    ustawieniaAsystentaKomunikat(sukces, "ok");
+  } else {
+    u.bledyInstrukcji = w.kod === "instrukcja-niepoprawna" && w.bledy ? w.bledy.map((b) => pierwszaWielka(b) + ".") : [];
+    u.konfliktInstrukcji = w.kod === "instrukcja-zmieniona";
+    ustawieniaAsystentaKomunikat(w.kod === "instrukcja-niepoprawna" ? "Instrukcja nie została zapisana. Popraw błędy wymienione pod polem tekstu." : w.blad, "blad");
+  }
+  ustawieniaAsystentaRysuj();
+  oglos(u.komunikat.tekst);
+}
+async function ustawieniaAsystentaPodglad(identyfikator) {
+  const u = USTAWIENIA_ASYSTENTA;
+  u.podglad = { id: identyfikator, tekst: null, blad: null };
+  ustawieniaAsystentaRysuj();
+  const w = await ustawieniaAsystentaPobierz("/api/asystent/instrukcja/wersja?id=" + encodeURIComponent(identyfikator));
+  if (!u.podglad || u.podglad.id !== identyfikator) return;
+  if (w.dane) u.podglad.tekst = String(w.dane.tekst || "");
+  else u.podglad.blad = w.blad;
+  ustawieniaAsystentaRysuj();
+  const pole = oknoUstawienAsystenta.querySelector('[data-klucz="ua|podglad-tekst"]');
+  if (pole) { pole.value = u.podglad.tekst || ""; pole.focus(); }
+}
+
+/* --- mikrofon (tylko ta przeglądarka) --- */
+
+function ustawieniaAsystentaZmienMikrofon(zmiany, opis) {
+  const m = Object.assign({}, ustawieniaAsystentaMikrofon(), zmiany);
+  m.prog = USTAWIENIA_ASYSTENTA_PROGI_MOWY[m.czulosc - 1];
+  USTAWIENIA_ASYSTENTA.mikrofon = m;
+  let zapisano = true;
+  try {
+    window.localStorage.setItem(USTAWIENIA_ASYSTENTA_KLUCZ_MIKROFONU, JSON.stringify({ czulosc: m.czulosc, ciszaMs: m.ciszaMs, urzadzenie: m.urzadzenie }));
+  } catch (_) {
+    zapisano = false;
+  }
+  ustawieniaAsystentaKomunikat(zapisano ? "Zapisano w tej przeglądarce: " + opis + "." : "Ta przeglądarka nie pozwala zapisać ustawień: " + opis + " obowiązuje do odświeżenia strony.", zapisano ? "ok" : "blad");
+  ustawieniaAsystentaRysuj();
+  oglos(USTAWIENIA_ASYSTENTA.komunikat.tekst);
+}
+function ustawieniaAsystentaCiszaTekst(ms) {
+  return (ms / 1000).toFixed(1).replace(".", ",") + " s";
+}
+function ustawieniaAsystentaDomyslnyMikrofon() {
+  const d = USTAWIENIA_ASYSTENTA_MIKROFON;
+  ustawieniaAsystentaZmienMikrofon({ czulosc: d.czulosc, ciszaMs: d.ciszaMs, urzadzenie: d.urzadzenie }, "domyślne ustawienia mikrofonu");
+  const pola = { czulosc: String(d.czulosc), cisza: String(d.ciszaMs), urzadzenie: d.urzadzenie };
+  for (const [nazwa, wartosc] of Object.entries(pola)) {
+    const pole = ustawieniaAsystentaPole(nazwa);
+    if (pole) pole.value = wartosc;
+  }
+}
+
+/* --- rysowanie okna --- */
+
+function ustawieniaAsystentaRysuj() {
+  const u = USTAWIENIA_ASYSTENTA;
+  oknoUstawienAsystenta.setAttribute("aria-busy", u.laduje || u.praca ? "true" : "false");
+  const naglowek = h("div", { klasa: "okno-naglowek", klucz: "ua|naglowek" },
+    h("div", null, h("p", { klasa: "k-kicker" }, "Asystent AI"), h("h2", { id: "ustawienia-asystenta-tytul" }, "Ustawienia asystenta")),
+    h("button", { type: "button", klasa: "przycisk-ikona", etykieta: "Zamknij okno", klucz: "ua|zamknij", onclick: ustawieniaAsystentaZamknij }, ikona("zamknij")));
+  const zakladki = h("div", { klasa: "ustawienia-asystenta-zakladki", rola: "tablist", etykieta: "Części ustawień asystenta", klucz: "ua|zakladki", onkeydown: ustawieniaAsystentaKlawiszZakladek },
+    USTAWIENIA_ASYSTENTA_ZAKLADKI.map(([nazwa, tekst]) => h("button", {
+      type: "button", rola: "tab", id: "ustawienia-asystenta-karta-" + nazwa, klucz: "ua|karta|" + nazwa, klasa: "ustawienia-asystenta-zakladka", "data-zakladka": nazwa,
+      "aria-selected": u.zakladka === nazwa ? "true" : "false", "aria-controls": "ustawienia-asystenta-panel", tabindex: u.zakladka === nazwa ? "0" : "-1",
+      onclick: () => ustawieniaAsystentaZakladka(nazwa, false),
+    }, tekst)));
+  const panel = h("div", { klasa: "okno-tresc", id: "ustawienia-asystenta-panel", rola: "tabpanel", "aria-labelledby": "ustawienia-asystenta-karta-" + u.zakladka, klucz: "ua|panel|" + u.zakladka },
+    h("div", { klasa: "ustawienia-asystenta-panel" }, ustawieniaAsystentaTresc()));
+  const stopka = h("div", { klasa: "okno-stopka", klucz: "ua|stopka" },
+    h("p", { klasa: "ustawienia-asystenta-stan", klucz: "ua|stan", "data-rodzaj": u.komunikat ? u.komunikat.rodzaj : null }, u.komunikat ? u.komunikat.tekst : ""),
+    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|zamknij-stopka", onclick: ustawieniaAsystentaZamknij }, "Zamknij"));
+  uzgodnijZawartosc(oknoUstawienAsystenta, [h("div", { klasa: "okno-wnetrze", klucz: "ua|wnetrze" }, naglowek, zakladki, panel, stopka)]);
+}
+function ustawieniaAsystentaZakladka(nazwa, fokus) {
+  const u = USTAWIENIA_ASYSTENTA;
+  u.zakladka = nazwa;
+  u.potwierdzenie = null;
+  ustawieniaAsystentaRysuj();
+  if (nazwa === "mikrofon") ustawieniaAsystentaWczytajUrzadzenia();
+  if (fokus) oknoUstawienAsystenta.querySelector('[data-zakladka="' + nazwa + '"]').focus();
+}
+function ustawieniaAsystentaKlawiszZakladek(e) {
+  const nazwy = USTAWIENIA_ASYSTENTA_ZAKLADKI.map(([n]) => n);
+  const i = nazwy.indexOf(USTAWIENIA_ASYSTENTA.zakladka);
+  const cel = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: nazwy.length - 1 }[e.key];
+  if (cel === undefined || !e.target.matches('[role="tab"]')) return;
+  e.preventDefault();
+  ustawieniaAsystentaZakladka(nazwy[(cel + nazwy.length) % nazwy.length], true);
+}
+function ustawieniaAsystentaTresc() {
+  const u = USTAWIENIA_ASYSTENTA;
+  if (u.zakladka === "mikrofon") return ustawieniaAsystentaWidokMikrofonu();
+  if (u.zakladka === "instrukcja") return ustawieniaAsystentaWidokInstrukcji();
+  if (!u.dane) return u.blad ? ustawieniaAsystentaBlad(u.blad, ustawieniaAsystentaPobierzWidok) : ustawieniaAsystentaLadowanie("Wczytuję ustawienia…");
+  if (u.zakladka === "historia") return ustawieniaAsystentaWidokHistorii();
+  if (u.zakladka === "glos") return ustawieniaAsystentaWidokGlosu();
+  return ustawieniaAsystentaWidokModelu();
+}
+function ustawieniaAsystentaLadowanie(tekst) {
+  return h("p", { klasa: "ustawienia-asystenta-pusto", rola: "status", klucz: "ua|laduje|" + tekst }, h("span", { klasa: "kreci", "aria-hidden": "true" }), " ", tekst);
+}
+function ustawieniaAsystentaBlad(tekst, ponow) {
+  return komunikat("krytyczne", tekst, h("p", { klasa: "rzad-przyciskow" },
+    h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|ponow", onclick: ponow }, "Spróbuj ponownie")));
+}
+function ustawieniaAsystentaSekcja(klucz, tytul, ...tresc) {
+  return h("fieldset", { klasa: "ustawienia-asystenta-sekcja", klucz: "ua|s|" + klucz }, h("legend", null, tytul), tresc);
+}
+function ustawieniaAsystentaPrzelacznik(nazwa, etykieta, opis, wylaczony) {
+  const idOpisu = "ustawienia-asystenta-opis-" + nazwa;
+  return h("label", { klasa: "ustawienia-asystenta-przelacznik", klucz: "ua|p|" + nazwa },
+    h("input", { type: "checkbox", klucz: "ua|pole|" + nazwa, checked: USTAWIENIA_ASYSTENTA.dane.ustawienia[nazwa] ? true : null, disabled: wylaczony ? true : null, "aria-describedby": idOpisu,
+      onchange: (e) => ustawieniaAsystentaZapisz({ [nazwa]: e.target.checked }) }),
+    h("span", { klasa: "ustawienia-asystenta-przelacznik-teksty" }, h("span", { klasa: "ustawienia-asystenta-etykieta" }, etykieta), h("span", { klasa: "ustawienia-asystenta-opis", id: idOpisu }, opis)));
+}
+function ustawieniaAsystentaLiczba(nazwa, etykieta, jednostka, opis) {
+  const [od, doo] = ustawieniaAsystentaZakres(nazwa);
+  const idPola = "ustawienia-asystenta-pole-" + nazwa;
+  const idOpisu = "ustawienia-asystenta-opis-" + nazwa;
+  return h("div", { klasa: "ustawienia-asystenta-pole", klucz: "ua|l|" + nazwa },
+    h("label", { klasa: "ustawienia-asystenta-etykieta", for: idPola }, etykieta),
+    h("div", { klasa: "ustawienia-asystenta-wiersz" },
+      h("input", { type: "number", id: idPola, klucz: "ua|pole|" + nazwa, klasa: "ustawienia-asystenta-liczba", min: Math.max(1, od), max: doo, step: 1, inputmode: "numeric", required: true,
+        wartosc: String(USTAWIENIA_ASYSTENTA.dane.ustawienia[nazwa]), "aria-describedby": idOpisu, onchange: (e) => ustawieniaAsystentaZmienLiczbe(nazwa, e.target) }),
+      h("span", { klasa: "ustawienia-asystenta-opis" }, jednostka)),
+    h("p", { klasa: "ustawienia-asystenta-opis", id: idOpisu }, opis));
+}
+function ustawieniaAsystentaPotwierdzenie(klucz, tekst, przycisk, akcja) {
+  const u = USTAWIENIA_ASYSTENTA;
+  return h("div", { klasa: "ustawienia-asystenta-potwierdzenie", rola: "group", etykieta: "Potwierdzenie usunięcia", klucz: "ua|potw|" + klucz },
+    h("p", null, tekst),
+    h("div", { klasa: "ustawienia-asystenta-przyciski" },
+      h("button", { type: "button", klasa: "przycisk przycisk-niebezpieczny przycisk-maly", klucz: "ua|potw-tak|" + klucz, disabled: u.praca ? true : null, onclick: akcja }, u.praca ? "Chwileczkę…" : przycisk),
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|potw-nie|" + klucz, "data-ua-anuluj": "", disabled: u.praca ? true : null,
+        onclick: () => ustawieniaAsystentaAnulujPotwierdzenie() }, "Anuluj")));
+}
+function ustawieniaAsystentaPokazPotwierdzenie(potwierdzenie) {
+  USTAWIENIA_ASYSTENTA.potwierdzenie = potwierdzenie;
+  ustawieniaAsystentaRysuj();
+  const anuluj = oknoUstawienAsystenta.querySelector("[data-ua-anuluj]");
+  if (anuluj) anuluj.focus();
+}
+function ustawieniaAsystentaAnulujPotwierdzenie() {
+  const u = USTAWIENIA_ASYSTENTA;
+  const p = u.potwierdzenie;
+  u.potwierdzenie = null;
+  ustawieniaAsystentaRysuj();
+  const zrodlo = p && p.zrodlo ? oknoUstawienAsystenta.querySelector('[data-klucz="' + p.zrodlo + '"]') : null;
+  if (zrodlo) zrodlo.focus();
+}
+function ustawieniaAsystentaCzas(sekundy) {
+  return Number.isFinite(sekundy) ? dataGodzina(new Date(sekundy * 1000).toISOString(), Date.now()) : "—";
+}
+
+function ustawieniaAsystentaWidokHistorii() {
+  const u = USTAWIENIA_ASYSTENTA;
+  return [
+    ustawieniaAsystentaSekcja("pamiec", "Pamięć rozmów",
+      ustawieniaAsystentaPrzelacznik("pamietaj_rozmowy", "Wracaj do ostatniej rozmowy po przeładowaniu strony",
+        "Po wyłączeniu każde wejście na stronę zaczyna nową rozmowę. Wcześniejsze zostają na liście niżej, dopóki nie minie czas przechowywania."),
+      ustawieniaAsystentaLiczba("retencja_dni", "Przechowuj rozmowy przez", "dni", "Starsze rozmowy znikają razem z pamięcią modelu i załącznikami."),
+      ustawieniaAsystentaLiczba("maks_rozmow", "Najwięcej zapamiętanych rozmów", "rozmów", "Po przekroczeniu limitu znikają najstarsze rozmowy."),
+      ustawieniaAsystentaLiczba("pamiec_modelu_dni", "Pamięć modelu", "dni",
+        "Po tylu dniach bez użycia Code CLI usuwa zapis sesji rozmowy i asystent przestaje pamiętać jej kontekst; historia na stronie zostaje."),
+      h("p", { klasa: "ustawienia-asystenta-uwaga", klucz: "ua|uwaga-pamiec" },
+        "Zapis sesji modelu zawiera pełne, niezamaskowane wyniki poleceń uruchomionych przez asystenta, także fragmenty plików konfiguracyjnych. Leży w katalogu danych asystenta, "
+        + "do którego dostęp ma tylko konto asystenta i root. Dłuższa pamięć oznacza więcej takich danych na dysku.")),
+    ustawieniaAsystentaSekcja("rozmowy", "Zapamiętane rozmowy",
+      h("h3", { klasa: "tylko-czytnik", klucz: "ua|rozmowy-naglowek", tabindex: "-1" }, "Lista zapamiętanych rozmów"),
+      ustawieniaAsystentaListaRozmow()),
+  ];
+}
+function ustawieniaAsystentaListaRozmow() {
+  const u = USTAWIENIA_ASYSTENTA;
+  if (u.rozmowy === null) return u.bladRozmow ? ustawieniaAsystentaBlad(u.bladRozmow, ustawieniaAsystentaPobierzRozmowy) : ustawieniaAsystentaLadowanie("Wczytuję rozmowy…");
+  if (!u.rozmowy.length) return h("p", { klasa: "ustawienia-asystenta-pusto", klucz: "ua|rozmowy-pusto" }, "Nie ma zapamiętanych rozmów.");
+  const wszystkie = u.potwierdzenie && u.potwierdzenie.rodzaj === "wszystkie";
+  return [
+    h("ul", { klasa: "ustawienia-asystenta-lista", klucz: "ua|rozmowy", etykieta: "Zapamiętane rozmowy" }, u.rozmowy.map(ustawieniaAsystentaWierszRozmowy)),
+    wszystkie
+      ? ustawieniaAsystentaPotwierdzenie("wszystkie", "Usunąć wszystkie zapamiętane rozmowy (" + u.rozmowy.length + ")? Znikną ich wiadomości, pamięć modelu i załączniki. Tego nie da się cofnąć.",
+        "Usuń wszystkie", () => ustawieniaAsystentaUsunRozmowy(null))
+      : h("p", { klasa: "ustawienia-asystenta-przyciski", klucz: "ua|wszystkie" },
+        h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|usun-wszystkie", disabled: u.praca || u.rozmowy.some((r) => r.aktywna) ? true : null,
+          onclick: () => ustawieniaAsystentaPokazPotwierdzenie({ rodzaj: "wszystkie", zrodlo: "ua|usun-wszystkie" }) }, "Usuń wszystkie rozmowy")),
+  ];
+}
+function ustawieniaAsystentaWierszRozmowy(r) {
+  const u = USTAWIENIA_ASYSTENTA;
+  const tytul = r.pierwsze_pytanie || "Rozmowa bez pytania";
+  const potwierdzenie = u.potwierdzenie && u.potwierdzenie.rodzaj === "rozmowa" && u.potwierdzenie.id === r.id;
+  const klucz = "ua|r-usun|" + r.id;
+  return h("li", { klasa: "ustawienia-asystenta-rozmowa", klucz: "ua|r|" + r.id },
+    h("div", { klasa: "ustawienia-asystenta-rozmowa-opis" },
+      h("p", { klasa: "ustawienia-asystenta-rozmowa-tytul" }, tytul,
+        ASYST.rozmowa === r.id ? h("span", { klasa: "ustawienia-asystenta-znacznik" }, "Otwarta") : null,
+        r.aktywna ? h("span", { klasa: "ustawienia-asystenta-znacznik" }, "Trwa odpowiedź") : null),
+      h("p", { klasa: "ustawienia-asystenta-rozmowa-dane" }, ustawieniaAsystentaCzas(r.zmieniona) + " · " + ilosc(r.wiadomosci, "wiadomość", "wiadomości", "wiadomości"))),
+    h("div", { klasa: "ustawienia-asystenta-przyciski" },
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|r-otworz|" + r.id, etykieta: "Otwórz rozmowę: " + tytul, disabled: u.praca ? true : null,
+        onclick: () => ustawieniaAsystentaOtworzRozmowe(r.id) }, "Otwórz"),
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz, etykieta: "Usuń rozmowę: " + tytul, disabled: u.praca || r.aktywna ? true : null,
+        opis: r.aktywna ? "Asystent odpowiada teraz w tej rozmowie; usunąć ją można po zakończeniu odpowiedzi." : null,
+        onclick: () => ustawieniaAsystentaPokazPotwierdzenie({ rodzaj: "rozmowa", id: r.id, zrodlo: klucz }) }, "Usuń")),
+    potwierdzenie ? ustawieniaAsystentaPotwierdzenie("rozmowa", "Usunąć rozmowę „" + tytul + "”? Znikną jej wiadomości, pamięć modelu i załączniki. Tego nie da się cofnąć.",
+      "Usuń rozmowę", () => ustawieniaAsystentaUsunRozmowy(r.id)) : null);
+}
+
+function ustawieniaAsystentaWidokGlosu() {
+  const u = USTAWIENIA_ASYSTENTA;
+  const w = u.dane.ustawienia;
+  const mowa = !!(ASYST.stan && ASYST.stan.mowa && ASYST.stan.mowa.synteza);
+  const glosy = ASYST.glosy ? ASYST.glosy.lista : null;
+  const tempo = Number(w.tempo) || 1;
+  let wyborGlosu;
+  if (!glosy && ASYST.glosyPobieranie) wyborGlosu = ustawieniaAsystentaLadowanie("Wczytuję listę głosów…");
+  else if (!glosy || !glosy.length) wyborGlosu = h("p", { klasa: "ustawienia-asystenta-opis", klucz: "ua|bez-glosow" }, "Na tym serwerze nie ma głosów do wyboru: czytanie na głos działa po włączeniu mowy w usłudze diagnostyki.");
+  else {
+    const wybrany = asystWybranyGlos();
+    wyborGlosu = h("div", { klasa: "ustawienia-asystenta-pole", klucz: "ua|l|glos" },
+      h("label", { klasa: "ustawienia-asystenta-etykieta", for: "ustawienia-asystenta-pole-glos" }, "Domyślny głos"),
+      h("select", { id: "ustawienia-asystenta-pole-glos", klucz: "ua|pole|glos", klasa: "ustawienia-asystenta-wybor", "aria-describedby": "ustawienia-asystenta-opis-glos", onchange: (e) => ustawieniaAsystentaZmienGlos(e.target.value) },
+        glosy.map((g) => h("option", { value: g.id, selected: g.id === wybrany ? true : null, klucz: "ua|glos|" + g.id }, g.nazwa))),
+      h("p", { klasa: "ustawienia-asystenta-opis", id: "ustawienia-asystenta-opis-glos" }, "Głos, którym asystent czyta odpowiedzi. Wybór obowiązuje na serwerze i w tej przeglądarce."));
+  }
+  const cisza = w.koniec_po_ciszy_min > 0;
+  const wierzch = pasekWierzchDostepny() ? "" : " Ta przeglądarka nie ma paska na wierzchu (działa w Edge i Chrome na komputerze), więc ustawienie zadziała dopiero tam.";
+  return [
+    ustawieniaAsystentaSekcja("glos", "Głos i czytanie",
+      wyborGlosu,
+      h("div", { klasa: "ustawienia-asystenta-pole", klucz: "ua|l|tempo" },
+        h("label", { klasa: "ustawienia-asystenta-etykieta", for: "ustawienia-asystenta-pole-tempo" }, "Tempo mowy"),
+        h("div", { klasa: "ustawienia-asystenta-wiersz" },
+          h("input", { type: "range", id: "ustawienia-asystenta-pole-tempo", klucz: "ua|pole|tempo", klasa: "ustawienia-asystenta-suwak", min: 0.75, max: 1.5, step: 0.05, wartosc: String(tempo),
+            "aria-valuetext": ustawieniaAsystentaTempoTekst(tempo), "aria-describedby": "ustawienia-asystenta-opis-tempo",
+            oninput: (e) => { const t = ustawieniaAsystentaTempoTekst(e.target.value); e.target.setAttribute("aria-valuetext", t); ustawieniaAsystentaPole("tempo-wartosc").textContent = t; },
+            onchange: (e) => ustawieniaAsystentaZapisz({ tempo: Number(e.target.value) }) }),
+          h("output", { klasa: "ustawienia-asystenta-wartosc", for: "ustawienia-asystenta-pole-tempo", klucz: "ua|pole|tempo-wartosc" }, ustawieniaAsystentaTempoTekst(tempo)),
+          h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|odsluchaj", disabled: mowa ? null : true, onclick: ustawieniaAsystentaOdsluchaj }, "Odsłuchaj")),
+        h("p", { klasa: "ustawienia-asystenta-opis", id: "ustawienia-asystenta-opis-tempo" }, "Od 0,75 (wolniej) do 1,50 (szybciej); 1,00 to tempo naturalne. Dotyczy rozmowy głosowej i czytania odpowiedzi.")),
+      ustawieniaAsystentaPrzelacznik("czytaj_odpowiedzi", "Czytaj na głos odpowiedzi na pytania pisane",
+        mowa ? "Odpowiedź na pytanie wpisane w pole jest też czytana na głos, zdanie po zdaniu. Esc przerywa samo czytanie, a „Zatrzymaj” — czytanie razem z odpowiedzią." : "Niedostępne: na tym serwerze nie działa czytanie na głos.", !mowa),
+      ustawieniaAsystentaPrzelacznik("wypelniacz", "Mów „Odpowiem za moment.”, gdy odpowiedź się opóźnia",
+        "W rozmowie głosowej, gdy asystent pracuje dłużej niż 4,5 s, zanim powie pierwsze zdanie.")),
+    h("fieldset", { klasa: "ustawienia-asystenta-sekcja", klucz: "ua|s|koniec" }, h("legend", null, "Koniec rozmowy głosowej"),
+      h("label", { klasa: "ustawienia-asystenta-przelacznik", klucz: "ua|p|koniec-reczny" },
+        h("input", { type: "radio", name: "ustawienia-asystenta-koniec", klucz: "ua|pole|koniec-reczny", checked: cisza ? null : true, onchange: () => ustawieniaAsystentaZapisz({ koniec_po_ciszy_min: 0 }) }),
+        h("span", { klasa: "ustawienia-asystenta-przelacznik-teksty" }, h("span", { klasa: "ustawienia-asystenta-etykieta" }, "Trwa, dopóki jej nie zakończę"),
+          h("span", { klasa: "ustawienia-asystenta-opis" }, "Przyciskiem rozmowy, skrótem Ctrl+Shift+Spacja albo z paska na wierzchu."))),
+      h("label", { klasa: "ustawienia-asystenta-przelacznik", klucz: "ua|p|koniec-cisza" },
+        h("input", { type: "radio", name: "ustawienia-asystenta-koniec", klucz: "ua|pole|koniec-cisza", checked: cisza ? true : null, onchange: () => ustawieniaAsystentaZapisz({ koniec_po_ciszy_min: u.ostatniaCisza }) }),
+        h("span", { klasa: "ustawienia-asystenta-przelacznik-teksty" }, h("span", { klasa: "ustawienia-asystenta-etykieta" }, "Kończy się sama po ciszy"),
+          h("span", { klasa: "ustawienia-asystenta-opis" }, "Gdy asystent czeka na Twoje pytanie dłużej, niż ustawisz niżej; czas odpowiedzi i czytania się nie liczy."))),
+      cisza ? h("div", { klasa: "ustawienia-asystenta-pole", klucz: "ua|l|koniec_po_ciszy_min" },
+        h("label", { klasa: "ustawienia-asystenta-etykieta", for: "ustawienia-asystenta-pole-koniec_po_ciszy_min" }, "Wyłącz po ciszy trwającej"),
+        h("div", { klasa: "ustawienia-asystenta-wiersz" },
+          h("input", { type: "number", id: "ustawienia-asystenta-pole-koniec_po_ciszy_min", klucz: "ua|pole|koniec_po_ciszy_min", klasa: "ustawienia-asystenta-liczba", min: 1,
+            max: ustawieniaAsystentaZakres("koniec_po_ciszy_min")[1], step: 1, inputmode: "numeric", required: true, wartosc: String(w.koniec_po_ciszy_min),
+            onchange: (e) => ustawieniaAsystentaZmienLiczbe("koniec_po_ciszy_min", e.target) }),
+          h("span", { klasa: "ustawienia-asystenta-opis" }, "min"))) : null,
+      ustawieniaAsystentaPrzelacznik("pasek_na_wierzchu_automatycznie", "Otwieraj pasek na wierzchu automatycznie",
+        "Przy przejściu do innej karty w trakcie rozmowy głosowej, tam, gdzie przeglądarka na to pozwala." + wierzch)),
+  ];
+}
+
+function ustawieniaAsystentaWidokMikrofonu() {
+  const u = USTAWIENIA_ASYSTENTA;
+  const m = ustawieniaAsystentaMikrofon();
+  const urzadzenia = u.urzadzenia || [];
+  const opcje = [h("option", { value: "", selected: m.urzadzenie ? null : true, klucz: "ua|mik|" }, "Domyślny mikrofon systemu")]
+    .concat(urzadzenia.map((d) => h("option", { value: d.id, selected: d.id === m.urzadzenie ? true : null, klucz: "ua|mik|" + d.id }, d.nazwa)));
+  if (m.urzadzenie && !urzadzenia.some((d) => d.id === m.urzadzenie)) opcje.push(h("option", { value: m.urzadzenie, selected: true, klucz: "ua|mik|brak" }, "Wybrany wcześniej mikrofon (teraz niewidoczny)"));
+  return [
+    h("p", { klasa: "ustawienia-asystenta-wstep", klucz: "ua|mik-wstep" },
+      "Te ustawienia dotyczą mikrofonu tego urządzenia, więc zapisują się tylko w tej przeglądarce. Czułość i czas ciszy działają od następnej wypowiedzi, wybór mikrofonu — od następnej rozmowy głosowej."),
+    ustawieniaAsystentaSekcja("mikrofon", "Wykrywanie mowy",
+      h("div", { klasa: "ustawienia-asystenta-pole", klucz: "ua|l|czulosc" },
+        h("label", { klasa: "ustawienia-asystenta-etykieta", for: "ustawienia-asystenta-pole-czulosc" }, "Czułość wykrywania mowy"),
+        h("div", { klasa: "ustawienia-asystenta-wiersz" },
+          h("input", { type: "range", id: "ustawienia-asystenta-pole-czulosc", klucz: "ua|pole|czulosc", klasa: "ustawienia-asystenta-suwak", min: 1, max: 5, step: 1, wartosc: String(m.czulosc),
+            "aria-valuetext": USTAWIENIA_ASYSTENTA_NAZWY_CZULOSCI[m.czulosc - 1], "aria-describedby": "ustawienia-asystenta-opis-czulosc",
+            oninput: (e) => { const t = USTAWIENIA_ASYSTENTA_NAZWY_CZULOSCI[Number(e.target.value) - 1]; e.target.setAttribute("aria-valuetext", t); ustawieniaAsystentaPole("czulosc-wartosc").textContent = t; },
+            onchange: (e) => ustawieniaAsystentaZmienMikrofon({ czulosc: Number(e.target.value) }, "czułość " + USTAWIENIA_ASYSTENTA_NAZWY_CZULOSCI[Number(e.target.value) - 1]) }),
+          h("output", { klasa: "ustawienia-asystenta-wartosc", for: "ustawienia-asystenta-pole-czulosc", klucz: "ua|pole|czulosc-wartosc" }, USTAWIENIA_ASYSTENTA_NAZWY_CZULOSCI[m.czulosc - 1])),
+        h("p", { klasa: "ustawienia-asystenta-opis", id: "ustawienia-asystenta-opis-czulosc" },
+          "Wyższa czułość wyłapuje cichszą mowę, ale łatwiej uznaje hałas w tle za początek wypowiedzi. Domyślnie średnia.")),
+      h("div", { klasa: "ustawienia-asystenta-pole", klucz: "ua|l|cisza" },
+        h("label", { klasa: "ustawienia-asystenta-etykieta", for: "ustawienia-asystenta-pole-cisza" }, "Koniec wypowiedzi po ciszy"),
+        h("div", { klasa: "ustawienia-asystenta-wiersz" },
+          h("input", { type: "range", id: "ustawienia-asystenta-pole-cisza", klucz: "ua|pole|cisza", klasa: "ustawienia-asystenta-suwak", min: USTAWIENIA_ASYSTENTA_MIKROFON.ciszaMinMs,
+            max: USTAWIENIA_ASYSTENTA_MIKROFON.ciszaMaksMs, step: 100, wartosc: String(m.ciszaMs), "aria-valuetext": ustawieniaAsystentaCiszaTekst(m.ciszaMs), "aria-describedby": "ustawienia-asystenta-opis-cisza",
+            oninput: (e) => { const t = ustawieniaAsystentaCiszaTekst(Number(e.target.value)); e.target.setAttribute("aria-valuetext", t); ustawieniaAsystentaPole("cisza-wartosc").textContent = t; },
+            onchange: (e) => ustawieniaAsystentaZmienMikrofon({ ciszaMs: Number(e.target.value) }, "koniec wypowiedzi po " + ustawieniaAsystentaCiszaTekst(Number(e.target.value)) + " ciszy") }),
+          h("output", { klasa: "ustawienia-asystenta-wartosc", for: "ustawienia-asystenta-pole-cisza", klucz: "ua|pole|cisza-wartosc" }, ustawieniaAsystentaCiszaTekst(m.ciszaMs))),
+        h("p", { klasa: "ustawienia-asystenta-opis", id: "ustawienia-asystenta-opis-cisza" },
+          "Tyle ciszy kończy Twoją wypowiedź i wysyła ją do asystenta. Krótszy czas przyspiesza odpowiedź, ale może uciąć zdanie przy chwili namysłu. Domyślnie "
+          + ustawieniaAsystentaCiszaTekst(USTAWIENIA_ASYSTENTA_MIKROFON.ciszaMs) + "."))),
+    ustawieniaAsystentaSekcja("urzadzenie", "Mikrofon",
+      u.urzadzenia === false
+        ? h("p", { klasa: "ustawienia-asystenta-opis", klucz: "ua|bez-listy" }, "Ta przeglądarka nie podaje listy mikrofonów; rozmowa użyje mikrofonu domyślnego.")
+        : h("div", { klasa: "ustawienia-asystenta-pole", klucz: "ua|l|urzadzenie" },
+          h("label", { klasa: "ustawienia-asystenta-etykieta", for: "ustawienia-asystenta-pole-urzadzenie" }, "Mikrofon do rozmowy i dyktowania"),
+          h("div", { klasa: "ustawienia-asystenta-wiersz" },
+            h("select", { id: "ustawienia-asystenta-pole-urzadzenie", klucz: "ua|pole|urzadzenie", klasa: "ustawienia-asystenta-wybor", "aria-describedby": "ustawienia-asystenta-opis-urzadzenie",
+              onchange: (e) => ustawieniaAsystentaZmienMikrofon({ urzadzenie: e.target.value }, "mikrofon „" + e.target.selectedOptions[0].textContent + "”") }, opcje),
+            h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|odswiez-mikrofony", onclick: ustawieniaAsystentaWczytajUrzadzenia }, "Odśwież listę")),
+          h("p", { klasa: "ustawienia-asystenta-opis", id: "ustawienia-asystenta-opis-urzadzenie" },
+            "Nazwy mikrofonów przeglądarka pokazuje dopiero po zgodzie na mikrofon na tej stronie, np. po pierwszej rozmowie głosowej. Gdy wybranego mikrofonu nie ma, rozmowa użyje domyślnego."))),
+    h("p", { klasa: "ustawienia-asystenta-przyciski", klucz: "ua|mik-domyslne" },
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|mikrofon-domyslne", onclick: ustawieniaAsystentaDomyslnyMikrofon }, "Przywróć domyślne")),
+  ];
+}
+
+function ustawieniaAsystentaWidokInstrukcji() {
+  const u = USTAWIENIA_ASYSTENTA;
+  if (!u.instrukcja) return u.bladInstrukcji ? ustawieniaAsystentaBlad(u.bladInstrukcji, ustawieniaAsystentaPobierzInstrukcje) : ustawieniaAsystentaLadowanie("Wczytuję instrukcję…");
+  const ins = u.instrukcja;
+  const tekst = u.szkic === null ? ins.tekst : u.szkic;
+  const zmieniona = u.szkic !== null && u.szkic !== ins.tekst;
+  const zaDuzo = tekst.length > ins.limit_znakow;
+  const pola = tablica(ins.pola).join(", ");
+  const opisy = ["ustawienia-asystenta-licznik"].concat(u.bledyInstrukcji.length ? ["ustawienia-asystenta-bledy"] : []).join(" ");
+  const domyslnaPotw = u.potwierdzenie && u.potwierdzenie.rodzaj === "domyslna";
+  return [
+    h("p", { klasa: "ustawienia-asystenta-wstep", klucz: "ua|ins-wstep" },
+      "Instrukcja systemowa to stały tekst, z którym asystent zaczyna każdą rozmowę: kim jest, co mu wolno i jak ma odpowiadać. Zmiana obowiązuje od następnego pytania."),
+    h("p", { klasa: "ustawienia-asystenta-uwaga", klucz: "ua|ins-uwaga" },
+      "Asystent pracuje z uprawnieniami administratora serwerów, a instrukcja decyduje, co zrobi bez pytania. Zmieniaj ją rozważnie. Znacznik " + ins.znacznik
+      + " i pola " + pola + " muszą zostać: w ich miejsce usługa wstawia dane rozmowy."),
+    h("dl", { klasa: "ustawienia-asystenta-fakty", klucz: "ua|ins-fakty" },
+      h("dt", null, "Obowiązuje"), h("dd", null, ins.domyslna ? "instrukcja domyślna z programu" : "instrukcja zmieniona" + (ins.zmieniona ? " " + dataGodzina(ins.zmieniona, Date.now()) : ""))),
+    zmieniona ? komunikat("info", "Masz niezapisane zmiany. Zapisz je albo cofnij.") : null,
+    h("div", { klasa: "ustawienia-asystenta-pole", klucz: "ua|l|instrukcja" },
+      h("label", { klasa: "ustawienia-asystenta-etykieta", for: "ustawienia-asystenta-pole-instrukcja" }, "Treść instrukcji"),
+      h("textarea", { id: "ustawienia-asystenta-pole-instrukcja", klucz: "ua|pole|instrukcja", klasa: "ustawienia-asystenta-tekst", spellcheck: "false", wartosc: tekst, "aria-describedby": opisy,
+        "aria-invalid": u.bledyInstrukcji.length || zaDuzo ? "true" : null, disabled: u.praca ? true : null, "data-bez-asystenta": "",
+        oninput: (e) => { u.szkic = e.target.value; ustawieniaAsystentaRysuj(); } }),
+      h("p", { klasa: "ustawienia-asystenta-licznik", id: "ustawienia-asystenta-licznik", "data-za-duzo": zaDuzo ? "" : null },
+        tekst.length.toLocaleString("pl-PL") + " z " + ins.limit_znakow.toLocaleString("pl-PL") + " znaków" + (zaDuzo ? " — za długa" : ""))),
+    u.bledyInstrukcji.length ? h("ul", { klasa: "ustawienia-asystenta-bledy", id: "ustawienia-asystenta-bledy", klucz: "ua|ins-bledy" }, u.bledyInstrukcji.map((b, i) => h("li", { klucz: "ua|ins-blad|" + i }, b))) : null,
+    u.konfliktInstrukcji ? komunikat("uwaga", "Ktoś zmienił instrukcję w międzyczasie. Wczytaj obecną treść; Twoje zmiany trzeba będzie nanieść jeszcze raz.", h("p", { klasa: "rzad-przyciskow" },
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|ins-wczytaj", onclick: ustawieniaAsystentaPobierzInstrukcje }, "Wczytaj obecną instrukcję"))) : null,
+    h("p", { klasa: "ustawienia-asystenta-przyciski", klucz: "ua|ins-przyciski" },
+      h("button", { type: "button", klasa: "przycisk przycisk-maly", klucz: "ua|ins-zapisz", disabled: !zmieniona || u.praca ? true : null,
+        onclick: () => ustawieniaAsystentaZapiszInstrukcje("/api/asystent/instrukcja", { tekst: u.szkic }, "Zapisano instrukcję. Obowiązuje od następnego pytania.") }, u.praca === "instrukcja" ? "Zapisuję…" : "Zapisz instrukcję"),
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|ins-cofnij", disabled: !zmieniona || u.praca ? true : null,
+        onclick: () => { ustawieniaAsystentaNowaInstrukcja(ins); ustawieniaAsystentaKomunikat("Cofnięto niezapisane zmiany.", "info"); ustawieniaAsystentaRysuj(); } }, "Cofnij zmiany"),
+      h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|ins-domyslna", disabled: (ins.domyslna && !zmieniona) || u.praca ? true : null,
+        onclick: () => ustawieniaAsystentaPokazPotwierdzenie({ rodzaj: "domyslna", zrodlo: "ua|ins-domyslna" }) }, "Przywróć domyślną")),
+    domyslnaPotw ? ustawieniaAsystentaPotwierdzenie("domyslna", "Przywrócić instrukcję domyślną z programu? Obecna treść trafi do poprzednich wersji" + (zmieniona ? ", a niezapisane zmiany przepadną." : "."),
+      "Przywróć domyślną", () => ustawieniaAsystentaZapiszInstrukcje("/api/asystent/instrukcja/przywroc", { id: "domyslna" }, "Przywrócono instrukcję domyślną. Obowiązuje od następnego pytania.")) : null,
+    ustawieniaAsystentaSekcja("wersje", "Poprzednie wersje", ustawieniaAsystentaWersje()),
+  ];
+}
+function ustawieniaAsystentaWersje() {
+  const u = USTAWIENIA_ASYSTENTA;
+  const wersje = tablica(u.instrukcja.wersje);
+  if (!wersje.length) return h("p", { klasa: "ustawienia-asystenta-pusto", klucz: "ua|wersje-pusto" }, "Nie ma jeszcze poprzednich wersji. Każdy zapis zachowuje poprzednią treść (najwyżej 20 wersji).");
+  const p = u.podglad;
+  return [
+    h("ul", { klasa: "ustawienia-asystenta-lista", klucz: "ua|wersje", etykieta: "Poprzednie wersje instrukcji" }, wersje.map((v) => {
+      const potwierdzenie = u.potwierdzenie && u.potwierdzenie.rodzaj === "wersja" && u.potwierdzenie.id === v.id;
+      const nazwa = "wersję z " + ustawieniaAsystentaCzasIso(v.zapisana);
+      return h("li", { klasa: "ustawienia-asystenta-rozmowa", klucz: "ua|w|" + v.id },
+        h("div", { klasa: "ustawienia-asystenta-rozmowa-opis" },
+          h("p", { klasa: "ustawienia-asystenta-rozmowa-tytul" }, "Obowiązywała od " + ustawieniaAsystentaCzasIso(v.zapisana), v.domyslna ? h("span", { klasa: "ustawienia-asystenta-znacznik" }, "domyślna") : null),
+          h("p", { klasa: "ustawienia-asystenta-rozmowa-dane" }, ilosc(v.znakow, "znak", "znaki", "znaków"))),
+        h("div", { klasa: "ustawienia-asystenta-przyciski" },
+          h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|w-podglad|" + v.id, etykieta: "Podgląd: " + nazwa, "aria-pressed": p && p.id === v.id ? "true" : "false",
+            onclick: () => ustawieniaAsystentaPodglad(v.id) }, "Podgląd"),
+          h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|w-przywroc|" + v.id, etykieta: "Przywróć " + nazwa, disabled: u.praca ? true : null,
+            onclick: () => ustawieniaAsystentaPokazPotwierdzenie({ rodzaj: "wersja", id: v.id, zrodlo: "ua|w-przywroc|" + v.id }) }, "Przywróć")),
+        potwierdzenie ? ustawieniaAsystentaPotwierdzenie("wersja", "Przywrócić " + nazwa + "? Obecna treść trafi do poprzednich wersji.", "Przywróć wersję",
+          () => ustawieniaAsystentaZapiszInstrukcje("/api/asystent/instrukcja/przywroc", { id: v.id }, "Przywrócono " + nazwa + ". Obowiązuje od następnego pytania.")) : null,
+        p && p.id === v.id ? ustawieniaAsystentaWidokPodgladu(p) : null);
+    })),
+  ];
+}
+function ustawieniaAsystentaWidokPodgladu(p) {
+  const zamknij = h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "ua|podglad-zamknij", onclick: () => { USTAWIENIA_ASYSTENTA.podglad = null; ustawieniaAsystentaRysuj(); } }, "Zamknij podgląd");
+  if (p.blad) return h("div", { klasa: "ustawienia-asystenta-podglad", klucz: "ua|podglad" }, h("p", null, p.blad), h("div", { klasa: "ustawienia-asystenta-przyciski" }, zamknij));
+  if (p.tekst === null) return h("div", { klasa: "ustawienia-asystenta-podglad", klucz: "ua|podglad" }, ustawieniaAsystentaLadowanie("Wczytuję wersję…"));
+  return h("div", { klasa: "ustawienia-asystenta-podglad", klucz: "ua|podglad" },
+    h("label", { klasa: "ustawienia-asystenta-etykieta", for: "ustawienia-asystenta-podglad" }, "Treść wersji (tylko do odczytu)"),
+    h("textarea", { id: "ustawienia-asystenta-podglad", klucz: "ua|podglad-tekst", klasa: "ustawienia-asystenta-tekst", readonly: true, spellcheck: "false", wartosc: p.tekst, "data-bez-asystenta": "" }),
+    h("div", { klasa: "ustawienia-asystenta-przyciski" }, zamknij));
+}
+function ustawieniaAsystentaCzasIso(iso) {
+  return dataGodzina(iso, Date.now()) || "—";
+}
+
+function ustawieniaAsystentaWidokModelu() {
+  const m = USTAWIENIA_ASYSTENTA.dane.model || {};
+  const fakt = (nazwa, wartosc) => [h("dt", null, nazwa), h("dd", null, wartosc === null || wartosc === undefined || wartosc === "" ? "—" : String(wartosc))];
+  return [
+    h("p", { klasa: "ustawienia-asystenta-wstep", klucz: "ua|model-wstep" },
+      "Model i wysiłek ustawia konfiguracja Code CLI asystenta w ustawieniach usługi diagnostyki, a nie to okno. Zmienia je administrator serwera; nowe wartości obowiązują od następnego pytania."),
+    h("dl", { klasa: "ustawienia-asystenta-fakty", klucz: "ua|model-fakty" },
+      fakt("Model", m.model),
+      fakt("Wysiłek", m.wysilek ? (USTAWIENIA_ASYSTENTA_WYSILEK[m.wysilek] || m.wysilek) : "domyślny modelu"),
+      fakt("Limit czasu odpowiedzi", Number.isFinite(m.limit_czasu_s) ? wiek(m.limit_czasu_s) : null),
+      fakt("Najwięcej kroków w odpowiedzi", m.maks_krokow),
+      fakt("Konto systemowe asystenta", m.konto)),
+  ];
+}
+
+function ustawieniaAsystentaUruchom() {
+  oknoUstawienAsystenta.addEventListener("cancel", (e) => {
+    const u = USTAWIENIA_ASYSTENTA;
+    if (u.praca) { e.preventDefault(); return; }
+    if (u.potwierdzenie) { e.preventDefault(); ustawieniaAsystentaAnulujPotwierdzenie(); }
+  });
+  oknoUstawienAsystenta.addEventListener("close", () => {
+    const u = USTAWIENIA_ASYSTENTA;
+    ustawieniaAsystentaZatrzymajOdsluch();
+    u.potwierdzenie = null;
+    u.podglad = null;
+    const zrodlo = u.zrodlo;
+    u.zrodlo = null;
+    if (zrodlo && zrodlo.isConnected && zrodlo.getClientRects().length) zrodlo.focus();
+  });
+  // Ustawienia mikrofonu zmienione w innej karcie obowiązują także tutaj.
+  window.addEventListener("storage", (e) => { if (e.key === USTAWIENIA_ASYSTENTA_KLUCZ_MIKROFONU) USTAWIENIA_ASYSTENTA.mikrofon = null; });
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+    navigator.mediaDevices.addEventListener("devicechange", () => { if (oknoUstawienAsystenta.open) ustawieniaAsystentaWczytajUrzadzenia(); });
+  }
+}
+
 /* --- dyktowanie do pola (jak useDyktowanie.ts w Nexusie): nagranie, rozpoznanie tym samym silnikiem co rozmowa, tekst do poprawienia przed wysłaniem --- */
 
 function asystUstawDyktowanie(stan) {
@@ -16250,7 +17124,7 @@ async function asystPrzelaczDyktowanie(pole) {
   if (d.stan !== "bezczynne" || ASYST.glos.aktywna || !asystMikrofonMozliwy()) return;
   d.pole = pole;
   try {
-    d.strumien = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    d.strumien = await navigator.mediaDevices.getUserMedia({ audio: ustawieniaAsystentaAudio({ echoCancellation: true, noiseSuppression: true }) });
   } catch (blad) {
     powiadom(asystBladMikrofonu(blad), "blad");
     return;
@@ -16426,7 +17300,7 @@ function asystOtworzMenu(przycisk, nazwaPola) {
 /* Przycisk „+” z menu funkcji dodatkowych: w pasku komplet, w panelu tylko załączniki. */
 function asystBudujPlus(nazwaPola, pole, pelne) {
   const przycisk = h("button", { type: "button", klasa: nazwaPola === "pasek" ? "asystent-pasek-przycisk" : "przycisk-ikona asystent-ikona", "data-asystent-plus": "",
-    "aria-haspopup": "menu", "aria-expanded": "false", etykieta: "Dodatkowe funkcje", opis: "Menu: dołącz plik albo zaznaczenie z ekranu" + (pelne ? ", nowa rozmowa, panel boczny, zwinięcie paska." : "."),
+    "aria-haspopup": "menu", "aria-expanded": "false", etykieta: "Dodatkowe funkcje", opis: "Menu: dołącz plik albo zaznaczenie z ekranu" + (pelne ? ", nowa rozmowa, panel boczny, zwinięcie paska, pasek na wierzchu i ustawienia asystenta." : "."),
     onclick: () => asystOtworzMenu(przycisk, nazwaPola) }, ikona("plus"));
   const pozycje = [
     ["zalacznik", "Dołącz plik", "Wysyła obraz albo plik tekstowy (np. log, JSON, YAML) do tej rozmowy; asystent przeczyta go przy następnym pytaniu.", () => id("asystent-plik-wejscie").click(), {}],
@@ -16438,6 +17312,7 @@ function asystBudujPlus(nazwaPola, pole, pelne) {
       ["panel", "Otwórz panel", "Otwiera panel boczny z pełną historią rozmowy.", () => asystZmienWidok("panel", true), {}],
       ["szewron", "Zwiń pasek", "Zostawia małą pigułkę z przyciskiem pola i rozmowy głosowej.", () => asystZwinPasek(true, true), {}],
       ["na-wierzchu", "Pasek na wierzchu", PASEK_WIERZCH_OPIS, pasekWierzchPrzelacz, { "data-pasek-wierzch-menu": "", "aria-keyshortcuts": "Control+Alt+P" }],
+      ["ustawienia", "Ustawienia asystenta", "Historia rozmów i pamięć, głos, mikrofon i instrukcja systemowa asystenta.", () => ustawieniaAsystentaOtworz(null, przycisk), { "aria-haspopup": "dialog" }],
     );
   }
   const menu = h("div", { klasa: "asystent-menu", rola: "menu", "data-asystent-menu": "", "aria-label": "Dodatkowe funkcje asystenta", hidden: true,
@@ -16647,6 +17522,7 @@ function asystPoZmianieSesji() {
     asystZakonczRozmoweGlosowa();
     asystAnulujDyktowanie();
     pasekWierzchZamknij();
+    ustawieniaAsystentaZamknij();
     ASYST.stan = null;
     ASYST.glosy = null;
     // Identyfikator zostaje w przeglądarce: po ponownym zalogowaniu ten sam właściciel wraca do ostatniej rozmowy.
@@ -16679,6 +17555,7 @@ function asystUruchom() {
   window.addEventListener("pagehide", () => { asystZwolnijMikrofon(); asystAnulujDyktowanie(); });
   document.addEventListener("keydown", asystSkrotyKlawiatury, true);
   pasekWierzchUruchom();
+  ustawieniaAsystentaUruchom();
   setInterval(() => { if (app.sesja && !ASYST.trwa) asystPobierzStan(); }, 60 * 1000);
   ASYST.gotowy = true;
   asystPoZmianieSesji();
