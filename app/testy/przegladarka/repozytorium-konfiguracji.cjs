@@ -43,7 +43,7 @@ async function scenariuszPrzegladu(przegladarka) {
     await strona.keyboard.press("Escape");
     return ok;
   })());
-  wynik("drzewo: katalog z liczbą plików i plik główny z oznaczeniem zmiany", /danaco-serwer-config\s*11/.test(await tekst(strona.locator(".konfiguracja-drzewo"))) && (await strona.locator('.konfiguracja-drzewo-plik[href$="README.md"] .konfiguracja-drzewo-zmiana').count()) === 1);
+  wynik("drzewo: katalog z liczbą plików i plik główny z oznaczeniem zmiany", /danaco-serwer-config\s*12/.test(await tekst(strona.locator(".konfiguracja-drzewo"))) && (await strona.locator('.konfiguracja-drzewo-plik[href$="README.md"] .konfiguracja-drzewo-zmiana').count()) === 1);
   const katalogu = strona.locator(".konfiguracja-drzewo-katalog", { hasText: "danaco-serwer-config" });
   wynik("drzewo: katalog zwinięty z aria-expanded", (await katalogu.getAttribute("aria-expanded")) === "false");
   await katalogu.click();
