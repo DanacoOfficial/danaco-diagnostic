@@ -814,7 +814,7 @@ i sesja. Link z e-maila o blokadzie: `POST /api/sesja/reset/bilet {"bilet"}` (41
 po 24 h) daje logowanie wstępne zmiany hasła bez kodu. Logowanie wstępne zmiany hasła daje sesję wyłącznie przez
 `/api/sesja/reset` z nowym hasłem, nigdy samym kodem albo kluczem dostępu. Poczta (`poczta`): poczta firmowa `mail.danaco-group.pl:587`, STARTTLS, konto `noreply@danaco-group.pl`,
 hasło w `plik_hasla` (root 0600); wiadomości w wersji tekstowej i HTML z logo (`wiadomosci.py`). Poczty Nexusa
-(danaco-nexus.pl) program nie używa. Jednostka ma `ReadWritePaths=-/etc/danaco/danaco-diagnostic -/etc/danaco/haslo` (katalog sekretów pod katalogiem głównym serwera leży poza `/etc` i jest zapisywalny).
+(danaco-nexus.pl) program nie używa. Jednostka ma `ReadWritePaths=-/etc/danaco/danaco-diagnostic -/etc/danaco/haslo -/etc/ssh/sshd_config.d` (hasło i ustawienia SSH przywracane ze wzorca; katalog sekretów pod katalogiem głównym serwera leży poza `/etc` i jest zapisywalny).
 
 **Brama HTTPS**: `gniazdo_bramy` (`/run/danaco-diagnostic/brama.sock`, 0660 root:`grupa_bramy` = caddy) — nasłuch
 przez gniazdo uniksowe, do którego łączy się tylko Caddy (witryna `diagnostyka.danaco-group.pl`, `reverse_proxy
