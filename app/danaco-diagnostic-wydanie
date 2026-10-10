@@ -394,7 +394,7 @@ def przytnij_ustawienia(wersja: Path) -> None:
     """Starsza wersja odrzuca pola ustawień, których nie zna (dodane później) także w obiektach zagnieżdżonych, i usługa by nie wstała.
     Przed cofnięciem takie pola znikają z żywych ustawień; następne wydanie nowszej wersji dopisze brakujące pola najwyższego poziomu z plików startowych."""
     znane = subprocess.run([PYTHON, "-I", "-c", ZNANE_POLA, str(wersja / "app")], check=True, capture_output=True, text=True).stdout.strip()
-    wyniki = {"danaco-nexus": subprocess.run(na_ustawieniach(PRZYCINANIE, znane), capture_output=True, text=True)}
+    wyniki = {NAZWA_SERWERA: subprocess.run(na_ustawieniach(PRZYCINANIE, znane), capture_output=True, text=True)}
     for alias in serwery_produkcji():
         polecenie = " ".join(shlex.quote(czesc) for czesc in na_ustawieniach(PRZYCINANIE, znane))
         wyniki[alias] = subprocess.run(["ssh", "-o", "BatchMode=yes", alias, polecenie], capture_output=True, text=True)
