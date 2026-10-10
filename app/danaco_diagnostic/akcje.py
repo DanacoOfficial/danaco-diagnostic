@@ -12,13 +12,15 @@ import select
 import signal
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import partial
 from pathlib import Path
 from typing import Any
 
 from . import akcje_zadan, akcje_zarzadzania, aktualizacje, kontenery, maszyny, porzadek, procesy, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
-from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, Dostep, etykieta_klucza
+from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
 from .procesy import Proces
@@ -30,12 +32,15 @@ RODZAJE_AKTUALIZACJI = {akcja: rodzaj for rodzaj, akcja in aktualizacje.AKCJE_ZA
 AKCJE = (
     "zakoncz-proces", "zakoncz-pozostalosci", *zarzadzanie_uslugami.AKCJE_USLUG, "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera",
     "sprawdz-dostep", "porzadek-procesow", "zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz",
+    "dodaj-klucz-ssh",
     *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, *akcje_zarzadzania.AKCJE,
 )
 AKCJE_ODCZYTU = ("sprawdz-dostep", "porzadek-procesow")
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", "zakoncz-pozostalosci", "przeladuj-caddy")
 POTWIERDZENIE_KLUCZY = {"wpisz": "klucze", "tekst": "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze"}
 POTWIERDZENIE_USUNIECIA_KLUCZA = {"wpisz": "usuń klucz", "tekst": "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz"}
+ZRODLO_ZADANIA: ContextVar[str | None] = ContextVar("zrodlo_zadania", default=None)
+SEKRET_ZADANIA: ContextVar[str | None] = ContextVar("sekret_zadania", default=None)
 JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"
 OPOZNIENIE_RESTARTU_S = 15
 CZAS_PROSBY_O_KONIEC_S = 10.0
@@ -58,6 +63,7 @@ POWODY_RYZYKA_PROCESU = {
 }
 RYZYKO_ZWYKLEGO_PROCESU = "to działający proces, który może być komuś potrzebny; program, do którego należy, może przestać działać poprawnie."
 MAKS_DLUGOSC_WARTOSCI_W_DZIENNIKU = 200
+MAKS_DLUGOSC_KLUCZA = 4096
 
 
 def _zle_zadanie(opis: str) -> BladAkcji:
@@ -127,6 +133,28 @@ def _cel_obcy_klucz(cel: Any) -> dict[str, Any]:
     return {"konto": konto, "odcisk": odcisk}
 
 
+def _cel_nowy_klucz(cel: Any) -> dict[str, Any]:
+    if not isinstance(cel, dict) or set(cel) != {"konto", "klucz"}:
+        raise _zle_zadanie("Klucz trzeba wskazać kontem (konto) i wierszem klucza publicznego (klucz).")
+    konto, klucz = cel["konto"], cel["klucz"]
+    if not isinstance(konto, str) or konto not in KONTA:
+        raise _zle_zadanie("Nazwa konta jest niepoprawna.")
+    if not isinstance(klucz, str) or not klucz.strip() or len(klucz) > MAKS_DLUGOSC_KLUCZA:
+        raise _zle_zadanie("Wiersz klucza publicznego jest pusty albo za długi.")
+    return {"konto": konto, "klucz": klucz.strip()}
+
+
+@contextmanager
+def dane_zadania(zrodlo: str | None, sekret: str | None = None) -> Iterator[None]:
+    """Adres zlecenia i sekret akcji (np. nowe hasło) dostępne dla modułów akcji tylko na czas jednego wywołania."""
+    znacznik_zrodla, znacznik_sekretu = ZRODLO_ZADANIA.set(zrodlo), SEKRET_ZADANIA.set(sekret)
+    try:
+        yield
+    finally:
+        SEKRET_ZADANIA.reset(znacznik_sekretu)
+        ZRODLO_ZADANIA.reset(znacznik_zrodla)
+
+
 WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     "zakoncz-proces": _cel_proces,
     "zakoncz-pozostalosci": _cel_pozostalosci,
@@ -141,6 +169,7 @@ WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     "przywroc-klucze-ssh": _cel_pusty,
     "uruchom-ponownie-tunel": _cel_pusty,
     "usun-obcy-klucz": _cel_obcy_klucz,
+    "dodaj-klucz-ssh": _cel_nowy_klucz,
     **dict.fromkeys(akcje_zadan.AKCJE_ZADAN, akcje_zadan.waliduj_cel),
     **dict.fromkeys(RODZAJE_AKTUALIZACJI, _cel_pusty),
     **akcje_zarzadzania.WALIDATORY,
@@ -189,6 +218,7 @@ class Akcje:
     def przygotuj(self, zadanie: dict[str, Any], zrodlo: str) -> dict[str, Any]:
         try:
             serwer, akcja, cel = self._rozbierz_zadanie(zadanie)
+            sekret = self._sekret_zadania(akcja, cel, zadanie.get("sekret"))
         except BladAkcji as blad:
             dziennik.akcja(
                 "ostrzezenie", akcja=_do_dziennika(zadanie.get("akcja")), serwer=_do_dziennika(zadanie.get("serwer")),
@@ -200,9 +230,10 @@ class Akcje:
             if not dostepne:
                 raise BladAkcji(kod or "akcje-niedostepne", powod or "Naprawy są wyłączone.")
             lokalnie = serwer == self.ustawienia.serwer
-            opis = self.przygotuj_lokalnie(akcja, cel) if lokalnie else self._przygotuj_zdalnie(serwer, akcja, cel)
+            with dane_zadania(zrodlo):
+                opis = self.przygotuj_lokalnie(akcja, cel) if lokalnie else self._przygotuj_zdalnie(serwer, akcja, cel)
             potwierdzenie = (opis.get("potwierdzenie_dodatkowe") or {}).get("wpisz")
-            token = self.uwierzytelnianie.wydaj_token(serwer, akcja, cel, zrodlo, potwierdzenie)
+            token = self.uwierzytelnianie.wydaj_token(serwer, akcja, cel, zrodlo, potwierdzenie, sekret)
         except BladAkcji as blad:
             self._zapisz("ostrzezenie", "przygotuj", akcja, serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
             raise
@@ -241,10 +272,11 @@ class Akcje:
                     self._zapisz("ostrzezenie", "haslo", token.akcja, token.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
                     raise
                 self._zapisz("info", "haslo", token.akcja, token.serwer, cel, zrodlo, "ok")
-            if token.serwer == self.ustawienia.serwer:
-                wynik = self.wykonaj_lokalnie(token.akcja, cel)
-            else:
-                wynik = self._wykonaj_zdalnie(token.serwer, token.akcja, cel)
+            with dane_zadania(zrodlo, token.sekret):
+                if token.serwer == self.ustawienia.serwer:
+                    wynik = self.wykonaj_lokalnie(token.akcja, cel)
+                else:
+                    wynik = self._wykonaj_zdalnie(token.serwer, token.akcja, cel)
         except BladAkcji as blad:
             if blad.kod not in ("zle-haslo", "haslo-zablokowane", "haslo-nieustawione"):
                 self._zapisz("ostrzezenie", "wykonanie", token.akcja, token.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
@@ -265,14 +297,20 @@ class Akcje:
             cel = WALIDATORY_CELU[akcja](dane.get("cel"))
             if tryb not in ("przygotuj", "wykonaj") or (tryb == "przygotuj" and akcja in AKCJE_ODCZYTU):
                 raise _zle_zadanie("Nieznany tryb polecenia.")
+            sekret = self._sekret_zadania(akcja, cel, dane.get("sekret")) if tryb == "wykonaj" else None
+            zrodlo_wlasciciela = dane.get("zrodlo_wlasciciela")
+            if zrodlo_wlasciciela is not None and not isinstance(zrodlo_wlasciciela, str):
+                raise _zle_zadanie("Adres zlecającego jest niepoprawny.")
         except BladAkcji as blad:
             dziennik.akcja("ostrzezenie", zdarzenie="polecenie-podpisane", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
             raise
         zlecenie = f"zlecenie:{dane['zlecil']}"
         if tryb == "przygotuj":
-            return {"ok": True, **self.przygotuj_lokalnie(akcja, cel)}
+            with dane_zadania(zrodlo_wlasciciela):
+                return {"ok": True, **self.przygotuj_lokalnie(akcja, cel)}
         try:
-            wynik = self.wykonaj_lokalnie(akcja, cel)
+            with dane_zadania(zrodlo_wlasciciela, sekret):
+                wynik = self.wykonaj_lokalnie(akcja, cel)
         except BladAkcji as blad:
             self._zapisz("ostrzezenie", "wykonanie", akcja, self.ustawienia.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat, zlecenie=zlecenie)
             raise
@@ -311,8 +349,19 @@ class Akcje:
         dziennik.akcja(poziom, akcja=akcja, serwer=serwer, cel=cel, zrodlo=zrodlo, wynik=wynik, zdarzenie=zdarzenie,
                        komunikat=komunikat, zlecenie=zlecenie)
 
+    @staticmethod
+    def _sekret_zadania(akcja: str, cel: dict[str, Any], wartosc: Any) -> str | None:
+        """Sekret żądania (np. nowe hasło konta) przyjmują wyłącznie akcje, które go wymagają; komunikaty błędów nigdy go nie powtarzają."""
+        walidator = akcje_zarzadzania.SEKRETY.get(akcja)
+        if walidator is None:
+            if wartosc is not None:
+                raise _zle_zadanie("Ta akcja nie przyjmuje dodatkowych danych.")
+            return None
+        return walidator(cel, wartosc)
+
     def _kontekst(self, z_kontenerami: bool = False) -> Kontekst:
         k = Kontekst(self.ustawienia, self.poprzednia, wykonawca=self.wykonawca, korzen=self.korzen)
+        k.zrodlo_zadania, k.sekret_zadania = ZRODLO_ZADANIA.get(), SEKRET_ZADANIA.get()
         sesje.podlacz(k)
         if z_kontenerami:
             kontenery.zbierz(k)
@@ -331,6 +380,7 @@ class Akcje:
             "przywroc-klucze-ssh": self._przygotuj_przywrocenie_kluczy,
             "uruchom-ponownie-tunel": self._przygotuj_tunel,
             "usun-obcy-klucz": self._przygotuj_usuniecie_obcego_klucza,
+            "dodaj-klucz-ssh": self._przygotuj_dodanie_klucza,
             **{a: partial(self._przygotuj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
             **{a: (lambda _, a=a: self._przygotuj_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
             **{a: partial(self._przygotuj_zarzadzanie, a) for a in akcje_zarzadzania.AKCJE},
@@ -357,6 +407,7 @@ class Akcje:
             "przywroc-klucze-ssh": lambda _: _wynik_z_listy(self.dostep.przywroc_klucze(), "Klucze zgadzają się ze wzorcem. Nie było czego przywracać.", "Klucze przywrócone"),
             "uruchom-ponownie-tunel": lambda _: _wynik_z_listy(self.dostep.uruchom_tunel_ponownie(), "", "Tunel uruchomiony ponownie"),
             "usun-obcy-klucz": lambda cel: {"komunikat": self.dostep.usun_obcy_klucz(cel["konto"], cel["odcisk"])},
+            "dodaj-klucz-ssh": lambda cel: {"komunikat": self.dostep.dodaj_klucz(cel["konto"], cel["klucz"]), "szczegoly": {"konto": cel["konto"]}},
             **{a: partial(self._wykonaj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
             **{a: (lambda _, a=a: self._rozpocznij_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
             **{a: partial(self._wykonaj_zarzadzanie, a) for a in akcje_zarzadzania.AKCJE},
@@ -373,11 +424,15 @@ class Akcje:
                 blokada.release()
 
     def _przygotuj_zdalnie(self, serwer: str, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
-        odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, {"akcja": akcja, "cel": cel, "tryb": "przygotuj"}, LIMIT_PRZYGOTOWANIA_ZDALNEGO_S)
+        tresc = {"akcja": akcja, "cel": cel, "tryb": "przygotuj", "zrodlo_wlasciciela": ZRODLO_ZADANIA.get()}
+        odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, tresc, LIMIT_PRZYGOTOWANIA_ZDALNEGO_S)
         return _wynik_zdalny(odpowiedz, ("opis", "skutek", "ostrzezenia", "ryzyko", "ryzyko_opis", "odwracalne", "cofniecie", "szczegoly", "potwierdzenie_dodatkowe"))
 
     def _wykonaj_zdalnie(self, serwer: str, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
-        odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, {"akcja": akcja, "cel": cel, "tryb": "wykonaj"}, LIMIT_POLECENIA_ZDALNEGO_S)
+        tresc = {"akcja": akcja, "cel": cel, "tryb": "wykonaj", "zrodlo_wlasciciela": ZRODLO_ZADANIA.get()}
+        if SEKRET_ZADANIA.get() is not None:
+            tresc["sekret"] = SEKRET_ZADANIA.get()
+        odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, tresc, LIMIT_POLECENIA_ZDALNEGO_S)
         return _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze",))
 
     # --- zakończenie procesu -------------------------------------------------------------------
@@ -840,6 +895,28 @@ class Akcje:
             ],
             "srednie" if dziala else "niskie", "przerywa połączenia przez tunel na chwilę." if dziala else "tunel i tak nie działa poprawnie.",
             "tak", "Tunel odtwarza się z tych samych plików ustawień; komputer właściciela łączy się z nim sam po kilkudziesięciu sekundach.", szczegoly,
+        )
+
+    def _przygotuj_dodanie_klucza(self, cel: dict[str, Any]) -> dict[str, Any]:
+        try:
+            klucz, _ = self.dostep.sprawdz_nowy_klucz(cel["konto"], cel["klucz"])
+        except BladDostepu as blad:
+            raise BladAkcji("cel-niedozwolony", str(blad)) from blad
+        ostrzezenia = [
+            f"Każdy, kto ma pasujący klucz prywatny, będzie mógł zalogować się na konto {cel['konto']} bez hasła.",
+            "Klucza nie ma we wzorcu dostępu, więc „Sprawdź dostęp” pokaże go jako obcy, dopóki nie zapamiętasz wzorca od nowa.",
+        ]
+        if not klucz.ogranicza_adres:
+            ostrzezenia.append("Klucz nie ma opcji from=, więc działa z każdego adresu.")
+        szczegoly = [
+            ("Konto", cel["konto"]), ("Klucz", etykieta_klucza(klucz)), ("Odcisk", klucz.odcisk), ("Typ", klucz.typ),
+            ("Opcje", ", ".join(klucz.nazwy_opcji) or "brak"),
+        ]
+        return _opis_przygotowania(
+            f"Dodać klucz {etykieta_klucza(klucz)} do konta {cel['konto']}?", ostrzezenia,
+            "wysokie", "klucz daje pełny dostęp do konta tym, którzy mają jego część prywatną.",
+            "tak", "Klucz można usunąć w obszarze Dostęp („Usuń obcy klucz”), o ile nie należy do wzorca.", szczegoly,
+            {"wpisz": cel["konto"], "tekst": f"Aby potwierdzić dodanie klucza, wpisz nazwę konta: {cel['konto']}"},
         )
 
     def _przygotuj_usuniecie_obcego_klucza(self, cel: dict[str, Any]) -> dict[str, Any]:

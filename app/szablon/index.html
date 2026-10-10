@@ -1097,6 +1097,16 @@ a.nazwa-wiersza:hover, a.nazwa-wiersza:focus-visible { background-size: 100% 1px
 .stronicowanie-dziennika { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
 .tresc-dziennika { font: 400 0.8125rem/1.45 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .formularz-dziennika { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.bezp-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bezp-pole-klucza { display: grid; gap: 6px; grid-column: 1 / -1; }
+.bezp-pole-klucza label { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }
+.bezp-pole-klucza textarea {
+  min-height: 7rem; padding: 12px 16px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia);
+  color: var(--tekst-silny); width: 100%; font: 400 0.8125rem/1.45 var(--kroj-mono); resize: vertical; overflow-wrap: anywhere;
+}
+.bezp-pole-klucza textarea:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+.bezp-sciezka-pliku { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-block: 8px; }
+.bezp-sciezka-pliku .k-maly { margin: 0; }
 .certyfikaty-witryny { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .certyfikat-witryny { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .siatka-formularza { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 16px 24px; align-items: start; margin: 16px 0; }
@@ -2266,6 +2276,7 @@ const OPISY = {
     dostepPrzywroc: "Naprawia tylko to, co odbiega od wzorca: dopisuje brakujące klucze, przywraca pliki ustawień SSH i uruchamia tunel ponownie. Obcych kluczy nie usuwa. Przed zmianą pokaże dokładnie, co się zmieni, i poprosi o potwierdzenie.",
     dostepZapamietaj: "Zapisuje klucze logowania, ustawienia SSH i listę połączeń tunelu widoczne teraz jako wzorzec, do którego wraca „Przywróć dostęp”. Sam zapis niczego na serwerze nie zmienia.",
     dostepTunel: "Przeładowuje ustawienia sieci, a gdy to nie wystarczy, tworzy interfejs tunelu od nowa. Na chwilę przerywa połączenia przez tunel; strona i SSH z internetu działają dalej.",
+    dostepDodajKlucz: "Dopisuje wklejony klucz publiczny na końcu pliku authorized_keys wybranego konta. Klucz jest sprawdzany programem ssh-keygen przed zapisem. Wymaga potwierdzenia i wpisania nazwy konta.",
     dostepUsunKlucz: "Usuwa ten klucz z pliku logowania konta. Kto się nim loguje, straci dostęp, a „Przywróć dostęp” go nie odtworzy. Wymaga osobnego potwierdzenia.",
   },
   karta: {
@@ -5393,8 +5404,16 @@ const KONTEKSTY_DOSTEPU = {
     coSieStanie: ["Klucz zniknie z pliku logowania konta."],
   },
 };
-function kontekstDostepu(akcja, serwer, cel) {
-  return Object.assign({ serwer, akcja, cel: cel || {}, kicker: "Dostęp", tytulSukcesu: "Gotowe", tytulBledu: "Nie wykonano", fakty: [["Serwer", serwer]], ostrzezenia: [] }, KONTEKSTY_DOSTEPU[akcja]);
+KONTEKSTY_DOSTEPU["dodaj-klucz-ssh"] = {
+  tytul: "Dodać klucz SSH?", przycisk: "Dodaj klucz",
+  ryzyko: { poziom: "wysokie", powod: "Klucz daje pełny dostęp do konta tym, którzy mają jego część prywatną." },
+  cofniecie: "Klucz można usunąć w obszarze Dostęp, o ile nie należy do wzorca.",
+  coSieStanie: ["Klucz zostanie dopisany do pliku logowania wybranego konta."],
+};
+const FORMULARZ_NOWEGO_KLUCZA = { konto: "", klucz: "" };
+const WZOR_KLUCZA_PUBLICZNEGO = /(?:^|\s)(?:ssh-|ecdsa-|sk-)[a-z0-9@.-]+\s+[A-Za-z0-9+/]{20,}={0,3}(?:\s|$)/;
+function kontekstDostepu(akcja, serwer, cel, fakty) {
+  return Object.assign({ serwer, akcja, cel: cel || {}, kicker: "Dostęp", tytulSukcesu: "Gotowe", tytulBledu: "Nie wykonano", fakty: fakty || [["Serwer", serwer]], ostrzezenia: [] }, KONTEKSTY_DOSTEPU[akcja]);
 }
 function wpisDostepu(serwer) {
   if (!app.dostep[serwer]) app.dostep[serwer] = { dane: null, blad: null, trwa: false, pobrano: 0 };
@@ -5456,13 +5475,48 @@ function blokKluczyDostepu(d, ctx) {
   return blok({ klucz: "dostep-klucze", kicker: "Klucze logowania", tytul: "Kto może się zalogować", opis: "Klucze z plików authorized_keys kont root, admin i agent, porównane ze wzorcem." },
     konta.length ? konta.map((konto) => h("div", { klasa: "dostep-konto", klucz: "dostep|konto|" + konto.konto },
       h("h3", { klasa: "k-tytul-karty" }, "Konto " + konto.konto),
+      sciezkiKluczyKonta(ctx, konto),
       tablica(konto.prawa).map((p, i) => komunikat("krytyczne", p, null)),
       tabelaKluczyDostepu(konto, ctx))) : pustyKomunikat("Na tym serwerze nie ma kont root, admin ani agent.", "info"));
 }
-function blokUstawienDostepu(d) {
+function sciezkiKluczyKonta(ctx, konto) {
+  if (!sciezkaPoprawna(konto.plik)) return null;
+  return h("div", { klasa: "bezp-sciezka-pliku", klucz: "dostep|sciezki|" + konto.konto },
+    h("span", { klasa: "k-maly" }, "Plik kluczy:"),
+    elementSciezki(ctx.nazwa, konto.plik, { rodzaj: "plik", zwarty: true, etykieta: "plik kluczy konta " + konto.konto, klucz: "dostep-klucze" }),
+    sciezkaPoprawna(konto.katalog_ssh) ? elementSciezki(ctx.nazwa, konto.katalog_ssh, { zwarty: true, etykieta: "katalog .ssh konta " + konto.konto, klucz: "dostep-ssh" }) : null);
+}
+function blokDodaniaKlucza(d, ctx) {
+  const konta = tablica(d.klucze && d.klucze.konta).map((x) => x.konto);
+  const f = formularzZarzadzania("nowy-klucz|" + ctx.nazwa, FORMULARZ_NOWEGO_KLUCZA);
+  if (!konta.includes(f.konto)) f.konto = konta.length ? konta[0] : "";
+  const klucz = f.klucz.trim();
+  let powod = ctx.blokada;
+  if (!powod && !konta.length) powod = "Na tym serwerze nie ma kont root, admin ani agent.";
+  if (!powod && !klucz) powod = "Wklej wiersz klucza publicznego.";
+  if (!powod && /[\r\n]/.test(klucz)) powod = "Wklej dokładnie jeden wiersz klucza publicznego.";
+  if (!powod && !WZOR_KLUCZA_PUBLICZNEGO.test(klucz)) powod = "To nie wygląda na klucz publiczny SSH (np. ssh-ed25519 AAAA… komentarz).";
+  const idPola = "zarz-klucz-ssh";
+  return blok({ klucz: "dostep-nowy-klucz", kicker: "Nowy klucz", tytul: "Dodaj klucz SSH", podtytul: "Klucz publiczny trafia na koniec pliku authorized_keys wybranego konta. Kto ma pasujący klucz prywatny, zaloguje się na to konto bez hasła." },
+    h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "dostep|formularz-klucza", onsubmit: (e) => { e.preventDefault(); } },
+      poleWyboru({ klucz: "konto-klucza", etykieta: "Konto", wartosc: f.konto, opis: OPISY.zarzadzanie.pola.kontoKlucza, opcje: konta.length ? konta.map((n) => [n, n]) : [["", "brak kont"]], zmiana: (v) => { f.konto = v; odswiezWidok(); } }),
+      h("div", { klasa: "bezp-pole-klucza", klucz: "dostep|pole-klucza" },
+        h("label", { for: idPola }, "Klucz publiczny"),
+        h("textarea", { id: idPola, klucz: "dostep|wejscie-klucza", rows: "4", spellcheck: "false", autocomplete: "off", autocapitalize: "off", wartosc: f.klucz, opis: OPISY.zarzadzanie.pola.kluczPubliczny, oninput: (e) => { f.klucz = e.target.value; odswiezWidok(); } })),
+      przyciskAkcji({
+        klucz: "dostep|klucz|dodaj", tekst: "Dodaj klucz", maly: false, wariant: "przycisk-obrys", dostepna: !powod, powodBlokady: powod,
+        etykietaDostepna: "Dodaj klucz SSH do konta " + f.konto + " na serwerze " + ctx.nazwa, opis: powod ? "Niedostępne: " + powod : OPISY.przyciski.dostepDodajKlucz,
+        dziala: () => otworzOknoAkcji(kontekstDostepu("dodaj-klucz-ssh", ctx.nazwa, { konto: f.konto, klucz }, [["Serwer", ctx.nazwa], ["Konto", f.konto]])),
+      })));
+}
+function blokUstawienDostepu(d, ctx) {
   const sshd = d.sshd || {};
   const pliki = tablica(sshd.pliki);
+  const katalog = sciezkaPoprawna(sshd.katalog) ? sshd.katalog : null;
   return blok({ klucz: "dostep-sshd", kicker: "Usługa SSH", tytul: "Ustawienia SSH" },
+    katalog ? h("div", { klasa: "bezp-sciezka-pliku", klucz: "dostep|katalog-sshd" },
+      h("span", { klasa: "k-maly" }, "Katalog ustawień:"),
+      elementSciezki(ctx.nazwa, katalog, { zwarty: true, etykieta: "katalog ustawień SSH", klucz: "dostep-sshd" })) : null,
     sshd.skladnia_ok === false ? komunikat("krytyczne", "Ustawienia SSH mają błąd składni: " + tekstLub(sshd.blad_skladni, "sshd -t zgłosił błąd") + ".") : null,
     sshd.nasluchuje === false ? komunikat("krytyczne", "Usługa SSH nie odpowiada na porcie 22.") : null,
     pliki.length
@@ -5470,7 +5524,10 @@ function blokUstawienDostepu(d) {
         h("thead", null, h("tr", null, h("th", { scope: "col" }, "Plik ustawień"), h("th", { scope: "col" }, "Stan"))),
         h("tbody", null, pliki.map((p) => {
           const [poziom, tekst] = STANY_PLIKU_SSH[p.stan] || ["neutralna", String(p.stan)];
-          return h("tr", { klucz: "dostep|plik|" + p.nazwa }, h("td", { klasa: "mono" }, p.nazwa), h("td", null, plakietka(poziom, tekst)));
+          const sciezka = katalog ? katalog + "/" + p.nazwa : null;
+          return h("tr", { klucz: "dostep|plik|" + p.nazwa },
+            h("td", null, h("span", { klasa: "mono" }, p.nazwa), sciezka && p.stan !== "brakuje" ? elementSciezki(ctx.nazwa, sciezka, { rodzaj: "plik", zwarty: true, etykieta: "plik ustawień SSH " + p.nazwa, klucz: "dostep-sshd" }) : null),
+            h("td", null, plakietka(poziom, tekst)));
         }))))
       : pustyKomunikat("Nie ma plików ustawień SSH zarządzanych przez Danaco.", "info"));
 }
@@ -5550,7 +5607,8 @@ function trescDostep(ctx) {
         przyciski,
         d.sprawdzono ? h("p", { klasa: "przyciszone", klucz: "dostep|sprawdzono" }, "Sprawdzono " + dataGodzina(d.sprawdzono)) : null),
       blokKluczyDostepu(d, ctx),
-      blokUstawienDostepu(d),
+      blokDodaniaKlucza(d, ctx),
+      blokUstawienDostepu(d, ctx),
       blokTuneluDostepu(d, ctx),
     ],
   };
@@ -6415,6 +6473,8 @@ const NAZWY_AKCJI = {
   "asystent-polecenie": "Polecenie asystenta", "asystent-program": "Program uruchomiony przez asystenta", "asystent-zapis": "Zapis pliku przez asystenta",
   "asystent-ustawienia": "Zmiana ustawień asystenta", "asystent-rozmowa-usun": "Usunięcie rozmowy z asystentem", "asystent-rozmowy-usun": "Usunięcie wszystkich rozmów z asystentem",
   "asystent-instrukcja": "Zmiana instrukcji asystenta", "asystent-instrukcja-przywroc": "Przywrócenie instrukcji asystenta",
+  "zablokuj-adres-w-zaporze": "Zablokowanie adresu w zaporze", "zdejmij-blokade-fail2ban": "Zdjęcie blokady Fail2ban", "dodaj-klucz-ssh": "Dodanie klucza SSH",
+  "usun-konto": "Usunięcie konta", "ustaw-haslo-konta": "Ustawienie hasła konta",
 };
 const NAPRAWY_SERWERA = [
   { akcja: "zwolnij-pamiec-podreczna", tytul: "Zwolnij pamięć podręczną", ryzyko: "niskie", opis: "Opróżnia pamięć podręczną plików. Programy nie są przerywane i nic nie ginie. Zwykle nie jest to potrzebne, bo system oddaje tę pamięć sam.", cofniecie: "Nie ma czego cofać: pamięć podręczna sama odbuduje się podczas pracy." },
@@ -6437,7 +6497,8 @@ const OBSZARY_AKCJI = {
   "sprawdz-dostep": "dostep", "zapamietaj-wzorzec-dostepu": "dostep", "przywroc-dostep": "dostep", "przywroc-klucze-ssh": "dostep", "uruchom-ponownie-tunel": "dostep", "usun-obcy-klucz": "dostep",
   "sprawdz-aktualizacje": "aktualizacje", "aktualizuj-bezpieczenstwa": "aktualizacje", "aktualizuj-wszystkie": "aktualizacje",
   "utworz-konto": "konta", "zablokuj-konto": "konta", "odblokuj-konto": "konta", "dodaj-konto-do-grupy": "konta", "usun-konto-z-grupy": "konta",
-  "dodaj-regule-zapory": "zapora", "usun-regule-zapory": "zapora", "przeladuj-caddy": "witryny", "zatrzymaj-maszyne": "maszyny",
+  "dodaj-regule-zapory": "zapora", "usun-regule-zapory": "zapora", "zablokuj-adres-w-zaporze": "zapora", "zdejmij-blokade-fail2ban": "zapora", "dodaj-klucz-ssh": "dostep",
+  "usun-konto": "konta", "ustaw-haslo-konta": "konta", "przeladuj-caddy": "witryny", "zatrzymaj-maszyne": "maszyny",
   "usun-sesje-claude": "sesje", "zakoncz-sesje-claude": "sesje", "kopie-punkt-montuj": "kopie", "kopie-punkt-odmontuj": "kopie", "kosz-usun": "kosz", "kosz-przywroc": "kosz",
 };
 Object.assign(OPISY, {
@@ -6495,6 +6556,7 @@ function opisCelu(cel) {
   if (typeof cel.program === "string") return skroconyTekst(cel.program, HISTORIA_NAPRAW.maksPolecenia);
   if (typeof cel.plik === "string") return cel.plik;
   if (cel.jednostka) return String(cel.jednostka);
+  if (typeof cel.wiezienie === "string" && typeof cel.adres === "string") return cel.adres + " (więzienie " + cel.wiezienie + ")";
   if (typeof cel.adres === "string") return cel.alias ? cel.adres + " (alias " + cel.alias + ")" : cel.adres;
   if (typeof cel.nazwa === "string") return cel.nazwa;
   if (cel.pid !== undefined) return "PID " + cel.pid;
@@ -6859,7 +6921,7 @@ Object.assign(OPISY.zarzadzanie.kolumny, {
     grupy: "Grupy dodatkowe konta. Grupy o szerokich uprawnieniach (administrowanie systemem, urządzeniami, kontenerami) są wyróżnione.",
     logowanie: "Kiedy i skąd konto zalogowało się ostatnio, według systemowego rejestru logowań.",
     klucze: "Liczba kluczy SSH w pliku authorized_keys konta. Klucze kont root, admin i agent edytuje się w obszarze Dostęp.",
-    akcja: "Blokada odbiera kontu możliwość logowania hasłem i kluczem SSH; odblokowanie ją przywraca. Wymaga potwierdzenia.",
+    akcja: "Blokada odbiera kontu możliwość logowania hasłem i kluczem SSH; odblokowanie ją przywraca. Hasło ustawia się w formularzu poniżej. Usunięcie konta przenosi jego katalog domowy do kosza. Każde działanie wymaga potwierdzenia.",
   },
 });
 Object.assign(OPISY.zarzadzanie.przyciski, {
@@ -6868,7 +6930,19 @@ Object.assign(OPISY.zarzadzanie.przyciski, {
   zalozKonto: "Zakłada konto z własną grupą i katalogiem domowym, bez hasła i bez kluczy SSH. Wymaga potwierdzenia.",
   dodajDoGrupy: "Dodaje wybrane konto do wybranej grupy. Zalogowane sesje zobaczą nowe uprawnienia po ponownym zalogowaniu. Wymaga potwierdzenia, a przy grupach o szerokich uprawnieniach także wpisania nazwy konta.",
   usunZGrupy: "Usuwa wybrane konto z wybranej grupy dodatkowej. Wymaga potwierdzenia.",
+  usunKonto: "Usuwa konto z systemu. Katalog domowy trafia do kosza i można go stamtąd przywrócić. Wymaga potwierdzenia i wpisania nazwy konta.",
+  ustawHaslo: "Ustawia wpisane hasło wybranemu kontu. Hasło nie trafia do dziennika ani do adresu strony. Wymaga potwierdzenia i wpisania nazwy konta.",
+  wybierzKontoHasla: "Przenosi to konto do formularza ustawiania hasła poniżej.",
 });
+Object.assign(OPISY.zarzadzanie.pola, {
+  kontoHasla: "Konto, któremu ma zostać ustawione hasło. Konta chronione nie są na liście.",
+  noweHaslo: "Co najmniej 12 znaków, bez nazwy konta. Hasło idzie do usługi jednorazowo, w treści żądania, i nigdzie nie jest zapisywane.",
+  powtorzHaslo: "To samo hasło jeszcze raz, żeby wykluczyć literówkę.",
+  kontoKlucza: "Konto, do którego pliku authorized_keys zostanie dopisany klucz.",
+  kluczPubliczny: "Jeden wiersz klucza publicznego, zwykle z pliku z końcówką .pub, np. ssh-ed25519 AAAA… komentarz. Przed kluczem można dopisać opcje, np. from=\"10.0.0.0/24\".",
+});
+const FORMULARZ_HASLA_KONTA = { konto: "", haslo: "", powtorz: "" };
+const MIN_DLUGOSC_HASLA_KONTA = 12;
 Object.assign(OPISY.zarzadzanie.pola, {
   nazwaKonta: "Małe litery, cyfry, myślnik i podkreślenie; do 31 znaków. Nazwy zaczynające się od „danaco-” i „nexus-” są zarezerwowane dla kont usług.",
   powlokaKonta: "Program, który uruchamia się po zalogowaniu. „nologin” tworzy konto bez możliwości logowania.",
@@ -6876,6 +6950,14 @@ Object.assign(OPISY.zarzadzanie.pola, {
   grupaKonta: "Grupa, do której konto ma zostać dodane albo z której ma zostać usunięte.",
 });
 const KONTEKSTY_ZARZADZANIA = {
+  "usun-konto": {
+    tytul: "Usunąć konto?", przycisk: "Usuń konto", ryzyko: { poziom: "wysokie", powod: "Konto i jego uprawnienia przestaną istnieć." },
+    cofniecie: "Katalog domowy wraca z kosza w eksploratorze plików, ale samo konto trzeba założyć od nowa.", coSieStanie: ["Konto zniknie z systemu, a jego katalog domowy trafi do kosza."],
+  },
+  "ustaw-haslo-konta": {
+    tytul: "Ustawić hasło konta?", przycisk: "Ustaw hasło", ryzyko: { poziom: "wysokie", powod: "Każdy, kto zna nowe hasło, może zalogować się na to konto." },
+    cofniecie: "Hasła nie da się odczytać ani przywrócić. Kolejne hasło ustawia się tym samym przyciskiem.", coSieStanie: ["Dotychczasowe hasło konta przestanie działać."],
+  },
   "utworz-konto": {
     tytul: "Założyć konto?", przycisk: "Załóż konto", ryzyko: { poziom: "niskie", powod: "Nowe konto bez hasła i kluczy niczego nie otwiera." },
     cofniecie: "Konto można zablokować na tej stronie; usunięcie konta i jego plików robi się ręcznie na serwerze.",
@@ -6915,12 +6997,35 @@ function przyciskKonta(ctx, k, akcja, tekst, opisRef) {
     dziala: () => otworzOknoAkcji(kontekstZarzadzania(akcja, ctx.nazwa, { konto: k.nazwa }, "Konta", [["Serwer", ctx.nazwa], ["Konto", k.nazwa]])),
   });
 }
+function przyciskUsunieciaKonta(ctx, k) {
+  return przyciskAkcji({
+    klucz: "konta|" + k.nazwa + "|usun", tekst: "Usuń konto", maly: true, wSiatce: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
+    etykietaDostepna: "Usuń konto " + k.nazwa + " z serwera " + ctx.nazwa, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.usunKonto,
+    dziala: () => otworzOknoAkcji(kontekstZarzadzania("usun-konto", ctx.nazwa, { konto: k.nazwa }, "Konta", [["Serwer", ctx.nazwa], ["Konto", k.nazwa]])),
+  });
+}
+function przyciskWyboruKontaHasla(ctx, k) {
+  return przyciskAkcji({
+    klucz: "konta|" + k.nazwa + "|haslo", tekst: "Ustaw hasło", maly: true, wSiatce: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
+    etykietaDostepna: "Ustaw hasło konta " + k.nazwa + " na serwerze " + ctx.nazwa, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.wybierzKontoHasla,
+    dziala: () => {
+      formularzZarzadzania("haslo-konta|" + ctx.nazwa, FORMULARZ_HASLA_KONTA).konto = k.nazwa;
+      odswiezWidok();
+      const pole = id("zarz-nowe-haslo");
+      if (pole) pole.focus();
+    },
+  });
+}
 function wierszeKont(ctx, konta, grupyWrazliwe) {
   return konta.map((k) => {
     const lokalnieChronione = tekstLub(k.powod_ochrony, null);
+    const nieusuwalne = tekstLub(k.powod_nieusuwalnosci, null);
     const akcja = lokalnieChronione
       ? blokadaWKomorceZarzadzania("konta|" + k.nazwa + "|ochrona", "Chronione", lokalnieChronione)
-      : (k.zablokowane ? przyciskKonta(ctx, k, "odblokuj-konto", "Odblokuj", "odblokujKonto") : przyciskKonta(ctx, k, "zablokuj-konto", "Zablokuj", "zablokujKonto"));
+      : h("span", { klasa: "bezp-przyciski", klucz: "konta|" + k.nazwa + "|przyciski" },
+        k.zablokowane ? przyciskKonta(ctx, k, "odblokuj-konto", "Odblokuj", "odblokujKonto") : przyciskKonta(ctx, k, "zablokuj-konto", "Zablokuj", "zablokujKonto"),
+        przyciskWyboruKontaHasla(ctx, k),
+        nieusuwalne ? blokadaWKomorceZarzadzania("konta|" + k.nazwa + "|usun-ochrona", "Nie do usunięcia", nieusuwalne) : przyciskUsunieciaKonta(ctx, k));
     return {
       klucz: k.nazwa, klasa: k.zablokowane ? "problem" : null,
       komorki: {
@@ -7003,6 +7108,42 @@ function blokGrupKont(ctx, d, konta) {
       akcja("dodaj-konto-do-grupy", "Dodaj do grupy", powodDodania, "dodajDoGrupy", "przycisk-obrys"),
       akcja("usun-konto-z-grupy", "Usuń z grupy", powodUsuniecia, "usunZGrupy", "przycisk-obrys")));
 }
+function blokHaslaKontaSystemu(ctx, konta) {
+  const zmienne = konta.filter((k) => !k.powod_ochrony);
+  const f = formularzZarzadzania("haslo-konta|" + ctx.nazwa, FORMULARZ_HASLA_KONTA);
+  if (!zmienne.some((k) => k.nazwa === f.konto)) f.konto = zmienne.length ? zmienne[0].nazwa : "";
+  let powod = ctx.blokada;
+  if (!powod && !zmienne.length) powod = "Nie ma kont, którym można ustawić hasło z tej strony.";
+  if (!powod && f.haslo.length < MIN_DLUGOSC_HASLA_KONTA) powod = "Hasło musi mieć co najmniej " + MIN_DLUGOSC_HASLA_KONTA + " znaków.";
+  if (!powod && f.haslo.length > 128) powod = "Hasło może mieć najwyżej 128 znaków.";
+  if (!powod && f.haslo !== f.haslo.trim()) powod = "Hasło nie może zaczynać się ani kończyć spacją.";
+  if (!powod && f.haslo.toLowerCase().includes(f.konto.toLowerCase())) powod = "Hasło nie może zawierać nazwy konta.";
+  if (!powod && f.haslo !== f.powtorz) powod = "Oba wpisy hasła muszą być takie same.";
+  return blok({ klucz: "konta-haslo", kicker: "Hasło", tytul: "Ustaw hasło konta", podtytul: "Hasło trafia do usługi tylko w treści żądania i nie jest zapisywane w dzienniku ani w adresie strony." },
+    h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "konta|formularz-hasla", onsubmit: (e) => { e.preventDefault(); } },
+      poleWyboru({
+        klucz: "konto-hasla", etykieta: "Konto z nowym hasłem", wartosc: f.konto, opis: OPISY.zarzadzanie.pola.kontoHasla,
+        opcje: zmienne.length ? zmienne.map((k) => [k.nazwa, k.nazwa]) : [["", "brak kont"]], zmiana: (v) => { f.konto = v; odswiezWidok(); },
+      }),
+      poleTekstowe({ klucz: "nowe-haslo", etykieta: "Nowe hasło", typ: "password", wartosc: f.haslo, maks: 128, opis: OPISY.zarzadzanie.pola.noweHaslo, zmiana: (v) => { f.haslo = v; odswiezWidok(); } }),
+      poleTekstowe({ klucz: "powtorz-haslo", etykieta: "Powtórz hasło", typ: "password", wartosc: f.powtorz, maks: 128, opis: OPISY.zarzadzanie.pola.powtorzHaslo, zmiana: (v) => { f.powtorz = v; odswiezWidok(); } }),
+      przyciskAkcji({
+        klucz: "konta|haslo|ustaw", tekst: "Ustaw hasło", maly: false, wariant: "przycisk-obrys", dostepna: !powod, powodBlokady: powod,
+        etykietaDostepna: "Ustaw hasło konta " + f.konto + " na serwerze " + ctx.nazwa, opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski.ustawHaslo,
+        dziala: () => {
+          const kontekst = kontekstZarzadzania("ustaw-haslo-konta", ctx.nazwa, { konto: f.konto }, "Konta", [["Serwer", ctx.nazwa], ["Konto", f.konto]]);
+          kontekst.sekret = f.haslo;
+          f.haslo = "";
+          f.powtorz = "";
+          for (const idPola of ["zarz-nowe-haslo", "zarz-powtorz-haslo"]) {
+            const wejscie = id(idPola);
+            if (wejscie) wejscie.value = "";
+          }
+          odswiezWidok();
+          otworzOknoAkcji(kontekst);
+        },
+      })));
+}
 function trescKonta(ctx) {
   const { w, d, konta } = daneKont(ctx);
   const { wstep } = wstepZarzadzania(ctx, "konta", { bezPolaczenia: "Konta są dostępne, gdy strona ma połączenie z usługą diagnostyki.", ladowanie: "Pobieram konta serwera…" });
@@ -7030,6 +7171,7 @@ function trescKonta(ctx) {
           wiersze, pusty: "Na tym serwerze nie ma kont użytkowników.",
         })),
       blokGrupKont(ctx, d, konta),
+      blokHaslaKontaSystemu(ctx, konta),
       blokNowegoKonta(ctx, d),
       w.pobrano ? h("p", { klasa: "przyciszone", klucz: "konta|pobrano" }, "Pobrano " + dataGodzina(d.pobrano)) : null,
     ],
@@ -7073,6 +7215,58 @@ KONTEKSTY_ZARZADZANIA["usun-regule-zapory"] = {
   tytul: "Usunąć regułę zapory?", przycisk: "Usuń regułę", ryzyko: { poziom: "srednie", powod: "Usługa korzystająca z reguły może przestać odpowiadać." },
   cofniecie: "Regułę można dodać z powrotem z tymi samymi parametrami.", coSieStanie: ["Ruch dopuszczany przez regułę zostanie zablokowany."],
 };
+KONTEKSTY_ZARZADZANIA["zablokuj-adres-w-zaporze"] = {
+  tytul: "Zablokować adres w zaporze?", przycisk: "Zablokuj adres", ryzyko: { poziom: "srednie", powod: "Zablokowany adres straci dostęp do wszystkich usług serwera." },
+  cofniecie: "Regułę blokującą usuwa się na tej stronie przyciskiem „Zdejmij blokadę”.", coSieStanie: ["Zapora odrzuci cały ruch przychodzący z tego adresu."],
+};
+KONTEKSTY_ZARZADZANIA["zdejmij-blokade-fail2ban"] = {
+  tytul: "Zdjąć blokadę Fail2ban?", przycisk: "Zdejmij blokadę", ryzyko: { poziom: "srednie", powod: "Adres, który wyglądał na atakującego, odzyska dostęp." },
+  cofniecie: "Adres można zablokować w zaporze na tej stronie albo poczekać, aż Fail2ban zablokuje go sam.", coSieStanie: ["Adres będzie mógł znowu próbować logowania."],
+};
+Object.assign(OPISY.zarzadzanie.kolumny, {
+  fail2ban: {
+    adres: "Adres, który Fail2ban zablokował po serii nieudanych prób logowania albo innych naruszeń.",
+    wiezienie: "Reguła Fail2ban, która zablokowała adres, np. sshd dla logowań przez SSH.",
+    akcja: "Zdjęcie blokady pozwala adresowi znowu się łączyć. „Zablokuj w zaporze” dodaje stałą blokadę w UFW. Oba działania wymagają potwierdzenia i wpisania adresu.",
+  },
+  dockerPorty: {
+    kontener: "Kontener, który publikuje port na serwerze, wraz z projektem Compose.",
+    port: "Port serwera, protokół i port wewnątrz kontenera. Zapis 443/tcp → 8443 oznacza: ruch na port 443 serwera trafia na port 8443 kontenera.",
+    zasieg: "Kto może się połączyć: z całego internetu, z sieci prywatnej, spod jednego adresu albo tylko z tego serwera.",
+    zapora: "Czy zapora UFW kontroluje ten port. Porty opublikowane przez Docker omijają UFW, więc ruch do nich przechodzi mimo reguł zapory.",
+  },
+});
+Object.assign(OPISY.zarzadzanie.przyciski, {
+  zablokujAdres: "Dodaje na początku zapory regułę odrzucającą cały ruch przychodzący z podanego adresu albo sieci. Nie obejmuje portów opublikowanych przez Docker. Wymaga potwierdzenia i wpisania adresu.",
+  zdejmijBlokade: "Usuwa regułę blokującą adres. Adres znów będzie mógł łączyć się z serwerem. Wymaga potwierdzenia i wpisania słów „usuń regułę”.",
+  zdejmijBlokadeFail2ban: "Zdejmuje blokadę Fail2ban z tego adresu w tym więzieniu. Wymaga potwierdzenia i wpisania adresu.",
+  zablokujWZaporze: "Dodaje stałą blokadę tego adresu w zaporze UFW. Nie da się zablokować adresu, z którego łączysz się teraz, ani serwerów Danaco. Wymaga potwierdzenia.",
+});
+Object.assign(OPISY.zarzadzanie.pola, {
+  adresBlokady: "Adres IP albo sieć w zapisie 203.0.113.0/24 (najwyżej /16 dla IPv4 i /48 dla IPv6). Nie da się zablokować adresu, z którego teraz łączysz się z serwerem, ani adresów serwerów Danaco, sieci prywatnej i pętli zwrotnej.",
+  komentarzBlokady: "Krótki opis blokady, do 80 znaków, bez apostrofu.",
+});
+const FORMULARZ_BLOKADY_ADRESU = { adres: "", komentarz: "" };
+const WZOR_ADRESU_BLOKADY = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-fA-F:]*:[0-9a-fA-F:.]*)(?:\/\d{1,3})?$/;
+const NAJSZERSZE_BLOKADY = { 4: 16, 6: 48 };
+const NAJWIEKSZE_MASKI = { 4: 32, 6: 128 };
+const ZASIEGI_PORTOW_DOCKERA = {
+  swiat: ["uwaga", "Cały internet", "Port jest dostępny z internetu."],
+  "siec-prywatna": ["info", "Sieć prywatna", "Port jest dostępny z sieci prywatnej serwerów."],
+  adres: ["uwaga", "Jeden adres", "Port jest dostępny pod wskazanym adresem serwera."],
+  lokalnie: ["ok", "Tylko ten serwer", "Port jest dostępny tylko z tego serwera."],
+};
+function powodBledowBlokady(adres, komentarz) {
+  if (!adres) return "Wpisz adres IP albo sieć.";
+  if (!WZOR_ADRESU_BLOKADY.test(adres)) return "Adres musi być adresem IP albo siecią w zapisie 203.0.113.0/24.";
+  const [ip, maska] = adres.split("/");
+  const wersja = ip.includes(":") ? 6 : 4;
+  if (maska !== undefined && Number(maska) > NAJWIEKSZE_MASKI[wersja]) return "Maska sieci jest za duża.";
+  if (maska !== undefined && Number(maska) < NAJSZERSZE_BLOKADY[wersja]) return "Blokować można pojedynczy adres albo sieć nie większą niż /" + NAJSZERSZE_BLOKADY[wersja] + ".";
+  if (komentarz.length > 80) return "Komentarz może mieć najwyżej 80 znaków.";
+  if (komentarz.includes("'")) return "Komentarz nie może zawierać apostrofu.";
+  return null;
+}
 function daneZapory(ctx) {
   const w = wpisZarzadzania(ctx.nazwa + "|zapora");
   return { w, d: w.dane, reguly: w.dane ? tablica(w.dane.reguly).filter((r) => r && typeof r.id === "string") : [] };
@@ -7087,6 +7281,7 @@ function wierszeZapory(ctx, reguly) {
   return reguly.map((r) => {
     const chroniona = tekstLub(r.powod_ochrony, null);
     const wersje = [r.ipv4 ? "IPv4" : null, r.ipv6 ? "IPv6" : null].filter(Boolean).join(", ");
+    const blokujaca = r.dzialanie === "DENY" || r.dzialanie === "REJECT";
     return {
       klucz: r.numery.join("-"),
       komorki: {
@@ -7098,9 +7293,19 @@ function wierszeZapory(ctx, reguly) {
         akcja: chroniona
           ? blokadaWKomorceZarzadzania("zapora|" + r.numery.join("-") + "|ochrona", "Chroniona", chroniona)
           : przyciskAkcji({
-            klucz: "zapora|" + r.numery.join("-") + "|usun", tekst: "Usuń regułę", maly: true, wSiatce: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
-            etykietaDostepna: "Usuń regułę zapory " + tekstLub(r.cel_opis, r.cel) + " na serwerze " + ctx.nazwa, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.usunRegule,
-            dziala: () => otworzOknoAkcji(kontekstZarzadzania("usun-regule-zapory", ctx.nazwa, { numery: r.numery, regula: r.id }, "Zapora", [["Serwer", ctx.nazwa], ["Reguła", tekstLub(r.cel_opis, r.cel)], ["Źródło", tekstLub(r.zrodlo_opis, r.zrodlo)]])),
+            klucz: "zapora|" + r.numery.join("-") + "|usun", tekst: blokujaca ? "Zdejmij blokadę" : "Usuń regułę", maly: true, wSiatce: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
+            etykietaDostepna: (blokujaca ? "Zdejmij blokadę zapory " : "Usuń regułę zapory ") + tekstLub(r.cel_opis, r.cel) + " " + tekstLub(r.zrodlo_opis, r.zrodlo) + " na serwerze " + ctx.nazwa,
+            opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : (blokujaca ? OPISY.zarzadzanie.przyciski.zdejmijBlokade : OPISY.zarzadzanie.przyciski.usunRegule),
+            dziala: () => {
+              const kontekst = kontekstZarzadzania("usun-regule-zapory", ctx.nazwa, { numery: r.numery, regula: r.id }, "Zapora", [["Serwer", ctx.nazwa], ["Reguła", tekstLub(r.cel_opis, r.cel)], ["Źródło", tekstLub(r.zrodlo_opis, r.zrodlo)]]);
+              if (blokujaca) {
+                Object.assign(kontekst, {
+                  tytul: "Zdjąć blokadę zapory?", przycisk: "Zdejmij blokadę", ryzyko: { poziom: "srednie", powod: "Adres znów będzie mógł łączyć się z usługami serwera." },
+                  cofniecie: "Adres można zablokować ponownie na tej stronie.", coSieStanie: ["Zapora przestanie odrzucać ruch z tego adresu."],
+                });
+              }
+              otworzOknoAkcji(kontekst);
+            },
           }),
       },
     };
@@ -7139,6 +7344,89 @@ function blokNowejReguly(ctx, d) {
           [["Serwer", ctx.nazwa], ["Port", port], ["Protokół", f.protokol]])),
       })));
 }
+function blokBlokadyAdresu(ctx, d) {
+  const f = formularzZarzadzania("blokada-adresu|" + ctx.nazwa, FORMULARZ_BLOKADY_ADRESU);
+  const adres = f.adres.trim();
+  const komentarz = f.komentarz.trim();
+  let powod = ctx.blokada;
+  if (!powod && !d.aktywna) powod = "Zapora jest wyłączona, więc blokada adresu niczego by nie zmieniła.";
+  if (!powod) powod = powodBledowBlokady(adres, komentarz);
+  return blok({ klucz: "zapora-blokada", kicker: "Blokada", tytul: "Zablokuj adres", podtytul: "Zapora odrzuci cały ruch przychodzący z podanego adresu albo sieci, także do SSH i witryn. Nie da się zablokować adresu, z którego łączysz się teraz, serwerów Danaco ani sieci prywatnej." },
+    h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "zapora|formularz-blokady", onsubmit: (e) => { e.preventDefault(); } },
+      poleTekstowe({ klucz: "adres-blokady", etykieta: "Adres IP albo sieć", wartosc: f.adres, maks: 43, opis: OPISY.zarzadzanie.pola.adresBlokady, zmiana: (v) => { f.adres = v; odswiezWidok(); } }),
+      poleTekstowe({ klucz: "komentarz-blokady", etykieta: "Opis blokady", wartosc: f.komentarz, maks: 80, opis: OPISY.zarzadzanie.pola.komentarzBlokady, zmiana: (v) => { f.komentarz = v; odswiezWidok(); } }),
+      przyciskAkcji({
+        klucz: "zapora|blokada|zablokuj", tekst: "Zablokuj adres", maly: false, wariant: "przycisk-obrys", dostepna: !powod, powodBlokady: powod,
+        etykietaDostepna: "Zablokuj adres w zaporze serwera " + ctx.nazwa, opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski.zablokujAdres,
+        dziala: () => otworzOknoAkcji(kontekstZarzadzania("zablokuj-adres-w-zaporze", ctx.nazwa, { adres, komentarz }, "Zapora", [["Serwer", ctx.nazwa], ["Adres", adres]])),
+      })));
+}
+function wierszeFail2ban(ctx, f2b) {
+  return tablica(f2b.wiezienia).flatMap((j) => tablica(j.zablokowane).map((adres) => ({
+    klucz: j.nazwa + "|" + adres,
+    komorki: {
+      adres: { tresc: h("span", { klasa: "nazwa-wiersza mono" }, adres) },
+      wiezienie: j.nazwa,
+      akcja: { tresc: h("span", { klasa: "bezp-przyciski", klucz: "fail2ban|" + j.nazwa + "|" + adres },
+        przyciskAkcji({
+          klucz: "fail2ban|" + j.nazwa + "|" + adres + "|zdejmij", tekst: "Zdejmij blokadę", maly: true, wSiatce: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
+          etykietaDostepna: "Zdejmij blokadę Fail2ban z adresu " + adres + " (więzienie " + j.nazwa + ") na serwerze " + ctx.nazwa,
+          opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.zdejmijBlokadeFail2ban,
+          dziala: () => otworzOknoAkcji(kontekstZarzadzania("zdejmij-blokade-fail2ban", ctx.nazwa, { wiezienie: j.nazwa, adres }, "Zapora", [["Serwer", ctx.nazwa], ["Adres", adres], ["Więzienie", j.nazwa]])),
+        }),
+        przyciskAkcji({
+          klucz: "fail2ban|" + j.nazwa + "|" + adres + "|zablokuj", tekst: "Zablokuj w zaporze", maly: true, wSiatce: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
+          etykietaDostepna: "Zablokuj adres " + adres + " w zaporze serwera " + ctx.nazwa,
+          opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.zablokujWZaporze,
+          dziala: () => otworzOknoAkcji(kontekstZarzadzania("zablokuj-adres-w-zaporze", ctx.nazwa, { adres, komentarz: "Fail2ban: " + j.nazwa }, "Zapora", [["Serwer", ctx.nazwa], ["Adres", adres]])),
+        })) },
+    },
+  })));
+}
+function blokFail2ban(ctx, d) {
+  const f2b = d.fail2ban || {};
+  const opisBloku = { klucz: "zapora-fail2ban", kicker: "Fail2ban", tytul: "Blokady Fail2ban", podtytul: "Adresy zablokowane na pewien czas po nieudanych próbach logowania." };
+  if (!f2b.dostepny) return blok(opisBloku, komunikat("info", tekstLub(f2b.powod, "Nie udało się odczytać blokad Fail2ban.")));
+  return blok(opisBloku, tabela({
+    id: "tabela-fail2ban", rejestr: "zarzadzanie", etykieta: "Adresy zablokowane przez Fail2ban",
+    kolumny: [
+      { id: "adres", naglowek: "Adres", glowna: true, opisRef: "zarzadzanie.kolumny.fail2ban.adres" }, { id: "wiezienie", naglowek: "Więzienie", opisRef: "zarzadzanie.kolumny.fail2ban.wiezienie" },
+      { id: "akcja", naglowek: "Działanie", akcja: true, opisRef: "zarzadzanie.kolumny.fail2ban.akcja" },
+    ],
+    wiersze: wierszeFail2ban(ctx, f2b), pusty: "Fail2ban nie blokuje teraz żadnego adresu.",
+  }));
+}
+function wierszePortowDockera(ctx, porty) {
+  return porty.map((p) => {
+    const [poziom, tekst, opis] = ZASIEGI_PORTOW_DOCKERA[p.zasieg] || ["neutralna", String(p.zasieg), null];
+    return {
+      klucz: p.kontener + "|" + p.port_hosta + "|" + p.protokol,
+      komorki: {
+        kontener: { tresc: [linkWiersza(p.kontener, adresKontenera(ctx.nazwa, p.kontener), "Otwiera stronę tego kontenera."), p.projekt ? drugaLinia("projekt " + p.projekt, false, "Projekt Compose, do którego należy kontener.") : null] },
+        port: { tresc: h("span", { klasa: "mono" }, p.port_hosta + "/" + p.protokol + " → " + p.port_kontenera) },
+        zasieg: { tresc: plakietka(poziom, tekst, opis) },
+        zapora: { tresc: p.omija_zapore ? plakietka("uwaga", "Omija UFW", "Docker wpisuje własne reguły przed regułami UFW, więc zapora nie kontroluje tego portu.") : plakietka("ok", "Poza internetem", "Port nasłuchuje tylko na tym serwerze, więc zapora nie ma czego pilnować.") },
+      },
+    };
+  });
+}
+function blokPortowDockera(ctx, d) {
+  const dk = d.docker || {};
+  const opisBloku = {
+    klucz: "zapora-docker", kicker: "Docker", tytul: "Porty opublikowane przez Docker",
+    podtytul: "Docker wpisuje własne reguły przed regułami UFW, więc te porty są dostępne mimo listy reguł zapory. Zasięg portu zmienia się w pliku Compose projektu, a nie w zaporze.",
+    link: { tekst: "Kontenery", adres: adresObszaru(ctx.nazwa, "kontenery") },
+  };
+  if (!dk.dostepny) return blok(opisBloku, komunikat("info", tekstLub(dk.powod, "Nie udało się odczytać portów kontenerów.")));
+  return blok(opisBloku, tabela({
+    id: "tabela-porty-dockera", rejestr: "zarzadzanie", etykieta: "Porty opublikowane przez Docker",
+    kolumny: [
+      { id: "kontener", naglowek: "Kontener", glowna: true, opisRef: "zarzadzanie.kolumny.dockerPorty.kontener" }, { id: "port", naglowek: "Port", opisRef: "zarzadzanie.kolumny.dockerPorty.port" },
+      { id: "zasieg", naglowek: "Kto się połączy", opisRef: "zarzadzanie.kolumny.dockerPorty.zasieg" }, { id: "zapora", naglowek: "Zapora", priorytet: 2, opisRef: "zarzadzanie.kolumny.dockerPorty.zapora" },
+    ],
+    wiersze: wierszePortowDockera(ctx, tablica(dk.porty)), pusty: "Żaden działający kontener nie publikuje portów na tym serwerze.",
+  }));
+}
 function trescZapora(ctx) {
   const { w, d, reguly } = daneZapory(ctx);
   const { wstep } = wstepZarzadzania(ctx, "zapora", { bezPolaczenia: "Reguły zapory są dostępne, gdy strona ma połączenie z usługą diagnostyki.", ladowanie: "Pobieram reguły zapory…" });
@@ -7151,6 +7439,7 @@ function trescZapora(ctx) {
       { etykieta: "Reguły", wartosc: String(reguly.length) },
       { etykieta: "Ruch przychodzący", wartosc: nazwyPolityk[domyslne.incoming] || "—", slowna: true, kontekst: "bez pasującej reguły" },
       { etykieta: "Chronione", wartosc: String(reguly.filter((r) => r.powod_ochrony).length), kontekst: "SSH, diagnostyka, sieć prywatna" },
+      { etykieta: "Porty Dockera", wartosc: d.docker && d.docker.dostepny ? String(tablica(d.docker.porty).filter((p) => p.zasieg === "swiat").length) : "—", kontekst: "dostępne z internetu mimo UFW" },
     ],
     tresc: [
       wstep, notatkaNapraw(ctx),
@@ -7164,6 +7453,9 @@ function trescZapora(ctx) {
           ],
           wiersze: wierszeZapory(ctx, reguly), pusty: d.aktywna ? "Zapora nie ma żadnych reguł." : "Zapora jest wyłączona.",
         })),
+      blokBlokadyAdresu(ctx, d),
+      blokFail2ban(ctx, d),
+      blokPortowDockera(ctx, d),
       blokNowejReguly(ctx, d),
       w.pobrano ? h("p", { klasa: "przyciszone", klucz: "zapora|pobrano" }, "Pobrano " + dataGodzina(d.pobrano)) : null,
     ],
@@ -14384,6 +14676,24 @@ function widokWizytyOdwiedzin(t) {
     : trescZasobu(z, () => []));
   return naglowek;
 }
+function blokBlokadyZWizyty(w) {
+  const serwer = typeof w.serwer === "string" && w.serwer ? w.serwer : null;
+  const adres = typeof w.ip === "string" && w.ip ? w.ip : null;
+  let powod = null;
+  if (!adres) powod = "Ta wizyta nie ma zapisanego adresu.";
+  else if (!serwer) powod = "Nie wiadomo, na którym serwerze zapisano tę wizytę.";
+  else powod = powodBlokadyNapraw(serwer);
+  const komentarz = skroconyTekst(("Wizyta: " + tekstLub(w.witryna, "")).replace(/'/g, ""), 80);
+  return blok({ klucz: "odw-blokada", tytul: "Blokada adresu", klasaTytulu: "k-tytul-karty" },
+    h("p", { klasa: "k-maly" }, "Zapora serwera " + tekstLub(serwer, "—") + " odrzuci cały ruch przychodzący z tego adresu. Przed blokadą zobaczysz skutki i wpiszesz adres."),
+    h("div", { klasa: "bezp-przyciski", klucz: "odw|blokada|przyciski" },
+      przyciskAkcji({
+        klucz: "odw|blokada|zablokuj", tekst: "Zablokuj adres", maly: false, wariant: "przycisk-obrys", dostepna: !powod, powodBlokady: powod,
+        etykietaDostepna: "Zablokuj adres " + tekstLub(adres, "") + " w zaporze serwera " + tekstLub(serwer, ""), opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski.zablokujAdres,
+        dziala: () => otworzOknoAkcji(kontekstZarzadzania("zablokuj-adres-w-zaporze", serwer, { adres, komentarz }, "Zapora", [["Serwer", serwer], ["Adres", adres]])),
+      }),
+      serwer ? linkStrzalka("Zapora serwera " + serwer, adresObszaru(serwer, "zapora"), "odw|blokada|zapora") : null));
+}
 function trescKartyWizyty(w) {
   const fakty = [
     ["Witryna", w.witryna], ["Początek", dataGodzina(new Date(w.poczatek * 1000).toISOString(), undefined)], ["Koniec", dataGodzina(new Date(w.koniec * 1000).toISOString())],
@@ -14396,6 +14706,7 @@ function trescKartyWizyty(w) {
     blok({ klucz: "odw-fakty", tytul: "Szczegóły", klasaTytulu: "k-tytul-karty" },
       h("dl", { klasa: "fakty-wiersze", klucz: "odw|fakty" }, fakty.map(([nazwa, wartosc]) => h("div", { klucz: "odw|fakt|" + nazwa }, h("dt", null, nazwa), h("dd", null, wartosc)))),
       witrynyLinkiWizyty(w)),
+    blokBlokadyZWizyty(w),
     blok({ klucz: "odw-sciezka", tytul: "Co oglądał", klasaTytulu: "k-tytul-karty" },
       odslony.length ? h("ol", { klasa: "sciezka-wizyty", klucz: "odw|sciezka" }, odslony.map((o, i) => h("li", { klucz: "odw|krok|" + i, klasa: o.blad ? "z-bledem" : null },
         h("span", { klasa: "mono godzina-kroku" }, godzina(new Date(o.t * 1000).toISOString(), true) || "—"),
@@ -15313,13 +15624,18 @@ function bladZOdpowiedzi(odp) {
   }
   return { komunikat: "Usługa diagnostyki zwróciła odpowiedź, której strona nie rozumie.", pomoc: "Odśwież stronę. Jeśli problem wraca, zgłoś go administratorowi." };
 }
+function trescPrzygotowania(k) {
+  const tresc = { serwer: k.serwer, akcja: k.akcja, cel: k.cel };
+  if (typeof k.sekret === "string") tresc.sekret = k.sekret;
+  return tresc;
+}
 async function przygotujAkcje() {
   const numer = OKNO.numer + 1;
   OKNO.numer = numer;
   OKNO.odpowiedz = null;
   rysujOkno("przygotowanie");
   const k = OKNO.kontekst;
-  const odp = await zadanieUslugi("/api/akcje/przygotuj", { serwer: k.serwer, akcja: k.akcja, cel: k.cel });
+  const odp = await zadanieUslugi("/api/akcje/przygotuj", trescPrzygotowania(k));
   if (numer !== OKNO.numer || !oknoAkcji.open) return;
   if (odp.siec && odp.dane && odp.dane.ok === true && typeof odp.dane.token === "string") {
     OKNO.odpowiedz = odp.dane;
@@ -15356,6 +15672,10 @@ async function wykonajAkcje() {
   for (const wpis of Object.values(app.zarzadzanie)) wpis.pobrano = 0;
   app.zadania.pobrano = 0;
   app.porzadek.pobrano = 0;
+  if (odp.siec && odp.dane && odp.dane.ok === true) {
+    pobierzObszarZarzadzania(app.trasa, true);
+    pobierzDostepGdyPotrzebny(app.trasa, true);
+  }
   if (!oknoAkcji.open) return;
   if (odp.siec && odp.dane && odp.dane.ok === true) {
     rysujOkno("sukces", odp.dane);
@@ -15377,7 +15697,7 @@ async function wykonajAkcje() {
   if (b.kod === "potwierdzenie-niezgodne") {
     const numer = OKNO.numer + 1;
     OKNO.numer = numer;
-    const ponowne = await zadanieUslugi("/api/akcje/przygotuj", { serwer: OKNO.kontekst.serwer, akcja: OKNO.kontekst.akcja, cel: OKNO.kontekst.cel });
+    const ponowne = await zadanieUslugi("/api/akcje/przygotuj", trescPrzygotowania(OKNO.kontekst));
     if (numer !== OKNO.numer || !oknoAkcji.open) return;
     if (ponowne.siec && ponowne.dane && ponowne.dane.ok === true && typeof ponowne.dane.token === "string") {
       OKNO.odpowiedz = ponowne.dane;
@@ -15409,6 +15729,7 @@ oknoAkcji.addEventListener("cancel", (e) => {
   if (OKNO.zajete) e.preventDefault();
 });
 oknoAkcji.addEventListener("close", () => {
+  if (OKNO.kontekst) OKNO.kontekst.sekret = null;
   zatrzymajOdliczanie();
   OKNO.numer += 1;
   OKNO.odpowiedz = null;

@@ -2479,10 +2479,10 @@ async function scenariuszKont(przegladarka) {
   wynik("konta: blokada ma okno z pytaniem o konto", /Zablokować konto anna-kowalska/.test(await tekstOkna()) || /Wykonać akcję zablokuj-konto/.test(await tekstOkna()), await tekstOkna());
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("konta: do usługi poszedł cel z nazwą konta", przygotowanie.akcja === "zablokuj-konto" && przygotowanie.cel.konto === "anna-kowalska" && przygotowanie.serwer === "danaco-nexus", JSON.stringify(przygotowanie));
+  const odczyty = (await licznik()).odczytyZarzadzania;
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   wynik("konta: po wykonaniu okno pokazuje wynik, a strona pobiera listę od nowa", /Akcja została wykonana/.test(await tekstOkna()));
-  const odczyty = (await licznik()).odczytyZarzadzania;
   await strona.keyboard.press("Escape");
   await czekajNaLicznik((l) => l.odczytyZarzadzania > odczyty);
   wynik("konta: lista kont jest odświeżana po akcji", (await licznik()).odczytyZarzadzania > odczyty, String((await licznik()).odczytyZarzadzania) + " > " + odczyty);

@@ -21,7 +21,7 @@ import threading
 import time
 from collections import OrderedDict, deque
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -106,6 +106,7 @@ class Token:
     zrodlo: str
     wygasa: float
     potwierdzenie: str | None
+    sekret: str | None = field(default=None, repr=False)
 
 
 def kanoniczny_json(dane: Any) -> str:
@@ -317,7 +318,7 @@ class Uwierzytelnianie:
 
     # --- tokeny akcji --------------------------------------------------------------------------
 
-    def wydaj_token(self, serwer: str, akcja: str, cel: dict[str, Any], zrodlo: str, potwierdzenie: str | None) -> str:
+    def wydaj_token(self, serwer: str, akcja: str, cel: dict[str, Any], zrodlo: str, potwierdzenie: str | None, sekret: str | None = None) -> str:
         token = secrets.token_urlsafe(32)
         with self._blokada:
             teraz = self._zegar()
@@ -325,7 +326,7 @@ class Uwierzytelnianie:
                 del self._tokeny[stary]
             while len(self._tokeny) >= MAKS_TOKENOW:
                 self._tokeny.popitem(last=False)
-            self._tokeny[token] = Token(serwer, akcja, kanoniczny_json(cel), zrodlo, teraz + WAZNOSC_TOKENU_S, potwierdzenie)
+            self._tokeny[token] = Token(serwer, akcja, kanoniczny_json(cel), zrodlo, teraz + WAZNOSC_TOKENU_S, potwierdzenie, sekret)
         return token
 
     def zuzyj_token(self, token: str, zrodlo: str) -> Token:

@@ -87,7 +87,11 @@ w `README.md` katalogu diagnostyki.
 | `akcje_zarzadzania.py` | rejestr akcji zarządzania serwerem (konta, zapora, kontenery, Caddy) dla modułu `akcje` | admin | tak |
 | `odczyty_zarzadzania.py` | rejestr odczytów obszarów zarządzania na żądanie; lokalnie albo przez SSH (`zarzadzanie-odczyt -`, zlecenie na stdin) | admin | tak |
 | `konta_serwera.py` | konta użytkowników serwera: lista z grupami, powłoką, logowaniem i kluczami; zakładanie, blokowanie, grupy | admin | tak |
-| `zapora.py` | zapora UFW: lista reguł (IPv4 i IPv6 razem), dodawanie i usuwanie, ochrona reguł SSH, diagnostyki i WireGuard | admin | tak |
+| `zapora.py` | zapora UFW: lista reguł (IPv4 i IPv6 razem), dodawanie, blokowanie adresu i usuwanie, ochrona reguł SSH, diagnostyki i WireGuard; odczyt niesie sekcje Fail2ban i Dockera | admin | tak |
+| `ochrona_adresow.py` | adresy, których nie wolno zablokować: źródło żądania, logowania właściciela, serwery Danaco (także nazwy rozwiązywane na IPv4 i IPv6), sieć prywatna, pętla zwrotna | admin | tak |
+| `fail2ban.py` | blokady Fail2ban: odczyt więzień z zablokowanymi adresami i zdjęcie blokady jednego adresu | admin | tak |
+| `porty_dockera.py` | porty działających kontenerów opublikowane przez Dockera i ich zasięg (omijają UFW) | admin | tak |
+| `konta_bezpieczenstwo.py` | usunięcie konta (katalog domowy do kosza) i ustawienie hasła konta (hasło poza celem akcji, plikiem 0600) | admin | tak |
 | `dziennik_systemowy.py` | przeglądarka dziennika systemowego (`journalctl`): jednostka, przedział, poziom, szukanie, strony z kotwicą czasu | admin | tak |
 | `kontenery_akcje.py` | kontenery Docker: uruchomienie, zatrzymanie, restart i dziennik kontenera przez gniazdo Dockera | admin | tak |
 | `witryny_caddy.py` | witryny z `caddy_odczyt` (pliki `strony.pliki_caddy`) z domenami i adresem strony do przejść, ważność certyfikatów z wyników `strony` albo z połączenia TLS z bramą, przeładowanie Caddy po `caddy validate`, odczyt `caddy-sprawdzenie` (samo sprawdzenie ustawień) | admin | tak |

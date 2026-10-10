@@ -371,7 +371,7 @@ class TestKontaNaDrugimSerwerze(PodstawaKont):
         }
         self.sasiedzi.odpowiedzi = [opis, {"ok": True, "komunikat": "Konto jan zostało zablokowane.", "szczegoly": {}}]
         token = self.przygotuj(ks.ZABLOKUJ, {"konto": "jan"}, serwer="danaco-server")["token"]
-        self.assertEqual(self.sasiedzi.wyslane[0][1], {"akcja": ks.ZABLOKUJ, "cel": {"konto": "jan"}, "tryb": "przygotuj"})
+        self.assertEqual(self.sasiedzi.wyslane[0][1], {"akcja": ks.ZABLOKUJ, "cel": {"konto": "jan"}, "tryb": "przygotuj", "zrodlo_wlasciciela": "10.0.0.1"})
         self.assertEqual(self.wykonaj(token)["komunikat"], "Konto jan zostało zablokowane.")
         self.assertTrue(any(w["akcja"] == ks.ZABLOKUJ and w["serwer"] == "danaco-server" and w["wynik"] == "ok" for w in self.dziennik.ostatnie_akcje(10)))
 

@@ -11,7 +11,7 @@ import re
 import threading
 from typing import Any
 
-from . import poza_piaskownica
+from . import fail2ban, ochrona_adresow, poza_piaskownica, porty_dockera
 from .kontekst import BladZrodla, Kontekst, iso
 from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
 from .ustawienia import Ustawienia
@@ -19,7 +19,10 @@ from .uwierzytelnianie import BladAkcji
 
 DODAJ = "dodaj-regule-zapory"
 USUN = "usun-regule-zapory"
-AKCJE = (DODAJ, USUN)
+ZABLOKUJ_ADRES = "zablokuj-adres-w-zaporze"
+AKCJE = (DODAJ, USUN, ZABLOKUJ_ADRES)
+BLOKUJACE = ("DENY", "REJECT")
+NAJSZERSZA_BLOKADA = {4: 16, 6: 48}
 LIMIT_POLECENIA_S = 30.0
 MAKS_DLUGOSC_KOMENTARZA = 80
 PORT_SSH_DOMYSLNY = 22
@@ -111,6 +114,8 @@ def porty_ssh(k: Kontekst) -> set[int]:
 
 
 def powod_ochrony(ustawienia: Ustawienia, regula: dict[str, Any], porty_sshd: set[int] | None = None) -> str | None:
+    if regula["dzialanie"] in BLOKUJACE:
+        return None
     port, interfejs = regula["port"], regula["interfejs"] or ""
     if port is None:
         return "Reguła bez wskazanego portu obejmuje cały ruch z łącza albo źródła, więc może przepuszczać SSH i diagnostykę. Jest chroniona."
@@ -153,7 +158,9 @@ def odczytaj(k: Kontekst, _: dict[str, Any] | None = None) -> dict[str, Any]:
     for regula in status["reguly"]:
         regula["powod_ochrony"] = powod_ochrony(k.ustawienia, regula, porty)
         regula["cel_opis"], regula["zrodlo_opis"] = _czytelny_cel(regula["cel"]), _czytelne_zrodlo(regula["zrodlo"])
-    return {**status, "domyslne": _domyslne(k), "pobrano": iso(k.teraz_unix())}
+    return {
+        **status, "domyslne": _domyslne(k), "fail2ban": fail2ban.odczytaj(k), "docker": porty_dockera.odczytaj(k), "pobrano": iso(k.teraz_unix()),
+    }
 
 
 def _bladz(opis: str) -> BladAkcji:
@@ -182,7 +189,28 @@ def _zrodlo(wartosc: Any) -> str:
         raise _bladz("Źródło musi być adresem IP albo siecią w zapisie 10.0.0.0/24 (puste oznacza każdy adres).") from blad
 
 
+def _adres_blokady(wartosc: Any) -> str:
+    zakres = ochrona_adresow.siec(wartosc) if isinstance(wartosc, str) and len(wartosc) <= 50 else None
+    if zakres is None or zakres.network_address.is_unspecified:
+        raise _bladz("Adres musi być adresem IP albo siecią w zapisie 203.0.113.0/24.")
+    if zakres.prefixlen < NAJSZERSZA_BLOKADA[zakres.version]:
+        raise _bladz(f"Blokować można pojedynczy adres albo sieć nie większą niż /{NAJSZERSZA_BLOKADA[zakres.version]}.")
+    return str(zakres.network_address) if zakres.num_addresses == 1 else str(zakres)
+
+
+def _komentarz(wartosc: Any) -> str:
+    if not isinstance(wartosc, str) or len(wartosc) > MAKS_DLUGOSC_KOMENTARZA or not wartosc.isprintable():
+        raise _bladz(f"Komentarz może mieć najwyżej {MAKS_DLUGOSC_KOMENTARZA} znaków i nie może zawierać znaków sterujących.")
+    if "'" in wartosc:
+        raise _bladz("Komentarz nie może zawierać apostrofu: zapora zapisuje go w pliku reguł jako tekst w apostrofach.")
+    return wartosc.strip()
+
+
 def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
+    if akcja == ZABLOKUJ_ADRES:
+        if not isinstance(cel, dict) or set(cel) != {"adres", "komentarz"}:
+            raise _bladz("Blokadę trzeba opisać adresem i komentarzem.")
+        return {"adres": _adres_blokady(cel["adres"]), "komentarz": _komentarz(cel["komentarz"])}
     if akcja == USUN:
         if not isinstance(cel, dict) or set(cel) != {"numery", "regula"}:
             raise _bladz("Regułę trzeba wskazać numerami (numery) i jej opisem (regula).")
@@ -202,12 +230,7 @@ def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
     interfejs = cel["interfejs"]
     if not isinstance(interfejs, str) or (interfejs and not WZOR_INTERFEJSU.fullmatch(interfejs)):
         raise _bladz("Nazwa interfejsu jest niepoprawna.")
-    komentarz = cel["komentarz"]
-    if not isinstance(komentarz, str) or len(komentarz) > MAKS_DLUGOSC_KOMENTARZA or not komentarz.isprintable():
-        raise _bladz(f"Komentarz może mieć najwyżej {MAKS_DLUGOSC_KOMENTARZA} znaków i nie może zawierać znaków sterujących.")
-    if "'" in komentarz:
-        raise _bladz("Komentarz nie może zawierać apostrofu: zapora zapisuje go w pliku reguł jako tekst w apostrofach.")
-    return {"port": port, "protokol": cel["protokol"], "zrodlo": _zrodlo(cel["zrodlo"]), "interfejs": interfejs, "komentarz": komentarz.strip()}
+    return {"port": port, "protokol": cel["protokol"], "zrodlo": _zrodlo(cel["zrodlo"]), "interfejs": interfejs, "komentarz": _komentarz(cel["komentarz"])}
 
 
 def polecenie_dodania(cel: dict[str, Any]) -> list[str]:
@@ -247,6 +270,60 @@ def przygotuj_dodanie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) 
     )
 
 
+def _blokada_adresu(status: dict[str, Any], zakres: ochrona_adresow.Siec) -> dict[str, Any] | None:
+    for regula in status["reguly"]:
+        if regula["dzialanie"] in BLOKUJACE and regula["port"] is None and regula["cel"] == "Anywhere" and ochrona_adresow.siec(regula["zrodlo"]) == zakres:
+            return regula
+    return None
+
+
+def _sprawdz_blokade(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) -> tuple[dict[str, Any], ochrona_adresow.Siec]:
+    status = _odczytaj_status(k)
+    if not status["aktywna"]:
+        raise BladAkcji("cel-niedozwolony", "Zapora jest wyłączona, więc blokada adresu niczego by nie zmieniła.")
+    zakres = ochrona_adresow.siec(cel["adres"])
+    if zakres is None:
+        raise _bladz("Adres jest niepoprawny.")
+    powod = ochrona_adresow.powod_odmowy(k, ustawienia, zakres)
+    if powod:
+        raise BladAkcji("cel-niedozwolony", powod)
+    if _blokada_adresu(status, zakres) is not None:
+        raise BladAkcji("cel-niedozwolony", "Ten adres jest już zablokowany w zaporze.")
+    return status, zakres
+
+
+def polecenie_blokady(cel: dict[str, Any], status: dict[str, Any]) -> list[str]:
+    """Blokada staje na początku listy swojej rodziny adresów (IPv4 przed IPv6), żeby wyprzedziła reguły przepuszczające; numer pozycji
+    ufw liczy wspólnie dla IPv4 i IPv6, a przy pustej rodzinie reguła po prostu trafia na listę."""
+    zakres = ochrona_adresow.siec(cel["adres"])
+    reguly = status["reguly"]
+    ile_v4, ile_v6 = sum(1 for r in reguly if r["ipv4"]), sum(1 for r in reguly if r["ipv6"])
+    ma_rodzine = ile_v4 if zakres is not None and zakres.version == 4 else ile_v6
+    pozycja = (1 if zakres is not None and zakres.version == 4 else ile_v4 + 1) if ma_rodzine else 0
+    argv = ["ufw", *(["insert", str(pozycja)] if pozycja else []), "deny", "in", "from", cel["adres"], "to", "any"]
+    if cel["komentarz"]:
+        argv += ["comment", cel["komentarz"]]
+    return argv
+
+
+def przygotuj_blokade(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
+    _, zakres = _sprawdz_blokade(k, ustawienia, cel)
+    siec_cala = zakres.num_addresses > 1
+    ostrzezenia = [
+        "Zapora od razu odrzuci cały ruch przychodzący z tego adresu, także do SSH i do witryn. Reguła obowiązuje po restarcie serwera.",
+        "Blokada nie obejmuje portów opublikowanych przez Docker: ruch do nich omija zaporę UFW.",
+    ]
+    if siec_cala:
+        ostrzezenia.append(f"Blokada obejmuje całą sieć ({zakres.num_addresses} adresów), nie pojedynczy adres.")
+    return OpisAkcji(
+        f"Zablokować {'sieć' if siec_cala else 'adres'} {cel['adres']} w zaporze serwera {ustawienia.serwer}?", ostrzezenia,
+        "wysokie" if siec_cala else "srednie", "blokada całej sieci może odciąć wielu użytkowników." if siec_cala else "zablokowany adres straci dostęp do wszystkich usług serwera.",
+        "tak", "Regułę blokującą usuwa się na tej stronie przyciskiem „Usuń regułę”.",
+        [("Adres", cel["adres"]), ("Komentarz", cel["komentarz"] or "brak")],
+        potwierdzenie_wpisem(cel["adres"], "Aby potwierdzić blokadę, wpisz adres"),
+    )
+
+
 def _znajdz(status: dict[str, Any], cel: dict[str, Any]) -> dict[str, Any]:
     for regula in status["reguly"]:
         if regula["id"] == cel["regula"] and regula["numery"] == cel["numery"]:
@@ -259,6 +336,14 @@ def przygotuj_usuniecie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]
     powod = powod_ochrony(ustawienia, regula, porty_ssh(k))
     if powod:
         raise BladAkcji("cel-niedozwolony", powod)
+    if regula["dzialanie"] in BLOKUJACE:
+        return OpisAkcji(
+            f"Zdjąć blokadę zapory: {_czytelne_zrodlo(regula['zrodlo'])}?", ["Ruch z tego adresu przestanie być odrzucany przez tę regułę, o ile żadna inna reguła go nie blokuje."],
+            "srednie", "adres znów będzie mógł łączyć się z usługami serwera.", "tak", "Adres można zablokować ponownie na tej stronie.",
+            [("Reguła", _czytelny_cel(regula["cel"])), ("Działanie", regula["dzialanie"]), ("Źródło", _czytelne_zrodlo(regula["zrodlo"])), ("Komentarz", regula["komentarz"] or "brak"),
+             ("Wiersze na liście", ", ".join(str(n) for n in regula["numery"]))],
+            potwierdzenie_wpisem("usuń regułę", "Aby potwierdzić usunięcie reguły zapory, wpisz słowa"),
+        )
     brama = regula["port"] is not None and regula["port"].isdigit() and int(regula["port"]) in PORTY_BRAMY
     ostrzezenia = ["Ruch dopuszczany tą regułą zostanie zablokowany od razu, o ile żadna inna reguła go nie przepuszcza."]
     if brama:
@@ -274,7 +359,7 @@ def przygotuj_usuniecie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]
 
 
 def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
-    return przygotuj_dodanie(k, ustawienia, cel) if akcja == DODAJ else przygotuj_usuniecie(k, ustawienia, cel)
+    return {DODAJ: przygotuj_dodanie, USUN: przygotuj_usuniecie, ZABLOKUJ_ADRES: przygotuj_blokade}[akcja](k, ustawienia, cel)
 
 
 def _uruchom_ufw(k: Kontekst, argv: list[str], opis: str) -> str:
@@ -307,6 +392,19 @@ def _wykonaj_usuniecie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any])
     return {"komunikat": f"Reguła została usunięta: {_czytelny_cel(regula['cel'])} {_od_zrodla(regula['zrodlo'])}.", "szczegoly": {"numery": ", ".join(str(n) for n in regula["numery"])}}
 
 
+def _wykonaj_blokade(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
+    status, zakres = _sprawdz_blokade(k, ustawienia, cel)
+    tekst = _uruchom_ufw(k, polecenie_blokady(cel, status), "Nie udało się zablokować adresu w zaporze.")
+    if "existing rule" in tekst.lower():
+        raise BladAkcji("cel-niedozwolony", "Ten adres jest już zablokowany w zaporze.")
+    regula = _blokada_adresu(_odczytaj_status(k), zakres)
+    if regula is None:
+        raise BladAkcji("blad-wykonania", "Zapora przyjęła polecenie, ale na liście nie pojawiła się reguła blokująca.")
+    return {"komunikat": f"Adres {cel['adres']} został zablokowany w zaporze.", "szczegoly": {"adres": cel["adres"], "numery": ", ".join(str(n) for n in regula["numery"])}}
+
+
 def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     with _BLOKADA_ZMIAN:
+        if akcja == ZABLOKUJ_ADRES:
+            return _wykonaj_blokade(k, ustawienia, cel)
         return _wykonaj_dodanie(k, cel) if akcja == DODAJ else _wykonaj_usuniecie(k, ustawienia, cel)

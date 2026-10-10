@@ -22,6 +22,7 @@
       "konta": [
         {
           "jest": true,
+          "katalog_ssh": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/root/.ssh",
           "klucze": [
             {
               "etykieta": "pc-root",
@@ -40,6 +41,7 @@
         },
         {
           "jest": true,
+          "katalog_ssh": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/admin/.ssh",
           "klucze": [
             {
               "etykieta": "pc",
@@ -67,6 +69,7 @@
         },
         {
           "jest": true,
+          "katalog_ssh": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/agent/.ssh",
           "klucze": [
             {
               "etykieta": "agent",
@@ -108,6 +111,7 @@
           "wlaczona": false
         }
       ],
+      "katalog": "/etc/ssh/sshd_config.d",
       "nasluchuje": true,
       "pliki": [
         {
@@ -226,6 +230,7 @@
       "konta": [
         {
           "jest": true,
+          "katalog_ssh": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/root/.ssh",
           "klucze": [
             {
               "etykieta": "pc-root",
@@ -244,6 +249,7 @@
         },
         {
           "jest": true,
+          "katalog_ssh": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/admin/.ssh",
           "klucze": [
             {
               "etykieta": "danaco-admin@danaco-pc",
@@ -279,6 +285,7 @@
         },
         {
           "jest": true,
+          "katalog_ssh": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/agent/.ssh",
           "klucze": [
             {
               "etykieta": "agent",
@@ -320,6 +327,7 @@
           "wlaczona": false
         }
       ],
+      "katalog": "/etc/ssh/sshd_config.d",
       "nasluchuje": true,
       "pliki": [
         {
@@ -438,6 +446,7 @@
       "konta": [
         {
           "jest": true,
+          "katalog_ssh": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/root/.ssh",
           "klucze": [
             {
               "etykieta": "pc-root",
@@ -456,6 +465,7 @@
         },
         {
           "jest": true,
+          "katalog_ssh": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/admin/.ssh",
           "klucze": [
             {
               "etykieta": "pc",
@@ -483,6 +493,7 @@
         },
         {
           "jest": true,
+          "katalog_ssh": "/danaco/cache/konta/admin/tmp/diag-test-rkc5ttu8/domy/agent/.ssh",
           "klucze": [
             {
               "etykieta": "agent",
@@ -524,6 +535,7 @@
           "wlaczona": false
         }
       ],
+      "katalog": "/etc/ssh/sshd_config.d",
       "nasluchuje": true,
       "pliki": [
         {

@@ -677,6 +677,9 @@ function przygotowanie(cialo) {
     potwierdzenie_dodatkowe: cialo && cialo.akcja === "dodaj-regule-zapory" ? { wpisz: String(cialo.cel.port), tekst: "Aby potwierdzić otwarcie portu w zaporze, wpisz numer portu: " + cialo.cel.port }
       : cialo && cialo.akcja === "usun-regule-zapory" ? { wpisz: "usuń regułę", tekst: "Aby potwierdzić usunięcie reguły zapory, wpisz słowa: usuń regułę" }
       : cialo && (cialo.akcja === "zatrzymaj-kontener" || (cialo.akcja === "restartuj-kontener" && cialo.cel.kontener === "nexus-api-1")) ? { wpisz: cialo.cel.kontener, tekst: "Aby potwierdzić operację na kontenerze, wpisz jego nazwę: " + cialo.cel.kontener }
+      : cialo && cialo.akcja === "zablokuj-adres-w-zaporze" ? { wpisz: cialo.cel.adres, tekst: "Aby potwierdzić blokadę, wpisz adres: " + cialo.cel.adres }
+      : cialo && cialo.akcja === "zdejmij-blokade-fail2ban" ? { wpisz: cialo.cel.adres, tekst: "Aby potwierdzić zdjęcie blokady, wpisz adres: " + cialo.cel.adres }
+      : cialo && ["usun-konto", "ustaw-haslo-konta", "dodaj-klucz-ssh"].includes(cialo.akcja) ? { wpisz: cialo.cel.konto, tekst: "Aby potwierdzić, wpisz nazwę konta: " + cialo.cel.konto }
       : cialo && cialo.akcja === "dodaj-konto-do-grupy" && ["sudo", "docker"].includes(cialo.cel.grupa) ? { wpisz: cialo.cel.konto, tekst: "Aby potwierdzić nadanie uprawnień administracyjnych, wpisz nazwę konta: " + cialo.cel.konto }
       : restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" }
       : (cialo && cialo.akcja === "usun-obcy-klucz" ? { wpisz: "usuń klucz", tekst: "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz" }
@@ -761,19 +764,26 @@ function szczegolyZadania(cialo) {
 
 // Zarządzanie serwerem: odczyty na żądanie (konta, zapora, dziennik, kontenery, witryny, dyski) w kształcie odpowiedzi usługi.
 const iso0 = (minuty) => new Date(Date.now() - minuty * 60000).toISOString().replace(/\.\d+Z$/, "Z");
+// Stan zmian bezpieczeństwa (blokady adresów, Fail2ban, usunięte konta) zerowany razem ze scenariuszem; zmiany widać w kolejnych odczytach, jak w prawdziwej usłudze.
+function noweBezpieczenstwo() {
+  return { blokady: [], fail2ban: { sshd: ["203.0.113.7", "2001:db8::5"], recidive: [] }, usuniete: [] };
+}
+let bezpieczenstwo = noweBezpieczenstwo();
+const AKCJE_BEZPIECZENSTWA = ["zablokuj-adres-w-zaporze", "zdejmij-blokade-fail2ban", "usun-konto", "ustaw-haslo-konta", "dodaj-klucz-ssh"];
 function kontaProbne() {
   const konto = (nazwa, uid, pola) => Object.assign({
     nazwa, uid, grupa_glowna: nazwa, grupy: [], powloka: "/bin/bash", dom: "/home/" + nazwa, powloka_logowania: true, zablokowane: false, haslo: "ustawione",
-    ostatnie_logowanie: null, ostatnie_logowanie_zrodlo: null, klucze: 0, klucze_w_obszarze_dostep: false, powod_ochrony: null,
+    ostatnie_logowanie: null, ostatnie_logowanie_zrodlo: null, klucze: 0, klucze_w_obszarze_dostep: false, powod_ochrony: null, powod_nieusuwalnosci: null,
   }, pola);
-  return {
-    konta: [
-      konto("root", 0, { grupa_glowna: "root", powod_ochrony: "Konto właściciela serwera (root, admin, agent) jest chronione.", klucze: 1, klucze_w_obszarze_dostep: true, haslo: "brak" }),
-      konto("admin", 1001, { grupy: ["docker", "sudo", "programy-zapis"], powod_ochrony: "Konto właściciela serwera (root, admin, agent) jest chronione.", klucze: 9, klucze_w_obszarze_dostep: true, ostatnie_logowanie: iso0(30), ostatnie_logowanie_zrodlo: "192.0.2.50" }),
+  const wszystkie = [
+      konto("root", 0, { grupa_glowna: "root", powod_nieusuwalnosci: "Konto root jest kontem właściciela albo usługi Danaco, więc jest chronione i nie da się go usunąć.", powod_ochrony: "Konto właściciela serwera (root, admin, agent) jest chronione.", klucze: 1, klucze_w_obszarze_dostep: true, haslo: "brak" }),
+      konto("admin", 1001, { grupy: ["docker", "sudo", "programy-zapis"], powod_nieusuwalnosci: "Konto admin jest kontem właściciela albo usługi Danaco, więc jest chronione i nie da się go usunąć.", powod_ochrony: "Konto właściciela serwera (root, admin, agent) jest chronione.", klucze: 9, klucze_w_obszarze_dostep: true, ostatnie_logowanie: iso0(30), ostatnie_logowanie_zrodlo: "192.0.2.50" }),
       konto("anna-kowalska", 1005, { grupy: ["docker", "druzyna"], klucze: 2, ostatnie_logowanie: iso0(60 * 30), ostatnie_logowanie_zrodlo: "198.51.100.7" }),
       konto("jan", 1006, { powloka: "/usr/sbin/nologin", powloka_logowania: false, zablokowane: true, haslo: "brak" }),
-      konto("danaco-nexus-2-languagetool", 64283, { powloka: "/usr/sbin/nologin", powloka_logowania: false, powod_ochrony: "Konto usługi Danaco jest chronione." }),
-    ],
+      konto("danaco-nexus-2-languagetool", 64283, { powloka: "/usr/sbin/nologin", powloka_logowania: false, powod_ochrony: "Konto usługi Danaco jest chronione.", powod_nieusuwalnosci: "Konto danaco-nexus-2-languagetool jest kontem właściciela albo usługi Danaco, więc jest chronione i nie da się go usunąć." }),
+    ];
+  return {
+    konta: wszystkie.filter((k) => !bezpieczenstwo.usuniete.includes(k.nazwa)),
     grupy: [
       { nazwa: "docker", gid: 116, czlonkowie: ["admin", "anna-kowalska"], wrazliwa: true }, { nazwa: "druzyna", gid: 1100, czlonkowie: ["anna-kowalska"], wrazliwa: false },
       { nazwa: "sudo", gid: 27, czlonkowie: ["admin"], wrazliwa: true, zablokowana: true, powod_blokady: "Grupa sudo daje uprawnienia administratora (wpis w sudoers), więc jej członków zmienia się tylko ręcznie na serwerze." }, { nazwa: "programy-zapis", gid: 978, czlonkowie: ["admin"], wrazliwa: false },
@@ -787,9 +797,23 @@ function zaporaProbna() {
     port: (cel.match(/^(\d+)/) || [])[1] || null, protokol: (cel.match(/\/(tcp|udp)/) || [])[1] || null, interfejs: (cel.match(/ on (\S+)/) || [])[1] || null, ipv4: true, ipv6: true, powod_ochrony: null,
     cel_opis: cel.replace(/\s+on\s+(\S+)/, " na łączu $1"), zrodlo_opis: zrodlo === "Anywhere" ? "każdy adres" : zrodlo,
   }, pola);
+  const blokady = bezpieczenstwo.blokady.map((b, i) => regula([20 + i], "Anywhere", b.adres, b.komentarz, {
+    id: `Anywhere | DENY IN | ${b.adres} | ${b.komentarz || ""}`, dzialanie: "DENY", ipv4: !b.adres.includes(":"), ipv6: b.adres.includes(":"), cel_opis: "Każdy port",
+  }));
+  const fail2ban = scenariusz.fail2ban === "brak"
+    ? { dostepny: false, powod: "Fail2ban nie jest zainstalowany na tym serwerze.", wiezienia: [] }
+    : { dostepny: true, powod: null, pobrano: iso0(0), wiezienia: Object.entries(bezpieczenstwo.fail2ban).map(([nazwa, zablokowane]) => ({
+      nazwa, zablokowane, teraz_zablokowanych: zablokowane.length, lacznie_zablokowanych: 10, teraz_nieudanych: 0, lacznie_nieudanych: 40 })) };
+  const port = (kontener, projekt, portHosta, portKontenera, zasieg, adresy) => ({ kontener, projekt, port_hosta: portHosta, port_kontenera: portKontenera, protokol: "tcp", adresy, zasieg, omija_zapore: zasieg !== "lokalnie" });
+  const docker = scenariusz.docker === "niedostepny"
+    ? { dostepny: false, powod: "Docker nie odpowiada albo brak dostępu do jego gniazda.", porty: [] }
+    : { dostepny: true, powod: null, pobrano: iso0(0), porty: scenariusz.docker === "puste" ? [] : [
+      port("nexus-caddy-1", "nexus", 443, 443, "swiat", ["0.0.0.0", "::"]), port("nexus-vpn-1", null, 8081, 8080, "siec-prywatna", ["10.77.0.2"]), port("nexus-api-1", "nexus", 8990, 8080, "lokalnie", ["127.0.0.1"])] };
   return {
+    fail2ban, docker,
     aktywna: scenariusz.zapora !== "wylaczona", domyslne: { incoming: "deny", outgoing: "allow", routed: "deny", logowanie: "on (low)" },
     reguly: scenariusz.zapora === "wylaczona" ? [] : [
+      ...blokady,
       regula([1, 8], "22/tcp", "Anywhere", null, { powod_ochrony: "Reguła obejmuje port SSH, więc jest chroniona: bez niej nie dałoby się połączyć z serwerem." }),
       regula([2, 9], "80/tcp", "Anywhere", "Caddy HTTP"), regula([3, 10], "443/tcp", "Anywhere", "Caddy HTTPS"),
       regula([4], "51820/udp", "Anywhere", "WireGuard siec prywatna", { ipv6: false, powod_ochrony: "Reguła dotyczy WireGuard albo sieci prywatnej serwerów, więc jest chroniona: bez niej serwery straciłyby ze sobą łączność." }),
@@ -906,10 +930,36 @@ function odczytZarzadzania(cialo) {
   }
 }
 
+function wykonanieBezpieczenstwa(zadanie, wynik, cialo, akcja) {
+  const cel = celeTokenow[cialo.token] || {};
+  licznik.bezpieczenstwo = { akcja, cel, potwierdzenie: cialo.potwierdzenie, pola: Object.keys(cialo).sort() };
+  let komunikat = "Akcja została wykonana.";
+  if (akcja === "zablokuj-adres-w-zaporze") {
+    bezpieczenstwo.blokady.unshift({ adres: cel.adres, komentarz: cel.komentarz });
+    komunikat = `Adres ${cel.adres} został zablokowany w zaporze.`;
+  } else if (akcja === "usun-regule-zapory") {
+    bezpieczenstwo.blokady = bezpieczenstwo.blokady.filter((b) => `Anywhere | DENY IN | ${b.adres} | ${b.komentarz || ""}` !== cel.regula);
+    komunikat = "Reguła została usunięta.";
+  } else if (akcja === "zdejmij-blokade-fail2ban") {
+    bezpieczenstwo.fail2ban[cel.wiezienie] = bezpieczenstwo.fail2ban[cel.wiezienie].filter((a) => a !== cel.adres);
+    komunikat = `Blokada Fail2ban z adresu ${cel.adres} została zdjęta.`;
+  } else if (akcja === "usun-konto") {
+    bezpieczenstwo.usuniete.push(cel.konto);
+    komunikat = `Konto ${cel.konto} zostało usunięte, a jego katalog domowy /home/${cel.konto} trafił do kosza.`;
+  } else if (akcja === "ustaw-haslo-konta") {
+    komunikat = `Hasło konta ${cel.konto} zostało ustawione.`;
+  } else if (akcja === "dodaj-klucz-ssh") {
+    komunikat = `Dodano klucz do konta ${cel.konto}.`;
+  }
+  return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat, szczegoly: {} });
+}
+
 function wykonanie(zadanie, wynik, cialo) {
   licznik.wykonaj += 1;
   const s = scenariusz.wykonaj;
   const akcja = cialo && akcjeTokenow[cialo.token];
+  const celAkcji = cialo && celeTokenow[cialo.token];
+  if (s === "ok" && (AKCJE_BEZPIECZENSTWA.includes(akcja) || (akcja === "usun-regule-zapory" && celAkcji && String(celAkcji.regula).includes("| DENY IN |")))) return wykonanieBezpieczenstwa(zadanie, wynik, cialo, akcja);
   if (s === "ok" && AKCJE_DOSTEPU.includes(akcja)) {
     licznik.wykonanieDostepu = { akcja, potwierdzenie: cialo.potwierdzenie };
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Dostęp przywrócony (2 zmiany).", szczegoly: {}, wiersze: ["Konto admin: dodano klucz danaco-admin@danaco-pc.", "Przywrócono plik ustawień sshd 40-danaco-root-sftp.conf."] });
@@ -1012,6 +1062,7 @@ http.createServer((zadanie, wynik) => {
         scenariusz = Object.assign(scenariusz, cialo);
         dodawanie = null;
         pliki = nowePliki();
+        bezpieczenstwo = noweBezpieczenstwo();
         zamontowanaKopia = null;
         wpisyKosza = noweWpisyKosza();
         pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt"] = ["a.txt"];

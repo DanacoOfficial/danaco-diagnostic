@@ -1037,3 +1037,15 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   (6) Testy: `test_caddy_walidacja.py`, `test_strony_na_zadanie.py`, nowe przypadki w `test_witryny_caddy.py` (domeny, sprawdzenie ustawień, opis przy
   przeładowaniu), `test_zarzadzanie_uslugami.py`, `test_odczyty_zarzadzania.py`; przeglądarkowe `przegladarka/witryny-linki.cjs` (6 scenariuszy) z atrapami w
   `stub-api.cjs`. Rozmiar strony z pełnym stanem próbnym 1,702 → 1,716 MB (+13,6 KB); limit w `test_strona.py` zostaje 1,75 MB, bo paczka się w nim mieści.
+- 10.10.2026, paczka P5 audytu zarządzania (gałąź `funkcja-bezpieczenstwo`, start z `scalenie-wydania-3`, niewydana; audyt `audyt-zarzadzania.md`, rozdz. 5–8, pozycje 12 i 18).
+  (1) Zapora: akcja `zablokuj-adres-w-zaporze` (`ufw insert … deny in from … to any` na początku listy swojej rodziny adresów; numer pozycji liczony jak w ufw), reguły
+  DENY/REJECT zawsze usuwalne („Zdejmij blokadę”), widok portów opublikowanych przez Docker (`porty_dockera.py`, odczyt przez gniazdo, zasięg i oznaczenie „Omija UFW”) oraz
+  blokady Fail2ban (`fail2ban.py`: odczyt więzień, `zdejmij-blokade-fail2ban`); odczyt `zapora` niesie sekcje `fail2ban` i `docker`. „Zablokuj adres” także na karcie wizyty.
+  Bezpieczniki blokady (`ochrona_adresow.py`): źródło żądania (przekazywane też w poleceniu podpisanym dla drugiego serwera), logowania właściciela z doby, serwery Danaco (także nazwy
+  domenowe i aliasy SSH rozwiązywane na IPv4 i IPv6; nierozwiązana nazwa wstrzymuje blokadę), sieć prywatna, pętla zwrotna, sieci szersze niż /16 i /48. (2) Dostęp: `dodaj-klucz-ssh`
+  (walidacja własnym rozbiorem i `ssh-keygen -l -f`, zapis atomowy, kontrola po zapisie), elementy ścieżek plików kluczy, `.ssh` i `sshd_config.d`. (3) Konta: `usun-konto` (`userdel`
+  bez `-r`, katalog domowy do kosza, lista kont chronionych w `konta_serwera.powod_ochrony_usuniecia`) i `ustaw-haslo-konta` (hasło w polu `sekret` żądania, w tokenie z `repr=False`,
+  do systemu plikiem 0600; ContextVar `ZRODLO_ZADANIA` i `SEKRET_ZADANIA` w `akcje.py`). (4) Standard interfejsu: bloki z przedrostkiem `bezp-` na końcu stylu, bez `!important` i kolorów
+  wprost; test `test_szablon_funkcje.py` pilnuje unikalności funkcji szablonu (nazwa `blokHaslaKonta` kolidowała z blokiem poczty). (5) Testy: `test_zapora_blokada.py`, `test_fail2ban.py`,
+  `test_porty_dockera.py`, `test_konta_bezpieczenstwo.py`, `test_dostep_klucz.py`, `test_szablon_funkcje.py` oraz przeglądarkowe `bezpieczenstwo.cjs` (10 scenariuszy). Rozmiar szablonu
+  strony 1 296 852 → 1 322 786 B (+25 934 B); strona z pełnym stanem próbnym 1 757 874 → 1 783 808 B.
