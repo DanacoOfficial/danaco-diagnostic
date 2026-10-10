@@ -746,7 +746,7 @@ class Obsluga(BaseHTTPRequestHandler):
         try:
             wynik = self.usluga.pliki.json(serwer, operacja, parametry, czas_s=czas_s)
         except BladAkcji as blad:
-            dziennik.akcja("ostrzezenie", akcja=operacja, serwer=serwer, cel={"wpisy": len(parametry.get("wpisy") or [])}, zrodlo=self.zrodlo(),
+            dziennik.akcja("ostrzezenie", akcja=operacja, serwer=serwer, cel={"wpisy": len(parametry["wpisy"] or [])} if "wpisy" in parametry else {}, zrodlo=self.zrodlo(),
                            wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
             raise
         paczka = kosz_wpisy.wpis_dziennika_paczki(wynik.get("wyniki"))
@@ -763,6 +763,10 @@ class Obsluga(BaseHTTPRequestHandler):
     def _kosz_usun(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("kosz")
         self._json({"ok": True, **self._kosz_zmiana("kosz-usun", {"wpisy": zadanie.get("wpisy")}, serwer, LIMIT_PRZYWRACANIA_S)})
+
+    def _kosz_oproznij(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("kosz")
+        self._json({"ok": True, **self._kosz_zmiana("kosz-oproznij", {"potwierdzenie": zadanie.get("potwierdzenie")}, serwer, LIMIT_PRZYWRACANIA_S)})
 
     def _pliki_pobierz(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("pliki")
@@ -1312,6 +1316,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/kosz/rozmiar"): self._kosz_rozmiar,
             ("POST", "/api/kosz/przywroc"): self._kosz_przywroc,
             ("POST", "/api/kosz/usun"): self._kosz_usun,
+            ("POST", "/api/kosz/oproznij"): self._kosz_oproznij,
             ("GET", "/api/pliki/plik"): self._pliki_plik,
             ("POST", "/api/pliki/wyslij"): self._pliki_wyslij,
             **{("POST", "/api/poczta/" + o): partial(self._poczta_odczyt, o) for o in OPERACJE_POCZTY_ODCZYTU},

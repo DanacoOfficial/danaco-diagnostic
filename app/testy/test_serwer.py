@@ -700,8 +700,25 @@ class TestKoszaWApi(PodstawaSerwera):
         self.assertEqual((status, dane["kod"]), (400, "poza-koszem"))
         self.assertTrue(any("akcja=kosz-usun" in tekst and "wynik=blad:poza-koszem" in tekst for _, tekst in self.wpisy))
 
+    def test_oproznienie_kosza_to_jeden_wpis_dziennika_z_ograniczona_lista(self) -> None:
+        self.usluga.pliki.json.return_value = {"wyniki": [{"wpis": f"/kosz/{n}", "status": "usunieto", "zrodlo": f"/x/{n}"} for n in range(700)], "obcieto": False}
+        status, _, dane = self.json("POST", "/api/kosz/oproznij", {"serwer": "danaco-nexus", "potwierdzenie": "opróżnij"}, self.naglowki)
+        self.assertEqual((status, len(dane["wyniki"])), (200, 700))
+        self.assertEqual(self.usluga.pliki.json.call_args.args[:3], ("danaco-nexus", "kosz-oproznij", {"potwierdzenie": "opróżnij"}))
+        akcje = [tekst for _, tekst in self.wpisy if "akcja=kosz-oproznij" in tekst]
+        self.assertEqual(len(akcje), 1)
+        self.assertIn("wynik=ok", akcje[0])
+        self.assertIn('"liczba":700', akcje[0])
+        self.assertEqual(akcje[0].count('"zrodlo"'), 500)
+
+    def test_odmowa_oproznienia_trafia_do_dziennika_bez_liczby_wpisow(self) -> None:
+        self.usluga.pliki.json.side_effect = BladAkcji("potwierdzenie-niezgodne", "Wpisane słowo nie zgadza się z wymaganym.")
+        status, _, dane = self.json("POST", "/api/kosz/oproznij", {"serwer": "danaco-nexus", "potwierdzenie": "tak"}, self.naglowki)
+        self.assertEqual((status, dane["kod"]), (400, "potwierdzenie-niezgodne"))
+        self.assertTrue(any("akcja=kosz-oproznij" in tekst and "wynik=blad:potwierdzenie-niezgodne" in tekst and "cel={}" in tekst for _, tekst in self.wpisy))
+
     def test_trasy_kosza_wymagaja_sesji(self) -> None:
-        for sciezka in ("lista", "rozmiar", "przywroc", "usun"):
+        for sciezka in ("lista", "rozmiar", "przywroc", "usun", "oproznij"):
             with self.subTest(sciezka=sciezka):
                 status, _, dane = self.json("POST", "/api/kosz/" + sciezka, {"serwer": "danaco-nexus", "wpisy": ["/kosz/a"]})
                 self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))

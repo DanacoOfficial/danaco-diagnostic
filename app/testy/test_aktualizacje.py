@@ -1,4 +1,5 @@
 import fcntl
+import gzip
 import json
 import os
 import sys
@@ -60,6 +61,8 @@ DZIENNIK_Z_BLEDEM = DZIENNIK_PO_POLSKU + """2026-10-08 06:20:01,000 INFO Startin
 
 def wykonawca_symulacji(argv: list[str], czas_s: float) -> tuple[int, str]:
     assert argv[:3] == ["systemd-run", "--quiet", "--pipe"], argv
+    if argv[-2:] == ["apt-mark", "showhold"]:
+        return 0, "zfs-dkms\nlinux-image-generic:amd64\n"
     assert argv[argv.index("apt-get"):][:3] == ["apt-get", "-s", "-q"], argv
     return 0, SYMULACJA_ZE_WSTRZYMANYMI if "APT::Get::Always-Include-Phased-Updates=true" in argv else SYMULACJA_DOMYSLNA
 
@@ -110,6 +113,145 @@ class TestListyPoprawek(PrzypadekZKatalogiem):
         wiersze = "".join(f"Inst pakiet{i:04d} [1.0] (1.1 Ubuntu:26.04/resolute-updates [amd64])\n" for i in range(aktualizacje.MAKS_PAKIETOW + 7))
         wynik = aktualizacje.zmierz_pakiety(lambda argv, czas_s: (0, wiersze))
         self.assertEqual((len(wynik["pakiety"]), wynik["obcieto"], wynik["liczby"]["wszystkie"]), (aktualizacje.MAKS_PAKIETOW, True, aktualizacje.MAKS_PAKIETOW + 7))
+
+
+HISTORIA_BIEZACA = """Start-Date: 2026-10-01  06:50:09
+Commandline: /usr/bin/unattended-upgrade
+Upgrade: libcares2:amd64 (1.34.6-1, 1.34.6-1ubuntu0.1), libssl3t64:amd64 (3.5.5-1, 3.5.5-2)
+End-Date: 2026-10-01  06:50:10
+
+Start-Date: 2026-10-02  11:06:54
+Commandline: apt-get install -y -q pv jq
+Requested-By: admin (1001)
+Install: pv:amd64 (1.10.3-1), jq:amd64 (1.8-1, automatic)
+End-Date: 2026-10-02  11:06:56
+
+Start-Date: 2026-10-03  09:00:00
+Commandline: apt-get purge -y -q sl
+Requested-By: admin (1001)
+Purge: sl:amd64 (5.02-1)
+Error: Sub-process /usr/bin/dpkg returned an error code (1)
+End-Date: 2026-10-03  09:00:03
+
+Start-Date: 2026-10-04  09:00:00 niepoprawna
+
+Commandline: bez-daty
+Install: x:amd64 (1)
+"""
+HISTORIA_OBROT = """Start-Date: 2026-09-20  07:00:00
+Commandline: apt-get remove -y mkvtoolnix
+Requested-By: admin (1001)
+Remove: mkvtoolnix:amd64 (96.0-1)
+End-Date: 2026-09-20  07:00:05
+"""
+
+
+class TestHistoriiInstalacji(PrzypadekZKatalogiem):
+    def przygotuj_dzienniki(self, biezacy: str | None = HISTORIA_BIEZACA, obroty: dict[str, str] | None = None) -> Path:
+        katalog = self.katalog / aktualizacje.KATALOG_HISTORII_APT
+        katalog.mkdir(parents=True)
+        if biezacy is not None:
+            (katalog / "history.log").write_text(biezacy, encoding="utf-8")
+        for nazwa, tresc in ({"history.log.1.gz": HISTORIA_OBROT} if obroty is None else obroty).items():
+            if nazwa.endswith(".gz"):
+                with gzip.open(katalog / nazwa, "wb") as plik:
+                    plik.write(tresc.encode("utf-8"))
+            else:
+                (katalog / nazwa).write_text(tresc, encoding="utf-8")
+        return katalog
+
+    def historia(self, parametry: dict[str, Any] | None = None) -> dict[str, Any]:
+        return aktualizacje.odczytaj_historie(self.kontekst(korzen=self.katalog), parametry)
+
+    def test_wpisy_od_najnowszego_z_obrotem_gz_i_bez_blokow_bez_daty(self) -> None:
+        self.przygotuj_dzienniki()
+        wynik = self.historia()
+        self.assertEqual(wynik["razem"], 4)
+        self.assertEqual([w["start"][:10] for w in wynik["wpisy"]], ["2026-10-03", "2026-10-02", "2026-10-01", "2026-09-20"])
+
+    def test_rodzaje_dzialan_wersje_i_konto(self) -> None:
+        self.przygotuj_dzienniki()
+        wpisy = {w["start"][:10]: w for w in self.historia()["wpisy"]}
+        instalacja = wpisy["2026-10-02"]
+        self.assertEqual(instalacja["konto"], "admin (1001)")
+        self.assertFalse(instalacja["automatyczne"])
+        self.assertEqual(instalacja["dzialania"], [{"rodzaj": "instalacja", "liczba": 2, "pakiety": [{"nazwa": "pv", "wersja": "1.10.3-1"}, {"nazwa": "jq", "wersja": "1.8-1"}]}])
+        automatyczna = wpisy["2026-10-01"]
+        self.assertTrue(automatyczna["automatyczne"])
+        self.assertEqual(automatyczna["dzialania"][0]["rodzaj"], "aktualizacja")
+        self.assertEqual(automatyczna["dzialania"][0]["pakiety"][0], {"nazwa": "libcares2", "wersja": "1.34.6-1 → 1.34.6-1ubuntu0.1"})
+        self.assertEqual(wpisy["2026-10-03"]["dzialania"][0]["rodzaj"], "usuniecie-z-ustawieniami")
+        self.assertIn("dpkg returned an error", wpisy["2026-10-03"]["blad"])
+        self.assertEqual(wpisy["2026-09-20"]["dzialania"][0]["rodzaj"], "usuniecie")
+
+    def test_stronicowanie(self) -> None:
+        self.przygotuj_dzienniki()
+        pierwsza = self.historia({"ilosc": 3})
+        druga = self.historia({"ilosc": 3, "przesuniecie": 3})
+        self.assertEqual((len(pierwsza["wpisy"]), len(druga["wpisy"]), druga["razem"]), (3, 1, 4))
+        self.assertEqual(druga["wpisy"][0]["start"][:10], "2026-09-20")
+
+    def test_filtr_po_nazwie_pakietu_obejmuje_stare_obroty(self) -> None:
+        self.przygotuj_dzienniki()
+        self.assertEqual([w["start"][:10] for w in self.historia({"pakiet": "MKV"})["wpisy"]], ["2026-09-20"])
+        self.assertEqual(self.historia({"pakiet": "pv"})["razem"], 1)
+        self.assertEqual(self.historia({"pakiet": "nie-ma-takiego"})["razem"], 0)
+
+    def test_lista_pakietow_we_wpisie_jest_ograniczona(self) -> None:
+        wiele = "Start-Date: 2026-10-05  06:00:00\nCommandline: apt-get upgrade\nUpgrade: " + ", ".join(f"pkg{n}:amd64 (1, 2)" for n in range(100)) + "\nEnd-Date: 2026-10-05  06:01:00\n"
+        self.przygotuj_dzienniki(wiele, {})
+        dzialanie = self.historia()["wpisy"][0]["dzialania"][0]
+        self.assertEqual((dzialanie["liczba"], len(dzialanie["pakiety"])), (100, aktualizacje.MAKS_PAKIETOW_W_DZIALANIU))
+
+    def test_sekrety_w_poleceniu_sa_zaslaniane(self) -> None:
+        tekst = "Start-Date: 2026-10-05  06:00:00\nCommandline: apt-get -o Acquire::http::Proxy=http://uzytkownik:haslo@proxy:3128 update\nEnd-Date: 2026-10-05  06:00:05\n"
+        self.przygotuj_dzienniki(tekst, {})
+        self.assertNotIn("haslo", self.historia()["wpisy"][0]["polecenie"])
+
+    def test_uszkodzony_obrot_nie_psuje_reszty(self) -> None:
+        katalog = self.przygotuj_dzienniki(obroty={})
+        (katalog / "history.log.2.gz").write_bytes(b"to nie jest gzip")
+        self.assertEqual(self.historia()["razem"], 3)
+
+    def test_obroty_poza_limitem_i_obce_pliki_sa_pomijane(self) -> None:
+        katalog = self.przygotuj_dzienniki(obroty={"history.log.99.gz": HISTORIA_OBROT, "inny.log": HISTORIA_OBROT})
+        self.assertEqual([p.name for p in aktualizacje._pliki_historii(katalog)], ["history.log"])
+
+    def test_brak_dziennika_to_blad_zrodla(self) -> None:
+        with self.assertRaises(BladZrodla):
+            self.historia()
+
+    def test_zle_parametry(self) -> None:
+        self.przygotuj_dzienniki()
+        for parametry in ({"ilosc": 0}, {"ilosc": aktualizacje.MAKS_LICZBA_WPISOW_HISTORII + 1}, {"przesuniecie": -1}, {"ilosc": "5"}, {"pakiet": 5}, {"pakiet": "x" * 101}):
+            with self.subTest(parametry=parametry), self.assertRaises(BladAkcji):
+                self.historia(parametry)
+
+
+class TestWstrzymanychRecznie(PrzypadekZKatalogiem):
+    def pomiar(self, wstrzymane: str | None) -> dict[str, Any]:
+        def wykonawca(argv: list[str], czas_s: float) -> tuple[int, str]:
+            if argv[-2:] == ["apt-mark", "showhold"]:
+                return (0, wstrzymane) if wstrzymane is not None else (1, "")
+            return wykonawca_symulacji(argv, czas_s)
+        return aktualizacje.zmierz_pakiety(wykonawca)
+
+    def test_pakiety_wstrzymane_recznie_sa_oznaczone_i_maja_powod(self) -> None:
+        wynik = self.pomiar("zfs-dkms\nlinux-image-generic:amd64\n")
+        self.assertEqual((wynik["wstrzymane_recznie"], wynik["wstrzymane_odczytane"]), (["linux-image-generic", "zfs-dkms"], True))
+        pakiety = {p["nazwa"]: p for p in wynik["pakiety"]}
+        self.assertEqual((pakiety["zfs-dkms"]["reczne"], pakiety["zfs-dkms"]["powod_wstrzymania"]), (True, "reczne"))
+        self.assertEqual((pakiety["zfsutils-linux"]["reczne"], pakiety["zfsutils-linux"]["powod_wstrzymania"]), (False, "zaleznosci"))
+        self.assertFalse(pakiety["librsvg2-2"]["reczne"])
+
+    def test_wstrzymany_ale_aktualny_pakiet_jest_na_liscie_recznych(self) -> None:
+        self.assertEqual(self.pomiar("aktualny-pakiet\n")["wstrzymane_recznie"], ["aktualny-pakiet"])
+
+    def test_brak_odpowiedzi_apt_mark_nie_psuje_listy_i_jest_zaznaczony(self) -> None:
+        wynik = self.pomiar(None)
+        self.assertEqual((wynik["wstrzymane_recznie"], wynik["wstrzymane_odczytane"]), ([], False))
+        self.assertTrue(wynik["pakiety"])
+        self.assertTrue(all(p["reczne"] is False for p in wynik["pakiety"]))
 
 
 class TestPierwszegoWidzenia(PrzypadekZKatalogiem):
@@ -444,17 +586,17 @@ class TestSekcjiStanu(PodstawaZadania):
         proc.zapisz("locks", "")
         poprzednia: dict[str, Any] = {}
         self.poczekaj_na_pomiar(self.kontekst(proc=proc, korzen=self.katalog, wykonawca=zliczajacy, poprzednia=poprzednia))
-        self.assertEqual(len(wywolania), 2)
+        self.assertEqual(len(wywolania), 3)
         aktualizacje.zbierz(self.kontekst(proc=proc, korzen=self.katalog, wykonawca=zliczajacy, poprzednia=poprzednia))
-        self.assertEqual(len(wywolania), 2)
+        self.assertEqual(len(wywolania), 3)
         os.utime(baza, (1_800_000_000, 1_800_000_000))
         k = self.kontekst(proc=proc, korzen=self.katalog, wykonawca=zliczajacy, poprzednia=poprzednia)
         aktualizacje.zbierz(k)
         for _ in range(100):
-            if len(wywolania) == 4:
+            if len(wywolania) == 6:
                 break
             time.sleep(0.02)
-        self.assertEqual(len(wywolania), 4)
+        self.assertEqual(len(wywolania), 6)
 
 
 class TestAlarmowAktualizacji(PrzypadekZKatalogiem):

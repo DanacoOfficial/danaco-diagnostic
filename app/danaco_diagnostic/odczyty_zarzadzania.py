@@ -11,7 +11,7 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from . import dyski_szczegoly, dziennik_systemowy, konta_serwera, kontenery_akcje, sesje_claude, strony_na_zadanie, witryny_caddy, zapora
+from . import aktualizacje, dyski_szczegoly, dziennik_systemowy, konta_serwera, kontenery_akcje, kopie, sesje_claude, strony_na_zadanie, witryny_caddy, zapora
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
 from .sasiedzi import ssh_jako
 from .ustawienia import Ustawienia
@@ -32,6 +32,9 @@ ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] 
     "sesja-przebieg": sesje_claude.odczytaj_przebieg,
     witryny_caddy.CADDY_SPRAWDZENIE: witryny_caddy.sprawdz_ustawienia,
     "strona-sprawdzenie": strony_na_zadanie.sprawdz_teraz,
+    "kopie-sesje": kopie.odczytaj_sesje,
+    "kopie-sesja-dziennik": kopie.odczytaj_dziennik_sesji,
+    "aktualizacje-historia": aktualizacje.odczytaj_historie,
 }
 LIMIT_ZDALNY_S = 90.0
 ARGUMENT_PARAMETROW = "-"

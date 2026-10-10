@@ -9,9 +9,12 @@ więc lista pokazałaby jako gotowe pakiety, których `apt-get upgrade` na serwe
 gdy jej wersja jest w archiwum `*-security` (także ESM). Pakiety wstrzymane przez stopniowe wydawanie Ubuntu (phased updates) apt pomija; ich wersje wynikają
 z drugiej symulacji z `APT::Get::Always-Include-Phased-Updates`. Symulacja liczy się raz na `CO_ILE_S` albo od razu,
 gdy zmieni się baza dpkg lub listy pakietów. Instalacja idzie osobnym zadaniem systemd poza piaskownicą usługi
-(`ProtectSystem`, `PrivateTmp`), żeby nie przerwało jej ponowne uruchomienie usługi diagnostyki.
+(`ProtectSystem`, `PrivateTmp`), żeby nie przerwało jej ponowne uruchomienie usługi diagnostyki. Pakiety wstrzymane ręcznie
+(`apt-mark hold`) są odczytywane razem z listą poprawek, a historia instalacji pochodzi z dzienników apt
+(`var/log/apt/history.log` i jego obrotów) i jest pobierana na żądanie (`odczytaj_historie`).
 """
 
+import gzip
 import json
 import os
 import re
@@ -25,9 +28,11 @@ from typing import Any
 
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, iso
-from .kopie import POZA_PIASKOWNICA
+from .kopie import POZA_PIASKOWNICA, liczba_z_parametru
+from .oczyszczanie import oczysc_tekst
 from .pliki import zapisz_atomowo
 from .ustawienia import Ustawienia
+from .uwierzytelnianie import BladAkcji
 
 CO_ILE_S = 1800
 LIMIT_SYMULACJI_S = 120.0
@@ -51,9 +56,26 @@ SCIEZKA_BAZY_DPKG = "var/lib/dpkg/status"
 SCIEZKA_ZNACZNIKA_LIST = "var/lib/apt/periodic/update-success-stamp"
 SCIEZKI_BLOKAD_APT = ("var/lib/dpkg/lock-frontend", "var/lib/dpkg/lock", "var/lib/apt/lists/lock", "var/cache/apt/archives/lock")
 SCIEZKA_DZIENNIKA_AUTOMATYCZNYCH = "var/log/unattended-upgrades/unattended-upgrades.log"
+KATALOG_HISTORII_APT = "var/log/apt"
+PLIK_HISTORII_APT = "history.log"
+MAKS_OBROTOW_HISTORII = 12
+MAKS_BAJTOW_PLIKU_HISTORII = 16 * 1024 * 1024
+DOMYSLNA_LICZBA_WPISOW_HISTORII = 25
+MAKS_LICZBA_WPISOW_HISTORII = 100
+MAKS_PRZESUNIECIE_HISTORII = 100000
+MAKS_PAKIETOW_W_DZIALANIU = 40
+MAKS_DLUGOSC_POLECENIA_HISTORII = 300
+MAKS_DLUGOSC_FILTRA_PAKIETU = 100
 
 WZOR_INST = re.compile(r"^Inst (?P<nazwa>\S+)(?: \[(?P<obecna>[^\]]+)\])? \((?P<nowa>\S+) (?P<zrodla>.*?)(?: \[[^\]]+\])?\)")
 WZOR_BLOKADY = re.compile(r"^[0-9a-f]+:[0-9a-f]+:\d+$")
+WZOR_PAKIETU_HISTORII = re.compile(r"(?P<nazwa>[^\s,()]+) \((?P<wersje>[^)]*)\)")
+WZOR_OBROTU_HISTORII = re.compile(r"^history\.log\.(\d+)(?:\.gz)?$")
+DZIALANIA_HISTORII = {
+    "Install": "instalacja", "Upgrade": "aktualizacja", "Reinstall": "ponowna-instalacja", "Downgrade": "obnizenie-wersji",
+    "Remove": "usuniecie", "Purge": "usuniecie-z-ustawieniami",
+}
+POLECENIA_AUTOMATYCZNE_HISTORII = ("unattended-upgrade", "apt.systemd.daily")
 WZOR_WIERSZA_DZIENNIKA = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+ (\w+) (.*)$")
 WZOR_ZAJETEJ_BLOKADY = re.compile(r"Could not get lock|Unable to acquire|[Ll]ock could not be acquired|Could not acquire", re.IGNORECASE)
 # Komunikat straży pakietów (/usr/local/sbin/danaco-straz-pakietow na danaco-nexus): nazwy odrzuconych pakietów są w następnym wierszu.
@@ -163,11 +185,29 @@ def _symulacja(wykonawca: Wykonawca, ze_wstrzymanymi: bool) -> str:
     return tekst
 
 
+def _bez_architektury(nazwa: str) -> str:
+    return nazwa.partition(":")[0]
+
+
+def wstrzymane_recznie(wykonawca: Wykonawca) -> list[str] | None:
+    """Pakiety wstrzymane przez `apt-mark hold` (posortowane); `None`, gdy apt nie podał listy."""
+    kod, tekst = wykonawca([*POZA_PIASKOWNICA, "apt-mark", "showhold"], LIMIT_POLECENIA_S)
+    if kod != 0:
+        return None
+    return sorted({_bez_architektury(w.strip()) for w in tekst.splitlines() if w.strip()})
+
+
 def zmierz_pakiety(wykonawca: Wykonawca) -> dict[str, Any]:
     pakiety = pakiety_z_symulacji(_symulacja(wykonawca, False), _symulacja(wykonawca, True))
+    reczne = wstrzymane_recznie(wykonawca)
+    for pakiet in pakiety:
+        pakiet["reczne"] = reczne is not None and pakiet["nazwa"] in reczne
+        if pakiet["reczne"] and pakiet["wstrzymany"]:
+            pakiet["powod_wstrzymania"] = "reczne"
     do_instalacji = [p for p in pakiety if not p["wstrzymany"]]
     return {
         "dostepne": True, "pakiety": pakiety[:MAKS_PAKIETOW], "obcieto": len(pakiety) > MAKS_PAKIETOW,
+        "wstrzymane_recznie": reczne or [], "wstrzymane_odczytane": reczne is not None,
         "liczby": {
             "wszystkie": len(do_instalacji), "bezpieczenstwa": sum(1 for p in do_instalacji if p["bezpieczenstwa"]),
             "wstrzymane": len(pakiety) - len(do_instalacji),
@@ -339,6 +379,103 @@ def _automatyczne(k: Kontekst, stan: StanAktualizacji) -> dict[str, Any]:
     return wynik
 
 
+# --- historia instalacji ---------------------------------------------------------------------------------------
+
+def _czas_historii(tekst: str | None) -> str | None:
+    """„2026-10-01  06:50:09” (czas lokalny serwera, dwie spacje) jako czas ISO UTC."""
+    try:
+        return _czas_dziennika(" ".join((tekst or "").split()))
+    except ValueError:
+        return None
+
+
+def _dzialania_historii(pola: dict[str, str]) -> list[dict[str, Any]]:
+    dzialania = []
+    for rodzaj, nazwa in DZIALANIA_HISTORII.items():
+        if rodzaj not in pola:
+            continue
+        pakiety = []
+        for dopasowanie in WZOR_PAKIETU_HISTORII.finditer(pola[rodzaj]):
+            wersje = [w.strip() for w in dopasowanie["wersje"].split(",") if w.strip() and w.strip() != "automatic"]
+            pakiety.append({"nazwa": _bez_architektury(dopasowanie["nazwa"]), "wersja": " → ".join(wersje[:2]) if wersje else None})
+        dzialania.append({"rodzaj": nazwa, "liczba": len(pakiety), "pakiety": pakiety})
+    return dzialania
+
+
+def wpisy_historii(tekst: str) -> list[dict[str, Any]]:
+    """Wpisy jednego pliku `history.log` w kolejności pliku. Blok bez daty rozpoczęcia jest pomijany."""
+    wpisy = []
+    for blok in re.split(r"\n\s*\n", tekst):
+        pola: dict[str, str] = {}
+        for wiersz in blok.splitlines():
+            klucz, rozdzielacz, wartosc = wiersz.partition(": ")
+            if rozdzielacz and klucz not in pola:
+                pola[klucz] = wartosc.strip()
+        start = _czas_historii(pola.get("Start-Date"))
+        if start is None:
+            continue
+        polecenie = pola.get("Commandline")
+        wpisy.append({
+            "start": start, "koniec": _czas_historii(pola.get("End-Date")),
+            "polecenie": oczysc_tekst(polecenie, MAKS_DLUGOSC_POLECENIA_HISTORII) if polecenie else None,
+            "konto": oczysc_tekst(pola["Requested-By"], 80) if pola.get("Requested-By") else None,
+            "automatyczne": bool(polecenie) and any(p in polecenie for p in POLECENIA_AUTOMATYCZNE_HISTORII),
+            "dzialania": _dzialania_historii(pola), "blad": oczysc_tekst(pola["Error"], MAKS_DLUGOSC_POLECENIA_HISTORII) if pola.get("Error") else None,
+        })
+    return wpisy
+
+
+def _tekst_pliku_historii(sciezka: Path) -> str:
+    otworz = gzip.open if sciezka.suffix == ".gz" else open
+    try:
+        with otworz(sciezka, "rb") as plik:
+            return plik.read(MAKS_BAJTOW_PLIKU_HISTORII).decode("utf-8", errors="replace")
+    except (OSError, EOFError) as blad:
+        dziennik.blad_zrodla("aktualizacje.historia", blad)
+        return ""
+
+
+def _pliki_historii(katalog: Path) -> list[Path]:
+    """Bieżący plik historii i jego obroty od najnowszego."""
+    obroty = []
+    try:
+        elementy = list(katalog.iterdir())
+    except FileNotFoundError:
+        return []
+    for sciezka in elementy:
+        dopasowanie = WZOR_OBROTU_HISTORII.match(sciezka.name)
+        if dopasowanie and int(dopasowanie[1]) <= MAKS_OBROTOW_HISTORII:
+            obroty.append((int(dopasowanie[1]), sciezka))
+    biezacy = [katalog / PLIK_HISTORII_APT] if (katalog / PLIK_HISTORII_APT).is_file() else []
+    return biezacy + [sciezka for _, sciezka in sorted(obroty)]
+
+
+def odczytaj_historie(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
+    """Historia instalacji apt od najnowszej, jedna strona (`przesuniecie`, `ilosc`), opcjonalnie tylko wpisy z pakietem, którego
+    nazwa zawiera `pakiet`. Tylko odczyt dzienników."""
+    p = parametry or {}
+    przesuniecie = liczba_z_parametru(p, "przesuniecie", 0, 0, MAKS_PRZESUNIECIE_HISTORII)
+    ilosc = liczba_z_parametru(p, "ilosc", DOMYSLNA_LICZBA_WPISOW_HISTORII, 1, MAKS_LICZBA_WPISOW_HISTORII)
+    filtr = p.get("pakiet", "")
+    if not isinstance(filtr, str) or len(filtr) > MAKS_DLUGOSC_FILTRA_PAKIETU:
+        raise BladAkcji("zle-zadanie", f"Szukany pakiet musi być tekstem do {MAKS_DLUGOSC_FILTRA_PAKIETU} znaków.")
+    filtr = filtr.strip().lower()
+    pliki = _pliki_historii(k.korzen / KATALOG_HISTORII_APT)
+    if not pliki:
+        raise BladZrodla("Na tym serwerze nie ma dziennika instalacji apt.")
+    wpisy: list[dict[str, Any]] = []
+    for plik in pliki:
+        wpisy.extend(wpisy_historii(_tekst_pliku_historii(plik)))
+    wpisy.sort(key=lambda w: w["start"], reverse=True)
+    if filtr:
+        wpisy = [w for w in wpisy if any(filtr in pakiet["nazwa"].lower() for d in w["dzialania"] for pakiet in d["pakiety"])]
+    strona = wpisy[przesuniecie:przesuniecie + ilosc]
+    for wpis in strona:
+        for dzialanie in wpis["dzialania"]:
+            dzialanie["pakiety"] = dzialanie["pakiety"][:MAKS_PAKIETOW_W_DZIALANIU]
+    return {"wpisy": strona, "razem": len(wpisy), "przesuniecie": przesuniecie, "ilosc": ilosc, "pobrano": iso(k.teraz_unix())}
+
+
 # --- zadanie instalacji ---------------------------------------------------------------------------------------
 
 def _wczytaj_zadanie(plik: Path) -> dict[str, Any] | None:
@@ -459,7 +596,7 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
                 name="aktualizacje", daemon=True,
             )
             stan.watek.start()
-        wynik = dict(stan.wynik) if stan.wynik is not None else {"dostepne": True, "pakiety": [], "obcieto": False, "zmierzono": None,
+        wynik = dict(stan.wynik) if stan.wynik is not None else {"dostepne": True, "pakiety": [], "obcieto": False, "zmierzono": None, "wstrzymane_recznie": [], "wstrzymane_odczytane": False,
                                                                    "liczby": {"wszystkie": 0, "bezpieczenstwa": 0, "wstrzymane": 0}, "pierwsza_poprawka_od": None}
     znacznik_list = klucz_zmian[1]
     return {
