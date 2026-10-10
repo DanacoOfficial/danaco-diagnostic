@@ -251,6 +251,18 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertIn(str(robocze), tresc)
         self.assertEqual((obcy / "Caddyfile").read_text(encoding="utf-8"), f"import {korzen}/witryny/*.caddy\n")
 
+    def test_dowiazania_wzgledne_w_katalogu_caddy_sa_rozwiazywane_wzgledem_oryginalu(self) -> None:
+        korzen = self.katalog / "a" / "b" / "caddy"
+        korzen.mkdir(parents=True)
+        obcy = self.katalog / "obcy"
+        (obcy / "witryny").mkdir(parents=True)
+        (obcy / "Caddyfile").write_text("import witryny/*\n", encoding="utf-8")
+        (obcy / "witryny" / "a.caddy").write_text("stara treść\n", encoding="utf-8")
+        os.symlink(os.path.relpath(obcy / "Caddyfile", korzen), korzen / "Caddyfile")
+        os.symlink(os.path.relpath(obcy / "witryny", korzen), korzen / "witryny")
+        self.assertEqual(self.walidacja_caddy_z_dowiazaniem("witryny/a.caddy", obcy / "witryny" / "a.caddy"), ["nowa treść\n"])
+        self.assertEqual((obcy / "witryny" / "a.caddy").read_text(encoding="utf-8"), "stara treść\n")
+
     def test_brak_walidatora_wstrzymuje_zapis(self) -> None:
         with mock.patch.object(e, "KATALOGI_PROGRAMOW", ()), mock.patch.dict(os.environ, {"PATH": ""}):
             self.assertEqual(self.kod(e._sprawdz_krytyczny, "systemd", "/etc/systemd/system/a.service", b"[Service]\n"), "walidator-niedostepny")

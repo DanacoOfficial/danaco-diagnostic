@@ -776,16 +776,17 @@ def _sciezka_w_katalogu_caddy(korzen: str, kandydaci: tuple[str | None, ...]) ->
     raise BladPliku("walidacja-nieudana", "Nie można sprawdzić tego pliku Caddy: leży poza katalogiem konfiguracji Caddy. Zapis wstrzymano.")
 
 
-def _zastap_dowiazania_w_kopii(korzen_kopii: str, wzgledna: str) -> None:
+def _zastap_dowiazania_w_kopii(korzen_kopii: str, korzen_oryginalu: str, wzgledna: str) -> None:
     """Dowiązanie katalogu na drodze do pliku w kopii roboczej zostaje zastąpione kopią jego celu: zapis kandydata nie może wyjść
-    przez dowiązanie poza katalog tymczasowy ani zmienić pliku, na który ono wskazuje."""
-    biezacy = korzen_kopii
+    przez dowiązanie poza katalog tymczasowy ani zmienić pliku, na który ono wskazuje. Cel liczy się na oryginale (`korzen_oryginalu`),
+    bo dowiązanie względne w kopii wskazywałoby inne miejsce niż w oryginale."""
+    biezacy, oryginal = korzen_kopii, korzen_oryginalu
     for czlon in os.path.dirname(wzgledna).split(os.sep):
         if czlon in ("", "."):
             continue
-        biezacy = os.path.join(biezacy, czlon)
+        biezacy, oryginal = os.path.join(biezacy, czlon), os.path.join(oryginal, czlon)
         if os.path.islink(biezacy):
-            cel = os.path.realpath(biezacy)
+            cel = os.path.realpath(oryginal)
             os.unlink(biezacy)
             if not os.path.isdir(cel):
                 raise BladPliku("walidacja-nieudana", "Nie można sprawdzić tego pliku Caddy: jego katalog jest uszkodzonym dowiązaniem. Zapis wstrzymano.")
@@ -793,17 +794,17 @@ def _zastap_dowiazania_w_kopii(korzen_kopii: str, wzgledna: str) -> None:
             _udostepnij_do_zapisu(biezacy)
 
 
-def _zastap_dowiazania_plikow_w_kopii(korzen_kopii: str) -> None:
+def _zastap_dowiazania_plikow_w_kopii(korzen_kopii: str, korzen_oryginalu: str) -> None:
     """Dowiązania do plików w kopii roboczej (na serwerze `Caddyfile` i witryny wskazują pliki repozytorium konfiguracji) zostają zastąpione
     kopiami ich treści: bez tego przepisanie ścieżek `/etc/caddy/` na kopię pomijałoby dowiązane pliki, a walidator czytałby przez `import`
-    prawdziwy katalog zamiast kandydata."""
+    prawdziwy katalog zamiast kandydata. Treść czyta się z oryginału, bo dowiązanie względne w kopii wskazywałoby inne miejsce."""
     for katalog, _, pliki in os.walk(korzen_kopii):
         for plik in pliki:
             sciezka = os.path.join(katalog, plik)
             if not os.path.islink(sciezka):
                 continue
             try:
-                with open(sciezka, "rb") as zrodlo:
+                with open(os.path.join(korzen_oryginalu, os.path.relpath(sciezka, korzen_kopii)), "rb") as zrodlo:
                     tresc = zrodlo.read(MAKS_PLIK_CADDY_B + 1)
             except OSError:
                 continue
@@ -848,8 +849,8 @@ def _sprawdz_krytyczny(rodzaj: str, cel: str, tresc: bytes, sciezka_zadania: str
                 shutil.copytree(korzen, kopia_drzewa, symlinks=True)
                 _udostepnij_do_zapisu(kopia_drzewa)
             wzgledna = _sciezka_w_katalogu_caddy(korzen, (sciezka_zadania, cel))
-            _zastap_dowiazania_w_kopii(kopia_drzewa, wzgledna)
-            _zastap_dowiazania_plikow_w_kopii(kopia_drzewa)
+            _zastap_dowiazania_w_kopii(kopia_drzewa, korzen, wzgledna)
+            _zastap_dowiazania_plikow_w_kopii(kopia_drzewa, korzen)
             _zapisz_kopie(os.path.join(kopia_drzewa, wzgledna), tresc, 0o644)
             for katalog, _, pliki in os.walk(kopia_drzewa):
                 for plik in pliki:
