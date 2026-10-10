@@ -1324,7 +1324,9 @@ z oznaczeniem sprzeczności), zmienne środowiska z przedrostków `CLAUDE*`, `AN
 SECRET, PASSWORD, CREDENTIAL), sposób uwierzytelnienia (`token-oauth`, `klucz-api`, `nieznane` — po samych nazwach zmiennych) i skrót
 polityki widzianej przez proces. Dziennik: `data/danaco-config/uruchomienia/RRRR-MM-DD.jsonl` (0600, katalog 0700; wiersze `start`
 i `koniec`, najwyżej 50 000 wierszy na dobę, retencja `retencja_dni`, klucze znanych uruchomień wracają po restarcie usługi); statystyki
-(`przechwytywanie.json`: tryb, zdarzenia, rozpoznane, `bez_odczytu` — proces zniknął przed odczytem, przepełnienia bufora) co 30 s.
+(`przechwytywanie.json`: tryb, zdarzenia `exec`, rozpoznane, `bez_odczytu` — Claude zniknął w trakcie odczytu, `nieodczytane_zdarzenia` — proces zniknął, zanim dało się go
+odczytać, więc mógł być krótkim Claude, przepełnienia bufora, `zywe` — klucze uruchomień działających według ostatniego przeglądu `/proc`) co 30 s; miejsce z działającym procesem
+jest w raporcie „używane teraz” (`trwajace`), choćby proces wystartował dawno.
 Próby `danaco-code-cli` (katalogi konfiguracji z przedrostkami `znaczniki_prob`), wywołania bez modelu (`--version`, `doctor`) i podagenci
 (proces potomny Claude) są zapisywane, ale nie oceniane i nie tworzą wierszy raportu. Bezpośrednie wywołania API nie są procesami Claude:
 wykrywa je przeszukanie kodu.
@@ -1367,7 +1369,7 @@ reguły co przy zastosowaniu, a podgląd pokazuje dokładnie pliki, które powst
 `data/danaco-config/propozycje/`, 0600, 30 min, treść nie trafia do tokenów ani dziennika) → akcja z oknem potwierdzenia → blokada (jeden zapis
 naraz), kontrola stanu repozytorium i znacznika wersji miejsca → ponowne złożenie kandydata → zapis plików → zatwierdzenie (autor w stopce
 `Zmienil: wlasciciel|agent`, `Zatwierdzil: wlasciciel`; tożsamość „Danaco Config (właściciel|agent)”) → `danaco-code-cli zloz` z próbą silnika →
-publikacja. Błąd na dowolnym kroku przed zatwierdzeniem nie zostawia śladu; błąd próby silnika cofa zmianę zatwierdzeniem odwracającym, a
+publikacja. Git działa jako root, więc haki, monitor systemu plików i zewnętrzne programy różnic z repozytorium są wyłączone (`config_git.USTAWIENIA_BEZPIECZNE`). Błąd na dowolnym kroku przed zatwierdzeniem nie zostawia śladu; błąd próby silnika cofa zmianę zatwierdzeniem odwracającym, a
 `danaco-code-cli` zostawia poprzednią działającą konfigurację złożoną. Historia (`config_historia.py`): zatwierdzenia dotykające katalogów miejsc
 z autorem (stopka `Zmienil`, a dla zmian spoza panelu `Co-Authored-By: Claude` = agent, inaczej `poza-panelem`), znacznikami `cofniete` i
 `mozna_cofnac`; cofnięcie odwraca zmianę na bieżących plikach (konflikt z późniejszymi zmianami: odmowa).
