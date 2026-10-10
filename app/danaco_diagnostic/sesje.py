@@ -1,6 +1,8 @@
 """Sesje Claude Code i agentów: procesy z tabeli procesów oraz katalogi sesji (ustawienie `sesje`, np. /danaco-nexus/danaco-user/sessions)."""
 
 import json
+import os
+import pwd
 import re
 import time
 from datetime import datetime, timezone
@@ -8,9 +10,19 @@ from pathlib import Path
 from typing import Any
 
 from .kontekst import Kontekst, bezpiecznie, iso, zaokraglij
+from .opisy_uslug import nazwa_projektu, projekt_z_katalogu
 from .procesy import Proces, do_slownika, zmienne_procesu
 
-WZOR_WERSJI = re.compile(r"/(?:ccd-cli|claude-code)/(\d+(?:\.\d+)+)")
+WZOR_WERSJI = re.compile(r"/(?:ccd-cli|claude-code|code-cli/wersje)/(\d+(?:\.\d+)+)")
+WZOR_CODE_CLI = re.compile(r"^\S*/code-cli/")
+WZOR_KOMENTARZA_HTML = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+# Wiersz w całości w nawiasach to podpowiedź szablonu README sesji („(cel sesji - uzupełnia agent)”), nie treść.
+WZOR_PODPOWIEDZI_SZABLONU = re.compile(r"^\(.*\)$")
+POWLOKI_BEZ_LOGOWANIA = ("nologin", "false")
+AKCJA_ZAKONCZENIA = "zakoncz-sesje-claude"
+# Rodzaje sesji: właściciel w aplikacji Claude (połączenie z komputera) albo w terminalu, podagent sesji, asystent programu
+# diagnostycznego, Code CLI aplikacji (Nexus i inne miejsca projektów) oraz pozostałe uruchomienia (programy, SDK).
+KATEGORIE = ("wlasciciel-aplikacja", "wlasciciel-terminal", "podagent", "asystent", "aplikacja", "inne")
 WZOR_IDENTYFIKATORA = re.compile(r"--resume[= ]([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})")
 AKTYWNA_DO_S = 1800
 NIEZNANA_UZNAWANA_ZA_AKTYWNA_DO_S = 3600
@@ -19,6 +31,62 @@ MIN_CPU_AKTYWNEJ_PROC = 0.5
 MAKS_ROZBIEZNOSC_STARTU_S = 180
 # Czas „utworzono” w sesja.json jest obcięty do pełnej sekundy, a start procesu liczony z btime ma ułamek sekundy.
 TOLERANCJA_STARTU_S = 2
+
+
+def tekst_sekcji(tekst: str, tytul: str) -> str | None:
+    """Treść sekcji `## <tytul>` README sesji bez komentarzy HTML, podpowiedzi szablonu i pustych wierszy; None, gdy nic nie zostaje."""
+    tekst = WZOR_KOMENTARZA_HTML.sub("", tekst)
+    wiersze = tekst.splitlines()
+    szukany = "## " + tytul.lower()
+    for i, wiersz in enumerate(wiersze):
+        if wiersz.strip().lower() != szukany:
+            continue
+        tresc = []
+        for nastepny in wiersze[i + 1:]:
+            if nastepny.startswith("#"):
+                break
+            if nastepny.strip() and not WZOR_PODPOWIEDZI_SZABLONU.match(nastepny.strip()):
+                tresc.append(nastepny.strip())
+        return "\n".join(tresc) or None
+    return None
+
+
+def miejsce_aplikacji(sciezka: str | None) -> str | None:
+    """Projekt, dla którego działa Code CLI aplikacji, z katalogu konfiguracji albo roboczego (np. „Nexus 1.0 (przedsionek)”)."""
+    nazwa = nazwa_projektu(projekt_z_katalogu(sciezka))
+    if nazwa is None or sciezka is None:
+        return nazwa
+    czesci = sciezka.split("/")
+    for srodowisko in ("przedsionek", "produkcja"):
+        if srodowisko in czesci:
+            return f"{nazwa} ({srodowisko})"
+    return nazwa
+
+
+def konto_z_logowaniem(konto: str) -> bool:
+    """Czy konto ma powłokę logowania (konto człowieka), a nie jest kontem usługi."""
+    try:
+        powloka = pwd.getpwnam(konto).pw_shell
+    except KeyError:
+        return False
+    return not powloka.endswith(POWLOKI_BEZ_LOGOWANIA)
+
+
+def kategoria_procesu(k: Kontekst, p: Proces, po_pid: dict[int, Proces]) -> tuple[str, str | None]:
+    """Rodzaj sesji Claude i miejsce (projekt) dla Code CLI aplikacji."""
+    if _rodzaj(p, po_pid) == "podagent":
+        return "podagent", None
+    konfiguracja = zmienne_procesu(k, p).get("CLAUDE_CONFIG_DIR")
+    if konfiguracja and os.path.normpath(konfiguracja) == str(k.ustawienia.katalog_danych_asystenta / "konfiguracja"):
+        return "asystent", None
+    program = p.argv[0] if p.argv else ""
+    if "/.claude/remote/" in program:
+        return "wlasciciel-aplikacja", None
+    if WZOR_CODE_CLI.search(program) or _rodzaj(p, po_pid) == "nexus":
+        return "aplikacja", miejsce_aplikacji(konfiguracja or p.cwd)
+    if konto_z_logowaniem(p.uzytkownik):
+        return "wlasciciel-terminal", None
+    return "inne", None
 
 
 class StanSesji:
@@ -168,8 +236,14 @@ def _claude(k: Kontekst) -> list[dict[str, Any]]:
         nazwa = (rekord or {}).get("nazwa") or zmienne_procesu(k, p).get("CLAUDE_CODE_SESSION_NAME")
         cpu = [x.cpu_proc for x in (p, *potomkowie) if x.cpu_proc is not None]
         opis = do_slownika(k, p, po_pid)
+        kategoria, miejsce = kategoria_procesu(k, p, po_pid)
+        # Sesję w użyciu (aktywną) właściciel może zakończyć osobną akcją z wyraźniejszym ostrzeżeniem; inne blokady (np. usługa diagnostyki) obowiązują.
+        akcje = [*opis["akcje"], AKCJA_ZAKONCZENIA] if p.stan != "Z" and opis["blokada_rodzaj"] in (None, "sesja-aktywna") else opis["akcje"]
         wynik.append({
-            **{pole: opis[pole] for pole in ("pid", "start", "akcje", "blokada", "skutek", "ryzyko", "blokada_rodzaj")},
+            **{pole: opis[pole] for pole in ("pid", "start", "blokada", "skutek", "ryzyko", "blokada_rodzaj")},
+            "akcje": akcje,
+            "kategoria": kategoria,
+            "miejsce": miejsce,
             "konto": p.uzytkownik,
             "nazwa": nazwa,
             "katalog_roboczy": p.cwd,

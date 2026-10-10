@@ -33,6 +33,12 @@ PROGI_DOMYSLNE: dict[str, tuple[float, float]] = {
 KATALOG_SERWERA = Path("/") / socket.gethostname().split(".")[0]
 KOSZ_DOMYSLNY = KATALOG_SERWERA / "danaco-trash"
 SESJE_DOMYSLNE = KATALOG_SERWERA / "danaco-user" / "sessions"
+# Katalogi konfiguracji Claude Code (z podkatalogiem `projects`) poza domami kont: profile Code CLI aplikacji w katalogach
+# danych projektów, także ich podprofile kont. Wzorce glob, sprawdzane przy każdym odczycie listy sesji.
+KONFIGURACJE_CLAUDE_DOMYSLNE = tuple(
+    str(KATALOG_SERWERA / "danaco-projects" / glebokosc / "dane" / "claude-profil" / podprofil)
+    for glebokosc in ("*/*/*", "*/*/*/*") for podprofil in ("", "konta/*")
+)
 CO_ILE_DOMYSLNE = {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900}
 WZORCE_ZAPOMNIANYCH_DOMYSLNE = (
     "node", "vite", "next-server", "npm", "pnpm", r"python3? -m http\.server", "uvicorn",
@@ -66,6 +72,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "kontenery_chronione", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione", "odwiedziny", "zarzadzanie_poczta", "asystent",
+    "konfiguracje_claude",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
 }
@@ -330,6 +337,7 @@ class Ustawienia:
     # Nakładka rm tego serwera, która przenosi do kosza (eksplorator plików usuwa tylko przez nią).
     rm_kosz: Path | None = None
     sesje: Path = SESJE_DOMYSLNE
+    konfiguracje_claude: tuple[str, ...] = KONFIGURACJE_CLAUDE_DOMYSLNE
     siec: Siec = field(default_factory=Siec)
     uslugi_restart: tuple[str, ...] = USLUGI_RESTART_DOMYSLNE
     uslugi_chronione: tuple[str, ...] = USLUGI_CHRONIONE_DOMYSLNE
@@ -430,6 +438,13 @@ def _lista_tekstow(dane: dict[str, Any], pole: str, domyslna: tuple[str, ...], s
     if not isinstance(wartosc, list) or not all(isinstance(x, str) and x.strip() for x in wartosc):
         raise _blad(sciezka or pole, "musi być listą niepustych tekstów")
     return tuple(x.strip() for x in wartosc)
+
+
+def _wzorce_sciezek(dane: dict[str, Any], pole: str, domyslna: tuple[str, ...]) -> tuple[str, ...]:
+    wartosci = _lista_tekstow(dane, pole, domyslna)
+    if not all(w.startswith("/") for w in wartosci):
+        raise _blad(pole, "musi być listą ścieżek bezwzględnych (wzorców glob)")
+    return wartosci
 
 
 def _slownik_hostow(dane: dict[str, Any], pole: str, domyslny: dict[str, str]) -> dict[str, str]:
@@ -975,6 +990,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         kosz=_sciezka(dane, "kosz", KOSZ_DOMYSLNY),
         rm_kosz=_sciezka_lub_nic(dane, "rm_kosz", None),
         sesje=_sciezka(dane, "sesje", SESJE_DOMYSLNE),
+        konfiguracje_claude=_wzorce_sciezek(dane, "konfiguracje_claude", KONFIGURACJE_CLAUDE_DOMYSLNE),
         siec=_siec(dane.get("siec")),
         uslugi_restart=_lista_tekstow(dane, "uslugi_restart", USLUGI_RESTART_DOMYSLNE),
         uslugi_chronione=_z_minimum(dane, "uslugi_chronione", USLUGI_CHRONIONE_DOMYSLNE),

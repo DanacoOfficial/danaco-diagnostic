@@ -23,8 +23,11 @@ CLK_TCK = os.sysconf("SC_CLK_TCK")
 PF_KTHREAD = 0x00200000
 ZMIENNE_SRODOWISKA = (
     b"CLAUDE_PID", b"CLAUDECODE", b"CLAUDE_CODE_SESSION_NAME", b"CLAUDE_CODE_SESSION_ID", b"DANACO_SESJA", b"DANACO_ZOSTAW", b"SSH_CONNECTION",
+    b"CLAUDE_CONFIG_DIR",
 )
-WZOR_CLAUDE = re.compile(r"(/\.claude/remote/ccd-cli/|/claude-code/|(^|/)claude( |$))")
+# Code CLI aplikacji startuje z dowiązania `code-cli/bin/claude-<miejsce>` (np. claude-produkcja) albo z pliku wersji; wzorzec
+# dotyczy tylko programu (pierwszego argumentu), żeby ścieżka Code CLI w argumentach innego programu nie robiła z niego sesji.
+WZOR_CLAUDE = re.compile(r"(/\.claude/remote/ccd-cli/|/claude-code/|(^|/)claude( |$)|^\S*/code-cli/(bin/claude-[a-z0-9-]+|wersje/[^/ ]+/claude)( |$))")
 WZOR_KONTENERA = re.compile(r"docker-([0-9a-f]{64})\.scope")
 WZOR_WERSJI = re.compile(r"^\d+(\.\d+)+$")
 INTERPRETERY = re.compile(r"^(python[0-9.]*|node|nodejs|bash|sh|dash|ruby|perl|php|java)$")

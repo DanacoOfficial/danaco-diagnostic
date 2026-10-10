@@ -1,4 +1,4 @@
-"""Odczyty obszarów zarządzania serwerem pobierane na żądanie (konta, zapora, dziennik, kontenery, witryny, dyski).
+"""Odczyty obszarów zarządzania serwerem pobierane na żądanie (konta, zapora, dziennik, kontenery, witryny, dyski, sesje Claude).
 
 Ciężkie dane nie wchodzą do stanu serwera: strona prosi o nie osobnym zapytaniem. Na tym serwerze odczyt idzie w procesie
 usługi, na pozostałych przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt` (ten sam kod, wynik JSON).
@@ -10,7 +10,7 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from . import dyski_szczegoly, dziennik_systemowy, konta_serwera, kontenery_akcje, witryny_caddy, zapora
+from . import dyski_szczegoly, dziennik_systemowy, konta_serwera, kontenery_akcje, sesje_claude, witryny_caddy, zapora
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
 from .sasiedzi import ssh_jako
 from .ustawienia import Ustawienia
@@ -26,6 +26,9 @@ ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] 
     "montowania": dyski_szczegoly.odczytaj_montowania,
     "pomiar-start": dyski_szczegoly.rozpocznij_pomiar,
     "pomiar-wynik": dyski_szczegoly.odczytaj_wynik_pomiaru,
+    "sesje-claude": sesje_claude.odczytaj_liste,
+    "sesja-opis": sesje_claude.odczytaj_opis,
+    "sesja-przebieg": sesje_claude.odczytaj_przebieg,
 }
 LIMIT_ZDALNY_S = 90.0
 ARGUMENT_PARAMETROW = "-"

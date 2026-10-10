@@ -195,7 +195,7 @@ def _identyfikator_sesji(k: Kontekst, p: Proces, rekordy: list[dict[str, Any]]) 
 
 
 def _cel_sesji(k: Kontekst, katalog: str | None) -> str | None:
-    """Pierwszy wiersz sekcji „Cel” z README.md katalogu sesji (z maskowaniem sekretów), zapamiętany do zmiany pliku."""
+    """Pierwszy wiersz sekcji „Cel” z README.md katalogu sesji (bez komentarzy i podpowiedzi szablonu, z maskowaniem sekretów), zapamiętany do zmiany pliku."""
     if not katalog:
         return None
     sciezka = os.path.join(katalog, "README.md")
@@ -207,17 +207,12 @@ def _cel_sesji(k: Kontekst, katalog: str | None) -> str | None:
     zapamietany = stan.cele.get(sciezka)
     if zapamietany is not None and zapamietany[0] == zmiana:
         return zapamietany[1]
-    cel: str | None = None
     try:
         with open(sciezka, encoding="utf-8", errors="replace") as plik:
-            wiersze = plik.read(MAKS_ODCZYT_README_B).splitlines()
+            tresc = sesje.tekst_sekcji(plik.read(MAKS_ODCZYT_README_B), "Cel")
     except OSError:
         return None
-    for i, wiersz in enumerate(wiersze):
-        if wiersz.strip().lower() == "## cel":
-            cel = next((w.strip() for w in wiersze[i + 1:] if w.strip() and not w.startswith("#")), None)
-            break
-    cel = oczysc_tekst(cel.replace("`", ""), MAKS_CEL_SESJI) if cel else None
+    cel = oczysc_tekst(tresc.splitlines()[0].replace("`", ""), MAKS_CEL_SESJI) if tresc else None
     stan.cele[sciezka] = (zmiana, cel)
     return cel
 

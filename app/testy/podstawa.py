@@ -31,6 +31,7 @@ def ustawienia_probne(katalog: Path, **nadpisania: Any) -> Ustawienia:
         "srodowiska_kod": None,
         "kosz": str(katalog / "kosz"),
         "sesje": str(katalog / "sesje"),
+        "konfiguracje_claude": [],
         "klucz_serwerow": str(katalog / "klucz"),
         "katalog_stanu": str(katalog / "stan"),
         "profil": str(katalog / "wlasciciel.json"),
