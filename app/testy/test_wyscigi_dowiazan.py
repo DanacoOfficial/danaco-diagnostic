@@ -1,0 +1,422 @@
+"""Wyścigi z dowiązaniami w operacjach eksploratora i kosza: inne konto podmienia człon ścieżki na dowiązanie między sprawdzeniem
+a operacją. Każdy test wstrzykuje podmianę w miejscu, w którym operacja przechodzi od sprawdzenia do działania (hak w funkcji,
+którą operacja wtedy woła), i sprawdza, że katalog obcy (za dowiązaniem) został nietknięty.
+
+Dowiązanie obecne w ścieżce już w chwili żądania jest rozwijane (tak działał i działa eksplorator); chronione jest to, że operacja
+dotyczy dokładnie tego, co sprawdzono. Testy z `realpath_z_podmiana` dotyczą okna między rozwiązaniem ścieżki a otwarciem katalogu
+(po poprawce dowiązanie podstawione w tym oknie to odmowa). `TestFunkcjiPomocniczych` sprawdza wspólne funkcje względem deskryptora.
+"""
+
+import io
+import os
+import re
+import stat
+import subprocess
+from pathlib import Path
+from unittest import mock
+
+from danaco_diagnostic import archiwum_zip, eksplorator as e, kopiowanie as k, kosz_wpisy
+from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
+
+from .podstawa import PrzypadekZKatalogiem
+from .test_kosz_wpisy import PodstawaKosza, nazwa_wpisu
+
+PRAWDZIWE_REALPATH = os.path.realpath
+PRAWDZIWE_LEXISTS = os.path.lexists
+PRAWDZIWE_RUN = subprocess.run
+
+
+def _kod(funkcja, *argumenty, **nazwane) -> str:
+    try:
+        funkcja(*argumenty, **nazwane)
+    except BladPliku as odmowa:
+        return odmowa.kod
+    return "brak-odmowy"
+
+
+def _zawartosc(katalog: Path) -> dict[str, str]:
+    wynik = {}
+    for sciezka in sorted(katalog.rglob("*")):
+        wzgledna = str(sciezka.relative_to(katalog))
+        wynik[wzgledna] = "katalog" if sciezka.is_dir() and not sciezka.is_symlink() else sciezka.read_bytes().decode("utf-8", "replace")
+    return wynik
+
+
+class PodstawaWyscigow(PrzypadekZKatalogiem):
+    """`praca` to katalog, na którym działa operacja; `obcy` to katalog, do którego prowadzi podstawione dowiązanie (miejsce,
+    którego operacja nie może zmienić). Oba mają wpis `plik`, więc przekierowanie od razu widać."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.praca = self.katalog / "praca"
+        self.obcy = self.katalog / "obcy"
+        self.stary = self.katalog / "praca.stary"
+        for katalog, tresc in ((self.praca, "mój"), (self.obcy, "cudzy")):
+            (katalog / "pod").mkdir(parents=True)
+            (katalog / "plik").write_text(tresc, encoding="utf-8")
+        self.kosz = self.katalog / "kosz"
+        self.kosz.mkdir()
+        self.nakladka = self.katalog / "rm-kosz"
+        self.nakladka.write_text(
+            f'#!/bin/sh\n[ "$1" = -r ] && [ "$2" = -- ] || exit 9\nexec mv -- "$3" "{self.kosz}/2026-10-10T00-00-00-$$-1_$(basename "$3")"\n',
+            encoding="utf-8")
+        self.nakladka.chmod(0o755)
+        self.zasady = ZasadyKosza(self.nakladka)
+        self.obcy_przed = _zawartosc(self.obcy)
+        self.podmieniono = False
+
+    def podmien(self) -> None:
+        """Konto z prawem zapisu do katalogu nadrzędnego zamienia `praca` na dowiązanie do `obcy`."""
+        if not self.podmieniono:
+            self.podmieniono = True
+            os.rename(self.praca, self.stary)
+            os.symlink(self.obcy, self.praca)
+
+    def assertObcyNietkniety(self) -> None:
+        self.assertTrue(self.podmieniono, "hak nie podmienił katalogu")
+        self.assertEqual(_zawartosc(self.obcy), self.obcy_przed)
+
+    def realpath_z_podmiana(self, cel: Path):
+        """`os.path.realpath`, które podmienia katalog tuż po rozwiązaniu ścieżki prowadzącej do `cel` (przed otwarciem). Operacja
+        działa wtedy w podkatalogu `pod`, bo podmieniony człon musi być pośredni (ostatni otwierano już z `O_NOFOLLOW`)."""
+
+        def realpath(sciezka, *argumenty, **nazwane):
+            wynik = PRAWDZIWE_REALPATH(sciezka, *argumenty, **nazwane)
+            if not self.podmieniono and isinstance(wynik, str) and (wynik == str(cel) or wynik.startswith(str(cel) + "/")):
+                self.podmien()
+            return wynik
+
+        return mock.patch("os.path.realpath", side_effect=realpath)
+
+    def nakladka_z_podmiana(self):
+        """`subprocess.run`, które podmienia katalog tuż przed uruchomieniem nakładki rm (po wszystkich sprawdzeniach)."""
+
+        def run(polecenie, *argumenty, **nazwane):
+            if polecenie and polecenie[0] in (str(self.nakladka), "/usr/bin/rm"):
+                self.podmien()
+            return PRAWDZIWE_RUN(polecenie, *argumenty, **nazwane)
+
+        return mock.patch("subprocess.run", side_effect=run)
+
+
+class TestWyscigowZapisu(PodstawaWyscigow):
+    def test_zapis_nie_nadpisze_pliku_za_katalogiem_podmienionym_po_sprawdzeniu_wersji(self) -> None:
+        wersja = e.wersja_pliku(os.stat(self.praca / "plik"))
+        oryginal = e._katalog_lub_brak
+
+        def podmien_i_otworz(stos, sciezka):
+            self.podmien()
+            return oryginal(stos, sciezka)
+
+        with mock.patch.object(e, "_katalog_lub_brak", podmien_i_otworz):
+            _kod(e.zapisz, str(self.praca / "plik"), "nowa treść".encode(), wersja)
+        self.assertObcyNietkniety()
+        self.assertEqual((self.stary / "plik").read_text(encoding="utf-8"), "mój")
+
+    def test_plik_krytyczny_rozpoznany_w_katalogu_faktycznego_zapisu(self) -> None:
+        """Katalog podmieniony po rozwiązaniu ścieżki, a przed jego otwarciem: o pliku krytycznym (potwierdzenie i sprawdzenie
+        programem) decyduje katalog, do którego zapis faktycznie idzie, nie tekst ścieżki sprzed podmiany."""
+        oryginal = e._katalog_lub_brak
+
+        def podmien_i_otworz(stos, sciezka):
+            self.podmien()
+            return oryginal(stos, sciezka)
+
+        krytyczne = (("sudoers", re.compile("^" + re.escape(str(self.obcy)) + "/")),)
+        with mock.patch.object(e, "_katalog_lub_brak", podmien_i_otworz), mock.patch.object(e, "KRYTYCZNE", krytyczne):
+            kod = _kod(e.zapisz, str(self.praca / "nowy.txt"), b"x", None)
+        self.assertObcyNietkniety()
+        self.assertEqual(kod, "plik-krytyczny")
+
+    def test_wysylanie_nie_trafi_do_katalogu_podmienionego_po_rozwiazaniu(self) -> None:
+        with self.realpath_z_podmiana(self.praca / "pod"):
+            _kod(e.wyslij, str(self.praca / "pod"), "nowy.bin", 3, False, io.BytesIO(b"abc"))
+        self.assertObcyNietkniety()
+
+    def test_nadpisanie_przez_dowiazanie_bierze_prawa_pliku_faktycznie_nadpisywanego(self) -> None:
+        """Dowiązanie przepięte między odczytem pliku docelowego a otwarciem jego katalogu: nowy plik nie może dostać praw
+        i właściciela innego pliku niż ten, który zastępuje."""
+        (self.praca / "plik").chmod(0o666)
+        cudzy = self.obcy / "plik"
+        cudzy.chmod(0o600)
+        os.symlink(self.praca / "plik", self.praca / "link")
+        link = str(self.praca / "link")
+
+        def realpath(sciezka, *argumenty, **nazwane):
+            if not self.podmieniono and str(sciezka).endswith("/link"):
+                self.podmieniono = True
+                os.unlink(link)
+                os.symlink(cudzy, link)
+            return PRAWDZIWE_REALPATH(sciezka, *argumenty, **nazwane)
+
+        with mock.patch("os.path.realpath", side_effect=realpath):
+            _kod(e.wyslij, str(self.praca), "link", 3, True, io.BytesIO(b"abc"))
+        self.assertTrue(self.podmieniono)
+        self.assertEqual(stat.S_IMODE(os.stat(cudzy).st_mode), 0o600)
+
+    def test_nowy_katalog_nie_powstanie_w_katalogu_podmienionym_po_rozwiazaniu(self) -> None:
+        with self.realpath_z_podmiana(self.praca / "pod"):
+            _kod(e.katalog, str(self.praca / "pod" / "nowy"))
+        self.assertObcyNietkniety()
+
+
+class TestWyscigowZmianyNazwy(PodstawaWyscigow):
+    def test_zmiana_nazwy_nie_nadpisze_wpisu_utworzonego_po_sprawdzeniu(self) -> None:
+        zajety = self.praca / "zajety"
+
+        def lexists(sciezka):
+            wynik = PRAWDZIWE_LEXISTS(sciezka)
+            if not self.podmieniono and str(sciezka).endswith("/zajety"):
+                self.podmieniono = True
+                zajety.write_text("utworzony przez inne konto", encoding="utf-8")
+            return wynik
+
+        with mock.patch("os.path.lexists", side_effect=lexists):
+            kod = _kod(e.zmien_nazwe, str(self.praca / "plik"), "zajety")
+        self.assertTrue(self.podmieniono)
+        self.assertEqual(kod, "istnieje")
+        self.assertEqual(zajety.read_text(encoding="utf-8"), "utworzony przez inne konto")
+        self.assertEqual((self.praca / "plik").read_text(encoding="utf-8"), "mój")
+
+
+
+class TestWyscigowUsuwania(PodstawaWyscigow):
+    def test_nakladka_kosza_nie_dostanie_sciezki_przez_podmieniony_katalog(self) -> None:
+        with self.nakladka_z_podmiana():
+            _kod(e.usun, str(self.praca / "plik"), self.zasady)
+        self.assertObcyNietkniety()
+        self.assertEqual(sorted(p.name for p in self.stary.iterdir()), ["plik", "pod"])
+
+    def test_trwale_usuniecie_dotyczy_sprawdzonego_wpisu(self) -> None:
+        with self.nakladka_z_podmiana():
+            e.usun(str(self.praca / "plik"), ZasadyKosza(None), trwale=True)
+        self.assertObcyNietkniety()
+        self.assertFalse((self.stary / "plik").exists())
+
+
+class TestWyscigowKopiowania(PodstawaWyscigow):
+    """Zamiana istniejącego wpisu w katalogu docelowym wysyła go do kosza; katalog podmieniony tuż przed nakładką nie może skierować
+    jej do wpisu w innym katalogu. Wiele zaznaczonych wpisów to kolejne operacje na każdym z nich (przeniesienie, kopiowanie) albo
+    jedno archiwum z parametrem `nazwy`."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.zrodla = self.katalog / "zrodla"
+        self.zrodla.mkdir()
+        for nazwa in ("plik", "drugi"):
+            (self.zrodla / nazwa).write_text("nowy " + nazwa, encoding="utf-8")
+            (self.praca / nazwa).write_text("stary " + nazwa, encoding="utf-8")
+            (self.obcy / nazwa).write_text("cudzy " + nazwa, encoding="utf-8")
+        self.obcy_przed = _zawartosc(self.obcy)
+
+    def cofnij_podmiane(self) -> None:
+        if self.podmieniono:
+            os.unlink(self.praca)
+            os.rename(self.stary, self.praca)
+            self.podmieniono = False
+
+    def wiele_z_zamiana(self, operacja) -> None:
+        for nazwa in ("plik", "drugi"):
+            self.cofnij_podmiane()
+            with self.nakladka_z_podmiana():
+                _kod(operacja, {"sciezka": str(self.zrodla / nazwa), "katalog": str(self.praca), "konflikt": "zamien"}, self.zasady, [])
+            self.assertObcyNietkniety()
+
+    def test_przeniesienie_wielu_z_zamiana(self) -> None:
+        self.wiele_z_zamiana(k.przenies)
+
+    def test_kopiowanie_wielu_z_zamiana(self) -> None:
+        self.wiele_z_zamiana(k.kopiuj)
+
+    def test_pakowanie_zaznaczonych_z_zamiana(self) -> None:
+        (self.praca / "archiwum.zip").write_text("stare archiwum", encoding="utf-8")
+        (self.obcy / "archiwum.zip").write_text("cudze archiwum", encoding="utf-8")
+        self.obcy_przed = _zawartosc(self.obcy)
+        parametry = {"sciezka": str(self.zrodla), "nazwy": ["plik", "drugi"], "katalog": str(self.praca), "nazwa": "archiwum.zip", "konflikt": "zamien"}
+        with self.nakladka_z_podmiana():
+            _kod(archiwum_zip.spakuj, parametry, self.zasady, [])
+        self.assertObcyNietkniety()
+
+    def test_cel_podmieniony_po_rozwiazaniu(self) -> None:
+        pod = str(self.praca / "pod")
+        for operacja, parametry in ((k.przenies, {"sciezka": str(self.zrodla / "plik"), "katalog": pod, "nazwa": "nowy"}),
+                                    (k.kopiuj, {"sciezka": str(self.zrodla / "drugi"), "katalog": pod, "nazwa": "nowy"}),
+                                    (archiwum_zip.spakuj, {"sciezka": str(self.zrodla), "nazwy": ["plik"], "katalog": pod})):
+            with self.subTest(operacja=operacja.__name__):
+                self.cofnij_podmiane()
+                with self.realpath_z_podmiana(self.praca / "pod"):
+                    _kod(operacja, parametry, self.zasady, [])
+                self.assertObcyNietkniety()
+
+
+class TestWyscigowKosza(PodstawaKosza):
+    """Przywracanie i usuwanie z kosza: katalog pośredni kosza (prawa grupy) albo katalog docelowy podmieniony po sprawdzeniu."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.obcy = self.katalog / "obcy"
+        self.obcy.mkdir()
+        self.podmieniono = False
+
+    def stan_obcego(self) -> dict[str, str]:
+        return _zawartosc(self.obcy)
+
+    def test_przywracanie_nie_trafi_do_katalogu_podmienionego_po_sprawdzeniu(self) -> None:
+        wpis = self.wpis(self.zrodlo, "plik.txt", "z kosza")
+        przed = self.stan_obcego()
+        oryginal = kosz_wpisy.sciezki_jednego_montowania
+
+        def sprawdz_i_podmien(*argumenty):
+            wynik = oryginal(*argumenty)
+            self.podmieniono = True
+            os.rename(self.zrodlo, self.katalog / "zrodlo.stary")
+            os.symlink(self.obcy, self.zrodlo)
+            return wynik
+
+        with mock.patch.object(kosz_wpisy, "sciezki_jednego_montowania", side_effect=sprawdz_i_podmien):
+            self.przywroc(wpis)
+        self.assertTrue(self.podmieniono)
+        self.assertEqual(self.stan_obcego(), przed)
+        self.assertEqual((self.katalog / "zrodlo.stary" / "plik.txt").read_text(encoding="utf-8"), "z kosza")
+
+    def podmien_katalog_kosza(self, wpis: Path) -> None:
+        """Konto z prawem zapisu do katalogu pośredniego kosza zamienia katalog wpisu na dowiązanie do `obcy`, w którym leży wpis
+        o tej samej nazwie."""
+        (self.obcy / wpis.name).write_text("cudzy", encoding="utf-8")
+        self.podmieniono = True
+        os.rename(wpis.parent, wpis.parent.with_name(wpis.parent.name + ".stary"))
+        os.symlink(self.obcy, wpis.parent)
+
+    def odczyt_z_podmiana(self, wpis: Path):
+        oryginal = kosz_wpisy.odczytaj_wpis
+
+        def odczytaj_i_podmien(*argumenty):
+            wynik = oryginal(*argumenty)
+            self.podmien_katalog_kosza(wpis)
+            return wynik
+
+        return mock.patch.object(kosz_wpisy, "odczytaj_wpis", side_effect=odczytaj_i_podmien)
+
+    def test_usuwanie_z_kosza_nie_przejdzie_przez_podmieniony_katalog_kosza(self) -> None:
+        wpis = self.wpis(self.zrodlo / "k", "plik.txt")
+        with self.odczyt_z_podmiana(wpis):
+            wynik = kosz_wpisy.usun_z_kosza({"wpisy": [str(wpis)]}, self.kosz)["wyniki"][0]
+        self.assertTrue(self.podmieniono)
+        self.assertNotEqual(wynik["status"], "usunieto")
+        self.assertEqual((self.obcy / wpis.name).read_text(encoding="utf-8"), "cudzy")
+
+    def test_przywracanie_nie_wyjmie_wpisu_spoza_kosza(self) -> None:
+        wpis = self.wpis(self.zrodlo / "k", "plik.txt")
+        with self.odczyt_z_podmiana(wpis):
+            wynik = self.przywroc(wpis)[0]
+        self.assertTrue(self.podmieniono)
+        self.assertNotEqual(wynik["status"], "przywrocono")
+        self.assertEqual((self.obcy / wpis.name).read_text(encoding="utf-8"), "cudzy")
+
+
+class TestFunkcjiPomocniczych(PodstawaWyscigow):
+    """Wspólne funkcje działające względem deskryptora katalogu (`otworz_katalog`, `usun_wpis`, `usun_trwale`)."""
+
+    def test_tryb_bez_dowiazan_odmawia_kazdego_dowiazania(self) -> None:
+        os.symlink(self.obcy, self.katalog / "dowiazanie")
+        with mock.patch.object(e, "_otworz_od_korzenia", wraps=e._otworz_od_korzenia):
+            self.assertEqual(_kod(e.otworz_katalog, mock.MagicMock(), str(self.katalog / "dowiazanie"), rozwin_dowiazania=False), "dowiazanie")
+        with e.contextlib.ExitStack() as stos:
+            self.assertEqual(e.otworz_katalog(stos, str(self.katalog / "dowiazanie")).rzeczywista, str(self.obcy))
+            self.assertEqual(e.otworz_katalog(stos, str(self.praca / ".." / "obcy"), rozwin_dowiazania=False).rzeczywista, str(self.obcy))
+
+    def test_usun_trwale_nie_podaza_za_dowiazaniem(self) -> None:
+        os.symlink(self.obcy, self.praca / "link")
+        with e.contextlib.ExitStack() as stos:
+            wynik = e.usun_trwale(e.otworz_katalog(stos, str(self.praca)), "link")
+        self.assertEqual(wynik.returncode, 0)
+        self.assertFalse(os.path.lexists(self.praca / "link"))
+        self.assertEqual(_zawartosc(self.obcy), self.obcy_przed)
+
+    def test_do_kosza_przez_probke_z_nazwa_nadana_przez_nakladke(self) -> None:
+        wynik = e.usun(str(self.praca / "plik"), self.zasady)
+        self.assertEqual(wynik, {"sciezka": str(self.praca / "plik"), "kosz": True})
+        wpisy = [p.name for p in self.kosz.iterdir()]
+        self.assertEqual(len(wpisy), 1)
+        self.assertRegex(wpisy[0], r"^2026-10-10T00-00-00-\d+-1_plik$")
+        self.assertEqual([p.name for p in self.praca.iterdir()], ["pod"])
+
+    def test_sciezka_dla_nakladki_tylko_gdy_nikt_inny_nie_zmieni_katalogow(self) -> None:
+        widziane = []
+
+        def run(polecenie, *argumenty, **nazwane):
+            widziane.append(polecenie[-1])
+            return PRAWDZIWE_RUN(polecenie, *argumenty, **nazwane)
+
+        with mock.patch.object(e, "nazwy_zmienia_tylko_zaufany", return_value=True), mock.patch("subprocess.run", side_effect=run):
+            e.usun(str(self.praca / "plik"), self.zasady)
+        self.assertEqual(widziane, [str(self.praca / "plik")])
+        with e.contextlib.ExitStack() as stos, mock.patch.object(e, "_konta_zaufane", return_value=frozenset({0})):
+            self.assertFalse(e.nazwy_zmienia_tylko_zaufany(e.otworz_katalog(stos, str(self.obcy))))
+
+    def test_probka_przemianowana_przez_inne_konto_nie_wskazuje_kosza(self) -> None:
+        def run(polecenie, *argumenty, **nazwane):
+            probka = Path(polecenie[-1])
+            probka.rename(probka.with_name(probka.name + "-inna"))
+            return PRAWDZIWE_RUN(polecenie, *argumenty, **nazwane)
+
+        with mock.patch("subprocess.run", side_effect=run):
+            self.assertEqual(_kod(e.usun, str(self.praca / "plik"), self.zasady), "usuwanie-nieudane")
+        self.assertEqual((self.praca / "plik").read_text(encoding="utf-8"), "mój")
+        self.assertEqual(list(self.kosz.iterdir()), [])
+
+    def test_kosz_na_innym_dysku_bez_bezpiecznej_drogi_pyta_o_trwale_usuniecie(self) -> None:
+        inny_dysk = ZasadyKosza(self.nakladka, korzenie_kosza=frozenset({(os.stat(self.kosz).st_dev + 1, 1)}))
+        self.assertEqual(_kod(e.usun, str(self.praca / "plik"), inny_dysk), "bez-kosza")
+        self.assertTrue((self.praca / "plik").exists())
+        self.assertEqual(e.usun(str(self.praca / "plik"), inny_dysk, trwale=True)["kosz"], False)
+        self.assertFalse((self.praca / "plik").exists())
+
+    def test_punkt_montowania_nie_trafia_do_kosza_przez_probke(self) -> None:
+        with mock.patch.object(e, "_punkt_montowania", return_value=True):
+            self.assertEqual(_kod(e.usun, str(self.praca / "plik"), self.zasady), "usuwanie-nieudane")
+        self.assertTrue((self.praca / "plik").exists())
+
+    def test_wpis_zamieniony_tuz_przed_przeniesieniem_wraca_i_jest_odmowa(self) -> None:
+        def run(polecenie, *argumenty, **nazwane):
+            wynik = PRAWDZIWE_RUN(polecenie, *argumenty, **nazwane)
+            os.rename(self.praca / "plik", self.katalog / "odlozony")
+            (self.praca / "plik").write_text("podstawiony", encoding="utf-8")
+            return wynik
+
+        with mock.patch("subprocess.run", side_effect=run):
+            self.assertEqual(_kod(e.usun, str(self.praca / "plik"), self.zasady), "plik-zmieniony")
+        self.assertEqual(list(self.kosz.iterdir()), [])
+        self.assertEqual((self.praca / "plik").read_text(encoding="utf-8"), "podstawiony")
+
+
+class TestKoszaPrzezDeskryptory(PodstawaKosza):
+    def test_usuwanie_z_kosza_przez_wpisy_kosza_i_nazwe_wpisu(self) -> None:
+        wpis = self.wpis(self.zrodlo, "plik.txt")
+        self.assertEqual(kosz_wpisy.usun_z_kosza({"wpisy": [str(wpis)]}, self.kosz)["wyniki"][0]["status"], "usunieto")
+        self.assertFalse(wpis.exists())
+        self.assertEqual(nazwa_wpisu("plik.txt"), wpis.name)
+
+
+class TestPrzywracaniaNaInnyDysk(PodstawaKosza):
+    """Brakujący katalog źródłowy wolno odtworzyć tylko na dysku kosza (atrapa dwóch systemów plików przez podmianę `st_dev`)."""
+
+    def urzadzenie(self, fd: int) -> int:
+        return 1 if os.readlink(f"/proc/{os.getpid()}/fd/{fd}").startswith(str(self.kosz)) else 2
+
+    def test_brakujacy_katalog_na_innym_dysku_niz_kosz_to_odmowa(self) -> None:
+        wpis = self.wpis(self.zrodlo / "brak" / "glebiej", "plik.txt", "z kosza")
+        with mock.patch.object(kosz_wpisy, "_urzadzenie", side_effect=self.urzadzenie):
+            wynik = self.przywroc(wpis)[0]
+        self.assertEqual((wynik["status"], wynik["kod"]), ("blad", "inny-dysk"))
+        self.assertIn("na inny dysk", wynik["komunikat"])
+        self.assertFalse((self.zrodlo / "brak").exists())
+        self.assertTrue(wpis.exists())
+
+    def test_istniejacy_katalog_na_innym_dysku_i_brakujacy_na_tym_samym(self) -> None:
+        istniejacy = self.wpis(self.zrodlo, "a.txt", "a")
+        with mock.patch.object(kosz_wpisy, "_urzadzenie", side_effect=self.urzadzenie):
+            self.assertEqual(self.przywroc(istniejacy)[0]["status"], "przywrocono")
+        brakujacy = self.wpis(self.zrodlo / "nowy", "b.txt", "b")
+        self.assertEqual(self.przywroc(brakujacy)[0]["status"], "przywrocono")
+        self.assertEqual((self.zrodlo / "nowy" / "b.txt").read_text(encoding="utf-8"), "b")

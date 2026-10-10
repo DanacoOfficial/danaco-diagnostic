@@ -11,7 +11,6 @@ bez dowiązań w drodze i bez `..`. Zwykłe operacje zmieniające pliki są wobe
 """
 
 import contextlib
-import ctypes
 import dataclasses
 import errno
 import math
@@ -29,7 +28,7 @@ from typing import Any, BinaryIO
 from zoneinfo import ZoneInfo
 
 from . import eksplorator
-from .eksplorator import FLAGI_KATALOGU, KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU, BladPliku, Tozsamosc, ZasadyKosza
+from .eksplorator import FLAGI_KATALOGU, KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU, BladPliku, Katalog, Tozsamosc, ZasadyKosza, przemianuj_bez_nadpisania
 from .kosz import czas_z_nazwy, rozmiar_drzewa, termin_z_czasomierza, zajetosc
 
 NAZWA_WPISU = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d+-\d+_(?P<nazwa>.+)$", re.S)
@@ -57,8 +56,6 @@ KATALOG_KOSZA_DYSKU = ".danaco-kosz"
 STREFA_NAZW = ZoneInfo("Europe/Warsaw")
 KONFLIKTY = ("zapytaj", "nowa-nazwa", "zamien")
 OPERACJE_ZMIENIAJACE = {"zapisz": "sciezka", "katalog": "sciezka", "nazwa": "sciezka", "usun": "sciezka", "wyslij": "katalog"}
-AT_FDCWD = -100
-RENAME_NOREPLACE = 1
 SRODOWISKO_POLECEN = {"LC_ALL": "C", "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
 
 
@@ -369,20 +366,6 @@ def sciezki_jednego_montowania(zrodlo: str, katalog_docelowy: str, nazwa: str) -
     return wspolne_montowanie(montowania, urzadzenie, os.path.join(w_zrodle, os.path.basename(zrodlo)), os.path.join(w_celu, nazwa))
 
 
-def przemianuj_bez_nadpisania(zrodlo: str, cel: str) -> None:
-    """Przemianowanie, które nie nadpisze istniejącego celu nawet wtedy, gdy ktoś utworzy go tuż przed nami."""
-    funkcja = getattr(ctypes.CDLL(None, use_errno=True), "renameat2", None)
-    if funkcja is not None:
-        if funkcja(AT_FDCWD, os.fsencode(zrodlo), AT_FDCWD, os.fsencode(cel), RENAME_NOREPLACE) == 0:
-            return
-        numer = ctypes.get_errno()
-        if numer not in (errno.EINVAL, errno.ENOSYS):
-            raise OSError(numer, os.strerror(numer), cel)
-    if os.path.lexists(cel):
-        raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), cel)
-    os.rename(zrodlo, cel)
-
-
 def _zejdz(stos: contextlib.ExitStack, korzen_fd: int, czesci: list[str]) -> int:
     """Schodzi z `korzen_fd` do podkatalogu przez `openat` z `O_NOFOLLOW` na każdym członie; deskryptory zamyka `stos`."""
     fd = korzen_fd
@@ -601,35 +584,68 @@ def skopiuj_obok(zrodlo: str, katalog_docelowy: str, nazwa: str, *, czynnosc: st
     return tymczasowy
 
 
-def _skopiuj(wpis: Wpis, katalog_docelowy: str, nazwa: str, stos: contextlib.ExitStack) -> str:
-    return skopiuj_obok(wpis.sciezka, katalog_docelowy, nazwa, czynnosc="przywrócić", prefiks=".danaco-przywracanie", zniknelo=_wpis_zniknal, stos=stos)
+def _skopiuj(zrodlo: str, katalog_docelowy: Katalog, nazwa: str, stos: contextlib.ExitStack) -> str:
+    return skopiuj_obok(zrodlo, katalog_docelowy.dostep(), nazwa, czynnosc="przywrócić", prefiks=".danaco-przywracanie", zniknelo=_wpis_zniknal,
+                        stos=stos, katalog_opis=katalog_docelowy.rzeczywista)
 
 
-def _utworz_katalogi(katalog: str, wpis: os.stat_result) -> None:
-    """Brakujące katalogi nadrzędne. Właścicielem jest właściciel przywracanego wpisu, nie odległego przodka (pod
-    `/danaco-nexus/danaco-projects`, należącym do root, katalog konta byłby inaczej niezapisywalny dla konta). Gdy przodek ma bit
-    setgid, grupa i jej prawa przechodzą z niego jak przy zwykłym `mkdir` (np. 2775 → 2775); inaczej grupa wpisu i 0755."""
+def _otworz_katalog_wpisu(stos: contextlib.ExitStack, wpis: Wpis, korzenie: list[Korzen]) -> Katalog:
+    """Katalog wpisu otwarty bez podążania za dowiązaniami i sprawdzony na deskryptorze: to katalog wskazany przez `odczytaj_wpis`
+    i leży w koszu, więc podmiana katalogu pośredniego kosza (kosz ma prawa grupy) niczego nie przekieruje."""
+    try:
+        katalog = eksplorator.otworz_katalog(stos, os.path.dirname(wpis.sciezka))
+    except BladPliku as blad:
+        if blad.kod == "nie-ma":
+            raise _wpis_zniknal() from blad
+        raise
+    oczekiwany = os.path.normpath(os.path.join(os.path.realpath(wpis.korzen.sciezka), os.path.relpath(os.path.dirname(wpis.sciezka), wpis.korzen.sciezka)))
+    if katalog.rzeczywista != oczekiwany or not eksplorator.w_poddrzewie(katalog.fd, None, tozsamosci_koszy(korzenie)):
+        raise BladPliku("poza-koszem", "To nie jest wpis kosza.")
+    return katalog
+
+
+def _urzadzenie(fd: int) -> int:
+    return os.fstat(fd).st_dev
+
+
+def _otworz_katalog_docelowy(stos: contextlib.ExitStack, katalog: str, wpis: os.stat_result, kosz: Katalog) -> Katalog:
+    """Katalog, do którego wraca wpis, otwarty przez `otworz_katalog`; brakujące katalogi nadrzędne powstają względem otwartego
+    rodzica i tylko na systemie plików kosza `kosz` (inaczej odmowa `inny-dysk`: brak katalogu na dysku zwykle znaczy odmontowany
+    dysk albo widok, a odtworzenie trafiłoby na dysk systemowy). Właścicielem jest właściciel przywracanego wpisu, nie odległego
+    przodka (pod `/danaco-nexus/danaco-projects`, należącym do root, katalog konta byłby inaczej niezapisywalny dla konta). Gdy przodek
+    ma bit setgid, grupa i jej prawa przechodzą z niego jak przy zwykłym `mkdir` (np. 2775 → 2775); inaczej grupa wpisu i 0755."""
     brakujace = []
-    biezacy = katalog
-    while not os.path.lexists(biezacy):
-        brakujace.append(biezacy)
-        biezacy = os.path.dirname(biezacy)
-    if not os.path.isdir(biezacy):
-        raise BladPliku("nie-katalog", f"{biezacy} nie jest katalogiem, więc nie da się tam przywrócić pliku.")
-    wzor = os.stat(biezacy)
+    istniejacy = katalog
+    while not os.path.lexists(istniejacy):
+        brakujace.append(os.path.basename(istniejacy))
+        istniejacy = os.path.dirname(istniejacy)
+    try:
+        biezacy = eksplorator.otworz_katalog(stos, istniejacy)
+    except BladPliku as blad:
+        if blad.kod == "nie-katalog":
+            raise BladPliku("nie-katalog", f"{istniejacy} nie jest katalogiem, więc nie da się tam przywrócić pliku.") from blad
+        raise
+    if brakujace and _urzadzenie(biezacy.fd) != _urzadzenie(kosz.fd):
+        raise BladPliku("inny-dysk", f"Katalogu, z którego pochodzi ten wpis ({katalog}), już nie ma, a odtworzenie go trafiłoby na inny dysk "
+                                     f"(najbliższy istniejący katalog {biezacy.rzeczywista} leży na innym dysku niż kosz). Podłącz dysk z tym katalogiem albo utwórz go i przywróć wpis jeszcze raz.")
+    wzor = os.fstat(biezacy.fd)
     if wzor.st_mode & stat.S_ISGID:
         grupa, prawa = wzor.st_gid, stat.S_ISGID | 0o700 | (wzor.st_mode & 0o075)
     else:
         grupa, prawa = wpis.st_gid, 0o755
-    for brakujacy in reversed(brakujace):
-        os.mkdir(brakujacy, 0o700)
-        # Na deskryptorze, nie na ścieżce: świeżo utworzonego katalogu nie da się w tym czasie podmienić na dowiązanie.
-        deskryptor = os.open(brakujacy, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            os.fchown(deskryptor, wpis.st_uid, grupa)
-            os.fchmod(deskryptor, prawa)
-        finally:
-            os.close(deskryptor)
+    for nazwa in reversed(brakujace):
+        os.mkdir(nazwa, 0o700, dir_fd=biezacy.fd)
+        deskryptor = os.open(nazwa, FLAGI_KATALOGU_ROBOCZEGO, dir_fd=biezacy.fd)
+        stos.callback(os.close, deskryptor)
+        os.fchown(deskryptor, wpis.st_uid, grupa)
+        os.fchmod(deskryptor, prawa)
+        biezacy = Katalog(deskryptor, os.path.join(biezacy.rzeczywista, nazwa))
+    return biezacy
+
+
+def _usun_wpis_kosza(katalog: Katalog, nazwa: str) -> None:
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+        eksplorator.usun_trwale(katalog, nazwa, wymus=True)
 
 
 def _podziel_nazwe(nazwa: str, jest_plikiem: bool) -> tuple[str, str]:
@@ -657,73 +673,81 @@ def nowa_nazwa(nazwa: str, katalog: str, jest_plikiem: bool, teraz: datetime, sl
 
 
 def _przywroc_wpis(wpis: Wpis, konflikt: str, zasady: ZasadyKosza, korzenie: list[Korzen], stos: contextlib.ExitStack) -> dict[str, Any]:
-    st = os.lstat(wpis.sciezka)
+    """Wpis i miejsce docelowe są otwarte raz (`_otworz_katalog_wpisu`, `_otworz_katalog_docelowy`), a przemianowanie, kopia
+    i sprzątanie kosza idą przez ścieżki tych deskryptorów."""
+    zrodlowy = _otworz_katalog_wpisu(stos, wpis, korzenie)
+    try:
+        st = os.stat(wpis.nazwa_w_koszu, dir_fd=zrodlowy.fd, follow_symlinks=False)
+    except FileNotFoundError as blad:
+        raise _wpis_zniknal() from blad
+    w_koszu_wpis = zrodlowy.dostep(wpis.nazwa_w_koszu)
     katalog = zasady.sciezka_na_dysku(wpis.katalog_zrodlowy)
     cel = zasady.sciezka_na_dysku(wpis.zrodlo)
+    odmowa_kosza = BladPliku("sciezka-w-koszu", "Miejsce źródłowe leży w koszu, więc nie można tam przywrócić pliku.")
     if w_koszu(cel, korzenie):
-        raise BladPliku("sciezka-w-koszu", "Miejsce źródłowe leży w koszu, więc nie można tam przywrócić pliku.")
+        raise odmowa_kosza
     zamiana = False
+    nazwa_celu = os.path.basename(cel)
     if os.path.lexists(cel):
         if konflikt == "zapytaj":
             return {"status": "konflikt", "cel": cel, "proponowana_nazwa": nowa_nazwa(wpis.nazwa, katalog, stat.S_ISREG(st.st_mode), _teraz())}
         if konflikt == "nowa-nazwa":
-            cel = os.path.join(katalog, nowa_nazwa(wpis.nazwa, katalog, stat.S_ISREG(st.st_mode), _teraz()))
+            nazwa_celu = nowa_nazwa(wpis.nazwa, katalog, stat.S_ISREG(st.st_mode), _teraz())
+            cel = os.path.join(katalog, nazwa_celu)
         else:
-            eksplorator._chroniona(cel)
             zamiana = True
-    _utworz_katalogi(katalog, st)
-    nazwa_celu = os.path.basename(cel)
-    pary = sciezki_jednego_montowania(wpis.sciezka, katalog, nazwa_celu)
-    tymczasowy: str | None = None
-    if pary is None:
-        tymczasowy = _skopiuj(wpis, katalog, nazwa_celu, stos)
-        zrodlo_ruchu, cel_ruchu = tymczasowy, cel
-    else:
-        zrodlo_ruchu, cel_ruchu = pary
+    docelowy = _otworz_katalog_docelowy(stos, katalog, st, zrodlowy)
+    if eksplorator.w_poddrzewie(docelowy.fd, None, tozsamosci_koszy(korzenie)):
+        raise odmowa_kosza
     if zamiana:
-        zastap_obecny(cel, zasady, tymczasowy)
+        eksplorator.odmow_chronionemu(docelowy, nazwa_celu)
+    tymczasowy: str | None = None
+    zrodlo_ruchu = w_koszu_wpis
+    if sciezki_jednego_montowania(w_koszu_wpis, docelowy.dostep(), nazwa_celu) is None:
+        tymczasowy = zrodlo_ruchu = _skopiuj(w_koszu_wpis, docelowy, nazwa_celu, stos)
+    if zamiana:
+        zastap_obecny(docelowy, nazwa_celu, zasady, tymczasowy)
     try:
-        (przemianuj_z_obejsciem_exdev if tymczasowy is not None else przemianuj_bez_nadpisania)(zrodlo_ruchu, cel_ruchu)
+        (przemianuj_z_obejsciem_exdev if tymczasowy is not None else przemianuj_bez_nadpisania)(zrodlo_ruchu, docelowy.dostep(nazwa_celu))
     except OSError as blad:
         if tymczasowy is not None:
             _usun_na_stale(tymczasowy)
-        elif blad.errno == errno.EXDEV or (blad.errno == errno.ENOENT and os.path.lexists(wpis.sciezka)):
-            return _przywroc_kopiujac(wpis, cel, stos)
-        if not os.path.lexists(wpis.sciezka):
+        elif blad.errno == errno.EXDEV and przemianuj_przez_wspolne_montowanie(zrodlowy.dostep(), wpis.nazwa_w_koszu, docelowy.dostep(), nazwa_celu):
+            return {"status": "przywrocono", "cel": cel}
+        elif blad.errno == errno.EXDEV or (blad.errno == errno.ENOENT and os.path.lexists(w_koszu_wpis)):
+            return _przywroc_kopiujac(zrodlowy, wpis.nazwa_w_koszu, docelowy, nazwa_celu, cel, stos)
+        if not os.path.lexists(w_koszu_wpis):
             raise _wpis_zniknal() from blad
         raise eksplorator._odmowa_systemu(blad, cel) from blad
-    ostrzezenie = None
-    if tymczasowy is not None:
-        _usun_na_stale(wpis.sciezka)
-        if os.path.lexists(wpis.sciezka):
-            ostrzezenie = "Plik wrócił na miejsce, ale nie udało się usunąć jego kopii z kosza."
     wynik = {"status": "przywrocono", "cel": cel}
-    if ostrzezenie:
-        wynik["ostrzezenie"] = ostrzezenie
+    if tymczasowy is not None:
+        _usun_wpis_kosza(zrodlowy, wpis.nazwa_w_koszu)
+        if os.path.lexists(w_koszu_wpis):
+            wynik["ostrzezenie"] = "Plik wrócił na miejsce, ale nie udało się usunąć jego kopii z kosza."
     return wynik
 
 
-def _przywroc_kopiujac(wpis: Wpis, cel: str, stos: contextlib.ExitStack) -> dict[str, Any]:
+def _przywroc_kopiujac(zrodlowy: Katalog, nazwa_w_koszu: str, docelowy: Katalog, nazwa_celu: str, cel: str, stos: contextlib.ExitStack) -> dict[str, Any]:
     """Droga awaryjna: przemianowanie zgłosiło EXDEV mimo wspólnego dysku, więc wpis jest kopiowany."""
-    tymczasowy = _skopiuj(wpis, os.path.dirname(cel), os.path.basename(cel), stos)
+    tymczasowy = _skopiuj(zrodlowy.dostep(nazwa_w_koszu), docelowy, nazwa_celu, stos)
     try:
-        przemianuj_z_obejsciem_exdev(tymczasowy, cel)
+        przemianuj_z_obejsciem_exdev(tymczasowy, docelowy.dostep(nazwa_celu))
     except OSError as blad:
         _usun_na_stale(tymczasowy)
         raise eksplorator._odmowa_systemu(blad, cel) from blad
-    _usun_na_stale(wpis.sciezka)
+    _usun_wpis_kosza(zrodlowy, nazwa_w_koszu)
     return {"status": "przywrocono", "cel": cel}
 
 
-def zastap_obecny(cel: str, zasady: ZasadyKosza, tymczasowy: str | None, podpowiedz: str = "Przywróć wpis pod nową nazwą.") -> None:
-    """Obecny plik trafia do kosza (nie jest kasowany); gdyby nakładka nie przeniosła go do kosza, nic nie jest zamieniane."""
+def zastap_obecny(katalog: Katalog, nazwa: str, zasady: ZasadyKosza, tymczasowy: str | None, podpowiedz: str = "Przywróć wpis pod nową nazwą.") -> None:
+    """Obecny wpis otwartego katalogu trafia do kosza (nie jest kasowany); gdyby nie trafił do kosza, nic nie jest zamieniane."""
     try:
-        eksplorator.usun(cel, zasady)
+        eksplorator.usun_wpis(katalog, nazwa, zasady)
     except BladPliku as blad:
         if tymczasowy is not None:
             _usun_na_stale(tymczasowy)
         if blad.kod == "bez-kosza":
-            raise BladPliku("bez-kosza", f"{cel} nie trafiłby do kosza, więc nie zostanie zamieniony. {podpowiedz}") from blad
+            raise BladPliku("bez-kosza", f"{katalog.opis(nazwa)} nie trafiłby do kosza, więc nie zostanie zamieniony. {podpowiedz}") from blad
         raise
 
 
@@ -762,12 +786,14 @@ def usun_z_kosza(parametry: dict[str, Any], glowny: Path | None) -> dict[str, An
     for tekst in wpisy:
         try:
             wpis = odczytaj_wpis(tekst, korzenie)
-            try:
-                wynik = _uruchom(["/usr/bin/rm", "-rf", "--", wpis.sciezka], LIMIT_USUWANIA_S)
-            except subprocess.TimeoutExpired as blad:
-                raise BladPliku("usuwanie-nieudane", f"Usuwanie {wpis.nazwa} trwa zbyt długo.") from blad
-            if wynik.returncode != 0 or os.path.lexists(wpis.sciezka):
-                raise BladPliku("usuwanie-nieudane", f"Nie udało się usunąć {wpis.nazwa} z kosza.")
+            with contextlib.ExitStack() as stos:
+                katalog = _otworz_katalog_wpisu(stos, wpis, korzenie)
+                try:
+                    wynik = eksplorator.usun_trwale(katalog, wpis.nazwa_w_koszu, wymus=True)
+                except subprocess.TimeoutExpired as blad:
+                    raise BladPliku("usuwanie-nieudane", f"Usuwanie {wpis.nazwa} trwa zbyt długo.") from blad
+                if wynik.returncode != 0 or os.path.lexists(katalog.dostep(wpis.nazwa_w_koszu)):
+                    raise BladPliku("usuwanie-nieudane", f"Nie udało się usunąć {wpis.nazwa} z kosza.")
             wyniki.append({"wpis": tekst, "status": "usunieto", "zrodlo": wpis.zrodlo})
         except BladPliku as blad:
             wyniki.append(_wynik_bledu(tekst, blad))

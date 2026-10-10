@@ -4,10 +4,12 @@ nazwy, usunięcie do kosza, pobranie i wysłanie pliku.
 Uruchamiane jako `danaco-diagnostic pliki <operacja> -` (parametry JSON w pierwszym wierszu wejścia, dalsze bajty to dane operacji) z uprawnieniami roota: na serwerze naprawczym
 przez `systemd-run` (poza piaskownicą usługi), na pozostałych przez SSH z serwera naprawczego (`sudo -n`). Wynik to JSON
 na stdout; pobranie wypisuje wiersz JSON z nazwą i rozmiarem, a po nim surowe bajty pliku. Odmowa: JSON
-`{"kod", "komunikat"}` na stderr i kod wyjścia 2. Usuwanie idzie wyłącznie przez nakładkę rm serwera (`rm_kosz`).
+`{"kod", "komunikat"}` na stderr i kod wyjścia 2. O koszu decyduje nakładka rm serwera (`rm_kosz`), a operacje zmieniające
+działają względem deskryptorów katalogów otwartych bez podążania za dowiązaniami (`otworz_katalog`, `usun_wpis`).
 """
 
 import contextlib
+import ctypes
 import errno
 import fnmatch
 import grp
@@ -16,6 +18,7 @@ import mimetypes
 import os
 import pwd
 import re
+import secrets
 import shlex
 import shutil
 import stat
@@ -57,6 +60,10 @@ NAZWA_KATALOGU_USLUG = "danaco-services"
 MAKS_PRZODKOW = 4096
 FLAGI_KATALOGU = os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 SUFIKS_USUNIETEGO = " (deleted)"
+AT_FDCWD = -100
+RENAME_NOREPLACE = 1
+# Pusty katalog, który nakładka rm przenosi do kosza zamiast usuwanego wpisu (`_do_kosza_przez_probke`).
+PRZEDROSTEK_PROBKI_KOSZA = ".danaco-kosz-probka-"
 KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU = "Kosz jest tylko do odczytu. Przywróć wpis, żeby go zmienić."
 Tozsamosc = tuple[int, int]
 
@@ -234,11 +241,42 @@ class Katalog:
             return False
 
 
-def otworz_katalog(stos: contextlib.ExitStack, sciezka: str) -> Katalog:
-    """Otwiera katalog (po rozwinięciu dowiązań) jako stały uchwyt i zamyka go razem ze `stos`."""
-    rozwiazana = os.path.realpath(sciezka)
+def _otworz_od_korzenia(sciezka: str, dowiazanie: Callable[[], BladPliku]) -> int:
+    """Katalog `sciezka` otwierany od korzenia człon po członie (`openat` z `O_NOFOLLOW`); dowiązanie po drodze to `dowiazanie()`."""
+    fd = os.open("/", FLAGI_KATALOGU)
     try:
-        fd = os.open(rozwiazana, FLAGI_KATALOGU)
+        for czlon in sciezka.split("/"):
+            if not czlon:
+                continue
+            try:
+                nastepny = os.open(czlon, FLAGI_KATALOGU, dir_fd=fd)
+            except NotADirectoryError:
+                if stat.S_ISLNK(os.stat(czlon, dir_fd=fd, follow_symlinks=False).st_mode):
+                    raise dowiazanie() from None
+                raise
+            os.close(fd)
+            fd = nastepny
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+def otworz_katalog(stos: contextlib.ExitStack, sciezka: str, *, rozwin_dowiazania: bool = True) -> Katalog:
+    """Katalog jako stały uchwyt zamykany ze `stos`. Dowiązania z podanej ścieżki rozwiązuje raz, potem otwiera od korzenia bez
+    podążania za nimi: dowiązanie podstawione w międzyczasie to odmowa `plik-zmieniony`. Bez `rozwin_dowiazania` każde to `dowiazanie`."""
+    if rozwin_dowiazania:
+        docelowa = os.path.realpath(sciezka)
+
+        def dowiazanie() -> BladPliku:
+            return BladPliku("plik-zmieniony", f"Ścieżka {sciezka} zmieniła się w trakcie operacji. Spróbuj jeszcze raz.")
+    else:
+        docelowa = "/" + os.path.normpath(sciezka).lstrip("/")
+
+        def dowiazanie() -> BladPliku:
+            return BladPliku("dowiazanie", f"{sciezka}: ścieżka prowadzi przez dowiązanie symboliczne, więc operacja została wstrzymana.")
+    try:
+        fd = _otworz_od_korzenia(docelowa, dowiazanie)
     except NotADirectoryError as blad:
         raise BladPliku("nie-katalog", f"{sciezka} nie jest katalogiem.") from blad
     except FileNotFoundError as blad:
@@ -262,22 +300,43 @@ def _katalog_lub_brak(stos: contextlib.ExitStack, sciezka: str) -> Katalog:
         raise
 
 
-def przodkowie(katalog: int | str) -> list[Tozsamosc]:
-    """Tożsamości katalogu i jego przodków aż do korzenia systemu, odczytane przez „..”. Katalog to otwarty deskryptor (dla
-    operacji zmieniających) albo ścieżka (dla wstępnych odmów i opisów). „..” w korzeniu montowania wiązanego prowadzi do
-    katalogu nadrzędnego punktu montowania, więc lista odpowiada ścieżce, którą katalog został otwarty."""
+def _staty_przodkow(katalog: int | str) -> list[os.stat_result]:
+    """`stat` katalogu (deskryptor albo ścieżka) i jego przodków aż do korzenia, odczytane przez „..”; w korzeniu montowania
+    wiązanego „..” prowadzi do katalogu nad punktem montowania, więc lista odpowiada ścieżce, którą katalog otwarto."""
     fd = katalog if isinstance(katalog, int) else None
     podstawa = "." if fd is not None else str(katalog)
-    wynik: list[Tozsamosc] = []
+    wynik: list[os.stat_result] = []
     for _ in range(MAKS_PRZODKOW):
         try:
-            obecna = tozsamosc(os.stat(podstawa + "/.." * len(wynik), dir_fd=fd))
+            obecny = os.stat(podstawa + "/.." * len(wynik), dir_fd=fd)
         except OSError as blad:
             raise _odmowa_systemu(blad, "katalog nadrzędny") from blad
-        if wynik and obecna == wynik[-1]:
+        if wynik and tozsamosc(obecny) == tozsamosc(wynik[-1]):
             return wynik
-        wynik.append(obecna)
+        wynik.append(obecny)
     raise BladPliku("sciezka-niepoprawna", "Niepoprawna ścieżka.")
+
+
+def przodkowie(katalog: int | str) -> list[Tozsamosc]:
+    """Tożsamości katalogu i jego przodków (patrz `_staty_przodkow`)."""
+    return [tozsamosc(st) for st in _staty_przodkow(katalog)]
+
+
+def _konta_zaufane() -> frozenset[int]:
+    return frozenset({0, os.geteuid()})
+
+
+def nazwy_zmienia_tylko_zaufany(katalog: Katalog) -> bool:
+    """Czy członu ścieżki katalogu nie podmieni nikt poza rootem i kontem procesu (przodkowie tych kont, bez zapisu dla grupy i innych
+    albo ze sticky i członem zaufanego konta). Tylko taką ścieżkę wolno dać programowi, który rozwiązuje ją od nowa."""
+    zaufane = _konta_zaufane()
+    staty = _staty_przodkow(katalog.fd)
+    for czlon, przodek in zip(staty, staty[1:], strict=False):
+        if przodek.st_uid not in zaufane:
+            return False
+        if przodek.st_mode & (stat.S_IWGRP | stat.S_IWOTH) and not (przodek.st_mode & stat.S_ISVTX and czlon.st_uid in zaufane):
+            return False
+    return True
 
 
 def w_poddrzewie(katalog: int | str, st: os.stat_result | None, tozsamosci: frozenset[Tozsamosc]) -> bool:
@@ -542,22 +601,37 @@ def _wlasciciel_katalogu(katalog: str) -> tuple[int, int]:
 ATRYBUTY_POMIJANE_BLEDY = frozenset({errno.ENOTSUP, errno.ENODATA})
 
 
-def _kopiuj_atrybuty_rozszerzone(zrodlo: str, deskryptor: int) -> None:
-    """ACL (`system.posix_acl_*`), `security.*` i pozostałe atrybuty rozszerzone nadpisywanego pliku trafiają do nowego;
-    systemy plików bez atrybutów rozszerzonych są pomijane, każdy inny błąd przerywa zapis (nie zgubimy po cichu ograniczeń)."""
+def _podmieniony() -> BladPliku:
+    return BladPliku("plik-zmieniony", "Plik został w międzyczasie podmieniony. Otwórz go ponownie.")
+
+
+def _kopiuj_atrybuty_rozszerzone(zrodlo: str, deskryptor: int, wzor: os.stat_result) -> None:
+    """ACL (`system.posix_acl_*`), `security.*` i pozostałe atrybuty rozszerzone nadpisywanego pliku `wzor` trafiają do nowego;
+    systemy plików bez atrybutów rozszerzonych są pomijane, każdy inny błąd przerywa zapis (nie zgubimy po cichu ograniczeń).
+    Atrybuty czytane są z otwartego pliku, więc nazwa podmieniona na dowiązanie albo inny plik nie poda cudzych."""
     try:
-        nazwy = os.listxattr(zrodlo)
+        zrodlowy = os.open(zrodlo, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
     except OSError as blad:
-        if blad.errno in ATRYBUTY_POMIJANE_BLEDY:
-            return
+        if blad.errno in (errno.ELOOP, errno.ENXIO):
+            raise _podmieniony() from blad
         raise
-    for nazwa in nazwy:
+    try:
+        if not os.path.samestat(os.fstat(zrodlowy), wzor):
+            raise _podmieniony()
         try:
-            wartosc = os.getxattr(zrodlo, nazwa)
-            os.setxattr(deskryptor, nazwa, wartosc)
+            nazwy = os.listxattr(zrodlowy)
         except OSError as blad:
-            if blad.errno not in ATRYBUTY_POMIJANE_BLEDY:
-                raise
+            if blad.errno in ATRYBUTY_POMIJANE_BLEDY:
+                return
+            raise
+        for nazwa in nazwy:
+            try:
+                os.setxattr(deskryptor, nazwa, os.getxattr(zrodlowy, nazwa))
+            except OSError as blad:
+                if blad.errno not in ATRYBUTY_POMIJANE_BLEDY:
+                    raise
+    finally:
+        os.close(zrodlowy)
 
 
 def _zapisz_w_miejscu(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.stat_result) -> None:
@@ -568,12 +642,12 @@ def _zapisz_w_miejscu(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.
         deskryptor = os.open(cel, os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
     except OSError as blad:
         if blad.errno in (errno.ELOOP, errno.ENXIO):
-            raise BladPliku("plik-zmieniony", "Plik został w międzyczasie podmieniony. Otwórz go ponownie.") from blad
+            raise _podmieniony() from blad
         raise
     with os.fdopen(deskryptor, "r+b") as plik:
         aktualny = os.fstat(plik.fileno())
         if (aktualny.st_ino, aktualny.st_dev) != (wzor.st_ino, wzor.st_dev):
-            raise BladPliku("plik-zmieniony", "Plik został w międzyczasie podmieniony. Otwórz go ponownie.")
+            raise _podmieniony()
         zapisane = 0
         while rozmiar is None or zapisane < rozmiar:
             kawalek = zrodlo.read(KAWALEK_B if rozmiar is None else min(KAWALEK_B, rozmiar - zapisane))
@@ -614,7 +688,7 @@ def _zapisz_obok(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.stat_
             # rozszerzone po zapisie treści (zapis kasuje `security.capability`).
             if wzor is not None:
                 os.fchown(plik.fileno(), wzor.st_uid, wzor.st_gid)
-                _kopiuj_atrybuty_rozszerzone(cel, plik.fileno())
+                _kopiuj_atrybuty_rozszerzone(cel, plik.fileno(), wzor)
                 os.fchmod(plik.fileno(), stat.S_IMODE(wzor.st_mode))
             else:
                 os.fchown(plik.fileno(), *_wlasciciel_katalogu(katalog))
@@ -748,25 +822,29 @@ def zapisz(p: str, tresc: bytes, zmieniono_ns: str | None, potwierdzenie_krytycz
     `potwierdzenie_krytycznego` równego dokładnej ścieżce z żądania i przechodzi sprawdzenie programem narzędziowym przed podmianą."""
     if len(tresc) > MAKS_TEKST_B:
         raise BladPliku("za-duzy", "Tekst jest za duży (limit 2 MiB).")
-    cel = os.path.realpath(p)
-    try:
-        st: os.stat_result | None = os.stat(cel)
-    except FileNotFoundError:
-        st = None
-    except OSError as blad:
-        raise _odmowa_systemu(blad, p) from blad
-    if st is not None and not stat.S_ISREG(st.st_mode):
-        raise BladPliku("nie-plik", f"{p} nie jest zwykłym plikiem.")
-    if st is not None and zmieniono_ns is None:
-        raise BladPliku("istnieje", f"{p} już istnieje.")
-    if st is None and zmieniono_ns is not None:
-        raise BladPliku("plik-zmieniony", f"{p} został w międzyczasie usunięty.")
-    if st is not None and wersja_pliku(st) != zmieniono_ns:
-        raise BladPliku("plik-zmieniony", "Plik zmienił się po otwarciu. Otwórz go ponownie, żeby nie nadpisać zmian.")
+    rozwiazany = os.path.realpath(p)
     with contextlib.ExitStack() as stos:
-        # Katalog docelowy jest otwarty raz: kontrola kosza i sam zapis idą przez ten sam deskryptor, więc podmiana
-        # któregokolwiek składnika ścieżki w międzyczasie niczego nie przekieruje.
-        katalog = _katalog_lub_brak(stos, os.path.dirname(cel))
+        # Katalog docelowy jest otwarty raz, bez podążania za dowiązaniami: odczyt wersji, kontrola kosza, rozpoznanie pliku
+        # krytycznego i sam zapis dotyczą tego samego katalogu, więc podmiana członu ścieżki niczego nie przekieruje.
+        katalog = _katalog_lub_brak(stos, os.path.dirname(rozwiazany))
+        nazwa = os.path.basename(rozwiazany)
+        cel = katalog.opis(nazwa)
+        try:
+            st: os.stat_result | None = os.stat(nazwa, dir_fd=katalog.fd, follow_symlinks=False)
+        except FileNotFoundError:
+            st = None
+        except OSError as blad:
+            raise _odmowa_systemu(blad, p) from blad
+        if st is not None and stat.S_ISLNK(st.st_mode):
+            raise BladPliku("plik-zmieniony", f"Ścieżka {p} zmieniła się w trakcie operacji. Spróbuj jeszcze raz.")
+        if st is not None and not stat.S_ISREG(st.st_mode):
+            raise BladPliku("nie-plik", f"{p} nie jest zwykłym plikiem.")
+        if st is not None and zmieniono_ns is None:
+            raise BladPliku("istnieje", f"{p} już istnieje.")
+        if st is None and zmieniono_ns is not None:
+            raise BladPliku("plik-zmieniony", f"{p} został w międzyczasie usunięty.")
+        if st is not None and wersja_pliku(st) != zmieniono_ns:
+            raise BladPliku("plik-zmieniony", "Plik zmienił się po otwarciu. Otwórz go ponownie, żeby nie nadpisać zmian.")
         odmow_kosza(katalog, st, kosz)
         rodzaj = rodzaj_pliku_krytycznego(cel) or rodzaj_pliku_krytycznego(p)
         if rodzaj is not None:
@@ -774,7 +852,7 @@ def zapisz(p: str, tresc: bytes, zmieniono_ns: str | None, potwierdzenie_krytycz
                 raise BladPliku("plik-krytyczny", f"{p} to plik krytyczny dla serwera. Potwierdź zapis dokładną ścieżką pliku.")
             _sprawdz_krytyczny(rodzaj, cel, tresc)
         prawa_nowego = 0o600 if WZORZEC_SEKRETU.search(cel) else 0o644
-        przez_deskryptor = katalog.dostep(os.path.basename(cel))
+        przez_deskryptor = katalog.dostep(nazwa)
         try:
             _zapisz_obok(przez_deskryptor, _Bajty(tresc), len(tresc), st, "danaco-zapis", prawa_nowego)
             nowy = os.stat(przez_deskryptor)
@@ -836,44 +914,170 @@ def zmien_nazwe(p: str, nowa: str, kosz: ZasadyKosza | None = None) -> dict[str,
         if os.path.lexists(rodzic.dostep(nowa_nazwa)):
             raise BladPliku("istnieje", f"{cel} już istnieje.")
         try:
-            os.rename(nazwa, nowa_nazwa, src_dir_fd=rodzic.fd, dst_dir_fd=rodzic.fd)
+            przemianuj_bez_nadpisania(rodzic.dostep(nazwa), rodzic.dostep(nowa_nazwa))
+        except FileExistsError as blad:
+            raise BladPliku("istnieje", f"{cel} już istnieje.") from blad
         except OSError as blad:
             raise _odmowa_systemu(blad, p) from blad
     return {"sciezka": cel}
 
 
-def usun(p: str, kosz: ZasadyKosza, trwale: bool = False) -> dict[str, Any]:
-    """Usunięcie przez nakładkę rm serwera. Gdy ścieżka nie trafi do kosza (poza jego zakresem albo w wyjątkach),
-    bez `trwale` odmowa `bez-kosza` — strona pyta wtedy osobno o trwałe usunięcie. Nakładka ocenia kosz po ścieżce, więc
-    dostaje ścieżkę z żądania, a tuż przed jej uruchomieniem sprawdzam, że ścieżka nadal wskazuje wpis, który przeszedł kontrolę."""
-    _chroniona_tekstowo(p)
+def przemianuj_bez_nadpisania(zrodlo: str, cel: str) -> None:
+    """Przemianowanie, które nie nadpisze istniejącego celu nawet wtedy, gdy ktoś utworzy go tuż przed nami. Ścieżki przez
+    deskryptor (`Katalog.dostep`) wskazują dokładnie otwarte katalogi."""
+    funkcja = getattr(ctypes.CDLL(None, use_errno=True), "renameat2", None)
+    if funkcja is not None:
+        if funkcja(AT_FDCWD, os.fsencode(zrodlo), AT_FDCWD, os.fsencode(cel), RENAME_NOREPLACE) == 0:
+            return
+        numer = ctypes.get_errno()
+        if numer not in (errno.EINVAL, errno.ENOSYS):
+            raise OSError(numer, os.strerror(numer), cel)
+    if os.path.lexists(cel):
+        raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), cel)
+    os.rename(zrodlo, cel)
+
+
+def usun_trwale(katalog: Katalog, nazwa: str, *, wymus: bool = False, limit_s: float = LIMIT_USUWANIA_S) -> subprocess.CompletedProcess[bytes]:
+    """`rm -r` wpisu `nazwa` z otwartego katalogu: rm pracuje w tym katalogu i dostaje samą nazwę, więc żaden człon ścieżki nie jest
+    rozwiązywany od nowa. `wymus` dodaje `-f`."""
+    return subprocess.run(["/usr/bin/rm", "-rf" if wymus else "-r", "--", nazwa], cwd=katalog.dostep(), capture_output=True, timeout=limit_s,
+                          check=False, stdin=subprocess.DEVNULL)
+
+
+def _id_montowania(fd: int) -> str | None:
+    try:
+        with open(f"/proc/self/fdinfo/{fd}", encoding="ascii") as plik:
+            for wiersz in plik:
+                if wiersz.startswith("mnt_id:"):
+                    return wiersz.split(":", 1)[1].strip()
+    except OSError:
+        return None
+    return None
+
+
+def _punkt_montowania(katalog: Katalog, nazwa: str) -> bool:
+    try:
+        wpis = os.open(nazwa, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=katalog.fd)
+    except OSError:
+        return False
+    try:
+        return _id_montowania(wpis) != _id_montowania(katalog.fd)
+    finally:
+        os.close(wpis)
+
+
+def _uruchom_nakladke(kosz: ZasadyKosza, sciezka: str) -> subprocess.CompletedProcess[bytes]:
+    try:
+        return subprocess.run([str(kosz.program), "-r", "--", sciezka], capture_output=True, timeout=LIMIT_USUWANIA_S, check=False, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as blad:
+        raise BladPliku("usuwanie-nieudane", f"Nie udało się usunąć {sciezka}.") from blad
+
+
+def _odmowa_nieudanego(wynik: subprocess.CompletedProcess[bytes], p: str) -> BladPliku:
+    opis = wynik.stderr.decode("utf-8", "replace").strip().splitlines()
+    return BladPliku("usuwanie-nieudane", (opis[-1] if opis else f"Nie udało się usunąć {p}.")[:300])
+
+
+def _do_kosza_przez_probke(katalog: Katalog, nazwa: str, st: os.stat_result, kosz: ZasadyKosza, p: str) -> bool:
+    """Do kosza przez deskryptory, gdy ścieżkę katalogu może podmienić inne konto. Nakładka dostaje pusty katalog-próbkę utworzony
+    obok wpisu (o miejscu w koszu i jego katalogach nadal decyduje ona), a otwarty deskryptor próbki pokazuje, dokąd trafiła. Wpis
+    idzie tam przez `renameat2` z otwartego katalogu, pod nazwą nadaną próbce z nazwą wpisu w miejscu nazwy próbki. False: nakładka nie
+    przeniosła próbki przemianowaniem (kosz na innym dysku albo wyjątek nakładki), więc wpis zostaje na miejscu."""
+    if kosz.korzenie_kosza and os.fstat(katalog.fd).st_dev not in {urzadzenie for urzadzenie, _ in kosz.korzenie_kosza}:
+        return False
+    if _punkt_montowania(katalog, nazwa):
+        raise BladPliku("usuwanie-nieudane", f"Nie można usunąć {p}: to punkt montowania.")
+    probka = PRZEDROSTEK_PROBKI_KOSZA + secrets.token_hex(8)
     with contextlib.ExitStack() as stos:
-        rodzic = _katalog_wpisu(stos, p)
-        st = odmow_chronionemu(rodzic, os.path.basename(p))
-        odmow_kosza(rodzic, st, kosz)
-        if st is None:
-            raise BladPliku("nie-ma", f"Nie ma {p}.")
-        # Serwer bez nakładki kosza (np. dodany przyciskiem „Dodaj serwer”): usuwanie tylko trwałe, po osobnym potwierdzeniu.
-        ma_kosz = kosz.program is not None and os.access(kosz.program, os.X_OK)
-        do_kosza = ma_kosz and kosz.do_kosza(p)
-        if not do_kosza and not trwale:
-            powod = "na tym serwerze nie ma kosza" if not ma_kosz else "nie trafi do kosza na tym serwerze"
-            raise BladPliku("bez-kosza", f"{p}: {powod} — usunięcie byłoby trwałe.")
         try:
-            ten_sam_wpis = os.path.samestat(os.lstat(p), st)
-        except OSError:
-            ten_sam_wpis = False
-        if not ten_sam_wpis:
+            os.mkdir(probka, 0o700, dir_fd=katalog.fd)
+            probka_fd = os.open(probka, FLAGI_KATALOGU, dir_fd=katalog.fd)
+        except OSError as blad:
+            raise _odmowa_systemu(blad, p) from blad
+        stos.callback(os.close, probka_fd)
+        wynik = _uruchom_nakladke(kosz, katalog.opis(probka))
+        polozenie = os.readlink(f"/proc/{os.getpid()}/fd/{probka_fd}")
+        if polozenie.endswith(SUFIKS_USUNIETEGO):
+            if wynik.returncode != 0:
+                raise _odmowa_nieudanego(wynik, p)
+            return False
+        cel_fd = os.open("..", FLAGI_KATALOGU, dir_fd=probka_fd)
+        stos.callback(os.close, cel_fd)
+        cel = Katalog(cel_fd, os.path.dirname(polozenie))
+        nazwa_probki = os.path.basename(polozenie)
+        # Próbki nie przeniesie nikt poza nakładką (należy do roota, a do innego katalogu przenosi się katalog tylko z prawem zapisu
+        # do niego), ale konto z zapisem do katalogu wpisu może ją przemianować w miejscu: wtedy nie wiadomo, gdzie jest kosz.
+        stos.callback(_usun_probke, cel, nazwa_probki, probka_fd)
+        if (os.path.samestat(os.fstat(cel_fd), os.fstat(katalog.fd)) or nazwa_probki.count(probka) != 1
+                or (kosz.korzenie_kosza and not w_poddrzewie(cel_fd, None, kosz.korzenie_kosza))):
+            raise _odmowa_nieudanego(wynik, p) if wynik.returncode != 0 else BladPliku("usuwanie-nieudane", f"Nie udało się usunąć {p}.")
+        przed, _, po = nazwa_probki.partition(probka)
+        nazwa_w_koszu = przed + nazwa + po
+        try:
+            if not os.path.samestat(os.stat(nazwa, dir_fd=katalog.fd, follow_symlinks=False), st):
+                raise BladPliku("plik-zmieniony", f"{p} zmienił się w trakcie operacji. Spróbuj jeszcze raz.")
+            przemianuj_bez_nadpisania(katalog.dostep(nazwa), cel.dostep(nazwa_w_koszu))
+        except FileNotFoundError as blad:
+            raise BladPliku("plik-zmieniony", f"{p} zmienił się w trakcie operacji. Spróbuj jeszcze raz.") from blad
+        except OSError as blad:
+            raise BladPliku("usuwanie-nieudane", f"Nie udało się przenieść {p} do kosza: {blad.strerror or blad}.") from blad
+        if not os.path.samestat(os.stat(nazwa_w_koszu, dir_fd=cel_fd, follow_symlinks=False), st):
+            przemianuj_bez_nadpisania(cel.dostep(nazwa_w_koszu), katalog.dostep(nazwa))
             raise BladPliku("plik-zmieniony", f"{p} zmienił się w trakcie operacji. Spróbuj jeszcze raz.")
+    return True
+
+
+def _usun_probke(katalog: Katalog, nazwa: str, probka_fd: int) -> None:
+    with contextlib.suppress(OSError):
+        if os.path.samestat(os.stat(nazwa, dir_fd=katalog.fd, follow_symlinks=False), os.fstat(probka_fd)):
+            os.rmdir(nazwa, dir_fd=katalog.fd)
+
+
+def usun_wpis(katalog: Katalog, nazwa: str, kosz: ZasadyKosza, *, trwale: bool = False, sciezka: str | None = None) -> dict[str, Any]:
+    """Usunięcie wpisu `nazwa` z otwartego katalogu: do kosza według reguł nakładki rm serwera (`ZasadyKosza`), a gdy wpis nie trafi
+    do kosza, bez `trwale` odmowa `bez-kosza` (strona pyta wtedy osobno o trwałe usunięcie). Ścieżkę tekstową dostaje nakładka tylko
+    wtedy, gdy nikt poza rootem nie może podmienić jej członów; inaczej do kosza trafia próbka (`_do_kosza_przez_probke`). `sciezka`
+    to ścieżka z żądania: tuż przed usunięciem sprawdzam, że nadal wskazuje ten sam wpis."""
+    p = sciezka or katalog.opis(nazwa)
+    rzeczywista = katalog.opis(nazwa)
+    st = odmow_chronionemu(katalog, nazwa)
+    odmow_kosza(katalog, st, kosz)
+    if st is None:
+        raise BladPliku("nie-ma", f"Nie ma {p}.")
+    # Serwer bez nakładki kosza (np. dodany przyciskiem „Dodaj serwer”): usuwanie tylko trwałe, po osobnym potwierdzeniu.
+    ma_kosz = kosz.program is not None and os.access(kosz.program, os.X_OK)
+    do_kosza = ma_kosz and kosz.do_kosza(rzeczywista)
+    if not do_kosza and not trwale:
+        powod = "na tym serwerze nie ma kosza" if not ma_kosz else "nie trafi do kosza na tym serwerze"
+        raise BladPliku("bez-kosza", f"{p}: {powod} — usunięcie byłoby trwałe.")
+    try:
+        ten_sam_wpis = os.path.samestat(os.lstat(sciezka) if sciezka is not None else os.stat(nazwa, dir_fd=katalog.fd, follow_symlinks=False), st)
+    except OSError:
+        ten_sam_wpis = False
+    if not ten_sam_wpis:
+        raise BladPliku("plik-zmieniony", f"{p} zmienił się w trakcie operacji. Spróbuj jeszcze raz.")
+    if do_kosza and nazwy_zmienia_tylko_zaufany(katalog):
+        wynik = _uruchom_nakladke(kosz, rzeczywista)
+    elif do_kosza and _do_kosza_przez_probke(katalog, nazwa, st, kosz, p):
+        return {"sciezka": p, "kosz": True}
+    elif do_kosza and not trwale:
+        raise BladPliku("bez-kosza", f"{p}: nie trafi bezpiecznie do kosza na tym serwerze (innym kontom wolno zmieniać jego katalog) — usunięcie byłoby trwałe.")
+    else:
+        do_kosza = False
         try:
-            wynik = subprocess.run([str(kosz.program) if ma_kosz else "/usr/bin/rm", "-r", "--", p], capture_output=True, timeout=LIMIT_USUWANIA_S,
-                                   check=False, stdin=subprocess.DEVNULL)
+            wynik = usun_trwale(katalog, nazwa)
         except (OSError, subprocess.TimeoutExpired) as blad:
             raise BladPliku("usuwanie-nieudane", f"Nie udało się usunąć {p}.") from blad
-    if wynik.returncode != 0 or os.path.lexists(p):
-        opis = wynik.stderr.decode("utf-8", "replace").strip().splitlines()
-        raise BladPliku("usuwanie-nieudane", (opis[-1] if opis else f"Nie udało się usunąć {p}.")[:300])
+    if wynik.returncode != 0 or os.path.lexists(katalog.dostep(nazwa)):
+        raise _odmowa_nieudanego(wynik, p)
     return {"sciezka": p, "kosz": do_kosza}
+
+
+def usun(p: str, kosz: ZasadyKosza, trwale: bool = False) -> dict[str, Any]:
+    """`usun_wpis` dla ścieżki z żądania (katalog nadrzędny otwierany przez `otworz_katalog`)."""
+    _chroniona_tekstowo(p)
+    with contextlib.ExitStack() as stos:
+        return usun_wpis(_katalog_wpisu(stos, p), os.path.basename(p), kosz, trwale=trwale, sciezka=p)
 
 
 def szukaj(p: str, wzor: Any) -> dict[str, Any]:
@@ -922,6 +1126,15 @@ def pobierz(p: str, wyjscie: BinaryIO, podglad: bool = False) -> None:
         raise _odmowa_systemu(blad, p) from blad
 
 
+def _stat_wpisu(katalog: Katalog, nazwa: str, opis: str) -> os.stat_result | None:
+    try:
+        return os.stat(nazwa, dir_fd=katalog.fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return None
+    except OSError as blad:
+        raise _odmowa_systemu(blad, opis) from blad
+
+
 def wyslij(katalog_docelowy: str, nazwa: str, rozmiar: Any, nadpisz: bool, wejscie: BinaryIO, kosz: ZasadyKosza | None = None) -> dict[str, Any]:
     if not isinstance(rozmiar, int) or rozmiar < 0:
         raise BladPliku("dane-niepoprawne", "Niepoprawny rozmiar pliku.")
@@ -930,17 +1143,18 @@ def wyslij(katalog_docelowy: str, nazwa: str, rozmiar: Any, nadpisz: bool, wejsc
         odmow_kosza(docelowy, None, kosz)
         nazwa_celu = nazwa_pliku(nazwa)
         cel = os.path.join(katalog_docelowy, nazwa_celu)
-        st: os.stat_result | None = None
+        st = _stat_wpisu(docelowy, nazwa_celu, cel)
         katalog_zapisu, nazwa_zapisu = docelowy, nazwa_celu
-        if os.path.lexists(docelowy.dostep(nazwa_celu)):
-            st = os.stat(docelowy.dostep(nazwa_celu)) if os.path.exists(docelowy.dostep(nazwa_celu)) else None
+        if st is not None:
             if not nadpisz:
                 raise BladPliku("istnieje", f"{cel} już istnieje.")
+            if stat.S_ISLNK(st.st_mode):
+                # Nadpisywany jest plik, na który wskazuje dowiązanie: jego katalog też jest otwierany raz, bez podążania za dowiązaniami.
+                rzeczywisty = os.path.realpath(docelowy.dostep(nazwa_celu))
+                katalog_zapisu, nazwa_zapisu = _katalog_lub_brak(stos, os.path.dirname(rzeczywisty)), os.path.basename(rzeczywisty)
+                st = _stat_wpisu(katalog_zapisu, nazwa_zapisu, cel)
             if st is None or not stat.S_ISREG(st.st_mode):
                 raise BladPliku("nie-plik", f"{cel} nie jest zwykłym plikiem.")
-            # Nadpisywany jest plik, na który wskazuje dowiązanie: zapis idzie do jego katalogu, który też jest otwierany raz.
-            rzeczywisty = os.path.realpath(docelowy.dostep(nazwa_celu))
-            katalog_zapisu, nazwa_zapisu = _katalog_lub_brak(stos, os.path.dirname(rzeczywisty)), os.path.basename(rzeczywisty)
             odmow_kosza(katalog_zapisu, st, kosz)
         try:
             _zapisz_obok(katalog_zapisu.dostep(nazwa_zapisu), wejscie, rozmiar, st, "danaco-wysylanie")
