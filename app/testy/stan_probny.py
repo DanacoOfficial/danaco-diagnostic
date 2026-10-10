@@ -269,15 +269,17 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
     wiszacy = _proces(7003, "tar", "session-13.scope (admin)", teraz, stan="D", powod="Proces od co najmniej 10 sekund czeka na dysk lub urządzenie (stan D). Dopóki czeka, system nie pozwala go zakończyć.", akcje=(),
                       blokada="Proces czeka na dysk lub urządzenie (stan D) i dopóki czeka, system nie pozwala go zakończyć. Trzeba usunąć przyczynę: sprawdzić dysk albo udział sieciowy.", blokada_rodzaj="stan-d")
     zatrzymany = _proces(7004, "vim", "session-13.scope (admin)", teraz, stan="T", powod="Proces został wstrzymany (stan T) i nic nie robi, dopóki ktoś go nie wznowi.", ryzyko="niskie", rola="zbedny")
-    sesja_chroniona = {**_proces(7100, "ccd-cli/2.1.286", "session-12.scope (admin)", teraz, pamiec_b=350 * MIB, akcje=(), ryzyko="wysokie", rola="sesja-claude", blokada_rodzaj="sesja-aktywna",
+    sesja_chroniona = {**_proces(7100, "ccd-cli/2.1.286", "session-12.scope (admin)", teraz, pamiec_b=350 * MIB, akcje=("zakoncz-sesje-claude",), ryzyko="wysokie", rola="sesja-claude", blokada_rodzaj="sesja-aktywna",
                                  blokada="To sesja Claude Code, w której ostatnio trwała praca. Jej zakończenie przerwałoby tę pracę — zakończ ją w aplikacji Claude."),
                        "konto": "admin", "katalog_roboczy": "/danaco/nexus/nexus-ai", "wersja": "2.1.286", "podprocesy": 5, "rodzaj": "sesja", "ostatnia_aktywnosc": _iso(teraz),
-                       "stan_sesji": "aktywna", "bezczynna_od_s": None, "cel": "Rozbudowa asystenta w Nexusie", "identyfikator": "6d66cf5f-fcac-4c65-9af2-1215149d8b26"}
-    sesja_stara = {**_proces(7101, "ccd-cli/2.1.284", "session-12.scope (admin)", teraz, pamiec_b=120 * MIB, ryzyko="srednie", rola="sesja-claude"),
+                       "stan_sesji": "aktywna", "bezczynna_od_s": None, "cel": "Rozbudowa asystenta w Nexusie", "identyfikator": "6d66cf5f-fcac-4c65-9af2-1215149d8b26",
+                       "kategoria": "wlasciciel-aplikacja", "miejsce": None}
+    sesja_stara = {**_proces(7101, "ccd-cli/2.1.284", "session-12.scope (admin)", teraz, pamiec_b=120 * MIB, akcje=("zakoncz-proces", "zakoncz-sesje-claude"), ryzyko="srednie", rola="sesja-claude"),
                    "konto": "admin", "katalog_roboczy": "/danaco/nexus/stara-sesja", "wersja": "2.1.284", "podprocesy": 0, "rodzaj": "sesja", "ostatnia_aktywnosc": None,
-                   "stan_sesji": "bezczynna", "bezczynna_od_s": 3 * 3600 + 120, "cel": None, "identyfikator": "aaaaaaaa-1111-4222-8333-444444444444"}
-    podagent = {**_proces(7102, "ccd-cli", "session-12.scope (admin)", teraz, pamiec_b=60 * MIB, rola="sesja-claude"), "konto": "admin", "nazwa": None, "katalog_roboczy": "/danaco/cache/tmp/projekt",
-                "wersja": None, "podprocesy": 1, "rodzaj": "podagent", "ostatnia_aktywnosc": None}
+                   "stan_sesji": "bezczynna", "bezczynna_od_s": 3 * 3600 + 120, "cel": None, "identyfikator": "aaaaaaaa-1111-4222-8333-444444444444",
+                   "kategoria": "wlasciciel-terminal", "miejsce": None}
+    podagent = {**_proces(7102, "ccd-cli", "session-12.scope (admin)", teraz, pamiec_b=60 * MIB, akcje=("zakoncz-proces", "zakoncz-sesje-claude"), rola="sesja-claude"), "konto": "admin", "nazwa": None,
+                "katalog_roboczy": "/danaco/cache/tmp/projekt", "wersja": None, "podprocesy": 1, "rodzaj": "podagent", "ostatnia_aktywnosc": None, "kategoria": "podagent", "miejsce": None}
     return {
         "serwer": "danaco-nexus", "osiagalny": True, "zebrano": _iso(teraz), "czas_zbierania_ms": 420, "rozruch": _iso(teraz - timedelta(days=5, hours=3)), "jadro": "7.0.0-34-generic",
         "system": "Ubuntu 26.04.1 LTS", "wersja_programu": "probna",

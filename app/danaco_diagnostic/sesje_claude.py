@@ -598,12 +598,15 @@ def _strona_wstecz(plik: Any, do: int) -> tuple[list[dict[str, Any]], int, int]:
             wiersze.append((pozycja, wpisy))
     zebrane: list[dict[str, Any]] = []
     poczatek = pierwsza
+    pelna = False
     for pozycja, wpisy in reversed(wiersze):
         if len(zebrane) >= WPISY_NA_STRONE:
+            pelna = True
             break
         zebrane[:0] = wpisy
         poczatek = pozycja
-    return zebrane, poczatek, do
+    # Przed pierwszym pokazanym wpisem okna zaczynającego się od początku pliku są tylko rekordy techniczne: strona sięga początku.
+    return zebrane, 0 if start == 0 and not pelna else poczatek, do
 
 
 def _transkrypt_do_czytania(sesja: Sesja, numer: Any) -> str:

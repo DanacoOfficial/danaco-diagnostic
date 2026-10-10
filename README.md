@@ -162,6 +162,8 @@ i znaczkiem) oraz czy da się to cofnąć. Te same treści przychodzą z usługi
 | Uruchom teraz (zadanie) | uruchamia zadanie zaplanowane od razu przez systemd; krótkie kończy się w oknie, dłuższe zostaje w tle, a wynik widać na stronie zadania | niskie, średnie dla kopii zapasowych i czyszczenia kosza | nie da się zatrzymać z tej strony; harmonogram się nie zmienia |
 | Włącz zadanie, Wyłącz zadanie | `enable --now` albo `disable --now` timera; wyłączyć nie można zadań chronionych (`zadania_chronione`) ani tymczasowych | niskie (włączenie), średnie (wyłączenie) | tak: tym samym przyciskiem |
 | Zakończ pozostałość (grupa) / Zakończ wszystkie pozostałości (obszar Procesy) | pokazuje listę procesów (PID, nazwa, pamięć), prosi o wpisanie słowa „zakończ”, potem prosi o zamknięcie, po 10 s wymusza; tylko dla grup oznaczonych jako pozostałość | niskie (grupa po zakończonej sesji), średnie dla grupy z połączenia SSH | nie; zakończonych procesów nie da się wznowić |
+| Zakończ sesję (obszar Sesje Claude, strona sesji) | `zakoncz-sesje-claude`: prośba o zakończenie procesu Claude, po 10 s siłą; sesja w użyciu (aktywna, także koordynatora w projekcie diagnostyki) wymaga wpisania słowa „zakończ”; inne blokady (np. usługa tej strony) obowiązują | średnie, wysokie dla sesji w użyciu | częściowo: rozmowa zostaje na dysku (`claude --resume`) |
+| Usuń sesję (obszar Sesje Claude, strona sesji) | `usun-sesje-claude`: katalog sesji, transkrypt i jego katalog (`~/.claude/projects/<projekt>/<id>[.jsonl]`) do kosza nakładką `rm` przez funkcję usuwania eksploratora (ochrona po obiekcie); odmowa, gdy działa proces sesji, sesja zapisała coś w ostatnich 2 min, ścieżka leży poza katalogami sesji i konfiguracji Claude albo nie trafiłaby do kosza | niskie | tak: z kosza przed jego czyszczeniem |
 | Zwolnij pamięć podręczną | zapisuje dane na dysk i opróżnia pamięć podręczną plików | niskie | nie ma czego cofać; przez kilka minut wolniejsze odczyty |
 | Zatrzymaj maszynę | wymusza koniec sesji maszyny wirtualnej | niskie dla zawieszonej, średnie dla działającej | nie; zawartość maszyny znika |
 | Uruchom serwer ponownie | restart całego serwera po 15 s; odmowa, gdy trwa instalacja aktualizacji albo inny program trzyma blokadę apt | wysokie | nie; wymaga wpisania nazwy serwera |
@@ -181,6 +183,23 @@ wiszące w stanie D, zombie oraz aktywne sesje Claude) nie mają przycisku: zami
 kończyć. Sesja Claude Code jest aktywna, dopóki używa procesora (ponad 0,5% w ostatnich 10 minutach) albo w ostatnich
 30 minutach zapisała transkrypt lub zdarzenie niezakończonej sesji; sesja bez śladów na dysku jest uznawana za aktywną
 przez pierwszą godzinę działania.
+
+### Sesje Claude (obszar „Sesje Claude”)
+
+Pełny obraz sesji obu serwerów w jednej tabeli (`sesje_claude.py`, odczyt `sesje-claude` na każdym serwerze, na drugim przez SSH).
+Procesy Claude wszystkich kont pochodzą ze stanu serwera (`sesje.claude[]`, z rodzajem: aplikacja Claude i terminal właściciela, podagent,
+asystent diagnostyki, Code CLI aplikacji z miejscem projektu — rozpoznawany po programie `code-cli/bin/claude-*` — i inne). Sesje zapisane
+to katalogi sesji kont (`<sesje>/<konto>/<data>-<id>/`) i transkrypty `projects/*/<id>.jsonl` katalogów konfiguracji Claude: domy wszystkich
+kont z `passwd`, konfiguracja asystenta, profile z `konfiguracje_claude` i `CLAUDE_CONFIG_DIR` działających procesów (czytane jako root).
+Sesja zapisana i jej proces (ten sam identyfikator) to jeden wiersz: tytuł (tytuł nadany w aplikacji, nazwa, cel z README, pierwsze pytanie),
+cel, katalog projektu, stan (aktywna, bezczynna, zapisana), rodzaj, konto, serwer, ostatnia aktywność, rozmiar na dysku (twarde dowiązania
+liczone raz). Znaczniki i podpowiedzi szablonu README (`<!-- … -->`, wiersze w nawiasach) nie trafiają na stronę — zamiast nich „bez opisu”.
+Filtry: stan, serwer (domyślnie bieżący), konto, rodzaj i szukanie po tytule, celu i ścieżce. Strona sesji zapisanej
+(`#/serwer/<serwer>/sesje/<identyfikator>`): cel i stan pracy, ścieżki z odnośnikami do eksploratora (katalog sesji, projektu, transkryptu),
+polecenia przejęcia do skopiowania (`danaco-przejmij-sesje <id>`, `cd <projekt> && claude --resume <id>`), opis (README.md bez komentarzy,
+z maskowaniem sekretów, odczyt `sesja-opis`) i przebieg rozmowy (odczyt `sesja-przebieg`: pytania, odpowiedzi, wywołania narzędzi skrótowo,
+wyniki skrócone do 400 znaków, maskowanie sekretów, strony po 60 wpisów liczone od pozycji w pliku w obie strony, okno najwyżej 4 MiB, wpis
+dłuższy pomijany z informacją). Strona wskazuje sesję kluczem (identyfikator albo `konto/katalog`), nigdy ścieżką.
 
 ### Opis usług i porządek procesów (powiązanie z sesjami)
 Strona odpowiada na pytania „co to jest, do którego projektu należy, czy to ważne i czy ktoś jeszcze tego używa”.
@@ -437,6 +456,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `haslo_modul` | plik `haslo.py` (tylko serwer naprawczy; `null` na danaco-server) |
 | `srodowiska_kod` | kod pośrednika maszyn wirtualnych (`null` tam, gdzie nie ma stref) |
 | `kosz`, `sesje` | katalogi kosza i sesji Claude |
+| `konfiguracje_claude` | wzorce glob katalogów konfiguracji Claude Code poza domami kont (profile Code CLI aplikacji); domyślnie `<katalog serwera>/danaco-projects/*/*/*[/*]/dane/claude-profil[/konta/*]` |
 | `siec` | `publiczny`, `vrack`, `wireguard` (nazwy interfejsów), `monitoring_json`, `nazwy_peerow` (adres → nazwa) |
 | `uslugi_restart` | wzorce `fnmatch` usług własnych (np. `danaco-*.service`): pokazywane na liście także wtedy, gdy są zatrzymane |
 | `uslugi_chronione`, `uslugi_bez_zatrzymania` | wzorce `fnmatch` ochrony usług. `uslugi_chronione`: nie wolno ich zatrzymać, wyłączyć ani uruchomić ponownie (SSH, systemd, dbus, sieć, Docker; też zakończenia ich procesów). `uslugi_bez_zatrzymania`: wolno uruchomić ponownie (z ostrzeżeniem), nie wolno zatrzymać ani wyłączyć (Caddy, diagnostyka, cron, DNS, zapora, fail2ban, konsola awaryjna, Veeam). Wartości domyślne z kodu są minimum, ustawienia mogą listy tylko rozszerzać |
@@ -466,7 +486,7 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 | `procesy` | `liczba`, `watki`, `zombie` (z `rodzic`), `sieroty`, `zapomniane`, `wiszace`, `zatrzymane`, `porzadek` (`grupy`, `pozostalosci`: `grupy`/`procesy`/`pamiec_b`, `bezczynne`); procesy z pozostałych list mają przy sobie `porzadek` (`id`, `nazwa`, `stan`, `stan_sesji`, `sesja`), gdy należą do przeglądarki, sesji albo pozostałości |
 | `maszyny` | `strefy[]`: `strefa`, `gniazda`, `wolne_gb`, `kolejka`, `maszyny[]` (`gniazdo`, `stan`, `sesja`, `wlasciciel`, `rola`, `od`, `podejrzenie_zawieszenia`, `powod_podejrzenia`, `trwa_s`, `bezczynna_s`, `akcje`) |
 | `siec` | `interfejsy`, `wireguard` (`jest`, `port`, `peery[]` z uzgodnieniem i licznikami), `sasiedzi` (droga: `wireguard`, `ssh`, `brak`), `monitoring_sieci` |
-| `sesje` | `claude[]` (proces, nazwa, katalog, pamięć, procesor, wersja, podprocesy, rodzaj `sesja`/`podagent`/`nexus`, `ostatnia_aktywnosc`, `stan_sesji` `aktywna`/`bezczynna`, `bezczynna_od_s`, `cel`, `identyfikator`), `katalogi[]` |
+| `sesje` | `claude[]` (proces, nazwa, katalog, pamięć, procesor, wersja, podprocesy, rodzaj `sesja`/`podagent`/`nexus`, `kategoria` `wlasciciel-aplikacja`/`wlasciciel-terminal`/`podagent`/`asystent`/`aplikacja`/`inne`, `miejsce` (projekt Code CLI aplikacji), `ostatnia_aktywnosc`, `stan_sesji` `aktywna`/`bezczynna`, `bezczynna_od_s`, `cel`, `identyfikator`, `akcje` z `zakoncz-sesje-claude`), `katalogi[]` |
 | `zadania` | `lista[]` timerów systemowych (bez użytkowników): `zadanie` (nazwa timera), `usluga`, `opis`, `grupa` (`danaco` — nazwa `danaco-*` albo plik jednostki w `/etc/systemd/system`/`/run/systemd`; `systemowe`), `harmonogram` (po polsku, z czasem polskim przy UTC), `okres_s`, `wlaczone` (timer aktywny), `timer_awaria`, `autostart`, `zmiana_mozliwa`, `chronione`, `uruchom_mozliwe`, `dziala_teraz`, `ostatnie`, `nastepne`, `wynik` (`sukces`, `blad`, `trwa`, `brak` — usługa nie ma wpisu od startu serwera), `wynik_systemd`, `kod_wyjscia`, `sygnal`, `komunikat`, `uruchomiono`, `zakonczono`, `czas_trwania_s`, `zalegle`, `zalegle_od`, `kopia`, `przejsciowe`; liczniki `z_bledem` i `zalegle`; zadania z błędem są pierwsze |
 | `kosz` | `sciezka` (katalog kosza serwera, dla samouczka terminala), `rozmiar_b` (miejsce zajęte na dysku, w blokach, jak `du`), `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono` |
 | `aktualizacje` | `pakiety[]` (`nazwa`, `obecna` — `null` dla nowego pakietu, `nowa`, `archiwum`, `bezpieczenstwa`, `nowy`, `wstrzymany`, `powod_wstrzymania`: `etapowe` albo `zaleznosci`), `liczby` (`wszystkie`, `bezpieczenstwa` — bez wstrzymanych — i `wstrzymane`), `obcieto`, `pierwsza_poprawka_od`, `zmierzono`, `listy_sprawdzono`, `restart` (`potrzebny`, `od`, `pakiety`), `apt` (`zajety`, `proces`), `zadanie` (`stan`: `brak`/`trwa`/`gotowe`/`blad`, `rodzaj`, `start`, `koniec`, `przyczyna`, `wiersze` — ostatnie 12 wierszy dziennika), `automatyczne` (ostatni przebieg `unattended-upgrades`: `ostatni_przebieg`, `wynik`, `pakietow`, `blad`, `ostatnia_instalacja`, `ostatnia_instalacja_pakietow`) |
@@ -529,7 +549,7 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `POST /api/terminal/zamknij` | (sesja, przedłuża ją) `{"id"}` |
 | `GET /terminal.js`, `GET /terminal-licencje.txt` | jawny pakiet terminala i licencje (`ETag`, `no-cache`) |
 | `POST /api/zadania/szczegoly` | `{"serwer", "zadanie"}` (wymaga sesji, nie przedłuża jej) → `przebiegi[]` (do 10, od najnowszego: `id`, `poczatek`, `koniec`, `czas_trwania_s`, `wynik` `sukces`/`blad`/`trwa`/`nieznany`, `opis`), `dziennik[]` (do 80 wierszy ostatniego przebiegu z maskowaniem sekretów: `czas`, `tekst`, `poziom`, `zrodlo`), `dziennik_przebieg`; na drugim serwerze przez SSH: `sudo danaco-diagnostic zadania-szczegoly '{"zadanie": …}'` |
-| `POST /api/zarzadzanie/odczyt` | `{"serwer", "odczyt", "parametry"}` (wymaga sesji, nie przedłuża jej) → dane obszaru zarządzania (`odczyt`: `konta`, `zapora`, `dziennik`, `kontener-dziennik`, `witryny`, `montowania`, `pomiar-start`, `pomiar-wynik`); na drugim serwerze przez SSH: `sudo -n danaco-diagnostic zarzadzanie-odczyt -` ze zleceniem `{"odczyt": …, "parametry": …}` na standardowym wejściu (parametry, np. szukany tekst, nie trafiają do argumentów ani dziennika sudo); `pomiar-start` trafia do dziennika akcji |
+| `POST /api/zarzadzanie/odczyt` | `{"serwer", "odczyt", "parametry"}` (wymaga sesji, nie przedłuża jej) → dane obszaru zarządzania (`odczyt`: `konta`, `zapora`, `dziennik`, `kontener-dziennik`, `witryny`, `montowania`, `pomiar-start`, `pomiar-wynik`, `sesje-claude`, `sesja-opis`, `sesja-przebieg`); na drugim serwerze przez SSH: `sudo -n danaco-diagnostic zarzadzanie-odczyt -` ze zleceniem `{"odczyt": …, "parametry": …}` na standardowym wejściu (parametry, np. szukany tekst, nie trafiają do argumentów ani dziennika sudo); `pomiar-start` trafia do dziennika akcji |
 | `GET /` | ten sam `index.html` co w katalogu wyjścia (kroje i obrazy z `app/szablon/zasoby/` są w nim jako `data:`; polityka treści dopuszcza `img-src 'self' data:`, `font-src data:`, `manifest-src 'self'` i `worker-src 'self'`) |
 | `GET /manifest.webmanifest`, `GET /service-worker.js`, `GET /ikony/<plik>.png` | jawne pliki aplikacji instalowanej z `app/szablon/aplikacja/` (bez sesji, `no-store`); `service-worker.js` ma w pierwszym wierszu wersję programu, więc każde wydanie instaluje go na nowo |
 | `GET /api/profil/powiadomienia` | (sesja) `dostepne`, `klucz_publiczny` (VAPID), `urzadzenia[]` (`id`, `nazwa`, `dodano`, `ostatnio`) |

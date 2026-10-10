@@ -880,3 +880,14 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   strony w teście podniesiony z 1,55 do 1,6 MB (main 1,544 MB, funkcja dodaje ok. 23 KB). Testy: `testy/przegladarka/asystent-pasek-wierzch.cjs`
   (prawdziwe okno PiP w Chromium bez okna, AudioWorklet z atrapą strumienia, Media Session, utrata mikrofonu, odświeżenie, przeglądarka bez PiP
   z powiadomieniami i bez zgody), `testy/test_strona.py` (polityka `script-src`).
+- 10.10.2026, funkcja „Sesje Claude” (gałąź `funkcja-sesje-claude`, niewydana). Zgłoszenie właściciela: widok pokazywał tylko 3 procesy, w
+  tabeli kont tylko admin, surowy `<!-- szablon: uzupełnij -->` zamiast celu, brak otwarcia katalogu i usuwania. (1) Nowy moduł
+  `sesje_claude.py`: sesje zapisane wszystkich kont i korzeni konfiguracji Claude (na danaco-nexus 224 sesje: admin 129, danaco-nexus 93,
+  agent 2; odczyt listy 0,23 s, ponownie 0,06 s dzięki pamięci metadanych transkryptów), opis README i przebieg stronami. (2) Akcje
+  `usun-sesje-claude` (tylko do kosza, przez `eksplorator.usun`, odmowa dla działającej sesji, świeżego zapisu i ścieżek spoza korzeni) i
+  `zakoncz-sesje-claude` (sesja w użyciu po wpisaniu „zakończ”). (3) Cel sesji w porządku procesów bez znaczników szablonu
+  (`sesje.tekst_sekcji`). (4) Procesy Code CLI aplikacji (`code-cli/bin/claude-*`) wcześniej nie były rozpoznawane jako Claude.
+  (5) Interfejs: blok skryptu „Sesje Claude” i blok stylów `.sesje-claude-*` (tylko zmienne motywu); punkty styku do etapu 16: wywołanie
+  `pobierzSesjeClaude(t)` w `rysujWidok`, gałąź UUID w `widokSesja`, wpisy w `NAZWY_AKCJI`, `OPISY.sesjeClaude`; korzysta z ogólnych
+  `tabelaStopniowa`, `filtry`, `przyciskAkcji`, `otworzOknoAkcji`, `przyciskKopiuj`, `pobierzOdczytZarzadzania`. Testy: `test_sesje_claude.py`,
+  `test_sesje_claude_przegladarka.py` z `przegladarka/sesje-claude.cjs` i atrapą `stub-sesje.cjs`.

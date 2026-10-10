@@ -35,7 +35,8 @@ w `README.md` katalogu diagnostyki.
 | `maszyny.py` | strefy środowisk: stan i zatrzymanie gniazda przez pośrednika | admin | tak |
 | `siec.py` | interfejsy, WireGuard, osiągalność drugiego serwera, monitoring sieci | admin | tak |
 | `wireguard.py` | odczyt interfejsu WireGuard przez generic netlink (bez narzędzia `wg`, bez kluczy) | admin | tak |
-| `sesje.py` | sesje Claude Code i agentów, katalogi sesji, ocena aktywności sesji | admin | tak |
+| `sesje.py` | sesje Claude Code i agentów (rodzaj, miejsce Code CLI aplikacji), katalogi sesji, sekcje README sesji, ocena aktywności sesji | admin | tak |
+| `sesje_claude.py` | pełny wykaz sesji zapisanych wszystkich kont (katalogi sesji, transkrypty katalogów konfiguracji Claude), opis i przebieg rozmowy (odczyty `sesje-claude`, `sesja-opis`, `sesja-przebieg`), akcje `usun-sesje-claude` (do kosza) i `zakoncz-sesje-claude` | admin | tak |
 | `porzadek.py` | powiązanie procesów z sesjami, grupy (przeglądarki, procesy sesji, usługi, kontenery), bezczynność z historii próbek, pozostałości | admin | tak |
 | `zakonczenie_grup.py` | plan, podgląd i wykonanie zakończenia pozostałości: sygnały całej grupie przez `pidfd`, ponowne sprawdzenie numeru i czasu startu | admin | tak |
 | `kosz.py` | rozmiar i wiek kosza (pomiar w osobnym wątku) | admin | tak |
