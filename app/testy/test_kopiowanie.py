@@ -557,7 +557,7 @@ class TestPrywatnegoKataloguRoboczego(PodstawaKopiowania):
             return prawdziwe(polecenie, limit)
 
         with ExitStack() as stos, mock.patch("danaco_diagnostic.kosz_wpisy._uruchom", side_effect=podgladaj):
-            tymczasowy = kosz_wpisy._skopiuj(wpis, str(self.cel), "plik.txt", stos)
+            tymczasowy = kosz_wpisy._skopiuj(wpis.sciezka, e.otworz_katalog(stos, str(self.cel)), "plik.txt", stos)
             self.assertTrue(tymczasowy.startswith("/proc/"))
             self.assertEqual(Path(tymczasowy).read_text(encoding="utf-8"), "z kosza")
         self.assertEqual(widziane[0][1], [])

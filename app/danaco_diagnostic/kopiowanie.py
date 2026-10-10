@@ -177,7 +177,7 @@ def zastap_wskazany(miejsce: Miejsce, zasady: ZasadyKosza, tymczasowy: str | Non
         if tymczasowy is not None:
             _usun_na_stale(tymczasowy, LIMIT_SPRZATANIA_S)
         raise BladPliku("plik-zmieniony", "Katalog docelowy zmienił się w trakcie operacji. Spróbuj jeszcze raz.")
-    zastap_obecny(miejsce.sciezka, zasady, tymczasowy, PODPOWIEDZ_ZAMIANY)
+    zastap_obecny(miejsce.katalog, miejsce.nazwa, zasady, tymczasowy, PODPOWIEDZ_ZAMIANY)
 
 
 def _sprawdz_katalog_docelowy(zrodlo: Wpis, katalog: Katalog) -> None:

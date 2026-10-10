@@ -21,7 +21,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import eksplorator, porzadek, procesy, sesje, zakonczenie_grup
+from . import eksplorator, kosz_wpisy, porzadek, procesy, sesje, zakonczenie_grup
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_trwania, iso, liczba_z_nazwa
 from .oczyszczanie import maskuj_tekst, oczysc_tekst
 from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
@@ -696,7 +696,10 @@ def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
 
 
 def zasady_kosza(ustawienia: Ustawienia) -> eksplorator.ZasadyKosza:
-    return eksplorator.ZasadyKosza.z_nakladki(ustawienia.rm_kosz)
+    """Reguły nakładki rm razem z tożsamościami koszy: bez nich usuwanie z katalogu, który mogą zmieniać inne konta, nie sprawdzi,
+    czy wpis naprawdę trafił do kosza."""
+    korzenie = kosz_wpisy.znajdz_korzenie(ustawienia.kosz)
+    return kosz_wpisy.zasady_z_koszami(eksplorator.ZasadyKosza.z_nakladki(ustawienia.rm_kosz), korzenie)
 
 
 def _w_korzeniach(sciezka: str, sesja: Sesja, ustawienia: Ustawienia) -> bool:

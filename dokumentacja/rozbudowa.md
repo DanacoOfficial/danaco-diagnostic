@@ -541,6 +541,16 @@ wyścigu z dowiązaniami, co poprawiona we Właściwościach); niestabilne scena
 przerwę”; na danaco-server montowanie `/danaco-user` nieaktywne od 08.10 03:39 UTC (decyzja właściciela: uruchomić albo usunąć wpis
 z `/etc/fstab`); pomiar `/_o.js` nie jest dołączony na stronach witryn (repozytoria witryn).
 
+10.10.2026, gałąź `funkcja-eksplorator-wyscigi` (do wydania): wyścig z dowiązaniami w operacjach eksploratora i kosza usunięty.
+`eksplorator.otworz_katalog` rozwiązuje dowiązania z żądania raz, a katalog otwiera od korzenia `openat` z `O_NOFOLLOW` (dowiązanie
+podstawione w międzyczasie: odmowa `plik-zmieniony`; tryb `rozwin_dowiazania=False`: każde dowiązanie to odmowa `dowiazanie`).
+Zapis i wysyłanie biorą wersję, prawa wzoru i rozpoznanie pliku krytycznego z otwartego katalogu; zmiana nazwy przez `renameat2`
+z `RENAME_NOREPLACE`; usuwanie (`usun_wpis`) daje nakładce rm ścieżkę tylko wtedy, gdy członów nie zmieni nikt poza rootem, a inaczej
+przenosi do kosza pusty katalog-próbkę i wpis idzie przez deskryptory tam, gdzie nakładka położyła próbkę; trwałe usuwanie i usuwanie
+z kosza to `rm` w otwartym katalogu z samą nazwą (`usun_trwale`); przywracanie otwiera katalog wpisu w koszu i katalog docelowy raz
+(brakujące katalogi przez `mkdirat`, i tylko na dysku kosza, z którego pochodzi wpis — inaczej odmowa `inny-dysk`, bo brak katalogu
+zwykle znaczy odmontowany dysk albo widok, jak 10.10 na danaco-server). Testy: `app/testy/test_wyscigi_dowiazan.py`.
+
 Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudowany 09.10.2026 w gałęzi `funkcja-przywracanie-kopii` (sekcja
 „Przywracanie z kopii” wyżej); montowanie sprawdzone na prawdziwym punkcie 09.10 po dostarczeniu libfuse 3.16.2; do wydania. Kopie VPS i usługi na danaco-data są poza zakresem tej pracy (decyzja właściciela).
 
