@@ -1,5 +1,6 @@
 #!/usr/bin/python3
-"""Wydania danaco-diagnostic: wersja przyrostowa → przedsionek z testem od początku do końca → produkcja; cofnięcie.
+"""Wydania danaco-diagnostic: testy jednostkowe → wersja przyrostowa → testy przeglądarkowe i przedsionek z testem od początku
+do końca (równolegle) → produkcja; cofnięcie.
 
 Układ projektu (/danaco-nexus/danaco-projects/danaco-diagnostic):
   repozytorium/   kod (git); z niego powstaje wersja
@@ -10,7 +11,8 @@ Układ projektu (/danaco-nexus/danaco-projects/danaco-diagnostic):
 
 Polecenia (konto admin; instalacja i przedsionek przez sudo):
   danaco-diagnostic-wydanie wydaj [--bez-przegladarki] [--wyjscie <katalog>]
-                                                         testy → wersja → przedsionek → produkcja (z --wyjscie
+                                                         testy jednostkowe → wersja → testy przeglądarkowe i przedsionek
+                                                         (równolegle, oba muszą przejść) → produkcja (z --wyjscie
                                                          usługa przechodzi do nowego katalogu na wszystkich serwerach)
   danaco-diagnostic-wydanie cofnij [<wersja>]            produkcja wraca do poprzedniej (albo wskazanej) wersji
   danaco-diagnostic-wydanie lista                        wersje, wyniki testów i wersja na produkcji
@@ -20,6 +22,7 @@ Ustawienia, profil właściciela i dziennik napraw leżą poza wersjami, więc w
 """
 
 import argparse
+import concurrent.futures
 import filecmp
 import io
 import json
@@ -192,17 +195,20 @@ def usun_stare_wersje() -> None:
 
 # --- testy, przedsionek, produkcja -----------------------------------------------------------------
 
-def testy(przegladarka: bool) -> None:
-    srodowisko = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
-    if przegladarka:
-        srodowisko["DANACO_TESTY_PRZEGLADARKA"] = "1"
-    info("Testy" + (" (z przeglądarką)" if przegladarka else "") + "…")
-    wynik = subprocess.run([PYTHON, "-m", "unittest", "discover", "-s", "testy", "-t", "."], cwd=REPOZYTORIUM / "app",
-                           env=srodowisko, capture_output=True, text=True)
-    if wynik.returncode != 0:
-        print(wynik.stderr[-4000:], file=sys.stderr)
+def testy(etap: str) -> tuple[bool, str]:
+    """Etap testów z `testy/rownolegle.py` (jednostkowe albo przeglądarkowe); wynik i wyjście (podsumowanie w ostatnim wierszu)."""
+    wynik = subprocess.run([PYTHON, "-m", "testy.rownolegle", etap], cwd=REPOZYTORIUM / "app", env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return wynik.returncode == 0, wynik.stdout.strip()
+
+
+def testy_jednostkowe() -> None:
+    info("Testy jednostkowe…")
+    ok, wyjscie = testy("jednostkowe")
+    if not ok:
+        print(wyjscie[-8000:], file=sys.stderr)
         blad("Testy nie przeszły — wydanie przerwane.")
-    info(wynik.stderr.strip().splitlines()[-1])
+    info(wyjscie.splitlines()[-1])
 
 
 def przedsionek(wersja: Path) -> bool:
@@ -325,6 +331,15 @@ def zapisz_produkcje(wersja: str, **pola: object) -> None:
     zapisz_rejestr(wpisy)
 
 
+def odrzuc_wersje(katalog: Path, powod: str) -> None:
+    """Wersja, która nie przeszła testów i nigdy nie była na produkcji, nie przyda się do cofnięcia: trafia do kosza."""
+    if not any(w.get("produkcja_od") for w in rejestr() if w["wersja"] == katalog.name):
+        ustaw_zapis_katalogow(katalog, True)
+        subprocess.run(["rm", "-r", "--", str(katalog)], check=True)
+        info(f"Wersja {katalog.name} usunięta (kosz) — {powod}.")
+    opisz_wersje()
+
+
 # --- polecenia ------------------------------------------------------------------------------------
 
 def wydaj(argumenty: argparse.Namespace) -> None:
@@ -332,19 +347,30 @@ def wydaj(argumenty: argparse.Namespace) -> None:
         blad("Repozytorium ma niezatwierdzone zmiany — najpierw commit.")
     commit = git("rev-parse", "HEAD")
     wersja = git("rev-parse", "--short", "HEAD")
-    testy(przegladarka=not argumenty.bez_przegladarki)
+    testy_jednostkowe()
     katalog = utworz_wersje(wersja)
-    if not przedsionek(katalog):
+    # Testy przeglądarkowe (z drzewa repozytorium, zgodnego z wersją) idą w tle w czasie przedsionka; produkcja dopiero, gdy przejdą oba.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as tlo:
+        przegladarka = None if argumenty.bez_przegladarki else tlo.submit(testy, "przegladarkowe")
+        if przegladarka:
+            info("Testy przeglądarkowe w tle…")
+        przedsionek_ok = przedsionek(katalog)
+        przegladarka_ok, wyjscie_przegladarki = przegladarka.result() if przegladarka else (True, "")
+    if przegladarka:
+        if przegladarka_ok:
+            info(wyjscie_przegladarki.splitlines()[-1])
+        else:
+            print(wyjscie_przegladarki[-8000:], file=sys.stderr)
+    if przedsionek_ok and not przegladarka_ok:
+        odrzuc_wersje(katalog, "nie przeszła testów przeglądarkowych")
+        blad("Testy przeglądarkowe nie przeszły — produkcja bez zmian.")
+    if not przedsionek_ok:
         wpisy = rejestr()
         wpisy.append({"wersja": wersja, "commit": commit, "test": "nieudany", "czas": teraz()})
         zapisz_rejestr(wpisy)
-        # Wersja, która nie przeszła przedsionka i nigdy nie była na produkcji, nie przyda się do cofnięcia.
-        if not any(w.get("produkcja_od") for w in wpisy if w["wersja"] == wersja):
-            ustaw_zapis_katalogow(katalog, True)
-            subprocess.run(["rm", "-r", "--", str(katalog)], check=True)
-            info(f"Wersja {wersja} usunięta (kosz) — nie przeszła przedsionka.")
-        opisz_wersje()
-        blad(f"Przedsionek nie przeszedł — produkcja bez zmian. Wynik: {PRZEDSIONEK / 'ostatni-test' / 'dziennik.txt'}")
+        odrzuc_wersje(katalog, "nie przeszła przedsionka")
+        blad(("Testy przeglądarkowe i przedsionek nie przeszły" if not przegladarka_ok else "Przedsionek nie przeszedł")
+             + f" — produkcja bez zmian. Wynik przedsionka: {PRZEDSIONEK / 'ostatni-test' / 'dziennik.txt'}")
     zainstaluj(katalog, argumenty.wyjscie)
     zapisz_produkcje(wersja, commit=commit, test="ok")
     usun_stare_wersje()
@@ -386,8 +412,8 @@ def lista(_: argparse.Namespace) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="danaco-diagnostic-wydanie", description="Wydania danaco-diagnostic: wersje, przedsionek, produkcja, cofnięcie.")
     polecenia = parser.add_subparsers(dest="polecenie", required=True)
-    p = polecenia.add_parser("wydaj", help="testy → wersja → przedsionek → produkcja")
-    p.add_argument("--bez-przegladarki", action="store_true", help="bez scenariuszy strony w przeglądarce (szybciej)")
+    p = polecenia.add_parser("wydaj", help="testy jednostkowe → wersja → testy przeglądarkowe i przedsionek → produkcja")
+    p.add_argument("--bez-przegladarki", action="store_true", help="bez testów przeglądarkowych (tylko jednostkowe i przedsionek)")
     p.add_argument("--wyjscie", metavar="KATALOG", help="przeniesienie działającej usługi do nowego katalogu na wszystkich serwerach produkcji")
     p.set_defaults(funkcja=wydaj)
     p = polecenia.add_parser("cofnij", help="produkcja wraca do poprzedniej albo wskazanej wersji")

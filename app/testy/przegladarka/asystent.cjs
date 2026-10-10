@@ -6,6 +6,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { przejmij } = require("./kolejka.cjs");
 const p = require("./asystent-pomoce.cjs");
 const glos = require("./asystent-glos.cjs");
 
@@ -957,7 +958,7 @@ async function czekajNaSerwerProbny() {
       scenariuszTerminalaIWlasciwosci, scenariuszPrzeciaganiaPaska, scenariuszPolozeniaOkna, scenariuszTelefonu, scenariuszSzerokosci,
     }, glos.scenariusze, { scenariuszBezMowyINiedostepnego, scenariuszSesji, scenariuszRuchuIKolorow, scenariuszDostepnosci });
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
-      if (wybrane && !wybrane.includes(nazwa)) continue;
+      if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       const stanBazowy = JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));
       await p.stub("/_stan", stanBazowy);
       const poczatek = performance.now();
