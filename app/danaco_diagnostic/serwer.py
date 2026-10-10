@@ -853,7 +853,7 @@ class Obsluga(BaseHTTPRequestHandler):
         try:
             wynik = self.usluga.pliki.json(serwer, operacja, parametry, czas_s=czas_s)
         except BladAkcji as blad:
-            dziennik.akcja("ostrzezenie", akcja=operacja, serwer=serwer, cel={"wpisy": len(parametry["wpisy"] or [])} if "wpisy" in parametry else {}, zrodlo=self.zrodlo(),
+            dziennik.akcja("ostrzezenie", akcja=operacja, serwer=serwer, cel={"wpisy": len(parametry["wpisy"]) if isinstance(parametry.get("wpisy"), list) else 0} if "wpisy" in parametry else {}, zrodlo=self.zrodlo(),
                            wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
             raise
         paczka = kosz_wpisy.wpis_dziennika_paczki(wynik.get("wyniki"), obcieto=bool(wynik["obcieto"]) if operacja == "kosz-oproznij" and "obcieto" in wynik else None)
