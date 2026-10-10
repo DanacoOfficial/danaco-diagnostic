@@ -39,6 +39,20 @@ class TestZapisuKandydata(PodstawaZapisu):
             self.assertEqual((katalog / "zasady.md").read_text(encoding="utf-8"), "cudze zasady")
         self.assertEqual((obca_tresc / "styl.md").read_text(encoding="utf-8"), "cudzy styl")
 
+    def test_katalog_tresci_bedacy_dowiazaniem_wzglednym_jest_rozwiazany_wzgledem_oryginalu(self) -> None:
+        obca_tresc = self.katalog / "obca-tresc"
+        obca_tresc.mkdir()
+        (obca_tresc / "zasady.md").write_text("cudze zasady", encoding="utf-8")
+        tresc = self.s.korzen / SCIEZKA_MIEJSCA / "tresc"
+        shutil.rmtree(tresc)
+        os.symlink(os.path.relpath(obca_tresc, tresc.parent), tresc)
+        with config_nakladka.nakladka(self.s.u, "diagnostic", "asystent", {"tresc/styl.md": "styl kandydata"}) as (kopia, _):
+            katalog = self.kopia_miejsca(kopia) / "tresc"
+            self.assertFalse(katalog.is_symlink())
+            self.assertEqual((katalog / "styl.md").read_text(encoding="utf-8"), "styl kandydata")
+            self.assertEqual((katalog / "zasady.md").read_text(encoding="utf-8"), "cudze zasady")
+        self.assertFalse((obca_tresc / "styl.md").exists())
+
     def test_sciezka_poza_katalogiem_miejsca_jest_odrzucona(self) -> None:
         for sciezka in ("../inne.json", "/etc/passwd", "tresc/../../x"):
             with self.subTest(sciezka=sciezka), self.assertRaises(config_nakladka.BladAkcji), config_nakladka.nakladka(self.s.u, "diagnostic", "asystent", {sciezka: "x"}):

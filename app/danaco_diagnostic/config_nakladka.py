@@ -56,7 +56,7 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -
         cel = kopia / projekt_dir / miejsce
         cel.mkdir(parents=True, exist_ok=True)
         for sciezka, tresc in pliki.items():
-            _zapisz_plik_kandydata(cel, sciezka, tresc)
+            _zapisz_plik_kandydata(cel, repozytorium / projekt_dir / miejsce, sciezka, tresc)
         magazyn = korzen / "magazyn"
         (magazyn / "bin").mkdir(parents=True)
         for etap in ("przedsionek", "produkcja"):
@@ -66,17 +66,20 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -
         yield kopia, magazyn
 
 
-def _zapisz_plik_kandydata(cel: Path, sciezka: str, tresc: str) -> None:
+def _zapisz_plik_kandydata(cel: Path, oryginal: Path, sciezka: str, tresc: str) -> None:
     """Zapis pliku kandydata w kopii miejsca. Dowiązania z repozytorium zostają w kopii dowiązaniami, więc zapis przez nie trafiłby do
-    pliku poza kopią: dowiązany katalog zastępuje kopia jego zawartości, a dowiązany plik — nowy zwykły plik."""
+    pliku poza kopią: dowiązany katalog zastępuje kopia jego zawartości (cel liczony na `oryginal`, bo dowiązanie względne w kopii
+    wskazywałoby inne miejsce), a dowiązany plik — nowy zwykły plik."""
     czesci = Path(sciezka).parts
     if not czesci or Path(sciezka).is_absolute() or ".." in czesci:
         raise BladAkcji("cel-niedozwolony", f"Ścieżka {sciezka} wychodzi poza katalog miejsca.")
-    biezacy = cel
+    biezacy, zrodlowy = cel, oryginal
     for czlon in czesci[:-1]:
-        biezacy = biezacy / czlon
+        biezacy, zrodlowy = biezacy / czlon, zrodlowy / czlon
         if biezacy.is_symlink():
-            docelowy = Path(os.path.realpath(biezacy))
+            docelowy = Path(os.path.realpath(zrodlowy))
+            if not docelowy.is_dir():
+                raise BladAkcji("cel-niedozwolony", f"Katalog {czlon} w ścieżce {sciezka} jest uszkodzonym dowiązaniem.")
             biezacy.unlink()
             shutil.copytree(docelowy, biezacy, symlinks=True)
         biezacy.mkdir(exist_ok=True)
