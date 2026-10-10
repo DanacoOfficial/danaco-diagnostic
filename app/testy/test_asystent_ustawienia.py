@@ -15,6 +15,7 @@ from danaco_diagnostic.asystent_ustawienia import (
 )
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
+from .podstawa import sesja_cli, wznowienie, zapisz_atrape_code_cli
 from .test_asystent import TAJNE_PYTANIE, PodstawaAsystenta, ProcesProbny, tekst_delta, wiersz
 
 POPRAWNA_INSTRUKCJA = "Mów krótko.\n" + ZNACZNIK_GRANICY + "\nKonto {konto}. {serwery}\nStan: {plik_stanu}\n{lista_napraw}\n"
@@ -115,8 +116,17 @@ class TestPlikuUstawien(PodstawaUstawien):
         widok = self.asystent.widok_ustawien()
         self.assertEqual(widok["zakresy"]["tempo"], {"min": 0.75, "max": 1.5, "krok": 0.05})
         self.assertEqual(widok["zakresy"]["maks_rozmow"], {"min": 1, "max": 50})
-        self.assertEqual(widok["model"], {"model": "claude-opus-5-5", "wysilek": "medium", "limit_czasu_s": 900, "maks_krokow": 40, "konto": "admin"})
+        self.assertEqual(widok["model"], {"miejsce": "diagnostic/asystent", "model": "claude-opus-5-5", "wysilek": "medium", "limit_czasu_s": 900, "maks_krokow": 40, "konto": "admin"})
         self.assertEqual(widok["domyslne"], DOMYSLNE.slownik())
+        self.assertEqual(self.asystent.widok_stanu()["model"], "claude-opus-5-5")
+
+    def test_widok_ustawien_bez_miejsca_pokazuje_przyczyne(self) -> None:
+        zapisz_atrape_code_cli(self.atrapa_code_cli, None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej (danaco-code-cli zloz diagnostic/asystent)\n")
+        widok = self.asystent.widok_ustawien()
+        self.assertEqual((widok["model"]["miejsce"], widok["model"]["konto"]), ("diagnostic/asystent", "admin"))
+        self.assertIn("brak konfiguracji złożonej", widok["model"]["blad"])
+        self.assertNotIn("model", widok["model"])
+        self.assertIn("konfiguracja Code CLI niedostępna", self.ostrzezenia())
 
 
 class TestGlosuZUstawien(PodstawaUstawien):
@@ -149,10 +159,10 @@ class TestPamieciModelu(PodstawaUstawien):
         self.asystent.zmien_ustawienia({"pamiec_modelu_dni": 3})
         self.zdarzenia()
         parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
-        plik = Path(parametry["ustawienia"])
+        plik = Path(parametry["argumenty"][parametry["argumenty"].index("--settings") + 1])
         self.assertEqual(plik.parent, self.katalog / "asystent")
         dane = json.loads(plik.read_text(encoding="utf-8"))
-        profil = json.loads((asystent.KONFIGURACJA_CLI / "ustawienia.json").read_text(encoding="utf-8"))
+        profil = json.loads((self.katalog_miejsca / "ustawienia.json").read_text(encoding="utf-8"))
         self.assertEqual(dane, {**profil, "cleanupPeriodDays": 3})
         self.assertEqual(plik.stat().st_mode & 0o777, 0o640)
 
@@ -218,8 +228,8 @@ class TestRozmowWUstawieniach(PodstawaUstawien):
         nowa = self.zdarzenia("dalej", rozmowa=rozmowa)[0]["rozmowa"]
         self.assertNotEqual(nowa, rozmowa)
         parametry = json.loads(self.uruchamiacz.uzyte[-1].stdin.getvalue().split(b"\n")[0])
-        self.assertNotEqual(parametry["sesja"], sesja)
-        self.assertFalse(parametry["wznow"])
+        self.assertNotEqual(sesja_cli(parametry), sesja)
+        self.assertFalse(wznowienie(parametry))
 
     def test_usuniecie_wszystkich_usuwa_tez_sesje_rozmow_zapomnianych_wczesniej(self) -> None:
         rozmowy = [self.zdarzenia(f"pytanie {i}")[0]["rozmowa"] for i in range(3)]
@@ -240,10 +250,10 @@ class TestRozmowWUstawieniach(PodstawaUstawien):
         oryginal = asystent.usun_sesje_cli
 
         # Między wyczyszczeniem mapy a przeglądem katalogu właściciel zadaje nowe pytanie: rozmowa z sesją `nowa_sesja` jest już w mapie.
-        def usun_i_zadaj_pytanie(konfiguracja, projekt, sesja):
+        def usun_i_zadaj_pytanie(konfiguracja, sesja):
             if not self.asystent._rozmowy:
                 self.asystent._rozmowy["0123456789abcdef"] = {"sesja": nowa_sesja, "rozpoczeta": True, "zmieniona": 0.0, "wiadomosci": []}
-            return oryginal(konfiguracja, projekt, sesja)
+            return oryginal(konfiguracja, sesja)
 
         with mock.patch.object(asystent, "usun_sesje_cli", usun_i_zadaj_pytanie):
             self.asystent.usun_wszystkie_rozmowy()
@@ -261,6 +271,7 @@ class TestRozmowWUstawieniach(PodstawaUstawien):
         konfiguracja = self.dane() / "konfiguracja"
         (konfiguracja / "projects").mkdir(parents=True, exist_ok=True)
         (konfiguracja / "projects" / "asystent").symlink_to(poza)
+        (konfiguracja / "file-history").symlink_to(poza)
         (konfiguracja / "session-env").mkdir()
         (konfiguracja / "session-env" / sesja).symlink_to(cel_pliku)
         self.asystent.usun_rozmowe(rozmowa)

@@ -1137,3 +1137,29 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   pole `danaco_config` w `ustawienia.py`, `testy/podstawa.py` (ścieżki próbne i wyłączone przechwytywanie), `test_nazwy_akcji.py` (nazwy akcji Danaco Config dostarczy komponent zakładki w
   etapie 16; wyjątek jest zamknięty i test pilnuje, by zniknął, gdy nazwy trafią na stronę). Punkty styku dla etapu 16: etykieta obszaru alarmów `config` („Danaco Config”) w
   `OBSZARY_ALARMOW` i nazwy akcji w `NAZWY_AKCJI`.
+
+- 10.10.2026, asystent z konfiguracji miejsca (gałąź `funkcja-asystent-miejsce`, start ze `scalenie-wydania-3`, niewydana; plan Code CLI etap 3, warunek
+  „asystent diagnostyki działa na profilu z nowej konfiguracji”). (1) Proces asystenta bierze program, argumenty, zmienne i właściwości jednostki z polecenia
+  `danaco-code-cli polecenie <asystent.miejsce>` (moduł `asystent_miejsce.py`, wywołanie przy każdym pytaniu i przy otwarciu zakładki modelu, ok. 0,06 s);
+  usunięte `app/asystent/konfiguracja-cli` i `app/asystent/zarzadzane`, pola ustawień `claude`, `mcp_programy`, `model`, `wysilek`, `limit_czasu_s`,
+  `maks_krokow` (nowe: `code_cli`, domyślnie `/usr/local/sbin/danaco-code-cli`, i `miejsce`, domyślnie `diagnostic/asystent`); instalator usuwa wycofane pola
+  z żywych ustawień. (2) Usługa dokłada tylko `--system-prompt-file` z okna ustawień (`tresc.zrodlo: aplikacja`), `--session-id`/`--resume`, katalog konfiguracji
+  `data/asystent/konfiguracja` w miejsce pola `CLAUDE_CONFIG_DIR`, `WorkingDirectory`, `TimeoutStopSec` oraz `MemoryMax`/`TasksMax`/`RuntimeMaxSec`, gdy miejsce
+  ich nie ustawia; pamięć modelu z okna ustawień różna od `cleanupPeriodDays` miejsca daje kopię ustawień miejsca w katalogu roboczym. (3) Brak polecenia, miejsce
+  niezłożone, niepoprawny wynik, brak programu, konto miejsca różne od `asystent.uzytkownik` albo argument instrukcji lub sesji w poleceniu miejsca: błąd
+  `konfiguracja-asystenta` w rozmowie z przyczyną i wpis `asystent: konfiguracja Code CLI niedostępna` w dzienniku; zakładka modelu pokazuje przyczynę;
+  samokontrola instalacji sprawdza miejsce. Bez powrotu do konfiguracji w programie. (4) Sesje: katalog projektu z miejsca (`diagnostic-asystent`), dawny
+  `projects/asystent` przenoszony raz (względem deskryptora, bez podążania za dowiązaniem); usuwanie sesji przeszukuje wszystkie katalogi projektów.
+  (5) Usługa próbna e2e nie podmienia już programu na przypięcie przedsionka (wersję wyznacza miejsce). Testy: `test_asystent.py` (atrapa `danaco-code-cli`
+  w `testy/podstawa.py`: wynik, błąd, wywołania), `test_asystent_ustawienia.py`, `test_asystent_api.py`, `test_sprawdzenie.py`, `test_usluga_probna.py`,
+  przeglądarkowe `asystent-ustawienia.cjs`. Różnice wiersza polecenia względem poprzedniej wersji i sprawy do decyzji: raport
+  `wdrozenie-code-cli/materialy/sesja-0e4d633b/asystent-miejsce.md`.
+
+- 10.10.2026, etap 13 planu Code CLI, część zaplecza (gałąź `funkcja-etap-13-zaplecze`, start z `scalenie-wydania-3`, niewydana; interfejs zamrożony do etapu 16): API podglądu
+  i edycji repozytorium `/<serwer>/danaco-config` (decyzja Dk2). Eksplorator dawał odczyt i zapis pojedynczego pliku z kontrolą wersji, ale bez gita, więc dobudowano: wspólny moduł
+  `git_repozytorium.py` (otwarcie repozytorium bez dowiązań, stan, historia pliku ze zmianą nazwy i z doklejaniem historii sprzed scalenia poddrzewa, treść w rewizji, różnica
+  `git diff --no-index` jako cały plik z wierszami dodanymi i usuniętymi, zatwierdzenie jednego pliku, cofnięcie rewizji, blokada między procesami; do użycia także przez etap 8),
+  `repozytorium_konfiguracji.py` (operacje `konfig-*`), `kontrola_skladni.py`, `wdrozenie_konfiguracji.py` oraz trasy `/api/konfiguracja/*`. Zmiany w istniejącym kodzie:
+  `eksplorator.zapisz` podzielono na `zapisz` i `zapisz_w_katalogu` (zapis w już otwartym katalogu; zachowanie bez zmian), ustawienie `konfiguracja_git`, operacje w `__main__`
+  i `pliki_serwerow`, kody błędów w `serwer.py`. Dziennik akcji używa istniejącej nazwy `pliki-zapisz` (nazw akcji nie można dopisać do strony zamrożonej do etapu 16;
+  rodzaj w polu celu). Testy: `test_git_repozytorium.py`, `test_kontrola_skladni.py`, `test_repozytorium_konfiguracji.py`, `test_konfiguracja_api.py`.

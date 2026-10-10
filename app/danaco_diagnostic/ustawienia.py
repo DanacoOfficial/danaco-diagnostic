@@ -80,12 +80,15 @@ ZADANIA_CHRONIONE_DOMYSLNE = (
 )
 NAZWY_PEEROW_DOMYSLNE = {"10.77.0.1": "danaco-server", "10.77.0.2": "danaco-nexus", "10.77.0.10": "komputer"}
 KONTENERY_CHRONIONE_DOMYSLNE = ("*postgres*", "*mariadb*", "*mysql*", "*valkey*", "*redis*", "*stalwart*", "*caddy*", "*clamav*")
+AUTOR_GIT_NAZWA_DOMYSLNA = "Danaco Admin"
+AUTOR_GIT_EMAIL_DOMYSLNY = "dnaharnowicz@naharnowicz.com.pl"
+KONFIGURACJA_GIT_POLA = {"katalog", "autor_nazwa", "autor_email"}
 POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione", "odwiedziny", "zarzadzanie_poczta", "asystent",
-    "konfiguracje_claude", "danaco_config",
+    "konfiguracje_claude", "danaco_config", "konfiguracja_git",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
 }
@@ -111,9 +114,10 @@ ODWIEDZINY_POLA = {
     "retencja_dni", "co_ile_s", "geolokalizacja", "search_console", "adresy_wewnetrzne", "pomijaj_adresy_logowania",
 }
 SEARCH_CONSOLE_POLA = {"klucz", "wlasciwosci", "uzupelnienie_dni", "opoznienie_dni"}
-ASYSTENT_POLA = {"wlaczony", "uzytkownik", "claude", "mcp_programy", "tokeny", "katalog_roboczy", "model", "wysilek", "limit_czasu_s", "maks_krokow", "program", "mowa"}
+ASYSTENT_POLA = {"wlaczony", "uzytkownik", "code_cli", "miejsce", "tokeny", "katalog_roboczy", "program", "mowa"}
 MOWA_POLA = {"wlaczona", "uzytkownik", "ukryte", "google_klucz", "glos_domyslny", "ffmpeg", "python_rozpoznawania", "model_rozpoznawania", "piper", "glos", "limit_czasu_s"}
-MCP_PROGRAMY_DOMYSLNY = Path("/danaco-nexus/danaco-config/danaco-claude-code-config/mcp/danaco-programy.py")
+CODE_CLI_DOMYSLNY = Path("/usr/local/sbin/danaco-code-cli")
+MIEJSCE_ASYSTENTA_DOMYSLNE = "diagnostic/asystent"
 KLUCZ_GOOGLE_DOMYSLNY = Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/produkcja/konfiguracja/google-api-key")
 KATALOG_PROGRAMOW = Path("/danaco-nexus/danaco-programs")
 TOKENY_ASYSTENTA_DOMYSLNE = Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/nexus/produkcja/dane/claude-profil/oauth-tokeny")
@@ -126,7 +130,7 @@ PUBLIKACJA_POLA = {"wlaczona", "zdalne", "galaz", "gh_config_dir"}
 POZIOMY_ALARMOW_CONFIG = ("krytyczny", "ostrzezenie", "informacja", "wylaczone")
 WZOR_NAZWY_GIT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$")
 WZOR_UZYTKOWNIKA = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
-WZOR_MODELU = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+WZOR_MIEJSCA_CODE_CLI = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9-]{0,62}$")
 WITRYNY_DOMYSLNE = ("www.danaco-group.pl", "e-kancelaria.app", "danaco-lex.pl", "danaco-nexus.pl", "nexus.danaco-nexus.pl")
 # Przekierowania `www` i dawne domeny: ich ruch (gdy mają dziennik) jest doliczany do hosta docelowego.
 ALIASY_DOMYSLNE = {
@@ -177,6 +181,15 @@ class Siec:
     wireguard: str | None = "danaco-vrack"
     monitoring_json: Path | None = Path("/run/danaco-siec/stan.json")
     nazwy_peerow: dict[str, str] = field(default_factory=lambda: dict(NAZWY_PEEROW_DOMYSLNE))
+
+
+@dataclass(frozen=True)
+class KonfiguracjaGit:
+    """Repozytorium konfiguracji serwera, które program pokazuje i zmienia (`katalog`; brak = `/<serwer>/danaco-config`), oraz autor jego zatwierdzeń."""
+
+    katalog: Path | None = None
+    autor_nazwa: str = AUTOR_GIT_NAZWA_DOMYSLNA
+    autor_email: str = AUTOR_GIT_EMAIL_DOMYSLNY
 
 
 @dataclass(frozen=True)
@@ -296,23 +309,20 @@ class Mowa:
 
 @dataclass(frozen=True)
 class Asystent:
-    """Asystent AI: Code CLI (`claude`: przypięcie `claude-produkcja`, w przedsionku `claude-przedsionek`) uruchamiany przez usługę na koncie `uzytkownik` (na razie `admin`: pełne `sudo`
-    i SSH jak u właściciela; ścieżki domowe, klucze i `sudo` pochodzą z tego konta), z własną konfiguracją w `dane/asystent` i serwerem MCP
-    katalogu programów Danaco (`mcp_programy`, null = bez katalogu).
+    """Asystent AI: Code CLI uruchamiany przez usługę według miejsca `miejsce` z danaco-config — program (przypięcie wersji), argumenty
+    (model, wysiłek, narzędzia, MCP, limit kroków), zmienne i właściwości jednostki (konto, polityka, limit czasu) podaje polecenie
+    `code_cli polecenie <miejsce>`. Konto miejsca musi być równe `uzytkownik` (na razie `admin`: pełne `sudo` i SSH jak u właściciela;
+    ścieżki domowe, klucze i `sudo` pochodzą z tego konta). Katalog konfiguracji Claude Code (sesje rozmów) leży w `dane/asystent`.
 
     `tokeny` to katalog plików z tokenami kont Claude właściciela (po jednym na plik); usługa czyta tylko ich nazwy,
     a token przekazuje procesowi asystenta przez wejście, nie przez argumenty ani zmienne środowiska."""
 
     wlaczony: bool = False
     uzytkownik: str = "admin"
-    claude: Path = Path("/danaco-nexus/danaco-services/code-cli/bin/claude-produkcja")
-    mcp_programy: Path | None = MCP_PROGRAMY_DOMYSLNY
+    code_cli: Path = CODE_CLI_DOMYSLNY
+    miejsce: str = MIEJSCE_ASYSTENTA_DOMYSLNE
     tokeny: Path = TOKENY_ASYSTENTA_DOMYSLNE
     katalog_roboczy: Path = Path("/run/danaco-diagnostic/asystent")
-    model: str = "claude-opus-5-5"
-    wysilek: str = "medium"
-    limit_czasu_s: int = 900
-    maks_krokow: int = 40
     program: tuple[str, ...] = ("/usr/local/sbin/danaco-diagnostic",)
     mowa: Mowa = field(default_factory=Mowa)
 
@@ -421,6 +431,12 @@ class Ustawienia:
         """Uruchomienia Claude, wynik przeszukania kodu i blokada zapisu konfiguracji leżą poza `app/`, które instalator podmienia przy wydaniu."""
         return self.wyjscie / "data" / "danaco-config"
 
+    konfiguracja_git: KonfiguracjaGit = field(default_factory=KonfiguracjaGit)
+
+    @property
+    def repozytorium_konfiguracji(self) -> Path:
+        return self.konfiguracja_git.katalog or Path("/") / self.serwer / "danaco-config"
+
     @property
     def katalog_odwiedzin(self) -> Path:
         """Baza odwiedzin i pliki lokalizacji leżą poza `app/`, które instalator podmienia przy każdym wydaniu."""
@@ -437,7 +453,7 @@ class Ustawienia:
 
     @property
     def katalog_danych_asystenta(self) -> Path:
-        """Konfiguracja asystenta (`zarzadzane/` montowane na `/etc/claude-code` w jego jednostce, `konfiguracja/` Claude Code) leży poza `app/`."""
+        """Dane asystenta (`konfiguracja/` Claude Code, instrukcja, ustawienia okna, rozmowy) leżą poza `app/`."""
         return self.wyjscie / "data" / "asystent"
 
     @property
@@ -637,6 +653,23 @@ def _zapomniane(dane: Any) -> Zapomniane:
         cpu_maks_proc=_liczba(dane, "cpu_maks_proc", domyslne.cpu_maks_proc, 0, 100),
         wzorce=_wzorce(dane),
     )
+
+
+def _konfiguracja_git(dane: Any) -> KonfiguracjaGit:
+    if dane is None:
+        return KonfiguracjaGit()
+    if not isinstance(dane, dict):
+        raise _blad("konfiguracja_git", "musi być obiektem")
+    nieznane = set(dane) - KONFIGURACJA_GIT_POLA
+    if nieznane:
+        raise _blad("konfiguracja_git", f"zawiera nieznane pola: {', '.join(sorted(nieznane))}")
+    email = _tekst(dane, "autor_email", AUTOR_GIT_EMAIL_DOMYSLNY)
+    if not EMAIL.match(email):
+        raise _blad("konfiguracja_git.autor_email", "musi być adresem e-mail")
+    nazwa = _tekst(dane, "autor_nazwa", AUTOR_GIT_NAZWA_DOMYSLNA)
+    if len(nazwa) > 100 or any(znak in nazwa for znak in "<>\n\r\x00"):
+        raise _blad("konfiguracja_git.autor_nazwa", "musi być krótką nazwą bez znaków <, > i nowego wiersza")
+    return KonfiguracjaGit(katalog=_sciezka_lub_nic(dane, "katalog", None), autor_nazwa=nazwa, autor_email=email)
 
 
 def _progi(dane: Any) -> dict[str, tuple[float, float]]:
@@ -978,24 +1011,17 @@ def _asystent(dane: Any) -> Asystent:
     uzytkownik = _tekst(dane, "uzytkownik", domyslny.uzytkownik)
     if not WZOR_UZYTKOWNIKA.match(uzytkownik) or uzytkownik == "root":
         raise _blad("asystent.uzytkownik", "musi być nazwą konta, na którym działa asystent (nie root)")
-    model = _tekst(dane, "model", domyslny.model)
-    if not WZOR_MODELU.match(model):
-        raise _blad("asystent.model", "musi być nazwą modelu Claude")
-    wysilek = _tekst(dane, "wysilek", domyslny.wysilek)
-    if wysilek not in WYSILKI_ASYSTENTA:
-        raise _blad("asystent.wysilek", f"musi być jedną z wartości: {', '.join(WYSILKI_ASYSTENTA)}")
+    miejsce = _tekst(dane, "miejsce", domyslny.miejsce)
+    if not WZOR_MIEJSCA_CODE_CLI.match(miejsce):
+        raise _blad("asystent.miejsce", "musi być nazwą miejsca Code CLI w postaci projekt/miejsce")
     program = _lista_tekstow(dane, "program", domyslny.program)
     return Asystent(
         wlaczony=dane.get("wlaczony", domyslny.wlaczony),
         uzytkownik=uzytkownik,
-        claude=_sciezka(dane, "claude", domyslny.claude),
-        mcp_programy=_sciezka(dane, "mcp_programy", domyslny.mcp_programy) if dane.get("mcp_programy", "") is not None else None,
+        code_cli=_sciezka(dane, "code_cli", domyslny.code_cli),
+        miejsce=miejsce,
         tokeny=_sciezka(dane, "tokeny", domyslny.tokeny),
         katalog_roboczy=_sciezka(dane, "katalog_roboczy", domyslny.katalog_roboczy),
-        model=model,
-        wysilek=wysilek,
-        limit_czasu_s=int(_liczba(dane, "limit_czasu_s", domyslny.limit_czasu_s, 30, 1800)),
-        maks_krokow=int(_liczba(dane, "maks_krokow", domyslny.maks_krokow, 1, 60)),
         program=program,
         mowa=_mowa(dane.get("mowa")),
     )
@@ -1111,6 +1137,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         odwiedziny=_odwiedziny(dane.get("odwiedziny")),
         asystent=_asystent(dane.get("asystent")),
         danaco_config=_danaco_config(dane.get("danaco_config")),
+        konfiguracja_git=_konfiguracja_git(dane.get("konfiguracja_git")),
     )
 
 

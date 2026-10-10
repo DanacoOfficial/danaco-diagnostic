@@ -601,6 +601,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `srodowiska_kod` | kod pośrednika maszyn wirtualnych (`null` tam, gdzie nie ma stref) |
 | `kosz`, `sesje` | katalogi kosza i sesji Claude |
 | `konfiguracje_claude` | wzorce glob katalogów konfiguracji Claude Code poza domami kont (profile Code CLI aplikacji); domyślnie `<katalog serwera>/danaco-projects/*/*/*[/*]/dane/claude-profil[/konta/*]` |
+| `konfiguracja_git` | repozytorium konfiguracji pokazywane i zmieniane ze strony: `katalog` (domyślnie `/<serwer>/danaco-config`), `autor_nazwa` (domyślnie „Danaco Admin”) i `autor_email` (domyślnie adres właściciela) — autor każdego zatwierdzenia zrobionego ze strony |
 | `siec` | `publiczny`, `vrack`, `wireguard` (nazwy interfejsów), `monitoring_json`, `nazwy_peerow` (adres → nazwa) |
 | `uslugi_restart` | wzorce `fnmatch` usług własnych (np. `danaco-*.service`): pokazywane na liście także wtedy, gdy są zatrzymane |
 | `uslugi_chronione`, `uslugi_bez_zatrzymania` | wzorce `fnmatch` ochrony usług. `uslugi_chronione`: nie wolno ich zatrzymać, wyłączyć ani uruchomić ponownie (SSH, systemd, dbus, sieć, Docker; też zakończenia ich procesów). `uslugi_bez_zatrzymania`: wolno uruchomić ponownie (z ostrzeżeniem), nie wolno zatrzymać ani wyłączyć (Caddy, diagnostyka, cron, DNS, zapora, fail2ban, konsola awaryjna, Veeam). Wartości domyślne z kodu są minimum, ustawienia mogą listy tylko rozszerzać |
@@ -610,7 +611,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `zapomniane` | `wiek_min_h`, `cpu_maks_proc`, `wzorce` (wyrażenia regularne) procesów prób |
 | `progi` | pary [ostrzeżenie, krytyczny] dla alarmów (`dysk_proc`, `inody_proc`, `pamiec_dostepna_proc`, `swap_proc`, `psi_*`, `obciazenie_na_watek`, `wymiana_strony_na_s`, `sasiad_brak_s`, `wg_uzgodnienie_s`) |
 | `co_ile_s` | `probka`, `strona`, `sasiedzi`, `kosz` |
-| `asystent` | asystent AI (domyślnie wyłączony; tylko serwer naprawczy): `wlaczony`, `uzytkownik` (konto, na którym działa asystent; domyślnie `admin`, `root` jest odrzucane; ścieżki domowe, klucze, `sudo` i SSH pochodzą z tego konta), `claude` (przypięcie Code CLI, domyślnie `claude-produkcja`, w przedsionku `claude-przedsionek`), `mcp_programy` (serwer MCP katalogu programów Danaco; `null` = bez katalogu), `tokeny` (katalog plików z tokenami kont Claude właściciela, po jednym na plik; usługa czyta tylko ich nazwy i treść wybranego), `katalog_roboczy` (`/run/danaco-diagnostic/asystent`), `model` (`claude-opus-5-5`), `wysilek` (`medium`), `limit_czasu_s` (900), `maks_krokow` (40), `program` (nakładka uruchamiana na koncie asystenta), `mowa` (`wlaczona`, `uzytkownik` konto lokalnych programów mowy bez uprawnień administratora, `google_klucz` plik klucza API Google Cloud z Nexusa, `glos_domyslny`, `ffmpeg`, `python_rozpoznawania`, `model_rozpoznawania`, `piper`, `glos`, `ukryte`, `limit_czasu_s` 90) |
+| `asystent` | asystent AI (domyślnie wyłączony; tylko serwer naprawczy): `wlaczony`, `uzytkownik` (konto, na którym działa asystent; domyślnie `admin`, `root` jest odrzucane; ścieżki domowe, klucze, `sudo` i SSH pochodzą z tego konta), `code_cli` (polecenie miejsc Code CLI, domyślnie `/usr/local/sbin/danaco-code-cli`), `miejsce` (miejsce Code CLI asystenta, domyślnie `diagnostic/asystent`; program, model, wysiłek, limit kroków, MCP, zmienne, konto i limit czasu jednostki pochodzą z niego), `tokeny` (katalog plików z tokenami kont Claude właściciela, po jednym na plik; usługa czyta tylko ich nazwy i treść wybranego), `katalog_roboczy` (`/run/danaco-diagnostic/asystent`), `program` (nakładka uruchamiana na koncie asystenta), `mowa` (`wlaczona`, `uzytkownik` konto lokalnych programów mowy bez uprawnień administratora, `google_klucz` plik klucza API Google Cloud z Nexusa, `glos_domyslny`, `ffmpeg`, `python_rozpoznawania`, `model_rozpoznawania`, `piper`, `glos`, `ukryte`, `limit_czasu_s` 90) |
 | `odwiedziny` | statystyki odwiedzin (domyślnie wyłączone): `wlaczone`, `katalog_danych` (domyślnie `<wyjscie>/data/odwiedziny`), `katalogi_dziennikow` (`/<serwer>/danaco-services/logs`), `konfiguracje_caddy` (`/etc/caddy/Caddyfile`), hierarchia domen: `witryny` (wzorce hostów grupy „witryny”: www.danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl), `aliasy` (obiekt alias → host docelowy: przekierowania `www` i dawne domeny), `uslugi` (obiekt host → domena nadrzędna dla usług, których domeny nie widać w nazwie, np. nexus.mail.pl), `techniczne` (wzorce: autoconfig, autodiscover, mta-sts, api, mcp, diagnostyka), `zaparkowane`, `testowe` (wzorce adresów) i `etapy_testowe` (nazwy etapów dzienników) dla grupy „testowe”; host spoza tych list to usługa, `zmiany_zrodla` (lista obiektów `witryna`, `od`, `opis`: zmiany sposobu zbierania danych, np. Cloudflare przed e-kancelaria.app od 2026-10-07, pokazywane jako uwaga przy porównaniu okresów przez tę datę; wartości domyślne są w kodzie, a pliki startowe serwerów tych pól nie powtarzają, bo starsza wersja programu odrzuca nieznane pola), `przerwa_wizyty_min` (30), `retencja_dni` (90), `co_ile_s` (120), `geolokalizacja` (true), `search_console` (`klucz`, `wlasciwosci`, `uzupelnienie_dni` 486, `opoznienie_dni` 3; tylko serwer naprawczy), `adresy_wewnetrzne` (sieci i adresy ruchu własnego: domyślnie tunel 10.77.0.0/24 oraz publiczne IPv4 i IPv6 serwerów Danaco; zakresy prywatne i pętli zwrotnej są rozpoznawane zawsze), `pomijaj_adresy_logowania` (domyślnie true: adresy, z których właściciel zalogował się do diagnostyki w ostatnich 30 dniach, to ruch własny) |
 | `danaco_config` | zakładka Danaco Config (rozdział „Danaco Config”): `korzen` (repozytorium `danaco-config`, domyślnie `/<serwer>/danaco-config`), `magazyn` (magazyn Code CLI, `/<serwer>/danaco-services/code-cli`), `program` (`/usr/local/sbin/danaco-code-cli`), `katalogi_kodu` (katalogi z projektami do przeszukania, domyślnie `/<serwer>/danaco-projects`), `przechwytywanie` (wątek wychwytywania uruchomień Claude, domyślnie `true`), `co_ile_skanu_kodu_s` (6 h; 600 s – 7 dni), `retencja_dni` (dziennik uruchomień, 30; 1–365), `poziom_alarmow` (`krytyczny`, `ostrzezenie` — domyślnie, `informacja`, `wylaczone`: poziom alarmów zgodności i kodu; alarmy wersji Code CLI zostają krytyczne), `znaczniki_prob` (przedrostki katalogów konfiguracji prób `danaco-code-cli`), `publikacja` (`wlaczona` — domyślnie `false`, `zdalne` `origin`, `galaz` `main`, `gh_config_dir` — katalog konfiguracji `gh` z poświadczeniami do `git push`/`git pull`) |
 
@@ -690,7 +691,7 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `POST /api/asystent/plik?nazwa=…&rozmowa=…` | (sesja) treść = bajty pliku (obraz do 5 MB albo tekst UTF-8 do 1 MB; typ po rozszerzeniu i zawartości) → `nazwa` zapisanego pliku, `rodzaj`, `rozmiar`, `rozmowa`; 415 `zalacznik-niedozwolony`, 413 `zalacznik-za-duzy`, 429 `zalacznik-limit` |
 | `GET /api/asystent/glosy` | (sesja, nie przedłuża jej) `dostepna`, `glosy[]` (`id`, `nazwa`: Google `google:pl-PL-Chirp3-HD-…`, zapasowo `lokalny:…`), `glos_domyslny` |
 | `POST /api/asystent/mowa` | (sesja) `{"tekst", "glos"?, "tempo"?}` (tempo 0,5–2,0; bez tempa obowiązuje tempo z ustawień właściciela) → dźwięk (`audio/mpeg` z Google albo `audio/wav` z Piper, tempo przez `--length_scale`); 502 `mowa-blad` |
-| `GET /api/asystent/ustawienia` | (sesja, nie przedłuża jej) `ustawienia` (`pamietaj_rozmowy`, `retencja_dni`, `maks_rozmow`, `pamiec_modelu_dni`, `glos`, `tempo`, `czytaj_odpowiedzi`, `wypelniacz`, `koniec_po_ciszy_min`, `pasek_na_wierzchu_automatycznie`), `domyslne`, `zakresy`, `model` (`model`, `wysilek`, `limit_czasu_s`, `maks_krokow`, `konto`; tylko do odczytu) |
+| `GET /api/asystent/ustawienia` | (sesja, nie przedłuża jej) `ustawienia` (`pamietaj_rozmowy`, `retencja_dni`, `maks_rozmow`, `pamiec_modelu_dni`, `glos`, `tempo`, `czytaj_odpowiedzi`, `wypelniacz`, `koniec_po_ciszy_min`, `pasek_na_wierzchu_automatycznie`), `domyslne`, `zakresy`, `model` (`miejsce`, `model`, `wysilek`, `limit_czasu_s`, `maks_krokow`, `konto` z miejsca Code CLI; gdy miejsce jest niedostępne: `miejsce`, `konto` i `blad` z przyczyną; tylko do odczytu) |
 | `POST /api/asystent/ustawienia` | (sesja z aktywnością, źródło strony) `{"ustawienia": {pole: wartość, …}}` — całość albo część; każde pole sprawdzane co do typu i zakresu → `ustawienia`, `zmienione[]`; 400 `zle-zadanie` z opisem pola; zmiana w dzienniku akcji (`asystent-ustawienia`) |
 | `GET /api/asystent/rozmowy` | (sesja, nie przedłuża jej) `rozmowy[]` od najnowszej: `id`, `zmieniona` (sekundy epoki), `pierwsze_pytanie` (do 140 znaków), `wiadomosci`, `aktywna` |
 | `POST /api/asystent/rozmowy/usun` | (sesja z aktywnością, źródło strony) `{"id"}` albo `{"wszystkie": true}` — historia, sesja Code CLI i załączniki → `usuniete`; 404 `rozmowa-nieznana`, 409 `rozmowa-trwa` (asystent właśnie odpowiada); wpis w dzienniku akcji (`asystent-rozmowa-usun`, `asystent-rozmowy-usun`) |
@@ -1286,6 +1287,41 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 `niepewni`, `roboty`, `proby` (roboty bez odsłony), `wszyscy`. Dane drugiego serwera przychodzą przez SSH poleceniem `sudo danaco-diagnostic odwiedziny <zestawienie> -`
 (parametry jako JSON w pierwszym wierszu standardowego wejścia, nie w argumentach; bez nowego portu); gdy nie odpowie, odpowiedź zawiera `serwery_bez_danych`.
 
+### Repozytorium konfiguracji (`/<serwer>/danaco-config`)
+Podgląd całych plików z różnicami gita, historia, edycja z zatwierdzeniem, cofnięcie i wdrożenie dla repozytorium konfiguracji, które każdy serwer ma
+w `/<serwer>/danaco-config` (jedno repozytorium z katalogami `danaco-serwer-config`, `danaco-claude-code-config`, `danaco-code-cli-config`). Interfejs strony nie
+ma jeszcze zakładki (powstanie jako komponent na tym API); moduły: `git_repozytorium.py` (wspólne operacje git), `repozytorium_konfiguracji.py` (operacje),
+`kontrola_skladni.py`, `wdrozenie_konfiguracji.py`. Operacje działają jako root na wskazanym serwerze (`danaco-diagnostic pliki konfig-<operacja> -`), każdy serwer ma
+własne repozytorium. Wszystkie żądania: `POST`, JSON, wymagają sesji, pole `serwer`; ścieżki plików są względne wobec katalogu repozytorium
+(np. `danaco-serwer-config/rules/serwer.md`). `secrets/`, `.git/` i pliki ignorowane przez git są niedostępne; ścieżki przez dowiązania symboliczne są odrzucane.
+
+| Trasa | Pola | Wynik |
+|---|---|---|
+| `/api/konfiguracja/stan` | | `galaz`, `glowa`, `zmiany` (niezatwierdzone, do 2000: `sciezka`, `rodzaj`, `w_indeksie`; `liczba_zmian`, `zmiany_obcieto`), `czysto`, `operacja_w_toku`, `przed_origin`, `za_origin`, `autor`, `katalogi` (z narzędziami wdrożenia i testów) |
+| `/api/konfiguracja/pliki` | `rewizja` (skrót, nazwa albo `robocza`), `prefiks` | `pliki` (do 20 000), `obcieto` |
+| `/api/konfiguracja/plik` | `sciezka`, `rewizja` (domyślnie `robocza`) | `tresc`, `rozmiar`, `zmieniono_ns` (dla `robocza`), `niezatwierdzony`, `rodzaj_kontroli`, `miejsca` (gdzie plik działa na serwerze według `deploy/manifest.tsv`: `dowiazanie` albo `kopia`), `ryzyka`, `katalog`, `wdrozenie`, `testy` (nazwy) |
+| `/api/konfiguracja/historia` | `sciezka` (brak = całe repozytorium), `limit` (1–200, domyślnie 50), `pomin` | `wpisy` od najnowszej (`rewizja`, `rodzice`, `autor`, `email`, `czas`, `temat`, `sciezka` w tej rewizji, `zmiana`, `poprzednia_sciezka`, `przed_polaczeniem`), `wiecej`; śledzi zmianę nazwy i doklejanie historii sprzed scalenia poddrzewa |
+| `/api/konfiguracja/zmiana` | `rewizja` | wpis rewizji z pełnym `komunikat` i `pliki` (zmiana, `dodane`, `usuniete`) |
+| `/api/konfiguracja/roznica` | `sciezka`, `od` (domyślnie `HEAD`), `do` (domyślnie `robocza`), `od_sciezka`, `do_sciezka` (po zmianie nazwy), `kontekst` (brak = cały plik) | `rodzaj` (`zmieniony`, `bez-zmian`, `dodany`, `usuniety`, `binarny`), `dodane`, `usuniete`, `wiersze` (`t`: `=` bez zmiany, `+` dodany na zielono, `-` usunięty na czerwono, `~` ukryty przedział; `s` i `n` numery, `x` tekst), `bloki` (indeksy początków zmian), `od` i `do` (rewizja, ścieżka, `zmieniono_ns` roboczego) |
+| `/api/konfiguracja/sprawdz` | `sciezka`, `tresc` | podgląd zapisu bez zmian: `kontrola` (składnia), `miejsca`, `ryzyka`, `wymaga_potwierdzenia`, `roznica` względem pliku roboczego |
+| `/api/konfiguracja/zapisz` | `sciezka`, `tresc`, `komunikat`, `zmieniono_ns` (brak dla nowego pliku), `testy` (`true` albo lista nazw), `wdroz`, `potwierdzam`, `pomin_kontrole` | `status`: `zapisano` (`rewizja`, `galaz`, `kontrola`, `testy`, `wdrozenie`), `wymaga-potwierdzenia` (`ryzyka`), `testy-nieudane` (plik przywrócony) |
+| `/api/konfiguracja/cofnij` | `rewizja`, `komunikat`, `testy`, `wdroz`, `potwierdzam` (pełny skrót) | `status`: `cofnieto` (nowa `rewizja`, `cofnieta`, `pliki`), `wymaga-potwierdzenia`, `testy-nieudane` |
+| `/api/konfiguracja/wdroz` | `katalog`, `tryb` (`sprawdz` albo `wdroz`), `obszary` | wynik narzędzia katalogu: `ok`, `kod`, `wyjscie` (koniec, do 16 KiB), `czas_s`, `przekroczono_czas` |
+| `/api/konfiguracja/testy` | `katalog`, `nazwy` | `ok`, `uruchomienia` (każde z `kod` i `wyjscie`) |
+
+Zapis: kontrola składni (JSON, YAML, TOML, Python, bash, sh; błąd to `walidacja-nieudana` z numerem wiersza, `pomin_kontrole` wymaga `potwierdzam`), ocena
+ryzyka z wykazu wdrożenia katalogu (plik dowiązany na serwerze działa od razu; plik krytyczny — sudoers, sshd, fstab, Caddy, jednostki — przechodzi sprawdzenie
+programem narzędziowym; wzorce kluczy i tokenów w nowej treści) i potwierdzenie przez `potwierdzam` równe dokładnej ścieżce pliku, zapis względem deskryptora katalogu
+(kontrola wersji `zmieniono_ns`), opcjonalne testy katalogu, zatwierdzenie jednego pliku (inne zmiany zostają) z autorem z ustawienia `konfiguracja_git`, opcjonalne wdrożenie
+narzędziem katalogu (`danaco-config-wdroz --wdroz --obszar <plik>`, `deploy.sh`, `danaco-code-cli-wdroz --wdroz`). Niezaliczone testy albo błąd zatwierdzenia przywracają poprzednią
+treść pliku; nieudane wdrożenie zostawia zatwierdzenie (wynik jest w odpowiedzi, a cofnięcie to osobne wywołanie). Cofnięcie to `git revert` jako nowe zatwierdzenie z opisem
+„Cofnięta rewizja: <skrót>”; odmowa dla scaleń, pierwszej rewizji, rewizji spoza gałęzi, zmian w indeksie i niezatwierdzonych zmian w cofanych plikach, a konflikt
+(`konflikt-cofniecia`) niczego nie zostawia. Odmowy: `konfiguracja-niedostepna`, `rewizja-niepoprawna`, `rewizja-nieznana`, `operacja-git-w-toku`, `galaz-odlaczona`,
+`robocze-zmiany`, `cofniecie-niemozliwe`, `zmiana-w-trakcie` (druga zmiana w toku), `narzedzie-niedostepne`, `git-blad`, `dowiazanie` oraz kody eksploratora. Zapis, cofnięcie
+i wdrożenie trafiają do dziennika akcji jako `pliki-zapisz` z polami celu `rodzaj` (`zapis`, `cofniecie`, `wdrozenie`), `repozytorium`, `rewizja` i `wdrozenie`. Brama Caddy ogranicza
+treść żądań do 64 KB, więc zapis większego pliku wymaga wpisu `/api/konfiguracja/zapisz` obok `/api/pliki/zapisz` w `diagnostyka.caddy`. Git działa bez haków, monitora
+systemu plików, zewnętrznych programów różnic i konfiguracji użytkownika, a repozytorium z filtrami plików, sterownikami scalania lub programami różnic w konfiguracji jest odrzucane (`katalog-niebezpieczny`); zatwierdzenia są lokalne (wypchnięcie do GitHuba to osobny krok).
+
 ### Kody błędów
 `zle-haslo`, `haslo-nieustawione`, `haslo-zablokowane` (423), `bilet-niewazny` (410), `token-niewazny`, `potwierdzenie-niezgodne`, `cel-niedozwolony` (komunikat
 = powód), `cel-zmienil-sie`, `akcja-nieznana`, `serwer-nieznany`, `serwer-niedostepny`, `akcje-niedostepne`, `blad-wykonania`, `zle-zadanie`,
@@ -1295,7 +1331,7 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 `nazwa-zajeta`, `dodawanie-trwa`, `serwer-chroniony`, `zadanie-nieznane`; eksplorator: `sciezka-niepoprawna`, `nazwa-niepoprawna`, `nie-ma`,
 `nie-katalog`, `nie-plik`, `istnieje`, `plik-zmieniony`, `plik-binarny`, `za-duzy`, `brak-dostepu`, `sciezka-chroniona`,
 `usuwanie-nieudane`, `przerwane`, `blad-systemu`, `to-samo-miejsce`, `cel-w-zrodle`, `limit-wpisow`, `limit-czasu`; kosz: `poza-koszem`, `kosz-tylko-odczyt`, `sciezka-w-koszu`, `wpis-zniknal`,
-`brak-miejsca`, `kopiowanie-nieudane`; powiadomienia: `push-niedostepny` (503), `subskrypcja-niepoprawna`, `limit-subskrypcji`.
+`brak-miejsca`, `kopiowanie-nieudane`; repozytorium konfiguracji: `konfiguracja-niedostepna` (503), `rewizja-niepoprawna`, `rewizja-nieznana` (404), `operacja-git-w-toku`, `galaz-odlaczona`, `robocze-zmiany`, `cofniecie-niemozliwe`, `konflikt-cofniecia`, `przywrocenie-nieudane`, `narzedzie-niedostepne` (503), `git-blad`, `dowiazanie`, `zmiana-w-trakcie`; powiadomienia: `push-niedostepny` (503), `subskrypcja-niepoprawna`, `limit-subskrypcji`.
 
 ## Danaco Config (zaplecze zakładki)
 Zaplecze zakładki Danaco Config (temat Narzędzia): niezależny wykaz uruchomień Claude na obu serwerach, rejestr miejsc Code CLI jako dane,
@@ -1414,14 +1450,26 @@ Polecenia zmieniające i zapisy plików wykonane przez asystenta trafiają do dz
 sekretów. Token wybranego konta idzie do Claude Code potokiem (`CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR`) z drugiego wiersza wejścia procesu,
 a treść rozmowy z pierwszego — nie ma ich w argumentach, zmiennych środowiska, dzienniku systemd ani dzienniku usługi.
 
-**Code CLI według `danaco-code-cli-config`.** Program to przypięcie `claude-produkcja` (w przedsionku `claude-przedsionek`; usługa niczego nie pobiera).
-Ustawienia procesu (`--settings`) i zmienne pochodzą z profilu `app/asystent/konfiguracja-cli` (generator z `danaco-code-cli-config`, nakładka
-z uzasadnieniem każdego odstępstwa, walidacja `claude doctor`, lista kontrolna; sześć punktów oznaczonych BRAK to skutki pełnych uprawnień). Źródła
-ustawień ogranicza `--setting-sources ""`, MCP `--strict-mcp-config` z serwerem `danaco-programy` (katalog programów Danaco), konfiguracja i historia
-leżą w `data/asystent/konfiguracja` (`CLAUDE_CONFIG_DIR`). Własna polityka zarządzana (`app/asystent/zarzadzane/managed-settings.json`) jest podłączana
-w jednostce asystenta na `/etc/claude-code` (`BindReadOnlyPaths`), więc hooki, straż pakietów i instrukcja właściciela serwera nie obowiązują procesu
-asystenta, a prawdziwy katalog serwera zostaje bez zmian. Transkrypty Code CLI w `data/asystent/konfiguracja` (katalog 0700 konta asystenta) są przechowywane tyle dni, ile ustawia właściciel w oknie ustawień (pamięć modelu, domyślnie 30; usługa składa przy każdym pytaniu plik `--settings` z profilu i tej wartości `cleanupPeriodDays` w katalogu roboczym asystenta), bo CLI zapisuje wyniki poleceń bez zasłaniania; wznowienie rozmowy po ich usunięciu rozpoczyna nową sesję. Model i wysiłek to `claude-opus-5-5` i `medium` z ustawień usługi; po starcie usługa sprawdza je
-w zdarzeniu `init` (model, tryb uprawnień, liczba narzędzi).
+**Code CLI z miejsca `diagnostic/asystent`.** Program nie ma własnej konfiguracji Code CLI. Przy każdym pytaniu (i przy otwarciu zakładki modelu
+w oknie ustawień) usługa pobiera wiersz polecenia `danaco-code-cli polecenie <asystent.miejsce>` (JSON: program, argumenty, zmienne, właściwości
+jednostki; moduł `asystent_miejsce.py`), czyli konfigurację złożoną z profilu wzorcowego `asystent-aplikacji` i pliku miejsca w `/<serwer>/danaco-config`
+(`danaco-code-cli-config/danaco-diagnostic/asystent/miejsce.json`). Stamtąd są: program (przypięcie wersji z magazynu serwera), model, wysiłek,
+narzędzia, tryb uprawnień, limit kroków, `--setting-sources ""`, plik `--settings`, MCP `--strict-mcp-config` z serwerem `danaco-programy` i plikiem
+przydziału programów, zmienne środowiska oraz jednostka: konto (`User=`, musi być równe `asystent.uzytkownik`), własna polityka na `/etc/claude-code`
+(`BindReadOnlyPaths`, więc hooki, straż pakietów i instrukcja właściciela serwera nie obowiązują procesu asystenta, a prawdziwy katalog serwera
+zostaje bez zmian) i `RuntimeMaxSec` (limit odpowiedzi pilnowany przez usługę to ta wartość minus 30 s). Usługa dokłada tylko to, co zależy od rozmowy:
+`--system-prompt-file` z instrukcją z okna ustawień (miejsce ma `tresc.zrodlo: aplikacja`), `--session-id` albo `--resume`, katalog konfiguracji
+`data/asystent/konfiguracja` w miejsce pola `CLAUDE_CONFIG_DIR`, katalog roboczy, `TimeoutStopSec` oraz `MemoryMax` 4 G i `TasksMax` 1024, gdy
+miejsce ich nie ustawia. Gdy polecenia miejsca nie da się pobrać (miejsce niezłożone na serwerze, błąd polecenia, niepoprawny wynik, brak programu,
+niezgodne konto, argument instrukcji albo sesji w poleceniu miejsca), asystent nie startuje: rozmowa dostaje błąd `konfiguracja-asystenta` z przyczyną,
+a dziennik usługi wpis `asystent: konfiguracja Code CLI niedostępna`; nie ma powrotu do konfiguracji zapisanej w programie. Zmiana pliku miejsca
+i ponowne złożenie działają od następnego pytania, bez wydania. Transkrypty Code CLI w `data/asystent/konfiguracja` (katalog 0700 konta asystenta)
+są przechowywane tyle dni, ile ustawia właściciel w oknie ustawień (pamięć modelu, domyślnie 30), bo CLI zapisuje wyniki poleceń bez zasłaniania:
+gdy wartość okna jest równa `cleanupPeriodDays` z ustawień miejsca, proces dostaje plik miejsca bez zmian, a gdy różna, usługa zapisuje jego kopię
+z wartością właściciela w katalogu roboczym (`ustawienia-cli.json`); wznowienie rozmowy po usunięciu transkryptu rozpoczyna nową sesję. Sesje leżą
+w katalogu projektu z miejsca (`CLAUDE_CODE_PROJECT_DIR_NAME`, dziś `diagnostic-asystent`); katalog sprzed miejsca (`projects/asystent`) usługa
+przenosi pod tę nazwę raz, przy pierwszym pytaniu, żeby zapamiętane rozmowy dało się wznowić. Po starcie usługa sprawdza w zdarzeniu `init` model
+z polecenia miejsca i stan serwerów MCP.
 
 **Pamięć rozmowy.** Mapa rozmowa → sesja Code CLI i historia wiadomości (pytania, także głosowe, i odpowiedzi z wtrąceniami, krokami, propozycjami
 i błędem, już zamaskowane) leżą w `data/asystent/rozmowy.json` (root, 0600; zapis atomowy przez plik tymczasowy i zamianę nazwy po każdym pytaniu,

@@ -1,5 +1,0 @@
-{
-  "permissions": {"defaultMode": "bypassPermissions"},
-  "env": {"DISABLE_AUTOUPDATER": "1"},
-  "language": "polski"
-}

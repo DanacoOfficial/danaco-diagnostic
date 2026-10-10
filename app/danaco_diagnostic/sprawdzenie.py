@@ -8,6 +8,8 @@ import stat
 import time
 from pathlib import Path
 
+from .asystent_miejsce import BladMiejsca
+from .asystent_miejsce import wczytaj as wczytaj_polecenie_miejsca
 from .tokeny_kont import nazwy_kont
 from .kontekst import BladZrodla, Kontekst
 from .strona import MIEJSCE_NA_STAN, NAZWA_SZABLONU
@@ -145,7 +147,7 @@ def _haslo(ust: Ustawienia) -> list[tuple[str, str]]:
 
 
 def _asystent(ust: Ustawienia) -> list[tuple[str, str]]:
-    """Asystent AI: konto właściciela z SSH, program Claude Code, konta Claude, mowa Google i programy mowy lokalnej."""
+    """Asystent AI: konto właściciela z SSH, miejsce Code CLI, konta Claude, mowa Google i programy mowy lokalnej."""
     a = ust.asystent
     wyniki: list[tuple[str, str]] = []
     try:
@@ -155,8 +157,14 @@ def _asystent(ust: Ustawienia) -> list[tuple[str, str]]:
         wyniki.append(("OK", f"Konto asystenta ma konfigurację SSH ({konfiguracja_ssh}).") if konfiguracja_ssh.is_file() else ("UWAGA", f"Konto asystenta nie ma {konfiguracja_ssh}; polecenia na pozostałych serwerach przez SSH mogą nie działać."))
     except KeyError:
         wyniki.append(("BŁĄD", f"Brak konta asystenta {a.uzytkownik} (asystent uruchamia Claude Code na tym koncie)."))
-    for opis, plik, poziom in (("Program Claude Code", a.claude, "BŁĄD"), ("Nakładka asystenta", Path(a.program[0]), "BŁĄD")):
+    for opis, plik, poziom in (("Polecenie miejsc Code CLI", a.code_cli, "BŁĄD"), ("Nakładka asystenta", Path(a.program[0]), "BŁĄD")):
         wyniki.append(("OK", f"{opis}: {plik}.") if os.access(plik, os.X_OK) else (poziom, f"{opis} ({plik}) nie istnieje albo nie jest wykonywalny."))
+    try:
+        miejsce = wczytaj_polecenie_miejsca(a.code_cli, a.miejsce)
+        wyniki.append(("OK", f"Miejsce Code CLI {a.miejsce}: program {miejsce.program}, model {miejsce.model or 'domyślny'}, konto {miejsce.konto}.")
+                      if miejsce.konto == a.uzytkownik else ("BŁĄD", f"Miejsce Code CLI {a.miejsce} wskazuje konto {miejsce.konto}, a asystent.uzytkownik to {a.uzytkownik}."))
+    except BladMiejsca as blad:
+        wyniki.append(("BŁĄD", blad.komunikat))
     wyniki.append(("OK", "Jest polecenie systemd-run (jednostki asystenta).") if shutil.which("systemd-run") else ("BŁĄD", "Brak polecenia systemd-run, więc asystent nie uruchomi Claude Code."))
     konta = nazwy_kont(a.tokeny)
     wyniki.append(("OK", f"Konta Claude asystenta: {len(konta)}.") if konta else ("BŁĄD", f"Brak kont Claude w katalogu {a.tokeny} (plik z tokenem na konto)."))

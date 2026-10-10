@@ -127,7 +127,7 @@ function obsluzUstawienia(zadanie, wynik, sciezka, cialo, odpowiedz, l) {
   } else if (sciezka === "/api/asystent/ustawienia") {
     odpowiedz(zadanie, wynik, 200, {
       ok: true, ustawienia: l.ustawienia, domyslne: USTAWIENIA_DOMYSLNE, zakresy: Object.fromEntries(Object.entries(ZAKRESY).map(([k, [od, doo]]) => [k, { min: od, max: doo }])),
-      model: { model: "claude-opus-5-5", wysilek: "high", limit_czasu_s: 900, maks_krokow: 60, konto: "admin" },
+      model: { miejsce: "diagnostic/asystent", model: "claude-opus-5-5", wysilek: "high", limit_czasu_s: 900, maks_krokow: 60, konto: "admin" },
     });
   } else if (sciezka === "/api/asystent/rozmowy") {
     odpowiedz(zadanie, wynik, 200, { ok: true, rozmowy: listaRozmow(l) });

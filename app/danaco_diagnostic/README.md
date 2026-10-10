@@ -18,7 +18,8 @@ w `README.md` katalogu diagnostyki.
 | `ustawienia.py` | wczytanie i walidacja `ustawienia.json` z wartościami domyślnymi | admin | tak |
 | `asystent.py` | asystent AI: konta Claude, rozmowy, strumień zdarzeń, kontekst ekranu, propozycje napraw, mowa (rozpoznawanie i synteza) | admin | tak |
 | `asystent_rozmowy.py` | historia rozmów asystenta na serwerze (`data/asystent/rozmowy.json`, 0600): wczytanie odporne na uszkodzenia, zapis atomowy, retencja 30 dni | admin | tak |
-| `asystent_proces.py` | proces asystenta na koncie bez uprawnień administratora: Claude Code tylko do odczytu, token potokiem (polecenie `asystent`) | admin | tak |
+| `asystent_proces.py` | proces asystenta na koncie miejsca Code CLI: program, argumenty i zmienne od usługi, token potokiem (polecenie `asystent`) | admin | tak |
+| `asystent_miejsce.py` | wiersz polecenia asystenta z miejsca Code CLI (`danaco-code-cli polecenie diagnostic/asystent`): odczyt, walidacja, błąd czytelny dla użytkownika | admin | tak |
 | `terminal.py` | terminal w przeglądarce: PTY z powłoką admina (`systemd-run --pty` na tym serwerze, `ssh -tt` na innych), bufor wyjścia z wznawianiem, limity, nadzór sesji, bezczynności i rozłączenia | admin | tak |
 | `mowa_rozpoznawanie.py` | rozpoznawanie mowy w środowisku `python-mowa` (faster-whisper), parametry i nagranie ze standardowego wejścia | admin | tak |
 | `kontekst.py` | kontekst zbierania, uruchamianie poleceń bez powłoki, pomocnicze formatowanie (czas, rozmiary, liczby po polsku) | admin | tak |
@@ -80,6 +81,10 @@ w `README.md` katalogu diagnostyki.
 | `wiadomosci.py` | treść wiadomości e-mail w wyglądzie Danaco Group | admin | tak |
 | `dodawanie_serwerow.py` | dodawanie, usuwanie i wyłączanie serwerów ze strony | admin | tak |
 | `eksplorator.py` | operacje na plikach serwera (`danaco-diagnostic pliki …`): lista, tekst, zapis, katalog, nazwa, kosz, pobranie, wysłanie, szukanie | admin | tak |
+| `git_repozytorium.py` | wspólne operacje git na repozytorium w katalogu serwera (dla funkcji zapisujących pliki repozytoriów): otwarcie bez dowiązań, stan, historia pliku (ze zmianą nazwy i historią sprzed scalenia poddrzewa), treść w rewizji, różnica dwóch treści (`git diff --no-index`), zatwierdzenie jednego pliku, cofnięcie rewizji, odczyt i zapis pliku roboczego względem deskryptora katalogu, blokada między procesami | admin | tak |
+| `repozytorium_konfiguracji.py` | operacje `konfig-*` repozytorium `/<serwer>/danaco-config`: stan, pliki, plik, historia, zmiana, różnica, sprawdzenie, zapis z zatwierdzeniem, cofnięcie, wdrożenie i testy; ryzyko z wykazu wdrożenia katalogu | admin | tak |
+| `kontrola_skladni.py` | kontrola składni treści przed zapisem: JSON, YAML, TOML, Python, bash i sh (bez wykonywania treści) | admin | tak |
+| `wdrozenie_konfiguracji.py` | wdrożenie i testy katalogów repozytorium konfiguracji ich własnymi narzędziami (`deploy/`, `tests/`), z limitem czasu i obciętym wyjściem | admin | tak |
 | `uprawnienia.py` | uprawnienia plików i katalogów w eksploratorze: zasady drzew danych, otwieranie bez dowiązań, podgląd i zmiana (także rekurencyjna) właściciela, grupy, praw i ACL (`uprawnienia-odczyt`, `-podglad`, `-ustaw`) | admin | tak |
 | `wlasciwosci.py` | właściwości pliku i katalogu: dane z `lstat`, typ zawartości po początku pliku, system plików, rozmiar katalogu na żądanie z limitami, suma SHA-256 (`wlasciwosci-odczyt`, `-rozmiar`, `-suma`) oraz wykonawca łączący operacje przenoszenia, kopiowania i pakowania | admin | tak |
 | `historia_sciezki.py` | historia jednej ścieżki z dziennika akcji: zmiany zapisane przez stronę, wpisy „start” bez wyniku | admin | tak |

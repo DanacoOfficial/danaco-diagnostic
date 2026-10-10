@@ -21,6 +21,8 @@ Plik musi należeć do roota, mieć prawa bez zapisu dla grupy i innych (np. 064
 |---|---|---|---|
 | `README.md` | ten opis | instalator | tak |
 | `e-kancelaria.json` | wynik strażnika e-kancelaria.app (`ekancelaria-alarm-szybki.timer`, co minutę, tylko na danaco-server) | strażnik e-kancelarii | nie (nadpisywany co minutę) |
+| `danaco-config.json` | wynik strażnika zgodności konfiguracji obu serwerów (`danaco-config-zgodnosc.timer`, co 30 min, tylko na danaco-nexus) | `danaco-config-zgodnosc` | nie (nadpisywany co 30 min) |
+| `zajetosc-dysku.json` | raport zajętości dysków i pamięci podręcznych z progami (`danaco-zajetosc-raport.timer`, co 6 h, oba serwery) | `danaco-zajetosc raport` | nie (nadpisywany co 6 h) |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie. Plik strażnika, którego już nie ma, usuwa się ręcznie przez `rm` (kosz): dopóki

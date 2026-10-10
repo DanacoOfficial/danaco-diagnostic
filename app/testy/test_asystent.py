@@ -1,7 +1,6 @@
 """Asystent AI: maskowanie, zapytania, propozycje napraw, strumień Claude Code, konta, uruchamianie bez treści w argumentach i mowa."""
 
 import dataclasses
-import importlib.util
 import io
 import json
 import os
@@ -14,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import asystent, asystent_mowa, asystent_proces, asystent_rozmowy
+from danaco_diagnostic import asystent, asystent_miejsce, asystent_mowa, asystent_proces, asystent_rozmowy
 from danaco_diagnostic.asystent_mowa import MAKS_TEKSTU_MOWY, tekst_do_czytania
 from danaco_diagnostic.asystent import Asystent, Tlumacz, nazwy_kont, przygotuj_zapytanie, skrot_stanu, wyciagnij_propozycje, zamaskuj
 from danaco_diagnostic.dziennik import Dziennik
@@ -22,7 +21,7 @@ from danaco_diagnostic.mowa_google import BladGoogle
 from danaco_diagnostic.ustawienia import Sasiad
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import ustawienia_probne
+from .podstawa import polecenie_miejsca_probne, sesja_cli, ustawienia_probne, wznowienie, zapisz_atrape_code_cli
 
 TAJNE_PYTANIE = "pytanie-z-unikalna-trescia-8841"
 TOKEN_PROBNY_1 = "sk-ant-oat01-" + "A" * 70
@@ -157,6 +156,10 @@ class PodstawaAsystenta(unittest.TestCase):
         (self.tokeny / "konto-10").write_text(TOKEN_PROBNY_2 + "\n", encoding="utf-8")
         self.claude = self.katalog / "claude"
         self.claude.write_text("#!/bin/sh\n", encoding="utf-8")
+        self.claude.chmod(0o755)
+        self.katalog_miejsca = self.katalog / "miejsce"
+        self.atrapa_code_cli = self.katalog / "code-cli"
+        self.code_cli = zapisz_atrape_code_cli(self.atrapa_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude))
         self.piper = self.katalog / "piper"
         self.piper.write_text("#!/bin/sh\n", encoding="utf-8")
         self.python_mowy = self.katalog / "python-mowy"
@@ -183,7 +186,7 @@ class PodstawaAsystenta(unittest.TestCase):
         self.asystent = self.nowy_asystent()
 
     def ustawienia(self, **zmiany: Any):
-        asystent_dane = {"wlaczony": True, "claude": str(self.claude), "tokeny": str(self.tokeny), "katalog_roboczy": str(self.katalog / "asystent"), "mcp_programy": None, "program": ["/opt/program"],
+        asystent_dane = {"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny), "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"],
                          "mowa": {"piper": str(self.piper), "python_rozpoznawania": str(self.python_mowy), "glos": str(self.katalog / "glos.onnx"), "model_rozpoznawania": str(self.katalog / "model"),
                                   "ukryte": [str(self.katalog / "ukryte")], "google_klucz": str(self.katalog / "brak-klucza-google")}}
         asystent_dane.update({**zmiany, **({"mowa": {**asystent_dane["mowa"], **zmiany["mowa"]}} if "mowa" in zmiany else {})})
@@ -446,7 +449,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertIn("unikalnym ciągiem 7731", parametry["prompt"])
         self.assertIn("Serwer danaco-nexus", parametry["prompt"])
         self.assertNotIn(TOKEN_PROBNY_1, json.dumps(parametry))
-        self.assertFalse(parametry["wznow"])
+        self.assertFalse(wznowienie(parametry))
 
     def test_jednostka_asystenta_dziala_jak_terminal_na_koncie_wlasciciela(self) -> None:
         self.zdarzenia()
@@ -454,17 +457,29 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         pary = {polecenie[i + 1] for i, s in enumerate(polecenie) if s == "-p"}
         self.assertIn("User=admin", pary)
         self.assertIn(f"WorkingDirectory={self.katalog / 'asystent'}", pary)
-        zrodlo = self.u.katalog_danych_asystenta / "zarzadzane"
-        self.assertIn(f"BindReadOnlyPaths={zrodlo}:/etc/claude-code", pary)
-        self.assertEqual(json.loads((zrodlo / "managed-settings.json").read_text(encoding="utf-8"))["permissions"]["defaultMode"], "bypassPermissions")
-        self.assertFalse((zrodlo / "managed-settings.json").read_text(encoding="utf-8").count("hooks"))
+        self.assertIn(f"BindReadOnlyPaths={self.katalog_miejsca / 'polityka'}:/etc/claude-code", pary)
+        self.assertFalse((self.u.katalog_danych_asystenta / "zarzadzane").exists())
         for piaskownica in ("NoNewPrivileges", "ProtectSystem", "PrivateTmp", "CapabilityBoundingSet", "InaccessiblePaths", "ReadWritePaths", "SupplementaryGroups"):
             self.assertFalse([p for p in pary if p.startswith(piaskownica)], piaskownica)
         self.assertFalse([s for s in polecenie if s.startswith(("--uid", "--gid"))])
         self.assertIn(f"--unit=danaco-diagnostic-asystent-{self.u.port}", polecenie)
         self.assertIn("--setenv=LANG=pl_PL.UTF-8", polecenie)
-        self.assertTrue({"RuntimeMaxSec=930", "MemoryMax=4G", "TasksMax=1024"} <= pary)
+        self.assertTrue({"RuntimeMaxSec=930", "MemoryMax=4G", "TasksMax=1024", "TimeoutStopSec=10"} <= pary)
+        self.assertEqual(len([p for p in pary if p.startswith("RuntimeMaxSec=")]), 1)
         self.assertEqual(polecenie[-8:], ["/bin/bash", "-l", "-c", 'exec "$@"', "danaco-asystent", "/opt/program", "asystent", "-"])
+
+    def test_wlasciwosci_jednostki_miejsca_maja_pierwszenstwo_przed_domyslnymi_uslugi(self) -> None:
+        polecenie = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
+        polecenie["jednostka"] = ["User=admin", "MemoryMax=8G", "ProtectHome=read-only"]
+        zapisz_atrape_code_cli(self.atrapa_code_cli, polecenie)
+        self.zdarzenia()
+        polecenie_systemd = self.uruchamiacz.polecenia[0]
+        pary = [polecenie_systemd[i + 1] for i, s in enumerate(polecenie_systemd) if s == "-p"]
+        self.assertIn("MemoryMax=8G", pary)
+        self.assertNotIn("MemoryMax=4G", pary)
+        self.assertIn("ProtectHome=read-only", pary)
+        self.assertIn(f"RuntimeMaxSec={asystent.LIMIT_CZASU_DOMYSLNY_S + asystent.ZAPAS_ZATRZYMANIA_S}", pary)
+        self.assertEqual(pary[-2:], [f"WorkingDirectory={self.katalog / 'asystent'}", "TimeoutStopSec=10"])
 
     def test_pliki_robocze_instrukcja_stan_i_ustawienia(self) -> None:
         self.zdarzenia(glos=True)
@@ -476,23 +491,115 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertIn("restart-uslugi", (katalog / "instrukcja.txt").read_text(encoding="utf-8"))
         self.assertNotIn("Rozmowa głosowa", (katalog / "instrukcja.txt").read_text(encoding="utf-8"))
         parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
-        ustawienia = json.loads(Path(parametry["ustawienia"]).read_text(encoding="utf-8"))
-        self.assertEqual(ustawienia["permissions"]["defaultMode"], "bypassPermissions")
-        self.assertFalse(ustawienia["autoMemoryEnabled"])
-        self.assertEqual(parametry["konfiguracja"], str(self.u.katalog_danych_asystenta / "konfiguracja"))
-        self.assertIsNone(parametry["mcp"])
+        argumenty = parametry["argumenty"]
+        self.assertEqual(argumenty[argumenty.index("--settings") + 1], str(self.katalog_miejsca / "ustawienia.json"))
+        self.assertEqual(argumenty[argumenty.index("--system-prompt-file") + 1], str(katalog / "instrukcja.txt"))
+        self.assertEqual(argumenty[argumenty.index("--mcp-config") + 1], str(self.katalog_miejsca / "mcp.json"))
+        konfiguracja = str(self.u.katalog_danych_asystenta / "konfiguracja")
+        self.assertEqual((parametry["konfiguracja"], parametry["zmienne"]["CLAUDE_CONFIG_DIR"]), (konfiguracja, konfiguracja))
+        self.assertEqual(parametry["zmienne"]["CLAUDE_CODE_PROJECT_DIR_NAME"], "diagnostic-asystent")
         self.assertFalse((katalog / "mcp.json").exists())
+        self.assertFalse((katalog / asystent.PLIK_USTAWIEN_CLI).exists())
         self.assertEqual(oct((katalog / "stan.json").stat().st_mode & 0o777), "0o640")
 
-    def test_dane_asystenta_konfiguracja_zarzadzana_jest_odtwarzana_a_konfiguracja_claude_prywatna(self) -> None:
-        uklad = self.asystent.przygotuj_dane(self.u)
-        plik = uklad["zarzadzane"] / "managed-settings.json"
-        self.assertEqual(plik.read_text(encoding="utf-8"), (asystent.ZASOBY_ASYSTENTA / "zarzadzane" / "managed-settings.json").read_text(encoding="utf-8"))
-        self.assertEqual(oct(plik.stat().st_mode & 0o777), "0o644")
-        self.assertEqual(oct(uklad["konfiguracja"].stat().st_mode & 0o777), "0o700")
-        plik.write_text("{}", encoding="utf-8")
-        self.asystent.przygotuj_dane(self.u)
-        self.assertIn("bypassPermissions", plik.read_text(encoding="utf-8"))
+    def test_polecenie_procesu_to_polecenie_miejsca_z_instrukcja_i_sesja_programu(self) -> None:
+        self.zdarzenia()
+        miejsce = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
+        parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
+        argumenty = parametry["argumenty"]
+        self.assertEqual(parametry["program"], str(self.claude))
+        self.assertEqual(argumenty[:len(miejsce["argumenty"])], miejsce["argumenty"])
+        self.assertEqual(argumenty[len(miejsce["argumenty"]):-1], ["--system-prompt-file", str(self.katalog / "asystent" / "instrukcja.txt"), "--session-id"])
+        self.assertEqual(asystent_proces.polecenie_claude(parametry), [str(self.claude), *argumenty])
+        self.assertEqual({k: v for k, v in parametry["zmienne"].items() if k != "CLAUDE_CONFIG_DIR"},
+                         {k: v for k, v in miejsce["zmienne"].items() if k != "CLAUDE_CONFIG_DIR"})
+        self.assertEqual((self.atrapa_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "polecenie diagnostic/asystent\n")
+
+    def test_miejsce_z_ustawien_wskazuje_polecenie(self) -> None:
+        self.u = self.ustawienia(miejsce="diagnostic/asystent-proba")
+        self.zdarzenia()
+        self.assertEqual((self.atrapa_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "polecenie diagnostic/asystent-proba\n")
+
+    def test_pamiec_modelu_z_okna_ustawien_zmienia_kopie_ustawien_miejsca(self) -> None:
+        zapisz_atrape_code_cli(self.atrapa_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude, cleanup_dni=14))
+        self.zdarzenia()
+        parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
+        plik = Path(parametry["argumenty"][parametry["argumenty"].index("--settings") + 1])
+        self.assertEqual(plik, self.katalog / "asystent" / asystent.PLIK_USTAWIEN_CLI)
+        ustawienia = json.loads(plik.read_text(encoding="utf-8"))
+        self.assertEqual((ustawienia["cleanupPeriodDays"], ustawienia["model"], ustawienia["permissions"]["defaultMode"]), (30, "claude-opus-5-5", "bypassPermissions"))
+        self.assertEqual(json.loads((self.katalog_miejsca / "ustawienia.json").read_text(encoding="utf-8"))["cleanupPeriodDays"], 14)
+
+    def test_brak_zlozonego_miejsca_to_czytelny_blad_bez_uruchomienia(self) -> None:
+        zapisz_atrape_code_cli(self.atrapa_code_cli, None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej (danaco-code-cli zloz diagnostic/asystent)\n")
+        zdarzenia = self.zdarzenia()
+        self.assertEqual([z["typ"] for z in zdarzenia], ["start", "blad"])
+        self.assertEqual(zdarzenia[-1]["kod"], "konfiguracja-asystenta")
+        self.assertIn("miejsce diagnostic/asystent", zdarzenia[-1]["komunikat"])
+        self.assertIn("brak konfiguracji złożonej (danaco-code-cli zloz diagnostic/asystent)", zdarzenia[-1]["komunikat"])
+        self.assertNotIn("danaco-code-cli: diagnostic", zdarzenia[-1]["komunikat"])
+        self.assertEqual(self.uruchamiacz.polecenia, [])
+        self.assertIn("konfiguracja Code CLI niedostępna", "\n".join(t for _, t in self.wpisy))
+        self.assertEqual(self.asystent.historia(zdarzenia[0]["rozmowa"])[-1]["blad"], zdarzenia[-1]["komunikat"])
+
+    def test_niepoprawne_polecenie_miejsca_to_blad_bez_uruchomienia(self) -> None:
+        poprawne = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
+        przypadki = {
+            "instrukcja z repozytorium": {**poprawne, "argumenty": [*poprawne["argumenty"], "--system-prompt-file", "/x/instrukcja.txt"]},
+            "zmienne bez wartości": {**poprawne, "zmienne": {**poprawne["zmienne"], "DANACO_INNE": "<do uzupełnienia>"}},
+            "brak programu": {**poprawne, "program": str(self.katalog / "brak-claude")},
+            "brak konta": {**poprawne, "jednostka": ["RuntimeMaxSec=930"]},
+            "inne konto": {**poprawne, "jednostka": ["User=diagnostic", "RuntimeMaxSec=930"]},
+            "brak ustawień": {**poprawne, "argumenty": [a for a in poprawne["argumenty"] if a != "--settings" and not a.endswith("ustawienia.json")]},
+            "zła właściwość": {**poprawne, "jednostka": ["User=admin", "--uid=0"]},
+            "program względny": {**poprawne, "program": "claude"},
+        }
+        for opis, polecenie in przypadki.items():
+            with self.subTest(opis):
+                zapisz_atrape_code_cli(self.atrapa_code_cli, polecenie)
+                self.uruchamiacz.polecenia.clear()
+                zdarzenia = self.zdarzenia()
+                self.assertEqual((zdarzenia[-1]["typ"], zdarzenia[-1]["kod"]), ("blad", "konfiguracja-asystenta"))
+                self.assertEqual(self.uruchamiacz.polecenia, [])
+        (self.atrapa_code_cli / "wynik.json").write_text("nie json", encoding="utf-8")
+        self.assertIn("poprawnym JSON", self.zdarzenia()[-1]["komunikat"])
+
+    def test_brak_polecenia_code_cli(self) -> None:
+        with self.assertRaises(asystent_miejsce.BladMiejsca) as blad:
+            asystent_miejsce.wczytaj(self.katalog / "brak-code-cli", "diagnostic/asystent")
+        self.assertIn("nie ma polecenia", blad.exception.komunikat)
+        self.assertEqual(blad.exception.szczegol, f"brak polecenia {self.katalog / 'brak-code-cli'}")
+
+    def test_wartosci_z_polecenia_miejsca(self) -> None:
+        miejsce = asystent_miejsce.wczytaj(self.code_cli, "diagnostic/asystent")
+        self.assertEqual((miejsce.model, miejsce.wysilek, miejsce.maks_krokow, miejsce.konto, miejsce.limit_czasu_s, miejsce.nazwa_projektu),
+                         ("claude-opus-5-5", "medium", 40, "admin", 900, "diagnostic-asystent"))
+        self.assertEqual(miejsce.zmienne_uruchomienia(Path("/k"))["CLAUDE_CONFIG_DIR"], "/k")
+
+    def test_konfiguracja_claude_jest_prywatna_a_dawny_projekt_przechodzi_pod_nazwe_z_miejsca(self) -> None:
+        miejsce = asystent_miejsce.wczytaj(self.code_cli, "diagnostic/asystent")
+        dawny = self.u.katalog_danych_asystenta / "konfiguracja" / "projects" / "asystent"
+        dawny.mkdir(parents=True)
+        (dawny / "s.jsonl").write_text("{}", encoding="utf-8")
+        konfiguracja = self.asystent.przygotuj_dane(self.u, miejsce)
+        self.assertEqual(oct(konfiguracja.stat().st_mode & 0o777), "0o700")
+        self.assertFalse(dawny.exists())
+        self.assertTrue((konfiguracja / "projects" / "diagnostic-asystent" / "s.jsonl").is_file())
+        dawny.mkdir()
+        self.asystent.przygotuj_dane(self.u, miejsce)
+        self.assertTrue(dawny.is_dir())
+        self.assertTrue((konfiguracja / "projects" / "diagnostic-asystent" / "s.jsonl").is_file())
+
+    def test_dawny_projekt_za_dowiazaniem_nie_jest_przenoszony(self) -> None:
+        miejsce = asystent_miejsce.wczytaj(self.code_cli, "diagnostic/asystent")
+        poza = self.katalog / "poza"
+        (poza / "asystent").mkdir(parents=True)
+        konfiguracja = self.u.katalog_danych_asystenta / "konfiguracja"
+        konfiguracja.mkdir(parents=True)
+        (konfiguracja / "projects").symlink_to(poza)
+        self.asystent.przygotuj_dane(self.u, miejsce)
+        self.assertTrue((poza / "asystent").is_dir())
+        self.assertFalse((poza / "diagnostic-asystent").exists())
 
     def test_instrukcja_jest_plikiem_wlasciciela_czytanym_przy_kazdej_rozmowie(self) -> None:
         plik = self.u.katalog_danych_asystenta / "instrukcja.txt"
@@ -511,25 +618,21 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
 
     def test_konto_asystenta_wynika_z_ustawien_a_nie_jest_zaszyte(self) -> None:
         self.u = self.ustawienia(uzytkownik="asystent-konto")
+        zapisz_atrape_code_cli(self.atrapa_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude, konto="asystent-konto"))
         tresc = asystent.instrukcja(Path("/x/stan.json"), self.u)
         self.assertTrue("na koncie `asystent-konto`" in tresc)
         self.assertFalse("`admin`" in tresc)
-        zrodlo_modulow = "".join(p.read_text(encoding="utf-8") for p in (Path(asystent.__file__), Path(asystent_proces.__file__)))
+        zrodlo_modulow = "".join(p.read_text(encoding="utf-8") for p in (Path(asystent.__file__), Path(asystent_proces.__file__), Path(asystent_miejsce.__file__)))
         self.assertFalse('"admin"' in zrodlo_modulow or "/danaco-user/admin" in zrodlo_modulow)
         self.zdarzenia()
         self.assertIn("User=asystent-konto", self.uruchamiacz.polecenia[0])
 
-    def test_serwer_mcp_katalogu_programow_jest_podlaczany_gdy_skrypt_istnieje(self) -> None:
-        skrypt = self.katalog / "danaco-programy.py"
-        skrypt.write_text("#!/usr/bin/python3\n", encoding="utf-8")
-        self.u = self.ustawienia(mcp_programy=str(skrypt))
-        self.zdarzenia()
-        parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
-        mcp = json.loads(Path(parametry["mcp"]).read_text(encoding="utf-8"))
-        self.assertEqual(mcp, {"mcpServers": {"danaco-programy": {"type": "stdio", "command": "/usr/bin/python3", "args": [str(skrypt)]}}})
-        polecenie = asystent_proces.polecenie_claude(parametry)
-        self.assertEqual(polecenie[polecenie.index("--mcp-config") + 1], parametry["mcp"])
-        self.assertIn("--strict-mcp-config", polecenie)
+    def test_konto_miejsca_inne_niz_w_ustawieniach_to_blad(self) -> None:
+        self.u = self.ustawienia(uzytkownik="asystent-konto")
+        zdarzenia = self.zdarzenia()
+        self.assertEqual((zdarzenia[-1]["typ"], zdarzenia[-1]["kod"]), ("blad", "konfiguracja-asystenta"))
+        self.assertIn("koncie admin", zdarzenia[-1]["komunikat"])
+        self.assertEqual(self.uruchamiacz.polecenia, [])
 
     def test_plik_stanu_po_zasloniesciu_sekretow_jest_poprawnym_json(self) -> None:
         self.stan["serwery"]["danaco-nexus"]["konfiguracja"] = {"klucz": "AbCdEf0123456789AbCdEf0123456789AbCdEf01", "haslo_poczty": "tajne", "uzytkownik": "admin", "lista": ["token=abc123456", 7, None, True]}
@@ -562,9 +665,9 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.zdarzenia("drugie pytanie", rozmowa=rozmowa)
         pierwsze_parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
         drugie_parametry = json.loads(self.uruchamiacz.uzyte[1].stdin.getvalue().split(b"\n")[0])
-        self.assertFalse(pierwsze_parametry["wznow"])
-        self.assertTrue(drugie_parametry["wznow"])
-        self.assertEqual(pierwsze_parametry["sesja"], drugie_parametry["sesja"])
+        self.assertFalse(wznowienie(pierwsze_parametry))
+        self.assertTrue(wznowienie(drugie_parametry))
+        self.assertEqual(sesja_cli(pierwsze_parametry), sesja_cli(drugie_parametry))
         nowa = self.zdarzenia("trzecie", rozmowa="ffffffffffffffff")
         self.assertNotEqual(nowa[0]["rozmowa"], "ffffffffffffffff")
 
@@ -579,8 +682,8 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.zdarzenia("dalej", rozmowa=rozmowa)
         pierwsze = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
         drugie = json.loads(self.uruchamiacz.uzyte[1].stdin.getvalue().split(b"\n")[0])
-        self.assertEqual((pierwsze["wznow"], drugie["wznow"]), (False, True))
-        self.assertEqual(pierwsze["sesja"], drugie["sesja"])
+        self.assertEqual((wznowienie(pierwsze), wznowienie(drugie)), (False, True))
+        self.assertEqual(sesja_cli(pierwsze), sesja_cli(drugie))
 
     def test_brak_sesji_przy_wznowieniu_zaczyna_nowa(self) -> None:
         rozmowa = self.zdarzenia()[0]["rozmowa"]
@@ -658,7 +761,9 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertFalse(self.asystent.zatrzymaj())
 
     def test_limit_czasu_przerywa_odpowiedz(self) -> None:
-        self.u = dataclasses.replace(self.u, asystent=dataclasses.replace(self.u.asystent, limit_czasu_s=0))
+        polecenie = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
+        polecenie["jednostka"] = [w for w in polecenie["jednostka"] if not w.startswith("RuntimeMaxSec=")] + ["RuntimeMaxSec=30"]
+        zapisz_atrape_code_cli(self.atrapa_code_cli, polecenie)
         blokada = threading.Event()
         self.uruchamiacz.procesy = [ProcesProbny([wiersz(type="system", subtype="init", session_id="s")], blokuj=blokada)]
         with mock.patch.object(asystent, "PULS_S", 0.02):
@@ -804,7 +909,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
 
     def test_dostepnosc(self) -> None:
         self.assertEqual(self.asystent.dostepnosc(), (True, None))
-        for zmiana, fragment in ((dict(wlaczony=False), "nie jest włączony"), (dict(claude=str(self.katalog / "brak")), "Claude Code"), (dict(tokeny=str(self.katalog / "pusty")), "konta Claude")):
+        for zmiana, fragment in ((dict(wlaczony=False), "nie jest włączony"), (dict(code_cli=str(self.katalog / "brak")), "nie ma polecenia"), (dict(tokeny=str(self.katalog / "pusty")), "konta Claude")):
             self.u = self.ustawienia(**zmiana)
             dostepny, powod = self.asystent.dostepnosc()
             self.assertFalse(dostepny)
@@ -842,7 +947,7 @@ class TestPamieciRozmow(PodstawaAsystenta):
         self.assertEqual([(w["rola"], w["tekst"]) for w in historia], [("uzytkownik", TAJNE_PYTANIE), ("asystent", "Wszystko działa.")])
         self.assertEqual(self.zdarzenia("drugie pytanie", rozmowa=rozmowa)[0]["rozmowa"], rozmowa)
         pierwsze, drugie = (json.loads(p.stdin.getvalue().split(b"\n")[0]) for p in self.uruchamiacz.uzyte)
-        self.assertEqual((pierwsze["wznow"], drugie["wznow"], pierwsze["sesja"]), (False, True, drugie["sesja"]))
+        self.assertEqual((wznowienie(pierwsze), wznowienie(drugie), sesja_cli(pierwsze)), (False, True, sesja_cli(drugie)))
         self.assertEqual(len(po_restarcie.historia(rozmowa)), 4)
 
     def test_plik_tylko_dla_roota_bez_sekretow_i_bez_plikow_tymczasowych(self) -> None:
@@ -928,7 +1033,7 @@ class TestPamieciRozmow(PodstawaAsystenta):
     def test_blad_zapisu_trafia_do_dziennika_a_odpowiedz_dochodzi(self) -> None:
         self.plik().parent.parent.mkdir(parents=True, exist_ok=True)
         self.plik().parent.write_text("to nie katalog", encoding="utf-8")
-        with mock.patch.object(asystent, "instrukcja", lambda plik, u: "instrukcja"), mock.patch.object(Asystent, "przygotuj_dane", lambda self_, u: {"konfiguracja": self.katalog / "k"}):
+        with mock.patch.object(asystent, "instrukcja", lambda plik, u: "instrukcja"), mock.patch.object(Asystent, "przygotuj_dane", lambda self_, u, miejsce: self.katalog / "k"):
             zdarzenia = self.zdarzenia()
         self.assertEqual(zdarzenia[-1]["typ"], "koniec")
         self.assertIn("zrodlo=asystent-rozmowy", "\n".join(t for _, t in self.wpisy))
@@ -1147,93 +1252,36 @@ class TestMowy(PodstawaAsystenta):
 
 class TestProcesuAsystenta(unittest.TestCase):
     def parametry(self, katalog: Path, **zmiany: Any) -> dict[str, Any]:
-        dane = {"katalog_roboczy": str(katalog), "konfiguracja": str(katalog / "konfiguracja"), "claude": "/opt/claude", "model": "claude-opus-5-5", "wysilek": "medium", "maks_krokow": 12,
-                "instrukcja": str(katalog / "i.txt"), "ustawienia": str(katalog / "u.json"), "zmienne": str(katalog / "zmienne.txt"), "sesja": "11111111-2222-3333-4444-555555555555", "wznow": False, "prompt": TAJNE_PYTANIE}
+        dane = {"katalog_roboczy": str(katalog), "konfiguracja": str(katalog / "konfiguracja"), "program": "/opt/claude",
+                "argumenty": ["-p", "--model", "claude-opus-5-5", "--tools", "Read,Bash", "--session-id", "11111111-2222-3333-4444-555555555555"],
+                "zmienne": {"DISABLE_AUTOUPDATER": "1", "CLAUDE_CONFIG_DIR": str(katalog / "konfiguracja")}, "prompt": TAJNE_PYTANIE}
         dane.update(zmiany)
         return dane
 
-    def test_polecenie_daje_pelne_narzedzia_bez_trybu_odczytu_i_bez_tresci(self) -> None:
-        polecenie = asystent_proces.polecenie_claude(self.parametry(Path("/x")))
+    def test_polecenie_to_program_i_argumenty_od_uslugi_bez_tresci(self) -> None:
+        parametry = self.parametry(Path("/x"))
+        polecenie = asystent_proces.polecenie_claude(parametry)
+        self.assertEqual(polecenie, ["/opt/claude", *parametry["argumenty"]])
         self.assertNotIn(TAJNE_PYTANIE, " ".join(polecenie))
-        self.assertEqual(polecenie[polecenie.index("--tools") + 1], "Read,Edit,Write,Glob,Grep,Bash,WebSearch,ToolSearch")
-        self.assertEqual(polecenie[polecenie.index("--permission-mode") + 1], "bypassPermissions")
-        for flaga in ("--allowed-tools", "--disallowed-tools", "--resume"):
-            self.assertNotIn(flaga, polecenie)
-        self.assertFalse([s for s in polecenie if s.startswith("Bash(")])
-        self.assertEqual(polecenie[polecenie.index("--session-id") + 1], "11111111-2222-3333-4444-555555555555")
-        self.assertEqual((polecenie[polecenie.index("--model") + 1], polecenie[polecenie.index("--effort") + 1]), ("claude-opus-5-5", "medium"))
-        self.assertNotIn("--mcp-config", polecenie)
-        self.assertIn("--strict-mcp-config", polecenie)
-
-    def test_polecenie_zgodne_z_profilem_flagi_txt(self) -> None:
-        """Flagi uruchomienia są tymi z `app/asystent/konfiguracja-cli/flagi.txt` (profil z generatora danaco-code-cli-config)."""
-        szablon = (Path(asystent.__file__).resolve().parent.parent / "asystent" / "konfiguracja-cli" / "flagi.txt").read_text(encoding="utf-8").splitlines()
-        oczekiwane = {nazwa for wiersz in szablon if wiersz.startswith("-") for nazwa in [wiersz.split(" ", 1)[0]]}
-        polecenie = asystent_proces.polecenie_claude(self.parametry(Path("/x"), mcp="/x/mcp.json"))
-        uzyte = {s for s in polecenie[1:] if s.startswith("-")}
-        self.assertEqual(uzyte - {"--session-id"}, oczekiwane)
-        for wiersz in szablon:
-            if wiersz.startswith(("--permission-mode", "--system-prompt-snapshot", "--tools", "--permission-prompts")):
-                nazwa, _, wartosc = wiersz.partition(" ")
-                self.assertEqual(polecenie[polecenie.index(nazwa) + 1], wartosc.strip('"'), wiersz)
-
-    def test_wznowienie_i_wysilek(self) -> None:
-        polecenie = asystent_proces.polecenie_claude(self.parametry(Path("/x"), wznow=True, wysilek=""))
-        self.assertIn("--resume", polecenie)
-        self.assertNotIn("--session-id", polecenie)
-        self.assertNotIn("--effort", polecenie)
 
     def test_srodowisko_dziedziczy_logowanie_konta_bez_tokenu_i_zmiennych_claude_rodzica(self) -> None:
         bazowe = {"PATH": "/danaco-nexus/danaco-programs/bin:/usr/bin", "HOME": "/dom/admin", "TMPDIR": "/cache/tmp", "CLAUDE_CODE_SESSION_ID": "obca", "ANTHROPIC_API_KEY": "x",
                   "CLAUDE_CODE_OAUTH_TOKEN": "t", "LC_ALL": "C", "AI_AGENT": "a"}
-        srodowisko = asystent_proces.srodowisko_claude({"konfiguracja": Path("/c"), "dom": Path("/d")}, 7, {"DISABLE_AUTOUPDATER": "1"}, bazowe)
+        zmienne = {"DISABLE_AUTOUPDATER": "1", "CLAUDE_CONFIG_DIR": "/c", "CLAUDE_CODE_PROJECT_DIR_NAME": "diagnostic-asystent"}
+        srodowisko = asystent_proces.srodowisko_claude(7, zmienne, bazowe)
         self.assertEqual((srodowisko["HOME"], srodowisko["TMPDIR"], srodowisko["PATH"]), ("/dom/admin", "/cache/tmp", "/danaco-nexus/danaco-programs/bin:/usr/bin"))
         self.assertEqual(srodowisko["CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR"], "7")
-        self.assertEqual((srodowisko["CLAUDE_CONFIG_DIR"], srodowisko["CLAUDE_CODE_PROJECT_DIR_NAME"]), ("/c", "asystent"))
+        self.assertEqual((srodowisko["CLAUDE_CONFIG_DIR"], srodowisko["CLAUDE_CODE_PROJECT_DIR_NAME"]), ("/c", "diagnostic-asystent"))
         self.assertNotIn("CLAUDE_CODE_OAUTH_TOKEN", srodowisko)
         self.assertNotIn("CLAUDE_CODE_SESSION_ID", srodowisko)
         self.assertNotIn("LC_ALL", srodowisko)
         self.assertFalse([k for k in srodowisko if k.startswith(("ANTHROPIC", "AI_AGENT"))])
-        self.assertEqual(srodowisko["DISABLE_AUTOUPDATER"], "1")
-
-    def test_zmienne_profilu_z_pliku_pomijaja_miejsca_do_uzupelnienia(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            plik = Path(tmp) / "zmienne.txt"
-            plik.write_text("CLAUDE_CONFIG_DIR=<katalog>\nDISABLE_AUTOUPDATER=1\n\nMCP_TIMEOUT=60000\nbez-znaku-rownosci\n=pusta-nazwa\n", encoding="utf-8")
-            self.assertEqual(asystent_proces.zmienne_z_pliku(plik), {"DISABLE_AUTOUPDATER": "1", "MCP_TIMEOUT": "60000"})
-
-    def test_zmienne_i_ustawienia_profilu_asystenta_w_repozytorium(self) -> None:
-        katalog = Path(asystent.__file__).resolve().parent.parent / "asystent" / "konfiguracja-cli"
-        zmienne = asystent_proces.zmienne_z_pliku(katalog / "zmienne.txt")
-        for nazwa in ("DISABLE_AUTOUPDATER", "CLAUDE_CODE_DISABLE_AUTO_MEMORY", "CLAUDE_CODE_DISABLE_CLAUDE_MDS", "CLAUDE_CODE_STARTUP_FAILURE_RESULTS", "CLAUDE_CODE_DISABLE_WORKFLOWS"):
-            self.assertEqual(zmienne[nazwa], "1", nazwa)
-        self.assertEqual(zmienne["CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH"], "8000")
-        self.assertNotIn("CLAUDE_CODE_SUBPROCESS_ENV_SCRUB", zmienne)
-        ustawienia = json.loads((katalog / "ustawienia.json").read_text(encoding="utf-8"))
-        self.assertEqual((ustawienia["model"], ustawienia["permissions"]["defaultMode"]), ("claude-opus-5-5", "bypassPermissions"))
-        self.assertNotIn("sandbox", ustawienia)
-        self.assertNotIn("disableBypassPermissionsMode", ustawienia["permissions"])
-        self.assertEqual(ustawienia["allowedMcpServers"], [{"serverName": "danaco-programy"}])
-        self.assertFalse(ustawienia["autoMemoryEnabled"])
-        self.assertNotIn("hooks", ustawienia)
-
-    def test_ustawienia_sa_wynikiem_nalozenia_nakladki_na_baze_generatora(self) -> None:
-        katalog = Path(asystent.__file__).resolve().parent.parent / "asystent" / "konfiguracja-cli"
-        spec = importlib.util.spec_from_file_location("naloz_asystenta", katalog / "naloz.py")
-        modul = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(modul)
-        nakladka = json.loads((katalog / "nakladka.json").read_text(encoding="utf-8"))
-        baza = json.loads((katalog / "baza" / "asystent-kod.settings.json").read_text(encoding="utf-8"))
-        self.assertEqual(modul.nalozyc(baza, nakladka), json.loads((katalog / "ustawienia.json").read_text(encoding="utf-8")))
-        wiersze = modul.zmienne((katalog / "baza" / "asystent-kod.zmienne.txt").read_text(encoding="utf-8").splitlines(), nakladka)
-        self.assertEqual(wiersze, (katalog / "zmienne.txt").read_text(encoding="utf-8").splitlines())
-        self.assertTrue(nakladka["uzasadnienia"])
-        for klucz in list(nakladka["ustaw"]) + nakladka["usun"] + list(nakladka["zmienne_ustaw"]):
-            self.assertIn(klucz, nakladka["uzasadnienia"], f"odstępstwo „{klucz}” bez uzasadnienia")
+        self.assertEqual((srodowisko["DISABLE_AUTOUPDATER"], srodowisko["LANG"], srodowisko["NO_COLOR"]), ("1", "pl_PL.UTF-8", "1"))
 
     def test_asystent_nie_dziedziczy_konfiguracji_serwera_claude_code(self) -> None:
-        srodowisko = asystent_proces.srodowisko_claude({"konfiguracja": Path("/c"), "dom": Path("/d")}, 3, {}, {"DANACO_PRACA_STAN": "x", "CLAUDE_CONFIG_DIR": "/obce"})
+        srodowisko = asystent_proces.srodowisko_claude(3, {"CLAUDE_CONFIG_DIR": "/c"}, {"DANACO_PRACA_STAN": "x", "CLAUDE_CONFIG_DIR": "/obce", "CLAUDE_CODE_PROJECT_DIR_NAME": "obcy"})
         self.assertEqual(srodowisko["CLAUDE_CONFIG_DIR"], "/c")
+        self.assertNotIn("CLAUDE_CODE_PROJECT_DIR_NAME", srodowisko)
         self.assertNotIn("DANACO_KATALOG", srodowisko)
         self.assertNotIn("DANACO_SESJA_POMIN", srodowisko)
 
@@ -1258,12 +1306,13 @@ class TestProcesuAsystenta(unittest.TestCase):
                 odczytane["stdin"] = proces.stdin
                 return proces
 
-            (katalog / "zmienne.txt").write_text("DISABLE_AUTOUPDATER=1\nCLAUDE_CONFIG_DIR=<katalog>\n", encoding="utf-8")
             wyjscie = io.StringIO()
             kod = asystent_proces.uruchom(self.parametry(katalog), TOKEN_PROBNY_1, wyjscie, uruchamiacz)
+            self.assertTrue((katalog / "konfiguracja").is_dir())
         self.assertEqual(kod, 0)
         self.assertEqual(odczytane["srodowisko"]["DISABLE_AUTOUPDATER"], "1")
         self.assertEqual(odczytane["srodowisko"]["CLAUDE_CONFIG_DIR"], str(katalog / "konfiguracja"))
+        self.assertEqual(odczytane["polecenie"], ["/opt/claude", "-p", "--model", "claude-opus-5-5", "--tools", "Read,Bash", "--session-id", "11111111-2222-3333-4444-555555555555"])
         self.assertEqual(odczytane["token"], TOKEN_PROBNY_1)
         self.assertEqual(odczytane["stdin"].getvalue(), TAJNE_PYTANIE)
         self.assertNotIn(TOKEN_PROBNY_1, " ".join(odczytane["polecenie"]) + json.dumps(odczytane["srodowisko"]))
@@ -1276,14 +1325,14 @@ class TestProcesuAsystenta(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             def uruchamiacz(*_: Any, **__: Any) -> Any:
                 raise FileNotFoundError(2, "Nie ma takiego pliku")
-            (Path(tmp) / "zmienne.txt").write_text("DISABLE_AUTOUPDATER=1\n", encoding="utf-8")
             wyjscie = io.StringIO()
             kod = asystent_proces.uruchom(self.parametry(Path(tmp)), TOKEN_PROBNY_1, wyjscie, uruchamiacz)
         self.assertEqual(kod, asystent_proces.KOD_BLAD_PARAMETROW)
         self.assertEqual(json.loads(wyjscie.getvalue())["danaco"], "nie-uruchomiono")
 
     def test_parametry_z_wejscia(self) -> None:
-        for wejscie in (b"", b"nie json\ntoken\n", b"[1]\ntoken\n", b'{"claude": "x"}\ntoken\n', json.dumps(self.parametry(Path("/x"))).encode() + b"\n"):
+        for wejscie in (b"", b"nie json\ntoken\n", b"[1]\ntoken\n", b'{"program": "x"}\ntoken\n', json.dumps(self.parametry(Path("/x"))).encode() + b"\n",
+                        json.dumps(self.parametry(Path("/x"), argumenty="-p")).encode() + b"\ntoken\n", json.dumps(self.parametry(Path("/x"), zmienne=[])).encode() + b"\ntoken\n"):
             wyjscie = io.StringIO()
             self.assertEqual(asystent_proces.main(io.BytesIO(wejscie), wyjscie), asystent_proces.KOD_BLAD_PARAMETROW, wejscie[:20])
             self.assertEqual(json.loads(wyjscie.getvalue()), {"danaco": "parametry-niepoprawne"})
@@ -1297,21 +1346,21 @@ class TestUstawienDlaAsystenta(unittest.TestCase):
     def test_domyslnie_wylaczony(self) -> None:
         u = self.ustawienia()
         self.assertFalse(u.asystent.wlaczony)
-        self.assertEqual((u.asystent.uzytkownik, u.asystent.model, u.asystent.wysilek), ("admin", "claude-opus-5-5", "medium"))
-        self.assertEqual(str(u.asystent.claude), "/danaco-nexus/danaco-services/code-cli/bin/claude-produkcja")
-        self.assertEqual((u.asystent.limit_czasu_s, u.asystent.maks_krokow), (900, 40))
+        self.assertEqual((u.asystent.uzytkownik, u.asystent.miejsce, str(u.asystent.code_cli)), ("admin", "diagnostic/asystent", "/usr/local/sbin/danaco-code-cli"))
         self.assertEqual(u.asystent.mowa.uzytkownik, "danaco-nexus")
         self.assertTrue(u.asystent.mowa.wlaczona)
 
     def test_odrzuca_konto_roota_i_zle_wartosci(self) -> None:
         from danaco_diagnostic.ustawienia import BladUstawien
-        for dane in (dict(uzytkownik="root"), dict(uzytkownik="Zły Użytkownik"), dict(model="zły model"), dict(wysilek="ogromny"), dict(nieznane=1), dict(limit_czasu_s=1), dict(claude="względna"), dict(mowa={"x": 1}), dict(mowa={"uzytkownik": "root"}), dict(mowa={"glos_domyslny": 5}), dict(ukryte=[]), dict(wlaczony="tak")):
+        for dane in (dict(uzytkownik="root"), dict(uzytkownik="Zły Użytkownik"), dict(miejsce="asystent"), dict(miejsce="../x/y"), dict(nieznane=1), dict(model="claude-opus-5-5"),
+                     dict(wysilek="medium"), dict(claude="/opt/claude"), dict(code_cli="względna"), dict(mowa={"x": 1}), dict(mowa={"uzytkownik": "root"}),
+                     dict(mowa={"glos_domyslny": 5}), dict(ukryte=[]), dict(wlaczony="tak")):
             with self.assertRaises(BladUstawien, msg=str(dane)):
                 self.ustawienia(**dane)
 
     def test_wartosci_z_pliku(self) -> None:
-        u = self.ustawienia(wlaczony=True, model="claude-opus-5-5", wysilek="high", limit_czasu_s=120, maks_krokow=5, mowa={"limit_czasu_s": 30})
-        self.assertEqual((u.asystent.wlaczony, u.asystent.model, u.asystent.wysilek, u.asystent.limit_czasu_s, u.asystent.maks_krokow, u.asystent.mowa.limit_czasu_s), (True, "claude-opus-5-5", "high", 120, 5, 30))
+        u = self.ustawienia(wlaczony=True, miejsce="diagnostic/asystent-proba", code_cli="/opt/danaco-code-cli", mowa={"limit_czasu_s": 30})
+        self.assertEqual((u.asystent.wlaczony, u.asystent.miejsce, str(u.asystent.code_cli), u.asystent.mowa.limit_czasu_s), (True, "diagnostic/asystent-proba", "/opt/danaco-code-cli", 30))
 
 
 class TestSzablonuStrony(unittest.TestCase):
