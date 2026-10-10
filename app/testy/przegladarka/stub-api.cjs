@@ -822,10 +822,15 @@ function zaporaProbna() {
     ? { dostepny: false, powod: "Fail2ban nie jest zainstalowany na tym serwerze.", wiezienia: [] }
     : { dostepny: true, powod: null, pobrano: iso0(0), wiezienia: Object.entries(bezpieczenstwo.fail2ban).map(([nazwa, zablokowane]) => ({
       nazwa, zablokowane, teraz_zablokowanych: zablokowane.length, lacznie_zablokowanych: 10, teraz_nieudanych: 0, lacznie_nieudanych: 40 })) };
-  const port = (kontener, projekt, portHosta, portKontenera, zasieg, adresy) => ({ kontener, projekt, port_hosta: portHosta, port_kontenera: portKontenera, protokol: "tcp", adresy, zasieg, omija_zapore: zasieg !== "lokalnie" });
+  const port = (kontener, projekt, portHosta, portKontenera, zasieg, adresy, odciety = false) => ({
+    kontener, projekt, port_hosta: portHosta, port_kontenera: portKontenera, protokol: "tcp", adresy, zasieg, zasieg_opublikowany: odciety ? "swiat" : zasieg,
+    odciety_przez_zapore_docker: odciety, omija_zapore: zasieg !== "lokalnie" && !odciety,
+  });
+  const portyOdciete = [port("nexus-caddy-1", "nexus", 443, 443, "swiat", ["0.0.0.0"]), port("nexus-redis-1", "nexus", 6379, 6379, "siec-prywatna", ["0.0.0.0"], true),
+    port("nexus-db-1", "nexus", 5432, 5432, "lokalnie", ["0.0.0.0"], true), port("nexus-api-1", "nexus", 8990, 8080, "lokalnie", ["127.0.0.1"])];
   const docker = scenariusz.docker === "niedostepny"
     ? { dostepny: false, powod: "Docker nie odpowiada albo brak dostępu do jego gniazda.", porty: [] }
-    : { dostepny: true, powod: null, pobrano: iso0(0), porty: scenariusz.docker === "puste" ? [] : [
+    : { dostepny: true, powod: null, pobrano: iso0(0), porty: scenariusz.docker === "puste" ? [] : scenariusz.docker === "odciete" ? portyOdciete : [
       port("nexus-caddy-1", "nexus", 443, 443, "swiat", ["0.0.0.0", "::"]), port("nexus-vpn-1", null, 8081, 8080, "siec-prywatna", ["10.77.0.2"]), port("nexus-api-1", "nexus", 8990, 8080, "lokalnie", ["127.0.0.1"])] };
   return {
     fail2ban, docker,
