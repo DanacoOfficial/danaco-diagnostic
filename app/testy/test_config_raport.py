@@ -169,6 +169,13 @@ class TestNaruszen(PodstawaRaportu):
         self.assertEqual(list(wynik), ["inaczej:diagnostic/asystent"])
         self.assertIn("działa inaczej niż jego konfiguracja", wynik["inaczej:diagnostic/asystent"]["tekst"])
 
+    def test_odrzucone_przez_limit_dziennika_daja_ostrzezenie_a_brak_odrzucen_nie(self) -> None:
+        stan = {"tryb": "zdarzenia+skan", "powod": None, "od": TERAZ - 600.0}
+        self.assertEqual(cr._naruszenia_przechwytywania({**stan, "odrzucone_przez_limit": 0}), [])
+        wynik = cr._naruszenia_przechwytywania({**stan, "odrzucone_przez_limit": 7})
+        self.assertEqual([(n["klucz"], n["poziom"], n["liczba"]) for n in wynik], [("dziennik-uruchomien-limit", "ostrzezenie", 7)])
+        self.assertIn("7 uruchomień nie zapisano", wynik[0]["tekst"])
+
     def test_stare_uruchomienia_nie_daja_alarmu(self) -> None:
         self.dodaj_obce(start=TERAZ - 3 * DOBA)
         self.dodaj(start=TERAZ - 3 * DOBA, argv=["claude", "-p"])

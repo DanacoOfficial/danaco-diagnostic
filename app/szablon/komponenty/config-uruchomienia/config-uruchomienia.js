@@ -31,7 +31,8 @@ function wierszPrzechwytywania(raport, serwer) {
     komorki: {
       serwer: { tresc: h("span", { klasa: "tabela-nazwa-wiersza" }, serwer) },
       tryb: { tresc: plakietka(tryb.poziom, tryb.tekst, tryb.opis) },
-      razem: { tresc: [liczba(u.razem, 0), drugaLinia(u.ograniczone ? "najnowsze, dziennik obcięty" : "z " + (u.okno_dni || 30) + " dni", false)] },
+      razem: { tresc: [liczba(u.razem, 0), drugaLinia(u.ograniczone ? "najnowsze, dziennik obcięty" : "z " + (u.okno_dni || 30) + " dni", false),
+        p && p.odrzucone_przez_limit > 0 ? drugaLinia("nie zapisano: " + liczba(p.odrzucone_przez_limit, 0), false, "Uruchomienia odrzucone, bo plik doby dziennika osiągnął limit rozmiaru (liczone od startu usługi).") : null] },
       doba: liczba(u.doba, 0),
       trwajace: liczba(u.trwajace, 0),
       nieodczytane: { tresc: liczba(p && p.nieodczytane_zdarzenia, 0), opis: "Zdarzenia startu procesu, których proces zniknął przed odczytem. Rosną przy bardzo krótkich procesach i dużym obciążeniu." },
