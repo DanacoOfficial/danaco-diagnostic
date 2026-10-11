@@ -425,14 +425,24 @@ ZAPIS_ALARMU = (
     "os.chmod(cel + '.nowy', 0o644); os.replace(cel + '.nowy', cel)"
 )
 MAKS_TEKST_ALARMU = 450
+# Kontrola ponawia próby do ok. minuty (12 prób po najwyżej dwa żądania po 15 s i przerwie 5 s = 420 s); limit pokrywa najgorszy przebieg.
+LIMIT_KONTROLI_PRODUKCJI_S = 480
 
 
-def na_serwerach_produkcji(kod: str, *argumenty: str) -> dict[str, subprocess.CompletedProcess[str]]:
+def uruchom_z_limitem(polecenie: list[str], limit_s: int) -> subprocess.CompletedProcess[str]:
+    """Polecenie z limitem czasu: przekroczenie daje wynik z kodem 124 zamiast wyjątku, więc kontrola produkcji i powrót nie zawisają ani nie kończą się błędem."""
+    try:
+        return subprocess.run(polecenie, capture_output=True, text=True, timeout=limit_s)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(polecenie, 124, "", f"przekroczono limit czasu {limit_s} s")
+
+
+def na_serwerach_produkcji(kod: str, *argumenty: str, limit_s: int = 120) -> dict[str, subprocess.CompletedProcess[str]]:
     """Kod Pythona jako root na tym serwerze i na każdym serwerze produkcji (przez SSH); wyniki według nazwy serwera (alias)."""
-    wyniki = {NAZWA_SERWERA: subprocess.run(na_ustawieniach(kod, *argumenty), capture_output=True, text=True)}
+    wyniki = {NAZWA_SERWERA: uruchom_z_limitem(na_ustawieniach(kod, *argumenty), limit_s)}
     for alias in serwery_produkcji():
         polecenie = " ".join(shlex.quote(czesc) for czesc in na_ustawieniach(kod, *argumenty))
-        wyniki[alias] = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", alias, polecenie], capture_output=True, text=True)
+        wyniki[alias] = uruchom_z_limitem(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", alias, polecenie], limit_s)
     return wyniki
 
 
@@ -440,7 +450,7 @@ def kontrola_produkcji(wersja: str) -> list[str]:
     """Problemy produkcji po instalacji wersji `wersja` (pusta lista: wszystko działa) na tym serwerze i serwerach produkcji."""
     info(f"Kontrola produkcji: wersja {wersja}…")
     problemy = []
-    for serwer, wynik in na_serwerach_produkcji(KONTROLA_PRODUKCJI, wersja).items():
+    for serwer, wynik in na_serwerach_produkcji(KONTROLA_PRODUKCJI, wersja, limit_s=LIMIT_KONTROLI_PRODUKCJI_S).items():
         if wynik.returncode != 0:
             problemy.append(f"{serwer}: {wynik.stdout.strip() or wynik.stderr.strip()[-200:] or 'brak odpowiedzi'}")
     for problem in problemy:
@@ -483,6 +493,10 @@ def powrot_do_poprzedniej(poprzednia: dict | None, nieudana: str, powody: list[s
             udany = zainstaluj(cel, przerwij=False) and not kontrola_produkcji(poprzednia["wersja"])
         except SystemExit:
             udany = False
+        except (subprocess.CalledProcessError, OSError) as wyjatek:
+            # Powrót nie może przerwać się wyjątkiem przed zapisem alarmu i wpisu w rejestrze.
+            print(f"BŁĄD: powrót do wersji {poprzednia['wersja']} przerwany: {wyjatek}", file=sys.stderr)
+            udany = False
     else:
         print(f"BŁĄD: brak katalogu poprzedniej wersji {cel}.", file=sys.stderr)
     if udany:
@@ -523,10 +537,10 @@ def przytnij_ustawienia(wersja: Path) -> None:
     """Starsza wersja odrzuca pola ustawień, których nie zna (dodane później) także w obiektach zagnieżdżonych, i usługa by nie wstała.
     Przed cofnięciem takie pola znikają z żywych ustawień; następne wydanie nowszej wersji dopisze brakujące pola najwyższego poziomu z plików startowych."""
     znane = subprocess.run([PYTHON, "-I", "-c", ZNANE_POLA, str(wersja / "app")], check=True, capture_output=True, text=True).stdout.strip()
-    wyniki = {NAZWA_SERWERA: subprocess.run(na_ustawieniach(PRZYCINANIE, znane), capture_output=True, text=True)}
+    wyniki = {NAZWA_SERWERA: uruchom_z_limitem(na_ustawieniach(PRZYCINANIE, znane), 120)}
     for alias in serwery_produkcji():
         polecenie = " ".join(shlex.quote(czesc) for czesc in na_ustawieniach(PRZYCINANIE, znane))
-        wyniki[alias] = subprocess.run(["ssh", "-o", "BatchMode=yes", alias, polecenie], capture_output=True, text=True)
+        wyniki[alias] = uruchom_z_limitem(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", alias, polecenie], 120)
     for serwer, wynik in wyniki.items():
         if wynik.returncode != 0:
             print(wynik.stderr[-2000:], file=sys.stderr)
@@ -589,8 +603,12 @@ def wydaj(argumenty: argparse.Namespace) -> None:
         blad(("Testy przeglądarkowe i przedsionek nie przeszły" if not przegladarka_ok else "Przedsionek nie przeszedł")
              + f" — produkcja bez zmian. Wynik przedsionka: {PRZEDSIONEK / 'ostatni-test' / 'dziennik.txt'}")
     poprzednia = na_produkcji(rejestr())
-    problemy = [] if zainstaluj(katalog, argumenty.wyjscie, przerwij=False) else [f"instalacja wersji {wersja} nie powiodła się"]
-    problemy += kontrola_produkcji(wersja)
+    try:
+        problemy = [] if zainstaluj(katalog, argumenty.wyjscie, przerwij=False) else [f"instalacja wersji {wersja} nie powiodła się"]
+        problemy += kontrola_produkcji(wersja)
+    except (subprocess.CalledProcessError, OSError) as wyjatek:
+        # Wyjątek po rozpoczęciu instalacji nie zostawia produkcji w nieznanym stanie: idzie ta sama ścieżka powrotu i alarmu.
+        problemy = [f"instalacja albo kontrola wersji {wersja} przerwana: {type(wyjatek).__name__}"]
     if problemy:
         wrocono = powrot_do_poprzedniej(poprzednia, wersja, problemy)
         wpisy = rejestr()
@@ -622,7 +640,10 @@ def cofnij(argumenty: argparse.Namespace) -> None:
     if not katalog.is_dir():
         blad(f"Nie ma wersji {cel} w {WERSJE}.")
     przytnij_ustawienia(katalog)
-    zainstaluj(katalog)
+    if not zainstaluj(katalog, przerwij=False):
+        zglos_alarm_wydania(f"Cofnięcie do wersji {cel}: instalacja nie powiodła się.",
+                            "Sprawdź usługę danaco-diagnostic na serwerach (journalctl -u danaco-diagnostic) i napraw ją ręcznie.")
+        blad(f"Cofnięcie do wersji {cel}: instalacja nie powiodła się; alarm zapisano w data/kontrole/wydanie.json.")
     zapisz_produkcje(cel, cofniecie_z=biezaca["wersja"] if biezaca else None)
     opisz_wersje()
     info(f"Produkcja wróciła do wersji {cel}.")
