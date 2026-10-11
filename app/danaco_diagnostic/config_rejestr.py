@@ -169,7 +169,7 @@ def nieaktualne_zlozenie(u: Ustawienia, miejsce: dict[str, Any], zlozone: dict[s
     """Powód, dla którego konfiguracja złożona jest starsza niż pliki miejsca w repozytorium (zmiana niezłożona), albo `None`."""
     if zlozone is None or not zlozone.get("rewizja"):
         return None
-    sciezki = [f"danaco-code-cli-config/danaco-{miejsce['projekt']}/{miejsce['miejsce']}", "danaco-code-cli-config/opcje"]
+    sciezki = [f"danaco-code-cli-config/danaco-{miejsce['projekt']}/{miejsce['miejsce']}"]
     pola = miejsce.get("pola") or {}
     if pola.get("rodzaj"):
         sciezki.append(f"danaco-code-cli-config/profile/{pola['rodzaj']}")

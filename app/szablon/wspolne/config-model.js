@@ -280,7 +280,7 @@ export function bledyFormularza(biezace, katalog) {
 const GRUPY_POL = [
   { id: "podstawowe", tytul: "Podstawowe", pola: ["nazwa", "rodzaj", "serwery", "konto", "uruchomienie", "wersja"] },
   { id: "model", tytul: "Model i limity", pola: ["model", "wysilek", "limity.czas_s", "limity.kroki"] },
-  { id: "uprawnienia", tytul: "Uprawnienia i narzędzia", pola: ["uprawnienia.tryb", "narzedzia", "mcp", "hooki", "skille", "agenci.wbudowani", "agenci.rownolegle"] },
+  { id: "uprawnienia", tytul: "Uprawnienia i narzędzia", pola: ["uprawnienia.tryb", "narzedzia", "narzedzia_mcp", "agenci.wbudowani", "agenci.rownolegle"] },
   { id: "terytorium", tytul: "Terytorium i piaskownica", pola: ["terytorium.zakres", "terytorium.komputer", "terytorium.zapis", "terytorium.odczyt", "terytorium.ukryte", "terytorium.siec"] },
   { id: "programy", tytul: "Programy Danaco", pola: ["programy.wszystkie", "programy.dziedziny"] },
   { id: "konta", tytul: "Konta, pamięć i polityka", pola: ["konta", "pamiec.dni", "pamiec.automatyczna", "polityka", "tresc.zrodlo", "tresc.dynamiczne"] },

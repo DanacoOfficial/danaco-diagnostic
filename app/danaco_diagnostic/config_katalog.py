@@ -1,9 +1,9 @@
 """Katalog opcji i opis pól miejsca dla ekranu Danaco Config: co można zaznaczyć, z jakiej listy i w jakich granicach.
 
-Wartości pól technicznych pochodzą wyłącznie z katalogu opcji repozytorium (`danaco-code-cli-config/opcje/`), z listy profili
-wzorcowych, z kont systemu i z kont płatnika; ekran niczego nie wpisuje swobodnym tekstem (poza nazwą i częścią zmienną instrukcji).
-Pole, dla którego katalog opcji jeszcze nie istnieje (etap 7 planu), jest w opisie oznaczone jako nieedytowalne z powodem, a
-dopisanie pliku katalogu w `opcje/` włącza je bez zmiany tego kodu. Moduł nie zapisuje niczego na dysk.
+Katalog opcji (`danaco-code-cli-config/opcje/`) zniesiono 11.10.2026: wartości pól technicznych pochodzą z listy rodzajów
+(`profile/`), z narzędzi MCP wpisanych w profilach, z modeli i narzędzi wbudowanych wymienionych w tym module, z kont systemu
+i z kont płatnika; ekran niczego nie wpisuje swobodnym tekstem (poza nazwą i częścią zmienną instrukcji). Hooki i skille są
+w profilu rodzaju, nie w pliku miejsca, więc nie są polami do wyboru. Moduł nie zapisuje niczego na dysk.
 """
 
 import pwd
@@ -35,7 +35,12 @@ OPISY_SEKCJI = {
 MAKS_NAZWY = 80
 MAKS_DYNAMICZNE = 4000
 MAKS_SEKCJI_ZNAKOW = 40_000
-BRAK_KATALOGU = "Katalog opcji „{nazwa}” jeszcze nie istnieje (etap 7 planu): pole włączy się, gdy plik pojawi się w opcje/."
+POZIOMY_WYSILKU = ("low", "medium", "high", "xhigh", "max")
+MODELE = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")
+NARZEDZIA_WBUDOWANE = (
+    "Agent", "AskUserQuestion", "Bash", "Edit", "Glob", "Grep", "LSP", "Monitor", "NotebookEdit", "Read", "Skill", "TaskCreate",
+    "TaskGet", "TaskList", "TaskOutput", "TaskStop", "TaskUpdate", "TodoWrite", "ToolSearch", "WebFetch", "WebSearch", "Write",
+)
 
 
 def _pole(pole: str, etykieta: str, opis: str, typ: str, **reszta: Any) -> dict[str, Any]:
@@ -56,17 +61,15 @@ SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("limity.kroki", "Limit kroków", "Największa liczba kroków modelu w jednej pracy.", "liczba", min=1, max=1000),
     _pole("uprawnienia.tryb", "Tryb uprawnień", "Jak silnik pyta o zgodę na działania.", "wybor", wartosci=TRYBY_UPRAWNIEN, etykiety=ETYKIETY_TRYBOW),
     _pole("narzedzia", "Narzędzia", "Narzędzia wbudowane dostępne modelowi.", "wielokrotny", zrodlo="narzedzia"),
-    _pole("mcp", "Serwery MCP", "Serwery MCP podłączone do miejsca.", "wielokrotny", zrodlo="mcp"),
-    _pole("hooki", "Hooki", "Hooki uruchamiane przez silnik w miejscu.", "wielokrotny", zrodlo="hooki", plik_katalogu="hooki.json"),
-    _pole("skille", "Skille i wtyczki", "Skille i wtyczki z repozytorium podłączone do miejsca.", "wielokrotny", zrodlo="skille", plik_katalogu="skille.json"),
+    _pole("narzedzia_mcp", "Narzędzia MCP", "Narzędzia serwerów MCP dostępne w miejscu (mcp__serwer__narzędzie); serwery dochodzą z rejestru.", "wielokrotny", zrodlo="narzedzia_mcp"),
     _pole("agenci.wbudowani", "Wbudowani podagenci", "Czy silnik może używać wbudowanych typów podagentów.", "logiczny"),
     _pole("agenci.rownolegle", "Podagenci równolegle", "Najwięcej podagentów pracujących naraz.", "liczba", min=1, max=1000),
     _pole("terytorium.zakres", "Zakres terytorium", "Projekt (własne granice) albo cały serwer.", "wybor", wartosci=ZAKRESY),
     _pole("terytorium.komputer", "Tunel do komputera", "Czy miejsce może łączyć się z komputerem właściciela.", "logiczny"),
-    _pole("terytorium.zapis", "Katalogi do zapisu", "Katalogi, w których proces może zapisywać.", "wielokrotny", zrodlo="terytorium_zapis", plik_katalogu="terytorium.json"),
-    _pole("terytorium.odczyt", "Katalogi do odczytu", "Dodatkowe katalogi widoczne dla procesu.", "wielokrotny", zrodlo="terytorium_odczyt", plik_katalogu="terytorium.json"),
-    _pole("terytorium.ukryte", "Katalogi ukryte", "Katalogi niewidoczne dla procesu.", "wielokrotny", zrodlo="terytorium_ukryte", plik_katalogu="terytorium.json"),
-    _pole("terytorium.siec", "Adresy sieciowe", "Adresy i porty dozwolone dla procesu.", "wielokrotny", zrodlo="terytorium_siec", plik_katalogu="terytorium.json"),
+    _pole("terytorium.zapis", "Katalogi do zapisu", "Katalogi, w których proces może zapisywać.", "wielokrotny", zrodlo="terytorium_zapis"),
+    _pole("terytorium.odczyt", "Katalogi do odczytu", "Dodatkowe katalogi widoczne dla procesu.", "wielokrotny", zrodlo="terytorium_odczyt"),
+    _pole("terytorium.ukryte", "Katalogi ukryte", "Katalogi niewidoczne dla procesu.", "wielokrotny", zrodlo="terytorium_ukryte"),
+    _pole("terytorium.siec", "Adresy sieciowe", "Adresy i porty dozwolone dla procesu.", "wielokrotny", zrodlo="terytorium_siec"),
     _pole("programy.wszystkie", "Wszystkie programy", "Cały katalog programów Danaco zamiast wybranych dziedzin.", "logiczny"),
     _pole("programy.dziedziny", "Dziedziny programów", "Dziedziny katalogu programów widoczne dla miejsca.", "wielokrotny", zrodlo="dziedziny_programow"),
     _pole("konta", "Konta płatnika", "Konta Claude właściciela w kolejności użycia; po limicie uruchomienie przechodzi na następne.", "wielokrotny", zrodlo="konta_claude", kolejnosc=True),
@@ -77,7 +80,9 @@ SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("tresc.dynamiczne", "Część zmienna instrukcji", "Tekst po znaczniku granicy instrukcji; pola {konto}, {serwer}, {data} wypełnia aplikacja.", "tekst", maks=MAKS_DYNAMICZNE, wielowierszowy=True),
 )
 POLA_NIEEDYTOWALNE = {
-    "programy.programy": "Wybór pojedynczych programów wymaga katalogu programów w opcjach (etap 7 planu).",
+    "programy.programy": "Pojedyncze programy wpisuje się w profilu rodzaju albo w pliku miejsca (pole programy).",
+    "hooki": "Hooki wynikają z profilu rodzaju (klucz z_polityki_serwera), nie z pliku miejsca.",
+    "skille": "Skille wiedzy i polecenia właściciela wynikają z profilu rodzaju, nie z pliku miejsca.",
     "ustawienia": "Surowe ustawienia silnika nie są polem wyboru: zmienia je profil wzorcowy.",
     "zmienne": "Zmienne środowiska wynikają z profilu wzorcowego.",
     "wyjatek": "Wyjątek od zasady Code CLI zatwierdza właściciel w pliku miejsca.",
@@ -96,16 +101,19 @@ def _lista_nazw(dane: Any) -> list[dict[str, Any]]:
     return wynik
 
 
-def _modele(katalog: Path) -> list[dict[str, Any]]:
-    dane = czytaj_json(katalog / "modele.json")
-    return [
-        {"wartosc": m["nazwa"], "od_wersji": m.get("od_wersji"), "wysilki": m.get("wysilki") or []}
-        for m in dane if isinstance(m, dict) and isinstance(m.get("nazwa"), str)
-    ] if isinstance(dane, list) else []
+def _modele() -> list[dict[str, Any]]:
+    return [{"wartosc": m, "od_wersji": None, "wysilki": list(POZIOMY_WYSILKU)} for m in MODELE]
 
 
-def _mcp(katalog: Path) -> list[dict[str, Any]]:
-    return [{"wartosc": plik.stem} for plik in sorted((katalog / "mcp").glob("*.json"))] if (katalog / "mcp").is_dir() else []
+def _narzedzia_mcp(repozytorium: Path) -> list[dict[str, Any]]:
+    """Narzędzia MCP wpisane w profilach rodzajów (`narzedzia_mcp`), bez powtórzeń."""
+    nazwy: list[str] = []
+    for plik in sorted((repozytorium / "profile").glob("*/profil.json")):
+        profil = czytaj_json(plik)
+        for nazwa in profil.get("narzedzia_mcp", []) if isinstance(profil, dict) else []:
+            if isinstance(nazwa, str) and nazwa not in nazwy:
+                nazwy.append(nazwa)
+    return [{"wartosc": n} for n in nazwy]
 
 
 def _rodzaje(repozytorium: Path) -> list[dict[str, Any]]:
@@ -129,42 +137,36 @@ def _dziedziny_programow() -> list[dict[str, Any]]:
 
 
 def opcje_katalogu(u: Ustawienia) -> dict[str, list[dict[str, Any]]]:
-    """Wszystkie listy wyboru; każda ma klucz z `zrodlo` pola. Dodatkowe pliki `opcje/*.json` są dołączane pod nazwą pliku."""
+    """Wszystkie listy wyboru; każda ma klucz z `zrodlo` pola."""
     repozytorium = u.danaco_config.repozytorium
-    katalog = repozytorium / "opcje"
     opcje: dict[str, list[dict[str, Any]]] = {
-        "modele": _modele(katalog),
-        "narzedzia": _lista_nazw(czytaj_json(katalog / "narzedzia.json")),
-        "mcp": _mcp(katalog),
+        "modele": _modele(),
+        "narzedzia": [{"wartosc": n} for n in NARZEDZIA_WBUDOWANE],
+        "narzedzia_mcp": _narzedzia_mcp(repozytorium),
         "rodzaje": _rodzaje(repozytorium),
         "serwery": [{"wartosc": s} for s in sorted({u.serwer, *(s.serwer for s in u.sasiedzi)})],
         "konta_systemowe": _konta_systemowe(),
         "konta_claude": [{"wartosc": n} for n in nazwy_kont(u.asystent.tokeny)],
         "dziedziny_programow": _dziedziny_programow(),
-        "hooki": _lista_nazw(czytaj_json(katalog / "hooki.json")),
-        "skille": _lista_nazw(czytaj_json(katalog / "skille.json")),
     }
-    terytorium = czytaj_json(katalog / "terytorium.json")
     for klucz in ("zapis", "odczyt", "ukryte", "siec"):
-        opcje[f"terytorium_{klucz}"] = _lista_nazw(terytorium.get(klucz)) if isinstance(terytorium, dict) else []
+        opcje[f"terytorium_{klucz}"] = []
     opcje["wysilki"] = [{"wartosc": w} for w in WYSILKI_ASYSTENTA if any(w in m["wysilki"] for m in opcje["modele"])]
     return opcje
 
 
 def opis_pol(opcje: dict[str, list[dict[str, Any]]], repozytorium: Path) -> list[dict[str, Any]]:
-    """Pola miejsca z rozwiązanymi listami wyboru; `edytowalne` fałszywe z powodem, gdy katalog opcji pola nie istnieje."""
+    """Pola miejsca z rozwiązanymi listami wyboru; `edytowalne` fałszywe z powodem, gdy lista wyboru pola jest pusta."""
     wynik = []
     for pole in SCHEMAT:
-        wpis = {k: v for k, v in pole.items() if k not in ("zrodlo", "wartosci", "plik_katalogu")}
+        wpis = {k: v for k, v in pole.items() if k not in ("zrodlo", "wartosci")}
         if "wartosci" in pole:
             etykiety = pole.get("etykiety", {})
             wpis["opcje"] = [{"wartosc": w, "etykieta": etykiety.get(w, w)} for w in pole["wartosci"]]
         elif "zrodlo" in pole:
             wpis["opcje"] = opcje.get(pole["zrodlo"], [])
         wpis["edytowalne"], wpis["powod"] = True, None
-        if "plik_katalogu" in pole and not (repozytorium / "opcje" / pole["plik_katalogu"]).is_file():
-            wpis["edytowalne"], wpis["powod"] = False, BRAK_KATALOGU.format(nazwa=pole["plik_katalogu"].removesuffix(".json"))
-        elif wpis["typ"] in ("wybor", "wielokrotny") and not wpis["opcje"] and not wpis.get("pusty_dozwolony"):
+        if wpis["typ"] in ("wybor", "wielokrotny") and not wpis["opcje"] and not wpis.get("pusty_dozwolony"):
             wpis["edytowalne"], wpis["powod"] = False, "Lista wyboru tego pola jest pusta."
         wynik.append(wpis)
     wynik += [_pole(nazwa, nazwa, powod, "tekst", edytowalne=False, powod=powod) for nazwa, powod in POLA_NIEEDYTOWALNE.items()]

@@ -50,7 +50,7 @@ NARZEDZIA = {
         komplet_bez_nazw=True, skrypty_testow=(("hooki-i-straze", "tests/danaco-hooki-testy"),)),
     "danaco-code-cli-config": Narzedzia(
         "deploy/danaco-code-cli-wdroz", ("--sprawdz",), ("--wdroz",), False, ("/usr/bin/python3", "-m", "unittest"), None,
-        ("tests.test_repository", "tests.test_deploy", "tests.test_skills", "tests.test_przydzialy", "tests.test_ustawienia_zarzadzane", "standardy"),
+        ("tests.test_repository", "tests.test_deploy", "tests.test_skills", "tests.test_ustawienia_zarzadzane", "standardy"),
         skrypty_testow=(("standardy", "tests/run-tests.sh"),)),
 }
 
