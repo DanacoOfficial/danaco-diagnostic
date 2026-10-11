@@ -376,20 +376,19 @@ def wykonaj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
         return _usun_z_zatrzymaniem(nazwa, przed) if _status(przed) in STANY_DZIALAJACE else _usun(nazwa, przed)
     if akcja in (WSTRZYMAJ, WZNOW):
         return _wstrzymaj_lub_wznow(nazwa, przed, akcja == WSTRZYMAJ)
+    # Adresem jest identyfikator z inspekcji, jak przy usuwaniu i wstrzymaniu: nazwa mogłaby po czasie wskazywać inny kontener.
+    identyfikator = _identyfikator(nazwa, przed)
     if _wstrzymany(przed):
-        _polecenie_docker(nazwa, "unpause")
+        _polecenie_docker(identyfikator, "unpause", nazwa)
     polecenie = {URUCHOM: "start", ZATRZYMAJ: f"stop?t={CZAS_NA_ZAMKNIECIE_S}", RESTART: f"restart?t={CZAS_NA_ZAMKNIECIE_S}"}[akcja]
-    status, tresc = _zapytanie("POST", f"/containers/{quote(nazwa, safe='')}/{polecenie}", LIMIT_ZMIANY_S)
-    if status not in (204, 304):
-        przyczyna = oczysc_tekst(tresc.decode("utf-8", errors="replace"), 200)
-        raise BladAkcji("blad-wykonania", f"Docker odmówił wykonania polecenia dla kontenera {nazwa}. Odpowiedź: {przyczyna or 'brak opisu'}")
+    _polecenie_docker(identyfikator, polecenie, nazwa)
     start_przed = (przed.get("State") or {}).get("StartedAt")
     if akcja == ZATRZYMAJ:
-        po = _poczekaj(nazwa, lambda s: not _dziala(s))
+        po = _poczekaj(identyfikator, lambda s: not _dziala(s))
         if _dziala(po):
             raise BladAkcji("blad-wykonania", f"Kontener {nazwa} nadal działa mimo polecenia zatrzymania.")
         return {"komunikat": f"Kontener {nazwa} został zatrzymany.", "szczegoly": {"kontener": nazwa, "stan": "inactive"}}
-    po = _poczekaj(nazwa, lambda s: _dziala(s) and (akcja == URUCHOM or (s.get("State") or {}).get("StartedAt") != start_przed))
+    po = _poczekaj(identyfikator, lambda s: _dziala(s) and (akcja == URUCHOM or (s.get("State") or {}).get("StartedAt") != start_przed))
     if not _dziala(po) or (akcja == RESTART and (po.get("State") or {}).get("StartedAt") == start_przed):
         raise BladAkcji("blad-wykonania", f"Kontener {nazwa} nie wstał po poleceniu. Sprawdź jego dziennik.")
     slowo = "uruchomiony" if akcja == URUCHOM else "uruchomiony ponownie"
