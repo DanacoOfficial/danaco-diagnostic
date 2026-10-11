@@ -2,7 +2,9 @@
 
 ## Cel
 Dziennik akcji naprawczych wykonywanych ze strony diagnostyki: kto, skąd, co i z jakim wynikiem. Druga kopia tych
-wpisów jest w dzienniku systemowym (`journalctl -t danaco-diagnostic`).
+wpisów jest w dzienniku systemowym (`journalctl -t danaco-diagnostic`). Ten plik jest opisem dziennika: w repozytorium leży w `logs/`,
+a instalator kopiuje go do katalogu dziennika akcji na serwerze (ustawienie `katalog_logow`):
+`/<serwer>/danaco-services/logs/danaco-diagnostic/production/`, a w układzie bez katalogu usług do `<wyjscie>/logs/`.
 
 ## Kto korzysta
 - Usługa `danaco-diagnostic.service` — dopisuje wiersze JSON do pliku bieżącego miesiąca.

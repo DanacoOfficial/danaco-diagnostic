@@ -2,7 +2,7 @@
 
 ## Cel
 Dane tworzone przez działającą usługę `danaco-diagnostic` na tym serwerze, poza katalogiem `app/`, który instalator podmienia
-przy każdym wydaniu, a `logs/` jest dziennikiem napraw: historia dostępności sprawdzanych stron i usług firmy (ostatnie 30 dni),
+przy każdym wydaniu, a dziennik napraw leży w katalogu dzienników aplikacji (`katalog_logow`): historia dostępności sprawdzanych stron i usług firmy (ostatnie 30 dni),
 ostatnia znana lista celów drugiego serwera, baza statystyk odwiedzin (z dzienników Caddy, dane Google Search Console)
 i bazy lokalizacji adresów IP.
 

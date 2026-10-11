@@ -84,7 +84,7 @@ AUTOR_GIT_NAZWA_DOMYSLNA = "Danaco Admin"
 AUTOR_GIT_EMAIL_DOMYSLNY = "dnaharnowicz@naharnowicz.com.pl"
 KONFIGURACJA_GIT_POLA = {"katalog", "autor_nazwa", "autor_email"}
 POLA_NAJWYZSZEGO_POZIOMU = {
-    "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
+    "serwer", "wyjscie", "katalog_logow", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione", "odwiedziny", "zarzadzanie_poczta", "asystent",
@@ -391,6 +391,9 @@ class Odwiedziny:
 class Ustawienia:
     serwer: str
     wyjscie: Path
+    # Dziennik akcji naprawczych poza katalogiem programu (układ danaco-services: `<serwer>/danaco-services/logs/danaco-diagnostic/production`);
+    # brak = `<wyjscie>/logs`.
+    logi: Path | None = None
     port: int = 9180
     nasluch: tuple[str, ...] = ("127.0.0.1",)
     serwer_akcji: str = "danaco-nexus"
@@ -461,7 +464,7 @@ class Ustawienia:
 
     @property
     def katalog_logow(self) -> Path:
-        return self.wyjscie / "logs"
+        return self.logi or self.wyjscie / "logs"
 
     @property
     def katalog_danych(self) -> Path:
@@ -1123,6 +1126,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         strony=_strony(dane.get("strony")),
         serwer=serwer,
         wyjscie=wyjscie,
+        logi=_sciezka_lub_nic(dane, "katalog_logow", None),
         port=port,
         nasluch=tuple(_adres_ip("nasluch", a) for a in nasluch),
         serwer_akcji=serwer_akcji,

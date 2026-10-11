@@ -28,7 +28,7 @@ miejsc Code CLI, pokazuje wersje Code CLI i pozwala zmieniać konfigurację miej
 | `README.md` | ten opis: cel, obsługa, instalacja, rozdział „Stan i API” | admin | tak |
 | `index.html` | strona diagnostyki bez danych serwerów, tylko z adresami usługi (tylko w katalogu usługi, nie w repozytorium) | `danaco-diagnostic.service` | nie (odtwarzany co minutę) |
 | `app/` | program: pakiet Pythona, szablon strony, skrypt pomiaru witryn, szablony plików systemowych, instalator, testy (opis: `app/README.md`) | admin | tak |
-| `logs/` | dziennik akcji naprawczych `akcje-RRRR-MM.jsonl` (opis: `logs/README.md`) | usługa | tak |
+| `logs/` | w repozytorium opis dziennika akcji naprawczych `akcje-RRRR-MM.jsonl` (`logs/README.md`); na serwerze dziennik leży w `/<serwer>/danaco-services/logs/danaco-diagnostic/production/` (ustawienie `katalog_logow`), poza katalogiem wyjścia | usługa | tak |
 | `data/` | dane usługi poza `app/`: historia dostępności stron i usług z 30 dni, lista celów drugiego serwera, baza statystyk odwiedzin i bazy lokalizacji IP w `data/odwiedziny/` (0700 root; opis: `data/README.md`) | instalator (katalogi), usługa (zawartość) | tak |
 
 Repozytorium ma też katalog `diagnostic-config/` (wartości startowe ustawień serwerów; instalator kopiuje je do
@@ -39,10 +39,12 @@ pliki 0600; na serwerze bez katalogu głównego Danaco `/etc/danaco/danaco-diagn
 repozytorium `danaco-serwer-config` (`diagnostic/<serwer>/`).
 
 ## Sprzątanie
-W repozytorium nic nie jest czyszczone automatycznie. W katalogu wyjścia usługa nadpisuje tylko `index.html` i dopisuje
-do `logs/` (pliki starsze niż 400 dni usuwa przy starcie). Katalog wyjścia `/<serwer>/danaco-diagnostic`
-(danaco-nexus: `/danaco-nexus/…`, danaco-server: `/danaco-server/…`) to działająca usługa serwera (własny katalog pod
-katalogiem głównym serwera, nie katalog projektu); nikt go nie czyści. Instalator usuwa dawną regułę tmpfiles z czasów wyjścia w `/danaco/wymiana`. Odinstalowanie:
+W repozytorium nic nie jest czyszczone automatycznie. W katalogu wyjścia usługa nadpisuje tylko `index.html`, a dopisuje
+do dziennika akcji (pliki starsze niż 400 dni usuwa przy starcie). Katalog wyjścia `/<serwer>/danaco-services/danaco-diagnostic`
+(danaco-nexus: `/danaco-nexus/…`, danaco-server: `/danaco-server/…`) to działająca usługa serwera: program w `app/`, stan i dane w `data/`,
+strona `index.html` i ten opis; leży w katalogu usług serwera, nie w katalogu projektu (projekt, repozytorium i wydania są na danaco-server
+w `/danaco-server/danaco-projects/danaco-diagnostic`). Dziennik akcji leży osobno, w katalogu dzienników aplikacji:
+`/<serwer>/danaco-services/logs/danaco-diagnostic/production/`. Nikt tych katalogów nie czyści. Instalator usuwa dawną regułę tmpfiles z czasów wyjścia w `/danaco/wymiana`. Odinstalowanie:
 `app/danaco-diagnostic-zainstaluj --odinstaluj` (pliki systemowe trafiają do kosza, katalog wyjścia zostaje).
 
 ## Obsługa strony
@@ -543,12 +545,15 @@ app/danaco-diagnostic-zainstaluj --zdalnie danaco-server --zdalnie danaco-system
 app/danaco-diagnostic-zainstaluj --sprawdz                    # samokontrola
 ```
 Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
-1. kopiuje `app/`, wartości startowe (`diagnostic-config/` → `app/diagnostic-config/`), `logs/README.md`, `data/README.md`
-   i `README.md` do katalogu wyjścia (domyślnie `/<serwer>/danaco-diagnostic` pod katalogiem głównym serwera;
+1. kopiuje `app/`, wartości startowe (`diagnostic-config/` → `app/diagnostic-config/`), `data/README.md` i `README.md`
+   do katalogu wyjścia (domyślnie `/<serwer>/danaco-services/danaco-diagnostic` pod katalogiem głównym serwera;
    na serwerze bez takiego katalogu `/danaco-services/danaco-diagnostic`; wyjście z ustawień leżące poza katalogiem głównym
-   serwera wraca pod niego); działającą instalację z dawnego miejsca (wyjście `/<serwer>/danaco-services/danaco-diagnostic`,
-   katalog `dane` zamiast `data`, sekrety w `/etc/danaco/danaco-diagnostic`) najpierw przenosi razem z danymi i dziennikiem akcji
-   (usługa stoi na czas przeniesienia i instalacji),
+   serwera wraca pod niego, a dawne `/<serwer>/danaco-diagnostic` z etapu E5 przechodzi do katalogu usług) oraz `logs/README.md`
+   do katalogu dziennika akcji (w układzie danaco-services `/<serwer>/danaco-services/logs/danaco-diagnostic/production`, w każdym
+   innym `logs/` obok programu; w ustawieniach pole `katalog_logow`). Działającą instalację z dawnego miejsca (wyjście
+   `/<serwer>/danaco-diagnostic`, katalog `dane` zamiast `data`, sekrety w `/etc/danaco/danaco-diagnostic`) najpierw przenosi
+   razem z danymi i dziennikiem akcji (usługa stoi na czas przeniesienia i instalacji; przeniesienie nie nadpisuje niczego,
+   przerwane kończy się przy kolejnym uruchomieniu, a ta sama opcja `--wyjscie <dawny katalog>` cofa je razem z dziennikiem akcji),
    ustawia właściciela root i prawa 0755/0644,
    a w `app/WERSJA` zapisuje wdrożoną wersję (skrót commita, z dopiskiem `-zmiany` przy niezatwierdzonych zmianach;
    plik powstaje tylko w katalogu wyjścia, nie ma go w repozytorium);
@@ -572,9 +577,10 @@ pod wskazany katalog, bez systemd i zapory; nie łączy się z `--zdalnie`, bo i
 
 Zmiana ścieżki wyjścia: `app/danaco-diagnostic-wydanie wydaj --wyjscie <katalog>` (przez przedsionek; dotyczy
 danaco-nexus, bo drugi serwer zawsze ustala katalog sam pod własnym katalogiem głównym; instalator ma tę samą opcję).
-Instalator wdraża program z repozytorium w nowe miejsce, przenosi tam żywe `ustawienia.json` (te z dowiązania w `/etc`,
-także gdy w nowym miejscu leży starszy plik; zmienia w nim tylko pole `wyjscie`), przestawia dowiązanie w `/etc` i odtwarza
-nakładkę i jednostkę. Poprzedni katalog wyjścia zostaje nietknięty (z dziennikiem akcji w `logs/`); po sprawdzeniu nowego miejsca usuń go przez `rm` (kosz).
+Instalator wdraża program z repozytorium w nowe miejsce, przenosi tam dotychczasowy katalog wyjścia razem z danami (`data/`)
+i dziennikiem akcji (bez nadpisywania, ponawialnie), zmienia w żywych `ustawienia.json` pola `wyjscie` i `katalog_logow`
+i odtwarza nakładkę i jednostkę. Jeśli przeniesienie jest niemożliwe (inny system plików), dawny katalog zostaje nietknięty
+z komunikatem, a nowy powstaje pusty.
 
 Testy (bez zmian w systemie): `cd app && /usr/bin/python3 -m unittest discover -s testy -t .`; scenariusze strony w Chromium
 dodatkowo z `DANACO_TESTY_PRZEGLADARKA=1 … -p test_strona_przegladarka.py` (opis: `app/testy/przegladarka/README.md`).
@@ -592,7 +598,7 @@ Kontrakt wersji 1 z uzupełnieniami; trwała wersja tej specyfikacji (katalog se
 | Klucz serwerów | `<sekrety>/klucz-serwerow` (0600, 64 znaki szesnastkowe, ten sam na obu serwerach) |
 | Klucz powiadomień push | `<sekrety>/vapid.klucz` (0600, klucz prywatny VAPID, tworzony przy pierwszym uruchomieniu usługi na serwerze naprawczym; jego wymiana unieważnia subskrypcje urządzeń). Subskrypcje urządzeń są w profilu `wlasciciel.json` (pole `powiadomienia`) |
 | Stan bieżący | `/run/danaco-diagnostic/stan.json` (stan lokalny), `trend.json`, `nonce`, `ssh-<konto>/<serwer>` (gniazdo trwałego połączenia zapasowej drogi SSH) |
-| Dziennik | `journalctl -t danaco-diagnostic` oraz `<wyjscie>/logs/akcje-RRRR-MM.jsonl` |
+| Dziennik | `journalctl -t danaco-diagnostic` oraz `<katalog_logow>/akcje-RRRR-MM.jsonl` (`/<serwer>/danaco-services/logs/danaco-diagnostic/production`; bez pola `katalog_logow` `<wyjscie>/logs`) |
 | Rytm | próbka 10 s, `index.html` 60 s, drugi serwer 15 s, kosz 900 s, trend 60 punktów co 60 s |
 
 ### Ustawienia (`ustawienia.json`)
@@ -601,7 +607,8 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | Pole | Znaczenie |
 |---|---|
 | `serwer`, `serwer_akcji` | nazwa tego serwera i serwera przyjmującego hasło (serwer naprawczy; wartości startowe wskazują danaco-server; ten sam serwer na wszystkich) |
-| `wyjscie` | jedyne miejsce ścieżki katalogu wyjścia |
+| `wyjscie` | jedyne miejsce ścieżki katalogu wyjścia (program `app/`, dane `data/`, strona, opis); w układzie danaco-services `/<serwer>/danaco-services/danaco-diagnostic` |
+| `katalog_logow` | dziennik akcji naprawczych poza katalogiem wyjścia (domyślnie brak = `<wyjscie>/logs`); instalator wpisuje `/<serwer>/danaco-services/logs/danaco-diagnostic/production` i przenosi tam dotychczasowe pliki `akcje-*.jsonl`; starsza wersja programu nie zna tego pola (narzędzie wydań usuwa je przed cofnięciem) |
 | `port`, `nasluch` | port (9180; 8960 należy do Nexus One) i adresy IPv4 nasłuchu |
 | `adresy_strony` | adresy, pod którymi strona szuka usługi (kolejność: lokalny, nexus, server); są też dozwolonymi źródłami CORS |
 | `sasiedzi` | pozostałe serwery Danaco: `serwer`, `adresy` (HTTP przez tunel danaco-vrack), `ssh` (alias zapasowy), `ssh_konto`; serwer naprawczy ma na liście wszystkie pozostałe, bez listy w kodzie programu |
@@ -1440,7 +1447,7 @@ restarcie serwera (strona wtedy zaczyna rozmowę od nowa). Przycisk „Zatrzymaj
 (`limit_czasu_s`, domyślnie 15 min) i puls co 15 s, żeby brama nie zerwała połączenia. Kroki narzędzi (polecenie, odczyt, zapis pliku) idą do
 strony jako zdarzenia `narzedzie` i do głosu jako krótkie komunikaty.
 
-**Instrukcja systemowa i sposób wypowiedzi.** Instrukcja to zwykły plik tekstowy `<wyjscie>/data/asystent/instrukcja.txt` (na produkcji `/danaco-server/danaco-diagnostic/data/asystent/instrukcja.txt`).
+**Instrukcja systemowa i sposób wypowiedzi.** Instrukcja to zwykły plik tekstowy `<wyjscie>/data/asystent/instrukcja.txt` (na produkcji `/danaco-server/danaco-services/danaco-diagnostic/data/asystent/instrukcja.txt`).
 Powstaje z domyślnej `app/asystent/instrukcja.txt` przy pierwszej rozmowie, wydanie programu go nie nadpisuje, a po edycji działa od następnej rozmowy, bez wydania.
 To jedyne miejsce, w którym zmienia się sposób wypowiedzi asystenta (długość, szczegółowość, styl, także w rozmowie głosowej); późniejsza edycja z zakładki Danaco Config ma zmieniać właśnie ten plik.
 Program niczego nie skraca ani nie streszcza: tryb głosowy czyta na głos całą treść, którą model napisał (wtrącenia w trakcie pracy i odpowiedź końcową, w kolejności powstawania), po zamianie zapisu

@@ -7,9 +7,10 @@
 # Port i nazwę jednostki zmieniają DANACO_E2E_PORT i DANACO_E2E_JEDNOSTKA (próby poza wydaniem, bez kolizji z nim).
 # Użycie: testy/e2e/uruchom.sh [katalog-na-zrzuty]
 set -euo pipefail
-# Domyślnie wersja zainstalowana: w katalogu głównym serwera (/<serwer>/danaco-diagnostic), a na serwerze bez niego
-# w /danaco-services.
-ZAINSTALOWANA=/$(hostname -s)/danaco-diagnostic/app
+# Domyślnie wersja zainstalowana: w katalogu usług serwera (/<serwer>/danaco-services/danaco-diagnostic), przed przeniesieniem
+# w katalogu głównym serwera (/<serwer>/danaco-diagnostic), a na serwerze bez niego w /danaco-services.
+ZAINSTALOWANA=/$(hostname -s)/danaco-services/danaco-diagnostic/app
+[ -d "$ZAINSTALOWANA" ] || ZAINSTALOWANA=/$(hostname -s)/danaco-diagnostic/app
 [ -d "$ZAINSTALOWANA" ] || ZAINSTALOWANA=/danaco-services/danaco-diagnostic/app
 # Żywe ustawienia serwera (root): katalog sekretów pod katalogiem głównym albo /etc/danaco/danaco-diagnostic.
 # shellcheck disable=SC2016  # wykonuje powłoka roota danego serwera

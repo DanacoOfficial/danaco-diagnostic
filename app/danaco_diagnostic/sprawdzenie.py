@@ -22,7 +22,6 @@ from .uwierzytelnianie import Uwierzytelnianie
 
 MAKS_WIEK_STRONY_S = 180
 LIMIT_SPRAWDZENIA_ZDALNEGO_S = 15.0
-KATALOGI_PROGRAMU = ("app", "logs", "data")
 KATALOGI_Z_KODEM = ("app",)
 SKRYPT_POMIARU = Path("pomiar") / "o.js"
 
@@ -83,8 +82,7 @@ def _nasluch(k: Kontekst, ust: Ustawienia) -> list[tuple[str, str]]:
 def sprawdz_instalacje(ust: Ustawienia) -> list[tuple[str, str]]:
     wyniki: list[tuple[str, str]] = [("OK", f"Ustawienia wczytane (serwer {ust.serwer}, wyjście {ust.wyjscie}).")]
     k = Kontekst(ust)
-    for nazwa in KATALOGI_PROGRAMU:
-        katalog = ust.wyjscie / nazwa
+    for katalog in (ust.wyjscie / "app", ust.katalog_logow, ust.wyjscie / "data"):
         wyniki.append(("OK", f"Katalog {katalog} istnieje.") if katalog.is_dir() else ("BŁĄD", f"Brak katalogu {katalog}."))
     for nazwa in KATALOGI_Z_KODEM:
         if not (ust.wyjscie / nazwa).is_dir():

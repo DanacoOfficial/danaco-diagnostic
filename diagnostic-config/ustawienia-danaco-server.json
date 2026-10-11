@@ -1,6 +1,7 @@
 {
   "serwer": "danaco-server",
-  "wyjscie": "/danaco-server/danaco-diagnostic",
+  "wyjscie": "/danaco-server/danaco-services/danaco-diagnostic",
+  "katalog_logow": "/danaco-server/danaco-services/logs/danaco-diagnostic/production",
   "port": 9180,
   "port_bramy": null,
   "gniazdo_bramy": "/run/danaco-diagnostic/brama.sock",

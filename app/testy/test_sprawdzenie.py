@@ -27,6 +27,17 @@ class TestSamokontroli(PrzypadekZKatalogiem):
         self.assertFalse(any("data/" in t for t in teksty), teksty)
         self.assertTrue(any(t.startswith("W app/ są pliki") or t.startswith("Pliki w app/") for t in teksty))
 
+    def test_dziennik_akcji_poza_programem_jest_sprawdzany_w_swoim_katalogu(self) -> None:
+        logi = self.katalog / "logs" / "danaco-diagnostic" / "production"
+        u = ustawienia_probne(self.katalog, katalog_logow=str(logi))
+        with mock.patch.object(sprawdzenie, "_nasluch", return_value=[]):
+            wyniki = sprawdzenie.sprawdz_instalacje(u)
+        self.assertIn(("BŁĄD", f"Brak katalogu {logi}."), wyniki)
+        self.assertNotIn(("OK", f"Katalog {u.wyjscie / 'logs'} istnieje."), wyniki)
+        logi.mkdir(parents=True)
+        with mock.patch.object(sprawdzenie, "_nasluch", return_value=[]):
+            self.assertIn(("OK", f"Katalog {logi} istnieje."), sprawdzenie.sprawdz_instalacje(u))
+
     def test_klucz_cudzego_wlasciciela_i_klucz_ze_zlymi_prawami(self) -> None:
         zapisz_klucz(self.katalog)
         if os.geteuid() != 0:

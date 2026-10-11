@@ -51,7 +51,11 @@ CHRONIONE = frozenset({
     "/etc/ssh", "/etc/systemd", "/etc/danaco", "/etc/caddy", "/etc/sudoers.d", "/var/lib", "/var/log", "/boot/efi",
     "/root/.ssh", "/danaco/programy", "/danaco/uslugi", "/danaco/kosz",
 })
-CHRONIONE_WZORCE = ("/danaco-*/*", "/danaco-*/danaco-services/*", "/danaco-services/*")
+# Usługa diagnostyki w katalogu usług serwera: jej program (app/), dane (data/), strona i opis oraz katalogi dziennika akcji
+# (logs/danaco-diagnostic/production) nie znikają ze strony; pliki wewnątrz tych katalogów zmienia sama usługa.
+CHRONIONE_WZORCE = ("/danaco-*/*", "/danaco-*/danaco-services/*", "/danaco-services/*",
+                    "/danaco-*/danaco-services/danaco-diagnostic/*", "/danaco-services/danaco-diagnostic/*",
+                    "/danaco-*/danaco-services/logs/danaco-diagnostic", "/danaco-*/danaco-services/logs/danaco-diagnostic/*")
 # Katalog główny, od którego liczone są katalogi Danaco i /usr przy ochronie po obiekcie; zmieniany tylko w testach.
 KORZEN_SYSTEMU = "/"
 WZORZEC_KORZENIA_DANACO = "danaco-*"
