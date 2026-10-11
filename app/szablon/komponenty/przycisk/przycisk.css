@@ -16,8 +16,7 @@
     transition: background-color var(--czas-krotki), border-color var(--czas-krotki), color var(--czas-krotki);
   }
   .przycisk:hover { background: var(--przycisk-tlo-najechany); border-color: var(--przycisk-tlo-najechany); }
-  .przycisk svg { width: 16px; height: 16px; transition: transform var(--czas-zwykly) var(--ruch-sprezyna); }
-  .przycisk:hover .przycisk-strzalka { transform: translateX(5px); }
+  .przycisk svg { width: 16px; height: 16px; }
   .przycisk-obrys { background: transparent; color: var(--tekst-silny); border-color: var(--tekst-silny); }
   .przycisk-obrys:hover { background: var(--przycisk-tlo); border-color: var(--przycisk-tlo); color: var(--przycisk-tekst); }
   .przycisk-niebezpieczny { background: var(--niebezpieczny); border-color: var(--niebezpieczny); color: var(--na-niebezpiecznym); }

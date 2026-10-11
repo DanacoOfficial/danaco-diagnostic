@@ -12,7 +12,6 @@
   .tabela tr.tabela-problem > td:first-child { box-shadow: inset 3px 0 0 var(--uwaga-wyp); }
   .tabela tr.tabela-blad > td:first-child { box-shadow: inset 3px 0 0 var(--krytyczne-wyp); }
   .tabela .tabela-kol-akcja { width: 1%; white-space: nowrap; text-align: right; }
-  .tabela .tabela-wasko { width: 1%; white-space: nowrap; }
   .tabela .tabela-komorka-glowna { overflow-wrap: anywhere; width: 32%; min-width: 11rem; }
   .tabela td.tabela-liczba .tabela-pod-wartoscia { white-space: normal; }
   .tabela td.tabela-kol-grupa { min-width: 12rem; }
