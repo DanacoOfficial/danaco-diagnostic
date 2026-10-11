@@ -311,6 +311,21 @@ class TestRodzajuProcesuSesji(PrzypadekZKatalogiem):
         self.assertEqual((wpis["kategoria"], wpis["w_uzyciu"], wpis["krytyczny_rodzaj"], wpis["niemozliwe"]), ("wlasciciel-aplikacja", True, "sesja-aktywna", None))
         self.assertEqual(wpis["akcje"], ["zakoncz-proces", sesje.AKCJA_ZAKONCZENIA])
 
+    def test_sesja_aplikacji_z_piaskownica_to_jeden_wiersz_rodzaju_aplikacja(self) -> None:
+        # Aplikacja Claude: interpreter z programem w pierwszym argumencie → bwrap → Code CLI. Piaskownica i Code CLI pod nią nie są podagentami.
+        proc = FalszywyProc(self.katalog)
+        admin = os.getuid()
+        claude = "/danaco-server/danaco-services/code-cli/wersje/2.1.296/claude"
+        proc.dodaj(10, "python3", argv=["/usr/bin/python3", "/home/x/.claude/remote/ccd-cli/2.1.295-8b2928c330c4", "--output-format", "stream-json"], uid=admin)
+        proc.dodaj(11, "bwrap", ppid=10, argv=["/usr/bin/bwrap", "--dev-bind", "/", "/", "--", claude, "--strict-mcp-config"], uid=admin)
+        proc.dodaj(12, "claude", ppid=11, argv=[claude, "--strict-mcp-config"], uid=admin)
+        k = self.kontekst(ustawienia_probne(self.katalog), proc)
+        k.tabela_procesow = procesy.odczytaj_tabele(k, z_pamiecia=False)
+        sesje.podlacz(k)
+        wpisy = sesje.zbierz(k)["claude"]
+        self.assertEqual([(w["pid"], w["kategoria"]) for w in wpisy], [(10, "wlasciciel-aplikacja")])
+        self.assertEqual(sesje.liczba_sesji(k), 1)
+
 
 SKRYPT_CLAUDE = "import time\ntime.sleep(120)\n"
 

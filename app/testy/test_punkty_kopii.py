@@ -540,23 +540,20 @@ class TestPrzywracania(PodstawaPunktow):
         plan = self.wykonaj("punkt-przywroc-podglad", {"sciezka": str(self.wolumin / "dane"), "katalog": "/usr", "nazwa": "bin"})
         self.assertTrue(plan["wpis_krytyczny"])
 
-    def test_plik_krytyczny_wymaga_dodatkowego_potwierdzenia(self) -> None:
+    def test_plik_krytyczny_tylko_ostrzega(self) -> None:
+        # Podgląd opisuje skutek (`krytyczny`), a przywrócenie rusza po zatwierdzeniu przyciskiem, bez dodatkowego parametru potwierdzenia (R-08).
         with mock.patch.object(eksplorator, "rodzaj_pliku_krytycznego", return_value="fstab"):
             self.assertEqual(self.podglad()["krytyczny"], "fstab")
-            self.assertEqual(self.kod(self.przywroc), "plik-krytyczny")
-            self.assertFalse((self.docelowy / "konfiguracja.conf").exists())
-            self.assertEqual(self.kod(self.przywroc, potwierdzam_plik_krytyczny="sshd"), "plik-krytyczny")
-            self.assertEqual(self.przywroc(potwierdzam_plik_krytyczny="fstab")["status"], "przywrocono")
+            self.assertEqual(self.przywroc()["status"], "przywrocono")
+            self.assertTrue((self.docelowy / "konfiguracja.conf").exists())
 
-    def test_plik_krytyczny_pod_nowa_nazwa_tez_wymaga_potwierdzenia(self) -> None:
-        # Nowa nazwa w sudoers.d albo sshd_config.d/*.conf jest wczytywana tak samo jak stara.
+    def test_plik_krytyczny_pod_nowa_nazwa_tez_tylko_ostrzega(self) -> None:
         (self.docelowy / "konfiguracja.conf").write_text("obecna\n", encoding="utf-8")
         with mock.patch.object(eksplorator, "rodzaj_pliku_krytycznego", return_value="sshd"):
-            self.assertEqual(self.kod(self.przywroc, konflikt="nowa-nazwa"), "plik-krytyczny")
-            self.assertEqual(sorted(os.listdir(self.docelowy)), ["konfiguracja.conf"])
-            self.assertEqual(self.przywroc(konflikt="nowa-nazwa", potwierdzam_plik_krytyczny="sshd")["status"], "przywrocono")
+            self.assertEqual(self.przywroc(konflikt="nowa-nazwa")["status"], "przywrocono")
+            self.assertEqual(len(os.listdir(self.docelowy)), 2)
 
-    def test_katalog_z_plikiem_krytycznym_wymaga_potwierdzenia(self) -> None:
+    def test_katalog_z_plikiem_krytycznym_tylko_ostrzega(self) -> None:
         for cel, rodzaj in (("/etc/ssh/sshd_config.d", "sshd"), ("/etc/systemd/system", "systemd"), ("/etc", "sudoers"), ("/etc/caddy", "caddy")):
             with self.subTest(cel=cel):
                 self.assertEqual(punkty_kopii.rodzaj_krytyczny(cel, katalog=True), rodzaj)
@@ -565,8 +562,8 @@ class TestPrzywracania(PodstawaPunktow):
         with mock.patch.object(punkty_kopii, "rodzaj_krytyczny", side_effect=lambda cel, katalog: "systemd" if katalog else None):
             parametry = {"sciezka": str(self.wolumin / "etc"), "katalog": str(self.docelowy)}
             self.assertEqual(self.wykonaj("punkt-przywroc-podglad", parametry)["krytyczny"], "systemd")
-            self.assertEqual(self.kod(self.wykonaj, "punkt-przywroc", parametry), "plik-krytyczny")
-            self.assertFalse((self.docelowy / "etc").exists())
+            self.assertEqual(self.wykonaj("punkt-przywroc", parametry)["status"], "przywrocono")
+            self.assertTrue((self.docelowy / "etc").exists())
 
     def test_katalog_przywracany_w_calosci(self) -> None:
         wynik = self.wykonaj("punkt-przywroc", {"sciezka": str(self.wolumin / "etc"), "katalog": str(self.docelowy)})

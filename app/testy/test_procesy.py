@@ -24,6 +24,7 @@ class TestNazw(unittest.TestCase):
             ("python3", ["/usr/bin/python3", "-m", "http.server", "8000"], "python3 -m http.server"),
             ("python3", ["python3", "-c", "print(1)"], "python3"),
             ("2.1.286", ["/home/admin/.claude/remote/ccd-cli/2.1.286", "--verbose"], "ccd-cli/2.1.286"),
+            ("python3", ["/usr/bin/python3", "/home/admin/.claude/remote/ccd-cli/2.1.295-8b2928c330c4", "--verbose"], "ccd-cli/2.1.295-8b2928c330c4"),
             ("sshd-session", ["sshd-session: admin [priv]"], "sshd-session"),
             ("nginx", ["nginx: worker process"], "nginx"),
             ("MainThread", ["/usr/bin/node", "--version"], "node"),
