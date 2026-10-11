@@ -168,11 +168,17 @@ class TestTabeli(PrzypadekZKatalogiem):
         _, wynik = self.zbierz()
         self.assertEqual([p["pid"] for p in wynik["procesy"]["zatrzymane"]], [700])
 
-    def test_wiszace_wymagaja_dwoch_probek(self) -> None:
+    def zapisz_io(self, pid: int, rchar: int) -> None:
+        (self.proc.korzen / str(pid) / "io").write_text(f"rchar: {rchar}\nwchar: 0\nsyscr: 1\nread_bytes: 0\n", encoding="utf-8")
+
+    def test_wiszace_wymagaja_minuty_bez_postepu(self) -> None:
         self.proc.dodaj(800, "rsync", stan="D", argv=["rsync"])
         _, pierwsza = self.zbierz()
         self.assertEqual(pierwsza["procesy"]["wiszace"], [])
         self.zegar.przesun(10)
+        _, druga = self.zbierz()
+        self.assertEqual(druga["procesy"]["wiszace"], [], "kilka kolejnych próbek w stanie D to jeszcze nie zawieszenie")
+        self.zegar.przesun(55)
         _, druga = self.zbierz()
         self.assertEqual([p["pid"] for p in druga["procesy"]["wiszace"]], [800])
         wiszacy = druga["procesy"]["wiszace"][0]
@@ -183,6 +189,27 @@ class TestTabeli(PrzypadekZKatalogiem):
         self.zegar.przesun(10)
         _, trzecia = self.zbierz()
         self.assertEqual(trzecia["procesy"]["wiszace"], [])
+
+    def test_proces_czytajacy_dysk_z_postepem_nie_jest_wiszacy(self) -> None:
+        """`grep` po dużym katalogu stoi w stanie D przez większość czasu, ale jego liczniki odczytu rosną: to praca, nie zawieszenie."""
+        for numer in range(12):
+            self.proc.dodaj(810, "grep", stan="D", argv=["grep", "-r", "x", "/duzy"])
+            self.zapisz_io(810, 1_000_000 * (numer + 1))
+            _, wynik = self.zbierz()
+            self.assertEqual(wynik["procesy"]["wiszace"], [], f"próbka {numer}")
+            self.zegar.przesun(10)
+        # Postęp ustał: po minucie bez zmian licznika proces jest uznany za wiszący.
+        for _ in range(8):
+            _, wynik = self.zbierz()
+            self.zegar.przesun(10)
+        self.assertEqual([p["pid"] for p in wynik["procesy"]["wiszace"]], [810])
+
+    def test_watek_jadra_w_stanie_d_nie_jest_wiszacy(self) -> None:
+        self.proc.dodaj(2, "jbd2/dm-2-8", stan="D", ppid=0, flagi=procesy.PF_KTHREAD, cwd="/")
+        for _ in range(10):
+            _, wynik = self.zbierz()
+            self.zegar.przesun(10)
+        self.assertEqual(wynik["procesy"]["wiszace"], [])
 
     def stary_start(self, wiek_s: int) -> int:
         return int((1_000_000 - wiek_s) * 100)

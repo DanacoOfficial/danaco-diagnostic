@@ -302,7 +302,7 @@ class Zbieracz:
             ),
             (
                 "wiszace", "ostrzezenie",
-                "Proces {nazwa} (PID {pid}) od ponad 10 sekund czeka na dysk lub urządzenie i nie reaguje. "
+                "Proces {nazwa} (PID {pid}) od ponad minuty czeka na dysk lub urządzenie i nie robi postępu. "
                 "Jeśli to się utrzymuje, sprawdź dysk albo udział sieciowy.",
             ),
             (

@@ -313,7 +313,7 @@ export const OPISY = {
   procesy: {
     zombie: "Proces zakończony, ale nieodebrany (zombie), już nie działa i nie zajmuje pamięci ani procesora. Został po nim tylko wpis na liście procesów, bo program nadrzędny nie odebrał informacji o jego końcu. Wpis zniknie dopiero po zakończeniu programu nadrzędnego, dlatego przycisk dotyczy programu nadrzędnego. Uwaga: bywa on częścią usługi albo kontenera, więc jego zakończenie może je zatrzymać.",
     sieroty: "Proces pozostawiony pracuje dalej, choć sesja, która go uruchomiła, już się zakończyła albo jego katalog roboczy usunięto. Nikt na niego nie czeka, więc zwykle można go bezpiecznie zakończyć.",
-    wiszace: "Proces czekający na dysk od co najmniej 10 sekund czeka na dysk albo udział sieciowy (stan D), a system nie pozwala tego przerwać. Nie da się go zakończyć z tej strony. Jeśli trwa to długo, sprawdź dysk albo połączenie sieciowe.",
+    wiszace: "Proces czekający na dysk od ponad minuty, bez żadnego postępu w czytaniu i zapisie, czeka na dysk albo udział sieciowy (stan D), a system nie pozwala tego przerwać. Nie da się go zakończyć z tej strony. Jeśli trwa to długo, sprawdź dysk albo połączenie sieciowe.",
     zapomniane: "Proces bezczynny po próbach działa od wielu godzin, prawie nie używa procesora i wygląda na pozostałość po próbach, np. serwer testowy. Zwykle można go zakończyć — najpierw upewnij się, że nikt z niego nie korzysta.",
     zatrzymane: "Proces wstrzymany nic nie robi, dopóki ktoś go nie wznowi. Zwykle to pozostałość po przerwanej pracy w terminalu.",
     najwieksze: "Procesy zajmujące najwięcej pamięci. To zwykłe, działające programy, więc zakończenie któregoś przerwie jego pracę.",

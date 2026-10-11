@@ -312,7 +312,7 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
     zapomniany = _proces(7002, "python3", "session-12.scope (admin)", teraz, pamiec_b=80 * MIB, cpu=0.0, wiek_s=86400, powod="Działa od 1 dzień i prawie nie używa procesora (0,0% przez ostatnie 10 minut) — wygląda na pozostałość po próbach.", ryzyko="niskie",
                          rola="zbedny", polecenie=_dlugie_polecenie())
     zapomniany["porzadek"] = zapomniany_porzadek
-    wiszacy = _proces(7003, "tar", "session-13.scope (admin)", teraz, stan="D", powod="Proces od co najmniej 10 sekund czeka na dysk lub urządzenie (stan D). Dopóki czeka, system nie pozwala go zakończyć.",
+    wiszacy = _proces(7003, "tar", "session-13.scope (admin)", teraz, stan="D", powod="Proces od ponad minuty czeka na dysk lub urządzenie bez żadnego postępu (stan D). Dopóki czeka, system nie pozwala go zakończyć.",
                       skutek="Proces czeka na dysk lub urządzenie (stan D): sygnał zadziała dopiero wtedy, gdy oczekiwanie się skończy, więc zakończenie może potrwać.")
     zatrzymany = _proces(7004, "vim", "session-13.scope (admin)", teraz, stan="T", powod="Proces został wstrzymany (stan T) i nic nie robi, dopóki ktoś go nie wznowi.", ryzyko="niskie", rola="zbedny")
     sesja_chroniona = {**_proces(7100, "ccd-cli/2.1.286", "session-12.scope (admin)", teraz, pamiec_b=350 * MIB, akcje=("zakoncz-sesje-claude",), ryzyko="wysokie", rola="sesja-claude", krytyczny_rodzaj="sesja-aktywna",

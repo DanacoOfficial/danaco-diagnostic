@@ -95,10 +95,14 @@ class StanProcesow:
     def __init__(self) -> None:
         self.ticki: dict[tuple[int, str], tuple[float, int]] = {}
         self.migawki: deque[tuple[float, dict[tuple[int, str], int]]] = deque(maxlen=14)
-        self.stan_d: set[tuple[int, str]] = set()
+        # Proces w stanie D: od kiedy trwa bez postępu (zegar monotoniczny) i licznik postępu z ostatniej próbki.
+        self.stan_d: dict[tuple[int, str], tuple[float, int]] = {}
         self.zmienne: dict[tuple[int, str], dict[str, str]] = {}
         self.ostatnie_powody: dict[tuple[int, str], dict[str, str]] = {}
         self.ostatnie_cpu_10min: dict[tuple[int, str], float] = {}
+
+
+MIN_CZAS_STANU_D_S = 60.0
 
 
 def _klucz(p: Proces) -> tuple[int, str]:
@@ -619,6 +623,18 @@ def zastosuj_ostatnie_powody(k: Kontekst, tabela: list[Proces]) -> None:
             p.cpu_10min = stan.ostatnie_cpu_10min.get(klucz)
 
 
+def _licznik_postepu(k: Kontekst, p: Proces) -> int:
+    """Czas procesora i bajty odczytane oraz zapisane przez proces (`/proc/<pid>/io`): suma rośnie, dopóki proces coś robi, nawet gdy w chwili
+    próbki stoi w stanie D (np. `grep` czytający duży katalog). Bez dostępu do `io` liczy się sam czas procesora."""
+    surowe = _odczytaj(k.proc / str(p.pid) / "io", 4096)
+    razem = p.ticki
+    for wiersz in (surowe or b"").decode("ascii", errors="replace").splitlines():
+        nazwa, _, wartosc = wiersz.partition(":")
+        if nazwa in ("rchar", "wchar") and wartosc.strip().isdigit():
+            razem += int(wartosc)
+    return razem
+
+
 def zbierz(k: Kontekst) -> dict[str, Any]:
     """Sekcje `procesy`, `grupy`, `najwieksze`, `najwiecej_cpu`, `najwieksze_swap` oraz tabela w kontekście."""
     stan = k.pamiec("procesy", StanProcesow)
@@ -633,10 +649,18 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
     wykluczone = {p.pid for p in tabela if "sierota" in p.powody}
     for pid, powod in _znajdz_zapomniane(k, tabela, po_pid, wykluczone).items():
         po_pid[pid].powody["zapomniany"] = powod
-    stan_d = {_klucz(p) for p in tabela if p.stan == "D"}
+    teraz = time.monotonic()
+    stan_d: dict[tuple[int, str], tuple[float, int]] = {}
     for p in tabela:
-        if _klucz(p) in stan_d and _klucz(p) in stan.stan_d:
-            p.powody["wiszacy"] = "Proces od co najmniej 10 sekund czeka na dysk lub urządzenie (stan D). Dopóki czeka, system nie pozwala go zakończyć."
+        # Wątki jądra (jbd2, kworker) stoją w stanie D przy zwykłej pracy dysku, więc nie są „wiszące”.
+        if p.stan != "D" or p.jadro:
+            continue
+        licznik = _licznik_postepu(k, p)
+        poprzedni = stan.stan_d.get(_klucz(p))
+        od = poprzedni[0] if poprzedni is not None and poprzedni[1] == licznik else teraz
+        stan_d[_klucz(p)] = (od, licznik)
+        if teraz - od >= MIN_CZAS_STANU_D_S:
+            p.powody["wiszacy"] = "Proces od ponad minuty czeka na dysk lub urządzenie bez żadnego postępu (stan D). Dopóki czeka, system nie pozwala go zakończyć."
     stan.stan_d = stan_d
 
     def lista(kategoria: str) -> list[dict[str, Any]]:
