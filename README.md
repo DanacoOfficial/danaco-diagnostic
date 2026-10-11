@@ -34,7 +34,7 @@ miejsc Code CLI, pokazuje wersje Code CLI i pozwala zmieniać konfigurację miej
 Repozytorium ma też katalog `diagnostic-config/` (wartości startowe ustawień serwerów; instalator kopiuje je do
 `app/diagnostic-config/`), katalog `dokumentacja/` (stan i dziennik rozbudowy, opis `dokumentacja/README.md`) i plik
 `ruff.toml` (reguły lintera) oraz `.gitignore` (pamięć podręczna Pythona); tych trzech instalator nie kopiuje. Żywe ustawienia, klucze i profil właściciela leżą poza
-katalogiem wyjścia, w katalogu sekretów serwera `<sekrety>` = `/<serwer>/danaco-config/secrets/danaco-diagnostic` (root 0711,
+katalogiem wyjścia, w katalogu sekretów serwera `<sekrety>` = `/etc/danaco/secrets/danaco-diagnostic` (root 0711,
 pliki 0600; na serwerze bez katalogu głównego Danaco `/etc/danaco/danaco-diagnostic`); kopia ustawień obu serwerów jest w
 repozytorium `danaco-serwer-config` (`diagnostic/<serwer>/`).
 
@@ -598,7 +598,7 @@ Kontrakt wersji 1 z uzupełnieniami; trwała wersja tej specyfikacji (katalog se
 | Jednostka, polecenie | `danaco-diagnostic.service` (root, `Type=notify`, strażnik 90 s), `/usr/local/sbin/danaco-diagnostic {usluga,stan,strona,wykonaj-podpisane,sprawdz}` |
 | Interpreter | `/usr/bin/python3`, tylko biblioteka standardowa |
 | Nasłuch | `127.0.0.1:9180` i adres serwera w tunelu danaco-vrack (`10.77.0.2` nexus, `10.77.0.1` server; `IP_FREEBIND`, więc działa przed powstaniem `danaco-vrack`); nigdy adresy publiczne ani vRack |
-| Ustawienia | `<sekrety>/ustawienia.json` (root 0600; `<sekrety>` = `/<serwer>/danaco-config/secrets/danaco-diagnostic`, na serwerze bez katalogu głównego Danaco `/etc/danaco/danaco-diagnostic`) |
+| Ustawienia | `<sekrety>/ustawienia.json` (root 0600; `<sekrety>` = `/etc/danaco/secrets/danaco-diagnostic`, na serwerze bez katalogu sekretów `/etc/danaco/danaco-diagnostic`) |
 | Klucz serwerów | `<sekrety>/klucz-serwerow` (0600, 64 znaki szesnastkowe, ten sam na obu serwerach) |
 | Klucz powiadomień push | `<sekrety>/vapid.klucz` (0600, klucz prywatny VAPID, tworzony przy pierwszym uruchomieniu usługi na serwerze naprawczym; jego wymiana unieważnia subskrypcje urządzeń). Subskrypcje urządzeń są w profilu `wlasciciel.json` (pole `powiadomienia`) |
 | Stan bieżący | `/run/danaco-diagnostic/stan.json` (stan lokalny), `trend.json`, `nonce`, `ssh-<konto>/<serwer>` (gniazdo trwałego połączenia zapasowej drogi SSH) |

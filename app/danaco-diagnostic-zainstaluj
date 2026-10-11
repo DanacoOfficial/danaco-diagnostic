@@ -19,11 +19,11 @@ else
 	DOMYSLNE_WYJSCIE=/danaco-services/danaco-diagnostic
 	DAWNE_WYJSCIE=""
 fi
-# Ustawienia, klucz serwerów i profil właściciela: katalog sekretów serwera (root 0711, pliki 0600); serwer bez katalogu
-# głównego Danaco trzyma je w /etc/danaco/danaco-diagnostic. Usługa wybiera to samo miejsce (ustawienia.py).
+# Ustawienia, klucz serwerów i profil właściciela: /etc/danaco/secrets/danaco-diagnostic (katalog sekretów serwera, root 0711, pliki
+# 0600); serwer bez katalogu /etc/danaco/secrets trzyma je w /etc/danaco/danaco-diagnostic. Usługa wybiera to samo miejsce (ustawienia.py).
 DAWNE_SEKRETY=/etc/danaco/danaco-diagnostic
-if [ -n "$KATALOG_SERWERA" ] && [ -d "$KATALOG_SERWERA/danaco-config/secrets" ]; then
-	KATALOG_SEKRETOW=$KATALOG_SERWERA/danaco-config/secrets/danaco-diagnostic
+if [ -n "$KATALOG_SERWERA" ] && [ -d /etc/danaco/secrets ]; then
+	KATALOG_SEKRETOW=/etc/danaco/secrets/danaco-diagnostic
 else
 	KATALOG_SEKRETOW=$DAWNE_SEKRETY
 fi

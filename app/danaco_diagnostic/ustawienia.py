@@ -32,9 +32,10 @@ PROGI_DOMYSLNE: dict[str, tuple[float, float]] = {
 KATALOG_SERWERA = Path("/") / socket.gethostname().split(".")[0]
 KOSZ_DOMYSLNY = KATALOG_SERWERA / "danaco-trash"
 SESJE_DOMYSLNE = KATALOG_SERWERA / "danaco-user" / "sessions"
-# Ustawienia, klucze i profil właściciela leżą w katalogu sekretów serwera; serwer bez katalogu głównego Danaco (dodany ze
-# strony) trzyma je w /etc/danaco/danaco-diagnostic. Katalog zakłada instalator, więc usługa i instalator wybierają to samo miejsce.
-KATALOG_SEKRETOW_SERWERA = KATALOG_SERWERA / "danaco-config" / "secrets" / "danaco-diagnostic"
+# Ustawienia, klucze i profil właściciela leżą w katalogu sekretów serwera (/etc/danaco/secrets/danaco-diagnostic, prawdziwy
+# katalog, bez dowiązań); serwer bez katalogu sekretów Danaco (dodany ze strony) trzyma je w /etc/danaco/danaco-diagnostic.
+# Katalog zakłada instalator, więc usługa i instalator wybierają to samo miejsce.
+KATALOG_SEKRETOW_SERWERA = Path("/etc/danaco/secrets/danaco-diagnostic")
 KATALOG_SEKRETOW = KATALOG_SEKRETOW_SERWERA if KATALOG_SEKRETOW_SERWERA.is_dir() else Path("/etc/danaco/danaco-diagnostic")
 SCIEZKA_USTAWIEN = KATALOG_SEKRETOW / "ustawienia.json"
 # Katalogi konfiguracji Claude Code (z podkatalogiem `projects`) poza domami kont: profile Code CLI aplikacji w katalogach
@@ -189,7 +190,7 @@ class ZarzadzaniePoczta:
     serwer: str
     adres_api: str = "http://127.0.0.1:2580"
     uzytkownik: str = "admin"
-    plik_hasla: Path = Path("/danaco-server/danaco-config/secrets/danaco-mail/hotmail/admin.haslo")
+    plik_hasla: Path = Path("/etc/danaco/secrets/danaco-mail/hotmail/admin.haslo")
     plik_tokenu_cloudflare: Path = KATALOG_SEKRETOW / "cloudflare-poczta.token"
 
 
