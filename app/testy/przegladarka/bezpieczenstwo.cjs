@@ -272,8 +272,9 @@ async function scenariuszKont(przegladarka) {
   await strona.locator("#tabela-konta tbody tr .tabela-nazwa-wiersza").first().waitFor({ timeout: 8000 });
   const wiersz = (nazwa) => strona.locator("#tabela-konta tbody tr", { has: strona.locator(".tabela-nazwa-wiersza", { hasText: new RegExp("^" + nazwa + "$") }) });
   const przyciskiWiersza = (nazwa) => wiersz(nazwa).locator("td").last().locator("button").evaluateAll((l) => l.map((b) => b.textContent.trim()));
-  wynik("konta: konta właściciela i usług są chronione, bez przycisków zmian", (await przyciskiWiersza("root")).length === 0 && (await przyciskiWiersza("admin")).length === 0
-    && (await przyciskiWiersza("danaco-nexus-2-languagetool")).length === 0);
+  wynik("konta: konta właściciela i usług mają te same przyciski zmian co inne konta",
+    (await przyciskiWiersza("root")).join("|") === "Zablokuj|Ustaw hasło|Usuń konto" && (await przyciskiWiersza("admin")).join("|") === "Zablokuj|Ustaw hasło|Usuń konto"
+    && (await przyciskiWiersza("danaco-nexus-2-languagetool")).join("|") === "Zablokuj|Ustaw hasło|Usuń konto");
   wynik("konta: zwykłe konto ma zablokowanie, hasło i usunięcie", (await przyciskiWiersza("anna-kowalska")).join("|") === "Zablokuj|Ustaw hasło|Usuń konto", (await przyciskiWiersza("anna-kowalska")).join("|"));
 
   await otworzOknoPrzyciskiem(strona, klucz(strona, "konta|jan|usun"));
@@ -294,6 +295,7 @@ async function scenariuszKont(przegladarka) {
 async function scenariuszHasla(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, KONTA);
   await strona.locator("#tabela-konta tbody tr .tabela-nazwa-wiersza").first().waitFor({ timeout: 8000 });
+  await strona.locator('[data-klucz="zarz|pole|konto-hasla"] select').selectOption("anna-kowalska");
   const ustaw = klucz(strona, "konta|haslo|ustaw");
   wynik("hasło: bez hasła przycisk jest wyłączony z powodem", (await ustaw.getAttribute("aria-disabled")) === "true" && /co najmniej 12 znaków/.test(await ustaw.getAttribute("data-opis")));
   await wpisz(strona, "nowe-haslo", "Krotkie-1");

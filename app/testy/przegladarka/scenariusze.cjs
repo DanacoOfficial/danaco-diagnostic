@@ -593,9 +593,9 @@ async function scenariuszZarzadzaniaUslugami(przegladarka) {
   await zamknij();
 
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi/ssh.service");
-  wynik("usługa chroniona: brak przycisków zatrzymania, powód prostym językiem", (await panel.locator("button").count()) === 0 && /Zatrzymanie odcięłoby dostęp do serwera \(SSH\)/.test(await panel.innerText()), await panel.innerText());
+  wynik("usługa krytyczna (SSH): panel ma uruchomienie ponowne, zatrzymanie i wyłączenie, bez napisu o ochronie", JSON.stringify((await przyciskiPanelu()).sort()) === JSON.stringify(["Uruchom ponownie", "Wyłącz przy starcie", "Zatrzymaj"]) && !/chronion|Zatrzymanie odcięłoby/i.test(await panel.innerText()), await panel.innerText());
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi/danaco-caddy.service");
-  wynik("Caddy: tylko ponowne uruchomienie, zatrzymanie z powodem", JSON.stringify(await przyciskiPanelu()) === JSON.stringify(["Uruchom ponownie"]) && /wszystkie strony na tym serwerze/.test(await panel.innerText()), await panel.innerText());
+  wynik("Caddy: uruchomienie ponowne i zatrzymanie jak każda usługa, bez powodu blokady", (await przyciskiPanelu()).includes("Uruchom ponownie") && (await przyciskiPanelu()).includes("Zatrzymaj") && !/chronion/i.test(await panel.innerText()), await panel.innerText());
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi/danaco-zadanie-statyczne.service");
   wynik("usługa statyczna: Uruchom, a włączanie z powodem", JSON.stringify(await przyciskiPanelu()) === JSON.stringify(["Uruchom"]) && /usługa wbudowana/.test(await panel.innerText()), await panel.innerText());
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi/zablokowana-probna.service");
@@ -2597,7 +2597,7 @@ async function scenariuszZapory(przegladarka) {
     wynik("zapora: reguła " + naLaczu(cel) + " ma przycisk usuwania i nie jest oznaczona jako chroniona", !(await wiersz(naLaczu(cel)).innerText()).includes("Chroniona") && (await wiersz(naLaczu(cel)).locator('button:text-is("Usuń regułę")').count()) === 1);
   }
   wynik("zapora: opisy reguł są po polsku („na łączu”), bez angielskiego „on”", /na łączu danaco-vrack/.test(t) && !/ on danaco-vrack/.test(t));
-  wynik("zapora: pozostałe reguły mają przycisk usunięcia", (await strona.locator('#tabela-zapora button:text-is("Usuń regułę")').count()) === 3);
+  wynik("zapora: każda reguła ma przycisk usunięcia albo zdjęcia blokady", (await strona.locator('#tabela-zapora button:text-is("Usuń regułę"), #tabela-zapora button:text-is("Zdejmij blokadę")').count()) === (await strona.locator("#tabela-zapora tbody tr").count()));
 
   await wiersz("80/tcp").locator('button:text-is("Usuń regułę")').click();
   await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
@@ -3573,7 +3573,8 @@ async function scenariuszKontaPoczty(przegladarka) {
   // konto administracyjne jest tylko do odczytu
   await przejdz(strona, "#/poczta/konto/a");
   await czekajNaTytul(strona, /^admin@danaco-group\.pl$/);
-  wynik("konto poczty: konto administracyjne nie ma przycisków zmian", /konto administracyjne/i.test(await widokTekst(strona)) && (await strona.locator("button", { hasText: /Usuń konto|Ustaw to hasło|Wyłącz konto/ }).count()) === 0);
+  wynik("konto poczty: konto administracyjne ma ostrzeżenie o skutku i te same przyciski zmian", /konto administracyjne/i.test(await widokTekst(strona)) && /odetnie diagnostykę/.test(await widokTekst(strona))
+    && (await strona.locator("button", { hasText: /Usuń konto|Ustaw to hasło|Wyłącz konto/ }).count()) > 0);
   await przejdz(strona, "#/poczta/konto/nie-ma");
   wynik("konto poczty: nieznane konto ma komunikat", /Nie ma takiego konta/.test(await widokTekst(strona)));
   wynik("konto poczty: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));

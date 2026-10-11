@@ -534,7 +534,7 @@ function obslugaPoczty(zadanie, wynik, adres, cialo) {
   if (scenariusz.poczta === "blad" && operacja !== "cloudflare") return bladPoczty(zadanie, wynik, 502, "stalwart-niedostepny", "Serwer pocztowy nie odpowiada. Sprawdź, czy usługa danaco-poczta działa.");
   const konto = cialo && wszystkieKontaPoczty().find((k) => k.id === cialo.id);
   const domena = cialo && poczta.domeny.find((d) => d.id === (cialo.id || cialo.domena_id));
-  const chronione = () => konto && konto.administrator && bladPoczty(zadanie, wynik, 409, "konto-chronione", "To konto administracyjne serwera pocztowego, którego używa diagnostyka. Zmienia się je w konsoli serwera.");
+  const chronione = () => false;
   switch (operacja) {
     case "przeglad":
       return odpowiedz(zadanie, wynik, 200, { ok: true, domeny: poczta.domeny });
