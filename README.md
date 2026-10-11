@@ -799,7 +799,9 @@ zwracają 401 `sesja-wygasla`; wyjątek: narzędzia lokalne (127.0.0.1 bez nagł
 dziennik napraw bez sesji, a w `wykonaj` podają hasło właściciela. Profil, serwery, pliki, kosz, asystent i terminal zawsze wymagają sesji. Ważność przedłużają `przygotuj`, `wykonaj` i `POST /api/sesja/aktywnosc` (strona wysyła go
 najwyżej co minutę po kliknięciu albo klawiszu); `POST /api/sesja/wyloguj` kończy sesję. Urządzenia: zalogowana
 strona pod adresem publicznym — `POST /api/profil/urzadzenie/opcje`, potem `POST /api/profil/urzadzenie
-{"odpowiedz", "nazwa"}`. Logowanie kodem i dodanie urządzenia wysyłają właścicielowi powiadomienie e-mailem.
+{"odpowiedz", "nazwa"}`. Logowanie kodem i dodanie urządzenia wysyłają właścicielowi powiadomienie e-mailem. Zdarzenia dziennika: `logowanie`, `kod-email`, `urzadzenie`, `wylogowanie`; kluczy,
+kodów i haseł nie widać w dzienniku. Odrzucone potwierdzenie tożsamości (`odmowa:klucz-niepoprawny`) zapisuje flagi uwierzytelniacza
+(`0x01` to sama obecność, `0x05` obecność i weryfikacja) oraz jego rodzaj (`platform`, `cross-platform` albo `nieznany`).
 
 **Profil i poczta**: profil właściciela (`profil`, domyślnie `<sekrety>/wlasciciel.json`, root
 0600): adres e-mail (na start z `email_wlasciciela`) i urządzenia z kluczami publicznymi. Widok strony `#/profil`
@@ -1189,9 +1191,7 @@ dzienniku; w dzienniku akcji są wpisy `powiadomienia-push` (dodano, usunięto, 
 
 **Serwer wyłączony**: pole `wylaczony` sąsiada w ustawieniach, `POST /api/serwery/wylacz {"nazwa","wylaczony"}` (przyciski
 „Oznacz jako wyłączony” i „Włącz kontrolę” na stronie serwera); wyłączony serwer nie jest odpytywany, nie daje alarmów ani
-e-maili, na pulpicie ma kafelek „Wyłączony”. Zdarzenia dziennika: `logowanie`, `kod-email`, `urzadzenie`, `wylogowanie`; kluczy,
-kodów i haseł nie widać w dzienniku. Odrzucone potwierdzenie tożsamości (`odmowa:klucz-niepoprawny`) zapisuje flagi uwierzytelniacza
-(`0x01` to sama obecność, `0x05` obecność i weryfikacja) oraz jego rodzaj (`platform`, `cross-platform` albo `nieznany`).
+e-maili, na pulpicie ma kafelek „Wyłączony”.
 
 **Akcje na innym serwerze**: hasło sprawdza tylko serwer naprawczy, a naprawy własnego serwera wykonuje on lokalnie. Po sprawdzeniu wysyła polecenie `{"akcja", "cel", "tryb": "przygotuj"|"wykonaj",
 "zlecil", "czas", "nonce"}` (JSON z posortowanymi kluczami) z nagłówkiem `X-Danaco-Diagnostic-Podpis: HMAC-SHA256(klucz, treść)` — HTTP przez
