@@ -1113,7 +1113,7 @@ class TestMowy(PodstawaAsystenta):
         def fabryka(*argumenty: Any, **nazwane: Any) -> asystent_mowa.KlientGoogle:
             return asystent_mowa.KlientGoogle(*argumenty, otworz=otworz, uruchom=uruchom, **nazwane)
         sasiad = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server-ssh", "ssh_konto": "agent"}
-        mowa = {"google_klucz": str(klucz), "ffmpeg": "/opt/ffmpeg", "ffmpeg_serwer": "danaco-server"}
+        mowa = {"google_klucz": str(klucz), "ffmpeg": "/opt/ffmpeg", "ffmpeg_serwer": "danaco-server", "piper": str(self.katalog / "brak-pipera")}
         self.u = ustawienia_probne(self.katalog, sasiedzi=[sasiad], asystent={"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny),
                                                                                 "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"], "mowa": mowa})
         mowa_asystenta = asystent_mowa.MowaAsystenta(lambda: self.u, self.asystent.dostepnosc, lambda: self.katalog, fabryka_klienta=fabryka)
