@@ -89,26 +89,27 @@ def zmierz(kosz: Path) -> dict[str, Any]:
     while stos:
         katalog, glebokosc = stos.pop()
         try:
+            # Katalog kosza bywa płaski i ma setki tysięcy wpisów (571 tys. na danaco-nexus): wpisy są przetwarzane po jednym, bez listy
+            # całego katalogu (lista obiektów DirEntry zajmowała ponad 150 MB w usłudze z limitem 768 MB).
             with os.scandir(katalog) as elementy:
-                zawartosc = list(elementy)
+                for element in elementy:
+                    czas_wpisu = czas_z_nazwy(element.name)
+                    jest_katalogiem = element.is_dir(follow_symlinks=False)
+                    if czas_wpisu is not None or not jest_katalogiem or glebokosc >= MAKS_GLEBOKOSC:
+                        try:
+                            stat = element.stat(follow_symlinks=False)
+                        except OSError:
+                            continue
+                        wpisy += 1
+                        czas = czas_wpisu if czas_wpisu is not None else stat.st_ctime
+                        najstarszy = czas if najstarszy is None else min(najstarszy, czas)
+                        rozmiar += zajetosc(stat, widziane)
+                        if jest_katalogiem:
+                            rozmiar += rozmiar_drzewa(element.path, termin, widziane)
+                    else:
+                        stos.append((element.path, glebokosc + 1))
         except OSError:
             continue
-        for element in zawartosc:
-            czas_wpisu = czas_z_nazwy(element.name)
-            jest_katalogiem = element.is_dir(follow_symlinks=False)
-            if czas_wpisu is not None or not jest_katalogiem or glebokosc >= MAKS_GLEBOKOSC:
-                try:
-                    stat = element.stat(follow_symlinks=False)
-                except OSError:
-                    continue
-                wpisy += 1
-                czas = czas_wpisu if czas_wpisu is not None else stat.st_ctime
-                najstarszy = czas if najstarszy is None else min(najstarszy, czas)
-                rozmiar += zajetosc(stat, widziane)
-                if jest_katalogiem:
-                    rozmiar += rozmiar_drzewa(element.path, termin, widziane)
-            else:
-                stos.append((element.path, glebokosc + 1))
     return {"rozmiar_b": rozmiar, "wpisy": wpisy, "najstarszy": iso(najstarszy)}
 
 

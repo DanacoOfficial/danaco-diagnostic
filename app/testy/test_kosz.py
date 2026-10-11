@@ -74,6 +74,23 @@ class TestKosza(PrzypadekZKatalogiem):
         self.assertEqual(drugi["nastepne_czyszczenie"], "2026-10-04T00:00:00Z")
         self.assertRegex(drugi["zmierzono"], r"^\d{4}-\d\d-\d\dT")
 
+    def test_plaski_katalog_kosza_jest_mierzony_bez_listy_wszystkich_wpisow(self) -> None:
+        """Na danaco-nexus katalog kosza ma ponad 570 tys. wpisów: lista obiektów DirEntry całego katalogu zajmowała ponad 150 MB."""
+        import tracemalloc
+
+        plaski = self.katalog / "kosz" / "cache"
+        plaski.mkdir(parents=True)
+        for numer in range(20000):
+            (plaski / f"2026-10-10T10-00-00-1-{numer}_plik-o-dlugiej-nazwie-{numer:08d}").write_bytes(b"x")
+        tracemalloc.start()
+        try:
+            wynik = kosz.zmierz(self.katalog / "kosz")
+            szczyt = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        self.assertEqual(wynik["wpisy"], 20000)
+        self.assertLess(szczyt, 1024 * 1024, f"szczyt pamięci {szczyt} B przy 20 tys. wpisów")
+
     def test_termin_czyszczenia_z_pamieci_i_ostatni_znany_przy_bledzie(self) -> None:
         polecenia: list[list[str]] = []
         odpowiedzi = [(0, "NextElapseUSecRealtime=@4102444800\n"), (1, "")]
