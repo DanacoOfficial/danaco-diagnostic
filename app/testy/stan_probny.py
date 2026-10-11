@@ -22,15 +22,15 @@ def _proces(pid: int, nazwa: str, grupa: str, teraz: datetime, *, pamiec_b: int 
         "pid": pid, "start": str(1000 + pid), "uzytkownik": uzytkownik, "nazwa": nazwa, "polecenie": pelne if len(pelne) <= 200 else pelne[:199] + "…", "stan": stan,
         "od": _iso(teraz - timedelta(seconds=wiek_s)), "wiek_s": wiek_s, "cpu_proc": cpu, "pamiec_b": pamiec_b, "swap_b": swap_b, "grupa": grupa,
         "powod": powod, "skutek": skutek, "akcje": list(akcje), "krytyczny": not akcje and stan != "Z", "blokada": blokada, "ryzyko": ryzyko,
-        "blokada_rodzaj": blokada_rodzaj, "rola": rola, "polecenie_pelne": pelne, "katalog_roboczy": f"/danaco/projekty/{nazwa}", "ppid": 1,
+        "blokada_rodzaj": blokada_rodzaj, "rola": rola, "polecenie_pelne": pelne, "katalog_roboczy": f"/danaco-nexus/danaco-projects/{nazwa}", "ppid": 1,
         "rodzic_nazwa": "systemd", "watki": 4, "potomne": 0, "cpu_10min_proc": cpu,
     }
 
 
 def _dlugie_polecenie() -> str:
     """Polecenie dłuższe niż 900 znaków: w tabeli jedna linia, na stronie szczegółów całość z przenoszeniem."""
-    opcje = " ".join(f"--parametr-numer-{i}=/danaco/projekty/przyklad/katalog-{i}/plik.json" for i in range(16))
-    return f"/usr/bin/node /danaco/projekty/przyklad/serwer.js {opcje} --token=•••"
+    opcje = " ".join(f"--parametr-numer-{i}=/danaco-nexus/danaco-projects/przyklad/katalog-{i}/plik.json" for i in range(16))
+    return f"/usr/bin/node /danaco-nexus/danaco-projects/przyklad/serwer.js {opcje} --token=•••"
 
 
 def _glowny_dlugiego_kontenera(i: int, teraz: datetime) -> dict[str, Any]:
@@ -315,15 +315,15 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
     zatrzymany = _proces(7004, "vim", "session-13.scope (admin)", teraz, stan="T", powod="Proces został wstrzymany (stan T) i nic nie robi, dopóki ktoś go nie wznowi.", ryzyko="niskie", rola="zbedny")
     sesja_chroniona = {**_proces(7100, "ccd-cli/2.1.286", "session-12.scope (admin)", teraz, pamiec_b=350 * MIB, akcje=("zakoncz-sesje-claude",), ryzyko="wysokie", rola="sesja-claude", blokada_rodzaj="sesja-aktywna",
                                  blokada="To sesja Claude Code, w której ostatnio trwała praca. Jej zakończenie przerwałoby tę pracę — zakończ ją w aplikacji Claude."),
-                       "konto": "admin", "katalog_roboczy": "/danaco/nexus/nexus-ai", "wersja": "2.1.286", "podprocesy": 5, "rodzaj": "sesja", "ostatnia_aktywnosc": _iso(teraz),
+                       "konto": "admin", "katalog_roboczy": "/danaco-nexus/danaco-projects/nexus-ai", "wersja": "2.1.286", "podprocesy": 5, "rodzaj": "sesja", "ostatnia_aktywnosc": _iso(teraz),
                        "stan_sesji": "aktywna", "bezczynna_od_s": None, "cel": "Rozbudowa asystenta w Nexusie", "identyfikator": "6d66cf5f-fcac-4c65-9af2-1215149d8b26",
                        "kategoria": "wlasciciel-aplikacja", "miejsce": None}
     sesja_stara = {**_proces(7101, "ccd-cli/2.1.284", "session-12.scope (admin)", teraz, pamiec_b=120 * MIB, akcje=("zakoncz-proces", "zakoncz-sesje-claude"), ryzyko="srednie", rola="sesja-claude"),
-                   "konto": "admin", "katalog_roboczy": "/danaco/nexus/stara-sesja", "wersja": "2.1.284", "podprocesy": 0, "rodzaj": "sesja", "ostatnia_aktywnosc": None,
+                   "konto": "admin", "katalog_roboczy": "/danaco-nexus/danaco-projects/stara-sesja", "wersja": "2.1.284", "podprocesy": 0, "rodzaj": "sesja", "ostatnia_aktywnosc": None,
                    "stan_sesji": "bezczynna", "bezczynna_od_s": 3 * 3600 + 120, "cel": None, "identyfikator": "aaaaaaaa-1111-4222-8333-444444444444",
                    "kategoria": "wlasciciel-terminal", "miejsce": None}
     podagent = {**_proces(7102, "ccd-cli", "session-12.scope (admin)", teraz, pamiec_b=60 * MIB, akcje=("zakoncz-proces", "zakoncz-sesje-claude"), rola="sesja-claude"), "konto": "admin", "nazwa": None,
-                "katalog_roboczy": "/danaco/cache/tmp/projekt", "wersja": None, "podprocesy": 1, "rodzaj": "podagent", "ostatnia_aktywnosc": None, "kategoria": "podagent", "miejsce": None}
+                "katalog_roboczy": "/danaco-nexus/danaco-cache/accounts/admin/tmp/projekt", "wersja": None, "podprocesy": 1, "rodzaj": "podagent", "ostatnia_aktywnosc": None, "kategoria": "podagent", "miejsce": None}
     return {
         "serwer": "danaco-nexus", "osiagalny": True, "zebrano": _iso(teraz), "czas_zbierania_ms": 420, "rozruch": _iso(teraz - timedelta(days=5, hours=3)), "jadro": "7.0.0-34-generic",
         "system": "Ubuntu 26.04.1 LTS", "wersja_programu": "probna",
@@ -344,7 +344,7 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
                    "najwieksze_swap": [_proces(5260, "clamd", "kontener nexus-clamav-1", teraz, pamiec_b=250 * MIB, swap_b=700 * MIB, skutek="Proces działa w kontenerze nexus-clamav-1 — program w środku może przestać działać poprawnie."),
                                        *[p for p in _zwykle_procesy(teraz, 41) if p["swap_b"]]]},
         "dyski": [{"punkt": "/", "urzadzenie": "/dev/md3", "system_plikow": "ext4", "razem_b": 30 * GIB, "wolne_b": 18 * GIB, "uzycie_proc": 40.0, "inody_proc": 17.7},
-                  {"punkt": "/danaco", "urzadzenie": "/dev/md5", "system_plikow": "ext4", "razem_b": 1800 * GIB, "wolne_b": 216 * GIB, "uzycie_proc": 88.0, "inody_proc": 14.4},
+                  {"punkt": "/danaco-nexus", "urzadzenie": "/dev/md5", "system_plikow": "ext4", "razem_b": 1800 * GIB, "wolne_b": 216 * GIB, "uzycie_proc": 88.0, "inody_proc": 14.4},
                   {"punkt": "/boot/efi", "urzadzenie": "/dev/md1", "system_plikow": "vfat", "razem_b": 511 * MIB, "wolne_b": 508 * MIB, "uzycie_proc": 0.6, "inody_proc": None}],
         "uslugi": [
             _usluga("danaco-nexus-api.service", "Danaco Nexus — API", "dziala", teraz, pamiec_b=1 * GIB),
@@ -406,7 +406,7 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
                      {"nazwa": "vRack: ping drugiego serwera", "stan": "ok", "szczegoly": "0,4 ms"}, {"nazwa": "WireGuard: komputer właściciela", "stan": "uwaga", "szczegoly": "brak uzgodnienia"}]}},
         "sesje": {"claude": [sesja_chroniona, sesja_stara, podagent],
                   "katalogi": [{"konto": "admin", "aktywne": 3, "razem": 61, "ostatnia_aktywnosc": _iso(teraz)}, {"konto": "agent", "aktywne": 0, "razem": 2, "ostatnia_aktywnosc": _iso(teraz - timedelta(days=1))}]},
-        "kosz": {"dostepne": True, "sciezka": "/danaco/kosz", "rozmiar_b": 41 * GIB, "wpisy": 218, "najstarszy": _iso(teraz - timedelta(hours=20)), "nastepne_czyszczenie": _iso(teraz + timedelta(hours=9)), "zmierzono": _iso(teraz)},
+        "kosz": {"dostepne": True, "sciezka": "/danaco-nexus/danaco-trash", "rozmiar_b": 41 * GIB, "wpisy": 218, "najstarszy": _iso(teraz - timedelta(hours=20)), "nastepne_czyszczenie": _iso(teraz + timedelta(hours=9)), "zmierzono": _iso(teraz)},
         "kopie": {"dostepne": True, "zadania": [{"nazwa": "vspc-danaco-nexus-14d_retention", "harmonogram": "codziennie o 22:00", "automatycznie": True, "retencja_dni": 14}],
                   "punkty": [{"id": "f90b2d6b-9679-4a79-938e-2e8b3bc149fc", "kopia": "b4fa9aed-5ae7-4157-963d-43d8603ce3c8", "zadanie": "vspc-danaco-nexus-14d_retention",
                               "utworzono": _iso(teraz - timedelta(hours=20)), "rodzaj": "full", "uszkodzony": False}], "punkty_odczytane": True,
@@ -495,7 +495,7 @@ def _grupa_porzadku(identyfikator: str, rodzaj: str, nazwa: str, stan: str, tera
 def porzadek_probny(teraz: datetime | None = None) -> dict[str, Any]:
     """Odpowiedź trasy porządku procesów w kształcie z `porzadek.szczegoly_dla_strony`, z przypadkami brzegowymi dla strony."""
     teraz = teraz or datetime.now(timezone.utc)
-    sesja_zywa = {"id": "6d66cf5f-fcac-4c65-9af2-1215149d8b26", "nazwa": "Rozbudowa asystenta", "cel": "Rozbudowa asystenta w Nexusie", "konto": "admin", "katalog": "/danaco/sessions/admin/2026-10-07-6d66cf5f",
+    sesja_zywa = {"id": "6d66cf5f-fcac-4c65-9af2-1215149d8b26", "nazwa": "Rozbudowa asystenta", "cel": "Rozbudowa asystenta w Nexusie", "konto": "admin", "katalog": "/danaco-nexus/danaco-user/sessions/admin/2026-10-07-6d66cf5f",
                   "stan": "aktywna", "ostatnia_aktywnosc": _iso(teraz), "bezczynna_od_s": None, "pid": 7100, "start": "8100"}
     sesja_bezczynna = {**sesja_zywa, "id": "aaaaaaaa-1111-4222-8333-444444444444", "nazwa": "stara-sesja", "cel": None, "stan": "bezczynna", "bezczynna_od_s": 3 * 3600 + 120, "pid": 7101, "start": "8101"}
     sesja_martwa = {**sesja_zywa, "id": "cccccccc-1111-4222-8333-555555555555", "nazwa": "Przejęcie sesji danaco-server", "cel": "Przejęcie urwanej sesji", "stan": "zakonczona",

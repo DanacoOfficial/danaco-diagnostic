@@ -34,7 +34,7 @@ const ETAPY_DODAWANIA = ["dostep", "instalacja", "polaczenie"];
 // Eksplorator plików: mały system plików w pamięci (katalog → wpisy, plik → treść).
 function nowePliki() {
   return {
-    "/": ["etc", "danaco", "srv"], "/etc": ["caddy", "hosts", "obraz.bin", "logo.png"], "/etc/caddy": ["Caddyfile"], "/danaco": [],
+    "/": ["etc", "danaco-nexus", "srv"], "/etc": ["caddy", "hosts", "obraz.bin", "logo.png"], "/etc/caddy": ["Caddyfile"], "/danaco-nexus": [],
     "/srv": ["dane"], "/srv/dane": ["projekt", "notatki.txt", "skrot"], "/srv/dane/projekt": ["glowny.txt", "wspolny"], "/srv/dane/projekt/wspolny": ["a.txt"],
     pliki: { "/etc/hosts": "127.0.0.1 localhost\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null, "/etc/logo.png": null,
       "/srv/dane/notatki.txt": "n\n", "/srv/dane/projekt/glowny.txt": "g\n", "/srv/dane/projekt/wspolny/a.txt": "a\n" },
@@ -46,28 +46,28 @@ let pliki = nowePliki();
 function noweWpisyKosza() {
   const iso = (godziny) => new Date(Date.now() + godziny * 3600000).toISOString().replace(/\.\d+Z$/, "Z");
   const wpis = (znacznik, katalog, nazwa, typ, rozmiar, usunieto, wygasa) => ({
-    sciezka: `/danaco/kosz${katalog}/${znacznik}_${nazwa}`, nazwa, katalog_zrodlowy: katalog, zrodlo: `${katalog}/${nazwa}`, typ, rozmiar, usunieto: iso(usunieto), wygasa: iso(wygasa),
+    sciezka: `/danaco-nexus/danaco-trash${katalog}/${znacznik}_${nazwa}`, nazwa, katalog_zrodlowy: katalog, zrodlo: `${katalog}/${nazwa}`, typ, rozmiar, usunieto: iso(usunieto), wygasa: iso(wygasa),
   });
   return [
     wpis("2026-10-07T10-00-00-11-22", "/etc/caddy", "Caddyfile", "plik", 4096, -3, 9),
-    wpis("2026-10-07T07-30-00-12-23", "/danaco/projekty/x", "stary-projekt", "katalog", null, -5, 7),
-    wpis("2026-10-06T21-00-00-13-24", "/danaco/projekty/x", "raport.txt", "plik", 8192, -22, 2),
+    wpis("2026-10-07T07-30-00-12-23", "/danaco-nexus/danaco-projects/x", "stary-projekt", "katalog", null, -5, 7),
+    wpis("2026-10-06T21-00-00-13-24", "/danaco-nexus/danaco-projects/x", "raport.txt", "plik", 8192, -22, 2),
     wpis("2026-10-06T09-00-00-14-25", "/srv/dane", "dziennik-tygodnia.log", "plik", 120000, -34, 11),
   ];
 }
 let wpisyKosza = noweWpisyKosza();
-const rozmiaryKatalogowKosza = { "/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt": 1048576 };
-pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt"] = ["a.txt"];
-pliki.pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt/a.txt"] = "z kosza\n";
+const rozmiaryKatalogowKosza = { "/danaco-nexus/danaco-trash/danaco-nexus/danaco-projects/x/2026-10-07T07-30-00-12-23_stary-projekt": 1048576 };
+pliki["/danaco-nexus/danaco-trash/danaco-nexus/danaco-projects/x/2026-10-07T07-30-00-12-23_stary-projekt"] = ["a.txt"];
+pliki.pliki["/danaco-nexus/danaco-trash/danaco-nexus/danaco-projects/x/2026-10-07T07-30-00-12-23_stary-projekt/a.txt"] = "z kosza\n";
 function noweStareKatalogi() {
-  pliki["/danaco/projekty"] = ["x"];
-  pliki["/danaco/projekty/x"] = ["raport.txt"];
-  pliki.pliki["/danaco/projekty/x/raport.txt"] = "obecny\n";
-  pliki["/danaco"] = ["projekty"];
+  pliki["/danaco-nexus/danaco-projects"] = ["x"];
+  pliki["/danaco-nexus/danaco-projects/x"] = ["raport.txt"];
+  pliki.pliki["/danaco-nexus/danaco-projects/x/raport.txt"] = "obecny\n";
+  pliki["/danaco-nexus"] = ["danaco-projects"];
 }
 noweStareKatalogi();
 // Punkty przywracania kopii: zamontowany punkt to katalog w pamięci z jednym woluminem (md5) i odpowiednikami plików „żywego” serwera.
-const KORZEN_KOPII = "/danaco/dane/punkty-kopii/montaz";
+const KORZEN_KOPII = "/danaco-nexus/danaco-projects/danaco-diagnostic/environments/production/data/punkty-kopii/montaz";
 const PLIKI_KOPII = {
   "/etc/hosts": "127.0.0.1 localhost\n10.0.0.5 stary-host\n", "/etc/fstab": "UUID=abc / ext4 defaults 0 1\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null,
   "/srv/dane/notatki.txt": "n\nstara linia\n", "/srv/dane/zgubiony.txt": "odzyskany\n", "/srv/dane/program.sh": "#!/bin/sh\n", "/srv/dane/projekt/glowny.txt": "g z kopii\n",
@@ -151,7 +151,7 @@ function przywrocZKopii(cialo) {
     else {
       if (plan.chroniony) return [403, { ok: false, kod: "sciezka-chroniona", komunikat: `${cel} jest chroniony: nie można go zastąpić. Przywróć pod inną nazwą.` }];
       if (!plan.do_kosza) return [409, { ok: false, kod: "bez-kosza", komunikat: `${cel} nie trafiłby do kosza, więc nie zostanie zastąpiony. Przywróć pod inną nazwą.` }];
-      wpisyKosza.unshift({ sciezka: `/danaco/kosz${plan.katalog}/2026-10-09T20-00-00-1-2_${plan.nazwa}`, nazwa: plan.nazwa, katalog_zrodlowy: plan.katalog, zrodlo: cel, typ: plan.cel.typ, rozmiar: plan.cel.rozmiar,
+      wpisyKosza.unshift({ sciezka: `/danaco-nexus/danaco-trash${plan.katalog}/2026-10-09T20-00-00-1-2_${plan.nazwa}`, nazwa: plan.nazwa, katalog_zrodlowy: plan.katalog, zrodlo: cel, typ: plan.cel.typ, rozmiar: plan.cel.rozmiar,
         usunieto: new Date().toISOString(), wygasa: new Date(Date.now() + 86400000).toISOString() });
       zastapiono = true;
     }
@@ -220,7 +220,7 @@ function dopiszHistorie(sciezki, akcja, szczegoly, wynikAkcji, komunikat) {
 }
 function opisWlasciwosci(s) {
   const wspolne = { sciezka: s, nazwa: nazwaSciezki(s) || "/", rodzaj_specjalny: null, na_dysku_b: 4096, zmieniono: "2026-10-06T20:00:00Z", dostep: "2026-10-07T08:30:00Z", zmieniono_wezel: "2026-10-06T20:00:01Z",
-    wlasciciel: "admin", uid: 1001, grupa: "danaco-projekty", gid: 1001, dowiazania_twarde: 1, wezel: 1234, urzadzenie: "2049", chroniony: rodzicSciezki(s) === "/" || s === "/etc/caddy", kosz: s.startsWith("/danaco/kosz/"),
+    wlasciciel: "admin", uid: 1001, grupa: "danaco-projekty", gid: 1001, dowiazania_twarde: 1, wezel: 1234, urzadzenie: "2049", chroniony: rodzicSciezki(s) === "/" || s === "/etc/caddy", kosz: s.startsWith("/danaco-nexus/danaco-trash/"),
     system_plikow: { typ: "ext4", zrodlo: "/dev/sda1", punkt: "/", calkowity_b: 107374182400, wolne_b: 53687091200 } };
   if (s in pliki.dowiazania) {
     return Object.assign(wspolne, { typ: "dowiazanie", rozmiar_b: pliki.dowiazania[s].length, prawa_tekst: "lrwxrwxrwx", prawa_oktalnie: "0777", cel: pliki.dowiazania[s], cel_istnieje: true, cel_katalog: true,
@@ -261,7 +261,7 @@ function proponowanaNazwa(nazwa, slowo) {
 function spakujZaznaczone(cialo) {
   const katalogZrodel = cialo.sciezka;
   if (!Array.isArray(pliki[katalogZrodel])) return [404, { ok: false, kod: "nie-ma", komunikat: `Nie ma katalogu ${katalogZrodel}.` }];
-  if (katalogZrodel.startsWith("/danaco/kosz")) return [403, { ok: false, kod: "kosz-tylko-odczyt", komunikat: "Kosz jest tylko do odczytu. Przywróć wpis, żeby go zmienić." }];
+  if (katalogZrodel.startsWith("/danaco-nexus/danaco-trash")) return [403, { ok: false, kod: "kosz-tylko-odczyt", komunikat: "Kosz jest tylko do odczytu. Przywróć wpis, żeby go zmienić." }];
   for (const n of cialo.nazwy) if (!istniejeWpis(polaczSciezki(katalogZrodel, n))) return [404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${polaczSciezki(katalogZrodel, n)}.` }];
   const katalog = cialo.katalog || katalogZrodel;
   if (!Array.isArray(pliki[katalog])) return [404, { ok: false, kod: "nie-ma", komunikat: `Nie ma katalogu ${katalog}.` }];
@@ -898,7 +898,7 @@ function montowaniaProbne() {
   return {
     montowania: [
       m("/", "/dev/md3", "ext4", "rw,relatime,stripe=256", 29 * GIB, 15 * GIB), m("/boot", "/dev/md2", "ext4", "ro,noexec,relatime", 1 * GIB, 0.5 * GIB),
-      m("/danaco", "/dev/md4", "xfs", "rw,relatime,noexec", 3000 * GIB, 900 * GIB), m("/mnt/udzial-komputera-z-bardzo-dluga-nazwa", "//192.0.2.20/dokumenty", "cifs", "rw,relatime,vers=3.1.1", 500 * GIB, 120 * GIB),
+      m("/danaco-nexus", "/dev/md4", "xfs", "rw,relatime,noexec", 3000 * GIB, 900 * GIB), m("/mnt/udzial-komputera-z-bardzo-dluga-nazwa", "//192.0.2.20/dokumenty", "cifs", "rw,relatime,vers=3.1.1", 500 * GIB, 120 * GIB),
       m("/sys", "sysfs", "sysfs", "rw,nosuid,nodev,noexec", 0, 0, { wirtualny: true }), m("/proc", "proc", "proc", "rw,nosuid", 0, 0, { wirtualny: true }),
     ],
     pominiete: 29, pobrano: iso0(0),
@@ -1157,8 +1157,8 @@ http.createServer((zadanie, wynik) => {
         bezpieczenstwo = noweBezpieczenstwo();
         zamontowanaKopia = null;
         wpisyKosza = noweWpisyKosza();
-        pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt"] = ["a.txt"];
-        pliki.pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt/a.txt"] = "z kosza\n";
+        pliki["/danaco-nexus/danaco-trash/danaco-nexus/danaco-projects/x/2026-10-07T07-30-00-12-23_stary-projekt"] = ["a.txt"];
+        pliki.pliki["/danaco-nexus/danaco-trash/danaco-nexus/danaco-projects/x/2026-10-07T07-30-00-12-23_stary-projekt/a.txt"] = "z kosza\n";
         noweStareKatalogi();
         urzadzeniaPush = [];
         kluczeUrzadzen = [];
@@ -1303,14 +1303,14 @@ http.createServer((zadanie, wynik) => {
         if (odmowaKopii(zadanie, wynik, s)) return;
         if (!Array.isArray(pliki[s])) return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
         const wpisy = pliki[s].map((n) => wpisPliku(s, n)).sort((a, b) => (a.typ === "katalog" ? 0 : 1) - (b.typ === "katalog" ? 0 : 1) || a.nazwa.localeCompare(b.nazwa));
-        return odpowiedz(zadanie, wynik, 200, oznaczKopie(s, Object.assign({ ok: true, sciezka: s, wpisy, razem: wpisy.length, obcieto: false }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {})));
+        return odpowiedz(zadanie, wynik, 200, oznaczKopie(s, Object.assign({ ok: true, sciezka: s, wpisy, razem: wpisy.length, obcieto: false }, s.startsWith("/danaco-nexus/danaco-trash/") ? { kosz: true } : {})));
       }
       case "/api/pliki/tekst": {
         const s = cialo && cialo.sciezka;
         if (odmowaKopii(zadanie, wynik, s)) return;
         if (pliki.pliki[s] === null) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-binarny", komunikat: "To nie jest plik tekstowy. Możesz go pobrać." });
         if (typeof pliki.pliki[s] !== "string") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
-        return odpowiedz(zadanie, wynik, 200, oznaczKopie(s, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {}, s.startsWith("/etc/sudoers") ? { krytyczny: true } : {})));
+        return odpowiedz(zadanie, wynik, 200, oznaczKopie(s, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco-nexus/danaco-trash/") ? { kosz: true } : {}, s.startsWith("/etc/sudoers") ? { krytyczny: true } : {})));
       }
       case "/api/pliki/zapisz": {
         const s = cialo.sciezka;
@@ -1492,8 +1492,8 @@ http.createServer((zadanie, wynik) => {
       case "/api/kosz/lista":
         licznik.listaKosza = (licznik.listaKosza || 0) + 1;
         if (scenariusz.kosz === "brak-kosza") return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: false, wpisy: [], korzenie: [] });
-        if (scenariusz.kosz === "pusty") return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: true, wpisy: [], korzenie: ["/danaco/kosz"], teraz: new Date().toISOString() });
-        return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: true, wpisy: wpisyKosza, obcieto: false, korzenie: ["/danaco/kosz"], teraz: new Date().toISOString(), nastepne_czyszczenie: wpisyKosza[0] ? wpisyKosza[0].wygasa : null });
+        if (scenariusz.kosz === "pusty") return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: true, wpisy: [], korzenie: ["/danaco-nexus/danaco-trash"], teraz: new Date().toISOString() });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: true, wpisy: wpisyKosza, obcieto: false, korzenie: ["/danaco-nexus/danaco-trash"], teraz: new Date().toISOString(), nastepne_czyszczenie: wpisyKosza[0] ? wpisyKosza[0].wygasa : null });
       case "/api/kosz/rozmiar": {
         licznik.rozmiaryKosza = cialo.sciezki;
         const rozmiary = {};

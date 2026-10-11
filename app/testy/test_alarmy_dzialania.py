@@ -25,14 +25,14 @@ from .test_akcje import PodstawaAkcji
 from .test_alarmy import GIB, stan_zdrowy
 
 TERAZ = 1_791_300_000.0
-ID_DYSKU = "dysk:/danaco:krytyczny"
+ID_DYSKU = "dysk:/danaco-nexus:krytyczny"
 ID_KOPII = "kopie:brak:krytyczny"
 WARSZAWA = ZoneInfo("Europe/Warsaw")
 
 
 def stan_z_pelnym_dyskiem(uzycie: float = 96.0) -> dict[str, Any]:
     stan = stan_zdrowy()
-    stan["dyski"] = [{"punkt": "/danaco", "uzycie_proc": uzycie, "inody_proc": 10.0, "wolne_b": 3 * GIB}]
+    stan["dyski"] = [{"punkt": "/danaco-nexus", "uzycie_proc": uzycie, "inody_proc": 10.0, "wolne_b": 3 * GIB}]
     return stan
 
 
@@ -178,7 +178,7 @@ class TestAlarmowZWyciszeniem(PodstawaAlarmowDzialan):
         self.assertNotIn("wyciszony", self.zbierz(stan_z_pelnym_dyskiem(), TERAZ + 3601)[0])
 
     def test_zmiana_poziomu_to_nowy_alarm_bez_wyciszenia(self) -> None:
-        wyciszenia_alarmow.ustaw(self.ustawienia, "dysk:/danaco:ostrzezenie", TERAZ, TERAZ + 3600)
+        wyciszenia_alarmow.ustaw(self.ustawienia, "dysk:/danaco-nexus:ostrzezenie", TERAZ, TERAZ + 3600)
         alarm = self.zbierz(stan_z_pelnym_dyskiem(96.0))[0]
         self.assertEqual(alarm["id"], ID_DYSKU)
         self.assertNotIn("wyciszony", alarm)
@@ -215,7 +215,7 @@ class TestAkcjiWyciszania(PodstawaAkcji):
         self.assertEqual(przygotowanie["odwracalne"], "tak")
         self.assertIn("Wyciszyć alarm 4 godziny", przygotowanie["opis"])
         szczegoly = {s["etykieta"]: s["wartosc"] for s in przygotowanie["szczegoly"]}
-        self.assertIn("Dysk /danaco jest zapełniony w 96%", szczegoly["Alarm"])
+        self.assertIn("Dysk /danaco-nexus jest zapełniony w 96%", szczegoly["Alarm"])
         self.assertEqual(szczegoly["Poziom"], "krytyczny")
         self.assertIn("Wyciszenie do", szczegoly)
         wynik = self.wykonaj(przygotowanie["token"])
@@ -249,7 +249,7 @@ class TestAkcjiWyciszania(PodstawaAkcji):
         self.zbierz(stan_z_pelnym_dyskiem(88.0))
         for poziom in ("ostrzezenie", "informacja"):
             with self.subTest(poziom=poziom):
-                self.assertEqual(self.kod_bledu(self.przygotuj, wyciszenia_alarmow.WYCISZ, {"alarm": f"dysk:/danaco:{poziom}", "na": "1h"}), "cel-niedozwolony")
+                self.assertEqual(self.kod_bledu(self.przygotuj, wyciszenia_alarmow.WYCISZ, {"alarm": f"dysk:/danaco-nexus:{poziom}", "na": "1h"}), "cel-niedozwolony")
 
     def test_wyciszenie_trafia_do_dziennika_akcji_z_alarmem_i_czasem_konca(self) -> None:
         self.zbierz(stan_z_pelnym_dyskiem())
@@ -261,7 +261,7 @@ class TestAkcjiWyciszania(PodstawaAkcji):
             (wyciszenia_alarmow.WYCISZ, {"alarm": ID_DYSKU, "na": "24h"}, "10.0.0.1", "ok"),
             (wyciszenia_alarmow.ZDEJMIJ, {"alarm": ID_DYSKU}, "10.0.0.1", "ok"),
         ])
-        self.assertRegex(wykonania[0]["komunikat"], r"^Alarm wyciszony do \d{4}-\d{2}-\d{2} o \d{2}:\d{2}: Dysk /danaco jest zapełniony")
+        self.assertRegex(wykonania[0]["komunikat"], r"^Alarm wyciszony do \d{4}-\d{2}-\d{2} o \d{2}:\d{2}: Dysk /danaco-nexus jest zapełniony")
         self.assertEqual(wykonania[1]["komunikat"], "Wyciszenie zdjęte. Powiadomienia o tym alarmie wróciły.")
 
     def test_zdjecie_wyciszenia(self) -> None:
@@ -316,7 +316,7 @@ class TestHistoriiAlarmow(PodstawaAlarmowDzialan):
         self.assertEqual(len(wpisy), 1)
         self.assertEqual((wpisy[0]["id"], wpisy[0]["poziom"], wpisy[0]["obszar"], wpisy[0]["do"]), (ID_DYSKU, "krytyczny", "dysk", iso(TERAZ + 600)))
         self.assertEqual(wpisy[0]["od"], iso(TERAZ))
-        self.assertIn("Dysk /danaco jest zapełniony", wpisy[0]["tekst"])
+        self.assertIn("Dysk /danaco-nexus jest zapełniony", wpisy[0]["tekst"])
 
     def test_krotki_brak_alarmu_nie_zamyka_go(self) -> None:
         self.zbierz(stan_z_pelnym_dyskiem(), TERAZ)
@@ -347,7 +347,7 @@ class TestHistoriiAlarmow(PodstawaAlarmowDzialan):
         self.zbierz(stan_z_pelnym_dyskiem(96.0), TERAZ + 60)
         self.zbierz(stan_z_pelnym_dyskiem(96.0), TERAZ + 60 + historia_alarmow.KARENCJA_ZAKONCZENIA_S)
         odczyt = self.odczyt(TERAZ + 400)
-        self.assertEqual([(w["id"], w["do"]) for w in odczyt["wpisy"]], [("dysk:/danaco:ostrzezenie", iso(TERAZ + 60))])
+        self.assertEqual([(w["id"], w["do"]) for w in odczyt["wpisy"]], [("dysk:/danaco-nexus:ostrzezenie", iso(TERAZ + 60))])
         self.assertEqual(odczyt["trwajace"], 1)
 
     def test_wpisy_od_najnowszego_i_przyciecie_do_30_dni(self) -> None:
@@ -361,7 +361,7 @@ class TestHistoriiAlarmow(PodstawaAlarmowDzialan):
         self.zbierz(stan_z_pelnym_dyskiem(), TERAZ - 1800)
         self.zbierz(stan_zdrowy(), TERAZ - 600)
         self.zbierz(stan_zdrowy(), TERAZ - 600 + historia_alarmow.KARENCJA_ZAKONCZENIA_S)
-        self.assertEqual([w["id"] for w in self.odczyt()["wpisy"]], [ID_DYSKU, "dysk:/danaco:ostrzezenie"])
+        self.assertEqual([w["id"] for w in self.odczyt()["wpisy"]], [ID_DYSKU, "dysk:/danaco-nexus:ostrzezenie"])
 
     def test_najwyzej_pol_tysiaca_minionych(self) -> None:
         historia = historia_alarmow.HistoriaAlarmow(self.ustawienia.katalog_danych / historia_alarmow.NAZWA_PLIKU)

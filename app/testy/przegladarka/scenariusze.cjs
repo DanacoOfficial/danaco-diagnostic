@@ -1016,7 +1016,7 @@ async function scenariuszKosza(przegladarka) {
   await wiersze.filter({ hasText: "raport.txt" }).locator("button", { hasText: "Przywróć" }).click();
   await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
   await strona.locator("#okno-kosza button", { hasText: "Przywróć pod nową nazwą" }).click();
-  await strona.waitForFunction(() => /Przywrócono „raport\.txt”: \/danaco\/projekty\/x\/raport \(przywrócone/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  await strona.waitForFunction(() => /Przywrócono „raport\.txt”: \/danaco-nexus\/danaco-projects\/x\/raport \(przywrócone/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("kosz: przywrócenie pod nową nazwą", (await licznik()).przywroc.konflikt === "nowa-nazwa" && (await liczbaWierszyPo(2)) === 2);
   await wiersze.filter({ hasText: "Caddyfile" }).locator("button", { hasText: "Przywróć" }).click();
   await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
@@ -2095,7 +2095,7 @@ async function scenariuszWlasciwosciWyjatkow(przegladarka) {
 
   // Kosz: tylko do odczytu, bez zakładki uprawnień i bez zmian.
   await stub("/_scenariusz", { rozmiar: null, suma: null });
-  await katalog("/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt");
+  await katalog("/danaco-nexus/danaco-trash/danaco-nexus/danaco-projects/x/2026-10-07T07-30-00-12-23_stary-projekt");
   await otworzOkno("a.txt");
   await okno.getByText("To wpis z kosza, tylko do odczytu.").waitFor({ timeout: 8000 });
   wynik("wyjątki: wpis z kosza nie ma zakładki uprawnień", (await okno.getByRole("tab").count()) === 3 && (await zakladka("Uprawnienia").count()) === 0);
@@ -2194,7 +2194,7 @@ async function scenariuszDostepnosc(przegladarka) {
 
 /* ---------- Kopie zapasowe: punkty przywracania, podgląd kopii i przywracanie plików ---------- */
 
-const KORZEN_KOPII = "/danaco/dane/punkty-kopii/montaz";
+const KORZEN_KOPII = "/danaco-nexus/danaco-projects/danaco-diagnostic/environments/production/data/punkty-kopii/montaz";
 const WOLUMIN_KOPII = KORZEN_KOPII + "/md5";
 const adresKatalogu = (sciezka) => "#/serwer/danaco-nexus/pliki/" + encodeURIComponent(sciezka);
 
@@ -2855,7 +2855,7 @@ async function scenariuszDyskow(przegladarka) {
   wynik("dyski: tabela zajętości z poprzedniej wersji nadal jest", (await strona.locator("#tabela-dyski").count()) === 1);
   wynik("dyski: montowania bez systemów wirtualnych", (await montowania().count()) === 4 && !/sysfs/.test(await montowania().first().innerText()));
   wynik("dyski: montowanie tylko do odczytu jest oznaczone", /Tylko odczyt/.test(await strona.locator("#tabela-montowania tbody tr", { hasText: "/boot" }).innerText()));
-  wynik("dyski: opcja noexec jest oznaczona", /Bez uruchamiania/.test(await strona.locator("#tabela-montowania tbody tr", { hasText: "/danaco" }).first().innerText()));
+  wynik("dyski: opcja noexec jest oznaczona", /Bez uruchamiania/.test(await strona.locator("#tabela-montowania tbody tr", { hasText: "/danaco-nexus" }).first().innerText()));
   wynik("dyski: pominięte montowania kontenerów są policzone", /29 montowań kontenerów i sesji jest pominiętych/.test(await widok()));
   await strona.locator('.filtry button:has-text("Wirtualne")').click();
   wynik("dyski: filtr „Wirtualne” pokazuje sysfs i proc", (await montowania().count()) === 2 && /sysfs/.test(await widok()));
@@ -2869,12 +2869,12 @@ async function scenariuszDyskow(przegladarka) {
   await katalog.fill("dane");
   await zmierz.dispatchEvent("click");
   wynik("dyski: ścieżka niebezwzględna jest odrzucona", /ścieżkę bezwzględną/.test(await strona.locator("#powiadomienia").innerText()) && (await licznik()).odczytyZarzadzania > 0);
-  await katalog.fill("/danaco");
+  await katalog.fill("/danaco-nexus");
   await zmierz.click();
   await strona.waitForFunction(() => /zajmuje 10\s+GiB/.test(document.querySelector("#widok").textContent), null, { timeout: 15000 });
   const t = await widok();
-  wynik("dyski: wynik pomiaru ma sumę i pliki leżące bezpośrednio", /Katalog \/danaco zajmuje 10 GiB, z czego 1 GiB to pliki leżące bezpośrednio w nim/.test(t), t.slice(t.indexOf("Katalog /danaco")).slice(0, 200));
-  wynik("dyski: podkatalogi są posortowane od największego z udziałem procentowym", /\/danaco\/projekty/.test(t) && /60%/.test(t) && (await strona.locator("#tabela-pomiar tbody tr").first().innerText()).includes("/danaco/projekty"), t.slice(-300));
+  wynik("dyski: wynik pomiaru ma sumę i pliki leżące bezpośrednio", /Katalog \/danaco-nexus zajmuje 10 GiB, z czego 1 GiB to pliki leżące bezpośrednio w nim/.test(t), t.slice(t.indexOf("Katalog /danaco")).slice(0, 200));
+  wynik("dyski: podkatalogi są posortowane od największego z udziałem procentowym", /\/danaco-nexus\/danaco-projects/.test(t) && /60%/.test(t) && (await strona.locator("#tabela-pomiar tbody tr").first().innerText()).includes("/danaco-nexus/danaco-projects"), t.slice(-300));
   const wywolania = (await licznik()).odczytyZarzadzania;
   wynik("dyski: strona odpytuje o wynik, aż pomiar się skończy", wywolania >= 3, String(wywolania));
 

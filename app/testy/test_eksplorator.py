@@ -512,7 +512,7 @@ class TestPrzerwanegoWysylania(PrzypadekZKatalogiem):
 
 class TestRegulKoszaZNakladki(PrzypadekZKatalogiem):
     NAKLADKA_NEXUS = """#!/bin/bash
-KOSZ=/danaco/kosz
+KOSZ=/danaco-nexus/danaco-trash
 WYJATKI=(
   /proc /sys        # pseudo
   /tmp
@@ -521,7 +521,7 @@ WYJATKI=(
 )
   PELNA="$(realpath -s -- "$arg")"
   case "$PELNA" in
-    /danaco/cache/konta/*/tmp | /danaco/cache/konta/*/tmp/*) POMIN=1 ;;
+    /danaco-nexus/danaco-cache/accounts/*/tmp | /danaco-nexus/danaco-cache/accounts/*/tmp/*) POMIN=1 ;;
     */.danaco-kosz | */.danaco-kosz/*) POMIN=1 ;;
   esac
   for w in "${WYJATKI[@]}"; do
@@ -549,7 +549,7 @@ WYJATKI=()
         self.assertTrue(z.rozpoznane and z.bez_symlinkow)
         self.assertIsNone(z.zakres)
         for sciezka, do_kosza in (("/etc/hosts", True), ("/tmp/a", False), ("/danaco-projects/klienci/uzytkownicy/x", False),
-                                  ("/danaco/cache/konta/admin/tmp/a", False), ("/srv/x/.danaco-kosz/y", False), ("/proc", False)):
+                                  ("/danaco-nexus/danaco-cache/accounts/admin/tmp/a", False), ("/srv/x/.danaco-kosz/y", False), ("/proc", False)):
             with self.subTest(sciezka=sciezka):
                 self.assertEqual(z.do_kosza(sciezka), do_kosza)
 

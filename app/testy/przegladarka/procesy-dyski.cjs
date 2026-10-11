@@ -294,7 +294,7 @@ async function scenariuszMacierzy(przegladarka) {
   wynik("macierze: RAID 0 jest opisany jako macierz bez nadmiarowości", wiersze.filter((w) => /RAID 0 · bez nadmiarowości/.test(w)).length === 3 && /RAID 1(?! · bez)/.test(wiersze.find((w) => /^md1/.test(w))));
   wynik("macierze: informacja, że uszkodzenie dysku niszczy dane macierzy RAID 0", /Macierze md2, md5, md3 to RAID 0 bez nadmiarowości: uszkodzenie któregokolwiek dysku niszczy ich dane/.test(await tekst(blok)), (await tekst(blok)).slice(0, 300));
   const punkty = await blok.locator("#tabela-macierze [data-element-sciezki]").evaluateAll((l) => l.map((e) => e.getAttribute("data-element-sciezki")));
-  wynik("macierze: punkty montowania z menu otwierającym eksplorator", JSON.stringify(punkty.sort()) === JSON.stringify(["/", "/boot/efi", "/danaco"]), JSON.stringify(punkty));
+  wynik("macierze: punkty montowania z menu otwierającym eksplorator", JSON.stringify(punkty.sort()) === JSON.stringify(["/", "/boot/efi", "/danaco-nexus"]), JSON.stringify(punkty));
   const dyski = await blok.locator("#tabela-zdrowie-dyskow tbody tr").evaluateAll((l) => l.map((r) => r.textContent.replace(/\s+/g, " ")));
   wynik("dyski: dwa dyski NVMe ze stanem, zużyciem, temperaturą i czasem pracy", dyski.length === 2 && dyski.every((d) => /Sprawny/.test(d) && /SAMSUNG MZQL2960HCJR-00A07/.test(d) && /0%/.test(d) && /°C/.test(d)) && /53 dni/.test(dyski[0]), JSON.stringify(dyski));
   wynik("dyski: tekst o odczycie i tylko do odczytu", /Tylko odczyt: strona niczego tu nie zmienia\./.test(await tekst(blok)) && /Stan dysków odczytano/.test(await tekst(blok)));

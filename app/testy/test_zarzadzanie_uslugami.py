@@ -11,7 +11,7 @@ from danaco_diagnostic.uwierzytelnianie import BladAkcji
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
 from .test_akcje import PodstawaAkcji
 
-CADDY_ARGV = "/danaco/uslugi/caddy/caddy run --environ --config /etc/caddy/Caddyfile"
+CADDY_ARGV = "/danaco-nexus/danaco-services/caddy/app/caddy run --environ --config /etc/caddy/Caddyfile"
 
 
 def jednostka(nazwa: str, **pola: str) -> dict[str, str]:
@@ -634,14 +634,14 @@ class TestStartuPrzyStarcieSerwera(PodstawaUslug):
 class TestRestartuUsługChronionychZOstrzezeniem(PodstawaUslug):
     def setUp(self) -> None:
         super().setUp()
-        self.systemd.dodaj("danaco-caddy.service", ExecStart=f"{{ path=/danaco/uslugi/caddy/caddy ; argv[]={CADDY_ARGV} ; ignore_errors=no ; }}")
+        self.systemd.dodaj("danaco-caddy.service", ExecStart=f"{{ path=/danaco-nexus/danaco-services/caddy/app/caddy ; argv[]={CADDY_ARGV} ; ignore_errors=no ; }}")
 
     def test_restart_caddy_wymaga_wpisania_nazwy_i_idzie_przez_zaplanowanie(self) -> None:
         przygotowanie = self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})
         self.assertEqual(przygotowanie["ryzyko"], "wysokie")
         self.assertEqual(przygotowanie["potwierdzenie_dodatkowe"]["wpisz"], "danaco-caddy.service")
         self.assertTrue(any("wszystkie strony" in o and "Gdyby usługa nie wstała" in o for o in przygotowanie["ostrzezenia"]))
-        self.assertIn(["/danaco/uslugi/caddy/caddy", "validate", "--config", "/etc/caddy/Caddyfile"], self.systemd.walidacje)
+        self.assertIn(["/danaco-nexus/danaco-services/caddy/app/caddy", "validate", "--config", "/etc/caddy/Caddyfile"], self.systemd.walidacje)
         self.assertEqual(self.kod_bledu(self.wykonaj, przygotowanie["token"], potwierdzenie="inna"), "potwierdzenie-niezgodne")
         token = self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})["token"]
         wynik = self.wykonaj(token, potwierdzenie="danaco-caddy.service")
@@ -655,7 +655,7 @@ class TestRestartuUsługChronionychZOstrzezeniem(PodstawaUslug):
         self.systemd.jednostki["danaco-caddy.service"]["User"] = "caddy"
         self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})
         self.assertIn(
-            ["setpriv", "--reuid", "caddy", "--regid", "caddy", "--init-groups", "/danaco/uslugi/caddy/caddy", "validate", "--config", "/etc/caddy/Caddyfile"],
+            ["setpriv", "--reuid", "caddy", "--regid", "caddy", "--init-groups", "/danaco-nexus/danaco-services/caddy/app/caddy", "validate", "--config", "/etc/caddy/Caddyfile"],
             self.systemd.walidacje,
         )
 
@@ -666,7 +666,7 @@ class TestRestartuUsługChronionychZOstrzezeniem(PodstawaUslug):
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
         self.assertIn("strony przestałyby działać", kontekst.exception.komunikat)
         self.assertIn("unrecognized directive", kontekst.exception.komunikat)
-        self.assertEqual(self.systemd.walidacje[-1][-4:], ["/danaco/uslugi/caddy/caddy", "validate", "--config", "/etc/caddy/Caddyfile"])
+        self.assertEqual(self.systemd.walidacje[-1][-4:], ["/danaco-nexus/danaco-services/caddy/app/caddy", "validate", "--config", "/etc/caddy/Caddyfile"])
 
     def test_blad_ustawien_caddy_wskazuje_plik_i_wiersz_po_polsku(self) -> None:
         self.systemd.walidacja_caddy = (1, "Error: adapting config using caddyfile: /etc/caddy/witryny/a.caddy:5: unrecognized directive: reverse_prox\n")
