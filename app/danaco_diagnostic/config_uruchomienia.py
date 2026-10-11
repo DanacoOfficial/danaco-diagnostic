@@ -3,7 +3,9 @@
 Każde uruchomienie (także kilkusekundowe) to wiersz `start` w pliku dziennego dziennika `uruchomienia/RRRR-MM-DD.jsonl`
 (tryb 0600, katalog 0700), a jego koniec dopisuje wiersz `koniec`. Odczyt scala oba wiersze w jeden rekord. Dziennik
 starszy niż `retencja_dni` usuwa `sprzatnij`; klucze znanych uruchomień z ostatniej doby wracają do pamięci po
-ponownym uruchomieniu usługi, więc ten sam proces nie liczy się dwa razy.
+ponownym uruchomieniu usługi, więc ten sam proces nie liczy się dwa razy. Plik doby rośnie najwyżej do `MAKS_ROZMIAR_DOBY_B` (rozmiar
+czytany z pliku, więc limit przeżywa restart usługi); po jego przekroczeniu starty są odrzucane i liczone w `odrzucone_przez_limit`,
+a wiersze `koniec` mają jeszcze zapas.
 """
 
 import contextlib
@@ -25,9 +27,17 @@ PODKATALOG = "uruchomienia"
 # Początek wiersza `start` zapisanego przez `_dopisz` (`t` pierwsze, zaraz po nim `klucz`).
 POLA_WSPOLNE = ("zmienne", "flagi", "binarka", "miejsce")
 WZOR_STARTU = re.compile(rb'^\{"t":"start","klucz":"([^"\\]+)"')
-MAKS_WIERSZY_NA_DOBE = 10000
+# Dobowy plik rośnie tylko do tego rozmiaru (liczonego z pliku, więc limit przeżywa ponowne uruchomienie usługi): dalsze starty są odrzucane i liczone
+# w `odrzucone_przez_limit`. Wiersz `koniec` ma jeszcze zapas, żeby uruchomienia zapisane przed progiem nie zostały bez końca.
+MAKS_ROZMIAR_DOBY_B = 256 * 1024 * 1024
+ZAPAS_NA_KONCE_B = 16 * 1024 * 1024
 # Odczyt dla raportu trzyma rekordy w pamięci usługi (limit pamięci jednostki 768 MB), więc obejmuje najnowsze uruchomienia, a nie całą retencję.
 MAKS_REKORDOW_ODCZYTU = 10000
+# Uruchomienia pomocnicze (próby, wywołania bez modelu, podagenci) raport tylko zlicza, więc mają własny, większy limit i zwartą postać w pamięci:
+# nie wypierają uruchomień właściwych, które po dobie intensywnej pracy podagentów znikałyby z raportu po jednej–dwóch dobach.
+KATEGORIE_POMOCNICZE = ("proba", "informacyjne", "podagent")
+POLA_POMOCNICZE = ("klucz", "serwer", "pid", "ppid", "start", "konto", "uid", "kategoria", "wykryto", "zrodlo", "jednostka", "projekt", "projekt_nazwa")
+MAKS_POMOCNICZYCH_ODCZYTU = 50000
 MAKS_ROZMIAR_WIERSZA_B = 16 * 1024
 ILE_DOB_KLUCZY = 2
 
@@ -62,6 +72,16 @@ def _narzedzie_w_starym_wpisie(wiersz: dict[str, Any]) -> bool:
     return isinstance(polecenie, str) and PurePosixPath(polecenie.split(" ", 1)[0]).name in NARZEDZIA_WBUDOWANE
 
 
+MIEJSCE_POMOCNICZEGO = {"id": None, "z_plikow": None, "ze_zmiennej": None, "sprzeczne": False}
+
+
+def _zwarty_pomocniczy(wiersz: dict[str, Any]) -> dict[str, Any]:
+    """Uruchomienie pomocnicze w pamięci: tylko pola, z których raport je zlicza (kategoria, czas, klucz); środowisko, flagi i polecenie zostają w pliku."""
+    rekord = {pole: wiersz[pole] for pole in POLA_POMOCNICZE if pole in wiersz}
+    rekord["miejsce"] = MIEJSCE_POMOCNICZEGO
+    return rekord
+
+
 class RejestrUruchomien:
     def __init__(self, katalog: Callable[[], Path], retencja_dni: Callable[[], int], zegar: Callable[[], float] = time.time) -> None:
         self._katalog = katalog
@@ -70,7 +90,6 @@ class RejestrUruchomien:
         self._blokada = threading.Lock()
         self._znane: set[str] = set()
         self._wczytane = False
-        self._wiersze_doby: dict[str, int] = {}
         self._pamiec: dict[str, StanPliku] = {}
         self.odrzucone_przez_limit = 0
         self.odczyt_ograniczony = False
@@ -128,16 +147,18 @@ class RejestrUruchomien:
         tresc = (json.dumps(wiersz, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
         if len(tresc) > MAKS_ROZMIAR_WIERSZA_B:
             return False
-        if self._wiersze_doby.get(doba, 0) >= MAKS_WIERSZY_NA_DOBE:
-            self.odrzucone_przez_limit += 1
-            return False
         self._przygotuj_katalog()
         deskryptor = os.open(self._plik(doba), os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
         try:
+            # Rozmiar bierze się z pliku, a nie z licznika w pamięci: limit obowiązuje także po ponownym uruchomieniu usługi.
+            limit = MAKS_ROZMIAR_DOBY_B + (ZAPAS_NA_KONCE_B if wiersz.get("t") == "koniec" else 0)
+            if os.fstat(deskryptor).st_size + len(tresc) > limit:
+                if wiersz.get("t") == "start":
+                    self.odrzucone_przez_limit += 1
+                return False
             os.write(deskryptor, tresc)
         finally:
             os.close(deskryptor)
-        self._wiersze_doby[doba] = self._wiersze_doby.get(doba, 0) + 1
         return True
 
     def znany(self, klucz: str) -> bool:
@@ -191,8 +212,10 @@ class RejestrUruchomien:
                 if wiersz.get("t") == "start":
                     if _narzedzie_w_starym_wpisie(wiersz):
                         stan.pominiete.add(klucz)
-                    else:
-                        if klucz not in stan.starty:
+                    elif klucz not in stan.starty:
+                        if wiersz.get("kategoria") in KATEGORIE_POMOCNICZE:
+                            stan.starty[klucz] = _zwarty_pomocniczy(wiersz)
+                        else:
                             stan.starty[klucz] = stan.zdeduplikuj({k: v for k, v in wiersz.items() if k != "t"})
                 elif wiersz.get("t") == "koniec" and klucz not in stan.pominiete:
                     stan.konce.append(wiersz)
@@ -200,31 +223,36 @@ class RejestrUruchomien:
 
     def rekordy(self, od_unix: float | None = None, maks: int = MAKS_REKORDOW_ODCZYTU, teraz: float | None = None) -> list[dict[str, Any]]:
         """Uruchomienia wykryte od podanej chwili (domyślnie z całej retencji), od najstarszego; koniec procesu z innej doby też jest scalony.
-        Przy więcej niż `maks` uruchomieniach zostają najnowsze, a `odczyt_ograniczony` mówi, że starsze pominięto."""
+        Przy więcej niż `maks` uruchomieniach właściwych (albo `MAKS_POMOCNICZYCH_ODCZYTU` pomocniczych: próby, wywołania bez modelu, podagenci)
+        zostają najnowsze, a `odczyt_ograniczony` mówi, że starsze pominięto; uruchomienia pomocnicze nie wypierają właściwych."""
         teraz = teraz if teraz is not None else self._zegar()
         od = od_unix if od_unix is not None else teraz - self._retencja_dni() * 86400
         pliki = sorted(self._podkatalog().glob("*.jsonl")) if self._podkatalog().is_dir() else []
-        wynik: dict[str, dict[str, Any]] = {}
+        wlasciwe: dict[str, dict[str, Any]] = {}
+        pomocnicze: dict[str, dict[str, Any]] = {}
         konce: list[dict[str, Any]] = []
         self.odczyt_ograniczony = False
         with self._blokada:
             for plik in reversed(pliki):
                 if plik.stem < _doba(od - 86400):
                     continue
-                if len(wynik) >= maks:
+                if len(wlasciwe) >= maks and len(pomocnicze) >= MAKS_POMOCNICZYCH_ODCZYTU:
                     self.odczyt_ograniczony = True
                     break
                 starty, konce_pliku = self._zawartosc_pliku(plik)
-                nowe = [r for r in starty if (r.get("wykryto") or 0) >= od and r["klucz"] not in wynik]
-                miejsce = maks - len(wynik)
-                if len(nowe) > miejsce:
-                    self.odczyt_ograniczony = True
-                    nowe = nowe[-miejsce:]
-                for rekord in nowe:
-                    wynik[rekord["klucz"]] = dict(rekord)
+                nowe = [r for r in starty if (r.get("wykryto") or 0) >= od and r["klucz"] not in wlasciwe and r["klucz"] not in pomocnicze]
+                for cel, limit, nalezy in ((wlasciwe, maks, False), (pomocnicze, MAKS_POMOCNICZYCH_ODCZYTU, True)):
+                    wybrane = [r for r in nowe if (r.get("kategoria") in KATEGORIE_POMOCNICZE) is nalezy]
+                    miejsce = limit - len(cel)
+                    if len(wybrane) > miejsce:
+                        self.odczyt_ograniczony = True
+                        wybrane = wybrane[-miejsce:] if miejsce > 0 else []
+                    for rekord in wybrane:
+                        cel[rekord["klucz"]] = dict(rekord)
                 konce += konce_pliku
             aktywne = {str(p) for p in pliki}
             self._pamiec = {k: v for k, v in self._pamiec.items() if k in aktywne}
+        wynik = {**wlasciwe, **pomocnicze}
         for koniec in konce:
             rekord = wynik.get(koniec["klucz"])
             if rekord is not None:

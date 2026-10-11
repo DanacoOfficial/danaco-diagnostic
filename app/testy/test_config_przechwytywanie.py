@@ -129,12 +129,28 @@ class TestRejestruUruchomien(PrzypadekZKatalogiem):
             f.write(json.dumps({"t": "start"}) + "\n")
         self.assertEqual(len(self.rejestr().rekordy()), 1)
 
-    def test_limit_wierszy_na_doba(self) -> None:
+    def test_limit_rozmiaru_pliku_doby_przezywa_restart_i_nie_dotyczy_konca(self) -> None:
         r = self.rejestr()
-        with mock.patch("danaco_diagnostic.config_uruchomienia.MAKS_WIERSZY_NA_DOBE", 3):
-            wyniki = [r.dodaj(self.rekord(f"k:{i}:1"), "zdarzenie") for i in range(5)]
-        self.assertEqual(wyniki, [True, True, True, False, False])
-        self.assertEqual(r.odrzucone_przez_limit, 2)
+        self.assertTrue(r.dodaj(self.rekord("k:0:1"), "zdarzenie"))
+        rozmiar = next((self.dane / "uruchomienia").glob("*.jsonl")).stat().st_size
+        with mock.patch("danaco_diagnostic.config_uruchomienia.MAKS_ROZMIAR_DOBY_B", 3 * rozmiar + 10):
+            wyniki = [r.dodaj(self.rekord(f"k:{i}:1"), "zdarzenie") for i in range(1, 5)]
+            self.assertEqual(wyniki, [True, True, False, False])
+            self.assertEqual(r.odrzucone_przez_limit, 2)
+            nowy = self.rejestr()
+            self.assertFalse(nowy.dodaj(self.rekord("k:9:1"), "zdarzenie"), "limit liczy się z pliku, więc obowiązuje po ponownym uruchomieniu usługi")
+            nowy.zakoncz("k:0:1", 0, None)
+        self.assertEqual(self.rejestr().rekordy()[0]["kod"], 0, "wiersz końca ma zapas ponad limitem startów")
+
+    def test_uruchomienia_pomocnicze_nie_wypieraja_wlasciwych(self) -> None:
+        r = self.rejestr()
+        r.dodaj(self.rekord("wlasciwe:1:1", kategoria="miejsce"), "zdarzenie")
+        for numer in range(5):
+            r.dodaj(self.rekord(f"pod:{numer}:1", kategoria="podagent"), "zdarzenie")
+        wynik = r.rekordy(maks=1)
+        self.assertEqual(sorted(x["klucz"] for x in wynik if x["kategoria"] == "miejsce"), ["wlasciwe:1:1"])
+        self.assertEqual(sum(1 for x in wynik if x["kategoria"] == "podagent"), 5)
+        self.assertEqual(wynik[-1]["miejsce"], {"id": None, "z_plikow": None, "ze_zmiennej": None, "sprzeczne": False}, "pomocnicze w zwartej postaci")
 
     def test_odczyt_bierze_najnowsze_uruchomienia_i_zglasza_ograniczenie(self) -> None:
         r = self.rejestr()
