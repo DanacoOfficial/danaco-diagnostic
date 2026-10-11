@@ -42,7 +42,7 @@ w `README.md` katalogu diagnostyki.
 | `porzadek.py` | powiązanie procesów z sesjami, grupy (przeglądarki, procesy sesji, usługi, kontenery), bezczynność z historii próbek, pozostałości | admin | tak |
 | `zakonczenie_grup.py` | plan, podgląd i wykonanie zakończenia pozostałości: sygnały całej grupie przez `pidfd`, ponowne sprawdzenie numeru i czasu startu | admin | tak |
 | `kosz.py` | rozmiar i wiek kosza (pomiar w osobnym wątku) | admin | tak |
-| `kosz_wpisy.py` | kosz w eksploratorze: lista wpisów, rozmiary, przywracanie na miejsce źródłowe, usuwanie z kosza na stałe, kosz tylko do odczytu, jeden wpis dziennika akcji na paczkę (`wpis_dziennika_paczki`), opróżnienie całego kosza po wpisaniu słowa (`oproznij`) | admin | tak |
+| `kosz_wpisy.py` | kosz w eksploratorze: lista wpisów, rozmiary, przywracanie na miejsce źródłowe, usuwanie z kosza na stałe, kosz tylko do odczytu, jeden wpis dziennika akcji na paczkę (`wpis_dziennika_paczki`), opróżnienie całego kosza (`oproznij`, bez wpisywania słowa) | admin | tak |
 | `historia_napraw.py` | historia napraw z dziennika akcji: wybór napraw, filtr akcji, serwera i wyniku, łączenie serii operacji kosza w jeden wpis (`GET /api/akcje/dziennik`) | admin | tak |
 | `tokeny_kont.py` | nazwy kont Claude właściciela (pliki tokenów w kolejności użycia), wspólne dla asystenta, samokontroli i zakładki Danaco Config | admin | tak |
 | `config_rozpoznanie.py` | rozpoznanie uruchomienia Claude z danych procesu: rodzaj binarki i wersja, flagi (także puste wartości), kategoria, miejsce z rejestru, zmienne środowiska bez sekretów | admin | tak |
