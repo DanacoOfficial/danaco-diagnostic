@@ -84,6 +84,29 @@ class TestZapisu(unittest.TestCase):
         self.assertEqual((self.katalog / "zalaczniki" / ROZMOWA / "01-a.log").read_bytes(), b"pierwszy")
         self.assertEqual((self.katalog / "zalaczniki" / ROZMOWA / "02-a.log").read_bytes(), b"drugi")
 
+    def test_zajety_numer_w_wyscigu_daje_kolejny_a_nie_blad(self) -> None:
+        # Drugi równoległy zapis wybrał ten sam numer i zdążył go założyć, zanim pierwszy otworzył plik.
+        katalog = self.katalog / "zalaczniki" / ROZMOWA
+        katalog.mkdir(parents=True)
+        (katalog / "01-a.log").write_bytes(b"cudzy")
+        oryginal = Path.glob
+        wywolano = []
+
+        def glob_bez_nowego(sciezka: Path, wzor: str):
+            wynik = list(oryginal(sciezka, wzor))
+            if sciezka == katalog and not wywolano:
+                wywolano.append(1)
+                return []
+            return wynik
+
+        Path.glob = glob_bez_nowego  # type: ignore[method-assign]
+        try:
+            wynik = self.z.zapisz(ROZMOWA, "a.log", b"moj")
+        finally:
+            Path.glob = oryginal  # type: ignore[method-assign]
+        self.assertEqual(wynik["nazwa"], "02-a.log")
+        self.assertEqual((katalog / "01-a.log").read_bytes(), b"cudzy")
+
     def test_limit_liczby_i_lacznego_rozmiaru_w_rozmowie(self) -> None:
         for numer in range(z.MAKS_ZALACZNIKOW_W_ROZMOWIE):
             self.z.zapisz(ROZMOWA, f"p{numer}.txt", b"x")

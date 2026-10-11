@@ -78,15 +78,23 @@ class Zalaczniki:
         if len(istniejace) >= MAKS_ZALACZNIKOW_W_ROZMOWIE or sum(p.stat().st_size for p in istniejace) + len(tresc) > MAKS_BAJTOW_W_ROZMOWIE:
             raise BladAkcji("zalacznik-limit", "W tej rozmowie jest już najwięcej załączników. Zacznij nową rozmowę.")
         numer = 1 + max((int(p.name[:2]) for p in istniejace if WZOR_NAZWY_ZALACZNIKA.match(p.name)), default=0)
-        zapisana = f"{numer:02d}-{bezpieczna}"
         konto = pwd.getpwnam(self._uzytkownik) if os.geteuid() == 0 else None
         for dir_ in (self._korzen, katalog):
             dir_.mkdir(exist_ok=True, mode=0o750)
             if konto is not None:
                 os.chown(dir_, 0, konto.pw_gid)
             os.chmod(dir_, 0o750)
-        plik = katalog / zapisana
-        deskryptor = os.open(plik, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640)
+        # Dwa równoległe załączniki mogą wybrać ten sam numer; zajęty numer oznacza kolejny, a nie błąd 500.
+        for _ in range(MAKS_ZALACZNIKOW_W_ROZMOWIE):
+            zapisana = f"{numer:02d}-{bezpieczna}"
+            plik = katalog / zapisana
+            try:
+                deskryptor = os.open(plik, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640)
+                break
+            except FileExistsError:
+                numer += 1
+        else:
+            raise BladAkcji("zalacznik-limit", "W tej rozmowie jest już najwięcej załączników. Zacznij nową rozmowę.")
         with os.fdopen(deskryptor, "wb") as cel:
             cel.write(tresc)
         if konto is not None:
