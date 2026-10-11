@@ -69,6 +69,12 @@ class TestOpisowUslug(unittest.TestCase):
         usluga = opisy_uslug.opisz_usluge("narzedzie.service", None, "/danaco-nexus/danaco-services/caddy")
         self.assertEqual(usluga.projekt, "infrastruktura")
 
+    def test_katalog_glowny_dowolnego_serwera_danaco_wskazuje_projekt(self) -> None:
+        # Serwer dodany ze strony ma katalog główny nazwany jak on sam (np. /danaco-data), a nie tylko /danaco-nexus i /danaco-server.
+        self.assertEqual(opisy_uslug.projekt_z_katalogu("/danaco-data/danaco-projects/danaco-lex/app"), "danaco-lex")
+        self.assertEqual(opisy_uslug.projekt_z_katalogu("/danaco-web/danaco-services/caddy"), "infrastruktura")
+        self.assertIsNone(opisy_uslug.projekt_z_katalogu("/opt/danaco-projects/x"))
+
     def test_nieznana_usluga_bez_wskazowek_nie_ma_oceny(self) -> None:
         opis = opisy_uslug.opisz_usluge("zupelnie-obca.service", "Obca usługa")
         self.assertEqual((opis.projekt, opis.waznosc), (None, None))
