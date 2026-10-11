@@ -44,6 +44,7 @@ LIMIT_PAKOWANIA_S = 900
 ZAPAS_MIEJSCA_B = 256 * 1024 ** 2
 ROZSZERZENIE = ".zip"
 PIERWSZY_ROK_ZIP = 1980
+OSTATNI_ROK_ZIP = 2107
 CO_ILE_SPRAWDZAC_CZAS = 64
 TYP_KATALOGU_ZIP = 0x10
 PRAWA_ARCHIWUM = 0o600
@@ -141,6 +142,8 @@ def _informacje(wpis: WpisArchiwum, st: os.stat_result) -> zipfile.ZipInfo:
     data = (czas.tm_year, czas.tm_mon, czas.tm_mday, czas.tm_hour, czas.tm_min, czas.tm_sec)
     if czas.tm_year < PIERWSZY_ROK_ZIP:
         data = (PIERWSZY_ROK_ZIP, 1, 1, 0, 0, 0)
+    elif czas.tm_year > OSTATNI_ROK_ZIP:
+        data = (OSTATNI_ROK_ZIP, 12, 31, 23, 59, 58)  # ZIP nie zapisze późniejszej daty; plik z datą z przyszłości też da się spakować
     nazwa = wpis.nazwa + "/" if stat.S_ISDIR(st.st_mode) else wpis.nazwa
     informacje = zipfile.ZipInfo(nazwa, data)
     informacje.create_system = 3
@@ -212,6 +215,10 @@ def _zapisz_archiwum(plik: Any, korzen_fd: int, wpisy: list[WpisArchiwum], termi
 
 
 def _nazwa_archiwum(parametry: dict[str, Any], domyslna: str) -> str:
+    # Domyślna nazwa (nazwa źródła) o prawie maksymalnej długości jest skracana, żeby z rozszerzeniem mieściła się w limicie nazwy pliku.
+    maks = eksplorator.MAKS_DLUGOSC_NAZWY - len(ROZSZERZENIE) - 1
+    if len(domyslna.encode("utf-8", "surrogateescape")) > maks:
+        domyslna = domyslna.encode("utf-8", "surrogateescape")[:maks].decode("utf-8", "ignore")
     nazwa = nazwa_z_parametrow(parametry, domyslna + ROZSZERZENIE)
     return nazwa if nazwa.lower().endswith(ROZSZERZENIE) else eksplorator.nazwa_pliku(nazwa + ROZSZERZENIE)
 
