@@ -54,7 +54,7 @@ POWOD_DAWNEGO_UKLADU = "miejsce czeka na przeniesienie do nowego układu"
 # swoje miejsce w innych plikach i ustawia się je jako pozycje silnika.
 POLA_MIEJSCA_NOWEGO_UKLADU = (
     "nazwa", "opis", "serwery", "konto", "uruchomienie", "wersja", "model", "wysilek", "limity", "terytorium", "izolacja", "zrodla_ustawien",
-    "konta_modelu", "pamiec", "jednostka",
+    "konta_modelu", "pamiec", "jednostka", "szablon",
 )
 
 

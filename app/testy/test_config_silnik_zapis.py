@@ -307,7 +307,12 @@ class TestRejestruObuUkladow(PodstawaNowegoUkladu):
         podglad = self.podglad({"silnik:zmienna:DISABLE_TELEMETRY": "1"})
         (self.s.korzen / SCIEZKA_DAWNA / "tresc" / "styl.md").write_text("# Styl\n\nInaczej.\n", encoding="utf-8")
         git(self.s.korzen, "commit", "--quiet", "-am", "Ręczna zmiana dawnego katalogu")
+        dawna = git(self.s.korzen, "rev-parse", "HEAD").strip()
         self.assertIn("Zapisano", self.zapisz(podglad)["komunikat"])
+        zmiany = {z["pelny"]: z for z in config_historia.historia(self.s.u, {"miejsce": ID, "limit": 10})["zmiany"]}
+        self.assertEqual((zmiany[dawna]["mozna_cofnac"], zmiany[self.s.head()]["mozna_cofnac"]), (False, True))
+        self.assertIn("dawnego układu", zmiany[dawna]["powod_blokady"])
+        self.assertIn("dawnego układu", self.odmowa(zapis.cofnij, self.s.k, self.s.u, {"commit": dawna}).komunikat)
 
 
 class TestZapisuKilkuPlikow(PodstawaNowegoUkladu):

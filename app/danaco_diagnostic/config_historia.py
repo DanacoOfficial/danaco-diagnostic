@@ -11,6 +11,7 @@ from .config_git import (
     KATALOG_KONFIGURACJI, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY, WZOR_COMMITU, WZOR_SCIEZKI_MIEJSCA, git_lub_blad,
     katalog_miejsca_wzgledny, plik_dozwolony, rozbierz_plik_miejsca,
 )
+from . import config_rejestr
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -77,7 +78,7 @@ def historia(u: Ustawienia, parametry: dict[str, Any] | None) -> dict[str, Any]:
     cofniete = _cofniete(u)
     for r in rekordy:
         r["cofniete"] = r["pelny"] in cofniete
-        r["mozna_cofnac"], r["powod_blokady"] = _mozna_cofnac(r)
+        r["mozna_cofnac"], r["powod_blokady"] = _mozna_cofnac(r, u)
     return {"zmiany": rekordy, "dalej": dalej}
 
 
@@ -90,7 +91,8 @@ def _cofniete(u: Ustawienia) -> set[str]:
     return {m.group(1) for m in re.finditer(rf"^{STOPKA_COFNIETO}: ([0-9a-f]{{40}})$", wyjscie, re.MULTILINE)}
 
 
-def _mozna_cofnac(rekord: dict[str, Any]) -> tuple[bool, str | None]:
+def _mozna_cofnac(rekord: dict[str, Any], u: Ustawienia | None = None) -> tuple[bool, str | None]:
+    """Czy panel może cofnąć zatwierdzenie; z ustawieniami sprawdza też, czy zmiana dotyczy układu, w którym miejsce dziś obowiązuje."""
     if rekord["cofniete"]:
         return False, "zmiana została już cofnięta"
     if rekord["cofnieto_commit"]:
@@ -100,6 +102,9 @@ def _mozna_cofnac(rekord: dict[str, Any]) -> tuple[bool, str | None]:
         return False, "zmiana dotyczy więcej niż jednego miejsca albo plików spoza miejsc"
     if any(r is not None and not plik_dozwolony(r[2], r[3]) for r in rozebrane):
         return False, "zmiana obejmuje pliki, których panel nie cofa"
+    projekt, miejsce, uklad, _ = rozebrane[0]
+    if u is not None and uklad != config_rejestr.uklad_miejsca(u, projekt, miejsce):
+        return False, "zmiana dotyczy dawnego układu miejsca, które przeniesiono do nowego układu"
     return True, None
 
 
