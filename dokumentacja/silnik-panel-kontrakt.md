@@ -1,0 +1,56 @@
+# Silnik w panelu Danaco Config — kontrakt dla równoległej pracy (gałąź `funkcja-silnik-panel`)
+
+## Cel
+Polecenie właściciela z 11.10.2026: **każda** pozycja konfiguracji silnika Code CLI (1178 pozycji: zmienne, klucze ustawień,
+flagi, narzędzia, hooki, pola miejsca) ma być ustawialna z zakładki Danaco Config dla każdego miejsca (projekt + konto).
+Wartości startowe są już w katalogu. Nic poza panelem nie jest wpisane na stałe.
+
+## Źródła (czytać przed pracą)
+- Docelowy układ konfiguracji miejsca (8 plików):
+  `/danaco-server/danaco-projects/danaco-diagnostic/repositories/danaco-diagnostic/dokumentacja/konfiguracja-silnika-cli/schemat-konfiguracji-miejsca.md`
+  — `danaco-code-cli-config/danaco-<projekt>-config/<miejsce>/{miejsce,zmienne,ustawienia,flagi,narzedzia,hooki,skille,instrukcja}.json`.
+  Układ wprowadza równolegle inna sesja (2e61e2b8): składanie (`danaco-code-cli`), przeniesienie miejsc. NIE ruszamy
+  `danaco-code-cli`, `miejsca.py`, `profil_prosty.py` ani plików w `/…/danaco-config`.
+- Katalog silnika: `/danaco-server/danaco-config/danaco-code-cli-config/opcje/silnik.json` (format 1). Pozycja:
+  `id` (`<rodzaj>:<nazwa>`), `rodzaj`, `nazwa`, `plik` (jeden z 8 plików albo `-`), `sciezka` (ścieżka z kropkami w tym pliku),
+  `wyliczana` (pole wyliczane przez składanie z innego pola — nie edytować tu, panel pokazuje je przy polu źródłowym),
+  `zabronione` + `powod` (blokada), `zakazane_wartosci` (np. `{"wzorzec_json_klucz": "system"}` dla `CLAUDE_CODE_EXTRA_BODY`,
+  `{"rowna": "0"}`), `edytowalna`, `grupa`, `decyzja`, `co_robi` / `polecam` / `dlaczego` (prosty język dla właściciela),
+  `typ` (`logiczny|wybor|liczba|tekst|json`), `wartosci` (dla `wybor`), `min`/`max` (dla `liczba`), `domyslna_silnika`,
+  `start` `{wlasciciel, aplikacje}` (wartość startowa; `null` = nie ustawiać), `zrodlo_startu`.
+  Nazw pól katalogu nie zmieniamy (czyta je też walidator składania).
+- Istniejące zaplecze i interfejs: README repozytorium, rozdział „Danaco Config (zaplecze zakładki)”; moduły `app/danaco_diagnostic/config_*.py`;
+  komponenty `app/szablon/komponenty/{config-miejsce,config-edycja,zakladka-config,…}`; testy `app/testy/` (`dane_config.py`).
+
+## Kontrakt między modułami
+1. **Obraz miejsca w pamięci** (`config_rejestr`): obok dotychczasowego `pola` (= `miejsce.json`) miejsce ma `pliki`:
+   `{"miejsce.json": {...}, "zmienne.json": {...}, ..., "instrukcja.json": {...}}` — brak pliku = `{}`; `uklad`:
+   `"nowy"` (katalog `danaco-<projekt>-config/<miejsce>/`) albo `"dawny"` (`danaco-<projekt>/<miejsce>/miejsce.json` + `tresc/`).
+   Miejsca w układzie dawnym pokazują pozycje silnika tylko do odczytu z powodem „miejsce czeka na przeniesienie do nowego układu”.
+2. **Adres pola silnika** w API i interfejsie: `silnik:<id>` (np. `silnik:zmienna:DISABLE_TELEMETRY`, `silnik:narzedzie:TaskCreate`).
+   Opis pola (z `config_katalog`) niesie `plik`, `sciezka`, `typ`, `opcje`, `edytowalne`, `powod`, prosty opis, `start` dla rodzaju
+   miejsca (`wlasciciel` dla projektu `wlasciciel`, inaczej `aplikacje`) i `wartosc` bieżącą odczytaną z `pliki`.
+3. **Zapis wartości** (`config_zmiany`): zmiany `{ "silnik:<id>": wartosc }`; `null` = usuń klucz. Zasady plików:
+   - `zmienne.json`: `ustaw.<NAZWA>` — wartość zawsze tekstem (`liczba`/`logiczny` zamieniane na tekst); `usun` bez zmian.
+   - `ustawienia.json`: ścieżka z kropkami (np. `permissions.defaultMode`); `json` parsowany i sprawdzany.
+   - `flagi.json`: `ustaw.<--flaga>` → `true` albo tekst.
+   - `narzedzia.json` + `rodzaj: narzedzie`: `true` = nazwa na liście `wbudowane` (kolejność alfabetyczna), `false` = usunięta z listy.
+   - `hooki.json`: `dodatkowe.<Zdarzenie>` = lista `{matcher, polecenie, limit_s}`; polecenie tylko z `/usr/local/sbin/`.
+   - Pozycje `zabronione`, `wyliczana` i z `edytowalna: false` są odrzucane (`cel-niedozwolony`) z powodem z katalogu;
+     `zakazane_wartosci` odrzucane z opisem. Każdy plik po zmianie zapisywany w układzie `json.dumps(…, ensure_ascii=False, indent=2)` + `\n`.
+4. **Zapis na dysk** (`config_nakladka`, `config_zapis`): istniejąca droga (podgląd → akcja z oknem → blokada → kandydat → `danaco-code-cli zloz`
+   z próbą → zatwierdzenie git → publikacja) obejmuje wszystkie zmienione pliki katalogu miejsca w układzie nowym. Bez nowych dróg zapisu.
+5. **Interfejs**: w ekranie miejsca sekcja „Silnik”: grupy (`grupa`), wyszukiwarka, filtr „zmienione / wszystkie”, przy pozycji trzy linie
+   prostego opisu, kontrolka wg `typ`, wartość bieżąca, przycisk „Wartość startowa”, blokada z powodem dla zabronionych; pozycje
+   `decyzja` `nie_dotyczy` i `ustawia_silnik` domyślnie ukryte (filtr je pokazuje). Zapis tą samą drogą co pozostałe pola (podgląd, okno).
+   Standard interfejsu: własny komponent, klasy z przedrostkiem komponentu, kolory i odstępy tylko ze zmiennych motywu, bez `!important`.
+
+## Podział pracy (pliki rozłączne)
+| Agent | Pliki | Testy |
+|---|---|---|
+| A — katalog i zmiany | `config_katalog.py`, `config_zmiany.py` | `app/testy/test_config_silnik_katalog.py` |
+| B — rejestr i zapis | `config_rejestr.py`, `config_nakladka.py`, `config_zapis.py` (+ minimalnie trasy w `serwer.py`, jeśli trzeba) | `app/testy/test_config_silnik_zapis.py`, dane w nowym układzie w `app/testy/dane_config.py` (tylko dopisanie funkcji) |
+| C — interfejs | nowy komponent `app/szablon/komponenty/config-silnik/` (+ jeden wpis montujący w `config-miejsce`) | scenariusz przeglądarkowy w katalogu scenariuszy zakładki |
+
+Zasady wspólne: bez commitów poza własną gałęzią `funkcja-silnik-panel` (commity w niej wolno, małe, z opisem po polsku); nie ruszać plików innych
+agentów; kosz zamiast kasowania; testy uruchamiane `cd app && /usr/bin/python3 -m unittest discover -s testy -t .` (cały zestaw musi przejść).
