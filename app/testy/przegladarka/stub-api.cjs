@@ -202,7 +202,7 @@ function wpisPliku(katalog, nazwa) {
 }
 // Uprawnienia: drzewo /srv to zwykłe miejsce pracy, reszta to „system”: usługa nie odmawia, tylko zwraca ostrzeżenie ze skutkami (R-08, Q-15).
 function ostrzezeniaUprawnien(s) {
-  return s.startsWith("/srv/") ? [] : [`${s} jest plikiem systemowym: zmiana właściciela lub praw może uniemożliwić zalogowanie albo uruchomienie usługi.`];
+  return s.startsWith("/srv/") ? [] : [`${s}: to plik systemowy, zmiana właściciela lub praw może uniemożliwić zalogowanie albo uruchomienie usługi.`];
 }
 function opisUprawnien(s) {
   const katalogowy = Array.isArray(pliki[s]);
