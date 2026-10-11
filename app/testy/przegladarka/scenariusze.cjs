@@ -2508,7 +2508,6 @@ async function scenariuszKont(przegladarka) {
   wynik("konta: lista kont jest odświeżana po akcji", (await licznik()).odczytyZarzadzania > odczyty, String((await licznik()).odczytyZarzadzania) + " > " + odczyty);
 
   const wybierz = async (etykieta, wartosc) => strona.getByLabel(etykieta, { exact: true }).selectOption(wartosc);
-  const czyscPowiadomieniaGrup = () => strona.evaluate(() => document.querySelector("#powiadomienia").replaceChildren());
   await wybierz("Konto", "anna-kowalska");
   await wybierz("Grupa", "docker");
   const dodaj = strona.locator('button:text-is("Dodaj do grupy")');
@@ -2518,11 +2517,8 @@ async function scenariuszKont(przegladarka) {
   wynik("konta: kliknięcie wyłączonego przycisku podaje powód", /już należy do tej grupy/.test(await strona.locator("#powiadomienia").innerText()));
   await wybierz("Konto", "jan");
   await wybierz("Grupa", "sudo");
-  wynik("konta: grupa z wpisem w sudoers jest zablokowana dla obu przycisków",
-    (await dodaj.getAttribute("aria-disabled")) === "true" && (await usun.getAttribute("aria-disabled")) === "true" && /tylko ręcznie na serwerze/.test(await strona.getByLabel("Grupa", { exact: true }).innerText()));
-  await czyscPowiadomieniaGrup();
-  await dodaj.click({ force: true });
-  wynik("konta: kliknięcie zablokowanej grupy podaje powód z sudoers", /uprawnienia administratora \(wpis w sudoers\)/.test(await strona.locator("#powiadomienia").innerText()));
+  wynik("konta: grupa z wpisem w sudoers nie jest zablokowana, a lista wyróżnia jej szerokie uprawnienia",
+    (await dodaj.getAttribute("aria-disabled")) === null && /sudo \(szerokie uprawnienia\)/.test(await strona.getByLabel("Grupa", { exact: true }).innerText()));
   await wybierz("Grupa", "docker");
   await dodaj.click();
   await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
