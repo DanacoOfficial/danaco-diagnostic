@@ -4,8 +4,8 @@
 Źródło pakietu terminala: opakowanie nad xterm.js (`wejscie.js`), przypięte wersje pakietów npm (`package.json`, `package-lock.json`) i budowa
 esbuildem do `../terminal.js`. Wejście wystawia `utworz({ rodzic, przyDanych, przyRozmiarze, przyTytule })`, które buduje emulator w cieniu DOM
 (jasny motyw zgodny ze stroną, polskie napisy dostępności, kopiowanie Ctrl+Shift+C i Ctrl+Insert, wklejanie Ctrl+Shift+V i Shift+Insert, dopasowanie
-do okna) i zwraca obiekt z polem `element` i metodami `zapisz`, `fokus`, `dopasuj`, `rozmiar`, `zaznaczenie`, `kopiuj`, `wklej`, `wklejTekst`, `wyslij`,
-`wylaczWejscie`, `tekstEkranu` (dziś nieużywana przez stronę) i `zniszcz`.
+do okna) i zwraca obiekt z polem `element` i metodami `zapisz`, `fokus`, `dopasuj`, `rozmiar`, `kopiuj`, `wklej`, `wklejTekst`, `wyslij`,
+`wylaczWejscie` i `zniszcz`.
 Wersje: `@xterm/xterm` 6.0.0 (22.12.2025), `@xterm/addon-fit` 0.11.0, `@xterm/addon-unicode11` 0.9.0 (najnowsze stabilne, wszystkie starsze niż dwa tygodnie).
 
 ## Kto korzysta
