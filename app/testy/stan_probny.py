@@ -15,14 +15,14 @@ def _iso(czas: datetime) -> str:
 
 def _proces(pid: int, nazwa: str, grupa: str, teraz: datetime, *, pamiec_b: int = 50 * MIB, swap_b: int = 0, cpu: float = 0.5,
             wiek_s: int = 7200, akcje: tuple[str, ...] = ("zakoncz-proces",), powod: str | None = None, skutek: str | None = None,
-            blokada: str | None = None, ryzyko: str = "srednie", stan: str = "S", uzytkownik: str = "admin", rola: str = "zwykly",
-            blokada_rodzaj: str | None = None, polecenie: str | None = None) -> dict[str, Any]:
+            niemozliwe: str | None = None, ryzyko: str = "srednie", stan: str = "S", uzytkownik: str = "admin", rola: str = "zwykly",
+            niemozliwe_rodzaj: str | None = None, polecenie: str | None = None, krytyczny_rodzaj: str | None = None) -> dict[str, Any]:
     pelne = polecenie or f"/usr/bin/{nazwa} --opcja wartosc"
     return {
         "pid": pid, "start": str(1000 + pid), "uzytkownik": uzytkownik, "nazwa": nazwa, "polecenie": pelne if len(pelne) <= 200 else pelne[:199] + "…", "stan": stan,
         "od": _iso(teraz - timedelta(seconds=wiek_s)), "wiek_s": wiek_s, "cpu_proc": cpu, "pamiec_b": pamiec_b, "swap_b": swap_b, "grupa": grupa,
-        "powod": powod, "skutek": skutek, "akcje": list(akcje), "krytyczny": not akcje and stan != "Z", "blokada": blokada, "ryzyko": ryzyko,
-        "blokada_rodzaj": blokada_rodzaj, "rola": rola, "polecenie_pelne": pelne, "katalog_roboczy": f"/danaco/projekty/{nazwa}", "ppid": 1,
+        "powod": powod, "skutek": skutek, "akcje": list(akcje), "krytyczny": krytyczny_rodzaj is not None, "krytyczny_rodzaj": krytyczny_rodzaj, "niemozliwe": niemozliwe, "ryzyko": ryzyko,
+        "niemozliwe_rodzaj": niemozliwe_rodzaj, "rola": rola, "polecenie_pelne": pelne, "katalog_roboczy": f"/danaco/projekty/{nazwa}", "ppid": 1,
         "rodzic_nazwa": "systemd", "watki": 4, "potomne": 0, "cpu_10min_proc": cpu,
     }
 
@@ -52,29 +52,25 @@ def _grupowy(p: dict[str, Any]) -> dict[str, Any]:
     return {pole: p[pole] for pole in ("pid", "start", "nazwa", "pamiec_b", "swap_b", "cpu_proc")}
 
 
-POWOD_PROBNY_SSH = "Zatrzymanie odcięłoby dostęp do serwera (SSH)."
+SKUTKI_PROBNE_SSH = {
+    "zatrzymanie": "Zatrzymanie przerwie dostęp do serwera przez SSH: nie zalogujesz się do niego, dopóki usługa nie zostanie uruchomiona ponownie (na konsoli serwera albo z drugiego serwera).",
+    "wylaczenie": "Po następnym uruchomieniu serwera nie dałoby się do niego wejść przez SSH.",
+    "restart": "Gdyby po ponownym uruchomieniu SSH nie wystartowało (np. po błędzie w ustawieniach), dostęp do serwera przez SSH zostałby odcięty.",
+}
 
 
 def _akcje_i_blokady(wynik: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
-    """Działania i blokady jak w usłudze dla zwykłej albo chronionej (restart_dozwolony=False) usługi o danym stanie."""
-    dozwolony = wynik["restart_dozwolony"]
+    """Działania usługi o danym stanie; żadna usługa nie jest zablokowana (usługa krytyczna ma tylko opis skutków)."""
     akcje: list[str] = []
-    blokady: dict[str, str] = {}
     if wynik["stan"] == "dziala":
-        if dozwolony:
-            akcje += ["zatrzymaj-usluge", "restart-uslugi"]
-        else:
-            blokady.update({"zatrzymaj-usluge": POWOD_PROBNY_SSH, "restart-uslugi": POWOD_PROBNY_SSH})
+        akcje += ["zatrzymaj-usluge", "restart-uslugi"]
     elif wynik["stan"] in ("zatrzymana", "awaria"):
         akcje.append("uruchom-usluge")
     if wynik["autostart"] is True:
-        if dozwolony:
-            akcje.append("wylacz-usluge-przy-starcie")
-        else:
-            blokady["wylacz-usluge-przy-starcie"] = POWOD_PROBNY_SSH
+        akcje.append("wylacz-usluge-przy-starcie")
     elif wynik["autostart"] is False:
         akcje.append("wlacz-usluge-przy-starcie")
-    return akcje, blokady
+    return akcje, {}
 
 
 def _usluga(jednostka: str, opis: str, stan: str, teraz: datetime, **pola: Any) -> dict[str, Any]:
@@ -98,7 +94,7 @@ def _usluga(jednostka: str, opis: str, stan: str, teraz: datetime, **pola: Any) 
 def _zadanie(timer: str, opis: str, harmonogram: str, teraz: datetime, **pola: Any) -> dict[str, Any]:
     wynik = {
         "zadanie": timer, "usluga": timer.replace(".timer", ".service"), "opis": opis, "grupa": "danaco", "harmonogram": harmonogram, "okres_s": 86400, "wlaczone": True,
-        "timer_awaria": False, "autostart": True, "zmiana_mozliwa": True, "chronione": False, "uruchom_mozliwe": True, "dziala_teraz": False,
+        "timer_awaria": False, "autostart": True, "zmiana_mozliwa": True, "krytyczne": False, "uruchomienie_grozne": False, "uruchom_mozliwe": True, "dziala_teraz": False,
         "ostatnie": _iso(teraz - timedelta(hours=2)), "nastepne": _iso(teraz + timedelta(hours=10)), "wynik": "sukces", "wynik_systemd": "success", "kod_wyjscia": None,
         "sygnal": None, "komunikat": None, "uruchomiono": _iso(teraz - timedelta(hours=2)), "zakonczono": _iso(teraz - timedelta(hours=2) + timedelta(seconds=8)),
         "czas_trwania_s": 8.0, "zalegle": False, "zalegle_od": None, "kopia": "kopia" in timer or "backup" in timer, "przejsciowe": False,
@@ -111,22 +107,22 @@ def _zadanie(timer: str, opis: str, harmonogram: str, teraz: datetime, **pola: A
 def _zadania(teraz: datetime) -> dict[str, Any]:
     lista = [
         _zadanie("danaco-aio-kopia.timer", "Danaco: kopia zapasowa AIO", "codziennie o 21:15 UTC (23:15 w Polsce)", teraz, wynik="blad", wynik_systemd="exit-code", kod_wyjscia=3,
-                 komunikat="program zadania zakończył pracę z błędem (kod wyjścia 3)", chronione=True),
+                 komunikat="program zadania zakończył pracę z błędem (kod wyjścia 3)", krytyczne=True),
         _zadanie("danaco-wtyczki-synchronizacja.timer", "Danaco: synchronizacja wtyczek", "codziennie o 04:45 UTC (06:45 w Polsce)", teraz, zalegle=True,
                  zalegle_od=_iso(teraz - timedelta(days=4)), ostatnie=_iso(teraz - timedelta(days=4))),
         _zadanie("danaco-nexus-seo-agregaty.timer", "Danaco Nexus: agregaty SEO", "co godzinę", teraz, wynik="trwa", dziala_teraz=True, uruchom_mozliwe=False,
                  zakonczono=None, czas_trwania_s=None, uruchomiono=_iso(teraz - timedelta(seconds=30))),
-        _zadanie("danaco-kosz-czysc.timer", "Opróżnianie kosza z wpisów starszych niż doba", "codziennie o 21:45 UTC (23:45 w Polsce)", teraz, chronione=True),
+        _zadanie("danaco-kosz-czysc.timer", "Opróżnianie kosza z wpisów starszych niż doba", "codziennie o 21:45 UTC (23:45 w Polsce)", teraz, krytyczne=True),
         _zadanie("danaco-haslo-wyslij.timer", "Danaco: wysyłka haseł", "co 15 minut; pierwszy raz 2 minuty po uruchomieniu serwera", teraz, okres_s=900),
         _zadanie("danaco-nexus-raport-marzy.timer", "Danaco Nexus: raport tygodniowy", "w każdy poniedziałek o 07:00 w Polsce", teraz, wynik="brak", ostatnie=None,
                  uruchomiono=None, zakonczono=None, czas_trwania_s=None),
         _zadanie("danaco-nexus-2-releases-intake.timer", "Danaco Nexus 2: odbiór wydań", "co 15 minut", teraz, wlaczone=False, autostart=False, nastepne=None),
         _zadanie("danaco-diagnostic-proba-zadania.timer", "Próba tymczasowa", "jednorazowo, 30 sekund po włączeniu timera", teraz, zmiana_mozliwa=False, przejsciowe=True,
-                 chronione=True),
+                 krytyczne=True),
         _zadanie("danaco-diagnostic-restart.timer", "Ponowne uruchomienie serwera", "jednorazowo, 15 sekund po włączeniu timera", teraz, uruchom_mozliwe=False, zmiana_mozliwa=False,
-                 przejsciowe=True, chronione=True),
-        _zadanie("apt-daily.timer", "Daily apt download activities", "codziennie o 06:00 i 18:00 UTC (08:00 i 20:00 w Polsce)", teraz, grupa="systemowe", chronione=True),
-        _zadanie("logrotate.timer", "Daily rotation of log files", "codziennie o 00:00 UTC (02:00 w Polsce)", teraz, grupa="systemowe", chronione=True),
+                 przejsciowe=True, krytyczne=True),
+        _zadanie("apt-daily.timer", "Daily apt download activities", "codziennie o 06:00 i 18:00 UTC (08:00 i 20:00 w Polsce)", teraz, grupa="systemowe", krytyczne=True),
+        _zadanie("logrotate.timer", "Daily rotation of log files", "codziennie o 00:00 UTC (02:00 w Polsce)", teraz, grupa="systemowe", krytyczne=True),
         _zadanie("man-db.timer", "Daily man-db regeneration", "codziennie o 00:00 UTC (02:00 w Polsce)", teraz, grupa="systemowe"),
         _zadanie("e2scrub_all.timer", "Periodic ext4 Online Metadata Check", "w każdą niedzielę o 03:10 UTC (05:10 w Polsce)", teraz, grupa="systemowe", okres_s=604800,
                  wynik="blad", wynik_systemd="signal", sygnal=9, komunikat="program zadania został nagle przerwany przez system albo inny program (sygnał) (sygnał 9, SIGKILL)"),
@@ -299,9 +295,15 @@ def zdrowie_dyskow_probne(teraz: datetime) -> dict[str, Any]:
     }
 
 
+SKUTEK_PROBNY_SYSTEMD = (
+    "To systemd (PID 1), menedżer całego systemu. System może zignorować sygnał zakończenia albo uruchomić menedżera od nowa, "
+    "a przy błędzie zatrzyma zarządzanie wszystkimi usługami i wymusi ponowne uruchomienie serwera."
+)
+
+
 def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
-    krytyczny = _proces(1, "systemd", "init.scope", teraz, akcje=(), blokada="To pierwszy proces systemu (systemd). Jego zakończenie zatrzymałoby cały serwer.", ryzyko="wysokie", uzytkownik="root",
-                        blokada_rodzaj="pierwszy-proces", polecenie="/sbin/init")
+    krytyczny = _proces(1, "systemd", "init.scope", teraz, skutek=SKUTEK_PROBNY_SYSTEMD, ryzyko="wysokie", uzytkownik="root",
+                        krytyczny_rodzaj="pierwszy-proces", polecenie="/sbin/init")
     glowny_kontenera = _proces(544015, "minio", "kontener nexus-minio-1", teraz, pamiec_b=215 * MIB, skutek="To główny proces kontenera nexus-minio-1 — jego zakończenie zatrzyma cały kontener.", ryzyko="wysokie",
                                rola="glowny-kontenera")
     sirota = _proces(7001, "node", "session-12.scope (admin)", teraz, pamiec_b=190 * MIB, powod="Katalog roboczy procesu został usunięty albo przeniesiony do kosza.", ryzyko="niskie", rola="zbedny")
@@ -310,12 +312,12 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
     zapomniany = _proces(7002, "python3", "session-12.scope (admin)", teraz, pamiec_b=80 * MIB, cpu=0.0, wiek_s=86400, powod="Działa od 1 dzień i prawie nie używa procesora (0,0% przez ostatnie 10 minut) — wygląda na pozostałość po próbach.", ryzyko="niskie",
                          rola="zbedny", polecenie=_dlugie_polecenie())
     zapomniany["porzadek"] = zapomniany_porzadek
-    wiszacy = _proces(7003, "tar", "session-13.scope (admin)", teraz, stan="D", powod="Proces od co najmniej 10 sekund czeka na dysk lub urządzenie (stan D). Dopóki czeka, system nie pozwala go zakończyć.", akcje=(),
-                      blokada="Proces czeka na dysk lub urządzenie (stan D) i dopóki czeka, system nie pozwala go zakończyć. Trzeba usunąć przyczynę: sprawdzić dysk albo udział sieciowy.", blokada_rodzaj="stan-d")
+    wiszacy = _proces(7003, "tar", "session-13.scope (admin)", teraz, stan="D", powod="Proces od co najmniej 10 sekund czeka na dysk lub urządzenie (stan D). Dopóki czeka, system nie pozwala go zakończyć.",
+                      skutek="Proces czeka na dysk lub urządzenie (stan D): sygnał zadziała dopiero wtedy, gdy oczekiwanie się skończy, więc zakończenie może potrwać.")
     zatrzymany = _proces(7004, "vim", "session-13.scope (admin)", teraz, stan="T", powod="Proces został wstrzymany (stan T) i nic nie robi, dopóki ktoś go nie wznowi.", ryzyko="niskie", rola="zbedny")
-    sesja_chroniona = {**_proces(7100, "ccd-cli/2.1.286", "session-12.scope (admin)", teraz, pamiec_b=350 * MIB, akcje=("zakoncz-sesje-claude",), ryzyko="wysokie", rola="sesja-claude", blokada_rodzaj="sesja-aktywna",
-                                 blokada="To sesja Claude Code, w której ostatnio trwała praca. Jej zakończenie przerwałoby tę pracę — zakończ ją w aplikacji Claude."),
-                       "konto": "admin", "katalog_roboczy": "/danaco/nexus/nexus-ai", "wersja": "2.1.286", "podprocesy": 5, "rodzaj": "sesja", "ostatnia_aktywnosc": _iso(teraz),
+    sesja_chroniona = {**_proces(7100, "ccd-cli/2.1.286", "session-12.scope (admin)", teraz, pamiec_b=350 * MIB, akcje=("zakoncz-sesje-claude",), ryzyko="wysokie", rola="sesja-claude", krytyczny_rodzaj="sesja-aktywna",
+                                 skutek="To sesja Claude Code, w której ostatnio trwała praca. Zakończenie przerwie tę pracę (odpowiedź i polecenia, które sesja wykonuje); rozmowa zostaje zapisana na dysku i można ją wznowić."),
+                       "w_uzyciu": True, "konto": "admin", "katalog_roboczy": "/danaco/nexus/nexus-ai", "wersja": "2.1.286", "podprocesy": 5, "rodzaj": "sesja", "ostatnia_aktywnosc": _iso(teraz),
                        "stan_sesji": "aktywna", "bezczynna_od_s": None, "cel": "Rozbudowa asystenta w Nexusie", "identyfikator": "6d66cf5f-fcac-4c65-9af2-1215149d8b26",
                        "kategoria": "wlasciciel-aplikacja", "miejsce": None}
     sesja_stara = {**_proces(7101, "ccd-cli/2.1.284", "session-12.scope (admin)", teraz, pamiec_b=120 * MIB, akcje=("zakoncz-proces", "zakoncz-sesje-claude"), ryzyko="srednie", rola="sesja-claude"),
@@ -348,7 +350,7 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
                   {"punkt": "/boot/efi", "urzadzenie": "/dev/md1", "system_plikow": "vfat", "razem_b": 511 * MIB, "wolne_b": 508 * MIB, "uzycie_proc": 0.6, "inody_proc": None}],
         "uslugi": [
             _usluga("danaco-nexus-api.service", "Danaco Nexus — API", "dziala", teraz, pamiec_b=1 * GIB),
-            _usluga("ssh.service", "OpenBSD Secure Shell server", "dziala", teraz, od=_iso(teraz - timedelta(days=5)), pid=101, pamiec_b=8 * MIB, restart_dozwolony=False),
+            _usluga("ssh.service", "OpenBSD Secure Shell server", "dziala", teraz, od=_iso(teraz - timedelta(days=5)), pid=101, pamiec_b=8 * MIB, krytyczna=True, skutki_krytyczne=SKUTKI_PROBNE_SSH),
             _usluga("danaco-zapis-kontrola.service", "Danaco: kontrola zapisu programów", "awaria", teraz, pod_stan="failed", od=_iso(teraz - timedelta(hours=10)), autostart=False,
                     uwaga="Przyczyna przy ostatnim uruchomieniu: program usługi zakończył pracę z błędem. Usługa nie musi działać stale — uruchamia ją harmonogram danaco-zapis-kontrola.timer. Sprawdź jej dziennik, żeby błąd nie powtórzył się przy następnym uruchomieniu.",
                     wynik="exit-code", kod_wyjscia=2, uruchomiono=_iso(teraz - timedelta(hours=10, seconds=40)), zakonczono=_iso(teraz - timedelta(hours=10)),
@@ -356,9 +358,10 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
             _usluga("danaco-kosz-czysc.service", "Czyszczenie kosza", "zatrzymana", teraz, od=_iso(teraz - timedelta(hours=2)), autostart=False,
                     zakonczono=_iso(teraz - timedelta(hours=2)), kod_wyjscia=0, wyzwalacze=["danaco-kosz-czysc.timer"], typ="oneshot", restart_polityka="no"),
             _usluga("danaco-poczta.service", "Danaco: poczta", "uruchamia", teraz, pod_stan="start", od=_iso(teraz - timedelta(seconds=5)), restarty=4),
-            _usluga("danaco-caddy.service", "Brama HTTPS", "dziala", teraz, pamiec_b=90 * MIB, akcje=["restart-uslugi"],
-                    blokady={"zatrzymaj-usluge": "Zatrzymanie wyłączyłoby wszystkie strony na tym serwerze, także tę stronę.",
-                             "wylacz-usluge-przy-starcie": "Po następnym uruchomieniu serwera żadna strona by nie działała, także ta."}),
+            _usluga("danaco-caddy.service", "Brama HTTPS", "dziala", teraz, pamiec_b=90 * MIB, krytyczna=True,
+                    skutki_krytyczne={"zatrzymanie": "Zatrzymanie wyłączy wszystkie strony na tym serwerze, także stronę diagnostyki.",
+                                      "wylaczenie": "Po następnym uruchomieniu serwera żadna strona by nie działała, także strona diagnostyki.",
+                                      "restart": "Na kilka sekund przestaną działać wszystkie strony na tym serwerze, także strona diagnostyki."}),
             *[_usluga(f"danaco-praca-{i}.service", f"Danaco: zadania w tle numer {i}", "dziala", teraz) for i in range(20)],
             _usluga("danaco-wylaczona-probna.service", "Danaco: usługa wyłączona przy starcie", "zatrzymana", teraz, autostart=False, dodatkowa=True),
             _usluga("danaco-zadanie-statyczne.service", "Danaco: zadanie bez ustawienia startu", "zatrzymana", teraz, autostart=None, dodatkowa=True, plik_jednostki="static",
@@ -374,7 +377,7 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
                     blokady={"uruchom-usluge": "Usługa jest zamaskowana, czyli celowo zablokowana w systemie: nie da się jej uruchomić ani włączyć przy starcie. Odblokowanie wymaga zmiany w systemie poza tą stroną."}),
         ],
         "kontenery": {"dostepne": True, "powod": None, "lista": [
-            _kontener("nexus-api-1", "nexus-api:latest", "dziala", teraz, zdrowie="zdrowy", od=_iso(teraz - timedelta(days=2)), pamiec_b=120 * MIB, porty=["127.0.0.1:8100→8000/tcp"], chroniony=True),
+            _kontener("nexus-api-1", "nexus-api:latest", "dziala", teraz, zdrowie="zdrowy", od=_iso(teraz - timedelta(days=2)), pamiec_b=120 * MIB, porty=["127.0.0.1:8100→8000/tcp"], krytyczny=True),
             _kontener("nexus-minio-1", "minio/minio:latest", "dziala", teraz, zdrowie="chory", od=_iso(teraz - timedelta(days=3)), pamiec_b=215 * MIB, restarty=1,
                       porty=["127.0.0.1:9000→9000/tcp", "9001/tcp"], polecenie="/usr/bin/docker-entrypoint.sh minio server /data --console-address :9001"),
             _kontener("nexus-migracja-1", "nexus-api:latest", "zatrzymany", teraz, od=_iso(teraz - timedelta(days=2)), kod_wyjscia=0, restart_polityka="no"),
@@ -485,7 +488,7 @@ def _grupa_porzadku(identyfikator: str, rodzaj: str, nazwa: str, stan: str, tera
         "id": identyfikator, "rodzaj": rodzaj, "nazwa": nazwa, "opis": "Przeglądarka bez okna (Chrome) uruchomiona przez narzędzie Playwright, którego Claude używa do sprawdzania stron.",
         "projekt": "claude", "waznosc": "narzedzie", "stan": stan, "stan_sesji": None, "sesja": None, "od": _iso(teraz - timedelta(hours=2)), "wiek_s": 7200, "procesy": 10,
         "pamiec_b": 220 * MIB, "swap_b": 0, "cpu_proc": 0.0, "okno_s": 1800, "bezczynna_od_s": 1800, "bezczynna_co_najmniej": True, "cpu_od_startu_proc": 0.02,
-        "pozostalosc": False, "powod": None, "serwer_sesji": None, "mozna_zakonczyc": False, "blokada": None, "pominiete": 0,
+        "pozostalosc": False, "powod": None, "serwer_sesji": None, "mozna_zakonczyc": False, "powod_pominiecia": None, "pominiete": 0,
         "czlonkowie": [{"pid": 4000, "start": "1", "nazwa": "chrome", "pamiec_b": 90 * MIB}], "czlonkowie_wszyscy": [[4000, "1"]],
     }
     wynik.update(pola)
@@ -509,7 +512,7 @@ def porzadek_probny(teraz: datetime | None = None) -> dict[str, Any]:
                         powod="Proces Claude (PID 4000000), który uruchomił te procesy, już nie działa. Procesy działają od 16 godz."),
         _grupa_porzadku("sieroty:9999", "procesy-sesji", "Procesy zakończonej sesji", "pozostalosc", teraz, stan_sesji="zakonczona", sesja=None, pozostalosc=True, waznosc="pozostalosc",
                         opis="Programy uruchomione przez sesję Claude Code, której już nie ma (serwery prób, powłoki, narzędzia). Nikt na nie nie czeka.", wiek_s=5 * 3600, procesy=3, pamiec_b=240 * MIB,
-                        mozna_zakonczyc=False, blokada="Proces czeka na dysk lub urządzenie (stan D) i dopóki czeka, system nie pozwala go zakończyć.", powod="Sesja Claude, do której to należało, już się zakończyła."),
+                        mozna_zakonczyc=False, powod_pominiecia="To usługa diagnostyki albo proces, od którego ona zależy. Zakończ ten proces osobno, przyciskiem przy nim.", powod="Sesja Claude, do której to należało, już się zakończyła."),
         _grupa_porzadku("przegladarka:4300:1", "przegladarka", "Przeglądarka sesji Claude", "bezczynna", teraz, stan_sesji="aktywna", sesja=sesja_zywa, procesy=10, bezczynna_od_s=2 * 3600, bezczynna_co_najmniej=True),
         _grupa_porzadku("przegladarka:4400:1", "przegladarka", "Pomocnik sesji z serwera danaco-server", "obserwowana", teraz, stan_sesji="ssh", sesja=None, serwer_sesji="danaco-server", wiek_s=11 * 3600, procesy=10,
                         pamiec_b=340 * MIB, cpu_proc=None, okno_s=None, bezczynna_od_s=None,

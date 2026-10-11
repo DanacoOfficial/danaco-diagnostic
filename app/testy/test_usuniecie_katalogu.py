@@ -81,14 +81,24 @@ class TestUsunieciaKataloguZPomiaru(PodstawaAkcji):
             (str(self.katalog / "dane" / "nie-ma"), "cel-zmienil-sie"),
             (str(plik), "cel-niedozwolony"),
             (str(dowiazanie), "cel-niedozwolony"),
-            ("/", "cel-niedozwolony"),
-            ("/usr/share", "cel-niedozwolony"),
-            ("/etc/ssh", "cel-niedozwolony"),
+            ("/", "cel-zmienil-sie"),
         ]
         for sciezka, kod in przypadki:
             with self.subTest(sciezka=sciezka):
                 self.assertEqual(self.kod_bledu(self.przygotuj, dyski_szczegoly.USUN_KATALOG, {"sciezka": sciezka}), kod)
         self.assertTrue(self.dane.exists())
+
+    def test_katalog_systemowy_ma_okno_z_opisem_skutku_zamiast_odmowy(self) -> None:
+        """Tylko przygotowanie: samo okno niczego nie zmienia, więc test jest bezpieczny także jako root."""
+        for sciezka in ("/usr/share", "/etc/ssh"):
+            with self.subTest(sciezka=sciezka):
+                opis = self.przygotuj(dyski_szczegoly.USUN_KATALOG, {"sciezka": sciezka})
+                self.assertEqual(opis["ryzyko"], "wysokie")
+                self.assertIn("katalog systemowy albo katalog usług Danaco", opis["krytyczne"])
+                self.assertTrue(opis["ostrzezenia"][0].startswith("Obiekt krytyczny dla serwera. "))
+
+    def test_zwykly_katalog_nie_ma_pola_krytycznego(self) -> None:
+        self.assertIsNone(self.przygotuj(dyski_szczegoly.USUN_KATALOG, {"sciezka": self.sciezka})["krytyczne"])
 
     def test_punkt_montowania_nie_jest_usuwany(self) -> None:
         with mock.patch.object(dyski_szczegoly.os.path, "ismount", return_value=True):

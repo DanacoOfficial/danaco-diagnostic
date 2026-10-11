@@ -5,10 +5,11 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import akcje as modul_akcji
+from danaco_diagnostic import krytyczne
 from danaco_diagnostic import zarzadzanie_uslugami as zu
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .podstawa import PrzypadekZKatalogiem
 from .test_akcje import PodstawaAkcji
 
 CADDY_ARGV = "/danaco/uslugi/caddy/caddy run --environ --config /etc/caddy/Caddyfile"
@@ -28,13 +29,9 @@ def dla(**pola: str) -> dict[str, str]:
     return jednostka("danaco-x.service", **pola)
 
 
-class TestOcenyAkcji(PrzypadekZKatalogiem):
-    def setUp(self) -> None:
-        super().setUp()
-        self.u = ustawienia_probne(self.katalog)
-
+class TestOcenyAkcji(unittest.TestCase):
     def ocena(self, **pola: str) -> tuple[list[str], dict[str, str]]:
-        return zu.ocen_akcje(self.u, dla(**pola))
+        return zu.ocen_akcje(dla(**pola))
 
     def test_dzialajaca_zwykla_usluga_wlaczona_przy_starcie(self) -> None:
         akcje, blokady = self.ocena()
@@ -75,108 +72,67 @@ class TestOcenyAkcji(PrzypadekZKatalogiem):
 
     def test_nieistniejaca_i_szablon_nie_maja_akcji(self) -> None:
         self.assertEqual(self.ocena(LoadState="not-found"), ([], {}))
-        self.assertEqual(zu.ocen_akcje(self.u, jednostka("getty@.service")), ([], {}))
-        self.assertEqual(zu.ocen_akcje(self.u, jednostka("x; reboot.service")), ([], {}))
+        self.assertEqual(zu.ocen_akcje(jednostka("getty@.service")), ([], {}))
+        self.assertEqual(zu.ocen_akcje(jednostka("x; reboot.service")), ([], {}))
 
     def test_instancja_szablonu_jest_zwykla_usluga(self) -> None:
-        akcje, _ = zu.ocen_akcje(self.u, jednostka("nexus-one@produkcja.service"))
+        akcje, _ = zu.ocen_akcje(jednostka("nexus-one@produkcja.service"))
         self.assertEqual(akcje, [zu.ZATRZYMAJ, zu.RESTART, zu.WYLACZ])
 
-    def test_ssh_dziala_ma_zablokowane_zatrzymanie_restart_i_wylaczenie(self) -> None:
-        akcje, blokady = zu.ocen_akcje(self.u, jednostka("ssh.service"))
-        self.assertEqual(akcje, [])
-        self.assertEqual(set(blokady), {zu.ZATRZYMAJ, zu.RESTART, zu.WYLACZ})
-        self.assertEqual(blokady[zu.ZATRZYMAJ], "Zatrzymanie odcięłoby dostęp do serwera (SSH).")
-        for powod in blokady.values():
-            self.assertTrue(powod.endswith("."))
-
-    def test_chroniona_zatrzymana_moze_byc_uruchomiona(self) -> None:
-        akcje, blokady = zu.ocen_akcje(self.u, jednostka("ssh.service", ActiveState="inactive", SubState="dead"))
-        self.assertEqual(akcje, [zu.URUCHOM])
-        self.assertEqual(set(blokady), {zu.WYLACZ})
-
-    def test_caddy_mozna_uruchomic_ponownie_ale_nie_zatrzymac_ani_wylaczyc(self) -> None:
-        akcje, blokady = zu.ocen_akcje(self.u, jednostka("danaco-caddy.service"))
-        self.assertEqual(akcje, [zu.RESTART])
-        self.assertIn("wszystkie strony", blokady[zu.ZATRZYMAJ])
-        self.assertIn(zu.WYLACZ, blokady)
-        self.assertNotIn(zu.RESTART, blokady)
-
-    def test_wszystkie_nazwane_w_zleceniu_uslugi_sa_chronione(self) -> None:
+    def test_zadna_usluga_nie_jest_chroniona_przed_zatrzymaniem_restartem_i_wylaczeniem(self) -> None:
         for nazwa in (
             "ssh.service", "sshd.service", "danaco-caddy.service", "caddy.service", "danaco-diagnostic.service", "systemd-networkd.service",
             "systemd-resolved.service", "systemd-journald.service", "dbus.service", "cron.service", "wg-quick@danaco-vrack.service",
             "danaco-vrack.service", "docker.service", "unbound.service", "unbound-resolvconf.service", "ufw.service",
             "danaco-zapora-docker.service", "fail2ban.service", "getty@tty1.service", "serial-getty@ttyS1.service",
-            "veeamservice.service", "user-runtime-dir@1001.service",
+            "veeamservice.service", "user-runtime-dir@1001.service", "danaco-srodowiska.service", "postgresql.service",
         ):
             with self.subTest(nazwa=nazwa):
-                self.assertIsNotNone(zu.klasa_ochrony(self.u, nazwa))
-                akcje, _ = zu.ocen_akcje(self.u, jednostka(nazwa))
-                self.assertNotIn(zu.ZATRZYMAJ, akcje)
-                self.assertNotIn(zu.WYLACZ, akcje)
+                akcje, blokady = zu.ocen_akcje(jednostka(nazwa))
+                self.assertEqual(akcje, [zu.ZATRZYMAJ, zu.RESTART, zu.WYLACZ])
+                self.assertEqual(blokady, {})
+                self.assertTrue(zu.restart_dozwolony(nazwa))
 
-    def test_probna_instancja_diagnostyki_nie_jest_chroniona(self) -> None:
-        self.assertIsNone(zu.klasa_ochrony(self.u, "danaco-diagnostic-proba.service"))
+    def test_zatrzymana_krytyczna_usluga_mozna_uruchomic(self) -> None:
+        akcje, blokady = zu.ocen_akcje(jednostka("ssh.service", ActiveState="inactive", SubState="dead"))
+        self.assertEqual(akcje, [zu.URUCHOM, zu.WYLACZ])
+        self.assertEqual(blokady, {})
 
-    def test_ustawienia_moga_rozszerzyc_ochrone_ale_nie_skrocic_ponizej_minimum(self) -> None:
-        u = ustawienia_probne(self.katalog, uslugi_chronione=["wlasna-baza.service"], uslugi_bez_zatrzymania=["wlasny-proxy.service"])
-        self.assertEqual(zu.klasa_ochrony(u, "wlasna-baza.service"), zu.KLASA_PELNA)
-        self.assertEqual(zu.klasa_ochrony(u, "wlasny-proxy.service"), zu.KLASA_BEZ_ZATRZYMANIA)
-        self.assertEqual(zu.klasa_ochrony(u, "ssh.service"), zu.KLASA_PELNA)
-        self.assertEqual(zu.klasa_ochrony(u, "danaco-caddy.service"), zu.KLASA_BEZ_ZATRZYMANIA)
-        pusta = ustawienia_probne(self.katalog, uslugi_chronione=[], uslugi_bez_zatrzymania=[])
-        self.assertEqual(zu.klasa_ochrony(pusta, "sshd.service"), zu.KLASA_PELNA)
-        self.assertEqual(zu.klasa_ochrony(pusta, "cron.service"), zu.KLASA_BEZ_ZATRZYMANIA)
+    def test_usluga_krytyczna_jest_rozpoznawana_tylko_do_opisu_skutku(self) -> None:
+        for nazwa in ("ssh.service", "danaco-srodowiska.service", "danaco-caddy.service", "danaco-diagnostic.service", "systemd-journald.service", "postgresql@16-main.service"):
+            with self.subTest(nazwa=nazwa):
+                self.assertIsNotNone(krytyczne.usluga(nazwa))
+        self.assertIsNone(krytyczne.usluga("danaco-diagnostic-proba.service"))
+        self.assertIsNone(krytyczne.usluga("danaco-x.service"))
+        self.assertIsNone(krytyczne.usluga(None))
 
-    def test_powloka_bez_logowania_nie_da_sie_uruchomic_ani_wlaczyc(self) -> None:
-        akcje, blokady = zu.ocen_akcje(self.u, jednostka("debug-shell.service", ActiveState="inactive", SubState="dead", UnitFileState="disabled"))
-        self.assertEqual(akcje, [])
-        self.assertEqual(set(blokady), {zu.URUCHOM, zu.WLACZ})
-        self.assertIn("powłokę administratora bez logowania", blokady[zu.URUCHOM])
-        self.assertFalse(zu.restart_dozwolony(self.u, "debug-shell.service"))
+    def test_powloka_bez_logowania_mozna_uruchomic_wlaczyc_i_zrestartowac(self) -> None:
+        akcje, blokady = zu.ocen_akcje(jednostka("debug-shell.service", ActiveState="inactive", SubState="dead", UnitFileState="disabled"))
+        self.assertEqual(akcje, [zu.URUCHOM, zu.WLACZ])
+        self.assertEqual(blokady, {})
+        self.assertTrue(zu.restart_dozwolony("debug-shell.service"))
+        self.assertIn("powłokę administratora bez logowania", krytyczne.groza_uruchomienia("debug-shell.service"))
 
-    def test_dzialajaca_powloke_bez_logowania_mozna_zatrzymac_i_wylaczyc(self) -> None:
-        akcje, blokady = zu.ocen_akcje(self.u, jednostka("debug-shell.service"))
-        self.assertEqual(akcje, [zu.ZATRZYMAJ, zu.WYLACZ])
-        self.assertEqual(set(blokady), {zu.RESTART})
-
-    def test_tryby_ratunkowe_wylaczenie_serwera_i_tpm_nie_daja_sie_uruchomic(self) -> None:
-        for nazwa, plik, fragment in (
-            ("rescue.service", "static", "tryb ratunkowy"), ("emergency.service", "static", "tryb ratunkowy"),
-            ("breakpoint-pre-basic.service", "static", "powłokę administratora"), ("systemd-poweroff.service", "static", "wyłączyłoby"),
-            ("systemd-reboot.service", "static", "wyłączyłoby"), ("systemd-soft-reboot.service", "static", "wyłączyłoby"),
-            ("systemd-suspend.service", "static", "uśpiło"), ("systemd-tpm2-clear.service", "disabled", "TPM"),
-            ("systemd-pcrlock-make-policy.service", "disabled", "TPM"), ("systemd-factory-reset-request.service", "static", "fabryczne"),
+    def test_groza_uruchomienia_ma_opis_dla_trybow_ratunkowych_wylaczenia_i_tpm(self) -> None:
+        for nazwa, fragment in (
+            ("rescue.service", "tryb ratunkowy"), ("emergency.service", "tryb ratunkowy"), ("breakpoint-pre-basic.service", "powłokę administratora"),
+            ("systemd-poweroff.service", "wyłączy"), ("systemd-reboot.service", "uruchomi ponownie"), ("systemd-soft-reboot.service", "wyłączy"),
+            ("systemd-suspend.service", "uśpi"), ("systemd-tpm2-clear.service", "TPM"), ("systemd-pcrlock-make-policy.service", "TPM"),
+            ("systemd-factory-reset-request.service", "fabryczne"),
         ):
             with self.subTest(nazwa=nazwa):
-                akcje, blokady = zu.ocen_akcje(self.u, jednostka(nazwa, ActiveState="inactive", SubState="dead", UnitFileState=plik))
-                self.assertNotIn(zu.URUCHOM, akcje)
-                self.assertNotIn(zu.WLACZ, akcje)
-                self.assertIn(fragment, blokady[zu.URUCHOM])
-                self.assertFalse(zu.restart_dozwolony(self.u, nazwa))
-
-    def test_konsola_z_logowaniem_dalej_daje_sie_uruchomic(self) -> None:
-        for nazwa in ("console-getty.service", "getty@tty2.service", "serial-getty@ttyS0.service"):
-            with self.subTest(nazwa=nazwa):
-                akcje, _ = zu.ocen_akcje(self.u, jednostka(nazwa, ActiveState="inactive", SubState="dead", UnitFileState="disabled"))
+                self.assertIn(fragment, krytyczne.groza_uruchomienia(nazwa))
+                akcje, _ = zu.ocen_akcje(jednostka(nazwa, ActiveState="inactive", SubState="dead", UnitFileState="static"))
                 self.assertIn(zu.URUCHOM, akcje)
+        self.assertIsNone(krytyczne.groza_uruchomienia("getty@tty2.service"))
 
-    def test_ustawienia_moga_rozszerzyc_liste_bez_uruchomienia_ale_nie_skrocic(self) -> None:
-        u = ustawienia_probne(self.katalog, uslugi_bez_uruchomienia=["wlasna-konsola.service"])
-        self.assertTrue(zu.bez_uruchomienia(u, "wlasna-konsola.service"))
-        self.assertTrue(zu.bez_uruchomienia(u, "debug-shell.service"))
-        pusta = ustawienia_probne(self.katalog, uslugi_bez_uruchomienia=[])
-        self.assertTrue(zu.bez_uruchomienia(pusta, "debug-shell.service"))
-        self.assertFalse(zu.bez_uruchomienia(pusta, "danaco-x.service"))
-
-    def test_restart_dozwolony(self) -> None:
-        self.assertTrue(zu.restart_dozwolony(self.u, "obca-usluga.service"))
-        self.assertTrue(zu.restart_dozwolony(self.u, "danaco-caddy.service"))
-        self.assertFalse(zu.restart_dozwolony(self.u, "ssh.service"))
-        self.assertFalse(zu.restart_dozwolony(self.u, "getty@.service"))
-        self.assertFalse(zu.restart_dozwolony(self.u, "danaco-x.timer"))
-        self.assertFalse(zu.restart_dozwolony(self.u, "danaco-x.service; rm -rf /"))
+    def test_restart_dozwolony_dla_kazdej_poprawnej_nazwy(self) -> None:
+        self.assertTrue(zu.restart_dozwolony("obca-usluga.service"))
+        self.assertTrue(zu.restart_dozwolony("danaco-caddy.service"))
+        self.assertTrue(zu.restart_dozwolony("ssh.service"))
+        self.assertFalse(zu.restart_dozwolony("getty@.service"))
+        self.assertFalse(zu.restart_dozwolony("danaco-x.timer"))
+        self.assertFalse(zu.restart_dozwolony("danaco-x.service; rm -rf /"))
 
 
 class TestPortowJednostki(PrzypadekZKatalogiem):
@@ -393,49 +349,64 @@ class TestZatrzymania(PodstawaUslug):
 
 
 class TestOdmow(PodstawaUslug):
-    def test_chronione_uslugi_nie_przechodza_nawet_przy_poprawnym_celu(self) -> None:
-        for nazwa in ("ssh.service", "systemd-networkd.service", "dbus.service", "danaco-caddy.service", "danaco-diagnostic.service", "cron.service"):
+    def test_krytyczne_uslugi_przechodza_do_okna_z_opisem_skutku_zamiast_odmowy(self) -> None:
+        for nazwa in ("ssh.service", "systemd-networkd.service", "dbus.service", "danaco-caddy.service", "danaco-diagnostic.service", "cron.service", "danaco-srodowiska.service"):
             self.systemd.dodaj(nazwa)
             for akcja in (zu.ZATRZYMAJ, zu.WYLACZ):
                 with self.subTest(nazwa=nazwa, akcja=akcja):
-                    with self.assertRaises(BladAkcji) as kontekst:
-                        self.przygotuj(akcja, {"jednostka": nazwa})
-                    self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
-                    self.assertTrue(kontekst.exception.komunikat.endswith("."))
-        self.assertEqual(self.systemd.polecenia and [p for p in self.systemd.polecenia if p[1] in ("stop", "disable")], [])
+                    przygotowanie = self.przygotuj(akcja, {"jednostka": nazwa})
+                    self.assertEqual(przygotowanie["ryzyko"], "wysokie")
+                    self.assertIsNone(przygotowanie["potwierdzenie_dodatkowe"])
+                    self.assertTrue(przygotowanie["krytyczne"].endswith("."))
+                    self.assertTrue(przygotowanie["ostrzezenia"][0].startswith("Obiekt krytyczny dla serwera. "))
+        self.assertEqual([p for p in self.systemd.polecenia if p[1] in ("stop", "disable")], [])
 
-    def test_powloki_bez_logowania_nie_da_sie_uruchomic_wlaczyc_ani_zrestartowac_takze_przez_inna_nazwe(self) -> None:
+    def test_powloka_bez_logowania_przechodzi_do_okna_takze_przez_inna_nazwe(self) -> None:
         self.systemd.dodaj("debug-shell.service", ActiveState="inactive", SubState="dead", UnitFileState="disabled")
         self.systemd.aliasy["powloka.service"] = "debug-shell.service"
         for nazwa in ("debug-shell.service", "powloka.service"):
-            for akcja in (zu.URUCHOM, zu.WLACZ, zu.RESTART):
+            for akcja in (zu.URUCHOM, zu.WLACZ):
                 with self.subTest(nazwa=nazwa, akcja=akcja):
-                    with self.assertRaises(BladAkcji) as kontekst:
-                        self.przygotuj(akcja, {"jednostka": nazwa})
-                    self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
-                    self.assertIn("powłokę administratora", kontekst.exception.komunikat)
-        self.assertEqual([p for p in self.polecenia if p[1] in ("start", "enable", "restart")], [])
+                    przygotowanie = self.przygotuj(akcja, {"jednostka": nazwa})
+                    self.assertEqual(przygotowanie["ryzyko"], "wysokie")
+                    self.assertIn("powłokę administratora bez logowania", przygotowanie["krytyczne"])
 
-    def test_uslugi_wylaczenia_serwera_nie_da_sie_uruchomic(self) -> None:
+    def test_usluga_wylaczenia_serwera_ma_okno_z_opisem_skutku_i_da_sie_ja_uruchomic(self) -> None:
         self.systemd.dodaj("systemd-poweroff.service", ActiveState="inactive", SubState="dead", UnitFileState="static")
-        self.assertEqual(self.kod_bledu(self.przygotuj, zu.URUCHOM, {"jednostka": "systemd-poweroff.service"}), "cel-niedozwolony")
-        self.assertEqual(self.kod_bledu(self.przygotuj, zu.RESTART, {"jednostka": "systemd-poweroff.service"}), "cel-niedozwolony")
-        self.assertEqual([p for p in self.polecenia if p[1] in ("start", "restart")], [])
+        przygotowanie = self.przygotuj(zu.URUCHOM, {"jednostka": "systemd-poweroff.service"})
+        self.assertEqual((przygotowanie["ryzyko"], przygotowanie["odwracalne"]), ("wysokie", "nie"))
+        self.assertIn("wyłączy, uśpi albo uruchomi ponownie cały serwer", przygotowanie["krytyczne"])
+        self.wykonaj(przygotowanie["token"])
+        self.assertIn(["systemctl", "start", "--no-block", "systemd-poweroff.service"], self.polecenia)
 
     def test_dzialajaca_powloke_bez_logowania_mozna_zatrzymac(self) -> None:
         self.systemd.dodaj("debug-shell.service")
         wynik = self.wykonaj_akcje(zu.ZATRZYMAJ, "debug-shell.service")
         self.assertIn("została zatrzymana", wynik["komunikat"])
 
-    def test_komunikat_odmowy_zatrzymania_ssh_jest_prosty(self) -> None:
+    def test_zatrzymanie_ssh_ma_prosty_opis_skutku_i_wykonuje_sie(self) -> None:
         self.systemd.dodaj("ssh.service")
-        with self.assertRaises(BladAkcji) as kontekst:
-            self.przygotuj(zu.ZATRZYMAJ, {"jednostka": "ssh.service"})
-        self.assertEqual(kontekst.exception.komunikat, "Zatrzymanie odcięłoby dostęp do serwera (SSH).")
+        przygotowanie = self.przygotuj(zu.ZATRZYMAJ, {"jednostka": "ssh.service"})
+        self.assertIn("przerwie dostęp do serwera przez SSH", przygotowanie["krytyczne"])
+        wynik = self.wykonaj(przygotowanie["token"])
+        self.assertEqual(wynik["komunikat"], "Usługa ssh.service została zatrzymana.")
+        self.assertIn(["systemctl", "stop", "ssh.service"], self.polecenia)
 
-    def test_restart_ssh_zablokowany_a_caddy_dozwolony(self) -> None:
+    def test_zatrzymanie_wlasnej_uslugi_i_bramy_idzie_przez_zaplanowanie(self) -> None:
+        for nazwa in ("danaco-diagnostic.service", "danaco-caddy.service"):
+            self.systemd.dodaj(nazwa)
+            with self.subTest(nazwa=nazwa):
+                wynik = self.wykonaj_akcje(zu.ZATRZYMAJ, nazwa)
+                self.assertIn("zatrzyma się za chwilę", wynik["komunikat"])
+                polecenie = [p for p in self.polecenia if p[0] == "systemd-run"][-1]
+                self.assertEqual(polecenie[-3:], ["/usr/bin/systemctl", "stop", nazwa])
+                self.assertIn("--on-active=2", polecenie)
+                self.assertNotIn(["systemctl", "stop", nazwa], self.polecenia)
+
+    def test_restart_ssh_i_caddy_przechodza_do_okna(self) -> None:
         self.systemd.dodaj("ssh.service")
-        self.assertEqual(self.kod_bledu(self.przygotuj, zu.RESTART, {"jednostka": "ssh.service"}), "cel-niedozwolony")
+        self.assertEqual(self.przygotuj(zu.RESTART, {"jednostka": "ssh.service"})["ryzyko"], "wysokie")
+        self.assertEqual(self.wykonaj_akcje(zu.RESTART, "ssh.service")["szczegoly"]["jednostka"], "ssh.service")
 
     def test_zle_nazwy_i_cele(self) -> None:
         for akcja in zu.AKCJE_USLUG:
@@ -450,17 +421,20 @@ class TestOdmow(PodstawaUslug):
         self.assertFalse(zu.nazwa_poprawna("-x.service"))
         self.assertEqual(self.polecenia, [])
 
-    def test_inna_nazwa_chronionej_uslugi_nie_omija_ochrony_ani_potwierdzenia(self) -> None:
+    def test_inna_nazwa_krytycznej_uslugi_ma_ten_sam_opis_skutku_a_zatrzymanie_idzie_pod_nazwa_glowna(self) -> None:
         self.systemd.dodaj("ssh.service")
         self.systemd.aliasy["sshd.service"] = "ssh.service"
         self.systemd.dodaj("danaco-caddy.service")
         self.systemd.aliasy["brama.service"] = "danaco-caddy.service"
-        self.assertEqual(self.kod_bledu(self.przygotuj, zu.ZATRZYMAJ, {"jednostka": "sshd.service"}), "cel-niedozwolony")
-        self.assertEqual(self.kod_bledu(self.przygotuj, zu.ZATRZYMAJ, {"jednostka": "brama.service"}), "cel-niedozwolony")
+        przez_alias = self.przygotuj(zu.ZATRZYMAJ, {"jednostka": "sshd.service"})
+        self.assertIn("przez SSH", przez_alias["krytyczne"])
+        self.assertIn("Zatrzymać usługę ssh.service", przez_alias["opis"])
+        zatrzymanie_bramy = self.przygotuj(zu.ZATRZYMAJ, {"jednostka": "brama.service"})
+        self.assertIn("wszystkie strony", zatrzymanie_bramy["krytyczne"])
         przygotowanie = self.przygotuj(zu.RESTART, {"jednostka": "brama.service"})
-        self.assertEqual(przygotowanie["potwierdzenie_dodatkowe"]["wpisz"], "danaco-caddy.service")
+        self.assertIsNone(przygotowanie["potwierdzenie_dodatkowe"])
         self.assertEqual(przygotowanie["ryzyko"], "wysokie")
-        self.wykonaj(przygotowanie["token"], potwierdzenie="danaco-caddy.service")
+        self.wykonaj(przygotowanie["token"])
         polecenie = next(p for p in self.polecenia if p[0] == "systemd-run")
         self.assertEqual(polecenie[-1], "danaco-caddy.service")
 
@@ -631,20 +605,19 @@ class TestStartuPrzyStarcieSerwera(PodstawaUslug):
         self.assertEqual(self.kod_bledu(self.przygotuj, zu.WLACZ, {"jednostka": "danaco-x.service"}), "cel-zmienil-sie")
 
 
-class TestRestartuUsługChronionychZOstrzezeniem(PodstawaUslug):
+class TestRestartuUslugKrytycznychZOpisemSkutku(PodstawaUslug):
     def setUp(self) -> None:
         super().setUp()
         self.systemd.dodaj("danaco-caddy.service", ExecStart=f"{{ path=/danaco/uslugi/caddy/caddy ; argv[]={CADDY_ARGV} ; ignore_errors=no ; }}")
 
-    def test_restart_caddy_wymaga_wpisania_nazwy_i_idzie_przez_zaplanowanie(self) -> None:
+    def test_restart_caddy_ma_opis_skutku_bez_wpisywania_nazwy_i_idzie_przez_zaplanowanie(self) -> None:
         przygotowanie = self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})
         self.assertEqual(przygotowanie["ryzyko"], "wysokie")
-        self.assertEqual(przygotowanie["potwierdzenie_dodatkowe"]["wpisz"], "danaco-caddy.service")
-        self.assertTrue(any("wszystkie strony" in o and "Gdyby usługa nie wstała" in o for o in przygotowanie["ostrzezenia"]))
+        self.assertIsNone(przygotowanie["potwierdzenie_dodatkowe"])
+        self.assertIn("wszystkie strony", przygotowanie["krytyczne"])
+        self.assertTrue(przygotowanie["ostrzezenia"][0].startswith("Obiekt krytyczny dla serwera. "))
         self.assertIn(["/danaco/uslugi/caddy/caddy", "validate", "--config", "/etc/caddy/Caddyfile"], self.systemd.walidacje)
-        self.assertEqual(self.kod_bledu(self.wykonaj, przygotowanie["token"], potwierdzenie="inna"), "potwierdzenie-niezgodne")
-        token = self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})["token"]
-        wynik = self.wykonaj(token, potwierdzenie="danaco-caddy.service")
+        wynik = self.wykonaj(przygotowanie["token"])
         self.assertIn("uruchomi się ponownie za chwilę", wynik["komunikat"])
         polecenie = next(p for p in self.polecenia if p[0] == "systemd-run")
         self.assertIn("--on-active=2", polecenie)
@@ -659,33 +632,34 @@ class TestRestartuUsługChronionychZOstrzezeniem(PodstawaUslug):
             self.systemd.walidacje,
         )
 
-    def test_zly_plik_ustawien_caddy_blokuje_restart_z_powodem(self) -> None:
+    def test_zly_plik_ustawien_caddy_daje_ostrzezenie_a_nie_odmowe(self) -> None:
         self.systemd.walidacja_caddy = (1, "Error: adapting config: Caddyfile:12: unrecognized directive: reverse_prox\n")
-        with self.assertRaises(BladAkcji) as kontekst:
-            self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})
-        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
-        self.assertIn("strony przestałyby działać", kontekst.exception.komunikat)
-        self.assertIn("unrecognized directive", kontekst.exception.komunikat)
+        przygotowanie = self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})
+        ostrzezenie = " ".join(przygotowanie["ostrzezenia"])
+        self.assertIn("strony przestaną działać", ostrzezenie)
+        self.assertIn("unrecognized directive", ostrzezenie)
+        self.assertEqual(przygotowanie["ryzyko"], "wysokie")
         self.assertEqual(self.systemd.walidacje[-1][-4:], ["/danaco/uslugi/caddy/caddy", "validate", "--config", "/etc/caddy/Caddyfile"])
+        self.wykonaj(przygotowanie["token"])
+        self.assertTrue(any(p[0] == "systemd-run" for p in self.polecenia))
 
     def test_blad_ustawien_caddy_wskazuje_plik_i_wiersz_po_polsku(self) -> None:
         self.systemd.walidacja_caddy = (1, "Error: adapting config using caddyfile: /etc/caddy/witryny/a.caddy:5: unrecognized directive: reverse_prox\n")
-        with self.assertRaises(BladAkcji) as kontekst:
-            self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})
-        self.assertIn("Plik /etc/caddy/witryny/a.caddy, wiersz 5: nieznana dyrektywa „reverse_prox”. Komunikat Caddy: ", kontekst.exception.komunikat)
+        przygotowanie = self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})
+        self.assertIn("Plik /etc/caddy/witryny/a.caddy, wiersz 5: nieznana dyrektywa „reverse_prox”. Komunikat Caddy: ", " ".join(przygotowanie["ostrzezenia"]))
 
-    def test_zla_walidacja_miedzy_przygotowaniem_a_wykonaniem(self) -> None:
+    def test_zla_walidacja_miedzy_przygotowaniem_a_wykonaniem_nie_blokuje_restartu(self) -> None:
         token = self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})["token"]
         self.systemd.walidacja_caddy = (1, "Error: zepsute")
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="danaco-caddy.service"), "cel-niedozwolony")
-        self.assertFalse(any(p[0] == "systemd-run" for p in self.polecenia))
+        self.wykonaj(token)
+        self.assertTrue(any(p[0] == "systemd-run" for p in self.polecenia))
 
     def test_restart_cron_idzie_bez_sprawdzania_caddy(self) -> None:
         self.systemd.dodaj("cron.service")
         przygotowanie = self.przygotuj(zu.RESTART, {"jednostka": "cron.service"})
         self.assertEqual(przygotowanie["ryzyko"], "wysokie")
         self.assertEqual(self.systemd.walidacje, [])
-        wynik = self.wykonaj(przygotowanie["token"], potwierdzenie="cron.service")
+        wynik = self.wykonaj(przygotowanie["token"])
         self.assertIn("została uruchomiona ponownie i działa", wynik["komunikat"])
 
     def test_restart_diagnostyki_bez_wpisywania_nazwy(self) -> None:

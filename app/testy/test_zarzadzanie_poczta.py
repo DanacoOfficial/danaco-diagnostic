@@ -217,26 +217,22 @@ class TestZmianKont(Podstawa):
         self.assertEqual(zp.konto_usun(self.klient, {"id": "j", "potwierdzenie": "support@danaco-core.pl"})["adres"], "support@danaco-core.pl")
         self.assertNotIn("j", self.atrapa.konta)
 
-    def test_konto_administratora_jest_chronione_przed_kazda_zmiana(self) -> None:
-        for funkcja, parametry in (
-            (zp.konto_usun, {"potwierdzenie": "admin@danaco-group.pl"}), (zp.konto_haslo, {}), (zp.konto_limit, {"limit_b": 5}),
-            (zp.konto_wlacz, {"wlaczone": False}), (zp.alias_dodaj, {"nazwa": "x", "domena_id": "b"}),
-        ):
-            with self.subTest(funkcja=funkcja.__name__):
-                self.assertEqual(self.kod(funkcja, {"id": "a", **parametry}), "konto-chronione")
-        self.assertIn("a", self.atrapa.konta)
+    def test_konto_administratora_nie_jest_chronione_przed_zmianami(self) -> None:
+        self.assertEqual(zp.konto_limit(self.klient, {"id": "a", "limit_b": 5})["id"], "a")
+        self.assertEqual(zp.konto_wlacz(self.klient, {"id": "a", "wlaczone": False})["wlaczone"], False)
+        self.assertEqual(zp.alias_dodaj(self.klient, {"id": "a", "nazwa": "x", "domena_id": "b"})["alias"], "x@danaco-group.pl")
+        self.assertEqual(zp.konto_usun(self.klient, {"id": "a", "potwierdzenie": "admin@danaco-group.pl"})["adres"], "admin@danaco-group.pl")
+        self.assertNotIn("a", self.atrapa.konta)
 
-    def test_chronione_jest_konto_diagnostyki_po_nazwie_z_ustawien_i_kazde_z_uprawnieniami_administracyjnymi(self) -> None:
+    def test_konto_diagnostyki_i_konta_z_uprawnieniami_administracyjnymi_sa_oznaczone_ale_nie_chronione(self) -> None:
         self.atrapa.konta["j"]["roles"] = {"@type": "Custom"}
-        self.assertEqual(self.kod(zp.konto_limit, {"id": "j", "limit_b": 5}), "konto-chronione")
+        self.assertEqual(zp.konto_limit(self.klient, {"id": "j", "limit_b": 5})["id"], "j")
         self.atrapa.konta["j"]["roles"] = {"@type": "User"}
         self.atrapa.konta["j"]["permissions"] = {"@type": "Merge", "enabledPermissions": {"authenticate": True, "sysSettingsEdit": True}, "disabledPermissions": {}}
-        self.assertEqual(self.kod(zp.konto_haslo, {"id": "j"}), "konto-chronione")
-        self.atrapa.konta["j"]["permissions"] = {"@type": "Replace", "enabledPermissions": {}, "disabledPermissions": {}}
-        self.assertEqual(self.kod(zp.konto_usun, {"id": "j", "potwierdzenie": "support@danaco-core.pl"}), "konto-chronione")
+        self.assertEqual(zp.konto_haslo(self.klient, {"id": "j"})["id"], "j")
         self.atrapa.konta["j"]["permissions"] = {"@type": "Inherit"}
         self.atrapa.konta["k"]["name"] = "admin"
-        self.assertEqual(self.kod(zp.konto_limit, {"id": "k", "limit_b": 5}), "konto-chronione")
+        self.assertEqual(zp.konto_limit(self.klient, {"id": "k", "limit_b": 5})["id"], "k")
         konta = {k["id"]: k for d in zp.przeglad(self.klient, {})["domeny"] for k in d["konta"]}
         self.assertTrue(konta["k"]["administrator"])
         self.assertFalse(konta["j"]["administrator"])

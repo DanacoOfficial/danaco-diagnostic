@@ -15,7 +15,7 @@ from .test_zadania import TERAZ, PodstawaZadan, timer, usluga, znacznik
 def zadanie(nazwa: str = "danaco-x.timer", **pola: Any) -> dict[str, Any]:
     wartosci: dict[str, Any] = {
         "zadanie": nazwa, "usluga": nazwa.replace(".timer", ".service"), "opis": "Opis", "grupa": "danaco", "harmonogram": "codziennie o 21:45 UTC (23:45 w Polsce)",
-        "okres_s": 86400, "wlaczone": True, "timer_awaria": False, "autostart": True, "zmiana_mozliwa": True, "chronione": False, "uruchom_mozliwe": True,
+        "okres_s": 86400, "wlaczone": True, "timer_awaria": False, "autostart": True, "zmiana_mozliwa": True, "krytyczne": False, "uruchomienie_grozne": False, "uruchom_mozliwe": True,
         "dziala_teraz": False, "ostatnie": "2026-10-07T10:00:00Z", "nastepne": "2026-10-07T21:45:00Z", "wynik": "sukces", "wynik_systemd": "success",
         "kod_wyjscia": None, "sygnal": None, "komunikat": None, "uruchomiono": "2026-10-07T10:00:00Z", "zakonczono": "2026-10-07T10:00:10Z",
         "czas_trwania_s": 10, "zalegle": False, "zalegle_od": None, "kopia": "kopia" in nazwa or "backup" in nazwa, "przejsciowe": False,

@@ -196,7 +196,7 @@ class TestBlokadyAdresu(PodstawaBlokad):
     def test_regula_blokujaca_jest_usuwalna_i_znika_z_widoku(self) -> None:
         self.blokuj(ADRES)
         regula = next(r for r in self.widok()["reguly"] if r["dzialanie"] == "DENY")
-        self.assertIsNone(regula["powod_ochrony"])
+        self.assertIsNone(regula["krytyczna"])
         opis = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.USUN, "cel": {"numery": regula["numery"], "regula": regula["id"]}}, "10.0.0.1")
         self.assertTrue(opis["opis"].startswith("Zdjąć blokadę zapory"))
         self.akcje.wykonaj({"token": opis["token"], "haslo": "", "potwierdzenie": "usuń regułę"}, "10.0.0.1", zalogowany=True)
@@ -205,7 +205,7 @@ class TestBlokadyAdresu(PodstawaBlokad):
     def test_usuniecie_reguly_blokujacej_port_ostrzega_o_otwarciu_portu(self) -> None:
         self.wiersze.insert(0, {"do": "5432/tcp", "od": "Anywhere", "akcja": "DENY", "kom": "", "v6": False})
         regula = next(r for r in self.widok()["reguly"] if r["dzialanie"] == "DENY")
-        self.assertIsNone(regula["powod_ochrony"])
+        self.assertIsNone(regula["krytyczna"])
         opis = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.USUN, "cel": {"numery": regula["numery"], "regula": regula["id"]}}, "10.0.0.1")
         self.assertEqual(opis["ryzyko"], "wysokie")
         self.assertIn("zamyka port", " ".join(opis["ostrzezenia"]))
@@ -219,10 +219,11 @@ class TestBlokadyAdresu(PodstawaBlokad):
 
 class TestBezpiecznikowBlokady(PodstawaBlokad):
     def odmowa(self, adres: str, zrodlo: str = "10.0.0.1") -> str:
-        with self.assertRaises(BladAkcji) as kontekst:
-            self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": adres, "komentarz": ""}}, zrodlo)
-        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
-        return kontekst.exception.komunikat
+        """Skutek blokady adresu krytycznego: blokada nie jest zabroniona, okno mówi wprost, kogo odetnie, i ma wysokie ryzyko."""
+        opis = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": adres, "komentarz": ""}}, zrodlo)
+        self.assertEqual(opis["ryzyko"], "wysokie")
+        self.assertTrue(opis["ostrzezenia"][0].startswith("Obiekt krytyczny dla serwera. "))
+        return opis["krytyczne"]
 
     def test_adres_z_ktorego_laczy_sie_wlasciciel(self) -> None:
         self.assertIn("właśnie łączysz się", self.odmowa("198.18.0.5", zrodlo="198.18.0.5"))
@@ -247,9 +248,9 @@ class TestBezpiecznikowBlokady(PodstawaBlokad):
         for adres in ("192.168.77.50", "192.168.77.0/24", "10.77.0.55"):
             with self.subTest(adres=adres):
                 self.assertIn("sieć prywatna", self.odmowa(adres).lower())
-        self.assertIn("serwery straciłyby ze sobą łączność", self.odmowa("10.77.0.0/24"))
+        self.assertIn("serwery stracą ze sobą łączność", self.odmowa("10.77.0.0/24"))
 
-    def test_siec_zawierajaca_chroniony_adres_jest_odrzucana(self) -> None:
+    def test_siec_zawierajaca_adres_krytyczny_ma_ostrzezenie(self) -> None:
         self.assertIn("serwer", self.odmowa("198.51.100.0/24").lower())
         self.assertIn("łączysz się", self.odmowa("198.18.0.0/16", zrodlo="198.18.200.1"))
 
@@ -275,11 +276,19 @@ class TestBezpiecznikowBlokady(PodstawaBlokad):
         self.assertIn("serwer", self.odmowa("10.77.0.1").lower())
         self.assertTrue(self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": ADRES, "komentarz": ""}}, "10.0.0.1")["token"])
 
-    def test_odmowa_nie_zmienia_zapory(self) -> None:
+    def test_samo_przygotowanie_nie_zmienia_zapory(self) -> None:
         for adres in ("127.0.0.1", "10.77.0.1", "198.18.0.5"):
-            with self.assertRaises(BladAkcji):
-                self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": adres, "komentarz": ""}}, "198.18.0.5")
+            self.assertTrue(self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": adres, "komentarz": ""}}, "198.18.0.5")["token"])
         self.assertFalse(any(a[:2] in (["ufw", "insert"], ["ufw", "deny"]) for a in self.wewnetrzne()))
+
+    def test_adres_krytyczny_da_sie_zablokowac_po_oknie_z_opisem_skutku(self) -> None:
+        wynik = self.wykonaj_blokade("198.18.0.5", "198.18.0.5")
+        self.assertIn("został zablokowany w zaporze", wynik["komunikat"])
+        self.assertTrue(any(a[:2] in (["ufw", "insert"], ["ufw", "deny"]) for a in self.wewnetrzne()))
+
+    def wykonaj_blokade(self, adres: str, zrodlo: str) -> dict[str, Any]:
+        token = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": adres, "komentarz": ""}}, zrodlo)["token"]
+        return self.akcje.wykonaj({"token": token, "haslo": "", "potwierdzenie": adres}, zrodlo, zalogowany=True)
 
 
 class TestBlokadyNaDrugimSerwerze(PodstawaBlokad):
@@ -295,10 +304,10 @@ class TestBlokadyNaDrugimSerwerze(PodstawaBlokad):
             tresc["zrodlo_wlasciciela"] = zrodlo
         return self.uw.podpisz(tresc)
 
-    def test_adres_wlasciciela_z_polecenia_jest_chroniony_na_drugim_serwerze(self) -> None:
-        with self.assertRaises(BladAkcji) as kontekst:
-            self.odbiorca().wykonaj_podpisane(*self.polecenie("198.18.0.5", "198.18.0.5"), "10.77.0.2")
-        self.assertEqual((kontekst.exception.kod, "właśnie łączysz się" in kontekst.exception.komunikat), ("cel-niedozwolony", True))
+    def test_adres_wlasciciela_z_polecenia_ma_ostrzezenie_na_drugim_serwerze(self) -> None:
+        opis = self.odbiorca().wykonaj_podpisane(*self.polecenie("198.18.0.5", "198.18.0.5"), "10.77.0.2")
+        self.assertEqual(opis["ryzyko"], "wysokie")
+        self.assertIn("właśnie łączysz się", opis["krytyczne"])
 
     def test_inny_adres_przechodzi_przygotowanie_na_drugim_serwerze(self) -> None:
         self.assertEqual(self.odbiorca().wykonaj_podpisane(*self.polecenie(ADRES, "198.18.0.5"), "10.77.0.2")["ryzyko"], "srednie")
@@ -329,12 +338,11 @@ class TestNazwSerwerow(PodstawaBlokad):
         return self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": adres, "komentarz": ""}}, "10.0.0.1")
 
     def odmowa(self, adres: str) -> str:
-        with self.assertRaises(BladAkcji) as kontekst:
-            self.blokada(adres)
-        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
-        return kontekst.exception.komunikat
+        opis = self.blokada(adres)
+        self.assertEqual(opis["ryzyko"], "wysokie")
+        return opis["krytyczne"]
 
-    def test_sasiad_zapisany_nazwa_domenowa_jest_chroniony_pod_wszystkimi_adresami(self) -> None:
+    def test_sasiad_zapisany_nazwa_domenowa_ma_ostrzezenie_pod_wszystkimi_adresami(self) -> None:
         self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["https://serwer2.example.pl:9180"]}])
         with mock.patch.object(oa, "_rozwiaz", return_value=["198.51.100.77", "2001:db8:77::1"]) as rozwiaz:
             self.assertIn("serwera Danaco", self.odmowa("198.51.100.77"))
@@ -365,7 +373,7 @@ class TestNazwSerwerow(PodstawaBlokad):
         polecenie = next(a for a in self.wewnetrzne() if a[0] == "setpriv")
         self.assertEqual(polecenie[:3], ["setpriv", "--reuid", "admin"])
 
-    def test_nieudane_rozwiazanie_nazwy_wstrzymuje_blokade(self) -> None:
+    def test_nieudane_rozwiazanie_nazwy_ostrzega_zamiast_wstrzymac_blokade(self) -> None:
         self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["https://serwer2.example.pl:9180"]}])
         with mock.patch.object(oa, "_rozwiaz", side_effect=socket.gaierror("brak DNS")):
             komunikat = self.odmowa("203.0.113.9")
@@ -373,17 +381,17 @@ class TestNazwSerwerow(PodstawaBlokad):
             self.assertIn("pętla zwrotna", self.odmowa("127.0.0.1"))
         self.assertFalse(any(a[:2] == ["ufw", "insert"] for a in self.wewnetrzne()))
 
-    def test_pusta_odpowiedz_resolvera_tez_wstrzymuje_blokade(self) -> None:
+    def test_pusta_odpowiedz_resolvera_tez_ostrzega(self) -> None:
         self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["https://serwer2.example.pl:9180"]}])
         with mock.patch.object(oa, "_rozwiaz", return_value=[]):
             self.assertIn("Nie udało się ustalić", self.odmowa("203.0.113.9"))
 
-    def test_zbyt_wolne_rozwiazanie_wstrzymuje_blokade(self) -> None:
+    def test_zbyt_wolne_rozwiazanie_tez_ostrzega(self) -> None:
         self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["https://serwer2.example.pl:9180"]}])
         with mock.patch.object(oa, "_rozwiaz", side_effect=lambda _: threading.Event().wait(0.5) and ["198.51.100.1"]), mock.patch.object(oa, "LIMIT_ROZWIAZANIA_S", 0.05):
             self.assertIn("Nie udało się ustalić", self.odmowa("203.0.113.9"))
 
-    def test_alias_ssh_bez_odpowiedzi_wstrzymuje_blokade(self) -> None:
+    def test_alias_ssh_bez_odpowiedzi_ostrzega(self) -> None:
         self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server"}])
         self.assertIn("Nie udało się ustalić adresów serwerów Danaco (nazwa: danaco-server)", self.odmowa("203.0.113.9"))
 

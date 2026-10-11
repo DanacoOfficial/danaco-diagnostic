@@ -123,7 +123,7 @@ async function scenariuszUsuwaniaKontenera(przegladarka) {
   wynik("usuwanie: zatrzymany kontener ma „Uruchom” i „Usuń”", JSON.stringify(await przyciski(wiersz(strona, "tabela-kontenery", "nexus-migracja-1"))) === JSON.stringify(["Uruchom", "Usuń"]));
   wynik("usuwanie: działający kontener nie ma „Usuń”", !(await przyciski(wiersz(strona, "tabela-kontenery", "nexus-minio-1"))).includes("Usuń"));
   wynik("usuwanie: kontener ciągle się restartujący nie ma „Usuń”", !(await przyciski(wiersz(strona, "tabela-kontenery", "nexus-worker-1"))).includes("Usuń"));
-  wynik("usuwanie: zatrzymany kontener chroniony ma tylko „Uruchom”", JSON.stringify(await przyciski(wiersz(strona, "tabela-kontenery", "nexus-db-1"))) === JSON.stringify(["Uruchom"]));
+  wynik("usuwanie: zatrzymany kontener krytyczny ma „Uruchom” i „Usuń” jak każdy inny", JSON.stringify(await przyciski(wiersz(strona, "tabela-kontenery", "nexus-db-1"))) === JSON.stringify(["Uruchom", "Usuń"]));
 
   await wiersz(strona, "tabela-kontenery", "nexus-migracja-1").locator('button:text-is("Usuń")').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
@@ -149,7 +149,7 @@ async function scenariuszUsuwaniaKontenera(przegladarka) {
   wynik("usuwanie: przycisk w szczegółach otwiera to samo okno z nazwą", /wpisz jego nazwę: nexus-migracja-1/.test(await tekstOkna()));
   await okno.getByRole("button", { name: "Anuluj" }).click();
   await przejdz(strona, KONTENERY + "/nexus-db-1");
-  wynik("usuwanie: szczegóły kontenera chronionego wyjaśniają, że nie można go usunąć", JSON.stringify(await przyciski(strona.locator(".panel-akcji"))) === JSON.stringify(["Uruchom"]) && /nie można go usunąć z tej strony/.test(await strona.locator(".panel-akcji").innerText()));
+  wynik("usuwanie: szczegóły kontenera krytycznego oferują „Uruchom” i „Usuń” oraz zapowiadają opis skutku", JSON.stringify(await przyciski(strona.locator(".panel-akcji"))) === JSON.stringify(["Uruchom", "Usuń"]) && /kontener krytyczny/.test(await strona.locator(".panel-akcji").innerText()));
   await przejdz(strona, KONTENERY + "/nexus-minio-1");
   wynik("usuwanie: szczegóły działającego kontenera nie oferują usunięcia", !(await przyciski(strona.locator(".panel-akcji"))).includes("Usuń"));
   await stub("/_scenariusz", { przygotuj: "cel-niedozwolony" });

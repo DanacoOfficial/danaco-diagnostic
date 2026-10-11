@@ -67,15 +67,16 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertEqual(u.progi["dysk_proc"], (70, 90))
         self.assertEqual(u.progi["inody_proc"], (85, 95))
 
-    def test_chronione_zadania_maja_wartosc_domyslna_i_mozna_je_rozszerzyc(self) -> None:
-        self.assertEqual(z_slownika(MINIMALNE).zadania_chronione, ustawienia.ZADANIA_CHRONIONE_DOMYSLNE)
-        self.assertEqual(
-            z_slownika({**MINIMALNE, "zadania_chronione": ["moje-*.timer"]}).zadania_chronione,
-            (*ustawienia.ZADANIA_CHRONIONE_DOMYSLNE, "moje-*.timer"),
-        )
-        for zla in ("nie lista", [""], [5], [None]):
-            with self.subTest(zla=zla), self.assertRaises(BladUstawien):
-                z_slownika({**MINIMALNE, "zadania_chronione": zla})
+    def test_wycofane_listy_ochrony_sa_przyjmowane_bez_znaczenia(self) -> None:
+        wycofane = {
+            "uslugi_chronione": ["moja.service"], "uslugi_bez_zatrzymania": ["druga.service"], "uslugi_bez_uruchomienia": ["trzecia.service"],
+            "kontenery_chronione": ["baza-*"], "zadania_chronione": ["moje-*.timer"],
+        }
+        u = z_slownika({**MINIMALNE, **wycofane})
+        self.assertEqual(u, z_slownika(MINIMALNE))
+        for pole in wycofane:
+            with self.subTest(pole=pole):
+                self.assertFalse(hasattr(u, pole))
 
     def test_odrzuca_bledne_wartosci(self) -> None:
         zle = [

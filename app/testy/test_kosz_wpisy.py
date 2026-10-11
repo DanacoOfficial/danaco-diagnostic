@@ -281,18 +281,22 @@ class TestPrzywracania(PodstawaKosza):
         odlozone = [p for p in self.kosz.iterdir() if p.name.endswith("_plik.txt")]
         self.assertEqual([p.read_text(encoding="utf-8") for p in odlozone], ["obecny"])
 
-    def test_zamiana_odmowa_gdy_obecny_nie_trafilby_do_kosza_albo_jest_chroniony(self) -> None:
+    def test_zamiana_odmowa_gdy_obecny_nie_trafilby_do_kosza(self) -> None:
         (self.zrodlo / "plik.txt").write_text("obecny", encoding="utf-8")
         wpis = self.wpis(self.zrodlo, "plik.txt", "z kosza")
         poza_zakresem = ZasadyKosza(self.nakladka, zakres=("/danaco-projects",))
         wynik = kosz_wpisy.przywroc({"wpisy": [str(wpis)], "konflikt": "zamien"}, self.kosz, poza_zakresem)["wyniki"][0]
         self.assertEqual((wynik["status"], wynik["kod"]), ("blad", "bez-kosza"))
         self.assertEqual((self.zrodlo / "plik.txt").read_text(encoding="utf-8"), "obecny")
-        with mock.patch.object(eksplorator, "CHRONIONE", frozenset({str(self.zrodlo / "plik.txt")})):
-            wynik = self.przywroc(wpis, konflikt="zamien")[0]
-        self.assertEqual((wynik["status"], wynik["kod"]), ("blad", "sciezka-chroniona"))
-        self.assertEqual((self.zrodlo / "plik.txt").read_text(encoding="utf-8"), "obecny")
         self.assertTrue(wpis.exists())
+
+    def test_zamiana_wpisu_krytycznego_nie_jest_odmowa(self) -> None:
+        (self.zrodlo / "plik.txt").write_text("obecny", encoding="utf-8")
+        wpis = self.wpis(self.zrodlo, "plik.txt", "z kosza")
+        with mock.patch.object(eksplorator, "KATALOGI_KRYTYCZNE", frozenset({str(self.zrodlo / "plik.txt")})):
+            wynik = self.przywroc(wpis, konflikt="zamien")[0]
+        self.assertEqual(wynik["status"], "przywrocono")
+        self.assertEqual((self.zrodlo / "plik.txt").read_text(encoding="utf-8"), "z kosza")
 
     def test_nie_przywraca_do_kosza(self) -> None:
         wpis = self.wpis(self.kosz / "gdzies", "plik.txt")

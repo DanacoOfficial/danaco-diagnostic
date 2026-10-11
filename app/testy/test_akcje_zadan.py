@@ -168,9 +168,14 @@ class TestUruchomieniaTeraz(PodstawaAkcjiZadan):
         self.assertIn("właśnie trwa", kontekst.exception.komunikat)
         self.assertFalse(any(p[:2] == ["systemctl", "start"] for p in self.polecenia))
 
-    def test_odmowa_dla_restartu_serwera_i_zadania_bez_uslugi(self) -> None:
+    def test_zadanie_restartujace_usluge_ma_okno_z_opisem_skutku_zamiast_odmowy(self) -> None:
         self.dodaj("danaco-diagnostic-restart.timer", timer={"UnitFileState": "transient"})
-        self.assertEqual(self.kod_bledu(self.przygotuj_zadanie, "uruchom-zadanie-teraz", "danaco-diagnostic-restart.timer"), "cel-niedozwolony")
+        opis = self.przygotuj_zadanie("uruchom-zadanie-teraz", "danaco-diagnostic-restart.timer")
+        self.assertEqual((opis["ryzyko"], opis["odwracalne"]), ("wysokie", "nie"))
+        self.assertIn("uruchamia ponownie albo wyłącza serwer", opis["krytyczne"])
+        self.assertTrue(opis["ostrzezenia"][0].startswith("Obiekt krytyczny dla serwera. "))
+
+    def test_odmowa_dla_zadania_bez_uslugi(self) -> None:
         self.timery["danaco-y.timer"] = timer("danaco-y.timer")
         self.assertEqual(self.kod_bledu(self.przygotuj_zadanie, "uruchom-zadanie-teraz", "danaco-y.timer"), "cel-niedozwolony")
 
@@ -218,14 +223,28 @@ class TestWlaczaniaIWylaczania(PodstawaAkcjiZadan):
         self.dodaj("danaco-x.timer", timer={"ActiveState": "inactive", "SubState": "dead", "UnitFileState": "enabled", "NextElapseUSecRealtime": "@0"})
         self.assertTrue(self.przygotuj_zadanie("wlacz-zadanie")["ok"])
 
-    def test_chronione_zadanie_nie_da_sie_wylaczyc(self) -> None:
+    def test_krytyczne_zadanie_mozna_wylaczyc_po_oknie_z_opisem_skutku(self) -> None:
         for nazwa in ("danaco-kosz-czysc.timer", "danaco-aio-kopia.timer", "danaco-poczta-cert.timer", "logrotate.timer", "danaco-nexus-kontrola.timer"):
             with self.subTest(nazwa=nazwa):
                 self.dodaj(nazwa)
-                self.assertEqual(self.kod_bledu(self.przygotuj_zadanie, "wylacz-zadanie", nazwa), "cel-niedozwolony")
+                opis = self.przygotuj_zadanie("wylacz-zadanie", nazwa)
+                self.assertEqual(opis["ryzyko"], "wysokie")
+                self.assertIn("po cichu pogarszał bezpieczeństwo albo groził utratą danych", opis["krytyczne"])
+                self.assertIsNone(opis["potwierdzenie_dodatkowe"])
         self.assertFalse(any(p[0] == "systemd-run" for p in self.polecenia))
 
-    def test_chronione_zadanie_mozna_wlaczyc_gdy_zostalo_wylaczone(self) -> None:
+    def test_krytyczne_zadanie_wylacza_sie_poleceniem_systemu(self) -> None:
+        self.dodaj("danaco-kosz-czysc.timer")
+        wynik = self.wykonaj_zadanie("wylacz-zadanie", "danaco-kosz-czysc.timer")
+        self.assertEqual(wynik["komunikat"], "Zadanie danaco-kosz-czysc zostało wyłączone i nie będzie uruchamiać się samo.")
+        polecenie = next(p for p in self.polecenia if p[0] == "systemd-run")
+        self.assertEqual(polecenie[-4:], ["systemctl", "disable", "--now", "danaco-kosz-czysc.timer"])
+
+    def test_zwykle_zadanie_nie_ma_pola_krytycznego(self) -> None:
+        self.dodaj("danaco-x.timer")
+        self.assertIsNone(self.przygotuj_zadanie("wylacz-zadanie")["krytyczne"])
+
+    def test_krytyczne_zadanie_mozna_wlaczyc_gdy_zostalo_wylaczone(self) -> None:
         self.dodaj("danaco-aio-kopia.timer", timer={"ActiveState": "inactive", "SubState": "dead", "UnitFileState": "disabled", "NextElapseUSecRealtime": "@0"})
         self.assertTrue(self.przygotuj_zadanie("wlacz-zadanie", "danaco-aio-kopia.timer")["ok"])
 

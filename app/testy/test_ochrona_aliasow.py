@@ -1,4 +1,4 @@
-"""Ochrona katalogów po obiekcie: ten sam katalog pod innym aliasem (montowanie wiązane, dowiązanie) jest chroniony tak samo.
+"""Rozpoznanie katalogów krytycznych po obiekcie: ten sam katalog pod innym aliasem (montowanie wiązane, dowiązanie) jest krytyczny tak samo.
 
 Prawdziwe montowanie wiązane wymaga roota, więc scenariusz z montowaniem idzie w osobnej przestrzeni nazw użytkownika
 i montowań (`unshare -Urm`) i jest pomijany, gdy system jej nie daje. Pozostałe testy podstawiają drugi punkt montowania:
@@ -36,11 +36,7 @@ wynik = {}
 with mock.patch.object(e, "KORZEN_SYSTEMU", korzen):
     for nazwa, sciezka in (("usluga", "/danaco/danaco-services/usluga"), ("projekty", "/danaco/danaco-projects"),
                            ("lustro", "/home/lustro-uslug"), ("projekt", "/danaco/danaco-projects/projekt")):
-        try:
-            e.zmien_nazwe(korzen + sciezka, "inna-nazwa")
-            wynik[nazwa] = "zmieniono"
-        except e.BladPliku as odmowa:
-            wynik[nazwa] = odmowa.kod
+        wynik[nazwa] = e.sciezka_krytyczna(korzen + sciezka)
 print(json.dumps(wynik))
 """
 
@@ -95,59 +91,65 @@ class PodstawaAliasow(PrzypadekZKatalogiem):
             yield
 
 
-class TestOchronyKatalogowDanaco(PodstawaAliasow):
-    def test_oryginaly_sa_chronione_a_zwykly_projekt_nie(self) -> None:
-        for chroniony in ("serwer", "uslugi", "usluga", "projekty"):
-            with self.subTest(chroniony=chroniony):
-                self.assertEqual(_kod(e._chroniona, str(self.oryginalne[chroniony])), "sciezka-chroniona")
-        e._chroniona(str(self.oryginalne["projekt"]))
+class TestRozpoznaniaKatalogowDanaco(PodstawaAliasow):
+    def test_oryginaly_sa_krytyczne_a_zwykly_projekt_nie(self) -> None:
+        for krytyczny in ("serwer", "uslugi", "usluga", "projekty"):
+            with self.subTest(krytyczny=krytyczny):
+                self.assertTrue(e.sciezka_krytyczna(str(self.oryginalne[krytyczny])))
+        self.assertFalse(e.sciezka_krytyczna(str(self.oryginalne["projekt"])))
 
-    def test_alias_jako_drugi_punkt_montowania_jest_chroniony_przy_zmianie_nazwy_i_usuwaniu(self) -> None:
+    def test_alias_jako_drugi_punkt_montowania_jest_krytyczny_a_zmiana_nazwy_i_usuniecie_nie_sa_blokowane(self) -> None:
         with self.drugi_punkt_montowania():
             for sciezka in (self.alias / "danaco-services", self.alias / "danaco-services" / "usluga", self.alias / "danaco-projects"):
                 with self.subTest(sciezka=str(sciezka)):
-                    self.assertEqual(_kod(e.zmien_nazwe, str(sciezka), "inna"), "sciezka-chroniona")
-                    self.assertEqual(_kod(e.usun, str(sciezka), ZasadyKosza(None), True), "sciezka-chroniona")
-                    self.assertEqual(_kod(e._chroniona, str(sciezka)), "sciezka-chroniona")
-                    self.assertTrue(sciezka.exists())
+                    self.assertTrue(e.sciezka_krytyczna(str(sciezka)))
+            e.zmien_nazwe(str(self.alias / "danaco-services" / "usluga"), "inna")
+            self.assertEqual(_kod(e.usun, str(self.alias / "danaco-projects"), ZasadyKosza(None), True), "brak-odmowy")
 
-    def test_alias_nie_chroni_zwyklych_wpisow_projektu(self) -> None:
+    def test_krytyczne_w_katalogu_oznacza_aliasy_wpisow_a_zwykle_pomija(self) -> None:
         with self.drugi_punkt_montowania():
+            self.assertEqual(e.krytyczne_w_katalogu(str(self.alias), ["danaco-services", "danaco-projects"]), {"danaco-services", "danaco-projects"})
+            self.assertEqual(e.krytyczne_w_katalogu(str(self.alias / "danaco-projects"), ["projekt"]), set())
+
+    def test_alias_nie_oznacza_zwyklych_wpisow_projektu_i_pozwala_je_zmienic(self) -> None:
+        with self.drugi_punkt_montowania():
+            self.assertFalse(e.sciezka_krytyczna(str(self.alias / "danaco-projects" / "projekt")))
             e.zmien_nazwe(str(self.alias / "danaco-projects" / "projekt"), "inny")
         self.assertTrue((self.alias / "danaco-projects" / "inny").exists())
 
-    def test_dowiazanie_do_katalogu_serwera_jest_chronione(self) -> None:
+    def test_dowiazanie_do_katalogu_serwera_jest_krytyczne(self) -> None:
         os.symlink(self.oryginalne["serwer"], self.korzen / "home" / "skrot")
         for nazwa in ("danaco-services", "danaco-projects"):
             with self.subTest(nazwa=nazwa):
-                self.assertEqual(_kod(e.zmien_nazwe, str(self.korzen / "home" / "skrot" / nazwa), "inna"), "sciezka-chroniona")
-        self.assertEqual(_kod(e.zmien_nazwe, str(self.korzen / "home" / "skrot" / "danaco-services" / "usluga"), "inna"), "sciezka-chroniona")
-        e.zmien_nazwe(str(self.korzen / "home" / "skrot" / "danaco-projects" / "projekt"), "inny")
+                self.assertTrue(e.sciezka_krytyczna(str(self.korzen / "home" / "skrot" / nazwa)))
+        self.assertTrue(e.sciezka_krytyczna(str(self.korzen / "home" / "skrot" / "danaco-services" / "usluga")))
+        self.assertFalse(e.sciezka_krytyczna(str(self.korzen / "home" / "skrot" / "danaco-projects" / "projekt")))
 
-    def test_alias_poddrzewa_usr_i_alias_samego_chronionego_wpisu(self) -> None:
+    def test_alias_poddrzewa_usr_i_alias_samego_krytycznego_wpisu(self) -> None:
         os.symlink(self.oryginalne["usr"], self.korzen / "home" / "uzr")
-        self.assertEqual(_kod(e.zmien_nazwe, str(self.korzen / "home" / "uzr" / "lib" / "modul"), "inna"), "sciezka-chroniona")
+        self.assertTrue(e.sciezka_krytyczna(str(self.korzen / "home" / "uzr" / "lib" / "modul")))
         lustro = self.korzen / "home" / "lustro"
         lustro.mkdir()
         with self.drugi_punkt_montowania({lustro: self.oryginalne["usluga"]}):
-            self.assertEqual(_kod(e.zmien_nazwe, str(lustro), "inna"), "sciezka-chroniona")
+            self.assertTrue(e.sciezka_krytyczna(str(lustro)))
 
-    def test_dowiazanie_na_poziomie_serwera_nie_poszerza_ochrony(self) -> None:
-        """`/danaco-cache` → `/danaco-server/danaco-cache` na danaco-server: cel jest chroniony jako wpis katalogu serwera, ale jego zawartość nie."""
+    def test_dowiazanie_na_poziomie_serwera_nie_poszerza_krytycznosci(self) -> None:
+        """`/danaco-cache` → `/danaco-server/danaco-cache` na danaco-server: cel jest krytyczny jako wpis katalogu serwera, ale jego zawartość nie."""
         (self.oryginalne["serwer"] / "danaco-cache" / "tmp").mkdir(parents=True)
         os.symlink(self.oryginalne["serwer"] / "danaco-cache", self.korzen / "danaco-cache")
-        zbior = e.zbior_chronionych()
+        zbior = e.zbior_krytycznych()
         self.assertEqual(len(zbior.korzenie_danaco), 1)
-        self.assertEqual(_kod(e.zmien_nazwe, str(self.oryginalne["serwer"] / "danaco-cache"), "inna"), "sciezka-chroniona")
-        e._chroniona(str(self.oryginalne["serwer"] / "danaco-cache" / "tmp"))
+        self.assertTrue(e.sciezka_krytyczna(str(self.oryginalne["serwer"] / "danaco-cache")))
+        self.assertFalse(e.sciezka_krytyczna(str(self.oryginalne["serwer"] / "danaco-cache" / "tmp")))
 
-    def test_przeniesienie_chronionego_katalogu_przez_alias_jest_odrzucone(self) -> None:
+    def test_przeniesienie_krytycznego_katalogu_przez_alias_nie_jest_odrzucone(self) -> None:
         cel = self.korzen / "home" / "cel"
         cel.mkdir()
         with self.drugi_punkt_montowania():
-            odmowa = _kod(k.przenies, {"sciezka": str(self.alias / "danaco-services" / "usluga"), "katalog": str(cel)}, ZasadyKosza(None), [])
-        self.assertEqual(odmowa, "sciezka-chroniona")
-        self.assertTrue(self.oryginalne["usluga"].is_dir())
+            wynik = k.przenies({"sciezka": str(self.alias / "danaco-services" / "usluga"), "katalog": str(cel)}, ZasadyKosza(None), [])
+        self.assertEqual(wynik["status"], "przeniesiono")
+        self.assertTrue((cel / "usluga").is_dir())
+        self.assertFalse(self.oryginalne["usluga"].exists())
 
     def test_uprawnienia_chronionego_katalogu_przez_alias_sa_odrzucone(self) -> None:
         zasady = uprawnienia.Zasady()
@@ -164,8 +166,8 @@ class TestOchronyKatalogowDanaco(PodstawaAliasow):
             self.assertEqual(_kod(uprawnienia.otworz_cel, str(self.alias / "danaco-projects" / "projekt"), zasady), "uprawnienia-systemowe")
 
 
-class TestOchronyKatalogowProgramow(PodstawaAliasow):
-    """Katalog programów to szafka z narzędziami: chroniony jest cały jego układ, także pod aliasem `/danaco`."""
+class TestRozpoznaniaKatalogowProgramow(PodstawaAliasow):
+    """Katalog programów to szafka z narzędziami: krytyczny jest cały jego układ, także pod aliasem `/danaco`."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -183,21 +185,18 @@ class TestOchronyKatalogowProgramow(PodstawaAliasow):
             self.alias_programow / "kod" / "python": self.program,
         }
 
-    def test_wpisy_programow_sa_chronione_pod_oryginalna_sciezka(self) -> None:
+    def test_wpisy_programow_sa_krytyczne_pod_oryginalna_sciezka(self) -> None:
         for sciezka in (self.bin, self.programy / "kod", self.program):
             with self.subTest(sciezka=str(sciezka)):
-                self.assertEqual(_kod(e.zmien_nazwe, str(sciezka), "inna"), "sciezka-chroniona")
-                self.assertEqual(_kod(e.usun, str(sciezka), ZasadyKosza(None), True), "sciezka-chroniona")
-                self.assertTrue(sciezka.exists())
+                self.assertTrue(e.sciezka_krytyczna(str(sciezka)))
 
-    def test_wpisy_programow_sa_chronione_pod_aliasem(self) -> None:
+    def test_wpisy_programow_sa_krytyczne_pod_aliasem_a_zmiana_nazwy_i_usuniecie_dzialaja(self) -> None:
         with self.drugi_punkt_montowania(self.lustra):
             for sciezka in (self.alias_programow / "bin", self.alias_programow / "kod", self.alias_programow / "kod" / "python"):
                 with self.subTest(sciezka=str(sciezka)):
-                    self.assertEqual(_kod(e.zmien_nazwe, str(sciezka), "inna"), "sciezka-chroniona")
-                    self.assertEqual(_kod(e.usun, str(sciezka), ZasadyKosza(None), True), "sciezka-chroniona")
-                    self.assertEqual(_kod(e._chroniona, str(sciezka)), "sciezka-chroniona")
-                    self.assertTrue(sciezka.exists())
+                    self.assertTrue(e.sciezka_krytyczna(str(sciezka)))
+            e.zmien_nazwe(str(self.alias_programow / "kod" / "python"), "inna")
+            self.assertEqual(_kod(e.usun, str(self.alias_programow / "bin"), ZasadyKosza(None), True), "brak-odmowy")
 
 
 class TestKoszaPoObiekcie(PodstawaAliasow):
@@ -283,27 +282,27 @@ class TestBrakuWyscigu(PodstawaAliasow):
         os.symlink(self.b, self.a)
 
     def test_zmiana_nazwy_dotyczy_katalogu_sprawdzonego(self) -> None:
-        oryginal = e.odmow_chronionemu
+        oryginal = e.wpis_katalogu
 
         def sprawdz_i_podmien(katalog, nazwa):
             wynik = oryginal(katalog, nazwa)
             self.podmien_a_na_dowiazanie_do_b()
             return wynik
 
-        with mock.patch.object(e, "odmow_chronionemu", sprawdz_i_podmien):
+        with mock.patch.object(e, "wpis_katalogu", sprawdz_i_podmien):
             e.zmien_nazwe(str(self.a / "plik"), "nowy")
         self.assertTrue((self.katalog / "a.stary" / "nowy").exists())
         self.assertEqual(sorted(p.name for p in self.b.iterdir()), ["plik"])
 
     def test_usuwanie_wykrywa_podmiane_sciezki_po_sprawdzeniu(self) -> None:
-        oryginal = e.odmow_chronionemu
+        oryginal = e.wpis_katalogu
 
         def sprawdz_i_podmien(katalog, nazwa):
             wynik = oryginal(katalog, nazwa)
             self.podmien_a_na_dowiazanie_do_b()
             return wynik
 
-        with mock.patch.object(e, "odmow_chronionemu", sprawdz_i_podmien):
+        with mock.patch.object(e, "wpis_katalogu", sprawdz_i_podmien):
             self.assertEqual(_kod(e.usun, str(self.a / "plik"), ZasadyKosza(None), True), "plik-zmieniony")
         self.assertEqual((self.b / "plik").read_text(), "b")
 
@@ -364,7 +363,7 @@ class TestBrakuWyscigu(PodstawaAliasow):
 class TestMontowaniaWiazanego(PodstawaAliasow):
     """Prawdziwe montowanie wiązane w przestrzeni nazw użytkownika i montowań (bez roota)."""
 
-    def test_montowanie_wiazane_katalogu_serwera_i_usluga_pod_innym_katalogiem(self) -> None:
+    def test_montowanie_wiazane_katalogu_serwera_i_usluga_pod_innym_katalogiem_jest_krytyczne(self) -> None:
         if shutil.which("unshare") is None or shutil.which("mount") is None:
             self.skipTest("brak unshare albo mount")
         proba = subprocess.run(["unshare", "-Urm", "true"], capture_output=True, check=False, timeout=30)
@@ -374,6 +373,5 @@ class TestMontowaniaWiazanego(PodstawaAliasow):
         wynik = subprocess.run(["unshare", "-Urm", sys.executable, "-I", "-c", SCENARIUSZ_MONTOWANIA, KATALOG_APLIKACJI, str(self.korzen)],
                                capture_output=True, text=True, check=False, timeout=60)
         self.assertEqual(wynik.returncode, 0, wynik.stderr)
-        self.assertEqual(json.loads(wynik.stdout), {"usluga": "sciezka-chroniona", "projekty": "sciezka-chroniona", "lustro": "sciezka-chroniona",
-                                                    "projekt": "zmieniono"})
+        self.assertEqual(json.loads(wynik.stdout), {"usluga": True, "projekty": True, "lustro": True, "projekt": False})
         self.assertTrue(self.oryginalne["usluga"].is_dir())

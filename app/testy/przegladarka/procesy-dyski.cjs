@@ -161,8 +161,17 @@ async function scenariuszZakonczeniaZListy(przegladarka) {
   wynik("zakończenie: lista odświeża się sama i nie ma już zakończonego procesu", (await tekst(strona.locator("#tabela-procesy-lista tbody"))).includes("Żaden proces nie pasuje do wyszukiwania"));
 
   await szukaj(strona, "nginx");
-  const chroniony = wierszeListy(strona).first();
-  wynik("zakończenie: proces chronionej usługi ma blokadę zamiast przycisku", (await chroniony.locator("button", { hasText: "Zakończ" }).count()) === 0 && /Usługa chroniona/.test(await tekst(chroniony)));
+  const krytyczny = wierszeListy(strona).first();
+  wynik("zakończenie: proces krytycznej usługi ma przycisk „Zakończ” i nie ma napisu o ochronie", (await krytyczny.locator("button", { hasText: "Zakończ" }).count()) === 1 && !/chronion/i.test(await tekst(krytyczny)));
+  await krytyczny.locator("button", { hasText: "Zakończ" }).click();
+  const oknoKrytyczne = strona.locator("#okno-akcji");
+  await oknoKrytyczne.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  wynik("zakończenie: okno procesu krytycznego opisuje skutek, ma „Zakończ” i „Anuluj” i nie prosi o wpisanie słów",
+    /Obiekt krytyczny dla serwera/.test(await tekst(oknoKrytyczne.locator(".okno-naprawy-krytyczne"))) && /obsługę stron/.test(await tekst(oknoKrytyczne))
+    && (await oknoKrytyczne.locator("#okno-wykonaj", { hasText: "Zakończ" }).count()) === 1 && (await oknoKrytyczne.locator("button", { hasText: "Anuluj" }).count()) >= 1
+    && (await oknoKrytyczne.locator("#okno-potwierdzenie").count()) === 0, await tekst(oknoKrytyczne));
+  await oknoKrytyczne.locator("button", { hasText: "Anuluj" }).first().click();
+  await strona.waitForFunction(() => { const o = document.querySelector("#okno-akcji"); return !o || !o.querySelector("#okno-wykonaj") || o.hidden || o.open === false; }, null, { timeout: 5000 });
 
   await szukaj(strona, "psql");
   await wierszeListy(strona).first().locator("a.tabela-nazwa-wiersza").click();

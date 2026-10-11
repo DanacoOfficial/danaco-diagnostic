@@ -239,13 +239,29 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertEqual(self.kod(e.zmien_nazwe, self.k + "/c.txt", "A-katalog"), "istnieje")
         for zla in ("", "..", "a/b", "x\x00"):
             self.assertEqual(self.kod(e.zmien_nazwe, self.k + "/c.txt", zla), "nazwa-niepoprawna")
-        for chroniona in ("/", "/etc", "/danaco", "/danaco-projects", "/danaco-services", "/danaco-services/danaco-diagnostic", "/usr/lib", "/etc/ssh", "/var/lib",
+        # Wpisy krytyczne tylko rozpoznajemy (bez prawdziwej zmiany nazwy ani usunięcia: testy mogą działać jako root).
+        for krytyczna in ("/", "/etc", "/danaco", "/danaco-projects", "/danaco-services", "/danaco-services/danaco-diagnostic", "/usr/lib", "/etc/ssh", "/var/lib",
                           "/danaco-nexus", "/danaco-nexus/danaco-services", "/danaco-nexus/danaco-trash", "/danaco-server/danaco-projects",
                           "/danaco-nexus/danaco-services/danaco-diagnostic", "/danaco-server/danaco-services/caddy"):
-            self.assertEqual(self.kod(e.zmien_nazwe, chroniona, "x"), "sciezka-chroniona")
-            self.assertEqual(self.kod(e.usun, chroniona, e.ZasadyKosza(Path("/bin/true"))), "sciezka-chroniona")
+            self.assertTrue(e.sciezka_krytyczna(krytyczna), krytyczna)
         for zwykla in ("/danaco-nexus/danaco-projects/klient", "/danaco-server/danaco-user/admin/praca", "/danaco-nexus/danaco-services/caddy/witryny"):
-            e._chroniona(zwykla)
+            self.assertFalse(e.sciezka_krytyczna(zwykla), zwykla)
+
+    def test_zmiana_nazwy_i_usuniecie_wpisu_krytycznego_nie_sa_odrzucane_z_powodu_krytycznosci(self) -> None:
+        krytyczny = Path(self.k) / "etc"
+        krytyczny.mkdir()
+        with mock.patch.object(e, "KATALOGI_KRYTYCZNE", frozenset({str(krytyczny), str(krytyczny / "dane")})):
+            (krytyczny / "dane").mkdir()
+            self.assertTrue(e.sciezka_krytyczna(str(krytyczny / "dane")))
+            self.assertEqual(e.zmien_nazwe(str(krytyczny / "dane"), "dane2")["sciezka"], str(krytyczny / "dane2"))
+            self.assertEqual(e.usun(str(krytyczny / "dane2"), e.ZasadyKosza(None), True), {"sciezka": str(krytyczny / "dane2"), "kosz": False})
+            self.assertFalse((krytyczny / "dane2").exists())
+
+    def test_lista_oznacza_wpisy_krytyczne(self) -> None:
+        krytyczny = Path(self.k) / "A-katalog"
+        with mock.patch.object(e, "KATALOGI_KRYTYCZNE", frozenset({str(krytyczny)})):
+            wpisy = {w["nazwa"]: w["krytyczny"] for w in e.lista(self.k)["wpisy"]}
+        self.assertEqual(wpisy, {"A-katalog": True, "b.txt": False, "link": False, "obraz.bin": False})
 
     def test_usuwanie_tylko_przez_nakladke_kosza(self) -> None:
         self.assertEqual(self.kod(e.usun, self.k + "/b.txt", e.ZasadyKosza(None)), "bez-kosza")
@@ -527,13 +543,11 @@ WYJATKI=()
         for zasady in (e.ZasadyKosza.z_nakladki(self.katalog / "brak"), self.zasady("#!/bin/sh\nexec /usr/bin/rm \"$@\"\n"), e.ZasadyKosza.z_nakladki(None)):
             self.assertFalse(zasady.do_kosza("/danaco-projects/a"))
 
-    def test_ochrona_dziala_przez_dowiazanie(self) -> None:
+    def test_krytycznosc_dziala_przez_dowiazanie(self) -> None:
         lib = Path("/lib")
         if not lib.is_symlink() or not (lib / "x86_64-linux-gnu").exists():
             self.skipTest("brak dowiązania /lib → /usr/lib")
-        with self.assertRaises(BladPliku) as kontekst:
-            e.zmien_nazwe("/lib/x86_64-linux-gnu", "x")
-        self.assertEqual(kontekst.exception.kod, "sciezka-chroniona")
+        self.assertTrue(e.sciezka_krytyczna("/lib/x86_64-linux-gnu"))
 
 
 class TestTresciZapisuPozaArgumentami(PrzypadekZKatalogiem):

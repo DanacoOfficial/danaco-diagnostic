@@ -5,7 +5,7 @@ from unittest import mock
 from danaco_diagnostic import uslugi
 from danaco_diagnostic.kontekst import BladPolecenia
 
-from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .podstawa import PrzypadekZKatalogiem
 
 
 def jednostka(id_: str, aktywny: str, pod: str, **pola: str) -> dict[str, str]:
@@ -84,7 +84,7 @@ class TestUslug(PrzypadekZKatalogiem):
         self.assertIn("nie może się uruchomić", po_nazwie["danaco-petla.service"]["uwaga"])
         self.assertEqual(po_nazwie["danaco-stoi.service"]["stan"], "zatrzymana")
         self.assertIn("uruchamia się razem z serwerem", po_nazwie["danaco-stoi.service"]["uwaga"])
-        self.assertFalse(po_nazwie["ssh.service"]["restart_dozwolony"])
+        self.assertTrue(po_nazwie["ssh.service"]["restart_dozwolony"])
         self.assertIsNone(po_nazwie["ssh.service"]["pamiec_b"])
 
     def test_uslugi_dodatkowe_do_zarzadzania(self) -> None:
@@ -113,11 +113,16 @@ class TestUslug(PrzypadekZKatalogiem):
         self.assertEqual([u["jednostka"] for u in dodatkowe if u["uwaga"]], [])
         self.assertIn("uruchamia się razem z serwerem", po_nazwie["danaco-stoi.service"]["uwaga"])
 
-    def test_ssh_na_liscie_ma_blokady_zatrzymania_i_wylaczenia(self) -> None:
-        ssh = {u["jednostka"]: u for u in uslugi.zbierz(self.kontekst(wykonawca=self.wykonawca))}["ssh.service"]
-        self.assertEqual(ssh["akcje"], ["wlacz-usluge-przy-starcie"])
-        self.assertEqual(set(ssh["blokady"]), {"zatrzymaj-usluge", "restart-uslugi"})
+    def test_ssh_na_liscie_ma_wszystkie_akcje_i_opis_skutkow_zamiast_blokad(self) -> None:
+        wynik = {u["jednostka"]: u for u in uslugi.zbierz(self.kontekst(wykonawca=self.wykonawca))}
+        ssh = wynik["ssh.service"]
+        self.assertEqual(ssh["akcje"], ["zatrzymaj-usluge", "restart-uslugi", "wlacz-usluge-przy-starcie"])
+        self.assertEqual(ssh["blokady"], {})
+        self.assertTrue(ssh["krytyczna"])
+        self.assertIn("przez SSH", ssh["skutki_krytyczne"]["zatrzymanie"])
         self.assertFalse(ssh["dodatkowa"])
+        self.assertFalse(wynik["danaco-api.service"]["krytyczna"])
+        self.assertIsNone(wynik["danaco-api.service"]["skutki_krytyczne"])
 
     def test_uwaga_awarii_wedlug_rodzaju_uslugi(self) -> None:
         stala = jednostka("danaco-api.service", "failed", "failed", Result="signal")
@@ -136,13 +141,12 @@ class TestUslug(PrzypadekZKatalogiem):
             "przy następnym uruchomieniu.",
         )
 
-    def test_restart_dozwolony_wedlug_ustawien(self) -> None:
-        u = ustawienia_probne(self.katalog, uslugi_restart=["danaco-*.service", "ekancelaria-*.service"], uslugi_chronione=["danaco-srodowiska.service"])
-        self.assertTrue(uslugi.restart_dozwolony(u, "ekancelaria-api.service"))
-        self.assertFalse(uslugi.restart_dozwolony(u, "danaco-srodowiska.service"))
-        self.assertFalse(uslugi.restart_dozwolony(u, "ssh.service"))
-        self.assertFalse(uslugi.restart_dozwolony(u, "danaco-x.timer"))
-        self.assertFalse(uslugi.restart_dozwolony(u, "danaco-x.service; rm -rf /"))
+    def test_restart_dozwolony_dla_kazdej_poprawnej_nazwy_takze_krytycznej(self) -> None:
+        self.assertTrue(uslugi.restart_dozwolony("ekancelaria-api.service"))
+        self.assertTrue(uslugi.restart_dozwolony("danaco-srodowiska.service"))
+        self.assertTrue(uslugi.restart_dozwolony("ssh.service"))
+        self.assertFalse(uslugi.restart_dozwolony("danaco-x.timer"))
+        self.assertFalse(uslugi.restart_dozwolony("danaco-x.service; rm -rf /"))
 
     def test_blad_polecenia_daje_sekcje_niedostepna(self) -> None:
         def zepsuty(argv: list[str], czas_s: float) -> tuple[int, str]:
@@ -250,12 +254,12 @@ class TestUslugNiewczytanych(PrzypadekZKatalogiem):
         self.assertFalse(any(u["niewczytana"] for u in wynik if not u["dodatkowa"]))
         self.assertFalse(po_nazwie["wylaczona.service"]["niewczytana"])
 
-    def test_powloka_bez_logowania_jest_na_liscie_bez_uruchomienia_i_wlaczenia(self) -> None:
+    def test_powloka_bez_logowania_ma_uruchomienie_i_wlaczenie_bez_blokad(self) -> None:
         powloka = next(u for u in uslugi.zbierz(self.kontekst(wykonawca=self.wykonawca)) if u["jednostka"] == "debug-shell.service")
         self.assertTrue(powloka["niewczytana"])
-        self.assertEqual(powloka["akcje"], [])
-        self.assertEqual(set(powloka["blokady"]), {"uruchom-usluge", "wlacz-usluge-przy-starcie"})
-        self.assertFalse(powloka["restart_dozwolony"])
+        self.assertEqual(powloka["akcje"], ["uruchom-usluge", "wlacz-usluge-przy-starcie"])
+        self.assertEqual(powloka["blokady"], {})
+        self.assertTrue(powloka["restart_dozwolony"])
 
     def test_pomija_szablony_zle_nazwy_i_alias_jednostki_juz_na_liscie(self) -> None:
         wynik = uslugi.zbierz(self.kontekst(wykonawca=self.wykonawca))

@@ -162,17 +162,30 @@ class TestProcesow(PodstawaAkcji):
         self.assertEqual(self.kod_bledu(self.wykonaj, przygotowanie["token"]), "cel-zmienil-sie")
         self.assertEqual(self.kod_bledu(self.przygotuj, "zakoncz-proces", {"pid": 3_999_999, "start": "1"}), "cel-zmienil-sie")
 
-    def test_proces_krytyczny_nie_przechodzi_nawet_przy_poprawnym_hasle(self) -> None:
-        with self.assertRaises(BladAkcji) as kontekst:
-            self.przygotuj("zakoncz-proces", {"pid": 1, "start": start_procesu(1)})
-        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
-        self.assertIn("systemd", kontekst.exception.komunikat)
+    def test_pierwszy_proces_ma_okno_z_opisem_skutku_bez_wpisywania_slow(self) -> None:
+        przygotowanie = self.przygotuj("zakoncz-proces", {"pid": 1, "start": start_procesu(1)})
+        self.assertTrue(przygotowanie["ok"])
+        self.assertEqual(przygotowanie["ryzyko"], "wysokie")
+        self.assertIsNone(przygotowanie["potwierdzenie_dodatkowe"])
+        self.assertIn("systemd (PID 1)", przygotowanie["krytyczne"])
+        self.assertTrue(przygotowanie["ostrzezenia"][0].startswith("Obiekt krytyczny dla serwera. "))
+        self.assertIn("prośbę o zakończenie", przygotowanie["skutek"])
+        self.assertIn("systemd (PID 1)", przygotowanie["ryzyko_opis"])
 
-    def test_wlasna_usluga_jest_chroniona(self) -> None:
+    def test_zwykly_proces_nie_ma_pola_krytycznego(self) -> None:
+        _, cel = self.uruchom("import time; print('gotowy', flush=True); time.sleep(300)")
+        self.assertIsNone(self.przygotuj("zakoncz-proces", cel)["krytyczne"])
+
+    def test_wlasna_usluga_ma_okno_z_opisem_skutku_a_sygnal_idzie_po_chwili(self) -> None:
         dziecko, cel = self.uruchom("import time; print('gotowy', flush=True); time.sleep(300)")
-        with mock.patch("danaco_diagnostic.procesy.os.getpid", return_value=dziecko.pid), self.assertRaises(BladAkcji) as kontekst:
-            self.przygotuj("zakoncz-proces", cel)
-        self.assertIn("usługa diagnostyki", kontekst.exception.komunikat)
+        with mock.patch("danaco_diagnostic.procesy.os.getpid", return_value=dziecko.pid), mock.patch("danaco_diagnostic.akcje.OPOZNIENIE_WLASNEGO_KONCA_S", 0.2):
+            przygotowanie = self.przygotuj("zakoncz-proces", cel)
+            self.assertEqual(przygotowanie["ryzyko"], "wysokie")
+            self.assertIn("Strona diagnostyki tego serwera przestanie działać", przygotowanie["krytyczne"])
+            self.assertIn("po chwili", " ".join(przygotowanie["ostrzezenia"]))
+            wynik = self.wykonaj(przygotowanie["token"])
+        self.assertIn("za chwilę", wynik["komunikat"])
+        self.assertEqual(dziecko.wait(10), -signal.SIGTERM)
 
     def test_zombie_nie_da_sie_zakonczyc_a_rodzic_tak(self) -> None:
         zombie = subprocess.Popen(["true"])
@@ -233,8 +246,14 @@ class TestUslug(PodstawaAkcji):
         with mock.patch("danaco_diagnostic.zarzadzanie_uslugami.LIMIT_ZMIANY_STANU_S", 0):
             self.assertEqual(self.kod_bledu(self.wykonaj, token), "blad-wykonania")
 
-    def test_niedozwolone_i_nieistniejace_uslugi(self) -> None:
-        self.assertEqual(self.kod_bledu(self.przygotuj, "restart-uslugi", {"jednostka": "ssh.service"}), "cel-niedozwolony")
+    def test_krytyczna_usluga_ma_okno_z_opisem_skutku_zamiast_odmowy(self) -> None:
+        przygotowanie = self.przygotuj("restart-uslugi", {"jednostka": "ssh.service"})
+        self.assertEqual(przygotowanie["ryzyko"], "wysokie")
+        self.assertIsNone(przygotowanie["potwierdzenie_dodatkowe"])
+        self.assertIn("SSH", przygotowanie["krytyczne"])
+        self.assertTrue(przygotowanie["ostrzezenia"][0].startswith("Obiekt krytyczny dla serwera. "))
+
+    def test_niepoprawne_i_nieistniejace_uslugi(self) -> None:
         self.assertEqual(self.kod_bledu(self.przygotuj, "restart-uslugi", {"jednostka": "danaco-x.service; reboot"}), "zle-zadanie")
         self.assertEqual(self.kod_bledu(self.przygotuj, "restart-uslugi", {"jednostka": "danaco-x.timer"}), "zle-zadanie")
         self.assertEqual(self.kod_bledu(self.przygotuj, "restart-uslugi", {"jednostka": "danaco-x.service\n"}), "zle-zadanie")

@@ -131,10 +131,10 @@ function planKopii(cialo) {
     proponowany_katalog: scenariusz.kopiaBezMiejsca ? null : rodzicSciezki(zywa), katalog: scenariusz.kopiaBezMiejsca && !cialo.katalog ? null : katalog,
     katalog_istnieje: scenariusz.kopiaBezMiejsca && !cialo.katalog ? null : Array.isArray(pliki[katalog]),
     cel: istnieje ? { sciezka: cel, typ: Array.isArray(pliki[cel]) ? "katalog" : "plik", rozmiar: Array.isArray(pliki[cel]) ? null : (pliki.pliki[cel] || "").length, zmieniono } : { sciezka: cel, typ: null, rozmiar: null, zmieniono: null },
-    do_kosza: istnieje ? !cel.startsWith("/etc/caddy/") : null, chroniony: istnieje && cel === "/srv/dane/projekt/wspolny", krytyczny: cel === "/etc/fstab" ? "fstab" : null,
+    do_kosza: istnieje ? !cel.startsWith("/etc/caddy/") : null, wpis_krytyczny: istnieje && cel === "/srv/dane/projekt/wspolny", krytyczny: cel === "/etc/fstab" ? "fstab" : null,
     uwagi: s.endsWith("/program.sh") ? ["Bity SUID i SGID tego pliku nie zostaną przywrócone."] : [],
   };
-  if (!plan.katalog_istnieje) { plan.cel = null; plan.do_kosza = null; plan.chroniony = false; plan.krytyczny = null; }
+  if (!plan.katalog_istnieje) { plan.cel = null; plan.do_kosza = null; plan.wpis_krytyczny = false; plan.krytyczny = null; }
   return [200, plan];
 }
 function przywrocZKopii(cialo) {
@@ -149,7 +149,6 @@ function przywrocZKopii(cialo) {
     if (cialo.konflikt === "zapytaj" || !cialo.konflikt) return [200, { ok: true, status: "konflikt", sciezka: plan.zrodlo.sciezka, cel, cel_typ: plan.cel.typ, proponowana_nazwa: plan.nazwa.replace(/(\.[^.]+)?$/, " (kopia 2026-10-09 20-00)$1") }];
     if (cialo.konflikt === "nowa-nazwa") cel = polaczSciezki(plan.katalog, plan.nazwa.replace(/(\.[^.]+)?$/, " (kopia 2026-10-09 20-00)$1"));
     else {
-      if (plan.chroniony) return [403, { ok: false, kod: "sciezka-chroniona", komunikat: `${cel} jest chroniony: nie można go zastąpić. Przywróć pod inną nazwą.` }];
       if (!plan.do_kosza) return [409, { ok: false, kod: "bez-kosza", komunikat: `${cel} nie trafiłby do kosza, więc nie zostanie zastąpiony. Przywróć pod inną nazwą.` }];
       wpisyKosza.unshift({ sciezka: `/danaco/kosz${plan.katalog}/2026-10-09T20-00-00-1-2_${plan.nazwa}`, nazwa: plan.nazwa, katalog_zrodlowy: plan.katalog, zrodlo: cel, typ: plan.cel.typ, rozmiar: plan.cel.rozmiar,
         usunieto: new Date().toISOString(), wygasa: new Date(Date.now() + 86400000).toISOString() });
@@ -220,7 +219,7 @@ function dopiszHistorie(sciezki, akcja, szczegoly, wynikAkcji, komunikat) {
 }
 function opisWlasciwosci(s) {
   const wspolne = { sciezka: s, nazwa: nazwaSciezki(s) || "/", rodzaj_specjalny: null, na_dysku_b: 4096, zmieniono: "2026-10-06T20:00:00Z", dostep: "2026-10-07T08:30:00Z", zmieniono_wezel: "2026-10-06T20:00:01Z",
-    wlasciciel: "admin", uid: 1001, grupa: "danaco-projekty", gid: 1001, dowiazania_twarde: 1, wezel: 1234, urzadzenie: "2049", chroniony: rodzicSciezki(s) === "/" || s === "/etc/caddy", kosz: s.startsWith("/danaco/kosz/"),
+    wlasciciel: "admin", uid: 1001, grupa: "danaco-projekty", gid: 1001, dowiazania_twarde: 1, wezel: 1234, urzadzenie: "2049", krytyczny: rodzicSciezki(s) === "/" || s === "/etc/caddy", kosz: s.startsWith("/danaco/kosz/"),
     system_plikow: { typ: "ext4", zrodlo: "/dev/sda1", punkt: "/", calkowity_b: 107374182400, wolne_b: 53687091200 } };
   if (s in pliki.dowiazania) {
     return Object.assign(wspolne, { typ: "dowiazanie", rozmiar_b: pliki.dowiazania[s].length, prawa_tekst: "lrwxrwxrwx", prawa_oktalnie: "0777", cel: pliki.dowiazania[s], cel_istnieje: true, cel_katalog: true,
@@ -286,8 +285,7 @@ function operacjaNaWpisie(rodzaj, cialo) {
   if (!Array.isArray(pliki[katalog])) return [404, { ok: false, kod: "nie-ma", komunikat: `Nie ma katalogu ${katalog}.` }];
   let nazwa = cialo.nazwa || (rodzaj === "spakuj" ? nazwaSciezki(zrodlo) + ".zip" : nazwaSciezki(zrodlo));
   if (rodzaj === "spakuj" && !nazwa.toLowerCase().endsWith(".zip")) nazwa += ".zip";
-  if (rodzaj === "przenies" && rodzicSciezki(zrodlo) === "/") return [403, { ok: false, kod: "sciezka-chroniona", komunikat: `Katalogu ${zrodlo} nie można usunąć ani zmienić jego nazwy.` }];
-  if (rodzaj === "przenies" && zrodlo === "/etc/caddy") return [403, { ok: false, kod: "sciezka-chroniona", komunikat: `Katalogu ${zrodlo} nie można usunąć ani zmienić jego nazwy.` }];
+  if (rodzaj === "przenies" && zrodlo === "/etc/caddy") return [409, { ok: false, kod: "blad-wykonania", komunikat: `Katalogu ${zrodlo} nie udało się przenieść: katalog jest używany przez działającą usługę.` }];
   if (katalog === zrodlo || katalog.startsWith(zrodlo + "/")) return [409, { ok: false, kod: "cel-w-zrodle", komunikat: "Katalogu nie można umieścić w nim samym ani w jego podkatalogu." }];
   let cel = polaczSciezki(katalog, nazwa);
   if (rodzaj === "przenies" && cel === zrodlo) return [409, { ok: false, kod: "to-samo-miejsce", komunikat: "Ten wpis już jest w tym katalogu pod tą nazwą." }];
@@ -671,12 +669,15 @@ function przygotowanie(cialo) {
     };
   }
   const zatrzymanie = cialo && cialo.akcja === "zatrzymaj-usluge";
+  const krytycznyKontener = cialo && cialo.akcja === "restartuj-kontener" && cialo.cel.kontener === "nexus-api-1";
+  const skutekKrytyczny = "Restart kontenera nexus-api-1 przerwie połączenia z jego usługą na czas ponownego uruchomienia.";
   return {
     ok: true,
     token,
+    krytyczne: krytycznyKontener ? skutekKrytyczny : undefined,
     opis: `Wykonać akcję ${cialo && cialo.akcja}${cialo && cialo.cel && cialo.cel.jednostka ? " na jednostce " + cialo.cel.jednostka : ""} na serwerze ${cialo && cialo.serwer}?`,
     skutek: "Skutek próbny.",
-    ostrzezenia: zatrzymanie
+    ostrzezenia: krytycznyKontener ? ["Obiekt krytyczny dla serwera. " + skutekKrytyczny] : zatrzymanie
       ? ["Usługa zostanie zatrzymana.", "Razem z nią zostaną zatrzymane usługi, które jej wymagają: danaco-worker-probny.service."]
       : ["Czynność zostanie wykonana na serwerze próbnym."],
     ryzyko: restartSerwera ? "wysokie" : "srednie",
@@ -688,7 +689,7 @@ function przygotowanie(cialo) {
       : [{ etykieta: "Stan", wartosc: "dziala" }],
     potwierdzenie_dodatkowe: cialo && cialo.akcja === "dodaj-regule-zapory" ? { wpisz: String(cialo.cel.port), tekst: "Aby potwierdzić otwarcie portu w zaporze, wpisz numer portu: " + cialo.cel.port }
       : cialo && cialo.akcja === "usun-regule-zapory" ? { wpisz: "usuń regułę", tekst: "Aby potwierdzić usunięcie reguły zapory, wpisz słowa: usuń regułę" }
-      : cialo && (cialo.akcja === "zatrzymaj-kontener" || cialo.akcja === "usun-kontener" || (cialo.akcja === "restartuj-kontener" && cialo.cel.kontener === "nexus-api-1")) ? { wpisz: cialo.cel.kontener, tekst: "Aby potwierdzić operację na kontenerze, wpisz jego nazwę: " + cialo.cel.kontener }
+      : cialo && (cialo.akcja === "zatrzymaj-kontener" || cialo.akcja === "usun-kontener") ? { wpisz: cialo.cel.kontener, tekst: "Aby potwierdzić operację na kontenerze, wpisz jego nazwę: " + cialo.cel.kontener }
       : cialo && cialo.akcja === "zablokuj-adres-w-zaporze" ? { wpisz: cialo.cel.adres, tekst: "Aby potwierdzić blokadę, wpisz adres: " + cialo.cel.adres }
       : cialo && cialo.akcja === "zdejmij-blokade-fail2ban" ? { wpisz: cialo.cel.adres, tekst: "Aby potwierdzić zdjęcie blokady, wpisz adres: " + cialo.cel.adres }
       : cialo && ["usun-konto", "ustaw-haslo-konta", "dodaj-klucz-ssh"].includes(cialo.akcja) ? { wpisz: cialo.cel.konto, tekst: "Aby potwierdzić, wpisz nazwę konta: " + cialo.cel.konto }
@@ -791,20 +792,20 @@ const AKCJE_BEZPIECZENSTWA = ["zablokuj-adres-w-zaporze", "zdejmij-blokade-fail2
 function kontaProbne() {
   const konto = (nazwa, uid, pola) => Object.assign({
     nazwa, uid, grupa_glowna: nazwa, grupy: [], powloka: "/bin/bash", dom: "/home/" + nazwa, powloka_logowania: true, zablokowane: false, haslo: "ustawione",
-    ostatnie_logowanie: null, ostatnie_logowanie_zrodlo: null, klucze: 0, klucze_w_obszarze_dostep: false, powod_ochrony: null, powod_nieusuwalnosci: null,
+    ostatnie_logowanie: null, ostatnie_logowanie_zrodlo: null, klucze: 0, klucze_w_obszarze_dostep: false, krytyczne: null, krytyczne_usuniecie: null,
   }, pola);
   const wszystkie = [
-      konto("root", 0, { grupa_glowna: "root", powod_nieusuwalnosci: "Konto root jest kontem właściciela albo usługi Danaco, więc jest chronione i nie da się go usunąć.", powod_ochrony: "Konto właściciela serwera (root, admin, agent) jest chronione.", klucze: 1, klucze_w_obszarze_dostep: true, haslo: "brak" }),
-      konto("admin", 1001, { grupy: ["docker", "sudo", "programy-zapis"], powod_nieusuwalnosci: "Konto admin jest kontem właściciela albo usługi Danaco, więc jest chronione i nie da się go usunąć.", powod_ochrony: "Konto właściciela serwera (root, admin, agent) jest chronione.", klucze: 9, klucze_w_obszarze_dostep: true, ostatnie_logowanie: iso0(30), ostatnie_logowanie_zrodlo: "192.0.2.50" }),
+      konto("root", 0, { grupa_glowna: "root", krytyczne_usuniecie: "Konto root jest kontem właściciela albo usługi Danaco: jego usunięcie może odciąć Cię od serwera i zatrzymać usługi, które na nim działają.", krytyczne: "To konto właściciela serwera (root, admin, agent): zmiana jego dostępu może odciąć Cię od serwera i od programów, które z niego korzystają.", klucze: 1, klucze_w_obszarze_dostep: true, haslo: "brak" }),
+      konto("admin", 1001, { grupy: ["docker", "sudo", "programy-zapis"], krytyczne_usuniecie: "Konto admin jest kontem właściciela albo usługi Danaco: jego usunięcie może odciąć Cię od serwera i zatrzymać usługi, które na nim działają.", krytyczne: "To konto właściciela serwera (root, admin, agent): zmiana jego dostępu może odciąć Cię od serwera i od programów, które z niego korzystają.", klucze: 9, klucze_w_obszarze_dostep: true, ostatnie_logowanie: iso0(30), ostatnie_logowanie_zrodlo: "192.0.2.50" }),
       konto("anna-kowalska", 1005, { grupy: ["docker", "druzyna"], klucze: 2, ostatnie_logowanie: iso0(60 * 30), ostatnie_logowanie_zrodlo: "198.51.100.7" }),
       konto("jan", 1006, { powloka: "/usr/sbin/nologin", powloka_logowania: false, zablokowane: true, haslo: "brak" }),
-      konto("danaco-nexus-2-languagetool", 64283, { powloka: "/usr/sbin/nologin", powloka_logowania: false, powod_ochrony: "Konto usługi Danaco jest chronione.", powod_nieusuwalnosci: "Konto danaco-nexus-2-languagetool jest kontem właściciela albo usługi Danaco, więc jest chronione i nie da się go usunąć." }),
+      konto("danaco-nexus-2-languagetool", 64283, { powloka: "/usr/sbin/nologin", powloka_logowania: false, krytyczne: "To konto usługi Danaco: usługi działające na tym koncie mogą przestać działać albo stracić dostęp do swoich plików.", krytyczne_usuniecie: "To konto usługi Danaco: usługi działające na tym koncie mogą przestać działać albo stracić dostęp do swoich plików." }),
     ];
   return {
     konta: wszystkie.filter((k) => !bezpieczenstwo.usuniete.includes(k.nazwa)),
     grupy: [
       { nazwa: "docker", gid: 116, czlonkowie: ["admin", "anna-kowalska"], wrazliwa: true }, { nazwa: "druzyna", gid: 1100, czlonkowie: ["anna-kowalska"], wrazliwa: false },
-      { nazwa: "sudo", gid: 27, czlonkowie: ["admin"], wrazliwa: true, zablokowana: true, powod_blokady: "Grupa sudo daje uprawnienia administratora (wpis w sudoers), więc jej członków zmienia się tylko ręcznie na serwerze." }, { nazwa: "programy-zapis", gid: 978, czlonkowie: ["admin"], wrazliwa: false },
+      { nazwa: "sudo", gid: 27, czlonkowie: ["admin"], wrazliwa: true, uwaga: "Grupa sudo daje uprawnienia administratora (wpis w sudoers): każdy jej członek może wykonywać polecenia jako root." }, { nazwa: "programy-zapis", gid: 978, czlonkowie: ["admin"], wrazliwa: false },
     ],
     powloki: ["/bin/bash", "/bin/sh", "/usr/sbin/nologin"], pobrano: iso0(0),
   };
@@ -812,7 +813,7 @@ function kontaProbne() {
 function zaporaProbna() {
   const regula = (numery, cel, zrodlo, komentarz, pola) => Object.assign({
     id: `${cel} | ALLOW IN | ${zrodlo} | ${komentarz || ""}`, numery, cel, dzialanie: "ALLOW", kierunek: "IN", zrodlo, komentarz: komentarz || null,
-    port: (cel.match(/^(\d+)/) || [])[1] || null, protokol: (cel.match(/\/(tcp|udp)/) || [])[1] || null, interfejs: (cel.match(/ on (\S+)/) || [])[1] || null, ipv4: true, ipv6: true, powod_ochrony: null,
+    port: (cel.match(/^(\d+)/) || [])[1] || null, protokol: (cel.match(/\/(tcp|udp)/) || [])[1] || null, interfejs: (cel.match(/ on (\S+)/) || [])[1] || null, ipv4: true, ipv6: true, krytyczna: null,
     cel_opis: cel.replace(/\s+on\s+(\S+)/, " na łączu $1"), zrodlo_opis: zrodlo === "Anywhere" ? "każdy adres" : zrodlo,
   }, pola);
   const blokady = bezpieczenstwo.blokady.map((b, i) => regula([20 + i], "Anywhere", b.adres, b.komentarz, {
@@ -837,10 +838,10 @@ function zaporaProbna() {
     aktywna: scenariusz.zapora !== "wylaczona", domyslne: { incoming: "deny", outgoing: "allow", routed: "deny", logowanie: "on (low)" },
     reguly: scenariusz.zapora === "wylaczona" ? [] : [
       ...blokady,
-      regula([1, 8], "22/tcp", "Anywhere", null, { powod_ochrony: "Reguła obejmuje port SSH, więc jest chroniona: bez niej nie dałoby się połączyć z serwerem." }),
+      regula([1, 8], "22/tcp", "Anywhere", null, { krytyczna: "Reguła obejmuje port SSH: po jej usunięciu nie połączysz się z serwerem przez SSH." }),
       regula([2, 9], "80/tcp", "Anywhere", "Caddy HTTP"), regula([3, 10], "443/tcp", "Anywhere", "Caddy HTTPS"),
-      regula([4], "51820/udp", "Anywhere", "WireGuard siec prywatna", { ipv6: false, powod_ochrony: "Reguła dotyczy WireGuard albo sieci prywatnej serwerów, więc jest chroniona: bez niej serwery straciłyby ze sobą łączność." }),
-      regula([5, 11], "9180/tcp on danaco-vrack", "Anywhere", "danaco-diagnostic", { powod_ochrony: "Reguła obejmuje port diagnostyki, więc jest chroniona: bez niej strona nie byłaby dostępna w sieci prywatnej." }),
+      regula([4], "51820/udp", "Anywhere", "WireGuard siec prywatna", { ipv6: false, krytyczna: "Reguła dotyczy WireGuard albo sieci prywatnej serwerów: po jej usunięciu serwery stracą ze sobą łączność." }),
+      regula([5, 11], "9180/tcp on danaco-vrack", "Anywhere", "danaco-diagnostic", { krytyczna: "Reguła obejmuje port diagnostyki: po jej usunięciu strona przestanie być dostępna w sieci prywatnej." }),
       regula([6], "25/tcp", "198.51.100.0/24", "poczta z biura", { ipv6: false }),
     ],
     pobrano: iso0(0),
@@ -929,17 +930,17 @@ function procesyListyProbne() {
   const GIB0 = 1024 ** 3;
   const wiersz = (pid, nazwa, uzytkownik, polecenie, pola) => Object.assign({
     pid, start: String(90000 + pid), uzytkownik, nazwa, polecenie, stan: "S", od: iso0(180), wiek_s: 10800, cpu_proc: null, pamiec_b: (2000 - pid % 1000) * 1024 * 1024, swap_b: 0, grupa: "session-4.scope (" + uzytkownik + ")",
-    powod: null, skutek: "Niezapisane dane tego procesu przepadną.", akcje: ["zakoncz-proces"], krytyczny: false, blokada: null, ryzyko: "srednie", blokada_rodzaj: null, rola: "zwykly",
+    powod: null, skutek: "Niezapisane dane tego procesu przepadną.", akcje: ["zakoncz-proces"], krytyczny: false, krytyczny_rodzaj: null, niemozliwe: null, niemozliwe_rodzaj: null, ryzyko: "srednie", rola: "zwykly",
     ppid: 1, rodzic_nazwa: "systemd", watki: 2, potomne: 0, cpu_10min_proc: null, katalog_roboczy: "/srv/dane/" + nazwa.replace(/\W+/g, "-"), jadro: false,
   }, pola);
   const lista = [
-    wiersz(4001, "nginx", "root", "nginx: master process /usr/sbin/nginx -g daemon on;", { grupa: "nginx.service", rola: "glowny-uslugi", ryzyko: "wysokie", akcje: [], krytyczny: true, blokada: "Proces należy do chronionej usługi nginx.service (dostęp do serwera, system albo kontenery). Jej zakończenie mogłoby odciąć dostęp do serwera.", blokada_rodzaj: "usluga-chroniona", katalog_roboczy: "/" }),
+    wiersz(4001, "nginx", "root", "nginx: master process /usr/sbin/nginx -g daemon on;", { grupa: "nginx.service", rola: "glowny-uslugi", ryzyko: "wysokie", akcje: ["zakoncz-proces"], krytyczny: true, krytyczny_rodzaj: "usluga-krytyczna", skutek: "Zakończenie głównego procesu usługi nginx.service zatrzyma obsługę stron, dopóki usługa nie zostanie uruchomiona ponownie.", katalog_roboczy: "/" }),
     wiersz(4002, "node serwer.js", "aplikacja", "/usr/bin/node serwer.js --port 3000 --token •••", { pamiec_b: 3 * GIB0, katalog_roboczy: "/srv/dane/aplikacja" }),
     wiersz(4003, "psql", "postgres", "psql -h baza.example -U uzytkownik -W •••", { grupa: "postgresql.service" }),
     wiersz(4004, "python3 skrypt.py", "admin", "/usr/bin/python3 /srv/dane/skrypt.py --klucz ••• " + "--dlugi-parametr-".repeat(14) + "koniec", { polecenie_pelne: "/usr/bin/python3 /srv/dane/skrypt.py --klucz ••• " + "--dlugi-parametr-".repeat(14) + "koniec --jeszcze-dluzej", pamiec_b: 900 * 1024 * 1024 }),
     ...Array.from({ length: 50 }, (_, i) => wiersz(5000 + i, "pomocnik-" + (i + 1), i % 2 ? "admin" : "agent", "/usr/local/bin/pomocnik-" + (i + 1) + " --tryb szybki", { pamiec_b: (400 - i) * 1024 * 1024 })),
   ].filter((p) => !zakonczoneProcesy.has(p.pid));
-  const jadro = [wiersz(2, "kthreadd", "root", "[kthreadd]", { grupa: "wątki jądra", akcje: [], krytyczny: true, blokada: "To wątek jądra systemu, a nie zwykły program — nie da się go zakończyć.", blokada_rodzaj: "watek-jadra", ryzyko: "wysokie", pamiec_b: 0, katalog_roboczy: "/", jadro: true })];
+  const jadro = [wiersz(2, "kthreadd", "root", "[kthreadd]", { grupa: "wątki jądra", akcje: [], krytyczny: false, niemozliwe: "To wątek jądra systemu, a nie zwykły program — nie da się go zakończyć.", niemozliwe_rodzaj: "watek-jadra", ryzyko: "wysokie", pamiec_b: 0, katalog_roboczy: "/", jadro: true })];
   return { lista: lista.sort((a, b) => b.pamiec_b - a.pamiec_b), jadro };
 }
 function listaProcesowProbna(cialo) {

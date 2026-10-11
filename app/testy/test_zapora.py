@@ -139,11 +139,11 @@ class TestOdczytuZapory(PodstawaZapory):
     def odczyt(self) -> dict[str, Any]:
         return z.odczytaj(Kontekst(self.u, korzen=self.korzen, wykonawca=self.wykonawca))
 
-    def test_lista_domyslne_i_ochrona(self) -> None:
+    def test_lista_domyslne_i_krytyczne_reguly(self) -> None:
         dane = self.odczyt()
         self.assertTrue(dane["aktywna"])
         self.assertEqual(dane["domyslne"], {"incoming": "deny", "outgoing": "allow", "routed": "deny", "logowanie": "on (low)"})
-        ochrona = {r["cel"]: r["powod_ochrony"] for r in dane["reguly"]}
+        ochrona = {r["cel"]: r["krytyczna"] for r in dane["reguly"]}
         self.assertIn("SSH", ochrona["22/tcp"])
         self.assertIn("WireGuard", ochrona["51820/udp"])
         self.assertIn("diagnostyki", ochrona["9180/tcp on danaco-vrack"])
@@ -152,9 +152,9 @@ class TestOdczytuZapory(PodstawaZapory):
 
     def ochrona(self, *reguly: tuple[str, str, str]) -> dict[str, str | None]:
         self.reguly = list(reguly)
-        return {r["cel"]: r["powod_ochrony"] for r in self.odczyt()["reguly"]}
+        return {r["cel"]: r["krytyczna"] for r in self.odczyt()["reguly"]}
 
-    def test_komentarz_nie_decyduje_o_ochronie(self) -> None:
+    def test_komentarz_nie_decyduje_o_krytycznosci(self) -> None:
         ochrona = self.ochrona(("8081/tcp", "Anywhere", "ssh"), ("8082/tcp", "Anywhere", "danaco-diagnostic"), ("8083/tcp", "Anywhere", "WireGuard"), ("22/tcp", "Anywhere", "inny opis"))
         self.assertEqual([ochrona[c] is None for c in ("8081/tcp", "8082/tcp", "8083/tcp")], [True, True, True])
         self.assertIn("SSH", ochrona["22/tcp"])
@@ -183,10 +183,10 @@ class TestOdczytuZapory(PodstawaZapory):
         self.assertIsNone(ochrona["23:30/tcp"])
         self.assertIsNone(ochrona["80,443/tcp"])
 
-    def test_diagnostyka_chroniona_na_dowolnym_lączu(self) -> None:
+    def test_diagnostyka_krytyczna_na_dowolnym_lączu(self) -> None:
         self.assertIn("diagnostyki", self.ochrona(("9180/tcp", "Anywhere", ""))["9180/tcp"])
 
-    def test_reguly_bez_portu_sa_chronione(self) -> None:
+    def test_reguly_bez_portu_sa_krytyczne(self) -> None:
         reguly = [r for r in z.rozbierz_status("""Status: active
 
 [ 1] Anywhere on danaco-vrack   ALLOW IN    Anywhere
@@ -195,7 +195,7 @@ class TestOdczytuZapory(PodstawaZapory):
 [ 4] Anywhere (v6)              ALLOW IN    2001:db8::/32
 [ 5] 8080/tcp                   ALLOW IN    Anywhere
 """)["reguly"]]
-        wyniki = [z.powod_ochrony(self.u, r, {22}) for r in reguly]
+        wyniki = [z.skutek_krytycznej_reguly(self.u, r, {22}) for r in reguly]
         self.assertEqual([w is not None for w in wyniki], [True, True, True, True, False])
         self.assertTrue(all("bez wskazanego portu" in w for w in wyniki[:4] if w))
         self.assertEqual(reguly[0]["interfejs"], "danaco-vrack")
@@ -303,10 +303,16 @@ class TestUsunieciaReguly(PodstawaZapory):
         self.reguly.append(("8081/tcp on lo", "Anywhere", ""))
         self.assertIn("od każdego adresu", self.przygotuj(z.USUN, self.cel("8081/tcp on lo"))["opis"])
 
-    def test_reguly_chronione_nie_przechodza(self) -> None:
-        for do in ("22/tcp", "51820/udp", "9180/tcp on danaco-vrack"):
+    def test_reguly_krytyczne_maja_okno_z_opisem_skutku_zamiast_odmowy(self) -> None:
+        for do, fragment in (("22/tcp", "nie połączysz się z serwerem przez SSH"), ("51820/udp", "serwery stracą ze sobą łączność"), ("9180/tcp on danaco-vrack", "strona przestanie być dostępna")):
             with self.subTest(regula=do):
-                self.assertEqual(self.kod_bledu(self.przygotuj, z.USUN, self.cel(do)), "cel-niedozwolony")
+                opis = self.przygotuj(z.USUN, self.cel(do))
+                self.assertEqual(opis["ryzyko"], "wysokie")
+                self.assertIn(fragment, opis["krytyczne"])
+                self.assertTrue(opis["ostrzezenia"][0].startswith("Obiekt krytyczny dla serwera. "))
+
+    def test_zwykla_regula_nie_ma_pola_krytycznego(self) -> None:
+        self.assertIsNone(self.przygotuj(z.USUN, self.cel("25/tcp"))["krytyczne"])
 
     def test_lista_zmienila_sie(self) -> None:
         cel = self.cel("25/tcp")
@@ -315,11 +321,11 @@ class TestUsunieciaReguly(PodstawaZapory):
         self.reguly = [r for r in self.reguly if r[0] != "25/tcp"]
         self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="usuń regułę"), "cel-zmienil-sie")
 
-    def test_reguly_chronione_takze_przy_wykonaniu(self) -> None:
+    def test_regule_krytyczna_da_sie_usunac(self) -> None:
         cel = self.cel("22/tcp")
-        with self.assertRaises(BladAkcji) as kontekst:
-            z.wykonaj(Kontekst(self.u, korzen=self.korzen, wykonawca=self.wykonawca), self.u, z.USUN, cel)
-        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        wynik = z.wykonaj(Kontekst(self.u, korzen=self.korzen, wykonawca=self.wykonawca), self.u, z.USUN, cel)
+        self.assertIn("Reguła została usunięta", wynik["komunikat"])
+        self.assertNotIn("22/tcp", [r[0] for r in self.reguly])
 
 
 if __name__ == "__main__":

@@ -369,7 +369,7 @@ async function scenariuszOperacjiZbiorczych(przegladarka) {
   await strona.waitForFunction(() => /Przeniesiono do \/srv\/dane: 1 z 2/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   const tekst = await komunikatPlikow(strona);
   l = await licznik();
-  wynik("zbiorcze: katalog chroniony jest odrzucony przez usługę, reszta przeniesiona", /Nie udało się: caddy: Katalogu \/etc\/caddy nie można/.test(tekst) && l.operacjeNaWpisie.filter((o) => o.rodzaj === "przenies").length === 2
+  wynik("zbiorcze: katalog odrzucony błędem technicznym, reszta przeniesiona", /Nie udało się: caddy: Katalogu \/etc\/caddy nie udało się przenieść/.test(tekst) && l.operacjeNaWpisie.filter((o) => o.rodzaj === "przenies").length === 2
     && !/hosts/.test(await strona.locator(".tabela-plikow").innerText()), tekst);
 
   await przejdz(strona, "#/serwer/danaco-nexus/pliki/%2Fsrv%2Fdane");

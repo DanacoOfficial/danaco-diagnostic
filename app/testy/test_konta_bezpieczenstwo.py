@@ -112,33 +112,41 @@ class TestUsunieciaKonta(PodstawaUsuwania):
         self.assertIn("Nie miało katalogu domowego", wynik["komunikat"])
         self.assertEqual(self.przeniesione, [])
 
-    def test_konta_chronione_nie_przechodza(self) -> None:
-        for konto in ("root", "admin", "agent", "danaco-nexus", "diagnostic", "danaco-usluga", "lacznik", "daemon"):
-            with self.subTest(konto=konto):
-                self.assertEqual(self.kod_bledu(self.przygotuj, kb.USUN, {"konto": konto}), "cel-niedozwolony")
+    def test_konta_krytyczne_maja_okno_z_opisem_skutku_zamiast_odmowy(self) -> None:
+        oczekiwane = {
+            "root": "właściciela albo usługi Danaco", "admin": "właściciela albo usługi Danaco", "agent": "właściciela albo usługi Danaco",
+            "danaco-nexus": "właściciela albo usługi Danaco", "diagnostic": "właściciela albo usługi Danaco", "danaco-usluga": "konto usługi Danaco",
+            "lacznik": "serwery łączą się", "daemon": "poniżej 1000",
+        }
+        for konto, fragment in oczekiwane.items():
+            with self.subTest(konto=konto), mock.patch.object(kb, "_procesy_konta", return_value=0):
+                opis = self.przygotuj(kb.USUN, {"konto": konto})
+                self.assertEqual(opis["ryzyko"], "wysokie")
+                self.assertIn(fragment, opis["krytyczne"])
+                self.assertTrue(opis["ostrzezenia"][0].startswith("Obiekt krytyczny dla serwera. "))
         self.assertEqual(self.przeniesione, [])
         self.assertNotIn("userdel", [a[0] for a in self.wewnetrzne()])
 
-    def test_komunikat_odmowy_mowi_dlaczego(self) -> None:
-        with self.assertRaises(Exception) as kontekst:
-            self.przygotuj(kb.USUN, {"konto": "daemon"})
-        self.assertIn("poniżej 1000", kontekst.exception.komunikat)
-        with self.assertRaises(Exception) as kontekst:
-            self.przygotuj(kb.USUN, {"konto": "admin"})
-        self.assertIn("chronione", kontekst.exception.komunikat)
+    def test_zwykle_konto_nie_ma_pola_krytycznego_przy_usuwaniu(self) -> None:
+        self.assertIsNone(self.przygotuj(kb.USUN, {"konto": "jan"})["krytyczne"])
 
-    def test_konto_na_ktorym_dziala_usluga_jest_chronione(self) -> None:
+    def test_konto_krytyczne_da_sie_usunac_gdy_nie_ma_procesow(self) -> None:
+        wynik = self.wykonaj(self.przygotuj(kb.USUN, {"konto": "agent"})["token"], potwierdzenie="agent")
+        self.assertIn("zostało usunięte", wynik["komunikat"])
+        self.assertIn(["userdel", "agent"], self.wewnetrzne())
+
+    def test_konto_na_ktorym_dziala_usluga_ma_okno_z_opisem_skutku(self) -> None:
         with mock.patch.object(ks, "konto_uslugi", return_value="jan"):
-            with self.assertRaises(Exception) as kontekst:
-                self.przygotuj(kb.USUN, {"konto": "jan"})
-        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
-        self.assertIn("działa usługa diagnostyki", kontekst.exception.komunikat)
+            opis = self.przygotuj(kb.USUN, {"konto": "jan"})
+        self.assertEqual(opis["ryzyko"], "wysokie")
+        self.assertIn("działa usługa diagnostyki", opis["krytyczne"])
 
-    def test_ochrona_dziala_tez_przy_wykonaniu(self) -> None:
+    def test_usuniecie_konta_uslugi_diagnostyki_wykonuje_sie(self) -> None:
         token = self.przygotuj(kb.USUN, {"konto": "jan"})["token"]
         with mock.patch.object(ks, "konto_uslugi", return_value="jan"):
-            self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="jan"), "cel-niedozwolony")
-        self.assertIn("jan", self.konta())
+            wynik = self.wykonaj(token, potwierdzenie="jan")
+        self.assertIn("zostało usunięte", wynik["komunikat"])
+        self.assertNotIn("jan", self.konta())
 
     def test_nieistniejace_konto(self) -> None:
         self.assertEqual(self.kod_bledu(self.przygotuj, kb.USUN, {"konto": "nie_ma"}), "cel-zmienil-sie")
@@ -177,14 +185,15 @@ class TestUsunieciaKonta(PodstawaUsuwania):
             with self.subTest(konto=konto):
                 self.assertIn("nie ma katalogu domowego", " ".join(self.przygotuj(kb.USUN, {"konto": konto})["ostrzezenia"]))
 
-    def test_nobody_i_konta_powyzej_zakresu_uzytkownikow_sa_chronione(self) -> None:
+    def test_nobody_i_konta_powyzej_zakresu_uzytkownikow_maja_okno_z_opisem_skutku(self) -> None:
         zapisz(self.korzen, "etc/passwd", (self.korzen / "etc/passwd").read_text(encoding="utf-8") + "nobody:x:65534:65534::/nonexistent:/usr/sbin/nologin\nwysokie:x:65600:65600::/home/wysokie:/bin/bash\n")
         for konto in ("nobody", "wysokie"):
             with self.subTest(konto=konto):
-                self.assertEqual(self.kod_bledu(self.przygotuj, kb.USUN, {"konto": konto}), "cel-niedozwolony")
-                with self.assertRaises(BladAkcji) as kontekst:
-                    self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": kb.USTAW_HASLO, "cel": {"konto": konto}, "sekret": HASLO}, "10.0.0.1")
-                self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+                opis = self.przygotuj(kb.USUN, {"konto": konto})
+                self.assertIn("konto systemowe", opis["krytyczne"])
+                haslo = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": kb.USTAW_HASLO, "cel": {"konto": konto}, "sekret": HASLO}, "10.0.0.1")
+                self.assertEqual(haslo["ryzyko"], "wysokie")
+                self.assertIn("konto systemowe", haslo["krytyczne"])
         self.assertNotIn("userdel", [a[0] for a in self.wewnetrzne()])
 
     def test_katalog_domowy_wspolny_z_innym_kontem_nie_trafia_do_kosza(self) -> None:
@@ -288,13 +297,19 @@ class TestUstawieniaHasla(PodstawaUsuwania):
         self.assertEqual(kontekst.exception.kod, "zle-zadanie")
         self.assertNotIn(HASLO, json.dumps(self.dziennik.ostatnie_akcje(50), ensure_ascii=False))
 
-    def test_konta_chronione_nie_dostaja_hasla(self) -> None:
+    def test_konta_krytyczne_dostaja_haslo_po_oknie_z_opisem_skutku(self) -> None:
         for konto in ("root", "admin", "danaco-usluga", "lacznik", "daemon"):
             with self.subTest(konto=konto):
-                with self.assertRaises(Exception) as kontekst:
-                    self.przygotuj_haslo(konto=konto)
-                self.assertIn(kontekst.exception.kod, ("cel-niedozwolony", "cel-zmienil-sie"))
+                opis = self.przygotuj_haslo(konto=konto)
+                self.assertEqual(opis["ryzyko"], "wysokie")
+                self.assertTrue(opis["krytyczne"])
+                self.assertTrue(opis["ostrzezenia"][0].startswith("Obiekt krytyczny dla serwera. "))
         self.assertEqual(self.haslo_z_pliku, [])
+
+    def test_haslo_konta_krytycznego_ustawia_sie(self) -> None:
+        wynik = self.wykonaj(self.przygotuj_haslo(konto="admin")["token"], potwierdzenie="admin")
+        self.assertEqual(wynik["komunikat"], "Hasło konta admin zostało ustawione.")
+        self.assertEqual(self.haslo_z_pliku, [f"admin:{HASLO}\n"])
 
     def test_hasla_nie_ma_w_repr_tokenu_i_kontekstu(self) -> None:
         opis = self.przygotuj_haslo()

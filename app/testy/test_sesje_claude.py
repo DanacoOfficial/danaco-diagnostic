@@ -308,8 +308,8 @@ class TestRodzajuProcesuSesji(PrzypadekZKatalogiem):
         k.tabela_procesow = procesy.odczytaj_tabele(k, z_pamiecia=False)
         sesje.podlacz(k)
         wpis = sesje.zbierz(k)["claude"][0]
-        self.assertEqual((wpis["kategoria"], wpis["blokada_rodzaj"]), ("wlasciciel-aplikacja", "sesja-aktywna"))
-        self.assertEqual(wpis["akcje"], [sesje.AKCJA_ZAKONCZENIA])
+        self.assertEqual((wpis["kategoria"], wpis["w_uzyciu"], wpis["krytyczny_rodzaj"], wpis["niemozliwe"]), ("wlasciciel-aplikacja", True, "sesja-aktywna", None))
+        self.assertEqual(wpis["akcje"], ["zakoncz-proces", sesje.AKCJA_ZAKONCZENIA])
 
 
 SKRYPT_CLAUDE = "import time\ntime.sleep(120)\n"

@@ -176,8 +176,9 @@ class TestTabeli(PrzypadekZKatalogiem):
         _, druga = self.zbierz()
         self.assertEqual([p["pid"] for p in druga["procesy"]["wiszace"]], [800])
         wiszacy = druga["procesy"]["wiszace"][0]
-        self.assertEqual(wiszacy["akcje"], [])
-        self.assertIn("stan D", wiszacy["blokada"])
+        self.assertEqual(wiszacy["akcje"], ["zakoncz-proces"])
+        self.assertIsNone(wiszacy["niemozliwe"])
+        self.assertIn("stan D", wiszacy["skutek"])
         self.proc.dodaj(800, "rsync", stan="S", argv=["rsync"])
         self.zegar.przesun(10)
         _, trzecia = self.zbierz()
@@ -234,46 +235,93 @@ class TestOcenyZakonczenia(PrzypadekZKatalogiem):
         po_pid = {p.pid: p for p in tabela}
         return procesy.ocen_zakonczenie(k, po_pid[pid], po_pid)
 
-    def test_proces_pid_1_i_jadra_sa_chronione(self) -> None:
+    def test_watki_jadra_nie_dosiegnie_zaden_sygnal(self) -> None:
         self.proc.dodaj(2, "kthreadd", ppid=0, flagi=0x00200000, argv=[], cgroup="/", cwd=None)
         self.proc.dodaj(77, "kworker", ppid=2, flagi=0x00200000, argv=[], cgroup="/", cwd=None)
-        self.assertIn("systemd", self.ocen(1).blokada)
-        self.assertIn("jądra", self.ocen(77).blokada)
-        self.assertIn("jądra", self.ocen(2).blokada)
+        self.assertIn("jądra", self.ocen(77).niemozliwe)
+        self.assertIn("jądra", self.ocen(2).niemozliwe)
+        self.assertEqual(self.ocen(77).rodzaj_niemozliwosci, "watek-jadra")
+        self.assertFalse(self.ocen(77).dozwolone)
 
-    def test_wlasna_usluga_i_jej_potomkowie(self) -> None:
+    def test_pierwszy_proces_mozna_zakonczyc_ale_ma_opis_skutku(self) -> None:
+        ocena = self.ocen(1)
+        self.assertTrue(ocena.dozwolone)
+        self.assertIsNone(ocena.niemozliwe)
+        self.assertEqual((ocena.krytycznosc, ocena.ryzyko), ("pierwszy-proces", "wysokie"))
+        self.assertIn("systemd (PID 1)", ocena.skutek)
+        self.assertIn("ponowne uruchomienie serwera", ocena.skutek)
+
+    def test_wlasna_usluga_krytyczna_a_jej_potomkowie_zwykli(self) -> None:
         self.proc.dodaj(500, "python3", ppid=1, argv=["python3", "-m", "danaco_diagnostic"], cgroup="/system.slice/danaco-diagnostic.service")
         self.proc.dodaj(501, "ssh", ppid=500, argv=["ssh", "host"], cgroup="/system.slice/danaco-diagnostic.service")
         self.proc.dodaj(502, "inny", ppid=1, argv=["inny"])
         with mock.patch("danaco_diagnostic.procesy.os.getpid", return_value=500):
-            self.assertIn("diagnostyki", self.ocen(500).blokada)
-            self.assertIn("diagnostyki", self.ocen(501).blokada)
-            self.assertIsNone(self.ocen(502).blokada)
+            wlasna = self.ocen(500)
+            self.assertTrue(wlasna.dozwolone)
+            self.assertEqual((wlasna.krytycznosc, wlasna.ryzyko), ("diagnostyka", "wysokie"))
+            self.assertIn("strona diagnostyki", wlasna.skutek.lower())
+            for pid in (501, 502):
+                ocena = self.ocen(pid)
+                self.assertTrue(ocena.dozwolone)
+                self.assertIsNone(ocena.krytycznosc)
 
-    def test_usluga_diagnostyki_chroniona_takze_poza_jej_procesem(self) -> None:
+    def test_usluga_diagnostyki_krytyczna_takze_poza_jej_procesem(self) -> None:
         self.proc.dodaj(600, "python3", ppid=1, argv=["python3", "-m", "danaco_diagnostic", "usluga"], cgroup="/system.slice/danaco-diagnostic.service")
         self.proc.dodaj(601, "python3", ppid=1, argv=["python3", "-m", "danaco_diagnostic", "usluga"], cgroup="/system.slice/danaco-diagnostic-proba.service")
         with mock.patch("danaco_diagnostic.procesy.os.getpid", return_value=99999):
-            self.assertIn("diagnostyki", self.ocen(600).blokada)
-            self.assertIsNone(self.ocen(601).blokada)
+            self.assertEqual(self.ocen(600).krytycznosc, "diagnostyka")
+            self.assertIsNone(self.ocen(601).krytycznosc)
+            self.assertTrue(self.ocen(601).dozwolone)
 
-    def test_menedzer_uzytkownika_chroniony_a_jego_aplikacje_nie(self) -> None:
+    def test_aplikacje_menedzera_uzytkownika_sa_zwykle(self) -> None:
         uzytkownika = "/user.slice/user-1000.slice/user@1000.service"
         self.proc.dodaj(610, "systemd", ppid=1, argv=["/usr/lib/systemd/systemd", "--user"], cgroup=f"{uzytkownika}/init.scope")
         self.proc.dodaj(611, "chrome", ppid=610, argv=["/opt/chrome/chrome", "--headless"], cgroup=f"{uzytkownika}/app.slice/app-chrome-1.scope")
-        self.assertIn("chronionej usługi user@1000.service", self.ocen(610).blokada)
+        self.assertTrue(self.ocen(610).dozwolone)
         aplikacja = self.ocen(611)
-        self.assertIsNone(aplikacja.blokada)
+        self.assertTrue(aplikacja.dozwolone)
+        self.assertIsNone(aplikacja.krytycznosc)
         self.assertIsNone(aplikacja.skutek)
 
-    def test_chroniona_usluga(self) -> None:
+    def test_glowne_procesy_krytycznych_uslug_maja_opis_skutku_i_da_sie_je_zakonczyc(self) -> None:
         self.proc.dodaj(510, "sshd", ppid=1, argv=["sshd"], cgroup="/system.slice/ssh.service")
         self.proc.dodaj(511, "dockerd", ppid=1, argv=["dockerd"], cgroup="/system.slice/docker.service")
         self.proc.dodaj(512, "shim", ppid=1, argv=["shim"], cgroup="/system.slice/containerd.service")
         self.proc.dodaj(513, "journald", ppid=1, argv=["journald"], cgroup="/system.slice/systemd-journald.service")
-        for pid in (510, 511, 512, 513):
+        self.proc.dodaj(514, "caddy", ppid=1, argv=["caddy", "run"], cgroup="/system.slice/caddy.service")
+        self.proc.dodaj(515, "postgres", ppid=1, argv=["postgres"], cgroup="/system.slice/postgresql.service")
+        oczekiwane = {510: "połączenia SSH", 511: "kontenery", 512: "kontenery", 513: "dzienników systemowych", 514: "wszystkie strony", 515: "bazę danych"}
+        for pid, fragment in oczekiwane.items():
             with self.subTest(pid=pid):
-                self.assertIn("chronionej usługi", self.ocen(pid).blokada)
+                ocena = self.ocen(pid)
+                self.assertTrue(ocena.dozwolone)
+                self.assertIsNone(ocena.niemozliwe)
+                self.assertEqual((ocena.krytycznosc, ocena.ryzyko), ("ssh" if pid == 510 else "usluga-krytyczna", "wysokie"))
+                self.assertIn(fragment, ocena.skutek)
+
+    def test_procesy_usluki_srodowisk_nie_sa_zablokowane(self) -> None:
+        """Procesy blendera, sd-cpp i lektora z usługi danaco-srodowiska.service (zrzut właściciela z 11.10.2026) kończą się zwykłym przyciskiem."""
+        srodowiska = "/system.slice/danaco-srodowiska.service"
+        self.proc.dodaj(516, "danaco-srodowiska", ppid=1, argv=["/usr/bin/python3", "srodowiska.py"], cgroup=srodowiska)
+        self.proc.dodaj(517, "blender", ppid=516, argv=["blender", "-b"], cgroup=srodowiska)
+        self.proc.dodaj(518, "lektor_voxcpm.py", ppid=516, argv=["python3", "lektor_voxcpm.py"], cgroup=srodowiska)
+        for pid in (517, 518):
+            with self.subTest(pid=pid):
+                ocena = self.ocen(pid)
+                self.assertTrue(ocena.dozwolone)
+                self.assertIsNone(ocena.krytycznosc)
+                self.assertEqual(ocena.ryzyko, "srednie")
+        glowny = self.ocen(516)
+        self.assertEqual(glowny.krytycznosc, "usluga-krytyczna")
+        self.assertIn("maszyn wirtualnych", glowny.skutek)
+
+    def test_polaczenie_ssh_i_nasluch_sshd_maja_rozne_skutki(self) -> None:
+        self.proc.dodaj(520, "sshd", ppid=1, argv=["sshd: /usr/sbin/sshd -D [listener]"], cgroup="/system.slice/ssh.service")
+        self.proc.dodaj(521, "sshd", ppid=520, argv=["sshd: admin@pts/0"], cgroup="/user.slice/user-1000.slice/session-5.scope")
+        nasluch, polaczenie = self.ocen(520), self.ocen(521)
+        self.assertIn("nowe połączenia", nasluch.skutek)
+        self.assertIn("połączenie SSH, które on obsługuje", polaczenie.skutek)
+        self.assertTrue(polaczenie.dozwolone)
 
     def test_glowny_proces_uslugi_i_kontenera(self) -> None:
         self.proc.dodaj(520, "api", ppid=1, argv=["api"], cgroup=USLUGA)
@@ -281,7 +329,7 @@ class TestOcenyZakonczenia(PrzypadekZKatalogiem):
         self.proc.dodaj(522, "minio", ppid=1, argv=["minio"], cgroup=KONTENER, ns_pid=1)
         self.proc.dodaj(523, "sh", ppid=522, argv=["sh"], cgroup=KONTENER, ns_pid=7)
         glowny = self.ocen(520)
-        self.assertIsNone(glowny.blokada)
+        self.assertIsNone(glowny.niemozliwe)
         self.assertEqual(glowny.ryzyko, "wysokie")
         self.assertIn("główny proces usługi danaco-x.service", glowny.skutek)
         self.assertEqual(self.ocen(521).ryzyko, "srednie")
@@ -293,21 +341,24 @@ class TestOcenyZakonczenia(PrzypadekZKatalogiem):
     def test_zwykly_proces_sesji(self) -> None:
         self.proc.dodaj(530, "sleep", ppid=1, argv=["sleep", "99"])
         ocena = self.ocen(530)
-        self.assertIsNone(ocena.blokada)
+        self.assertIsNone(ocena.niemozliwe)
         self.assertEqual(ocena.ryzyko, "srednie")
         self.assertTrue(ocena.dozwolone)
 
     def test_zombie_nie_da_sie_zabic(self) -> None:
         self.proc.dodaj(540, "x", stan="Z", cwd=None)
         ocena = self.ocen(540)
-        self.assertIn("zombie", ocena.blokada)
+        self.assertIn("zombie", ocena.niemozliwe)
         self.assertEqual(procesy.zakoncz_dozwolone(ocena, procesy.Proces(540, 1, "1", "Z", 0, "r", "x", [], False, "", None, 1, 0, 0.0, None)), [])
 
     def test_sesja_claude_aktywna_i_nieaktywna(self) -> None:
         self.proc.dodaj(550, "2.1.286", ppid=1, argv=["/home/a/.claude/remote/ccd-cli/2.1.286"])
-        self.assertIn("sesja Claude Code", self.ocen(550, aktywna=True).blokada)
+        aktywna = self.ocen(550, aktywna=True)
+        self.assertTrue(aktywna.dozwolone)
+        self.assertEqual((aktywna.krytycznosc, aktywna.ryzyko), ("sesja-aktywna", "wysokie"))
+        self.assertIn("sesja Claude Code", aktywna.skutek)
         nieaktywna = self.ocen(550, aktywna=False)
-        self.assertIsNone(nieaktywna.blokada)
+        self.assertIsNone(nieaktywna.niemozliwe)
         self.assertEqual(nieaktywna.ryzyko, "srednie")
 
 
@@ -347,7 +398,7 @@ class TestPolSzczegolowProcesu(PrzypadekZKatalogiem):
         self.assertGreater(len(dlugi), 300)
         self.assertEqual(p["katalog_roboczy"], dlugi)
 
-    def test_rola_i_rodzaj_blokady(self) -> None:
+    def test_rola_i_rodzaj_krytycznosci(self) -> None:
         self.proc.dodaj(720, "api", ppid=1, argv=["api"], cgroup=USLUGA, pss_kb=300)
         self.proc.dodaj(721, "worker", ppid=720, argv=["worker"], cgroup=USLUGA, pss_kb=200)
         self.proc.dodaj(722, "minio", ppid=1, argv=["minio"], cgroup=KONTENER, ns_pid=1, pss_kb=100)
@@ -361,9 +412,10 @@ class TestPolSzczegolowProcesu(PrzypadekZKatalogiem):
             {pid: po_pid[pid]["rola"] for pid in (720, 721, 722, 723, 724, 725)},
             {720: "glowny-uslugi", 721: "czesc-uslugi", 722: "glowny-kontenera", 723: "w-kontenerze", 724: "zbedny", 725: "zwykly"},
         )
-        self.assertEqual(po_pid[726]["blokada_rodzaj"], "usluga-chroniona")
-        self.assertIsNone(po_pid[725]["blokada_rodzaj"])
-        self.assertEqual(po_pid[1]["blokada_rodzaj"], "pierwszy-proces")
+        self.assertEqual(po_pid[726]["krytyczny_rodzaj"], "ssh")
+        self.assertIsNone(po_pid[725]["krytyczny_rodzaj"])
+        self.assertEqual(po_pid[1]["krytyczny_rodzaj"], "pierwszy-proces")
+        self.assertTrue(po_pid[1]["krytyczny"] and po_pid[1]["akcje"] == ["zakoncz-proces"] and po_pid[1]["niemozliwe"] is None)
 
     def test_procesy_grupy_do_pieciu_najwiekszych(self) -> None:
         for i in range(7):

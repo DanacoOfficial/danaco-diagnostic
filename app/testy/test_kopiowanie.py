@@ -130,20 +130,22 @@ class TestPrzenoszenia(PodstawaKopiowania):
         self.assertTrue((self.zrodlo / "plik.txt").exists())
         self.assertEqual(os.listdir(self.kosz), [])
 
-    def test_wpisy_chronione_nie_sa_przenoszone(self) -> None:
-        chroniony = self.k + "/zrodlo/katalog"
-        with mock.patch.object(e, "CHRONIONE", frozenset({chroniony})):
-            self.assertEqual(self.kod(self.przenies, chroniony, self.k + "/cel"), "sciezka-chroniona")
-        wyjscie_przez_kropki = self.k + "/zrodlo/plik.txt" + "/.." * 20 + "/usr"
-        self.assertEqual(self.kod(self.przenies, wyjscie_przez_kropki, self.k + "/cel"), "sciezka-chroniona")
-        self.assertEqual(self.kod(self.przenies, "/", self.k + "/cel"), "sciezka-chroniona")
-        self.assertTrue((self.zrodlo / "katalog").exists())
+    def test_wpis_krytyczny_da_sie_przeniesc(self) -> None:
+        krytyczny = self.k + "/zrodlo/katalog"
+        with mock.patch.object(e, "KATALOGI_KRYTYCZNE", frozenset({krytyczny})):
+            self.assertTrue(e.sciezka_krytyczna(krytyczny))
+            wynik = self.przenies(krytyczny, self.k + "/cel")
+        self.assertEqual((wynik["status"], wynik["cel"]), ("przeniesiono", self.k + "/cel/katalog"))
+        self.assertTrue((self.cel / "katalog" / "glebiej" / "a.txt").exists())
+        self.assertFalse((self.zrodlo / "katalog").exists())
 
-    def test_zamiana_nie_usunie_wpisu_chronionego(self) -> None:
+    def test_zamiana_wpisu_krytycznego_wysyla_go_do_kosza(self) -> None:
         (self.cel / "plik.txt").write_text("stary")
-        with mock.patch.object(e, "CHRONIONE", frozenset({self.k + "/cel/plik.txt"})):
-            self.assertEqual(self.kod(self.przenies, self.k + "/zrodlo/plik.txt", self.k + "/cel", konflikt="zamien"), "sciezka-chroniona")
-        self.assertEqual((self.cel / "plik.txt").read_text(), "stary")
+        with mock.patch.object(e, "KATALOGI_KRYTYCZNE", frozenset({self.k + "/cel/plik.txt"})):
+            wynik = self.przenies(self.k + "/zrodlo/plik.txt", self.k + "/cel", konflikt="zamien")
+        self.assertTrue(wynik["zastapiono"])
+        self.assertEqual((self.cel / "plik.txt").read_text(encoding="utf-8"), "treść\n")
+        self.assertEqual((self.kosz / "plik.txt").read_text(), "stary")
 
     def test_kosz_jest_tylko_do_odczytu_w_obie_strony(self) -> None:
         (self.kosz / "wpis").write_text("w koszu")

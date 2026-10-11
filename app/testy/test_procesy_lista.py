@@ -41,10 +41,10 @@ class TestWyboruProcesow(PodstawaListy):
         self.assertEqual([p["pid"] for p in wynik["procesy"]], [300, 200, 100, 1])
         self.assertEqual((wynik["razem"], wynik["pasuje"], wynik["pokazano"], wynik["ucieto"], wynik["jadro"]), (4, 4, 4, False, False))
 
-    def test_watki_jadra_na_zadanie_z_blokada_zakonczenia(self) -> None:
+    def test_watki_jadra_na_zadanie_bez_mozliwosci_zakonczenia(self) -> None:
         wynik = self.odczyt(jadro=True)
         watek = next(p for p in wynik["procesy"] if p["pid"] == 2)
-        self.assertEqual((wynik["razem"], watek["jadro"], watek["akcje"], watek["blokada_rodzaj"]), (5, True, [], "watek-jadra"))
+        self.assertEqual((wynik["razem"], watek["jadro"], watek["akcje"], watek["niemozliwe_rodzaj"]), (5, True, [], "watek-jadra"))
 
     def test_szukanie_po_nazwie_koncie_poleceniu_i_numerze(self) -> None:
         przypadki = [
@@ -69,8 +69,8 @@ class TestWyboruProcesow(PodstawaListy):
 
     def test_wiersz_ma_ocene_zakonczenia_jak_proces_w_stanie(self) -> None:
         wiersze = {p["pid"]: p for p in self.odczyt()["procesy"]}
-        self.assertEqual((wiersze[300]["akcje"], wiersze[300]["blokada"], wiersze[300]["katalog_roboczy"]), (["zakoncz-proces"], None, "/home/x/aplikacja"))
-        self.assertEqual((wiersze[1]["akcje"], wiersze[1]["blokada_rodzaj"]), ([], "pierwszy-proces"))
+        self.assertEqual((wiersze[300]["akcje"], wiersze[300]["niemozliwe"], wiersze[300]["katalog_roboczy"]), (["zakoncz-proces"], None, "/home/x/aplikacja"))
+        self.assertEqual((wiersze[1]["akcje"], wiersze[1]["krytyczny_rodzaj"], wiersze[1]["krytyczny"]), (["zakoncz-proces"], "pierwszy-proces", True))
         self.assertEqual((wiersze[100]["grupa"], wiersze[100]["uzytkownik"]), ("nginx.service", "root"))
         self.assertEqual(wiersze[300]["pamiec_b"], 20000 * 1024)
 

@@ -484,7 +484,7 @@ class TestPrzywracania(PodstawaPunktow):
         self.assertIsNone(plan["cel"]["typ"])
         (self.docelowy / "konfiguracja.conf").write_text("obecna\n", encoding="utf-8")
         plan = self.podglad()
-        self.assertEqual((plan["cel"]["typ"], plan["cel"]["rozmiar"], plan["do_kosza"], plan["chroniony"], plan["krytyczny"]), ("plik", 7, True, False, None))
+        self.assertEqual((plan["cel"]["typ"], plan["cel"]["rozmiar"], plan["do_kosza"], plan["wpis_krytyczny"], plan["krytyczny"]), ("plik", 7, True, False, None))
 
     def test_podglad_bez_kosza_mowi_ze_obecna_wersja_nie_trafi_do_kosza(self) -> None:
         (self.docelowy / "konfiguracja.conf").write_text("obecna\n", encoding="utf-8")
@@ -523,21 +523,22 @@ class TestPrzywracania(PodstawaPunktow):
         self.assertEqual((self.docelowy / "konfiguracja.conf").read_text(encoding="utf-8"), "obecna\n")
         self.assertEqual(len(list(self.kosz.iterdir())), 0)
 
-    def test_zastapienie_chronionego_katalogu_jest_odmowa(self) -> None:
+    def test_zastapienie_krytycznego_katalogu_nie_jest_odmowa_a_podglad_go_oznacza(self) -> None:
         katalog = self.wolumin / "dane"
-        with mock.patch.object(eksplorator, "_chroniona", side_effect=BladPliku("sciezka-chroniona", "chroniony")):
-            (self.docelowy / "dane").mkdir()
-            kod = self.kod(self.wykonaj, "punkt-przywroc", {"sciezka": str(katalog), "katalog": str(self.docelowy), "konflikt": "zamien"})
-        self.assertEqual(kod, "sciezka-chroniona")
-        self.assertTrue((self.docelowy / "dane").is_dir())
-        self.assertEqual(len(list(self.kosz.iterdir())), 0)
+        (self.docelowy / "dane").mkdir()
+        (self.docelowy / "dane" / "stary.txt").write_text("stary", encoding="utf-8")
+        parametry = {"sciezka": str(katalog), "katalog": str(self.docelowy), "konflikt": "zamien"}
+        with mock.patch.object(eksplorator, "sciezka_krytyczna", return_value=True):
+            self.assertTrue(self.wykonaj("punkt-przywroc-podglad", parametry)["wpis_krytyczny"])
+            wynik = self.wykonaj("punkt-przywroc", parametry)
+        self.assertEqual((wynik["status"], wynik["zastapiono"]), ("przywrocono", True))
+        self.assertEqual(len(list(self.kosz.iterdir())), 1)
 
-    def test_prawdziwa_ochrona_katalogow_najwyzszego_poziomu(self) -> None:
+    def test_podglad_oznacza_katalogi_najwyzszego_poziomu_jako_krytyczne(self) -> None:
         plan = self.wykonaj("punkt-przywroc-podglad", {"sciezka": str(self.wolumin / "dane"), "katalog": "/"})
         self.assertEqual(plan["katalog"], "/")
         plan = self.wykonaj("punkt-przywroc-podglad", {"sciezka": str(self.wolumin / "dane"), "katalog": "/usr", "nazwa": "bin"})
-        self.assertTrue(plan["chroniony"])
-        self.assertEqual(self.kod(self.wykonaj, "punkt-przywroc", {"sciezka": str(self.wolumin / "dane"), "katalog": "/usr", "nazwa": "bin", "konflikt": "zamien"}), "sciezka-chroniona")
+        self.assertTrue(plan["wpis_krytyczny"])
 
     def test_plik_krytyczny_wymaga_dodatkowego_potwierdzenia(self) -> None:
         with mock.patch.object(eksplorator, "rodzaj_pliku_krytycznego", return_value="fstab"):

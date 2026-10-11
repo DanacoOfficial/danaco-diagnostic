@@ -133,15 +133,15 @@ class TestOdczytuKont(PodstawaKont):
     def test_konto_zwykle_ma_grupy_logowanie_i_klucze(self) -> None:
         jan = next(c for c in self.odczyt()["konta"] if c["nazwa"] == "jan")
         self.assertEqual((jan["uid"], jan["grupa_glowna"], jan["grupy"], jan["powloka"], jan["powloka_logowania"]), (1005, "jan", ["docker"], "/bin/bash", True))
-        self.assertEqual((jan["klucze"], jan["haslo"], jan["zablokowane"], jan["powod_ochrony"]), (2, "ustawione", False, None))
+        self.assertEqual((jan["klucze"], jan["haslo"], jan["zablokowane"], jan["krytyczne"]), (2, "ustawione", False, None))
         self.assertEqual((jan["ostatnie_logowanie"], jan["ostatnie_logowanie_zrodlo"]), ("2026-09-10T00:26:40Z", "10.0.0.5"))
 
     def test_konto_bez_logowania_i_bez_pliku_kluczy(self) -> None:
         ola = next(c for c in self.odczyt()["konta"] if c["nazwa"] == "ola")
         self.assertEqual((ola["powloka_logowania"], ola["zablokowane"], ola["haslo"], ola["klucze"], ola["ostatnie_logowanie"]), (False, True, "brak", 0, None))
 
-    def test_chronione_konta_maja_powod(self) -> None:
-        konta = {c["nazwa"]: c["powod_ochrony"] for c in self.odczyt()["konta"]}
+    def test_krytyczne_konta_maja_opis_skutku(self) -> None:
+        konta = {c["nazwa"]: c["krytyczne"] for c in self.odczyt()["konta"]}
         self.assertIn("właściciela", konta["root"])
         self.assertIn("właściciela", konta["admin"])
         self.assertIn("usługi Danaco", konta["danaco-usluga"])
@@ -271,22 +271,31 @@ class TestBlokowaniaKont(PodstawaKont):
         self.assertEqual(self.kod_bledu(self.przygotuj, ks.ODBLOKUJ, {"konto": "jan"}), "cel-niedozwolony")
         self.assertEqual(self.kod_bledu(self.przygotuj, ks.ZABLOKUJ, {"konto": "ola"}), "cel-niedozwolony")
 
-    def test_konta_chronione_bez_blokady(self) -> None:
-        for konto in ("root", "admin", "danaco-usluga", "lacznik"):
+    def test_konta_krytyczne_mozna_zablokowac_po_oknie_z_opisem_skutku(self) -> None:
+        for konto, fragment in (("root", "właściciela serwera"), ("admin", "właściciela serwera"), ("danaco-usluga", "usługi Danaco"), ("lacznik", "łączność między serwerami")):
             with self.subTest(konto=konto):
-                self.assertEqual(self.kod_bledu(self.przygotuj, ks.ZABLOKUJ, {"konto": konto}), "cel-niedozwolony")
+                opis = self.przygotuj(ks.ZABLOKUJ, {"konto": konto})
+                self.assertEqual(opis["ryzyko"], "wysokie")
+                self.assertIn(fragment, opis["krytyczne"])
+                self.assertTrue(opis["ostrzezenia"][0].startswith("Obiekt krytyczny dla serwera. "))
+                self.assertIsNone(opis["potwierdzenie_dodatkowe"])
+
+    def test_zwykle_konto_nie_ma_pola_krytycznego_przy_blokadzie(self) -> None:
+        self.assertIsNone(self.przygotuj(ks.ZABLOKUJ, {"konto": "jan"})["krytyczne"])
 
     def test_nieistniejace_konto(self) -> None:
         self.assertEqual(self.kod_bledu(self.przygotuj, ks.ZABLOKUJ, {"konto": "nikt"}), "cel-zmienil-sie")
 
-    def test_konto_z_uid_zero_o_innej_nazwie_jest_chronione(self) -> None:
+    def test_konto_z_uid_zero_o_innej_nazwie_jest_krytyczne_a_nie_zablokowane(self) -> None:
         zapisz(self.korzen, "etc/passwd", PASSWD + "toor:x:0:0::/root:/bin/bash\n")
         zapisz(self.korzen, "etc/shadow", SHADOW + "toor:$6$abc:20000:0:99999:7:::\n")
         konta = {c["nazwa"]: c for c in self.odczyt()["konta"]}
-        self.assertIn("identyfikatorem 0", konta["toor"]["powod_ochrony"])
+        self.assertIn("identyfikatorem 0", konta["toor"]["krytyczne"])
         for akcja, cel in ((ks.ZABLOKUJ, {"konto": "toor"}), (ks.DODAJ_DO_GRUPY, {"konto": "toor", "grupa": "druzyna"})):
             with self.subTest(akcja=akcja):
-                self.assertEqual(self.kod_bledu(self.przygotuj, akcja, cel), "cel-niedozwolony")
+                opis = self.przygotuj(akcja, cel)
+                self.assertEqual(opis["ryzyko"], "wysokie")
+                self.assertIn("identyfikatorem 0", opis["krytyczne"])
 
     def test_stan_zmienil_sie_miedzy_przygotowaniem_a_wykonaniem(self) -> None:
         token = self.przygotuj(ks.ZABLOKUJ, {"konto": "jan"})["token"]
@@ -309,22 +318,26 @@ class TestGrupKont(PodstawaKont):
         self.assertEqual(opis["potwierdzenie_dodatkowe"]["wpisz"], "ola")
         self.assertEqual(self.kod_bledu(self.wykonaj, opis["token"], potwierdzenie="inne"), "potwierdzenie-niezgodne")
 
-    def test_grupy_z_sudoers_sa_calkowicie_zablokowane(self) -> None:
+    def test_grupy_z_sudoers_maja_opis_skutku_zamiast_blokady(self) -> None:
         for grupa in ("sudo", "admin", "operatorzy", "szefowie", "wielowierszowa"):
-            for akcja, konto in ((ks.DODAJ_DO_GRUPY, "ola"), (ks.USUN_Z_GRUPY, "jan")):
-                with self.subTest(grupa=grupa, akcja=akcja):
-                    with self.assertRaises(BladAkcji) as kontekst:
-                        self.przygotuj(akcja, {"konto": konto, "grupa": grupa})
-                    self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
-                    self.assertIn("uprawnienia administratora", kontekst.exception.komunikat)
-        self.assertNotIn(["gpasswd"], [a[:1] for a in self.wewnetrzne()])
+            with self.subTest(grupa=grupa, akcja=ks.DODAJ_DO_GRUPY):
+                opis = self.przygotuj(ks.DODAJ_DO_GRUPY, {"konto": "ola", "grupa": grupa})
+                self.assertEqual(opis["ryzyko"], "wysokie")
+                self.assertIn("uprawnienia administratora", opis["krytyczne"])
+        opis = self.przygotuj(ks.USUN_Z_GRUPY, {"konto": "admin", "grupa": "sudo"})
+        self.assertEqual(opis["ryzyko"], "wysokie")
+        self.assertIn("uprawnienia administratora", opis["krytyczne"])
+
+    def test_grupa_z_sudoers_zmienia_czlonkostwo(self) -> None:
+        self.wykonaj(self.przygotuj(ks.DODAJ_DO_GRUPY, {"konto": "jan", "grupa": "sudo"}, )["token"], potwierdzenie="jan")
+        self.assertIn(["gpasswd", "--add", "jan", "sudo"], self.wewnetrzne())
 
     def test_ocena_grup_liczona_z_sudoers_a_nie_z_listy_nazw(self) -> None:
         grupy = {g["nazwa"]: g for g in self.odczyt()["grupy"]}
         for nazwa in ("sudo", "admin", "operatorzy", "szefowie", "wielowierszowa"):
-            self.assertEqual((grupy[nazwa]["wrazliwa"], grupy[nazwa]["zablokowana"]), (True, True), nazwa)
+            self.assertEqual((grupy[nazwa]["wrazliwa"], bool(grupy[nazwa]["uwaga"])), (True, True), nazwa)
         for nazwa in ("druzyna", "nieuzywana", "komentarz"):
-            self.assertEqual((grupy[nazwa]["wrazliwa"], grupy[nazwa]["zablokowana"]), (False, False), nazwa)
+            self.assertEqual((grupy[nazwa]["wrazliwa"], grupy[nazwa]["uwaga"]), (False, None), nazwa)
 
     def test_pozostale_grupy_wrazliwe_wymagaja_wpisania_nazwy_konta(self) -> None:
         for grupa in ("ekran", "kvm", "users", "lacznik", "docker"):
@@ -337,13 +350,13 @@ class TestGrupKont(PodstawaKont):
         zapisz(self.korzen, "etc/dodatek", "%druzyna ALL=(ALL) ALL\n")
         zapisz(self.korzen, "etc/sudoers.d/dodatkowe", "")
         grupy = {g["nazwa"]: g for g in self.odczyt()["grupy"]}
-        self.assertTrue(grupy["druzyna"]["zablokowana"])
-        self.assertFalse(grupy["szefowie"]["zablokowana"])
+        self.assertTrue(grupy["druzyna"]["uwaga"])
+        self.assertFalse(grupy["szefowie"]["uwaga"])
 
-    def test_brak_sudoers_nie_blokuje_grup(self) -> None:
+    def test_brak_sudoers_nie_oznacza_grup_uwaga(self) -> None:
         (self.korzen / "etc/sudoers").unlink()
         grupy = {g["nazwa"]: g for g in self.odczyt()["grupy"]}
-        self.assertFalse(grupy["sudo"]["zablokowana"])
+        self.assertFalse(grupy["sudo"]["uwaga"])
         self.assertTrue(grupy["sudo"]["wrazliwa"])
 
     def test_usuniecie_z_grupy(self) -> None:
@@ -356,8 +369,7 @@ class TestGrupKont(PodstawaKont):
     def test_odmowy(self) -> None:
         for akcja, konto, grupa in (
             (ks.DODAJ_DO_GRUPY, "jan", "docker"), (ks.DODAJ_DO_GRUPY, "jan", "jan"), (ks.DODAJ_DO_GRUPY, "jan", "nie-ma-takiej"),
-            (ks.USUN_Z_GRUPY, "jan", "druzyna"), (ks.USUN_Z_GRUPY, "admin", "docker"), (ks.DODAJ_DO_GRUPY, "root", "druzyna"),
-            (ks.DODAJ_DO_GRUPY, "jan", "sudo"), (ks.DODAJ_DO_GRUPY, "ola", "admin"),
+            (ks.USUN_Z_GRUPY, "jan", "druzyna"),
         ):
             with self.subTest(akcja=akcja, konto=konto, grupa=grupa):
                 self.assertEqual(self.kod_bledu(self.przygotuj, akcja, {"konto": konto, "grupa": grupa}), "cel-niedozwolony")
@@ -378,7 +390,7 @@ class TestKontaNaDrugimSerwerze(PodstawaKont):
     def test_odbiorca_podpisanego_polecenia_waliduje_cel_u_siebie(self) -> None:
         ustawienia = ustawienia_probne(self.katalog, serwer="danaco-server", serwer_akcji="danaco-nexus", katalog_stanu=str(self.katalog / "stan-odbiorcy"))
         odbiorca = Akcje(ustawienia, Uwierzytelnianie(ustawienia, self.zegar, self.zegar_unix), self.sasiedzi, wykonawca=self.wykonawca, korzen=self.korzen)
-        for cel, kod in (({"konto": "jan; id"}, "zle-zadanie"), ({"konto": "jan", "x": 1}, "zle-zadanie"), ({"konto": "admin"}, "cel-niedozwolony")):
+        for cel, kod in (({"konto": "jan; id"}, "zle-zadanie"), ({"konto": "jan", "x": 1}, "zle-zadanie")):
             with self.subTest(cel=cel):
                 tresc, podpis = self.uw.podpisz({"akcja": ks.ZABLOKUJ, "cel": cel, "tryb": "przygotuj"})
                 self.assertEqual(self.kod_bledu(odbiorca.wykonaj_podpisane, tresc, podpis, "10.77.0.2"), kod)

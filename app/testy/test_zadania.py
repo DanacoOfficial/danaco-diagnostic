@@ -6,7 +6,7 @@ from typing import Any
 from danaco_diagnostic import jednostki, zadania
 from danaco_diagnostic.kontekst import BladPolecenia
 
-from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .podstawa import PrzypadekZKatalogiem
 
 TERAZ = datetime(2026, 10, 7, 12, 0, 0, tzinfo=timezone.utc)
 TERAZ_UNIX = int(TERAZ.timestamp())
@@ -367,48 +367,43 @@ class TestZaleglosci(PodstawaZadan):
         self.assertEqual(self.zbierz()["zalegle"], 1)
 
 
-class TestOchrony(PodstawaZadan):
-    def test_domyslna_lista_chroni_kosz_kopie_certyfikaty_i_system(self) -> None:
-        chronione = (
+class TestKrytycznosci(PodstawaZadan):
+    def test_domyslna_lista_wskazuje_kosz_kopie_certyfikaty_i_system(self) -> None:
+        krytyczne = (
             "danaco-kosz-czysc.timer", "danaco-kosze.timer", "danaco-kopia-zrzuty.timer", "danaco-aio-kopia.timer", "danaco-group-cloud-kopia.timer",
             "backup-nocny.timer", "danaco-poczta-cert.timer", "danaco-poczta-certy.timer", "logrotate.timer", "apt-daily.timer", "apt-daily-upgrade.timer",
             "systemd-tmpfiles-clean.timer", "fstrim.timer", "danaco-nexus-kontrola.timer", "danaco-porzadek-kontrola.timer", "danaco-poczta-straznik.timer",
             "danaco-claude-code-pilnuj.timer", "danaco-sesje-czysc.timer", "danaco-diagnostic-proba-zadania.timer",
         )
-        ustawienia = ustawienia_probne(self.katalog)
-        for nazwa in chronione:
+        for nazwa in krytyczne:
             with self.subTest(nazwa=nazwa):
-                self.assertTrue(zadania.zadanie_chronione(ustawienia, nazwa))
+                self.assertTrue(zadania.zadanie_krytyczne(nazwa))
 
-    def test_zwykle_zadania_nie_sa_chronione(self) -> None:
-        ustawienia = ustawienia_probne(self.katalog)
+    def test_zwykle_zadania_nie_sa_krytyczne(self) -> None:
         for nazwa in ("danaco-nexus-seo-agregaty.timer", "danaco-haslo-wyslij.timer", "ekancelaria-alarm.timer", "nexus-one-zagrozenia@produkcja.timer",
                       "danaco-sieroty-ubij.timer", "man-db.timer", "sysstat-collect.timer"):
             with self.subTest(nazwa=nazwa):
-                self.assertFalse(zadania.zadanie_chronione(ustawienia, nazwa))
+                self.assertFalse(zadania.zadanie_krytyczne(nazwa))
 
-    def test_wlasna_lista_z_ustawien_rozszerza_domyslna(self) -> None:
-        ustawienia = ustawienia_probne(self.katalog, zadania_chronione=["moje-*.timer"])
-        self.assertTrue(zadania.zadanie_chronione(ustawienia, "moje-zadanie.timer"))
-        self.assertTrue(zadania.zadanie_chronione(ustawienia, "danaco-kosz-czysc.timer"))
-
-    def test_chronione_pole_w_stanie(self) -> None:
+    def test_pole_krytyczne_w_stanie(self) -> None:
         self.timery = [timer("danaco-kosz-czysc.timer"), timer("danaco-inne.timer")]
         self.uslugi = [usluga("danaco-kosz-czysc.service"), usluga("danaco-inne.service")]
-        chronione = {z["zadanie"]: z["chronione"] for z in self.zbierz()["lista"]}
-        self.assertEqual(chronione, {"danaco-kosz-czysc.timer": True, "danaco-inne.timer": False})
+        krytyczne = {z["zadanie"]: z["krytyczne"] for z in self.zbierz()["lista"]}
+        self.assertEqual(krytyczne, {"danaco-kosz-czysc.timer": True, "danaco-inne.timer": False})
 
-    def test_zadania_zmieniajace_stan_serwera_nie_maja_uruchomienia(self) -> None:
+    def test_zadania_zmieniajace_stan_serwera_sa_grozne_przy_uruchomieniu(self) -> None:
         for timer_nazwa, usluga_nazwa in (("danaco-diagnostic-restart.timer", "danaco-diagnostic-restart.service"), ("x.timer", "systemd-reboot.service"),
                                            ("poweroff-nocny.timer", "poweroff-nocny.service"), ("x.timer", "shutdown-x.service")):
             with self.subTest(timer=timer_nazwa, usluga=usluga_nazwa):
-                self.assertTrue(zadania.uruchomienie_zabronione(timer_nazwa, usluga_nazwa))
-        self.assertFalse(zadania.uruchomienie_zabronione("danaco-kosz-czysc.timer", "danaco-kosz-czysc.service"))
+                self.assertTrue(zadania.uruchomienie_grozne(timer_nazwa, usluga_nazwa))
+        self.assertFalse(zadania.uruchomienie_grozne("danaco-kosz-czysc.timer", "danaco-kosz-czysc.service"))
 
-    def test_uruchom_mozliwe_nie_dotyczy_restartu(self) -> None:
+    def test_uruchomienie_groznego_zadania_nie_jest_zablokowane_a_stan_je_oznacza(self) -> None:
         self.timery = [timer("danaco-diagnostic-restart.timer", UnitFileState="transient")]
         self.uslugi = [usluga("danaco-diagnostic-restart.service")]
-        self.assertFalse(self.zbierz()["lista"][0]["uruchom_mozliwe"])
+        wpis = self.zbierz()["lista"][0]
+        self.assertTrue(wpis["uruchom_mozliwe"])
+        self.assertTrue(wpis["uruchomienie_grozne"])
 
     def test_zadanie_kopii_po_nazwie(self) -> None:
         for nazwa in ("danaco-kopia-zrzuty.timer", "danaco-aio-kopia.timer", "backup.timer", "Nocny-BACKUP.timer", "x-kopia.timer"):

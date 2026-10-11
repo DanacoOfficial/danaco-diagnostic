@@ -3,6 +3,7 @@ import os
 import time
 import unittest
 from datetime import datetime, timezone
+from unittest import mock
 
 from danaco_diagnostic import porzadek, procesy, sesje
 from danaco_diagnostic.kontekst import unix_z_iso
@@ -331,7 +332,32 @@ class TestPozostalosci(PodstawaPorzadku):
         self.assertEqual(porzadek._nazwa_hosta(k, "10.77.0.1"), "danaco-server")
         self.assertEqual(porzadek._nazwa_hosta(k, "203.0.113.5"), "203.0.113.5")
 
-    def test_proces_czekajacy_na_dysk_jest_pomijany_w_planie(self) -> None:
+    @staticmethod
+    def krytyczny(pid: int):
+        """`ocen_zakonczenie` uznające proces o danym PID za krytyczny dla serwera (reszta oceniana jak zwykle)."""
+        oryginal = procesy.ocen_zakonczenie
+
+        def ocena(k, p, po_pid):
+            if p.pid == pid:
+                return procesy.Ocena(None, "Zakończenie przerwie połączenia SSH.", "wysokie", krytycznosc="ssh")
+            return oryginal(k, p, po_pid)
+
+        return mock.patch.object(procesy, "ocen_zakonczenie", ocena)
+
+    def test_proces_krytyczny_jest_pomijany_w_zbiorczym_zakonczeniu(self) -> None:
+        self.sesja("2026-10-06-aaaaaaaa", UUID_B, "Zamknięta", stan="zakończona (other)", ostatni_slad_s=20 * GODZINA)
+        self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA, srodowisko={"CLAUDE_CODE_SESSION_ID": UUID_B})
+        k = self.kontekst(ustawienia_probne(self.katalog), self.proc)
+        tabela = procesy.odczytaj_tabele(k)
+        k.tabela_procesow = tabela
+        sesje.podlacz(k)
+        with self.krytyczny(42):
+            grupa = next(g for g in porzadek.oblicz(k, tabela)["grupy"] if g["id"].startswith("przegladarka:40"))
+        self.assertEqual(sorted(p.pid for p in grupa["_do_zakonczenia"]), [40, 41, 500])
+        self.assertEqual(grupa["pominiete"], 1)
+        self.assertTrue(grupa["mozna_zakonczyc"])
+
+    def test_proces_czekajacy_na_dysk_wchodzi_do_planu(self) -> None:
         self.sesja("2026-10-06-aaaaaaaa", UUID_B, "Zamknięta", stan="zakończona (other)", ostatni_slad_s=20 * GODZINA)
         self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA, srodowisko={"CLAUDE_CODE_SESSION_ID": UUID_B})
         k = self.kontekst(ustawienia_probne(self.katalog), self.proc)
@@ -340,22 +366,22 @@ class TestPozostalosci(PodstawaPorzadku):
         sesje.podlacz(k)
         next(p for p in tabela if p.pid == 42).powody["wiszacy"] = "czeka na dysk"
         grupa = next(g for g in porzadek.oblicz(k, tabela)["grupy"] if g["id"].startswith("przegladarka:40"))
-        self.assertEqual(sorted(p.pid for p in grupa["_do_zakonczenia"]), [40, 41, 500])
-        self.assertEqual(grupa["pominiete"], 1)
-        self.assertTrue(grupa["mozna_zakonczyc"])
+        self.assertEqual(sorted(p.pid for p in grupa["_do_zakonczenia"]), [40, 41, 42, 500])
+        self.assertEqual(grupa["pominiete"], 0)
 
-    def test_grupa_w_calosci_chroniona_nie_da_sie_zakonczyc(self) -> None:
+    def test_grupa_z_samych_procesow_krytycznych_nie_ma_zbiorczego_zakonczenia_ale_ma_powod(self) -> None:
         self.sesja("2026-10-06-aaaaaaaa", UUID_B, "Zamknięta", stan="zakończona (other)", ostatni_slad_s=20 * GODZINA)
         self.dodaj(40, "node", PLAYWRIGHT, ppid=1, wiek_s=16 * GODZINA, srodowisko={"CLAUDE_CODE_SESSION_ID": UUID_B})
         k = self.kontekst(ustawienia_probne(self.katalog), self.proc)
         tabela = procesy.odczytaj_tabele(k)
         k.tabela_procesow = tabela
         sesje.podlacz(k)
-        tabela[[p.pid for p in tabela].index(40)].powody["wiszacy"] = "czeka na dysk"
-        grupa = next(g for g in porzadek.oblicz(k, tabela)["grupy"] if g["id"].startswith("przegladarka:40"))
+        with self.krytyczny(40):
+            grupa = next(g for g in porzadek.oblicz(k, tabela)["grupy"] if g["id"].startswith("przegladarka:40"))
         self.assertTrue(grupa["pozostalosc"])
         self.assertFalse(grupa["mozna_zakonczyc"])
-        self.assertIn("dysk", grupa["blokada"])
+        self.assertIn("Zakończ ten proces osobno", grupa["powod_pominiecia"])
+        self.assertNotIn("blokada", grupa)
 
 
 class TestZuzyciaProcesora(PodstawaPorzadku):

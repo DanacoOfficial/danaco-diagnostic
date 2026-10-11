@@ -53,7 +53,7 @@ class TestOdczytuWlasciwosci(PodstawaWlasciwosci):
         self.assertEqual((wynik["mime"], wynik["rozpoznanie"], wynik["mime_z_nazwy"]), ("text/plain", "Tekst UTF-8", "text/plain"))
         self.assertEqual(wynik["uid"], os.getuid())
         self.assertRegex(wynik["zmieniono"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
-        self.assertEqual((wynik["chroniony"], wynik["kosz"], wynik["dowiazania_twarde"]), (False, False, 1))
+        self.assertEqual((wynik["krytyczny"], wynik["kosz"], wynik["dowiazania_twarde"]), (False, False, 1))
         self.assertIsNotNone(wynik["system_plikow"])
         self.assertTrue(wynik["system_plikow"]["typ"])
 
@@ -92,7 +92,7 @@ class TestOdczytuWlasciwosci(PodstawaWlasciwosci):
         self.assertEqual(w.odczyt({"sciezka": self.k + "/twarde"}, [])["dowiazania_twarde"], 2)
 
     def test_chronione_i_kosz_sa_oznaczone(self) -> None:
-        self.assertTrue(w.odczyt({"sciezka": "/usr"}, [])["chroniony"])
+        self.assertTrue(w.odczyt({"sciezka": "/usr"}, [])["krytyczny"])
         kosz = self.katalog / "kosz"
         (kosz / "x").mkdir(parents=True)
         wynik = w.odczyt({"sciezka": str(kosz / "x")}, [Korzen(str(kosz), self.k)])
