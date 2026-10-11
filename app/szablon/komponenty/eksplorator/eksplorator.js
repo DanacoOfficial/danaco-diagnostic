@@ -179,7 +179,8 @@ function mozeBycPrzywrocony(t, w) {
   return !!kopia && t.sciezka !== kopia.katalog && (w.typ === "plik" || w.typ === "katalog" || w.typ === "dowiazanie");
 }
 
-const OSTRZEZENIE_WPISU_KRYTYCZNEGO = "Wpis krytyczny dla serwera (katalog systemowy albo usług Danaco): usunięcie lub zmiana nazwy może uszkodzić system albo zatrzymać usługi.";
+const OSTRZEZENIE_POZA_KOSZEM = "Ten wpis nie trafi do kosza na tym serwerze: usunięcie jest trwałe i nie da się go cofnąć.";
+const OSTRZEZENIE_WPISU_KRYTYCZNEGO ="Wpis krytyczny dla serwera (katalog systemowy albo usług Danaco): usunięcie lub zmiana nazwy może uszkodzić system albo zatrzymać usługi.";
 
 function wierszPliku(t, w, tylkoOdczyt) {
   const pl = app.pliki;
@@ -209,11 +210,12 @@ function wierszPliku(t, w, tylkoOdczyt) {
       przyciskWlasciwosciWiersza(t, w, true),
       mozeBycPrzywrocony(t, w) ? h("button", { type: "button", klasa: "link-akcji", klucz: "przywroc", "aria-label": "Przywróć " + w.nazwa, onclick: () => otworzPrzywracanie(t.serwer, sciezka, pl.dane.kopia) }, "Przywróć") : null);
   } else if (pl.usuwany === w.nazwa) {
-    const trwale = pl.bezKosza === w.nazwa;
+    const trwale = pl.bezKosza === w.nazwa || w.poza_koszem === true;
     akcje = h("span", { klasa: "przycisk-rzad", klucz: "akcje-usun" + (trwale ? "-trwale" : "") },
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null,
-        onclick: () => usunPlik(t, w.nazwa, trwale) }, pl.zajete ? "Chwileczkę…" : (trwale ? "Usuń na stałe" : "Usuń")),
+        onclick: () => usunPlik(t, w.nazwa, trwale) }, pl.zajete ? "Chwileczkę…" : (trwale ? "Usuń trwale" : "Usuń")),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwany = null; pl.bezKosza = null; odswiezWidok(); } }, "Anuluj"),
+      trwale ? h("span", { klasa: "tabela-plikow-krytyczny", klucz: "poza-koszem-usun", rola: "alert" }, ikona("uwaga"), OSTRZEZENIE_POZA_KOSZEM) : null,
       w.krytyczny ? h("span", { klasa: "tabela-plikow-krytyczny", klucz: "krytyczny-usun", rola: "alert" }, ikona("uwaga"), OSTRZEZENIE_WPISU_KRYTYCZNEGO) : null);
   } else {
     akcje = h("span", { klasa: "tabela-plikow-akcje", klucz: "akcje" },
@@ -273,8 +275,12 @@ export function widokPliki(t) {
   const pasekZaznaczonych = zaznaczone.length ? [h("div", { klasa: "przycisk-rzad eksplorator-pasek-zaznaczonych", klucz: "zaznaczone", rola: "region", "aria-label": "Zaznaczone pliki" },
     h("strong", null, "Zaznaczono: " + zaznaczone.length),
     pl.usuwanieZaznaczonych && !tylkoOdczyt
-      ? [h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null, onclick: () => usunZaznaczone(t.serwer, t.sciezka, zaznaczone.map((w) => w.nazwa)) }, pl.zajete ? "Usuwam…" : "Usuń zaznaczone (" + zaznaczone.length + ")"),
-        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = false; odswiezWidok(); } }, "Anuluj")]
+      ? [h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null, onclick: () => usunZaznaczone(t.serwer, t.sciezka, zaznaczone) }, pl.zajete ? "Usuwam…" : "Usuń zaznaczone (" + zaznaczone.length + ")" + (zaznaczone.some((w) => w.poza_koszem === true) ? " trwale" : "")),
+        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwanieZaznaczonych = false; odswiezWidok(); } }, "Anuluj"),
+        zaznaczone.some((w) => w.poza_koszem === true)
+          ? h("span", { klasa: "tabela-plikow-krytyczny", klucz: "poza-koszem-zaznaczone", rola: "alert" }, ikona("uwaga"),
+            zaznaczone.filter((w) => w.poza_koszem === true).length + " z zaznaczonych nie trafi do kosza na tym serwerze: zostanie usuniętych trwale, bez możliwości cofnięcia.")
+          : null]
       : [zaznaczone.length === 1 && mozeBycEdytowany(zaznaczone[0]) ? h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresEdycji(t.serwer, polaczSciezke(t.sciezka, zaznaczone[0].nazwa)) }, tylkoOdczyt ? "Podgląd" : "Edytuj") : null,
         zaznaczone.length === 1 ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "wlasciwosci-zaznaczonego", onclick: () => otworzWlasciwosci(t.serwer, t.sciezka, [zaznaczone[0].nazwa], "ogolne", tylkoOdczyt) }, "Właściwości") : null,
         zaznaczone.length === 1 && mozeBycPrzywrocony(t, zaznaczone[0]) ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "przywroc-zaznaczonego", onclick: () => otworzPrzywracanie(t.serwer, polaczSciezke(t.sciezka, zaznaczone[0].nazwa), d.kopia) }, "Przywróć") : null,
@@ -527,31 +533,34 @@ async function usunPlik(t, nazwa, trwale) {
     odswiezListe();
   } else if (w.kod === "bez-kosza") {
     pl.bezKosza = nazwa;
-    pl.komunikat = { ok: false, tekst: "Ten plik nie trafi do kosza na tym serwerze. Jeśli na pewno chcesz go usunąć, kliknij „Usuń na stałe”." };
+    pl.komunikat = { ok: false, tekst: "Ten wpis nie trafi do kosza na tym serwerze, więc usunięcie będzie trwałe. Jeśli na pewno chcesz go usunąć, kliknij „Usuń trwale”." };
   } else if (w.blad) {
     pl.komunikat = { ok: false, tekst: w.blad };
   }
   odswiezWidok();
 }
 
-async function usunZaznaczone(serwer, katalog, nazwy) {
+async function usunZaznaczone(serwer, katalog, wpisy) {
   const pl = app.pliki;
   if (pl.zajete) return;
   pl.zajete = "zaznaczone";
   pl.komunikat = null;
   odswiezWidok();
   const nieudane = [];
-  for (const nazwa of nazwy) {
-    const w = await zapytaniePlikow("/api/pliki/usun", { serwer, sciezka: polaczSciezke(katalog, nazwa) });
-    if (!w.ok) nieudane.push(nazwa + (w.kod === "bez-kosza" ? ": nie trafi do kosza — usuń pojedynczo („Usuń na stałe”)" : (w.blad ? ": " + w.blad : "")));
+  let trwale = 0;
+  for (const wpis of wpisy) {
+    const poza = wpis.poza_koszem === true;
+    const w = await zapytaniePlikow("/api/pliki/usun", { serwer, sciezka: polaczSciezke(katalog, wpis.nazwa), trwale: poza });
+    if (w.ok && poza) trwale += 1;
+    if (!w.ok) nieudane.push(wpis.nazwa + (w.kod === "bez-kosza" ? ": nie trafi do kosza — usuń pojedynczo („Usuń trwale”)" : (w.blad ? ": " + w.blad : "")));
   }
   pl.zajete = null;
   pl.usuwanieZaznaczonych = false;
   pl.zaznaczone = new Set();
-  const usuniete = nazwy.length - nieudane.length;
+  const usuniete = wpisy.length - nieudane.length;
   pl.komunikat = nieudane.length
-    ? { ok: false, tekst: "Usunięto " + usuniete + " z " + nazwy.length + ". Nie udało się: " + nieudane.join("; ") }
-    : { ok: true, tekst: "Przeniesiono do kosza: " + usuniete + "." };
+    ? { ok: false, tekst: "Usunięto " + usuniete + " z " + wpisy.length + ". Nie udało się: " + nieudane.join("; ") }
+    : { ok: true, tekst: trwale ? "Usunięto: " + usuniete + " (w tym trwale, poza koszem: " + trwale + ")." : "Przeniesiono do kosza: " + usuniete + "." };
   odswiezListe();
   odswiezWidok();
 }

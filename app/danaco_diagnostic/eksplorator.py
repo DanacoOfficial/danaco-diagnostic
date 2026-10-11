@@ -564,7 +564,9 @@ def _wpis(katalog: str, nazwa: str) -> dict[str, Any]:
     return wpis
 
 
-def lista(p: str) -> dict[str, Any]:
+def lista(p: str, kosz: ZasadyKosza | None = None) -> dict[str, Any]:
+    """Wpisy katalogu `p`. Z zasadami kosza każdy wpis ma `poza_koszem`: usunięcie nie przeniesie go do kosza, więc strona od razu
+    pokazuje ostrzeżenie o trwałym usunięciu i przycisk „Usuń trwale” zamiast odmowy po pierwszej próbie."""
     wpisy = []
     try:
         with os.scandir(p) as katalog:
@@ -580,6 +582,8 @@ def lista(p: str) -> dict[str, Any]:
     krytyczne = krytyczne_w_katalogu(p, [w["nazwa"] for w in widoczne])
     for w in widoczne:
         w["krytyczny"] = w["nazwa"] in krytyczne
+        if kosz is not None:
+            w["poza_koszem"] = not kosz.do_kosza(os.path.join(p, w["nazwa"]))
     return {"sciezka": p, "wpisy": widoczne, "razem": len(wpisy), "obcieto": len(wpisy) > MAKS_WPISOW}
 
 
@@ -1299,7 +1303,7 @@ def wykonaj(operacja: str, parametry: Any, kosz: ZasadyKosza, wejscie: BinaryIO,
                       parametry.get("nadpisz") is True, wejscie, kosz)
     p = sciezka(parametry.get("sciezka"))
     if operacja == "lista":
-        return lista(p)
+        return lista(p, kosz)
     if operacja == "tekst":
         return tekst(p)
     if operacja == "zapisz":

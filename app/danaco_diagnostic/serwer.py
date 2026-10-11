@@ -624,8 +624,11 @@ class Obsluga(BaseHTTPRequestHandler):
         try:
             wynik = self.usluga.pliki.json(serwer, operacja, parametry, wejscie, czas_s=czas_s)
         except BladAkcji as blad:
-            dziennik.akcja("ostrzezenie", akcja="pliki-" + operacja, serwer=serwer, cel=cel, zrodlo=self.zrodlo(),
-                           wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
+            # Usunięcie poza koszem bez `trwale` to pytanie, a nie odmowa: strona pokazuje ostrzeżenie z przyciskiem „Usuń trwale”
+            # i dopiero to usunięcie trafia do dziennika, więc pytanie nie zapisuje się jako błąd.
+            if not (operacja == "usun" and blad.kod == "bez-kosza" and not parametry.get("trwale")):
+                dziennik.akcja("ostrzezenie", akcja="pliki-" + operacja, serwer=serwer, cel=cel, zrodlo=self.zrodlo(),
+                               wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
             raise
         if wynik.get("status") == "konflikt":
             return wynik

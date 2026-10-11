@@ -624,9 +624,9 @@ function sekcjaUsunieciaWl(d, op, tylko) {
     const trwale = op.usuwanie === "trwale";
     tresc = [
       d.krytyczny ? komunikat("krytyczne", KOMUNIKAT_WPISU_KRYTYCZNEGO) : null,
-      komunikat("uwaga", trwale ? "Ten wpis nie trafi do kosza na tym serwerze, więc usunięcie będzie trwałe." : "Wpis „" + wl.nazwa + "” zostanie przeniesiony do kosza."),
+      komunikat("uwaga", trwale ? "Ten wpis nie trafi do kosza na tym serwerze: usunięcie jest trwałe i nie da się go cofnąć." : "Wpis „" + wl.nazwa + "” zostanie przeniesiony do kosza."),
       h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
-        przyciskMalyWl(wl.praca === "usun" ? "Chwileczkę…" : (trwale ? "Usuń na stałe" : "Usuń do kosza"), () => usunWpisWl(trwale), "wl|usun-potwierdz", { obrys: false, niebezpieczny: true }),
+        przyciskMalyWl(wl.praca === "usun" ? "Chwileczkę…" : (trwale ? "Usuń trwale" : "Usuń do kosza"), () => usunWpisWl(trwale), "wl|usun-potwierdz", { obrys: false, niebezpieczny: true }),
         przyciskMalyWl("Anuluj", () => { op.usuwanie = null; rysujWlasciwosci(); }, "wl|usun-anuluj"))];
   } else {
     tresc = h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, przyciskMalyWl("Usuń do kosza", () => { op.usuwanie = "potwierdz"; op.komunikat = null; rysujWlasciwosci(); }, "wl|usun", { niebezpieczny: true }));

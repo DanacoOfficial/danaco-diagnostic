@@ -928,7 +928,7 @@ async function scenariuszEksploratora(przegladarka) {
   const wierszCaddy = strona.locator(".tabela-plikow tr", { hasText: "Caddyfile" });
   await wierszCaddy.locator("button", { hasText: "Usuń" }).click();
   await wierszCaddy.locator("button.przycisk-niebezpieczny").click();
-  await strona.locator("button", { hasText: "Usuń na stałe" }).waitFor({ timeout: 8000 });
+  await strona.locator("button", { hasText: "Usuń trwale" }).waitFor({ timeout: 8000 });
   wynik("pliki: poza koszem strona pyta o trwałe usunięcie", /nie trafi do kosza/.test(await strona.locator("#widok").innerText()));
   await strona.locator("button", { hasText: "Anuluj" }).click();
   await strona.locator(".tabela-plikow a", { hasText: "Caddyfile" }).click();

@@ -853,10 +853,11 @@ akcji (`dodanie-serwera`, `usuniecie-serwera`).
 Operacje wykonuje `danaco-diagnostic pliki <operacja> -` (parametry JSON w pierwszym wierszu standardowego wejścia, nie w argumentach) (moduł `eksplorator.py`) jako root: na serwerze naprawczym
 przez `systemd-run --pipe` (poza piaskownicą usługi), na pozostałych przez SSH i `sudo -n`. Edycja: pliki UTF-8 do 2 MiB,
 zapis nadpisuje tylko plik niezmieniony od odczytu (`zmieniono_ns` to wersja pliku: `mtime`-`ctime`-`i-węzeł`-`rozmiar`, jako tekst), zachowuje prawa, właściciela, ACL i atrybuty rozszerzone (kolejność `fchown` przed `fchmod`, żeby nie zgubić setuid i setgid); plik z kilkoma twardymi dowiązaniami jest zapisywany w miejscu, żeby wszystkie nazwy widziały nową treść. Usuwanie przez
-nakładkę rm serwera (`rm_kosz` w ustawieniach; bez niej każde usunięcie jest trwałe i wymaga „Usuń na stałe”); gdzie nakładka naprawdę
+nakładkę rm serwera (`rm_kosz` w ustawieniach; bez niej każde usunięcie jest trwałe i wymaga „Usuń trwale”); gdzie nakładka naprawdę
 przenosi do kosza, program odczytuje z samej nakładki (tablice `WYJATKI`, `ZAKRES` i wzorce `case … POMIN=1`; nakładki
 nie da się odczytać — każde usunięcie wymaga potwierdzenia trwałego) — poza koszem
-odmowa `bez-kosza`, a strona pyta osobno o „Usuń na stałe” (`trwale: true`); `/`, `/etc`, `/usr`, `/danaco` i inne
+lista oznacza wpis `poza_koszem`, a strona od razu pokazuje ostrzeżenie o trwałym usunięciu i przycisk „Usuń trwale” (`trwale: true`); bez `trwale` usunięcie
+poza koszem daje pytanie `bez-kosza`, które nie trafia do dziennika akcji jako odmowa; `/`, `/etc`, `/usr`, `/danaco` i inne
 katalogi główne, katalogi w katalogu głównym serwera (`/danaco-nexus/danaco-services`, `/danaco-server/danaco-trash`…) i
 katalogi usług (`/danaco-nexus/danaco-services/<usługa>`, w tym katalog tej usługi) są krytyczne dla serwera: usunięcie i zmiana nazwy
 nie są blokowane, a okno pokazuje ostrzeżenie „Obiekt krytyczny dla serwera” z opisem skutku (pole `krytyczny` wpisu i planu).
@@ -989,7 +990,7 @@ tylko z uprawnieniami. Zakładka Uprawnienia to dotychczasowa funkcja bez zmian 
   dotyczy tylko zwykłych plików do 4 GiB (limit 240 s); plik zmieniony w trakcie liczenia jest oznaczony ostrzeżeniem.
 - Operacje: zmiana nazwy, przeniesienie i kopiowanie do wskazanego katalogu na tym samym serwerze (z własną nazwą w miejscu docelowym),
   pobranie pliku, spakowanie do ZIP obok źródła albo do wskazanego katalogu (z linkiem „Pobierz archiwum” do powstałego pliku) i usunięcie
-  do kosza z potwierdzeniem (poza koszem osobne „Usuń na stałe”, jak w liście). Wpis krytyczny ma te same działania, a okno
+  do kosza z potwierdzeniem (poza koszem ostrzeżenie i „Usuń trwale”, jak w liście). Wpis krytyczny ma te same działania, a okno
   zmiany nazwy, przeniesienia i usunięcia ostrzega o skutku. Konflikt nazwy w katalogu docelowym rozwiązuje się jak przy przywracaniu z kosza:
   odpowiedź `status: konflikt` z proponowaną nazwą, potem „Zapisz jako…” (`nowa-nazwa`, dopisek `(przeniesione|kopia|spakowane RRRR-MM-DD gg-mm)`)
   albo „Zastąp” (`zamien`: obecny wpis trafia do kosza; gdy nakładka rm nie przeniesie go do kosza, nic nie jest zamieniane).
