@@ -111,7 +111,6 @@ class TestWalidacjiBlokady(unittest.TestCase):
     def test_zle_cele(self) -> None:
         for cel in (
             {"adres": "nie-adres", "komentarz": ""}, {"adres": "", "komentarz": ""}, {"adres": 5, "komentarz": ""}, {"adres": "0.0.0.0", "komentarz": ""}, {"adres": "::", "komentarz": ""},
-            {"adres": "10.0.0.0/8", "komentarz": ""}, {"adres": "0.0.0.0/0", "komentarz": ""}, {"adres": "::/0", "komentarz": ""}, {"adres": "2001:db8::/32", "komentarz": ""},
             {"adres": ADRES, "komentarz": "x" * 81}, {"adres": ADRES, "komentarz": "O'Brien"}, {"adres": ADRES, "komentarz": "a\nb"}, {"adres": ADRES}, {"adres": "1.2.3.4; id", "komentarz": ""}, None,
         ):
             with self.subTest(cel=cel):
@@ -119,9 +118,11 @@ class TestWalidacjiBlokady(unittest.TestCase):
                     z.waliduj_cel(z.ZABLOKUJ_ADRES, cel)
                 self.assertEqual(kontekst.exception.kod, "zle-zadanie")
 
-    def test_siec_najwieksza_dozwolona(self) -> None:
-        self.assertEqual(z.waliduj_cel(z.ZABLOKUJ_ADRES, {"adres": "203.0.0.0/16", "komentarz": ""})["adres"], "203.0.0.0/16")
-        self.assertEqual(z.waliduj_cel(z.ZABLOKUJ_ADRES, {"adres": "2001:db8:1::/48", "komentarz": ""})["adres"], "2001:db8:1::/48")
+    def test_szerokie_sieci_nie_sa_odrzucane(self) -> None:
+        """Szerokość blokady nie jest zakazana (okno opisze skutek); odrzucany jest tylko adres nieokreślony i zapis, który nie jest adresem."""
+        for adres in ("203.0.0.0/16", "2001:db8:1::/48", "10.0.0.0/8", "0.0.0.0/0", "::/0", "2001:db8::/32"):
+            with self.subTest(adres=adres):
+                self.assertEqual(z.waliduj_cel(z.ZABLOKUJ_ADRES, {"adres": adres, "komentarz": ""})["adres"], adres)
 
 
 class TestBlokadyAdresu(PodstawaBlokad):
@@ -136,6 +137,13 @@ class TestBlokadyAdresu(PodstawaBlokad):
         opis = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": "203.0.113.0/24", "komentarz": ""}}, "10.0.0.1")
         self.assertEqual(opis["ryzyko"], "wysokie")
         self.assertIn("256 adresów", " ".join(opis["ostrzezenia"]))
+
+    def test_bardzo_duza_siec_ma_dodatkowe_ostrzezenie(self) -> None:
+        opis = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": "203.0.0.0/8", "komentarz": ""}}, "10.0.0.1")
+        self.assertEqual(opis["ryzyko"], "wysokie")
+        self.assertIn("bardzo duża sieć", " ".join(opis["ostrzezenia"]))
+        mala = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": "203.0.0.0/16", "komentarz": ""}}, "10.0.0.1")
+        self.assertNotIn("bardzo duża sieć", " ".join(mala["ostrzezenia"]))
 
     def test_blokada_staje_na_poczatku_listy_i_jest_widoczna_od_razu(self) -> None:
         wynik = self.blokuj(ADRES, "atak z sieci")

@@ -354,6 +354,13 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertEqual(dane, b"\x89PNG\x00\x01")
         self.assertEqual(self.kod(e.pobierz, self.k + "/A-katalog", io.BytesIO()), "nie-plik")
 
+    def test_wyslane_nowe_pliki_z_sekretami_maja_prawa_0600(self) -> None:
+        for nazwa in ("wyslany.env", "wyslany.token", "wyslany.key"):
+            e.wyslij(self.k, nazwa, 2, False, io.BytesIO(b"x\n"))
+            self.assertEqual(stat.S_IMODE(os.stat(f"{self.k}/{nazwa}").st_mode), 0o600, nazwa)
+        e.wyslij(self.k, "zwykly.txt", 2, False, io.BytesIO(b"x\n"))
+        self.assertEqual(stat.S_IMODE(os.stat(self.k + "/zwykly.txt").st_mode), 0o644)
+
     def test_wyslanie_nowego_nadpisanie_i_przerwanie(self) -> None:
         e.wyslij(self.k, "nowy.bin", 3, False, io.BytesIO(b"abcdef"))
         self.assertEqual((self.katalog / "nowy.bin").read_bytes(), b"abc")

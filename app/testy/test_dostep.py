@@ -677,46 +677,56 @@ class TestUsuwaniaObcegoKlucza(PodstawaDostepu):
         self.assertIn("należy do wzorca", str(kontekst.exception))
         self.assertEqual(self.odciski("admin"), {odcisk(1), odcisk(2), odcisk(9)})
 
-    def test_odmawia_dla_jedynego_klucza_konta(self) -> None:
+    def test_jedyny_klucz_konta_ma_ostrzezenie_i_da_sie_go_usunac(self) -> None:
         self.zapisz_klucze("agent", [wiersz_klucza(9, "obcy")])
-        with self.assertRaises(BladDostepu) as kontekst:
-            self.dostep.usun_obcy_klucz("agent", odcisk(9))
-        self.assertIn("jedyny klucz", str(kontekst.exception))
+        ostrzezenia = self.dostep.ostrzezenia_usuniecia_klucza("agent", odcisk(9))
+        self.assertEqual(len(ostrzezenia), 1)
+        self.assertIn("jedyny klucz", ostrzezenia[0])
+        self.dostep.usun_obcy_klucz("agent", odcisk(9))
+        self.assertEqual(self.odciski("agent"), set())
 
-    def test_odmawia_gdy_po_usunieciu_nie_zostalby_zaden_klucz_ze_wzorca(self) -> None:
+    def test_brak_kluczy_ze_wzorca_po_usunieciu_ma_ostrzezenie_i_da_sie_usunac(self) -> None:
         self.zapisz_klucze("agent", [wiersz_klucza(9, "obcy"), wiersz_klucza(8, "inny-obcy")])
-        with self.assertRaises(BladDostepu) as kontekst:
-            self.dostep.usun_obcy_klucz("agent", odcisk(9))
-        self.assertIn("nie zostałby żaden klucz ze wzorca", str(kontekst.exception))
-        self.assertEqual(self.odciski("agent"), {odcisk(8), odcisk(9)})
+        ostrzezenia = self.dostep.ostrzezenia_usuniecia_klucza("agent", odcisk(9))
+        self.assertEqual(len(ostrzezenia), 1)
+        self.assertIn("nie zostanie żaden klucz ze wzorca", ostrzezenia[0])
+        self.dostep.usun_obcy_klucz("agent", odcisk(9))
+        self.assertEqual(self.odciski("agent"), {odcisk(8)})
+
+    def test_zwykly_obcy_klucz_nie_ma_ostrzezen(self) -> None:
+        self.assertEqual(self.dostep.ostrzezenia_usuniecia_klucza("admin", odcisk(9)), [])
 
     def zapisz_logowanie_roota(self, numer: int) -> None:
         self.wynik_dziennika = (0, f"{int(TERAZ) - 600}.1 danaco-nexus sshd-session[1]: Accepted publickey for root from 203.0.113.5 port 5000 ssh2: ED25519 {odcisk(numer)}\n")
 
-    def test_odmawia_gdy_klucz_byl_uzyty_przy_ostatnim_logowaniu_roota(self) -> None:
+    def test_klucz_uzyty_przy_ostatnim_logowaniu_roota_ma_ostrzezenie_i_da_sie_go_usunac(self) -> None:
         self.zapisz_klucze("root", [wiersz_klucza(1, "pc-root", "restrict"), wiersz_klucza(9, "obcy")])
         self.zapisz_logowanie_roota(9)
-        with self.assertRaises(BladDostepu) as kontekst:
-            self.dostep.usun_obcy_klucz("root", odcisk(9))
-        self.assertIn("ostatnim połączeniu", str(kontekst.exception))
-        self.assertEqual(self.odciski("root"), {odcisk(1), odcisk(9)})
-
-    def test_odmawia_dla_roota_gdy_nie_da_sie_sprawdzic_dziennika(self) -> None:
-        self.zapisz_klucze("root", [wiersz_klucza(1, "pc-root", "restrict"), wiersz_klucza(9, "obcy")])
-        self.wynik_dziennika = (2, "")
-        with self.assertRaises(BladDostepu) as kontekst:
-            self.dostep.usun_obcy_klucz("root", odcisk(9))
-        self.assertIn("dziennika połączeń", str(kontekst.exception))
-        self.assertIn(odcisk(9), self.odciski("root"))
-
-    def test_usuwa_obcy_klucz_roota_gdy_ostatnie_logowanie_bylo_innym_kluczem(self) -> None:
-        self.zapisz_klucze("root", [wiersz_klucza(1, "pc-root", "restrict"), wiersz_klucza(9, "obcy")])
-        self.zapisz_logowanie_roota(1)
+        ostrzezenia = self.dostep.ostrzezenia_usuniecia_klucza("root", odcisk(9))
+        self.assertEqual(len(ostrzezenia), 1)
+        self.assertIn("ostatnim połączeniu", ostrzezenia[0])
         self.dostep.usun_obcy_klucz("root", odcisk(9))
         self.assertEqual(self.odciski("root"), {odcisk(1)})
 
-    def test_logowanie_roota_nie_blokuje_usuwania_klucza_z_innego_konta(self) -> None:
+    def test_klucz_roota_przy_niedostepnym_dzienniku_ma_ostrzezenie_i_da_sie_go_usunac(self) -> None:
+        self.zapisz_klucze("root", [wiersz_klucza(1, "pc-root", "restrict"), wiersz_klucza(9, "obcy")])
+        self.wynik_dziennika = (2, "")
+        ostrzezenia = self.dostep.ostrzezenia_usuniecia_klucza("root", odcisk(9))
+        self.assertEqual(len(ostrzezenia), 1)
+        self.assertIn("dziennika połączeń", ostrzezenia[0])
+        self.dostep.usun_obcy_klucz("root", odcisk(9))
+        self.assertNotIn(odcisk(9), self.odciski("root"))
+
+    def test_obcy_klucz_roota_bez_ostrzezenia_gdy_ostatnie_logowanie_bylo_innym_kluczem(self) -> None:
+        self.zapisz_klucze("root", [wiersz_klucza(1, "pc-root", "restrict"), wiersz_klucza(9, "obcy")])
+        self.zapisz_logowanie_roota(1)
+        self.assertEqual(self.dostep.ostrzezenia_usuniecia_klucza("root", odcisk(9)), [])
+        self.dostep.usun_obcy_klucz("root", odcisk(9))
+        self.assertEqual(self.odciski("root"), {odcisk(1)})
+
+    def test_logowanie_roota_nie_dotyczy_klucza_z_innego_konta(self) -> None:
         self.zapisz_logowanie_roota(9)
+        self.assertEqual(self.dostep.ostrzezenia_usuniecia_klucza("admin", odcisk(9)), [])
         self.dostep.usun_obcy_klucz("admin", odcisk(9))
         self.assertEqual(self.odciski("admin"), {odcisk(1), odcisk(2)})
 

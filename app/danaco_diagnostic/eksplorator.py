@@ -1359,8 +1359,9 @@ def wyslij(katalog_docelowy: str, nazwa: str, rozmiar: Any, nadpisz: bool, wejsc
             if st is None or not stat.S_ISREG(st.st_mode):
                 raise BladPliku("nie-plik", f"{cel} nie jest zwykłym plikiem.")
             odmow_kosza(katalog_zapisu, st, kosz)
+        prawa_nowego = 0o600 if WZORZEC_SEKRETU.search(katalog_zapisu.opis(nazwa_zapisu)) or WZORZEC_SEKRETU.search(cel) else 0o644
         try:
-            _zapisz_obok(katalog_zapisu.dostep(nazwa_zapisu), wejscie, rozmiar, st, "danaco-wysylanie")
+            _zapisz_obok(katalog_zapisu.dostep(nazwa_zapisu), wejscie, rozmiar, st, "danaco-wysylanie", prawa_nowego)
         except OSError as blad:
             raise _odmowa_systemu(blad, cel) from blad
     return {"sciezka": cel, "rozmiar": rozmiar}

@@ -150,19 +150,23 @@ class TestRozpoznaniaKatalogowDanaco(PodstawaAliasow):
         self.assertEqual(wynik["status"], "przeniesiono")
         self.assertTrue((cel / "usluga").is_dir())
 
-    def test_uprawnienia_chronionego_katalogu_przez_alias_sa_odrzucone(self) -> None:
+    def ostrzezenia_celu(self, sciezka: Path, zasady: uprawnienia.Zasady) -> list[str]:
+        ostrzezenia: list[str] = []
+        deskryptor, _ = uprawnienia.otworz_cel(str(sciezka), zasady, ostrzezenia)
+        os.close(deskryptor)
+        return ostrzezenia
+
+    def test_uprawnienia_chronionego_katalogu_przez_alias_dostaja_ostrzezenie(self) -> None:
         zasady = uprawnienia.Zasady()
         with self.drugi_punkt_montowania():
-            odmowa = _kod(uprawnienia.otworz_cel, str(self.alias / "danaco-services" / "usluga"), zasady)
-            self.assertEqual(odmowa, "uprawnienia-systemowe")
-            deskryptor, _ = uprawnienia.otworz_cel(str(self.alias / "danaco-projects" / "projekt"), zasady)
-            os.close(deskryptor)
+            self.assertEqual(self.ostrzezenia_celu(self.alias / "danaco-services" / "usluga", zasady), [uprawnienia.OSTRZEZENIE_KATALOG_SERWERA])
+            self.assertEqual(self.ostrzezenia_celu(self.alias / "danaco-projects" / "projekt", zasady), [])
 
-    def test_uprawnienia_wylaczonego_katalogu_przez_alias_sa_odrzucone(self) -> None:
+    def test_uprawnienia_wylaczonego_katalogu_przez_alias_dostaja_ostrzezenie(self) -> None:
         wylaczony = self.oryginalne["projekt"]
         zasady = uprawnienia.Zasady(wylaczone=(str(wylaczony),))
         with self.drugi_punkt_montowania():
-            self.assertEqual(_kod(uprawnienia.otworz_cel, str(self.alias / "danaco-projects" / "projekt"), zasady), "uprawnienia-systemowe")
+            self.assertEqual(self.ostrzezenia_celu(self.alias / "danaco-projects" / "projekt", zasady), [uprawnienia.OSTRZEZENIE_KOSZ_USLUGA])
 
 
 class TestRozpoznaniaKatalogowProgramow(PodstawaAliasow):

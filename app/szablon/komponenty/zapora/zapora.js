@@ -99,15 +99,13 @@ Object.assign(OPISY.zarzadzanie.przyciski, {
 });
 
 Object.assign(OPISY.zarzadzanie.pola, {
-  adresBlokady: "Adres IP albo sieć w zapisie 203.0.113.0/24 (najwyżej /16 dla IPv4 i /48 dla IPv6). Blokada adresu, z którego teraz łączysz się z serwerem, adresów serwerów Danaco, sieci prywatnej albo pętli zwrotnej ma w oknie ostrzeżenie o skutku.",
+  adresBlokady: "Adres IP albo sieć w zapisie 203.0.113.0/24 (sieć o dowolnej wielkości). Blokada adresu, z którego teraz łączysz się z serwerem, adresów serwerów Danaco, sieci prywatnej albo pętli zwrotnej ma w oknie ostrzeżenie o skutku.",
   komentarzBlokady: "Krótki opis blokady, do 80 znaków, bez apostrofu.",
 });
 
 const FORMULARZ_BLOKADY_ADRESU = { adres: "", komentarz: "" };
 
 const WZOR_ADRESU_BLOKADY = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-fA-F:]*:[0-9a-fA-F:.]*)(?:\/\d{1,3})?$/;
-
-const NAJSZERSZE_BLOKADY = { 4: 16, 6: 48 };
 
 const NAJWIEKSZE_MASKI = { 4: 32, 6: 128 };
 
@@ -124,7 +122,6 @@ function powodBledowBlokady(adres, komentarz) {
   const [ip, maska] = adres.split("/");
   const wersja = ip.includes(":") ? 6 : 4;
   if (maska !== undefined && Number(maska) > NAJWIEKSZE_MASKI[wersja]) return "Maska sieci jest za duża.";
-  if (maska !== undefined && Number(maska) < NAJSZERSZE_BLOKADY[wersja]) return "Blokować można pojedynczy adres albo sieć nie większą niż /" + NAJSZERSZE_BLOKADY[wersja] + ".";
   if (komentarz.length > 80) return "Komentarz może mieć najwyżej 80 znaków.";
   if (komentarz.includes("'")) return "Komentarz nie może zawierać apostrofu.";
   return null;
