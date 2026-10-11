@@ -122,10 +122,11 @@ def _ryzyko_sekretu(nowa: str, stara: str) -> list[dict[str, Any]]:
              "opis": "Nowa treść wygląda na zawierającą klucz, token albo hasło. Repozytorium jest lustrem na GitHubie, a sekrety trzyma się w katalogu secrets/."}]
 
 
-def _narzedzia_katalogu(katalog: str | None) -> dict[str, Any]:
+def _narzedzia_katalogu(katalog: str | None, korzen: str) -> dict[str, Any]:
+    """Narzędzia katalogu i testy, które da się w nim teraz uruchomić (te, których pliki są w repozytorium `korzen`)."""
     if katalog is None or katalog not in wdrozenie_konfiguracji.NARZEDZIA:
         return {"katalog": None, "wdrozenie": False, "testy": []}
-    return {"katalog": katalog, "wdrozenie": True, "testy": list(wdrozenie_konfiguracji.NARZEDZIA[katalog].nazwy_testow)}
+    return {"katalog": katalog, "wdrozenie": True, "testy": wdrozenie_konfiguracji.dostepne_testy(korzen, katalog)}
 
 
 # --- odczyty --------------------------------------------------------------------------------------------------------
@@ -136,7 +137,7 @@ def stan(konfiguracja: Konfiguracja) -> dict[str, Any]:
         wynik = git.stan(repo)
         wynik["autor"] = {"nazwa": konfiguracja.autor.nazwa, "email": konfiguracja.autor.email}
         pliki = git.lista_plikow(repo, None)["pliki"]
-        wynik["katalogi"] = [{"nazwa": nazwa, **{k: v for k, v in _narzedzia_katalogu(nazwa).items() if k != "katalog"}}
+        wynik["katalogi"] = [{"nazwa": nazwa, **{k: v for k, v in _narzedzia_katalogu(nazwa, repo.korzen).items() if k != "katalog"}}
                              for nazwa in sorted({p.split("/", 1)[0] for p in pliki if "/" in p} - ZAKAZANE_KATALOGI)]
         return wynik
 
@@ -165,7 +166,7 @@ def plik(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, Any
         wynik: dict[str, Any] = {
             "sciezka": sciezka, "rewizja": skrot or "robocza", "tresc": _tekst(dane, sciezka), "rozmiar": len(dane),
             "rodzaj_kontroli": kontrola_skladni.rodzaj_kontroli(sciezka, dane), "miejsca": miejsca, "ryzyka": ryzyka_miejsc(miejsca),
-            **_narzedzia_katalogu(wdrozenie_konfiguracji.katalog_pliku(sciezka)),
+            **_narzedzia_katalogu(wdrozenie_konfiguracji.katalog_pliku(sciezka), repo.korzen),
         }
         if skrot is None:
             wynik["zmieniono_ns"] = wersja
@@ -256,7 +257,7 @@ def ocen_zapis(repo: git.Repozytorium, konfiguracja: Konfiguracja, sciezka: str,
         "sciezka": sciezka, "kontrola": kontrola, "miejsca": miejsca, "ryzyka": ryzyka,
         "wymaga_potwierdzenia": any(r["wymaga_potwierdzenia"] for r in ryzyka),
         "roznica": git.roznica_tresci(obecny.tresc if obecny else None, tresc, KONTEKST_PODGLADU_ZMIANY) if git.czy_tekst(tresc) else None,
-        **_narzedzia_katalogu(wdrozenie_konfiguracji.katalog_pliku(sciezka)),
+        **_narzedzia_katalogu(wdrozenie_konfiguracji.katalog_pliku(sciezka), repo.korzen),
     }
 
 
