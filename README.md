@@ -1435,8 +1435,8 @@ na serwerze naprawczym i tylko przy `asystent.wlaczony`.
 Claude Code, a bez niej 30 minut / 6 godzin, i rozmowa przechodzi na następne), zapisuje w katalogu roboczym instrukcję, ustawienia i
 `stan.json` (pełny stan wszystkich serwerów po zasłonięciu sekretów, do czytania przez asystenta), po czym startuje jednostkę
 `danaco-diagnostic-asystent-<port>` (`systemd-run`, jedna naraz na usługę) i przekazuje strumień zdarzeń Claude Code (`stream-json`) stronie jako
-`text/event-stream`. Kolejne pytania rozmowy wznawiają sesję (`--resume`); sesje leżą w `/run/danaco-diagnostic/asystent` i znikają przy
-restarcie serwera (strona wtedy zaczyna rozmowę od nowa). Przycisk „Zatrzymaj” zatrzymuje jednostkę; odpowiedź ma też limit czasu
+`text/event-stream`. Kolejne pytania rozmowy wznawiają sesję (`--resume`); sesje Code CLI leżą w `data/asystent/konfiguracja` i przetrwają restart
+serwera (w `/run/danaco-diagnostic/asystent` jest tylko katalog roboczy pytania; rozdziały „Konto i uprawnienia” i „Pamięć rozmowy”). Przycisk „Zatrzymaj” zatrzymuje jednostkę; odpowiedź ma też limit czasu
 (`limit_czasu_s`, domyślnie 15 min) i puls co 15 s, żeby brama nie zerwała połączenia. Kroki narzędzi (polecenie, odczyt, zapis pliku) idą do
 strony jako zdarzenia `narzedzie` i do głosu jako krótkie komunikaty.
 
