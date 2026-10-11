@@ -2,13 +2,18 @@
 
 Moduł jest czysty (nie czyta ani nie zapisuje plików): dostaje pola miejsca, katalog z `config_katalog.zbuduj` i żądane zmiany,
 a zwraca nowe pola z listą różnic. Ostateczną kontrolę poprawności wykonuje `danaco-code-cli zloz` na kandydacie (`config_nakladka`).
+Pozycje silnika (`silnik:<id>`) zmienia `zastosuj_silnik` na obrazie ośmiu plików miejsca (`pliki`), według katalogu silnika.
 """
 
 import copy
 import json
+import re
 from typing import Any
 
-from .config_katalog import MAKS_SEKCJI_ZNAKOW, OPISY_SEKCJI, SEKCJE_TRESCI
+from .config_katalog import (
+    MAKS_SEKCJI_ZNAKOW, OPISY_SEKCJI, PLIKI_MIEJSCA, POWOD_DAWNEGO_UKLADU, PRZEDROSTEK_SILNIKA, SCIEZKA_CALEGO_PLIKU, SEKCJE_TRESCI, UKLAD_NOWY,
+    czesci_sciezki, wartosc_pola_silnika,
+)
 from .uwierzytelnianie import BladAkcji
 
 NAZWA_PLIKU_MIEJSCA = "miejsce.json"
@@ -163,3 +168,314 @@ def zloz_plik_sekcji(sekcja: str, istniejacy: str | None, tresc: str) -> str:
     while naglowek and not naglowek[-1].strip():
         naglowek.pop()
     return "\n".join(naglowek) + "\n" + (f"\n{tresc}\n" if tresc else "")
+
+
+# ---------------------------------------------------------------- pozycje silnika (`silnik:<id>`) na obrazie plików miejsca
+
+MAKS_TEKSTU_SILNIKA = 20_000
+MAKS_LIMITU_HOOKA_S = 3600
+KATALOG_POLECEN_HOOKOW = "/usr/local/sbin/"
+KLUCZE_HOOKA = ("matcher", "polecenie", "limit_s")
+PROGRAM_HOOKA = re.compile(r"^/usr/local/sbin/[A-Za-z0-9][A-Za-z0-9._-]*$")
+ARGUMENT_HOOKA = re.compile(r"^[A-Za-z0-9._:=,/@+%-]+$")
+POCZATKI_JSON = ("{", "[", '"')
+
+
+def _odmowa(opis: str) -> BladAkcji:
+    return BladAkcji("cel-niedozwolony", opis)
+
+
+def rozdziel_zmiany(zmiany: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Zmiany pól pliku miejsca (`zastosuj_pola`) i zmiany pozycji silnika (`zastosuj_silnik`)."""
+    pola = {k: v for k, v in zmiany.items() if not str(k).startswith(PRZEDROSTEK_SILNIKA)}
+    return pola, {k: v for k, v in zmiany.items() if str(k).startswith(PRZEDROSTEK_SILNIKA)}
+
+
+def _json_z_tekstu(etykieta: str, tekst: str) -> Any:
+    """Tekst pozycji typu `json`: poprawny JSON daje wartość, tekst niewyglądający na JSON zostaje napisem, uszkodzony JSON jest błędem."""
+    try:
+        return json.loads(tekst)
+    except ValueError as blad:
+        if tekst.strip().startswith(POCZATKI_JSON):
+            raise _zle(f"Pozycja „{etykieta}”: niepoprawny JSON ({blad}).") from None
+        return tekst
+
+
+def _jest_hookiem(opis: dict[str, Any]) -> bool:
+    return opis["plik"] == "hooki.json" and opis["sciezka"].startswith("dodatkowe.")
+
+
+def sprawdz_hooki(zdarzenie: str, lista: Any) -> list[dict[str, Any]]:
+    """Lista hooków zdarzenia `[{matcher, polecenie, limit_s}]` po sprawdzeniu; polecenie wyłącznie programem z /usr/local/sbin/ z prostymi argumentami."""
+    if not isinstance(lista, list):
+        raise _zle(f"Hooki zdarzenia „{zdarzenie}” muszą być listą obiektów {{matcher, polecenie, limit_s}}.")
+    wynik = []
+    for numer, wpis in enumerate(lista, 1):
+        if not isinstance(wpis, dict) or set(wpis) - set(KLUCZE_HOOKA):
+            raise _zle(f"Hook {numer} zdarzenia „{zdarzenie}”: dozwolone są tylko klucze {', '.join(KLUCZE_HOOKA)}.")
+        matcher, polecenie, limit = wpis.get("matcher", ""), wpis.get("polecenie"), wpis.get("limit_s")
+        if not isinstance(matcher, str) or len(matcher) > 500:
+            raise _zle(f"Hook {numer} zdarzenia „{zdarzenie}”: matcher musi być tekstem do 500 znaków.")
+        czesci = polecenie.split() if isinstance(polecenie, str) else []
+        if not czesci or not PROGRAM_HOOKA.match(czesci[0]) or ".." in polecenie or not all(ARGUMENT_HOOKA.match(a) for a in czesci[1:]):
+            raise _odmowa(
+                f"Hook {numer} zdarzenia „{zdarzenie}”: polecenie musi być programem z {KATALOG_POLECEN_HOOKOW} "
+                "(argumenty bez znaków powłoki)."
+            )
+        normalny: dict[str, Any] = {"matcher": matcher, "polecenie": " ".join(czesci)}
+        if limit is not None:
+            if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAKS_LIMITU_HOOKA_S:
+                raise _zle(f"Hook {numer} zdarzenia „{zdarzenie}”: limit_s musi być liczbą całkowitą od 1 do {MAKS_LIMITU_HOOKA_S}.")
+            normalny["limit_s"] = limit
+        wynik.append(normalny)
+    return wynik
+
+
+def _liczba(opis: dict[str, Any], wartosc: Any) -> int | float:
+    etykieta = opis["etykieta"]
+    if isinstance(wartosc, str):
+        for zamiana in (int, float):
+            try:
+                wartosc = zamiana(wartosc.strip())
+                break
+            except ValueError:
+                continue
+    if isinstance(wartosc, bool) or not isinstance(wartosc, (int, float)) or wartosc != wartosc:
+        raise _zle(f"Pozycja „{etykieta}” musi być liczbą.")
+    if isinstance(wartosc, float) and wartosc.is_integer():
+        wartosc = int(wartosc)
+    if ("min" in opis and wartosc < opis["min"]) or ("max" in opis and wartosc > opis["max"]):
+        raise _zle(f"Pozycja „{etykieta}” musi być liczbą od {opis.get('min', '-∞')} do {opis.get('max', '∞')}.")
+    return wartosc
+
+
+def sprawdz_wartosc_silnika(opis: dict[str, Any], wartosc: Any) -> Any:
+    """Wartość pozycji silnika zgodna z jej typem (`logiczny|wybor|liczba|tekst|json`) w postaci kontrolki; `None` = usunięcie klucza.
+
+    Typ `json` przyjmuje wartość albo jej tekst JSON (tekst niewyglądający na JSON zostaje napisem); pozycje hooków są listą hooków."""
+    etykieta, typ = opis["etykieta"], opis["typ"]
+    if wartosc is None:
+        return None
+    if typ == "logiczny":
+        if not isinstance(wartosc, bool):
+            raise _zle(f"Pozycja „{etykieta}” przyjmuje wartość tak albo nie.")
+        return wartosc
+    if typ == "liczba":
+        return _liczba(opis, wartosc)
+    if typ == "wybor":
+        tekst = ("true" if wartosc else "false") if isinstance(wartosc, bool) else str(wartosc) if isinstance(wartosc, (int, float)) else wartosc
+        if not isinstance(tekst, str) or tekst not in [o["wartosc"] for o in opis.get("opcje", [])]:
+            raise _zle(f"Pozycja „{etykieta}”: wybierz jedną z wartości z listy.")
+        return tekst
+    if typ == "tekst":
+        if not isinstance(wartosc, str):
+            raise _zle(f"Pozycja „{etykieta}” musi być tekstem.")
+        tekst = wartosc.replace("\r\n", "\n")
+        if "\0" in tekst or len(tekst) > MAKS_TEKSTU_SILNIKA:
+            raise _zle(f"Pozycja „{etykieta}” może mieć najwyżej {MAKS_TEKSTU_SILNIKA} znaków bez znaku pustego.")
+        return tekst
+    if typ == "json":
+        dane = _json_z_tekstu(etykieta, wartosc) if isinstance(wartosc, str) else wartosc
+        try:
+            if len(json.dumps(dane, ensure_ascii=False)) > MAKS_TEKSTU_SILNIKA * 5:
+                raise _zle(f"Pozycja „{etykieta}” jest za duża.")
+        except (TypeError, ValueError):
+            raise _zle(f"Pozycja „{etykieta}” nie jest wartością JSON.") from None
+        if _jest_hookiem(opis):
+            return sprawdz_hooki(opis["nazwa"], dane)
+        if opis["sciezka"] == SCIEZKA_CALEGO_PLIKU and not isinstance(dane, dict):
+            raise _zle(f"Pozycja „{etykieta}” (cały plik {opis['plik']}) musi być obiektem JSON.")
+        return dane
+    raise _zle(f"Pozycja „{etykieta}” ma nieobsługiwany typ.")
+
+
+def sprawdz_zakazane_wartosci(opis: dict[str, Any], wartosc: Any) -> None:
+    """Odmowa (`cel-niedozwolony`) dla wartości zakazanej w katalogu: równej `rowna` albo JSON z kluczem `wzorzec_json_klucz` na wierzchu."""
+    if wartosc is None:
+        return
+    for zakaz in opis.get("zakazane_wartosci") or []:
+        opis_zakazu = zakaz.get("opis") or "wartość zakazana w katalogu silnika"
+        if "rowna" in zakaz and str(wartosc if not isinstance(wartosc, bool) else int(wartosc)).strip() == str(zakaz["rowna"]):
+            raise _odmowa(f"Pozycja „{opis['etykieta']}”: wartość {zakaz['rowna']} jest zakazana. {opis_zakazu}")
+        if "wzorzec_json_klucz" in zakaz:
+            dane = wartosc
+            if isinstance(wartosc, str):
+                try:
+                    dane = json.loads(wartosc)
+                except ValueError:
+                    dane = None
+            if isinstance(dane, dict) and zakaz["wzorzec_json_klucz"] in dane:
+                raise _odmowa(f"Pozycja „{opis['etykieta']}”: klucz „{zakaz['wzorzec_json_klucz']}” jest zakazany. {opis_zakazu}")
+
+
+def wartosc_startowa(opis: dict[str, Any], surowa: Any) -> tuple[Any, str | None]:
+    """Wartość startowa z katalogu w postaci kontrolki, sprawdzona jak zmiana; niepasująca daje `(None, uwaga)`."""
+    if surowa is None:
+        return None, None
+    wartosc = surowa
+    if opis["typ"] == "logiczny" and isinstance(surowa, str):
+        wartosc = {"1": True, "true": True, "tak": True, "0": False, "false": False, "nie": False}.get(surowa.strip().lower(), surowa)
+    try:
+        wartosc = sprawdz_wartosc_silnika(opis, wartosc)
+        sprawdz_zakazane_wartosci(opis, wartosc)
+    except BladAkcji as blad:
+        tekst = surowa if isinstance(surowa, str) else json.dumps(surowa, ensure_ascii=False)
+        return None, f"Wartość startowa z katalogu („{tekst[:120]}”) nie pasuje do pozycji: {blad.komunikat}"
+    return wartosc, None
+
+
+def _do_pliku(opis: dict[str, Any], czesci: list[str], wartosc: Any) -> Any:
+    """Wartość w postaci pliku: zmienne zawsze tekstem, flaga logiczna jako `true` albo brak klucza, `true`/`false` z wyboru jako JSON."""
+    if wartosc is None:
+        return None
+    plik, typ = opis["plik"], opis["typ"]
+    if plik == "zmienne.json" and len(czesci) == 2 and czesci[0] == "ustaw":
+        if isinstance(wartosc, bool):
+            return "1" if wartosc else "0"
+        if isinstance(wartosc, (int, float)):
+            return str(wartosc)
+        return wartosc if isinstance(wartosc, str) else json.dumps(wartosc, ensure_ascii=False, separators=(",", ":"))
+    if plik == "flagi.json" and len(czesci) == 2 and czesci[0] == "ustaw":
+        if typ == "logiczny":
+            return True if wartosc else None
+        return str(wartosc) if isinstance(wartosc, (int, float)) and not isinstance(wartosc, bool) else wartosc
+    if typ == "wybor" and wartosc in ("true", "false"):
+        return wartosc == "true"
+    return wartosc
+
+
+def _wartosc_w(dane: Any, czesci: list[str]) -> Any:
+    for czesc in czesci:
+        if not isinstance(dane, dict) or czesc not in dane:
+            return None
+        dane = dane[czesc]
+    return dane
+
+
+def _ustaw_w_pliku(dane: dict[str, Any], czesci: list[str], wartosc: Any) -> None:
+    """Ustawienie klucza (z brakującymi obiektami po drodze) albo, dla `None`, usunięcie bez zakładania pustych obiektów."""
+    if wartosc is None:
+        rodzic = _wartosc_w(dane, czesci[:-1]) if len(czesci) > 1 else dane
+        if isinstance(rodzic, dict):
+            rodzic.pop(czesci[-1], None)
+        return
+    biezacy = dane
+    for czesc in czesci[:-1]:
+        if not isinstance(biezacy.get(czesc), dict):
+            biezacy[czesc] = {}
+        biezacy = biezacy[czesc]
+    biezacy[czesci[-1]] = wartosc
+
+
+def _narzedzia_domyslne(silnik: dict[str, Any]) -> list[str]:
+    """Lista narzędzi wbudowanych, gdy plik jej nie ma (silnik daje wtedy wszystkie): edytowalne narzędzia katalogu istniejące w wersji."""
+    return sorted(o["nazwa"] for o in silnik.get("pola", []) if o.get("rodzaj") == "narzedzie" and o["edytowalne"] and o.get("istnieje_w_wersji") is not False)
+
+
+def _nalozenie(nowe: dict[str, dict[str, Any]], opis: dict[str, Any], wartosc: Any, silnik: dict[str, Any]) -> None:
+    plik, sciezka = opis["plik"], opis["sciezka"]
+    dane = nowe.setdefault(plik, {})
+    if opis.get("rodzaj") == "narzedzie" and plik == "narzedzia.json":
+        lista = dane.get(sciezka)
+        if wartosc is None and not isinstance(lista, list):
+            return
+        nazwy = set(lista if isinstance(lista, list) else _narzedzia_domyslne(silnik))
+        nazwy.add(opis["nazwa"]) if wartosc else nazwy.discard(opis["nazwa"])
+        dane[sciezka] = sorted(n for n in nazwy if isinstance(n, str))
+        return
+    if sciezka == SCIEZKA_CALEGO_PLIKU:
+        nowe[plik] = copy.deepcopy(wartosc) if wartosc is not None else {}
+        return
+    czesci = czesci_sciezki(plik, sciezka)
+    _ustaw_w_pliku(dane, czesci, copy.deepcopy(_do_pliku(opis, czesci, wartosc)))
+
+
+def _miejsce_surowe(opis: dict[str, Any]) -> tuple[str, list[str]] | None:
+    """Miejsce, w którym pozycja zablokowana pojawiłaby się wpisana wprost (zmienna w `ustaw`, flaga w `ustaw`, klucz ustawień)."""
+    rodzaj, nazwa = opis.get("rodzaj"), opis["nazwa"]
+    if rodzaj in ("zmienna", "zmienna_ogolna"):
+        return "zmienne.json", ["ustaw", nazwa]
+    if rodzaj == "flaga":
+        return "flagi.json", ["ustaw", nazwa]
+    if rodzaj == "ustawienie":
+        return "ustawienia.json", nazwa.split(".")
+    if opis.get("zabronione") and opis["plik"] in PLIKI_MIEJSCA and not opis["sciezka"].startswith("("):
+        return opis["plik"], czesci_sciezki(opis["plik"], opis["sciezka"])
+    return None
+
+
+def _sprawdz_pliki(stare: dict[str, Any], nowe: dict[str, dict[str, Any]], silnik: dict[str, Any]) -> None:
+    """Reguły plików po wszystkich zmianach (także zmian całych obiektów): blokady, wartości zakazane, zmienne tekstem, narzędzia, hooki."""
+    for opis in silnik.get("pola", []):
+        if opis["edytowalne"]:
+            continue
+        if opis.get("rodzaj") == "narzedzie" and opis["plik"] == "narzedzia.json":
+            if wartosc_pola_silnika(opis, nowe) and not wartosc_pola_silnika(opis, stare):
+                raise _odmowa(f"Narzędzia „{opis['nazwa']}” nie można włączyć: {opis['powod']}")
+            continue
+        miejsce = _miejsce_surowe(opis)
+        if miejsce is None:
+            continue
+        plik, czesci = miejsce
+        bylo, jest = _wartosc_w(stare.get(plik), czesci), _wartosc_w(nowe.get(plik), czesci)
+        if jest is not None and jest != bylo:
+            raise _odmowa(f"Pozycji „{opis['etykieta']}” nie wpisuje się w {plik}: {opis['powod']}")
+    for opis in silnik.get("pola", []):
+        if opis.get("zakazane_wartosci") and opis["plik"] in PLIKI_MIEJSCA:
+            jest = wartosc_pola_silnika(opis, nowe)
+            if jest != wartosc_pola_silnika(opis, stare):
+                sprawdz_zakazane_wartosci(opis, jest)
+    zmienne, zmienne_stare = nowe.get("zmienne.json") or {}, stare.get("zmienne.json") or {}
+    if zmienne.get("ustaw") != zmienne_stare.get("ustaw"):
+        ustaw = zmienne.get("ustaw", {})
+        if not isinstance(ustaw, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in ustaw.items()):
+            raise _zle("Plik zmienne.json: „ustaw” musi być obiektem {NAZWA: tekst}; wartości zmiennych są zawsze tekstem.")
+    narzedzia, narzedzia_stare = nowe.get("narzedzia.json") or {}, stare.get("narzedzia.json") or {}
+    if narzedzia.get("wbudowane") != narzedzia_stare.get("wbudowane") and "wbudowane" in narzedzia:
+        lista = narzedzia["wbudowane"]
+        if not isinstance(lista, list) or not all(isinstance(n, str) and n for n in lista) or len(set(lista)) != len(lista):
+            raise _zle("Plik narzedzia.json: „wbudowane” musi być listą różnych nazw narzędzi.")
+        narzedzia["wbudowane"] = sorted(lista)
+    hooki, hooki_stare = nowe.get("hooki.json") or {}, stare.get("hooki.json") or {}
+    if hooki.get("dodatkowe") != hooki_stare.get("dodatkowe") and "dodatkowe" in hooki:
+        dodatkowe = hooki["dodatkowe"]
+        if not isinstance(dodatkowe, dict):
+            raise _zle("Plik hooki.json: „dodatkowe” musi być obiektem {Zdarzenie: [hooki]}.")
+        zdarzenia = {o["nazwa"] for o in silnik.get("pola", []) if o.get("rodzaj") == "zdarzenie_hooka"}
+        for zdarzenie, lista in dodatkowe.items():
+            if lista != (hooki_stare.get("dodatkowe") or {}).get(zdarzenie):
+                if zdarzenia and zdarzenie not in zdarzenia:
+                    raise _zle(f"Plik hooki.json: zdarzenie „{zdarzenie}” nie występuje w katalogu silnika.")
+                dodatkowe[zdarzenie] = sprawdz_hooki(zdarzenie, lista)
+
+
+def zastosuj_silnik(pliki: dict[str, Any], zmiany: Any, silnik: dict[str, Any] | None = None, uklad: str = UKLAD_NOWY) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """Nowy obraz plików miejsca po zmianach `{"silnik:<id>": wartość}` (`None` = usuń klucz) i różnice `{pole, etykieta, plik, bylo, jest}`.
+
+    `silnik` to sekcja `silnik` z `config_katalog.zbuduj`. Pozycja zablokowana, w miejscu dawnego układu albo z wartością zakazaną daje
+    `cel-niedozwolony` z powodem; zła wartość daje `zle-zadanie`. Odrzucenie jednej zmiany odrzuca całość, a wejście nie jest zmieniane."""
+    if not isinstance(zmiany, dict):
+        raise _zle("Zmiany pozycji silnika muszą być obiektem {\"silnik:<id>\": wartość}.")
+    if silnik is None or not silnik.get("dostepny"):
+        raise _odmowa(f"Pozycji silnika nie można teraz zmienić: {(silnik or {}).get('powod') or 'brak katalogu silnika.'}")
+    if uklad != UKLAD_NOWY:
+        raise _odmowa(f"Pozycje silnika są w tym miejscu tylko do odczytu: {POWOD_DAWNEGO_UKLADU}")
+    opisy = {o["pole"]: o for o in silnik.get("pola", [])}
+    stare = {nazwa: copy.deepcopy(dane) if isinstance(dane, dict) else {} for nazwa, dane in (pliki or {}).items()}
+    nowe = copy.deepcopy(stare)
+    roznice: list[dict[str, Any]] = []
+    for adres, surowa in zmiany.items():
+        opis = opisy.get(adres)
+        if opis is None:
+            raise _zle(f"Pozycja „{adres}” nie istnieje w katalogu silnika.")
+        if not opis["edytowalne"]:
+            raise _odmowa(f"Pozycja „{opis['etykieta']}” nie jest edytowalna: {opis['powod']}")
+        wartosc = sprawdz_wartosc_silnika(opis, surowa)
+        sprawdz_zakazane_wartosci(opis, wartosc)
+        bylo = wartosc_pola_silnika(opis, nowe)
+        _nalozenie(nowe, opis, wartosc, silnik)
+        jest = wartosc_pola_silnika(opis, nowe)
+        if bylo != jest:
+            roznice.append({"pole": adres, "etykieta": opis["etykieta"], "plik": opis["plik"], "bylo": bylo, "jest": jest})
+    _sprawdz_pliki(stare, nowe, silnik)
+    return nowe, roznice
