@@ -107,6 +107,7 @@ class Usluga:
         self._html: bytes | None = None
         self._html_czas = 0.0
         self._ostatnia_probka = 0.0
+        self._ostatni_postep = 0.0
         self._serwery: list[SerwerHTTP | SerwerHTTPGniazdo] = []
         self._watki: list[threading.Thread] = []
 
@@ -173,10 +174,21 @@ class Usluga:
 
     # --- wątki ---------------------------------------------------------------------------------
 
+    def _zglos_postep(self) -> None:
+        """Zbieranie coś skończyło (polecenie albo sekcja próbki): strażnik systemd nie ma powodu restartować wolnej, ale żywej usługi."""
+        with self._blokada:
+            self._ostatni_postep = time.monotonic()
+
+    def wiek_bez_postepu(self) -> float:
+        """Sekundy od ostatniej gotowej próbki albo ostatniego postępu zbierania (zależnie od tego, co nowsze); od tego zależy strażnik systemd."""
+        with self._blokada:
+            return time.monotonic() - max(self._ostatnia_probka, self._ostatni_postep)
+
     def _probka(self) -> None:
         k = Kontekst(self.ustawienia, self.poprzednia)
         k.sasiedzi = self.sasiedzi.informacje()
         k.sekcja_stron = self.monitor_stron.sekcja
+        k.postep = self._zglos_postep
         stan = modul_stanu.zbierz_serwer(k, self.trend)
         dyski_szczegoly.sprzatnij_okresowo(k)
         tresc = json.dumps(stan, ensure_ascii=False, separators=(",", ":"))
@@ -330,12 +342,11 @@ class Usluga:
         powiadom_systemd(f"READY=1\nSTATUS=Nasłuch: {', '.join(self.ustawienia.nasluch)}:{self.ustawienia.port}")
         dziennik.info(f"start serwer={self.ustawienia.serwer} nasluch={','.join(self.ustawienia.nasluch)}:{self.ustawienia.port} wyjscie={self.ustawienia.wyjscie}")
         while not select.select([budzik_odczyt], [], [], PRZERWA_STRAZNIKA_S)[0]:
-            with self._blokada:
-                wiek = time.monotonic() - self._ostatnia_probka
+            wiek = self.wiek_bez_postepu()
             if wiek < MAKS_WIEK_PROBKI_DLA_STRAZNIKA_S:
                 powiadom_systemd("WATCHDOG=1")
             else:
-                dziennik.blad(f"zbieranie nie kończy próbek od {wiek:.0f} s — usługa nie zgłasza się strażnikowi systemd")
+                dziennik.blad(f"zbieranie nie robi postępu od {wiek:.0f} s (żadne polecenie ani sekcja próbki się nie skończyły) — usługa nie zgłasza się strażnikowi systemd")
         powiadom_systemd("STOPPING=1")
         self.zatrzymaj()
         dziennik.info("zatrzymanie")

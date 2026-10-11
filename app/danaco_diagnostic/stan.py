@@ -9,17 +9,23 @@ from .sasiedzi import StanSasiada
 from .trend import KROK_S, Trend
 from .ustawienia import Ustawienia
 
+def _po[T](k: Kontekst, sekcja: T) -> T:
+    """Oddaje sekcję i zgłasza postęp zbierania (patrz `Kontekst.postep`)."""
+    k.postep()
+    return sekcja
+
+
 def zbierz_serwer(k: Kontekst, trend: Trend | None = None) -> dict[str, Any]:
     """Pełna próbka lokalnego serwera: wszystkie sekcje kontraktu 4.2 z alarmami i trendem."""
     poczatek = time.monotonic()
     sesje.podlacz(k)
-    sekcja_kontenerow = kontenery.zbierz(k)
-    wynik_procesow = bezpiecznie("procesy", "Nie udało się odczytać listy procesów (/proc).", lambda: procesy.zbierz(k))
+    sekcja_kontenerow = _po(k, kontenery.zbierz(k))
+    wynik_procesow = _po(k, bezpiecznie("procesy", "Nie udało się odczytać listy procesów (/proc).", lambda: procesy.zbierz(k)))
     sekcja_procesow_niedostepna = wynik_procesow.get("dostepne") is False
-    sekcja_uslug = uslugi.zbierz(k)
+    sekcja_uslug = _po(k, uslugi.zbierz(k))
     if sekcja_kontenerow.get("dostepne"):
         kontenery.uzupelnij_pamiec(k, sekcja_kontenerow)
-    podstawa = system.zbierz(k)
+    podstawa = _po(k, system.zbierz(k))
     procesor, pamiec = podstawa["procesor"], podstawa["pamiec"]
     if procesor.get("dostepne") is not False:
         procesor["najwiecej"] = [] if sekcja_procesow_niedostepna else wynik_procesow["najwiecej_cpu"]
@@ -43,17 +49,17 @@ def zbierz_serwer(k: Kontekst, trend: Trend | None = None) -> dict[str, Any]:
         "uslugi": sekcja_uslug,
         "kontenery": sekcja_kontenerow,
         "procesy": wynik_procesow if sekcja_procesow_niedostepna else wynik_procesow["procesy"],
-        "maszyny": maszyny.zbierz(k),
-        "siec": siec.zbierz(k),
-        "sesje": sesje.zbierz(k),
-        "kosz": kosz.zbierz(k),
-        "kopie": kopie.zbierz(k),
+        "maszyny": _po(k, maszyny.zbierz(k)),
+        "siec": _po(k, siec.zbierz(k)),
+        "sesje": _po(k, sesje.zbierz(k)),
+        "kosz": _po(k, kosz.zbierz(k)),
+        "kopie": _po(k, kopie.zbierz(k)),
         "strony": k.sekcja_stron() if k.sekcja_stron is not None else niedostepne("Sprawdzanie stron i usług nie jest uruchomione."),
-        "zadania": zadania.zbierz(k),
-        "kontrole": kontrole_zewnetrzne.zbierz(k),
-        "aktualizacje": bezpiecznie("aktualizacje", "Nie udało się odczytać stanu aktualizacji systemu.", lambda: aktualizacje.zbierz(k)),
-        "zdrowie_dyskow": zdrowie_dyskow.zbierz(k),
-        "danaco_config": bezpiecznie("danaco_config", "Nie udało się ustalić stanu konfiguracji Code CLI.", lambda: config_raport.sekcja_stanu(k)),
+        "zadania": _po(k, zadania.zbierz(k)),
+        "kontrole": _po(k, kontrole_zewnetrzne.zbierz(k)),
+        "aktualizacje": _po(k, bezpiecznie("aktualizacje", "Nie udało się odczytać stanu aktualizacji systemu.", lambda: aktualizacje.zbierz(k))),
+        "zdrowie_dyskow": _po(k, zdrowie_dyskow.zbierz(k)),
+        "danaco_config": _po(k, bezpiecznie("danaco_config", "Nie udało się ustalić stanu konfiguracji Code CLI.", lambda: config_raport.sekcja_stanu(k))),
     }
     sekcja_kosza = stan["kosz"]
     if isinstance(sekcja_kosza, dict) and sekcja_kosza.get("dostepne") is not False:

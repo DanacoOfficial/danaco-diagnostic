@@ -135,6 +135,34 @@ class TestUslugi(PodstawaUslugi):
         pierwszy = json.loads(self.pobierz(port, "/api/stan/lokalny")[2])["zebrano"]
         self.czekaj(lambda: json.loads(self.pobierz(port, "/api/stan/lokalny")[2])["zebrano"] != pierwszy, "kolejna próbka stanu")
 
+    def test_wolne_zbieranie_z_postepem_nie_zatrzymuje_straznika(self) -> None:
+        """Przeciążony serwer wydłuża próbkę ponad dwie minuty, ale każde zakończone polecenie to postęp: wiek dla strażnika liczy się od niego."""
+        usluga = self.nowa("a", wolny_port())
+        with usluga._blokada:
+            usluga._ostatnia_probka = time.monotonic() - 300
+        self.assertGreater(usluga.wiek_bez_postepu(), 290)
+        usluga._zglos_postep()
+        self.assertLess(usluga.wiek_bez_postepu(), 5)
+
+    def test_zakonczone_polecenia_i_sekcje_zglaszaja_postep(self) -> None:
+        from danaco_diagnostic import stan as modul_stanu
+        from danaco_diagnostic.kontekst import Kontekst
+
+        zgloszenia: list[str] = []
+        k = Kontekst(ustawienia_probne(self.katalog), wykonawca=lambda argv, czas_s: (0, ""), postep=lambda: zgloszenia.append("p"))
+        k.uruchom(["true"])
+        self.assertEqual(len(zgloszenia), 1)
+
+        def blad(argv: list[str], czas_s: float) -> tuple[int, str]:
+            raise OSError("brak")
+
+        k.wykonawca = blad
+        with self.assertRaises(OSError):
+            k.uruchom(["true"])
+        self.assertEqual(len(zgloszenia), 2, "postęp także po poleceniu, które się nie udało")
+        self.assertEqual(modul_stanu._po(k, 5), 5)
+        self.assertEqual(len(zgloszenia), 3)
+
     def test_uszkodzony_szablon_nie_wylacza_api(self) -> None:
         port = wolny_port()
         usluga = self.nowa("a", port)

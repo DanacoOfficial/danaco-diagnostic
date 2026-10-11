@@ -80,6 +80,9 @@ class Kontekst:
     sekcja_stron: Callable[[], dict[str, Any]] | None = None
     czy_sesja_aktywna: Callable[[Any], bool] = sesja_uznana_za_aktywna
     zapisuje_historie_alarmow: bool = True
+    # Wołane po każdym zakończonym poleceniu i po każdej sekcji próbki: usługa wie dzięki temu, że wolne zbieranie nadal postępuje (strażnik systemd
+    # restartuje usługę dopiero przy braku postępu, a nie przy próbce wydłużonej przez przeciążony serwer).
+    postep: Callable[[], None] = lambda: None
     # Adres, z którego właściciel zlecił bieżącą akcję, i sekret tej akcji (np. nowe hasło konta); sekret nie trafia do dziennika ani do wyświetlenia.
     zrodlo_zadania: str | None = None
     sekret_zadania: str | None = field(default=None, repr=False)
@@ -90,7 +93,10 @@ class Kontekst:
         return self.poprzednia[klucz]
 
     def uruchom(self, argv: list[str], czas_s: float = 5.0) -> tuple[int, str]:
-        return self.wykonawca(argv, czas_s)
+        try:
+            return self.wykonawca(argv, czas_s)
+        finally:
+            self.postep()
 
     def teraz_unix(self) -> float:
         return self.teraz.timestamp()
