@@ -136,7 +136,11 @@ def zweryfikuj_rejestracje(odpowiedz: Any, wyzwanie: bytes, rp_id: str, pochodze
         klucz_cose, _ = cbor.dekoduj_poczatek(reszta[18 + dlugosc:])
     except cbor.BladCbor as blad:
         raise _blad("Klucz publiczny ma niepoprawny format.") from blad
-    klucz = _klucz_z_cose(klucz_cose)
+    try:
+        klucz = _klucz_z_cose(klucz_cose)
+    except ValueError as blad:
+        # Punkt spoza krzywej albo moduł RSA, którego biblioteka nie przyjmie: odpowiedź uwierzytelniacza jest zła, to nie błąd usługi.
+        raise _blad("Klucz publiczny ma niepoprawny format.") from blad
     if b64url(identyfikator) != odpowiedz.get("id"):
         raise _blad("Identyfikator klucza nie zgadza się z odpowiedzią.")
     pem = klucz.public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode("ascii")
