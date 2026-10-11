@@ -15,13 +15,15 @@ from stat import S_ISDIR
 from typing import Any
 
 from .dziennik import dziennik
-from .kontekst import BladZrodla, Kontekst, iso
+from .kontekst import BladZrodla, Kontekst, iso, unix_z_iso
 
 ZNACZNIK_WPISU = re.compile(r"^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-")
 ROZMIAR_BLOKU_STAT = 512
 LIMIT_PRZEJSCIA_S = 60.0
 MAKS_GLEBOKOSC = 12
 NAZWA_CZASOMIERZA = "danaco-kosz-czysc.timer"
+WAZNOSC_TERMINU_S = 300.0
+PONOWIENIE_TERMINU_S = 30.0
 
 
 class StanKosza:
@@ -30,6 +32,8 @@ class StanKosza:
         self.wynik: dict[str, Any] | None = None
         self.zmierzono = 0.0
         self.watek: threading.Thread | None = None
+        # Termin następnego czyszczenia: odczyt z systemd co kilka minut zamiast przy każdej próbce (zmienia się raz na dobę).
+        self.termin: tuple[float, str | None] | None = None
 
 
 def czas_z_nazwy(nazwa: str) -> float | None:
@@ -115,7 +119,9 @@ def _odswiez(stan: StanKosza, kosz: Path) -> None:
     except (OSError, TimeoutError) as blad:
         dziennik.blad_zrodla("kosz", blad)
         with stan.blokada:
-            stan.wynik = {"dostepne": False, "powod": "Nie udało się zmierzyć kosza w wyznaczonym czasie."}
+            # Poprzedni udany pomiar (z własnym czasem „zmierzono”) mówi więcej niż „niedostępne”: pomiar nie powiódł się, bo serwer jest przeciążony.
+            if not (stan.wynik or {}).get("dostepne"):
+                stan.wynik = {"dostepne": False, "powod": "Nie udało się zmierzyć kosza w wyznaczonym czasie."}
             stan.zmierzono = time.monotonic()
         return
     with stan.blokada:
@@ -127,6 +133,22 @@ def termin_z_czasomierza(tekst: str) -> int | None:
     """Znacznik uniksowy z wyjścia `systemctl show --timestamp=unix -p NextElapseUSecRealtime` (`…=@1791409500`)."""
     wartosc = tekst.strip().partition("=")[2]
     return int(wartosc[1:]) if wartosc.startswith("@") and wartosc[1:].isdigit() else None
+
+
+def _nastepne_czyszczenie_z_pamieci(k: Kontekst, stan: StanKosza) -> str | None:
+    """Termin z pamięci podręcznej; przy błędzie odczytu (przeciążony systemd) zostaje ostatni znany termin, o ile jeszcze nie minął."""
+    teraz = time.monotonic()
+    with stan.blokada:
+        zapamietany = stan.termin
+    if zapamietany is not None and teraz - zapamietany[0] < WAZNOSC_TERMINU_S:
+        return zapamietany[1]
+    odczytany = _nastepne_czyszczenie(k)
+    if odczytany is None and zapamietany is not None and zapamietany[1] is not None and (unix_z_iso(zapamietany[1]) or 0) > k.teraz_unix():
+        odczytany = zapamietany[1]
+    with stan.blokada:
+        # Brak terminu sprawdza się ponownie po krótkiej chwili, a nie dopiero po pełnym okresie ważności.
+        stan.termin = (teraz if odczytany else teraz - WAZNOSC_TERMINU_S + PONOWIENIE_TERMINU_S, odczytany)
+    return odczytany
 
 
 def _nastepne_czyszczenie(k: Kontekst) -> str | None:
@@ -159,5 +181,5 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
         return {"dostepne": True, "sciezka": sciezka, "rozmiar_b": None, "wpisy": None, "najstarszy": None, "nastepne_czyszczenie": None, "zmierzono": None}
     wynik["sciezka"] = sciezka
     if wynik.get("dostepne"):
-        wynik["nastepne_czyszczenie"] = _nastepne_czyszczenie(k)
+        wynik["nastepne_czyszczenie"] = _nastepne_czyszczenie_z_pamieci(k, stan)
     return wynik

@@ -1,6 +1,7 @@
 import os
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from danaco_diagnostic import kosz
 
@@ -72,6 +73,36 @@ class TestKosza(PrzypadekZKatalogiem):
         self.assertEqual((drugi["rozmiar_b"], drugi["wpisy"]), (oczekiwany, 3))
         self.assertEqual(drugi["nastepne_czyszczenie"], "2026-10-04T00:00:00Z")
         self.assertRegex(drugi["zmierzono"], r"^\d{4}-\d\d-\d\dT")
+
+    def test_termin_czyszczenia_z_pamieci_i_ostatni_znany_przy_bledzie(self) -> None:
+        polecenia: list[list[str]] = []
+        odpowiedzi = [(0, "NextElapseUSecRealtime=@4102444800\n"), (1, "")]
+
+        def wykonawca(argv: list[str], czas_s: float) -> tuple[int, str]:
+            polecenia.append(argv)
+            return odpowiedzi.pop(0) if len(odpowiedzi) > 1 else odpowiedzi[0]
+
+        k = self.kontekst(wykonawca=wykonawca)
+        stan = kosz.StanKosza()
+        pierwszy = kosz._nastepne_czyszczenie_z_pamieci(k, stan)
+        self.assertEqual(pierwszy, "2100-01-01T00:00:00Z")
+        self.assertEqual(kosz._nastepne_czyszczenie_z_pamieci(k, stan), pierwszy)
+        self.assertEqual(len(polecenia), 1, "w okresie ważności systemd nie jest pytany ponownie")
+        stan.termin = (stan.termin[0] - kosz.WAZNOSC_TERMINU_S - 1, stan.termin[1])
+        self.assertEqual(kosz._nastepne_czyszczenie_z_pamieci(k, stan), pierwszy, "błąd odczytu zostawia ostatni znany termin")
+        self.assertEqual(len(polecenia), 2)
+
+    def test_nieudany_pomiar_zostawia_ostatni_udany_wynik(self) -> None:
+        stan = kosz.StanKosza()
+        stan.wynik = {"dostepne": True, "rozmiar_b": 5, "wpisy": 2, "najstarszy": None, "zmierzono": "2026-10-11T10:00:00Z"}
+        with mock.patch.object(kosz, "zmierz", side_effect=TimeoutError("przejście po koszu trwa zbyt długo")):
+            kosz._odswiez(stan, self.katalog / "kosz")
+        self.assertEqual(stan.wynik["rozmiar_b"], 5)
+        self.assertTrue(stan.wynik["dostepne"])
+        pusty = kosz.StanKosza()
+        with mock.patch.object(kosz, "zmierz", side_effect=TimeoutError("x")):
+            kosz._odswiez(pusty, self.katalog / "kosz")
+        self.assertFalse(pusty.wynik["dostepne"])
 
 
 if __name__ == "__main__":
