@@ -936,22 +936,24 @@ stronie, moduły `uprawnienia.py`, `acl_posix.py` i `podglady_uprawnien.py`): zm
 wykonanie dla właściciela, grupy i pozostałych z podglądem ósemkowym, bit grupy setgid dla katalogów), wpisów ACL dla kont i grup
 oraz domyślnych ACL katalogu, także dla zawartości katalogu. API (wymaga sesji): `POST /api/pliki/uprawnienia/odczyt
 {"serwer","sciezki":[…]}` → `wpisy[]` (`typ`, `wlasciciel`, `grupa`, `prawa`, `oktalnie`, `setuid`, `setgid`, `sticky`, `acl`; wpis
-odrzucony zasadami ma `odmowa`) oraz listy `konta` i `grupy` do wyboru; `POST …/podglad` i `POST …/ustaw` z polami `sciezka`,
+niemożliwy do otwarcia bezpiecznie ma `odmowa`, a wpis poza zwykłym miejscem pracy ma `ostrzezenia`) oraz listy `konta` i `grupy` do wyboru; `POST …/podglad` i `POST …/ustaw` z polami `sciezka`,
 `wlasciciel`, `grupa`, `prawa` (trzy cyfry ósemkowe), `setgid`, `rekurencja`, `zawartosc` (`prawa_plikow`, `prawa_katalogow`,
 `setgid_katalogow`) i `acl` (lista `{"dzialanie":"ustaw"|"usun","rodzaj":"konto"|"grupa","nazwa","prawa":0–7,"domyslne"}`). Pole
 pominięte oznacza „bez zmian”; wymagana jest co najmniej jedna zmiana. Wykonuje je `danaco-diagnostic pliki
 uprawnienia-odczyt|uprawnienia-podglad|uprawnienia-ustaw '<JSON>'` jako root, na drugim serwerze przez ten sam SSH co reszta
 eksploratora (serwer docelowy musi mieć wersję programu z tą funkcją).
-- Zakres: tylko drzewa danych: `/danaco-*/danaco-projects/*`, `/danaco-*/danaco-cloud/*`, `/danaco-*/danaco-user/<konto>/*`,
-`/home/<konto>/*`, `/srv/*`, `/tmp/*` i `/var/www/*` (strony WWW mają tam własnych właścicieli, a to dane, nie system). Odmowa
-`uprawnienia-systemowe` dla wszystkiego innego (`/`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib*`, `/boot`, `/proc`, `/sys`, `/dev`, `/run`,
-`/var` poza `/var/www`, `/root`, `/snap`, `/opt`, `/danaco-*/danaco-services`, `-programs`, `-cache`, `-trash`, `-config`, `-mail`…), dla
-katalogów głównych drzew, katalogów krytycznych eksploratora (`sciezka_krytyczna`; to polityka zakresu narzędzia uprawnień, osobna od ostrzeżeń), katalogu usługi diagnostyki (`wyjscie` z ustawień), koszy,
-`.ssh` i `authorized_keys*`. W katalogu konta (`danaco-user/<konto>`, `/home/<konto>`) dozwolone są tylko katalogi projektów (nazwa
-zaczyna się od litery lub cyfry, poza `klucze`, `sekrety`, `secrets` i `CLAUDE.md`) oraz `danaco-user/sessions`; żaden wpis z kropką na
-żadnej głębokości (`.claude`, `.config`, `.bashrc`, `.profile`, `.erlang.cookie`, `.env`, `.git`…). W `/tmp` odmowa dla wpisów z kropką
-na najwyższym poziomie (`.X11-unix`, `.ICE-unix`) i dla `systemd-private-*` na każdej głębokości, w `/var/www` dla `acme`. Te same
-reguły wycinają wpisy z rekurencji.
+- Zakres: zwykłym miejscem pracy są drzewa danych: `/danaco-*/danaco-projects/*`, `/danaco-*/danaco-cloud/*`, `/danaco-*/danaco-user/<konto>/*`,
+`/home/<konto>/*`, `/srv/*`, `/tmp/*` i `/var/www/*` (strony WWW mają tam własnych właścicieli, a to dane, nie system). Zmiana poza nimi
+nie jest blokowana (decyzja właściciela, R-08): odczyt i podgląd zwracają `ostrzezenia` ze skutkami, a strona pokazuje je w oknie przed
+zatwierdzeniem. Ostrzeżenie dostają: system (`/`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib*`, `/boot`, `/proc`, `/sys`, `/dev`, `/run`,
+`/var` poza `/var/www`, `/root`, `/snap`, `/opt`, `/danaco-*/danaco-services`, `-programs`, `-cache`, `-trash`, `-config`, `-mail`…), katalogi
+główne drzew, katalogi krytyczne eksploratora (`sciezka_krytyczna`), katalog usługi diagnostyki (`wyjscie` z ustawień), kosze,
+`.ssh` i `authorized_keys*`. W katalogu konta (`danaco-user/<konto>`, `/home/<konto>`) zwykłe są katalogi projektów (nazwa
+zaczyna się od litery lub cyfry, poza `klucze`, `sekrety`, `secrets` i `CLAUDE.md`) oraz `danaco-user/sessions`; wpis z kropką na
+dowolnej głębokości (`.claude`, `.config`, `.bashrc`, `.profile`, `.erlang.cookie`, `.env`, `.git`…) dostaje ostrzeżenie. W `/tmp` ostrzega
+wpis z kropką na najwyższym poziomie (`.X11-unix`, `.ICE-unix`) i `systemd-private-*` na każdej głębokości, w `/var/www` katalog `acme`.
+Rekurencja po drzewie danych pomija takie wpisy (liczone jako `pominiete.chronione`); gdy sam cel leży poza drzewami danych, obejmuje całą
+zawartość, bo właściciel potwierdził ostrzeżenie.
 - Ścieżka jest otwierana składnik po składniku bez podążania za dowiązaniami (`O_NOFOLLOW`, kontrola `st_dev`/`st_ino`): dowiązanie
 w drodze albo na końcu to odmowa `uprawnienia-dowiazanie`, pliki specjalne to `uprawnienia-rodzaj`, a zwykły plik z `st_nlink > 1`
 (twarde dowiązanie, np. pliki współdzielone z `danaco-programs`) to odmowa `uprawnienia-twarde-dowiazanie`. Zmiany idą na
@@ -968,7 +970,7 @@ plik jest wykonywalny (jak `X` w `chmod`).
 - Konta i grupy do wyboru: `root`, konta od UID 1000 i konta `danaco-…` poniżej 1000 (bez `danaco-nexus`, konta piaskownicy
 klientów), grupy od GID 1000, grupy `danaco-…` oraz grupy poniżej 1000, do których należy konto zwykłe (na danaco-nexus wspólne grupy
 pracy mają GID poniżej 1000), bez grup uprzywilejowanych i technicznych (`sudo`, `docker`, `adm`, `disk`, `kvm`, `systemd-journal`…).
-Nazwa spoza listy daje `konto-niedozwolone`.
+Odczyt podaje też listy `konta_pozostale` i `grupy_pozostale` (pozostałe istniejące konta i grupy): można je przypisać, a podgląd ostrzega o skutku. Nazwa, której nie ma w systemie, daje `konto-nieznane`.
 - Podgląd jest warunkiem każdej zmiany, także bez rekurencji: `podglad` zwraca `bylo` i `bedzie` celu, przy rekurencji `wpisy`,
 `do_zmiany` i `pominiete`, oraz jednorazowy `token_podgladu` (ważny 5 minut, `wazny_s`). Usługa wiąże token (HMAC kluczem losowanym przy
 starcie) z serwerem, ścieżką, i-węzłem celu, parametrami zmiany i liczbą wpisów; `ustaw` wymaga pola `token_podgladu`, zużywa token przy
