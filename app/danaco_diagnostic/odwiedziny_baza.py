@@ -244,8 +244,15 @@ _WYMIARY_NIEPEWNYCH = ("kraj", "miasto", "firma", "zrodlo_typ", "jezyk", "robot"
 _WYMIARY_UZYTKOWNIKOW = ("kraj", "firma")
 
 
+def godzina_scienna(t: float) -> str:
+    """Godzina zegara w czasie polskim (`00`–`23`) dla chwili `t`; w dniu zmiany czasu wskazuje zegar, a nie liczbę godzin od północy
+    (po przejściu na czas letni pierwsza godzina po 02:00 to `03`, po powrocie do zimowego godzina 02:00 liczy się raz, z obu przebiegów zegara)."""
+    return datetime.fromtimestamp(t, _STREFA).strftime("%H") if _STREFA else datetime.fromtimestamp(t).astimezone().strftime("%H")
+
+
 def przelicz_dzien(polaczenie: sqlite3.Connection, dzien: str, witryna: str) -> None:
     """Przelicza od zera agregaty jednego dnia jednej witryny z wizyt, które zaczęły się tego dnia (czasu polskiego)."""
+    polaczenie.create_function("godzina_scienna", 1, godzina_scienna, deterministic=True)
     od, do = poczatek_dnia(dzien), poczatek_dnia(nastepny_dzien(dzien))
     if polaczenie.execute("SELECT 1 FROM wizyty WHERE witryna = ? AND poczatek >= ? AND poczatek < ? LIMIT 1", (witryna, od, do)).fetchone() is None:
         # Wizyty dnia usunięto po okresie przechowywania (innej drogi usuwania nie ma): agregat jest już jedynym zapisem tego dnia.
@@ -261,7 +268,7 @@ def przelicz_dzien(polaczenie: sqlite3.Connection, dzien: str, witryna: str) -> 
             continue
         _wstaw(polaczenie, (dzien, witryna, ludzie, "razem", ""), wiersz)
         for godzina in polaczenie.execute(
-            f"SELECT printf('%02d', (w.poczatek - :od) / 3600) AS wartosc, {liczby} FROM wizyty w WHERE {filtr} GROUP BY wartosc", parametry,
+            f"SELECT godzina_scienna(w.poczatek) AS wartosc, {liczby} FROM wizyty w WHERE {filtr} GROUP BY wartosc", parametry,
         ).fetchall():
             _wstaw(polaczenie, (dzien, witryna, ludzie, "godzina", godzina["wartosc"]), godzina)
         filtr_wymiarow = filtr + " AND w.odslon >= 1"
