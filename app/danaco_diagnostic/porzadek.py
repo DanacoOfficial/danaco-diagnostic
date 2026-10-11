@@ -286,6 +286,7 @@ def _nazwa_hosta(k: Kontekst, adres: str) -> str:
     """Nazwa serwera z ustawień dla adresu IP klienta SSH (adresy sąsiada, jego alias SSH po rozwiązaniu, nazwy peerów sieci prywatnej); gdy nieznana — sam adres."""
     for sasiad in k.ustawienia.sasiedzi:
         hosty = {urlsplit(a).hostname for a in sasiad.adresy}
+        hosty |= set((k.sasiedzi.get(sasiad.serwer) or {}).get("adresy") or [])
         if sasiad.ssh:
             hosty |= {sasiad.ssh, _adres_aliasu_ssh(k, sasiad.ssh, sasiad.ssh_konto)}
         if adres in hosty:

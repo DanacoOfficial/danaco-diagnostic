@@ -163,6 +163,18 @@ def _port_otwarty(adres: str) -> bool:
         return False
 
 
+def _adresy_ze_stanu(stan: dict[str, Any] | None) -> list[str]:
+    """Adresy IPv4 interfejsów sąsiada z jego ostatniego stanu (publiczny, vRack, tunel): połączenie SSH od sąsiada przychodzi z tego z nich,
+    którym prowadzi trasa, więc nazwę serwera po adresie klienta rozpoznaje się także wtedy, gdy nie jest to adres z ustawień."""
+    interfejsy = ((stan or {}).get("siec") or {}).get("interfejsy") if isinstance(stan, dict) else None
+    adresy: list[str] = []
+    for interfejs in interfejsy if isinstance(interfejsy, list) else []:
+        for adres in (interfejs.get("adresy") if isinstance(interfejs, dict) else None) or []:
+            if isinstance(adres, str) and adres.partition("/")[0] not in adresy:
+                adresy.append(adres.partition("/")[0])
+    return adresy
+
+
 class Sasiedzi:
     def __init__(self, ustawienia: Ustawienia, uwierzytelnianie: Uwierzytelnianie, polaczenia_trwale: bool = False) -> None:
         """`polaczenia_trwale` włącza usługa: zapasowa droga SSH idzie wtedy kanałami jednego trwałego połączenia."""
@@ -215,7 +227,7 @@ class Sasiedzi:
         with self._blokada:
             return {
                 s: {"droga": w.droga, "osiagalny": w.osiagalny, "opoznienie_ms": w.opoznienie_ms,
-                    "ostatni_kontakt": w.ostatni_kontakt, "powod": w.powod}
+                    "ostatni_kontakt": w.ostatni_kontakt, "powod": w.powod, "adresy": _adresy_ze_stanu(w.stan)}
                 for s, w in self._stany.items()
             }
 
