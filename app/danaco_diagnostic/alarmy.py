@@ -445,7 +445,7 @@ class Zbieracz:
         sciezka_kosza = kosz.get("sciezka") or str(self.k.ustawienia.kosz)
         dysk = dysk_kosza(_lista(self.stan.get("dyski")), sciezka_kosza)
         if dysk is not None:
-            if dysk.get("uzycie_proc", 0) >= PROG_ZAPELNIENIA_DYSKU_KOSZ_PROC:
+            if (dysk.get("uzycie_proc") or 0) >= PROG_ZAPELNIENIA_DYSKU_KOSZ_PROC:
                 czyszczenie = czas_lokalny(unix_z_iso(kosz.get("nastepne_czyszczenie")), "%Y-%m-%d o %H:%M")
                 kiedy = f" Kosz opróżni się sam {czyszczenie}." if czyszczenie else ""
                 self.dodaj(

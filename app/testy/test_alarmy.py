@@ -226,6 +226,15 @@ class TestAlarmow(PrzypadekZKatalogiem):
         self.assertIn("Kosz zajmuje 40,0 GiB", wynik[0]["tekst"])
         self.assertIn("Kosz opróżni się sam 2026-10-04 o 02:00.", wynik[0]["tekst"])
 
+    def test_dysk_kosza_bez_zmierzonego_zapelnienia_nie_przerywa_reguly(self) -> None:
+        """Dysk bez zapełnienia (`uzycie_proc` równe null, np. system plików bez bloków) nie może kończyć reguły kosza wyjątkiem porównania z None."""
+        stan = stan_zdrowy()
+        stan["kosz"] = {"dostepne": True, "sciezka": "/danaco-nexus/danaco-trash", "rozmiar_b": 40 * GIB, "nastepne_czyszczenie": None}
+        stan["dyski"] = [{"punkt": "/danaco-nexus", "uzycie_proc": None, "inody_proc": None, "wolne_b": 0}]
+        zbieracz = alarmy.Zbieracz(self.kontekst(wykonawca=lambda argv, czas_s: (0, "")), stan)
+        zbieracz.kosz()
+        self.assertEqual(zbieracz.alarmy, [])
+
     def test_dysk_kosza_to_najblizszy_punkt_montowania_a_nie_katalog_glowny(self) -> None:
         """Katalog główny „/” jest nadrzędny wobec każdej ścieżki; kosz na dysku danych nie może być oceniany według zapełnienia dysku systemowego."""
         dyski = [

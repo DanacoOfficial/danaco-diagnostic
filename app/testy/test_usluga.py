@@ -173,6 +173,15 @@ class TestUslugi(PodstawaUslugi):
         self.czekaj(lambda: any("zrodlo=strona" in t for _, t in self.wpisy), "wpis o błędzie strony w dzienniku")
         self.assertFalse((usluga.ustawienia.wyjscie / "index.html").exists())
 
+    def test_limit_zatrzymania_jednostki_miesci_odmontowanie_punktu_kopii(self) -> None:
+        """Zatrzymanie usługi kończy wątki (do 5 s) i odmontowuje punkt kopii (do 30 s); `TimeoutStopSec` jednostki nie może być krótszy,
+        bo systemd zabiłby usługę w trakcie odmontowania."""
+        from danaco_diagnostic import usluga as modul_uslugi
+
+        szablon = (Path(__file__).resolve().parents[1] / "systemd" / "danaco-diagnostic.service.szablon").read_text(encoding="utf-8")
+        limit = int(re.search(r"^TimeoutStopSec=(\d+)$", szablon, re.MULTILINE).group(1))
+        self.assertGreaterEqual(limit, modul_uslugi.LIMIT_KONCZENIA_WATKOW_S + modul_uslugi.LIMIT_ODMONTOWANIA_PRZY_ZATRZYMANIU_S + 10)
+
     def test_zatrzymanie_zamyka_port(self) -> None:
         port = wolny_port()
         usluga = self.nowa("a", port)

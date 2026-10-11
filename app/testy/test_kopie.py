@@ -45,8 +45,12 @@ def wykonawca(argv, _czas_s):
 
 class TestOdczytuKopii(PrzypadekZKatalogiem):
     def test_zadania_sesje_i_blad_ostatniej_nieudanej(self) -> None:
-        wynik = kopie.zmierz(wykonawca)
-        self.assertEqual(wynik["zadania"], [{"nazwa": "vspc-tenant-cc1-878952-danaco-nexus-14d_retention", "harmonogram": "codziennie o 22:00", "automatycznie": True, "retencja_dni": 14}])
+        with mock.patch("danaco_diagnostic.harmonogram.strefa_serwera_z_plikow", return_value="Etc/UTC"):
+            wynik = kopie.zmierz(wykonawca)
+        # Godzina agenta to czas serwera (UTC): strona podaje też czas polski, zgodny z czasami sesji pokazywanymi po polsku.
+        harmonogram = wynik["zadania"][0].pop("harmonogram")
+        self.assertRegex(harmonogram, r"^codziennie o 22:00 UTC \(0[01]:00 .*w Polsce\)$")
+        self.assertEqual(wynik["zadania"], [{"nazwa": "vspc-tenant-cc1-878952-danaco-nexus-14d_retention", "automatycznie": True, "retencja_dni": 14}])
         self.assertEqual([s["stan"] for s in wynik["sesje"]], ["running", "failed", "success"])
         self.assertIsNone(wynik["sesje"][0]["zakonczono"])
         self.assertEqual(wynik["sesje"][1]["blad"], "Snapshot overflow")

@@ -75,10 +75,13 @@ def odczytaj_montowania(k: Kontekst, _: dict[str, Any] | None = None) -> dict[st
         opcje = str(wezel.get("options", ""))
         rozmiar = _liczba(wezel.get("size"))
         uzyte = _liczba(wezel.get("used"))
+        wolne = _liczba(wezel.get("avail"))
+        # Zapełnienie jak w `df` i na liście dysków: miejsce zajęte do miejsca dostępnego dla zwykłych kont (bez zapasu roota), a nie do rozmiaru całego systemu plików.
+        zapelnienie = round(100 * uzyte / (uzyte + wolne), 1) if uzyte is not None and wolne is not None and uzyte + wolne > 0 else (round(100 * uzyte / rozmiar, 1) if rozmiar and uzyte is not None else None)
         montowania.append({
             "cel": cel, "zrodlo": str(wezel.get("source", "")), "typ": typ, "opcje": opcje, "tylko_odczyt": "ro" in opcje.split(","),
-            "wirtualny": typ in SYSTEMY_WIRTUALNE, "rozmiar_b": rozmiar, "uzyte_b": uzyte, "wolne_b": _liczba(wezel.get("avail")),
-            "uzycie_proc": round(100 * uzyte / rozmiar, 1) if rozmiar and uzyte is not None else None,
+            "wirtualny": typ in SYSTEMY_WIRTUALNE, "rozmiar_b": rozmiar, "uzyte_b": uzyte, "wolne_b": wolne,
+            "uzycie_proc": zapelnienie,
         })
     return {"montowania": montowania[:MAKS_MONTOWAN], "pominiete": pominiete, "pobrano": iso(k.teraz_unix())}
 

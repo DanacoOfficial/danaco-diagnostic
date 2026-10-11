@@ -11,7 +11,7 @@ from .kontekst import BladPolecenia, Kontekst, bezpiecznie, iso
 from .ustawienia import Ustawienia
 
 MAKS_ROZMIAR_MONITORINGU_B = 256 * 1024
-PRZEDROSTKI_POMIJANE = ("veth", "lo", "ifb")
+PRZEDROSTKI_POMIJANE = ("veth", "ifb")
 
 
 def _stan_interfejsu(flagi: list[str], operstate: str | None) -> str:
@@ -40,7 +40,7 @@ def _interfejsy(k: Kontekst) -> list[dict[str, Any]]:
     istniejace = {}
     for wpis in json.loads(tekst):
         nazwa = wpis["ifname"]
-        if nazwa.startswith(PRZEDROSTKI_POMIJANE):
+        if nazwa == "lo" or nazwa.startswith(PRZEDROSTKI_POMIJANE):
             continue
         adresy = [f"{a['local']}/{a['prefixlen']}" for a in wpis.get("addr_info", []) if a.get("family") == "inet"]
         istniejace[nazwa] = {

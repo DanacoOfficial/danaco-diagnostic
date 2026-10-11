@@ -33,8 +33,9 @@ PROJEKTY = {
 }
 MAKS_DLUGOSC_OPISU = 160
 PREFIKSY_OPISU_SYSTEMD = re.compile(r"^(Danaco Nexus 2\.0|Danaco Nexus Home|Danaco Nexus|Nexus One|Danaco)\s*[—:-]\s*", re.IGNORECASE)
-WZOR_KATALOGU_PROJEKTU = re.compile(r"/(?:danaco|danaco-nexus|danaco-server)/danaco-projects/([A-Za-z0-9._-]+)(?:/|$)")
-WZOR_KATALOGU_USLUGI = re.compile(r"/(?:danaco|danaco-nexus|danaco-server)/danaco-services/([A-Za-z0-9._-]+)(?:/|$)")
+# Katalog główny serwera nazywa się jak serwer (/danaco-nexus, /danaco-server, także serwery dodane ze strony); „/danaco” to dawny alias.
+WZOR_KATALOGU_PROJEKTU = re.compile(r"/danaco(?:-[a-z0-9]+)?/danaco-projects/([A-Za-z0-9._-]+)(?:/|$)")
+WZOR_KATALOGU_USLUGI = re.compile(r"/danaco(?:-[a-z0-9]+)?/danaco-services/([A-Za-z0-9._-]+)(?:/|$)")
 
 
 @dataclass(frozen=True, slots=True)

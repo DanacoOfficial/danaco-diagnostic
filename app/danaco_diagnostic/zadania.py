@@ -175,7 +175,9 @@ def _zadanie(k: Kontekst, t: dict[str, str], u: dict[str, str] | None, nastepne:
     przebieg = _przebieg(u if usluga else None)
     okres = harmonogram.okres_s(kalendarze, monotoniczne)
     zapas = max(MIN_ZAPAS_ZALEGLOSCI_S, _sekundy(t.get("RandomizedDelayUSec")) + _sekundy(t.get("AccuracyUSec")))
-    odniesienie = max((x for x in (ostatni_timer, _unix(t.get("ActiveEnterTimestamp"))) if x is not None), default=None)
+    # Usługę zadania uruchamia czasem coś innego niż timer (jednostka `.path`, ręczny start): `LastTriggerUSec` timera stoi wtedy w miejscu, a zadanie
+    # działało, więc za odniesienie służy też ostatni start usługi (inaczej zadanie o okresie 1 h dostawało alarm zaległości mimo świeżego przebiegu).
+    odniesienie = max((x for x in (ostatni_timer, _unix(t.get("ActiveEnterTimestamp")), unix_z_iso(przebieg["uruchomiono"])) if x is not None), default=None)
     zalegle = _zalegle(aktywny, przebieg["dziala_teraz"], okres, odniesienie, teraz, zapas)
     ostatnie = przebieg["uruchomiono"] or iso(ostatni_timer)
     opis = (u or {}).get("Description") if u and u.get("LoadState") == "loaded" and (u or {}).get("Description") else t.get("Description")

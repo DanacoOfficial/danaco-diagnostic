@@ -12,7 +12,9 @@ ExecStart=/usr/local/sbin/danaco-diagnostic usluga
 Restart=always
 RestartSec=5
 WatchdogSec=90
-TimeoutStopSec=20
+# Zatrzymanie odmontowuje punkt kopii (do 30 s, `usluga.LIMIT_ODMONTOWANIA_PRZY_ZATRZYMANIU_S`) po zakończeniu wątków (do 5 s); krótszy limit
+# zabijałby usługę w trakcie odmontowania i zostawiałby montowanie kopii bez opiekuna.
+TimeoutStopSec=90
 SyslogIdentifier=danaco-diagnostic
 RuntimeDirectory=danaco-diagnostic
 RuntimeDirectoryMode=0755
