@@ -1428,6 +1428,25 @@ publikacja. Git działa jako root przez wspólny moduł `git_repozytorium` (repo
 z autorem (stopka `Zmienil`, a dla zmian spoza panelu `Co-Authored-By: Claude` = agent, inaczej `poza-panelem`), znacznikami `cofniete` i
 `mozna_cofnac`; cofnięcie odwraca zmianę na bieżących plikach (konflikt z późniejszymi zmianami: odmowa).
 
+**Silnik** (gałąź `funkcja-silnik-panel`, w toku; kontrakt w `dokumentacja/silnik-panel-kontrakt.md`). Każda pozycja konfiguracji silnika Code CLI jest ustawialna
+z zakładki Danaco Config dla każdego miejsca (projekt + konto); w programie nie jest wpisane na stałe nic poza katalogiem. Źródłem jest katalog
+`opcje/silnik.json` (`danaco-code-cli-config`, format 1, 1178 pozycji: zmienne, ustawienia, flagi, narzędzia, zdarzenia hooków, pola profilu i miejsca).
+Pozycja ma `id` w postaci `<rodzaj>:<nazwa>`, plik i ścieżkę w konfiguracji miejsca, `typ` (`logiczny`, `wybor`, `liczba`, `tekst`, `json`) z listą wartości albo
+zakresem, prosty opis dla właściciela (`co_robi`, `polecam`, `dlaczego`), grupę, decyzję, blokadę (`zabronione` z `powod`) i wartość startową osobno dla miejsc projektu
+`wlasciciel` oraz dla miejsc aplikacji. Adres pola w API i interfejsie to `silnik:<id>` (np. `silnik:zmienna:DISABLE_TELEMETRY`); opis pola niesie plik,
+ścieżkę, typ, opcje, powód blokady, wartość startową i bieżącą. Konfiguracja miejsca w układzie nowym to osiem plików w katalogu
+`danaco-code-cli-config/danaco-<projekt>-config/<miejsce>/`: `miejsce.json`, `zmienne.json`, `ustawienia.json`, `flagi.json`, `narzedzia.json`, `hooki.json`, `skille.json`
+i `instrukcja.json` (schemat: `dokumentacja/konfiguracja-silnika-cli/schemat-konfiguracji-miejsca.md`); każda pozycja żyje w dokładnie jednym z nich, a zmiana pola
+zmienia tylko ten plik (wartości zmiennych zawsze tekstem; narzędzie wbudowane to nazwa na liście `wbudowane`; polecenia hooków wyłącznie z `/usr/local/sbin/`). Odrzucane są
+pozycje zabronione (61), pola wyliczane przez składanie z innego pola (35; np. `--model` z `model` w `miejsce.json`, pokazywane przy polu źródłowym), pozycje
+nieedytowalne (153) oraz wartości zakazane (`CLAUDE_CODE_EXTRA_BODY` z kluczem `system`, `NODE_TLS_REJECT_UNAUTHORIZED` równe `0`); odmowa niesie powód z katalogu
+(`cel-niedozwolony`). Wartości startowe pochodzą z wyborów właściciela z 11.10.2026 (66 pozycji), pozostałe z zaleceń; pozycje oznaczone jako niedotyczące
+albo ustawiane przez silnik są w interfejsie domyślnie ukryte. Zapis idzie istniejącą drogą (podgląd, okno potwierdzenia, blokada, kandydat, `danaco-code-cli zloz` z próbą,
+zatwierdzenie, publikacja) i obejmuje wszystkie zmienione pliki miejsca. Miejsca w dawnym układzie (`danaco-<projekt>/<miejsce>/miejsce.json` z `tresc/`) pokazują pozycje
+silnika tylko do odczytu z powodem „miejsce czeka na przeniesienie do nowego układu”; przeniesienie i składanie z nowego układu wprowadza osobna sesja (`2e61e2b8`).
+Moduły: `config_katalog.py`, `config_zmiany.py` (katalog i zmiany), `config_rejestr.py`, `config_nakladka.py`, `config_zapis.py` (obraz miejsca w pamięci, nakładka i zapis),
+komponent `config-silnik` w `config-miejsce` (sekcja „Silnik”: grupy, wyszukiwarka, filtr „zmienione / wszystkie”, przycisk „Wartość startowa”).
+
 **Wdrożenie na drugi serwer.** Historię prowadzi serwer naprawczy. Po zapisie (`szczegoly.nastepne`) strona wywołuje `wdroz-konfiguracje-miejsca` na
 pozostałych serwerach miejsca: `git pull --ff-only` z repozytorium zdalnego i `danaco-code-cli zloz` z próbą. Publikacja do GitHuba jest
 domyślnie wyłączona (`danaco_config.publikacja.wlaczona`): włącza ją właściciel po ustawieniu `gh_config_dir` z poświadczeniami (pomocnik
