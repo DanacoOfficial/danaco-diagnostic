@@ -777,8 +777,7 @@ def _sciezka_w_katalogu_caddy(korzen: str, kandydaci: tuple[str | None, ...]) ->
 
 def _zastap_dowiazania_w_kopii(korzen_kopii: str, korzen_oryginalu: str, wzgledna: str) -> None:
     """Dowiązanie katalogu na drodze do pliku w kopii roboczej zostaje zastąpione kopią jego celu: zapis kandydata nie może wyjść
-    przez dowiązanie poza katalog tymczasowy ani zmienić pliku, na który ono wskazuje. Cel liczy się na oryginale (`korzen_oryginalu`),
-    bo dowiązanie względne w kopii wskazywałoby inne miejsce niż w oryginale."""
+    przez dowiązanie poza katalog tymczasowy ani zmienić pliku, na który ono wskazuje. Cel liczy się na oryginale (`korzen_oryginalu`)."""
     biezacy, oryginal = korzen_kopii, korzen_oryginalu
     for czlon in os.path.dirname(wzgledna).split(os.sep):
         if czlon in ("", "."):
