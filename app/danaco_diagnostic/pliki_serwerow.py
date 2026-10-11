@@ -42,7 +42,7 @@ ZNACZNIK_NIEZNANEJ_OPERACJI = b"invalid choice"
 # jednostka dostaje `RuntimeMaxSec` równe limitowi usługi i systemd kończy ją sam. Na innych serwerach operacja przerywa się po
 # własnym terminie (krótszym od limitu usługi), bo połączenie SSH zamknięte przez usługę nie kończy programu na drugim końcu.
 OPERACJE_Z_LIMITEM_JEDNOSTKI = frozenset({"przenies", "kopiuj", "spakuj", "wlasciwosci-rozmiar", "wlasciwosci-suma", "punkt-montuj", "punkt-przywroc",
-                                          "konfig-zapisz", "konfig-cofnij", "konfig-wdroz", "konfig-testy"})
+                                          "konfig-zapisz", "konfig-usun", "konfig-cofnij", "konfig-wdroz", "konfig-testy"})
 
 
 @dataclass

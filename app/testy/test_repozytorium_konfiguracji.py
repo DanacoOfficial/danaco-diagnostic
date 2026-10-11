@@ -303,6 +303,50 @@ class TestZapisu(PodstawaKonfiguracji):
         self.assertEqual(self.odczytaj("README.md"), "opis\n")
 
 
+class TestUsuwania(PodstawaKonfiguracji):
+    def usun(self, sciezka: str, **dodatkowe) -> dict:
+        wersja = self.wykonaj("plik", {"sciezka": sciezka})["zmieniono_ns"]
+        return self.wykonaj("usun", {"sciezka": sciezka, "komunikat": "Usunięcie pliku", "zmieniono_ns": wersja, **dodatkowe})
+
+    def test_usuniecie_zatwierdza_plik_i_wraca_cofnieciem_zmiany(self) -> None:
+        tresc = self.odczytaj(ZWYKLY)
+        wynik = self.usun(ZWYKLY)
+        # Pod `ZasadyKosza(None)` kosz nie obejmuje pliku, więc trafia on tylko do historii git (jak repozytorium poza zakresem nakładki rm).
+        self.assertEqual((wynik["status"], wynik["zapisano"], wynik["galaz"], wynik["w_koszu"]), ("usunieto", True, "main", False))
+        self.assertFalse(os.path.exists(self.korzen / ZWYKLY))
+        self.assertEqual(self.git("rev-parse", "HEAD"), wynik["rewizja"])
+        self.assertEqual(self.git("show", "--name-status", "--format=", "HEAD"), f"D\t{ZWYKLY}")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertEqual(self.wykonaj("cofnij", {"rewizja": wynik["rewizja"]})["status"], "cofnieto")
+        self.assertEqual(self.odczytaj(ZWYKLY), tresc)
+
+    def test_plik_dowiazany_na_zywo_wymaga_potwierdzenia_sciezka(self) -> None:
+        wynik = self.usun(ZYWY)
+        self.assertEqual((wynik["status"], wynik["zapisano"]), ("wymaga-potwierdzenia", False))
+        self.assertTrue(os.path.exists(self.korzen / ZYWY))
+        self.assertEqual(self.usun(ZYWY, potwierdzam=ZYWY)["status"], "usunieto")
+        self.assertFalse(os.path.exists(self.korzen / ZYWY))
+
+    def test_odmowy_dla_zmian_niezatwierdzonych_starej_wersji_i_zlych_danych(self) -> None:
+        wersja = self.wykonaj("plik", {"sciezka": ZWYKLY})["zmieniono_ns"]
+        parametry = {"sciezka": ZWYKLY, "komunikat": "Usunięcie", "zmieniono_ns": wersja}
+        self.assertEqual(self.kod("usun", {k: v for k, v in parametry.items() if k != "zmieniono_ns"}), "dane-niepoprawne")
+        self.assertEqual(self.kod("usun", {k: v for k, v in parametry.items() if k != "komunikat"}), "dane-niepoprawne")
+        self.assertEqual(self.kod("usun", {**parametry, "sciezka": "secrets/token"}), "sciezka-chroniona")
+        self.assertEqual(self.kod("usun", {**parametry, "sciezka": "nie/ma.txt"}), "nie-ma")
+        self.zapisz_plik(ZWYKLY, "x=1\ny=2\nz=33\n")
+        self.assertEqual(self.kod("usun", parametry), "plik-zmieniony")
+        nowa = self.wykonaj("plik", {"sciezka": ZWYKLY})["zmieniono_ns"]
+        self.assertEqual(self.kod("usun", {**parametry, "zmieniono_ns": nowa}), "robocze-zmiany")
+        self.assertEqual(self.odczytaj(ZWYKLY), "x=1\ny=2\nz=33\n")
+
+    def test_niezatwierdzony_nowy_plik_nie_jest_usuwany(self) -> None:
+        sciezka = f"{KATALOG}/rules/nowy-roboczy.conf"
+        self.zapisz_plik(sciezka, "n=1\n")
+        self.assertEqual(self.kod("usun", {"sciezka": sciezka, "komunikat": "Usunięcie", "zmieniono_ns": self.wykonaj("plik", {"sciezka": sciezka})["zmieniono_ns"]}), "robocze-zmiany")
+        self.assertTrue(os.path.exists(self.korzen / sciezka))
+
+
 class TestTestowaniaIWdrazaniaPrzyZapisie(PodstawaKonfiguracji):
     def test_zaliczone_testy_i_wdrozenie_wracaja_w_odpowiedzi(self) -> None:
         wynik = self.zapisz_pomyslnie(ZWYKLY, "x=1\ny=2\nz=33\n", testy=True, wdroz=True)

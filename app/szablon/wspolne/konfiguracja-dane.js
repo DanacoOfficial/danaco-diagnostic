@@ -72,6 +72,6 @@ export function uniewaznijKonfiguracje(serwer) {
 
 export async function zmienKonfiguracje(serwer, operacja, cialo, dluga) {
   const r = await zapytanie(serwer, operacja, cialo, dluga ? LIMIT_DLUGIEJ_OPERACJI_MS : LIMIT_ODCZYTU_REPOZYTORIUM_MS);
-  if (r.ok && (operacja === "zapisz" || operacja === "cofnij") && ["zapisano", "cofnieto"].includes(r.dane.status)) uniewaznijKonfiguracje(serwer);
+  if (r.ok && (operacja === "zapisz" || operacja === "cofnij" || operacja === "usun") && ["zapisano", "cofnieto", "usunieto"].includes(r.dane.status)) uniewaznijKonfiguracje(serwer);
   return r;
 }

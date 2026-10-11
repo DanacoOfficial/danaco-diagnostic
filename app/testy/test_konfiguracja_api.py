@@ -38,7 +38,7 @@ class TestTrasKonfiguracji(PodstawaSerwera):
         return [tekst for _, tekst in self.wpisy if "akcja=pliki-zapisz " in tekst]
 
     def test_wszystkie_trasy_wymagaja_sesji(self) -> None:
-        for trasa in (*ODCZYTY, "sprawdz", "zapisz", "cofnij", "wdroz", "testy"):
+        for trasa in (*ODCZYTY, "sprawdz", "zapisz", "usun", "cofnij", "wdroz", "testy"):
             with self.subTest(trasa=trasa):
                 status, _, dane = self.json("POST", "/api/konfiguracja/" + trasa, {"serwer": "danaco-nexus", "tresc": "x"}, self.naglowki)
                 self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
@@ -115,6 +115,28 @@ class TestTrasKonfiguracji(PodstawaSerwera):
         self.assertIn("wynik=blad:wdrozenie-nieudane", wpis)
         self.assertIn('"kod":3', wpis)
 
+    def test_usuniecie_pliku_przekazuje_znane_pola_i_trafia_do_dziennika(self) -> None:
+        self.zaloguj_sie()
+        self.usluga.pliki.json.return_value = {"status": "usunieto", "zapisano": True, "sciezka": "d/a.conf", "sciezka_bezwzgledna": "/danaco-nexus/danaco-config/d/a.conf",
+                                               "rewizja": "c" * 40, "w_koszu": False}
+        wynik = self.wywolaj("usun", {"sciezka": "d/a.conf", "komunikat": "Usunięcie a", "zmieniono_ns": "1-2-3-4", "potwierdzam": "d/a.conf", "tresc": "x", "obce": 1})
+        self.assertEqual(wynik["status"], "usunieto")
+        wywolanie = self.usluga.pliki.json.call_args
+        self.assertEqual(wywolanie.args, ("danaco-nexus", "konfig-usun", {"sciezka": "d/a.conf", "komunikat": "Usunięcie a", "zmieniono_ns": "1-2-3-4", "potwierdzam": "d/a.conf"}, None))
+        self.assertEqual(wywolanie.kwargs["czas_s"], modul_serwera.LIMIT_KONFIGURACJI_S)
+        wpis = self.wpisy_akcji()[-1]
+        self.assertIn("wynik=ok", wpis)
+        self.assertIn('"rodzaj":"usuniecie"', wpis)
+        self.assertIn('"sciezka":"/danaco-nexus/danaco-config/d/a.conf"', wpis)
+
+    def test_odmowa_usuniecia_trafia_do_dziennika_jako_blad(self) -> None:
+        self.zaloguj_sie()
+        for kod, status in (("plik-zmieniony", 409), ("robocze-zmiany", 409), ("nie-ma", 404), ("sciezka-chroniona", 403)):
+            with self.subTest(kod=kod):
+                self.usluga.pliki.json.side_effect = BladAkcji(kod, "Odmowa.")
+                self.assertEqual(self.wywolaj("usun", {"sciezka": "a", "komunikat": "k", "zmieniono_ns": "1-2-3-4"}, status)["kod"], kod)
+                self.assertIn(f"wynik=blad:{kod}", self.wpisy_akcji()[-1])
+
     def test_cofniecie_przekazuje_znane_pola_i_trafia_do_dziennika(self) -> None:
         self.zaloguj_sie()
         self.usluga.pliki.json.return_value = {"status": "cofnieto", "zapisano": True, "rewizja": "b" * 40, "cofnieta": "a" * 40}
@@ -151,10 +173,10 @@ class TestTrasKonfiguracji(PodstawaSerwera):
         self.assertIn("wynik=blad:testy-nieudane", self.wpisy_akcji()[-1])
 
     def test_operacje_sa_znane_programowi_na_serwerze_i_ponowienia_dotycza_tylko_odczytow(self) -> None:
-        self.assertEqual(set(repozytorium_konfiguracji.OPERACJE), {"konfig-" + o for o in (*ODCZYTY, "sprawdz", "zapisz", "cofnij", "wdroz", "testy")})
+        self.assertEqual(set(repozytorium_konfiguracji.OPERACJE), {"konfig-" + o for o in (*ODCZYTY, "sprawdz", "zapisz", "usun", "cofnij", "wdroz", "testy")})
         for operacja in ("konfig-" + o for o in (*ODCZYTY, "sprawdz")):
             self.assertIn(operacja, OPERACJE_DO_ODCZYTU)
-        for operacja in ("konfig-zapisz", "konfig-cofnij", "konfig-wdroz", "konfig-testy"):
+        for operacja in ("konfig-zapisz", "konfig-usun", "konfig-cofnij", "konfig-wdroz", "konfig-testy"):
             self.assertNotIn(operacja, OPERACJE_DO_ODCZYTU)
             self.assertIn(operacja, OPERACJE_Z_LIMITEM_JEDNOSTKI)
 

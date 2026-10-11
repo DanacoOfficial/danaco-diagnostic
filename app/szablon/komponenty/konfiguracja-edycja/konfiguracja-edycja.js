@@ -21,7 +21,7 @@ function stanEdycji(serwer, sciezka, plik) {
   if (biezacy && biezacy.zmieniono_ns === plik.zmieniono_ns) return biezacy;
   const nowy = {
     poczatek: plik.tresc, tresc: plik.tresc, zmieniono_ns: plik.zmieniono_ns, komunikat: plik.nowy ? "Nowy plik " + sciezka : proponowanyKomunikat(sciezka), testy: false, wdroz: false, potwierdzam: false, pomin: false,
-    sprawdzenie: null, trwa: null, blad: null, kodBledu: null, ryzykaZapisu: null, wynik: null, nieaktualny: !!biezacy && czyZmieniona(biezacy.poczatek, biezacy.tresc),
+    sprawdzenie: null, trwa: null, blad: null, kodBledu: null, ryzykaZapisu: null, wynik: null, usuwanie: false, nieaktualny: !!biezacy && czyZmieniona(biezacy.poczatek, biezacy.tresc),
   };
   edycje.set(k, nowy);
   return nowy;
@@ -81,6 +81,39 @@ async function zapisz(serwer, sciezka, s) {
     if (!cialo.zmieniono_ns) location.hash = adresKonfiguracji(serwer, sciezka);
   }
   odswiezWidok();
+}
+
+/* Usunięcie pliku: okno z opisem skutków i przyciskiem, bez wpisywania i bez blokady; sam przycisk jest potwierdzeniem ryzyka pliku. */
+async function usunPlik(serwer, sciezka, s) {
+  s.trwa = "usun";
+  s.blad = null;
+  s.kodBledu = null;
+  odswiezWidok();
+  const r = await zmienKonfiguracje(serwer, "usun", { sciezka, komunikat: "Usunięcie pliku " + sciezka, zmieniono_ns: s.zmieniono_ns, potwierdzam: sciezka });
+  s.trwa = null;
+  if (!r.ok) {
+    s.blad = r.blad;
+    s.kodBledu = r.kod;
+  } else if (r.dane.status === "usunieto") {
+    edycje.delete(serwer + "|" + sciezka);
+    powiadom("Usunięto plik " + sciezka + " (zatwierdzenie " + String(r.dane.rewizja).slice(0, 7) + ").", "ok");
+    location.hash = adresKonfiguracji(serwer);
+  } else {
+    s.blad = "Usługa nie usunęła pliku: " + (r.dane.komunikat || "odpowiedź bez stanu usunięcia") + ".";
+  }
+  odswiezWidok();
+}
+
+function oknoUsuniecia(serwer, sciezka, s, plik) {
+  if (!s.usuwanie) return null;
+  return h("div", { klasa: "konfiguracja-edycja-ostrzezenie", klucz: "edytor|usuniecie", rola: "alert" },
+    h("p", null, h("strong", null, "Usunąć plik " + sciezka + "?")),
+    h("p", { klasa: "k-maly" }, "Plik zniknie z repozytorium, a usunięcie zostanie zatwierdzone w jego historii (lokalnie, bez wypychania). Cofniesz je w historii pliku. Plik trafia do kosza serwera, a gdy kosz nie obejmuje tego miejsca, jego treść zostaje tylko w historii git."),
+    plik.niezatwierdzony ? komunikat("krytyczne", "Plik ma niezatwierdzone zmiany, które przepadłyby razem z nim. Usługa odmówi usunięcia, dopóki ich nie zatwierdzisz albo nie odrzucisz.", null) : null,
+    listaRyzyk(plik.ryzyka, "edytor|ryzyka-usuniecia"),
+    h("div", { klasa: "konfiguracja-edycja-przyciski", klucz: "edytor|przyciski-usuniecia" },
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: s.trwa ? true : null, opis: "Usuwa plik z repozytorium konfiguracji i zatwierdza usunięcie.", onclick: () => usunPlik(serwer, sciezka, s) }, "Usuń plik"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: s.trwa ? true : null, onclick: () => { s.usuwanie = false; odswiezWidok(); } }, "Anuluj")));
 }
 
 function blokWyniku(w) {
@@ -148,12 +181,14 @@ export function edytorPliku(serwer, sciezka, plik) {
     zestawOpcji(plik, s),
     s.sprawdzenie ? blokSprawdzenia(s.sprawdzenie, sciezka) : null,
     potwierdzenieRyzyka(sciezka, s, ryzykaDoPotwierdzenia),
+    oknoUsuniecia(serwer, sciezka, s, plik),
     s.blad ? h("div", { klucz: "edytor|blad" }, h("p", { klasa: "pole-blad", rola: "alert" }, s.blad),
       s.kodBledu === "walidacja-nieudana" ? h("label", { klasa: "konfiguracja-edycja-opcja" }, h("input", { type: "checkbox", checked: s.pomin ? true : null, onchange: (e) => { s.pomin = e.target.checked; odswiezWidok(); } }), h("span", null, "Zapisz mimo błędu kontroli składni (wymaga potwierdzenia ryzyka)")) : null) : null,
-    s.trwa ? h("p", { klasa: "ladowanie", rola: "status", klucz: "edytor|trwa" }, h("span", { klasa: "ladowanie-kolko" }), s.trwa === "sprawdz" ? "Sprawdzam zmianę…" : "Zapisuję i zatwierdzam zmianę…") : null,
+    s.trwa ? h("p", { klasa: "ladowanie", rola: "status", klucz: "edytor|trwa" }, h("span", { klasa: "ladowanie-kolko" }), s.trwa === "sprawdz" ? "Sprawdzam zmianę…" : s.trwa === "usun" ? "Usuwam plik i zatwierdzam usunięcie…" : "Zapisuję i zatwierdzam zmianę…") : null,
     h("div", { klasa: "konfiguracja-edycja-przyciski", klucz: "edytor|przyciski" },
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: zmieniona && !s.trwa ? null : true, opis: "Sprawdza składnię, ocenia ryzyko i pokazuje różnice. Niczego nie zapisuje.", onclick: () => sprawdz(serwer, sciezka, s) }, "Sprawdź zmianę"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", disabled: mozna ? null : true, opis: "Zapisuje plik i zatwierdza zmianę w repozytorium konfiguracji, bez wypychania.", onclick: () => zapisz(serwer, sciezka, s) }, "Zapisz i zatwierdź"),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: zmieniona && !s.trwa ? null : true, opis: "Przywraca treść z odczytu i odrzuca wpisane zmiany.", onclick: () => { edycje.delete(serwer + "|" + sciezka); wynikiZapisu.delete(serwer + "|" + sciezka); odswiezWidok(); } }, "Odrzuć zmiany")),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: zmieniona && !s.trwa ? null : true, opis: "Przywraca treść z odczytu i odrzuca wpisane zmiany.", onclick: () => { edycje.delete(serwer + "|" + sciezka); wynikiZapisu.delete(serwer + "|" + sciezka); odswiezWidok(); } }, "Odrzuć zmiany"),
+      plik.nowy ? null : h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: s.trwa ? true : null, opis: "Pokazuje skutki usunięcia pliku z repozytorium i prosi o zatwierdzenie przyciskiem.", onclick: () => { s.usuwanie = true; odswiezWidok(); } }, "Usuń plik")),
     blokWyniku(s.wynik || wynikiZapisu.get(serwer + "|" + sciezka)));
 }

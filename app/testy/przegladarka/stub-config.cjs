@@ -145,6 +145,10 @@ function operacjaZmieniajaca(operacja, cialo, scenariusz, licznik) {
   const k = konfiguracja;
   if (operacja === "sprawdz") return sprawdzenie(cialo);
   if (operacja === "zapisz") return zapis(cialo, scenariusz, licznik);
+  if (operacja === "usun") {
+    licznik.konfiguracja.push({ operacja: "usun", sciezka: cialo.sciezka, komunikat: cialo.komunikat || null, potwierdzam: cialo.potwierdzam || null, zmieniono_ns: cialo.zmieniono_ns || null });
+    return [200, { ok: true, status: "usunieto", zapisano: true, sciezka: cialo.sciezka, sciezka_bezwzgledna: "/danaco-server/danaco-config/" + cialo.sciezka, rewizja: "9f1e2d3c4b5a69788796a5b4c3d2e1f001122334", galaz: "main", w_koszu: false, ryzyka: [] }];
+  }
   if (operacja === "cofnij") {
     licznik.konfiguracja.push({ operacja: "cofnij", rewizja: cialo.rewizja, komunikat: cialo.komunikat || null, testy: cialo.testy, wdroz: cialo.wdroz, potwierdzam: cialo.potwierdzam || null });
     if (scenariusz.konfiguracja_cofnij === "ryzyko" && cialo.potwierdzam !== cialo.rewizja) {

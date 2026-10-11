@@ -500,12 +500,27 @@ def zapisz_roboczy(repo: Repozytorium, sciezka: str, tresc: bytes, zmieniono_ns:
         return str(wynik["zmieniono_ns"])
 
 
-def usun_roboczy(repo: Repozytorium, sciezka: str, zasady: eksplorator.ZasadyKosza) -> None:
-    """Usunięcie pliku roboczego do kosza serwera (cofnięcie zapisu nowego pliku)."""
+def usun_roboczy(repo: Repozytorium, sciezka: str, zasady: eksplorator.ZasadyKosza, *, kosz_najpierw: bool = False) -> bool:
+    """Usunięcie pliku roboczego (cofnięcie zapisu nowego pliku albo przycisk „Usuń plik”). Z `kosz_najpierw` plik idzie do kosza serwera,
+    a gdy nakładka kosza nie obejmuje tej ścieżki (repozytorium konfiguracji leży poza zakresem kosza), jest usuwany z dysku — wołający
+    odpowiada wtedy za to, że treść zostaje w historii git. Wynik: czy plik trafił do kosza."""
     with contextlib.ExitStack() as stos:
         rodzic, nazwa = otworz_rodzica(stos, repo, sciezka)
-        if rodzic is not None:
-            eksplorator.usun_wpis(rodzic, nazwa, zasady, trwale=True, sciezka=os.path.join(repo.korzen, sciezka))
+        if rodzic is None:
+            return False
+        miejsce = os.path.join(repo.korzen, sciezka)
+        if kosz_najpierw:
+            try:
+                return bool(eksplorator.usun_wpis(rodzic, nazwa, zasady, trwale=False, sciezka=miejsce)["kosz"])
+            except BladPliku as blad:
+                if blad.kod != "bez-kosza":
+                    raise
+        return bool(eksplorator.usun_wpis(rodzic, nazwa, zasady, trwale=True, sciezka=miejsce)["kosz"])
+
+
+def przywroc_z_glowy(repo: Repozytorium, sciezka: str) -> None:
+    """Przywraca plik z ostatniej rewizji do indeksu i drzewa roboczego (po nieudanym zatwierdzeniu usunięcia)."""
+    uruchom(repo, ["restore", "--source=HEAD", "--staged", "--worktree", "--", sciezka], zapis=True)
 
 
 @contextlib.contextmanager

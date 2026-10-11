@@ -70,6 +70,7 @@ POLA_ODCZYTU_KONFIGURACJI = {
     "roznica": ("sciezka", "od", "do", "od_sciezka", "do_sciezka", "kontekst"),
 }
 POLA_ZAPISU_KONFIGURACJI = ("sciezka", "komunikat", "zmieniono_ns", "testy", "wdroz", "potwierdzam", "pomin_kontrole")
+POLA_USUNIECIA_KONFIGURACJI = ("sciezka", "komunikat", "zmieniono_ns", "potwierdzam")
 POLA_COFNIECIA_KONFIGURACJI = ("rewizja", "komunikat", "testy", "wdroz", "potwierdzam")
 POLA_WDROZENIA_KONFIGURACJI = ("katalog", "tryb", "obszary")
 POLA_UPRAWNIEN = POLA_ZMIANY
@@ -764,6 +765,8 @@ class Obsluga(BaseHTTPRequestHandler):
         if operacja == "testy" and isinstance(wynik.get("nazwy"), list):
             cel["testy"] = wynik["nazwy"][:MAKS_NAZW_W_DZIENNIKU]
         udane = wynik.get("zapisano") is True or (operacja in ("wdroz", "testy") and wynik.get("ok") is True)
+        if operacja == "usun":
+            cel["w_koszu"] = wynik.get("w_koszu") is True
         if udane and all(w.get("ok") is not False for w in wdrozenie):
             dziennik.akcja("info", akcja="pliki-zapisz", serwer=serwer, cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
         else:
@@ -779,6 +782,12 @@ class Obsluga(BaseHTTPRequestHandler):
         parametry = {k: zadanie[k] for k in POLA_ZAPISU_KONFIGURACJI if k in zadanie}
         cel = {"sciezka": parametry.get("sciezka"), "komunikat": str(parametry.get("komunikat"))[:200]}
         self._json({"ok": True, **self._konfiguracja_zmiana("zapisz", "zapis", cel, parametry, serwer, self._konfiguracja_czas(zadanie), tresc.encode("utf-8"))})
+
+    def _konfiguracja_usun(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("pliki")
+        parametry = {k: zadanie[k] for k in POLA_USUNIECIA_KONFIGURACJI if k in zadanie}
+        cel = {"sciezka": parametry.get("sciezka"), "komunikat": str(parametry.get("komunikat"))[:200]}
+        self._json({"ok": True, **self._konfiguracja_zmiana("usun", "usuniecie", cel, parametry, serwer, LIMIT_KONFIGURACJI_S)})
 
     def _konfiguracja_cofnij(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("pliki")
@@ -1544,6 +1553,7 @@ class Obsluga(BaseHTTPRequestHandler):
             **{("POST", "/api/konfiguracja/" + o): partial(self._konfiguracja_odczyt, o) for o in POLA_ODCZYTU_KONFIGURACJI},
             ("POST", "/api/konfiguracja/sprawdz"): self._konfiguracja_sprawdz,
             ("POST", "/api/konfiguracja/zapisz"): self._konfiguracja_zapisz,
+            ("POST", "/api/konfiguracja/usun"): self._konfiguracja_usun,
             ("POST", "/api/konfiguracja/cofnij"): self._konfiguracja_cofnij,
             ("POST", "/api/konfiguracja/wdroz"): self._konfiguracja_wdroz,
             ("POST", "/api/konfiguracja/testy"): self._konfiguracja_testy,

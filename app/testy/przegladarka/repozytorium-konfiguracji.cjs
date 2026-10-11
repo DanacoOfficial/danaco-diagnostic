@@ -186,6 +186,22 @@ async function scenariuszEdycji(przegladarka) {
   await dostepnosc(b, "edycja pliku 1366 px");
   wynik("edycja: brak błędów skryptu", bledy.length === 0 && krytyczny.bledy.length === 0 && bledny.bledy.length === 0, JSON.stringify([bledy, krytyczny.bledy, bledny.bledy]));
   await bledny.kontekst.close();
+
+  await ustaw();
+  const usuwany = await otworzPlik(przegladarka, S.ustawienia, "karta=edycja");
+  const u = usuwany.strona;
+  await u.locator("#konfiguracja-edytor").waitFor({ timeout: 15000 });
+  await u.locator("button", { hasText: "Usuń plik" }).click();
+  const opisUsuniecia = await tekst(u.locator(".konfiguracja-edycja-ostrzezenie"));
+  wynik("usunięcie pliku: okno opisuje skutek i ma przyciski, bez pola do wpisania", /Usunąć plik/.test(opisUsuniecia) && /historii/.test(opisUsuniecia) && (await u.locator(".konfiguracja-edycja-ostrzezenie input").count()) === 0, opisUsuniecia);
+  await u.locator(".konfiguracja-edycja-ostrzezenie button", { hasText: "Anuluj" }).click();
+  wynik("usunięcie pliku: Anuluj zamyka okno i niczego nie wysyła", (await u.locator(".konfiguracja-edycja-ostrzezenie").count()) === 0 && !(await licznik()).config.konfiguracja.some((x) => x.operacja === "usun"));
+  await u.locator("button", { hasText: "Usuń plik" }).click();
+  await u.locator(".konfiguracja-edycja-ostrzezenie button", { hasText: "Usuń plik" }).click();
+  await u.waitForFunction(() => !document.querySelector("#konfiguracja-edytor"), null, { timeout: 10000 });
+  const usuniecie = (await licznik()).config.konfiguracja.find((x) => x.operacja === "usun");
+  wynik("usunięcie pliku: do usługi poszła ścieżka, znacznik wersji i potwierdzenie przyciskiem", !!usuniecie && usuniecie.sciezka === S.ustawienia && /^1760000000\d{3}-1-1-1$/.test(usuniecie.zmieniono_ns || "") && usuniecie.potwierdzam === S.ustawienia && /Usunięcie pliku/.test(usuniecie.komunikat || ""), JSON.stringify(usuniecie));
+  await usuwany.kontekst.close();
 }
 
 /* ---------- Cofnięcie, wdrożenie i testy ---------- */

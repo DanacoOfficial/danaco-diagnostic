@@ -20,7 +20,7 @@ from . import eksplorator, git_repozytorium as git, kontrola_skladni, wdrozenie_
 from .eksplorator import BladPliku, ZasadyKosza
 
 PREFIKS_OPERACJI = "konfig-"
-OPERACJE = tuple(PREFIKS_OPERACJI + nazwa for nazwa in ("stan", "pliki", "plik", "historia", "zmiana", "roznica", "sprawdz", "zapisz", "cofnij", "wdroz", "testy"))
+OPERACJE = tuple(PREFIKS_OPERACJI + nazwa for nazwa in ("stan", "pliki", "plik", "historia", "zmiana", "roznica", "sprawdz", "zapisz", "usun", "cofnij", "wdroz", "testy"))
 ZAKAZANE_KATALOGI = frozenset({"secrets"})
 KONTEKST_PODGLADU_ZMIANY = 3
 WZORZEC_SEKRETU = re.compile(
@@ -384,6 +384,44 @@ def zapisz(konfiguracja: Konfiguracja, parametry: dict[str, Any], wejscie: Binar
             }
 
 
+def usun(konfiguracja: Konfiguracja, parametry: dict[str, Any], zasady: ZasadyKosza) -> dict[str, Any]:
+    """Usunięcie pliku z repozytorium i zatwierdzenie usunięcia w git; parametry: `sciezka`, `komunikat`, `zmieniono_ns` (wersja pliku z odczytu),
+    `potwierdzam` (ścieżka pliku, gdy usunięcie wiąże się z ryzykiem: plik dowiązany na żywo albo krytyczny). Plik idzie do kosza serwera, a gdy
+    nakładka kosza go nie obejmuje (repozytorium leży poza jej zakresem), znika z dysku — jego treść zostaje wtedy w historii git, skąd wraca
+    cofnięciem zmiany. Plik z niezatwierdzonymi zmianami nie jest usuwany, bo ich treść przepadłaby. Niepowodzenie zatwierdzenia przywraca plik."""
+    sciezka = _sciezka(parametry.get("sciezka"))
+    komunikat = git.komunikat_zatwierdzenia(parametry.get("komunikat"))
+    zmieniono_ns = parametry.get("zmieniono_ns")
+    if not (isinstance(zmieniono_ns, str) and eksplorator.WZORZEC_WERSJI.match(zmieniono_ns)):
+        raise BladPliku("dane-niepoprawne", "Niepoprawna wersja pliku.")
+    potwierdzono = parametry.get("potwierdzam") == sciezka
+    with contextlib.ExitStack() as stos:
+        repo = _otworz(stos, konfiguracja)
+        _odmow_ignorowanego(repo, sciezka)
+        obecny = git.odczytaj_roboczy(repo, sciezka)
+        if obecny is None:
+            raise BladPliku("nie-ma", f"Nie ma pliku {sciezka}.")
+        if obecny.wersja != zmieniono_ns:
+            raise BladPliku("plik-zmieniony", "Plik zmienił się po otwarciu. Otwórz go ponownie, żeby nie usunąć nowszej wersji.")
+        if any(z["sciezka"] == sciezka for z in git.zmiany_robocze(repo)):
+            raise BladPliku("robocze-zmiany", f"Plik {sciezka} ma niezatwierdzone zmiany, które przepadłyby razem z plikiem. Zatwierdź je albo odrzuć, zanim go usuniesz.")
+        if git.tresc_w_rewizji(repo, "HEAD", sciezka) is None:
+            raise BladPliku("robocze-zmiany", f"Plik {sciezka} nie jest zatwierdzony w repozytorium, więc po usunięciu nie dałoby się go odzyskać z historii.")
+        ryzyka = ryzyka_miejsc(miejsca_wdrozenia(repo, sciezka, konfiguracja.serwer))
+        if any(r["wymaga_potwierdzenia"] for r in ryzyka) and not potwierdzono:
+            return {"status": "wymaga-potwierdzenia", "zapisano": False, "ryzyka": ryzyka, "komunikat": _opis_ryzyk(ryzyka)}
+        with git.blokada(repo):
+            galaz = git.wymagaj_gotowosci_do_zapisu(repo)
+            w_koszu = git.usun_roboczy(repo, sciezka, zasady, kosz_najpierw=True)
+            try:
+                rewizja = git.zatwierdz_plik(repo, sciezka, komunikat)
+            except BaseException:
+                git.przywroc_z_glowy(repo, sciezka)
+                raise
+            return {"status": "usunieto", "zapisano": True, "sciezka": sciezka, "sciezka_bezwzgledna": os.path.join(repo.korzen, sciezka), "rewizja": rewizja, "galaz": galaz,
+                    "w_koszu": w_koszu, "ryzyka": ryzyka}
+
+
 def cofnij(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, Any]:
     """Cofnięcie rewizji commitem odwracającym (`git revert`); parametry: `rewizja`, `komunikat` (opcjonalny), `testy`, `wdroz`,
     `potwierdzam` (pełny skrót cofanej rewizji, gdy cofnięcie wiąże się z ryzykiem)."""
@@ -469,7 +507,7 @@ def wykonawca(dalej: Callable[..., dict[str, Any] | None], konfiguracja: Konfigu
             "stan": lambda: stan(konfiguracja), "pliki": lambda: pliki(konfiguracja, parametry), "plik": lambda: plik(konfiguracja, parametry),
             "historia": lambda: historia(konfiguracja, parametry), "zmiana": lambda: zmiana(konfiguracja, parametry),
             "roznica": lambda: roznica(konfiguracja, parametry), "sprawdz": lambda: sprawdz_zapis(konfiguracja, parametry, wejscie),
-            "zapisz": lambda: zapisz(konfiguracja, parametry, wejscie, zasady), "cofnij": lambda: cofnij(konfiguracja, parametry),
+            "zapisz": lambda: zapisz(konfiguracja, parametry, wejscie, zasady), "usun": lambda: usun(konfiguracja, parametry, zasady), "cofnij": lambda: cofnij(konfiguracja, parametry),
             "wdroz": lambda: wdroz(konfiguracja, parametry), "testy": lambda: testy(konfiguracja, parametry),
         }
         if operacja not in OPERACJE:

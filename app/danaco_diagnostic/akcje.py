@@ -1064,6 +1064,7 @@ class Akcje:
             [
                 "Klucz zniknie z pliku authorized_keys tego konta. Kto się nim logował, straci dostęp.",
                 "Klucza nie ma we wzorcu, więc „Przywróć dostęp” go nie odtworzy.",
+                *self.dostep.ostrzezenia_usuniecia_klucza(cel["konto"], cel["odcisk"]),
             ],
             "wysokie", "odcina każdego, kto loguje się tym kluczem; klucz mógł być potrzebny i po prostu nie trafił do wzorca.",
             "nie", "Klucza nie da się odzyskać z tej strony. Trzeba go dopisać do pliku od nowa.", szczegoly,

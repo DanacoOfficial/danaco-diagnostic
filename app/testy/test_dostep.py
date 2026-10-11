@@ -1049,6 +1049,14 @@ class TestAkcjiDostepu(ZasobyDostepu, PodstawaAkcji):
         self.wykonaj(przygotowanie["token"])
         self.assertNotIn(odcisk(9), self.odciski("admin"))
 
+    def test_okno_usuniecia_obcego_klucza_opisuje_skutek_zamiast_odmowy(self) -> None:
+        # R-08: jedyny klucz konta nie jest blokowany, tylko opisany w ostrzeżeniach okna (`ostrzezenia_usuniecia_klucza`).
+        self.zapisz_klucze("agent", [wiersz_klucza(9, "obcy")])
+        przygotowanie = self.przygotuj("usun-obcy-klucz", {"konto": "agent", "odcisk": odcisk(9)})
+        self.assertTrue(any("jedyny klucz konta agent" in tekst for tekst in przygotowanie["ostrzezenia"]))
+        self.wykonaj(przygotowanie["token"])
+        self.assertNotIn(odcisk(9), self.odciski("agent"))
+
     def test_zle_cele_usuniecia_klucza(self) -> None:
         for cel in (None, {}, {"konto": "admin"}, {"konto": "root", "odcisk": 5}, {"konto": "nikt", "odcisk": odcisk(9)},
                     {"konto": "admin", "odcisk": "SHA256:../x"}, {"konto": "admin", "odcisk": odcisk(9), "x": 1}):
