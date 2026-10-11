@@ -496,7 +496,7 @@ def zapisz_roboczy(repo: Repozytorium, sciezka: str, tresc: bytes, zmieniono_ns:
         rodzic, nazwa = otworz_rodzica(stos, repo, sciezka)
         if rodzic is None:
             raise BladPliku("nie-ma", f"Nie ma katalogu {os.path.dirname(sciezka)}. Utwórz go najpierw.")
-        wynik = eksplorator.zapisz_w_katalogu(rodzic, nazwa, os.path.join(repo.korzen, sciezka), tresc, zmieniono_ns, None, zasady)
+        wynik = eksplorator.zapisz_w_katalogu(rodzic, nazwa, os.path.join(repo.korzen, sciezka), tresc, zmieniono_ns, zasady)
         return str(wynik["zmieniono_ns"])
 
 

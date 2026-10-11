@@ -123,8 +123,8 @@ class TestWyscigowZapisu(PodstawaWyscigow):
         self.assertEqual((self.stary / "plik").read_text(encoding="utf-8"), "mój")
 
     def test_plik_krytyczny_rozpoznany_w_katalogu_faktycznego_zapisu(self) -> None:
-        """Katalog podmieniony po rozwiązaniu ścieżki, a przed jego otwarciem: o pliku krytycznym (potwierdzenie i sprawdzenie
-        programem) decyduje katalog, do którego zapis faktycznie idzie, nie tekst ścieżki sprzed podmiany."""
+        """Katalog podmieniony po rozwiązaniu ścieżki, a przed jego otwarciem: o pliku krytycznym (sprawdzenie programem
+        narzędziowym) decyduje katalog, do którego zapis faktycznie idzie, nie tekst ścieżki sprzed podmiany."""
         oryginal = e._katalog_lub_brak
 
         def podmien_i_otworz(stos, sciezka):
@@ -132,10 +132,12 @@ class TestWyscigowZapisu(PodstawaWyscigow):
             return oryginal(stos, sciezka)
 
         krytyczne = (("sudoers", re.compile("^" + re.escape(str(self.obcy)) + "/")),)
-        with mock.patch.object(e, "_katalog_lub_brak", podmien_i_otworz), mock.patch.object(e, "KRYTYCZNE", krytyczne):
+        with mock.patch.object(e, "_katalog_lub_brak", podmien_i_otworz), mock.patch.object(e, "KRYTYCZNE", krytyczne), \
+                mock.patch.object(e, "_sprawdz_krytyczny", side_effect=BladPliku("walidacja-nieudana", "Program odrzucił zmianę")) as sprawdz:
             kod = _kod(e.zapisz, str(self.praca / "nowy.txt"), b"x", None)
         self.assertObcyNietkniety()
-        self.assertEqual(kod, "plik-krytyczny")
+        self.assertEqual(kod, "walidacja-nieudana")
+        sprawdz.assert_called_once()
 
     def test_wysylanie_nie_trafi_do_katalogu_podmienionego_po_rozwiazaniu(self) -> None:
         with self.realpath_z_podmiana(self.praca / "pod"):

@@ -120,7 +120,6 @@ async function zapiszEdycje(t) {
   ed.komunikat = null;
   odswiezWidok();
   const zadanie = { serwer: t.serwer, sciezka: t.sciezka, tresc, zmieniono_ns: ed.dane.zmieniono_ns };
-  if (ed.dane.krytyczny) zadanie.potwierdzam_plik_krytyczny = t.sciezka;
   const w = await zapytaniePlikow("/api/pliki/zapisz", zadanie);
   ed.zapisywanie = false;
   if (w.ok) {
@@ -386,7 +385,7 @@ export function widokEdycji(t) {
         h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => wczytajWersjeSerwera(t) }, "Wczytaj wersję z serwera")] : null,
       h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzLokalnie(nazwa, trescEdytora()) }, "Zapisz kopię na komputerze")) : null) : null;
   const ostrzezenia = [];
-  if (ed.dane.krytyczny && !tylkoOdczyt) ostrzezenia.push(komunikat("uwaga", "Plik krytyczny dla serwera. Zapis wymaga potwierdzenia i przechodzi sprawdzenie programem narzędziowym."));
+  if (ed.dane.krytyczny && !tylkoOdczyt) ostrzezenia.push(komunikat("uwaga", "Plik krytyczny dla serwera. Okno przed zapisem opisze skutek, a zmiana przechodzi sprawdzenie programem narzędziowym."));
   if (ed.separator === "mieszane" && !tylkoOdczyt) ostrzezenia.push(komunikat("uwaga", "Plik ma mieszane zakończenia wierszy. Zapis ujednolici je do LF i poprosi o potwierdzenie."));
   if (ed.szkic && !tylkoOdczyt && (ed.pakiet === "blad" || ed.instancja)) {
     ostrzezenia.push(komunikat("info", "Są niezapisane zmiany z poprzedniego otwarcia tego pliku." + (ed.szkic.rozni ? " Plik zmienił się na serwerze od zapisania szkicu." : ""),

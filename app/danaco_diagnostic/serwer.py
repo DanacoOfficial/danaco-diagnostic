@@ -125,7 +125,6 @@ STATUSY_BLEDOW = {
     "nie-plik": HTTPStatus.CONFLICT,
     "istnieje": HTTPStatus.CONFLICT,
     "plik-zmieniony": HTTPStatus.CONFLICT,
-    "plik-krytyczny": HTTPStatus.CONFLICT,
     "walidacja-nieudana": HTTPStatus.UNPROCESSABLE_ENTITY,
     "walidator-niedostepny": HTTPStatus.SERVICE_UNAVAILABLE,
     "plik-binarny": HTTPStatus.CONFLICT,
@@ -146,7 +145,6 @@ STATUSY_BLEDOW = {
     "push-niedostepny": HTTPStatus.SERVICE_UNAVAILABLE,
     "subskrypcja-niepoprawna": HTTPStatus.BAD_REQUEST,
     "limit-subskrypcji": HTTPStatus.CONFLICT,
-    "uprawnienia-systemowe": HTTPStatus.FORBIDDEN,
     "uprawnienia-dowiazanie": HTTPStatus.FORBIDDEN,
     "uprawnienia-twarde-dowiazanie": HTTPStatus.FORBIDDEN,
     "to-samo-miejsce": HTTPStatus.CONFLICT,
@@ -156,7 +154,6 @@ STATUSY_BLEDOW = {
     "program-przestarzaly": HTTPStatus.BAD_GATEWAY,
     "podglad-niewazny": HTTPStatus.CONFLICT,
     "uprawnienia-rodzaj": HTTPStatus.CONFLICT,
-    "konto-niedozwolone": HTTPStatus.BAD_REQUEST,
     "brak-zmian": HTTPStatus.BAD_REQUEST,
     "brak-podgladu": HTTPStatus.CONFLICT,
     "zmiana-drzewa": HTTPStatus.CONFLICT,
@@ -658,8 +655,6 @@ class Obsluga(BaseHTTPRequestHandler):
         if not isinstance(tresc, str):
             raise BladAkcji("dane-niepoprawne", "Brak treści pliku.")
         parametry = {"sciezka": zadanie.get("sciezka"), "zmieniono_ns": zadanie.get("zmieniono_ns")}
-        if isinstance(zadanie.get("potwierdzam_plik_krytyczny"), str):
-            parametry["potwierdzam_plik_krytyczny"] = zadanie["potwierdzam_plik_krytyczny"]
         self._json({"ok": True, **self._pliki_zmiana("zapisz", parametry, serwer, tresc.encode("utf-8"))})
 
     def _pliki_katalog(self) -> None:
@@ -709,7 +704,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _punkt_przywroc(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("kopie")
-        parametry = {k: zadanie[k] for k in ("sciezka", "katalog", "nazwa", "konflikt", "potwierdzam_plik_krytyczny") if k in zadanie}
+        parametry = {k: zadanie[k] for k in ("sciezka", "katalog", "nazwa", "konflikt") if k in zadanie}
         self._json({"ok": True, **self._pliki_zmiana("punkt-przywroc", parametry, serwer, czas_s=LIMIT_KOPIOWANIA_PLIKOW_S)})
 
     def _pliki_historia(self) -> None:

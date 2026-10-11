@@ -806,7 +806,7 @@ def _zapisz_obok(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.stat_
         raise
 
 
-# Pliki krytyczne: dodatkowe potwierdzenie i sprawdzenie programem narzędziowym przed podmianą.
+# Pliki krytyczne: ostrzeżenie w oknie zapisu (bez blokady) i sprawdzenie programem narzędziowym przed podmianą.
 
 LIMIT_WALIDATORA_S = 30
 LIMIT_KOMUNIKATU_WALIDATORA = 1500
@@ -967,12 +967,11 @@ def _sprawdz_krytyczny(rodzaj: str, cel: str, tresc: bytes, sciezka_zadania: str
             _uruchom_walidator([_program("systemd-analyze"), "verify", kopia])
 
 
-def zapisz(p: str, tresc: bytes, zmieniono_ns: str | None, potwierdzenie_krytycznego: str | None = None,
-           kosz: ZasadyKosza | None = None) -> dict[str, Any]:
+def zapisz(p: str, tresc: bytes, zmieniono_ns: str | None, kosz: ZasadyKosza | None = None) -> dict[str, Any]:
     """Zapis pliku tekstowego. Istniejący plik nadpisuje tylko, gdy nie zmienił się od odczytu (`zmieniono_ns`);
     bez `zmieniono_ns` tworzy nowy plik i nie nadpisuje istniejącego. Dowiązanie zostaje, zmienia się plik docelowy.
-    `zmieniono_ns` to wersja pliku (`wersja_pliku`). Plik krytyczny (sudoers, sshd, fstab, Caddy, jednostki systemd) wymaga
-    `potwierdzenie_krytycznego` równego dokładnej ścieżce z żądania i przechodzi sprawdzenie programem narzędziowym przed podmianą."""
+    `zmieniono_ns` to wersja pliku (`wersja_pliku`). Plik krytyczny (sudoers, sshd, fstab, Caddy, jednostki systemd) tylko ostrzega
+    w oknie zapisu (R-08, bez dodatkowego warunku w zapleczu), a przed podmianą przechodzi sprawdzenie programem narzędziowym."""
     if len(tresc) > MAKS_TEKST_B:
         raise BladPliku("za-duzy", "Tekst jest za duży (limit 2 MiB).")
     rozwiazany = os.path.realpath(p)
@@ -980,11 +979,10 @@ def zapisz(p: str, tresc: bytes, zmieniono_ns: str | None, potwierdzenie_krytycz
         # Katalog docelowy jest otwarty raz, bez podążania za dowiązaniami: odczyt wersji, kontrola kosza, rozpoznanie pliku
         # krytycznego i sam zapis dotyczą tego samego katalogu, więc podmiana członu ścieżki niczego nie przekieruje.
         katalog = _katalog_lub_brak(stos, os.path.dirname(rozwiazany))
-        return zapisz_w_katalogu(katalog, os.path.basename(rozwiazany), p, tresc, zmieniono_ns, potwierdzenie_krytycznego, kosz)
+        return zapisz_w_katalogu(katalog, os.path.basename(rozwiazany), p, tresc, zmieniono_ns, kosz)
 
 
-def zapisz_w_katalogu(katalog: Katalog, nazwa: str, p: str, tresc: bytes, zmieniono_ns: str | None,
-                      potwierdzenie_krytycznego: str | None = None, kosz: ZasadyKosza | None = None) -> dict[str, Any]:
+def zapisz_w_katalogu(katalog: Katalog, nazwa: str, p: str, tresc: bytes, zmieniono_ns: str | None, kosz: ZasadyKosza | None = None) -> dict[str, Any]:
     """Zapis `nazwy` w już otwartym katalogu (reguły jak w `zapisz`); `p` to ścieżka z żądania, używana w komunikatach i do
     rozpoznania pliku krytycznego. Wołający, który sam otworzył katalog bez dowiązań, ma gwarancję, że zapis nie wyjdzie poza niego."""
     if len(tresc) > MAKS_TEKST_B:
@@ -1009,8 +1007,6 @@ def zapisz_w_katalogu(katalog: Katalog, nazwa: str, p: str, tresc: bytes, zmieni
     odmow_kosza(katalog, st, kosz)
     rodzaj = rodzaj_pliku_krytycznego(cel) or rodzaj_pliku_krytycznego(p)
     if rodzaj is not None:
-        if potwierdzenie_krytycznego != p:
-            raise BladPliku("plik-krytyczny", f"{p} to plik krytyczny dla serwera. Potwierdź zapis dokładną ścieżką pliku.")
         _sprawdz_krytyczny(rodzaj, cel, tresc, p)
     prawa_nowego = 0o600 if WZORZEC_SEKRETU.search(cel) else 0o644
     przez_deskryptor = katalog.dostep(nazwa)
@@ -1383,8 +1379,7 @@ def wykonaj(operacja: str, parametry: Any, kosz: ZasadyKosza, wejscie: BinaryIO,
         zmieniono = parametry.get("zmieniono_ns")
         if zmieniono is not None and not (isinstance(zmieniono, str) and WZORZEC_WERSJI.match(zmieniono)):
             raise BladPliku("dane-niepoprawne", "Niepoprawna wersja pliku.")
-        potwierdzenie = parametry.get("potwierdzam_plik_krytyczny")
-        return zapisz(p, wejscie.read(MAKS_TEKST_B + 1), zmieniono, potwierdzenie if isinstance(potwierdzenie, str) else None, kosz)
+        return zapisz(p, wejscie.read(MAKS_TEKST_B + 1), zmieniono, kosz)
     if operacja == "katalog":
         return katalog(p, kosz)
     if operacja == "nazwa":

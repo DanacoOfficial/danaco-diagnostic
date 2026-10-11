@@ -894,7 +894,7 @@ Zakończenia wierszy: pliki z samymi CRLF albo samymi CR wracają z zapisu bajt 
 rozpoznanego separatora); plik z mieszanymi zakończeniami ma ostrzeżenie, a zapis (ujednolicony do LF) wymaga potwierdzenia.
 Pliki krytyczne (`/etc/sudoers`, `/etc/sudoers.d/*`, `/etc/ssh/sshd_config` i `sshd_config.d/*`, `/etc/fstab`, `/etc/caddy/**`,
 `/etc/systemd/system/*.service|timer`, także przez dowiązanie): odpowiedź `tekst` ma `krytyczny: true`, strona ostrzega i przy zapisie otwiera okno
-potwierdzenia, a serwer wymaga `potwierdzam_plik_krytyczny` równego dokładnej ścieżce (`plik-krytyczny` bez niego) i przed podmianą sprawdza treść
+potwierdzenia opisującego skutek (przycisk, bez wpisywania i bez dodatkowego parametru: R-08, tak samo jak przywracanie z kopii), a serwer przed podmianą sprawdza treść
 w katalogu tymczasowym: `visudo -cf`, `sshd -t -f` (dla `.d` pełna konfiguracja z podmienionym plikiem), `findmnt --verify --tab-file` (kod 64, same ostrzeżenia, przechodzi),
 `caddy validate` na kopii drzewa `/etc/caddy`, `systemd-analyze verify`. Błąd to `walidacja-nieudana` z wynikiem programu (zmiany zostają w edytorze), brak programu
 to `walidator-niedostepny` i zapis jest wstrzymany. Nowe pliki w `/etc/danaco/**` i `*.env`, `*.token`, `*.key` dostają prawa 0600.

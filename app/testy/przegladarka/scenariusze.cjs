@@ -1766,7 +1766,7 @@ async function scenariuszUprawnien(przegladarka) {
   await katalog("/etc");
   await strona.locator(".tabela-plikow tr", { hasText: "hosts" }).locator("button", { hasText: "Uprawnienia" }).click();
   await okno.locator(".komunikat").waitFor({ timeout: 8000 });
-  wynik("uprawnienia: plik systemowy dostaje odmowę zamiast formularza", /plik systemowy/.test(await okno.innerText()) && (await okno.locator("select").count()) === 0);
+  wynik("uprawnienia: plik systemowy dostaje ostrzeżenie ze skutkami i formularz, bez odmowy (R-08)", /plik systemowy/.test(await okno.innerText()) && (await okno.locator("select").count()) > 0);
   await strona.keyboard.press("Escape");
   const axe = zrodloAxe();
   if (axe !== null) {
@@ -2308,11 +2308,10 @@ async function scenariuszKopiiPunktow(przegladarka) {
   await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
   await otworzPrzywracanie("fstab");
   const krytyczny = await tekstOkna();
-  wynik("kopie: plik krytyczny wymaga osobnego potwierdzenia", /plik krytyczny dla serwera/.test(krytyczny) && (await okno.getByRole("button", { name: "Przywróć", exact: true }).isDisabled()), krytyczny);
-  await okno.getByRole("checkbox", { name: /Rozumiem i chcę przywrócić ten plik/ }).check();
+  wynik("kopie: plik krytyczny ma ostrzeżenie w oknie, a przycisk nie jest zablokowany", /plik krytyczny dla serwera/.test(krytyczny) && !(await okno.getByRole("button", { name: "Przywróć", exact: true }).isDisabled()) && !/Rozumiem i chcę przywrócić/.test(krytyczny), krytyczny);
   await okno.getByRole("button", { name: "Przywróć", exact: true }).click();
   await okno.getByText("Przywrócono", { exact: false }).first().waitFor({ timeout: 10000 });
-  wynik("kopie: potwierdzony plik krytyczny jest przywracany z nazwą rodzaju", (await licznik()).przywracania.at(-1).potwierdzam_plik_krytyczny === "fstab");
+  wynik("kopie: plik krytyczny jest przywracany po zatwierdzeniu przyciskiem, bez dodatkowego parametru", (await licznik()).przywracania.at(-1).potwierdzam_plik_krytyczny === undefined);
   await okno.getByRole("button", { name: "Zamknij" }).last().click();
 
   await przejdz(strona, adresKatalogu(WOLUMIN_KOPII + "/etc/caddy"));
@@ -3313,7 +3312,7 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   await strona.keyboard.press("Control+s");
   await strona.locator("#okno-edytora[open] button", { hasText: "Zapisz" }).click();
   await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("edytor: potwierdzony zapis niesie dokładną ścieżkę pliku krytycznego", (await licznik()).zapis.potwierdzam_plik_krytyczny === "/etc/sudoers.d/admin");
+  wynik("edytor: zapis pliku krytycznego po zatwierdzeniu w oknie nie niesie dodatkowego parametru potwierdzenia", (await licznik()).zapis.potwierdzam_plik_krytyczny === undefined);
   await poleEdytora(strona).click();
   await strona.keyboard.press("Control+End");
   await strona.keyboard.type("BŁĄD");

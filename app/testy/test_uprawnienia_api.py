@@ -76,7 +76,7 @@ class TestUprawnienWApi(PodstawaSerwera):
     def test_odmowa_serwera_docelowego_jest_w_dzienniku_i_ma_kod_http(self) -> None:
         self.zaloguj_sie()
         token = self.podglad()["token_podgladu"]
-        self.usluga.pliki.json.side_effect = BladAkcji("uprawnienia-systemowe", "/etc: to plik systemowy.")
+        self.usluga.pliki.json.side_effect = BladAkcji("uprawnienia-dowiazanie", "/etc/odnosnik: to dowiązanie.")
         status, _, dane = self.json("POST", "/api/pliki/uprawnienia/ustaw", {**self.TRESC, "token_podgladu": token}, self.naglowki)
-        self.assertEqual((status, dane["kod"]), (403, "uprawnienia-systemowe"))
-        self.assertTrue(any("akcja=pliki-uprawnienia-ustaw" in tekst and "wynik=blad:uprawnienia-systemowe" in tekst and "uprawnienia-cofanie-" in tekst for _, tekst in self.wpisy))
+        self.assertEqual((status, dane["kod"]), (403, "uprawnienia-dowiazanie"))
+        self.assertTrue(any("akcja=pliki-uprawnienia-ustaw" in tekst and "wynik=blad:uprawnienia-dowiazanie" in tekst and "uprawnienia-cofanie-" in tekst for _, tekst in self.wpisy))

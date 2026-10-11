@@ -74,15 +74,14 @@ class TestPunktowKopiiWApi(PodstawaSerwera):
         self.zaloguj_sie()
         self.usluga.pliki.json.return_value = {"status": "przywrocono", "sciezka": "/p/md5/etc/x.conf", "cel": "/etc/x.conf", "zastapiono": True,
                                                "punkt": {"id": ID_PUNKTU, "utworzono": "2026-10-08T22:03:00Z", "rodzaj": "full"}}
-        self.wywolaj("przywroc", {"sciezka": "/p/md5/etc/x.conf", "katalog": "/etc", "nazwa": "x.conf", "konflikt": "zamien", "potwierdzam_plik_krytyczny": "fstab", "trwale": True})
+        self.wywolaj("przywroc", {"sciezka": "/p/md5/etc/x.conf", "katalog": "/etc", "nazwa": "x.conf", "konflikt": "zamien", "trwale": True})
         self.assertEqual(self.usluga.pliki.json.call_args.args[:3],
-                         ("danaco-nexus", "punkt-przywroc", {"sciezka": "/p/md5/etc/x.conf", "katalog": "/etc", "nazwa": "x.conf", "konflikt": "zamien", "potwierdzam_plik_krytyczny": "fstab"}))
+                         ("danaco-nexus", "punkt-przywroc", {"sciezka": "/p/md5/etc/x.conf", "katalog": "/etc", "nazwa": "x.conf", "konflikt": "zamien"}))
         self.assertEqual(self.usluga.pliki.json.call_args.kwargs["czas_s"], modul_serwera.LIMIT_KOPIOWANIA_PLIKOW_S)
         wpis = self.wpisy_akcji("pliki-punkt-przywroc")[0]
         self.assertIn("wynik=ok", wpis)
         self.assertIn('"do":"/etc/x.conf"', wpis)
         self.assertIn(ID_PUNKTU, wpis)
-        self.assertNotIn("fstab", wpis)
 
     def test_konflikt_nazwy_przy_przywracaniu_nie_trafia_do_dziennika(self) -> None:
         self.zaloguj_sie()
@@ -92,7 +91,7 @@ class TestPunktowKopiiWApi(PodstawaSerwera):
 
     def test_odmowy_przywracania_maja_kody_http_i_trafiaja_do_dziennika(self) -> None:
         self.zaloguj_sie()
-        przypadki = [("kopia-tylko-odczyt", 403), ("poza-punktem", 403), ("punkt-niezamontowany", 409), ("plik-krytyczny", 409), ("bez-kosza", 409),
+        przypadki = [("kopia-tylko-odczyt", 403), ("poza-punktem", 403), ("punkt-niezamontowany", 409), ("bez-kosza", 409),
                      ("sciezka-chroniona", 403), ("caly-wolumin", 400), ("brak-celu", 400), ("brak-miejsca", 507)]
         for kod, oczekiwany in przypadki:
             with self.subTest(kod=kod):

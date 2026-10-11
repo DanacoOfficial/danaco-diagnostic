@@ -133,28 +133,27 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         import re
         return mock.patch.object(e, "KRYTYCZNE", ((("sudoers"), re.compile(re.escape(self.k) + r"/krytyczny\.conf$")),))
 
-    def test_plik_krytyczny_wymaga_potwierdzenia_dokladna_sciezka(self) -> None:
+    def test_plik_krytyczny_zapisuje_sie_bez_dodatkowego_potwierdzenia_po_sprawdzeniu_programem(self) -> None:
+        # R-08: ostrzega okno edytora; zaplecze nie wymaga parametru potwierdzenia, a sprawdzenie programem narzędziowym zostaje.
         sciezka = self.k + "/krytyczny.conf"
         Path(sciezka).write_text("stare\n", encoding="utf-8")
         wersja = e.tekst(sciezka)
         with self.krytyczne(), mock.patch.object(e, "_sprawdz_krytyczny") as sprawdz:
             self.assertTrue(e.tekst(sciezka)["krytyczny"])
-            for zle in (None, "", self.k + "/inny", sciezka + "/"):
-                self.assertEqual(self.kod(e.zapisz, sciezka, b"nowe\n", wersja["zmieniono_ns"], zle), "plik-krytyczny")
-            self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "stare\n")
-            sprawdz.assert_not_called()
-            e.zapisz(sciezka, b"nowe\n", wersja["zmieniono_ns"], sciezka)
+            e.zapisz(sciezka, b"nowe\n", wersja["zmieniono_ns"])
             sprawdz.assert_called_once()
         self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "nowe\n")
 
-    def test_plik_krytyczny_przez_dowiazanie_tez_wymaga_potwierdzenia(self) -> None:
+    def test_plik_krytyczny_przez_dowiazanie_tez_jest_sprawdzany_programem(self) -> None:
         sciezka = self.k + "/krytyczny.conf"
         Path(sciezka).write_text("stare\n", encoding="utf-8")
         os.symlink(sciezka, self.k + "/skrot.conf")
-        with self.krytyczne():
+        with self.krytyczne(), mock.patch.object(e, "_sprawdz_krytyczny") as sprawdz:
             wersja = e.tekst(self.k + "/skrot.conf")
             self.assertTrue(wersja["krytyczny"])
-            self.assertEqual(self.kod(e.zapisz, self.k + "/skrot.conf", b"x", wersja["zmieniono_ns"]), "plik-krytyczny")
+            e.zapisz(self.k + "/skrot.conf", b"x", wersja["zmieniono_ns"])
+            sprawdz.assert_called_once()
+        self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "x")
 
     def test_blad_walidatora_zostawia_plik_bez_zmian_i_podaje_wynik(self) -> None:
         sciezka = self.k + "/krytyczny.conf"
@@ -162,7 +161,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         wersja = e.tekst(sciezka)["zmieniono_ns"]
         with self.krytyczne(), mock.patch.object(e, "_sprawdz_krytyczny", side_effect=BladPliku("walidacja-nieudana", "Program visudo odrzucił zmianę\nwiersz 1")):
             with self.assertRaises(BladPliku) as kontekst:
-                e.zapisz(sciezka, b"zle\n", wersja, sciezka)
+                e.zapisz(sciezka, b"zle\n", wersja)
         self.assertEqual((kontekst.exception.kod, "wiersz 1" in kontekst.exception.komunikat), ("walidacja-nieudana", True))
         self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "stare\n")
 

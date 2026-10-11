@@ -142,7 +142,6 @@ function przywrocZKopii(cialo) {
   if (status !== 200) return [status, plan];
   if (!plan.katalog_istnieje) return [409, { ok: false, kod: "nie-ma", komunikat: `Nie ma katalogu ${plan.katalog}. Wskaż istniejący katalog.` }];
   const istnieje = plan.cel.typ !== null;
-  if (plan.krytyczny && cialo.potwierdzam_plik_krytyczny !== plan.krytyczny) return [409, { ok: false, kod: "plik-krytyczny", komunikat: "To plik krytyczny dla serwera. Przywrócenie wymaga dodatkowego potwierdzenia." }];
   let cel = plan.cel.sciezka;
   let zastapiono = false;
   if (istnieje) {
@@ -201,14 +200,16 @@ function wpisPliku(katalog, nazwa) {
   const katalogowy = Array.isArray(pliki[s]);
   return { nazwa, typ: katalogowy ? "katalog" : "plik", rozmiar: katalogowy ? null : (pliki.pliki[s] || "").length, zmieniono: "2026-10-06T20:00:00Z", prawa: katalogowy ? "drwxr-xr-x" : "-rw-r--r--", wlasciciel: "root", grupa: "root" };
 }
-// Uprawnienia: tylko drzewo /srv jest dozwolone, reszta to „system” jak w usłudze.
+// Uprawnienia: drzewo /srv to zwykłe miejsce pracy, reszta to „system”: usługa nie odmawia, tylko zwraca ostrzeżenie ze skutkami (R-08, Q-15).
+function ostrzezeniaUprawnien(s) {
+  return s.startsWith("/srv/") ? [] : [`${s} jest plikiem systemowym: zmiana właściciela lub praw może uniemożliwić zalogowanie albo uruchomienie usługi.`];
+}
 function opisUprawnien(s) {
-  if (!s.startsWith("/srv/")) return { sciezka: s, odmowa: { kod: "uprawnienia-systemowe", komunikat: `${s}: to plik systemowy. Uprawnienia zmienisz tu tylko w terminalu.` } };
   const katalogowy = Array.isArray(pliki[s]);
   const stan = Object.assign({ wlasciciel: "admin", grupa: "danaco-projekty", oktalnie: katalogowy ? "755" : "644", acl: [] }, pliki.uprawnienia[s]);
   const [w, g, i] = stan.oktalnie.split("").map(Number);
   return { sciezka: s, nazwa: s.slice(s.lastIndexOf("/") + 1), typ: katalogowy ? "katalog" : "plik", wlasciciel: stan.wlasciciel, grupa: stan.grupa, prawa: { wlasciciel: w, grupa: g, inni: i },
-    oktalnie: stan.oktalnie, setgid: false, sticky: false, setuid: false, acl: { obsluga: true, wpisy: stan.acl, domyslne: null } };
+    oktalnie: stan.oktalnie, setgid: false, sticky: false, setuid: false, acl: { obsluga: true, wpisy: stan.acl, domyslne: null }, ostrzezenia: ostrzezeniaUprawnien(s) };
 }
 // Właściwości, operacje na wpisie i historia: te same dane co lista, w kształcie odpowiedzi usługi.
 function nazwaSciezki(s) { return s.slice(s.lastIndexOf("/") + 1); }
@@ -1305,7 +1306,6 @@ http.createServer((zadanie, wynik) => {
         const s = cialo.sciezka;
         licznik.proby = (licznik.proby || 0) + 1;
         if (s.startsWith("/etc/sudoers")) {
-          if (cialo.potwierdzam_plik_krytyczny !== s) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-krytyczny", komunikat: `${s} to plik krytyczny dla serwera. Potwierdź zapis dokładną ścieżką pliku.` });
           if (/BŁĄD/.test(cialo.tresc)) return odpowiedz(zadanie, wynik, 422, { ok: false, kod: "walidacja-nieudana", komunikat: "Program visudo odrzucił zmianę (kod 1); plik nie został zapisany.\n/tmp/sudoers: błąd składni w wierszu 1" });
         }
         if (cialo.zmieniono_ns !== null && cialo.zmieniono_ns !== String(czasPliku[s] || 1)) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-zmieniony", komunikat: "Plik zmienił się po otwarciu. Otwórz go ponownie, żeby nie nadpisać zmian." });
@@ -1391,7 +1391,6 @@ http.createServer((zadanie, wynik) => {
       case "/api/pliki/uprawnienia/odczyt":
         return odpowiedz(zadanie, wynik, 200, { ok: true, wpisy: cialo.sciezki.map(opisUprawnien), konta: ["root", "admin", "agent"], grupy: ["root", "danaco-projekty", "danaco-admini"] });
       case "/api/pliki/uprawnienia/podglad": {
-        if (!cialo.sciezka.startsWith("/srv/")) return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "uprawnienia-systemowe", komunikat: `${cialo.sciezka}: to plik systemowy.` });
         const liczby = cialo.rekurencja ? policzDrzewo(cialo.sciezka) : (Array.isArray(pliki[cialo.sciezka]) ? { pliki: 0, katalogi: 1 } : { pliki: 1, katalogi: 0 });
         const przed = opisUprawnien(cialo.sciezka);
         const migawka = (w, g, o) => ({ wlasciciel: w, grupa: g, prawa: "0" + o });
@@ -1402,11 +1401,10 @@ http.createServer((zadanie, wynik) => {
         return odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, rekurencja: !!cialo.rekurencja, wpisy: liczby, do_zmiany: liczby, niepelny: false, ino: 7, dev: 1, uwagi,
           pominiete: { dowiazania: cialo.rekurencja ? 1 : 0, twarde_dowiazania: cialo.rekurencja ? 2 : 0, inne_systemy: 0, chronione: 0, specjalne: 0, zbyt_gleboko: 0 },
           bylo: migawka(przed.wlasciciel, przed.grupa, przed.oktalnie), bedzie: migawka(cialo.wlasciciel || przed.wlasciciel, cialo.grupa || przed.grupa, cialo.prawa || przed.oktalnie),
-          token_podgladu: token, wazny_s: 300 });
+          ostrzezenia: ostrzezeniaUprawnien(cialo.sciezka), token_podgladu: token, wazny_s: 300 });
       }
       case "/api/pliki/uprawnienia/ustaw": {
         (licznik.uprawnienia = licznik.uprawnienia || []).push(cialo);
-        if (!cialo.sciezka.startsWith("/srv/")) return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "uprawnienia-systemowe", komunikat: `${cialo.sciezka}: to plik systemowy.` });
         const { token_podgladu: token, ...parametry } = cialo;
         const zapisany = pliki.tokenyUprawnien[token];
         delete pliki.tokenyUprawnien[token];
