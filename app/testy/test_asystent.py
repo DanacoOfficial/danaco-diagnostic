@@ -1464,6 +1464,15 @@ class TestSzablonuStrony(unittest.TestCase):
         self.assertIn("media-src blob:", re.search(r'id="polityka-tresci" content="([^"]*)"', self.TRESC).group(1))
 
 
+class TestInstrukcjiDomyslnej(unittest.TestCase):
+    def test_kosz_i_programy_nie_sa_przypisane_do_jednego_serwera(self) -> None:
+        """Serwer naprawczy to danaco-server, więc instrukcja nie może kierować asystenta do kosza danaco-nexus; programy Danaco są tylko na danaco-nexus."""
+        tekst = asystent.INSTRUKCJA_DOMYSLNA.read_text(encoding="utf-8")
+        self.assertNotIn("/danaco-nexus/danaco-trash", tekst)
+        self.assertIn("/<serwer>/danaco-trash", tekst)
+        self.assertIn("tylko na danaco-nexus", tekst)
+
+
 class TestWzoruWlasciwosciMiejsca(unittest.TestCase):
     def test_wartosc_ze_spacja_przechodzi_nowy_wiersz_nie(self) -> None:
         wzor = asystent_miejsce.WZOR_WLASCIWOSCI
