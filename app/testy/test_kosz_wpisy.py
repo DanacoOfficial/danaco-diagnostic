@@ -694,3 +694,40 @@ class TestNowejNazwy(PodstawaKosza):
         dluga = kosz_wpisy.nowa_nazwa("ą" * 120 + ".txt", str(self.zrodlo), True, self.teraz)
         self.assertLessEqual(len(dluga.encode("utf-8")), 255)
         self.assertTrue(dluga.endswith(" (przywrócone 2026-10-07 12-30).txt"))
+
+
+class TestOdczytuPlaskiegoKosza(PodstawaKosza):
+    """Płaski katalog kosza na danaco-nexus ma ponad 570 tys. wpisów, a obiekt DirEntry zajmuje ok. 1,1 KB: katalog nie może być czytany do listy."""
+
+    def katalog_probny(self, liczba: int) -> tuple[mock.MagicMock, list[int]]:
+        odczytane = [0]
+
+        def wpisy() -> object:
+            for numer in range(liczba):
+                odczytane[0] += 1
+                nazwa = nazwa_wpisu(f"plik-{numer}", ZNACZNIK)
+                yield SimpleNamespace(name=nazwa, path=f"{self.kosz}/{nazwa}", is_dir=lambda follow_symlinks=False: False,
+                                      stat=lambda follow_symlinks=False: os.stat_result((0o100644, 1, 1, 1, 0, 0, 1, 0, 0, 0)))
+
+        kontekst = mock.MagicMock()
+        kontekst.__enter__.return_value = wpisy()
+        kontekst.__exit__.return_value = False
+        return kontekst, odczytane
+
+    def test_elementy_kosza_sa_oddawane_bez_czytania_calego_katalogu(self) -> None:
+        kontekst, odczytane = self.katalog_probny(1000)
+        korzen = kosz_wpisy.Korzen(str(self.kosz), "/")
+        with mock.patch.object(kosz_wpisy.os, "scandir", return_value=kontekst):
+            generator = kosz_wpisy._elementy_kosza([korzen])
+            next(generator)
+            self.assertEqual(odczytane[0], 1)
+            generator.close()
+
+    def test_nazwy_wpisow_kosza_sa_oddawane_bez_czytania_calego_katalogu(self) -> None:
+        kontekst, odczytane = self.katalog_probny(1000)
+        korzen = kosz_wpisy.Korzen(str(self.kosz), "/")
+        with mock.patch.object(kosz_wpisy.os, "scandir", return_value=kontekst):
+            generator = kosz_wpisy._nazwy_wpisow_kosza([korzen])
+            next(generator)
+            self.assertEqual(odczytane[0], 1)
+            generator.close()

@@ -228,24 +228,25 @@ def _elementy_kosza(korzenie: list[Korzen]) -> Iterator[tuple[Korzen, tuple[str,
         stos: list[tuple[str, tuple[str, ...]]] = [(korzen.sciezka, ())]
         while stos:
             katalog, wzgledna = stos.pop()
+            # Wpisy są oddawane po jednym, bez listy całego katalogu: płaski katalog kosza ma setki tysięcy wpisów, a lista obiektów DirEntry
+            # zajmuje ok. 1,1 KB na wpis (ponad 600 MB przy 570 tys. wpisów na danaco-nexus).
             try:
                 with os.scandir(katalog) as elementy:
-                    zawartosc = list(elementy)
+                    for element in elementy:
+                        nazwa = rozbierz_nazwe(element.name)
+                        try:
+                            jest_katalogiem = element.is_dir(follow_symlinks=False)
+                            st = element.stat(follow_symlinks=False) if nazwa is not None else None
+                        except OSError:
+                            continue
+                        if nazwa is None or st is None:
+                            yield korzen, wzgledna, element, None, None
+                            if jest_katalogiem and len(wzgledna) < MAKS_GLEBOKOSC:
+                                stos.append((element.path, (*wzgledna, element.name)))
+                            continue
+                        yield korzen, wzgledna, element, nazwa, st
             except OSError:
                 continue
-            for element in zawartosc:
-                nazwa = rozbierz_nazwe(element.name)
-                try:
-                    jest_katalogiem = element.is_dir(follow_symlinks=False)
-                    st = element.stat(follow_symlinks=False) if nazwa is not None else None
-                except OSError:
-                    continue
-                if nazwa is None or st is None:
-                    yield korzen, wzgledna, element, None, None
-                    if jest_katalogiem and len(wzgledna) < MAKS_GLEBOKOSC:
-                        stos.append((element.path, (*wzgledna, element.name)))
-                    continue
-                yield korzen, wzgledna, element, nazwa, st
 
 
 def _nazwy_wpisow_kosza(korzenie: list[Korzen]) -> Iterator[tuple[Korzen, tuple[str, ...], os.DirEntry[str], str, float]]:
@@ -257,21 +258,20 @@ def _nazwy_wpisow_kosza(korzenie: list[Korzen]) -> Iterator[tuple[Korzen, tuple[
             katalog, wzgledna = stos.pop()
             try:
                 with os.scandir(katalog) as elementy:
-                    zawartosc = list(elementy)
+                    for element in elementy:
+                        czas = czas_z_nazwy(element.name)
+                        nazwa = rozbierz_nazwe(element.name) if czas is not None else None
+                        if nazwa is not None and czas is not None:
+                            yield korzen, wzgledna, element, nazwa, czas
+                            continue
+                        try:
+                            wchodz = element.is_dir(follow_symlinks=False) and len(wzgledna) < MAKS_GLEBOKOSC
+                        except OSError:
+                            continue
+                        if wchodz:
+                            stos.append((element.path, (*wzgledna, element.name)))
             except OSError:
                 continue
-            for element in zawartosc:
-                czas = czas_z_nazwy(element.name)
-                nazwa = rozbierz_nazwe(element.name) if czas is not None else None
-                if nazwa is not None and czas is not None:
-                    yield korzen, wzgledna, element, nazwa, czas
-                    continue
-                try:
-                    wchodz = element.is_dir(follow_symlinks=False) and len(wzgledna) < MAKS_GLEBOKOSC
-                except OSError:
-                    continue
-                if wchodz:
-                    stos.append((element.path, (*wzgledna, element.name)))
 
 
 def lista(glowny: Path | None, zasady: ZasadyKosza, szukaj: str | None = None) -> dict[str, Any]:
