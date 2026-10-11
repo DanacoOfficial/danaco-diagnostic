@@ -902,12 +902,19 @@ async function asystPrzelaczDyktowanie(pole) {
   if (d.stan === "nagrywanie") { d.nagrywarka.stop(); return; }
   if (d.stan !== "bezczynne" || ASYST.glos.aktywna || !asystMikrofonMozliwy()) return;
   d.pole = pole;
+  // Do chwili zgody na mikrofon stan nie jest „bezczynne”: drugie kliknięcie nie otwiera drugiego strumienia, którego nikt by nie zwolnił.
+  asystUstawDyktowanie("start");
+  let strumien;
   try {
-    d.strumien = await navigator.mediaDevices.getUserMedia({ audio: ustawieniaAsystentaAudio({ echoCancellation: true, noiseSuppression: true }) });
+    strumien = await navigator.mediaDevices.getUserMedia({ audio: ustawieniaAsystentaAudio({ echoCancellation: true, noiseSuppression: true }) });
   } catch (blad) {
+    if (d.stan === "start") asystUstawDyktowanie("bezczynne");
     powiadom(asystBladMikrofonu(blad), "blad");
     return;
   }
+  // Dyktowanie anulowano (zmiana strony, wylogowanie), zanim przeglądarka oddała mikrofon.
+  if (d.stan !== "start") { strumien.getTracks().forEach((sciezka) => sciezka.stop()); return; }
+  d.strumien = strumien;
   const typ = asystTypNagrania();
   const nagrywarka = new MediaRecorder(d.strumien, typ ? { mimeType: typ } : undefined);
   d.kawalki = [];
