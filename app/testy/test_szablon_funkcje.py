@@ -16,6 +16,14 @@ class TestSzablonu(unittest.TestCase):
         self.assertGreater(len(nazwy), 1000)
         self.assertEqual(sorted(n for n, liczba in Counter(nazwy).items() if liczba > 1), [])
 
+    def test_teksty_logowania_nie_wskazuja_na_stale_zadnego_serwera(self) -> None:
+        """Serwer naprawczy się zmienia (dziś danaco-server), więc teksty o sprawdzaniu hasła biorą jego nazwę ze stanu albo mówią „naprawczy”."""
+        tresc = zloz_szablon(SZABLON)
+        for dawny_tekst in ("sprawdzane na serwerze danaco-nexus", "Sprawdza hasło na serwerze danaco-nexus", "Brak połączenia z serwerem danaco-nexus",
+                            '"serwer_akcji") || "danaco-nexus"'):
+            self.assertNotIn(dawny_tekst, tresc)
+        self.assertIn("function serwerLogowania()", tresc)
+
     def test_stale_najwyzszego_poziomu_maja_unikalne_nazwy(self) -> None:
         nazwy = re.findall(r"^(?:const|let) (\w+)\b", zloz_szablon(SZABLON), re.M)
         self.assertEqual(sorted(n for n, liczba in Counter(nazwy).items() if liczba > 1), [])
