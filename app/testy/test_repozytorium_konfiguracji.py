@@ -514,6 +514,7 @@ class TestWdrozeniaITestowNaZadanie(PodstawaKonfiguracji):
     def test_testy_pozostalych_katalogow_buduja_wlasciwe_polecenia(self) -> None:
         (self.korzen / "danaco-code-cli-config").mkdir(exist_ok=True)
         self.zapisz_plik("danaco-code-cli-config/tests/run-tests.sh", "#!/bin/sh\n")
+        self.zapisz_plik("danaco-code-cli-config/tests/test_deploy.py", "")
         wynik_uruchomienia = {"kod": 0, "wyjscie": "", "polecenie": "", "przekroczono_czas": False, "obcieto": False, "czas_s": 0}
         with mock.patch.object(wdrozenie_konfiguracji, "_uruchom", return_value=wynik_uruchomienia) as uruchom:
             wdrozenie_konfiguracji.testy(str(self.korzen), "danaco-code-cli-config", ["tests.test_deploy", "standardy"])
@@ -526,6 +527,26 @@ class TestWdrozeniaITestowNaZadanie(PodstawaKonfiguracji):
         self.assertEqual(polecenia[3], ["sh", str(self.korzen / KATALOG / "tests/danaco-hooki-testy")])
         self.assertEqual(polecenia[4], [str(self.korzen / KATALOG / "tests/danaco-config-testy")])
         self.assertEqual(polecenia[5], ["sh", str(self.korzen / KATALOG / "tests/danaco-hooki-testy")])
+
+    def test_dostepne_testy_odpowiadaja_plikom_i_tablicy_skryptu(self) -> None:
+        self.zapisz_plik(f"{KATALOG}/tests/danaco-config-testy", "#!/bin/bash\nWSZYSTKIE=(wykaz opisy nowy-test)\n", tryb=0o755)
+        self.assertEqual(wdrozenie_konfiguracji.dostepne_testy(str(self.korzen), KATALOG), ["wykaz", "opisy", "hooki-i-straze", "nowy-test"])
+        (self.korzen / KATALOG / "tests/danaco-hooki-testy").unlink()
+        self.assertEqual(wdrozenie_konfiguracji.dostepne_testy(str(self.korzen), KATALOG), ["wykaz", "opisy", "nowy-test"])
+        self.assertEqual(self.wykonaj("stan", {})["katalogi"][0]["testy"], ["wykaz", "opisy", "nowy-test"])
+
+    def test_katalog_bez_testow_w_repozytorium_odmawia_ich_uruchomienia(self) -> None:
+        self.assertEqual(wdrozenie_konfiguracji.dostepne_testy(str(self.korzen), "danaco-mcp-config"), [])
+        with self.assertRaises(BladPliku) as kontekst:
+            wdrozenie_konfiguracji.testy(str(self.korzen), "danaco-mcp-config")
+        self.assertEqual(kontekst.exception.kod, "narzedzie-niedostepne")
+
+    def test_skrypt_bash_jest_uruchamiany_bashem_a_pozostale_shem(self) -> None:
+        sciezka = self.korzen / KATALOG / "tests/danaco-hooki-testy"
+        sciezka.write_text("#!/usr/bin/env bash\n")
+        self.assertEqual(wdrozenie_konfiguracji._interpreter_skryptu(str(sciezka)), "bash")
+        sciezka.write_text("#!/bin/sh\n")
+        self.assertEqual(wdrozenie_konfiguracji._interpreter_skryptu(str(sciezka)), "sh")
 
     def test_dawny_katalog_claude_code_config_jest_nieznany(self) -> None:
         with self.assertRaises(BladPliku) as kontekst:

@@ -298,7 +298,7 @@ export function widokCelStrony(t) {
   let lead;
   if (!w) lead = "Nie ma jeszcze wyniku sprawdzenia.";
   else if (e.stan === "ok") lead = "Działa" + (Number.isFinite(w.czas_ms) ? ": odpowiada w " + liczba(w.czas_ms, 0) + " ms." : ".");
-  else if (e.stan === "blad") lead = "Nie odpowiada od " + (wiekOd(w.od) || "chwili") + ".";
+  else if (e.stan === "blad") lead = zKropka("Nie odpowiada od " + (wiekOd(w.od) || "chwili"));
   else if (e.stan === "uwaga") lead = "Działa, ale wymaga uwagi.";
   else lead = "Nie udało się sprawdzić.";
   if (e.nieaktualny) lead += " Wynik jest nieaktualny: serwer, który sprawdza, nie odpowiada.";

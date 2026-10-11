@@ -444,7 +444,11 @@ class Tlumacz:
         if not tekst:
             # `systemd-run --quiet` nic nie pisze, gdy jednostka nie może wystartować; powód podaje tylko kod wyjścia (man systemd.exec, „Process exit codes”).
             tekst = KODY_WYJSCIA_JEDNOSTKI.get(self.kod_wyjscia, "brak opisu") if self.kod_wyjscia is not None else "brak opisu"
-        return json.dumps(skroc(zamaskuj(tekst), MAKS_POWODU_PORAZKI), ensure_ascii=False)
+        tekst = zamaskuj(tekst)
+        # Przyczyna wyjątku Pythona i błędu jednostki stoi na końcu tekstu (ślad zaczyna się od ogólnych wierszy), więc przy skracaniu zostaje koniec.
+        if len(tekst) > MAKS_POWODU_PORAZKI:
+            tekst = "…" + tekst[-(MAKS_POWODU_PORAZKI - 1):]
+        return json.dumps(tekst, ensure_ascii=False)
 
     def tekst_odpowiedzi(self) -> str:
         wynik = self.wynik or {}

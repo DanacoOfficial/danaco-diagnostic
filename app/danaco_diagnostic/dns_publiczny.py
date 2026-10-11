@@ -38,7 +38,11 @@ class RekordMx:
 def _zakoduj_nazwe(nazwa: str) -> bytes:
     wynik = b""
     for etykieta in nazwa.rstrip(".").split("."):
-        kodowana = etykieta.encode("idna")
+        try:
+            kodowana = etykieta.encode("idna")
+        except UnicodeError as blad:
+            # Etykieta ponad 63 znaki albo nie do zakodowania: nazwa z konfiguracji Caddy nie może przerwać całego cyklu sprawdzania.
+            raise BladDns(f"Nazwa „{nazwa[:80]}” jest niepoprawna.") from blad
         if not 0 < len(kodowana) <= 63:
             raise BladDns(f"Nazwa „{nazwa}” jest niepoprawna.")
         wynik += bytes([len(kodowana)]) + kodowana

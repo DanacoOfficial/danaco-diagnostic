@@ -8,6 +8,7 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
+import { wynikTestow } from "../konfiguracja-wdrozenie/konfiguracja-wdrozenie.js";
 
 const KROK = 30;
 
@@ -20,13 +21,14 @@ function limitHistorii(klucz) {
 }
 
 function stanCofania(rewizja) {
-  if (!cofanie.has(rewizja)) cofanie.set(rewizja, { otwarte: false, komunikat: "", testy: false, wdroz: false, trwa: false, wynik: null, blad: null, ryzyka: null, potwierdzam: false });
+  if (!cofanie.has(rewizja)) cofanie.set(rewizja, { otwarte: false, komunikat: "", testy: false, wdroz: false, trwa: false, wynik: null, blad: null, wynikTestow: null, ryzyka: null, potwierdzam: false });
   return cofanie.get(rewizja);
 }
 
 async function cofnij(serwer, wpis, s) {
   s.trwa = true;
   s.blad = null;
+  s.wynikTestow = null;
   odswiezWidok();
   const cialo = { rewizja: wpis.rewizja, testy: s.testy, wdroz: s.wdroz };
   if (s.komunikat.trim()) cialo.komunikat = s.komunikat.trim();
@@ -34,7 +36,7 @@ async function cofnij(serwer, wpis, s) {
   const r = await zmienKonfiguracje(serwer, "cofnij", cialo, s.testy || s.wdroz);
   s.trwa = false;
   if (!r.ok) s.blad = r.blad;
-  else if (r.dane.status === "wymaga-potwierdzenia") { s.ryzyka = r.dane.ryzyka || []; s.potwierdzam = false; } else if (r.dane.status === "testy-nieudane") s.blad = "Testy katalogu nie przeszły, więc nic nie zostało zmienione.";
+  else if (r.dane.status === "wymaga-potwierdzenia") { s.ryzyka = r.dane.ryzyka || []; s.potwierdzam = false; } else if (r.dane.status === "testy-nieudane") { s.blad = "Testy katalogu nie przeszły, więc nic nie zostało zmienione."; s.wynikTestow = r.dane.testy || null; }
   else {
     s.wynik = r.dane;
     s.ryzyka = null;
@@ -61,6 +63,7 @@ function panelCofania(serwer, wpis) {
     h("ul", null, s.ryzyka.map((r, i) => h("li", { klucz: "hist|ryzyko|" + i }, plakietka(opisRyzyka(r.rodzaj).poziom, opisRyzyka(r.rodzaj).tekst, null), " ", r.opis || ""))),
     h("label", { klasa: "konfiguracja-historia-opcja" }, h("input", { type: "checkbox", checked: s.potwierdzam ? true : null, onchange: (e) => { s.potwierdzam = e.target.checked; odswiezWidok(); } }), h("span", null, "Rozumiem ryzyko i potwierdzam cofnięcie"))) : null,
   s.blad ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "hist|blad|" + wpis.rewizja }, s.blad) : null,
+  s.wynikTestow ? wynikTestow(s.wynikTestow, "hist|testy|" + wpis.rewizja) : null,
   h("div", { klasa: "konfiguracja-historia-przyciski" },
     h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", disabled: s.trwa || (s.ryzyka && !s.potwierdzam) ? true : null, opis: "Cofa wybraną zmianę nowym zatwierdzeniem w repozytorium konfiguracji." }, s.trwa ? "Cofam…" : "Cofnij zmianę"),
     h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", opis: "Zamyka formularz bez cofania.", onclick: () => { s.otwarte = false; s.ryzyka = null; odswiezWidok(); } }, "Anuluj")));

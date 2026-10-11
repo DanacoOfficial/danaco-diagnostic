@@ -7,6 +7,7 @@ wyjścia z końcem wyjścia narzędzia; sam niczego nie wdraża ani nie sprawdza
 """
 
 import os
+import re
 import signal
 import stat
 import subprocess
@@ -42,6 +43,8 @@ class Narzedzia:
     skrypty_testow: tuple[tuple[str, str], ...] = ()
 
 
+# Lista testów to wzorzec: `dostepne_testy` zostawia z niej tylko testy, których pliki istnieją w repozytorium, i dopisuje testy z tablicy
+# `WSZYSTKIE=(…)` skryptu katalogu, bo układ katalogów testów zmienia się (11.10.2026 część testów usunięto, a nowe doszły).
 NARZEDZIA = {
     "danaco-serwer-config": Narzedzia(
         "deploy/danaco-config-wdroz", ("--sprawdz",), ("--wdroz",), True, (), "tests/danaco-config-testy",
@@ -50,9 +53,14 @@ NARZEDZIA = {
         komplet_bez_nazw=True, skrypty_testow=(("hooki-i-straze", "tests/danaco-hooki-testy"),)),
     "danaco-code-cli-config": Narzedzia(
         "deploy/danaco-code-cli-wdroz", ("--sprawdz",), ("--wdroz",), False, ("/usr/bin/python3", "-m", "unittest"), None,
-        ("tests.test_repository", "tests.test_deploy", "tests.test_skills", "tests.test_ustawienia_zarzadzane", "standardy"),
-        skrypty_testow=(("standardy", "tests/run-tests.sh"),)),
+        ("tests.test_repository", "tests.test_deploy", "tests.test_skills", "tests.test_ustawienia_zarzadzane", "standardy", "zarzadzane-wdroz"),
+        skrypty_testow=(("standardy", "tests/run-tests.sh"), ("zarzadzane-wdroz", "tests/test_zarzadzane_wdroz.sh"))),
+    # Rejestracja serwerów MCP na kontach: `--sprawdz` porównuje wpisy, bez argumentu rejestruje; katalog nie ma testów ani `--obszar`.
+    "danaco-mcp-config": Narzedzia("deploy/danaco-mcp-wdroz", ("--sprawdz",), (), False, (), None, ()),
 }
+WZOR_TABLICY_TESTOW = re.compile(r"^WSZYSTKIE=\(([^)\n]*)\)", re.M)
+WZOR_NAZWY_TESTU = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+MAKS_SKRYPTU_TESTOW_B = 256 * 1024
 
 
 def katalog_pliku(sciezka: str) -> str | None:
@@ -123,19 +131,76 @@ def wdroz(korzen: str, katalog: Any, tryb: Any, obszary: list[str] | None = None
     return {"katalog": katalog, "tryb": tryb, "ok": wynik["kod"] == 0, **wynik}
 
 
-def _wybrane_testy(narzedzia: Narzedzia, nazwy: Any) -> list[str]:
+def _jest_plikiem_repozytorium(korzen: str, katalog: str, wzgledna: str) -> bool:
+    try:
+        _skrypt(korzen, katalog, wzgledna)
+    except BladPliku:
+        return False
+    return True
+
+
+def _nazwy_ze_skryptu(sciezka: str) -> tuple[str, ...] | None:
+    """Nazwy testów z tablicy `WSZYSTKIE=(…)` skryptu katalogu (to skrypt wie, jakie testy ma); None, gdy skryptu albo tablicy nie da się odczytać."""
+    try:
+        with open(sciezka, encoding="utf-8", errors="replace") as plik:
+            tablica = WZOR_TABLICY_TESTOW.search(plik.read(MAKS_SKRYPTU_TESTOW_B))
+    except OSError:
+        return None
+    nazwy = tuple(n for n in tablica.group(1).split() if WZOR_NAZWY_TESTU.match(n)) if tablica else ()
+    return nazwy or None
+
+
+def dostepne_testy(korzen: str, katalog: Any) -> list[str]:
+    """Testy katalogu, które da się teraz uruchomić: z listy `nazwy_testow` tylko te, których plik (moduł albo skrypt) istnieje w repozytorium, a przy
+    skrypcie z tablicą `WSZYSTKIE` także występują w tej tablicy, oraz dopisane z niej testy spoza listy. Układ katalogów testów się zmienia, więc
+    lista z kodu nie może zastępować tego, co leży w repozytorium."""
+    narzedzia = _narzedzia(katalog)
+    skrypty = dict(narzedzia.skrypty_testow)
+    ze_skryptu: tuple[str, ...] | None = None
+    skrypt_jest = False
+    if narzedzia.skrypt_testow is not None:
+        skrypt_jest = _jest_plikiem_repozytorium(korzen, katalog, narzedzia.skrypt_testow)
+        ze_skryptu = _nazwy_ze_skryptu(os.path.join(korzen, katalog, narzedzia.skrypt_testow)) if skrypt_jest else None
+    wynik: list[str] = []
+    for nazwa in narzedzia.nazwy_testow:
+        if nazwa in skrypty:
+            dostepny = _jest_plikiem_repozytorium(korzen, katalog, skrypty[nazwa])
+        elif narzedzia.skrypt_testow is not None:
+            dostepny = skrypt_jest and (ze_skryptu is None or nazwa in ze_skryptu)
+        else:
+            dostepny = _jest_plikiem_repozytorium(korzen, katalog, nazwa.replace(".", "/") + ".py")
+        if dostepny:
+            wynik.append(nazwa)
+    wynik += [n for n in ze_skryptu or () if n not in wynik and n not in skrypty]
+    return wynik
+
+
+def _interpreter_skryptu(sciezka: str) -> str:
+    """`bash`, gdy skrypt tak się przedstawia w wierszu `#!` (tablice i inne składnie bash nie przejdą w `sh`), inaczej `sh`."""
+    try:
+        with open(sciezka, "rb") as plik:
+            pierwszy = plik.readline(128)
+    except OSError:
+        return "sh"
+    return "bash" if pierwszy.startswith(b"#!") and b"bash" in pierwszy else "sh"
+
+
+def _wybrane_testy(dostepne: list[str], nazwy: Any) -> list[str]:
     if nazwy is None:
-        return list(narzedzia.nazwy_testow)
-    if isinstance(nazwy, list) and nazwy and all(isinstance(n, str) and n in narzedzia.nazwy_testow for n in nazwy):
+        return list(dostepne)
+    if isinstance(nazwy, list) and nazwy and all(isinstance(n, str) and n in dostepne for n in nazwy):
         return list(dict.fromkeys(nazwy))
     raise BladPliku("dane-niepoprawne", "Niepoprawne nazwy testów katalogu.")
 
 
 def testy(korzen: str, katalog: Any, nazwy: Any = None, limit_s: float = LIMIT_TESTOW_S) -> dict[str, Any]:
-    """Testy katalogu jego własnym zestawem: `nazwy` to podzbiór `NARZEDZIA[katalog].nazwy_testow` (domyślnie komplet bez testów
+    """Testy katalogu jego własnym zestawem: `nazwy` to podzbiór testów z `dostepne_testy` (domyślnie komplet bez testów
     z prawdziwą sesją Claude); kod wyjścia każdego uruchomienia 0 oznacza zaliczenie."""
     narzedzia = _narzedzia(katalog)
-    wybrane = _wybrane_testy(narzedzia, nazwy)
+    dostepne = dostepne_testy(korzen, katalog)
+    if not dostepne:
+        raise BladPliku("narzedzie-niedostepne", f"Katalog {katalog} nie ma w repozytorium testów, które da się uruchomić.")
+    wybrane = _wybrane_testy(dostepne, nazwy)
     skrypty = dict(narzedzia.skrypty_testow)
     zwykle = [n for n in wybrane if n not in skrypty]
     uruchomienia: list[list[str]] = []
@@ -143,9 +208,11 @@ def testy(korzen: str, katalog: Any, nazwy: Any = None, limit_s: float = LIMIT_T
         podstawa = list(narzedzia.przedrostek_testow)
         if narzedzia.skrypt_testow is not None:
             podstawa.append(_skrypt(korzen, katalog, narzedzia.skrypt_testow))
-        komplet = [n for n in narzedzia.nazwy_testow if n not in skrypty]
+        komplet = [n for n in dostepne if n not in skrypty]
         uruchomienia.append(podstawa if narzedzia.komplet_bez_nazw and zwykle == komplet else [*podstawa, *zwykle])
-    uruchomienia += [["sh", _skrypt(korzen, katalog, skrypty[n])] for n in wybrane if n in skrypty]
+    for nazwa in (n for n in wybrane if n in skrypty):
+        sciezka = _skrypt(korzen, katalog, skrypty[nazwa])
+        uruchomienia.append([_interpreter_skryptu(sciezka), sciezka])
     koniec = time.monotonic() + limit_s
     wyniki: list[dict[str, Any]] = []
     for polecenie in uruchomienia:
