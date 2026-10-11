@@ -1,7 +1,7 @@
 // Danaco Config i repozytorium konfiguracji w serwerze próbnym API: trasy GET /api/danaco-config/*, POST /api/danaco-config/podglad, POST /api/konfiguracja/*
 // oraz akcje zakładki (zapis, cofnięcie, publikacja, wdrożenie, wersje) w /api/akcje/przygotuj i /api/akcje/wykonaj.
 // Odpowiedzi pochodzą z plików danaco-config.json i konfiguracja.json obok stanu, zapisanych przez test z prawdziwego kodu zaplecza (testy/dane_config.py);
-// bez plików moduł niczego nie obsługuje. Warianty: scenariusz.config_raport = "blad" | "pusty", config_podglad = "blad", config_przygotuj = "odmowa",
+// bez plików moduł niczego nie obsługuje. Warianty: scenariusz.config_raport = "blad" | "pusty", config_katalog = "blad", config_poza_lista = true, config_podglad = "blad", config_przygotuj = "odmowa",
 // config_wykonaj = "blad", konfiguracja = "niedostepna", konfiguracja_testy = "nieudane", konfiguracja_wdroz = "nieudane".
 const fs = require("fs");
 const path = require("path");
@@ -36,9 +36,13 @@ function odczytConfig(nazwa, p, scenariusz, licznik) {
     if (scenariusz.config_raport === "pusty") return [200, Object.assign({ ok: true }, dane.raport, { miejsca: [], naruszenia: [], wyjatki: [], podsumowanie: { miejsc: 0, zgodnych: 0, niezgodnych: 0, poza_rejestrem: 0, wyjatkow: 0 } })];
     return [200, Object.assign({ ok: true }, dane.raport)];
   }
-  if (nazwa === "katalog") return [200, Object.assign({ ok: true }, dane.katalog)];
+  if (nazwa === "katalog") {
+    if (scenariusz.config_katalog === "blad") return [503, { ok: false, kod: "serwer-niedostepny", komunikat: "Katalog opcji jest chwilowo niedostępny." }];
+    return [200, Object.assign({ ok: true }, dane.katalog)];
+  }
   if (nazwa === "miejsce") {
     const m = dane.miejsca[p.get("id")];
+    if (m && scenariusz.config_poza_lista) return [200, Object.assign({ ok: true }, m, { pola: Object.assign({}, m.pola, { mcp: (m.pola.mcp || []).concat("stary-mcp") }) })];
     return m ? [200, Object.assign({ ok: true }, m)] : [409, { ok: false, kod: "cel-zmienil-sie", komunikat: "Miejsce " + p.get("id") + " nie istnieje w rejestrze. Odśwież stronę." }];
   }
   if (nazwa === "historia") {

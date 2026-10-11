@@ -15,7 +15,7 @@ function pomoce(katalog, port) {
   const stub = (sciezka, tresc) => fetch(STUB + sciezka, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tresc) });
   const licznik = () => fetch(STUB + "/_licznik").then((r) => r.json());
   const plik = (nazwa, trasa) => "file://" + path.join(katalog, nazwa) + (trasa || "");
-  const ustaw = (scenariusz) => stub("/_scenariusz", Object.assign({ przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok", config_raport: null, config_podglad: null, config_przygotuj: null, config_wykonaj: null, konfiguracja: null, konfiguracja_testy: null, konfiguracja_wdroz: null, konfiguracja_cofnij: null }, scenariusz || {}));
+  const ustaw = (scenariusz) => stub("/_scenariusz", Object.assign({ przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok", config_raport: null, config_katalog: null, config_poza_lista: null, config_podglad: null, config_przygotuj: null, config_wykonaj: null, konfiguracja: null, konfiguracja_testy: null, konfiguracja_wdroz: null, konfiguracja_cofnij: null }, scenariusz || {}));
   const pauza = (ms) => new Promise((r) => setTimeout(r, ms));
   const tekst = async (lokator) => (await lokator.innerText()).replace(/\s+/g, " ");
 
