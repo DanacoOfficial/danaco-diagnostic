@@ -97,7 +97,7 @@ const HISTORIA_NAPRAW = { otwarte: new Set(), limit: 300, limitPulpitu: 5, maksP
 
 const WYNIKI_HISTORII_NAPRAW = [["wszystkie", "Wszystkie wyniki"], ["ok", "Wykonane"], ["nieudane", "Nieudane"], ["czesciowo", "Wykonane częściowo"]];
 
-const OPISY_ODMOW_NAPRAW = { "zle-haslo": "złe hasło", "za-duzo-prob": "za dużo prób", "token-niewazny": "minął czas", "cel-zmienil-sie": "stan się zmienił", "potwierdzenie-niezgodne": "dawne potwierdzenie wpisem (już niewymagane)" };
+const OPISY_ODMOW_NAPRAW = { "zle-haslo": "złe hasło", "za-duzo-prob": "za dużo prób", "token-niewazny": "minął czas", "cel-zmienil-sie": "stan się zmienił", "proces-zakonczony": "proces już zakończony", "numer-przejety": "numer procesu przejął inny program", "potwierdzenie-niezgodne": "dawne potwierdzenie wpisem (już niewymagane)" };
 
 // Akcje plików, których cel jest na pewno plikiem albo katalogiem: tylko dla nich element ścieżki proponuje podgląd albo terminal.
 const RODZAJE_SCIEZEK_AKCJI = { "pliki-zapisz": "plik", "pliki-wyslij": "plik", "pliki-spakuj": "plik", "pliki-pobierz": "plik", "pliki-katalog": "katalog" };

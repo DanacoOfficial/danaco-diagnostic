@@ -155,12 +155,26 @@ class TestProcesow(PodstawaAkcji):
 
     def test_numer_dostal_inny_program_albo_proces_znikl(self) -> None:
         dziecko, cel = self.uruchom("import time; print('gotowy', flush=True); time.sleep(300)")
-        self.assertEqual(self.kod_bledu(self.przygotuj, "zakoncz-proces", {"pid": cel["pid"], "start": "1"}), "proces-zakonczony")
+        # Żywy proces o tym numerze, ale z innym czasem startu: numer przejął inny program, a nie „proces zniknął”.
+        self.assertEqual(self.kod_bledu(self.przygotuj, "zakoncz-proces", {"pid": cel["pid"], "start": "1"}), "numer-przejety")
         przygotowanie = self.przygotuj("zakoncz-proces", cel)
         dziecko.kill()
         dziecko.wait()
         self.assertEqual(self.kod_bledu(self.wykonaj, przygotowanie["token"]), "proces-zakonczony")
         self.assertEqual(self.kod_bledu(self.przygotuj, "zakoncz-proces", {"pid": 3_999_999, "start": "1"}), "proces-zakonczony")
+
+    def test_odmowa_nazywa_przyczyne_i_niczego_nie_konczy(self) -> None:
+        dziecko, cel = self.uruchom("import time; print('gotowy', flush=True); time.sleep(300)")
+        with self.assertRaises(BladAkcji) as przejety:
+            self.przygotuj("zakoncz-proces", {"pid": cel["pid"], "start": str(int(cel["start"]) - 1)})
+        self.assertEqual(przejety.exception.kod, "numer-przejety")
+        self.assertIn("dostał inny program", przejety.exception.komunikat)
+        self.assertIn("Nic nie zostało zakończone", przejety.exception.komunikat)
+        self.assertIsNone(dziecko.poll(), "odmowa nie może kończyć procesu, którego tożsamość się nie zgadza")
+        with self.assertRaises(BladAkcji) as brak:
+            self.przygotuj("zakoncz-proces", {"pid": 3_999_999, "start": "1"})
+        self.assertEqual(brak.exception.kod, "proces-zakonczony")
+        self.assertIn("już nie istnieje", brak.exception.komunikat)
 
     def test_pierwszy_proces_ma_okno_z_opisem_skutku_bez_wpisywania_slow(self) -> None:
         przygotowanie = self.przygotuj("zakoncz-proces", {"pid": 1, "start": start_procesu(1)})

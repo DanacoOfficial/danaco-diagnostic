@@ -758,11 +758,13 @@ def _wiersze_sciezek(opis: dict[str, Any]) -> list[tuple[str, str]]:
 
 
 def _proces_sesji(k: Kontekst, pid: int, start: str) -> tuple[Proces, procesy.Ocena, dict[int, Proces]]:
+    procesy.sprawdz_tozsamosc(k, pid, start)
     tabela = procesy.odczytaj_tabele(k, z_pamiecia=False)
     po_pid = {p.pid: p for p in tabela}
     proces = po_pid.get(pid)
     if proces is None or proces.start != start:
-        raise BladAkcji("proces-zakonczony", f"Proces {pid} już się zakończył sam, więc nie trzeba go kończyć. Lista procesów odświeży się teraz.")
+        procesy.sprawdz_tozsamosc(k, pid, start)
+        raise BladAkcji("proces-zakonczony", f"Proces {pid} już nie istnieje: zakończył się sam, więc nie trzeba go kończyć. Lista procesów odświeży się teraz.")
     if not proces.claude or proces.stan == "Z":
         raise BladAkcji("cel-niedozwolony", "To nie jest działający proces sesji Claude.")
     procesy.klasyfikuj_podstawowo(k, tabela, po_pid)

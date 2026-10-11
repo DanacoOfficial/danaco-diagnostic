@@ -99,6 +99,7 @@ STATUSY_BLEDOW = {
     "cel-niedozwolony": HTTPStatus.CONFLICT,
     "cel-zmienil-sie": HTTPStatus.CONFLICT,
     "proces-zakonczony": HTTPStatus.CONFLICT,
+    "numer-przejety": HTTPStatus.CONFLICT,
     "akcja-nieznana": HTTPStatus.BAD_REQUEST,
     "serwer-nieznany": HTTPStatus.NOT_FOUND,
     "zadanie-nieznane": HTTPStatus.NOT_FOUND,
