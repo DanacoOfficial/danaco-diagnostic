@@ -712,22 +712,25 @@ export async function asystWyslij(pytanie, opcje) {
   try {
     const odp = await asystZadanie("/api/asystent/zapytanie", undefined, { surowe: asystTrescZapytania(tresc, !!o.glos, zalaczniki.map((z) => z.serwerowa)), naglowki: { "Content-Type": "application/json" }, sygnal: ASYST.kontroler.signal });
     if (!odp.ok) {
+      // Odmowa usługi (np. zajęty asystent, wygasła sesja) kończy się tak samo jak odpowiedź z błędem: w rozmowie głosowej mikrofon wraca do słuchania, a nie zostaje w stanie „Przetwarzam…”.
       const b = await asystBlad(odp);
       odpowiedz.blad = b.komunikat;
       odpowiedz.trwa = false;
-      return false;
-    }
-    const czytnik = odp.body.getReader();
-    const dekoder = new TextDecoder();
-    let bufor = "";
-    for (;;) {
-      const { done, value } = await czytnik.read();
-      if (done) break;
-      bufor += dekoder.decode(value, { stream: true });
-      const bloki = bufor.split("\n\n");
-      bufor = bloki.pop();
-      for (const blok of bloki) for (const z of asystZdarzeniaZBloku(blok)) { asystObsluzZdarzenie(odpowiedz, z); if (z.typ === "koniec") zakonczone = true; }
-      asystAktualizujOdpowiedz(odpowiedz);
+    } else {
+      const czytnik = odp.body.getReader();
+      const dekoder = new TextDecoder();
+      let bufor = "";
+      for (;;) {
+        const { done, value } = await czytnik.read();
+        if (done) break;
+        bufor += dekoder.decode(value, { stream: true });
+        const bloki = bufor.split("\n\n");
+        bufor = bloki.pop();
+        for (const blok of bloki) for (const z of asystZdarzeniaZBloku(blok)) { asystObsluzZdarzenie(odpowiedz, z); if (z.typ === "koniec") zakonczone = true; }
+        asystAktualizujOdpowiedz(odpowiedz);
+      }
+      // Strumień zamknięty bez zdarzenia końca ani błędu (usługa zatrzymana w trakcie odpowiedzi): bez opisu wyglądałoby to na skończoną, urwaną odpowiedź.
+      if (!zakonczone && !odpowiedz.blad) odpowiedz.blad = "Odpowiedź urwała się przed końcem. Spróbuj jeszcze raz.";
     }
   } catch (blad) {
     if (!(blad && blad.name === "AbortError")) odpowiedz.blad = "Utracono połączenie z usługą w trakcie odpowiedzi. Spróbuj jeszcze raz.";
