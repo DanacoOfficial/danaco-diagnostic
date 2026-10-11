@@ -263,7 +263,7 @@ def spakuj(parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korzen
         if miejsce.zamien:
             for zrodlo in zrodla:
                 sprawdz_zamiane(zrodlo, miejsce)
-        nazwa_tymczasowa = f".{miejsce.nazwa}.danaco-pakowanie-{os.getpid()}"
+        nazwa_tymczasowa = eksplorator.nazwa_tymczasowa(miejsce.nazwa, "danaco-pakowanie")
         wpisy: list[WpisArchiwum] = []
         razem = 0
         pominiete = {"montowania": 0, "specjalne": 0}

@@ -326,8 +326,22 @@ function nazwaWpisuKoszaZLinkiem(serwer, w) {
   return h("span", { klasa: "tabela-plikow-nazwa", klucz: "nazwa" }, ik, h("span", null, w.nazwa));
 }
 
+/* Wpis kosza z bajtami spoza UTF-8 w nazwie: usługa pokazuje je jako „�”, więc nie da się go wskazać w żądaniu; kosz usunie go sam. */
+function wierszNieczytelnyKosza(w) {
+  return h("tr", { klucz: "kosz-nieczytelny|" + w.sciezka + "|" + w.usunieto },
+    h("td", { klasa: "tabela-plikow-kol-wybor kosz-kol-wybor" }),
+    h("td", { klasa: "tabela-plikow-kol-nazwa" }, h("span", { klasa: "tabela-plikow-nazwa", klucz: "nazwa" }, ikona(w.typ === "katalog" ? "katalog" : "plik"), h("span", null, w.nazwa)),
+      h("span", { klasa: "tabela-plikow-cel-dowiazania kosz-skad-mala" }, "z " + w.katalog_zrodlowy + " · nazwa ma bajty spoza UTF-8, więc nie da się jej przywrócić z tej strony")),
+    h("td", { klasa: "kosz-kol-skad" }, h("span", { klasa: "mono okno-mono kosz-skad" }, w.katalog_zrodlowy)),
+    h("td", { klasa: "tabela-plikow-kol-data kosz-kol-data", "data-etykieta": "Usunięto" }, dataGodzina(w.usunieto) || "—"),
+    h("td", { klasa: "tabela-plikow-kol-liczba kosz-kol-liczba", "data-etykieta": "Rozmiar" }, Number.isFinite(w.rozmiar) ? bajty(w.rozmiar) : "—"),
+    h("td", { klasa: ["kosz-kol-zniknie", zniknieZa(w).pilne ? "kosz-pilne" : null], "data-etykieta": "Zniknie z kosza" }, zniknieZa(w).tekst),
+    h("td", { klasa: "tabela-plikow-kol-akcje kosz-kol-akcje" }));
+}
+
 function wierszKosza(serwer, w) {
   const kz = app.kosz;
+  if (w.nieczytelna) return wierszNieczytelnyKosza(w);
   const zaznaczony = kz.zaznaczone.has(w.sciezka);
   const rozmiar = rozmiarWpisuKosza(w);
   const zniknie = zniknieZa(w);
@@ -354,12 +368,13 @@ function tabelaKosza(serwer, widoczne) {
   const kz = app.kosz;
   const naStronie = widoczne.slice(0, kz.limit);
   zaplanujRozmiaryKosza(serwer, naStronie);
-  const wszystkieZaznaczone = widoczne.length > 0 && widoczne.every((w) => kz.zaznaczone.has(w.sciezka));
+  const wskazywalne = widoczne.filter((w) => !w.nieczytelna);
+  const wszystkieZaznaczone = wskazywalne.length > 0 && wskazywalne.every((w) => kz.zaznaczone.has(w.sciezka));
   return h("div", { klasa: "tabela-plikow-ramka", klucz: "ramka-kosza" },
     h("table", { klasa: "tabela-plikow kosz-tabela", "aria-label": "Usunięte wpisy" },
       h("thead", null, h("tr", null,
         h("th", { scope: "col", klasa: "tabela-plikow-kol-wybor kosz-kol-wybor" }, h("input", { type: "checkbox", klucz: "wybor-wszystkie-kosza", "aria-label": "Zaznacz wszystkie pasujące wpisy (" + widoczne.length + ")", checked: wszystkieZaznaczone ? true : null,
-          onchange: (e) => { kz.zaznaczone = e.target.checked ? new Set(widoczne.map((w) => w.sciezka)) : new Set(); odswiezWidok(); } })),
+          onchange: (e) => { kz.zaznaczone = e.target.checked ? new Set(wskazywalne.map((w) => w.sciezka)) : new Set(); odswiezWidok(); } })),
         naglowekSortuKosza("nazwa", "tabela-plikow-kol-nazwa"), naglowekSortuKosza("skad", "kosz-kol-skad"), naglowekSortuKosza("usunieto", "tabela-plikow-kol-data kosz-kol-data"), naglowekSortuKosza("rozmiar", "tabela-plikow-kol-liczba kosz-kol-liczba"),
         naglowekSortuKosza("wygasa", "kosz-kol-zniknie"), h("th", { scope: "col", klasa: "tabela-plikow-kol-akcje kosz-kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
       h("tbody", null, naStronie.map((w) => wierszKosza(serwer, w)))),

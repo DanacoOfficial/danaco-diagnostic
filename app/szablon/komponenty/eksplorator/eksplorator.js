@@ -182,8 +182,23 @@ function mozeBycPrzywrocony(t, w) {
 const OSTRZEZENIE_POZA_KOSZEM = "Ten wpis nie trafi do kosza na tym serwerze: usunięcie jest trwałe i nie da się go cofnąć.";
 const OSTRZEZENIE_WPISU_KRYTYCZNEGO ="Wpis krytyczny dla serwera (katalog systemowy albo usług Danaco): usunięcie lub zmiana nazwy może uszkodzić system albo zatrzymać usługi.";
 
-function wierszPliku(t, w, tylkoOdczyt) {
+/* Wpis, którego nazwa ma bajty spoza UTF-8: usługa pokazuje je jako „�”, więc nie da się go wskazać w żądaniu. Wiersz jest tylko informacją. */
+function wierszNieczytelny(t, w, numer) {
+  const katalogowy = w.typ === "katalog" || (w.typ === "dowiazanie" && w.cel_katalog);
+  return h("tr", { klucz: "nieczytelny|" + numer },
+    h("td", { klasa: "tabela-plikow-kol-wybor" }),
+    h("td", { klasa: "tabela-plikow-kol-nazwa" },
+      h("span", { klasa: "tabela-plikow-nazwa", klucz: "nazwa" }, ikona(w.typ === "dowiazanie" ? "dowiazanie" : (katalogowy ? "katalog" : "plik")), h("span", null, w.nazwa)),
+      h("span", { klasa: "tabela-plikow-cel-dowiazania" }, "Nazwa zawiera bajty spoza UTF-8, więc strona nie może jej otworzyć ani zmienić. Użyj terminala.")),
+    h("td", { klasa: "tabela-plikow-kol-liczba" }, w.typ === "plik" ? bajty(w.rozmiar) : ""),
+    h("td", { klasa: "tabela-plikow-kol-data" }, dataGodzina(w.zmieniono) || "—"),
+    h("td", { klasa: "tabela-plikow-kol-prawa", opis: "Prawa dostępu: " + w.prawa + ", grupa " + w.grupa + "." }, w.wlasciciel),
+    h("td", { klasa: "tabela-plikow-kol-akcje" }));
+}
+
+function wierszPliku(t, w, tylkoOdczyt, numer) {
   const pl = app.pliki;
+  if (w.nieczytelna) return wierszNieczytelny(t, w, numer);
   const sciezka = polaczSciezke(t.sciezka, w.nazwa);
   const katalogowy = w.typ === "katalog" || (w.typ === "dowiazanie" && w.cel_katalog);
   const ik = w.typ === "dowiazanie" ? "dowiazanie" : (katalogowy ? "katalog" : "plik");
@@ -253,7 +268,8 @@ export function widokPliki(t) {
   const tylkoOdczyt = !!(d && (d.kosz || d.kopia));
   const przejdz = () => {
     const cel = (pl.przejdz || "").trim();
-    if (cel.startsWith("/")) { pl.przejdz = null; location.hash = adresPlikow(t.serwer, cel.replace(/\/+$/, "") || "/"); }
+    if (cel.startsWith("/")) { pl.przejdz = null; pl.komunikat = null; location.hash = adresPlikow(t.serwer, cel.replace(/\/+$/, "") || "/"); }
+    else { pl.komunikat = { ok: false, tekst: cel ? "Podaj ścieżkę bezwzględną, czyli zaczynającą się od ukośnika, np. /var/log." : "Wpisz ścieżkę katalogu, np. /var/log." }; odswiezWidok(); }
   };
   const pasek = h("div", { klasa: "eksplorator-pasek", klucz: "pasek-plikow|" + klucz },
     okruszkiSciezki(t.serwer, t.sciezka),
@@ -320,12 +336,13 @@ export function widokPliki(t) {
   } else if (!d.wpisy.length) {
     lista = pustyKomunikat("Katalog jest pusty.", "info");
   } else {
+    const wskazywalne = d.wpisy.filter((w) => !w.nieczytelna);
     lista = h("div", { klasa: "tabela-plikow-ramka", klucz: "ramka|" + klucz, tabindex: "0", rola: "group", "aria-label": "Zawartość katalogu" },
       h("table", { klasa: "tabela-plikow" },
         h("thead", null, h("tr", null, h("th", { scope: "col", klasa: "tabela-plikow-kol-wybor" }, h("input", { type: "checkbox", klucz: "wybor-wszystkie|" + klucz, "aria-label": "Zaznacz wszystkie",
-          checked: d.wpisy.length && pl.zaznaczone.size === d.wpisy.length ? true : null,
-          onchange: (e) => { pl.zaznaczone = e.target.checked ? new Set(d.wpisy.map((w) => w.nazwa)) : new Set(); odswiezWidok(); } })), h("th", { scope: "col", klasa: "tabela-plikow-kol-nazwa" }, "Nazwa"), h("th", { scope: "col", klasa: "tabela-plikow-kol-liczba" }, "Rozmiar"), h("th", { scope: "col", klasa: "tabela-plikow-kol-data" }, "Zmieniono"), h("th", { scope: "col", klasa: "tabela-plikow-kol-prawa" }, "Właściciel"), h("th", { scope: "col", klasa: "tabela-plikow-kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
-        h("tbody", null, d.wpisy.map((w) => wierszPliku(t, w, tylkoOdczyt)))),
+          checked: wskazywalne.length && pl.zaznaczone.size === wskazywalne.length ? true : null,
+          onchange: (e) => { pl.zaznaczone = e.target.checked ? new Set(wskazywalne.map((w) => w.nazwa)) : new Set(); odswiezWidok(); } })), h("th", { scope: "col", klasa: "tabela-plikow-kol-nazwa" }, "Nazwa"), h("th", { scope: "col", klasa: "tabela-plikow-kol-liczba" }, "Rozmiar"), h("th", { scope: "col", klasa: "tabela-plikow-kol-data" }, "Zmieniono"), h("th", { scope: "col", klasa: "tabela-plikow-kol-prawa" }, "Właściciel"), h("th", { scope: "col", klasa: "tabela-plikow-kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
+        h("tbody", null, d.wpisy.map((w, i) => wierszPliku(t, w, tylkoOdczyt, i)))),
       d.obcieto ? h("p", { klasa: "przyciszone" }, "Pokazano " + d.wpisy.length + " z " + d.razem + " wpisów.") : null);
   }
   const strefa = h("div", {
@@ -512,7 +529,9 @@ function trescWynikowSzukania(t, wynik) {
         const katalogowy = w.typ === "katalog" || (w.typ === "dowiazanie" && w.cel_katalog);
         const adres = katalogowy ? adresPlikow(t.serwer, w.sciezka) : adresEdycji(t.serwer, w.sciezka);
         return h("tr", { klucz: "wynik|" + w.sciezka },
-          h("td", { klasa: "tabela-plikow-kol-nazwa" }, h("a", { href: adres, klasa: "tabela-plikow-nazwa" }, ikona(katalogowy ? "katalog" : "plik"), h("span", null, w.sciezka))),
+          h("td", { klasa: "tabela-plikow-kol-nazwa" }, w.nieczytelna
+            ? h("span", { klasa: "tabela-plikow-nazwa", opis: "Nazwa zawiera bajty spoza UTF-8, więc strona nie może jej otworzyć." }, ikona(katalogowy ? "katalog" : "plik"), h("span", null, w.sciezka))
+            : h("a", { href: adres, klasa: "tabela-plikow-nazwa" }, ikona(katalogowy ? "katalog" : "plik"), h("span", null, w.sciezka))),
           h("td", { klasa: "tabela-plikow-kol-liczba" }, w.typ === "plik" ? bajty(w.rozmiar) : ""),
           h("td", { klasa: "tabela-plikow-kol-data" }, dataGodzina(w.zmieniono) || "—"));
       }))));

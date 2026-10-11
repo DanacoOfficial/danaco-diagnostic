@@ -185,6 +185,47 @@ def sciezka(tekst: Any) -> str:
     return "/" + os.path.normpath(tekst).lstrip("/")
 
 
+WZORZEC_SUROGATOW = re.compile("[\ud800-\udfff]")
+
+
+def nieczytelny_tekst(tekst: str) -> bool:
+    """Czy tekst zawiera bajty spoza UTF-8 (nazwy plików czytane z dysku niosą je jako znaki zastępcze `surrogateescape`)."""
+    return WZORZEC_SUROGATOW.search(tekst) is not None
+
+
+def czytelny_tekst(tekst: str) -> str:
+    """Tekst, który da się zapisać w JSON-ie i pokazać na stronie: bajty spoza UTF-8 zamienione na znak zastępczy U+FFFD."""
+    return WZORZEC_SUROGATOW.sub("�", tekst)
+
+
+def oczysc_dla_json(wartosc: Any) -> Any:
+    """Kopia wyniku operacji, w której żaden tekst nie zawiera znaków zastępczych (patrz `czytelny_tekst`)."""
+    if isinstance(wartosc, str):
+        return czytelny_tekst(wartosc)
+    if isinstance(wartosc, dict):
+        return {(czytelny_tekst(k) if isinstance(k, str) else k): oczysc_dla_json(v) for k, v in wartosc.items()}
+    if isinstance(wartosc, (list, tuple)):
+        return [oczysc_dla_json(v) for v in wartosc]
+    return wartosc
+
+
+def zakoduj_json(wartosc: Any) -> bytes:
+    """JSON w UTF-8; nazwa pliku z bajtami spoza UTF-8 nie przerywa operacji (jej bajty są zamieniane na U+FFFD)."""
+    try:
+        return json.dumps(wartosc, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError:
+        return json.dumps(oczysc_dla_json(wartosc), ensure_ascii=False).encode("utf-8")
+
+
+def nazwa_tymczasowa(nazwa: str, przyrostek: str) -> str:
+    """Nazwa pliku tymczasowego obok `nazwa` (`.<nazwa>.<przyrostek>-<pid>`), skrócona tak, żeby mieściła się w limicie nazwy
+    pliku także wtedy, gdy sama `nazwa` ma prawie maksymalną długość."""
+    koniec = f".{przyrostek}-{os.getpid()}".encode()
+    bajty = os.fsencode(nazwa)
+    wolne = MAKS_DLUGOSC_NAZWY - 1 - len(koniec)
+    return os.fsdecode(b"." + bajty[:wolne] + koniec)
+
+
 def nazwa_pliku(tekst: Any) -> str:
     if (not isinstance(tekst, str) or tekst in ("", ".", "..") or "/" in tekst or "\x00" in tekst
             or len(tekst.encode("utf-8", "surrogateescape")) > MAKS_DLUGOSC_NAZWY):
@@ -564,6 +605,15 @@ def _wpis(katalog: str, nazwa: str) -> dict[str, Any]:
     return wpis
 
 
+def _oczysc_wpis(wpis: dict[str, Any]) -> None:
+    """Nazwa (i cel dowiązania) z bajtami spoza UTF-8 trafia na stronę z U+FFFD i znacznikiem `nieczytelna`: takiego wpisu nie da się
+    wskazać w żądaniu, więc strona nie oferuje na nim działań."""
+    for pole in ("nazwa", "sciezka", "cel", "katalog_zrodlowy", "zrodlo"):
+        if isinstance(wpis.get(pole), str) and nieczytelny_tekst(wpis[pole]):
+            wpis[pole] = czytelny_tekst(wpis[pole])
+            wpis["nieczytelna"] = True
+
+
 def lista(p: str, kosz: ZasadyKosza | None = None) -> dict[str, Any]:
     """Wpisy katalogu `p`. Z zasadami kosza każdy wpis ma `poza_koszem`: usunięcie nie przeniesie go do kosza, więc strona od razu
     pokazuje ostrzeżenie o trwałym usunięciu i przycisk „Usuń trwale” zamiast odmowy po pierwszej próbie."""
@@ -584,6 +634,7 @@ def lista(p: str, kosz: ZasadyKosza | None = None) -> dict[str, Any]:
         w["krytyczny"] = w["nazwa"] in krytyczne
         if kosz is not None:
             w["poza_koszem"] = not kosz.do_kosza(os.path.join(p, w["nazwa"]))
+        _oczysc_wpis(w)
     return {"sciezka": p, "wpisy": widoczne, "razem": len(wpisy), "obcieto": len(wpisy) > MAKS_WPISOW}
 
 
@@ -607,12 +658,31 @@ def wersja_pliku(st: os.stat_result) -> str:
     return f"{st.st_mtime_ns}-{st.st_ctime_ns}-{st.st_ino}-{st.st_size}"
 
 
-def tekst(p: str) -> dict[str, Any]:
-    st = _plik_zwykly(p)
-    if st.st_size > MAKS_TEKST_B:
-        raise BladPliku("za-duzy", "Plik jest za duży do edycji na stronie (limit 2 MiB). Pobierz go.")
+def otworz_zwykly(p: str) -> tuple[BinaryIO, os.stat_result]:
+    """Plik zwykły otwarty do odczytu razem z jego `fstat` (z otwartego deskryptora, więc wersja pasuje do czytanej treści). Plik
+    podmieniony po sprawdzeniu na kolejkę FIFO albo urządzenie nie zablokuje odczytu (otwarcie bez czekania, odmowa `nie-plik`)."""
     try:
-        with open(p, "rb") as plik:
+        deskryptor = os.open(p, os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
+    except OSError as blad:
+        raise _odmowa_systemu(blad, p) from blad
+    plik = os.fdopen(deskryptor, "rb")
+    try:
+        st = os.fstat(plik.fileno())
+        if not stat.S_ISREG(st.st_mode):
+            raise BladPliku("nie-plik", f"{p} nie jest zwykłym plikiem.")
+    except BaseException:
+        plik.close()
+        raise
+    return plik, st
+
+
+def tekst(p: str) -> dict[str, Any]:
+    _plik_zwykly(p)
+    try:
+        plik, st = otworz_zwykly(p)
+        with plik:
+            if st.st_size > MAKS_TEKST_B:
+                raise BladPliku("za-duzy", "Plik jest za duży do edycji na stronie (limit 2 MiB). Pobierz go.")
             dane = plik.read(MAKS_TEKST_B + 1)
     except OSError as blad:
         raise _odmowa_systemu(blad, p) from blad
@@ -704,7 +774,7 @@ def _zapisz_obok(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.stat_
         _zapisz_w_miejscu(cel, zrodlo, rozmiar, wzor)
         return
     katalog, nazwa = os.path.split(cel)
-    tymczasowy = os.path.join(katalog, f".{nazwa}.{przyrostek}-{os.getpid()}")
+    tymczasowy = os.path.join(katalog, nazwa_tymczasowa(nazwa, przyrostek))
     try:
         deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(deskryptor, "wb") as plik:
@@ -1230,6 +1300,7 @@ def szukaj(p: str, wzor: Any) -> dict[str, Any]:
                 except OSError:
                     continue
                 wpis["sciezka"] = os.path.join(katalog, nazwa)
+                _oczysc_wpis(wpis)
                 wyniki.append(wpis)
         if len(wyniki) >= MAKS_WYNIKOW_SZUKANIA or time.monotonic() > termin:
             przerwane = True
@@ -1243,11 +1314,12 @@ def pobierz(p: str, wyjscie: BinaryIO, podglad: bool = False) -> None:
     if podglad and typ not in TYPY_PODGLADU:
         raise BladPliku("podglad-niedostepny", "Tego pliku nie da się pokazać na stronie. Możesz go pobrać.")
     try:
-        with open(p, "rb") as plik:
+        plik, st = otworz_zwykly(p)
+        with plik:
             # Rozmiar z otwartego pliku i dokładnie tyle bajtów: plik rosnący w trakcie (np. dziennik) nie rozjedzie się
             # z nagłówkiem Content-Length.
-            rozmiar = os.fstat(plik.fileno()).st_size
-            naglowek = {"nazwa": os.path.basename(p), "rozmiar": rozmiar, "typ": typ if podglad else None}
+            rozmiar = st.st_size
+            naglowek = {"nazwa": czytelny_tekst(os.path.basename(p)), "rozmiar": rozmiar, "typ": typ if podglad else None}
             wyjscie.write(json.dumps(naglowek, ensure_ascii=False).encode() + b"\n")
             pozostalo = rozmiar
             while pozostalo > 0 and (kawalek := plik.read(min(KAWALEK_B, pozostalo))):
@@ -1336,9 +1408,9 @@ def main(operacja: str, parametry_json: str, kosz: ZasadyKosza, wykonawca: Calla
             raise BladPliku("dane-niepoprawne", "Parametry nie są poprawnym JSON.") from blad
         wynik = wykonawca(operacja, parametry, kosz, sys.stdin.buffer, sys.stdout.buffer)
     except BladPliku as odmowa:
-        sys.stderr.buffer.write(json.dumps({"kod": odmowa.kod, "komunikat": odmowa.komunikat}, ensure_ascii=False).encode("utf-8"))
+        sys.stderr.buffer.write(zakoduj_json({"kod": odmowa.kod, "komunikat": odmowa.komunikat}))
         return KOD_ODMOWY
     if wynik is not None:
-        sys.stdout.buffer.write(json.dumps(wynik, ensure_ascii=False).encode("utf-8"))
+        sys.stdout.buffer.write(zakoduj_json(wynik))
     sys.stdout.buffer.flush()
     return 0
