@@ -1402,7 +1402,12 @@ class TestMowyNaSasiedzie(PodstawaAsystenta):
         self.assertEqual(len(zdalne), 14)
 
     def test_mowa_na_sasiedzie_nie_wymaga_plikow_na_tym_serwerze(self) -> None:
-        self.assertFalse(Path(self.PYTHON).exists())
+        # Ścieżki programów mowy w katalogu testu, w którym niczego nie ma: wynik nie zależy od tego, czy na serwerze testów istnieją prawdziwe pliki Pipera i Whispera.
+        brak = self.katalog / "brak-programow-mowy"
+        python, piper = brak / "python", brak / "piper"
+        self.ustaw_zdalna(python_rozpoznawania=str(python), model_rozpoznawania=str(brak / "model-rozpoznawania"), piper=str(piper), glos=str(brak / "pl_PL-gosia-medium.onnx"))
+        self.assertFalse(python.exists())
+        self.assertFalse(piper.exists())
         self.assertTrue(self.asystent.mowa.lokalne_rozpoznawanie())
         self.assertTrue(self.asystent.mowa.lokalna_synteza())
         self.assertEqual(self.asystent.widok_stanu()["mowa"], {"rozpoznawanie": True, "synteza": True, "google": False})

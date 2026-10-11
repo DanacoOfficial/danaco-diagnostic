@@ -189,7 +189,8 @@ class TestUsunieciaKonta(PodstawaUsuwania):
     def test_nobody_i_konta_powyzej_zakresu_uzytkownikow_maja_okno_z_opisem_skutku(self) -> None:
         zapisz(self.korzen, "etc/passwd", (self.korzen / "etc/passwd").read_text(encoding="utf-8") + "nobody:x:65534:65534::/nonexistent:/usr/sbin/nologin\nwysokie:x:65600:65600::/home/wysokie:/bin/bash\n")
         for konto in ("nobody", "wysokie"):
-            with self.subTest(konto=konto):
+            # Liczba procesów konta podstawiona: na prawdziwym serwerze `nobody` ma uruchomione procesy i bez tego usunięcie byłoby odrzucone.
+            with self.subTest(konto=konto), mock.patch.object(kb, "_procesy_konta", return_value=0):
                 opis = self.przygotuj(kb.USUN, {"konto": konto})
                 self.assertIn("konto systemowe", opis["krytyczne"])
                 haslo = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": kb.USTAW_HASLO, "cel": {"konto": konto}, "sekret": HASLO}, "10.0.0.1")
