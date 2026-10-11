@@ -167,7 +167,8 @@ export function blokPunktowKopii(ctx) {
     ? h("p", { klasa: "ladowanie", rola: "status", klucz: "kopie|kom" }, h("span", { klasa: "ladowanie-kolko" }), kp.komunikat.tekst)
     : h("p", { klasa: kp.komunikat.ok ? "okno-sukces" : "pole-blad", rola: kp.komunikat.ok ? "status" : "alert", klucz: "kopie|kom|" + kp.komunikat.tekst }, ikona(kp.komunikat.ok ? "ok" : "krytyczne"), h("span", null, kp.komunikat.tekst))) : null;
   let tresc;
-  if (k.punkty_odczytane === false) tresc = komunikat("uwaga", "Nie udało się odczytać listy punktów przywracania. Spróbuj za kilka minut, lista odświeża się co 10 minut.");
+  if (k.wczytywanie === true) tresc = h("p", { klasa: "ladowanie", rola: "status", klucz: "punkty-kopii-wczytywanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję punkty przywracania…");
+  else if (k.punkty_odczytane === false) tresc = komunikat("uwaga", "Nie udało się odczytać listy punktów przywracania. Spróbuj za kilka minut, lista odświeża się co 10 minut.");
   else if (!punkty.length) tresc = pustyKomunikat("Nie ma jeszcze żadnego punktu przywracania.", "info");
   else {
     tresc = h("div", { klasa: "tabela-plikow-ramka", klucz: "punkty-kopii-tabela", tabindex: "0", rola: "group", "aria-label": "Punkty przywracania" }, h("table", { klasa: "tabela-plikow przywracanie-kopii-tabela", "aria-label": "Punkty przywracania" },
@@ -176,7 +177,7 @@ export function blokPunktowKopii(ctx) {
   }
   return blok({ klucz: "punkty-kopii", tytul: "Punkty przywracania", klasaTytulu: "k-tytul-karty",
     podtytul: "Z punktu możesz obejrzeć serwer takim, jaki był w dniu kopii, i przywrócić pojedynczy plik albo katalog. Punkt jest otwierany tylko do odczytu." },
-  h("p", { klucz: "punkty-opis" }, k.punkty_odczytane === false ? "" : opisDostepnychPunktow(punkty, tablica(k.zadania))),
+  h("p", { klucz: "punkty-opis" }, k.punkty_odczytane === false || k.wczytywanie === true ? "" : opisDostepnychPunktow(punkty, tablica(k.zadania))),
   mozna && zam ? panelZamontowanejKopii(serwer, zam, bezczynnosc) : null,
   kom,
   mozna && kp.blad && kp.serwer === serwer && !kp.stan ? komunikat("uwaga", kp.blad) : null,

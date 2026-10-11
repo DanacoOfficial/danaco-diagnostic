@@ -13,6 +13,7 @@ bez dowiązań w drodze i bez `..`. Zwykłe operacje zmieniające pliki są wobe
 import contextlib
 import dataclasses
 import errno
+import heapq
 import math
 import os
 import re
@@ -33,6 +34,7 @@ from .kosz import czas_z_nazwy, rozmiar_drzewa, termin_z_czasomierza, zajetosc
 
 NAZWA_WPISU = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d+-\d+_(?P<nazwa>.+)$", re.S)
 MAKS_WPISOW_LISTY = 5000
+MAKS_DLUGOSC_SZUKANIA = 200
 LIMIT_LISTY_S = 20.0
 LIMIT_ROZMIARU_S = 15.0
 MAKS_GLEBOKOSC = 40
@@ -246,27 +248,69 @@ def _elementy_kosza(korzenie: list[Korzen]) -> Iterator[tuple[Korzen, tuple[str,
                 yield korzen, wzgledna, element, nazwa, st
 
 
-def lista(glowny: Path | None, zasady: ZasadyKosza) -> dict[str, Any]:
+def _nazwy_wpisow_kosza(korzenie: list[Korzen]) -> Iterator[tuple[Korzen, tuple[str, ...], os.DirEntry[str], str, float]]:
+    """Wpisy drzew koszy bez `stat`: nazwa oryginalna i czas usunięcia z nazwy wpisu. Przy ćwierć miliona wpisów odczyt samych nazw jest
+    wielokrotnie tańszy niż `stat` każdego z nich, a lista i tak potrzebuje szczegółów tylko najnowszych."""
+    for korzen in korzenie:
+        stos: list[tuple[str, tuple[str, ...]]] = [(korzen.sciezka, ())]
+        while stos:
+            katalog, wzgledna = stos.pop()
+            try:
+                with os.scandir(katalog) as elementy:
+                    zawartosc = list(elementy)
+            except OSError:
+                continue
+            for element in zawartosc:
+                czas = czas_z_nazwy(element.name)
+                nazwa = rozbierz_nazwe(element.name) if czas is not None else None
+                if nazwa is not None and czas is not None:
+                    yield korzen, wzgledna, element, nazwa, czas
+                    continue
+                try:
+                    wchodz = element.is_dir(follow_symlinks=False) and len(wzgledna) < MAKS_GLEBOKOSC
+                except OSError:
+                    continue
+                if wchodz:
+                    stos.append((element.path, (*wzgledna, element.name)))
+
+
+def lista(glowny: Path | None, zasady: ZasadyKosza, szukaj: str | None = None) -> dict[str, Any]:
+    """Najnowsze wpisy kosza (do `MAKS_WPISOW_LISTY`), nowsze pierwsze. Kosz bywa większy niż lista, więc zamiast pierwszych wpisów w kolejności
+    odczytu katalogu zostają te o największym czasie usunięcia (kopiec o stałym rozmiarze, bez sortowania całego kosza). `szukaj` zawęża
+    do wpisów, w których nazwie jest podany tekst (bez rozróżniania wielkości liter), w całym koszu."""
     korzenie = znajdz_korzenie(glowny)
     if zasady.program is None or not korzenie:
         return {"dostepny": False, "wpisy": [], "korzenie": []}
     termin = time.monotonic() + LIMIT_LISTY_S
     wiek_s = _wiek_wpisu_s()
     nastepne = nastepne_czyszczenie()
-    wpisy: list[dict[str, Any]] = []
+    wzorzec = szukaj.casefold() if szukaj else None
+    kopiec: list[tuple[float, int, Korzen, tuple[str, ...], os.DirEntry[str], str]] = []
+    pasuje = 0
     obcieto = False
-    for korzen, wzgledna, element, nazwa, st in _elementy_kosza(korzenie):
-        if time.monotonic() > termin or len(wpisy) >= MAKS_WPISOW_LISTY:
+    for korzen, wzgledna, element, nazwa, czas in _nazwy_wpisow_kosza(korzenie):
+        if time.monotonic() > termin:
             obcieto = True
             break
-        if nazwa is None or st is None:
+        if wzorzec is not None and wzorzec not in nazwa.casefold():
+            continue
+        pasuje += 1
+        pozycja = (czas, pasuje, korzen, wzgledna, element, nazwa)
+        if len(kopiec) < MAKS_WPISOW_LISTY:
+            heapq.heappush(kopiec, pozycja)
+        elif czas > kopiec[0][0]:
+            heapq.heapreplace(kopiec, pozycja)
+    wpisy: list[dict[str, Any]] = []
+    for czas, _, korzen, wzgledna, element, nazwa in sorted(kopiec, key=lambda x: (x[0], x[1]), reverse=True):
+        try:
+            st = element.stat(follow_symlinks=False)
+        except OSError:
             continue
         katalog_zrodlowy = korzen.zrodlo("/".join(wzgledna))
-        usuniety = czas_z_nazwy(element.name)
         wpis: dict[str, Any] = {
             "sciezka": element.path, "nazwa": nazwa, "katalog_zrodlowy": katalog_zrodlowy,
             "zrodlo": os.path.join(katalog_zrodlowy, nazwa), "typ": _typ(st),
-            "rozmiar": None if stat.S_ISDIR(st.st_mode) else zajetosc(st, set()), "usunieto": _iso(usuniety) if usuniety is not None else None,
+            "rozmiar": None if stat.S_ISDIR(st.st_mode) else zajetosc(st, set()), "usunieto": _iso(czas),
             "wygasa": None,
         }
         termin_wpisu = termin_znikniecia(st.st_ctime, wiek_s, nastepne)
@@ -278,8 +322,8 @@ def lista(glowny: Path | None, zasady: ZasadyKosza) -> dict[str, Any]:
             except OSError:
                 wpis["cel"] = None
         wpisy.append(wpis)
-    wpisy.sort(key=lambda w: w["usunieto"] or "", reverse=True)
-    return {"dostepny": True, "wpisy": wpisy, "obcieto": obcieto, "korzenie": [k.sciezka for k in korzenie],
+    return {"dostepny": True, "wpisy": wpisy, "obcieto": obcieto or pasuje > len(wpisy), "pasuje": pasuje, "szukaj": szukaj or None,
+            "korzenie": [k.sciezka for k in korzenie],
             "teraz": _iso(time.time()), "nastepne_czyszczenie": _iso(nastepne) if nastepne is not None else None}
 
 
@@ -1012,7 +1056,10 @@ def wykonaj(operacja: str, parametry: Any, zasady: ZasadyKosza, wejscie: BinaryI
         if not isinstance(parametry, dict):
             raise BladPliku("dane-niepoprawne", "Niepoprawne parametry.")
         if operacja == "kosz-lista":
-            return lista(glowny_kosz, zasady)
+            szukaj = parametry.get("szukaj")
+            if szukaj is not None and (not isinstance(szukaj, str) or len(szukaj) > MAKS_DLUGOSC_SZUKANIA):
+                raise BladPliku("dane-niepoprawne", "Niepoprawny tekst wyszukiwania.")
+            return lista(glowny_kosz, zasady, szukaj.strip() if isinstance(szukaj, str) and szukaj.strip() else None)
         if operacja == "kosz-rozmiar":
             return rozmiary(parametry, glowny_kosz)
         if operacja == "kosz-przywroc":

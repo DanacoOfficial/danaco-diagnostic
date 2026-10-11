@@ -125,6 +125,8 @@ async function zapiszEdycje(t) {
   ed.zapisywanie = false;
   if (w.ok) {
     usunSzkic(t);
+    // Lista katalogu pobrana przed zapisem nie zna nowego ani zmienionego pliku: po powrocie z edytora strona pobiera ją od nowa.
+    app.pliki.klucz = null;
     ed.dane = Object.assign({}, ed.dane, { zmieniono_ns: w.dane.zmieniono_ns, rozmiar: w.dane.rozmiar, nowy: false });
     if (ed.instancja) ed.instancja.edytor.oznaczZapisane(tresc);
     else ed.zmienione = trescEdytora() !== tresc;

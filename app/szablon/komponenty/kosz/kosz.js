@@ -131,7 +131,8 @@ async function pobierzKosz(serwer, zachowajZaznaczenie) {
   const kz = app.kosz;
   if (kz.trwa === serwer) return;
   kz.trwa = serwer;
-  const w = await zapytaniePlikow("/api/kosz/lista", { serwer }, LIMIT_KOSZA_MS);
+  if (kz.klucz !== serwer) kz.szukajWKoszu = "";
+  const w = await zapytaniePlikow("/api/kosz/lista", kz.szukajWKoszu ? { serwer, szukaj: kz.szukajWKoszu } : { serwer }, LIMIT_KOSZA_MS);
   if (kz.trwa !== serwer) return;
   kz.trwa = false;
   if (kz.klucz !== serwer) Object.assign(kz, { rozmiary: {}, zaznaczone: new Set(), limit: KROK_LISTY_KOSZA, usuwany: null, usuwanieZaznaczonych: false, komunikat: null, oproznianie: null });
@@ -441,7 +442,11 @@ function blokPrzegladaniaKosza(serwer) {
   } else if (d.dostepny === false) {
     tresc = [pustyKomunikat("Na tym serwerze nie ma kosza: usunięte pliki znikają od razu.", "info")];
   } else if (!d.wpisy.length) {
-    tresc = [pustyKomunikat("Kosz jest pusty.", "info")];
+    tresc = d.szukaj
+      ? [pustyKomunikat("W całym koszu nic nie pasuje do „" + d.szukaj + "”.", "info"),
+        h("p", { klucz: "najnowsze-w-koszu-puste" }, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly",
+          onclick: () => { kz.szukajWKoszu = ""; pobierzKosz(serwer, false); } }, "Pokaż najnowsze wpisy"))]
+      : [pustyKomunikat("Kosz jest pusty.", "info")];
   } else {
     const widoczne = widoczneWpisyKosza();
     const filtry = h("div", { klasa: "przycisk-rzad kosz-filtry", klucz: "filtry-kosza" },
@@ -450,10 +455,18 @@ function blokPrzegladaniaKosza(serwer) {
       h("label", { klasa: "kosz-etykieta-daty" }, "Usunięto od", poleFiltraKosza("kosz-od", "od", "Usunięto od", "date")),
       h("label", { klasa: "kosz-etykieta-daty" }, "do", poleFiltraKosza("kosz-do", "do", "Usunięto do", "date")),
       kz.wzor || kz.skad || kz.od || kz.do ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { Object.assign(kz, { wzor: "", skad: "", od: "", do: "", limit: KROK_LISTY_KOSZA }); odswiezWidok(); } }, "Wyczyść filtry") : null,
+      kz.wzor.trim() && kz.wzor.trim() !== kz.szukajWKoszu
+        ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "szukaj-w-calym-koszu", opis: "Przeszukuje po nazwie cały kosz na serwerze, nie tylko wpisy z listy.",
+          onclick: () => { kz.szukajWKoszu = kz.wzor.trim(); kz.limit = KROK_LISTY_KOSZA; pobierzKosz(serwer, false); } }, "Szukaj w całym koszu")
+        : null,
+      kz.szukajWKoszu
+        ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "najnowsze-w-koszu",
+          onclick: () => { kz.szukajWKoszu = ""; kz.limit = KROK_LISTY_KOSZA; pobierzKosz(serwer, false); } }, "Pokaż najnowsze wpisy")
+        : null,
       wyborSortowaniaKosza(),
       h("button", { type: "button", klasa: "przycisk-ikona", etykieta: "Odśwież listę kosza", opis: "Odśwież listę kosza", onclick: () => pobierzKosz(serwer, true) }, ikona("odswiez")));
     tresc = [filtry,
-      h("p", { klasa: "przyciszone", klucz: "licznik-kosza" }, "Wpisów: " + widoczne.length + (widoczne.length !== d.wpisy.length ? " z " + d.wpisy.length : "") + (d.obcieto ? " (kosz jest większy, pokazano pierwsze wpisy)" : "")),
+      h("p", { klasa: "przyciszone", klucz: "licznik-kosza" }, "Wpisów: " + widoczne.length + (widoczne.length !== d.wpisy.length ? " z " + d.wpisy.length : "") + (d.obcieto ? (d.szukaj ? " (pokazano najnowsze z " + (Number.isFinite(d.pasuje) ? d.pasuje : "wielu") + " pasujących do „" + d.szukaj + "” w całym koszu)" : " (kosz jest większy: pokazano najnowsze z " + (Number.isFinite(d.pasuje) ? d.pasuje : "wielu") + " wpisów; starszych szukaj przyciskiem „Szukaj w całym koszu”)") : (d.szukaj ? " (wyniki szukania „" + d.szukaj + "” w całym koszu)" : ""))),
       pasekZaznaczonychKosza(serwer),
       panelOproznianiaKosza(serwer, d),
       widoczne.length ? tabelaKosza(serwer, widoczne) : pustyKomunikat("Nic nie pasuje do filtrów.", "info")];

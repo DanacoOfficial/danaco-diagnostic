@@ -844,7 +844,8 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _kosz_lista(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("kosz")
-        self._json({"ok": True, **self.usluga.pliki.json(serwer, "kosz-lista", {}, czas_s=LIMIT_KOSZA_S)})
+        parametry = {"szukaj": zadanie["szukaj"]} if "szukaj" in zadanie else {}
+        self._json({"ok": True, **self.usluga.pliki.json(serwer, "kosz-lista", parametry, czas_s=LIMIT_KOSZA_S)})
 
     def _kosz_rozmiar(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("kosz")

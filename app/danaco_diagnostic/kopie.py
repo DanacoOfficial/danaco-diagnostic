@@ -270,4 +270,4 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
             stan.watek = threading.Thread(target=_odswiez, args=(stan, k.wykonawca), name="kopie", daemon=True)
             stan.watek.start()
         wynik = dict(stan.wynik) if stan.wynik is not None else None
-    return wynik if wynik is not None else {"dostepne": True, "zadania": [], "sesje": [], "ostatnia_udana": None, "punkty": [], "punkty_odczytane": False, "zmierzono": None}
+    return wynik if wynik is not None else {"dostepne": True, "zadania": [], "sesje": [], "ostatnia_udana": None, "punkty": [], "punkty_odczytane": False, "wczytywanie": True, "zmierzono": None}
