@@ -31,7 +31,12 @@ USTAWIENIA_SIECI = (
 PLIK_BLOKADY = "zapis.lock"
 WZOR_COMMITU = re.compile(r"^[0-9a-f]{7,40}\Z")
 KATALOG_KONFIGURACJI = "danaco-code-cli-config"
-WZOR_SCIEZKI_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+)/([a-z0-9-]+)/")
+# Katalog miejsca w obu układach: dawnym `danaco-<projekt>/<miejsce>/` i nowym `danaco-<projekt>-config/<miejsce>/` (grupy: projekt, miejsce).
+WZOR_SCIEZKI_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+?)(?:-config)?/([a-z0-9-]+)/")
+WZOR_PLIKU_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+?)(-config)?/([a-z0-9-]+)/(.+)$")
+UKLAD_NOWY = "nowy"
+UKLAD_DAWNY = "dawny"
+PLIKI_NOWEGO_UKLADU = ("miejsce.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json")
 # Pliki miejsca, które panel zmienia i cofa: wszystko inne w katalogu miejsca (README, dodatkowe pliki) zostaje poza panelem.
 DOZWOLONE_PLIKI_ZMIANY = re.compile(r"^(miejsce\.json|tresc/(?:tozsamosc|instrukcja|zasady|styl|produkt)\.md)$")
 STOPKA_ZMIENIL = "Zmienil"
@@ -105,8 +110,23 @@ def blokada_zapisu(u: Ustawienia) -> Iterator[None]:
         os.close(deskryptor)
 
 
-def katalog_miejsca_wzgledny(projekt: str, miejsce: str) -> str:
-    return f"{KATALOG_KONFIGURACJI}/danaco-{projekt}/{miejsce}"
+def katalog_miejsca_wzgledny(projekt: str, miejsce: str, uklad: str = UKLAD_DAWNY) -> str:
+    return f"{KATALOG_KONFIGURACJI}/danaco-{projekt}{'-config' if uklad == UKLAD_NOWY else ''}/{miejsce}"
+
+
+def plik_dozwolony(uklad: str, sciezka: str) -> bool:
+    """Czy panel zmienia i cofa plik `sciezka` (względem katalogu miejsca) w danym układzie: w nowym osiem plików JSON miejsca, w dawnym
+    plik miejsca i sekcje treści."""
+    return sciezka in PLIKI_NOWEGO_UKLADU if uklad == UKLAD_NOWY else bool(DOZWOLONE_PLIKI_ZMIANY.match(sciezka))
+
+
+def rozbierz_plik_miejsca(sciezka: str) -> tuple[str, str, str, str] | None:
+    """Projekt, miejsce, układ i ścieżka pliku względem katalogu miejsca dla ścieżki z repozytorium albo `None` poza katalogami miejsc."""
+    dopasowanie = WZOR_PLIKU_MIEJSCA.match(sciezka)
+    if dopasowanie is None:
+        return None
+    projekt, nowy, miejsce, plik = dopasowanie.groups()
+    return projekt, miejsce, UKLAD_NOWY if nowy else UKLAD_DAWNY, plik
 
 
 def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str) -> None:
