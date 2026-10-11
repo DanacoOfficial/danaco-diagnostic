@@ -15,6 +15,7 @@ Weryfikator (etapy B1 i C), wykonawca etapu B2, koordynator (raport końcowy), w
 | `e3.md` | audyt E3: Caddy, strony, odwiedziny, asystent, repozytorium konfiguracji | E3 | tak |
 | `e4.md` | audyt E4: rdzeń, akcje, szkielet interfejsu, Danaco Config, narzędzie wydań | E4 | tak |
 | `e5.md` | integracja E5: scalenia, decyzje, zmiany plików wspólnych, sprawdzenie całości na obu serwerach, pomiar strony | E5 | tak |
+| `e6.md` | debugowanie przez czytanie (B2): ustalenia, poprawki, wynik jedynego przebiegu testów, wstrzymania | E6 | tak |
 
 ## Sprzątanie
 Pliki mają wartość dowodową do zamknięcia wydania; po wydaniu można je przenieść do kosza po decyzji właściciela.
