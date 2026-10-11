@@ -116,7 +116,7 @@ class TestPlikuUstawien(PodstawaUstawien):
         widok = self.asystent.widok_ustawien()
         self.assertEqual(widok["zakresy"]["tempo"], {"min": 0.75, "max": 1.5, "krok": 0.05})
         self.assertEqual(widok["zakresy"]["maks_rozmow"], {"min": 1, "max": 50})
-        self.assertEqual(widok["model"], {"miejsce": "diagnostic/asystent", "model": "claude-opus-5-5", "wysilek": "medium", "limit_czasu_s": 900, "maks_krokow": 40, "konto": "admin"})
+        self.assertEqual(widok["model"], {"miejsce": "diagnostic/asystent", "model": "claude-opus-5-5", "wysilek": "medium", "limit_czasu_s": 900, "maks_krokow": 40, "konto": "admin", "pamiec_dni": 30})
         self.assertEqual(widok["domyslne"], DOMYSLNE.slownik())
         self.assertEqual(self.asystent.widok_stanu()["model"], "claude-opus-5-5")
 
@@ -155,16 +155,14 @@ class TestGlosuZUstawien(PodstawaUstawien):
 
 
 class TestPamieciModelu(PodstawaUstawien):
-    def test_czas_pamieci_modelu_trafia_do_ustawien_procesu_a_reszta_profilu_zostaje(self) -> None:
+    def test_czas_pamieci_modelu_zapisuje_sie_w_ustawieniach_a_proces_dostaje_plik_miejsca_bez_zmian(self) -> None:
         self.asystent.zmien_ustawienia({"pamiec_modelu_dni": 3})
+        self.assertEqual(self.asystent.ustawienia_wlasciciela().pamiec_modelu_dni, 3)
         self.zdarzenia()
         parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
         plik = Path(parametry["argumenty"][parametry["argumenty"].index("--settings") + 1])
-        self.assertEqual(plik.parent, self.katalog / "asystent")
-        dane = json.loads(plik.read_text(encoding="utf-8"))
-        profil = json.loads((self.katalog_miejsca / "ustawienia.json").read_text(encoding="utf-8"))
-        self.assertEqual(dane, {**profil, "cleanupPeriodDays": 3})
-        self.assertEqual(plik.stat().st_mode & 0o777, 0o640)
+        self.assertEqual(plik, self.katalog_miejsca / "ustawienia.json")
+        self.assertEqual(json.loads(plik.read_text(encoding="utf-8"))["cleanupPeriodDays"], 30)
 
 
 class TestRozmowWUstawieniach(PodstawaUstawien):

@@ -337,8 +337,21 @@ with open(plik, encoding="utf-8") as zrodlo:
     dane = json.load(zrodlo)
 # Pola dodane w nowej wersji programu trafiają do żywych ustawień z pliku startowego serwera (istniejących nie zmienia).
 with open(szablon, encoding="utf-8") as zrodlo:
-    brakujace = {k: v for k, v in json.load(zrodlo).items() if k not in dane}
+    startowe = json.load(zrodlo)
+brakujace = {k: v for k, v in startowe.items() if k not in dane}
 dane.update(brakujace)
+# Pola nowej wersji wewnątrz sekcji asystenta (np. `asystent.mowa.mowa_serwer`): sekcja już istnieje w żywych ustawieniach, więc samo uzupełnienie najwyższego poziomu
+# ich nie dodaje, a bez nich zapasowa mowa lokalna na danaco-server nie działa (programy mowy są tylko na danaco-nexus).
+for sciezka_sekcji in (("asystent",), ("asystent", "mowa")):
+    cel, wzor = dane, startowe
+    for nazwa_sekcji in sciezka_sekcji:
+        cel = cel.get(nazwa_sekcji) if isinstance(cel, dict) else None
+        wzor = wzor.get(nazwa_sekcji) if isinstance(wzor, dict) else None
+    if isinstance(cel, dict) and isinstance(wzor, dict):
+        for klucz, wartosc in wzor.items():
+            if klucz not in cel:
+                cel[klucz] = wartosc
+                brakujace[".".join(sciezka_sekcji) + "." + klucz] = wartosc
 # Pola wycofane: reguły kosza program czyta teraz z samej nakładki rm; listy ochrony usług, kontenerów i zadań zniknęły (nic nie jest chronione przed zakończeniem, zatrzymaniem ani wyłączeniem).
 wycofane = [k for k in ("kosz_zakres", "kosz_wyjatki", "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zadania_chronione") if k in dane]
 for klucz in wycofane:

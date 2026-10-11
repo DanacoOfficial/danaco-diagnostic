@@ -33,7 +33,7 @@ from .asystent_mowa import MAKS_NAGRANIA_B, MAKS_TEKSTU_MOWY, MowaAsystenta
 from .asystent_polecenia import liczba_polecen, opis_kroku, polecenie_zmienia, serwer_polecenia
 from .asystent_miejsce import BladMiejsca, PolecenieMiejsca, wczytaj as wczytaj_polecenie_miejsca
 from .asystent_rozmowy import (
-    MAKS_WIADOMOSCI_W_ROZMOWIE, PLIK_ROZMOW, WZOR_SESJI, ZapisOdpowiedzi, oczysc_wiadomosc, opis_rozmowy, katalogi_projektow, przeterminowana, tresc_pliku, usun_sesje_cli, wczytaj_rozmowy, wiadomosc_pytania,
+    MAKS_WIADOMOSCI_W_ROZMOWIE, PLIK_ROZMOW, WZOR_SESJI, ZapisOdpowiedzi, oczysc_wiadomosc, opis_rozmowy, katalogi_projektow, przeterminowana, tresc_pliku, usun_sesje_cli, wczytaj_rozmowy, wiadomosc_pytania, wiek_sesji_cli_s,
 )
 from .asystent_ustawienia import DOMYSLNE, Instrukcja, PlikUstawien, UstawieniaWlasciciela, zakresy, zapisz_atomowo
 from .asystent_zalaczniki import MAKS_ZALACZNIKOW_W_PYTANIU, WZOR_NAZWY_ZALACZNIKA, Zalaczniki
@@ -57,6 +57,12 @@ MAKS_POWODU = 300
 MAKS_KROKOW_NARZEDZI_W_OPISIE = 140
 MAKS_POLECENIA_W_DZIENNIKU = 300
 MAKS_WYNIKU_W_DZIENNIKU = 200
+MAKS_POWODU_PORAZKI = 400
+KODY_WYJSCIA_JEDNOSTKI = {
+    127: "nie znaleziono polecenia", 200: "jednostka nie weszła do katalogu roboczego (WorkingDirectory): konto asystenta nie ma do niego dostępu albo go nie ma",
+    203: "jednostka nie uruchomiła programu (exec)", 216: "grupa konta asystenta jest niepoprawna", 217: "konto asystenta (User) nie istnieje albo jest niedostępne",
+    226: "jednostka nie założyła izolacji (namespace) z właściwości miejsca",
+}
 PULS_S = 15.0
 PROBY_KONT = 6
 # Limit odpowiedzi, gdy jednostka miejsca nie ma `RuntimeMaxSec` (profil bez `limity.czas_s`); wtedy usługa sama ustawia go w jednostce.
@@ -87,10 +93,14 @@ PRZERWA_LOGOWANIE_S = 6 * 3600
 PRZERWA_LIMIT_MAX_S = 7 * 24 * 3600
 NARZEDZIA_ZAPISU = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 WZORZEC_BRAKU_SESJI = "no conversation found"
-NARZEDZIE_URUCHOM_PROGRAM = "mcp__danaco-programy__uruchom"
+NARZEDZIA_URUCHOM_PROGRAM = ("mcp__danaco-programs__uruchom", "mcp__danaco-programy__uruchom")
+DAWNA_NAZWA_SERWERA_PROGRAMOW = "danaco-programy"
+NAZWA_SERWERA_PROGRAMOW = "danaco-programs"
 ZASOBY_ASYSTENTA = Path(__file__).resolve().parent.parent / "asystent"
 INSTRUKCJA_DOMYSLNA = ZASOBY_ASYSTENTA / "instrukcja.txt"
-PLIK_USTAWIEN_CLI = "ustawienia-cli.json"
+# Do 11.10.2026 program składał tu kopię ustawień miejsca z czasem pamięci modelu; proces dostaje teraz plik miejsca bez zmian.
+DAWNY_PLIK_USTAWIEN_CLI = "ustawienia-cli.json"
+DNI_PAMIECI_MODELU_MIEJSCA_DOMYSLNIE = 30
 OPISY_NAPRAW = {
     "zakoncz-proces": '{"pid": liczba, "start": "tekst z pola start procesu w stanie"} — zakończenie procesu',
     "restart-uslugi": '{"jednostka": "nazwa.service"} — ponowne uruchomienie usługi',
@@ -246,6 +256,8 @@ def instrukcja(plik_stanu: Path, ustawienia: Ustawienia) -> str:
     """Instrukcja systemowa; rozmowa głosowa dostaje tę samą (asystent pisze tak samo, a głos tylko czyta jego tekst)."""
     opisy = "\n".join(f"- {akcja}: cel {OPISY_NAPRAW.get(akcja, '{}')}" for akcja in PROPONOWANE)
     szablon = szablon_instrukcji(ustawienia).rstrip("\n")
+    # Instrukcja zapisana przez właściciela przed zmianą nazwy serwera MCP nadal podaje dawną nazwę; model szukałby narzędzi, których nie ma.
+    szablon = szablon.replace(f"`{DAWNA_NAZWA_SERWERA_PROGRAMOW}`", f"`{NAZWA_SERWERA_PROGRAMOW}`")
     return szablon.replace("{plik_stanu}", str(plik_stanu)).replace("{konto}", ustawienia.asystent.uzytkownik).replace("{serwery}", opis_serwerow(ustawienia)).replace("{lista_napraw}", opisy)
 
 
@@ -307,6 +319,9 @@ class Tlumacz:
         self.stderr = ""
         self.brak_sesji = False
         self.nie_uruchomiono = False
+        # Kod wyjścia jednostki i to, co `systemd-run` napisał na stderr (np. nieudany start jednostki): bez nich dziennik nie mówi, dlaczego odpowiedź się nie udała.
+        self.kod_wyjscia: int | None = None
+        self.stderr_jednostki = ""
         self.init: dict[str, Any] | None = None
         self._znane_serwery = znane_serwery
         self._oczekujace: dict[str, dict[str, Any]] = {}
@@ -382,7 +397,7 @@ class Tlumacz:
                 return
             wpis = {"akcja": "asystent-polecenie", "serwer": serwer_polecenia(polecenie, self._znane_serwery),
                     "cel": {"polecenie": skroc(zamaskuj(polecenie), MAKS_POLECENIA_W_DZIENNIKU)}, "lancuch": liczba_polecen(polecenie) > 1}
-        elif nazwa == NARZEDZIE_URUCHOM_PROGRAM:
+        elif nazwa in NARZEDZIA_URUCHOM_PROGRAM:
             wpis = {"akcja": "asystent-program", "serwer": None, "cel": {"program": skroc(zamaskuj(str(dane.get("polecenie") or "")), MAKS_POLECENIA_W_DZIENNIKU)}}
         elif nazwa in NARZEDZIA_ZAPISU:
             wpis = {"akcja": "asystent-zapis", "serwer": None, "cel": {"plik": skroc(zamaskuj(str(dane.get("file_path") or dane.get("notebook_path") or "")), MAKS_POLECENIA_W_DZIENNIKU)}}
@@ -420,6 +435,16 @@ class Tlumacz:
             "uzycie_proc": round(uzycie * 100) if isinstance(uzycie, (int, float)) else None,
             "reset": info.get("resetsAt") if isinstance(info.get("resetsAt"), (int, float)) else None,
         }
+
+    def powod_porazki(self) -> str:
+        """Krótki, zamaskowany opis, dlaczego odpowiedź się nie udała (wynik z błędem, stderr Code CLI albo stderr jednostki); do dziennika usługi, nie dla strony."""
+        wynik = self.wynik or {}
+        czesci = [str(wynik.get("subtype") or ""), str(wynik.get("result") or ""), *(str(b) for b in wynik.get("errors") or [] if isinstance(b, (str, int, float))), self.stderr, self.stderr_jednostki]
+        tekst = " ".join(" ".join(c.split()) for c in czesci if c.strip())
+        if not tekst:
+            # `systemd-run --quiet` nic nie pisze, gdy jednostka nie może wystartować; powód podaje tylko kod wyjścia (man systemd.exec, „Process exit codes”).
+            tekst = KODY_WYJSCIA_JEDNOSTKI.get(self.kod_wyjscia, "brak opisu") if self.kod_wyjscia is not None else "brak opisu"
+        return json.dumps(skroc(zamaskuj(tekst), MAKS_POWODU_PORAZKI), ensure_ascii=False)
 
     def tekst_odpowiedzi(self) -> str:
         wynik = self.wynik or {}
@@ -501,6 +526,9 @@ class Przebieg:
             kolejka: queue.Queue[str | None] = queue.Queue()
             watek = threading.Thread(target=_czytaj_wiersze, args=(self._proces, kolejka), daemon=True)
             watek.start()
+            bledy_jednostki: list[str] = []
+            watek_bledow = threading.Thread(target=_czytaj_stderr, args=(self._proces, bledy_jednostki), daemon=True)
+            watek_bledow.start()
             koniec_czasu = time.monotonic() + limit_czasu(miejsce)
             sprawdzono_init = False
             try:
@@ -534,7 +562,9 @@ class Przebieg:
                 # Sesja istnieje od zdarzenia init, także gdy przebieg przerwano: kolejne pytanie ma ją wznowić, a nie zakładać od nowa (CLI odmówi: „Session ID … is already in use”).
                 if tlumacz.sesja_utworzona or tlumacz.wynik is not None:
                     stan_rozmowy["rozpoczeta"] = True
-            self._proces.wait()
+            tlumacz.kod_wyjscia = self._proces.wait()
+            watek_bledow.join(2)
+            tlumacz.stderr_jednostki = " ".join(bledy_jednostki)
             if self.przerwany:
                 return
             if tlumacz.brak_sesji and not ponowiono_sesje:
@@ -556,7 +586,8 @@ class Przebieg:
                 self._asystent.odsun_konto(konto, tlumacz.blad_konta, tlumacz.limit)
             kod = "blad-asystenta"
             yield {"typ": "blad", "kod": kod, "komunikat": "Asystent nie dokończył odpowiedzi. Spróbuj jeszcze raz za chwilę."}
-            dziennik.ostrzezenie(f"asystent: odpowiedź nieudana rozmowa={self.rozmowa} konto={konto} blad_konta={tlumacz.blad_konta} nie_uruchomiono={tlumacz.nie_uruchomiono}")
+            dziennik.ostrzezenie(f"asystent: odpowiedź nieudana rozmowa={self.rozmowa} konto={konto} blad_konta={tlumacz.blad_konta} nie_uruchomiono={tlumacz.nie_uruchomiono} "
+                                 f"kod={tlumacz.kod_wyjscia} powod={tlumacz.powod_porazki()}")
             return
         czysty, propozycje = wyciagnij_propozycje(zamaskuj(tlumacz.tekst_odpowiedzi()), ustawienia)
         dziennik.info(f"asystent: odpowiedź rozmowa={self.rozmowa} konto={konto} znakow={len(czysty)} propozycji={len(propozycje)} akcje={','.join(p['akcja'] for p in propozycje) or '-'}")
@@ -630,6 +661,19 @@ def _tekst_wyniku(tresc: Any) -> str:
     if isinstance(tresc, list):
         return " ".join(" ".join(str(c.get("text") or "").split()) for c in tresc if isinstance(c, dict))
     return ""
+
+
+def _czytaj_stderr(proces: subprocess.Popen, bufor: list[str]) -> None:
+    """Początek stderr `systemd-run` (np. „Failed to start transient service”) do dziennika; reszta jest czytana i odrzucana, żeby potok się nie zapełnił."""
+    strumien = getattr(proces, "stderr", None)
+    if strumien is None:
+        return
+    try:
+        for numer, wiersz in enumerate(strumien):
+            if numer < 10:
+                bufor.append((wiersz.decode("utf-8", errors="replace") if isinstance(wiersz, bytes) else wiersz).strip())
+    except (OSError, ValueError):
+        return
 
 
 def _czytaj_wiersze(proces: subprocess.Popen, kolejka: "queue.Queue[str | None]") -> None:
@@ -831,7 +875,8 @@ class Asystent:
         try:
             miejsce = self.polecenie_miejsca()
             model: dict[str, Any] = {"miejsce": miejsce.miejsce, "model": miejsce.model, "wysilek": miejsce.wysilek, "limit_czasu_s": limit_czasu(miejsce),
-                                     "maks_krokow": miejsce.maks_krokow, "konto": miejsce.konto}
+                                     "maks_krokow": miejsce.maks_krokow, "konto": miejsce.konto,
+                                     "pamiec_dni": self.pamiec_modelu_miejsca_dni(miejsce)}
         except BladMiejsca as blad:
             self.zglos_blad_miejsca(blad)
             model = {"miejsce": u.miejsce, "konto": u.uzytkownik, "blad": blad.komunikat}
@@ -975,11 +1020,11 @@ class Asystent:
         self._zapisz(plik_stanu, _stan_dla_asystenta(stan), u.uzytkownik, 0o640)
         self._zapisz(katalog / "instrukcja.txt", instrukcja(plik_stanu, ustawienia), u.uzytkownik, 0o640)
         argumenty = list(miejsce.argumenty)
-        ustawienia_cli = self._plik_ustawien_cli(katalog, u, miejsce)
-        if ustawienia_cli is not None:
-            argumenty[argumenty.index("--settings") + 1] = str(ustawienia_cli)
-        argumenty += ["--system-prompt-file", str(katalog / "instrukcja.txt"), "--resume" if stan_rozmowy["rozpoczeta"] else "--session-id", str(stan_rozmowy["sesja"])]
+        self._ustawienia_miejsca(miejsce)
+        (katalog / DAWNY_PLIK_USTAWIEN_CLI).unlink(missing_ok=True)
         konfiguracja = self.przygotuj_dane(ustawienia, miejsce)
+        self._zapomnij_przeterminowana_sesje(stan_rozmowy, konfiguracja)
+        argumenty += ["--system-prompt-file", str(katalog / "instrukcja.txt"), "--resume" if stan_rozmowy["rozpoczeta"] else "--session-id", str(stan_rozmowy["sesja"])]
         skrot = skrot_stanu(_dane_stanu(stan), zapytanie.ekran.get("trasa"))
         zalaczniki = self._zalaczniki().sciezki(rozmowa, zapytanie.zalaczniki)
         parametry = {
@@ -999,10 +1044,9 @@ class Asystent:
         przenies_dawny_projekt(konfiguracja, miejsce.nazwa_projektu)
         return konfiguracja
 
-    def _plik_ustawien_cli(self, katalog: Path, u: UstawieniaAsystenta, miejsce: PolecenieMiejsca) -> Path | None:
-        """Czas pamięci modelu z okna ustawień (`cleanupPeriodDays`: po tylu dniach bez użycia Code CLI usuwa transkrypt sesji przy starcie).
-
-        Gdy jest taki sam jak w ustawieniach miejsca, proces dostaje plik miejsca bez zmian (`None`); inaczej kopię z wartością właściciela."""
+    def _ustawienia_miejsca(self, miejsce: PolecenieMiejsca) -> dict[str, Any]:
+        """Ustawienia Code CLI z pliku miejsca (`--settings`); proces dostaje ten plik bez zmian, bo kopia z inną treścią czyniłaby uruchomienie niezgodnym z konfiguracją miejsca
+        (alarm „Miejsce … działa inaczej niż jego konfiguracja”)."""
         zrodlo = miejsce.ustawienia
         if zrodlo is None:
             raise BladMiejsca(f"Miejsce {miejsce.miejsce} nie podaje pliku ustawień Code CLI (--settings).", f"polecenie miejsca {miejsce.miejsce}: brak --settings")
@@ -1012,14 +1056,25 @@ class Asystent:
             raise BladMiejsca(f"Nie mogę odczytać ustawień Code CLI miejsca {miejsce.miejsce} ({zrodlo}).", f"ustawienia miejsca {zrodlo}: {blad}") from blad
         if not isinstance(dane, dict):
             raise BladMiejsca(f"Ustawienia Code CLI miejsca {miejsce.miejsce} ({zrodlo}) nie są obiektem JSON.", f"ustawienia miejsca {zrodlo}: nie obiekt")
-        plik = katalog / PLIK_USTAWIEN_CLI
-        dni = self.ustawienia_wlasciciela().pamiec_modelu_dni
-        if dane.get("cleanupPeriodDays") == dni:
-            plik.unlink(missing_ok=True)
-            return None
-        dane["cleanupPeriodDays"] = dni
-        self._zapisz(plik, json.dumps(dane, ensure_ascii=False, indent=2) + "\n", u.uzytkownik, 0o640)
-        return plik
+        return dane
+
+    def pamiec_modelu_miejsca_dni(self, miejsce: PolecenieMiejsca) -> int:
+        """Po ilu dniach bez użycia sam Code CLI usuwa zapis sesji (`cleanupPeriodDays` miejsca); to górna granica czasu pamięci modelu z okna ustawień."""
+        dni = self._ustawienia_miejsca(miejsce).get("cleanupPeriodDays")
+        return dni if isinstance(dni, int) and not isinstance(dni, bool) and dni > 0 else DNI_PAMIECI_MODELU_MIEJSCA_DOMYSLNIE
+
+    def _zapomnij_przeterminowana_sesje(self, stan_rozmowy: dict[str, Any], konfiguracja: Path) -> None:
+        """Czas pamięci modelu z okna ustawień: sesja rozmowy nieużywana dłużej niż tyle dni jest usuwana, a rozmowa zaczyna nową sesję (historia na ekranie zostaje).
+
+        Robi to program, a nie ustawienie `cleanupPeriodDays` w kopii ustawień miejsca, żeby proces działał na pliku ustawień miejsca bez zmian."""
+        if not stan_rozmowy["rozpoczeta"]:
+            return
+        wiek = wiek_sesji_cli_s(konfiguracja, str(stan_rozmowy["sesja"]), self._zegar())
+        if wiek is None or wiek <= self.ustawienia_wlasciciela().pamiec_modelu_dni * 86400:
+            return
+        usun_sesje_cli(konfiguracja, str(stan_rozmowy["sesja"]))
+        stan_rozmowy.update(sesja=str(uuid.uuid4()), rozpoczeta=False)
+        self.zapisz_rozmowy()
 
     def _katalog_roboczy_asystenta(self) -> Path:
         """Katalog roboczy asystenta (zakładany z prawami konta asystenta); używany też przez mowę i załączniki."""
@@ -1058,7 +1113,7 @@ class Asystent:
     def uruchom_proces(self, wejscie: tuple[dict[str, Any], str, tuple[str, ...]], token: str) -> subprocess.Popen:
         """Uruchamia proces asystenta; parametry i token idą dwoma wierszami standardowego wejścia."""
         parametry, katalog, jednostka = wejscie
-        proces = self._uruchom(self.polecenie_asystenta(Path(katalog), jednostka), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=SRODOWISKO_POLECEN)
+        proces = self._uruchom(self.polecenie_asystenta(Path(katalog), jednostka), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=SRODOWISKO_POLECEN)
         try:
             assert proces.stdin is not None
             proces.stdin.write(json.dumps(parametry, ensure_ascii=False).encode("utf-8") + b"\n" + token.encode("utf-8") + b"\n")

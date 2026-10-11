@@ -36,10 +36,20 @@ def ustawienia_wersji() -> dict:
         szablony = KATALOG_APLIKACJI / "diagnostic-config"
     szablon = szablony / f"ustawienia-{dane['serwer']}.json"
     if szablon.is_file():
-        for klucz, wartosc in json.loads(szablon.read_text(encoding="utf-8")).items():
+        startowe = json.loads(szablon.read_text(encoding="utf-8"))
+        for klucz, wartosc in startowe.items():
             # Dziennik akcji produkcji wpisuje instalator; z pliku startowego nie trafia do kopii testowej (jej zapis tworzyłby katalog produkcji).
             if klucz != "katalog_logow":
                 dane.setdefault(klucz, wartosc)
+        # Tak jak instalator: nowe pola wewnątrz sekcji asystenta (np. `asystent.mowa.mowa_serwer`) trafiają do istniejących sekcji.
+        asystent, asystent_startowy = dane.get("asystent"), startowe.get("asystent")
+        if isinstance(asystent, dict) and isinstance(asystent_startowy, dict):
+            for klucz, wartosc in asystent_startowy.items():
+                asystent.setdefault(klucz, wartosc)
+            mowa, mowa_startowa = asystent.get("mowa"), asystent_startowy.get("mowa")
+            if isinstance(mowa, dict) and isinstance(mowa_startowa, dict):
+                for klucz, wartosc in mowa_startowa.items():
+                    mowa.setdefault(klucz, wartosc)
     return dane
 
 

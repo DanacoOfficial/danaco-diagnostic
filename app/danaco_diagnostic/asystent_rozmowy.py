@@ -117,6 +117,21 @@ def katalogi_projektow(konfiguracja: Path) -> list[Path]:
     return sorted(p for p in projekty.iterdir() if p.is_dir() and not p.is_symlink())
 
 
+def wiek_sesji_cli_s(konfiguracja: Path, sesja: str, teraz: float) -> float | None:
+    """Ile sekund temu ostatnio użyto sesji Code CLI (czas zmiany jej transkryptu); `None`, gdy transkryptu nie ma (Code CLI sam go usunął albo sesja nie powstała)."""
+    if not WZOR_SESJI.match(sesja):
+        return None
+    czasy = []
+    for projekt in katalogi_projektow(konfiguracja):
+        transkrypt = projekt / f"{sesja}.jsonl"
+        try:
+            if transkrypt.is_file() and not transkrypt.is_symlink():
+                czasy.append(transkrypt.stat().st_mtime)
+        except OSError:
+            continue
+    return max(0.0, teraz - max(czasy)) if czasy else None
+
+
 def usun_sesje_cli(konfiguracja: Path, sesja: str) -> int:
     """Usuwa od razu (bez kosza) transkrypt i pliki sesji Code CLI: zawierają niezamaskowane wyniki poleceń, a właściciel usuwa rozmowę świadomie.
 

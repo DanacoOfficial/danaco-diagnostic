@@ -119,7 +119,7 @@ w `/danaco-server/danaco-projects/danaco-diagnostic`). Dziennik akcji leży osob
      je narzędziem Read.
    - Okno „Ustawienia asystenta” (menu „+” paska albo temat Narzędzia w panelu stron), pięć zakładek:
      Historia i pamięć — powrót do ostatniej rozmowy po przeładowaniu (wł./wył.), czas przechowywania rozmów (1–365 dni, domyślnie 30), liczba
-     rozmów (1–50, domyślnie 8), pamięć modelu (`cleanupPeriodDays` Code CLI, 1–365 dni, domyślnie 30, z ostrzeżeniem, że transkrypty zawierają
+     rozmów (1–50, domyślnie 8), pamięć modelu (czas do zapomnienia sesji Code CLI, 1–365 dni, domyślnie 30, nie dłuższy niż `cleanupPeriodDays` miejsca, z ostrzeżeniem, że transkrypty zawierają
      niezamaskowane wyniki poleceń) i lista rozmów (data, pierwsze pytanie, liczba wiadomości) z otwarciem w panelu, usunięciem pojedynczej
      i wszystkich po potwierdzeniu (razem z sesją Code CLI i załącznikami; rozmowy z trwającą odpowiedzią usunąć się nie da). Głos — domyślny głos,
      tempo 0,75–1,5 z odsłuchem próbki, czytanie odpowiedzi także na pytania pisane (Esc przerywa samo czytanie), wypełniacz „Odpowiem za moment.”,
@@ -707,7 +707,7 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `POST /api/asystent/plik?nazwa=…&rozmowa=…` | (sesja) treść = bajty pliku (obraz do 5 MB albo tekst UTF-8 do 1 MB; typ po rozszerzeniu i zawartości) → `nazwa` zapisanego pliku, `rodzaj`, `rozmiar`, `rozmowa`; 415 `zalacznik-niedozwolony`, 413 `zalacznik-za-duzy`, 429 `zalacznik-limit` |
 | `GET /api/asystent/glosy` | (sesja, nie przedłuża jej) `dostepna`, `glosy[]` (`id`, `nazwa`: Google `google:pl-PL-Chirp3-HD-…`, zapasowo `lokalny:…`), `glos_domyslny` |
 | `POST /api/asystent/mowa` | (sesja) `{"tekst", "glos"?, "tempo"?}` (tempo 0,5–2,0; bez tempa obowiązuje tempo z ustawień właściciela) → dźwięk (`audio/mpeg` z Google albo `audio/wav` z Piper, tempo przez `--length_scale`); 502 `mowa-blad` |
-| `GET /api/asystent/ustawienia` | (sesja, nie przedłuża jej) `ustawienia` (`pamietaj_rozmowy`, `retencja_dni`, `maks_rozmow`, `pamiec_modelu_dni`, `glos`, `tempo`, `czytaj_odpowiedzi`, `wypelniacz`, `koniec_po_ciszy_min`, `pasek_na_wierzchu_automatycznie`), `domyslne`, `zakresy`, `model` (`miejsce`, `model`, `wysilek`, `limit_czasu_s`, `maks_krokow`, `konto` z miejsca Code CLI; gdy miejsce jest niedostępne: `miejsce`, `konto` i `blad` z przyczyną; tylko do odczytu) |
+| `GET /api/asystent/ustawienia` | (sesja, nie przedłuża jej) `ustawienia` (`pamietaj_rozmowy`, `retencja_dni`, `maks_rozmow`, `pamiec_modelu_dni`, `glos`, `tempo`, `czytaj_odpowiedzi`, `wypelniacz`, `koniec_po_ciszy_min`, `pasek_na_wierzchu_automatycznie`), `domyslne`, `zakresy`, `model` (`miejsce`, `model`, `wysilek`, `limit_czasu_s`, `maks_krokow`, `konto`, `pamiec_dni` (`cleanupPeriodDays`) z miejsca Code CLI; gdy miejsce jest niedostępne: `miejsce`, `konto` i `blad` z przyczyną; tylko do odczytu) |
 | `POST /api/asystent/ustawienia` | (sesja z aktywnością, źródło strony) `{"ustawienia": {pole: wartość, …}}` — całość albo część; każde pole sprawdzane co do typu i zakresu → `ustawienia`, `zmienione[]`; 400 `zle-zadanie` z opisem pola; zmiana w dzienniku akcji (`asystent-ustawienia`) |
 | `GET /api/asystent/rozmowy` | (sesja, nie przedłuża jej) `rozmowy[]` od najnowszej: `id`, `zmieniona` (sekundy epoki), `pierwsze_pytanie` (do 140 znaków), `wiadomosci`, `aktywna` |
 | `POST /api/asystent/rozmowy/usun` | (sesja z aktywnością, źródło strony) `{"id"}` albo `{"wszystkie": true}` — historia, sesja Code CLI i załączniki → `usuniete`; 404 `rozmowa-nieznana`, 409 `rozmowa-trwa` (asystent właśnie odpowiada); wpis w dzienniku akcji (`asystent-rozmowa-usun`, `asystent-rozmowy-usun`) |
@@ -1518,8 +1518,13 @@ niezgodne konto, argument instrukcji albo sesji w poleceniu miejsca), asystent n
 a dziennik usługi wpis `asystent: konfiguracja Code CLI niedostępna`; nie ma powrotu do konfiguracji zapisanej w programie. Zmiana pliku miejsca
 i ponowne złożenie działają od następnego pytania, bez wydania. Transkrypty Code CLI w `data/asystent/konfiguracja` (katalog 0700 konta asystenta)
 są przechowywane tyle dni, ile ustawia właściciel w oknie ustawień (pamięć modelu, domyślnie 30), bo CLI zapisuje wyniki poleceń bez zasłaniania:
-gdy wartość okna jest równa `cleanupPeriodDays` z ustawień miejsca, proces dostaje plik miejsca bez zmian, a gdy różna, usługa zapisuje jego kopię
-z wartością właściciela w katalogu roboczym (`ustawienia-cli.json`); wznowienie rozmowy po usunięciu transkryptu rozpoczyna nową sesję. Sesje leżą
+proces zawsze dostaje plik ustawień miejsca bez zmian (kopia z inną wartością `cleanupPeriodDays` dawała alarm „działa inaczej niż jego konfiguracja”;
+dawny `ustawienia-cli.json` w katalogu roboczym jest usuwany), a czas pamięci egzekwuje usługa: przed pytaniem sesja rozmowy, której transkrypt nie był zmieniany
+dłużej niż ustawiono, jest usuwana, a rozmowa zaczyna nową sesję. Sam Code CLI usuwa transkrypty po `cleanupPeriodDays` miejsca (dziś 30 dni), więc dłuższa
+pamięć z okna ustawień zadziała dopiero po podniesieniu tej wartości w konfiguracji miejsca (okno ostrzega o tym, `model.pamiec_dni`); wznowienie rozmowy
+po usunięciu transkryptu rozpoczyna nową sesję. Serwer MCP z katalogiem programów nazywa się `danaco-programs` (dawna nazwa `danaco-programy` w instrukcji
+zapisanej przez właściciela jest podmieniana przy składaniu instrukcji). Dziennik „asystent: odpowiedź nieudana” podaje kod wyjścia jednostki i zamaskowany
+powód (wynik z błędem, stderr Code CLI i `systemd-run`). Sesje leżą
 w katalogu projektu z miejsca (`CLAUDE_CODE_PROJECT_DIR_NAME`, dziś `diagnostic-asystent`); katalog sprzed miejsca (`projects/asystent`) usługa
 przenosi pod tę nazwę raz, przy pierwszym pytaniu, żeby zapamiętane rozmowy dało się wznowić. Po starcie usługa sprawdza w zdarzeniu `init` model
 z polecenia miejsca i stan serwerów MCP.
