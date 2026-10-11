@@ -60,6 +60,18 @@ class DaneProcesu:
     konto_z_logowaniem: bool = False
 
 
+def zmienna_widoczna(nazwa: str) -> bool:
+    """Czy zmienną o tej nazwie zapisuje rekord uruchomienia (przedrostek z listy i nazwa niewyglądająca na sekret): porównanie z profilem
+    miejsca obejmuje tylko takie zmienne, bo pozostałych nie da się zobaczyć w rekordzie (np. `ENABLE_CLAUDEAI_MCP_SERVERS`, `CLAUDE_CODE_ATTRIBUTION_HEADER`)."""
+    surowa = nazwa.encode("utf-8", errors="replace")
+    return surowa.startswith(PRZEDROSTKI_ZMIENNYCH) and not WZOR_SEKRETNEJ_ZMIENNEJ.search(surowa)
+
+
+def wartosc_zmiennej_w_rekordzie(wartosc: str) -> str:
+    """Wartość zmiennej tak, jak trafia do rekordu uruchomienia (ucięta i zamaskowana): oczekiwanie z profilu porównuje się z taką samą postacią."""
+    return maskuj_tekst(wartosc[:MAKS_WARTOSCI_ZMIENNEJ])
+
+
 def zmienne_z_environ(surowe: bytes) -> tuple[dict[str, str], str]:
     """Zmienne istotne dla profilu i sposób uwierzytelnienia ustalony po samych nazwach (wartości tokenów i kluczy nigdy nie są czytane dalej)."""
     zmienne: dict[str, str] = {}
@@ -71,7 +83,7 @@ def zmienne_z_environ(surowe: bytes) -> tuple[dict[str, str], str]:
         nazwy.add(nazwa)
         if WZOR_SEKRETNEJ_ZMIENNEJ.search(nazwa) or len(zmienne) >= MAKS_ZMIENNYCH:
             continue
-        zmienne[nazwa.decode("utf-8", errors="replace")] = maskuj_tekst(wartosc.decode("utf-8", errors="replace")[:MAKS_WARTOSCI_ZMIENNEJ])
+        zmienne[nazwa.decode("utf-8", errors="replace")] = wartosc_zmiennej_w_rekordzie(wartosc.decode("utf-8", errors="replace"))
     if b"ANTHROPIC_API_KEY" in nazwy or b"ANTHROPIC_AUTH_TOKEN" in nazwy:
         return zmienne, "klucz-api"
     if any(n.startswith(b"CLAUDE_CODE_OAUTH_TOKEN") for n in nazwy):

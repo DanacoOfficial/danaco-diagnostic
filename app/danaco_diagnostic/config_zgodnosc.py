@@ -9,8 +9,13 @@ import fnmatch
 from pathlib import PurePosixPath
 from typing import Any
 
-from .config_rozpoznanie import parsuj_flagi
+from .config_rozpoznanie import parsuj_flagi, wartosc_zmiennej_w_rekordzie, zmienna_widoczna
 
+TRYB_NAKLADKI = "nakladka"
+USTAWIENIA_Z_TRESCI = "(treść JSON)"
+# Asystent programu diagnostycznego uruchamia silnik z kopią ustawień miejsca (z okresem pamięci modelu właściciela) zapisaną w katalogu roboczym.
+PLIK_USTAWIEN_ASYSTENTA = "ustawienia-cli.json"
+MIEJSCE_ASYSTENTA = "diagnostic/asystent"
 ELEMENTY = (
     "instrukcja systemowa", "ustawienia i ich źródła", "tryb uprawnień", "piaskownica", "narzędzia", "serwery MCP", "hooki", "model",
     "wysiłek", "zmienne środowiska", "katalog konfiguracji i pamięć", "polityka zarządzana", "skille i wtyczki", "podagenci i orkiestracja",
@@ -22,6 +27,7 @@ ZMIENNE_PODAGENTOW = (
 PLIK_USTAWIEN = "ustawienia.json"
 PLIK_POLITYKI = "polityka/managed-settings.json"
 ZNACZNIK_USTALA_APLIKACJA = "nie dotyczy: ustala aplikacja"
+ZNACZNIK_KATALOG_KONTA = "katalog konta bez zmiany"
 STATUSY_ALARMOWE = ("niezgodne", "poza-rejestrem")
 
 
@@ -45,8 +51,27 @@ def _nie_dotyczy(element: str, powod: str) -> dict[str, str]:
     return _el(element, "nie_dotyczy", powod)
 
 
+def _flagi_nakladki(polecenie: dict[str, Any]) -> list[str]:
+    """Flagi, które nakładka (`claude-nakladka`) dokłada do wywołania aplikacji: `flagi_wymuszone` (w głównym obiekcie albo w sekcji `aplikacja`)
+    i jedno `--settings` z ustawieniami miejsca. Samo `argumenty` ich nie zawiera, więc bez nich oczekiwanie byłoby puste."""
+    sekcja = polecenie.get("aplikacja") if isinstance(polecenie.get("aplikacja"), dict) else {}
+    wymuszone = polecenie["flagi_wymuszone"] if "flagi_wymuszone" in polecenie else sekcja.get("flagi_wymuszone")
+    argumenty: list[str] = []
+    for flaga, wartosc in (wymuszone if isinstance(wymuszone, dict) else {}).items():
+        if wartosc is True:
+            argumenty.append(str(flaga))
+        elif wartosc is not False and wartosc is not None:
+            argumenty += [str(flaga), str(wartosc)]
+    if isinstance(polecenie.get("ustawienia"), str) and polecenie["ustawienia"]:
+        argumenty += ["--settings", polecenie["ustawienia"]]
+    return argumenty
+
+
 def oczekiwane_flagi(polecenie: dict[str, Any]) -> dict[str, Any]:
-    return parsuj_flagi([str(polecenie.get("program") or "claude"), *[str(a) for a in polecenie.get("argumenty", [])]])
+    argumenty = [str(a) for a in polecenie.get("argumenty", [])]
+    if polecenie.get("tryb") == TRYB_NAKLADKI:
+        argumenty += _flagi_nakladki(polecenie)
+    return parsuj_flagi([str(polecenie.get("program") or "claude"), *argumenty])
 
 
 def _porownaj(element: str, nazwa: str, oczekiwana: Any, faktyczna: Any, brak: str) -> dict[str, str]:
@@ -58,7 +83,8 @@ def _porownaj(element: str, nazwa: str, oczekiwana: Any, faktyczna: Any, brak: s
 
 
 def _zmienne_oczekiwane(polecenie: dict[str, Any]) -> dict[str, str]:
-    return {k: str(v) for k, v in (polecenie.get("zmienne") or {}).items() if not str(v).startswith("<")}
+    """Zmienne profilu możliwe do zobaczenia w rekordzie uruchomienia, w takiej postaci jak w rekordzie (ucięte i zamaskowane)."""
+    return {k: wartosc_zmiennej_w_rekordzie(str(v)) for k, v in (polecenie.get("zmienne") or {}).items() if not str(v).startswith("<") and zmienna_widoczna(k)}
 
 
 def _ustawienia_nietkniete(zlozone: dict[str, Any]) -> bool | None:
@@ -95,8 +121,14 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
         wynik[nazwa] = _porownaj(nazwa, "plik instrukcji", oczekiwana_sciezka.get("sciezka"), instrukcja["sciezka"], "")
 
     nazwa = "ustawienia i ich źródła"
+    nakladka = polecenie.get("tryb") == TRYB_NAKLADKI
     if flagi.get("setting_sources") != "":
         wynik[nazwa] = _niezgodny(nazwa, 'brak --setting-sources "": silnik czyta ustawienia kont, projektu i polityki serwera')
+    elif nakladka and flagi.get("ustawienia") == USTAWIENIA_Z_TRESCI:
+        # Nakładka scala ustawienia miejsca z ustawieniami aplikacji w jedno `--settings` z treścią JSON; treści (mogą mieć tokeny) rekord nie zapisuje.
+        wynik[nazwa] = _zgodny(nazwa, "ustawienia miejsca scalone z ustawieniami aplikacji (jedno --settings z treścią)")
+    elif miejsce.get("id") == MIEJSCE_ASYSTENTA and PurePosixPath(str(flagi.get("ustawienia") or "")).name == PLIK_USTAWIEN_ASYSTENTA:
+        wynik[nazwa] = _zgodny(nazwa, "kopia ustawień miejsca z okresem pamięci modelu, zapisana przez asystenta w jego katalogu roboczym")
     else:
         wynik[nazwa] = _porownaj(nazwa, "plik ustawień", oczekiwane.get("ustawienia"), flagi.get("ustawienia"), "brak --settings")
 
@@ -155,7 +187,9 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
 
     nazwa = "katalog konfiguracji i pamięć"
     katalog = zmienne.get("CLAUDE_CONFIG_DIR")
-    if not katalog:
+    if str((zlozone.get("elementy") or {}).get(nazwa, "")).startswith(ZNACZNIK_KATALOG_KONTA):
+        wynik[nazwa] = _zgodny(nazwa, "katalog konta bez zmiany, jak w profilu miejsca" + (f" ({katalog})" if katalog else ""))
+    elif not katalog:
         wynik[nazwa] = _niezgodny(nazwa, "brak CLAUDE_CONFIG_DIR: silnik używa katalogu ~/.claude konta")
     elif PurePosixPath(katalog).name == ".claude" and oczekiwane_zmienne.get("CLAUDE_CONFIG_DIR") is None:
         wynik[nazwa] = _niezgodny(nazwa, f"katalog konfiguracji konta ({katalog}) zamiast własnego katalogu miejsca")

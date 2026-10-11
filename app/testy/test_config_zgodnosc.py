@@ -3,7 +3,7 @@
 import copy
 import json
 
-from danaco_diagnostic import config_rejestr, config_zgodnosc as cz
+from danaco_diagnostic import config_rejestr, config_rozpoznanie, config_zgodnosc as cz
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
 from .pomoce_config import MIEJSCE_ASYSTENT, uruchomienie_z_polecenia, zbuduj_magazyn, zbuduj_repozytorium, zloz_stan
@@ -182,3 +182,95 @@ class TestStatusow(PodstawaZgodnosci):
                 self.assertEqual(uru["kategoria"], kategoria)
                 ocena = self.ocen(uru)
                 self.assertEqual((ocena["status"], ocena["elementy"]), ("nieoceniane", []))
+
+
+class TestTrybuNakladki(PodstawaZgodnosci):
+    """Sesja z aplikacji albo terminala przechodzi przez `claude-nakladka`: do `argumenty` miejsca dochodzą flagi wymuszone i jedno `--settings`,
+    a środowisko dostaje zmienne profilu (także te, których rekord uruchomienia nie zapisuje). Porównanie nie może tego uznawać za różnicę."""
+
+    NARZEDZIA = "Bash,Read,Write"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.miejsce_nakladki = "wlasciciel/admin-terminal"
+        self.magazyn_tekst = str(self.magazyn)
+        self.sciezka_miejsca = f"{self.magazyn_tekst}/miejsca/{self.miejsce_nakladki}"
+        self.polecenie = {
+            "miejsce": self.miejsce_nakladki, "program": f"{self.magazyn_tekst}/bin/claude-produkcja", "tryb": "nakladka",
+            "argumenty": ["--strict-mcp-config", "--system-prompt-file", f"{self.sciezka_miejsca}/instrukcja.txt", "--mcp-config", f"{self.sciezka_miejsca}/mcp.json"],
+            "zmienne": {"DANACO_MIEJSCE": self.miejsce_nakladki, "CLAUDE_CODE_ATTRIBUTION_HEADER": "0", "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
+                        "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada"},
+            "ustawienia": f"{self.sciezka_miejsca}/ustawienia.json",
+            "aplikacja": {"flagi_wymuszone": {"--setting-sources": "", "--tools": self.NARZEDZIA}, "flagi_usuwane": {}},
+        }
+        ustala_aplikacja = "nie dotyczy: ustala aplikacja"
+        self.odcisk = {
+            "tryb uprawnień": ustala_aplikacja, "model": ustala_aplikacja, "wysiłek": ustala_aplikacja, "konta i tokeny": ustala_aplikacja,
+            "katalog konfiguracji i pamięć": "katalog konta bez zmiany, sesje 30 dni",
+        }
+        self.pola_nakladki = {"serwery": ["danaco-nexus"], "konto": None, "tresc": {"zrodlo": "repozytorium"}, "polityka": "serwera", "konta": None}
+
+    def zlozone_nakladki(self) -> dict:
+        return {"polecenie": self.polecenie, "elementy": self.odcisk, "skroty": {}, "zmienione_pliki": []}
+
+    def uruchomienie_nakladki(self, **zmiany: object) -> dict:
+        argv = [f"{self.magazyn_tekst}/wersje/2.1.296/claude", *self.polecenie["argumenty"], "--setting-sources=", f"--tools={self.NARZEDZIA}",
+                "--settings", "{\"hooks\":{}}", "--model", "claude-opus-5-5", "--permission-mode", "auto"]
+        zmienne = {"DANACO_MIEJSCE": self.miejsce_nakladki, "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:•••"}
+        dane = config_rozpoznanie.DaneProcesu(
+            pid=7000, ppid=1, start="70000", start_s=1_800_000_000.0, uid=1001, konto="admin", exe=f"{self.magazyn_tekst}/wersje/2.1.296/claude", argv=argv,
+            cwd="/srv/projekt", cgroup="/user.slice/user-1001.slice/session-3.scope", zmienne=zmienne, uwierzytelnienie="nieznane",
+        )
+        for nazwa, wartosc in zmiany.items():
+            setattr(dane, nazwa, wartosc)
+        rekord = config_rozpoznanie.rozpoznaj(dane, "danaco-nexus", self.magazyn_tekst, ("danaco-tester.",), "/dane/asystent", "boot-test")
+        assert rekord is not None
+        return rekord
+
+    def elementy(self, uru: dict) -> dict[str, tuple[str, str]]:
+        miejsce = {"id": self.miejsce_nakladki, "pola": self.pola_nakladki}
+        return {e["element"]: (e["wynik"], e["powod"]) for e in cz.elementy_zgodnosci(miejsce, self.zlozone_nakladki(), uru)}
+
+    def niezgodne_nakladki(self, uru: dict) -> list[str]:
+        return [e for e, (wynik, _) in self.elementy(uru).items() if wynik == WYNIKI_NIEZGODNE]
+
+    def test_flagi_wymuszone_ustawienia_i_zmienne_niewidoczne_w_rekordzie_nie_sa_roznica(self) -> None:
+        self.assertEqual(self.niezgodne_nakladki(self.uruchomienie_nakladki()), [])
+
+    def test_oczekiwane_flagi_obejmuja_wymuszone_i_ustawienia_miejsca(self) -> None:
+        oczekiwane = cz.oczekiwane_flagi(self.polecenie)
+        self.assertEqual((oczekiwane["setting_sources"], oczekiwane["narzedzia"], oczekiwane["ustawienia"]),
+                         ("", ["Bash", "Read", "Write"], f"{self.sciezka_miejsca}/ustawienia.json"))
+
+    def test_brak_wymuszonych_flag_nadal_jest_roznica(self) -> None:
+        uru = self.uruchomienie_nakladki(argv=[f"{self.magazyn_tekst}/wersje/2.1.296/claude", *self.polecenie["argumenty"]])
+        niezgodne = self.niezgodne_nakladki(uru)
+        self.assertIn("ustawienia i ich źródła", niezgodne)
+        self.assertIn("narzędzia", niezgodne)
+
+    def test_inne_narzedzia_niz_wymuszone_to_roznica(self) -> None:
+        argv = [f"{self.magazyn_tekst}/wersje/2.1.296/claude", *self.polecenie["argumenty"], "--setting-sources=", "--tools=Bash", "--settings", "{}"]
+        self.assertEqual(self.niezgodne_nakladki(self.uruchomienie_nakladki(argv=argv)), ["narzędzia"])
+
+    def test_zmienna_profilu_o_innej_wartosci_to_roznica(self) -> None:
+        zmienne = {"DANACO_MIEJSCE": self.miejsce_nakladki, "DANACO_HOOKI_POMIJANE": "inne"}
+        self.assertEqual(self.niezgodne_nakladki(self.uruchomienie_nakladki(zmienne=zmienne)), ["zmienne środowiska"])
+
+    def test_katalog_konta_bez_zmiany_jest_zgodny_tylko_gdy_tak_mowi_profil(self) -> None:
+        self.assertEqual(self.elementy(self.uruchomienie_nakladki())["katalog konfiguracji i pamięć"][0], "zgodny")
+        del self.odcisk["katalog konfiguracji i pamięć"]
+        self.assertIn("katalog konfiguracji i pamięć", self.niezgodne_nakladki(self.uruchomienie_nakladki()))
+
+    def test_asystent_diagnostyki_z_kopia_ustawien_miejsca_jest_zgodny(self) -> None:
+        argv = [a for a in self.argv_asystenta()]
+        miejsce = {"id": "diagnostic/asystent", "pola": self.pola}
+        uru = self.uruchomienie(argv=argv)
+        ustawienia = [e for e in cz.elementy_zgodnosci(miejsce, self.zlozone(), uru) if e["element"] == "ustawienia i ich źródła"][0]
+        self.assertEqual(ustawienia["wynik"], "zgodny", ustawienia["powod"])
+
+    def argv_asystenta(self) -> list[str]:
+        polecenie = json.loads((self.katalog_zlozony / "polecenie.json").read_text(encoding="utf-8"))
+        argv = [polecenie["program"], *polecenie["argumenty"]]
+        pozycja = argv.index("--settings") + 1
+        argv[pozycja] = "/run/danaco-diagnostic/asystent/ustawienia-cli.json"
+        return argv
