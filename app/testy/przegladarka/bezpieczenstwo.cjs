@@ -103,9 +103,13 @@ async function scenariuszZaporyBlokada(przegladarka) {
   await czekajNaZapore(strona);
   const przycisk = klucz(strona, "zapora|blokada|zablokuj");
   wynik("blokada: przycisk jest wyłączony bez adresu i podaje powód", (await przycisk.getAttribute("aria-disabled")) === "true", await przycisk.getAttribute("data-opis"));
-  for (const [adres, fragment] of [["10.0.0.0/8", "nie większą niż /16"], ["2001:db8::/32", "nie większą niż /48"], ["abc", "Adres musi być"], ["203.0.113.5/40", "Maska sieci jest za duża"]]) {
+  for (const [adres, fragment] of [["abc", "Adres musi być"], ["203.0.113.5/40", "Maska sieci jest za duża"]]) {
     await wpisz(strona, "adres-blokady", adres);
     wynik(`blokada: adres ${adres} jest odrzucany już w formularzu`, (await przycisk.getAttribute("aria-disabled")) === "true" && (await przycisk.getAttribute("data-opis")).includes(fragment), await przycisk.getAttribute("data-opis"));
+  }
+  for (const adres of ["10.0.0.0/8", "2001:db8::/32"]) {
+    await wpisz(strona, "adres-blokady", adres);
+    wynik(`blokada: szeroka sieć ${adres} nie jest odrzucana w formularzu (okno opisze skutek)`, (await przycisk.getAttribute("aria-disabled")) === null, await przycisk.getAttribute("data-opis"));
   }
   await wpisz(strona, "adres-blokady", "203.0.113.50");
   await wpisz(strona, "komentarz-blokady", "atak z sieci");

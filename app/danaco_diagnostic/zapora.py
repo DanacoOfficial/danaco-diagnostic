@@ -23,7 +23,6 @@ USUN = "usun-regule-zapory"
 ZABLOKUJ_ADRES = "zablokuj-adres-w-zaporze"
 AKCJE = (DODAJ, USUN, ZABLOKUJ_ADRES)
 BLOKUJACE = ("DENY", "REJECT")
-NAJSZERSZA_BLOKADA = {4: 16, 6: 48}
 LIMIT_POLECENIA_S = 30.0
 MAKS_DLUGOSC_KOMENTARZA = 80
 PORT_SSH_DOMYSLNY = 22
@@ -193,10 +192,8 @@ def _zrodlo(wartosc: Any) -> str:
 
 def _adres_blokady(wartosc: Any) -> str:
     zakres = ochrona_adresow.siec(wartosc) if isinstance(wartosc, str) and len(wartosc) <= 50 else None
-    if zakres is None or zakres.network_address.is_unspecified:
+    if zakres is None or (zakres.num_addresses == 1 and zakres.network_address.is_unspecified):
         raise _bladz("Adres musi być adresem IP albo siecią w zapisie 203.0.113.0/24.")
-    if zakres.prefixlen < NAJSZERSZA_BLOKADA[zakres.version]:
-        raise _bladz(f"Blokować można pojedynczy adres albo sieć nie większą niż /{NAJSZERSZA_BLOKADA[zakres.version]}.")
     return str(zakres.network_address) if zakres.num_addresses == 1 else str(zakres)
 
 
@@ -315,6 +312,8 @@ def przygotuj_blokade(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) 
     ]
     if siec_cala:
         ostrzezenia.append(f"Blokada obejmuje całą sieć ({zakres.num_addresses} adresów), nie pojedynczy adres.")
+    if siec_cala and zakres.prefixlen <= (8 if zakres.version == 4 else 32):
+        ostrzezenia.append("To bardzo duża sieć: blokada może odciąć dużą część internetu, w tym użytkowników i usługi, o których nie wiesz.")
     return OpisAkcji(
         f"Zablokować {'sieć' if siec_cala else 'adres'} {cel['adres']} w zaporze serwera {ustawienia.serwer}?", ostrzezenia,
         "wysokie" if siec_cala or skutek else "srednie",
