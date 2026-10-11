@@ -42,6 +42,9 @@ SYSTEMY_WIRTUALNE = frozenset({
     "mqueue", "hugetlbfs", "autofs", "binfmt_misc", "efivarfs", "nsfs", "rpc_pipefs", "selinuxfs", "fuse.gvfsd-fuse",
 })
 PREFIKSY_POMIJANE = ("/var/lib/docker/", "/run/docker/", "/run/netns/", "/run/user/", "/run/credentials/", "/snap/")
+# Katalog danych Dockera bywa przeniesiony (na serwerach Danaco leży w pamięci podręcznej serwera), więc montowania kontenerów rozpoznaje też położenie
+# `…/docker/<rootfs|overlay2|volumes|containers>/…` w dowolnym miejscu.
+WZOR_MONTOWANIA_KONTENERA = re.compile(r"/docker/(?:rootfs|overlay2|volumes|containers|vfs)/")
 
 
 def _liczba(wartosc: Any) -> int | None:
@@ -69,7 +72,7 @@ def odczytaj_montowania(k: Kontekst, _: dict[str, Any] | None = None) -> dict[st
     montowania, pominiete = [], 0
     for wezel in _splaszcz(dane.get("filesystems") or []):
         cel, typ = str(wezel.get("target", "")), str(wezel.get("fstype", ""))
-        if cel.startswith(PREFIKSY_POMIJANE):
+        if cel.startswith(PREFIKSY_POMIJANE) or WZOR_MONTOWANIA_KONTENERA.search(cel):
             pominiete += 1
             continue
         opcje = str(wezel.get("options", ""))

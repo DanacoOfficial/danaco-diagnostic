@@ -63,6 +63,7 @@ ZAPAS_MASKOWANIA = 1024
 # Sesja, która zapisała coś na dysku w tym czasie, może jeszcze pracować (proces nierozpoznany albo na innym koncie).
 CISZA_PRZED_USUNIECIEM_S = 120
 MAKS_PAMIECI_TRANSKRYPTOW = 4000
+MAKS_PYTANIA_W_PAMIECI = 4 * MAKS_TYTUL
 POLA_OPISU_NARZEDZIA = ("description", "command", "file_path", "path", "pattern", "url", "query", "prompt", "skill", "polecenie", "nazwa")
 NAZWY_PLIKOW_SESJI = ("sesja.json", "README.md", "transkrypt.jsonl")
 
@@ -302,7 +303,9 @@ def _czytaj_metadane(sciezka: str, rozmiar: int) -> dict[str, Any]:
             if wynik[pole] is None and isinstance(rekord.get(klucz), str):
                 wynik[pole] = rekord[klucz]
         if wynik["pierwsze_pytanie"] is None:
-            wynik["pierwsze_pytanie"] = tekst_pytania(rekord)
+            # Pytanie służy tylko za tytuł (do `MAKS_TYTUL` znaków), a wynik zostaje w pamięci dla tysięcy transkryptów, więc długi pierwszy wpis nie jest trzymany w całości.
+            pytanie = tekst_pytania(rekord)
+            wynik["pierwsze_pytanie"] = pytanie[:MAKS_PYTANIA_W_PAMIECI] if pytanie else pytanie
     for rekord in _wiersze_json(koniec, caly):
         if rekord.get("type") == "custom-title" and isinstance(rekord.get("customTitle"), str) and rekord["customTitle"].strip():
             wynik["tytul"] = rekord["customTitle"]

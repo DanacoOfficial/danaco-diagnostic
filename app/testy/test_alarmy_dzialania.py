@@ -342,6 +342,12 @@ class TestHistoriiAlarmow(PodstawaAlarmowDzialan):
         wpis = self.odczyt(TERAZ + 4000)["wpisy"][0]
         self.assertEqual((wpis["od"], wpis["do"]), (iso(TERAZ), iso(TERAZ + 3600)))
 
+    def test_trwajacy_alarm_po_restarcie_uslugi_zachowuje_poczatek(self) -> None:
+        self.zbierz(stan_z_pelnym_dyskiem(), TERAZ)
+        self.poprzednia.clear()
+        alarm = next(a for a in self.zbierz(stan_z_pelnym_dyskiem(), TERAZ + 3600) if a["id"] == ID_DYSKU)
+        self.assertEqual(alarm["od"], iso(TERAZ))
+
     def test_zmiana_poziomu_konczy_jeden_alarm_i_zaczyna_drugi(self) -> None:
         self.zbierz(stan_z_pelnym_dyskiem(88.0), TERAZ)
         self.zbierz(stan_z_pelnym_dyskiem(96.0), TERAZ + 60)

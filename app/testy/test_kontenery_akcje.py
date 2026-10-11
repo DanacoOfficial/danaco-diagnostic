@@ -189,11 +189,13 @@ class TestAkcjiKontenerow(PodstawaKontenerow):
     def test_zatrzymanie_i_uruchomienie(self) -> None:
         wynik = self.wykonaj(self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"])
         self.assertEqual(wynik["komunikat"], "Kontener samotny-1 został zatrzymany.")
-        self.assertIn(("POST", "/containers/samotny-1/stop?t=10"), self.docker.zadania)
+        # Zmiana stanu adresuje kontener identyfikatorem z inspekcji, a nie nazwą, która mogłaby wskazywać inny kontener.
+        identyfikator = hashlib.sha256(b"samotny-1").hexdigest()
+        self.assertIn(("POST", f"/containers/{identyfikator}/stop?t=10"), self.docker.zadania)
         self.assertFalse(self.docker.kontenery["samotny-1"]["State"]["Running"])
         wynik = self.wykonaj(self.przygotuj(ka.URUCHOM, {"kontener": "samotny-1"})["token"])
         self.assertEqual(wynik["komunikat"], "Kontener samotny-1 został uruchomiony i działa.")
-        self.assertIn(("POST", "/containers/samotny-1/start"), self.docker.zadania)
+        self.assertIn(("POST", f"/containers/{identyfikator}/start"), self.docker.zadania)
 
     def test_restart_zmienia_czas_startu(self) -> None:
         przed = self.docker.kontenery["samotny-1"]["State"]["StartedAt"]

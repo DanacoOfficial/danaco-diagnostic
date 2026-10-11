@@ -198,7 +198,7 @@ export function infoKopia(serwer, kopia) {
 /* Przywracanie jednego wpisu z zamontowanej kopii */
 export function otworzPrzywracanie(serwer, sciezka, kopia, opcje) {
   const o = opcje || {};
-  prz = { serwer, sciezka, nazwa: sciezka.slice(sciezka.lastIndexOf("/") + 1), kopia, krok: "plan", laduje: true, blad: null, plan: null, katalog: "", konflikt: null, krytyczne: false, praca: false, wynik: null,
+  prz = { serwer, sciezka, nazwa: sciezka.slice(sciezka.lastIndexOf("/") + 1), kopia, krok: "plan", laduje: true, blad: null, plan: null, katalog: "", konflikt: null, praca: false, wynik: null,
     porownanie: null, bezPorownania: !!o.bezPorownania };
   rysujPrzywracanie();
   if (!oknoPrzywracania.open) oknoPrzywracania.showModal();
@@ -246,7 +246,6 @@ async function wczytajPlanPrzywracania(katalog) {
     if (!istnieje) moje.konflikt = null;
     else if (moje.konflikt !== "zamien" && moje.konflikt !== "nowa-nazwa") moje.konflikt = moznaZastapic ? "zamien" : "nowa-nazwa";
     else if (moje.konflikt === "zamien" && !moznaZastapic) moje.konflikt = "nowa-nazwa";
-    if (!w.dane.krytyczny) moje.krytyczne = false;
   }
   rysujPrzywracanie();
 }
@@ -260,7 +259,6 @@ async function przywrocZKopii() {
   if (wpisany && wpisany !== moje.katalogPlanu) { wczytajPlanPrzywracania(wpisany); return; }
   const katalog = wpisany || plan.katalog;
   const cialo = { serwer: moje.serwer, sciezka: moje.sciezka, katalog, konflikt: moje.konflikt || "zapytaj" };
-  if (plan.krytyczny && moje.krytyczne) cialo.potwierdzam_plik_krytyczny = plan.krytyczny;
   moje.praca = true;
   moje.blad = null;
   rysujPrzywracanie();
@@ -343,8 +341,7 @@ function widokPlanuPrzywracania() {
   const cel = celPrzywracania(p);
   const pole = poleWl("prz|katalog", "Katalog docelowy", p.katalog, (v) => { p.katalog = v; }, () => wczytajPlanPrzywracania((p.katalog || "").trim() || null), p.praca);
   const zastepuje = istnieje && p.konflikt === "zamien";
-  const wymagaPotwierdzenia = !!plan.krytyczny;
-  const zablokowane = p.praca || p.laduje || !katalogOk || (istnieje && !p.konflikt) || (wymagaPotwierdzenia && !p.krytyczne);
+  const zablokowane = p.praca || p.laduje || !katalogOk || (istnieje && !p.konflikt);
   const tresc = [
     p.blad ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "prz|blad" }, ikona("krytyczne"), h("span", null, p.blad)) : null,
     faktyWl([
@@ -358,9 +355,7 @@ function widokPlanuPrzywracania() {
     katalogOk && !istnieje ? komunikat("info", "W tym miejscu nic teraz nie ma. Wpis zostanie utworzony z wersji z kopii.") : null,
     istnieje ? komunikat("uwaga", "W tym miejscu jest teraz " + opisWpisuPrzywracania(plan.cel) + ".") : null,
     istnieje ? wyborKonfliktuPrzywracania(plan) : null,
-    plan.krytyczny ? komunikat("uwaga", (plan.zrodlo.typ === "katalog" ? "W tym katalogu jest plik krytyczny dla serwera" : "To plik krytyczny dla serwera") + " (konfiguracja systemu albo usługi). Błędna wersja może uniemożliwić zalogowanie albo uruchomienie usługi.",
-      h("label", { klasa: "przywracanie-kopii-opcja", klucz: "prz|krytyczny" }, h("input", { type: "checkbox", checked: p.krytyczne ? true : null, disabled: p.praca ? true : null, onchange: (e) => { p.krytyczne = e.target.checked; rysujPrzywracanie(); } }),
-        h("span", null, plan.zrodlo.typ === "katalog" ? "Rozumiem i chcę przywrócić ten katalog" : "Rozumiem i chcę przywrócić ten plik"))) : null,
+    plan.krytyczny ? komunikat("uwaga", (plan.zrodlo.typ === "katalog" ? "W tym katalogu jest plik krytyczny dla serwera" : "To plik krytyczny dla serwera") + " (konfiguracja systemu albo usługi). Błędna wersja może uniemożliwić zalogowanie albo uruchomienie usługi. Przywrócenie ruszy po kliknięciu przycisku poniżej.") : null,
     tablica(plan.uwagi).map((u, i) => h("div", { klucz: "prz|uwaga|" + i }, komunikat("info", u))),
     katalogOk ? h("p", { klasa: "przyciszone", klucz: "prz|podsumowanie" }, zastepuje
       ? "Po potwierdzeniu: „" + plan.nazwa + "” w katalogu " + plan.katalog + " zostanie zastąpiony wersją z kopii z " + etykietaKopii(plan.punkt) + ", a obecna wersja trafi do kosza."

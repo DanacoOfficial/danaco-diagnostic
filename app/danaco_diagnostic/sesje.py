@@ -85,7 +85,8 @@ def kategoria_procesu(k: Kontekst, p: Proces, po_pid: dict[int, Proces]) -> tupl
     if konfiguracja and os.path.normpath(konfiguracja) == str(k.ustawienia.katalog_danych_asystenta / "konfiguracja"):
         return "asystent", None
     program = p.argv[0] if p.argv else ""
-    if "/.claude/remote/" in program:
+    # Aplikacja Claude uruchamia sesję przez interpreter (`python3 …/.claude/remote/ccd-cli/<wersja>`), więc ścieżkę sprawdza się też w pierwszym argumencie.
+    if "/.claude/remote/" in " ".join(p.argv[:2]):
         return "wlasciciel-aplikacja", None
     if WZOR_CODE_CLI.search(program) or _rodzaj(p, po_pid) == "nexus":
         return "aplikacja", miejsce_aplikacji(konfiguracja or p.cwd)
@@ -225,6 +226,21 @@ def _rodzaj(p: Proces, po_pid: dict[int, Proces]) -> str:
     return "sesja"
 
 
+def _program(p: Proces) -> str:
+    return os.path.basename(p.argv[0].split(" ", 1)[0]) if p.argv else p.comm
+
+
+def czesc_uruchamiacza(p: Proces, po_pid: dict[int, Proces]) -> bool:
+    """Aplikacja Claude uruchamia Code CLI w piaskownicy: program → `bwrap` → Code CLI. Piaskownica i Code CLI pod nią to ta sama sesja co program
+    na górze, a nie podagenci: bez tego każda sesja miałaby na liście dwa dodatkowe wiersze „podagent”."""
+    if not p.claude:
+        return False
+    if _program(p) == "bwrap":
+        return True
+    rodzic = po_pid.get(p.ppid)
+    return rodzic is not None and rodzic.claude and _program(rodzic) == "bwrap"
+
+
 def _claude(k: Kontekst) -> list[dict[str, Any]]:
     tabela: list[Proces] = k.tabela_procesow
     po_pid = {p.pid: p for p in tabela}
@@ -233,7 +249,7 @@ def _claude(k: Kontekst) -> list[dict[str, Any]]:
         dzieci.setdefault(p.ppid, []).append(p)
     wynik = []
     for p in tabela:
-        if not p.claude or p.stan == "Z":
+        if not p.claude or p.stan == "Z" or czesc_uruchamiacza(p, po_pid):
             continue
         potomkowie = _potomkowie(p, dzieci)
         rekord = _rekord_procesu(k, p)
@@ -268,7 +284,7 @@ def _claude(k: Kontekst) -> list[dict[str, Any]]:
 def liczba_sesji(k: Kontekst) -> int:
     """Ile jest sesji Claude Code (bez podagentów i agentów Nexusa) w tabeli procesów z kontekstu."""
     po_pid = {p.pid: p for p in k.tabela_procesow}
-    return sum(1 for p in k.tabela_procesow if p.claude and p.stan != "Z" and _rodzaj(p, po_pid) == "sesja")
+    return sum(1 for p in k.tabela_procesow if p.claude and p.stan != "Z" and _rodzaj(p, po_pid) == "sesja" and not czesc_uruchamiacza(p, po_pid))
 
 
 def _katalogi(k: Kontekst) -> list[dict[str, Any]]:
