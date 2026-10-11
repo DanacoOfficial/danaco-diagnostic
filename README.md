@@ -523,7 +523,7 @@ Zakładka „Poczta” (`#/poczta`) zarządza serwerem pocztowym Stalwart 0.16 (
 ## Pomiar czasu na stronie witryn
 Katalog `app/pomiar/` zawiera skrypt `o.js`, który witryny firmy (www.danaco-group.pl, danaco-lex.pl, e-kancelaria.app,
 danaco-nexus.pl, nexus.danaco-nexus.pl) ładują z własnej domeny pod `/_o.js`. Skrypt mierzy czas widoczności karty i
-przewinięcie, nie używa ciasteczek ani zapisu w przeglądarce, nie wysyła nic przy GPC i Do Not Track i działa tylko na
+przewinięcie, nie używa ciasteczek ani zapisu w przeglądarce, nie wysyła nic przy GPC albo Do Not Track i działa tylko na
 liście hostów wpisanej w pliku. Dane idą pod `/_o` w parametrach adresu, a brama Caddy odpowiada 204, więc trafiają do
 dzienników dostępu razem z adresem IP i danymi przeglądarki. Instalator wdraża katalog razem z `app/` (prawa 0755 i 0644),
 a samokontrola (`sprawdz`) pilnuje, że plik jest czytelny dla Caddy. Format parametrów: `app/pomiar/README.md`; brama Caddy
@@ -1227,7 +1227,7 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
   Z zapytania zostaje tylko informacja o kampanii: `utm_*` albo, gdy ich brak, system reklamowy wskazany przez `gclid`, `gbraid`, `wbraid`
   („Google Ads”), `fbclid` („Facebook”) lub `msclkid` („Microsoft Ads”); wartości identyfikatorów nie są zapisywane. Odsyłacz
   `android-app://com.google.android.googlequicksearchbox` to wyszukiwarka Google.
-- **Czas na stronie**: po wdrożeniu bramy Caddy (`/_o.js` i odpowiedź 204 na `/_o`; do tego czasu nie jest wdrożona, opis: `app/pomiar/README.md`) zbieracz czyta wpisy `/_o` i dolicza
+- **Czas na stronie**: po wdrożeniu bramy Caddy (`/_o.js` i odpowiedź 204 na `/_o`; stan wdrożenia i opis: `app/pomiar/README.md`) zbieracz czyta wpisy `/_o` i dolicza
   do otwartej wizyty największy zmierzony czas każdej odsłony (identyfikator `i`, czas `c` w ms, najwyżej 2 godziny na odsłonę i nie
   więcej niż czas od wejścia na stronę). „Średni czas” liczy wtedy rzeczywisty czas także dla wizyt z jedną stroną; bez pomiaru zostaje
   odstęp między pierwszą a ostatnią odsłoną (tylko wizyty z co najmniej dwiema stronami). Pomiar jest przyjmowany tylko z poprawnym `v`, liczbami zapisanymi cyframi (`[0-9]{1,12}`), nie później niż przerwa po końcu wizyty, w liczbie najwyżej `odsłony + 3` na wizytę i w sumie nie dłuższy niż wizyta z przerwą; pomiar z czasem większym od zera jest też dowodem przeglądarki, samo wejście `e=w&c=0` nim nie jest. Wpis, który nie daje się przetworzyć, jest pomijany i liczony w `bledne_wpisy`, nigdy nie wycofuje porcji.
