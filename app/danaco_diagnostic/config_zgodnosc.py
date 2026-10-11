@@ -19,7 +19,8 @@ from .config_rozpoznanie import parsuj_flagi, wartosc_zmiennej_w_rekordzie, zmie
 
 TRYB_NAKLADKI = "nakladka"
 USTAWIENIA_Z_TRESCI = "(treść JSON)"
-# Asystent programu diagnostycznego uruchamia Code CLI z kopią ustawień miejsca (z okresem pamięci modelu właściciela) zapisaną w katalogu roboczym.
+# Do 11.10.2026 asystent programu diagnostycznego uruchamiał Code CLI z kopią ustawień miejsca (z okresem pamięci modelu właściciela) zapisaną w katalogu roboczym;
+# dziś używa pliku miejsca bez zmian, a dawne uruchomienia z kopią zostają w dzienniku przez czas jego retencji, więc nadal są rozpoznawane.
 PLIK_USTAWIEN_ASYSTENTA = "ustawienia-cli.json"
 MIEJSCE_ASYSTENTA = "diagnostic/asystent"
 ELEMENTY = (
