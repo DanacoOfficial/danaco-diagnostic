@@ -132,7 +132,9 @@ class TestUsunieciaKonta(PodstawaUsuwania):
         self.assertIsNone(self.przygotuj(kb.USUN, {"konto": "jan"})["krytyczne"])
 
     def test_konto_krytyczne_da_sie_usunac_gdy_nie_ma_procesow(self) -> None:
-        wynik = self.wykonaj(self.przygotuj(kb.USUN, {"konto": "agent"})["token"])
+        # Liczba procesów konta podstawiona: uid z pliku próbnego odpowiada prawdziwemu kontu serwera, które może mieć uruchomione procesy.
+        with mock.patch.object(kb, "_procesy_konta", return_value=0):
+            wynik = self.wykonaj(self.przygotuj(kb.USUN, {"konto": "agent"})["token"])
         self.assertIn("zostało usunięte", wynik["komunikat"])
         self.assertIn(["userdel", "agent"], self.wewnetrzne())
 
