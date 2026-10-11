@@ -1,7 +1,7 @@
 @layer aplikacja {
   .eksplorator-pasek { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 16px; }
   .eksplorator-sciezka { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font: 500 0.9375rem/1.4 var(--kroj-mono); overflow-wrap: anywhere; }
-  .eksplorator-sciezka a { color: var(--link, var(--tekst-silny)); }
+  .eksplorator-sciezka a { color: var(--tekst-silny); }
   .eksplorator-sciezka [aria-current] { color: var(--tekst-silny); font-weight: 700; }
   .eksplorator-sciezka-separator { color: var(--tekst-2); }
   .eksplorator-idz-do { margin-bottom: 16px; }
