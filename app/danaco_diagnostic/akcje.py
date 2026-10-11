@@ -444,13 +444,16 @@ class Akcje:
     # --- zakończenie procesu -------------------------------------------------------------------
 
     def _znajdz_proces(self, k: Kontekst, pid: int, start: str) -> tuple[Proces, procesy.Ocena, dict[int, Proces]]:
+        # Lista procesów na stronie jest migawką sprzed kilkudziesięciu sekund (a gdy zbieranie stanu zwalnia, nawet sprzed kilku minut), więc
+        # krótki proces (budowa, wyszukiwanie) często kończy się sam, zanim właściciel kliknie. Tożsamość sprawdza świeży odczyt jednego numeru,
+        # a nie wiek stanu: brak procesu i numer przejęty przez inny program to dwie różne, jawne odpowiedzi, a nie błąd naprawy.
+        procesy.sprawdz_tozsamosc(k, pid, start)
         tabela = procesy.odczytaj_tabele(k, z_pamiecia=False)
         po_pid = {p.pid: p for p in tabela}
         proces = po_pid.get(pid)
-        # Lista procesów na stronie odświeża się co kilkadziesiąt sekund, więc krótki proces (budowa, wyszukiwanie) często kończy się
-        # sam, zanim właściciel kliknie: to nie błąd naprawy, tylko informacja, że nie ma już czego kończyć.
         if proces is None or proces.start != start:
-            raise BladAkcji("proces-zakonczony", f"Proces {pid} już się zakończył sam, więc nie trzeba go kończyć. Lista procesów odświeży się teraz.")
+            procesy.sprawdz_tozsamosc(k, pid, start)
+            raise BladAkcji("proces-zakonczony", f"Proces {pid} już nie istnieje: zakończył się sam, więc nie trzeba go kończyć. Lista procesów odświeży się teraz.")
         procesy.klasyfikuj_podstawowo(k, tabela, po_pid)
         procesy.zastosuj_ostatnie_powody(k, tabela)
         ocena = procesy.ocen_zakonczenie(k, proces, po_pid)
@@ -496,12 +499,16 @@ class Akcje:
 
     def _zakoncz_proces(self, cel: dict[str, Any]) -> dict[str, Any]:
         k = self._kontekst(z_kontenerami=True)
+        # Numer, uchwyt i numer jeszcze raz: uchwyt wskazuje proces, który miał ten numer w chwili otwarcia, a dwa zgodne odczyty czasu startu
+        # wokół otwarcia dowodzą, że to był proces z listy, a nie jego następca (sygnał idzie wyłącznie przez uchwyt).
+        procesy.sprawdz_tozsamosc(k, cel["pid"], cel["start"])
         try:
             uchwyt = os.pidfd_open(cel["pid"])
         except OSError as blad:
-            raise BladAkcji("proces-zakonczony", f"Proces {cel['pid']} już się zakończył sam, więc nie trzeba go kończyć. Lista procesów odświeży się teraz.") from blad
+            raise BladAkcji("proces-zakonczony", f"Proces {cel['pid']} już nie istnieje: zakończył się sam, więc nie trzeba go kończyć. Lista procesów odświeży się teraz.") from blad
         zamknij = True
         try:
+            procesy.sprawdz_tozsamosc(k, cel["pid"], cel["start"])
             proces, ocena, _ = self._znajdz_proces(k, cel["pid"], cel["start"])
             if ocena.krytycznosc == "diagnostyka":
                 # Sygnał zabiłby usługę, zanim wyśle odpowiedź i wpis do dziennika napraw, więc idzie po chwili z osobnego wątku.

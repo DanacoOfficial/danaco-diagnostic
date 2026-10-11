@@ -346,7 +346,7 @@ async function przygotujAkcje() {
   }
   const b = bladZOdpowiedzi(odp);
   if (b.kod === "sesja-wygasla") { zamknijOkno(); wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
-  if (b.kod === "proces-zakonczony") { procesJuzZakonczony(b); return; }
+  if (b.kod === "proces-zakonczony" || b.kod === "numer-przejety") { procesJuzZakonczony(b); return; }
   rysujOkno("blad", b);
   const przycisk = id("okno-zamknij-koncowe");
   if (przycisk) przycisk.focus();
@@ -403,7 +403,7 @@ async function wykonajAkcje() {
   const b = bladZOdpowiedzi(odp);
   if (b.kod === "sesja-wygasla") { zamknijOkno(); wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
   if (b.kod === "token-niewazny") { rysujOkno("wygaslo"); const p = id("okno-ponow"); if (p) p.focus(); return; }
-  if (b.kod === "proces-zakonczony") { procesJuzZakonczony(b); return; }
+  if (b.kod === "proces-zakonczony" || b.kod === "numer-przejety") { procesJuzZakonczony(b); return; }
   rysujOkno("blad", b);
   const przycisk = id("okno-zamknij-koncowe");
   if (przycisk) przycisk.focus();

@@ -17,6 +17,7 @@ from typing import Any
 from . import NAZWA_USLUGI, krytyczne
 from .kontekst import Kontekst, bajty_tekst, czas_trwania, iso, zaokraglij
 from .oczyszczanie import oczysc_polecenie
+from .uwierzytelnianie import BladAkcji
 
 JEDNOSTKA_DIAGNOSTYKI = f"{NAZWA_USLUGI}.service"
 CLK_TCK = os.sysconf("SC_CLK_TCK")
@@ -266,6 +267,24 @@ def czas_rozruchu_s(k: Kontekst) -> float:
         if wiersz.startswith("btime "):
             return float(wiersz.split()[1])
     raise OSError("brak btime w /proc/stat")
+
+
+def sprawdz_tozsamosc(k: Kontekst, pid: int, start: str) -> None:
+    """Czy numer `pid` nadal należy do procesu, który właściciel widział na liście (`start` to pole 22 z `/proc/<pid>/stat`, czyli tyknięcia
+    od rozruchu, w tych samych jednostkach co w stanie). Odczyt jest świeży i dotyczy jednego numeru, a nie całej tabeli procesów, więc
+    nie zależy od wieku stanu na stronie ani od tego, jak długo trwa zebranie wszystkich procesów. Dwa różne powody odmowy: procesu nie ma
+    (zakończył się sam) albo numer dostał inny program (ten z listy już się zakończył)."""
+    surowy = _odczytaj(k.proc / str(pid) / "stat")
+    stat = _rozbierz_stat(surowy.decode("utf-8", errors="replace")) if surowy is not None else None
+    if stat is None:
+        raise BladAkcji("proces-zakonczony", f"Proces {pid} już nie istnieje: zakończył się sam, więc nie trzeba go kończyć. Lista procesów odświeży się teraz.")
+    if stat["start"] != start:
+        uruchomiony = czas_rozruchu_s(k) + int(stat["start"]) / CLK_TCK
+        raise BladAkcji(
+            "numer-przejety",
+            f"Proces, który widziałeś na liście pod numerem {pid}, już się zakończył, a jego numer dostał inny program: {stat['comm']}, uruchomiony "
+            f"{czas_trwania(max(k.teraz_unix() - uruchomiony, 0))} temu. Nic nie zostało zakończone. Lista procesów odświeży się teraz.",
+        )
 
 
 def odczytaj_tabele(k: Kontekst, z_pamiecia: bool = True) -> list[Proces]:

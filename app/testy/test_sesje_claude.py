@@ -500,7 +500,7 @@ class TestKonczeniaSesji(PodstawaAkcjiSesji):
         self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertEqual(opis["ryzyko"], "srednie")
         self.assertEqual(self.kod_bledu(self.przygotuj, sesje_claude.ZAKONCZ, {"pid": os.getpid(), "start": porzadek_start(os.getpid())}), "cel-niedozwolony")
-        self.assertEqual(self.kod_bledu(self.przygotuj, sesje_claude.ZAKONCZ, {"pid": pid, "start": "1"}), "proces-zakonczony")
+        self.assertEqual(self.kod_bledu(self.przygotuj, sesje_claude.ZAKONCZ, {"pid": pid, "start": "1"}), "numer-przejety")
         inny = subprocess.Popen(["sleep", "60"])
         self.addCleanup(lambda: (inny.kill(), inny.wait()))
         self.assertEqual(self.kod_bledu(self.przygotuj, sesje_claude.ZAKONCZ, {"pid": inny.pid, "start": porzadek_start(inny.pid)}), "cel-niedozwolony")
